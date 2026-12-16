@@ -56,3 +56,9 @@ ETC1 and ETC1A4 block rules. The Khronos ETC1 text was read for the block layout
 (GPL-2.0-or-later): the SARC section layout, the 0x3FFF file limit and the name hash. The public zeldamods `sarc.py` was read
 for the byte-order mark and the attribute word. `yaz0.*` follows the game's own decompressor (USA 00115E38) and is written for
 this project; the checks around it are ours.
+
+`src/platform/assets/` follows `native/assets/bch.c` and `texture.c` in [spacestate1/albw-native](https://github.com/spacestate1/albw-native)
+(GPL-2.0-or-later): the BCH header and relocation table, the texture record and its command registers, and the FLIM footer and
+its format codes. The BFLIM loader rules and the code 0x13 reading are checked against the game's own code (USA 003FD738,
+003E6600, 003E6680, the table at 006A8864). The code reads the file without changing it, which albw-native does not, and is written
+for this project.
