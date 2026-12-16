@@ -58,8 +58,11 @@ opened) and the program ends. A layout or sound that cannot be read is skipped w
 - **The clock:** the program runs on the game's clock (`docs/clock.md`): fixed 1/60 s steps owed from the display clock, with a 0.25 s stall cap. The
   pad is read once per step, animation advances one frame per step, and the audio is mixed at the cadence the game's sound library counts in game time
   (about 3.4 frames of 160 samples per step).
-- **Strings:** the corner text (`viewer.button`, `viewer.music`, ...) is in `shared/strings.csv`. The build remembers where the source folder's copy is;
-  `--strings <file>` points elsewhere. With no table the overlay shows the keys.
+- **Strings:** the corner text (`viewer.button`, `viewer.music`, ...) is in `shared/strings.csv`. The program looks for `strings.csv` through
+  `src/platform/fs/data_files`: in the folder `ALBW_DATA_DIR` names, then beside the program, in a `shared` folder beside it or one or two levels up,
+  and in `../share/albw`. `--strings <file>` overrides all of that. With no table found the overlay shows the keys. No path from the build machine is
+  compiled in: `tools/check_binary_paths.py <binary>` scans a built program for the source folder, the build folder (`--also`) and the home folder, and
+  the ledger test `datapath_binary_clean` does it for the viewer.
 
 ## Headless (for tests)
 
@@ -74,7 +77,7 @@ the loudest sample. The script is one press a line, `<frame> <button>`, the butt
 
 ## Tests
 
-`tests/viewer/viewer_tests.cpp`, through the ledger as `viewer_pages`, `_focus`, `_refusals`, `_music`, `_headless` and `_args`. Every dump is made up
+`tests/viewer/viewer_tests.cpp`, through the ledger as `viewer_pages`, `_focus`, `_refusals`, `_music`, `_headless` and `_args` (and `datapath_finder`, `datapath_binary_clean` for the data-file lookup). Every dump is made up
 in the test (`tests/viewer/maker.h`: a made-up RomFS with one page archive of one layout, and a sound archive with one stream, one wave and one
 sequence, built by the sound tests' own builders), so no game byte is in the repo. They check the page order and wrapping, the highlight and the
 d-pad, the name overlay, the refusals (missing, damaged and wrong dumps, a damaged layout skipped), the music (refused without sound tables, a

@@ -66,7 +66,7 @@ target_link_libraries(text_tests PRIVATE albw_text)
 
 # The game's files from the player's dump (a RomFS reader, nothing extracted) and the per-user folders
 # (src/platform/fs; docs/romfs.md, docs/folders.md). Not called by the game yet.
-add_library(albw_fs STATIC src/platform/fs/romfs.cpp src/platform/fs/folders.cpp src/platform/fs/game_files.cpp
+add_library(albw_fs STATIC src/platform/fs/data_files.cpp src/platform/fs/romfs.cpp src/platform/fs/folders.cpp src/platform/fs/game_files.cpp
             src/platform/fs/yaz0.cpp src/platform/fs/sarc.cpp
             src/platform/fs/mods_config.cpp src/platform/fs/save_store.cpp)
 target_include_directories(albw_fs PUBLIC src/platform/fs)
@@ -158,7 +158,6 @@ target_link_libraries(mixer_tests PRIVATE albw_audio)
 add_library(albw_viewer_core STATIC src/apps/viewer/viewer.cpp src/apps/viewer/viewer_app.cpp)
 target_include_directories(albw_viewer_core PUBLIC src/apps/viewer)
 target_link_libraries(albw_viewer_core PUBLIC albw_ui albw_assets albw_fs albw_audio albw_clock albw_input albw_settings albw_text SDL3::SDL3)
-target_compile_definitions(albw_viewer_core PRIVATE ALBW_STRINGS_CSV="${CMAKE_SOURCE_DIR}/shared/strings.csv")
 add_executable(albw_viewer EXCLUDE_FROM_ALL src/apps/viewer/main.cpp)
 target_link_libraries(albw_viewer PRIVATE albw_viewer_core)
 add_executable(viewer_tests EXCLUDE_FROM_ALL tests/viewer/viewer_tests.cpp tests/viewer/dump_maker.cpp tests/viewer/sound_maker.cpp)

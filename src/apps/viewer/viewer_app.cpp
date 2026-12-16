@@ -8,15 +8,12 @@
 #include <memory>
 
 #include "audio_config.h"
+#include "data_files.h"
 #include "folders.h"
 #include "game_clock.h"
 #include "pad_input.h"
 #include "settings.h"
 #include "viewer.h"
-
-#ifndef ALBW_STRINGS_CSV
-#define ALBW_STRINGS_CSV ""
-#endif
 
 namespace albw_viewer {
 
@@ -154,7 +151,8 @@ static bool open_viewer(Viewer* v, const Args& a, const Config& c, std::string* 
         *why = "No game dump was given. Pass --dump <your .3ds file>, or set dump under [viewer] in the settings file.";
         return false;
     }
-    const std::string strings = !a.strings.empty() ? a.strings : std::string(ALBW_STRINGS_CSV);
+    std::string strings = a.strings;
+    if (strings.empty()) albw_fs::find_program_data_file("strings.csv", &strings);   // empty when not found: the overlay shows its keys
     return v->open(dump, !a.code_bin.empty() ? a.code_bin : c.code_bin, strings, why);
 }
 
