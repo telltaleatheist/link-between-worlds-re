@@ -13,7 +13,7 @@ from check import test
 ROOT = native.ROOT
 MODULE = ['src/platform/assets/texture_info.h', 'src/platform/assets/texture_info.cpp', 'src/platform/assets/lim.h',
           'src/platform/assets/lim.cpp', 'src/platform/assets/ctpk.h', 'src/platform/assets/ctpk.cpp', 'src/platform/assets/bch.h',
-          'src/platform/assets/bch.cpp', 'src/platform/gfx/texture/texture.h', 'src/platform/gfx/texture/texture.cpp',
+          'src/platform/assets/bch.cpp', 'src/platform/assets/bch_view.h', 'src/platform/assets/bch_view.cpp', 'src/platform/gfx/texture/texture.h', 'src/platform/gfx/texture/texture.cpp',
           'src/platform/fs/romfs.h', 'src/platform/fs/romfs.cpp', 'src/platform/fs/folders.h', 'src/platform/fs/folders.cpp',
           'src/platform/fs/game_files.h', 'src/platform/fs/game_files.cpp', 'src/platform/fs/yaz0.h', 'src/platform/fs/yaz0.cpp',
           'src/platform/fs/sarc.h', 'src/platform/fs/sarc.cpp', 'src/platform/fs/mods_config.h', 'src/platform/fs/mods_config.cpp',

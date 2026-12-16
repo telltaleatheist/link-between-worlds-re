@@ -21,6 +21,8 @@ enum class BchStatus {
     BadRelocation,    // a relocation entry that points outside its section
     BadContents,      // a content table or a count that does not fit the file
     BadTexture,       // a texture record, its command words or its data span do not fit
+    BadModel,         // a model record, or its material table, does not fit (bch_read_materials)
+    BadMaterial,      // a material record, its parameter block, a command list or a name does not fit (bch_read_materials)
 };
 const char* bch_status_text(BchStatus s);
 
