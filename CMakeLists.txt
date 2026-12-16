@@ -74,6 +74,13 @@ add_executable(texture_tests EXCLUDE_FROM_ALL tests/gfx/texture_tests.cpp)
 target_include_directories(texture_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(texture_tests PRIVATE albw_texture albw_fs)
 
+# The PICA200 texture combiner as exact integer math on one pixel (src/platform/gfx/combiner; docs/combiner.md). No GPU code, not called by the game yet.
+add_library(albw_combiner STATIC src/platform/gfx/combiner/combiner.cpp)
+target_include_directories(albw_combiner PUBLIC src/platform/gfx/combiner)
+add_executable(combiner_tests EXCLUDE_FROM_ALL tests/gfx/combiner_tests.cpp)
+target_include_directories(combiner_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(combiner_tests PRIVATE albw_combiner)
+
 # The texture files' headers read (src/platform/assets; docs/texture-files.md): BFLIM footers, CTPK packs, BCH texture lists.
 add_library(albw_assets STATIC src/platform/assets/texture_info.cpp src/platform/assets/lim.cpp src/platform/assets/ctpk.cpp
             src/platform/assets/bch.cpp src/platform/assets/font.cpp src/platform/assets/font_layout.cpp src/platform/assets/message.cpp src/platform/assets/region.cpp)
