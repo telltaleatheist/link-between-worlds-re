@@ -5,6 +5,7 @@
 #include <cstring>
 #include <map>
 
+#include "../../crt/game_sine.h"
 #include "bch_view.h"
 
 namespace albw_assets {
@@ -109,12 +110,11 @@ float hermite(float v0, float m0, float v1, float m1, float dt, float len) {
 }
 
 // The frame wrapped by the curve's repeat modes (0x00566F70): before the start by `pre`, from the end on by `post`.
-float repeat_frame(const Curve& c, float f) {
-    const float start = c.start, end = c.end;
+float repeat_frame(float start, float end, uint8_t pre, uint8_t post, float f) {
     uint8_t mode;
-    if (start > f) mode = c.pre;
+    if (start > f) mode = pre;
     else if (end > f) return f;
-    else mode = c.post;
+    else mode = post;
     if (mode == kRepeatHold) return start > f ? start : end;
     if (mode != kRepeatWrap && mode != kRepeatMirror) return f;
     const float len = end - start;
@@ -132,7 +132,7 @@ bool evaluate_curve(const uint8_t* file, size_t file_size, const Curve& c, float
     if (!c.valid) return false;
     const uint32_t stride = key_stride(c.interp, c.quant);
     if ((uint64_t)c.keys + (uint64_t)c.key_count * stride > file_size) return false;
-    const float t = repeat_frame(c, frame) - c.start;
+    const float t = repeat_frame(c.start, c.end, c.pre, c.post, frame) - c.start;
     const uint32_t n = c.key_count;
     auto key = [&](uint32_t i) { return decode_key(file + c.keys + (size_t)i * stride, c); };
     uint32_t k;
@@ -181,15 +181,46 @@ int32_t add_curve(const BchView& v, uint32_t at, Animation* a, CurveBook* cb, bo
     return i;
 }
 
-// Slot `i` of an element: bit `absent_bit + i` of the flags says absent, bit `const_bit + i` says the word is a constant float; else
-// the word points at a curve (zero: no curve, which reads as absent).
-void read_slot(const BchView& v, uint32_t word_at, uint32_t flags, int absent_bit, int const_bit, Slot* s, Animation* a, CurveBook* cb, bool* ok) {
+// A slot: `absent` says the flags mark it absent; bit `const_bit` says the word is a constant float; else the word points at a curve
+// (zero: no curve, which reads as absent).
+void read_slot(const BchView& v, uint32_t word_at, uint32_t flags, bool absent, int const_bit, Slot* s, Animation* a, CurveBook* cb, bool* ok) {
     const uint32_t w = v.word(word_at);
-    if ((flags >> absent_bit) & 1) { s->state = kSlotAbsent; return; }
+    if (absent) { s->state = kSlotAbsent; return; }
     if ((flags >> const_bit) & 1) { s->state = kSlotConstant; s->constant = u2f(w); return; }
     if (w == 0) { s->state = kSlotAbsent; return; }
     s->state = kSlotCurve;
     s->curve = add_curve(v, w, a, cb, ok);
+}
+
+// A baked curve record at `at`: it needs `entries` of `stride` bytes for the frames its range reaches (the values at floor(t) and the
+// next one).
+bool read_baked(const BchView& v, uint32_t at, uint32_t stride, Baked* b) {
+    *b = Baked();
+    if (!v.has(at, 0x10)) return false;
+    const uint8_t* p = v.data() + at;
+    b->start = lef(p); b->end = lef(p + 4); b->pre = p[8]; b->post = p[9];
+    b->data = v.word(at + 0xC);
+    const float len = b->end - b->start;
+    if (!(len >= 0.0f && len < 16777216.0f)) return true;
+    const uint32_t whole = (uint32_t)len;
+    const uint32_t entries = whole + ((float)whole == len ? 1 : 2);
+    b->valid = v.has(b->data, (uint64_t)entries * stride);
+    return true;
+}
+
+// A part of a primitive-7 element: `absent` and `constant` are the flags' bits for it; the word is a pointer either way.
+void read_part7(const BchView& v, uint32_t word_at, bool absent, bool constant, uint32_t floats, Part7* p) {
+    *p = Part7();
+    const uint32_t w = v.word(word_at);
+    if (absent) return;
+    if (constant) {
+        if (!v.has(w, floats * 4)) return;
+        for (uint32_t i = 0; i < floats; i++) p->constant[i] = lef(v.data() + w + 4 * i);
+        p->state = kSlotConstant;
+        return;
+    }
+    read_baked(v, w, floats * 4, &p->curve);
+    p->state = kSlotCurve;
 }
 
 BchStatus read_elements(const BchView& v, uint32_t tp, uint32_t n, Animation* a, CurveBook* cb) {
@@ -203,18 +234,40 @@ BchStatus read_elements(const BchView& v, uint32_t tp, uint32_t n, Animation* a,
         const uint32_t type = le32(v.data() + eo + 4);
         e.target = (uint16_t)(type & 0xFFFF); e.primitive = (uint16_t)(type >> 16);
         e.flags = le32(v.data() + eo + 8);
-        if (a->kind == kAnimSkeletal && type == 0x00040000) {
+        const uint32_t f = e.flags;
+        if ((a->kind == kAnimSkeletal || a->kind == kAnimCamera) && e.primitive == 4) {
+            // Nine slots (USA 00690ADC). A group is absent as a whole when any of its three bits is set: scale 0x70000, rotation
+            // 0x380000, translation 0x1c00000.
             if (!v.has(eo, 0x30)) return BchStatus::BadAnimation;
             e.slot_count = 9;
             static const int cbit[9] = {6, 7, 8, 9, 10, 11, 13, 14, 15};
-            for (int s = 0; s < 9; s++) read_slot(v, eo + 12 + 4 * s, e.flags, 16 + s, cbit[s], &e.slots[s], a, cb, &ok);
+            const bool gone[3] = {(f & 0x70000) != 0, (f & 0x380000) != 0, (f & 0x1c00000) != 0};
+            for (int s = 0; s < 9; s++) read_slot(v, eo + 12 + 4 * s, f, gone[s / 3], cbit[s], &e.slots[s], a, cb, &ok);
             e.supported = true;
-        } else if (a->kind == kAnimMaterial) {
-            const uint32_t slots = e.primitive == 0 || e.primitive == 6 ? 1 : e.primitive == 2 ? 2 : e.primitive == 5 ? 4 : 0;
-            if (slots) {
+        } else if (a->kind == kAnimSkeletal && e.primitive == 7) {
+            // A baked transform (USA 005680A0): scale, rotation and translation words at +0xC, +0x10, +0x14, each a pointer.
+            if (!v.has(eo, 0x18)) return BchStatus::BadAnimation;
+            read_part7(v, eo + 0xC, (f & 0x20) != 0, (f & 4) != 0, 3, &e.scale7);
+            read_part7(v, eo + 0x10, (f & 0x10) != 0, (f & 2) != 0, 4, &e.rotation7);
+            read_part7(v, eo + 0x14, (f & 8) != 0, (f & 1) != 0, 3, &e.translation7);
+            e.supported = true;
+        } else if (a->kind == kAnimVisibility && e.primitive == 8) {
+            // One bit a frame (USA 00567F40): +8 start, +0xC end, +0x10 repeat modes, +0x14 the bits, +0x18 their number.
+            if (!v.has(eo, 0x1C)) return BchStatus::BadAnimation;
+            const uint8_t* p = v.data() + eo;
+            e.visibility.start = lef(p + 8); e.visibility.end = lef(p + 12);
+            e.visibility.pre = p[0x10]; e.visibility.post = p[0x11];
+            e.visibility.data = v.word(eo + 0x14);
+            e.visibility_bits = le32(p + 0x18);
+            e.visibility.valid = e.visibility_bits > 0 && e.visibility_bits <= (1u << 24) && v.has(e.visibility.data, (e.visibility_bits + 7) / 8);
+            e.supported = true;
+        } else if (a->kind == kAnimMaterial || a->kind == kAnimCamera) {
+            const uint32_t slots = e.primitive == 0 || e.primitive == 6 ? 1 : e.primitive == 2 ? 2 : e.primitive == 3 ? 3 : e.primitive == 5 ? 4 : 0;
+            if (slots && !(a->kind == kAnimCamera && (e.primitive == 6 || e.primitive == 2 || e.primitive == 5))) {
                 if (!v.has(eo, 12 + 4 * slots)) return BchStatus::BadAnimation;
                 e.slot_count = (uint8_t)slots;
-                for (uint32_t s = 0; s < slots; s++) read_slot(v, eo + 12 + 4 * s, e.flags, (int)s, 8 + (int)s, &e.slots[s], a, cb, &ok);
+                // Bit i says slot i is a constant, bit 8 + i that it is absent (USA 00690240, 006911F4, 00691234).
+                for (uint32_t s = 0; s < slots; s++) read_slot(v, eo + 12 + 4 * s, f, ((f >> (8 + s)) & 1) != 0, (int)s, &e.slots[s], a, cb, &ok);
                 e.supported = true;
             }
         }
@@ -252,7 +305,8 @@ BchStatus bch_read_animations(const uint8_t* d, size_t n, BchAnimations* out) {
             a.loops = a.flags & 1;
             a.frame_count = lef(d + ao + 8);
             a.declared_elements = le32(d + ao + 0x10);
-            if (a.kind == kAnimSkeletal || a.kind == kAnimMaterial) {
+            memcpy(a.camera_bytes, d + ao + 0x18, v.has(ao, 0x24) ? 12 : 0);
+            {
                 CurveBook cb;
                 cb.total = &total_curves;
                 st = read_elements(v, v.word(ao + 0xC), a.declared_elements, &a, &cb);
@@ -281,15 +335,122 @@ bool evaluate_element(const uint8_t* file, size_t file_size, const Animation& a,
     return ok;
 }
 
+namespace {
+// One baked curve at `frame` (USA 0068FD18 for three floats, 0068FC18 for four): the repeat modes, then the value of the whole frame
+// below, or a blend of that and the next by the fraction.
+bool evaluate_baked(const uint8_t* file, size_t file_size, const Baked& b, float frame, uint32_t comps, float* out) {
+    for (uint32_t i = 0; i < comps; i++) out[i] = 0;
+    if (!b.valid) return false;
+    const float f = repeat_frame(b.start, b.end, b.pre, b.post, frame);
+    const float t = f - b.start;
+    const uint32_t i = t > 0.0f ? (t >= 4294967296.0f ? 0xFFFFFFFFu : (uint32_t)t) : 0;
+    const float frac = t - (float)i;
+    const uint64_t stride = comps * 4;
+    auto at = [&](uint64_t index, uint32_t c) -> float {
+        const uint64_t off = (uint64_t)b.data + index * stride + 4 * c;
+        return off + 4 <= file_size ? lef(file + off) : 0.0f;
+    };
+    bool fits = (uint64_t)b.data + ((uint64_t)i + 1) * stride <= file_size;
+    if (frac == 0.0f) {
+        for (uint32_t c = 0; c < comps; c++) out[c] = at(i, c);
+        return fits || (uint64_t)b.data + ((uint64_t)i + 1) * stride <= file_size;
+    }
+    fits = (uint64_t)b.data + ((uint64_t)i + 2) * stride <= file_size;
+    if (b.end == t) {
+        for (uint32_t c = 0; c < comps; c++) out[c] = at((uint64_t)i + 1, c);
+        return fits;
+    }
+    for (uint32_t c = 0; c < comps; c++) {
+        const float x = at(i, c);
+        const float d = at((uint64_t)i + 1, c) - x;
+        const float m = frac * d;
+        out[c] = x + m;
+    }
+    return fits;
+}
+}  // namespace
+
+bool evaluate_element7(const uint8_t* file, size_t file_size, const Element& e, float frame, bool has[3], float scale[3], float quat[4], float trans[3]) {
+    has[0] = has[1] = has[2] = false;
+    for (int i = 0; i < 3; i++) { scale[i] = 0; trans[i] = 0; }
+    for (int i = 0; i < 4; i++) quat[i] = 0;
+    if (!e.supported || e.primitive != 7) return false;
+    bool ok = true;
+    auto part = [&](const Part7& p, uint32_t comps, float* out, bool* h) {
+        if (p.state == kSlotAbsent) return;
+        *h = true;
+        if (p.state == kSlotConstant) { for (uint32_t i = 0; i < comps; i++) out[i] = p.constant[i]; return; }
+        if (!evaluate_baked(file, file_size, p.curve, frame, comps, out)) ok = false;
+    };
+    part(e.scale7, 3, scale, &has[0]);
+    part(e.rotation7, 4, quat, &has[1]);
+    part(e.translation7, 3, trans, &has[2]);
+    return ok;
+}
+
+bool evaluate_visibility(const uint8_t* file, size_t file_size, const Element& e, float frame, bool* visible) {
+    *visible = false;
+    if (!e.supported || e.primitive != 8 || !e.visibility.valid) return false;
+    const Baked& b = e.visibility;
+    uint32_t idx;
+    if (e.visibility_bits == 1) idx = 0;
+    else {
+        const float f = repeat_frame(b.start, b.end, b.pre, b.post, frame);
+        const float t = f - b.start;
+        if (b.end == t) idx = e.visibility_bits - 1;
+        else idx = t > 0.0f ? (t >= 4294967296.0f ? 0xFFFFFFFFu : (uint32_t)t) : 0;
+    }
+    if (idx >= e.visibility_bits) return false;
+    const uint64_t off = (uint64_t)b.data + (idx >> 3);
+    if (off >= file_size) return false;
+    *visible = (file[off] >> (idx & 7)) & 1;
+    return true;
+}
+
+float camera_frame(const Animation& a, float frame) {
+    const float len = a.frame_count;
+    float t = frame;
+    if (a.loops) {
+        if (0.0f > t) {
+            const float n = floorf(-t / len) + 1.0f;
+            t = t + n * len;
+        }
+        return fmodf(t, len);
+    }
+    if (len < t) t = len;
+    if (t < 0.0f) t = 0.0f;
+    return t;
+}
+
+bool evaluate_camera(const uint8_t* file, size_t file_size, const Animation& a, float frame, CameraValues* out) {
+    *out = CameraValues();
+    if (a.kind != kAnimCamera) return false;
+    out->mode = a.camera_bytes[0];
+    const float f = camera_frame(a, frame);
+    out->frame = f;
+    bool ok = true;
+    for (int c = 0; c < 8; c++) {
+        const uint8_t idx = a.camera_bytes[2 + c];
+        if (idx == 0xFF) continue;
+        CameraChannel& ch = out->channel[c];
+        if (idx >= a.elements.size() || !a.elements[idx].supported) { ok = false; continue; }
+        const Element& e = a.elements[idx];
+        ch.present = true; ch.element = idx; ch.slots = e.slot_count;
+        for (int s = 0; s < e.slot_count; s++) ch.set[s] = e.slots[s].state != kSlotAbsent;
+        if (!evaluate_element(file, file_size, a, e, f, ch.v)) ok = false;
+    }
+    return ok;
+}
+
 Mat34 compose_transform(const float s[3], const float r[3], const float t[3]) {
-    const float sx = sinf(r[0]), cx = cosf(r[0]), sy = sinf(r[1]), cy = cosf(r[1]), sz = sinf(r[2]), cz = cosf(r[2]);
-    // R = Rz * Ry * Rx
-    const float R[9] = {cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx,
-                        sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx,
-                        -sy,     cy * sx,                cy * cx};
+    // The game turns radians into table units (multiplying by 0x4222F983) and builds the rotation from its own sine table
+    // (003E1F40); the scale is kept apart from the rotation there, here it multiplies the columns.
+    const float k = 40.7436638f;
+    float R[12] = {0};
+    albw_crt::game_euler_matrix(r[0] * k, r[1] * k, r[2] * k, true, R);
     Mat34 m;
     for (int row = 0; row < 3; row++) {
-        for (int col = 0; col < 3; col++) m.m[row * 4 + col] = R[row * 3 + col] * s[col];
+        for (int col = 0; col < 3; col++) m.m[row * 4 + col] = R[row * 4 + col] * s[col];
         m.m[row * 4 + 3] = t[row];
     }
     return m;
@@ -321,18 +482,37 @@ bool pose(const Model& skel, const uint8_t* file, size_t file_size, const Animat
     out->local.resize(nb); out->world.resize(nb); out->skin.resize(nb); out->animated.assign(nb, 0);
     for (size_t i = 0; i < nb; i++) out->local[i] = compose_transform(skel.bones[i].scale, skel.bones[i].rotation, skel.bones[i].translation);
     for (const Element& e : a.elements) {
-        if (!e.supported || e.slot_count != 9) continue;
+        if (!e.supported || (e.slot_count != 9 && e.primitive != 7)) continue;
         size_t bi = nb;
         for (size_t i = 0; i < nb; i++) if (skel.bones[i].name == e.name) { bi = i; break; }
         if (bi == nb) { out->unmatched++; continue; }
+        if (e.primitive == 7) {
+            // scale and translation as stored; the rotation from the quaternion by the game's routine; a part not present keeps the bind pose
+            bool has[3];
+            float sc[3], q[4], tr[3];
+            evaluate_element7(file, file_size, e, f, has, sc, q, tr);
+            const Bone& bind = skel.bones[bi];
+            float R[12] = {0};
+            if (has[1]) albw_crt::game_quat_matrix(q, true, R);
+            else albw_crt::game_euler_matrix(bind.rotation[0] * 40.7436638f, bind.rotation[1] * 40.7436638f, bind.rotation[2] * 40.7436638f, true, R);
+            Mat34 m;
+            for (int row = 0; row < 3; row++) {
+                for (int col = 0; col < 3; col++) m.m[row * 4 + col] = R[row * 4 + col] * (has[0] ? sc[col] : bind.scale[col]);
+                m.m[row * 4 + 3] = has[2] ? tr[row] : bind.translation[row];
+            }
+            out->local[bi] = m;
+            out->animated[bi] = 1;
+            continue;
+        }
         float v[9];
         evaluate_element(file, file_size, a, e, f, v);
-        // an absent slot is the identity: scale 1, rotation 0, translation 0
-        float s[3] = {1, 1, 1}, r[3] = {0, 0, 0}, t[3] = {0, 0, 0};
+        // An absent slot leaves the destination as it is (USA 00690ADC); the destination starts as the bind pose, as read here.
+        const Bone& bind = skel.bones[bi];
+        float s[3], r[3], t[3];
         for (int k = 0; k < 3; k++) {
-            if (e.slots[k].state != kSlotAbsent) s[k] = v[k];
-            if (e.slots[3 + k].state != kSlotAbsent) r[k] = v[3 + k];
-            if (e.slots[6 + k].state != kSlotAbsent) t[k] = v[6 + k];
+            s[k] = e.slots[k].state != kSlotAbsent ? v[k] : bind.scale[k];
+            r[k] = e.slots[3 + k].state != kSlotAbsent ? v[3 + k] : bind.rotation[k];
+            t[k] = e.slots[6 + k].state != kSlotAbsent ? v[6 + k] : bind.translation[k];
         }
         out->local[bi] = compose_transform(s, r, t);
         out->animated[bi] = 1;

@@ -45,6 +45,22 @@ struct Slot {
     int32_t curve = -1;                     // index into Animation::curves
 };
 
+// A baked curve: one value (3 floats, or 4 for a rotation) for each whole frame, blended in between (USA 0068FD18 and 0068FC18).
+// Record: +0 start, +4 end, +8 pre-repeat, +9 post-repeat, +0xC the values' offset.
+struct Baked {
+    float start = 0, end = 0;
+    uint8_t pre = 0, post = 0;
+    uint32_t data = 0;                      // file offset of the first value
+    bool valid = false;                     // the values the frame range reaches fit the file
+};
+// A part of a primitive-7 element (translation, rotation as a quaternion, scale): absent, a constant (read when the file is read),
+// or a baked curve.
+struct Part7 {
+    uint8_t state = kSlotAbsent;
+    float constant[4] = {0, 0, 0, 0};
+    Baked curve;
+};
+
 struct Element {
     std::string name;                       // a bone, a material, a mesh
     uint16_t target = 0;                    // the low half of the element's type word
@@ -53,6 +69,9 @@ struct Element {
     uint8_t slot_count = 0;
     Slot slots[9];
     bool supported = false;                 // false: its layout is not known here; no slots
+    Part7 scale7, rotation7, translation7;  // primitive 7 (a baked transform): scale, rotation (x y z w) and translation
+    Baked visibility;                       // primitive 8: one bit a frame, from `visibility_bits`
+    uint32_t visibility_bits = 0;           // the number of bits (frames); 1 means a constant
 };
 
 struct Animation {
@@ -62,6 +81,7 @@ struct Animation {
     bool loops = false;                     // flags bit 0
     float frame_count = 0;
     uint32_t declared_elements = 0;
+    uint8_t camera_bytes[12] = {0};         // camera animations: header bytes +0x18 to +0x23 (the mode and the elements' indexes)
     std::vector<Element> elements;
     std::vector<Curve> curves;
     uint32_t unsupported_elements = 0;
@@ -82,6 +102,31 @@ bool evaluate_curve(const uint8_t* file, size_t file_size, const Curve& c, float
 // An element's slots at `frame`: constants as stored, curves evaluated, absent slots 0. False when the element is not supported
 // or a curve is not valid (those slots read 0).
 bool evaluate_element(const uint8_t* file, size_t file_size, const Animation& a, const Element& e, float frame, float out[9]);
+
+// A primitive-7 element at `frame`: which of its three parts are present, and their values (scale, quaternion, translation).
+bool evaluate_element7(const uint8_t* file, size_t file_size, const Element& e, float frame, bool has[3], float scale[3], float quat[4], float trans[3]);
+// A visibility element at `frame`: whether its target is shown. False when the element is not a visibility element or its bits do not
+// reach the frame.
+bool evaluate_visibility(const uint8_t* file, size_t file_size, const Element& e, float frame, bool* visible);
+
+// The frame a camera animation plays at `frame`: wrapped when the loop flag is set, else held between 0 and the frame count (USA 00122688).
+float camera_frame(const Animation& a, float frame);
+// A camera animation's channels at `frame`. The header's bytes +0x1a to +0x21 each name an element (0xff: none): in the game's
+// aim mode (byte +0x18 = 0) the first is the position (a transform, its translation slots), the second the point looked at, the
+// third the roll, the sixth the field of view; the others are evaluated but their use is not checked.
+struct CameraChannel {
+    bool present = false;
+    uint8_t element = 0xFF;
+    uint8_t slots = 0;
+    bool set[9] = {false};                  // a slot that is absent leaves the game's value alone
+    float v[9] = {0};
+};
+struct CameraValues {
+    uint8_t mode = 0;
+    float frame = 0;
+    CameraChannel channel[8];               // header bytes +0x1a to +0x21
+};
+bool evaluate_camera(const uint8_t* file, size_t file_size, const Animation& a, float frame, CameraValues* out);
 
 struct Mat34 { float m[12]; };              // row-major 3x4: rotation and scale in the left 3x3, translation in the last column
 

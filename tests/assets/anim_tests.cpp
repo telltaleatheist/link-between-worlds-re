@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -45,7 +46,9 @@ struct CurveSpec {
     uint32_t keys_override = 0xFFFFFFFF;
 };
 struct SlotSpec { char kind = 'a'; float constant = 0; int curve = -1; };   // 'a' absent, 'c' constant, 'v' curve
+struct Builder;
 struct ElemSpec {
+    std::function<void(Builder&, size_t)> fill;   // writes the element's own words from +0xC on (type and flags are set by the spec)
     std::string name;
     uint32_t type = 0x00040000;         // low half: target; high half: primitive
     int slots = 9;
@@ -62,6 +65,7 @@ struct AnimSpec {
     std::vector<CurveSpec> curves;
     uint32_t declared_elems = 0xFFFFFFFF;
     uint32_t elem_table_override = 0xFFFFFFFF;
+    Bytes cam;                          // header bytes from +0x18 (camera animations)
 };
 struct FileSpec {
     uint8_t version = 0x21;
@@ -86,6 +90,7 @@ struct Builder {
     void u32(size_t at, uint32_t v) { grow(cont, at + 4); p32(cont, at, v); }
     void u16(size_t at, uint32_t v) { grow(cont, at + 2); p16(cont, at, v); }
     size_t alloc(size_t n) { size_t o = (cont.size() + 3) & ~(size_t)3; grow(cont, o + n); return o; }
+    uint32_t add_raw(const Bytes& b) { while (raw.size() & 3) raw.push_back(0); const uint32_t o = (uint32_t)raw.size(); raw.insert(raw.end(), b.begin(), b.end()); return o; }
 };
 
 static uint32_t stride_of(const CurveSpec& c) {
@@ -104,7 +109,8 @@ static Bytes build(const FileSpec& fs) {
         const size_t table = B.alloc(4 * std::max<size_t>(list.size(), 1));
         for (size_t ai = 0; ai < list.size(); ai++) {
             const AnimSpec& a = *list[ai];
-            const size_t ao = B.alloc(0x18);
+            const size_t ao = B.alloc(0x24);
+            for (size_t q = 0; q < a.cam.size() && q < 12; q++) B.cont[ao + 0x18 + q] = a.cam[q];
             B.ptr(table + 4 * ai, TC, (uint32_t)ao);
             B.ptr(ao, TS, B.add_str(a.name));
             B.u16(ao + 4, a.flags);
@@ -150,11 +156,12 @@ static Bytes build(const FileSpec& fs) {
                 B.ptr(etab + 4 * ei, TC, (uint32_t)eo);
                 B.ptr(eo, TS, B.add_str(e.name));
                 B.u32(eo + 4, e.type);
+                if (e.fill) { B.u32(eo + 8, e.flags_override == 0xFFFFFFFF ? 0 : e.flags_override); e.fill(B, eo); continue; }
                 uint32_t flags = 0;
                 static const int cbit[9] = {6, 7, 8, 9, 10, 11, 13, 14, 15};
                 for (int k = 0; k < e.slots; k++) {
                     SlotSpec s = k < (int)e.s.size() ? e.s[k] : SlotSpec();
-                    const int ab = e.skeletal ? 16 + k : k, cb = e.skeletal ? cbit[k] : 8 + k;
+                    const int ab = e.skeletal ? 16 + k : 8 + k, cb = e.skeletal ? cbit[k] : k;
                     if (s.kind == 'a') { flags |= 1u << ab; }
                     else if (s.kind == 'c') { flags |= 1u << cb; B.u32(eo + 12 + 4 * k, f2u(s.constant)); }
                     else B.ptr(eo + 12 + 4 * k, TC, (uint32_t)curve_at[s.curve]);
@@ -350,23 +357,26 @@ static void test_elements() {
     CurveSpec c2; c2.interp = kCurveStep; c2.quant = kQuantStepLinear64; putf(c2.keys, 0); putf(c2.keys, 10); putf(c2.keys, 2); putf(c2.keys, 20);  // 10, 20 from 2
     a.curves = {c1, c2};
     ElemSpec e; e.name = "bone";
-    e.s = {{'c', 1}, {'v', 0, 0}, {'a'}, {'c', 0.5f}, {'a'}, {'a'}, {'v', 0, 1}, {'c', -2}, {'a'}};
-    a.elems = {e};
+    e.s = {{'c', 1}, {'v', 0, 0}, {'c', 1}, {'c', 0.5f}, {'c', 0}, {'c', 0}, {'v', 0, 1}, {'c', -2}, {'c', 3}};
+    ElemSpec grp; grp.name = "group"; grp.s = {{'a'}, {'c', 9}, {'c', 9}, {'c', 7}, {'c', 7}, {'c', 7}, {'a'}, {'a'}, {'a'}};
+    a.elems = {e, grp};
     fs.anims = {a};
     const Bytes f = build(fs);
     BchAnimations out;
     CHECK(bch_read_animations(f.data(), f.size(), &out) == BchStatus::Ok && out.animations.size() == 1, "reads");
     if (out.animations.size() != 1) return;
     const Animation& an = out.animations[0];
-    CHECK(an.name == "anim" && an.kind == kAnimSkeletal && an.loops && an.frame_count == 4 && an.elements.size() == 1 && an.curves.size() == 2, "header");
+    CHECK(an.name == "anim" && an.kind == kAnimSkeletal && an.loops && an.frame_count == 4 && an.elements.size() == 2 && an.curves.size() == 2, "header");
     const Element& el = an.elements[0];
-    CHECK(el.name == "bone" && el.supported && el.slot_count == 9 && el.slots[0].state == kSlotConstant && el.slots[1].state == kSlotCurve && el.slots[2].state == kSlotAbsent && el.slots[6].state == kSlotCurve, "slot states");
+    CHECK(el.name == "bone" && el.supported && el.slot_count == 9 && el.slots[0].state == kSlotConstant && el.slots[1].state == kSlotCurve && el.slots[2].state == kSlotConstant && el.slots[6].state == kSlotCurve && el.slots[8].state == kSlotConstant, "slot states");
+    // one absent bit makes its whole group absent (scale 0x70000, rotation 0x380000, translation 0x1c00000)
+    { const Element& gr = an.elements[1]; CHECK(gr.slots[0].state == kSlotAbsent && gr.slots[1].state == kSlotAbsent && gr.slots[2].state == kSlotAbsent && gr.slots[3].state == kSlotConstant && gr.slots[6].state == kSlotAbsent && gr.slots[8].state == kSlotAbsent, "an absent slot makes its group of three absent"); }
     float v[9];
     CHECK(evaluate_element(f.data(), f.size(), an, el, 3, v), "evaluates");
-    CHECK(v[0] == 1.0f && v[1] == 4.0f && v[2] == 0.0f && v[3] == 0.5f && v[4] == 0.0f && v[6] == 20.0f && v[7] == -2.0f && v[8] == 0.0f, "constants as stored, curves at frame 3 (1 + 3, step 20), absent 0");
+    CHECK(v[0] == 1.0f && v[1] == 4.0f && v[2] == 1.0f && v[3] == 0.5f && v[4] == 0.0f && v[6] == 20.0f && v[7] == -2.0f && v[8] == 3.0f, "constants as stored, curves at frame 3 (1 + 3, step 20)");
     CHECK(evaluate_element(f.data(), f.size(), an, el, 1, v) && v[1] == 2.0f && v[6] == 10.0f, "frame 1: 1 + 1, step 10");
     // a type this reader does not know is kept, flagged, with no slots
-    fs.anims[0].elems[0].type = 0x00070000;
+    fs.anims[0].elems[0].type = 0x00090000;
     const Bytes g = build(fs);
     CHECK(bch_read_animations(g.data(), g.size(), &out) == BchStatus::Ok && out.animations[0].unsupported_elements == 1 && !out.animations[0].elements[0].supported, "an unknown element type is flagged");
     CHECK(!evaluate_element(g.data(), g.size(), out.animations[0], out.animations[0].elements[0], 0, v), "and does not evaluate");
@@ -390,6 +400,174 @@ static void test_elements() {
     }
 }
 
+// ---- the baked transform (primitive 7), visibility and camera elements
+
+static Bytes floats(std::initializer_list<float> l) { Bytes b; for (float f : l) putf(b, f); return b; }
+
+// A baked curve record at `at`: start, end, repeat modes, the values' offset.
+static void baked_record(Builder& B, size_t at, float start, float end, uint8_t pre, uint8_t post, const Bytes& values) {
+    B.u32(at, f2u(start)); B.u32(at + 4, f2u(end)); B.cont[at + 8] = pre; B.cont[at + 9] = post;
+    B.ptr(at + 0xC, TRAW, B.add_raw(values));
+}
+
+static void test_baked_transform() {
+    FileSpec fs;
+    AnimSpec a; a.section = 8; a.frames = 2;
+    ElemSpec e; e.name = "arm"; e.type = 0x00070000; e.flags_override = 0x20 | 1;   // scale absent; rotation a curve; translation a constant
+    e.fill = [](Builder& B, size_t eo) {
+        const size_t rec = B.alloc(0x10);
+        const float h = 0.70710678f;
+        // frame 0: no turn; frame 1: a quarter turn about z; frame 2: none
+        baked_record(B, rec, 0, 2, 0, 0, floats({0, 0, 0, 1, 0, 0, h, h, 0, 0, 0, 1}));
+        B.ptr(eo + 0x10, TC, (uint32_t)rec);
+        B.ptr(eo + 0x14, TRAW, B.add_raw(floats({1, 2, 3})));
+    };
+    a.elems = {e};
+    fs.anims = {a};
+    const Bytes f = build(fs);
+    BchAnimations out;
+    CHECK(bch_read_animations(f.data(), f.size(), &out) == BchStatus::Ok && out.animations.size() == 1 && out.animations[0].elements.size() == 1, "reads");
+    if (out.animations.size() != 1) return;
+    const Animation& an = out.animations[0];
+    const Element& el = an.elements[0];
+    CHECK(el.supported && el.primitive == 7 && el.scale7.state == kSlotAbsent && el.rotation7.state == kSlotCurve && el.rotation7.curve.valid && el.translation7.state == kSlotConstant, "parts");
+    bool has[3]; float sc[3], q[4], tr[3];
+    CHECK(evaluate_element7(f.data(), f.size(), el, 1, has, sc, q, tr) && !has[0] && has[1] && has[2], "evaluates, scale absent");
+    CHECK(q[0] == 0 && q[1] == 0 && near_(q[2], 0.70710678f) && near_(q[3], 0.70710678f) && tr[0] == 1 && tr[1] == 2 && tr[2] == 3, "a whole frame is its own value; the constant as stored");
+    // frame 0.5: the blend of frames 0 and 1: (0, 0, h/2, (1 + h)/2)
+    CHECK(evaluate_element7(f.data(), f.size(), el, 0.5f, has, sc, q, tr) && near_(q[2], 0.35355339f) && near_(q[3], 0.85355339f), "half way between two frames");
+    // past the end: held at the last frame
+    CHECK(evaluate_element7(f.data(), f.size(), el, 7, has, sc, q, tr) && q[2] == 0 && q[3] == 1, "held past the end");
+    Model sk;
+    Bone b; b.name = "arm"; b.scale[0] = b.scale[1] = b.scale[2] = 2;
+    sk.bones.push_back(b);
+    Pose p;
+    CHECK(pose(sk, f.data(), f.size(), an, 0.5f, &p) && p.animated[0], "posed");
+    // a 45 degree turn about z, scaled by the bind scale 2 (the scale is absent), put at (1, 2, 3)
+    const float* l = p.local[0].m;
+    CHECK(near_(l[0], 1.41421356f, 1e-5f) && near_(l[4], 1.41421356f, 1e-5f) && near_(l[1], -1.41421356f, 1e-5f) && near_(l[5], 1.41421356f, 1e-5f) && near_(l[10], 2) && near_(l[3], 1) && near_(l[7], 2) && near_(l[11], 3), "the pose uses the quaternion, the bind scale and the constant translation");
+    // data that does not fit: kept, not valid
+    FileSpec bad = fs;
+    bad.anims[0].elems[0].fill = [](Builder& B, size_t eo) {
+        const size_t rec = B.alloc(0x10);
+        baked_record(B, rec, 0, 100000, 0, 0, floats({0, 0, 0, 1}));
+        B.ptr(eo + 0x10, TC, (uint32_t)rec);
+        B.ptr(eo + 0x14, TRAW, B.add_raw(floats({1, 2, 3})));
+    };
+    const Bytes g = build(bad);
+    CHECK(bch_read_animations(g.data(), g.size(), &out) == BchStatus::Ok && !out.animations[0].elements[0].rotation7.curve.valid, "a range the values do not cover is not valid");
+    CHECK(!evaluate_element7(g.data(), g.size(), out.animations[0].elements[0], 3, has, sc, q, tr), "and does not evaluate");
+    // a constant rotation and translation: flags 0x20 (scale absent), 2 (rotation constant), 1 (translation constant)
+    FileSpec con = fs;
+    con.anims[0].elems[0].flags_override = 0x20 | 2 | 1;
+    con.anims[0].elems[0].fill = [](Builder& B, size_t eo) { B.ptr(eo + 0x10, TRAW, B.add_raw(floats({0, 0, 0.70710678f, 0.70710678f}))); B.ptr(eo + 0x14, TRAW, B.add_raw(floats({7, 8, 9}))); };
+    const Bytes ck = build(con);
+    CHECK(bch_read_animations(ck.data(), ck.size(), &out) == BchStatus::Ok && out.animations[0].elements[0].rotation7.state == kSlotConstant && near_(out.animations[0].elements[0].rotation7.constant[2], 0.70710678f) && out.animations[0].elements[0].translation7.state == kSlotConstant && out.animations[0].elements[0].translation7.constant[2] == 9, "constants are pointers to three or four floats");
+    // a vector curve (translation) with a fractional end: the value past the last whole frame
+    FileSpec vec;
+    AnimSpec va; va.section = 8; va.frames = 3;
+    ElemSpec ve; ve.name = "arm"; ve.type = 0x00070000; ve.flags_override = 0x20 | 0x10;   // translation a curve of three floats a frame
+    ve.fill = [](Builder& B, size_t eo) {
+        const size_t rec = B.alloc(0x10);
+        baked_record(B, rec, 0, 2.5f, 0, 0, floats({0, 0, 0, 10, 20, 30, 20, 40, 60, 30, 60, 90}));
+        B.ptr(eo + 0x14, TC, (uint32_t)rec);
+    };
+    va.elems = {ve}; vec.anims = {va};
+    const Bytes h = build(vec);
+    CHECK(bch_read_animations(h.data(), h.size(), &out) == BchStatus::Ok && out.animations[0].elements[0].translation7.curve.valid, "the values to the next whole frame past a fractional end");
+    CHECK(evaluate_element7(h.data(), h.size(), out.animations[0].elements[0], 1.25f, has, sc, q, tr) && tr[0] == 12.5f && tr[1] == 25.0f && tr[2] == 37.5f, "1.25: a quarter of the way from 10, 20, 30 to 20, 40, 60");
+    CHECK(evaluate_element7(h.data(), h.size(), out.animations[0].elements[0], 2.5f, has, sc, q, tr) && tr[0] == 30.0f, "the frame at the range's end reads the next value (USA 0068FD18)");
+}
+
+static void test_visibility() {
+    FileSpec fs;
+    AnimSpec a; a.section = 10; a.frames = 10;
+    auto make = [](const char* name, uint32_t target, float end, uint32_t count, const Bytes& bits, uint8_t post) {
+        ElemSpec e; e.name = name; e.type = 0x00080000 | target;
+        e.fill = [=](Builder& B, size_t eo) {
+            B.u32(eo + 8, f2u(0)); B.u32(eo + 12, f2u(end)); B.cont[eo + 0x10] = 0; B.cont[eo + 0x11] = post; B.u16(eo + 0x12, 0xFFFF);
+            B.ptr(eo + 0x14, TRAW, B.add_raw(bits));
+            B.u32(eo + 0x18, count);
+        };
+        return e;
+    };
+    // ten frames, shown at 0, 1, 4, 5, 7 and 9: bits 0xB3 (frames 0 to 7), 0x02 (8 and 9)
+    ElemSpec shown = make("mesh_a", 0x2f, 9, 10, {0xB3, 0x02}, 0);
+    ElemSpec wrap = make("mesh_b", 0x2f, 9, 10, {0xB3, 0x02}, 1);
+    ElemSpec on = make("mesh_c", 0x2f, 0, 1, {0x01}, 0), off = make("mesh_d", 0x30, 0, 1, {0x00}, 0);
+    a.elems = {shown, wrap, on, off};
+    fs.anims = {a};
+    const Bytes f = build(fs);
+    BchAnimations out;
+    CHECK(bch_read_animations(f.data(), f.size(), &out) == BchStatus::Ok && out.animations.size() == 1 && out.animations[0].kind == kAnimVisibility && out.animations[0].elements.size() == 4, "reads");
+    if (out.animations.size() != 1 || out.animations[0].elements.size() != 4) return;
+    const Animation& an = out.animations[0];
+    CHECK(an.elements[0].target == 0x2f && an.elements[3].target == 0x30 && an.elements[0].visibility_bits == 10 && an.unsupported_elements == 0, "targets and bit counts");
+    const bool want[10] = {1, 1, 0, 0, 1, 1, 0, 1, 0, 1};
+    bool vis;
+    int bad = 0;
+    for (int i = 0; i < 10; i++) if (!evaluate_visibility(f.data(), f.size(), an.elements[0], (float)i, &vis) || vis != (bool)want[i]) bad++;
+    CHECK(bad == 0, "each frame's bit");
+    CHECK(evaluate_visibility(f.data(), f.size(), an.elements[0], 1.9f, &vis) && vis, "a fraction takes the frame below");
+    CHECK(evaluate_visibility(f.data(), f.size(), an.elements[0], 4.9f, &vis) && vis && evaluate_visibility(f.data(), f.size(), an.elements[0], 6.9f, &vis) && !vis, "and again");
+    CHECK(evaluate_visibility(f.data(), f.size(), an.elements[0], 50, &vis) && vis && evaluate_visibility(f.data(), f.size(), an.elements[0], -5, &vis) && vis, "held after the end (the last bit, shown) and before the start (the first)");
+    CHECK(evaluate_visibility(f.data(), f.size(), an.elements[1], 9, &vis) && vis && evaluate_visibility(f.data(), f.size(), an.elements[1], 10, &vis) && vis && evaluate_visibility(f.data(), f.size(), an.elements[1], 13.5f, &vis) && vis, "wrapping: frame 9 is frame 0 again, 13.5 is 4.5");
+    CHECK(evaluate_visibility(f.data(), f.size(), an.elements[1], 12, &vis) && !vis, "wrapping: frame 12 is frame 3");
+    CHECK(evaluate_visibility(f.data(), f.size(), an.elements[2], 123, &vis) && vis && evaluate_visibility(f.data(), f.size(), an.elements[3], 0, &vis) && !vis, "one bit is a constant");
+    // bits that do not fit
+    FileSpec bad2 = fs; bad2.anims[0].elems.resize(1);
+    bad2.anims[0].elems[0].fill = [](Builder& B, size_t eo) {
+        B.u32(eo + 12, f2u(9)); B.ptr(eo + 0x14, TRAW, B.add_raw({0xFF})); B.u32(eo + 0x18, 100000);
+    };
+    const Bytes g = build(bad2);
+    CHECK(bch_read_animations(g.data(), g.size(), &out) == BchStatus::Ok && !out.animations[0].elements[0].visibility.valid && !evaluate_visibility(g.data(), g.size(), out.animations[0].elements[0], 0, &vis), "bits past the file are not valid");
+    // a range longer than the bits: the last frames read nothing
+    FileSpec lie = fs; lie.anims[0].elems.resize(1);
+    lie.anims[0].elems[0].fill = [](Builder& B, size_t eo) {
+        B.u32(eo + 12, f2u(500)); B.ptr(eo + 0x14, TRAW, B.add_raw({0xFF, 0xFF})); B.u32(eo + 0x18, 10);
+    };
+    const Bytes l = build(lie);
+    CHECK(bch_read_animations(l.data(), l.size(), &out) == BchStatus::Ok && evaluate_visibility(l.data(), l.size(), out.animations[0].elements[0], 9, &vis) && vis && !evaluate_visibility(l.data(), l.size(), out.animations[0].elements[0], 40, &vis), "a frame past the bits is refused, not read");
+}
+
+static void test_camera() {
+    FileSpec fs;
+    AnimSpec a; a.section = 12; a.frames = 4; a.flags = 1;
+    a.cam = {0, 0, 0, 1, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 2, 0, 0};          // mode 0; element 0 at +0x1a, 1 at +0x1b, 2 at +0x21
+    CurveSpec x; x.interp = kCurveLinear; x.quant = kQuantStepLinear64; putf(x.keys, 0); putf(x.keys, 10); putf(x.keys, 4); putf(x.keys, 50);   // 10 + 10 t
+    CurveSpec fov; fov.interp = kCurveLinear; fov.quant = kQuantStepLinear64; putf(fov.keys, 0); putf(fov.keys, 0.5f); putf(fov.keys, 4); putf(fov.keys, 1.5f);
+    a.curves = {x, fov};
+    ElemSpec pos; pos.name = ""; pos.type = 0x00040025; pos.s = {{'a'}, {'a'}, {'a'}, {'a'}, {'a'}, {'a'}, {'v', 0, 0}, {'c', 2}, {'c', 3}};
+    ElemSpec target; target.name = ""; target.type = 0x00030026; target.skeletal = false; target.slots = 3; target.s = {{'c', 4}, {'c', 5}, {'a'}};
+    ElemSpec lens; lens.name = ""; lens.type = 0x0000002c; lens.skeletal = false; lens.slots = 1; lens.s = {{'v', 0, 1}};
+    a.elems = {pos, target, lens};
+    fs.anims = {a};
+    const Bytes f = build(fs);
+    BchAnimations out;
+    CHECK(bch_read_animations(f.data(), f.size(), &out) == BchStatus::Ok && out.animations.size() == 1 && out.animations[0].kind == kAnimCamera && out.animations[0].elements.size() == 3 && out.animations[0].unsupported_elements == 0, "reads");
+    if (out.animations.size() != 1) return;
+    const Animation& an = out.animations[0];
+    CHECK(an.camera_bytes[3] == 1 && an.camera_bytes[9] == 2, "the header bytes");
+    CameraValues cv;
+    CHECK(evaluate_camera(f.data(), f.size(), an, 2, &cv) && cv.mode == 0 && cv.frame == 2, "evaluates at frame 2");
+    const CameraChannel& p = cv.channel[0];
+    CHECK(p.present && p.slots == 9 && !p.set[0] && p.set[6] && p.v[6] == 30 && p.v[7] == 2 && p.v[8] == 3, "the position: translation slots, the curve at 2 is 30");
+    const CameraChannel& t = cv.channel[1];
+    CHECK(t.present && t.slots == 3 && t.v[0] == 4 && t.v[1] == 5 && t.set[0] && t.set[1] && !t.set[2], "the point looked at: two set, one left to the game");
+    CHECK(!cv.channel[2].present && cv.channel[7].present && cv.channel[7].slots == 1 && cv.channel[7].v[0] == 1.0f, "no roll; the field of view at 2 is 1");
+    // the frame: looping wraps, else holds in [0, frames]
+    CHECK(camera_frame(an, 6) == 2.0f && camera_frame(an, -1) == 3.0f && camera_frame(an, 4) == 0.0f && camera_frame(an, -4) == 0.0f && camera_frame(an, 0.5f) == 0.5f, "looping frames");
+    fs.anims[0].flags = 0;
+    const Bytes g = build(fs);
+    CHECK(bch_read_animations(g.data(), g.size(), &out) == BchStatus::Ok && camera_frame(out.animations[0], 9) == 4.0f && camera_frame(out.animations[0], -2) == 0.0f && camera_frame(out.animations[0], 4) == 4.0f, "held frames");
+    // an element index past the list is reported, the rest still evaluated
+    fs.anims[0].cam[2] = 9;
+    const Bytes h = build(fs);
+    CHECK(bch_read_animations(h.data(), h.size(), &out) == BchStatus::Ok && !evaluate_camera(h.data(), h.size(), out.animations[0], 1, &cv) && cv.channel[1].present, "a bad element index");
+    BchAnimations mat;
+    CHECK(!evaluate_camera(f.data(), f.size(), Animation(), 0, &cv), "only a camera animation evaluates");
+}
+
 static Mat34 ident() { Mat34 m = {{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}}; return m; }
 static Mat34 shift(float x, float y, float z) { Mat34 m = ident(); m.m[3] = x; m.m[7] = y; m.m[11] = z; return m; }
 
@@ -411,8 +589,8 @@ static void test_pose() {
     CurveSpec slide; slide.interp = kCurveLinear; slide.quant = kQuantStepLinear64; putf(slide.keys, 0); putf(slide.keys, 2); putf(slide.keys, 4); putf(slide.keys, 4);
     a.curves = {slide};
     const float quarter = 1.57079632679f;
-    ElemSpec mid; mid.name = "mid"; mid.s = {{'a'}, {'a'}, {'a'}, {'a'}, {'a'}, {'c', quarter}, {'v', 0, 0}, {'a'}, {'a'}};
-    ElemSpec tip; tip.name = "tip"; tip.s = {{'c', 2}, {'c', 2}, {'c', 2}, {'a'}, {'a'}, {'a'}, {'c', 1}, {'a'}, {'a'}};
+    ElemSpec mid; mid.name = "mid"; mid.s = {{'a'}, {'a'}, {'a'}, {'c', 0}, {'c', 0}, {'c', quarter}, {'v', 0, 0}, {'c', 0}, {'c', 0}};
+    ElemSpec tip; tip.name = "tip"; tip.s = {{'c', 2}, {'c', 2}, {'c', 2}, {'a'}, {'a'}, {'a'}, {'c', 1}, {'c', 0}, {'c', 0}};
     ElemSpec ghost; ghost.name = "ghost"; ghost.s = {{'a'}};
     a.elems = {mid, tip, ghost};
     fs.anims = {a};
@@ -460,6 +638,28 @@ static void test_pose() {
     CHECK(pose(rev, g.data(), g.size(), out.animations[0], 2, &p) && near_(p.world[2].m[3], 1) && near_(p.world[1].m[3], 4) && near_(p.world[0].m[3], 4), "bones in any order: parents are posed first");
 }
 
+static void test_pose_sine() {
+    // A turn of 0.3 radians about z is 12.2231 units of the game's table: row 12 and 0.2231 of the way to row 13, sin = 0.29550454 and
+    // cos = 0.95528668 (the true values are 0.29552021 and 0.95533649: the game's table is 1.6e-5 and 5e-5 off).
+    // The bone's bind scale is 2 and its bind translation (5, 6, 7): the animation leaves both absent, so they stay.
+    Model sk; Bone b; b.name = "bone"; b.scale[0] = b.scale[1] = b.scale[2] = 2; b.translation[0] = 5; b.translation[1] = 6; b.translation[2] = 7; sk.bones.push_back(b);
+    FileSpec fs; AnimSpec a; a.section = 8; a.frames = 1;
+    ElemSpec e; e.name = "bone"; e.s = {{'a'}, {'a'}, {'a'}, {'c', 0}, {'c', 0}, {'c', 0.3f}, {'a'}, {'a'}, {'a'}};
+    a.elems = {e}; fs.anims = {a};
+    const Bytes f = build(fs); BchAnimations out; Pose p;
+    CHECK(bch_read_animations(f.data(), f.size(), &out) == BchStatus::Ok && pose(sk, f.data(), f.size(), out.animations[0], 0, &p), "poses");
+    const float* l = p.local[0].m;
+    CHECK(near_(l[0], 2 * 0.95528668f, 4e-7f) && near_(l[4], 2 * 0.29550454f, 4e-7f) && near_(l[1], -2 * 0.29550454f, 4e-7f) && near_(l[5], 2 * 0.95528668f, 4e-7f), "the rotation comes from the game's sine table, scaled by the bind scale");
+    CHECK(l[3] == 5 && l[7] == 6 && l[11] == 7 && l[10] == 2, "absent scale and translation keep the bind pose");
+    // angles the game's reduction cannot finish (infinity, NaN, too large to change by subtracting) read as 0: FIX (A)
+    for (float bad : {INFINITY, -INFINITY, NAN, 1e30f}) {
+        FileSpec g = fs; g.anims[0].elems[0].s[3] = {'c', bad};
+        const Bytes gb = build(g);
+        BchAnimations o2; Pose p2;
+        CHECK(bch_read_animations(gb.data(), gb.size(), &o2) == BchStatus::Ok && pose(sk, gb.data(), gb.size(), o2.animations[0], 0, &p2) && std::isfinite(p2.local[0].m[0]) && std::isfinite(p2.local[0].m[5]), "an angle that cannot be reduced does not hang or poison the pose");
+    }
+}
+
 static void test_hostile() {
     // a file with every kind of animation, and a wrapper curve
     FileSpec base;
@@ -467,7 +667,7 @@ static void test_hostile() {
     CurveSpec c; c.interp = kCurveHermite; c.quant = kQuantUnified96; putf(c.keys, 0); putf(c.keys, 1); putf(c.keys, 3); putf(c.keys, 4); putf(c.keys, 9); putf(c.keys, 3);
     CurveSpec w = c; w.wrapper = true;
     a.curves = {c, w};
-    ElemSpec e; e.name = "b"; e.s = {{'v', 0, 0}, {'v', 0, 1}, {'a'}, {'a'}, {'a'}, {'a'}, {'a'}, {'a'}, {'a'}};
+    ElemSpec e; e.name = "b"; e.s = {{'v', 0, 0}, {'v', 0, 1}, {'c', 1}, {'a'}, {'a'}, {'a'}, {'a'}, {'a'}, {'a'}};
     a.elems = {e};
     AnimSpec m = a; m.section = 9; m.elems[0].skeletal = false; m.elems[0].type = 0x00050001; m.elems[0].slots = 4;
     AnimSpec v = a; v.section = 10; v.elems.clear(); v.curves.clear();
@@ -477,7 +677,7 @@ static void test_hostile() {
     CHECK(bch_read_animations(build(base).data(), build(base).size(), &out) == BchStatus::Ok && out.animations.size() == 4, "the base file reads");
     CHECK(out.animations[2].kind == kAnimVisibility && out.animations[3].kind == kAnimCamera && out.animations[2].elements.empty(), "visibility and camera animations keep their headers");
     { FileSpec f = base; f.anims[0].declared_elems = 0x7FFFFFFF; Bytes b = build(f); CHECK(bch_read_animations(b.data(), b.size(), &out) == BchStatus::BadAnimation && out.animations.empty(), "an element count that does not fit"); }
-    { FileSpec f = base; f.anims[0].elems.assign(4097, f.anims[0].elems[0]); Bytes b = build(f); CHECK(bch_read_animations(b.data(), b.size(), &out) == BchStatus::BadAnimation, "4,097 real elements are over the cap");
+    { FileSpec f = base; const ElemSpec one = f.anims[0].elems[0]; f.anims[0].elems.assign(4097, one); Bytes b = build(f); CHECK(bch_read_animations(b.data(), b.size(), &out) == BchStatus::BadAnimation, "4,097 real elements are over the cap");
       f.anims[0].elems.resize(4096); b = build(f); CHECK(bch_read_animations(b.data(), b.size(), &out) == BchStatus::Ok && out.animations[0].elements.size() == 4096, "4,096 are read"); }
     { FileSpec f = base; f.anims[0].declared_elems = 4097; f.pad_cont = 4097 * 4 + 64; f.anims[0].elem_table_override = 0; Bytes b = build(f); CHECK(bch_read_animations(b.data(), b.size(), &out) == BchStatus::BadAnimation, "more than 4,096 elements (over the cap, in a table that fits)"); }
     { FileSpec f = base; f.anims[0].elem_table_override = 0x7FFFFFF0; Bytes b = build(f); CHECK(bch_read_animations(b.data(), b.size(), &out) == BchStatus::BadAnimation, "an element table outside the file"); }
@@ -506,6 +706,50 @@ static void test_hostile() {
           }
       }
       CHECK(leaked == 0, "damaging any byte never crashes, never reads past the file, and never leaves a half-read result"); }
+    // a file with a baked transform, visibility bits and a camera: every prefix and every damaged byte, elements evaluated at odd frames
+    { FileSpec sp;
+      AnimSpec ba; ba.section = 8; ba.frames = 2;
+      ElemSpec be; be.name = "arm"; be.type = 0x00070000; be.flags_override = 0;
+      be.fill = [](Builder& B, size_t eo) {
+          const size_t r1 = B.alloc(0x10), r2 = B.alloc(0x10), r3 = B.alloc(0x10);
+          baked_record(B, r1, 0, 2, 1, 2, floats({1, 1, 1, 1, 1, 1, 2, 2, 2}));
+          baked_record(B, r2, 0, 2, 0, 0, floats({0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1}));
+          baked_record(B, r3, 0, 2.5f, 1, 1, floats({0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3}));
+          B.ptr(eo + 0xC, TC, (uint32_t)r1); B.ptr(eo + 0x10, TC, (uint32_t)r2); B.ptr(eo + 0x14, TC, (uint32_t)r3);
+      };
+      ba.elems = {be};
+      AnimSpec va; va.section = 10; va.frames = 10;
+      ElemSpec ve; ve.name = "m"; ve.type = 0x0008002f;
+      ve.fill = [](Builder& B, size_t eo) { B.u32(eo + 12, f2u(9)); B.cont[eo + 0x11] = 1; B.ptr(eo + 0x14, TRAW, B.add_raw({0xB3, 0})); B.u32(eo + 0x18, 10); };
+      va.elems = {ve};
+      AnimSpec ca; ca.section = 12; ca.frames = 4; ca.flags = 1; ca.cam = {0, 0, 0, 1, 2, 0xFF, 0xFF, 0xFF, 0xFF, 2, 0, 0};
+      ElemSpec ce; ce.name = ""; ce.type = 0x00040025; ce.s = {{'a'}, {'a'}, {'a'}, {'a'}, {'a'}, {'a'}, {'c', 1}, {'c', 2}, {'c', 3}};
+      ElemSpec ce2; ce2.name = ""; ce2.type = 0x00030026; ce2.skeletal = false; ce2.slots = 3; ce2.s = {{'c', 4}, {'c', 5}, {'a'}};
+      ElemSpec ce3; ce3.name = ""; ce3.type = 0x0000002c; ce3.skeletal = false; ce3.slots = 1; ce3.s = {{'c', 6}};
+      ca.elems = {ce, ce2, ce3};
+      sp.anims = {ba, va, ca};
+      Bytes b = build(sp);
+      BchAnimations o;
+      CHECK(bch_read_animations(b.data(), b.size(), &o) == BchStatus::Ok && o.animations.size() == 3, "the special file reads");
+      int leaked = 0;
+      auto touch = [&](const Bytes& g, const BchAnimations& oo) {
+          for (const Animation& an : oo.animations) {
+              for (const Element& el : an.elements) {
+                  bool has[3]; float sc[3], q[4], tr[3], t9[9]; bool vis;
+                  for (float fr : {0.0f, 1.5f, -3.0f, 1e9f, -1e9f, 2.5f}) { evaluate_element7(g.data(), g.size(), el, fr, has, sc, q, tr); evaluate_visibility(g.data(), g.size(), el, fr, &vis); evaluate_element(g.data(), g.size(), an, el, fr, t9); }
+              }
+              CameraValues cv; evaluate_camera(g.data(), g.size(), an, 2.5f, &cv); evaluate_camera(g.data(), g.size(), an, -1e9f, &cv);
+          }
+      };
+      touch(b, o);
+      for (size_t n = 0; n < b.size(); n++) { BchAnimations x; if (bch_read_animations(b.data(), n, &x) != BchStatus::Ok && !x.animations.empty()) leaked++; }
+      for (size_t i = 0; i < b.size(); i++) for (uint8_t v : {0x00, 0xFF, 0x80, 0x7F}) {
+          Bytes g = b; g[i] = v; BchAnimations x;
+          const BchStatus st = bch_read_animations(g.data(), g.size(), &x);
+          if (st != BchStatus::Ok) { if (!x.animations.empty()) leaked++; }
+          else touch(g, x);
+      }
+      CHECK(leaked == 0, "damaging any byte of a file with baked, visibility and camera elements never crashes or leaves a half result"); }
     { Bytes tiny(3, 0); BchAnimations o; CHECK(bch_read_animations(tiny.data(), tiny.size(), &o) == BchStatus::TooShort, "three bytes"); }
     { Bytes b = build(base); b[4] = 8; BchAnimations o; CHECK(bch_read_animations(b.data(), b.size(), &o) == BchStatus::BadVersion, "version 8 is refused"); }
     { FileSpec f = base; f.version = 0x20; Bytes b = build(f); CHECK(bch_read_animations(b.data(), b.size(), &out) == BchStatus::Ok && out.version == 0x20 && out.animations.size() == 4, "a version 0x20 file reads"); }
@@ -520,6 +764,10 @@ int main(int argc, char** argv) {
         {"wrapper_form", test_wrapper_form},
         {"elements", test_elements},
         {"pose", test_pose},
+        {"pose_sine", test_pose_sine},
+        {"baked_transform", test_baked_transform},
+        {"visibility", test_visibility},
+        {"camera", test_camera},
         {"hostile", test_hostile},
     };
     for (const T& t : tests) {

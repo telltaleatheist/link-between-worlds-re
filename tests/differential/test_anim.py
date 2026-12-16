@@ -13,7 +13,7 @@ from check import test
 ROOT = native.ROOT
 MODULE = ['src/platform/assets/texture_info.h', 'src/platform/assets/texture_info.cpp', 'src/platform/assets/bch.h', 'src/platform/assets/bch.cpp',
           'src/platform/assets/bch_view.h', 'src/platform/assets/bch_view.cpp', 'src/platform/assets/bch_model.h',
-          'src/platform/assets/bch_model.cpp', 'src/platform/assets/bch_anim.h', 'src/platform/assets/bch_anim.cpp', 'src/platform/gfx/texture/texture.h', 'src/platform/gfx/texture/texture.cpp',
+          'src/platform/assets/bch_model.cpp', 'src/platform/assets/bch_anim.h', 'src/platform/assets/bch_anim.cpp', 'src/crt/game_sine.h', 'src/platform/gfx/texture/texture.h', 'src/platform/gfx/texture/texture.cpp',
           'tests/assets/anim_tests.cpp']
 _exe = []
 
@@ -24,7 +24,7 @@ def exe():
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('anim_tests.exe' if sys.platform == 'win32' else 'anim_tests')
         flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
-        cmd = [native.compiler(), '-std=c++14', '-O1', '-Wall', '-I' + str(ROOT), '-I' + str(ROOT / 'src/platform/assets'), '-I' + str(ROOT / 'src/platform/gfx/texture')] + \
+        cmd = [native.compiler(), '-std=c++14', '-O1', '-Wall', '-I' + str(ROOT), '-ffp-contract=off', '-I' + str(ROOT / 'src/platform/assets'), '-I' + str(ROOT / 'src/platform/gfx/texture')] + \
               [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + flags + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
@@ -55,5 +55,5 @@ def _t(name):
     return _run
 
 
-for _n in ['hermite_encodings', 'linear_step', 'repeat', 'wrapper_form', 'elements', 'pose', 'hostile']:
+for _n in ['hermite_encodings', 'linear_step', 'repeat', 'wrapper_form', 'elements', 'pose', 'pose_sine', 'baked_transform', 'visibility', 'camera', 'hostile']:
     _t(_n)

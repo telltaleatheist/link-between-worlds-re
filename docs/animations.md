@@ -14,7 +14,14 @@ The animation curve code is **separate** from the layout curves (ALBW-54, 0x003F
 | 0x00566F70 | repeat handler (hold, wrap, mirror) |
 | 0x00690ADC | evaluates a whole transform element; 0x00690C88 the nine independent slots |
 | 0x003E1A24 | Hermite blend |
-| 0x003E1F40 | euler angles to matrix (the game interpolates a sine table at 0x006A6D54; we use sinf/cosf) |
+| 0x003E1F40 | euler angles to matrix, through the sine table at 0x006A6D54 (reproduced bit for bit, below) |
+| 0x003E1DC8 | quaternion to 3x4 matrix, normalizing inside |
+| 0x005680A0 | a baked transform element (primitive 7) |
+| 0x0068FD18, 0x0068FC18 | baked vector and quaternion curves |
+| 0x00567F40 | visibility elements |
+| 0x00690240, 0x006911F4, 0x00691234 | material and camera elements: one slot, three slots |
+| 0x00122688 | the camera animation player |
+| 0x006905DC | the skeletal element loop (primitives 4, 7 and the rest) |
 | 0x0067A5F0, 0x0067A510 | step, 64-bit and 32-bit keys |
 | 0x0067AAB8, 0x0067A940 | linear, 64-bit and 32-bit keys |
 | 0x0067B770, B678, B558, B458, B35C, B1D8 | Hermite, quantizations 0 to 5 |
@@ -22,7 +29,7 @@ The animation curve code is **separate** from the layout curves (ALBW-54, 0x003F
 ## Container
 
 Sections 8, 9, 10, 12 of the BCH content table hold skeletal, material, visibility and camera animations. Each animation: +0 name, +4 u16 flags,
-+8 float frame count, +0xC element table, +0x10 element count. The loop flag is read as flags bit 0; **not checked in the game's code**.
++8 float frame count, +0xC element table, +0x10 element count. The loop flag is header flags bit 0: checked for camera animations (0x00122688 wraps or clamps on it, below); for skeletal ones it is read the same way, not checked in the skeletal player.
 
 ## Curves
 
@@ -48,21 +55,58 @@ Not preserved: the game compares integer key indexes for the 12-bit and 8-bit ke
 
 ## Elements
 
-Skeletal element (type word 0x00040000, 0x30 bytes): name, type, flags, then nine slots (scale xyz, rotation xyz in radians, translation xyz). Flags: bits
-6-8, 9-11, 13-15 = slot is a float constant; bits 16-24 = slot absent (scale 1, rotation 0, translation 0). A null pointer with neither bit is absent.
-Material element: type low half = target, high half = primitive (0 and 6: 1 slot, 2: 2, 5: 4); slot i is absent at flag bit i, constant at bit 8+i
-(**inferred from the flag histograms, not checked in the game's code**).
+Every element is `name, type word (low half the target, high half the primitive), flags`, then the primitive's own words. The primitive says
+what the rest is.
+
+- **4, a nine-slot transform** (skeletal, 0x30 bytes; camera position): slots scale xyz, rotation xyz (radians), translation xyz at +0xC to +0x2C.
+  Slot constant bits 6, 7, 8 (scale), 9, 10, 11 (rotation), 13, 14, 15 (translation). A group is absent **as a whole** when any of its bits is set
+  (0x70000 scale, 0x380000 rotation, 0x1c00000 translation): 0x00690ADC tests the group, not the slot.
+- **7, a baked transform** (skeletal, 0x18 bytes, 137 in the dump): words at +0xC scale, +0x10 rotation, +0x14 translation, each a pointer. Flags:
+  scale absent 0x20 and constant 4; rotation absent 0x10 and constant 2; translation absent 8 and constant 1. A constant's pointer leads to 3 floats
+  (scale, translation) or 4 (a quaternion x y z w). Otherwise it leads to a baked curve record `start, end, pre, post, values offset` (0x10 bytes):
+  one value (3 or 4 floats) for each whole frame. At a whole frame the value is that frame's; at a fraction it is `a + frac * (b - a)` of
+  the two around it, componentwise (a quaternion is not renormalized there; the matrix routine normalizes); where the range's end equals the
+  frame it is the next value (0x0068FD18). The rotation matrix is the quaternion routine 0x003E1DC8.
+- **8, visibility** (0x1C bytes, 113 in the dump): +8 start, +0xC end, +0x10 repeat modes, +0x14 a bit array, +0x18 the number of bits (frames).
+  One bit means a constant (bit 0). Else the frame (repeat modes applied) minus the start picks the bit, the last bit when the range's end equals
+  it; the bit says shown. Target 0x2f is a mesh of the model (the game keeps a mask of them); other targets set a flag byte (0x00567F40).
+- **0 and 6, 3, 2, 5: slots** in material and camera animations: one slot (0 and 6), two (2), three (3), four (5). Bit i of the flags says slot i is a
+  constant, bit 8 + i that it is absent (0x00690240, 0x006911F4, 0x00691234); otherwise the word is a curve. ALBW-62 had these two bits swapped.
+- **Camera animations** (127: 85 with a position transform at target 0x25, 2 with a three-slot target 0x26, 50 with a three-slot target 0x29,
+  37 with a single slot at target 0x2c): header bytes +0x18 to +0x23 hold the mode (byte +0x18) and the element index of each channel
+  at +0x1a to +0x21 (0xff none). In the aim mode (mode 0, 3 animations) the game takes the position from the transform's translation, the point looked at
+  from the channel at +0x1b, the roll from +0x1c and the field of view from +0x21 (0x00122688), and a slot left absent leaves its previous value. Mode 2
+  (124 animations) feeds the +0x1e channel; what modes 1 and 2 do with their channels is **not checked**. Loop flag: wrapped (negative frames are brought
+  up by whole lengths, then modulo the length; the modulo is the library routine at 0x00590DEC, read as fmodf) or held between 0 and the frame count.
+- Where they are (names from the dump's own paths): camera animations in the Demo1 to Demo10 files, Demo6.szs, StaffRollCamera and TitleCamera;
+  visibility animations in the Demo1, 3, 4, 5, 6, 7, 8, 9 and 10 files.
 
 ## Pose
 
-Local = T * R * S with R = Rz * Ry * Rx, column vectors; world = parent world * local; skin = world * inverse bind (3x4 affine). A bone no element names
-keeps its bind transform; a frame is clamped to [0, frames], or wrapped when the loop flag is set. Parent scale compensation: not checked.
+Local = scale on the columns of the rotation, with the translation in the last column; world = parent world * local; skin = world * inverse bind
+(3x4 affine). The game keeps scale apart from the rotation matrix (the bone record has the scale at +4 to +0xC and the matrix at +0x10): how a parent's
+scale compensation is applied is **not checked**.
 
-## Not decoded (flagged, never guessed)
+**The rotation is the game's own.** Euler angles go through 0x003E1F40: radians times 0x4222F983 (40.743664, 256 / 2 pi) give table units, 256 to a
+turn. Each angle is made positive, reduced below 65536 by subtraction, split into a whole part (low 8 bits, the row) and a fraction. The table at
+0x006A6D54 has 256 rows of four floats: sin, cos, the next row's sin minus this one's, the same for cos. Sine is `sin + frac * dsin`, cosine
+`cos + frac * dcos`, with the sign of the angle put back on the sine. R = Rz * Ry * Rx. Multiplies and adds round separately (the VFP's chained
+multiply-add). The table is **computable**, bit for bit: sin and cos of i / 256 turn in double, rounded to float, the slopes the difference of the
+doubles rounded once, with exact 0 and 1 at the quarter turns. `src/crt/game_sine.h` generates it, so nothing is read from the game; the
+differential test compares all 1,024 words with the game's. The routine, the table and the quaternion routine are tested bit for bit against the
+original in Unicorn (tests/differential/test_game_sine.py). Angles the reduction loop cannot finish are guarded (docs/fixes.md).
 
-- Visibility (section 10): headers and names only, no elements (42 animations).
-- Skeletal elements with type word 0x00070000 (137): kept, flagged unsupported.
-- Camera (section 12): headers only (127).
+A part the animation leaves absent keeps the bone's bind value, not 0 or 1: 0x00690ADC and 0x005680A0 do not write it, so it stays what the bone
+record held. That the record starts as the bind pose is **not checked** (the player at 0x00168E9C blends layers into it); the dump says it is plausible:
+of 52,660 matched bones with an absent translation group 50,542 have a bind translation that is not zero, and of 4,819 with an absent rotation group 897
+do not have a bind rotation of zero. A bone no element names keeps its bind transform. The frame is wrapped by the loop flag (modulo the frame count) or
+held at 0 and the frame count.
+
+## Not decoded or not checked
+
+- What camera modes 1 and 2 do with their channels.
+- The skeletal player's own frame handling (the loop flag is checked for camera animations only), the blending of layers, and scale compensation.
+- Primitive 6 (a texture pattern index) is read as one slot; how the game uses the value is not checked here.
 - Version 6 and 8 files (7): refused, as for models.
 
 ## Dump counts (local check, never committed)
@@ -70,5 +114,12 @@ keeps its bind transform; a frame is clamped to [0, frames], or wrapped when the
 Animations read: 9,911 skeletal, 2,420 material, 42 visibility, 127 camera; 7 files not read (version). Curves by interpolation and quantization: step 6 x1,016,
 step 7 x754, linear 6 x83, linear 7 x1,006, Hermite 0 x1,965, 1 x519, 2 x1,493, 3 x276,906, 4 x595, 5 x3,830; no invalid curve. Repeat modes (pre, post):
 0/0 x282,572, 0/1 x32, 1/0 x864, 1/1 x5,304. Loop flag set on 5,818, clear on 6,682. Skeletal tracks: 162,610, of which 129,394 name a bone of the archive's
-best-matching model; 83 animations have no model with a matching name. 19,656 poses (every skeletal animation with a model, at frame 0 and at its last frame):
-0 non-finite matrices.
+best-matching model; 83 animations have no model with a matching name.
+
+Decoded in full: 113 visibility elements (103 constants, 10 with bits; all valid, all target 0x2f), 137 baked transforms (rotation: 100 curves, 7 constants,
+30 absent; translation: 31 curves, 2 constants, 104 absent; scale: 9 constants, 128 absent), 127 camera animations with 174 elements. None unsupported; all
+evaluate at their first and last frame.
+
+Poses with the game's sine: 19,656 (every skeletal animation with a model, at frame 0 and at its last frame): 0 non-finite matrices. Against the same poses with
+`sinf` and `cosf`: of 298,548 bone matrices (world and skinning) 269,431 differ by more than 1e-6 and 3,990 by more than 1e-3; of the poses 18,132 have one over
+1e-6 and 540 over 1e-3.
