@@ -16,6 +16,10 @@ game runs under the emulator.
   `strlen_00103CBC` (a string helper), and `arm_fpscr_mode` (the harness's own mode). The helpers in `src/crt/arm_float.h`
   have their own: `conv_float_to_int`, `conv_int_to_float`, `conv_float_widths` and `nan_default`, each against the VFP
   conversion instruction itself, written into scratch code space as the instruction words the game uses.
+- Tests that run nothing from the original register the same way (`test_menus.py`, `test_messages.py`, `test_regions.py`...). The
+  dump checker's are `dumpcheck_*` in `tests/differential/test_dumpcheck.py`: one ledger test for each check in
+  `tools/test_dump_check.py` (made-up NCCH images and product codes), with `tools/dump_check.py` and that file as sources. Run
+  them through the ledger like the rest; `tools/test_dump_check.py` still runs alone with python3, but a pass there is not recorded.
 - Python with `unicorn` (`pip install unicorn`), a C++ compiler on the path (`CXX`, default `clang++`). The same shape as the
   other rebuilds' differential tests: Python for drawing inputs and comparing, ctypes for the native side.
 
