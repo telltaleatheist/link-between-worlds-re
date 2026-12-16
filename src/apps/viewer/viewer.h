@@ -18,6 +18,7 @@
 #include "byaml.h"
 #include "layout_raster.h"
 #include "message.h"
+#include "menu.h"
 #include "message_text.h"
 #include "region.h"
 #include "mixer.h"
@@ -30,6 +31,8 @@
 namespace albw_viewer {
 
 constexpr int kScreenWidth = 320, kScreenHeight = 240;   // the touch screen
+// The menu's picture: the top screen's width (the stand-in game view), a header strip above it and the page's height below.
+constexpr int kMenuWidth = 400, kMenuHeader = 20, kMenuHeight = kMenuHeader + kScreenHeight;
 
 struct Report {
     std::vector<std::string> notes;   // what could not be loaded and why, in plain words (never fatal ones)
@@ -60,6 +63,17 @@ public:
     // The table of what each page shows when it opens (shared/page_states.toml's text; docs/touch-screen.md). Before open(); without one,
     // every page opens by the by-name rule alone. Errors in it are put in notes().
     void set_page_states(const std::string& toml_text);
+
+    // Turns the viewer into the one-screen menu (docs/menu.md): `toml_text` is shared/menu.toml. After open(). Pages the dump has no layout for are
+    // left out (a note says which). False with *why when no page is left.
+    bool set_menu(const std::string& toml_text, std::string* why);
+    bool menu_mode() const { return menu_ != nullptr; }
+    bool menu_open() const { return menu_ && menu_->is_open(); }
+    int menu_page() const { return menu_ ? menu_->page() : -1; }
+    bool menu_sliding() const { return menu_ && menu_->sliding(); }
+    // The size of image(): the touch screen's, or the menu's.
+    int view_width() const { return menu_ ? kMenuWidth : kScreenWidth; }
+    int view_height() const { return menu_ ? kMenuHeight : kScreenHeight; }
 
     bool open(const std::string& dump_path, const std::string& code_bin, const std::string& strings_csv, std::string* why);
     // Tests only: sound tables to use instead of reading code.bin.
@@ -111,6 +125,10 @@ private:
     void load_page();
     void refresh_targets();
     void render_base();
+    const albw_ui::RasterImage& page_image();                 // the page as the touch screen shows it, with the highlight and the corner text
+    bool show_layout(const std::string& layout);
+    void menu_keys(const albw_input::PadState& pad);
+    void draw_menu();
     std::string tr(const std::string& key, const std::map<std::string, std::string>& args = {}) const;
     void draw_text(albw_ui::RasterImage* img, const std::string& text, int x, int y);
     void move_focus(int dir);
@@ -136,6 +154,8 @@ private:
     struct Hold { albw_assets::Anim anim; std::string group; bool at_last = false; };
     std::vector<Hold> holds_;                                 // the page's rows of the state table, rested on the frame they name
     albw_ui::PageStates states_;
+    std::unique_ptr<albw_ui::MenuState> menu_;
+    albw_ui::RasterImage slide_old_, menu_canvas_;
     bool have_states_ = false;
     albw_assets::Layout posed_layout() const;                 // the page's layout with its animations and rows applied
     int anim_frame_ = 0, anim_end_ = 0;

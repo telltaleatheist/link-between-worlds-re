@@ -66,6 +66,11 @@ opened) and the program ends. A layout or sound that cannot be read is skipped w
   compiled in: `tools/check_binary_paths.py <binary>` scans a built program for the source folder, the build folder (`--also`) and the home folder, and
   the ledger test `datapath_binary_clean` does it for the viewer.
 
+## The one-screen menu
+
+`--menu` shows the pages as the one-screen menu instead of one at a time: Select opens it, L and R turn the pages, B closes it (docs/menu.md).
+It works with `--headless --script` the same way; the picture is then 400 x 260.
+
 ## Every page at once
 
 `--headless --pages [--dump-png <folder>]` draws every page after its open animation (pictures named `NN_<page>.png`) and prints one line per page with its

@@ -8,6 +8,7 @@ namespace albw_viewer {
 struct Args {
     std::string dump, code_bin, write_dir, strings, script, png_dir;
     bool headless = false;
+    bool menu = false;        // --menu: the one-screen menu instead of one page at a time
     bool all_pages = false;   // headless: draw every page (after its open animation) to png_dir and report the text counts of each
     std::string language;     // --language: the language of the game's text (default: the setting, then the system's)
     long frames = 0;          // headless: how many 1/60 s steps to run

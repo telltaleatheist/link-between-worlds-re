@@ -65,5 +65,5 @@ def _t(name):
     return _run
 
 
-for _n in ['pages', 'focus', 'refusals', 'music', 'headless', 'args', 'text']:
+for _n in ['pages', 'focus', 'refusals', 'music', 'headless', 'args', 'text', 'menu']:
     _t(_n)

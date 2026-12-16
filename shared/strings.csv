@@ -104,3 +104,7 @@ viewer.button,"The viewer's corner text after A is pressed on a highlighted butt
 viewer.music,"The viewer's corner text while a sound plays. {name} is the sound's name in the game's sound archive (not translated).",Playing: {name}
 viewer.no_music,"The viewer's corner text when Y or X is pressed but no music can play (the sound tables from code.bin are missing, or the dump has no such sound).",No music: give the viewer code.bin
 viewer.cannot_play,"The viewer's corner text when a sound is refused. {name} is the sound's name (not translated).",Cannot play {name}
+menu.page.map,"The one-screen menu's header: the name of the page that holds the world map. Keep it short (about 8 letters).",Map
+menu.page.items,"The one-screen menu's header: the name of the page that holds the items. Keep it short (about 8 letters).",Items
+menu.page.gear,"The one-screen menu's header: the name of the page that holds the gear. Keep it short (about 8 letters).",Gear
+menu.hint,"Shown in the corner of the game view while the one-screen menu is closed. Select is the 3DS's Select button.",Select: menu

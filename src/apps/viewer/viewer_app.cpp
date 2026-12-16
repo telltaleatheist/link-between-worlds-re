@@ -35,6 +35,7 @@ Args parse_args(int argc, const char* const* argv) {
         if (s == "--help" || s == "-h") a.help = true;
         else if (s == "--headless") a.headless = true;
         else if (s == "--pages") a.all_pages = true;
+        else if (s == "--menu") a.menu = true;
         else if (name == "--language") { if (value(&a.language)) {} }
         else if (name == "--dump") { if (value(&a.dump)) {} }
         else if (name == "--code-bin") { if (value(&a.code_bin)) {} }
@@ -147,7 +148,7 @@ static Config load_config(const albw_fs::Folders& folders) {
 static bool open_folders(const Args& a, albw_fs::Folders* f, std::string* why) { return albw_fs::resolve_folders(a.write_dir, f, why, true); }
 
 static const char* kUsage =
-    "viewer [--dump <game.3ds>] [--code-bin <code.bin>] [--write-dir <folder>] [--strings <strings.csv>]\n"
+    "viewer [--dump <game.3ds>] [--code-bin <code.bin>] [--write-dir <folder>] [--strings <strings.csv>] [--menu]\n"
     "       [--headless --frames N [--script <file>] [--dump-png <folder>]]\n"
     "The dump and code.bin may also be set in settings.toml under [viewer]. docs/viewer.md has the controls.\n";
 
@@ -169,7 +170,18 @@ static bool open_viewer(Viewer* v, const Args& a, const Config& c, std::string* 
             SDL_free(data);
         }
     }
-    return v->open(dump, !a.code_bin.empty() ? a.code_bin : c.code_bin, strings, why);
+    if (!v->open(dump, !a.code_bin.empty() ? a.code_bin : c.code_bin, strings, why)) return false;
+    if (a.menu) {
+        std::string menu_file;
+        if (!albw_fs::find_program_data_file("menu.toml", &menu_file)) { *why = "menu.toml was not found (docs/viewer.md says where the program looks for its data)."; return false; }
+        size_t n = 0;
+        void* data = SDL_LoadFile(menu_file.c_str(), &n);
+        if (!data) { *why = "menu.toml could not be read."; return false; }
+        const bool ok = v->set_menu(std::string((const char*)data, n), why);
+        SDL_free(data);
+        return ok;
+    }
+    return true;
 }
 
 int run_headless(const Args& a, HeadlessResult* r, std::string* why) {
@@ -289,9 +301,9 @@ int run_viewer(int argc, const char* const* argv) {
     v.apply_audio_config(cfg.audio);
 
     const int start_scale = cfg.scale > 0 ? cfg.scale : 2;
-    SDL_Window* window = SDL_CreateWindow("Viewer", kScreenWidth * start_scale, kScreenHeight * start_scale, SDL_WINDOW_RESIZABLE);
+    SDL_Window* window = SDL_CreateWindow("Viewer", v.view_width() * start_scale, v.view_height() * start_scale, SDL_WINDOW_RESIZABLE);
     SDL_Renderer* ren = window ? SDL_CreateRenderer(window, nullptr) : nullptr;
-    SDL_Texture* tex = ren ? SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, kScreenWidth, kScreenHeight) : nullptr;
+    SDL_Texture* tex = ren ? SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, v.view_width(), v.view_height()) : nullptr;
     if (!tex) {
         say("Viewer", std::string("The window could not be made: ") + SDL_GetError(), true);
         if (ren) SDL_DestroyRenderer(ren);
@@ -325,11 +337,11 @@ int run_viewer(int argc, const char* const* argv) {
             SDL_SetWindowTitle(window, title.c_str());
         }
         const albw_ui::RasterImage& img = v.image();
-        SDL_UpdateTexture(tex, nullptr, img.rgba.data(), kScreenWidth * 4);
+        SDL_UpdateTexture(tex, nullptr, img.rgba.data(), v.view_width() * 4);
         int w = 0, h = 0;
         SDL_GetCurrentRenderOutputSize(ren, &w, &h);
-        int scale = cfg.scale > 0 ? cfg.scale : std::max(1, std::min(w / kScreenWidth, h / kScreenHeight));
-        SDL_FRect dst = {(float)((w - kScreenWidth * scale) / 2), (float)((h - kScreenHeight * scale) / 2), (float)(kScreenWidth * scale), (float)(kScreenHeight * scale)};
+        int scale = cfg.scale > 0 ? cfg.scale : std::max(1, std::min(w / v.view_width(), h / v.view_height()));
+        SDL_FRect dst = {(float)((w - v.view_width() * scale) / 2), (float)((h - v.view_height() * scale) / 2), (float)(v.view_width() * scale), (float)(v.view_height() * scale)};
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
         SDL_RenderClear(ren);
         SDL_RenderTexture(ren, tex, nullptr, &dst);

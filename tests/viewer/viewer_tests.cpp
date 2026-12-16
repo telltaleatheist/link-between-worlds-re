@@ -153,6 +153,56 @@ static void test_focus() {
     CHECK(!v.animation_playing(), "a page with no open animation has nothing to replay");
 }
 
+static void test_menu() {
+    const std::string path = make_world("menu.3ds", {"Gm_ZooB", "Gm_AppleB"}, false);
+    Viewer v;
+    std::string why;
+    CHECK(v.open(path, "", "", &why), "the made-up dump opens");
+    const char* toml = "[menu]\nslide_frames = 3\n[page.zoo]\nlayout = \"Gm_ZooB\"\nlabel = \"menu.page.map\"\n"
+                       "[page.nope]\nlayout = \"Gm_NoSuchB\"\nlabel = \"menu.page.items\"\n[page.apple]\nlayout = \"Gm_AppleB\"\nlabel = \"menu.page.gear\"\n";
+    CHECK(!v.menu_mode(), "no menu until asked for");
+    CHECK(v.set_menu(toml, &why) && v.menu_mode(), "the menu takes the pages the dump has");
+    bool noted = false;
+    for (const std::string& n : v.notes()) noted = noted || (n.find("Gm_NoSuchB") != std::string::npos);
+    CHECK(noted, "the page the dump lacks is left out with a note naming its layout");
+    CHECK(!v.menu_open() && v.view_width() == kMenuWidth && v.view_height() == kMenuHeight, "it starts closed, in the menu's picture size");
+    CHECK(v.image().width == (uint32_t)kMenuWidth && v.image().height == (uint32_t)kMenuHeight, "the picture is the menu's size");
+    v.step(press(albw_input::kR));
+    CHECK(v.menu_page() == 0 && v.page_name() == "Gm_ZooB", "L and R do nothing while the menu is closed");
+    v.step(press(albw_input::kSelect));
+    CHECK(v.menu_open(), "Select opens the menu");
+    v.step(press(albw_input::kR));
+    CHECK(v.menu_page() == 1 && v.page_name() == "Gm_AppleB" && v.menu_sliding(), "R turns to the next page and a slide starts");
+    steps(v, 2);
+    CHECK(v.menu_sliding(), "the slide is still going two steps later");
+    steps(v, 1);
+    CHECK(!v.menu_sliding(), "the slide ends after the three steps menu.toml gives");
+    v.step(press(albw_input::kR));
+    CHECK(v.menu_page() == 0 && v.page_name() == "Gm_ZooB", "R wraps from the last page to the first");
+    v.step(press(albw_input::kL));
+    CHECK(v.menu_page() == 1 && v.page_name() == "Gm_AppleB", "L wraps from the first page to the last");
+    steps(v, 5);
+    // focus stays on the page's own targets: pushing the d-pad every way never leaves them
+    const uint32_t dirs[] = {albw_input::kDpadUp, albw_input::kDpadDown, albw_input::kDpadLeft, albw_input::kDpadRight};
+    bool inside = v.focus() >= 0 && v.focus() < (int)v.target_count();
+    for (int i = 0; i < 12; i++) {
+        v.step(press(dirs[i % 4]));
+        inside = inside && v.focus() >= 0 && v.focus() < (int)v.target_count();
+    }
+    CHECK(inside, "the d-pad keeps the highlight on a target of the page");
+    v.step(press(albw_input::kA));
+    CHECK(!v.shown_name().empty(), "A shows the highlighted target's name");
+    v.step(press(albw_input::kB));
+    CHECK(!v.menu_open(), "B closes the menu");
+    v.step(press(albw_input::kSelect));
+    CHECK(v.menu_open() && v.menu_page() == 1, "Select opens it again on the page it was left on");
+    v.step(press(albw_input::kSelect));
+    CHECK(!v.menu_open(), "Select closes it");
+    Viewer w;
+    CHECK(w.open(path, "", "", &why), "a second viewer opens");
+    CHECK(!w.set_menu("[page.x]\nlayout = \"Gm_NoSuchB\"\nlabel = \"k\"\n", &why) && !why.empty(), "a menu with no page the dump has is refused in words");
+}
+
 static void test_refusals() {
     std::string why;
     {
@@ -289,7 +339,7 @@ static void test_args() {
 
 int main(int argc, char** argv) {
     struct T { const char* name; void (*fn)(); };
-    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}};
+    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}};
     if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO)) { printf("SDL_Init failed\n"); return 1; }
     int ran = 0;
     for (const T& t : tests)

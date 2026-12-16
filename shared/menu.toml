@@ -1,0 +1,23 @@
+# The one-screen menu (docs/menu.md): which pages it holds, in order. Select opens it; L and R turn the pages, wrapping at the ends.
+# Each [page.<name>] gives the layout of the touch-screen page it shows (docs/touch-screen.md names them) and the key in strings.csv
+# of the word in the header strip. To change the order, move a table; to drop a page, delete its table. A layout the player's dump
+# does not have is left out. Unknown keys are ignored.
+
+[menu]
+# Steps (1/60 s each) the slide between two pages takes, 0 to 60. 0: the next page appears at once.
+slide_frames = 8
+
+# The world map: zoom, the Maiamai map and Irene's bell are its buttons.
+[page.map]
+layout = "Gm_FieldMap"
+label = "menu.page.map"
+
+# The items, with a cursor.
+[page.items]
+layout = "Gm_MainSystemItemB"
+label = "menu.page.items"
+
+# The gear: sword, clothes, the pendants and the counters (the grid of the Collect page; its frame, Gm_MainSystemCollectB, is empty alone).
+[page.gear]
+layout = "Gm_MainSystemCollectContentsB"
+label = "menu.page.gear"

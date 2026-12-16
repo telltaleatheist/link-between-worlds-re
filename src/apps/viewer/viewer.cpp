@@ -348,8 +348,62 @@ void Viewer::play_music(bool stream) {
     else { music_name_.clear(); notice_ = tr("viewer.cannot_play", {{"name", name}}); }
 }
 
+bool Viewer::show_layout(const std::string& layout) {
+    for (size_t i = 0; i < pages_.size(); i++)
+        if (pages_[i] == layout) { set_page((int)i); return true; }
+    return false;
+}
+
+bool Viewer::set_menu(const std::string& toml_text, std::string* why) {
+    albw_ui::MenuConfig cfg;
+    albw_ui::parse_menu(toml_text, &cfg);
+    for (const std::string& err : cfg.errors) notes_.push_back("menu: " + err);
+    std::vector<albw_ui::MenuPage> kept;
+    for (const albw_ui::MenuPage& pg : cfg.pages) {
+        if (layouts_.count(pg.layout)) kept.push_back(pg);
+        else notes_.push_back("menu: the page " + pg.id + " names the layout " + pg.layout + ", which this dump does not have; it is left out.");
+    }
+    cfg.pages = kept;
+    if (cfg.pages.empty()) { *why = "The menu holds no page the dump can show. Check the page list in menu.toml."; return false; }
+    menu_.reset(new albw_ui::MenuState(cfg));
+    show_layout(cfg.pages[0].layout);
+    return true;
+}
+
+void Viewer::menu_keys(const PadState& pad) {
+    const uint32_t p = pad.pressed;
+    const std::vector<albw_ui::MenuPage>& pages = menu_->config().pages;
+    if (p & kSelect) {
+        menu_->toggle();
+        if (menu_->is_open()) show_layout(pages[(size_t)menu_->page()].layout);
+        return;
+    }
+    if (!menu_->is_open()) return;
+    if (p & kB) { menu_->close(); return; }
+    const int dir = (p & kR) ? 1 : (p & kL) ? -1 : 0;
+    if (dir) {
+        slide_old_ = page_image();
+        if (menu_->turn(dir)) show_layout(pages[(size_t)menu_->page()].layout);
+    }
+    if (p & kDpadUp) move_focus(0);
+    if (p & kDpadDown) move_focus(1);
+    if (p & kDpadLeft) move_focus(2);
+    if (p & kDpadRight) move_focus(3);
+    if (p & kA) shown_name_ = focus_name();
+}
+
 void Viewer::step(const PadState& pad) {
     steps_++;
+    if (menu_) {
+        menu_->step();
+        menu_keys(pad);
+        if (playing_) {
+            anim_frame_++;
+            if (anim_frame_ >= anim_end_) { anim_frame_ = anim_end_; playing_ = false; }
+            refresh_targets();
+        }
+        return;
+    }
     const uint32_t p = pad.pressed;
     if (p & kR) set_page(page_index_ + 1);
     if (p & kL) set_page(page_index_ - 1);
@@ -434,7 +488,7 @@ void Viewer::draw_text(albw_ui::RasterImage* img, const std::string& text, int x
     }
 }
 
-const albw_ui::RasterImage& Viewer::image() {
+const albw_ui::RasterImage& Viewer::page_image() {
     if (base_dirty_) render_base();
     composed_ = base_;
     if (focus_ >= 0 && focus_ < (int)targets_.size()) {   // the highlight: a yellow frame two pixels thick with a dark edge
@@ -452,6 +506,62 @@ const albw_ui::RasterImage& Viewer::image() {
     if (!music_name_.empty()) draw_text(&composed_, tr("viewer.music", {{"name", music_name_}}), 6, 6);
     if (!notice_.empty()) draw_text(&composed_, notice_, 6, 6);
     return composed_;
+}
+
+// A picture copied into the menu's canvas at (x0, y0), each pixel `scale` pixels wide, clipped to the canvas.
+static void blit(albw_ui::RasterImage* dst, const albw_ui::RasterImage& src, int x0, int y0, int scale) {
+    for (int y = 0; y < (int)src.height * scale; y++) {
+        const int dy = y0 + y;
+        if (dy < 0 || dy >= (int)dst->height) continue;
+        for (int x = 0; x < (int)src.width * scale; x++) {
+            const int dx = x0 + x;
+            if (dx < 0 || dx >= (int)dst->width) continue;
+            memcpy(dst->at((uint32_t)dx, (uint32_t)dy), src.at((uint32_t)(x / scale), (uint32_t)(y / scale)), 4);
+        }
+    }
+}
+
+// The menu's picture: a dimmed solid color for the game view, the header strip, and the page (sliding in from the side while it turns).
+void Viewer::draw_menu() {
+    menu_canvas_.width = kMenuWidth;
+    menu_canvas_.height = kMenuHeight;
+    menu_canvas_.rgba.assign((size_t)kMenuWidth * kMenuHeight * 4, 0);
+    for (size_t i = 0; i < menu_canvas_.rgba.size(); i += 4) { menu_canvas_.rgba[i] = 0x1E; menu_canvas_.rgba[i + 1] = 0x24; menu_canvas_.rgba[i + 2] = 0x30; menu_canvas_.rgba[i + 3] = 255; }
+    const std::vector<albw_ui::MenuPage>& pages = menu_->config().pages;
+    if (!menu_->is_open()) {
+        draw_text(&menu_canvas_, tr("menu.hint"), 8, kMenuHeader + 6);
+        return;
+    }
+    const albw_ui::RasterImage& pg = page_image();
+    const int scale = albw_ui::largest_scale(kScreenWidth, kScreenHeight, kMenuWidth, kMenuHeight - kMenuHeader);
+    const int x0 = (kMenuWidth - kScreenWidth * scale) / 2, y0 = kMenuHeader + (kMenuHeight - kMenuHeader - kScreenHeight * scale) / 2;
+    if (menu_->sliding()) {
+        const float pr = menu_->slide_progress();
+        const int d = menu_->slide_dir();
+        blit(&menu_canvas_, slide_old_, x0 - d * (int)(pr * kMenuWidth), y0, scale);
+        blit(&menu_canvas_, pg, x0 + d * (int)((1.0f - pr) * kMenuWidth), y0, scale);
+    } else {
+        blit(&menu_canvas_, pg, x0, y0, scale);
+    }
+    for (int y = 0; y < kMenuHeader; y++)
+        for (int x = 0; x < kMenuWidth; x++) put_px(&menu_canvas_, x, y, 0, 0, 0, 230);
+    const int cell = kMenuWidth / (int)pages.size();
+    for (size_t i = 0; i < pages.size(); i++) {
+        const std::string text = tr(pages[i].label);
+        int w = 0;
+        if (have_font_) w = albw_assets::layout_utf8(font_.font, text.c_str(), text.size(), 512).width;
+        const int cx = (int)i * cell + cell / 2;
+        draw_text(&menu_canvas_, text, cx - w / 2, 2);
+        if ((int)i == menu_->page())
+            for (int y = kMenuHeader - 3; y < kMenuHeader - 1; y++)
+                for (int x = (int)i * cell + 4; x < (int)(i + 1) * cell - 4; x++) put_px(&menu_canvas_, x, y, 255, 220, 0, 255);
+    }
+}
+
+const albw_ui::RasterImage& Viewer::image() {
+    if (!menu_) return page_image();
+    draw_menu();
+    return menu_canvas_;
 }
 
 }  // namespace albw_viewer
