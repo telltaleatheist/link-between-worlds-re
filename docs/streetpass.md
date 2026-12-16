@@ -150,12 +150,94 @@ The rate, the starting count and the stop at 20 are config keys like the coins' 
 
 **Recommendation:** B for the rate, A for the progress window, A for the names. The module story is the next step once Owen picks.
 
+## 5. The service commands, the message layout and the checksum (ALBW-52)
+
+Everything here was read from `code.bin`; "not checked" marks what was not. The mailbox that answers these is
+`src/platform/system/streetpass_box` (docs/fixes.md has its FIX (A) row).
+
+### The commands
+
+Each wrapper writes an IPC request: the first word is `id << 16 | normal words << 6 | translate words`, then the parameters, then
+buffer descriptors (`size << 4 | 0xA` for a buffer the service reads, `size << 4 | 0xC` for one it writes, each followed by the
+pointer). Words listed below are the wrapper's own stores; the session handle is the one at `0x00716784`.
+
+| Wrapper | Request word | Parameters as the wrapper stores them | Reply read back |
+|---|---|---|---|
+| `0x003D135C` | `0x00030104` (id 3) | word 1 a box value, word 2 a byte, word 3 the info buffer size, word 4 the out buffer size; the info buffer (read-only) and the out buffer (written) | result in word 1, a byte count in word 2 |
+| `0x003D13DC` | `0x000E0000` (id 0xE) | none | result, one value in word 2 |
+| `0x003D1418` | `0x00120104` (id 0x12) | words 1 and 3 plus two more, a 0x20 word; one read buffer, one pointer | result, value in word 2 |
+| `0x003D1488` | `0x00110104` (id 0x11) | four words, a 0x20 word; one read buffer | result |
+| `0x003D14E0` | `0x00070106` (id 7) | a box value, a byte, three sizes; three buffers (one fixed at `0x20A`) | result |
+| `0x003D1560` | `0x00100000` (id 0x10) | none | result, one value in word 3 |
+| `0x003D159C` | `0x000100C2` (id 1) | three words, a 0x20 word | result, value in word 2 |
+| `0x003D15EC`, `0x003D1624` | `0x000C0040`, `0x000B0040` (ids 0xC and 0xB) | one word each | result |
+| `0x003D165C` | `0x00080102` (id 8) | two words, a byte, a size; one buffer | result |
+| `0x003D16B8` | `0x000900C2` (id 9) | three words; one buffer | result |
+| `0x003D1700` | `0x000A00C4` (id 0xA) | three words; two buffers | result |
+
+Their callers sit in `0x003D10C4`, `0x003D1168`, `0x003D112C`, `0x003D11D0`, `0x003D12B8`, `0x003D1320`, `0x003D175C`, `0x003D1798`,
+`0x003D17D4`, `0x003D1C10`, `0x003D1C5C`, `0x003D1C98` (and the second session's copies). **Which id is the open, the list, the delete
+and the send: not checked.** What was settled is the one the receive step depends on:
+
+- **The read is id 3** (`0x003D135C`, through `0x003D10C4`, `0x003CFFB0`, `0x003CF0F4`, `0x003CF1AC`, `0x004C5DA8`). `0x003CF0F4` needs the
+  service open, a non-null buffer and a size of at least `0x70`, else it returns `0xE0E10BFD`. The message to read is named by an
+  info structure built by `0x003D231C` and `0x003CEBD8` (`id = low | (high & ~0xF00000) << 8`); its first 8 bytes are the message id as
+  the mailbox takes it (the rest of the structure: not checked). A non-zero count back means a message was read; the parse
+  follows at once (`0x003D1E48`).
+- **"No message"** is `0xC8A10BF0`: `0x003D0C84`, `0x003D0D14`, `0x003CFFB0` and `0x00563DE0` treat it as a reason to reopen the
+  box (`0x003CE91C`) and retry, up to 3 times (`0x00563DE0`), and `0x004C63C4` returns 1 for it. `0xC8810BEF` returns 2,
+  `0xC8810BEA` returns 3, any other failure 4 (`0x004C63C4`).
+- **The send side:** `0x003D1C10` and `0x003D1C5C` (ids 8 and 9) are reached from `0x003D0D14` and `0x003D0D98`, which share the
+  retry on `0xC8A10BF0` with the read. That these are the game's send calls is a guess from the shape of the code, **not checked**; the
+  mailbox accepts any send and drops it.
+
+### The message buffer the game parses (`0x003D1E48`)
+
+The mailbox's reply to the read is a buffer of this layout (all little-endian):
+
+| Offset | Size | What | Checked by the game |
+|---|---|---|---|
+| 0 | 2 | magic `0x6060` | must equal it, else `0xC8E10BE9` |
+| 2 | 2 | not read by the parse | - |
+| 4 | 4 | total size | at most the buffer size |
+| 8 | 4 | header size, at least `0x70` | header + body + `0x20` must not exceed the total size |
+| 0xC | 4 | body size | `0x3C` for a Shadow Link (`0x001526B4`) |
+| 0x10 to 0x6F | `0x60` | the rest of the fixed header, copied whole into the message object (`0x00110D44`) | not read by the parse |
+| 0x70 on | header size - `0x70` | extra header blocks `{type u32, length u32, data}`, each padded to 4, stored by type (`0x003D2158`, at most the object's slots) | `0xE0E10BFD` when it cannot store one |
+| header size | body size | the body | `0x003D213C` returns its pointer and size |
+| after the body | `0x20` | a trailer counted in the total size | - |
+
+The parse takes a buffer of `0x70` to `0x19000` bytes. The game's receive step reads into `0x2800`. What the fixed header's
+other fields mean (ids, flags, times): **not checked**; the receive path traced here reads none of them, so the mailbox leaves
+them zero.
+
+### The checksum
+
+`0x003E300C` is the **standard CRC-32** (reflected polynomial `0xEDB88320`, start `0xFFFFFFFF`, end inverted): it builds the
+256-entry table on its stack, runs the byte loop with the start value passed in `r2` (`0x00560A88` passes -1) and returns the
+inverted result (`0x003E30CC`). The validator checks it over the **first `0x38` bytes** of the body against the word at **+0x38**.
+Tested: 4,302 bodies, random and near the limits, give the same verdict from the original (run in Unicorn) as from our port.
+
+### The validator, tested against the original
+
+`0x00560A68` calls the CRC, the field check `0x00560AB8` and the item check `0x004F01F4`; those three are self-contained and run
+in Unicorn (`tests/differential/test_streetpass_box.py`, `streetpass_vs_original`). With its second argument 0 it skips the name
+filter. **The name filter (`0x00539210`, reached through the text object at `0x006F599C`/`0x006F6C58`) is not self-contained**: it
+needs the game's text system, so it is not run against the original, and the mailbox's own name check (`name_ok`: 1 to 10
+letters, digits, space, `-`, `_`, `.`, `!`) is a deliberately narrow stand-in; whether the real filter passes every name it allows is **not checked**. The item check accepts indexes 0 to 11 (tested at 11 and 12).
+
+### Still not settled
+
+- How the 60-byte body becomes the `0x40`-byte battle record, and the ring's capacity (`+0x924` of the receiving object, set by
+  code not traced). The mailbox's own limit is 20 pending messages, an arbitrary one.
+- Which ids are the open, list and delete (the delete in the receive step is `0x003CF8CC`, called after each message is copied).
+- The info structure's fields past the message id.
+
 ## 4. What cannot be settled without running the game
 
-- The message header's layout and what `0x003D213C` and the box-count calls read from it (so what option A must serve).
+- The message header's other fields and the box-count calls (section 5 has the layout the parse checks).
 - How a received 60-byte body becomes the 0x40-byte battle record (so which of its bytes the received fields fill); the meaning of
   each packed field and of bytes 0x1A to 0x31.
 - The Meadow's real limits (ring capacity and the queue), who reads the ring, and when the Meadow starts (the Gramps setup flag).
 - What a loss does, what is restored after a battle, and the 50 challenges' conditions.
 - The service's command names, and whether anything else (a Mii, the console's profile) is read through other services.
-- Whether `0x003E300C` is the standard CRC-32.
