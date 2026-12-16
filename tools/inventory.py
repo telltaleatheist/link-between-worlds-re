@@ -1,0 +1,344 @@
+#!/usr/bin/env python3
+"""Build docs/port-inventory.tsv and docs/inventory.md: every function, its size, its state
+and its subsystem, with the evidence for the subsystem.
+
+    python3 tools/inventory.py [--analysis DIR] [--out-tsv FILE] [--out-md FILE]
+
+Inputs (all addresses and names, no game bytes): funcs.json (function starts), functions.json
+(upstream's status and source path), shared/symbols.jsonl (names), shared/sdk_areas.tsv (areas
+from albw-native), and the Ghidra exports in analysis-output/ (functions.tsv, edges.txt), which
+come from the player's own code.bin and are git-ignored.
+
+A subsystem is only given where evidence says so; everything else stays "unknown".
+Evidence kinds, strongest first (the TSV says which one decided each row):
+  sdk        the function is in albw-native's SDK area list
+  symbol     its name in shared/symbols.jsonl
+  string     strings it uses that only one subsystem uses (see STRING_RULES)
+  vtable     the other members of its class's vtable are labelled, all one subsystem
+  sandwich   the nearest labelled functions before and after it, with at most SANDWICH_MAX
+             functions between, agree (the linker keeps one class's methods together)
+  sandwich-wide  the same with up to WIDE_MAX between: weaker, tried last
+  callers    at least two functions call it and all are labelled with the same subsystem
+"""
+import argparse
+import collections
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LABELS = ["engine", "graphics-code", "player", "enemies", "npcs", "objects", "world",
+          "game-ui", "sdk/system", "sound-lib", "crt/runtime"]
+SANDWICH_MAX = 12  # unlabelled functions allowed between two agreeing labelled neighbors
+MAX_SHARED = 20    # a function with this many callers or more is a shared helper: neighbors say nothing
+MIN_CALLERS = 2    # a single caller says too little (held-out precision about half)
+WIDE_MAX = 40      # the same, as the weaker "sandwich-wide" evidence, tried last
+
+SDK_AREA = {  # albw-native area -> our label (None: not evidence)
+    "math": "engine", "os-memory/heap": "engine", "framework": "engine",
+    "crt/libc": "crt/runtime",
+    "gfx-middleware": "graphics-code",
+    "snd/dsp": "sound-lib",
+    "gsp/graphics": "sdk/system", "os-threads/sync": "sdk/system", "fs": "sdk/system",
+    "apt": "sdk/system", "hid": "sdk/system", "cfg": "sdk/system", "time": "sdk/system",
+    "system-other": "sdk/system",
+    "game": None, "other/unknown": None,
+}
+
+# Names (shared/symbols.jsonl): first matching rule wins.
+SYMBOL_RULES = [
+    ("player", r"^(void |bool |s32 |u32 )?(Player|Link)\b"),
+    ("enemies", r"(Enemy|Boss|Gimos|GueldMan|Moldworm|Kokko)"),
+    ("sound-lib", r"(SndObj|SoundMgr|Sound)"),
+    ("engine", r"^(void |bool |s32 |u32 |const )?(sead::|StateMgr|operator (new|delete)|checkDerivedRuntimeType|__cxa)"),
+    ("graphics-code", r"\bModel\w*(\(\*[^)]*\))?::|\bShader\w*::"),
+]
+
+# Strings: identifiers that mark one subsystem. A function's votes are counted; ties are unknown.
+STRING_RULES = [
+    ("game-ui", r"^([NLTP]_\w+_\d\d|Touch(On|Decide)|UIMgr\w*|\w+\.bc?flyt|\w+\.bc?lan)$"),
+    ("player", r"^(SE_PL_\w+|Link_\w*|FlatLink\w*)$"),
+    ("enemies", r"^(SE_EN_\w+|Enemy\w+|Gimos\w*|GueldMan|Moldworm)$"),
+    ("npcs", r"^(Npc\w+|npc_\w+)$"),
+    ("objects", r"^(SE_OBJ_\w+|Door\w*|TreasureBox\w*|Barrier\w*|Quicksand\w*|WaterSurface\w*|MapParts\w*)$"),
+    ("world", r"^(Course\w*|dgn_\w+|Demo\w*|locator\w*|loc_\w+|LocationName\w*|TaskStage\w*|\w+\.msbt)$"),
+    ("graphics-code", r"^(TexMtx|TexTran|TexcMap|MatAmbi|MatDiff|FieldLight|Shader\w*|dmp_\w+|\w+\.bfl)$"),
+    ("sound-lib", r"^(bx(war|wsd|stm|seq|bnk)|\w+\.bcsar)$"),
+    ("engine", r"^(sead\w*|ArcHeap|RootHeap|Archive|Byaml|%s/%s)$"),
+    ("sdk/system", r"^(fs:|hid:|APT:|srv:|cfg:|ptm:|cecd|ndm:|ngword|\$coin|err:)\w*$"),
+]
+SYMBOL_RULES = [(l, re.compile(r)) for l, r in SYMBOL_RULES]
+STRING_RULES = [(l, re.compile(r)) for l, r in STRING_RULES]
+
+
+KINDS = ["sdk", "symbol", "string", "vtable", "sandwich", "sandwich-wide", "callers"]
+
+
+def hx(a):
+    return "%08X" % a
+
+
+def load(analysis):
+    starts = json.load(open(os.path.join(ROOT, "funcs.json")))["starts"]
+    upstream = json.load(open(os.path.join(ROOT, "functions.json")))
+    strings = {}
+    for line in open(os.path.join(analysis, "functions.tsv")):
+        p = line.rstrip("\n").split("\t")
+        strings[int(p[0], 16)] = [s for s in p[4].split("|") if s] if len(p) > 4 else []
+    calls = collections.defaultdict(set)   # callee -> callers
+    vt = []
+    for line in open(os.path.join(analysis, "edges.txt")):
+        a, b, k = line.split()
+        if a.startswith("@"):
+            vt.append((int(a[1:], 16), int(b, 16)))
+        elif k == "C":
+            calls[int(b, 16)].add(int(a, 16))
+    vt.sort()
+    syms = {}
+    for line in open(os.path.join(ROOT, "shared", "symbols.jsonl")):
+        d = json.loads(line)
+        syms[int(d["addr"], 16)] = d["name"]
+    sdk = {}
+    for line in open(os.path.join(ROOT, "shared", "sdk_areas.tsv")):
+        if line.startswith("#"):
+            continue
+        a, area, _conf = line.rstrip("\n").split("\t")
+        sdk[int(a, 16)] = area
+    return starts, upstream, strings, calls, vt, syms, sdk
+
+
+def direct_labels(starts, strings, syms, sdk):
+    lab, ev = {}, {}
+    fset = set(starts)
+    for a, area in sdk.items():
+        l = SDK_AREA.get(area)
+        if l and a in fset:
+            lab[a], ev[a] = l, "sdk: albw-native area '%s'" % area
+    for a, name in syms.items():
+        if a in lab or a not in fset:
+            continue
+        for l, r in SYMBOL_RULES:
+            if r.search(name):
+                lab[a], ev[a] = l, "symbol: %s" % re.sub(r"[\t|]", " ", name)[:60]
+                break
+    for a in starts:
+        if a in lab:
+            continue
+        votes = collections.Counter()
+        why = {}
+        for s in strings.get(a, []):
+            for l, r in STRING_RULES:
+                if r.match(s):
+                    votes[l] += 1
+                    why.setdefault(l, s[:40])
+                    break
+        if votes:
+            top = votes.most_common(2)
+            if len(top) == 1 or top[0][1] > top[1][1]:
+                lab[a], ev[a] = top[0][0], "string: %s (%d)" % (why[top[0][0]], top[0][1])
+    return lab, ev
+
+
+def vtable_groups(vt):
+    """Consecutive vtable slots (4 bytes apart) are one class's vtable."""
+    groups, cur = [], []
+    for slot, fn in vt:
+        if cur and slot - cur[-1][0] > 4:
+            groups.append(cur)
+            cur = []
+        cur.append((slot, fn))
+    if cur:
+        groups.append(cur)
+    return groups
+
+
+def propagate(starts, lab, ev, calls, vt):
+    fset = set(starts)
+    groups = vtable_groups(vt)
+    # vtable: unlabelled members take the label the rest of the table agrees on
+    member_of = collections.defaultdict(list)
+    for gi, g in enumerate(groups):
+        for _, fn in g:
+            member_of[fn].append(gi)
+    changed = True
+    while changed:
+        changed = False
+        for fn, gis in member_of.items():
+            if fn in lab or fn not in fset:
+                continue
+            votes = collections.Counter()
+            for gi in gis:
+                for _, other in groups[gi]:
+                    if other in lab and other != fn:
+                        votes[lab[other]] += 1
+            if len(votes) == 1:
+                l, n = votes.most_common(1)[0]
+                lab[fn], ev[fn] = l, "vtable: %d labelled in its table(s) agree" % n
+                changed = True
+    # sandwich: neighbors before and after (nearest labelled) agree and are close
+    idx = {a: i for i, a in enumerate(starts)}
+
+    def sandwich(limit, kind, lowest):
+        labelled = sorted(idx[a] for a in lab)
+        new = {}
+        for lo, hi in zip(labelled, labelled[1:]):
+            gap = hi - lo - 1
+            if lowest < gap <= limit and lab[starts[lo]] == lab[starts[hi]]:
+                for i in range(lo + 1, hi):
+                    if len(calls.get(starts[i], ())) >= MAX_SHARED:
+                        continue
+                    new[starts[i]] = (lab[starts[lo]], "%s: %d unlabelled between %s and %s"
+                                      % (kind, gap, hx(starts[lo]), hx(starts[hi])))
+        for a, (l, e) in new.items():
+            lab[a], ev[a] = l, e
+
+    sandwich(SANDWICH_MAX, "sandwich", 0)
+    def callers():
+        # every function that calls it is labelled, all the same
+        changed = True
+        while changed:
+            changed = False
+            for a in starts:
+                if a in lab:
+                    continue
+                cs = calls.get(a)
+                if cs and len(cs) >= MIN_CALLERS and all(c in lab for c in cs) and len({lab[c] for c in cs}) == 1:
+                    l = lab[next(iter(cs))]
+                    lab[a], ev[a] = l, "callers: all %d callers are %s" % (len(cs), l)
+                    changed = True
+
+    callers()
+    sandwich(WIDE_MAX, "sandwich-wide", SANDWICH_MAX)
+    callers()
+    return lab, ev
+
+
+def holdout(starts, lab0, ev0, calls, vt, folds=8):
+    """Hide a fifth of the direct labels, propagate, and see how often each rule gets them right."""
+    import random
+    res = collections.defaultdict(lambda: [0, 0])
+    direct = sorted(lab0)
+    for seed in range(folds):
+        rnd = random.Random(seed)
+        hidden = set(rnd.sample(direct, len(direct) // 5))
+        lab = {a: l for a, l in lab0.items() if a not in hidden}
+        ev = {a: e for a, e in ev0.items() if a not in hidden}
+        lab, ev = propagate(starts, lab, ev, calls, vt)
+        for a in hidden:
+            if a in lab:
+                k = ev[a].split(":")[0]
+                res[k][0] += 1
+                res[k][1] += lab[a] == lab0[a]
+    return res
+
+
+def state_of(a, upstream):
+    u = upstream.get(hx(a))
+    if not u:
+        return "unmatched", ""
+    return u["status"], u.get("path", "")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--analysis", default=os.path.join(ROOT, "analysis-output"))
+    ap.add_argument("--out-tsv", default=os.path.join(ROOT, "docs", "port-inventory.tsv"))
+    ap.add_argument("--out-md", default=os.path.join(ROOT, "docs", "inventory.md"))
+    a = ap.parse_args()
+    starts, upstream, strings, calls, vt, syms, sdk = load(a.analysis)
+    code_end = starts[-1] + 4
+    lab, ev = direct_labels(starts, strings, syms, sdk)
+    ndirect = collections.Counter(e.split(":")[0] for e in ev.values())
+    held = holdout(starts, lab, ev, calls, vt)
+    lab, ev = propagate(starts, lab, ev, calls, vt)
+
+    rows = []
+    for i, s in enumerate(starts):
+        size = (starts[i + 1] if i + 1 < len(starts) else code_end) - s
+        st, path = state_of(s, upstream)
+        rows.append((hx(s), size, st, path, lab.get(s, "unknown"), ev.get(s, "no evidence"), "", ""))
+    os.makedirs(os.path.dirname(a.out_tsv), exist_ok=True)
+    with open(a.out_tsv, "w") as f:
+        f.write("address\tsize\tupstream_status\tupstream_source\tsubsystem\tevidence\tported_where\treaching_tests\n")
+        for r in rows:
+            f.write("\t".join(str(x) for x in r) + "\n")
+    write_md(a.out_md, rows, held)
+    kinds = collections.Counter(r[5].split(":")[0] for r in rows)
+    print("functions %d; labelled %d; unknown %d" % (len(rows), sum(1 for r in rows if r[4] != "unknown"),
+                                                      kinds["no evidence"]))
+    print("evidence:", dict(kinds))
+
+
+def write_md(path, rows, held):
+    tot = collections.defaultdict(lambda: [0, 0, 0, 0])  # funcs, bytes, matched bytes, matched funcs
+    for _, size, st, _, l, _, _, _ in rows:
+        t = tot[l]
+        t[0] += 1
+        t[1] += size
+        if st in ("honest", "hack"):
+            t[2] += size
+            t[3] += 1
+    allb = sum(t[1] for t in tot.values())
+    evk = collections.defaultdict(collections.Counter)
+    for r in rows:
+        evk[r[4]][r[5].split(":")[0]] += 1
+    out = ["# Function inventory", "",
+           "Generated by `tools/inventory.py` into `docs/port-inventory.tsv` (one row per function: address, size to the "
+           "next function start, upstream's status, its source path, subsystem, the evidence for it). "
+           "\"Matched\" means upstream has a byte-exact source (honest or hack). Sizes are in KB of the original code.", "",
+           "| Subsystem | Functions | KB | KB matched | KB left | Share of code |", "|---|---:|---:|---:|---:|---:|"]
+    for l in sorted(tot, key=lambda k: (k == "unknown", -tot[k][1])):
+        n, b, m, _ = tot[l]
+        out.append("| %s | %s | %.0f | %.0f | %.0f | %.1f%% |" % (l, format(n, ","), b / 1024, m / 1024,
+                                                                  (b - m) / 1024, 100 * b / allb))
+    n = sum(t[0] for t in tot.values())
+    m = sum(t[2] for t in tot.values())
+    out.append("| **total** | %s | %.0f | %.0f | %.0f | 100%% |" % (format(n, ","), allb / 1024, m / 1024, (allb - m) / 1024))
+    unk = tot["unknown"][1]
+    out += ["", "**Still unknown: %.1f%% of the code (%s functions).** Unknown is an honest answer; it means no evidence "
+            "below reached the function." % (100 * unk / allb, format(tot["unknown"][0], ",")), "",
+            "## How labels were decided", "",
+            "Evidence kinds, strongest first (the `evidence` column names the one that decided each row):", "",
+            "- **sdk**: the function is in albw-native's SDK area list (`shared/sdk_areas.tsv`; GPL-2.0-or-later, spacestate1), "
+            "mapped to our labels: math, memory/heap and framework to engine; libc to crt/runtime; model/animation middleware to "
+            "graphics-code; sound DSP to sound-lib; GPU command buffer, threads, files, apt, hid, cfg, time and the other system "
+            "services to sdk/system.",
+            "- **symbol**: its name in `shared/symbols.jsonl` (upstream's names) matches a class family.",
+            "- **string**: it uses strings that only one subsystem uses (UI pane names, `SE_PL_`/`SE_EN_`/`SE_OBJ_` sound names, "
+            "archive and shader names; the rules are in `tools/inventory.py`). Strings shared by all game entities (state names such "
+            "as `cState_Wait`) are not used.",
+            "- **vtable**: the other members of the function's class vtable are labelled and all agree.",
+            "- **sandwich**: the nearest labelled functions before and after it (at most 12 unlabelled between) agree. The linker keeps one "
+            "class's methods together.",
+            "- **sandwich-wide**: the same, with up to 40 unlabelled between; weaker, tried last.",
+            "- **callers**: at least two functions call it and every caller has the same label (one caller is not enough: held-out, such labels were right about half the time).", "",
+            "Rows by evidence kind, per label:", "", "| Subsystem | " + " | ".join(
+                KINDS) + " |", "|---|" + "---:|" * len(KINDS)]
+    for l in sorted(tot, key=lambda k: (k == "unknown", -tot[k][1])):
+        if l == "unknown":
+            continue
+        out.append("| %s | %s |" % (l, " | ".join(str(evk[l][k]) for k in KINDS)))
+    out += ["", "## How well each rule does", "",
+            "Hold-out test: a fifth of the direct labels (sdk, symbol, string) are hidden, the propagation rules run, and their "
+            "guesses for the hidden functions are compared with the hidden labels (8 random folds). Direct labels are not tested "
+            "this way; their evidence is in the table above. The hidden functions all have strings, so they are a little easier "
+            "than the average unlabelled one.", "", "| Rule | Guesses | Right | Precision |", "|---|---:|---:|---:|"]
+    for k in ["vtable", "sandwich", "sandwich-wide", "callers"]:
+        n, ok = held.get(k, [0, 0])
+        out.append("| %s | %d | %d | %s |" % (k, n, ok, "%.0f%%" % (100 * ok / n) if n else "-"))
+    out += ["", "## Tried and not used", "",
+            "- **Upstream's source paths**: the 113 folders under `src/` are named for the agents that wrote them (`work8/lead`, "
+            "`work7/gpt15`, ...), and the file names are addresses. They say nothing about a subsystem.",
+            "- **Words in upstream's matched sources** (`Npc`, `Obj`, `En`, `Player`, `Link`, `Layout`, ...): their authors "
+            "chose struct names while matching. Checked against the string, symbol and SDK labels on the same functions, "
+            "`Obj` agreed on 1 of 53 and `Npc` on 1 of 22, so the words were dropped.",
+            "- **A single caller** (see above), and strings every game entity shares (state names such as `cState_Wait`).", "",
+            "Caveats: labels follow a function's own evidence or its neighbors', so a wrong direct label spreads to its neighbors. "
+            "The labels size the epics; they are not a final classification. ported_where and reaching_tests are empty until "
+            "functions are ported."]
+    open(path, "w").write("\n".join(out) + "\n")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

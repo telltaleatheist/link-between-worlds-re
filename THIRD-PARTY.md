@@ -10,3 +10,10 @@ license. Their notice is kept in full in `LICENSE-UPSTREAM-MIT` and covers that 
 the GPL, so the combined work is distributed under the GPL.
 
 The projects this work learned from, and the people who made it possible, are in `docs/UPSTREAM-README.md` (upstream's own acknowledgements) and the README's credits.
+
+## albw-native (GPL-2.0-or-later)
+
+`shared/sdk_areas.tsv` is derived from `native/sdk_areas.json` in
+[spacestate1/albw-native](https://github.com/spacestate1/albw-native), which is GPL-2.0-or-later (its README).
+It lists which areas of the 3DS system library the game's functions belong to, and is used as evidence by
+`tools/inventory.py`.
