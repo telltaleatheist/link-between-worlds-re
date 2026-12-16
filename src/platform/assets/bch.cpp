@@ -69,8 +69,7 @@ BchStatus bch_read(const uint8_t* d, size_t n, BchInfo* out) {
     const uint8_t ver = d[4];
     if (ver != 0x20 && ver != 0x21) return BchStatus::BadVersion;
     // 0x21 has a raw-ext section; 0x20 has five sections and a header of 0x3C bytes. Versions 6 and 8 (seven files in the dump) are
-    // not read: the game's own loader refuses every file whose forward-compatibility byte is under 0x21 (USA 003FCD74), and
-    // their texture addresses are relocated with a target the loader does not give a raw base.
+    // not read: their header is shorter and no layout for them was worked out (docs/texture-files.md, "BCH versions").
     const size_t hsize = ver == 0x21 ? 0x44 : 0x3C;
     if (n < hsize) return BchStatus::TooShort;
     Reader r;

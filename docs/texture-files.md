@@ -114,7 +114,7 @@ the ones that have any) and one of version 8. The version 6 files put the textur
 target 3, which every loader we have treats as the commands section; no layout for them was worked out (not checked beyond that).
 albw-native rejects them as well. The game's own check in `003FCCF8` sets an error for a forward-compatibility byte under
 0x21 (`003FCD74`, flag `0x4`), which covers these seven and also the 21 files of version 0x20 (forward byte 0x20); whether the
-game reaches them by another route is **not checked**. Reading the 21 version 0x20 files is ours.
+game reaches them by another route is **not checked**. Both callers of `003FCCF8` (`00233CF8`, `00234378`) ignore its result, and the 21 version 0x20 files include item models the game shows (the bee, the broken sword), so this check is not shown to keep any of the files out of the game; see docs/assets.md. Reading the 21 version 0x20 files is ours.
 
 Four files (the `bg_WaterField_dark` set) state a raw length a few bytes past the end of the file with no data in the excess;
 the section is cut to the file and counted (`cut_sections`).

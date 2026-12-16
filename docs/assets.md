@@ -122,6 +122,47 @@ file through `GameFiles` and prints counts only. Result on the reference dump: 3
 8,217 files inside (5,624 unnamed), 725 top-level entries listed, 2,593 named files opened through `GameFiles`, 521,690,195
 bytes decompressed; BCH 2,738, CTPK 24, BFLIM (footer found) 838 reachable inside.
 
+## BYAML, and which files nothing reaches
+
+`tools/byaml.py` reads BYAML for our own tools; it is not part of the program (the game parses BYAML itself, which is game
+code for later). Layout and sources are in the file's header. All 1,015 BYAML files in the dump (334 loose, the rest inside
+archives: 673 actor profiles, and others) are **version 1, little-endian**, and every one reads; names and counts only are kept
+here. Tests (`byaml_*`, 5 tests, 67 checks) use made-up files, in both byte orders and versions 1 to 3, with breaks for each
+rule. Break results: every rule has a break that is caught, except four checks that are redundant on purpose (an early
+"run past the end" refusal before reads that would refuse anyway). The game's own parser (its address) was **not** looked up:
+the layout is from the public format description and the dump itself, so it is "not checked against the game's parser".
+
+The survey (local, never committed; counts only):
+
+- **The scene list.** `World/Byaml/Mapdata.byaml` (named in code.bin at `004ABA70`) holds a list of 502 scene names with a
+  description each. 292 of them have an archive of that name in `/Archive`. **210 have no file anywhere in the dump** (all
+  of them the developers' test maps, E3 demo fields and similar). Six archives are not in the list: `ActorCommon.szs` and
+  `ActorProfile.szs` (both named directly in code.bin, `0014C0CC`, `004C5AD0`) and **four that nothing in the list names:
+  `DungeonWind4.szs`, `FieldDark41.szs`, `FieldDark42.szs`, `FieldDark43.szs`.** Those four are named only in the two camera
+  tables (`CameraParamStage.byaml`, `CameraLimitArea.byaml`), which list every stage. Their sibling stages are also in the
+  course file and `Mapdata`. `DungeonWind4.szs` holds 7 files (4 models, 3 collision files), `FieldDark41` 16, `FieldDark42` 2,
+  `FieldDark43` 3: none of them holds a map.
+- **Light sets.** 207 files in `World/Environment/LightSet`; 175 are named in `SceneEnv.byaml` and 5 more by strings in
+  code.bin; **27 are named by neither** (the three old ones among them: `ch_dgn_Hera`, `ch_dgn_Cave`, `bg_dgn_Cave`).
+- **Models and collision inside archives.** Most entries have only a name hash. Hashing candidate names (every string in the
+  BYAML files and in code.bin, under `World/Actor/`, `World/MapParts/`, `World/MapActor/`, `World/Map/`) names 2,662 of the
+  2,738 BCH entries and 590 of 921 KCL collision entries; 76 BCH and 331 KCL entries stay unnamed (the 76 are mostly in
+  the `Demo` archives, which the folders tried do not cover).
+- **Textures.** BFLIM files are used by layouts (BCLYT), which are not read yet; the BCH textures belong to their models.
+  Nothing is said here about unused textures: not checked.
+
+### The 7 old BCH files: not settled
+
+Four are the models in `DungeonWind4.szs` (version 6); three are loose light sets (one version 8, two version 6).
+What is **checked**: no light-set table names the three light sets; the `DungeonWind4` archive is not in the scene list;
+a newer `DoorBoss.bch` (36,508 bytes against the old 14,512) ships in ten dungeon archives.
+What is **not settled**: whether the game loads them. The earlier reading of `003FCD74` (a forward-compatibility byte under
+0x21 sets an error flag, with bit 31, and the function stops before relocating) is correct as far as the instruction goes, but
+**both callers (`00233CF8`, `00234378`) ignore the returned flag**, and the 21 files of version 0x20, which would be refused
+the same way, include item models the game must show (the bee, the broken sword). So that check cannot be called a refusal
+of the old files, and nothing here claims the game cannot load them. Names built at run time from tables we have not read
+could also reach them.
+
 ## Sources
 
 | tag | what | used for |
@@ -135,4 +176,5 @@ bytes decompressed; BCH 2,738, CTPK 24, BFLIM (footer found) 838 reachable insid
 - Whether the game's own SARC lookup treats a name's bytes as signed (the survey's names are all ASCII): not checked in
   the disassembly.
 - The `darc` archive (`.bcma`, 1 file) and the `CSAR` sound archive (`.bcsar`) are not read; later stories.
-- The BFLIM footer, the BCH header and the three BFLIMs with footer format 19 are the next stories.
+- Whether the game reads `Mapdata.byaml`'s scene list as the only way to open a stage: not checked (only the data was read).
+- The game's own BYAML parser (to settle the version 2 to 4 types): not checked.

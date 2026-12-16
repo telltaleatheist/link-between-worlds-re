@@ -472,7 +472,7 @@ static void test_bch_refused() {
     { Bytes b = base; b[0] = 'X'; CHECK(bch(b, &info) == BchStatus::NotBch && info.textures.empty(), "not BCH (output cleared)"); }
     { Bytes b = base; b[4] = 0x22; CHECK(bch(b) == BchStatus::BadVersion, "version 0x22"); }
     { Bytes b = base; b[4] = 0x10; CHECK(bch(b) == BchStatus::BadVersion, "version 0x10"); }
-    { Bytes b = base; b[4] = 0x06; CHECK(bch(b) == BchStatus::BadVersion, "version 6 (the dump's older files, which the game refuses)"); }
+    { Bytes b = base; b[4] = 0x06; CHECK(bch(b) == BchStatus::BadVersion, "version 6 (the dump's older files, not read)"); }
     { Bytes b = base; b[4] = 0x08; CHECK(bch(b) == BchStatus::BadVersion, "version 8"); }
     { Bytes b = base; b.resize(0x30); CHECK(bch(b) == BchStatus::TooShort, "a 0x21 file shorter than its header"); }
     // header fields: each section's offset past the file, the relocation table's length not a whole word, a cut relocation table
@@ -594,7 +594,7 @@ static int local_dump() {
             files++; kinds["BCH"]++;
             BchInfo bi;
             BchStatus st = bch_read(b.data(), b.size(), &bi);
-            if (st == BchStatus::BadVersion) { kinds["BCH not read: version " + std::to_string(b[4]) + " (the game's loader refuses it)"]++; return; }
+            if (st == BchStatus::BadVersion) { kinds["BCH not read: version " + std::to_string(b[4]) + ""]++; return; }
             if (st != BchStatus::Ok) { fails[std::string("BCH: ") + bch_status_text(st)]++; return; }
             kinds["BCH version " + std::to_string(bi.version)]++;
             if (bi.cut_sections) cut++;
