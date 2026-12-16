@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <SDL3/SDL.h>
 
+#include "../audio/audio_config.h"
 #include "../clock/game_clock.h"
 #include "../input/input_config.h"
 
@@ -12,6 +13,7 @@ std::vector<Section> builtin_sections() {
     std::vector<Section> s;
     s.push_back({"input", {"keyboard", "gamepad"}, albw_input::default_settings_section()});
     s.push_back({"clock", {"clock"}, albw_clock::default_settings_section()});
+    s.push_back({"audio", {"audio"}, albw_audio::default_settings_section()});
     return s;
 }
 

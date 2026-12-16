@@ -12,7 +12,8 @@ from check import test
 
 ROOT = native.ROOT
 MODULE = ['src/platform/settings/settings.h', 'src/platform/settings/settings.cpp', 'src/platform/clock/game_clock.h',
-          'src/platform/clock/game_clock.cpp', 'src/platform/input/toml_lite.h', 'src/platform/input/toml_lite.cpp',
+          'src/platform/clock/game_clock.cpp', 'src/platform/audio/audio_config.h',
+          'src/platform/audio/audio_config.cpp', 'src/platform/input/toml_lite.h', 'src/platform/input/toml_lite.cpp',
           'src/platform/input/input_config.h', 'src/platform/input/input_config.cpp', 'src/platform/input/hid_pad.h',
           'tests/settings/settings_tests.cpp']
 _exe = []

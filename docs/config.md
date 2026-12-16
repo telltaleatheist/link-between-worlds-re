@@ -12,7 +12,7 @@ custom `key = value` format; ours is TOML so other settings can share the format
 ## One file: settings.toml (src/platform/settings)
 
 The player has **one** settings file, `settings.toml`, with a table per module: `[keyboard]` and `[gamepad]` (input),
-`[clock]`, and later `[video]`, `[audio]` and others as those modules arrive. "Stupid simple" (m1) means one place to
+`[clock]`, `[audio]`, and later `[video]` and others as those modules arrive. "Stupid simple" (m1) means one place to
 look.
 
 - **Each module reads only its own tables** from the parsed document (`input_config_from_doc`, `clock_config_from_doc`)
@@ -66,6 +66,17 @@ editing it. Anything the game later shows about input goes in the string table.
 
 `default_settings_section()` in the clock module gives its commented section. The same rules: an unknown key is
 reported and ignored, a bad value keeps the default.
+
+## [audio] (src/platform/audio)
+
+| table | key | meaning | default |
+|---|---|---|---|
+| `[audio]` | `volume` | percent of full amplitude, 0 to 100 | 100 |
+| `[audio]` | `mute` | `true` silences the game without changing the volume | `false` |
+| `[audio]` | `target_ms` | sound kept ready before playing starts, 10 to 1000 | 50 |
+| `[audio]` | `max_ms` | the most sound that may wait before the oldest is dropped, 20 to 5000, at least `target_ms` + 20 | 250 |
+
+`default_settings_section()` in the audio module gives its commented section; `docs/audio.md` explains the buffer policy.
 
 ## The string table: shared/strings.csv (src/platform/text)
 

@@ -8,6 +8,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "../../src/platform/audio/audio_config.h"
 #include "../../src/platform/clock/game_clock.h"
 #include "../../src/platform/input/input_config.h"
 #include "../../src/platform/settings/settings.h"
@@ -26,7 +27,7 @@ static int g_checks = 0, g_failed = 0;
 
 // All problems a settings text gives: syntax, the document's own, then each module's.
 static std::vector<std::string> all_problems(const std::string& text, albw_input::InputConfig* in = nullptr,
-                                             albw_clock::ClockConfig* clk = nullptr) {
+                                             albw_clock::ClockConfig* clk = nullptr, albw_audio::AudioConfig* aud = nullptr) {
     albw_input::TomlDoc doc = albw_input::parse_toml(text);
     std::vector<std::string> p = doc.errors, q;
     for (const std::string& x : document_problems(doc, builtin_sections())) p.push_back(x);
@@ -34,6 +35,9 @@ static std::vector<std::string> all_problems(const std::string& text, albw_input
     for (const std::string& x : q) p.push_back(x);
     albw_clock::ClockConfig c = albw_clock::clock_config_from_doc(doc, &q);
     for (const std::string& x : q) p.push_back(x);
+    albw_audio::AudioConfig a = albw_audio::audio_config_from_doc(doc, &q);
+    for (const std::string& x : q) p.push_back(x);
+    if (aud) *aud = a;
     if (in) *in = i;
     if (clk) *clk = c;
     return p;
@@ -47,8 +51,8 @@ static bool has(const std::vector<std::string>& v, const char* needle) {
 static void test_default_file_has_every_module() {
     std::vector<Section> secs = builtin_sections();
     std::string text = default_settings_text(secs);
-    CHECK(secs.size() == 2, "two modules contribute today");
-    for (const char* t : {"[keyboard]", "[gamepad]", "[clock]"})
+    CHECK(secs.size() == 3, "three modules contribute today");
+    for (const char* t : {"[keyboard]", "[gamepad]", "[clock]", "[audio]"})
         CHECK(text.find(t) != std::string::npos, "the default file holds every module's table");
     CHECK(text.find("# Settings for the game.") == 0, "the file opens with its header comment");
     albw_input::InputConfig in;
@@ -58,9 +62,13 @@ static void test_default_file_has_every_module() {
     albw_input::InputConfig d = albw_input::default_config();
     CHECK(in.keyboard == d.keyboard && in.gamepad == d.gamepad && in.deadzone == d.deadzone, "input reads its defaults from it");
     CHECK(clk.stall_cap_ms == 250, "the clock reads its default from it");
+    albw_audio::AudioConfig aud;
+    all_problems(text, nullptr, nullptr, &aud);
+    CHECK(aud.volume == 100 && !aud.mute && aud.target_ms == 50 && aud.max_ms == 250, "the audio module reads its defaults from it");
     // Each module's own section is in the file as given, in order.
     size_t a = text.find(secs[0].default_text), b = text.find(secs[1].default_text);
-    CHECK(a != std::string::npos && b != std::string::npos && a < b, "each section appears whole, in order");
+    size_t c3 = text.find(secs[2].default_text);
+    CHECK(a != std::string::npos && b != std::string::npos && c3 != std::string::npos && a < b && b < c3, "each section appears whole, in order");
     // A new module's section joins the file.
     secs.push_back({"video", {"video"}, "# ---- Video.\n[video]\nfullscreen = false\n"});
     CHECK(default_settings_text(secs).find("[video]\nfullscreen = false") != std::string::npos, "a further module's section is added");

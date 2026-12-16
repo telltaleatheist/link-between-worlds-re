@@ -33,3 +33,9 @@ code and the tests are written for this project.
 `src/platform/clock/` uses the idea of an exact, drift-free time grid from `native/platform/pacing.h` in
 [spacestate1/albw-native](https://github.com/spacestate1/albw-native) (GPL-2.0-or-later): grid points computed by
 quotient and remainder instead of a rounded period. The code is written for this project.
+
+`src/platform/audio/` follows the shape of `native/audio/output.c` in
+[spacestate1/albw-native](https://github.com/spacestate1/albw-native) (GPL-2.0-or-later): an SDL3 audio stream whose
+callback pulls the mixed frames and plays silence when none are ready, 32,728 Hz stereo converted by SDL, and a volume
+and mute applied in the callback. The timing differs on purpose (game-time cadence and a non-blocking queue, where
+albw-native paces its sound thread by the device), and the code is written for this project.

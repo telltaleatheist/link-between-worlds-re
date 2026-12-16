@@ -35,7 +35,7 @@ target_link_libraries(clock_tests PRIVATE albw_clock)
 # the game yet.
 add_library(albw_settings STATIC src/platform/settings/settings.cpp)
 target_include_directories(albw_settings PUBLIC src/platform/settings)
-target_link_libraries(albw_settings PUBLIC albw_input albw_clock)
+target_link_libraries(albw_settings PUBLIC albw_input albw_clock albw_audio)
 add_executable(settings_tests EXCLUDE_FROM_ALL tests/settings/settings_tests.cpp)
 target_include_directories(settings_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(settings_tests PRIVATE albw_settings)
@@ -54,6 +54,16 @@ target_link_libraries(albw_fs PUBLIC SDL3::SDL3)
 add_executable(fs_tests EXCLUDE_FROM_ALL tests/fs/fs_tests.cpp)
 target_include_directories(fs_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(fs_tests PRIVATE albw_fs)
+
+# Sound out of the speakers (src/platform/audio): the DSP's mixed frames through an SDL3 stream, the cadence in game time,
+# the buffer policy (docs/audio.md). Not called by the game yet.
+add_library(albw_audio STATIC src/platform/audio/audio_config.cpp src/platform/audio/frame_queue.cpp
+            src/platform/audio/audio_output.cpp)
+target_include_directories(albw_audio PUBLIC src/platform/audio)
+target_link_libraries(albw_audio PUBLIC albw_input SDL3::SDL3)
+add_executable(audio_tests EXCLUDE_FROM_ALL tests/audio/audio_tests.cpp)
+target_include_directories(audio_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(audio_tests PRIVATE albw_audio albw_clock)
 
 add_executable(albw_native src/app/main.cpp)
 target_link_libraries(albw_native PRIVATE SDL3::SDL3)
