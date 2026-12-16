@@ -49,6 +49,7 @@ target_link_libraries(text_tests PRIVATE albw_text)
 # The game's files from the player's dump (a RomFS reader, nothing extracted) and the per-user folders
 # (src/platform/fs; docs/romfs.md, docs/folders.md). Not called by the game yet.
 add_library(albw_fs STATIC src/platform/fs/romfs.cpp src/platform/fs/folders.cpp src/platform/fs/game_files.cpp
+            src/platform/fs/yaz0.cpp src/platform/fs/sarc.cpp
             src/platform/fs/mods_config.cpp)
 target_include_directories(albw_fs PUBLIC src/platform/fs)
 target_link_libraries(albw_fs PUBLIC albw_input SDL3::SDL3)

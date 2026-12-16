@@ -7,6 +7,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "yaz0.h"
+
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -78,6 +80,10 @@ size_t GameFile::read_at(uint64_t offset, void* buf, size_t n) {
     if (rom_) return rom_->read_at(offset, buf, n);
     if (offset >= size_ || n == 0) return 0;
     if ((uint64_t)n > size_ - offset) n = (size_t)(size_ - offset);
+    if (mem_) {
+        memcpy(buf, mem_->data() + mem_off_ + offset, n);
+        return n;
+    }
     if (SDL_SeekIO(io_, (Sint64)offset, SDL_IO_SEEK_SET) < 0) return 0;
     return SDL_ReadIO(io_, buf, n);
 }
@@ -187,6 +193,134 @@ GameFiles::Hit GameFiles::find_mod(const std::vector<std::string>& comps, const 
     return Hit();
 }
 
+// ---------------------------------------------------------------------------------------------------------- archives
+
+// The children of the folder `inner` ("" is the archive's root) among the archive's named files; false when nothing is under it.
+static bool archive_children(const Sarc& s, const std::string& inner, std::vector<RomfsEntry>* out) {
+    out->clear();
+    const std::string prefix = inner.empty() ? std::string() : inner + "/";
+    std::map<std::string, RomfsEntry> kids;
+    for (const SarcEntry& e : s.entries()) {
+        if (!e.named || e.name.compare(0, prefix.size(), prefix) != 0 || e.name.size() == prefix.size()) continue;
+        const std::string rest = e.name.substr(prefix.size());
+        const size_t slash = rest.find('/');
+        RomfsEntry k;
+        k.name = rest.substr(0, slash);
+        k.is_dir = slash != std::string::npos;
+        k.size = k.is_dir ? 0 : e.size;
+        if (!kids.count(k.name) || k.is_dir) kids[k.name] = k;
+    }
+    for (const auto& kv : kids) out->push_back(kv.second);
+    return !kids.empty() || inner.empty();
+}
+
+namespace {
+constexpr uint64_t kMaxArchiveBytes = 256u << 20;   // the most read from one archive file, and the most one decompresses to
+}
+
+// Is `comps` a plain file (a mod's, then the dump's), with no archive involved?
+bool GameFiles::plain_is_file(const std::vector<std::string>& comps) {
+    for (const Root& r : roots_) {
+        Hit h = find_in_root(r, comps, "file");
+        if (h.found && !h.is_dir) return true;
+    }
+    if (!dump_) return false;
+    std::string p;
+    for (const std::string& c : comps) p += "/" + c;
+    return dump_->is_file(p);
+}
+
+// Loads the archive at `prefix` (a plain file): each source in turn, the mods first; one that is not an archive or does not parse
+// is logged once and skipped, so the next source (the dump's copy) is used. The result is cached by source and path.
+std::shared_ptr<Sarc> GameFiles::load_archive(const std::vector<std::string>& prefix) {
+    std::string path;
+    for (const std::string& c : prefix) path += "/" + c;
+    auto attempt = [&](const std::string& key, const std::string& label, const std::function<bool(std::vector<uint8_t>*, uint64_t*)>& read) -> std::shared_ptr<Sarc> {
+        for (size_t i = 0; i < archives_.size(); i++)
+            if (archives_[i].first == key) {
+                std::shared_ptr<Sarc> s = archives_[i].second;
+                std::pair<std::string, std::shared_ptr<Sarc>> keep = archives_[i];
+                archives_.erase(archives_.begin() + i);
+                archives_.push_back(keep);
+                return s;
+            }
+        std::shared_ptr<Sarc> result;
+        auto bytes = std::make_shared<std::vector<uint8_t>>();
+        uint64_t size = 0;
+        if (read(bytes.get(), &size)) {
+            std::shared_ptr<const std::vector<uint8_t>> use = bytes;
+            bool ok = true;
+            if (yaz0_is(bytes->data(), bytes->size())) {
+                auto plain = std::make_shared<std::vector<uint8_t>>();
+                Yaz0Status st = yaz0_decompress(bytes->data(), bytes->size(), kMaxArchiveBytes, plain.get());
+                if (st != Yaz0Status::Ok) {
+                    log_once("archive " + label + " cannot be decompressed (" + yaz0_status_text(st) + ")");
+                    ok = false;
+                } else {
+                    use = plain;
+                }
+            }
+            if (ok) {
+                auto s = std::make_shared<Sarc>();
+                if (s->open(use)) result = s;
+                else log_once("archive " + label + " cannot be read (" + s->error() + ")");
+            }
+        }
+        archives_.push_back({key, result});
+        if (archives_.size() > kArchiveCache) archives_.erase(archives_.begin());
+        return result;
+    };
+    for (const Root& r : roots_) {
+        Hit h = find_in_root(r, prefix, "archive \"" + path + "\"");
+        if (!h.found || h.is_dir) continue;
+        const std::string file = h.path;
+        std::shared_ptr<Sarc> s = attempt("mod:" + file, "\"" + path + "\" in \"" + r.path + "\"", [&](std::vector<uint8_t>* out, uint64_t*) {
+            SDL_IOStream* io = SDL_IOFromFile(file.c_str(), "rb");
+            if (!io) return false;
+            Sint64 sz = SDL_GetIOSize(io);
+            uint8_t magic[4] = {0, 0, 0, 0};
+            bool ok = sz >= 4 && (uint64_t)sz <= kMaxArchiveBytes && SDL_ReadIO(io, magic, 4) == 4 && (!memcmp(magic, "Yaz0", 4) || !memcmp(magic, "SARC", 4));
+            if (ok) {
+                out->assign((size_t)sz, 0);
+                memcpy(&(*out)[0], magic, 4);
+                ok = SDL_ReadIO(io, &(*out)[4], (size_t)sz - 4) == (size_t)sz - 4;
+            }
+            SDL_CloseIO(io);
+            return ok;
+        });
+        if (s) return s;
+    }
+    if (dump_) {
+        std::shared_ptr<Sarc> s = attempt("dump:" + path, "\"" + path + "\"", [&](std::vector<uint8_t>* out, uint64_t*) {
+            std::unique_ptr<RomFile> f = dump_->open_file(path);
+            if (!f || f->size() < 4 || f->size() > kMaxArchiveBytes) return false;
+            uint8_t magic[4];
+            if (f->read_at(0, magic, 4) != 4 || (memcmp(magic, "Yaz0", 4) && memcmp(magic, "SARC", 4))) return false;
+            out->assign((size_t)f->size(), 0);
+            return f->read_at(0, &(*out)[0], out->size()) == out->size();
+        });
+        if (s) return s;
+    }
+    return nullptr;
+}
+
+// `comps` run into an archive: the longest prefix that is a plain file holding an archive, the rest being the name inside (empty
+// when the path is the archive file itself).
+bool GameFiles::resolve_archive(const std::vector<std::string>& comps, ArchPath* out) {
+    for (size_t k = comps.size(); k >= 1; k--) {
+        std::vector<std::string> prefix(comps.begin(), comps.begin() + k);
+        if (!plain_is_file(prefix)) continue;
+        std::shared_ptr<Sarc> s = load_archive(prefix);
+        if (!s) return false;   // a file that is not an archive: nothing is below it
+        std::string inner;
+        for (size_t i = k; i < comps.size(); i++) inner += (inner.empty() ? "" : "/") + comps[i];
+        out->sarc = s;
+        out->inner = inner;
+        return true;
+    }
+    return false;
+}
+
 std::unique_ptr<GameFile> GameFiles::open(const std::string& path) {
     std::vector<std::string> comps;
     if (!split(path, &comps)) return nullptr;
@@ -211,6 +345,11 @@ std::unique_ptr<GameFile> GameFiles::open(const std::string& path) {
         std::unique_ptr<RomFile> f = dump_->open_file(path);
         if (f) return std::unique_ptr<GameFile>(new GameFile(std::move(f)));
     }
+    ArchPath ap;
+    if (comps.size() >= 2 && resolve_archive(comps, &ap) && !ap.inner.empty()) {
+        const SarcEntry* e = ap.sarc->find(ap.inner);
+        if (e) return std::unique_ptr<GameFile>(new GameFile(ap.sarc->bytes(), e->offset, e->size));
+    }
     return nullptr;
 }
 
@@ -221,7 +360,9 @@ bool GameFiles::is_file(const std::string& path) {
         Hit h = find_in_root(r, comps, "file \"" + path + "\"");
         if (h.found && !h.is_dir) return true;
     }
-    return dump_ && dump_->is_file(path);
+    if (dump_ && dump_->is_file(path)) return true;
+    ArchPath ap;
+    return comps.size() >= 2 && resolve_archive(comps, &ap) && !ap.inner.empty() && ap.sarc->find(ap.inner) != nullptr;
 }
 
 bool GameFiles::is_dir(const std::string& path) {
@@ -231,7 +372,11 @@ bool GameFiles::is_dir(const std::string& path) {
         Hit h = find_in_root(r, comps, "folder \"" + path + "\"");
         if (h.found && h.is_dir) return true;
     }
-    return dump_ && dump_->is_dir(path);
+    if (dump_ && dump_->is_dir(path)) return true;
+    ArchPath ap;
+    if (comps.size() < 2 || !resolve_archive(comps, &ap) || ap.inner.empty()) return false;
+    std::vector<RomfsEntry> e;
+    return archive_children(*ap.sarc, ap.inner, &e);
 }
 
 bool GameFiles::exists(const std::string& path) { return is_file(path) || is_dir(path); }
@@ -241,6 +386,7 @@ bool GameFiles::list(const std::string& path, std::vector<RomfsEntry>* out) {
     std::vector<std::string> comps;
     if (!split(path, &comps)) return false;
     bool any = false;
+
     std::map<std::string, size_t> at;
     if (dump_ && dump_->list(path, out)) {
         any = true;
@@ -276,7 +422,9 @@ bool GameFiles::list(const std::string& path, std::vector<RomfsEntry>* out) {
     }
     std::sort(extra.begin(), extra.end(), [](const RomfsEntry& a, const RomfsEntry& b) { return a.name < b.name; });
     for (const RomfsEntry& e : extra) out->push_back(e);
-    return any;
+    if (any) return true;
+    ArchPath ap;   // nothing else has the folder: it may be an archive (the file itself) or a folder inside one
+    return !comps.empty() && resolve_archive(comps, &ap) && archive_children(*ap.sarc, ap.inner, out);
 }
 
 // ---------------------------------------------------------------------------------------------------------- configuration

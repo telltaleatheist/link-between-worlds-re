@@ -51,3 +51,8 @@ written for this project.
 (GPL-2.0-or-later): the 8x8 Morton-tiled layout, the channel order of each PICA200 format, the bit-repeat widenings and the
 ETC1 and ETC1A4 block rules. The Khronos ETC1 text was read for the block layout, and Azahar's texture decoder
 (GPL-2.0-or-later) as a cross-check only; none of its code is used. The code is written for this project.
+
+`src/platform/fs/sarc.*` follows `native/assets/sarc.c` in [spacestate1/albw-native](https://github.com/spacestate1/albw-native)
+(GPL-2.0-or-later): the SARC section layout, the 0x3FFF file limit and the name hash. The public zeldamods `sarc.py` was read
+for the byte-order mark and the attribute word. `yaz0.*` follows the game's own decompressor (USA 00115E38) and is written for
+this project; the checks around it are ours.

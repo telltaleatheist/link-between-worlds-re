@@ -1,0 +1,138 @@
+# Inside the dump: file types, archives and compression
+
+What the player's own dump holds, and the readers for its containers (`src/platform/fs/yaz0.*`, `sarc.*`, and the archive
+paths in `game_files.*`). The survey was run once on a US cartridge dump, locally; **only counts are written here**, no
+game bytes and no file names beyond extensions. A path that runs into an archive opens like any other path.
+
+    GameFiles::open("/Actor/Foo.szs/some/name.bin")     // the file `some/name.bin` inside the archive Foo.szs
+
+## What the dump holds (1,342 files in the RomFS)
+
+| extension | files | bytes | what it is (by its first bytes) |
+|---|---:|---:|---|
+| .bcstm | 141 | 365,244,928 | `CSTM` streamed sound |
+| .szs | 380 | 255,069,284 | **Yaz0-compressed SARC archive**, every one |
+| .bch | 426 | 37,032,572 | `BCH` 3DS model/texture container |
+| .bcsar | 1 | 29,396,396 | `CSAR` sound archive |
+| .byaml | 334 | 5,157,716 | `YB` binary YAML (data) |
+| .arc | 16 | 4,625,860 | plain (uncompressed) **SARC** archive |
+| .bcma | 1 | 933,849 | `darc` archive (not read yet) |
+| .cfa | 1 | 958,464 | not identified |
+| .bflim | 30 | 523,440 | texture image; **no leading magic**, the `FLIM` footer is the last 0x28 bytes |
+| .csv | 10 | 74,390 | text |
+| .bsm | 1 | 1,788 | `DVLB` shader binary |
+| .ctpk | 1 | 512 | `CTPK` texture pack |
+
+**Compression: Yaz0 and nothing else.** All 380 `.szs` files start with `Yaz0` and each decompresses to a SARC; no other
+compression magic was found loose, and none inside the archives.
+
+## Inside the archives
+
+396 archives (380 Yaz0 + 16 plain) hold **8,217 files**, 521,690,195 bytes decompressed (largest archive 6,711,848).
+
+- **No archive holds another archive.** (Nested archives found: 0.) So one level of archive is enough.
+- All archives are little-endian with hash key 0x65; every stored hash is the hash of its stored name (mismatches: 0).
+- **5,624 of the 8,217 files have no name** in the archive: the SFAT node's attribute word is 0 and only the hash is
+  kept (2,593 have a name). A nameless file is found by the hash of the name asked for, as the game does; it is never
+  listed.
+- No name holds a byte of 0x80 or more, so the signed-byte rule of the hash (below) is **not exercised by the real
+  data**; it follows the sources and is tested with made-up names.
+
+| kind (by first bytes, inside archives) | files | bytes |
+|---|---:|---:|
+| `BCH` model/texture (named or not) | 2,738 (17 of them named `.bch`) | 459,442,316 |
+| `.bflim` (footer only) | 838 | 3,294,416 |
+| KCL collision (`0x3C000000`, named or not) | 921 | 39,034,758 |
+| message files (`MsgS`, `MsgF`, `MsgP`) | 1,936 | 8,387,920 |
+| `.bflan` `FLAN` layout animation | 907 | 678,924 |
+| `.bflyt` `FLYT` layout | 147 | 499,468 |
+| `.byaml` binary YAML | 681 | 731,776 |
+| `CTPK` texture pack | 24 | 12,288 |
+| `SPBD`, `FFNT` (font), `SLNK`, `eflk`, `Acto`, `DVLB`, `Demo`, and two of no known magic | 25 | 9,154,734 |
+
+Textures reachable once the archives open: **2,738 BCH inside archives + 426 loose, 838 BFLIM inside + 30 loose, 24
+CTPK inside + 1 loose.** The local check (below) finds them by magic and footer, not by name.
+
+## The readers
+
+### Yaz0 (`yaz0.h`)
+
+Header: `Yaz0`, the uncompressed size as a **big-endian** u32 at 4, eight reserved bytes (not looked at), 16 in all. Then
+groups of one flag byte and the items it covers, **bit 7 first**: a set bit is one literal byte; a clear bit is a
+back-reference of two bytes `N DD`: distance = (`N & 0xF` `DD`, 12 bits) + 1, length = (`N >> 4`) + 2; when that nibble is
+0 a third byte follows and the length is that byte + 0x12 (18 to 273). Copies may overlap (a distance smaller than the
+length repeats bytes just made).
+
+Hostile input: the stated size is checked against the caller's limit, **and against what the input could possibly make**
+(a flag byte with eight three-byte matches is 25 bytes for 2,184 output bytes, so a stream of n body bytes makes at most
+(n / 25 + 1) x 2,184); a larger stated size is refused before anything is allocated. A truncated stream, a back-reference
+before the start and a match that runs past the stated size are refused; the output is cleared on any error.
+
+**Where ours departs from the game, on purpose.** The game's decompressor (USA `00115E38`) copies by the same rules, but it
+does not check a back-reference before the start or a match running past the end; the only check around it is on entry
+(`00492F80` to `00492FB8`: the magic `Yaz0` and the stated size against the destination buffer). Real data never triggers
+either case (zero failures over all 380), so refusing them changes nothing in play. Not checked in the disassembly: what the
+game does with the last item when it runs a few bytes past the end (not needed: ours refuses it).
+
+### SARC (`sarc.h`)
+
+Layout (all numbers in the byte order of the BOM; `FE FF` = big-endian, `FF FE` = little):
+
+| at | what |
+|---|---|
+| 0 | `SARC`, header size u16 (0x14), BOM u16, file size u32, **data offset** u32, version u16 (0x100), u16 |
+| 0x14 | `SFAT`, header size u16 (0xC), **file count** u16 (at most 0x3FFF), **hash key** u32 (0x65) |
+| 0x20 | nodes, 16 bytes each, sorted by hash: name hash u32, attributes u32 (high byte 1 = has a name, low 24 bits = the name's offset in words from the name table's start), data begin u32, data end u32 (both from the data offset) |
+| then | `SFNT`, header size u16 (8), u16; names NUL-terminated, each padded to 4 |
+| data offset | the files |
+
+The name hash is `h = h * key + (signed byte)` over the name's bytes, as a u32 (wraps). A file's name is its full path
+inside the archive, with `/`.
+
+Refused: a wrong magic, header size, BOM, SFAT or SFNT magic or size, a count over 0x3FFF, tables past the end, a stated
+file size over the data given or under a header, a data offset inside the tables or past the end, a file that ends before
+it begins or runs past the end of the archive (computed without wrapping), attributes with an offset but no name flag, a
+name outside the name table or with no end, a name that is empty, holds a control character or `\`, or has an empty, `.`
+or `..` part, two files with one name, and **two files that share bytes** (touching, or empty ones, are fine). A hash
+collision (two names, one hash) is handled: the name table decides. Bytes after the stated file size are ignored.
+
+Lookup by name is exact (letter case counts), a leading `/` is optional. A name that is not in the table but whose hash
+matches an unnamed file finds that file (the first, if several unnamed files share the hash).
+
+## Through `GameFiles`
+
+A path is looked up as a plain file first (mods, then the dump). If nothing is there, the longest prefix that is a plain
+file is read as an archive (Yaz0 if it starts with `Yaz0`, then SARC) and the rest is the name inside. So:
+
+- **A mod can replace a whole archive** by holding a file of the same path; its archive replaces the dump's entirely
+  (the dump's other files in it are not seen). Replacing one file inside an archive is a later story.
+- A mod archive that is not Yaz0 or SARC, or does not parse, or lies about its size, is logged once and the dump's
+  archive is used. A file that is not an archive has nothing under it.
+- `is_file`, `is_dir`, `exists`, `list` and `open` all work inside an archive. The archive file itself still opens as a
+  plain file. `list` shows the named files and the folders between their `/`s; nameless files are never listed.
+- One level only: an archive inside an archive is not read (none exist in the dump).
+- Eight archives are kept open at once (the most recently used); an archive over 256 MiB, compressed or not, is refused.
+- `..` never reaches into an archive (the path splitter refuses it before anything looks).
+
+## The local check
+
+`tests/fs/archive_tests.cpp` has a mode that is **not a registered test and never committed with a dump**: with
+`ALBW_DUMP` set to a dump, `archive_tests local_dump` opens every `.szs` and `.arc`, decompresses, lists, opens every named
+file through `GameFiles` and prints counts only. Result on the reference dump: 396 archives (380 Yaz0), **0 failures**,
+8,217 files inside (5,624 unnamed), 725 top-level entries listed, 2,593 named files opened through `GameFiles`, 521,690,195
+bytes decompressed; BCH 2,738, CTPK 24, BFLIM (footer found) 838 reachable inside.
+
+## Sources
+
+| tag | what | used for |
+|---|---|---|
+| **albw-native** | `native/assets/sarc.c` (GPL-2.0-or-later): the section layout, the 0x3FFF limit, the hash | the SARC rules, credited in `THIRD-PARTY.md` |
+| **zeldamods** | the public `sarc.py` and the nintendo-formats text | the BOM, the attribute word, the hash being over signed bytes |
+| **the game** | USA `00115E38` (decompress), `00492F80` to `00492FB8` (the entry check) | the Yaz0 loop and its stated-size check |
+
+## Open
+
+- Whether the game's own SARC lookup treats a name's bytes as signed (the survey's names are all ASCII): not checked in
+  the disassembly.
+- The `darc` archive (`.bcma`, 1 file) and the `CSAR` sound archive (`.bcsar`) are not read; later stories.
+- The BFLIM footer, the BCH header and the three BFLIMs with footer format 19 are the next stories.
