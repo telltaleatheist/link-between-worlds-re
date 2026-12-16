@@ -90,7 +90,7 @@ target_link_libraries(lighting_tests PRIVATE albw_lighting)
 
 # The texture files' headers read (src/platform/assets; docs/texture-files.md): BFLIM footers, CTPK packs, BCH texture lists.
 add_library(albw_assets STATIC src/platform/assets/texture_info.cpp src/platform/assets/lim.cpp src/platform/assets/ctpk.cpp
-            src/platform/assets/bch.cpp src/platform/assets/bch_view.cpp src/platform/assets/bch_material.cpp src/platform/assets/font.cpp src/platform/assets/font_layout.cpp src/platform/assets/message.cpp src/platform/assets/region.cpp)
+            src/platform/assets/bch.cpp src/platform/assets/bch_view.cpp src/platform/assets/bch_material.cpp src/platform/assets/bch_model.cpp src/platform/assets/font.cpp src/platform/assets/font_layout.cpp src/platform/assets/message.cpp src/platform/assets/region.cpp)
 target_include_directories(albw_assets PUBLIC src/platform/assets)
 target_link_libraries(albw_assets PUBLIC albw_texture albw_combiner)
 add_executable(texture_files_tests EXCLUDE_FROM_ALL tests/assets/texture_files_tests.cpp)
@@ -99,6 +99,9 @@ target_link_libraries(texture_files_tests PRIVATE albw_assets albw_fs)
 add_executable(material_tests EXCLUDE_FROM_ALL tests/assets/material_tests.cpp)
 target_include_directories(material_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(material_tests PRIVATE albw_assets)
+add_executable(model_tests EXCLUDE_FROM_ALL tests/assets/model_tests.cpp)
+target_include_directories(model_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(model_tests PRIVATE albw_assets)
 add_executable(font_tests EXCLUDE_FROM_ALL tests/assets/font_tests.cpp)
 target_include_directories(font_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(font_tests PRIVATE albw_assets albw_fs)
