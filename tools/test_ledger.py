@@ -20,7 +20,9 @@ recorded time, from any code; a test with no time recorded counts as none).
 
 The ledger is one JSON line a result: test, repo, fingerprint, result, time, commit, secs, "reason" when one was given,
 and "forced" when forced. It is $ALBW_TEST_LEDGER (one file shared by every checkout and worktree on the machine, so a
-test passed in one is not run again in another), else build/test-ledger.jsonl in the repo.
+test passed in one is not run again in another), else build/test-ledger.jsonl in the repo. Every `run` and `status` prints
+`ledger: <path>` first, so a wrong file shows at once. `run` without $ALBW_TEST_LEDGER is refused unless --local-ledger says
+the repo's own file is meant (a private ledger makes every test look unrun, and they get run again for nothing).
 
 Adapted from the MechCommander rebuild's ledger (the same rules; Python tests instead of a Ninja build).
 """
@@ -181,7 +183,13 @@ def prepare(args, root):
     return tests, fps, requested
 
 
+def announce(root):
+    where = 'ALBW_TEST_LEDGER' if os.environ.get('ALBW_TEST_LEDGER') else 'the repo\'s own file; ALBW_TEST_LEDGER is not set'
+    print('ledger: %s (%s)' % (ledger_path(root), where))
+
+
 def cmd_status(args, root):
+    announce(root)
     tests, fps, requested = prepare(args, root)
     rows = read_ledger(ledger_path(root))
     for t in requested:
@@ -200,6 +208,11 @@ def utc_now():
 
 
 def cmd_run(args, root):
+    if not os.environ.get('ALBW_TEST_LEDGER') and not args.local_ledger:
+        die('ALBW_TEST_LEDGER is not set, so this would use the repo\'s own ledger (%s) and run tests the shared one already '
+            'has passed. Set ALBW_TEST_LEDGER to the shared file, or pass --local-ledger if the private one is meant.'
+            % ledger_path(root))
+    announce(root)
     reason = (args.reason or '').strip()
     if args.force and not reason:
         die('--force needs --reason "why these run again on code they passed on" (it goes in the ledger)')
@@ -326,6 +339,15 @@ def selftest():
         def lines():
             p = tmp / 'ledger.jsonl'
             return p.read_text().splitlines() if p.is_file() else []
+        bare = dict(env); bare.pop('ALBW_TEST_LEDGER')
+        r = subprocess.run(me + ['run', '--tests', 'alpha'], **dict(quiet, env=bare))
+        check('a run without ALBW_TEST_LEDGER is refused and names the private file', r.returncode == 2 and
+              'ALBW_TEST_LEDGER' in r.stderr and 'test-ledger.jsonl' in r.stderr and not (root / 'build/test-ledger.jsonl').exists(), r.stderr)
+        r = subprocess.run(me + ['run', '--tests', 'alpha', '--local-ledger'], **dict(quiet, env=bare))
+        check('--local-ledger runs on the repo\'s own file and says so', r.returncode == 0 and
+              'ledger: ' in r.stdout and 'not set' in r.stdout and (root / 'build/test-ledger.jsonl').is_file(), r.stdout + r.stderr)
+        r = run('status', '--tests', 'alpha')
+        check('status names the shared file', r.stdout.startswith('ledger: %s ' % (tmp / 'ledger.jsonl')) and 'ALBW_TEST_LEDGER' in r.stdout.splitlines()[0], r.stdout)
         r = run('run')
         check('a whole-suite run without --reason is refused', r.returncode == 2 and '--reason' in r.stderr, r.stderr)
         r = run('run', '--tests', 'alpha,beta')
@@ -386,6 +408,8 @@ def main():
             p.add_argument('--force', action='store_true', help='run passed tests too (logged as forced; needs --reason)')
             p.add_argument('--reason', help='why: required with --force, without --tests, and for a run estimated at '
                                             '30 min or more; written to the ledger')
+            p.add_argument('--local-ledger', action='store_true',
+                           help='use the repo\'s own ledger when ALBW_TEST_LEDGER is not set (otherwise the run is refused)')
             p.add_argument('--mem-gb', type=float, default=4)
             p.add_argument('--secs', type=float, default=1800)
     sub.add_parser('selftest')
