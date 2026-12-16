@@ -1,0 +1,193 @@
+// The differential tests' side of src/game: each line on stdin is one call, `name i0 i1 i2 i3 f0..f7 b0 b1 b2 b3` (the integer registers
+// as hex words, the float registers as hex bit patterns, up to four byte buffers as hex strings or `-`), and each answer line is
+// `r0 r1 r2 r3 s0 b0 b1 b2 b3` after the call, the buffers as they were left. tests/differential/test_leaves.py compares it with the
+// original's code run in Unicorn. The 3DS's float mode (flush to zero, default NaN) is set around every call.
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "../../src/crt/arm_float.h"
+#include "../../src/crt/game_sine.h"
+#include "../../src/platform/audio/seq_math.h"
+#include "../../src/game/common/lz_leaves.h"
+#include "../../src/game/common/numeric_leaves.h"
+#include "../../src/game/engine/camera_math.h"
+#include "../../src/game/crt/runtime_leaves.h"
+#include "../../src/game/engine/fast_math.h"
+#include "../../src/game/engine/interpolation.h"
+#include "../../src/game/engine/mtx_math.h"
+#include "../../src/game/engine/vec_math.h"
+#include "../../src/game/sound/wave_sizes.h"
+
+using namespace albw;
+
+static FastMathTables g_fast;
+static SinCosTable g_sincos;
+
+struct Call {
+    uint32_t i[4];
+    uint32_t f[8];
+    std::vector<uint8_t> b[4];
+    uint32_t r[4] = {0, 0, 0, 0};
+    uint32_t s0 = 0;
+    float F(int k) const { return albw_f32_from_bits(f[k]); }
+    void ret_f(float x) { s0 = albw_f32_bits(x); }
+    uint8_t* p(int k) { return b[k].data(); }
+    float* pf(int k) { return reinterpret_cast<float*>(b[k].data()); }
+    // the memory an integer register points at: buffer (i - 0x100) & 0xFFF, that many bytes in (i - 0x100) >> 12
+    uint8_t* PB(int reg) { if (i[reg] == 0) return nullptr; const uint32_t v = i[reg] - 0x100; return b[v & 0xFFF].data() + (v >> 12); }
+    float* P(int reg) { return reinterpret_cast<float*>(PB(reg)); }
+    uint32_t* PW(int reg) { return reinterpret_cast<uint32_t*>(PB(reg)); }
+};
+
+static std::map<std::string, std::function<void(Call&)>> table() {
+    std::map<std::string, std::function<void(Call&)>> t;
+    t["busy_wait_countdown"] = [](Call& c) { c.r[0] = (uint32_t)busy_wait_countdown((int32_t)c.i[0]); };
+    t["shift_right_s64"] = [](Call& c) { const uint64_t r = shift_right_s64(c.i[0], c.i[1], c.i[2]); c.r[0] = (uint32_t)r; c.r[1] = (uint32_t)(r >> 32); };
+    t["normalize_mantissa"] = [](Call& c) { const NormalizedMantissa r = normalize_mantissa((int32_t)c.i[0], c.i[2]); c.r[0] = (uint32_t)r.exponent; c.r[1] = r.mantissa; c.r[2] = r.low; };
+    t["float_bits_to_u32"] = [](Call& c) { c.r[0] = float_bits_to_u32(c.i[0]); };
+    t["s64_to_float_bits"] = [](Call& c) { c.r[0] = s64_to_float_bits(c.i[0], c.i[1]); };
+    t["divide_u64_by_10"] = [](Call& c) { const uint64_t r = divide_u64_by_10(((uint64_t)c.i[1] << 32) | c.i[0]); c.r[0] = (uint32_t)r; c.r[1] = (uint32_t)(r >> 32); };
+    t["game_ceilf"] = [](Call& c) { c.ret_f(game_ceilf(c.F(0))); };
+    t["game_floorf"] = [](Call& c) { c.ret_f(game_floorf(c.F(0))); };
+    t["float_to_fixed12"] = [](Call& c) { c.r[0] = float_to_fixed12(c.F(0)); };
+    t["grid_cell_index"] = [](Call& c) { c.r[0] = grid_cell_index(c.F(0), c.F(1)); };
+    t["date_to_day_number"] = [](Call& c) { c.r[0] = (uint32_t)date_to_day_number((int32_t)c.i[0], (int32_t)c.i[1], (int32_t)c.i[2]); };
+    t["float_in_wrapped_span"] = [](Call& c) { c.r[0] = float_in_wrapped_span(c.F(0), c.F(1), c.F(2), c.F(3)) ? 1 : 0; };
+    t["size_constant_140294"] = [](Call& c) { c.r[0] = size_constant_140294(); };
+    t["wave_bytes_for_samples"] = [](Call& c) { c.r[0] = wave_bytes_for_samples(c.i[0], c.i[1]); };
+    t["wave_frame_bytes_for_samples"] = [](Call& c) { c.r[0] = wave_frame_bytes_for_samples(c.i[0], c.i[1]); };
+    t["hermite_blend"] = [](Call& c) { c.ret_f(hermite_blend(c.F(0), c.F(1), c.F(2), c.F(3), c.F(4))); };
+    t["smoothed_lerp"] = [](Call& c) { c.ret_f(smoothed_lerp(c.F(0), c.F(1), c.F(2))); };
+    t["eased_progress"] = [](Call& c) { c.ret_f(eased_progress(c.F(0), c.F(1), c.F(2), c.F(3), c.F(4))); };
+    t["fast_exp"] = [](Call& c) { c.ret_f(fast_exp(g_fast, c.F(0))); };
+    t["fast_log"] = [](Call& c) { c.ret_f(fast_log(g_fast, c.F(0))); };
+    // the matrix and vector helpers: pointers in r0..r3 (P(n)), floats in s0.., buffers compared after
+    t["mtx33_zero"] = [](Call& c) { mtx33_zero(c.P(0)); };
+    t["mtx34_zero"] = [](Call& c) { mtx34_zero(c.P(0)); };
+    t["mtx34_identity"] = [](Call& c) { mtx34_identity(c.P(0)); };
+    t["mtx44_zero"] = [](Call& c) { mtx44_zero(c.P(0)); };
+    t["mtx44_identity"] = [](Call& c) { mtx44_identity(c.P(0)); };
+    t["mtx33_from_mtx34"] = [](Call& c) { mtx33_from_mtx34(c.P(0), c.P(1)); };
+    t["mtx34_from_mtx33_translation"] = [](Call& c) { mtx34_from_mtx33_translation(c.P(0), c.P(1), c.P(2)); };
+    t["mtx44_from_mtx34_row"] = [](Call& c) { mtx44_from_mtx34_row(c.P(0), c.P(1), c.P(2)); };
+    t["mtx44_from_mtx33_translation_row"] = [](Call& c) { mtx44_from_mtx33_translation_row(c.P(0), c.P(1), c.P(2), c.P(3)); };
+    t["mtx34_transpose_rotation"] = [](Call& c) { mtx34_transpose_rotation(c.P(0), c.P(1)); };
+    t["mtx44_transpose"] = [](Call& c) { mtx44_transpose(c.P(0)); };
+    t["mtx34_to_shader_constants"] = [](Call& c) { mtx34_to_shader_constants(c.PW(0), c.P(1), c.i[2]); };
+    t["mtx44_to_shader_constants"] = [](Call& c) { mtx44_to_shader_constants(c.PW(0), c.P(1), c.i[2]); };
+    t["mtx34_transform_point"] = [](Call& c) { mtx34_transform_point(c.P(0), c.P(1), c.P(2)); };
+    t["mtx34_transform_point_copy"] = [](Call& c) { mtx34_transform_point_copy(c.P(0), c.P(1), c.P(2)); };
+    t["mtx34_transform_vector"] = [](Call& c) { mtx34_transform_vector(c.P(0), c.P(1), c.P(2)); };
+    t["mtx33_transform_vector"] = [](Call& c) { mtx33_transform_vector(c.P(0), c.P(1), c.P(2)); };
+    t["mtx22_multiply"] = [](Call& c) { mtx22_multiply(c.P(0), c.P(1), c.P(2)); };
+    t["mtx33_multiply"] = [](Call& c) { mtx33_multiply(c.P(0), c.P(1), c.P(2)); };
+    t["mtx34_multiply"] = [](Call& c) { mtx34_multiply(c.P(0), c.P(1), c.P(2)); };
+    t["mtx44_multiply"] = [](Call& c) { mtx44_multiply(c.P(0), c.P(1), c.P(2)); };
+    t["mtx33_inverse"] = [](Call& c) { mtx33_inverse(c.P(0), c.P(1)); };
+    t["mtx33_inverse_transpose"] = [](Call& c) { mtx33_inverse_transpose(c.P(0), c.P(1)); };
+    t["mtx34_inverse"] = [](Call& c) { mtx34_inverse(c.P(0), c.P(1)); };
+    t["mtx34_inverse_transpose_rotation"] = [](Call& c) { mtx34_inverse_transpose_rotation(c.P(0), c.P(1)); };
+    t["angle_table_pair"] = [](Call& c) { angle_table_pair(g_sincos, c.P(0), c.P(1), c.i[2]); };
+    t["vec2_normalize"] = [](Call& c) { vec2_normalize(c.P(0)); };
+    t["vec3_normalize"] = [](Call& c) { vec3_normalize(c.P(0)); };
+    t["vec3_add"] = [](Call& c) { vec3_add(c.P(0), c.P(1), c.P(2)); };
+    t["vec3_sub"] = [](Call& c) { vec3_sub(c.P(0), c.P(1), c.P(2)); };
+    t["vec3_mul"] = [](Call& c) { vec3_mul(c.P(0), c.P(1), c.P(2)); };
+    t["vec3_div"] = [](Call& c) { vec3_div(c.P(0), c.P(1), c.P(2)); };
+    t["vec3_scale"] = [](Call& c) { vec3_scale(c.P(0), c.P(1), c.F(0)); };
+    t["vec3_scale_by_reciprocal"] = [](Call& c) { vec3_scale_by_reciprocal(c.P(0), c.P(1), c.F(0)); };
+    t["vec3_scale_add"] = [](Call& c) { vec3_scale_add(c.P(0), c.P(1), c.F(0), c.P(2)); };
+    t["vec3_cross"] = [](Call& c) { vec3_cross(c.P(0), c.P(1), c.P(2)); };
+    t["mtx34_look_at"] = [](Call& c) { mtx34_look_at(c.P(0), c.P(1), c.P(2), c.P(3)); };
+    t["mtx44_frustum"] = [](Call& c) { mtx44_frustum(c.P(0), c.F(0), c.F(1), c.F(2), c.F(3), c.F(4), c.F(5)); };
+    t["mtx44_frustum_oriented"] = [](Call& c) { mtx44_frustum_oriented(c.P(0), c.i[1], c.F(0), c.F(1), c.F(2), c.F(3), c.F(4), c.F(5)); };
+    t["quad8_orient"] = [](Call& c) { quad8_orient(c.P(0), c.i[1]); };
+    t["mtx34_to_quat"] = [](Call& c) { mtx34_to_quat(c.P(0), c.P(1)); };
+    t["quat_multiply"] = [](Call& c) { quat_multiply(c.P(0), c.P(1), c.P(2)); };
+    t["mtx34_scale_columns"] = [](Call& c) { mtx34_scale_columns(c.P(0), c.F(0), c.F(1), c.F(2)); };
+    t["quat_to_mtx33"] = [](Call& c) { quat_to_mtx33(c.P(0), c.P(1)); };
+    t["quat_to_mtx34"] = [](Call& c) { quat_to_mtx34(c.P(0), c.P(1)); };
+    t["point_segment_distance2"] = [](Call& c) { c.ret_f(point_segment_distance2(c.P(0), c.P(1), c.P(2))); };
+    t["mtx34_to_quat_copy"] = [](Call& c) { mtx34_to_quat_copy(c.P(0), c.P(1)); };
+    t["mtx33_to_quat"] = [](Call& c) { mtx33_to_quat(c.P(0), c.P(1)); };
+    t["mtx33_mul_mtx34"] = [](Call& c) { mtx33_mul_mtx34(c.P(0), c.P(1), c.P(2)); };
+    t["mtx34_mul_mtx33"] = [](Call& c) { mtx34_mul_mtx33(c.P(0), c.P(1), c.P(2)); };
+    t["mtx44_mul_mtx34"] = [](Call& c) { mtx44_mul_mtx34(c.P(0), c.P(1), c.P(2)); };
+    // the audio helpers on the game's own object offsets (the struct is the game's, the fields are read and written where the game keeps them)
+    t["lfo_restart"] = [](Call& c) {
+        uint8_t* b = c.PB(0);
+        albw_audio::Lfo l;
+        memcpy(&l.counter, b + 0x10, 4); memcpy(&l.acc, b + 0x14, 4); memcpy(&l.cached, b + 0x18, 4);
+        l.started = b[0x1c] != 0; l.wrapped = b[0x1d] != 0;
+        l.restart();
+        memcpy(b + 0x10, &l.counter, 4); memcpy(b + 0x14, &l.acc, 4); memcpy(b + 0x18, &l.cached, 4);
+        b[0x1c] = l.started; b[0x1d] = l.wrapped;
+    };
+    t["porta_advance"] = [](Call& c) {
+        uint8_t* b = c.PB(0);
+        albw_audio::Porta p;
+        memcpy(&p.elapsed, b + 0x164, 4); memcpy(&p.total, b + 0x168, 4);
+        p.advance((int)c.i[1]);
+        memcpy(b + 0x164, &p.elapsed, 4);
+    };
+    t["game_f2u64"] = [](Call& c) { const uint64_t r = albw_audio::game_f2u64(albw_f32_from_bits(c.i[0])); c.r[0] = (uint32_t)r; c.r[1] = (uint32_t)(r >> 32); };
+    t["mtx34_copy"] = [](Call& c) { mtx34_copy(c.P(0), c.P(1)); };
+    t["lz_decompress"] = [](Call& c) { c.r[0] = lz_decompress(c.PB(0), c.PB(1)); };
+    t["fill_words"] = [](Call& c) { fill_words(c.PW(0), c.PW(1), c.i[2]); };
+    t["game_sin_cos"] = [](Call& c) { albw_crt::game_sin_cos(c.F(0), c.P(0), c.P(1)); };
+    return t;
+}
+
+static std::vector<uint8_t> unhex(const std::string& s) {
+    std::vector<uint8_t> v;
+    if (s == "-") return v;
+    for (size_t k = 0; k + 1 < s.size(); k += 2) v.push_back((uint8_t)strtoul(s.substr(k, 2).c_str(), nullptr, 16));
+    return v;
+}
+
+int main(int argc, char** argv) {
+    if (argc > 1) {   // the player's code.bin: the tables some functions read
+        FILE* f = fopen(argv[1], "rb");
+        if (f) {
+            std::vector<uint8_t> code;
+            uint8_t chunk[1 << 16];
+            size_t n;
+            while ((n = fread(chunk, 1, sizeof chunk, f)) > 0) code.insert(code.end(), chunk, chunk + n);
+            fclose(f);
+            load_fast_math_tables(code.data(), code.size(), &g_fast);
+            if (code.size() >= 0x5C3AB8 + sizeof g_sincos) memcpy(&g_sincos, code.data() + 0x5C3AB8, sizeof g_sincos);
+        }
+    }
+    const auto fns = table();
+    char line[1 << 16];
+    while (fgets(line, sizeof line, stdin)) {
+        std::vector<std::string> tok;
+        for (char* p = strtok(line, " \n"); p; p = strtok(nullptr, " \n")) tok.push_back(p);
+        if (tok.size() < 17) continue;
+        Call c;
+        for (int k = 0; k < 4; k++) c.i[k] = (uint32_t)strtoul(tok[1 + k].c_str(), nullptr, 16);
+        for (int k = 0; k < 8; k++) c.f[k] = (uint32_t)strtoul(tok[5 + k].c_str(), nullptr, 16);
+        for (int k = 0; k < 4 && 13 + k < (int)tok.size(); k++) c.b[k] = unhex(tok[13 + k]);
+        const auto it = fns.find(tok[0]);
+        if (it == fns.end()) { fprintf(stderr, "unknown function %s\n", tok[0].c_str()); return 4; }
+        {
+            const uint64_t mode = albw_float_mode_set();
+            it->second(c);
+            albw_float_mode_put(mode);
+        }
+        printf("%x %x %x %x %x", c.r[0], c.r[1], c.r[2], c.r[3], c.s0);
+        for (int k = 0; k < 4; k++) {
+            printf(" ");
+            if (c.b[k].empty()) printf("-");
+            for (uint8_t x : c.b[k]) printf("%02x", x);
+        }
+        printf("\n");
+    }
+    return 0;
+}

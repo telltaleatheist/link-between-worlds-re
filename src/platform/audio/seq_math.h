@@ -90,7 +90,8 @@ struct Lfo {
     uint32_t counter = 0;         // the delay counter (+0x10)
     float acc = 0.0f, cached = 1.0f;
     bool started = false, wrapped = false;
-    void start(const LfoSlot& s);                 // 0x41D66C
+    void start(const LfoSlot& s);                 // sets the slot, then restart()
+    void restart();                               // 0x41D66C: the delay counter, phase and flags back to the beginning (the slot is the caller's)
     void step(uint32_t ms);                       // 0x41D698
     float value(SeqRandom& rng);                  // 0x56F090
     static float curve(uint8_t mode, float x, SeqRandom& rng);   // the curve functions the table at 0x7A3578 points to

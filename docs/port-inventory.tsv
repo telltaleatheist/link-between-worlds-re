@@ -202,7 +202,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00106300	20	honest	src/work7/gpt15/func_00106300.cpp	sdk/system	sandwich: 10 unlabelled between 00106108 and 00106388			
 00106314	12	hack	src/work8/opus_tiny/f106314.cpp	sdk/system	sandwich: 10 unlabelled between 00106108 and 00106388			
 00106320	40	unmatched		sdk/system	sandwich: 10 unlabelled between 00106108 and 00106388			
-00106348	16	unmatched		sdk/system	sandwich: 10 unlabelled between 00106108 and 00106388			
+00106348	16	unmatched		sdk/system	sandwich: 10 unlabelled between 00106108 and 00106388	src/game/crt/runtime_leaves.cpp busy_wait_countdown	leaf_busy_wait_countdown	
 00106358	24	unmatched		sdk/system	sandwich: 10 unlabelled between 00106108 and 00106388			
 00106370	24	unmatched		sdk/system	sandwich: 10 unlabelled between 00106108 and 00106388			
 00106388	12	honest	src/work7/gpt15/func_00106388.cpp	sdk/system	sdk: albw-native area 'os-threads/sync'			
@@ -500,7 +500,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010F708	228	unmatched		unknown	no evidence			
 0010F7EC	160	unmatched		unknown	no evidence			
 0010F88C	44	honest	src/work7/gpt23/func_0010F88C.cpp	unknown	no evidence			
-0010F8B8	48	unmatched		unknown	no evidence			
+0010F8B8	48	unmatched		unknown	no evidence	src/game/common/lz_leaves.cpp fill_words	leaf_ptr_fill_words	
 0010F8E8	60	honest	src/work7/gpt23/func_0010F8E8.cpp	unknown	no evidence			
 0010F924	52	unmatched		unknown	no evidence			
 0010F958	24	honest	src/work7/gpt15/func_0010F958.cpp	unknown	no evidence			
@@ -555,7 +555,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00111764	340	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'			
 001118B8	64	honest	src/work7/gpt23/func_001118B8.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'			
 001118F8	252	unmatched		unknown	no evidence			
-001119F4	32	unmatched		engine	sdk: albw-native area 'math'			
+001119F4	32	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp mtx34_copy	leaf_ptr_mtx34_copy	
 00111A14	12	honest	src/work5/templater/gen/func_00111A14.cpp	unknown	no evidence			
 00111A20	68	honest	src/work7/gpt15/variants/00111A20/v0.cpp	crt/runtime	sdk: albw-native area 'crt/libc'			
 00111A64	60	honest	src/work7/gpt15/variants/00111A64/v2.cpp	engine	sdk: albw-native area 'math'			
@@ -605,63 +605,63 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00114C40	120	unmatched		crt/runtime	sandwich: 2 unlabelled between 00114B1C and 00114D80			
 00114CB8	200	unmatched		crt/runtime	sandwich: 2 unlabelled between 00114B1C and 00114D80			
 00114D80	160	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'			
-00114E20	84	unmatched		unknown	no evidence			
+00114E20	84	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp normalize_mantissa	leaf_normalize_mantissa	
 00114E74	228	unmatched		engine	sdk: albw-native area 'math'			
 00114F58	284	unmatched		engine	sdk: albw-native area 'math'			
-00115074	60	unmatched		engine	sdk: albw-native area 'math'			
+00115074	60	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_transform_point	leaf_ptr_transform	
 001150B0	8	honest	src/work5/templater/gen/func_001150B0.cpp	engine	sdk: albw-native area 'math'			
 001150B8	20	honest	src/work8/lead/matched_1020/001150B8.cpp	engine	sdk: albw-native area 'math'			
-001150CC	60	unmatched		engine	sdk: albw-native area 'math'			
-00115108	76	unmatched		engine	sdk: albw-native area 'math'			
-00115154	64	unmatched		engine	sdk: albw-native area 'math'			
+001150CC	60	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_to_shader_constants	leaf_ptr_shader_constants	
+00115108	76	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx44_to_shader_constants	leaf_ptr_shader_constants	
+00115154	64	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp angle_table_pair	leaf_ptr_angle_table_pair	
 00115194	56	unmatched		engine	sdk: albw-native area 'math'			
 001151CC	12	honest	src/work7/gpt15/func_001151CC.cpp	engine	sdk: albw-native area 'math'			
-001151D8	20	unmatched		engine	sdk: albw-native area 'math'			
+001151D8	20	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx33_from_mtx34	leaf_ptr_matrix_moves	
 001151EC	12	honest	src/work7/gpt15/func_001151EC.cpp	engine	sdk: albw-native area 'math'			
-001151F8	32	unmatched		engine	sdk: albw-native area 'math'			
+001151F8	32	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_from_mtx33_translation	leaf_ptr_matrix_moves	
 00115218	12	honest	src/work7/gpt15/func_001151EC.cpp	engine	sandwich: 1 unlabelled between 001151F8 and 00115224			
 00115224	16	honest	src/work8/lead/matched_1020/00115224.c	engine	sdk: albw-native area 'math'			
-00115234	16	unmatched		engine	sandwich: 3 unlabelled between 00115224 and 0011529C			
-00115244	36	unmatched		engine	sandwich: 3 unlabelled between 00115224 and 0011529C			
-00115268	52	unmatched		engine	sandwich: 3 unlabelled between 00115224 and 0011529C			
-0011529C	260	unmatched		engine	sdk: albw-native area 'math'			
-001153A0	252	unmatched		engine	sdk: albw-native area 'math'			
-0011549C	168	unmatched		engine	sdk: albw-native area 'math'			
+00115234	16	unmatched		engine	sandwich: 3 unlabelled between 00115224 and 0011529C	src/game/engine/mtx_math.cpp mtx44_from_mtx34_row	leaf_ptr_matrix_moves	
+00115244	36	unmatched		engine	sandwich: 3 unlabelled between 00115224 and 0011529C	src/game/engine/mtx_math.cpp mtx44_from_mtx33_translation_row	leaf_ptr_matrix_moves	
+00115268	52	unmatched		engine	sandwich: 3 unlabelled between 00115224 and 0011529C	src/game/engine/mtx_math.cpp mtx22_multiply	leaf_ptr_multiply	
+0011529C	260	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx33_inverse	leaf_ptr_inverse	
+001153A0	252	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx33_inverse_transpose	leaf_ptr_inverse	
+0011549C	168	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx33_multiply	leaf_ptr_multiply	
 00115544	44	honest	src/work8/lead/matched_1020/00115544_replace_pragma1126.c	engine	sandwich: 2 unlabelled between 0011549C and 0011558C			
-00115570	28	unmatched		engine	sandwich: 2 unlabelled between 0011549C and 0011558C			
-0011558C	328	unmatched		engine	sdk: albw-native area 'math'			
-001156D4	296	unmatched		engine	sandwich: 1 unlabelled between 0011558C and 001157FC			
-001157FC	228	unmatched		engine	sdk: albw-native area 'math'			
-001158E0	60	unmatched		engine	sandwich: 2 unlabelled between 001157FC and 0011593C			
-0011591C	32	unmatched		engine	sandwich: 2 unlabelled between 001157FC and 0011593C			
-0011593C	36	unmatched		engine	sdk: albw-native area 'math'			
-00115960	304	unmatched		engine	sandwich: 5 unlabelled between 0011593C and 00115B68			
-00115A90	56	unmatched		engine	sandwich: 5 unlabelled between 0011593C and 00115B68			
+00115570	28	unmatched		engine	sandwich: 2 unlabelled between 0011549C and 0011558C	src/game/engine/mtx_math.cpp mtx33_zero	leaf_ptr_fills	
+0011558C	328	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_inverse	leaf_ptr_inverse	
+001156D4	296	unmatched		engine	sandwich: 1 unlabelled between 0011558C and 001157FC	src/game/engine/mtx_math.cpp mtx34_inverse_transpose_rotation	leaf_ptr_inverse	
+001157FC	228	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_multiply	leaf_ptr_multiply	
+001158E0	60	unmatched		engine	sandwich: 2 unlabelled between 001157FC and 0011593C	src/game/engine/mtx_math.cpp mtx34_transpose_rotation	leaf_ptr_matrix_moves	
+0011591C	32	unmatched		engine	sandwich: 2 unlabelled between 001157FC and 0011593C	src/game/engine/mtx_math.cpp mtx34_zero	leaf_ptr_fills	
+0011593C	36	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_identity	leaf_ptr_fills	
+00115960	304	unmatched		engine	sandwich: 5 unlabelled between 0011593C and 00115B68	src/game/engine/mtx_math.cpp mtx44_multiply	leaf_ptr_multiply	
+00115A90	56	unmatched		engine	sandwich: 5 unlabelled between 0011593C and 00115B68	src/game/engine/mtx_math.cpp mtx44_transpose	leaf_ptr_matrix_moves	
 00115AC8	76	honest	src/work8/lead/matched_1020/00115AC8.c	engine	sandwich: 5 unlabelled between 0011593C and 00115B68			
-00115B14	40	unmatched		engine	sandwich: 5 unlabelled between 0011593C and 00115B68			
-00115B3C	44	unmatched		engine	sandwich: 5 unlabelled between 0011593C and 00115B68			
+00115B14	40	unmatched		engine	sandwich: 5 unlabelled between 0011593C and 00115B68	src/game/engine/mtx_math.cpp mtx44_zero	leaf_ptr_fills	
+00115B3C	44	unmatched		engine	sandwich: 5 unlabelled between 0011593C and 00115B68	src/game/engine/mtx_math.cpp mtx44_identity	leaf_ptr_fills	
 00115B68	172	unmatched		engine	sdk: albw-native area 'math'			
-00115C14	64	unmatched		engine	sdk: albw-native area 'math'			
-00115C54	28	unmatched		engine	sdk: albw-native area 'math'			
-00115C70	28	unmatched		engine	sdk: albw-native area 'math'			
-00115C8C	28	unmatched		engine	sdk: albw-native area 'math'			
-00115CA8	60	unmatched		engine	sdk: albw-native area 'math'			
-00115CE4	52	unmatched		engine	sdk: albw-native area 'math'			
-00115D18	60	unmatched		engine	sdk: albw-native area 'math'			
-00115D54	28	unmatched		engine	sandwich: 1 unlabelled between 00115D18 and 00115D70			
-00115D70	24	unmatched		engine	sdk: albw-native area 'math'			
-00115D88	36	unmatched		engine	sdk: albw-native area 'math'			
-00115DAC	28	unmatched		engine	sdk: albw-native area 'math'			
-00115DC8	72	unmatched		engine	sdk: albw-native area 'math'			
-00115E10	40	unmatched		engine	sdk: albw-native area 'math'			
-00115E38	156	unmatched		unknown	no evidence			
+00115C14	64	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/vec_math.cpp vec2_normalize	leaf_ptr_vectors	
+00115C54	28	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/vec_math.cpp vec3_add	leaf_ptr_vectors	
+00115C70	28	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/vec_math.cpp vec3_sub	leaf_ptr_vectors	
+00115C8C	28	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/vec_math.cpp vec3_mul	leaf_ptr_vectors	
+00115CA8	60	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_transform_point_copy	leaf_ptr_transform	
+00115CE4	52	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx33_transform_vector	leaf_ptr_transform	
+00115D18	60	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_transform_vector	leaf_ptr_transform	
+00115D54	28	unmatched		engine	sandwich: 1 unlabelled between 00115D18 and 00115D70	src/game/engine/vec_math.cpp vec3_div	leaf_ptr_vectors	
+00115D70	24	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/vec_math.cpp vec3_scale	leaf_ptr_vectors	
+00115D88	36	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/vec_math.cpp vec3_scale_by_reciprocal	leaf_ptr_vectors	
+00115DAC	28	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/vec_math.cpp vec3_scale_add	leaf_ptr_vectors	
+00115DC8	72	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/vec_math.cpp vec3_normalize	leaf_ptr_vectors	
+00115E10	40	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/vec_math.cpp vec3_cross	leaf_ptr_vectors	
+00115E38	156	unmatched		unknown	no evidence	src/game/common/lz_leaves.cpp lz_decompress	leaf_ptr_lz_decompress	
 00115ED4	8	unmatched		unknown	no evidence			
 00115EDC	28	unmatched		unknown	no evidence			
 00115EF8	24	unmatched		unknown	no evidence			
 00115F10	24	unmatched		sdk/system	sdk: albw-native area 'os-threads/sync'			
 00115F28	12	unmatched		sdk/system	sdk: albw-native area 'time'			
 00115F34	752	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'			
-00116224	40	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'			
+00116224	40	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/crt/runtime_leaves.cpp shift_right_s64	leaf_shift_right_s64	
 0011624C	80	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'			
 0011629C	240	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'			
 0011638C	20	honest	src/work7/gpt15/func_0011638C.cpp	crt/runtime	sandwich: 1 unlabelled between 0011629C and 001163A0			
@@ -6214,7 +6214,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00245270	412	unmatched		player	sandwich: 10 unlabelled between 00244CF4 and 00245BE8			
 0024540C	100	honest	src/work8/lead/matched_1020/0024540C.cpp	player	sandwich: 10 unlabelled between 00244CF4 and 00245BE8			
 00245470	20	honest	src/work5/templater/gen/func_00245470.cpp	player	sandwich: 10 unlabelled between 00244CF4 and 00245BE8			
-00245484	136	unmatched		player	sandwich: 10 unlabelled between 00244CF4 and 00245BE8			
+00245484	136	unmatched		player	sandwich: 10 unlabelled between 00244CF4 and 00245BE8	src/game/engine/interpolation.cpp smoothed_lerp	leaf_smoothed_lerp	
 0024550C	1580	unmatched		player	sandwich: 10 unlabelled between 00244CF4 and 00245BE8			
 00245B38	176	no_source		player	sandwich: 10 unlabelled between 00244CF4 and 00245BE8			
 00245BE8	188	unmatched		player	vtable: 18 labelled in its table(s) agree			
@@ -6732,7 +6732,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00260820	40	honest	src/work7/gpt17/func_00260820.cpp	unknown	no evidence			
 00260848	128	no_source		unknown	no evidence			
 002608C8	944	unmatched		unknown	no evidence			
-00260C78	152	unmatched		unknown	no evidence			
+00260C78	152	unmatched		unknown	no evidence	src/game/common/numeric_leaves.cpp float_in_wrapped_span	leaf_float_in_wrapped_span	
 00260D10	236	unmatched		unknown	no evidence			
 00260DFC	52	honest	src/work8/lead/matched_1020/00260DFC_replace_prov1.cpp	unknown	no evidence			
 00260E30	372	unmatched		unknown	no evidence			
@@ -8632,7 +8632,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002CEF40	136	honest	src/work8/lead/matched_1020/002CEF40_replace_flags_1128.c	player	callers: all 2 callers are player			
 002CEFC8	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence			
 002CEFCC	16	honest	src/work5/templater/gen/func_002CEFCC.cpp	unknown	no evidence			
-002CEFDC	136	unmatched		unknown	no evidence			
+002CEFDC	136	unmatched		unknown	no evidence	src/game/engine/interpolation.cpp smoothed_lerp	leaf_smoothed_lerp	
 002CF064	32	honest	src/work8/lead/matched_1020/002CF064.cpp	unknown	no evidence			
 002CF084	24	honest	src/work8/audit_reloc/fix/src/002CF084.cpp	player	callers: all 2 callers are player			
 002CF09C	120	honest	src/work8/game_re2/families/src/s16/002CF09C_from_0016EC48_s16ec48.cpp	unknown	no evidence			
@@ -9272,7 +9272,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002FFFC0	4	honest	src/work8/audit_reloc/fix/src/002FFFC0.cpp	unknown	no evidence			
 002FFFC4	224	unmatched		unknown	no evidence			
 003000A4	220	unmatched		unknown	no evidence			
-00300180	152	unmatched		unknown	no evidence			
+00300180	152	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp divide_u64_by_10	leaf_divide_u64_by_10	
 00300218	20	honest	src/work5/templater/gen/func_00300218.cpp	unknown	no evidence			
 0030022C	876	unmatched		unknown	no evidence			
 00300598	4	honest	src/work7/ds7/hid/tail4.cpp	unknown	no evidence			
@@ -9775,7 +9775,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00323994	12	honest	src/work5/templater/gen/func_00323994.cpp	enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C			
 003239A0	24	honest	src/work7/gpt17/func_003239A0.cpp	enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C			
 003239B8	4	honest	src/work7/ds7/hid_empty.cpp	enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C			
-003239BC	24	unmatched		enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C			
+003239BC	24	unmatched		enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C	src/game/common/numeric_leaves.cpp size_constant_140294	leaf_size_constant_140294	
 003239D4	144	honest	src/work8/lead/matched_1020/003239D4.cpp	enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C			
 00323A64	12	honest	src/work5/templater/gen/func_00323A64.cpp	enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C			
 00323A70	16	honest	src/work5/templater/gen/func_00323A70.cpp	enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C			
@@ -12483,7 +12483,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CC054	60	honest	src/work8/lead/matched_1020/003CC054_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'			
 003CC090	148	honest	src/work8/lead/matched_1020/003CC090_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'			
 003CC124	28	honest	src/work7/gpt18/func_003CC124.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'			
-003CC140	164	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'			
+003CC140	164	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/common/numeric_leaves.cpp float_to_fixed12	leaf_float_to_fixed12	
 003CC1E4	76	honest	src/work8/lead/matched_1020/003CC1E4.c	sdk/system	sdk: albw-native area 'gsp/graphics'			
 003CC230	88	honest	src/work8/lead/matched_1020/003CC230.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'			
 003CC288	680	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'			
@@ -12682,7 +12682,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003D31F4	96	honest	src/work8/lead/matched_1020/003D31F4_replace_pragma1126.c	unknown	no evidence			
 003D3254	4	honest	src/work8/lead/matched_1020/003D3254.cpp	unknown	no evidence			
 003D3258	116	unmatched		unknown	no evidence			
-003D32CC	248	unmatched		unknown	no evidence			
+003D32CC	248	unmatched		unknown	no evidence	src/game/common/numeric_leaves.cpp date_to_day_number	leaf_date_to_day_number	
 003D33C4	400	unmatched		sdk/system	sdk: albw-native area 'time'			
 003D3554	52	honest	src/work7/gpt26/func_003D3554.cpp	sdk/system	sdk: albw-native area 'time'			
 003D3588	112	unmatched		sdk/system	sandwich: 5 unlabelled between 003D3554 and 003D37F4			
@@ -13064,16 +13064,16 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E178C	124	unmatched		sound-lib	sdk: albw-native area 'snd/dsp'			
 003E1808	4	honest	src/work8/lead/matched_1020/003E1808.cpp	unknown	no evidence			
 003E180C	48	honest	src/work8/lead/matched_1020/003E180C.c	unknown	no evidence			
-003E183C	144	unmatched		engine	sdk: albw-native area 'math'			
-003E18CC	180	unmatched		engine	sdk: albw-native area 'math'			
+003E183C	144	unmatched		engine	sdk: albw-native area 'math'	src/crt/game_sine.h game_sin_cos	leaf_ptr_game_sin_cos	
+003E18CC	180	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp mtx44_frustum_oriented	leaf_ptr_frustum	
 003E1980	104	honest	src/work8/H3/func_003E1980.cpp	engine	sdk: albw-native area 'math'			
-003E19E8	60	unmatched		engine	sandwich: 2 unlabelled between 003E1980 and 003E1A70			
+003E19E8	60	unmatched		engine	sandwich: 2 unlabelled between 003E1980 and 003E1A70	src/game/engine/interpolation.cpp hermite_blend	leaf_hermite_blend	
 003E1A24	76	honest	src/work7/ds4/f_3E1A24.cpp	engine	sandwich: 2 unlabelled between 003E1980 and 003E1A70			
-003E1A70	188	unmatched		engine	sdk: albw-native area 'math'			
-003E1B2C	248	unmatched		engine	sandwich: 1 unlabelled between 003E1A70 and 003E1C24			
-003E1C24	420	unmatched		engine	sdk: albw-native area 'math'			
+003E1A70	188	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp quad8_orient	leaf_ptr_quad8_orient	
+003E1B2C	248	unmatched		engine	sandwich: 1 unlabelled between 003E1A70 and 003E1C24	src/game/engine/camera_math.cpp mtx34_look_at	leaf_ptr_look_at	
+003E1C24	420	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp mtx34_to_quat	leaf_ptr_mtx34_to_quat	
 003E1DC8	212	unmatched		engine	sdk: albw-native area 'math'	src/crt/game_sine.h game_quat_matrix	game_quat_matrix	
-003E1E9C	164	unmatched		engine	sandwich: 1 unlabelled between 003E1DC8 and 003E1F40			
+003E1E9C	164	unmatched		engine	sandwich: 1 unlabelled between 003E1DC8 and 003E1F40	src/game/engine/camera_math.cpp mtx44_frustum	leaf_ptr_frustum	
 003E1F40	500	unmatched		engine	sdk: albw-native area 'math'	src/crt/game_sine.h game_euler_matrix, game_sin_cos, game_sine_table	game_sine_table,game_sine_hash,game_sine_matrix	
 003E2134	128	honest	src/work8/lead/matched_1020/003E2134.cpp	engine	sdk: albw-native area 'math'			
 003E21B4	56	honest	src/work7/gpt18/func_003E21B4.cpp	engine	sandwich: 3 unlabelled between 003E2134 and 003E2298			
@@ -13908,14 +13908,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004138A8	264	unmatched		unknown	no evidence	src/platform/audio/seq_math.cpp game_pan_gain	seq_pan_curves	
 004139B0	300	hack	src/work8/sol2/session4/004139B0.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_pitch_ratio	seq_pitch_ratio,seq_pitch_tables	
 00413ADC	88	honest	src/work8/lead/matched_1020/00413ADC.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_db_gain	seq_db_gain	
-00413B34	112	unmatched		unknown	no evidence			
+00413B34	112	unmatched		unknown	no evidence	src/game/sound/wave_sizes.cpp wave_bytes_for_samples	leaf_wave_sizes	
 00413BA4	136	unmatched		unknown	no evidence	src/platform/audio/seq_math.cpp game_rear_gain	seq_rear_curves	
 00413C2C	296	unmatched		unknown	no evidence			
 00413D54	164	unmatched		unknown	no evidence			
 00413DF8	212	unmatched		unknown	no evidence			
 00413ECC	36	honest	src/work7/gpt27/func_00413ECC.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_sound_voice (one-pole value setter)	seq_sound_voice	
 00413EF0	32	honest	src/work7/gpt19/func_00413EF0.cpp	unknown	no evidence			
-00413F10	108	unmatched		unknown	no evidence			
+00413F10	108	unmatched		unknown	no evidence	src/game/sound/wave_sizes.cpp wave_frame_bytes_for_samples	leaf_wave_sizes	
 00413F7C	68	honest	src/work7/ds5/func_00413F7C.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_sound_voice (main send setter)	seq_sound_voice	
 00413FC0	32	honest	src/work7/gpt19/func_00413FC0.cpp	unknown	no evidence			
 00413FE0	88	honest	src/work7/ds5/func_00413FE0.cpp	unknown	no evidence			
@@ -14135,7 +14135,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0041C998	56	honest	src/work7/gpt19/func_0041C998.cpp	unknown	no evidence			
 0041C9D0	60	honest	src/work8/sol2/0041C9D0.cpp	unknown	no evidence			
 0041CA0C	24	honest	src/work7/gpt19/func_0041CA0C.cpp	unknown	no evidence			
-0041CA24	32	honest	src/work7/ds5/func_0041CA24.cpp	unknown	no evidence			
+0041CA24	32	honest	src/work7/ds5/func_0041CA24.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp Porta::advance	leaf_ptr_audio_fields	
 0041CA44	136	honest	src/work8/lead/matched_1020/0041CA44_replace_pragma1126.c	unknown	no evidence			
 0041CACC	24	honest	src/work7/gpt19/func_0041CACC.cpp	unknown	no evidence			
 0041CAE4	12	honest	src/work7/gpt19/func_0041CAE4.cpp	unknown	no evidence			
@@ -14151,7 +14151,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0041D5C0	28	honest	src/work7/gpt19/func_0041D5C0.cpp	unknown	no evidence			
 0041D5DC	56	unmatched		unknown	no evidence			
 0041D614	88	honest	src/work7/ds5/func_0041D614.cpp	unknown	no evidence			
-0041D66C	44	honest	src/work7/gpt27/func_0041D66C.cpp	unknown	no evidence			
+0041D66C	44	honest	src/work7/gpt27/func_0041D66C.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp Lfo::restart	leaf_ptr_audio_fields	
 0041D698	188	honest	src/work8/lead/matched_1020/0041D698.c	unknown	no evidence	src/platform/audio/seq_math.cpp Lfo::step	seq_lfo_step	
 0041D754	60	honest	src/work7/gpt19/func_0041D754.cpp	unknown	no evidence			
 0041D790	12	honest	src/work7/gpt19/func_0041D790.cpp	unknown	no evidence			
@@ -15977,7 +15977,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048B330	588	unmatched		unknown	no evidence			
 0048B57C	88	unmatched		unknown	no evidence			
 0048B5D4	76	honest	src/work8/lead/matched_1020/0048B5D4_replace_pragma1126.c	unknown	no evidence			
-0048B620	96	unmatched		unknown	no evidence			
+0048B620	96	unmatched		unknown	no evidence	src/game/engine/camera_math.cpp quat_multiply	leaf_ptr_quat_multiply	
 0048B680	192	unmatched		unknown	no evidence			
 0048B740	164	unmatched		unknown	no evidence			
 0048B7E4	48	honest	src/work7/gpt19/func_0048B7E4.cpp	unknown	no evidence			
@@ -16162,8 +16162,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0049048C	64	honest	src/work7/ds6/func_0049048C.cpp	engine	sandwich: 6 unlabelled between 00490304 and 004904CC			
 004904CC	276	honest	src/work8/lead/matched_1020/004904CC.cpp	engine	sdk: albw-native area 'math'			
 004905E0	72	honest	src/work8/lead/matched_1020/004905E0_replace_pragma1126.c	engine	sdk: albw-native area 'math'			
-00490628	128	unmatched		engine	sdk: albw-native area 'math'			
-004906A8	124	unmatched		engine	sdk: albw-native area 'math'			
+00490628	128	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/fast_math.cpp fast_exp	leaf_fast_exp	
+004906A8	124	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/fast_math.cpp fast_log	leaf_fast_log	
 00490724	588	unmatched		engine	sdk: albw-native area 'framework'			
 00490970	4	honest	src/work8/lead/matched_1020/00490970_replace_arity2.cpp	engine	sandwich: 2 unlabelled between 00490724 and 00490988			
 00490974	20	honest	src/work7/ds7/hid/newarr.cpp	engine	sandwich: 2 unlabelled between 00490724 and 00490988			
@@ -16194,25 +16194,25 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0049125C	4	honest	src/work7/ds7/hid_empty.cpp	graphics-code	sandwich: 7 unlabelled between 0049116C and 00491260			
 00491260	216	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'			
 00491338	204	unmatched		engine	sdk: albw-native area 'math'			
-00491404	176	unmatched		engine	sdk: albw-native area 'math'			
-004914B4	368	unmatched		engine	sdk: albw-native area 'math'			
+00491404	176	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp quat_to_mtx33	leaf_ptr_quat_to_mtx	
+004914B4	368	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp mtx33_to_quat	leaf_ptr_mtx34_to_quat	
 00491624	200	unmatched		engine	sdk: albw-native area 'math'			
 004916EC	212	honest	src/work8/lead/matched_1020/004916EC.cpp	engine	sdk: albw-native area 'math'			
 004917C0	268	unmatched		engine	sdk: albw-native area 'math'			
-004918CC	108	unmatched		engine	sdk: albw-native area 'math'			
+004918CC	108	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp mtx34_scale_columns	leaf_ptr_mtx34_scale_columns	
 00491938	224	unmatched		engine	sdk: albw-native area 'math'			
 00491A18	228	unmatched		engine	sdk: albw-native area 'math'			
 00491AFC	64	honest	src/work8/lead/matched_1020/00491AFC.cpp	engine	sdk: albw-native area 'math'			
-00491B3C	204	unmatched		engine	sdk: albw-native area 'math'			
-00491C08	368	unmatched		engine	sdk: albw-native area 'math'			
+00491B3C	204	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp quat_to_mtx34	leaf_ptr_quat_to_mtx	
+00491C08	368	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp mtx34_to_quat_copy	leaf_ptr_mtx34_to_quat	
 00491D78	264	unmatched		engine	sdk: albw-native area 'math'			
 00491E80	220	unmatched		engine	sdk: albw-native area 'math'			
-00491F5C	284	unmatched		engine	sdk: albw-native area 'math'			
-00492078	244	unmatched		engine	sdk: albw-native area 'math'			
+00491F5C	284	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx33_mul_mtx34	leaf_ptr_multiply	
+00492078	244	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_mul_mtx33	leaf_ptr_multiply	
 0049216C	224	unmatched		engine	sdk: albw-native area 'math'			
 0049224C	76	honest	src/work8/lead/matched_1020/0049224C.cpp	engine	sandwich: 1 unlabelled between 0049216C and 00492298			
 00492298	876	unmatched		engine	sdk: albw-native area 'math'			
-00492604	380	unmatched		engine	sdk: albw-native area 'math'			
+00492604	380	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx44_mul_mtx34	leaf_ptr_multiply	
 00492780	72	unmatched		unknown	no evidence			
 004927C8	192	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'			
 00492888	96	honest	src/work7/ds6/func_00492888.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'			
@@ -16505,7 +16505,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0049EE00	28	honest	src/work7/ds7/hid/auto_0049ee00_0.cpp	engine	sandwich: 1 unlabelled between 0049ED20 and 0049EE1C			
 0049EE1C	104	unmatched		engine	sdk: albw-native area 'math'			
 0049EE84	88	unmatched		engine	sdk: albw-native area 'math'			
-0049EEDC	164	unmatched		engine	sdk: albw-native area 'math'			
+0049EEDC	164	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp point_segment_distance2	leaf_ptr_point_segment_distance2	
 0049EF80	272	unmatched		engine	sdk: albw-native area 'math'			
 0049F090	564	unmatched		engine	sandwich: 1 unlabelled between 0049EF80 and 0049F2C4			
 0049F2C4	256	unmatched		engine	sdk: albw-native area 'framework'			
@@ -16798,7 +16798,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004AD670	232	unmatched		enemies	callers: all 2 callers are enemies			
 004AD758	36	honest	src/work7/gpt28/func_004AD758.cpp	unknown	no evidence			
 004AD77C	36	honest	src/work7/gpt20/func_004AD77C.cpp	unknown	no evidence			
-004AD7A0	124	unmatched		unknown	no evidence			
+004AD7A0	124	unmatched		unknown	no evidence	src/game/common/numeric_leaves.cpp grid_cell_index	leaf_grid_cell_index	
 004AD81C	252	unmatched		unknown	no evidence			
 004AD918	208	unmatched		world	callers: all 2 callers are world			
 004AD9E8	348	unmatched		unknown	no evidence			
@@ -17008,7 +17008,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004BDEE8	84	honest	src/work8/lead/matched_1020/004BDEE8_replace_flags_1128.c	player	sandwich-wide: 17 unlabelled between 004BDB04 and 004BE858			
 004BDF3C	188	unmatched		player	sandwich-wide: 17 unlabelled between 004BDB04 and 004BE858			
 004BDFF8	4	honest	src/work7/ds7/hid/_bulk_00103c0c.cpp	player	sandwich-wide: 17 unlabelled between 004BDB04 and 004BE858			
-004BDFFC	280	unmatched		player	sandwich-wide: 17 unlabelled between 004BDB04 and 004BE858			
+004BDFFC	280	unmatched		player	sandwich-wide: 17 unlabelled between 004BDB04 and 004BE858	src/game/engine/interpolation.cpp eased_progress	leaf_eased_progress	
 004BE114	36	honest	src/work7/gpt20/func_004BE114.cpp	unknown	no evidence			
 004BE138	424	unmatched		player	sandwich-wide: 17 unlabelled between 004BDB04 and 004BE858			
 004BE2E0	8	honest	src/work5/templater/gen/func_004BE2E0.cpp	player	sandwich-wide: 17 unlabelled between 004BDB04 and 004BE858			
@@ -21631,10 +21631,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00590564	12	honest	src/work5/templater/gen/func_00590564.cpp	unknown	no evidence			
 00590570	300	unmatched		unknown	no evidence			
 0059069C	624	unmatched		unknown	no evidence			
-0059090C	148	unmatched		unknown	no evidence			
+0059090C	148	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp game_ceilf	leaf_game_ceilf	
 005909A0	380	unmatched		unknown	no evidence			
 00590B1C	560	unmatched		unknown	no evidence			
-00590D4C	160	unmatched		unknown	no evidence			
+00590D4C	160	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp game_floorf	leaf_game_floorf	
 00590DEC	220	unmatched		unknown	no evidence			
 00590EC8	1672	unmatched		unknown	no evidence			
 00591550	236	unmatched		unknown	no evidence			
@@ -26000,9 +26000,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00691D68	28	honest	src/work7/gpt22/func_00691D68.cpp	unknown	no evidence			
 00691D84	204	unmatched		unknown	no evidence			
 00691E50	200	unmatched		unknown	no evidence			
-00691F18	16	unmatched		unknown	no evidence			
+00691F18	16	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp float_bits_to_u32	leaf_float_bits_to_u32	
 00691F28	8	honest	src/work5/templater/gen/func_00691F28.cpp	unknown	no evidence			
-00691F30	88	unmatched		unknown	no evidence			
+00691F30	88	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp s64_to_float_bits	leaf_s64_to_float_bits	
 00691F88	252	unmatched		unknown	no evidence			
 00692084	44	unmatched		unknown	no evidence			
 006920B0	72	unmatched		unknown	no evidence			

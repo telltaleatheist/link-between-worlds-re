@@ -257,6 +257,10 @@ void game_mix_matrix(const SoundTables& t, const VoiceMix& v, OutputMode m, int 
 // ---- the LFO ------------------------------------------------------------------------------------------------------------------------
 void Lfo::start(const LfoSlot& s) {
     cfg = s;
+    restart();
+}
+
+void Lfo::restart() {   // game 0x41D66C
     counter = 0;
     acc = 0.0f;
     cached = 1.0f;

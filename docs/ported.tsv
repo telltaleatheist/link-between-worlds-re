@@ -40,6 +40,82 @@ address	status	ported_where	reaching_tests	story	note
 0041CE60	partial	src/platform/audio/seq_math.cpp Porta::pitch, Porta::step	seq_portamento	ALBW-66	two pieces of the channel update (pitch offset 0x41CF80..0x41CFC0, elapsed step 0x41D0B0..0x41D0C8); the rest of the function is not ported
 00560A68	partial	src/platform/system/streetpass_box.cpp	streetpass_vs_original	ALBW-52	the body check without the name filter (0x00539210, which needs the game text object): the test passes 0 for the filter, so that branch is not compared
 00560AB8	partial	src/platform/system/streetpass_box.cpp	streetpass_vs_original	ALBW-52	ported with 0x00560A68 but not run against the original by itself: not checked
-0041D66C	partial	src/platform/audio/seq_math.cpp Lfo::start		ALBW-66	no differential test
-0041CA24	partial	src/platform/audio/seq_math.cpp Porta::advance		ALBW-66	no differential test of its own
-006920B0	partial	src/platform/audio/seq_math.cpp game_f2u64		ALBW-66	runtime helper reproduced with FIX (A) for an error return; not run against the original
+0041D66C	full	src/platform/audio/seq_math.cpp Lfo::restart	leaf_ptr_audio_fields	ALBW-70	scalar-pointer; the object offsets 0x10..0x1d, run against the original on the game's layout
+0041CA24	full	src/platform/audio/seq_math.cpp Porta::advance	leaf_ptr_audio_fields	ALBW-70	scalar-pointer; elapsed and total at 0x164 and 0x168, run against the original on the game's layout
+006920B0	partial	src/platform/audio/seq_math.cpp game_f2u64		ALBW-66	non-error values run against the original (leaf_ptr_f2u64_values); the error path (a call out of the runtime for a negative, too large or NaN value) is not run, FIX (A) returns 0 there
+00106348	full	src/game/crt/runtime_leaves.cpp busy_wait_countdown	leaf_busy_wait_countdown	ALBW-70	pure leaf; the wait loop in closed form
+00116224	full	src/game/crt/runtime_leaves.cpp shift_right_s64	leaf_shift_right_s64	ALBW-70	pure leaf
+00114E20	full	src/game/crt/runtime_leaves.cpp normalize_mantissa	leaf_normalize_mantissa	ALBW-70	pure leaf
+00691F18	full	src/game/crt/runtime_leaves.cpp float_bits_to_u32	leaf_float_bits_to_u32	ALBW-70	pure leaf
+00691F30	full	src/game/crt/runtime_leaves.cpp s64_to_float_bits	leaf_s64_to_float_bits	ALBW-70	pure leaf
+00300180	full	src/game/crt/runtime_leaves.cpp divide_u64_by_10	leaf_divide_u64_by_10	ALBW-70	pure leaf
+0059090C	full	src/game/crt/runtime_leaves.cpp game_ceilf	leaf_game_ceilf	ALBW-70	pure leaf
+00590D4C	full	src/game/crt/runtime_leaves.cpp game_floorf	leaf_game_floorf	ALBW-70	pure leaf
+00245484	full	src/game/engine/interpolation.cpp smoothed_lerp	leaf_smoothed_lerp	ALBW-70	pure leaf; the same code as 002CEFDC
+002CEFDC	full	src/game/engine/interpolation.cpp smoothed_lerp	leaf_smoothed_lerp	ALBW-70	pure leaf; the same code as 00245484
+003E19E8	full	src/game/engine/interpolation.cpp hermite_blend	leaf_hermite_blend	ALBW-70	pure leaf
+004BDFFC	full	src/game/engine/interpolation.cpp eased_progress	leaf_eased_progress	ALBW-70	pure leaf
+00260C78	full	src/game/common/numeric_leaves.cpp float_in_wrapped_span	leaf_float_in_wrapped_span	ALBW-70	pure leaf
+003CC140	full	src/game/common/numeric_leaves.cpp float_to_fixed12	leaf_float_to_fixed12	ALBW-70	pure leaf
+004AD7A0	full	src/game/common/numeric_leaves.cpp grid_cell_index	leaf_grid_cell_index	ALBW-70	pure leaf
+003D32CC	full	src/game/common/numeric_leaves.cpp date_to_day_number	leaf_date_to_day_number	ALBW-70	pure leaf
+003239BC	full	src/game/common/numeric_leaves.cpp size_constant_140294	leaf_size_constant_140294	ALBW-70	pure leaf
+00413B34	full	src/game/sound/wave_sizes.cpp wave_bytes_for_samples	leaf_wave_sizes	ALBW-70	pure leaf
+00413F10	full	src/game/sound/wave_sizes.cpp wave_frame_bytes_for_samples	leaf_wave_sizes	ALBW-70	pure leaf
+00490628	full	src/game/engine/fast_math.cpp fast_exp	leaf_fast_exp	ALBW-70	pure leaf; table read from code.bin at run time; arguments that index past the table are not run
+004906A8	full	src/game/engine/fast_math.cpp fast_log	leaf_fast_log	ALBW-70	pure leaf; table read from code.bin at run time
+00115570	full	src/game/engine/mtx_math.cpp mtx33_zero	leaf_ptr_fills	ALBW-70	scalar-pointer
+0011591C	full	src/game/engine/mtx_math.cpp mtx34_zero	leaf_ptr_fills	ALBW-70	scalar-pointer
+0011593C	full	src/game/engine/mtx_math.cpp mtx34_identity	leaf_ptr_fills	ALBW-70	scalar-pointer
+00115B14	full	src/game/engine/mtx_math.cpp mtx44_zero	leaf_ptr_fills	ALBW-70	scalar-pointer
+00115B3C	full	src/game/engine/mtx_math.cpp mtx44_identity	leaf_ptr_fills	ALBW-70	scalar-pointer
+001151D8	full	src/game/engine/mtx_math.cpp mtx33_from_mtx34	leaf_ptr_matrix_moves	ALBW-70	scalar-pointer
+001151F8	full	src/game/engine/mtx_math.cpp mtx34_from_mtx33_translation	leaf_ptr_matrix_moves	ALBW-70	scalar-pointer
+00115234	full	src/game/engine/mtx_math.cpp mtx44_from_mtx34_row	leaf_ptr_matrix_moves	ALBW-70	scalar-pointer
+00115244	full	src/game/engine/mtx_math.cpp mtx44_from_mtx33_translation_row	leaf_ptr_matrix_moves	ALBW-70	scalar-pointer
+001158E0	full	src/game/engine/mtx_math.cpp mtx34_transpose_rotation	leaf_ptr_matrix_moves	ALBW-70	scalar-pointer
+00115A90	full	src/game/engine/mtx_math.cpp mtx44_transpose	leaf_ptr_matrix_moves	ALBW-70	scalar-pointer
+001150CC	full	src/game/engine/mtx_math.cpp mtx34_to_shader_constants	leaf_ptr_shader_constants	ALBW-70	scalar-pointer
+00115108	full	src/game/engine/mtx_math.cpp mtx44_to_shader_constants	leaf_ptr_shader_constants	ALBW-70	scalar-pointer
+00115074	full	src/game/engine/mtx_math.cpp mtx34_transform_point	leaf_ptr_transform	ALBW-70	scalar-pointer
+00115CA8	full	src/game/engine/mtx_math.cpp mtx34_transform_point_copy	leaf_ptr_transform	ALBW-70	scalar-pointer
+00115D18	full	src/game/engine/mtx_math.cpp mtx34_transform_vector	leaf_ptr_transform	ALBW-70	scalar-pointer
+00115CE4	full	src/game/engine/mtx_math.cpp mtx33_transform_vector	leaf_ptr_transform	ALBW-70	scalar-pointer
+00115268	full	src/game/engine/mtx_math.cpp mtx22_multiply	leaf_ptr_multiply	ALBW-70	scalar-pointer
+0011549C	full	src/game/engine/mtx_math.cpp mtx33_multiply	leaf_ptr_multiply	ALBW-70	scalar-pointer
+001157FC	full	src/game/engine/mtx_math.cpp mtx34_multiply	leaf_ptr_multiply	ALBW-70	scalar-pointer
+00115960	full	src/game/engine/mtx_math.cpp mtx44_multiply	leaf_ptr_multiply	ALBW-70	scalar-pointer
+0011529C	full	src/game/engine/mtx_math.cpp mtx33_inverse	leaf_ptr_inverse	ALBW-70	scalar-pointer
+001153A0	full	src/game/engine/mtx_math.cpp mtx33_inverse_transpose	leaf_ptr_inverse	ALBW-70	scalar-pointer
+0011558C	full	src/game/engine/mtx_math.cpp mtx34_inverse	leaf_ptr_inverse	ALBW-70	scalar-pointer
+001156D4	full	src/game/engine/mtx_math.cpp mtx34_inverse_transpose_rotation	leaf_ptr_inverse	ALBW-70	scalar-pointer
+00115154	full	src/game/engine/mtx_math.cpp angle_table_pair	leaf_ptr_angle_table_pair	ALBW-70	scalar-pointer; table read from code.bin at run time
+00115C14	full	src/game/engine/vec_math.cpp vec2_normalize	leaf_ptr_vectors	ALBW-70	scalar-pointer
+00115DC8	full	src/game/engine/vec_math.cpp vec3_normalize	leaf_ptr_vectors	ALBW-70	scalar-pointer
+00115C54	full	src/game/engine/vec_math.cpp vec3_add	leaf_ptr_vectors	ALBW-70	scalar-pointer
+00115C70	full	src/game/engine/vec_math.cpp vec3_sub	leaf_ptr_vectors	ALBW-70	scalar-pointer
+00115C8C	full	src/game/engine/vec_math.cpp vec3_mul	leaf_ptr_vectors	ALBW-70	scalar-pointer
+00115D54	full	src/game/engine/vec_math.cpp vec3_div	leaf_ptr_vectors	ALBW-70	scalar-pointer
+00115D70	full	src/game/engine/vec_math.cpp vec3_scale	leaf_ptr_vectors	ALBW-70	scalar-pointer
+00115D88	full	src/game/engine/vec_math.cpp vec3_scale_by_reciprocal	leaf_ptr_vectors	ALBW-70	scalar-pointer
+00115DAC	full	src/game/engine/vec_math.cpp vec3_scale_add	leaf_ptr_vectors	ALBW-70	scalar-pointer
+00115E10	full	src/game/engine/vec_math.cpp vec3_cross	leaf_ptr_vectors	ALBW-70	scalar-pointer
+003E1B2C	full	src/game/engine/camera_math.cpp mtx34_look_at	leaf_ptr_look_at	ALBW-70	scalar-pointer
+003E1E9C	full	src/game/engine/camera_math.cpp mtx44_frustum	leaf_ptr_frustum	ALBW-70	scalar-pointer
+003E18CC	full	src/game/engine/camera_math.cpp mtx44_frustum_oriented	leaf_ptr_frustum	ALBW-70	scalar-pointer
+003E1A70	full	src/game/engine/camera_math.cpp quad8_orient	leaf_ptr_quad8_orient	ALBW-70	scalar-pointer
+003E1C24	full	src/game/engine/camera_math.cpp mtx34_to_quat	leaf_ptr_mtx34_to_quat	ALBW-70	scalar-pointer
+0048B620	full	src/game/engine/camera_math.cpp quat_multiply	leaf_ptr_quat_multiply	ALBW-70	scalar-pointer
+004918CC	full	src/game/engine/camera_math.cpp mtx34_scale_columns	leaf_ptr_mtx34_scale_columns	ALBW-70	scalar-pointer
+001119F4	full	src/game/engine/camera_math.cpp mtx34_copy	leaf_ptr_mtx34_copy	ALBW-70	scalar-pointer
+0010F8B8	full	src/game/common/lz_leaves.cpp fill_words	leaf_ptr_fill_words	ALBW-70	scalar-pointer; a range with first above last is not run (the original would not stop)
+00115E38	full	src/game/common/lz_leaves.cpp lz_decompress	leaf_ptr_lz_decompress	ALBW-70	scalar-pointer; FIX (A): stops at the stated size, a copy from before the start reads zero; streams whose last copy overshoots are not run
+003E183C	full	src/crt/game_sine.h game_sin_cos	leaf_ptr_game_sin_cos	ALBW-70	scalar-pointer; the table is computed, not read; FIX (A) in the helper for an infinite or NaN angle, not run
+00491404	full	src/game/engine/camera_math.cpp quat_to_mtx33	leaf_ptr_quat_to_mtx	ALBW-70	scalar-pointer
+00491B3C	full	src/game/engine/camera_math.cpp quat_to_mtx34	leaf_ptr_quat_to_mtx	ALBW-70	scalar-pointer
+0049EEDC	full	src/game/engine/camera_math.cpp point_segment_distance2	leaf_ptr_point_segment_distance2	ALBW-70	scalar-pointer
+004914B4	full	src/game/engine/camera_math.cpp mtx33_to_quat	leaf_ptr_mtx34_to_quat	ALBW-70	scalar-pointer
+00491C08	full	src/game/engine/camera_math.cpp mtx34_to_quat_copy	leaf_ptr_mtx34_to_quat	ALBW-70	scalar-pointer; a second copy of 003E1C24
+00491F5C	full	src/game/engine/mtx_math.cpp mtx33_mul_mtx34	leaf_ptr_multiply	ALBW-70	scalar-pointer
+00492078	full	src/game/engine/mtx_math.cpp mtx34_mul_mtx33	leaf_ptr_multiply	ALBW-70	scalar-pointer
+00492604	full	src/game/engine/mtx_math.cpp mtx44_mul_mtx34	leaf_ptr_multiply	ALBW-70	scalar-pointer

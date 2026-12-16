@@ -11,6 +11,7 @@ game runs under the emulator.
 - `tests/differential/native.py` and `tests/native/`: builds the sources under test (clang, `-O2 -fwrapv
   -ffp-contract=off`) into a shared library and loads it with ctypes. The harness there turns on the host's
   flush-to-zero and default-NaN modes around each call.
+- **A helper for one test goes in that test's `sources`, never in a harness folder.** The ledger's harness hash covers every file in `tests/differential/` and `tests/native/` except the `test_*.py` modules, so a helper file put there marks every test in the project "not run". Put it elsewhere (the leaf tests' is `tests/leaf/leaf_run.py`), load it by path from the test module, and list it in that test's sources.
 - `tests/differential/test_*.py`: the tests. Each registers with `@test(name, sources=[...])`, naming the repo sources it
   reaches. The examples: `cross_003E2298` (a vector operation), `round60_00429F94` (a float-to-int conversion),
   `strlen_00103CBC` (a string helper), and `arm_fpscr_mode` (the harness's own mode). The helpers in `src/crt/arm_float.h`
