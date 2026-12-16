@@ -50,3 +50,10 @@ NaNs counted alike (the host may give a different NaN pattern); integers and mem
 
 Every new test is shown to fail: break the source it compares, see the failing checks, restore from a saved copy, touch
 it, and see the ledger find the restored code's earlier pass.
+
+## Input tests
+
+`tests/differential/test_input.py` registers the controller and keyboard tests (`input_*`) in `tests/input/`. They do
+not run the original: they build the input module with SDL3 and run it headless (dummy video and audio drivers, SDL's
+virtual joystick), and the ledger fingerprints their module and sources like any test. They need SDL3 (`pkg-config
+sdl3`) as well as the Python and Unicorn the rest need. `docs/input.md` lists their breaks.

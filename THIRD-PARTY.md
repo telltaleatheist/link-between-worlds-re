@@ -23,3 +23,9 @@ It lists which areas of the 3DS system library the game's functions belong to, a
 `__strex`) follow `native/albw_native.h` in [spacestate1/albw-native](https://github.com/spacestate1/albw-native)
 (GPL-2.0-or-later). The intrinsics that file does not have (`__usat`, `__uqsub8`, `__sqrtf`, `__current_pc`,
 `__return_address`, `__memory_changed`) are written for this project.
+
+`src/platform/input/` adapts parts of `native/platform/input.c` and `native/platform/platform.h` in
+[spacestate1/albw-native](https://github.com/spacestate1/albw-native) (GPL-2.0-or-later): the stick-to-Circle-Pad
+remap with its circular dead zone and outer limit (`stick_to_cpad`), the Circle Pad's range of 156 and digital
+threshold of 40, the button bit layout (`hid_pad.h`) and the keyboard's default keys. The config format, the binding
+code and the tests are written for this project.

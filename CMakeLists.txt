@@ -10,6 +10,17 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 find_package(SDL3 CONFIG REQUIRED)
 
+# The controller and keyboard input (src/platform/input): the 3DS pad state from SDL3 gamepads and the keyboard, with
+# a TOML config. Not called by the game yet. Its tests (tests/input) run through tools/test_ledger.py; the target below
+# builds the same program by hand.
+add_library(albw_input STATIC src/platform/input/toml_lite.cpp src/platform/input/input_config.cpp
+                              src/platform/input/pad_input.cpp)
+target_include_directories(albw_input PUBLIC src/platform/input)
+target_link_libraries(albw_input PUBLIC SDL3::SDL3)
+add_executable(input_tests EXCLUDE_FROM_ALL tests/input/input_tests.cpp)
+target_include_directories(input_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(input_tests PRIVATE albw_input)
+
 add_executable(albw_native src/app/main.cpp)
 target_link_libraries(albw_native PRIVATE SDL3::SDL3)
 

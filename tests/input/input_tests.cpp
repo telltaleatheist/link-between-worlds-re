@@ -1,0 +1,357 @@
+// Headless tests of src/platform/input: SDL's virtual joystick stands in for a pad, a key array for the keyboard.
+// Prints one line per failed check and "input_tests: N checks, M failed". Exit status 1 when any failed.
+// Run through tests/differential/test_input.py (and so tools/test_ledger.py); needs SDL_VIDEO_DRIVER=dummy and
+// SDL_AUDIO_DRIVER=dummy in the environment, and opens no window and no audio device.
+#include <SDL3/SDL.h>
+
+#include <cstdio>
+#include <new>
+#include <cstring>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "../../src/platform/input/pad_input.h"
+
+using namespace albw_input;
+
+static int g_checks = 0, g_failed = 0;
+#define CHECK(cond, what)                                                          \
+    do {                                                                           \
+        g_checks++;                                                                \
+        if (!(cond)) {                                                             \
+            g_failed++;                                                            \
+            printf("FAILED %s:%d: %s\n", __FILE__, __LINE__, what);                \
+        }                                                                          \
+    } while (0)
+
+static void pump(PadInput& in) {
+    SDL_PumpEvents();
+    SDL_Event e;
+    while (SDL_PollEvent(&e)) in.handle_event(e);
+}
+
+struct VirtualPad {
+    SDL_JoystickID id = 0;
+    SDL_Joystick* joy = nullptr;
+    VirtualPad() {
+        SDL_VirtualJoystickDesc d;
+        SDL_INIT_INTERFACE(&d);
+        d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+        d.naxes = SDL_GAMEPAD_AXIS_COUNT;
+        d.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+        d.name = "test pad";
+        id = SDL_AttachVirtualJoystick(&d);
+        joy = id ? SDL_OpenJoystick(id) : nullptr;
+    }
+    ~VirtualPad() {
+        if (joy) SDL_CloseJoystick(joy);
+        if (id) SDL_DetachVirtualJoystick(id);
+    }
+    void button(SDL_GamepadButton b, bool down) { SDL_SetJoystickVirtualButton(joy, b, down); }
+    void axis(SDL_GamepadAxis a, int v) { SDL_SetJoystickVirtualAxis(joy, a, (Sint16)v); }
+    void release_all() {
+        for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; b++) button((SDL_GamepadButton)b, false);
+        for (int a = 0; a < SDL_GAMEPAD_AXIS_COUNT; a++)   // a trigger at rest is its range's minimum
+            axis((SDL_GamepadAxis)a, (a == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || a == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) ? -32768 : 0);
+    }
+};
+
+static const bool* no_keys() {
+    static bool keys[SDL_SCANCODE_COUNT];
+    memset(keys, 0, sizeof keys);
+    return keys;
+}
+
+static void test_bit_layout() {
+    CHECK(kA == 0x1 && kB == 0x2 && kSelect == 0x4 && kStart == 0x8, "A B Select Start bits 0 to 3");
+    CHECK(kDpadRight == 0x10 && kDpadLeft == 0x20 && kDpadUp == 0x40 && kDpadDown == 0x80, "D-pad bits 4 to 7");
+    CHECK(kR == 0x100 && kL == 0x200 && kX == 0x400 && kY == 0x800, "R L X Y bits 8 to 11");
+    CHECK(kZL == 0x4000 && kZR == 0x8000, "ZL ZR bits 14 and 15");
+    CHECK(kCpadRight == 0x10000000u && kCpadLeft == 0x20000000u && kCpadUp == 0x40000000u && kCpadDown == 0x80000000u,
+          "Circle Pad direction bits 28 to 31");
+    CHECK(kClearedBit == 0x2000, "bit 13 is the one the game's reader clears");
+}
+
+static void test_keyboard_buttons_and_edges() {
+    PadInput in;
+    struct Case { const char* key; uint32_t bit; };
+    const Case cases[] = {{"X", kA}, {"Z", kB}, {"S", kX}, {"A", kY}, {"Q", kL}, {"W", kR}, {"E", kZL}, {"R", kZR},
+                          {"Return", kStart}, {"Right Shift", kSelect}, {"I", kDpadUp}, {"K", kDpadDown},
+                          {"J", kDpadLeft}, {"L", kDpadRight}};
+    for (const Case& c : cases) {
+        bool keys[SDL_SCANCODE_COUNT];
+        memset(keys, 0, sizeof keys);
+        PadState s0 = in.update(keys, SDL_SCANCODE_COUNT);
+        CHECK(s0.held == 0, "nothing held at rest");
+        keys[SDL_GetScancodeFromName(c.key)] = true;
+        PadState s1 = in.update(keys, SDL_SCANCODE_COUNT);
+        CHECK(s1.held == c.bit, c.key);
+        CHECK(s1.pressed == c.bit && s1.released == 0, "pressed on the first step it is down");
+        PadState s2 = in.update(keys, SDL_SCANCODE_COUNT);
+        CHECK(s2.held == c.bit && s2.pressed == 0 && s2.released == 0, "held, not pressed again");
+        keys[SDL_GetScancodeFromName(c.key)] = false;
+        PadState s3 = in.update(keys, SDL_SCANCODE_COUNT);
+        CHECK(s3.held == 0 && s3.released == c.bit && s3.pressed == 0, "released on the step it comes up");
+    }
+}
+
+static void test_keyboard_circle_pad() {
+    PadInput in;
+    bool keys[SDL_SCANCODE_COUNT];
+    memset(keys, 0, sizeof keys);
+    keys[SDL_SCANCODE_RIGHT] = true;
+    PadState s = in.update(keys, SDL_SCANCODE_COUNT);
+    CHECK(s.cpad_x == 156 && s.cpad_y == 0 && (s.held & kCpadRight), "right arrow: full Circle Pad right");
+    keys[SDL_SCANCODE_UP] = true;
+    s = in.update(keys, SDL_SCANCODE_COUNT);
+    CHECK(s.cpad_x == 110 && s.cpad_y == 110, "a key diagonal has the length of one direction (156 / sqrt 2)");
+    CHECK((s.held & kCpadRight) && (s.held & kCpadUp) && !(s.held & kCpadLeft), "both direction bits set");
+    memset(keys, 0, sizeof keys);
+    keys[SDL_SCANCODE_LEFT] = keys[SDL_SCANCODE_DOWN] = true;
+    s = in.update(keys, SDL_SCANCODE_COUNT);
+    CHECK(s.cpad_x == -110 && s.cpad_y == -110 && (s.held & kCpadLeft) && (s.held & kCpadDown), "left and down");
+}
+
+static void test_stick_scaling_and_dead_zone() {
+    int x, y;
+    stick_to_cpad(0, 0, 15, 95, &x, &y);
+    CHECK(x == 0 && y == 0, "centered");
+    stick_to_cpad(0.10f, 0.0f, 15, 95, &x, &y);
+    CHECK(x == 0 && y == 0, "inside the dead zone reads as centered");
+    stick_to_cpad(0.20f, 0.0f, 15, 95, &x, &y);
+    CHECK(x > 0 && x < 40 && y == 0, "just outside the dead zone is a small value, not a jump");
+    stick_to_cpad(1.0f, 0.0f, 15, 95, &x, &y);
+    CHECK(x == 156 && y == 0, "full right is 156");
+    stick_to_cpad(-1.0f, 0.0f, 15, 95, &x, &y);
+    CHECK(x == -156, "full left is -156");
+    stick_to_cpad(0.0f, 1.0f, 15, 95, &x, &y);
+    CHECK(x == 0 && y == 156, "full up is +156 (y up)");
+    stick_to_cpad(0.95f, 0.0f, 15, 95, &x, &y);
+    CHECK(x == 156, "the outer limit counts as full");
+    stick_to_cpad(0.7071f, 0.7071f, 15, 95, &x, &y);
+    CHECK(x == y && x >= 105 && x <= 112, "a diagonal keeps its direction and length 156 at 70.7 percent each axis");
+    stick_to_cpad(1.0f, 1.0f, 15, 95, &x, &y);
+    CHECK(x == y && x > 105 && x < 115, "a corner is clamped to the circle (length 156)");
+    stick_to_cpad(0.5f, 0.0f, 0, 100, &x, &y);
+    CHECK(x == 78, "no dead zone, outer 100: half travel is half of 156");
+}
+
+static void test_gamepad_buttons_by_position() {
+    PadInput in;
+    VirtualPad pad;
+    CHECK(pad.id != 0 && SDL_IsGamepad(pad.id), "the virtual pad is a gamepad");
+    in.scan_connected();
+    CHECK(in.gamepad_count() == 1, "one pad opened");
+    struct Case { SDL_GamepadButton b; uint32_t bit; const char* what; };
+    const Case cases[] = {
+        {SDL_GAMEPAD_BUTTON_EAST, kA, "east (right face button) is the 3DS A"},
+        {SDL_GAMEPAD_BUTTON_SOUTH, kB, "south (bottom) is B"},
+        {SDL_GAMEPAD_BUTTON_NORTH, kX, "north (top) is X"},
+        {SDL_GAMEPAD_BUTTON_WEST, kY, "west (left) is Y"},
+        {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, kL, "left shoulder is L"},
+        {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, kR, "right shoulder is R"},
+        {SDL_GAMEPAD_BUTTON_START, kStart, "start is Start"},
+        {SDL_GAMEPAD_BUTTON_BACK, kSelect, "back is Select"},
+        {SDL_GAMEPAD_BUTTON_DPAD_UP, kDpadUp, "D-pad up"},
+        {SDL_GAMEPAD_BUTTON_DPAD_DOWN, kDpadDown, "D-pad down"},
+        {SDL_GAMEPAD_BUTTON_DPAD_LEFT, kDpadLeft, "D-pad left"},
+        {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, kDpadRight, "D-pad right"},
+    };
+    for (const Case& c : cases) {
+        pad.release_all();
+        SDL_UpdateJoysticks();
+        in.update(no_keys(), SDL_SCANCODE_COUNT);
+        pad.button(c.b, true);
+        SDL_UpdateJoysticks();
+        PadState s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+        CHECK(s.held == c.bit, c.what);
+        CHECK(s.pressed == c.bit, "pressed edge from a pad");
+    }
+    // Triggers press ZL and ZR past the threshold, not before.
+    pad.release_all();
+    pad.axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, -12000);   // about 31 percent of the travel
+    SDL_UpdateJoysticks();
+    PadState s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+    CHECK((s.held & kZL) == 0, "a light trigger pull (31 percent) does not press ZL");
+    pad.axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 20000);   // about 81 percent
+    pad.axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 32767);
+    SDL_UpdateJoysticks();
+    s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+    CHECK((s.held & kZL) && (s.held & kZR), "a deep pull (81 and 100 percent) presses ZL and ZR");
+    pad.release_all();
+}
+
+static void test_gamepad_circle_pad() {
+    PadInput in;
+    VirtualPad pad;
+    in.scan_connected();
+    pad.release_all();
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTX, 32767);
+    SDL_UpdateJoysticks();
+    PadState s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+    CHECK(s.cpad_x == 156 && s.cpad_y == 0 && (s.held & kCpadRight), "left stick full right");
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTX, 0);
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTY, -32768);   // SDL: up is negative
+    SDL_UpdateJoysticks();
+    s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+    CHECK(s.cpad_y == 156 && s.cpad_x == 0 && (s.held & kCpadUp), "left stick up gives +y");
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTY, 32767);
+    SDL_UpdateJoysticks();
+    s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+    CHECK(s.cpad_y == -156 && (s.held & kCpadDown), "left stick down gives -y");
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTY, 0);
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTX, 3000);   // 9 percent: inside the dead zone
+    SDL_UpdateJoysticks();
+    s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+    CHECK(s.cpad_x == 0 && s.cpad_y == 0 && (s.held & (kCpadRight | kCpadLeft | kCpadUp | kCpadDown)) == 0,
+          "a stick resting off center inside the dead zone is centered");
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTX, 11000);   // 34 percent: past the 40 threshold? scaled value decides
+    SDL_UpdateJoysticks();
+    s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+    CHECK(s.cpad_x > 0 && s.cpad_x <= 40 ? !(s.held & kCpadRight) : (s.held & kCpadRight) != 0,
+          "the direction bit follows the value: set only past 40");
+    // The right stick is not the Circle Pad by default.
+    pad.release_all();
+    pad.axis(SDL_GAMEPAD_AXIS_RIGHTX, 32767);
+    SDL_UpdateJoysticks();
+    s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+    CHECK(s.cpad_x == 0 && s.held == 0, "the right stick stays unbound");
+    InputConfig c = default_config();
+    c.circle_pad = "right";
+    in.set_config(c);
+    s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+    CHECK(s.cpad_x == 156, "circle_pad = right moves the Circle Pad to the right stick");
+    c.circle_pad = "none";
+    in.set_config(c);
+    s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+    CHECK(s.cpad_x == 0, "circle_pad = none leaves it centered");
+    pad.release_all();
+}
+
+static void test_hot_plug_and_several_pads() {
+    PadInput in;
+    CHECK(in.gamepad_count() == 0 && in.active_gamepad() == 0, "no pad at the start");
+    {
+        VirtualPad first;
+        pump(in);
+        CHECK(in.gamepad_count() == 1 && in.active_gamepad() == first.id, "a pad plugged in later is picked up");
+        VirtualPad second;
+        pump(in);
+        CHECK(in.gamepad_count() == 2 && in.active_gamepad() == first.id, "the first connected pad keeps playing");
+        first.release_all();
+        second.release_all();
+        second.button(SDL_GAMEPAD_BUTTON_EAST, true);
+        SDL_UpdateJoysticks();
+        PadState s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+        CHECK(s.held == 0, "the second pad is ignored while the first is connected");
+        first.button(SDL_GAMEPAD_BUTTON_EAST, true);
+        SDL_UpdateJoysticks();
+        s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+        CHECK(s.held == kA, "the first pad plays");
+        SDL_JoystickID second_id = second.id;
+        first.~VirtualPad();   // unplug the first
+        new (&first) VirtualPad();   // (a new first-in-line later, below)
+        pump(in);
+        // order is now: second, then the newly attached one
+        CHECK(in.gamepad_count() == 2 && in.active_gamepad() == second_id, "when the first is unplugged the next takes over");
+        s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+        CHECK(s.held == kA, "the second pad (its A still down) now plays");
+    }
+    pump(in);
+    CHECK(in.gamepad_count() == 0, "all pads gone: none left and no crash");
+    PadState s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+    CHECK(s.held == 0, "keyboard-only state with no pad");
+}
+
+static const char* kTmp = "input_tests_config.toml";
+
+static void test_config() {
+    std::vector<std::string> problems;
+    InputConfig d = default_config();
+
+    // The written default file reads back as the defaults, with no problem.
+    InputConfig back = parse_config(default_config_text(), &problems);
+    CHECK(problems.empty(), "the default file has no problems");
+    CHECK(back.keyboard == d.keyboard && back.gamepad == d.gamepad && back.circle_pad == d.circle_pad &&
+              back.deadzone == d.deadzone && back.outer == d.outer && back.trigger_threshold == d.trigger_threshold,
+          "the default file reads back as the defaults");
+    CHECK(d.gamepad["a"] == std::vector<std::string>{"east"} && d.gamepad["b"] == std::vector<std::string>{"south"},
+          "the default A is the east face button");
+
+    // An empty file, and a missing file, give the defaults.
+    InputConfig e = parse_config("", &problems);
+    CHECK(problems.empty() && e.gamepad == d.gamepad && e.deadzone == 15, "an empty file gives the defaults");
+    InputConfig m = load_config("no_such_folder/no_such_file.toml", &problems);
+    CHECK(problems.empty() && m.keyboard == d.keyboard, "a missing file gives the defaults and no problem");
+
+    // Overrides, comments, a list, a missing key.
+    InputConfig o = parse_config(
+        "# my bindings\n[keyboard]\na = [\"Space\", \"X\"]  # two keys\nb = []\n[gamepad]\ndeadzone = 25\ncircle_pad = \"right\"\n"
+        "x = \"leftshoulder\"\n",
+        &problems);
+    CHECK(problems.empty(), "a good file has no problems");
+    CHECK(o.keyboard["a"] == std::vector<std::string>({"Space", "X"}), "a list of two keys");
+    CHECK(o.keyboard["b"].empty(), "an empty list unbinds");
+    CHECK(o.keyboard["x"] == d.keyboard["x"], "a key left out keeps its default");
+    CHECK(o.deadzone == 25 && o.circle_pad == "right" && o.outer == 95, "numbers and the stick choice; the rest default");
+    CHECK(o.gamepad["x"] == std::vector<std::string>{"leftshoulder"}, "a gamepad rebind");
+
+    // An unknown key is reported and ignored; the file still works.
+    InputConfig u = parse_config("[keyboard]\nturbo = \"T\"\na = \"Space\"\n[extras]\nfoo = 1\n", &problems);
+    CHECK(problems.size() == 2, "two unknown keys reported");
+    CHECK(u.keyboard["a"] == std::vector<std::string>{"Space"} && u.keyboard.count("turbo") == 0,
+          "the known key applies, the unknown one is dropped");
+
+    // A bad value keeps that key's default and says so.
+    InputConfig b = parse_config("[gamepad]\ndeadzone = 250\nouter = \"wide\"\na = \"fireball\"\ncircle_pad = \"middle\"\n"
+                                 "[keyboard]\na = \"No Such Key\"\ntrigger = 3\n",
+                                 &problems);
+    CHECK(problems.size() >= 5, "each bad value is reported");
+    CHECK(b.deadzone == 15 && b.outer == 95 && b.circle_pad == "left", "bad numbers and choices keep the defaults");
+    CHECK(b.gamepad["a"] == d.gamepad["a"] && b.keyboard["a"] == d.keyboard["a"], "a bad name keeps the default binding");
+
+    // Broken syntax: the good lines still apply.
+    InputConfig s = parse_config("[gamepad\ndeadzone = 30\n[keyboard]\nthis is not toml\nb = \"Space\"\n", &problems);
+    CHECK(!problems.empty() && s.keyboard["b"] == std::vector<std::string>{"Space"}, "a broken line is reported, the rest read");
+
+    // Writing the default file: made once, never overwritten.
+    std::remove(kTmp);
+    CHECK(write_default_config(kTmp, &problems), "the default file is written");
+    InputConfig w = load_config(kTmp, &problems);
+    CHECK(problems.empty() && w.gamepad == d.gamepad, "the written file loads as the defaults");
+    { std::ofstream f(kTmp, std::ios::trunc); f << "[gamepad]\ndeadzone = 40\n"; }
+    CHECK(!write_default_config(kTmp, &problems), "an existing file is not overwritten");
+    CHECK(load_config(kTmp, &problems).deadzone == 40, "the existing file is untouched");
+    std::remove(kTmp);
+}
+
+int main(int argc, char** argv) {
+    struct T { const char* name; void (*fn)(); };
+    const T tests[] = {
+        {"bit_layout", test_bit_layout},
+        {"keyboard_buttons_and_edges", test_keyboard_buttons_and_edges},
+        {"keyboard_circle_pad", test_keyboard_circle_pad},
+        {"stick_scaling_and_dead_zone", test_stick_scaling_and_dead_zone},
+        {"gamepad_buttons_by_position", test_gamepad_buttons_by_position},
+        {"gamepad_circle_pad", test_gamepad_circle_pad},
+        {"hot_plug_and_several_pads", test_hot_plug_and_several_pads},
+        {"config", test_config},
+    };
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
+    if (!SDL_Init(SDL_INIT_GAMEPAD)) {
+        printf("FAILED SDL_Init: %s\n", SDL_GetError());
+        return 1;
+    }
+    for (const T& t : tests) {
+        bool want = argc < 2;   // no names: every test
+        for (int i = 1; i < argc; i++) want = want || !strcmp(argv[i], t.name);
+        if (!want) continue;
+        printf("test %s\n", t.name);
+        t.fn();
+    }
+    SDL_Quit();
+    printf("input_tests: %d checks, %d failed\n", g_checks, g_failed);
+    return g_failed ? 1 : 0;
+}
