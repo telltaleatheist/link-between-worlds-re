@@ -62,12 +62,112 @@ ARM64 and MXCSR on x86-64). The differential tests' default, `0x03000000`, is th
 ### What FZ and DN mean for a port
 
 - **Flush-to-zero**: a denormal operand is read as a zero of the same sign, and a denormal result is written as a zero.
-  Our native code is built for a host that does neither by default: the harness (`tests/native/harness.cpp`) turns on
-  the host's flush mode around each call (FPCR bits 24 and 25 on ARM64; MXCSR FTZ and DAZ on x86-64). Without it, 369 of
-  the cross product test's 2,400 comparisons differ (denormal inputs).
+  `albw_float_mode_set()` (`src/crt/arm_float.h`) turns the host's flush mode on for the calling thread (FPCR bits 24 and 25
+  on ARM64; MXCSR FTZ and DAZ on x86-64) and sets round to nearest with every exception masked. Every thread that runs
+  game arithmetic calls it first: the main thread, and each thread our thread start creates (the game's own sequence is
+  the one above: the mode is set before the first float instruction). Without it, 369 of the cross product test's 2,400
+  comparisons differ (denormal inputs).
 - **Default NaN**: every NaN result is `0x7FC00000`, never the payload of an operand. ARM64 has the same switch (FPCR.DN).
-  SSE does not, so on x86-64 the tests treat all NaNs as equal (`check.same_float`).
-- **No traps**: an invalid operation or divide by zero gives the default result and sets a flag nothing reads.
+  SSE does not, so on x86-64 a NaN made by an invalid operation (0/0, inf-inf, 0*inf) has its sign set (`0xFFC00000`) and a
+  NaN operand's payload is passed on. `albw_f32_canon` and `albw_f64_canon` give the VFP's pattern. See the NaN section.
+- **No traps**: an invalid operation or divide by zero gives the default result and sets a flag nothing reads (nothing
+  in `code.bin` reads FPSCR).
+
+## The conversions the game uses
+
+Counted over the instructions the game's control flow reaches (all 26,009 functions; `tools/inline_data.py`'s flow
+follower; literal pools and inline data left out):
+
+| Instruction | Count | Functions | Our side |
+|---|---:|---:|---|
+| `vcvt.s32.f32` (float to signed int, toward zero) | 667 | 408 | `albw_f32_to_s32` |
+| `vcvt.u32.f32` (float to unsigned int) | 318 | 184 | `albw_f32_to_u32` |
+| `vcvt.s32.f64` | 10 | 5 | `albw_f64_to_s32` |
+| `vcvt.u32.f64` | 1 | 1 | `albw_f64_to_u32` |
+| `vcvt.f32.s32` (int to float) | 1,339 | 566 | plain C cast |
+| `vcvt.f32.u32` | 2,073 | 1,120 | plain C cast |
+| `vcvt.f64.s32` | 12 | 5 | plain C cast |
+| `vcvt.f64.f32` (single to double) | 12 | 4 | `albw_f64_from_f32` |
+| `vcvt.f32.f64` (double to single) | 1 | 1 | `albw_f32_from_f64` |
+
+No other form occurs: no `vcvtr` (the form that rounds as FPSCR says, so every float-to-int conversion is
+round-toward-zero), no `vcvtb`/`vcvtt` (half precision), no fixed-point form, no unsigned int to double. The compiler
+converts to a 32-bit integer and narrows with an integer instruction afterwards (`vcvt.s32.f32` then `sxth` in
+`0x001725AC`), so a cast to a 16- or 8-bit type is the 32-bit helper and then the integer truncation. A conversion to a
+64-bit integer has no VFP form here (not checked how the compiler does it, probably a runtime call).
+
+What the helpers do, each checked bit for bit against the VFP instruction itself in Unicorn (`tests/differential/
+test_convert.py`; the instruction words are the game's, each found in `code.bin` first):
+
+- float to int: round toward zero, saturate at the type's limits, NaN gives 0, and (unsigned) anything below 1 gives 0.
+  C leaves out-of-range and NaN casts undefined: ARM64's `fcvtzs` matches the VFP; x86-64's `cvttss2si` gives
+  `0x80000000` for them all, and an unsigned cast goes through a signed one. Without the helper, a plain cast gets
+  617 of 2,534 inputs wrong for the signed form and 627 for the unsigned form on x86-64
+  (`tests/differential/plain_casts.py`), and none wrong on ARM64.
+- single to double and back: a denormal input or result becomes a zero of the same sign, a NaN becomes the default NaN. The
+  flush of a narrowed result acts on the exact value, before rounding: a double just under the single's smallest normal
+  number gives zero, although rounding would have given that number (the Mac did this without help; x86-64 did not).
+- int to float: nothing to fix, the C cast rounds to nearest even in the mode we set, as the VFP does.
+
+### A known x86-64 divergence: results that round up to the smallest normal number
+
+The VFP and ARM64 decide that a result is too small (a denormal) before rounding, and flush it to zero. SSE's flush-to-zero
+decides after rounding. So an add, subtract, multiply, divide or square root whose exact result lies just under the
+smallest normal number (`FLT_MIN` for single, `DBL_MIN` for double) and rounds up to it gives 0 on the 3DS and the smallest
+normal number on x86-64. `tests/differential/plain_casts.py` shows it with `FLT_MIN * (1 - 2^-24)` (the exact product is
+halfway between the largest denormal and `FLT_MIN`, which rounds up): the VFP gives `0x00000000` and x86-64 gives
+`0x00800000`; the same for `DBL_MIN * (1 - 2^-53)` (`0` against `0x0010000000000000`). ARM64 agrees with the VFP in both.
+
+It is not fixed: a fix needs a helper around every float operation, and the case needs a result within one rounding step
+of the smallest normal number, which a game reaches once in billions of operations. If it ever shows in play, it is a decision for the maintainer. The width conversions (`albw_f32_from_f64`) do handle it, because a narrowing is one operation we already wrap.
+
+## NaN: where the game can see the difference
+
+x86-64 has no default-NaN mode, so a computed NaN's bit pattern can differ from the VFP's. Whether that is ever visible:
+
+- A NaN is seen only if a program looks at its bits or its sign. Comparing it, adding to it or testing it for NaN gives the
+  same answers on both. Casting it to an integer gives 0 through the helpers.
+- The code does test floats by their bits: 8 `vcmp` of a register with itself (the NaN test), at `0x00149E18`,
+  `0x00149E28`, `0x00149E34`, `0x001DDE0C` and others, answer the same for any NaN. The C library's float routines read
+  the exponent and mantissa directly (`0x0059090C`, `0x00590D4C`, `0x00590DEC` and the functions up to `0x005911E8`,
+  with the `0x7F800000` and `0x007FFFFF` masks as literals): they treat any NaN alike.
+- One routine makes a NaN on purpose: `0x00692084` (44 bytes) returns the constant `0x7FC00000` (the literal at
+  `0x006920AC`) on one path. A port that uses a host library function for it would get the host's NaN; port the routine
+  with that constant.
+- Not checked: whether a run-time NaN can be stored into a save, sent to a peer, or compared through memory (`memcmp` of a
+  structure holding floats). Nothing found statically uses a NaN-specific bit test on stored data, but moves of a float
+  to a core register (`vmov r, s`) are everywhere, so the path exists if a NaN is ever made.
+- How often it happens: in the cross product run on NaN-heavy inputs, 3,041 of 3,487 NaN results had a different bit
+  pattern from the VFP's on x86-64, and none on ARM64 (`tests/differential/plain_casts.py`).
+- The helper where it matters: `albw_f32_canon` and `albw_f64_canon` map any NaN to the VFP's default. The differential
+  test `nan_default` shows the cross product with `albw_f32_canon` matches the VFP's results bit for bit, NaNs included,
+  and that every NaN the VFP makes there is `0x7FC00000`. Use them where a float's bits can be seen: a bit cast to an
+  integer, a float written to a save or sent over the network, a float hashed or compared with `memcmp`.
+
+## Rules for porting and for review
+
+Every ported function's arithmetic follows these; a reviewer checks a diff against them.
+
+1. **Every thread that runs game arithmetic calls `albw_float_mode_set()` before its first float operation** (the main
+   thread, and each thread our thread start creates). A new thread or a thread pool without it is a bug.
+2. **Every cast of a float or double to an integer type goes through the helpers.** That is any `(int)f`, `(s32)f`,
+   `(u32)f`, `(s16)f`, `(u8)f`, `static_cast<int>(f)`, a C-style cast of any float expression to an integer type, and the
+   implicit ones (`int i = f * 2.0f;`, a float argument to an integer parameter, a float used as an array index, a
+   float in a `switch`). The helper converts to 32 bits (`albw_f32_to_s32`, `albw_f32_to_u32`, `albw_f64_to_s32`,
+   `albw_f64_to_u32`); a narrower type is the integer cast of that result, written `(s16)albw_f32_to_s32(f)`. To spot
+   them in a diff: search the added lines for `(int)`, `(s32)`, `(u32)`, `(s16)`, `(u16)`, `(u8)`, `(s8)`, `static_cast<`,
+   `lrintf`, `floorf(`/`ceilf(` feeding an integer, and build the ported files with `-Wfloat-conversion -Werror` so every
+   implicit one stops the build. A `(float)int` or `(double)int` cast needs nothing.
+3. **Single and double widths**: `(double)f` and `(float)d` on values the game could have made denormal or NaN go through
+   `albw_f64_from_f32` and `albw_f32_from_f64`.
+4. **Arithmetic stays in IEEE single or double, no fusing**: build with `-ffp-contract=off` (no fused multiply-add: the VFP
+   rounds the product and the sum separately), never `-ffast-math`, no `long double`, no x87. `+ - * /` and `sqrtf` are
+   correctly rounded on every host and need nothing more, except for the one known divergence below.
+5. **NaN bits**: where a float's bit pattern can be seen (rule list in the NaN section), pass it through
+   `albw_f32_canon`/`albw_f64_canon` first.
+6. **The C library's other float functions** (`sinf`, `powf`, `fmodf`, ...) are the game's own code in `code.bin`
+   (`0x0059090C` and the functions near it). A host's library function may not give the same last bit: port the game's
+   routine, and check it against the original with a differential test. Which of these the game calls is not checked yet.
 
 ## The calling convention
 

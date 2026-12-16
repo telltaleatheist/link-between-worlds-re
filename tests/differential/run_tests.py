@@ -20,7 +20,7 @@ sys.path.insert(0, str(HERE))
 
 import check  # noqa: E402
 
-MODULES = ['test_harness', 'test_cross', 'test_round60', 'test_strlen']
+MODULES = ['test_harness', 'test_cross', 'test_round60', 'test_strlen', 'test_convert']
 
 
 def load():

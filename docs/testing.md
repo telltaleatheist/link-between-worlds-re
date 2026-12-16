@@ -13,9 +13,15 @@ game runs under the emulator.
   flush-to-zero and default-NaN modes around each call.
 - `tests/differential/test_*.py`: the tests. Each registers with `@test(name, sources=[...])`, naming the repo sources it
   reaches. The examples: `cross_003E2298` (a vector operation), `round60_00429F94` (a float-to-int conversion),
-  `strlen_00103CBC` (a string helper), and `arm_fpscr_mode` (the harness's own mode).
+  `strlen_00103CBC` (a string helper), and `arm_fpscr_mode` (the harness's own mode). The helpers in `src/crt/arm_float.h`
+  have their own: `conv_float_to_int`, `conv_int_to_float`, `conv_float_widths` and `nan_default`, each against the VFP
+  conversion instruction itself, written into scratch code space as the instruction words the game uses.
 - Python with `unicorn` (`pip install unicorn`), a C++ compiler on the path (`CXX`, default `clang++`). The same shape as the
   other rebuilds' differential tests: Python for drawing inputs and comparing, ctypes for the native side.
+
+They run on ARM64 (a Mac, the Raspberry Pi) and x86-64 (the PC, under WSL: `CXX=g++`, a Python with `unicorn`). Hosts
+differ in what a plain cast or an unprepared NaN gives, so a helper's tests pass on both or the helper is wrong:
+`tests/differential/plain_casts.py` prints how many inputs a plain cast gets wrong on the host it runs on.
 
 `code.bin` comes from `ALBW_CODE_BIN`, else `code.bin` in the repo root (git-ignored; `tools/dump_check.py
 --extract-code` makes it from your own dump). Its SHA-1 is checked. No game bytes are in the repo.

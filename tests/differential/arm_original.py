@@ -36,7 +36,7 @@ PAGE = 0x1000
 STACK_TOP = 0x10000000          # the stack grows down from here
 STACK_SIZE = 0x100000
 HEAP = 0x20000000               # scratch memory the tests fill and read
-HEAP_SIZE = 0x400000
+HEAP_SIZE = 0x400000                # the last page holds stubs: code written by the tests (stub())
 RETURN = 0x08000000             # a mapped address nothing runs: emulation stops on arriving here
 FPSCR_START = 0x03000000
 
@@ -94,7 +94,7 @@ class Original:
         self.heap_next = (self.heap_next + align - 1) // align * align
         p = self.heap_next
         self.heap_next += size
-        if self.heap_next > HEAP + HEAP_SIZE:
+        if self.heap_next > HEAP + HEAP_SIZE - 0x1000:
             raise SystemExit('arm_original.py: the test heap is full')
         return p
 
@@ -109,6 +109,13 @@ class Original:
 
     def read_u32(self, addr):
         return struct.unpack('<I', self.read(addr, 4))[0]
+
+    def stub(self, words, slot=0):
+        """Write ARM instruction words (a few of them: a conversion then a return) into scratch code space; returns
+        the address to call. Each slot is 64 bytes."""
+        addr = HEAP + HEAP_SIZE - 0x1000 + 64 * slot
+        self.write(addr, struct.pack('<%dI' % len(words), *words))
+        return addr
 
     # --- calling ---
     def call(self, addr, ints=(), floats=(), max_instructions=2_000_000):

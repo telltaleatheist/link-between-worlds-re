@@ -1,7 +1,9 @@
 """00429F94: seconds to frames, a float to an int: value * 60, then half added (away from zero), then truncated.
 
-The conversion saturates at the int limits and gives 0 for NaN (the VFP's VCVT); the source's plain cast does the same
-on an ARM host. Every input class is drawn: zeros, denormals, the int limits, infinities and NaNs."""
+The conversion saturates at the int limits and gives 0 for NaN (the VFP's VCVT). The original's source casts with a plain
+(s32), which does the same on an ARM64 host but not on x86-64; the native side here is that source with
+albw_f32_to_s32 (src/crt/arm_float.h). Every input class is drawn: zeros, denormals, the int limits, infinities and
+NaNs."""
 import struct
 
 import arm_original
@@ -9,10 +11,10 @@ import native
 from check import float_inputs, test
 
 ADDR = 0x00429F94
-SRC = 'src/work7/gpt27/func_00429F94.cpp'
+SRC = 'tests/native/harness.cpp'
 
 
-@test('round60_00429F94', sources=[SRC])
+@test('round60_00429F94', sources=[SRC, 'src/crt/arm_float.h'])
 def round60(c):
     o = arm_original.original()
     lib = native.load()

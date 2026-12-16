@@ -17,13 +17,12 @@ ROOT = Path(__file__).resolve().parents[2]
 # (source, extra compiler flags): the functions the tests call (tests/native/harness.cpp names them).
 SOURCES = [
     ('src/work8/lead/matched_1020/003E2298.cpp', []),
-    ('src/work7/gpt27/func_00429F94.cpp', []),
     ('src/work8/lead/matched_1020/00103CBC.c',
      ['-x', 'c', '-Df=albw_f_00103CBC', '-include', str(ROOT / 'tests/native/arm_intrinsics.h'),
       '-Wno-pointer-to-int-cast']),
 ]
 HARNESS = 'tests/native/harness.cpp'
-COMMON = ['-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-fPIC', '-w']
+COMMON = ['-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-fPIC', '-w', '-I' + str(ROOT / 'src' / 'crt')]
 
 
 def build_dir():
@@ -57,7 +56,7 @@ def build():
     """Build the library if its sources changed; returns its path."""
     out = build_dir()
     out.mkdir(parents=True, exist_ok=True)
-    srcs = [ROOT / s for s, _ in SOURCES] + [ROOT / HARNESS, ROOT / 'tests/native/arm_intrinsics.h']
+    srcs = [ROOT / s for s, _ in SOURCES] + [ROOT / HARNESS, ROOT / 'tests/native/arm_intrinsics.h', ROOT / 'src/crt/arm_float.h']
     lib = out / lib_name()
     stamp = out / 'stamp'
     want = stamp_of(srcs)
@@ -87,6 +86,15 @@ def load():
         _lib = ctypes.CDLL(str(build()))
         f32p = ctypes.POINTER(ctypes.c_float)
         _lib.albw_t_cross.argtypes = [f32p, f32p, f32p]
+        _lib.albw_t_cross_canon.argtypes = [f32p, f32p, f32p]
+        _lib.albw_t_conv.argtypes = [ctypes.c_int, ctypes.c_uint64]
+        _lib.albw_t_conv.restype = ctypes.c_uint64
+        _lib.albw_t_fmul.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
+        _lib.albw_t_fmul.restype = ctypes.c_uint32
+        _lib.albw_t_dmul.argtypes = [ctypes.c_uint64, ctypes.c_uint64]
+        _lib.albw_t_dmul.restype = ctypes.c_uint64
+        _lib.albw_t_plain.argtypes = [ctypes.c_int, ctypes.c_uint64]
+        _lib.albw_t_plain.restype = ctypes.c_uint64
         _lib.albw_t_round60.argtypes = [ctypes.c_float]
         _lib.albw_t_round60.restype = ctypes.c_int
         _lib.albw_t_strlen.argtypes = [ctypes.c_void_p]
