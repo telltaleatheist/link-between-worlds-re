@@ -49,6 +49,6 @@ the original's behavior are listed in `docs/fixes.md`; what I find along the way
 
 ## License
 
-GNU General Public License, version 2 (`LICENSE`). The code that came from albw-decomp-ai keeps its MIT notice
+GNU General Public License, version 2 or (at your option) any later version (`LICENSE`). The code that came from albw-decomp-ai keeps its MIT notice
 (`LICENSE-UPSTREAM-MIT`); see `THIRD-PARTY.md`. The game, its code and its assets belong to Nintendo and are not
 included.

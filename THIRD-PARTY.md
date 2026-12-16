@@ -1,6 +1,6 @@
 # Third-party code and licenses
 
-This project is licensed under the GNU General Public License, version 2 (`LICENSE`).
+This project is licensed under the GNU General Public License, version 2 or (at your option) any later version (`LICENSE`).
 
 ## albw-decomp-ai (MIT)
 
