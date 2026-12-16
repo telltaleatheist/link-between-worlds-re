@@ -60,8 +60,9 @@ bool resolve_folders_with_env(const std::string& arg, const char* env_value, Fol
     out->saves = out->root + "/saves";
     out->logs = out->root + "/logs";
     out->screenshots = out->root + "/screenshots";
+    out->mods_romfs = out->root + "/mods/romfs";
     if (create) {
-        for (const std::string* d : {&out->root, &out->saves, &out->logs, &out->screenshots}) {
+        for (const std::string* d : {&out->root, &out->saves, &out->logs, &out->screenshots, &out->mods_romfs}) {
             if (!SDL_CreateDirectory(d->c_str())) {
                 *error = "the folder \"" + *d + "\" cannot be made: " + SDL_GetError();
                 return false;

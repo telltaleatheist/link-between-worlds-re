@@ -1,7 +1,7 @@
 # Where the program keeps what the player makes
 
 `src/platform/fs/folders.*` gives one answer for every module: the base folder, and under it `settings.toml`, `saves/`,
-`logs/` and `screenshots/`.
+`logs/`, `screenshots/` and `mods/romfs/`.
 
 ## The base folder, in order
 
@@ -30,6 +30,7 @@ With an empty organization SDL leaves the organization folder out on every platf
 | `saves/` | save data, extra data and the Play Coin file, as the fs layer lands them |
 | `logs/` | logs |
 | `screenshots/` | screenshots |
+| `mods/romfs/` | replacement game files (`docs/mods.md`); made empty, only ever read |
 
 Paths are UTF-8 on every platform and every file is opened through SDL, so a user name with non-ASCII letters works on
-Windows. The base and the three sub-folders are made when missing (parents included).
+Windows. The base, the three sub-folders and `mods/romfs` are made when missing (parents included).

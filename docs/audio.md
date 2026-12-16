@@ -106,7 +106,7 @@ worked out by hand from the rules below.
 | Mix levels | 12 floats: main, aux A, aux B, each front L, front R, rear L, rear R; default front L = front R = 1.0 | albw-native snd.c 003E0C30; Azahar `gain[3][4]` |
 | Main bus | L = volume x (frontL + rearL) x sample, R likewise | albw-native (rear folded into stereo with ratio 1) |
 | Clip | the sum times the master volume, rounded to nearest, clamped to -32768..32767 | albw-native (float, clamp); Azahar (fixed point, see below) |
-| Voice limit | the lowest priority, oldest among equals, is dropped if the new priority is not lower and it is not 0x7FFF; its drop callback runs; new priorities are 0..0x7FFF | albw-native snd.c 003DB6DC |
+| Voice limit | the lowest priority, oldest among equals, is dropped if the new priority is not lower and it is not 0x7FFF; its drop callback runs; new priorities are 0..0x7FFF | albw-native snd.c 003DB6DC; **not checked in the disassembly**: the code at 003DB6DC in `code.bin` is a work-buffer setup function (it range-checks an address in 0x14000000..0x1C000000), so the address does not match this rule |
 | Predictor above 7 | masked to 0..7 | Azahar masks (`>> 4 & 7`); the game's decoder does not (FIX (A), `docs/fixes.md`) |
 
 ### Where the sources disagree (both written down, and which one is followed)

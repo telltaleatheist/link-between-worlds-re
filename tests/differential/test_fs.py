@@ -12,7 +12,7 @@ from check import test
 
 ROOT = native.ROOT
 MODULE = ['src/platform/fs/romfs.h', 'src/platform/fs/romfs.cpp', 'src/platform/fs/folders.h', 'src/platform/fs/folders.cpp',
-          'tests/fs/fs_tests.cpp']
+          'tests/fs/image_builder.h', 'tests/fs/fs_tests.cpp']
 _exe = []
 
 

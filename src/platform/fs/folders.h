@@ -14,6 +14,7 @@ struct Folders {
     std::string saves;           // root/saves
     std::string logs;            // root/logs
     std::string screenshots;     // root/screenshots
+    std::string mods_romfs;      // root/mods/romfs, made like the others; the mods layer only reads it
     bool overridden = false;     // the base came from --write-dir or ALBW_WRITE_DIR
 };
 

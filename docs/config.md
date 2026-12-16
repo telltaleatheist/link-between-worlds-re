@@ -78,6 +78,15 @@ reported and ignored, a bad value keeps the default.
 
 `default_settings_section()` in the audio module gives its commented section; `docs/audio.md` explains the buffer policy.
 
+## [mods] (src/platform/fs)
+
+| table | key | meaning | default |
+|---|---|---|---|
+| `[mods]` | `enabled` | `false` looks in no mod folder and plays the game's own files | `true` |
+| `[mods]` | `folders` | a list of extra mod folders, the first winning; a relative one is taken from the folder holding `settings.toml`; a folder that is missing is logged once and skipped | `[]` |
+
+The per-user `mods/romfs` folder is always looked in first while `enabled` is true. `docs/mods.md` is the player's page.
+
 ## The string table: shared/strings.csv (src/platform/text)
 
 Every piece of text we write (menus, options, the HUD, setup, messages) lives in `shared/strings.csv`; code refers to
