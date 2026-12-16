@@ -1,0 +1,7 @@
+# Function starts found by us, added to upstream's funcs.json by tools/inventory.py and tools/inline_data.py (upstream's
+# own extra starts, shared/extra_starts.txt, are already in funcs.json): one per line, the address in hex, then the
+# evidence. None so far.
+#
+# Checked 2026-12-15: the ten entries over 8 KB (001EA96C, 005D0FF8, 0063AEA8, 0064268C, 005937D8, 005E7404, 003C5604,
+# 002F6A38, 003A7A14, 0064E9F4) each follow their own control flow to the end of their range with no second function
+# inside it; what the flow does not reach is data inside the function (shared/inline_data.tsv).

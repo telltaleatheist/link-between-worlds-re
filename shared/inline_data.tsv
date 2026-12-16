@@ -1,0 +1,52 @@
+# Inline data inside the largest functions, from tools/inline_data.py: address, size, the function it
+# sits in, and what it holds. Addresses and sizes only.
+address	size	function	kind
+002F7E28	196	002F6A38	constants and strings
+002F82C4	244	002F6A38	strings
+002F87B0	240	002F6A38	strings
+002F8C34	136	002F6A38	strings
+003A92C8	104	003A7A14	strings
+003C65A8	1328	003C5604	address table
+003C760C	948	003C5604	address table
+00593BD0	96	005937D8	constants and strings
+00598CD8	164	005937D8	constants and strings
+005D12D4	936	005D0FF8	strings
+005D1944	940	005D0FF8	strings
+005D1FC4	932	005D0FF8	strings
+005D262C	924	005D0FF8	strings
+005D2CB0	928	005D0FF8	strings
+005D3374	924	005D0FF8	strings
+005D3A08	924	005D0FF8	strings
+005D40D0	940	005D0FF8	strings
+005D47AC	928	005D0FF8	strings
+005D4EAC	916	005D0FF8	strings
+005D55B4	920	005D0FF8	strings
+005D5CB0	740	005D0FF8	strings
+005D6350	572	005D0FF8	strings
+005D693C	620	005D0FF8	strings
+005D6F58	580	005D0FF8	constants and strings
+005D7554	552	005D0FF8	constants and strings
+005D7B30	644	005D0FF8	strings
+005D8178	728	005D0FF8	strings
+005D8814	692	005D0FF8	strings
+005D8E78	644	005D0FF8	strings
+005D94B4	584	005D0FF8	constants and strings
+005D9AB0	588	005D0FF8	constants and strings
+005DA0B4	628	005D0FF8	strings
+005DA6D0	628	005D0FF8	strings
+005DACEC	668	005D0FF8	strings
+005DB34C	556	005D0FF8	constants and strings
+005DB928	496	005D0FF8	constants and strings
+005DBEC8	384	005D0FF8	constants and strings
+005DC3F0	480	005D0FF8	constants and strings
+005DC988	552	005D0FF8	constants and strings
+005DCE34	340	005D0FF8	constants and strings
+005E77FC	188	005E7404	constants and strings
+005E7C8C	80	005E7404	address table
+005E809C	168	005E7404	constants and strings
+005E8520	436	005E7404	constants and strings
+005E8A84	428	005E7404	constants and strings
+005E8FEC	440	005E7404	constants and strings
+005E9550	452	005E7404	constants and strings
+005E9ACC	292	005E7404	constants and strings
+005E9DBC	72	005E7404	address table
