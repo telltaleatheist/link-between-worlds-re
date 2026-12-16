@@ -9,6 +9,7 @@
 #include <SDL3/SDL.h>
 
 #include "../../src/platform/audio/audio_config.h"
+#include "../../src/platform/system/play_coins.h"
 #include "../../src/platform/clock/game_clock.h"
 #include "../../src/platform/input/input_config.h"
 #include "../../src/platform/settings/settings.h"
@@ -51,8 +52,8 @@ static bool has(const std::vector<std::string>& v, const char* needle) {
 static void test_default_file_has_every_module() {
     std::vector<Section> secs = builtin_sections();
     std::string text = default_settings_text(secs);
-    CHECK(secs.size() == 4, "four modules contribute today");
-    for (const char* t : {"[keyboard]", "[gamepad]", "[clock]", "[audio]", "[mods]"})
+    CHECK(secs.size() == 5, "five modules contribute today");
+    for (const char* t : {"[keyboard]", "[gamepad]", "[clock]", "[audio]", "[mods]", "[play_coins]"})
         CHECK(text.find(t) != std::string::npos, "the default file holds every module's table");
     CHECK(text.find("# Settings for the game.") == 0, "the file opens with its header comment");
     albw_input::InputConfig in;
@@ -62,6 +63,11 @@ static void test_default_file_has_every_module() {
     albw_input::InputConfig d = albw_input::default_config();
     CHECK(in.keyboard == d.keyboard && in.gamepad == d.gamepad && in.deadzone == d.deadzone, "input reads its defaults from it");
     CHECK(clk.stall_cap_ms == 250, "the clock reads its default from it");
+    {
+        std::vector<std::string> pp;
+        albw_system::PlayCoinsConfig pc = albw_system::parse_play_coins_config(text, &pp);
+        CHECK(pc.start == 10 && pc.minutes_per_coin == 3 && pc.cap == 300 && pp.empty(), "play coins reads its defaults from it");
+    }
     albw_audio::AudioConfig aud;
     all_problems(text, nullptr, nullptr, &aud);
     CHECK(aud.volume == 100 && !aud.mute && aud.target_ms == 50 && aud.max_ms == 250, "the audio module reads its defaults from it");

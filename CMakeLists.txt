@@ -33,9 +33,13 @@ target_link_libraries(clock_tests PRIVATE albw_clock)
 
 # The one settings file (src/platform/settings) and the string table (src/platform/text); docs/config.md. Not called by
 # the game yet.
+# Play Coins (src/platform/system; docs/play-coins.md). Not called by the game yet.
+add_library(albw_system STATIC src/platform/system/play_coins.cpp)
+target_include_directories(albw_system PUBLIC src/platform/system)
+target_link_libraries(albw_system PUBLIC albw_input albw_fs)
 add_library(albw_settings STATIC src/platform/settings/settings.cpp)
 target_include_directories(albw_settings PUBLIC src/platform/settings)
-target_link_libraries(albw_settings PUBLIC albw_input albw_clock albw_audio albw_fs)
+target_link_libraries(albw_settings PUBLIC albw_input albw_clock albw_audio albw_fs albw_system)
 add_executable(settings_tests EXCLUDE_FROM_ALL tests/settings/settings_tests.cpp)
 target_include_directories(settings_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(settings_tests PRIVATE albw_settings)
@@ -50,7 +54,7 @@ target_link_libraries(text_tests PRIVATE albw_text)
 # (src/platform/fs; docs/romfs.md, docs/folders.md). Not called by the game yet.
 add_library(albw_fs STATIC src/platform/fs/romfs.cpp src/platform/fs/folders.cpp src/platform/fs/game_files.cpp
             src/platform/fs/yaz0.cpp src/platform/fs/sarc.cpp
-            src/platform/fs/mods_config.cpp)
+            src/platform/fs/mods_config.cpp src/platform/fs/save_store.cpp)
 target_include_directories(albw_fs PUBLIC src/platform/fs)
 target_link_libraries(albw_fs PUBLIC albw_input SDL3::SDL3)
 add_executable(fs_tests EXCLUDE_FROM_ALL tests/fs/fs_tests.cpp)

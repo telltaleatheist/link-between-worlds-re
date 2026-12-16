@@ -7,6 +7,7 @@
 #include "../clock/game_clock.h"
 #include "../fs/mods_config.h"
 #include "../input/input_config.h"
+#include "../system/play_coins.h"
 
 namespace albw_settings {
 
@@ -16,6 +17,7 @@ std::vector<Section> builtin_sections() {
     s.push_back({"clock", {"clock"}, albw_clock::default_settings_section()});
     s.push_back({"audio", {"audio"}, albw_audio::default_settings_section()});
     s.push_back({"mods", {"mods"}, albw_fs::default_settings_section()});
+    s.push_back({"play_coins", {"play_coins"}, albw_system::default_settings_section()});
     return s;
 }
 
