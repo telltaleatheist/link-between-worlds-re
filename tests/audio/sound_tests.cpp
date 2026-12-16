@@ -287,7 +287,9 @@ static Bytes make_cgrp(const std::vector<std::pair<uint32_t, Bytes>>& files) {
 
 // ---- a CSAR. Sounds: 0 a stream, 1 a wave sound, 2 a sequence. Files: 0 the stream (external), 1 the CWAR, 2 the CGRP holding the
 // CWSD (file 3, stored only in the group), 4 a bank file. Items are named in the lookup.
+struct TrackSpec { uint8_t volume = 127, pan = 64, span = 0, send_main = 127; std::vector<uint8_t> channels; };
 struct CsarSpec {
+    std::vector<TrackSpec> stream_tracks;   // the stream sound's tracks (docs/sound.md); none leaves the detail empty
     Bytes cwar, cwsd, cgrp, bank, cseq;
     uint32_t seq_mask = 1;
     uint8_t seq_prio = 10;
@@ -346,6 +348,28 @@ static Bytes make_csar(const CsarSpec& s) {
             if (i == 2) {   // a sequence sound's detail (docs/sequencer.md): bank table, track mask, constant, start, priority, release flag
                 info.ref(0x100, 0x18); info.u32(s.seq_mask); info.u32(3); info.u32(0); info.u8(s.seq_prio); info.u8(0); info.u16(0);
                 info.u32(1); info.u32(0x03000000);
+                continue;
+            }
+            if (i == 0 && !s.stream_tracks.empty()) {   // a stream sound's detail: the track count at +0x20, a reference to each track's entry
+                const size_t at = info.size();
+                info.u16(0xF); info.u16(4); info.u32(0x101);
+                info.pad(at + 0x20);
+                info.u32((uint32_t)s.stream_tracks.size());
+                const size_t refs = info.size();
+                for (size_t k = 0; k < s.stream_tracks.size(); k++) info.ref(0x220E, 0);
+                for (size_t k = 0; k < s.stream_tracks.size(); k++) {
+                    const TrackSpec& t = s.stream_tracks[k];
+                    const size_t ti = info.size();
+                    info.at32(refs + 8 * k + 4, (uint32_t)(ti - (at + 0x20)));
+                    info.u8(t.volume); info.u8(t.pan); info.u8(t.span); info.u8(1);
+                    info.ref(0x100, 0x18);   // the channel numbers: a count and bytes at +0x18
+                    info.ref(0x220F, 0x20);  // the sends at +0x20: main, A, B
+                    info.pad(ti + 0x18);
+                    info.u32((uint32_t)t.channels.size());
+                    for (uint8_t ch : t.channels) info.u8(ch);
+                    info.pad(ti + 0x20);
+                    info.u8(t.send_main); info.u8(0); info.u8(0); info.u8(0);
+                }
                 continue;
             }
             info.u32(det[i]);
@@ -646,7 +670,7 @@ static Bytes mini_cseq(const Bytes& pre = Bytes(), const Bytes& post = Bytes()) 
 // ---------------------------------------------------------------------------------------------------------------- CSAR
 struct Rig {
     Bytes wave_a, wave_b, cwar, cwsd, cgrp, bank, csar;
-    explicit Rig(const Bytes& pre = Bytes(), const Bytes& post = Bytes(), uint32_t mask = 1, uint8_t prio = 10) {
+    explicit Rig(const Bytes& pre = Bytes(), const Bytes& post = Bytes(), uint32_t mask = 1, uint8_t prio = 10, const std::vector<TrackSpec>& tracks = {}) {
         wave_a = make_cwav(1, false, 32000, 0, 2, {pcm16_ch({11, 12})});
         wave_b = make_cwav(1, true, 32000, 1, 3, {pcm16_ch({21, 22, 23})});
         cwar = make_cwar({wave_a, wave_b});
@@ -655,7 +679,7 @@ struct Rig {
         cgrp = make_cgrp({{3, cwsd}});
         bank = mini_bank();
         CsarSpec s;
-        s.cwar = cwar; s.cwsd = cwsd; s.cgrp = cgrp; s.bank = bank; s.cseq = mini_cseq(pre, post); s.seq_mask = mask; s.seq_prio = prio;
+        s.cwar = cwar; s.cwsd = cwsd; s.cgrp = cgrp; s.bank = bank; s.cseq = mini_cseq(pre, post); s.seq_mask = mask; s.seq_prio = prio; s.stream_tracks = tracks;
         csar = make_csar(s);
     }
 };
@@ -800,7 +824,7 @@ static void test_player_stream_routing() {
     CHECK(v0 >= 0 && m.play_position(v0) < 320, "the playhead is inside the loop, not past it");
     p.stop_all();
     CHECK(p.playing() == 0 && !m.allocated(v0), "stop frees the voices");
-    // a four channel stream (the game's routing of these was not found): channels alternate left and right at full level
+    // a four channel stream whose entry has no tracks: its channels alternate left and right at full level
     StreamSpec q;
     q.enc = 1; q.loop = true; q.rate = 32728; q.ls = 160; q.samples = 480;
     q.block_size = 960; q.block_samples = 480; q.last_size = 960; q.last_samples = 480; q.last_padded = 960;
@@ -821,6 +845,115 @@ static void test_player_stream_routing() {
     CHECK(std::fabs(left4[800] - (1000 + 3000) * vol) < 4000 * vol * 0.02 && std::fabs(right4[800] - (2000 + 4000) * vol) < 6000 * vol * 0.02,
           "channels 0 and 2 play on the left, 1 and 3 on the right, each at the sound's volume");
     p.stop_all();
+}
+
+// A stream's tracks (game 0x41A728): read from the entry, then each channel is a voice on its track, centered when the track is mono.
+static void test_player_stream_tracks() {
+    {
+        Rig plain;
+        Csar c;
+        CHECK(c.parse(plain.csar.data(), plain.csar.size()) == CsarStatus::Ok && c.sounds()[0].tracks.empty(), "an entry with no track table has no tracks");
+    }
+    // a four channel stream: two stereo tracks (volumes 127 and 63), channels 0,1 and 2,3
+    std::vector<TrackSpec> two(2);
+    two[0].channels = {0, 1};
+    two[1].channels = {2, 3}; two[1].volume = 63; two[1].send_main = 100;
+    Rig r(Bytes(), Bytes(), 1, 10, two);
+    Csar c;
+    CHECK(c.parse(r.csar.data(), r.csar.size()) == CsarStatus::Ok, "the archive with tracks parses");
+    const CsarSound& s0 = c.sounds()[0];
+    CHECK(s0.tracks.size() == 2 && s0.tracks[0].channels == std::vector<uint8_t>({0, 1}) && s0.tracks[1].channels == std::vector<uint8_t>({2, 3}) &&
+              s0.tracks[0].volume == 127 && s0.tracks[1].volume == 63 && s0.tracks[1].pan == 64 && s0.tracks[1].send_main == 100,
+          "two tracks with their channels, volumes and sends");
+    CHECK(c.sounds()[1].tracks.empty() && c.sounds()[2].tracks.empty(), "only a stream sound has tracks");
+
+    mixer::Mixer m;
+    SoundPlayer p(&m);
+    p.set_sequence_tables(SeqTables::defaults());
+    auto four = [&](const int level[4]) {
+        StreamSpec q;
+        q.enc = 1; q.loop = true; q.rate = 32728; q.ls = 160; q.samples = 480;
+        q.block_size = 960; q.block_samples = 480; q.last_size = 960; q.last_samples = 480; q.last_padded = 960;
+        std::vector<Bytes> blk;
+        for (int k = 0; k < 4; k++) {
+            Bytes b;
+            for (int i = 0; i < 480; i++) { b.push_back((uint8_t)(level[k] & 0xFF)); b.push_back((uint8_t)(level[k] >> 8)); }
+            blk.push_back(b);
+        }
+        q.blocks.push_back(blk);
+        q.ch.resize(4);
+        return make_cstm(q);
+    };
+    const int level[4] = {1000, 2000, 3000, 4000};
+    Bytes stream4 = four(level);
+    CHECK(p.load_archive(r.csar.data(), r.csar.size()) == CsarStatus::Ok, "the player loads it");
+    p.set_external_files(&give_stream, &stream4);
+    CHECK(p.play_by_name("SE_STREAM") == PlayStatus::Ok, "the four channel stream plays");
+    std::vector<int> right;
+    std::vector<int> left = run_frames(m, 6, &right);
+    const double vol = 90.0 / 127.0, t2 = (63.0 / 127.0) * (100.0 / 127.0);   // track volume, and the main send applies to what reaches the speakers
+    CHECK(std::fabs(left[800] - (1000 + 3000 * t2) * vol) < 4000 * vol * 0.02 && std::fabs(right[800] - (2000 + 4000 * t2) * vol) < 6000 * vol * 0.02,
+          "each stereo track plays left and right at its own volume and main send (127 and 63, 100)");
+    p.stop_all();
+
+    // two mono tracks on a two channel stream: both channels are centered, each at 0.7071 on each side
+    std::vector<TrackSpec> mono(2);
+    mono[0].channels = {0}; mono[1].channels = {1};
+    Rig rm(Bytes(), Bytes(), 1, 10, mono);
+    SoundPlayer pm(&m);
+    pm.set_sequence_tables(SeqTables::defaults());
+    StreamSpec s;
+    s.enc = 1; s.loop = true; s.rate = 32728; s.ls = 160; s.samples = 480;
+    s.block_size = 960; s.block_samples = 480; s.last_size = 960; s.last_samples = 480; s.last_padded = 960;
+    Bytes l, rr;
+    for (int i = 0; i < 480; i++) { l.push_back(8000 & 0xFF); l.push_back(8000 >> 8); rr.push_back((uint8_t)(-4000 & 0xFF)); rr.push_back((uint8_t)((-4000 >> 8) & 0xFF)); }
+    s.blocks.push_back({l, rr});
+    s.ch.resize(2);
+    Bytes stream2 = make_cstm(s);
+    CHECK(pm.load_archive(rm.csar.data(), rm.csar.size()) == CsarStatus::Ok, "the mono tracks archive loads");
+    pm.set_external_files(&give_stream, &stream2);
+    CHECK(pm.play_by_name("SE_STREAM") == PlayStatus::Ok, "a stream of two mono tracks plays");
+    std::vector<int> rt;
+    std::vector<int> lt = run_frames(m, 6, &rt);
+    const double want = (8000 - 4000) * 0.70710678 * vol;
+    CHECK(std::fabs(lt[800] - want) < 4000 * vol * 0.03 && std::fabs(rt[800] - want) < 4000 * vol * 0.03,
+          "both channels play in the middle: the sum of the two at 0.7071 on each side, not one on each side");
+    pm.stop_all();
+
+    // a channel no track holds is not played, and a track's pan byte moves a mono track
+    std::vector<TrackSpec> one(1);
+    one[0].channels = {0}; one[0].pan = 127;
+    Rig ro(Bytes(), Bytes(), 1, 10, one);
+    SoundPlayer po(&m);
+    po.set_sequence_tables(SeqTables::defaults());
+    CHECK(po.load_archive(ro.csar.data(), ro.csar.size()) == CsarStatus::Ok, "the one track archive loads");
+    po.set_external_files(&give_stream, &stream2);
+    CHECK(po.play_by_name("SE_STREAM") == PlayStatus::Ok, "plays");
+    std::vector<int> ro_r;
+    std::vector<int> ro_l = run_frames(m, 6, &ro_r);
+    CHECK(std::fabs(ro_l[800]) < 8000 * vol * 0.03 && std::fabs(ro_r[800] - 8000 * vol) < 8000 * vol * 0.03,
+          "channel 1 is on no track and silent; channel 0 is a mono track panned hard right by its pan byte");
+    po.stop_all();
+
+    // a track table the game could not hold leaves the sound without tracks (the plain routing), never reads outside the archive
+    {
+        std::vector<TrackSpec> five(5);
+        for (TrackSpec& t : five) t.channels = {0};
+        Rig rf(Bytes(), Bytes(), 1, 10, five);
+        Csar cf;
+        CHECK(cf.parse(rf.csar.data(), rf.csar.size()) == CsarStatus::Ok && cf.sounds()[0].tracks.empty(), "five tracks (the game holds four) leave the stream without tracks");
+        std::vector<TrackSpec> wide(1);
+        wide[0].channels = {0, 1, 2};
+        Rig rw(Bytes(), Bytes(), 1, 10, wide);
+        Csar cw;
+        CHECK(cw.parse(rw.csar.data(), rw.csar.size()) == CsarStatus::Ok && cw.sounds()[0].tracks.empty(), "a track of three channels (the game holds two) is refused");
+        std::vector<TrackSpec> okay(4);
+        for (size_t k = 0; k < 4; k++) okay[k].channels = {(uint8_t)k};
+        okay[3].pan = 10;
+        Rig r4(Bytes(), Bytes(), 1, 10, okay);
+        Csar c4;
+        CHECK(c4.parse(r4.csar.data(), r4.csar.size()) == CsarStatus::Ok && c4.sounds()[0].tracks.size() == 4 && c4.sounds()[0].tracks[3].pan == 10, "four tracks of one channel are read");
+    }
 }
 
 static void test_player_sequence() {
@@ -1106,6 +1239,7 @@ int main(int argc, char** argv) {
         {"wave_sound_resolution", test_wave_sound_resolution},
         {"csar_refusals", test_csar_refusals},
         {"player_stream_routing", test_player_stream_routing},
+        {"player_stream_tracks", test_player_stream_tracks},
         {"player_sequence", test_player_sequence},
         {"player_sequence_params", test_player_sequence_params},
         {"player_sequence_priority", test_player_sequence_priority},

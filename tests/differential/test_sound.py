@@ -59,5 +59,5 @@ def _t(name):
 
 
 for _n in ['cwav_pcm', 'cwav_adpcm', 'cwav_refusals', 'cstm_blocks', 'cstm_loop_and_pcm', 'cstm_refusals', 'cwar', 'csar_tables',
-           'wave_sound_resolution', 'csar_refusals', 'player_stream_routing', 'player_sequence', 'player_sequence_params', 'player_sequence_priority', 'player_wave_and_finish', 'player_unaligned_loop', 'player_loop_context', 'hostile']:
+           'wave_sound_resolution', 'csar_refusals', 'player_stream_routing', 'player_stream_tracks', 'player_sequence', 'player_sequence_params', 'player_sequence_priority', 'player_wave_and_finish', 'player_unaligned_loop', 'player_loop_context', 'hostile']:
     _t(_n)

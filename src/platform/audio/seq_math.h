@@ -166,4 +166,30 @@ struct ChannelPush {
 };
 void game_track_push(const TrackIn& t, const PlayerIn& p, ChannelPush* out);
 
+
+// ---- a wave or stream sound's track to its voices (game 0x41A728; the setters 0x414F54, 0x414EF4, 0x413ECC, 0x414428, 0x413F7C,
+// 0x414F18, 0x414C18, 0x414404 store and clamp) ---------------------------------------------------------------------------------------
+// A sound has up to four tracks of one or two channels; each channel is a voice. The track's bytes come from the sound's own entry in
+// the archive (a stream's tracks, `CsarSound::tracks`); a wave sound has one track of its wave's channels with the defaults.
+struct SoundTrackIn {
+    uint8_t channels = 1;                                   // +0xC: voices on this track
+    uint8_t volume = 127, pan = 64, span = 0;               // +0xD, +0xE, +0xF
+    uint8_t send_main = 127, send[2] = {0, 0}, send_c = 0;  // +0x10, +0x11, +0x12, +0x13
+    uint8_t biquad = 0, lowpass = 0;                        // +0x14, +0x15
+    float volume_f = 1.0f, pan_f = 0.0f, span_f = 0.0f;     // +0x18, +0x1C, +0x20
+};
+struct SoundPlayerIn {   // the sound's own fields
+    float volume = 1.0f, pitch = 1.0f, pan = 0.0f, span = 0.0f, f24 = 0.0f, lowpass = 0.0f, send_main = 0.0f;   // +0x14 .. +0x30
+    float send[2] = {0.0f, 0.0f};                                                                               // +0x38, +0x3C
+    float pitch2 = 1.0f;                                                                                        // +0xF4
+    int8_t biquad = -1;                                                                                         // +0x2C (-1: the track's)
+    uint8_t send_main_byte = 127, send_byte[2] = {0, 0};                                                        // +0xF8, +0xF9, +0xFA
+};
+struct SoundVoiceOut {   // the voice's fields after the game's setters (0x24, 0x28, 0x30, 0x34, 0x38, 0x3C, 0x22, 0x44, 0x48, 0x4C)
+    float volume, pitch, pan, span, send_off, lowpass, send_main, send[2];
+    int8_t biquad;
+    bool pan_set;   // false for a track of more than two channels: the game sets no pan
+};
+void game_sound_voice(const SoundTrackIn& t, const SoundPlayerIn& p, int channel, SoundVoiceOut* out);
+
 }  // namespace albw_audio

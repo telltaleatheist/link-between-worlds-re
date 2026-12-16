@@ -67,8 +67,10 @@ private:
     class MixerSink;
     static void on_drop(void* user, int voice);
     // Builds the voices for a wave: one per channel. `pan` -1..1 spreads a mono wave; a stereo wave keeps its sides.
-    PlayStatus build(const WaveInfo& info, const uint8_t* file, size_t size, float volume, float pitch, float pan, int priority, Playing* out);
-    PlayStatus start(const WaveInfo& info, const uint8_t* file, size_t size, uint8_t volume, float pitch);
+    PlayStatus build(const WaveInfo& info, const uint8_t* file, size_t size, float volume, float pitch, float pan, int priority, Playing* out,
+                     const std::vector<CsarStreamTrack>* tracks = nullptr);
+    PlayStatus start(const WaveInfo& info, const uint8_t* file, size_t size, uint8_t volume, float pitch,
+                     const std::vector<CsarStreamTrack>* tracks = nullptr);
     PlayStatus start_sequence(const CsarSound& s);
 
     mixer::Mixer* mixer_;

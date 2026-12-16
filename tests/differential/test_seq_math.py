@@ -411,3 +411,72 @@ def portamento(c):
     finally:
         for a, b in saved.items():
             o.write(a, b)
+
+
+# ---- a sound's track to its voices ----------------------------------------------------------------------------------------------------
+
+def same0(a, b):
+    """Bit patterns that are the same number: a zero of either sign equals a zero (the game's setters skip a store of an equal value),
+    and a number that is not a number only has to be one on both sides."""
+    return same(a, b) or ((a & 0x7FFFFFFF) == 0 and (b & 0x7FFFFFFF) == 0)
+
+
+@test('seq_sound_voice', sources=SRC + ME)
+def sound_voice(c):
+    # The whole of 0x41A728 runs in Unicorn: the player and the track are built in memory, and the setters it calls
+    # (0x414F54, 0x414EF4, 0x413ECC, 0x414428, 0x413F7C, 0x414F18, 0x414C18, 0x414404) store into the voices, which are read back.
+    o = arm_original.original()
+    rng = random.Random(13)
+    fl_ = [1.0, 0.0, 0.5, -0.5, 2.0, -1.0, 0.25, rng.uniform(0, 1), rng.uniform(-1, 1), 0.0078125, float('nan'), -0.0]
+    cases = []
+    for _ in range(1500):
+        row = [bits(rng.choice(fl_)) for _ in range(5)]                                   # volume pitch pan span f24
+        row += [bits(rng.choice(fl_)), bits(rng.choice(fl_)), bits(rng.choice([1.0, 0.5, rng.uniform(0, 2)]))]   # lowpass send_main pitch2
+        row += [rng.choice([0xFF, 0xFF, 0, 1, 2, 0x7F])]                                  # biquad (-1: the track's)
+        row += [rng.choice([0x7F, 0, 1, 64, 255]), rng.choice([0, 0, 1, 127, 255]), rng.choice([0, 0, 1, 127, 255])]
+        row += [bits(rng.choice(fl_)), bits(rng.choice(fl_))]                             # the player's sends
+        row += [rng.choice([1, 2, 1, 2, 0])]                                              # the track's voices (at most two: pointers at +4 and +8)
+        row += [rng.choice([127, 0, 1, 64, 90, 255, rng.randrange(256)]), rng.choice([64, 64, 0, 1, 2, 63, 65, 127, 255]), rng.choice([0, 0, 1, 63, 64, 65, 127, 255])]
+        row += [rng.choice([127, 0, 1, 64, 255]), rng.choice([0, 0, 1, 127, 255]), rng.choice([0, 0, 1, 127, 255]), rng.choice([0, 0, 1, 64, 255])]
+        row += [rng.choice([0, 0, 1, 2, 0xFF]), rng.choice([0, 0, 1, 127, 255, 200])]
+        row += [bits(rng.choice(fl_)), bits(rng.choice(fl_)), bits(rng.choice(fl_))]
+        cases.append(row)
+    lines, index = [], []
+    for n, row in enumerate(cases):
+        for k in range(row[14]):
+            lines.append(' '.join('%x' % (v & 0xFFFFFFFF) for v in row) + ' %x\n' % k)
+            index.append((n, k))
+    got = ours('voice', lines)
+    c.check(len(got) == len(lines), 'ours answered %d of %d' % (len(got), len(lines)))
+    mine = {key: g for key, g in zip(index, got)}
+    player, track = o.alloc(0x200), o.alloc(0x100)
+    holds = [o.alloc(0x100) for _ in range(4)]
+    voices = [o.alloc(0x100) for _ in range(4)]
+    for n, row in enumerate(cases):
+        for b in [player, track] + holds + voices:
+            o.write(b, b'\x00' * 0x100)
+        o.write(player + 0x14, struct.pack('<5f', *[fl(v) for v in row[0:5]]))
+        o.write(player + 0x28, struct.pack('<f', fl(row[5])))
+        o.write(player + 0x30, struct.pack('<f', fl(row[6])))
+        o.write(player + 0xF4, struct.pack('<f', fl(row[7])))
+        o.write(player + 0x2C, bytes([row[8] & 0xFF]))
+        o.write(player + 0xF8, bytes([row[9] & 0xFF, row[10] & 0xFF, row[11] & 0xFF]))
+        o.write(player + 0x38, struct.pack('<2f', fl(row[12]), fl(row[13])))
+        o.write(track, bytes([1]))
+        for k in range(2):
+            o.write(holds[k] + 0x30, struct.pack('<I', voices[k]))
+            o.write(track + 4 + 4 * k, struct.pack('<I', holds[k]))
+        o.write(track + 0xC, bytes(x & 0xFF for x in row[14:24]))
+        o.write(track + 0x18, struct.pack('<3f', fl(row[24]), fl(row[25]), fl(row[26])))
+        o.call(0x41A728, [player, track])
+        for k in range(row[14]):
+            v = lambda a: struct.unpack('<I', o.read(voices[k] + a, 4))[0]
+            want = [v(0x24), v(0x28), v(0x30), v(0x34), v(0x38), v(0x3C), v(0x44), v(0x48), v(0x4C)]
+            want_bq = o.read(voices[k] + 0x22, 1)[0]
+            g = mine[(n, k)]
+            have = [int(x, 16) for x in g[:9]]
+            pan_set = int(g[10])
+            ok = same0(have[0], want[0]) and same0(have[1], want[1]) and same0(have[3], want[3]) and same0(have[4], want[4]) and same0(have[5], want[5]) \
+                and same0(have[6], want[6]) and same0(have[7], want[7]) and same0(have[8], want[8]) and int(g[9], 16) == want_bq
+            ok = ok and (same0(have[2], want[2]) if pan_set else want[2] == 0)
+            c.check(ok, 'sound voice %r channel %d: original %s %02x ours %s' % (row, k, ' '.join('%08x' % w for w in want), want_bq, ' '.join(g)))

@@ -410,4 +410,52 @@ void game_track_push(const TrackIn& t, const PlayerIn& p, ChannelPush* out) {   
     }
 }
 
+
+// ---- a wave or stream sound's track to its voices (game 0x41A728) -------------------------------------------------------------------
+void game_sound_voice(const SoundTrackIn& t, const SoundPlayerIn& p, int channel, SoundVoiceOut* out) {
+    const float k127 = game_float(0x3C010204u), k63 = game_float(0x3C820821u), k64 = game_float(0x3C800000u);   // 0x41A9BC, 0x41A9C8, 0x41A9CC
+    const float one = 1.0f;
+    const float vol = (float)t.volume;
+    const float s0 = (vol * k127) * p.volume;
+    const float volume = t.volume_f * s0;
+    const float pitch = p.pitch2 * p.pitch;
+    const int pan_adj = t.pan <= 1 ? (int)t.pan - 0x3F : (int)t.pan - 0x40;
+    float s2 = p.pan;
+    { const float prod = (float)pan_adj * k63; s2 = s2 + prod; }
+    const float pan = t.pan_f + s2;
+    float sp = t.span_f;
+    if (t.span > 0x3F) { const float prod = (float)((uint32_t)t.span + 1u) * k64; sp = sp + prod; }
+    else { const float prod = (float)t.span * k63; sp = sp + prod; }
+    const float span = p.span + sp;
+    const float send_off = p.f24 + (float)t.send_c * k64;
+    const bool own = p.biquad != -1;
+    const float lowpass_raw = own ? p.lowpass : (float)t.lowpass * k127;
+    const int8_t biquad = own ? p.biquad : (int8_t)t.biquad;
+    const float a = ((float)p.send_main_byte * k127) - one;
+    const float b = ((float)t.send_main * k127) - one;
+    const float s19 = b + (a + p.send_main);
+    float arr[2];
+    for (int i = 0; i < 2; i++) {
+        float v = p.send[i] + 0.0f;
+        { const float prod = (float)p.send_byte[i] * k127; v = v + prod; }
+        { const float prod = (float)t.send[i] * k127; v = v + prod; }
+        arr[i] = v;
+    }
+    auto floor0 = [](float x) { return x < 0.0f ? 0.0f : x; };
+    out->volume = floor0(volume);
+    out->pitch = pitch;
+    out->span = span;
+    out->send_off = send_off;
+    float lp = lowpass_raw;
+    if (lp > 1.0f) lp = 1.0f;
+    else if (lp < 0.0f) lp = 0.0f;
+    out->lowpass = lp;
+    out->biquad = biquad;
+    out->send_main = floor0(s19 + one);
+    out->send[0] = floor0(arr[0]);
+    out->send[1] = floor0(arr[1]);
+    out->pan_set = t.channels == 1 || t.channels == 2;
+    out->pan = !out->pan_set ? 0.0f : t.channels == 1 ? pan : channel == 0 ? pan - one : channel == 1 ? pan + one : pan;
+}
+
 }  // namespace albw_audio

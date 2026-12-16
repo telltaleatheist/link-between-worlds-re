@@ -128,7 +128,8 @@ void SoundPlayer::reap() {
     }
 }
 
-PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t size, float volume, float pitch, float pan, int priority, Playing* out) {
+PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t size, float volume, float pitch, float pan, int priority, Playing* out,
+                              const std::vector<CsarStreamTrack>* tracks) {
     if (!have_tables_) return PlayStatus::NoTables;
     if (info.encoding == WaveEncoding::ImaAdpcm) return PlayStatus::UnsupportedEncoding;
     auto asset = std::make_shared<Asset>();
@@ -147,21 +148,45 @@ PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t 
     Playing play;
     play.asset = asset;
     play.channels = info.channels;
-    // The game's wave-sound pan and mix (0x41A728, 0x414038): the pan curve's gains per channel, each side of a stereo wave kept to its side.
+    // Each channel is a voice on a track of one or two channels (game 0x41A728): the track's volume, pan and span go through the game's
+    // arithmetic, then the pan curves and the mix matrix (0x414038). A stream's tracks come from its entry in the archive; a wave's one
+    // track is its own channels. A stream with more than two channels and no tracks alternates its channels left and right.
     auto side_gains = [&](int c, float* gl, float* gr) {
-        if (info.channels > 2) {   // the game's routing of 4, 6 and 8 channel streams was not found: channels alternate left and right at full level
+        SoundTrackIn ti;
+        int j = c;
+        if (tracks && !tracks->empty()) {
+            const CsarStreamTrack* tk = nullptr;
+            for (const CsarStreamTrack& t : *tracks)
+                for (size_t q = 0; q < t.channels.size(); q++)
+                    if (t.channels[q] == c) { tk = &t; j = (int)q; }
+            if (!tk) { *gl = 0.0f; *gr = 0.0f; return; }   // a channel no track holds is not played
+            ti.channels = (uint8_t)tk->channels.size();
+            ti.volume = tk->volume;
+            ti.pan = tk->pan;
+            ti.span = tk->span;
+            ti.send_main = tk->send_main;
+        } else if (info.channels > 2) {
             *gl = c % 2 == 0 ? 1.0f : 0.0f;
             *gr = c % 2 == 0 ? 0.0f : 1.0f;
             return;
+        } else {
+            ti.channels = (uint8_t)info.channels;
         }
+        SoundPlayerIn pi;
+        pi.pan = pan;
+        SoundVoiceOut vo;
+        game_sound_voice(ti, pi, j, &vo);
         VoiceMix m;
-        m.channels = info.channels;
-        m.pan = pan;
-        m.send_main = 1.0f;
+        m.channels = 1;
+        m.pan = vo.pan;
+        m.span = vo.span;
+        m.send_main = vo.send_main;
+        m.send_a = vo.send[0];
+        m.send_b = vo.send[1];
         float out[12];
-        game_mix_matrix(tables_.snd, m, output_, c, out);
-        *gl = out[0];
-        *gr = out[1];
+        game_mix_matrix(tables_.snd, m, output_, 0, out);
+        *gl = out[0] * vo.volume;
+        *gr = out[1] * vo.volume;
     };
 
     const uint32_t end = info.sample_count;
@@ -221,9 +246,10 @@ PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t 
     return PlayStatus::Ok;
 }
 
-PlayStatus SoundPlayer::start(const WaveInfo& info, const uint8_t* file, size_t size, uint8_t volume, float pitch) {
+PlayStatus SoundPlayer::start(const WaveInfo& info, const uint8_t* file, size_t size, uint8_t volume, float pitch,
+                              const std::vector<CsarStreamTrack>* tracks) {
     Playing play;
-    const PlayStatus st = build(info, file, size, (float)volume / 127.0f, pitch, 0.0f, kPriority, &play);
+    const PlayStatus st = build(info, file, size, (float)volume / 127.0f, pitch, 0.0f, kPriority, &play, tracks);
     if (st == PlayStatus::Ok) playing_.push_back(play);
     return st;
 }
@@ -294,7 +320,7 @@ PlayStatus SoundPlayer::play_by_name(const std::string& name) {
         if (!ext_(ext_user_, csar_.files()[s.file_id].path, &bytes)) return PlayStatus::MissingFile;
         WaveInfo info;
         if (cstm_read(bytes.data(), bytes.size(), &info) != WaveStatus::Ok) return PlayStatus::BadFile;
-        return start(info, bytes.data(), bytes.size(), s.volume, 1.0f);
+        return start(info, bytes.data(), bytes.size(), s.volume, 1.0f, &s.tracks);
     }
     CsarWaveRef r;
     CsarFileView v;

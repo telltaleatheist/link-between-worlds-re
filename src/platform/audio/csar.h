@@ -24,6 +24,13 @@ constexpr uint32_t item_type(uint32_t id) { return id >> 24; }
 constexpr uint32_t item_index(uint32_t id) { return id & 0xFFFFFF; }
 enum ItemType : uint32_t { kItemSound = 1, kItemSoundGroup = 2, kItemBank = 3, kItemPlayer = 4, kItemWaveArchive = 5, kItemGroup = 6 };
 
+// One track of a stream sound (docs/sound.md): the stream's channels are split into up to four tracks of one or two channels, each with
+// its own volume, pan and span bytes and sends. The stream file itself carries none (all of this game's streams are version 2.2).
+struct CsarStreamTrack {
+    uint8_t volume = 127, pan = 64, span = 0, send_main = 127;
+    std::vector<uint8_t> channels;   // the stream's channel numbers on this track (one or two)
+};
+
 struct CsarSound {
     SoundKind kind = SoundKind::Wave;
     uint32_t file_id = 0;        // the entry of the file table: a stream's external file, or the file holding a wave sound's CWSD
@@ -37,6 +44,8 @@ struct CsarSound {
     uint8_t seq_priority = 0;
     bool seq_release_fix = false;
     std::vector<uint32_t> seq_banks;
+    // Stream sounds: the tracks (empty when the entry has none that can be read).
+    std::vector<CsarStreamTrack> tracks;
 };
 
 struct CsarFile {

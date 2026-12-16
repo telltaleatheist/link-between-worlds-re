@@ -178,6 +178,32 @@ CsarStatus Csar::parse(const uint8_t* data, size_t size) {
             const uint64_t at = p + b.u32(p + 0x10);
             if (!b.has(at, 4)) { clear(); return CsarStatus::BadInfo; }
             s.detail = b.u32(at);
+        } else if (s.kind == SoundKind::Stream) {
+            // The detail (docs/sound.md): the track count at +0x20, then a reference to each track's entry (relative to +0x20). A track
+            // entry is volume, pan, span and a flags byte, a reference to a byte table (a count and the channel numbers) at +4, and a
+            // reference to its sends (main, A, B) at +0xC. Anything that does not fit leaves the sound without tracks.
+            const uint64_t at = p + b.u32(p + 0x10);
+            if (b.has(at, 0x24)) {
+                const uint32_t nt = b.u32(at + 0x20);
+                bool ok = nt >= 1 && nt <= 4 && b.has(at + 0x24, (uint64_t)nt * 8);
+                std::vector<CsarStreamTrack> tr;
+                for (uint32_t k = 0; ok && k < nt; k++) {
+                    const uint64_t ti = at + 0x20 + b.u32(at + 0x24 + 8 * (uint64_t)k + 4);
+                    const uint64_t bt = ti + b.u32(ti + 8);
+                    const uint64_t sd = ti + b.u32(ti + 0x10);
+                    if (!b.has(ti, 0x14) || !b.has(bt, 4) || !b.has(sd, 4)) { ok = false; break; }
+                    const uint32_t nc = b.u32(bt);
+                    if (nc < 1 || nc > 2 || !b.has(bt + 4, nc)) { ok = false; break; }
+                    CsarStreamTrack t;
+                    t.volume = data[ti];
+                    t.pan = data[ti + 1];
+                    t.span = data[ti + 2];
+                    t.send_main = data[sd];
+                    for (uint32_t q = 0; q < nc; q++) t.channels.push_back(data[bt + 4 + q]);
+                    tr.push_back(t);
+                }
+                if (ok) s.tracks = tr;
+            }
         } else if (s.kind == SoundKind::Sequence) {
             // The detail: a reference to the bank table (+0), the track mask (+8), the start offset (+0x10), then the priority and
             // the release flag as two bytes (+0x14). The bank table is a count and one item id per bank.

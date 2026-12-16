@@ -202,12 +202,14 @@ Headless, every sequence, wave and stream sound played through the player and mi
 The one more silent sequence (1,098) listens to variables that earlier sequences leave behind, and the new random seed leaves them
 different in this order of play: alone it is silent both before and after. Of the 39, 36 contain no note and 2 have notes but a sound
 volume byte of 0 (not checked whether that is meant). Streams are unchanged: stereo streams keep each side at full level, and the
-sound tables and the routing of the 4, 6 and 8 channel streams (22 of the 142) were not found in the game's code.
+sound tables and the routing of the 4, 6 and 8 channel streams (22 of the 142) were then not found in the game's code; they are read
+now (`docs/sound.md`): the 17 streams of two mono tracks play in the middle, which takes stream clipping from 25 sounds (4,524 samples)
+to 20 (3,047).
 
 ## Not checked
 
-- The stream sounds' update path (the wave-sound path `0x41A728` was read, the stream one not found), and so how a 4, 6 or 8 channel
-  stream is routed (kept alternating left and right at full level).
+- The stream sounds' routing is read (`docs/sound.md`, the section on stream tracks); the code that fills the track records from the
+  archive's entry was not read.
 - How the sound entry's volume (0..127) and the player's volume (`0x41712C` stores the player's factor, reached through a virtual table at
   `0x6BB380`) combine; the entry volume is still applied as `volume / 127` at the end, and whether the 2 sequences with volume 0 are meant
   to be silent.

@@ -106,6 +106,19 @@ int main(int argc, char** argv) {
             game_track_push(t, p, &o);
             printf("%08x %08x %08x %08x %08x %08x %08x %08x %08x %08x %02x\n", B(o.volume), B(o.bend), B(o.rate), B(o.pan), B(o.span), B(o.f148),
                    B(o.lowpass), B(o.send_main), B(o.send[0]), B(o.send[1]), (unsigned)(uint8_t)o.biquad_type);
+        } else if (cmd == "voice") {     // player (14 fields), track (13 fields), channel
+            SoundPlayerIn p;
+            SoundTrackIn t;
+            p.volume = F((uint32_t)v[0]); p.pitch = F((uint32_t)v[1]); p.pan = F((uint32_t)v[2]); p.span = F((uint32_t)v[3]); p.f24 = F((uint32_t)v[4]);
+            p.lowpass = F((uint32_t)v[5]); p.send_main = F((uint32_t)v[6]); p.pitch2 = F((uint32_t)v[7]); p.biquad = (int8_t)v[8];
+            p.send_main_byte = (uint8_t)v[9]; p.send_byte[0] = (uint8_t)v[10]; p.send_byte[1] = (uint8_t)v[11]; p.send[0] = F((uint32_t)v[12]); p.send[1] = F((uint32_t)v[13]);
+            t.channels = (uint8_t)v[14]; t.volume = (uint8_t)v[15]; t.pan = (uint8_t)v[16]; t.span = (uint8_t)v[17]; t.send_main = (uint8_t)v[18];
+            t.send[0] = (uint8_t)v[19]; t.send[1] = (uint8_t)v[20]; t.send_c = (uint8_t)v[21]; t.biquad = (uint8_t)v[22]; t.lowpass = (uint8_t)v[23];
+            t.volume_f = F((uint32_t)v[24]); t.pan_f = F((uint32_t)v[25]); t.span_f = F((uint32_t)v[26]);
+            SoundVoiceOut o;
+            game_sound_voice(t, p, (int)v[27], &o);
+            printf("%08x %08x %08x %08x %08x %08x %08x %08x %08x %02x %d\n", B(o.volume), B(o.pitch), B(o.pan), B(o.span), B(o.send_off), B(o.lowpass),
+                   B(o.send_main), B(o.send[0]), B(o.send[1]), (unsigned)(uint8_t)o.biquad, (int)o.pan_set);
         } else {
             return 4;
         }

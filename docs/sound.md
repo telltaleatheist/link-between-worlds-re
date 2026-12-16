@@ -78,17 +78,62 @@ Three blocks: `STRG` (`0x2000`), `INFO` (`0x2001`), `FILE` (`0x2002`).
 So a wave sound is: sound entry -> its file (a group-held CWSD) -> entry -> row -> (wave archive, wave) -> the CWAR's wave
 -> a CWAV.
 
+
+## Stream tracks (game 0x41A728, 0x41AB88, 0x415838)
+
+A stream's channels are split into up to four **tracks** of one or two channels. The stream file has no track table (every stream file
+in the dump is version 2.2; the game reads a track table from the file only up to version 2.1, `0x56C934`), so the tracks come from
+the stream's own entry in the sound archive. The kind's data of a stream sound (`+0x10` of the sound entry) is, from its start:
+
+- `+0` the track mask (a bit per track) and `+2` the channel count; `+0x20` the track count, then a reference per track (type `0x220E`,
+  offset from `+0x20`).
+- A track's entry: `+0` volume, `+1` pan, `+2` span, `+3` flags (all 1 in the dump); `+4` a reference (type `0x100`) to a byte table
+  (a count of one or two, then the stream's channel numbers); `+0xC` a reference (type `0x220F`) to its sends: main, A, B and a pad
+  byte (127, 0, 0 in the dump).
+
+What the dump has: 103 streams with one stereo track of channels 0 and 1; 19 four-channel streams with two stereo tracks (0,1 and 2,3);
+one with volumes 90 and 110 (`BGM_Demo1`); one with six channels (three stereo tracks) and one with eight (four); and 17 two-channel
+streams (all named `BGM_BARD_*`) made of **two mono tracks**, channel 0 and channel 1, each with pan 64 (the middle); in two of them
+the second track's volume is 100 or 85 (127 in the others). Every other byte is 127 (volume, main send), 64 (pan) or 0.
+
+What the game does with a track (`0x41A728`, differential-tested in `tests/differential/test_seq_math.py` as `seq_sound_voice`): each
+channel of a track is a voice. A voice's volume is the track's volume byte over 127 times the sound's volume factor; its pan is the
+track's pan byte (minus 64, over 63) plus the sound's pan; a mono track puts its voice at that pan, a stereo track puts its two voices
+one pan unit to the left and one to the right of it; the main send is the track's send byte over 127 (and the sound's). Then the pan
+curve and the mix matrix (`0x4138A8`, `0x414038`) turn the voice's pan into the gains of the speakers. So a stereo track plays its
+first channel on the left and its second on the right at full level, and a **mono track is in the middle**: the sum of 0.7071 on each
+side (stereo output). The 4, 6 and 8 channel streams are the sum of their stereo tracks: even channels on the left, odd on the right.
+A channel that no track holds has no voice and is silent.
+
+The bytes in the archive are read, not checked against the code that converts the archive's entry into the player's track records
+(`0x41AB88` takes the records, the code that fills them from the archive was not read): the layout above is from the dump's bytes.
+The game can change a track's volume while a stream plays (the voice update runs every frame); nothing in the dump or the code read
+here says when, so a stream plays at the volumes of its entry.
+
+## What was searched and not found (ALBW-67)
+
+- **The writers of the sound player's volume factor** (`0x41712C`, slot `0x28` of the table at `0x6BB358`): the table is stored into a
+  sound object by 12 constructors (`0x41B8AC` and its 11 siblings), nothing calls any of the table's functions directly, and of the
+  150 virtual calls through slot `0x28` in the code (`ldr rX, [rY, #0x28]` then a call within a few instructions) none passes a float
+  to this class (the one that loads one, `0x462B9C`, is another class). The calls that set it are therefore not found, and how the
+  sound entry's volume byte reaches the player is not settled: the player applies it as the sound's volume over 127 at the end.
+- **The master volume, the output mode byte `0x7A3AA9` and the pan curve bytes**: the voice's pan curve bytes `+0x190`, `+0x191` are
+  copied from bytes `+0x34`, `+0x35` of a settings block the sequence player points to (`0x4179F8`, `0x418EC0`) and zeroed at
+  `0x41D4E4`; what writes that block was not found. They stay assumed 0, the output mode stereo, the master volume 1.0.
+- **Per-voice lowpass and the two aux sends**: the voice keeps them (`0x414428`, `0x414F18`) and `game_sound_voice` forms them, but the
+  mixer has no filter or aux bus for them; they are for the mixer's next story (the track values in the dump are all 0 or default).
+
 ## What is not checked
 
 - **Priority, 3D parameters, the stream detail, the player's limits.** The sound entry's bytes `+9` to `+0xB` are zero in all
-  2,189 entries, so the sound entry holds no priority there, and the words from `+0x1C` on (a stream's `0x220F` and `0x220E`
-  references, a wave sound's own detail) are not decoded. The player gives every wave and stream sound one priority; a sequence
+  2,189 entries, so the sound entry holds no priority there, and the words from `+0x1C` on (a wave sound's own detail) are not
+  decoded; a stream's detail is read for its tracks (the section on stream tracks below), the rest of it is not. The player gives every wave and stream sound one priority; a sequence
   sound's priority, tracks, start and banks are read (`docs/sequencer.md`). The game's own code was not read to find where it
   takes these from.
-- **Pan and pitch.** Read from the wave sound entry by their position and values (1.0 and 0x40 in most of the few entries looked at; one has a pitch of 1.6), not checked against the game. The player applies pitch; it does not apply the entry's pan byte. A mono wave or stream sits at the middle of the game's pan curve (0.7071 each side, `0x4138A8`, `0x414038`) and the two channels of a stereo one each go to their own side at full level; the game's wave-sound update (`0x41A728`) forms its pan as the note's plus the player's plus a byte over 63 (read, not applied here: the entry's own byte is not used). The routing of 4, 6 and 8 channel streams was not found: they alternate left and right at full level.
+- **Pan and pitch.** Read from the wave sound entry by their position and values (1.0 and 0x40 in most of the few entries looked at; one has a pitch of 1.6), not checked against the game. The player applies pitch; it does not apply the entry's pan byte. A mono wave or stream sits at the middle of the game's pan curve (0.7071 each side, `0x4138A8`, `0x414038`) and the two channels of a stereo one each go to their own side at full level; the game's wave-sound update (`0x41A728`) forms its pan as the note's plus the player's plus a byte over 63 (read, not applied here: the entry's own byte is not used). A stream's channels are routed by its tracks (the section on stream tracks below); a stream whose entry has none, with more than two channels, alternates its channels left and right at full level.
 - **Sequences and banks:** their layouts, commands and the sequencer are in `docs/sequencer.md`, with what is not checked there. A sequence sound's own fields (+0x1C on) are read from the values in the dump, not from the game's loader.
 - **The `0x220B` settings, the `SEEK` and `REGN` contents, the patricia tree's bit tests.**
-- That the mixer's volume (volume / 127) is what the game applies to a sound's volume: not checked. The game's wave-sound volume is the note's factor times (a byte over 127) times the player's factor (`0x41A728`, not squared); the player's factor is stored by a virtual call (`0x41712C`, table at `0x6BB380`) whose callers were not found.
+- That the mixer's volume (volume / 127) is what the game applies to a sound's volume: not checked. The game's wave-sound volume is the note's factor times (a byte over 127) times the player's factor (`0x41A728`, not squared); the player's factor is stored by a virtual call (`0x41712C`, table at `0x6BB380`) whose callers were not found (the section on what was searched, below).
 
 ## The player (`sound_player.h`)
 
