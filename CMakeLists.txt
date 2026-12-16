@@ -58,12 +58,15 @@ target_link_libraries(fs_tests PRIVATE albw_fs)
 # Sound out of the speakers (src/platform/audio): the DSP's mixed frames through an SDL3 stream, the cadence in game time,
 # the buffer policy (docs/audio.md). Not called by the game yet.
 add_library(albw_audio STATIC src/platform/audio/audio_config.cpp src/platform/audio/frame_queue.cpp
-            src/platform/audio/audio_output.cpp)
-target_include_directories(albw_audio PUBLIC src/platform/audio)
+            src/platform/audio/audio_output.cpp src/platform/audio/mixer/adpcm.cpp src/platform/audio/mixer/mixer.cpp)
+target_include_directories(albw_audio PUBLIC src/platform/audio src/platform/audio/mixer)
 target_link_libraries(albw_audio PUBLIC albw_input SDL3::SDL3)
 add_executable(audio_tests EXCLUDE_FROM_ALL tests/audio/audio_tests.cpp)
 target_include_directories(audio_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(audio_tests PRIVATE albw_audio albw_clock)
+add_executable(mixer_tests EXCLUDE_FROM_ALL tests/audio/mixer_tests.cpp)
+target_include_directories(mixer_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(mixer_tests PRIVATE albw_audio)
 
 add_executable(albw_native src/app/main.cpp)
 target_link_libraries(albw_native PRIVATE SDL3::SDL3)

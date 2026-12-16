@@ -39,3 +39,10 @@ quotient and remainder instead of a rounded period. The code is written for this
 callback pulls the mixed frames and plays silence when none are ready, 32,728 Hz stereo converted by SDL, and a volume
 and mute applied in the callback. The timing differs on purpose (game-time cadence and a non-blocking queue, where
 albw-native paces its sound thread by the device), and the code is written for this project.
+
+`src/platform/audio/mixer/` follows the structure of `native/audio/mixer.c` and the voice rules in `native/sdk/snd.md` and
+`native/sdk/snd.c` in [spacestate1/albw-native](https://github.com/spacestate1/albw-native) (GPL-2.0-or-later): 24 voices
+with a queue of wave buffers, a four-sample window for the resampler, nearest, linear and cubic interpolation, the voice
+manager's priority rule, and the mix-level layout. The ADPCM rule is checked against the game's own decoder (USA 003DD64C).
+Azahar's DSP emulation (GPL-3.0-or-later) was read as a cross-check only; none of its code or tables is used. The code is
+written for this project.
