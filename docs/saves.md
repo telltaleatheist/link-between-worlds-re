@@ -82,6 +82,55 @@ until the commit; **that this is exactly what the console does is from the SDK's
 and the game's own habit of committing; not checked on the console itself.** The store gives readers the last committed
 state, which is the behaviour the game relies on.
 
+## What a slot holds (evidence: code.bin; reader: `src/platform/system/save_progress`)
+
+A slot is a `Save_N.bin`, 0x1604 bytes, held in memory from `[0x00711DE8] + 0x9CC` with a stride of 0x1604 (`0x00293800` copies a slot to another by its
+three parts). The first part (0 to 0xDFB) is the game's player data; its CRC is at 0xDFC. A new game fills it in `0x001DF478`, which is the best map of it:
+
+| offset | size | what | where it comes from |
+|---|---|---|---|
+| 0x00 | 8 | two words, set to 8 and 0 at a new game | `0x001DF4E4`; meaning not checked |
+| 0x40 to 0xBF | 0x80 | the flag-bit array: flag id to bit number by the table at `0x00120B44`, test is `word[bit >> 5] & (1 << (bit & 31))` | cleared by `0x00110490` at `0x001DF56C`; which flag is which not checked |
+| 0xC0 to 0x25F | 0x1A0 | **the player block**, below | `0x001DF4A0` clears it, the loader `0x002554A0` reads it into the live state |
+| 0x260 | 2 | a random 16-bit value (or the argument) written at a new game | `0x001DF500`; what reads it not checked |
+| 0x360 + 0xF0 = 0x450 | 20 | the item screen's order: bytes 0 to 19 at a new game | `0x001DF540`; the Items page has 20 slots |
+| 0x560 to 0xD5F | 32 x 0x40 | cleared at a new game | `0x001DF574`; meaning not checked |
+| 0xD60 to 0xD7F, 0xD80 to 0xDDF | 0x20, 0x60 | cleared at a new game; byte 0xD76 is read by the file select as a flag (meaning not checked) | `0x001DF590`, `0x0045DF2C` |
+| 0xDE0 to 0xDF7 | 6 words | cleared at a new game | `0x001DF484`; meaning not checked |
+| 0xDFC | 4 | CRC-32 of 0 to 0xDFB | `0x001DF5A8` to `0x001DF5B4` |
+
+**The player block** (`block = slot + 0xC0`; offsets from the block):
+
+| offset | what | evidence |
+|---|---|---|
+| +0 | current life, in quarter hearts (12 at a new game) | `0x001DF4B8`; the file select shows it (`0x0047F9CC`) |
+| +1 | **maximum life in quarter hearts** (12 at a new game, so 3 hearts); the file select counts `byte >> 2` hearts, up to 20 | `0x001DF4BC`, `0x0047F9CC` |
+| +3 to +7 | five bytes, each below 14: the bottles' contents (item ids; `0x00255A18` turns a 0x0B into 0x0D; which is which: not checked) | `0x002554D4` to `0x00255510`, each reset to 0 when 14 or more |
+| **+8 to +0x34** | **45 item bytes, one per item id 0 to 44**. 0 is not owned. The loader keeps a value below 6 and resets any other to 0; item 31 must be 2 to 5 (2 at a new game, `0x001DF4C8`) | `0x002554AC` to `0x002554C4` (the copy), `0x002555AC` to `0x002555CC` (the check), `0x002556E8` (item 31) |
+| +0x27 | item 31's byte (the new-game value 2) | `0x001DF4C8` |
+| +0x88 to +0xA7, +0xA8 to +0xC7 | two 0x20-byte tables, each byte kept only if 16 or less (the bottle and item sub-states: not checked) | `0x00255544`, `0x0025556C`, the check at `0x00255680` |
+| +0xC8, +0xC9, +0xCA | the equipped item slots (X, Y and a third), signed, -1 for none, below 0x18 | `0x001DF4CC`, `0x001DBCD8` |
+| +0xCB to +0xD1 | five counters at +0xCB, +0xCC, +0xCD, +0xD0, +0xD1 (the first three at most 99, the last two at most 100: the live bytes at 0xF9 to 0xFD that the shop and bomb code add to and spend, `0x00255C00`, `0x00255CD8`) | `0x00255508` to `0x00255528`, `0x00255618` to `0x00255650` |
+| **+0xCE** | **rupees, a 16-bit value, at most 9999**; anything above resets to 0 | `0x00255500`, `0x0025560C`; the add `0x00255AC4` clamps at 0x270F and puts the excess in a second counter |
+| +0xD2, +0xD4, +0xD8 | a 16-bit value and two 32-bit values (the live +0x102, +0x104, +0x108; the latter two at most 99,999): a running total and the excess of rupees above the wallet | `0x00255530` to `0x00255548`, `0x00255B1C` |
+
+What the reader takes (`progress_from_block`): max hearts = `block[1] >> 2` held to 3 to 20; each of the 12 battle items (ids 1 to 9, 15, 16, 17 of
+the table at `0x00694E87`, which we take to be the item bytes' ids) from `block[8 + id]`: 0 and 6 or more none, 1 and 2 level 1, 3 to 5 level 2; **sword** from
+item 0 and **armor** from item 31, `value - 2` held to 0 to 2.
+
+Why those: `0x00537B38` returns the sword's level from item 0 (2, 3, 4, 5 give 0 to 3, anything else 4: none), and the debug "everything" fill `0x00255DE8`
+sets item 0 to 3 and the rest to 2. Item 31 is the only item whose loader range starts at 2 and is 2 at a new game; that it is the clothes (the Gear page's
+"Clothes" slot) is **our reading, not checked by a named getter**.
+
+**Not found or not checked:**
+- Heart pieces (the quarter-heart count between hearts), Maiamai rescued, the main quest's stage (Hyrule or Lorule, which dungeons are done), and the challenges
+  done: not traced. Each lives in the flag array or one of the blocks above; the reader leaves `challenges_done` at 0 and does not look at the quest.
+- Which battle item id is which item (names), and what an item byte's 1 means (rented in the shop or a lower level): our two-level reading is for matching only.
+- That the Shadow Link record's items use the same ids as the item bytes: not checked.
+- **Nothing here was checked against a real cartridge save.** It is a raw flash image, not a plain `Save_N.bin`: no slot in it passes the CRC at any offset, so it
+  is wrapped (the cartridge's save container). Reading it would need the console's keys, which we never use; a `Save_0.bin` extracted by the player's own tools
+  would do. So every field above is read from code, with no check against a real slot.
+
 ## What the store does (`src/platform/fs/save_store`)
 
 One store is one archive: a folder (the caller gives it, under `Folders::saves`, e.g. `saves/data`). The game's four files are

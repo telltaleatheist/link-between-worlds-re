@@ -280,5 +280,5 @@ Off stops new arrivals; the ones already waiting stay.
 every one of 900 generated bodies through the port of the original validator, names without repeats over two rounds, the seed, the switch, and the saved
 state. Every test was shown to fail on a deliberate break.
 
-**Not checked:** the name filter `0x00539210` on our names (not self-contained; ours are plain letters, checked against our own narrow `name_ok`); what the
+**Name filter** `0x00539210`: its first stage, `0x003DA5EC`, counts a run of digits at the start of the text and the filter refuses a run of more than 5; run in Unicorn on all 100 handles it gave 0 for each, so all pass it. Its second stage checks the text against the game's word list, which is data read from the player's game files at run time and was not available to run, so **that stage is not checked** on our names (they are invented compounds of plain letters, checked only against our own narrow `name_ok`). **Not checked:** what the
 Meadow shows for a body; whether the game keeps more than 20 queued.
