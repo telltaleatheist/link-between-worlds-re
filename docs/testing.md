@@ -45,7 +45,10 @@ NaNs counted alike (the host may give a different NaN pattern); integers and mem
 - A run without `--tests` (everything), `--force`, and a run the ledger estimates at 30 minutes or more each need a
   `--reason`, written on the ledger's lines.
 - Every run is capped (`--mem-gb`, default 4, and `--secs`, default 1800) by `tests/differential/run_capped.py`.
-- The ledger is `$ALBW_TEST_LEDGER` (one file shared by all checkouts on a machine), else `build/test-ledger.jsonl`.
+- The ledger is `$ALBW_TEST_LEDGER` (one file shared by all checkouts on a machine), else `build/test-ledger.jsonl`. Every
+  `run` and `status` prints `ledger: <path>` on its first line. `run` is refused without `ALBW_TEST_LEDGER` unless
+  `--local-ledger` is given (for a throwaway checkout), because a private ledger makes tests that already passed look unrun;
+  `status` still works and warns.
   `ALBW_TEST_PYTHON` names the Python that has `unicorn`.
 
 Every new test is shown to fail: break the source it compares, see the failing checks, restore from a saved copy, touch

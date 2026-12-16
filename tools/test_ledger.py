@@ -186,6 +186,8 @@ def prepare(args, root):
 def announce(root):
     where = 'ALBW_TEST_LEDGER' if os.environ.get('ALBW_TEST_LEDGER') else 'the repo\'s own file; ALBW_TEST_LEDGER is not set'
     print('ledger: %s (%s)' % (ledger_path(root), where))
+    if not os.environ.get('ALBW_TEST_LEDGER'):
+        print('warning: ALBW_TEST_LEDGER is not set; tests that passed in the shared ledger look unrun here (Dispatch note #828)')
 
 
 def cmd_status(args, root):
@@ -210,7 +212,8 @@ def utc_now():
 def cmd_run(args, root):
     if not os.environ.get('ALBW_TEST_LEDGER') and not args.local_ledger:
         die('ALBW_TEST_LEDGER is not set, so this would use the repo\'s own ledger (%s) and run tests the shared one already '
-            'has passed. Set ALBW_TEST_LEDGER to the shared file, or pass --local-ledger if the private one is meant.'
+            'has passed (Dispatch note #828 says where the shared file is). Set ALBW_TEST_LEDGER to it, or pass --local-ledger '
+            'if the private one is meant.'
             % ledger_path(root))
     announce(root)
     reason = (args.reason or '').strip()
@@ -347,6 +350,8 @@ def selftest():
         check('--local-ledger runs on the repo\'s own file and says so', r.returncode == 0 and
               'ledger: ' in r.stdout and 'not set' in r.stdout and (root / 'build/test-ledger.jsonl').is_file(), r.stdout + r.stderr)
         r = run('status', '--tests', 'alpha')
+        check('status without the variable warns',
+              'warning: ALBW_TEST_LEDGER is not set' in subprocess.run(me + ['status', '--tests', 'alpha'], **dict(quiet, env=bare)).stdout, '')
         check('status names the shared file', r.stdout.startswith('ledger: %s ' % (tmp / 'ledger.jsonl')) and 'ALBW_TEST_LEDGER' in r.stdout.splitlines()[0], r.stdout)
         r = run('run')
         check('a whole-suite run without --reason is refused', r.returncode == 2 and '--reason' in r.stderr, r.stderr)
