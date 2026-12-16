@@ -40,10 +40,9 @@ public:
         sp_->playing_.push_back(play);
         return play.seq_handle;
     }
-    void voice_update(uint32_t handle, float volume, float pitch, float pan) override {
+    void voice_update(uint32_t handle, float pitch, float gl, float gr) override {
         Playing* p = find(handle);
         if (!p) return;
-        const float gl = std::min(1.0f, 1.0f - pan), gr = std::min(1.0f, 1.0f + pan);
         for (size_t i = 0; i < p->voices.size(); i++) {
             const int v = p->voices[i];
             if (!sp_->mixer_->allocated(v)) continue;
@@ -52,7 +51,7 @@ public:
             else gains[i % 2] = i % 2 == 0 ? gl : gr;
             sp_->mixer_->set_mix(v, gains);
             sp_->mixer_->set_pitch(v, pitch);
-            sp_->mixer_->set_volume(v, volume * scale_);
+            sp_->mixer_->set_volume(v, scale_);
         }
     }
     void voice_stop(uint32_t handle) override {
@@ -130,6 +129,7 @@ void SoundPlayer::reap() {
 }
 
 PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t size, float volume, float pitch, float pan, int priority, Playing* out) {
+    if (!have_tables_) return PlayStatus::NoTables;
     if (info.encoding == WaveEncoding::ImaAdpcm) return PlayStatus::UnsupportedEncoding;
     auto asset = std::make_shared<Asset>();
     const bool adpcm = info.encoding == WaveEncoding::DspAdpcm;
@@ -147,7 +147,22 @@ PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t 
     Playing play;
     play.asset = asset;
     play.channels = info.channels;
-    const float gl = std::min(1.0f, 1.0f - pan), gr = std::min(1.0f, 1.0f + pan);   // full at the center, the far side fades (not checked against the game)
+    // The game's wave-sound pan and mix (0x41A728, 0x414038): the pan curve's gains per channel, each side of a stereo wave kept to its side.
+    auto side_gains = [&](int c, float* gl, float* gr) {
+        if (info.channels > 2) {   // the game's routing of 4, 6 and 8 channel streams was not found: channels alternate left and right at full level
+            *gl = c % 2 == 0 ? 1.0f : 0.0f;
+            *gr = c % 2 == 0 ? 0.0f : 1.0f;
+            return;
+        }
+        VoiceMix m;
+        m.channels = info.channels;
+        m.pan = pan;
+        m.send_main = 1.0f;
+        float out[12];
+        game_mix_matrix(tables_.snd, m, output_, c, out);
+        *gl = out[0];
+        *gr = out[1];
+    };
 
     const uint32_t end = info.sample_count;
     const uint32_t body = info.loop ? info.loop_start : 0;
@@ -160,9 +175,11 @@ PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t 
         mixer_->set_rate(v, (int32_t)info.sample_rate);
         mixer_->set_pitch(v, pitch);
         mixer_->set_volume(v, volume);
+        float gl = 0.0f, gr = 0.0f;
+        side_gains(c, &gl, &gr);
         float gains[mixer::kMixGains] = {};
-        if (info.channels == 1) { gains[0] = gl; gains[1] = gr; }
-        else gains[c % 2] = c % 2 == 0 ? gl : gr;
+        gains[0] = gl;
+        gains[1] = gr;
         mixer_->set_mix(v, gains);
         const WaveAdpcm& a = info.adpcm[c];
         Format f = Format::Pcm16;
@@ -255,6 +272,7 @@ PlayStatus SoundPlayer::start_sequence(const CsarSound& s) {
     c.banks = sp->bank_ptrs.data();
     c.bank_count = (int)sp->bank_ptrs.size();
     c.tables = &sp->tables;
+    c.output = output_;
     c.sink = sp->sink.get();
     c.globals = &seq_globals_;
     c.priority = s.seq_priority;

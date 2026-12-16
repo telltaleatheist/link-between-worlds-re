@@ -85,18 +85,17 @@ So a wave sound is: sound entry -> its file (a group-held CWSD) -> entry -> row 
   references, a wave sound's own detail) are not decoded. The player gives every wave and stream sound one priority; a sequence
   sound's priority, tracks, start and banks are read (`docs/sequencer.md`). The game's own code was not read to find where it
   takes these from.
-- **Pan and pitch.** Read from the wave sound entry by their position and values (1.0 and 0x40 in most of the few entries looked at; one has a pitch of 1.6), not checked against the game. The player applies pitch; it does not apply pan (every sound is placed by its
-  channels only: a mono sound in the middle, stereo left and right).
+- **Pan and pitch.** Read from the wave sound entry by their position and values (1.0 and 0x40 in most of the few entries looked at; one has a pitch of 1.6), not checked against the game. The player applies pitch; it does not apply the entry's pan byte. A mono wave or stream sits at the middle of the game's pan curve (0.7071 each side, `0x4138A8`, `0x414038`) and the two channels of a stereo one each go to their own side at full level; the game's wave-sound update (`0x41A728`) forms its pan as the note's plus the player's plus a byte over 63 (read, not applied here: the entry's own byte is not used). The routing of 4, 6 and 8 channel streams was not found: they alternate left and right at full level.
 - **Sequences and banks:** their layouts, commands and the sequencer are in `docs/sequencer.md`, with what is not checked there. A sequence sound's own fields (+0x1C on) are read from the values in the dump, not from the game's loader.
 - **The `0x220B` settings, the `SEEK` and `REGN` contents, the patricia tree's bit tests.**
-- That the mixer's volume (volume / 127) is what the game applies to a sound's volume: not checked.
+- That the mixer's volume (volume / 127) is what the game applies to a sound's volume: not checked. The game's wave-sound volume is the note's factor times (a byte over 127) times the player's factor (`0x41A728`, not squared); the player's factor is stored by a virtual call (`0x41712C`, table at `0x6BB380`) whose callers were not found.
 
 ## The player (`sound_player.h`)
 
 `SoundPlayer::play_by_name(name)` starts a wave, streamed or sequence sound. A sequence runs on the sequencer: the caller makes
 `SoundPlayer::run_frame()` once before each mixer frame, and each note becomes mixer voices (`docs/sequencer.md`); `set_sequence_tables_from_code` reads the envelope tables from the player's own `code.bin` (if it cannot, it says so on stderr and sequences are refused with `NoTables`: there is no silent stand-in). A stream or wave
 becomes one mixer voice per channel (every sound in the game is mono: `docs/discoveries.md`), the left channel to the front
-left and the right to the front right, volume = the sound's volume / 127, pitch = the wave sound's pitch, rate = the file's.
+left and the right to the front right through the game's pan and mix tables (they come from the same `SeqTables` as the sequences' and are read from `code.bin`: with none set every sound is refused with `NoTables`), volume = the sound's volume / 127, pitch = the wave sound's pitch, rate = the file's.
 A looping sound is two buffers per voice: the part before the loop start, then the loop, which the mixer repeats, restoring
 the stored history at the loop start every time round. A loop that starts inside an ADPCM frame (none in the dump) is played
 from decoded samples. When all 24 voices are used the mixer takes back the oldest, and the sound that owned it stops whole.

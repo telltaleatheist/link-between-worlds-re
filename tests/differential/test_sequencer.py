@@ -13,7 +13,8 @@ from check import test
 
 ROOT = native.ROOT
 MODULE = ['src/platform/audio/ctr_bank.h', 'src/platform/audio/ctr_bank.cpp', 'src/platform/audio/ctr_seq.h', 'src/platform/audio/ctr_seq.cpp',
-          'src/platform/audio/sequencer.h', 'src/platform/audio/sequencer.cpp', 'tests/audio/sequencer_tests.cpp']
+          'src/platform/audio/sequencer.h', 'src/platform/audio/sequencer.cpp', 'src/platform/audio/seq_math.h', 'src/platform/audio/seq_math.cpp',
+          'src/crt/game_sine.h', 'tests/audio/sequencer_tests.cpp']
 _exe = []
 
 
@@ -53,5 +54,5 @@ def _t(name):
 
 
 for _n in ['bank_regions', 'bank_refusals', 'seq_file', 'random', 'tick_timing', 'envelope', 'notes_and_waits', 'program_bank_regions', 'flow',
-           'variables', 'varlen', 'sweeps_and_params', 'envelope_in_notes', 'tie_and_mono', 'hostile_sequences', 'wave_tables']:
+           'variables', 'varlen', 'sweeps_and_params', 'envelope_in_notes', 'tie_and_mono', 'modulation', 'hostile_sequences', 'wave_tables']:
     _t(_n)

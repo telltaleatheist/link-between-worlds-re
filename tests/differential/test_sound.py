@@ -13,7 +13,8 @@ from check import test
 ROOT = native.ROOT
 MODULE = ['src/platform/audio/ctr_wave.h', 'src/platform/audio/ctr_wave.cpp', 'src/platform/audio/csar.h', 'src/platform/audio/csar.cpp',
           'src/platform/audio/sound_player.h', 'src/platform/audio/sound_player.cpp', 'src/platform/audio/ctr_bank.h', 'src/platform/audio/ctr_bank.cpp',
-          'src/platform/audio/ctr_seq.h', 'src/platform/audio/ctr_seq.cpp', 'src/platform/audio/sequencer.h', 'src/platform/audio/sequencer.cpp',
+          'src/platform/audio/ctr_seq.h', 'src/platform/audio/ctr_seq.cpp', 'src/platform/audio/sequencer.h', 'src/platform/audio/sequencer.cpp', 'src/platform/audio/seq_math.h', 'src/platform/audio/seq_math.cpp',
+          'src/crt/game_sine.h',
           'src/platform/audio/mixer/adpcm.h', 'src/platform/audio/mixer/adpcm.cpp', 'src/platform/audio/mixer/effects.h',
           'src/platform/audio/mixer/effects.cpp', 'src/platform/audio/mixer/mixer.h', 'src/platform/audio/mixer/mixer.cpp',
           'src/platform/audio/frame_queue.h', 'src/platform/audio/frame_queue.cpp', 'tests/audio/sound_tests.cpp']

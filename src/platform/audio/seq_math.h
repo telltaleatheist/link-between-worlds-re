@@ -98,7 +98,8 @@ struct Porta {
     int32_t total = 0, elapsed = 0;   // +0x168, +0x164 (milliseconds)
     bool running = false;             // +0x133
     float pitch() const;              // the semitone offset now
-    void step(int ms);                // 0x41D0B0
+    void step(int ms);                // 0x41D0B0: the audio frame's step (five), only while a glide runs
+    void advance(int n);              // 0x41CA24: elapsed time up by n, held at the total (a sweep's per-tick step)
 };
 
 // ---- the tick clock (game 0x41B66C) -------------------------------------------------------------------------------------------------

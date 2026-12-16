@@ -113,17 +113,22 @@ A track keeps a call and loop stack of 10 (`0x56DF4C`: a call or loop past 10 is
 
 ## The clock (`0x41B66C`, player init `0x41B590`)
 
-Ticks per millisecond = timebase (default 48) x tempo (default 120) x ratio (1.0) x 1/60000, so at the defaults a tick is
-10.4166 ms. The sequencer is run once per audio frame of 160 samples (4.889 ms); the carry between frames is kept as a number of
-ticks owed. Per tick, every open track first runs its voices' length counters (`0x417614`: a note is released when its counter
-reaches 0, unless the pedal is down or the region says to ignore note-off, `0x41D1FC`), then its commands (`0x416FB4`). The
-budget arithmetic is mirrored, not bit-exact.
+Ticks per millisecond = (timebase byte x tempo, 16 bits, x ratio) x 1/60000 (`0x378BCF65`); the player starts at timebase 48 (`0x30`),
+tempo 120 (`0x78`), ratio 1.0. The first rate of a frame is `(n x ratio) x 1/60000`, the one re-read after each tick is
+`(n x 1/60000) x ratio` (different float roundings, both reproduced); a rate of 0.0 stops the frame's ticks and leaves the carry.
+The frame pays out a budget of 1,310,720,000 (`0x41B6B8`): the carry owes `trunc_u64((carry x 268111856.0) / rate)` of it
+(`0x6920B0` is the float to unsigned 64-bit truncation), and each tick costs `trunc_u64(268111856.0 / rate)`; what is left of the last
+tick's cost becomes the next carry, `(float)(cost - budget) x rate x 3.7297867e-09` (`0x3180278D`). A tick is: the player's volume
+sweep steps, then for each of the 16 tracks its channels' length counters (`0x417614`) and its commands (`0x416FB4`); when no track
+is left the player finishes at once (`0x41B8B4`). `game_clock_frame` in `seq_math.h` is that loop, differential-tested against the
+original's code in Unicorn (`tests/differential/test_seq_math.py`, `seq_tick_clock`; the two per-track calls are replaced by
+stand-ins that count the ticks).
 
 ## The random generator (`0x4137E4`)
 
-The game's own: `state = state x 0x0019660D + 0x3C6EF35F` (32 bits, wrapping), and the high 16 bits are returned. The state sits at
-`0x7164D8`; **its starting value is not known** (not checked), so a sequence's first random numbers are not reproduced. Tests
-seed it themselves.
+The game's own: `state = state x 0x0019660D + 0x3C6EF35F` (32 bits, wrapping), and the high 16 bits are returned. The state is the
+data word at `0x7164D8`, initialized to `0x12345678` (read from the data segment); only this function touches it, and it is shared
+by every sequence and by the oscillators' random curve. Differential-tested through the oscillator's random curve (`seq_lfo_value`).
 
 ## The envelope (`0x40E2D0` set up, `0x40E3AC` step; setters `0x40E554`, `0x40E4BC`, `0x40E4DC`, `0x40E318`)
 
@@ -144,43 +149,79 @@ more than 0.1% in 17 of those 18 entries). The sustain table (`0x6C04C4`, 16-bit
 round(400 x log10(i/127)) above (all 128 entries match, dump). `SeqTables::from_game_code` reads both tables from the player's
 own `code.bin` at run time; nothing from the game is committed.
 
-## Voices
+## Voices: from the track to the mixer (every formula differential-tested, `tests/differential/test_seq_math.py`)
 
-A note finds its region in the bank the track selects (bank select picks among the sound's banks), with the track's program, the
-note's key and its velocity (the velocity scaled by the track's velocity range over 127). Its volume is velocity^2 x region volume
-/ 127^3 (`0x56D75C`, constant `1/127^3`); its pan is (region pan + track pan - 64) / 63 (`0x56D6B0`); its envelope bytes come from
-the region unless the track overrides them. Its priority is the sequence's priority plus the track's (`0x417710`). A tied or
-mono note takes over the track's sounding voice instead of starting one (`0x417780`).
+**A note** (`0x417710`): the velocity is scaled by the track's velocity range over 127 (signed divide); a new voice's volume is
+`float(vel^2 x region volume) x 4.8819e-07` (`0x35030C28`, one over 127 cubed, `0x56D6B0`), a tied or retriggered voice's is
+`(vel x 1/127)^2`; its pan is `float(region pan + the track's note pan - 64) x 1/63`; the envelope bytes come from the region unless the
+track overrides them; its priority is the sequence's plus the track's. It also starts the pitch offset (`0x4178FC`..`0x417988`,
+`0x41CACC`): the track's pitch-sweep value (`0xE3`, 1/64 semitone a unit), plus, with portamento on, the distance from the last
+note's key (`0xC9` sets that key, the default is 60). With a glide time (`0xCF`) the offset runs out over `5 x ((|offset| x time^2) >> 5)`
+milliseconds, five a frame (`0x41D0B0`); without one it runs out over the note's own length, a tick at a time (`0x41CA24`), and a note
+with no length hears none of it.
 
-Through the mixer (`SoundPlayer`): each voice is one mixer voice per wave channel; the region's tune and the note's distance from
-the root key set the pitch (assumed equal temperament, 2^(semitones/12)); pan is applied as left and right gains; volume is the
-note's, the envelope's, the track's and the sound's. The mixer takes back its oldest voice when all 24 are used, so a sound that
-needs more stops its oldest notes.
+**A track's push** (`0x417200`, once a frame, and once more when the track closes): volume `= track factor x player factor x
+(float(A x B x P) x 1/127^3)^2` where A, B are the track's two volume sweeps (`0xC1`, `0xD5`) and P the player's (`0xC2`); bend `=
+(sweep / 128) x bend range` semitones; pan `= track + player + clamp(sweep/63, -1, 1) x ranges`; the lowpass, surround and send bytes
+(defaults `0x417B04`, player `0x41B590`). Each of the track's four oscillators' settings is copied to its channels every frame.
+
+**A voice's frame** (`0x41CE60`, in the game's order): the fade (always 255) times note volume times the push's volume; a released
+voice whose envelope is below -90.4 dB (bits above `0xC2B4CCCD`) is freed first; pitch semitones `= portamento + (key - root key) +
+bend + the pitch oscillators`, the rate `0x4139B0((int)(semitones x 256))` (`2^(x/3072)` built by repeated doubling and the game's two
+tables, with the CPU's denormal flush), times the region's tune and the push's rate multiplier; pan = the note's plus the push's plus the
+pan oscillators; then portamento, oscillators and envelope step (five), and the volume is multiplied by the decibel table at the
+envelope (`0x413ADC`: clamp to -90.4..6.0, index `(int)(dB x 10) + 904` into the table at `0x6BB870`, read from the player's code, not a
+formula: a pure power differs by up to 4.4e-6) and by the table at six decibels per unit of each volume oscillator.
+
+**The oscillators** (`0x41D66C` start, `0x41D698` step in milliseconds, `0x56F090` value): depth, speed (cycles a second), delay
+(5 ms a unit), range, curve (0 sine by the game's own table, 1 triangle, 2 ramp, 3 square, 4 random, held until the phase wraps),
+phase, type (0 pitch, 1 volume, 2 pan). Track commands: `0xCA` depth (1/128), `0xCB` speed (x 0.390625), `0xE4` alternate speed (100 /
+value), `0xCD` range, `0xE0` delay, `0xBE` curve, `0xBD` phase, `0xCC` type for oscillator 0 and `0xF0 0xA0`..`0xB1`, `0xE1`..`0xE6` for
+1 to 3.
+
+**The mix** (`0x414038`, with `0x4138A8` the pan curve and `0x413BA4` the rear curve): the pan curve byte (0..8, `0x4140E4`) picks
+one of three curves (square root, cosine, linear: tables at `0x6BC784`, `0x6BCF8C`, `0x6BD794`, read from the player's code), whether it
+is divided by its middle, and whether pans are limited to -1..1. A mono voice at the middle gets 0.7071 on each side. The left gain is the
+curve at the pan, the right is the curve at minus the pan, each times the rear gain (1.0 in stereo), the main send and the voice's volume.
+Mono and surround output modes are implemented and tested against the original; the game's output mode is not read (stereo is used).
 
 ## What the local check found (dump, counts only)
 
-All 1,442 sequence sounds run: 1,177 end on their own and 265 loop or reach the 10-second cap; 0 unknown opcodes, 0 runaway
-ticks, 0 call overflows, 0 bad jumps, 0 non-finite voice parameters; 11,202 notes of which 12 had no region; at most 38 sequencer
-voices at once (the mixer has 24). Through the player and mixer, headless: every sequence starts, none refused; 38 produce no
-sound at all, for two reasons (counted): 36 sequences contain no note (5 end with their first command, 31 only rest or loop, 30 of
-them until the 10-second cap, none opens another track), and 2 have notes but the sound entry's volume byte is 0. 199 reach full
-scale at some sample, so the volume composition below is not settled.
+Headless, every sequence, wave and stream sound played through the player and mixer for up to 10 s, counting only. Before this story
+(assumed formulas) and after (the game's own):
+
+| | before | after |
+|---|---|---|
+| sequence sounds started / refused | 1,442 / 0 | 1,442 / 0 |
+| ended on their own / looping or capped | 1,177 / 265 | 1,177 / 265 |
+| sequences with a clipped sample | 199 (70,247 samples) | 60 (6,837 samples) |
+| silent sequences | 38 | 39 |
+| wave sounds with a clipped sample | 48 (13,100 samples) | 1 (612 samples) |
+| stream sounds with a clipped sample | 25 (4,524 samples) | 25 (4,524 samples) |
+
+The one more silent sequence (1,098) listens to variables that earlier sequences leave behind, and the new random seed leaves them
+different in this order of play: alone it is silent both before and after. Of the 39, 36 contain no note and 2 have notes but a sound
+volume byte of 0 (not checked whether that is meant). Streams are unchanged: stereo streams keep each side at full level, and the
+sound tables and the routing of the 4, 6 and 8 channel streams (22 of the 142) were not found in the game's code.
 
 ## Not checked
 
-- The starting value of the random state, and which track variables and condition flag start at what (assumed -1 and false).
-- The pitch formula (assumed 2^(semitones/12)), the bend scale (assumed /127), the pan law and the mixer's gains, and how track
-  and player volume combine with the note's (assumed squared, as the note's own velocity is). A track starts at full volume
-  (assumed).
-- Modulation (LFO), portamento, the pitch sweep's timing, the player's own volume (`0xC2`), `0xB4`, `0xB5`, `0xBD`, `0xBE`,
-  `0xD6`..`0xDB`, `0xDD`, `0xDE`, `0xE0`, `0xE4` and the extensions `0xF0 0xA0`..`0xE6`: parsed and counted, not applied.
-- The sequence sound's fields beyond what the values show (the constant 3, how the release flag is used) and the code that loads
-  them.
-- The tick clock's exact float arithmetic, and the sequence's end path (`0x41B8B4`).
+- The stream sounds' update path (the wave-sound path `0x41A728` was read, the stream one not found), and so how a 4, 6 or 8 channel
+  stream is routed (kept alternating left and right at full level).
+- How the sound entry's volume (0..127) and the player's volume (`0x41712C` stores the player's factor, reached through a virtual table at
+  `0x6BB380`) combine; the entry volume is still applied as `volume / 127` at the end, and whether the 2 sequences with volume 0 are meant
+  to be silent.
+- The game's master volume in the sound chip (assumed 1.0), the output mode byte `0x7A3AA9` (stereo is used), the pan curve's second
+  voice byte `+0x23` (assumed 0) and a track's pan curve byte (assumed 0), the voice's `+0x38` value (`f148 + 1`), the lowpass and the two
+  effect sends (read from the track, not applied: the mixer has no per-voice filter or sends).
+- The fade sweep's other direction (track byte `+0x7B`), the surround sweep command, the track's `0xD8` and `0xB5` values, the track
+  factors `+0x08`, `+0x0C`, `+0x18` (their commands were not found; the defaults 1.0 are used), and which variables start at what (assumed -1).
 - Whether the real sound chip's mixing matches ours for sequences (only waves were checked, `docs/sound.md`).
+- `0xB4`, `0xD6`..`0xDB`, `0xDD`, `0xDE` and the surround and send commands: parsed and counted, not applied.
 
 ## FIX markers
 
-Two hostile-file guards stand where the game's own code has none that was found (what the game does there was not read):
-a variable-length number reads at most 8 bytes, and a cursor, jump, call or opened track that leaves the command data ends its track
-(`FIX (A)`). Both are in `docs/fixes.md`.
+Three guards stand where the game's own code has none that was found (what the game does there was not read): a variable-length
+number reads at most 8 bytes, and a cursor, jump, call or opened track that leaves the command data ends its track (`FIX (A)`); and, in
+`seq_math`, the float to 64-bit conversion reports an error as 0 and the triangle curve's table index is held to 0..4 (`FIX (A)`).
+All are in `docs/fixes.md`.

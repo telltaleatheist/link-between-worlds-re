@@ -764,6 +764,7 @@ static void test_player_stream_routing() {
     Rig r;
     mixer::Mixer m;
     SoundPlayer p(&m);
+    p.set_sequence_tables(SeqTables::defaults());
     // a looping PCM16 stereo stream: left 8000 constant, right -4000 constant; loop from sample 160 of 480
     StreamSpec s;
     s.enc = 1; s.loop = true; s.rate = 32728; s.ls = 160; s.samples = 480;
@@ -776,6 +777,12 @@ static void test_player_stream_routing() {
     p.set_external_files(&give_stream, &stream);
     CHECK(p.play_by_name("SE_STREAM") == PlayStatus::NoArchive, "no archive yet");
     CHECK(p.load_archive(r.csar.data(), r.csar.size()) == CsarStatus::Ok, "the archive loads");
+    {
+        SoundPlayer bare(&m);   // no tables set: waves and streams go through the same pan and gain tables as sequences, so they are refused too
+        bare.set_external_files(&give_stream, &stream);
+        CHECK(bare.load_archive(r.csar.data(), r.csar.size()) == CsarStatus::Ok && bare.play_by_name("SE_STREAM") == PlayStatus::NoTables && bare.playing() == 0,
+              "a stream is refused without the sound tables, never played on a stand-in");
+    }
     CHECK(p.play_by_name("nothing") == PlayStatus::UnknownName, "an unknown name");
     CHECK(p.play_by_name("GRP_ONE") == PlayStatus::NotASound, "a name that is not a sound");
     CHECK(p.play_by_name("SE_STREAM") == PlayStatus::Ok && p.playing() == 1, "a stream plays");
@@ -793,6 +800,27 @@ static void test_player_stream_routing() {
     CHECK(v0 >= 0 && m.play_position(v0) < 320, "the playhead is inside the loop, not past it");
     p.stop_all();
     CHECK(p.playing() == 0 && !m.allocated(v0), "stop frees the voices");
+    // a four channel stream (the game's routing of these was not found): channels alternate left and right at full level
+    StreamSpec q;
+    q.enc = 1; q.loop = true; q.rate = 32728; q.ls = 160; q.samples = 480;
+    q.block_size = 960; q.block_samples = 480; q.last_size = 960; q.last_samples = 480; q.last_padded = 960;
+    const int level[4] = {1000, 2000, 3000, 4000};
+    std::vector<Bytes> blk;
+    for (int c = 0; c < 4; c++) {
+        Bytes b;
+        for (int i = 0; i < 480; i++) { b.push_back((uint8_t)(level[c] & 0xFF)); b.push_back((uint8_t)(level[c] >> 8)); }
+        blk.push_back(b);
+    }
+    q.blocks.push_back(blk);
+    q.ch.resize(4);
+    Bytes stream4 = make_cstm(q);
+    p.set_external_files(&give_stream, &stream4);
+    CHECK(p.play_by_name("SE_STREAM") == PlayStatus::Ok, "a four channel stream plays");
+    std::vector<int> right4;
+    std::vector<int> left4 = run_frames(m, 6, &right4);
+    CHECK(std::fabs(left4[800] - (1000 + 3000) * vol) < 4000 * vol * 0.02 && std::fabs(right4[800] - (2000 + 4000) * vol) < 6000 * vol * 0.02,
+          "channels 0 and 2 play on the left, 1 and 3 on the right, each at the sound's volume");
+    p.stop_all();
 }
 
 static void test_player_sequence() {
@@ -903,6 +931,7 @@ static void test_player_wave_and_finish() {
     Rig r;
     mixer::Mixer m;
     SoundPlayer p(&m);
+    p.set_sequence_tables(SeqTables::defaults());
     CHECK(p.load_archive(r.csar.data(), r.csar.size()) == CsarStatus::Ok, "loads");
     // SE_WAVE: wave sound entry 1 -> wave 1, the looping one (3 samples, loop from 1)
     CHECK(p.play_by_name("SE_WAVE") == PlayStatus::Ok && p.playing() == 1, "a wave sound plays by name");
@@ -964,6 +993,7 @@ static void test_player_loop_context() {
     Rig r;
     mixer::Mixer m;
     SoundPlayer p(&m);
+    p.set_sequence_tables(SeqTables::defaults());
     std::vector<int> right;
     // frame 0 is 14 samples of silence (predictor 0, nibbles 0); frame 1 is predictor 1 with zero nibbles: it holds the history it
     // starts from. The loop starts at frame 1 with stored history 5000, so the loop is a steady 5000 (from the stored history,
@@ -972,7 +1002,7 @@ static void test_player_loop_context() {
     p.set_external_files(&give_stream, &stream);
     CHECK(p.load_archive(r.csar.data(), r.csar.size()) == CsarStatus::Ok && p.play_by_name("SE_STREAM") == PlayStatus::Ok, "a mono looping ADPCM stream");
     std::vector<int> l = run_frames(m, 2, &right);
-    const double level = 5000.0 * 90.0 / 127.0;
+    const double level = 5000.0 * 90.0 / 127.0 * 0.70710678;   // a mono wave sits at the pan curve's middle, sqrt(1/2) (game 0x4138A8)
     CHECK(std::fabs(l[22] - level) < level * 0.03, "the first time round, the loop frame starts from the loop's stored history");
     CHECK(std::fabs(l[200] - level) < level * 0.03, "and so does every later time round");
     CHECK(std::fabs(l[5]) < 50, "the part before the loop is the silent frame, played once");
@@ -982,7 +1012,7 @@ static void test_player_loop_context() {
     p.set_external_files(&give_stream, &stream);
     CHECK(p.play_by_name("SE_STREAM") == PlayStatus::Ok, "an unaligned loop plays");
     l = run_frames(m, 2, &right);
-    const double lv = 6144.0 * 90.0 / 127.0;
+    const double lv = 6144.0 * 90.0 / 127.0 * 0.70710678;
     CHECK(std::fabs(l[100] - lv) < lv * 0.03 && std::fabs(l[250] - lv) < lv * 0.03, "its loop is the decoded 7..13, not the bytes at a half frame");
     p.stop_all();
 }
@@ -992,6 +1022,7 @@ static void test_player_unaligned_loop() {
     Rig r;
     mixer::Mixer m;
     SoundPlayer p(&m);
+    p.set_sequence_tables(SeqTables::defaults());
     StreamSpec s = stereo_adpcm();
     s.loop = true; s.ls = 7;
     Bytes stream = make_cstm(s);

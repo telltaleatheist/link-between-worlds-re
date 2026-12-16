@@ -42,11 +42,13 @@ public:
     // Starts the wave, stream or sequence sound called `name`. Everything else is refused with the reason.
     PlayStatus play_by_name(const std::string& name);
 
-    // The envelope tables sequences use (sequencer.h). There is no default: until tables are set, a sequence is refused with
-    // NoTables. The program reads them from the player's own code.bin; if it cannot, this says so on stderr and returns false.
+    // The sound tables (envelopes, decibel gains, pan curves: sequencer.h). There is no default: until tables are set, every sound
+    // is refused with NoTables. The program reads them from the player's own code.bin; if it cannot, this says so on stderr and returns false.
     // Affects sequences started afterwards. (Tests and tools may pass SeqTables::defaults() to set_sequence_tables.)
     bool set_sequence_tables_from_code(const uint8_t* code, size_t size);
     void set_sequence_tables(const SeqTables& t) { tables_ = t; have_tables_ = true; }
+    // How the pan curves fill the output channels (the game's output mode; stereo until set).
+    void set_output_mode(OutputMode m) { output_ = m; }
     // Advances every playing sequence by one audio frame (160 samples) and drops the ones that have finished.
     void run_frame();
     size_t sequences_playing() const { return seqs_.size(); }
@@ -77,6 +79,7 @@ private:
     std::vector<Playing> playing_;
     SeqTables tables_;
     bool have_tables_ = false;
+    OutputMode output_ = OutputMode::Stereo;
     SeqGlobals seq_globals_;
     std::vector<std::unique_ptr<SeqPlay>> seqs_;
     uint32_t next_handle_ = 1;

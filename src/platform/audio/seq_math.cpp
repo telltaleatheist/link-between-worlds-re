@@ -307,7 +307,7 @@ float Lfo::curve(uint8_t mode, float x, SeqRandom& rng) {
         static const float slope[5] = {4.0f, -4.0f, -4.0f, 4.0f, 4.0f}, offset[5] = {0.0f, 2.0f, 2.0f, -4.0f, 0.0f};   // game 0x6BB330
         float p = x * 4.0f;
         uint32_t i = game_f2u32(p);
-        if (i > 4) i = 4;
+        if (i > 4) i = 4;   // FIX (A): the table has five entries (docs/fixes.md)
         float v = offset[i];
         v = v + slope[i] * x;
         return v;
@@ -339,13 +339,15 @@ float Porta::pitch() const {   // game 0x41CF84
     return 0.0f;
 }
 void Porta::step(int ms) {   // game 0x41D0B0
-    if (!running) return;
-    int32_t e = elapsed + ms;
-    elapsed = e <= total ? e : total;
+    if (running) advance(ms);
+}
+void Porta::advance(int n) {   // game 0x41CA24
+    const int32_t e = (int32_t)((uint32_t)elapsed + (uint32_t)n);
+    elapsed = e > total ? total : e;
 }
 
 // ---- the clock ----------------------------------------------------------------------------------------------------------------------
-uint64_t game_f2u64(float x) {   // game 0x6920B0 (a value the game's helper reports as an error is 0 here)
+uint64_t game_f2u64(float x) {   // game 0x6920B0; FIX (A): a value the helper reports as an error is 0 here (docs/fixes.md)
     if (!(x >= 1.0f)) return 0;
     if (x >= 18446744073709551616.0f) return UINT64_MAX;
     return (uint64_t)x;

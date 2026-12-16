@@ -11,9 +11,6 @@ namespace {
 template <typename T> T clampv(T v, T lo, T hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 constexpr float kStartValue = -904.0f;   // game 0x6C04C0 (-90.4) times 10 (0x40E2D0)
-constexpr double kFrameBudget = 1310720000.0;   // 160 samples of the DSP clock, scaled by 1000 (game 0x41B6B8)
-constexpr double kClock = 268111856.0;          // the ARM11 clock (game 0x41B83C)
-constexpr float kInvClock = 3.72979e-09f;       // game 0x41B840
 
 float rate_for(int i) {   // the decay and release rates, tenths of a decibel per tick (game 0x40E318, 0x40E4DC)
     if (i == 0x7F) return 65535.0f;
@@ -61,6 +58,7 @@ SeqTables SeqTables::defaults() {
         else t.attack_rate[i] = std::pow(147.0f * std::pow(1.0f / 147.0f, (float)(i - 108) / 18.0f) / 256.0f, 0.2f);
         t.sustain_level[i] = i < 3 ? (int16_t)(-723 + i) : (int16_t)std::lround(400.0 * std::log10((double)i / 127.0));
     }
+    t.snd = SoundTables::defaults();
     return t;
 }
 
@@ -73,17 +71,9 @@ bool SeqTables::from_game_code(const uint8_t* code, size_t size, SeqTables* out)
         memcpy(&t.attack_rate[i], code + a + 4 * i, 4);
         t.sustain_level[i] = (int16_t)(code[s + 2 * i] | code[s + 2 * i + 1] << 8);
     }
+    if (!SoundTables::from_game_code(code, size, &t.snd)) return false;
     *out = t;
     return true;
-}
-
-float seq_amplitude(float value, bool attack_instant) {
-    float db = attack_instant ? 0.0f : value * 0.1f;   // game 0x56A148
-    if (db > 6.0f) db = 6.0f;                            // 0x413ADC
-    else if (db < -90.4f) db = -90.4f;
-    const int idx = (int)(db * 10.0f) + 904;
-    if (idx <= 0) return 0.0f;
-    return std::pow(10.0f, (float)(idx - 904) / 200.0f);   // the game's table (0x6BB870), to float rounding
 }
 
 // ---- envelope ----------------------------------------------------------------------------------------------------------
@@ -159,7 +149,7 @@ bool Sequencer::start(const Config& c) {
     for (int16_t& v : vars_) v = -1;
     tempo_ = 120;
     timebase_ = 48;
-    player_volume_ = 127;
+    player_vol_ = Sweep{127, 127, 0, 0};
     carry_ = 0.0f;
     ratio_ = 1.0f;
     stats_ = SeqStats();
@@ -232,6 +222,7 @@ bool Sequencer::track_has_voices(int ti) const {
 }
 
 void Sequencer::close_track(int ti) {
+    if (tracks_[ti].active) push_track(ti);   // game 0x4176AC: one last push before the channels are let go
     for (Voice& v : voices_) if (v.track == ti) { v.env.release(); v.track = -1; }
     tracks_[ti].active = false;
 }
@@ -397,8 +388,26 @@ void Sequencer::execute(int ti, uint32_t cmd, uint32_t arg, uint32_t extra) {
             }
             return;
         }
-        if (!known_extension(cmd & 0xFF)) stats_.unknown_opcodes++;
-        return;   // the other extensions (0xF0A0..0xF0E6): modulation settings the sequencer does not apply (docs/sequencer.md)
+        // the oscillators 1 to 3's settings (game 0x56E3F4..0x56E5A0): the same scales as oscillator 0's plain commands
+        const uint32_t c2 = cmd & 0xFF;
+        static const uint8_t kDepth[3] = {0xA2, 0xA8, 0xAE}, kSpeed[3] = {0xA3, 0xA9, 0xAF}, kRange[3] = {0xA5, 0xAB, 0xB1},
+                             kCurve[3] = {0xA0, 0xA6, 0xAC}, kPhase[3] = {0xA1, 0xA7, 0xAD}, kType[3] = {0xA4, 0xAA, 0xB0},
+                             kDelay[3] = {0xE1, 0xE3, 0xE5}, kAlt[3] = {0xE2, 0xE4, 0xE6};
+        for (int k = 0; k < 3; k++) {
+            LfoSlot& l = t.lfo[k + 1];
+            if (c2 == kDepth[k]) l.depth = (float)(arg & 0xFF) * game_float(0x3C000000u);
+            else if (c2 == kSpeed[k]) l.speed = (float)(arg & 0xFF) * game_float(0x3EC80000u);
+            else if (c2 == kRange[k]) l.range = (uint8_t)arg;
+            else if (c2 == kCurve[k]) l.curve = (uint8_t)arg;
+            else if (c2 == kPhase[k]) l.phase = (uint8_t)arg;
+            else if (c2 == kType[k]) t.lfo_type[k + 1] = (uint8_t)arg;
+            else if (c2 == kDelay[k]) l.delay = (uint32_t)((int32_t)(int16_t)arg * 5);
+            else if (c2 == kAlt[k]) { const int16_t a = (int16_t)arg; l.speed = a == 0 ? 0.0f : game_float(0x42C80000u) / (float)a; }
+            else continue;
+            return;
+        }
+        if (!known_extension(c2)) stats_.unknown_opcodes++;
+        return;
     }
     switch (cmd) {
     case 0x81: if (iarg < 0x10000) t.program = iarg; break;
@@ -418,20 +427,22 @@ void Sequencer::execute(int ti, uint32_t cmd, uint32_t arg, uint32_t extra) {
     case 0xB3: t.velocity_range = iarg; break;
     case 0xB6: t.bank_sel = iarg; break;
     case 0xBF: break;
-    case 0xC0: t.pan.set(iarg - 0x40, dur); break;
+    case 0xBD: t.lfo[0].phase = (uint8_t)iarg; break;
+    case 0xBE: t.lfo[0].curve = (uint8_t)iarg; break;
+    case 0xC0: t.pan.set((int8_t)(iarg - 0x40), dur); break;
     case 0xC1: t.vol.set(iarg, dur); break;
-    case 0xC2: break;   // the player's own volume (sweep)
+    case 0xC2: player_vol_.set(iarg, dur); break;   // game 0x56DB40: the player's volume sweep
     case 0xC3: t.transpose = (int8_t)iarg; break;
     case 0xC4: t.bend.set((int8_t)iarg, dur); break;
     case 0xC5: t.bend_range = iarg; break;
     case 0xC6: t.priority = iarg; break;
     case 0xC7: t.note_wait = iarg != 0; break;
     case 0xC8: t.tie = iarg != 0; break;
-    case 0xC9: t.porta = true; t.porta_key = t.transpose + iarg; break;
-    case 0xCA: t.lfo_depth = (float)iarg * 0.0078125f; break;
-    case 0xCB: t.lfo_speed = (float)iarg * 0.390625f; break;
-    case 0xCC: t.lfo_type = iarg; break;
-    case 0xCD: t.lfo_range = iarg; break;
+    case 0xC9: t.porta = true; t.last_key = t.transpose + iarg; break;
+    case 0xCA: t.lfo[0].depth = (float)iarg * game_float(0x3C000000u); break;
+    case 0xCB: t.lfo[0].speed = (float)iarg * game_float(0x3EC80000u); break;
+    case 0xCC: t.lfo_type[0] = (uint8_t)iarg; break;
+    case 0xCD: t.lfo[0].range = (uint8_t)iarg; break;
     case 0xCE: t.porta = iarg != 0; break;
     case 0xCF: t.porta_time = iarg; break;
     case 0xD0: t.attack = iarg; break;
@@ -446,7 +457,9 @@ void Sequencer::execute(int ti, uint32_t cmd, uint32_t arg, uint32_t extra) {
     case 0xDC: t.pan_init = iarg - 0x40; break;
     case 0xDF: t.pedal = iarg >= 0x40; break;
     case 0xE1: tempo_ = (uint32_t)clampv(iarg, 0, 0x3FF); break;
+    case 0xE0: t.lfo[0].delay = (uint32_t)(iarg * 5); break;
     case 0xE3: t.sweep_pitch = (float)iarg * 0.015625f; break;
+    case 0xE4: t.lfo[0].speed = iarg == 0 ? 0.0f : game_float(0x42C80000u) / (float)iarg; break;
     case 0xFB: t.attack = t.decay = t.sustain = t.release = 0xFF; t.hold = -1; break;   // game 0x56DD7C stores 0xFFFF, which its signed compare takes as set
     case 0xFC: {   // loop end
         if (t.depth == 0) break;
@@ -469,18 +482,42 @@ void Sequencer::execute(int ti, uint32_t cmd, uint32_t arg, uint32_t extra) {
     }
 }
 
+// The glide or sweep a note starts with (game 0x4178FC..0x417988, 0x41CACC): the track's pitch offset, plus the distance from the
+// last note's key when portamento is on. With a glide time the offset runs out at a rate set by its size; without one it runs out
+// over the note's own length.
+void Sequencer::porta_start(Track& t, Voice& v, int key, int len) {
+    float off = t.sweep_pitch;
+    if (t.porta) off = (float)(t.last_key - key) + off;
+    v.porta.offset = off;
+    v.porta.elapsed = 0;
+    if (t.porta_time != 0) {
+        const int32_t n = t.porta_time * t.porta_time;
+        const float mag = (0.0f <= off) ? off : -off;
+        const int32_t units = game_f2i32(mag * (float)n) >> 5;
+        v.porta.total = units * 5;
+        v.porta.running = true;
+    } else {
+        v.porta.total = len > 0 ? len : 0;
+        v.porta.running = false;
+    }
+    t.last_key = key;
+}
+
 void Sequencer::note_on(int ti, int key, int vel, int len, bool tie) {
     Track& t = tracks_[ti];
     stats_.notes++;
     // The velocity is scaled by the track's velocity range over 127 (game 0x417744).
     const int v = sdiv(vel * t.velocity_range, 127);
+    const float inv127 = game_float(0x3C010204u);
     // A tied or mono note joins the voice already sounding on the track (game 0x417780..0x4178AC).
     if (tie || t.mono) {
         for (Voice& vc : voices_) {
             if (vc.track != ti || (!tie && vc.env.state() == SeqEnvelope::Release)) continue;
             vc.key = key;
             vc.length = len;
-            vc.base_volume = ((float)v / 127.0f) * ((float)v / 127.0f);   // game 0x4177A8
+            const float f = (float)v * inv127;
+            vc.base_volume = f * f;   // game 0x4177A8
+            porta_start(t, vc, key, len);
             return;
         }
     }
@@ -498,15 +535,17 @@ void Sequencer::note_on(int ti, int key, int vel, int len, bool tie) {
     vc.tune = r.tune;
     vc.length = len;
     vc.ignore_note_off = r.ignore_note_off;
-    // game 0x56D75C: velocity squared times the region's volume over 127 cubed
-    vc.base_volume = (float)(v * v * (int)r.volume) * (1.0f / 2048383.0f);
-    vc.pan = ((float)((int)r.pan + t.pan_init - 0x40)) * (1.0f / 63.0f);
+    // game 0x56D6B0: velocity squared times the region's volume, over 127 cubed
+    vc.base_volume = (float)(v * v * (int)r.volume) * game_float(0x35030C28u);
+    vc.pan = ((float)((int)r.pan + t.pan_init - 0x40)) * game_float(0x3C820821u);
     vc.env.init(c_.tables);
     vc.env.set_attack(t.attack <= 0x7F ? t.attack : r.attack);
     vc.env.set_decay(t.decay <= 0x7F ? t.decay : r.decay);
     vc.env.set_sustain(t.sustain <= 0x7F ? t.sustain : r.sustain);
     vc.env.set_release(t.release <= 0x7F ? t.release : r.release);
     vc.env.set_hold((int16_t)t.hold <= 0x7F ? t.hold : r.hold);
+    for (int i = 0; i < 4; i++) { vc.lfo[i].start(t.lfo[i]); vc.lfo_type[i] = t.lfo_type[i]; }
+    porta_start(t, vc, key, len);
     voices_.push_back(vc);
     stats_.peak_voices = std::max<uint32_t>(stats_.peak_voices, (uint32_t)voices_.size());
 }
@@ -516,6 +555,7 @@ void Sequencer::channel_tick(int ti) {
     for (Voice& v : voices_) {
         if (v.track != ti) continue;
         if (v.length > 0) v.length--;
+        if (!v.porta.running) v.porta.advance(1);   // game 0x417668: a sweep counts the ticks
         if (v.length == 0 && v.env.state() != SeqEnvelope::Release && !tracks_[ti].pedal && !v.ignore_note_off)
             v.env.release();
     }
@@ -544,15 +584,10 @@ void Sequencer::track_tick(int ti) {
     }
 }
 
-bool Sequencer::rate(float* per_ms) const {
-    const float r = (float)(timebase_ * tempo_) * ratio_ * 1.66667e-05f;   // game 0x41B830: one sixty-thousandth
-    *per_ms = r;
-    return r != 0.0f;
-}
-
 void Sequencer::run_tick() {
     stats_.ticks++;
     frame_ticks_++;
+    player_vol_.tick();
     for (int i = 0; i < kSeqTracks; i++) {
         if (!tracks_[i].active) continue;
         channel_tick(i);
@@ -560,28 +595,73 @@ void Sequencer::run_tick() {
     }
 }
 
+// A track's push of its state to its channels (game 0x417200): the volume, bend, pan and sends, and the oscillators' settings.
+void Sequencer::push_track(int ti) {
+    const Track& t = tracks_[ti];
+    TrackIn in;
+    in.vol_a = (uint8_t)clampv(t.vol.value(), 0, 255);
+    in.vol_b = (uint8_t)clampv(t.vol2.value(), 0, 255);
+    in.pan_sweep = (int8_t)t.pan.value();
+    in.bend_sweep = (int8_t)t.bend.value();
+    in.bend_range = (uint8_t)t.bend_range;
+    PlayerIn pl;
+    pl.volume_sweep = (uint8_t)clampv(player_vol_.value(), 0, 255);
+    ChannelPush out;
+    game_track_push(in, pl, &out);
+    for (Voice& v : voices_) {
+        if (v.track != ti) continue;
+        v.push = out;
+        for (int i = 0; i < 4; i++) { v.lfo[i].cfg = t.lfo[i]; v.lfo_type[i] = t.lfo_type[i]; }
+    }
+}
+
+// One voice's frame (game 0x41CE60): the channel's volume, pitch and pan from the note, the track's push, the envelope and the
+// oscillators, then the mix matrix down to the left and right gains. False once the voice's release is over.
+bool Sequencer::voice_frame(Voice& v, float* pitch_out, float* gl, float* gr) {
+    const float k255 = game_float(0x3B808081u);
+    SeqRandom& rng = globals_->rng;
+    float vol = ((float)255 * k255) * (v.base_volume * v.push.volume);   // the fade sweep stays at 255
+    if (v.env.state() == SeqEnvelope::Release && v.env.finished()) return false;
+    float semis = v.porta.pitch() + (float)(v.key - v.root_key);
+    semis = semis + v.push.bend;
+    for (int i = 0; i < 4; i++) if (v.lfo_type[i] == 0) semis = semis + v.lfo[i].value(rng);
+    const float rate = game_pitch_ratio(game_f2i32(semis * 256.0f));
+    *pitch_out = (v.tune * v.push.rate) * rate;
+    float pan = v.pan + v.push.pan;
+    for (int i = 0; i < 4; i++) if (v.lfo_type[i] == 2) pan = pan + v.lfo[i].value(rng);
+    const float span = 0.0f + v.push.span;
+    if (v.porta.running) v.porta.step(kSeqEnvTicksPerFrame);
+    for (int i = 0; i < 4; i++) v.lfo[i].step(kSeqEnvTicksPerFrame);
+    v.env.update(kSeqEnvTicksPerFrame);
+    const SoundTables& snd = c_.tables->snd;
+    vol = vol * game_db_gain(snd, v.env.db());
+    for (int i = 0; i < 4; i++) if (v.lfo_type[i] == 1) vol = game_db_gain(snd, v.lfo[i].value(rng) * 6.0f) * vol;
+    if (vol < 0.0f) vol = 0.0f;
+    VoiceMix m;
+    m.pan = pan;
+    m.span = span;
+    m.send_main = v.push.send_main + 1.0f < 0.0f ? 0.0f : v.push.send_main + 1.0f;
+    m.send_a = v.push.send[0] < 0.0f ? 0.0f : v.push.send[0];
+    m.send_b = v.push.send[1] < 0.0f ? 0.0f : v.push.send[1];
+    float out[12];
+    game_mix_matrix(snd, m, c_.output, 0, out);
+    *gl = vol * out[0];
+    *gr = vol * out[1];
+    return true;
+}
+
 void Sequencer::update_voices() {
+    for (int ti = 0; ti < kSeqTracks; ti++) if (tracks_[ti].active) push_track(ti);
     for (size_t i = 0; i < voices_.size();) {
         Voice& v = voices_[i];
-        v.env.update(kSeqEnvTicksPerFrame);
-        const bool dead = v.env.finished() || !c_.sink->voice_alive(v.handle);
-        if (dead) {
+        float pitch = 1.0f, gl = 0.0f, gr = 0.0f;
+        const bool live = voice_frame(v, &pitch, &gl, &gr);
+        if (!live || !c_.sink->voice_alive(v.handle)) {
             c_.sink->voice_stop(v.handle);
             voices_.erase(voices_.begin() + (long)i);
             continue;
         }
-        const Track& t = tracks_[v.track < 0 ? 0 : v.track];
-        float vol = v.base_volume * v.env.amplitude();
-        float semis = (float)(v.key - v.root_key);
-        float pan = v.pan;
-        if (v.track >= 0) {
-            const float tv = (float)t.vol.value() / 127.0f, tv2 = (float)t.vol2.value() / 127.0f, pv = (float)player_volume_ / 127.0f;
-            vol *= tv * tv * tv2 * tv2 * pv * pv;
-            semis += (float)t.bend.value() * (float)t.bend_range / 127.0f + t.sweep_pitch;
-            pan += (float)t.pan.value() / 63.0f;
-        }
-        pan = clampv(pan, -1.0f, 1.0f);
-        c_.sink->voice_update(v.handle, vol, std::pow(2.0f, semis / 12.0f) * v.tune, pan);
+        c_.sink->voice_update(v.handle, pitch, gl, gr);
         i++;
     }
 }
@@ -590,32 +670,22 @@ void Sequencer::run_frame() {
     if (!running_) { update_voices(); return; }
     stats_.frames++;
     frame_ticks_ = 0;
-    // The tick clock (game 0x41B66C): the time to the next tick is carried between frames; each frame has a budget, ticks
-    // are paid for out of it.
-    float rate_ms;
-    if (rate(&rate_ms)) {
-        uint64_t owed = (uint64_t)std::max(0.0, (double)(carry_ * (float)kClock / rate_ms));
-        double budget = kFrameBudget;
-        if ((double)owed >= budget) {
-            carry_ = (float)((double)owed - budget) * rate_ms * kInvClock;
-        } else {
-            budget -= (double)owed;
-            while (true) {
-                run_tick();
-                bool any = false;
-                for (const Track& t : tracks_) any = any || t.active;
-                if (!any) {
-                    running_ = false;   // no track left: the voices are released (the game's 0x41B814 path; not read further)
-                    for (Voice& v : voices_) v.env.release();
-                    break;
-                }
-                if (!rate(&rate_ms)) break;
-                const double cost = (double)(uint64_t)(kClock / rate_ms);
-                if (cost < budget) { budget -= cost; continue; }
-                carry_ = (float)(cost - budget) * rate_ms * kInvClock;
-                break;
-            }
-        }
+    // The tick clock (game 0x41B66C), exactly: seq_math.h.
+    TickRate tr;
+    tr.timebase_times_tempo = (timebase_ & 0xFF) * (tempo_ & 0xFFFF);
+    tr.ratio = ratio_;
+    const bool alive = game_clock_frame(&carry_, [&](bool first) { return first ? tr.first() : tr.later(); },
+                                        [&]() {
+                                            run_tick();
+                                            bool any = false;
+                                            for (const Track& t : tracks_) any = any || t.active;
+                                            tr.timebase_times_tempo = (timebase_ & 0xFF) * (tempo_ & 0xFFFF);   // a command may have changed them
+                                            return any;
+                                        },
+                                        nullptr);
+    if (!alive) {
+        running_ = false;   // no track left: the voices are released (game 0x41B8B4)
+        for (Voice& v : voices_) v.env.release();
     }
     update_voices();
 }

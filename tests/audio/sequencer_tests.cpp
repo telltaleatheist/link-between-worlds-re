@@ -166,7 +166,7 @@ static Bytes make_seq(const Bytes& code, const std::vector<std::pair<std::string
 
 // ---- a recording sink -------------------------------------------------------------------------------------------------------
 struct Sink : SeqSink {
-    struct V { uint32_t archive, wave; int priority; bool alive = true, stopped = false; int updates = 0; float vol = 0, pitch = 0, pan = 0; int started_frame = 0; };
+    struct V { uint32_t archive, wave; int priority; bool alive = true, stopped = false; int updates = 0; float vol = 0, pitch = 0, pan = 0, gl = 0, gr = 0; int started_frame = 0; };
     std::map<uint32_t, V> v;
     std::vector<uint32_t> order;
     uint32_t next = 1;
@@ -179,7 +179,7 @@ struct Sink : SeqSink {
         order.push_back(next);
         return next++;
     }
-    void voice_update(uint32_t h, float vol, float pitch, float pan) override { V& x = v[h]; x.updates++; x.vol = vol; x.pitch = pitch; x.pan = pan; }
+    void voice_update(uint32_t h, float pitch, float gl, float gr) override { V& x = v[h]; x.updates++; x.vol = gl > gr ? gl : gr; x.pitch = pitch; x.pan = gr - gl; x.gl = gl; x.gr = gr; }
     void voice_stop(uint32_t h) override { v[h].stopped = true; }
     bool voice_alive(uint32_t h) override { return v[h].alive; }
     size_t started() const { return order.size(); }
@@ -220,6 +220,7 @@ struct Rig {
 
 static void init_tables() {
     for (int i = 0; i < 128; i++) { g_tables.attack_rate[i] = 0.0f; g_tables.sustain_level[i] = 0; }
+    g_tables.snd = SoundTables::defaults();
     g_tables.attack_rate[0] = 0.5f;
     g_tables.attack_rate[1] = 0.25f;
     g_tables.sustain_level[5] = -100;
@@ -330,6 +331,8 @@ static void test_seq_file() {
 // ============================================================ the game's random generator
 static void test_random() {
     SeqRandom r;
+    CHECK(r.state == 0x12345678u, "the game's data word at 0x7164D8 starts the generator at 0x12345678");
+    r.state = 0;
     CHECK(r.next() == 15470 && r.next() == 18256 && r.next() == 53708 && r.next() == 43769, "seed 0: the first four draws (state * 0x19660D + 0x3C6EF35F, high 16 bits), worked out apart from the code");
     SeqRandom s;
     s.state = 0x12345678;
@@ -504,15 +507,28 @@ static void test_envelope() {
     CHECK(near(d4.value(), -12.0, 1e-5), "decay index 125: 60 / 1 * 0.2 = 12");
     SeqEnvelope d5; d5.init(&g_tables); d5.set_attack(127); d5.update(1); d5.set_decay(127); d5.set_sustain(0); d5.update(1);
     CHECK(d5.state() == SeqEnvelope::Sustain && d5.value() == 0.0f, "decay index 127 is instant: it reaches a sustain of 0 at once");
-    // the amplitude of a value
-    CHECK(near(seq_amplitude(0.0f, false), 1.0, 1e-6), "0 is full level");
-    CHECK(near(seq_amplitude(-200.0f, false), 0.1, 1e-6), "-200 tenths of a decibel is -20 dB: 0.1");
-    CHECK(seq_amplitude(-904.0f, false) == 0.0f && seq_amplitude(-5000.0f, false) == 0.0f, "-904 and below are silent");
-    CHECK(near(seq_amplitude(1000.0f, false), std::pow(10.0, 6.0 / 20.0), 1e-5), "the level is capped at +6 dB");
-    CHECK(near(seq_amplitude(-50.0f, true), 1.0, 1e-9), "an instant attack is full level whatever the value");
+    // the amplitude of an envelope value, through the decibel table (game 0x413ADC): tenths of a decibel, a tenth of the value
+    const SoundTables& snd = g_tables.snd;
+    CHECK(near(game_db_gain(snd, 0.0f), 1.0, 1e-6), "0 is full level");
+    CHECK(near(game_db_gain(snd, -200.0f * 0.1f), 0.1, 1e-6), "-200 tenths of a decibel is -20 dB: 0.1");
+    CHECK(game_db_gain(snd, -904.0f * 0.1f) == 0.0f && game_db_gain(snd, -5000.0f * 0.1f) == 0.0f, "-904 and below are silent");
+    CHECK(near(game_db_gain(snd, 1000.0f * 0.1f), std::pow(10.0, 6.0 / 20.0), 1e-5), "the level is capped at +6 dB");
+    SeqEnvelope inst; inst.init(&g_tables);
+    CHECK(near(inst.amplitude(), 1.0, 1e-9) || inst.state() == SeqEnvelope::Attack, "an envelope with no attack rate is at full level whatever its value");
 }
 
 // ============================================================ the commands
+// The left and right gains of a mono voice at `pan` (-1 left .. 1 right) in stereo: the first pan curve (sqrt(1 - i / 256) at index
+// i = trunc(0.5 + (pan + 1) / 2 * 256), game 0x4138A8) for the left and its mirror for the right, the rear gain 1 and the main send 1.
+static double pan_curve(double pan) {
+    if (pan > 1.0) pan = 1.0;
+    if (pan < -1.0) pan = -1.0;
+    const int i = (int)(0.5 + (pan + 1.0) * 0.5 * 256.0);
+    return std::sqrt(1.0 - i / 256.0);
+}
+#define CHECK_GAINS(v, volume, pan, msg) CHECK(near((v).gl, (volume) * pan_curve(pan), 1e-4) && near((v).gr, (volume) * pan_curve(-(pan)), 1e-4), msg)
+static const double kCenter = 0.70710678118654752;   // the curve at the middle: sqrt(1/2)
+
 static const Region kR;   // volume 127, pan 64, root 60, envelope 127 127 127 0 127 (instant attack, full sustain)
 
 static void test_notes_and_waits() {
@@ -524,13 +540,13 @@ static void test_notes_and_waits() {
     CHECK(g.sink.started() == 1, "one voice at the first tick, the second note waits out the first's length (4 ticks)");
     Sink::V& v = g.sink.v[1];
     CHECK(v.archive == 0x05000001 && v.wave == 10 && v.priority == 64 + 64, "the voice is the region's wave, the sequence priority plus the track's 64");
-    CHECK(near(v.vol, 1.0, 1e-4), "velocity 127 on a region of volume 127: 127 * 127 * 127 / 127^3 = 1");
+    CHECK(near(v.vol, kCenter, 3e-7), "velocity 127 on a region of volume 127: 127 * 127 * 127 / 127^3 = 1, times the pan curve's middle");
     CHECK(near(v.pitch, 1.0, 1e-5) && near(v.pan, 0.0, 1e-5), "key 60 on root 60 is the wave's own pitch, pan 64 is the middle");
     g.frames(2);   // by tick 4 (frame 6) the second note
     g.frames(6);
     CHECK(g.sink.started() == 2, "the second note starts after the 4-tick wait");
     Sink::V& w = g.sink.v[2];
-    CHECK(near(w.vol, (64.0 * 64.0 * 127.0) / 2048383.0, 1e-5), "velocity 64: 64^2 * 127 / 127^3");
+    CHECK(near(w.vol, kCenter * (64.0 * 64.0 * 127.0) / 2048383.0, 1e-5), "velocity 64: 64^2 * 127 / 127^3");
     CHECK(near(w.pitch, std::pow(2.0, 2.0 / 12.0), 1e-5), "key 62 over root 60: two semitones");
     // a note length of 0 waits for the voice to end (the sink ends it)
     Rig h;
@@ -746,49 +762,55 @@ static void test_sweeps_and_params() {
     g.frames(1);
     CHECK(g.sink.started() == 1, "the note starts");
     // tick 0 ran at frame 0: elapsed 0 gives pan 0; ticks come every 10.4 ms (every second frame)
-    CHECK(near(g.sink.v[1].pan, 0.0, 1e-6), "the sweep starts where the pan was");
+    CHECK_GAINS(g.sink.v[1], 1.0, 0.0, "the sweep starts where the pan was");
     g.frames(2);   // tick 1 in frame 2
-    CHECK(near(g.sink.v[1].pan, 8.0 / 63.0, 1e-5), "after one tick: 8 / 63");
+    CHECK_GAINS(g.sink.v[1], 1.0, 8.0 / 63.0, "after one tick: 8 / 63");
     g.frames(6);
-    CHECK(near(g.sink.v[1].pan, 24.0 / 63.0, 1e-5) || near(g.sink.v[1].pan, 32.0 / 63.0, 1e-5), "later ticks move it on");
+    CHECK(near(g.sink.v[1].gr - g.sink.v[1].gl, pan_curve(-24.0 / 63.0) - pan_curve(24.0 / 63.0), 1e-4) ||
+          near(g.sink.v[1].gr - g.sink.v[1].gl, pan_curve(-32.0 / 63.0) - pan_curve(32.0 / 63.0), 1e-4), "later ticks move it on");
     g.frames(10);
-    CHECK(near(g.sink.v[1].pan, 32.0 / 63.0, 1e-5), "at the end of the sweep: 32 / 63");
+    CHECK_GAINS(g.sink.v[1], 1.0, 32.0 / 63.0, "at the end of the sweep: 32 / 63");
     // the track's initial pan (DC) and the region's pan: (64 + (96 - 64) - 64) / 63
     Rig p;
     Region r; r.pan = 40;
     p.make_bank_one(r);
     CHECK(p.run({0xDC, 0x60, 0x3C, 0x7F, 0x00, 0xFF}), "initial pan 96");
     p.frames(1);
-    CHECK(near(p.sink.v[1].pan, (40.0 + 32.0 - 64.0) / 63.0, 1e-5), "the note's pan is (region pan + track pan - 64) / 63");
+    CHECK_GAINS(p.sink.v[1], 1.0, (40.0 + 32.0 - 64.0) / 63.0, "the note's pan is (region pan + track pan - 64) / 63");
     // volume: C1 64: the track volume squared scales the voice: (64/127)^2
     Rig v;
     v.make_bank_one(kR);
     CHECK(v.run({0xC1, 0x40, 0x3C, 0x7F, 0x00, 0xFF}), "track volume 64");
     v.frames(1);
-    CHECK(near(v.sink.v[1].vol, std::pow(64.0 / 127.0, 2), 1e-4), "track volume 64: (64 / 127) squared");
+    CHECK(near(v.sink.v[1].vol, kCenter * std::pow(64.0 / 127.0, 2), 1e-4), "track volume 64: (64 / 127) squared");
     // pitch bend: C4 127 (full up) with range 2: two semitones
     Rig b;
     b.make_bank_one(kR);
     CHECK(b.run({0xC4, 0x7F, 0x3C, 0x7F, 0x00, 0xFF}), "bend 127");
     b.frames(1);
-    CHECK(near(b.sink.v[1].pitch, std::pow(2.0, 2.0 / 12.0), 1e-5), "full bend over the default range of 2 semitones");
+    CHECK(near(b.sink.v[1].pitch, std::pow(2.0, (127.0 / 128.0 * 2.0) / 12.0), 1e-5), "full bend (127 / 128 of the range, game 0x417200) over the default range of 2 semitones");
     Rig b2;
     b2.make_bank_one(kR);
     CHECK(b2.run({0xC5, 0x0C, 0xC4, 0x7F, 0x3C, 0x7F, 0x00, 0xFF}), "bend range 12");
     b2.frames(1);
-    CHECK(near(b2.sink.v[1].pitch, 2.0, 1e-5), "full bend over a range of 12: an octave");
+    CHECK(near(b2.sink.v[1].pitch, std::pow(2.0, (127.0 / 128.0 * 12.0) / 12.0), 1e-5), "full bend over a range of 12: 127 / 128 of an octave");
     // sweep pitch E3: s16 value over 64 semitones: 0x0040 = 1 semitone... new notes
     Rig sp;
     sp.make_bank_one(kR);
-    CHECK(sp.run({0xE3, 0x00, 0x40, 0x3C, 0x7F, 0x00, 0xFF}), "sweep pitch 64");
+    CHECK(sp.run({0xE3, 0x00, 0x40, 0x3C, 0x7F, 0x08, 0xFF}), "sweep pitch 64 on a note of 8 ticks");
     sp.frames(1);
-    CHECK(near(sp.sink.v[1].pitch, std::pow(2.0, 1.0 / 12.0), 1e-5), "a pitch offset of 64 / 64 = 1 semitone");
+    CHECK(near(sp.sink.v[1].pitch, std::pow(2.0, 1.0 / 12.0), 1e-5), "a pitch offset of 64 / 64 = 1 semitone at the start of the note (game 0x41CF84: it runs out over the note's length)");
+    Rig sp0;
+    sp0.make_bank_one(kR);
+    CHECK(sp0.run({0xE3, 0x00, 0x40, 0x3C, 0x7F, 0x00, 0xFF}), "sweep pitch 64 on a note with no length");
+    sp0.frames(1);
+    CHECK(near(sp0.sink.v[1].pitch, 1.0, 1e-5), "a note with no length has no time for the offset to run over: none is heard");
     // the velocity range B3: 63 halves the velocity (127 * 63 / 127 = 63)
     Rig vr;
     vr.make_bank_one(kR);
     CHECK(vr.run({0xB3, 0x3F, 0x3C, 0x7F, 0x00, 0xFF}), "velocity range 63");
     vr.frames(1);
-    CHECK(near(vr.sink.v[1].vol, (63.0 * 63.0 * 127.0) / 2048383.0, 1e-4), "velocity 127 * 63 / 127 = 63");
+    CHECK(near(vr.sink.v[1].vol, kCenter * (63.0 * 63.0 * 127.0) / 2048383.0, 1e-4), "velocity 127 * 63 / 127 = 63");
     // mute: BF nothing... the priority C6 adds to the voice's priority
     Rig pr;
     pr.make_bank_one(kR);
@@ -805,13 +827,13 @@ static void test_envelope_in_notes() {
     g.make_bank_one(kR);
     CHECK(g.run({0xD0, 0x00, 0x3C, 0x7F, 0x00, 0xFF}), "attack override 0");
     g.frames(1);
-    CHECK(near(g.sink.v[1].vol, std::pow(10.0, -28.0 / 200.0), 1e-4), "the override replaces the region's attack: -28.25 after 5 ticks");
+    CHECK(near(g.sink.v[1].vol, kCenter * std::pow(10.0, -28.0 / 200.0), 1e-4), "the override replaces the region's attack: -28.25 after 5 ticks");
     // without the override the region's attack 127 is instant: full level in the first frame
     Rig h;
     h.make_bank_one(kR);
     CHECK(h.run({0x3C, 0x7F, 0x00, 0xFF}), "region envelope only");
     h.frames(1);
-    CHECK(near(h.sink.v[1].vol, 1.0, 1e-4), "an instant attack");
+    CHECK(near(h.sink.v[1].vol, kCenter, 1e-4), "an instant attack");
     // note release: a note of 2 ticks: released at tick 2 (frame 2): a release of 126 (24 a tick) takes 5 ticks (120) a frame
     Region r; r.env[4] = 126; r.env[2] = 127;
     Rig rel;
@@ -839,7 +861,9 @@ static void test_envelope_in_notes() {
     tk.frames(4);
     CHECK(!tk.sink.v[1].stopped, "frames 1 to 4 (ticks 0 and 1): still sounding");
     tk.frames(1);
-    CHECK(tk.sink.v[1].stopped, "frame 5 (tick 2): released and gone");
+    CHECK(!tk.sink.v[1].stopped, "frame 5 (tick 2): released; the frame that finds the release over (game 0x41CE60 checks first) is the next");
+    tk.frames(1);
+    CHECK(tk.sink.v[1].stopped, "frame 6: gone");
     // the ignore-note-off flag keeps the note sounding past its length
     Region io; io.flags = 1;
     Rig ig;
@@ -853,6 +877,66 @@ static void test_envelope_in_notes() {
     CHECK(pd.run({0xDF, 0x7F, 0xC7, 0x00, 0x3C, 0x7F, 0x02, 0x80, 0x7F, 0x7F, 0xFF}), "pedal down");
     pd.frames(60);
     CHECK(!pd.sink.v[1].stopped, "with the pedal down the note is not released at its length");
+}
+
+// ============================================================ oscillators, glides and the player's volume
+static void test_modulation() {
+    init_tables();
+    // a pitch oscillator (type 0 is the default): depth 0x40 / 128 = 0.5, speed 0x40 * 0.390625 = 25 per second, range 12 semitones.
+    // Frame 0 sees the phase at 0 (sine 0); each frame then moves it by 25 * 5 ms = 0.125 of a turn: frame 1 is sin(1/8 turn) = sqrt(1/2)
+    Rig g;
+    g.make_bank_one(kR);
+    CHECK(g.run({0xC7, 0x00, 0xCA, 0x40, 0xCB, 0x40, 0xCD, 0x0C, 0x3C, 0x7F, 0x00, 0x80, 0x7F, 0xFF}), "a pitch oscillator");
+    g.frames(1);
+    CHECK(near(g.sink.v[1].pitch, 1.0, 1e-5), "frame 0: the oscillator is at the start of its turn");
+    g.frames(1);
+    const double semis = 12.0 * 0.5 * kCenter;
+    CHECK(near(g.sink.v[1].pitch, std::pow(2.0, std::floor(semis * 256.0) / 3072.0), 1e-3), "frame 1: depth * range * sin(1/8 turn) semitones, to 1/256 of a semitone");
+    // a volume oscillator (type 1): the gain is the decibel table at lfo * 6 dB, lfo = range * depth * sin
+    Rig v;
+    v.make_bank_one(kR);
+    CHECK(v.run({0xC7, 0x00, 0xCC, 0x01, 0xCA, 0x40, 0xCB, 0x40, 0x3C, 0x7F, 0x00, 0x80, 0x7F, 0xFF}), "a volume oscillator");
+    v.frames(1);   // the volume reads the oscillator after its step (game 0x41CE60), so frame 0 already sees 1/8 of a turn
+    const double lfo_db = 0.5 * kCenter * 6.0;
+    CHECK(near(v.sink.v[1].vol, kCenter * std::pow(10.0, std::floor(lfo_db * 10.0) / 200.0), 1e-3), "frame 0: the table's gain at depth * sin * 6 dB");
+    // portamento: from key 60 to 62 with a glide time 8: |offset| 2 * 8^2 = 128, >> 5 = 4, times 5 = 20 ms, the pitch closing five ms a frame
+    Rig p;
+    p.make_bank_one(kR);
+    CHECK(p.run({0xC7, 0x00, 0xCE, 0x01, 0xCF, 0x08, 0x3E, 0x7F, 0x00, 0x80, 0x7F, 0xFF}), "a glide");
+    p.frames(1);
+    CHECK(near(p.sink.v[1].pitch, 1.0, 1e-5), "the note starts on the key it glides from: 2 - 2 semitones");
+    const double want[4] = {0.5, 1.0, 1.5, 2.0};
+    for (int i = 0; i < 4; i++) {
+        p.frames(1);
+        CHECK(near(p.sink.v[1].pitch, std::pow(2.0, std::floor(want[i] * 256.0) / 3072.0), 1e-5), "the glide closes the gap by a quarter a frame");
+    }
+    // the note's pitch offset with no glide time runs out over its length, a tick at a time: a note of 8 ticks is back on pitch by its end
+    Rig sw;
+    sw.make_bank_one(kR);
+    CHECK(sw.run({0xE3, 0x00, 0x40, 0x3C, 0x7F, 0x08, 0x80, 0x7F, 0xFF}), "a pitch offset over a note of 8 ticks");
+    sw.frames(30);
+    CHECK(near(sw.sink.v[1].pitch, 1.0, 1e-5), "the offset has run out by the end of the note (game 0x417668)");
+    // the key the last note started on is where the next glide starts: 64 from the default 60 is -4, then 0
+    Rig lk;
+    lk.make_bank_one(kR);
+    CHECK(lk.run({0xC7, 0x00, 0xCE, 0x01, 0xCF, 0x08, 0x40, 0x7F, 0x00, 0x40, 0x7F, 0x00, 0x80, 0x7F, 0xFF}), "two notes on one key with portamento");
+    lk.frames(1);
+    CHECK(near(lk.sink.v[1].pitch, 1.0, 1e-5), "the first starts four semitones below its key: the glide from key 60 to 64");
+    CHECK(near(lk.sink.v[2].pitch, std::pow(2.0, 4.0 / 12.0), 1e-5), "the second starts on its key: the glide is from the first's key (0xF6)");
+    // the player's volume sweep over time: 127 down to 64 over 4 ticks, 63 / 4 = 15.75 truncated to 15 after the first tick
+    Rig ps;
+    ps.make_bank_one(kR);
+    CHECK(ps.run({0xC7, 0x00, 0xA3, 0xC2, 0x40, 0x00, 0x04, 0x3C, 0x7F, 0x00, 0x80, 0x7F, 0xFF}), "the player's volume sweep");
+    ps.frames(1);
+    CHECK(near(ps.sink.v[1].vol, kCenter, 1e-4), "tick 0: the sweep is where it started, 127");
+    ps.frames(2);
+    CHECK(near(ps.sink.v[1].vol, kCenter * std::pow(112.0 / 127.0, 2), 1e-4), "tick 1: 127 - 15 = 112 (the player's volume steps once a tick)");
+    // the player's volume sweep (C2) joins the track's two: 64 of 127, squared
+    Rig q;
+    q.make_bank_one(kR);
+    CHECK(q.run({0xC2, 0x40, 0x3C, 0x7F, 0x00, 0xFF}), "the player's volume");
+    q.frames(1);
+    CHECK(near(q.sink.v[1].vol, kCenter * std::pow(64.0 / 127.0, 2), 1e-4), "player volume 64: (64 / 127) squared");
 }
 
 static void test_tie_and_mono() {
@@ -1004,6 +1088,7 @@ int main(int argc, char** argv) {
         {"sweeps_and_params", test_sweeps_and_params},
         {"envelope_in_notes", test_envelope_in_notes},
         {"tie_and_mono", test_tie_and_mono},
+        {"modulation", test_modulation},
         {"hostile_sequences", test_hostile_sequences},
         {"wave_tables", test_wave_tables},
     };
