@@ -7,7 +7,7 @@ the game. This project is not made by or affiliated with Nintendo.
 ## Status
 
 **Groundwork. It is not playable yet.** The matching decompilation this project grew from covers 19,028 of the game's
-26,009 functions (see `docs/UPSTREAM-README.md` for its numbers and method). The rest of the game's logic, the
+26,009 functions. The rest of the game's logic, the
 platform layer (graphics, sound, controllers) and the setup that finds your copy are still to be written.
 
 ## What I'm aiming for
@@ -32,15 +32,18 @@ extracts `code.bin`. It refuses an encrypted dump.
 ## For contributors
 
 The matching workflow (checking a source against the original's bytes with `tools/fn.py`) is described in
-`AGENTS.md` and `docs/LESSONS.md`, and needs your own `code.bin` and your own armcc 4.1 compiler (neither is
-included). Changes to the original's behavior are listed in `docs/fixes.md`; what I find along the way goes in
-`docs/discoveries.md`.
+`docs/LESSONS.md`, and needs your own `code.bin` and your own armcc 4.1 compiler (neither is included). Changes to
+the original's behavior are listed in `docs/fixes.md`; what I find along the way goes in `docs/discoveries.md`.
 
 ## Credits
 
-- **[albw-decomp-ai](https://github.com/7akeem0/albw-decomp-ai)** by 7akeem0 and its contributors: the matching
-  decompilation this repository is forked from. Its own acknowledgements and contributors list are in
-  `docs/UPSTREAM-README.md`.
+- **[albw-decomp-ai](https://github.com/7akeem0/albw-decomp-ai)** by 7akeem0 and its contributors, with matches
+  from the forks by matthis ([mmaupas](https://github.com/mmaupas/albw-decomp-ai)) and
+  [Zamanax](https://github.com/Zamanax/albw-decomp-ai): the matching decompilation this repository is forked from.
+  It drew on [rickfay/albw-decomp](https://github.com/rickfay/albw-decomp),
+  [ShiromiyaG/Solstice](https://github.com/ShiromiyaG/Solstice), [open-ead/sead](https://github.com/open-ead/sead),
+  [zeldaret/oot3d](https://github.com/zeldaret/oot3d), [3dsdecomp/asm-differ](https://github.com/3dsdecomp/asm-differ)
+  and [Ghidra](https://github.com/NationalSecurityAgency/ghidra).
 - **[albw-native](https://github.com/spacestate1/albw-native)** by spacestate1: a native port built on that decomp.
 - **[A Link Between Screens](https://github.com/gminustwo/albs)** by gminustwo: a one-screen presentation of the game.
 

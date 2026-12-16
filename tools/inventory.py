@@ -328,8 +328,8 @@ def write_md(path, rows, held):
         n, ok = held.get(k, [0, 0])
         out.append("| %s | %d | %d | %s |" % (k, n, ok, "%.0f%%" % (100 * ok / n) if n else "-"))
     out += ["", "## Tried and not used", "",
-            "- **Upstream's source paths**: the 113 folders under `src/` are named for the agents that wrote them (`work8/lead`, "
-            "`work7/gpt15`, ...), and the file names are addresses. They say nothing about a subsystem.",
+            "- **Upstream's source paths**: the 113 folders under `src/` are named for upstream's workspaces, not for parts of the game, "
+            "and the file names are addresses. They say nothing about a subsystem.",
             "- **Words in upstream's matched sources** (`Npc`, `Obj`, `En`, `Player`, `Link`, `Layout`, ...): their authors "
             "chose struct names while matching. Checked against the string, symbol and SDK labels on the same functions, "
             "`Obj` agreed on 1 of 53 and `Npc` on 1 of 22, so the words were dropped.",

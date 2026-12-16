@@ -9,7 +9,7 @@ The matched sources in `src/`, the tools in `tools/` and the headers in `shared/
 license. Their notice is kept in full in `LICENSE-UPSTREAM-MIT` and covers that code. MIT is compatible with
 the GPL, so the combined work is distributed under the GPL.
 
-The projects this work learned from, and the people who made it possible, are in `docs/UPSTREAM-README.md` (upstream's own acknowledgements) and the README's credits.
+The projects this work learned from, and the people who made it possible, are in the README's credits.
 
 ## albw-native (GPL-2.0-or-later)
 
