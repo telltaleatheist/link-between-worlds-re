@@ -47,7 +47,7 @@ target_link_libraries(albw_system PUBLIC albw_input albw_fs)
 # Runtime layouts and menu focus navigation (src/platform/assets/layout, src/platform/ui; docs/touch-screen.md). Not called by the game yet.
 add_library(albw_layout STATIC src/platform/assets/layout.cpp src/platform/assets/layout_anim.cpp)
 target_include_directories(albw_layout PUBLIC src/platform/assets)
-add_library(albw_ui STATIC src/platform/ui/focus_nav.cpp src/platform/ui/page_targets.cpp)
+add_library(albw_ui STATIC src/platform/ui/focus_nav.cpp src/platform/ui/page_targets.cpp src/platform/ui/layout_raster.cpp)
 target_include_directories(albw_ui PUBLIC src/platform/ui)
 target_link_libraries(albw_ui PUBLIC albw_layout)
 add_library(albw_settings STATIC src/platform/settings/settings.cpp)
@@ -130,6 +130,12 @@ target_link_libraries(region_tests PRIVATE albw_assets)
 add_executable(message_tests EXCLUDE_FROM_ALL tests/assets/message_tests.cpp)
 target_include_directories(message_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(message_tests PRIVATE albw_assets albw_fs)
+
+# The CPU layout renderer (src/platform/ui/layout_raster; docs/layout-raster.md): the touch screen's pages drawn into an image. Not called by the game yet.
+target_link_libraries(albw_ui PUBLIC albw_assets albw_texture albw_combiner)
+add_executable(layout_raster_tests EXCLUDE_FROM_ALL tests/ui/layout_raster_tests.cpp)
+target_include_directories(layout_raster_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(layout_raster_tests PRIVATE albw_ui)
 
 # Sound out of the speakers (src/platform/audio): the DSP's mixed frames through an SDL3 stream, the cadence in game time,
 # the buffer policy (docs/audio.md). Not called by the game yet.

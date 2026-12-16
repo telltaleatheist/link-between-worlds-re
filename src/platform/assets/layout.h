@@ -17,9 +17,11 @@
 // Rotation is not applied: no bounding box of the dump is rotated, and Placement says if one is.
 #pragma once
 #include <cstddef>
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace albw_assets {
@@ -62,6 +64,50 @@ struct PartProperty {
     float basic[13] = {0};       // its 13 floats; translate = [2..4], scale = [8..9], size = [10..11] (see above)
 };
 
+// The drawing data of the panes and materials (what layout_raster draws from). The layout is NintendoWare's: a material is a name, two
+// colors, a flags word and a run of records whose counts the flags give, in this order: texture maps (4 bytes: u16 texture, u8 wrap S
+// | minification filter << 2, u8 wrap T | magnification filter << 2; wrap 0 clamp, 1 repeat, 2 mirror), texture transforms (20 bytes:
+// translate x y, rotate, scale x y), coordinate generators (8 bytes: u8 type, u8 source), TEV stages (4 bytes: color mode, alpha mode,
+// 2 pad), an alpha compare (8: u8 function, 3 pad, f32 reference), a blend mode (4: u8 operation, source factor, destination factor,
+// logic operation), a blend mode for alpha (4), an indirect block (12), projection generators (20 each: translate x y, scale x y, u8
+// flags, 3 pad) and a font shadow block (8: black rgb, white rgb, 2 bytes). Flags: bits 0-1 maps, 2-3 transforms, 4-5 generators,
+// 6-8 TEV stages, 9 alpha compare, 10 blend mode, 11 "texture only" (no combiner of its own), 12 blend mode for alpha, 14 indirect, 15-16
+// projection generators, 17 font shadow. The sizes of all the materials in the dump add up exactly (docs/layout-raster.md).
+struct LayoutRgba { uint8_t r = 255, g = 255, b = 255, a = 255; };
+struct LayoutTexMap { uint16_t texture = 0; uint8_t wrap_s = 0, wrap_t = 0, min_filter = 0, mag_filter = 0; };
+struct LayoutTexSrt { float translate[2] = {0, 0}; float rotate = 0; float scale[2] = {1, 1}; };
+struct LayoutTexGen { uint8_t type = 0, source = 0; };
+struct LayoutProjGen { float translate[2] = {0, 0}; float scale[2] = {1, 1}; uint8_t flags = 0; };
+struct LayoutBlend { uint8_t op = 0, src = 0, dst = 0, logic = 0; };
+
+// A picture's, or a window content's, corners: colors and texture coordinate sets, each in the order top left, top right, bottom left,
+// bottom right.
+struct LayoutQuad {
+    LayoutRgba color[4];
+    std::vector<std::array<float, 8>> texcoords;     // per set: s, t of each corner
+};
+
+struct LayoutWindow {
+    int16_t inflate[4] = {0, 0, 0, 0};               // left, right, top, bottom (the content rectangle grows by these)
+    uint16_t frame_size[4] = {0, 0, 0, 0};           // left, right, top, bottom
+    uint8_t frame_count = 0, flags = 0;
+    LayoutQuad content;
+    int content_material = -1;
+    struct Frame { int material = -1; uint8_t flip = 0; };
+    std::vector<Frame> frames;
+};
+
+struct LayoutText {
+    uint16_t buffer_bytes = 0, font = 0;
+    uint8_t position = 0, line_align = 0, flags = 0;     // flags: bit 0 shadow
+    LayoutRgba top, bottom;
+    float font_size[2] = {0, 0}, char_space = 0, line_space = 0;
+    std::string label, text;                         // the box's own name for its message; its default text (UTF-8)
+    bool has_shadow = false;
+    float shadow_offset[2] = {0, 0}, shadow_scale[2] = {1, 1};
+    LayoutRgba shadow_top, shadow_bottom;
+};
+
 struct LayoutPane {
     std::string name;
     PaneKind kind = PaneKind::Pane;
@@ -75,12 +121,29 @@ struct LayoutPane {
     std::string part_layout;                   // a part: the layout it expands
     float magnify[2] = {1, 1};                 // a part's
     std::vector<PartProperty> properties;      // a part's
+    LayoutQuad quad;                           // a picture's
+    LayoutWindow window;                       // a window's
+    LayoutText text;                           // a text box's
 };
 
 struct LayoutMaterial {
     std::string name;
     uint32_t flags = 0;
     std::vector<std::string> textures;
+    bool detail = false;                    // the records below were read (the material's slot held all of them)
+    LayoutRgba black{0, 0, 0, 0}, white;
+    std::vector<LayoutTexMap> maps;
+    std::vector<LayoutTexSrt> srts;
+    std::vector<LayoutTexGen> gens;
+    std::vector<std::pair<uint8_t, uint8_t>> tev;    // color mode, alpha mode of each stage
+    bool has_alpha_compare = false;
+    uint8_t alpha_func = 0;
+    float alpha_ref = 0;
+    bool has_blend = false, has_blend_alpha = false, texture_only = false, has_indirect = false;
+    LayoutBlend blend, blend_alpha;
+    std::vector<LayoutProjGen> proj;
+    bool has_shadow = false;
+    uint8_t shadow[8] = {0};
 };
 
 struct LayoutGroup {

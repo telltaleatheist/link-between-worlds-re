@@ -100,6 +100,48 @@ LayoutStatus read_pane(Blk b, PaneKind kind, LayoutPane* p) {
     return LayoutStatus::Ok;
 }
 
+LayoutRgba rgba_at(const Blk& b, size_t o) {
+    LayoutRgba c;
+    c.r = b.p[o];
+    c.g = b.p[o + 1];
+    c.b = b.p[o + 2];
+    c.a = b.p[o + 3];
+    return c;
+}
+
+// A quad's four colors at `o` and `sets` texture coordinate sets after `set_at` (the caller has checked they fit).
+void read_quad(const Blk& b, size_t o, size_t set_at, unsigned sets, LayoutQuad* q) {
+    for (int i = 0; i < 4; i++) q->color[i] = rgba_at(b, o + 4 * (size_t)i);
+    for (unsigned k = 0; k < sets; k++) {
+        std::array<float, 8> t;
+        for (int i = 0; i < 8; i++) t[(size_t)i] = f32(b, set_at + 32 * (size_t)k + 4 * (size_t)i);
+        q->texcoords.push_back(t);
+    }
+}
+
+void utf8_put(std::string* s, uint32_t cp) {
+    if (cp < 0x80) { s->push_back((char)cp); }
+    else if (cp < 0x800) { s->push_back((char)(0xC0 | cp >> 6)); s->push_back((char)(0x80 | (cp & 0x3F))); }
+    else if (cp < 0x10000) { s->push_back((char)(0xE0 | cp >> 12)); s->push_back((char)(0x80 | (cp >> 6 & 0x3F))); s->push_back((char)(0x80 | (cp & 0x3F))); }
+    else { s->push_back((char)(0xF0 | cp >> 18)); s->push_back((char)(0x80 | (cp >> 12 & 0x3F))); s->push_back((char)(0x80 | (cp >> 6 & 0x3F))); s->push_back((char)(0x80 | (cp & 0x3F))); }
+}
+
+// UTF-16LE at `off`, at most `bytes` long, to UTF-8; stops at a NUL. A lone surrogate becomes U+FFFD.
+std::string utf16_text(const Blk& b, size_t off, size_t bytes) {
+    std::string out;
+    for (size_t i = 0; i + 2 <= bytes && off + i + 2 <= b.n; i += 2) {
+        uint32_t u = u16(b, off + i);
+        if (!u) break;
+        if (u >= 0xD800 && u < 0xDC00 && i + 4 <= bytes && off + i + 4 <= b.n) {
+            uint32_t lo = u16(b, off + i + 2);
+            if (lo >= 0xDC00 && lo < 0xE000) { u = 0x10000 + ((u - 0xD800) << 10) + (lo - 0xDC00); i += 2; }
+            else u = 0xFFFD;
+        } else if (u >= 0xD800 && u < 0xE000) u = 0xFFFD;
+        utf8_put(&out, u);
+    }
+    return out;
+}
+
 LayoutStatus check_material(const Layout& l, uint32_t m, LayoutPane* p) {
     if (!l.materials.empty() && m >= l.materials.size()) return LayoutStatus::BadMaterial;
     p->materials.push_back((int)m);
@@ -110,6 +152,11 @@ LayoutStatus pane_extra(const Layout& l, Blk b, LayoutPane* p) {
     switch (p->kind) {
         case PaneKind::Picture:
             if (!has(b, 0x54 + 16, 2)) return LayoutStatus::BadPane;
+            {
+                unsigned sets = has(b, 0x66, 1) ? b.p[0x66] : 0;
+                if (sets <= 4 && has(b, 0x68, 32 * (size_t)sets)) read_quad(b, 0x54, 0x68, sets, &p->quad);
+                else read_quad(b, 0x54, 0x68, 0, &p->quad);
+            }
             return check_material(l, u16(b, 0x54 + 16), p);
         case PaneKind::Text: {
             if (!has(b, 0x54, 8) || !has(b, 0x64, 4) || !has(b, 0x80, 4)) return LayoutStatus::BadPane;
@@ -121,6 +168,33 @@ LayoutStatus pane_extra(const Layout& l, Blk b, LayoutPane* p) {
             std::string id;
             if (idoff && !cstr(b, idoff, &id)) return LayoutStatus::BadString;
             if (stroff && (stroff >= b.n || (uint64_t)stroff + slen > b.n)) return LayoutStatus::BadString;
+            LayoutText& t = p->text;
+            t.buffer_bytes = u16(b, 0x54);
+            t.font = font;
+            t.position = b.p[0x5C];
+            t.line_align = b.p[0x5D];
+            t.flags = b.p[0x5E];
+            t.top = rgba_at(b, 0x68);
+            t.bottom = rgba_at(b, 0x6C);
+            t.font_size[0] = f32(b, 0x70);
+            t.font_size[1] = f32(b, 0x74);
+            t.char_space = f32(b, 0x78);
+            t.line_space = f32(b, 0x7C);
+            for (float f : {t.font_size[0], t.font_size[1], t.char_space, t.line_space})
+                if (!finite(f)) return LayoutStatus::BadPane;
+            t.label = id;
+            if (stroff) t.text = utf16_text(b, stroff, slen);
+            if (has(b, 0x84, 0x1C)) {
+                t.has_shadow = true;
+                t.shadow_offset[0] = f32(b, 0x84);
+                t.shadow_offset[1] = f32(b, 0x88);
+                t.shadow_scale[0] = f32(b, 0x8C);
+                t.shadow_scale[1] = f32(b, 0x90);
+                t.shadow_top = rgba_at(b, 0x94);
+                t.shadow_bottom = rgba_at(b, 0x98);
+                for (float f : {t.shadow_offset[0], t.shadow_offset[1], t.shadow_scale[0], t.shadow_scale[1]})
+                    if (!finite(f)) return LayoutStatus::BadPane;
+            }
             return LayoutStatus::Ok;
         }
         case PaneKind::Window: {
@@ -130,6 +204,19 @@ LayoutStatus pane_extra(const Layout& l, Blk b, LayoutPane* p) {
             if (!has(b, content, 18)) return LayoutStatus::BadPane;
             LayoutStatus s = check_material(l, u16(b, content + 16), p);
             if (s != LayoutStatus::Ok) return s;
+            LayoutWindow& w = p->window;
+            for (int i = 0; i < 4; i++) {
+                w.inflate[i] = (int16_t)u16(b, 0x54 + 2 * (size_t)i);
+                w.frame_size[i] = u16(b, 0x5C + 2 * (size_t)i);
+            }
+            w.frame_count = nframes;
+            w.flags = b.p[0x65];
+            w.content_material = (int)u16(b, content + 16);
+            {
+                unsigned sets = has(b, content + 18, 1) ? b.p[content + 18] : 0;
+                if (sets > 4 || !has(b, content + 20, 32 * (size_t)sets)) sets = 0;
+                if (has(b, content, 16)) read_quad(b, content, content + 20, sets, &w.content);
+            }
             if (nframes) {
                 if (!has(b, ftab, 4u * nframes)) return LayoutStatus::BadPane;
                 for (int i = 0; i < nframes; i++) {
@@ -137,6 +224,10 @@ LayoutStatus pane_extra(const Layout& l, Blk b, LayoutPane* p) {
                     if (!has(b, fo, 2)) return LayoutStatus::BadPane;
                     s = check_material(l, u16(b, fo), p);
                     if (s != LayoutStatus::Ok) return s;
+                    LayoutWindow::Frame fr;
+                    fr.material = (int)u16(b, fo);
+                    fr.flip = has(b, fo + 2, 1) ? b.p[fo + 2] : 0;
+                    w.frames.push_back(fr);
                 }
             }
             return LayoutStatus::Ok;
@@ -241,6 +332,64 @@ LayoutStatus layout_parse(const uint8_t* d, size_t n, Layout* out) {
                         uint32_t ti = u16(b, o + 40 + 4 * t);
                         if (ti >= l.textures.size()) return LayoutStatus::BadMaterial;
                         mt.textures.push_back(l.textures[ti]);
+                    }
+                    {
+                        // The whole material, when its slot holds every record its flags name.
+                        uint32_t f = mt.flags;
+                        size_t nsrt = (f >> 2) & 3, ngen = (f >> 4) & 3, ntev = (f >> 6) & 7, nproj = (f >> 15) & 3;
+                        size_t full = 40 + 4 * (size_t)maps + 20 * nsrt + 8 * ngen + 4 * ntev + ((f >> 9) & 1) * 8 + ((f >> 10) & 1) * 4 +
+                                      ((f >> 12) & 1) * 4 + ((f >> 14) & 1) * 12 + 20 * nproj + ((f >> 17) & 1) * 8;
+                        if (full <= e - o) {
+                            mt.detail = true;
+                            mt.black = rgba_at(b, o + 28);
+                            mt.white = rgba_at(b, o + 32);
+                            size_t q = o + 40;
+                            for (uint32_t t = 0; t < maps; t++, q += 4) {
+                                LayoutTexMap m;
+                                m.texture = u16(b, q);
+                                m.wrap_s = b.p[q + 2] & 3;
+                                m.min_filter = (uint8_t)(b.p[q + 2] >> 2);
+                                m.wrap_t = b.p[q + 3] & 3;
+                                m.mag_filter = (uint8_t)(b.p[q + 3] >> 2);
+                                mt.maps.push_back(m);
+                            }
+                            for (size_t t = 0; t < nsrt; t++, q += 20) {
+                                LayoutTexSrt r;
+                                r.translate[0] = f32(b, q);
+                                r.translate[1] = f32(b, q + 4);
+                                r.rotate = f32(b, q + 8);
+                                r.scale[0] = f32(b, q + 12);
+                                r.scale[1] = f32(b, q + 16);
+                                for (float v : {r.translate[0], r.translate[1], r.rotate, r.scale[0], r.scale[1]})
+                                    if (!finite(v)) return LayoutStatus::BadMaterial;
+                                mt.srts.push_back(r);
+                            }
+                            for (size_t t = 0; t < ngen; t++, q += 8) mt.gens.push_back({b.p[q], b.p[q + 1]});
+                            for (size_t t = 0; t < ntev; t++, q += 4) mt.tev.push_back({b.p[q], b.p[q + 1]});
+                            if ((f >> 9) & 1) {
+                                mt.has_alpha_compare = true;
+                                mt.alpha_func = b.p[q];
+                                mt.alpha_ref = f32(b, q + 4);
+                                if (!finite(mt.alpha_ref)) return LayoutStatus::BadMaterial;
+                                q += 8;
+                            }
+                            if ((f >> 10) & 1) { mt.has_blend = true; mt.blend = {b.p[q], b.p[q + 1], b.p[q + 2], b.p[q + 3]}; q += 4; }
+                            if ((f >> 12) & 1) { mt.has_blend_alpha = true; mt.blend_alpha = {b.p[q], b.p[q + 1], b.p[q + 2], b.p[q + 3]}; q += 4; }
+                            mt.texture_only = ((f >> 11) & 1) != 0;
+                            if ((f >> 14) & 1) { mt.has_indirect = true; q += 12; }
+                            for (size_t t = 0; t < nproj; t++, q += 20) {
+                                LayoutProjGen g;
+                                g.translate[0] = f32(b, q);
+                                g.translate[1] = f32(b, q + 4);
+                                g.scale[0] = f32(b, q + 8);
+                                g.scale[1] = f32(b, q + 12);
+                                g.flags = b.p[q + 16];
+                                for (float v : {g.translate[0], g.translate[1], g.scale[0], g.scale[1]})
+                                    if (!finite(v)) return LayoutStatus::BadMaterial;
+                                mt.proj.push_back(g);
+                            }
+                            if ((f >> 17) & 1) { mt.has_shadow = true; memcpy(mt.shadow, b.p + q, 8); q += 8; }
+                        }
                     }
                     l.materials.push_back(mt);
                 }
