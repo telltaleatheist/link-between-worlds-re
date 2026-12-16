@@ -14,6 +14,9 @@ ROOT = native.ROOT
 PROGRAMS = {
     'layout_tests': ['src/platform/assets/layout.h', 'src/platform/assets/layout.cpp', 'tests/assets/layout_tests.cpp'],
     'focus_nav_tests': ['src/platform/ui/focus_nav.h', 'src/platform/ui/focus_nav.cpp', 'tests/ui/focus_nav_tests.cpp'],
+    'layout_anim_tests': ['src/platform/assets/layout.h', 'src/platform/assets/layout.cpp', 'src/platform/assets/layout_anim.h',
+                          'src/platform/assets/layout_anim.cpp', 'src/platform/ui/focus_nav.h', 'src/platform/ui/focus_nav.cpp',
+                          'src/platform/ui/page_targets.h', 'src/platform/ui/page_targets.cpp', 'tests/assets/layout_anim_tests.cpp'],
 }
 _exe = {}
 
@@ -54,3 +57,5 @@ for _n in ['lr_tree', 'lr_rects', 'lr_rotation', 'lr_parts', 'lr_hostile']:
     _t('layoutrt_' + _n, 'layout_tests', _n)
 for _n in ['fn_grid', 'fn_row', 'fn_gap_hidden', 'fn_cone_score', 'fn_wrap']:
     _t('focusnav_' + _n, 'focus_nav_tests', _n)
+for _n in ['ar_curves', 'ar_frame', 'ar_parse', 'ar_apply', 'ar_open', 'ar_hostile']:
+    _t('animrt_' + _n, 'layout_anim_tests', _n)

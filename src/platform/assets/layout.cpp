@@ -88,6 +88,7 @@ LayoutStatus read_pane(Blk b, PaneKind kind, LayoutPane* p) {
     p->origin = b.p[9];
     p->alpha = b.p[10];
     p->visible = (flags & 1) != 0;
+    p->alpha_inherited = (flags & 2) != 0;
     p->name = fixed_name(b.p + 12, 24);
     for (int i = 0; i < 3; i++) p->translate[i] = f32(b, 44 + 4 * i);
     for (int i = 0; i < 3; i++) p->rotate[i] = f32(b, 56 + 4 * i);
@@ -295,6 +296,7 @@ struct Frame {            // where a pane's children are measured from
     double x, y;          // the pane's anchor point, in layout pixels from the layout's center, y up
     double sx, sy;        // the product of the scales above it (its own included)
     bool visible, rotated;
+    double alpha;         // the effective alpha, 0 to 1
 };
 
 struct PlaceCtx {
@@ -345,6 +347,7 @@ void place_pane(PlaceCtx& cx, const Layout& lay, int idx, const Frame& parent, c
     f.sx = parent.sx * sc[0];
     f.sy = parent.sy * sc[1];
     f.visible = parent.visible && p.visible;
+    f.alpha = (double)p.alpha / 255.0 * (p.alpha_inherited ? parent.alpha : 1.0);
     f.rotated = parent.rotated || any(p.rotate, 3);
     int ax = p.origin & 3, ay = (p.origin >> 2) & 3;
     if ((p.origin >> 4) != 0 && cx.rep) cx.rep->parent_anchor_used++;
@@ -357,6 +360,7 @@ void place_pane(PlaceCtx& cx, const Layout& lay, int idx, const Frame& parent, c
     pp.target = chain.empty() ? p.name : chain + "/" + p.name;
     pp.kind = p.kind;
     pp.visible = f.visible;
+    pp.alpha = (float)f.alpha;
     pp.rotated = f.rotated;
     pp.rect.x0 = (float)(half_w + x0);
     pp.rect.x1 = (float)(half_w + x0 + w);
@@ -385,6 +389,7 @@ void place_pane(PlaceCtx& cx, const Layout& lay, int idx, const Frame& parent, c
     rf.sx = f.sx * p.magnify[0] * root.scale[0];
     rf.sy = f.sy * p.magnify[1] * root.scale[1];
     rf.visible = f.visible && root.visible;
+    rf.alpha = f.alpha * (double)root.alpha / 255.0;
     rf.rotated = f.rotated || any(root.rotate, 3);
     place_children(cx, *sub, 0, rf, pp.path, pp.target, half_w, half_h, part_depth + 1, &p.properties);
 }
@@ -406,6 +411,7 @@ LayoutStatus place_layout(const Layout& top, const LayoutResolver& resolve, std:
     rf.sx = root.scale[0];
     rf.sy = root.scale[1];
     rf.visible = root.visible;
+    rf.alpha = (double)root.alpha / 255.0;
     rf.rotated = any(root.rotate, 3);
     double half_w = (double)top.width / 2, half_h = (double)top.height / 2;
     for (int c : root.children) {

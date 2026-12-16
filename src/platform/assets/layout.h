@@ -66,6 +66,7 @@ struct LayoutPane {
     std::string name;
     PaneKind kind = PaneKind::Pane;
     bool visible = true;
+    bool alpha_inherited = false;              // bit 1 of the flags: the pane's alpha is multiplied by its parent's
     uint8_t origin = 0, alpha = 255;
     float translate[3] = {0, 0, 0}, rotate[3] = {0, 0, 0}, scale[2] = {1, 1}, size[2] = {0, 0};
     int parent = -1;
@@ -118,6 +119,8 @@ struct PlacedPane {
     PaneKind kind = PaneKind::Pane;
     Rect rect;
     bool visible = true;     // the pane and every pane above it (a part's, too) is visible
+    float alpha = 1.0f;      // 0 to 1: its own alpha, times its parent's where it inherits it (flag bit 1)
+    bool shown() const { return visible && alpha > 0.0f; }
     bool rotated = false;    // it or an ancestor has a rotation (the rectangle is then not exact)
 };
 

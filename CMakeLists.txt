@@ -38,10 +38,11 @@ add_library(albw_system STATIC src/platform/system/play_coins.cpp src/platform/s
 target_include_directories(albw_system PUBLIC src/platform/system)
 target_link_libraries(albw_system PUBLIC albw_input albw_fs)
 # Runtime layouts and menu focus navigation (src/platform/assets/layout, src/platform/ui; docs/touch-screen.md). Not called by the game yet.
-add_library(albw_layout STATIC src/platform/assets/layout.cpp)
+add_library(albw_layout STATIC src/platform/assets/layout.cpp src/platform/assets/layout_anim.cpp)
 target_include_directories(albw_layout PUBLIC src/platform/assets)
-add_library(albw_ui STATIC src/platform/ui/focus_nav.cpp)
+add_library(albw_ui STATIC src/platform/ui/focus_nav.cpp src/platform/ui/page_targets.cpp)
 target_include_directories(albw_ui PUBLIC src/platform/ui)
+target_link_libraries(albw_ui PUBLIC albw_layout)
 add_library(albw_settings STATIC src/platform/settings/settings.cpp)
 target_include_directories(albw_settings PUBLIC src/platform/settings)
 target_link_libraries(albw_settings PUBLIC albw_input albw_clock albw_audio albw_fs albw_system)
