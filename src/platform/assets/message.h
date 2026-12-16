@@ -70,7 +70,7 @@ void utf8_append(std::string* s, uint32_t cp);
 // A message set's language from the folder it sits in ("US_English" -> "English"; a name with no underscore is itself).
 std::string language_of_folder(const std::string& folder);
 // A language name from a setting or the system: "english", "English", "en", "en_US.UTF-8", "fr-CA", "es", "Spanish" ... -> the
-// canonical name ("English", "French", "Spanish"); anything else comes back as given (a copy with other sets keeps working).
+// canonical name ("English", "French", "German", "Italian", "Spanish": the five of the European release; the US release has three); anything else comes back as given (a copy with other sets keeps working).
 std::string canonical_language(const std::string& name);
 // Picks the language to read: `setting` ([text] language; empty or "auto" means the system's), then `system`, then English,
 // then the first available. Empty when nothing is available.

@@ -216,7 +216,9 @@ static void test_message_language() {
     CHECK(canonical_language("fr.UTF-8") == "French" && canonical_language("es@euro") == "Spanish", "a locale's suffixes are dropped");
     CHECK(canonical_language("fr") == "French" && canonical_language("fr-CA") == "French" && canonical_language("French") == "French" && canonical_language("fran\xC3\xA7" "ais") == "French", "French names");
     CHECK(canonical_language("es") == "Spanish" && canonical_language("es_MX.UTF-8") == "Spanish" && canonical_language("espa\xC3\xB1" "ol") == "Spanish" && canonical_language(" Spanish ") == "Spanish", "Spanish names");
-    CHECK(canonical_language("de") == "de" && canonical_language("Klingon") == "Klingon" && canonical_language("") == "", "others come back as given");
+    CHECK(canonical_language("de") == "German" && canonical_language("de_DE.UTF-8") == "German" && canonical_language("Deutsch") == "German" && canonical_language("german") == "German", "German names");
+    CHECK(canonical_language("it") == "Italian" && canonical_language("it_IT@euro") == "Italian" && canonical_language("italiano") == "Italian" && canonical_language(" ITALIAN ") == "Italian", "Italian names");
+    CHECK(canonical_language("ja") == "ja" && canonical_language("Klingon") == "Klingon" && canonical_language("") == "", "others come back as given");
 
     std::vector<std::string> three = {"US_French", "US_English", "US_Spanish"};
     CHECK(choose_language(three, "French", "en_US") == "US_French", "the setting wins");
@@ -231,6 +233,14 @@ static void test_message_language() {
     CHECK(choose_language(noenglish, "", "ja") == "French", "no English either: the first by name (not the first listed, not the last)");
     CHECK(choose_language({}, "en", "en").empty(), "no sets: empty");
     CHECK(choose_language(three, "ENGLISH", "fr") == "US_English", "the setting's case does not matter");
+    // the European release: five folders, none named US
+    std::vector<std::string> eu = {"EU_Spanish", "EU_French", "EU_Italian", "EU_English", "EU_German"};
+    CHECK(choose_language(eu, "German", "en_US") == "EU_German" && choose_language(eu, "Italian", "en_US") == "EU_Italian", "the setting picks a European language");
+    CHECK(choose_language(eu, "", "de_DE.UTF-8") == "EU_German" && choose_language(eu, "auto", "it-IT") == "EU_Italian", "the system's German and Italian");
+    CHECK(choose_language(eu, "Deutsch", "fr") == "EU_German" && choose_language(eu, "italiano", "") == "EU_Italian", "by the language's own name");
+    CHECK(choose_language(eu, "", "ja_JP") == "EU_English" && choose_language(eu, "Klingon", "") == "EU_English", "a language neither has: English");
+    CHECK(language_of_folder("EU_German") == "German" && language_of_folder("EU_Italian") == "Italian", "folder names of the European release");
+    CHECK(choose_language(three, "German", "de_DE") == "US_English", "a US copy has no German: English, not a missing folder");
 }
 
 static void test_message_refused() {

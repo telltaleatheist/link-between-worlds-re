@@ -237,6 +237,8 @@ std::string canonical_language(const std::string& name) {
     std::string head = s.substr(0, s.find_first_of("_-"));
     if (head == "en" || head == "english") return "English";
     if (head == "fr" || head == "french" || head == "francais" || head == "fran\xC3\xA7" "ais") return "French";
+    if (head == "de" || head == "german" || head == "deutsch") return "German";
+    if (head == "it" || head == "italian" || head == "italiano") return "Italian";
     if (head == "es" || head == "spanish" || head == "espanol" || head == "espa\xC3\xB1" "ol") return "Spanish";
     return name;
 }

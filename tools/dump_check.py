@@ -24,6 +24,26 @@ REGIONS = {"E": "USA", "P": "Europe", "J": "Japan", "K": "Korea", "C": "China",
            "T": "Taiwan", "A": "Region free", "X": "Multi-region", "Y": "Multi-region",
            "W": "Multi-region", "D": "Germany", "F": "France", "S": "Spain",
            "I": "Italy", "H": "Netherlands", "R": "Russia", "U": "Australia"}
+# A Link Between Worlds' releases: product code -> region (last letter as REGIONS), and the title ids known for them. The US id is
+# our own dump's; the European one is the folder name another project's run of the European game wrote (docs/regions.md); the
+# Japanese id is not known here, so a Japanese copy is recognized by its product code alone.
+GAME_PRODUCTS = {"CTR-P-BZLE": "USA", "CTR-P-BZLP": "Europe", "CTR-P-BZLJ": "Japan"}
+GAME_TITLES = {0x00040000000EC300: "USA", 0x00040000000EC400: "Europe"}
+
+
+def identify_game(product, program_id):
+    """(region or None, notes): the game's release from the product code and the program id. Either one is enough; when both
+    name a release they must agree. A copy that is neither is not refused here (this tool reads any 3DS game)."""
+    by_product = GAME_PRODUCTS.get(product)
+    by_title = GAME_TITLES.get(program_id)
+    notes = []
+    if by_product and by_title and by_product != by_title:
+        notes.append("the product code says %s but the program id says %s" % (by_product, by_title))
+    if product.startswith("CTR-P-BZL") and not by_product:
+        notes.append("a Link Between Worlds product code of a release this tool does not know (%s)" % product)
+    return by_product or by_title, notes
+
+
 ENCRYPTED_MSG = (
     "This dump is encrypted. This tool never decrypts and holds no keys: decrypt the "
     "dump on your own 3DS with GodMode9 (Game image options > Build > Decrypt), "
@@ -301,6 +321,11 @@ def main():
     print()
     print("Title:   %s (%s)" % (info.get("title") or info.get("name", "?"), product))
     print("Region:  %s" % region)
+    release, notes = identify_game(product, info.get("program_id"))
+    if release:
+        print("Game:    A Link Between Worlds, %s release" % release)
+    for note in notes:
+        print("Note:    %s" % note)
     print("Version: %s" % info.get("version", "?"))
     for nm, addr, pages, size in info.get("layout", []):
         print("Segment: %-6s %s%d bytes%s" % (nm, "address 0x%X, " % addr if addr else "",

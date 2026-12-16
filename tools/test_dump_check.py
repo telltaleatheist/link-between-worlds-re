@@ -41,6 +41,35 @@ def run(img):
     return dict(results)
 
 
+class IdentifyGame(unittest.TestCase):
+    """Made-up product codes and program ids: which release of the game a copy is, whichever region."""
+
+    def test_us_by_product_and_by_title(self):
+        self.assertEqual(dump_check.identify_game("CTR-P-BZLE", 0x00040000000EC300), ("USA", []))
+        self.assertEqual(dump_check.identify_game("CTR-P-BZLE", 0)[0], "USA")
+        self.assertEqual(dump_check.identify_game("TEST", 0x00040000000EC300)[0], "USA")
+
+    def test_eu_by_product_and_by_title(self):
+        self.assertEqual(dump_check.identify_game("CTR-P-BZLP", 0x00040000000EC400), ("Europe", []))
+        self.assertEqual(dump_check.identify_game("CTR-P-BZLP", 0)[0], "Europe")
+        self.assertEqual(dump_check.identify_game("TEST", 0x00040000000EC400)[0], "Europe")
+
+    def test_japan_by_product_only(self):
+        self.assertEqual(dump_check.identify_game("CTR-P-BZLJ", 0x0004000000012345), ("Japan", []))
+
+    def test_disagreement_is_noted_not_refused(self):
+        region, notes = dump_check.identify_game("CTR-P-BZLP", 0x00040000000EC300)
+        self.assertEqual(region, "Europe")
+        self.assertEqual(len(notes), 1)
+        self.assertIn("program id", notes[0])
+
+    def test_unknown_release_of_the_game_and_other_games(self):
+        region, notes = dump_check.identify_game("CTR-P-BZLK", 0)
+        self.assertIsNone(region)
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(dump_check.identify_game("CTR-P-AABB", 0x0004000000ABCDEF), (None, []))
+
+
 class DumpCheck(unittest.TestCase):
     def test_clear_flag_but_plaintext_is_accepted(self):
         # Some tools leave the NoCrypto flag clear on a plaintext dump: the hash decides.
