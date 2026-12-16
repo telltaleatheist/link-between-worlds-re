@@ -56,6 +56,13 @@ add_executable(fs_tests EXCLUDE_FROM_ALL tests/fs/fs_tests.cpp)
 target_include_directories(fs_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(fs_tests PRIVATE albw_fs)
 
+# The game's textures decoded to RGBA8 (src/platform/gfx/texture; docs/texture.md). No GPU code, not called by the game yet.
+add_library(albw_texture STATIC src/platform/gfx/texture/texture.cpp)
+target_include_directories(albw_texture PUBLIC src/platform/gfx/texture)
+add_executable(texture_tests EXCLUDE_FROM_ALL tests/gfx/texture_tests.cpp)
+target_include_directories(texture_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(texture_tests PRIVATE albw_texture albw_fs)
+
 # Sound out of the speakers (src/platform/audio): the DSP's mixed frames through an SDL3 stream, the cadence in game time,
 # the buffer policy (docs/audio.md). Not called by the game yet.
 add_library(albw_audio STATIC src/platform/audio/audio_config.cpp src/platform/audio/frame_queue.cpp

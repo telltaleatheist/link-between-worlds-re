@@ -46,3 +46,8 @@ with a queue of wave buffers, a four-sample window for the resampler, nearest, l
 manager's priority rule, and the mix-level layout. The ADPCM rule is checked against the game's own decoder (USA 003DD64C).
 Azahar's DSP emulation (GPL-3.0-or-later) was read as a cross-check only; none of its code or tables is used. The code is
 written for this project.
+
+`src/platform/gfx/texture/` follows `native/render/texdecode.c` in [spacestate1/albw-native](https://github.com/spacestate1/albw-native)
+(GPL-2.0-or-later): the 8x8 Morton-tiled layout, the channel order of each PICA200 format, the bit-repeat widenings and the
+ETC1 and ETC1A4 block rules. The Khronos ETC1 text was read for the block layout, and Azahar's texture decoder
+(GPL-2.0-or-later) as a cross-check only; none of its code is used. The code is written for this project.
