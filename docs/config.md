@@ -87,6 +87,11 @@ reported and ignored, a bad value keeps the default.
 
 The per-user `mods/romfs` folder is always looked in first while `enabled` is true. `docs/mods.md` is the player's page.
 
+## [viewer] (src/apps/viewer)
+
+The viewer program only (`docs/viewer.md`): `dump` (the game dump's path), `code_bin` (the code.bin's path) and `scale` (0 sizes the picture to the window,
+1 to 8 fixes it). The game itself does not read this table.
+
 ## The string table: shared/strings.csv (src/platform/text)
 
 Every piece of text we write (menus, options, the HUD, setup, messages) lives in `shared/strings.csv`; code refers to

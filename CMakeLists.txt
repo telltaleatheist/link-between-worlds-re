@@ -44,6 +44,7 @@ target_link_libraries(clock_tests PRIVATE albw_clock)
 add_library(albw_system STATIC src/platform/system/play_coins.cpp src/platform/system/streetpass_box.cpp src/platform/system/shadow_links.cpp src/platform/system/save_progress.cpp src/game/streetpass/bounty_rule.cpp)
 target_include_directories(albw_system PUBLIC src/platform/system)
 target_link_libraries(albw_system PUBLIC albw_input albw_fs albw_text)
+set_target_properties(albw_system PROPERTIES CXX_STANDARD 17)   # save_progress.cpp uses std::clamp
 # Runtime layouts and menu focus navigation (src/platform/assets/layout, src/platform/ui; docs/touch-screen.md). Not called by the game yet.
 add_library(albw_layout STATIC src/platform/assets/layout.cpp src/platform/assets/layout_anim.cpp)
 target_include_directories(albw_layout PUBLIC src/platform/assets)
@@ -142,7 +143,7 @@ target_link_libraries(layout_raster_tests PRIVATE albw_ui)
 add_library(albw_audio STATIC src/platform/audio/audio_config.cpp src/platform/audio/frame_queue.cpp
             src/platform/audio/audio_output.cpp src/platform/audio/mixer/adpcm.cpp src/platform/audio/mixer/effects.cpp src/platform/audio/mixer/mixer.cpp
             src/platform/audio/ctr_wave.cpp src/platform/audio/csar.cpp src/platform/audio/sound_player.cpp
-            src/platform/audio/ctr_bank.cpp src/platform/audio/ctr_seq.cpp src/platform/audio/sequencer.cpp)
+            src/platform/audio/ctr_bank.cpp src/platform/audio/ctr_seq.cpp src/platform/audio/sequencer.cpp src/platform/audio/seq_math.cpp)
 target_include_directories(albw_audio PUBLIC src/platform/audio src/platform/audio/mixer)
 target_link_libraries(albw_audio PUBLIC albw_input SDL3::SDL3)
 add_executable(audio_tests EXCLUDE_FROM_ALL tests/audio/audio_tests.cpp)
@@ -151,6 +152,18 @@ target_link_libraries(audio_tests PRIVATE albw_audio albw_clock)
 add_executable(mixer_tests EXCLUDE_FROM_ALL tests/audio/mixer_tests.cpp)
 target_include_directories(mixer_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(mixer_tests PRIVATE albw_audio)
+
+# The viewer (src/apps/viewer): the touch screen's pages and the game's music from the player's own dump, in one SDL3 window, with a headless mode
+# for tests. Build it with: cmake --build build --target albw_viewer. docs/viewer.md.
+add_library(albw_viewer_core STATIC src/apps/viewer/viewer.cpp src/apps/viewer/viewer_app.cpp)
+target_include_directories(albw_viewer_core PUBLIC src/apps/viewer)
+target_link_libraries(albw_viewer_core PUBLIC albw_ui albw_assets albw_fs albw_audio albw_clock albw_input albw_settings albw_text SDL3::SDL3)
+target_compile_definitions(albw_viewer_core PRIVATE ALBW_STRINGS_CSV="${CMAKE_SOURCE_DIR}/shared/strings.csv")
+add_executable(albw_viewer EXCLUDE_FROM_ALL src/apps/viewer/main.cpp)
+target_link_libraries(albw_viewer PRIVATE albw_viewer_core)
+add_executable(viewer_tests EXCLUDE_FROM_ALL tests/viewer/viewer_tests.cpp tests/viewer/dump_maker.cpp tests/viewer/sound_maker.cpp)
+target_include_directories(viewer_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(viewer_tests PRIVATE albw_viewer_core)
 
 add_executable(albw_native src/app/main.cpp)
 target_link_libraries(albw_native PRIVATE SDL3::SDL3)

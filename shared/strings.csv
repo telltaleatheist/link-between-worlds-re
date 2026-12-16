@@ -100,3 +100,7 @@ shadow.name_097,"An invented handle for a Shadow Link who arrives in StreetPass 
 shadow.name_098,"An invented handle for a Shadow Link who arrives in StreetPass Meadow: never a real person's name, at most 10 characters, letters only. Translations may use any invented handle that fits.",Galewren
 shadow.name_099,"An invented handle for a Shadow Link who arrives in StreetPass Meadow: never a real person's name, at most 10 characters, letters only. Translations may use any invented handle that fits.",Rookglen
 shadow.name_100,"An invented handle for a Shadow Link who arrives in StreetPass Meadow: never a real person's name, at most 10 characters, letters only. Translations may use any invented handle that fits.",Rookwren
+viewer.button,"The viewer's corner text after A is pressed on a highlighted button. {name} is the button's name in the game's layout (a code name, not translated).",Button: {name}
+viewer.music,"The viewer's corner text while a sound plays. {name} is the sound's name in the game's sound archive (not translated).",Playing: {name}
+viewer.no_music,"The viewer's corner text when Y or X is pressed but no music can play (the sound tables from code.bin are missing, or the dump has no such sound).",No music: give the viewer code.bin
+viewer.cannot_play,"The viewer's corner text when a sound is refused. {name} is the sound's name (not translated).",Cannot play {name}

@@ -1,0 +1,69 @@
+"""The viewer program (src/apps/viewer, tests/viewer): the touch screen's pages, focus, music and the headless mode, on dumps made up in the test.
+
+Not a differential test: nothing here runs the original. The tests are in tests/viewer/viewer_tests.cpp, built into one program with every module the
+viewer uses and run with the dummy video and audio drivers: no window, no sound device. Each registered test names one function in that program; its
+`FAILED file:line: what` lines become the failing checks."""
+import os
+import subprocess
+import sys
+
+import native
+from check import test
+
+ROOT = native.ROOT
+_DIRS = ['src/apps/viewer', 'src/platform/assets', 'src/platform/audio', 'src/platform/audio/mixer', 'src/platform/clock', 'src/platform/fs',
+         'src/platform/gfx/combiner', 'src/platform/gfx/texture', 'src/platform/input', 'src/platform/settings', 'src/platform/system',
+         'src/platform/text', 'src/platform/ui', 'src/game/streetpass', 'tests/viewer']
+_SKIP = {'src/apps/viewer/main.cpp'}          # the program's own main
+_EXTRA = ['tests/fs/image_builder.h', 'tests/audio/sound_tests.cpp']
+
+
+def _files():
+    out = []
+    for d in _DIRS:
+        for p in sorted((ROOT / d).iterdir()):
+            rel = p.relative_to(ROOT).as_posix()
+            if p.suffix in ('.h', '.cpp') and rel not in _SKIP:
+                out.append(rel)
+    return out + _EXTRA
+
+
+MODULE = _files()
+# the library's sources: every .cpp of the modules (the other tests' files in the folders are not built; viewer_tests' own three are)
+_SOURCES = [s for s in MODULE if s.endswith('.cpp') and not s.startswith('tests/audio/') and not s.startswith('src/platform/gfx/texture/texture_')]
+_exe = []
+
+
+def exe():
+    if not _exe:
+        out = native.build_dir()
+        out.mkdir(parents=True, exist_ok=True)
+        path = out / ('viewer_tests.exe' if sys.platform == 'win32' else 'viewer_tests')
+        flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
+        incs = ['-I' + str(ROOT)] + ['-I' + str(ROOT / d) for d in _DIRS if d.startswith('src/')]
+        cmd = [native.compiler(), '-std=c++17', '-O1', '-Wall', '-ffp-contract=off'] + incs + [str(ROOT / s) for s in _SOURCES] + flags + ['-o', str(path)]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError('viewer_tests did not build:\n' + r.stderr[-2500:])
+        _exe.append(path)
+    return _exe[0]
+
+
+def _t(name):
+    @test('viewer_' + name, sources=MODULE)
+    def _run(c, name=name):
+        env = dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy', ALBW_NO_USER_FOLDERS='1')
+        env.pop('ALBW_WRITE_DIR', None)
+        r = subprocess.run([str(exe()), 'vw_' + name], capture_output=True, text=True, env=env, cwd=str(native.build_dir()), timeout=300)
+        done = [l for l in r.stdout.splitlines() if l.startswith('viewer_tests:')]
+        c.check(bool(done), 'the program did not finish (exit %s): %s' % (r.returncode, r.stderr[-200:]))
+        for l in r.stdout.splitlines():
+            if l.startswith('FAILED'):
+                c.check(False, l)
+        if done:
+            c.total += int(done[0].split()[3]) - 1
+    return _run
+
+
+for _n in ['pages', 'focus', 'refusals', 'music', 'headless', 'args']:
+    _t(_n)

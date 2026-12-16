@@ -1,0 +1,134 @@
+// The viewer: the touch screen's pages drawn from the player's own dump, paged with the pad, with the game's music through the mixer.
+// It ties the platform modules together (dump reader, layouts, focus navigation, the CPU layout renderer, the sound player, the
+// 1/60 clock and the audio output) and has no window of its own: viewer_app.cpp puts it in an SDL3 window, or runs it headless.
+// docs/viewer.md says how to build and run it.
+#pragma once
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "audio_output.h"
+#include "focus_nav.h"
+#include "game_files.h"
+#include "hid_pad.h"
+#include "layout_anim.h"
+#include "layout_raster.h"
+#include "mixer.h"
+#include "page_targets.h"
+#include "romfs.h"
+#include "sound_player.h"
+#include "string_table.h"
+
+namespace albw_viewer {
+
+constexpr int kScreenWidth = 320, kScreenHeight = 240;   // the touch screen
+
+struct Report {
+    std::vector<std::string> notes;   // what could not be loaded and why, in plain words (never fatal ones)
+};
+
+class Viewer {
+public:
+    Viewer();
+    ~Viewer();
+
+    // Opens the dump and reads every layout. `strings_csv` is the string table (empty: the overlay shows the keys), `code_bin` the
+    // player's code.bin for the sound tables (empty: no music). False with *why in plain words when the dump cannot be used.
+    bool open(const std::string& dump_path, const std::string& code_bin, const std::string& strings_csv, std::string* why);
+    // Tests only: sound tables to use instead of reading code.bin.
+    void use_sequence_tables(const albw_audio::SeqTables& t);
+
+    const std::vector<std::string>& notes() const { return notes_; }
+    size_t page_count() const { return pages_.size(); }
+    const std::string& page_name() const { return page_; }
+    int page_index() const { return page_index_; }
+    void set_page(int index);
+
+    // One 1/60 s logic step with the pad's state (pressed edges drive everything).
+    void step(const albw_input::PadState& pad);
+    uint64_t steps() const { return steps_; }
+
+    // The picture for this step: the page, the highlight, the overlay text. 320 x 240, RGBA.
+    const albw_ui::RasterImage& image();
+
+    // Focus.
+    int focus() const { return focus_; }
+    size_t target_count() const { return targets_.size(); }
+    std::string focus_name() const;
+    const std::string& shown_name() const { return shown_name_; }   // what A showed (empty: nothing)
+    bool animation_playing() const { return playing_; }
+    int animation_frame() const { return anim_frame_; }
+
+    // Music.
+    bool music_ready() const { return have_tables_ && player_ != nullptr; }
+    size_t stream_count() const { return streams_.size(); }
+    size_t sequence_count() const { return seqs_.size(); }
+    const std::string& music_name() const { return music_name_; }
+    const std::string& notice() const { return notice_; }
+    size_t voices_playing() const { return player_ ? player_->playing() + player_->sequences_playing() : 0; }
+    uint64_t audio_frames() const { return audio_frames_; }
+    int audio_peak() const { return audio_peak_; }
+    albw_audio::AudioOutput& audio() { return audio_; }
+    void apply_audio_config(const albw_audio::AudioConfig& c) { audio_.apply_config(c); }
+
+private:
+    struct LayoutEntry {
+        albw_assets::Layout layout;
+        std::string archive;      // the Lyt_*.arc it came from
+    };
+    bool read_all(const std::string& path, std::vector<uint8_t>* out);
+    void load_font();
+    void load_music(const std::string& code_bin);
+    void load_page();
+    void refresh_targets();
+    void render_base();
+    std::string tr(const std::string& key, const std::map<std::string, std::string>& args = {}) const;
+    void draw_text(albw_ui::RasterImage* img, const std::string& text, int x, int y);
+    void move_focus(int dir);
+    void play_music(bool stream);
+    static bool give_stream(void* user, const std::string& path, std::vector<uint8_t>* out);
+
+    albw_fs::RomFs romfs_;
+    std::unique_ptr<albw_fs::GameFiles> files_;
+    std::vector<std::string> notes_;
+    albw_text::StringTable strings_;
+
+    std::map<std::string, LayoutEntry> layouts_;
+    std::vector<std::string> pages_;
+    std::map<std::string, std::string> texture_archive_;      // "Gm_Foo.bflim" -> the archive that holds it
+    std::map<std::string, albw_ui::RasterTexture> textures_;
+    std::set<std::string> texture_missing_;
+    albw_ui::RasterFont font_;
+    bool have_font_ = false;
+
+    int page_index_ = -1;
+    std::string page_;
+    std::vector<albw_assets::Anim> anims_;                    // the page's open animations
+    int anim_frame_ = 0, anim_end_ = 0;
+    bool playing_ = false;
+    std::vector<albw_ui::PageTarget> targets_;
+    std::vector<albw_ui::NavLinks> links_;
+    int focus_ = -1;
+    std::string shown_name_;
+    bool base_dirty_ = true;
+    albw_ui::RasterImage base_, composed_;
+    albw_ui::RasterResources res_;
+    albw_assets::LayoutResolver resolver_;
+
+    // music
+    std::vector<uint8_t> csar_bytes_;
+    albw_audio::mixer::Mixer mixer_;
+    std::unique_ptr<albw_audio::SoundPlayer> player_;
+    albw_audio::AudioOutput audio_;
+    bool have_tables_ = false;
+    std::vector<std::string> streams_, seqs_;
+    int stream_next_ = 0, seq_next_ = 0;
+    std::string music_name_, notice_;
+    uint64_t audio_frames_ = 0, steps_ = 0;
+    int audio_peak_ = 0;
+};
+
+}  // namespace albw_viewer

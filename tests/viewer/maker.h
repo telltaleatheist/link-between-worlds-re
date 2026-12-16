@@ -1,0 +1,19 @@
+// Made-up dump pieces for the viewer's tests: no game bytes anywhere (docs/viewer.md). Built in two places because the helpers they use clash.
+#pragma once
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+typedef std::vector<uint8_t> Blob;
+
+// A dump image (a bare .cxi holding a made-up RomFS) with the given files, each by its full path ("Archive/Lyt_Test.arc"); false if it could not be written.
+bool write_dump(const std::string& path, const std::vector<std::pair<std::string, Blob>>& files);
+// A plain SARC archive of the given files.
+Blob make_sarc(const std::vector<std::pair<std::string, Blob>>& files);
+// A page layout 320 x 240 named `name`: three touch targets B_A_00 and B_B_00 side by side, B_C_00 apart from them.
+Blob make_page(const std::string& name);
+
+// A sound archive with a stream "SE_STREAM", a wave "SE_WAVE" and a sequence "SE_SEQ", and the stream's file (the constant left 8000, right -4000 stereo
+// loop of tests/audio/sound_tests.cpp).
+void make_sound(Blob* csar, Blob* stream);

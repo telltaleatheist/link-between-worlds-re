@@ -1,0 +1,307 @@
+#include "viewer_app.h"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <memory>
+
+#include "audio_config.h"
+#include "folders.h"
+#include "game_clock.h"
+#include "pad_input.h"
+#include "settings.h"
+#include "viewer.h"
+
+#ifndef ALBW_STRINGS_CSV
+#define ALBW_STRINGS_CSV ""
+#endif
+
+namespace albw_viewer {
+
+using namespace albw_input;
+
+Args parse_args(int argc, const char* const* argv) {
+    Args a;
+    for (int i = 1; i < argc; i++) {
+        const std::string s = argv[i];
+        auto value = [&](std::string* to) {
+            const size_t eq = s.find('=');
+            if (eq != std::string::npos) { *to = s.substr(eq + 1); return true; }
+            if (i + 1 < argc) { *to = argv[++i]; return true; }
+            a.error = "The option " + s + " needs a value.";
+            return false;
+        };
+        const std::string name = s.substr(0, s.find('='));
+        std::string v;
+        if (s == "--help" || s == "-h") a.help = true;
+        else if (s == "--headless") a.headless = true;
+        else if (name == "--dump") { if (value(&a.dump)) {} }
+        else if (name == "--code-bin") { if (value(&a.code_bin)) {} }
+        else if (name == "--write-dir") { if (value(&a.write_dir)) {} }
+        else if (name == "--strings") { if (value(&a.strings)) {} }
+        else if (name == "--script") { if (value(&a.script)) {} }
+        else if (name == "--dump-png") { if (value(&a.png_dir)) {} }
+        else if (name == "--frames") {
+            if (value(&v)) {
+                char* end = nullptr;
+                a.frames = strtol(v.c_str(), &end, 10);
+                if (v.empty() || *end || a.frames < 0) a.error = "--frames takes a whole number of steps.";
+            }
+        } else if (s.compare(0, 2, "--") != 0 && a.dump.empty()) a.dump = s;   // a bare path is the dump
+        else a.error = "Unknown option " + s + ". --help lists them.";
+        if (!a.error.empty()) break;
+    }
+    return a;
+}
+
+bool parse_script(const std::string& text, std::vector<ScriptEvent>* out, std::string* why) {
+    out->clear();
+    size_t pos = 0;
+    int line_no = 0;
+    while (pos <= text.size()) {
+        size_t end = text.find('\n', pos);
+        if (end == std::string::npos) end = text.size();
+        std::string line = text.substr(pos, end - pos);
+        pos = end + 1;
+        line_no++;
+        line = line.substr(0, line.find('#'));
+        char action[32];
+        long frame;
+        if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
+        if (sscanf(line.c_str(), "%ld %31s", &frame, action) != 2 || frame < 0) {
+            *why = "Script line " + std::to_string(line_no) + " is not \"<frame> <button>\".";
+            return false;
+        }
+        static const char* const ok[] = {"L", "R", "UP", "DOWN", "LEFT", "RIGHT", "A", "B", "X", "Y", "START", "SELECT", "shot"};
+        bool known = false;
+        for (const char* k : ok) known = known || strcmp(k, action) == 0;
+        if (!known) {
+            *why = "Script line " + std::to_string(line_no) + ": \"" + action + "\" is not a button.";
+            return false;
+        }
+        out->push_back({frame, action});
+    }
+    return true;
+}
+
+static uint32_t button_bit(const std::string& n) {
+    static const struct { const char* name; uint32_t bit; } t[] = {
+        {"L", kL}, {"R", kR}, {"UP", kDpadUp}, {"DOWN", kDpadDown}, {"LEFT", kDpadLeft}, {"RIGHT", kDpadRight},
+        {"A", kA}, {"B", kB}, {"X", kX}, {"Y", kY}, {"START", kStart}, {"SELECT", kSelect}};
+    for (const auto& e : t) if (n == e.name) return e.bit;
+    return 0;
+}
+
+static bool save_picture(const albw_ui::RasterImage& img, const std::string& path) {
+    SDL_Surface* s = SDL_CreateSurfaceFrom((int)img.width, (int)img.height, SDL_PIXELFORMAT_RGBA32, (void*)img.rgba.data(), (int)img.width * 4);
+    if (!s) return false;
+    const bool ok = SDL_SavePNG(s, path.c_str());
+    SDL_DestroySurface(s);
+    return ok;
+}
+
+// The settings: the file in the write folder (made with every default on first run), the viewer's own table, the audio table.
+struct Config {
+    std::string dump, code_bin;
+    int scale = 0;                    // 0: as large as the window allows
+    albw_audio::AudioConfig audio;
+    albw_clock::ClockConfig clock;
+    albw_input::InputConfig input = albw_input::default_config();
+    std::vector<std::string> problems;
+};
+
+static std::string viewer_section() {
+    return "# ---- The viewer program (docs/viewer.md).\n[viewer]\n"
+           "# The game dump to read: a decrypted .3ds image of your own cartridge. Empty: give it on the command line (--dump).\n"
+           "dump = \"\"\n"
+           "# The decrypted code.bin from the same dump; the sound tables come from it. Empty: no music.\n"
+           "code_bin = \"\"\n"
+           "# Window pixels per screen pixel: 0 sizes the picture to the window (a whole number of pixels), 1 to 8 fixes it.\n"
+           "scale = 0\n";
+}
+
+static Config load_config(const albw_fs::Folders& folders) {
+    Config c;
+    std::vector<albw_settings::Section> sections = albw_settings::builtin_sections();
+    sections.push_back({"viewer", {"viewer"}, viewer_section()});
+    albw_settings::write_default_settings(folders.settings_file, albw_settings::default_settings_text(sections));
+    TomlDoc doc;
+    if (!albw_settings::load_settings_file(folders.settings_file, &doc, &c.problems)) c.problems.push_back("The settings file could not be read; every default is used.");
+    for (const std::string& p : albw_settings::document_problems(doc, sections)) c.problems.push_back(p);
+    auto str = [&](const char* key) { auto it = doc.values.find(key); return it == doc.values.end() ? std::string() : it->second.str; };
+    c.dump = str("viewer.dump");
+    c.code_bin = str("viewer.code_bin");
+    auto sc = doc.values.find("viewer.scale");
+    if (sc != doc.values.end() && sc->second.type == TomlValue::kInt && sc->second.num >= 0 && sc->second.num <= 8) c.scale = (int)sc->second.num;
+    c.audio = albw_audio::audio_config_from_doc(doc, &c.problems);
+    c.clock = albw_clock::clock_config_from_doc(doc, &c.problems);
+    c.input = albw_input::input_config_from_doc(doc, &c.problems);
+    return c;
+}
+
+static bool open_folders(const Args& a, albw_fs::Folders* f, std::string* why) { return albw_fs::resolve_folders(a.write_dir, f, why, true); }
+
+static const char* kUsage =
+    "viewer [--dump <game.3ds>] [--code-bin <code.bin>] [--write-dir <folder>] [--strings <strings.csv>]\n"
+    "       [--headless --frames N [--script <file>] [--dump-png <folder>]]\n"
+    "The dump and code.bin may also be set in settings.toml under [viewer]. docs/viewer.md has the controls.\n";
+
+static bool open_viewer(Viewer* v, const Args& a, const Config& c, std::string* why) {
+    const std::string dump = !a.dump.empty() ? a.dump : c.dump;
+    if (dump.empty()) {
+        *why = "No game dump was given. Pass --dump <your .3ds file>, or set dump under [viewer] in the settings file.";
+        return false;
+    }
+    const std::string strings = !a.strings.empty() ? a.strings : std::string(ALBW_STRINGS_CSV);
+    return v->open(dump, !a.code_bin.empty() ? a.code_bin : c.code_bin, strings, why);
+}
+
+int run_headless(const Args& a, HeadlessResult* r, std::string* why) {
+    albw_fs::Folders folders;
+    if (!open_folders(a, &folders, why)) return 2;
+    const Config cfg = load_config(folders);
+    std::vector<ScriptEvent> script;
+    if (!a.script.empty()) {
+        size_t n = 0;
+        void* data = SDL_LoadFile(a.script.c_str(), &n);
+        if (!data) { *why = "The script file " + a.script + " could not be read."; return 2; }
+        const bool ok = parse_script(std::string((const char*)data, n), &script, why);
+        SDL_free(data);
+        if (!ok) return 2;
+    }
+    if (!a.png_dir.empty() && !SDL_CreateDirectory(a.png_dir.c_str())) { *why = "The picture folder could not be made."; return 2; }
+    Viewer v;
+    if (!open_viewer(&v, a, cfg, why)) return 3;
+    v.audio().open();            // with SDL_AUDIO_DRIVER=dummy this is a silent device; without a device the frames are only counted
+    v.apply_audio_config(cfg.audio);
+    albw_clock::GameClock clock(cfg.clock);
+    uint64_t now = 0;
+    clock.begin_frame(now);
+    uint32_t held_before = 0;
+    for (long f = 0; f < a.frames; f++) {
+        now += 16666667ull;       // one step's worth of display time, frame after frame
+        clock.begin_frame(now);
+        uint32_t down = 0;
+        bool shot = f == a.frames - 1;
+        for (const ScriptEvent& e : script)
+            if (e.frame == f) { if (e.action == "shot") shot = true; else down |= button_bit(e.action); }
+        PadState pad;
+        pad.held = down;
+        pad.pressed = down & ~held_before;
+        pad.released = held_before & ~down;
+        held_before = down;
+        while (clock.next_step()) v.step(pad);
+        if (shot && !a.png_dir.empty()) {
+            char name[64];
+            snprintf(name, sizeof name, "frame_%05ld.png", f);
+            if (save_picture(v.image(), a.png_dir + "/" + name)) r->pictures++;
+        }
+        r->frames++;
+    }
+    r->steps = clock.steps_run();
+    r->page = v.page_index();
+    r->pages = (int)v.page_count();
+    r->page_name = v.page_name();
+    r->focus = v.focus();
+    r->focus_name = v.focus_name();
+    r->shown_name = v.shown_name();
+    r->music = v.music_name();
+    r->audio_frames = v.audio_frames();
+    r->audio_peak = v.audio_peak();
+    r->notes = v.notes();
+    return 0;
+}
+
+static void say(const char* title, const std::string& text, bool window) {
+    fprintf(stderr, "%s\n", text.c_str());
+    if (window) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, text.c_str(), nullptr);
+}
+
+int run_viewer(int argc, const char* const* argv) {
+    Args a = parse_args(argc, argv);
+    if (a.help) { fputs(kUsage, stdout); return 0; }
+    if (!a.error.empty()) { fprintf(stderr, "%s\n%s", a.error.c_str(), kUsage); return 2; }
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD | SDL_INIT_EVENTS)) { fprintf(stderr, "SDL could not start: %s\n", SDL_GetError()); return 1; }
+    int code = 0;
+    std::string why;
+    if (a.headless) {
+        HeadlessResult r;
+        code = run_headless(a, &r, &why);
+        if (code) fprintf(stderr, "%s\n", why.c_str());
+        else {
+            for (const std::string& n : r.notes) printf("note: %s\n", n.c_str());
+            printf("frames=%ld steps=%llu page=%d/%d name=%s focus=%d target=%s shown=%s music=%s audio_frames=%llu audio_peak=%d pictures=%d\n", r.frames,
+                   r.steps, r.page + 1, r.pages, r.page_name.c_str(), r.focus, r.focus_name.c_str(), r.shown_name.c_str(), r.music.c_str(), r.audio_frames,
+                   r.audio_peak, r.pictures);
+        }
+        SDL_Quit();
+        return code;
+    }
+
+    albw_fs::Folders folders;
+    if (!open_folders(a, &folders, &why)) { say("Viewer", why, true); SDL_Quit(); return 2; }
+    const Config cfg = load_config(folders);
+    for (const std::string& p : cfg.problems) fprintf(stderr, "settings: %s\n", p.c_str());
+    Viewer v;
+    if (!open_viewer(&v, a, cfg, &why)) { say("Viewer", why + "\n\n" + kUsage, true); SDL_Quit(); return 3; }
+    for (const std::string& n : v.notes()) fprintf(stderr, "%s\n", n.c_str());
+    v.audio().open();
+    v.apply_audio_config(cfg.audio);
+
+    const int start_scale = cfg.scale > 0 ? cfg.scale : 2;
+    SDL_Window* window = SDL_CreateWindow("Viewer", kScreenWidth * start_scale, kScreenHeight * start_scale, SDL_WINDOW_RESIZABLE);
+    SDL_Renderer* ren = window ? SDL_CreateRenderer(window, nullptr) : nullptr;
+    SDL_Texture* tex = ren ? SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, kScreenWidth, kScreenHeight) : nullptr;
+    if (!tex) {
+        say("Viewer", std::string("The window could not be made: ") + SDL_GetError(), true);
+        if (ren) SDL_DestroyRenderer(ren);
+        if (window) SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+    SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
+    SDL_SetRenderVSync(ren, 1);
+
+    albw_input::PadInput pads(cfg.input);
+    pads.scan_connected();
+    albw_clock::GameClock clock(cfg.clock);
+    int shown_page = -2;
+    bool quit = false;
+    while (!quit) {
+        SDL_Event e;
+        while (SDL_PollEvent(&e)) {
+            if (e.type == SDL_EVENT_QUIT || (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_ESCAPE)) quit = true;
+            pads.handle_event(e);
+        }
+        clock.begin_frame(SDL_GetTicksNS());
+        while (clock.next_step()) {
+            int nk = 0;
+            const bool* keys = SDL_GetKeyboardState(&nk);
+            v.step(pads.update(keys, nk));
+        }
+        if (v.page_index() != shown_page) {
+            shown_page = v.page_index();
+            const std::string title = "Viewer: " + std::to_string(shown_page + 1) + "/" + std::to_string(v.page_count()) + " " + v.page_name();
+            SDL_SetWindowTitle(window, title.c_str());
+        }
+        const albw_ui::RasterImage& img = v.image();
+        SDL_UpdateTexture(tex, nullptr, img.rgba.data(), kScreenWidth * 4);
+        int w = 0, h = 0;
+        SDL_GetCurrentRenderOutputSize(ren, &w, &h);
+        int scale = cfg.scale > 0 ? cfg.scale : std::max(1, std::min(w / kScreenWidth, h / kScreenHeight));
+        SDL_FRect dst = {(float)((w - kScreenWidth * scale) / 2), (float)((h - kScreenHeight * scale) / 2), (float)(kScreenWidth * scale), (float)(kScreenHeight * scale)};
+        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+        SDL_RenderClear(ren);
+        SDL_RenderTexture(ren, tex, nullptr, &dst);
+        SDL_RenderPresent(ren);
+    }
+    SDL_DestroyTexture(tex);
+    SDL_DestroyRenderer(ren);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 0;
+}
+
+}  // namespace albw_viewer

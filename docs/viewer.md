@@ -1,0 +1,84 @@
+# The viewer
+
+The first program you can run: the touch screen's pages drawn from your own game dump, paged and highlighted with a controller or the
+keyboard, and the game's music through the mixer. It joins the platform modules (dump reader, settings, input, clock, focus navigation, the CPU
+layout renderer, the sound player) in one window. It is a check that they work together, not the game: no game code runs in it.
+Code: `src/apps/viewer`. Tests: `tests/viewer` (ledger names `viewer_*`).
+
+## Build
+
+The program needs SDL3 (Homebrew on macOS: `brew install sdl3`), CMake and Ninja.
+
+```
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=/opt/homebrew
+ninja -C build albw_viewer
+```
+
+The program is `build/albw_viewer`. (`-DCMAKE_PREFIX_PATH` is for macOS with Homebrew; elsewhere SDL3 is found as usual.)
+
+## Run
+
+You bring your own game: a decrypted `.3ds` image of your own cartridge, and the `code.bin` from the same dump (the music's sound tables are read
+from it; without it the pages work and the music is off, with a plain message).
+
+```
+build/albw_viewer --dump /path/to/your-game.3ds --code-bin /path/to/code.bin
+```
+
+Or write them once in the settings file, under `[viewer]` (`dump = "..."`, `code_bin = "..."`); `--dump` and `--code-bin` win when given. The
+settings file is `settings.toml` in the program's folder under your user folder (`--write-dir <folder>` puts it, and everything else the program
+writes, somewhere else). It is made with every default the first time, and never overwritten. The program writes nothing else: no save, no copy of
+any game file.
+
+If the dump is missing, damaged or not this game's, a plain message says so (on the terminal, and in a message box when a window would have
+opened) and the program ends. A layout or sound that cannot be read is skipped with a note on the terminal; the rest still works.
+
+## Controls
+
+| | Controller | Keyboard (the default bindings, `[keyboard]` in the settings) |
+|---|---|---|
+| Next / previous page (of the 44 bottom pages, wrapping) | R / L | the keys bound to R and L |
+| Move the highlight between a page's buttons | D-pad | the keys bound to the D-pad |
+| Show the highlighted button's name in the corner | A | the key bound to A |
+| Play the page's open animation again | Start | the key bound to Start |
+| Next streamed music track | Y | the key bound to Y |
+| Next of the first 16 sequence sounds | X | the key bound to X |
+| Quit | | Esc, or close the window |
+
+`docs/input.md` has the bindings. The window title says which page it is (`n/44`, and its name). A page with no buttons shows no highlight.
+
+- **Pages:** a page is a layout 320 pixels wide that no other layout uses as a part (`docs/touch-screen.md`). A headless run over a real dump finds
+  44 of them. Parts are expanded, the page's own open animation (by the name rule in `page_targets.h`) plays when the page opens and again on Start,
+  and the buttons are the page's bounding boxes, joined by `focus_nav`. Each page is drawn at 1:1 and shown at the largest whole-number scale the
+  window allows, centered (`scale` under `[viewer]` fixes it).
+- **Text:** a text box shows its own default text, if the layout has one; the game's messages are not read here. The font is the larger of the two
+  in `/US/RegionBoot.szs`; which of them is the game's message font is not settled (`docs/fonts.md`).
+- **Music:** Y cycles through the streams in `/World/Sound/Jack.bcsar`, X through its first 16 sequence sounds; each press stops what was playing.
+  Loops repeat without a seam. The volume is `volume` under `[audio]` in the settings (0 to 100), and `mute` there silences it.
+- **The clock:** the program runs on the game's clock (`docs/clock.md`): fixed 1/60 s steps owed from the display clock, with a 0.25 s stall cap. The
+  pad is read once per step, animation advances one frame per step, and the audio is mixed at the cadence the game's sound library counts in game time
+  (about 3.4 frames of 160 samples per step).
+- **Strings:** the corner text (`viewer.button`, `viewer.music`, ...) is in `shared/strings.csv`. The build remembers where the source folder's copy is;
+  `--strings <file>` points elsewhere. With no table the overlay shows the keys.
+
+## Headless (for tests)
+
+```
+SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy build/albw_viewer --headless --frames 120 --script keys.txt --dump-png out/ --write-dir scratch/ --dump game.3ds
+```
+
+No window and no sound device. It runs `--frames` steps on the clock with scripted presses, writes a picture of each `shot` frame and of the last frame
+to the `--dump-png` folder (`frame_NNNNN.png`), and prints one line: frames, steps, page, focus, the shown name, the music, the audio frames made and
+the loudest sample. The script is one press a line, `<frame> <button>`, the button being `L R UP DOWN LEFT RIGHT A B X Y START SELECT`, or `shot`;
+`#` starts a comment. An agent never runs the windowed program: only this mode, with the dummy drivers.
+
+## Tests
+
+`tests/viewer/viewer_tests.cpp`, through the ledger as `viewer_pages`, `_focus`, `_refusals`, `_music`, `_headless` and `_args`. Every dump is made up
+in the test (`tests/viewer/maker.h`: a made-up RomFS with one page archive of one layout, and a sound archive with one stream, one wave and one
+sequence, built by the sound tests' own builders), so no game byte is in the repo. They check the page order and wrapping, the highlight and the
+d-pad, the name overlay, the refusals (missing, damaged and wrong dumps, a damaged layout skipped), the music (refused without sound tables, a
+stream heard, the audio cadence), and the headless run end to end (frame and step counts, scripted input, pictures written).
+
+Not checked by the tests: a real window, a real audio device, a real controller; the pages with a real dump beyond the headless run's page count
+and a look at some of its pictures; the music on a real dump beyond a headless run hearing a nonzero signal.
