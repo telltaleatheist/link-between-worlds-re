@@ -130,6 +130,29 @@ void Mixer::mono_filter_for_cutoff(uint32_t hz, int32_t* b0, int32_t* a1) {
     *a1 = (int32_t)std::lrint(a * 32768.0);
     *b0 = 32768 - *a1;
 }
+void Mixer::set_aux_return(int bus, float v) { if (bus >= 0 && bus < kAuxBuses) aux_[bus].ret = finite_or_0(v); }
+float Mixer::aux_return(int bus) const { return bus >= 0 && bus < kAuxBuses ? aux_[bus].ret : 0.0f; }
+bool Mixer::set_aux_delay(int bus, const DelayParams& p) {
+    if (bus < 0 || bus >= kAuxBuses) return false;
+    std::unique_ptr<Effect> e = make_delay(p);
+    if (!e) return false;
+    aux_[bus].fx = std::move(e);
+    return true;
+}
+bool Mixer::set_aux_reverb(int bus, const ReverbParams& p) {
+    if (bus < 0 || bus >= kAuxBuses) return false;
+    std::unique_ptr<Effect> e = make_reverb(p);
+    if (!e) return false;
+    aux_[bus].fx = std::move(e);
+    return true;
+}
+void Mixer::clear_aux_effect(int bus) { if (bus >= 0 && bus < kAuxBuses) aux_[bus].fx.reset(); }
+void Mixer::set_aux_callback(int bus, AuxFn fn, void* user) {
+    if (bus < 0 || bus >= kAuxBuses) return;
+    aux_[bus].fn = fn, aux_[bus].user = user;
+}
+bool Mixer::aux_active(int bus) const { return bus >= 0 && bus < kAuxBuses && (aux_[bus].fx || aux_[bus].fn); }
+
 void Mixer::set_master_volume(float v) { master_ = (v >= 0.0f && std::isfinite(v)) ? v : 0.0f; }
 
 // ---- queue
@@ -239,7 +262,7 @@ void Mixer::advance(int voice, Voice& v) {
     if (v.w[1].real && v.w[1].first) report(voice, v.w[1].id, BufferStatus::Play);
 }
 
-void Mixer::mix_voice(int voice, Voice& v, float* ml, float* mr) {
+void Mixer::mix_voice(int voice, Voice& v, float* ml, float* mr, float (*aux)[4][kFrameSamples]) {
     if (!v.allocated || v.state != State::Play) return;
     if (!v.primed) {
         if (v.count == 0) return;
@@ -256,6 +279,9 @@ void Mixer::mix_voice(int voice, Voice& v, float* ml, float* mr) {
     const float vol = v.volume;
     const float gl = finite_or_0(vol * (v.mix[0] + v.mix[2]));   // rear folds into the stereo output (docs/audio.md)
     const float gr = finite_or_0(vol * (v.mix[1] + v.mix[3]));
+    float ag[kAuxBuses][4];
+    for (int b = 0; b < kAuxBuses; b++)
+        for (int c = 0; c < 4; c++) ag[b][c] = aux_active(b) ? finite_or_0(vol * v.mix[4 + 4 * b + c]) : 0.0f;
     for (int i = 0; i < (int)kFrameSamples; i++) {
         const float h0 = v.w[0].v, h1 = v.w[1].v, h2 = v.w[2].v, h3 = v.w[3].v;
         const float f = (float)v.frac;
@@ -288,12 +314,33 @@ void Mixer::mix_voice(int voice, Voice& v, float* ml, float* mr) {
         }
         ml[i] += s * gl;
         mr[i] += s * gr;
+        for (int b = 0; b < kAuxBuses; b++)
+            if (ag[b][0] != 0.0f || ag[b][1] != 0.0f || ag[b][2] != 0.0f || ag[b][3] != 0.0f)
+                for (int c = 0; c < 4; c++) aux[b][c][i] += s * ag[b][c];
     }
 }
 
 void Mixer::mix_frame(int16_t* out) {
     float ml[kFrameSamples] = {}, mr[kFrameSamples] = {};
-    for (int i = 0; i < kVoices; i++) mix_voice(i, v_[i], ml, mr);
+    float aux[kAuxBuses][4][kFrameSamples] = {};
+    for (int i = 0; i < kVoices; i++) mix_voice(i, v_[i], ml, mr, aux);
+    for (int b = 0; b < kAuxBuses; b++) {
+        if (!aux_active(b)) continue;
+        int32_t buf[4][kFrameSamples];
+        int32_t* ch[4] = {buf[0], buf[1], buf[2], buf[3]};
+        for (int c = 0; c < 4; c++)
+            for (uint32_t i = 0; i < kFrameSamples; i++) {
+                float x = aux[b][c][i];
+                buf[c][i] = !(x == x) ? 0 : x > 2.0e9f ? 2000000000 : x < -2.0e9f ? -2000000000 : (int32_t)std::lrint(x);
+            }
+        if (aux_[b].fx) aux_[b].fx->process(ch, (int)kFrameSamples);
+        if (aux_[b].fn) aux_[b].fn(aux_[b].user, b, ch, (int)kFrameSamples);
+        const float r = aux_[b].ret;
+        for (uint32_t i = 0; i < kFrameSamples; i++) {
+            ml[i] += (float)((int64_t)buf[0][i] + buf[2][i]) * r;
+            mr[i] += (float)((int64_t)buf[1][i] + buf[3][i]) * r;
+        }
+    }
     auto clip = [&](float x) -> int16_t {
         double y = (double)x * (double)master_;
         if (!(y == y)) return 0;

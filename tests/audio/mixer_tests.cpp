@@ -7,6 +7,7 @@
 
 #include "../../src/platform/audio/audio_output.h"
 #include "../../src/platform/audio/mixer/adpcm.h"
+#include "../../src/platform/audio/mixer/effects.h"
 #include "../../src/platform/audio/mixer/mixer.h"
 
 using namespace albw_audio;
@@ -447,6 +448,202 @@ static void test_mixer_feeds_the_output() {
     CHECK(r.m.frame_count() == 1, "one call, one frame");
 }
 
+
+// ---- effects and aux buses. Expected values by hand from the DSP's integer rules (docs/audio.md, "Effects").
+
+static std::vector<int> impulse(Effect* e, int ch, int value, int n) {
+    std::vector<int32_t> b[4];
+    int32_t* p[4];
+    for (int c = 0; c < 4; c++) { b[c].assign(n, 0); p[c] = b[c].data(); }
+    b[ch][0] = value;
+    std::vector<int> out;
+    for (int off = 0; off < n; off += 160) {
+        int32_t* q[4] = {p[0] + off, p[1] + off, p[2] + off, p[3] + off};
+        e->process(q, 160);
+    }
+    for (int i = 0; i < n; i++) out.push_back(b[ch][i]);
+    return out;
+}
+
+static void test_effect_parameters() {
+    // ((ms * 1000) * 0xD6853CC1 >> 32) >> 12, at least 1: 1000 * 0.83865 / 4096 and so on, floored
+    CHECK(delay_frames(5) == 1 && delay_frames(15) == 3 && delay_frames(160) == 32 && delay_frames(260) == 53 &&
+              delay_frames(1200) == 245, "milliseconds to DSP frames: 5 -> 1, 15 -> 3, 160 -> 32, 260 -> 53, 1200 -> 245");
+    CHECK(delay_frames(0) == 1, "never fewer than one frame");
+    // 5,000,000 ms * 1000 wraps in 32 bits to 705,032,704, which gives 144,237 frames (the unwrapped product would give 1,023,8xx)
+    CHECK(delay_frames(5000000) == 144237, "the product ms * 1000 wraps in 32 bits, as the original's mul does");
+    // 10^(-3 * 3040 / 39273.6) * 128 = 74.99, 10^(-3 * 3680 / 39273.6) * 128 = 67.005, truncated
+    CHECK(comb_coefficient(1200, 19) == 74 && comb_coefficient(1200, 23) == 67, "the comb feedback for 1200 ms: 74 and 67");
+    DelayParams d;
+    d.feedback = 1.5f;
+    CHECK(!valid(d) && !make_delay(d), "a feedback above 1 is refused");
+    d.feedback = NAN;
+    CHECK(!valid(d), "a NaN feedback is refused");
+    ReverbParams r;
+    r.early_gain = -0.1f;
+    CHECK(!valid(r) && !make_reverb(r), "a negative gain is refused");
+    Rig rig;
+    CHECK(!rig.m.set_aux_delay(0, d) && !rig.m.aux_active(0), "a refused effect leaves the bus off");
+    CHECK(!rig.m.set_aux_delay(2, DelayParams()) && !rig.m.set_aux_reverb(-1, ReverbParams()), "a bus other than 0 and 1 is refused");
+}
+
+static void test_delay_impulse() {
+    {   // 5 ms = 1 frame; feedback 0.5 -> g 64, damping 0 -> a 128, b 0. x = 1000.
+        // w = round7(v*128): 1000; d comes back at 160: v = 0 - round7(1000*64) = -500, w = -500; then v = 250, w = 250.
+        DelayParams p;
+        p.delay_ms = 5, p.feedback = 0.5f, p.damping = 0.0f;
+        std::unique_ptr<Effect> e = make_delay(p);
+        std::vector<int> o = impulse(e.get(), 0, 1000, 640);
+        CHECK(o[0] == 0 && o[159] == 0, "the delay's output is the wet signal only: nothing before the delay");
+        CHECK(o[160] == 1000 && o[320] == -500 && o[480] == 250, "echoes 1000, -500, 250: the feedback is subtracted");
+        CHECK(o[161] == 0 && o[321] == 0, "and nothing between");
+    }
+    {   // damping 0.5: a = 64, b = 64, g = 0: w = 500, 250, 125, 63, 32 for an impulse of 1000
+        DelayParams p;
+        p.delay_ms = 5, p.feedback = 0.0f, p.damping = 0.5f;
+        std::unique_ptr<Effect> e = make_delay(p);
+        std::vector<int> o = impulse(e.get(), 0, 1000, 320);
+        CHECK(o[160] == 500 && o[161] == 250 && o[162] == 125 && o[163] == 63 && o[164] == 32, "damping smooths the echo: 500, 250, 125, 63, 32");
+    }
+    {   // damping 1.0 is capped at 0.95: a = trunc(0.05 * 128) = 6, b = trunc(0.95 * 128) = 121; w = (6000 + 64) >> 7 = 47,
+        // then (47 * 121 + 64) >> 7 = (5687 + 64) >> 7 = 44, then (44 * 121 + 64) >> 7 = (5324 + 64) >> 7 = 42
+        DelayParams p;
+        p.delay_ms = 5, p.feedback = 0.0f, p.damping = 1.0f;
+        std::unique_ptr<Effect> e = make_delay(p);
+        std::vector<int> o = impulse(e.get(), 0, 1000, 320);
+        CHECK(o[160] == 47 && o[161] == 44 && o[162] == 42, "damping is capped at 0.95: 47, 44, 42");
+    }
+    {   // two channels unless surround; the rear is silent
+        DelayParams p;
+        p.delay_ms = 5;
+        std::unique_ptr<Effect> e = make_delay(p);
+        std::vector<int> o = impulse(e.get(), 2, 1000, 320);
+        CHECK(o[160] == 0, "without surround the rear channels are not delayed");
+        p.surround = true;
+        e = make_delay(p);
+        o = impulse(e.get(), 2, 1000, 320);
+        CHECK(o[160] != 0, "with surround they are");
+    }
+}
+
+static void test_reverb_impulse() {
+    // The game's reverb (USA 0025B1B4): early 5 ms, fused 1200 ms, pre-delay 15 ms, coloration 0.5, damping 0.75, default
+    // filter sizes, early gain 0.8, fused gain 0.9. In DSP integers: early 1 frame, pre-delay 3 frames, combs 19 and 23 frames,
+    // all-pass 13 frames, k = 64, a = 32, b = 96, early_g = 102, fused_g = 115. x = 12800.
+    ReverbParams p;
+    p.early_ms = 5, p.fused_ms = 1200, p.predelay_ms = 15;
+    p.coloration = 0.5f, p.damping = 0.75f, p.early_gain = 0.8f, p.fused_gain = 0.9f;
+    {
+        std::unique_ptr<Effect> e = make_reverb(p);
+        std::vector<int> o = impulse(e.get(), 0, 12800, 6400);
+        CHECK(o[0] == 0 && o[159] == 0, "nothing before the early reflection");
+        // out = round7(0 * 115 + 12800 * 102) = (1305600 + 64) >> 7 = 10200
+        CHECK(o[160] == 10200, "the early reflection after one frame: 12800 * 102 / 128 = 10200");
+        bool quiet = true;
+        for (int i = 161; i < 3520; i++) quiet = quiet && o[i] == 0;
+        CHECK(quiet, "silence until the first comb returns");
+        // comb 0 returns 12800 after 3040 + 480 samples: v = 12800, q = -round7(12800 * 64) = -6400, L = (-6400 * 32 + 64) >> 7 =
+        // -1600, out = round7(-1600 * 115) = -1437; next sample: L = (-1600 * 96 + 64) >> 7 = -1200, out = round7(-1200 * 115) = -1078
+        CHECK(o[3520] == -1437, "the first late echo: -1437");
+        CHECK(o[3521] == -1078, "and its low-pass tail: -1078");
+        // comb 1 returns at 480 + 3680 = 4160: v = 0 - 12800, q = +6400; the low-pass has settled at f = -96 (floor of
+        // (f + 64) >> 7 stays -1): L = (6400 * 32 - 96 + 64) >> 7 = 1599, out = round7(1599 * 115) = (183885 + 64) >> 7 = 1437
+        CHECK(o[4160] == 1437, "the second comb returns with the opposite sign: 1437");
+        // the all-pass hands back the first echo after 13 frames, at 3520 + 2080 = 5600: p = 12800, v = round7(12800 * 64) =
+        // 6400, q = 12800 - round7(6400 * 64) = 12800 - 3200 = 9600; the low-pass has settled from the positive echo at
+        // lp = 2, f = 192 ((192 + 64) >> 7 = 2, 2 * 96 = 192): L = (9600 * 32 + 192 + 64) >> 7 = 2402, out = round7(2402 * 115) = 2158
+        CHECK(o[5600] == 2158, "the all-pass echo: 2158");
+    }
+    {   // a high-pass reverb sends a = -32, b = -96: L = (-6400 * -32 + 64) >> 7 = 1600, out = round7(1600 * 115) = (184000 + 64) >> 7 = 1438
+        p.high_pass = true;
+        std::unique_ptr<Effect> e = make_reverb(p);
+        std::vector<int> o = impulse(e.get(), 0, 12800, 3840);
+        CHECK(o[3520] == 1438, "with the high-pass flag the sign flips: 1438");
+    }
+    {   // the rear channels are not used
+        std::unique_ptr<Effect> e = make_reverb(ReverbParams());
+        std::vector<int> o = impulse(e.get(), 2, 12800, 640);
+        bool zero = true;
+        for (int v : o) zero = zero && v == 0;
+        CHECK(zero, "the reverb leaves the rear channels silent");
+    }
+}
+
+struct CbLog { int calls = 0, bus = -1, n = 0; };
+static void cb_add7(void* u, int bus, int32_t* ch[4], int n) {
+    CbLog* l = (CbLog*)u;
+    l->calls++, l->bus = bus, l->n = n;
+    for (int i = 0; i < n; i++) ch[0][i] += 7;
+}
+static void cb_double(void* u, int bus, int32_t* ch[4], int n) {
+    (void)u, (void)bus;
+    for (int i = 0; i < n; i++) ch[0][i] *= 2;
+}
+
+static void test_aux_bus_delivery() {
+    std::vector<int16_t> c(160, 1000);
+    const float aux_a[kMixGains] = {0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0};   // main off, aux A front left
+    {   // an effect on bus 0: the wet signal comes back one frame later, times the return volume
+        Rig r;
+        int v = r.voice(Format::Pcm16, Interp::None, 1.0);
+        r.m.set_mix(v, aux_a);
+        r.m.set_volume(v, 0.5f);
+        r.m.append(v, buf(c.data(), 160, 1));
+        r.m.set_state(v, State::Play);
+        DelayParams d;
+        d.delay_ms = 5, d.feedback = 0.0f, d.damping = 0.0f;
+        CHECK(r.m.set_aux_delay(0, d) && r.m.aux_active(0) && !r.m.aux_active(1), "a delay makes bus 0 active");
+        r.m.set_aux_return(0, 0.5f);
+        std::vector<int> o = r.run(3);
+        CHECK(o[0] == 0 && o[159] == 0, "frame 0: nothing yet (the main level is 0)");
+        CHECK(o[160] == 250 && o[319] == 250, "frame 1: the delayed signal at voice volume 0.5 and return volume 0.5");
+        CHECK(o[320] == 0, "frame 2: the echo is over");
+        r.m.clear_aux_effect(0);
+        CHECK(!r.m.aux_active(0), "clearing the effect turns the bus off");
+    }
+    {   // without a bus the aux levels reach nothing
+        Rig r;
+        int v = r.voice(Format::Pcm16, Interp::None, 1.0);
+        r.m.set_mix(v, aux_a);
+        r.m.append(v, buf(c.data(), 160, 1));
+        r.m.set_state(v, State::Play);
+        CHECK(r.run(1)[0] == 0, "an aux level with no bus on is silent");
+    }
+    {   // a callback on bus 1 (game code): it sees four channels of 160, after the effect; rear left joins the left output
+        Rig r;
+        int v = r.voice(Format::Pcm16, Interp::None, 1.0);
+        const float g[kMixGains] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0.5f, 0};   // aux B: front left 1, rear left 0.5
+        r.m.set_mix(v, g);
+        r.m.append(v, buf(c.data(), 160, 1));
+        r.m.set_state(v, State::Play);
+        CbLog log;
+        r.m.set_aux_callback(1, &cb_add7, &log);
+        std::vector<int> rr, l = r.run(1, &rr);
+        CHECK(log.calls == 1 && log.bus == 1 && log.n == 160, "the callback runs once a frame with 160 samples, for bus 1");
+        CHECK(l[0] == 1000 + 7 + 500 && rr[0] == 0, "left = (front 1000 + 7 from the callback) + rear 500; right 0");
+    }
+    {   // effect first, then the callback
+        Rig r;
+        int v = r.voice(Format::Pcm16, Interp::None, 1.0);
+        r.m.set_mix(v, aux_a);
+        r.m.append(v, buf(c.data(), 160, 1));
+        r.m.set_state(v, State::Play);
+        DelayParams d;
+        d.delay_ms = 5, d.feedback = 0.0f;
+        r.m.set_aux_delay(0, d);
+        CbLog log;
+        r.m.set_aux_callback(0, &cb_add7, &log);
+        std::vector<int> o = r.run(2);
+        CHECK(o[0] == 7 && o[160] == 1007, "the callback sees the effect's output: 0 + 7, then 1000 + 7");
+        r.m.set_aux_callback(0, &cb_double, nullptr);
+        r.m.set_state(v, State::Stop);
+        r.m.append(v, buf(c.data(), 160, 2));
+        r.m.set_state(v, State::Play);
+        r.m.set_aux_return(0, NAN);
+        CHECK(r.m.aux_return(0) == 0.0f, "a NaN return volume is 0");
+    }
+}
+
 int main(int argc, char** argv) {
     struct T { const char* name; void (*fn)(); };
     const T tests[] = {
@@ -459,6 +656,10 @@ int main(int argc, char** argv) {
         {"voice_limit", test_voice_limit},
         {"filters", test_filters},
         {"mixer_feeds_the_output", test_mixer_feeds_the_output},
+        {"effect_parameters", test_effect_parameters},
+        {"delay_impulse", test_delay_impulse},
+        {"reverb_impulse", test_reverb_impulse},
+        {"aux_bus_delivery", test_aux_bus_delivery},
     };
     for (const T& t : tests) {
         bool want = argc < 2;

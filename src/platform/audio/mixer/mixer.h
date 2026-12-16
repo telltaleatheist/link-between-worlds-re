@@ -4,7 +4,10 @@
 #pragma once
 #include <cstdint>
 
+#include <memory>
+
 #include "adpcm.h"
+#include "effects.h"
 #include "frame_queue.h"
 
 namespace albw_audio {
@@ -12,6 +15,7 @@ namespace mixer {
 
 constexpr int kVoices = 24;           // nn::snd's voice count
 constexpr int kQueueMax = 64;         // wave buffers one voice holds (a limit of this mixer, not of the 3DS)
+constexpr int kAuxBuses = 2;          // aux A and aux B
 constexpr int kMixGains = 12;         // main, aux A, aux B  x  front L, front R, rear L, rear R
 constexpr int kPriorityMax = 0x7FFF;
 constexpr double kDspRate = 268111856.0 / 8192.0;   // 32,728.498046875 Hz
@@ -34,6 +38,9 @@ struct WaveBuffer {
 // happened: Play when its first sample reaches the playhead, Done when the playhead has passed its last sample.
 using BufferEventFn = void (*)(void* user, int voice, uint32_t buffer_id, BufferStatus status);
 using DropFn = void (*)(void* user, int voice);
+// The hand-off to game code that works on an aux bus (nw::snd's CPU-side effects): the bus's four channels (front L, front R,
+// rear L, rear R) of n 32-bit samples, 16-bit magnitude, changed in place; what is left is returned into the main mix.
+using AuxFn = void (*)(void* user, int bus, int32_t* ch[4], int n);
 
 class Mixer {
 public:
@@ -70,6 +77,17 @@ public:
     bool append(int voice, const WaveBuffer& wb);
     uint32_t play_position(int voice) const;               // sample under the playhead in its buffer
     bool busy(int voice) const;                            // buffers queued or still being played out
+
+    // Aux buses. A bus runs only while it has an effect or a callback, as on the 3DS (nn::snd 003DDFC8..). Per frame: the
+    // voices' aux levels sum into the bus, the DSP effect makes the wet signal, the callback may change it, and it returns
+    // into the main mix (front L + rear L to the left, front R + rear R to the right) times the return volume.
+    void set_aux_return(int bus, float volume);          // nn::snd SetAuxReturnVolume; the game sets 1.0
+    float aux_return(int bus) const;
+    bool set_aux_delay(int bus, const DelayParams& p);   // false: invalid parameters, nothing changed
+    bool set_aux_reverb(int bus, const ReverbParams& p);
+    void clear_aux_effect(int bus);
+    void set_aux_callback(int bus, AuxFn fn, void* user);
+    bool aux_active(int bus) const;
 
     void set_master_volume(float v);
     float master_volume() const { return master_; }
@@ -120,9 +138,16 @@ private:
     Slot fetch(int voice, Voice& v);
     void advance(int voice, Voice& v);
     float decode(Voice& v, const WaveBuffer& b, uint32_t pos);
-    void mix_voice(int voice, Voice& v, float* ml, float* mr);
+    void mix_voice(int voice, Voice& v, float* ml, float* mr, float (*aux)[4][kFrameSamples]);
     bool ok(int voice) const { return voice >= 0 && voice < kVoices; }
 
+    struct AuxBus {
+        float ret = 1.0f;
+        std::unique_ptr<Effect> fx;
+        AuxFn fn = nullptr;
+        void* user = nullptr;
+    };
+    AuxBus aux_[kAuxBuses];
     Voice v_[kVoices];
     float master_ = 1.0f;
     uint64_t frames_ = 0, seq_ = 0;

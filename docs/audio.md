@@ -145,12 +145,73 @@ next. A looping buffer is never Done. Stop makes every queued buffer Done, once,
 - the gain ramp across a frame when levels change (Azahar ramps; albw-native does not; here: none);
 - the 64-buffer queue per voice (a limit of this mixer; the 3DS's own is not known).
 
-### Effects: not yet
+### Effects: the DSP's delay and reverb, and the aux buses
 
-The DSP's effects (reverb, delay) and the aux buses are used by the game: nn::snd has FxReverb and FxDelay objects and aux
-callbacks (the rows below marked "not the mixer"; albw-native's `fx.c` approximates them and says so). They are not in this
-story. The mixer stores the aux mix levels (the second and third groups of four) and does not use them: the main output is
-what the frame carries.
+**What the game does, from `code.bin`.** nw::snd's effect manager (the command handler 004100E4, whose jump table at 0040FAE4
+sends type 0x31..0x36 to the effect functions) can set up five kinds of effect: a CPU-side list called from an aux callback
+(0x31, 00418588), a CPU delay and a CPU reverb through nn::snd's `SetEffect` (0x32 at 00418320, 0x33 at 00418384; they end in
+003E0B00 and 003E0B14), and a **DSP** delay and a **DSP** reverb (0x34 at 00418180, 0x35 at 00418250; they call the DSP
+effect functions 003DB804/003DB9EC/003DB894 and 003DBD8C/003DBF3C). The effect factory is 00493800: its jump table at 00493828
+maps kind 3 to the CPU reverb (003E099C), 4 to the CPU delay (003E00A8), 5 to the DSP reverb (003DC2BC) and 6 to the DSP delay
+(003DBB54); kinds 1 and 2 build the generic CPU kind. **The factory has one caller, 0025B1B4** (reached from 0025B324, once, at
+start-up), and it builds **kind 5 and kind 6 only**: a DSP reverb on aux bus 0 (`mov r1,#0` before 0048CD04) and a DSP delay on
+aux bus 1 (`mov r1,#1`). No data word points at the factory or at 003E0B00/003E0B14, and nothing else calls them. So the
+CPU-side effects exist in the code but this game never builds one: **the game's effects run in the DSP's firmware, not on the
+CPU, and have to be reimplemented here** (the story's premise that they are CPU game code does not hold for this game).
+
+**The two effects' parameters** (the values 0025B1B4 stores before calling the factory):
+
+| | Reverb (bus 0) | Delay (bus 1) |
+|---|---|---|
+| times | early 5 ms, fused 1200 ms, pre-delay 15 ms | delay 260 ms (0x104) |
+| levels | coloration 0.5, damping 0.75, early gain 0.8, fused gain 0.9 | feedback 0.6, damping 0.6 |
+| other | filter sizes null (the defaults), high-pass off | surround on |
+| memory | a 0x34800-byte work buffer is allocated (0025B360) and the SDK's size is checked against it | the same |
+
+**What the DSP is told** (the SDK turns the floats into the integers the DSP gets, in 003DB9EC and 003DBF3C; read in the
+disassembly): milliseconds become frames of 160 samples, `((ms * 1000) * 0xD6853CC1 >> 32) >> 12`, at least 1; the delay's
+feedback is `trunc(g * 128)`, its damping `d` (capped at 0.95) becomes `a = trunc((1 - d) * 128)` and `b = trunc(d * 128)`; the
+reverb's three filter sizes are divided by 160 into frames (defaults 0xBE0, 0xE60, 0x820 = 19, 23, 13 frames, data at 00716150),
+the first two are comb lengths and the third the all-pass length, the comb feedbacks are `trunc(10^(-3 N / T60) * 128)` with
+`N` the comb length in samples and `T60 = fused_ms * 0.001 * 32728`, the all-pass coefficient is `trunc(coloration * 128)`, the
+early and fused gains `trunc(gain * 128)`, and a high-pass reverb sends `a = trunc((d - 1) * 128)`, `b = trunc(-d * 128)`.
+Gains outside 0..1 are refused (003DB9EC, 003DBF3C), and a work buffer too small is refused.
+
+**The firmware's algorithm is not in the code.** The structure and arithmetic used here are the DSP effects' as Azahar
+describes them (read as a cross-check only, from `effects.cpp` and `shared_memory.h`; it says it follows the firmware's fixed-point
+math): the delay computes `v = x - round7(d * g)`, `w = round7(v * a + f)`, `f = w * b`, stores `w`, and outputs `d`, the
+signal delayed by N frames; the reverb feeds the input to an early line and a pre-delay line, writes `tail + round7(comb_i * c_i)`
+into two comb lines, mixes `comb_0 - comb_1` with an all-pass, runs a one-pole `(q * a + f + 0x40) >> 7`, and outputs
+`round7(L * fused_g + early * early_g)`; `round7(x) = (x + 0x40) >> 7`. The game's parameter encoding above lines up with those
+fields one for one (two comb lengths, one all-pass length, three Q7 gains, `a` and `b`), which is the evidence the structure is
+right. Both effects return **only the wet signal** and use channels 0 and 1 (the reverb), or 0 to 1 or 0 to 3 with surround (the
+delay).
+
+**Where the sources disagree.** albw-native's `fx.c` approximates both effects with floats and calls itself "not a bit-exact
+port": it gives the delay a positive, damped feedback and the reverb three combs and two all-passes. Azahar's has a subtracted
+feedback in the delay, two combs and one all-pass in the reverb. **Followed:** Azahar's structure, because the game's own
+parameter encoding matches it (the third filter size is the all-pass, and only two comb feedbacks are computed, at 003DC0A4..).
+albw-native's code is not used for the effects.
+
+**Aux buses in the mixer.** The two buses carry four channels (front L, front R, rear L, rear R). A voice sends `volume x mix
+level` of its sample to each bus (the second and third groups of four mix levels). A bus runs only while it has an effect or a
+callback. Per frame: voices sum into the bus, the effect makes the wet signal, the callback (`set_aux_callback`, for game code
+that works on a bus, in place) may change it, and it is added to the main mix (front L + rear L left, front R + rear R right)
+times the return volume (`set_aux_return`; the game sets 1.0 through 003DE188). The order effect, then callback, then return is
+albw-native's (`snd.md`, "Aux buses"). Azahar's order differs in a detail (its aux return lags two frames when the CPU's
+callback is enabled); not followed.
+
+**Cannot be settled without hardware** (listed, not guessed): the firmware's exact arithmetic (Azahar leaves out a partial
+product that the real chip also leaves out, for a negative coefficient, which shows only in a high-pass reverb; this mixer uses
+the plain product); whether the third comb feedback exists (the game computes two); the DSP's behavior when a line is not yet
+full; the delay's sign of feedback (the cross-check subtracts; albw-native adds; one line in `effects.cpp`); the high-pass
+reverb's filter (only the `a`, `b` the game sends are known); how the real chip rounds the float-to-integer step.
+
+**Stereo voices.** The game never gives the DSP a stereo voice. The one place it sets a voice's channel count is nw::snd's
+wave setup, 00413DF8: it calls `SetChannelCount` (003E145C, at 00413E34) with the constant 1 for every voice, then sets the format
+(003E147C at 00413E6C: PCM8, PCM16 or DSP-ADPCM from the wave's format byte), the sample rate (003E1224 at 00413E78) and the
+interpolation type (003E15CC at 00413E9C: setting 0 gives none, 1 linear, anything else polyphase). So the mixer's stereo PCM
+average and its silent stereo ADPCM are never reached by this game.
 
 ### Boundary: nn::snd voice functions to mixer calls
 
@@ -177,8 +238,12 @@ Addresses are the USA binary's, from `shared/platform_replacements.tsv`. "Voice"
 | 00564678 | Voice::GetPlayPosition (outside the nn::snd range, read by the stream player) | `play_position(voice)` |
 | 003E15B0, 003E1600 | voice flag bits | recorded only; no mixer call |
 | 003DDB5C, 003DE2D0, 003DE120 | surround depth, output mode, GetSoundOutputMode | not the mixer (stereo output; the answer is a constant) |
-| 003DE188, 003DE198, 003DD48C, 003DD77C | aux return volume and aux callbacks | not yet (effects) |
-| 003DBC38, 003DB6FC.., 003DBC50.., 003E0B00, 003E0B14 and the FxDelay / FxReverb group | effects | not yet (effects) |
+| 003DE188 | SetAuxReturnVolume(bus, f32) | `set_aux_return(bus, volume)` |
+| 003DE198, 003DD48C, 003DD77C | Register, Get and Clear AuxCallback | `set_aux_callback(bus, fn, user)` (the game builds no CPU effect, so its callback list stays empty) |
+| 003DB804, 003DB9EC, 003DB894 | DSP FxDelay attach, SetParameters, enable | `set_aux_delay(bus, DelayParams)` |
+| 003DBD8C, 003DBF3C, 003DBDE4 | DSP FxReverb attach, SetParameters, enable | `set_aux_reverb(bus, ReverbParams)` |
+| 003DB920, 003DBE70, 003DBC38 | effect finalize, ClearEffect(bus) | `clear_aux_effect(bus)` |
+| 003E0B00, 003E0B14, 003DFF78, 003E0828 and the CPU FxDelay / FxReverb group | CPU-side effects | not built by this game (above); no mixer call |
 | 003DDB68, 003DD088, 003DD410, 003DD060, 003DC398 | the sound thread, its profiling and counters | not the mixer: the game loop calls `mix_frame` once per frame owed (`frames_owed_this_step`) |
 | 003DD64C | the CPU-side ADPCM block decoder | stays decompiled; the mixer's `adpcm_sample` is the same rule |
 

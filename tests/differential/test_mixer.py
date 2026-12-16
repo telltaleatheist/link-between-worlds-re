@@ -10,7 +10,7 @@ import native
 from check import test
 
 ROOT = native.ROOT
-MODULE = ['src/platform/audio/mixer/adpcm.h', 'src/platform/audio/mixer/adpcm.cpp', 'src/platform/audio/mixer/mixer.h',
+MODULE = ['src/platform/audio/mixer/adpcm.h', 'src/platform/audio/mixer/adpcm.cpp', 'src/platform/audio/mixer/effects.h', 'src/platform/audio/mixer/effects.cpp', 'src/platform/audio/mixer/mixer.h',
           'src/platform/audio/mixer/mixer.cpp', 'src/platform/audio/frame_queue.h', 'src/platform/audio/frame_queue.cpp',
           'src/platform/audio/audio_output.h', 'src/platform/audio/audio_output.cpp', 'tests/audio/mixer_tests.cpp']
 _exe = []
@@ -53,5 +53,6 @@ def _t(name):
 
 
 for _n in ['adpcm_decode', 'adpcm_loop_context', 'pcm_pitch_one_bit_exact', 'pitch_two_and_half_each_mode',
-           'queue_handoff_and_done_flags', 'volume_mix_and_clipping', 'voice_limit', 'filters', 'mixer_feeds_the_output']:
+           'queue_handoff_and_done_flags', 'volume_mix_and_clipping', 'voice_limit', 'filters', 'mixer_feeds_the_output', 'effect_parameters', 'delay_impulse',
+           'reverb_impulse', 'aux_bus_delivery']:
     _t(_n)
