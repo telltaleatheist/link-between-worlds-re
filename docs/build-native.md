@@ -27,8 +27,9 @@ python3 tools/native_report.py build --log build.log                  # sort the
 
 ## Result
 
-Of 15,849 source files, **15,134 compile and 715 do not (4.5 %)**; the first run (ALBW-21) had 13,138 and 2,711. 490 of
-the 715 fail because a pointer is cast to a 32-bit integer, on purpose (below). The full build (`ninja -k 0 -j10`, 20
+Of 15,849 source files, **15,297 compile and 552 do not (3.5 %)**; the first run (ALBW-21) had 13,138 and 2,711, the sweep (ALBW-28) 15,134
+and 715. 511 of
+the 552 fail (490 before: files that stopped on a header or a declaration now reach their pointer casts) because a pointer is cast to a 32-bit integer, on purpose (below). The full build (`ninja -k 0 -j10`, 20
 cores) takes about 3 minutes (176 s). The sweep
 (ALBW-28) changed no upstream file. It added:
 
@@ -65,63 +66,56 @@ bound for the files that also have a pointer cast.
 
 ## What did not move
 
-- **Missing headers (109)**: the files under `audit_reloc/fix/src` include `range.h`, `en207.h`, `../a5.h` and similar
-  headers that are not in the repository next to them (78 `range.h`, 10 `en207.h`); there is also a handful elsewhere. The
-  upstream history has no such files either (checked with `git log` on the folder). They come from an export that left them
-  behind; which of the 24 `range.h` copies each wants is not known, so it is not guessed here.
-- **Two declarations of one function (81)**: `*_replace_weak2tmpl_*` sources redeclare `extern "C"` functions with a
-  parameter type that has a different name from the one in `weak2tmpl/units/sm.h` (the same layout under two names:
-  `SafeString_006F5980` and `SafeStr_vt006F5980`). armcc did not mind; clang does. The commonest functions are
-  `func_0010BEB4` (57), `func_0058A8F0` (49), `func_0010C7F8` (30), `func_002694A4` (26), `func_00532C78` (21), counted over
-  all errors, not files.
-- **Size checks (24)**: the `CheckActorSize`-style arrays compare `sizeof` against the 3DS layout, which is wrong while
+- **Missing headers (109), fixed by ALBW-30.** `tools/native_headers.py` reads the missing name from each failing
+  source, finds every file in the repository the name could mean (the same trailing path; 24 copies of `range.h`), and
+  compiles the source once per choice, adding the next folder when another include is missing too. Its result, in
+  `shared/native_includes.tsv` (source, then folders for CMake to pass as `-iquote`), is used for 109 files, each only
+  for itself, and no upstream file is touched. A choice counts only if the source compiles; where several do, their
+  object files are compared and the file is taken only when they are byte-identical, so the file does not use anything
+  that differs between the copies. Of the 109: 23 had exactly one compiling candidate; 86 had two to 24 candidates that
+  all gave the same object (2: 2 files, 3: 2, 4: 1, 22: 3, 23: 2, 24: 76); none was left with candidates that give
+  different objects, and none unresolved. "Same object" is checked on this host's 64-bit compile; the tool says so if a
+  file ever differs.
+- **Two declarations of one function (81), fixed by ALBW-30.** The `*_replace_weak2tmpl_*` sources join several
+  per-function sources, each in its own namespace, and each declares the same `extern "C"` callee its own way (a
+  `bool` or an `int` return, `void*` or a struct pointer, and `SafeString_006F5980` against `SafeStr_vt006F5980`).
+  armcc does not compare them; clang does, because `extern "C"` names are one function across namespaces. The launcher
+  (step 3 in its header) takes each name clang calls conflicting and removes the `extern "C"` (and a surrounding
+  `extern "C" { }` block) from that name's declarations in that one file, so each namespace has its own function of the
+  name; it is a rewrite of the preprocessed text only. The consequence for the link: these declarations are now C++
+  names, so they will not resolve to the C-named function until the platform layer decides which signature is the
+  game's (one per function, with the casts at the callers); that is part of ALBW-22. One C source (`00411354.c`) had
+  `extern int f();` against a later definition with parameters, which C accepts; the declaration is dropped the same
+  way.
+- **Size checks (30; 24 before ALBW-30 let six more files get that far)**: the `CheckActorSize`-style arrays compare `sizeof` against the 3DS layout, which is wrong while
   pointers are 8 bytes. They belong to the 64-bit plan.
 - A few C++ rules armcc did not enforce: a `goto` over an initialization (9); the address of a temporary and a literal
   suffix are hidden for now behind the pointer errors (13 files between them in the sweep before the pointer fix).
 
-The undefined symbols across the compiled objects are now **15,845** (before, with fewer objects: 12,208): the game's own
+The undefined symbols across the compiled objects are now **16,090** (before ALBW-30: 15,845; at ALBW-21: 12,208): the game's own
 functions and globals, system calls and the C library. Not sorted by kind, and not a link.
 
 <!-- generated:start -->
 | Cause | Before (first error) | Now (first error) | Now (any error shown) | A sweep would |
 |---|---:|---:|---:|---|
-| pointer stored in a 32-bit integer | 124 | 490 | 512 | the 64-bit pointer plan (fields that hold addresses, casts through u32) |
-| missing header | 119 | 109 | 109 | the headers are not in upstream's tree; find where they came from |
-| function declared twice with different types | 22 | 81 | 81 | a source redeclares an extern "C" function with a differently named type than the shared header does |
-| struct size checks that assume 32-bit pointers | 0 | 24 | 30 | the 64-bit pointer plan (the checks compare sizeof against the 3DS layout) |
-| goto across an initialization | 9 | 9 | 9 | C++ rule armcc did not enforce; move the declarations by hand |
-| armcc __svc declaration | 100 | 1 | 1 | a compat header for __svc, plus a host stand-in for each system call |
-| call with the wrong arguments | 0 | 1 | 1 | usually a declaration that differs between files; case by case |
-| operator new declared with a 32-bit size | 953 | 0 | 0 | declare the allocation operators with size_t and include <new> |
-| armcc intrinsic or function-like keyword | 222 | 0 | 0 | a compat header defining each intrinsic (__schedule_barrier, __sqrtf, __current_pc, ...) and keyword |
-| hex literal ending in e, then a minus (0x8e-0xf) | 1,148 | 0 | 0 | put spaces round the minus in the one shared header (range.h) |
-| other C++ the host compiler rejects | 13 | 0 | 0 | case by case |
-| undeclared function (implicit declaration) | 1 | 0 | 0 | a shared declarations header for the game's functions and globals |
-| **failed** | **2,711** | **715** | | |
-| compiled | 13,138 | 15,134 | | |
+| pointer stored in a 32-bit integer |  | 511 | 512 | the 64-bit pointer plan (fields that hold addresses, casts through u32) |
+| struct size checks that assume 32-bit pointers |  | 30 | 30 | the 64-bit pointer plan (the checks compare sizeof against the 3DS layout) |
+| goto across an initialization |  | 9 | 9 | C++ rule armcc did not enforce; move the declarations by hand |
+| armcc __svc declaration |  | 1 | 1 | a compat header for __svc, plus a host stand-in for each system call |
+| call with the wrong arguments |  | 1 | 1 | usually a declaration that differs between files; case by case |
+| **failed** | **** | **552** | | |
+| compiled |  | 15,297 | | |
 
-**pointer stored in a 32-bit integer** (490 files)
+**pointer stored in a 32-bit integer** (511 files)
 
 - `func_001D8F9C.cpp`: cast to smaller integer type 'unsigned int' from 'void *' [-Werror,-Wvoid-pointer-to-int-cast]
-- `003D0874_replace_pragma1126.c`: cast to smaller integer type 'int' from 'int *' [-Werror,-Wpointer-to-int-cast]
+- `003FF260.c`: cast to smaller integer type 'int' from 'int (*)[]' [-Werror,-Wpointer-to-int-cast]
 - `004C6668_1.cpp`: cast to smaller integer type 'unsigned int' from 'void *' [-Werror,-Wvoid-pointer-to-int-cast]
 
-**missing header** (109 files)
+**struct size checks that assume 32-bit pointers** (30 files)
 
-- `001432CC.cpp`: 'en207.h' file not found
-- `006049B8.cpp`: 'range.h' file not found
-- `005DCF88_replace_pragma1126.cpp`: 'range.h' file not found
-
-**function declared twice with different types** (81 files)
-
-- `001241EC_replace_weak2tmpl_1127.cpp`: conflicting types for 'func_0051D27C'
-- `0037AFFC_replace_weak2tmpl_1127.cpp`: conflicting types for 'func_005473E0'
-- `00411354.c`: conflicting types for 'FUN_00411354'
-
-**struct size checks that assume 32-bit pointers** (24 files)
-
-- `00188DF0.cpp`: 'CheckActorSize' declared as an array with a negative size
-- `0025DFEC_replace_weak2tmpl_1127.cpp`: array is too large (18446744073709551600 elements)
+- `001241EC_replace_weak2tmpl_1127.cpp`: array is too large (18446744073709551600 elements)
+- `0025DB38_replace_weak2tmpl_1127.cpp`: array is too large (18446744073709551600 elements)
 - `func_00314978.cpp`: array is too large (18446744073709551608 elements)
 
 **goto across an initialization** (9 files)

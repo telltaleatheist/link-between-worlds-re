@@ -8,6 +8,11 @@ whose first compile fails with one of the known messages (NEEDS_FIX) takes the t
 1. The preprocessor runs on the source, with `#include` lines of armcc's own headers pointed at the host's.
 2. The preprocessed text gets the rewrites that have no compiler switch (the allocation operators' size type, the
    thread-local-block register), and is compiled.
+3. A name that clang reports as declared with conflicting types (several per-function sources joined in one file, each in
+   its own namespace, each declaring the same extern "C" callee its own way, which armcc does not check) loses the
+   extern "C" of its declarations in that file, so each namespace has its own function of that name. The text is
+   compiled again, up to four times. A C-style `extern int f();` with no parameters, which the later definition of f
+   contradicts, is dropped.
 
 Diagnostics keep the original file names and line numbers (line markers are kept).
 """
@@ -57,7 +62,24 @@ TLS_RX = re.compile(r'\bregister\s+([A-Za-z_][\w\s]*?)\s+(\w+)\s*__asm\s*\(\s*"c
 
 
 # what a first, plain compile says when one of the fixes is needed
-NEEDS_FIX = re.compile(r"takes type size_t|no matching 'operator new'|cp15:0:c13|tools/armcc/[^\n]*file not found")
+NEEDS_FIX = re.compile(r"conflicting types for|takes type size_t|no matching 'operator new'|cp15:0:c13|tools/armcc/[^\n]*file not found")
+
+
+def unwrap_c_blocks(text, name):
+    """Remove the `extern "C" { ... }` wrapper from each block that declares `name`, leaving its declarations."""
+    out, pos = [], 0
+    for m in re.finditer(r'extern\s+"C"\s*\{', text):
+        if m.start() < pos:
+            continue
+        depth, i = 1, m.end()
+        while i < len(text) and depth:
+            depth += {"{": 1, "}": -1}.get(text[i], 0)
+            i += 1
+        body = text[m.end():i - 1]
+        if re.search(r"\b" + name + r"\s*\(", body):
+            out += [text[pos:m.start()], body]
+            pos = i
+    return "".join(out) + text[pos:]
 
 
 def main():
@@ -103,6 +125,16 @@ def main():
         pp = rewrite_new(pp)
     p2 = subprocess.run([args[0]] + comp + ["-x", lang + "-cpp-output" if lang == "c++" else "cpp-output", "-c", "-", "-o", obj],
                         input=pp.encode(errors="surrogateescape"), capture_output=True)
+    for _ in range(4):
+        names = set(re.findall(r"conflicting types for '(\w+)'", p2.stderr.decode(errors="replace")))
+        if p2.returncode == 0 or not names:
+            break
+        for n in names:
+            pp = re.sub(r"\bextern\s+[\w\s\*]*?\b" + n + r"\s*\(\s*\)\s*;", "", pp)  # C's `extern int f();`
+            pp = unwrap_c_blocks(pp, n)
+            pp = re.sub(r'extern\s+"C"(\s+[^;{}()"]*?\b' + n + r'\s*\()', r'\1', pp)
+        p2 = subprocess.run([args[0]] + comp + ["-x", lang + "-cpp-output" if lang == "c++" else "cpp-output", "-c", "-", "-o", obj],
+                            input=pp.encode(errors="surrogateescape"), capture_output=True)
     sys.stderr.write(p2.stderr.decode(errors="replace"))
     return p2.returncode
 
