@@ -1,0 +1,61 @@
+"""The game's sound files (src/platform/audio: ctr_wave, csar, sound_player): CWAV, CSTM, CWAR, the sound archive and the by-name player.
+Not a differential test: nothing here runs the original. Every file in tests/audio/sound_tests.cpp is made up by its builders from the
+layouts in docs/sound.md, and every expected sample was worked out by hand from the DSP-ADPCM rule (docs/audio.md), never from the
+readers. No game bytes. Built into one program with the module's sources, under the address and undefined-behavior sanitizers, and
+run headless; no audio device is opened."""
+import os
+import subprocess
+import sys
+
+import native
+from check import test
+
+ROOT = native.ROOT
+MODULE = ['src/platform/audio/ctr_wave.h', 'src/platform/audio/ctr_wave.cpp', 'src/platform/audio/csar.h', 'src/platform/audio/csar.cpp',
+          'src/platform/audio/sound_player.h', 'src/platform/audio/sound_player.cpp',
+          'src/platform/audio/mixer/adpcm.h', 'src/platform/audio/mixer/adpcm.cpp', 'src/platform/audio/mixer/effects.h',
+          'src/platform/audio/mixer/effects.cpp', 'src/platform/audio/mixer/mixer.h', 'src/platform/audio/mixer/mixer.cpp',
+          'src/platform/audio/frame_queue.h', 'src/platform/audio/frame_queue.cpp', 'tests/audio/sound_tests.cpp']
+_exe = []
+
+
+def exe():
+    if not _exe:
+        out = native.build_dir()
+        out.mkdir(parents=True, exist_ok=True)
+        path = out / ('sound_tests.exe' if sys.platform == 'win32' else 'sound_tests')
+        flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
+        sanitize = [] if sys.platform == 'win32' else ['-fsanitize=address,undefined', '-fno-sanitize-recover=undefined']
+        cmd = [native.compiler(), '-std=c++14', '-O1', '-Wall', '-I' + str(ROOT), '-I' + str(ROOT / 'src/platform/audio'),
+               '-I' + str(ROOT / 'src/platform/audio/mixer')] + sanitize + \
+              [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + flags + ['-o', str(path)]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError('sound_tests did not build:\n' + r.stderr[-1500:])
+        _exe.append(path)
+    return _exe[0]
+
+
+def run(c, name):
+    env = dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy')   # nothing ever plays out loud
+    r = subprocess.run([str(exe()), name], capture_output=True, text=True, env=env, cwd=str(native.build_dir()), timeout=300)
+    failed = [l for l in r.stdout.splitlines() if l.startswith('FAILED')]
+    done = [l for l in r.stdout.splitlines() if l.startswith('sound_tests:')]
+    c.check(bool(done), 'the program did not finish (exit %s): %s' % (r.returncode, (r.stderr or r.stdout)[-300:]))
+    for l in failed:
+        c.check(False, l)
+    if done:
+        c.total += int(done[0].split()[1]) - 1
+    return r
+
+
+def _t(name):
+    @test('sound_' + name, sources=MODULE)
+    def _run(c, name=name):
+        run(c, name)
+    return _run
+
+
+for _n in ['cwav_pcm', 'cwav_adpcm', 'cwav_refusals', 'cstm_blocks', 'cstm_loop_and_pcm', 'cstm_refusals', 'cwar', 'csar_tables',
+           'wave_sound_resolution', 'csar_refusals', 'player_stream_routing', 'player_wave_and_finish', 'player_unaligned_loop', 'player_loop_context', 'hostile']:
+    _t(_n)

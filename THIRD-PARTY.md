@@ -47,6 +47,11 @@ manager's priority rule, and the mix-level layout. The ADPCM rule is checked aga
 Azahar's DSP emulation (GPL-3.0-or-later) was read as a cross-check only; none of its code or tables is used. The code is
 written for this project.
 
+`src/platform/audio/ctr_wave.*` reads CSTM streams with the layout that `native/audio/bcstm.c` in
+[spacestate1/albw-native](https://github.com/spacestate1/albw-native) (GPL-2.0-or-later) uses (the block references, the stream
+info, the per-channel DSP-ADPCM info, the block-interleaved sample data); the code is written for this project, and the CWAV, CWAR and
+CSAR layouts were worked out from the player's own files (docs/sound.md).
+
 `src/platform/gfx/texture/` follows `native/render/texdecode.c` in [spacestate1/albw-native](https://github.com/spacestate1/albw-native)
 (GPL-2.0-or-later): the 8x8 Morton-tiled layout, the channel order of each PICA200 format, the bit-repeat widenings and the
 ETC1 and ETC1A4 block rules. The Khronos ETC1 text was read for the block layout, and Azahar's texture decoder

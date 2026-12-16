@@ -10,10 +10,10 @@ game bytes and no file names beyond extensions. A path that runs into an archive
 
 | extension | files | bytes | what it is (by its first bytes) |
 |---|---:|---:|---|
-| .bcstm | 141 | 365,244,928 | `CSTM` streamed sound |
+| .bcstm | 141 | 365,244,928 | `CSTM` streamed sound (read: `docs/sound.md`) |
 | .szs | 380 | 255,069,284 | **Yaz0-compressed SARC archive**, every one |
 | .bch | 426 | 37,032,572 | `BCH` 3DS model/texture container |
-| .bcsar | 1 | 29,396,396 | `CSAR` sound archive |
+| .bcsar | 1 | 29,396,396 | `CSAR` sound archive (read: `docs/sound.md`) |
 | .byaml | 334 | 5,157,716 | `YB` binary YAML (data) |
 | .arc | 16 | 4,625,860 | plain (uncompressed) **SARC** archive |
 | .bcma | 1 | 933,849 | `darc` archive (not read yet) |
@@ -175,6 +175,6 @@ could also reach them.
 
 - Whether the game's own SARC lookup treats a name's bytes as signed (the survey's names are all ASCII): not checked in
   the disassembly.
-- The `darc` archive (`.bcma`, 1 file) and the `CSAR` sound archive (`.bcsar`) are not read; later stories.
+- The `darc` archive (`.bcma`, 1 file) is not read; a later story. The `CSAR` sound archive and the `CSTM` streams are read: `docs/sound.md`.
 - Whether the game reads `Mapdata.byaml`'s scene list as the only way to open a stage: not checked (only the data was read).
 - The game's own BYAML parser (to settle the version 2 to 4 types): not checked.

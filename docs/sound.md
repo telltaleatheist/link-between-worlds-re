@@ -1,0 +1,126 @@
+# The game's sound files: the sound archive, waves and streams
+
+What `src/platform/audio/ctr_wave.*`, `csar.*` and `sound_player.*` read, from the player's own dump. **Only counts and
+format names are written here**: no sound names, no game bytes. The layouts below were worked out from the dump itself and
+checked against it (the counts at the end), with `albw-native`'s `native/audio/bcstm.c` (GPL-2.0-or-later, credited in
+`THIRD-PARTY.md`) as the reference for the stream layout. The public 3DS format page for the sound archive refused the
+request (HTTP 403) and was not used; the Wii U and Switch sound pages cover a different family and were not used either. **The
+game's own sound code was not read for this story**: no address below is from the disassembly. Every layout below is
+"checked against the dump", not "checked against the game".
+
+All numbers are little-endian. Every file starts with a magic, the byte order mark `0xFEFF` (bytes `FF FE`), a header size, a
+version, the file size, a block count and a table of blocks `{type u16, pad u16, offset u32, size u32}` at `+0x14`. A
+reference is `{type u16, pad u16, offset u32}`. Offsets inside a block are from the places named below.
+
+## CWAV (one wave) and CSTM (one stream)
+
+Both hold DSP-ADPCM (the 3DS DSP's only compressed format) or PCM, one run of samples per channel, and share their info:
+
+| field | CWAV (`INFO` block type `0x7000`, body at +8) | CSTM (`INFO` block type `0x4000`; stream info) |
+|---|---|---|
+| encoding u8 | +0: 0 PCM8, 1 PCM16, 2 DSP-ADPCM, 3 IMA-ADPCM | +0, the same |
+| loop u8 | +1 | +1 |
+| channels | the channel table's count (+0x14) | u8 at +2 |
+| rate, loop start, length | u32 at +4, +8, +0xC (the length is the loop end) | u32 at +4, +8, +0xC |
+| channel info | a table at +0x14: count, then a reference per channel, offsets from the count word | a table of channel references, the offset in `INFO`'s third reference |
+| each channel | `{ref 0x1F00 sample offset from the DATA block's payload, ref 0x300 ADPCM info offset from the entry, u32}` | `{ref 0x300 ADPCM info offset from the entry}` |
+
+DSP-ADPCM info (0x2E bytes): 16 s16 coefficients, then the first frame's header, the two history samples, the same three at the
+loop start. Samples are 14 to a frame of 8 bytes (header byte, then 14 nibbles).
+
+A CSTM's stream info also holds: block count, block size, samples per block, the last block's size, samples and padded size
+(u32 at +0x10 to +0x24), a seek entry size and interval (+0x28, +0x2C) and the sample data's reference (+0x30, offset at +0x34
+from the DATA block's payload). Sample data is block-interleaved: for each block, each channel's block in turn, the last block
+padded. **The last block's stored size can stop mid-frame** (the unpadded byte count, in the dump one frame short of the whole
+frames the sample count needs), so a reader takes the padded size. A `SEEK` block (type `0x4001`) holds the per-block
+history; a `REGN` block (`0x4003`) would hold regions. Both are only noticed (flags), not read: playing from the start needs
+neither, and the loop context is in the ADPCM info.
+
+IMA-ADPCM is read but not decoded; none of the game's files use it.
+
+## CWAR (a wave archive)
+
+Blocks `INFO` (`0x6800`) and `FILE` (`0x6801`). `INFO` body: a count, then `{type 0x1F00, pad, offset, size}` per wave
+(12 bytes), offsets from the `FILE` block's payload (block + 8). A wave is a whole CWAV. An entry whose type is not `0x1F00`
+is not in this archive.
+
+## The sound archive (CSAR)
+
+Three blocks: `STRG` (`0x2000`), `INFO` (`0x2001`), `FILE` (`0x2002`).
+
+- **STRG:** two references, a string table (`0x2400`) and a lookup tree (`0x2401`). The table is a count and `{0x1F01, pad,
+  offset, size}` per string (size counts the NUL; offsets from the table). The lookup is a root index, a node count and 20-byte
+  nodes `{leaf u16, bit u16, left, right, string id, item id}`. This reader walks no tree: it takes every leaf's
+  (string, item id) pair into a map, which gives the same answers as the tree for names that are in it.
+- **Item ids** are a type in the top byte and an index below: 1 sound, 2 sound group, 3 bank, 4 player, 5 wave archive,
+  6 group. The type for each table is from counts: the number of leaves of each type equals the number of entries of one table
+  (2,189 / 89 / 43 / 12 / 51; the 88 wave archives are named only in part).
+- **INFO:** eight references, by type: `0x2100` sounds, `0x2101` banks, `0x2102` players, `0x2103` wave archives, `0x2104`
+  sound groups, `0x2105` groups, `0x2106` files, `0x220B` (the archive's own settings, not read). Each table is a count and a
+  reference `{entry type, pad, offset}` per entry, offsets from the table.
+- **Sounds** (entry type `0x2200`): `+0` file id, `+4` player item id, `+8` volume (u8, 0 to 127), `+0xC` reference whose type is
+  the kind (`0x2201` stream, `0x2202` wave, `0x2203` sequence) and whose offset (from the entry) holds the kind's own data,
+  `+0x14` a flags word (two values in the dump), `+0x18` the sound's own index. For a wave sound the kind's data starts with
+  the index of its entry in the wave sound data file (CWSD).
+- **Files** (`0x220A`): a reference whose type says where the file is. `0x220C` internal: `{u32, offset, size}` at the
+  reference's offset, from the `FILE` block's payload; `0x220D` external: a NUL-terminated path under the sound folder at that
+  offset; type 0 with offset -1: the file is stored only inside a group.
+- **Banks, wave archives, groups:** the first word of each entry is the file id of the CWAR, CBNK or CGRP. Sound groups'
+  first two words are item ids (first and last sound, or -1).
+- **Groups** (CGRP, one per group, in the archive): blocks `INFO` (`0x7800`) and `FILE` (`0x7801`). `INFO` holds a count and
+  references to `{file id, ref 0x1F00 offset from the group's FILE payload, size}`. This is where files that the archive's file
+  table does not place live (the wave sound data files, 13 in the dump).
+- **Wave sound data** (CWSD, in a group): one block `INFO` (`0x6800`) at `+0x20`. Its body has two references: `0x100` a table
+  of `{wave archive item id, wave index}` pairs, and `0x101` a table of wave sound entries (0x8C bytes each). In an entry:
+  `+0x20` a float pitch (1.0 is the wave's own), `+0x24` a byte pan (0x40, the middle, in every entry that was looked at), and
+  at `+0x78` a one-entry table whose entry (type `0x4902`) begins with the row of the wave id table that names the wave.
+
+So a wave sound is: sound entry -> its file (a group-held CWSD) -> entry -> row -> (wave archive, wave) -> the CWAR's wave
+-> a CWAV.
+
+## What is not checked
+
+- **Priority, 3D parameters, the stream detail, the player's limits.** The sound entry's bytes `+9` to `+0xB` are zero in all
+  2,189 entries, so the sound entry holds no priority there, and the words from `+0x1C` on (a stream's `0x220F` and `0x220E`
+  references, a wave sound's and a sequence's own detail) are not decoded. The player gives every sound one priority. The game's
+  own code was not read to find where it takes these from.
+- **Pan and pitch.** Read from the wave sound entry by their position and values (1.0 and 0x40 in most of the few entries looked at; one has a pitch of 1.6), not checked against the game. The player applies pitch; it does not apply pan (every sound is placed by its
+  channels only: a mono sound in the middle, stereo left and right).
+- **Sequences and banks:** counted and listed (1,442 sequence sounds, 31 CSEQ files, 43 CBNK files); their own data is not read.
+- **The `0x220B` settings, the `SEEK` and `REGN` contents, the patricia tree's bit tests.**
+- That the mixer's volume (volume / 127) is what the game applies to a sound's volume: not checked.
+
+## The player (`sound_player.h`)
+
+`SoundPlayer::play_by_name(name)` starts a wave or streamed sound; sequences are refused ("named, not played"). A stream or wave
+becomes one mixer voice per channel (every sound in the game is mono: `docs/discoveries.md`), the left channel to the front
+left and the right to the front right, volume = the sound's volume / 127, pitch = the wave sound's pitch, rate = the file's.
+A looping sound is two buffers per voice: the part before the loop start, then the loop, which the mixer repeats, restoring
+the stored history at the loop start every time round. A loop that starts inside an ADPCM frame (none in the dump) is played
+from decoded samples. When all 24 voices are used the mixer takes back the oldest, and the sound that owned it stops whole.
+Streams come through a callback that returns the file for the archive's path (`stream/<name>.bcstm` under the sound folder);
+the player never touches a path itself. Not wired into the game.
+
+## Dump counts (a local check over the player's own dump, never committed; counts only)
+
+- **Archive:** 2,189 sounds (142 streams, 605 wave sounds, 1,442 sequences), all with a name; 2,386 strings; 412 files
+  (141 external, 258 internal, 13 stored only in groups); 88 wave archives, 51 groups, 89 sound groups, 43 banks, 12 players.
+  Internal and group-held files by magic: 88 CWAR, 51 CGRP, 58 CWSD, 43 CBNK, 31 CSEQ.
+- **Wave sounds:** all 605 resolve to a wave. 405 distinct waves are used: all DSP-ADPCM, 394 mono and 11 stereo; rates 22,050
+  (1), 32,000 (344), 32,728 (46), 44,100 (11), 48,000 (3); 3 loop (none starts off a frame). All 957 waves in the 88 archives
+  read; 0 errors.
+- **Streams:** 141 files, every one named by the archive (one is shared by two sounds); all DSP-ADPCM at 32,728 Hz: 119 stereo,
+  20 four-channel, 1 six-channel, 1 eight-channel; 101 loop (none starts off a frame); every one has a `SEEK` block and none a
+  `REGN` block. All decoded in full: 638,728,190 samples across the channels, 0 errors. (Samples are integers: there is no
+  non-finite value to count.)
+- **Loops are seamless:** in all 248 looping channels, the stored history at the loop start equals the two samples decoded just
+  before it. In all 332 channels the first frame's header equals the stored first-frame header.
+
+## Tests
+
+`tests/audio/sound_tests.cpp` (ledger names `sound_*`, built under the address and undefined-behavior sanitizers): made-up
+CWAV, CSTM, CWAR, CGRP, CWSD and CSAR files built from the layouts above; every expected sample is worked out by hand from the
+ADPCM rule (with all-zero coefficients a sample is the signed nibble shifted by the scale; with a coefficient of 2048 it adds
+the last sample). They cover each encoding, blocks across a seam, loops and their history, a last block that stops mid-frame, every table of the archive
+and the wave sound chain, the player's routing, volume, pitch, loop context and voice take-back, and every prefix and
+every damaged byte of each made-up file.

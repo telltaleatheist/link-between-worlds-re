@@ -1,0 +1,102 @@
+// The game's sound archive (CSAR), read from the player's own copy: the string table and name lookup, the info tables (sounds,
+// sound groups, banks, wave archives, groups, players, files), the files stored inside it or in its groups, and the wave sound
+// data (CWSD) a wave sound names its wave through. Sequences (CSEQ) and banks (CBNK) are listed, never read.
+// Layouts, how each field was checked and which are not: docs/sound.md. The bytes stay in the caller's buffer.
+//
+// Every number is treated as hostile: offsets and sizes are range-checked with wrap-safe 64-bit arithmetic, counts are capped,
+// chains are bounded, and a refusal clears everything.
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace albw_audio {
+
+enum class CsarStatus { Ok, Truncated, BadMagic, BadBom, BadSection, BadStrings, BadInfo, TooBig };
+
+enum class SoundKind : uint8_t { Stream = 1, Wave = 2, Sequence = 3 };
+
+// An item's id: its type in the top byte, its index in the table of that type below.
+constexpr uint32_t item_type(uint32_t id) { return id >> 24; }
+constexpr uint32_t item_index(uint32_t id) { return id & 0xFFFFFF; }
+enum ItemType : uint32_t { kItemSound = 1, kItemSoundGroup = 2, kItemBank = 3, kItemPlayer = 4, kItemWaveArchive = 5, kItemGroup = 6 };
+
+struct CsarSound {
+    SoundKind kind = SoundKind::Wave;
+    uint32_t file_id = 0;        // the entry of the file table: a stream's external file, or the file holding a wave sound's CWSD
+    uint32_t player_id = 0;      // an item id of type player
+    uint8_t volume = 0;          // 0..127
+    uint32_t flags = 0;          // the word at +0x14, kept whole (docs/sound.md)
+    uint32_t detail = 0;         // Wave: the index of the entry in the CWSD file; Sequence and Stream: 0 (not decoded)
+};
+
+struct CsarFile {
+    enum Kind : uint8_t { InGroup, Internal, External } kind = InGroup;   // InGroup: stored only inside a group (CGRP) file
+    uint64_t offset = 0, size = 0;   // Internal: into the archive file
+    std::string path;                // External: the path under the sound folder
+};
+
+struct CsarItem { uint32_t file_id = 0xFFFFFFFFu; };   // banks, wave archives and groups: the file holding them
+
+struct CsarFileView { const uint8_t* data = nullptr; size_t size = 0; };
+
+// One wave sound resolved: where its wave is and its own pitch and pan.
+struct CsarWaveRef {
+    uint32_t archive_index = 0;   // index into wave_archives
+    uint32_t wave_index = 0;      // the wave inside that archive
+    float pitch = 1.0f;           // the entry's pitch (1.0 is the wave's own)
+    uint8_t pan = 64;             // 0 left .. 127 right, 64 center
+};
+
+class Csar {
+public:
+    // The archive stays referenced: `data` must outlive the Csar and what it hands out.
+    CsarStatus parse(const uint8_t* data, size_t size);
+    void clear();
+
+    const std::vector<CsarSound>& sounds() const { return sounds_; }
+    const std::vector<CsarItem>& sound_groups() const { return sound_groups_; }
+    const std::vector<CsarItem>& banks() const { return banks_; }
+    const std::vector<CsarItem>& wave_archives() const { return wave_archives_; }
+    const std::vector<CsarItem>& groups() const { return groups_; }
+    size_t player_count() const { return player_count_; }
+    const std::vector<CsarFile>& files() const { return files_; }
+    size_t string_count() const { return strings_; }
+    size_t group_files_found() const { return group_files_; }   // files located inside groups
+
+    // A name's item id (type in the top byte), 0xFFFFFFFF when absent. Names are the archive's labels.
+    uint32_t find(const std::string& name) const;
+    // A sound's name ("" if it has none).
+    const std::string& sound_name(size_t index) const;
+
+    // The bytes of file `file_id`: an internal file straight from the archive, a group-held file from inside its group. False for
+    // an external file or one not found.
+    bool file_view(uint32_t file_id, CsarFileView* out) const;
+
+    // Resolves a wave sound (its CWSD entry) to the wave archive, wave index, pitch and pan. False if any link is out of range.
+    bool resolve_wave(const CsarSound& s, CsarWaveRef* out) const;
+    // The CWAV bytes of a resolved wave (a slice of its wave archive file).
+    bool wave_view(const CsarWaveRef& r, CsarFileView* out) const;
+
+private:
+    const uint8_t* d_ = nullptr;
+    size_t n_ = 0;
+    std::vector<CsarSound> sounds_;
+    std::vector<CsarItem> sound_groups_, banks_, wave_archives_, groups_;
+    size_t player_count_ = 0, strings_ = 0, group_files_ = 0;
+    std::vector<CsarFile> files_;
+    std::map<std::string, uint32_t> names_;
+    std::vector<std::string> sound_names_;
+    std::map<uint32_t, CsarFileView> group_held_;   // file id -> bytes inside a group file
+};
+
+// The wave sound data file (CWSD): the table of wave ids and entry `index`'s own wave (as an index into that table), pitch and
+// pan. Returns false on a refusal or an index past the entries.
+struct CwsdWave { uint32_t archive_item = 0, wave_index = 0; float pitch = 1.0f; uint8_t pan = 64; };
+bool cwsd_read_entry(const uint8_t* file, size_t size, uint32_t index, CwsdWave* out);
+// How many entries a CWSD file holds (0 on a refusal).
+uint32_t cwsd_entry_count(const uint8_t* file, size_t size);
+
+}  // namespace albw_audio

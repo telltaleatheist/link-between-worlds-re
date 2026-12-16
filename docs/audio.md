@@ -247,6 +247,8 @@ Addresses are the USA binary's, from `shared/platform_replacements.tsv`. "Voice"
 | 003DDB68, 003DD088, 003DD410, 003DD060, 003DC398 | the sound thread, its profiling and counters | not the mixer: the game loop calls `mix_frame` once per frame owed (`frames_owed_this_step`) |
 | 003DD64C | the CPU-side ADPCM block decoder | stays decompiled; the mixer's `adpcm_sample` is the same rule |
 
+The game's own sound files (the sound archive, waves and streams) and a by-name player that feeds this mixer: `docs/sound.md`.
+
 ## Settings: `[audio]` in settings.toml (`docs/config.md`)
 
 | key | meaning | default |
