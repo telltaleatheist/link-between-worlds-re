@@ -1,0 +1,112 @@
+# What is on the touch screen
+
+A catalog of every page and state the game's bottom screen can show, made from the layout files in the player's own dump,
+for the one-screen design (ALBW-14): which pages become paged menus, which pieces become HUD, which are prompts, and which
+are not needed. Names, counts and pane structure only: no textures, no message text. Read by `tools/layout.py`
+(tests: `layout_*`, `anim_*`); the survey itself is a local run and is not committed.
+
+## How the layouts were read
+
+- The dump has **147 layout files** (`.bflyt`, magic `FLYT`: 146 of version 0x03000000, one of 0x02020000) and **907 layout
+  animations** (`.bflan`), all in the 16 `Lyt_*.arc` archives under `/Archive`. Every one of the 1,054 reads without error.
+  The checks that say the reader is right, over the whole dump: every layout's own name equals its file name; every one of
+  its 270 part references (`prt1`) names a layout that exists; every group names panes that exist; every text box's label
+  is a plain identifier; every texture name ends in `.bflim`; the only font any layout names is `MessageFont.bffnt` (82
+  layouts; 65 name none).
+- The game's own loader at 00404664 takes `FLYT` with version 0x03000000 (the `ldr r1, =54594C46 / mov r2, #0x3000000 /
+  bl 003E6600` at 00404680 to 00404690) and walks blocks by the sizes at +4. The one version-0x02020000 file (`Gm_Heart`)
+  would fail that check; no code in code.bin names it (0 references). Whether it is ever loaded: not checked.
+- The game names layouts with the format strings `%s.bflyt` (at 006A8844, referenced at 00404378 and 00404510; another copy
+  at 00167714, referenced at 001674DC) and `%s_%s.bflan` (at 00166FD0 and 006A8838), and the archives with `/Archive` and
+  `%s.arc` (at 00503E3C and 00503E48; 00503D30 refers to the first). The 16 archive names are registered in one table at
+  0074F5C0 by the static initializer at 005A123C.
+- 102 of the 147 layout names are found as strings in code.bin (for example the page layouts at 005F278C `Gm_SRCMainSystemBaseB`,
+  005F2B20 `Gm_StadiumB`; 005E3A2B `MainSystemDungeonMapB`, 005E3EAB `MainSystemCollectContentsB`). They sit in static
+  initializers that register pages (for example 005E3958 for the dungeon map). Which screen a page draws to is **not read
+  from code**; it is decided as below.
+
+## Which screen a layout belongs to
+
+A layout declares its own screen size (the `lyt1` block): **400x240 is the top screen, 320x240 the bottom screen.** Of the
+147: 91 are 400 wide and 56 are 320 wide. The rule that holds for every layout:
+
+- A layout no other layout uses as a part (a stand-alone page, 108 of them) belongs to the screen of its size: 64 top, 44
+  bottom.
+- A part (39 layouts used by other layouts) is drawn inside its parent and belongs to the parent's screen, whatever its own
+  size says. Eight parts disagree with their parent: `Gm_CategoryBtn`, `Gm_CategoryIconBtn`, `Gm_CollectItemBtn`,
+  `Gm_SelectItemBtn`, `Gm_SelectItemRootBtn` and `Gm_SelectItemSlideBtn` are 400 wide but sit in bottom pages, and `Gm_Key` and
+  `Gm_HeartEffects` are 320 wide but sit in the top HUD. Four parts are used by both screens (`Cm_ItemIcon`, `Gm_RupeeNum`,
+  `Gm_HeartActive`, `Gm_HeartInactive`).
+- The file names agree: of the 80 that end in `T` or `B`, 57 `T`s are 400 and 22 `B`s are 320. The one exception,
+  `Gm_SRCListArrowB`, is the lower arrow of a list (`T` and `B` are Top and Bottom of the arrow there, not the screen).
+- A Link Between Screens' own text says the same for the pages it names: `Gm_StadiumB` is the only Octoball Derby layout
+  on the touch screen, `Gm_MainSystemDungeonMapB` is the dungeon map, `Gm_WarpBtnD` and `Gm_WarpBtnL` are the weathervane
+  map's buttons.
+
+## How a bottom page is built
+
+Each page is a layout of panes (`pan1` plain, `pic1` picture, `txt1` text box, `wnd1` window, `bnd1` bounding box, `prt1` part)
+in a tree, plus groups the animations act on. **A touch target is a bounding box (`bnd1`), always named `B_...`.** Buttons
+are parts (`prt1`, named `L_...`) that reuse a small layout holding one `B_Btn_00`, so a button's target is written
+`L_Item_00/B_Btn_00` here: the part's name, then the box inside it. A text box (`txt1`) carries a label, not the message: the
+words come from the game's message files, and the label names where they go.
+
+## The catalog
+
+Design verdicts follow the design note (Link's Awakening-style paged menus; Select opens them; Start does what it always
+did; a corner "skip" prompt). **Menu page** = a page in the paged menu. **HUD** = drawn over the game. **Prompt** = shown for
+a moment, with its own input. **Not needed** = nothing the one-screen game has to show.
+
+| # | Page or state | Layouts (archive) | What it shows | Touch targets | Textures (names, main families) | One-screen design |
+|---|---|---|---|---|---|---|
+| 1 | **The frame in play** (always up with the map or a menu) | `Gm_MainSystemBaseB` (Lyt_Game); parts `Gm_CategoryBtn` x3, `Gm_CategoryIconBtn` | the wood frame; the B-button slot with the sword, the master sword's three levels and the swim icon; the rupee count; four buttons | `L_Warp_00/B_Btn_00` (Irene's bell), `L_Collect_00/B_Btn_00` (Gear), `L_Item_00/B_Btn_00` and `L_Item_01/B_Btn_00` (Items) | `Cmn_CategoryBase`, `Cmn_CategoryBtnOff`, `Wood_01`, `Wood128_02`, `ISS_BbtnBase_00`, `ISS_BbtnIcon_00`, `II_MKen32_00` to `_02`, `II_SwordA32_00`, `II_Rupy_00`, `II_Warp32_01`, `II_Kinshi32_00`, `CIS_Mizukaki_00` | split: the B slot and the rupee count are HUD; the four buttons become the menu's page tabs (Select opens them) |
+| 2 | **Field map** | `Gm_FieldMap` (Lyt_Field); parts `Gm_MapSwitch`; pieces `Gm_Pin`, `Gm_PinSticked`, `Gm_LinkChecker`, `Gm_DestinationIcon`, `Gm_RaceGoalIcon`, `Gm_AreaMapArrow`, `Gm_PointingMarker` (Lyt_Game) | the world map, which scrolls; a switch between two maps; Link's marker; the pin stock; the destination and race-goal marks; an arrow on each edge that scrolls the map | `B_AreaMap_00` (drag the map), `B_PinUsableArea_00` (place a pin), `B_StateBase_00` (the pin stock), `B_BtnScope_00` (zoom), `B_BtnKinSta_00` (the Maiamai view), `L_MapSwitch_00/B_MapSwitch_00` (switch map); pins: `B_StateStick_00`, `B_PinL_00`, `B_PinS_00` | `FieldMapBase_00`, `_01`, `_03`, `_04`, `DummyMapTexture`, `MapScopeBright`, `MapScopePlus`, `MapSwitch_00` to `_02`, `PinShadow`, `PinStickedBase`, `PinInvalid_00`, `PinAlpha`, `PinBB`, `PinBright`, `LinkChecker_00`, `LinkChecker_01`, `DestinationIcon`, `RaceGoalIcon`, `AreaMapArrow`, `PointingMarkerL_00`, `_01`, `PointingMarkerS_00`, `_01` | menu page "Map" (first page). Zoom and the switch become buttons; scrolling is the stick; the marker for the pointer is not needed with a controller |
+| 3 | **Pin menu** (a pin was placed or picked) | `Gm_PinMenuWindow` (Lyt_Field) | a balloon over the pin: pin colors red, blue, yellow, and delete | `B_BrightR_00`, `B_BrightB_00`, `B_BrightY_00`, `B_PinBtnDelete_00` | `PinBalloonBaseB_00`, `_01`, `PinBalloonBright`, `PinBalloonDeleteOff00`, `PinBalloonRed01` | prompt on the map page (a small popup at the cursor) |
+| 4 | **Maiamai view of the map** | the field map's own groups `G_BtnKinsta_00`, `G_IconKinsta_00`; `Gm_MaskKinstaBtn` (Lyt_PowerUp) | the map with the Maiamai marked | `B_BtnKinSta_00` (the button; inside `Gm_FieldMap`) | `KinstaBackIcon`, `KinstaIcon`, `BtnKMap_00`, `BtnKMap_00S`, `BtnExtension00`, `BtnExtensionS`, `MaskKinsta` | a button on the map page. "Kinsta" is read as the Maiamai from the button's place on the map; the game's own naming: not checked |
+| 5 | **Dungeon map** | `Gm_MainSystemDungeonMapB` (Lyt_Dungeon); parts `Gm_FloorButton` x4, `Gm_UpButton`, `Gm_DownButton`; icons `Gm_DungeonIconB` | the dungeon's floor plan in a stone frame, the dungeon name, the floor buttons and an up and a down arrow; icons for stairs, valves, a propeller, a warp point, the entrance and Link | `L_FloorButton_00/B_FloorButton_00` to `_03`, `L_UpButton_00/B_UpButton_00`, `L_DownButton_00/B_DownButton_00`, `B_MemoArea_00` (named for a memo area; what it does: not checked) | `DungeonMapBase_00`, `DungeonMapOutLineB`, `DungeonMapOutLineR`, `FloorBtnBase`, `FloorBtnBright`, `FloorBtnCheckOff`, `FloorBtnNormalOff`, `FloorBtnAlpha`, `ArrowUpBase`, `ArrowDownBase`, `DMBtnMask_00`, `DMBtnMask_01`, `MapIcon32Boss`, `MapIcon32LinkG` | menu page "Map" in a dungeon (replaces the field map): floors on shoulder buttons or up/down |
+| 6 | **Kingdom maps** | `Gm_KMapLight` (Lyt_Light), `Gm_KMapDark` (Lyt_Dark) | a picture per region with a label each (9 in Hyrule, 7 in Lorule) | none | `KMapLight_00` to `_07`, `KMapDark_00`, `_02`, `_03`, `_04`, `_06` | when and where the game shows them: not checked. Likely the zoomed-out map page; decide from play |
+| 7 | **Irene's weathervane map** | `Gm_WarpBtnL`, `Gm_WarpIconL` (Lyt_Light); `Gm_WarpBtnD`, `Gm_WarpIconD` (Lyt_Dark); `Gm_WarpBalloon`, `Gm_WarpChoices` (Lyt_Field) | the map with a button on each weathervane that has been visited, new and already-visited marks, a balloon with the place's name, then OK, Cancel and Back | `B_WarpBtn_00` (one per weathervane); `L_BtnOK_00/B_Btn_00`, `L_BtnCancel_00/B_Btn_00`, `L_BtnBack_00/B_Btn_00` | `WarpBtnD_00`, `WarpBtnD_03`, `WarpIconDNew_00`, `WarpIconDNewF_00`, `WarpBalloonLT`, `WarpBalloonRT`, `Cmn_CategoryBtnOff` | menu page "Warp" (opened by the bell, as the base frame's bell button does); the OK/Cancel is a prompt |
+| 8 | **Items** | `Gm_MainSystemItemB` (Lyt_Game); parts `Gm_SelectItemBtn` x22, `Gm_SelectItemRootBtn` x2, `Gm_SelectItemSlideBtn`; pieces `Gm_ItemSelectFrame`, `Gm_ItemSelectBaloonB`, `Gm_ItemSelectTextB` | a scrolling window of 20 item slots, a scroll bar, the X and Y shortcut buttons, a cursor, a description strip, and a "Decide" balloon | `L_ItemPanel_00/B_Btn_00` to `L_ItemPanel_19/B_Btn_00`, `L_SlideBtn_00/B_Btn_00`, `L_Xbtn_00/B_Btn_00` and `/B_Btn_01`, `L_Ybtn_00/B_Btn_00` and `/B_Btn_01`, `L_Drag_00/B_Btn_00`, `L_Drag_01/B_Btn_00`, `L_Close_00/B_Btn_00`; the balloon `B_Decide_00` | `ISS_ItemBtnOff01`, `ISS_ItemBtnOn01`, `ISS_RootBtnOnOff`, `ISS_BbtnCursor_03`, `_04`, `ISS_OkiniFrame_00`, `ISS_OkiniMeterBtn_00`, `ISS_OkiniMeterMemori_00`, `ISS_SCFrameBase_02`, `_03`, `ISS_SCScroll*`, `ISS_WindowFrame*`, `ISS_XbtnIcon_00` to `_02`, `ISS_YbtnIcon_00`, `_01`, `ISS_SCBtnDecide_00`, `ISS_CursorBase_00`, `_01`, `_04`, `ISS_Cursor_00`, `ISS_CursorPushX_00`, `ISS_CursorPushY_00` | menu page "Items": a grid with a cursor; drag-to-assign becomes select then press X or Y |
+| 9 | **Items: first-time tutorial** | `Gm_ExplainItemMaskB`, `Gm_ExplainItemSetB` (Lyt_Game) | dimming masks over the Y button, X and Y, the item, the bell-less item and the scroll handle, with two balloons ("drag", "drop") | none | `ISS_OkiniMeterBtnMask_00`, `ISS_RootBtnMask_00`, `ISS_TutorialFukidashi_00` to `_02`, `AI_Attention_00`, `AI_Attention_02` | not needed (the drag it teaches is gone with a controller); keep the plain item-change hint as a prompt |
+| 10 | **Gear** | `Gm_MainSystemCollectB` (Lyt_Game), `Gm_MainSystemCollectContentsB` (Lyt_Collect); part `Gm_CollectItemBtn` x26 | 26 slots, each a piece of gear or a counter, in the same wood frame | `L_Close_00/B_Btn_00`; each slot `L_<name>_00/B_Btn_00` for `Sword`, `Clothes`, `Shield`, `Bracelet`, `Glove`, `Boots`, `Mizukaki`, `Bee`, `Torisetsu`, `PendantR`, `PendantB`, `PendantG`, `Kjy`, `Zor`, `Grn`, `Inp`, `Mpl`, `Rcy`, `Sis`, `Heart`, `Rupee`, `Kinsuta`, `KimoB`, `KimoY`, `KimoP`, `Kouseki`; counters are text labels `T_Rupee_00`, `T_Kinsuta_00`, `T_KimoB_00`, `T_KimoY_00`, `T_KimoP_00`, `T_Kouseki_00` | `CIS_Base_00`, `CIS_Sword_00`, `CIS_PowerUpSword_00`, `Wood_01`, `FR_DecoFrameBase32_01`, `FR_DecoFrameLB64_02`, `FR_DecoFrameLT64_02`, `PT_JamiJami32_02`, `CIS_BaseBokashi_00` | menu page "Gear": a grid; what touching a slot does is code, not layout: not checked |
+| 11 | **Shop explanation** | `Gm_ShopTutorialB` (Lyt_Game), `Gm_RentalShopTutorialB` (Lyt_Rental) | a paper card with an item picture, its name and its text, with one looping animation per item (about 25 in the shop card) | none | `ST_PaperBG`, `ST_PaperCorner`, `ST_FontNormal`, `FR_DecoKado32_00`, `FR_IndexFrameL_02`, `IG_WindowBokashi_00`, `Wood_01`, `ST_Bom_01`, `ST_Hmr_00`, `CIS_Shield_00` | prompt (an info card beside the item for sale). There is **no bottom-screen shop list**: of the 56 bottom-sized layouts none, by its pane names, is a list of wares; where the wares are shown: not checked |
+| 12 | **Shadow Link battle** (the StreetPass duel; the `SRC` layouts) | `Gm_SRCMainSystemBaseB` (Lyt_Versus), `Gm_SRCSettingB`, `Gm_SRCShadowLinkInfoB` (Lyt_Game) | the duel's frame: the opponent's name and medals, a row of 19 inactive heart slots and one active heart, the rupee count, the item icons (7 parts), with four level animations (`Lv1` to `Lv4`) | none | `SRC_KenshouBase_00`, `SRC_Medal32_00`, `SRC_MedalNum_00`, `SRC_Heart_00`, `SRC_WinFrame_00` to `_04`, `SRC_FrameLight_00`, `SRC_SoubiBase_00`, `SRC_SoubiItemBase_00`, `SRC_SoubiSubBase_00`, `SRC_Otachidai_00`, `HeartFrameL`, `HeartHL`, `HeartInactiveBlank`, `Heart_00`, `Heart_01` | HUD (hearts, rupees, items are the game's HUD) plus a prompt for the opponent's info |
+| 13 | **Octoball Derby** | `Gm_StadiumB` (Lyt_Stadium) | a wood card with a window and a caption saying what the stick does | none | `SlidePadCaption`, `DialogWindow_00` to `_03`, `Wood_01` | prompt (a corner hint for the first seconds of a turn at bat) |
+| 14 | **Cutscene skip** | `Cm_SkipB` (Lyt_Demo) | a plain backdrop and a Skip button | `B_SkipBtn_00` | `SkipBtnOffL`, `SkipBtnOffR`, `SkipBtnOn`, `8x8White_00` | prompt: the corner "skip" prompt in the design note; Start skips |
+| 15 | **Title** | `Mn_TitleB` (Lyt_Menu) | the title's backdrop and a "press a button" line | none | `FileSelectBG` | not needed (the title is a full-screen of its own) |
+| 16 | **Story told in paintings** | `Mn_StoryDemoB` (Lyt_Menu) | one text card under the painting on the top screen | none | `FS_DemoBase_00` | prompt: the text goes with the painting, in the middle of the view |
+| 17 | **File select** | `Mn_FileSelectB`, `Mn_FileSelectBtn`, `Mn_FileState`, `Mn_FileMenuBtn`, `Mn_FileStartBtn`, `Mn_FileBackBtn`, `Mn_FileHardModeBtn` (Lyt_Menu) | three file plates with number, hearts (20 slots), the Hero Mode mark and the file's progress icons (seven sage icons and three emblems); the Copy, Delete, Start, Back, name, normal and hard mode, and OK buttons; delete's three-command confirm; a "files full" notice | `B_FileOne_00` (each plate); `L_Copy_00/B_FileMenuBtn_00`, `L_Delete_00/B_FileMenuBtn_00`, `L_Start_00/B_FileStartBtn_00`, `L_Back_00/B_BackBtn_00`, `L_SetName_00/B_FileMenuBtn_00`, `L_NormalMode_00/B_FileMenuBtn_00`, `L_HardMode_00/B_FileHardModeBtn_00`, `L_OK_00/B_FileMenuBtn_00` | `FileBtn_01`, `FileBtnB_00`, `FileBtnC_00`, `FileBtnT_00`, `FileHeart00`, `FileNumberBase`, `FileNumberBaseHard`, `FileNumberOne`, `FileMenuBtnC00`, `FileMenuBtnOff00`, `FileMenuBtnHardC00`, `BackBtnOff`, `DeleteCommandL`, `DeleteCommandR`, `DeleteCommandX`, `FileHeadLine_00` to `_02`, `CIS_Pendant_00` to `_02` | a full screen of its own (the file select, drawn as a page in the middle of the window) |
+| 18 | **Name entry** | none in the layouts | `Mn_KeyBoardGuideT` (top) is the only layout that mentions it | not in any bottom layout | | the keyboard itself is not in a layout; whether the game uses a system keyboard for it: not checked. Needs an on-screen text entry of our own |
+| 19 | **Generic pieces** | `Cm_ScreenB`, `Cm_HomeBtnB`, `Cm_AbtnIcon`, `Cm_SelectFrame` (Lyt_Common) | a full-screen fade, the "HOME menu not available" sign, an A-button icon with a flash, the file select's cursor | none | `8x8White_00`, `HomeNixSign_NW4C`, `BI_AbtnIcon_00`, `BI_AbtnIconFlash_00`, `FileSelectCursor`, `FileSelectCursor_01` | not needed (the fade is the menu's own; the HOME sign has nothing to guard) |
+
+Counts: the 44 stand-alone bottom layouts are covered by rows 1 to 19 as the pages and pieces named above; the other 12
+bottom-sized layouts are parts (`Gm_UpButton`, `Gm_DownButton`, `Gm_FloorButton`, `Gm_MapSwitch`, `Mn_FileBackBtn`,
+`Mn_FileHardModeBtn`, `Mn_FileMenuBtn`, `Mn_FileStartBtn`, `Mn_FileState`, `Gm_HeartEffects`, `Gm_HeartInactive`, `Gm_Key`) named
+in the rows (the last three are pieces of the top screen's HUD). The 44 stand-alone bottom layouts hold **95 touch-target boxes** between them (counting every instance of a part, so the item grid's 20 slots and the gear page's 26 each count). The 91 top layouts (message windows, the HUD's hearts and rupees, titles, the credits, minigame results, the
+`Lyt_Obaba` pages) are the top screen's, and are not in this catalog.
+
+## Against A Link Between Screens
+
+Its `screen.cpp` tells the touch screen's frame from the textures it draws (a hash of each texture's content) and keeps
+six frames (`None`, `Play`, `Title`, `Menu`, `Story`, `Game`). It names twelve situations: play (the map scroll, rupees, pins,
+zoom, the B slot, the Gear and Items buttons), the dungeon map, Items, Gear, the weathervane map, the cutscene Skip button,
+the file select (its list and its other screens), the title, the story card, Octoball Derby's card, the cucco minigame's
+black cover, and the bell moved beside the screen.
+
+- **We agree on:** rows 1, 2, 5, 7, 8, 10, 13, 14, 15, 16 and 17.
+- **They treat as one "Menu" what we list apart:** the pin menu (3), the Maiamai view (4), the kingdom maps (6), the
+  weathervane's OK, Cancel and Back (7), the Items tutorial (9), the shop explanation (11) and the Shadow Link battle (12).
+  Their code says nothing of the Shadow Link pages, the kingdom maps or the pin menu (a search of their `native/runtime/albw` for those words: none), mentions the shops only in a comment (`screen.cpp` line 925) and "Maiamai" only as a save-field offset.
+- **They see that we cannot from files:** the cucco minigame's black cover (a screen painted over in solid black: no layout is named for it; not checked here) and the bell moved beside the screen (a presentation choice of theirs).
+- **We have that they cannot:** the structure of each page: every touch target by pane name (95 boxes across the 44 stand-alone bottom layouts), the
+  groups and animation names, the 20 item slots and the 26 gear slots, and which layouts are top and bottom.
+
+## Not settled
+
+- The layout loader 00404664's part for materials and text is not read; the material and text-box layouts in
+  `tools/layout.py` are worked out from the files and checked across all 147 (the part and group references all resolve), not
+  from the loader.
+- Which page opens when, and by which button, is game logic and is not in the layouts.
+- `Gm_Heart` (version 0x02020000) is probably never loaded: nothing names it and the loader's header check would refuse it.
+  Not checked in play.
+- What a gear slot or an item slot does when touched: code, not layout.
