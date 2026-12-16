@@ -135,7 +135,8 @@ code is in `src/platform/assets/layout.h`.
   after the properties (new materials, text) change what is drawn, not where, and are not read.
 - **Not applied:** rotation (no bounding box in the dump has one, and the reader says if one does); a layout's own `lyt1` origin byte.
 - **What it cannot know:** a layout's base state. `Gm_FieldMap`'s zoom and Maiamai buttons sit left of the screen's edge in the
-  file (their animations slide them in); the reader gives the file's positions and does not play animations.
+  file (their animations slide them in); the reader gives the file's positions. Posing the panes with an animation first is
+  `layout_anim` (below).
 
 ## How the d-pad moves between targets
 
@@ -146,3 +147,54 @@ distance along the direction above 0) and inside a cone (60 degrees either side 
 twice its distance across the direction; ties go to the smaller cross distance, then the lower index; a hidden or disabled target is
 neither a start nor a candidate; wrapping is optional per page and goes to the best aligned target at the far side. Centers are used
 instead of edges because the pages mix 44-pixel slots with 320-pixel bars: a bar's center sits above or below every slot beside it.
+
+## Layout animations (the runtime reader)
+
+`src/platform/assets/layout_anim` reads the touch screen's animation files (`.bflan`, 907 of them, all read without refusal) and poses
+a layout's panes with them; `src/platform/ui/page_targets` places the posed page and gives its Bounding panes as navigation targets.
+The file's framing is the layout's. The page block (`pai1`) holds the frame size, a flags word whose bit 0 is "loops" (78 files, among them `*_Loop` and `*_Wait` ones; read from the names, not from the game's code; the
+rest hold at the end), and a table of targets, each a pane or a material with up to a few tags. The tags that matter here:
+
+| Tag | Targets | Curve |
+|---|---|---|
+| `FLPA` | pane transform: 0-2 translate x y z, 3-5 rotate x y z, 6-7 scale x y, 8-9 size width height | Hermite |
+| `FLVI` | visibility (0), non-zero shows | step |
+| `FLVC` | vertex colors 0-15, and pane alpha as target 16 (0 to 255) | Hermite |
+| `FLMC`, `FLTS`, `FLTP`, `FLFS`, `FLAC` | material color, texture transform, texture pattern, and two more | read, not applied |
+
+A curve has one type byte; the files use only 1 (step: FLVI and FLTP) and 2 (Hermite: everything else). There is no separate "linear"
+type: a straight slide is a Hermite curve whose slopes are the chord (the field map's -162 to -208 over 20 frames carries -2.3 per frame
+at both ends). A Hermite key is a frame, a value and a slope in value per frame; a step key is a frame and a 16-bit value.
+
+**Evaluation is the game's own** (the tiebreak the story asked for), found in the animation tag walker at `0x003FE8C8` (it dispatches
+on the tag's four letters): the Hermite
+search and blend is `0x003FF720` and the step search is the loop at `0x003FEB54`. Read from that code: a curve with one key, or a
+frame at or before the first key, gives the first value; at or after the last key, the last value; otherwise a binary search finds the
+bracketing keys (a frame equal to a key's frame falls in the earlier gap); a frame within 0.001 of the upper key gives that key's value
+(or the next key's when two keys share a frame, which is how a jump is stored); a step curve gives the lower key's value; a Hermite curve
+blends with the basis `h0 = 2t^3 - 3t^2 + 1`, `h1 = -2t^3 + 3t^2`, `h2 = t^3 - 2t^2 + t`, `h3 = t^3 - t^2`, as
+`h0*v0 + h1*v1 + dt*(h2*s0 + h3*s1)`; the constants (1, 2, 3, -2) are the words at `0x003FF888`-`0x003FF894` and the 0.001 at
+`0x003FF880`. The reader works the basis in the same order as the VFP code so the rounding is the same. Not checked: the code that
+moves the playing frame forward and decides when a looping animation wraps (our rule is the file's flag: wrap at the frame size).
+
+**Key frames are the animation's own time.** Each file also has a `pat1` block with a start and end frame; in the 907 files these name a
+stretch of a longer timeline and are not used. Many files have keys outside
+`0..frame size` (1,124 curves have a key past the frame size, 1,077 have a negative frame) and they are evaluated as written.
+
+**Which animation is a page's open state.** From the code: not found. The field map's controller (`0x0044C460`-`0x0044E87C`) is a state
+machine that registers its animations by name and index in `0x0044BB94` (`InBtnScope` is index 4 and `OutBtnScope` index 5) and starts
+them through the play helper `0x002317C0` from several states, but which call is "the page opened" was not traced to the end. So the
+choice is **by name**: an animation of the page whose name after `<page>_` is `In` or `In` followed by a capital letter or digit
+(`In`, `In2Btn`, `InBtnScope`, `InIcon`), and not `InOut...`. Pages with one clear in-animation (the field map's `InBtnScope`, the
+base page's `In`/`In2Btn`/`InIcon`, the items page's `InBtn`) are right by this rule; the rule also takes sub-state animations that are
+not a page opening (`Mn_FileSelectB`'s `InDelete` and `InFileFull`, `Gm_PinMenuWindow`'s `InBalloon`, `Gm_WarpBtnL`'s `InShine`), so a
+page's choice is a list that someone checks when the page is wired in. Where a page has several, they are all applied, at the largest
+frame size among them, each held at its own end.
+
+**Local check** (a survey over the dump, not committed): of the 44 bottom pages, 32 have an open animation by this rule; 112 panes of
+those are posed and every animation target name is a pane of its page (none unmatched). Only one page's numbers change from the base
+state to the open state: `Gm_FieldMap` goes from 1 target wholly off-screen to 0; its two buttons land at x -4..50, y 0..52
+(`B_BtnScope_00`) and x -7..40, y 55..99 (`B_BtnKinSta_00`) in screen pixels, from x -50..4, y -46..6 and x -55..-8, y 55..99 in the
+base state: on screen, though the left 4 and 7 pixels still lie past the edge. Across all pages, off-screen targets go from 1 to 0,
+unreachable stay at 4 and non-returning pairs at 28 (no animation changed a page's navigation but the field map's, which only moved a
+target onto the screen).

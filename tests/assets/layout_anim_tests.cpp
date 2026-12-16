@@ -263,6 +263,19 @@ static void test_ar_apply() {
     CHECK(t[1].nav.enabled, "half alpha is still shown (127.5 rounds to 128)");
     page_targets(make_page(), aas, 10, no_parts, &t);
     CHECK(!t[1].nav.enabled, "alpha 0 is hidden");
+    // every pane-transform target lands in its own field: 3-5 rotate, 6-7 scale, 8-9 size, 0-2 translate (single keys hold their value)
+    B tf = build_anim(10, 0, {{"B_Fixed", false, {{"FLPA", {{2, 0, {{0, 11, 0}}}, {2, 1, {{0, 12, 0}}}, {2, 2, {{0, 13, 0}}}, {2, 3, {{0, 21, 0}}},
+                                                           {2, 4, {{0, 22, 0}}}, {2, 5, {{0, 23, 0}}}, {2, 6, {{0, 2, 0}}}, {2, 7, {{0, 3, 0}}},
+                                                           {2, 8, {{0, 60, 0}}}, {2, 9, {{0, 10, 0}}}}}}}});
+    Anim ta;
+    CHECK(anim_parse(tf.data(), tf.size(), &ta) == AnimStatus::Ok, "transform animation parses");
+    Layout tp = make_page();
+    apply_anim(&tp, ta, 3);
+    const LayoutPane& bf = tp.panes[3];
+    CHECK(bf.translate[0] == 11 && bf.translate[1] == 12 && bf.translate[2] == 13, "translate x y z");
+    CHECK(bf.rotate[0] == 21 && bf.rotate[1] == 22 && bf.rotate[2] == 23, "rotate x y z");
+    CHECK(bf.scale[0] == 2 && bf.scale[1] == 3, "scale x y");
+    CHECK(bf.size[0] == 60 && bf.size[1] == 10, "size width height");
     Layout base = make_page();
     page_targets(base, as, 20, no_parts, &t);
     CHECK(near(base.panes[1].translate[0], -300), "page_targets works on a copy");
