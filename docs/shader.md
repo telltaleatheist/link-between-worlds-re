@@ -1,0 +1,98 @@
+# Vertex shaders, as a CPU reference
+
+`src/platform/gfx/shader/` reads the PICA200's shader programs (the DVLB/SHBIN container: a `.bsm` file, or the shader section
+of a BCH) and runs one entry on one vertex: `run(program, entry, uniforms, inputs, outputs)`. With the combiner
+(`docs/combiner.md`) and the lighting (`docs/lighting.md`) it is the last piece of the GPU's ground truth: the answer a shader we
+generate, or a renderer, is checked against. It runs GPU programs, never the game's CPU code. No GPU code, and the game does not
+call it yet. `tests/gfx/shader_tests.cpp` is the test program; `tests/differential/test_shader.py` registers each test with the
+ledger (`shader_*`). The files: `shader_binary.cpp` (the reader), `shader_run.cpp` (the interpreter), `shader_float24.cpp` (the
+24-bit float), `shader_disasm.cpp` (the disassembler, for docs and debugging; output stays local).
+
+Sources: the layouts and rules were checked against albw-native's `native/assets/dvlb.c` (GPL-2.0-or-later, credit spacestate1;
+it catalogues programs and never runs them, and its `native/runtime/pica*.c` is an emulator we do not use), written from the
+Azahar/Citra shader interpreter and nihstro's headers (`shader_bytecode.h`, `shader_binary.h`), all read only: nothing was copied.
+3dbrew answered 403 to a script, so it was not consulted.
+
+## The container
+
+`"DVLB"`, the number of DVLEs N, N offsets; then the DVLP at 8 + 4N (0x28 bytes: magic, version, code offset and word count,
+operand-descriptor table offset and row count, then fields not read), offsets relative to the DVLP. Each DVLE (0x40 bytes
+header, offsets relative to itself): type byte at +6 (1 is a geometry shader), main (+8) and end (+0xC) in words, then offset and
+count pairs for constants (+0x18, rows of 0x14 bytes: kind in bits 0-1, register in bits 16-23, four words), labels (+0x20, 0x10
+bytes: id, code offset, name offset at +12), outputs (+0x28, 8 bytes: type, register, mask), uniforms (+0x30, 8 bytes: symbol
+offset, first and last register) and the symbol table (+0x38). Every offset and count is checked in 64-bit arithmetic and against
+limits (64 entries, 4096 code words and descriptors, 4096 rows); a bad file gives a `Status`, never a read past the data.
+
+Output types: 0 position, 1 normal/quaternion, 2 color, 3 texcoord 0, 4 texcoord 0 w, 5 texcoord 1, 6 texcoord 2, 8 view.
+Uniform register numbers: 0x00-0x0F inputs, 0x10-0x6F c0-c95, 0x70-0x73 i0-i3, 0x78-0x87 b0-b15. The words at +0x10 and +0x14
+of a DVLE are kept but not decoded.
+
+## The instructions
+
+The opcode is bits 26-31. Arithmetic: operand descriptor 0-6, second source 7-11 (7-13 in the inverted forms), first source 12-18
+(14-18), address index 19-20, destination 21-25 (0-15 outputs, 16-31 temporaries). A source is 0-15 input, 16-31 temporary, 32-127
+c0-c95. The descriptor (a table row): destination mask bits 0-3 (x is bit 3), per source a negate bit and four 2-bit selectors
+(applied before the negation). Flow control: count 0-7, target 10-21, condition op 22-23 (or, and, just x, just y), reference
+values bits 24 (y) and 25 (x); bool register 22-25 (call, if, jump), int register 22-23 (loop). MAD and MADI: descriptor 0-4,
+third source 5-9 (5-11), second 10-16 (12-16), first 17-21, address index 22-23, destination 24-28. CMP is 0x2E; the x operation
+sits in bits 24-26, so its top bit makes the opcode field 0x2F, which is also CMP.
+
+| Opcodes | Rule | Source |
+|---|---|---|
+| ADD MUL | per component; every result is rounded to 24 bits | Azahar `RunInterpreter`; nihstro |
+| MUL, MAD, DP*: 0 x infinity | gives 0, not NaN (a NaN operand still gives NaN) | Azahar (a NaN product with no NaN operand becomes +0) |
+| DP3 DP4 DPH DPHI | a sum of products from +0, the same value in every enabled component; DPH(I) takes the first vector's w as 1 | Azahar |
+| DST DSTI | (1, a.y * b.y, a.z, b.w) | nihstro semantics; Azahar leaves it unhandled; not in the dump |
+| EX2 LG2 RCP RSQ | the first component of the first source, one value in every enabled component | Azahar |
+| FLR | floor per component | Azahar |
+| SLT SGE (and I forms) | 1.0 or 0.0, a compare with NaN gives 0 | Azahar |
+| MAX MIN | `a > b ? a : b`, `a < b ? a : b`: a NaN or equal pair gives the second operand | Azahar |
+| MOVA | truncates toward zero into a0.x and a0.y, only the components the mask enables; NaN gives 0, out of range saturates | Azahar (conversion rules are ours: hardware question 6) |
+| MOV | copies | |
+| CMP | x and y each have their own operation: 0 ==, 1 !=, 2 <, 3 <=, 4 >, 5 >=; 6 and 7 leave that code bit as it was | Azahar |
+| uniform indexing | the register is c[n + a], a = a0.x, a0.y or aL when the address index is 1, 2, 3; an offset outside -128..127 counts as 0; the sum is taken modulo 128; a result of 96 or more reads all ones; the index applies to the first source, to the second in the inverted forms, in MAD never to the first, to the second, or in MADI to the third | Azahar |
+| IFU IFC | a true condition pushes (else address, end address) and runs on; a false one jumps to the target; the scope ends when the counter reaches the else address and moves to the end address | Azahar |
+| CALL CALLC CALLU | pushes (end, return) and jumps to the target; the body is `count` instructions | Azahar |
+| LOOP | aL is saved and set to the int register's y; the body runs x + 1 times; after each pass aL grows by z; on the last pass it is restored if a loop surrounds this one, else it keeps its end value | Azahar |
+| JMPU JMPC | jump when the bool equals the inverse of the count's low bit (JMPU), or the condition holds (JMPC) | Azahar |
+| BREAK BREAKC | end the innermost loop at once; with no loop open nothing happens | Azahar |
+| end of a scope | after each instruction: calls first (up to four at once; the fourth does not move the counter), then the if, then the loop; a jump on a scope's last instruction is never taken | Azahar (comments there name the hardware bug) |
+| stacks | 8 ifs, 4 calls, 4 loops: one more is `StackOverflow` | Azahar's buffer sizes; the overflow is ours: hardware question 4 |
+| END | stops | |
+| NOP | nothing | |
+| LIT EMIT SETEMIT | `Unsupported` (the dump's one geometry entry uses EMIT and SETEMIT; LIT is not used) | |
+| any other opcode | `UnknownOpcode` | |
+
+## The 24-bit float
+
+1 sign, 7 exponent (bias 63), 16 mantissa bits. Zero and the signed zero, infinities (exponent 127, mantissa 0) and NaNs as in the
+32-bit float; a zero exponent is a denormal and reads as a signed zero. Registers hold 32-bit floats that are always 24-bit values.
+`Float24Mode::Round` (the default) rounds every result to nearest even from the exact value (computed in double, rounded once),
+flushes below 2^-62 and overflows to infinity from 2^64; `Truncate` cuts the mantissa; `Float32` keeps the 32-bit result, which is
+what the emulators we cross-checked do (they bring only inputs and constants to 24 bits). Constants from a file are 24-bit words.
+
+## Where the sources disagree or are silent (hardware questions)
+
+1. **Rounding of each result** (nearest even, truncation, or none): Azahar does no per-operation rounding; the hardware has 24
+   bits. All three are modes; Round is the default. Not decided by any source we can read; a hardware test would settle it.
+2. **Precision inside DP and MAD**: the dot product and multiply-add are rounded after every step here (product, then sum); the
+   hardware may keep a wider intermediate or fuse them.
+3. **RCP and RSQ**: Azahar uses full precision; the hardware is believed to be an approximation (a few bits short). Here: the exact
+   result rounded to 24 bits. The sign of RSQ(-0) is -infinity here (1 / sqrt(-0)); not known.
+4. **Stack overflow, program counter wrap**: Azahar's circular buffers drop the oldest entry; here both are refused as errors.
+5. **Nested loops and aL**: taken from Azahar's code as read; not confirmed on hardware.
+6. **MOVA conversion** of NaN, large values and negatives (truncation toward zero assumed).
+7. **CMP operations 6 and 7**: the bit is left unchanged (Azahar), unconfirmed.
+8. **Descriptor ids beyond the table**: read as 0 (mask empty: nothing written).
+9. **MAX and MIN with NaN and the two zeros**: the compare forms are Azahar's; the hardware's NaN behavior is not known.
+10. **DST and LIT**: not used by the game's shaders, so a wrong guess costs nothing; LIT is refused, DST follows nihstro.
+
+## A local check (not committed, counts only)
+
+Every shader in the player's own dump was read and run once on fixed inputs (a test program kept outside the repo): 66 programs
+(60 in BCH shader sections, 5 loose DVLBs, 1 loose `.bsm`), 249 entries, of which 248 are vertex
+shaders and 1 is a geometry shader; 970 constants, 3,793 labels, 10,375 uniform symbols. The opcode census over the code words
+(which includes padding) found: mov, dp4, mul, dp3, add, call, nop, ifc, cmp, mad, rsq, ifu, end, mova, jmpu, rcp, callc, jmpc, max,
+callu, slti, setemit, loop, lg2, ex2, flr, emit, madi. Not used: dst, lit, dph, dphi, dsti, sge, sgei, slt, min, break, breakc. All
+248 vertex entries ran to their `end` on fixed inputs (unit vectors in the inputs and uniforms) with 4,847 output components, none
+non-finite. Deepest nesting seen: 2 ifs and 2 calls; no loop was reached on those inputs.

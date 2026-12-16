@@ -95,6 +95,14 @@ add_executable(lighting_tests EXCLUDE_FROM_ALL tests/gfx/lighting_tests.cpp)
 target_include_directories(lighting_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(lighting_tests PRIVATE albw_lighting)
 
+# The PICA200 vertex shader as a CPU reference (src/platform/gfx/shader; docs/shader.md): the DVLB reader, the interpreter, the disassembler.
+add_library(albw_shader STATIC src/platform/gfx/shader/shader_float24.cpp src/platform/gfx/shader/shader_binary.cpp src/platform/gfx/shader/shader_run.cpp
+            src/platform/gfx/shader/shader_disasm.cpp)
+target_include_directories(albw_shader PUBLIC src/platform/gfx/shader)
+add_executable(shader_tests EXCLUDE_FROM_ALL tests/gfx/shader_tests.cpp)
+target_include_directories(shader_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(shader_tests PRIVATE albw_shader)
+
 # The texture files' headers read (src/platform/assets; docs/texture-files.md): BFLIM footers, CTPK packs, BCH texture lists.
 add_library(albw_assets STATIC src/platform/assets/texture_info.cpp src/platform/assets/lim.cpp src/platform/assets/ctpk.cpp
             src/platform/assets/bch.cpp src/platform/assets/bch_view.cpp src/platform/assets/bch_material.cpp src/platform/assets/bch_model.cpp src/platform/assets/bch_anim.cpp src/platform/assets/font.cpp src/platform/assets/font_layout.cpp src/platform/assets/message.cpp src/platform/assets/region.cpp)
