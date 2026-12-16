@@ -81,6 +81,13 @@ add_executable(combiner_tests EXCLUDE_FROM_ALL tests/gfx/combiner_tests.cpp)
 target_include_directories(combiner_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(combiner_tests PRIVATE albw_combiner)
 
+# The PICA200 fragment lighting as a CPU reference (src/platform/gfx/lighting; docs/lighting.md). No GPU code, not called by the game yet.
+add_library(albw_lighting STATIC src/platform/gfx/lighting/lighting.cpp)
+target_include_directories(albw_lighting PUBLIC src/platform/gfx/lighting)
+add_executable(lighting_tests EXCLUDE_FROM_ALL tests/gfx/lighting_tests.cpp)
+target_include_directories(lighting_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(lighting_tests PRIVATE albw_lighting)
+
 # The texture files' headers read (src/platform/assets; docs/texture-files.md): BFLIM footers, CTPK packs, BCH texture lists.
 add_library(albw_assets STATIC src/platform/assets/texture_info.cpp src/platform/assets/lim.cpp src/platform/assets/ctpk.cpp
             src/platform/assets/bch.cpp src/platform/assets/font.cpp src/platform/assets/font_layout.cpp src/platform/assets/message.cpp src/platform/assets/region.cpp)
