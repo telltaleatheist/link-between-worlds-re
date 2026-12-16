@@ -25,6 +25,7 @@ enum class BchStatus {
     BadMaterial,      // a material record, its parameter block, a command list or a name does not fit (bch_read_materials)
     BadMesh,          // a mesh or sub-mesh record, a command list, a vertex or index buffer does not fit (bch_read_models)
     BadSkeleton,      // a bone table does not fit, a parent is out of range, or the parents loop (bch_read_models)
+    BadAnimation,     // an animation header, element table or element does not fit (bch_read_animations)
 };
 const char* bch_status_text(BchStatus s);
 

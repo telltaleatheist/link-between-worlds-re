@@ -25,6 +25,7 @@ const char* bch_status_text(BchStatus s) {
     case BchStatus::BadMaterial: return "a material does not fit";
     case BchStatus::BadMesh: return "a mesh does not fit";
     case BchStatus::BadSkeleton: return "a skeleton does not fit or loops";
+    case BchStatus::BadAnimation: return "an animation does not fit";
     }
     return "?";
 }
