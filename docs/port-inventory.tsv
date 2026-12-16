@@ -127,7 +127,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00103C68	24	unmatched		unknown	no evidence			
 00103C80	36	unmatched		unknown	no evidence			
 00103CA4	24	unmatched		unknown	no evidence			
-00103CBC	96	honest	src/work8/lead/matched_1020/00103CBC.c	crt/runtime	sdk: albw-native area 'crt/libc'			
+00103CBC	96	honest	src/work8/lead/matched_1020/00103CBC.c	crt/runtime	sdk: albw-native area 'crt/libc'	src/work8/lead/matched_1020/00103CBC.c (upstream source, built natively)	strlen_00103CBC	
 00103D1C	20	honest	src/work7/ds7/hid/st3.cpp	unknown	no evidence			
 00103D30	364	unmatched		unknown	no evidence			
 00103E9C	656	unmatched		unknown	no evidence			
@@ -12953,7 +12953,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003DE328	220	unmatched		sound-lib	sandwich: 2 unlabelled between 003DE2D0 and 003DE404			
 003DE404	52	honest	src/work8/lead/matched_1020/003DE404.cpp	sound-lib	sdk: albw-native area 'snd/dsp'			
 003DE438	32	honest	src/work7/gpt18/func_003DE438.cpp	sound-lib	sdk: albw-native area 'snd/dsp'			
-003DE458	140	unmatched		sound-lib	sdk: albw-native area 'snd/dsp'			
+003DE458	140	unmatched		sound-lib	sdk: albw-native area 'snd/dsp'	src/platform/audio/seq_math.cpp game_mono_filter	seq_mono_filter	
 003DE4E4	32	honest	src/work7/gpt18/func_003DE4E4.cpp	sound-lib	sdk: albw-native area 'snd/dsp'			
 003DE504	64	honest	src/work7/ds4/f_3DE504.cpp	sound-lib	sdk: albw-native area 'snd/dsp'			
 003DE544	388	unmatched		sound-lib	callers: all 2 callers are sound-lib			
@@ -13072,14 +13072,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E1A70	188	unmatched		engine	sdk: albw-native area 'math'			
 003E1B2C	248	unmatched		engine	sandwich: 1 unlabelled between 003E1A70 and 003E1C24			
 003E1C24	420	unmatched		engine	sdk: albw-native area 'math'			
-003E1DC8	212	unmatched		engine	sdk: albw-native area 'math'			
+003E1DC8	212	unmatched		engine	sdk: albw-native area 'math'	src/crt/game_sine.h game_quat_matrix	game_quat_matrix	
 003E1E9C	164	unmatched		engine	sandwich: 1 unlabelled between 003E1DC8 and 003E1F40			
-003E1F40	500	unmatched		engine	sdk: albw-native area 'math'			
+003E1F40	500	unmatched		engine	sdk: albw-native area 'math'	src/crt/game_sine.h game_euler_matrix, game_sin_cos, game_sine_table	game_sine_table,game_sine_hash,game_sine_matrix	
 003E2134	128	honest	src/work8/lead/matched_1020/003E2134.cpp	engine	sdk: albw-native area 'math'			
 003E21B4	56	honest	src/work7/gpt18/func_003E21B4.cpp	engine	sandwich: 3 unlabelled between 003E2134 and 003E2298			
 003E21EC	68	honest	src/work8/lead/matched_1020/003E21EC_replace_pragma1126.c	engine	sandwich: 3 unlabelled between 003E2134 and 003E2298			
-003E2230	104	honest	src/work8/game_re2/float/hacks/pass/dehacked/003E2230.cpp	engine	sandwich: 3 unlabelled between 003E2134 and 003E2298			
-003E2298	52	honest	src/work8/lead/matched_1020/003E2298.cpp	engine	sdk: albw-native area 'math'			
+003E2230	104	honest	src/work8/game_re2/float/hacks/pass/dehacked/003E2230.cpp	engine	sandwich: 3 unlabelled between 003E2134 and 003E2298	src/platform/audio/seq_math.cpp game_cos_turn	seq_cos_turn	
+003E2298	52	honest	src/work8/lead/matched_1020/003E2298.cpp	engine	sdk: albw-native area 'math'	src/work8/lead/matched_1020/003E2298.cpp (upstream source, built natively)	cross_003E2298,nan_default	
 003E22CC	8	honest	src/work5/templater/gen/func_003E22CC.cpp	sdk/system	sdk: albw-native area 'cfg'			
 003E22D4	208	unmatched		sdk/system	sdk: albw-native area 'cfg'			
 003E23A4	80	honest	src/work7/ds4/f_3E23A4.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'			
@@ -13895,36 +13895,36 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00413634	20	honest	src/work5/templater/gen/func_00413634.cpp	unknown	no evidence			
 00413648	20	honest	src/work5/templater/gen/func_00413648.cpp	unknown	no evidence			
 0041365C	112	honest	src/work8/lead/matched_1020/0041365C.c	unknown	no evidence			
-004136CC	32	honest	src/work8/H5/func_004136CC.cpp	unknown	no evidence			
-004136EC	28	honest	src/work8/lead/matched_1020/004136EC_replace_pragma1126.c	unknown	no evidence			
-00413708	96	honest	src/work8/H10/func_00413708.cpp	unknown	no evidence			
-00413768	4	honest	src/work7/ds7/hid/_bulk_00103c0c.cpp	unknown	no evidence			
-0041376C	28	honest	src/work7/ds7/hid/f2u16.cpp	unknown	no evidence			
+004136CC	32	honest	src/work8/H5/func_004136CC.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp Lfo::curve (random curve)	seq_lfo_value	
+004136EC	28	honest	src/work8/lead/matched_1020/004136EC_replace_pragma1126.c	unknown	no evidence	src/platform/audio/seq_math.cpp Lfo::curve (square curve)	seq_lfo_value	
+00413708	96	honest	src/work8/H10/func_00413708.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp Lfo::curve (four-segment curve)	seq_lfo_value	
+00413768	4	honest	src/work7/ds7/hid/_bulk_00103c0c.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp Lfo::curve (phase curve)	seq_lfo_value	
+0041376C	28	honest	src/work7/ds7/hid/f2u16.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp Lfo::curve (sine curve)	seq_lfo_value	
 00413788	72	honest	src/work8/nm3/v_4137.cpp	unknown	no evidence			
 004137D0	4	honest	src/work8/lead/matched_1020/004137D0.cpp	unknown	no evidence			
 004137D4	16	honest	src/work7/ds7/hid/ptr1.cpp	unknown	no evidence			
-004137E4	44	honest	src/work7/ds5/v_4137e4b.cpp	unknown	no evidence			
-00413810	152	honest	src/work8/lead/matched_1020/00413810.cpp	unknown	no evidence			
-004138A8	264	unmatched		unknown	no evidence			
-004139B0	300	hack	src/work8/sol2/session4/004139B0.cpp	unknown	no evidence			
-00413ADC	88	honest	src/work8/lead/matched_1020/00413ADC.cpp	unknown	no evidence			
+004137E4	44	honest	src/work7/ds5/v_4137e4b.cpp	unknown	no evidence	src/platform/audio/seq_math.h SeqRandom::next	seq_lfo_value	
+00413810	152	honest	src/work8/lead/matched_1020/00413810.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_lowpass_hz	seq_lowpass_hz	
+004138A8	264	unmatched		unknown	no evidence	src/platform/audio/seq_math.cpp game_pan_gain	seq_pan_curves	
+004139B0	300	hack	src/work8/sol2/session4/004139B0.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_pitch_ratio	seq_pitch_ratio,seq_pitch_tables	
+00413ADC	88	honest	src/work8/lead/matched_1020/00413ADC.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_db_gain	seq_db_gain	
 00413B34	112	unmatched		unknown	no evidence			
-00413BA4	136	unmatched		unknown	no evidence			
+00413BA4	136	unmatched		unknown	no evidence	src/platform/audio/seq_math.cpp game_rear_gain	seq_rear_curves	
 00413C2C	296	unmatched		unknown	no evidence			
 00413D54	164	unmatched		unknown	no evidence			
 00413DF8	212	unmatched		unknown	no evidence			
-00413ECC	36	honest	src/work7/gpt27/func_00413ECC.cpp	unknown	no evidence			
+00413ECC	36	honest	src/work7/gpt27/func_00413ECC.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_sound_voice (one-pole value setter)	seq_sound_voice	
 00413EF0	32	honest	src/work7/gpt19/func_00413EF0.cpp	unknown	no evidence			
 00413F10	108	unmatched		unknown	no evidence			
-00413F7C	68	honest	src/work7/ds5/func_00413F7C.cpp	unknown	no evidence			
+00413F7C	68	honest	src/work7/ds5/func_00413F7C.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_sound_voice (main send setter)	seq_sound_voice	
 00413FC0	32	honest	src/work7/gpt19/func_00413FC0.cpp	unknown	no evidence			
 00413FE0	88	honest	src/work7/ds5/func_00413FE0.cpp	unknown	no evidence			
-00414038	784	unmatched		unknown	no evidence			
+00414038	784	unmatched		unknown	no evidence	src/platform/audio/seq_math.cpp game_mix_matrix	seq_mix_matrix	
 00414348	108	honest	src/work7/ds5/f_00414348.cpp	unknown	no evidence			
 004143B4	12	honest	src/work7/gpt19/func_004143B4.cpp	unknown	no evidence			
 004143C0	68	honest	src/work7/ds5/func_004143C0.cpp	unknown	no evidence			
-00414404	36	honest	src/work7/gpt27/func_00414404.cpp	unknown	no evidence			
-00414428	104	unmatched		unknown	no evidence			
+00414404	36	honest	src/work7/gpt27/func_00414404.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_sound_voice (pan curve byte setter)	seq_sound_voice	
+00414428	104	unmatched		unknown	no evidence	src/platform/audio/seq_math.cpp game_sound_voice (lowpass and biquad type setter)	seq_sound_voice	
 00414490	40	honest	src/work7/gpt27/func_00414490.cpp	unknown	no evidence			
 004144B8	84	honest	src/work8/lead/matched_1020/004144B8.c	unknown	no evidence			
 0041450C	100	honest	src/work7/ds5/func_0041450C.cpp	unknown	no evidence			
@@ -13938,12 +13938,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00414A40	408	unmatched		unknown	no evidence			
 00414BD8	32	honest	src/work7/gpt19/func_00414BD8.cpp	unknown	no evidence			
 00414BF8	32	honest	src/work7/gpt19/func_00414BF8.cpp	unknown	no evidence			
-00414C18	36	honest	src/work7/gpt27/func_00414C18.cpp	unknown	no evidence			
+00414C18	36	honest	src/work7/gpt27/func_00414C18.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_sound_voice (span setter)	seq_sound_voice	
 00414C3C	496	unmatched		unknown	no evidence			
 00414E2C	200	unmatched		unknown	no evidence			
-00414EF4	36	honest	src/work7/gpt27/func_00414EF4.cpp	unknown	no evidence			
-00414F18	60	honest	src/work7/gpt19/func_00414F18.cpp	unknown	no evidence			
-00414F54	56	honest	src/work7/gpt27/func_00414F54.cpp	unknown	no evidence			
+00414EF4	36	honest	src/work7/gpt27/func_00414EF4.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_sound_voice (pan setter)	seq_sound_voice	
+00414F18	60	honest	src/work7/gpt19/func_00414F18.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_sound_voice (sends A and B setter)	seq_sound_voice	
+00414F54	56	honest	src/work7/gpt27/func_00414F54.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_sound_voice (volume setter)	seq_sound_voice	
 00414F8C	48	honest	src/work7/gpt27/func_00414F8C.cpp	unknown	no evidence			
 00414FBC	44	honest	src/work7/gpt27/func_00414FBC.cpp	unknown	no evidence			
 00414FE8	8	honest	src/work5/templater/gen/func_00414FE8.cpp	unknown	no evidence			
@@ -13992,7 +13992,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00417194	16	honest	src/work7/gpt19/func_00417194.cpp	unknown	no evidence			
 004171A4	8	honest	src/work5/templater/gen/func_004171A4.cpp	unknown	no evidence			
 004171AC	84	honest	src/work7/ds5/func_004171AC.cpp	unknown	no evidence			
-00417200	920	unmatched		unknown	no evidence			
+00417200	920	unmatched		unknown	no evidence	src/platform/audio/seq_math.cpp game_track_push	seq_track_push	
 00417598	124	honest	src/work8/lead/matched_1020/00417598.c	unknown	no evidence			
 00417614	124	unmatched		unknown	no evidence			
 00417690	28	honest	src/work7/ds5/func_00417690.cpp	unknown	no evidence			
@@ -14073,7 +14073,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0041A2DC	672	unmatched		unknown	no evidence			
 0041A57C	364	unmatched		unknown	no evidence			
 0041A6E8	64	honest	src/work7/ds5/func_0041A6E8.cpp	unknown	no evidence			
-0041A728	680	unmatched		unknown	no evidence			
+0041A728	680	unmatched		unknown	no evidence	src/platform/audio/seq_math.cpp game_sound_voice	seq_sound_voice	
 0041A9D0	56	honest	src/work7/gpt19/func_0041A9D0.cpp	unknown	no evidence			
 0041AA08	64	honest	src/work7/ds5/func_0041AA08.cpp	unknown	no evidence			
 0041AA48	72	honest	src/work8/sol1/0041AA48.cpp	unknown	no evidence			
@@ -14092,7 +14092,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0041B54C	24	honest	src/work7/gpt19/func_0041B54C.cpp	unknown	no evidence			
 0041B564	44	unmatched		unknown	no evidence			
 0041B590	220	unmatched		unknown	no evidence			
-0041B66C	472	unmatched		unknown	no evidence			
+0041B66C	472	unmatched		unknown	no evidence	src/platform/audio/seq_math.cpp game_clock_frame	seq_tick_clock	
 0041B844	84	unmatched		unknown	no evidence			
 0041B898	24	honest	src/work8/lead/matched_1020/0041B898_replace_weak2tmpl_1127.cpp	unknown	no evidence			
 0041B8B0	4	honest	src/work8/lead/matched_1020/0041B8B0.cpp	unknown	no evidence			
@@ -14152,7 +14152,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0041D5DC	56	unmatched		unknown	no evidence			
 0041D614	88	honest	src/work7/ds5/func_0041D614.cpp	unknown	no evidence			
 0041D66C	44	honest	src/work7/gpt27/func_0041D66C.cpp	unknown	no evidence			
-0041D698	188	honest	src/work8/lead/matched_1020/0041D698.c	unknown	no evidence			
+0041D698	188	honest	src/work8/lead/matched_1020/0041D698.c	unknown	no evidence	src/platform/audio/seq_math.cpp Lfo::step	seq_lfo_step	
 0041D754	60	honest	src/work7/gpt19/func_0041D754.cpp	unknown	no evidence			
 0041D790	12	honest	src/work7/gpt19/func_0041D790.cpp	unknown	no evidence			
 0041D79C	88	hack	src/work8/sol2/variants/0041D79C_0.cpp	unknown	no evidence			
@@ -14459,7 +14459,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00429F6C	16	honest	src/work8/lead/matched_1020/00429F6C.c	unknown	no evidence			
 00429F7C	8	honest	src/work7/gpt19/func_00429F7C.cpp	unknown	no evidence			
 00429F84	16	honest	src/work7/gpt19/func_00429F84.cpp	unknown	no evidence			
-00429F94	56	honest	src/work7/gpt27/func_00429F94.cpp	unknown	no evidence			
+00429F94	56	honest	src/work7/gpt27/func_00429F94.cpp	unknown	no evidence	tests/native/harness.cpp albw_t_round60 (the original source with the arm_float.h helper)	round60_00429F94,conv_float_to_int	
 00429FCC	152	honest	src/work8/lead/matched_1020/00429FCC_replace_pragma1126.c	game-ui	callers: all 2 callers are game-ui			
 0042A064	192	unmatched		unknown	no evidence			
 0042A124	316	unmatched		unknown	no evidence			
@@ -20513,8 +20513,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0056A6E0	28	honest	src/work7/gpt21/func_0056A6E0.cpp	unknown	no evidence			
 0056A6FC	396	unmatched		unknown	no evidence			
 0056A888	256	unmatched		unknown	no evidence			
-0056A988	84	honest	src/work8/H5/func_0056A988.cpp	unknown	no evidence			
-0056A9DC	84	honest	src/work8/H5/func_0056A9DC.cpp	unknown	no evidence			
+0056A988	84	honest	src/work8/H5/func_0056A988.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_biquad (type 2)	seq_voice_filter	
+0056A9DC	84	honest	src/work8/H5/func_0056A9DC.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_biquad (type 1)	seq_voice_filter	
 0056AA30	16	honest	src/work7/gpt21/func_0056AA30.cpp	unknown	no evidence			
 0056AA40	64	honest	src/work8/lead/matched_1020/0056AA40.cpp	unknown	no evidence			
 0056AA80	84	honest	src/work8/H5/func_0056AA80.cpp	unknown	no evidence			
@@ -20594,7 +20594,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0056BA88	104	unmatched		unknown	no evidence			
 0056BAF0	8	honest	src/work5/templater/gen/func_0056BAF0.cpp	unknown	no evidence			
 0056BAF8	136	hack	src/work8/perm_local/imported/func_0056BAF8.c	unknown	no evidence			
-0056BB80	100	honest	src/work8/H4/func_0056BB80.cpp	unknown	no evidence			
+0056BB80	100	honest	src/work8/H4/func_0056BB80.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_biquad (type 3)	seq_voice_filter	
 0056BBE4	284	unmatched		unknown	no evidence			
 0056BD00	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence			
 0056BD08	32	honest	src/work7/gpt29/func_0056BD08.cpp	unknown	no evidence			
@@ -20607,8 +20607,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0056C2B8	364	honest	src/work8/lead/matched_1020/0056C2B8.cpp	unknown	no evidence			
 0056C424	228	unmatched		unknown	no evidence			
 0056C508	28	honest	src/work7/gpt21/func_0056C508.cpp	unknown	no evidence			
-0056C524	100	honest	src/work8/H1/func_0056C524.cpp	unknown	no evidence			
-0056C588	100	honest	src/work8/audit_reloc/fix/src/0056C588.cpp	unknown	no evidence			
+0056C524	100	honest	src/work8/H1/func_0056C524.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_biquad (type 4)	seq_voice_filter	
+0056C588	100	honest	src/work8/audit_reloc/fix/src/0056C588.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_biquad (type 5)	seq_voice_filter	
 0056C5EC	188	honest	src/work8/lead/matched_1020/0056C5EC_replace_pragma1126.c	unknown	no evidence			
 0056C6A8	192	hack	src/work8/perm_local/imported/func_0056C6A8.c	unknown	no evidence			
 0056C768	92	honest	src/work8/H8/func_0056C768.cpp	unknown	no evidence			
@@ -20689,7 +20689,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0056EF40	116	unmatched		unknown	no evidence			
 0056EFB4	40	honest	src/work7/gpt29/func_0056EFB4.cpp	unknown	no evidence			
 0056EFDC	180	unmatched		unknown	no evidence			
-0056F090	156	honest	src/work8/lead/matched_1020/0056F090.cpp	unknown	no evidence			
+0056F090	156	honest	src/work8/lead/matched_1020/0056F090.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp Lfo::value	seq_lfo_value	
 0056F12C	8	honest	src/work8/nm2/fwd/f_0056F12C.cpp	unknown	no evidence			
 0056F134	40	hack	src/work8/ghidra_srv/func_0056F134.c	unknown	no evidence			
 0056F15C	104	unmatched		unknown	no evidence			

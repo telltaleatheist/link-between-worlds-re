@@ -67,4 +67,35 @@ Hold-out test: a fifth of the direct labels (sdk, symbol, string) are hidden, th
 - **Words in upstream's matched sources** (`Npc`, `Obj`, `En`, `Player`, `Link`, `Layout`, ...): their authors chose struct names while matching. Checked against the string, symbol and SDK labels on the same functions, `Obj` agreed on 1 of 53 and `Npc` on 1 of 22, so the words were dropped.
 - **A single caller** (see above), and strings every game entity shares (state names such as `cState_Wait`).
 
-Caveats: labels follow a function's own evidence or its neighbors', so a wrong direct label spreads to its neighbors. The labels size the epics; they are not a final classification. ported_where and reaching_tests are empty until functions are ported.
+Caveats: labels follow a function's own evidence or its neighbors', so a wrong direct label spreads to its neighbors. The labels size the epics; they are not a final classification. ported_where and reaching_tests come from `docs/ported.tsv` (the record of what is reproduced in full).
+
+## What we have ported
+
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **37 functions, 6.28 KB of 5704 KB (0.11%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+
+**The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`, counted apart and never as ported. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
+
+Functions and KB per story (full rows only; the story is the one whose commit added the port and its test):
+
+| Story | Functions | KB |
+|---|---:|---:|
+| ALBW-23 | 3 | 0.20 |
+| ALBW-63 | 2 | 0.70 |
+| ALBW-66 | 15 | 3.46 |
+| ALBW-67 | 9 | 1.09 |
+| ALBW-68 | 8 | 0.84 |
+
+A story's number here can differ from what its check-in claimed: ALBW-68 claimed 1.55 KB for 11 functions; 0x414730 (588 bytes) is partial and the two setters 0x413ECC and 0x414428 (140 bytes) belong to ALBW-67's tested path, so 0.84 KB counts under ALBW-68. ALBW-23's three functions are upstream's matched sources built natively and tested; ALBW-27's float helpers (`src/crt/arm_float.h`) are not game functions and have no row.
+
+| Partial | Where | What is missing |
+|---|---|---|
+| `00414730` | src/platform/audio/seq_math.cpp game_voice_filter | only the one-pole (flag 0x10) and biquad (flag 0x20) paths; the mix send (flag 8, 0x414E2C) and the rest of the apply are not reproduced here |
+| `0041CE60` | src/platform/audio/seq_math.cpp Porta::pitch, Porta::step | two pieces of the channel update (pitch offset 0x41CF80..0x41CFC0, elapsed step 0x41D0B0..0x41D0C8); the rest of the function is not ported |
+| `00560A68` | src/platform/system/streetpass_box.cpp | the body check without the name filter (0x00539210, which needs the game text object): the test passes 0 for the filter, so that branch is not compared |
+| `00560AB8` | src/platform/system/streetpass_box.cpp | ported with 0x00560A68 but not run against the original by itself: not checked |
+| `0041D66C` | src/platform/audio/seq_math.cpp Lfo::start | no differential test |
+| `0041CA24` | src/platform/audio/seq_math.cpp Porta::advance | no differential test of its own |
+| `006920B0` | src/platform/audio/seq_math.cpp game_f2u64 | runtime helper reproduced with FIX (A) for an error return; not run against the original |
+
+**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** none is marked yet. Our mixer replaces the sound chip's work and the platform layer the SDK services (`docs/platform-replacements.md`), but no row has been tied to an address of ours; a row set to `replacement` in `docs/ported.tsv` is reported apart by `tools/port_progress.py` once one is.
+

@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""KB of the original code ported, from docs/ported.tsv and docs/port-inventory.tsv.
+
+docs/ported.tsv is the record (one row per function: address, status, ported_where, reaching_tests, story, note). Status is
+`full` (every branch reproduced and checked against the original), `partial` (listed with what is missing; not counted) or
+`replacement` (our platform code does the same job differently; counted apart). `--fill` writes ported_where and
+reaching_tests of the full rows into docs/port-inventory.tsv; tools/inventory.py does the same whenever it regenerates the
+table. With no option it prints KB ported and left per subsystem; `--stories` prints functions and KB per story.
+"""
+import argparse
+import collections
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+INV = os.path.join(ROOT, "docs", "port-inventory.tsv")
+PORTED = os.path.join(ROOT, "docs", "ported.tsv")
+
+
+def read_ported(path=PORTED):
+    """address -> dict of the ported.tsv columns."""
+    out = {}
+    if not os.path.exists(path):
+        return out
+    lines = open(path).read().splitlines()
+    cols = lines[0].split("\t")
+    for l in lines[1:]:
+        if l.strip():
+            r = dict(zip(cols, l.split("\t") + [""] * len(cols)))
+            out[r["address"]] = r
+    return out
+
+
+def fill_columns(rows, ported):
+    """rows: lists of the inventory's columns; sets ported_where (index 6) and reaching_tests (7) of the full rows."""
+    for r in rows:
+        p = ported.get(r[0])
+        r[6], r[7] = (p["ported_where"], p["reaching_tests"]) if p and p["status"] == "full" else ("", "")
+    return rows
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--fill", action="store_true", help="write the two columns into docs/port-inventory.tsv")
+    ap.add_argument("--stories", action="store_true", help="functions and KB per story")
+    a = ap.parse_args()
+    lines = open(INV).read().splitlines()
+    head = lines[0].split("\t")
+    rows = [l.split("\t") for l in lines[1:]]
+    ported = read_ported()
+    missing = [x for x in ported if x not in {r[0] for r in rows}]
+    if missing:
+        raise SystemExit("not a function start in the inventory: " + " ".join(missing))
+    if a.fill:
+        rows = fill_columns([r + [""] * (len(head) - len(r)) for r in rows], ported)
+        open(INV, "w").write("\n".join(["\t".join(head)] + ["\t".join(r) for r in rows]) + "\n")
+    size = {r[0]: int(r[1]) for r in rows}
+    sub = {r[0]: r[4] for r in rows}
+    if a.stories:
+        per = collections.defaultdict(lambda: [0, 0])
+        for ad, p in ported.items():
+            if p["status"] == "full":
+                per[p["story"]][0] += 1
+                per[p["story"]][1] += size[ad]
+        print("story\tfunctions\tbytes\tKB")
+        for s in sorted(per):
+            print("%s\t%d\t%d\t%.2f" % (s, per[s][0], per[s][1], per[s][1] / 1024))
+        print("total\t%d\t%d\t%.2f" % (sum(v[0] for v in per.values()), sum(v[1] for v in per.values()), sum(v[1] for v in per.values()) / 1024))
+        return
+    tot = collections.defaultdict(lambda: [0, 0])
+    for r in rows:
+        tot[r[4]][0] += int(r[1])
+    for ad, p in ported.items():
+        if p["status"] == "full":
+            tot[sub[ad]][1] += size[ad]
+    print("%-14s %9s %9s %9s %7s" % ("subsystem", "KB", "ported", "left", "share"))
+    sk = sp = 0
+    for k, (b, pb) in sorted(tot.items(), key=lambda x: -x[1][0]):
+        print("%-14s %9.1f %9.2f %9.1f %6.2f%%" % (k, b / 1024, pb / 1024, (b - pb) / 1024, 100.0 * pb / b if b else 0))
+        sk += b
+        sp += pb
+    print("%-14s %9.1f %9.2f %9.1f %6.2f%%" % ("total", sk / 1024, sp / 1024, (sk - sp) / 1024, 100.0 * sp / sk))
+    print("full %d, partial %d, replacement %d functions" % tuple(sum(1 for p in ported.values() if p["status"] == s) for s in ("full", "partial", "replacement")))
+
+
+if __name__ == "__main__":
+    main()

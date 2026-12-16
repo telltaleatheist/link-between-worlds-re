@@ -1,0 +1,45 @@
+address	status	ported_where	reaching_tests	story	note
+003E2298	full	src/work8/lead/matched_1020/003E2298.cpp (upstream source, built natively)	cross_003E2298,nan_default	ALBW-23	
+00103CBC	full	src/work8/lead/matched_1020/00103CBC.c (upstream source, built natively)	strlen_00103CBC	ALBW-23	
+00429F94	full	tests/native/harness.cpp albw_t_round60 (the original source with the arm_float.h helper)	round60_00429F94,conv_float_to_int	ALBW-23	upstream matches it as src/work7/gpt27/func_00429F94.cpp; ours is the same with the helper
+003E1F40	full	src/crt/game_sine.h game_euler_matrix, game_sin_cos, game_sine_table	game_sine_table,game_sine_hash,game_sine_matrix	ALBW-63	angles the original does not return for are not run (FIX (A) in the helper, docs/animations.md)
+003E1DC8	full	src/crt/game_sine.h game_quat_matrix	game_quat_matrix	ALBW-63	
+004139B0	full	src/platform/audio/seq_math.cpp game_pitch_ratio	seq_pitch_ratio,seq_pitch_tables	ALBW-66	
+00413ADC	full	src/platform/audio/seq_math.cpp game_db_gain	seq_db_gain	ALBW-66	
+004138A8	full	src/platform/audio/seq_math.cpp game_pan_gain	seq_pan_curves	ALBW-66	
+00413BA4	full	src/platform/audio/seq_math.cpp game_rear_gain	seq_rear_curves	ALBW-66	
+00414038	full	src/platform/audio/seq_math.cpp game_mix_matrix	seq_mix_matrix	ALBW-66	
+004137E4	full	src/platform/audio/seq_math.h SeqRandom::next	seq_lfo_value	ALBW-66	run by the original inside the LFO value test, whose random curve draws from it
+0041D698	full	src/platform/audio/seq_math.cpp Lfo::step	seq_lfo_step	ALBW-66	
+0056F090	full	src/platform/audio/seq_math.cpp Lfo::value	seq_lfo_value	ALBW-66	
+0041376C	full	src/platform/audio/seq_math.cpp Lfo::curve (sine curve)	seq_lfo_value	ALBW-66	
+00413708	full	src/platform/audio/seq_math.cpp Lfo::curve (four-segment curve)	seq_lfo_value	ALBW-66	
+00413768	full	src/platform/audio/seq_math.cpp Lfo::curve (phase curve)	seq_lfo_value	ALBW-66	
+004136EC	full	src/platform/audio/seq_math.cpp Lfo::curve (square curve)	seq_lfo_value	ALBW-66	
+004136CC	full	src/platform/audio/seq_math.cpp Lfo::curve (random curve)	seq_lfo_value	ALBW-66	
+0041B66C	full	src/platform/audio/seq_math.cpp game_clock_frame	seq_tick_clock	ALBW-66	its two per-track callees (0x417614, 0x416FB4) are stubbed in the test; they are not marked
+00417200	full	src/platform/audio/seq_math.cpp game_track_push	seq_track_push	ALBW-66	
+0041A728	full	src/platform/audio/seq_math.cpp game_sound_voice	seq_sound_voice	ALBW-67	
+00413ECC	full	src/platform/audio/seq_math.cpp game_sound_voice (one-pole value setter)	seq_sound_voice	ALBW-67	run by the original inside the 0x41A728 test, which reads back every store
+00413F7C	full	src/platform/audio/seq_math.cpp game_sound_voice (main send setter)	seq_sound_voice	ALBW-67	run by the original inside the 0x41A728 test, which reads back every store
+00414404	full	src/platform/audio/seq_math.cpp game_sound_voice (pan curve byte setter)	seq_sound_voice	ALBW-67	run by the original inside the 0x41A728 test, which reads back every store
+00414428	full	src/platform/audio/seq_math.cpp game_sound_voice (lowpass and biquad type setter)	seq_sound_voice	ALBW-67	run by the original inside the 0x41A728 test, which reads back every store
+00414C18	full	src/platform/audio/seq_math.cpp game_sound_voice (span setter)	seq_sound_voice	ALBW-67	run by the original inside the 0x41A728 test, which reads back every store
+00414EF4	full	src/platform/audio/seq_math.cpp game_sound_voice (pan setter)	seq_sound_voice	ALBW-67	run by the original inside the 0x41A728 test, which reads back every store
+00414F18	full	src/platform/audio/seq_math.cpp game_sound_voice (sends A and B setter)	seq_sound_voice	ALBW-67	run by the original inside the 0x41A728 test, which reads back every store
+00414F54	full	src/platform/audio/seq_math.cpp game_sound_voice (volume setter)	seq_sound_voice	ALBW-67	run by the original inside the 0x41A728 test, which reads back every store
+00413810	full	src/platform/audio/seq_math.cpp game_lowpass_hz	seq_lowpass_hz	ALBW-68	
+003E2230	full	src/platform/audio/seq_math.cpp game_cos_turn	seq_cos_turn	ALBW-68	
+003DE458	full	src/platform/audio/seq_math.cpp game_mono_filter	seq_mono_filter	ALBW-68	
+0056A9DC	full	src/platform/audio/seq_math.cpp game_biquad (type 1)	seq_voice_filter	ALBW-68	run by the original inside the 0x414730 test over the whole 0..1 range
+0056A988	full	src/platform/audio/seq_math.cpp game_biquad (type 2)	seq_voice_filter	ALBW-68	run by the original inside the 0x414730 test over the whole 0..1 range
+0056BB80	full	src/platform/audio/seq_math.cpp game_biquad (type 3)	seq_voice_filter	ALBW-68	run by the original inside the 0x414730 test over the whole 0..1 range
+0056C524	full	src/platform/audio/seq_math.cpp game_biquad (type 4)	seq_voice_filter	ALBW-68	run by the original inside the 0x414730 test over the whole 0..1 range
+0056C588	full	src/platform/audio/seq_math.cpp game_biquad (type 5)	seq_voice_filter	ALBW-68	run by the original inside the 0x414730 test over the whole 0..1 range
+00414730	partial	src/platform/audio/seq_math.cpp game_voice_filter	seq_voice_filter	ALBW-68	only the one-pole (flag 0x10) and biquad (flag 0x20) paths; the mix send (flag 8, 0x414E2C) and the rest of the apply are not reproduced here
+0041CE60	partial	src/platform/audio/seq_math.cpp Porta::pitch, Porta::step	seq_portamento	ALBW-66	two pieces of the channel update (pitch offset 0x41CF80..0x41CFC0, elapsed step 0x41D0B0..0x41D0C8); the rest of the function is not ported
+00560A68	partial	src/platform/system/streetpass_box.cpp	streetpass_vs_original	ALBW-52	the body check without the name filter (0x00539210, which needs the game text object): the test passes 0 for the filter, so that branch is not compared
+00560AB8	partial	src/platform/system/streetpass_box.cpp	streetpass_vs_original	ALBW-52	ported with 0x00560A68 but not run against the original by itself: not checked
+0041D66C	partial	src/platform/audio/seq_math.cpp Lfo::start		ALBW-66	no differential test
+0041CA24	partial	src/platform/audio/seq_math.cpp Porta::advance		ALBW-66	no differential test of its own
+006920B0	partial	src/platform/audio/seq_math.cpp game_f2u64		ALBW-66	runtime helper reproduced with FIX (A) for an error return; not run against the original

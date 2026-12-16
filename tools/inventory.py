@@ -27,6 +27,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import port_progress  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LABELS = ["engine", "graphics-code", "player", "enemies", "npcs", "objects", "world",
           "game-ui", "sdk/system", "sound-lib", "crt/runtime"]
@@ -284,6 +287,8 @@ def main():
         size = (starts[i + 1] if i + 1 < len(starts) else code_end) - s
         st, path = state_of(s, upstream)
         rows.append((hx(s), size, st, path, lab.get(s, "unknown"), ev.get(s, "no evidence"), "", ""))
+    ported = port_progress.read_ported()
+    rows = [tuple(r) for r in port_progress.fill_columns([list(r) for r in rows], ported)]
     inl = inline_data()
     os.makedirs(os.path.dirname(a.out_tsv), exist_ok=True)
     with open(a.out_tsv, "w") as f:
@@ -296,6 +301,49 @@ def main():
     print("functions %d; labelled %d; unknown %d" % (len(rows), sum(1 for r in rows if r[4] != "unknown"),
                                                       kinds["no evidence"]))
     print("evidence:", dict(kinds))
+
+
+def ported_section(rows):
+    ported = port_progress.read_ported()
+    size = {r[0]: r[1] for r in rows}
+    sub = {r[0]: r[4] for r in rows}
+    full = [a for a, p in ported.items() if p["status"] == "full"]
+    kb = sum(size[a] for a in full) / 1024.0
+    allkb = sum(r[1] for r in rows) / 1024.0
+    out = ["", "## What we have ported", "",
+           "From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **%d functions, %.2f KB of %.0f KB (%.2f%%)** "
+           "are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, "
+           "ours on the same inputs). A function reproduced in part is listed below and not counted." % (len(full), kb, allkb, 100 * kb / allkb), ""]
+    out += ["**The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the "
+            "ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and "
+            "checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does "
+            "an SDK function's job differently is `replacement`, counted apart and never as ported. A check-in's size is the KB of the "
+            "story's `full` rows (`tools/port_progress.py --stories`).", "",
+            "Functions and KB per story (full rows only; the story is the one whose commit added the port and its test):", "",
+            "| Story | Functions | KB |", "|---|---:|---:|"]
+    per = collections.OrderedDict()
+    for a, p in ported.items():
+        if p["status"] == "full":
+            f = per.setdefault(p["story"], [0, 0])
+            f[0] += 1
+            f[1] += size[a]
+    for k in sorted(per):
+        out.append("| %s | %d | %.2f |" % (k, per[k][0], per[k][1] / 1024.0))
+    out += ["", "A story's number here can differ from what its check-in claimed: ALBW-68 claimed 1.55 KB for 11 functions; 0x414730 "
+            "(588 bytes) is partial and the two setters 0x413ECC and 0x414428 (140 bytes) belong to ALBW-67's tested path, so 0.84 KB "
+            "counts under ALBW-68. ALBW-23's three functions are upstream's matched sources built natively and tested; "
+            "ALBW-27's float helpers (`src/crt/arm_float.h`) are not game functions and have no row.", "",
+            "| Partial | Where | What is missing |", "|---|---|---|"]
+    for a, p in ported.items():
+        if p["status"] == "partial":
+            out.append("| `%s` | %s | %s |" % (a, p["ported_where"], p["note"]))
+    out += ["", "**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the "
+            "message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by "
+            "C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so "
+            "none is counted. **Replacements:** none is marked yet. Our mixer replaces the sound chip's work and the platform layer "
+            "the SDK services (`docs/platform-replacements.md`), but no row has been tied to an address of ours; a row set to "
+            "`replacement` in `docs/ported.tsv` is reported apart by `tools/port_progress.py` once one is.", ""]
+    return out
 
 
 def write_md(path, rows, held, inl):
@@ -372,8 +420,8 @@ def write_md(path, rows, held, inl):
             "`Obj` agreed on 1 of 53 and `Npc` on 1 of 22, so the words were dropped.",
             "- **A single caller** (see above), and strings every game entity shares (state names such as `cState_Wait`).", "",
             "Caveats: labels follow a function's own evidence or its neighbors', so a wrong direct label spreads to its neighbors. "
-            "The labels size the epics; they are not a final classification. ported_where and reaching_tests are empty until "
-            "functions are ported."]
+            "The labels size the epics; they are not a final classification. ported_where and reaching_tests come from "
+            "`docs/ported.tsv` (the record of what is reproduced in full)."] + ported_section(rows)
     open(path, "w").write("\n".join(out) + "\n")
 
 

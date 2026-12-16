@@ -64,3 +64,11 @@ it, and see the ledger find the restored code's earlier pass.
 not run the original: they build the input module with SDL3 and run it headless (dummy video and audio drivers, SDL's
 virtual joystick), and the ledger fingerprints their module and sources like any test. They need SDL3 (`pkg-config
 sdl3`) as well as the Python and Unicorn the rest need. `docs/input.md` lists their breaks.
+
+## Recording what is ported
+
+A story that ports a game function fills `docs/ported.tsv` in the same commit: the address, `full` (every branch reproduced and
+checked, normally by a differential test above), where it lives, the ledger test names that reach it and the story; a part of a
+function is `partial` with what is missing. Then `python3 tools/port_progress.py --fill` writes the inventory's `ported_where` and
+`reaching_tests` columns, and `python3 tools/port_progress.py` prints KB ported and left (`--stories` per story, which sets a
+check-in's size). See `docs/inventory.md`.
