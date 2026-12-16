@@ -1,0 +1,497 @@
+"""The shared part of the tests of upstream's linked functions (shared/upstream_linked.tsv, docs/upstream-linked.md).
+
+Build: each upstream source is compiled exactly as the native build compiles it (albw_game's flags in CMakeLists.txt, through
+tools/native_cc.py, with its include folders from shared/native_includes.tsv), plus -fPIC and -O2. The object's own function is
+then renamed `albw_up_<ADDRESS>` and each call it makes to another function `albw_up_<that address>`, and every other
+symbol it defines is made local (llvm-objcopy: the sources keep their own names, which collide, `f` in many of them, and
+so do their helpers and constants), and the objects are linked into one library with undefined
+symbols refused, so every call resolves to one of upstream's linked functions. tests/upstream/upstream_cli.cpp calls them.
+
+Cases: drawn from the function's signature (integers with their edges, floats with the special values, buffers of random
+bytes behind pointers), run on the original in Unicorn first. Drawing goes on until the cases have run every instruction of
+the original function and taken both ways of every conditional instruction (and 16 more after that), or a cap is reached.
+A memory hook records every byte the original reads or writes: a case that touches memory outside its own buffers, the
+stack and the original's code and read-only data (a null or wild pointer) is dropped, and each buffer is cut to the bytes the
+original touched before ours gets it, so ours can only reach what the original did. Compared after the call: the result
+(as the function's type has it: a narrow integer extended as its type says, a 64-bit one in r0 and r1, a float in s0, where a
+NaN only has to be a NaN), and every buffer byte for byte.
+"""
+import hashlib
+import os
+import random
+import re
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+import arm_original
+import native
+from check import SPECIAL_F32, same_float
+
+ROOT = native.ROOT
+TSV = 'shared/upstream_linked.tsv'
+CLI = 'tests/upstream/upstream_cli.cpp'
+ME = ['tests/upstream/upstream_run.py', CLI, TSV, 'src/crt/arm_float.h', 'src/crt/armcc_compat.h', 'tools/native_cc.py',
+      'shared/native_includes.tsv']
+GAME_FLAGS = ['-I' + str(ROOT / 'src/crt'), '-I' + str(ROOT / 'shared/include'), '-fms-extensions', '-include',
+              str(ROOT / 'src/crt/armcc_compat.h'), '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-fno-exceptions',
+              '-Wno-everything', '-Werror=pointer-to-int-cast', '-fPIC', '-O2']
+BUF = 0x10000        # the bytes behind a pointer while the original's footprint is found; a gap as large follows each
+MIN_CASES, EXTRA, CAP = 24, 16, 400
+
+
+def rows():
+    out = {}
+    lines = (ROOT / TSV).read_text().splitlines()
+    cols = None
+    for line in lines:
+        if line.startswith('#'):
+            continue
+        f = line.split('\t')
+        if cols is None:
+            cols = f
+            continue
+        r = dict(zip(cols, f))
+        r['params'] = [] if r['params'] == '-' else r['params'].split(',')
+        r['callees'] = [] if r['callees'] == '-' else [c.split('=', 1) for c in r['callees'].split(',')]
+        out[r['address']] = r
+    return out
+
+
+GROUP = 60
+
+
+def groups(all_rows):
+    """Ledger test name -> its addresses: up to GROUP functions of one subsystem, in address order."""
+    by_sub = {}
+    for a in sorted(all_rows):
+        by_sub.setdefault(re.sub(r'\W', '_', all_rows[a]['subsystem']), []).append(a)
+    out = {}
+    for sub, addrs in sorted(by_sub.items()):
+        for k in range(0, len(addrs), GROUP):
+            out['upstream_%s_%d' % (sub, k // GROUP + 1)] = addrs[k:k + GROUP]
+    return out
+
+
+def canonical(all_rows):
+    """address -> the symbol its source's object exports: one per source, named for the source's first address."""
+    first = {}
+    for a in sorted(all_rows):
+        first.setdefault(all_rows[a]['source'], a)
+    return {a: 'albw_up_' + first[r['source']] for a, r in all_rows.items()}
+
+
+def closure(addrs, all_rows):
+    """The addresses and the ones they call, transitively."""
+    out, todo = set(), list(addrs)
+    while todo:
+        a = todo.pop()
+        if a in out:
+            continue
+        out.add(a)
+        todo += [ca for ca, _ in all_rows[a]['callees']]
+    return out
+
+
+def sources_of(addrs, all_rows):
+    return sorted({all_rows[a]['source'] for a in closure(addrs, all_rows)})
+
+
+def objcopy():
+    for c in (os.environ.get('LLVM_OBJCOPY'), 'llvm-objcopy', '/opt/homebrew/opt/llvm/bin/llvm-objcopy', 'objcopy'):
+        if c and subprocess.run(['sh', '-c', 'command -v "$0"', c], capture_output=True).returncode == 0:
+            return c
+    raise RuntimeError('no llvm-objcopy or objcopy (LLVM_OBJCOPY names one): the build renames symbols with it')
+
+
+def includes():
+    out = {}
+    for line in (ROOT / 'shared/native_includes.tsv').read_text().splitlines():
+        if line and not line.startswith('#'):
+            f = line.split('\t')
+            out[f[0]] = f[1:]
+    return out
+
+
+def mangle(name):
+    return ('_' + name) if sys.platform == 'darwin' else name
+
+
+def build(addrs, failed=None):
+    """Compile and link the sources of these functions and their callees; returns (library, cli, symbol of each address).
+    With a `failed` dict, sources that do not compile are put in it (source -> error) instead of stopping, and nothing is
+    linked: (None, None, canon)."""
+    all_rows = rows()
+    canon = canonical(all_rows)
+    srcs = sources_of(addrs, all_rows)
+    inc = includes()
+    h = hashlib.sha256(native.compiler_version().encode() + ' '.join(GAME_FLAGS).encode())
+    for p in ME + srcs:
+        h.update(p.encode() + (ROOT / p).read_bytes())
+    out = native.build_dir() / 'upstream' / h.hexdigest()[:16]
+    lib = out / ('libupstream.dylib' if sys.platform == 'darwin' else 'libupstream.so')
+    cli = out / 'upstream_cli'
+    if lib.exists() and cli.exists():
+        return lib, cli, canon
+    out.mkdir(parents=True, exist_ok=True)
+    by_source = {}
+    for a, r in all_rows.items():
+        by_source.setdefault(r['source'], r)
+    def compile_one(s):
+        r = by_source[s]
+        cxx = s.endswith('.cpp') or 'extern "C"' in (ROOT / s).read_text(errors='replace')
+        lang = ['-x', 'c++', '-std=gnu++14'] if cxx else ['-x', 'c', '-std=gnu99']
+        iq = sum((['-iquote', str(ROOT / d)] for d in inc.get(s, [])), [])
+        obj = out / (re.sub(r'[^\w.]', '_', s) + '.o')
+        cc = native.compiler() if cxx else os.environ.get('CC', 'clang')
+        cmd = [sys.executable, str(ROOT / 'tools/native_cc.py'), cc] + lang + GAME_FLAGS + iq + ['-o', str(obj), '-c', str(ROOT / s)]
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        if p.returncode and failed is not None:
+            failed[s] = ' '.join(l for l in (p.stderr or p.stdout).splitlines() if 'error:' in l).replace(str(ROOT) + '/', '')[:300]
+            return None
+        if p.returncode:
+            raise RuntimeError('%s did not compile:\n%s' % (s, (p.stderr or p.stdout)[-1500:]))
+        # its own function global under its new name, every other definition local (helpers, constants: they collide)
+        ren = ['--keep-global-symbol', mangle(r['symbol']), '--redefine-sym', '%s=%s' % (mangle(r['symbol']), mangle(canon[r['address']]))]
+        for ca, cname in r['callees']:
+            ren += ['--redefine-sym', '%s=%s' % (mangle(cname), mangle(canon[ca]))]
+        p = subprocess.run([objcopy()] + ren + [str(obj)], capture_output=True, text=True)
+        if p.returncode:
+            raise RuntimeError('renaming in %s failed: %s' % (s, p.stderr[-500:]))
+        return str(obj)
+
+    import concurrent.futures
+    with concurrent.futures.ThreadPoolExecutor(min(8, os.cpu_count() or 2)) as ex:
+        objs = list(ex.map(compile_one, srcs))
+    if failed is not None:
+        return None, None, canon
+    nodefs = ['-Wl,-undefined,error'] if sys.platform == 'darwin' else ['-Wl,--no-undefined']
+    p = subprocess.run([native.compiler(), '-shared', '-o', str(lib)] + objs + nodefs, capture_output=True, text=True)
+    if p.returncode:
+        raise RuntimeError('the library did not link:\n' + p.stderr[-2000:])
+    p = subprocess.run([native.compiler(), '-std=c++14', '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-Wall',
+                        str(ROOT / CLI), '-o', str(cli)] + ([] if sys.platform == 'darwin' else ['-ldl']),
+                       capture_output=True, text=True)
+    if p.returncode:
+        raise RuntimeError('upstream_cli did not build:\n' + p.stderr[-2000:])
+    return lib, cli, canon
+
+
+# --- cases ---
+
+def extend(v, t):
+    """A 32-bit register value of an integer argument or result of type t ('i8 signext', 'i16 zeroext', 'i32', 'i1 zeroext')."""
+    w = {'i1': 1, 'i8': 8, 'i16': 16}.get(t.split()[0])
+    v &= 0xFFFFFFFF
+    if w is None:
+        return v
+    v &= (1 << w) - 1
+    if 'signext' in t and v >> (w - 1):
+        v |= 0xFFFFFFFF ^ ((1 << w) - 1)
+    return v
+
+
+def draw_int(rng, t):
+    w = {'i1': 1, 'i8': 8, 'i16': 16}.get(t.split()[0], 32)
+    edges = [0, 1, 2, 3, 0xFFFFFFFF, 0xFFFFFFFE, (1 << (w - 1)) - 1 if w > 1 else 1, 1 << (w - 1), (1 << w) - 1]
+    k = rng.random()
+    if k < 0.35:
+        v = rng.choice(edges)
+    elif k < 0.65:
+        v = rng.randrange(-20, 64)
+    elif k < 0.8:
+        v = 1 << rng.randrange(w)
+    else:
+        v = rng.getrandbits(32)
+    return extend(v, t)
+
+
+def f32(x):
+    return struct.unpack('<I', struct.pack('<f', x))[0]
+
+
+def draw_float(rng):
+    k = rng.random()
+    if k < 0.3:
+        return rng.choice(SPECIAL_F32)
+    if k < 0.55:
+        return f32(float(rng.randrange(-8, 9)))
+    if k < 0.85:
+        return f32(rng.uniform(-1000, 1000) * 10 ** rng.randrange(-6, 3))
+    return rng.getrandbits(32)
+
+
+def draw_buf(rng, consts):
+    """BUF bytes: a 1 KiB pattern repeated (offsets past it see the same kinds of values)."""
+    k = rng.random()
+    if k < 0.1:
+        return bytes(BUF)
+    if k < 0.3:     # floats
+        one = b''.join(struct.pack('<I', draw_float(rng)) for _ in range(256))
+    elif k < 0.45:  # small words
+        one = b''.join(struct.pack('<I', rng.randrange(-4, 16) & 0xFFFFFFFF) for _ in range(256))
+    elif k < 0.6:   # the function's constants as words
+        one = b''.join(struct.pack('<I', rng.choice(consts)) for _ in range(256))
+    elif k < 0.8:   # the function's constants' low bytes and halves (byte and halfword fields compared with them)
+        one = bytes(rng.choice(consts) >> (8 * rng.randrange(2) * (rng.random() < 0.2)) & 0xFF for _ in range(1024))
+    else:
+        one = rng.randbytes(1024)
+    return one * (BUF // 1024)
+
+
+def draw_case(rng, r, consts):
+    ints, kinds, floats, bufs, ptr_regs = [], [], [], [], []
+    for t in r['params']:
+        k = t.split()[0]
+        if k == 'float':
+            floats.append(draw_float(rng))
+        elif k == 'ptr':
+            if rng.random() < 0.03:
+                ints.append(0)          # null: kept only if the original does not touch it
+            else:
+                ptr_regs.append(len(ints))
+                bufs.append(draw_buf(rng, consts))
+                ints.append(None)
+            kinds.append('P')
+        else:
+            ints.append(extend(rng.choice(consts), t) if rng.random() < 0.25 else draw_int(rng, t))
+            kinds.append('I')
+    return {'ints': ints, 'kinds': ''.join(kinds), 'floats': floats, 'bufs': bufs, 'ptr_regs': ptr_regs}
+
+
+# --- the original ---
+
+def _cond(cc, n, z, c, v):
+    return [z, not z, c, not c, n, not n, v, not v, c and not z, (not c) or z, n == v, n != v, (not z) and n == v, z or n != v, True, False][cc]
+
+
+_lits = {}
+_code = []
+
+
+def code_bin():
+    """code.bin's bytes, read once per process (kept per function they grew a run by 6 MB a function)."""
+    if not _code:
+        _code.append(arm_original.code_bin_path().read_bytes())
+    return _code[0]
+
+
+def skip_words(addr, size):
+    """Words inside the function that are not code it runs: literal pools (pc-relative loads), and padding after the last
+    return (zero words and NOPs to the next function)."""
+    if addr not in _lits:
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import leaf_candidates
+        from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM
+        md = Cs(CS_ARCH_ARM, CS_MODE_ARM)
+        md.detail = True
+        code = code_bin()
+        lits = {x for x in leaf_candidates.literal_words(md, code, addr, addr + size) if addr <= x < addr + size}
+        end = addr + size
+        while end > addr and (end - 4 in lits or struct.unpack_from('<I', code, end - 4 - 0x100000)[0] in (0, 0xE320F000, 0xE1A00000)):
+            if end - 4 not in lits:
+                lits.add(end - 4)
+            end -= 4
+        _lits[addr] = (lits, code)
+    return _lits[addr]
+
+
+def constants(addr, size, lits):
+    """The numbers the original function works with (immediates and literal-pool words), with their neighbours: compares
+    against them are what drawn inputs rarely hit."""
+    from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM
+    from capstone.arm import ARM_OP_IMM
+    code = code_bin()
+    md = Cs(CS_ARCH_ARM, CS_MODE_ARM)
+    md.detail = True
+    vals = {0, 1}
+    for pc in range(addr, addr + size, 4):
+        w = code[pc - 0x100000:pc - 0x100000 + 4]
+        if pc in lits:
+            vals.add(struct.unpack('<I', w)[0])
+            continue
+        for i in md.disasm(w, pc):
+            for op in i.operands:
+                if op.type == ARM_OP_IMM:
+                    vals.add(op.imm & 0xFFFFFFFF)
+    out = set()
+    for v in vals:
+        out |= {v, (v + 1) & 0xFFFFFFFF, (v - 1) & 0xFFFFFFFF, -v & 0xFFFFFFFF}
+    return sorted(out)
+
+
+class Coverage:
+    def __init__(self, addr, size):
+        self.addr, self.size = addr, size
+        self.lits, self.code = skip_words(addr, size)
+        self.seen = {}
+
+    def hook(self, uc, pc, sz, user):
+        from unicorn.arm_const import UC_ARM_REG_CPSR
+        w = struct.unpack_from('<I', self.code, pc - 0x100000)[0]
+        e = self.seen.setdefault(pc, [0, 0, 0])
+        e[0] += 1
+        cc = w >> 28
+        if cc < 14:
+            cpsr = uc.reg_read(UC_ARM_REG_CPSR)
+            e[1 if _cond(cc, bool(cpsr >> 31 & 1), bool(cpsr >> 30 & 1), bool(cpsr >> 29 & 1), bool(cpsr >> 28 & 1)) else 2] += 1
+
+    def missing(self):
+        out = []
+        for pc in range(self.addr, self.addr + self.size, 4):
+            if pc in self.lits:
+                continue
+            e = self.seen.get(pc)
+            w = struct.unpack_from('<I', self.code, pc - 0x100000)[0]
+            if not e:
+                out.append('%08X never ran' % pc)
+            elif (w >> 28) < 14:
+                if not e[1]:
+                    out.append('%08X condition never held' % pc)
+                if not e[2]:
+                    out.append('%08X condition never failed' % pc)
+        return out
+
+
+def run_original(o, addr, cs, touched, ret='void'):
+    """Runs one case; returns (result registers, buffers after, the footprint of each buffer) or None to drop the case."""
+    o.reset_heap()
+    ints = list(cs['ints'])
+    spans = []
+    for k, reg in enumerate(cs['ptr_regs']):
+        p = o.alloc(2 * BUF)        # the second half is a gap: a touch there is outside every buffer
+        o.write(p, cs['bufs'][k])
+        ints[reg] = p
+        spans.append(p)
+    ints = [x & 0xFFFFFFFF for x in ints] + [0] * (4 - len(ints))
+    touched.clear()
+    try:
+        r0, r1, s0, _ = o.call(addr, ints[:4], cs['floats'], 200_000)
+    except RuntimeError:
+        return None
+    foot = [0] * len(spans)
+    for write, a, n in touched:
+        hit = False
+        for k, p in enumerate(spans):
+            if p <= a and a + n <= p + BUF:
+                foot[k] = max(foot[k], a + n - p)
+                hit = True
+        if hit or arm_original.STACK_TOP - arm_original.STACK_SIZE <= a < arm_original.STACK_TOP:
+            continue
+        if not write and arm_original.TEXT <= a < arm_original.DATA:
+            continue        # the original's own code and read-only data (literal pools, constant tables), read only
+        return None
+    if ret.startswith('i1') and r0 > 1:
+        return None         # a bool result other than 0 or 1: a byte drawn into a bool field, which the game never holds
+    foot = [(f + 3) // 4 * 4 for f in foot]
+    after = [o.read(p, foot[k]) for k, p in enumerate(spans)]
+    return {'r0': r0, 'r1': r1, 's0': s0}, after, foot
+
+
+def show(cs, foot=None):
+    """A case's arguments for a report: integers in hex, buffers by number."""
+    args, k = [], 0
+    for x, kind in zip(cs['ints'], cs['kinds']):
+        if kind == 'P' and x is None:
+            args.append('buffer%d' % k)
+            k += 1
+        else:
+            args.append('%x' % (x or 0))
+    return 'args %s floats %s' % (args, ['%08x' % x for x in cs['floats']])
+
+
+_shared = []
+
+
+def shared_original():
+    """One Unicorn instance for every function a process tests (a new one each time is never freed: 4 GB in 12 groups), and
+    its data and BSS as loaded, put back after each function, since a dropped case may have written there."""
+    if not _shared:
+        o = arm_original.original()
+        size = arm_original.up(arm_original.DATA_SIZE) + arm_original.up(arm_original.BSS_SIZE)
+        _shared.extend([o, bytes(o.uc.mem_read(arm_original.DATA, size))])
+    return _shared[0]
+
+
+def test_function(c, addr_hex, r, cli, lib, symbol, log=None):
+    """Draw, run and compare one function. Returns (cases, missing coverage)."""
+    from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE
+    o = shared_original()
+    addr, size = int(addr_hex, 16), int(r['size'])
+    cov = Coverage(addr, size)
+    touched = []
+    hc = o.uc.hook_add(UC_HOOK_CODE, cov.hook, None, addr, addr + size - 1)
+    from unicorn import UC_MEM_WRITE
+    hm = o.uc.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, lambda uc, acc, a, n, v, u: touched.append((acc == UC_MEM_WRITE, a, n)))
+    rng = random.Random(int(addr_hex, 16))
+    consts = constants(addr, size, cov.lits)
+    kept, dropped, extra = [], 0, None
+    from unicorn import UC_PROT_ALL, UC_PROT_EXEC, UC_PROT_READ
+    ro_end = arm_original.RODATA + arm_original.up(arm_original.RODATA_SIZE)
+    o.uc.mem_protect(arm_original.TEXT, ro_end - arm_original.TEXT, UC_PROT_READ | UC_PROT_EXEC)   # a wild write stops the case
+    try:
+        for i in range(CAP * 3):
+            cs = draw_case(rng, r, consts)
+            res = run_original(o, addr, cs, touched, r['ret'])
+            if res is None:
+                dropped += 1
+                if dropped > CAP * 2:
+                    break
+                continue
+            kept.append((cs, res))
+            if len(kept) >= MIN_CASES and not cov.missing():
+                extra = (extra or 0) + 1
+                if extra > EXTRA:
+                    break
+            if len(kept) >= CAP:
+                break
+    finally:
+        o.uc.hook_del(hc)
+        o.uc.hook_del(hm)
+        o.uc.mem_protect(arm_original.TEXT, ro_end - arm_original.TEXT, UC_PROT_ALL)   # as arm_original maps it
+        o.uc.mem_write(arm_original.DATA, _shared[1])
+    c.check(bool(kept), '%s: no case ran on the original (%d dropped)' % (addr_hex, dropped))
+    if not kept:
+        return 0, ['no case']
+    lines = []
+    for cs, (_, after, foot) in kept:
+        ints = [0 if x is None else x for x in cs['ints']] + [0] * 4
+        for k, reg in enumerate(cs['ptr_regs']):
+            ints[reg] = 0x100 + k
+        fl = list(cs['floats']) + [0] * 8
+        bufs = [cs['bufs'][k][:foot[k]] for k in range(len(cs['bufs']))] + [b''] * 4
+        lines.append('%s %s %s %s %s %s\n' % (symbol,
+                                              'f' if r['ret'].startswith('float') else 'v' if r['ret'] == 'void' else 'i',
+                                              cs['kinds'] or '-', ' '.join('%x' % (x & 0xFFFFFFFF) for x in ints[:4]),
+                                              ' '.join('%x' % x for x in fl[:8]), ' '.join(b.hex() or '-' for b in bufs[:4])))
+    p = subprocess.run([str(cli), str(lib)], input=''.join(lines), capture_output=True, text=True, timeout=600)
+    c.check(p.returncode == 0, '%s: upstream_cli failed (%d) on the call after %d answered: %s %s' % (
+        addr_hex, p.returncode, len(p.stdout.splitlines()), lines[min(len(p.stdout.splitlines()), len(lines) - 1)][:160],
+        p.stderr[-300:]))
+    got = [l.split() for l in p.stdout.splitlines()]
+    c.check(len(got) == len(kept), '%s: ours answered %d of %d' % (addr_hex, len(got), len(kept)))
+    ret = r['ret']
+    for (cs, (want, after, foot)), g in zip(kept, got):
+        why = ''
+        if g == ['fault']:
+            c.check(False, '%s %s: ours stopped on a memory fault; the original ran' % (addr_hex, show(cs)))
+            continue
+        if ret.startswith('float'):
+            if not same_float(int(g[2], 16), want['s0']):
+                why += ' s0 original %08x ours %s;' % (want['s0'], g[2])
+        elif ret == 'i64':
+            if (int(g[0], 16), int(g[1], 16)) != (want['r0'], want['r1']):
+                why += ' r0:r1 original %08x:%08x ours %s:%s;' % (want['r0'], want['r1'], g[0], g[1])
+        elif ret != 'void':
+            if extend(int(g[0], 16), ret) != want['r0']:
+                why += ' r0 original %08x ours %08x;' % (want['r0'], extend(int(g[0], 16), ret))
+        for k, wb in enumerate(after):
+            gb = bytes.fromhex(g[3 + k]) if g[3 + k] != '-' else b''
+            if gb != wb:
+                why += ' buffer %d original %s ours %s;' % (k, wb.hex(), gb.hex())
+        c.check(not why, '%s %s:%s' % (addr_hex, show(cs), why))
+    miss = cov.missing()
+    if log is not None:
+        log.append((addr_hex, len(kept), dropped, miss))
+    return len(kept), miss

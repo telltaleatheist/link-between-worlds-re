@@ -1,0 +1,108 @@
+# upstream's linked candidates left out of the batch after a trial in Unicorn (tools/upstream_trial.py; docs/upstream-linked.md)
+address	reason	detail
+00112F68	wraps	00112F68 args ['buffer0', '6', 'ffffffee'] floats []: ours stopped on a memory fault; the original ran
+00112F74	wraps	00112F74 args ['buffer0', 'buffer1', '5422d735', 'ffffffff'] floats []: ours stopped on a memory fault; the original ran
+001139FC	not covered	00113A24 condition never failed
+0011F1E8	not covered	0011F220 condition never held
+0012710C	not covered	0012711C never ran; 00127120 never ran; 00127124 never ran; 00127128 never ran
+0012C718	not covered	0012C728 condition never failed; 0012C72C condition never held
+0012C790	not covered	0012C7AC condition never held; 0012C7BC condition never held; 0012C7C0 condition never held; 0012C7C4 condition never failed
+0013066C	no case	0013066C: no case ran on the original (801 dropped)
+0015375C	not covered	00153778 condition never failed; 0015378C condition never failed
+00158CD4	not covered	00158CF0 condition never held
+00171744	not covered	00171798 condition never failed
+001A3260	wraps	001A3260 args ['buffer0', 'buffer1'] floats []: ours stopped on a memory fault; the original ran
+001A7D74	not covered	001A7DA0 condition never failed; 001A7DA4 condition never held; 001A7DB8 condition never failed; 001A7DBC condition never held
+001D6738	not covered	001D6748 never ran; 001D674C never ran; 001D6750 never ran; 001D6754 never ran
+001E06AC	wraps	001E06AC args ['buffer0', '80000000', '0'] floats []: ours stopped on a memory fault; the original ran
+001E9020	not covered	001E9050 condition never failed; 001E905C condition never failed; 001E9060 condition never failed
+002552B0	not covered	002552C0 condition never held; 002552C4 condition never held; 002552D8 condition never held; 002552DC condition never held
+0025538C	not covered	00255448 condition never held; 0025545C condition never failed
+00255494	wraps	00255494 args ['buffer0', '80000000', 'ffffffff'] floats []: ours stopped on a memory fault; the original ran
+00255A18	not covered	00255A2C condition never held; 00255A30 condition never held; 00255A34 condition never held; 00255A48 condition never held
+00259CC4	not covered	00259CD8 condition never failed; 00259CDC never ran; 00259CE0 never ran; 00259CE4 never ran
+00265978	not covered	002659AC condition never held; 002659B4 condition never failed; 002659B8 never ran; 002659BC never ran
+0026DF90	not covered	0026DFAC condition never failed; 0026DFB4 condition never held; 0026DFBC condition never held
+00276950	wraps	00276950 args ['buffer0', 'fffffffc', 'buffer1'] floats []: ours stopped on a memory fault; the original ran
+0028F1FC	differs	0028F1FC args [] floats ['7f800001']: r0 original 00000001 ours 00000000;
+002AB2D8	not covered	002AB2F8 condition never held; 002AB308 condition never held; 002AB328 condition never held; 002AB388 condition never held
+002B55C8	differs	002B55C8 args ['buffer0', 'buffer1'] floats []: buffer 0 original 0c000000080000000200000001000000080000000a0000000b00000005000000feffffff0c0000000c000000000000000f000000fcffffff0500000008000000030000000d000000fdffffff0d0000000f0000000c0000000c000000fefffffffdffffff05000000070000000e0000000200000004000000fcffffff010000000b000000070000000c00000005000000fcffffff0a0000000c0000000d000000fcffffff0e000000050000000e00000003000000fdffffff050000000f000000fcffffff0400000002000000070000000200000005000000feffffff0a00000000000000feffffff0b0000000a0000000600000009000000fcffffff000000000500000006000000fdffff
+0031B9C8	not covered	0031B9D8 never ran; 0031B9DC never ran; 0031B9E0 never ran; 0031B9E4 never ran
+0031BB30	not covered	0031BB44 never ran; 0031BB48 never ran; 0031BB4C never ran; 0031BB50 never ran
+003446B4	not covered	003446C8 never ran; 003446CC never ran; 003446D0 never ran; 003446D4 never ran
+0034CA20	no case	0034CA20: no case ran on the original (801 dropped)
+00354558	wraps	00354558 args ['buffer0', 'buffer1'] floats []: ours stopped on a memory fault; the original ran
+0035D668	no case	0035D668: no case ran on the original (801 dropped)
+003705A0	not covered	003705D0 condition never failed; 003705D4 never ran; 003705D8 never ran; 003705DC never ran
+003707B0	not covered	003707C4 never ran; 003707C8 never ran; 003707CC never ran; 003707D0 never ran
+003725B4	not covered	003725C4 condition never held; 003725C8 condition never held; 003725CC condition never failed
+00396AC0	not covered	00396AD4 never ran; 00396AD8 never ran; 00396ADC never ran; 00396AE0 never ran
+003A117C	not covered	003A11B8 condition never failed
+003A3304	not covered	003A3314 never ran; 003A3318 never ran; 003A331C never ran; 003A3320 never ran
+003C33F0	not covered	003C33F8 condition never failed; 003C33FC condition never failed; 003C3400 condition never failed; 003C3404 condition never failed
+003CBDDC	differs	003CBDDC args [] floats ['807fffff']: r0 original 00008000 ours 000083ff;
+003CBE20	differs	003CBE20 args [] floats ['00000400']: r0 original 00000000 ours 00000008; | 003CBE20 args [] floats ['807fffff']: r0 original 00800000 ours 0080ffff;
+003CD764	not covered	003CD77C condition never held
+003D2C58	does not build	src/work8/perm_local/imported/func_003D2C58.c: src/work8/perm_local/imported/func_003D2C58.c:26:25: error: cast to smaller integer type 'int' from 'char *' [-Werror,-Wpointer-to-int-cast] src/work8/perm_local/imported
+003DC364	wraps	003DC364 args ['buffer0', '80000000', '19'] floats []: ours stopped on a memory fault; the original ran
+003DC384	wraps	003DC384 args ['buffer0', '80000000', 'e'] floats []: ours stopped on a memory fault; the original ran
+003DCB24	wraps	003DCB24 args ['buffer0', 'ffffffff', 'buffer1', 'buffer2'] floats []: ours stopped on a memory fault; the original ran
+003E30DC	not covered	003E31BC condition never failed
+003E65BC	not covered	003E65EC condition never held
+003E6600	not covered	003E661C condition never failed; 003E6620 never ran; 003E6624 never ran; 003E6628 never ran
+00405120	wraps	00405120 args ['buffer0', 'fffffffd', '3'] floats []: ours stopped on a memory fault; the original ran
+004054CC	wraps	004054CC args ['buffer0', 'fffffffe', '3'] floats []: ours stopped on a memory fault; the original ran
+00407EF8	wraps	00407EF8 args ['buffer0', '7fffffff'] floats ['00000400']: ours stopped on a memory fault; the original ran
+0040DA3C	not covered	0040DAD8 condition never failed; 0040DB14 condition never failed
+0040E1B0	wraps	0040E1B0 args ['buffer0', '80000000'] floats ['40800000']: ours stopped on a memory fault; the original ran
+00414F18	wraps	00414F18 args ['buffer0', 'ffffffff'] floats ['3f800000']: ours stopped on a memory fault; the original ran
+00417194	wraps	00417194 args ['buffer0', '7fffffff', '6'] floats []: ours stopped on a memory fault; the original ran
+004195A8	wraps	004195A8 args ['buffer0', '7fffffff'] floats ['40000000']: ours stopped on a memory fault; the original ran
+0041BAC8	wraps	0041BAC8 args ['buffer0', '80000000', 'fff7'] floats []: ours stopped on a memory fault; the original ran
+00462C50	not covered	00462C70 condition never held; 00462C7C condition never held
+0046CE10	no case	0046CE10: no case ran on the original (801 dropped)
+0047A8C4	not covered	0047A8D8 never ran; 0047A8DC never ran; 0047A8E0 never ran; 0047A8E4 never ran
+0048ACAC	differs	0048ACAC args ['80000000', '35'] floats []: r0 original 00000001 ours 00000000; | 0048ACAC args ['6b663430', 'fffffff9'] floats []: r0 original 0000000e ours 0000000b;
+0048CF50	no case	0048CF50: no case ran on the original (801 dropped)
+004942CC	differs	004942CC args ['buffer0'] floats []: buffer 0 original e4676f00 ours 1c9890ff; | 004942CC args ['buffer0'] floats []: buffer 0 original e4676f00 ours fcffffff;
+004EE86C	not covered	004EE894 condition never failed; 004EE898 never ran; 004EE8AC condition never failed; 004EE8B0 condition never held
+004F01F4	not covered	004F0204 never ran; 004F0208 never ran; 004F020C never ran; 004F0210 never ran
+004F0460	not covered	004F0474 never ran; 004F0478 never ran; 004F047C never ran; 004F0480 never ran
+004F04C4	not covered	004F04D4 never ran; 004F04D8 never ran; 004F04DC never ran; 004F04E0 never ran
+004F061C	not covered	004F0630 never ran; 004F0634 never ran; 004F0638 never ran; 004F063C never ran
+004F8184	differs	004F8184 args ['23'] floats ['43a27eff', '00800000', 'b8e7229d']: s0 original 45b6cedf ours 45b6cedd; | 004F8184 args ['29'] floats ['42f0603e', '807fffff', '3a7f2e7b']: s0 original 451dbf29 ours 451dbf27;
+004FB220	not covered	004FB24C condition never failed; 004FB250 condition never failed; 004FB260 condition never failed; 004FB268 condition never held
+004FC174	no case	004FC174: no case ran on the original (801 dropped)
+004FCF20	not covered	004FCF64 condition never held; 004FCF70 condition never held; 004FCF78 condition never held; 004FCF84 condition never held
+004FF008	not covered	004FF024 condition never held; 004FF030 condition never held; 004FF034 condition never held
+00520598	not covered	005205B4 condition never failed; 005205B8 never ran; 005205BC never ran; 005205C0 never ran
+00521060	no case	00521060: no case ran on the original (801 dropped)
+005211A0	differs	005211A0 args ['buffer0'] floats []: r0 original 00000001 ours 00000000; | 005211A0 args ['buffer0'] floats []: r0 original 00000001 ours 00000000;
+00523800	not covered	00523828 condition never held
+00523894	differs	00523894 args ['buffer0'] floats []: r0 original ffffffff ours ffffc063; | 00523894 args ['buffer0'] floats []: r0 original 00000010 ours 000058ac;
+00523A1C	differs	00523A1C args ['buffer0', '3'] floats []: r0 original 00000008 ours 00000004; | 00523A1C args ['buffer0', '1'] floats []: r0 original 0000001c ours 00000014;
+00523AD0	not covered	00523B08 condition never held
+00523B24	not covered	00523B88 condition never failed
+00523BD0	differs	00523BD0 args ['buffer0'] floats []: r0 original 00000004 ours 00000002; | 00523BD0 args ['buffer0'] floats []: r0 original 00000038 ours 00000034;
+00523C78	not covered	00523CD0 condition never failed
+00526498	not covered	005264B0 condition never failed; 005264B4 condition never failed
+00537B18	wraps	00537B18 args ['buffer0', '7fffffff'] floats []: ours stopped on a memory fault; the original ran
+0053FD00	not covered	0053FD08 condition never failed; 0053FD0C condition never held; 0053FD14 condition never failed; 0053FD18 condition never failed
+005575E4	differs	005575E4 args ['buffer0', 'buffer1'] floats []: r0 original 00000001 ours 00000000; | 005575E4 args ['buffer0', 'buffer1'] floats []: r0 original 00000001 ours 00000000;
+005583F8	not covered	00558478 condition never held; 0055847C condition never held; 00558484 condition never held; 00558488 condition never held
+0055A360	not covered	0055A374 condition never held; 0055A378 condition never held
+00568AA4	wraps	00568AA4 args ['buffer0', 'buffer1'] floats []: ours stopped on a memory fault; the original ran
+0056AFD8	not covered	0056AFF8 never ran; 0056AFFC never ran; 0056B000 never ran; 0056B004 never ran
+0056B838	not covered	0056B84C condition never failed; 0056B850 condition never held
+0056B8D4	not covered	0056B8EC condition never held; 0056B8F0 condition never held; 0056B8F8 condition never failed; 0056B8FC condition never held
+0056C830	not covered	0056C854 condition never held
+0056D50C	wraps	0056D50C args ['buffer0', '80000000'] floats []: ours stopped on a memory fault; the original ran
+0056D544	wraps	0056D544 args ['buffer0', '7fffffff'] floats []: ours stopped on a memory fault; the original ran
+005737F8	not covered	00573814 condition never held; 00573818 condition never held
+00574678	not covered	00574690 condition never failed; 00574694 never ran; 00574698 never ran; 0057469C never ran
+0057B974	not covered	0057B984 condition never held; 0057B988 condition never held; 0057B98C condition never failed; 0057B990 never ran
+005843F0	not covered	0058441C condition never failed; 00584420 never ran; 00584424 never ran
+005895C4	differs	005895C4 args ['buffer0', 'buffer1', '1'] floats []: r0 original 00000001 ours 00000000; | 005895C4 args ['buffer0', 'buffer1', '1'] floats []: r0 original 00000001 ours 00000000;
+0058FB88	wraps	0058FB88 args ['buffer0', '1', 'fffffffe', 'buffer1'] floats []: ours stopped on a memory fault; the original ran
+00676AFC	not covered	00676B08 condition never failed; 00676B0C never ran; 00676B10 never ran; 00676B14 never ran
+00676B30	not covered	00676B3C condition never failed; 00676B40 never ran; 00676B44 never ran; 00676B48 never ran

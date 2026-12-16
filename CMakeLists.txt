@@ -175,7 +175,9 @@ foreach(line IN LISTS lines)
   string(REGEX REPLACE "\t.*$" "" path "${line}")
   list(APPEND game_sources "${path}")
 endforeach()
-add_library(albw_game OBJECT ${game_sources})
+# Not in the default build: about 550 of upstream's sources fail on purpose until the 64-bit plan (docs/build-native.md), so a
+# plain `ninja` builds the program and the tests, and this is built by name: ninja -k 0 albw_game.
+add_library(albw_game OBJECT EXCLUDE_FROM_ALL ${game_sources})
 # Sources whose #include names a header that is not beside them: the folders to search, found by compiling
 # (tools/native_headers.py, shared/native_includes.tsv).
 file(STRINGS shared/native_includes.tsv include_lines REGEX "^[^#]")

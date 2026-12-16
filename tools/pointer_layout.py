@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Which of upstream's compiled functions depend on the size of a pointer, measured by compiling each source twice.
 
-    python3 tools/pointer_layout.py BUILD_DIR [--jobs N] [--json OUT.json] [--md OUT.md]
+    python3 tools/pointer_layout.py BUILD_DIR [--jobs N] [--json OUT.json] [--md OUT.md] [--tsv shared/pointer_classes.tsv]
 
 BUILD_DIR is a configured native build (cmake ... -DCMAKE_EXPORT_COMPILE_COMMANDS=ON); every source of `albw_game` in its
 compile_commands.json is compiled to LLVM IR at -O1 through tools/native_cc.py, once for a 32-bit target (i386) and once
@@ -22,6 +22,10 @@ functions.json says the source holds (docs/64bit.md, "The measure"):
 The classes say what the text of the source does on each target, not what the original's machine code does; a source
 that reaches an object through raw constant offsets (`*(u32*)((char*)p + 0x1EC)`) gives the same IR on both targets
 whatever the object holds, so it lands in free or casts here even when the object holds pointers. Facts only.
+
+The JSON also records, per source, what it refers to outside itself (tools/upstream_batch.py picks candidates from it):
+the writable or external data it uses (`globals`), the functions it calls without defining them (`callees`), whether it
+has inline assembly (`asm`), and each defined function's linkage and signature (`defs`).
 """
 import argparse
 import collections
@@ -109,6 +113,82 @@ def ptr_types(text):
     return {n for n in members if check(n)}
 
 
+def split_top(text):
+    """Split at the commas outside brackets."""
+    out, depth, cur = [], 0, ""
+    for ch in text:
+        depth += ch in "([{<"
+        depth -= ch in ")]}>"
+        if ch == "," and depth == 0:
+            out.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    return out + ([cur.strip()] if cur.strip() else [])
+
+
+def signature(define_line):
+    """(linkage words, return type with its extension, [parameter type with its extension and any sret, byval, inalloca or
+    inreg]) of a `define` or `declare` line."""
+    head, _, rest = define_line.partition("@")
+    words = head.split()[1:]
+    ret = words[-1] if words else "void"
+    ext = [w for w in words[:-1] if w in ("zeroext", "signext")]
+    linkage = [w for w in words if w in ("internal", "private", "linkonce_odr", "weak_odr", "weak", "available_externally",
+                                          "linkonce", "common", "extern_weak")]
+    params_text = rest[rest.index("(") + 1:]
+    depth, i = 1, 0
+    while i < len(params_text) and depth:
+        depth += params_text[i] == "("
+        depth -= params_text[i] == ")"
+        i += 1
+    params = []
+    for prm in split_top(params_text[:i - 1]):
+        if prm == "...":
+            params.append("...")
+            continue
+        t = prm.split()
+        e = [w for w in t[1:] if w in ("zeroext", "signext")]
+        e += [w.split("(")[0] for w in t[1:] if w.split("(")[0] in ("sret", "byval", "inalloca", "inreg")]
+        params.append(" ".join(t[:1] + e))
+    return linkage, ret + (" " + ext[0] if ext else ""), params
+
+
+def module_facts(text):
+    """What a module refers to outside itself: the data it declares or defines as writable (game globals: they move into the
+    guest window under the 64-bit plan, docs/64bit.md), the functions it calls that it does not define with the signature it
+    declares them with, inline assembly, and each defined function's linkage and signature."""
+    data, declared, defs, decls = set(), set(), {}, {}
+    for line in text.splitlines():
+        m = re.match(r'^@"?([^"\s=]+)"? = (.*)$', line)
+        if m and not re.search(r"\b(alias|ifunc)\b", m.group(2).split("(")[0]):
+            if re.search(r"\bexternal\b", m.group(2)) or re.search(r"\bglobal\b", m.group(2).split("[")[0].split("{")[0]):
+                data.add(m.group(1))
+        m = re.match(r'^declare [^@]*@"?([^"(]+)"?\(', line)
+        if m and not m.group(1).startswith("llvm."):
+            declared.add(m.group(1))
+            _, r, p = signature(line)
+            decls[m.group(1)] = {"ret": r, "params": p}
+        if line.startswith("define "):
+            m = DEFINE.match(line)
+            if m:
+                defs[m.group(1)] = signature(line)
+    used_data, callees, asm = set(), set(), False
+    for line in text.splitlines():
+        if line.startswith(("define ", "declare ", "@", "attributes", "!", ";", "source_filename", "target ")):
+            continue
+        for name in re.findall(r'@"?([\w.$:]+)"?', line):
+            if name in data:
+                used_data.add(name)
+            elif name in declared:
+                callees.add(name)
+        if re.search(r"\basm\b", line):
+            asm = True
+    return {"globals": sorted(used_data), "callees": sorted(callees), "asm": asm,
+            "callee_types": {n: decls[n] for n in sorted(callees)},
+            "defs": {n: {"linkage": l, "ret": r, "params": p} for n, (l, r, p) in defs.items()}}
+
+
 def functions(text):
     """{name: [lines]} for every defined function."""
     out, name, body = {}, None, []
@@ -190,6 +270,7 @@ def measure(entry, scratch):
         agg["pstruct"] += pstruct
         agg["differs"] |= differs
         agg["indirect"] += indirect
+    agg.update(module_facts(irs[1]))
     return entry["file"], agg
 
 
@@ -199,6 +280,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=10)
     ap.add_argument("--json")
     ap.add_argument("--md")
+    ap.add_argument("--tsv", help="write address and class of every function (shared/pointer_classes.tsv, read by tools/inventory.py)")
     ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
     inv = inventory()
@@ -247,6 +329,12 @@ def main():
     print(text)
     if a.md:
         open(a.md, "w").write(text + "\n")
+    if a.tsv:
+        with open(a.tsv, "w") as f:
+            f.write("# The pointer class of each of upstream's compiled functions (tools/pointer_layout.py; docs/64bit.md, \"The measure\").\n"
+                    "address\tclass\n")
+            for addr in sorted(funcs):
+                f.write("%s\t%s\n" % (addr, funcs[addr]["class"]))
     if a.json:
         json.dump({"functions": funcs, "failed": failed}, open(a.json, "w"), indent=0, sort_keys=True)
 

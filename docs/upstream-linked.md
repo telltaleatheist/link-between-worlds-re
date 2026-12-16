@@ -1,0 +1,137 @@
+# Upstream's functions running in our program
+
+Upstream (albw-decomp-ai) has byte-exact sources for most of the game's functions. Before the 64-bit plan is decided
+(docs/64bit.md, #834), the ones that can run in our program are those whose meaning no plan can change: this page says which
+they are, how each is checked against the original, and what was left out and why. The first batch came in with ALBW-88.
+
+## Which functions
+
+`tools/pointer_layout.py` compiles every upstream source for a 32-bit and a 64-bit target and sorts it (docs/64bit.md): **free**
+(the same memory accesses on both, no pointer word in memory, no cast between pointers and integers), **casts** or **layout**.
+The class is the inventory's `pointer_class` column (docs/port-inventory.tsv, from `shared/pointer_classes.tsv`).
+
+`tools/upstream_batch.py` picks from the free class the functions whose source
+
+- uses no game global (writable or external data moves into the guest window under plan C), has no inline assembly, makes
+  no call through a pointer and declares no virtual function (objects of such a class hold a vtable pointer; the measure's
+  -O1 IR can lose its stores: `004942CC`, a destructor, is classed free and writes one at -O2);
+- exports exactly one function, this address's (a source several identical functions share serves each of them);
+- takes integers of 32 bits or fewer, pointers and floats (at most four of the first two and eight floats) and returns nothing,
+  such an integer, a 64-bit integer or a float: what reaches the original in r0-r3 and s0-s7 and what the test can call;
+- calls only functions that qualify themselves, declared with the callee's own signature (a caller that passes a `u32` where
+  the callee takes a pointer is not free, though each source on its own is). Callers of anything else wait.
+
+`tools/upstream_trial.py` then tries each one as its test will (below) and leaves out, in `shared/upstream_excluded.tsv`, those
+that cannot pass, with the reason and the inputs that show it; `tools/upstream_batch.py --exclude` makes the batch without them
+and their callers: `shared/upstream_linked.tsv`. The trial chooses; it records no pass. The passes are the ledger's.
+
+    python3 tools/pointer_layout.py BUILD --jobs 12 --json pl.json --tsv shared/pointer_classes.tsv
+    python3 tools/upstream_batch.py pl.json
+    ALBW_CODE_BIN=... <test python> tools/upstream_trial.py
+    python3 tools/upstream_batch.py pl.json --exclude shared/upstream_excluded.tsv
+    <test python> tools/upstream_trial.py --ported          # their docs/ported.tsv rows
+    python3 tools/port_progress.py --fill
+
+Free-class functions that turn out to depend on the pointer size after all get a note in the inventory's class column
+(`shared/pointer_class_notes.tsv`): `free*: wraps` (below) and `free*: an integer passed as a pointer` (a caller whose declaration of its callee has an
+integer where the callee has a pointer, or the reverse). Other declarations that differ from the callee's (upstream only had
+to match registers: `void` against a `bool` result, a missing parameter) leave the caller out of the batch without a note.
+
+## How each is checked
+
+`tests/differential/test_upstream_linked.py` registers one ledger test per group of up to 60 functions of a subsystem
+(`upstream_<subsystem>_<n>`); each test's sources are its functions' upstream sources and their callees', so a change to one
+reruns only its group. `tests/upstream/upstream_run.py` does the work:
+
+- **The build.** Each source is compiled as the native build compiles `albw_game` (the same flags and include folders, through
+  `tools/native_cc.py`), plus `-fPIC -O2`. Its function is renamed `albw_up_<address>` and its calls to other functions
+  `albw_up_<their address>`, every other symbol is made local (llvm-objcopy; upstream's names collide: `f` in many sources),
+  and the objects are linked into one library with undefined symbols refused, so every call resolves to a function of the
+  batch. `tests/upstream/upstream_cli.cpp` loads it and calls functions by name with the 3DS's float mode set.
+- **The cases.** Drawn from the signature: integers with their edges, floats with the special values, buffers behind pointers
+  (64 KiB of a repeated 1 KiB pattern: zeros, floats, small words, or the function's own constants as words and bytes). The
+  function's immediates and literal-pool words, and their neighbours, are drawn too, because compares against them are what
+  random inputs miss. Each case runs on the original in Unicorn first.
+- **What counts.** A memory hook records every byte the original touches. A case that touches anything outside its own
+  buffers, the stack and the original's read-only code and data (an integer used as an address, a null pointer) is dropped, a
+  write to the code stops it, and so does a bool result other than 0 or 1 (a byte drawn into a bool field, which the game
+  never holds). Each buffer is then cut to the bytes the original touched before ours gets it, so ours can reach only what the
+  original did.
+- **Coverage.** Drawing goes on until the cases have run every instruction of the original function and taken both ways of
+  every conditional instruction, 16 more after that, or 400 cases. A function short of that fails its test.
+- **The comparison.** The result as the function's type has it (a narrow integer extended as its type says, a 64-bit one in
+  r0 and r1, a float in s0 where any NaN matches any NaN) and every buffer byte for byte.
+
+These sources are built natively with `-O2`; `albw_game` itself has no optimization flag yet (its build type is empty).
+
+## What was left out
+
+The trial's reasons:
+
+- **wraps**: ours stopped on a memory fault where the original ran. An unsigned or out-of-range index wrapped a 32-bit address in
+  the original (`p->values[0xFFFFFFFF]` is `p - 1` there); on a 64-bit host it reaches 4 GiB away. Under plan C, where game
+  addresses stay 32-bit inside the window, it would wrap as the original does. These depend on the pointer size, so they wait
+  for the plan, unchanged.
+- **differs**: ours gave another result than the original. Reported to the lead with the inputs; upstream's source is not
+  edited.
+- **no case**: every drawn case touched memory outside its buffers on the original: an integer argument or field used as an
+  address.
+- **not covered**: 400 cases did not reach every instruction and both ways of every condition.
+
+## The first batch (ALBW-88)
+
+Measured on main 848cdd09's sources: 7,860 functions in the free class; 2,496 qualify from their sources; the trial left out
+106, and with their callers and the virtual and struct-in-memory rules the batch is **2,312 functions, 38.0 KB, from 1,131
+sources** (14 of them were already ported by earlier stories and keep their rows; the 2,298 others are ALBW-88's in
+`docs/ported.tsv`, 37.3 KB). By subsystem, from `tools/upstream_batch.py`:
+
+| Subsystem | Functions | Sources | KB |
+|---|---:|---:|---:|
+| unknown | 1119 | 634 | 21.45 |
+| enemies | 441 | 264 | 7.14 |
+| player | 417 | 108 | 4.25 |
+| engine | 45 | 32 | 1.68 |
+| game-ui | 174 | 39 | 1.23 |
+| sound-lib | 44 | 38 | 0.95 |
+| sdk/system | 36 | 26 | 0.77 |
+| graphics-code | 16 | 7 | 0.22 |
+| objects | 15 | 7 | 0.20 |
+| world | 4 | 4 | 0.09 |
+| crt/runtime | 1 | 1 | 0.01 |
+
+The largest reasons free-class functions wait: a game global (1,723), a callee that does not qualify (1,517), a class with
+virtual functions (741), a pointer result (406). `tools/upstream_batch.py --md` prints the whole list.
+
+The trial's reasons, in `shared/upstream_excluded.tsv` with the inputs (the reason there is what the trial saw; the batch tool
+gives the cause when the source shows one: `001A3260` and `00354558` fault because they pass a `u32` to a callee that takes a
+pointer, `00568AA4` because it returns a struct through memory):
+
+- **wraps** (20 with that cause): an index of `0x80000000`, `0x7FFFFFFF`, `0xFFFFFFFF` or a small negative number, which the
+  original's 32-bit address arithmetic wraps back into the object. They wait for the 64-bit plan, with the note `free*: wraps`.
+- **not covered** (59): 400 cases fell short of some instruction or condition (byte fields compared with several values,
+  chains of conditions on one input). More cases or smarter drawing may bring them in.
+- **no case** (2 left after the static rules): every case touched memory outside its buffers on the original.
+- **does not build** (1): `003D2C58` casts a global's address to `int` in a dead store that the measure's `-O1` dropped.
+- **differs** (10 after the static rules), each reported, none fixed in upstream's source:
+
+| Function | Inputs where it differs | Why (as far as checked) |
+|---|---|---|
+| `0028F1FC` `v > 0.065f` | v = signaling NaN `7F800001`: original 1, ours 0 | armcc's compare is true on an unordered result (a NaN); C's `>` is false |
+| `005211A0` `p->pos.y < -75.f` | buffer floats: original 1, ours 0 | the same NaN compare, presumably (the buffer value was not printed: not checked) |
+| `005895C4` | buffer floats, flag 1: original 1, ours 0 | float compares with a constant; the NaN compare presumably (not checked) |
+| `003CBDDC`, `003CBE20` | a denormal (`807FFFFF`, `00000400`) | integer code on the float's bits, which clang turns into a float compare with zero; with flush-to-zero on (the 3DS's mode) a denormal compares equal to zero, so ours takes the other branch. The original never touches the VFP there |
+| `0048ACAC` | shift counts of 32 or more (`0x35`, `-7`) | ARM's register shift gives 0 from 32 up; the host shifts by the count modulo 32 (C leaves it undefined) |
+| `00523A1C`, `00523BD0` | large frame counts | `(f32)v / 60.0f` truncated: one unit in the last place apart; armcc's fast float mode presumably multiplied by the reciprocal (not checked) |
+| `00523894` | `(s16)(t * 100.0f)` of a large value | a float out of the range of `s16`: the original's conversion and ours give different integers |
+| `004F8184` | a loop of float sums | two units in the last place apart; the order of operations presumably differs under armcc's fast float mode (not checked) |
+
+Two the trial reported as differing are left out by the static rules instead: `005575E4` and `002B55C8` pass a pointer where
+their callee takes an integer.
+
+## What this proves and what it does not
+
+- Each function of the batch ran on drawn inputs that reached every instruction and both ways of every condition of the
+  original, with the same results and the same bytes written. Inputs the game cannot hold (wild pointers, bool bytes other
+  than 0 or 1) are dropped, so a difference only such inputs show would not be seen.
+- Built with `-O2` on an ARM64 Mac. x86-64 (the PC, WSL) not run; the CLI's calling trick does not hold on Windows x64.
+- Callers are tested with their real callees from the batch linked in, never with stand-ins.

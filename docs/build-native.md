@@ -14,7 +14,9 @@ python3 tools/native_report.py build --log build.log                  # sort the
 
 - `albw_native` (src/app/main.cpp) opens an SDL3 window and quits. With `SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy`
   it prints the driver name and exits 0 (checked on macOS, Apple Silicon).
-- `albw_game` is an object library: one object per source file, no link. The flags are `-fwrapv -ffp-contract=off
+- `albw_game` is an object library: one object per source file, no link. It is left out of the default target (a plain
+  `ninja` builds the program and the tests), because the files below fail on purpose and the first failure would stop the
+  build; build it by name with `-k 0`. The flags are `-fwrapv -ffp-contract=off
   -fno-fast-math -fms-extensions`, 64-bit clang with `-std=gnu++14` / `gnu99`, include paths `src/crt` and
   `shared/include`, `-include src/crt/armcc_compat.h`, warnings off. `-ferror-limit=20` caps the errors shown per file.
   Each file is compiled through `tools/native_cc.py` (see Result).

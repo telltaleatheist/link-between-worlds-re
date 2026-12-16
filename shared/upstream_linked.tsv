@@ -1,0 +1,2314 @@
+# upstream's matched functions that run in our program before the 64-bit plan (tools/upstream_batch.py; docs/upstream-linked.md)
+address	size	subsystem	source	symbol	ret	params	callees
+00101F74	12	sdk/system	src/work5/templater/gen/func_00101F74.cpp	_Z8f_101F74P9S0_101F74	void	ptr	-
+00103210	16	unknown	src/work7/gpt15/func_00103210.cpp	func_00103210	void	ptr	-
+00103220	16	unknown	src/work7/gpt15/func_00103220.cpp	func_00103220	void	ptr	-
+00103BF0	16	unknown	src/work8/lead/matched_1020/00103BF0.c	func_00103BF0	void	ptr,ptr	-
+00103C0C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00103D1C	20	unknown	src/work7/ds7/hid/st3.cpp	_Z1fPj	void	ptr	-
+00105C38	36	unknown	src/work8/lead/matched_1020/00105C38_replace_pragma1126.c	FUN_00105c38	void	ptr	-
+001062E0	16	sdk/system	src/work8/lead/matched_1020/001062E0.c	func_001062E0	void	ptr,ptr	-
+001062FC	4	sdk/system	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+00108ADC	12	sdk/system	src/work7/ds7/hid_st0.cpp	_Z1fPj	void	ptr	-
+00109790	20	engine	src/work7/gpt15/func_00109790.cpp	func_00109790	void	ptr,ptr	-
+00109D6C	12	engine	src/work5/templater/gen/func_00109D6C.cpp	_Z8f_109D6CP9S0_109D6C	void	ptr	-
+0010AD78	24	unknown	src/work7/gpt15/func_0010AD78.cpp	func_0010AD78	void	ptr,i16 zeroext	-
+0010B3C0	44	engine	src/work8/lead/matched_1020/0010B3C0.cpp	_ZNK5Range13func_0010B3C0Eii	i1 zeroext	ptr,i32,i32	-
+0010B6D4	12	engine	src/work5/templater/gen/func_0010B6D4.cpp	_Z8f_10B6D4P9S0_10B6D4jj	void	ptr,i32,i32	-
+0010BA60	24	engine	src/work5/templater/gen/func_0010BA60.cpp	_Z8f_10BA60P8S_10BA60	void	ptr	-
+0010BAF0	16	engine	src/work7/gpt15/func_0010BAF0.cpp	func_0010BAF0	void	ptr,ptr	0010BB00=func_0010BB00
+0010BB00	20	engine	src/work8/opus_tiny/f10BB00.cpp	_Z5copy8P2D8PKS_	void	ptr,ptr	-
+0010BE38	12	unknown	src/work7/ds7/hid_st0.cpp	_Z1fPj	void	ptr	-
+0010C380	24	unknown	src/work7/gpt15/refine/0010C380_0.cpp	func_0010C380	i32	ptr,ptr	-
+0010C398	16	unknown	src/work7/gpt15/func_0010C398.cpp	func_0010C398	i16 zeroext	ptr,i16 zeroext	-
+0010C3A8	32	unknown	src/work7/gpt15/variants/0010C3A8/v3.cpp	func_0010C3A8	i32	ptr,i32	-
+0010C3C8	16	unknown	src/work7/gpt15/func_0010C3C8.cpp	func_0010C3C8	i8 signext	ptr,i8 signext	-
+0010DBB0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0010F88C	44	unknown	src/work7/gpt23/func_0010F88C.cpp	func_0010F88C	i32	i32	-
+00110384	4	graphics-code	src/work8/lead/matched_1020/00110384.cpp	func_00110384	void	-	00110388=func_00110388
+00110388	4	graphics-code	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00111A64	60	engine	src/work7/gpt15/variants/00111A64/v2.cpp	_Z13func_00111A64P6Random	i32	ptr	-
+00111EA8	60	graphics-code	src/work7/gpt15/variants/00111EA8/v1.cpp	_Z13func_00111EA8PK1S	float	ptr	-
+00114600	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00114684	12	crt/runtime	src/work8/opus_tiny/f114684.cpp	_Z13func_00114684i	i64	i32	-
+001150B8	20	engine	src/work8/lead/matched_1020/001150B8.cpp	func_001150B8	void	ptr,ptr	-
+001151CC	12	engine	src/work7/gpt15/func_001151CC.cpp	func_001151CC	void	ptr,ptr	-
+001151EC	12	engine	src/work7/gpt15/func_001151EC.cpp	func_001151EC	void	ptr,ptr	-
+00115218	12	engine	src/work7/gpt15/func_001151EC.cpp	func_001151EC	void	ptr,ptr	-
+00115AC8	76	engine	src/work8/lead/matched_1020/00115AC8.c	func_00115AC8	void	ptr,ptr	-
+00118648	16	unknown	src/work8/lead/matched_1020/00118648_replace_pragma1126.cpp	func_00118648	void	ptr	-
+00118658	16	unknown	src/work8/lead/matched_1020/00118658_replace_pragma1126.cpp	func_00118658	void	ptr	-
+0011E5E0	136	engine	src/work7/ds1/func_0011E5E0.cpp	_Z13func_0011E5E0PhS_i	i32	ptr,ptr,i32	-
+0011E668	12	engine	src/work7/gpt15/func_0011E668.cpp	func_0011E668	i16 zeroext	ptr	-
+0011F198	64	unknown	src/work7/gpt15/variants/0011F198/v2.cpp	_Z13func_0011F198PKaj	i32	ptr,i32	-
+0011F278	68	unknown	src/work7/gpt15/variants/0011F278/v0.cpp	_Z13func_0011F278PhPKhi	void	ptr,ptr,i32	-
+0011F444	36	unknown	src/work7/ds7/hid/f3cmp.cpp	_Z1fPfS_	i32	ptr,ptr	-
+0012159C	36	unknown	src/work7/gpt15/variants/0012159C/v0.cpp	func_0012159C	void	ptr	-
+001215C0	116	unknown	src/work8/lead/matched_1020/001215C0.cpp	_Z13func_001215C0P5Ob208	void	ptr	-
+00122670	24	unknown	src/work7/gpt15/func_00122670.cpp	func_00122670	void	ptr	-
+00122EE4	20	unknown	src/work5/templater/gen/func_00122EE4.cpp	_Z8f_122EE4P8S_122EE4	void	ptr	-
+00123058	24	enemies	src/work7/gpt16/func_001AACFC.cpp	_Z13func_001AACFCP8Flags163i	i32	ptr,i32	-
+00123180	16	enemies	src/work5/templater/gen/func_00123180.cpp	_Z8f_123180P8S_123180	void	ptr	-
+001240F4	20	enemies	src/work7/gpt15/func_001240F4.cpp	func_001240F4	void	ptr	-
+00124108	20	enemies	src/work7/gpt15/func_00124108.cpp	func_00124108	void	ptr	-
+00124414	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0012455C	48	enemies	src/work7/gpt15/variants/0012455C/v0.cpp	_Z13func_0012455CP16ActorMotionFlags	void	ptr	-
+001246C4	16	enemies	src/work5/templater/gen/func_001246C4.cpp	_Z8f_1246C4P8S_1246C4	void	ptr	-
+00124D84	16	enemies	src/work5/templater/gen/func_00124D84.cpp	_Z8f_124D84P8S_124D84	void	ptr	-
+00125BCC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00127174	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00127274	16	enemies	src/work5/templater/gen/func_00127274.cpp	_Z8f_127274P8S_127274	void	ptr	-
+001289D0	16	enemies	src/work5/templater/gen/func_001289D0.cpp	_Z8f_1289D0P8S_1289D0	void	ptr	-
+0012A858	16	unknown	src/work5/templater/gen/func_0012A858.cpp	_Z8f_12A858P8S_12A858	void	ptr	-
+0012B4E4	56	unknown	src/work7/gpt15/variants/0012B4E4/v0.cpp	_Z13func_0012B4E4P1Si	void	ptr,i32	-
+0012B850	24	unknown	src/work5/templater/gen/func_0012B850.cpp	_Z8f_12B850P8S_12B850	void	ptr	-
+0012B868	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0012C6A0	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0012C6A4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0012C6B0	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0012C6B4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0012C6C0	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0012C7F0	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0012C7F4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0012C9C0	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0012F080	12	unknown	src/work7/gpt15/func_0012F080.cpp	func_0012F080	void	ptr,float,float	-
+001329B4	16	unknown	src/work5/templater/gen/func_001329B4.cpp	_Z8f_1329B4P9S0_1329B4	i32	ptr	-
+00133984	32	unknown	src/work7/gpt15/variants/00133984/v0.cpp	func_00133984	void	ptr	-
+00134970	12	unknown	src/work7/ds7/hid/_bulk_0010be38.cpp	_Z1fPj	void	ptr	-
+0013497C	12	unknown	src/work7/ds7/hid/_bulk_0010be38.cpp	_Z1fPj	void	ptr	-
+001357FC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001363BC	20	enemies	src/work7/gpt15/func_001363BC.cpp	func_001363BC	void	ptr	-
+00136718	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00137CE0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00137CE4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00137CE8	72	unknown	src/work7/gpt15/variants/00137CE8/v11.cpp	func_00137CE8	void	ptr	-
+00137D30	72	unknown	src/work7/gpt15/variants/00137D30/v1.cpp	func_00137D30	void	ptr	-
+00138C88	12	unknown	src/work5/templater/gen/func_00138C88.cpp	_Z8f_138C88P9S0_138C88	void	ptr	-
+00138D94	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00139B24	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0013A33C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0013AA38	24	unknown	src/work5/templater/gen/func_0013AA38.cpp	_Z8f_13AA38P8S_13AA38	void	ptr	-
+0013AB58	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0013B6F4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0013B6F8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0013BC6C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0013C678	16	unknown	src/work5/templater/gen/func_0013C678.cpp	_Z8f_13C678P8S_13C678	void	ptr	-
+0013C6C0	20	unknown	src/work5/templater/gen/func_0013C6C0.cpp	_Z8f_13C6C0P8S_13C6C0	i1 zeroext	ptr	-
+0013C7B4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0013D85C	12	enemies	src/work5/templater/gen/func_0013D85C.cpp	_Z8f_13D85Cv	float	-	-
+0013D868	20	enemies	src/work5/templater/gen/func_0013D868.cpp	_Z8f_13D868P8S_13D868	void	ptr	-
+0013DB7C	12	enemies	src/work5/templater/gen/func_0013DB7C.cpp	_Z8f_13DB7CP9S0_13DB7C	void	ptr	-
+0013DC68	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0013DD10	12	enemies	src/work5/templater/gen/func_0013DD10.cpp	_Z8f_13DD10P9S0_13DD10	void	ptr	-
+0013E0B4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0013E0B8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0013F2AC	12	unknown	src/work5/templater/gen/func_0013F2AC.cpp	_Z8f_13F2ACP9S0_13F2AC	void	ptr	-
+0013F2B8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0013F2BC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0013F4E8	12	unknown	src/work5/templater/gen/func_0013F4E8.cpp	_Z8f_13F4E8P9S0_13F4E8	void	ptr	-
+00141FA8	12	unknown	src/work5/templater/gen/func_00141FA8.cpp	_Z8f_141FA8P9S0_141FA8	void	ptr	-
+00143198	12	unknown	src/work7/gpt15/func_00143198.cpp	func_00143198	void	ptr	-
+001432EC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00143378	12	unknown	src/work5/templater/gen/func_00143378.cpp	_Z8f_143378P9S0_143378	void	ptr	-
+001433B8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001433BC	12	unknown	src/work5/templater/gen/func_001433BC.cpp	_Z8f_1433BCP9S0_1433BC	void	ptr	-
+00143CD4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00143EF8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001449F4	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001449F8	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00144ADC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00144F48	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00145B64	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00147BA4	36	unknown	src/work7/gpt15/variants/00147BA4/v0.cpp	func_00147BA4	void	ptr	-
+00147DA0	28	player	src/work7/gpt15/variants/00147DA0/v0.cpp	func_00147DA0	i1 zeroext	ptr	-
+00148344	16	player	src/work5/templater/gen/func_00148344.cpp	_Z8f_148344P8S_148344	void	ptr	-
+0014938C	24	player	src/work7/gpt15/refine/0014938C_0.cpp	func_0014938C	i1 zeroext	ptr,ptr	-
+00149BD4	52	player	src/work7/gpt15/variants/00149BD4/v1.cpp	_Z13func_00149BD4P1Si	void	ptr,i32	-
+00149C08	36	player	src/work7/gpt15/variants/00149C08/v0.cpp	func_00149C08	void	ptr,ptr	-
+00149D2C	24	player	src/work7/gpt15/func_00149D2C.cpp	func_00149D2C	void	ptr	-
+0014A830	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0014A98C	12	unknown	src/work5/templater/gen/func_0014A98C.cpp	_Z8f_14A98CP9S0_14A98C	void	ptr	-
+0014AC1C	12	unknown	src/work5/templater/gen/func_0014AC1C.cpp	_Z8f_14AC1CP9S0_14AC1C	void	ptr	-
+0014AFE0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0014AFE4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0014B1D4	132	unknown	src/work8/sol2/session5/0014B1D4_dh.cpp	_ZN1S1fEjj	void	ptr,i32,i32	-
+0014D994	32	unknown	src/work7/gpt15/variants/0014D994/v2.cpp	func_0014D994	void	ptr,float,float,float	-
+0014D9B4	16	unknown	src/work7/gpt15/func_0014D9B4.cpp	func_0014D9B4	void	ptr,float	-
+0014D9C4	20	unknown	src/work5/templater/gen/func_0014D9C4.cpp	_Z8f_14D9C4P8S_14D9C4	void	ptr	-
+0014E8FC	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+0014F4EC	36	unknown	src/work7/gpt15/variants/0014F4EC/v0.cpp	func_0014F4EC	void	ptr	-
+001514C4	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00153944	12	enemies	src/work5/templater/gen/func_00153944.cpp	_Z8f_153944P9S0_153944	void	ptr	-
+00153950	12	enemies	src/work5/templater/gen/func_00153950.cpp	_Z8f_153950P9S0_153950	void	ptr	-
+00153C08	16	enemies	src/work5/templater/gen/func_00153C08.cpp	_Z8f_153C08P8S_153C08	void	ptr	-
+00154D28	16	enemies	src/work5/templater/gen/func_00154D28.cpp	_Z8f_154D28P8S_154D28	void	ptr	-
+00154F18	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001550BC	16	enemies	src/work5/templater/gen/func_001550BC.cpp	_Z8f_1550BCP8S_1550BC	void	ptr	-
+001568BC	16	enemies	src/work5/templater/gen/func_001568BC.cpp	_Z8f_1568BCP8S_1568BC	void	ptr	-
+00157DFC	16	enemies	src/work5/templater/gen/func_00157DFC.cpp	_Z8f_157DFCP8S_157DFC	void	ptr	-
+001591D4	16	enemies	src/work5/templater/gen/func_001591D4.cpp	_Z8f_1591D4P8S_1591D4	void	ptr	-
+00159CD4	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00159D54	16	enemies	src/work5/templater/gen/func_00159D54.cpp	_Z8f_159D54P8S_159D54	void	ptr	-
+0015A234	16	enemies	src/work5/templater/gen/func_0015A234.cpp	_Z8f_15A234P8S_15A234	void	ptr	-
+0015ACFC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0015B880	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0015BAA4	12	unknown	src/work5/templater/gen/func_0015BAA4.cpp	_Z8f_15BAA4P9S0_15BAA4	void	ptr	-
+0015C2B4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0015C2D8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0015CE4C	72	unknown	src/work7/gpt16/func_0015CE4C.cpp	_Z10f_0015CE4CP8Obj15CE4P7Arg15CEP4Vec3	void	ptr,ptr,ptr	-
+0015D128	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0015D26C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0015E2C0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0015E2C4	44	unknown	src/work7/gpt24/func_0015E2C4.cpp	_Z6targetP12Actor15E2_24	void	ptr	-
+0015EED4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0015EED8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00160190	12	unknown	src/work5/templater/gen/func_00160190.cpp	_Z8f_160190P9S0_160190	void	ptr	-
+00161168	16	unknown	src/work5/templater/gen/func_00161168.cpp	_Z8f_161168P8S_161168	void	ptr	-
+00161228	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0016312C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00163768	20	enemies	src/work7/gpt16/func_00163768.cpp	_Z13func_00163768P8Flags163	void	ptr	-
+001639AC	20	enemies	src/work7/gpt16/func_001639AC.cpp	_Z13func_001639ACP8Flags163	void	ptr	-
+001639C0	20	enemies	src/work5/templater/gen/func_001639C0.cpp	_Z8f_1639C0P8S_1639C0	void	ptr	-
+00163A2C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00163B50	56	enemies	src/work7/gpt16/func_00163B50.cpp	_Z7f163B50P7Obj163B	void	ptr	004FB024=_Z13func_004FB024Pv
+001641D4	16	enemies	src/work5/templater/gen/func_001641D4.cpp	_Z8f_1641D4P8S_1641D4	void	ptr	-
+0016541C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00165604	16	unknown	src/work5/templater/gen/func_00165604.cpp	_Z8f_165604P8S_165604	void	ptr	-
+00166C00	32	game-ui	src/work7/gpt16/func_00166C00.cpp	_Z7f166C00P7Obj166Ch	void	ptr,i8 zeroext	-
+00167E04	64	unknown	src/work8/lead/matched_1020/00167E04.cpp	func_00167E04	void	ptr,ptr,i32	-
+0016A4F8	16	unknown	src/work7/ds7/hid_st00.cpp	_Z1fPj	void	ptr	-
+0016A7DC	12	unknown	src/work5/templater/gen/func_003E6760.cpp	_Z8f_3E6760P9S0_3E6760	void	ptr	-
+0016A910	12	unknown	src/work5/templater/gen/func_0016A910.cpp	_Z8f_16A910P9S0_16A910	void	ptr	-
+0016B0E4	44	unknown	src/work7/gpt16/func_0016B0E4.cpp	_Z7f16B0E4P7Obj16B0jPvRK4Vec3	void	ptr,i32,ptr,ptr	-
+0016B438	12	unknown	src/work5/templater/gen/func_0016B438.cpp	_Z8f_16B438P9S0_16B438	void	ptr	-
+0016C704	12	unknown	src/work5/templater/gen/func_0016C704.cpp	_Z8f_16C704P9S0_16C704	void	ptr	-
+0016DAC0	16	unknown	src/work7/ds7/hid/_bulk_0016a4f8.cpp	_Z1fPj	void	ptr	-
+0016E7A4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0016E7A8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0016E898	16	unknown	src/work5/templater/gen/func_0016E898.cpp	_Z8f_16E898P8S_16E898	void	ptr	-
+0016E9D0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0017089C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00171888	64	unknown	src/work7/gpt16/func_00171888.cpp	_Z10f_00171888P7Obj1718jj	void	ptr,i32,i32	-
+00171E48	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00171EF0	16	unknown	src/work7/gpt16/func_00171EF0.cpp	_Z13func_00171EF0P6Obj171j	void	ptr,i32	-
+001721F4	28	unknown	src/work7/gpt16/func_001721F4.cpp	_Z7f1721F4P7Obj1721	void	ptr	-
+0017247C	28	unknown	src/work7/gpt16/func_0017247C.cpp	_Z7f17247CP7Obj1724j	void	ptr,i32	-
+001725AC	36	unknown	src/work7/gpt16/func_001725AC.cpp	_Z7f1725ACj	i16 signext	i32	-
+00172C14	56	enemies	src/work7/gpt16/func_00172C14.cpp	_Z7f172C14P8Obj172C1	void	ptr	-
+00173160	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00173FB8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00173FBC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00173FEC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00173FF0	44	unknown	src/work7/gpt24/func_00173FF0.cpp	_Z6targetP13Object1740_24	void	ptr	-
+001740C8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00174260	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001747E4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00175AD8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001768A0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001770D0	12	unknown	src/work5/templater/gen/func_001770D0.cpp	_Z8f_1770D0P9S0_1770D0	void	ptr	-
+001770DC	12	unknown	src/work5/templater/gen/func_001770DC.cpp	_Z8f_1770DCP9S0_1770DC	void	ptr	-
+001770E8	72	unknown	src/work7/gpt16/func_001770E8.cpp	_Z10f_001770E8P8Obj1770E	void	ptr	-
+00177130	72	unknown	src/work7/gpt16/func_00177130.cpp	_Z10f_00177130P8Obj1770E	void	ptr	-
+0017A4F8	40	unknown	src/work7/gpt16/func_0017A4F8.cpp	_Z7f17A4F8P7Obj17A4t	void	ptr,i16 zeroext	-
+0017AB84	12	unknown	src/work5/templater/gen/func_0017AB84.cpp	_Z8f_17AB84P9S0_17AB84	void	ptr	-
+0017AC44	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0017AC48	16	unknown	src/work5/templater/gen/func_0017AC48.cpp	_Z8f_17AC48P8S_17AC48	void	ptr	-
+0017B370	8	enemies	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+0017C69C	16	enemies	src/work5/templater/gen/func_0017C69C.cpp	_Z8f_17C69CP8S_17C69C	void	ptr	-
+0017CCC8	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0017E21C	12	player	src/work5/templater/gen/func_0017E21C.cpp	_Z8f_17E21CP9S0_17E21C	void	ptr	-
+0017E25C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0017E9DC	16	player	src/work7/gpt16/func_0017E9DC.cpp	_Z13func_0017E9DCP6Obj17Eh	i1 zeroext	ptr,i8 zeroext	-
+001810F0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00181144	24	unknown	src/work5/templater/gen/func_00181144.cpp	_Z8f_181144P8S_181144	void	ptr	-
+00181648	60	unknown	src/work7/gpt16/func_00181648.cpp	_Z7f181648P7Obj1816	void	ptr	-
+00181EDC	20	player	src/work5/templater/gen/func_00181EDC.cpp	_Z8f_181EDCP8S_181EDC	void	ptr	-
+00183D54	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001868F0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001868F4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0018748C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00188184	12	objects	src/work5/templater/gen/func_00188184.cpp	_Z8f_188184P9S0_188184	void	ptr	-
+00188190	48	objects	src/work7/gpt16/func_00188190.cpp	_Z7f188190PvP7Arg1881	i1 zeroext	ptr,ptr	-
+00188320	4	objects	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00189190	12	objects	src/work5/templater/gen/func_00189190.cpp	_Z8f_189190P9S0_189190	void	ptr	-
+0018923C	20	unknown	src/work7/gpt16/func_0018923C.cpp	_Z13func_0018923CP6Obj189	void	ptr	-
+001893FC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00189400	60	unknown	src/work7/gpt16/func_00189400.cpp	_Z7f189400P7Obj1894j	i1 zeroext	ptr,i32	-
+00189458	56	enemies	src/work7/gpt16/func_00189458.cpp	_Z7f189458P7Obj1894j	i1 zeroext	ptr,i32	-
+00189490	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0018E504	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00190988	12	unknown	src/work5/templater/gen/func_00190988.cpp	_Z8f_190988P9S0_190988	void	ptr	-
+001910C4	40	unknown	src/work7/gpt16/func_001910C4.cpp	_Z7f1910C4P7Obj1910	void	ptr	-
+00192F70	76	enemies	src/work8/perm_local/imported/func_00192F70.cpp	_Z13func_00192F70P9Obj192F70P7S192F70	i1 zeroext	ptr,ptr	-
+00193858	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0019385C	24	enemies	src/work5/templater/gen/func_0019385C.cpp	_Z8f_19385CP8S_19385C	void	ptr	-
+00193874	12	enemies	src/work5/templater/gen/func_00193874.cpp	_Z8f_193874P9S0_193874	void	ptr	-
+00193A00	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00194038	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0019464C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00194EF0	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00194EF4	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00197610	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00197BBC	12	unknown	src/work5/templater/gen/func_00197BBC.cpp	_Z8f_197BBCP9S0_197BBC	void	ptr	-
+00197C08	16	unknown	src/work7/gpt16/func_00197C08.cpp	_Z13func_00197C08P6Obj197	i1 zeroext	ptr	-
+00197C48	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00197C4C	36	unknown	src/work7/gpt16/func_00197C4C.cpp	_Z7f197C4CP7Obj197C	void	ptr	-
+001986DC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00198830	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00199434	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0019B4D4	48	unknown	src/work7/gpt24/func_0019B4D4.cpp	_Z6targetP13Object19B4_24	void	ptr	-
+0019B7D0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0019B888	44	unknown	src/work7/gpt24/func_0019B888.cpp	_Z6targetP13Object19B8_24	void	ptr	-
+0019B8B4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0019C720	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0019E1E4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0019E3DC	16	enemies	src/work5/templater/gen/func_0019E3DC.cpp	_Z8f_19E3DCP8S_19E3DC	void	ptr	-
+0019FB94	56	enemies	src/work7/gpt16/func_0019FB94.cpp	_Z7f19FB94P8Obj19FB9	void	ptr	-
+001A053C	40	enemies	src/work7/gpt16/func_001A053C.cpp	_Z7f1A053CPvP7Arg1A05	float	ptr,ptr	-
+001A2B80	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001A3340	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001A362C	16	enemies	src/work5/templater/gen/func_001A362C.cpp	_Z8f_1A362CP8S_1A362C	void	ptr	-
+001A44D0	20	enemies	src/work7/gpt16/func_001A44D0.cpp	_Z13func_001A44D0P8Flags163	void	ptr	-
+001A458C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001A485C	16	enemies	src/work5/templater/gen/func_001A485C.cpp	_Z8f_1A485CP8S_1A485C	void	ptr	-
+001A5EE8	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001A5F14	16	enemies	src/work5/templater/gen/func_001A5F14.cpp	_Z8f_1A5F14P8S_1A5F14	void	ptr	-
+001A633C	16	enemies	src/work5/templater/gen/func_001A633C.cpp	_Z8f_1A633CP8S_1A633C	void	ptr	-
+001A7A8C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001A7F14	16	enemies	src/work5/templater/gen/func_001A7F14.cpp	_Z8f_1A7F14P8S_1A7F14	void	ptr	-
+001A93F0	56	enemies	src/work7/gpt16/func_001A93F0.cpp	_Z7f158CD4PvP7Arg158C	float	ptr,ptr	-
+001A9B7C	16	enemies	src/work5/templater/gen/func_001A9B7C.cpp	_Z8f_1A9B7CP8S_1A9B7C	void	ptr	-
+001AAC10	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001AACF8	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001AACFC	24	enemies	src/work7/gpt16/func_001AACFC.cpp	_Z13func_001AACFCP8Flags163i	i32	ptr,i32	-
+001AAE28	16	enemies	src/work5/templater/gen/func_001AAE28.cpp	_Z8f_1AAE28P8S_1AAE28	void	ptr	-
+001ABCB8	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001AC1D4	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001AD558	16	enemies	src/work5/templater/gen/func_001AD558.cpp	_Z8f_1AD558P8S_1AD558	void	ptr	-
+001AE85C	12	enemies	src/work5/templater/gen/func_001AE85C.cpp	_Z8f_1AE85CP9S0_1AE85C	void	ptr	-
+001B2E24	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001B3014	12	enemies	src/work5/templater/gen/func_001B3014.cpp	_Z8f_1B3014P9S0_1B3014	void	ptr	-
+001B3020	12	enemies	src/work5/templater/gen/func_001B3020.cpp	_Z8f_1B3020P9S0_1B3020	void	ptr	-
+001B302C	48	enemies	src/work7/gpt16/func_001B302C.cpp	_Z7f1B302CP7Obj1B30iP7Arg1B30	i32	ptr,i32,ptr	-
+001B33EC	16	enemies	src/work5/templater/gen/func_001B33EC.cpp	_Z8f_1B33ECP8S_1B33EC	void	ptr	-
+001B4C88	52	enemies	src/work7/gpt16/func_001B4C88.cpp	_Z7f1B4C88P7Obj1573	void	ptr	-
+001B5378	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001B5664	12	enemies	src/work5/templater/gen/func_001B5664.cpp	_Z8f_1B5664P9S0_1B5664	void	ptr	-
+001B5670	12	enemies	src/work5/templater/gen/func_001B5670.cpp	_Z8f_1B5670P9S0_1B5670	void	ptr	-
+001B567C	8	enemies	src/work5/templater/gen/func_001B567C.cpp	_Z8f_1B567CPvi	i32	ptr,i32	-
+001B59C8	16	unknown	src/work5/templater/gen/func_001B59C8.cpp	_Z8f_1B59C8P8S_1B59C8	void	ptr	-
+001B6F0C	24	unknown	src/work7/ds7/hid/neq.cpp	_Z1fPcS_	i1 zeroext	ptr,ptr	-
+001B8DC4	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+001B8DC8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001BB724	48	unknown	src/work7/gpt16/func_001BB724.cpp	_Z7f1BB724P7Obj1BB7jb	void	ptr,i32,i1 zeroext	-
+001BB8F4	48	unknown	src/work7/gpt16/func_001BB8F4.cpp	_Z7f1BB8F4P7Obj1BB7jb	void	ptr,i32,i1 zeroext	-
+001BCC50	12	enemies	src/work5/templater/gen/func_00323994.cpp	_Z8f_323994P9S0_323994	void	ptr	-
+001BD260	40	enemies	src/work7/gpt16/func_001BD260.cpp	_Z7f1BD260P7Obj1BD2	void	ptr	-
+001BD2C0	40	enemies	src/work7/gpt16/func_001BD2C0.cpp	_Z7f1BD2C0P7Obj1BD2	void	ptr	-
+001BD2E8	40	enemies	src/work7/gpt16/func_001BD2E8.cpp	_Z7f1BD2E8P7Obj1BD2	void	ptr	-
+001BD310	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001BDEEC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001BE000	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001BED0C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001BED88	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001BFD30	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001BFDAC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001C0BD0	4	objects	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001C1880	4	objects	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001C1884	4	objects	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001C1888	4	objects	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001C19FC	4	objects	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001C1A00	4	objects	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001C227C	4	objects	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001C2BC0	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001C2DD8	32	enemies	src/work7/gpt16/func_001C2DD8.cpp	_Z7f1C2DD8P7Obj1C2D	void	ptr	001E6A3C=_Z13func_001E6A3CP7Obj1C2D
+001C3114	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001C50C4	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001C5444	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001C6350	4	objects	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001C64C4	60	unknown	src/work7/gpt16/func_001C64C4.cpp	_Z10f_001C64C4P7Obj1C64	void	ptr	-
+001C6DF4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001C6DF8	40	unknown	src/work7/gpt16/func_001C6DF8.cpp	_Z7f1C6DF8P7Obj1BD2	void	ptr	-
+001C6EAC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001C7F7C	72	unknown	src/work7/gpt16/func_001C7F7C.cpp	_Z10f_001C7F7CP8Obj1C7F7	void	ptr	-
+001C7FC4	72	unknown	src/work7/gpt16/func_001C7FC4.cpp	_Z10f_001C7FC4P8Obj1C7F7	void	ptr	-
+001C8ED0	72	unknown	src/work7/gpt16/func_001C8ED0.cpp	_Z10f_001C8ED0P8Obj1770E	void	ptr	-
+001C8F18	72	unknown	src/work7/gpt16/func_001C8F18.cpp	_Z10f_001C8F18P8Obj1770E	void	ptr	-
+001CA004	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001CAEE0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001CAEE4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001CB854	12	player	src/work5/templater/gen/func_001CB854.cpp	_Z8f_1CB854P9S0_1CB854	void	ptr	-
+001CB928	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001CB92C	16	player	src/work5/templater/gen/func_001CB92C.cpp	_Z8f_1CB92CP8S_1CB92C	void	ptr	-
+001CB9B4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001CCEEC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001CCEF0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001CD064	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001CD0F4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001CD158	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001CD6C0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001CF008	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001D0638	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001D1600	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001D645C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001D6460	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001D6794	136	player	src/work5/agent4/func_001D6794.cpp	_Z13func_001D6794ib	float	i32,i1 zeroext	-
+001D68D0	80	player	src/work8/lead/matched_1020/001D68D0_replace_tools3j_1127.cpp	_ZN14Actor_006D16A013func_001D68D0Ev	void	ptr	-
+001D6920	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001D6AC8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001D6CA4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001D6CFC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001D6DE0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001D6FC0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001D9418	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+001DDCCC	8	player	src/work4/agent5/func_001DDCCC.cpp	_ZN6Player10setFlag6BDEb	void	ptr,i1 zeroext	-
+001E0018	40	sound-lib	src/work4/agent8/func_001E0018.cpp	_ZN9Obj1E001813func_001E0018Ej	void	ptr,i32	-
+001E0EB0	72	engine	src/work4/agent4/func_001E0EB0.cpp	_ZN1X13func_001E0EB0Ev	i32	ptr	-
+001E3328	16	enemies	src/work4/agent4/func_001E3328.cpp	_ZN1X1fEv	void	ptr	-
+001E45E0	60	enemies	src/work4/agent8/func_001E45E0.cpp	_ZN6Sub5AC5resetEv	void	ptr	-
+001E5B38	56	enemies	src/work4/agent2/b5/func_001E5B38.cpp	_ZNK9Obj1E5B3812isAtTargetXZEv	i1 zeroext	ptr	-
+001E5B70	24	enemies	src/work4/agent2/b5/func_001E5B70.cpp	_ZN9Obj1E5B707setVelZEf	void	ptr,float	-
+001E5B90	84	enemies	src/work8/lead/matched_1020/001E5B90.cpp	func_001E5B90	void	ptr,i8 zeroext,float,float,float,float,float	-
+001E68F0	20	enemies	src/work4/agent5/b6/func_001E68F0.cpp	_ZN1A1gEv	i8 zeroext	ptr	-
+001E6908	8	enemies	src/work4/agent5/b6/func_001E6908.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+001E6910	4	enemies	src/work4/agent5/b6/func_001E6910.cpp	_ZN1A1fEv	void	ptr	-
+001E6948	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+001E6A3C	16	unknown	src/work4/agent5/b6/func_001E6A3C.cpp	_ZN1A1gEv	void	ptr	-
+001E6A54	4	unknown	src/work4/agent5/b6/func_001E6A54.cpp	_ZN1A1fEv	void	ptr	-
+001E6A58	8	enemies	src/work4/agent5/b6/func_001E6A58.cpp	_ZN1A1fEv	i1 zeroext	ptr	-
+001E6A60	8	enemies	src/work4/agent5/b6/func_001E6A60.cpp	_ZN1A1fEv	i1 zeroext	ptr	-
+001E6A68	4	enemies	src/work4/agent5/b6/func_001E6A68.cpp	_ZN1A1fEv	void	ptr	-
+001E6AB0	4	enemies	src/work4/agent5/b6/func_001E6AB0.cpp	_ZN1A1fEv	void	ptr	-
+001E6CA0	4	player	src/work4/agent5/b6/func_001E6CA0.cpp	_ZN1A1fEv	void	ptr	-
+001E6CBC	4	player	src/work4/agent5/b6/func_001E6CBC.cpp	_ZN1A1fEv	void	ptr	-
+001E6CE8	4	unknown	src/work4/agent5/b6/func_001E6CE8.cpp	_ZN1A1fEv	void	ptr	-
+001E6D98	12	unknown	src/work7/ds7/hid/_bulk_0010be38.cpp	_Z1fPj	void	ptr	-
+001E6FFC	4	enemies	src/work4/agent5/b6/func_001E6FFC.cpp	_ZN1A1fEv	void	ptr	-
+001E906C	44	player	src/work7/ds7/hid/f3cmp70_c.cpp	_Z1fPcS_	i32	ptr,ptr	-
+001FE4C0	32	player	src/work5/agent7/func_001FE4C0.cpp	_ZN3Big5resetEv	void	ptr	-
+001FE514	364	player	src/work5/agent7/func_001FE514.cpp	_Z8copyElemP6Elem9CRKS_	void	ptr,ptr	-
+001FF224	8	world	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00200B60	44	unknown	src/work5/agent15/exp/t200B60.cpp	_ZN2En1fEv	void	ptr	-
+00207A10	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00207AD4	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00207E2C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00209B08	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00209B0C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00209B10	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00209CF8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020AAB0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020B4B4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020B8EC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020B8F0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020B8F4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020BD88	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020CABC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020CAC0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020CAC4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020CAC8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020D000	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020D018	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020D4F0	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020D618	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020DB6C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020DB70	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0020DB74	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00211244	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00211248	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00211814	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00211818	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002133E8	28	enemies	src/work5/agent16/func_002133E8.cpp	_ZN2En1fEv	float	ptr	-
+00213550	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00213714	16	enemies	src/work5/agent16/func_00213714.cpp	_ZN2En1fEv	void	ptr	-
+00213CE0	16	enemies	src/work5/agent16/func_00213CE0.cpp	_ZN2En1fEv	void	ptr	-
+00215810	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002158D4	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00215AB8	16	enemies	src/work5/templater/gen/func_00215AB8.cpp	_Z8f_215AB8P8S_215AB8	void	ptr	-
+00215E5C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00215E60	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00215E78	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002166C8	20	enemies	src/work6/gpt12/func_002166C8.cpp	_ZN2En1fEv	void	ptr	-
+00217C84	16	enemies	src/work5/templater/gen/func_00217C84.cpp	_Z8f_217C84P8S_217C84	void	ptr	-
+00217E54	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00218078	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002189B4	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00218B8C	16	enemies	src/work5/templater/gen/func_00218B8C.cpp	_Z8f_218B8CP8S_218B8C	void	ptr	-
+0021C338	32	enemies	src/work7/gpt16/func_0021C338.cpp	_Z7f21C338P6Obj21C	void	ptr	-
+0021CF28	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0021CF2C	24	enemies	src/work5/templater/gen/func_0021CF2C.cpp	_Z8f_21CF2CP8S_21CF2C	void	ptr	-
+0021D190	16	enemies	src/work5/templater/gen/func_0021D190.cpp	_Z8f_21D190P8S_21D190	void	ptr	-
+0021DA58	16	enemies	src/work5/templater/gen/func_0021DA58.cpp	_Z8f_21DA58P8S_21DA58	void	ptr	-
+0021DBF0	24	enemies	src/work5/templater/gen/func_0021DBF0.cpp	_Z8f_21DBF0P8S_21DBF0	void	ptr	-
+0021E0BC	16	enemies	src/work5/templater/gen/func_0021E0BC.cpp	_Z8f_21E0BCP8S_21E0BC	void	ptr	-
+0021EE24	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0021F220	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0021F224	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0021F318	64	unknown	src/work7/gpt16/func_0021F318.cpp	_Z10f_0021F318P8Obj21F31	void	ptr	-
+0021F844	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0021FA3C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0021FCEC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0021FDF8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0021FFCC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0021FFD0	32	unknown	src/work7/gpt16/func_0021FFD0.cpp	_Z7f21FFD0P7Obj21FF	void	ptr	-
+0022077C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00223338	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00223638	16	enemies	src/work5/templater/gen/func_00223638.cpp	_Z8f_223638P8S_223638	void	ptr	-
+00224BD8	12	enemies	src/work5/templater/gen/func_00224BD8.cpp	_Z8f_224BD8P9S0_224BD8	void	ptr	-
+00224BE4	12	enemies	src/work5/templater/gen/func_00224BE4.cpp	_Z8f_224BE4P9S0_224BE4	void	ptr	-
+00224FB8	92	enemies	src/work7/ds2/f_00224FB8.cpp	_Z13func_00224FB8P8Thing224if	i32	ptr,i32,float	-
+0022699C	12	enemies	src/work5/templater/gen/func_0022699C.cpp	_Z8f_22699CP9S0_22699C	void	ptr	-
+00227870	12	enemies	src/work5/templater/gen/func_00227870.cpp	_Z8f_227870P9S0_227870	void	ptr	-
+00229DEC	56	enemies	src/work7/gpt24/func_00229DEC.cpp	target	void	ptr,i32,i32	-
+0022A0D4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0022A0D8	12	unknown	src/work5/templater/gen/func_0022A0D8.cpp	_Z8f_22A0D8P9S0_22A0D8	void	ptr	-
+0022B4F8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0022B624	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0022BC60	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0022BC64	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0022E91C	56	enemies	src/work7/gpt24/func_0022E91C.cpp	target	float	ptr,ptr	-
+0022EDD8	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0022F14C	16	unknown	src/work5/templater/gen/func_0022F14C.cpp	_Z8f_22F14CP8S_22F14C	void	ptr	-
+0022FD88	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00230044	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00230048	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0023004C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002307D8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002307DC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00230D78	28	unknown	src/work7/gpt16/func_00230D78.cpp	_Z7f230D78P7Obj230D	void	ptr	-
+0023131C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002319C8	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002319CC	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00231BF8	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00231BFC	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00232468	16	game-ui	src/work5/templater/gen/func_00232468.cpp	_Z8f_232468P8S_232468	void	ptr	-
+00232478	20	game-ui	src/work5/templater/gen/func_00232478.cpp	_Z8f_232478P8S_232478	void	ptr	-
+00234CD8	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00234CDC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00234DAC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00234DB0	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00235674	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0023A988	32	unknown	src/work7/gpt16/func_0023A988.cpp	_Z7f23A988P6Obj23A	void	ptr	-
+0023E0A8	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0023E82C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0023E830	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0023F824	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0023F9E0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0023F9E4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0023F9E8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00240100	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002402B8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002402BC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002402C0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00240AFC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002412FC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002413FC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00242AFC	68	unknown	src/work7/gpt16/func_00242AFC.cpp	_Z10f_00242AFCP7Obj242A	void	ptr	-
+00242B40	68	unknown	src/work7/gpt16/func_00242B40.cpp	_Z10f_00242B40P7Obj242A	void	ptr	-
+00243E8C	44	player	src/work7/gpt16/func_00243E8C.cpp	_Z7f243E8CP7Obj243Ei	i1 zeroext	ptr,i32	-
+00246844	36	unknown	src/work7/gpt16/func_00246844.cpp	_Z7f246844P7Obj2468RK4Vec3	void	ptr,ptr	-
+00246A4C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002472AC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002476E0	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0024961C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00249AE8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0024BBD4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0024BCF4	12	unknown	src/work5/templater/gen/func_0024BCF4.cpp	_Z8f_24BCF4P9S0_24BCF4	void	ptr	-
+0024C544	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0024C548	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0024E758	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0024E82C	12	unknown	src/work5/templater/gen/func_0024E82C.cpp	_Z8f_24E82CP9S0_24E82C	void	ptr	-
+0024F1CC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0024FE8C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002506A4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002518A0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00252380	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002528C0	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00252BC4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025357C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002538A4	32	unknown	src/work7/gpt16/func_002538A4.cpp	_Z7f2538A4P7Obj2538	void	ptr	-
+002538C4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002539B8	12	unknown	src/work5/templater/gen/func_002539B8.cpp	_Z8f_2539B8P9S0_2539B8	void	ptr	-
+002539C4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025402C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025506C	4	unknown	src/work8/lead/matched_1020/0025506C.cpp	_Z17destroyTableEntryP10TableEntry	void	ptr	-
+002551F0	28	unknown	src/work7/gpt16/func_002551F0.cpp	_Z7f2551F0P7Obj2551jj	i32	ptr,i32,i32	-
+0025535C	20	unknown	src/work7/gpt16/func_0025535C.cpp	_Z13func_0025535CP6Obj255	void	ptr	-
+00255370	28	unknown	src/work7/gpt16/func_00255370.cpp	_Z7f255370P7Obj2553	i1 zeroext	ptr	-
+0025583C	20	unknown	src/work7/gpt16/func_0025583C.cpp	_Z13func_0025583CP6Obj255	void	ptr	-
+002559B4	32	unknown	src/work7/gpt16/func_002559B4.cpp	_Z7f2559B4P7Obj2559	i1 zeroext	ptr	-
+002559E4	28	unknown	src/work8/opus_tiny/f2559E4.cpp	_ZN5S25597consumeEh	i1 zeroext	ptr,i8 zeroext	-
+00255B98	20	unknown	src/work8/opus_tiny/f255B98.cpp	_ZN5S255B5resetEv	void	ptr	-
+00255BAC	12	unknown	src/work7/gpt16/func_00255BAC.cpp	_Z13func_00255BACi	i32	i32	-
+00255C24	28	unknown	src/work8/opus_tiny/f255C24.cpp	_ZN7S255C247consumeEi	i1 zeroext	ptr,i32	-
+00255CD8	28	unknown	src/work8/opus_tiny/f255CD8.cpp	_ZN5S255C7consumeEi	i1 zeroext	ptr,i32	-
+00255D04	28	unknown	src/work8/opus_tiny/f255D04.cpp	_ZN7S255D047consumeEi	i1 zeroext	ptr,i32	-
+00255D30	24	unknown	src/work8/opus_tiny/f255D30.cpp	_ZN5S255D3addEt	i1 zeroext	ptr,i16 zeroext	-
+002568A8	12	unknown	src/work7/gpt16/func_002568A8.cpp	_Z13func_002568A8P7Pair256f	void	ptr,float	-
+002569E0	12	player	src/work5/templater/gen/func_002569E0.cpp	_Z8f_2569E0P9S0_2569E0	void	ptr	-
+00257A38	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00257A3C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00259350	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00259384	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025A654	20	unknown	src/work5/templater/gen/func_0025A654.cpp	_Z8f_25A654P8S_25A654	void	ptr	-
+0025AE88	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025B614	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025B618	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025D84C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025D850	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025D854	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025D858	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025D85C	16	unknown	src/work7/gpt17/func_0025D85C.cpp	_Z8f_25D85CPv	void	ptr	0048E128=_Z13func_0048E128Pviii
+0025D86C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025D910	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025D914	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025D918	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025D91C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025E36C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025E638	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025EE4C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0025F99C	16	player	src/work5/templater/gen/func_0025F99C.cpp	_Z8f_25F99CP8S_25F99C	void	ptr	-
+0025FCB0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00260500	32	unknown	src/work7/gpt17/func_00260500.cpp	_Z10f_00260500P3Obj	i1 zeroext	ptr	-
+00261158	8	enemies	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+002612E8	20	enemies	src/work7/gpt17/func_002612E8.cpp	_Z8f_2612E8P7Obj2612	i8 zeroext	ptr	-
+002612FC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00261544	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00261548	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0026154C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00261550	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00261554	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00261558	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0026155C	4	enemies	src/work8/lead/matched_1020/0026155C.cpp	func_0026155C	void	-	00261560=func_00261560
+00261560	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00261564	16	enemies	src/work5/templater/gen/func_00261564.cpp	_Z8f_261564P8S_261564	void	ptr	-
+002615B4	4	enemies	src/work8/lead/matched_1020/002615B4.cpp	func_002615B4	void	-	002615B8=func_002615B8
+002615B8	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002621FC	16	enemies	src/work5/templater/gen/func_002621FC.cpp	_Z8f_2621FCP8S_2621FC	void	ptr	-
+002635FC	36	enemies	src/work7/gpt25/best/func_002635FC.cpp	f_002635FC	void	ptr	-
+002640D4	16	enemies	src/work5/templater/gen/func_002640D4.cpp	_Z8f_2640D4P8S_2640D4	void	ptr	-
+00265E84	16	enemies	src/work5/templater/gen/func_00265E84.cpp	_Z8f_265E84P8S_265E84	void	ptr	-
+0026779C	4	enemies	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+002678CC	16	enemies	src/work5/templater/gen/func_002678CC.cpp	_Z8f_2678CCP8S_2678CC	void	ptr	-
+00267910	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0026810C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002685BC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002685C0	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0026895C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00269008	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0026900C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0026C088	28	enemies	src/work8/opus_tiny/f26C088.cpp	_ZN3Obj1fEv	void	ptr	-
+0026C0DC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0026C390	16	enemies	src/work5/templater/gen/func_0026C390.cpp	_Z8f_26C390P8S_26C390	void	ptr	-
+0026CE60	12	enemies	src/work5/templater/gen/func_0026CE60.cpp	_Z8f_26CE60P9S0_26CE60	void	ptr	-
+0026D3AC	44	enemies	src/work7/gpt25/best/func_0026D3AC.cpp	f_0026D3AC	i32	ptr,i32	-
+0026DE94	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0026DE98	24	game-ui	src/work7/gpt17/func_0026DE98.cpp	_Z8f_26DE98P5O26DE	i32	ptr	-
+0026E088	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0026F4D8	20	unknown	src/work7/gpt17/func_0026F4D8.cpp	_Z8f_26F4D8P7Obj26F4	void	ptr	-
+0026F748	64	unknown	src/work8/nm3/v26.cpp	_Z13func_0026F748P5S26F7iPjPK4Vec3	void	ptr,i32,ptr,ptr	-
+0026F788	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0026F8D0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00270BF8	28	unknown	src/work7/gpt17/func_00270BF8.cpp	_Z10f_00270BF8P3Obj	void	ptr	-
+00273AA4	24	unknown	src/work5/templater/gen/func_003FD92C.cpp	_Z8f_3FD92CP8S_3FD92C	void	ptr	-
+00273AF4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002754F4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0027CFD4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0027D284	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0027D458	12	unknown	src/work7/ds7/hid/_bulk_0010be38.cpp	_Z1fPj	void	ptr	-
+0027F46C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0027F470	24	enemies	src/work5/templater/gen/func_0027F470.cpp	_Z8f_27F470P8S_27F470	void	ptr	-
+0027F4D4	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0027FB04	12	enemies	src/work5/templater/gen/func_0027FB04.cpp	_Z8f_27FB04P9S0_27FB04	void	ptr	-
+00280900	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00280904	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00280948	124	unknown	src/work8/lead/matched_1020/00280948.cpp	_Z13func_00280948P3Obj	void	ptr	-
+0028109C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00283650	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00283D30	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00284B20	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00286284	20	unknown	src/work7/gpt17/func_00286284.cpp	_Z8f_286284P7Obj2862	void	ptr	-
+00286BDC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00286D6C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00287094	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00287F40	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00288040	80	player	src/work8/lead/matched_1020/00288040_replace_tools3j_1127.cpp	_ZN14Actor_006D9FE013func_00288040Ev	void	ptr	-
+002880F0	76	player	src/work8/lead/matched_1020/002880F0_replace_links1126.cpp	_ZN5Actor13func_002880F0Ev	void	ptr	-
+0028813C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00288164	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002881B8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0028AA34	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0028AA38	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0028AB90	12	enemies	src/work5/templater/gen/func_0028AB90.cpp	_Z8f_28AB90P9S0_28AB90	void	ptr	-
+0028B148	28	unknown	src/work7/gpt17/func_0028B148.cpp	_Z10f_0028B148P3Obj	i1 zeroext	ptr	-
+0028B21C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0028C920	52	unknown	src/work7/gpt17/func_0028C920.cpp	_Z10f_0028C920P3ObjhPK8CopyVec3ff	void	ptr,i8 zeroext,ptr,float,float	-
+0028F248	32	unknown	src/work8/nm1/r_0028F240.cpp	_Z10f_0028F248P5Child	i1 zeroext	ptr	-
+0028F2B8	28	unknown	src/work7/gpt17/func_0028F2B8.cpp	_Z10f_0028F2B8f	i1 zeroext	float	-
+0028F344	44	player	src/work7/gpt25/best/func_0028F344.cpp	f_0028F344	i1 zeroext	i32,i32	0058E2B8=func_0058E2B8
+0028F7C0	8	unknown	src/work8/nm1/r_0028F7B8.cpp	_Z10f_0028F7C0P9Child28F7h	void	ptr,i8 zeroext	-
+00290288	12	unknown	src/work5/templater/gen/func_00290288.cpp	_Z8f_290288P9S0_290288	void	ptr	-
+002904EC	12	player	src/work5/templater/gen/func_002904EC.cpp	_Z8f_2904ECP9S0_2904EC	void	ptr	-
+002914A0	16	player	src/work5/templater/gen/func_002914A0.cpp	_Z8f_2914A0P8S_2914A0	void	ptr	-
+002919DC	12	player	src/work5/templater/gen/func_002919DC.cpp	_Z8f_2919DCP9S0_2919DC	void	ptr	-
+002919F0	20	unknown	src/work7/gpt17/func_002919F0.cpp	_Z8f_2919F0P8Obj2919Fh	void	ptr,i8 zeroext	-
+00291CB4	16	unknown	src/work7/gpt17/func_00291CB4.cpp	_Z8f_291CB4P7Obj291Ch	void	ptr,i8 zeroext	-
+00292184	8	unknown	src/work5/templater/gen/func_00292184.cpp	_Z8f_292184P9S0_292184j	void	ptr,i32	-
+0029383C	48	unknown	src/work7/gpt17/func_0029383C.cpp	_Z10f_0029383CP3Obj	void	ptr	-
+00293F30	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002978EC	16	unknown	src/work7/gpt17/func_002978EC.cpp	_Z8f_2978ECPvP7Arg2978	void	ptr,ptr	-
+00299454	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0029A7F4	12	unknown	src/work5/templater/gen/func_0029A7F4.cpp	_Z8f_29A7F4P9S0_29A7F4	void	ptr	-
+0029A880	12	unknown	src/work5/templater/gen/func_0029A880.cpp	_Z8f_29A880P9S0_29A880	void	ptr	-
+0029A8F8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0029A8FC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0029A9F8	12	unknown	src/work5/templater/gen/func_0029A9F8.cpp	_Z8f_29A9F8P9S0_29A9F8	void	ptr	-
+0029AAFC	12	unknown	src/work5/templater/gen/func_0029AAFC.cpp	_Z8f_29AAFCP9S0_29AAFC	void	ptr	-
+0029B198	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0029D0DC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0029D1B4	12	unknown	src/work5/templater/gen/func_0029D1B4.cpp	_Z8f_29D1B4P9S0_29D1B4	void	ptr	-
+0029D438	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0029DAEC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0029DAF0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0029DB68	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0029EEA4	20	unknown	src/work7/gpt17/func_0029EEA4.cpp	_Z8f_29EEA4P5O29EE	void	ptr	-
+0029F280	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0029F284	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0029F300	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0029FAA4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002A07A8	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002A0BD4	20	enemies	src/work7/gpt17/func_002A0BD4.cpp	_Z8f_2A0BD4P5O2A0B	void	ptr	-
+002A0FA4	44	enemies	src/work7/gpt25/best/func_002A0FA4.cpp	f_002A0FA4	void	ptr	-
+002A0FD0	24	enemies	src/work5/templater/gen/func_002A0FD0.cpp	_Z8f_2A0FD0P8S_2A0FD0	void	ptr	-
+002A107C	68	enemies	src/work8/lead/matched_1020/002A107C_replace_f16.cpp	_Z13func_002A107CP5S2A10	void	ptr	-
+002A18C4	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002A57B8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002A9E24	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002A9E88	32	enemies	src/work7/gpt25/func_002A9E88.cpp	f_002A9E88	void	ptr,i1 zeroext,ptr	-
+002AB1CC	124	enemies	src/work8/lead/matched_1020/002AB1CC.c	func_002AB1CC	i8 zeroext	i8 zeroext,i32,i32	-
+002AED70	12	unknown	src/work8/nm1/r_002AED68.cpp	_Z10f_002AED70P9Child2AEDt	void	ptr,i16 zeroext	-
+002AF604	20	unknown	src/work8/nm1/r_002AF5FC.cpp	_Z10f_002AF604P3Subji	void	ptr,i32,i32	-
+002AFECC	36	unknown	src/work8/nm1/b2_AFEb.cpp	_Z1fP1Cii	void	ptr,i32,i32	-
+002B04E8	12	unknown	src/work5/templater/gen/func_002B04E8.cpp	_Z8f_2B04E8v	float	-	-
+002B04FC	24	unknown	src/work8/nm1/r_002B04F4.cpp	f_002B04FC	void	ptr,float	-
+002B1448	40	unknown	src/work8/nm1/x_d.cpp	f_002B1448	void	ptr,i32,i16 zeroext,i8 zeroext	-
+002B1FBC	32	unknown	src/work7/gpt17/func_002B1FBC.cpp	_Z10f_002B1FBCP3Objij	void	ptr,i32,i32	-
+002B1FFC	16	unknown	src/work8/nm1/r_002B1FF4.cpp	_Z10f_002B1FFCP3Subi	void	ptr,i32	-
+002B2010	8	unknown	src/work8/opus_tiny/f2B2010.cpp	_Z13func_002B2010v	i32	-	-
+002B4910	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002B613C	16	unknown	src/work5/templater/gen/func_002B613C.cpp	_Z8f_2B613CP8S_2B613C	void	ptr	-
+002B7E1C	36	unknown	src/work7/gpt25/best/func_002B7E1C.cpp	f_002B7E1C	void	ptr	002D4054=func_002D4054
+002B83E4	40	player	src/work7/gpt17/func_002B83E4.cpp	_Z10f_002B83E4PvP3Obj	i1 zeroext	ptr,ptr	-
+002B8AFC	56	unknown	src/work7/gpt25/best/func_002B8AFC.cpp	_Z13func_002B8AFCP7Obj2B8A	void	ptr	-
+002BB8F4	52	enemies	src/work7/gpt17/func_002BB8F4.cpp	_Z10f_002BB8F4P3ObjPK3Arg	float	ptr,ptr	-
+002BB928	44	enemies	src/work7/gpt25/best/func_002BB928.cpp	f_002BB928	void	ptr	-
+002BBD74	16	enemies	src/work5/templater/gen/func_002BBD74.cpp	_Z8f_2BBD74P8S_2BBD74	void	ptr	-
+002BD05C	20	enemies	src/work7/gpt17/func_002BD05C.cpp	_Z8f_2BD05CP5O2BD0	void	ptr	-
+002BD278	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BEDE4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BEE74	8	game-ui	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+002BEE7C	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BF2E4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BF2E8	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BF2EC	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BF314	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BF988	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BFA14	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BFA18	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BFA80	8	game-ui	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+002BFA88	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BFA8C	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BFA90	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BFA94	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BFABC	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BFAC0	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002BFAC4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002C0028	28	unknown	src/work8/opus_tiny/f2C0028.cpp	_Z13func_002C0028PK4E2C0S1_	i32	ptr,ptr	-
+002C0AB4	56	game-ui	src/work7/gpt17/func_002C0AB4.cpp	_Z10f_002C0AB4P3Objf	void	ptr,float	-
+002C0FA0	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002C126C	40	unknown	src/work7/ds7/hid/auto_002c126c_0.cpp	_Z1fPc	void	ptr	-
+002C3D9C	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+002C42F0	8	player	src/work5/templater/gen/func_002C42F0.cpp	_Z8f_2C42F0P9S0_2C42F0h	void	ptr,i8 zeroext	-
+002C4498	44	unknown	src/work7/gpt17/func_002C4498.cpp	_Z10f_002C4498P3Obj	void	ptr	-
+002C44E0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002C44E4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002C4BFC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002C6594	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002C65F0	40	unknown	src/work7/gpt25/best/func_002C65F0.cpp	f_002C65F0	void	ptr	-
+002C6618	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002C6E78	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002C6E7C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002C7338	16	unknown	src/work7/gpt17/func_002C7338.cpp	_Z8f_2C7338P5O2C73	void	ptr	-
+002C7348	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002C8168	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002C82DC	12	unknown	src/work5/templater/gen/func_002C82DC.cpp	_Z8f_2C82DCP9S0_2C82DC	void	ptr	-
+002C82E8	12	unknown	src/work5/templater/gen/func_002C82E8.cpp	_Z8f_2C82E8P9S0_2C82E8	void	ptr	-
+002C833C	12	unknown	src/work5/templater/gen/func_002C833C.cpp	_Z8f_2C833CP9S0_2C833C	void	ptr	-
+002C84EC	20	unknown	src/work7/gpt17/func_002C84EC.cpp	_Z8f_2C84ECP5O2C84	void	ptr	-
+002C8500	20	unknown	src/work5/templater/gen/func_002C8500.cpp	_Z8f_2C8500P8S_2C8500	void	ptr	-
+002C9BF0	20	enemies	src/work5/templater/gen/func_002C9BF0.cpp	_Z8f_2C9BF0P8S_2C9BF0	i1 zeroext	ptr	-
+002C9C60	24	enemies	src/work5/templater/gen/func_002C9C60.cpp	_Z8f_2C9C60P8S_2C9C60	void	ptr	-
+002C9F2C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CA00C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CBB60	28	player	src/work7/gpt17/func_002CBB60.cpp	_Z10f_002CBB60P3Objb	i1 zeroext	ptr,i1 zeroext	-
+002CC188	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CC1DC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CC464	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CC564	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CC7B0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CE254	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CE754	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CE758	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CE9C0	44	unknown	src/work7/gpt25/best/func_002CE9C0.cpp	f_002CE9C0	void	ptr	-
+002CE9EC	28	unknown	src/work7/gpt17/func_002CE9EC.cpp	_Z10f_002CE9ECP3Obj	void	ptr	-
+002CEA40	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CEA44	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CEA48	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CEC9C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CEF3C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CEFC8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002CEFCC	16	unknown	src/work5/templater/gen/func_002CEFCC.cpp	_Z8f_2CEFCCP8S_2CEFCC	void	ptr	-
+002D07EC	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+002D0B50	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002D12B0	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002D3B08	32	player	src/work7/gpt25/func_002D3B08.cpp	f_002D3B08	void	ptr	-
+002D3B28	44	player	src/work7/gpt25/best/func_002D3B28.cpp	f_002D3B28	void	ptr,i1 zeroext	-
+002D3B54	32	player	src/work7/gpt25/func_002D3B54.cpp	f_002D3B54	void	ptr	-
+002D3B74	32	player	src/work7/gpt25/func_002D3B74.cpp	f_002D3B74	void	ptr	-
+002D3B94	32	player	src/work7/gpt17/func_002D3B94.cpp	_Z10f_002D3B94P3Obj	void	ptr	-
+002D3BB4	32	player	src/work7/gpt25/func_002D3BB4.cpp	f_002D3BB4	void	ptr	-
+002D3BD4	32	player	src/work7/gpt25/func_002D3B54.cpp	f_002D3B54	void	ptr	-
+002D3BF4	32	player	src/work7/gpt25/func_002D3B54.cpp	f_002D3B54	void	ptr	-
+002D3C14	32	player	src/work7/gpt25/func_002D3C14.cpp	f_002D3C14	void	ptr	-
+002D3C34	32	player	src/work7/gpt17/func_002D3C34.cpp	_Z10f_002D3C34P3Obj	void	ptr	-
+002D3C54	32	player	src/work7/gpt25/func_002D3C14.cpp	f_002D3C14	void	ptr	-
+002D4054	44	unknown	src/work7/gpt25/best/func_002D4054.cpp	f_002D4054	void	ptr	-
+002D4388	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002D438C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002D4390	12	player	src/work5/templater/gen/func_002D4390.cpp	_Z8f_2D4390P9S0_2D4390	void	ptr	-
+002D4678	44	player	src/work8/lead/matched_1020/002D4678.c	func_002D4678	void	ptr	-
+002D46A4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002D46A8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002D4818	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002D531C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002D5320	48	player	src/work7/gpt25/best/func_002D5320.cpp	f_002D5320	void	ptr	-
+002D57F8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002D5A34	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002D5AD8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002D5D38	4	player	src/work8/lead/matched_1020/002D5D38.cpp	func_002D5D38	void	-	002D5D3C=func_002D5D3C
+002D5D3C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002DD8F4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002DDB94	12	player	src/work5/templater/gen/func_002DDB94.cpp	_Z8f_2DDB94P9S0_2DDB94	void	ptr	-
+002DDEE8	20	player	src/work7/gpt17/func_002DDEE8.cpp	_Z8f_2DDEE8P5O2DDEss	void	ptr,i16 signext,i16 signext	-
+002DF3E4	12	unknown	src/work5/templater/gen/func_002DF3E4.cpp	_Z8f_2DF3E4P9S0_2DF3E4	void	ptr	-
+002DF5C4	20	unknown	src/work7/gpt17/func_002DF5C4.cpp	_Z8f_2DF5C4P5O2DF5	void	ptr	-
+002DFB34	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002DFF6C	16	unknown	src/work7/ds7/hid/auto_002dff6c_0.cpp	_Z1fPc	void	ptr	-
+002E0268	12	unknown	src/work5/templater/gen/func_002E0268.cpp	_Z8f_2E0268P9S0_2E0268	void	ptr	-
+002E0458	12	unknown	src/work5/templater/gen/func_002E0458.cpp	_Z8f_2E0458v	float	-	-
+002E0B50	12	unknown	src/work5/templater/gen/func_002E0B50.cpp	_Z8f_2E0B50P9S0_2E0B50	void	ptr	-
+002E0B5C	12	unknown	src/work5/templater/gen/func_002E0B5C.cpp	_Z8f_2E0B5CP9S0_2E0B5C	void	ptr	-
+002E0BE0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002E1170	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002E12A0	32	unknown	src/work7/gpt25/best/func_002E12A0.cpp	f_002E12A0	void	ptr	-
+002E19E8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002E1BB4	16	unknown	src/work7/gpt17/func_002E1BB4.cpp	_ZN7Obj2E1B1fEt	void	ptr,i16 zeroext	-
+002E21A4	28	unknown	src/work7/gpt17/func_002E21A4.cpp	_Z10f_002E21A4P3Obj	void	ptr	-
+002E2EDC	68	unknown	src/work7/ds7/hid/auto_002e2edc_0.cpp	_Z1fPc	void	ptr	-
+002E3608	20	unknown	src/work7/gpt17/func_002E3608.cpp	_Z8f_2E3608P5O2E36hj	void	ptr,i8 zeroext,i32	-
+002E3990	36	unknown	src/work7/ds7/hid/f3cmp_b.cpp	_Z1fPfS_	i32	ptr,ptr	-
+002E3DD8	28	unknown	src/work7/ds7/hid/auto_002e3dd8_0.cpp	_Z1fPc	void	ptr	-
+002E43A0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002E4518	12	enemies	src/work5/templater/gen/func_002E4518.cpp	_Z8f_2E4518P9S0_2E4518	void	ptr	-
+002E4524	16	enemies	src/work5/templater/gen/func_002E4524.cpp	_Z8f_2E4524P8S_2E4524	void	ptr	-
+002E4534	16	enemies	src/work5/templater/gen/func_002E4534.cpp	_Z8f_2E4534P8S_2E4534	void	ptr	-
+002E4CB0	24	enemies	src/work5/templater/gen/func_002E4CB0.cpp	_Z8f_2E4CB0P8S_2E4CB0	void	ptr	-
+002E5184	16	enemies	src/work5/templater/gen/func_002E5184.cpp	_Z8f_2E5184P8S_2E5184	void	ptr	-
+002E5DB4	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002E624C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002E6250	24	enemies	src/work5/templater/gen/func_002E6250.cpp	_Z8f_2E6250P8S_2E6250	void	ptr	-
+002E642C	28	enemies	src/work7/gpt25/func_002E642C.cpp	f_002E642C	i32	ptr,i32	-
+002E6664	16	enemies	src/work5/templater/gen/func_002E6664.cpp	_Z8f_2E6664P8S_2E6664	void	ptr	-
+002EDDB0	24	enemies	src/work8/audit_reloc/fix/src/002EDDB0.cpp	_Z8f_2EDDB0P8S_2EDDB0	void	ptr	004F898C=_Z13func_004F898Cv
+002EEFA8	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002EF088	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002F14EC	112	enemies	src/work8/lead/matched_1020/002F14EC.cpp	_Z13func_002F14ECP6Motionffj	void	ptr,float,float,i32	-
+002F155C	24	enemies	src/work8/audit_reloc/fix/src/002F155C.cpp	_Z8f_2F155CP8S_2F155C	void	ptr	004F898C=_Z13func_004F898Cv
+002F1574	24	enemies	src/work8/audit_reloc/fix/src/002F1574.cpp	_Z8f_2F1574P8S_2F1574	void	ptr	004F898C=_Z13func_004F898Cv
+002F2188	24	enemies	src/work8/audit_reloc/fix/src/002F2188.cpp	_Z8f_2F2188P8S_2F2188	void	ptr	004F898C=_Z13func_004F898Cv
+002F21A0	24	enemies	src/work8/audit_reloc/fix/src/002F21A0.cpp	_Z8f_2F21A0P8S_2F21A0	void	ptr	004F898C=_Z13func_004F898Cv
+002F21B8	24	enemies	src/work8/audit_reloc/fix/src/002F21B8.cpp	_Z8f_2F21B8P8S_2F21B8	void	ptr	004F898C=_Z13func_004F898Cv
+002F90FC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+002FA2D8	24	enemies	src/work5/templater/gen/func_002FA2D8.cpp	_Z8f_2FA2D8P8S_2FA2D8	void	ptr	-
+002FA5E8	16	enemies	src/work5/templater/gen/func_002FA5E8.cpp	_Z8f_2FA5E8P8S_2FA5E8	void	ptr	-
+002FB32C	16	enemies	src/work5/templater/gen/func_002FB32C.cpp	_Z8f_2FB32CP8S_2FB32C	void	ptr	-
+002FBFC4	28	enemies	src/work7/gpt17/func_002FBFC4.cpp	_Z10f_002FBFC4P3Obj	float	ptr	-
+002FC184	36	enemies	src/work7/gpt25/best/func_002FC184.cpp	f_002FC184	i32	ptr,i32	-
+002FC30C	16	enemies	src/work5/templater/gen/func_002FC30C.cpp	_Z8f_2FC30CP8S_2FC30C	void	ptr	-
+002FF73C	16	unknown	src/work5/templater/gen/func_002FF73C.cpp	_Z8f_2FF73CP8S_2FF73C	void	ptr	-
+00300598	4	unknown	src/work7/ds7/hid/tail4.cpp	_Z1fv	void	-	00591B08=_Z13func_00591B08v
+00301824	16	enemies	src/work7/gpt17/func_00301824.cpp	_Z8f_301824P7Obj3018	i1 zeroext	ptr	-
+0030200C	24	enemies	src/work7/ds7/hid/auto_0030200c_0.cpp	_Z1fPc	void	ptr	-
+00302CBC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003030C8	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0030460C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00304804	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00304830	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0030810C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003081B0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0030F218	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00310150	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00310214	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00310624	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003109A4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00310F60	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003165EC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003165F0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00316710	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00317344	12	unknown	src/work5/templater/gen/func_00317344.cpp	_Z8f_317344P9S0_317344	void	ptr	-
+003175F0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00317EC8	12	unknown	src/work5/templater/gen/func_00317EC8.cpp	_Z8f_317EC8P9S0_317EC8	void	ptr	-
+00319398	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00319510	12	unknown	src/work5/templater/gen/func_00319510.cpp	_Z8f_319510P9S0_319510	void	ptr	-
+00319624	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003196A8	20	unknown	src/work5/templater/gen/func_003196A8.cpp	_Z8f_3196A8P8S_3196A8	i1 zeroext	ptr	-
+003197BC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00319FA4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0031A0F4	24	unknown	src/work5/templater/gen/func_0031A0F4.cpp	_Z8f_31A0F4P8S_31A0F4	void	ptr	-
+0031A10C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0031A110	84	unknown	src/work8/game_re2/float/barrier/pass/new/0031A110.cpp	_Z13func_0031A110P7S31A110	void	ptr	-
+0031A1F8	12	unknown	src/work5/templater/gen/func_0031A1F8.cpp	_Z8f_31A1F8P9S0_31A1F8	void	ptr	-
+0031A204	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0031A520	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0031A70C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0031A968	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0031C588	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0031C58C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0031C5E4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0031D4C8	12	unknown	src/work5/templater/gen/func_0031D4C8.cpp	_Z8f_31D4C8P9S0_31D4C8	void	ptr	-
+0031D7C8	32	unknown	src/work7/gpt25/best/func_0031D7C8.cpp	f_0031D7C8	void	ptr	-
+0031D8A0	36	unknown	src/work7/gpt25/best/func_0031D8A0.cpp	f_0031D8A0	void	ptr	-
+0031E30C	24	unknown	src/work8/opus_tiny/f31E30C.cpp	_ZN4S31E4initEv	void	ptr	-
+0031EFF0	16	player	src/work7/gpt17/func_0031EFF0.cpp	_Z8f_31EFF0P7Obj31EF	i1 zeroext	ptr	-
+00320B3C	56	unknown	src/work7/ds7/hid/auto_00320b3c_0.cpp	_Z1fPc	void	ptr	-
+00320CF8	60	unknown	src/work8/lead/matched_1020/00320CF8.cpp	_ZN3Tbl4initEv	void	ptr	-
+00322940	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0032355C	20	enemies	src/work7/gpt17/func_0032355C.cpp	_Z8f_32355CP5O3235i	i1 zeroext	ptr,i32	-
+00323994	12	enemies	src/work5/templater/gen/func_00323994.cpp	_Z8f_323994P9S0_323994	void	ptr	-
+003239B8	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00323BD8	24	enemies	src/work7/gpt17/func_00323BD8.cpp	_Z10f_00323BD8P3Obj	void	ptr	-
+00323DEC	4	enemies	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+0032495C	8	enemies	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00328624	16	unknown	src/work7/gpt17/func_00328624.cpp	_Z8f_328624P7Obj3286h	void	ptr,i8 zeroext	-
+0032ABD0	48	enemies	src/work7/gpt18/func_0032ABD0.cpp	_Z1fP1Oj	void	ptr,i32	-
+0032B6CC	12	enemies	src/work5/templater/gen/func_0032B6CC.cpp	_Z8f_32B6CCP9S0_32B6CC	void	ptr	-
+0032B7D8	12	enemies	src/work5/templater/gen/func_0032B7D8.cpp	_Z8f_32B7D8P9S0_32B7D8	void	ptr	-
+0032B9E0	20	enemies	src/work5/templater/gen/func_0032B9E0.cpp	_Z8f_32B9E0P8S_32B9E0	void	ptr	-
+0032F46C	4	enemies	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+003310B4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003313C0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003320C8	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00332220	12	enemies	src/work5/templater/gen/func_00332220.cpp	_Z8f_332220P9S0_332220	void	ptr	-
+00332594	12	enemies	src/work5/templater/gen/func_00332594.cpp	_Z8f_332594P9S0_332594	void	ptr	-
+00332768	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00332838	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0033283C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00335340	24	objects	src/work5/templater/gen/func_00335340.cpp	_Z8f_335340P8S_335340	void	ptr	-
+003368AC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003368D4	20	enemies	src/work5/templater/gen/func_003368D4.cpp	_Z8f_3368D4P8S_3368D4	i1 zeroext	ptr	-
+00337E28	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00338094	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003380FC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003381D4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003381D8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00338B78	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00339320	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0033A33C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0033ACD4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0033B294	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0033BB30	20	unknown	src/work5/templater/gen/func_0033BB30.cpp	_Z8f_33BB30P8S_33BB30	void	ptr	-
+0033BBB0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0033BBB4	36	unknown	src/work7/gpt26/func_0033BBB4.cpp	_Z13func_0033BBB4P6Obj33C	void	ptr	-
+0033C270	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0033C274	28	unknown	src/work7/gpt18/func_0033C274.cpp	_Z13func_0033C274P1O	void	ptr	-
+0033C370	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0033C374	32	unknown	src/work7/gpt26/func_0033C374.cpp	_Z13func_0033C374P6Obj33C	void	ptr	-
+0033C504	32	unknown	src/work7/gpt18/func_0033C504.cpp	_Z13func_0033C504P7Obj33C5	void	ptr	-
+0033DC48	24	unknown	src/work5/templater/gen/func_0033DC48.cpp	_Z8f_33DC48P8S_33DC48	void	ptr	-
+0033E548	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0033E55C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0033E560	12	unknown	src/work5/templater/gen/func_0033E560.cpp	_Z8f_33E560P9S0_33E560	void	ptr	-
+0033ED18	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0033F8D4	52	unknown	src/work7/gpt18/func_0033F8D4.cpp	_Z1fP1O	void	ptr	-
+0033FA28	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003406B8	76	unknown	src/work8/lead/matched_1020/003406B8.cpp	func_003406B8	void	ptr	-
+003408A4	16	unknown	src/work7/gpt18/func_003408A4.cpp	_Z13func_003408A4P3Objfj	void	ptr,float,i32	-
+0034122C	20	unknown	src/work8/opus_tiny/f34122C.cpp	_ZN5S34125resetEv	void	ptr	-
+003418B8	40	unknown	src/work7/gpt18/func_003418B8.cpp	func_003418B8	i1 zeroext	ptr,ptr	-
+003427A0	80	unknown	src/work8/sol1/003427A0.cpp	_Z1fP5T27A0P2V4	i32	ptr,ptr	-
+0034AFD0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0034B258	16	unknown	src/work5/templater/gen/func_0034B258.cpp	_Z8f_34B258P8S_34B258	void	ptr	-
+0034B268	16	unknown	src/work7/gpt18/func_0034B268.cpp	_Z13func_0034B268P3Objj	void	ptr,i32	-
+0034B798	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0034B79C	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0034CA24	124	unknown	src/work8/game_re2/float/barrier/pass/dehacked/0034CA24.cpp	func_0034CA24	void	ptr	-
+0034DEC8	16	unknown	src/work5/templater/gen/func_0034DEC8.cpp	_Z8f_34DEC8P8S_34DEC8	void	ptr	-
+0034F508	8	unknown	src/work5/templater/gen/func_0034F508.cpp	_Z8f_34F508P9S0_34F508f	void	ptr,float	-
+0034F510	36	unknown	src/work7/gpt26/func_0034F510.cpp	_Z13func_0034F510P6Obj34FRK4Vec3	void	ptr,ptr	-
+00351C7C	52	unknown	src/work8/lead/matched_1020/00351C7C.c	func_00351C7C	void	ptr	00394E3C=func_00394E3C
+00355308	44	enemies	src/work7/gpt18/func_00355308.cpp	_Z1fP1O	void	ptr	-
+003581B0	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003581D0	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003581D4	8	enemies	src/work5/templater/gen/func_003581D4.cpp	_Z8f_3581D4Pvi	i32	ptr,i32	-
+003584EC	16	unknown	src/work5/templater/gen/func_003584EC.cpp	_Z8f_3584ECP8S_3584EC	void	ptr	-
+0035971C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00359D8C	12	enemies	src/work5/templater/gen/func_00359D8C.cpp	_Z8f_359D8Cv	float	-	-
+0035A070	20	enemies	src/work7/ds7/hid/_bulk_00103d1c.cpp	_Z1fPj	void	ptr	-
+0035BE4C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0035C814	36	objects	src/work7/gpt18/func_0035C814.cpp	func_0035C814	void	ptr	-
+0035C838	40	objects	src/work7/gpt26/func_0035C838.cpp	_Z13func_0035C838P6Obj35C	void	ptr	-
+0035D654	8	unknown	src/work5/templater/gen/func_0035D654.cpp	_Z8f_35D654v	i32	-	-
+0035D65C	12	unknown	src/work5/templater/gen/func_0035D65C.cpp	_Z8f_35D65CP9S0_35D65C	void	ptr	-
+0035D66C	12	unknown	src/work5/templater/gen/func_0035D66C.cpp	_Z8f_35D66CP9S0_35D66C	void	ptr	-
+0035D680	4	unknown	src/work8/lead/matched_1020/0035D680.cpp	func_0035D680	void	-	0035D684=func_0035D684
+0035D684	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0035D688	12	unknown	src/work5/templater/gen/func_0035D688.cpp	_Z8f_35D688P9S0_35D688	void	ptr	-
+0035D694	4	unknown	src/work8/lead/matched_1020/0035D694.cpp	func_0035D694	void	-	0035D698=func_0035D698
+0035D698	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0035D758	8	player	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+0035E004	12	unknown	src/work5/templater/gen/func_0035E004.cpp	_Z8f_35E004P9S0_35E004	void	ptr	-
+0035E1F8	24	unknown	src/work5/templater/gen/func_0035E1F8.cpp	_Z8f_35E1F8P8S_35E1F8	void	ptr	-
+0035EBC4	12	unknown	src/work5/templater/gen/func_0035EBC4.cpp	_Z8f_35EBC4P9S0_35EBC4	void	ptr	-
+0035ECC0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0035ECC4	12	unknown	src/work5/templater/gen/func_0035ECC4.cpp	_Z8f_35ECC4P9S0_35ECC4	void	ptr	-
+0035ECD0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0035F154	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0035F730	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00360B44	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003623E8	16	player	src/work7/gpt18/func_003623E8.cpp	_Z13func_003623E8P7Obj3623	i1 zeroext	ptr	-
+00362830	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00367324	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003673F0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0036ABF4	20	game-ui	src/work7/gpt18/func_0036ABF4.cpp	_Z13func_0036ABF4P7Obj36AB	void	ptr	-
+0036AF9C	12	game-ui	src/work5/templater/gen/func_0036AF9C.cpp	_Z8f_36AF9CP9S0_36AF9C	void	ptr	-
+0036B6E4	24	unknown	src/work7/gpt18/func_0036B6E4.cpp	_Z13func_0036B6E4P7Obj36B6	void	ptr	-
+0036B758	20	unknown	src/work7/gpt18/func_0036B758.cpp	_Z13func_0036B758P7Obj36B7	void	ptr	-
+0036C058	24	enemies	src/work7/gpt18/func_0036C058.cpp	_Z13func_0036C058P7Obj36C0jjh	void	ptr,i32,i32,i8 zeroext	-
+0036CF20	12	enemies	src/work5/templater/gen/func_0036CF20.cpp	_Z8f_36CF20P9S0_36CF20	void	ptr	-
+0036DAEC	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+0036DB84	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+0036DBF8	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+0036E91C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0036E9B8	40	unknown	src/work7/gpt26/func_0036E9B8.cpp	_Z13func_0036E9B8P6Obj36EPK9Source36E	void	ptr,ptr	-
+0036F3DC	24	unknown	src/work7/gpt18/func_0036F3DC.cpp	_Z13func_0036F3DCP7Obj36F3	void	ptr	-
+0036F3F4	20	unknown	src/work5/templater/gen/func_0036F3F4.cpp	_Z8f_36F3F4P8S_36F3F4	void	ptr	-
+0036F488	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00370A9C	100	unknown	src/work8/sol2/variants/00370A9C_13.cpp	_Z1fPc	void	ptr	-
+00370B24	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00370B60	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00370CA8	16	unknown	src/work5/templater/gen/func_00370CA8.cpp	_Z8f_370CA8P8S_370CA8	void	ptr	-
+00371668	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00372FB4	32	player	src/work7/gpt26/func_00372FB4.cpp	_Z13func_00372FB4P7Obj372F	i1 zeroext	ptr	-
+00373318	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0037331C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00373320	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00373324	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00373328	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00373464	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003734F4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003752F8	28	unknown	src/work7/gpt18/func_003752F8.cpp	_Z13func_003752F8P7Obj3752	void	ptr	-
+003758F4	40	unknown	src/work7/gpt18/func_003758F4.cpp	func_003758F4	i1 zeroext	ptr	-
+00376064	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003772FC	12	unknown	src/work5/templater/gen/func_003772FC.cpp	_Z8f_3772FCP9S0_3772FC	void	ptr	-
+0037AED0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0037B1F0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0037C320	56	unknown	src/work7/gpt26/func_0037C320.cpp	_Z13func_0037C320P8Obj37C32f	void	ptr,float	-
+0037C574	88	unknown	src/work8/lead/matched_1020/0037C574.cpp	func_0037C574	void	ptr,i32	-
+0037DB88	20	unknown	src/work7/gpt18/func_0037DB88.cpp	_Z13func_0037DB88P7Obj37DB	void	ptr	-
+0037E16C	36	unknown	src/work7/gpt18/func_0037E16C.cpp	func_0037E16C	void	ptr	-
+003819D0	4	enemies	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+00381C30	16	unknown	src/work5/templater/gen/func_00381C30.cpp	_Z8f_381C30P8S_381C30	void	ptr	-
+00382B98	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00382B9C	20	player	src/work5/templater/gen/func_00382B9C.cpp	_Z8f_382B9CP8S_382B9C	void	ptr	-
+00382BB0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00382BB4	12	player	src/work5/templater/gen/func_00382BB4.cpp	_Z8f_382BB4P9S0_382BB4	void	ptr	-
+00382EDC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003833F4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00383480	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0038366C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0038428C	28	player	src/work7/gpt18/func_0038428C.cpp	_Z13func_0038428CP8Obj3842Btb	void	ptr,i16 zeroext,i1 zeroext	-
+00385EDC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00387668	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003879A8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00389570	20	unknown	src/work5/templater/gen/func_00389570.cpp	_Z8f_389570P8S_389570	i1 zeroext	ptr	-
+003895BC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00389790	12	unknown	src/work5/templater/gen/func_00389790.cpp	_Z8f_389790P9S0_389790	i8 signext	ptr	-
+003897C8	20	unknown	src/work5/templater/gen/func_003897C8.cpp	_Z8f_3897C8P8S_3897C8	i1 zeroext	ptr	-
+00389898	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0038AF5C	36	unknown	src/work7/gpt26/func_0038AF5C.cpp	_Z13func_0038AF5CP6Obj38A	void	ptr	-
+0038FADC	12	unknown	src/work5/templater/gen/func_0038FADC.cpp	_Z8f_38FADCP9S0_38FADC	void	ptr	-
+0038FAE8	12	unknown	src/work5/templater/gen/func_0038FAE8.cpp	_Z8f_38FAE8P9S0_38FAE8	void	ptr	-
+00390338	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0039033C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00390400	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003907DC	24	unknown	src/work7/gpt18/func_003907DC.cpp	_Z13func_003907DCP1O	void	ptr	-
+00390888	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00390B64	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00390E74	36	unknown	src/work7/gpt26/func_00390E74.cpp	_Z13func_00390E74P6Obj33C	void	ptr	-
+00393844	12	enemies	src/work7/gpt18/func_00393844.cpp	_Z13func_00393844P6Obj393	void	ptr	-
+003939F0	8	enemies	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00394E3C	28	unknown	src/work7/gpt26/func_00394E3C.cpp	_Z13func_00394E3CP6Obj394	void	ptr	-
+00394E58	28	unknown	src/work7/gpt26/func_00394E58.cpp	_Z13func_00394E58P6Obj394PK9Config394	void	ptr,ptr	-
+00394FA0	44	unknown	src/work7/ds7/hid/zerohalf4f.cpp	_Z1fPc	void	ptr	-
+0039652C	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00396994	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+003973FC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00397AEC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00397AF0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00397AF4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00397E20	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00398420	20	player	src/work5/templater/gen/func_00398420.cpp	_Z8f_398420P8S_398420	void	ptr	-
+00398448	12	player	src/work5/templater/gen/func_00398448.cpp	_Z8f_398448P9S0_398448	void	ptr	-
+00398668	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00398D5C	12	player	src/work5/templater/gen/func_00398D5C.cpp	_Z8f_398D5CP9S0_398D5C	void	ptr	-
+00398D68	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00398D6C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00398E68	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0039930C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0039961C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00399D44	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00399ECC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00399ED0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0039A458	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0039B5E0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0039B5E4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0039B5E8	12	unknown	src/work5/templater/gen/func_0039B5E8.cpp	_Z8f_39B5E8P9S0_39B5E8	void	ptr	-
+0039B5F4	12	unknown	src/work5/templater/gen/func_0039B5F4.cpp	_Z8f_39B5F4P9S0_39B5F4	void	ptr	-
+0039BFE8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0039C0F4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0039CA18	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0039CA1C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0039DC90	36	unknown	src/work7/gpt18/func_0039DC90.cpp	func_0039DC90	void	ptr	-
+0039DE10	40	unknown	src/work7/gpt18/func_0039DE10.cpp	func_0039DE10	i1 zeroext	ptr,ptr	-
+0039E1D8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003A023C	12	enemies	src/work5/templater/gen/func_003A023C.cpp	_Z8f_3A023CP9S0_3A023C	void	ptr	-
+003A0248	12	enemies	src/work5/templater/gen/func_003A0248.cpp	_Z8f_3A0248P9S0_3A0248	void	ptr	-
+003A06F0	40	unknown	src/work7/gpt26/func_003A06F0.cpp	_Z13func_003A06F0P7Obj3A06i	void	ptr,i32	-
+003A16D0	32	unknown	src/work7/gpt18/func_003A16D0.cpp	func_003A16D0	void	ptr	-
+003A26F0	20	player	src/work5/templater/gen/func_003A26F0.cpp	_Z8f_3A26F0P8S_3A26F0	void	ptr	-
+003A2704	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003A2708	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003A27B8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003A2F68	36	player	src/work7/gpt18/func_003A2F68.cpp	func_003A2F68	void	ptr,i32	-
+003A3418	36	player	src/work7/gpt18/func_003A3418.cpp	func_003A3418	void	ptr,i32	-
+003A3BDC	12	player	src/work5/templater/gen/func_003A3BDC.cpp	_Z8f_3A3BDCP9S0_3A3BDC	void	ptr	-
+003A3BE8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003A3BEC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003A3CF0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003A4004	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003A40D0	20	unknown	src/work7/ds7/hid/auto_003a40d0_0.cpp	_Z1fPc	void	ptr	-
+003A42B0	56	unknown	src/work7/gpt18/func_003A42B0.cpp	_Z1fP1Oj	void	ptr,i32	-
+003A534C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003AA100	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003AAE2C	12	player	src/work7/gpt18/func_003AAE2C.cpp	_Z13func_003AAE2CP6Obj3AARKj	void	ptr,ptr	-
+003AB2B4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003AB2B8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003AB2BC	12	player	src/work5/templater/gen/func_003AB2BC.cpp	_Z8f_3AB2BCP9S0_3AB2BC	void	ptr	-
+003AB2F4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003AB4F8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003AB4FC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003AB8D4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003AB8D8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003ABA30	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003ABA34	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003ABA38	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003ACBA4	20	unknown	src/work7/ds7/hid/_bulk_00103d1c.cpp	_Z1fPj	void	ptr	-
+003ACFB4	12	unknown	src/work5/templater/gen/func_003ACFB4.cpp	_Z8f_3ACFB4P9S0_3ACFB4	void	ptr	-
+003ACFC0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003ACFC4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003AEEB0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003AF0E0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003AF244	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+003AF370	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003AF374	20	player	src/work5/templater/gen/func_003AF374.cpp	_Z8f_3AF374P8S_3AF374	void	ptr	-
+003AF42C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003AF430	12	player	src/work5/templater/gen/func_003AF430.cpp	_Z8f_3AF430P9S0_3AF430	void	ptr	-
+003AF6E8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003AFEE4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B05C8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B09F0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B0A28	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B0A2C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B0C24	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B0D04	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B0EEC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B0EF0	4	player	src/work8/lead/matched_1020/003B0EF0.cpp	func_003B0EF0	void	-	003B0EF4=func_003B0EF4
+003B0EF4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B1048	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B117C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B1180	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B1228	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B122C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B13CC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B13D0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B13D4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B1488	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B148C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B1490	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B14DC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B1548	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B154C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B1734	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B1738	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B173C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B238C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B254C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B25C4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B26BC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B3358	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B335C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B3550	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B42F0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B6290	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B6694	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B68C8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B747C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B75A8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B767C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B82DC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B9238	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B9A84	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003B9A88	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BA20C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BA330	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BA4F8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BA4FC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BA684	16	player	src/work5/templater/gen/func_003BA684.cpp	_Z8f_3BA684P8S_3BA684	void	ptr	-
+003BB1A4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BB1A8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BB384	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BB770	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BCCE8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BCD70	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BCE68	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BD3F8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BD4C4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BD534	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BDDE4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BDFB8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BE07C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BE854	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BF414	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BF4F4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BF8B4	12	player	src/work5/templater/gen/func_003BF8B4.cpp	_Z8f_3BF8B4P9S0_3BF8B4	void	ptr	-
+003BF8C0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003BF8EC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C0110	24	enemies	src/work7/gpt18/func_003C0110.cpp	_Z13func_003C0110PvPK7Msg3C01	i1 zeroext	ptr,ptr	-
+003C0808	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C0A50	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C0AC0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C1380	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C1554	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C15BC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C15C0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C2154	12	enemies	src/work8/lead/matched_1020/003C2154.cpp	_Z13func_003C2154P6Obj3C2jjj	void	ptr,i32,i32,i32	-
+003C2160	24	enemies	src/work7/gpt18/func_003C2160.cpp	_Z13func_003C2160P6Obj3C2	void	ptr	-
+003C2178	12	enemies	src/work7/gpt18/func_003C2178.cpp	_Z13func_003C2178P6Obj3C2	void	ptr	0048E128=func_0048E128
+003C23B8	84	enemies	src/work8/lead/matched_1020/003C23B8.cpp	_ZN9Obj3C23B813func_003C23B8Ej	void	ptr,i32	-
+003C2804	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C2808	32	enemies	src/work7/gpt26/func_003C2808.cpp	_Z13func_003C2808P6Obj3C2	void	ptr	-
+003C3390	32	unknown	src/work7/gpt15/variants/00133984/v0.cpp	func_00133984	void	ptr	-
+003C3E34	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C3FD8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C4258	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C4E90	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C4F1C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C5008	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C7A70	16	engine	src/work7/ds7/hid_st00.cpp	_Z1fPj	void	ptr	-
+003C7EE8	4	sdk/system	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+003C816C	12	sdk/system	src/work5/templater/gen/func_003C816C.cpp	_Z8f_3C816Cv	i32	-	-
+003C8178	12	sdk/system	src/work5/templater/gen/func_003C8178.cpp	_Z8f_3C8178v	i32	-	-
+003C8530	12	sdk/system	src/work5/templater/gen/func_003C8530.cpp	_Z8f_3C8530v	i32	-	-
+003C853C	12	sdk/system	src/work5/templater/gen/func_003C853C.cpp	_Z8f_3C853Cv	i32	-	-
+003C8548	4	sdk/system	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C8870	4	sdk/system	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003C9E74	24	sdk/system	src/work7/ds7/hid/auto_003c9e74_0.cpp	_Z1fPc	void	ptr	-
+003CC124	28	sdk/system	src/work7/gpt18/func_003CC124.cpp	_Z13func_003CC124P7Obj3CC1j	void	ptr,i32	-
+003CD2E0	12	sdk/system	src/work5/templater/gen/func_00323994.cpp	_Z8f_323994P9S0_323994	void	ptr	-
+003CD2EC	60	sdk/system	src/work8/perm_local/imported/func_003CD2EC.cpp	_Z1fP1T	void	ptr	-
+003CD388	84	sdk/system	src/work8/lead/matched_1020/003CD388.c	func_003CD388	void	ptr	-
+003CD760	4	sdk/system	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003CD92C	4	sdk/system	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+003CDBA4	12	sdk/system	src/work7/ds7/hid/_bulk_0010be38.cpp	_Z1fPj	void	ptr	-
+003CEBD8	12	sdk/system	src/work7/gpt18/func_003CEBD8.cpp	_Z13func_003CEBD8jj	i32	i32,i32	-
+003D213C	28	sdk/system	src/work7/gpt18/func_003D213C.cpp	_Z13func_003D213CP7Obj3D21PjS1_	i32	ptr,ptr,ptr	-
+003D26EC	24	sdk/system	src/work7/ds7/hid/auto_0041359c_0.cpp	_Z1fPc	void	ptr	-
+003D30B4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003D48E4	4	sdk/system	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+003D4978	76	sdk/system	src/work7/ds4/f_3D4978.cpp	_Z1fP1T	void	ptr	-
+003D55B4	84	sdk/system	src/work7/ds4/f_3D55B4.cpp	func_003D55B4	i32	i32,i32,i32,i32	-
+003D5650	28	sdk/system	src/work7/gpt18/func_003D5650.cpp	_Z13func_003D5650P7Obj3D56	void	ptr	-
+003D67AC	8	unknown	src/work5/templater/gen/func_003D67AC.cpp	_Z8f_3D67ACv	i32	-	-
+003D6E70	16	unknown	src/work7/ds7/hid_st00.cpp	_Z1fPj	void	ptr	-
+003D7C5C	16	unknown	src/work7/gpt18/func_003D7C5C.cpp	_Z13func_003D7C5CPvPjS_PKj	i1 zeroext	ptr,ptr,ptr,ptr	-
+003D80C4	16	unknown	src/work7/gpt18/func_003D80C4.cpp	_Z13func_003D80C4PvPjPKj	i1 zeroext	ptr,ptr,ptr	-
+003D80D4	8	unknown	src/work5/templater/gen/func_003D80D4.cpp	_Z8f_3D80D4v	i32	-	-
+003D8148	8	unknown	src/work5/templater/gen/func_003D8148.cpp	_Z8f_3D8148v	i32	-	-
+003D8150	20	unknown	src/work5/templater/gen/func_003D8150.cpp	_Z8f_3D8150P8S_3D8150	i32	ptr	-
+003D85F8	8	unknown	src/work5/templater/gen/func_003D85F8.cpp	_Z8f_3D85F8v	i32	-	-
+003DA5D8	20	unknown	src/work5/templater/gen/func_003DA5D8.cpp	_Z8f_3DA5D8P8S_3DA5D8	void	ptr	-
+003DAE68	76	unknown	src/work7/ds4/f_3DAE68.cpp	_Z1fjPti	i32	i32,ptr,i32	-
+003DB7C4	64	sound-lib	src/work8/lead/matched_1020/003DB7C4_replace_prov1.cpp	_Z13func_003DB7C4P11Obj003DB7C4	i32	ptr	-
+003DBC34	4	sound-lib	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+003DC828	12	sound-lib	src/work5/templater/gen/func_003DC828.cpp	_Z8f_3DC828P9S0_3DC828	void	ptr	-
+003DC8EC	4	sound-lib	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+003DCBA8	8	sound-lib	src/work5/templater/gen/func_003DCBA8.cpp	_Z8f_3DCBA8P9S0_3DCBA8	i8 zeroext	ptr	-
+003DCDC0	4	sound-lib	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+003DD07C	12	sound-lib	src/work8/opus_tiny/f3DD07C.cpp	_Z13func_003DD07CP7Pair3DDPKS_	void	ptr,ptr	-
+003DD428	16	sound-lib	src/work8/opus_tiny/f3DD428.cpp	_ZN4S3DD3setEh	void	ptr,i8 zeroext	-
+003DDB58	4	sound-lib	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003DE0EC	32	sound-lib	src/work7/gpt18/func_003DE0EC.cpp	func_003DE0EC	void	ptr	-
+003DE10C	4	sound-lib	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003DE244	36	sound-lib	src/work7/gpt26/func_003DE244.cpp	_Z13func_003DE244P9Record3DE	void	ptr	-
+003DFEF0	12	sound-lib	src/work5/templater/gen/func_0040D908.cpp	_Z8f_40D908P9S0_40D908	void	ptr	-
+003DFF04	28	sound-lib	src/work8/nm2/func_003DFF04.cpp	size_3DFF04	i32	ptr	-
+003E071C	12	sound-lib	src/work8/nm1/r_003E0714.cpp	_Z10f_003E071CP9Child3E07	void	ptr	-
+003E07DC	64	sound-lib	src/work7/ds4/f_3E07DC.cpp	_Z1fP1T	void	ptr	-
+003E1210	20	sound-lib	src/work7/gpt18/func_003E1210.cpp	_Z13func_003E1210P7Obj3E12h	void	ptr,i8 zeroext	-
+003E1464	24	sound-lib	src/work8/nm1/r_003E145C.cpp	f_003E1464	void	ptr,i32	-
+003E1484	28	sound-lib	src/work8/opus_tiny/f3E1484.cpp	_ZN3Obj7setModeEj	void	ptr,i32	-
+003E15B8	20	sound-lib	src/work8/nm2/func_003E15B8.cpp	change4_3E15B8	void	ptr,i1 zeroext	-
+003E1608	20	sound-lib	src/work8/nm1/r_003E1600.cpp	_Z10f_003E1608P9Child3E16b	void	ptr,i1 zeroext	-
+003E161C	24	sound-lib	src/work7/gpt18/func_003E161C.cpp	_Z13func_003E161CP7Obj3E16RKj	void	ptr,ptr	-
+003E16AC	40	sound-lib	src/work7/gpt18/func_003E16AC.cpp	_Z1fP10AudioValuef	void	ptr,float	-
+003E1778	20	sound-lib	src/work8/opus_tiny/f3E1778.cpp	_ZN5S3E173setEf	void	ptr,float	-
+003E1980	104	engine	src/work8/H3/func_003E1980.cpp	_Z13func_003E1980P4Vec3PKS_S2_	void	ptr,ptr,ptr	-
+003E1A24	76	engine	src/work7/ds4/f_3E1A24.cpp	_Z13func_003E1A24ffffff	float	float,float,float,float,float,float	-
+003E21EC	68	engine	src/work8/lead/matched_1020/003E21EC_replace_pragma1126.c	func_003E21EC	i32	i32	-
+003E2298	52	engine	src/work8/lead/matched_1020/003E2298.cpp	func_003E2298	void	ptr,ptr,ptr	-
+003E2E70	4	graphics-code	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003E2E74	20	graphics-code	src/work5/templater/gen/func_003E2E74.cpp	_Z8f_3E2E74P8S_3E2E74	void	ptr	-
+003E4480	4	sdk/system	src/work8/opus_tiny/fempty.cpp	_Z8empty_fnv	void	-	-
+003E4484	4	sdk/system	src/work8/opus_tiny/fempty.cpp	_Z8empty_fnv	void	-	-
+003E60D4	44	sdk/system	src/work8/lead/matched_1020/003E60D4.c	func_003E60D4	void	ptr,i32	-
+003E6760	12	engine	src/work5/templater/gen/func_003E6760.cpp	_Z8f_3E6760P9S0_3E6760	void	ptr	-
+003E6A90	24	engine	src/work7/ds7/hid/auto_0041359c_0.cpp	_Z1fPc	void	ptr	-
+003E9B20	8	graphics-code	src/work5/templater/gen/func_003E9B20.cpp	_Z8f_3E9B20Pvi	i32	ptr,i32	-
+003EB73C	8	graphics-code	src/work5/templater/gen/func_003EB73C.cpp	_Z8f_3EB73CPvi	i32	ptr,i32	-
+003EB744	4	graphics-code	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003ECB94	4	graphics-code	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003EE348	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003EE36C	52	unknown	src/work7/gpt27/func_003EE36C.cpp	_Z13func_003EE36CP6Obj3EE	void	ptr	-
+003EE450	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003EE4AC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+003EEF68	32	unknown	src/work7/ds5/func_003EEF68.cpp	_Z13func_003EEF68i	i32	i32	-
+003F11EC	24	unknown	src/work5/templater/gen/func_003F11EC.cpp	_Z8f_3F11ECP8S_3F11EC	void	ptr	-
+003F35A8	88	unknown	src/work7/ds5/f_003F35A8.cpp	_ZN3Cls1fEv	void	ptr	-
+003F41E0	24	unknown	src/work7/ds7/hid/auto_0041359c_0.cpp	_Z1fPc	void	ptr	-
+003F6FBC	56	unknown	src/work8/lead/matched_1020/003F6FBC.cpp	func_003F6FBC	void	ptr	-
+003F8660	20	unknown	src/work5/templater/gen/func_003F8660.cpp	_Z8f_3F8660P8S_3F8660	void	ptr	-
+003FA678	16	unknown	src/work7/ds7/hid/auto_003fa678_0.cpp	_Z1fPc	void	ptr	-
+003FA688	40	unknown	src/work7/ds7/hid/auto_003fa688_0.cpp	_Z1fPc	void	ptr	-
+003FB53C	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+003FBE8C	92	unknown	src/work8/lead/matched_1020/003FBE8C.cpp	_Z13func_003FBE8CP4Vec3PKS_	i32	ptr,ptr	-
+003FD92C	24	unknown	src/work5/templater/gen/func_003FD92C.cpp	_Z8f_3FD92CP8S_3FD92C	void	ptr	-
+003FDD7C	8	unknown	src/work5/templater/gen/func_003FDD7C.cpp	_Z8f_3FDD7CP9S0_3FDD7Ch	void	ptr,i8 zeroext	-
+003FF5B8	32	unknown	src/work7/ds5/func_003FF5B8.cpp	_ZN3Cls1fEPv	i1 zeroext	ptr,ptr	-
+003FF6E0	32	unknown	src/work7/ds5/func_003FF5B8.cpp	_ZN3Cls1fEPv	i1 zeroext	ptr,ptr	-
+003FF700	32	unknown	src/work7/ds5/func_003FF5B8.cpp	_ZN3Cls1fEPv	i1 zeroext	ptr,ptr	-
+00400018	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0040052C	20	unknown	src/work5/templater/gen/func_0014D9C4.cpp	_Z8f_14D9C4P8S_14D9C4	void	ptr	-
+00401434	100	unknown	src/work7/ds5/func_00401434.cpp	_ZN3Cls1fEj	void	ptr,i32	-
+00406660	20	unknown	src/work7/gpt19/func_00406660.cpp	_Z10f_00406660PvPj	void	ptr,ptr	-
+00407524	20	unknown	src/work5/templater/gen/func_00407524.cpp	_Z8f_407524P8S_407524	void	ptr	-
+00407788	92	unknown	src/work8/lead/matched_1020/00407788.c	func_00407788	void	ptr	-
+00407B38	12	unknown	src/work7/gpt19/func_00407B38.cpp	_Z10f_00407B38P6Obj407jf	void	ptr,i32,float	-
+00407F88	28	unknown	src/work7/ds5/func_00407F88.cpp	_ZN3Cls1fEf	void	ptr,float	-
+0040854C	16	unknown	src/work7/gpt19/func_0040854C.cpp	_Z10f_0040854CP1S	i32	ptr	-
+00408794	84	unknown	src/work8/nm1/b11_8784a.cpp	_Z1fP1PPK4Vec3	void	ptr,ptr	-
+004087F0	44	unknown	src/work8/lead/matched_1020/004087F0.c	func_004087F0	void	ptr	-
+004088D0	44	unknown	src/work7/gpt19/func_004088D0.cpp	_Z10f_004088D0P1S	void	ptr	-
+00408B58	36	unknown	src/work7/gpt27/func_00408B58.cpp	_Z13func_00408B58P7Obj408B	void	ptr	00408B7C=_Z13func_00408B7CPv,00413634=_Z13func_00413634Pv
+00408B7C	24	unknown	src/work7/gpt19/func_00408B7C.cpp	_Z10f_00408B7CP1S	void	ptr	-
+00408EA4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00409200	80	unknown	src/work8/sol2/session3/00409200.cpp	_Z1fP1P	void	ptr	-
+00409D68	48	unknown	src/work7/gpt19/func_00409D68.cpp	_Z10f_00409D68P1Sjj	void	ptr,i32,i32	-
+00409D98	20	unknown	src/work5/templater/gen/func_00409D98.cpp	_Z8f_409D98P8S_409D98	void	ptr	-
+0040C650	68	sound-lib	src/work7/ds5/func_0040C650.cpp	_Z1ffffff	float	float,float,float,float,float	-
+0040C878	28	sound-lib	src/work8/nm2/func_0040C878.cpp	size_40C878	i32	ptr	-
+0040D03C	12	sound-lib	src/work8/nm1/r_0040D034.cpp	_Z10f_0040D03CP1C	void	ptr	-
+0040D0F0	84	sound-lib	src/work8/lead/matched_1020/0040D0F0.cpp	_Z13func_0040D0F0P1T	void	ptr	-
+0040D5E4	8	sound-lib	src/work5/templater/gen/func_0040D5E4.cpp	_Z8f_40D5E4P9S0_40D5E4f	void	ptr,float	-
+0040D5EC	8	sound-lib	src/work5/templater/gen/func_0040D5EC.cpp	_Z8f_40D5ECP9S0_40D5ECf	void	ptr,float	-
+0040D650	12	sound-lib	src/work7/gpt19/func_0040D650.cpp	_Z10f_0040D650P6Obj40Dhj	void	ptr,i8 zeroext,i32	-
+0040D808	4	sound-lib	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0040D80C	12	sound-lib	src/work5/templater/gen/func_0040D80C.cpp	_Z8f_40D80CP9S0_40D80C	void	ptr	-
+0040D8C0	8	sound-lib	src/work5/templater/gen/func_0040D8C0.cpp	_Z8f_40D8C0P9S0_40D8C0f	void	ptr,float	-
+0040D8C8	64	sound-lib	src/work7/ds5/func_0040D8C8.cpp	_ZN3Cls1fEv	void	ptr	-
+0040D908	12	sound-lib	src/work5/templater/gen/func_0040D908.cpp	_Z8f_40D908P9S0_40D908	void	ptr	-
+0040D914	28	sound-lib	src/work7/ds5/func_0040D914.cpp	_ZN3Cls1fEf	void	ptr,float	-
+0040D9C8	24	sound-lib	src/work7/gpt19/func_0040D9C8.cpp	_Z10f_0040D9C8P1Si	void	ptr,i32	-
+0040D9E0	4	sound-lib	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0040DA20	12	sound-lib	src/work5/templater/gen/func_0040DA20.cpp	_Z8f_40DA20P9S0_40DA20	void	ptr	-
+0040DB44	8	sound-lib	src/work5/templater/gen/func_0040DB44.cpp	_Z8f_40DB44P9S0_40DB44f	void	ptr,float	-
+0040E1A8	8	sound-lib	src/work5/templater/gen/func_0040E1A8.cpp	_Z8f_40E1A8P9S0_40E1A8f	void	ptr,float	-
+0040E390	28	unknown	src/work8/lead/matched_1020/0040E390.cpp	_Z13func_0040E390P5Statef	void	ptr,float	-
+0040E7C8	44	unknown	src/work7/gpt19/func_0040E7C8.cpp	_Z10f_0040E7C8P1Sj	i32	ptr,i32	-
+0040E7F4	12	unknown	src/work7/gpt19/func_0040E7F4.cpp	_Z10f_0040E7F4P6Obj40E	void	ptr	-
+0040E800	44	unknown	src/work8/nm2/c0040E800/vA.cpp	_Z10f_0040E800P1Sjj	i1 zeroext	ptr,i32,i32	-
+0040EF3C	24	unknown	src/work7/gpt19/func_0040EF3C.cpp	_Z10f_0040EF3CP1S	i1 zeroext	ptr	-
+0040F528	16	unknown	src/work7/ds7/hid_st00.cpp	_Z1fPj	void	ptr	-
+0040FA70	16	unknown	src/work7/ds7/hid/mvnstm.cpp	_Z1fPc	void	ptr	-
+0041025C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0041077C	20	unknown	src/work7/gpt19/func_0041077C.cpp	_Z10f_0041077Cj	i32	i32	-
+00410838	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0041083C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004108D0	20	unknown	src/work7/gpt19/func_004108D0.cpp	_Z10f_004108D0P1Sjj	void	ptr,i32,i32	-
+00410AF8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0041134C	8	unknown	src/work5/templater/gen/func_0041134C.cpp	_Z8f_41134CP9S0_41134Cj	void	ptr,i32	-
+0041273C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00412740	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00412FB4	32	unknown	src/work7/ds5/func_00412FB4.cpp	_ZN3Cls1fEv	void	ptr	006766E8=func_006766E8
+00413060	44	unknown	src/work7/gpt19/func_00413060.cpp	_Z10f_00413060P1S	void	ptr	0041134C=_Z13func_0041134CPvj
+00413374	16	unknown	src/work7/ds7/hid_st00.cpp	_Z1fPj	void	ptr	-
+00413384	16	unknown	src/work7/ds7/hid_st00.cpp	_Z1fPj	void	ptr	-
+004134C0	36	unknown	src/work7/gpt27/func_004134C0.cpp	_Z13func_004134C0P6Obj413	void	ptr	-
+0041359C	24	unknown	src/work7/ds7/hid/auto_0041359c_0.cpp	_Z1fPc	void	ptr	-
+00413634	20	unknown	src/work5/templater/gen/func_00413634.cpp	_Z8f_413634P8S_413634	void	ptr	-
+00413648	20	unknown	src/work5/templater/gen/func_00413648.cpp	_Z8f_413648P8S_413648	void	ptr	-
+004136EC	28	unknown	src/work8/lead/matched_1020/004136EC_replace_pragma1126.c	func_004136EC	float	i32,float	-
+00413768	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+00413ECC	36	unknown	src/work7/gpt27/func_00413ECC.cpp	_Z13func_00413ECCP7Obj413Ef	void	ptr,float	-
+00413EF0	32	unknown	src/work7/gpt19/func_00413EF0.cpp	_Z10f_00413EF0P1Sh	void	ptr,i8 zeroext	-
+00413F7C	68	unknown	src/work7/ds5/func_00413F7C.cpp	_ZN3Cls1fEf	void	ptr,float	-
+00413FC0	32	unknown	src/work7/gpt19/func_00413FC0.cpp	_Z10f_00413FC0P1Sh	void	ptr,i8 zeroext	-
+00414404	36	unknown	src/work7/gpt27/func_00414404.cpp	_Z13func_00414404P3Objf	void	ptr,float	-
+00414BD8	32	unknown	src/work7/gpt19/func_00414BD8.cpp	_Z10f_00414BD8P1Sa	void	ptr,i8 signext	-
+00414BF8	32	unknown	src/work7/gpt19/func_00414BF8.cpp	_Z10f_00414BF8P1S	void	ptr	-
+00414C18	36	unknown	src/work7/gpt27/func_00414C18.cpp	_Z13func_00414C18P3Objf	void	ptr,float	-
+00414EF4	36	unknown	src/work7/gpt27/func_00414EF4.cpp	_Z13func_00414EF4P3Objf	void	ptr,float	-
+00414F54	56	unknown	src/work7/gpt27/func_00414F54.cpp	_Z13func_00414F54P9Owner414Ff	void	ptr,float	-
+00415228	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004157F0	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+00416EF0	8	unknown	src/work5/templater/gen/func_00416EF0.cpp	_Z8f_416EF0P9S0_416EF0f	void	ptr,float	-
+00416F9C	8	unknown	src/work5/templater/gen/func_00416F9C.cpp	_Z8f_416F9CP9S0_416F9Cf	void	ptr,float	-
+00416FA4	8	unknown	src/work5/templater/gen/func_00416FA4.cpp	_Z8f_416FA4P9S0_416FA4h	void	ptr,i8 zeroext	-
+00416FAC	8	unknown	src/work5/templater/gen/func_00416FAC.cpp	_Z8f_416FACP9S0_416FACh	void	ptr,i8 zeroext	-
+0041712C	8	unknown	src/work5/templater/gen/func_0041712C.cpp	_Z8f_41712CP9S0_41712Cf	void	ptr,float	-
+00417188	12	unknown	src/work7/gpt19/func_00417188.cpp	_Z10f_00417188P6Obj417hf	void	ptr,i8 zeroext,float	-
+004171A4	8	unknown	src/work5/templater/gen/func_004171A4.cpp	_Z8f_4171A4P9S0_4171A4h	void	ptr,i8 zeroext	-
+00417690	28	unknown	src/work7/ds5/func_00417690.cpp	_ZN3Cls1fEv	void	ptr	-
+00417A30	8	unknown	src/work5/templater/gen/func_00417A30.cpp	_Z8f_417A30P9S0_417A30f	void	ptr,float	-
+00417AFC	8	unknown	src/work5/templater/gen/func_00417AFC.cpp	_Z8f_417AFCP9S0_417AFCf	void	ptr,float	-
+00417C7C	8	unknown	src/work5/templater/gen/func_00417C7C.cpp	_Z8f_417C7CP9S0_417C7Cf	void	ptr,float	-
+00417EB8	16	unknown	src/work7/gpt19/func_00417EB8.cpp	_Z10f_00417EB8Pvj	i32	ptr,i32	-
+00418488	16	unknown	src/work7/ds7/hid/auto_00418488_0.cpp	_Z1fPc	void	ptr	-
+00418F60	28	unknown	src/work7/ds5/func_00418F60.cpp	_ZN3Cls1fEiPc	void	ptr,i32,ptr	0041CA0C=func_0041CA0C
+00418FF8	12	unknown	src/work5/templater/gen/func_00418FF8.cpp	_Z8f_418FF8P9S0_418FF8	void	ptr	-
+00419534	104	sdk/system	src/work7/ds5/func_00419534.cpp	_ZN3Cls1fEv	void	ptr	-
+0041959C	12	unknown	src/work7/gpt19/func_0041959C.cpp	_Z10f_0041959CP6Obj419hf	void	ptr,i8 zeroext,float	-
+004197A0	24	unknown	src/work5/templater/gen/func_004197A0.cpp	_Z8f_4197A0P8S_4197A0	void	ptr	-
+00419A74	12	unknown	src/work7/gpt19/func_00419A74.cpp	_Z10f_00419A74Pvj	i32	ptr,i32	-
+0041A294	64	unknown	src/work7/ds5/func_0041A294.cpp	_ZN3Cls1fEjf	void	ptr,i32,float	-
+0041A6E8	64	unknown	src/work7/ds5/func_0041A6E8.cpp	_ZN3Cls1fEjf	void	ptr,i32,float	-
+0041AA08	64	unknown	src/work7/ds5/func_0041AA08.cpp	_ZN3Cls1fEjf	void	ptr,i32,float	-
+0041BA24	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0041BD78	12	unknown	src/work5/templater/gen/func_0041BD78.cpp	_Z8f_41BD78P9S0_41BD78jj	void	ptr,i32,i32	-
+0041BDF4	68	unknown	src/work7/ds5/func_0041BDF4.cpp	_ZN3Cls1fEii	void	ptr,i32,i32	-
+0041BF44	12	unknown	src/work5/templater/gen/func_0041BF44.cpp	_Z8f_41BF44P9S0_41BF44	void	ptr	-
+0041CA0C	24	unknown	src/work7/gpt19/func_0041CA0C.cpp	_Z10f_0041CA0CP1S	void	ptr	-
+0041CA24	32	unknown	src/work7/ds5/func_0041CA24.cpp	_ZN3Cls1fEi	void	ptr,i32	-
+0041CACC	24	unknown	src/work7/gpt19/func_0041CACC.cpp	_Z10f_0041CACCP1Sfjh	void	ptr,float,i32,i8 zeroext	-
+0041CAE4	12	unknown	src/work7/gpt19/func_0041CAE4.cpp	_Z10f_0041CAE4P11S0_0041CAE4hf	void	ptr,i8 zeroext,float	-
+0041D66C	44	unknown	src/work7/gpt27/func_0041D66C.cpp	_Z13func_0041D66CP8State41D	void	ptr	-
+0041D698	188	unknown	src/work8/lead/matched_1020/0041D698.c	func_0041D698	void	ptr,i32	-
+0041DD70	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0041DED0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0041E728	28	unknown	src/work7/ds5/func_0041E728.cpp	_Z13func_0041E728j	i32	i32	-
+0041E744	12	unknown	src/work5/templater/gen/func_0041E744.cpp	_Z8f_41E744P9S0_41E744	void	ptr	-
+0041E7BC	4	unknown	src/work8/nm1/fwd_41E7BC.cpp	_Z13func_0041E7BCv	void	-	0041E7C0=_Z13body_0041E7C0v
+0041E7C0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0041F5E4	232	unknown	src/work8/lead/matched_1020/0041F5E4.cpp	_ZN5Batch6appendEv	void	ptr	-
+00420EFC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00420F00	12	unknown	src/work5/templater/gen/func_00420F00.cpp	_Z8f_420F00P9S0_420F00	void	ptr	-
+004212DC	188	unknown	src/work8/lead/matched_1020/004212DC.cpp	_Z13func_004212DCP6BoundsPK4Vec3j	void	ptr,ptr,i32	-
+00421450	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+0042198C	36	game-ui	src/work7/gpt27/func_0042198C.cpp	_Z13func_0042198CP6Obj421ii	void	ptr,i32,i32	-
+00421C18	12	game-ui	src/work5/templater/gen/func_00421C18.cpp	_Z8f_421C18P9S0_421C18jj	void	ptr,i32,i32	-
+00421C24	12	game-ui	src/work5/templater/gen/func_00421C24.cpp	_Z8f_421C24P9S0_421C24jj	void	ptr,i32,i32	-
+004221EC	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00422240	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00422950	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00422A44	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00422B88	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00423734	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00423738	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00423C74	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00423C9C	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00423DFC	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00424E10	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004259E4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004259E8	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00425B90	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00425D20	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00428E78	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0042922C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00429230	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00429234	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00429238	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0042923C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00429294	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00429298	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0042929C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004292D4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00429360	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00429364	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00429474	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00429EB4	48	unknown	src/work7/ds7/hid/cmp64_78f.cpp	_Z1fP1AS0_	i32	ptr,ptr	-
+00429EE4	48	unknown	src/work7/ds7/hid/cmp64_78g.cpp	_Z1fP1AS0_	i32	ptr,ptr	-
+00429F50	4	unknown	src/work7/gpt19/func_00429F50.cpp	_Z10f_00429F50v	void	-	-
+00429F54	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00429F58	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00429F5C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00429F60	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00429F64	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00429F68	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00429F6C	16	unknown	src/work8/lead/matched_1020/00429F6C.c	func_00429F6C	i16 zeroext	i16 zeroext	-
+00429F7C	8	unknown	src/work7/gpt19/func_00429F7C.cpp	_Z10f_00429F7Cj	i32	i32	-
+00429F94	56	unknown	src/work7/gpt27/func_00429F94.cpp	_Z13func_00429F94f	i32	float	-
+004355D4	56	unknown	src/work8/lead/matched_1020/004355D4.cpp	_Z13func_004355D4P3Obj	void	ptr	-
+0043560C	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+00435BE8	68	unknown	src/work8/game_re2/float/barrier/pass/dehacked/00435BE8.cpp	_Z13func_00435BE8P3DstP3Src	void	ptr,ptr	-
+00436384	48	unknown	src/work7/gpt19/func_00436384.cpp	f_00436384	void	ptr,ptr	-
+00436428	16	unknown	src/work7/ds7/hid/_bulk_0016a4f8.cpp	_Z1fPj	void	ptr	-
+004371CC	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+004371D0	4	unknown	src/work8/opus_tiny/fempty.cpp	_Z8empty_fnv	void	-	-
+004371D4	4	unknown	src/work8/opus_tiny/fempty.cpp	_Z8empty_fnv	void	-	-
+0043734C	32	unknown	src/work7/ds5/func_0043734C.cpp	_ZN3Cls1fEPv	i1 zeroext	ptr,ptr	-
+0043736C	32	unknown	src/work7/ds5/func_0043734C.cpp	_ZN3Cls1fEPv	i1 zeroext	ptr,ptr	-
+0043738C	32	unknown	src/work7/ds5/func_0043734C.cpp	_ZN3Cls1fEPv	i1 zeroext	ptr,ptr	-
+00437410	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+00437414	36	unknown	src/work7/ds7/hid/f3cmp8.cpp	_Z1fPfS_	i32	ptr,ptr	-
+004377E0	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+004377E4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004377E8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004377EC	48	unknown	src/work7/gpt19/func_004377EC.cpp	f_004377EC	i1 zeroext	ptr,ptr	-
+00437870	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+004378F8	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+00437950	56	unknown	src/work7/ds7/hid/fdiff.cpp	_Z1fPfS_	i32	ptr,ptr	-
+0043879C	8	game-ui	src/work5/templater/gen/func_0043879C.cpp	_Z8f_43879CP9S0_43879Cf	void	ptr,float	-
+00439000	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00439288	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00439A60	16	game-ui	src/work7/gpt19/func_00439A60.cpp	_Z10f_00439A60P1Sj	void	ptr,i32	-
+00439C8C	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0043DA70	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0043DAD0	16	unknown	src/work5/templater/gen/func_0043DAD0.cpp	_Z8f_43DAD0P8S_43DAD0	void	ptr	-
+0043DBC4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0043DBC8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0043DBCC	12	unknown	src/work5/templater/gen/func_0043DBCC.cpp	_Z8f_43DBCCP9S0_43DBCC	void	ptr	-
+0043DC8C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0043DD28	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00440D00	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00440E34	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00440E5C	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00440E60	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00440E64	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00440E68	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00440EE0	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00440EE4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00440EF4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00440F00	20	game-ui	src/work7/gpt19/func_00440F00.cpp	_Z10f_00440F00P1S	void	ptr	-
+004411CC	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00441214	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00441218	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00441290	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00441294	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00441DF8	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00442C88	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00443A48	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00444C00	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00444C04	16	game-ui	src/work5/templater/gen/func_00444C04.cpp	_Z8f_444C04P8S_444C04	void	ptr	-
+00444C68	16	game-ui	src/work5/templater/gen/func_00444C68.cpp	_Z8f_444C68P8S_444C68	void	ptr	-
+00444C78	16	game-ui	src/work5/templater/gen/func_00444C78.cpp	_Z8f_444C78P8S_444C78	void	ptr	-
+00445080	12	game-ui	src/work5/templater/gen/func_00445080.cpp	_Z8f_445080P9S0_445080	void	ptr	-
+004451A4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00447E24	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00449D78	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0044AF90	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+0044D1EC	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0044D210	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0044F468	24	game-ui	src/work7/gpt19/func_0044F468.cpp	_Z10f_0044F468P1S	void	ptr	-
+0044F480	24	game-ui	src/work7/gpt19/func_0044F480.cpp	_Z10f_0044F480P1S	void	ptr	-
+0044F498	24	game-ui	src/work7/gpt19/func_0044F498.cpp	_Z10f_0044F498P1ShPK4Pair	void	ptr,i8 zeroext,ptr	-
+00450998	20	game-ui	src/work7/gpt19/func_00450998.cpp	_Z10f_00450998P1Sttt	void	ptr,i16 zeroext,i16 zeroext,i16 zeroext	-
+00452120	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00454060	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00455CBC	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00456138	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00458AFC	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00459630	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0045969C	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0045A898	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0045B44C	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0045DBF8	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0045E284	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0045E288	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0045E2DC	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0045E2E0	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0045E2E4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0045E640	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0045F8B4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0045FBC0	16	game-ui	src/work5/templater/gen/func_0045FBC0.cpp	_Z8f_45FBC0P8S_45FBC0	void	ptr	-
+0046A164	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0046ADC0	12	game-ui	src/work5/templater/gen/func_0046ADC0.cpp	_Z8f_46ADC0P9S0_46ADC0	void	ptr	-
+0046BEF0	12	game-ui	src/work5/templater/gen/func_0046BEF0.cpp	_Z8f_46BEF0P9S0_46BEF0	void	ptr	-
+0046C014	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0047009C	16	game-ui	src/work5/templater/gen/func_0047009C.cpp	_Z8f_47009CP8S_47009C	void	ptr	-
+004704E4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00473518	36	game-ui	src/work7/gpt19/func_00473518.cpp	_Z10f_00473518P1S	void	ptr	-
+0047412C	12	game-ui	src/work5/templater/gen/func_0047412C.cpp	_Z8f_47412CP9S0_47412C	void	ptr	-
+00474818	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004748E8	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00474908	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00474930	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00474A20	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00474A50	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00474AEC	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00474B58	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00475FD4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00475FD8	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00477E94	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00477EEC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004788C8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00479C40	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0047A08C	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0047A090	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0047A094	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0047B4BC	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0047BF18	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0047DD1C	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0047DF1C	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0047EFA4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0047F248	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00483610	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004836D8	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004836DC	12	game-ui	src/work7/gpt19/func_004836DC.cpp	_Z10f_004836DCP1Sb	void	ptr,i1 zeroext	-
+00483904	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00485040	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00485044	12	game-ui	src/work5/templater/gen/func_00485044.cpp	_Z8f_485044P9S0_485044	void	ptr	-
+00485054	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00487988	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00487C20	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00487C24	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00487ED8	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00487EDC	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048967C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00489A8C	76	unknown	src/work7/ds5/f_00489A8C.cpp	_ZN3Cls1fEff	void	ptr,float,float	-
+0048A290	4	sdk/system	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048A294	4	sdk/system	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048A298	4	sdk/system	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048A29C	4	sdk/system	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048AC60	4	unknown	src/work8/lead/matched_1020/0048AC60.cpp	func_0048AC60	void	-	0048AC64=func_0048AC64
+0048AC64	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048AC68	68	unknown	src/work8/lead/matched_1020/0048AC68_replace_pragma1126.c	func_0048AC68	i32	i32	-
+0048AD04	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048AEB4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048AF0C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048CF54	8	unknown	src/work5/templater/gen/func_0048CF54.cpp	_Z8f_48CF54P9S0_48CF54j	void	ptr,i32	-
+0048D000	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048D004	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048D018	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048D084	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048D8C8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048DD04	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048E128	24	unknown	src/work7/gpt19/func_0048E128.cpp	_Z10f_0048E128P1Sjjj	void	ptr,i32,i32,i32	-
+0048E668	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048E66C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048E7E0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048E8C8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048E8CC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048E8D0	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+0048E8D8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048EABC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048F4A4	64	unknown	src/work8/lead/matched_1020/0048F4A4_replace_prov1.cpp	_ZN17PadRepeat0048F4A49setRepeatEjhh	void	ptr,i32,i8 zeroext,i8 zeroext	-
+0048FB48	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048FF78	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048FF7C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0048FF80	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00491168	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0049117C	4	graphics-code	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00491180	4	graphics-code	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00491184	4	graphics-code	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00491254	4	graphics-code	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00491258	4	graphics-code	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0049125C	4	graphics-code	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004916EC	212	engine	src/work8/lead/matched_1020/004916EC.cpp	_ZN5Mat3313func_004916ECERK5Mat34RKS_	void	ptr,ptr,ptr	-
+00491AFC	64	engine	src/work8/lead/matched_1020/00491AFC.cpp	func_00491AFC	void	ptr,float	-
+00494100	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004941CC	4	engine	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00494504	12	engine	src/work5/templater/gen/func_00494504.cpp	_Z8f_494504P9S0_494504jj	void	ptr,i32,i32	-
+00495ED4	4	engine	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00496674	4	engine	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00496CBC	16	engine	src/work7/gpt20/v496_0.cpp	_Z1fP1DPK1S	void	ptr,ptr	001151EC=_Z13func_001151ECP3MatPKS_
+00499408	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0049AFD0	20	engine	src/work7/gpt20/func_0049AFD0.cpp	_Z13func_0049AFD0P10Object49AF	void	ptr	-
+0049B960	4	engine	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0049B964	4	engine	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0049BAA4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0049BB30	88	engine	src/work8/lead/matched_1020/0049BB30.cpp	_ZN4sead6Random4initEj	void	ptr,i32	-
+0049BE9C	16	sdk/system	src/work7/gpt20/func_0049BE9C.cpp	_Z13func_0049BE9CP10Object49BEj	void	ptr,i32	-
+0049CE94	4	engine	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0049ED20	224	engine	src/work8/lead/matched_1020/0049ED20.c	func_0049ED20	void	ptr,ptr,ptr,float	-
+0049EE00	28	engine	src/work7/ds7/hid/auto_0049ee00_0.cpp	_Z1fPc	void	ptr	-
+0049F730	4	engine	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0049FA68	4	engine	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0049FA6C	4	engine	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0049FA70	4	engine	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0049FA74	4	engine	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0049FDF8	4	engine	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0049FDFC	4	engine	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004A0028	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+004A0030	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+004A0214	8	unknown	src/work5/templater/gen/func_004A0214.cpp	_Z8f_4A0214P9S0_4A0214	i32	ptr	-
+004A0818	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004A0C28	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+004A0C30	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+004A0C38	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004A13CC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004A13D0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004A1AE0	12	unknown	src/work7/ds7/hid_st0.cpp	_Z1fPj	void	ptr	-
+004A1AEC	20	unknown	src/work5/templater/gen/func_004A1AEC.cpp	_Z8f_4A1AECP8S_4A1AEC	void	ptr	-
+004A21EC	12	unknown	src/work7/gpt20/func_004A21EC.cpp	_Z13func_004A21ECP8Pair4A21j	void	ptr,i32	-
+004A2748	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004A274C	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+004A3948	12	unknown	src/work7/ds7/hid/_bulk_0010be38.cpp	_Z1fPj	void	ptr	-
+004A3BF8	100	unknown	src/work7/ds7/hid/tick_4a3bf8.cpp	_Z1fP1G	void	ptr	-
+004A42B4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004A47C8	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004A4B38	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004A5D24	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004A6510	24	unknown	src/work7/ds7/hid/auto_004a6510_0.cpp	_Z1fPc	void	ptr	-
+004A6C50	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+004A6C58	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+004A7544	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004A7600	32	unknown	src/work7/ds7/hid/init10.cpp	_Z1fPc	void	ptr	-
+004ACBFC	60	unknown	src/work7/ds6/func_004ACBFC.cpp	_Z13func_004ACBFCj	i32	i32	-
+004AF178	20	unknown	src/work7/ds7/hid/auto_004af178_0.cpp	_Z1fPc	void	ptr	-
+004B2B84	4	world	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004BC7B8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004BCB9C	4	player	src/work7/gpt20/func_004BCB9C.cpp	_Z13func_004BCB9Cv	void	-	-
+004BCBA0	4	player	src/work7/gpt20/func_004BCB9C.cpp	_Z13func_004BCB9Cv	void	-	-
+004BD504	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004BD780	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004BDB20	12	player	src/work5/templater/gen/func_004BDB20.cpp	_Z8f_4BDB20P9S0_4BDB20	void	ptr	-
+004BDB2C	56	player	src/work7/gpt20/func_004BDB2C.cpp	func_004BDB2C	void	ptr,ptr,float	-
+004BDFF8	4	player	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+004BE2E0	8	player	src/work5/templater/gen/func_004BE2E0.cpp	_Z8f_4BE2E0P9S0_4BE2E0	i32	ptr	-
+004BFC10	20	player	src/work5/templater/gen/func_004BFC10.cpp	_Z8f_4BFC10P8S_4BFC10	i1 zeroext	ptr	-
+004C15CC	28	unknown	src/work7/gpt20/func_004C15CC.cpp	_Z10f_004C15CCP5O4C15	i1 zeroext	ptr	-
+004C15E8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004C18C0	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+004C7A50	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004C92EC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004CA0DC	24	unknown	src/work5/templater/gen/func_004CA0DC.cpp	_Z8f_4CA0DCP8S_4CA0DC	void	ptr	-
+004CA140	36	unknown	src/work7/gpt20/func_004CA140.cpp	_Z10f_004CA140P5O4F31	void	ptr	-
+004CAB84	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004CB4E8	24	unknown	src/work5/templater/gen/func_004CB4E8.cpp	_Z8f_4CB4E8P8S_4CB4E8	void	ptr	-
+004CBFE0	16	player	src/work5/templater/gen/func_004CBFE0.cpp	_Z8f_4CBFE0P8S_4CBFE0	void	ptr	-
+004CCFF0	16	player	src/work5/templater/gen/func_004CCFF0.cpp	_Z8f_4CCFF0P8S_4CCFF0	void	ptr	-
+004CF514	8	unknown	src/work5/templater/gen/func_004CF514.cpp	_Z8f_4CF514P9S0_4CF514f	void	ptr,float	-
+004D3F2C	44	enemies	src/work7/ds7/hid/auto_004d3f2c_0.cpp	_Z1fPc	void	ptr	-
+004D5EE8	40	enemies	src/work7/gpt20/func_004D5EE8.cpp	_Z10f_004D5EE8P5O4D5EPK7Arg4D5E	i1 zeroext	ptr,ptr	-
+004D6A94	20	unknown	src/work7/gpt20/func_004D6A94.cpp	_Z13func_004D6A94P10Object4D6A	void	ptr	-
+004D8C64	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004D8C68	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004D8C6C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004D9478	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004D947C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004D9500	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004D9504	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004D9D50	12	unknown	src/work5/templater/gen/func_004D9D50.cpp	_Z8f_4D9D50P9S0_4D9D50	void	ptr	-
+004DA5A0	12	player	src/work5/templater/gen/func_004DA5A0.cpp	_Z8f_4DA5A0P9S0_4DA5A0	void	ptr	-
+004DB754	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004DB770	44	player	src/work7/gpt28/func_004DB770.cpp	_ZN10Object4DB75resetEv	void	ptr	-
+004DBABC	12	player	src/work7/gpt20/func_004DBABC.cpp	_Z13func_004DBABCP9Object4DB	void	ptr	-
+004DC128	16	player	src/work5/templater/gen/func_004DC128.cpp	_Z8f_4DC128P8S_4DC128	void	ptr	-
+004DD3B8	28	player	src/work7/gpt20/func_004DD3B8.cpp	_Z10f_004DD3B8P5O4DD3j	void	ptr,i32	-
+004E00A4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004E00A8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004E0108	48	player	src/work8/lead/matched_1020/004E0108_replace_tools3i_1127.cpp	_ZN21FallingActor_006ECF4C13func_004E0108Ev	void	ptr	-
+004E0184	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004E03FC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004E4C00	36	enemies	src/work7/gpt28/func_004E4C00.cpp	_ZN10Object4E4C6updateEv	void	ptr	-
+004E6AD4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004E859C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004E86D0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004E86F8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004EB514	16	unknown	src/work7/gpt20/func_004EB514.cpp	_Z13func_004EB514P10Object4EB5j	void	ptr,i32	-
+004EBA20	12	player	src/work5/templater/gen/func_004EBA20.cpp	_Z8f_4EBA20P9S0_4EBA20	void	ptr	-
+004EC660	12	unknown	src/work5/templater/gen/func_004EC660.cpp	_Z8f_4EC660P9S0_4EC660	void	ptr	-
+004ECEAC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004ECEFC	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004ECF00	8	enemies	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+004ECF08	12	enemies	src/work5/templater/gen/func_004ECF08.cpp	_Z8f_4ECF08P9S0_4ECF08	void	ptr	-
+004ECF80	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004ED008	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004ED600	32	unknown	src/work7/gpt20/func_004ED600.cpp	_Z10f_004ED600P5O4ED6f	void	ptr,float	-
+004EFAF4	28	world	src/work7/gpt28/func_004EFAF4.cpp	_ZN10Object4EFA3setERK4Vec3	void	ptr,ptr	-
+004EFFF8	48	world	src/work7/gpt28/func_004EFFF8.cpp	_Z10f_004EFFF8i	i32	i32	-
+004F2614	16	enemies	src/work5/templater/gen/func_004F2614.cpp	_Z8f_4F2614P8S_4F2614	void	ptr	-
+004F2624	16	enemies	src/work5/templater/gen/func_004F2624.cpp	_Z8f_4F2624P8S_4F2624	void	ptr	-
+004F2B70	44	enemies	src/work7/gpt28/func_004F2B70.cpp	_ZN10Object4F2B3setEi	void	ptr,i32	-
+004F31D8	32	enemies	src/work7/gpt20/func_004F31D8.cpp	_Z10f_004F31D8P5O4F31	void	ptr	-
+004F3258	36	enemies	src/work7/gpt20/func_004F3258.cpp	_Z10f_004F3258P5O4F31PK7Arg4F32	i1 zeroext	ptr,ptr	-
+004F3AB8	16	enemies	src/work5/templater/gen/func_004F3AB8.cpp	_Z8f_4F3AB8P8S_4F3AB8	void	ptr	-
+004F5150	36	enemies	src/work7/gpt20/func_004F5150.cpp	_Z10f_004F5150P5O4F51i	void	ptr,i32	-
+004F81E4	12	unknown	src/work5/templater/gen/func_004F81E4.cpp	_Z8f_4F81E4v	float	-	-
+004F81F0	16	enemies	src/work7/gpt20/func_004F81F0.cpp	_Z13func_004F81F0PK10Object4F81	i32	ptr	-
+004F86FC	32	unknown	src/work7/gpt20/func_004F86FC.cpp	_Z10f_004F86FCP5O4F86fh	void	ptr,float,i8 zeroext	-
+004F898C	12	unknown	src/work5/templater/gen/func_004F898C.cpp	_Z8f_4F898Cv	float	-	-
+004F9408	44	unknown	src/work7/gpt28/func_004F9408.cpp	_ZN10Object4F943setERK8CopyVec3	i1 zeroext	ptr,ptr	-
+004F9434	24	enemies	src/work7/gpt20/func_004F9434.cpp	_Z10f_004F9434P5A4F94	i32	ptr	-
+004F944C	12	unknown	src/work5/templater/gen/func_004F944C.cpp	_Z8f_4F944Cv	float	-	-
+004F9594	12	unknown	src/work5/templater/gen/func_004F9594.cpp	_Z8f_4F9594v	float	-	-
+004FA114	16	enemies	src/work5/templater/gen/func_004FA114.cpp	_Z8f_4FA114P8S_4FA114	void	ptr	-
+004FA890	16	enemies	src/work5/templater/gen/func_004FA890.cpp	_Z8f_4FA890P8S_4FA890	void	ptr	-
+004FAB0C	36	enemies	src/work7/gpt28/func_004FAB0C.cpp	_ZN10Object4FAB3setEf	void	ptr,float	-
+004FAB30	48	enemies	src/work7/gpt20/func_004FAB30.cpp	_Z6targetP5O4FABjjj	void	ptr,i32,i32,i32	-
+004FAFA0	12	enemies	src/work7/gpt20/func_004FAFA0.cpp	_Z13func_004FAFA0P10Object4FAFRKj	void	ptr,ptr	-
+004FAFAC	48	enemies	src/work7/gpt28/func_004FAFAC.cpp	_ZN10Object4FAF3setEjjj	void	ptr,i32,i32,i32	-
+004FAFDC	12	enemies	src/work5/templater/gen/func_004FAFDC.cpp	_Z8f_4FAFDCP9S0_4FAFDCf	void	ptr,float	-
+004FB024	20	unknown	src/work7/gpt20/func_004FB024.cpp	_Z13func_004FB024P10Object4FB0	void	ptr	-
+004FB05C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004FB060	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004FB064	12	enemies	src/work5/templater/gen/func_004FB064.cpp	_Z8f_4FB064P9S0_4FB064	void	ptr	-
+004FB1F8	12	enemies	src/work5/templater/gen/func_004FB1F8.cpp	_Z8f_4FB1F8v	float	-	-
+004FB204	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004FB404	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004FBF4C	12	enemies	src/work5/templater/gen/func_004FBF4C.cpp	_Z8f_4FBF4Cv	float	-	-
+004FC164	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004FC178	20	enemies	src/work7/gpt20/func_004FC178.cpp	_Z13func_004FC178P10Object4FB0	void	ptr	-
+004FC204	20	enemies	src/work7/gpt20/func_004FC204.cpp	_Z13func_004FC204P10Object4FC2j	i32	ptr,i32	-
+004FC5EC	12	enemies	src/work7/gpt20/func_004FC5EC.cpp	_Z13func_004FC5ECP9Object4FCh	void	ptr,i8 zeroext	-
+004FC788	4	enemies	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+004FC78C	12	unknown	src/work5/templater/gen/func_004FC78C.cpp	_Z8f_4FC78CP9S0_4FC78Ct	void	ptr,i16 zeroext	-
+004FC988	12	enemies	src/work7/ds7/hid/_bulk_0010be38.cpp	_Z1fPj	void	ptr	-
+004FDE50	28	unknown	src/work7/gpt28/func_004FDE50.cpp	_Z10f_004FDE50PvPK5Arg21	float	ptr,ptr	-
+004FDE6C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004FE10C	16	unknown	src/work5/templater/gen/func_004FE10C.cpp	_Z8f_4FE10CP8S_4FE10C	void	ptr	-
+004FED78	52	enemies	src/work7/gpt28/func_004FED78.cpp	_ZN10Object4FED5resetEv	void	ptr	-
+004FF078	36	enemies	src/work7/gpt20/func_004FF078.cpp	_Z10f_004FF078P5O4F31	void	ptr	-
+004FF11C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+004FF180	24	enemies	src/work7/gpt16/func_001AACFC.cpp	_Z13func_001AACFCP8Flags163i	i32	ptr,i32	-
+004FF2B4	28	enemies	src/work7/gpt28/func_004FF2B4.cpp	_ZN10Object4FF24markEv	void	ptr	-
+0050022C	16	enemies	src/work5/templater/gen/func_0050022C.cpp	_Z8f_50022CP8S_50022C	void	ptr	-
+00500E60	28	enemies	src/work7/gpt28/func_00500E60.cpp	_ZNK10Object500E3getEv	float	ptr	-
+00500E9C	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00500EC8	16	enemies	src/work7/gpt20/func_00500EC8.cpp	_Z13func_00500EC8PK10Object500Ej	i32	ptr,i32	-
+00500FE4	16	enemies	src/work5/templater/gen/func_00500FE4.cpp	_Z8f_500FE4P8S_500FE4	void	ptr	-
+00501544	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00501784	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00501788	16	enemies	src/work5/templater/gen/func_00501788.cpp	_Z8f_501788P8S_501788	void	ptr	-
+00501C24	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00501C28	16	enemies	src/work7/gpt20/func_00501C28.cpp	_Z10f_00501C28P5O501C	void	ptr	-
+00501D40	16	unknown	src/work5/templater/gen/func_00501D40.cpp	_Z8f_501D40P8S_501D40	void	ptr	-
+00502734	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00502754	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00502758	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00502760	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00502764	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+005084BC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0050B788	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0050C200	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0050D6AC	20	player	src/work7/gpt20/func_0050D6AC.cpp	_Z13func_0050D6ACPK10Object50D6	i32	ptr	-
+0050DC94	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0050DD18	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0050FD94	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0051027C	12	player	src/work5/templater/gen/func_0051027C.cpp	_Z8f_51027CP9S0_51027C	void	ptr	-
+005106D4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00511090	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00512CB4	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00513144	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00513304	32	enemies	src/work7/gpt20/func_00513304.cpp	_Z10f_00513304P5O4F31	void	ptr	-
+00513508	12	enemies	src/work5/templater/gen/func_00513508.cpp	_Z8f_513508P9S0_513508	void	ptr	-
+00514274	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+005142F8	20	enemies	src/work7/gpt20/func_005142F8.cpp	_Z13func_005142F8P9Object514	void	ptr	0051D2CC=_Z13func_0051D2CCPiif
+00514344	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00514348	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+005143D8	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00516F24	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00517214	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00517480	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00517CB8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0051B1D0	20	game-ui	src/work7/gpt20/func_0051B1D0.cpp	_Z13func_0051B1D0P10Object51B1a	void	ptr,i8 signext	-
+0051BF18	44	unknown	src/work7/gpt28/func_0051BF18.cpp	_Z10f_0051BF18j	i1 zeroext	i32	-
+0051CD80	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0051D020	20	enemies	src/work7/gpt20/func_0051D020.cpp	_Z13func_0051D020P8Vec3_51DPKS_	void	ptr,ptr	-
+0051D034	124	unknown	src/work8/lead/matched_1020/0051D034_replace_missing_1211.cpp	_Z13func_0051D034P6Randomf	float	ptr,float	00111A64=_Z13func_00111A64P6Random
+0051D188	56	unknown	src/work7/ds6/func_0051D188.cpp	_Z13func_0051D188Pjjj	i32	ptr,i32,i32	-
+0051D27C	80	unknown	src/work8/sol1/0051D27C.cpp	_Z13func_0051D27CPiii	i32	ptr,i32,i32	-
+0051D2CC	40	unknown	src/work7/gpt28/func_0051D2CC.cpp	_ZN16IntegerValue51D25chaseEif	void	ptr,i32,float	-
+0051D39C	68	unknown	src/work7/ds7/hid/lerp_d.cpp	_Z1fPiii	void	ptr,i32,i32	-
+0051D3E0	12	unknown	src/work7/ds7/hid/_bulk_0010be38.cpp	_Z1fPj	void	ptr	-
+0051D3EC	288	unknown	src/work8/lead/matched_1020/0051D3EC.c	func_0051D3EC	void	ptr,ptr,ptr,float	0068C7E0=func_0068C7E0
+0051D5BC	8	game-ui	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+0051E300	60	unknown	src/work7/ds6/func_0051E300.cpp	_Z13func_0051E300P9Obj51E300	i32	ptr	-
+0051E964	8	enemies	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00520024	12	enemies	src/work5/templater/gen/func_00520024.cpp	_Z8f_520024v	float	-	-
+00520814	20	unknown	src/work5/templater/gen/func_00520814.cpp	_Z8f_520814P8S_520814	i1 zeroext	ptr	-
+00520828	92	unknown	src/work8/lead/matched_1020/00520828_replace_tools4e_1127.cpp	_ZN10HandleList13func_00520828EP11ActorHandle	i32	ptr,ptr	-
+00520ED8	12	unknown	src/work5/templater/gen/func_00520ED8.cpp	_Z8f_520ED8P9S0_520ED8	i8 signext	ptr	-
+00520EE4	12	unknown	src/work5/templater/gen/func_00520EE4.cpp	_Z8f_520EE4P9S0_520EE4	i8 signext	ptr	-
+00520FA4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00520FF8	12	unknown	src/work5/templater/gen/func_00520FF8.cpp	_Z8f_520FF8P9S0_520FF8	i8 signext	ptr	-
+00521018	16	unknown	src/work5/templater/gen/func_00521018.cpp	_Z8f_521018P8S_521018	i1 zeroext	ptr	-
+00521054	12	unknown	src/work5/templater/gen/func_00521054.cpp	_Z8f_521054P9S0_521054	i8 signext	ptr	-
+00521064	16	unknown	src/work5/templater/gen/func_00521064.cpp	_Z8f_521064P8S_521064	i1 zeroext	ptr	-
+00521074	12	unknown	src/work5/templater/gen/func_00521074.cpp	_Z8f_521074P9S0_521074	i8 signext	ptr	-
+0052114C	56	unknown	src/work8/sol2/variants/0052114C_50_dh.cpp	_Z1fP1Off	i1 zeroext	ptr,float,float	-
+00521274	36	unknown	src/work7/gpt20/func_00521274.cpp	_Z10f_00521274P5O5212	float	ptr	-
+005236EC	20	unknown	src/work7/gpt20/func_005236EC.cpp	_Z13func_005236ECP10Object5236j	i32	ptr,i32	-
+00523700	24	enemies	src/work7/gpt20/func_00523700.cpp	_Z10f_00523700P5O5237	float	ptr	-
+00523774	52	unknown	src/work7/gpt20/func_00523774.cpp	func_00523774	i1 zeroext	ptr,i32	-
+005237A8	36	unknown	src/work7/gpt20/func_005237A8.cpp	_Z10f_005237A8P5O5237	i16 signext	ptr	-
+005237CC	44	unknown	src/work7/gpt28/func_005237CC.cpp	_ZNK10Object52373getEv	float	ptr	-
+005237F8	8	unknown	src/work5/templater/gen/func_005237F8.cpp	_Z8f_5237F8P9S0_5237F8	i32	ptr	-
+00523848	24	player	src/work7/gpt20/func_00523848.cpp	_Z10f_00523848P5O5237	float	ptr	-
+00523860	52	unknown	src/work7/gpt20/func_00523860.cpp	func_00523860	i16 signext	ptr	-
+00523910	36	unknown	src/work7/gpt20/func_00523910.cpp	_Z10f_00523910P10Frames5239	i16 signext	ptr	-
+00523934	36	unknown	src/work7/gpt20/template_00523934_0.cpp	_Z10f_00523934P15Frames_00523934	i16 signext	ptr	-
+005239DC	64	unknown	src/work7/ds6/func_005239DC.cpp	_Z13func_005239DCP9Obj5239DCj	i32	ptr,i32	-
+00523ABC	20	unknown	src/work7/gpt20/func_00523ABC.cpp	_Z13func_00523ABCPK10Object523Aj	i1 zeroext	ptr,i32	-
+00523BA0	48	unknown	src/work7/gpt28/func_00523BA0.cpp	_ZNK10Object523B3getEv	i32	ptr	-
+005244A8	24	enemies	src/work7/gpt20/func_005244A8.cpp	_Z10f_005244A8PvP4Vec3	void	ptr,ptr	-
+0052456C	8	enemies	src/work5/templater/gen/func_0052456C.cpp	_Z8f_52456Cv	i32	-	-
+005246D8	48	enemies	src/work7/gpt28/func_005246D8.cpp	_ZNK10Object52464testEv	i1 zeroext	ptr	-
+00524890	8	enemies	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00524898	56	enemies	src/work8/lead/matched_1020/00524898.cpp	_Z13func_00524898P1SP1V	void	ptr,ptr	-
+00525A70	12	unknown	src/work5/templater/gen/func_00525A70.cpp	_Z8f_525A70v	float	-	-
+00525ED8	12	unknown	src/work5/templater/gen/func_00525ED8.cpp	_Z8f_525ED8v	float	-	-
+0052732C	8	enemies	src/work5/templater/gen/func_0052732C.cpp	_Z8f_52732Cv	i32	-	-
+0052B294	40	enemies	src/work7/gpt28/func_0052B294.cpp	_Z10f_0052B294P10Object5302	i32	ptr	00530290=_Z13func_00530290P10Object5302
+0052B2BC	56	enemies	src/work8/lead/matched_1020/0052B2BC.cpp	_Z13func_0052B2BCP1SP1V	void	ptr,ptr	-
+0052D630	12	player	src/work5/templater/gen/func_0052D630.cpp	_Z8f_52D630v	float	-	-
+0052D8E4	12	player	src/work5/templater/gen/func_0052D8E4.cpp	_Z8f_52D8E4v	float	-	-
+0052E83C	36	unknown	src/work7/gpt20/func_0052E83C.cpp	_Z10f_0052E83CP5O52E8	i1 zeroext	ptr	-
+0052E8A0	20	unknown	src/work5/templater/gen/func_0052E8A0.cpp	_Z8f_52E8A0P8S_52E8A0	i1 zeroext	ptr	-
+0052F244	8	enemies	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+0052F68C	20	enemies	src/work5/templater/gen/func_0052F68C.cpp	_Z8f_52F68CP8S_52F68C	i32	ptr	-
+0052F8C4	12	enemies	src/work5/templater/gen/func_0052F8C4.cpp	_Z8f_52F8C4v	float	-	-
+0052FDCC	28	enemies	src/work7/gpt28/func_0052FDCC.cpp	_ZNK10Object52FD3getEP8CopyVec3	void	ptr,ptr	-
+0052FE10	8	enemies	src/work5/templater/gen/func_0052FE10.cpp	_Z8f_52FE10v	i32	-	-
+00530290	28	enemies	src/work7/gpt28/func_00530290.cpp	_ZNK10Object53023getEv	i8 zeroext	ptr	-
+005302AC	36	enemies	src/work7/gpt28/func_005302AC.cpp	_ZNK10Object530211getPositionEP8CopyVec3	void	ptr,ptr	-
+00530424	8	enemies	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00531470	32	enemies	src/work7/gpt20/func_00531470.cpp	_Z10f_00531470P6O53147j	float	ptr,i32	-
+00531490	28	enemies	src/work7/gpt20/func_00531490.cpp	_Z10f_00531490P5O5314	float	ptr	-
+00531968	28	enemies	src/work7/gpt28/func_00531968.cpp	_ZNK10Object53193getEv	float	ptr	-
+005367D4	16	enemies	src/work7/gpt20/func_005367D4.cpp	_Z13func_005367D4PvPj	i32	ptr,ptr	-
+00536938	16	enemies	src/work7/gpt20/func_00536938.cpp	_Z13func_00536938PvPj	i32	ptr,ptr	-
+00537270	44	enemies	src/work7/gpt20/func_00537270.cpp	_Z6targetP5O5372	i1 zeroext	ptr	-
+00537568	28	enemies	src/work7/gpt20/func_00537568.cpp	_Z10f_00537568P8ActorPosP7Out5375	i32	ptr,ptr	-
+00537B48	56	unknown	src/work7/ds6/func_00537B48.cpp	_Z13func_00537B48P9Obj537B48	i32	ptr	-
+00537C14	40	unknown	src/work7/gpt28/func_00537C14.cpp	_ZNK10Object537C3getEi	i32	ptr,i32	-
+0053819C	24	unknown	src/work7/gpt20/func_0053819C.cpp	_Z10f_0053819CP5O5381	i1 zeroext	ptr	-
+00538274	56	unknown	src/work7/ds6/func_00538274.cpp	_Z13func_00538274P9Obj538274	i1 zeroext	ptr	-
+0053918C	56	unknown	src/work7/ds6/func_0053918C.cpp	_Z13func_0053918CPvPa	i1 zeroext	ptr,ptr	-
+00539404	20	unknown	src/work7/gpt20/func_00539404.cpp	_Z10f_00539404P8Value539	i1 zeroext	ptr	-
+0053A1D8	12	unknown	src/work5/templater/gen/func_0053A1D8.cpp	_Z8f_53A1D8v	float	-	-
+0053AE34	12	game-ui	src/work5/templater/gen/func_0053AE34.cpp	_Z8f_53AE34P9S0_53AE34	i8 signext	ptr	-
+0053B098	56	unknown	src/work8/nm3/v53b.cpp	_Z1fP1O	i1 zeroext	ptr	-
+0053E668	12	unknown	src/work5/templater/gen/func_0053E668.cpp	_Z8f_53E668v	float	-	-
+0053F7B0	8	unknown	src/work8/nm1/r_0053F7A8.cpp	_Z10f_0053F7B0P7ModelB0	i8 signext	ptr	-
+0053F7B8	20	unknown	src/work5/templater/gen/func_0053F7B8.cpp	_Z8f_53F7B8P8S_53F7B8	i1 zeroext	ptr	-
+005401C8	24	unknown	src/work7/gpt21/func_005401C8.cpp	_Z8f_5401C8PK14Actor53Indices	i1 zeroext	ptr	-
+00540A64	12	unknown	src/work5/templater/gen/func_00540A64.cpp	_Z8f_540A64v	float	-	-
+00542350	24	unknown	src/work7/gpt21/func_00542350.cpp	_Z8f_542350Pvb	float	ptr,i1 zeroext	-
+00542A9C	24	unknown	src/work7/gpt21/func_00542A9C.cpp	_Z8f_542A9CPK1S	i1 zeroext	ptr	-
+00542AB4	48	unknown	src/work8/lead/matched_1020/00542AB4.cpp	_Z10f_00542AB4P3ObjPjS1_	i1 zeroext	ptr,ptr,ptr	-
+00542B24	16	unknown	src/work7/gpt21/func_00542B24.cpp	_Z8f_542B24PK4S542	i1 zeroext	ptr	-
+005430B0	36	enemies	src/work7/gpt21/func_005430B0.cpp	_Z1fPvS_P1SPj	float	ptr,ptr,ptr,ptr	-
+00543170	12	unknown	src/work5/templater/gen/func_00543170.cpp	_Z8f_543170P9S0_543170	i8 signext	ptr	-
+0054377C	8	game-ui	src/work5/templater/gen/func_0054377C.cpp	_Z8f_54377CP9S0_54377C	i8 signext	ptr	-
+005452D4	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00547AE8	36	unknown	src/work7/gpt29/func_00547AE8.cpp	_Z10f_00547AE8P9Owner547A	i1 zeroext	ptr	-
+00547B9C	8	enemies	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00548CB4	20	enemies	src/work7/gpt21/func_00548CB4.cpp	_Z8f_548CB4PK1S	float	ptr	-
+00549C10	12	enemies	src/work7/gpt21/func_00549C10.cpp	_Z8f_549C10PK4S549	i32	ptr	-
+00549C1C	32	enemies	src/work7/gpt21/func_00549C1C.cpp	_Z8f_549C1CPK1SPj	i1 zeroext	ptr,ptr	-
+0054B2D4	24	unknown	src/work7/gpt21/func_0054B2D4.cpp	_Z8f_54B2D4PK1S	i1 zeroext	ptr	-
+0054C21C	28	player	src/work7/gpt21/func_0054C21C.cpp	_Z8f_54C21CPK1SP4Vec3	i1 zeroext	ptr,ptr	-
+0054D224	28	unknown	src/work7/gpt21/func_0054D224.cpp	_Z8f_54D224PK1S	i1 zeroext	ptr	-
+0054D240	20	game-ui	src/work5/templater/gen/func_0054D240.cpp	_Z8f_54D240P8S_54D240	i1 zeroext	ptr	-
+0054D758	32	unknown	src/work7/gpt21/func_0054D758.cpp	_Z8f_54D758PK1SPK1A	i1 zeroext	ptr,ptr	-
+0054D778	8	enemies	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+0054DE18	36	enemies	src/work7/gpt29/func_0054DE18.cpp	_Z8f_54DE18P12Owner_54DE18j	i1 zeroext	ptr,i32	-
+0054E364	12	enemies	src/work5/templater/gen/func_0054E364.cpp	_Z8f_54E364P9S0_54E364	i8 signext	ptr	-
+0054E3D0	8	enemies	src/work5/templater/gen/func_0054E3D0.cpp	_Z8f_54E3D0v	i32	-	-
+0054E650	44	enemies	src/work7/gpt21/func_0054E650.cpp	_Z8f_54E650fff	i1 zeroext	float,float,float	-
+0054E760	12	enemies	src/work5/templater/gen/func_0054E760.cpp	_Z8f_54E760v	i32	-	-
+0054E76C	12	enemies	src/work5/templater/gen/func_0054E76C.cpp	_Z8f_54E76Cv	i32	-	-
+0054EA70	24	unknown	src/work7/gpt21/func_0054EA70.cpp	_Z8f_54EA70fff	i1 zeroext	float,float,float	-
+0054F4E0	36	unknown	src/work7/gpt21/func_0054F4E0.cpp	_Z1fP1S	i1 zeroext	ptr	-
+0054F504	20	unknown	src/work7/gpt21/func_0054F504.cpp	_Z8f_54F504PvP1S	i1 zeroext	ptr,ptr	-
+0054FB50	48	unknown	src/work7/gpt21/func_0054FB50.cpp	_Z8f_54FB50P1Sjj	i32	ptr,i32,i32	-
+0054FB80	48	unknown	src/work7/gpt21/func_0054FB80.cpp	_Z8f_54FB80P1Sjj	i32	ptr,i32,i32	-
+0054FBB0	20	unknown	src/work7/gpt21/func_0054FBB0.cpp	_Z8f_54FBB0PK1Sj	i32	ptr,i32	-
+0054FC84	20	unknown	src/work7/gpt21/func_0054FC84.cpp	_Z8f_54FC84PK1Sj	i32	ptr,i32	-
+00550244	48	unknown	src/work7/gpt21/func_00550244.cpp	_Z8f_550244P10Owner54F52j	i8 signext	ptr,i32	-
+00550428	20	unknown	src/work5/templater/gen/func_00550428.cpp	_Z8f_550428P8S_550428	i1 zeroext	ptr	-
+00551D70	56	enemies	src/work7/gpt21/func_00551D70.cpp	_Z8f_551D70P1SP1V	void	ptr,ptr	-
+00552C88	44	unknown	src/work7/gpt21/func_00552C88.cpp	_Z8f_552C88P1S	float	ptr	-
+00552FC0	28	unknown	src/work7/gpt21/func_00552FC0.cpp	_Z8f_552FC0PK1S	i1 zeroext	ptr	-
+00553094	16	unknown	src/work5/templater/gen/func_00553094.cpp	_Z8f_553094P8S_553094	i1 zeroext	ptr	-
+00554E74	24	unknown	src/work7/gpt21/func_00554E74.cpp	_Z8f_554E74PK1S	float	ptr	-
+00554E8C	28	unknown	src/work7/gpt21/func_00554E8C.cpp	_Z8f_554E8CPK1SP3Out	void	ptr,ptr	-
+00555F98	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00555FA0	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00555FA8	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00556050	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00556058	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+005560FC	8	unknown	src/work5/templater/gen/func_005560FC.cpp	_Z8f_5560FCP9S0_5560FC	i32	ptr	-
+00556104	8	unknown	src/work5/templater/gen/func_00556104.cpp	_Z8f_556104P9S0_556104	i32	ptr	-
+0055610C	8	unknown	src/work5/templater/gen/func_0055610C.cpp	_Z8f_55610CP9S0_55610C	i32	ptr	-
+00557AD0	8	unknown	src/work5/templater/gen/func_00557AD0.cpp	_Z8f_557AD0P9S0_557AD0	i32	ptr	-
+00557BA4	8	unknown	src/work5/templater/gen/func_00557BA4.cpp	_Z8f_557BA4P9S0_557BA4	i32	ptr	-
+00557BAC	8	unknown	src/work5/templater/gen/func_00557BAC.cpp	_Z8f_557BACP9S0_557BAC	i32	ptr	-
+00558FC8	20	unknown	src/work7/gpt21/func_00558FC8.cpp	_Z8f_558FC8P1S	i32	ptr	-
+005591A0	20	unknown	src/work7/gpt21/func_005591A0.cpp	_Z8f_5591A0P1S	i32	ptr	-
+00559328	8	unknown	src/work5/templater/gen/func_00559328.cpp	_Z8f_559328P9S0_559328	i8 signext	ptr	-
+005593E4	8	unknown	src/work5/templater/gen/func_005593E4.cpp	_Z8f_5593E4P9S0_5593E4	i8 signext	ptr	-
+0055A2F8	36	unknown	src/work7/gpt21/func_0055A2F8.cpp	_Z1fPvP1S	i32	ptr,ptr	-
+0055A398	24	unknown	src/work7/gpt21/func_0055A398.cpp	_Z8f_55A398PK1S	i1 zeroext	ptr	-
+0055AEEC	20	unknown	src/work7/gpt21/func_0055AEEC.cpp	_Z8f_55AEECPK1S	i16 zeroext	ptr	-
+0055AF6C	8	unknown	src/work5/templater/gen/func_0055AF6C.cpp	_Z8f_55AF6CP9S0_55AF6C	i16 zeroext	ptr	-
+0055B02C	16	enemies	src/work7/gpt21/func_0055B02C.cpp	_Z8f_55B02CPvPj	i32	ptr,ptr	-
+0055C41C	16	unknown	src/work7/gpt21/func_0055C41C.cpp	_Z8f_55C41CPK7From55CP5To55C	void	ptr,ptr	-
+0055C42C	28	unknown	src/work7/gpt21/func_0055C42C.cpp	_Z8f_55C42CPK1SP1D	void	ptr,ptr	-
+0055DC60	56	unknown	src/work7/gpt29/func_0055DC60.cpp	_Z10f_0055DC60Pvj	i1 zeroext	ptr,i32	-
+0055DC98	44	unknown	src/work7/gpt21/func_0055DC98.cpp	_Z8f_55DC98Pvi	i1 zeroext	ptr,i32	-
+0055DD50	56	unknown	src/work7/gpt21/func_0055DD50.cpp	_Z8f_55DD50ii	i1 zeroext	i32,i32	-
+0055DD88	44	unknown	src/work7/gpt21/func_0055DD88.cpp	_Z8f_55DD88ii	i1 zeroext	i32,i32	-
+0055DE50	16	unknown	src/work7/gpt21/func_0055DE50.cpp	_Z8f_55DE50ii	i32	i32,i32	-
+0055DE60	32	unknown	src/work7/gpt29/func_0055DE60.cpp	_Z10f_0055DE60Pvi	i1 zeroext	ptr,i32	-
+0055DE80	16	unknown	src/work7/gpt21/func_0055DE80.cpp	_Z8f_55DE80ii	i32	i32,i32	-
+0055EC28	16	player	src/work7/gpt21/func_0055EC28.cpp	_Z8f_55EC28PvP4S55E	void	ptr,ptr	-
+0055F1A8	20	player	src/work5/templater/gen/func_0055F1A8.cpp	_Z8f_55F1A8P8S_55F1A8	i1 zeroext	ptr	-
+0055F488	20	player	src/work5/templater/gen/func_0055F488.cpp	_Z8f_55F488P8S_55F488i	i1 zeroext	ptr,i32	-
+0055F49C	20	player	src/work5/templater/gen/func_0055F49C.cpp	_Z8f_55F49CP8S_55F49Ci	i1 zeroext	ptr,i32	-
+0055F4B0	20	player	src/work5/templater/gen/func_0055F4B0.cpp	_Z8f_55F4B0P8S_55F4B0i	i1 zeroext	ptr,i32	-
+0055F8F4	20	game-ui	src/work5/templater/gen/func_0055F8F4.cpp	_Z8f_55F8F4P8S_55F8F4	i1 zeroext	ptr	-
+0055FB94	36	unknown	src/work7/gpt29/func_0055FB94.cpp	_Z1fP6SourceP4Dest	void	ptr,ptr	-
+0055FD10	20	player	src/work5/templater/gen/func_0055FD10.cpp	_Z8f_55FD10P8S_55FD10i	i1 zeroext	ptr,i32	-
+0055FE14	20	player	src/work5/templater/gen/func_0055FE14.cpp	_Z8f_55FE14P8S_55FE14i	i1 zeroext	ptr,i32	-
+0055FE88	8	player	src/work5/templater/gen/func_0055FE88.cpp	_Z8f_55FE88P9S0_55FE88	i32	ptr	-
+005601BC	20	player	src/work5/templater/gen/func_005601BC.cpp	_Z8f_5601BCP8S_5601BCi	i1 zeroext	ptr,i32	-
+005601D0	20	player	src/work5/templater/gen/func_005601D0.cpp	_Z8f_5601D0P8S_5601D0i	i1 zeroext	ptr,i32	-
+005601E4	20	player	src/work5/templater/gen/func_005601E4.cpp	_Z8f_5601E4P8S_5601E4i	i1 zeroext	ptr,i32	-
+005601F8	20	player	src/work5/templater/gen/func_005601F8.cpp	_Z8f_5601F8P8S_5601F8i	i1 zeroext	ptr,i32	-
+005605F0	52	player	src/work7/gpt29/func_005605F0.cpp	_Z10f_005605F0P11Request5605P10Target5605	void	ptr,ptr	-
+00560654	20	player	src/work5/templater/gen/func_00560654.cpp	_Z8f_560654P8S_560654i	i1 zeroext	ptr,i32	-
+00560694	20	player	src/work5/templater/gen/func_00560694.cpp	_Z8f_560694P8S_560694i	i1 zeroext	ptr,i32	-
+00560900	20	player	src/work5/templater/gen/func_00560900.cpp	_Z8f_560900P8S_560900i	i1 zeroext	ptr,i32	-
+00560CB4	20	player	src/work5/templater/gen/func_00560CB4.cpp	_Z8f_560CB4P8S_560CB4i	i1 zeroext	ptr,i32	-
+005612E4	40	unknown	src/work8/lead/matched_1020/005612E4_replace_missing_1211.c	func_005612E4	i32	ptr,ptr	-
+00564680	8	unknown	src/work8/nm1/r_00564678.cpp	_Z10f_00564680P4T564	i32	ptr	-
+005648CC	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+005648D4	8	unknown	src/work5/templater/gen/func_005648D4.cpp	_Z8f_5648D4v	i32	-	-
+005648E4	8	unknown	src/work5/templater/gen/func_005648E4.cpp	_Z8f_5648E4P9S0_5648E4	i32	ptr	-
+00568A60	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00568B34	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00569DC0	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00569DC8	8	unknown	src/work5/templater/gen/func_00569DC8.cpp	_Z8f_569DC8P9S0_569DC8	i32	ptr	-
+00569DE0	8	unknown	src/work5/templater/gen/func_00569DE0.cpp	_Z8f_569DE0P9S0_569DE0	i32	ptr	-
+0056A120	24	unknown	src/work7/gpt21/func_0056A120.cpp	_Z8f_56A120PK1S	i1 zeroext	ptr	-
+0056A180	24	unknown	src/work7/gpt21/func_0056A180.cpp	_Z8f_56A180PK1S	i8 signext	ptr	-
+0056A1DC	16	unknown	src/work7/gpt21/func_0056A1DC.cpp	_Z8f_56A1DCPK4S56A	i32	ptr	-
+0056A1FC	8	unknown	src/work5/templater/gen/func_0056A1FC.cpp	_Z8f_56A1FCP9S0_56A1FC	i32	ptr	-
+0056A204	52	unknown	src/work7/gpt29/func_0056A204.cpp	_Z10f_0056A204P11Owner56A204	i1 zeroext	ptr	-
+0056AB4C	56	unknown	src/work7/gpt21/func_0056AB4C.cpp	_Z8f_56AB4CP1S	i32	ptr	-
+0056AEA0	56	unknown	src/work7/gpt21/func_0056AEA0.cpp	_Z8f_56AEA0P1S	i32	ptr	-
+0056B678	96	unknown	src/work8/game_re2/float/barrier/pass/dehacked/0056B678.cpp	func_0056B678	void	ptr,ptr	-
+0056BD00	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+0056F3A4	52	unknown	src/work7/gpt29/func_0056F3A4.cpp	_Z10f_0056F3A4P11Owner56A204	i1 zeroext	ptr	-
+0056F6F0	8	unknown	src/work5/templater/gen/func_0056F6F0.cpp	_Z8f_56F6F0P9S0_56F6F0	i16 signext	ptr	-
+0056F704	8	unknown	src/work5/templater/gen/func_0056F704.cpp	_Z8f_56F704P9S0_56F704	i16 zeroext	ptr	-
+00570138	20	unknown	src/work7/gpt21/func_00570138.cpp	_Z8f_570138P1S	i32	ptr	-
+0057014C	20	unknown	src/work5/templater/gen/func_0057014C.cpp	_Z8f_57014CP8S_57014C	i1 zeroext	ptr	-
+00570488	20	player	src/work5/templater/gen/func_00570488.cpp	_Z8f_570488P8S_570488i	i1 zeroext	ptr,i32	-
+005720B8	12	unknown	src/work5/templater/gen/func_005720B8.cpp	_Z8f_5720B8v	float	-	-
+005720C4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+005720C8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+005720CC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+005720D0	12	unknown	src/work5/templater/gen/func_005720D0.cpp	_Z8f_5720D0v	float	-	-
+005737A4	20	unknown	src/work5/templater/gen/func_005737A4.cpp	_Z8f_5737A4P8S_5737A4	i1 zeroext	ptr	-
+00573BFC	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00573C04	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00573C14	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+0057464C	44	unknown	src/work7/gpt29/func_0057464C.cpp	_Z8f_57464CP8O_57464C	i1 zeroext	ptr	-
+00575A78	16	unknown	src/work7/gpt21/func_00575A78.cpp	_Z8f_575A78ii	i32	i32,i32	-
+00579328	16	game-ui	src/work5/templater/gen/func_00579328.cpp	_Z8f_579328P8S_579328	i1 zeroext	ptr	-
+0057A7C0	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+0057A7C8	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+0057B9A8	36	unknown	src/work7/gpt21/func_0057B9A8.cpp	_Z1fP1S	i1 zeroext	ptr	-
+0057CB44	16	unknown	src/work7/gpt21/func_0057CB44.cpp	_Z8f_57CB44PK4S57C	i1 zeroext	ptr	-
+0057CBF0	24	unknown	src/work7/gpt21/func_0057CBF0.cpp	_Z8f_57CBF0P1S	i32	ptr	-
+0057D20C	8	unknown	src/work5/templater/gen/func_0057D20C.cpp	_Z8f_57D20Cv	i32	-	-
+0057D9FC	16	unknown	src/work7/gpt21/func_0057D9FC.cpp	_Z8f_57D9FCPK4S57DP5Mtx34	void	ptr,ptr	001151EC=_Z13func_001151ECP5Mtx34PKS_
+0057DCB4	8	unknown	src/work5/templater/gen/func_0057DCB4.cpp	_Z8f_57DCB4P9S0_57DCB4	i8 zeroext	ptr	-
+0057DCBC	8	unknown	src/work5/templater/gen/func_0057DCBC.cpp	_Z8f_57DCBCP9S0_57DCBC	i8 zeroext	ptr	-
+0057DCC4	8	unknown	src/work5/templater/gen/func_0057DCC4.cpp	_Z8f_57DCC4P9S0_57DCC4	i32	ptr	-
+0057DDD0	8	unknown	src/work5/templater/gen/func_0057DDD0.cpp	_Z8f_57DDD0P9S0_57DDD0	i32	ptr	-
+0057DDD8	8	unknown	src/work5/templater/gen/func_0057DDD8.cpp	_Z8f_57DDD8P9S0_57DDD8	i32	ptr	-
+0057E700	8	unknown	src/work5/templater/gen/func_0057E700.cpp	_Z8f_57E700v	i32	-	-
+0057EAB8	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00580160	16	unknown	src/work7/gpt21/func_00580160.cpp	_Z8f_580160PK9Object580P7VecCopy	void	ptr,ptr	-
+00580170	16	unknown	src/work7/gpt21/func_00580170.cpp	_Z8f_580170PK9Object580P7VecCopy	void	ptr,ptr	-
+00580180	16	unknown	src/work7/gpt21/func_00580180.cpp	_Z8f_580180PK9Object580P7VecCopy	void	ptr,ptr	-
+00580354	8	unknown	src/work5/templater/gen/func_00580354.cpp	_Z8f_580354P9S0_580354	i32	ptr	-
+00580734	8	unknown	src/work5/templater/gen/func_00580734.cpp	_Z8f_580734P9S0_580734	i32	ptr	-
+005809EC	8	unknown	src/work5/templater/gen/func_005809EC.cpp	_Z8f_5809ECP9S0_5809EC	i32	ptr	-
+005809F4	8	unknown	src/work5/templater/gen/func_005809F4.cpp	_Z8f_5809F4P9S0_5809F4	i32	ptr	-
+00580A10	8	unknown	src/work5/templater/gen/func_00580A10.cpp	_Z8f_580A10P9S0_580A10	i32	ptr	-
+00580E5C	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00580EAC	16	unknown	src/work7/gpt21/func_00580EAC.cpp	_Z8f_580EACPK5S580E	i32	ptr	-
+00580EBC	8	unknown	src/work5/templater/gen/func_00580EBC.cpp	_Z8f_580EBCP9S0_580EBC	i32	ptr	-
+00580F44	8	unknown	src/work5/templater/gen/func_00580F44.cpp	_Z8f_580F44P9S0_580F44	i32	ptr	-
+0058124C	20	unknown	src/work5/templater/gen/func_0058124C.cpp	_Z8f_58124CP8S_58124C	i1 zeroext	ptr	-
+00581680	20	game-ui	src/work5/templater/gen/func_00581680.cpp	_Z8f_581680P8S_581680	i1 zeroext	ptr	-
+00581694	20	game-ui	src/work5/templater/gen/func_00581694.cpp	_Z8f_581694P8S_581694	i1 zeroext	ptr	-
+00584808	28	unknown	src/work7/gpt21/func_00584808.cpp	_Z8f_584808PK1S	float	ptr	-
+00584D14	8	unknown	src/work8/nm1/r_00584D0C.cpp	_Z10f_00584D14P4T584	float	ptr	-
+00585C7C	20	enemies	src/work5/templater/gen/func_00585C7C.cpp	_Z8f_585C7CP8S_585C7C	i32	ptr	-
+00586F40	28	enemies	src/work7/gpt29/func_00586F40.cpp	_Z10f_00586F40P8Owner586	i32	ptr	-
+0058761C	8	enemies	src/work5/templater/gen/func_0058761C.cpp	_Z8f_58761Cv	i32	-	-
+0058A1F4	16	unknown	src/work7/gpt21/func_0058A1F4.cpp	_Z8f_58A1F4P1S	i32	ptr	-
+0058A3E0	36	unknown	src/work7/gpt21/func_0058A3E0.cpp	_Z1fP1S	i1 zeroext	ptr	-
+0058A43C	16	unknown	src/work7/gpt21/func_0058A43C.cpp	_Z8f_58A43CP1S	i32	ptr	-
+0058A45C	12	unknown	src/work5/templater/gen/func_0058A45C.cpp	_Z8f_58A45Cv	float	-	-
+0058A468	12	enemies	src/work5/templater/gen/func_0058A468.cpp	_Z8f_58A468P9S0_58A468	i16 signext	ptr	-
+0058A870	16	enemies	src/work7/gpt21/func_0058A870.cpp	_Z8f_58A870PK5S58A8i	i32	ptr,i32	-
+0058AB68	12	unknown	src/work5/templater/gen/func_0058AB68.cpp	_Z8f_58AB68v	float	-	-
+0058AF2C	28	enemies	src/work7/gpt29/func_0058AF2C.cpp	_Z10f_0058AF2CP9Owner58AF	float	ptr	-
+0058E2B8	24	unknown	src/work7/gpt21/func_0058E2B8.cpp	_Z8f_58E2B8PKi	i32	ptr	-
+0058F264	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0058F268	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0058F26C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0058F270	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0058F414	40	unknown	src/work7/gpt29/func_0058F414.cpp	_Z10f_0058F414P9Input58F4P10Output58F4	void	ptr,ptr	-
+0058F43C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0058FAEC	20	sound-lib	src/work5/templater/gen/func_0058FAEC.cpp	_Z8f_58FAECP8S_58FAEC	void	ptr	-
+0058FB00	20	unknown	src/work5/templater/gen/func_0058FB00.cpp	_Z8f_58FB00P8S_58FB00	void	ptr	-
+0058FB14	20	unknown	src/work5/templater/gen/func_0058FB14.cpp	_Z8f_58FB14P8S_58FB14	void	ptr	-
+0058FB28	16	sdk/system	src/work7/ds7/hid_st00.cpp	_Z1fPj	void	ptr	-
+0058FBB8	20	unknown	src/work8/opus_tiny/f58FBB8.cpp	_Z5copy6P2B6PKS_	void	ptr,ptr	-
+0058FBFC	44	unknown	src/work7/gpt21/func_0058FBFC.cpp	_Z8f_58FBFCj	i32	i32	-
+005902C0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00590564	12	unknown	src/work5/templater/gen/func_00590564.cpp	_Z8f_590564P9S0_590564	void	ptr	-
+005919B4	16	unknown	src/work8/opus_tiny/f5919B4.cpp	_Z23__mathlib_flt_underflowv	float	-	-
+00591B08	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006005B0	12	unknown	src/work7/gpt21/func_006005B0.cpp	_Z8f_6005B0j	i32	i32	-
+0060B5C4	16	unknown	src/work7/ds7/hid/sub_u8.cpp	_Z1fPcS_	i32	ptr,ptr	-
+0060B5D4	16	unknown	src/work7/ds7/hid/sub_u8.cpp	_Z1fPcS_	i32	ptr,ptr	-
+0060C034	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0060C1A0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0060CEC0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0060D02C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0060DD44	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0060E0A4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0060ED88	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0060EE9C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0060FBC4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0060FD30	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00610A58	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00610DBC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00611AE4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00611C50	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00612978	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00612AE4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0061380C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00613978	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006146B4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00614820	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00615548	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006156B4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006163DC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00616548	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00617274	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006173E4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0061810C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00618278	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00618FA0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0061910C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00619E34	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00619FA0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0061ACC8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0061AE34	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0061BB5C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0061BCC8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0061CAC0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0061CC2C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0061D954	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0061DAC0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0061E7E8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0061E954	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0061F67C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0061F7E8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00620510	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0062067C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006213A4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00621510	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00622238	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006223A4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00623088	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0062319C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00623EC4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00624030	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00624D0C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00625BB0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00625D20	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00626A5C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00626BC8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00627910	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00627A7C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006287B4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00628B14	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0062983C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006299A8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0062A6D4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0062AA34	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0062B7A0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0062BB00	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0062C828	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0062CB88	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0062D8B0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0062DA1C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0062E744	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0062E8B0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0062F5D8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0062F744	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0063046C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006307CC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006314F4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00631854	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0063257C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006326E8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00633410	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0063357C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006342EC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00634458	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00635194	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00635304	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00636040	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006361AC	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00636ED4	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00637040	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00637E50	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00637FC8	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00638CF0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00638E5C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00639B84	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00639CF0	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0063AA18	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0063AB84	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0063ADA0	64	unknown	src/work7/ds7/hid/auto_0063ada0_0.cpp	_Z1fPc	void	ptr	-
+0063ADE0	20	unknown	src/work7/ds7/hid/_bulk_00103d1c.cpp	_Z1fPj	void	ptr	-
+006528C8	8	player	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00652F20	8	player	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00652F8C	44	player	src/work7/gpt22/probe_00653554_state4.cpp	_Z6targetP1S	i1 zeroext	ptr	-
+006534E8	8	player	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00653554	44	player	src/work7/gpt22/probe_00653554_state4.cpp	_Z6targetP1S	i1 zeroext	ptr	-
+00653CC0	8	player	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
+00653D2C	44	player	src/work7/gpt22/probe_00653D2C_state_verified.cpp	_Z6targetP1S	i1 zeroext	ptr	-
+006546F4	56	unknown	src/work7/gpt22/func_006546F4.cpp	_Z6targetP11EnemyTail22	void	ptr	004FB024=func_004FB024
+00654D50	36	unknown	src/work7/gpt22/func_00654D50.cpp	_Z6targetP1S	void	ptr	-
+00654F80	16	enemies	src/work5/templater/gen/func_00654F80.cpp	_Z8f_654F80P8S_654F80	void	ptr	-
+006556A8	56	enemies	src/work7/gpt22/func_006546F4.cpp	_Z6targetP11EnemyTail22	void	ptr	004FB024=func_004FB024
+00655D04	36	enemies	src/work7/gpt22/func_00655D04.cpp	_Z6targetP1S	void	ptr	-
+00655F34	16	unknown	src/work5/templater/gen/func_00655F34.cpp	_Z8f_655F34P8S_655F34	void	ptr	-
+00672080	52	unknown	src/work7/gpt22/probe_00672080_stop0.cpp	_Z6targetP11EnemyTail22i	void	ptr,i32	-
+006723CC	56	unknown	src/work7/gpt22/func_006723CC.cpp	_Z6targetP1Si	void	ptr,i32	-
+0067277C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006727DC	68	unknown	src/work7/gpt22/func_006727DC.cpp	_Z6targetP1Si	void	ptr,i32	-
+00672820	24	unknown	src/work7/gpt22/func_00672820.cpp	_Z10f_00672820P1S	void	ptr	-
+00672838	24	unknown	src/work5/templater/gen/func_00672838.cpp	_Z8f_672838P8S_672838	void	ptr	-
+006730C4	16	enemies	src/work5/templater/gen/func_006730C4.cpp	_Z8f_6730C4P8S_6730C4	void	ptr	-
+00673C08	52	enemies	src/work7/gpt22/probe_00673C08_stop_verified.cpp	_Z6targetP11EnemyTail22i	void	ptr,i32	-
+00673F54	56	enemies	src/work7/gpt22/func_00673F54.cpp	_Z6targetP1Si	void	ptr,i32	-
+00674304	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00674364	68	enemies	src/work7/gpt22/func_00674364.cpp	_Z6targetP1Si	void	ptr,i32	-
+006743A8	24	enemies	src/work7/gpt22/func_006743A8.cpp	_Z10f_006743A8P1S	void	ptr	-
+006743C0	24	enemies	src/work5/templater/gen/func_006743C0.cpp	_Z8f_6743C0P8S_6743C0	void	ptr	-
+00674C4C	16	enemies	src/work5/templater/gen/func_00674C4C.cpp	_Z8f_674C4CP8S_674C4C	void	ptr	-
+00675DFC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00675E28	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00675EC4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00675F28	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00676008	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0067600C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0067626C	16	unknown	src/work8/lead/matched_1020/0067626C.c	func_0067626C	void	ptr,ptr	-
+0067627C	16	unknown	src/work8/lead/matched_1020/0067627C.c	func_0067627C	void	ptr,ptr	-
+00676298	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+006766E8	12	unknown	src/work5/templater/gen/func_006766E8.cpp	_Z8f_6766E8P9S0_6766E8	void	ptr	-
+00676724	12	unknown	src/work5/templater/gen/func_00676724.cpp	_Z8f_676724P9S0_676724	void	ptr	-
+0067680C	24	unknown	src/work7/gpt22/func_0067680C.cpp	_Z10f_0067680CP11TaggedValueRKjh	void	ptr,ptr,i8 zeroext	-
+00676824	24	unknown	src/work7/gpt22/func_00676824.cpp	_Z10f_00676824P11TaggedValueRKjj	void	ptr,ptr,i32	-
+0067683C	24	unknown	src/work7/gpt22/func_0067683C.cpp	_Z10f_0067683CP11TaggedValueRKjt	void	ptr,ptr,i16 zeroext	-
+006769C4	20	unknown	src/work7/gpt22/func_006769C4.cpp	_Z10f_006769C4P1SRKj	void	ptr,ptr	-
+006769D8	24	unknown	src/work7/gpt22/func_006769D8.cpp	_Z10f_006769D8P11TaggedValueRKjh	void	ptr,ptr,i8 zeroext	-
+006769F0	24	unknown	src/work7/gpt22/func_006769F0.cpp	_Z10f_006769F0P11TaggedValueRKjj	void	ptr,ptr,i32	-
+00676A08	24	unknown	src/work7/gpt22/func_00676A08.cpp	_Z10f_00676A08P11TaggedValueRKjt	void	ptr,ptr,i16 zeroext	-
+00676AF0	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+00676AF4	4	unknown	src/work8/opus_tiny/fempty.cpp	_Z8empty_fnv	void	-	-
+00676AF8	4	unknown	src/work8/opus_tiny/fempty.cpp	_Z8empty_fnv	void	-	-
+00678708	16	unknown	src/work7/ds7/hid/_bulk_0016a4f8.cpp	_Z1fPj	void	ptr	-
+00680700	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00680704	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0068095C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00680970	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006826A8	36	unknown	src/work8/lead/matched_1020/006826A8.cpp	func_006826A8	i32	ptr,ptr	-
+006826CC	76	unknown	src/work8/lead/matched_1020/006826CC.cpp	func_006826CC	i32	ptr,ptr	-
+00682718	28	unknown	src/work8/lead/matched_1020/00682718.c	func_00682718	i32	ptr,ptr	-
+00687504	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00687588	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006881DC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+006881E0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00688D9C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00688DA0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00688DA4	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00688DC0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0068906C	92	engine	src/work7/gpt30/func_0068906C.cpp	_Z10f_0068906CP4Vec3PKS_	float	ptr,ptr	-
+00689C48	28	unknown	src/work8/opus_tiny/f689C48.cpp	_Z13func_00689C48PKjS0_	i32	ptr,ptr	-
+00689DF8	16	unknown	src/work7/ds7/hid/_bulk_0016a4f8.cpp	_Z1fPj	void	ptr	-
+00689E08	16	unknown	src/work7/ds7/hid/_bulk_0016a4f8.cpp	_Z1fPj	void	ptr	-
+00689F5C	112	unknown	src/work8/lead/matched_1020/00689F5C_replace_spell_1128.cpp	_Z13func_00689F5CP5CurvePff	float	ptr,ptr,float	-
+0068A080	284	unknown	src/work8/lead/matched_1020/0068A080.cpp	_Z13func_0068A080P13CurveHeader22PKff	float	ptr,ptr,float	-
+0068A244	292	unknown	src/work8/lead/matched_1020/0068A244.cpp	_Z13func_0068A244P13CurveHeader22PKff	float	ptr,ptr,float	-
+0068A368	12	unknown	src/work5/templater/gen/func_0068A368.cpp	_Z8f_68A368v	float	-	-
+0068A3CC	28	unknown	src/work8/opus_tiny/f68A3CC.cpp	_Z13func_0068A3CCPK4E68AS1_	i32	ptr,ptr	-
+0068A3E8	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+0068A3EC	108	unknown	src/work7/gpt22/probe_0068A3EC_local_result.cpp	_Z6targetP4Vec3f	i1 zeroext	ptr,float	-
+0068A458	92	unknown	src/work7/gpt30/func_0068A458.cpp	_Z10f_0068A458P4Vec3PKS_	float	ptr,ptr	-
+0068A560	64	unknown	src/work7/gpt22/func_0068A560.cpp	_Z6targetP4Vec3PKS_S2_f	void	ptr,ptr,ptr,float	-
+0068A5A0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0068B134	84	graphics-code	src/work7/gpt30/func_0068B134.cpp	_Z10f_0068B134P8Mtx34_30PK4Vec3S3_	void	ptr,ptr,ptr	-
+0068B188	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0068B18C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+0068B200	148	unknown	src/work7/gpt22/probe_0068B200_bounds1.cpp	_Z6targetP8Bounds22PK4Vec3	void	ptr,ptr	-
+0068C550	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-
+0068C7E0	68	unknown	src/work7/gpt22/probe_0068C7E0_mutate2.cpp	_Z6targetfffffff	float	float,float,float,float,float,float,float	-
+00691560	8	unknown	src/work5/templater/gen/func_00691560.cpp	_Z8f_691560P9S0_691560	i32	ptr	-
+006916EC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00691B6C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
+00691B70	8	unknown	src/work5/templater/gen/func_00691B70.cpp	_Z8f_691B70P9S0_691B70	i32	ptr	-
+00691B78	8	unknown	src/work5/templater/gen/func_00691B78.cpp	_Z8f_691B78P9S0_691B78	i32	ptr	-
+00691B80	8	unknown	src/work5/templater/gen/func_00691B80.cpp	_Z8f_691B80P9S0_691B80	i32	ptr	-
+00691B88	8	unknown	src/work5/templater/gen/func_00691B88.cpp	_Z8f_691B88P9S0_691B88	i32	ptr	-
+00691B90	8	unknown	src/work5/templater/gen/func_00691B90.cpp	_Z8f_691B90P9S0_691B90	i32	ptr	-
+00691B98	8	unknown	src/work5/templater/gen/func_00691B98.cpp	_Z8f_691B98P9S0_691B98	i32	ptr	-
+00691BA0	8	unknown	src/work5/templater/gen/func_00691BA0.cpp	_Z8f_691BA0P9S0_691BA0	i32	ptr	-
+00691BA8	8	unknown	src/work5/templater/gen/func_00691BA8.cpp	_Z8f_691BA8P9S0_691BA8	i32	ptr	-
+00691BB0	8	unknown	src/work5/templater/gen/func_00691BB0.cpp	_Z8f_691BB0P9S0_691BB0	i32	ptr	-
+00691BB8	8	unknown	src/work5/templater/gen/func_00691BB8.cpp	_Z8f_691BB8P9S0_691BB8	i32	ptr	-
+00691BC0	8	unknown	src/work5/templater/gen/func_00691BC0.cpp	_Z8f_691BC0P9S0_691BC0	i32	ptr	-
+00691BC8	8	unknown	src/work5/templater/gen/func_00691BC8.cpp	_Z8f_691BC8P9S0_691BC8	i32	ptr	-
+00692110	4	unknown	src/work8/opus_tiny/f692110.cpp	_Z13func_00692110i	i64	i32	-

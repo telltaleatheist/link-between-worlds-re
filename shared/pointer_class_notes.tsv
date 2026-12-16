@@ -1,0 +1,32 @@
+# free-class functions that depend on the pointer size after all (tools/upstream_batch.py; docs/upstream-linked.md): read into the inventory's pointer_class column by tools/inventory.py
+address	note
+00102E08	free*: an integer passed as a pointer
+00112F68	free*: wraps
+00112F74	free*: wraps
+00122FC8	free*: an integer passed as a pointer
+001A3260	free*: an integer passed as a pointer
+001B0ED4	free*: an integer passed as a pointer
+001E06AC	free*: wraps
+00255494	free*: wraps
+00276950	free*: wraps
+002B55C8	free*: an integer passed as a pointer
+00354558	free*: an integer passed as a pointer
+003DC364	free*: wraps
+003DC384	free*: wraps
+003DCB24	free*: wraps
+00405120	free*: wraps
+004054CC	free*: wraps
+00407EF8	free*: wraps
+0040E1B0	free*: wraps
+00414F18	free*: wraps
+00417194	free*: wraps
+004195A8	free*: wraps
+0041BAC8	free*: wraps
+0048C0EC	free*: an integer passed as a pointer
+00537B18	free*: wraps
+005575E4	free*: an integer passed as a pointer
+00563BFC	free*: an integer passed as a pointer
+0056A1A4	free*: an integer passed as a pointer
+0056D50C	free*: wraps
+0056D544	free*: wraps
+0058FB88	free*: wraps
