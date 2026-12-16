@@ -46,6 +46,15 @@ add_executable(text_tests EXCLUDE_FROM_ALL tests/text/text_tests.cpp)
 target_include_directories(text_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(text_tests PRIVATE albw_text)
 
+# The game's files from the player's dump (a RomFS reader, nothing extracted) and the per-user folders
+# (src/platform/fs; docs/romfs.md, docs/folders.md). Not called by the game yet.
+add_library(albw_fs STATIC src/platform/fs/romfs.cpp src/platform/fs/folders.cpp)
+target_include_directories(albw_fs PUBLIC src/platform/fs)
+target_link_libraries(albw_fs PUBLIC SDL3::SDL3)
+add_executable(fs_tests EXCLUDE_FROM_ALL tests/fs/fs_tests.cpp)
+target_include_directories(fs_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(fs_tests PRIVATE albw_fs)
+
 add_executable(albw_native src/app/main.cpp)
 target_link_libraries(albw_native PRIVATE SDL3::SDL3)
 
