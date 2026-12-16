@@ -17813,7 +17813,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004F031C	272	honest	src/work8/lead/matched_1020/004F031C_replace_pragma1126.c	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30			
 004F042C	52	honest	src/work7/gpt28/func_004F042C.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30			
 004F0460	100	honest	src/work8/H2/func_004F0460.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30			
-004F04C4	216	honest	src/work8/lead/matched_1020/004F04C4_replace_pragma1126.c	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30			
+004F04C4	216	honest	src/work8/lead/matched_1020/004F04C4_replace_pragma1126.c	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/game/streetpass/bounty_rule.cpp shadow_item_value	shadow_item_value_vs_original	
 004F059C	128	honest	src/work8/lead/matched_1020/004F059C.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30			
 004F061C	92	honest	src/work7/ds6/func_004F061C.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30			
 004F0678	244	honest	src/work8/lead/matched_1020/004F0678_replace_flags_1128.c	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30			
@@ -20044,7 +20044,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005581D4	276	unmatched		unknown	no evidence			
 005582E8	136	honest	src/work8/lead/matched_1020/005582E8.cpp	unknown	no evidence			
 00558370	136	unmatched		unknown	no evidence			
-005583F8	288	honest	src/work8/opus3/005583F8.c	unknown	no evidence			
+005583F8	288	honest	src/work8/opus3/005583F8.c	unknown	no evidence	src/game/streetpass/bounty_rule.cpp shadow_bounty	shadow_bounty_vs_original	
 00558518	24	honest	src/work7/gpt21/func_00558518.cpp	unknown	no evidence			
 00558530	148	unmatched		unknown	no evidence			
 005585C4	60	honest	src/work8/lead/matched_1020/005585C4_replace_pragma1126.c	unknown	no evidence			

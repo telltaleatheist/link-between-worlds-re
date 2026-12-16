@@ -241,3 +241,44 @@ letters, digits, space, `-`, `_`, `.`, `!`) is a deliberately narrow stand-in; w
 - The Meadow's real limits (ring capacity and the queue), who reads the ring, and when the Meadow starts (the Gramps setup flag).
 - What a loss does, what is restored after a battle, and the 50 challenges' conditions.
 - The service's command names, and whether anything else (a Mii, the console's profile) is read through other services.
+
+## 6. Shadow Links that arrive as you play (ALBW-78)
+
+`src/platform/system/shadow_links` makes the challengers; `src/game/streetpass/bounty_rule` is the game's own rule that scores them. The choices (decided 2026-12-16): the 15-minute pace, the progress
+window, and invented handles.
+
+**The game's rule, ported.** `0x005583F8` (the bounty of a 0x40-byte record) and `0x004F04C4` (the value of one battle item) run as the original in
+Unicorn and as ours on the same records, exactly equal (`shadow_bounty_vs_original`: 1,543 checks; `shadow_item_value_vs_original`: 182, ids 0 to 33 and
+beyond at every level). The jump table at `0x004F04D0` is data, so its 29 words are waived from the instruction coverage.
+
+**Arrival.** One challenger for each 15 minutes of game time (`minutes_per_arrival`, the game clock's logic steps, never wall time), while fewer than
+`max_signs` (at most the Meadow's 20) are waiting. Time that passes while the Meadow is full is not banked. A paused or closed game counts nothing. The
+count of arrivals and the part-way time are kept in `ShadowLinks.bin` in the saves folder, with the low 32 bits of the save's seed (a file from another save
+starts over), through the save store, so a damaged file brings back the last good copy. The arrival is counted before it is queued: a crash between the two
+loses one arrival and never repeats one.
+
+**Matching.** `Progress` (max hearts, the level of each of the 12 items a Shadow Link may carry, sword and armor level, challenges done) is read from the save
+(ALBW-80). A challenger's hearts are within 2 of the player's (3 to 20); each upgrade is the player's level or one above; its items are ones the player owns
+or the first not owned yet, at the owned level or one above; its challenge count is at most 3 above the player's. Draws are seeded by the save and the
+arrival's number (splitmix64): the same save and play time always give the same challengers.
+
+**Scoring, and what is our reading.** How a received 60-byte body becomes the 0x40-byte record is not located (section 4), so `record_of` is **our reading**:
+hearts times 4 at byte 8, the two 0-2 parts at bytes 10 and 11, the items at bytes 0xC to 0xF (the level from the mode field, 2 only when it is 2). The
+other bytes the rule reads (1 to 4, 9) are left 0. The bounty is therefore a measure for matching and tests; what a battle pays in the game itself comes
+from the game's own conversion, not checked. The body is built so the game's validator `0x00560A68` accepts it: items below 12 get their level in the mode
+field; items 15, 16 and 17 use mode 1, which the validator does not check against 12.
+
+**Names.** `shared/strings.csv` holds 100 invented handles (`shadow.name_001` to `_100`, at most 10 letters, none a real person's), loaded until a key is
+missing, so a translation or a longer list needs no code. The n-th arrival takes the n-th name of a seeded shuffle of the whole list, one shuffle for each
+round of the list's length: no name repeats within a round, and a different save shuffles differently.
+
+**Switch.** `[shadow_links]` in the settings file: `enabled` (default true), `minutes_per_arrival` (1 to 1440, default 15), `max_signs` (1 to 20, default 20).
+Off stops new arrivals; the ones already waiting stay.
+
+**Tests** (`tests/system/shadow_links_tests.cpp`, ledger `shadow_*`): arrival timing (exact over 5 hours in uneven frames), the limit, the bounty by hand
+(450 for a worked record, the 50 and 999 clamps, the Gramps 5), matching at three progress levels (early at most 220, late at least 510, the means rise),
+every one of 900 generated bodies through the port of the original validator, names without repeats over two rounds, the seed, the switch, and the saved
+state. Every test was shown to fail on a deliberate break.
+
+**Not checked:** the name filter `0x00539210` on our names (not self-contained; ours are plain letters, checked against our own narrow `name_ok`); what the
+Meadow shows for a body; whether the game keeps more than 20 queued.

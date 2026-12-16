@@ -10,6 +10,7 @@
 
 #include "../../src/platform/audio/audio_config.h"
 #include "../../src/platform/system/play_coins.h"
+#include "../../src/platform/system/shadow_links.h"
 #include "../../src/platform/clock/game_clock.h"
 #include "../../src/platform/input/input_config.h"
 #include "../../src/platform/settings/settings.h"
@@ -52,8 +53,8 @@ static bool has(const std::vector<std::string>& v, const char* needle) {
 static void test_default_file_has_every_module() {
     std::vector<Section> secs = builtin_sections();
     std::string text = default_settings_text(secs);
-    CHECK(secs.size() == 5, "five modules contribute today");
-    for (const char* t : {"[keyboard]", "[gamepad]", "[clock]", "[audio]", "[mods]", "[play_coins]"})
+    CHECK(secs.size() == 6, "six modules contribute today");
+    for (const char* t : {"[keyboard]", "[gamepad]", "[clock]", "[audio]", "[mods]", "[play_coins]", "[shadow_links]"})
         CHECK(text.find(t) != std::string::npos, "the default file holds every module's table");
     CHECK(text.find("# Settings for the game.") == 0, "the file opens with its header comment");
     albw_input::InputConfig in;
@@ -67,6 +68,11 @@ static void test_default_file_has_every_module() {
         std::vector<std::string> pp;
         albw_system::PlayCoinsConfig pc = albw_system::parse_play_coins_config(text, &pp);
         CHECK(pc.start == 10 && pc.minutes_per_coin == 3 && pc.cap == 300 && pp.empty(), "play coins reads its defaults from it");
+    }
+    {
+        std::vector<std::string> sp;
+        albw_system::ShadowLinksConfig sc = albw_system::parse_shadow_links_config(text, &sp);
+        CHECK(sc.enabled && sc.minutes_per_arrival == 15 && sc.max_signs == 20 && sp.empty(), "shadow links read their defaults from it: on, 15 minutes, 20 signs");
     }
     albw_audio::AudioConfig aud;
     all_problems(text, nullptr, nullptr, &aud);

@@ -41,9 +41,9 @@ target_link_libraries(clock_tests PRIVATE albw_clock)
 # The one settings file (src/platform/settings) and the string table (src/platform/text); docs/config.md. Not called by
 # the game yet.
 # Play Coins and the StreetPass mailbox (src/platform/system; docs/play-coins.md, docs/streetpass.md). Not called by the game yet.
-add_library(albw_system STATIC src/platform/system/play_coins.cpp src/platform/system/streetpass_box.cpp)
+add_library(albw_system STATIC src/platform/system/play_coins.cpp src/platform/system/streetpass_box.cpp src/platform/system/shadow_links.cpp src/game/streetpass/bounty_rule.cpp)
 target_include_directories(albw_system PUBLIC src/platform/system)
-target_link_libraries(albw_system PUBLIC albw_input albw_fs)
+target_link_libraries(albw_system PUBLIC albw_input albw_fs albw_text)
 # Runtime layouts and menu focus navigation (src/platform/assets/layout, src/platform/ui; docs/touch-screen.md). Not called by the game yet.
 add_library(albw_layout STATIC src/platform/assets/layout.cpp src/platform/assets/layout_anim.cpp)
 target_include_directories(albw_layout PUBLIC src/platform/assets)

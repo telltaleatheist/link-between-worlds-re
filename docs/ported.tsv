@@ -137,3 +137,5 @@ address	status	ported_where	reaching_tests	story	note
 0057EAFC	full	src/game/engine/projection_math.cpp projection_ortho_matrix	projection_math	ALBW-77	bit for bit against the original in Unicorn
 0057EFC0	full	src/game/engine/projection_math.cpp projection_frustum_matrix	projection_math	ALBW-77	bit for bit against the original in Unicorn
 0057F6C0	full	src/game/engine/projection_math.cpp projection_perspective_matrix	projection_math	ALBW-77	bit for bit against the original in Unicorn
+005583F8	full	src/game/streetpass/bounty_rule.cpp shadow_bounty	shadow_bounty_vs_original	ALBW-78	the Shadow Link bounty rule, exact against the original in Unicorn
+004F04C4	full	src/game/streetpass/bounty_rule.cpp shadow_item_value	shadow_item_value_vs_original	ALBW-78	the item value, exact against the original in Unicorn
