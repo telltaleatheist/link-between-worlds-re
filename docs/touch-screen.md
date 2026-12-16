@@ -110,3 +110,39 @@ black cover, and the bell moved beside the screen.
 - `Gm_Heart` (version 0x02020000) is probably never loaded: nothing names it and the loader's header check would refuse it.
   Not checked in play.
 - What a gear slot or an item slot does when touched: code, not layout.
+
+## How a rectangle is worked out (the runtime reader)
+
+`src/platform/assets/layout` reads a layout at run time from the player's own files and gives every pane's rectangle in the
+layout's own pixels (x right, y down, the top-left corner is 0,0; a bottom page is 320x240). The rules were read off the dump's files
+and checked on the Items page, where the 20 slots come out as a 5x4 grid of 44x42 boxes inside the window pane and the screen; the
+code is in `src/platform/assets/layout.h`.
+
+- **Origin byte.** Bits 0-1 are the pane's own horizontal anchor (0 center, 1 left, 2 right), bits 2-3 its vertical anchor (0
+  center, 1 top, 2 bottom). The values in the dump are 0, 1, 2, 4, 5, 6, 8, 9 and 10, so the parent-anchor bits (4-7) are never set; the
+  reader counts them and does not apply them. (`tools/layout.py` keeps the raw byte and its docstring's "origin % 3, origin / 3" is not
+  the rule: 4 is "center, top", which puts `P_BaseT_00` at the top of its page.)
+- **Position.** A pane's translate is where its anchor point sits, measured from its parent's anchor point (not the parent's
+  center), y up. The layout's root pane is at the middle of the screen. A child's translate and size are multiplied by the product of
+  its ancestors' scales.
+- **Parts.** A part pane (`prt1`) is expanded as a pane whose children are the referenced layout's panes below its `RootPane`, from the
+  part pane's anchor point, scaled by the part's scale and its magnify (1,1 in all 270 parts of the dump). The referenced layout's own
+  size (400x240 for the button layouts) is not used.
+- **Overrides.** A part lists named panes inside it, each with a flags byte and a 52-byte block of 13 floats (offset from the `prt1`
+  block's start). Bit 3 of the second flag byte (0x08) replaces the pane's translate (floats 2 to 4), 0x10 its size (10 and 11), 0x20
+  its scale (8 and 9). The dump's flag values are 0x01 (no block), 0x08, 0x10, 0x20, 0x80 and 0x88; 0x01 and 0x80 are not applied.
+  The reader applies 52 overrides across the 44 bottom pages; which panes they name is not listed here. The pane blocks stored
+  after the properties (new materials, text) change what is drawn, not where, and are not read.
+- **Not applied:** rotation (no bounding box in the dump has one, and the reader says if one does); a layout's own `lyt1` origin byte.
+- **What it cannot know:** a layout's base state. `Gm_FieldMap`'s zoom and Maiamai buttons sit left of the screen's edge in the
+  file (their animations slide them in); the reader gives the file's positions and does not play animations.
+
+## How the d-pad moves between targets
+
+`src/platform/ui/focus_nav` gives each touch target its up, down, left and right neighbor. The rule is directional focus search by
+weighted distance, the scheme of Android's `FocusFinder` (a candidate must lie in the direction; the smallest weighted distance wins)
+and the CSS Spatial Navigation draft's nearest-candidate rule, done on the targets' centers: the candidate's center must be ahead (its
+distance along the direction above 0) and inside a cone (60 degrees either side by default); its score is the center distance plus
+twice its distance across the direction; ties go to the smaller cross distance, then the lower index; a hidden or disabled target is
+neither a start nor a candidate; wrapping is optional per page and goes to the best aligned target at the far side. Centers are used
+instead of edges because the pages mix 44-pixel slots with 320-pixel bars: a bar's center sits above or below every slot beside it.
