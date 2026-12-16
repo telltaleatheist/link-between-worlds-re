@@ -302,10 +302,11 @@ bool Sequencer::parse_one(int ti) {
         return false;
     case 0xB: case 0xC: case 0xD: {
         if (!has_type) type = 1;
-        const uint32_t v = (uint32_t)read_arg(ti, type) & 0xFF;
+        const int32_t raw = read_arg(ti, type);
+        const uint32_t v = (uint32_t)raw & 0xFF;
         if (extra_type) extra = (uint32_t)read_arg(ti, extra_type);
         if (!cond) return false;
-        execute(ti, cmd, (cmd == 0xC3 || cmd == 0xC4) ? (uint32_t)(int32_t)(int8_t)v : v, extra);
+        execute(ti, cmd, (cmd == 0xC3 || cmd == 0xC4) ? (uint32_t)(int32_t)(int8_t)v : (cmd == 0xB5 || cmd == 0xD8) ? (uint32_t)raw : v, extra);
         return false;
     }
     case 0xE: {
@@ -425,6 +426,8 @@ void Sequencer::execute(int ti, uint32_t cmd, uint32_t arg, uint32_t extra) {
         if (t.mono) for (Voice& v : voices_) if (v.track == ti && v.env.state() != SeqEnvelope::Release) v.env.release();
         break;
     case 0xB3: t.velocity_range = iarg; break;
+    case 0xB4: t.biquad_type = (int8_t)iarg; break;                                    // game 0x56D90C
+    case 0xB5: t.lowpass = (float)(int32_t)iarg * game_float(0x3C010204u); break;      // 0x56D91C: the biquad's value, over 127
     case 0xB6: t.bank_sel = iarg; break;
     case 0xBF: break;
     case 0xBD: t.lfo[0].phase = (uint8_t)iarg; break;
@@ -454,6 +457,11 @@ void Sequencer::execute(int ti, uint32_t cmd, uint32_t arg, uint32_t extra) {
         t.stack[t.depth++] = Frame{t.cursor, 1, (uint8_t)iarg};
         break;
     case 0xD5: t.vol2.set(iarg, dur); break;
+    case 0xD7: t.span.set((int8_t)iarg, dur); break;                                   // 0x56DBFC: a sweep of the surround pan
+    case 0xD8: t.f104 = (float)(int32_t)(iarg - 0x40) * game_float(0x3C800000u); break;   // 0x56DE44: the one-pole filter's value
+    case 0xD9: t.send_a = iarg & 0xFF; break;                                          // 0x56DE68
+    case 0xDA: t.send_b = iarg & 0xFF; break;                                          // 0x56DE78
+    case 0xDB: t.send_main = iarg & 0xFF; break;                                       // 0x56DE88
     case 0xDC: t.pan_init = iarg - 0x40; break;
     case 0xDF: t.pedal = iarg >= 0x40; break;
     case 0xE1: tempo_ = (uint32_t)clampv(iarg, 0, 0x3FF); break;
@@ -565,7 +573,7 @@ void Sequencer::channel_tick(int ti) {
 void Sequencer::track_tick(int ti) {
     Track& t = tracks_[ti];
     if (!t.active) return;
-    t.vol.tick(); t.vol2.tick(); t.pan.tick(); t.bend.tick();
+    t.vol.tick(); t.vol2.tick(); t.pan.tick(); t.bend.tick(); t.span.tick();
     if (t.wait_note) {
         if (!track_has_voices(ti)) t.wait_note = false;
         else return;
@@ -604,6 +612,13 @@ void Sequencer::push_track(int ti) {
     in.pan_sweep = (int8_t)t.pan.value();
     in.bend_sweep = (int8_t)t.bend.value();
     in.bend_range = (uint8_t)t.bend_range;
+    in.span_sweep = (int8_t)t.span.value();
+    in.send_main_byte = (uint8_t)t.send_main;
+    in.send_byte[0] = (uint8_t)t.send_a;
+    in.send_byte[1] = (uint8_t)t.send_b;
+    in.f104 = t.f104;
+    in.lowpass = t.lowpass;
+    in.biquad_type = (int8_t)t.biquad_type;
     PlayerIn pl;
     pl.volume_sweep = (uint8_t)clampv(player_vol_.value(), 0, 255);
     ChannelPush out;
@@ -617,7 +632,7 @@ void Sequencer::push_track(int ti) {
 
 // One voice's frame (game 0x41CE60): the channel's volume, pitch and pan from the note, the track's push, the envelope and the
 // oscillators, then the mix matrix down to the left and right gains. False once the voice's release is over.
-bool Sequencer::voice_frame(Voice& v, float* pitch_out, float* gl, float* gr) {
+bool Sequencer::voice_frame(Voice& v, float* pitch_out, SeqVoiceMix* mix) {
     const float k255 = game_float(0x3B808081u);
     SeqRandom& rng = globals_->rng;
     float vol = ((float)255 * k255) * (v.base_volume * v.push.volume);   // the fade sweep stays at 255
@@ -645,8 +660,13 @@ bool Sequencer::voice_frame(Voice& v, float* pitch_out, float* gl, float* gr) {
     m.send_b = v.push.send[1] < 0.0f ? 0.0f : v.push.send[1];
     float out[12];
     game_mix_matrix(snd, m, c_.output, 0, out);
-    *gl = vol * out[0];
-    *gr = vol * out[1];
+    for (int i = 0; i < 12; i++) mix->gain[i] = vol * out[i];
+    // the voice's filters (0x41D190..0x41D1B4: the track's +0x148 plus one to the one-pole filter, the lowpass clamped to 0..1 and the
+    // biquad type to the biquad), applied as 0x414730 does
+    float lp = v.push.lowpass;
+    if (lp > 1.0f) lp = 1.0f;
+    else if (lp < 0.0f) lp = 0.0f;
+    game_voice_filter(snd.filter, v.push.f148 + 1.0f, lp, (uint8_t)v.push.biquad_type, &mix->filter);
     return true;
 }
 
@@ -654,14 +674,15 @@ void Sequencer::update_voices() {
     for (int ti = 0; ti < kSeqTracks; ti++) if (tracks_[ti].active) push_track(ti);
     for (size_t i = 0; i < voices_.size();) {
         Voice& v = voices_[i];
-        float pitch = 1.0f, gl = 0.0f, gr = 0.0f;
-        const bool live = voice_frame(v, &pitch, &gl, &gr);
+        float pitch = 1.0f;
+        SeqVoiceMix mix;
+        const bool live = voice_frame(v, &pitch, &mix);
         if (!live || !c_.sink->voice_alive(v.handle)) {
             c_.sink->voice_stop(v.handle);
             voices_.erase(voices_.begin() + (long)i);
             continue;
         }
-        c_.sink->voice_update(v.handle, pitch, gl, gr);
+        c_.sink->voice_update_mix(v.handle, pitch, mix);
         i++;
     }
 }

@@ -21,9 +21,19 @@ enum class OutputMode : uint8_t { Mono = 0, Stereo = 1, Surround = 2 };
 constexpr int kAmplitudeEntries = 965;   // tenths of a decibel from -90.4 to 6.0, and one past
 constexpr int kPanEntries = 257;
 
+// The tables behind a voice's two filters (game 0x413810, 0x3E2230, and the five biquad presets): all read from the player's code.bin.
+struct FilterTables {
+    bool valid = false;                     // false for `defaults()`: the filters are then not applied
+    uint16_t cutoff_hz[23];                 // 0x6BB410: the one-pole filter's cut-off by step of the voice's value
+    float cos_table[256][4];                // 0x6A6D54: {sin, cos, d sin, d cos} for each 256th of a turn
+    int16_t biquad[5][122][5];              // presets 1..5: 0x6BF08C (112 rows), 0x6BF4EC (97), 0x6BF8B6 (122), 0x6BFD7A (93), 0x6C011C (93); {b0, b1, b2, a1, a2}
+};
+constexpr int kBiquadRows[5] = {112, 97, 122, 93, 93};
+
 struct SoundTables {
     float amplitude[kAmplitudeEntries];     // game 0x6BB870
     float pan[2][3][kPanEntries];           // [set][curve]: 0x6BC784, 0x6BCF8C, 0x6BD794 and the surround set 0x6BCB88, 0x6BD390, 0x6BDB98
+    FilterTables filter;
     static SoundTables defaults();
     static bool from_game_code(const uint8_t* code, size_t size, SoundTables* out);
 };
@@ -191,5 +201,24 @@ struct SoundVoiceOut {   // the voice's fields after the game's setters (0x24, 0
     bool pan_set;   // false for a track of more than two channels: the game sets no pan
 };
 void game_sound_voice(const SoundTrackIn& t, const SoundPlayerIn& p, int channel, SoundVoiceOut* out);
+
+// ---- a voice's filters (game 0x414730 applies them; 0x413810, 0x3DE458 and the preset functions form them) -----------------------------
+// The one-pole filter's cut-off in Hz for a voice's value (+0x38; 1.0 and above is open, 0 to about 0.1356 is 80 Hz): 0x413810.
+uint32_t game_lowpass_hz(const FilterTables& f, float x);
+// The cosine the SDK uses (0x3E2230): the angle in 256ths of a turn, the table's value and slope.
+float game_cos_turn(const FilterTables& f, float x);
+// The one-pole coefficients for a cut-off (0x3DE458): y = b0 x + a1 y1 in Q15, the 16-bit values the DSP is given.
+void game_mono_filter(const FilterTables& f, uint32_t hz, int16_t* b0, int16_t* a1);
+// A biquad preset's coefficients (types 1..5: lowpass, highpass and three band-passes; the functions at 0x56A9DC, 0x56A988, 0x56BB80,
+// 0x56C524 and 0x56C588): false for a type the game has no filter for.
+bool game_biquad(const FilterTables& f, int type, float x, int16_t out[5]);
+struct VoiceFilter {
+    bool mono = false;           // the one-pole filter is on
+    int16_t mono_b0 = 0, mono_a1 = 0;
+    bool biquad = false;
+    int16_t bq[5] = {0, 0, 0, 0, 0};
+};
+// What 0x414730 gives the DSP for a voice's value (+0x38), lowpass value (+0x3C) and biquad type (+0x22).
+void game_voice_filter(const FilterTables& f, float value, float lowpass, uint8_t type, VoiceFilter* out);
 
 }  // namespace albw_audio

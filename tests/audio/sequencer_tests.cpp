@@ -166,7 +166,7 @@ static Bytes make_seq(const Bytes& code, const std::vector<std::pair<std::string
 
 // ---- a recording sink -------------------------------------------------------------------------------------------------------
 struct Sink : SeqSink {
-    struct V { uint32_t archive, wave; int priority; bool alive = true, stopped = false; int updates = 0; float vol = 0, pitch = 0, pan = 0, gl = 0, gr = 0; int started_frame = 0; };
+    struct V { uint32_t archive, wave; int priority; bool alive = true, stopped = false; int updates = 0; float vol = 0, pitch = 0, pan = 0, gl = 0, gr = 0; int started_frame = 0; SeqVoiceMix mix = {}; };
     std::map<uint32_t, V> v;
     std::vector<uint32_t> order;
     uint32_t next = 1;
@@ -180,6 +180,7 @@ struct Sink : SeqSink {
         return next++;
     }
     void voice_update(uint32_t h, float pitch, float gl, float gr) override { V& x = v[h]; x.updates++; x.vol = gl > gr ? gl : gr; x.pitch = pitch; x.pan = gr - gl; x.gl = gl; x.gr = gr; }
+    void voice_update_mix(uint32_t h, float pitch, const SeqVoiceMix& m) override { voice_update(h, pitch, m.gain[0], m.gain[1]); v[h].mix = m; }
     void voice_stop(uint32_t h) override { v[h].stopped = true; }
     bool voice_alive(uint32_t h) override { return v[h].alive; }
     size_t started() const { return order.size(); }
@@ -1050,6 +1051,82 @@ static void test_hostile_sequences() {
 }
 
 // ============================================================ the sequence sound entry in the archive (docs/sequencer.md)
+// The effect sends and the filters (game 0x417200, 0x41D190, 0x414730): the commands set the track's bytes, the voice gets the 12 gains and
+// the filters. The filter tables here are made up (the game's are read from the player's code.bin and never committed).
+static void test_sends_and_filters() {
+    FilterTables& ft = g_tables.snd.filter;
+    ft.valid = true;
+    for (int i = 0; i < 23; i++) ft.cutoff_hz[i] = (uint16_t)(80 + 100 * i);
+    for (int i = 0; i < 256; i++) {
+        const double a = 6.283185307179586 * i / 256.0, b = 6.283185307179586 * (i + 1) / 256.0;
+        ft.cos_table[i][0] = (float)std::sin(a); ft.cos_table[i][1] = (float)std::cos(a);
+        ft.cos_table[i][2] = (float)(std::sin(b) - std::sin(a)); ft.cos_table[i][3] = (float)(std::cos(b) - std::cos(a));
+    }
+    for (int t = 0; t < 5; t++) for (int r = 0; r < 122; r++) for (int k = 0; k < 5; k++) ft.biquad[t][r][k] = (int16_t)(1000 * (t + 1) + 10 * r + k);
+    Rig a;
+    a.make_bank_one(kR);
+    CHECK(a.run({0x3C, 0x7F, 0x00, 0xFF}), "a plain note");
+    a.frames(1);
+    const SeqVoiceMix& p = a.sink.v[1].mix;
+    bool aux0 = true;
+    for (int i = 4; i < 12; i++) aux0 = aux0 && p.gain[i] == 0.0f;
+    CHECK(p.gain[0] > 0.0f && aux0, "no sends: the effect gains are zero");
+    CHECK(!p.filter.mono && !p.filter.biquad, "no filter on a plain note (the value is open)");
+    // send A and B: the aux gains follow the main ones by the send over 127 (the main send is full)
+    Rig s;
+    s.make_bank_one(kR);
+    CHECK(s.run({0xD9, 0x7F, 0xDA, 0x40, 0x3C, 0x7F, 0x00, 0xFF}), "send A 127 and send B 64");
+    s.frames(1);
+    const SeqVoiceMix& m = s.sink.v[1].mix;
+    CHECK(near(m.gain[4], m.gain[0], 1e-6) && near(m.gain[5], m.gain[1], 1e-6), "send A at 127 matches the main gains");
+    CHECK(near(m.gain[8], m.gain[0] * 64.0 / 127.0, 1e-5) && near(m.gain[9], m.gain[1] * 64.0 / 127.0, 1e-5), "send B at 64 is 64 / 127 of them");
+    // the main send at 0 silences the main bus and leaves the effect sends
+    Rig z;
+    z.make_bank_one(kR);
+    CHECK(z.run({0xDB, 0x00, 0xD9, 0x7F, 0x3C, 0x7F, 0x00, 0xFF}), "main send 0, send A 127");
+    z.frames(1);
+    CHECK(z.sink.v[1].mix.gain[0] == 0.0f && z.sink.v[1].mix.gain[4] > 0.0f, "no main output, the effect still hears it");
+    // the one-pole filter: D8 value 0 is f104 = -1, so the voice's value is 0: 80 Hz; 0x40 leaves it open
+    Rig f;
+    f.make_bank_one(kR);
+    CHECK(f.run({0xD8, 0x00, 0x3C, 0x7F, 0x00, 0xFF}), "one-pole value 0");
+    f.frames(1);
+    int16_t b0, a1;
+    game_mono_filter(ft, 80, &b0, &a1);
+    const VoiceFilter& vf = f.sink.v[1].mix.filter;
+    CHECK(vf.mono && vf.mono_b0 == b0 && vf.mono_a1 == a1 && !vf.biquad, "the one-pole filter at 80 Hz");
+    Rig f2;
+    f2.make_bank_one(kR);
+    CHECK(f2.run({0xD8, 0x40, 0x3C, 0x7F, 0x00, 0xFF}), "one-pole value 0x40");
+    f2.frames(1);
+    CHECK(!f2.sink.v[1].mix.filter.mono, "0x40 is the middle: no filter");
+    // the biquad: B4 type 1 (lowpass), B5 value 64 over 127 picks row trunc(64 / 127 x 111) = 55 of the type's table
+    Rig q;
+    q.make_bank_one(kR);
+    CHECK(q.run({0xB4, 0x01, 0xB5, 0x40, 0x3C, 0x7F, 0x00, 0xFF}), "biquad type 1 value 64");
+    q.frames(1);
+    const VoiceFilter& vq = q.sink.v[1].mix.filter;
+    CHECK(vq.biquad && vq.bq[0] == 1000 + 10 * 55 && vq.bq[4] == 1000 + 10 * 55 + 4 && !vq.mono, "the biquad row 55 of type 1");
+    // the voice keeps the value between 0 and 1 (game 0x414428): 255 / 127 is held at the full value
+    Rig qm, qn;
+    qm.make_bank_one(kR); qn.make_bank_one(kR);
+    CHECK(qm.run({0xB4, 0x03, 0xB5, 0x7F, 0x3C, 0x7F, 0x00, 0xFF}) && qn.run({0xB4, 0x03, 0xB5, 0xFF, 0x3C, 0x7F, 0x00, 0xFF}), "biquad value 127 and 255 on type 3");
+    qm.frames(1); qn.frames(1);
+    CHECK(qm.sink.v[1].mix.filter.biquad && qn.sink.v[1].mix.filter.biquad && qm.sink.v[1].mix.filter.bq[0] == 3000 + 10 * 121 &&
+          qn.sink.v[1].mix.filter.bq[0] == 3000 + 10 * 121, "a value past 1 is held at 1 (type 3 folds it back to 0 otherwise)");
+    Rig q0;
+    q0.make_bank_one(kR);
+    CHECK(q0.run({0xB4, 0x01, 0x3C, 0x7F, 0x00, 0xFF}), "biquad type 1, value 0");
+    q0.frames(1);
+    CHECK(!q0.sink.v[1].mix.filter.biquad, "a value of 0 leaves the biquad off");
+    Rig q1;
+    q1.make_bank_one(kR);
+    CHECK(q1.run({0xB4, 0x09, 0xB5, 0x40, 0x3C, 0x7F, 0x00, 0xFF}), "biquad type 9 (no filter of that kind)");
+    q1.frames(1);
+    CHECK(!q1.sink.v[1].mix.filter.biquad, "a type the game has no filter for stays off");
+    ft.valid = false;
+}
+
 static void test_wave_tables() {
     SeqTables d = SeqTables::defaults();
     // attack: ((255 - i) / 256) ^ (1 / 5) for i under 109
@@ -1091,6 +1168,7 @@ int main(int argc, char** argv) {
         {"modulation", test_modulation},
         {"hostile_sequences", test_hostile_sequences},
         {"wave_tables", test_wave_tables},
+        {"sends_and_filters", test_sends_and_filters},
     };
     init_tables();
     for (const T& t : tests) {

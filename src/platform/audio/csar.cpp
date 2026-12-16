@@ -191,7 +191,7 @@ CsarStatus Csar::parse(const uint8_t* data, size_t size) {
                     const uint64_t ti = at + 0x20 + b.u32(at + 0x24 + 8 * (uint64_t)k + 4);
                     const uint64_t bt = ti + b.u32(ti + 8);
                     const uint64_t sd = ti + b.u32(ti + 0x10);
-                    if (!b.has(ti, 0x14) || !b.has(bt, 4) || !b.has(sd, 4)) { ok = false; break; }
+                    if (!b.has(ti, 0x17) || !b.has(bt, 4) || !b.has(sd, 4)) { ok = false; break; }
                     const uint32_t nc = b.u32(bt);
                     if (nc < 1 || nc > 2 || !b.has(bt + 4, nc)) { ok = false; break; }
                     CsarStreamTrack t;
@@ -199,10 +199,20 @@ CsarStatus Csar::parse(const uint8_t* data, size_t size) {
                     t.pan = data[ti + 1];
                     t.span = data[ti + 2];
                     t.send_main = data[sd];
+                    t.send_a = data[sd + 1];
+                    t.send_b = data[sd + 2];
+                    t.lowpass_freq = data[ti + 0x14];
+                    t.biquad_type = data[ti + 0x15];
+                    t.biquad_value = data[ti + 0x16];
                     for (uint32_t q = 0; q < nc; q++) t.channels.push_back(data[bt + 4 + q]);
                     tr.push_back(t);
                 }
                 if (ok) s.tracks = tr;
+                // the sound's own sends: the reference at +0x10 (type 0x220F) to main, A and B
+                if (b.u16(at + 0x10) == 0x220F) {
+                    const uint64_t sd = at + b.u32(at + 0x14);
+                    if (b.has(sd, 3)) { s.send_main = data[sd]; s.send_a = data[sd + 1]; s.send_b = data[sd + 2]; }
+                }
             }
         } else if (s.kind == SoundKind::Sequence) {
             // The detail: a reference to the bank table (+0), the track mask (+8), the start offset (+0x10), then the priority and

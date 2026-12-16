@@ -89,7 +89,10 @@ the stream's own entry in the sound archive. The kind's data of a stream sound (
   offset from `+0x20`).
 - A track's entry: `+0` volume, `+1` pan, `+2` span, `+3` flags (all 1 in the dump); `+4` a reference (type `0x100`) to a byte table
   (a count of one or two, then the stream's channel numbers); `+0xC` a reference (type `0x220F`) to its sends: main, A, B and a pad
-  byte (127, 0, 0 in the dump).
+  byte (127, 0, 0 in the dump); `+0x14` the one-pole filter's byte (0x40 = open, in all 184 tracks), `+0x15` the biquad's type and `+0x16` its
+  value (both 0 in all 184). The sound's own detail has the same kind of sends at its `+0x10` (type `0x220F`: 127, 0, 0 in all 142 streams).
+  The marshaller (`0x40B3A0` to `0x41AB88`) copies them into the 13-byte track record as main, A, B, filter byte, biquad type, biquad value.
+  The player adds the sound's sends to the track's as the game's voice does (`game_sound_voice`).
 
 What the dump has: 103 streams with one stereo track of channels 0 and 1; 19 four-channel streams with two stereo tracks (0,1 and 2,3);
 one with volumes 90 and 110 (`BGM_Demo1`); one with six channels (three stereo tracks) and one with eight (four); and 17 two-channel
@@ -117,11 +120,13 @@ here says when, so a stream plays at the volumes of its entry.
   150 virtual calls through slot `0x28` in the code (`ldr rX, [rY, #0x28]` then a call within a few instructions) none passes a float
   to this class (the one that loads one, `0x462B9C`, is another class). The calls that set it are therefore not found, and how the
   sound entry's volume byte reaches the player is not settled: the player applies it as the sound's volume over 127 at the end.
-- **The master volume, the output mode byte `0x7A3AA9` and the pan curve bytes**: the voice's pan curve bytes `+0x190`, `+0x191` are
+- **The pan curve bytes**: the voice's pan curve bytes `+0x190`, `+0x191` are
   copied from bytes `+0x34`, `+0x35` of a settings block the sequence player points to (`0x4179F8`, `0x418EC0`) and zeroed at
-  `0x41D4E4`; what writes that block was not found. They stay assumed 0, the output mode stereo, the master volume 1.0.
-- **Per-voice lowpass and the two aux sends**: the voice keeps them (`0x414428`, `0x414F18`) and `game_sound_voice` forms them, but the
-  mixer has no filter or aux bus for them; they are for the mixer's next story (the track values in the dump are all 0 or default).
+  `0x41D4E4`; what writes that block was not found. They stay assumed 0. The master volume is 1.0 (`0x3DD770` at start-up) and the output mode byte `0x7A3AA9` is the console's setting (`0x3DE120`); stereo is used.
+- **Per-voice lowpass and the two aux sends** are applied (ALBW-68, `docs/audio.md`, the last section): the stream tracks' sends and filter
+  bytes, the sound's own sends, and a sequence's commands go to the mixer's effect buses and filters. Streams use none of them in the dump
+  (0 of 142). The wave sound entries' bytes `+0x30` to `+0x33` (127, 2, and values 0/10/20/40/50/80) may be sends or filter bytes: not
+  decoded, the wave-sound marshaller was not found, so waves play without sends or filter.
 
 ## What is not checked
 
@@ -149,6 +154,10 @@ the player never touches a path itself. Not wired into the game.
 
 ## Dump counts (a local check over the player's own dump, never committed; counts only)
 
+- **Effects (ALBW-68):** each sound played alone on a fresh mixer, before and after the sends and filters: 699 of 1,442 sequences change, 0 of
+  605 wave sounds and 0 of 142 streams. Sequences with a clipped sample: 61 (7,133 samples) before, 81 (30,704) after (the reverb's return adds
+  to the peaks). Wave sounds 1 (612) and streams 20 (3,047) are the same. Which sequences use which command, and what a wave sound's bytes
+  `+0x30` to `+0x33` do: not counted.
 - **Archive:** 2,189 sounds (142 streams, 605 wave sounds, 1,442 sequences), all with a name; 2,386 strings; 412 files
   (141 external, 258 internal, 13 stored only in groups); 88 wave archives, 51 groups, 89 sound groups, 43 banks, 12 players.
   Internal and group-held files by magic: 88 CWAR, 51 CGRP, 58 CWSD, 43 CBNK, 31 CSEQ.

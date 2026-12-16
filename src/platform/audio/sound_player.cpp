@@ -54,6 +54,21 @@ public:
             sp_->mixer_->set_volume(v, scale_);
         }
     }
+    void voice_update_mix(uint32_t handle, float pitch, const SeqVoiceMix& m) override {
+        Playing* p = find(handle);
+        if (!p) return;
+        for (size_t i = 0; i < p->voices.size(); i++) {
+            const int v = p->voices[i];
+            if (!sp_->mixer_->allocated(v)) continue;
+            float gains[mixer::kMixGains];
+            for (int k = 0; k < mixer::kMixGains; k++) gains[k] = m.gain[k];
+            sp_->mixer_->set_mix(v, gains);
+            sp_->mixer_->set_pitch(v, pitch);
+            sp_->mixer_->set_volume(v, scale_);
+            sp_->mixer_->set_mono_filter(v, m.filter.mono, m.filter.mono_b0, m.filter.mono_a1);
+            sp_->mixer_->set_biquad(v, m.filter.biquad, m.filter.bq);
+        }
+    }
     void voice_stop(uint32_t handle) override {
         for (size_t i = 0; i < sp_->playing_.size(); i++) {
             if (sp_->playing_[i].seq_handle != handle) continue;
@@ -87,7 +102,20 @@ struct SoundPlayer::SeqPlay {
     Sequencer seq;
 };
 
-SoundPlayer::SoundPlayer(mixer::Mixer* mixer) : mixer_(mixer) {}
+// The game's two effects on the DSP's effect buses, with the values its start-up sets (0x25B1B4): a reverb on bus 0 (5 ms early, 1200 ms
+// fused, 15 ms pre-delay, coloration 0.5, damping 0.75, early gain 0.8, fused gain 0.9) and a delay on bus 1 (260 ms, feedback 0.6,
+// damping 0.6, surround), both returned at 1.0 (0x3DE188).
+SoundPlayer::SoundPlayer(mixer::Mixer* mixer) : mixer_(mixer) {
+    mixer::ReverbParams r;
+    r.early_ms = 5; r.fused_ms = 1200; r.predelay_ms = 15;
+    r.coloration = 0.5f; r.damping = 0.75f; r.early_gain = 0.8f; r.fused_gain = 0.9f;
+    mixer_->set_aux_reverb(0, r);
+    mixer::DelayParams d;
+    d.delay_ms = 260; d.feedback = 0.6f; d.damping = 0.6f; d.surround = true;
+    mixer_->set_aux_delay(1, d);
+    mixer_->set_aux_return(0, 1.0f);
+    mixer_->set_aux_return(1, 1.0f);
+}
 SoundPlayer::~SoundPlayer() { stop_all(); }
 
 CsarStatus SoundPlayer::load_archive(const uint8_t* data, size_t size) {
@@ -129,7 +157,8 @@ void SoundPlayer::reap() {
 }
 
 PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t size, float volume, float pitch, float pan, int priority, Playing* out,
-                              const std::vector<CsarStreamTrack>* tracks) {
+                              const CsarSound* snd) {
+    const std::vector<CsarStreamTrack>* tracks = snd ? &snd->tracks : nullptr;
     if (!have_tables_) return PlayStatus::NoTables;
     if (info.encoding == WaveEncoding::ImaAdpcm) return PlayStatus::UnsupportedEncoding;
     auto asset = std::make_shared<Asset>();
@@ -151,29 +180,37 @@ PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t 
     // Each channel is a voice on a track of one or two channels (game 0x41A728): the track's volume, pan and span go through the game's
     // arithmetic, then the pan curves and the mix matrix (0x414038). A stream's tracks come from its entry in the archive; a wave's one
     // track is its own channels. A stream with more than two channels and no tracks alternates its channels left and right.
-    auto side_gains = [&](int c, float* gl, float* gr) {
+    auto voice_params = [&](int c, float gains[mixer::kMixGains], VoiceFilter* flt) {
+        for (int k = 0; k < mixer::kMixGains; k++) gains[k] = 0.0f;
+        *flt = VoiceFilter();
         SoundTrackIn ti;
+        ti.send_c = 64;   // the lowpass byte at its middle (0x40) leaves the one-pole filter open
+        SoundPlayerIn pi;
+        pi.pan = pan;
+        if (snd) { pi.send_main_byte = snd->send_main; pi.send_byte[0] = snd->send_a; pi.send_byte[1] = snd->send_b; }
         int j = c;
         if (tracks && !tracks->empty()) {
             const CsarStreamTrack* tk = nullptr;
             for (const CsarStreamTrack& t : *tracks)
                 for (size_t q = 0; q < t.channels.size(); q++)
                     if (t.channels[q] == c) { tk = &t; j = (int)q; }
-            if (!tk) { *gl = 0.0f; *gr = 0.0f; return; }   // a channel no track holds is not played
+            if (!tk) return;   // a channel no track holds is not played
             ti.channels = (uint8_t)tk->channels.size();
             ti.volume = tk->volume;
             ti.pan = tk->pan;
             ti.span = tk->span;
             ti.send_main = tk->send_main;
+            ti.send[0] = tk->send_a;
+            ti.send[1] = tk->send_b;
+            ti.send_c = tk->lowpass_freq;
+            ti.biquad = tk->biquad_type;
+            ti.lowpass = tk->biquad_value;
         } else if (info.channels > 2) {
-            *gl = c % 2 == 0 ? 1.0f : 0.0f;
-            *gr = c % 2 == 0 ? 0.0f : 1.0f;
+            gains[c % 2 == 0 ? 0 : 1] = 1.0f;
             return;
         } else {
             ti.channels = (uint8_t)info.channels;
         }
-        SoundPlayerIn pi;
-        pi.pan = pan;
         SoundVoiceOut vo;
         game_sound_voice(ti, pi, j, &vo);
         VoiceMix m;
@@ -185,8 +222,8 @@ PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t 
         m.send_b = vo.send[1];
         float out[12];
         game_mix_matrix(tables_.snd, m, output_, 0, out);
-        *gl = out[0] * vo.volume;
-        *gr = out[1] * vo.volume;
+        for (int k = 0; k < mixer::kMixGains; k++) gains[k] = out[k] * vo.volume;
+        game_voice_filter(tables_.snd.filter, vo.send_off, vo.lowpass, (uint8_t)vo.biquad, flt);
     };
 
     const uint32_t end = info.sample_count;
@@ -200,12 +237,12 @@ PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t 
         mixer_->set_rate(v, (int32_t)info.sample_rate);
         mixer_->set_pitch(v, pitch);
         mixer_->set_volume(v, volume);
-        float gl = 0.0f, gr = 0.0f;
-        side_gains(c, &gl, &gr);
-        float gains[mixer::kMixGains] = {};
-        gains[0] = gl;
-        gains[1] = gr;
+        float gains[mixer::kMixGains];
+        VoiceFilter flt;
+        voice_params(c, gains, &flt);
         mixer_->set_mix(v, gains);
+        mixer_->set_mono_filter(v, flt.mono, flt.mono_b0, flt.mono_a1);
+        mixer_->set_biquad(v, flt.biquad, flt.bq);
         const WaveAdpcm& a = info.adpcm[c];
         Format f = Format::Pcm16;
         const void* base = nullptr;
@@ -246,10 +283,9 @@ PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t 
     return PlayStatus::Ok;
 }
 
-PlayStatus SoundPlayer::start(const WaveInfo& info, const uint8_t* file, size_t size, uint8_t volume, float pitch,
-                              const std::vector<CsarStreamTrack>* tracks) {
+PlayStatus SoundPlayer::start(const WaveInfo& info, const uint8_t* file, size_t size, uint8_t volume, float pitch, const CsarSound* snd) {
     Playing play;
-    const PlayStatus st = build(info, file, size, (float)volume / 127.0f, pitch, 0.0f, kPriority, &play, tracks);
+    const PlayStatus st = build(info, file, size, (float)volume / 127.0f, pitch, 0.0f, kPriority, &play, snd);
     if (st == PlayStatus::Ok) playing_.push_back(play);
     return st;
 }
@@ -320,7 +356,7 @@ PlayStatus SoundPlayer::play_by_name(const std::string& name) {
         if (!ext_(ext_user_, csar_.files()[s.file_id].path, &bytes)) return PlayStatus::MissingFile;
         WaveInfo info;
         if (cstm_read(bytes.data(), bytes.size(), &info) != WaveStatus::Ok) return PlayStatus::BadFile;
-        return start(info, bytes.data(), bytes.size(), s.volume, 1.0f, &s.tracks);
+        return start(info, bytes.data(), bytes.size(), s.volume, 1.0f, &s);
     }
     CsarWaveRef r;
     CsarFileView v;

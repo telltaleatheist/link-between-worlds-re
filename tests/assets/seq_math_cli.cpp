@@ -119,6 +119,20 @@ int main(int argc, char** argv) {
             game_sound_voice(t, p, (int)v[27], &o);
             printf("%08x %08x %08x %08x %08x %08x %08x %08x %08x %02x %d\n", B(o.volume), B(o.pitch), B(o.pan), B(o.span), B(o.send_off), B(o.lowpass),
                    B(o.send_main), B(o.send[0]), B(o.send[1]), (unsigned)(uint8_t)o.biquad, (int)o.pan_set);
+        } else if (cmd == "lphz") {      // value bits
+            printf("%x\n", game_lowpass_hz(tables.filter, F((uint32_t)v[0])));
+        } else if (cmd == "costurn") {   // x bits
+            printf("%08x\n", B(game_cos_turn(tables.filter, F((uint32_t)v[0]))));
+        } else if (cmd == "monofilt") {  // hz
+            int16_t b0, a1;
+            game_mono_filter(tables.filter, (uint32_t)v[0], &b0, &a1);
+            printf("%04x %04x\n", (unsigned)(uint16_t)b0, (unsigned)(uint16_t)a1);
+        } else if (cmd == "vfilter") {   // value bits, lowpass bits, type
+            VoiceFilter f;
+            game_voice_filter(tables.filter, F((uint32_t)v[0]), F((uint32_t)v[1]), (uint8_t)v[2], &f);
+            printf("%d %04x %04x %d", (int)f.mono, (unsigned)(uint16_t)f.mono_b0, (unsigned)(uint16_t)f.mono_a1, (int)f.biquad);
+            for (int i = 0; i < 5; i++) printf(" %04x", (unsigned)(uint16_t)f.bq[i]);
+            printf("\n");
         } else {
             return 4;
         }

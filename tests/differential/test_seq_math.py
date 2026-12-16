@@ -480,3 +480,109 @@ def sound_voice(c):
                 and same0(have[6], want[6]) and same0(have[7], want[7]) and same0(have[8], want[8]) and int(g[9], 16) == want_bq
             ok = ok and (same0(have[2], want[2]) if pan_set else want[2] == 0)
             c.check(ok, 'sound voice %r channel %d: original %s %02x ours %s' % (row, k, ' '.join('%08x' % w for w in want), want_bq, ' '.join(g)))
+
+
+# ---- a voice's filters --------------------------------------------------------------------------------------------------------------
+def lowpass_values(rng):
+    vals = [0.0, -0.0, 1.0, 0.5, 0.9, -1.0, 2.0, float('nan'), float('inf'), 1e-30, 0.1356, 0.8999999, 0.13554]
+    for b in (0x3E0ADE7F, 0x3F666666, 0x3F800000):
+        for d in (-2, -1, 0, 1, 2):
+            vals.append(fl(b + d))
+    s1 = fl(0x3E0ADE7F)
+    for k in range(0, 24):   # the steps of the cut-off table: just below, at and just above each
+        edge = s1 + k / 29.99999
+        for d in (-3, -1, 0, 1, 3):
+            vals.append(fl(bits(edge) + d))
+        edge = s1 + k / 30.0
+        for d in (-1, 0, 1):
+            vals.append(fl(bits(edge) + d))
+    vals += [rng.uniform(-0.2, 1.2) for _ in range(500)]
+    return [bits(v) for v in vals]
+
+
+@test('seq_lowpass_hz', sources=SRC + ME)
+def lowpass_hz(c):
+    # 0x413810: the voice's value to the one-pole filter's cut-off in Hz
+    o = arm_original.original()
+    rng = random.Random(21)
+    xs = lowpass_values(rng)
+    got = ours('lphz', ['%x\n' % x for x in xs])
+    c.check(len(got) == len(xs), 'ours answered %d of %d' % (len(got), len(xs)))
+    for x, g in zip(xs, got):
+        r0, _, _, _ = o.call(0x413810, [], [x])
+        c.check(int(g[0], 16) == r0, 'lowpass value %08x: original %d ours %s' % (x, r0, g[0]))
+
+
+@test('seq_cos_turn', sources=SRC + ME)
+def cos_turn(c):
+    # 0x3E2230: the SDK's cosine by a table of 256 steps a turn, the angle wrapped at 65536 (a number that is not a number loops
+    # in the game, so none is drawn)
+    o = arm_original.original()
+    rng = random.Random(24)
+    xs = [0.0, -0.0, 0.5, 1.0, 64.0, 127.9, 128.0, 255.99, 256.0, 257.5, 65535.0, 65536.0, 65536.5, 131072.0, 200000.25, -3.5, -300.0]
+    xs += [rng.uniform(-300, 300) for _ in range(300)] + [rng.uniform(0, 140) for _ in range(300)] + [rng.uniform(60000, 300000) for _ in range(100)]
+    got = ours('costurn', ['%x\n' % bits(x) for x in xs])
+    c.check(len(got) == len(xs), 'ours answered %d of %d' % (len(got), len(xs)))
+    for x, g in zip(xs, got):
+        r0, _, s0, _ = o.call(0x3E2230, [], [bits(x)])
+        c.check(same(int(g[0], 16), s0), 'cos of %r: original %08x ours %s' % (x, s0, g[0]))
+
+
+@test('seq_mono_filter', sources=SRC + ME)
+def mono_filter(c):
+    # 0x3DE458: the cut-off in Hz to the one-pole coefficients the DSP is given (b0 at +8, a1 at +0xA of the voice)
+    o = arm_original.original()
+    rng = random.Random(22)
+    hzs = list(range(0, 16001, 37)) + [0x50, 0x3E80, 0x3E81, 0xFFFF, 1, 2, 100, 8000] + [rng.randrange(0, 20000) for _ in range(300)]
+    got = ours('monofilt', ['%x\n' % h for h in hzs])
+    c.check(len(got) == len(hzs), 'ours answered %d of %d' % (len(got), len(hzs)))
+    voice, block = o.alloc(0x100), o.alloc(0x100)
+    for h, g in zip(hzs, got):
+        o.write(voice, b'\x00' * 0x100)
+        o.write(block, b'\x00' * 0x100)
+        o.write(voice + 0x68, struct.pack('<I', block))
+        o.call(0x3DE458, [voice, h])
+        b0, a1 = struct.unpack('<HH', o.read(voice + 8, 4))
+        c.check(int(g[0], 16) == b0 and int(g[1], 16) == a1, 'cut-off %d Hz: original %04x %04x ours %s %s' % (h, b0, a1, g[0], g[1]))
+
+
+@test('seq_voice_filter', sources=SRC + ME)
+def voice_filter(c):
+    # 0x414730 for the two filter flags: the voice's value (+0x38), lowpass (+0x3C) and biquad type (+0x22) to what the DSP is given
+    # (the SDK's voice object at +7 flags, +8 the one-pole pair, +0xC the five biquad numbers). The five preset objects are built the
+    # way the game's start-up does (0x4180xx fills the table at 0x7A3AA8 + 0x74, the objects' tables are in the data).
+    o = arm_original.original()
+    rng = random.Random(23)
+    table = 0x7A3AA8 + 0x74
+    vtables = [0x6F05E8, 0x6F05D4, 0x6F065C, 0x6F06AC, 0x6F06C0]
+    for t in range(1, 6):
+        obj = 0x7164A4 + 4 * (t - 1)
+        o.write(obj, struct.pack('<I', vtables[t - 1]))
+        o.write(table + 4 * t, struct.pack('<I', obj))
+    values = lowpass_values(rng)
+    lows = [bits(v) for v in (0.0, -0.0, 1.0, 0.5, -1.0, 2.0, float('nan'), 1e-30, 0.001, 0.25, 0.75, 0.999)] + [bits(rng.uniform(-0.1, 1.1)) for _ in range(150)]
+    cases = []
+    for _ in range(3000):
+        cases.append((rng.choice(values), rng.choice(lows), rng.choice([0, 1, 2, 3, 4, 5, 1, 2, 3, 6, 7, 127, 0, 5])))
+    got = ours('vfilter', ['%x %x %x\n' % cs for cs in cases])
+    c.check(len(got) == len(cases), 'ours answered %d of %d' % (len(got), len(cases)))
+    group, voice, block = o.alloc(0x100), o.alloc(0x100), o.alloc(0x100)
+    for cs, g in zip(cases, got):
+        for b in (group, voice, block):
+            o.write(b, b'\x00' * 0x100)
+        o.write(voice + 0x68, struct.pack('<I', block))
+        o.write(group, struct.pack('<I', voice))
+        o.write(group + 8, struct.pack('<I', 1))
+        o.write(group + 0x15, bytes([1]))
+        o.write(group + 0x20, struct.pack('<H', 0x30))
+        o.write(group + 0x22, bytes([cs[2]]))
+        o.write(group + 0x38, struct.pack('<I', cs[0]))
+        o.write(group + 0x3C, struct.pack('<I', cs[1]))
+        o.call(0x414730, [group])
+        flags = o.read(voice + 7, 1)[0]
+        mono, bq = flags & 1, (flags >> 1) & 1
+        b0, a1 = struct.unpack('<HH', o.read(voice + 8, 4))
+        coefs = struct.unpack('<5H', o.read(voice + 0xC, 10))
+        want = [mono, b0 if mono else 0, a1 if mono else 0, bq] + (list(coefs) if bq else [0] * 5)
+        have = [int(g[0]), int(g[1], 16), int(g[2], 16), int(g[3])] + [int(x, 16) for x in g[4:9]]
+        c.check(have == want, 'filter value %08x lowpass %08x type %d: original %s ours %s' % (cs[0], cs[1], cs[2], want, have))

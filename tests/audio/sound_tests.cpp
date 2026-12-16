@@ -287,9 +287,13 @@ static Bytes make_cgrp(const std::vector<std::pair<uint32_t, Bytes>>& files) {
 
 // ---- a CSAR. Sounds: 0 a stream, 1 a wave sound, 2 a sequence. Files: 0 the stream (external), 1 the CWAR, 2 the CGRP holding the
 // CWSD (file 3, stored only in the group), 4 a bank file. Items are named in the lookup.
-struct TrackSpec { uint8_t volume = 127, pan = 64, span = 0, send_main = 127; std::vector<uint8_t> channels; };
+struct TrackSpec {
+    uint8_t volume = 127, pan = 64, span = 0, send_main = 127, send_a = 0, send_b = 0, lpf = 64, bq_type = 0, bq_value = 0;
+    std::vector<uint8_t> channels;
+};
 struct CsarSpec {
     std::vector<TrackSpec> stream_tracks;   // the stream sound's tracks (docs/sound.md); none leaves the detail empty
+    uint8_t stream_send_main = 127, stream_send_a = 0, stream_send_b = 0;   // the stream sound's own sends
     Bytes cwar, cwsd, cgrp, bank, cseq;
     uint32_t seq_mask = 1;
     uint8_t seq_prio = 10;
@@ -353,6 +357,8 @@ static Bytes make_csar(const CsarSpec& s) {
             if (i == 0 && !s.stream_tracks.empty()) {   // a stream sound's detail: the track count at +0x20, a reference to each track's entry
                 const size_t at = info.size();
                 info.u16(0xF); info.u16(4); info.u32(0x101);
+                info.pad(at + 0x10);
+                info.u16(0x220F); info.u16(0); info.u32(0);   // the sound's own sends: patched below
                 info.pad(at + 0x20);
                 info.u32((uint32_t)s.stream_tracks.size());
                 const size_t refs = info.size();
@@ -364,12 +370,15 @@ static Bytes make_csar(const CsarSpec& s) {
                     info.u8(t.volume); info.u8(t.pan); info.u8(t.span); info.u8(1);
                     info.ref(0x100, 0x18);   // the channel numbers: a count and bytes at +0x18
                     info.ref(0x220F, 0x20);  // the sends at +0x20: main, A, B
+                    info.u8(t.lpf); info.u8(t.bq_type); info.u8(t.bq_value); info.u8(0);   // +0x14: the one-pole value, the biquad's type and value
                     info.pad(ti + 0x18);
                     info.u32((uint32_t)t.channels.size());
                     for (uint8_t ch : t.channels) info.u8(ch);
                     info.pad(ti + 0x20);
-                    info.u8(t.send_main); info.u8(0); info.u8(0); info.u8(0);
+                    info.u8(t.send_main); info.u8(t.send_a); info.u8(t.send_b); info.u8(0);
                 }
+                info.at32(at + 0x14, (uint32_t)(info.size() - at));
+                info.u8(s.stream_send_main); info.u8(s.stream_send_a); info.u8(s.stream_send_b); info.u8(0);
                 continue;
             }
             info.u32(det[i]);
@@ -670,7 +679,7 @@ static Bytes mini_cseq(const Bytes& pre = Bytes(), const Bytes& post = Bytes()) 
 // ---------------------------------------------------------------------------------------------------------------- CSAR
 struct Rig {
     Bytes wave_a, wave_b, cwar, cwsd, cgrp, bank, csar;
-    explicit Rig(const Bytes& pre = Bytes(), const Bytes& post = Bytes(), uint32_t mask = 1, uint8_t prio = 10, const std::vector<TrackSpec>& tracks = {}) {
+    explicit Rig(const Bytes& pre = Bytes(), const Bytes& post = Bytes(), uint32_t mask = 1, uint8_t prio = 10, const std::vector<TrackSpec>& tracks = {}, const uint8_t* sends = nullptr) {
         wave_a = make_cwav(1, false, 32000, 0, 2, {pcm16_ch({11, 12})});
         wave_b = make_cwav(1, true, 32000, 1, 3, {pcm16_ch({21, 22, 23})});
         cwar = make_cwar({wave_a, wave_b});
@@ -680,6 +689,7 @@ struct Rig {
         bank = mini_bank();
         CsarSpec s;
         s.cwar = cwar; s.cwsd = cwsd; s.cgrp = cgrp; s.bank = bank; s.cseq = mini_cseq(pre, post); s.seq_mask = mask; s.seq_prio = prio; s.stream_tracks = tracks;
+        if (sends) { s.stream_send_main = sends[0]; s.stream_send_a = sends[1]; s.stream_send_b = sends[2]; }
         csar = make_csar(s);
     }
 };
@@ -954,6 +964,95 @@ static void test_player_stream_tracks() {
         Csar c4;
         CHECK(c4.parse(r4.csar.data(), r4.csar.size()) == CsarStatus::Ok && c4.sounds()[0].tracks.size() == 4 && c4.sounds()[0].tracks[3].pan == 10, "four tracks of one channel are read");
     }
+}
+
+// The effect sends and the filters of a stream's track (game 0x41A728, 0x414730): the sends reach the mixer's effect buses, the one-pole
+// value and the biquad drive the voice's filters. The filter tables here are made up (the game's are read from the player's code.bin).
+static void test_player_stream_effects() {
+    // what the archive entry carries
+    std::vector<TrackSpec> tr(1);
+    tr[0].channels = {0, 1}; tr[0].send_a = 127; tr[0].send_b = 30; tr[0].lpf = 0x10; tr[0].bq_type = 2; tr[0].bq_value = 77;
+    const uint8_t sound_sends[3] = {100, 20, 40};
+    {
+        Rig r(Bytes(), Bytes(), 1, 10, tr, sound_sends);
+        Csar c;
+        CHECK(c.parse(r.csar.data(), r.csar.size()) == CsarStatus::Ok && c.sounds()[0].tracks.size() == 1, "the archive with sends parses");
+        const CsarStreamTrack& t = c.sounds()[0].tracks[0];
+        CHECK(t.send_a == 127 && t.send_b == 30 && t.lowpass_freq == 0x10 && t.biquad_type == 2 && t.biquad_value == 77, "a track's sends, one-pole value and biquad");
+        CHECK(c.sounds()[0].send_main == 100 && c.sounds()[0].send_a == 20 && c.sounds()[0].send_b == 40, "the sound's own sends");
+    }
+    SeqTables tab = SeqTables::defaults();
+    FilterTables& ft = tab.snd.filter;
+    ft.valid = true;
+    for (int i = 0; i < 23; i++) ft.cutoff_hz[i] = (uint16_t)(80 + 100 * i);
+    for (int i = 0; i < 256; i++) {
+        const double a = 6.283185307179586 * i / 256.0, b = 6.283185307179586 * (i + 1) / 256.0;
+        ft.cos_table[i][0] = (float)std::sin(a); ft.cos_table[i][1] = (float)std::cos(a);
+        ft.cos_table[i][2] = (float)(std::sin(b) - std::sin(a)); ft.cos_table[i][3] = (float)(std::cos(b) - std::cos(a));
+    }
+    for (int t = 0; t < 5; t++) for (int r = 0; r < 122; r++) for (int k = 0; k < 5; k++) ft.biquad[t][r][k] = 0;
+    ft.biquad[0][55][0] = 4096;   // type 1, row 55: a quarter of the input
+    auto render = [&](const TrackSpec& spec, int frames, std::vector<int>* right, const uint8_t* own = nullptr) {
+        std::vector<TrackSpec> one(1, spec);
+        one[0].channels = {0, 1};
+        Rig r(Bytes(), Bytes(), 1, 10, one, own);
+        mixer::Mixer m;
+        SoundPlayer p(&m);
+        p.set_sequence_tables(tab);
+        StreamSpec s;
+        s.enc = 1; s.loop = true; s.rate = 32728; s.ls = 160; s.samples = 480;
+        s.block_size = 960; s.block_samples = 480; s.last_size = 960; s.last_samples = 480; s.last_padded = 960;
+        Bytes l;
+        for (int i = 0; i < 480; i++) { l.push_back(8000 & 0xFF); l.push_back(8000 >> 8); }
+        s.blocks.push_back({l, l});
+        s.ch.resize(2);
+        Bytes bytes = make_cstm(s);
+        CHECK(p.load_archive(r.csar.data(), r.csar.size()) == CsarStatus::Ok, "loads");
+        p.set_external_files(&give_stream, &bytes);
+        CHECK(p.play_by_name("SE_STREAM") == PlayStatus::Ok, "plays");
+        std::vector<int> left = run_frames(m, frames, right);
+        p.stop_all();
+        return left;
+    };
+    std::vector<int> br, ar, dr, lr, qr;
+    TrackSpec base;
+    const std::vector<int> bl = render(base, 70, &br);
+    TrackSpec a = base; a.send_a = 127;
+    const std::vector<int> al = render(a, 70, &ar);
+    TrackSpec d = base; d.send_b = 127;
+    const std::vector<int> dl = render(d, 70, &dr);
+    bool same_first = true, differ_later = false, d_same = true, d_differ = false, a_before_d = false;
+    for (size_t i = 0; i < bl.size(); i++) {
+        if (i < 160) same_first = same_first && al[i] == bl[i];
+        if (i >= 160 * 4 && al[i] != bl[i]) differ_later = true;
+        if (i < 160 * 53) d_same = d_same && dl[i] == bl[i];
+        else if (dl[i] != bl[i]) d_differ = true;
+        if (i >= 160 * 4 && i < 160 * 53 && al[i] != bl[i]) a_before_d = true;
+    }
+    CHECK(same_first && differ_later && a_before_d, "send A feeds the reverb: the first frame is as without it, the return follows within a few frames");
+    CHECK(d_same && d_differ, "send B feeds the delay: nothing is heard for 260 ms (53 frames), then the echo");
+    // the sound's own sends add to the track's
+    std::vector<int> or_, ob;
+    const uint8_t own_a[3] = {127, 127, 0}, own_b[3] = {127, 0, 127};
+    const std::vector<int> oa = render(base, 70, &or_, own_a);
+    const std::vector<int> od = render(base, 70, &ob, own_b);
+    bool oa_differs = false, od_differs = false;
+    for (size_t i = 160 * 4; i < bl.size(); i++) { oa_differs = oa_differs || oa[i] != bl[i]; if (i >= 160 * 53) od_differs = od_differs || od[i] != bl[i]; }
+    CHECK(oa_differs && od_differs, "the sound's own sends reach the effects too");
+    // the one-pole filter: the byte 0x10 is the value 0.25 (one quarter of the middle), 380 Hz from the made-up table: the first sample is b0 / 32768 of the open one
+    TrackSpec lp = base; lp.lpf = 0x10;
+    const std::vector<int> ll = render(lp, 6, &lr);
+    int16_t b0, a1;
+    game_mono_filter(ft, 380, &b0, &a1);
+    CHECK(bl[0] > 1000 && std::fabs((double)ll[0] / bl[0] - b0 / 32768.0) < 0.02, "the one-pole filter: the first sample is b0 / 32768 of the open one");
+    CHECK(ll[1] > ll[0] && ll[0] < bl[0] * 0.5, "it rises towards the level instead of stepping to it");
+    // the biquad: type 1 with the value 64 / 127 reads row 55, which here passes a quarter
+    TrackSpec bq = base; bq.bq_type = 1; bq.bq_value = 64;
+    const std::vector<int> ql = render(bq, 6, &qr);
+    CHECK(std::fabs((double)ql[800 % ql.size()] / bl[800 % bl.size()] - 0.25) < 0.01, "the biquad's row: a quarter of the level");
+    TrackSpec bq9 = base; bq9.bq_type = 9; bq9.bq_value = 64;
+    const std::vector<int> q9 = render(bq9, 6, &qr);
+    CHECK(q9[400] == bl[400], "a biquad type the game has no filter for leaves the sound as it was");
 }
 
 static void test_player_sequence() {
@@ -1240,6 +1339,7 @@ int main(int argc, char** argv) {
         {"csar_refusals", test_csar_refusals},
         {"player_stream_routing", test_player_stream_routing},
         {"player_stream_tracks", test_player_stream_tracks},
+        {"player_stream_effects", test_player_stream_effects},
         {"player_sequence", test_player_sequence},
         {"player_sequence_params", test_player_sequence_params},
         {"player_sequence_priority", test_player_sequence_priority},

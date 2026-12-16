@@ -140,7 +140,7 @@ next. A looping buffer is never Done. Stop makes every queued buffer Done, once,
 - the exact rate divisor (1 above);
 - the DSP's integer rounding at each stage (here: float, one rounding at the end);
 - how the DSP handles a stereo PCM voice (here: the average of the pair; nw::snd only creates mono voices);
-- the one-pole filter's cut-off to coefficient mapping (albw-native's formula: pole `a = c - sqrt(c^2 - 1)`, `c = 2 - cos(2 pi f / rate)`, `b0 = 1 - a`; the SDK function 003DE458 was not read);
+- the one-pole filter's cut-off to coefficient mapping: the game's own (`0x3DE458`, below) now drives the voice filter; `mono_filter_for_cutoff` (albw-native's formula) is no longer used by the player;
 - an ADPCM buffer that starts in the middle of a frame (a start offset is not part of nn::snd's wave buffer; the context's `pred_scale` would matter there);
 - the gain ramp across a frame when levels change (Azahar ramps; albw-native does not; here: none);
 - the 64-buffer queue per voice (a limit of this mixer; the 3DS's own is not known).
@@ -263,3 +263,29 @@ The game's own sound files (the sound archive, waves and streams) and a by-name 
 The test program refuses to open a device unless `SDL_AUDIO_DRIVER` is `dummy` and checks that SDL chose it; the test runner
 sets it. The policy and cadence are tested without SDL at all (`FrameQueue`, `dsp_frames_total`); one test runs the real
 stream on the dummy driver.
+
+## The game's filter and send arithmetic (ALBW-68)
+
+What a sound's lowpass and sends reach the mixer through, from the game's code (all run against the original in Unicorn,
+`tests/differential/test_seq_math.py`: `seq_lowpass_hz`, `seq_cos_turn`, `seq_mono_filter`, `seq_voice_filter`; the sends are
+`game_mix_matrix`, `seq_mix_matrix`):
+
+- **The voice apply `0x414730`** reads a flag word (`+0x20`): bit 3 sends the 12 mix levels (`0x414E2C` builds them with `0x414038`, then
+  SetMixParam `0x3E0C30`), bit 4 the one-pole filter, bit 5 the biquad.
+- **One-pole value to Hz `0x413810`**: the voice's value (`+0x38`, 1.0 = open): above 1.0 is 1.0, below 0 is 80 Hz, values under `0x3E0ADE7F`
+  (about 0.1355) are 80 Hz, from 0.9 up (`0x3F666666`) the filter is off (16,000 Hz, `0x3E80`); between, `trunc((x - 0.1355) x 30)` indexes a
+  23-entry table of u16 Hz at `0x6BB410`. At 16,000 Hz and up the filter is disabled.
+- **Hz to coefficients `0x3DE458`**: angle = Hz x 0.008, as 256 steps to a turn; the cosine is `0x3E2230` (a 256-row table at `0x6A6D54` of
+  `{sin, cos, dsin, dcos}`, the result `cos + frac x dcos`); `c = 2 - cos`, `n = sqrt(c c - 1) - c`; `a1 = -trunc(n x 32768)`,
+  `b0 = trunc((n + 1) x 32768)`, both signed 16-bit (`y = b0 x + a1 y1`, Q15).
+- **The biquad `0x414730` / `0x3DE438`**: the voice's type byte (`+0x22`, 1 to 5) picks an object from the table at `0x7164A4`; its virtual
+  function (slot `+8`) turns the voice's value (0 to 1, 0 is off) into a row of five signed 16-bit coefficients (Q14): type 1 row
+  `trunc(x x 111)` (table `0x6BF08C`, 112 rows), type 2 `trunc(x x 96)` (`0x6BF4EC`, 97), type 3 `trunc((2 - x) x x x 121)` (`0x6BF8B6`, 122),
+  types 4 and 5 `trunc((2 - x) x x x 92)` (`0x6BFD7A`, `0x6C011C`, 93 rows each). These are the mixer's `set_biquad` coefficients as they are.
+- **Voice setters**: `0x413ECC` (one-pole value to `+0x38`, flag 4), `0x414428` (biquad value clamped to 0..1 to `+0x3C`, type to `+0x22`, flag 5).
+- **Effects the game starts with** (`0x25B1B4`): the reverb on bus 0 (early 5 ms, late 1,200 ms, pre-delay 15 ms, coloration 0.5, damping
+  0.75, early gain 0.8, late gain 0.9, no high-pass) and the delay on bus 1 (260 ms, feedback 0.6, damping 0.6, surround on); both buses
+  return at 1.0. `SoundPlayer` installs them. Master volume is 1.0 (`0x3DD770` at start-up); the output mode is the console's setting
+  (`0x3DE120` reads byte `0x7A3AA9`), which the player takes as stereo.
+
+The tables come from the player's own `code.bin` (`SoundTables::from_game_code`); nothing is committed.

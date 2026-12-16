@@ -65,6 +65,13 @@ private:
 };
 
 // What plays the voices.
+// A voice's whole mix as the game leaves it: the 12 gains (the volume folded in: main, effect bus A, effect bus B, each front left, front
+// right, rear left, rear right) and the voice's two filters.
+struct SeqVoiceMix {
+    float gain[12];
+    VoiceFilter filter;
+};
+
 class SeqSink {
 public:
     virtual ~SeqSink() {}
@@ -73,6 +80,8 @@ public:
     // Once per frame while the voice sounds: pitch as a ratio of the wave's own rate, and the gains of the left and right output
     // (the volume, pan curve and sends already folded in, as the game's mix matrix leaves them).
     virtual void voice_update(uint32_t handle, float pitch, float gain_left, float gain_right) = 0;
+    // The same with everything the game's voice carries: the effect sends and the filters. A sink that takes only two gains keeps this.
+    virtual void voice_update_mix(uint32_t handle, float pitch, const SeqVoiceMix& m) { voice_update(handle, pitch, m.gain[0], m.gain[1]); }
     virtual void voice_stop(uint32_t handle) = 0;
     // False once the voice has ended by itself (its wave finished) or was taken away.
     virtual bool voice_alive(uint32_t handle) = 0;
@@ -166,7 +175,9 @@ private:
         int last_key = 0x3C;        // +0xF6: the key the last note started on (the glide's start)
         int attack = 0xFF, decay = 0xFF, sustain = 0xFF, release = 0xFF, hold = 0xFF;
         Sweep vol = {127, 127, 0, 0}, vol2 = {127, 127, 0, 0};   // a track starts at full volume (not checked in the game's code)
-        Sweep pan, bend;
+        Sweep pan, bend, span;
+        int send_main = 127, send_a = 0, send_b = 0, biquad_type = 0;   // +0xFF, +0x100, +0x101, +0xFE
+        float f104 = 0.0f, lowpass = 0.0f;                              // +0x104, +0x108
         LfoSlot lfo[4];             // +0xAC, 16 bytes each
         uint8_t lfo_type[4] = {0, 0, 0, 0};   // +0xEC
         float sweep_pitch = 0;      // +0x88: a semitone offset that dies away over the note
@@ -191,7 +202,7 @@ private:
     void open_track(int from, int n, uint32_t off);
     void update_voices();
     void push_track(int ti);
-    bool voice_frame(Voice& v, float* pitch, float* gain_left, float* gain_right);
+    bool voice_frame(Voice& v, float* pitch, SeqVoiceMix* mix);
     void porta_start(Track& t, Voice& v, int key, int len);
 
     Config c_;

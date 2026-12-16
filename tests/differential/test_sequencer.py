@@ -54,5 +54,5 @@ def _t(name):
 
 
 for _n in ['bank_regions', 'bank_refusals', 'seq_file', 'random', 'tick_timing', 'envelope', 'notes_and_waits', 'program_bank_regions', 'flow',
-           'variables', 'varlen', 'sweeps_and_params', 'envelope_in_notes', 'tie_and_mono', 'modulation', 'hostile_sequences', 'wave_tables']:
+           'variables', 'varlen', 'sweeps_and_params', 'envelope_in_notes', 'tie_and_mono', 'modulation', 'hostile_sequences', 'wave_tables', 'sends_and_filters']:
     _t(_n)

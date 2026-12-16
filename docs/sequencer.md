@@ -213,13 +213,12 @@ to 20 (3,047).
 - How the sound entry's volume (0..127) and the player's volume (`0x41712C` stores the player's factor, reached through a virtual table at
   `0x6BB380`) combine; the entry volume is still applied as `volume / 127` at the end, and whether the 2 sequences with volume 0 are meant
   to be silent.
-- The game's master volume in the sound chip (assumed 1.0), the output mode byte `0x7A3AA9` (stereo is used), the pan curve's second
-  voice byte `+0x23` (assumed 0) and a track's pan curve byte (assumed 0), the voice's `+0x38` value (`f148 + 1`), the lowpass and the two
-  effect sends (read from the track, not applied: the mixer has no per-voice filter or sends).
+- The output mode byte `0x7A3AA9` (the console's setting; stereo is used), the pan curve's second voice byte `+0x23` (assumed 0) and a
+  track's pan curve byte (assumed 0).
 - The fade sweep's other direction (track byte `+0x7B`), the surround sweep command, the track's `0xD8` and `0xB5` values, the track
   factors `+0x08`, `+0x0C`, `+0x18` (their commands were not found; the defaults 1.0 are used), and which variables start at what (assumed -1).
 - Whether the real sound chip's mixing matches ours for sequences (only waves were checked, `docs/sound.md`).
-- `0xB4`, `0xD6`..`0xDB`, `0xDD`, `0xDE` and the surround and send commands: parsed and counted, not applied.
+- `0xD6`, `0xDD`, `0xDE` and the surround commands other than `0xD7`: parsed and counted, not applied.
 
 ## FIX markers
 
@@ -227,3 +226,11 @@ Three guards stand where the game's own code has none that was found (what the g
 number reads at most 8 bytes, and a cursor, jump, call or opened track that leaves the command data ends its track (`FIX (A)`); and, in
 `seq_math`, the float to 64-bit conversion reports an error as 0 and the triangle curve's table index is held to 0..4 (`FIX (A)`).
 All are in `docs/fixes.md`.
+
+## Sends, lowpass and biquad (ALBW-68)
+
+The executor (`0x56D830`) stores these in the track: `0xB4` biquad type (`+0xFE`), `0xB5` biquad value (the argument x 1/127, `+0x108`), `0xD7` the
+surround pan sweep, `0xD8` the one-pole value (`(argument - 0x40) / 64`, `+0x104`), `0xD9` send A (`+0x100`), `0xDA` send B (`+0x101`),
+`0xDB` the main send (`+0xFF`). The push (`0x417200`) hands them to the voice, which applies them as in `docs/audio.md`. A voice's one-pole value
+is the pushed `f148 + 1.0`; its biquad value is held between 0 and 1. The opcode numbers were read from the jump table at `0x56D9AC` (index =
+opcode - `0xCD`) and the handlers' stores; the names are not from the SDK.

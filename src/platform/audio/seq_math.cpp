@@ -97,6 +97,15 @@ bool SoundTables::from_game_code(const uint8_t* code, size_t size, SoundTables* 
     std::memcpy(t.amplitude, code + at(amp), sizeof t.amplitude);
     for (int s = 0; s < 2; s++)
         for (int c = 0; c < 3; c++) std::memcpy(t.pan[s][c], code + at(pans[s][c]), sizeof t.pan[s][c]);
+    const uint32_t cut = 0x6BB410, cosa = 0x6A6D54, bq[5] = {0x6BF08C, 0x6BF4EC, 0x6BF8B6, 0x6BFD7A, 0x6C011C};
+    if (size >= at(bq[4]) + 93 * 10) {
+        FilterTables& f = t.filter;
+        std::memcpy(f.cutoff_hz, code + at(cut), sizeof f.cutoff_hz);
+        std::memcpy(f.cos_table, code + at(cosa), sizeof f.cos_table);
+        std::memset(f.biquad, 0, sizeof f.biquad);
+        for (int k = 0; k < 5; k++) std::memcpy(f.biquad[k], code + at(bq[k]), (size_t)kBiquadRows[k] * 10);
+        f.valid = true;
+    }
     *out = t;
     return true;
 }
@@ -456,6 +465,91 @@ void game_sound_voice(const SoundTrackIn& t, const SoundPlayerIn& p, int channel
     out->send[1] = floor0(arr[1]);
     out->pan_set = t.channels == 1 || t.channels == 2;
     out->pan = !out->pan_set ? 0.0f : t.channels == 1 ? pan : channel == 0 ? pan - one : channel == 1 ? pan + one : pan;
+}
+
+// ---- a voice's filters ----------------------------------------------------------------------------------------------------------------
+uint32_t game_lowpass_hz(const FilterTables& f, float x) {   // game 0x413810
+    const float one = game_float(0x3F800000u), zero = 0.0f;
+    const int32_t k90 = (int32_t)0x3F666666u, k_low = (int32_t)0x3E0ADE7Fu;
+    int32_t bits;
+    if (x > one) {
+        x = one;
+    } else if (x < zero) {
+        return 0x50;                                                  // blo: below zero only (a number that is not a number goes on)
+    } else {
+        std::memcpy(&bits, &x, 4);
+        if (bits < k_low) return 0x50;
+    }
+    std::memcpy(&bits, &x, 4);
+    if (k90 <= bits) return 0x3E80;
+    const float s1 = game_float(0x3E0ADE7Fu), s2 = game_float(0x41EFFFFFu);
+    float d = x - s1;
+    d = d * s2;
+    const int32_t i = game_f2i32(d);
+    return f.cutoff_hz[(uint32_t)i < 23u ? (uint32_t)i : 0u];
+}
+
+float game_cos_turn(const FilterTables& f, float x) {   // game 0x3E2230
+    x = x < 0.0f ? -x : (x == 0.0f ? 0.0f : x);
+    const float turn = game_float(0x47800000u);
+    int32_t bits;
+    std::memcpy(&bits, &x, 4);
+    for (int n = 0; bits >= (int32_t)0x47800000u && n < 1000; n++) { x = x - turn; std::memcpy(&bits, &x, 4); }
+    const uint32_t u = game_f2u32(x) & 0xFFFFu;
+    const float whole = (float)u;
+    const float frac = x - whole;
+    const float* row = f.cos_table[u & 0xFFu];
+    float v = row[1];
+    { const float prod = frac * row[3]; v = v + prod; }
+    return v;
+}
+
+void game_mono_filter(const FilterTables& f, uint32_t hz, int16_t* b0, int16_t* a1) {   // game 0x3DE458
+    if (hz > 0x3E80u) hz = 0x3E80u;
+    const float k = game_float(0x3C03126Fu), two = 2.0f, one = 1.0f, q15 = 32768.0f;
+    float s0 = (float)hz;
+    s0 = s0 * k;
+    s0 = game_cos_turn(f, s0);
+    const float c = two - s0;
+    float t;
+    { const float prod = c * c; t = prod - one; }
+    const float sq = std::sqrt(t);
+    const float n = sq - c;
+    const float s1 = n * q15;
+    const float s0b = n + one;
+    const float s2 = s0b * q15;
+    *a1 = (int16_t)(-game_f2i32(s1));
+    *b0 = (int16_t)game_f2i32(s2);
+}
+
+bool game_biquad(const FilterTables& f, int type, float x, int16_t out[5]) {
+    if (type < 1 || type > 5) return false;
+    int32_t row;
+    if (type == 1) {
+        row = game_f2i32(x * 111.0f);
+    } else if (type == 2) {
+        row = game_f2i32(x * 96.0f);
+    } else {
+        const float two = 2.0f;
+        float s0 = two - x;
+        s0 = s0 * x;
+        row = game_f2i32(s0 * (type == 3 ? 121.0f : 92.0f));
+    }
+    const int32_t top = kBiquadRows[type - 1] - 1;
+    row = row > top ? top : row < 0 ? 0 : row;
+    for (int i = 0; i < 5; i++) out[i] = f.biquad[type - 1][row][i];
+    return true;
+}
+
+void game_voice_filter(const FilterTables& f, float value, float lowpass, uint8_t type, VoiceFilter* out) {   // game 0x414730
+    *out = VoiceFilter();
+    if (!f.valid) return;
+    const uint32_t hz = game_lowpass_hz(f, value);
+    if (hz < 0x3E80u) {
+        out->mono = true;
+        game_mono_filter(f, hz, &out->mono_b0, &out->mono_a1);
+    }
+    if (type >= 1 && type <= 5 && !(lowpass <= 0.0f)) out->biquad = game_biquad(f, type, lowpass, out->bq);
 }
 
 }  // namespace albw_audio

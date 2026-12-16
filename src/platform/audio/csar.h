@@ -28,6 +28,8 @@ enum ItemType : uint32_t { kItemSound = 1, kItemSoundGroup = 2, kItemBank = 3, k
 // its own volume, pan and span bytes and sends. The stream file itself carries none (all of this game's streams are version 2.2).
 struct CsarStreamTrack {
     uint8_t volume = 127, pan = 64, span = 0, send_main = 127;
+    uint8_t send_a = 0, send_b = 0;                             // the sends to the two effect buses
+    uint8_t lowpass_freq = 64, biquad_type = 0, biquad_value = 0;   // the track's +0x14..+0x16 (64 is the one-pole filter open)
     std::vector<uint8_t> channels;   // the stream's channel numbers on this track (one or two)
 };
 
@@ -44,8 +46,9 @@ struct CsarSound {
     uint8_t seq_priority = 0;
     bool seq_release_fix = false;
     std::vector<uint32_t> seq_banks;
-    // Stream sounds: the tracks (empty when the entry has none that can be read).
+    // Stream sounds: the tracks (empty when the entry has none that can be read), and the sound's own sends (main, A, B).
     std::vector<CsarStreamTrack> tracks;
+    uint8_t send_main = 127, send_a = 0, send_b = 0;
 };
 
 struct CsarFile {
