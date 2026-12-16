@@ -31,6 +31,21 @@ add_executable(clock_tests EXCLUDE_FROM_ALL tests/clock/clock_tests.cpp)
 target_include_directories(clock_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(clock_tests PRIVATE albw_clock)
 
+# The one settings file (src/platform/settings) and the string table (src/platform/text); docs/config.md. Not called by
+# the game yet.
+add_library(albw_settings STATIC src/platform/settings/settings.cpp)
+target_include_directories(albw_settings PUBLIC src/platform/settings)
+target_link_libraries(albw_settings PUBLIC albw_input albw_clock)
+add_executable(settings_tests EXCLUDE_FROM_ALL tests/settings/settings_tests.cpp)
+target_include_directories(settings_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(settings_tests PRIVATE albw_settings)
+add_library(albw_text STATIC src/platform/text/string_table.cpp)
+target_include_directories(albw_text PUBLIC src/platform/text)
+target_link_libraries(albw_text PUBLIC SDL3::SDL3)
+add_executable(text_tests EXCLUDE_FROM_ALL tests/text/text_tests.cpp)
+target_include_directories(text_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(text_tests PRIVATE albw_text)
+
 add_executable(albw_native src/app/main.cpp)
 target_link_libraries(albw_native PRIVATE SDL3::SDL3)
 

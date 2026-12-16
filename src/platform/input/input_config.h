@@ -25,16 +25,21 @@ struct InputConfig {
 
 InputConfig default_config();
 
-// Parses a config file's text over the defaults. Every problem is added to `problems` (when not null).
+// The tables this module reads from settings.toml; the settings layer reports every other table.
+extern const char* const kInputTables[];   // "keyboard", "gamepad"
+extern const int kInputTableCount;
+
+struct TomlDoc;
+
+// Reads only [keyboard] and [gamepad] from a parsed settings document, over the defaults. Every problem is added to
+// `problems` (when not null). Keys in other tables are not this module's to judge and are left alone.
+InputConfig input_config_from_doc(const TomlDoc& doc, std::vector<std::string>* problems);
+
+// The same from a text holding just this module's tables (a convenience for tests and tools).
 InputConfig parse_config(const std::string& text, std::vector<std::string>* problems);
 
-// Reads a file; a missing file gives the defaults and no problem.
-InputConfig load_config(const std::string& path, std::vector<std::string>* problems);
-
-// The commented default file's text, and writing it (false when the file cannot be written; an existing file is
-// never overwritten: false with `problems` saying so).
-std::string default_config_text();
-bool write_default_config(const std::string& path, std::vector<std::string>* problems);
+// This module's commented section of the default settings file: the [keyboard] and [gamepad] tables.
+std::string default_settings_section();
 
 // Does this name work as a binding? (true for a key name for keyboard, a button, trigger or position for gamepad)
 bool valid_keyboard_binding(const std::string& name);

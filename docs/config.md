@@ -9,13 +9,32 @@ needs no library here (`src/platform/input/toml_lite.cpp` reads the small part w
 `key = "text" | whole number | true | false | ["a", "b"]`, and `#` comments). albw-native's own input file is a
 custom `key = value` format; ours is TOML so other settings can share the format.
 
-Paths are not fixed in code: the program that uses a module passes in the file's path (the per-user folder comes from
-SDL's per-user path when the game is wired up). A missing file means defaults; `write_default_config(path)` writes the
-commented default file once and never overwrites a file that exists.
+## One file: settings.toml (src/platform/settings)
 
-## input.toml (src/platform/input)
+The player has **one** settings file, `settings.toml`, with a table per module: `[keyboard]` and `[gamepad]` (input),
+`[clock]`, and later `[video]`, `[audio]` and others as those modules arrive. "Stupid simple" (m1) means one place to
+look.
 
-The full commented default is written by `default_config_text()`; this is what it holds.
+- **Each module reads only its own tables** from the parsed document (`input_config_from_doc`, `clock_config_from_doc`)
+  and judges only the keys inside them: a key it does not know in its own table is reported and ignored; another
+  module's table is left alone.
+- **A table nobody owns is reported once** (`document_problems`), however many keys it holds or times its header
+  appears; a sub-table counts under its first name (`[extras.deeper]` is `[extras]`). A key outside any table is
+  reported too. Modules register their tables in `builtin_sections()`; a module that arrives adds a line there and its
+  own `default_settings_section()`.
+- **The default file is put together from each module's section** (`default_settings_text`): a header comment, then each
+  module's commented section in order. `write_default_settings(path, text)` writes it only when no file exists and never
+  overwrites one (the check and the write are two steps, so the file is not created atomically). A missing file is an empty document, so every module takes its defaults (`load_settings_file`).
+- Paths are UTF-8 everywhere and the files are opened through SDL, so a Windows user name with non-ASCII letters works.
+- Paths are not fixed in code: the program passes the file's path in (the per-user folder comes from SDL's per-user path
+  when the game is wired up).
+- The old per-module files (`input.toml`, `clock.toml`) never shipped; there is nothing to migrate.
+
+The input and clock sections below describe the tables each module owns.
+
+## [keyboard] and [gamepad] (src/platform/input)
+
+The commented section is `default_settings_section()` in the input module; this is what it holds.
 
 | table | key | meaning | default |
 |---|---|---|---|
@@ -39,11 +58,31 @@ buttons are unbound; the one-screen menus (ALBW-14) will take some.
 No text in these files or in the module is shown to a player: the comments in the written file are for the person
 editing it. Anything the game later shows about input goes in the string table.
 
-## clock.toml (src/platform/clock)
+## [clock] (src/platform/clock)
 
 | table | key | meaning | default |
 |---|---|---|---|
 | `[clock]` | `stall_cap_ms` | the most real time one drawn frame can add to the game's owed time, so a stall (a debugger, a dragged window, a sleeping laptop) does not make the game race to catch up; 17 to 5000 | 250 |
 
-`default_clock_config_text()` gives the commented file. The same rules: an unknown key is reported and ignored, a bad
-value keeps the default.
+`default_settings_section()` in the clock module gives its commented section. The same rules: an unknown key is
+reported and ignored, a bad value keeps the default.
+
+## The string table: shared/strings.csv (src/platform/text)
+
+Every piece of text we write (menus, options, the HUD, setup, messages) lives in `shared/strings.csv`; code refers to
+the key, never the text.
+
+- **UTF-8 CSV**, opened in any spreadsheet app and diffed in git. Columns: `key`, `context` (a note for translators: where
+  it appears, what a placeholder is), then one column per language, `en` first. A spreadsheet app may write a
+  byte-order mark and CRLF line ends; both are read.
+- **Quoting** is standard CSV: a field with a comma, a quote or a newline is in double quotes, a quote inside is doubled.
+- **Lookup** (`StringTable::get`): the requested language; if that cell is empty or the language has no column, `en`;
+  if that is empty too, **the key itself**, so a missing string shows on screen instead of hiding.
+- **Placeholders** are named, `{count}`, filled by `format(key, {{"count", "3"}})`, so a translation can reorder them. A
+  name with no value is left as written (the gap shows); `{{` and `}}` are literal braces.
+- A repeated key keeps the first and is reported; a row with no key is skipped and reported; a file with no `key` column
+  is refused.
+- **The game's own dialogue never goes here.** It is the game's data, read from the player's copy. Whether a fan
+  translation of it may ship is decided per project.
+- Today the file holds one example row (`example.items_found`) that shows the format; delete it when the first real
+  string is added.

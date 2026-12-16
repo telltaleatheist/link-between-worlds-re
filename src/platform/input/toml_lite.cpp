@@ -1,5 +1,6 @@
 #include "toml_lite.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 
@@ -101,6 +102,7 @@ TomlDoc parse_toml(const std::string& text) {
                 continue;
             }
             table = trim(line.substr(1, close - 1));
+            if (std::find(doc.tables.begin(), doc.tables.end(), table) == doc.tables.end()) doc.tables.push_back(table);
             continue;
         }
         size_t eq = line.find('=');

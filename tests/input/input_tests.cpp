@@ -264,14 +264,12 @@ static void test_hot_plug_and_several_pads() {
     CHECK(s.held == 0, "keyboard-only state with no pad");
 }
 
-static const char* kTmp = "input_tests_config.toml";
-
 static void test_config() {
     std::vector<std::string> problems;
     InputConfig d = default_config();
 
     // The written default file reads back as the defaults, with no problem.
-    InputConfig back = parse_config(default_config_text(), &problems);
+    InputConfig back = parse_config(default_settings_section(), &problems);
     CHECK(problems.empty(), "the default file has no problems");
     CHECK(back.keyboard == d.keyboard && back.gamepad == d.gamepad && back.circle_pad == d.circle_pad &&
               back.deadzone == d.deadzone && back.outer == d.outer && back.trigger_threshold == d.trigger_threshold,
@@ -282,8 +280,6 @@ static void test_config() {
     // An empty file, and a missing file, give the defaults.
     InputConfig e = parse_config("", &problems);
     CHECK(problems.empty() && e.gamepad == d.gamepad && e.deadzone == 15, "an empty file gives the defaults");
-    InputConfig m = load_config("no_such_folder/no_such_file.toml", &problems);
-    CHECK(problems.empty() && m.keyboard == d.keyboard, "a missing file gives the defaults and no problem");
 
     // Overrides, comments, a list, a missing key.
     InputConfig o = parse_config(
@@ -299,9 +295,15 @@ static void test_config() {
 
     // An unknown key is reported and ignored; the file still works.
     InputConfig u = parse_config("[keyboard]\nturbo = \"T\"\na = \"Space\"\n[extras]\nfoo = 1\n", &problems);
-    CHECK(problems.size() == 2, "two unknown keys reported");
+    CHECK(problems.size() == 1, "the unknown key is reported (the unowned [extras] table is the settings layer's to report)");
     CHECK(u.keyboard["a"] == std::vector<std::string>{"Space"} && u.keyboard.count("turbo") == 0,
           "the known key applies, the unknown one is dropped");
+
+    // Another module's table is not this module's to judge; this module's own table still is.
+    parse_config("[clock]\nstall_cap_ms = 5\nturbo = 1\n[video]\nfull = true\n", &problems);
+    CHECK(problems.empty(), "keys in other modules' tables are left alone");
+    parse_config("[keyboard]\nstall_cap_ms = 5\n", &problems);
+    CHECK(problems.size() == 1, "another module's key inside this module's table is unknown");
 
     // A bad value keeps that key's default and says so.
     InputConfig b = parse_config("[gamepad]\ndeadzone = 250\nouter = \"wide\"\na = \"fireball\"\ncircle_pad = \"middle\"\n"
@@ -314,16 +316,6 @@ static void test_config() {
     // Broken syntax: the good lines still apply.
     InputConfig s = parse_config("[gamepad\ndeadzone = 30\n[keyboard]\nthis is not toml\nb = \"Space\"\n", &problems);
     CHECK(!problems.empty() && s.keyboard["b"] == std::vector<std::string>{"Space"}, "a broken line is reported, the rest read");
-
-    // Writing the default file: made once, never overwritten.
-    std::remove(kTmp);
-    CHECK(write_default_config(kTmp, &problems), "the default file is written");
-    InputConfig w = load_config(kTmp, &problems);
-    CHECK(problems.empty() && w.gamepad == d.gamepad, "the written file loads as the defaults");
-    { std::ofstream f(kTmp, std::ios::trunc); f << "[gamepad]\ndeadzone = 40\n"; }
-    CHECK(!write_default_config(kTmp, &problems), "an existing file is not overwritten");
-    CHECK(load_config(kTmp, &problems).deadzone == 40, "the existing file is untouched");
-    std::remove(kTmp);
 }
 
 int main(int argc, char** argv) {

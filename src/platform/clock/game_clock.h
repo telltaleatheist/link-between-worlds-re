@@ -16,6 +16,8 @@
 #include <string>
 #include <vector>
 
+#include "../input/toml_lite.h"
+
 namespace albw_clock {
 
 constexpr uint64_t kStepsPerSecond = 60;            // decision #812 (the hardware's real rate is in docs/clock.md)
@@ -26,13 +28,17 @@ struct ClockConfig {
     int stall_cap_ms = 250;   // the most real time one frame can add to the owed time (config key stall_cap_ms)
 };
 
-// Reads [clock] from a TOML text over the defaults: stall_cap_ms, 17 to 5000. Unknown keys and bad values are
-// reported in `problems` (when not null); a bad value keeps the default.
-ClockConfig parse_clock_config(const std::string& text, std::vector<std::string>* problems);
-ClockConfig load_clock_config(const std::string& path, std::vector<std::string>* problems);
+// The table this module reads from settings.toml; the settings layer reports every other table.
+extern const char* const kClockTable;   // "clock"
 
-// The commented default file's text.
-std::string default_clock_config_text();
+// Reads only [clock] from a parsed settings document, over the defaults: stall_cap_ms, 17 to 5000. Unknown keys in
+// [clock] and bad values are reported in `problems` (when not null); a bad value keeps the default.
+ClockConfig clock_config_from_doc(const albw_input::TomlDoc& doc, std::vector<std::string>* problems);
+// The same from a text holding just [clock] (a convenience for tests and tools).
+ClockConfig parse_clock_config(const std::string& text, std::vector<std::string>* problems);
+
+// This module's commented section of the default settings file.
+std::string default_settings_section();
 
 class GameClock {
 public:

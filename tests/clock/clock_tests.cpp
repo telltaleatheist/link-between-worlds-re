@@ -188,11 +188,9 @@ static void test_refresh_hook_once_per_step() {
 
 static void test_config() {
     std::vector<std::string> problems;
-    ClockConfig d = parse_clock_config(default_clock_config_text(), &problems);
+    ClockConfig d = parse_clock_config(default_settings_section(), &problems);
     CHECK(problems.empty() && d.stall_cap_ms == 250, "the default file reads back as the default (250 ms)");
     CHECK(parse_clock_config("", &problems).stall_cap_ms == 250 && problems.empty(), "an empty file gives the default");
-    CHECK(load_clock_config("no_such_dir/no_such.toml", &problems).stall_cap_ms == 250 && problems.empty(),
-          "a missing file gives the default and no problem");
     CHECK(parse_clock_config("[clock]\nstall_cap_ms = 500 # half a second\n", &problems).stall_cap_ms == 500 &&
               problems.empty(),
           "a value with a comment after it");
@@ -202,6 +200,10 @@ static void test_config() {
     CHECK(b.stall_cap_ms == 250 && problems.size() == 1, "a number out of range keeps the default");
     b = parse_clock_config("[clock]\nstall_cap_ms = \"long\"\n", &problems);
     CHECK(b.stall_cap_ms == 250 && problems.size() == 1, "a word where a number belongs keeps the default");
+    parse_clock_config("[keyboard]\na = \"X\"\n[extras]\nfoo = 1\n[clock]\nstall_cap_ms = 300\n", &problems);
+    CHECK(problems.empty(), "keys in other modules' tables are left alone");
+    CHECK(parse_clock_config("[keyboard]\nstall_cap_ms = 100\n", &problems).stall_cap_ms == 250,
+          "the clock's key in another module's table is not read");
     b = parse_clock_config("[clock]\nstall_cap_ms = 5\n", &problems);
     CHECK(b.stall_cap_ms == 250 && problems.size() == 1, "a cap below one step is refused");
 }

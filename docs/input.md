@@ -6,7 +6,7 @@ called by the game: the game's HID boundary functions (the `hid` rows of `docs/p
 
 ## API
 
-    albw_input::PadInput in(albw_input::load_config(path, &problems));
+    albw_input::PadInput in(albw_input::input_config_from_doc(settings_doc, &problems));   // settings.toml, docs/config.md
     in.scan_connected();                         // after SDL_Init(SDL_INIT_GAMEPAD)
     // each SDL event: in.handle_event(e);       // hot-plug (SDL_EVENT_GAMEPAD_ADDED / _REMOVED)
     albw_input::PadState s = in.update();        // once per step: held, pressed, released, cpad_x, cpad_y

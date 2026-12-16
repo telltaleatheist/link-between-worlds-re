@@ -6,7 +6,7 @@ layer will call it from its frame loop, and the engine's vblank wait will be fed
 
 ## What it does
 
-    albw_clock::GameClock clock(load_clock_config(path, &problems));
+    albw_clock::GameClock clock(albw_clock::clock_config_from_doc(settings_doc, &problems));   // settings.toml
     clock.set_refresh_hook([](uint64_t step) { /* send the 3DS refresh (vblank) signal */ });
     // each drawn frame:
     int owed = clock.begin_frame(host_monotonic_ns);

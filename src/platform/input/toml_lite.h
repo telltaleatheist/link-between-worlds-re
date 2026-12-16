@@ -16,6 +16,7 @@ struct TomlValue {
 };
 
 struct TomlDoc {
+    std::vector<std::string> tables;           // every [table] header read, in order, once each
     std::map<std::string, TomlValue> values;   // keyed "table.key" (or just "key" before any table)
     std::vector<std::string> errors;           // one line each: "line N: what"
 };

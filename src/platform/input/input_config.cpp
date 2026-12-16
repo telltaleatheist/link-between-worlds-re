@@ -4,8 +4,6 @@
 
 #include <cstdio>
 #include <cstring>
-#include <fstream>
-#include <sstream>
 
 #include "toml_lite.h"
 
@@ -81,11 +79,12 @@ InputConfig default_config() {
     return c;
 }
 
-InputConfig parse_config(const std::string& text, std::vector<std::string>* problems_out) {
+const char* const kInputTables[] = {"keyboard", "gamepad"};
+const int kInputTableCount = 2;
+
+InputConfig input_config_from_doc(const TomlDoc& doc, std::vector<std::string>* problems_out) {
     InputConfig c = default_config();
     std::vector<std::string> problems;
-    TomlDoc doc = parse_toml(text);
-    for (const std::string& e : doc.errors) problems.push_back(e);
 
     apply_bindings(doc, "keyboard", c.keyboard, valid_keyboard_binding, problems);
     apply_bindings(doc, "gamepad", c.gamepad, valid_gamepad_binding, problems);
@@ -108,9 +107,10 @@ InputConfig parse_config(const std::string& text, std::vector<std::string>* prob
         if (it->second.type == TomlValue::kString && (s == "left" || s == "right" || s == "none")) c.circle_pad = s;
         else problems.push_back("gamepad.circle_pad: expected \"left\", \"right\" or \"none\"; kept \"" + c.circle_pad + "\"");
     }
-    // Keys that mean nothing here are reported and left alone (old and new files keep working).
+    // Keys in this module's tables that mean nothing are reported and left alone (old and new files keep working).
     for (const auto& kv : doc.values) {
         const std::string& k = kv.first;
+        if (k.compare(0, 9, "keyboard.") != 0 && k.compare(0, 8, "gamepad.") != 0) continue;   // another module's table
         bool known = k == "gamepad.deadzone" || k == "gamepad.outer" || k == "gamepad.trigger_threshold" ||
                      k == "gamepad.circle_pad";
         for (const char* t : {"keyboard.", "gamepad."})
@@ -121,23 +121,20 @@ InputConfig parse_config(const std::string& text, std::vector<std::string>* prob
     return c;
 }
 
-InputConfig load_config(const std::string& path, std::vector<std::string>* problems) {
-    std::ifstream f(path);
-    if (!f) {
-        if (problems) problems->clear();
-        return default_config();
-    }
-    std::stringstream ss;
-    ss << f.rdbuf();
-    return parse_config(ss.str(), problems);
+InputConfig parse_config(const std::string& text, std::vector<std::string>* problems) {
+    TomlDoc doc = parse_toml(text);
+    std::vector<std::string> p;
+    InputConfig c = input_config_from_doc(doc, &p);
+    for (const std::string& e : doc.errors) p.push_back(e);
+    if (problems) *problems = p;
+    return c;
 }
 
-std::string default_config_text() {
+std::string default_settings_section() {
     InputConfig d = default_config();
     std::string t =
-        "# Controller and keyboard bindings. Edit by hand; a missing key takes its default and an unknown key is ignored.\n"
-        "# Each action takes one name or a list: [\"X\", \"Space\"]. An empty list [] leaves the action unbound.\n"
-        "#\n"
+        "# ---- Keyboard and controller. Each action takes one name or a list: [\"X\", \"Space\"]. An empty list []\n"
+        "# leaves the action unbound.\n"
         "# Actions: a b x y l r zl zr start select (the 3DS's buttons), up down left right (its D-pad),\n"
         "# cpad_up cpad_down cpad_left cpad_right (the Circle Pad pushed fully, for keys or buttons).\n"
         "\n"
@@ -161,23 +158,6 @@ std::string default_config_text() {
          "# Percent of a trigger's travel that presses ZL or ZR (1 to 100).\n"
          "trigger_threshold = " + std::to_string(d.trigger_threshold) + "\n";
     return t;
-}
-
-bool write_default_config(const std::string& path, std::vector<std::string>* problems) {
-    {
-        std::ifstream exists(path);
-        if (exists) {
-            if (problems) problems->push_back("the file already exists; not overwritten");
-            return false;
-        }
-    }
-    std::ofstream f(path, std::ios::binary);
-    if (!f) {
-        if (problems) problems->push_back("cannot write the file");
-        return false;
-    }
-    f << default_config_text();
-    return (bool)f;
 }
 
 }  // namespace albw_input

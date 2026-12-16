@@ -1,8 +1,5 @@
 #include "game_clock.h"
 
-#include <fstream>
-#include <sstream>
-
 #include "../input/toml_lite.h"
 
 namespace albw_clock {
@@ -48,12 +45,13 @@ uint64_t GameClock::ticks_for_steps(uint64_t steps) {
     return (steps / kStepsPerSecond) * kTickRate + (steps % kStepsPerSecond) * kTickRate / kStepsPerSecond;
 }
 
-ClockConfig parse_clock_config(const std::string& text, std::vector<std::string>* problems_out) {
+const char* const kClockTable = "clock";
+
+ClockConfig clock_config_from_doc(const albw_input::TomlDoc& doc, std::vector<std::string>* problems_out) {
     ClockConfig c;
     std::vector<std::string> problems;
-    albw_input::TomlDoc doc = albw_input::parse_toml(text);
-    for (const std::string& e : doc.errors) problems.push_back(e);
     for (const auto& kv : doc.values) {
+        if (kv.first.compare(0, 6, "clock.") != 0) continue;   // another module's table
         if (kv.first == "clock.stall_cap_ms") {
             if (kv.second.type == albw_input::TomlValue::kInt && kv.second.num >= 17 && kv.second.num <= 5000)
                 c.stall_cap_ms = (int)kv.second.num;
@@ -68,20 +66,17 @@ ClockConfig parse_clock_config(const std::string& text, std::vector<std::string>
     return c;
 }
 
-ClockConfig load_clock_config(const std::string& path, std::vector<std::string>* problems) {
-    std::ifstream f(path);
-    if (!f) {
-        if (problems) problems->clear();
-        return ClockConfig();
-    }
-    std::stringstream ss;
-    ss << f.rdbuf();
-    return parse_clock_config(ss.str(), problems);
+ClockConfig parse_clock_config(const std::string& text, std::vector<std::string>* problems) {
+    albw_input::TomlDoc doc = albw_input::parse_toml(text);
+    std::vector<std::string> p;
+    ClockConfig c = clock_config_from_doc(doc, &p);
+    for (const std::string& e : doc.errors) p.push_back(e);
+    if (problems) *problems = p;
+    return c;
 }
 
-std::string default_clock_config_text() {
-    return "# The game's clock. A missing key takes its default; an unknown key is ignored.\n"
-           "\n"
+std::string default_settings_section() {
+    return "# ---- The game's clock.\n"
            "[clock]\n"
            "# After a stall (a debugger, a dragged window, a sleeping laptop) the game is owed at most this much time,\n"
            "# in milliseconds (17 to 5000), so it does not race to catch up. 250 is 15 steps.\n"
