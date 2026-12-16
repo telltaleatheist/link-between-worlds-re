@@ -122,6 +122,10 @@ def check_ncch(dump, base, label, results, info):
             info.setdefault("name", exh[:8].rstrip(b"\0").decode(errors="replace"))
             # system control info, offset 0x0E: remaster version, a cartridge's title version
             info.setdefault("remaster", struct.unpack("<H", exh[0x0E:0x10])[0])
+            # code set info: text, rodata and data (address, pages, size) at 0x10, 0x20, 0x30; bss size at 0x3C
+            info.setdefault("layout", [(nm,) + struct.unpack("<III", exh[o:o + 12])
+                                       for nm, o in (("text", 0x10), ("rodata", 0x20), ("data", 0x30))]
+                            + [("bss", 0, 0, struct.unpack("<I", exh[0x3C:0x40])[0])])
         else:
             exh = None
 
@@ -298,6 +302,9 @@ def main():
     print("Title:   %s (%s)" % (info.get("title") or info.get("name", "?"), product))
     print("Region:  %s" % region)
     print("Version: %s" % info.get("version", "?"))
+    for nm, addr, pages, size in info.get("layout", []):
+        print("Segment: %-6s %s%d bytes%s" % (nm, "address 0x%X, " % addr if addr else "",
+                                              size, ", %d pages" % pages if pages else ""))
     ok = all(r for _, r in results)
     if code is not None:
         print("code.bin: %s bytes, SHA-1 %s" % (format(len(code), ","), hashlib.sha1(code).hexdigest()))

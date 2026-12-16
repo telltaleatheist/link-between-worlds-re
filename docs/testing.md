@@ -1,0 +1,46 @@
+# Tests
+
+## What runs
+
+The differential tests run a function from the original code (`code.bin`, the player's own) in Unicorn's ARM emulator
+and the same function from our sources built for the host, on the same inputs, and compare the results. Nothing in the
+game runs under the emulator.
+
+- `tests/differential/arm_original.py`: loads `code.bin` as the 3DS maps it, calls one function, reads `r0` and `s0` and
+  any memory. Floating point starts as the game's threads run it (`docs/arm-arithmetic.md`).
+- `tests/differential/native.py` and `tests/native/`: builds the sources under test (clang, `-O2 -fwrapv
+  -ffp-contract=off`) into a shared library and loads it with ctypes. The harness there turns on the host's
+  flush-to-zero and default-NaN modes around each call.
+- `tests/differential/test_*.py`: the tests. Each registers with `@test(name, sources=[...])`, naming the repo sources it
+  reaches. The examples: `cross_003E2298` (a vector operation), `round60_00429F94` (a float-to-int conversion),
+  `strlen_00103CBC` (a string helper), and `arm_fpscr_mode` (the harness's own mode).
+- Python with `unicorn` (`pip install unicorn`), a C++ compiler on the path (`CXX`, default `clang++`). The same shape as the
+  other rebuilds' differential tests: Python for drawing inputs and comparing, ctypes for the native side.
+
+`code.bin` comes from `ALBW_CODE_BIN`, else `code.bin` in the repo root (git-ignored; `tools/dump_check.py
+--extract-code` makes it from your own dump). Its SHA-1 is checked. No game bytes are in the repo.
+
+Inputs are drawn on purpose: zeros of both signs, denormals, the smallest and largest normals, the int limits as floats,
+infinities, quiet and signaling NaNs with payloads, then more from a fixed seed. Floats compare as bit patterns, with all
+NaNs counted alike (the host may give a different NaN pattern); integers and memory compare exactly.
+
+## The test ledger
+
+`tools/test_ledger.py` runs them and remembers what passed.
+
+    python3 tools/test_ledger.py run --tests cross_003E2298,strlen_00103CBC
+    python3 tools/test_ledger.py status
+    python3 tools/test_ledger.py selftest
+
+- A test's fingerprint is the content of the harness (`tests/differential/` except the tests' own modules, and
+  `tests/native/`), the test's module, the repo sources it lists, the versions of Python, Unicorn and the compiler, and
+  the SHA-1 of the `code.bin` it runs against. A test that passed on its fingerprint is skipped. Change one test's
+  sources and only it reruns; change the harness and all do.
+- A run without `--tests` (everything), `--force`, and a run the ledger estimates at 30 minutes or more each need a
+  `--reason`, written on the ledger's lines.
+- Every run is capped (`--mem-gb`, default 4, and `--secs`, default 1800) by `tests/differential/run_capped.py`.
+- The ledger is `$ALBW_TEST_LEDGER` (one file shared by all checkouts on a machine), else `build/test-ledger.jsonl`.
+  `ALBW_TEST_PYTHON` names the Python that has `unicorn`.
+
+Every new test is shown to fail: break the source it compares, see the failing checks, restore from a saved copy, touch
+it, and see the ledger find the restored code's earlier pass.

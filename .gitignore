@@ -21,3 +21,4 @@ logs/autodecomp/
 # merge cleanup: logs and backups never committed
 logs/
 *.bak
+/build/

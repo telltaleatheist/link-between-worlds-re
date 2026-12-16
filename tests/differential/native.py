@@ -1,0 +1,94 @@
+"""The native side: the repo's own sources for the example functions, built for the host and loaded with ctypes.
+
+Each source is compiled on its own (clang, -O2, -fwrapv, floating-point contraction off so a multiply and an add
+round as two steps, as the 3DS's VFP does), then linked with tests/native/harness.cpp into one shared library in
+the build folder (ALBW_TEST_BUILD, default <repo>/build/difftests). It is rebuilt when a source, a header the
+compiler listed, or the harness changed.
+"""
+import ctypes
+import hashlib
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+# (source, extra compiler flags): the functions the tests call (tests/native/harness.cpp names them).
+SOURCES = [
+    ('src/work8/lead/matched_1020/003E2298.cpp', []),
+    ('src/work7/gpt27/func_00429F94.cpp', []),
+    ('src/work8/lead/matched_1020/00103CBC.c',
+     ['-x', 'c', '-Df=albw_f_00103CBC', '-include', str(ROOT / 'tests/native/arm_intrinsics.h'),
+      '-Wno-pointer-to-int-cast']),
+]
+HARNESS = 'tests/native/harness.cpp'
+COMMON = ['-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-fPIC', '-w']
+
+
+def build_dir():
+    return Path(os.environ.get('ALBW_TEST_BUILD') or ROOT / 'build' / 'difftests')
+
+
+def compiler():
+    return os.environ.get('CXX', 'clang++')
+
+
+def compiler_version():
+    r = subprocess.run([compiler(), '--version'], capture_output=True, text=True)
+    return r.stdout.splitlines()[0] if r.stdout else ''
+
+
+def lib_name():
+    return 'albwnative.dll' if sys.platform == 'win32' else 'libalbwnative.dylib' if sys.platform == 'darwin' \
+        else 'libalbwnative.so'
+
+
+def stamp_of(inputs):
+    h = hashlib.sha256(compiler_version().encode())
+    for p in inputs:
+        h.update(Path(p).read_bytes())
+    for flags in [s[1] for s in SOURCES]:
+        h.update(' '.join(flags).encode())
+    return h.hexdigest()
+
+
+def build():
+    """Build the library if its sources changed; returns its path."""
+    out = build_dir()
+    out.mkdir(parents=True, exist_ok=True)
+    srcs = [ROOT / s for s, _ in SOURCES] + [ROOT / HARNESS, ROOT / 'tests/native/arm_intrinsics.h']
+    lib = out / lib_name()
+    stamp = out / 'stamp'
+    want = stamp_of(srcs)
+    if lib.is_file() and stamp.is_file() and stamp.read_text() == want:
+        return lib
+    objs = []
+    for (src, flags) in SOURCES + [(HARNESS, [])]:
+        obj = out / (Path(src).stem + '.o')
+        cmd = [compiler(), '-c', *COMMON, *flags, str(ROOT / src), '-o', str(obj)]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit('native.py: %s failed:\n%s' % (' '.join(cmd), r.stderr))
+        objs.append(str(obj))
+    r = subprocess.run([compiler(), '-shared', '-o', str(lib), *objs], capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit('native.py: link failed:\n' + r.stderr)
+    stamp.write_text(want)
+    return lib
+
+
+_lib = None
+
+
+def load():
+    global _lib
+    if _lib is None:
+        _lib = ctypes.CDLL(str(build()))
+        f32p = ctypes.POINTER(ctypes.c_float)
+        _lib.albw_t_cross.argtypes = [f32p, f32p, f32p]
+        _lib.albw_t_round60.argtypes = [ctypes.c_float]
+        _lib.albw_t_round60.restype = ctypes.c_int
+        _lib.albw_t_strlen.argtypes = [ctypes.c_void_p]
+        _lib.albw_t_strlen.restype = ctypes.c_int
+    return _lib
