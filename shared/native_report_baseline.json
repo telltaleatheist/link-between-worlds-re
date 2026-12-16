@@ -1,0 +1,17 @@
+{
+ "summary": {
+  "causes": {
+   "operator new declared with a 32-bit size": 953,
+   "armcc intrinsic or function-like keyword": 222,
+   "pointer stored in a 32-bit integer": 124,
+   "armcc __svc declaration": 100,
+   "hex literal ending in e, then a minus (0x8e-0xf)": 1148,
+   "other C++ the host compiler rejects": 13,
+   "missing header": 119,
+   "goto across an initialization": 9,
+   "function declared twice with different types": 22,
+   "undeclared function (implicit declaration)": 1
+  },
+  "sources": 15849
+ }
+}

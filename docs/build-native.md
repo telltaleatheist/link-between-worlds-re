@@ -15,8 +15,9 @@ python3 tools/native_report.py build --log build.log                  # sort the
 - `albw_native` (src/app/main.cpp) opens an SDL3 window and quits. With `SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy`
   it prints the driver name and exits 0 (checked on macOS, Apple Silicon).
 - `albw_game` is an object library: one object per source file, no link. The flags are `-fwrapv -ffp-contract=off
-  -fno-fast-math`, 64-bit clang with `-std=gnu++14` / `gnu99`, include paths `src/crt` and `shared/include`, warnings off.
-  `-ferror-limit=20` caps the errors shown per file.
+  -fno-fast-math -fms-extensions`, 64-bit clang with `-std=gnu++14` / `gnu99`, include paths `src/crt` and
+  `shared/include`, `-include src/crt/armcc_compat.h`, warnings off. `-ferror-limit=20` caps the errors shown per file.
+  Each file is compiled through `tools/native_cc.py` (see Result).
 - The sources come from `shared/native_sources.txt`, made by `tools/native_sources.py` from `functions.json`: every
   function with status `honest`, plus `hack` ones whose only reasons are source-shape tricks (`identical_arms`, `perm_t`,
   `dummy_local`, `volatile_dummy`, `__schedule_barrier`). Left out: `hack` with `asm` or `weak` (68 functions),
@@ -26,82 +27,102 @@ python3 tools/native_report.py build --log build.log                  # sort the
 
 ## Result
 
-Of 15,849 source files, 13,138 compile and 2,711 do not (17 %). Of the 109 `hack` files taken, 95 fail, mostly on
-`__schedule_barrier`: the intrinsic is not declared. The failures cluster by folder: work7 (1,496) and work8 (1,210),
-the two biggest source folders, which carry nearly all the files.
+Of 15,849 source files, **15,134 compile and 715 do not (4.5 %)**; the first run (ALBW-21) had 13,138 and 2,711. 490 of
+the 715 fail because a pointer is cast to a 32-bit integer, on purpose (below). The full build (`ninja -k 0 -j10`, 20
+cores) takes about 3 minutes (176 s). The sweep
+(ALBW-28) changed no upstream file. It added:
 
-"First error" puts each failed file under the cause of the first error it printed. "Any error shown" counts a file under
-every cause that appears in its (up to 20) errors, so it shows what a first fix would uncover. Several of the biggest
-causes sit in one shared header (`range.h`), so one edit clears more than a thousand files, and the counts that come
-after will be different.
+- `-fms-extensions`: clang then lexes `0x8e-0xf` as three tokens, as armcc did (1,148 files, all from the many copies of
+  `range.h`), and accepts `__declspec` and `__forceinline`. A side effect, checked: the same flag turns the error for a
+  pointer cast to a smaller integer into silence (next section).
+- `src/crt/armcc_compat.h`, force-included into every source of the native build only (`-include`): armcc's keywords and
+  intrinsics (`__svc`, `__schedule_barrier`, `__sqrtf`, `__current_pc`, `__usat`, `__uqsub8`, `__ldrex` and the rest), each
+  commented with what armcc did. The `__svc` calls are plain declarations; the platform layer will provide them.
+- `tools/native_cc.py`, a compiler launcher, because two things have no compiler switch. A source is first compiled as it
+  is; only one that fails on a known message (the `operator new` size, the thread-local register, armcc's own include
+  folder) is preprocessed, fixed and compiled again: (1) a declaration of `operator new` / `new[]` gets `size_t` as its size type, where the
+  sources say `u32` (armcc's `size_t` was 32 bits; 953 first errors); (2) the read of the 3DS's thread-local block from a
+  coprocessor register becomes a call of `albw_tls()`, which the platform layer provides. It also points an `#include` of
+  armcc's own header folder at the host's, and compiles the upstream `.c` files that say `extern "C"` as C++. Nothing it
+  changes is on disk; diagnostics keep the original file names and lines.
 
-A trial of the link was not done; counting what the compiled objects leave undefined is cheap: **12,208 distinct symbols**
-are referenced and defined in no compiled object (not sorted by kind: calls into the 2,711 failed files are among them, and
-so are the game's globals and the system calls). This is not a link, only a size of the job.
+## The pointer casts
+
+The game keeps addresses in 32-bit words, and the sources cast between pointers and `u32`. On a 64-bit host the cast from
+a pointer to a smaller integer cuts the pointer in half. clang calls that an error, but `-fms-extensions` (needed for the
+hex numbers) turns it into a warning, and the first version of this sweep hid it with `-w`, so 197-odd files built clean
+and would have truncated pointers at run time. Now the build says what it means: all warnings are off except
+`-Werror=pointer-to-int-cast` (a pointer cast to a smaller integer fails the file) and `-Wint-to-pointer-cast` (an
+integer widened to a pointer is shown, not an error yet).
+
+- **490 files fail on the first, 512 in all** (the table's first row). They wait for the 64-bit plan (ALBW-22), which
+  will either fix each cast or hold game pointers in 4-byte words.
+- **The reverse cast** shows as a warning: 9,461 warnings at 8,113 distinct source lines, in 1,365 compiled files
+  (a header that casts is counted once per file that includes it). Not an error yet.
+
+With the pointer errors showing, a file stops reporting later errors only at 20, so the other causes below are a lower
+bound for the files that also have a pointer cast.
+
+## What did not move
+
+- **Missing headers (109)**: the files under `audit_reloc/fix/src` include `range.h`, `en207.h`, `../a5.h` and similar
+  headers that are not in the repository next to them (78 `range.h`, 10 `en207.h`); there is also a handful elsewhere. The
+  upstream history has no such files either (checked with `git log` on the folder). They come from an export that left them
+  behind; which of the 24 `range.h` copies each wants is not known, so it is not guessed here.
+- **Two declarations of one function (81)**: `*_replace_weak2tmpl_*` sources redeclare `extern "C"` functions with a
+  parameter type that has a different name from the one in `weak2tmpl/units/sm.h` (the same layout under two names:
+  `SafeString_006F5980` and `SafeStr_vt006F5980`). armcc did not mind; clang does. The commonest functions are
+  `func_0010BEB4` (57), `func_0058A8F0` (49), `func_0010C7F8` (30), `func_002694A4` (26), `func_00532C78` (21), counted over
+  all errors, not files.
+- **Size checks (24)**: the `CheckActorSize`-style arrays compare `sizeof` against the 3DS layout, which is wrong while
+  pointers are 8 bytes. They belong to the 64-bit plan.
+- A few C++ rules armcc did not enforce: a `goto` over an initialization (9); the address of a temporary and a literal
+  suffix are hidden for now behind the pointer errors (13 files between them in the sweep before the pointer fix).
+
+The undefined symbols across the compiled objects are now **15,845** (before, with fewer objects: 12,208): the game's own
+functions and globals, system calls and the C library. Not sorted by kind, and not a link.
 
 <!-- generated:start -->
-| Cause | Files (first error) | Files (any error shown) | A sweep would |
-|---|---:|---:|---|
-| hex literal ending in e, then a minus (0x8e-0xf) | 1,148 | 1,162 | put spaces round the minus in the one shared header (range.h) |
-| operator new declared with a 32-bit size | 953 | 1,905 | declare the allocation operators with size_t and include <new> |
-| armcc intrinsic or function-like keyword | 222 | 379 | a compat header defining each intrinsic (__schedule_barrier, __sqrtf, __current_pc, ...) and keyword |
-| pointer stored in a 32-bit integer | 124 | 220 | the 64-bit pointer plan (fields that hold addresses, casts through u32) |
-| missing header | 119 | 119 | provide the header (a shared range.h, armcc's stdarg.h, the per-folder headers) |
-| armcc __svc declaration | 100 | 234 | a compat header for __svc, plus a host stand-in for each system call |
-| function declared twice with different types | 22 | 81 | one shared declaration per function |
-| other C++ the host compiler rejects | 13 | 25 | case by case |
-| goto across an initialization | 9 | 9 | C++ rule armcc did not enforce; move the declarations by hand |
-| undeclared function (implicit declaration) | 1 | 28 | a shared declarations header for the game's functions and globals |
-| **failed** | **2,711** | | |
-| compiled | 13,138 | | |
+| Cause | Before (first error) | Now (first error) | Now (any error shown) | A sweep would |
+|---|---:|---:|---:|---|
+| pointer stored in a 32-bit integer | 124 | 490 | 512 | the 64-bit pointer plan (fields that hold addresses, casts through u32) |
+| missing header | 119 | 109 | 109 | the headers are not in upstream's tree; find where they came from |
+| function declared twice with different types | 22 | 81 | 81 | a source redeclares an extern "C" function with a differently named type than the shared header does |
+| struct size checks that assume 32-bit pointers | 0 | 24 | 30 | the 64-bit pointer plan (the checks compare sizeof against the 3DS layout) |
+| goto across an initialization | 9 | 9 | 9 | C++ rule armcc did not enforce; move the declarations by hand |
+| armcc __svc declaration | 100 | 1 | 1 | a compat header for __svc, plus a host stand-in for each system call |
+| call with the wrong arguments | 0 | 1 | 1 | usually a declaration that differs between files; case by case |
+| operator new declared with a 32-bit size | 953 | 0 | 0 | declare the allocation operators with size_t and include <new> |
+| armcc intrinsic or function-like keyword | 222 | 0 | 0 | a compat header defining each intrinsic (__schedule_barrier, __sqrtf, __current_pc, ...) and keyword |
+| hex literal ending in e, then a minus (0x8e-0xf) | 1,148 | 0 | 0 | put spaces round the minus in the one shared header (range.h) |
+| other C++ the host compiler rejects | 13 | 0 | 0 | case by case |
+| undeclared function (implicit declaration) | 1 | 0 | 0 | a shared declarations header for the game's functions and globals |
+| **failed** | **2,711** | **715** | | |
+| compiled | 13,138 | 15,134 | | |
 
-**hex literal ending in e, then a minus (0x8e-0xf)** (1,148 files)
+**pointer stored in a 32-bit integer** (490 files)
 
-- `func_002BFB90_nw.cpp`: invalid suffix '-0x3c' on integer constant
-- `func_00688DA8.cpp`: invalid suffix '-0x362' on integer constant
-- `0067F8D4.cpp`: invalid suffix '-0x362' on integer constant
+- `func_001D8F9C.cpp`: cast to smaller integer type 'unsigned int' from 'void *' [-Werror,-Wvoid-pointer-to-int-cast]
+- `003D0874_replace_pragma1126.c`: cast to smaller integer type 'int' from 'int *' [-Werror,-Wpointer-to-int-cast]
+- `004C6668_1.cpp`: cast to smaller integer type 'unsigned int' from 'void *' [-Werror,-Wvoid-pointer-to-int-cast]
 
-**operator new declared with a 32-bit size** (953 files)
-
-- `func_001E4414.cpp`: 'operator new' takes type size_t ('unsigned long') as 1st parameter
-- `0021DBC8.cpp`: 'operator new' takes type size_t ('unsigned long') as 1st parameter
-- `004C6668_1.cpp`: 'operator new[]' takes type size_t ('unsigned long') as 1st parameter
-
-**armcc intrinsic or function-like keyword** (222 files)
-
-- `func_002ECAFC.cpp`: unknown type name '__forceinline'
-- `003D2490.c`: call to undeclared function '__current_pc'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
-- `0058FB38_0.cpp`: use of undeclared identifier '__schedule_barrier'
-
-**pointer stored in a 32-bit integer** (124 files)
-
-- `func_001D8F9C.cpp`: cast from pointer to smaller type 'u32' (aka 'unsigned int') loses information
-- `002DEA2C.cpp`: cast from pointer to smaller type 'unsigned int' loses information
-- `0036B668_3.cpp`: cast from pointer to smaller type 'u32' (aka 'unsigned int') loses information
-
-**missing header** (119 files)
+**missing header** (109 files)
 
 - `001432CC.cpp`: 'en207.h' file not found
-- `00605598.cpp`: 'range.h' file not found
-- `00689794.cpp`: '../../../../tools/armcc/4.1/b1049/include/stdarg.h' file not found
+- `006049B8.cpp`: 'range.h' file not found
+- `005DCF88_replace_pragma1126.cpp`: 'range.h' file not found
 
-**armcc __svc declaration** (100 files)
+**function declared twice with different types** (81 files)
 
-- `func_001081CC.cpp`: a type specifier is required for all declarations
-- `0010EDBC.cpp`: a type specifier is required for all declarations
-- `00104944_match.cpp`: a type specifier is required for all declarations
-
-**function declared twice with different types** (22 files)
-
-- `00456FD0_replace_weak2tmpl_1127.cpp`: conflicting types for 'func_00532C78'
-- `00459A4C_replace_weak2tmpl_1127.cpp`: conflicting types for 'func_00532C78'
+- `001241EC_replace_weak2tmpl_1127.cpp`: conflicting types for 'func_0051D27C'
+- `0037AFFC_replace_weak2tmpl_1127.cpp`: conflicting types for 'func_005473E0'
 - `00411354.c`: conflicting types for 'FUN_00411354'
 
-**other C++ the host compiler rejects** (13 files)
+**struct size checks that assume 32-bit pointers** (24 files)
 
-- `func_0060BA9C.cpp`: taking the address of a temporary object of type 'SafeString' [-Waddress-of-temporary]
-- `001026D8_replace_pragma1126.c`: expected parameter declarator
-- `004C17C0_replace_prov1.cpp`: invalid suffix on literal; C++11 requires a space between literal and identifier [-Wreserved-user-defined-literal]
+- `00188DF0.cpp`: 'CheckActorSize' declared as an array with a negative size
+- `0025DFEC_replace_weak2tmpl_1127.cpp`: array is too large (18446744073709551600 elements)
+- `func_00314978.cpp`: array is too large (18446744073709551608 elements)
 
 **goto across an initialization** (9 files)
 
@@ -109,9 +130,13 @@ so are the game's globals and the system calls). This is not a link, only a size
 - `00581FB4_replace_prov1.cpp`: cannot jump from this goto statement to its label
 - `002879C8_1.cpp`: cannot jump from this goto statement to its label
 
-**undeclared function (implicit declaration)** (1 files)
+**armcc __svc declaration** (1 files)
 
-- `func_0048C028.c`: call to undeclared function 'FUN_001119f4'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+- `00437E0C_replace_drafter_1211.cpp`: a type specifier is required for all declarations
+
+**call with the wrong arguments** (1 files)
+
+- `003FB500.c`: too few arguments to function call, expected at least 3, have 2
 
 <!-- generated:end -->
 
@@ -124,12 +149,11 @@ appear in ours, because ours are upstream's hand-matched sources. What the two b
 
 | albw-native's cause | In our build |
 |---|---|
-| armcc `__current_pc()` | `__current_pc`: 13 uses (10 as an identifier, 3 as a call) |
-| int and pointer mismatches in strict C | "pointer stored in a 32-bit integer", 124 files; 64-bit is the same trouble albw-native handles with `-m64 -fms-extensions` plus `(uintptr_t)` casts |
-| `FUN_` callees through implicit `int f()` | not seen; ours has "undeclared function", 1 file as first error |
+| armcc `__current_pc()` | `__current_pc`: 13 uses; now a constant 0 in `armcc_compat.h` (it only tags a diagnostic) |
+| int and pointer mismatches in strict C | the pointer casts above; albw-native handles them with `-m64 -fms-extensions` plus `(uintptr_t)` casts, and its `gptr.h` keeps game pointers in 4-byte slots |
+| `FUN_` callees through implicit `int f()` | not seen; ours has "undeclared function", 1 file |
 | ARM to Thumb veneers, one-instruction thunks | not seen at compile time |
 
-Its matched C++ builds with the headers in its `native/include` and `shared/include` (an armcc compatibility layer: not
-checked, not read in this story), which is the likely reason it has one failing matched source against our 2,711. Taking
-that layer (GPL, with its notice and credit) is the first sweep to try, and `tools/native_report.py` will show how much of
-the table it clears.
+Its armcc compatibility layer is `native/albw_native.h` (about 35 lines; `native/include` holds only gptr.h and
+sead.h): `armcc_compat.h` follows its mappings for the keywords and adds what it lacks, and THIRD-PARTY.md credits it. It
+does not need `operator new` or the thread-local fix because its matched C++ is built for 32-bit x86.

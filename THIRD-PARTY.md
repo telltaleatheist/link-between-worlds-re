@@ -17,3 +17,9 @@ The projects this work learned from, and the people who made it possible, are in
 [spacestate1/albw-native](https://github.com/spacestate1/albw-native), which is GPL-2.0-or-later (its README).
 It lists which areas of the 3DS system library the game's functions belong to, and is used as evidence by
 `tools/inventory.py`.
+
+`src/crt/armcc_compat.h` maps the ARM Compiler's keywords and intrinsics to host equivalents. Its keyword mappings
+(`__weak`, `__schedule_barrier`, `__value_in_regs`, `__softfp`, `__svc`, `__packed`, `__nop`, `__rev`, `__ldrex`,
+`__strex`) follow `native/albw_native.h` in [spacestate1/albw-native](https://github.com/spacestate1/albw-native)
+(GPL-2.0-or-later). The intrinsics that file does not have (`__usat`, `__uqsub8`, `__sqrtf`, `__current_pc`,
+`__return_address`, `__memory_changed`) are written for this project.

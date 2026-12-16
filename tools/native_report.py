@@ -26,7 +26,7 @@ CAUSES = [
     ("operator new declared with a 32-bit size", r"'operator (new|delete)(\[\])?' takes type|no matching 'operator new'",
      "declare the allocation operators with size_t and include <new>"),
     ("missing header", r"'[^']*' file not found",
-     "provide the header (a shared range.h, armcc's stdarg.h, the per-folder headers)"),
+     "the headers are not in upstream's tree; find where they came from"),
     ("armcc intrinsic or function-like keyword", r"(undeclared (identifier|function)) '__\w+'|"
      r"unknown type name '__\w+'|'__declspec' attributes",
      "a compat header defining each intrinsic (__schedule_barrier, __sqrtf, __current_pc, ...) and keyword"),
@@ -37,10 +37,12 @@ CAUSES = [
     ("armcc __svc declaration", r"a type specifier is required for all declarations|expected identifier or '\('|"
      r"expected ';' after top level declarator",
      "a compat header for __svc, plus a host stand-in for each system call"),
-    ("pointer stored in a 32-bit integer", r"cast from pointer to smaller type|array is too large",
+    ("pointer stored in a 32-bit integer", r"cast from pointer to smaller type|cast to smaller integer type",
      "the 64-bit pointer plan (fields that hold addresses, casts through u32)"),
+    ("struct size checks that assume 32-bit pointers", r"array is too large|declared as an array with a negative size",
+     "the 64-bit pointer plan (the checks compare sizeof against the 3DS layout)"),
     ("function declared twice with different types", r"conflicting types for",
-     "one shared declaration per function"),
+     "a source redeclares an extern \"C\" function with a differently named type than the shared header does"),
     ("undeclared function (implicit declaration)", r"call to undeclared function|undeclared identifier",
      "a shared declarations header for the game's functions and globals"),
     ("call with the wrong arguments", r"no matching function for call|too many arguments|too few arguments",
@@ -48,7 +50,7 @@ CAUSES = [
     ("goto across an initialization", r"cannot jump from this goto|jump bypasses",
      "C++ rule armcc did not enforce; move the declarations by hand"),
     ("other C++ the host compiler rejects", r"narrowing|address of a temporary|invalid suffix on literal|"
-     r"expected parameter declarator|negative size",
+     r"expected parameter declarator|too few arguments|type specifier is required",
      "case by case"),
 ]
 OTHER = ("other", "look at the examples")
@@ -129,6 +131,7 @@ def main():
     ap.add_argument("--log")
     ap.add_argument("--out", default=os.path.join(ROOT, "docs", "build-native.md"))
     ap.add_argument("--histogram", action="store_true")
+    ap.add_argument("--before", help="an earlier native-report.json (or its summary) to show as the before column")
     ap.add_argument("--no-write", action="store_true")
     a = ap.parse_args()
     text = run_build(a.build, a.jobs, a.log)
@@ -161,11 +164,19 @@ def main():
             continue
         rows.append((name, len(items), sweep, items))
     rows.sort(key=lambda r: -r[1])
-    out = ["| Cause | Files (first error) | Files (any error shown) | A sweep would |", "|---|---:|---:|---|"]
-    for name, n, sweep, _ in rows:
-        out.append("| %s | %s | %s | %s |" % (name, format(n, ","), format(anyc[name], ","), sweep))
-    out.append("| **failed** | **%s** | | |" % format(len(failed), ","))
-    out.append("| compiled | %s | | |" % format(total - len(failed), ","))
+    before = json.load(open(a.before))["summary"]["causes"] if a.before else {}
+    names = [r[0] for r in rows] + [c for c in before if c not in {r[0] for r in rows}]
+    byname = {r[0]: r for r in rows}
+    out = ["| Cause | Before (first error) | Now (first error) | Now (any error shown) | A sweep would |",
+           "|---|---:|---:|---:|---|"]
+    for name in sorted(names, key=lambda n: -(byname[n][1] if n in byname else 0)):
+        n = byname[name][1] if name in byname else 0
+        sweep = byname[name][2] if name in byname else dict((c, w) for c, _, w in CAUSES).get(name, "")
+        out.append("| %s | %s | %s | %s | %s |" % (name, format(before.get(name, 0), ",") if a.before else "", format(n, ","),
+                                                 format(anyc[name], ","), sweep))
+    bf = sum(before.values()) if before else None
+    out.append("| **failed** | **%s** | **%s** | | |" % (format(bf, ",") if bf else "", format(len(failed), ",")))
+    out.append("| compiled | %s | %s | | |" % (format(total - bf, ",") if bf else "", format(total - len(failed), ",")))
     out.append("")
     for name, n, sweep, items in rows:
         out.append("**%s** (%s files)" % (name, format(n, ",")))

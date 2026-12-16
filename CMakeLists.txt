@@ -21,7 +21,25 @@ foreach(line IN LISTS lines)
   list(APPEND game_sources "${path}")
 endforeach()
 add_library(albw_game OBJECT ${game_sources})
+# A few upstream .c files are C++ (they say extern "C"); armcc was told so by the build that made them.
+foreach(src IN LISTS game_sources)
+  if(src MATCHES "\\.c$")
+    file(STRINGS "${src}" cxx_hit REGEX "extern \"C\"" LIMIT_COUNT 1)
+    if(cxx_hit)
+      set_source_files_properties("${src}" PROPERTIES LANGUAGE CXX)
+    endif()
+  endif()
+endforeach()
+# armcc's keywords (src/crt/armcc_compat.h, force-included here only) and one textual fix the compiler has no switch for
+# (tools/native_cc.py). -fms-extensions: hex numbers such as 0x8e-0xf lex as three tokens, as armcc read them, and
+# __declspec / __forceinline are accepted.
+set_target_properties(albw_game PROPERTIES CXX_COMPILER_LAUNCHER "${CMAKE_SOURCE_DIR}/tools/native_cc.py"
+                                           C_COMPILER_LAUNCHER "${CMAKE_SOURCE_DIR}/tools/native_cc.py")
 target_include_directories(albw_game PRIVATE src/crt shared/include)
-target_compile_options(albw_game PRIVATE -fwrapv -ffp-contract=off -fno-fast-math -fno-exceptions -w
+target_compile_options(albw_game PRIVATE -fms-extensions -include ${CMAKE_SOURCE_DIR}/src/crt/armcc_compat.h -fwrapv -ffp-contract=off -fno-fast-math -fno-exceptions
                                          -ferror-limit=20)
+# Warnings: all off, then the two that matter. -fms-extensions turns clang's error for a pointer cast to a smaller
+# integer (the 3DS's 32-bit pointers kept in a u32) into a warning; it is an error here, so it fails the build instead
+# of truncating a pointer at run time. The reverse cast (an integer widened to a pointer) is a warning, not yet an error.
+target_compile_options(albw_game PRIVATE -Wno-everything -Werror=pointer-to-int-cast -Wint-to-pointer-cast)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS shared/native_sources.txt)
