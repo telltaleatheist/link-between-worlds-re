@@ -77,10 +77,27 @@ static void t_rotate() {
     }
 }
 
+static void t_viewport() {
+    // worked by hand: a window w wide and h tall has registers holding w / 2 and h / 2 as 24-bit floats and its corner in 0x68
+    Viewport v = make_game_viewport(0, 0, 240, 400);
+    CHECK(v.half_width == 120.0f && v.half_height == 200.0f && v.corner_x == 0 && v.corner_y == 0, "the top screen's window: 120 and 200 from the corner 0, 0");
+    CHECK(v.depth_scale == -1.0f && v.depth_offset == 0.0f, "the game's depth registers");
+    v = make_game_viewport(16, 8, 100, 50);
+    CHECK(v.half_width == 50.0f && v.half_height == 25.0f && v.corner_x == 16 && v.corner_y == 8, "a window with a corner");
+    v = make_game_viewport(0, 0, 320, 240);
+    CHECK(v.half_width == 160.0f && v.half_height == 120.0f, "the bottom screen's window");
+    v = make_game_viewport(0, 0, 3, 5);       // 1.5 and 2.5 fit a 16-bit mantissa exactly
+    CHECK(v.half_width == 1.5f && v.half_height == 2.5f, "odd sizes");
+    // the 24-bit float decode: 1.0 is exponent 63, 0 mantissa; 0x3F0000
+    CHECK(pica_f24_to_float(63u << 16) == 1.0f && pica_f24_to_float((63u << 16) | 0x8000) == 1.5f && pica_f24_to_float((63u << 16) | (1u << 23)) == -1.0f &&
+          pica_f24_to_float(0) == 0.0f && pica_f24_to_float(66u << 16) == 8.0f, "the 24-bit float decode");
+}
+
 int main(int argc, char** argv) {
     const char* which = argc > 1 ? argv[1] : "";
     if (!strcmp(which, "camera")) t_camera();
     else if (!strcmp(which, "rotate")) t_rotate();
+    else if (!strcmp(which, "viewport")) t_viewport();
     else { printf("unknown test\n"); return 2; }
     printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed ? 1 : 0;

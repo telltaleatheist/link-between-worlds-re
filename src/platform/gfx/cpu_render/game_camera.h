@@ -23,6 +23,13 @@ constexpr float kGameDepthScale = -1.0f, kGameDepthOffset = 0.0f;
 
 Camera make_game_camera(const GameCameraParams& p);
 
+// The viewport the game's command builder (0x00563A5C, src/game/engine/viewport_math) programs for a window of x, y, width, height: registers 0x41 and
+// 0x43 hold half the width and height as 24-bit floats (decoded here), 0x68 the corner. The 3DS's top screen is the 240 x 400 window at 0, 0 (the
+// screen object's initializer 0x0016C9B0 stores 240.0 and 400.0). The depth registers are the constants above.
+Viewport make_game_viewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+// A 24-bit PICA float (sign bit 23, exponent bits 16 to 22 biased by 63, 16 mantissa bits) as a float.
+float pica_f24_to_float(uint32_t f24);
+
 // The portrait picture rendered through a pivoted camera (240 x 400 on the 3DS, or any multiple; rows top down) turned a quarter turn into the
 // landscape one (portrait_height wide, portrait_width tall). Any bytes a pixel.
 std::vector<uint8_t> rotate_pivot_to_landscape(const std::vector<uint8_t>& portrait, int portrait_width, int portrait_height, int bytes_per_pixel);

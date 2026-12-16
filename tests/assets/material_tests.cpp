@@ -54,7 +54,7 @@ static Cmd W(uint16_t reg, uint32_t v, uint8_t mask = 0xF) { Cmd c; c.reg = reg;
 
 struct MatSpec {
     std::string name = "mat", shader = "2@DefaultShader-rs-nl";
-    std::string tex[3], lut[8];
+    std::string tex[3], lut[12];
     bool params = true;
     uint32_t sampler[3][4] = {};      // flags|wrap_s<<8|wrap_t<<16|mag<<24, min, lod bias (float bits), border
     bool mapper = true;               // v21: false stores a zero sampler pointer
@@ -171,7 +171,7 @@ static Bytes build(const FileSpec& fs, size_t* mat_offset = nullptr) {
                 std::vector<uint32_t> fw = m.raw_frag.empty() ? encode(m.frag_cmds) : m.raw_frag;
                 B.ptr(p + 0xC8, 2, B.add_cmd(fw));
                 B.u32(p + 0xCC, (uint32_t)((int)fw.size() + m.frag_words_delta));
-                for (int j = 0; j < 8; j++) if (!m.lut[j].empty()) B.ptr(p + 0xD4 + 4 * j, 1, B.add_str(m.lut[j]));
+                for (int j = 0; j < 12; j++) if (!m.lut[j].empty()) B.ptr(p + 0xD4 + 4 * j, 1, B.add_str(m.lut[j]));
                 B.ptr(p + 0x104, 1, m.shader_ptr_override != 0xFFFFFFFF ? m.shader_ptr_override : B.add_str(m.shader));
             }
         }
@@ -224,7 +224,7 @@ static MatSpec full_material() {
     m.name = "full_material";
     m.shader = "7@DefaultShader-s2-nl";
     m.tex[0] = "tex_a"; m.tex[1] = "tex_b"; m.tex[2] = "tex_c";
-    m.lut[0] = "lut_d0"; m.lut[2] = "lut_fr"; m.lut[7] = "lut_last";
+    m.lut[0] = "lut_d0"; m.lut[2] = "lut_fr"; m.lut[6] = "spec_d0"; m.lut[7] = "rim_d1"; m.lut[8] = "refl_fr"; m.lut[10] = "refl_g"; m.lut[11] = "refl_b";
     for (int u = 0; u < 3; u++) {
         // flags 1+u, wrap s 2, wrap t 3 (+u), magnify linear (1), minify 4+u, lod bias, border
         m.sampler[u][0] = (uint32_t)(1 + u) | 2u << 8 | (uint32_t)(3 - u) << 16 | 1u << 24;
@@ -263,7 +263,10 @@ static void check_full(const Material& m, const MatSpec& s, const char* tag) {
     CHK(m.name == s.name, "the name");
     CHK(m.shader_ref == s.shader, "the shader variant");
     for (int u = 0; u < 3; u++) CHK(m.texture_name[u] == s.tex[u], "the texture names by unit");
-    for (int j = 0; j < 8; j++) CHK(m.lut_name[j] == s.lut[j], "the lookup-table slot names, empty where unset");
+    for (int j = 0; j < 12; j++) CHK(m.lut_name[j] == s.lut[j], "the lookup-table slot names, empty where unset");
+    CHK(lighting_table_name(m, kSamplerD0) == "spec_d0" && lighting_table_name(m, kSamplerD1) == "rim_d1" && lighting_table_name(m, kSamplerFresnel) == "refl_fr", "the first three samplers' tables");
+    CHK(lighting_table_name(m, kSamplerReflectR).empty() && lighting_table_name(m, kSamplerReflectG) == "refl_g" && lighting_table_name(m, kSamplerReflectB) == "refl_b", "the reflection samplers' tables");
+    CHK(lighting_table_name(m, -1).empty() && lighting_table_name(m, 6).empty(), "a sampler out of range has no table");
     CHK(m.has_params, "the parameter block was found");
     CHK(m.light_set == 2 && m.fog == 1, "light set 2, fog 1");
     for (int j = 0; j < kMaterialColorCount; j++) CHK(m.color[j] == s.color[j], "the twelve color words in order");

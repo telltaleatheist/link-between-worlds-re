@@ -9,7 +9,7 @@ from check import test
 ROOT = native.ROOT
 MODULE = ['src/platform/gfx/cpu_render/game_camera.h', 'src/platform/gfx/cpu_render/game_camera.cpp', 'src/game/engine/projection_math.h',
           'src/game/engine/projection_math.cpp', 'src/game/engine/camera_math.h', 'src/game/engine/camera_math.cpp', 'src/game/engine/mtx_math.h',
-          'src/game/engine/mtx_math.cpp', 'src/crt/arm_ops.h', 'tests/gfx/game_camera_tests.cpp']
+          'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.h', 'src/game/engine/viewport_math.cpp', 'src/crt/arm_ops.h', 'tests/gfx/game_camera_tests.cpp']
 _exe = []
 
 
@@ -19,7 +19,7 @@ def exe():
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('game_camera_tests.exe' if sys.platform == 'win32' else 'game_camera_tests')
         cmd = [native.compiler(), '-std=c++17', '-O1', '-ffp-contract=off', '-Wall', '-I' + str(ROOT), '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'src/platform/gfx/combiner')] + \
-              [str(ROOT / s) for s in ('src/platform/gfx/cpu_render/game_camera.cpp', 'src/game/engine/projection_math.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/mtx_math.cpp', 'tests/gfx/game_camera_tests.cpp')] + ['-o', str(path)]
+              [str(ROOT / s) for s in ('src/platform/gfx/cpu_render/game_camera.cpp', 'src/game/engine/projection_math.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp', 'tests/gfx/game_camera_tests.cpp')] + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError('game_camera_tests did not build:\n' + r.stderr[-2500:])
@@ -40,5 +40,5 @@ def _t(name):
             c.total += int(done[0].split()[0]) - 1
 
 
-for _n in ('camera', 'rotate'):
+for _n in ('camera', 'rotate', 'viewport'):
     _t(_n)

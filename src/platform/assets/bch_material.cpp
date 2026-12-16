@@ -153,7 +153,7 @@ BchStatus read_material(const BchView& v, uint32_t rec, uint32_t* budget, Materi
         m->fog = (uint16_t)le16(pp + 0x56);
         for (int k = 0; k < kMaterialColorCount; k++) m->color[k] = le32(pp + 0x58 + 4 * k);
         m->color_scale = lef(pp + 0x88);
-        for (int k = 0; k < 8; k++) if (!read_name(v, v.word(params + 0xD4 + 4 * k), &m->lut_name[k])) return BchStatus::BadMaterial;
+        for (int k = 0; k < 12; k++) if (!read_name(v, v.word(params + 0xD4 + 4 * k), &m->lut_name[k])) return BchStatus::BadMaterial;
         if (!read_name(v, v.word(params + 0x104), &m->shader_ref)) return BchStatus::BadMaterial;
         if (!walk(v, v.word(params + 0xC8), le32(pp + 0xCC), budget, m)) return BchStatus::BadMaterial;
     }
@@ -232,6 +232,11 @@ BchStatus bch_read_materials(const uint8_t* d, size_t n, BchMaterials* out) {
     }
     *out = std::move(res);
     return BchStatus::Ok;
+}
+
+const std::string& lighting_table_name(const Material& m, int sampler) {
+    static const std::string none;
+    return (sampler >= 0 && sampler < kLightingSamplers) ? m.lut_name[6 + sampler] : none;
 }
 
 }  // namespace albw_assets

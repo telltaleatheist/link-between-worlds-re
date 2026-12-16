@@ -13377,7 +13377,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FA678	16	honest	src/work7/ds7/hid/auto_003fa678_0.cpp	unknown	no evidence			
 003FA688	40	honest	src/work7/ds7/hid/auto_003fa688_0.cpp	unknown	no evidence			
 003FA6B0	508	unmatched		unknown	no evidence			
-003FA8AC	1612	unmatched		unknown	no evidence			
+003FA8AC	1612	unmatched		unknown	no evidence	src/game/engine/texcoord_math.cpp texcoord_update (the mappings 0, 2 and above 5)	texcoord_math_vs_original	
 003FAEF8	124	honest	src/work8/lead/matched_1020/003FAEF8.c	unknown	no evidence			
 003FAF74	100	unmatched		unknown	no evidence			
 003FAFD8	172	unmatched		unknown	no evidence			
@@ -20338,7 +20338,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00563710	64	honest	src/work8/lead/matched_1020/00563710.cpp	unknown	no evidence			
 00563750	456	unmatched		unknown	no evidence			
 00563918	324	unmatched		unknown	no evidence			
-00563A5C	416	unmatched		unknown	no evidence			
+00563A5C	416	unmatched		unknown	no evidence	src/game/engine/viewport_math.cpp viewport_commands	viewport_math	
 00563BFC	88	honest	src/work8/game_re2/float/hacks/pass/dehacked/00563BFC.cpp	unknown	no evidence			
 00563C54	188	unmatched		unknown	no evidence			
 00563D10	20	honest	src/work7/gpt21/func_00563D10.cpp	unknown	no evidence			

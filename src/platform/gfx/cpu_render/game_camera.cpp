@@ -1,5 +1,7 @@
 #include "game_camera.h"
 
+#include "../../../game/engine/viewport_math.h"
+
 #include <cmath>
 #include <cstring>
 
@@ -25,6 +27,29 @@ Camera make_game_camera(const GameCameraParams& p) {
     albw::projection_perspective_matrix(o, base);
     albw::projection_finish_matrix(o, c.proj, base, p.pivot);
     return c;
+}
+
+float pica_f24_to_float(uint32_t v) {
+    const uint32_t e = (v >> 16) & 0x7F, m = v & 0xFFFF;
+    if (e == 0) return (v >> 23 & 1) ? -0.0f : 0.0f;
+    const float x = std::ldexp(1.0f + (float)m / 65536.0f, (int)e - 63);
+    return (v >> 23 & 1) ? -x : x;
+}
+
+Viewport make_game_viewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
+    uint8_t rect[16];
+    const uint32_t w[4] = {x, y, width, height};
+    std::memcpy(rect, w, 16);
+    uint32_t cmd[10];
+    albw::viewport_commands(rect, cmd);
+    Viewport v;
+    v.half_width = pica_f24_to_float(cmd[0] & 0xFFFFFF);
+    v.half_height = pica_f24_to_float(cmd[4] & 0xFFFFFF);
+    v.corner_x = (int)(cmd[8] & 0xFFFF);
+    v.corner_y = (int)(cmd[8] >> 16);
+    v.depth_scale = kGameDepthScale;
+    v.depth_offset = kGameDepthOffset;
+    return v;
 }
 
 std::vector<uint8_t> rotate_pivot_to_landscape(const std::vector<uint8_t>& portrait, int pw, int ph, int bpp) {

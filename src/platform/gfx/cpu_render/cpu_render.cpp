@@ -1,5 +1,7 @@
 #include "cpu_render.h"
 
+#include "../../../game/engine/texcoord_math.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -361,15 +363,20 @@ void fill_uniforms(const DrawContext& ctx, const Mesh& mesh, const SubMesh& sub,
     set_c(u, 8, 1, 1, 1, 1, fm);
     // c10 TexcMap: the material's mapping of each unit
     set_c(u, 10, (float)mat.texcoord[0].mapping, (float)mat.texcoord[1].mapping, (float)mat.texcoord[2].mapping, 0, fm);
-    // c11-c18 TexMtx0..2: scale, rotation and translation of the material's texture coordinate, as rows (a, b, tx) and (c, d, ty)
+    // c11-c18 TexMtx0..2: the game's own rows (0x003FA8AC, src/game/engine/texcoord_math): the first three rows of each unit's matrix (two for unit 2) from the
+    // material's scale, rotation and translation by its transform type. A material with no parameter block gets the identity.
     const int first[3] = {11, 14, 17};
     for (int t = 0; t < 3; t++) {
         const MaterialTexCoord& tc = mat.texcoord[t];
-        const float sx = tc.scale[0] != 0 ? tc.scale[0] : 1.0f, sy = tc.scale[1] != 0 ? tc.scale[1] : 1.0f;
-        const float cs = std::cos(tc.rotation), sn = std::sin(tc.rotation);
-        set_c(u, first[t], sx * cs, -sx * sn, tc.translation[0], 0, fm);
-        set_c(u, first[t] + 1, sy * sn, sy * cs, tc.translation[1], 0, fm);
-        if (t < 2) set_c(u, first[t] + 2, 0, 0, 1, 0, fm);
+        float m[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        if (mat.has_params) {
+            uint8_t rec[24] = {tc.flags, tc.transform_type, tc.mapping, tc.reference_camera};
+            std::memcpy(rec + 4, tc.scale, 8);
+            std::memcpy(rec + 12, &tc.rotation, 4);
+            std::memcpy(rec + 16, tc.translation, 8);
+            albw::texcoord_matrix(rec, m);
+        }
+        for (int r = 0; r < (t < 2 ? 3 : 2); r++) set_c(u, first[t] + r, m[r * 4], m[r * 4 + 1], m[r * 4 + 2], m[r * 4 + 3], fm);
     }
     set_c(u, 19, 0, 0, 0, 0, fm);                                  // TexTran
     float amb[4], dif[4];

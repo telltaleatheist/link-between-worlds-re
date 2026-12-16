@@ -140,3 +140,5 @@ address	status	ported_where	reaching_tests	story	note
 005583F8	full	src/game/streetpass/bounty_rule.cpp shadow_bounty	shadow_bounty_vs_original	ALBW-78	the Shadow Link bounty rule, exact against the original in Unicorn
 004F04C4	full	src/game/streetpass/bounty_rule.cpp shadow_item_value	shadow_item_value_vs_original	ALBW-78	the item value, exact against the original in Unicorn
 004A143C	full	src/platform/system/save_progress.cpp save_crc32	saveprog_crc_vs_original	ALBW-80	the CRC-32 the save files use, exact against the original on 78 buffers in Unicorn
+00563A5C	full	src/game/engine/viewport_math.cpp viewport_commands	viewport_math	ALBW-79	the viewport registers 0x41 to 0x44 and 0x68 as command words; exact against the original in Unicorn on 411 checks, f24 underflow included
+003FA8AC	partial	src/game/engine/texcoord_math.cpp texcoord_update, texcoord_matrix	texcoord_math_vs_original	ALBW-79	the three texture matrices for mappings 0, 2 and above 5, the whole routine run in Unicorn byte for byte on 600 blocks; the camera-dependent mappings 1, 3, 4 and 5 are not ported (refused, not guessed)

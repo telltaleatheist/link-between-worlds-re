@@ -133,9 +133,16 @@ All four builders run as the original's machine code in Unicorn and as ours on r
 (`projection_math`). `make_game_camera` and the turn back to landscape (`rotate_pivot_to_landscape`; the picture is drawn 240 x 400 and turned) are
 checked by hand-worked values (`gcamera_*`).
 
-**Fate of each stand-in.** Replaced: the projection and its quarter turn, the depth range (inferred, above), the aspect and lens (the game's own numbers).
-**Still stand-ins, named:** the camera's eye, pitch and distance (the stage table `CameraParamStage` has twelve values per stage, for the castle stages
-82.5, 89, 90, 30, 30, 10.5 or 15.5, 25 or 30, 0.45, 20 and three flags; the picture uses 82.5 degrees of pitch and a distance from the framing, since what each
-field means was not traced from the camera code); the light set (the environment's per-stage light files and the writers 0x005626C0, 0x00567904, 0x00567734
-were read, but the colors and the table mapping were not carried into the picture; one directional light and configuration 3 remain); NormMtx, TexMtx, TexTran, the
-UV sets and the hemisphere terms (the binder 0x003FC8DC was not traced further); the viewport registers (0x41 to 0x44, 0x68).
+**Fate of each stand-in (ALBW-79).**
+- *Replaced:* the projection and its quarter turn, the depth range (inferred, above), the aspect and lens (the game's own numbers) (ALBW-77); the **viewport registers**
+  (0x41 to 0x44 and 0x68, builder 0x00563A5C, ported as `viewport_commands`, exact against the original in Unicorn: half size and the reciprocals in the PICA's
+  24- and 31-bit float forms, the corner from x | y << 16); the **texture matrices** (TexMtx0 to 2, the routine 0x003FA8AC: three transform types from scale, rotation
+  (radians times 256 / 2 pi into the game's sine table) and translation, rows of four with the translation in the fourth float, the whole routine byte for byte
+  against the original in Unicorn; the earlier stand-in put the translation in the third float, where the shader's r6.z = 0 dropped it); the **lookup-table slots**
+  (the light code walks the six samplers D0, D1, Fresnel, reflect R, G, B through the select table 0x006A851C; the material's name slots 6 to 11 feed them in that
+  order, parsed as twelve names; that the names are slots 6 to 11 is from albw-native's test code, not read in our binary).
+- *Not ported, named:* the texture matrix's camera-dependent mappings (1, 3, 4 and 5 read the view; the routine refuses them); the camera's eye, pitch and distance
+  (the stage table `CameraParamStage` has twelve values per stage, for the castle stages 82.5, 89, 90, 30, 30, 10.5 or 15.5, 25 or 30, 0.45, 20 and three flags; what
+  each field means was not traced: no consumer of the record reader 0x002E1BC4 was followed to the eye); the light set (writers 0x005626C0, 0x00567904 and 0x00567734
+  read, colors and configuration not carried into the picture; one directional light and configuration 3 remain); NormMtx, TexTran, the UV sets and the hemisphere terms
+  (binder 0x003FC8DC not traced further); Fresnel and bump for the dominant material.

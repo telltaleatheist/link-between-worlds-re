@@ -348,6 +348,7 @@ static void test_cr_uniforms() {
     for (int b = 0; b < 8; b++) for (int k = 0; k < 12; k++) pose.skin[b].m[k] = (float)(100 * b + k);
     Material mat;
     mat.fragment_lighting = true;
+    mat.has_params = true;
     mat.texcoord[0].mapping = 0; mat.texcoord[1].mapping = 0; mat.texcoord[2].mapping = 0;
     mat.texcoord[0].scale[0] = 2; mat.texcoord[0].scale[1] = 4; mat.texcoord[0].translation[0] = 0.25f; mat.texcoord[0].translation[1] = 0.5f;
     mat.color[kColorAmbient] = 0x00FF8040;      // alpha top byte, red in the low byte
@@ -368,8 +369,8 @@ static void test_cr_uniforms() {
     CHECK(row(7, 1, 1, 0, 0), "c7: the position scale 1, a normal and no tangent or color");
     CHECK(row(8, 1, 1, 1, 1), "c8: the scales 1");
     CHECK(row(3, 1, 2, 3, 0) && row(4, 5, 6, 7, 0) && row(5, 9, 10, 11, 0), "c3-c5: the view's rotation rows");
-    CHECK(u.f[11].v[0] == 2 && u.f[11].v[1] == 0 && u.f[11].v[2] == 0.25f && u.f[11].v[3] == 0, "c11: the texture matrix's first row (scale 2, no rotation, translation 0.25)");
-    CHECK(u.f[12].v[0] == 0 && u.f[12].v[1] == 4 && u.f[12].v[2] == 0.5f, "c12: the second row (scale 4, translation 0.5)");
+    CHECK(u.f[11].v[0] == 2 && u.f[11].v[1] == 0 && u.f[11].v[2] == 0 && u.f[11].v[3] == -0.5f, "c11: the texture matrix's first row by the game's type 0 (scale 2, no rotation, translation 0.25: (0 - 0.25) * 2)");
+    CHECK(u.f[12].v[0] == 0 && u.f[12].v[1] == 4 && u.f[12].v[2] == 0 && u.f[12].v[3] == -2.0f, "c12: the second row (scale 4, translation 0.5: (0 - 0.5) * 4)");
     CHECK(row(25, 500, 501, 502, 503) && row(26, 504, 505, 506, 507) && row(27, 508, 509, 510, 511), "c25-c27: palette entry 0 is bone 5's skin matrix");
     CHECK(row(28, 200, 201, 202, 203) && row(30, 208, 209, 210, 211), "c28-c30: palette entry 1 is bone 2's");
     CHECK(row(31, 1, 0, 0, 0) && row(32, 0, 1, 0, 0), "an unused palette entry is the identity");

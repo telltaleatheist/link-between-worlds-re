@@ -52,11 +52,20 @@ enum MaterialColor : int {
     kMaterialColorCount
 };
 
+// The game's six lighting-table samplers, in the order the light code (0x00565A10) walks them: its table of select values at 0x006A851C gives
+// 0x000, 0x100, 0x300, 0x600, 0x500, 0x400, which are the tables D0, D1, Fresnel, reflection R, G and B.
+enum LightingSampler : int { kSamplerD0 = 0, kSamplerD1, kSamplerFresnel, kSamplerReflectR, kSamplerReflectG, kSamplerReflectB, kLightingSamplers };
+
+struct Material;
+// The name of the lookup table a sampler is linked to: slot 6 + sampler of the names (the parameter block's +0xEC to +0x100; the link by name is
+// from albw-native's loader, not read in our binary). Empty when the material has none or `sampler` is out of range.
+const std::string& lighting_table_name(const Material& m, int sampler);
+
 struct Material {
     std::string name;
     std::string shader_ref;            // e.g. "2@DefaultShader-rs-nl"
     std::string texture_name[3];       // by texture unit; empty when the unit has none
-    std::string lut_name[8];           // fragment-lighting table slots by name (empty when unset)
+    std::string lut_name[12];          // fragment-lighting table slots by name, parameter block +0xD4 to +0x100 (empty when unset); slots 6 to 11 are the six samplers, lighting_table_name
     MaterialSampler sampler[3];
     MaterialTexCoord texcoord[3];
     bool has_params = false;           // false when the record's parameter-block pointer is zero (then everything from it is default)
