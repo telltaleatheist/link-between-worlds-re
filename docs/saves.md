@@ -122,9 +122,28 @@ Why those: `0x00537B38` returns the sword's level from item 0 (2, 3, 4, 5 give 0
 sets item 0 to 3 and the rest to 2. Item 31 is the only item whose loader range starts at 2 and is 2 at a new game; that it is the clothes (the Gear page's
 "Clothes" slot) is **our reading, not checked by a named getter**.
 
+**The flag array (ALBW-81; read from code, not checked against a real save).** Flag ids are small numbers the game's code passes as constants or reads
+from its data tables. `0x00120B44` turns an id into a bit number through a table of 16-bit values that begins at `0x0069BC52` (1,017 different values from 0
+to 1,016, so 1,017 of the array's 1,024 bits; the id 0 maps to bit 0, which the setter treats as "no flag"). The bit is then `word[bit >> 5] & (1 << (bit & 31))`
+in the array at slot + 0x40 (the live copy of the array is at +0x48 of the save object). Three routines work on it:
+- `0x00584B94` (object, id): is the flag set (0 or 1). 179 call sites in 95 functions found by scanning for the call.
+- `0x004CDF40` (object, id, value): sets or clears it; id 0 does nothing. 29 call sites.
+- `0x004CDF88` (object, first id, last id): is any flag between the two bit numbers set (the two ids are put in order first).
+The ids passed by constant are few and scattered (examples: 0xFA, 0xFB, 0xD2, 0x174, 0x1A4, 0x2C8 and 0x2CC in the big message handler `0x005382AC`; 0x3B6 and 0x255
+in the dialog handler `0x0028E480`; `0x0025E3B0` builds a 128-byte mask in which every bit up to the one for id 0x2DA is set, the bit for 0xFA is cleared, the
+bits for 0x381 and 0x3E9 are carried over from the save, and two more come from a table at `0x006A4BA4`, then copies it to another object: purpose not checked);
+most are loaded from tables, so the map from an id to what it
+means (a heart piece, a rescued Maiamai, a dungeon cleared, Lorule opened) cannot be read off the call sites. **Not traced: which id is which.** What is
+established is only what the code names: the game's own table of what a chest or pickup gives (`GetItem.byaml` in the player's copy) lists `HeartPiece`,
+`HeartContainer`, `Kinsta` (the Maiamai), `ClothesBlue` and `ClothesRed`, in a numbering that is not shown to be the item bytes' numbering.
+- **Heart pieces:** the maximum life byte is in quarter hearts, so pieces towards the next heart are most likely its low two bits (`max_life & 3`); not checked
+  (the code that adds one was not found).
+- **Armor as item 31:** still our reading. The only names the code gives are the layout parts `G_Clothes_00` and `L_Clothes_00` on the Gear page and the pickups
+  `ClothesBlue` and `ClothesRed`; no named getter reads the item byte.
+
 **Not found or not checked:**
-- Heart pieces (the quarter-heart count between hearts), Maiamai rescued, the main quest's stage (Hyrule or Lorule, which dungeons are done), and the challenges
-  done: not traced. Each lives in the flag array or one of the blocks above; the reader leaves `challenges_done` at 0 and does not look at the quest.
+- Maiamai rescued, the main quest's stage (Hyrule or Lorule, which dungeons are done), and the challenges done: not traced (see the flag array above for what was
+  and was not found; heart pieces are a reading only). Each lives in the flag array or one of the blocks above; the reader leaves `challenges_done` at 0 and does not look at the quest.
 - Which battle item id is which item (names), and what an item byte's 1 means (rented in the shop or a lower level): our two-level reading is for matching only.
 - That the Shadow Link record's items use the same ids as the item bytes: not checked.
 - **Nothing here was checked against a real cartridge save.** It is a raw flash image, not a plain `Save_N.bin`: no slot in it passes the CRC at any offset, so it
