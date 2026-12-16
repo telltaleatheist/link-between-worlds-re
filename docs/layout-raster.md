@@ -8,7 +8,7 @@ test program (hand-worked pixels, no game bytes); `tests/differential/test_layou
 
 Sources: the material pipeline (stage templates, draw-begin stages, blend and alpha-test tables) is read from the game's own
 code through albw-native's `native/sdk/lyt.c` (GPL-2.0-or-later, credit spacestate1; USA addresses 00401160, 00401E44, 00402110,
-004032F0, 004016FC, 00401A98, 004018A8, 00404CF0 are named there; **not re-checked in our code.bin**, note #829). The arithmetic is
+004032F0, 004016FC, 00401A98, 004018A8, 00404CF0 are named there; each is a function start in our code.bin, see "Checked against the game's code"). The arithmetic is
 ours, run through the combiner reference (`docs/combiner.md`). The file format was worked out from the player's dump: every one of
 its materials has exactly the size the flags give (checked on the 44 pages' layouts and their parts). Everything below marked "choice" is our reading, not a source's.
 
@@ -69,20 +69,35 @@ from the top color to the bottom color; alpha is the sheet's. The shadow (flag b
 else the box's own default text. **Not read from the game's text pass** (00420DE8, 0041E948, 0041F970 are only partly read): the
 shadow's exact origin of scaling, the color the material's shadow bytes give, and kerning (none here).
 
+## Checked against the game's code
+
+Each rule is "from code" (read in our code.bin at the address given) or "choice" (our reading, shown to look right on the dump's pages).
+
+| Rule | Status |
+|---|---|
+| **Rotation sign.** The pane's matrix is built at 0x003FF964; with only a z rotation (0x003FFC30) the rows are (sx cos, -sy sin, tx) and (sx sin, sy cos, ty), sine and cosine from the table routine 0x003E183C (index = degrees x 256 / 360, linear between rows). With y up a positive angle turns counterclockwise, as drawn here. The general x, y, z case (0x003FFB48) was not read. The game's table steps differ slightly from the exact sine, which is not reproduced | from code |
+| **Animation tags.** Pane tags are walked at 0x003FE3A8: FLPA writes floats at pane +0x1C + 4 x target, FLVI a bit of byte +0x44, FLVC (value + 0.5, clamped 0 to 255, truncated) goes with its target to the pane's own virtual setter (not read, so the corner order of targets 0-15 is the usual top left, top right, bottom left, bottom right, red to alpha; 16 is the pane alpha). Material tags at 0x003FE8C8: FLMC bytes of the black (targets 0-3) and white (4-7) colors, FLTS floats of a texture transform (target 0-4: translate x y, rotate, scale x y), FLTP a step value picking one of the animation's own textures for a map, FLAC the alpha reference clamped 0 to 1, FLFS the font shadow bytes | from code, except the FLVC corner order |
+| **Text colors.** 0x0041F970 packs two colors into each glyph's draw record (0x0041FB98 to 0x0041FBA8): the first through 0x00420CB8 (alpha kept), the second through 0x00420DE8 with flag 0 (alpha dropped). albw-native reads the font combiner as the second color plus (first minus second) x the sheet value. This renderer draws one color (material white x vertex color), so antialiased glyph edges differ a little. Where the two colors come from was not traced | packing from code; the two-color mix not drawn |
+| **Text shadow origin, kerning, line placement, two-tone sheets** (0x0041E948) | choice; not read through |
+| **Window constructor** 0x00405138: kind (file byte 0x65 bits 2-3), frame count (byte 0x64), inflation (four s16), frame sizes left, right, top, bottom (four u16); bit 1 clear adds 0x40000000 to each piece's draw flags | from code |
+| **Window drawing.** 0x004008C8 sends kind 0 to 0x00403154, kind 1 to 0x00403534, kind 2 to 0x004009BC. Kind 0 draws frames by count (1: 0x00402470, 4: 0x0040279C, 8: 0x00402B98, other counts none), then the content (0x00402F68), the pane inset by the frame sizes and grown by the inflation (a horizontal window insets only left and right). Kind 2 has no content | from code |
+| **What this renderer does instead.** Content fills the whole pane under the frames, the frames are four corner cells (count 1 mirrored, 4 each their own), eight adds sides; kind 1 and 2 have a cap at each end. A try with the code's inset content and corner cells left gaps; a try with natural-size strips looked wrong on a button page. The code's frames are four strips in a pinwheel (top: W - right wide, top high; right: right wide, H - bottom high; left: from just under the top strip; bottom: from the left size on), textured through the vertex shader, which was not read, so each strip's turn and stretch are unknown | differs from code, kept; open |
+| **Flip codes** 0-5 map to flag words {0, 0x20000, 0x40000, 0x30000, 0x60000, 0x50000} (table 0x006F8198); the quarter-turn codes' direction is in the shader | codes from code; turns choice |
+| **Texture coordinates, sampling, projection sources, quad diagonal** | choice |
+| **albw-native's addresses** 00401160, 00401E44, 00402110, 004032F0, 004016FC, 00401A98, 004018A8, 00404CF0 each start a function in our code.bin (sizes 724, 716, 864, 112, 428, 512, 496, 564); only 00401160 and 004018A8 were seen in use, in the window draw path; their bodies were not compared with lyt.c | existence checked |
+
 ## Open questions (hardware or format)
 
 1. **The diagonal** of a quad's two triangles: not known; it only shows where corner colors are not a plane.
-2. **The rotation's sign**: positive z is counterclockwise with y up here (the usual layout convention); not checked against the
-   game's code.
-3. **Window rules above** marked choice, and the flip codes 3 and 5.
-4. **Projection generators** are the pane (source 4) or the layout (source 3) spanned 0 to 1, then scale and translate; sources
+2. **Window frames:** the strips and the content's inset (above); needs the rect drawer's vertex shader.
+3. **Projection generators** are the pane (source 4) or the layout (source 3) spanned 0 to 1, then scale and translate; sources
    3 and 4 appear 35 and 23 times in the pages' materials.
-5. **Material and texture animation** (FLMC, FLTS, FLTP, FLVC color targets) is read by `layout_anim` and not applied: pages are
-   drawn in their default colors and textures.
-6. **The state of a page**: pages hold every state's panes at once (all message variants, all cursors); the local check poses
+4. **Animation applied:** FLMC, FLTS, FLTP, FLAC, FLFS (as bytes) and FLVC (corners and alpha) pose the layout (`apply_anim`); FLIM
+   (indirect) is not applied; the font shadow bytes are posed but not drawn. A part's inner layout is not reached by its parent's animation.
+5. **The state of a page**: pages hold every state's panes at once (all message variants, all cursors); the local check poses
    only the open animations, so some panes that the game hides by other animations show.
-7. **Indirect, logic-operation blends** and the font shadow's material bytes are not drawn (none was met in the 44 pages).
-8. **Sampling details** (the hardware's rounding of coordinates and the filter's arithmetic) are the plain ones.
+6. **Indirect, logic-operation blends** and the font shadow's material bytes are not drawn (none was met in the 44 pages).
+7. **Sampling details** (the hardware's rounding of coordinates and the filter's arithmetic) are the plain ones.
 
 ## A local check (not committed; counts only)
 
@@ -90,4 +105,8 @@ The 44 bottom pages (standalone 320-wide layouts that are not parts), posed at t
 2 x with a text pass from the US English messages: 493 panes drawn (380 pictures, 71 windows, 42 text boxes), 102 hidden panes
 skipped (hidden or alpha 0, with their children); 0 skipped for a missing texture, font or an unsupported material; 33 text boxes
 whose message and default text are empty (the game fills them as it plays); 361 glyphs, 0 missing from the font. The pictures
-come from the game's files and are never committed.
+come from the game's files and are never committed. With the animation tags applied, two of the 44 pages have a material
+tag in an open animation (one: four texture transforms; the other: four material colors); no pixel of any of the 44 pages changed by
+more than 8 levels against the render without them. Vertex-color, texture-pattern and alpha-reference tags occur in no open animation
+of these pages. Over the dump's animation files the tags are in: FLMC 152 files (3,422 curves), FLVC 506 (1,855), FLTS 139 (432),
+FLTP 227 (360), FLFS 34 (206), FLAC 16 (16).

@@ -220,11 +220,63 @@ float anim_frame(const Anim& a, float frame) {
 
 // ---- applying ----
 
+static uint8_t to_byte(float v) {          // 0x003FE97C and 0x003FE5D8: (v + 0.5) clamped to 0..255, then truncated
+    const float a = v + 0.5f;
+    return a <= 0.0f ? 0 : a >= 255.0f ? 255 : (uint8_t)a;
+}
+
 void apply_anim(Layout* layout, const Anim& anim, float frame, ApplyReport* rep) {
     if (rep) *rep = ApplyReport();
     for (const AnimTarget& t : anim.targets) {
         if (t.material) {
-            if (rep) rep->skipped_tags += (int)t.tags.size();
+            // The material tag walker 0x003FE8C8: FLMC bytes of the black (targets 0-3) and white (4-7) colors, FLTS floats of a texture
+            // transform (index, then translate x y, rotate, scale x y), FLTP the texture a map shows (a step value into the animation's
+            // own list), FLAC the alpha reference (0 to 1), FLFS the font shadow bytes. FLIM (indirect) is read and not applied.
+            bool any = false, found = false;
+            for (LayoutMaterial& m : layout->materials) {
+                if (m.name != t.name) continue;
+                found = true;
+                for (const AnimTag& tag : t.tags) {
+                    const bool mc = memcmp(tag.id, "FLMC", 4) == 0, ts = memcmp(tag.id, "FLTS", 4) == 0, tp = memcmp(tag.id, "FLTP", 4) == 0,
+                               ac = memcmp(tag.id, "FLAC", 4) == 0, fs = memcmp(tag.id, "FLFS", 4) == 0;
+                    if (!mc && !ts && !tp && !ac && !fs) continue;
+                    for (const AnimCurve& c : tag.curves) {
+                        const float v = curve_value(c, frame);
+                        if (mc && c.target < 8) {
+                            LayoutRgba& col = c.target < 4 ? m.black : m.white;
+                            uint8_t* ch[4] = {&col.r, &col.g, &col.b, &col.a};
+                            *ch[c.target & 3] = to_byte(v);
+                            if (rep) rep->material_colors++;
+                            any = true;
+                        } else if (ts && c.index < m.srts.size() && c.target < 5) {
+                            LayoutTexSrt& sr = m.srts[c.index];
+                            float* f[5] = {&sr.translate[0], &sr.translate[1], &sr.rotate, &sr.scale[0], &sr.scale[1]};
+                            *f[c.target] = v;
+                            if (rep) rep->texture_transforms++;
+                            any = true;
+                        } else if (tp && c.index < m.textures.size()) {
+                            const size_t k = (size_t)v;
+                            if (k < anim.textures.size()) {
+                                m.textures[c.index] = anim.textures[k];
+                                if (rep) rep->texture_patterns++;
+                                any = true;
+                            }
+                        } else if (ac) {
+                            m.alpha_ref = v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
+                            if (rep) rep->alpha_refs++;
+                            any = true;
+                        } else if (fs && c.target < 8) {
+                            m.shadow[c.target] = to_byte(v);
+                            any = true;
+                        }
+                    }
+                }
+            }
+            if (rep) {
+                if (!found) rep->unmatched_materials++;
+                if (any) rep->materials_posed++;
+                rep->skipped_tags += 0;
+            }
             continue;
         }
         int idx = layout->find_pane(t.name);
@@ -250,8 +302,15 @@ void apply_anim(Layout* layout, const Anim& anim, float frame, ApplyReport* rep)
                 } else if (vi) {
                     if (c.target == 0) p.visible = v != 0.0f;
                 } else if (vc && c.target == 16) {
-                    float a = v + 0.5f;
-                    p.alpha = a <= 0.0f ? 0 : a >= 255.0f ? 255 : (uint8_t)a;
+                    p.alpha = to_byte(v);
+                } else if (vc && c.target < 16) {
+                    // 0x003FE3A8 passes (target, byte) to the pane's own setter; the corner order below (top left, top right, bottom
+                    // left, bottom right, red to alpha in each) is the file's pic1 order, the setter itself was not read.
+                    LayoutRgba* corners = p.kind == PaneKind::Window ? p.window.content.color : p.quad.color;
+                    LayoutRgba& col = corners[c.target >> 2];
+                    uint8_t* ch[4] = {&col.r, &col.g, &col.b, &col.a};
+                    *ch[c.target & 3] = to_byte(v);
+                    if (rep) rep->vertex_colors++;
                 }
             }
         }

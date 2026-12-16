@@ -228,7 +228,7 @@ static void test_ar_apply() {
     Layout page = make_page();
     ApplyReport rep;
     apply_anim(&page, a, 20, &rep);
-    CHECK(rep.panes_posed == 2 && rep.unmatched == 1 && rep.skipped_tags == 1, "two panes posed, one name not in the page, one material tag skipped");
+    CHECK(rep.panes_posed == 2 && rep.unmatched == 1 && rep.skipped_tags == 0 && rep.unmatched_materials == 1, "two panes posed, one name not in the page, the material target names no material of the page");
     CHECK(near(page.panes[1].translate[0], 0), "the slide lands at 0");
     CHECK(page.panes[2].visible, "the button is on at frame 20");
     std::vector<PageTarget> t;

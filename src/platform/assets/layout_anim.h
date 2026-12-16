@@ -94,11 +94,15 @@ float anim_frame(const Anim& a, float frame);
 struct ApplyReport {
     int panes_posed = 0;         // distinct pane targets that matched a pane of the layout
     int unmatched = 0;           // pane targets whose name is not in the layout
-    int skipped_tags = 0;        // material, color, texture and other tags read but not applied
+    int skipped_tags = 0;        // tags read but not applied (the pane's other tags; a material's FLIM)
+    int materials_posed = 0;     // material targets that changed a material of the layout
+    int unmatched_materials = 0; // material targets whose name is not a material of the layout
+    int material_colors = 0, texture_transforms = 0, texture_patterns = 0, alpha_refs = 0;   // curves applied, by tag (FLMC, FLTS, FLTP, FLAC)
+    int vertex_colors = 0;       // FLVC curves applied to a corner color
 };
 
-// Poses the layout's panes as the animation has them at `frame` (before anim_frame): translate, rotate, scale, size, visibility and
-// alpha of the panes the animation names. Material and texture tags are read and not applied. Panes the animation does not name are
+// Poses the layout as the animation has it at `frame` (after anim_frame): translate, rotate, scale, size, visibility, alpha and corner
+// colors of the panes it names, and the colors, texture transforms, texture patterns and alpha reference of the materials it names. Panes the animation does not name are
 // left as they are, so several animations can be applied in turn.
 void apply_anim(Layout* layout, const Anim& anim, float frame, ApplyReport* report = nullptr);
 

@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../../src/platform/assets/layout.h"
+#include "../../src/platform/assets/layout_anim.h"
 #include "../../src/platform/gfx/texture/texture.h"
 #include "../../src/platform/ui/layout_raster.h"
 
@@ -784,6 +785,181 @@ static void test_lrs_text_sources() {
     CHECK(im.at(10, 3)[3] == 0 && im.at(7, 3)[3] == 157, "and the main glyph over it");
 }
 
+// ---- animations applied -----------------------------------------------------------------------------------------------------------
+
+// A one-target animation built in memory: `tag` ("FLMC", "FLTS", "FLTP", "FLAC", "FLVC") with curves {index, target, keys}; a Hermite
+// curve of two keys with the chord for both slopes is a straight line, so the value at the middle frame is the mean of the two.
+struct CurveIn { int index, target; std::vector<AnimKey> keys; CurveType type; };
+static Anim make_anim(const char* name, bool material, const char* tag, const std::vector<CurveIn>& curves) {
+    Anim a;
+    a.frame_size = 10;
+    AnimTarget t;
+    t.name = name;
+    t.material = material;
+    AnimTag tg;
+    memcpy(tg.id, tag, 4);
+    for (const CurveIn& c : curves) {
+        AnimCurve ac;
+        ac.index = (uint8_t)c.index;
+        ac.target = (uint8_t)c.target;
+        ac.type = c.type;
+        ac.keys = c.keys;
+        tg.curves.push_back(ac);
+    }
+    t.tags.push_back(tg);
+    a.targets.push_back(t);
+    return a;
+}
+static CurveIn line(int index, int target, float v0, float v1) {
+    const float slope = (v1 - v0) / 10;
+    return CurveIn{index, target, {{0, v0, slope}, {10, v1, slope}}, CurveType::Hermite};
+}
+static CurveIn hold(int index, int target, float v) { return CurveIn{index, target, {{0, v, 0}}, CurveType::Hermite}; }
+
+// FLMC (0x003FE97C): targets 0-3 are the black color's red, green, blue, alpha, 4-7 the white's, each (value + 0.5) cut to a byte. A gray
+// texel (128) shows black + (white - black) * 128 / 255 = (white * 128 + black * 127) / 255. Base: black 0, white (150, 0, 0): red 75.
+// Animated at frame 5: black red = 50 (a held value), white red = line 100 to 200 = 150, white green = line 0 to 40 = 20 (the pixel's
+// green is 20 * 128 / 255 = 10): red = (150 * 128 + 50 * 127) / 255 = 100.
+static void test_lrs_anim_material_color() {
+    Scene s;
+    s.lay = new_layout(8, 8);
+    s.tex["g.bflim"] = make_tex(1, 1, {128, 128, 128, 255});
+    const int m = add_material(s.lay, {"g.bflim"}, true, LayoutRgba{150, 0, 0, 255});
+    s.lay.materials[(size_t)m].name = "M_Color";
+    const int p = add_pane(s.lay, 0, PaneKind::Picture, "P", 0, 0, 4, 4, m);
+    quad_colors(s.lay.panes[(size_t)p], LayoutRgba{255, 255, 255, 255});
+    CHECK(is_px(draw(s), 3, 3, 75, 0, 0, 255), "base: red 75");
+    Anim a = make_anim("M_Color", true, "FLMC", {hold(0, 0, 50), line(0, 4, 100, 200), line(0, 5, 0, 40)});
+    ApplyReport rep;
+    apply_anim(&s.lay, a, 5, &rep);
+    CHECK(rep.materials_posed == 1 && rep.material_colors == 3 && rep.unmatched_materials == 0, "one material, three color curves");
+    CHECK(is_px(draw(s), 3, 3, 100, 10, 0, 255), "animated: red 100, green 10");
+    // the target out of range (8) is ignored, as the game's code skips it
+    Anim b = make_anim("M_Color", true, "FLMC", {hold(0, 8, 99)});
+    apply_anim(&s.lay, b, 0, &rep);
+    CHECK(rep.material_colors == 0 && is_px(draw(s), 3, 3, 100, 10, 0, 255), "target 8 changes nothing");
+    // rounding: 149.5 + 0.5 = 150; a value below 0 is 0, above 255 is 255
+    Anim c = make_anim("M_Color", true, "FLMC", {hold(0, 4, -20), hold(0, 5, 300)});
+    apply_anim(&s.lay, c, 0);
+    CHECK(s.lay.materials[(size_t)m].white.r == 0 && s.lay.materials[(size_t)m].white.g == 255, "clamped to 0 and 255");
+}
+
+// FLTS (0x003FEA40): the entry's index picks the texture transform, the target one of its five floats (translate x y, rotate, scale x y).
+// A 2 x 1 texture [0, 255] over a repeat wrap with the translate x animated to 0.5 (held): pixels see u = 0.625, 0.875, 1.125, 1.375
+// -> the texture's second texel, second, first, first: 255, 255, 0, 0. Without it: 0, 0, 255, 255 (u 0.125 .. 0.875 -> texels 0, 0, 1, 1).
+static void test_lrs_anim_texture_transform() {
+    Scene s;
+    s.lay = new_layout(8, 8);
+    s.tex["t.bflim"] = make_tex(2, 1, {0, 0, 0, 255, 255, 255, 255, 255});
+    const int m = add_material(s.lay, {"t.bflim"});
+    s.lay.materials[(size_t)m].name = "M_Tex";
+    s.lay.materials[(size_t)m].maps[0].wrap_s = 1;
+    s.lay.materials[(size_t)m].srts.push_back(LayoutTexSrt());
+    const int p = add_pane(s.lay, 0, PaneKind::Picture, "P", 0, 0, 4, 4, m);
+    quad_colors(s.lay.panes[(size_t)p], LayoutRgba{255, 255, 255, 255});
+    RasterImage im = draw(s);
+    CHECK(is_px(im, 2, 3, 0, 0, 0, 255) && is_px(im, 3, 3, 0, 0, 0, 255) && is_px(im, 4, 3, 255, 255, 255, 255) && is_px(im, 5, 3, 255, 255, 255, 255), "base");
+    Anim a = make_anim("M_Tex", true, "FLTS", {hold(0, 0, 0.5f)});
+    ApplyReport rep;
+    apply_anim(&s.lay, a, 0, &rep);
+    CHECK(rep.texture_transforms == 1, "one transform curve");
+    im = draw(s);
+    CHECK(is_px(im, 2, 3, 255, 255, 255, 255) && is_px(im, 3, 3, 255, 255, 255, 255) && is_px(im, 4, 3, 0, 0, 0, 255) && is_px(im, 5, 3, 0, 0, 0, 255), "translated by 0.5");
+    // the scale targets (3 and 4): scale x 2 stretches the texture to half its width on the pane (u * 2 about the center 0.5): with repeat
+    // the pixels' u = 0.125, 0.375, 0.625, 0.875 become 0.5 + (u - 0.5) / 2... the SRT scale multiplies the coordinate about the
+    // center as the combined test above: checked through the reader, here only that the float lands in the right slot
+    Anim b = make_anim("M_Tex", true, "FLTS", {hold(0, 2, 30), hold(0, 3, 2), hold(0, 4, 3), hold(0, 1, -0.25f)});
+    apply_anim(&s.lay, b, 0);
+    const LayoutTexSrt& sr = s.lay.materials[(size_t)m].srts[0];
+    CHECK(sr.rotate == 30 && sr.scale[0] == 2 && sr.scale[1] == 3 && sr.translate[1] == -0.25f && sr.translate[0] == 0.5f, "targets 0-4: translate x y, rotate, scale x y");
+    // an index with no transform is ignored
+    Anim c = make_anim("M_Tex", true, "FLTS", {hold(1, 0, 9)});
+    apply_anim(&s.lay, c, 0, &rep);
+    CHECK(rep.texture_transforms == 0, "an index past the material's transforms");
+}
+
+// FLTP (0x003FEAC0): a step curve whose value picks, from the animation's own list, the texture a map shows (the game swaps the map's
+// texture for that entry). List {red, blue}: value 0 shows the red texel, value 1 the blue one; the curve holds the earlier key until the
+// next: keys (0: 0), (10: 1) at frame 5 is still 0 and at 10 is 1.
+static void test_lrs_anim_texture_pattern() {
+    Scene s;
+    s.lay = new_layout(8, 8);
+    s.tex["red.bflim"] = make_tex(1, 1, {255, 0, 0, 255});
+    s.tex["blue.bflim"] = make_tex(1, 1, {0, 0, 255, 255});
+    const int m = add_material(s.lay, {"red.bflim"});
+    s.lay.materials[(size_t)m].name = "M_Pat";
+    const int p = add_pane(s.lay, 0, PaneKind::Picture, "P", 0, 0, 4, 4, m);
+    quad_colors(s.lay.panes[(size_t)p], LayoutRgba{255, 255, 255, 255});
+    Anim a = make_anim("M_Pat", true, "FLTP", {CurveIn{0, 0, {{0, 0, 0}, {10, 1, 0}}, CurveType::Step}});
+    a.textures = {"red.bflim", "blue.bflim"};
+    ApplyReport rep;
+    apply_anim(&s.lay, a, 5, &rep);
+    CHECK(is_px(draw(s), 3, 3, 255, 0, 0, 255) && rep.texture_patterns == 1, "before the second key: the first texture");
+    apply_anim(&s.lay, a, 10, &rep);
+    CHECK(is_px(draw(s), 3, 3, 0, 0, 255, 255), "at the second key: the second texture");
+    // a value past the list, or a map the material does not have, changes nothing
+    Anim b = make_anim("M_Pat", true, "FLTP", {CurveIn{0, 0, {{0, 7, 0}}, CurveType::Step}, CurveIn{3, 0, {{0, 0, 0}}, CurveType::Step}});
+    b.textures = a.textures;
+    apply_anim(&s.lay, b, 0, &rep);
+    CHECK(rep.texture_patterns == 0 && is_px(draw(s), 3, 3, 0, 0, 255, 255), "out of the list or of the maps: nothing");
+}
+
+// FLAC (0x003FECA4): the alpha reference, cut to 0 to 1. Texel alphas 127 and 128 with the test "greater or equal": reference 0 passes both,
+// the animated 0.5 (reference 128) drops the 127.
+static void test_lrs_anim_alpha_ref() {
+    Scene s;
+    s.lay = new_layout(8, 8);
+    s.tex["a.bflim"] = make_tex(2, 1, {0, 0, 0, 127, 0, 0, 0, 128}, true);
+    const int m = add_material(s.lay, {"a.bflim"}, true, LayoutRgba{255, 255, 255, 255});
+    LayoutMaterial& mt = s.lay.materials[(size_t)m];
+    mt.name = "M_Ref";
+    mt.has_alpha_compare = true;
+    mt.alpha_func = 5;
+    mt.alpha_ref = 0;
+    const int p = add_pane(s.lay, 0, PaneKind::Picture, "P", 0, 0, 4, 4, m);
+    quad_colors(s.lay.panes[(size_t)p], LayoutRgba{255, 255, 255, 255});
+    RasterImage im = draw(s);
+    CHECK(is_px(im, 2, 3, 255, 255, 255, 127) && is_px(im, 4, 3, 255, 255, 255, 128), "reference 0: both pass");
+    apply_anim(&s.lay, make_anim("M_Ref", true, "FLAC", {hold(0, 0, 0.5f)}), 0);
+    im = draw(s);
+    CHECK(is_px(im, 2, 3, 0, 0, 0, 0) && is_px(im, 4, 3, 255, 255, 255, 128), "reference 0.5: 127 fails, 128 passes");
+    apply_anim(&s.lay, make_anim("M_Ref", true, "FLAC", {hold(0, 0, 3)}), 0);
+    CHECK(s.lay.materials[(size_t)m].alpha_ref == 1.0f, "a reference above 1 is 1");
+}
+
+// FLVC (0x003FE5D8 for the byte, the pane's setter for the corner): targets 0-15 are the corners' colors, four each (top left, top right,
+// bottom left, bottom right; red, green, blue, alpha), 16 the pane alpha. A white picture whose left corners' red is animated to 0 shows
+// the red gradient 32, 96, 159, 223 across, and green and blue stay 255.
+static void test_lrs_anim_vertex_color() {
+    Scene s;
+    s.lay = new_layout(8, 8);
+    const int m = add_material(s.lay, {});
+    const int p = add_pane(s.lay, 0, PaneKind::Picture, "P", 0, 0, 4, 4, m);
+    quad_colors(s.lay.panes[(size_t)p], LayoutRgba{255, 255, 255, 255});
+    ApplyReport rep;
+    apply_anim(&s.lay, make_anim("P", false, "FLVC", {hold(0, 0, 0), hold(0, 8, 0)}), 0, &rep);
+    CHECK(rep.vertex_colors == 2 && rep.panes_posed == 1, "two corner curves");
+    const RasterImage im = draw(s);
+    const int want[4] = {32, 96, 159, 223};
+    bool ok = true;
+    for (int y = 2; y <= 5; y++)
+        for (int x = 2; x <= 5; x++) ok = ok && is_px(im, x, y, want[x - 2], 255, 255, 255);
+    CHECK(ok, "left corners' red at 0");
+    // every slot: target t sets corner t / 4, channel t % 4 (a window's colors are its content's)
+    Layout l = new_layout(8, 8);
+    add_pane(l, 0, PaneKind::Window, "W", 0, 0, 4, 4);
+    std::vector<CurveIn> cs;
+    for (int t = 0; t < 16; t++) cs.push_back(hold(0, t, (float)(t * 10 + 1)));
+    apply_anim(&l, make_anim("W", false, "FLVC", cs), 0);
+    bool slots = true;
+    for (int t = 0; t < 16; t++) {
+        const LayoutRgba& c = l.panes[1].window.content.color[t >> 2];
+        const uint8_t v = t % 4 == 0 ? c.r : t % 4 == 1 ? c.g : t % 4 == 2 ? c.b : c.a;
+        slots = slots && v == t * 10 + 1;
+    }
+    CHECK(slots, "the sixteen targets reach the sixteen bytes of a window's content colors");
+}
+
 // ---- output ---------------------------------------------------------------------------------------------------------------------------
 
 static void test_lrs_output() {
@@ -1089,7 +1265,7 @@ int main(int argc, char** argv) {
         {"lrs_window_four_frames", test_lrs_window_four_frames}, {"lrs_window_horizontal", test_lrs_window_horizontal},
         {"lrs_window_colors", test_lrs_window_colors}, {"lrs_rotation", test_lrs_rotation}, {"lrs_alpha_inheritance", test_lrs_alpha_inheritance},
         {"lrs_hidden", test_lrs_hidden}, {"lrs_parts", test_lrs_parts}, {"lrs_text", test_lrs_text}, {"lrs_text_sources", test_lrs_text_sources},
-        {"lrs_output", test_lrs_output}, {"lrs_skips", test_lrs_skips}, {"lrs_read_materials", test_lrs_read_materials}, {"lrs_read_panes", test_lrs_read_panes}, {"lrs_bflim", test_lrs_bflim},
+        {"lrs_output", test_lrs_output}, {"lrs_skips", test_lrs_skips}, {"lrs_read_materials", test_lrs_read_materials}, {"lrs_read_panes", test_lrs_read_panes}, {"lrs_bflim", test_lrs_bflim}, {"lrs_anim_material_color", test_lrs_anim_material_color}, {"lrs_anim_texture_transform", test_lrs_anim_texture_transform}, {"lrs_anim_texture_pattern", test_lrs_anim_texture_pattern}, {"lrs_anim_alpha_ref", test_lrs_anim_alpha_ref}, {"lrs_anim_vertex_color", test_lrs_anim_vertex_color},
     };
     bool any = false;
     for (const T& t : tests) {

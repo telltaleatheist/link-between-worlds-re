@@ -160,7 +160,7 @@ rest hold at the end), and a table of targets, each a pane or a material with up
 | `FLPA` | pane transform: 0-2 translate x y z, 3-5 rotate x y z, 6-7 scale x y, 8-9 size width height | Hermite |
 | `FLVI` | visibility (0), non-zero shows | step |
 | `FLVC` | vertex colors 0-15, and pane alpha as target 16 (0 to 255) | Hermite |
-| `FLMC`, `FLTS`, `FLTP`, `FLFS`, `FLAC` | material color, texture transform, texture pattern, and two more | read, not applied |
+| `FLMC`, `FLTS`, `FLTP`, `FLFS`, `FLAC` | material color, texture transform, texture pattern, font shadow bytes, alpha reference | applied by `apply_anim` (docs/layout-raster.md) |
 
 A curve has one type byte; the files use only 1 (step: FLVI and FLTP) and 2 (Hermite: everything else). There is no separate "linear"
 type: a straight slide is a Hermite curve whose slopes are the chord (the field map's -162 to -208 over 20 frames carries -2.3 per frame
