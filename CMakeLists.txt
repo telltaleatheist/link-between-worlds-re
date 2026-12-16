@@ -106,7 +106,7 @@ target_link_libraries(shader_tests PRIVATE albw_shader)
 
 # The texture files' headers read (src/platform/assets; docs/texture-files.md): BFLIM footers, CTPK packs, BCH texture lists.
 add_library(albw_assets STATIC src/platform/assets/texture_info.cpp src/platform/assets/lim.cpp src/platform/assets/ctpk.cpp
-            src/platform/assets/bch.cpp src/platform/assets/bch_view.cpp src/platform/assets/bch_material.cpp src/platform/assets/bch_model.cpp src/platform/assets/bch_anim.cpp src/platform/assets/font.cpp src/platform/assets/font_layout.cpp src/platform/assets/message.cpp src/platform/assets/region.cpp)
+            src/platform/assets/bch.cpp src/platform/assets/bch_view.cpp src/platform/assets/bch_material.cpp src/platform/assets/bch_model.cpp src/platform/assets/bch_anim.cpp src/platform/assets/font.cpp src/platform/assets/font_layout.cpp src/platform/assets/message.cpp src/platform/assets/message_text.cpp src/platform/assets/byaml.cpp src/platform/assets/region.cpp)
 target_include_directories(albw_assets PUBLIC src/platform/assets)
 target_link_libraries(albw_assets PUBLIC albw_texture albw_combiner)
 add_executable(texture_files_tests EXCLUDE_FROM_ALL tests/assets/texture_files_tests.cpp)
@@ -160,7 +160,7 @@ target_include_directories(albw_viewer_core PUBLIC src/apps/viewer)
 target_link_libraries(albw_viewer_core PUBLIC albw_ui albw_assets albw_fs albw_audio albw_clock albw_input albw_settings albw_text SDL3::SDL3)
 add_executable(albw_viewer EXCLUDE_FROM_ALL src/apps/viewer/main.cpp)
 target_link_libraries(albw_viewer PRIVATE albw_viewer_core)
-add_executable(viewer_tests EXCLUDE_FROM_ALL tests/viewer/viewer_tests.cpp tests/viewer/dump_maker.cpp tests/viewer/sound_maker.cpp)
+add_executable(viewer_tests EXCLUDE_FROM_ALL tests/viewer/viewer_tests.cpp tests/viewer/dump_maker.cpp tests/viewer/sound_maker.cpp tests/viewer/msbt_maker.cpp tests/viewer/byaml_maker.cpp)
 target_include_directories(viewer_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(viewer_tests PRIVATE albw_viewer_core)
 

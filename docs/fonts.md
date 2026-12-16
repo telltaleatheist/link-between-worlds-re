@@ -8,7 +8,7 @@ quads). Tests: `tests/assets/font_tests.cpp` (made-up fonts only), run through t
 Two fonts, both little-endian FFNT (the BFFNT kind), both entries of `/US/RegionBoot.szs` stored under hash-only names.
 No CFNT/BCFNT file and no loose font file anywhere in the dump. The game's own strings name `MessageFont.bffnt` and
 `HyliaFont.bffnt` (code.bin 0x13B3D4, 0x13B3E8), but the name hashes do not match either entry, so which file is which
-is **not settled**. By size the larger one is probably the message font.
+**is settled** (ALBW-85): the SARC hash (key 0x65) of `US/Font/MessageFont.bffnt` is 7aa81e23, the large font's, and of `US/Font/HyliaFont.bffnt` 71705849, the small one's (the path format `%s/Font` is at code.bin 0x0013B40C, the names at 0x0013B3D4 and 0x0013B3E8). The large font is the message font.
 
 | | small (hash 71705849) | large (hash 7aa81e23) |
 |---|---|---|

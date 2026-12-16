@@ -1,11 +1,14 @@
 #include "viewer.h"
 
+#include <SDL3/SDL.h>
+
 #include <algorithm>
 #include <cstring>
 
 #include "focus_nav.h"
 #include "font_layout.h"
 #include "page_targets.h"
+#include "region.h"
 #include "sarc.h"
 #include "yaz0.h"
 
@@ -110,36 +113,29 @@ bool Viewer::open(const std::string& dump_path, const std::string& code_bin, con
         return &(textures_[name] = std::move(t));
     };
     res_.font = [this](const std::string&) -> const albw_ui::RasterFont* { return have_font_ ? &font_ : nullptr; };
-    res_.message = [](const std::string&, std::string*) { return false; };   // the game's messages are not read here: a text box shows its own default text
+    res_.message_for = [this](const std::string& layout, const std::string& parts, const std::string& label, std::string* text) {
+        return text_for(layout, parts, label, text);
+    };
 
+    load_messages();
     load_font();
     load_music(code_bin);
     set_page(0);
     return true;
 }
 
-// The two fonts sit under hash-only names in the region archive; which is the message font is not settled (docs/fonts.md), so the larger
-// one, the one with the whole character set, is used for the overlay and for the layouts' text.
+// The message font is `<region>/Font/MessageFont.bffnt` inside the region's boot archive (the game's font table at 0x0013B020 names MessageFont.bffnt and
+// HyliaFont.bffnt and builds "%s/Font" at 0x0013B40C); the archive keeps no names, and the hash of "US/Font/MessageFont.bffnt" (key 0x65) is the larger
+// font's (docs/fonts.md). The game's own file-name check of the region prefix: not checked, it is the region folder's name here.
 void Viewer::load_font() {
-    std::vector<uint8_t> raw;
-    auto buf = std::make_shared<std::vector<uint8_t>>();
-    if (read_all(kFontArchive, &raw)) {
-        if (albw_fs::yaz0_is(raw.data(), raw.size())) {
-            if (albw_fs::yaz0_decompress(raw.data(), raw.size(), 128u << 20, buf.get()) != albw_fs::Yaz0Status::Ok) buf->clear();
-        } else {
-            *buf = std::move(raw);
-        }
-    }
-    albw_fs::Sarc sarc;
-    if (buf->empty() || !sarc.open(buf)) {
-        notes_.push_back("No font was found in the dump; names show in the window title only.");
+    const std::string region = region_.region;
+    const std::string arc = region_.boot_archive.empty() ? std::string(kFontArchive) : region_.boot_archive.substr(1);   // "US/RegionBoot.szs"
+    std::vector<uint8_t> bytes;
+    if (read_all(arc + "/" + region + "/Font/MessageFont.bffnt", &bytes) && albw_ui::raster_font_from_bffnt(bytes.data(), bytes.size(), &font_)) {
+        have_font_ = true;
         return;
     }
-    const albw_fs::SarcEntry* best = nullptr;   // the entries are hash-named, so they are found by their magic
-    for (const albw_fs::SarcEntry& e : sarc.entries())
-        if (e.size > 4 && memcmp(sarc.data(e), "FFNT", 4) == 0 && (!best || e.size > best->size)) best = &e;
-    if (best && albw_ui::raster_font_from_bffnt(sarc.data(*best), (size_t)best->size, &font_)) have_font_ = true;
-    else notes_.push_back("The font could not be read; names show in the window title only.");
+    notes_.push_back("The message font was not found in the dump; names show in the window title only.");
 }
 
 bool Viewer::give_stream(void* user, const std::string& path, std::vector<uint8_t>* out) {
@@ -150,6 +146,68 @@ void Viewer::use_sequence_tables(const albw_audio::SeqTables& t) {
     if (!player_) return;
     player_->set_sequence_tables(t);
     have_tables_ = true;
+}
+
+// The text of a page: Message.byaml lists, for each message set (Boot, FieldLight, ...), the layouts whose messages it holds; a set's file is
+// "<language>/<LanguageBoot|set>.szs", and a layout's messages are its "<language>/<layout>.msbt" inside (found by the hash of that name, as the
+// font is). A text box's label is looked up in the page's file, with the names of the parts around it put in front joined by '_' first.
+void Viewer::load_messages() {
+    std::vector<std::string> paths;
+    romfs_.for_each_file([&](const std::string& p, uint64_t) { paths.push_back(p); });
+    region_ = albw_assets::find_region(paths);
+    int n = 0;
+    SDL_Locale** locales = SDL_GetPreferredLocales(&n);
+    std::string system;
+    if (locales && n > 0 && locales[0]->language) { system = locales[0]->language; }
+    SDL_free(locales);
+    lang_folder_ = albw_assets::choose_language(region_.language_folders, language_setting_, system);
+    std::vector<uint8_t> bytes;
+    albw_assets::ByamlNode root;
+    std::string err;
+    if (lang_folder_.empty() || !read_all("World/Byaml/Message.byaml", &bytes) || !albw_assets::byaml_parse(bytes.data(), bytes.size(), &root, &err)) {
+        notes_.push_back("The game's messages were not found: text boxes show their own default text.");
+        return;
+    }
+    for (const auto& set : root.fields)
+        for (const albw_assets::ByamlNode& it : set.second.items)
+            if (it.kind == albw_assets::ByamlKind::String) stem_set_.insert({it.s, set.first});
+}
+
+const albw_assets::MessageFile* Viewer::message_file(const std::string& stem) {
+    auto it = msgfiles_.find(stem);
+    if (it != msgfiles_.end()) return it->second.get();
+    std::unique_ptr<albw_assets::MessageFile> mf;
+    auto set = stem_set_.find(stem);
+    if (set != stem_set_.end()) {
+        const std::string arc = set->second == "Boot" ? "LanguageBoot.szs" : set->second + ".szs";
+        std::vector<uint8_t> bytes;
+        std::unique_ptr<albw_assets::MessageFile> f(new albw_assets::MessageFile());
+        if (read_all(lang_folder_ + "/" + arc + "/" + lang_folder_ + "/" + stem + ".msbt", &bytes) &&
+            albw_assets::msg_read(bytes.data(), bytes.size(), f.get()) == albw_assets::MsgStatus::Ok)
+            mf = std::move(f);
+    }
+    return (msgfiles_[stem] = std::move(mf)).get();
+}
+
+bool Viewer::text_for(const std::string& layout, const std::string& parts, const std::string& label, std::string* out) {
+    std::vector<std::string> stems = {page_};
+    if (layout != page_) stems.push_back(layout);   // a part's own layout may have a file of its own
+    for (const std::string& stem : stems) {
+        const albw_assets::MessageFile* mf = message_file(stem);
+        if (!mf) continue;
+        const std::string keys[2] = {parts.empty() ? label : parts + "_" + label, label};
+        for (int k = 0; k < 2; k++) {
+            albw_assets::Message m;
+            if (mf->message(keys[k], &m) != albw_assets::MsgStatus::Ok) continue;
+            albw_assets::MessageTextReport rep;
+            *out = albw_assets::message_display_text(m, &rep);
+            if (rep.markers) counts_.with_marker++;
+            if (rep.only_markers) counts_.only_marker++;
+            return true;
+        }
+    }
+    misses_.push_back(layout + "|" + parts + "|" + label);
+    return false;
 }
 
 void Viewer::load_music(const std::string& code_bin) {
@@ -304,7 +362,15 @@ void Viewer::render_base() {
     opt.scale = 1;
     opt.clear_rgba = 0xFF303030u;
     albw_ui::RasterImage img;
-    if (albw_ui::render_layout(posed, resolver_, res_, opt, &img) && img.width == kScreenWidth && img.height == kScreenHeight) base_ = std::move(img);
+    counts_ = TextCounts();
+    misses_.clear();
+    albw_ui::RasterReport rep;
+    const bool drawn = albw_ui::render_layout(posed, resolver_, res_, opt, &img, &rep);
+    counts_.from_message = rep.text_from_message;
+    counts_.default_text = rep.text_default;
+    counts_.empty = rep.text_empty;
+    counts_.no_text = rep.text_no_message;
+    if (drawn && img.width == kScreenWidth && img.height == kScreenHeight) base_ = std::move(img);
     else {
         base_.rgba.assign((size_t)kScreenWidth * kScreenHeight * 4, 0x30);
         base_.width = kScreenWidth;

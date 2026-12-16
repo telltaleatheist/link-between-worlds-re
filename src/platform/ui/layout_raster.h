@@ -45,6 +45,9 @@ struct RasterResources {
     std::function<const RasterTexture*(const std::string& name)> texture;      // by the layout's name ("Gm_Foo.bflim")
     std::function<const RasterFont*(const std::string& name)> font;            // by the layout's font name
     std::function<bool(const std::string& label, std::string* text)> message;  // a text box's message by its label (UTF-8)
+    // The same with where the box is: the name of the layout holding it (a part's own layout when it is inside one), and the names of the parts
+    // around it, outermost first, joined by '_' (empty at the page's own level). When set it is used instead of `message`.
+    std::function<bool(const std::string& layout, const std::string& parts, const std::string& label, std::string* text)> message_for;
 };
 
 struct RasterImage {
@@ -74,6 +77,8 @@ struct RasterReport {
     int skipped_missing_texture = 0;      // a texture the resources do not give
     int skipped_missing_font = 0;
     int skipped_unsupported = 0;          // a material feature not drawn (indirect, projection, a logic operation, ...)
+    int text_from_message = 0;            // text boxes whose text came from the message callbacks
+    int text_default = 0;                 // text boxes that drew the layout's own default text (no message found)
     int text_no_message = 0;              // a text box with no message and no default text
     int text_empty = 0;                   // a text box whose message (or default text) is empty: the game fills it in as it plays
     int text_glyphs = 0, text_missing_glyphs = 0;    // glyphs drawn; glyphs the font lacks (drawn as its replacement glyph)

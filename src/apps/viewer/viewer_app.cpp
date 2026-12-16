@@ -34,6 +34,8 @@ Args parse_args(int argc, const char* const* argv) {
         std::string v;
         if (s == "--help" || s == "-h") a.help = true;
         else if (s == "--headless") a.headless = true;
+        else if (s == "--pages") a.all_pages = true;
+        else if (name == "--language") { if (value(&a.language)) {} }
         else if (name == "--dump") { if (value(&a.dump)) {} }
         else if (name == "--code-bin") { if (value(&a.code_bin)) {} }
         else if (name == "--write-dir") { if (value(&a.write_dir)) {} }
@@ -101,7 +103,7 @@ static bool save_picture(const albw_ui::RasterImage& img, const std::string& pat
 
 // The settings: the file in the write folder (made with every default on first run), the viewer's own table, the audio table.
 struct Config {
-    std::string dump, code_bin;
+    std::string dump, code_bin, language = "auto";
     int scale = 0;                    // 0: as large as the window allows
     albw_audio::AudioConfig audio;
     albw_clock::ClockConfig clock;
@@ -116,13 +118,16 @@ static std::string viewer_section() {
            "# The decrypted code.bin from the same dump; the sound tables come from it. Empty: no music.\n"
            "code_bin = \"\"\n"
            "# Window pixels per screen pixel: 0 sizes the picture to the window (a whole number of pixels), 1 to 8 fixes it.\n"
-           "scale = 0\n";
+           "scale = 0\n"
+           "\n# ---- The game's own text (docs/messages.md).\n[text]\n"
+           "# The language to show the game's text in: auto (the system's), or English, French, Spanish ... (what your dump holds). Falls back to English.\n"
+           "language = \"auto\"\n";
 }
 
 static Config load_config(const albw_fs::Folders& folders) {
     Config c;
     std::vector<albw_settings::Section> sections = albw_settings::builtin_sections();
-    sections.push_back({"viewer", {"viewer"}, viewer_section()});
+    sections.push_back({"viewer", {"viewer", "text"}, viewer_section()});
     albw_settings::write_default_settings(folders.settings_file, albw_settings::default_settings_text(sections));
     TomlDoc doc;
     if (!albw_settings::load_settings_file(folders.settings_file, &doc, &c.problems)) c.problems.push_back("The settings file could not be read; every default is used.");
@@ -130,6 +135,7 @@ static Config load_config(const albw_fs::Folders& folders) {
     auto str = [&](const char* key) { auto it = doc.values.find(key); return it == doc.values.end() ? std::string() : it->second.str; };
     c.dump = str("viewer.dump");
     c.code_bin = str("viewer.code_bin");
+    if (!str("text.language").empty()) c.language = str("text.language");
     auto sc = doc.values.find("viewer.scale");
     if (sc != doc.values.end() && sc->second.type == TomlValue::kInt && sc->second.num >= 0 && sc->second.num <= 8) c.scale = (int)sc->second.num;
     c.audio = albw_audio::audio_config_from_doc(doc, &c.problems);
@@ -153,6 +159,7 @@ static bool open_viewer(Viewer* v, const Args& a, const Config& c, std::string* 
     }
     std::string strings = a.strings;
     if (strings.empty()) albw_fs::find_program_data_file("strings.csv", &strings);   // empty when not found: the overlay shows its keys
+    v->set_language(!a.language.empty() ? a.language : c.language);
     return v->open(dump, !a.code_bin.empty() ? a.code_bin : c.code_bin, strings, why);
 }
 
@@ -174,6 +181,26 @@ int run_headless(const Args& a, HeadlessResult* r, std::string* why) {
     if (!open_viewer(&v, a, cfg, why)) return 3;
     v.audio().open();            // with SDL_AUDIO_DRIVER=dummy this is a silent device; without a device the frames are only counted
     v.apply_audio_config(cfg.audio);
+    if (a.all_pages) {
+        for (size_t i = 0; i < v.page_count(); i++) {
+            v.set_page((int)i);
+            for (int n = 0; n < 400 && v.animation_playing(); n++) v.step(PadState());
+            const Viewer::TextCounts c = v.text_counts();
+            char line[256];
+            snprintf(line, sizeof line, "%02d %s: message=%d marker=%d only_marker=%d empty_message=%d default=%d no_text=%d targets=%zu", (int)i + 1, v.page_name().c_str(),
+                     c.from_message, c.with_marker, c.only_marker, c.empty, c.default_text, c.no_text, v.target_count());
+            r->page_lines.push_back(line);
+            for (const std::string& m : v.text_misses()) r->page_lines.push_back("    no message: " + m);
+            r->text_from_message += c.from_message; r->text_with_marker += c.with_marker; r->text_only_marker += c.only_marker;
+            r->text_default += c.default_text; r->text_empty += c.empty; r->text_none += c.no_text;
+            if (!a.png_dir.empty()) {
+                snprintf(line, sizeof line, "%02d_%s.png", (int)i + 1, v.page_name().c_str());
+                if (save_picture(v.image(), a.png_dir + "/" + line)) r->pictures++;
+            }
+        }
+        r->page = v.page_index(); r->pages = (int)v.page_count(); r->page_name = v.page_name(); r->notes = v.notes();
+        return 0;
+    }
     albw_clock::GameClock clock(cfg.clock);
     uint64_t now = 0;
     clock.begin_frame(now);
@@ -230,6 +257,10 @@ int run_viewer(int argc, const char* const* argv) {
         if (code) fprintf(stderr, "%s\n", why.c_str());
         else {
             for (const std::string& n : r.notes) printf("note: %s\n", n.c_str());
+            for (const std::string& l : r.page_lines) printf("%s\n", l.c_str());
+            if (a.all_pages)
+                printf("total: pages=%d message=%d marker=%d only_marker=%d empty_message=%d default=%d no_text=%d pictures=%d\n", r.pages, r.text_from_message,
+                       r.text_with_marker, r.text_only_marker, r.text_empty, r.text_default, r.text_none, r.pictures);
             printf("frames=%ld steps=%llu page=%d/%d name=%s focus=%d target=%s shown=%s music=%s audio_frames=%llu audio_peak=%d pictures=%d\n", r.frames,
                    r.steps, r.page + 1, r.pages, r.page_name.c_str(), r.focus, r.focus_name.c_str(), r.shown_name.c_str(), r.music.c_str(), r.audio_frames,
                    r.audio_peak, r.pictures);

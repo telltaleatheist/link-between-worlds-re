@@ -17,3 +17,9 @@ Blob make_page(const std::string& name);
 // A sound archive with a stream "SE_STREAM", a wave "SE_WAVE" and a sequence "SE_SEQ", and the stream's file (the constant left 8000, right -4000 stereo
 // loop of tests/audio/sound_tests.cpp).
 void make_sound(Blob* csar, Blob* stream);
+
+// A message file (MsgStdBn) with labels T_Title_00 "Hello", L_Btn_00_T_Name_00 "Part text", T_Name_00 "Plain name", T_Value_00 "User " and a name tag, and
+// T_Color_00 "A" "B" around color tags.
+Blob make_msbt();
+// A Message.byaml: set "Boot" holds Gm_AppleB, set "FieldLight" holds Gm_ZooB.
+Blob make_message_map();

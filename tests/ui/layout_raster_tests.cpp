@@ -999,6 +999,46 @@ static void test_lrs_text() {
     CHECK(ra.at(1, 6)[3] == 157 && ra.at(0, 6)[3] == 0, "right aligned");
 }
 
+// The message callback that knows where the box is: the name of the layout holding it and the parts around it joined by '_'.
+static void test_lrs_message_for() {
+    Scene s;
+    s.fonts["F.bffnt"] = test_font();
+    Layout inner = new_layout(8, 8);
+    inner.name = "Inner";
+    add_text(inner, "T_Name", "x", 8, 8);
+    Layout mid = new_layout(8, 8);
+    mid.name = "Mid";
+    const int ip = add_pane(mid, 0, PaneKind::Part, "L_In_00", 0, 0, 0, 0);
+    mid.panes[(size_t)ip].part_layout = "Inner";
+    s.others["Inner"] = inner;
+    s.others["Mid"] = mid;
+    s.lay = new_layout(32, 32);
+    s.lay.name = "Page";
+    add_text(s.lay, "T_Top", "d", 8, 8);
+    const int a = add_pane(s.lay, 0, PaneKind::Part, "L_Btn_00", 0, 0, 0, 0);
+    s.lay.panes[(size_t)a].part_layout = "Inner";
+    const int b = add_pane(s.lay, 0, PaneKind::Part, "L_Out_00", 0, 0, 0, 0);
+    s.lay.panes[(size_t)b].part_layout = "Mid";
+    s.messages["T_Top"] = "Z";      // the plain callback must not be used when message_for is set
+    std::vector<std::string> calls;
+    RasterResources r = s.res();
+    r.message_for = [&](const std::string& layout, const std::string& parts, const std::string& label, std::string* out) {
+        calls.push_back(layout + "|" + parts + "|" + label);
+        if (label != "T_Name") return false;
+        *out = "A";
+        return true;
+    };
+    RasterImage img;
+    RasterReport rep;
+    CHECK(render_layout(s.lay, s.resolver(), r, RasterOptions(), &img, &rep), "drawn");
+    CHECK(calls.size() == 3 && calls[0] == "Page||T_Top" && calls[1] == "Inner|L_Btn_00|T_Name" && calls[2] == "Inner|L_Out_00_L_In_00|T_Name",
+          "the layout holding the box, and the parts around it outermost first");
+    CHECK(rep.text_from_message == 2 && rep.text_default == 1, "two boxes from messages, one with its default text");
+    r.message_for = nullptr;
+    RasterReport rep2;
+    CHECK(render_layout(s.lay, s.resolver(), r, RasterOptions(), &img, &rep2) && rep2.text_from_message == 1, "without it the plain callback is used");
+}
+
 // The message, the default text, a character the font lacks, and the shadow.
 static void test_lrs_text_sources() {
     Scene s;
@@ -1518,7 +1558,7 @@ int main(int argc, char** argv) {
         {"lrs_two_textures", test_lrs_two_textures}, {"lrs_window_around_one_frame", test_lrs_window_around_one_frame}, {"lrs_window_eight_frames", test_lrs_window_eight_frames}, {"lrs_window_shader_fit", test_lrs_window_shader_fit}, {"lrs_window_shader_pieces", test_lrs_window_shader_pieces},
         {"lrs_window_four_frames", test_lrs_window_four_frames}, {"lrs_window_horizontal", test_lrs_window_horizontal},
         {"lrs_window_colors", test_lrs_window_colors}, {"lrs_rotation", test_lrs_rotation}, {"lrs_alpha_inheritance", test_lrs_alpha_inheritance},
-        {"lrs_hidden", test_lrs_hidden}, {"lrs_parts", test_lrs_parts}, {"lrs_text", test_lrs_text}, {"lrs_text_sources", test_lrs_text_sources},
+        {"lrs_hidden", test_lrs_hidden}, {"lrs_parts", test_lrs_parts}, {"lrs_text", test_lrs_text}, {"lrs_text_sources", test_lrs_text_sources}, {"lrs_message_for", test_lrs_message_for},
         {"lrs_output", test_lrs_output}, {"lrs_skips", test_lrs_skips}, {"lrs_read_materials", test_lrs_read_materials}, {"lrs_read_panes", test_lrs_read_panes}, {"lrs_bflim", test_lrs_bflim}, {"lrs_anim_material_color", test_lrs_anim_material_color}, {"lrs_anim_texture_transform", test_lrs_anim_texture_transform}, {"lrs_anim_texture_pattern", test_lrs_anim_texture_pattern}, {"lrs_anim_alpha_ref", test_lrs_anim_alpha_ref}, {"lrs_anim_vertex_color", test_lrs_anim_vertex_color},
     };
     bool any = false;

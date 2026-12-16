@@ -8,6 +8,8 @@ namespace albw_viewer {
 struct Args {
     std::string dump, code_bin, write_dir, strings, script, png_dir;
     bool headless = false;
+    bool all_pages = false;   // headless: draw every page (after its open animation) to png_dir and report the text counts of each
+    std::string language;     // --language: the language of the game's text (default: the setting, then the system's)
     long frames = 0;          // headless: how many 1/60 s steps to run
     bool help = false;
     std::string error;        // a bad command line, in plain words
@@ -29,6 +31,8 @@ struct HeadlessResult {
     int audio_peak = 0;
     int pictures = 0;
     std::vector<std::string> notes;
+    std::vector<std::string> page_lines;   // --pages: one line per page
+    int text_from_message = 0, text_with_marker = 0, text_only_marker = 0, text_default = 0, text_empty = 0, text_none = 0;   // --pages: the totals
 };
 
 // Runs the viewer without a window: the 1/60 clock drives `frames` steps with the script's presses, pictures go to args.png_dir. Returns 0, or

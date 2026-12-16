@@ -51,8 +51,10 @@ opened) and the program ends. A layout or sound that cannot be read is skipped w
   44 of them. Parts are expanded, the page's own open animation (by the name rule in `page_targets.h`) plays when the page opens and again on Start,
   and the buttons are the page's bounding boxes, joined by `focus_nav`. Each page is drawn at 1:1 and shown at the largest whole-number scale the
   window allows, centered (`scale` under `[viewer]` fixes it).
-- **Text:** a text box shows its own default text, if the layout has one; the game's messages are not read here. The font is the larger of the two
-  in `/US/RegionBoot.szs`; which of them is the game's message font is not settled (`docs/fonts.md`).
+- **Text:** each text box shows the game's message for its label, in your language (`[text] language`, `--language`; `auto` is the system's, then
+  English), from the page's message file (`docs/touch-screen.md`, "The text on the pages"). Colors and waits draw nothing; a value the game fills in (a
+  name, a rupee count) shows as a marker such as `{1.5}`. A box with no message keeps the layout's own default text. The font is `MessageFont.bffnt`
+  (`docs/fonts.md`).
 - **Music:** Y cycles through the streams in `/World/Sound/Jack.bcsar`, X through its first 16 sequence sounds; each press stops what was playing.
   Loops repeat without a seam. The volume is `volume` under `[audio]` in the settings (0 to 100), and `mute` there silences it.
 - **The clock:** the program runs on the game's clock (`docs/clock.md`): fixed 1/60 s steps owed from the display clock, with a 0.25 s stall cap. The
@@ -63,6 +65,12 @@ opened) and the program ends. A layout or sound that cannot be read is skipped w
   and in `../share/albw`. `--strings <file>` overrides all of that. With no table found the overlay shows the keys. No path from the build machine is
   compiled in: `tools/check_binary_paths.py <binary>` scans a built program for the source folder, the build folder (`--also`) and the home folder, and
   the ledger test `datapath_binary_clean` does it for the viewer.
+
+## Every page at once
+
+`--headless --pages [--dump-png <folder>]` draws every page after its open animation (pictures named `NN_<page>.png`) and prints one line per page with its
+text counts (`message`, `marker`, `only_marker`, `empty_message`, `default`, `no_text`) and a `no message:` line for each label no message holds, then the
+totals. That is how the counts in `docs/touch-screen.md` were made.
 
 ## Headless (for tests)
 
@@ -77,7 +85,7 @@ the loudest sample. The script is one press a line, `<frame> <button>`, the butt
 
 ## Tests
 
-`tests/viewer/viewer_tests.cpp`, through the ledger as `viewer_pages`, `_focus`, `_refusals`, `_music`, `_headless` and `_args` (and `datapath_finder`, `datapath_binary_clean` for the data-file lookup). Every dump is made up
+`tests/viewer/viewer_tests.cpp`, through the ledger as `viewer_pages`, `_focus`, `_refusals`, `_music`, `_headless`, `_args` and `_text` (labels, parts, markers and the language fallback, on a made-up message file and map) (and `datapath_finder`, `datapath_binary_clean` for the data-file lookup). Every dump is made up
 in the test (`tests/viewer/maker.h`: a made-up RomFS with one page archive of one layout, and a sound archive with one stream, one wave and one
 sequence, built by the sound tests' own builders), so no game byte is in the repo. They check the page order and wrapping, the highlight and the
 d-pad, the name overlay, the refusals (missing, damaged and wrong dumps, a damaged layout skipped), the music (refused without sound tables, a

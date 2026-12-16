@@ -15,7 +15,11 @@
 #include "game_files.h"
 #include "hid_pad.h"
 #include "layout_anim.h"
+#include "byaml.h"
 #include "layout_raster.h"
+#include "message.h"
+#include "message_text.h"
+#include "region.h"
 #include "mixer.h"
 #include "page_targets.h"
 #include "romfs.h"
@@ -37,6 +41,21 @@ public:
 
     // Opens the dump and reads every layout. `strings_csv` is the string table (empty: the overlay shows the keys), `code_bin` the
     // player's code.bin for the sound tables (empty: no music). False with *why in plain words when the dump cannot be used.
+    // The language to read the game's text in: "auto" (the system's), or a name such as "English", "fr". Before open().
+    void set_language(const std::string& setting) { language_setting_ = setting; }
+    const std::string& language_folder() const { return lang_folder_; }
+    // What the last drawn page's text boxes came from (docs/touch-screen.md).
+    // from_message: boxes whose text came from a message (including the next three); with_marker: of those, text holding a marker for a value the game
+    // fills in; only_marker: of those, nothing but markers; empty: of those, a message with no text (game code fills it in); default_text: no message,
+    // the layout's own text kept; no_text: no message and no text at all.
+    struct TextCounts { int from_message = 0, with_marker = 0, only_marker = 0, empty = 0, default_text = 0, no_text = 0; };
+    // The labels the last drawn page asked for that no message holds, as "layout|parts|label".
+    const std::vector<std::string>& text_misses() { image(); return misses_; }
+    TextCounts text_counts() { image(); return counts_; }
+    // The text of a box: its label (with the names of the parts around it put in front, joined by '_', tried first) in the messages of the page, or of the layout
+    // holding the box. False when there is none. This is what the renderer asks for.
+    bool text_for(const std::string& layout, const std::string& parts, const std::string& label, std::string* out);
+
     bool open(const std::string& dump_path, const std::string& code_bin, const std::string& strings_csv, std::string* why);
     // Tests only: sound tables to use instead of reading code.bin.
     void use_sequence_tables(const albw_audio::SeqTables& t);
@@ -81,6 +100,8 @@ private:
     };
     bool read_all(const std::string& path, std::vector<uint8_t>* out);
     void load_font();
+    void load_messages();
+    const albw_assets::MessageFile* message_file(const std::string& stem);
     void load_music(const std::string& code_bin);
     void load_page();
     void refresh_targets();
@@ -116,6 +137,12 @@ private:
     bool base_dirty_ = true;
     albw_ui::RasterImage base_, composed_;
     albw_ui::RasterResources res_;
+    std::string language_setting_ = "auto", lang_folder_;
+    std::map<std::string, std::string> stem_set_;                                // a layout's name -> the message set (Message.byaml) that holds its file
+    std::map<std::string, std::unique_ptr<albw_assets::MessageFile>> msgfiles_;   // by layout name; null: no such file
+    TextCounts counts_;
+    std::vector<std::string> misses_;
+    albw_assets::RegionInfo region_;
     albw_assets::LayoutResolver resolver_;
 
     // music

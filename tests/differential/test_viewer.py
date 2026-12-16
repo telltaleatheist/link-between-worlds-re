@@ -15,7 +15,7 @@ _DIRS = ['src/apps/viewer', 'src/platform/assets', 'src/platform/audio', 'src/pl
          'src/platform/gfx/combiner', 'src/platform/gfx/texture', 'src/platform/input', 'src/platform/settings', 'src/platform/system',
          'src/platform/text', 'src/platform/ui', 'src/game/streetpass', 'tests/viewer']
 _SKIP = {'src/apps/viewer/main.cpp'}          # the program's own main
-_EXTRA = ['tests/fs/image_builder.h', 'tests/audio/sound_tests.cpp']
+_EXTRA = ['tests/fs/image_builder.h', 'tests/audio/sound_tests.cpp', 'tests/assets/message_tests.cpp', 'tests/assets/byaml_tests.cpp']
 
 
 def _files():
@@ -30,7 +30,7 @@ def _files():
 
 MODULE = _files()
 # the library's sources: every .cpp of the modules (the other tests' files in the folders are not built; viewer_tests' own three are)
-_SOURCES = [s for s in MODULE if s.endswith('.cpp') and not s.startswith('tests/audio/') and not s.startswith('src/platform/gfx/texture/texture_')]
+_SOURCES = [s for s in MODULE if s.endswith('.cpp') and not s.startswith('tests/audio/') and not s.startswith('tests/assets/') and not s.startswith('src/platform/gfx/texture/texture_')]
 _exe = []
 
 
@@ -65,5 +65,5 @@ def _t(name):
     return _run
 
 
-for _n in ['pages', 'focus', 'refusals', 'music', 'headless', 'args']:
+for _n in ['pages', 'focus', 'refusals', 'music', 'headless', 'args', 'text']:
     _t(_n)

@@ -49,6 +49,48 @@ static std::string make_world(const char* name, std::vector<std::string> pages, 
     return path;
 }
 
+// A dump with the message map and one language folder: LanguageBoot.szs holds Gm_AppleB's messages; the other set's file is absent.
+static PadState press(uint32_t bits);
+static std::string make_text_world(const char* name, bool with_text) {
+    std::vector<std::pair<std::string, Blob>> files;
+    files.push_back({"Archive/Lyt_Test.arc", make_sarc({{"blyt/Gm_AppleB.bflyt", make_page("Gm_AppleB")}, {"blyt/Gm_ZooB.bflyt", make_page("Gm_ZooB")}})});
+    files.push_back({"World/Byaml/Message.byaml", make_message_map()});
+    if (with_text) files.push_back({"US_English/LanguageBoot.szs", make_sarc({{"US_English/Gm_AppleB.msbt", make_msbt()}})});
+    else files.push_back({"US_English/other.bin", Blob{1}});
+    const std::string path = dump_path(name);
+    CHECK(write_dump(path, files), "the made-up dump is written");
+    return path;
+}
+
+static void test_text() {
+    const std::string path = make_text_world("text.3ds", true);
+    Viewer v;
+    std::string why;
+    CHECK(v.open(path, "", "", &why), "the dump with messages opens");
+    CHECK(v.language_folder() == "US_English", "the language folder is the English one");
+    CHECK(v.page_name() == "Gm_AppleB", "the page is Gm_AppleB");
+    std::string t;
+    CHECK(v.text_for("Gm_AppleB", "", "T_Title_00", &t) && t == "Hello", "a label is found in the page's message file");
+    CHECK(v.text_for("Gm_AppleB", "L_Btn_00", "T_Name_00", &t) && t == "Part text", "a box in a part is found by the part's name and its label");
+    CHECK(v.text_for("Gm_AppleB", "L_Other_00", "T_Name_00", &t) && t == "Plain name", "without a match with the part's name the plain label is tried");
+    CHECK(v.text_for("Gm_AppleB", "", "T_Value_00", &t) && t == "User {1.3}", "a value tag is a marker");
+    CHECK(v.text_for("Gm_AppleB", "", "T_Color_00", &t) && t == "AB", "color tags draw nothing");
+    CHECK(!v.text_for("Gm_AppleB", "", "T_Nothing_00", &t), "an unknown label is not found");
+    CHECK(v.text_for("Gm_Missing", "", "T_Title_00", &t) && t == "Hello", "a part's layout with no file of its own falls back to the page's");
+    v.text_counts();
+    CHECK(v.text_for("Gm_AppleB", "", "T_Value_00", &t) && v.text_counts().with_marker == 1 && v.text_counts().only_marker == 0, "a marker beside text is counted");
+    v.step(press(albw_input::kR));
+    CHECK(v.page_name() == "Gm_ZooB" && !v.text_for("Gm_ZooB", "", "T_Title_00", &t), "a set whose file is not in the dump gives no text, without failing");
+    {
+        Viewer w;
+        w.set_language("French");
+        CHECK(w.open(path, "", "", &why) && w.language_folder() == "US_English", "a language the dump lacks falls back to English");
+    }
+    Viewer none;
+    CHECK(none.open(make_text_world("nomsg.3ds", false), "", "", &why), "a dump without the message files still opens");
+    CHECK(!none.text_for("Gm_AppleB", "", "T_Title_00", &t), "and gives no text");
+}
+
 static PadState press(uint32_t bits) {
     PadState p;
     p.held = p.pressed = bits;
@@ -247,7 +289,7 @@ static void test_args() {
 
 int main(int argc, char** argv) {
     struct T { const char* name; void (*fn)(); };
-    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}};
+    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}};
     if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO)) { printf("SDL_Init failed\n"); return 1; }
     int ran = 0;
     for (const T& t : tests)

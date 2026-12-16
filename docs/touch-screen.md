@@ -101,8 +101,54 @@ black cover, and the bell moved beside the screen.
 - **We have that they cannot:** the structure of each page: every touch target by pane name (95 boxes across the 44 stand-alone bottom layouts), the
   groups and animation names, the 20 item slots and the 26 gear slots, and which layouts are top and bottom.
 
+## The text on the pages (ALBW-85)
+
+**How a text box gets its words.** A text box (`txt1`) names a message label (its own name field). The labels are looked up in the page's message file:
+
+- The message files of a language are in `<region>_<language>/<Set>.szs` (`LanguageBoot.szs` for the set `Boot`), under the names `<region>_<language>/<layout>.msbt`:
+  the archives keep no names, and the SARC hash (key 0x65) of that name matches the file for **97 of the 97** layouts of `Boot` (checked against `US_English/LanguageBoot.szs`).
+- Which layouts a set holds is in `/World/Byaml/Message.byaml`: a hash of set name to a list of layout names (39 sets: `Boot` 97 layouts, the scene sets
+  `FieldLight`, `FieldDark`, `CaveLight`, ... and test sets). The game's loader for a set is at 0x004ADFE4 (the one caller, 0x004EEEF4, passes the set's name);
+  0x004AE4E0 walks the set's list (it calls 0x00560EF8 and 0x0056122C for the list; not traced further) and builds each file's name with the format `%s.msbt` (0x004AE7DC, its other copy 0x004AE4D8
+  is used by 0x004AE144), opening it through 0x004AF2A0 and keeping the file in a map by name at offset 0x4C of the message manager. (The event system's flow files
+  use `%s.msbf`, 0x0030A1CC, 0x0069E940.)
+- A box inside a part (a button) is found as the parts' names joined by `_`, then the box's label: `L_Btn_00` + `_` + `T_Name_00`. When that is not a label of
+  the file, the plain label is tried; and a part's own layout name is tried as a second file.
+- **Not found in the game's code:** the function that takes a text box's label and fetches the message. It is not a direct call from anywhere that was followed
+  (0x0011EBA8, the by-label find, has no caller or table entry; 0x0011E898, the label to index step, is called only from 0x0030A0A4, and 0x0011EAA4, the index to text step, only from 0x0030A0A4, 0x0030BCD4 and 0x0030BE08: all in the event system's flow-file class, which loads `%s.msbf`).
+  The rule above was checked against the data instead: the English pages show their words (Collect, OK, ...).
+
+**The font** is `MessageFont.bffnt`. The game's font table at 0x0013B020 registers `MessageFont.bffnt` and `HyliaFont.bffnt` (names at 0x0013B3D4 and 0x0013B3E8) with the
+path format `%s/Font` (0x0013B40C). The boot archive's two fonts are hash-named, and the hash of `US/Font/MessageFont.bffnt` is the larger font's (274,400 bytes,
+686 glyphs) and of `US/Font/HyliaFont.bffnt` the smaller (24,888 bytes, capitals only). So `MessageFont` is the large one. Every text box of the 82 layouts
+that name a font names `MessageFont.bffnt`.
+
+**Control codes** (what `message_display_text` does with the tags found in `LanguageBoot`, read off the messages that hold them, not off the game's code):
+
+| tag | seen in | shown as |
+|---|---|---|
+| 0.3 (parameter 9, 10, 11 or 0xFFFF) | a word set in a color; 0xFFFF ends it | nothing (the box's own color; the color table is not traced) |
+| 0.2 (parameter 100) | text size | nothing |
+| 1.2, 1.3 | a player name, a user name | `{1.2}`, `{1.3}` |
+| 1.0, 1.4, 1.10 | a name, an item name, a medal count | `{1.0}`, `{1.4}`, `{1.10}` |
+| 1.5 | a rupee count | `{1.5}` |
+| 2.0, 2.1, 2.2 | a sage, a place, a name from a table (first parameter byte is its id) | `{2.1:13}` |
+| 1.1, 1.6 to 1.9, 1.12 to 1.17 | choice, wait, pause, coloring and sound marks | nothing |
+
+**Counts on the 44 pages (English, the pages after their open animation, headless, local only):** 75 text boxes are drawn.
+19 show a message's words; 17 show a marker for a value game code fills in (14 of them nothing but the marker, 3 text beside one); 21 have a message with no text in it
+(game code fills the box in; the two dungeon-map pages `Gm_KMapDark` and `Gm_KMapLight` hold 16 of them); 18 keep the layout's own default text (13 have no label
+at all, 5 have a label with no message in the page's file).
+
+Per page, the boxes that are not the plain words: markers on `Gm_MainSystemBaseB` (1), `Gm_MainSystemCollectContentsB` (6), `Gm_SRCMainSystemBaseB` (4),
+`Gm_SRCSettingB` (3), `Gm_SRCShadowLinkInfoB` (3); empty messages on `Gm_ExplainItemSetB` (1), `Gm_KMapDark` (7), `Gm_KMapLight` (9), `Gm_ShopTutorialB` (2),
+`Mn_FileSelectB` (1), `Mn_StoryDemoB` (1); default text kept on `Gm_MainSystemBaseB` (3), `Gm_MainSystemCollectB` (1), `Gm_MainSystemDungeonMapB` (5: it has no
+message file; its set is not in `Message.byaml`), `Gm_MainSystemItemB` (1), `Gm_RentalShopTutorialB` (2: labels with no message, the layout is in no set),
+`Gm_WarpChoices` (3), `Mn_FileSelectB` (2), `Mn_FileSelectBtn` (1). The viewer prints these with `--pages` (docs/viewer.md).
+
 ## Not settled
 
+- Which of a page's text is which in the game's own code (the lookup of a label): see "The text on the pages".
 - The layout loader 00404664's part for materials and text is not read; the material and text-box layouts in
   `tools/layout.py` are worked out from the files and checked across all 147 (the part and group references all resolve), not
   from the loader.

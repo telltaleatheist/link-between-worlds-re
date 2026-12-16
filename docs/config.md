@@ -90,7 +90,7 @@ The per-user `mods/romfs` folder is always looked in first while `enabled` is tr
 ## [viewer] (src/apps/viewer)
 
 The viewer program only (`docs/viewer.md`): `dump` (the game dump's path), `code_bin` (the code.bin's path) and `scale` (0 sizes the picture to the window,
-1 to 8 fixes it). The game itself does not read this table.
+1 to 8 fixes it). The game itself does not read this table. The viewer's `[text]` table has `language` (`auto`, or `English`, `French`, `Spanish`, ...: the language of the game's text; a language the dump lacks falls back to English).
 
 ## The string table: shared/strings.csv (src/platform/text)
 

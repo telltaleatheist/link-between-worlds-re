@@ -418,6 +418,7 @@ struct Item {
     double alpha;            // 0 to 1, with the inheritance applied
     float size[2];           // after a part's override
     std::string path;
+    std::string parts;       // the names of the parts it sits in, outermost first, joined by '_' (empty at the page's own level)
 };
 
 struct Walk {
@@ -427,13 +428,13 @@ struct Walk {
     int hidden = 0;
 };
 
-void walk_pane(Walk& w, const Layout& lay, int idx, const Mat& parent, double parent_alpha, const std::vector<PartProperty>* props, int depth, const std::string& path);
+void walk_pane(Walk& w, const Layout& lay, int idx, const Mat& parent, double parent_alpha, const std::vector<PartProperty>* props, int depth, const std::string& path, const std::string& parts);
 
-void walk_children(Walk& w, const Layout& lay, int idx, const Mat& m, double alpha, const std::vector<PartProperty>* props, int depth, const std::string& path) {
-    for (int c : lay.panes[(size_t)idx].children) walk_pane(w, lay, c, m, alpha, props, depth, path);
+void walk_children(Walk& w, const Layout& lay, int idx, const Mat& m, double alpha, const std::vector<PartProperty>* props, int depth, const std::string& path, const std::string& parts) {
+    for (int c : lay.panes[(size_t)idx].children) walk_pane(w, lay, c, m, alpha, props, depth, path, parts);
 }
 
-void walk_pane(Walk& w, const Layout& lay, int idx, const Mat& parent, double parent_alpha, const std::vector<PartProperty>* props, int depth, const std::string& path) {
+void walk_pane(Walk& w, const Layout& lay, int idx, const Mat& parent, double parent_alpha, const std::vector<PartProperty>* props, int depth, const std::string& path, const std::string& parts) {
     const LayoutPane& p = lay.panes[(size_t)idx];
     if (!p.visible) { w.hidden++; return; }
     float tr[3] = {p.translate[0], p.translate[1], p.translate[2]}, sc[2] = {p.scale[0], p.scale[1]}, sz[2] = {p.size[0], p.size[1]};
@@ -457,9 +458,10 @@ void walk_pane(Walk& w, const Layout& lay, int idx, const Mat& parent, double pa
     it.size[0] = sz[0];
     it.size[1] = sz[1];
     it.path = path.empty() ? p.name : path + "/" + p.name;
+    it.parts = parts;
     if (alpha <= 0.0) { w.hidden++; return; }       // hidden by alpha: nothing of it or its children shows (as layout.h's shown())
     w.items->push_back(it);
-    if (p.kind != PaneKind::Part) { walk_children(w, lay, idx, m, alpha, props, depth, it.path); return; }
+    if (p.kind != PaneKind::Part) { walk_children(w, lay, idx, m, alpha, props, depth, it.path, parts); return; }
     const Layout* sub = (*w.resolve) ? (*w.resolve)(p.part_layout) : nullptr;
     if (!sub || sub->panes.empty()) { if (w.rep) w.rep->parts_missing++; return; }
     if (depth + 1 > kMaxPartDepth) return;
@@ -467,7 +469,7 @@ void walk_pane(Walk& w, const Layout& lay, int idx, const Mat& parent, double pa
     if (!root.visible) { w.hidden++; return; }
     Mat rm = mul(m, mul(scale_m(p.magnify[0], p.magnify[1]), mul(translate(root.translate[0], root.translate[1]), mul(rotate_m(root.rotate[2]), scale_m(root.scale[0], root.scale[1])))));
     const double ralpha = alpha * (double)root.alpha / 255.0;
-    walk_children(w, *sub, 0, rm, ralpha, &p.properties, depth + 1, it.path);
+    walk_children(w, *sub, 0, rm, ralpha, &p.properties, depth + 1, it.path, parts.empty() ? p.name : parts + "_" + p.name);
 }
 
 // A pane's rectangle in its own space (y up): left, top, width, height.
@@ -728,10 +730,15 @@ void draw_text(const Ctx& c, const Item& it) {
     if (!c.opt->draw_text) return;
     std::string text = tx.text;
     bool from_message = false;
-    if (!tx.label.empty() && c.res->message) {
+    if (!tx.label.empty() && c.res->message_for) {
+        std::string m;
+        if (c.res->message_for(lay.name, it.parts, tx.label, &m)) { text = m; from_message = true; }
+    } else if (!tx.label.empty() && c.res->message) {
         std::string m;
         if (c.res->message(tx.label, &m)) { text = m; from_message = true; }
     }
+    if (from_message) c.rep->text_from_message++;
+    else if (!text.empty()) c.rep->text_default++;
     if (!from_message && text.empty()) { c.rep->text_no_message++; return; }
     if (text.empty()) { c.rep->text_empty++; return; }
     const std::string fname = tx.font < lay.fonts.size() ? lay.fonts[tx.font] : std::string();
@@ -843,7 +850,7 @@ bool render_layout(const Layout& top, const LayoutResolver& resolve, const Raste
         const LayoutPane& root = top.panes[0];
         if (root.visible && root.alpha > 0) {
             Mat rm = mul(translate(root.translate[0], root.translate[1]), mul(rotate_m(root.rotate[2]), scale_m(root.scale[0], root.scale[1])));
-            for (int ch : root.children) walk_pane(w, top, ch, rm, (double)root.alpha / 255.0, nullptr, 0, "");
+            for (int ch : root.children) walk_pane(w, top, ch, rm, (double)root.alpha / 255.0, nullptr, 0, "", "");
         } else {
             w.hidden++;
         }

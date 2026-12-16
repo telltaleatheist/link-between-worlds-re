@@ -95,13 +95,10 @@ built from a system setting): **not checked**; we use our setting instead (docs/
 
 ## Which labels the layouts use
 
-A text box in a bottom-screen layout (ALBW-47, docs/touch-screen.md) has an id name. Of the 48 distinct id names in the 56
-bottom-sized layouts, **45 are message labels** in the English files (and the same 45 in French and Spanish); the other 3
-(`T_FileStartBtn_00`, `T_FileMenuBtn_00`, `T_FileHardModeBtn_00`) are boxes inside button parts of the file select and do not
-occur as labels by themselves. 41 of the 45 are in `LanguageBoot.szs`, 3 in `FieldLight.szs`, 1 in `FieldDark.szs`. Some are
-in more than one file (up to 7), with different text per scene, so a label alone does not pick a file. Which file a page
-reads, and how a part's text box finds its label (the game's labels such as `L_DoButton_00_T_KeyA_00` suggest the part's name
-and the box's name joined by `_`), is **not checked**.
+Settled in ALBW-85 (docs/touch-screen.md, "The text on the pages"): a layout's messages are in the file `<language folder>/<layout>.msbt`, inside the set archive
+`Message.byaml` lists it under; a box in a part is looked up as the parts' names joined by `_` and the label. `message_display_text`
+(`src/platform/assets/message_text`) turns a message into the text a box shows: color, size, flow and sound tags are dropped and value tags (names, counts, places)
+become a marker such as `{1.3}`.
 
 ## Sources
 
