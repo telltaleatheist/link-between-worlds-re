@@ -127,7 +127,8 @@ target_link_libraries(message_tests PRIVATE albw_assets albw_fs)
 # the buffer policy (docs/audio.md). Not called by the game yet.
 add_library(albw_audio STATIC src/platform/audio/audio_config.cpp src/platform/audio/frame_queue.cpp
             src/platform/audio/audio_output.cpp src/platform/audio/mixer/adpcm.cpp src/platform/audio/mixer/effects.cpp src/platform/audio/mixer/mixer.cpp
-            src/platform/audio/ctr_wave.cpp src/platform/audio/csar.cpp src/platform/audio/sound_player.cpp)
+            src/platform/audio/ctr_wave.cpp src/platform/audio/csar.cpp src/platform/audio/sound_player.cpp
+            src/platform/audio/ctr_bank.cpp src/platform/audio/ctr_seq.cpp src/platform/audio/sequencer.cpp)
 target_include_directories(albw_audio PUBLIC src/platform/audio src/platform/audio/mixer)
 target_link_libraries(albw_audio PUBLIC albw_input SDL3::SDL3)
 add_executable(audio_tests EXCLUDE_FROM_ALL tests/audio/audio_tests.cpp)

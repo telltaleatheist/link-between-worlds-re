@@ -1,0 +1,57 @@
+"""The note-by-note sound player (src/platform/audio: ctr_bank, ctr_seq, sequencer): the instrument bank reader, the sequence reader and the
+sequencer with its tick clock, commands, voices and envelopes. Not a differential test: nothing here runs the original. Every bank and
+sequence in tests/audio/sequencer_tests.cpp is made up by its builders from the layouts in docs/sequencer.md, and every expected number
+was worked out by hand from the rules there (the game's tick clock, envelope, random generator and command set, each with its address in
+the game's code), never from the code under test. No game bytes. Built into one program under the address and undefined-behavior
+sanitizers and run headless; no audio device is opened."""
+import os
+import subprocess
+import sys
+
+import native
+from check import test
+
+ROOT = native.ROOT
+MODULE = ['src/platform/audio/ctr_bank.h', 'src/platform/audio/ctr_bank.cpp', 'src/platform/audio/ctr_seq.h', 'src/platform/audio/ctr_seq.cpp',
+          'src/platform/audio/sequencer.h', 'src/platform/audio/sequencer.cpp', 'tests/audio/sequencer_tests.cpp']
+_exe = []
+
+
+def exe():
+    if not _exe:
+        out = native.build_dir()
+        out.mkdir(parents=True, exist_ok=True)
+        path = out / ('sequencer_tests.exe' if sys.platform == 'win32' else 'sequencer_tests')
+        sanitize = [] if sys.platform == 'win32' else ['-fsanitize=address,undefined', '-fno-sanitize-recover=undefined']
+        cmd = [native.compiler(), '-std=c++14', '-O1', '-Wall', '-ffp-contract=off', '-I' + str(ROOT), '-I' + str(ROOT / 'src/platform/audio')] + sanitize + \
+              [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + ['-o', str(path)]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError('sequencer_tests did not build:\n' + r.stderr[-1500:])
+        _exe.append(path)
+    return _exe[0]
+
+
+def run(c, name):
+    env = dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy')
+    r = subprocess.run([str(exe()), name], capture_output=True, text=True, env=env, cwd=str(native.build_dir()), timeout=300)
+    failed = [l for l in r.stdout.splitlines() if l.startswith('FAILED')]
+    done = [l for l in r.stdout.splitlines() if l.startswith('sequencer_tests:')]
+    c.check(bool(done), 'the program did not finish (exit %s): %s' % (r.returncode, (r.stderr or r.stdout)[-300:]))
+    for l in failed:
+        c.check(False, l)
+    if done:
+        c.total += int(done[0].split()[1]) - 1
+    return r
+
+
+def _t(name):
+    @test('sequencer_' + name, sources=MODULE)
+    def _run(c, name=name):
+        run(c, name)
+    return _run
+
+
+for _n in ['bank_regions', 'bank_refusals', 'seq_file', 'random', 'tick_timing', 'envelope', 'notes_and_waits', 'program_bank_regions', 'flow',
+           'variables', 'varlen', 'sweeps_and_params', 'envelope_in_notes', 'tie_and_mono', 'hostile_sequences', 'wave_tables']:
+    _t(_n)

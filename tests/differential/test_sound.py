@@ -12,7 +12,8 @@ from check import test
 
 ROOT = native.ROOT
 MODULE = ['src/platform/audio/ctr_wave.h', 'src/platform/audio/ctr_wave.cpp', 'src/platform/audio/csar.h', 'src/platform/audio/csar.cpp',
-          'src/platform/audio/sound_player.h', 'src/platform/audio/sound_player.cpp',
+          'src/platform/audio/sound_player.h', 'src/platform/audio/sound_player.cpp', 'src/platform/audio/ctr_bank.h', 'src/platform/audio/ctr_bank.cpp',
+          'src/platform/audio/ctr_seq.h', 'src/platform/audio/ctr_seq.cpp', 'src/platform/audio/sequencer.h', 'src/platform/audio/sequencer.cpp',
           'src/platform/audio/mixer/adpcm.h', 'src/platform/audio/mixer/adpcm.cpp', 'src/platform/audio/mixer/effects.h',
           'src/platform/audio/mixer/effects.cpp', 'src/platform/audio/mixer/mixer.h', 'src/platform/audio/mixer/mixer.cpp',
           'src/platform/audio/frame_queue.h', 'src/platform/audio/frame_queue.cpp', 'tests/audio/sound_tests.cpp']
@@ -27,7 +28,7 @@ def exe():
         flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
         sanitize = [] if sys.platform == 'win32' else ['-fsanitize=address,undefined', '-fno-sanitize-recover=undefined']
         cmd = [native.compiler(), '-std=c++14', '-O1', '-Wall', '-I' + str(ROOT), '-I' + str(ROOT / 'src/platform/audio'),
-               '-I' + str(ROOT / 'src/platform/audio/mixer')] + sanitize + \
+               '-I' + str(ROOT / 'src/platform/audio/mixer'), '-ffp-contract=off'] + sanitize + \
               [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + flags + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
@@ -57,5 +58,5 @@ def _t(name):
 
 
 for _n in ['cwav_pcm', 'cwav_adpcm', 'cwav_refusals', 'cstm_blocks', 'cstm_loop_and_pcm', 'cstm_refusals', 'cwar', 'csar_tables',
-           'wave_sound_resolution', 'csar_refusals', 'player_stream_routing', 'player_wave_and_finish', 'player_unaligned_loop', 'player_loop_context', 'hostile']:
+           'wave_sound_resolution', 'csar_refusals', 'player_stream_routing', 'player_sequence', 'player_sequence_params', 'player_sequence_priority', 'player_wave_and_finish', 'player_unaligned_loop', 'player_loop_context', 'hostile']:
     _t(_n)

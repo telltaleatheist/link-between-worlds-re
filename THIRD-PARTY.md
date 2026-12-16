@@ -67,3 +67,6 @@ this project; the checks around it are ours.
 its format codes. The BFLIM loader rules and the code 0x13 reading are checked against the game's own code (USA 003FD738,
 003E6600, 003E6680, the table at 006A8864). The code reads the file without changing it, which albw-native does not, and is written
 for this project.
+
+`src/platform/audio/ctr_bank.*`, `ctr_seq.*` and `sequencer.*` are written from the game's own code (USA addresses in `docs/sequencer.md`) and from
+the player's own sound archive; no code from albw-native, albs or any other project is used in them.

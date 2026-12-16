@@ -178,6 +178,21 @@ CsarStatus Csar::parse(const uint8_t* data, size_t size) {
             const uint64_t at = p + b.u32(p + 0x10);
             if (!b.has(at, 4)) { clear(); return CsarStatus::BadInfo; }
             s.detail = b.u32(at);
+        } else if (s.kind == SoundKind::Sequence) {
+            // The detail: a reference to the bank table (+0), the track mask (+8), the start offset (+0x10), then the priority and
+            // the release flag as two bytes (+0x14). The bank table is a count and one item id per bank.
+            const uint64_t at = p + b.u32(p + 0x10);
+            if (!b.has(at, 0x18)) { clear(); return CsarStatus::BadInfo; }
+            s.seq_alloc_mask = b.u32(at + 8);
+            s.seq_start = b.u32(at + 0x10);
+            s.seq_priority = data[at + 0x14];
+            s.seq_release_fix = data[at + 0x15] != 0;
+            const uint64_t bt = at + b.u32(at + 4);
+            if (b.has(bt, 4)) {
+                const uint32_t nb = b.u32(bt);
+                if (nb <= 8 && b.has(bt + 4, (uint64_t)nb * 4))
+                    for (uint32_t k = 0; k < nb; k++) s.seq_banks.push_back(b.u32(bt + 4 + 4 * (uint64_t)k));
+            }
         }
     }
 

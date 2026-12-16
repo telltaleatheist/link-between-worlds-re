@@ -1,6 +1,7 @@
 // The game's sound archive (CSAR), read from the player's own copy: the string table and name lookup, the info tables (sounds,
 // sound groups, banks, wave archives, groups, players, files), the files stored inside it or in its groups, and the wave sound
-// data (CWSD) a wave sound names its wave through. Sequences (CSEQ) and banks (CBNK) are listed, never read.
+// data (CWSD) a wave sound names its wave through, and a sequence sound's start, tracks, priority and banks. The sequences
+// (CSEQ) and banks (CBNK) themselves are read by ctr_seq.h and ctr_bank.h.
 // Layouts, how each field was checked and which are not: docs/sound.md. The bytes stay in the caller's buffer.
 //
 // Every number is treated as hostile: offsets and sizes are range-checked with wrap-safe 64-bit arithmetic, counts are capped,
@@ -29,7 +30,13 @@ struct CsarSound {
     uint32_t player_id = 0;      // an item id of type player
     uint8_t volume = 0;          // 0..127
     uint32_t flags = 0;          // the word at +0x14, kept whole (docs/sound.md)
-    uint32_t detail = 0;         // Wave: the index of the entry in the CWSD file; Sequence and Stream: 0 (not decoded)
+    uint32_t detail = 0;         // Wave: the index of the entry in the CWSD file; Stream: 0 (not decoded)
+    // Sequence sounds (docs/sequencer.md): where the sequence starts in its CSEQ's data, the tracks it may open (a bit per track),
+    // its priority, the release flag, and the banks (item ids) its instruments come from.
+    uint32_t seq_start = 0, seq_alloc_mask = 0;
+    uint8_t seq_priority = 0;
+    bool seq_release_fix = false;
+    std::vector<uint32_t> seq_banks;
 };
 
 struct CsarFile {

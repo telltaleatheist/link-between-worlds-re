@@ -82,17 +82,19 @@ So a wave sound is: sound entry -> its file (a group-held CWSD) -> entry -> row 
 
 - **Priority, 3D parameters, the stream detail, the player's limits.** The sound entry's bytes `+9` to `+0xB` are zero in all
   2,189 entries, so the sound entry holds no priority there, and the words from `+0x1C` on (a stream's `0x220F` and `0x220E`
-  references, a wave sound's and a sequence's own detail) are not decoded. The player gives every sound one priority. The game's
-  own code was not read to find where it takes these from.
+  references, a wave sound's own detail) are not decoded. The player gives every wave and stream sound one priority; a sequence
+  sound's priority, tracks, start and banks are read (`docs/sequencer.md`). The game's own code was not read to find where it
+  takes these from.
 - **Pan and pitch.** Read from the wave sound entry by their position and values (1.0 and 0x40 in most of the few entries looked at; one has a pitch of 1.6), not checked against the game. The player applies pitch; it does not apply pan (every sound is placed by its
   channels only: a mono sound in the middle, stereo left and right).
-- **Sequences and banks:** counted and listed (1,442 sequence sounds, 31 CSEQ files, 43 CBNK files); their own data is not read.
+- **Sequences and banks:** their layouts, commands and the sequencer are in `docs/sequencer.md`, with what is not checked there. A sequence sound's own fields (+0x1C on) are read from the values in the dump, not from the game's loader.
 - **The `0x220B` settings, the `SEEK` and `REGN` contents, the patricia tree's bit tests.**
 - That the mixer's volume (volume / 127) is what the game applies to a sound's volume: not checked.
 
 ## The player (`sound_player.h`)
 
-`SoundPlayer::play_by_name(name)` starts a wave or streamed sound; sequences are refused ("named, not played"). A stream or wave
+`SoundPlayer::play_by_name(name)` starts a wave, streamed or sequence sound. A sequence runs on the sequencer: the caller makes
+`SoundPlayer::run_frame()` once before each mixer frame, and each note becomes mixer voices (`docs/sequencer.md`); `set_sequence_tables_from_code` reads the envelope tables from the player's own `code.bin` (if it cannot, it says so on stderr and sequences are refused with `NoTables`: there is no silent stand-in). A stream or wave
 becomes one mixer voice per channel (every sound in the game is mono: `docs/discoveries.md`), the left channel to the front
 left and the right to the front right, volume = the sound's volume / 127, pitch = the wave sound's pitch, rate = the file's.
 A looping sound is two buffers per voice: the part before the loop start, then the loop, which the mixer repeats, restoring

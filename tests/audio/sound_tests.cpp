@@ -288,7 +288,9 @@ static Bytes make_cgrp(const std::vector<std::pair<uint32_t, Bytes>>& files) {
 // ---- a CSAR. Sounds: 0 a stream, 1 a wave sound, 2 a sequence. Files: 0 the stream (external), 1 the CWAR, 2 the CGRP holding the
 // CWSD (file 3, stored only in the group), 4 a bank file. Items are named in the lookup.
 struct CsarSpec {
-    Bytes cwar, cwsd, cgrp, bank;
+    Bytes cwar, cwsd, cgrp, bank, cseq;
+    uint32_t seq_mask = 1;
+    uint8_t seq_prio = 10;
     std::string stream_path = "stream/test.bcstm";
     bool nonstd_name = false;
 };
@@ -321,7 +323,7 @@ static Bytes make_csar(const CsarSpec& s) {
     B fdata;
     fdata.pad(0x18);
     auto place = [&](const Bytes& b) { const uint32_t o = (uint32_t)fdata.size(); fdata.cat(b); fdata.align(0x20); return std::make_pair(o, (uint32_t)b.size()); };
-    const auto war = place(s.cwar), grp = place(s.cgrp), bnk = place(s.bank);
+    const auto war = place(s.cwar), grp = place(s.cgrp), bnk = place(s.bank), seq = place(s.cseq);
 
     B info;
     info.str("INFO"); info.u32(0);
@@ -334,13 +336,18 @@ static Bytes make_csar(const CsarSpec& s) {
         const size_t t = table_begin(0);
         info.u32(3);
         for (int i = 0; i < 3; i++) info.ref(0x2200, 0);
-        const uint32_t file[3] = {0, 3, 4}, vol[3] = {90, 100, 40}, kind[3] = {0x2201, 0x2202, 0x2203}, det[3] = {0, 1, 0};
+        const uint32_t file[3] = {0, 3, 5}, vol[3] = {90, 100, 40}, kind[3] = {0x2201, 0x2202, 0x2203}, det[3] = {0, 1, 0};
         for (int i = 0; i < 3; i++) {
             entry(t, i);
             const size_t q = info.size();
             info.u32(file[i]); info.u32(0x04000000u | (uint32_t)i); info.u32(vol[i]); info.ref(kind[i], 0x40);
             info.u32(0xC0020107u); info.u32(i);
             info.pad(q + 0x40);
+            if (i == 2) {   // a sequence sound's detail (docs/sequencer.md): bank table, track mask, constant, start, priority, release flag
+                info.ref(0x100, 0x18); info.u32(s.seq_mask); info.u32(3); info.u32(0); info.u8(s.seq_prio); info.u8(0); info.u16(0);
+                info.u32(1); info.u32(0x03000000);
+                continue;
+            }
             info.u32(det[i]);
             info.pad(q + 0x50);
         }
@@ -360,8 +367,8 @@ static Bytes make_csar(const CsarSpec& s) {
     // files
     {
         const size_t t = table_begin(6);
-        info.u32(5);
-        for (int i = 0; i < 5; i++) info.ref(0x220A, 0);
+        info.u32(6);
+        for (int i = 0; i < 6; i++) info.ref(0x220A, 0);
         entry(t, 0);   // 0: external stream
         { const size_t q = info.size(); info.ref(0x220D, 0xC); info.u32(0); info.str(s.stream_path.c_str()); info.u8(0); info.align(4); (void)q; }
         entry(t, 1);   // 1: the wave archive, in the archive
@@ -372,6 +379,8 @@ static Bytes make_csar(const CsarSpec& s) {
         info.u16(0); info.u16(0); info.u32(0xFFFFFFFFu); info.u32(0);
         entry(t, 4);   // 4: the bank
         info.ref(0x220C, 0xC); info.u32(0); info.u32(0); info.u32(bnk.first); info.u32(bnk.second);
+        entry(t, 5);   // 5: the sequence
+        info.ref(0x220C, 0xC); info.u32(0); info.u32(0); info.u32(seq.first); info.u32(seq.second);
     }
     info.align(4);
     info.at32(4, (uint32_t)info.size());
@@ -598,19 +607,55 @@ static void test_cwar() {
     CHECK(cwar_read(g.data(), g.size(), &v) == WaveStatus::Truncated, "a wave that runs past the file");
 }
 
+// A one-program bank: key 60 of every velocity plays wave row 0 = wave 1 of wave archive 0, region fields: root key only
+static Bytes mini_bank() {
+    B p;   // the INFO payload
+    p.ref(0x100, 0x10); p.ref(0x101, 0x20);
+    p.u32(1); p.u32(0x05000000); p.u32(1); p.pad(0x20);   // the wave table
+    p.u32(1); p.ref(0x5900, 0x0C);                          // the program table: one instrument, 12 bytes on
+    p.ref(0x6000, 8); p.ref(0x5901, 8);                     // the key selector (direct), whose child is the velocity selector
+    p.ref(0x6000, 8); p.ref(0x5901, 8);                     // ... direct again, whose child is the region
+    p.u32(0); p.u32(1); p.u32(60);                          // the region: wave row 0, mask 1, root key 60
+    B f;
+    f.str("CBNK"); f.u16(0xFEFF); f.u16(0x20); f.u32(0x01000000); f.u32(0); f.u16(1); f.u16(0);
+    f.ref(0x5800, 0x20); f.u32((uint32_t)(8 + p.size()));
+    f.pad(0x20);
+    f.str("INFO"); f.u32((uint32_t)(8 + p.size()));
+    f.cat(p.v);
+    f.at32(0xC, (uint32_t)f.size());
+    return f.v;
+}
+// A sequence of one note (key 60, velocity 127, 48 ticks long) then the end of the track, after overriding the envelope to its
+// instant settings (attack, decay, sustain and release 127 = 0xD0..0xD3), since a region with no envelope field has the slow default.
+static Bytes mini_cseq(const Bytes& pre = Bytes(), const Bytes& post = Bytes()) {
+    B d;
+    d.str("DATA"); d.u32((uint32_t)(8 + pre.size() + 12 + post.size()));
+    d.cat(pre);
+    for (int c = 0xD0; c <= 0xD3; c++) { d.u8(c); d.u8(0x7F); }
+    d.u8(0x3C); d.u8(0x7F); d.u8(0x30); d.u8(0xFF);
+    d.cat(post);
+    B f;
+    f.str("CSEQ"); f.u16(0xFEFF); f.u16(0x40); f.u32(0x01000000); f.u32(0); f.u16(1); f.u16(0);
+    f.ref(0x5000, 0x40); f.u32((uint32_t)d.size());
+    f.pad(0x40);
+    f.cat(d.v);
+    f.at32(0xC, (uint32_t)f.size());
+    return f.v;
+}
+
 // ---------------------------------------------------------------------------------------------------------------- CSAR
 struct Rig {
     Bytes wave_a, wave_b, cwar, cwsd, cgrp, bank, csar;
-    Rig() {
+    explicit Rig(const Bytes& pre = Bytes(), const Bytes& post = Bytes(), uint32_t mask = 1, uint8_t prio = 10) {
         wave_a = make_cwav(1, false, 32000, 0, 2, {pcm16_ch({11, 12})});
         wave_b = make_cwav(1, true, 32000, 1, 3, {pcm16_ch({21, 22, 23})});
         cwar = make_cwar({wave_a, wave_b});
         // the wave id table: row 0 is wave 1 of wave archive 0, row 1 is wave 0 of it; wave sound entry 1 uses row 0
         cwsd = make_cwsd({{0x05000000, 1}, {0x05000000, 0}}, {{1, 1.0f, 64}, {0, 1.5f, 80}});
         cgrp = make_cgrp({{3, cwsd}});
-        bank = Bytes{'C', 'B', 'N', 'K', 0, 0, 0, 0};
+        bank = mini_bank();
         CsarSpec s;
-        s.cwar = cwar; s.cwsd = cwsd; s.cgrp = cgrp; s.bank = bank;
+        s.cwar = cwar; s.cwsd = cwsd; s.cgrp = cgrp; s.bank = bank; s.cseq = mini_cseq(pre, post); s.seq_mask = mask; s.seq_prio = prio;
         csar = make_csar(s);
     }
 };
@@ -619,7 +664,7 @@ static void test_csar_tables() {
     Rig r;
     Csar c;
     CHECK(c.parse(r.csar.data(), r.csar.size()) == CsarStatus::Ok, "the made-up archive parses");
-    CHECK(c.string_count() == 6 && c.sounds().size() == 3 && c.banks().size() == 1 && c.wave_archives().size() == 1 && c.groups().size() == 1 && c.sound_groups().size() == 1 && c.player_count() == 2 && c.files().size() == 5, "every table has its entries");
+    CHECK(c.string_count() == 6 && c.sounds().size() == 3 && c.banks().size() == 1 && c.wave_archives().size() == 1 && c.groups().size() == 1 && c.sound_groups().size() == 1 && c.player_count() == 2 && c.files().size() == 6, "every table has its entries");
     CHECK(c.sounds()[0].kind == SoundKind::Stream && c.sounds()[1].kind == SoundKind::Wave && c.sounds()[2].kind == SoundKind::Sequence, "kinds from the detail reference");
     CHECK(c.sounds()[0].volume == 90 && c.sounds()[1].volume == 100 && c.sounds()[2].volume == 40, "volumes");
     CHECK(c.sounds()[1].file_id == 3 && c.sounds()[1].player_id == 0x04000001 && c.sounds()[1].flags == 0xC0020107u && c.sounds()[1].detail == 1, "a wave sound: its file, player, flags and entry index");
@@ -733,7 +778,6 @@ static void test_player_stream_routing() {
     CHECK(p.load_archive(r.csar.data(), r.csar.size()) == CsarStatus::Ok, "the archive loads");
     CHECK(p.play_by_name("nothing") == PlayStatus::UnknownName, "an unknown name");
     CHECK(p.play_by_name("GRP_ONE") == PlayStatus::NotASound, "a name that is not a sound");
-    CHECK(p.play_by_name("SE_SEQ") == PlayStatus::SequenceNotPlayed, "sequences are named, not played");
     CHECK(p.play_by_name("SE_STREAM") == PlayStatus::Ok && p.playing() == 1, "a stream plays");
     std::vector<int> right;
     std::vector<int> left = run_frames(m, 6, &right);
@@ -749,6 +793,110 @@ static void test_player_stream_routing() {
     CHECK(v0 >= 0 && m.play_position(v0) < 320, "the playhead is inside the loop, not past it");
     p.stop_all();
     CHECK(p.playing() == 0 && !m.allocated(v0), "stop frees the voices");
+}
+
+static void test_player_sequence() {
+    Rig r;
+    mixer::Mixer m;
+    SoundPlayer p(&m);
+    CHECK(p.load_archive(r.csar.data(), r.csar.size()) == CsarStatus::Ok, "loads");
+    CHECK(p.play_by_name("SE_SEQ") == PlayStatus::NoTables && p.sequences_playing() == 0, "without envelope tables a sequence is refused, never played on a stand-in");
+    CHECK(!p.set_sequence_tables_from_code(nullptr, 0) && p.play_by_name("SE_SEQ") == PlayStatus::NoTables, "tables that cannot be read from the game's code leave the player without");
+    p.set_sequence_tables(SeqTables::defaults());
+    const CsarSound& sq = p.archive().sounds()[2];
+    CHECK(sq.kind == SoundKind::Sequence && sq.seq_alloc_mask == 1 && sq.seq_start == 0 && sq.seq_priority == 10 && !sq.seq_release_fix && sq.seq_banks.size() == 1 && sq.seq_banks[0] == 0x03000000u, "the sequence sound's detail: mask, start, priority, release flag, one bank");
+    CHECK(p.play_by_name("SE_SEQ") == PlayStatus::Ok && p.sequences_playing() == 1 && p.playing() == 0, "a sequence starts; its first note comes with the first frame");
+    p.run_frame();
+    CHECK(p.playing() == 1, "the first tick starts a voice for the note");
+    int v0 = -1;
+    for (int v = 0; v < mixer::kVoices; v++) if (m.allocated(v)) { v0 = v; break; }
+    CHECK(v0 >= 0 && m.state(v0) == mixer::State::Play, "the voice is a mixer voice that plays");
+    std::vector<int> right;
+    std::vector<int> left = run_frames(m, 3, &right);
+    // the wave is the looping one (21, 22, 23: loop from 1); a PCM16 voice at volume 40/127 of the sound, full note volume, centered
+    bool sounds = false, soundsr = false;
+    for (int x : left) sounds = sounds || x != 0;
+    for (int x : right) soundsr = soundsr || x != 0;
+    CHECK(sounds && soundsr && left[400] == right[400], "the note is heard, and centered: both sides the same");
+    CHECK(p.sequences_playing() == 1, "the sequence is still running");
+    // the note is 48 ticks (0.5 s, about 102 frames); then the track ends, its voice is released and the sequence is over
+    for (int f = 0; f < 140; f++) { p.run_frame(); std::vector<int> rr; run_frames(m, 1, &rr); }
+    p.reap();
+    CHECK(p.sequences_playing() == 0 && p.playing() == 0 && !m.allocated(v0), "after its length the note is released and the sequence is over");
+    // stop_all stops a running sequence and frees its voices
+    CHECK(p.play_by_name("SE_SEQ") == PlayStatus::Ok, "plays again");
+    p.run_frame();
+    CHECK(p.playing() == 1, "a voice again");
+    p.stop_all();
+    CHECK(p.sequences_playing() == 0 && p.playing() == 0, "stop_all stops the sequence and its voices");
+    // a damaged sequence file is refused, not played
+    Bytes bad = r.csar;
+    Csar c;
+    CHECK(c.parse(bad.data(), bad.size()) == CsarStatus::Ok, "parses");
+    CsarFileView v;
+    CHECK(c.file_view(c.sounds()[2].file_id, &v), "the sequence file");
+    bad[(size_t)(v.data - bad.data())] = 'X';
+    SoundPlayer q(&m);
+    q.set_sequence_tables(SeqTables::defaults());
+    CHECK(q.load_archive(bad.data(), bad.size()) == CsarStatus::Ok, "the damaged archive still parses");
+    CHECK(q.play_by_name("SE_SEQ") == PlayStatus::BadSequence && q.sequences_playing() == 0, "a sequence file with a wrong magic is refused");
+}
+
+// The first mixer voice in use and its step; plays a sequence made from `pre` and `post` one frame and reports what the mixer got
+struct SeqProbe { int voices = 0; double step = 0; int peak_l = 0, peak_r = 0; };
+static SeqProbe probe_sequence(const Bytes& pre, const Bytes& post, uint32_t mask) {
+    Rig r(pre, post, mask);
+    mixer::Mixer m;
+    SoundPlayer p(&m);
+    p.set_sequence_tables(SeqTables::defaults());
+    SeqProbe out;
+    if (p.load_archive(r.csar.data(), r.csar.size()) != CsarStatus::Ok || p.play_by_name("SE_SEQ") != PlayStatus::Ok) return out;
+    p.run_frame();
+    int first = -1;
+    for (int v = 0; v < mixer::kVoices; v++) if (m.allocated(v)) { out.voices++; if (first < 0) first = v; }
+    if (first >= 0) out.step = m.step(first);
+    std::vector<int> right;
+    std::vector<int> left = run_frames(m, 2, &right);
+    for (int x : left) out.peak_l = std::max(out.peak_l, std::abs(x));
+    for (int x : right) out.peak_r = std::max(out.peak_r, std::abs(x));
+    return out;
+}
+
+static void test_player_sequence_params() {
+    const SeqProbe base = probe_sequence({}, {}, 1);
+    CHECK(base.voices == 1 && base.step > 0 && base.peak_l > 0 && base.peak_l == base.peak_r, "the plain sequence: one voice, centered");
+    // the sound's volume is 40 of 127: the wave's samples are 21..23, so the peak is far under 21 (full volume would be 23)
+    CHECK(base.peak_l >= 1 && base.peak_l < 12, "the sequence sound's own volume (40 / 127) is applied");
+    const SeqProbe up = probe_sequence({0xC3, 0x0C}, {}, 1);   // transpose +12: an octave
+    CHECK(std::fabs(up.step / base.step - 2.0) < 1e-6, "an octave up doubles the mixer's step");
+    const SeqProbe right = probe_sequence({0xDC, 0x7F}, {}, 1);   // initial pan 0x7F: all the way right
+    CHECK(right.peak_l == 0 && right.peak_r > 0, "a pan to the far right is heard on the right only");
+    const SeqProbe left = probe_sequence({0xDC, 0x00}, {}, 1);
+    CHECK(left.peak_r == 0 && left.peak_l > 0, "and far left on the left only");
+    // a second track opened at offset 17 (5 + 8 + 4 bytes in) plays its own note; the sound's mask allows it only when bit 1 is set
+    const Bytes open = {0x88, 0x01, 0x00, 0x00, 0x11};
+    const Bytes track1 = {0xC7, 0x00, 0x3C, 0x7F, 0x7F, 0x80, 0x7F, 0xFF};
+    CHECK(probe_sequence(open, track1, 3).voices == 2, "with the mask allowing track 1 its note sounds too");
+    CHECK(probe_sequence(open, track1, 1).voices == 1, "with only track 0 allowed the open is refused");
+}
+
+// With all 24 mixer voices busy, a sequence note is let in only if its priority is not under the lowest one playing (the waves here
+// are 128): a sequence of priority 100 (+64 for the track = 164) takes the oldest voice, one of priority 10 (74) is turned away.
+static void test_player_sequence_priority() {
+    for (int high = 0; high < 2; high++) {
+        Rig r({0xC3, 0x0C}, {}, 1, high ? 100 : 10);   // transposed an octave, so its voice is told apart by its step
+        mixer::Mixer m;
+        SoundPlayer p(&m);
+        p.set_sequence_tables(SeqTables::defaults());
+        CHECK(p.load_archive(r.csar.data(), r.csar.size()) == CsarStatus::Ok, "loads");
+        for (int i = 0; i < mixer::kVoices; i++) CHECK(p.play_by_name("SE_WAVE") == PlayStatus::Ok, "a wave sound takes each voice");
+        double base = m.step(0);
+        CHECK(p.play_by_name("SE_SEQ") == PlayStatus::Ok, "the sequence starts");
+        p.run_frame();
+        int doubled = 0;
+        for (int v = 0; v < mixer::kVoices; v++) if (m.allocated(v) && std::fabs(m.step(v) / base - 2.0 / 1.5) < 1e-6) doubled++;   // the wave sound's own pitch is 1.5
+        CHECK(doubled == (high ? 1 : 0), high ? "the higher-priority note takes a voice (the oldest wave is dropped)" : "the lower-priority note is turned away");
+    }
 }
 
 static void test_player_wave_and_finish() {
@@ -927,6 +1075,9 @@ int main(int argc, char** argv) {
         {"wave_sound_resolution", test_wave_sound_resolution},
         {"csar_refusals", test_csar_refusals},
         {"player_stream_routing", test_player_stream_routing},
+        {"player_sequence", test_player_sequence},
+        {"player_sequence_params", test_player_sequence_params},
+        {"player_sequence_priority", test_player_sequence_priority},
         {"player_wave_and_finish", test_player_wave_and_finish},
         {"player_unaligned_loop", test_player_unaligned_loop},
         {"player_loop_context", test_player_loop_context},
