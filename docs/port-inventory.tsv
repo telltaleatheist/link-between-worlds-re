@@ -524,7 +524,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0011038C	36	honest	src/work7/gpt15/variants/0011038C/v0.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'			
 001103B0	192	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'			
 00110470	32	honest	src/work7/gpt15/variants/00110470/v1.cpp	unknown	no evidence			
-00110490	84	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'			
+00110490	84	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/common/mem_copy.cpp mem_clear	mem_copy_clear	
 001104E4	556	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'			
 00110710	48	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'			
 00110740	56	honest	src/work8/lead/matched_1020/00110740.cpp	unknown	no evidence			
@@ -537,7 +537,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00110AEC	88	honest	src/work7/ds1/func_00110AEC.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'			
 00110B44	440	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'			
 00110CFC	72	unmatched		unknown	no evidence			
-00110D44	116	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'			
+00110D44	116	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/common/mem_copy.cpp mem_copy	mem_copy_clear	
 00110DB8	36	honest	src/work7/gpt15/variants/00110DB8/v2.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'			
 00110DDC	20	honest	src/work5/templater/gen/func_00110DDC.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'			
 00110DF0	248	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'			
@@ -13386,12 +13386,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FB1D0	816	unmatched		unknown	no evidence			
 003FB500	60	honest	src/work8/lead/matched_1020/003FB500.c	unknown	no evidence			
 003FB53C	4	honest	src/work7/ds7/hid/_bulk_00103c0c.cpp	unknown	no evidence			
-003FB540	112	unmatched		unknown	no evidence			
+003FB540	112	unmatched		unknown	no evidence	src/game/engine/geometry_leaves.cpp mtx34_z_rotation_of_column1	geometry_leaves	
 003FB5B0	424	unmatched		unknown	no evidence			
 003FB758	428	unmatched		unknown	no evidence			
 003FB904	364	unmatched		unknown	no evidence			
 003FBA70	536	unmatched		unknown	no evidence			
-003FBC88	160	unmatched		unknown	no evidence			
+003FBC88	160	unmatched		unknown	no evidence	src/game/engine/geometry_leaves.cpp mtx34_z_rotation_of_product_column1	geometry_leaves	
 003FBD28	356	unmatched		unknown	no evidence			
 003FBE8C	92	honest	src/work8/lead/matched_1020/003FBE8C.cpp	unknown	no evidence			
 003FBEE8	1000	unmatched		unknown	no evidence			
@@ -14240,8 +14240,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00420574	48	honest	src/work7/gpt19/func_00420574.cpp	unknown	no evidence			
 004205A4	1784	unmatched		unknown	no evidence			
 00420C9C	28	honest	src/work7/ds5/func_00420C9C.cpp	unknown	no evidence			
-00420CB8	304	unmatched		unknown	no evidence			
-00420DE8	248	unmatched		unknown	no evidence			
+00420CB8	304	unmatched		unknown	no evidence	src/game/graphics/color_pack.cpp color_pack_rgba	color_pack	
+00420DE8	248	unmatched		unknown	no evidence	src/game/graphics/color_pack.cpp color_pack_rgb_alpha	color_pack	
 00420EE0	28	honest	src/work7/ds5/func_00420EE0.cpp	unknown	no evidence			
 00420EFC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence			
 00420F00	12	honest	src/work5/templater/gen/func_00420F00.cpp	unknown	no evidence			
@@ -16193,23 +16193,23 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00491258	4	honest	src/work7/ds7/hid_empty.cpp	graphics-code	sandwich: 7 unlabelled between 0049116C and 00491260			
 0049125C	4	honest	src/work7/ds7/hid_empty.cpp	graphics-code	sandwich: 7 unlabelled between 0049116C and 00491260			
 00491260	216	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'			
-00491338	204	unmatched		engine	sdk: albw-native area 'math'			
+00491338	204	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/euler_angles.cpp mtx33_from_euler_pitch_x	euler_angles	
 00491404	176	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp quat_to_mtx33	leaf_ptr_quat_to_mtx	
 004914B4	368	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp mtx33_to_quat	leaf_ptr_mtx34_to_quat	
-00491624	200	unmatched		engine	sdk: albw-native area 'math'			
+00491624	200	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/euler_angles.cpp mtx33_from_euler_pitch_y	euler_angles	
 004916EC	212	honest	src/work8/lead/matched_1020/004916EC.cpp	engine	sdk: albw-native area 'math'			
 004917C0	268	unmatched		engine	sdk: albw-native area 'math'			
 004918CC	108	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp mtx34_scale_columns	leaf_ptr_mtx34_scale_columns	
 00491938	224	unmatched		engine	sdk: albw-native area 'math'			
-00491A18	228	unmatched		engine	sdk: albw-native area 'math'			
+00491A18	228	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/euler_angles.cpp mtx34_from_euler_pitch_x_translation	euler_angles	
 00491AFC	64	honest	src/work8/lead/matched_1020/00491AFC.cpp	engine	sdk: albw-native area 'math'			
 00491B3C	204	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp quat_to_mtx34	leaf_ptr_quat_to_mtx	
 00491C08	368	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp mtx34_to_quat_copy	leaf_ptr_mtx34_to_quat	
 00491D78	264	unmatched		engine	sdk: albw-native area 'math'			
-00491E80	220	unmatched		engine	sdk: albw-native area 'math'			
+00491E80	220	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/euler_angles.cpp mtx34_from_euler_pitch_y	euler_angles	
 00491F5C	284	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx33_mul_mtx34	leaf_ptr_multiply	
 00492078	244	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_mul_mtx33	leaf_ptr_multiply	
-0049216C	224	unmatched		engine	sdk: albw-native area 'math'			
+0049216C	224	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/euler_angles.cpp mtx34_from_euler_pitch_y_translation	euler_angles	
 0049224C	76	honest	src/work8/lead/matched_1020/0049224C.cpp	engine	sandwich: 1 unlabelled between 0049216C and 00492298			
 00492298	876	unmatched		engine	sdk: albw-native area 'math'			
 00492604	380	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx44_mul_mtx34	leaf_ptr_multiply	
@@ -19825,7 +19825,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0054FC98	756	unmatched		unknown	no evidence			
 0054FF8C	236	unmatched		unknown	no evidence			
 00550078	72	honest	src/work8/sol2/variants/00550078_0.cpp	unknown	no evidence			
-005500C0	60	unmatched		unknown	no evidence			
+005500C0	60	unmatched		unknown	no evidence	src/game/engine/geometry_leaves.cpp segment_turn_xz	geometry_leaves	
 005500FC	328	unmatched		unknown	no evidence			
 00550244	48	honest	src/work7/gpt21/func_00550244.cpp	unknown	no evidence			
 00550274	96	honest	src/work8/lead/matched_1020/00550274_replace_gnu_p5_rtti_rest.cpp	unknown	no evidence			
@@ -25824,7 +25824,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0068B190	84	honest	src/work7/gpt30/variants/68B190/v5.cpp	unknown	no evidence			
 0068B1E4	28	honest	src/work8/opus_tiny/f68B1E4.cpp	unknown	no evidence			
 0068B200	148	honest	src/work7/gpt22/probe_0068B200_bounds1.cpp	unknown	no evidence			
-0068B294	72	unmatched		unknown	no evidence			
+0068B294	72	unmatched		unknown	no evidence	src/game/engine/geometry_leaves.cpp box_from_center_size	geometry_leaves	
 0068B2DC	76	honest	src/work7/gpt22/func_0068B2DC.cpp	unknown	no evidence			
 0068B328	88	honest	src/work7/gpt22/func_0068B328.cpp	unknown	no evidence			
 0068B380	88	honest	src/work7/gpt22/func_0068B380.cpp	unknown	no evidence			

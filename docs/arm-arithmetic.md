@@ -185,6 +185,11 @@ the stack. The harness follows that.
   an ARM64 host matches, while x86-64's `cvttss2si` gives `0x80000000` for all out-of-range inputs and NaN. A port that
   runs on x86-64 needs a helper with the VFP's sense for float-to-int conversions that can see such inputs (the
   example `0x00429F94`, `round60`, is the first test that does).
+- **The host compiler must keep a compare and select as a compare and select.** The differential tests build our sources with
+  `-ffp-model=strict` (as well as `-ffp-contract=off`): without it, the compiler turned a float compare-and-select into the
+  host's `fminnm`/`fmaxnm`, which gave a different result from the original's compare and conditional move on a signed zero
+  and on a signaling NaN (seen in the ALBW-71 leaf tests). A port that compares and selects floats is tested with signed zeros
+  and NaNs among its inputs for this reason.
 - `VCVT.F32.U32` rounds to nearest even in round-to-nearest mode, as a C cast does.
 - Integer overflow wraps (`-fwrapv`).
 

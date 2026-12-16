@@ -28,7 +28,7 @@ def build_cli(extra_sources):
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('leaf_cli.exe' if sys.platform == 'win32' else 'leaf_cli')
-        cmd = [native.compiler(), '-std=c++14', '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-Wall', '-I' + str(ROOT / 'src'),
+        cmd = [native.compiler(), '-std=c++14', '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-ffp-model=strict', '-Wno-unused-but-set-variable', '-Wall', '-I' + str(ROOT / 'src'),
                str(ROOT / 'tests/assets/leaf_cli.cpp')] + [str(x) for x in sorted((ROOT / 'src' / 'game').rglob('*.cpp'))] + [str(ROOT / 'src/platform/audio/seq_math.cpp'), '-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

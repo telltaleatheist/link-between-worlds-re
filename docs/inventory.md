@@ -71,7 +71,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **115 functions, 15.70 KB of 5704 KB (0.28%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **128 functions, 17.88 KB of 5704 KB (0.31%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`, counted apart and never as ported. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -85,6 +85,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-67 | 9 | 1.09 |
 | ALBW-68 | 8 | 0.84 |
 | ALBW-70 | 78 | 9.42 |
+| ALBW-71 | 13 | 2.18 |
 
 A story's number here can differ from what its check-in claimed: ALBW-68 claimed 1.55 KB for 11 functions; 0x414730 (588 bytes) is partial and the two setters 0x413ECC and 0x414428 (140 bytes) belong to ALBW-67's tested path, so 0.84 KB counts under ALBW-68. ALBW-23's three functions are upstream's matched sources built natively and tested; ALBW-27's float helpers (`src/crt/arm_float.h`) are not game functions and have no row.
 

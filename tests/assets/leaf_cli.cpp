@@ -23,6 +23,10 @@
 #include "../../src/game/engine/mtx_math.h"
 #include "../../src/game/engine/vec_math.h"
 #include "../../src/game/sound/wave_sizes.h"
+#include "../../src/game/common/mem_copy.h"
+#include "../../src/game/engine/euler_angles.h"
+#include "../../src/game/engine/geometry_leaves.h"
+#include "../../src/game/graphics/color_pack.h"
 
 using namespace albw;
 
@@ -137,6 +141,19 @@ static std::map<std::string, std::function<void(Call&)>> table() {
         memcpy(b + 0x164, &p.elapsed, 4);
     };
     t["game_f2u64"] = [](Call& c) { const uint64_t r = albw_audio::game_f2u64(albw_f32_from_bits(c.i[0])); c.r[0] = (uint32_t)r; c.r[1] = (uint32_t)(r >> 32); };
+    t["mtx33_from_euler_pitch_y"] = [](Call& c) { mtx33_from_euler_pitch_y(g_sincos, c.P(0), c.i[1], c.i[2], c.i[3]); };
+    t["mtx33_from_euler_pitch_x"] = [](Call& c) { mtx33_from_euler_pitch_x(g_sincos, c.P(0), c.i[1], c.i[2], c.i[3]); };
+    t["mtx34_from_euler_pitch_y"] = [](Call& c) { mtx34_from_euler_pitch_y(g_sincos, c.P(0), c.i[1], c.i[2], c.i[3]); };
+    t["mtx34_from_euler_pitch_y_translation"] = [](Call& c) { mtx34_from_euler_pitch_y_translation(g_sincos, c.P(0), c.PW(1), c.P(2)); };
+    t["mtx34_from_euler_pitch_x_translation"] = [](Call& c) { mtx34_from_euler_pitch_x_translation(g_sincos, c.P(0), c.PW(1), c.P(2)); };
+    t["segment_turn_xz"] = [](Call& c) { c.ret_f(segment_turn_xz(c.P(0), c.P(1))); };
+    t["box_from_center_size"] = [](Call& c) { box_from_center_size(c.P(0), c.P(1), c.F(0), c.F(1), c.F(2)); };
+    t["mtx34_z_rotation_of_column1"] = [](Call& c) { mtx34_z_rotation_of_column1(c.P(0), c.P(1)); };
+    t["mtx34_z_rotation_of_product_column1"] = [](Call& c) { mtx34_z_rotation_of_product_column1(c.P(0), c.P(1), c.P(2)); };
+    t["color_pack_rgba"] = [](Call& c) { c.r[0] = color_pack_rgba(c.P(0)); };
+    t["color_pack_rgb_alpha"] = [](Call& c) { c.r[0] = color_pack_rgb_alpha(c.P(0), c.i[1]); };
+    t["mem_clear"] = [](Call& c) { mem_clear(c.PB(0), c.i[1]); };
+    t["mem_copy"] = [](Call& c) { mem_copy(c.PB(0), c.PB(1), c.i[2]); };
     t["mtx34_copy"] = [](Call& c) { mtx34_copy(c.P(0), c.P(1)); };
     t["lz_decompress"] = [](Call& c) { c.r[0] = lz_decompress(c.PB(0), c.PB(1)); };
     t["fill_words"] = [](Call& c) { fill_words(c.PW(0), c.PW(1), c.i[2]); };

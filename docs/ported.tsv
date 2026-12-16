@@ -119,3 +119,16 @@ address	status	ported_where	reaching_tests	story	note
 00491F5C	full	src/game/engine/mtx_math.cpp mtx33_mul_mtx34	leaf_ptr_multiply	ALBW-70	scalar-pointer
 00492078	full	src/game/engine/mtx_math.cpp mtx34_mul_mtx33	leaf_ptr_multiply	ALBW-70	scalar-pointer
 00492604	full	src/game/engine/mtx_math.cpp mtx44_mul_mtx34	leaf_ptr_multiply	ALBW-70	scalar-pointer
+00491624	full	src/game/engine/euler_angles.cpp mtx33_from_euler_pitch_y	euler_angles	ALBW-71	scalar-pointer
+00491338	full	src/game/engine/euler_angles.cpp mtx33_from_euler_pitch_x	euler_angles	ALBW-71	scalar-pointer
+00491E80	full	src/game/engine/euler_angles.cpp mtx34_from_euler_pitch_y	euler_angles	ALBW-71	scalar-pointer
+0049216C	full	src/game/engine/euler_angles.cpp mtx34_from_euler_pitch_y_translation	euler_angles	ALBW-71	scalar-pointer
+00491A18	full	src/game/engine/euler_angles.cpp mtx34_from_euler_pitch_x_translation	euler_angles	ALBW-71	scalar-pointer
+005500C0	full	src/game/engine/geometry_leaves.cpp segment_turn_xz	geometry_leaves	ALBW-71	scalar-pointer
+0068B294	full	src/game/engine/geometry_leaves.cpp box_from_center_size	geometry_leaves	ALBW-71	scalar-pointer
+003FB540	full	src/game/engine/geometry_leaves.cpp mtx34_z_rotation_of_column1	geometry_leaves	ALBW-71	scalar-pointer
+003FBC88	full	src/game/engine/geometry_leaves.cpp mtx34_z_rotation_of_product_column1	geometry_leaves	ALBW-71	scalar-pointer
+00420CB8	full	src/game/graphics/color_pack.cpp color_pack_rgba	color_pack	ALBW-71	scalar-pointer
+00420DE8	full	src/game/graphics/color_pack.cpp color_pack_rgb_alpha	color_pack	ALBW-71	scalar-pointer
+00110490	full	src/game/common/mem_copy.cpp mem_clear	mem_copy_clear	ALBW-71	scalar-pointer
+00110D44	full	src/game/common/mem_copy.cpp mem_copy	mem_copy_clear	ALBW-71	scalar-pointer

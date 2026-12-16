@@ -20,3 +20,15 @@ out of the runtime), so that function stays partial; the partials `0x414730`, `0
 completed here (they need the voice object, the channel update or the game's text object, which are pointer-bearing). Branches
 the original cannot reach by any input (a sign-parity proof for the negative-zero determinant; two equal-compare branches in the
 matrix-to-quaternion code) are waived in the tests with the reason written beside each.
+
+## The second batch (ALBW-71)
+
+13 more functions, 2.18 KB, written by hand from the disassembly: the five Euler-angle matrices (`src/game/engine/euler_angles.cpp`), a segment side test, a box from a
+center and size, two rotations about z built from a direction (`geometry_leaves.cpp`), two color packers (`src/game/graphics/color_pack.cpp`) and the game's memory
+clear and copy (`src/game/common/mem_copy.cpp`). Each is run against the original in Unicorn on edge and random inputs, with overlapping pointers where the code reads after it
+has begun to write, with every instruction and both outcomes of every condition reached, and has a break its test fails.
+
+What the batch found: the leaf tests must build with `-ffp-model=strict` (docs/arm-arithmetic.md). The selector's list overstates what #834 allows: most of the 262
+functions are methods of game objects (a pointer to an object, whose first word is a vtable), not helpers on a vector or matrix, so they wait for the 64-bit plan. They stay
+on the list in `docs/leaf-functions.md` with what each calls; a function is moved off it only by being ported. This batch unlocked no new candidates: the callers of what it
+ported all contain a loop, a table read from the game's data or a call to something not ported.

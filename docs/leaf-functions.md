@@ -2,19 +2,19 @@
 
 From `tools/leaf_candidates.py` (ALBW-70). An unmatched function is a candidate when its code makes no call (or calls only a function already ported), stores only to the stack, and loads only from the stack, the literal pool or read-only data (`0x693000` to `0x6FE5F8`). It is a filter on the code, not a proof: a function that is only handed a pointer, or whose behavior leans on state through a register the filter followed wrongly, is found out by its differential test and goes back here marked. Counts and addresses only.
 
-262 candidates left (those ported are listed at the end), 40.13 KB of 6981 unmatched functions looked at (scalar-pointer: 262 functions, 40.13 KB).
+249 candidates left (those ported are listed at the end), 37.95 KB of 6981 unmatched functions looked at (scalar-pointer: 249 functions, 37.95 KB).
 
 | Subsystem | Functions | KB |
 |---|---:|---:|
-| unknown | 163 | 23.09 |
+| unknown | 157 | 22.15 |
 | enemies | 40 | 5.63 |
 | sdk/system | 16 | 3.85 |
-| engine | 14 | 2.33 |
 | graphics-code | 5 | 1.58 |
 | sound-lib | 6 | 1.45 |
 | player | 10 | 1.34 |
+| engine | 9 | 1.28 |
 | game-ui | 5 | 0.46 |
-| crt/runtime | 3 | 0.41 |
+| crt/runtime | 1 | 0.22 |
 
 Rejected for: call 3256, load through an unknown pointer 2196, block transfer through a pointer 557, store off the stack 310, arguments outside the C registers 177, branch out 69, svc 32, atomic memory access 12, undecodable word 10, no return 7, bx register 3, write to pc 3, coprocessor 1.
 
@@ -29,8 +29,6 @@ Rejected for: call 3256, load through an unknown pointer 2196, block transfer th
 | `0010E66C` | 224 | crt/runtime | scalar-pointer |  |
 | `0010EA08` | 224 | unknown | scalar-pointer |  |
 | `0010F924` | 52 | unknown | scalar-pointer |  |
-| `00110490` | 84 | crt/runtime | scalar-pointer |  |
-| `00110D44` | 116 | crt/runtime | scalar-pointer |  |
 | `00114E74` | 228 | engine | scalar-pointer |  |
 | `0011E4B4` | 168 | engine | scalar-pointer |  |
 | `0011FE98` | 208 | engine | scalar-pointer |  |
@@ -120,8 +118,6 @@ Rejected for: call 3256, load through an unknown pointer 2196, block transfer th
 | `003E6DD4` | 396 | graphics-code | scalar-pointer |  |
 | `003EB564` | 472 | graphics-code | scalar-pointer |  |
 | `003FA02C` | 132 | unknown | scalar-pointer |  |
-| `003FB540` | 112 | unknown | scalar-pointer |  |
-| `003FBC88` | 160 | unknown | scalar-pointer |  |
 | `004032F0` | 112 | unknown | scalar-pointer |  |
 | `00403EA0` | 120 | unknown | scalar-pointer |  |
 | `00403F40` | 60 | unknown | scalar-pointer |  |
@@ -151,8 +147,6 @@ Rejected for: call 3256, load through an unknown pointer 2196, block transfer th
 | `0041F7EC` | 80 | unknown | scalar-pointer |  |
 | `0041FFDC` | 76 | unknown | scalar-pointer | 00110D44 |
 | `00420074` | 156 | unknown | scalar-pointer | 00110D44 |
-| `00420CB8` | 304 | unknown | scalar-pointer |  |
-| `00420DE8` | 248 | unknown | scalar-pointer |  |
 | `00421398` | 184 | unknown | scalar-pointer |  |
 | `00421D24` | 100 | game-ui | scalar-pointer |  |
 | `0042A064` | 192 | unknown | scalar-pointer |  |
@@ -175,11 +169,6 @@ Rejected for: call 3256, load through an unknown pointer 2196, block transfer th
 | `0048B2A8` | 136 | unknown | scalar-pointer | 001119F4 00115DC8 |
 | `0048B740` | 164 | unknown | scalar-pointer | 00115154 00115154 00115154 |
 | `0048D934` | 44 | unknown | scalar-pointer |  |
-| `00491338` | 204 | engine | scalar-pointer | 00115154 00115154 00115154 |
-| `00491624` | 200 | engine | scalar-pointer | 00115154 00115154 00115154 |
-| `00491A18` | 228 | engine | scalar-pointer | 00115154 00115154 00115154 |
-| `00491E80` | 220 | engine | scalar-pointer | 00115154 00115154 00115154 |
-| `0049216C` | 224 | engine | scalar-pointer | 00115154 00115154 00115154 |
 | `00492780` | 72 | unknown | scalar-pointer |  |
 | `004942DC` | 52 | engine | scalar-pointer |  |
 | `00496358` | 80 | engine | scalar-pointer |  |
@@ -229,7 +218,6 @@ Rejected for: call 3256, load through an unknown pointer 2196, block transfer th
 | `0054DE54` | 192 | enemies | scalar-pointer |  |
 | `0054FBC4` | 192 | unknown | scalar-pointer |  |
 | `0054FF8C` | 236 | unknown | scalar-pointer |  |
-| `005500C0` | 60 | unknown | scalar-pointer |  |
 | `00561600` | 160 | unknown | scalar-pointer | 00110D44 00110D44 |
 | `005626C0` | 624 | unknown | scalar-pointer |  |
 | `00562930` | 72 | unknown | scalar-pointer | 00562978 |
@@ -281,11 +269,10 @@ Rejected for: call 3256, load through an unknown pointer 2196, block transfer th
 | `005FEE34` | 120 | unknown | scalar-pointer |  |
 | `005FF6E4` | 124 | engine | scalar-pointer |  |
 | `00689E6C` | 240 | unknown | scalar-pointer |  |
-| `0068B294` | 72 | unknown | scalar-pointer |  |
 
 ## Ported (ALBW-70)
 
-76 functions, 9.34 KB (pure leaf: 21 functions, 2.44 KB; scalar-pointer: 55 functions, 6.90 KB).
+78 functions, 9.42 KB (pure leaf: 21 functions, 2.44 KB; scalar-pointer: 57 functions, 6.98 KB).
 
 | Address | Bytes | Category |
 |---|---:|---|
@@ -347,6 +334,8 @@ Rejected for: call 3256, load through an unknown pointer 2196, block transfer th
 | `003E1E9C` | 164 | scalar-pointer |
 | `00413B34` | 112 | pure leaf |
 | `00413F10` | 108 | pure leaf |
+| `0041CA24` | 32 | scalar-pointer |
+| `0041D66C` | 44 | scalar-pointer |
 | `0048B620` | 96 | scalar-pointer |
 | `00490628` | 128 | pure leaf |
 | `004906A8` | 124 | pure leaf |
