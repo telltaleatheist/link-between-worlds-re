@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../../src/platform/input/pad_input.h"
+#include "../../src/platform/input/stick_repeat.h"
 
 using namespace albw_input;
 
@@ -264,6 +265,77 @@ static void test_hot_plug_and_several_pads() {
     CHECK(s.held == 0, "keyboard-only state with no pad");
 }
 
+static void test_both_sticks() {
+    PadInput in;
+    VirtualPad pad;
+    in.scan_connected();
+    pad.release_all();
+    pad.axis(SDL_GAMEPAD_AXIS_RIGHTX, 32767);
+    SDL_UpdateJoysticks();
+    PadState s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+    CHECK(s.rstick_x == kStickMax && s.rstick_y == 0, "right stick full right reads +32767");
+    CHECK(s.lstick_x == 0 && s.lstick_y == 0 && s.cpad_x == 0, "the left stick and the Circle Pad stay centered");
+    pad.axis(SDL_GAMEPAD_AXIS_RIGHTX, 0);
+    pad.axis(SDL_GAMEPAD_AXIS_RIGHTY, -32768);   // SDL: up is negative
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTX, -32768);
+    SDL_UpdateJoysticks();
+    s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+    CHECK(s.rstick_y == kStickMax && s.rstick_x == 0, "right stick up gives +y");
+    CHECK(s.lstick_x == -kStickMax && s.cpad_x == -156, "left stick full left reads -32767 and is also the Circle Pad");
+    pad.release_all();
+    pad.axis(SDL_GAMEPAD_AXIS_RIGHTX, 3000);   // 9 percent: inside the dead zone
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTY, 3000);
+    SDL_UpdateJoysticks();
+    s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+    CHECK(s.rstick_x == 0 && s.lstick_y == 0, "a stick resting off center inside the dead zone reads centered");
+    InputConfig c = default_config();
+    c.circle_pad = "right";
+    in.set_config(c);
+    pad.release_all();
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTX, 32767);
+    SDL_UpdateJoysticks();
+    s = in.update(no_keys(), SDL_SCANCODE_COUNT);
+    CHECK(s.lstick_x == kStickMax && s.cpad_x == 0, "with the Circle Pad on the right stick the left stick still reads");
+    // keys: cpad_* move the left stick, rstick_* the right
+    in.set_config(default_config());
+    pad.release_all();
+    SDL_UpdateJoysticks();
+    bool keys[SDL_SCANCODE_COUNT];
+    memset(keys, 0, sizeof keys);
+    keys[SDL_SCANCODE_KP_6] = true;
+    s = in.update(keys, SDL_SCANCODE_COUNT);
+    CHECK(s.rstick_x == kStickMax && s.lstick_x == 0, "Keypad 6 is the right stick right");
+    keys[SDL_SCANCODE_KP_8] = true;
+    s = in.update(keys, SDL_SCANCODE_COUNT);
+    CHECK(s.rstick_x == 23170 && s.rstick_y == 23170, "two keys make a diagonal of one direction's length");
+    memset(keys, 0, sizeof keys);
+    keys[SDL_SCANCODE_LEFT] = true;
+    s = in.update(keys, SDL_SCANCODE_COUNT);
+    CHECK(s.lstick_x == -kStickMax && s.rstick_x == 0, "the left arrow is the left stick left");
+}
+
+static void test_stick_repeat() {
+    StickRepeat r(50, 5, 2);
+    CHECK(r.step(0) == 0 && r.step(10000) == 0, "below the threshold nothing fires");
+    CHECK(r.step(20000) == 1, "fires the step the axis passes the threshold");
+    int fired = 0, first = -1, second = -1;
+    for (int i = 1; i <= 12; i++) {
+        if (r.step(20000)) {
+            fired++;
+            if (first < 0) first = i; else if (second < 0) second = i;
+        }
+    }
+    CHECK(first == 5, "the first repeat comes `delay` steps after the first fire");
+    CHECK(second == 7, "then one every `interval` steps");
+    CHECK(fired == 4, "4 repeats in the next 12 steps (5, 7, 9, 11)");
+    CHECK(r.step(0) == 0 && r.step(20000) == 1, "releasing starts over: the next push fires at once");
+    CHECK(r.step(-20000) == -1, "pushing the other way fires at once, with the other sign");
+    StickRepeat t(50, 5, 2);
+    CHECK(t.step(16384) == 1 && t.step(16000) == 0, "50 percent of 32767 is 16383: 16384 is past it, 16000 is not");
+    StickRepeat bad(0, 0, 0);
+    CHECK(bad.step(100) == 0 && bad.step(1000) == 1 && bad.step(1000) == 1 && bad.step(1000) == 1, "out-of-range settings are held to 1: a threshold of 1 percent, a delay and interval of 1 step");
+}
+
 static void test_config() {
     std::vector<std::string> problems;
     InputConfig d = default_config();
@@ -271,6 +343,7 @@ static void test_config() {
     // The written default file reads back as the defaults, with no problem.
     InputConfig back = parse_config(default_settings_section(), &problems);
     CHECK(problems.empty(), "the default file has no problems");
+    CHECK(back.stick_threshold == 50 && back.repeat_delay == 24 && back.repeat_interval == 6, "the stick settings read back");
     CHECK(back.keyboard == d.keyboard && back.gamepad == d.gamepad && back.circle_pad == d.circle_pad &&
               back.deadzone == d.deadzone && back.outer == d.outer && back.trigger_threshold == d.trigger_threshold,
           "the default file reads back as the defaults");
@@ -292,6 +365,12 @@ static void test_config() {
     CHECK(o.keyboard["x"] == d.keyboard["x"], "a key left out keeps its default");
     CHECK(o.deadzone == 25 && o.circle_pad == "right" && o.outer == 95, "numbers and the stick choice; the rest default");
     CHECK(o.gamepad["x"] == std::vector<std::string>{"leftshoulder"}, "a gamepad rebind");
+
+    InputConfig sc = parse_config("[gamepad]\nstick_threshold = 70\nrepeat_delay = 30\nrepeat_interval = 3\n[keyboard]\nrstick_left = \"J\"\n", &problems);
+    CHECK(problems.empty() && sc.stick_threshold == 70 && sc.repeat_delay == 30 && sc.repeat_interval == 3 && sc.keyboard["rstick_left"] == std::vector<std::string>{"J"},
+          "the stick settings and a right-stick key rebind apply");
+    parse_config("[gamepad]\nrepeat_delay = 0\nstick_threshold = 200\n", &problems);
+    CHECK(problems.size() == 2, "a delay of 0 and a threshold of 200 are each refused");
 
     // An unknown key is reported and ignored; the file still works.
     InputConfig u = parse_config("[keyboard]\nturbo = \"T\"\na = \"Space\"\n[extras]\nfoo = 1\n", &problems);
@@ -329,6 +408,8 @@ int main(int argc, char** argv) {
         {"gamepad_circle_pad", test_gamepad_circle_pad},
         {"hot_plug_and_several_pads", test_hot_plug_and_several_pads},
         {"config", test_config},
+        {"both_sticks", test_both_sticks},
+        {"stick_repeat", test_stick_repeat},
     };
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");

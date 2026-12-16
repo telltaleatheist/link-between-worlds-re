@@ -21,7 +21,7 @@ find_package(SDL3 CONFIG REQUIRED)
 # a TOML config. Not called by the game yet. Its tests (tests/input) run through tools/test_ledger.py; the target below
 # builds the same program by hand.
 add_library(albw_input STATIC src/platform/input/toml_lite.cpp src/platform/input/input_config.cpp
-                              src/platform/input/pad_input.cpp)
+                              src/platform/input/pad_input.cpp src/platform/input/stick_repeat.cpp)
 target_include_directories(albw_input PUBLIC src/platform/input)
 target_link_libraries(albw_input PUBLIC SDL3::SDL3)
 add_executable(input_tests EXCLUDE_FROM_ALL tests/input/input_tests.cpp)

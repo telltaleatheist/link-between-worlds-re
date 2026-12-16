@@ -68,7 +68,7 @@ opened) and the program ends. A layout or sound that cannot be read is skipped w
 
 ## The one-screen menu
 
-`--menu` shows the pages as the one-screen menu instead of one at a time: Select opens it, L and R turn the pages, B closes it (docs/menu.md).
+`--menu` shows the pages as the one-screen menu instead of one at a time: Select opens it, L and R turn the pages, B closes it (docs/menu.md); the right stick turns pages and the left stick moves the highlight. On the cutscene skip page (`Cm_SkipB`) the corner shows "[X] Skip", with or without `--menu`.
 It works with `--headless --script` the same way; the picture is then 400 x 260.
 
 ## Every page at once
@@ -85,8 +85,8 @@ SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy build/albw_viewer --headless --fra
 
 No window and no sound device. It runs `--frames` steps on the clock with scripted presses, writes a picture of each `shot` frame and of the last frame
 to the `--dump-png` folder (`frame_NNNNN.png`), and prints one line: frames, steps, page, focus, the shown name, the music, the audio frames made and
-the loudest sample. The script is one press a line, `<frame> <button>`, the button being `L R UP DOWN LEFT RIGHT A B X Y START SELECT`, or `shot`;
-`#` starts a comment. An agent never runs the windowed program: only this mode, with the dummy drivers.
+the loudest sample. The script is one press a line, `<frame> <button>`, the button being `L R UP DOWN LEFT RIGHT A B X Y START SELECT`, or `shot`; a number after it holds the button for that many steps (`62 RSTICK_RIGHT 40`), and
+`LSTICK_UP`, `LSTICK_DOWN`, `LSTICK_LEFT`, `LSTICK_RIGHT` and the same with `RSTICK_` push a stick fully for the steps given (one, if none). `#` starts a comment. An agent never runs the windowed program: only this mode, with the dummy drivers.
 
 ## Tests
 

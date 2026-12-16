@@ -53,6 +53,10 @@ const std::vector<std::string>& names_of(const std::map<std::string, std::vector
 // Adapted from albw-native's in_read_stick (native/platform/input.c, GPL-2.0-or-later): a circular dead zone and
 // outer limit on the stick's length, the direction kept, the result scaled to the Circle Pad's +-156.
 void stick_to_cpad(float x, float y, int deadzone_percent, int outer_percent, int* out_x, int* out_y) {
+    stick_scaled(x, y, deadzone_percent, outer_percent, kCpadMax, out_x, out_y);
+}
+
+void stick_scaled(float x, float y, int deadzone_percent, int outer_percent, int range, int* out_x, int* out_y) {
     *out_x = *out_y = 0;
     x = std::max(-1.0f, std::min(1.0f, x));
     y = std::max(-1.0f, std::min(1.0f, y));
@@ -60,7 +64,7 @@ void stick_to_cpad(float x, float y, int deadzone_percent, int outer_percent, in
     if (m <= d || m <= 0) return;
     if (o <= d) o = d + 0.01f;
     float s = std::min(1.0f, (m - d) / (o - d));
-    s *= kCpadMax / m;
+    s *= range / m;
     *out_x = (int)std::lround(x * s);
     *out_y = (int)std::lround(y * s);
 }
@@ -132,6 +136,21 @@ PadState PadInput::update(const bool* keys, int num_keys) {
         if (dy) cy = (int)std::lround(dy * kCpadMax * len);
     }
 
+    // Both sticks as the menu reads them: the pad's sticks whatever the Circle Pad is, a key bound to cpad_* (left) or rstick_* (right) overriding its axis.
+    auto sticks = [&](SDL_GamepadAxis ax, SDL_GamepadAxis ay, const char* up, const char* down, const char* left, const char* right, int* ox, int* oy) {
+        *ox = *oy = 0;
+        if (gp) stick_scaled(SDL_GetGamepadAxis(gp, ax) / 32767.0f, -SDL_GetGamepadAxis(gp, ay) / 32767.0f, config_.deadzone, config_.outer, kStickMax, ox, oy);
+        const int kx = (int)digital(right) - (int)digital(left), ky = (int)digital(up) - (int)digital(down);
+        if (kx || ky) {
+            const float len = (kx && ky) ? 0.70710678f : 1.0f;
+            if (kx) *ox = (int)std::lround(kx * kStickMax * len);
+            if (ky) *oy = (int)std::lround(ky * kStickMax * len);
+        }
+    };
+    int lx = 0, ly = 0, rx = 0, ry = 0;
+    sticks(SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, "cpad_up", "cpad_down", "cpad_left", "cpad_right", &lx, &ly);
+    sticks(SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY, "rstick_up", "rstick_down", "rstick_left", "rstick_right", &rx, &ry);
+
     if (cx > kCpadDigitalThreshold) held |= kCpadRight;
     if (cx < -kCpadDigitalThreshold) held |= kCpadLeft;
     if (cy > kCpadDigitalThreshold) held |= kCpadUp;
@@ -144,6 +163,10 @@ PadState PadInput::update(const bool* keys, int num_keys) {
     s.released = last_.held & ~held;
     s.cpad_x = (int16_t)cx;
     s.cpad_y = (int16_t)cy;
+    s.lstick_x = (int16_t)lx;
+    s.lstick_y = (int16_t)ly;
+    s.rstick_x = (int16_t)rx;
+    s.rstick_y = (int16_t)ry;
     last_ = s;
     return s;
 }

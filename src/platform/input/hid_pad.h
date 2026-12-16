@@ -33,6 +33,12 @@ struct PadState {
     uint32_t released = 0;   // down at the last update, not now
     int16_t cpad_x = 0;      // -156 (left) to 156 (right)
     int16_t cpad_y = 0;      // -156 (down) to 156 (up)
+    // Both analog sticks of the controller, whatever the Circle Pad is mapped to (ours, for the menu: the game never reads them). Dead zone and outer limit
+    // applied; -32767 (left, down) to 32767 (right, up). Keys bound to cpad_* move the left stick to full, keys bound to rstick_* the right.
+    int16_t lstick_x = 0, lstick_y = 0;
+    int16_t rstick_x = 0, rstick_y = 0;
 };
+
+constexpr int kStickMax = 32767;
 
 }  // namespace albw_input

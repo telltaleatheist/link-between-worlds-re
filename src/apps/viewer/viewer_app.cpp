@@ -68,20 +68,22 @@ bool parse_script(const std::string& text, std::vector<ScriptEvent>* out, std::s
         line_no++;
         line = line.substr(0, line.find('#'));
         char action[32];
-        long frame;
+        long frame, len = 1;
         if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
-        if (sscanf(line.c_str(), "%ld %31s", &frame, action) != 2 || frame < 0) {
-            *why = "Script line " + std::to_string(line_no) + " is not \"<frame> <button>\".";
+        const int got = sscanf(line.c_str(), "%ld %31s %ld", &frame, action, &len);
+        if (got < 2 || frame < 0 || len < 1) {
+            *why = "Script line " + std::to_string(line_no) + " is not \"<frame> <button> [<steps held>]\".";
             return false;
         }
-        static const char* const ok[] = {"L", "R", "UP", "DOWN", "LEFT", "RIGHT", "A", "B", "X", "Y", "START", "SELECT", "shot"};
+        static const char* const ok[] = {"L", "R", "UP", "DOWN", "LEFT", "RIGHT", "A", "B", "X", "Y", "START", "SELECT", "shot",
+                                  "LSTICK_UP", "LSTICK_DOWN", "LSTICK_LEFT", "LSTICK_RIGHT", "RSTICK_UP", "RSTICK_DOWN", "RSTICK_LEFT", "RSTICK_RIGHT"};
         bool known = false;
         for (const char* k : ok) known = known || strcmp(k, action) == 0;
         if (!known) {
             *why = "Script line " + std::to_string(line_no) + ": \"" + action + "\" is not a button.";
             return false;
         }
-        out->push_back({frame, action});
+        out->push_back({frame, action, len});
     }
     return true;
 }
@@ -171,17 +173,20 @@ static bool open_viewer(Viewer* v, const Args& a, const Config& c, std::string* 
         }
     }
     if (!v->open(dump, !a.code_bin.empty() ? a.code_bin : c.code_bin, strings, why)) return false;
-    if (a.menu) {
-        std::string menu_file;
-        if (!albw_fs::find_program_data_file("menu.toml", &menu_file)) { *why = "menu.toml was not found (docs/viewer.md says where the program looks for its data)."; return false; }
-        size_t n = 0;
-        void* data = SDL_LoadFile(menu_file.c_str(), &n);
-        if (!data) { *why = "menu.toml could not be read."; return false; }
-        const bool ok = v->set_menu(std::string((const char*)data, n), why);
-        SDL_free(data);
-        return ok;
-    }
-    return true;
+    v->set_stick_repeat(c.input.stick_threshold, c.input.repeat_delay, c.input.repeat_interval);
+    std::string menu_file;
+    const bool have_menu_file = albw_fs::find_program_data_file("menu.toml", &menu_file);
+    if (!have_menu_file && a.menu) { *why = "menu.toml was not found (docs/viewer.md says where the program looks for its data)."; return false; }
+    if (!have_menu_file) return true;
+    size_t n = 0;
+    void* data = SDL_LoadFile(menu_file.c_str(), &n);
+    if (!data) { if (a.menu) { *why = "menu.toml could not be read."; return false; } return true; }
+    const std::string menu_text((const char*)data, n);
+    SDL_free(data);
+    albw_ui::MenuConfig mc;
+    albw_ui::parse_menu(menu_text, &mc);
+    v->set_skip_prompt(mc.skip_page, mc.skip_button);
+    return a.menu ? v->set_menu(menu_text, why) : true;
 }
 
 int run_headless(const Args& a, HeadlessResult* r, std::string* why) {
@@ -231,9 +236,21 @@ int run_headless(const Args& a, HeadlessResult* r, std::string* why) {
         clock.begin_frame(now);
         uint32_t down = 0;
         bool shot = f == a.frames - 1;
-        for (const ScriptEvent& e : script)
-            if (e.frame == f) { if (e.action == "shot") shot = true; else down |= button_bit(e.action); }
         PadState pad;
+        for (const ScriptEvent& e : script) {
+            if (e.action == "shot") { if (e.frame == f) shot = true; continue; }
+            if (f < e.frame || f >= e.frame + e.frames) continue;
+            const int16_t full = (int16_t)albw_input::kStickMax;
+            if (e.action == "LSTICK_UP") pad.lstick_y = full;
+            else if (e.action == "LSTICK_DOWN") pad.lstick_y = -full;
+            else if (e.action == "LSTICK_LEFT") pad.lstick_x = -full;
+            else if (e.action == "LSTICK_RIGHT") pad.lstick_x = full;
+            else if (e.action == "RSTICK_UP") pad.rstick_y = full;
+            else if (e.action == "RSTICK_DOWN") pad.rstick_y = -full;
+            else if (e.action == "RSTICK_LEFT") pad.rstick_x = -full;
+            else if (e.action == "RSTICK_RIGHT") pad.rstick_x = full;
+            else down |= button_bit(e.action);
+        }
         pad.held = down;
         pad.pressed = down & ~held_before;
         pad.released = held_before & ~down;

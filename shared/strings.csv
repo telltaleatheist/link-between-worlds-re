@@ -108,3 +108,4 @@ menu.page.map,"The one-screen menu's header: the name of the page that holds the
 menu.page.items,"The one-screen menu's header: the name of the page that holds the items. Keep it short (about 8 letters).",Items
 menu.page.gear,"The one-screen menu's header: the name of the page that holds the gear. Keep it short (about 8 letters).",Gear
 menu.hint,"Shown in the corner of the game view while the one-screen menu is closed. Select is the 3DS's Select button.",Select: menu
+menu.skip,"The corner prompt on the cutscene skip page. {button} is the 3DS button that skips (X, Start, ...); keep the brackets or use your language's own, and put {button} wherever it reads best.",[{button}] Skip

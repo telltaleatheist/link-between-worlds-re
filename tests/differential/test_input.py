@@ -14,7 +14,7 @@ from check import test
 ROOT = native.ROOT
 MODULE = ['src/platform/input/hid_pad.h', 'src/platform/input/input_config.h', 'src/platform/input/input_config.cpp',
           'src/platform/input/toml_lite.h', 'src/platform/input/toml_lite.cpp', 'src/platform/input/pad_input.h',
-          'src/platform/input/pad_input.cpp', 'tests/input/input_tests.cpp']
+          'src/platform/input/pad_input.cpp', 'src/platform/input/stick_repeat.h', 'src/platform/input/stick_repeat.cpp', 'tests/input/input_tests.cpp']
 _exe = []
 
 
@@ -55,5 +55,5 @@ def _t(name):
 
 
 for _n in ['bit_layout', 'keyboard_buttons_and_edges', 'keyboard_circle_pad', 'stick_scaling_and_dead_zone',
-           'gamepad_buttons_by_position', 'gamepad_circle_pad', 'hot_plug_and_several_pads', 'config']:
+           'gamepad_buttons_by_position', 'gamepad_circle_pad', 'hot_plug_and_several_pads', 'config', 'both_sticks', 'stick_repeat']:
     _t(_n)

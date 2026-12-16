@@ -20,7 +20,7 @@ Args parse_args(int argc, const char* const* argv);
 
 // One scripted press: at `frame` the pad's `button` goes down for that one step. The button is a name: L R UP DOWN LEFT RIGHT A B X Y START
 // SELECT; "shot" writes a picture of that frame instead.
-struct ScriptEvent { long frame = 0; std::string action; };
+struct ScriptEvent { long frame = 0; std::string action; long frames = 1; };   // frames: how long the button or stick is held
 bool parse_script(const std::string& text, std::vector<ScriptEvent>* out, std::string* why);
 
 struct HeadlessResult {

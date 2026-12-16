@@ -44,5 +44,5 @@ def _t(name):
     return _run
 
 
-for _n in ['order', 'turn', 'open', 'slide', 'scale', 'shipped']:
+for _n in ['order', 'turn', 'open', 'slide', 'scale', 'skip', 'shipped']:
     _t('menu_' + _n)

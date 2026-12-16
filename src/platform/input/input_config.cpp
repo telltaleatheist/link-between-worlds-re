@@ -11,8 +11,9 @@ namespace albw_input {
 
 const char* const kActionNames[] = {"a", "b", "x", "y", "l", "r", "zl", "zr", "start", "select",
                                     "up", "down", "left", "right",
-                                    "cpad_up", "cpad_down", "cpad_left", "cpad_right"};
-const int kActionCount = 18;
+                                    "cpad_up", "cpad_down", "cpad_left", "cpad_right",
+                                    "rstick_up", "rstick_down", "rstick_left", "rstick_right"};
+const int kActionCount = 22;
 
 namespace {
 
@@ -25,6 +26,7 @@ const Default kDefaults[] = {
     {"start", "Return", "start"}, {"select", "Right Shift", "back"},
     {"up", "I", "dpup"}, {"down", "K", "dpdown"}, {"left", "J", "dpleft"}, {"right", "L", "dpright"},
     {"cpad_up", "Up", ""}, {"cpad_down", "Down", ""}, {"cpad_left", "Left", ""}, {"cpad_right", "Right", ""},
+    {"rstick_up", "Keypad 8", ""}, {"rstick_down", "Keypad 2", ""}, {"rstick_left", "Keypad 4", ""}, {"rstick_right", "Keypad 6", ""},
 };
 
 bool known_action(const std::string& a) {
@@ -101,6 +103,9 @@ InputConfig input_config_from_doc(const TomlDoc& doc, std::vector<std::string>* 
     get_int("gamepad.deadzone", 0, 99, c.deadzone);
     get_int("gamepad.outer", 1, 100, c.outer);
     get_int("gamepad.trigger_threshold", 1, 100, c.trigger_threshold);
+    get_int("gamepad.stick_threshold", 1, 100, c.stick_threshold);
+    get_int("gamepad.repeat_delay", 1, 120, c.repeat_delay);
+    get_int("gamepad.repeat_interval", 1, 60, c.repeat_interval);
     auto it = doc.values.find("gamepad.circle_pad");
     if (it != doc.values.end()) {
         const std::string& s = it->second.str;
@@ -112,7 +117,8 @@ InputConfig input_config_from_doc(const TomlDoc& doc, std::vector<std::string>* 
         const std::string& k = kv.first;
         if (k.compare(0, 9, "keyboard.") != 0 && k.compare(0, 8, "gamepad.") != 0) continue;   // another module's table
         bool known = k == "gamepad.deadzone" || k == "gamepad.outer" || k == "gamepad.trigger_threshold" ||
-                     k == "gamepad.circle_pad";
+                     k == "gamepad.circle_pad" || k == "gamepad.stick_threshold" || k == "gamepad.repeat_delay" ||
+                     k == "gamepad.repeat_interval";
         for (const char* t : {"keyboard.", "gamepad."})
             if (k.compare(0, strlen(t), t) == 0 && known_action(k.substr(strlen(t)))) known = true;
         if (!known) problems.push_back(k + ": unknown key, ignored");
@@ -136,7 +142,8 @@ std::string default_settings_section() {
         "# ---- Keyboard and controller. Each action takes one name or a list: [\"X\", \"Space\"]. An empty list []\n"
         "# leaves the action unbound.\n"
         "# Actions: a b x y l r zl zr start select (the 3DS's buttons), up down left right (its D-pad),\n"
-        "# cpad_up cpad_down cpad_left cpad_right (the Circle Pad pushed fully, for keys or buttons).\n"
+        "# cpad_up cpad_down cpad_left cpad_right (the Circle Pad pushed fully, for keys or buttons; the menu reads them as the left stick),\n"
+        "# rstick_up rstick_down rstick_left rstick_right (the right stick pushed fully: in the menu, left and right turn the pages).\n"
         "\n"
         "[keyboard]\n"
         "# Key names are SDL's: \"A\", \"Return\", \"Right Shift\", \"Up\", \"Left Ctrl\", \"F1\".\n";
@@ -156,7 +163,12 @@ std::string default_settings_section() {
          "# Percent of the stick's travel that already counts as full (1 to 100).\n"
          "outer = " + std::to_string(d.outer) + "\n"
          "# Percent of a trigger's travel that presses ZL or ZR (1 to 100).\n"
-         "trigger_threshold = " + std::to_string(d.trigger_threshold) + "\n";
+         "trigger_threshold = " + std::to_string(d.trigger_threshold) + "\n"
+         "# The menu reads both sticks (the dead zone and outer limit above apply). A stick pushed this percent of its travel counts as a push (1 to 100).\n"
+         "stick_threshold = " + std::to_string(d.stick_threshold) + "\n"
+         "# Steps (1/60 s) a stick held in the menu waits before it repeats (1 to 120), and the steps between repeats after that (1 to 60).\n"
+         "repeat_delay = " + std::to_string(d.repeat_delay) + "\n"
+         "repeat_interval = " + std::to_string(d.repeat_interval) + "\n";
     return t;
 }
 

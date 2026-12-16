@@ -23,6 +23,7 @@
 #include "region.h"
 #include "mixer.h"
 #include "page_states.h"
+#include "stick_repeat.h"
 #include "page_targets.h"
 #include "romfs.h"
 #include "sound_player.h"
@@ -67,6 +68,10 @@ public:
     // Turns the viewer into the one-screen menu (docs/menu.md): `toml_text` is shared/menu.toml. After open(). Pages the dump has no layout for are
     // left out (a note says which). False with *why when no page is left.
     bool set_menu(const std::string& toml_text, std::string* why);
+    // The sticks' repeat in the menu: the percent of travel that is a push, the steps before the first repeat and between repeats ([gamepad] in the settings).
+    void set_stick_repeat(int threshold_percent, int delay, int interval);
+    // The cutscene skip prompt: on `page` the corner shows "[<button>] Skip", and that 3DS button (a b x y l r start select) shows the page's button's name. Empty page: off.
+    void set_skip_prompt(const std::string& page, const std::string& button);
     bool menu_mode() const { return menu_ != nullptr; }
     bool menu_open() const { return menu_ && menu_->is_open(); }
     int menu_page() const { return menu_ ? menu_->page() : -1; }
@@ -155,6 +160,8 @@ private:
     std::vector<Hold> holds_;                                 // the page's rows of the state table, rested on the frame they name
     albw_ui::PageStates states_;
     std::unique_ptr<albw_ui::MenuState> menu_;
+    albw_input::StickRepeat rstick_x_, lstick_x_, lstick_y_;
+    std::string skip_page_, skip_button_;
     albw_ui::RasterImage slide_old_, menu_canvas_;
     bool have_states_ = false;
     albw_assets::Layout posed_layout() const;                 // the page's layout with its animations and rows applied

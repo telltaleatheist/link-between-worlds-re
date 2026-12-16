@@ -203,6 +203,67 @@ static void test_menu() {
     CHECK(!w.set_menu("[page.x]\nlayout = \"Gm_NoSuchB\"\nlabel = \"k\"\n", &why) && !why.empty(), "a menu with no page the dump has is refused in words");
 }
 
+static PadState stick(int rx, int lx, int ly) {
+    PadState p;
+    p.rstick_x = (int16_t)rx;
+    p.lstick_x = (int16_t)lx;
+    p.lstick_y = (int16_t)ly;
+    return p;
+}
+
+static void test_sticks() {
+    const std::string path = make_world("sticks.3ds", {"Gm_ZooB", "Gm_AppleB", "Gm_OneB"}, false);
+    Viewer v;
+    std::string why;
+    CHECK(v.open(path, "", "", &why), "the made-up dump opens");
+    const char* toml = "[menu]\nslide_frames = 0\nskip_page = \"Gm_OneB\"\nskip_button = \"y\"\n[page.a]\nlayout = \"Gm_AppleB\"\nlabel = \"menu.page.map\"\n"
+                       "[page.b]\nlayout = \"Gm_ZooB\"\nlabel = \"menu.page.items\"\n[page.c]\nlayout = \"Gm_OneB\"\nlabel = \"menu.page.gear\"\n";
+    CHECK(v.set_menu(toml, &why), "the menu opens a three-page list");
+    v.set_stick_repeat(50, 4, 2);
+    v.step(stick(32767, 0, 0));
+    CHECK(v.menu_page() == 0, "a push on the right stick does nothing while the menu is closed");
+    v.step(PadState());
+    v.step(press(albw_input::kSelect));
+    CHECK(v.menu_open(), "Select opens it");
+    v.step(stick(32767, 0, 0));
+    CHECK(v.menu_page() == 1, "the right stick pushed right turns to the next page");
+    int turns = 0;
+    for (int i = 0; i < 3; i++) { const int before = v.menu_page(); v.step(stick(32767, 0, 0)); turns += v.menu_page() != before; }
+    CHECK(turns == 0, "held, it waits out the delay (4 steps) before turning again");
+    v.step(stick(32767, 0, 0));
+    CHECK(v.menu_page() == 2, "the held stick repeats after the delay");
+    v.step(stick(32767, 0, 0));
+    CHECK(v.menu_page() == 2, "and not again at once");
+    v.step(stick(32767, 0, 0));
+    CHECK(v.menu_page() == 0, "but every interval (2 steps), wrapping at the end");
+    v.step(PadState());
+    v.step(stick(-32767, 0, 0));
+    CHECK(v.menu_page() == 2, "pushed left it turns back, wrapping at the start");
+    v.step(stick(10000, 0, 0));
+    v.step(stick(10000, 0, 0));
+    CHECK(v.menu_page() == 2, "a push short of the threshold does not turn");
+    // the left stick moves the highlight like the d-pad: Gm_OneB has B_A_00, B_B_00 side by side
+    v.step(PadState());
+    const std::string start = v.focus_name();
+    const bool a_first = start == "B_A_00";
+    v.step(stick(0, a_first ? 32767 : -32767, 0));
+    CHECK(v.focus_name() == (a_first ? "B_B_00" : "B_A_00"), "the left stick moves the highlight to the neighbor on that side");
+    for (int i = 0; i < 10; i++) v.step(stick(0, a_first ? 32767 : -32767, 0));
+    CHECK(v.focus() >= 0 && v.focus() < (int)v.target_count(), "held, the highlight stays on a target of the page");
+    // the skip prompt page: its button, pressed, shows the page's first target's name; the same press does nothing elsewhere
+    v.step(PadState());
+    CHECK(v.page_name() == "Gm_OneB", "the page is the skip page");
+    v.step(press(albw_input::kY));
+    CHECK(!v.shown_name().empty(), "the skip button shows the page's button's name");
+    v.step(PadState());
+    v.step(press(albw_input::kSelect));
+    v.step(press(albw_input::kSelect));
+    v.step(press(albw_input::kR));
+    CHECK(v.page_name() == "Gm_AppleB" && v.shown_name().empty(), "a page change clears the name");
+    v.step(press(albw_input::kY));
+    CHECK(v.shown_name().empty(), "off the skip page the skip button shows nothing");
+}
+
 static void test_refusals() {
     std::string why;
     {
@@ -339,7 +400,7 @@ static void test_args() {
 
 int main(int argc, char** argv) {
     struct T { const char* name; void (*fn)(); };
-    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}};
+    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}};
     if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO)) { printf("SDL_Init failed\n"); return 1; }
     int ran = 0;
     for (const T& t : tests)

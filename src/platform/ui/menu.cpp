@@ -18,6 +18,16 @@ void parse_menu(const std::string& text, MenuConfig* out) {
         else
             out->errors.push_back("[menu]: slide_frames is a whole number from 0 to " + std::to_string(kMenuMaxSlideFrames));
     }
+    auto top = [&](const char* k) {
+        auto v = d.values.find(std::string("menu.") + k);
+        return v != d.values.end() && v->second.type == albw_input::TomlValue::kString ? v->second.str : std::string();
+    };
+    out->skip_page = top("skip_page");
+    out->skip_button = top("skip_button");
+    if (!out->skip_page.empty() && button_label(out->skip_button).empty()) {
+        out->errors.push_back("[menu]: skip_button is a, b, x, y, l, r, start or select; the skip prompt is off");
+        out->skip_page.clear();
+    }
     for (const std::string& t : d.tables) {
         if (t.compare(0, 5, "page.") != 0) continue;
         auto str = [&](const char* k) {
@@ -48,6 +58,18 @@ bool MenuState::turn(int dir) {
 float MenuState::slide_progress() const {
     if (slide_left_ <= 0 || config_.slide_frames <= 0) return 1.0f;
     return 1.0f - (float)slide_left_ / (float)config_.slide_frames;
+}
+
+void corner_origin(int cw, int ch, int tw, int th, int margin, int* x, int* y) {
+    *x = cw - margin - tw;
+    *y = ch - margin - th;
+}
+
+std::string button_label(const std::string& name) {
+    static const struct { const char* name; const char* label; } t[] = {
+        {"a", "A"}, {"b", "B"}, {"x", "X"}, {"y", "Y"}, {"l", "L"}, {"r", "R"}, {"start", "Start"}, {"select", "Select"}};
+    for (const auto& e : t) if (name == e.name) return e.label;
+    return std::string();
 }
 
 int largest_scale(int w, int h, int cw, int ch) {

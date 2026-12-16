@@ -366,12 +366,32 @@ bool Viewer::set_menu(const std::string& toml_text, std::string* why) {
     cfg.pages = kept;
     if (cfg.pages.empty()) { *why = "The menu holds no page the dump can show. Check the page list in menu.toml."; return false; }
     menu_.reset(new albw_ui::MenuState(cfg));
+    set_skip_prompt(cfg.skip_page, cfg.skip_button);
     show_layout(cfg.pages[0].layout);
     return true;
 }
 
+void Viewer::set_stick_repeat(int threshold_percent, int delay, int interval) {
+    rstick_x_.configure(threshold_percent, delay, interval);
+    lstick_x_.configure(threshold_percent, delay, interval);
+    lstick_y_.configure(threshold_percent, delay, interval);
+}
+
+void Viewer::set_skip_prompt(const std::string& page, const std::string& button) {
+    skip_page_ = page;
+    skip_button_ = button;
+}
+
+static uint32_t button_bit_of(const std::string& n) {
+    static const struct { const char* name; uint32_t bit; } t[] = {
+        {"a", kA}, {"b", kB}, {"x", kX}, {"y", kY}, {"l", kL}, {"r", kR}, {"start", kStart}, {"select", kSelect}};
+    for (const auto& e : t) if (n == e.name) return e.bit;
+    return 0;
+}
+
 void Viewer::menu_keys(const PadState& pad) {
     const uint32_t p = pad.pressed;
+    const int stick_turn = rstick_x_.step(pad.rstick_x), stick_x = lstick_x_.step(pad.lstick_x), stick_y = lstick_y_.step(pad.lstick_y);
     const std::vector<albw_ui::MenuPage>& pages = menu_->config().pages;
     if (p & kSelect) {
         menu_->toggle();
@@ -380,7 +400,7 @@ void Viewer::menu_keys(const PadState& pad) {
     }
     if (!menu_->is_open()) return;
     if (p & kB) { menu_->close(); return; }
-    const int dir = (p & kR) ? 1 : (p & kL) ? -1 : 0;
+    const int dir = (p & kR) ? 1 : (p & kL) ? -1 : stick_turn;
     if (dir) {
         slide_old_ = page_image();
         if (menu_->turn(dir)) show_layout(pages[(size_t)menu_->page()].layout);
@@ -389,11 +409,20 @@ void Viewer::menu_keys(const PadState& pad) {
     if (p & kDpadDown) move_focus(1);
     if (p & kDpadLeft) move_focus(2);
     if (p & kDpadRight) move_focus(3);
+    if (stick_y > 0) move_focus(0);
+    if (stick_y < 0) move_focus(1);
+    if (stick_x < 0) move_focus(2);
+    if (stick_x > 0) move_focus(3);
     if (p & kA) shown_name_ = focus_name();
 }
 
 void Viewer::step(const PadState& pad) {
     steps_++;
+    uint32_t pressed = pad.pressed;
+    if (!skip_page_.empty() && page_ == skip_page_ && (pressed & button_bit_of(skip_button_)) && !targets_.empty()) {
+        shown_name_ = targets_[0].name;     // the skip button: no game code acts on it yet
+        pressed &= ~button_bit_of(skip_button_);   // and the viewer's own use of that button is not also done
+    }
     if (menu_) {
         menu_->step();
         menu_keys(pad);
@@ -404,7 +433,7 @@ void Viewer::step(const PadState& pad) {
         }
         return;
     }
-    const uint32_t p = pad.pressed;
+    const uint32_t p = pressed;
     if (p & kR) set_page(page_index_ + 1);
     if (p & kL) set_page(page_index_ - 1);
     if (p & kDpadUp) move_focus(0);
@@ -503,6 +532,17 @@ const albw_ui::RasterImage& Viewer::page_image() {
         }
     }
     if (!shown_name_.empty()) draw_text(&composed_, tr("viewer.button", {{"name", shown_name_}}), 6, kScreenHeight - 32);
+    if (!skip_page_.empty() && page_ == skip_page_) {   // the cutscene skip prompt, in the bottom right corner
+        const std::string text = tr("menu.skip", {{"button", albw_ui::button_label(skip_button_)}});
+        int tw = 0, th = 0, x = 0, y = 0;
+        if (have_font_) {
+            const albw_assets::TextLayout tl = albw_assets::layout_utf8(font_.font, text.c_str(), text.size(), 512);
+            tw = tl.width;
+            th = tl.height;
+        }
+        albw_ui::corner_origin((int)composed_.width, (int)composed_.height, tw, th, 8, &x, &y);
+        draw_text(&composed_, text, x, y);
+    }
     if (!music_name_.empty()) draw_text(&composed_, tr("viewer.music", {{"name", music_name_}}), 6, 6);
     if (!notice_.empty()) draw_text(&composed_, notice_, 6, 6);
     return composed_;
@@ -554,7 +594,7 @@ void Viewer::draw_menu() {
         draw_text(&menu_canvas_, text, cx - w / 2, 2);
         if ((int)i == menu_->page())
             for (int y = kMenuHeader - 3; y < kMenuHeader - 1; y++)
-                for (int x = (int)i * cell + 4; x < (int)(i + 1) * cell - 4; x++) put_px(&menu_canvas_, x, y, 255, 220, 0, 255);
+                for (int x = cx - w / 2 - 3; x < cx - w / 2 + w + 3; x++) put_px(&menu_canvas_, x, y, 255, 220, 0, 255);
     }
 }
 

@@ -7,6 +7,11 @@
 # Steps (1/60 s each) the slide between two pages takes, 0 to 60. 0: the next page appears at once.
 slide_frames = 8
 
+# The cutscene skip page (the game's Cm_SkipB): the viewer shows the corner prompt "[X] Skip" on it. The button is the 3DS button the prompt
+# names and that skips: a, b, x, y, l, r, start or select. Leave skip_page empty to turn the prompt off.
+skip_page = "Cm_SkipB"
+skip_button = "x"
+
 # The world map: zoom, the Maiamai map and Irene's bell are its buttons.
 [page.map]
 layout = "Gm_FieldMap"

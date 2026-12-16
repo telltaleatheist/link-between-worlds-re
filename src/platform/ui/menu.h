@@ -15,6 +15,8 @@ struct MenuPage {
 
 struct MenuConfig {
     int slide_frames = 8;                  // steps one slide between pages takes; 0 turns the slide off
+    std::string skip_page;                 // the layout that is the cutscene skip page; empty: no skip prompt
+    std::string skip_button;               // the 3DS button the prompt names: a b x y l r start select
     std::vector<MenuPage> pages;           // in file order
     std::vector<std::string> errors;       // one line each; a page with an error is left out
 };
@@ -48,6 +50,12 @@ private:
     int page_ = 0;
     int slide_left_ = 0, slide_dir_ = 1;
 };
+
+// Where the top left of a `tw` x `th` label goes to sit in the bottom right corner of a `cw` x `ch` picture, `margin` pixels in.
+void corner_origin(int cw, int ch, int tw, int th, int margin, int* x, int* y);
+
+// The 3DS button a menu.toml name stands for as the label shows it ("x" gives "X", "start" gives "Start"); empty for a name that is not a button.
+std::string button_label(const std::string& name);
 
 // The largest whole number by which a `w` x `h` picture fits inside `cw` x `ch` (at least 1).
 int largest_scale(int w, int h, int cw, int ch);

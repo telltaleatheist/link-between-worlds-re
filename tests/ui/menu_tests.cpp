@@ -104,6 +104,25 @@ static void test_menu_scale() {
     CHECK(largest_scale(0, 0, 100, 100) == 1, "an empty picture is 1");
 }
 
+static void test_menu_skip() {
+    MenuConfig c;
+    parse_menu("[menu]\nskip_page = \"Cm_SkipB\"\nskip_button = \"start\"\n", &c);
+    CHECK(c.errors.empty() && c.skip_page == "Cm_SkipB" && c.skip_button == "start", "the skip page and button are read");
+    MenuConfig none;
+    parse_menu("[menu]\nslide_frames = 8\n", &none);
+    CHECK(none.skip_page.empty() && none.errors.empty(), "no skip_page: the prompt is off, no error");
+    MenuConfig bad;
+    parse_menu("[menu]\nskip_page = \"Cm_SkipB\"\nskip_button = \"turbo\"\n", &bad);
+    CHECK(bad.errors.size() == 1 && bad.skip_page.empty(), "a button that is none of the 3DS's turns the prompt off and says so");
+    CHECK(button_label("x") == "X" && button_label("start") == "Start" && button_label("select") == "Select", "button labels as the prompt shows them");
+    CHECK(button_label("").empty() && button_label("X").empty() && button_label("zl").empty(), "an empty, a capital or an unlisted name has no label");
+    int x = 0, y = 0;
+    corner_origin(320, 240, 60, 20, 8, &x, &y);
+    CHECK(x == 252 && y == 212, "a 60 x 20 label sits 8 pixels in from the bottom right of a 320 x 240 page");
+    corner_origin(400, 260, 100, 16, 0, &x, &y);
+    CHECK(x == 300 && y == 244, "with no margin it touches the corner");
+}
+
 static void test_menu_shipped() {
     std::ifstream f("shared/menu.toml");
     CHECK(f.good(), "shared/menu.toml is readable from the repository folder");
@@ -116,6 +135,7 @@ static void test_menu_shipped() {
     CHECK(c.pages.size() >= 3, "the shipped menu holds the map, items and gear");
     CHECK(c.pages.size() >= 3 && c.pages[0].layout == "Gm_FieldMap" && c.pages[1].layout == "Gm_MainSystemItemB", "the map comes first, then the items");
     CHECK(c.slide_frames >= 0 && c.slide_frames <= kMenuMaxSlideFrames, "its slide length is in range");
+    CHECK(c.skip_page == "Cm_SkipB" && !button_label(c.skip_button).empty(), "the skip page is the game's Cm_SkipB with a real 3DS button");
     std::ifstream sf("shared/strings.csv");
     std::stringstream ssf;
     ssf << sf.rdbuf();
@@ -123,12 +143,13 @@ static void test_menu_shipped() {
     bool all = true;
     for (const MenuPage& p : c.pages) all = all && strings.find("\n" + p.label + ",") != std::string::npos;
     CHECK(all, "every page's label is a row of strings.csv");
+    CHECK(strings.find("\nmenu.skip,") != std::string::npos, "the skip prompt's text is a row of strings.csv");
 }
 
 int main(int argc, char** argv) {
     struct T { const char* name; void (*fn)(); };
     static const T tests[] = {{"menu_order", test_menu_order}, {"menu_turn", test_menu_turn}, {"menu_open", test_menu_open},
-                              {"menu_slide", test_menu_slide}, {"menu_scale", test_menu_scale}, {"menu_shipped", test_menu_shipped}};
+                              {"menu_slide", test_menu_slide}, {"menu_scale", test_menu_scale}, {"menu_skip", test_menu_skip}, {"menu_shipped", test_menu_shipped}};
     bool any = false;
     for (const T& t : tests) {
         bool want = argc <= 1;

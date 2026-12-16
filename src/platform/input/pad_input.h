@@ -47,4 +47,7 @@ private:
 // kept, scaled to -156..156. Exposed for the tests.
 void stick_to_cpad(float x, float y, int deadzone_percent, int outer_percent, int* out_x, int* out_y);
 
+// The same remap with the result scaled to -range..range (the menu's sticks use kStickMax).
+void stick_scaled(float x, float y, int deadzone_percent, int outer_percent, int range, int* out_x, int* out_y);
+
 }  // namespace albw_input

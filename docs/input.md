@@ -30,15 +30,18 @@ the pad. `update()` takes an optional key array so tests need no keyboard.
 
 Not checked: whether the game reads ZL and ZR at all. Bits 14 and 15 are the New 3DS's extra shoulder buttons, and this game came out for the original 3DS. The default bindings stay as they are.
 
-Not in this story: touch (the touch screen becomes our menus, ALBW-14), the right stick and the extra buttons (unbound),
-motion, rumble, hold-to-toggle.
+Both sticks are in `PadState` for the menu (`lstick_*`, `rstick_*`, -32767 to 32767), with `rstick_*` keyboard actions (default the keypad's 8, 2, 4, 6),
+`stick_threshold`, `repeat_delay` and `repeat_interval` under `[gamepad]`, and `StickRepeat` (`stick_repeat.h`); docs/menu.md says how the menu uses them. They
+are ours, not the game's.
+
+Not in this story: touch (the touch screen becomes our menus, ALBW-14), the extra buttons (unbound), motion, rumble, hold-to-toggle.
 
 ## Tests
 
 `tests/input/input_tests.cpp`, run headless (`SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy`; no window, no sound, SDL's
 virtual joystick for the pad) through the ledger as `input_bit_layout`, `input_keyboard_buttons_and_edges`,
 `input_keyboard_circle_pad`, `input_stick_scaling_and_dead_zone`, `input_gamepad_buttons_by_position`,
-`input_gamepad_circle_pad`, `input_hot_plug_and_several_pads` and `input_config`. `tests/differential/test_input.py`
+`input_gamepad_circle_pad`, `input_hot_plug_and_several_pads`, `input_config`, `input_both_sticks` and `input_stick_repeat`. `tests/differential/test_input.py`
 builds the program and registers them. Breaks tried (each failed the tests named, the restored code passed):
 the ZL bit moved; pressed edge not derived; key diagonal not scaled; dead zone off; east mapped to south; stick y not
 flipped; newest pad plays first; unplugged pad not forgotten; unknown keys not reported; default A changed; a bad number
