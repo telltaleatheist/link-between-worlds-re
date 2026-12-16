@@ -38,3 +38,12 @@ buttons are unbound; the one-screen menus (ALBW-14) will take some.
 
 No text in these files or in the module is shown to a player: the comments in the written file are for the person
 editing it. Anything the game later shows about input goes in the string table.
+
+## clock.toml (src/platform/clock)
+
+| table | key | meaning | default |
+|---|---|---|---|
+| `[clock]` | `stall_cap_ms` | the most real time one drawn frame can add to the game's owed time, so a stall (a debugger, a dragged window, a sleeping laptop) does not make the game race to catch up; 17 to 5000 | 250 |
+
+`default_clock_config_text()` gives the commented file. The same rules: an unknown key is reported and ignored, a bad
+value keeps the default.

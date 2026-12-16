@@ -29,3 +29,7 @@ It lists which areas of the 3DS system library the game's functions belong to, a
 remap with its circular dead zone and outer limit (`stick_to_cpad`), the Circle Pad's range of 156 and digital
 threshold of 40, the button bit layout (`hid_pad.h`) and the keyboard's default keys. The config format, the binding
 code and the tests are written for this project.
+
+`src/platform/clock/` uses the idea of an exact, drift-free time grid from `native/platform/pacing.h` in
+[spacestate1/albw-native](https://github.com/spacestate1/albw-native) (GPL-2.0-or-later): grid points computed by
+quotient and remainder instead of a rounded period. The code is written for this project.

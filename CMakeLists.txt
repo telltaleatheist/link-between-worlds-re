@@ -21,6 +21,16 @@ add_executable(input_tests EXCLUDE_FROM_ALL tests/input/input_tests.cpp)
 target_include_directories(input_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(input_tests PRIVATE albw_input)
 
+# The game's clock (src/platform/clock): 1/60 s logic steps owed from the host's clock, the refresh signal once per
+# step, the 3DS tick from game time (docs/clock.md). Not called by the game yet. It reads its config with the input
+# module's TOML reader.
+add_library(albw_clock STATIC src/platform/clock/game_clock.cpp)
+target_include_directories(albw_clock PUBLIC src/platform/clock)
+target_link_libraries(albw_clock PUBLIC albw_input)
+add_executable(clock_tests EXCLUDE_FROM_ALL tests/clock/clock_tests.cpp)
+target_include_directories(clock_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(clock_tests PRIVATE albw_clock)
+
 add_executable(albw_native src/app/main.cpp)
 target_link_libraries(albw_native PRIVATE SDL3::SDL3)
 
