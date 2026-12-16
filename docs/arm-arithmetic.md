@@ -9,25 +9,55 @@ what was not checked says so.
 The VFP's status and control register (FPSCR) decides rounding, whether denormals are flushed, whether a NaN result is
 always the default NaN, and which traps are on.
 
+**Result: every thread of the game, the main thread included, runs in FPSCR `0x03000000`**: flush-to-zero (bit 24) and
+default NaN (bit 25) on, round to nearest, no trap enabled, no sticky flags. This comes from `code.bin` alone; no
+emulator and no documentation is relied on.
+
 - `code.bin` writes FPSCR in exactly one place: `0x00106318`, `vmsr fpscr, r0`, after `mov r0, #0x3000000`
-  (`0x00106314`, a 3-instruction function). A scan of the text segment for every `VMSR` form found nothing else
-  (no other FPSCR or FPEXC write), so nothing else in the game's own code changes the mode.
-- The value `0x03000000` is bit 24 (**FZ**, flush-to-zero) and bit 25 (**DN**, default NaN) set, rounding mode
-  bits 23:22 clear (**round to nearest**), all trap-enable bits clear (no floating-point exception ever traps), and
-  no sticky flags.
-- `0x00106314` is called once, at `0x0010995C`, inside `0x0010994C`. That function runs three set-up calls
-  (`0x00104198`, `0x001041E4`, `0x00106314`), then calls two function pointers from the block `r0` points to (the
-  second with an argument from the block), then a cleanup call (`0x00106320`) when a last field is set: it is a thread
-  entry wrapper. Its address appears once in the whole of `code.bin`, in the literal pool at `0x00104334`, used by
-  `0x00104244`, which passes it on to `0x00103C80`. So a thread made through that path starts with this FPSCR
-  (round to nearest, FZ and DN on); `0x00106314` has no other caller (the callers of `0x00104244` were not traced).
-- Not checked: the FPSCR a thread has before that write, and the one the main thread runs with (nothing in
-  `code.bin` sets it, so it is whatever the 3DS's kernel starts a thread with). An emulator's source gives that start
-  value as `0x03C00010` (the same bits plus round toward zero and a sticky inexact flag); that is the emulator's
-  assumption, not evidence from the game. Which thread runs which game logic is not checked either. The tests use
-  `0x03000000`; `ALBW_FPSCR=0x03C00000` starts the original in round-toward-zero, to see the difference: with it, 1,418
-  of the cross product test's 2,400 comparisons and 28 of the float-to-int test's 4,034 differ from the build for the
-  host (round to nearest), so the question matters for play and is open.
+  (`0x00106314`, a 3-instruction piece that follows the 2-call function at `0x00106300`; a scan of the whole text
+  segment for every `VMSR` form found no other FPSCR or FPEXC write). Nothing in `code.bin` ever reads FPSCR into a
+  register either (no `VMRS` to a core register; the 8,576 `VMRS` are all `APSR_nzcv`, the compare-flag copy).
+- **Main thread.** The entry point `0x00100000` runs, in order and unconditionally, `bl 0x00100024` (zero the BSS),
+  `bl 0x00100BC4` (heap set-up), `bl 0x00100D84`, `bl 0x00100E60`, then the static initializers, `0x00100B90`,
+  `0x00100C18`, `0x00100C90` (a nop into `0x00100C94`), and `b 0x00100B88` (`svc 0x03`, ExitProcess). The third call, `0x00100D84`, is one nop
+  that falls into `0x00100D88`, which makes four calls (`0x00101354`, `0x001013F8`, `0x001013E4`, `0x001013D0`) and
+  ends with `b 0x00106300`. `0x00106300` saves registers, calls `0x00104198` and `0x001041E4` (thread-local storage
+  set-up), restores them, and falls through a nop (`0x00106310`) into `0x00106314`, which writes FPSCR and returns to
+  `0x0010000C`. So the main thread sets `0x03000000` as the third step of start-up. Every function run before
+  that write on the main thread (12 functions, followed through their calls) contains no VFP instruction at all, so
+  the kernel's starting value of FPSCR on the main thread is never used by any float operation.
+- **Every other thread.** The game's code has one `svc 0x08` (CreateThread), in `0x00103C80`, which has one caller:
+  `0x00104248` (the SDK's thread-creation function, `0x00104244` is a one-word stub before it). It passes the thread
+  entry `0x0010994C` (read from the literal at `0x00104334`) as the kernel thread's entry, with the game's own function
+  and argument in a parameter block. `0x0010994C` calls `0x00104198`, `0x001041E4`, then `0x00106314` (the FPSCR
+  write), then the game's function, then ends the thread (`svc 0x09`, ExitThread, `0x0010998C`). Neither it nor the
+  calls before the write contain a VFP instruction. So every thread made through `0x00104248` runs at
+  `0x03000000` from its first float instruction.
+- **The threads the game creates**: `0x00104248` has seven callers, each building a parameter block with the game
+  function to run (the `r2` argument), all through `0x0010994C`:
+
+  | Created in | Game function it runs | Notes (not a full identification) |
+  |---|---|---|
+  | `0x00101538` | `0x001023E4` | `bx r0`: runs the function passed as its argument (`0x00716184`) |
+  | `0x00102C40` | `0x00104F90` | 856 bytes |
+  | `0x003DCEAC` | `0x003DD17C` | calls `0x003DCE04` and returns |
+  | `0x003DD318` | `0x003DE1B0` | loop that runs while a byte at `[state+0xF]` is set |
+  | `0x003E376C` | `0x003E395C` | 344 bytes |
+  | `0x0040E968` | `0x0040E860` | loop that runs until a byte at `[state+0x14]` is set |
+  | `0x0049BD4C` | `0x0049BBCC` | one pass, then returns |
+
+- **Which thread runs the per-frame game logic is not determined here, and the answer does not change the result**:
+  the main thread and all seven creation paths run at the same FPSCR, and no other thread is created by `code.bin`
+  (the one `svc 0x08` is the only way). Threads of the 3DS's system modules are not part of the game's arithmetic.
+- What the kernel starts a thread with before that write is not checked (3dbrew was not reachable). An emulator's
+  source (Azahar) uses `0x03C00010`, round toward zero. That value is never used here, because no float instruction
+  runs before the write. `ALBW_FPSCR=0x03C00000` still starts the original in round toward zero to show the difference:
+  with it 1,418 of the cross product test's 2,400 comparisons and 28 of the float-to-int test's 4,034 differ from a
+  host that rounds to nearest.
+
+**Conclusion.** Our native game runs every thread that does float work in round to nearest with flush-to-zero and
+default NaN on, as the host's mode set once at thread start (`tests/native/harness.cpp` shows the two ways, FPCR on
+ARM64 and MXCSR on x86-64). The differential tests' default, `0x03000000`, is the right one.
 
 ### What FZ and DN mean for a port
 
