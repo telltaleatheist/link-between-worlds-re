@@ -90,13 +90,19 @@ bool render_layout(const albw_assets::Layout& top, const albw_assets::LayoutReso
 
 // Builds a RasterTexture from a BFLIM file (lim.h and the texture decoder). Every image in the dump is stored turned a quarter: its
 // stored width and height are swapped, and the imag flag byte says which way: bit 2 (all formats but ETC1) shows pixel (x, y) as the
-// stored pixel (stored width - 1 - y, x), checked on the dungeon map pieces, which tile only that way; bit 3 (ETC1 and ETC1A4) as the
-// stored pixel (y, stored height - 1 - x), checked on a character's picture, whose smoke trails below only that way
-// (docs/layout-raster.md). False when the file is bad.
+// stored pixel (stored width - 1 - y, x), checked on the dungeon map pieces, which tile only that way, and on the game's numerals and
+// title picture; bit 3 (ETC1 and ETC1A4) as the stored pixel (y, x), a transpose, checked on a character's picture, whose smoke trails
+// below, and on the game's numerals, which read mirrored with the earlier (y, stored height - 1 - x) (docs/layout-raster.md). False when the file is bad.
 bool raster_texture_from_bflim(const uint8_t* data, size_t n, RasterTexture* out);
 
 // Builds a RasterFont from a BFFNT file: the font and every glyph sheet decoded (the sheets are alpha images; see RasterTexture).
 bool raster_font_from_bffnt(const uint8_t* data, size_t n, RasterFont* out);
+
+// The texture coordinates of the four corners (top left, top right, bottom left, bottom right) of one window frame piece, the way the
+// game's rect shader works them out in its "fit" mode (docs/layout-raster.md): `flags` are the piece's draw flag word (the tables in
+// layout_raster.cpp), w x h the piece's size, tw x th the frame texture's size; out[k] = (u, v) with v counted from the top, before
+// the material's own transform. The shader itself is what the tests compare it with.
+void window_fit_uv(uint32_t flags, double w, double h, double tw, double th, double out[4][2]);
 
 // Enlarges an image by an integer factor.
 RasterImage upscale_image(const RasterImage& in, int factor, Upscale how);

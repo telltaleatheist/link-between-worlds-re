@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "../../crt/game_sine.h"
 #include "../assets/font_layout.h"
 #include "../assets/lim.h"
 #include "../gfx/combiner/combiner.h"
@@ -33,8 +34,16 @@ Mat mul(const Mat& p, const Mat& q) {       // p after q: (p * q)(v) = p(q(v))
 }
 Mat translate(double x, double y) { Mat m; m.e = x; m.f = y; return m; }
 Mat scale_m(double x, double y) { Mat m; m.a = x; m.d = y; return m; }
+// The layout library's sine and cosine of an angle in degrees: the angle times 256/360 (the float 0x3F360B61) through the game's table
+// routine 0x003E183C, which game_sine.h reproduces. Pane rotation (0x003FFC30) and texture rotation (0x00568BD8) both use it.
+void layout_sin_cos(double deg, double* s, double* c) {
+    float sn, cs;
+    albw_crt::game_sin_cos((float)deg * 0.71111113f, &sn, &cs);
+    *s = sn; *c = cs;
+}
 Mat rotate_m(double deg) {
-    const double r = deg * 3.14159265358979323846 / 180.0, s = std::sin(r), c = std::cos(r);
+    double s, c;
+    layout_sin_cos(deg, &s, &c);
     Mat m;
     m.a = c; m.b = s; m.c = -s; m.d = c;
     return m;
@@ -529,7 +538,8 @@ void corner_uvs(const LayoutMaterial& m, const LayoutQuad& q, int i, const Mat& 
     }
     LayoutTexSrt srt;
     if ((size_t)i < m.srts.size()) srt = m.srts[(size_t)i];
-    const double rr = srt.rotate * 3.14159265358979323846 / 180.0, sn = std::sin(rr), cs = std::cos(rr);
+    double sn, cs;
+    layout_sin_cos(srt.rotate, &sn, &cs);
     for (int k = 0; k < 4; k++) {
         double x = (base[k][0] - 0.5) * srt.scale[0], y = (base[k][1] - 0.5) * srt.scale[1];
         out[k][0] = x * cs - y * sn + 0.5 + srt.translate[0];
@@ -539,7 +549,7 @@ void corner_uvs(const LayoutMaterial& m, const LayoutQuad& q, int i, const Mat& 
 
 // Draws one rectangle (a picture, a window's content or one of its frames) of a pane with a material.
 void draw_rect(const Ctx& c, const Layout& lay, const Item& it, int material, const LayoutQuad& quad, double l, double t, double w, double h,
-               const double uv_override[4][2], const LayoutRgba* colors_override) {
+               const double (*uv_override)[4][2], const LayoutRgba* colors_override) {
     if (material < 0 || (size_t)material >= lay.materials.size()) { c.rep->skipped_unsupported++; note(c, it.path + ": no material"); return; }
     const LayoutMaterial& m = lay.materials[(size_t)material];
     Pipeline pipe;
@@ -560,7 +570,7 @@ void draw_rect(const Ctx& c, const Layout& lay, const Item& it, int material, co
         if (uv_override && (m.gens.size() <= (size_t)i || m.gens[(size_t)i].source <= 2)) {
             LayoutQuad q;
             std::array<float, 8> a;
-            for (int k = 0; k < 4; k++) { a[(size_t)(2 * k)] = (float)uv_override[k][0]; a[(size_t)(2 * k + 1)] = (float)uv_override[k][1]; }
+            for (int k = 0; k < 4; k++) { a[(size_t)(2 * k)] = (float)uv_override[i][k][0]; a[(size_t)(2 * k + 1)] = (float)uv_override[i][k][1]; }
             q.texcoords.assign(3, a);
             corner_uvs(m, q, i, it.m, c, l, t, w, h, pr, uv);
         } else {
@@ -594,16 +604,41 @@ void draw_text(const Ctx& c, const Item& it);
 // Window and text drawing are in their own sections below.
 namespace {
 
-// A window as the layout library has it (docs/layout-raster.md): the content rectangle is the pane's, inset by the frame sizes where a
-// frame exists on that side and grown by the inflation; the frames are drawn around it.
-// Corner order of a quad's coordinates: top left, top right, bottom left, bottom right.
-void flip_uv(double uv[4][2], int flip) {
-    double o[4][2];
-    memcpy(o, uv, sizeof o);
-    static const int MAP[6][4] = {{0, 1, 2, 3}, {1, 0, 3, 2}, {2, 3, 0, 1}, {1, 3, 0, 2}, {3, 2, 1, 0}, {2, 0, 3, 1}};   // none, H, V, 90, 180, 270
-    const int* m = MAP[flip > 5 ? 0 : flip];
-    for (int k = 0; k < 4; k++) { uv[k][0] = o[m[k]][0]; uv[k][1] = o[m[k]][1]; }
+// A window as the layout library has it (docs/layout-raster.md): the frames first, then the content over them, inset by the frame sizes
+// (a horizontal window: by the left and right sizes only) and grown by the inflation.
+//
+// Each frame piece is a rectangle drawn by the rect shader in its "fit" mode: the piece's draw flags (the tables below, from the draw
+// functions of the window, each entry's flip code added) pick how the frame texture lands on it, and the shader works that out per corner
+// from the piece's size and the texture's size. fit_uv() is that computation, written from the shader's disassembly (the tests run the
+// shader itself and compare).
+constexpr uint32_t kFlagFit = 0x2, kFlagTranspose = 0x10000, kFlagScaleX = 0x10, kFlagScaleY = 0x20, kFlagAnchorX = 0x4, kFlagAnchorY = 0x8,
+                   kFlagFlipH = 0x20000, kFlagFlipV = 0x40000;
+// The flip codes of a frame entry as draw flag words (0x006F8198): none, horizontal, vertical, transposed and horizontal, both, transposed and vertical.
+const uint32_t kFlipWords[6] = {0, 0x20000, 0x40000, 0x30000, 0x60000, 0x50000};
+
+// The shader's texture window for the four corners (top left, top right, bottom left, bottom right) of a piece of size w x h on a texture of
+// tw x th: out[k] is (u, v) with v counted from the top, before the material's own transform.
+void fit_uv(uint32_t flags, double w, double h, double tw, double th, double out[4][2]) {
+    const double cxs[4] = {0, 1, 0, 1}, cys[4] = {1, 1, 0, 0};          // n starts as (corner x, 1 + corner y)
+    for (int k = 0; k < 4; k++) {
+        double nx = cxs[k], ny = cys[k];
+        double wx = tw > 0 ? 1.0 / tw : 0, wy = th > 0 ? 1.0 / th : 0;
+        if (flags & kFlagTranspose) std::swap(wx, wy);
+        wx *= w; wy *= h;
+        if (flags & kFlagScaleX) nx *= wx;
+        if (flags & kFlagScaleY) ny = ny * wy + 1 - wy;
+        wx = 1 - wx; wy = 1 - wy;
+        if (flags & kFlagAnchorX) nx += wx;
+        if (flags & kFlagAnchorY) ny -= wy;
+        if (flags & kFlagFlipH) nx = 1 - nx;
+        if (flags & kFlagFlipV) ny = 1 - ny;
+        if (flags & kFlagTranspose) { const double ox = nx; nx = 1 - ny; ny = 1 - ox; }
+        out[k][0] = nx;
+        out[k][1] = 1 - ny;
+    }
 }
+
+uint32_t flip_word(int code) { return code >= 0 && code < 6 ? kFlipWords[code] : 0; }
 
 void draw_window(const Ctx& c, const Item& it) {
     const LayoutPane& p = it.layout->panes[(size_t)it.index];
@@ -613,48 +648,53 @@ void draw_window(const Ctx& c, const Item& it) {
     const int before = c.rep->rects_drawn;
     const int kind = (wnd.flags >> 2) & 3;                       // 0 around, 1 horizontal, 2 horizontal without content
     const bool draw_content = kind != 2 && !((wnd.flags >> 4) & 1);
-    const double fl = wnd.frame_size[0], fr = wnd.frame_size[1], ft = wnd.frame_size[2], fb = wnd.frame_size[3];
+    const double fl = wnd.frame_size[0], fr = wnd.frame_size[1], ft = kind == 0 ? wnd.frame_size[2] : 0, fb = kind == 0 ? wnd.frame_size[3] : 0;
     const Layout& lay = *it.layout;
-    if (draw_content && wnd.content_material >= 0) {
-        double cl = l + fl - wnd.inflate[0], ct = t - ft + wnd.inflate[2];
-        double cw = w - fl - fr + wnd.inflate[0] + wnd.inflate[1], ch = h - ft - fb + wnd.inflate[2] + wnd.inflate[3];
-        if (kind == 1) { ct = t; ch = h; }                       // horizontal: caps at the ends, the content between them, full height
-        if (kind == 0 && wnd.frames.size() < 8) { cl = l - wnd.inflate[0]; ct = t + wnd.inflate[2]; cw = w + wnd.inflate[0] + wnd.inflate[1]; ch = h + wnd.inflate[2] + wnd.inflate[3]; }   // corners only: the content reaches the edges
-        draw_rect(c, lay, it, wnd.content_material, wnd.content, cl, ct, cw, ch, nullptr, nullptr);
-    }
     const size_t nf = wnd.frames.size();
-    struct Piece { size_t frame; double l, t, w, h; int extra_flip; bool stretch_edge; };   // extra_flip: a flip added by the place; stretch_edge: the texture's last column across the piece
+    // A piece: the frame entry whose material it uses, its rectangle, its draw flags (0x00401434 turns them into the record's bits).
+    struct Piece { size_t frame; double l, t, w, h; uint32_t flags; };
     std::vector<Piece> pieces;
-    if (kind == 0) {
-        if (nf >= 4) {
-            pieces = {{0, l, t, fl, ft, 0, false}, {1, l + w - fr, t, fr, ft, 0, false}, {2, l, t - h + fb, fl, fb, 0, false}, {3, l + w - fr, t - h + fb, fr, fb, 0, false}};
-            if (nf >= 8) {
-                pieces.push_back({4, l, t - ft, fl, h - ft - fb, 0, false});
-                pieces.push_back({5, l + w - fr, t - ft, fr, h - ft - fb, 0, false});
-                pieces.push_back({6, l + fl, t, w - fl - fr, ft, 0, false});
-                pieces.push_back({7, l + fl, t - h + fb, w - fl - fr, fb, 0, false});
-            }
-        } else if (nf >= 1) {
-            pieces = {{0, l, t, fl, ft, 0, false}, {0, l + w - fr, t, fr, ft, 1, false}, {0, l, t - h + fb, fl, fb, 2, false}, {0, l + w - fr, t - h + fb, fr, fb, 4, false}};
-        }
-    } else {
-        // left cap, right cap (the same material turned over when there is only one), and without content the left cap's last column
-        // stretched across the middle
-        if (nf >= 1) {
-            pieces = {{0, l, t, fl, h, 0, false}, {nf >= 2 ? 1u : 0u, l + w - fr, t, fr, h, nf >= 2 ? 0 : 1, false}};
-            if (kind == 2) pieces.push_back({0, l + fl, t, w - fl - fr, h, 0, true});
-        }
+    auto flips = [&](size_t k) { return flip_word(k < nf ? wnd.frames[k].flip : 0); };
+    if (kind == 0 && nf == 1) {
+        // 0x00402470: four strips of the one frame, in this order, with fixed turns (the tables 0x006F81B0 and 0x006F8198)
+        pieces = {{0, l, t, w - fr, ft, 0x813}, {0, l + w - fr, t, fr, h - fb, 0x923 | 0x20000}, {0, l + fl, t - h + fb, w - fl, fb, 0xB17 | 0x60000},
+                  {0, l, t - ft, fl, h - ft, 0xA2B | 0x40000}};
+    } else if (kind == 0 && nf == 4) {
+        // 0x0040279C: the pinwheel, one frame a strip, each turned by its entry's flip code
+        pieces = {{0, l, t, w - fr, ft, 0x813u | flips(0)}, {1, l + w - fr, t, fr, h - fb, 0x923u | flips(1)}, {2, l, t - ft, fl, h - ft, 0xA2Bu | flips(2)},
+                  {3, l + fl, t - h + fb, w - fl, fb, 0xB17u | flips(3)}};
+    } else if (kind == 0 && nf == 8) {
+        // 0x00402B98: four corners, then the left, right, top and bottom sides (the sides' texture at its own size along them)
+        static const uint32_t F[8] = {0x3, 0x103, 0x203, 0x303, 0x42B, 0x523, 0x613, 0x717};
+        pieces = {{0, l, t, fl, ft, F[0] | flips(0)}, {1, l + w - fr, t, fr, ft, F[1] | flips(1)}, {2, l, t - h + fb, fl, fb, F[2] | flips(2)},
+                  {3, l + w - fr, t - h + fb, fr, fb, F[3] | flips(3)}, {4, l, t - ft, fl, h - ft - fb, F[4] | flips(4)},
+                  {5, l + w - fr, t - ft, fr, h - ft - fb, F[5] | flips(5)}, {6, l + fl, t, w - fl - fr, ft, F[6] | flips(6)},
+                  {7, l + fl, t - h + fb, w - fl - fr, fb, F[7] | flips(7)}};
+    } else if (kind == 1 && nf == 1) {
+        // 0x00403694: a cap at each end, the right one turned over
+        pieces = {{0, l, t, fl, h, 0x403}, {0, l + w - fr, t, fr, h, 0x503 | 0x20000}};
+    } else if (kind == 1 && (nf == 2 || nf == 4)) {
+        // 0x00403848: the first two entries are the left and right caps
+        pieces = {{0, l, t, fl, h, 0x403u | flips(0)}, {1, l + w - fr, t, fr, h, 0x503u | flips(1)}};
+    } else if (kind == 2 && nf == 1) {
+        // 0x00403A38: the left piece runs to the right piece, which is the frame's own size and turned over
+        pieces = {{0, l, t, w - fr, h, 0xC13}, {0, l + w - fr, t, fr, h, 0x503 | 0x20000}};
+    } else if (kind == 2 && (nf == 2 || nf == 4)) {
+        // 0x00403BEC
+        pieces = {{0, l, t, w - fr, h, 0xC13u | flips(0)}, {1, l + w - fr, t, fr, h, 0x503u | flips(1)}};
     }
     const bool frame_colors = (wnd.flags & 2) != 0;      // bit 1: the frames take the window's corner colors
     for (const Piece& pc : pieces) {
         const LayoutWindow::Frame& f = wnd.frames[pc.frame];
-        double uv[4][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 1}};
-        flip_uv(uv, f.flip);
-        if (pc.extra_flip) flip_uv(uv, pc.extra_flip);
-        if (pc.stretch_edge) {
-            // the column of the texture next to the middle: u is 1 across the piece (u is 0 when the left cap is turned over)
-            double edge = uv[1][0];
-            for (int k = 0; k < 4; k++) uv[k][0] = edge;
+        double uv[3][4][2];
+        for (int i = 0; i < 3; i++) {
+            double tw = 1, th = 1;
+            if (f.material >= 0 && (size_t)f.material < lay.materials.size()) {
+                const LayoutMaterial& fm = lay.materials[(size_t)f.material];
+                const RasterTexture* tx = (size_t)i < fm.textures.size() && c.res->texture ? c.res->texture(fm.textures[(size_t)i]) : nullptr;
+                if (tx) { tw = tx->visible_width ? tx->visible_width : tx->width; th = tx->visible_height ? tx->visible_height : tx->height; }
+            }
+            fit_uv(pc.flags | kFlagFit, pc.w, pc.h, tw, th, uv[i]);
         }
         LayoutRgba cols[4];
         const double cxs[4] = {pc.l, pc.l + pc.w, pc.l, pc.l + pc.w}, cys[4] = {pc.t, pc.t, pc.t - pc.h, pc.t - pc.h};
@@ -671,6 +711,12 @@ void draw_window(const Ctx& c, const Item& it) {
             cols[k].a = mix(q[0].a, q[1].a, q[2].a, q[3].a);
         }
         draw_rect(c, lay, it, f.material, wnd.content, pc.l, pc.t, pc.w, pc.h, uv, cols);
+    }
+    if (draw_content && wnd.content_material >= 0) {
+        // 0x00402F68: the pane inset by the frame sizes, grown by the inflation (sixteenths of a pixel)
+        const double k16 = 0.0625;
+        const double i0 = wnd.inflate[0] * k16, i1 = wnd.inflate[1] * k16, i2 = wnd.inflate[2] * k16, i3 = wnd.inflate[3] * k16;
+        draw_rect(c, lay, it, wnd.content_material, wnd.content, l + fl - i0, t - ft + i2, w - fl - fr + i0 + i1, h - ft - fb + i2 + i3, nullptr, nullptr);
     }
     if (c.rep->rects_drawn > before) { c.rep->windows++; c.rep->panes_drawn++; }
 }
@@ -821,14 +867,16 @@ bool render_layout(const Layout& top, const LayoutResolver& resolve, const Raste
     return true;
 }
 
+void window_fit_uv(uint32_t flags, double w, double h, double tw, double th, double out[4][2]) { fit_uv(flags | kFlagFit, w, h, tw, th, out); }
+
 bool raster_texture_from_bflim(const uint8_t* data, size_t n, RasterTexture* out) {
     *out = RasterTexture();
     TextureInfo ti;
     uint8_t flags = 0;
     if (lim_read(data, n, &ti, &flags) != LimStatus::Ok) return false;
     if (ti.offset > n || ti.size > n - ti.offset) return false;
-    const bool turned = (flags & 12) != 0;      // bit 2: turned one way (every format but ETC1), bit 3: the other (every ETC1 and ETC1A4 image in the dump)
-    const bool turn_ccw = (flags & 8) != 0;
+    const bool turned = (flags & 12) != 0;      // bit 2: turned a quarter (every format but ETC1), bit 3: transposed (every ETC1 and ETC1A4 image in the dump)
+    const bool transposed = (flags & 8) != 0;
     const uint32_t sw = turned ? ti.height : ti.width, sh = turned ? ti.width : ti.height;
     std::vector<uint8_t> px((size_t)sw * sh * 4);
     if (albw_gfx::decode(ti.format, data + ti.offset, (size_t)ti.size, sw, sh, px.data(), px.size()) != albw_gfx::DecodeStatus::Ok) return false;
@@ -841,7 +889,7 @@ bool raster_texture_from_bflim(const uint8_t* data, size_t n, RasterTexture* out
     out->rgba.resize((size_t)ti.width * ti.height * 4);
     for (uint32_t y = 0; y < ti.height; y++)
         for (uint32_t x = 0; x < ti.width; x++) memcpy(&out->rgba[((size_t)y * ti.width + x) * 4],
-                   turn_ccw ? &px[((size_t)(sh - 1 - x) * sw + y) * 4] : &px[((size_t)x * sw + (sw - 1 - y)) * 4], 4);
+                   transposed ? &px[((size_t)x * sw + y) * 4] : &px[((size_t)x * sw + (sw - 1 - y)) * 4], 4);
     return true;
 }
 

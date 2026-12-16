@@ -12,6 +12,10 @@
 #include <vector>
 
 #include "../../src/platform/assets/layout.h"
+#include "../../src/platform/fs/romfs.h"
+#include "../../src/platform/fs/sarc.h"
+#include "../../src/platform/fs/yaz0.h"
+#include "../../src/platform/gfx/shader/shader.h"
 #include "../../src/platform/assets/layout_anim.h"
 #include "../../src/platform/gfx/texture/texture.h"
 #include "../../src/platform/ui/layout_raster.h"
@@ -376,12 +380,6 @@ static void test_lrs_two_textures() {
 
 // ---- windows ------------------------------------------------------------------------------------------------------------------
 
-static RasterTexture corner_tex() {       // 3 x 3, every texel different: (index * 20 + 10) in red, the row in green
-    std::vector<uint8_t> v;
-    for (int y = 0; y < 3; y++)
-        for (int x = 0; x < 3; x++) { v.push_back((uint8_t)(x * 20 + 10)); v.push_back((uint8_t)(y * 40 + 5)); v.push_back(77); v.push_back(255); }
-    return make_tex(3, 3, v);
-}
 static int add_window(Layout& l, float w, float h, int content_mat, const std::vector<int>& frame_mats, const std::vector<int>& flips, uint16_t fl, uint16_t fr,
                       uint16_t ft, uint16_t fb, uint8_t flags) {
     const int p = add_pane(l, 0, PaneKind::Window, "W", 0, 0, w, h);
@@ -400,37 +398,42 @@ static int add_window(Layout& l, float w, float h, int content_mat, const std::v
     return p;
 }
 
-// A 12 x 12 window with one frame material (a 3 x 3 texture) and frame sizes 3 on every side, flags 0 (around, one frame): the content
-// (a solid, color (7, 8, 9)) fills the pane, the corner pieces go over it: top left is the texture as it is, top right turned over
-// horizontally (pixel x = 9 shows texel 2, 10 texel 1, 11 texel 0), bottom left vertically, bottom right both.
+// The window's pieces are drawn the game's way (docs/layout-raster.md: 0x00402470, 0x0040279C, 0x00402B98 and the horizontal ones): the
+// frames first, as strips that do not overlap, then the content inset by the frame sizes over them. Frames here are solid colors, so
+// this test is about where each piece lands; the shader-driven tests (layout_window_tests) are about the texture on it.
+//
+// A 12 x 12 window, one frame (white), sizes 3 on every side, content (7, 8, 9): the four strips are the top (x 0-8, y 0-2), the right
+// (x 9-11, y 0-8), the bottom (x 3-11, y 9-11) and the left (x 0-2, y 3-11), the content x 3-8, y 3-8: every pixel is covered once.
 static void test_lrs_window_around_one_frame() {
     Scene s;
     s.lay = new_layout(12, 12);
-    s.tex["f.bflim"] = corner_tex();
     const int content = add_material(s.lay, {}, true, LayoutRgba{7, 8, 9, 255});
-    const int frame = add_material(s.lay, {"f.bflim"});
+    const int frame = add_material(s.lay, {});
     add_window(s.lay, 12, 12, content, {frame}, {0}, 3, 3, 3, 3, 0);
     RasterReport rep;
     const RasterImage im = draw(s, 1, false, &rep);
     bool ok = true;
     for (int y = 0; y < 12; y++)
         for (int x = 0; x < 12; x++) {
-            const bool left = x < 3, right = x >= 9, top = y < 3, bottom = y >= 9;
-            if (!((left || right) && (top || bottom))) { ok = ok && is_px(im, x, y, 7, 8, 9, 255); continue; }
-            const int tx = left ? x : 11 - x, ty = top ? y : 11 - y;
-            ok = ok && is_px(im, x, y, tx * 20 + 10, ty * 40 + 5, 77, 255);
+            const bool in = x >= 3 && x <= 8 && y >= 3 && y <= 8;
+            ok = ok && (in ? is_px(im, x, y, 7, 8, 9, 255) : is_px(im, x, y, 255, 255, 255, 255));
         }
-    CHECK(ok, "content everywhere, the four corner pieces over it, mirrored as their places say");
-    CHECK(rep.windows == 1, "one window drawn");
-    // the flags' bit 4 (content not drawn): only the corners remain
+    CHECK(ok, "the frame around the inset content, no gaps");
+    CHECK(rep.windows == 1 && rep.rects_drawn == 5, "one window: four strips and the content");
+    // no content (flags bit 4): the border alone
     s.lay.panes[1].window.flags = 0x10;
     const RasterImage nc = draw(s);
-    CHECK(is_px(nc, 5, 5, 0, 0, 0, 0) && is_px(nc, 0, 0, 10, 5, 77, 255) && is_px(nc, 11, 0, 10, 5, 77, 255), "no content: the middle is empty");
+    CHECK(is_px(nc, 5, 5, 0, 0, 0, 0) && is_px(nc, 0, 0, 255, 255, 255, 255) && is_px(nc, 11, 11, 255, 255, 255, 255) && count_set(nc) == 12 * 12 - 6 * 6, "no content: the middle is empty");
+    // the inflation (sixteenths of a pixel) grows the content over the frames, drawn after them: 16 on every side is one pixel
+    s.lay.panes[1].window.flags = 0;
+    for (int i = 0; i < 4; i++) s.lay.panes[1].window.inflate[i] = 16;
+    const RasterImage in2 = draw(s);
+    CHECK(is_px(in2, 2, 2, 7, 8, 9, 255) && is_px(in2, 9, 9, 7, 8, 9, 255) && is_px(in2, 1, 5, 255, 255, 255, 255) && is_px(in2, 10, 5, 255, 255, 255, 255), "inflation grows the content over the frames");
 }
 
-// Four frame materials (solid white colors: red, green, blue, yellow) in the order top left, top right, bottom left, bottom right, no
-// content (flags 0x10), frame sizes 4 and 3 (left/right 4, top/bottom 3) in a 12 x 10 window. Each piece is its own rectangle:
-// top left x 0 to 3, y 0 to 2; top right x 8 to 11, y 0 to 2; bottom left x 0 to 3, y 7 to 9; bottom right x 8 to 11, y 7 to 9.
+// Four frame materials (solid white colors: red, green, blue, yellow) in the order top, right, left, bottom (the game's order, one frame
+// to a strip), no content (flags 0x10), frame sizes left 4, right 5, top 3, bottom 2 in a 12 x 10 window. The strips overlap nowhere:
+// top x 0 to 6 (width 12 - 5), y 0 to 2; right x 7 to 11, y 0 to 7 (height 10 - 2); left x 0 to 3, y 3 to 9; bottom x 4 to 11, y 8 to 9.
 static void test_lrs_window_four_frames() {
     Scene s;
     s.lay = new_layout(12, 10);
@@ -439,71 +442,89 @@ static void test_lrs_window_four_frames() {
     const int f1 = add_material(s.lay, {}, true, LayoutRgba{0, 255, 0, 255});
     const int f2 = add_material(s.lay, {}, true, LayoutRgba{0, 0, 255, 255});
     const int f3 = add_material(s.lay, {}, true, LayoutRgba{255, 255, 0, 255});
-    add_window(s.lay, 12, 10, content, {f0, f1, f2, f3}, {0, 1, 0, 1}, 4, 4, 3, 3, 0x10);
+    add_window(s.lay, 12, 10, content, {f0, f1, f2, f3}, {0, 1, 0, 1}, 4, 5, 3, 2, 0x10);
     RasterReport rep;
     const RasterImage im = draw(s, 1, false, &rep);
-    CHECK(is_px(im, 0, 0, 255, 0, 0, 255) && is_px(im, 3, 2, 255, 0, 0, 255) && is_px(im, 4, 0, 0, 0, 0, 0) && is_px(im, 0, 3, 0, 0, 0, 0), "top left");
-    CHECK(is_px(im, 8, 0, 0, 255, 0, 255) && is_px(im, 11, 2, 0, 255, 0, 255) && is_px(im, 7, 0, 0, 0, 0, 0), "top right");
-    CHECK(is_px(im, 0, 7, 0, 0, 255, 255) && is_px(im, 3, 9, 0, 0, 255, 255) && is_px(im, 0, 6, 0, 0, 0, 0), "bottom left");
-    CHECK(is_px(im, 8, 7, 255, 255, 0, 255) && is_px(im, 11, 9, 255, 255, 0, 255) && is_px(im, 11, 6, 0, 0, 0, 0), "bottom right");
-    CHECK(count_set(im) == 4 * (4 * 3), "nothing else is drawn");
-    // each frame's own flip: frame 1 with flip 1 (horizontal) and a 3 x 3 texture shows texel 2 at its left edge
-    Scene t;
-    t.lay = new_layout(12, 12);
-    t.tex["f.bflim"] = corner_tex();
-    const int c2 = add_material(t.lay, {});
-    const int fm = add_material(t.lay, {"f.bflim"});
-    add_window(t.lay, 12, 12, c2, {fm, fm, fm, fm}, {0, 1, 2, 4}, 3, 3, 3, 3, 0x10);
-    const RasterImage fl = draw(t);
-    // flip 1 (horizontal) at the top right: pixel x = 9 shows texel column 2; flip 2 (vertical) at the bottom left: pixel y = 9 shows row 2;
-    // flip 4 (both) at the bottom right: (9, 9) shows (2, 2)
-    CHECK(is_px(fl, 9, 0, 50, 5, 77, 255) && is_px(fl, 11, 2, 10, 85, 77, 255), "the frame's flip: horizontal");
-    CHECK(is_px(fl, 0, 9, 10, 85, 77, 255) && is_px(fl, 2, 11, 50, 5, 77, 255), "the frame's flip: vertical");
-    CHECK(is_px(fl, 9, 9, 50, 85, 77, 255) && is_px(fl, 11, 11, 10, 5, 77, 255), "the frame's flip: both");
+    bool ok = true;
+    for (int y = 0; y < 10; y++)
+        for (int x = 0; x < 12; x++) {
+            int want = -1;                                   // 0 top, 1 right, 2 left, 3 bottom, -1 nothing
+            if (y <= 2 && x <= 6) want = 0;
+            else if (x >= 7 && y <= 7) want = 1;
+            else if (x <= 3 && y >= 3) want = 2;
+            else if (y >= 8 && x >= 4) want = 3;
+            static const uint8_t C[4][3] = {{255, 0, 0}, {0, 255, 0}, {0, 0, 255}, {255, 255, 0}};
+            ok = ok && (want < 0 ? is_px(im, x, y, 0, 0, 0, 0) : is_px(im, x, y, C[want][0], C[want][1], C[want][2], 255));
+        }
+    CHECK(ok, "four strips in a pinwheel, each its own frame, the middle empty");
+    CHECK(count_set(im) == 12 * 10 - (12 - 4 - 5) * (10 - 3 - 2), "the strips cover the border exactly");
+    // two frames, three frames and a count of five or more draw no frame at all (the game's dispatch, 0x00403154)
+    for (size_t n : {size_t(2), size_t(3), size_t(5), size_t(6), size_t(7)}) {
+        Scene t;
+        t.lay = new_layout(12, 10);
+        const int c2 = add_material(t.lay, {});
+        const int fm = add_material(t.lay, {}, true, LayoutRgba{255, 0, 0, 255});
+        add_window(t.lay, 12, 10, c2, std::vector<int>(n, fm), std::vector<int>(n, 0), 4, 5, 3, 2, 0x10);
+        const RasterImage none = draw(t);
+        CHECK(count_set(none) == 0, "a frame count the dispatch does not know draws no frames");
+    }
 }
 
-// A horizontal window without content (kind 2, flags 0x08): a cap at each end and the cap's last column across the middle. 12 x 4,
-// caps 3 wide, a 3 x 2 texture whose texels are (x * 20 + 10, y * 40 + 5): the left cap shows the texture (4 rows over 2 texel rows: rows
-// 0 and 1 are texel row 0, rows 2 and 3 texel row 1), the right cap the same turned over, the middle texel column 2.
+// Eight frames (0x00402B98): the corners (left top, right top, left bottom, right bottom), then the left, right, top and bottom sides. Eight
+// solid colors in a 12 x 10 window, sizes left 3, right 2, top 2, bottom 3, no content: the corners are 3 x 2, 2 x 2, 3 x 3, 2 x 3, the
+// sides between them.
+static void test_lrs_window_eight_frames() {
+    Scene s;
+    s.lay = new_layout(12, 10);
+    const int content = add_material(s.lay, {});
+    std::vector<int> fm;
+    for (int i = 0; i < 8; i++) fm.push_back(add_material(s.lay, {}, true, LayoutRgba{(uint8_t)(i * 30 + 10), (uint8_t)(255 - i * 30), 5, 255}));
+    add_window(s.lay, 12, 10, content, fm, std::vector<int>(8, 0), 3, 2, 2, 3, 0x10);
+    const RasterImage im = draw(s);
+    bool ok = true;
+    for (int y = 0; y < 10; y++)
+        for (int x = 0; x < 12; x++) {
+            const bool l = x < 3, r = x >= 10, t = y < 2, b = y >= 7;
+            int want = -1;
+            if (l && t) want = 0; else if (r && t) want = 1; else if (l && b) want = 2; else if (r && b) want = 3;
+            else if (l) want = 4; else if (r) want = 5; else if (t) want = 6; else if (b) want = 7;
+            ok = ok && (want < 0 ? is_px(im, x, y, 0, 0, 0, 0) : is_px(im, x, y, want * 30 + 10, 255 - want * 30, 5, 255));
+        }
+    CHECK(ok, "eight pieces: four corners and the four sides between them");
+}
+
+// Horizontal windows. Kind 2 (flags 0x08, no content), one frame, 12 x 4, sizes left 3, right 3: two pieces, the left one W - right
+// wide (x 0 to 8) and the right one the right size (x 9 to 11), full height. With two frames the second is the right piece's. Kind 1
+// (flags 0x04) draws the content between the sizes (x 3 to 8) over them.
 static void test_lrs_window_horizontal() {
     Scene s;
     s.lay = new_layout(12, 4);
-    std::vector<uint8_t> v;
-    for (int y = 0; y < 2; y++)
-        for (int x = 0; x < 3; x++) { v.push_back((uint8_t)(x * 20 + 10)); v.push_back((uint8_t)(y * 40 + 5)); v.push_back(77); v.push_back(255); }
-    s.tex["f.bflim"] = make_tex(3, 2, v);
     const int content = add_material(s.lay, {}, true, LayoutRgba{1, 2, 3, 255});
-    const int frame = add_material(s.lay, {"f.bflim"});
-    add_window(s.lay, 12, 4, content, {frame}, {0}, 3, 3, 4, 4, 0x08);
-    const RasterImage im = draw(s);
+    const int f0 = add_material(s.lay, {}, true, LayoutRgba{200, 0, 0, 255});
+    const int f1 = add_material(s.lay, {}, true, LayoutRgba{0, 200, 0, 255});
+    const int w = add_window(s.lay, 12, 4, content, {f0}, {0}, 3, 3, 4, 4, 0x08);
+    RasterImage im = draw(s);
     bool ok = true;
-    for (int y = 0; y < 4; y++) {
-        const int row = y < 2 ? 0 : 1;
-        for (int x = 0; x < 12; x++) {
-            const int col = x < 3 ? x : x >= 9 ? 11 - x : 2;
-            ok = ok && is_px(im, x, y, col * 20 + 10, row * 40 + 5, 77, 255);
-        }
-    }
-    CHECK(ok, "left cap, right cap turned over, the last column stretched between them, no content");
-    // the stretched column's transparency shows what is under it only if the content was drawn: a transparent last column (alpha 0) with
-    // the default blend leaves the middle empty, as content is not drawn for kind 2
-    {
-        Scene t;
-        t.lay = new_layout(12, 4);
-        std::vector<uint8_t> w2 = v;
-        for (int y = 0; y < 2; y++) w2[((size_t)y * 3 + 2) * 4 + 3] = 0;
-        t.tex["f.bflim"] = make_tex(3, 2, w2);
-        const int c2 = add_material(t.lay, {}, false, LayoutRgba{1, 2, 3, 255});
-        const int f2 = add_material(t.lay, {"f.bflim"}, false);
-        add_window(t.lay, 12, 4, c2, {f2}, {0}, 3, 3, 4, 4, 0x08);
-        const RasterImage tr = draw(t);
-        CHECK(is_px(tr, 5, 1, 0, 0, 0, 0), "kind 2 draws no content under its stretched column");
-    }
-    // with content (kind 1, flags 0x04) the middle is the content (1, 2, 3) between the caps
-    s.lay.panes[1].window.flags = 0x04;
-    const RasterImage wc = draw(s);
-    CHECK(is_px(wc, 5, 1, 1, 2, 3, 255) && is_px(wc, 3, 0, 1, 2, 3, 255) && is_px(wc, 8, 3, 1, 2, 3, 255), "kind 1 draws the content between the caps");
-    CHECK(is_px(wc, 0, 0, 10, 5, 77, 255) && is_px(wc, 11, 0, 10, 5, 77, 255) && is_px(wc, 2, 3, 50, 45, 77, 255), "and the caps are as before");
+    for (int y = 0; y < 4; y++)
+        for (int x = 0; x < 12; x++) ok = ok && is_px(im, x, y, 200, 0, 0, 255);
+    CHECK(ok, "kind 2, one frame: both pieces from it, no content");
+    LayoutWindow& wd = s.lay.panes[(size_t)w].window;
+    LayoutWindow::Frame g;
+    g.material = f1;
+    wd.frames.push_back(g);
+    wd.frame_count = 2;
+    im = draw(s);
+    CHECK(is_px(im, 8, 2, 200, 0, 0, 255) && is_px(im, 9, 2, 0, 200, 0, 255) && is_px(im, 11, 3, 0, 200, 0, 255) && is_px(im, 0, 0, 200, 0, 0, 255), "two frames: the second is the right piece");
+    wd.frames.push_back(g);
+    wd.frame_count = 3;
+    im = draw(s);
+    CHECK(count_set(im) == 0, "three frames: none drawn");
+    wd.frames.resize(1);
+    wd.frame_count = 1;
+    wd.flags = 0x04;
+    im = draw(s);
+    CHECK(is_px(im, 3, 0, 1, 2, 3, 255) && is_px(im, 8, 3, 1, 2, 3, 255) && is_px(im, 5, 1, 1, 2, 3, 255), "kind 1: the content between the sizes");
+    CHECK(is_px(im, 0, 0, 200, 0, 0, 255) && is_px(im, 2, 3, 200, 0, 0, 255) && is_px(im, 9, 0, 200, 0, 0, 255) && is_px(im, 11, 3, 200, 0, 0, 255), "and the frames at the ends");
 }
 
 // The frames take the window's corner colors only when the flags' bit 1 is set: a 12 x 12 window, four corners (255,0,0), (0,255,0),
@@ -525,16 +546,249 @@ static void test_lrs_window_colors() {
     CHECK(is_px(im, 0, 0, 255, 255, 255, 255), "bit 1 clear: the frames are white whatever the corner colors");
     wd.flags = 0x12;
     im = draw(s);
-    // The top-left piece (3 x 3, x 0 to 3, y 0 to 3) gets the window's bilinear color at its own corners, rounded to bytes: at (0, 0)
-    // red (255, 0, 0); at (3, 0) 0.75 red + 0.25 green = (191, 64, 0); at (0, 3) 0.75 red + 0.25 blue = (191, 0, 64). The pixel (0, 0) is
-    // at u = v = 1/6 of the piece, in the triangle top left - bottom left - top right, weights 2/3, 1/6, 1/6 (bottom left, top right):
-    // red = 255 * 2/3 + 191 / 6 + 191 / 6 = 233.7 -> 234, green = 64 / 6 = 10.7 -> 11, blue = 64 / 6 -> 11.
+    // The top strip (9 x 3, x 0 to 9, y 0 to 3) gets the window's bilinear color at its own corners, rounded to bytes: at (0, 0) red
+    // (255, 0, 0); at (9, 0) 0.25 red + 0.75 green = (64, 191, 0); at (0, 3) 0.75 red + 0.25 blue = (191, 0, 64). The pixel (0, 0) is at
+    // u = 0.5 / 9, v = 0.5 / 3 of the strip, in the triangle top left, top right, bottom left: red = 255 + u (64 - 255) + v (191 - 255) =
+    // 233.7 -> 234, green = u 191 = 10.6 -> 11, blue = v 64 = 10.7 -> 11.
     const uint8_t* p = im.at(0, 0);
     CHECK(p[0] == 234 && p[1] == 11 && p[2] == 11 && p[3] == 255, "bit 1 set: the top-left piece takes the window's corner colors");
     const uint8_t* q = im.at(11, 0);
     CHECK(q[1] > 240 && q[0] < 40 && q[2] < 40, "and green at the top-right");
     const uint8_t* r = im.at(0, 11);
     CHECK(r[2] > 240 && r[0] < 40 && r[1] < 40, "blue at the bottom-left");
+}
+
+// ---- windows against the game's own rect shader ---------------------------------------------------------------------------------------
+// The texture on each frame piece is decided by the game's rect vertex shader (nwfont2_RectDrawerShader, in the player's RegionBoot
+// archive), run here through the shader reference (src/platform/gfx/shader) with the uniforms the window draw code sets: the record (the
+// piece's draw flags as 0x00401434 packs them into the fractions of its words), the geometry (size, position) and the texture window of
+// the frame's material, and the per-texture vector of 0x00403360 (1 / width, 1 / height, ...). These tests need the dump: ALBW_DUMP names it,
+// and without it they fail, rather than pass without having looked.
+using albw_gfx::shader::Entry;
+using albw_gfx::shader::Program;
+using albw_gfx::shader::Status;
+using albw_gfx::shader::Uniforms;
+using albw_gfx::shader::Vec4;
+
+struct RectShader {
+    Program prog;
+    bool ok = false;
+    std::string why;
+};
+static RectShader& rect_shader() {
+    static RectShader r;
+    static bool tried = false;
+    if (tried) return r;
+    tried = true;
+    const char* path = getenv("ALBW_DUMP");
+    if (!path || !*path) { r.why = "ALBW_DUMP is not set"; return r; }
+    albw_fs::RomFs fs;
+    if (!fs.open(path)) { r.why = "the dump did not open: " + fs.error(); return r; }
+    fs.for_each_file([&](const std::string& p, uint64_t sz) {
+        if (r.ok || p.find("RegionBoot") == std::string::npos) return;
+        auto f = fs.open_file(p);
+        if (!f) return;
+        auto buf = std::make_shared<std::vector<uint8_t>>((size_t)sz);
+        if (f->read_at(0, buf->data(), (size_t)sz) != (size_t)sz) return;
+        if (albw_fs::yaz0_is(buf->data(), buf->size())) {
+            auto out = std::make_shared<std::vector<uint8_t>>();
+            if (albw_fs::yaz0_decompress(buf->data(), buf->size(), 128u << 20, out.get()) != albw_fs::Yaz0Status::Ok) return;
+            buf = out;
+        }
+        albw_fs::Sarc sa;
+        if (!sa.open(buf)) return;
+        for (const albw_fs::SarcEntry& e : sa.entries()) {
+            const uint8_t* d = sa.data(e);
+            if (e.size < 4 || memcmp(d, "DVLB", 4) != 0) continue;
+            static const char sym[] = "nwfont2_rectdrawershader";
+            bool has = false;
+            for (uint64_t k = 0; k + sizeof sym <= e.size && !has; k++) has = memcmp(d + k, sym, sizeof sym - 1) == 0;
+            if (has && albw_gfx::shader::read_dvlb(d, (size_t)e.size, &r.prog) == Status::Ok && !r.prog.entries.empty()) { r.ok = true; return; }
+        }
+    });
+    if (!r.ok) r.why = "the rect shader was not found in the dump's RegionBoot archives";
+    return r;
+}
+
+static void mem_vec(Uniforms& u, int reg, float m0, float m1, float m2, float m3) {    // a vec4 as the game uploads it: the port takes w first
+    const float v[4] = {m3, m2, m1, m0};
+    u.set_float(reg, v);
+}
+
+// What 0x00401434 puts in the first record word's fraction for a draw flag word (a byte, divided by 256).
+static unsigned record_bits(uint32_t word) {
+    unsigned b = 0;
+    if (word & 0x2) b |= 0x80;
+    if (word & 0x4) b |= 0x08;
+    if (word & 0x8) b |= 0x04;
+    if (word & 0x10) b |= 0x20;
+    if (word & 0x20) b |= 0x10;
+    if (word & 0x10000) b |= 0x40;
+    if (word & 0x20000) b |= 0x02;
+    if (word & 0x40000) b |= 0x01;
+    return b;
+}
+
+// The shader's corners (top left, top right, bottom left, bottom right) of one piece: position (x right, y up from the origin) and the first
+// texture's coordinates as (u, v from the top). m is the material's texture window (scale x, scale y, offset x, offset y).
+static bool shader_piece(uint32_t word, double w, double h, double tw, double th, const float m[4], double pos[4][2], double uv[4][2]) {
+    RectShader& rs = rect_shader();
+    if (!rs.ok) return false;
+    const Entry& e = rs.prog.entries[0];
+    Uniforms u;
+    u.load_constants(e);
+    mem_vec(u, 0, 1, 0, 0, 0); mem_vec(u, 1, 0, 1, 0, 0); mem_vec(u, 2, 0, 0, 1, 0); mem_vec(u, 3, 0, 0, 0, 1);   // the projection: identity
+    mem_vec(u, 6, (float)(1.0 / tw), (float)(1.0 / th), 1, 1);
+    mem_vec(u, 9, 0 + record_bits(word) / 256.0f, 32 + 0.0f, 3 + 0x10 / 64.0f, 1.0f);   // modelview 0, geometry 0 of the second pool, texcoord 3 (a window)
+    mem_vec(u, 32, 1, 0, 0, 0); mem_vec(u, 33, 0, 1, 0, 0); mem_vec(u, 34, 0, 0, 1, 0);        // the modelview: identity
+    mem_vec(u, 35, m[0], m[1], m[2], m[3]);
+    mem_vec(u, 64, (float)w, (float)h, 0, 0);
+    const float cx[4] = {0, 1, 0, 1}, cy[4] = {0, 0, -1, -1};
+    for (int k = 0; k < 4; k++) {
+        Vec4 in[16], out[16];
+        in[0].v[0] = 0; in[0].v[1] = (float)k; in[0].v[2] = cx[k]; in[0].v[3] = cy[k];
+        for (int i = 0; i < 16; i++) for (int j = 0; j < 4; j++) in[i].v[j] = albw_gfx::shader::f24_round(in[i].v[j]);
+        if (albw_gfx::shader::run(rs.prog, e, u, in, out) != Status::Ok) return false;
+        pos[k][0] = out[0].v[0]; pos[k][1] = out[0].v[1];
+        uv[k][0] = out[2].v[0]; uv[k][1] = 1.0 - out[2].v[1];
+    }
+    return true;
+}
+
+// Every combination of the shader's seven flag bits (a window, a quarter turn, the two natural-size scales, the two anchors, the two
+// flips), several piece sizes and texture sizes: the renderer's window_fit_uv gives the shader's corners.
+static void test_lrs_window_shader_fit() {
+    RectShader& rs = rect_shader();
+    CHECK(rs.ok, rs.ok ? "" : rs.why.c_str());
+    if (!rs.ok) return;
+    CHECK(rs.prog.code.size() == 228 && rs.prog.entries[0].main_offset == 109, "the rect shader is the 228-word program");
+    static const double SIZES[][2] = {{266, 64}, {64, 196}, {9, 3}, {20, 16}, {8, 8}, {330, 32}};
+    static const double TEX[][2] = {{64, 64}, {16, 32}, {32, 16}, {8, 8}, {128, 256}};
+    bool ok = true, pos_ok = true;
+    int cases = 0;
+    const float ident[4] = {1, 1, 0, 0};
+    for (uint32_t bits = 0; bits < 128; bits++) {
+        // the flag word: bit 0 the quarter turn, 1 and 2 the scales, 3 and 4 the anchors, 5 and 6 the flips
+        const uint32_t word = 0x2 | ((bits & 1) ? 0x10000 : 0) | ((bits & 2) ? 0x10 : 0) | ((bits & 4) ? 0x20 : 0) | ((bits & 8) ? 0x4 : 0) |
+                              ((bits & 16) ? 0x8 : 0) | ((bits & 32) ? 0x20000 : 0) | ((bits & 64) ? 0x40000 : 0);
+        for (const auto& sz : SIZES)
+            for (const auto& tx : TEX) {
+                double want[4][2], pos[4][2], got[4][2];
+                if (!shader_piece(word, sz[0], sz[1], tx[0], tx[1], ident, pos, want)) { ok = false; continue; }
+                albw_ui::window_fit_uv(word, sz[0], sz[1], tx[0], tx[1], got);
+                cases++;
+                for (int k = 0; k < 4; k++) {
+                    if (std::fabs(got[k][0] - want[k][0]) > 2e-4 * (1 + std::fabs(want[k][0])) || std::fabs(got[k][1] - want[k][1]) > 2e-4 * (1 + std::fabs(want[k][1]))) ok = false;
+                    const double ex = (k & 1) ? sz[0] : 0, ey = (k & 2) ? -sz[1] : 0;
+                    if (std::fabs(pos[k][0] - ex) > 1e-3 || std::fabs(pos[k][1] - ey) > 1e-3) pos_ok = false;
+                }
+            }
+    }
+    CHECK(cases == 128 * 6 * 5, "all combinations ran");
+    CHECK(ok, "window_fit_uv equals the shader's texture coordinates for every flag combination");
+    CHECK(pos_ok, "the shader puts the corners where the geometry says");
+    // a few corners worked by hand from the shader's disassembly (docs/layout-raster.md): a top strip 266 x 64 on a 64 x 64 texture with only the
+    // x scale set (flags 0x813) runs the texture across 266 / 64 widths from the left and the whole height
+    double hand[4][2];
+    albw_ui::window_fit_uv(0x813, 266, 64, 64, 64, hand);
+    CHECK(std::fabs(hand[1][0] - 266.0 / 64) < 1e-9 && hand[0][0] == 0 && hand[0][1] == 0 && hand[2][1] == 1, "the top strip's natural width from the left, the full height");
+}
+
+// A made-up window of every frame count the game draws, textured with a 4 x 4 image of different texels, drawn nearest with clamping: every
+// pixel is compared with what the shader's corners give for the piece (bilinear across the piece, sampled nearest, clamped), the pieces and
+// their draw flags written out here from the draw functions' tables (docs/layout-raster.md), the content solid over them.
+struct TPiece { int frame; int x, y, w, h; uint32_t word; };
+struct TWindow {
+    const char* name;
+    int W, H;
+    int kind, nf;
+    uint16_t sizes[4];                // left, right, top, bottom
+    int flips[8];
+    int mirror_frame;                 // the frame whose material scales x by -1 (-1: none)
+    std::vector<TPiece> pieces;
+    int cx, cy, cw, ch;               // the content rectangle (cw 0: none)
+};
+
+static void run_window_case(const TWindow& tw, RectShader& rs) {
+    Scene s;
+    s.lay = new_layout((float)tw.W, (float)tw.H);
+    std::vector<uint8_t> v;
+    for (int y = 0; y < 4; y++)
+        for (int x = 0; x < 4; x++) { v.push_back((uint8_t)(x * 60 + 10)); v.push_back((uint8_t)(y * 60 + 10)); v.push_back((uint8_t)(100 + x + 4 * y)); v.push_back(255); }
+    s.tex["f.bflim"] = make_tex(4, 4, v);
+    const int content = add_material(s.lay, {}, true, LayoutRgba{7, 8, 9, 255});
+    std::vector<int> mats;
+    for (int k = 0; k < tw.nf; k++) {
+        const int m = add_material(s.lay, {"f.bflim"});
+        if (k == tw.mirror_frame) s.lay.materials[(size_t)m].srts.push_back(LayoutTexSrt{{0, 0}, 0, {-1, 1}});
+        else s.lay.materials[(size_t)m].srts.push_back(LayoutTexSrt());
+        mats.push_back(m);
+    }
+    std::vector<int> fl(tw.flips, tw.flips + tw.nf);
+    add_window(s.lay, (float)tw.W, (float)tw.H, content, mats, fl, tw.sizes[0], tw.sizes[1], tw.sizes[2], tw.sizes[3], (uint8_t)(tw.kind << 2));
+    const RasterImage got = draw(s);
+    std::vector<uint8_t> want((size_t)tw.W * tw.H * 4, 0);
+    bool built = true;
+    for (const TPiece& pc : tw.pieces) {
+        const float m[4] = {pc.frame == tw.mirror_frame ? -1.0f : 1.0f, 1, pc.frame == tw.mirror_frame ? 1.0f : 0.0f, 0};   // 0.5 (1 - sx) + tx, 0.5 (1 - sy) + ty
+        double pos[4][2], uv[4][2];
+        if (!shader_piece(pc.word, pc.w, pc.h, 4, 4, m, pos, uv)) { built = false; continue; }
+        for (int y = pc.y; y < pc.y + pc.h; y++)
+            for (int x = pc.x; x < pc.x + pc.w; x++) {
+                const double fx = (x + 0.5 - pc.x) / pc.w, fy = (y + 0.5 - pc.y) / pc.h;
+                const double u = uv[0][0] + fx * (uv[1][0] - uv[0][0]) + fy * (uv[2][0] - uv[0][0]);
+                const double vv = uv[0][1] + fx * (uv[1][1] - uv[0][1]) + fy * (uv[2][1] - uv[0][1]);
+                int tx = (int)std::floor(u * 4), ty = (int)std::floor(vv * 4);
+                tx = tx < 0 ? 0 : tx > 3 ? 3 : tx;
+                ty = ty < 0 ? 0 : ty > 3 ? 3 : ty;
+                memcpy(&want[((size_t)y * tw.W + x) * 4], &v[((size_t)ty * 4 + tx) * 4], 4);
+            }
+    }
+    if (tw.cw > 0)
+        for (int y = tw.cy; y < tw.cy + tw.ch; y++)
+            for (int x = tw.cx; x < tw.cx + tw.cw; x++) { uint8_t* q = &want[((size_t)y * tw.W + x) * 4]; q[0] = 7; q[1] = 8; q[2] = 9; q[3] = 255; }
+    (void)rs;
+    bool ok = built && got.width == (uint32_t)tw.W && got.height == (uint32_t)tw.H;
+    for (int y = 0; ok && y < tw.H; y++)
+        for (int x = 0; x < tw.W; x++)
+            if (memcmp(got.at((uint32_t)x, (uint32_t)y), &want[((size_t)y * tw.W + x) * 4], 4) != 0) { ok = false; break; }
+    CHECK(ok, tw.name);
+}
+
+static void test_lrs_window_shader_pieces() {
+    RectShader& rs = rect_shader();
+    CHECK(rs.ok, rs.ok ? "" : rs.why.c_str());
+    if (!rs.ok) return;
+    // 20 x 16, sizes left 4, right 8, top 4, bottom 8. One frame (0x00402470): top, right, bottom, left, each turned by the game's fixed table.
+    TWindow a = {"kind 0, one frame: four strips with the fixed turns", 20, 16, 0, 1, {4, 8, 4, 8}, {0}, -1,
+                 {{0, 0, 0, 12, 4, 0x813}, {0, 12, 0, 8, 8, 0x923 | 0x20000}, {0, 4, 8, 16, 8, 0xB17 | 0x60000}, {0, 0, 4, 4, 12, 0xA2B | 0x40000}}, 4, 4, 8, 4};
+    run_window_case(a, rs);
+    // Four frames (0x0040279C): top, right, left, bottom, each its entry's flip code (0, 3, 5, 4) added.
+    TWindow b = {"kind 0, four frames: the pinwheel with each entry's turn", 20, 16, 0, 4, {4, 8, 4, 8}, {0, 3, 5, 4}, -1,
+                 {{0, 0, 0, 12, 4, 0x813}, {1, 12, 0, 8, 8, 0x923 | 0x30000}, {2, 0, 4, 4, 12, 0xA2B | 0x50000}, {3, 4, 8, 16, 8, 0xB17 | 0x60000}}, 4, 4, 8, 4};
+    run_window_case(b, rs);
+    // The same with the second frame's material scaling x by -1 (a frame whose own transform turns it over).
+    TWindow b2 = b;
+    b2.name = "kind 0, four frames, one frame's material mirrored by its own transform";
+    b2.mirror_frame = 1;
+    run_window_case(b2, rs);
+    // Eight frames (0x00402B98): the four corners, then the left, right, top and bottom sides, the sides' texture at its own size.
+    TWindow c = {"kind 0, eight frames: corners and sides", 20, 16, 0, 8, {4, 8, 4, 8}, {0, 1, 2, 4, 0, 1, 2, 3}, -1,
+                 {{0, 0, 0, 4, 4, 0x3}, {1, 12, 0, 8, 4, 0x103 | 0x20000}, {2, 0, 8, 4, 8, 0x203 | 0x40000}, {3, 12, 8, 8, 8, 0x303 | 0x60000},
+                  {4, 0, 4, 4, 4, 0x42B}, {5, 12, 4, 8, 4, 0x523 | 0x20000}, {6, 4, 0, 8, 4, 0x613 | 0x40000}, {7, 4, 8, 8, 8, 0x717 | 0x30000}}, 4, 4, 8, 4};
+    run_window_case(c, rs);
+    // Horizontal, one frame (0x00403694): a cap at each end, the right one turned over; the content between them.
+    TWindow d = {"kind 1, one frame: two caps and the content", 24, 8, 1, 1, {4, 8, 8, 8}, {0}, -1, {{0, 0, 0, 4, 8, 0x403}, {0, 16, 0, 8, 8, 0x503 | 0x20000}}, 4, 0, 12, 8};
+    run_window_case(d, rs);
+    // Horizontal, two frames (0x00403848): the caps take their own entries' turns.
+    TWindow e = {"kind 1, two frames", 24, 8, 1, 2, {4, 8, 8, 8}, {2, 1}, -1, {{0, 0, 0, 4, 8, 0x403 | 0x40000}, {1, 16, 0, 8, 8, 0x503 | 0x20000}}, 4, 0, 12, 8};
+    run_window_case(e, rs);
+    // Horizontal without content, one frame (0x00403A38): the left piece to the right size, the right piece the right size, turned over.
+    TWindow f = {"kind 2, one frame", 24, 8, 2, 1, {8, 8, 8, 8}, {0}, -1, {{0, 0, 0, 16, 8, 0xC13}, {0, 16, 0, 8, 8, 0x503 | 0x20000}}, 0, 0, 0, 0};
+    run_window_case(f, rs);
+    // two frames (0x00403BEC), the first one mirrored by its own transform
+    TWindow g = {"kind 2, two frames", 24, 8, 2, 2, {8, 8, 8, 8}, {0, 2}, 0, {{0, 0, 0, 16, 8, 0xC13}, {1, 16, 0, 8, 8, 0x503 | 0x40000}}, 0, 0, 0, 0};
+    run_window_case(g, rs);
 }
 
 // ---- geometry --------------------------------------------------------------------------------------------------------------------
@@ -1244,10 +1498,10 @@ static void test_lrs_bflim() {
                 uint32_t sx, sy;
                 if (mode == 0) { sx = x; sy = y; }
                 else if (mode == 1) { sx = sw - 1 - y; sy = x; }          // bit 2: stored (width - 1 - y, x)
-                else { sx = y; sy = sh - 1 - x; }                         // bit 3: stored (y, height - 1 - x)
+                else { sx = y; sy = x; }                                  // bit 3: stored (y, x)
                 if (memcmp(&t.rgba[((size_t)y * 8 + x) * 4], &raw[((size_t)sy * sw + sx) * 4], 4) != 0) { ok = false; break; }
             }
-        CHECK(ok, mode == 0 ? "flags 0: as stored" : mode == 1 ? "flags bit 2: the stored image turned one way" : "flags bit 3: turned the other way");
+        CHECK(ok, mode == 0 ? "flags 0: as stored" : mode == 1 ? "flags bit 2: the stored image turned one way" : "flags bit 3: transposed");
     }
     RasterTexture t;
     CHECK(!raster_texture_from_bflim(nullptr, 0, &t), "nothing is not a texture");
@@ -1261,7 +1515,7 @@ int main(int argc, char** argv) {
         {"lrs_solid", test_lrs_solid}, {"lrs_blend_default", test_lrs_blend_default}, {"lrs_gradient", test_lrs_gradient},
         {"lrs_texture_nearest", test_lrs_texture_nearest}, {"lrs_wrap", test_lrs_wrap}, {"lrs_bilinear", test_lrs_bilinear},
         {"lrs_visible", test_lrs_visible}, {"lrs_alpha_only", test_lrs_alpha_only}, {"lrs_alpha_test", test_lrs_alpha_test},
-        {"lrs_two_textures", test_lrs_two_textures}, {"lrs_window_around_one_frame", test_lrs_window_around_one_frame},
+        {"lrs_two_textures", test_lrs_two_textures}, {"lrs_window_around_one_frame", test_lrs_window_around_one_frame}, {"lrs_window_eight_frames", test_lrs_window_eight_frames}, {"lrs_window_shader_fit", test_lrs_window_shader_fit}, {"lrs_window_shader_pieces", test_lrs_window_shader_pieces},
         {"lrs_window_four_frames", test_lrs_window_four_frames}, {"lrs_window_horizontal", test_lrs_window_horizontal},
         {"lrs_window_colors", test_lrs_window_colors}, {"lrs_rotation", test_lrs_rotation}, {"lrs_alpha_inheritance", test_lrs_alpha_inheritance},
         {"lrs_hidden", test_lrs_hidden}, {"lrs_parts", test_lrs_parts}, {"lrs_text", test_lrs_text}, {"lrs_text_sources", test_lrs_text_sources},
