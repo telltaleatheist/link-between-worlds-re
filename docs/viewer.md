@@ -48,7 +48,7 @@ opened) and the program ends. A layout or sound that cannot be read is skipped w
 `docs/input.md` has the bindings. The window title says which page it is (`n/44`, and its name). A page with no buttons shows no highlight.
 
 - **Pages:** a page is a layout 320 pixels wide that no other layout uses as a part (`docs/touch-screen.md`). A headless run over a real dump finds
-  44 of them. Parts are expanded, the page's own open animation (by the name rule in `page_targets.h`) plays when the page opens and again on Start,
+  44 of them. Parts are expanded, the page's own open animation (by the name rule in `page_targets.h`) plays when the page opens, then the rows of `shared/page_states.toml` rest the buttons' states (docs/touch-screen.md, "What a page shows when it opens") and again on Start,
   and the buttons are the page's bounding boxes, joined by `focus_nav`. Each page is drawn at 1:1 and shown at the largest whole-number scale the
   window allows, centered (`scale` under `[viewer]` fixes it).
 - **Text:** each text box shows the game's message for its label, in your language (`[text] language`, `--language`; `auto` is the system's, then

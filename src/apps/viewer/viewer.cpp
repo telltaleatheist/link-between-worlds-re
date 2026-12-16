@@ -257,16 +257,33 @@ void Viewer::set_page(int index) {
     load_page();
 }
 
+void Viewer::set_page_states(const std::string& toml_text) {
+    albw_ui::parse_page_states(toml_text, &states_);
+    have_states_ = true;
+    for (const std::string& err : states_.errors) notes_.push_back("page_states: " + err);
+}
+
+albw_assets::Layout Viewer::posed_layout() const {
+    albw_assets::Layout posed = layouts_.at(page_).layout;
+    for (const albw_assets::Anim& a : anims_) albw_assets::apply_anim(&posed, a, albw_assets::anim_frame(a, (float)anim_frame_));
+    for (const Hold& h : holds_) albw_ui::pose_hold(&posed, h.anim, h.group, h.at_last);
+    return posed;
+}
+
 void Viewer::load_page() {
     const LayoutEntry& e = layouts_[page_];
     anims_.clear();
+    holds_.clear();
     anim_end_ = 0;
     std::vector<albw_fs::RomfsEntry> files;
     std::vector<std::string> stems;
     if (files_->list(std::string(kArchiveFolder) + "/" + e.archive + "/anim", &files))
         for (const albw_fs::RomfsEntry& f : files)
             if (!f.is_dir && ends_with(f.name, ".bflan") && f.name.compare(0, page_.size() + 1, page_ + "_") == 0) stems.push_back(stem(f.name));
-    for (size_t i : albw_ui::open_animation_indexes(page_, stems)) {
+    const bool complete = have_states_ && states_.is_complete(page_);
+    std::vector<size_t> by_name;
+    if (!complete) by_name = albw_ui::open_animation_indexes(page_, stems);
+    for (size_t i : by_name) {
         std::vector<uint8_t> bytes;
         albw_assets::Anim a;
         if (!read_all(std::string(kArchiveFolder) + "/" + e.archive + "/anim/" + stems[i] + ".bflan", &bytes) ||
@@ -275,6 +292,19 @@ void Viewer::load_page() {
         anim_end_ = std::max(anim_end_, (int)a.frame_size);
         anims_.push_back(std::move(a));
     }
+    if (have_states_)
+        for (const albw_ui::PageHold* h : albw_ui::holds_for_page(states_, page_)) {
+            std::vector<uint8_t> bytes;
+            Hold hold;
+            if (!read_all(std::string(kArchiveFolder) + "/" + e.archive + "/anim/" + page_ + "_" + h->anim + ".bflan", &bytes) ||
+                albw_assets::anim_parse(bytes.data(), bytes.size(), &hold.anim) != albw_assets::AnimStatus::Ok) {
+                notes_.push_back("page_states: the animation " + page_ + "_" + h->anim + " (row " + h->id + ") could not be read.");
+                continue;
+            }
+            hold.group = h->group;
+            hold.at_last = h->at_last;
+            holds_.push_back(std::move(hold));
+        }
     anim_frame_ = 0;
     playing_ = !anims_.empty();
     shown_name_.clear();
@@ -283,10 +313,9 @@ void Viewer::load_page() {
 }
 
 void Viewer::refresh_targets() {
-    std::vector<const albw_assets::Anim*> ptrs;
-    for (const albw_assets::Anim& a : anims_) ptrs.push_back(&a);
     targets_.clear();
-    albw_ui::page_targets(layouts_[page_].layout, ptrs, (float)anim_frame_, resolver_, &targets_);
+    const albw_assets::Layout posed = posed_layout();
+    albw_ui::page_targets(posed, {}, 0.0f, resolver_, &targets_);
     std::vector<albw_ui::NavTarget> nav;
     for (const albw_ui::PageTarget& t : targets_) nav.push_back(t.nav);
     links_ = albw_ui::build_navigation(nav);
@@ -356,8 +385,7 @@ void Viewer::step(const PadState& pad) {
 }
 
 void Viewer::render_base() {
-    albw_assets::Layout posed = layouts_[page_].layout;
-    for (const albw_assets::Anim& a : anims_) albw_assets::apply_anim(&posed, a, albw_assets::anim_frame(a, (float)anim_frame_));
+    albw_assets::Layout posed = posed_layout();
     albw_ui::RasterOptions opt;
     opt.scale = 1;
     opt.clear_rgba = 0xFF303030u;

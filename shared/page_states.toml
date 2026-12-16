@@ -1,0 +1,171 @@
+# The state each touch-screen page shows once it has opened, as its controller in the game leaves it (docs/touch-screen.md,
+# "What a page shows when it opens"). Read by src/platform/ui/page_states; the viewer applies it to the pages.
+#
+# A page's controller binds layout animations to groups of the page's panes and starts them: plays one forward (it ends on its last
+# frame), holds its frame 0, holds its last frame, or plays it backward (it ends on frame 0). Each row below is one such call, with the
+# address of the call in the game's code (USA release). `at` is the frame the animation rests on.
+#
+#   [hold.<id>]   page      the layout's name
+#                 anim      the animation's name after "<page>_"
+#                 group     the group the controller binds it to (empty: the whole layout)
+#                 at        "first" (frame 0) or "last" (the animation's last frame)
+#                 when      optional: condition keys, comma-separated, all of which must hold ("!key" negates one)
+#                 address   the call in the game's code
+#                 note      optional, plain words
+#   [page.<layout>]  complete = true: the rows are the whole state, and the by-name rule for a page's opening animation
+#                    (page_targets.h) is not used for it. Without it the rule runs first and the rows are applied over it.
+#   [condition.<key>]  a fact the game's code reads before it chooses a row. `getter` is the code that reads it, `viewer_value` what
+#                      the viewer takes (it has no save). What a value means in play is only written where the code settles it.
+#
+# Pages that are not listed here use the by-name rule alone (docs/touch-screen.md says which pages are traced).
+
+[condition.b_icon_value_ge_41]
+getter = "0x005568A4"
+meaning = "The value 0x005568A4 returns for the controller's object is 0x29 or more (compared at 0x0043F930). What it counts is not traced."
+viewer_value = false
+
+[condition.b_icon_flag_ec]
+getter = "0x00584B94"
+meaning = "The object that the global named by the word at 0x0043FB40 holds is not null and 0x00584B94 asked about 0xEC returns non-zero (0x0043F998 to 0x0043F9B4). What it asks is not traced."
+viewer_value = true
+
+[page.Gm_MainSystemBaseB]
+complete = true
+
+# The base page (controller 0x0043E278; its start-up virtual is vtable slot 0x006F1708 = 0x0043F768, which calls 0x0043F904).
+# The layout holds both Item_00 and Item_01 buttons and the Collect button at the same x, so the constructor slides Item_01 out of view.
+[hold.base_item01_out]
+page = "Gm_MainSystemBaseB"
+anim = "Out"
+group = "G_Item_01"
+at = "last"
+address = "0x0043ED6C"
+note = "Played forward from frame 0 by the constructor (mode 0, speed 1.0)."
+
+# The B-slot icons (sword, master sword levels, swim) are all five scaled together by these animations, which are bound to no group;
+# which one of the five shows is not traced.
+[hold.base_icon_out]
+page = "Gm_MainSystemBaseB"
+anim = "OutIcon"
+at = "last"
+when = "b_icon_value_ge_41"
+address = "0x0043F95C"
+
+[hold.base_icon_in_last]
+page = "Gm_MainSystemBaseB"
+anim = "InIcon"
+at = "last"
+when = "!b_icon_value_ge_41,b_icon_flag_ec"
+address = "0x0043F9BC"
+
+[hold.base_icon_in_first]
+page = "Gm_MainSystemBaseB"
+anim = "InIcon"
+at = "first"
+when = "!b_icon_value_ge_41,!b_icon_flag_ec"
+address = "0x0043F9D0"
+
+# The field map (constructor 0x0044BB94): its zoom and Maiamai buttons start on the screen.
+[hold.fieldmap_buttons]
+page = "Gm_FieldMap"
+anim = "OutBtnScope"
+group = "G_InOut_00"
+at = "first"
+address = "0x0044C360"
+note = "Held on frame 0 by the constructor. A second hold at 0x0044C39C (the zoom button's partner, when 0x00584B94 allows) is not decoded."
+
+# The items page (constructor 0x0047C084).
+[hold.items_slide]
+page = "Gm_MainSystemItemB"
+anim = "InOutSlide"
+group = "G_Slide_00"
+at = "first"
+address = "0x0047C5FC"
+note = "Held on frame 0 by the constructor; the Idle state that follows (0x004788A0) starts no animation."
+
+# The file select (constructor 0x0045BB5C): the 11 sage and emblem icons are held on frame 0 of IconState, one group each.
+[hold.fileselect_icon_zld]
+page = "Mn_FileSelectB"
+anim = "IconState"
+group = "G_SageIconZld_00"
+at = "first"
+address = "0x0045CA48"
+note = "The constructor's loop over eleven icons (0x0045CA20 to 0x0045CA58). What each file's own data does to them afterwards is not traced."
+
+[hold.fileselect_icon_mpl]
+page = "Mn_FileSelectB"
+anim = "IconState"
+group = "G_SageIconMpl_00"
+at = "first"
+address = "0x0045CA48"
+
+[hold.fileselect_icon_inp]
+page = "Mn_FileSelectB"
+anim = "IconState"
+group = "G_SageIconInp_00"
+at = "first"
+address = "0x0045CA48"
+
+[hold.fileselect_icon_zor]
+page = "Mn_FileSelectB"
+anim = "IconState"
+group = "G_SageIconZor_00"
+at = "first"
+address = "0x0045CA48"
+
+[hold.fileselect_icon_kjy]
+page = "Mn_FileSelectB"
+anim = "IconState"
+group = "G_SageIconKjy_00"
+at = "first"
+address = "0x0045CA48"
+
+[hold.fileselect_icon_sis]
+page = "Mn_FileSelectB"
+anim = "IconState"
+group = "G_SageIconSis_00"
+at = "first"
+address = "0x0045CA48"
+
+[hold.fileselect_icon_rcy]
+page = "Mn_FileSelectB"
+anim = "IconState"
+group = "G_SageIconRcy_00"
+at = "first"
+address = "0x0045CA48"
+
+[hold.fileselect_icon_grn]
+page = "Mn_FileSelectB"
+anim = "IconState"
+group = "G_SageIconGrn_00"
+at = "first"
+address = "0x0045CA48"
+
+[hold.fileselect_icon_wis]
+page = "Mn_FileSelectB"
+anim = "IconState"
+group = "G_EmblemIconWis_00"
+at = "first"
+address = "0x0045CA48"
+
+[hold.fileselect_icon_pow]
+page = "Mn_FileSelectB"
+anim = "IconState"
+group = "G_EmblemIconPow_00"
+at = "first"
+address = "0x0045CA48"
+
+[hold.fileselect_icon_cou]
+page = "Mn_FileSelectB"
+anim = "IconState"
+group = "G_EmblemIconCou_00"
+at = "first"
+address = "0x0045CA48"
+
+# A file select button (constructor 0x00474FCC): its first state, Wait, enters at 0x004748EC and holds Cancel on its last frame.
+[hold.fileselectbtn_wait]
+page = "Mn_FileSelectBtn"
+anim = "Cancel"
+at = "last"
+address = "0x00474904"
+note = "The tail call into the hold-last helper at the end of the Wait state's enter."

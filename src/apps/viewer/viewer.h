@@ -21,6 +21,7 @@
 #include "message_text.h"
 #include "region.h"
 #include "mixer.h"
+#include "page_states.h"
 #include "page_targets.h"
 #include "romfs.h"
 #include "sound_player.h"
@@ -55,6 +56,10 @@ public:
     // The text of a box: its label (with the names of the parts around it put in front, joined by '_', tried first) in the messages of the page, or of the layout
     // holding the box. False when there is none. This is what the renderer asks for.
     bool text_for(const std::string& layout, const std::string& parts, const std::string& label, std::string* out);
+
+    // The table of what each page shows when it opens (shared/page_states.toml's text; docs/touch-screen.md). Before open(); without one,
+    // every page opens by the by-name rule alone. Errors in it are put in notes().
+    void set_page_states(const std::string& toml_text);
 
     bool open(const std::string& dump_path, const std::string& code_bin, const std::string& strings_csv, std::string* why);
     // Tests only: sound tables to use instead of reading code.bin.
@@ -127,7 +132,12 @@ private:
 
     int page_index_ = -1;
     std::string page_;
-    std::vector<albw_assets::Anim> anims_;                    // the page's open animations
+    std::vector<albw_assets::Anim> anims_;                    // the page's open animations, played by the by-name rule
+    struct Hold { albw_assets::Anim anim; std::string group; bool at_last = false; };
+    std::vector<Hold> holds_;                                 // the page's rows of the state table, rested on the frame they name
+    albw_ui::PageStates states_;
+    bool have_states_ = false;
+    albw_assets::Layout posed_layout() const;                 // the page's layout with its animations and rows applied
     int anim_frame_ = 0, anim_end_ = 0;
     bool playing_ = false;
     std::vector<albw_ui::PageTarget> targets_;

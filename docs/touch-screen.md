@@ -146,6 +146,38 @@ Per page, the boxes that are not the plain words: markers on `Gm_MainSystemBaseB
 message file; its set is not in `Message.byaml`), `Gm_MainSystemItemB` (1), `Gm_RentalShopTutorialB` (2: labels with no message, the layout is in no set),
 `Gm_WarpChoices` (3), `Mn_FileSelectB` (2), `Mn_FileSelectBtn` (1). The viewer prints these with `--pages` (docs/viewer.md).
 
+## What a page shows when it opens (ALBW-86)
+
+A page's layout holds every state of a button at once (the Collect bar and both item buttons at the same place, every sage icon on top of
+the next). The game's code shows one by running animations when the page's controller is built and when its first state is entered:
+each call binds a layout animation to one group of the page's panes and plays it forward (it ends on its last frame), holds its frame 0,
+holds its last frame, or plays it backward. The helpers are 0x002317C0 (play by mode; its float is a rate in frames per step, not a
+frame), 0x002313DC (hold frame 0), 0x00231524 (hold the last frame), 0x00231448 and 0x00231488. A group is the layout's own list of panes
+(LayoutGroup); an animation bound to it moves those panes and everything below them, and the materials they use, and nothing else.
+
+`shared/page_states.toml` is the table: one row per call, with the address of the call, the page, the animation, the group and which end
+it rests on. `src/platform/ui/page_states` reads it; the viewer rests each row's animation on that frame after the by-name rule has
+played the page's open animation. A page marked `complete = true` skips the by-name rule: its rows are the whole state. Where the code
+chooses by a fact about the save, the row carries `when`, a list of named conditions (each defined once at the top of the file with the
+address of its getter). The viewer has no save, so each condition has a `viewer_value`: true for a player who has everything, except where
+true would hide something (the B-slot icon's "value 41 or more" is false so the icon shows).
+
+Traced (USA code.bin; every address is in the table): the base page (Item_01 slid out of the way by the constructor at 0x0043ED6C; the
+B-slot icon scale-in or scale-out chosen at 0x0043F904), the field map (0x0044C360), the items page (0x0047C5FC), the file select's eleven
+icon groups (0x0045CA48) and a file select button's Wait state (0x00474904). Rendering the 44 pages before and after changes two: the base
+page (the Item_01 button no longer shows over the Collect bar) and the items page (the slide panel rests on frame 0). The others render
+as before.
+
+Where a getter plainly reads a save field, so the later menu story can wire it: not matched to any save_progress field in this story (the
+two B-icon getters are not traced far enough to say); nothing is wired to a save.
+
+Not traced, so left as the layouts have them: which one of the five B-slot icons shows; the file select's prompt texts that overlap (no
+animation at its Wait state hides them, so the game's own hiding is elsewhere); the field map's second hold at 0x0044C39C; the Pin menu,
+dungeon map, warp, skip and gear pages and the other pages not named above.
+
+Colored words: the message tag 0.3 with parameters 9, 10 and 11 (a 0xFFFF parameter ends the run) is the game's color tag. The table
+of colors it selects was searched for and not found, so the viewer still draws those words in the box's own color. Not traced.
+
 ## Not settled
 
 - Which of a page's text is which in the game's own code (the lookup of a label): see "The text on the pages".

@@ -160,6 +160,15 @@ static bool open_viewer(Viewer* v, const Args& a, const Config& c, std::string* 
     std::string strings = a.strings;
     if (strings.empty()) albw_fs::find_program_data_file("strings.csv", &strings);   // empty when not found: the overlay shows its keys
     v->set_language(!a.language.empty() ? a.language : c.language);
+    std::string states;
+    if (albw_fs::find_program_data_file("page_states.toml", &states)) {   // not found: every page opens by the by-name rule
+        size_t n = 0;
+        void* data = SDL_LoadFile(states.c_str(), &n);
+        if (data) {
+            v->set_page_states(std::string((const char*)data, n));
+            SDL_free(data);
+        }
+    }
     return v->open(dump, !a.code_bin.empty() ? a.code_bin : c.code_bin, strings, why);
 }
 
