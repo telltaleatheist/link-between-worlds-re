@@ -18,6 +18,7 @@
 #include "byaml.h"
 #include "layout_raster.h"
 #include "message.h"
+#include "hud_draw.h"
 #include "menu.h"
 #include "message_text.h"
 #include "region.h"
@@ -33,6 +34,7 @@ namespace albw_viewer {
 
 constexpr int kScreenWidth = 320, kScreenHeight = 240;   // the touch screen
 // The menu's picture: the top screen's width (the stand-in game view), a header strip above it and the page's height below.
+constexpr int kHudViewWidth = 400, kHudViewHeight = 240;   // the top screen: the stand-in game view the HUD is drawn on
 constexpr int kMenuWidth = 400, kMenuHeader = 20, kMenuHeight = kMenuHeader + kScreenHeight;
 
 struct Report {
@@ -76,9 +78,14 @@ public:
     bool menu_open() const { return menu_ && menu_->is_open(); }
     int menu_page() const { return menu_ ? menu_->page() : -1; }
     bool menu_sliding() const { return menu_ && menu_->sliding(); }
-    // The size of image(): the touch screen's, or the menu's.
-    int view_width() const { return menu_ ? kMenuWidth : kScreenWidth; }
-    int view_height() const { return menu_ ? kMenuHeight : kScreenHeight; }
+    // Turns on our HUD over a stand-in game view (docs/hud.md): `toml_text` is shared/hud.toml. After open(). With the menu, the HUD is under it (hidden
+    // or dimmed while it is open, as the file says); without, the viewer shows the stand-in view alone and the pad changes the HUD's values.
+    void set_hud(const std::string& toml_text);
+    bool hud_mode() const { return hud_ != nullptr; }
+    albw_ui::HudState& hud_state() { return hud_state_; }
+    // The size of image(): the touch screen's, the menu's, or the HUD view's.
+    int view_width() const { return menu_ ? kMenuWidth : hud_ ? kHudViewWidth : kScreenWidth; }
+    int view_height() const { return menu_ ? kMenuHeight : hud_ ? kHudViewHeight : kScreenHeight; }
 
     bool open(const std::string& dump_path, const std::string& code_bin, const std::string& strings_csv, std::string* why);
     // Tests only: sound tables to use instead of reading code.bin.
@@ -134,6 +141,9 @@ private:
     bool show_layout(const std::string& layout);
     void menu_keys(const albw_input::PadState& pad);
     void draw_menu();
+    void hud_keys(const albw_input::PadState& pad, int stick_x, int stick_y);
+    void draw_hud_layer(albw_ui::RasterImage* canvas, int x, int y, int strength);
+    const albw_ui::RasterImage& hud_view();
     std::string tr(const std::string& key, const std::map<std::string, std::string>& args = {}) const;
     void draw_text(albw_ui::RasterImage* img, const std::string& text, int x, int y);
     void move_focus(int dir);
@@ -163,6 +173,10 @@ private:
     albw_input::StickRepeat rstick_x_, lstick_x_, lstick_y_;
     std::string skip_page_, skip_button_;
     albw_ui::RasterImage slide_old_, menu_canvas_;
+    std::unique_ptr<albw_ui::HudConfig> hud_;
+    albw_ui::HudState hud_state_;
+    albw_ui::RasterImage hud_layer_, hud_canvas_;
+    std::string hud_layer_key_;
     bool have_states_ = false;
     albw_assets::Layout posed_layout() const;                 // the page's layout with its animations and rows applied
     int anim_frame_ = 0, anim_end_ = 0;

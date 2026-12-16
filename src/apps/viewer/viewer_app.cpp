@@ -36,6 +36,7 @@ Args parse_args(int argc, const char* const* argv) {
         else if (s == "--headless") a.headless = true;
         else if (s == "--pages") a.all_pages = true;
         else if (s == "--menu") a.menu = true;
+        else if (s == "--hud") a.hud = true;
         else if (name == "--language") { if (value(&a.language)) {} }
         else if (name == "--dump") { if (value(&a.dump)) {} }
         else if (name == "--code-bin") { if (value(&a.code_bin)) {} }
@@ -150,7 +151,7 @@ static Config load_config(const albw_fs::Folders& folders) {
 static bool open_folders(const Args& a, albw_fs::Folders* f, std::string* why) { return albw_fs::resolve_folders(a.write_dir, f, why, true); }
 
 static const char* kUsage =
-    "viewer [--dump <game.3ds>] [--code-bin <code.bin>] [--write-dir <folder>] [--strings <strings.csv>] [--menu]\n"
+    "viewer [--dump <game.3ds>] [--code-bin <code.bin>] [--write-dir <folder>] [--strings <strings.csv>] [--menu] [--hud]\n"
     "       [--headless --frames N [--script <file>] [--dump-png <folder>]]\n"
     "The dump and code.bin may also be set in settings.toml under [viewer]. docs/viewer.md has the controls.\n";
 
@@ -174,6 +175,14 @@ static bool open_viewer(Viewer* v, const Args& a, const Config& c, std::string* 
     }
     if (!v->open(dump, !a.code_bin.empty() ? a.code_bin : c.code_bin, strings, why)) return false;
     v->set_stick_repeat(c.input.stick_threshold, c.input.repeat_delay, c.input.repeat_interval);
+    if (a.hud) {
+        std::string hud_file;
+        size_t hn = 0;
+        void* hd = albw_fs::find_program_data_file("hud.toml", &hud_file) ? SDL_LoadFile(hud_file.c_str(), &hn) : nullptr;
+        if (!hd) { *why = "hud.toml was not found or could not be read (docs/viewer.md says where the program looks for its data)."; return false; }
+        v->set_hud(std::string((const char*)hd, hn));
+        SDL_free(hd);
+    }
     std::string menu_file;
     const bool have_menu_file = albw_fs::find_program_data_file("menu.toml", &menu_file);
     if (!have_menu_file && a.menu) { *why = "menu.toml was not found (docs/viewer.md says where the program looks for its data)."; return false; }

@@ -398,9 +398,66 @@ static void test_args() {
     CHECK(!parse_script("x R\n", &ev, &why), "a line without a frame is refused");
 }
 
+static void test_hud() {
+    const std::string path = make_world("hud.3ds", {"Gm_ZooB", "Gm_AppleB"}, false);
+    Viewer v;
+    std::string why;
+    CHECK(v.open(path, "", "", &why), "the made-up dump opens");
+    CHECK(!v.hud_mode(), "no HUD until asked for");
+    v.set_hud("[hud]\nunder_menu = \"dim\"\n");
+    CHECK(v.hud_mode() && v.view_width() == kHudViewWidth && v.view_height() == kHudViewHeight, "the HUD view is the top screen's size");
+    CHECK(v.image().width == (uint32_t)kHudViewWidth && v.image().height == (uint32_t)kHudViewHeight, "the picture is the HUD view's size");
+    bool noted = false;
+    for (const std::string& n : v.notes()) noted = noted || (n.find("Gm_HeartInactive") != std::string::npos);
+    CHECK(noted, "art the dump lacks is left out with a note naming it, not a failure");
+    albw_ui::HudState& s = v.hud_state();
+    const int q0 = s.quarters, h0 = s.max_hearts;
+    v.step(press(albw_input::kDpadUp));
+    CHECK(s.quarters == q0 + 1, "up adds a quarter heart");
+    v.step(press(albw_input::kDpadDown)); v.step(press(albw_input::kDpadDown));
+    CHECK(s.quarters == q0 - 1, "down takes one off");
+    for (int i = 0; i < 100; i++) v.step(press(albw_input::kDpadDown));
+    CHECK(s.quarters == 0, "life stops at 0");
+    v.step(press(albw_input::kDpadRight));
+    CHECK(s.max_hearts == h0 + 1, "right adds a heart container");
+    for (int i = 0; i < 30; i++) v.step(press(albw_input::kDpadRight));
+    CHECK(s.max_hearts == albw_ui::kHudMaxHearts, "hearts stop at 20");
+    for (int i = 0; i < 30; i++) v.step(press(albw_input::kDpadLeft));
+    CHECK(s.max_hearts == 1, "and at 1");
+    const int r0 = s.rupees;
+    v.step(press(albw_input::kA));
+    CHECK(s.rupees == r0 + 1, "A adds a rupee");
+    v.step(press(albw_input::kR));
+    CHECK(s.rupees == r0 + 101, "R adds a hundred");
+    for (int i = 0; i < 120; i++) v.step(press(albw_input::kR));
+    CHECK(s.rupees == albw_ui::kHudRupeeCap, "rupees stop at the cap");
+    for (int i = 0; i < 120; i++) v.step(press(albw_input::kL));
+    CHECK(s.rupees >= 0 && s.rupees < 100, "and L takes hundreds off, to 0 at most");
+    v.step(press(albw_input::kX));
+    CHECK(s.energy == s.energy_max - s.energy_max / 10, "X lowers the gauge a tenth");
+    for (int i = 0; i < 20; i++) v.step(press(albw_input::kX));
+    CHECK(s.energy == 0, "the gauge stops at empty");
+    CHECK(!s.gauge_large, "the small gauge to start with");
+    v.step(press(albw_input::kStart));
+    CHECK(s.gauge_large, "Start switches to the large gauge");
+    const int x0 = s.x_item;
+    v.step(stick(0, 32767, 0));
+    CHECK(s.x_item == x0 + 1, "the left stick pushed right moves the X item on");
+    // with the menu: the same keys change the values while it is closed and the pages while it is open
+    const char* toml = "[menu]\nslide_frames = 0\n[page.zoo]\nlayout = \"Gm_ZooB\"\nlabel = \"menu.page.map\"\n[page.apple]\nlayout = \"Gm_AppleB\"\nlabel = \"menu.page.gear\"\n";
+    CHECK(v.set_menu(toml, &why), "the menu is added under the HUD");
+    CHECK(v.view_width() == kMenuWidth && v.image().height == (uint32_t)kMenuHeight, "with the menu the picture is the menu's");
+    const int q1 = s.quarters;
+    v.step(press(albw_input::kDpadUp));
+    CHECK(s.quarters == q1 + 1, "closed, the menu leaves the keys to the HUD");
+    v.step(press(albw_input::kSelect));
+    v.step(press(albw_input::kDpadUp));
+    CHECK(v.menu_open() && s.quarters == q1 + 1, "open, the same key no longer changes the HUD's values");
+}
+
 int main(int argc, char** argv) {
     struct T { const char* name; void (*fn)(); };
-    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}};
+    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}};
     if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO)) { printf("SDL_Init failed\n"); return 1; }
     int ran = 0;
     for (const T& t : tests)

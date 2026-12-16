@@ -371,6 +371,86 @@ bool Viewer::set_menu(const std::string& toml_text, std::string* why) {
     return true;
 }
 
+void Viewer::set_hud(const std::string& toml_text) {
+    hud_.reset(new albw_ui::HudConfig());
+    albw_ui::parse_hud(toml_text, hud_.get());
+    for (const std::string& err : hud_->errors) notes_.push_back("hud: " + err);
+    hud_state_ = albw_ui::HudState();
+    hud_state_.max_hearts = 10;
+    hud_state_.quarters = 36;
+    hud_state_.rupees = 125;
+    hud_state_.energy = hud_state_.energy_max = 100;
+    hud_state_.x_item = 0;
+    hud_state_.y_item = 1;
+    hud_layer_key_.clear();
+}
+
+// The pad's keys while the HUD's values are the thing being looked at (the viewer's own keys for pages are not in use then): up and down the
+// life by a quarter, left and right the hearts held, A and B the rupees by one, L and R by a hundred, X and Y the gauge by a tenth, Start the
+// large gauge, the left stick the X and Y items.
+void Viewer::hud_keys(const PadState& pad, int stick_x, int stick_y) {
+    albw_ui::HudState& s = hud_state_;
+    const uint32_t p = pad.pressed;
+    if (p & kDpadRight) s.max_hearts++;
+    if (p & kDpadLeft) s.max_hearts--;
+    s.max_hearts = std::max(1, std::min(albw_ui::kHudMaxHearts, s.max_hearts));
+    if (p & kDpadUp) s.quarters++;
+    if (p & kDpadDown) s.quarters--;
+    s.quarters = std::max(0, std::min(s.max_hearts * 4, s.quarters));
+    if (p & kA) s.rupees += 1;
+    if (p & kB) s.rupees -= 1;
+    if (p & kR) s.rupees += 100;
+    if (p & kL) s.rupees -= 100;
+    s.rupees = std::max(0, std::min(albw_ui::kHudRupeeCap, s.rupees));
+    if (s.energy_max <= 0) s.energy_max = 100;
+    if (p & kY) s.energy += s.energy_max / 10;
+    if (p & kX) s.energy -= s.energy_max / 10;
+    s.energy = std::max(0, std::min(s.energy_max, s.energy));
+    if (p & kStart) s.gauge_large = !s.gauge_large;
+    const int slots = albw_ui::kHudItemSlots;
+    if (stick_x) s.x_item = std::max(-1, std::min(slots - 1, s.x_item + stick_x));
+    if (stick_y) s.y_item = std::max(-1, std::min(slots - 1, s.y_item + stick_y));
+}
+
+// The HUD drawn for the current values and put on `canvas` at (x, y); redrawn only when the values or the strength changed.
+void Viewer::draw_hud_layer(albw_ui::RasterImage* canvas, int x, int y, int strength) {
+    const albw_ui::HudState& s = hud_state_;
+    const std::string key = std::to_string(s.max_hearts) + "," + std::to_string(s.quarters) + "," + std::to_string(s.rupees) + "," + std::to_string(s.energy) +
+                            "," + std::to_string(s.energy_max) + "," + std::to_string(s.gauge_large) + "," + std::to_string(s.x_item) + "," +
+                            std::to_string(s.y_item) + "," + std::to_string(strength);
+    if (key != hud_layer_key_) {
+        albw_ui::HudArt art;
+        art.layout = resolver_;
+        art.res = res_;
+        art.anim = [this](const std::string& name, albw_assets::Anim* out) {
+            const LayoutEntry* best = nullptr;
+            size_t best_len = 0;
+            for (const auto& kv : layouts_)
+                if (kv.first.size() > best_len && name.compare(0, kv.first.size() + 1, kv.first + "_") == 0) { best = &kv.second; best_len = kv.first.size(); }
+            std::vector<uint8_t> bytes;
+            return best && read_all(std::string(kArchiveFolder) + "/" + best->archive + "/anim/" + name + ".bflan", &bytes) &&
+                   albw_assets::anim_parse(bytes.data(), bytes.size(), out) == albw_assets::AnimStatus::Ok;
+        };
+        std::vector<std::string> missing;
+        albw_ui::draw_hud(*hud_, s, art, kHudViewWidth, kHudViewHeight, strength, &hud_layer_, &missing);
+        for (const std::string& m : missing) {
+            const std::string note = "hud: " + m + " is not in this dump; what needs it is left out.";
+            if (std::find(notes_.begin(), notes_.end(), note) == notes_.end()) notes_.push_back(note);
+        }
+        hud_layer_key_ = key;
+    }
+    albw_ui::compose_over(canvas, hud_layer_, x, y, 100);
+}
+
+const albw_ui::RasterImage& Viewer::hud_view() {
+    hud_canvas_.width = kHudViewWidth;
+    hud_canvas_.height = kHudViewHeight;
+    hud_canvas_.rgba.assign((size_t)kHudViewWidth * kHudViewHeight * 4, 0);
+    for (size_t i = 0; i < hud_canvas_.rgba.size(); i += 4) { hud_canvas_.rgba[i] = 0x1E; hud_canvas_.rgba[i + 1] = 0x24; hud_canvas_.rgba[i + 2] = 0x30; hud_canvas_.rgba[i + 3] = 255; }
+    draw_hud_layer(&hud_canvas_, 0, 0, 100);
+    return hud_canvas_;
+}
+
 void Viewer::set_stick_repeat(int threshold_percent, int delay, int interval) {
     rstick_x_.configure(threshold_percent, delay, interval);
     lstick_x_.configure(threshold_percent, delay, interval);
@@ -398,7 +478,10 @@ void Viewer::menu_keys(const PadState& pad) {
         if (menu_->is_open()) show_layout(pages[(size_t)menu_->page()].layout);
         return;
     }
-    if (!menu_->is_open()) return;
+    if (!menu_->is_open()) {
+        if (hud_) hud_keys(pad, stick_x, stick_y);
+        return;
+    }
     if (p & kB) { menu_->close(); return; }
     const int dir = (p & kR) ? 1 : (p & kL) ? -1 : stick_turn;
     if (dir) {
@@ -431,6 +514,10 @@ void Viewer::step(const PadState& pad) {
             if (anim_frame_ >= anim_end_) { anim_frame_ = anim_end_; playing_ = false; }
             refresh_targets();
         }
+        return;
+    }
+    if (hud_) {
+        hud_keys(pad, lstick_x_.step(pad.lstick_x), lstick_y_.step(pad.lstick_y));
         return;
     }
     const uint32_t p = pressed;
@@ -569,7 +656,8 @@ void Viewer::draw_menu() {
     for (size_t i = 0; i < menu_canvas_.rgba.size(); i += 4) { menu_canvas_.rgba[i] = 0x1E; menu_canvas_.rgba[i + 1] = 0x24; menu_canvas_.rgba[i + 2] = 0x30; menu_canvas_.rgba[i + 3] = 255; }
     const std::vector<albw_ui::MenuPage>& pages = menu_->config().pages;
     if (!menu_->is_open()) {
-        draw_text(&menu_canvas_, tr("menu.hint"), 8, kMenuHeader + 6);
+        if (hud_) draw_hud_layer(&menu_canvas_, 0, kMenuHeader, 100);
+        else draw_text(&menu_canvas_, tr("menu.hint"), 8, kMenuHeader + 6);
         return;
     }
     const albw_ui::RasterImage& pg = page_image();
@@ -583,6 +671,7 @@ void Viewer::draw_menu() {
     } else {
         blit(&menu_canvas_, pg, x0, y0, scale);
     }
+    if (hud_ && hud_->dim_under_menu) draw_hud_layer(&menu_canvas_, 0, kMenuHeader, hud_->dim_percent);
     for (int y = 0; y < kMenuHeader; y++)
         for (int x = 0; x < kMenuWidth; x++) put_px(&menu_canvas_, x, y, 0, 0, 0, 230);
     const int cell = kMenuWidth / (int)pages.size();
@@ -599,6 +688,7 @@ void Viewer::draw_menu() {
 }
 
 const albw_ui::RasterImage& Viewer::image() {
+    if (!menu_ && hud_) return hud_view();
     if (!menu_) return page_image();
     draw_menu();
     return menu_canvas_;

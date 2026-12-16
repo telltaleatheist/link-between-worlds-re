@@ -98,3 +98,9 @@ stream heard, the audio cadence), and the headless run end to end (frame and ste
 
 Not checked by the tests: a real window, a real audio device, a real controller; the pages with a real dump beyond the headless run's page count
 and a look at some of its pictures; the music on a real dump beyond a headless run hearing a nonzero signal.
+
+## Our HUD
+
+`--hud` draws our HUD (hearts, the rupee counter, the energy gauge and the X and Y items) over a stand-in game view, 400 by 240, from the game's own art (docs/hud.md). With `--menu` too, the HUD is under the menu: hidden while it is open, or dimmed (shared/hud.toml, `under_menu`). Where each element sits is in shared/hud.toml.
+
+The pad changes the HUD's values so every state can be seen (with `--menu`, these work while the menu is closed): D-pad up and down, a quarter heart; D-pad left and right, the hearts held (1 to 20); A and B, one rupee; R and L, a hundred; X and Y, a tenth of the gauge; Start, the large gauge; the left stick, the X item (left and right) and the Y item (up and down).

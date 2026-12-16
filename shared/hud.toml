@@ -1,0 +1,75 @@
+# Our HUD (docs/hud.md): the game's own hearts, rupee counter, energy gauge and X and Y items, drawn over the one screen. Read by
+# src/platform/ui/hud. Unknown keys are ignored and a missing one keeps the default shown here.
+#
+# Each element has its own table: hearts, rupees, gauge, x_item, y_item.
+#   enabled   false takes the element off the screen
+#   anchor    the corner it is placed against: top-left, top-right, bottom-left or bottom-right
+#   x, y      the gap in screen pixels from that corner's two edges (inward)
+#   scale     whole-number multiplier of the 3DS size, 1 to 8 (the hearts are 142 by 30 at 1, the counter 98 by 31)
+
+[hud]
+# What the HUD does while the menu is open: "hide" or "dim" (drawn at dim_percent of its strength).
+under_menu = "hide"
+dim_percent = 40
+# The rupee counter has four places. true shows 0042; false shows 42. The layout is built for four digits and what the 3DS did with the
+# blank places is not traced, so the default keeps them.
+leading_zeros = true
+
+[hearts]
+enabled = true
+anchor = "top-left"
+x = 4
+y = 4
+scale = 1
+
+[rupees]
+enabled = true
+anchor = "top-left"
+x = 4
+y = 38
+scale = 1
+
+[gauge]
+enabled = true
+anchor = "top-left"
+x = 152
+y = 4
+scale = 1
+
+[x_item]
+enabled = true
+anchor = "top-right"
+x = 4
+y = 4
+scale = 1
+
+[y_item]
+enabled = true
+anchor = "top-right"
+x = 80
+y = 4
+scale = 1
+
+# The icon each equipped slot shows (the save's equipped-slot bytes are 0 to 23; docs/saves.md). Which slot is which item is not traced,
+# so these are stand-ins for the viewer: the game's own table replaces them when the game fills the HUD. The value is the icon's texture
+# name in the game's own files.
+[item.0]
+icon = "II_BowA32_00.bflim"
+[item.1]
+icon = "II_BombS32_00.bflim"
+[item.2]
+icon = "II_BoomerangA32_00.bflim"
+[item.3]
+icon = "II_HookshotA32_00.bflim"
+[item.4]
+icon = "II_HammerA32_00.bflim"
+[item.5]
+icon = "II_FireRod32_00.bflim"
+[item.6]
+icon = "II_IceRod32_00.bflim"
+[item.7]
+icon = "II_Kantera32_00.bflim"
+[item.8]
+icon = "II_RodSandA32_00.bflim"
+[item.9]
+icon = "II_TornadoA32_00.bflim"

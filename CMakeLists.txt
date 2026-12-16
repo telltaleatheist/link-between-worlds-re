@@ -49,7 +49,7 @@ set_target_properties(albw_system PROPERTIES CXX_STANDARD 17)   # save_progress.
 add_library(albw_layout STATIC src/platform/assets/layout.cpp src/platform/assets/layout_anim.cpp)
 target_include_directories(albw_layout PUBLIC src/platform/assets)
 add_library(albw_ui STATIC src/platform/ui/focus_nav.cpp src/platform/ui/page_targets.cpp src/platform/ui/page_states.cpp
-    src/platform/ui/menu.cpp src/platform/ui/layout_raster.cpp)
+    src/platform/ui/menu.cpp src/platform/ui/layout_raster.cpp src/platform/ui/hud.cpp src/platform/ui/hud_draw.cpp)
 target_include_directories(albw_ui PUBLIC src/platform/ui)
 target_link_libraries(albw_ui PUBLIC albw_layout albw_input)
 add_library(albw_settings STATIC src/platform/settings/settings.cpp)
