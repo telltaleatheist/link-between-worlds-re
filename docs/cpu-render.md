@@ -68,7 +68,7 @@ number of texture coordinate outputs). It reads (names from its DVLE symbol tabl
 | `MatAmbi`, `MatDiff` | c20, c21 | the material's ambient and diffuse colors (alpha in the top byte, red in the low byte); MatAmbi.w the material's color scale (1 when 0) | material; the slot layout is from the shader's use |
 | `HslGCol`, `HslSCol`, `HslSDir` | c22-c24 | 0 (hemisphere lighting off, b5 false) | stand-in |
 | `UnivReg` | c25-c84 | three rows a bone, the sub-mesh's palette entries: the skin matrix (world times inverse bind) of the bone the palette names, pre-multiplied by the model's own transform when it is set; the identity for an unused entry | pose (ALBW-62/63), palette (ALBW-61); the shader's use (`a0 = 3 * bone index`) |
-| `ProjMtx`, `ViewMtx` | c86-c92 | the caller's camera | **stand-in**: our own camera (`make_camera`); the game's includes the screen's quarter turn |
+| `ProjMtx`, `ViewMtx` | c86-c92 | the caller's camera | `make_game_camera` (the game's builders, below) or the old stand-in `make_camera` |
 | program constants | c93-c95, b0 | loaded from the entry | the program |
 | `LightCt` | i0 | 0 (no per-vertex lights; the program variant is `-nl`) | stand-in |
 | `IsSmoSk`, `IsRgdSk` | b1, b2 | from the sub-mesh's skinning mode | mesh |
@@ -101,8 +101,9 @@ chosen by eye.
 - Bilinear filtering's fixed-point weights, mip level selection, the LOD bias and the 2-texel border rules.
 - Whether v = 0 is the first or the last stored row for every format (settled for the model checked by the face's orientation only).
 - Blend and stencil rounding: Azahar's integer form, not checked on hardware.
-- The depth scale and offset the game programs: our camera maps near to z / w = -1 and far to 0, so the local check uses scale -1, offset 0 for
-  materials with a "greater" depth test and scale 1, offset 1 for "less"; the game's values not traced.
+- The depth scale and offset the game programs: with the game's projection (clip z 0 at near, -w at far) the depth is z / w times -1, offset 0, so near is
+  0 and far 1 and the materials' own "less" test works as it is. That is inferred from the matrix and the PICA's depth map; the registers 0x4D and 0x4E themselves
+  were not found in the code (**not checked**).
 
 ## The local check (never committed)
 
@@ -115,3 +116,26 @@ dungeon room model, at 800 x 480, through this renderer. Results (counts and fin
   looks like the game's own mask; not checked against the game). A very large background quad was left out of the framing.
 - Stand-ins in the picture: the camera and projection, the light and its configuration, the table-slot mapping above, the texture
   coordinate transform, and the depth range.
+
+## The game's camera (ALBW-77)
+
+| Piece | What the game does | Where |
+|---|---|---|
+| Projection object | vtable, dirty flag, base matrix at +8, finished matrix at +0x48, pivot byte +0x88, z flip +0x8c (starts -1) and a second term +0x90 (starts 0); a perspective one adds near +0x94, far +0x98, field of view +0x9c, tangent of half of it +0xa8, aspect +0xac and a lens shift +0xb0, +0xb4 | `src/game/engine/projection_math.h` |
+| Perspective matrix | `0x0057F6C0`: a frustum of height 2 * near * tan and width height * aspect, shifted by the lens shift | `projection_perspective_matrix` |
+| Frustum, ortho | `0x0057EFC0`, `0x0057EAFC` | `projection_frustum_matrix`, `projection_ortho_matrix` |
+| The screen's quarter turn | `0x0057D3E0` copies the base matrix, then by the pivot (the game's global at 0x00715164 is 1) swaps the first two rows with one negated (pivot 1: x' = y, y' = -x), scales the third row by the z flip (clip z becomes 0 at near and -w at far) and adds the second term | `projection_finish_matrix` |
+| View | the look-at at `0x003E1B2C` (ported by ALBW-70) | `mtx34_look_at` |
+| Uniform registers | ProjMtx c86 and ViewMtx c90, set up at 0x00132DF0 to 0x00132E30 and written by 0x00130C1C and 0x00131244 | the shader's uniform table |
+| In-play lens | near 0.2, far 40, field of view 0.436332 (25 degrees) from the static init at 0x005A3F14; the aspect comes from a screen rectangle, taken as 400 / 240 (**not verified**) | `GameCameraParams` |
+
+All four builders run as the original's machine code in Unicorn and as ours on random and edge objects, bit for bit, every instruction reached
+(`projection_math`). `make_game_camera` and the turn back to landscape (`rotate_pivot_to_landscape`; the picture is drawn 240 x 400 and turned) are
+checked by hand-worked values (`gcamera_*`).
+
+**Fate of each stand-in.** Replaced: the projection and its quarter turn, the depth range (inferred, above), the aspect and lens (the game's own numbers).
+**Still stand-ins, named:** the camera's eye, pitch and distance (the stage table `CameraParamStage` has twelve values per stage, for the castle stages
+82.5, 89, 90, 30, 30, 10.5 or 15.5, 25 or 30, 0.45, 20 and three flags; the picture uses 82.5 degrees of pitch and a distance from the framing, since what each
+field means was not traced from the camera code); the light set (the environment's per-stage light files and the writers 0x005626C0, 0x00567904, 0x00567734
+were read, but the colors and the table mapping were not carried into the picture; one directional light and configuration 3 remain); NormMtx, TexMtx, TexTran, the
+UV sets and the hemisphere terms (the binder 0x003FC8DC was not traced further); the viewport registers (0x41 to 0x44, 0x68).

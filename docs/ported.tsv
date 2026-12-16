@@ -132,3 +132,8 @@ address	status	ported_where	reaching_tests	story	note
 00420DE8	full	src/game/graphics/color_pack.cpp color_pack_rgb_alpha	color_pack	ALBW-71	scalar-pointer
 00110490	full	src/game/common/mem_copy.cpp mem_clear	mem_copy_clear	ALBW-71	scalar-pointer
 00110D44	full	src/game/common/mem_copy.cpp mem_copy	mem_copy_clear	ALBW-71	scalar-pointer
+0049AFD0	full	src/game/engine/projection_math.cpp mtx44_swap_first_rows	projection_math	ALBW-77	bit for bit against the original in Unicorn
+0057D3E0	full	src/game/engine/projection_math.cpp projection_finish_matrix	projection_math	ALBW-77	bit for bit against the original in Unicorn
+0057EAFC	full	src/game/engine/projection_math.cpp projection_ortho_matrix	projection_math	ALBW-77	bit for bit against the original in Unicorn
+0057EFC0	full	src/game/engine/projection_math.cpp projection_frustum_matrix	projection_math	ALBW-77	bit for bit against the original in Unicorn
+0057F6C0	full	src/game/engine/projection_math.cpp projection_perspective_matrix	projection_math	ALBW-77	bit for bit against the original in Unicorn
