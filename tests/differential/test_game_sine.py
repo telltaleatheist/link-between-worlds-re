@@ -76,6 +76,17 @@ def table(c):
     c.check(not bad, 'generated table differs from the game\'s in %d words, first at row %d word %d' % (len(bad), bad[0] // 4 if bad else 0, bad[0] % 4 if bad else 0))
 
 
+# The SHA-256 of the 4,096 bytes of the generated table (256 rows of four little-endian floats). It does not depend on the host's libm
+# if this holds on every target (docs/animations.md).
+TABLE_SHA256 = 'f2433a2419e313eb7d18fc5f2682c7be465840bf0f120094ab2b00c79dcca7a8'
+
+
+@test('game_sine_hash', sources=SRC + ['tests/differential/test_game_sine.py'])
+def table_hash(c):
+    r = subprocess.run([str(exe()), 'hash'], capture_output=True, text=True, timeout=60)
+    c.check(r.stdout.strip() == TABLE_SHA256, 'the generated table hashes to %s, not %s' % (r.stdout.strip(), TABLE_SHA256))
+
+
 @test('game_sine_matrix', sources=SRC + ['tests/differential/test_game_sine.py'])
 def matrix(c):
     o = arm_original.original()

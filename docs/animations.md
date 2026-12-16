@@ -93,7 +93,7 @@ turn. Each angle is made positive, reduced below 65536 by subtraction, split int
 `cos + frac * dcos`, with the sign of the angle put back on the sine. R = Rz * Ry * Rx. Multiplies and adds round separately (the VFP's chained
 multiply-add). The table is **computable**, bit for bit: sin and cos of i / 256 turn in double, rounded to float, the slopes the difference of the
 doubles rounded once, with exact 0 and 1 at the quarter turns. `src/crt/game_sine.h` generates it, so nothing is read from the game; the
-differential test compares all 1,024 words with the game's. The routine, the table and the quaternion routine are tested bit for bit against the
+differential test compares all 1,024 words with the game's. A committed hash (SHA-256 of the 4,096 table bytes, tested in `game_sine_hash`) keeps it independent of the host's libm: it printed the same on the Mac (Apple libm), WSL (glibc 2.39) and Windows (MSVC and clang-cl, UCRT). Every target builds with `-ffp-contract=off -fno-fast-math` (CMakeLists.txt). The routine, the table and the quaternion routine are tested bit for bit against the
 original in Unicorn (tests/differential/test_game_sine.py). Angles the reduction loop cannot finish are guarded (docs/fixes.md).
 
 A part the animation leaves absent keeps the bone's bind value, not 0 or 1: 0x00690ADC and 0x005680A0 do not write it, so it stays what the bone

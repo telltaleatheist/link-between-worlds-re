@@ -5,6 +5,13 @@ project(albw_native LANGUAGES C CXX)
 # (shared/native_sources.txt, made by tools/native_sources.py). docs/build-native.md says what compiles.
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# Game arithmetic rounds each multiply and add separately, as the 3DS's VFP does (docs/arm-arithmetic.md): no fused multiply-add, no fast math,
+# in every target.
+if(MSVC)
+  add_compile_options(/fp:precise)
+else()
+  add_compile_options(-ffp-contract=off -fno-fast-math)
+endif()
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -106,7 +113,6 @@ target_link_libraries(model_tests PRIVATE albw_assets)
 add_executable(anim_tests EXCLUDE_FROM_ALL tests/assets/anim_tests.cpp)
 target_include_directories(anim_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(anim_tests PRIVATE albw_assets)
-set_source_files_properties(src/platform/assets/bch_anim.cpp PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 add_executable(font_tests EXCLUDE_FROM_ALL tests/assets/font_tests.cpp)
 target_include_directories(font_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(font_tests PRIVATE albw_assets albw_fs)
