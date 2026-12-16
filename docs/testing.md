@@ -55,6 +55,10 @@ NaNs counted alike (the host may give a different NaN pattern); integers and mem
   `--local-ledger` is given (for a throwaway checkout), because a private ledger makes tests that already passed look unrun;
   `status` still works and warns.
   `ALBW_TEST_PYTHON` names the Python that has `unicorn`.
+- **Before a story is reported ready, `status` runs over the whole ledger, without `--tests`, on the commit to merge.**
+  A file several tests list (`shared/strings.csv`, a renderer source) can mark other stories' tests "not run", and
+  `status --tests` with the story's own tests does not show them; the tests it lists as not run are run then, and the
+  report says "0 not run" over all of them. Rerunning only your own tests after the last edit misses them the same way.
 
 Every new test is shown to fail: break the source it compares, see the failing checks, restore from a saved copy, touch
 it, and see the ledger find the restored code's earlier pass.
