@@ -18,12 +18,26 @@ MODULE = ['src/platform/audio/ctr_bank.h', 'src/platform/audio/ctr_bank.cpp', 's
 _exe = []
 
 
+def _sanitizers():
+    """ASan and UBSan, or UBSan alone on a host where ASan cannot start (the Raspberry Pi 5's kernel has a 39-bit address
+    space and clang's ASan runtime asks for memory above it): found by building and running an empty program with ASan."""
+    if sys.platform == 'win32':
+        return []
+    d = native.build_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    src, exe = d / 'asan_probe.cpp', d / 'asan_probe'
+    src.write_text('int main() { return 0; }\n')
+    built = subprocess.run([native.compiler(), '-fsanitize=address', str(src), '-o', str(exe)], capture_output=True)
+    works = built.returncode == 0 and subprocess.run([str(exe)], capture_output=True).returncode == 0
+    return ['-fsanitize=' + ('address,undefined' if works else 'undefined'), '-fno-sanitize-recover=undefined']
+
+
 def exe():
     if not _exe:
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('sequencer_tests.exe' if sys.platform == 'win32' else 'sequencer_tests')
-        sanitize = [] if sys.platform == 'win32' else ['-fsanitize=address,undefined', '-fno-sanitize-recover=undefined']
+        sanitize = _sanitizers()
         cmd = [native.compiler(), '-std=c++14', '-O1', '-Wall', '-ffp-contract=off', '-I' + str(ROOT), '-I' + str(ROOT / 'src/platform/audio')] + sanitize + \
               [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
