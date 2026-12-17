@@ -13916,7 +13916,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00413ECC	36	honest	src/work7/gpt27/func_00413ECC.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_sound_voice (one-pole value setter)	seq_sound_voice		free
 00413EF0	32	honest	src/work7/gpt19/func_00413EF0.cpp	unknown	no evidence	src/work7/gpt19/func_00413EF0.cpp (upstream source, built natively)	upstream_unknown_12		free
 00413F10	108	unmatched		unknown	no evidence	src/game/sound/wave_sizes.cpp wave_frame_bytes_for_samples	leaf_wave_sizes		
-00413F7C	68	honest	src/work7/ds5/func_00413F7C.cpp	unknown	no evidence	src/game/common/float_leaves.cpp set_clamped_value_44	hand_set_clamped_value_413f7c		free
+00413F7C	68	honest	src/work7/ds5/func_00413F7C.cpp	unknown	no evidence				free
 00413FC0	32	honest	src/work7/gpt19/func_00413FC0.cpp	unknown	no evidence	src/work7/gpt19/func_00413FC0.cpp (upstream source, built natively)	upstream_unknown_12		free
 00413FE0	88	honest	src/work7/ds5/func_00413FE0.cpp	unknown	no evidence				layout
 00414038	784	unmatched		unknown	no evidence	src/platform/audio/seq_math.cpp game_mix_matrix	seq_mix_matrix		
@@ -14152,7 +14152,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0041D5DC	56	unmatched		unknown	no evidence				
 0041D614	88	honest	src/work7/ds5/func_0041D614.cpp	unknown	no evidence				layout
 0041D66C	44	honest	src/work7/gpt27/func_0041D66C.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp Lfo::restart	leaf_ptr_audio_fields		free
-0041D698	188	honest	src/work8/lead/matched_1020/0041D698.c	unknown	no evidence	src/game/common/float_leaves.cpp advance_phase	hand_advance_phase_41d698		free
+0041D698	188	honest	src/work8/lead/matched_1020/0041D698.c	unknown	no evidence	src/platform/audio/seq_math.cpp Lfo::step	seq_lfo_step,hand_advance_phase_41d698		free
 0041D754	60	honest	src/work7/gpt19/func_0041D754.cpp	unknown	no evidence				free
 0041D790	12	honest	src/work7/gpt19/func_0041D790.cpp	unknown	no evidence				free
 0041D79C	88	hack	src/work8/sol2/variants/0041D79C_0.cpp	unknown	no evidence				casts
