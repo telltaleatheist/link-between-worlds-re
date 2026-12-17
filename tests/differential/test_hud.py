@@ -11,7 +11,7 @@ from check import test
 
 ROOT = native.ROOT
 MODULE = ['src/platform/ui/hud.h', 'src/platform/ui/hud.cpp', 'src/platform/input/toml_lite.h', 'src/platform/input/toml_lite.cpp',
-          'shared/hud.toml', 'tests/ui/hud_tests.cpp']
+          'shared/hud.toml', 'tests/ui/hud_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

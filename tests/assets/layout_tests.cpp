@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "../../src/platform/assets/layout.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_assets;
 typedef std::vector<uint8_t> B;
@@ -396,6 +397,7 @@ static void test_lr_hostile() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     static const T tests[] = {{"lr_tree", test_lr_tree}, {"lr_rects", test_lr_rects}, {"lr_rotation", test_lr_rotation},
                               {"lr_parts", test_lr_parts}, {"lr_hostile", test_lr_hostile}};

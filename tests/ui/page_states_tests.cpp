@@ -8,6 +8,7 @@
 #include <string>
 
 #include "../../src/platform/ui/page_states.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_assets;
 using namespace albw_ui;
@@ -235,6 +236,7 @@ static void test_ps_shipped() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     static const T tests[] = {
         {"ps_parse", test_ps_parse}, {"ps_errors", test_ps_errors}, {"ps_when", test_ps_when}, {"ps_group", test_ps_group},

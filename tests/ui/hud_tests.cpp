@@ -6,6 +6,7 @@
 #include <string>
 
 #include "../../src/platform/ui/hud.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_ui;
 
@@ -131,6 +132,7 @@ static void test_hud_shipped() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     static const T tests[] = {{"hud_toml", test_hud_toml}, {"hud_hearts", test_hud_hearts}, {"hud_rupees", test_hud_rupees},
                               {"hud_gauge", test_hud_gauge}, {"hud_rects", test_hud_rects}, {"hud_shipped", test_hud_shipped}};

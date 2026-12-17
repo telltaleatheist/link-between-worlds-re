@@ -14,7 +14,7 @@ from check import test
 ROOT = native.ROOT
 MODULE = ['src/platform/input/hid_pad.h', 'src/platform/input/input_config.h', 'src/platform/input/input_config.cpp',
           'src/platform/input/toml_lite.h', 'src/platform/input/toml_lite.cpp', 'src/platform/input/pad_input.h',
-          'src/platform/input/pad_input.cpp', 'src/platform/input/stick_repeat.h', 'src/platform/input/stick_repeat.cpp', 'tests/input/input_tests.cpp']
+          'src/platform/input/pad_input.cpp', 'src/platform/input/stick_repeat.h', 'src/platform/input/stick_repeat.cpp', 'tests/input/input_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

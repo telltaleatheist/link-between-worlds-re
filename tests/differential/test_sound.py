@@ -17,8 +17,13 @@ MODULE = ['src/platform/audio/ctr_wave.h', 'src/platform/audio/ctr_wave.cpp', 's
           'src/crt/game_sine.h',
           'src/platform/audio/mixer/adpcm.h', 'src/platform/audio/mixer/adpcm.cpp', 'src/platform/audio/mixer/effects.h',
           'src/platform/audio/mixer/effects.cpp', 'src/platform/audio/mixer/mixer.h', 'src/platform/audio/mixer/mixer.cpp',
-          'src/platform/audio/frame_queue.h', 'src/platform/audio/frame_queue.cpp', 'tests/audio/sound_tests.cpp']
+          'src/platform/audio/frame_queue.h', 'src/platform/audio/frame_queue.cpp', 'tests/audio/sound_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
+
+
+# A sanitizer finding ends the program with the quiet-fault code and its report on stderr, never abort(): on macOS abort_on_error is on by default,
+# and an abort writes a crash report and can show a dialog (docs/native-objects.md, "Stops and their exit codes").
+SANITIZER_OPTIONS = 'abort_on_error=0:exitcode=93'
 
 
 def _sanitizers():
@@ -53,7 +58,8 @@ def exe():
 
 
 def run(c, name):
-    env = dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy')   # nothing ever plays out loud
+    env = dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy',
+               ASAN_OPTIONS=SANITIZER_OPTIONS, UBSAN_OPTIONS=SANITIZER_OPTIONS)   # nothing plays out loud
     r = subprocess.run([str(exe()), name], capture_output=True, text=True, env=env, cwd=str(native.build_dir()), timeout=300)
     failed = [l for l in r.stdout.splitlines() if l.startswith('FAILED')]
     done = [l for l in r.stdout.splitlines() if l.startswith('sound_tests:')]

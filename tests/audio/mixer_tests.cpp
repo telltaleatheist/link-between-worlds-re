@@ -9,6 +9,7 @@
 #include "../../src/platform/audio/mixer/adpcm.h"
 #include "../../src/platform/audio/mixer/effects.h"
 #include "../../src/platform/audio/mixer/mixer.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_audio;
 using namespace albw_audio::mixer;
@@ -645,6 +646,7 @@ static void test_aux_bus_delivery() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     const T tests[] = {
         {"adpcm_decode", test_adpcm_decode},

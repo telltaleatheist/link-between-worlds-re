@@ -16,7 +16,7 @@ from check import test
 ROOT = native.ROOT
 MODULE = ['src/platform/system/play_coins.h', 'src/platform/system/play_coins.cpp', 'src/platform/fs/save_store.h',
           'src/platform/fs/save_store.cpp', 'src/platform/clock/game_clock.h', 'src/platform/clock/game_clock.cpp',
-          'src/platform/input/toml_lite.h', 'src/platform/input/toml_lite.cpp', 'tests/system/play_coins_tests.cpp']
+          'src/platform/input/toml_lite.h', 'src/platform/input/toml_lite.cpp', 'tests/system/play_coins_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

@@ -12,6 +12,7 @@
 
 #include "../../src/platform/fs/save_store.h"
 #include "../../src/platform/system/streetpass_box.h"
+#include "../native/quiet_faults.h"
 
 namespace fs = std::filesystem;
 using namespace albw_system;
@@ -281,6 +282,7 @@ static void run_check() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     if (argc == 2 && !strcmp(argv[1], "--check")) { run_check(); return 0; }
     const char* env = getenv("ALBW_WRITE_DIR");
     for (int i = 1; i + 1 < argc; i++) if (!strcmp(argv[i], "--write-dir")) env = argv[i + 1];

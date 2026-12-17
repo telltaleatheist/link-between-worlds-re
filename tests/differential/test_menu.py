@@ -11,7 +11,7 @@ from check import test
 
 ROOT = native.ROOT
 MODULE = ['src/platform/ui/menu.h', 'src/platform/ui/menu.cpp', 'src/platform/input/toml_lite.h', 'src/platform/input/toml_lite.cpp',
-          'shared/menu.toml', 'shared/strings.csv', 'tests/ui/menu_tests.cpp']
+          'shared/menu.toml', 'shared/strings.csv', 'tests/ui/menu_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

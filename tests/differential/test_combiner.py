@@ -8,7 +8,7 @@ import native
 from check import test
 
 ROOT = native.ROOT
-MODULE = ['src/platform/gfx/combiner/combiner.h', 'src/platform/gfx/combiner/combiner.cpp', 'tests/gfx/combiner_tests.cpp']
+MODULE = ['src/platform/gfx/combiner/combiner.h', 'src/platform/gfx/combiner/combiner.cpp', 'tests/gfx/combiner_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

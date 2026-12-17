@@ -12,7 +12,7 @@ from check import test
 ROOT = native.ROOT
 MODULE = ['src/platform/ui/page_states.h', 'src/platform/ui/page_states.cpp', 'src/platform/input/toml_lite.h', 'src/platform/input/toml_lite.cpp',
           'src/platform/assets/layout.h', 'src/platform/assets/layout.cpp', 'src/platform/assets/layout_anim.h', 'src/platform/assets/layout_anim.cpp',
-          'shared/page_states.toml', 'tests/ui/page_states_tests.cpp']
+          'shared/page_states.toml', 'tests/ui/page_states_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

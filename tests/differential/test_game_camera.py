@@ -9,7 +9,7 @@ from check import test
 ROOT = native.ROOT
 MODULE = ['src/platform/gfx/cpu_render/game_camera.h', 'src/platform/gfx/cpu_render/game_camera.cpp', 'src/game/engine/projection_math.h',
           'src/game/engine/projection_math.cpp', 'src/game/engine/camera_math.h', 'src/game/engine/camera_math.cpp', 'src/crt/arm_mul_fz.h', 'src/game/engine/mtx_math.h',
-          'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.h', 'src/game/engine/viewport_math.cpp', 'src/crt/arm_arith.h', 'tests/gfx/game_camera_tests.cpp']
+          'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.h', 'src/game/engine/viewport_math.cpp', 'src/crt/arm_arith.h', 'tests/gfx/game_camera_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

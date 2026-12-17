@@ -9,6 +9,7 @@
 #include <SDL3/SDL.h>
 
 #include "../../src/platform/text/string_table.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_text;
 
@@ -155,6 +156,7 @@ static void test_non_ascii_folder() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     const T tests[] = {
         {"csv_quoting", test_csv_quoting},

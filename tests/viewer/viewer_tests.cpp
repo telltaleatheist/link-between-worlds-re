@@ -21,6 +21,7 @@
 #include "../../src/platform/input/hid_pad.h"
 #include "../../src/platform/input/toml_lite.h"
 #include "../../src/platform/settings/settings.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_viewer;
 using albw_input::PadState;
@@ -1107,6 +1108,7 @@ static void test_room_music_viewer() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}, {"vw_map_model", test_map_model}, {"vw_map_loader", test_map_loader}, {"vw_map_viewer", test_map_viewer}, {"vw_dump_only", test_dump_only}, {"vw_room_music_tables", test_room_music_tables}, {"vw_room_music_choose", test_room_music_choose}, {"vw_room_music_rows", test_room_music_rows}, {"vw_room_music_viewer", test_room_music_viewer}};
     if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO)) { printf("SDL_Init failed\n"); return 1; }

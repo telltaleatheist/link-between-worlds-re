@@ -17,7 +17,7 @@ MODULE = ['src/platform/system/float_mode.h', 'src/crt/arm_float.h', 'src/platfo
           'src/platform/audio/audio_config.cpp', 'src/platform/audio/frame_queue.h', 'src/platform/audio/frame_queue.cpp',
           'src/platform/audio/audio_output.h', 'src/platform/audio/audio_output.cpp', 'src/platform/clock/game_clock.h',
           'src/platform/clock/game_clock.cpp', 'src/platform/input/toml_lite.h', 'src/platform/input/toml_lite.cpp',
-          'tests/system/float_mode_tests.cpp', 'tests/differential/test_float_mode.py']
+          'tests/system/float_mode_tests.cpp', 'tests/native/quiet_faults.h', 'tests/differential/test_float_mode.py']
 _exe = []
 
 

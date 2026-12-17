@@ -12,7 +12,7 @@ from check import test
 ROOT = native.ROOT
 MODULE = ['src/platform/audio/mixer/adpcm.h', 'src/platform/audio/mixer/adpcm.cpp', 'src/platform/audio/mixer/effects.h', 'src/platform/audio/mixer/effects.cpp', 'src/platform/audio/mixer/mixer.h',
           'src/platform/audio/mixer/mixer.cpp', 'src/platform/audio/frame_queue.h', 'src/platform/audio/frame_queue.cpp',
-          'src/platform/audio/audio_output.h', 'src/platform/audio/audio_output.cpp', 'tests/audio/mixer_tests.cpp',
+          'src/platform/audio/audio_output.h', 'src/platform/audio/audio_output.cpp', 'tests/audio/mixer_tests.cpp', 'tests/native/quiet_faults.h',
           'src/platform/system/float_mode.h', 'src/crt/arm_float.h']
 _exe = []
 

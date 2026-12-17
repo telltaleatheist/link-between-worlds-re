@@ -11,6 +11,7 @@
 
 #include "../../src/platform/audio/audio_output.h"
 #include "../../src/platform/system/float_mode.h"
+#include "../native/quiet_faults.h"
 
 static int g_checks = 0, g_failed = 0;
 #define CHECK(cond, what)                                                          \
@@ -88,6 +89,7 @@ static void test_audio_device_thread() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     const T tests[] = {
         {"game_thread", test_game_thread},

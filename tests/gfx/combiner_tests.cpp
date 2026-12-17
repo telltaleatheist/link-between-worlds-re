@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "../../src/platform/gfx/combiner/combiner.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_gfx;
 
@@ -318,6 +319,7 @@ static void test_cb_registers() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct { const char* name; void (*fn)(); } all[] = {
         {"cb_replace_modulate", test_cb_replace_modulate}, {"cb_add_signed_subtract", test_cb_add_signed_subtract},
         {"cb_interpolate_madd_addmul", test_cb_interpolate_madd_addmul}, {"cb_dot3", test_cb_dot3}, {"cb_operands", test_cb_operands},

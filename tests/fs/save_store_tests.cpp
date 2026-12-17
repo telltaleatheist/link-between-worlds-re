@@ -24,6 +24,7 @@
 #endif
 
 #include "../../src/platform/fs/save_store.h"
+#include "../native/quiet_faults.h"
 
 namespace fs = std::filesystem;
 using namespace albw_fs;
@@ -485,6 +486,7 @@ static void test_store_kill() {
 #endif
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     const char* env = getenv("ALBW_WRITE_DIR");
     for (int i = 1; i + 1 < argc; i++) if (!strcmp(argv[i], "--write-dir")) env = argv[i + 1];
     if (!env || !*env) { printf("ALBW_WRITE_DIR is not set: these tests only run in a scratch folder\n"); return 2; }

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "../../src/platform/ui/page_targets.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_assets;
 using namespace albw_ui;
@@ -367,6 +368,7 @@ static void test_ar_hostile() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); } tests[] = {
         {"ar_curves", test_ar_curves}, {"ar_frame", test_ar_frame}, {"ar_parse", test_ar_parse},
         {"ar_apply", test_ar_apply},   {"ar_open", test_ar_open},   {"ar_hostile", test_ar_hostile},

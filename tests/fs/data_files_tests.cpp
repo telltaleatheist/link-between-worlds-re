@@ -6,6 +6,7 @@
 #include <string>
 
 #include "../../src/platform/fs/data_files.h"
+#include "../native/quiet_faults.h"
 
 static int g_checks = 0, g_failed = 0;
 #define CHECK(cond, what)                                                     \
@@ -57,6 +58,7 @@ static void test_find() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     const T tests[] = {{"dft_order", test_order}, {"dft_find", test_find}};
     int ran = 0;

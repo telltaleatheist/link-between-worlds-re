@@ -36,6 +36,7 @@ static int g_checks = 0, g_failed = 0;
     } while (0)
 
 #include "image_builder.h"
+#include "../native/quiet_faults.h"
 
 // ------------------------------------------------------------------------------------------------------ the scratch tree
 
@@ -523,6 +524,7 @@ static void test_read_only() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     SDL_Init(0);
     struct T { const char* name; void (*fn)(); };
     static const T tests[] = {

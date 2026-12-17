@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "../../src/platform/gfx/cpu_render/game_camera.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_gfx::cpu;
 static int g_checks = 0, g_failed = 0;
@@ -94,6 +95,7 @@ static void t_viewport() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     const char* which = argc > 1 ? argv[1] : "";
     if (!strcmp(which, "camera")) t_camera();
     else if (!strcmp(which, "rotate")) t_rotate();

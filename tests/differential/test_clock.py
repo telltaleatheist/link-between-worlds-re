@@ -13,7 +13,7 @@ from check import test
 
 ROOT = native.ROOT
 MODULE = ['src/platform/clock/game_clock.h', 'src/platform/clock/game_clock.cpp', 'src/platform/input/toml_lite.h',
-          'src/platform/input/toml_lite.cpp', 'tests/clock/clock_tests.cpp']
+          'src/platform/input/toml_lite.cpp', 'tests/clock/clock_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

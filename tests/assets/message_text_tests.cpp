@@ -4,6 +4,7 @@
 #include <string>
 
 #include "../../src/platform/assets/message_text.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_assets;
 
@@ -66,6 +67,7 @@ static void test_mt_colors() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     const T tests[] = {{"mt_plain", test_mt_plain}, {"mt_tags", test_mt_tags}, {"mt_colors", test_mt_colors}};
     int ran = 0;

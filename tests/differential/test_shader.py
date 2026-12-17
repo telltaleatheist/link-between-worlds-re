@@ -9,7 +9,7 @@ from check import test
 
 ROOT = native.ROOT
 MODULE = ['src/platform/gfx/shader/shader.h', 'src/platform/gfx/shader/shader_float24.cpp', 'src/platform/gfx/shader/shader_binary.cpp', 'src/platform/gfx/shader/shader_run.cpp',
-          'src/platform/gfx/shader/shader_disasm.cpp', 'tests/gfx/shader_tests.cpp']
+          'src/platform/gfx/shader/shader_disasm.cpp', 'tests/gfx/shader_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

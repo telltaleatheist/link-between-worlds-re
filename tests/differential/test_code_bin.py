@@ -14,7 +14,7 @@ KIT_SOURCES = ['extern/re-setup-kit/include/rekit/ds_dump.h', 'extern/re-setup-k
                'extern/re-setup-kit/src/hash.cpp']
 KIT_FLAGS = ['-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'include'), '-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'third_party')]
 MODULE = ['src/platform/fs/romfs.h', 'src/platform/fs/romfs.cpp', *KIT_SOURCES, 'src/platform/fs/code_bin.h', 'src/platform/fs/code_bin.cpp', 'src/platform/fs/sha1.h',
-          'src/platform/fs/sha1.cpp', 'tests/fs/code_bin_tests.cpp']
+          'src/platform/fs/sha1.cpp', 'tests/fs/code_bin_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

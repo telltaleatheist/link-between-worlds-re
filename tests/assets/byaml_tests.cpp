@@ -8,6 +8,7 @@
 
 #include "../../src/platform/assets/byaml.h"
 #include "../../src/platform/assets/stage.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_assets;
 
@@ -369,6 +370,7 @@ static void test_st_course() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); } tests[] = {
         {"by_all_types", test_by_all_types}, {"by_v1", test_by_v1}, {"by_roots", test_by_roots}, {"by_hostile", test_by_hostile},
         {"by_limits", test_by_limits}, {"st_reads", test_st_reads}, {"st_refuses", test_st_refuses}, {"st_course", test_st_course}};

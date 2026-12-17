@@ -20,7 +20,7 @@ from check import test
 
 ROOT = native.ROOT
 MODULE = ['src/platform/system/streetpass_box.h', 'src/platform/system/streetpass_box.cpp', 'src/platform/fs/save_store.h',
-          'src/platform/fs/save_store.cpp', 'tests/system/streetpass_box_tests.cpp']
+          'src/platform/fs/save_store.cpp', 'tests/system/streetpass_box_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 ADDR = 0x00560A68
 

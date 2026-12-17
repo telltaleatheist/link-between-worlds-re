@@ -11,6 +11,7 @@
 
 #include "../../src/platform/fs/romfs.h"
 #include "../../src/platform/gfx/texture/texture.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_gfx;
 typedef std::vector<uint8_t> Bytes;
@@ -355,6 +356,7 @@ static int local_dump() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     if (argc > 1 && !strcmp(argv[1], "local_dump")) return local_dump();
     struct T { const char* name; void (*fn)(); };
     static const T tests[] = {

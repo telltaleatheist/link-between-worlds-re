@@ -12,6 +12,7 @@
 #include "../../src/platform/audio/ctr_bank.h"
 #include "../../src/platform/audio/ctr_seq.h"
 #include "../../src/platform/audio/sequencer.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_audio;
 
@@ -1149,6 +1150,7 @@ static void test_wave_tables() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     const T tests[] = {
         {"bank_regions", test_bank_regions},

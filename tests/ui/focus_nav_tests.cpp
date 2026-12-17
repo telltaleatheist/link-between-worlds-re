@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "../../src/platform/ui/focus_nav.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_ui;
 
@@ -153,6 +154,7 @@ static void test_fn_wrap() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     static const T tests[] = {{"fn_grid", test_fn_grid}, {"fn_row", test_fn_row}, {"fn_gap_hidden", test_fn_gap_hidden},
                               {"fn_cone_score", test_fn_cone_score}, {"fn_wrap", test_fn_wrap}};

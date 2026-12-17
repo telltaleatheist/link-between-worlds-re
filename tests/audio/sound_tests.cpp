@@ -12,6 +12,7 @@
 #include "../../src/platform/audio/csar.h"
 #include "../../src/platform/audio/ctr_wave.h"
 #include "../../src/platform/audio/sound_player.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_audio;
 
@@ -1325,6 +1326,7 @@ static void test_hostile() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     const T tests[] = {
         {"cwav_pcm", test_cwav_pcm},

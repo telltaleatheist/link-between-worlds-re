@@ -13,7 +13,7 @@ ROOT = native.ROOT
 sys.path.insert(0, str(ROOT / 'tools'))
 import check_binary_paths  # noqa: E402
 
-FINDER = ['src/platform/fs/data_files.h', 'src/platform/fs/data_files.cpp', 'tests/fs/data_files_tests.cpp']
+FINDER = ['src/platform/fs/data_files.h', 'src/platform/fs/data_files.cpp', 'tests/fs/data_files_tests.cpp', 'tests/native/quiet_faults.h']
 SCAN = ['tools/check_binary_paths.py', 'src/apps/viewer/main.cpp'] + test_viewer.MODULE
 
 

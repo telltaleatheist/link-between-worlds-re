@@ -14,6 +14,7 @@
 #include "../../src/platform/clock/game_clock.h"
 #include "../../src/platform/input/input_config.h"
 #include "../../src/platform/settings/settings.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_settings;
 
@@ -160,6 +161,7 @@ static void test_non_ascii_folder() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     const T tests[] = {
         {"default_file_has_every_module", test_default_file_has_every_module},

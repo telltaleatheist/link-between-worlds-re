@@ -21,7 +21,7 @@ MODULE = ['src/platform/gfx/cpu_render/raster.h', 'src/platform/gfx/cpu_render/r
           'src/platform/gfx/lighting/lighting.h', 'src/platform/gfx/lighting/lighting.cpp', 'src/platform/gfx/shader/shader.h',
           'src/platform/gfx/shader/shader_binary.cpp', 'src/platform/gfx/shader/shader_float24.cpp', 'src/platform/gfx/shader/shader_run.cpp',
           'src/platform/gfx/shader/shader_disasm.cpp', 'src/platform/gfx/texture/texture.h', 'src/platform/gfx/texture/texture.cpp', 'src/platform/fs/romfs.h', 'src/platform/fs/romfs.cpp', *KIT_SOURCES,
-          'src/platform/fs/yaz0.h', 'src/platform/fs/yaz0.cpp', 'src/platform/fs/sarc.h', 'src/platform/fs/sarc.cpp', 'src/game/engine/texcoord_math.h', 'src/game/engine/texcoord_math.cpp', 'src/crt/game_sine.h', 'tests/gfx/cpu_render_tests.cpp']
+          'src/platform/fs/yaz0.h', 'src/platform/fs/yaz0.cpp', 'src/platform/fs/sarc.h', 'src/platform/fs/sarc.cpp', 'src/game/engine/texcoord_math.h', 'src/game/engine/texcoord_math.cpp', 'src/crt/game_sine.h', 'tests/gfx/cpu_render_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

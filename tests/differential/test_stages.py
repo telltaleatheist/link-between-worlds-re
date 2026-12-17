@@ -9,7 +9,7 @@ from check import test
 
 ROOT = native.ROOT
 MODULE = ['src/platform/assets/byaml.h', 'src/platform/assets/byaml.cpp', 'src/platform/assets/stage.h', 'src/platform/assets/stage.cpp',
-          'tests/assets/byaml_tests.cpp']
+          'tests/assets/byaml_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

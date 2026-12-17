@@ -12,6 +12,7 @@
 #include "../../src/platform/fs/code_bin.h"
 #include "../../src/platform/fs/sha1.h"
 #include "rekit/hash.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_fs;
 typedef std::vector<uint8_t> Bytes;
@@ -168,6 +169,7 @@ static void test_refusals() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     const T tests[] = {{"sha1", test_sha1}, {"ok", test_ok}, {"compressed", test_compressed}, {"refusals", test_refusals}};
     int ran = 0;

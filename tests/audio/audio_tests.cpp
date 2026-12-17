@@ -13,6 +13,7 @@
 
 #include "../../src/platform/audio/audio_output.h"
 #include "../../src/platform/clock/game_clock.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_audio;
 
@@ -269,6 +270,7 @@ static void test_dummy_device_plays_and_submit_never_blocks() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     const T tests[] = {
         {"cadence_exact", test_cadence_exact},

@@ -6,6 +6,7 @@
 #include <string>
 
 #include "../../src/platform/ui/menu.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_ui;
 
@@ -147,6 +148,7 @@ static void test_menu_shipped() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     static const T tests[] = {{"menu_order", test_menu_order}, {"menu_turn", test_menu_turn}, {"menu_open", test_menu_open},
                               {"menu_slide", test_menu_slide}, {"menu_scale", test_menu_scale}, {"menu_skip", test_menu_skip}, {"menu_shipped", test_menu_shipped}};

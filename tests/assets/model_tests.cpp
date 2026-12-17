@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "../../src/platform/assets/bch_model.h"
+#include "../native/quiet_faults.h"
 
 static int g_checks = 0, g_failed = 0;
 #define CHECK(cond, what)                                                          \
@@ -533,6 +534,7 @@ static void test_hostile() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     static const T tests[] = {
         {"full_model", test_full_model},

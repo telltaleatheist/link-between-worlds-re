@@ -9,7 +9,7 @@ from check import test
 
 ROOT = native.ROOT
 MODULE = ['src/platform/assets/region.h', 'src/platform/assets/region.cpp', 'src/platform/assets/message.h',
-          'src/platform/assets/message.cpp', 'tests/assets/region_tests.cpp']
+          'src/platform/assets/message.cpp', 'tests/assets/region_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

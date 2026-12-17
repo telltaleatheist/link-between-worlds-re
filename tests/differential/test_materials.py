@@ -14,7 +14,7 @@ ROOT = native.ROOT
 MODULE = ['src/platform/assets/texture_info.h', 'src/platform/assets/texture_info.cpp', 'src/platform/assets/bch.h', 'src/platform/assets/bch.cpp',
           'src/platform/assets/bch_view.h', 'src/platform/assets/bch_view.cpp', 'src/platform/assets/bch_material.h',
           'src/platform/assets/bch_material.cpp', 'src/platform/gfx/combiner/combiner.h', 'src/platform/gfx/combiner/combiner.cpp',
-          'src/platform/gfx/texture/texture.h', 'src/platform/gfx/texture/texture.cpp', 'tests/assets/material_tests.cpp']
+          'src/platform/gfx/texture/texture.h', 'src/platform/gfx/texture/texture.cpp', 'tests/assets/material_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

@@ -16,6 +16,7 @@
 #include "../../src/platform/fs/sarc.h"
 #include "../../src/platform/fs/yaz0.h"
 #include "../../src/platform/gfx/cpu_render/cpu_render.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_gfx;
 using namespace albw_gfx::cpu;
@@ -669,6 +670,7 @@ static const Entry kTests[] = {
 };
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     bool any = false;
     for (const Entry& e : kTests) {
         if (argc > 1 && strcmp(argv[1], e.name) != 0) continue;

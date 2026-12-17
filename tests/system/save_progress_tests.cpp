@@ -10,6 +10,7 @@
 
 #include "../../src/platform/system/save_progress.h"
 #include "../../src/platform/system/shadow_links.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_system;
 
@@ -137,6 +138,7 @@ static void test_source() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     if (argc == 2 && !strcmp(argv[1], "--crc")) {      // reads bytes on stdin, prints the game's CRC-32 of them (for the test against the original)
 #ifdef _WIN32
         _setmode(_fileno(stdin), _O_BINARY);   // the bytes are data: no text-mode translation

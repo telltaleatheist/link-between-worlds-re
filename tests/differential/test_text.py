@@ -11,7 +11,7 @@ import native
 from check import test
 
 ROOT = native.ROOT
-MODULE = ['src/platform/text/string_table.h', 'src/platform/text/string_table.cpp', 'shared/strings.csv', 'tests/text/text_tests.cpp']
+MODULE = ['src/platform/text/string_table.h', 'src/platform/text/string_table.cpp', 'shared/strings.csv', 'tests/text/text_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

@@ -16,7 +16,7 @@ KIT_SOURCES = ['extern/re-setup-kit/include/rekit/ds_dump.h', 'extern/re-setup-k
                'extern/re-setup-kit/src/hash.cpp']
 KIT_FLAGS = ['-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'include'), '-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'third_party')]
 MODULE = ['src/platform/gfx/texture/texture.h', 'src/platform/gfx/texture/texture.cpp', 'src/platform/fs/romfs.h',
-          'src/platform/fs/romfs.cpp', *KIT_SOURCES, 'tests/gfx/texture_tests.cpp']
+          'src/platform/fs/romfs.cpp', *KIT_SOURCES, 'tests/gfx/texture_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

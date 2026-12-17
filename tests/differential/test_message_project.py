@@ -8,7 +8,7 @@ import native
 from check import test
 
 ROOT = native.ROOT
-MODULE = ['src/platform/assets/message_project.h', 'src/platform/assets/message_project.cpp', 'tests/assets/message_project_tests.cpp']
+MODULE = ['src/platform/assets/message_project.h', 'src/platform/assets/message_project.cpp', 'tests/assets/message_project_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

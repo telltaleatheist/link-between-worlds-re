@@ -16,7 +16,7 @@ _DIRS = ['src/apps/viewer', 'src/platform/assets', 'src/platform/audio', 'src/pl
          'src/platform/text', 'src/platform/ui', 'src/game/streetpass', 'tests/viewer']
 _SKIP = {'src/apps/viewer/main.cpp'}          # the program's own main
 _ENGINE = ['src/game/engine/texcoord_math', 'src/game/engine/projection_math', 'src/game/engine/camera_math', 'src/game/engine/mtx_math', 'src/game/engine/viewport_math']
-_EXTRA = ['tests/fs/image_builder.h', 'tests/audio/sound_tests.cpp', 'tests/assets/message_tests.cpp', 'tests/assets/byaml_tests.cpp', 'tests/assets/model_tests.cpp',
+_EXTRA = ['tests/fs/image_builder.h', 'tests/native/quiet_faults.h', 'tests/audio/sound_tests.cpp', 'tests/assets/message_tests.cpp', 'tests/assets/byaml_tests.cpp', 'tests/assets/model_tests.cpp',
           'src/crt/game_sine.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h', 'src/crt/arm_mul_fz.h'] + [e + ext for e in _ENGINE for ext in ('.h', '.cpp')]
 
 

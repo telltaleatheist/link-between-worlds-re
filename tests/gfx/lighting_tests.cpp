@@ -7,6 +7,7 @@
 #include <initializer_list>
 
 #include "../../src/platform/gfx/lighting/lighting.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_gfx;
 
@@ -553,6 +554,7 @@ static void test_lt_registers() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct { const char* name; void (*fn)(); } all[] = {
         {"lt_diffuse_kinds", test_lt_diffuse_kinds}, {"lt_two_sided", test_lt_two_sided}, {"lt_table_inputs", test_lt_table_inputs},
         {"lt_lut_indexing", test_lt_lut_indexing}, {"lt_signed_in_loop", test_lt_signed_in_loop}, {"lt_spot_distance", test_lt_spot_distance},

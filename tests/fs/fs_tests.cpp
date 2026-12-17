@@ -31,6 +31,7 @@ static int g_checks = 0, g_failed = 0;
     } while (0)
 
 #include "image_builder.h"
+#include "../native/quiet_faults.h"
 
 
 // ---------------------------------------------------------------------------------------------- tests
@@ -262,6 +263,7 @@ static int local_dump() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     if (argc > 1 && !strcmp(argv[1], "local_dump")) return local_dump();
     struct T { const char* name; void (*fn)(); };
     const T tests[] = {

@@ -8,7 +8,7 @@ import native
 from check import test
 
 ROOT = native.ROOT
-MODULE = ['src/platform/gfx/cpu_render/raster.h', 'src/platform/gfx/cpu_render/raster.cpp', 'tests/gfx/cpu_raster_tests.cpp']
+MODULE = ['src/platform/gfx/cpu_render/raster.h', 'src/platform/gfx/cpu_render/raster.cpp', 'tests/gfx/cpu_raster_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

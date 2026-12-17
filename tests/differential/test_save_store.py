@@ -14,7 +14,7 @@ import native
 from check import test
 
 ROOT = native.ROOT
-MODULE = ['src/platform/fs/save_store.h', 'src/platform/fs/save_store.cpp', 'tests/fs/save_store_tests.cpp']
+MODULE = ['src/platform/fs/save_store.h', 'src/platform/fs/save_store.cpp', 'tests/fs/save_store_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

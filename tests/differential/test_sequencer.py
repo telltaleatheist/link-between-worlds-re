@@ -14,8 +14,13 @@ from check import test
 ROOT = native.ROOT
 MODULE = ['src/platform/audio/ctr_bank.h', 'src/platform/audio/ctr_bank.cpp', 'src/platform/audio/ctr_seq.h', 'src/platform/audio/ctr_seq.cpp',
           'src/platform/audio/sequencer.h', 'src/platform/audio/sequencer.cpp', 'src/platform/audio/seq_math.h', 'src/platform/audio/seq_math.cpp', 'src/crt/arm_float.h', 'src/crt/arm_arith.h',
-          'src/crt/game_sine.h', 'tests/audio/sequencer_tests.cpp']
+          'src/crt/game_sine.h', 'tests/audio/sequencer_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
+
+
+# A sanitizer finding ends the program with the quiet-fault code and its report on stderr, never abort(): on macOS abort_on_error is on by default,
+# and an abort writes a crash report and can show a dialog (docs/native-objects.md, "Stops and their exit codes").
+SANITIZER_OPTIONS = 'abort_on_error=0:exitcode=93'
 
 
 def _sanitizers():
@@ -48,7 +53,8 @@ def exe():
 
 
 def run(c, name):
-    env = dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy')
+    env = dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy',
+               ASAN_OPTIONS=SANITIZER_OPTIONS, UBSAN_OPTIONS=SANITIZER_OPTIONS)
     r = subprocess.run([str(exe()), name], capture_output=True, text=True, env=env, cwd=str(native.build_dir()), timeout=300)
     failed = [l for l in r.stdout.splitlines() if l.startswith('FAILED')]
     done = [l for l in r.stdout.splitlines() if l.startswith('sequencer_tests:')]

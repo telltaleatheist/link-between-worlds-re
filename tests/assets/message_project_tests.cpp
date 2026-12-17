@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "../../src/platform/assets/message_project.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_assets;
 typedef std::vector<uint8_t> Bytes;
@@ -87,6 +88,7 @@ static void test_mp_refusals() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     const T tests[] = {{"mp_read", test_mp_read}, {"mp_refusals", test_mp_refusals}};
     int ran = 0;

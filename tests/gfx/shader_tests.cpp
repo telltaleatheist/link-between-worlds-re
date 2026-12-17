@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "../../src/platform/gfx/shader/shader.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_gfx::shader;
 
@@ -718,6 +719,7 @@ static void test_sh_disasm() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct { const char* name; void (*fn)(); } all[] = {
         {"sh_float24", test_sh_float24}, {"sh_arith", test_sh_arith}, {"sh_swizzle_mask", test_sh_swizzle_mask}, {"sh_special", test_sh_special},
         {"sh_compare", test_sh_compare}, {"sh_address", test_sh_address}, {"sh_if", test_sh_if}, {"sh_call", test_sh_call}, {"sh_loop", test_sh_loop},

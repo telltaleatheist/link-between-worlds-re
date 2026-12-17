@@ -500,6 +500,12 @@ before the fault are kept.
 `upstream_cli` keeps its own handler around each call, so a call that faults on memory answers `fault`, and the next
 call runs. Outside a call, it falls back to the code-93 handler.
 
+The platform test programs (every `tests/*/*_tests.cpp` with a `main`, 44 of them) install the same handler: a real bug in the
+code they test must fail its test, not write a crash report. The runners that build with sanitizers (`test_sound.py`,
+`test_sequencer.py`) set `ASAN_OPTIONS` and `UBSAN_OPTIONS` to `abort_on_error=0:exitcode=93`: on macOS the default is
+`abort_on_error=1`, so a finding ends in `abort()`, a crash report and maybe a dialog; with these options the finding's
+report still goes to stderr and the program exits with 93.
+
 The game program itself installs no handler: a real bug in it still crashes, as it should.
 
 ## Read-only data

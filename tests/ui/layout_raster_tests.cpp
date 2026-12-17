@@ -19,6 +19,7 @@
 #include "../../src/platform/assets/layout_anim.h"
 #include "../../src/platform/gfx/texture/texture.h"
 #include "../../src/platform/ui/layout_raster.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_assets;
 using namespace albw_ui;
@@ -1583,6 +1584,7 @@ static void test_lrs_bflim() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
     static const T tests[] = {
         {"lrs_solid", test_lrs_solid}, {"lrs_blend_default", test_lrs_blend_default}, {"lrs_gradient", test_lrs_gradient},

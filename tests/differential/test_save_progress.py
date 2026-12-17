@@ -17,7 +17,7 @@ ROOT = native.ROOT
 MODULE = ['src/platform/system/save_progress.h', 'src/platform/system/save_progress.cpp', 'src/platform/system/shadow_links.h', 'src/platform/system/shadow_links.cpp', 'src/platform/system/streetpass_box.h',
           'src/platform/system/streetpass_box.cpp', 'src/game/streetpass/bounty_rule.h', 'src/game/streetpass/bounty_rule.cpp',
           'src/platform/fs/save_store.h', 'src/platform/fs/save_store.cpp', 'src/platform/input/toml_lite.h', 'src/platform/input/toml_lite.cpp',
-          'src/platform/text/string_table.h', 'src/platform/text/string_table.cpp', 'shared/strings.csv', 'tests/system/save_progress_tests.cpp']
+          'src/platform/text/string_table.h', 'src/platform/text/string_table.cpp', 'shared/strings.csv', 'tests/system/save_progress_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

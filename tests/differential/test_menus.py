@@ -12,11 +12,11 @@ from check import test
 
 ROOT = native.ROOT
 PROGRAMS = {
-    'layout_tests': ['src/platform/assets/layout.h', 'src/platform/assets/layout.cpp', 'tests/assets/layout_tests.cpp'],
-    'focus_nav_tests': ['src/platform/ui/focus_nav.h', 'src/platform/ui/focus_nav.cpp', 'tests/ui/focus_nav_tests.cpp'],
+    'layout_tests': ['src/platform/assets/layout.h', 'src/platform/assets/layout.cpp', 'tests/assets/layout_tests.cpp', 'tests/native/quiet_faults.h'],
+    'focus_nav_tests': ['src/platform/ui/focus_nav.h', 'src/platform/ui/focus_nav.cpp', 'tests/ui/focus_nav_tests.cpp', 'tests/native/quiet_faults.h'],
     'layout_anim_tests': ['src/platform/assets/layout.h', 'src/platform/assets/layout.cpp', 'src/platform/assets/layout_anim.h',
                           'src/platform/assets/layout_anim.cpp', 'src/platform/ui/focus_nav.h', 'src/platform/ui/focus_nav.cpp',
-                          'src/platform/ui/page_targets.h', 'src/platform/ui/page_targets.cpp', 'tests/assets/layout_anim_tests.cpp'],
+                          'src/platform/ui/page_targets.h', 'src/platform/ui/page_targets.cpp', 'tests/assets/layout_anim_tests.cpp', 'tests/native/quiet_faults.h'],
 }
 _exe = {}
 

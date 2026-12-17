@@ -7,6 +7,7 @@
 
 #include "../../src/platform/assets/message.h"
 #include "../../src/platform/assets/region.h"
+#include "../native/quiet_faults.h"
 
 using namespace albw_assets;
 
@@ -71,6 +72,7 @@ static void test_rg_odd() {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); } tests[] = {{"rg_us", test_rg_us}, {"rg_eu", test_rg_eu}, {"rg_odd", test_rg_odd}};
     int ran = 0;
     for (const T& t : tests)

@@ -21,7 +21,7 @@ MODULE = ['src/platform/assets/message_text.h', 'src/platform/ui/layout_raster.h
           'src/platform/gfx/combiner/combiner.cpp', 'src/platform/gfx/shader/shader.h', 'src/platform/gfx/shader/shader_binary.cpp', 'src/platform/gfx/shader/shader_disasm.cpp',
           'src/platform/gfx/shader/shader_float24.cpp', 'src/platform/gfx/shader/shader_run.cpp',
           'src/platform/fs/romfs.h', 'src/platform/fs/romfs.cpp', *KIT_SOURCES, 'src/platform/fs/yaz0.h', 'src/platform/fs/yaz0.cpp', 'src/platform/fs/sarc.h',
-          'src/platform/fs/sarc.cpp', 'tests/ui/layout_raster_tests.cpp']
+          'src/platform/fs/sarc.cpp', 'tests/ui/layout_raster_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 
