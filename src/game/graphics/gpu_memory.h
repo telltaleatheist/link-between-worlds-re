@@ -1,0 +1,153 @@
+// The game's bookkeeping of GPU memory (docs/gfx-memory.md): numbered blocks (a command buffer and a list of 28-byte
+// records, made by 0x00600148 and made current by 0x005FF418), numbered typed buffers (0x0060027C, 0x005FF5DC), the
+// bump cursor and end of the current block, and the answers game code reads back (0x006003D8). The 3DS addresses the
+// memory hooks give are bookkeeping numbers (decision #848); the memory itself is ours. The binary has no type names:
+// these names are ours.
+#ifndef ALBW_GAME_GRAPHICS_GPU_MEMORY_H
+#define ALBW_GAME_GRAPHICS_GPU_MEMORY_H
+
+#include <cstdint>
+#include <vector>
+
+namespace albw {
+namespace gpu {
+
+// The two callbacks the manager is started with (0x00714820 and 0x00714824 hold them; 0x004966A4 sets them to
+// 0x00496074 and 0x0049663C, which call the graphics allocator). `type` is 0x10000, 0x20000 or 0x30000 for a buffer's
+// memory and 0x10000 for the bookkeeping nodes; `kind` is 0x100 for a node, 0x105 for a block's memory and 0x104 for a
+// typed buffer's; `id` is the block's or buffer's id (0 for a node). allocate answers a 3DS address, 0 when there is none.
+class MemoryHooks {
+public:
+    virtual bool hasAllocate() const = 0;
+    virtual bool hasFree() const = 0;
+    virtual uint32_t allocate(uint32_t type, uint32_t kind, uint32_t id, uint32_t size) = 0;
+    virtual void free(uint32_t type, uint32_t kind, uint32_t id, uint32_t address) = 0;
+
+protected:
+    ~MemoryHooks() = default;
+};
+
+// What the GPU service answers or does for the manager (the renderer's side, FIX (A) in docs/fixes.md).
+class GpuDriver {
+public:
+    virtual void sendRecords() = 0;                 // 0x0060226C: the finished records, to the GSP wrappers
+    virtual uint32_t readRegister(uint32_t reg) = 0;   // 0x0060191C
+    virtual void flush(uint32_t address, uint32_t size) = 0;   // 0x00601914
+    virtual void lockQueue() = 0;     // 0x003E3F00: the GSP request queue's mutex
+    virtual void unlockQueue() = 0;   // 0x003E3F10
+
+protected:
+    ~GpuDriver() = default;
+};
+
+// A 28-byte record of a block's list (type byte, flag byte at +1, address +4, size +8, flags +0xC), kept in the block's own
+// memory after its command space, as the original does.
+struct RecordRef;
+
+// 0x44 bytes on the 3DS, from the hook: id, memory, size, used, record list, state. Native here; `address3ds` is what the
+// hook gave for the node itself.
+struct BlockNode {
+    uint32_t address3ds = 0;
+    uint32_t id = 0;                 // +0x00
+    uint32_t base = 0;               // +0x04: the hook's address of the block's memory
+    uint32_t size = 0;               // +0x08: bytes of command space
+    uint32_t used = 0;               // +0x0C
+    uint32_t m10 = 0;                // +0x10
+    uint32_t m14 = 0;                // +0x14: `used` when the last record was appended
+    uint32_t recordsAddress = 0;     // +0x18: base + size
+    uint32_t recordCapacity = 0;     // +0x1C
+    uint32_t recordCount = 0;        // +0x20
+    uint32_t m24 = 0;                // +0x24
+    uint32_t recordIndex = 0;        // +0x28: the record the queries read
+    uint32_t mode = 0x300;           // +0x2C
+    uint32_t m30 = 0;                // +0x30: a 3DS address in the command space
+    uint32_t m34 = 0;                // +0x34: likewise; the packet 0x00602214 closes
+    uint32_t m38 = 0;                // +0x38
+    uint8_t m3C = 0;                 // +0x3C
+    uint8_t m3D = 0;                 // +0x3D
+    BlockNode* next = nullptr;       // +0x40
+    std::vector<uint8_t> memory;     // size + 28 * recordCapacity bytes: command space, then the records
+};
+
+// 0x1C bytes: a typed buffer.
+struct BufferNode {
+    uint32_t address3ds = 0;
+    uint32_t id = 0;                 // +0x00
+    uint32_t address = 0;            // +0x04: the hook's address of its storage
+    uint32_t type = 0;               // +0x08
+    uint32_t count1 = 0;             // +0x0C
+    uint32_t count2 = 0;             // +0x10
+    uint32_t memoryType = 0;         // +0x14: 0x10000, 0x20000 or 0x30000
+    BufferNode* next = nullptr;      // +0x18
+};
+
+// 0x28 bytes (0x005FEEAC): a node of the list at 0x0071548C, two entries of 16 bytes (the word at +0xC is what
+// 0x00106030 looks for), a count and the next node.
+struct ListNode {
+    uint32_t address3ds = 0;
+    uint32_t entry[2][4] = {};       // +0x00, +0x10
+    uint32_t m20 = 0;
+    ListNode* next = nullptr;        // +0x24
+};
+// The 16-byte struct 0x00590520 makes.
+struct ListHead {
+    ListNode* first = nullptr;       // +0x00
+    uint32_t m04 = 0;
+    ListNode* last = nullptr;        // +0x08
+    uint32_t m0C = 0;
+};
+
+// The manager's object (0x0079CAB8) and the globals around it.
+class State {
+public:
+    static State& instance();
+    void reset();   // the state at start-up before anything is made: all zero
+
+    // 0x00714820 .. 0x0071482C
+    MemoryHooks* hooks = nullptr;
+    uint32_t nextBlockId = 0;        // 0x00714828: the lowest id not taken (released ids pull it back)
+    uint32_t nextBufferId = 0;       // 0x0071482C
+    GpuDriver* driver = nullptr;
+    // 0x00715480 / 0x00715484: the current block's cursor and end, 3DS addresses
+    uint32_t cursor = 0;
+    uint32_t end = 0;
+    uint32_t oneShot = 0;            // 0x00715488
+    ListHead* recordList = nullptr;  // 0x0071548C
+    uint32_t shaderFlags = 0;        // the first word of the object at 0x007157A4
+
+    // the manager, 0x0079CAB8
+    uint8_t m11 = 0;                 // +0x11
+    uint8_t m12 = 0;                 // +0x12
+    BlockNode* blocks[32] = {};      // +0x1C
+    BlockNode* current = nullptr;    // +0x9C
+    BlockNode* listBlock = nullptr;  // +0xA0
+    BufferNode* buffers[32] = {};    // +0xA4
+    uint32_t activeIndex = 0;        // +0x124
+    BufferNode* active[3] = {};      // +0x128, +0x12C, +0x130: the buffer each active index (0x400, 0x401, 0x410) works on
+};
+
+// Each function of the original, on the global state.
+void makeBlocks(int32_t n, uint32_t* ids);                  // 0x00600148
+void makeBuffers(int32_t n, uint32_t* ids);                 // 0x0060027C
+void selectBlock(uint32_t id);                              // 0x005FF418: finds or makes it, and makes it current
+void selectBuffer(uint32_t id);                             // 0x005FF5DC
+void buildBlock(uint32_t commandBytes, uint32_t records);   // 0x005FF850
+void release(int32_t n, const uint32_t* ids);               // 0x005FF9AC
+void typedBuffer(uint32_t type, uint32_t count1, uint32_t count2, uint32_t memoryType);   // 0x005FFAF0
+void setRecordFlag(int32_t index);                          // 0x005FFBDC (-1: the block's byte at +0x3C)
+ListNode* makeListNode();                                   // 0x005FEEAC
+uint32_t takeOneShot();                                     // 0x005FEF14
+void selectActive(uint32_t code);                           // 0x005FEF2C: 0x400, 0x401 and 0x410 pick an index
+void advanceCursor(uint32_t bytes);                         // 0x00601378
+void setBlockWord38(uint32_t value);                        // 0x00601450
+int32_t startRecordList(ListHead* head);                    // 0x00590520: 0, or -1 with no room for a node
+void clearListEntries(uint32_t key);                        // 0x00106030
+uint32_t makeBlock(uint32_t commandBytes, uint32_t records);   // 0x00496204: the new block's id, made current and built
+void appendRecord();                                        // 0x00601468
+void closeRecord(BlockNode* block, uint32_t record);        // 0x00602214
+void query(uint32_t code, uint32_t* out);                   // 0x006003D8
+
+}  // namespace gpu
+}  // namespace albw
+
+#endif

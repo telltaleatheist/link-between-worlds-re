@@ -163,7 +163,7 @@ public:
     // where the port stops.
     void run(Heap* rootHeap, const TaskCreateArg& createArg, uint32_t stackSize, int32_t priority);
 
-    virtual void slot28() {}                                  // 0x004A13CC: empty
+    virtual void slot28() {}                                  // 0x00496674: bx lr
     virtual MethodTreeMgr* createMethodTreeMgr(Heap* heap);   // slot +0x30: 0x0049AE90
 };
 

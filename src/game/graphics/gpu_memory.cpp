@@ -1,0 +1,628 @@
+// The game's bookkeeping of GPU memory, decompiled by hand (gpu_memory.h, docs/gfx-memory.md).
+#include "game/graphics/gpu_memory.h"
+
+#include <cstring>
+
+#include "game/common/not_ported.h"
+
+namespace albw {
+namespace gpu {
+
+namespace {
+
+constexpr uint32_t kNodeType = 0x10000;     // the bookkeeping nodes' and the blocks' memory type
+constexpr uint32_t kNodeKind = 0x100;
+constexpr uint32_t kBlockKind = 0x105;
+constexpr uint32_t kBufferKind = 0x104;
+constexpr uint32_t kBlockNodeBytes = 0x44;
+constexpr uint32_t kBufferNodeBytes = 0x1C;
+constexpr uint32_t kListNodeBytes = 0x28;
+constexpr uint32_t kRecordBytes = 28;
+
+State& st() { return State::instance(); }
+
+// The hook's answer for a bookkeeping node; the original writes into it at once and faults when there is none.
+uint32_t nodeMemory(uint32_t bytes, uint32_t faultAddress) {
+    State& s = st();
+    uint32_t a = (s.hooks && s.hooks->hasAllocate()) ? s.hooks->allocate(kNodeType, kNodeKind, 0, bytes) : 0;
+    if (a == 0)
+        originalFaults(faultAddress, "no memory for a node: the original writes into it through a null pointer");
+    return a;
+}
+
+uint32_t getWord(const std::vector<uint8_t>& m, uint32_t off) {
+    uint32_t v;
+    std::memcpy(&v, m.data() + off, 4);
+    return v;
+}
+void putWord(std::vector<uint8_t>& m, uint32_t off, uint32_t v) { std::memcpy(m.data() + off, &v, 4); }
+
+// The offset in the block's memory of a 3DS address and `len` bytes there; the original writes wherever.
+uint32_t blockOffset(const BlockNode& b, uint32_t address, uint32_t len, uint32_t pc) {
+    if (address < b.base || uint64_t(address - b.base) + len > b.memory.size())
+        originalFaults(pc, "a write outside the block's memory");
+    return address - b.base;
+}
+
+// Record i of the current block (0x1C bytes at recordsAddress + 28 i).
+uint32_t recordOffset(const BlockNode& b, uint32_t i, uint32_t pc) {
+    return blockOffset(b, b.recordsAddress + kRecordBytes * i, kRecordBytes, pc);
+}
+
+BlockNode* mustHaveBlock(uint32_t pc) {
+    BlockNode* b = st().current;
+    if (!b)
+        originalFaults(pc, "no current block: the original reads through a null pointer");
+    return b;
+}
+
+}  // namespace
+
+State& State::instance() {
+    static State s;
+    return s;
+}
+
+void State::reset() {
+    // The nodes and records the previous run made are not freed by the original either: its memory is the hook's.
+    for (BlockNode* head : blocks)
+        for (BlockNode* n = head; n;) {
+            BlockNode* next = n->next;
+            delete n;
+            n = next;
+        }
+    for (BufferNode* head : buffers)
+        for (BufferNode* n = head; n;) {
+            BufferNode* next = n->next;
+            delete n;
+            n = next;
+        }
+    *this = State();
+}
+
+// 0x00600148
+void makeBlocks(int32_t n, uint32_t* ids) {
+    State& s = st();
+    for (int32_t i = 0; i < n; ++i) {
+        BlockNode* node = new BlockNode();
+        node->address3ds = nodeMemory(kBlockNodeBytes, 0x0060019C);
+        uint32_t id = s.nextBlockId;
+        for (;; ++id) {
+            BlockNode** slot = &s.blocks[id & 31];
+            BlockNode* head = *slot;
+            if (!head) {
+                node->id = id;
+                *slot = node;
+                break;
+            }
+            if (head->id == id)
+                continue;
+            if (head->id > id) {
+                node->id = id;
+                node->next = head;
+                *slot = node;
+                break;
+            }
+            // Walk on: insert before the first node with a higher id, or at the end.
+            BlockNode* prev = head;
+            bool taken = false, placed = false;
+            for (;;) {
+                BlockNode* after = prev->next;
+                if (!after) {
+                    prev->next = node;
+                    node->id = id;
+                    placed = true;
+                    break;
+                }
+                if (after->id == id) {
+                    taken = true;
+                    break;
+                }
+                if (after->id > id) {
+                    node->id = id;
+                    prev->next = node;
+                    node->next = after;
+                    placed = true;
+                    break;
+                }
+                prev = after;
+            }
+            if (taken)
+                continue;
+            if (placed)
+                break;
+        }
+        ids[i] = id;
+        s.nextBlockId = id + 1;
+    }
+}
+
+// 0x0060027C
+void makeBuffers(int32_t n, uint32_t* ids) {
+    State& s = st();
+    for (int32_t i = 0; i < n; ++i) {
+        BufferNode* node = new BufferNode();
+        node->address3ds = nodeMemory(kBufferNodeBytes, 0x006002C0);
+        uint32_t id = s.nextBufferId;
+        for (;; ++id) {
+            BufferNode** slot = &s.buffers[id & 31];
+            BufferNode* head = *slot;
+            if (!head) {
+                node->id = id;
+                *slot = node;
+                break;
+            }
+            if (head->id == id)
+                continue;
+            if (head->id > id) {
+                node->id = id;
+                node->next = head;
+                *slot = node;
+                break;
+            }
+            BufferNode* prev = head;
+            bool taken = false;
+            for (;;) {
+                BufferNode* after = prev->next;
+                if (!after) {
+                    prev->next = node;
+                    node->id = id;
+                    break;
+                }
+                if (after->id == id) {
+                    taken = true;
+                    break;
+                }
+                if (after->id > id) {
+                    node->id = id;
+                    prev->next = node;
+                    node->next = after;
+                    break;
+                }
+                prev = after;
+            }
+            if (taken)
+                continue;
+            break;
+        }
+        ids[i] = id;
+        s.nextBufferId = id + 1;
+    }
+}
+
+// 0x005FF418
+void selectBlock(uint32_t id) {
+    State& s = st();
+    BlockNode** slot = &s.blocks[id & 31];
+    BlockNode* node = *slot;
+    while (node && node->id != id)
+        node = node->next;
+    if (!node && id != 0) {
+        node = new BlockNode();
+        node->address3ds = nodeMemory(kBlockNodeBytes, 0x005FF498);
+        node->id = id;
+        BlockNode* head = *slot;
+        if (!head) {
+            *slot = node;
+        } else if (head->id > id) {
+            node->next = head;
+            *slot = node;
+        } else {
+            BlockNode* prev = head;
+            for (;;) {
+                BlockNode* after = prev->next;
+                if (!after) {
+                    prev->next = node;
+                    break;
+                }
+                if (after->id > id) {
+                    prev->next = node;
+                    node->next = after;
+                    break;
+                }
+                prev = after;
+            }
+        }
+    }
+    if (s.current)
+        s.current->used = s.cursor - s.current->base;
+    s.current = node;
+    if (node && node->base != 0) {
+        s.cursor = node->used + node->base;
+        s.end = node->size + node->base;
+    } else {
+        s.end = 0;
+        s.cursor = 0;
+    }
+}
+
+// 0x005FF5DC
+void selectBuffer(uint32_t id) {
+    State& s = st();
+    BufferNode** slot = &s.buffers[id & 31];
+    BufferNode* node = *slot;
+    while (node && node->id != id)
+        node = node->next;
+    if (id != 0 && !node) {
+        node = new BufferNode();
+        node->address3ds = nodeMemory(kBufferNodeBytes, 0x005FF64C);
+        node->id = id;
+        BufferNode* head = *slot;
+        if (!head) {
+            *slot = node;
+        } else if (head->id > id) {
+            node->next = head;
+            *slot = node;
+        } else {
+            BufferNode* prev = head;
+            for (;;) {
+                BufferNode* after = prev->next;
+                if (!after) {
+                    prev->next = node;
+                    break;
+                }
+                if (after->id > id) {
+                    prev->next = node;
+                    node->next = after;
+                    break;
+                }
+                prev = after;
+            }
+        }
+    }
+    s.active[s.activeIndex] = node;
+}
+
+// 0x005FF850
+void buildBlock(uint32_t a, uint32_t b) {
+    State& s = st();
+    BlockNode* blk = s.current;
+    if (!blk)
+        return;
+    if (blk->base != 0 && s.hooks && s.hooks->hasFree())
+        s.hooks->free(kNodeType, kBlockKind, blk->id, blk->base);
+    uint32_t total = a + kRecordBytes * b;
+    uint32_t base = (s.hooks && s.hooks->hasAllocate()) ? s.hooks->allocate(kNodeType, kBlockKind, blk->id, total) : 0;
+    blk->size = a;
+    blk->used = 0;
+    blk->recordCount = 0;
+    blk->m10 = 0;
+    blk->recordIndex = 0;
+    blk->m24 = 0;
+    blk->m34 = 0;
+    blk->m30 = 0;
+    blk->base = base;
+    blk->recordsAddress = base + a;
+    blk->recordCapacity = b;
+    if (base == 0 && b != 0)
+        originalFaults(0x005FF900, "no memory for the block: the original clears its records through a null pointer");
+    if (base == 0)
+        blk->memory.clear();   // nothing there: the block's memory is the hook's, and none was given
+    else
+        blk->memory.assign(total, 0);
+    s.cursor = blk->base;
+    s.end = blk->base + blk->size;
+}
+
+// 0x005FF9AC
+void release(int32_t n, const uint32_t* ids) {
+    State& s = st();
+    for (int32_t i = 0; i < n; ++i) {
+        uint32_t id = ids[i];
+        if (id == 0)
+            continue;
+        BlockNode** slot = &s.blocks[id & 31];
+        BlockNode* prev = nullptr;
+        BlockNode* node = *slot;
+        if (!node)
+            continue;
+        while (node && node->id < id) {
+            prev = node;
+            node = node->next;
+        }
+        if (!node || node->id != id)
+            continue;
+        if (s.listBlock == node) {
+            s.listBlock = nullptr;
+            s.m12 = 0;
+        }
+        if (s.current == node) {
+            s.end = 0;
+            s.cursor = 0;
+            s.current = nullptr;
+        }
+        if (node->base != 0 && s.hooks && s.hooks->hasFree())
+            s.hooks->free(kNodeType, kBlockKind, node->id, node->base);
+        if (id < s.nextBlockId)
+            s.nextBlockId = id;
+        if (prev)
+            prev->next = node->next;
+        else
+            *slot = (*slot)->next;
+        if (s.hooks && s.hooks->hasFree())
+            s.hooks->free(kNodeType, kNodeKind, 0, node->address3ds);
+        delete node;
+    }
+}
+
+// 0x005FFAF0
+void typedBuffer(uint32_t type, uint32_t count1, uint32_t count2, uint32_t memoryType) {
+    State& s = st();
+    uint32_t size;
+    if (type == 0x8057) {
+        size = 2;
+    } else if (type > 0x8057) {
+        if (type == 0x8058)
+            size = 4;
+        else if (type == 0x8D62)
+            size = 2;
+        else
+            return;
+    } else if (type == 0x8051) {
+        size = 3;
+    } else if (type == 0x8056) {
+        size = 2;
+    } else {
+        return;
+    }
+    if (memoryType != 0x10000 && memoryType != 0x20000 && memoryType != 0x30000)
+        return;
+    BufferNode* rec = s.active[s.activeIndex];
+    if (!rec)
+        originalFaults(0x005FFB74, "no active buffer: the original reads through a null pointer");
+    if (rec->address != 0 && s.hooks && s.hooks->hasFree())
+        s.hooks->free(rec->memoryType, kBufferKind, rec->id, rec->address);
+    uint32_t address = (s.hooks && s.hooks->hasAllocate())
+                           ? s.hooks->allocate(memoryType, kBufferKind, rec->id, size * count1 * count2)
+                           : 0;
+    rec->memoryType = memoryType;
+    rec->address = address;
+    rec->type = type;
+    rec->count1 = count1;
+    rec->count2 = count2;
+}
+
+// 0x005FFBDC
+void setRecordFlag(int32_t index) {
+    BlockNode* blk = st().current;
+    if (!blk)
+        return;
+    if (index == -1) {
+        blk->m3C = 1;
+        return;
+    }
+    // Byte 1 of record index - 1 (the original does not check the index).
+    uint32_t off = blockOffset(*blk, blk->recordsAddress + kRecordBytes * uint32_t(index - 1) + 1, 1, 0x005FFC10);
+    blk->memory[off] = 1;
+}
+
+// 0x005FEEAC
+ListNode* makeListNode() {
+    State& s = st();
+    uint32_t a = (s.hooks && s.hooks->hasAllocate()) ? s.hooks->allocate(kNodeType, kNodeKind, 0, kListNodeBytes) : 0;
+    if (a == 0)
+        return nullptr;
+    ListNode* n = new ListNode();
+    n->address3ds = a;
+    return n;
+}
+
+// 0x005FEF14
+uint32_t takeOneShot() {
+    State& s = st();
+    uint32_t v = s.oneShot;
+    s.oneShot = 0;
+    return v;
+}
+
+// 0x005FEF2C
+void selectActive(uint32_t code) {
+    State& s = st();
+    if (code == 0x400)
+        s.activeIndex = 0;
+    else if (code == 0x401)
+        s.activeIndex = 1;
+    else if (code == 0x410)
+        s.activeIndex = 2;
+}
+
+// 0x00601378
+void advanceCursor(uint32_t bytes) { st().cursor += bytes; }
+
+// 0x00601450
+void setBlockWord38(uint32_t value) {
+    if (BlockNode* b = st().current)
+        b->m38 = value;
+}
+
+// 0x00590520
+int32_t startRecordList(ListHead* head) {
+    State& s = st();
+    s.recordList = head;
+    ListNode* node = makeListNode();
+    if (!node)
+        return -1;
+    node->m20 = 0;
+    node->next = nullptr;
+    head->first = node;
+    head->m04 = 0;
+    head->last = node;
+    head->m0C = 0;
+    return 0;
+}
+
+// 0x00106030
+void clearListEntries(uint32_t key) {
+    State& s = st();
+    if (key == 0)
+        return;
+    ListHead* head = s.recordList;
+    if (!head)
+        originalFaults(0x00106044, "no list: the original reads through a null pointer");
+    for (ListNode* node = head->first; node; node = node->next)
+        for (int i = 0; i < 2; ++i) {
+            uint32_t* e = node->entry[i];
+            if (e[3] == key) {
+                if (head->last == node)
+                    s.shaderFlags |= 1;
+                e[3] = 0;
+                e[0] = 0;
+                e[1] = 0;
+                e[2] = 0;
+            }
+        }
+}
+
+// 0x00496204
+uint32_t makeBlock(uint32_t commandBytes, uint32_t records) {
+    uint32_t id;
+    makeBlocks(1, &id);
+    selectBlock(id);
+    buildBlock(commandBytes, records);
+    return id;
+}
+
+// 0x00601468
+void appendRecord() {
+    State& s = st();
+    BlockNode* blk = mustHaveBlock(0x00601480);
+    uint32_t cursor = s.cursor;
+    uint32_t used = cursor - blk->base;
+    if (used & 8) {
+        blk->used = used + 0x18;
+    } else {
+        blk->used = used + 0x20;
+        if (cursor < s.end) {
+            uint32_t off = blockOffset(*blk, cursor, 8, 0x006014BC);
+            putWord(blk->memory, off, 0);
+            putWord(blk->memory, off + 4, 0x0008025E);
+            s.cursor = cursor + 8;
+        }
+    }
+    struct Packet {
+        uint32_t first, second;
+    };
+    static const Packet kPackets[3] = {{1, 0x000F0111}, {1, 0x000F0110}, {0x12345678, 0x000F0010}};
+    for (const Packet& p : kPackets) {
+        if (s.cursor < s.end) {
+            uint32_t off = blockOffset(*blk, s.cursor, 8, 0x006014E4);
+            putWord(blk->memory, off, p.first);
+            putWord(blk->memory, off + 4, p.second);
+            s.cursor += 8;
+        }
+    }
+    uint32_t rec = recordOffset(*blk, blk->recordCount, 0x00601540);
+    blk->memory[rec] = 1;
+    putWord(blk->memory, rec + 4, blk->base + blk->m14);
+    putWord(blk->memory, rec + 8, blk->used - blk->m14);
+    if (blk->m34 != 0)
+        closeRecord(blk, blk->recordCount);
+    uint32_t flags = getWord(blk->memory, rec + 0xC) & ~2u;
+    if (blk->m3D != 0)
+        flags |= 1;
+    putWord(blk->memory, rec + 0xC, flags);
+    blk->m14 = blk->used;
+    if (s.driver)
+        s.driver->lockQueue();   // 0x003E3F00
+    blk->recordCount += 1;
+    if (s.listBlock == blk && s.m12 != 0 && s.m11 == 0) {
+        s.m11 = 1;
+        if (s.driver)
+            s.driver->sendRecords();
+    }
+    if (s.driver)
+        s.driver->unlockQueue();   // 0x003E3F10
+}
+
+// 0x00602214
+void closeRecord(BlockNode* blk, uint32_t record) {
+    uint32_t rec = recordOffset(*blk, record, 0x00602240);
+    uint32_t address = getWord(blk->memory, rec + 4);
+    uint32_t size = getWord(blk->memory, rec + 8);
+    uint32_t packet = blk->m34;
+    uint32_t off = blockOffset(*blk, packet + 8, 4, 0x0060223C);
+    putWord(blk->memory, off, (address + size - packet - 0x18) >> 3);
+    if (State::instance().driver)
+        State::instance().driver->flush(address, size);
+    putWord(blk->memory, rec + 0xC, getWord(blk->memory, rec + 0xC) | 4);
+    putWord(blk->memory, rec + 8, blk->m30);
+    blk->m34 = 0;
+    blk->m30 = 0;
+}
+
+// 0x006003D8
+void query(uint32_t code, uint32_t* out) {
+    State& s = st();
+    uint32_t c = code - 0x200;
+    if (c >= 0xF)
+        return;
+    BlockNode* blk = s.current;
+    switch (c) {
+    case 0x0:
+        out[0] = mustHaveBlock(0x00600430)->mode;
+        break;
+    case 0x1:
+        out[0] = (s.listBlock == blk && s.m11 != 0) ? 1 : 0;
+        break;
+    case 0x2: {
+        BlockNode* b = mustHaveBlock(0x00600464);
+        b->used = s.cursor - b->base;
+        out[0] = b->used;
+        break;
+    }
+    case 0x3:
+        out[0] = mustHaveBlock(0x0060047C)->recordCount;
+        break;
+    case 0x4:
+        out[0] = mustHaveBlock(0x00600484)->size;
+        break;
+    case 0x5:
+        out[0] = mustHaveBlock(0x0060048C)->recordCapacity;
+        break;
+    case 0x6:
+        out[0] = mustHaveBlock(0x00600494)->base;
+        break;
+    case 0x7:
+        out[0] = blk ? blk->id : 0;
+        break;
+    case 0x8:
+        out[0] = s.cursor;
+        break;
+    case 0x9:
+        out[0] = mustHaveBlock(0x006004B4)->m10;
+        break;
+    case 0xA:
+        out[0] = mustHaveBlock(0x006004BC)->recordIndex;
+        break;
+    case 0xB:
+        out[0] = mustHaveBlock(0x006004C4)->recordsAddress;
+        break;
+    case 0xC: {
+        BlockNode* b = mustHaveBlock(0x006004CC);
+        if (int32_t(b->recordCount) <= int32_t(b->recordIndex))
+            return;
+        uint32_t type = b->memory[recordOffset(*b, b->recordIndex, 0x006004E4)];
+        if (type >= 5)
+            return;
+        out[0] = 0x310 + type;
+        break;
+    }
+    case 0xD: {
+        BlockNode* b = mustHaveBlock(0x00600534);
+        if (int32_t(b->recordCount) <= int32_t(b->recordIndex))
+            return;
+        uint32_t rec = recordOffset(*b, b->recordIndex, 0x0060054C);
+        if (b->memory[rec] != 1)
+            return;
+        out[0] = getWord(b->memory, rec + 4);
+        out[1] = getWord(b->memory, rec + 8);
+        break;
+    }
+    case 0xE:
+        out[0] = s.driver ? s.driver->readRegister(0x00400058) : 0;
+        break;
+    }
+}
+
+}  // namespace gpu
+}  // namespace albw

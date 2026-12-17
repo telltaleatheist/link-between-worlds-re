@@ -1,0 +1,269 @@
+"""The game's GPU memory bookkeeping (src/game/graphics/gpu_memory.cpp, docs/gfx-memory.md): drawn sequences of the original's
+functions in Unicorn and of ours, the answers, the hook and driver calls and the whole state compared after each operation
+(tests/objects/gpumem_run.py)."""
+import importlib.util
+import os
+import random
+
+
+def _load(name):   # the helpers live in tests/objects (not a harness folder): they are sources of these tests only
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'objects')
+    import sys
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    spec = importlib.util.spec_from_file_location(name, os.path.join(here, name + '.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+gpumem_run = _load('gpumem_run')
+from check import test
+
+ME = ['tests/differential/test_gpu_memory.py']
+FROM = gpumem_run.ALLOC_FROM
+COUNTERS = [1, 1, 1, 0x1E, 0x1F, 0x20, 0x21, 0x3F, 0x40, 2, 0x7FFFFFFF - 4]
+SIZES_A = [0, 8, 0x18, 0x20, 0x40, 0x100, 0x2000, 0x7000]
+SIZES_B = [0, 1, 2, 3, 4, 8]
+
+
+def hx(*v):
+    return ' '.join('%x' % (x & 0xFFFFFFFF) for x in v)
+
+
+class Alloc:
+    """The stand-in allocator's next address, to know where a block's memory is."""
+
+    def __init__(self):
+        self.next = FROM
+
+    def take(self, size):
+        if size >= gpumem_run.FAIL_AT:
+            return 0
+        a = self.next
+        self.next += ((size + 0xFF) & ~0xFF) + 0x100
+        return a
+
+
+def reset(rng, alloc_on=True, free_on=None):
+    return 'reset %d %d %x %x' % (1 if alloc_on else 0, rng.choice([1, 1, 0]) if free_on is None else free_on,
+                                  rng.choice(COUNTERS), rng.choice(COUNTERS))
+
+
+@test('gpu_memory_blocks', sources=gpumem_run.SOURCES + ME)
+def blocks(c):
+    """0x00600148 block ids and nodes (the 32 buckets in id order, a taken id skipped, released ids reused), 0x005FF418
+    finding or making a block and making it current (the cursor and end), 0x005FF850 building one (the old memory freed,
+    the records cleared), 0x005FF9AC releasing a list, 0x00496204, the flags, the one-shot word and the cursor's
+    advance, with the hooks on and off and refusing."""
+    rng = random.Random(2201)
+    seqs = []
+    for k in range(60):
+        ops = [reset(rng)]
+        cap = None
+        for _ in range(rng.randrange(20, 60)):
+            r = rng.random()
+            if r < 0.18:
+                ops.append('mb %x' % rng.randrange(0, 6))
+            elif r < 0.36:
+                ops.append('sb %x' % rng.choice([0, 1, 2, 3, 0x1F, 0x20, 0x21, 0x22, 0x40, 0x41, rng.randrange(0, 90)]))
+                cap = None
+            elif r < 0.52:
+                a, b = rng.choice(SIZES_A), rng.choice(SIZES_B)
+                if rng.random() < 0.06:
+                    a, b = rng.choice([0x8000, 0x9000]), 0
+                ops.append('bb %x %x' % (a, b))
+                cap = b
+            elif r < 0.64:
+                ids = [rng.choice([0, 1, 2, 3, 4, 0x20, 0x21, 0x22, 0x40, rng.randrange(0, 90)]) for _ in range(rng.randrange(0, 5))]
+                ops.append('rl ' + ' '.join('%x' % i for i in ids) if ids else 'rl')
+                cap = None
+            elif r < 0.72:
+                a, b = rng.choice(SIZES_A[:-1]), rng.choice(SIZES_B)
+                ops.append('mkb %x %x' % (a, b))
+                cap = b
+            elif r < 0.78:
+                ops.append('rf ffffffff' if rng.random() < 0.5 or not cap else 'rf %x' % rng.randrange(1, cap + 1))
+            elif r < 0.84:
+                ops.append('os')
+            elif r < 0.9:
+                ops.append('ac %x' % rng.choice([0, 4, 8, 0x10, 0x20]))
+            elif r < 0.94:
+                ops.append('w38 %x' % rng.randrange(0, 100))
+            elif r < 0.97:
+                ops.append('set one %x' % rng.randrange(0, 5))
+            elif r < 0.985:
+                ops.append('set lb ffffffff')
+                ops.append('set m12 1')
+                if rng.random() < 0.7:
+                    ops.append('rc')
+                    cap = None
+            else:
+                # no allocate hook for a while: only what does not make a node
+                ops.append('hk 0 %d 0' % rng.randrange(0, 2))
+                ops.append('bb %x %x' % (rng.choice(SIZES_A[:-1]), 0))
+                ops.append('rf ffffffff')
+                ops.append('hk 1 %d 0' % rng.randrange(0, 2))
+                cap = None
+        seqs.append({'ops': ops, 'what': 'blocks %d' % k})
+    # chains of three in one bucket: an id past all of them, one between, one before; making ids by 0x00600148 behind a chain
+    seqs.append({'ops': ['reset 1 1 61 1', 'sb 1', 'sb 21', 'sb 41', 'sb 61', 'sb 31', 'sb 11', 'rl 21 61 1', 'mb 3'],
+                 'what': 'a bucket of blocks'})
+    seqs.append({'ops': ['reset 1 1 61 1', 'sb 1', 'sb 21', 'sb 41', 'mb 2', 'mb 1'], 'what': 'ids behind a chain'})
+    gpumem_run.run(c, 'gpu_memory_blocks', seqs, FUNCTIONS_BLOCKS, waive=WAIVE_BLOCKS)
+
+
+@test('gpu_memory_buffers', sources=gpumem_run.SOURCES + ME)
+def buffers(c):
+    """0x0060027C buffer ids and nodes, 0x005FF5DC finding or making one and making it the active index's, 0x005FEF2C
+    choosing the index (0x400, 0x401, 0x410), 0x005FFAF0 allocating typed storage (each type's size, the memory types, the old
+    storage freed)."""
+    rng = random.Random(2202)
+    seqs = []
+    for k in range(50):
+        ops = [reset(rng)]
+        for _ in range(rng.randrange(15, 40)):
+            r = rng.random()
+            if r < 0.2:
+                ops.append('mk %x' % rng.randrange(0, 6))
+            elif r < 0.3:
+                ops.append('sa %x' % rng.choice([0x400, 0x401, 0x410, 0x402, 0x40F, 0x411, 0, 0x3FF]))
+            elif r < 0.45:
+                ops.append('sk %x' % rng.choice([0, 1, 2, 3, 0x1F, 0x20, 0x21, 0x22, 0x40, rng.randrange(0, 90)]))
+            else:
+                ops.append('sk %x' % rng.choice([1, 2, 3, 0x1F, 0x20, 0x21, 0x40, rng.randrange(1, 90)]))
+                ops.append('tb %x %x %x %x' % (rng.choice([0x8051, 0x8056, 0x8057, 0x8058, 0x8D62, 0x8052, 0x8055, 0x8059, 0x8D61, 0x8D63, 0, 0x7FFF]),
+                                              rng.randrange(0, 40), rng.choice([1, 2, 4, 0x10, rng.randrange(0, 60)]),
+                                              rng.choice([0x10000, 0x20000, 0x30000, 0x10000, 0x20000, 0x30000, 0x40000, 0, 0x1]) ))
+            if rng.random() < 0.04:
+                ops.append('os')
+        seqs.append({'ops': ops, 'what': 'buffers %d' % k})
+    # three buffers in one bucket, then a fourth by 0x0060027C past all three, and one selected past all three
+    seqs.append({'ops': ['reset 1 1 1 61', 'sk 1', 'sk 21', 'sk 41', 'mk 1', 'sk 61', 'sk 81', 'sk 31', 'sk 11'],
+                 'what': 'a bucket of four'})
+    gpumem_run.run(c, 'gpu_memory_buffers', seqs, FUNCTIONS_BUFFERS, waive=WAIVE_BUFFERS)
+
+
+def block_base(sim_before, total):
+    """The base of a block made next: the node first (0x44), then the memory."""
+    return sim_before
+
+
+@test('gpu_memory_records', sources=gpumem_run.SOURCES + ME)
+def records(c):
+    """0x00601468 appending a record (the markers at the cursor, the record, closing a packet, the flags, the driver's send),
+    0x00602214 closing a record, and 0x006003D8's fifteen queries."""
+    rng = random.Random(2203)
+    seqs = []
+    for k in range(50):
+        free_on = rng.choice([0, 1, 1])
+        ops = [reset(rng, True, free_on)]
+        sim = Alloc()
+        cap = count = 0
+        base = 0
+        size = 0
+        m34 = False
+        for _ in range(rng.randrange(18, 50)):
+            r = rng.random()
+            if base == 0 or r < 0.06:
+                a, b = rng.choice([0x20, 0x40, 0x80, 0x100, 0x200]), rng.choice([1, 2, 3, 4, 8])
+                sim.take(0x44)
+                base = sim.take(a + 28 * b)
+                ops.append('mkb %x %x' % (a, b))
+                cap, count, size = b, 0, a
+                m34 = False
+                continue
+            if r < 0.4 and count < cap:
+                ops.append('ap')
+                count += 1
+                m34 = False
+            elif r < 0.5:
+                ops.append('ac %x' % rng.choice([0, 4, 8, 0x10, 0x18, 0x20, 0x100]))
+            elif r < 0.6:
+                v = rng.choice([0, base + 0x10, base + 0x18, base + size - 8])
+                ops.append('set m34 %x' % v)
+                ops.append('set m30 %x' % rng.randrange(0, 0x100))
+                m34 = v != 0
+            elif r < 0.65:
+                ops.append('set m3d %x' % rng.randrange(0, 2))
+            elif r < 0.7:
+                ops.append('set lb %x' % rng.randrange(0, 4))
+                ops.append('set m12 %x' % rng.randrange(0, 2))
+                ops.append('set m11 %x' % rng.randrange(0, 2))
+            elif r < 0.75:
+                if m34:
+                    ops.append('cr %x' % rng.randrange(0, cap))
+                    m34 = False
+            elif r < 0.8:
+                ops.append('set ri %x' % rng.randrange(0, cap + 2))
+            elif r < 0.84:
+                ops.append('set cmd %x %x' % (rng.randrange(0, size, 4) if size else 0, rng.randrange(0, 1 << 32)))
+            else:
+                ops.append('q %x' % rng.choice(list(range(0x1FF, 0x211))))
+        # every query once at the end
+        for code in range(0x200, 0x20F):
+            ops.append('q %x' % code)
+        # the queries with no current block, and each record type
+        ops += ['sb 0', 'q 207', 'q 201', 'q 208', 'q 20e']
+        seqs.append({'ops': ops, 'what': 'records %d' % k})
+    for t in range(0, 7):
+        seqs.append({'ops': ['reset 1 1 1 1', 'mkb 40 4', 'ap', 'ap', 'set rtype 1 %x' % t, 'set ri 1', 'q 20c', 'q 20d',
+                             'set ri 0', 'q 20c', 'q 20d', 'set lb ffffffff', 'set m12 0', 'set m11 0', 'ap',
+                             'set m12 1', 'ap', 'set m11 1', 'q 201', 'q 200', 'set mode 5', 'q 200'],
+                     'what': 'a record of type %d' % t})
+    gpumem_run.run(c, 'gpu_memory_records', seqs, FUNCTIONS_RECORDS, waive=WAIVE_RECORDS,
+                    data=((0x006003F4, 0x00600430), (0x006004F4, 0x00600508)))   # the jump tables of 0x006003D8 and its 0x20C case
+
+
+@test('gpu_memory_list', sources=gpumem_run.SOURCES + ME)
+def list_(c):
+    """0x005FEEAC making a list node, 0x00590520 starting the list, 0x00106030 clearing the entries that carry a key (and
+    flagging the shader object when the entry is in the last node)."""
+    rng = random.Random(2204)
+    seqs = []
+    for k in range(40):
+        ops = [reset(rng)]
+        started = False
+        nodes = 0
+        for _ in range(rng.randrange(10, 30)):
+            r = rng.random()
+            if not started and not ops[1:] and rng.random() < 0.3:
+                ops += ['hk %d 1 %d' % (rng.choice([0, 1]), rng.choice([0, 1])), 'ln', 'sl', 'cl 1', 'hk 1 1 0']
+                continue
+            if not started:
+                ops.append('ln' if r < 0.3 else 'sl')
+                started = ops[-1] == 'sl'
+                nodes = 1 if started else 0
+                continue
+            if r < 0.2:
+                ops.append('lnode')
+                nodes += 1
+            elif r < 0.55:
+                ops.append('lset %x %x %x %x' % (rng.randrange(0, nodes), rng.randrange(0, 2), rng.randrange(0, 4),
+                                                 rng.choice([0, 1, 2, 3, 7, 0x10])))
+            elif r < 0.85:
+                ops.append('cl %x' % rng.choice([0, 1, 2, 3, 7, 0x10]))
+            elif r < 0.9:
+                ops.append('set sf %x' % rng.randrange(0, 4))
+            else:
+                ops.append('ln')
+        seqs.append({'ops': ops, 'what': 'list %d' % k})
+    gpumem_run.run(c, 'gpu_memory_list', seqs, FUNCTIONS_LIST, waive=WAIVE_LIST)
+
+
+FUNCTIONS_BLOCKS = [(0x00600148, 308), (0x005FF418, 360), (0x005FF850, 232), (0x005FF9AC, 324), (0x005FFBDC, 60),
+                    (0x005FEF14, 24), (0x00601378, 24), (0x00601450, 24), (0x00496204, 52)]
+FUNCTIONS_BUFFERS = [(0x0060027C, 312), (0x005FF5DC, 264), (0x005FEF2C, 48), (0x005FFAF0, 236)]
+FUNCTIONS_RECORDS = [(0x00601468, 408), (0x00602214, 88), (0x006003D8, 472)]
+FUNCTIONS_LIST = [(0x005FEEAC, 104), (0x00590520, 68), (0x00106030, 144)]
+
+# Branches that cannot be reached with the original's own memory: no allocate hook makes the original write through null
+# (the port stops there with originalFaults, FIX (A) in docs/fixes.md), and branches that test what is already known.
+WAIVE_BLOCKS = ((0x00600174, 'held'), (0x00600178, 'held'), (0x005FF470, 'held'), (0x005FF474, 'held'),
+                (0x005FF458, 'failed'),    # r4 is the node just found: never null
+                (0x005FF4F0, 'failed'), (0x005FF4F4, 'run'),   # r1 was tested non-null at 0x005FF4D4
+                (0x005FFA14, 'held'))      # reached only with a node found
+WAIVE_BUFFERS = ((0x006002A4, 'held'), (0x005FF62C, 'held'), (0x005FF630, 'held'), (0x005FFBA0, 'held'),
+                 (0x005FFBA4, 'held'), (0x005FF6B0, 'failed'), (0x005FF6B4, 'run'))
+WAIVE_RECORDS = ()
+WAIVE_LIST = ()

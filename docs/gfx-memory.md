@@ -157,6 +157,20 @@ because a fall-through is not a call. 0x003E3DB0 (40 bytes, header 0x00190000, s
 added below as (b). Nothing in the inventory needs fixing. (Checked: the instruction streams at 0x003E3C88 to 0x003E3D70 and the
 inventory and analysis-export rows for 0x003E3CB0, 0x003E3D2C and 0x003E3DB0.)
 
+## Ported (ALBW-122)
+
+The bookkeeping half of (a) is native C++ in `src/game/graphics/gpu_memory.h/.cpp` (namespace `albw::gpu`): block ids, nodes and
+buckets (0x00600148, 0x005FF418, 0x005FF850, 0x005FF9AC, 0x00496204), the cursor, end, one-shot word and flags (0x00601378,
+0x00601450, 0x005FEF14, 0x005FFBDC), buffer ids and typed buffer sizes (0x0060027C, 0x005FF5DC, 0x005FEF2C, 0x005FFAF0), the
+record list (0x005FEEAC, 0x00590520, 0x00106030), appending and closing records (0x00601468, 0x00602214) and the fifteen
+read-back queries 0x200-0x20E (0x006003D8). The counts and sizes are bookkeeping numbers (#848): each node still asks the memory
+hooks for the original's sizes (0x44, 0x1C, 0x28, a block's command space plus 28 bytes a record), so the allocator sees the same
+history. Sending records, the register read, the flush and the queue lock go to `GpuDriver`, the renderer's side (FIX (A) rows).
+Tested against the original in Unicorn (`gpu_memory_blocks`, `_buffers`, `_records`, `_list`): drawn request histories, every
+answer, every hook and driver call, and every byte of the state compared after each step. Left for ALBW-123: the (a) half of
+0x006006B0, which goes with the manager's start (slot +0x98, 0x00322CF4). Not in any story's list: 0x005FF6E4 (query 0x402, read
+by the door in ALBW-117).
+
 ## Open items
 
 - The "register write" and "register read" names are for the argument patterns (address, buffer, size) of the two bodies; the
