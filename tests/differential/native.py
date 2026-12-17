@@ -28,7 +28,9 @@ SOURCES = [
       '-Wno-pointer-to-int-cast']),
 ]
 HARNESS = 'tests/native/harness.cpp'
-COMMON = ['-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-fPIC', '-w', '-I' + str(ROOT / 'src' / 'crt')]
+COMMON = ['-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-w', '-I' + str(ROOT / 'src' / 'crt')]
+if sys.platform != 'win32':
+    COMMON.append('-fPIC')    # clang refuses -fPIC for the Windows target, where every object is position independent already
 
 
 def build_dir():

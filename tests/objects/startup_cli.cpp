@@ -411,11 +411,14 @@ int main() {
             for (int32_t i = 0; i < HeapMgr::sRootHeaps.count; ++i)
                 heaps.push_back(HeapMgr::sRootHeaps.items[i]);
         } else if (op == "n") {   // operator new and new[] with no heap given: with no current heap, then the root
-            answer = hex(addr(sead::allocFromHeap(uint32_t(n), nullptr, 4, size_t(n)))) + "," +
-                     hex(addr(sead::allocFromHeap(uint32_t(n), nullptr, 4, size_t(n))));
+            // One statement for each call: the operands of a + have no order, and a Windows compiler takes them right to left.
+            const std::string first = hex(addr(sead::allocFromHeap(uint32_t(n), nullptr, 4, size_t(n))));
+            const std::string second = hex(addr(sead::allocFromHeap(uint32_t(n), nullptr, 4, size_t(n))));
+            answer = first + "," + second;
             Heap* prev = HeapMgr::setCurrentHeap_(root());
-            answer += "," + hex(addr(sead::allocFromHeap(uint32_t(n), nullptr, 4, size_t(n)))) + "," +
-                      hex(addr(sead::allocFromHeap(uint32_t(n), nullptr, 4, size_t(n))));
+            const std::string third = hex(addr(sead::allocFromHeap(uint32_t(n), nullptr, 4, size_t(n))));
+            const std::string fourth = hex(addr(sead::allocFromHeap(uint32_t(n), nullptr, 4, size_t(n))));
+            answer += "," + third + "," + fourth;
             HeapMgr::setCurrentHeap_(prev);
             heaps.push_back(root());
         } else if (op == "N") {   // the main device mounted again under a name
@@ -449,14 +452,15 @@ int main() {
             for (int32_t i = 0; i < HeapMgr::sRootHeaps.count; ++i)
                 heaps.push_back(HeapMgr::sRootHeaps.items[i]);
         } else if (op == "again") {
-            answer = hex(addr(sead::ThreadMgr::createInstance(root()))) + "," +
-                     hex(addr(sead::GlobalRandom::createInstance(root()))) + "," +
-                     hex(addr(sead::ResourceMgr::createInstance(root()))) + "," +
-                     hex(addr(sead::FileDeviceMgr::createInstance(root()))) + "," +
-                     hex(addr(albw::GxAllocator::createInstance(root()))) + "," +
-                     hex(addr(albw::ResourceRoot::createInstance(root()))) + "," +
-                     hex(addr(albw::Singleton007125B0::createInstance(root()))) + "," +
-                     hex(addr(albw::Singleton00712588::createInstance(root())));
+            const std::string t = hex(addr(sead::ThreadMgr::createInstance(root())));
+            const std::string g = hex(addr(sead::GlobalRandom::createInstance(root())));
+            const std::string r = hex(addr(sead::ResourceMgr::createInstance(root())));
+            const std::string f = hex(addr(sead::FileDeviceMgr::createInstance(root())));
+            const std::string gx = hex(addr(albw::GxAllocator::createInstance(root())));
+            const std::string rr = hex(addr(albw::ResourceRoot::createInstance(root())));
+            const std::string s7 = hex(addr(albw::Singleton007125B0::createInstance(root())));
+            const std::string s8 = hex(addr(albw::Singleton00712588::createInstance(root())));
+            answer = t + "," + g + "," + r + "," + f + "," + gx + "," + rr + "," + s7 + "," + s8;
         } else if (op == "G") {
             sead::GlobalRandom::sSingletonDisposer_->~SingletonDisposer<sead::GlobalRandom>();
             heaps.push_back(root());

@@ -48,8 +48,9 @@ def game_flags():
     return [l.strip() for l in (ROOT / 'shared/game_flags.txt').read_text().splitlines() if l.strip().startswith('-')]
 
 
+PIC = [] if sys.platform == 'win32' else ['-fPIC']    # clang refuses -fPIC for the Windows target
 GAME_FLAGS = ['-I' + str(ROOT / 'src/crt'), '-I' + str(UPD / 'shared/include'), '-include', str(ROOT / 'src/crt/armcc_compat.h'),
-              '-Wno-everything', '-Werror=pointer-to-int-cast', '-fPIC'] + game_flags()
+              '-Wno-everything', '-Werror=pointer-to-int-cast'] + PIC + game_flags()
 BUF = 0x10000        # the bytes behind a pointer while the original's footprint is found; a gap as large follows each
 MIN_CASES, EXTRA, CAP = 24, 16, 400
 
@@ -219,7 +220,7 @@ def build(addrs, failed=None):
         return None, None, canon
     if len(upstream_srcs) < len(srcs):      # our definitions of the globals
         obj = out / 'globals.o'
-        p = subprocess.run([native.compiler(), '-std=c++14', '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-fPIC', '-c',
+        p = subprocess.run([native.compiler(), '-std=c++14', '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', *PIC, '-c',
                             str(ROOT / 'src/game/globals/globals.cpp'), '-o', str(obj)], capture_output=True, text=True)
         if p.returncode:
             raise RuntimeError('src/game/globals did not compile:\n' + p.stderr[-1500:])

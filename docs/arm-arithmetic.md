@@ -397,3 +397,83 @@ From the exheader's code set info (printed by `tools/dump_check.py`): text at `0
 data at `0x00693000` (439,800 bytes), data at `0x006FF000` (166,384 bytes), then a zeroed BSS of 555,588 bytes after it.
 `code.bin` is the three segments one after another, each padded to whole 4 KB pages. A stack (1 MB) and a 4 MB scratch
 region are added, and a function's return address is a mapped sentinel the emulation stops on.
+
+## x86-64 (ALBW-114, 2026-12-17)
+
+What the whole ledger gives on an x86-64 PC, and what to do about each difference. Linux: Ubuntu 24.04 under WSL2, clang 19.1.7, Python 3.12,
+Unicorn 2.1.4, SDL3 3.4.8 built from source; Windows 11 x64: clang 23.1.4 with the Visual Studio headers, Python 3.11, SDL3 built with MSVC. Each host has
+its own ledger file; each ran the whole ledger once on the commit under test.
+
+| Host | Tests | Pass | Fail |
+|---|---:|---:|---:|
+| Linux x86-64 | 553 | 532 | 21, all `upstream_*` (below) |
+| Windows x64 | 553 | 507 | 46: 45 `upstream_*` and `startup_chain`, one cause (below) |
+| Mac (ARM64) | 553 | see the story's check-in | |
+
+Every test of our own code passes on Linux x86-64, the ones that need the reference dump (`ALBW_DUMP`) included.
+
+### Which differences, from the 21 Linux failures (each read from the failing lines)
+
+Upstream's sources are compiled as they are, so the host's arithmetic shows. Three causes, none in our own code:
+
+1. **A NaN's bits only** (the original's `0x7FC00000` or a payload passed on, x86's `0xFFC00000` or another payload; no other word differs). 19 functions:
+   `0x00524898, 0x0052B2BC, 0x00551D70, 0x003E1980, 0x002D3B08, 0x002D3B54, 0x001215C0, 0x0037C320, 0x003EE36C, 0x00413F7C, 0x0041F5E4, 0x004F86FC,
+   0x0068A3EC, 0x0068A458, 0x0068A560, 0x0014D994, 0x00280948, 0x002B8AFC, 0x0031A110` (groups `upstream_enemies_5/7/8`, `engine_1`, `sound_lib_1`,
+   `unknown_1/2/6/7/10/11/12/13/17/19`). These are the cases #693 and #857 are about.
+2. **A float cut to an integer outside the integer's range, or a NaN.** C leaves it undefined; the VFP gives 0 for a NaN and the nearest limit for an overflow,
+   `cvttss2si` gives `0x80000000` for both. Seen in `0x00224FB8` (`(s32)v`: `7fc00000` gives `0` against `0x80000000`, `4f000000` gives `0x7fffffff` against
+   `0x80000000`), `0x00429F94` (the rounding helper, `-FLT_MAX`), `0x0040D914`, `0x002AB1CC`, `0x002F14EC` (`(unsigned)(long long)` of a float),
+   `0x0041D698` (`acc - (float)(s32)acc` with a NaN), `0x0051D2CC`, `0x00489A8C` (`(unsigned)(d / b)`) and the two that stop on a memory fault because the
+   cast is an array index, `0x00689F5C` (`(int)(x * (n - 1))`; a NaN gives index `-2^31`). `0x0056B678` also faults and has no float in it (a drawn offset from a
+   buffer): **cause not determined**, most likely the address space around the test's buffers.
+   Our helpers (`albw_f32_to_s32` and its kin, `src/crt/arm_float.h`, tested by `conv_*`) give the VFP's answer on x86; they cannot reach upstream's as-is code.
+3. **An integer divide by zero.** `0x0011F198` (`hash % mod`, the string hash) stops with SIGFPE on x86 (`idiv` traps); the original's library routine does not
+   trap. What the emulated original answers for a zero divisor (the dividend) is taken from code the harness cannot run completely (the library's divide-by-zero
+   hook is not set up in the emulator), so it is not evidence of what the 3DS does. Our own code must test a divisor first; nothing in `src/game` divides by a
+   drawn integer today (not searched beyond the `src/game` sources compiled for the census below).
+
+### The decision for upstream's code compiled as it is
+
+Between (a) a flag or a wrapper that gives the VFP's results on x86 and (b) listing the differences: **(b)**, for these reasons (read, not guessed):
+
+- SSE and AVX have no default-NaN mode and no saturating float-to-integer conversion, so no compiler flag can give the VFP's NaN bits or its conversion
+  (`-fno-strict-float-cast-overflow` only says the result is the instruction's, which is the x86 one).
+- A wrapper has to sit around every float operation of every upstream source (a replacement type for `float`, or a compiler pass that canonicalizes each result): not
+  a flag, and it changes the code the tests exist to check as it is.
+- Under #857 the 3DS's NaN is matched bit for bit on every host, and our own code does it with `albw_f32_canon`; the 19 functions of cause 1 and the 11 of causes 2
+  and 3 are therefore **not to be linked as they are on x86**: each is a small function (the 30 total are 2,440 bytes by the inventory's sizes: 1,452 and 988), to be ported by hand with the helpers, as #847 plans for all
+  of upstream's code. Until then they pass on Linux and Mac only on the inputs the tests draw; on an x86 PC they can differ for a NaN or an out-of-range cast.
+
+### Flush to zero after rounding
+
+SSE flushes a result after rounding, the VFP before it, so a result that is just below `FLT_MIN` and rounds up to it differs ("A known x86-64 divergence"). Which
+operations can land there:
+
+- **Add and subtract cannot**: the exact sum of two floats is a multiple of the smallest denormal (2^-149), so a sum below `FLT_MIN` is exactly representable and
+  nothing rounds. **Square root cannot**: with denormals read as zero, the smallest input is `FLT_MIN` and its root is about 1e-19. Integer to float cannot (the smallest
+  nonzero result is 1).
+- **Multiply and divide can**, and so can the multiply inside a multiply-accumulate (`vmla`, `vmls`, `vnmls`: the VFP rounds the product, then the sum). Narrowing
+  from double can; `albw_f32_from_f64` handles it.
+- **Census** of our game code (`src/game`, `src/crt`, `src/app`, each source compiled with `-O2 -emit-llvm` and its `fmul` and `fdiv` counted):
+  468 multiplies and divides in 15 files (`mtx_math` 134, `camera_math` 83, `euler_angles` 52, `projection_math` 49, `texcoord_math` 48, `interpolation` 34, `vec_math` 12,
+  `geometry_leaves` 11, `frame_times` 9, `fast_math` 7, `color_pack` 7, `fading_wave` 7, `viewport_math` 4, `numeric_leaves` 3, `step_motion` 1). The projection
+  matrices use `albw_f32_mul_fz`; the rest do not.
+- **Found by tests on x86: none further.** All of those files' tests pass on Linux x86-64 on the inputs they draw, which include `FLT_MIN`, the denormals and values one bit
+  from them, but a product within one step of `FLT_MIN` needs two operands chosen together, which the draws rarely make. So the other 400-odd sites are **not proven** safe or
+  unsafe: no input found reaching the edge, and none proven unable to. A test that draws operand pairs at the edge for every function with a float multiply or divide is the
+  open work; it needs each function's signature, and was not written here.
+
+### The harness on Windows
+
+- `-fPIC` is dropped for the Windows target in `tests/differential/native.py`, `tests/upstream/upstream_run.py` and `tests/arith/arith_run.py`; `tests/native/harness.cpp` and
+  `tests/arith/arith_lib.cpp` mark their entry points `__declspec(dllexport)` (a Windows DLL exports only what is marked).
+- **Unicorn's calling convention on Windows is not an issue**: the emulated code never calls the host, and the host functions are called through `ctypes.CDLL`, which uses the one
+  Win64 convention the DLL was built for (there is no `ms_abi` against `sysv` choice on x64 Windows). Evidence: `cross_003E2298`, `conv_*`, `round60_*`, `strlen_*`,
+  `nan_default` and the six `arith_*` tests pass on Windows.
+- **`startup_chain` found a real order dependence in a test program**: `tests/objects/startup_cli.cpp` made two heap calls in one `a + "," + b` expression, and clang for the
+  Windows target evaluates the operands right to left, which swapped two addresses. Now one statement for each call. (The game's own code was not at fault in this case; `grep`
+  for the same shape in `src/game` was not done.)
+- **What still fails on Windows, one cause:** the upstream tests (45 `upstream_*` groups and `startup_chain`, which also builds upstream's sources) rename the symbols of each compiled
+  source with `llvm-objcopy --redefine-sym` and `--keep-global-symbol`, and `llvm-objcopy` refuses both for COFF ("option is not supported for COFF"). GNU `objcopy` accepts them for PE
+  files but is not installed on the PC (and was not installed for this story). A fix is one of: GNU binutils on the PC, or renaming at compile time with `-D` for each symbol. So the
+  Windows comparison of upstream's code with the original was **not run**; the arithmetic it would show is the x86-64 one above.

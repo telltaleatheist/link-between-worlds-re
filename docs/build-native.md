@@ -56,6 +56,7 @@ SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy build/albw_viewer --headless --fra
 
 The ledger tests need `clang++` (a recent one: `-fdenormal-fp-math=preserve-sign`), `pkg-config` finding SDL3 (`PKG_CONFIG_PATH=$HOME/sdl3/lib/pkgconfig`,
 `LD_LIBRARY_PATH=$HOME/sdl3/lib`) and Python with `unicorn` and `capstone`. Keep the host's results in their own ledger file (`ALBW_TEST_LEDGER`).
+Without root, clang 19 comes from the LLVM release tarball (`LLVM-19.1.7-Linux-X64`, put first on `PATH`, with `CXX`, `CC` and `LLVM_OBJCOPY` set); give `pkg-config` a copy of `sdl3.pc` without its `-Wl,-rpath` (`datapath_binary_clean` reads the rpath as a build-machine path and fails); `ALBW_DUMP` names the reference dump for the tests that read it, and both it and `code.bin` are deleted from the PC after the run.
 
 ## Windows (x64)
 
@@ -81,14 +82,11 @@ and so is the page count line of `--pages`.
 The platform tests, every ledger test run once on each host with its own ledger file: all pass on Linux and on Windows except the groups below, which are
 about the test harness or upstream's compiled code, not our game code, and are left for the lead.
 
-- **Windows, harness:** `tests/differential/native.py` builds the original's matched functions with `-fPIC`, which clang refuses for the Windows target
-  (`unsupported option '-fPIC'`). Every test that builds one of them stops there: `arith_*`, `conv_*`, `cross_*`, `nan_default`, `round60_*`, `strlen_*`
-  and `upstream_*`. The Unicorn side itself was not reached, so whether its calling convention works on Windows is **not checked**.
-- **Linux and Windows, upstream's code:** a set of `upstream_*` tests compare upstream's compiled code with the original and differ where a NaN is
-  produced: x86-64 gives a different sign and payload than the VFP's default NaN. Our own code uses `albw_f32_canon` (`src/crt/arm_float.h`) and
-  `albw_f32_mul_fz` (`src/crt/arm_mul_fz.h`) where a NaN or a flushed product can be seen; upstream's files are not ours to change here.
-- **Not decided:** SSE flushes a denormal result after rounding, the VFP before it. `albw_f32_mul_fz` covers the product in the projection matrices; other
-  places that can show it are not searched.
+- **Windows, harness:** fixed in ALBW-114: `-fPIC` is dropped for the Windows target and the harness DLLs export their entry points. The arithmetic and conversion tests
+  (`arith_*`, `conv_*`, `cross_*`, `nan_default`, `round60_*`, `strlen_*`) pass on Windows. Still failing there: the 45 `upstream_*` groups and `startup_chain`, because
+  `llvm-objcopy` cannot rename symbols in COFF files (docs/arm-arithmetic.md, "The harness on Windows").
+- **Linux and Windows, upstream's code:** 21 `upstream_*` groups differ on x86-64: 19 functions by a NaN's bits, 11 by float-to-integer casts outside the range and one integer divide by
+  zero. Our own code passes every test on Linux x86-64. The functions, the decision and the flush-to-zero census are in docs/arm-arithmetic.md, "x86-64".
 
 What the cross-host runs found and fixed here: MSVC's lack of `__attribute__((format))`, the `max` macro, `std::vector<std::pair<std::string, T>>` of an
 incomplete `T` (libstdc++ refuses it; `ByamlField` now), a NaN's sign in four engine functions, a flush-to-zero product in the projection matrices, and a

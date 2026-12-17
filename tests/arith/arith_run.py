@@ -11,7 +11,7 @@ ROOT = native.ROOT
 SRC = ['tests/arith/arith_run.py', 'tests/arith/arith_lib.cpp', 'src/crt/arm_arith.h', 'src/crt/arm_float.h',
        'shared/game_flags.txt']
 FLAGS = [l.strip() for l in (ROOT / 'shared/game_flags.txt').read_text().splitlines() if l.strip().startswith('-')] + \
-    ['-fPIC', '-std=c++14', '-Wall', '-Werror']   # the flags upstream's sources get, so the helpers compute as they will there
+    ([] if sys.platform == 'win32' else ['-fPIC']) + ['-std=c++14', '-Wall', '-Werror']   # the flags upstream's sources get, so the helpers compute as they will there
 _lib = []
 
 
