@@ -74,6 +74,53 @@ build-msvc\albw_viewer.exe --headless --frames 120 --dump game.3ds --write-dir s
 The platform tests build with `clang++` (LLVM for Windows, in the Visual Studio command prompt for the headers) through the ledger; `pkg-config` (pkgconf) with a
 small `sdl3.pc` pointing at the SDL3 package gives them the flags. See "Results on other hosts" for what does not run there yet.
 
+## Raspberry Pi 5 (aarch64)
+
+Checked 2026-12-17 on a Raspberry Pi 5 (4 cores, 8 GB, Debian 12, kernel 6.6 aarch64 with 4 KB pages and a 39-bit address space), from a fresh
+clone, in a scratch folder, nothing installed system-wide. The Pi has gcc 12, cmake 3.25 and ninja, SDL2 only and no clang.
+
+```sh
+# SDL3 from source into a prefix (IBus needs D-Bus, so it is off; with it on the link fails on SDL_IBus_*)
+git clone --depth 1 --branch release-3.4.8 https://github.com/libsdl-org/SDL.git SDL
+cmake -S SDL -B sdl-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$PWD/sdl3 \
+      -DSDL_X11=OFF -DSDL_WAYLAND=OFF -DSDL_LIBUDEV=OFF -DSDL_DBUS=OFF -DSDL_IBUS=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+nice ninja -C sdl-build -j3 install
+# the program and the viewer, with gcc (2 min 22 s at -j3)
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$PWD/sdl3
+nice ninja -C build -j3 albw_native albw_viewer
+SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy build/albw_native            # prints the heap tree, exits 0
+```
+
+- **The tests** need clang (the platform tests and the differential tests compile with it): the LLVM 19.1.7 aarch64 tarball unpacked in the
+  scratch folder and put first on `PATH`, a venv with `unicorn` and `capstone`, `LD_LIBRARY_PATH` set to the SDL3 prefix's `lib`, and
+  `PKG_CONFIG_PATH` pointing at a copy of `sdl3.pc` without its `-Wl,-rpath` (the same copy the WSL run needs). Own ledger file, the
+  whole ledger once: **553 tests, 0 failed, 0 not run**, about 26 minutes at `nice` on one core. aarch64's arithmetic matches the Mac's.
+- **Headless viewer:** the 44 pages hash the same as on the Mac (`--headless --pages --dump-png`: the hash of the 44 files' hashes
+  `3bc4ed4985a9` on both) and the 120-frame picture is byte-identical.
+- **Speed**, headless, the CPU renderer, `--frames 600` over a whole run (start-up included, so the real per-frame rate is higher), the
+  Pi with its owner's services running beside it, against the Mac Studio (M1 Ultra):
+
+  | viewer arguments | Pi 5 | Mac Studio |
+  |---|---|---|
+  | (none: the page overlay) | 1,388 frames/s | 2,354 |
+  | `--hud` | 1,071 | 3,760 |
+  | `--menu --hud` | 1,199 | 3,748 |
+  | `--scene FieldLight1 2` | 653 | 1,636 |
+  | `--scene DungeonCastle1 --menu` | 660 | 1,772 |
+  | `--scene FieldLight1 2 --menu`, 1200 frames | 1,198 | 3,344 |
+
+  The game steps at 60 a second, so the viewer has roughly ten to twenty times what it needs on the Pi. This measures the viewer's own
+  drawing (a still room under the HUD and the menu), not the game's renderer, which is not written yet; the GPU path was not measured.
+- **Three things the Pi found**, none Pi-specific, all fixed:
+  - The viewer freed its audio stream twice on quit (`SDL_Quit` destroys it, then `~Viewer` did again). The Mac's allocator let it pass; the
+    Pi's glibc printed `corrupted size vs. prev_size` and the window mode hung. Found with AddressSanitizer (gcc's runs on this kernel).
+  - `arith_vfp_mac` (and two more arith tests) failed 265 of 12,000 checks: the compiler moved the float operations across the inline asm
+    that switches the float mode, so a multiply ran before flush-to-zero was on and an add after it was off. The hardware flushes correctly
+    (checked with a four-line program). The six exported test functions that switch the mode are now `optnone`. The game's own code enters the
+    mode once per thread, so it does not have this.
+  - clang's AddressSanitizer cannot start on this kernel (its runtime reserves memory at a 47-bit address; the Pi has 39 bits), so the 39
+    sound and sequencer tests died at start-up. They now probe for ASan and build with UBSan alone where it does not run.
+
 ## Results on other hosts
 
 (ALBW-106, 2026-12-16.) The frame the viewer draws after 120 steps on the reference dump is byte-identical on the Mac, Linux (gcc) and Windows (MSVC),
