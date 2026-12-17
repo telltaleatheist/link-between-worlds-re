@@ -1,0 +1,220 @@
+"""The reference tools (tools/ref.py, tools/field_atlas.py; docs/reference-tools.md), on made-up inputs.
+
+Not a differential test: nothing here runs the original or reads a game file. The dossier's joins run over a made-up repository folder (tables,
+an edges file, an upstream source); the atlas's declared fields run over made-up C source text; its accessed fields run over a few ARM instruction
+words written out by hand in this file; the merge and conflict listing run over records made up for it."""
+import os
+import struct
+import sys
+import tempfile
+
+import native
+from check import test
+
+ROOT = native.ROOT
+sys.path.insert(0, str(ROOT / 'tools'))
+import field_atlas  # noqa: E402
+import ref  # noqa: E402
+
+SRC = ['tests/differential/test_reference_tools.py', 'tools/ref.py', 'tools/field_atlas.py', 'tools/upstream_root.py']
+
+INVENTORY = ('address\tsize\tupstream_status\tupstream_source\tsubsystem\tevidence\tported_where\treaching_tests\tinline_data\tpointer_class\n'
+             'AAAA0000\t48\thonest\tsrc/w/a.cpp\tplayer\tstring: x\t\tt_up_1\t\tfree\n'
+             'AAAA0030\t20\tunmatched\t\tunknown\tno evidence\tsrc/game/x.cpp porter\tt_own\t\t\n'
+             'AAAA0050\t8\thonest\tsrc/w/c.cpp\tplayer\tno evidence\t\t\t\tlayout\n'
+             'AAAA0060\t8\tunmatched\t\tunknown\tno evidence\t\t\t\t\n')
+PORTED = ('address\tstatus\tported_where\treaching_tests\tstory\tnote\n'
+          'AAAA0030\tfull\tsrc/game/x.cpp porter\tt_own,t_both\tALBW-1\tdone by hand\n')
+ARITH = ('address\tclass\tsource\tshift\tnarrow\tfcmp_const\tfcmp_const_int\tfcmp\tfdiv_const\tfdiv_recip\tfsum\tfbits\thand\tblocked_by\n'
+         'AAAA0000\tfree\tsrc/w/a.cpp\t2\t0\t0\t0\t0\t0\t0\t0\t0\tshift\tAAAA0060 (#1)\n')
+BLOCKERS = 'address\tnote\nAAAA0000\tneeds the object model\n'
+LINKED = ('address\tsize\tsubsystem\tsource\tsymbol\tret\tparams\tcallees\tglobals\n'
+          'AAAA0000\t48\tplayer\tsrc/w/a.cpp\tsym\tvoid\tptr\t-\tBBBB0010=g_thing\n')
+GLOBALS = 'address\tspan\tregion\tsymbols\tinitializers\tusers\tverdict\nBBBB0010\t4\tdata\tg_thing\t-\t1\tok\n'
+GUSERS = 'address\tverdict\nAAAA0000\tok\n'
+EDGES = ('AAAA0050 AAAA0000 C\nAAAA0000 AAAA0030 C\nAAAA0000 AAAA0060 C\nAAAA0000 AAAA0060 D\nAAAA0030 AAAA0030 D\n'
+         '@00693008 AAAA0000 V\n@0069300C AAAA0030 V\n@00693010 AAAA0050 V\n@00693100 AAAA0060 V\n')
+
+
+def make_repo(tmp):
+    def w(rel, text):
+        p = os.path.join(tmp, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, 'w').write(text)
+    w('docs/port-inventory.tsv', INVENTORY)
+    w('docs/ported.tsv', PORTED)
+    w('shared/arith_patterns.tsv', ARITH)
+    w('shared/blocker_notes.tsv', BLOCKERS)
+    w('shared/upstream_linked.tsv', LINKED)
+    w('shared/game_globals.tsv', GLOBALS)
+    w('shared/global_users.tsv', GUSERS)
+    w('docs/glitches.md', '# Glitches\n\n- the wave stops (AAAA0030)\n- unrelated entry (12345678)\n')
+    w('up/src/w/a.cpp', 'void func_AAAA0000(void* a) {}\n')
+    w('an/edges.txt', EDGES)
+    return ref.Data(repo=tmp, upstream=os.path.join(tmp, 'up'), analysis=os.path.join(tmp, 'an'), code_bin=os.path.join(tmp, 'none.bin'))
+
+
+@test('reftools_dossier', sources=SRC)
+def _dossier(c):
+    with tempfile.TemporaryDirectory() as tmp:
+        data = make_repo(tmp)
+        d = ref.dossier(data, '0xaaaa0000', with_source=True)
+        c.check(d['address'] == 'AAAA0000', 'an address is read with 0x and any case')
+        c.check(d['inventory']['size'] == '48' and d['inventory']['subsystem'] == 'player', 'the inventory row')
+        c.check(d['pointer_class'] == 'free', 'the pointer class')
+        c.check(d['arith']['shift'] == '2' and d['arith']['hand'] == 'shift', 'the arithmetic patterns')
+        c.check(d['blocked_by'] == ['AAAA0060 (#1)', 'needs the object model'], 'blocked_by from the arithmetic table, then the blocker notes: %s' % d['blocked_by'])
+        c.check(d['ported'] is None, 'no ported row: None')
+        c.check(d['upstream']['present'] and 'func_AAAA0000' in d['upstream']['text'], 'upstream source found in the upstream folder and read on request')
+        c.check([n['address'] for n in d['callers']] == ['AAAA0050'] and d['callers'][0]['status'] == 'honest', 'callers with their status')
+        c.check([n['address'] for n in d['callees']] == ['AAAA0030', 'AAAA0060'], 'callees: %s' % d['callees'])
+        c.check(d['callees'][0]['status'] == 'ported' and d['callees'][1]['status'] == 'unmatched', 'a ported callee reads ported, another its upstream status')
+        c.check(d['globals'] == [{'address': 'BBBB0010', 'symbol': 'g_thing', 'region': 'data', 'verdict': 'ok'}], 'the global with its verdict: %s' % d['globals'])
+        c.check(d['global_verdict'] == 'ok', 'the global-use verdict of the function')
+        c.check(d['tests'] == ['t_up_1'], 'tests from the inventory')
+        c.check(d['vtable'] == [{'slot': '00693008', 'table': '00693008', 'index': 0, 'table_slots': 3}], 'its vtable slot: %s' % d['vtable'])
+        c.check(d['glitches'] == [], 'no glitch names it')
+        p = ref.dossier(data, 'AAAA0030')
+        c.check(p['ported']['story'] == 'ALBW-1' and p['ported']['status'] == 'full', 'the ported row')
+        c.check(p['tests'] == ['t_own', 't_both'], 'tests from the inventory and the ported table, once each: %s' % p['tests'])
+        c.check(p['glitches'] == ['- the wave stops (AAAA0030)'], 'the glitch entry naming it')
+        c.check(p['data_references_from'] == ['AAAA0030'], 'data references to it')
+        c.check([v['index'] for v in ref.dossier(data, 'AAAA0050')['vtable']] == [2], 'a later slot of the same table is index 2')
+        q = ref.dossier(data, 'AAAA0060')
+        c.check(q['vtable'][0]['table'] == '00693100' and q['vtable'][0]['table_slots'] == 1, 'a slot far from the others is its own table')
+        z = ref.dossier(data, 'ABCD0000')
+        c.check(z['inventory'] is None and z['callers'] == [], 'an address the inventory does not know still gives a dossier')
+        try:
+            ref.norm('not hex')
+            c.check(False, 'a bad address is refused')
+        except ValueError:
+            c.check(True, 'a bad address is refused')
+        text = ref.render(d, True)
+        c.check('blocked by: AAAA0060 (#1); needs the object model' in text and 'upstream source: extern/albw-decomp-ai/src/w/a.cpp (present)' in text,
+                'the text names what the joins found')
+        c.check(ref.render(ref.dossier(data, 'AAAA0060')).count('callees (0)') == 1, 'an empty list reads as zero')
+
+
+def words(*w):
+    return struct.pack('<%dI' % len(w), *w)
+
+
+@test('reftools_declared_fields', sources=SRC)
+def _declared(c):
+    text = '''
+    /* a comment with struct X { u8 a; }; in it */
+    typedef struct Inner { u16 mA; u16 pad[1]; } Inner;
+    typedef struct A { u32 vt; u8 pad4[0x2e - 4]; u16 m2E; Inner in; float mensurate[2 * 2]; u32* ptr; int (*cb)(int); } A;
+    typedef struct B { u8 m0; u8 pad1[3]; u32 m9; } B;
+    typedef struct G { u8 a; u32 b; u16 c; u8 d; double e; } G;
+    typedef struct C : A { u32 x; } C;
+    typedef struct D { u8 y[N]; u32 z; } D;
+    typedef struct E { Unknown u; u32 z; } E;
+    struct F { u8 q; };
+    extern "C" void func_00123456(A* self, int n) { B* b = (B*)self; C* c = (C*)dynCast(self); }
+    '''
+    s = field_atlas.parse_structs(text)
+    c.check({'Inner', 'A', 'B', 'C', 'D', 'E', 'F'} <= set(s), 'every struct and typedef is found: %s' % sorted(s))
+    c.check('X' not in s, 'a struct named inside a comment is not one')
+    a = field_atlas.declared_fields(s['A'], s)
+    by = {f['offset']: f for f in a}
+    c.check([f['name'] for f in a] == ['vt', 'm2E', 'in', 'mensurate', 'ptr', 'cb'], 'padding is skipped, the rest in order: %s' % [f['name'] for f in a])
+    c.check(by[0x2E]['size'] == 2 and by[0x2E]['conflicts'] == [], 'm2E is at 0x2E with its size, and its name agrees')
+    c.check(by[0x30]['size'] == 4 and by[0x30]['type'] == 'Inner', 'a nested struct is placed after it and has its own size')
+    c.check(by[0x34]['size'] == 16 and by[0x34]['elem'] == 4 and by[0x34]['type'] == 'float[4]', 'an array: whole size and element width, the length worked out')
+    c.check(by[0x44]['size'] == 4 and by[0x48]['size'] == 4, 'a pointer and a function pointer are 4 bytes')
+    b = field_atlas.declared_fields(s['B'], s)
+    c.check(b[1]['offset'] == 4 and b[1]['conflicts'] == ['name m9 says offset 0x9, the layout puts it at 0x4'], 'a name that disagrees with its offset is a conflict: %s' % b[1]['conflicts'])
+    g = {f['name']: f['offset'] for f in field_atlas.declared_fields(s['G'], s)}
+    c.check(g == {'a': 0, 'b': 4, 'c': 8, 'd': 10, 'e': 16}, 'members sit at their natural alignment: %s' % g)
+    c.check(field_atlas.declared_fields(s['C'], s) is None, 'a struct with a base class has no known layout')
+    c.check(field_atlas.declared_fields(s['D'], s) is None, 'a length that is not a number leaves the layout unknown')
+    c.check(field_atlas.declared_fields(s['E'], s) is None, 'a member of an unknown type leaves the layout unknown')
+    c.check(field_atlas.first_param_types(text, '00123456') == [('A', 'parameter'), ('B', 'cast'), ('C', 'cast')],
+            'the first parameter and what it is cast to: %s' % field_atlas.first_param_types(text, '00123456'))
+    c.check(field_atlas.first_param_types(text, '0000FFFF') == [], 'a function the source does not define gives nothing')
+    c.check(field_atlas.eval_count('0x10 - 4') == 12 and field_atlas.eval_count('__import__("os")') is None, 'array lengths: arithmetic only')
+
+
+@test('reftools_accesses', sources=SRC)
+def _accesses(c):
+    # ldr r1,[r0,#4]; mov r4,r0; ldrh r2,[r4,#0x10]; strb r2,[r4,#0x12]; add r5,r0,#0x20; str r1,[r6,#8]; vldr s0,[r4,#0x14]; vstr d1,[r4,#0x18]
+    code = words(0xE5901004, 0xE1A04000, 0xE1D421B0, 0xE5C42012, 0xE2805020, 0xE5861008, 0xED940A05, 0xED841B06, 0xE12FFF1E)
+    got = field_atlas.accesses(code, 0x100000)
+    c.check((4, 4, 'read') in got, 'a load through r0')
+    c.check((0x10, 2, 'read') in got, 'a halfword load through a copy of r0')
+    c.check((0x12, 1, 'write') in got, 'a byte store through the copy')
+    c.check((0x20, 0, 'address') in got, 'add rd, r0, #imm takes a member address')
+    c.check(not any(o == 8 for o, _, _ in got), 'a store through an unrelated register is not a field')
+    c.check((0x14, 4, 'read') in got and (0x18, 8, 'write') in got, 'vldr s and vstr d widths: %s' % got)
+    # mov r0, #0 overwrites this; a later [r0, #4] is not a field. bl clobbers r0-r3 and r12
+    code2 = words(0xE1A04000, 0xE3A00000, 0xE5901004, 0xE5941008, 0xEB000000, 0xE594100C, 0xE12FFF1E)
+    got2 = field_atlas.accesses(code2, 0x100000)
+    c.check(got2 == [(8, 4, 'read'), (12, 4, 'read')], 'a register written otherwise is not this any more; a call leaves callee-saved copies: %s' % got2)
+
+
+@test('reftools_installers', sources=SRC)
+def _installers(c):
+    # a function at 0x100000: ldr r1,[pc,#12] (pool at 0x100014); str r1,[r0]; bx lr; and a second function at 0x10000C that loads the same value but never stores it
+    vptr = 0x00693000
+    ws = [0xE59F100C, 0xE5801000, 0xE12FFF1E,
+          0xE59F1004, 0xE12FFF1E, 0, vptr, 0]
+    # words 0..2: function A; 3,4: function B; 5: padding; 6: the pool (address 0x100018): A's ldr is at 0x100000 and reads 0x100008+0xC = 0x100014
+    ws[5] = vptr
+    ws[6] = 0
+    loads = field_atlas.literal_loads(ws)
+    c.check((0x100000, 1) in loads[0x100014], 'ldr rd,[pc,#imm] is found with its pool address: %s' % dict(loads))
+    pool_index = {vptr: [0x100014]}
+    got = field_atlas.installers(ws, [0x100000, 0x10000C], vptr, loads, pool_index)
+    c.check(got == [(0x100000, 0x100000, True)], 'the function that loads the table and stores it at offset 0: %s' % got)
+    ws2 = list(ws)
+    ws2[1] = 0xE1A00000       # nop in place of the store
+    got2 = field_atlas.installers(ws2, [0x100000, 0x10000C], vptr, loads, pool_index)
+    c.check(got2 == [(0x100000, 0x100000, False)], 'a load with no store after it is reported as such: %s' % got2)
+    # the same load written with the pool before it: ldr r1,[pc,#-12] at 0x100010 reads 0x100018-12 = 0x10000C
+    ws3 = [0, 0, 0, vptr, 0xE51F100C, 0xE5801000, 0xE12FFF1E]
+    loads3 = field_atlas.literal_loads(ws3)
+    c.check((0x100010, 1) in loads3.get(0x10000C, []), 'a pool before the load (the offset subtracted): %s' % dict(loads3))
+    c.check(field_atlas.installers(ws, [0x100000], 0x00693004, loads, pool_index) == [], 'a table nothing loads has no installer')
+
+
+@test('reftools_merge', sources=SRC)
+def _merge(c):
+    def decl(name, size, elem, via='parameter', typ='u32', conflicts=()):
+        return ({'offset': 8, 'size': size, 'elem': elem, 'type': typ, 'name': name, 'conflicts': list(conflicts)}, 'S', via, '00000001', 'src/a.cpp')
+
+    def rec(declared=(), accessed=None):
+        acc = {}
+        for k, v in (accessed or {}).items():
+            acc[k] = set(v)
+        return {'declared': list(declared), 'accessed': acc, 'structs': {'S'} if declared else set()}
+
+    r = field_atlas.merge_row(8, rec([decl('health', 4, 4)], {(4, 'read'): ['00000001'], (4, 'write'): ['00000002']}))
+    c.check(r['confidence'] == 'high' and r['conflicts'] == '-' and r['width'] == '4' and r['names'] == 'health', 'declared and accessed alike: high: %s' % r)
+    c.check(r['readers'] == '00000001' and r['writers'] == '00000002', 'readers and writers listed apart')
+    r = field_atlas.merge_row(8, rec([decl('hp', 4, 4), decl('life', 4, 4)]))
+    c.check(r['conflicts'] == 'declared names differ: hp/life' and r['confidence'] == 'low' and r['names'] == 'hp,life', 'two names are listed, not chosen: %s' % r)
+    r = field_atlas.merge_row(8, rec([decl('a', 4, 4), decl('b', 2, 2)]))
+    c.check('declared sizes differ: 2/4' in r['conflicts'] and r['width'] == '2/4', 'two sizes are listed: %s' % r['conflicts'])
+    r = field_atlas.merge_row(8, rec([decl('flag', 1, 1, typ='u8')], {(4, 'read'): ['00000001']}))
+    c.check('accessed with width 4, declared 1' in r['conflicts'] and r['confidence'] == 'low', 'a wider access than the declared type is a conflict: %s' % r)
+    r = field_atlas.merge_row(8, rec([decl('table', 16, 4, typ='float[4]')], {(4, 'read'): ['00000001']}))
+    c.check(r['conflicts'] == '-' and r['width'] == '16', 'an array compares the width of one element: %s' % r)
+    r = field_atlas.merge_row(8, rec(accessed={(4, 'read'): ['00000001'], (8, 'read'): ['00000003']}))
+    c.check('accessed with several widths: 4/8' in r['conflicts'], 'two widths with nothing declared: a conflict')
+    r = field_atlas.merge_row(8, rec(accessed={(4, 'read'): ['00000001']}))
+    c.check(r['confidence'] == 'single access' and r['names'] == '-', 'one access, no declaration: single access')
+    r = field_atlas.merge_row(8, rec([decl('m8', 4, 4, conflicts=['name m8 says offset 0x9, the layout puts it at 0x8'])]))
+    c.check('name m8 says' in r['conflicts'], 'a declaration\'s own conflict is carried')
+    r = field_atlas.merge_row(8, rec([decl('v', 0, 0, typ='Vec3'), decl('w', 4, 4)]))
+    c.check('declared sizes differ' not in r['conflicts'], 'an unknown size (0) is not a conflict')
+    with tempfile.TemporaryDirectory() as tmp:
+        k = field_atlas.Class(0x00693000, [(0x693008, '00000001')])
+        k.methods['00000001'] = 'slot 0'
+        k.installers = [(0x100000, 0x100000, True)]
+        k.fields = {8: rec([decl('hp', 4, 4)], {(4, 'read'): ['00000001']}), 4: rec(accessed={(2, 'write'): ['00000001']})}
+        field_atlas.write_atlas([k], tmp)
+        rows = [l.split('\t') for l in open(os.path.join(tmp, 'fields.tsv')).read().splitlines()]
+        c.check(rows[0] == field_atlas.FIELD_COLS and [r[1] for r in rows[1:]] == ['0x4', '0x8'], 'fields.tsv: the header, then the offsets in order: %s' % [r[1] for r in rows])
+        crow = open(os.path.join(tmp, 'classes.tsv')).read().splitlines()[1].split('\t')
+        c.check(crow[0] == '00693000' and crow[3] == '00100000' and crow[4] == '2', 'classes.tsv: the class, its installer and field count: %s' % crow)
