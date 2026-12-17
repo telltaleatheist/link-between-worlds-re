@@ -104,3 +104,9 @@ and a look at some of its pictures; the music on a real dump beyond a headless r
 `--hud` draws our HUD (hearts, the rupee counter, the energy gauge and the X and Y items) over a stand-in game view, 400 by 240, from the game's own art (docs/hud.md). With `--menu` too, the HUD is under the menu: hidden while it is open, or dimmed (shared/hud.toml, `under_menu`). Where each element sits is in shared/hud.toml.
 
 The pad changes the HUD's values so every state can be seen (with `--menu`, these work while the menu is closed): D-pad up and down, a quarter heart; D-pad left and right, the hearts held (1 to 20); A and B, one rupee; R and L, a hundred; X and Y, a tenth of the gauge; Start, the large gauge; the left stick, the X item (left and right) and the Y item (up and down).
+
+## A room behind the HUD and the menu
+
+`--scene <stage> [room]` draws a room from your copy under the HUD (it turns the HUD on) and the menu, instead of the solid stand-in color: the
+stage's static models and Link, through the game's camera, drawn once and kept. A room that cannot be drawn falls back to the stand-in color with a
+note on the terminal. `docs/scene.md` says how a room is chosen, what is left out and what is a stand-in.

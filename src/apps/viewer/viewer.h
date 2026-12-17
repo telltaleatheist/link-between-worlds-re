@@ -4,6 +4,7 @@
 // docs/viewer.md says how to build and run it.
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -27,6 +28,7 @@
 #include "stick_repeat.h"
 #include "page_targets.h"
 #include "romfs.h"
+#include "scene_load.h"
 #include "sound_player.h"
 #include "string_table.h"
 
@@ -83,6 +85,16 @@ public:
     void set_hud(const std::string& toml_text);
     bool hud_mode() const { return hud_ != nullptr; }
     albw_ui::HudState& hud_state() { return hud_state_; }
+    // Draws a real room behind the HUD and the menu (docs/scene.md): `stage` is a stage name ("DungeonCastle1"), `room` which of its placed models the camera
+    // and Link are put on. Drawn once, here, and kept; a scene that cannot be drawn falls back to the stand-in view with a note. Returns whether the room
+    // was drawn. After open() and before the first image().
+    bool set_scene(const std::string& stage, int room);
+    bool scene_ready() const { return scene_ok_; }
+    // Tests only: draws the room with `fn` instead of the player's files.
+    typedef std::function<bool(const std::string& stage, int room, albw_gfx::cpu::SceneResult*, SceneReport*)> SceneRenderFn;
+    void use_scene_renderer(SceneRenderFn fn) { scene_render_ = std::move(fn); }
+    int scene_renders() const { return scene_cache_.renders(); }
+    const albw_viewer::SceneReport& scene_report() const { return scene_report_; }
     // The size of image(): the touch screen's, the menu's, or the HUD view's.
     int view_width() const { return menu_ ? kMenuWidth : hud_ ? kHudViewWidth : kScreenWidth; }
     int view_height() const { return menu_ ? kMenuHeight : hud_ ? kHudViewHeight : kScreenHeight; }
@@ -175,7 +187,17 @@ private:
     albw_ui::RasterImage slide_old_, menu_canvas_;
     std::unique_ptr<albw_ui::HudConfig> hud_;
     albw_ui::HudState hud_state_;
+    void draw_game_view(albw_ui::RasterImage* canvas, int y0, int strength);   // the scene, or the stand-in color, over 400 x 240 at y0
     albw_ui::RasterImage hud_layer_, hud_canvas_;
+    bool render_scene_now(albw_gfx::cpu::SceneResult* out);
+    std::string scene_key() const;
+    SceneRenderFn scene_render_;
+    std::unique_ptr<SceneLoader> scene_loader_;
+    albw_gfx::cpu::SceneCache scene_cache_;
+    albw_viewer::SceneReport scene_report_;
+    std::string scene_stage_;
+    int scene_room_ = 0;
+    bool scene_ok_ = false;
     std::string hud_layer_key_;
     bool have_states_ = false;
     albw_assets::Layout posed_layout() const;                 // the page's layout with its animations and rows applied

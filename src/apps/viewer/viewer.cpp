@@ -442,11 +442,49 @@ void Viewer::draw_hud_layer(albw_ui::RasterImage* canvas, int x, int y, int stre
     albw_ui::compose_over(canvas, hud_layer_, x, y, 100);
 }
 
+static void put_px(albw_ui::RasterImage* img, int x, int y, uint8_t r, uint8_t g, uint8_t b, int a);
+
+std::string Viewer::scene_key() const {
+    return scene_stage_ + "#" + std::to_string(scene_room_) + "@" + std::to_string(kHudViewWidth) + "x" + std::to_string(kHudViewHeight);
+}
+
+bool Viewer::render_scene_now(albw_gfx::cpu::SceneResult* out) {
+    if (scene_render_) return scene_render_(scene_stage_, scene_room_, out, &scene_report_);
+    return scene_loader_->render(scene_stage_, scene_room_, out, &scene_report_);
+}
+
+bool Viewer::set_scene(const std::string& stage, int room) {
+    scene_stage_ = stage;
+    scene_room_ = room;
+    scene_loader_.reset(new SceneLoader([this](const std::string& p, std::vector<uint8_t>* o) { return read_all(p, o); }));
+    scene_cache_.clear();
+    scene_report_ = SceneReport();
+    scene_ok_ = scene_cache_.get(scene_key(), [this](albw_gfx::cpu::SceneResult* r) { return render_scene_now(r); }) != nullptr;
+    for (const std::string& n : scene_report_.notes) notes_.push_back("scene: " + n);
+    if (!scene_ok_) notes_.push_back("scene: " + stage + " could not be drawn; the stand-in view is shown instead.");
+    return scene_ok_;
+}
+
+// The game view under the HUD: the room's picture (drawn once, kept) at `strength` percent over the stand-in color, or the stand-in color alone.
+void Viewer::draw_game_view(albw_ui::RasterImage* canvas, int y0, int strength) {
+    const albw_gfx::cpu::SceneResult* r = nullptr;
+    if (scene_ok_) r = scene_cache_.get(scene_key(), [this](albw_gfx::cpu::SceneResult* o) { return render_scene_now(o); });
+    for (int y = 0; y < kHudViewHeight; y++)
+        for (int x = 0; x < kHudViewWidth; x++) {
+            uint8_t px[3] = {0x1E, 0x24, 0x30};
+            if (r && x < r->width && y < r->height) {
+                const uint8_t* s = &r->rgba[((size_t)y * r->width + x) * 4];
+                for (int c = 0; c < 3; c++) px[c] = (uint8_t)((px[c] * (100 - strength) + s[c] * strength) / 100);
+            }
+            put_px(canvas, x, y0 + y, px[0], px[1], px[2], 255);
+        }
+}
+
 const albw_ui::RasterImage& Viewer::hud_view() {
     hud_canvas_.width = kHudViewWidth;
     hud_canvas_.height = kHudViewHeight;
     hud_canvas_.rgba.assign((size_t)kHudViewWidth * kHudViewHeight * 4, 0);
-    for (size_t i = 0; i < hud_canvas_.rgba.size(); i += 4) { hud_canvas_.rgba[i] = 0x1E; hud_canvas_.rgba[i + 1] = 0x24; hud_canvas_.rgba[i + 2] = 0x30; hud_canvas_.rgba[i + 3] = 255; }
+    draw_game_view(&hud_canvas_, 0, 100);
     draw_hud_layer(&hud_canvas_, 0, 0, 100);
     return hud_canvas_;
 }
@@ -654,6 +692,8 @@ void Viewer::draw_menu() {
     menu_canvas_.height = kMenuHeight;
     menu_canvas_.rgba.assign((size_t)kMenuWidth * kMenuHeight * 4, 0);
     for (size_t i = 0; i < menu_canvas_.rgba.size(); i += 4) { menu_canvas_.rgba[i] = 0x1E; menu_canvas_.rgba[i + 1] = 0x24; menu_canvas_.rgba[i + 2] = 0x30; menu_canvas_.rgba[i + 3] = 255; }
+    // the room behind the menu: whole while the menu is shut, dimmed to the HUD's dim strength while it is open
+    if (scene_ok_) draw_game_view(&menu_canvas_, kMenuHeader, menu_->is_open() ? 35 : 100);
     const std::vector<albw_ui::MenuPage>& pages = menu_->config().pages;
     if (!menu_->is_open()) {
         if (hud_) draw_hud_layer(&menu_canvas_, 0, kMenuHeader, 100);

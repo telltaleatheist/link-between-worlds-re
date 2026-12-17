@@ -23,3 +23,10 @@ void make_sound(Blob* csar, Blob* stream);
 Blob make_msbt();
 // A Message.byaml: set "Boot" holds Gm_AppleB, set "FieldLight" holds Gm_ZooB.
 Blob make_message_map();
+
+// A model file with one model, called `name`: a floor at height 2 facing up, a ceiling at height 6 facing down and a shelf at height 4 facing up, each a
+// square 10 by 10 over x 0 to 10 and z 0 to 10 (the model has no materials of its own that the renderer could draw).
+Blob make_room_model(const char* name = "room_floor");
+// A stage file: Objs "room_floor" (scale 2, translation 100 0 0), "Invalid", one with no name, "gone_model" and "room_floor" again (rotation 0.5 about y,
+// translation 0 0 -30); System "room_floor" (scale 1, translation 5 0 0).
+Blob make_scene_stage();

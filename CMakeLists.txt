@@ -154,14 +154,22 @@ add_executable(mixer_tests EXCLUDE_FROM_ALL tests/audio/mixer_tests.cpp)
 target_include_directories(mixer_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(mixer_tests PRIVATE albw_audio)
 
+# A room drawn on the CPU (src/platform/gfx/cpu_render; docs/scene.md): the stage's static models and Link through the game's camera. Not called by the game.
+add_library(albw_scene STATIC src/platform/gfx/cpu_render/cpu_render.cpp src/platform/gfx/cpu_render/raster.cpp src/platform/gfx/cpu_render/game_camera.cpp
+            src/platform/gfx/cpu_render/scene.cpp src/platform/assets/stage.cpp src/game/engine/texcoord_math.cpp src/game/engine/projection_math.cpp
+            src/game/engine/camera_math.cpp src/game/engine/mtx_math.cpp src/game/engine/viewport_math.cpp)
+target_include_directories(albw_scene PUBLIC src/platform/gfx/cpu_render PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(albw_scene PUBLIC albw_assets albw_lighting albw_shader albw_combiner albw_texture)
+set_target_properties(albw_scene PROPERTIES CXX_STANDARD 17)
+
 # The viewer (src/apps/viewer): the touch screen's pages and the game's music from the player's own dump, in one SDL3 window, with a headless mode
 # for tests. Build it with: cmake --build build --target albw_viewer. docs/viewer.md.
-add_library(albw_viewer_core STATIC src/apps/viewer/viewer.cpp src/apps/viewer/viewer_app.cpp)
+add_library(albw_viewer_core STATIC src/apps/viewer/viewer.cpp src/apps/viewer/viewer_app.cpp src/apps/viewer/scene_load.cpp)
 target_include_directories(albw_viewer_core PUBLIC src/apps/viewer)
-target_link_libraries(albw_viewer_core PUBLIC albw_ui albw_assets albw_fs albw_audio albw_clock albw_input albw_settings albw_text SDL3::SDL3)
+target_link_libraries(albw_viewer_core PUBLIC albw_ui albw_scene albw_assets albw_fs albw_audio albw_clock albw_input albw_settings albw_text SDL3::SDL3)
 add_executable(albw_viewer EXCLUDE_FROM_ALL src/apps/viewer/main.cpp)
 target_link_libraries(albw_viewer PRIVATE albw_viewer_core)
-add_executable(viewer_tests EXCLUDE_FROM_ALL tests/viewer/viewer_tests.cpp tests/viewer/dump_maker.cpp tests/viewer/sound_maker.cpp tests/viewer/msbt_maker.cpp tests/viewer/byaml_maker.cpp)
+add_executable(viewer_tests EXCLUDE_FROM_ALL tests/viewer/viewer_tests.cpp tests/viewer/dump_maker.cpp tests/viewer/sound_maker.cpp tests/viewer/msbt_maker.cpp tests/viewer/byaml_maker.cpp tests/viewer/model_maker.cpp)
 target_include_directories(viewer_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(viewer_tests PRIVATE albw_viewer_core)
 

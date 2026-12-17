@@ -10,6 +10,8 @@
 #include "maker.h"
 #include "../../src/apps/viewer/viewer.h"
 #include "../../src/apps/viewer/viewer_app.h"
+#include "../../src/platform/assets/byaml.h"
+#include "../../src/platform/assets/stage.h"
 #include "../../src/platform/audio/sequencer.h"
 #include "../../src/platform/input/hid_pad.h"
 
@@ -455,9 +457,181 @@ static void test_hud() {
     CHECK(v.menu_open() && s.quarters == q1 + 1, "open, the same key no longer changes the HUD's values");
 }
 
+// ---- the room behind the HUD (docs/scene.md) -----------------------------------------------------------------------------------------
+
+static albw_assets::Stage scene_stage() {
+    const Blob b = make_scene_stage();
+    albw_assets::ByamlNode root;
+    albw_assets::Stage st;
+    std::string err;
+    CHECK(albw_assets::byaml_parse(b.data(), b.size(), &root, &err) && albw_assets::stage_from_byaml(root, &st, &err), "(setup) the made-up stage reads");
+    return st;
+}
+
+static void test_scene_choose() {
+    const albw_assets::Stage st = scene_stage();
+    std::vector<std::string> asked;
+    const albw_gfx::cpu::SceneChoice c = albw_gfx::cpu::choose_room_models(st, [&](const std::string& n) { asked.push_back(n); return n == "room_floor"; });
+    CHECK(c.models.size() == 3, "the three actors whose model the archive holds are chosen (two objects and the System part)");
+    CHECK(c.models.size() == 3 && c.models[0].name == "room_floor" && c.models[0].scale[0] == 2 && c.models[0].position[0] == 100 && c.models[0].position[2] == 0, "the first keeps its scale and translation");
+    CHECK(c.models.size() == 3 && c.models[1].rotation[1] == 0.5f && c.models[1].position[2] == -30, "the second keeps its rotation and translation, in the stage's order");
+    CHECK(c.models.size() == 3 && c.models[2].position[0] == 5 && c.models[2].scale[0] == 1, "the System part comes last");
+    CHECK(c.skipped_unnamed == 2, "the actor named Invalid and the one with no name are counted as unnamed");
+    CHECK(c.skipped_no_model == 1 && c.skipped_names.size() == 1 && c.skipped_names[0] == "gone_model", "a name the archive holds no model for is counted and named once");
+    bool bad = false;
+    for (const std::string& n : asked) bad = bad || n.empty() || n == "Invalid";
+    CHECK(asked.size() == 4 && !bad, "the archive is asked only about real names");
+}
+
+static void test_scene_cache() {
+    albw_gfx::cpu::SceneCache cache;
+    int calls = 0;
+    auto make = [&](uint8_t shade, bool ok) {
+        return [&calls, shade, ok](albw_gfx::cpu::SceneResult* r) {
+            calls++;
+            r->width = 2; r->height = 1; r->rgba.assign(8, shade);
+            return ok;
+        };
+    };
+    const albw_gfx::cpu::SceneResult* a = cache.get("one", make(10, true));
+    CHECK(a && calls == 1 && a->rgba[0] == 10, "the first request draws");
+    const albw_gfx::cpu::SceneResult* b = cache.get("one", make(99, true));
+    CHECK(b == a && calls == 1 && b->rgba[0] == 10, "the same key reuses the picture and draws nothing");
+    const albw_gfx::cpu::SceneResult* c = cache.get("two", make(20, true));
+    CHECK(c && calls == 2 && c->rgba[0] == 20 && cache.renders() == 2, "another key (another size or room) draws again");
+    CHECK(cache.get("bad", make(30, false)) == nullptr && calls == 3, "a draw that fails gives nothing");
+    CHECK(cache.get("bad", make(30, true)) == nullptr && calls == 3, "and is not tried again for the same key");
+    cache.clear();
+    CHECK(cache.get("bad", make(40, true)) != nullptr && calls == 4, "clearing lets the same key draw again");
+}
+
+static std::shared_ptr<const std::vector<uint8_t>> room_file(const char* name = "room_floor") {
+    return std::make_shared<const std::vector<uint8_t>>(make_room_model(name));
+}
+
+static void test_scene_geometry() {
+    using namespace albw_gfx::cpu;
+    SceneModel m;
+    m.label = "room";
+    m.file = room_file();
+    float lo[3], hi[3];
+    CHECK(scene_model_bounds(m, lo, hi) && lo[0] == 0 && lo[1] == 2 && lo[2] == 0 && hi[0] == 10 && hi[1] == 6 && hi[2] == 10, "the box of the made-up model is 10 by 4 by 10, from height 2");
+    float y = 0;
+    CHECK(scene_floor_height({m}, 5, 5, &y) && y == 2, "the floor is the lowest surface that faces up: the shelf above it and the ceiling do not count");
+    CHECK(!scene_floor_height({m}, 20, 5, &y) && !scene_floor_height({m}, 5, -1, &y), "outside the square there is no floor");
+    SceneModel moved = m;
+    moved.scale[0] = moved.scale[1] = moved.scale[2] = 2;
+    moved.position[0] = 100;
+    CHECK(scene_model_bounds(moved, lo, hi) && lo[0] == 100 && hi[0] == 120 && lo[1] == 4 && hi[1] == 12 && hi[2] == 20, "scale and translation place the model");
+    CHECK(scene_floor_height({moved}, 110, 10, &y) && y == 4 && !scene_floor_height({moved}, 5, 5, &y), "the floor moves with it");
+    SceneModel turned = m;
+    turned.rotation[1] = 3.14159265f;
+    CHECK(scene_model_bounds(turned, lo, hi) && lo[0] > -10.001f && lo[0] < -9.999f && hi[0] > -0.001f && hi[0] < 0.001f && lo[2] > -10.001f && hi[2] < 0.001f && lo[1] == 2, "a half turn about the vertical axis puts the square on the other side of the origin");
+    SceneModel low = m;
+    low.position[1] = -1;
+    CHECK(scene_floor_height({m, low}, 5, 5, &y) && y == 1, "over several models the floor is the lowest one");
+    SceneModel bad;
+    bad.file = std::make_shared<const std::vector<uint8_t>>(std::vector<uint8_t>{1, 2, 3});
+    CHECK(!scene_model_bounds(bad, lo, hi) && !scene_floor_height({bad}, 0, 0, &y), "a file that is not a model has no box and no floor");
+}
+
+static void test_scene_render_falls_back() {
+    using namespace albw_gfx::cpu;
+    SceneModel m;
+    m.label = "room";
+    m.file = room_file();
+    SceneAssets assets;
+    SceneResult r;
+    SceneCamera cam;
+    CHECK(!render_scene({m}, assets, cam, &r), "a model that cannot be drawn (no material, no shader) draws nothing");
+    CHECK(r.width == 400 && r.height == 240 && r.rgba.size() == 400 * 240 * 4 && r.meshes_drawn == 0, "the picture is still 400 by 240, empty");
+    CHECK(r.rgba[0] == 40 && r.rgba[1] == 52 && r.rgba[2] == 72 && r.rgba[3] == 255, "and holds the clear color");
+    CHECK(!r.notes.empty(), "the reason is in the notes");
+    SceneModel nofile;
+    nofile.label = "nothing";
+    CHECK(!render_scene({nofile}, assets, cam, &r) && !r.notes.empty(), "a model with no file is noted, not drawn");
+}
+
+static bool has_note(const std::vector<std::string>& notes, const char* part) {
+    for (const std::string& n : notes)
+        if (n.find(part) != std::string::npos) return true;
+    return false;
+}
+
+static void test_scene_loader() {
+    std::map<std::string, Blob> files;
+    files["World/Byaml/MadeUp_stage.byaml"] = make_scene_stage();
+    files["Archive/MadeUp.szs"] = make_sarc({{"World/MapActor/room_floor.bch", make_room_model()}});
+    SceneLoader loader([&](const std::string& p, std::vector<uint8_t>* out) {
+        auto it = files.find(p);
+        if (it == files.end()) return false;
+        *out = it->second;
+        return true;
+    });
+    albw_gfx::cpu::SceneResult r;
+    SceneReport rep;
+    CHECK(!loader.render("MadeUp", 0, &r, &rep), "the made-up room cannot be drawn without the game's shaders");
+    CHECK(rep.placed_actors == 3 && rep.models_drawn == 3, "the three placed actors each hand their model over");
+    CHECK(rep.skipped_unnamed == 2 && rep.skipped_no_model == 1 && rep.skipped_names.size() == 1 && rep.skipped_names[0] == "gone_model", "the skipped actors are counted and named");
+    CHECK(rep.room_name == "room_floor" && !rep.link_drawn, "the camera is on a placed model and Link is left out when his model is missing");
+    CHECK(has_note(rep.notes, "Link's model was not found"), "the missing Link is noted");
+    CHECK(has_note(rep.notes, "vertex shader") || has_note(rep.notes, "material"), "so is the reason nothing drew");
+    CHECK(!loader.render("MadeUp", 99, &r, &rep) && rep.room_name == "room_floor" && rep.placed_actors == 3, "a room number past the last is held to the last");
+    CHECK(!loader.render("Nowhere", 0, &r, &rep) && has_note(rep.notes, "no stage file"), "a stage the copy lacks is noted");
+    files["World/Byaml/Nowhere_stage.byaml"] = make_scene_stage();
+    CHECK(!loader.render("Nowhere", 0, &r, &rep) && has_note(rep.notes, "archive"), "a stage with no archive is noted");
+    // no actor names a model the archive holds: the stand-in is the archive's room-named model, at the origin, said so
+    files["Archive/Nowhere.szs"] = make_sarc({{"World/MapActor/idr_made.bch", make_room_model("idr_made")}, {"World/MapActor/prop_small.bch", make_room_model("prop_small")}});
+    CHECK(!loader.render("Nowhere", 0, &r, &rep) && rep.placed_actors == 1 && rep.room_name == "idr_made", "with no named model the room-named one of the archive stands in");
+    CHECK(has_note(rep.notes, "stands in"), "and the note says so");
+    files["Archive/Nowhere.szs"] = make_sarc({{"World/MapActor/prop_small.bch", make_room_model("prop_small")}});
+    CHECK(!loader.render("Nowhere", 0, &r, &rep) && rep.placed_actors == 0 && has_note(rep.notes, "no static room model"), "with nothing that looks like a room there is nothing to draw, and it is noted");
+}
+
+static void test_scene_viewer() {
+    const std::string path = make_world("scene.3ds", {"Gm_ZooB", "Gm_AppleB"}, false);
+    Viewer v;
+    std::string why;
+    CHECK(v.open(path, "", "", &why), "the made-up dump opens");
+    v.set_hud("");
+    // a room that cannot be drawn (the dump has no stage): the stand-in view and a note
+    CHECK(!v.set_scene("Nope", 0) && !v.scene_ready(), "a stage the dump lacks is not drawn");
+    CHECK(has_note(v.notes(), "scene: ") && has_note(v.notes(), "stand-in"), "and the terminal's notes say so");
+    CHECK(v.image().rgba[(200 * kHudViewWidth + 200) * 4] == 0x1E, "the stand-in color is shown instead");
+    // a room drawn by a stand-in renderer: drawn once, shown under the HUD and the menu
+    int draws = 0;
+    v.use_scene_renderer([&](const std::string& stage, int room, albw_gfx::cpu::SceneResult* r, SceneReport* rep) {
+        draws++;
+        CHECK(stage == "Room" && (room == 3 || room == 4), "the renderer is asked for the stage and room given");
+        r->width = 400; r->height = 240;
+        r->rgba.assign(400 * 240 * 4, 0);
+        for (size_t i = 0; i < r->rgba.size(); i += 4) { r->rgba[i] = 200; r->rgba[i + 1] = 10; r->rgba[i + 2] = 10; r->rgba[i + 3] = 255; }
+        rep->room_name = "made_up";
+        return true;
+    });
+    CHECK(v.set_scene("Room", 3) && v.scene_ready() && draws == 1, "the room is drawn when the scene opens");
+    const int renders0 = v.scene_renders();
+    auto px = [&](int x, int y) { const uint8_t* p = &v.image().rgba[((size_t)y * kHudViewWidth + (size_t)x) * 4]; return (p[0] << 16) | (p[1] << 8) | p[2]; };
+    CHECK(px(200, 200) == ((200 << 16) | (10 << 8) | 10), "the room's picture is under the HUD, where the HUD draws nothing");
+    for (int i = 0; i < 5; i++) { v.step(press(albw_input::kDpadUp)); (void)v.image(); }
+    CHECK(draws == 1 && v.scene_renders() == renders0, "frames and key presses do not draw it again");
+    CHECK(v.scene_report().room_name == "made_up", "the report is kept");
+    const char* toml = "[menu]\nslide_frames = 0\n[page.zoo]\nlayout = \"Gm_ZooB\"\nlabel = \"menu.page.map\"\n[page.apple]\nlayout = \"Gm_AppleB\"\nlabel = \"menu.page.gear\"\n";
+    CHECK(v.set_menu(toml, &why), "the menu is added");
+    CHECK(draws == 1, "adding the menu does not draw it again");
+    auto mpx = [&](int x, int y) { const uint8_t* p = &v.image().rgba[((size_t)y * kMenuWidth + (size_t)x) * 4]; return (p[0] << 16) | (p[1] << 8) | p[2]; };
+    CHECK(mpx(200, kMenuHeader + 200) == ((200 << 16) | (10 << 8) | 10), "closed, the menu shows the room whole under its header");
+    v.step(press(albw_input::kSelect));
+    CHECK(v.menu_open(), "(setup) the menu opens");
+    CHECK(mpx(10, kMenuHeader + 120) == ((89 << 16) | (26 << 8) | 34), "open, the room beside the page is dimmed toward the stand-in color");
+    CHECK(draws == 1, "the room is still the one picture");
+    // another stage draws again
+    CHECK(v.set_scene("Room", 4) && draws == 2 && v.scene_renders() == renders0 + 1, "a new scene draws once more");
+}
+
 int main(int argc, char** argv) {
     struct T { const char* name; void (*fn)(); };
-    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}};
+    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}};
     if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO)) { printf("SDL_Init failed\n"); return 1; }
     int ran = 0;
     for (const T& t : tests)

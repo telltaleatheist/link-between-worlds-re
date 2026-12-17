@@ -12,10 +12,12 @@ from check import test
 
 ROOT = native.ROOT
 _DIRS = ['src/apps/viewer', 'src/platform/assets', 'src/platform/audio', 'src/platform/audio/mixer', 'src/platform/clock', 'src/platform/fs',
-         'src/platform/gfx/combiner', 'src/platform/gfx/texture', 'src/platform/input', 'src/platform/settings', 'src/platform/system',
+         'src/platform/gfx/combiner', 'src/platform/gfx/cpu_render', 'src/platform/gfx/lighting', 'src/platform/gfx/shader', 'src/platform/gfx/texture', 'src/platform/input', 'src/platform/settings', 'src/platform/system',
          'src/platform/text', 'src/platform/ui', 'src/game/streetpass', 'tests/viewer']
 _SKIP = {'src/apps/viewer/main.cpp'}          # the program's own main
-_EXTRA = ['tests/fs/image_builder.h', 'tests/audio/sound_tests.cpp', 'tests/assets/message_tests.cpp', 'tests/assets/byaml_tests.cpp']
+_ENGINE = ['src/game/engine/texcoord_math', 'src/game/engine/projection_math', 'src/game/engine/camera_math', 'src/game/engine/mtx_math', 'src/game/engine/viewport_math']
+_EXTRA = ['tests/fs/image_builder.h', 'tests/audio/sound_tests.cpp', 'tests/assets/message_tests.cpp', 'tests/assets/byaml_tests.cpp', 'tests/assets/model_tests.cpp',
+          'src/crt/game_sine.h', 'src/crt/arm_ops.h'] + [e + ext for e in _ENGINE for ext in ('.h', '.cpp')]
 
 
 def _files():
@@ -65,5 +67,5 @@ def _t(name):
     return _run
 
 
-for _n in ['pages', 'focus', 'refusals', 'music', 'headless', 'args', 'text', 'menu', 'sticks', 'hud']:
+for _n in ['pages', 'focus', 'refusals', 'music', 'headless', 'args', 'text', 'menu', 'sticks', 'hud', 'scene_choose', 'scene_cache', 'scene_geometry', 'scene_fallback', 'scene_loader', 'scene_viewer']:
     _t(_n)

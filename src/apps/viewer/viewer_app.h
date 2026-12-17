@@ -10,6 +10,8 @@ struct Args {
     bool headless = false;
     bool menu = false;        // --menu: the one-screen menu instead of one page at a time
     bool hud = false;         // --hud: our HUD over a stand-in game view (with --menu, under the menu)
+    std::string scene;        // --scene <stage> [room]: a real room behind the HUD and the menu (implies --hud)
+    int scene_room = 0;
     bool all_pages = false;   // headless: draw every page (after its open animation) to png_dir and report the text counts of each
     std::string language;     // --language: the language of the game's text (default: the setting, then the system's)
     long frames = 0;          // headless: how many 1/60 s steps to run
