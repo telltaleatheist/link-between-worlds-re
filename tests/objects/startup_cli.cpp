@@ -74,7 +74,7 @@ int32_t priority() {
 uint32_t startThread(const albw::sdk::ThreadStart& start) {
     static uint32_t started = 0;
     ++started;
-    gCalls.push_back("thr" + hex(start.entry3ds) + "," + hex(addr(start.argument)) + "," + hex(start.stackTop3ds) +
+    gCalls.push_back("thr" + hex(start.entry == &sead::Thread::threadEntry ? 0x0049BBCCu : 0u) + "," + hex(addr(start.argument)) + "," + hex(start.stackTop3ds) +
                      "," + hex(uint32_t(start.priority)) + "," + hex(uint32_t(start.idealProcessor)));
     if (start.handleOut)
         *start.handleOut = albw::sdk::kStandInThreadHandleBase + started;

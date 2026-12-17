@@ -5,6 +5,7 @@
 
 #include <cstdint>
 
+#include "game/sead/delegate.h"
 #include "game/sead/disposer.h"
 #include "game/sead/list.h"
 #include "game/sead/safe_string.h"
@@ -56,6 +57,8 @@ public:
     // Slot +0x14 (0x0049BD4C): the OS thread started, once. FIX (A): through the host table, which records the start
     // and runs nothing (#861).
     virtual bool start();
+    // What the OS thread runs (0x0049BBCC): not ported, stops the program.
+    static void threadEntry(void* thread);
 
     // 0x0010F88C: the 3DS's priority (0x18 to 0x3F) as sead counts it.
     static int32_t calcPriority(int32_t ctrPriority);
@@ -80,23 +83,13 @@ public:
 };
 
 // sead::DelegateThread (vtable 0x006F5798, 0x90 bytes): a thread running a delegate, held at +0x8C.
-// A delegate a thread runs, 0x10 bytes: a vtable, the object, and a pointer to its member function (the ARM ABI's
-// pair), as the task manager's (vtable 0x006F7D28, function 0x0049E3C8).
-struct ThreadDelegate {
-    static constexpr uint32_t k3dsSize = 0x10;
-    uint32_t vtable3ds;       // +0x00
-    void* object;             // +0x04
-    uint32_t function3ds;     // +0x08
-    uint32_t adjust;          // +0x0C
-};
-
 class DelegateThread : public Thread {
 public:
     static constexpr uint32_t k3dsSize = 0x90;
     // 0x0048FAB0
-    DelegateThread(const char* name, ThreadDelegate* delegate_, Heap* heap, const Params& params, uint32_t address3ds)
+    DelegateThread(const char* name, IDelegate* delegate_, Heap* heap, const Params& params, uint32_t address3ds)
         : Thread(name, heap, params, address3ds), delegate(delegate_) {}
-    ThreadDelegate* delegate;   // +0x8C
+    IDelegate* delegate;   // +0x8C: what the thread runs
 };
 
 // sead::MainThread (vtable 0x006F4EB8, 0x8C bytes): the thread the game starts on.

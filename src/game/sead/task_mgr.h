@@ -63,6 +63,7 @@ public:
     // 0x0049DC40 as the constructor calls it (no parent request, no linked request): `arg` copied into a free request
     // of the pool, which joins the list of requests. False when the pool is full.
     bool addCreateRequest(const TaskCreateArg& arg);
+    void prepareThreadMain();   // 0x0049E3C8: the Prepare Thread's delegate; not ported, stops the program
 
     CriticalSection cs;       // +0x04
     Framework* framework;     // +0x20

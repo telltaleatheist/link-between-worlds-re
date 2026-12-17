@@ -53,8 +53,49 @@ uint32_t treeAddr(const sead::TreeNode* t) {
     return t ? static_cast<const sead::TTreeNode<sead::MethodTreeNode*>*>(t)->data->objectAddress3ds + 0x10 : 0;
 }
 
+// The 3DS's words for a native delegate: its vtable (given by where it sits), the object, and the pointer to member as
+// the ARM ABI's pair (a function's address; or a vtable offset with the adjust word's low bit set). Only here do the
+// original's numbers appear: the game's delegates hold a real object and a real member pointer.
+struct PmfWords {
+    uint32_t first, adjust;
+};
+PmfWords pmfWords(void (sead::Task::*m)()) {
+    if (m == &sead::Task::prepare)
+        return {0x60, 1};   // slot +0x60 of the task's vtable
+    if (m == &sead::Task::calc)
+        return {0x0048DD08, 0};
+    if (m == &sead::Task::holderFunction)
+        return {0x0048D934, 0};
+    std::fprintf(stderr, "tasks_image: a member function of a task with no 3DS address given\n");
+    std::exit(2);
+}
+PmfWords pmfWords(void (sead::TaskMgr::*m)()) {
+    if (m == &sead::TaskMgr::prepareThreadMain)
+        return {0x0049E3C8, 0};
+    std::fprintf(stderr, "tasks_image: a member function of the task manager with no 3DS address given\n");
+    std::exit(2);
+}
+
+// A delegate's 0x10 bytes at `w`: `vtable` (0x006F7810 for a task's, 0x006F7C08 for its holder's, 0x006F7D28 for the
+// task manager's), or the empty one (0x006F7830) for none.
+template <class T>
+void writeDelegate(const Writer& w, const sead::Delegate<T>* d, uint32_t vtable) {
+    w.u32(0, vtable);
+    w.u32(4, blockAddr(d->object));
+    const PmfWords p = pmfWords(d->method);
+    w.u32(8, p.first);
+    w.u32(0xC, p.adjust);
+}
+void writeEmptyDelegate(const Writer& w) {
+    w.u32(0, 0x006F7830);
+    w.u32(4, 0);
+    w.u32(8, 0);
+    w.u32(0xC, 0);
+}
+
 // A method tree node (0x50 bytes; 0x001096AC), its name's text at `nameAddr`.
-void writeNode(const Writer& w, const sead::MethodTreeNode& n, uint32_t nameAddr, uint32_t csAddr) {
+void writeNode(const Writer& w, const sead::MethodTreeNode& n, uint32_t nameAddr, uint32_t csAddr,
+               const sead::Delegate<sead::Task>* method = nullptr) {
     writeDisposer(w, n, 0x006F5930);
     w.u32(0x10, treeAddr(n.treeNode.parent));
     w.u32(0x14, treeAddr(n.treeNode.child));
@@ -63,10 +104,19 @@ void writeNode(const Writer& w, const sead::MethodTreeNode& n, uint32_t nameAddr
     w.u32(0x20, n.objectAddress3ds);
     w.u32(0x24, 0x006F5988);
     w.u32(0x28, nameAddr);
-    w.u32(0x2C, n.method.vtable3ds);
-    w.u32(0x30, n.method.object ? blockAddr(n.method.object) : 0);
-    w.u32(0x34, n.method.function3ds);
-    w.u32(0x38, n.method.adjust);
+    if (method) {
+        if (n.method != method) {
+            std::fprintf(stderr, "tasks_image: the node's method is not the delegate given\n");
+            std::exit(2);
+        }
+        writeDelegate(w.sub(0x2C), method, 0x006F7810);
+    } else {
+        if (n.method) {
+            std::fprintf(stderr, "tasks_image: a node with a method but no delegate given\n");
+            std::exit(2);
+        }
+        writeEmptyDelegate(w.sub(0x2C));
+    }
     w.u32(0x3C, csAddr);
     w.u32(0x44, n.pauseFlag);
     w.u32(0x48, 0);
@@ -159,13 +209,10 @@ void writeTask(BlockImage& img, const sead::NullFaderTask& t) {
     h.u32(0x18, me + 0xF8);
     h.u32(0x1C, t.holder.m1C);
     h.u32(0x20, me + 0x11C);
-    h.u32(0x24, sead::TaskDelegateHolder::Delegate::kVtable3ds);
-    h.u32(0x28, blockAddr(t.holder.delegate.object));
-    h.u32(0x2C, t.holder.delegate.function3ds);
-    h.u32(0x30, t.holder.delegate.adjust);
+    writeDelegate(h.sub(0x24), &t.holder.delegate, 0x006F7C08);
     h.u8(0x38, t.holder.m38);
-    writeNode(w.sub(0x134), t.prepareNode, literal(t.prepareNode.name.cstr()), 0);
-    writeNode(w.sub(0x184), t.calcNode, literal(t.calcNode.name.cstr()), 0);
+    writeNode(w.sub(0x134), t.prepareNode, literal(t.prepareNode.name.cstr()), 0, &t.prepareDelegate);
+    writeNode(w.sub(0x184), t.calcNode, literal(t.calcNode.name.cstr()), 0, &t.calcDelegate);
     w.u32(0x1D4, t.m1D4);
     w.u32(0x1D8, t.m1D8);
     w.u32(0x1DC, t.m1DC);
@@ -278,10 +325,7 @@ void writeRun(BlockImage& img, const sead::Framework105C64& fw) {
         w.u32(0x88, uint32_t(t->m88));
         w.u32(0x8C, blockAddr(t->delegate));
         const Writer d = img.block(t->delegate);
-        d.u32(0, t->delegate->vtable3ds);
-        d.u32(4, blockAddr(t->delegate->object));
-        d.u32(8, t->delegate->function3ds);
-        d.u32(0xC, t->delegate->adjust);
+        writeDelegate(d, static_cast<const sead::Delegate<sead::TaskMgr>*>(t->delegate), 0x006F7D28);
         img.block(t->stack);
         img.block(t->messageQueue.buffer);
         const Writer o = img.block(t->osObject);

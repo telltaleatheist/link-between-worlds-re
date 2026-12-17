@@ -37,22 +37,19 @@ struct TaskCreateArg {
 
 // A delegate holder in a task (+0xF8 of a Task, vtable 0x006F54FC, 0x3C bytes): an IDisposer, a list head, and a
 // delegate (vtable 0x006F7C08) for a member function of the task.
+class Task;
+
 class TaskDelegateHolder : public IDisposer {
 public:
     // 0x0048E140, inlined: it joins the heap holding it.
-    TaskDelegateHolder(void* task, uint32_t function3ds, uint32_t address3ds);
+    TaskDelegateHolder(Task* task, uint32_t address3ds);
 
     uint32_t m10 = 0;             // +0x10
     uint32_t m14 = 0;             // +0x14
     TaskDelegateHolder* self18;   // +0x18: itself
     uint32_t m1C = 0;             // +0x1C
-    // +0x20 points at the delegate (+0x24): its vtable 0x006F7C08, the task, the member function's address and 0.
-    struct Delegate {
-        static constexpr uint32_t kVtable3ds = 0x006F7C08;
-        void* object;           // +0x28 of the holder
-        uint32_t function3ds;   // +0x2C
-        uint32_t adjust = 0;    // +0x30
-    } delegate;
+    // +0x20 points at the delegate (+0x24..+0x33): the task's member function 0x0048D934.
+    Delegate<Task> delegate;
     uint8_t m38 = 0;              // +0x38
 };
 
@@ -101,8 +98,8 @@ public:
     TaskCreateArg createArg;      // +0x74
     uint32_t mF4 = 0;             // +0xF4
     TaskDelegateHolder holder;    // +0xF8
-    MethodTreeNode prepareNode;   // +0x134: its method is the task's virtual function at +0x60 (0x0048E140's table)
-    MethodTreeNode calcNode;      // +0x184: its method is the member function 0x0048DD08
+    MethodTreeNode prepareNode;   // +0x134: its method is the task's virtual function at +0x60 (prepareDelegate)
+    MethodTreeNode calcNode;      // +0x184: its method is the member function 0x0048DD08 (calcDelegate)
     uint32_t m1D4 = 0;            // +0x1D4
     uint32_t m1D8 = 0x1E;         // +0x1D8
     uint32_t m1DC = 0x1F;         // +0x1DC
@@ -110,6 +107,14 @@ public:
     float m1E4 = 0.0f;            // +0x1E4
     uint8_t m1E8 = 0;             // +0x1E8
     uint8_t m1E9 = 0;             // +0x1E9
+
+    // The nodes' delegates (the 3DS keeps each inside its node, +0x2C): the original's functions are not ported, so
+    // calling one stops the program.
+    virtual void prepare();   // vtable slot +0x60: 0x0048DBB0
+    void calc();              // 0x0048DD08
+    void holderFunction();    // 0x0048D934
+    Delegate<Task> prepareDelegate{this, &Task::prepare};
+    Delegate<Task> calcDelegate{this, &Task::calc};
 };
 
 // "NullFaderTask" (vtable 0x006F5654, 0x1EC bytes; the name's text is at 0x0048E904): the task the task manager's

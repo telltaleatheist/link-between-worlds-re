@@ -2,6 +2,8 @@
 #ifndef ALBW_GAME_SEAD_DELEGATE_H
 #define ALBW_GAME_SEAD_DELEGATE_H
 
+#include <cstdint>
+
 namespace sead {
 
 class IDelegate {
@@ -17,6 +19,7 @@ protected:
 template <class T>
 class Delegate : public IDelegate {
 public:
+    static constexpr uint32_t k3dsSize = 0x10;
     using Method = void (T::*)();
 
     Delegate() = default;   // 0x0010D0C0, 0x0010BE44, 0x0010BE70: no object, no method (the null entry of a table)

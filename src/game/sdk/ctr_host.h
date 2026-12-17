@@ -14,7 +14,7 @@ namespace sdk {
 // entry function and argument, the top of its stack and its priority. Until the thread's body is ported nothing runs
 // (docs/native-objects.md, "The start-up"); the call is recorded and the host answers with the thread's id.
 struct ThreadStart {
-    uint32_t entry3ds = 0;         // 0x0049BBCC for sead's threads
+    void (*entry)(void*) = nullptr;   // sead::Thread::threadEntry (0x0049BBCC) for sead's threads
     const void* argument = nullptr;   // the sead::Thread it runs
     uint32_t stackTop3ds = 0;      // the stack's 3DS address plus its size
     int32_t priority = 0;          // the 3DS's priority

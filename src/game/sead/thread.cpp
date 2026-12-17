@@ -64,12 +64,17 @@ Thread::Thread(const char* name_, Heap* heap, const Params& params, uint32_t add
         mgr->threads.pushBackMember(&listNode);
 }
 
+// 0x0049BBCC
+void Thread::threadEntry(void*) {
+    albw::notPorted(0x0049BBCC);
+}
+
 // 0x0049BD4C
 bool Thread::start() {
     if (m78 != 0)
         return false;
     albw::sdk::ThreadStart info;
-    info.entry3ds = 0x0049BBCC;
+    info.entry = &Thread::threadEntry;
     info.argument = this;
     info.stackTop3ds = stack3ds + stackSize;
     info.priority = priority;

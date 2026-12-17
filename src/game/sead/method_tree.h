@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "game/sead/critical_section.h"
+#include "game/sead/delegate.h"
 #include "game/sead/disposer.h"
 #include "game/sead/safe_string.h"
 
@@ -41,18 +42,6 @@ public:
 
 class MethodTreeNode;
 
-// A delegate as sead keeps one in a node (+0x2C of a MethodTreeNode, 0x10 bytes): a vtable, the object, and a pointer to
-// the member function (the ARM ABI's pair: a function's address, or a vtable offset with `adjust` odd). An empty one
-// (vtable 0x006F7830) has no object; one for a member function of an object has vtable 0x006F7810.
-struct MethodDelegate {
-    static constexpr uint32_t kEmptyVtable3ds = 0x006F7830;
-    static constexpr uint32_t kMemberVtable3ds = 0x006F7810;
-    uint32_t vtable3ds = kEmptyVtable3ds;   // +0x00
-    void* object = nullptr;                 // +0x04
-    uint32_t function3ds = 0;               // +0x08
-    uint32_t adjust = 0;                    // +0x0C
-};
-
 // What a node calls when its pause flag changes (slot 0 of the object at +0x48). Nothing in the start-up sets one.
 class PauseEventDelegate {
 public:
@@ -80,8 +69,8 @@ public:
 
     TTreeNode<MethodTreeNode*> treeNode;   // +0x10: its data (+0x20) is the node itself
     SafeString name;                       // +0x24
-    // +0x2C: the method. Empty from 0x001096AC (the 8 zero bytes at 0x006A8AA8 for its function); set by the owner.
-    MethodDelegate method;
+    // +0x2C..+0x3B: the method, a delegate the owner holds (empty from 0x001096AC: null here, 0x006F7830 on the 3DS).
+    IDelegate* method = nullptr;
     CriticalSection* cs;                   // +0x3C
     // +0x40: sead's priority. 0x001096AC leaves it as the heap's memory was; nothing in the start-up reads it.
     uint32_t priority = 0;

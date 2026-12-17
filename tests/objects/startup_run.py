@@ -57,7 +57,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/main_singletons.cpp', 's
         'src/game/sead/random.cpp', 'src/game/sead/resource_mgr.cpp', 'src/game/sead/safe_string.cpp',
         'src/game/sead/task.cpp', 'src/game/sead/task_mgr.cpp', 'src/game/sead/thread.cpp']
 CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp'] + GAME
-SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h',
+SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
                          'src/game/app/app_framework.h', 'src/game/app/main_singletons.h',
                          'src/game/app/resource_root.h', 'src/game/common/not_ported.h',

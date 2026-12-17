@@ -69,6 +69,9 @@ bool TaskMgr::addCreateRequest(const TaskCreateArg& arg) {
     return true;
 }
 
+// 0x0049E3C8
+void TaskMgr::prepareThreadMain() { albw::notPorted(0x0049E3C8); }
+
 // 0x0049E064
 void TaskMgr::makePrepareThreadAndFirstTask() {
     Heap* heap = heaps[heapIndex];
@@ -77,9 +80,7 @@ void TaskMgr::makePrepareThreadAndFirstTask() {
     void* threadBlock = allocFromHeap(DelegateThread::k3dsSize, heap, 4, sizeof(DelegateThread));
     DelegateThread* thread = nullptr;
     if (threadBlock) {
-        ThreadDelegate* delegate = albw::game_new_in<ThreadDelegate>(heap, 4);
-        if (delegate)
-            *delegate = ThreadDelegate{0x006F7D28, this, 0x0049E3C8, 0};
+        Delegate<TaskMgr>* delegate = albw::game_new_in<Delegate<TaskMgr>>(heap, 4, this, &TaskMgr::prepareThreadMain);
         Thread::Params params;
         params.priority = initArg.priority == -1 ? 0x11 : initArg.priority;
         params.flag6C = 0;
