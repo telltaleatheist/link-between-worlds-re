@@ -363,6 +363,7 @@ static void test_headless() {
     HeadlessResult r;
     std::string why;
     CHECK(run_headless(a, &r, &why) == 0, "the headless run succeeds");
+    CHECK(r.game_float_mode, "the game loop ran in the 3DS's float mode (denormals flushed)");
     CHECK(r.frames == 40, "it ran the frames asked for");
     CHECK(r.steps == 40, "the 1/60 clock gave one step a frame");
     CHECK(r.pages == 2 && r.page == 1 && r.page_name == "Gm_ZooB", "the scripted R changed the page");

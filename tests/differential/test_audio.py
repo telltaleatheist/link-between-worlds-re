@@ -14,7 +14,8 @@ ROOT = native.ROOT
 MODULE = ['src/platform/audio/audio_config.h', 'src/platform/audio/audio_config.cpp', 'src/platform/audio/frame_queue.h',
           'src/platform/audio/frame_queue.cpp', 'src/platform/audio/audio_output.h', 'src/platform/audio/audio_output.cpp',
           'src/platform/clock/game_clock.h', 'src/platform/clock/game_clock.cpp', 'src/platform/input/toml_lite.h',
-          'src/platform/input/toml_lite.cpp', 'tests/audio/audio_tests.cpp']
+          'src/platform/input/toml_lite.cpp', 'tests/audio/audio_tests.cpp',
+          'src/platform/system/float_mode.h', 'src/crt/arm_float.h']
 _exe = []
 
 

@@ -14,6 +14,7 @@
 #include "pad_input.h"
 #include "settings.h"
 #include "viewer.h"
+#include "../../platform/system/float_mode.h"
 
 namespace albw_viewer {
 
@@ -213,6 +214,7 @@ static bool open_viewer(Viewer* v, const Args& a, const Config& c, const albw_fs
 }
 
 int run_headless(const Args& a, HeadlessResult* r, std::string* why) {
+    if (!albw::enter_game_float_mode(why)) return 1;   // this thread runs the game loop: the 3DS's float mode, checked
     albw_fs::Folders folders;
     if (!open_folders(a, &folders, why)) return 2;
     const Config cfg = load_config(folders);
@@ -297,6 +299,7 @@ int run_headless(const Args& a, HeadlessResult* r, std::string* why) {
     r->audio_frames = v.audio_frames();
     r->audio_peak = v.audio_peak();
     r->notes = v.notes();
+    r->game_float_mode = albw::float_mode_flushes();   // still the 3DS's mode after the run
     return 0;
 }
 
@@ -330,6 +333,7 @@ int run_viewer(int argc, const char* const* argv) {
         return code;
     }
 
+    if (!albw::enter_game_float_mode(&why)) { say("Viewer", why, true); SDL_Quit(); return 1; }   // the game loop's thread
     albw_fs::Folders folders;
     if (!open_folders(a, &folders, &why)) { say("Viewer", why, true); SDL_Quit(); return 2; }
     const Config cfg = load_config(folders);

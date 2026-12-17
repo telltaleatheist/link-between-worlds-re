@@ -34,6 +34,7 @@ struct HeadlessResult {
     unsigned long long audio_frames = 0;
     int audio_peak = 0;
     int pictures = 0;
+    bool game_float_mode = false;          // the game loop's thread flushed denormals at the end, as the 3DS's did
     std::vector<std::string> notes;
     std::vector<std::string> page_lines;   // --pages: one line per page
     int text_from_message = 0, text_with_marker = 0, text_only_marker = 0, text_default = 0, text_empty = 0, text_none = 0;   // --pages: the totals

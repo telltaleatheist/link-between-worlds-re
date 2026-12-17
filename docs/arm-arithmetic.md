@@ -59,6 +59,34 @@ emulator and no documentation is relied on.
 default NaN on, as the host's mode set once at thread start (`tests/native/harness.cpp` shows the two ways, FPCR on
 ARM64 and MXCSR on x86-64). The differential tests' default, `0x03000000`, is the right one.
 
+### Our program's threads
+
+`src/platform/system/float_mode.h` is the one place the program sets its float modes:
+
+- **A thread that runs the game's code** calls `albw::enter_game_float_mode()` before anything else. It sets the 3DS's mode
+  (`albw_float_mode_set()`: FPCR FZ and DN on ARM64; MXCSR FTZ and DAZ on x86-64; round to nearest, no traps), then reads it
+  back by doing the operation it changes (a denormal operand times 3 must give 0). If the host did not take it, the
+  program stops with a plain message. Today that thread is the main thread: `src/app/main.cpp` after `SDL_Init`, and the
+  viewer's game loop (`run_viewer`'s window loop and `run_headless`, `src/apps/viewer/viewer_app.cpp`). The game loop runs
+  the sound sequencer (the game's own code, which ran on game threads in the 3DS's mode) and the mixer on the same thread,
+  so both run in the 3DS's mode. The mixer replaces the DSP, which is not the ARM's VFP; flushed denormals there are below
+  anything audible.
+- **A thread that runs none of the game's code** takes the host's default (`albw::enter_platform_float_mode()`: no
+  flushing, round to nearest, every exception masked). Today that is SDL's audio device thread, which only copies finished
+  16-bit frames out of the queue (`AudioOutput::fill_from_device`). It sets the default explicitly on every callback,
+  because whether a new thread inherits its creator's mode depends on the system: measured with the same program, a
+  thread started by a thread in the 3DS's mode starts in the default mode on macOS (ARM64), and inherits the creator's mode
+  (MXCSR `0x9FC2`) on Linux x86-64 (WSL). The Raspberry Pi (Linux ARM64) was not checked.
+- Any thread the program starts later for the game's code calls `enter_game_float_mode()` first (rule 1).
+
+On x86-64 the mode differs from the VFP in one case, the result that rounds up to the smallest normal number ("A known
+x86-64 divergence" below): SSE flushes after rounding, the VFP before. It is not fixed (the reasons are in that section).
+
+Tests: `tests/differential/test_float_mode.py` (`tests/system/float_mode_tests.cpp`): a denormal operand and a denormal
+result flush on a game thread, not on a platform thread, and the audio device's callback, on SDL's dummy driver with the
+device opened from a game thread, runs in the default mode. The viewer's headless test checks that its game loop ended in
+the 3DS's mode.
+
 ### What FZ and DN mean for a port
 
 - **Flush-to-zero**: a denormal operand is read as a zero of the same sign, and a denormal result is written as a zero.
@@ -202,9 +230,8 @@ functions match on every case. It is in `shared/game_flags.txt`, which the nativ
 (docs/build-native.md). Upstream's sources have 52 such bit tests in 43 functions.
 
 The flag promises the compiler that the code runs with denormals flushed. The test programs keep that promise: each sets
-`albw_float_mode_set()` around every call (`tests/upstream/upstream_cli.cpp`, `tests/assets/leaf_cli.cpp`). **The program
-itself does not yet**: no code under `src/` outside `src/crt/arm_float.h` calls `albw_float_mode_set()`, and the game's
-code is not yet run by the program. The thread that will run the game's logic must set it first (rule 1 below).
+`albw_float_mode_set()` around every call (`tests/upstream/upstream_cli.cpp`, `tests/assets/leaf_cli.cpp`), and the program
+keeps it on every thread that runs the game's code ("Our program's threads", below).
 
 **3. Shifts by a register.** ARM's `lsl`, `lsr`, `asr` by a register use the amount's low byte; from 32 up a logical shift
 gives 0 and an arithmetic one the sign. C leaves a shift of 32 or more undefined, and the hosts shift by the amount
@@ -255,8 +282,9 @@ to equal the original's literal), over the special values, edges and random inpu
 
 Every ported function's arithmetic follows these; a reviewer checks a diff against them.
 
-1. **Every thread that runs game arithmetic calls `albw_float_mode_set()` before its first float operation** (the main
-   thread, and each thread our thread start creates). A new thread or a thread pool without it is a bug.
+1. **Every thread that runs game arithmetic calls `albw::enter_game_float_mode()` before its first float operation** (the
+   main thread, and each thread our thread start creates; "Our program's threads"). A new thread or a thread pool without
+   it is a bug. A platform thread that runs none of the game's code calls `albw::enter_platform_float_mode()`.
 2. **Every cast of a float or double to an integer type goes through the helpers.** That is any `(int)f`, `(s32)f`,
    `(u32)f`, `(s16)f`, `(u8)f`, `static_cast<int>(f)`, a C-style cast of any float expression to an integer type, and the
    implicit ones (`int i = f * 2.0f;`, a float argument to an integer parameter, a float used as an array index, a

@@ -2,6 +2,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "../system/float_mode.h"
+
 namespace albw_audio {
 
 static size_t ms_to_samples(int ms) { return (size_t)((uint64_t)ms * kStreamRate / 1000); }
@@ -97,6 +99,10 @@ size_t AudioOutput::queued_samples() const {
 }
 
 void AudioOutput::fill_from_device(int additional_bytes, SDL_AudioStream* stream) {
+    // SDL's device thread runs none of the game's code (it only copies finished frames), so it keeps the host's default
+    // float mode, set here because a Linux thread inherits its creator's (docs/arm-arithmetic.md, "Our program's threads").
+    albw::enter_platform_float_mode();
+    device_flushes_ = albw::float_mode_flushes() ? 1 : 0;
     int16_t buf[512 * 2];
     int need = additional_bytes / 4;   // stereo pairs of 16 bits
     std::lock_guard<std::mutex> g(lock_);

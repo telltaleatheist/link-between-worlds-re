@@ -48,6 +48,9 @@ public:
     bool muted() const;
     QueueStats stats() const;
     uint64_t discarded_frames() const { return discarded_.load(); }   // submitted with no device open
+    // Whether the device thread flushed denormals in its last callback: 0 or 1, -1 before the first (the tests' check that
+    // it keeps the host's default float mode).
+    int device_thread_flushes() const { return device_flushes_.load(); }
     size_t queued_samples() const;
 
     // Used by the device callback.
@@ -61,6 +64,7 @@ private:
     std::string error_;
     uint64_t steps_ = 0, owed_before_ = 0;
     std::atomic<uint64_t> discarded_{0};
+    std::atomic<int> device_flushes_{-1};
 };
 
 }  // namespace albw_audio
