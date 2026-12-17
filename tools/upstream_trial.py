@@ -13,6 +13,8 @@ Reasons (docs/upstream-linked.md):
 - wraps: ours stopped on a memory fault where the original ran; an index wrapped a 32-bit address in the original, so the
   function depends on the pointer size after all (inventory class "free*: wraps");
 - differs: ours gave another result or left other bytes than the original (reported, never fixed in upstream's source);
+- differs on NaN only: every differing case had a NaN among its inputs (armcc's fast mode answers a float compare on a NaN
+  its own way); out of the batch until Owen decides #693;
 - no case: no drawn case ran on the original without touching memory outside its own buffers (an integer used as an address);
 - not covered: the drawn cases did not reach every instruction and both ways of every condition of the original.
 """
@@ -29,13 +31,15 @@ from check import Checks  # noqa: E402
 OUT = os.path.join(ROOT, "shared", "upstream_excluded.tsv")
 
 
-def reason(c, miss):
+def reason(c, miss, out):
     for line in c.lines:
         if "memory fault" in line:
             return "wraps", line
     for line in c.lines:
         if "no case ran" in line:
             return "no case", line
+    if c.failed and out.nan_only():
+        return "differs on NaN only", "%d cases, each with a NaN among its inputs: %s" % (out.diff_nan, " | ".join(c.lines[:1]))
     if c.failed:
         return "differs", " | ".join(c.lines[:2])
     if miss:
@@ -87,8 +91,9 @@ def main():
                 old[line.split("\t")[0]] = line
     for k, addr in enumerate(addrs_ok):
         c = Checks()
-        n, miss = up.test_function(c, addr, rows[addr], cli, lib, canon[addr])
-        why, detail = reason(c, miss)
+        out = up.Outcome()
+        n, miss = up.test_function(c, addr, rows[addr], cli, lib, canon[addr], outcome=out)
+        why, detail = reason(c, miss, out)
         if why:
             found[addr] = "%s\t%s\t%s\n" % (addr, why, detail.replace("\t", " ")[:600])
         if k % 200 == 199:

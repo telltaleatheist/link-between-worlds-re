@@ -133,7 +133,7 @@ x86-64 has no default-NaN mode, so a computed NaN's bit pattern can differ from 
   with the `0x7F800000` and `0x007FFFFF` masks as literals): they treat any NaN alike.
 - One routine makes a NaN on purpose: `0x00692084` (44 bytes) returns the constant `0x7FC00000` (the literal at
   `0x006920AC`) on one path. A port that uses a host library function for it would get the host's NaN; port the routine
-  with that constant.
+  with that constant. Where its NaN goes is in "Where the game's own NaNs go" below.
 - Not checked: whether a run-time NaN can be stored into a save, sent to a peer, or compared through memory (`memcmp` of a
   structure holding floats). Nothing found statically uses a NaN-specific bit test on stored data, but moves of a float
   to a core register (`vmov r, s`) are everywhere, so the path exists if a NaN is ever made.
@@ -143,6 +143,113 @@ x86-64 has no default-NaN mode, so a computed NaN's bit pattern can differ from 
   test `nan_default` shows the cross product with `albw_f32_canon` matches the VFP's results bit for bit, NaNs included,
   and that every NaN the VFP makes there is `0x7FC00000`. Use them where a float's bits can be seen: a bit cast to an
   integer, a float written to a save or sent over the network, a float hashed or compared with `memcmp`.
+
+### Where the game's own NaNs go
+
+`0x00692084` is not called on its own: it is the inf-and-NaN branch of the float remainder routine at `0x00691F88`
+(`beq` at `0x00691F94`, taken when either operand's exponent is all ones), and it calls `0x00114D80`, the runtime's
+NaN-operand check. `0x00691F88` has one caller, `0x00590DEC` (`fmodf`: a call at `0x00590E50`), which makes a NaN of its
+own too: for an infinite x or a zero y it sets the error number (`blx 0x00100986`) and returns `0.0 / 0.0`
+(`vdiv.f32 s0, s18, s18` at `0x00590EB4`, s18 the literal 0 at `0x00590EC4`). So the game makes a NaN on purpose only
+through `fmodf`, when x is infinite, y is zero, or either is already a NaN.
+
+`fmodf` has three callers (every `bl` to `0x00590DEC` in code.bin). Each divides by a length read from an object, so a
+length of zero gives a NaN. The float compares that then see it, which must give the original's answer whatever is decided
+for NaN in general (#693):
+
+| Caller | fmodf's arguments | The compares that see the result |
+|---|---|---|
+| `0x00122688` (call at `0x001226EC`) | field `+0x8C` of the object in r4, and `[r5 + 8]`; a negative value is wrapped first (`vcmpe` at `0x001226C0`, `ble`, which an unordered value takes) | `0x001227D8` (`vcmpe s0, s19`, `vmovlo`) and `0x001227E8` (`vcmpe s19, s16`, `vmovlo`, s16 = 0) |
+| `0x0013346C` (call at `0x001334C4`) | its float argument and `[r1 + 8]`; wrapped first when below 0 (`vcmpe` at `0x00133498`, `bhs`, which an unordered value takes) | none here: the result is passed on to `0x00568068` (a tail call), and from there to `0x00690E0C` (not traced further) |
+| `0x003F42A4` (call at `0x003F42D4`) | s0, and the time of the last key (`[r0]`), when the looping flag `[r5 + 0xC]` is set | `0x003F42E0` (`bls`), `0x003F42F4` (`blt`), `0x003F430C` (`bls`), the key search at `0x003F4334` (`bgt`), and `0x003F4374` (`vcmp`, `bne`) before the division |
+
+Whether a length of zero ever reaches these in play: not checked.
+
+## What armcc emitted
+
+ALBW-88 found 10 of upstream's matched functions that give other results when clang builds them for the host, though their
+sources compile to the original's bytes under armcc. There are five causes, all from armcc's fast float mode
+(`--fpmode=fast`) and ARM's own integer rules. `tools/arith_patterns.py` counts them in every upstream source
+(`shared/arith_patterns.tsv`), and with `--original` over every function of code.bin (reachable instructions only, literal
+pools left out). The counts below are from that tool.
+
+**1. Float compares on a NaN.** After `vcmpe`, armcc reads whichever condition gives C's answer on ordered values, with
+no regard to what it gives on an unordered one (a NaN sets NZCV to `0011`, so `lt`, `le`, `hi`, `hs`, `ne` and `vs` are
+true on it, and `gt`, `ge`, `lo`, `ls`, `mi`, `pl` and `eq` false); the counts below show both kinds in wide use. Some
+compares with a constant are not float compares at all: the float's bits are compared as integers.
+
+- `0x0028F1FC` (`v > 0.065f`): `vmov r0, s0`, `ldr r1, =0x3D851EB8`, `cmp r0, r1`, `movgt r0, #1` (a signed compare of the
+  bits; a NaN with the sign clear is above every positive float's bits).
+- `0x005211A0` (`p->pos.y < -75.f`): `ldr r0, [r0, #0x3D4]`, `ldr r1, =0xC2960000`, `cmp`, `movhi`/`movls` (an unsigned
+  compare: for negative floats, a larger word is a more negative number).
+- Counts after `vcmpe`, over all reachable code: `gt` 637, `le` 645, `lt` 594, `ls` 835, `lo` 524, `hi` 386, `hs` 398,
+  `ge` 209, `eq` 68, `ne` 34, `mi` 1, `pl` 2; after `vcmp` (the quiet compare, used for `==` and `!=`): `eq` 712, `ne` 490.
+- In upstream's sources: 4,843 compares with a constant in 749 functions, 3,692 between two values in 598, and at least
+  887 constant compares (in 132 functions) that armcc made integer compares.
+- `0x0028F1FC`, `0x005211A0` and `0x005895C4` give the original's results on every case without a NaN among the inputs.
+
+Helpers: `albw_fcmp_<cond>(a, b)` is `vcmpe a, b` then that condition, for all 14; `albw_f32_bits_s` and `albw_f32_bits`
+give the words an integer compare reads. Whether a function's compares on a NaN must match the original is #693 (Owen's
+call); until then the trial of upstream's functions reports "differs on NaN only" apart from "differs", and those
+functions are not linked.
+
+**2. Integer tests of a float's bits.** Upstream's sources test some floats through their bits, as armcc's code does
+(`0x003CBDDC`: `bics r1, r0, #0x80000000`, "is it a zero of either sign"). clang turns `(bits & 0x7FFFFFFF) == 0` into a
+float compare with zero, and with flush-to-zero on (the game's mode, and ours) a denormal compares equal to zero, so a
+denormal took the other branch (`0x003CBDDC` and `0x003CBE20` in ALBW-88). The flag `-fdenormal-fp-math=preserve-sign`
+tells clang that denormals are flushed, so it keeps the integer test: with it clang emits `tst w8, #0x7fffffff`, and both
+functions match on every case. It is in `shared/game_flags.txt`, which the native build and the tests both read
+(docs/build-native.md). Upstream's sources have 52 such bit tests in 43 functions.
+
+The flag promises the compiler that the code runs with denormals flushed. The test programs keep that promise: each sets
+`albw_float_mode_set()` around every call (`tests/upstream/upstream_cli.cpp`, `tests/assets/leaf_cli.cpp`). **The program
+itself does not yet**: no code under `src/` outside `src/crt/arm_float.h` calls `albw_float_mode_set()`, and the game's
+code is not yet run by the program. The thread that will run the game's logic must set it first (rule 1 below).
+
+**3. Shifts by a register.** ARM's `lsl`, `lsr`, `asr` by a register use the amount's low byte; from 32 up a logical shift
+gives 0 and an arithmetic one the sign. C leaves a shift of 32 or more undefined, and the hosts shift by the amount
+modulo 32 (x86-64 and ARM64 alike). `0x0048ACAC` shifts 1 by its argument (`lsl r1, r2, r1` at `0x0048ACB0`) to make a
+mask, so an argument of 32 or more counts every bit. Over all reachable code: 131 `lsl`, 43 `lsr`, 3 `asr` by a register,
+and 210 instructions with an operand shifted by a register (`orr r1, r2, r3, lsl r1`). Helpers: `albw_lsl`, `albw_lsr`,
+`albw_asr`.
+
+**4. A float to an 8- or 16-bit integer.** armcc converts to 32 bits (`vcvt.s32.f32` or `vcvt.u32.f32`: toward zero,
+saturating, NaN to 0), then keeps the low bits (`sxth`, `uxth`, `strh`, `strb`, `and #0xFF`). `0x00523894`:
+`vcvt.s32.f32 s0, s0`, `vmov r0, s0`, `sxth r0, r0`, then `% 100` by a multiply. In C the cast of an out-of-range float to
+`s16` is undefined, and clang's conversion gave another number. Over all reachable code: 116 such sequences
+(`vcvt.s32.f32` then `strb` 17, `strh` 28, `sxth` 13; `vcvt.u32.f32` then `strb` 37, `strh` 6, `uxth` 15). Helpers:
+`albw_f32_to_s16`, `albw_f32_to_u16`, `albw_f32_to_s8`, `albw_f32_to_u8`.
+
+**5. Fast-mode division and sums.**
+
+- A division by a constant can be a multiply by its reciprocal, rounded to a float: `0x00523A1C` and `0x00523BD0` compute
+  `(f32)v / 60.0f` as `vmul.f32 s0, s0, s1` with s1 the literal `0x3C888889` (at `0x00523A5C` and `0x00523C00`), which
+  differs from the division by a unit in the last place for some values, on the other side of a whole number before
+  `vcvt.u32.f32`. armcc does not always do it: `0x0044B264` divides by its constant with `vdiv`, so which applies is read
+  from each function's machine code. Of upstream's 9 divisions by a constant that is not a power of two, 6 are reciprocal
+  multiplies in the original. Helper: `albw_f32_mul_recip(x, c)`.
+- A sum carried around a loop can be split: `0x004F8184` sums its steps two at a time into two registers (s3 and s5, the
+  loop at `0x004F81AC` to `0x004F81C0`), the odd step first, then adds the two (`vadd.f32 s3, s3, s5` at `0x004F81C4`),
+  so its rounding differs from one running sum. Of the 4 functions with a sum around a loop in upstream's sources, only
+  this one is split in the original (`0x0051D034` keeps one accumulator). There is no helper: the port writes the sum in
+  the original's order.
+
+### How each is handled
+
+- Pattern 2 by the flag, for every source at once.
+- Patterns 3, 4 and 5: a function whose original's machine code shows one of them (the `hand` column of
+  `shared/arith_patterns.tsv`: in the source and in the machine code both) is not linked from upstream's source. It is
+  ported by hand in our tree, beside its subsystem, from upstream's source and the machine code, with the helpers.
+  Upstream's files are never edited (#837). 53 functions have the column filled, 33 of them in the pointer-free class.
+  The first five are `0x0048ACAC` (`src/game/common/bit_count.cpp`), `0x00523894`, `0x00523A1C`, `0x00523BD0`
+  (`src/game/player/frame_times.cpp`) and `0x004F8184` (`src/game/engine/step_motion.cpp`), each tested against the
+  original in `tests/differential/test_arith_ports.py`.
+- Pattern 1: waits for #693.
+
+Each helper in `src/crt/arm_arith.h` is tested against the instructions themselves in Unicorn
+(`tests/differential/test_arith_helpers.py`): the shift by register, `vcvt` then `sxth`/`uxth`/`and`, `vcmpe` with
+`vmrs` then each condition, the integer compare of two floats' bits, and the multiply by the reciprocal of 60 (checked
+to equal the original's literal), over the special values, edges and random inputs.
 
 ## Rules for porting and for review
 
@@ -168,6 +275,24 @@ Every ported function's arithmetic follows these; a reviewer checks a diff again
 6. **The C library's other float functions** (`sinf`, `powf`, `fmodf`, ...) are the game's own code in `code.bin`
    (`0x0059090C` and the functions near it). A host's library function may not give the same last bit: port the game's
    routine, and check it against the original with a differential test. Which of these the game calls is not checked yet.
+7. **A shift by a variable amount** goes through `albw_lsl`, `albw_lsr` or `albw_asr` wherever the original shifts by a
+   register (`lsl r1, r2, r1`, or an operand `r3, lsl r1`), unless the amount is masked below 32 first. A plain `<<` or
+   `>>` by a variable is a finding in review unless the machine code shows the mask.
+8. **A float to an 8- or 16-bit integer** goes through `albw_f32_to_s16`, `albw_f32_to_u16`, `albw_f32_to_s8` or
+   `albw_f32_to_u8` (rule 2 for the narrow types: convert to 32 bits, then keep the low bits).
+9. **A division by a constant is written as the original computes it**: read the function's machine code. A `vmul` by a
+   literal that is the constant's reciprocal is `albw_f32_mul_recip(x, c)`; a `vdiv` stays a division. A reviewer checks
+   each division by a constant against the literal pool.
+10. **A float sum around a loop is written in the original's order**: when armcc split it across registers (two or more
+    accumulators in the loop, added after it), the port keeps the same accumulators and the same final adds.
+11. **A float compare keeps the original's condition where a NaN can reach it**: use `albw_fcmp_<cond>` with the
+    condition the machine code reads after `vcmpe`, or the integer compare of the bits where the original compares them
+    as integers. The sites known to see the game's own NaN are listed under "Where the game's own NaNs go". Elsewhere it
+    waits for #693.
+12. **Upstream's sources are never edited to apply these** (#837): a function that needs rule 7, 8, 9 or 10 is ported
+    by hand in our tree beside its subsystem and is not linked from upstream (`shared/arith_patterns.tsv`, the `hand`
+    column). Rule 2's integer tests of float bits need nothing: the build's flag `-fdenormal-fp-math=preserve-sign`
+    keeps them integer tests.
 
 ## The calling convention
 

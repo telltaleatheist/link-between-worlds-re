@@ -214,8 +214,10 @@ endforeach()
 set_target_properties(albw_game PROPERTIES CXX_COMPILER_LAUNCHER "${CMAKE_SOURCE_DIR}/tools/native_cc.py"
                                            C_COMPILER_LAUNCHER "${CMAKE_SOURCE_DIR}/tools/native_cc.py")
 target_include_directories(albw_game PRIVATE src/crt shared/include)
-target_compile_options(albw_game PRIVATE -fms-extensions -include ${CMAKE_SOURCE_DIR}/src/crt/armcc_compat.h -fwrapv -ffp-contract=off -fno-fast-math -fno-exceptions
-                                         -ferror-limit=20)
+# The flags that decide what the code computes are in shared/game_flags.txt, which the tests building upstream's sources read too.
+file(STRINGS shared/game_flags.txt game_flags REGEX "^-")
+target_compile_options(albw_game PRIVATE ${game_flags} -include ${CMAKE_SOURCE_DIR}/src/crt/armcc_compat.h -ferror-limit=20)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS shared/game_flags.txt)
 # Warnings: all off, then the two that matter. -fms-extensions turns clang's error for a pointer cast to a smaller
 # integer (the 3DS's 32-bit pointers kept in a u32) into a warning; it is an error here, so it fails the build instead
 # of truncating a pointer at run time. The reverse cast (an integer widened to a pointer) is a warning, not yet an error.

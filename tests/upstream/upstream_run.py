@@ -1,7 +1,8 @@
 """The shared part of the tests of upstream's linked functions (shared/upstream_linked.tsv, docs/upstream-linked.md).
 
-Build: each upstream source is compiled exactly as the native build compiles it (albw_game's flags in CMakeLists.txt, through
-tools/native_cc.py, with its include folders from shared/native_includes.tsv), plus -fPIC and -O2. The object's own function is
+Build: each upstream source is compiled exactly as the native build compiles it (the flags of shared/game_flags.txt, which
+CMakeLists.txt reads for albw_game, through tools/native_cc.py, with its include folders from shared/native_includes.tsv),
+plus -fPIC. The object's own function is
 then renamed `albw_up_<ADDRESS>` and each call it makes to another function `albw_up_<that address>`, and every other
 symbol it defines is made local (llvm-objcopy: the sources keep their own names, which collide, `f` in many of them, and
 so do their helpers and constants), and the objects are linked into one library with undefined
@@ -33,10 +34,14 @@ ROOT = native.ROOT
 TSV = 'shared/upstream_linked.tsv'
 CLI = 'tests/upstream/upstream_cli.cpp'
 ME = ['tests/upstream/upstream_run.py', CLI, TSV, 'src/crt/arm_float.h', 'src/crt/armcc_compat.h', 'tools/native_cc.py',
-      'shared/native_includes.tsv']
-GAME_FLAGS = ['-I' + str(ROOT / 'src/crt'), '-I' + str(ROOT / 'shared/include'), '-fms-extensions', '-include',
-              str(ROOT / 'src/crt/armcc_compat.h'), '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-fno-exceptions',
-              '-Wno-everything', '-Werror=pointer-to-int-cast', '-fPIC', '-O2']
+      'shared/native_includes.tsv', 'shared/game_flags.txt']
+def game_flags():
+    """shared/game_flags.txt: the flags albw_game is built with (CMakeLists.txt reads the same file)."""
+    return [l.strip() for l in (ROOT / 'shared/game_flags.txt').read_text().splitlines() if l.strip().startswith('-')]
+
+
+GAME_FLAGS = ['-I' + str(ROOT / 'src/crt'), '-I' + str(ROOT / 'shared/include'), '-include', str(ROOT / 'src/crt/armcc_compat.h'),
+              '-Wno-everything', '-Werror=pointer-to-int-cast', '-fPIC'] + game_flags()
 BUF = 0x10000        # the bytes behind a pointer while the original's footprint is found; a gap as large follows each
 MIN_CASES, EXTRA, CAP = 24, 16, 400
 
@@ -414,8 +419,36 @@ def shared_original():
     return _shared[0]
 
 
-def test_function(c, addr_hex, r, cli, lib, symbol, log=None):
-    """Draw, run and compare one function. Returns (cases, missing coverage)."""
+def is_nan(w):
+    return (w & 0x7F800000) == 0x7F800000 and (w & 0x7FFFFF) != 0
+
+
+def nan_input(cs, foot):
+    """Whether a case gives the function a NaN: a float argument, or a word of a buffer within what the original touched."""
+    if any(is_nan(x) for x in cs['floats']):
+        return True
+    for k, b in enumerate(cs['bufs']):
+        n = foot[k] if k < len(foot) else 0
+        if any(is_nan(struct.unpack_from('<I', b, j)[0]) for j in range(0, n - 3, 4)):
+            return True
+    return False
+
+
+class Outcome:
+    """What one function's run found: cases, coverage missed, and differing cases with and without a NaN among the inputs."""
+    def __init__(self):
+        self.cases, self.miss, self.diff_nan, self.diff_other = 0, [], 0, 0
+
+    def nan_only(self):
+        return self.diff_nan and not self.diff_other
+
+
+def test_function(c, addr_hex, r, cli, lib, symbol, log=None, nan_ok=False, outcome=None):
+    """Draw, run and compare one function. Returns (cases, missing coverage); `outcome` (an Outcome) is filled in too.
+    With nan_ok, a case that differs while a NaN is among its inputs is counted in the outcome, not failed: the outcome
+    "differs on NaN only" (docs/upstream-linked.md), for functions whose float compares armcc's fast mode answered
+    differently on a NaN, once that is accepted (#693)."""
+    out = outcome if outcome is not None else Outcome()
     from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE
     o = shared_original()
     addr, size = int(addr_hex, 16), int(r['size'])
@@ -490,8 +523,15 @@ def test_function(c, addr_hex, r, cli, lib, symbol, log=None):
             gb = bytes.fromhex(g[3 + k]) if g[3 + k] != '-' else b''
             if gb != wb:
                 why += ' buffer %d original %s ours %s;' % (k, wb.hex(), gb.hex())
+        if why and nan_input(cs, foot):
+            out.diff_nan += 1
+            if nan_ok:
+                continue
+        elif why:
+            out.diff_other += 1
         c.check(not why, '%s %s:%s' % (addr_hex, show(cs), why))
     miss = cov.missing()
     if log is not None:
         log.append((addr_hex, len(kept), dropped, miss))
+    out.cases, out.miss = len(kept), miss
     return len(kept), miss

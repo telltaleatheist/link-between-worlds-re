@@ -27,6 +27,9 @@
 #include "../../src/game/engine/euler_angles.h"
 #include "../../src/game/engine/geometry_leaves.h"
 #include "../../src/game/graphics/color_pack.h"
+#include "../../src/game/common/bit_count.h"
+#include "../../src/game/engine/step_motion.h"
+#include "../../src/game/player/frame_times.h"
 
 using namespace albw;
 
@@ -73,6 +76,12 @@ static std::map<std::string, std::function<void(Call&)>> table() {
     t["fast_log"] = [](Call& c) { c.ret_f(fast_log(g_fast, c.F(0))); };
     // the matrix and vector helpers: pointers in r0..r3 (P(n)), floats in s0.., buffers compared after
     t["mtx33_zero"] = [](Call& c) { mtx33_zero(c.P(0)); };
+    // hand ports of upstream's functions whose arithmetic needs src/crt/arm_arith.h (docs/arm-arithmetic.md)
+    t["count_bits_through"] = [](Call& c) { c.r[0] = count_bits_through(c.i[0], c.i[1]); };
+    t["start_speed_to_reach"] = [](Call& c) { c.ret_f(start_speed_to_reach(c.i[0], c.F(0), c.F(1), c.F(2))); };
+    t["frame_count_hundredths"] = [](Call& c) { c.r[0] = (uint32_t)frame_count_hundredths(c.PB(0)); };
+    t["frame_record_seconds"] = [](Call& c) { c.r[0] = frame_record_seconds(c.PB(0), c.i[1]); };
+    t["frame_count_seconds"] = [](Call& c) { c.r[0] = frame_count_seconds(c.PB(0)); };
     t["mtx34_zero"] = [](Call& c) { mtx34_zero(c.P(0)); };
     t["mtx34_identity"] = [](Call& c) { mtx34_identity(c.P(0)); };
     t["mtx44_zero"] = [](Call& c) { mtx44_zero(c.P(0)); };

@@ -188,11 +188,9 @@ address	size	subsystem	source	symbol	ret	params	callees
 0016E898	16	unknown	src/work5/templater/gen/func_0016E898.cpp	_Z8f_16E898P8S_16E898	void	ptr	-
 0016E9D0	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
 0017089C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
-00171888	64	unknown	src/work7/gpt16/func_00171888.cpp	_Z10f_00171888P7Obj1718jj	void	ptr,i32,i32	-
 00171E48	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
 00171EF0	16	unknown	src/work7/gpt16/func_00171EF0.cpp	_Z13func_00171EF0P6Obj171j	void	ptr,i32	-
 001721F4	28	unknown	src/work7/gpt16/func_001721F4.cpp	_Z7f1721F4P7Obj1721	void	ptr	-
-0017247C	28	unknown	src/work7/gpt16/func_0017247C.cpp	_Z7f17247CP7Obj1724j	void	ptr,i32	-
 001725AC	36	unknown	src/work7/gpt16/func_001725AC.cpp	_Z7f1725ACj	i16 signext	i32	-
 00172C14	56	enemies	src/work7/gpt16/func_00172C14.cpp	_Z7f172C14P8Obj172C1	void	ptr	-
 00173160	4	enemies	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
@@ -1232,6 +1230,8 @@ address	size	subsystem	source	symbol	ret	params	callees
 003C8548	4	sdk/system	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
 003C8870	4	sdk/system	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
 003C9E74	24	sdk/system	src/work7/ds7/hid/auto_003c9e74_0.cpp	_Z1fPc	void	ptr	-
+003CBDDC	68	sdk/system	src/work7/ds4/f_3CBDDC.cpp	_Z1ff	i32	float	-
+003CBE20	64	sdk/system	src/work7/ds7/hid/fl_3cbe20.cpp	_Z1ff	i32	float	-
 003CC124	28	sdk/system	src/work7/gpt18/func_003CC124.cpp	_Z13func_003CC124P7Obj3CC1j	void	ptr,i32	-
 003CD2E0	12	sdk/system	src/work5/templater/gen/func_00323994.cpp	_Z8f_323994P9S0_323994	void	ptr	-
 003CD2EC	60	sdk/system	src/work8/perm_local/imported/func_003CD2EC.cpp	_Z1fP1T	void	ptr	-
@@ -1629,7 +1629,6 @@ address	size	subsystem	source	symbol	ret	params	callees
 0048E8D0	8	unknown	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
 0048E8D8	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
 0048EABC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
-0048F4A4	64	unknown	src/work8/lead/matched_1020/0048F4A4_replace_prov1.cpp	_ZN17PadRepeat0048F4A49setRepeatEjhh	void	ptr,i32,i8 zeroext,i8 zeroext	-
 0048FB48	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
 0048FF78	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
 0048FF7C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-
@@ -1868,16 +1867,9 @@ address	size	subsystem	source	symbol	ret	params	callees
 00521274	36	unknown	src/work7/gpt20/func_00521274.cpp	_Z10f_00521274P5O5212	float	ptr	-
 005236EC	20	unknown	src/work7/gpt20/func_005236EC.cpp	_Z13func_005236ECP10Object5236j	i32	ptr,i32	-
 00523700	24	enemies	src/work7/gpt20/func_00523700.cpp	_Z10f_00523700P5O5237	float	ptr	-
-00523774	52	unknown	src/work7/gpt20/func_00523774.cpp	func_00523774	i1 zeroext	ptr,i32	-
-005237A8	36	unknown	src/work7/gpt20/func_005237A8.cpp	_Z10f_005237A8P5O5237	i16 signext	ptr	-
 005237CC	44	unknown	src/work7/gpt28/func_005237CC.cpp	_ZNK10Object52373getEv	float	ptr	-
 005237F8	8	unknown	src/work5/templater/gen/func_005237F8.cpp	_Z8f_5237F8P9S0_5237F8	i32	ptr	-
 00523848	24	player	src/work7/gpt20/func_00523848.cpp	_Z10f_00523848P5O5237	float	ptr	-
-00523860	52	unknown	src/work7/gpt20/func_00523860.cpp	func_00523860	i16 signext	ptr	-
-00523910	36	unknown	src/work7/gpt20/func_00523910.cpp	_Z10f_00523910P10Frames5239	i16 signext	ptr	-
-00523934	36	unknown	src/work7/gpt20/template_00523934_0.cpp	_Z10f_00523934P15Frames_00523934	i16 signext	ptr	-
-005239DC	64	unknown	src/work7/ds6/func_005239DC.cpp	_Z13func_005239DCP9Obj5239DCj	i32	ptr,i32	-
-00523ABC	20	unknown	src/work7/gpt20/func_00523ABC.cpp	_Z13func_00523ABCPK10Object523Aj	i1 zeroext	ptr,i32	-
 00523BA0	48	unknown	src/work7/gpt28/func_00523BA0.cpp	_ZNK10Object523B3getEv	i32	ptr	-
 005244A8	24	enemies	src/work7/gpt20/func_005244A8.cpp	_Z10f_005244A8PvP4Vec3	void	ptr,ptr	-
 0052456C	8	enemies	src/work5/templater/gen/func_0052456C.cpp	_Z8f_52456Cv	i32	-	-
@@ -1939,7 +1931,6 @@ address	size	subsystem	source	symbol	ret	params	callees
 0054C21C	28	player	src/work7/gpt21/func_0054C21C.cpp	_Z8f_54C21CPK1SP4Vec3	i1 zeroext	ptr,ptr	-
 0054D224	28	unknown	src/work7/gpt21/func_0054D224.cpp	_Z8f_54D224PK1S	i1 zeroext	ptr	-
 0054D240	20	game-ui	src/work5/templater/gen/func_0054D240.cpp	_Z8f_54D240P8S_54D240	i1 zeroext	ptr	-
-0054D758	32	unknown	src/work7/gpt21/func_0054D758.cpp	_Z8f_54D758PK1SPK1A	i1 zeroext	ptr,ptr	-
 0054D778	8	enemies	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-
 0054DE18	36	enemies	src/work7/gpt29/func_0054DE18.cpp	_Z8f_54DE18P12Owner_54DE18j	i1 zeroext	ptr,i32	-
 0054E364	12	enemies	src/work5/templater/gen/func_0054E364.cpp	_Z8f_54E364P9S0_54E364	i8 signext	ptr	-

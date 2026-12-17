@@ -19,7 +19,11 @@ The class is the inventory's `pointer_class` column (docs/port-inventory.tsv, fr
 - takes integers of 32 bits or fewer, pointers and floats (at most four of the first two and eight floats) and returns nothing,
   such an integer, a 64-bit integer or a float: what reaches the original in r0-r3 and s0-s7 and what the test can call;
 - calls only functions that qualify themselves, declared with the callee's own signature (a caller that passes a `u32` where
-  the callee takes a pointer is not free, though each source on its own is). Callers of anything else wait.
+  the callee takes a pointer is not free, though each source on its own is). Callers of anything else wait;
+- has none of the arithmetic that clang builds differently from armcc and no flag covers, in its source and in the
+  original's machine code both (`shared/arith_patterns.tsv`, the `hand` column; docs/arm-arithmetic.md, "What armcc
+  emitted"): a shift by a register, a float cut to 8 or 16 bits, a division armcc made a reciprocal multiply, a sum armcc
+  split. Those are ported by hand in our tree with `src/crt/arm_arith.h`; upstream's source is never edited.
 
 `tools/upstream_trial.py` then tries each one as its test will (below) and leaves out, in `shared/upstream_excluded.tsv`, those
 that cannot pass, with the reason and the inputs that show it; `tools/upstream_batch.py --exclude` makes the batch without them
@@ -43,8 +47,8 @@ to match registers: `void` against a `bool` result, a missing parameter) leave t
 (`upstream_<subsystem>_<n>`); each test's sources are its functions' upstream sources and their callees', so a change to one
 reruns only its group. `tests/upstream/upstream_run.py` does the work:
 
-- **The build.** Each source is compiled as the native build compiles `albw_game` (the same flags and include folders, through
-  `tools/native_cc.py`), plus `-fPIC -O2`. Its function is renamed `albw_up_<address>` and its calls to other functions
+- **The build.** Each source is compiled as the native build compiles `albw_game` (the flags of `shared/game_flags.txt`, which
+  CMake reads too, `-O2` among them, and the same include folders, through `tools/native_cc.py`), plus `-fPIC`. Its function is renamed `albw_up_<address>` and its calls to other functions
   `albw_up_<their address>`, every other symbol is made local (llvm-objcopy; upstream's names collide: `f` in many sources),
   and the objects are linked into one library with undefined symbols refused, so every call resolves to a function of the
   batch. `tests/upstream/upstream_cli.cpp` loads it and calls functions by name with the 3DS's float mode set.
@@ -62,7 +66,7 @@ reruns only its group. `tests/upstream/upstream_run.py` does the work:
 - **The comparison.** The result as the function's type has it (a narrow integer extended as its type says, a 64-bit one in
   r0 and r1, a float in s0 where any NaN matches any NaN) and every buffer byte for byte.
 
-These sources are built natively with `-O2`; `albw_game` itself has no optimization flag yet (its build type is empty).
+These sources are built with exactly `albw_game`'s flags, from the one list in `shared/game_flags.txt` (docs/build-native.md).
 
 ## What was left out
 
@@ -74,6 +78,10 @@ The trial's reasons:
   for the plan, unchanged.
 - **differs**: ours gave another result than the original. Reported to the lead with the inputs; upstream's source is not
   edited.
+- **differs on NaN only**: every case where ours differed had a NaN among its inputs (a float argument, or a word of a buffer
+  the original read). armcc's fast mode answers a float compare on a NaN its own way (docs/arm-arithmetic.md, pattern 1).
+  Left out until Owen decides #693. If NaN inputs to compares are accepted as a difference, they come in through a batch
+  run that keeps them and a test that counts their NaN-only cases instead of failing them (`test_function`'s `nan_ok`).
 - **no case**: every drawn case touched memory outside its buffers on the original: an integer argument or field used as an
   address.
 - **not covered**: 400 cases did not reach every instruction and both ways of every condition.
@@ -127,6 +135,23 @@ pointer, `00568AA4` because it returns a struct through memory):
 
 Two the trial reported as differing are left out by the static rules instead: `005575E4` and `002B55C8` pass a pointer where
 their callee takes an integer.
+
+## The arithmetic route (ALBW-93)
+
+ALBW-93 traced the 10 differences above to five arithmetic patterns (docs/arm-arithmetic.md, "What armcc emitted") and
+re-ran the batch with the result. Measured on main 9d7447dc's sources, with `shared/game_flags.txt`:
+
+- The flag `-fdenormal-fp-math=preserve-sign` brings `003CBDDC` and `003CBE20` in: both pass the trial.
+- `0048ACAC`, `00523894`, `00523A1C`, `00523BD0` and `004F8184` are ported by hand (`src/game/common/bit_count.cpp`,
+  `src/game/player/frame_times.cpp`, `src/game/engine/step_motion.cpp`, tests in `tests/differential/test_arith_ports.py`).
+- `0028F1FC`, `005211A0` and `005895C4` differ on NaN inputs only (1, 3 and 18 cases): out until #693.
+- The `hand` rule takes out 11 functions that ALBW-88 had linked, because their machine code shows a shift by a register
+  or a float cut to 16 bits, which their drawn cases passed but which no case is made to reach:
+  `00171888`, `0017247C`, `0048F4A4`, `00523774`, `00523ABC`, `0054D758` (shift), `005237A8`, `00523860`, `00523910`,
+  `00523934` (narrow), `005239DC` (reciprocal). Their ported rows go; they wait for hand ports with the other functions
+  of the `hand` column.
+- The trial now finds no function that plainly differs. The batch is **2,303 functions, 37.7 KB, from 1,122 sources**;
+  the trial left out 84 (`does not build` 1, `wraps` 20, `not covered` 58, `no case` 2, `differs on NaN only` 3).
 
 ## What this proves and what it does not
 

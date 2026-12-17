@@ -1,0 +1,18 @@
+# The compiler flags that decide what upstream's sources compute when clang builds them: read by CMakeLists.txt for albw_game
+# and by the tests that build upstream's sources or the arithmetic helpers (tests/upstream/upstream_run.py,
+# tests/arith/arith_run.py), so a test compiles exactly as the program does. One flag per line. docs/build-native.md.
+#
+# The optimization level the program ships with.
+-O2
+# Signed overflow wraps, as ARM's adds do.
+-fwrapv
+# A multiply and an add round as two steps, as the VFP's vmla does; no reassociation.
+-ffp-contract=off
+-fno-fast-math
+# The 3DS's threads flush denormals (FPSCR FZ, docs/arm-arithmetic.md). Telling the compiler keeps an integer test of a
+# float's bits an integer test (003CBDDC): without it clang turns the test into a float compare, which a flushed denormal
+# answers differently.
+-fdenormal-fp-math=preserve-sign
+# Hex numbers such as 0x8e-0xf lex as armcc read them; __declspec and __forceinline are accepted.
+-fms-extensions
+-fno-exceptions

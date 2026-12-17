@@ -16,8 +16,13 @@ python3 tools/native_report.py build --log build.log                  # sort the
   it prints the driver name and exits 0 (checked on macOS, Apple Silicon).
 - `albw_game` is an object library: one object per source file, no link. It is left out of the default target (a plain
   `ninja` builds the program and the tests), because the files below fail on purpose and the first failure would stop the
-  build; build it by name with `-k 0`. The flags are `-fwrapv -ffp-contract=off
-  -fno-fast-math -fms-extensions`, 64-bit clang with `-std=gnu++14` / `gnu99`, include paths `src/crt` and
+  build; build it by name with `-k 0`. The flags that decide what the code computes are in `shared/game_flags.txt`, one
+  per line with the reason beside each: `-O2 -fwrapv -ffp-contract=off -fno-fast-math -fdenormal-fp-math=preserve-sign
+  -fms-extensions -fno-exceptions`. CMakeLists.txt reads that file for `albw_game`, and the tests that build upstream's
+  sources or the arithmetic helpers read the same file (`tests/upstream/upstream_run.py`, `tests/arith/arith_run.py`), so
+  a test compiles a function exactly as the program does, `-O2` included; the tests add only `-fPIC`. Change a flag there
+  and every test that lists the file reruns. Why `-fdenormal-fp-math=preserve-sign` is there: docs/arm-arithmetic.md,
+  "What armcc emitted", pattern 2. Besides those: 64-bit clang with `-std=gnu++14` / `gnu99`, include paths `src/crt` and
   `shared/include`, `-include src/crt/armcc_compat.h`, warnings off. `-ferror-limit=20` caps the errors shown per file.
   Each file is compiled through `tools/native_cc.py` (see Result).
 - The sources come from `shared/native_sources.txt`, made by `tools/native_sources.py` from `functions.json`: every

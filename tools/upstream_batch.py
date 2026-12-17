@@ -20,6 +20,11 @@ POINTER_LAYOUT.json is tools/pointer_layout.py's output. A function is a candida
   not free, though each source on its own is, and gets the note "free*: an integer passed as a pointer"); repeated until
   nothing changes.
 
+- shared/arith_patterns.tsv (tools/arith_patterns.py, its `hand` column) shows none of the arithmetic that clang builds
+  differently from armcc and no flag covers, in the source and in the original's machine code both: a shift by a register,
+  a float converted to a narrow integer, a division armcc made a reciprocal multiply, a float sum armcc reordered. Those
+  are ported by hand with src/crt/arm_arith.h (docs/arm-arithmetic.md).
+
 The list is data for the build of the tests (tests/upstream/upstream_run.py): address, size, subsystem, source, the symbol
 the source defines, its signature, and the addresses of its callees.
 """
@@ -93,6 +98,20 @@ def main():
     ap.add_argument("--notes", default=os.path.join(ROOT, "shared", "pointer_class_notes.tsv"),
                     help="where to write the class notes for free functions that depend on the pointer size after all")
     a = ap.parse_args()
+    ap2 = os.path.join(ROOT, "shared", "arith_patterns.tsv")
+    hand = {}           # arithmetic that clang builds differently and no flag covers: hand-ported with the helpers instead
+    if os.path.exists(ap2):
+        cols = None
+        for line in open(ap2):
+            if line.startswith("#"):
+                continue
+            f = line.rstrip("\n").split("\t")
+            if cols is None:
+                cols = f
+                continue
+            r = dict(zip(cols, f))
+            if r["hand"] != "-":
+                hand[r["address"]] = r["hand"].split(",")
     excluded = {}
     if a.exclude:
         for line in open(a.exclude):
@@ -132,6 +151,9 @@ def main():
         shared = len(by_source[r["file"]]) > 1
         if not shared and name_address(sym, inv, addr) not in (addr, None):
             why[addr] = "the exported function names another address"
+            continue
+        if addr in hand:
+            why[addr] = "arithmetic to port by hand with src/crt/arm_arith.h (%s)" % ", ".join(hand[addr])
             continue
         bad = callable_signature(d)
         if bad:

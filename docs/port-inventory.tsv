@@ -3150,7 +3150,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00171744	108	honest	src/work8/lead/matched_1020/00171744.cpp	unknown	no evidence				free
 001717B0	196	unmatched		unknown	no evidence				
 00171874	20	honest	src/work5/templater/gen/func_00171874.cpp	unknown	no evidence				layout
-00171888	64	honest	src/work7/gpt16/func_00171888.cpp	unknown	no evidence	src/work7/gpt16/func_00171888.cpp (upstream source, built natively)	upstream_unknown_2		free
+00171888	64	honest	src/work7/gpt16/func_00171888.cpp	unknown	no evidence				free
 001718C8	612	honest	src/work8/lead/matched_1020/001718C8_replace_drafter_1211.cpp	unknown	no evidence				layout
 00171B2C	40	honest	src/work7/gpt16/func_00171B2C.cpp	unknown	no evidence				layout
 00171B54	192	unmatched		unknown	no evidence				
@@ -3185,7 +3185,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001723A0	136	honest	src/work8/lead/matched_1020/001723A0_replace_pragma1126.c	unknown	no evidence				layout
 00172428	36	honest	src/work8/sol2/session4/00172428.cpp	unknown	no evidence				free
 0017244C	48	honest	src/work7/gpt16/func_0017244C.cpp	unknown	no evidence				free
-0017247C	28	honest	src/work7/gpt16/func_0017247C.cpp	unknown	no evidence	src/work7/gpt16/func_0017247C.cpp (upstream source, built natively)	upstream_unknown_2		free
+0017247C	28	honest	src/work7/gpt16/func_0017247C.cpp	unknown	no evidence				free
 00172498	180	unmatched		unknown	no evidence				
 0017254C	96	unmatched		unknown	no evidence				
 001725AC	36	honest	src/work7/gpt16/func_001725AC.cpp	unknown	no evidence	src/work7/gpt16/func_001725AC.cpp (upstream source, built natively)	upstream_unknown_2		free
@@ -3266,8 +3266,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001768A4	1764	unmatched		unknown	no evidence				
 00176F88	40	honest	src/work7/gpt16/func_001BCC28.cpp	unknown	no evidence				layout
 00176FB0	288	unmatched		unknown	no evidence				
-001770D0	12	honest	src/work5/templater/gen/func_001770D0.cpp	unknown	no evidence	src/work5/templater/gen/func_001770D0.cpp (upstream source, built natively)	upstream_unknown_3		free
-001770DC	12	honest	src/work5/templater/gen/func_001770DC.cpp	unknown	no evidence	src/work5/templater/gen/func_001770DC.cpp (upstream source, built natively)	upstream_unknown_3		free
+001770D0	12	honest	src/work5/templater/gen/func_001770D0.cpp	unknown	no evidence	src/work5/templater/gen/func_001770D0.cpp (upstream source, built natively)	upstream_unknown_2		free
+001770DC	12	honest	src/work5/templater/gen/func_001770DC.cpp	unknown	no evidence	src/work5/templater/gen/func_001770DC.cpp (upstream source, built natively)	upstream_unknown_2		free
 001770E8	72	honest	src/work7/gpt16/func_001770E8.cpp	unknown	no evidence	src/work7/gpt16/func_001770E8.cpp (upstream source, built natively)	upstream_unknown_3		free
 00177130	72	honest	src/work7/gpt16/func_00177130.cpp	unknown	no evidence	src/work7/gpt16/func_00177130.cpp (upstream source, built natively)	upstream_unknown_3		free
 00177178	488	unmatched		unknown	no evidence				
@@ -5259,7 +5259,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00209B84	204	honest	src/work8/lead/matched_1020/00209B84_replace_prov1.cpp	unknown	no evidence				layout
 00209C50	116	honest	src/work8/lead/matched_1020/00209C50_replace_prov1.cpp	unknown	no evidence				layout
 00209CC4	52	honest	src/work8/lead/matched_1020/00209CC4_replace_prov1.cpp	unknown	no evidence				layout
-00209CF8	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_4		free
+00209CF8	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_3		free
 00209CFC	296	unmatched		unknown	no evidence				
 00209E24	716	unmatched		unknown	no evidence				
 0020A0F0	276	unmatched		unknown	no evidence				
@@ -5269,7 +5269,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0020A310	168	honest	src/work8/lead/matched_1020/0020A310_replace_prov1.cpp	unknown	no evidence				layout
 0020A3B8	1620	unmatched		unknown	no evidence				
 0020AA0C	164	unmatched		unknown	no evidence				
-0020AAB0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_4		free
+0020AAB0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_3		free
 0020AAB4	56	honest	src/work8/lead/matched_1020/0020AAB4_replace_prov1.cpp	unknown	no evidence				free
 0020AAEC	60	honest	src/work8/lead/matched_1020/0020AAEC_replace_prov1.cpp	unknown	no evidence				free
 0020AB28	40	honest	src/work8/lead/matched_1020/0020AB28_replace_prov1.cpp	unknown	no evidence				free
@@ -6355,14 +6355,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0024FB38	352	unmatched		unknown	no evidence				
 0024FC98	220	unmatched		unknown	no evidence				
 0024FD74	280	unmatched		unknown	no evidence				
-0024FE8C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_5		free
+0024FE8C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_4		free
 0024FE90	64	hack	src/work7/gpt24/func_0024FE90.cpp	unknown	no evidence				
 0024FED0	84	unmatched		unknown	no evidence				
 0024FF24	464	unmatched		unknown	no evidence				
 002500F4	1096	unmatched		unknown	no evidence				
 0025053C	76	no_source		unknown	no evidence				
 00250588	284	unmatched		unknown	no evidence				
-002506A4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_5		free
+002506A4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_4		free
 002506A8	260	honest	src/work8/opus6/002506A8.cpp	unknown	no evidence				layout
 002507AC	52	honest	src/work7/gpt16/func_002507AC.cpp	unknown	no evidence				free
 002507E0	268	honest	src/work8/fam_rtti/func_002507E0.c	unknown	no evidence				layout
@@ -7190,7 +7190,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00280BB8	376	honest	src/work8/lead/matched_1020/00280BB8.cpp	unknown	no evidence				layout
 00280D30	308	unmatched		unknown	no evidence				
 00280E64	568	unmatched		unknown	no evidence				
-0028109C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_6		free
+0028109C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_5		free
 002810A0	1748	unmatched		unknown	no evidence				
 00281774	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free
 00281778	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free
@@ -7262,7 +7262,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00286100	12	honest	src/work8/audit_reloc/fix/src/00286100.cpp	unknown	no evidence				free
 0028610C	64	unmatched		unknown	no evidence				
 0028614C	312	unmatched		unknown	no evidence				
-00286284	20	honest	src/work7/gpt17/func_00286284.cpp	unknown	no evidence	src/work7/gpt17/func_00286284.cpp (upstream source, built natively)	upstream_unknown_6		free
+00286284	20	honest	src/work7/gpt17/func_00286284.cpp	unknown	no evidence	src/work7/gpt17/func_00286284.cpp (upstream source, built natively)	upstream_unknown_5		free
 00286298	76	honest	src/work7/ds3/func_00286298.cpp	unknown	no evidence				layout
 002862E4	164	unmatched		unknown	no evidence				
 00286388	28	honest	src/work7/gpt17/func_00286388.cpp	unknown	no evidence				free
@@ -8477,7 +8477,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002C6598	56	honest	src/work7/gpt17/func_002C6598.cpp	unknown	no evidence				free
 002C65D0	32	honest	src/work7/gpt17/func_002C65D0_nw.cpp	unknown	no evidence				free
 002C65F0	40	honest	src/work7/gpt25/best/func_002C65F0.cpp	unknown	no evidence	src/work7/gpt25/best/func_002C65F0.cpp (upstream source, built natively)	upstream_unknown_6		free
-002C6618	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_7		free
+002C6618	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_6		free
 002C661C	184	honest	src/work8/lead/matched_1020/002C661C_replace_pragma1126.c	unknown	no evidence				casts
 002C66D4	40	honest	src/work7/gpt17/func_002C66D4.cpp	enemies	vtable: 12 labelled in its table(s) agree				layout
 002C66FC	116	honest	src/work8/game_re2/families/src/s16/002C66FC_from_0016EC48_s16ec48.cpp	enemies	vtable: 8 labelled in its table(s) agree				layout
@@ -8487,7 +8487,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002C6DA4	40	honest	src/work7/gpt16/func_001BCC28.cpp	unknown	no evidence				layout
 002C6DCC	60	honest	src/work7/ds3/func_002C6DCC.cpp	unknown	no evidence				layout
 002C6E08	112	unmatched		unknown	no evidence				
-002C6E78	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_7		free
+002C6E78	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_6		free
 002C6E7C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_7		free
 002C6E80	208	unmatched		unknown	no evidence				
 002C6F50	492	unmatched		unknown	no evidence				
@@ -9609,9 +9609,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00319594	144	honest	src/work8/lead/matched_1020/00319594.c	unknown	no evidence				layout
 00319624	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_7		free
 00319628	128	unmatched		unknown	no evidence				
-003196A8	20	honest	src/work5/templater/gen/func_003196A8.cpp	unknown	no evidence	src/work5/templater/gen/func_003196A8.cpp (upstream source, built natively)	upstream_unknown_8		free
+003196A8	20	honest	src/work5/templater/gen/func_003196A8.cpp	unknown	no evidence	src/work5/templater/gen/func_003196A8.cpp (upstream source, built natively)	upstream_unknown_7		free
 003196BC	256	unmatched		unknown	no evidence				
-003197BC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_8		free
+003197BC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_7		free
 003197C0	1956	unmatched		unknown	no evidence				
 00319F64	64	honest	src/work7/ds3/func_00319F64.cpp	unknown	no evidence				layout
 00319FA4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_8		free
@@ -10437,7 +10437,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003582B0	240	unmatched		enemies	sandwich: 3 unlabelled between 003581D4 and 003583B8				
 003583A0	24	honest	src/work8/audit_reloc/fix/src/003583A0.cpp	enemies	sandwich: 3 unlabelled between 003581D4 and 003583B8				free
 003583B8	308	honest	src/work8/lead/matched_1020/003583B8.cpp	enemies	vtable: 1 labelled in its table(s) agree				layout
-003584EC	16	honest	src/work5/templater/gen/func_003584EC.cpp	unknown	no evidence	src/work5/templater/gen/func_003584EC.cpp (upstream source, built natively)	upstream_unknown_9		free
+003584EC	16	honest	src/work5/templater/gen/func_003584EC.cpp	unknown	no evidence	src/work5/templater/gen/func_003584EC.cpp (upstream source, built natively)	upstream_unknown_8		free
 003584FC	612	unmatched		unknown	no evidence				
 00358760	2112	unmatched		unknown	no evidence				
 00358FA0	24	honest	src/work5/lead/dtors/func_00358FA0.cpp	unknown	no evidence				layout
@@ -10448,7 +10448,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00359454	316	unmatched		unknown	no evidence				
 00359590	68	unmatched		unknown	no evidence				
 003595D4	328	no_source		unknown	no evidence				
-0035971C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_9		free
+0035971C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_8		free
 00359720	116	honest	src/work8/lead/matched_1020/00359720.cpp	unknown	no evidence				layout
 00359794	300	unmatched		unknown	no evidence				
 003598C0	152	unmatched		unknown	no evidence				
@@ -11339,8 +11339,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0038FC20	1140	unmatched		unknown	no evidence				
 00390094	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free
 00390098	672	unmatched		unknown	no evidence				
-00390338	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_10		free
-0039033C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_10		free
+00390338	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_9		free
+0039033C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_9		free
 00390340	76	honest	src/work8/lead/matched_1020/00390340_replace_pragma1126.c	unknown	no evidence				casts
 0039038C	116	honest	src/work7/ds4/f_39038C.cpp	unknown	no evidence				casts
 00390400	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_10		free
@@ -12474,8 +12474,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CBC1C	88	honest	src/work8/lead/matched_1020/003CBC1C_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'				casts
 003CBC74	104	honest	src/work7/ds7/hid/auto_003cbc74_0.cpp	sdk/system	sandwich: 1 unlabelled between 003CBC1C and 003CBCDC				layout
 003CBCDC	256	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
-003CBDDC	68	honest	src/work7/ds4/f_3CBDDC.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free
-003CBE20	64	honest	src/work7/ds7/hid/fl_3cbe20.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free
+003CBDDC	68	honest	src/work7/ds4/f_3CBDDC.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work7/ds4/f_3CBDDC.cpp (upstream source, built natively)	upstream_sdk_system_1		free
+003CBE20	64	honest	src/work7/ds7/hid/fl_3cbe20.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work7/ds7/hid/fl_3cbe20.cpp (upstream source, built natively)	upstream_sdk_system_1		free
 003CBE60	36	unmatched		sdk/system	sandwich: 1 unlabelled between 003CBE20 and 003CBE84				
 003CBE84	192	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
 003CBF44	236	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
@@ -13359,7 +13359,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F8518	84	unmatched		unknown	no evidence				
 003F856C	148	unmatched		unknown	no evidence				
 003F8600	96	honest	src/work7/ds5/func_003F8600.cpp	unknown	no evidence				layout
-003F8660	20	honest	src/work5/templater/gen/func_003F8660.cpp	unknown	no evidence	src/work5/templater/gen/func_003F8660.cpp (upstream source, built natively)	upstream_unknown_11		free
+003F8660	20	honest	src/work5/templater/gen/func_003F8660.cpp	unknown	no evidence	src/work5/templater/gen/func_003F8660.cpp (upstream source, built natively)	upstream_unknown_10		free
 003F8674	3780	unmatched		unknown	no evidence				
 003F9538	1152	unmatched		unknown	no evidence				
 003F99B8	72	honest	src/work8/lead/matched_1020/003F99B8.cpp	unknown	no evidence				layout
@@ -13374,7 +13374,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FA428	144	honest	src/work8/lead/matched_1020/003FA428_replace_pragma1126.c	unknown	no evidence				casts
 003FA4B8	52	honest	src/work7/gpt27/func_003FA4B8.cpp	unknown	no evidence				layout
 003FA4EC	396	unmatched		unknown	no evidence				
-003FA678	16	honest	src/work7/ds7/hid/auto_003fa678_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_003fa678_0.cpp (upstream source, built natively)	upstream_unknown_11		free
+003FA678	16	honest	src/work7/ds7/hid/auto_003fa678_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_003fa678_0.cpp (upstream source, built natively)	upstream_unknown_10		free
 003FA688	40	honest	src/work7/ds7/hid/auto_003fa688_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_003fa688_0.cpp (upstream source, built natively)	upstream_unknown_11		free
 003FA6B0	508	unmatched		unknown	no evidence				
 003FA8AC	1612	unmatched		unknown	no evidence				
@@ -13937,7 +13937,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004149E4	92	honest	src/work7/ds5/func_004149E4.cpp	unknown	no evidence				layout
 00414A40	408	unmatched		unknown	no evidence				
 00414BD8	32	honest	src/work7/gpt19/func_00414BD8.cpp	unknown	no evidence	src/work7/gpt19/func_00414BD8.cpp (upstream source, built natively)	upstream_unknown_11		free
-00414BF8	32	honest	src/work7/gpt19/func_00414BF8.cpp	unknown	no evidence	src/work7/gpt19/func_00414BF8.cpp (upstream source, built natively)	upstream_unknown_12		free
+00414BF8	32	honest	src/work7/gpt19/func_00414BF8.cpp	unknown	no evidence	src/work7/gpt19/func_00414BF8.cpp (upstream source, built natively)	upstream_unknown_11		free
 00414C18	36	honest	src/work7/gpt27/func_00414C18.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_sound_voice (span setter)	seq_sound_voice		free
 00414C3C	496	unmatched		unknown	no evidence				
 00414E2C	200	unmatched		unknown	no evidence				
@@ -14536,8 +14536,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00434E18	336	unmatched		unknown	no evidence				
 00434F68	916	unmatched		unknown	no evidence				
 004352FC	728	unmatched		unknown	no evidence				
-004355D4	56	honest	src/work8/lead/matched_1020/004355D4.cpp	unknown	no evidence	src/work8/lead/matched_1020/004355D4.cpp (upstream source, built natively)	upstream_unknown_13		free
-0043560C	4	honest	src/work7/ds7/hid/_bulk_00103c0c.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_00103c0c.cpp (upstream source, built natively)	upstream_unknown_13		free
+004355D4	56	honest	src/work8/lead/matched_1020/004355D4.cpp	unknown	no evidence	src/work8/lead/matched_1020/004355D4.cpp (upstream source, built natively)	upstream_unknown_12		free
+0043560C	4	honest	src/work7/ds7/hid/_bulk_00103c0c.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_00103c0c.cpp (upstream source, built natively)	upstream_unknown_12		free
 00435610	164	unmatched		player	callers: all 2 callers are player				
 004356B4	96	unmatched		unknown	no evidence				
 00435714	524	unmatched		unknown	no evidence				
@@ -15955,7 +15955,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048AC60	4	honest	src/work8/lead/matched_1020/0048AC60.cpp	unknown	no evidence	src/work8/lead/matched_1020/0048AC60.cpp (upstream source, built natively)	upstream_unknown_13		free
 0048AC64	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free
 0048AC68	68	honest	src/work8/lead/matched_1020/0048AC68_replace_pragma1126.c	unknown	no evidence	src/work8/lead/matched_1020/0048AC68_replace_pragma1126.c (upstream source, built natively)	upstream_unknown_13		free
-0048ACAC	88	honest	src/work8/lead/matched_1020/0048ACAC_replace_pragma1126.c	unknown	no evidence				free
+0048ACAC	88	honest	src/work8/lead/matched_1020/0048ACAC_replace_pragma1126.c	unknown	no evidence	src/game/common/bit_count.cpp count_bits_through	arith_count_bits_through		free
 0048AD04	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free
 0048AD08	140	unmatched		unknown	no evidence				
 0048AD94	80	honest	src/work8/H6/func_0048AD94.cpp	unknown	no evidence				free
@@ -16125,7 +16125,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048F338	160	honest	src/work8/lead/matched_1020/0048F338_replace_prov1.cpp	unknown	no evidence				free
 0048F3D8	8	honest	src/work8/nm1/fh_0048F3D8.cpp	unknown	no evidence				free
 0048F3E0	196	unmatched		unknown	no evidence				
-0048F4A4	64	honest	src/work8/lead/matched_1020/0048F4A4_replace_prov1.cpp	unknown	no evidence	src/work8/lead/matched_1020/0048F4A4_replace_prov1.cpp (upstream source, built natively)	upstream_unknown_13		free
+0048F4A4	64	honest	src/work8/lead/matched_1020/0048F4A4_replace_prov1.cpp	unknown	no evidence				free
 0048F4E4	480	honest	src/work8/lead/matched_1020/0048F4E4.cpp	unknown	no evidence				free
 0048F6C4	272	unmatched		unknown	no evidence				
 0048F7D4	456	unmatched		unknown	no evidence				
@@ -16183,7 +16183,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00490F34	80	honest	src/work8/lead/matched_1020/00490F34.c	engine	sdk: albw-native area 'framework'				layout
 00490F84	216	unmatched		engine	sdk: albw-native area 'framework'				
 0049105C	268	honest	src/work8/lead/matched_1020/0049105C.cpp	unknown	no evidence				layout
-00491168	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free
+00491168	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free
 0049116C	16	honest	src/work8/lead/matched_1020/0049116C_replace_prov1.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free
 0049117C	4	honest	src/work7/ds7/hid_empty.cpp	graphics-code	sandwich: 7 unlabelled between 0049116C and 00491260	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_graphics_code_1		free
 00491180	4	honest	src/work7/ds7/hid_empty.cpp	graphics-code	sandwich: 7 unlabelled between 0049116C and 00491260	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_graphics_code_1		free
@@ -16240,7 +16240,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00493EE0	376	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
 00494058	120	honest	src/work7/ds6/func_00494058.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
 004940D0	48	honest	src/work7/gpt28/func_004940D0.cpp	unknown	no evidence				free
-00494100	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free
+00494100	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free
 00494104	120	honest	src/work8/audit_reloc/fix/src/00494104.cpp	engine	sdk: albw-native area 'framework'				layout
 0049417C	4	honest	src/work8/lead/matched_1020/0049417C_replace_arity2.cpp	engine	sandwich: 2 unlabelled between 00494104 and 00494194				free
 00494180	20	honest	src/work7/ds7/hid/_bulk_00490974.cpp	engine	sandwich: 2 unlabelled between 00494104 and 00494194				layout
@@ -16371,7 +16371,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004991F0	252	honest	src/work8/lead/matched_1020/004991F0.cpp	unknown	no evidence				layout
 004992EC	8	honest	src/work7/gpt20/func_004992EC.cpp	unknown	no evidence				layout
 004992F4	276	honest	src/work8/lead/matched_1020/004992F4.cpp	unknown	no evidence				layout
-00499408	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free
+00499408	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free
 0049940C	164	honest	src/work8/lead/matched_1020/0049940C.cpp	engine	sdk: albw-native area 'framework'				layout
 004994B0	76	honest	src/work8/lead/matched_1020/004994B0.cpp	unknown	no evidence				layout
 004994FC	76	honest	src/work8/lead/matched_1020/004994FC.cpp	engine	sandwich: 5 unlabelled between 0049940C and 00499738				layout
@@ -17914,7 +17914,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004F7DFC	36	honest	src/work8/lead/matched_1020/004F7DFC_replace_prov1.cpp	unknown	no evidence				free
 004F7E20	108	honest	src/work7/ds6/func_004F7E20.cpp	unknown	no evidence				layout
 004F7E8C	760	unmatched		unknown	no evidence				
-004F8184	96	honest	src/work8/lead/matched_1020/004F8184.cpp	unknown	no evidence				free
+004F8184	96	honest	src/work8/lead/matched_1020/004F8184.cpp	unknown	no evidence	src/game/engine/step_motion.cpp start_speed_to_reach	arith_start_speed_to_reach		free
 004F81E4	12	honest	src/work5/templater/gen/func_004F81E4.cpp	unknown	no evidence	src/work5/templater/gen/func_004F81E4.cpp (upstream source, built natively)	upstream_unknown_14		free
 004F81F0	16	honest	src/work7/gpt20/func_004F81F0.cpp	enemies	callers: all 2 callers are enemies	src/work7/gpt20/func_004F81F0.cpp (upstream source, built natively)	upstream_enemies_6		free
 004F8200	84	unmatched		unknown	no evidence				
@@ -18232,7 +18232,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005080A4	160	unmatched		objects	string: SE_OBJ_RECOVER_FROM_ICE (1)				
 00508144	872	unmatched		unknown	no evidence				
 005084AC	16	honest	src/work5/templater/gen/func_005084AC.cpp	unknown	no evidence				layout
-005084BC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_15		free
+005084BC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free
 005084C0	232	unmatched		unknown	no evidence				
 005085A8	232	unmatched		unknown	no evidence				
 00508690	156	unmatched		unknown	no evidence				
@@ -18272,7 +18272,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0050B604	24	honest	src/work7/gpt20/func_0050B604.cpp	unknown	no evidence				free
 0050B61C	200	honest	src/work8/lead/matched_1020/0050B61C_replace_req2_1127.cpp	unknown	no evidence				layout
 0050B6E4	164	honest	src/work8/opus_tp2/func_0050B6E4.cpp	unknown	no evidence				layout
-0050B788	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_15		free
+0050B788	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free
 0050B78C	1256	unmatched		unknown	no evidence				
 0050BC74	44	honest	src/work7/gpt28/func_0050BC74.cpp	unknown	no evidence				layout
 0050BCA0	416	unmatched		unknown	no evidence				
@@ -18280,7 +18280,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0050BE64	36	honest	src/work7/gpt20/func_0050BE64_nw.cpp	unknown	no evidence				free
 0050BE88	344	unmatched		unknown	no evidence				
 0050BFE0	544	unmatched		unknown	no evidence				
-0050C200	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_15		free
+0050C200	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free
 0050C204	152	unmatched		unknown	no evidence				
 0050C29C	280	unmatched		unknown	no evidence				
 0050C3B4	252	unmatched		unknown	no evidence				
@@ -18773,26 +18773,26 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005236EC	20	honest	src/work7/gpt20/func_005236EC.cpp	unknown	no evidence	src/work7/gpt20/func_005236EC.cpp (upstream source, built natively)	upstream_unknown_15		free
 00523700	24	honest	src/work7/gpt20/func_00523700.cpp	enemies	callers: all 2 callers are enemies	src/work7/gpt20/func_00523700.cpp (upstream source, built natively)	upstream_enemies_7		free
 00523718	92	unmatched		unknown	no evidence				
-00523774	52	honest	src/work7/gpt20/func_00523774.cpp	unknown	no evidence	src/work7/gpt20/func_00523774.cpp (upstream source, built natively)	upstream_unknown_15		free
-005237A8	36	honest	src/work7/gpt20/func_005237A8.cpp	unknown	no evidence	src/work7/gpt20/func_005237A8.cpp (upstream source, built natively)	upstream_unknown_15		free
+00523774	52	honest	src/work7/gpt20/func_00523774.cpp	unknown	no evidence				free
+005237A8	36	honest	src/work7/gpt20/func_005237A8.cpp	unknown	no evidence				free
 005237CC	44	honest	src/work7/gpt28/func_005237CC.cpp	unknown	no evidence	src/work7/gpt28/func_005237CC.cpp (upstream source, built natively)	upstream_unknown_15		free
 005237F8	8	honest	src/work5/templater/gen/func_005237F8.cpp	unknown	no evidence	src/work5/templater/gen/func_005237F8.cpp (upstream source, built natively)	upstream_unknown_15		free
 00523800	72	honest	src/work8/lead/matched_1020/00523800.c	unknown	no evidence				free
 00523848	24	honest	src/work7/gpt20/func_00523848.cpp	player	callers: all 2 callers are player	src/work7/gpt20/func_00523848.cpp (upstream source, built natively)	upstream_player_5		free
-00523860	52	honest	src/work7/gpt20/func_00523860.cpp	unknown	no evidence	src/work7/gpt20/func_00523860.cpp (upstream source, built natively)	upstream_unknown_15		free
-00523894	80	honest	src/work8/lead/matched_1020/00523894.cpp	unknown	no evidence				free
+00523860	52	honest	src/work7/gpt20/func_00523860.cpp	unknown	no evidence				free
+00523894	80	honest	src/work8/lead/matched_1020/00523894.cpp	unknown	no evidence	src/game/player/frame_times.cpp frame_count_hundredths	arith_frame_count_hundredths		free
 005238E4	44	honest	src/work7/gpt28/func_005238E4.cpp	unknown	no evidence				layout
-00523910	36	honest	src/work7/gpt20/func_00523910.cpp	unknown	no evidence	src/work7/gpt20/func_00523910.cpp (upstream source, built natively)	upstream_unknown_15		free
-00523934	36	honest	src/work7/gpt20/template_00523934_0.cpp	unknown	no evidence	src/work7/gpt20/template_00523934_0.cpp (upstream source, built natively)	upstream_unknown_15		free
+00523910	36	honest	src/work7/gpt20/func_00523910.cpp	unknown	no evidence				free
+00523934	36	honest	src/work7/gpt20/template_00523934_0.cpp	unknown	no evidence				free
 00523958	132	unmatched		unknown	no evidence				
-005239DC	64	honest	src/work7/ds6/func_005239DC.cpp	unknown	no evidence	src/work7/ds6/func_005239DC.cpp (upstream source, built natively)	upstream_unknown_15		free
-00523A1C	72	honest	src/work7/ds6/func_00523A1C.cpp	unknown	no evidence				free
+005239DC	64	honest	src/work7/ds6/func_005239DC.cpp	unknown	no evidence				free
+00523A1C	72	honest	src/work7/ds6/func_00523A1C.cpp	unknown	no evidence	src/game/player/frame_times.cpp frame_record_seconds	arith_frame_record_seconds		free
 00523A64	88	no_source		unknown	no evidence				
-00523ABC	20	honest	src/work7/gpt20/func_00523ABC.cpp	unknown	no evidence	src/work7/gpt20/func_00523ABC.cpp (upstream source, built natively)	upstream_unknown_15		free
+00523ABC	20	honest	src/work7/gpt20/func_00523ABC.cpp	unknown	no evidence				free
 00523AD0	84	hack	src/work8/perm_local/imported/func_00523AD0.cpp	unknown	no evidence				free
 00523B24	124	honest	src/work8/lead/matched_1020/00523B24.cpp	unknown	no evidence				free
 00523BA0	48	honest	src/work7/gpt28/func_00523BA0.cpp	unknown	no evidence	src/work7/gpt28/func_00523BA0.cpp (upstream source, built natively)	upstream_unknown_15		free
-00523BD0	56	honest	src/work7/ds6/func_00523BD0.cpp	unknown	no evidence				free
+00523BD0	56	honest	src/work7/ds6/func_00523BD0.cpp	unknown	no evidence	src/game/player/frame_times.cpp frame_count_seconds	arith_frame_count_seconds		free
 00523C08	112	unmatched		unknown	no evidence				
 00523C78	112	honest	src/work8/lead/matched_1020/00523C78.cpp	unknown	no evidence				free
 00523CE8	160	unmatched		unknown	no evidence				
@@ -19464,10 +19464,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005428E0	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout
 00542A34	96	honest	src/work8/lead/matched_1020/00542A34_replace_gnu_p5_rtti_rest.cpp	unknown	no evidence				layout
 00542A94	8	honest	src/work5/templater/gen/func_00542A94.cpp	unknown	no evidence				layout
-00542A9C	24	honest	src/work7/gpt21/func_00542A9C.cpp	unknown	no evidence	src/work7/gpt21/func_00542A9C.cpp (upstream source, built natively)	upstream_unknown_16		free
-00542AB4	48	honest	src/work8/lead/matched_1020/00542AB4.cpp	unknown	no evidence	src/work8/lead/matched_1020/00542AB4.cpp (upstream source, built natively)	upstream_unknown_16		free
+00542A9C	24	honest	src/work7/gpt21/func_00542A9C.cpp	unknown	no evidence	src/work7/gpt21/func_00542A9C.cpp (upstream source, built natively)	upstream_unknown_15		free
+00542AB4	48	honest	src/work8/lead/matched_1020/00542AB4.cpp	unknown	no evidence	src/work8/lead/matched_1020/00542AB4.cpp (upstream source, built natively)	upstream_unknown_15		free
 00542AE4	64	unmatched		unknown	no evidence				
-00542B24	16	honest	src/work7/gpt21/func_00542B24.cpp	unknown	no evidence	src/work7/gpt21/func_00542B24.cpp (upstream source, built natively)	upstream_unknown_16		free
+00542B24	16	honest	src/work7/gpt21/func_00542B24.cpp	unknown	no evidence	src/work7/gpt21/func_00542B24.cpp (upstream source, built natively)	upstream_unknown_15		free
 00542B34	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout
 00542C88	212	unmatched		unknown	no evidence				
 00542D5C	40	honest	src/work7/gpt29/func_00542D5C.cpp	player	callers: all 4 callers are player				layout
@@ -19479,7 +19479,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005430B0	36	honest	src/work7/gpt21/func_005430B0.cpp	enemies	vtable: 6 labelled in its table(s) agree	src/work7/gpt21/func_005430B0.cpp (upstream source, built natively)	upstream_enemies_7		free
 005430D4	48	honest	src/work7/gpt29/func_005430D4.cpp	unknown	no evidence				layout
 00543104	108	unmatched		unknown	no evidence				
-00543170	12	honest	src/work5/templater/gen/func_00543170.cpp	unknown	no evidence	src/work5/templater/gen/func_00543170.cpp (upstream source, built natively)	upstream_unknown_16		free
+00543170	12	honest	src/work5/templater/gen/func_00543170.cpp	unknown	no evidence	src/work5/templater/gen/func_00543170.cpp (upstream source, built natively)	upstream_unknown_15		free
 0054317C	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout
 005432D0	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout
 00543424	96	honest	src/work8/lead/matched_1020/00543424_replace_gnu_p5_rtti_rest.cpp	unknown	no evidence				layout
@@ -19601,7 +19601,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00547904	144	honest	src/work8/lead/matched_1020/00547904_replace_pragma1126.c	unknown	no evidence				casts
 00547994	304	unmatched		unknown	no evidence				
 00547AC4	36	honest	src/work7/gpt21/func_00547AC4.cpp	unknown	no evidence				layout
-00547AE8	36	honest	src/work7/gpt29/func_00547AE8.cpp	unknown	no evidence	src/work7/gpt29/func_00547AE8.cpp (upstream source, built natively)	upstream_unknown_16		free
+00547AE8	36	honest	src/work7/gpt29/func_00547AE8.cpp	unknown	no evidence	src/work7/gpt29/func_00547AE8.cpp (upstream source, built natively)	upstream_unknown_15		free
 00547B0C	20	honest	src/work7/gpt21/func_00547B0C.cpp	unknown	no evidence				layout
 00547B20	40	honest	src/work7/gpt21/func_00547B20.cpp	unknown	no evidence				layout
 00547B48	36	honest	src/work7/gpt21/func_00547B48.cpp	unknown	no evidence				layout
@@ -19678,7 +19678,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0054B238	40	honest	src/work7/gpt21/func_0054B238.cpp	unknown	no evidence				layout
 0054B260	24	honest	src/work7/gpt21/func_0054B260.cpp	unknown	no evidence				layout
 0054B278	92	honest	src/work8/lead/matched_1020/0054B278.cpp	unknown	no evidence				free
-0054B2D4	24	honest	src/work7/gpt21/func_0054B2D4.cpp	unknown	no evidence	src/work7/gpt21/func_0054B2D4.cpp (upstream source, built natively)	upstream_unknown_16		free
+0054B2D4	24	honest	src/work7/gpt21/func_0054B2D4.cpp	unknown	no evidence	src/work7/gpt21/func_0054B2D4.cpp (upstream source, built natively)	upstream_unknown_15		free
 0054B2EC	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout
 0054B3F0	64	honest	src/work8/lead/matched_1020/0054B3F0_replace_pragma1126.c	unknown	no evidence				casts
 0054B430	132	unmatched		unknown	no evidence				
@@ -19739,7 +19739,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0054D11C	20	honest	src/work7/gpt21/func_0054D11C.cpp	unknown	no evidence				layout
 0054D130	64	unmatched		player	vtable: 5 labelled in its table(s) agree				
 0054D170	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
-0054D224	28	honest	src/work7/gpt21/func_0054D224.cpp	unknown	no evidence	src/work7/gpt21/func_0054D224.cpp (upstream source, built natively)	upstream_unknown_16		free
+0054D224	28	honest	src/work7/gpt21/func_0054D224.cpp	unknown	no evidence	src/work7/gpt21/func_0054D224.cpp (upstream source, built natively)	upstream_unknown_15		free
 0054D240	20	honest	src/work5/templater/gen/func_0054D240.cpp	game-ui	callers: all 5 callers are game-ui	src/work5/templater/gen/func_0054D240.cpp (upstream source, built natively)	upstream_game_ui_3		free
 0054D254	16	honest	src/work5/templater/gen/func_0054D254.cpp	unknown	no evidence				layout
 0054D264	68	unmatched		unknown	no evidence				
@@ -19747,7 +19747,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0054D49C	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout
 0054D5A0	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
 0054D654	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout
-0054D758	32	honest	src/work7/gpt21/func_0054D758.cpp	unknown	no evidence	src/work7/gpt21/func_0054D758.cpp (upstream source, built natively)	upstream_unknown_16		free
+0054D758	32	honest	src/work7/gpt21/func_0054D758.cpp	unknown	no evidence				free
 0054D778	8	honest	src/work4/agent5/b6/func_001E6948.cpp	enemies	vtable: 106 labelled in its table(s) agree	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_enemies_7		free
 0054D780	260	honest	src/work7/ds7/chain3base.cpp	enemies	sandwich-wide: 14 unlabelled between 0054D778 and 0054DF14				layout
 0054D884	24	honest	src/work7/gpt21/func_0054D884.cpp	enemies	sandwich-wide: 14 unlabelled between 0054D778 and 0054DF14				free
@@ -19788,7 +19788,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0054E8B8	340	honest	src/work7/ds7/chain4base.cpp	enemies	sandwich: 8 unlabelled between 0054E64C and 0054EA6C				layout
 0054EA0C	96	hack	src/work8/sol2/session4/0054EA0C.cpp	enemies	sandwich: 8 unlabelled between 0054E64C and 0054EA6C				layout
 0054EA6C	4	honest	src/work8/lead/matched_1020/0054EA6C.cpp	enemies	vtable: 12 labelled in its table(s) agree				free
-0054EA70	24	honest	src/work7/gpt21/func_0054EA70.cpp	unknown	no evidence	src/work7/gpt21/func_0054EA70.cpp (upstream source, built natively)	upstream_unknown_16		free
+0054EA70	24	honest	src/work7/gpt21/func_0054EA70.cpp	unknown	no evidence	src/work7/gpt21/func_0054EA70.cpp (upstream source, built natively)	upstream_unknown_15		free
 0054EA88	240	honest	src/work8/lead/matched_1020/0054EA88_replace_rauto_1211.cpp	enemies	callers: all 2 callers are enemies				free
 0054EB78	16	honest	src/work8/audit_reloc/fix/src/0054EB78.cpp	unknown	no evidence				layout
 0054EB88	88	honest	src/work8/lead/matched_1020/0054EB88.c	unknown	no evidence				layout
@@ -19804,8 +19804,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0054F3AC	32	unmatched		game-ui	vtable: 13 labelled in its table(s) agree				
 0054F3CC	16	honest	src/work8/audit_reloc/fix/src/0054F3CC.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout
 0054F3DC	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout
-0054F4E0	36	honest	src/work7/gpt21/func_0054F4E0.cpp	unknown	no evidence	src/work7/gpt21/func_0054F4E0.cpp (upstream source, built natively)	upstream_unknown_16		free
-0054F504	20	honest	src/work7/gpt21/func_0054F504.cpp	unknown	no evidence	src/work7/gpt21/func_0054F504.cpp (upstream source, built natively)	upstream_unknown_16		free
+0054F4E0	36	honest	src/work7/gpt21/func_0054F4E0.cpp	unknown	no evidence	src/work7/gpt21/func_0054F4E0.cpp (upstream source, built natively)	upstream_unknown_15		free
+0054F504	20	honest	src/work7/gpt21/func_0054F504.cpp	unknown	no evidence	src/work7/gpt21/func_0054F504.cpp (upstream source, built natively)	upstream_unknown_15		free
 0054F518	60	honest	src/work8/nm3/v_54f5_baseoff.cpp	unknown	no evidence				layout
 0054F554	148	no_source		unknown	no evidence				
 0054F5E8	40	honest	src/work7/gpt21/func_0054F5E8.cpp	unknown	no evidence				free
@@ -20470,7 +20470,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00569DC8	8	honest	src/work5/templater/gen/func_00569DC8.cpp	unknown	no evidence	src/work5/templater/gen/func_00569DC8.cpp (upstream source, built natively)	upstream_unknown_16		free
 00569DD0	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free
 00569DD8	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free
-00569DE0	8	honest	src/work5/templater/gen/func_00569DE0.cpp	unknown	no evidence	src/work5/templater/gen/func_00569DE0.cpp (upstream source, built natively)	upstream_unknown_17		free
+00569DE0	8	honest	src/work5/templater/gen/func_00569DE0.cpp	unknown	no evidence	src/work5/templater/gen/func_00569DE0.cpp (upstream source, built natively)	upstream_unknown_16		free
 00569DE8	308	unmatched		unknown	no evidence				
 00569F1C	32	honest	src/work7/gpt29/func_00569F1C.cpp	unknown	no evidence				layout
 00569F3C	356	unmatched		unknown	no evidence				
@@ -20478,18 +20478,18 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0056A0D0	48	honest	src/work7/gpt21/func_0056A0D0.cpp	unknown	no evidence				free
 0056A100	12	honest	src/work5/templater/gen/func_0056A100.cpp	unknown	no evidence				free
 0056A10C	20	honest	src/work7/gpt21/func_0056A10C.cpp	unknown	no evidence				free
-0056A120	24	honest	src/work7/gpt21/func_0056A120.cpp	unknown	no evidence	src/work7/gpt21/func_0056A120.cpp (upstream source, built natively)	upstream_unknown_17		free
+0056A120	24	honest	src/work7/gpt21/func_0056A120.cpp	unknown	no evidence	src/work7/gpt21/func_0056A120.cpp (upstream source, built natively)	upstream_unknown_16		free
 0056A138	16	honest	src/work8/audit_reloc/fix/src/0056A138.cpp	unknown	no evidence				free
 0056A148	56	honest	src/work8/lead/matched_1020/0056A148_replace_pragma1126.c	unknown	no evidence				casts
-0056A180	24	honest	src/work7/gpt21/func_0056A180.cpp	unknown	no evidence	src/work7/gpt21/func_0056A180.cpp (upstream source, built natively)	upstream_unknown_17		free
+0056A180	24	honest	src/work7/gpt21/func_0056A180.cpp	unknown	no evidence	src/work7/gpt21/func_0056A180.cpp (upstream source, built natively)	upstream_unknown_16		free
 0056A198	12	honest	src/work5/templater/gen/func_0056A198.cpp	unknown	no evidence				free
 0056A1A4	28	honest	src/work7/gpt21/func_0056A1A4.cpp	unknown	no evidence				free*: an integer passed as a pointer
 0056A1C0	28	honest	src/work7/gpt29/func_0056A1C0.cpp	unknown	no evidence				free
-0056A1DC	16	honest	src/work7/gpt21/func_0056A1DC.cpp	unknown	no evidence	src/work7/gpt21/func_0056A1DC.cpp (upstream source, built natively)	upstream_unknown_17		free
+0056A1DC	16	honest	src/work7/gpt21/func_0056A1DC.cpp	unknown	no evidence	src/work7/gpt21/func_0056A1DC.cpp (upstream source, built natively)	upstream_unknown_16		free
 0056A1EC	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free
 0056A1F4	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free
-0056A1FC	8	honest	src/work5/templater/gen/func_0056A1FC.cpp	unknown	no evidence	src/work5/templater/gen/func_0056A1FC.cpp (upstream source, built natively)	upstream_unknown_17		free
-0056A204	52	honest	src/work7/gpt29/func_0056A204.cpp	unknown	no evidence	src/work7/gpt29/func_0056A204.cpp (upstream source, built natively)	upstream_unknown_17		free
+0056A1FC	8	honest	src/work5/templater/gen/func_0056A1FC.cpp	unknown	no evidence	src/work5/templater/gen/func_0056A1FC.cpp (upstream source, built natively)	upstream_unknown_16		free
+0056A204	52	honest	src/work7/gpt29/func_0056A204.cpp	unknown	no evidence	src/work7/gpt29/func_0056A204.cpp (upstream source, built natively)	upstream_unknown_16		free
 0056A238	12	honest	src/work5/templater/gen/func_0056A238.cpp	unknown	no evidence				free
 0056A244	108	honest	src/work8/lead/matched_1020/0056A244.cpp	unknown	no evidence				free
 0056A2B0	12	honest	src/work5/templater/gen/func_0056A2B0.cpp	unknown	no evidence				free
@@ -20520,7 +20520,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0056AA80	84	honest	src/work8/H5/func_0056AA80.cpp	unknown	no evidence				layout
 0056AAD4	56	honest	src/work7/gpt29/func_0056AAD4.cpp	unknown	no evidence				free
 0056AB0C	64	hack	src/work8/perm_server/0056AB0C_match.cpp	unknown	no evidence				layout
-0056AB4C	56	honest	src/work7/gpt21/func_0056AB4C.cpp	unknown	no evidence	src/work7/gpt21/func_0056AB4C.cpp (upstream source, built natively)	upstream_unknown_17		free
+0056AB4C	56	honest	src/work7/gpt21/func_0056AB4C.cpp	unknown	no evidence	src/work7/gpt21/func_0056AB4C.cpp (upstream source, built natively)	upstream_unknown_16		free
 0056AB84	64	hack	src/work8/perm_server/0056AB84_match.cpp	unknown	no evidence				layout
 0056ABC4	24	honest	src/work7/gpt21/func_0056ABC4.cpp	unknown	no evidence				free
 0056ABDC	28	honest	src/work7/gpt21/func_0056ABDC.cpp	unknown	no evidence				free
@@ -20540,7 +20540,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0056ADE8	64	hack	src/work8/perm_server/0056ADE8_match.cpp	unknown	no evidence				layout
 0056AE28	64	hack	src/work8/perm_server/0056AE28_match.cpp	unknown	no evidence				layout
 0056AE68	56	honest	src/work7/gpt29/func_0056AE68.cpp	unknown	no evidence				free
-0056AEA0	56	honest	src/work7/gpt21/func_0056AEA0.cpp	unknown	no evidence	src/work7/gpt21/func_0056AEA0.cpp (upstream source, built natively)	upstream_unknown_17		free
+0056AEA0	56	honest	src/work7/gpt21/func_0056AEA0.cpp	unknown	no evidence	src/work7/gpt21/func_0056AEA0.cpp (upstream source, built natively)	upstream_unknown_16		free
 0056AED8	32	honest	src/work7/gpt29/func_0056AED8.cpp	unknown	no evidence				free
 0056AEF8	60	honest	src/work7/ds7/probe_batch6.cpp	unknown	no evidence				free
 0056AF34	44	honest	src/work7/gpt29/func_0056AF34.cpp	unknown	no evidence				free
@@ -20565,7 +20565,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0056B544	232	unmatched		unknown	no evidence				
 0056B62C	44	honest	src/work7/gpt29/func_0056B62C.cpp	unknown	no evidence				free
 0056B658	32	honest	src/work7/gpt21/func_0056B658.cpp	unknown	no evidence				free
-0056B678	96	honest	src/work8/game_re2/float/barrier/pass/dehacked/0056B678.cpp	unknown	no evidence	src/work8/game_re2/float/barrier/pass/dehacked/0056B678.cpp (upstream source, built natively)	upstream_unknown_17		free
+0056B678	96	honest	src/work8/game_re2/float/barrier/pass/dehacked/0056B678.cpp	unknown	no evidence	src/work8/game_re2/float/barrier/pass/dehacked/0056B678.cpp (upstream source, built natively)	upstream_unknown_16		free
 0056B6D8	32	honest	src/work7/gpt29/func_0056B6D8.cpp	unknown	no evidence				free
 0056B6F8	40	honest	src/work7/gpt29/func_0056B6F8.cpp	unknown	no evidence				free
 0056B720	52	honest	src/work7/gpt29/func_0056B720.cpp	unknown	no evidence				free
@@ -20596,7 +20596,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0056BAF8	136	hack	src/work8/perm_local/imported/func_0056BAF8.c	unknown	no evidence				casts
 0056BB80	100	honest	src/work8/H4/func_0056BB80.cpp	unknown	no evidence	src/platform/audio/seq_math.cpp game_biquad (type 3)	seq_voice_filter		free
 0056BBE4	284	unmatched		unknown	no evidence				
-0056BD00	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_17		free
+0056BD00	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_16		free
 0056BD08	32	honest	src/work7/gpt29/func_0056BD08.cpp	unknown	no evidence				layout
 0056BD28	40	honest	src/work7/gpt21/func_0056BD28.cpp	unknown	no evidence				layout
 0056BD50	272	honest	src/work8/lead/matched_1020/0056BD50_replace_pragma1126.c	unknown	no evidence				layout
@@ -20700,7 +20700,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0056F268	104	unmatched		unknown	no evidence				
 0056F2D0	108	honest	src/work8/lead/matched_1020/0056F2D0.cpp	unknown	no evidence				free
 0056F33C	104	unmatched		unknown	no evidence				
-0056F3A4	52	honest	src/work7/gpt29/func_0056F3A4.cpp	unknown	no evidence	src/work7/gpt29/func_0056F3A4.cpp (upstream source, built natively)	upstream_unknown_17		free
+0056F3A4	52	honest	src/work7/gpt29/func_0056F3A4.cpp	unknown	no evidence	src/work7/gpt29/func_0056F3A4.cpp (upstream source, built natively)	upstream_unknown_16		free
 0056F3D8	12	honest	src/work5/templater/gen/func_0056F3D8.cpp	unknown	no evidence				free
 0056F3E4	44	honest	src/work7/gpt21/func_0056F3E4.cpp	unknown	no evidence				layout
 0056F410	44	honest	src/work7/gpt29/func_0056F410.cpp	unknown	no evidence				layout
@@ -21425,7 +21425,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0058E244	20	honest	src/work7/ds7/fam58D_bit.cpp	unknown	no evidence				layout
 0058E258	20	honest	src/work7/ds7/fam58D_bit.cpp	unknown	no evidence				layout
 0058E26C	76	honest	src/work8/sol1/0058E26C.cpp	unknown	no evidence				layout
-0058E2B8	24	honest	src/work7/gpt21/func_0058E2B8.cpp	unknown	no evidence	src/work7/gpt21/func_0058E2B8.cpp (upstream source, built natively)	upstream_unknown_18		free
+0058E2B8	24	honest	src/work7/gpt21/func_0058E2B8.cpp	unknown	no evidence	src/work7/gpt21/func_0058E2B8.cpp (upstream source, built natively)	upstream_unknown_17		free
 0058E2D0	152	unmatched		unknown	no evidence				
 0058E368	72	honest	src/work8/lead/matched_1020/0058E368_replace_pragma1126.c	unknown	no evidence				casts
 0058E3B0	176	honest	src/work8/opus_tp4/func_0058E3B0.cpp	unknown	no evidence				layout
@@ -21592,8 +21592,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0058F3F0	12	honest	src/work5/templater/gen/func_0058F3F0.cpp	player	vtable: 13 labelled in its table(s) agree				free
 0058F3FC	12	honest	src/work5/templater/gen/func_0058F3FC.cpp	unknown	no evidence				layout
 0058F408	12	honest	src/work5/templater/gen/func_0058F408.cpp	unknown	no evidence				layout
-0058F414	40	honest	src/work7/gpt29/func_0058F414.cpp	unknown	no evidence	src/work7/gpt29/func_0058F414.cpp (upstream source, built natively)	upstream_unknown_18		free
-0058F43C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free
+0058F414	40	honest	src/work7/gpt29/func_0058F414.cpp	unknown	no evidence	src/work7/gpt29/func_0058F414.cpp (upstream source, built natively)	upstream_unknown_17		free
+0058F43C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_17		free
 0058F440	116	honest	src/work8/fam_rtti/t/r2.cpp	unknown	no evidence				layout
 0058F4B4	116	honest	src/work8/fam_rtti/func_0058F4B4.cpp	unknown	no evidence				layout
 0058F528	124	honest	src/work8/lead/matched_1020/0058F528_replace_audit_1210.cpp	unknown	no evidence				layout
@@ -21613,22 +21613,22 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0058FAA0	12	honest	src/work7/gpt21/func_0058FAA0.cpp	unknown	no evidence				free
 0058FAAC	64	honest	src/work8/H10/func_0058FAAC.cpp	unknown	no evidence				layout
 0058FAEC	20	honest	src/work5/templater/gen/func_0058FAEC.cpp	sound-lib	callers: all 2 callers are sound-lib	src/work5/templater/gen/func_0058FAEC.cpp (upstream source, built natively)	upstream_sound_lib_1		free
-0058FB00	20	honest	src/work5/templater/gen/func_0058FB00.cpp	unknown	no evidence	src/work5/templater/gen/func_0058FB00.cpp (upstream source, built natively)	upstream_unknown_18		free
-0058FB14	20	honest	src/work5/templater/gen/func_0058FB14.cpp	unknown	no evidence	src/work5/templater/gen/func_0058FB14.cpp (upstream source, built natively)	upstream_unknown_18		free
+0058FB00	20	honest	src/work5/templater/gen/func_0058FB00.cpp	unknown	no evidence	src/work5/templater/gen/func_0058FB00.cpp (upstream source, built natively)	upstream_unknown_17		free
+0058FB14	20	honest	src/work5/templater/gen/func_0058FB14.cpp	unknown	no evidence	src/work5/templater/gen/func_0058FB14.cpp (upstream source, built natively)	upstream_unknown_17		free
 0058FB28	16	honest	src/work7/ds7/hid_st00.cpp	sdk/system	callers: all 3 callers are sdk/system	src/work7/ds7/hid_st00.cpp (upstream source, built natively)	upstream_sdk_system_1		free
 0058FB38	60	hack	src/work8/sol2/variants/0058FB38_0.cpp	unknown	no evidence				layout
 0058FB74	20	honest	src/work8/opus_tiny/f58FB74.cpp	unknown	no evidence				layout
 0058FB88	48	honest	src/work7/gpt21/func_0058FB88.cpp	unknown	no evidence				free*: wraps
-0058FBB8	20	honest	src/work8/opus_tiny/f58FBB8.cpp	unknown	no evidence	src/work8/opus_tiny/f58FBB8.cpp (upstream source, built natively)	upstream_unknown_18		free
+0058FBB8	20	honest	src/work8/opus_tiny/f58FBB8.cpp	unknown	no evidence	src/work8/opus_tiny/f58FBB8.cpp (upstream source, built natively)	upstream_unknown_17		free
 0058FBCC	28	honest	src/work8/opus_tiny/f58FBCC.cpp	unknown	no evidence				layout
 0058FBE8	20	honest	src/work7/gpt21/func_0058FBE8.cpp	unknown	no evidence				layout
-0058FBFC	44	honest	src/work7/gpt21/func_0058FBFC.cpp	unknown	no evidence	src/work7/gpt21/func_0058FBFC.cpp (upstream source, built natively)	upstream_unknown_18		free
+0058FBFC	44	honest	src/work7/gpt21/func_0058FBFC.cpp	unknown	no evidence	src/work7/gpt21/func_0058FBFC.cpp (upstream source, built natively)	upstream_unknown_17		free
 0058FC28	1688	honest	src/work8/lead/matched_1020/0058FC28.cpp	unknown	no evidence				free
-005902C0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free
+005902C0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_17		free
 005902C4	200	unmatched		unknown	no evidence				
 0059038C	404	unmatched		unknown	no evidence				
 00590520	68	unmatched		unknown	no evidence				
-00590564	12	honest	src/work5/templater/gen/func_00590564.cpp	unknown	no evidence	src/work5/templater/gen/func_00590564.cpp (upstream source, built natively)	upstream_unknown_18		free
+00590564	12	honest	src/work5/templater/gen/func_00590564.cpp	unknown	no evidence	src/work5/templater/gen/func_00590564.cpp (upstream source, built natively)	upstream_unknown_17		free
 00590570	300	unmatched		unknown	no evidence				
 0059069C	624	unmatched		unknown	no evidence				
 0059090C	148	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp game_ceilf	leaf_game_ceilf		
@@ -21640,9 +21640,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00591550	236	unmatched		unknown	no evidence				
 0059163C	456	unmatched		unknown	no evidence				
 00591804	432	unmatched		unknown	no evidence				
-005919B4	16	honest	src/work8/opus_tiny/f5919B4.cpp	unknown	no evidence	src/work8/opus_tiny/f5919B4.cpp (upstream source, built natively)	upstream_unknown_18		free
+005919B4	16	honest	src/work8/opus_tiny/f5919B4.cpp	unknown	no evidence	src/work8/opus_tiny/f5919B4.cpp (upstream source, built natively)	upstream_unknown_17		free
 005919C4	324	unmatched		unknown	no evidence				
-00591B08	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free
+00591B08	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_17		free
 00591B0C	2120	unmatched		unknown	no evidence				
 00592354	220	unmatched		unknown	no evidence				
 00592430	2268	unmatched		unknown	no evidence				
@@ -25668,7 +25668,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 006880E4	124	honest	src/work7/gpt22/probe_006880E4_tree1_nw.cpp	unknown	no evidence				layout
 00688160	124	honest	src/work7/gpt30/func_00688160_nw.cpp	unknown	no evidence				layout
 006881DC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free
-006881E0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free
+006881E0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free
 006881E4	56	honest	src/work7/gpt22/func_006881E4.cpp	unknown	no evidence				layout
 0068821C	56	honest	src/work7/gpt22/func_0068821C.cpp	unknown	no evidence				layout
 00688254	56	honest	src/work7/gpt22/func_00688254.cpp	unknown	no evidence				layout
@@ -25709,11 +25709,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00688C04	48	honest	src/work7/gpt22/func_00688C04.cpp	unknown	no evidence				layout
 00688C34	108	honest	src/work7/gpt22/probe_00688C34_add_late.cpp	unknown	no evidence				free
 00688CA0	252	unmatched		unknown	no evidence				
-00688D9C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free
-00688DA0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free
-00688DA4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free
+00688D9C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free
+00688DA0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free
+00688DA4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free
 00688DA8	24	honest	src/work7/gpt22/func_00688DA8.cpp	unknown	no evidence				layout
-00688DC0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free
+00688DC0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free
 00688DC4	24	honest	src/work7/gpt22/func_00688DC4.cpp	unknown	no evidence				layout
 00688DDC	52	honest	src/work7/gpt22/probe_00688DDC_string2.cpp	unknown	no evidence				layout
 00688E10	204	honest	src/work8/lead/matched_1020/00688E10.cpp	unknown	no evidence				layout
@@ -25757,20 +25757,20 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00689B00	104	unmatched		game-ui	callers: all 2 callers are game-ui				
 00689B68	112	honest	src/work7/gpt30/variants/689B68/v0.cpp	unknown	no evidence				layout
 00689BD8	112	honest	src/work7/gpt30/variants/689B68/v0.cpp	unknown	no evidence				layout
-00689C48	28	honest	src/work8/opus_tiny/f689C48.cpp	unknown	no evidence	src/work8/opus_tiny/f689C48.cpp (upstream source, built natively)	upstream_unknown_19		free
+00689C48	28	honest	src/work8/opus_tiny/f689C48.cpp	unknown	no evidence	src/work8/opus_tiny/f689C48.cpp (upstream source, built natively)	upstream_unknown_18		free
 00689C64	20	honest	src/work8/opus_tiny/f689C64.cpp	unknown	no evidence				layout
 00689C78	20	honest	src/work8/opus_tiny/f689C78.cpp	unknown	no evidence				layout
 00689C8C	364	unmatched		unknown	no evidence				
-00689DF8	16	honest	src/work7/ds7/hid/_bulk_0016a4f8.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_0016a4f8.cpp (upstream source, built natively)	upstream_unknown_19		free
-00689E08	16	honest	src/work7/ds7/hid/_bulk_0016a4f8.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_0016a4f8.cpp (upstream source, built natively)	upstream_unknown_19		free
+00689DF8	16	honest	src/work7/ds7/hid/_bulk_0016a4f8.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_0016a4f8.cpp (upstream source, built natively)	upstream_unknown_18		free
+00689E08	16	honest	src/work7/ds7/hid/_bulk_0016a4f8.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_0016a4f8.cpp (upstream source, built natively)	upstream_unknown_18		free
 00689E18	84	honest	src/work7/gpt22/probe_00689E18_clamp0.cpp	unknown	no evidence				free
 00689E6C	240	unmatched		unknown	no evidence				
-00689F5C	112	honest	src/work8/lead/matched_1020/00689F5C_replace_spell_1128.cpp	unknown	no evidence	src/work8/lead/matched_1020/00689F5C_replace_spell_1128.cpp (upstream source, built natively)	upstream_unknown_19		free
+00689F5C	112	honest	src/work8/lead/matched_1020/00689F5C_replace_spell_1128.cpp	unknown	no evidence	src/work8/lead/matched_1020/00689F5C_replace_spell_1128.cpp (upstream source, built natively)	upstream_unknown_18		free
 00689FCC	132	honest	src/work7/gpt22/probe_00689FCC_reg0.cpp	unknown	no evidence				layout
 0068A050	48	honest	src/work7/gpt22/func_0068A050.cpp	unknown	no evidence				free
-0068A080	284	honest	src/work8/lead/matched_1020/0068A080.cpp	unknown	no evidence	src/work8/lead/matched_1020/0068A080.cpp (upstream source, built natively)	upstream_unknown_19		free
+0068A080	284	honest	src/work8/lead/matched_1020/0068A080.cpp	unknown	no evidence	src/work8/lead/matched_1020/0068A080.cpp (upstream source, built natively)	upstream_unknown_18		free
 0068A19C	168	honest	src/work8/opus_tp3b/func_0068A19C.cpp	unknown	no evidence				layout
-0068A244	292	honest	src/work8/lead/matched_1020/0068A244.cpp	unknown	no evidence	src/work8/lead/matched_1020/0068A244.cpp (upstream source, built natively)	upstream_unknown_19		free
+0068A244	292	honest	src/work8/lead/matched_1020/0068A244.cpp	unknown	no evidence	src/work8/lead/matched_1020/0068A244.cpp (upstream source, built natively)	upstream_unknown_18		free
 0068A368	12	honest	src/work5/templater/gen/func_0068A368.cpp	unknown	no evidence	src/work5/templater/gen/func_0068A368.cpp (upstream source, built natively)	upstream_unknown_19		free
 0068A374	44	honest	src/work7/gpt22/func_0068A374.cpp	unknown	no evidence				free
 0068A3A0	44	honest	src/work7/gpt22/func_0068A3A0.cpp	unknown	no evidence				free
