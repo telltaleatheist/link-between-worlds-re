@@ -174,6 +174,10 @@ void chase_integer(uint8_t* self, int32_t target, float rate) {   // 0x0051D2CC
     put_u32(self, 0, (uint32_t)move + (uint32_t)value);
 }
 
+void chase_angle_toward_zero(uint8_t* self) {   // 0x005142F8
+    chase_integer(self + 0x3E8, 0, 0.18f);
+}
+
 void start_ramp(uint8_t* self, float a, float b) {   // 0x00489A8C
     const float cur = f32(self, 0x4);
     uint32_t steps = 0;

@@ -143,6 +143,7 @@ static std::map<std::string, std::function<void(Call&)>> table() {
     t["start_turn"] = [](Call& c) { start_turn(c.PB(0), c.F(0), c.F(1), c.i[1]); };
     t["advance_phase"] = [](Call& c) { advance_phase(c.PB(0), (int32_t)c.i[1]); };
     t["chase_integer"] = [](Call& c) { chase_integer(c.PB(0), (int32_t)c.i[1], c.F(0)); };
+    t["chase_angle_toward_zero"] = [](Call& c) { chase_angle_toward_zero(c.PB(0)); };
     t["start_ramp"] = [](Call& c) { start_ramp(c.PB(0), c.F(0), c.F(1)); };
     t["init_motion_vectors"] = [](Call& c) { init_motion_vectors(c.PB(0), (uint8_t)c.i[1], c.F(0), c.F(1), c.F(2), c.F(3), c.F(4)); };
     t["read_entry_words"] = [](Call& c) { read_entry_words(c.PB(0), c.PB(1)); };

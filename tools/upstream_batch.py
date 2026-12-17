@@ -26,6 +26,8 @@ POINTER_LAYOUT.json is tools/pointer_layout.py's output. A function is a candida
   differently from armcc and no flag covers, in the source and in the original's machine code both: a shift by a register,
   a float converted to a narrow integer, a division armcc made a reciprocal multiply, a float sum armcc reordered. Those
   are ported by hand with src/crt/arm_arith.h (docs/arm-arithmetic.md).
+- it is not listed in shared/hand_ported.tsv: a function ported by hand (the `hand` rows above, the host-dependent ones of docs/arm-arithmetic.md's
+  "x86-64") runs from our tree, never from upstream's source.
 
 The list is data for the build of the tests (tests/upstream/upstream_run.py): address, size, subsystem, source, the symbol
 the source defines, its signature, the addresses of its callees, and the globals it uses (`address=symbol`, the symbol its
@@ -175,6 +177,9 @@ def main():
             continue
         if addr in hand:
             why[addr] = "arithmetic to port by hand with src/crt/arm_arith.h (%s)" % ", ".join(hand[addr])
+            continue
+        if addr in hand_ported:
+            why[addr] = "ported by hand (shared/hand_ported.tsv)"
             continue
         bad = callable_signature(d)
         if bad:

@@ -62,6 +62,9 @@ void advance_phase(uint8_t* self, int32_t d);
 // 0x0051D2CC: the integer at self moves toward target by (target - value) * rate, cut toward zero.
 void chase_integer(uint8_t* self, int32_t target, float rate);
 
+// 0x005142F8: the integer at +0x3E8 moves toward 0 by 0.18 of the way (chase_integer with target 0 and rate 0.18).
+void chase_angle_toward_zero(uint8_t* self);
+
 // 0x00489A8C: aims the float at +0x4 to reach a in steps of b: the word at +0x10 gets the number of steps (0 when already there).
 void start_ramp(uint8_t* self, float a, float b);
 

@@ -359,6 +359,10 @@ def t_phase(c):
             b[0x14:0x18] = word(g.rng.choice([fb(g.rng.uniform(0, 3)), 0x3F7FFFFF, 0x3F800000, 0x7FC00000, 0x80000000, fb(-0.5)]))
         d = g.rng.choice([0, 1, 5, 16, 1000, 100000, -1, -1000, 0x7FFFFFFF, 0x80000000, g.rng.getrandbits(32), g.rng.randrange(0, 5000)])
         cases.append({'ints': [0, d & 0xFFFFFFFF], 'bufs': [bytes(b)], 'ptr_regs': [0]})
+    for rate, d in ((0x7F800000, 0), (0x7F800000, 1), (0x7F7FFFFF, 0x7FFFFFFF)):    # inf * 0: a NaN made by the multiply (x86's sign is the other one)
+        b = bytearray(g.buf(0x20, 'ord'))
+        b[0x8:0xC] = word(0); b[0x10:0x14] = word(0); b[0x4:0x8] = word(rate); b[0x1C] = 1
+        cases.append({'ints': [0, d], 'bufs': [bytes(b)], 'ptr_regs': [0]})
     run(c, 0x41D698, 'advance_phase', FLT, cases, 188)
 
 
@@ -371,6 +375,14 @@ def t_chase(c):
         tgt = g.rng.choice([0, 1000, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, g.rng.getrandbits(32), g.rng.randrange(0, 1000)])
         cases.append({'ints': [0, tgt], 'floats': [g.f()], 'bufs': [word(val)], 'ptr_regs': [0]})
     run(c, 0x51D2CC, 'chase_integer', FLT, cases, 40)
+
+
+@test('hand_chase_angle_5142f8', sources=FLT + ME)
+def t_chase_angle(c):
+    g = Gen(1311)
+    val = [0, 1, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, 5, 0xFFFFFFFB, 1000, 0xFFFFFC18]
+    cases = [{'ints': [0], 'bufs': [put(g.buf(0x3F0), 0x3E8, g.rng.choice(val + [g.rng.getrandbits(32)]))], 'ptr_regs': [0]} for _ in range(200)]
+    run(c, 0x5142F8, 'chase_angle_toward_zero', FLT, cases, 20)
 
 
 @test('hand_start_ramp_489a8c', sources=FLT + ME)

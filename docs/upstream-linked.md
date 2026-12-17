@@ -219,6 +219,13 @@ exported function, a callee that does not qualify, the signature). The initializ
 `docs/ported.tsv` has their rows (ALBW-103). Adding functions moves the ones after them into later test groups (groups are
 cut in address order); `tools/upstream_trial.py --ported` corrects the group named in each row.
 
+## The x86 hand ports (ALBW-128)
+
+33 functions leave the batch for `src/game` (`shared/hand_ported.tsv`; docs/arm-arithmetic.md, "The hand ports"): the 30 whose arithmetic differs on x86-64, the
+two the Windows run found (`001E5B90`, `0040D0F0`), and `005142F8`, whose callee `0051D2CC` is one of them. `tools/upstream_batch.py` takes out every address in
+`shared/hand_ported.tsv`, so a regenerated list agrees with `shared/upstream_linked.tsv`, which was cut by hand to the same rule: **2,333 functions, 36.3 KB**. The
+test groups after the first removed function in each subsystem move up; `tools/upstream_trial.py --ported` corrected 177 rows of `docs/ported.tsv`.
+
 ## What this proves and what it does not
 
 - Each function of the batch ran on drawn inputs that reached every instruction and both ways of every condition of the

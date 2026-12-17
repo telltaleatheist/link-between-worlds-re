@@ -434,6 +434,8 @@ Upstream's sources are compiled as they are, so the host's arithmetic shows. Thr
 
 ### The decision for upstream's code compiled as it is
 
+(Carried out by ALBW-128: the functions it lists are hand ports now, "The hand ports" below. The causes marked "not determined" above are answered there.)
+
 Between (a) a flag or a wrapper that gives the VFP's results on x86 and (b) listing the differences: **(b)**, for these reasons (read, not guessed):
 
 - SSE and AVX have no default-NaN mode and no saturating float-to-integer conversion, so no compiler flag can give the VFP's NaN bits or its conversion
@@ -443,6 +445,35 @@ Between (a) a flag or a wrapper that gives the VFP's results on x86 and (b) list
 - Under #857 the 3DS's NaN is matched bit for bit on every host, and our own code does it with `albw_f32_canon`; the 19 functions of cause 1 and the 11 of causes 2
   and 3 are therefore **not to be linked as they are on x86**: each is a small function (the 30 total are 2,440 bytes by the inventory's sizes: 1,452 and 988), to be ported by hand with the helpers, as #847 plans for all
   of upstream's code. Until then they pass on Linux and Mac only on the inputs the tests draw; on an x86 PC they can differ for a NaN or an out-of-range cast.
+
+### The hand ports (ALBW-128)
+
+The 30 functions above, the two the Windows run added (`0x001E5B90`, a NaN's bits only; `0x0040D0F0`, whose loop is undefined in upstream's source) and `0x005142F8`
+(a caller of `0x0051D2CC`, which waited for it) are decompiled by hand with the helpers (`src/game/engine/vec_leaves.cpp`, `src/game/common/float_leaves.cpp`,
+`src/game/common/record_leaves.cpp`) and no longer built from upstream's source: they are in `shared/hand_ported.tsv`, which `tools/upstream_batch.py` now reads, and
+out of `shared/upstream_linked.tsv` (2,333 functions, 36.3 KB). Tests: `tests/differential/test_hand_x86.py`, one per function (three addresses share
+`copy_position_raised`, two share `lower_value_by_300/150`), each against the original in Unicorn with every instruction and both outcomes of every condition reached.
+Run on a Mac (ARM64, whose hardware already gives the VFP's results) and on Linux x86-64 (WSL, clang 19.1.7): all 31 pass on both. Broken on purpose, all of them failed
+on the Mac with one change per function; on x86-64, taking `albw_f32_canon` out fails the 19 NaN tests, plain C casts instead of `albw_f32_to_s32` and `albw_f32_to_u32`
+fail the cast tests, and `hash % mod` without the zero test stops `string_hash_mod` with SIGFPE.
+
+What was read from the machine code, not from upstream's source:
+
+- **`0x0011F198` with a zero divisor.** The hash ends in the runtime's unsigned divide (`0x00110710`). Its zero test (`0x00110534`: `rsbs r3, r1, #0`, `bhs 0x00110700`)
+  sends a zero divisor to `0x00110700`, which saves the dividend, calls `0x00110384` (the divide-by-zero hook: `mov r0, r0; bx lr`, it does nothing) and returns quotient 0 with the
+  dividend as the remainder. `hash % 0` is therefore the hash itself. Run in Unicorn from `0x00110710` with a zero divisor it gives exactly that, so the hook is a real no-op in
+  the binary and not something the harness left unset (the earlier text, "not evidence of what the 3DS does", was wrong).
+- **`0x002F14EC`'s cut to 64 bits** is the runtime's `0x00114608`, ported as `float_bits_to_s64` (`src/game/crt/float_to_s64.cpp`) with the out-of-range routine its call to
+  `0x00114D80` reaches: a descriptor word after the call (`0x806DB6DB`) sends every class but a NaN to `0x00114684`, which gives `0x7FFFFFFFFFFFFFFF` or
+  `0x8000000000000000`, and a NaN gives 0. (The finite case reads the sign of `r1`, a register the caller leaves as it was; both signs lead to the same code.)
+- **`0x0040D0F0`**: the loop stores zero words at `+0x44 + 4i`, `+0x54 + 4i`, `+0x64 + 8i`, `+0x68 + 8i`, `+0x84 + 4i` and re-reads the count byte at `+0x10D` each turn. At
+  `i = 21` the third store is at `+0x10C` and zeroes the count (and the byte at `+0x10E`, and two neighbors), so the loop ends after 22 turns whatever the count was. Ported as
+  that effect, with no reliance on how stores and loads of different types are ordered (docs/discoveries.md).
+- **`0x0056B678`'s fault** has this cause, by the harness's own rules and not by a run: a case is kept only when the original touched nothing outside its own buffers, so a
+  kept offset at `+4` puts the entry inside one of the buffers; the emulator's buffers sit next to each other, and the host's are separate allocations, so an offset that lands in
+  the *other* buffer in the emulator is a wild address on the host. The port reads the entry through the one object, as the original does, and its tests keep the offset inside it.
+- **`0x00224FB8`'s ramp** at `d` of exactly 50 gives the same answer as the constant (`10 * 0xFE93E93F / 10` does not wrap), so a test that changes only the `d < 50` bound to
+  51 cannot fail; the break uses 49.
 
 ### Flush to zero after rounding
 
