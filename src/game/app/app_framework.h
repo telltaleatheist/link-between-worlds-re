@@ -46,9 +46,9 @@ struct StartUp {
 // 0x00100F68 main, from its start to the framework's run (slot +0x10, 0x004A12E0, at 0x00101288): the device memory
 // sized, sead's start-up run, "RootHeapMemory" and "Framework" made, the graphics allocator made with "Framework"
 // current, the framework made in "Framework", which is then shrunk to it; "GraphicSystem" made, the top screen's
-// display mode set; with the first root heap current, the resource root and the two small singletons made. Two calls
-// are not ported and are skipped: the framework's slot +0x98 (0x00322CF4, the GPU's memory manager) and 0x00103230
-// (the sound system's start).
+// display mode set; with the first root heap current, the resource root, the two small singletons and the sound system
+// (0x00103230) made. One call is not ported and is skipped: the framework's slot +0x98 (0x00322CF4, the GPU's memory
+// manager).
 StartUp runStartUp();
 
 // 0x00101288: the framework's run (slot +0x10, 0x004A12E0) given the first root heap, the run's arguments and the

@@ -1,0 +1,64 @@
+// The game's sound system: the singleton main makes (0x00103230) and its fourteen members (docs/sound.md, "The game's
+// sound system"). Its start reads no file: it keeps the sound archive's path for later.
+#ifndef ALBW_GAME_SOUND_SOUND_SYSTEM_H
+#define ALBW_GAME_SOUND_SOUND_SYSTEM_H
+
+#include <cstdint>
+
+#include "game/sead/singleton.h"
+#include "game/sound/music_machines.h"
+#include "game/sound/sound_parts.h"
+
+namespace sead {
+class Heap;
+}
+
+namespace albw {
+namespace sound {
+
+// 0x84 bytes (its disposer's vtable 0x006F80D8).
+class SoundSystem {
+public:
+    static constexpr uint32_t k3dsSize = 0x84;
+    static SoundSystem* sInstance;                                  // 0x00711F50
+    static sead::SingletonDisposer<SoundSystem>* sSingletonDisposer_;   // 0x00711F54
+    // 0x00103230: made once in `heap` (the current heap when null); with no room, null.
+    static SoundSystem* createInstance(sead::Heap* heap);
+    static void deleteSingleton_();   // the disposer's destructor past its check: not ported
+
+    SoundSystem(sead::Heap* disposerHeap, uint32_t address3ds);   // 0x00105DBC
+
+    sead::SingletonDisposer<SoundSystem> singletonDisposer;   // +0x00
+    int32_t m10[4] = {-1, -1, -1, -1};                         // +0x10
+    Part107CFC* part20 = nullptr;                              // +0x20
+    Part107C90* part24 = nullptr;                              // +0x24
+    Links109758* links = nullptr;                              // +0x28
+    Archive1097A4* archive = nullptr;                          // +0x2C
+    Part1095EC* part30 = nullptr;                              // +0x30
+    Part1064F8* part34 = nullptr;                              // +0x34
+    Pool1078C0* pool38 = nullptr;                              // +0x38
+    Pool107AF8* pool3C = nullptr;                              // +0x3C
+    Ring106FC4* ring40 = nullptr;                              // +0x40
+    List107AE0* list44 = nullptr;                              // +0x44
+    Pool107E6C* pool48 = nullptr;                              // +0x48
+    MusicMachine2* machine2 = nullptr;                         // +0x4C
+    MusicMachine1* machine1 = nullptr;                         // +0x50
+    Commands107D38* commands = nullptr;                        // +0x54
+    uint32_t m58[5] = {};                                      // +0x58
+    int32_t m6C = -1;                                          // +0x6C
+    int32_t m70 = -1;                                          // +0x70
+    uint16_t m74 = 0xFFFF;                                     // +0x74
+    uint16_t m76 = 0xFFFF;                                     // +0x76
+    uint8_t m78[12] = {};                                      // +0x78
+};
+
+// The word at 0x00714CB8, which the sound system's start sets to 14 (docs/sound.md).
+extern uint32_t g00714CB8;
+
+// The archive's path, the text at 0x00106010.
+extern const char kSoundArchivePath[];
+
+}  // namespace sound
+}  // namespace albw
+
+#endif

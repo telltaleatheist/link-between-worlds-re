@@ -1,0 +1,89 @@
+// The game's sound system's start (game/sound/sound_system.h).
+#include "game/sound/sound_system.h"
+
+#include <new>
+
+#include "game/common/not_ported.h"
+#include "game/sead/heap.h"
+
+namespace albw {
+namespace sound {
+
+SoundSystem* SoundSystem::sInstance = nullptr;
+sead::SingletonDisposer<SoundSystem>* SoundSystem::sSingletonDisposer_ = nullptr;
+uint32_t g00714CB8 = 0;
+const char kSoundArchivePath[] = "rom:/World/Sound/Jack.bcsar";
+
+namespace {
+
+// `new T` from the current heap for a class that needs its own 3DS address (a disposer among its members).
+template <class T>
+T* newAt() {
+    void* block = sead::allocFromCurrentHeap(T::k3dsSize, sizeof(T));
+    return block ? new (block) T(sead::Heap::address3ds(block)) : nullptr;
+}
+
+}  // namespace
+
+// 0x00103230
+SoundSystem* SoundSystem::createInstance(sead::Heap* heap) {
+    if (!sInstance) {
+        void* block = sead::allocFromHeap(k3dsSize, heap, 4, sizeof(SoundSystem));
+        if (!block) {
+            sSingletonDisposer_ = nullptr;
+            sInstance = nullptr;
+            return nullptr;
+        }
+        // The disposer is made and kept before the rest of the start runs, as in the original.
+        SoundSystem* s = new (block) SoundSystem(heap, sead::Heap::address3ds(block));
+        sInstance = s;
+    }
+    return sInstance;
+}
+
+void SoundSystem::deleteSingleton_() {
+    notPorted(0x00103294);   // the disposer's destructor (its vtable 0x006F80D8): not read
+}
+
+// 0x00105DBC
+SoundSystem::SoundSystem(sead::Heap* disposerHeap, uint32_t address3ds)
+    : singletonDisposer(disposerHeap, address3ds) {
+    sSingletonDisposer_ = &singletonDisposer;
+    part20 = newAt<Part107CFC>();
+    part24 = newAt<Part107C90>();
+    links = game_new<Links109758>();
+    archive = game_new<Archive1097A4>();
+    part30 = game_new<Part1095EC>();
+    part34 = game_new<Part1064F8>();
+    pool38 = game_new<Pool1078C0>();
+    pool3C = game_new<Pool107AF8>();
+    ring40 = game_new<Ring106FC4>();
+    list44 = game_new<List107AE0>();
+    pool48 = game_new<Pool107E6C>();
+    machine2 = game_new<MusicMachine2>();
+    machine1 = newAt<MusicMachine1>();
+    commands = game_new<Commands107D38>();
+    if (!links)
+        originalFaults(0x00105F88, "no Links109758");
+    links->m04 = part20;
+    links->m0C = part24;
+    if (!archive)
+        originalFaults(0x00109798, "no Archive1097A4");   // in 0x00109790
+    archive->setPath(sead::SafeString(kSoundArchivePath));
+    if (!part30)
+        originalFaults(0x0010F1E4, "no Part1095EC");      // its node (at 0 + 4) linked by 0x0010F1DC
+    links->append(&part30->node);
+    links->m10 = archive;
+    // 0x001064D0: the first part of Part1064F8 points at its Part109D78 instead of the static angles
+    if (!part34)
+        originalFaults(0x001064D4, "no Part1064F8");
+    if (!part34->part0C)
+        originalFaults(0x001064E0, "no Part10C51C");
+    part34->part0C->angles = part34->part18;
+    part34->part0C->m24 = 5.66666651f;   // 0x0010B40C: the word 0x40B55555
+    links->append(&part34->node);
+    g00714CB8 = 14;
+}
+
+}  // namespace sound
+}  // namespace albw

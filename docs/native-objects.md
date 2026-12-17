@@ -343,7 +343,8 @@ it headless, prints the heap tree it built and exits cleanly. In order:
    0x700 through 0x001060C0: 400 columns), shrinks "GraphicSystem" and clears the allocator's +0x28.
 5. **With the first root heap current** (main's own setter, put back after): the resource root (0x00101E6C), the
    singletons at 0x007125B0 (0x00101ED4) and 0x00712588 (0x00101FBC), whose address is copied to 0x00712470 (+8 of the
-   struct at 0x00712468); then the sound system's start (0x00103230, skipped).
+   struct at 0x00712468); then the sound system's start (0x00103230, given 0: docs/sound.md, "The singleton's start,
+   ported").
 6. **The run's arguments**, on main's stack: 0x001031B4 builds a 0x80-byte one from {2, 0x00103C10} (0x00103C10 makes the
    task manager's root task, "TaskRoot"), and 0x00103220 a {0, -1} pair. The run takes the framework, the first root
    heap and these two; it is ALBW-116's ("The framework's run" below).
@@ -399,12 +400,9 @@ layer, so game code can't link against `src/platform`. What each call does now:
 | nn::fs start, RomFS work size, mount | 0x00108010, 0x0010D0F4, 0x0010D150 | stand-ins: nothing, 0x1000 bytes, success. The player's RomFS is read by `src/platform/fs`, not through this mount. What size the original asks for is not checked (it is worked out from the RomFS, 0x0010DC6C) |
 | panic | 0x0010A98C | `albw::sdk::panic`: stops with the result code. Not reached: no stand-in fails |
 
-**What main skips**, on both sides of the test:
-- the framework's slot +0x98 (0x00322CF4, sead's `DefaultGfxMemoryMgrCtr`, the GPU's memory manager: docs/gfx-memory.md,
-  ALBW-118), given the framework, "GraphicSystem", the screens' sizes {400, 240} and {320, 240}, and 0;
-- the sound system's start (0x00103230, given 0: docs/sound.md, ALBW-119).
-
-The test checks that the original calls each once with those arguments.
+**What main skips**, on both sides of the test: the framework's slot +0x98 (0x00322CF4, sead's `DefaultGfxMemoryMgrCtr`,
+the GPU's memory manager: docs/gfx-memory.md, ALBW-118), given the framework, "GraphicSystem", the screens' sizes
+{400, 240} and {320, 240}, and 0. The test checks that the original calls it once with those arguments.
 
 **What stops the program:** the destructors nothing runs before exit. Each one calls `albw::notPorted` with its address:
 - the main thread's, 0x0048A2A0;
@@ -501,6 +499,24 @@ priorities. The branches no case reaches are listed in the test with their reaso
 Also: the managers' teardown (the destructors listed above, 0x00102130 unmounting "rom", operator delete 0x0058FA08); the
 RomFS work size worked out from the RomFS (0x0010DC6C); the threads' blocking queue and the 3DS thread services; the
 Prepare Thread's body (0x0049BBCC, which runs the delegate 0x0049E3C8).
+
+### The sound system's start (ALBW-125)
+
+Main's last call, 0x00103230, makes the sound singleton and its fourteen members (docs/sound.md, "The singleton's start,
+ported"). Three patterns from it that later code reuses:
+
+- **sead::ObjArray** (`src/game/sead/obj_array.h`): a pointer array over objects it makes in one buffer of its own, `n`
+  slots then `n` pointers, the free slots chained through themselves. The constructors inline its fill; the test writes the
+  chain's words before the objects, as the original leaves them under each object's bytes.
+- **The state machine** (`src/game/common/state_mgr.h`): the original's three tables of 8-byte pointers to members (enter
+  at +0x18, execute at +0x1C, exit at +0x20) are native arrays of C++ pointers to members of the owner, the names
+  fixed strings of 24 characters. The three copies of the change of state (one per owner) are one template.
+- **Callbacks** are `sead::Delegate<T>` (an object and a real pointer to member, decision #865): a ramp's `onDone`, the
+  second machine's four, the command block's seventeen. Their 3DS words are only in the test's writers.
+
+Objects whose disposer joins a heap (`Entry109994`, `Part10A464`, the critical sections of `Part107CFC` and `Part107C90`)
+take their own 3DS address at construction (`ObjArray::constructAllAt`, `newAt` in `sound_system.cpp`), so the heap's
+disposer list holds the original's addresses in the original's order.
 
 ### Stops and their exit codes
 

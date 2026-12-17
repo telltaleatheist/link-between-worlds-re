@@ -8,6 +8,7 @@
 #include "game/sdk/os_memory.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
+#include "game/sound/sound_system.h"
 
 namespace albw {
 
@@ -75,7 +76,7 @@ StartUp runStartUp() {
         Singleton007125B0::createInstance(root);
         Singleton00712588::createInstance(root);
         gSingleton00712588At00712470 = Singleton00712588::sInstance;
-        // Here main calls 0x00103230 with no heap: the sound system's start, not ported, skipped.
+        sound::SoundSystem::createInstance(nullptr);
     }
     return made;
 }

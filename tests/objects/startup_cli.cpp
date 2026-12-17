@@ -28,6 +28,8 @@
 #include "game/sead/resource_mgr.h"
 #include "game/sead/task_mgr.h"
 #include "game/sead/thread.h"
+#include "game/sound/sound_system.h"
+#include "sound_image.h"
 #include "tasks_image.h"
 
 using sead::ExpHeap;
@@ -40,6 +42,7 @@ namespace {
 constexpr uint32_t kDeviceSize = 0x3850000;     // startup_run.py's DEVICE_SIZE
 constexpr uint32_t kArenaStart = 0x14100000;    // startup_run.py's ARENA_START
 int32_t gPriority = 0x30;
+bool gSoundRan = false;   // the sound system's start ran in this operation
 uint32_t gThreadId = 0x20;
 uint32_t gRomSize = 0x1000;
 uint64_t gTick = 0;
@@ -373,6 +376,18 @@ std::string state(const std::vector<const Heap*>& heaps, const albw::AppFramewor
            hex(nn::os::GetDeviceMemorySize());
     out += " | " + threads() + " | " + random() + " | " + resources() + " | " + devices() + " | " + framework(fw);
     out += " | " + allocator() + " | " + resourceRoot() + " | " + singletons() + " | " + display();
+    // What the sound system's start made, when it ran in this operation (tests/objects/sound_image.h)
+    out += " | S";
+    if (gSoundRan) {
+        objtest::BlockImage image;
+        objtest::sound_image::write(image);
+        std::ostringstream line;
+        image.print(line);
+        out += line.str();
+        gSoundRan = false;
+    } else {
+        out += "-";
+    }
     out += " | C";
     for (size_t i = 0; i < gCalls.size(); ++i)
         out += (i ? ";" : "") + gCalls[i];
@@ -464,7 +479,22 @@ int main() {
             sead::GlobalRandom::sSingletonDisposer_ = nullptr;
             r->singletonDisposer.~SingletonDisposer<sead::GlobalRandom>();
             heaps.push_back(root());
+        } else if (op == "sound" && word == "again") {   // the sound system's start asked again: its instance
+            answer = hex(addr(albw::sound::SoundSystem::createInstance(nullptr)));
+        } else if (op == "sound") {   // a heap of n bytes in the first root heap, current meanwhile, and the sound
+            // system's start run anew with no heap given (its instance pointers cleared first)
+            Heap* heap = ExpHeap::create(uint32_t(n), "TestHeap", root(), 1, false);
+            answer = hex(heap ? heap->start : 0);
+            if (heap) {
+                sead::ScopedCurrentHeapSetter current(heap);
+                albw::sound::SoundSystem::sInstance = nullptr;
+                albw::sound::SoundSystem::sSingletonDisposer_ = nullptr;
+                gSoundRan = true;
+                answer += "," + hex(addr(albw::sound::SoundSystem::createInstance(nullptr)));
+            }
+            heaps.push_back(root());
         } else if (op == "main") {
+            gSoundRan = true;
             made = albw::runStartUp();
             fw = made.framework;
             // What main hands the run: the framework, the first root heap and its two arguments, as startup_run.py

@@ -270,7 +270,8 @@ credits, a race, the last boss). That is the names' reading, **not verified agai
 
 ### The state machine itself
 
-`0x0010BEC4` stores a name in record `k` (copies up to 0x40 bytes, 0x24 bytes a record). `0x0010BB50` changes the state:
+`0x0010BEC4` stores a name in record `k` (0x24 bytes a record, each a 24-character fixed string: a longer name is cut to
+23 characters, as "cState_BossMediumGanon2ndEvent" and "cState_PlayerDownResurge" are). `0x0010BB50` changes the state:
 it reads the current state (a signed byte at +4, -1 for none), calls that state's exit handler from the table at +0x20,
 stores the new state, and calls its entry handler from the table at +0x18; `0x0010BC94` is the same code for a second object
 layout (0x144 bytes on). Each state has one 8-byte entry in each of three arrays (+0x18, +0x1C, +0x20; see "The loose ends" below for which is which). They are
@@ -367,7 +368,7 @@ no function there names a sound, a voice or a wave.
 | 0x00107AF8 | 408 | constructor with a pool of 0x80 records of 0x138 bytes |
 | 0x00107C90 | 108 | constructor of a 0x1A8-byte object over 0x0010B64C |
 | 0x00107CFC | 60 | constructor of a 0x8C-byte object over 0x0010B6E0 |
-| 0x00107D38 | 308 | fills a 0x110-byte block of 16 records from the table at 0x006A37F0 |
+| 0x00107D38 | 308 | fills a 0x110-byte block of 17 records from the table at 0x006A37F0 |
 | 0x00107E6C | 420 | constructor with a pool of 0x20 records of 0xAC bytes |
 | 0x001095EC | 48 | small initializer (a vtable word and zeros) |
 | 0x00109730 | 40 | appends an entry to a list |
@@ -482,7 +483,7 @@ found**; the names and the 0x40-byte buffers suggest scripted sound commands, wh
 | +0x4C | 0x00107018 | the second machine |
 | +0x50 | 0x00106714 | the first machine |
 | +0x54 | 0x00107D38 | the seventeen-command block |
-| +0x58 | none | set to 0 (0x00105F24); the third machine's builder 0x00109E58 is **not** called from 0x00105DBC (its caller was not looked for here) |
+| +0x58 | none | set to 0 (0x00105F24); the third machines are made by the second (below, "The singleton's start, ported") |
 
 So the pools belong to the singleton's sound-request side (the ring at +0x40 receives requests by name from the command
 functions and the handlers: `0x0025BDA4` takes a name and an object, walks a free-record chain through the helpers `0x002DEB34` and `0x002DEAC8`, fills a record with `0x001E035C` and appends it to an array at +0x58 of its object; read only roughly). What each pool's
@@ -516,9 +517,43 @@ game's global generator; `0x00111A64` itself is the shared `sead::Random` draw t
 once with the shared random code, not with the sound. Not checked: whether any caller that passes a non-null generator exists
 (none found among the callers above); whether the callers of the vtable-entered functions pass anything else.
 
+### The singleton's start, ported (ALBW-125)
+
+`src/game/sound/` holds the start decompiled by hand: `sound_system.*` (0x00103230 and 0x00105DBC), `music_machines.*`
+(the three builders and their tables of states as native arrays of pointers to members, every handler a member function
+that stops the program with its address until it is ported, the seven that do nothing (`bx lr`) as empty bodies),
+`sound_parts.*` (the members, named by their constructors' addresses until the code that uses them says what they are),
+with `src/game/common/state_mgr.h` (the state machine core, one template for the three owners' copies 0x0010BB50,
+0x0010BC94 and 0x0010CF7C) and `src/game/sead/obj_array.h` (sead's `ObjArray`, the pools' arrays). The startup_chain test
+runs the start inside main and in a heap one word short of each of the 287 blocks it allocates, and compares every block and
+every byte it writes with the original's (tests/objects/sound_image.h, startup_sound.py).
+
+What the port showed, each read from the code and checked by the test:
+
+- **The eight event machines.** The 11-state builder 0x00109E58 runs **eight times**, from the second machine's constructor
+  0x00107018, which keeps them in an array of eight (its +0x00) and in the fifth of its five lists (+0x54), each set back by
+  0x00109DE4 (which ends in a change to state 0). So the second machine (Normal, PlayerDown, PlayerDownResurge) owns eight
+  copies of the third (BardSong, StaffCredit, Race, the last boss...). Why eight is not read; one machine for each sound
+  that can play at once is a guess.
+- **The second machine's other parts:** a tree of nodes, one root (+0x12C) with three children (+0x164); four ramps (+0x178);
+  four callbacks on itself (+0xE8, the functions 0x002960B4, 0x0029699C, 0x002968E0, 0x00296844).
+- **The first machine's +0x68 to +0x74** are four small objects with numbers that read as effect settings: 60, 4000 and 100 with
+  0.5 and 0.4 (the second, with a pointer to the three sizes 0xBE0, 0xE60, 0x820 at 0x00716150), and 250 with 0.4 and 0.5 (the
+  fourth), which look like a reverb and a delay. A reading, not checked.
+- **The command block** (+0x54) holds **seventeen** callbacks on itself, not sixteen.
+- **The word at 0x00714CB8** (set to 14 at the start's end) is the word at +4 of a small global at 0x00714CB4, whose bytes +1
+  and +2 are flags. Read: 0x00408030 (at 0x0040812C) and 0x00408468 (at 0x0040848C and 0x0040849C) load it from that base and
+  pass it as the second argument to 0x00419A74 and 0x00417EB8. What those do, and so what 14 means, is not read. Searched: the
+  word 0x00714CB8 occurs once in code.bin, in 0x00105DBC's literal pool; the bases 0x00714C90 to 0x00714CBC occur in about 60
+  functions, of which only the two above use 0x00714CB4.
+- **The 0xA4-byte member +0x34** (0x001064F8) holds an identity matrix, an up vector (0, 1, 0), three blocks of six numbers and
+  an angles object: it looks like the listener (a position and an orientation for 3D sound). A guess.
+- **Running out of memory:** of the 287 places the start can run out, 108 leave a null member and go on, and 179 fault on the
+  3DS (17 different instructions). docs/fixes.md lists them; ours stops at the same instruction.
+
 ### Anomalies noted, not chased
 
 0x0010E3C4's misaligned tail is at 0x0010E524 (listed as its own function here); 0x001108B0 ends without a visible call or
-branch before the next function; 0x00110988 passes an integer counter where 0x00110EE8 reads a float; 0x00109A64 at
-0x00109D48 would store to address 0x14 if its array count were at or below the index (not checked whether it can); 0x0010F9AC
-reads a field before its null test.
+branch before the next function; 0x00110988 passes an integer counter where 0x00110EE8 reads a float; 0x0010F9AC reads a
+field before its null test. (0x00109A64's store to address 0x14 at 0x00109D48 cannot happen: with no ramps, the loop before
+it has already faulted at 0x0010C7F8. ALBW-125.)

@@ -72,6 +72,9 @@ def chain(c):
                                                      '1f000000 1e000000')]
     cases += sweep('l', 0xA8, 0x140, NORMAL) + sweep('e', 0xA8, 0x140, NORMAL)
     cases += [(NORMAL, ['d 700', 'd 701', 'd 701', 'd 702', 'd 703', 'd 6ff', 'D 1', 'D 0', 'd 0'])]
+    # The sound system's start in a heap one word short of each of its blocks in turn, then in one that holds them all
+    cases += [(NORMAL, ['sound %x' % n]) for n in startup_run.sound_short_sizes(NORMAL)]
+    cases += [(NORMAL, ['sound again'])]
     startup_run.run(c, 'startup_chain', cases, waive=WAIVE)
 
 
@@ -110,6 +113,19 @@ AREAS = 'only asked about the two VRAM banks'
 CURRENT = 'the slot in use is 0 whenever these run'
 FIXED_ARG = 'called only with a fixed count of 1 or more, a buffer, or false'
 EXCLUSIVE = 'an exclusive store with one thread running never fails'
+NEW_ARRAY = 'an array the constructor has just made holds no pointers yet: none to move up'
+SLOTS = 'an array the constructor has just made has a free slot for each object it makes'
+STATE_COUNT = 'each builder\'s inlined table fill has its fixed state count (19, 3 or 11: odd and more than 1)'
+STATE_NAMES = ('each state\'s name is a fixed text far below the 0x40000 cap; each of machine 2\'s inlined copies copies '
+               'one name, which always fits in 24 characters (the first two) or is always cut (the third)')
+THREE_NAMES = 'machine 2 always has its three names: the second and third are always found'
+RAMP_SET = ('the start sets only ramps just made at 1.0, to 0.0 in 0 frames, before their callbacks are set: the other '
+            'paths of 0x0010C7F8 run once the sound code that calls it is ported')
+RAMP_LOOP = 'with no ramps, the loop before this one has already faulted (0x0010C7F8)'
+CHANGE_STATE = ('the start only changes a machine to state 0, from no state or from state 0, neither of which has an '
+                'enter or exit handler, and no machine has a timeline')
+CURRENT_HEAP = 'the start always runs with a current heap'
+INDEX_0 = 'always asked about index 0'
 
 
 def _w(reason, *items):
@@ -155,6 +171,49 @@ WAIVE = (_w(ROOTS, (0x00100FE0, 'held'), (0x00100FE4, 'held'), (0x00101000, 'fai
               *[(a, 'run') for a in range(0x0010A614, 0x0010A634, 4)])
          + _w(CARVED_B, (0x0010A6CC, 'held'), (0x0010A6D0, 'held'), (0x0010A6FC, 'failed'), (0x0010A700, 'failed'))
          + _w(EXCLUSIVE, (0x00104190, 'held')))
+
+
+def _new_array(at):   # an inlined insert's move of the pointers already there: its test and the call
+    return [(at, 'failed')] + [(a, 'run') for a in range(at + 4, at + 0x14, 4)]
+
+
+def _ran(low, high):
+    return [(a, 'run') for a in range(low, high, 4)]
+
+
+SOUND_WAIVE = (_w(NEW_ARRAY, *_new_array(0x00107A18), *_new_array(0x00107BE8), *_new_array(0x00107F68),
+                  *_new_array(0x00109C94), *_new_array(0x001071A4), *_new_array(0x0010730C), *_new_array(0x00107404))
+               + _w(SLOTS, (0x00107A38, 'failed'), (0x00107A3C, 'failed'), (0x00107A40, 'failed'),
+                    (0x00107C08, 'failed'), (0x00107C0C, 'failed'), (0x00107C10, 'failed'), (0x00107F88, 'failed'),
+                    (0x00107F8C, 'failed'), (0x00107F90, 'failed'), (0x00109CB4, 'failed'), (0x00109CB8, 'failed'),
+                    (0x00109CBC, 'failed'), (0x00109CC0, 'failed'), (0x001071C4, 'held'), (0x0010732C, 'failed'),
+                    (0x00107330, 'failed'), (0x00107334, 'failed'), (0x00107338, 'failed'), (0x00107434, 'failed'),
+                    (0x00107438, 'failed'), (0x0010743C, 'held'))
+               + _w(STATE_COUNT, (0x0010687C, 'held'), (0x00106888, 'held'), (0x001068A0, 'held'),
+                    (0x001068DC, 'held'), (0x001074FC, 'held'), (0x00107508, 'held'), (0x00107520, 'held'),
+                    (0x00107548, 'held'), (0x00107558, 'held'), (0x00109F6C, 'held'), (0x00109F78, 'held'),
+                    (0x00109F90, 'held'), (0x00109FCC, 'held'))
+               + _w(STATE_NAMES, (0x001075EC, 'failed'), (0x001075F0, 'run'), (0x001075F8, 'failed'),
+                    (0x001075FC, 'run'), (0x00107610, 'held'), (0x001076BC, 'failed'), (0x001076C0, 'run'),
+                    (0x001076C8, 'failed'), (0x001076CC, 'run'), (0x001076E0, 'held'), (0x0010778C, 'failed'),
+                    (0x00107790, 'run'), (0x00107798, 'failed'), (0x0010779C, 'run'), (0x001077B0, 'failed'),
+                    (0x0010BF14, 'failed'), (0x0010BF18, 'run'), (0x0010BF20, 'failed'), (0x0010BF24, 'run'))
+               + _w(THREE_NAMES, (0x00107688, 'failed'), (0x0010768C, 'held'), (0x00107690, 'failed'),
+                    (0x00107758, 'failed'), (0x0010775C, 'held'), (0x00107760, 'failed'))
+               + _w(RAMP_SET, (0x0010C804, 'held'), (0x0010C808, 'held'), (0x0010C80C, 'held'), (0x0010C81C, 'failed'),
+                    *_ran(0x0010C820, 0x0010C834), (0x0010C84C, 'failed'), *_ran(0x0010C850, 0x0010C860))
+               + _w(RAMP_LOOP, (0x00109D28, 'failed'), (0x00109D30, 'failed'), (0x00109D34, 'held'),
+                    (0x00109D3C, 'failed'))
+               + _w(CHANGE_STATE, *[w for at in (0x0010BB50, 0x0010BC94) for w in
+                                    [(at + 0x1C, 'failed'), *_ran(at + 0x20, at + 0x70), (at + 0x8C, 'failed'),
+                                     *_ran(at + 0x90, at + 0xE0), (at + 0xF0, 'held'), (at + 0x100, 'failed'),
+                                     *_ran(at + 0x104, at + 0x138)]],
+                    (0x0010CFA8, 'held'), (0x0010CFB8, 'failed'), *_ran(0x0010CFBC, 0x0010CFEC),
+                    (0x0010D008, 'failed'), *_ran(0x0010D00C, 0x0010D05C), (0x0010D06C, 'held'),
+                    (0x0010D07C, 'failed'), *_ran(0x0010D080, 0x0010D0B4))
+               + _w(CURRENT_HEAP, (0x0010BA90, 'held'), (0x0010BAAC, 'run'))
+               + _w(INDEX_0, (0x0010B3C4, 'held')))
+WAIVE += SOUND_WAIVE
 
 
 # Instructions of the run's functions no case can reach, each with its reason.

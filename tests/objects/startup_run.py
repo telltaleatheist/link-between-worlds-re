@@ -24,6 +24,9 @@ size); ops, after 'main':
   'Z'          the graphics allocator's instance pointer cleared
   'c a b'      the graphics allocator's bank A and B regions' cursors set to a and b
   'd m' 'D w'  the display mode m set (0x001060C0); 0x00103198 asked with w
+  'sound again'  the sound system's start asked again (0x00103230 given 0): the instance already made
+  'sound n'    a heap of n bytes in the first root heap, current meanwhile, and the sound system's start (0x00103230)
+               run anew with no heap given (its instance pointers cleared first)
 An operation where the original faults (reads or writes through null) ends the case: ours must stop at the same place, with
 the instruction's address in its message.
 
@@ -31,8 +34,10 @@ The system calls, hooked at the function in the original and answered by the CLI
 counting up by 0x10000), the thread's id and priority (0x0010EAE8, 0x0010F228), nn::fs's start, the RomFS work size and mount
 (0x00108010, 0x0010D0F4, 0x0010D150); on the original's side alone, with ours computing the same figures (os_memory.cpp), the
 memory in use (0x001022A0) and the kernel's memory call (0x00101DC4); and the blocking queue (0x001103B0), whose size is kept
-by ours. Two calls main makes are skipped on both sides, the framework's slot +0x98 (0x00322CF4, the GPU's memory manager)
-and 0x00103230 (the sound system's start): the original's are checked to be called once each, with what main gives them.
+by ours. One call main makes is skipped on both sides, the framework's slot +0x98 (0x00322CF4, the GPU's memory manager):
+the original's is checked to be called once, with what main gives it. The sound system's start (0x00103230) runs on both
+sides, and every block it allocates and every byte it writes there is compared (tests/objects/startup_sound.py,
+tests/objects/sound_image.h).
 The heaps' locks return at once.
 """
 import os
@@ -47,6 +52,7 @@ import arm_original  # noqa: E402
 import native  # noqa: E402
 import objects_run  # noqa: E402
 import block_compare  # noqa: E402
+import startup_sound  # noqa: E402
 
 ROOT = native.ROOT
 GAME = ['src/game/app/app_framework.cpp', 'src/game/app/main_singletons.cpp', 'src/game/app/resource_root.cpp',
@@ -55,7 +61,9 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/main_singletons.cpp', 's
         'src/game/sead/file_device.cpp', 'src/game/sead/framework.cpp', 'src/game/sead/heap.cpp',
         'src/game/sead/list.cpp', 'src/game/sead/method_tree.cpp', 'src/game/sead/ptr_array.cpp',
         'src/game/sead/random.cpp', 'src/game/sead/resource_mgr.cpp', 'src/game/sead/safe_string.cpp',
-        'src/game/sead/task.cpp', 'src/game/sead/task_mgr.cpp', 'src/game/sead/thread.cpp']
+        'src/game/sead/task.cpp', 'src/game/sead/task_mgr.cpp', 'src/game/sead/thread.cpp',
+        'src/game/common/state_mgr.cpp', 'src/game/sound/music_machines.cpp', 'src/game/sound/sound_parts.cpp',
+        'src/game/sound/sound_system.cpp']
 CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp'] + GAME
 SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
@@ -67,7 +75,10 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/sead/heap.h', 'src/game/sead/list.h', 'src/game/sead/ptr_array.h',
                          'src/game/sead/random.h', 'src/game/sead/resource_mgr.h', 'src/game/sead/safe_string.h',
                          'src/game/sead/method_tree.h', 'src/game/sead/singleton.h', 'src/game/sead/task.h',
-                         'src/game/sead/task_mgr.h', 'src/game/sead/thread.h']
+                         'src/game/sead/task_mgr.h', 'src/game/sead/thread.h', 'src/game/common/state_mgr.h',
+                         'src/game/sead/obj_array.h', 'src/game/sound/music_machines.h', 'src/game/sound/sound_parts.h',
+                         'src/game/sound/sound_system.h', 'tests/objects/sound_image.h',
+                         'tests/objects/startup_sound.py']
 
 EXIT_ORIGINAL_FAULTS = 91   # albw::originalFaults' exit code (src/game/common/not_ported.h)
 MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not taken
@@ -90,7 +101,10 @@ THREAD_MGR, RANDOM, RESOURCE_MGR, FILE_DEVICE_MGR, FRAMEWORK = 0x00715430, 0x007
 GX_ALLOCATOR, RESOURCE_ROOT, SINGLETON_B0, SINGLETON_88 = 0x0070BB50, 0x00712538, 0x007125B0, 0x00712588
 SINGLETON_WORD = 0x00712468 + 8                   # main's copy of the second singleton
 GX_STATE, DISPLAY = 0x00715918, 0x0079CAB8        # the SDK's graphics state (+1 the VRAM flag) and display state
-GFX_MEMORY, SOUND = 0x00322CF4, 0x00103230         # the framework's slot +0x98 and the sound system's start: skipped
+GFX_MEMORY = 0x00322CF4                           # the framework's slot +0x98: skipped
+SOUND = startup_sound.SOUND                       # the sound system's start
+SOUND_PTR = 0x00711F50                            # its instance and disposer
+IDENTITY = 0x007A96F0                             # the 3x4 identity the static initializer 0x005A8630 writes
 TASK_ROOT = 0x00103C10
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
 THREAD_CREATE, TASK_FIRST = 0x00104248, 0x0049E064   # nn::os's thread start; the part that makes the first task
@@ -124,6 +138,26 @@ FUNCTIONS = [(0x00100F68, STOP - 0x00100F68),
              (0x0010FD28, 116), (0x0048BFF4, 52), (0x0010C894, 100), (0x0010D3F0, 0x1B8), (0x0010C930, 284),
              (0x0010D78C, 0x148), (0x0010CAE0, 264), (0x0010D638, 340), (0x0010CEE0, 72), (0x0010CF28, 72),
              (0x00105C5C, 4), (0x00105C60, 4), (0x0010B47C, 4), (0x00103210, 16)]
+# The sound system's start (0x00103230) and what it calls. Left out: the heaps' lock and unlock (0x0010C0B8, 0x0010EEE0),
+# answered at once here; the SDK's lock setup (0x0010818C) and the C runtime's memcpy (0x0010E3C4), which ours replaces;
+# the states' names in the builders' code (0x00106CD0, 0x00106F68, 0x0010787C, 0x0010A378) and the archive's path
+# after 0x00105DBC's (0x00106010).
+FUNCTIONS += [(0x00103230, 100), (0x00105DBC, 0x00106010 - 0x00105DBC), (0x001064D0, 40), (0x001064F8, 484),
+              (0x00106714, 0x00106CD0 - 0x00106714), (0x00106DEC, 0x00106F68 - 0x00106DEC),
+              (0x00106FC4, 84), (0x00107018, 0x0010787C - 0x00107018), (0x001078C0, 544), (0x00107AE0, 24), (0x00107AF8, 408),
+              (0x00107C90, 108), (0x00107CFC, 60), (0x00107D38, 308), (0x00107E6C, 420),
+              (0x001095EC, 48), (0x00109730, 40), (0x00109758, 56), (0x00109790, 20), (0x001097A4, 88),
+              (0x00109994, 208), (0x00109A64, 776), (0x00109D6C, 12), (0x00109D78, 108), (0x00109DE4, 116),
+              (0x00109E58, 0x0010A378 - 0x00109E58), (0x0010A464, 104), (0x0010A4CC, 168), (0x0010A794, 40), (0x0010B368, 24),
+              (0x0010B3C0, 44), (0x0010B40C, 12), (0x0010B418, 100), (0x0010B64C, 136), (0x0010B6D4, 12),
+              (0x0010B6E0, 196), (0x0010B7A4, 52), (0x0010B7D8, 88), (0x0010B830, 44), (0x0010B85C, 36),
+              (0x0010B8F0, 64), (0x0010B930, 36), (0x0010BA78, 60), (0x0010BB50, 324), (0x0010BC94, 324),
+              (0x0010BDD8, 24), (0x0010BDF0, 72), (0x0010BE38, 12), (0x0010BE44, 44), (0x0010BE70, 44),
+              (0x0010BEC4, 152), (0x0010C3D8, 80), (0x0010C428, 92), (0x0010C484, 96), (0x0010C4E4, 56),
+              (0x0010C51C, 112), (0x0010C58C, 96), (0x0010C5EC, 144), (0x0010C67C, 356), (0x0010C7F8, 108),
+              (0x0010C864, 48), (0x0010C8F8, 16), (0x0010C908, 40), (0x0010CAAC, 52), (0x0010CF7C, 324),
+              (0x0010D0C0, 44), (0x0010D370, 64), (0x0010D3B0, 32), (0x0010DEB0, 28), (0x0010DECC, 36),
+              (0x0010E294, 16), (0x006916EC, 4)]
 # The functions the run ported (address, size without the texts after the code): its coverage is checked by the
 # startup_tasks test.
 TASK_FUNCTIONS = [(0x004A12E0, 0x004A13A8 - 0x004A12E0), (0x0049CE98, 0x30), (0x0049E510, 0x210), (0x0049FA78, 0x5C),
@@ -165,7 +199,7 @@ class _Original:
         self.tick = 0
         handlers = {0x0010DA24: self.on_tick, 0x0010EAE8: self.on_thread_id, 0x0010F228: self.on_priority,
                     0x001103B0: self.on_queue, 0x00108010: self.on_fs_init, 0x0010D0F4: self.on_rom_size,
-                    0x0010D150: self.on_mount, GFX_MEMORY: self.on_gfx_memory, SOUND: self.on_sound, 0x001022A0: self.on_using,
+                    0x0010D150: self.on_mount, GFX_MEMORY: self.on_gfx_memory, 0x001022A0: self.on_using,
                     0x00101DC4: self.on_control_memory, 0x0010A98C: self.on_panic, THREAD_CREATE: self.on_thread_create, LOCK: None, UNLOCK: None}
         self.patched = {a: o.read(a, 4) for a in handlers}
         for a in handlers:
@@ -179,6 +213,7 @@ class _Original:
             self.map(at, size)
         self.saved = o.read(arm_original.DATA, arm_original.up(arm_original.DATA_SIZE) + arm_original.up(arm_original.BSS_SIZE))
         self.zeros = bytes(DEVICE_SIZE)
+        self.sound = startup_sound.SoundStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE)
         self.uc.ctl_flush_tb()
 
     def map(self, at, size):   # the pages not mapped yet (an earlier test in this process may have mapped some)
@@ -196,6 +231,7 @@ class _Original:
             page = end
 
     def close(self):
+        self.sound.close()
         for h in self.hooks:
             self.uc.hook_del(h)
         for a, v in self.patched.items():
@@ -273,9 +309,6 @@ class _Original:
         self.skipped.append('gfx%x,%x,%g,%g,%g,%g,%x' % (self.reg(0), self.reg(1), f(self.reg(2)), f(self.reg(2) + 4),
                                                          f(self.reg(3)), f(self.reg(3) + 4), self.stack(0)))
 
-    def on_sound(self):
-        self.skipped.append('sound%x' % self.reg(0))
-
     def on_using(self):
         self.ret(USING_BEFORE_DEVICE + self.u32(DEVICE_PTR + 4))
 
@@ -332,6 +365,8 @@ class _Original:
         o.write(INDEPENDENT, struct.pack('<7I', 0, 4, INDEPENDENT + 0xC, 0, 0, 0, 0))
         o.write(0x00715368, struct.pack('<4I', 0xFFFFFFFF, 0xFFFFFFFF, 0, 0))
         o.write(0x00725974, struct.pack('<4I', 0x006F5988, 0x005CB814, 0x006F599C, 0x006A8B52))
+        o.write(IDENTITY, struct.pack('<12f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0))
+        self.sound.abandon()
         self.answers = answers
         self.calls, self.queues, self.skipped, self.tick = [], {}, [], 0
         self.created, self.bl = 0, ''
@@ -433,12 +468,36 @@ class _Original:
     def op(self, op):
         """One operation: its answer and the heaps whose trees the state lists (and whether the framework goes in)."""
         kind, _, rest = op.partition(' ')
-        n = int(rest, 16) if rest and kind in 'RFMTnxvqledD' else 0
+        n = int(rest, 16) if rest and (kind in 'RFMTnxvqledD' or kind == 'sound' and rest != 'again') else 0
         if kind == 'main':
-            self.run_main()
+            try:
+                self.run_main()
+            except Fault:
+                self.sound.abandon()
+                raise
             fw = self.u32(FRAMEWORK)
             heaps = [self.u32(self.u32(ROOTS + 8) + 4 * i) for i in range(min(self.u32(ROOTS), 4))]
             return self.run_call(fw), heaps, True
+        if kind == 'sound' and rest == 'again':
+            got = self.call(SOUND, [0])
+            self.sound.abandon()   # it returns the instance at once: nothing made or written to compare
+            return '%x' % got, [], False
+        if kind == 'sound':
+            heap = self.call(0x0010B954, [n, NAME, self.root(), 1, 0])
+            answer = '%x' % (self.u32(heap + 0x1C) if heap else 0)
+            if heap:
+                mgr = self.u32(HEAP_MGR_PTR)
+                prev = self.call(0x0010983C, [mgr, heap])
+                self.o.write(SOUND_PTR, bytes(8))
+                try:
+                    got = self.call(SOUND, [0])
+                except Fault:
+                    self.sound.abandon()
+                    raise
+                self.sound.finish()
+                answer += ',%x' % got
+                self.call(0x0010983C, [mgr, prev])
+            return answer, [self.root()], False
         if kind == 'a2':   # the run's second argument, on main's stack: the Prepare Thread's stack size and priority
             sp = self.uc.reg_read(self.A.UC_ARM_REG_SP)
             a, _, b = rest.partition(' ')
@@ -737,7 +796,8 @@ class _Original:
         self.bl = ''
         parts = lines + [g, self.threads(), self.random(), self.resources(), self.devices(),
                          self.framework(u(FRAMEWORK) if with_framework else 0), self.allocator(),
-                         self.resource_root(), self.singletons(), self.display(), 'C' + ';'.join(self.calls)]
+                         self.resource_root(), self.singletons(), self.display(),
+                         'S' + (self.sound.take() or '-'), 'C' + ';'.join(self.calls)]
         self.calls = []
         return ' | '.join(parts) + (' |' + extra[0] if extra else '')
 
@@ -749,6 +809,31 @@ def literals_line(code):
         at = TEXT_AT_CODE[text] if text in TEXT_AT_CODE else 0x100000 + 1 + code.find(b'\0' + text.encode() + b'\0')
         items.append('%x:%s' % (at, text.encode().hex()))
     return 'lits ' + ' '.join(items) + '\n'
+
+
+def sound_short_sizes(answers):
+    """The heap sizes for 'sound n' one word short of each block the sound system's start allocates, read from the
+    original's own run in a heap big enough: each block's end less the heap's start, less 4; then the size that holds
+    them all."""
+    o = arm_original.original()
+    orig = _Original(o, arm_original.code_bin_path().read_bytes())
+    try:
+        orig.fresh(answers)
+        orig.op('main')
+        answer, _, _ = orig.op('sound 20000')
+        start = int(answer.split(',')[0], 16)
+        heap = [h for h in startup_sound.heaps(orig.u32, ROOTS) if orig.u32(h + 0x1C) == start][0]
+        ends = [at + size - start for at, size in block_compare.used_blocks(orig.u32, heap)]
+    finally:
+        orig.close()
+    return [end - 4 for end in ends] + [ends[-1]]
+
+
+def _sound_part(line):
+    """A state line without its sound part ('S...', before the calls), and that part without its 'S'."""
+    head, sep, calls = line.rpartition(' | C')
+    rest, _, sound = head.rpartition(' | S')
+    return rest + sep + calls, sound
 
 
 def header(answers):
@@ -795,9 +880,9 @@ def run(c, name, cases, waive=(), functions=None):
                     break
                 lines.append(answer + ' | ' + orig.state(heaps, fw))
             if done[0] == 'main' and not (fault and len(done) == 1):
-                c.check(len(orig.skipped) == 2 and orig.skipped[0].startswith('gfx') and
-                        orig.skipped[0].endswith(',400,240,320,240,0') and orig.skipped[1] == 'sound0',
-                        '%s: the two skipped calls: %s' % (name, orig.skipped))
+                c.check(len(orig.skipped) == 1 and orig.skipped[0].startswith('gfx') and
+                        orig.skipped[0].endswith(',400,240,320,240,0'),
+                        '%s: the skipped call: %s' % (name, orig.skipped))
             want.append((answers, done, lines, fault))
     finally:
         for h in cover:
@@ -814,6 +899,15 @@ def run(c, name, cases, waive=(), functions=None):
             g, _, g_blocks = g.partition(' | BL ')
             if w_blocks or g_blocks:
                 block_compare.compare(c, '%s: op %d %r: the blocks' % (what, j, done[j]), w_blocks, g_blocks)
+            w, ws = _sound_part(w)
+            g, gs = _sound_part(g)
+            if (ws == '-') != (gs == '-'):
+                c.check(False, '%s: op %d %r: the sound start ran on %s side only' % (what, j, done[j],
+                                                                                     'the original\'s' if gs == '-'
+                                                                                     else 'our'))
+                break
+            if ws != '-':
+                block_compare.compare(c, '%s: op %d %r, the sound start' % (what, j, done[j]), ws, gs)
             if w != g:
                 at = next((k for k in range(min(len(w), len(g))) if w[k] != g[k]), min(len(w), len(g)))
                 c.check(False, '%s: op %d %r, from character %d: original ...%s; ours ...%s'
