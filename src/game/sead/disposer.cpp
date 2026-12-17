@@ -46,7 +46,9 @@ IDisposer::~IDisposer() {
         return;
     if (disposerHeap)
         disposerHeap->removeDisposer_(this);
-    destructed_ = true;
+    // The flag is read after the destructor has run (destructed(): a second destruction, the original's heap pointer reading 1).
+    // A plain store at the end of a destructor is one the compiler may treat as dead (clang for Windows does), so this one is volatile.
+    *static_cast<volatile bool*>(&destructed_) = true;
 }
 
 }  // namespace sead

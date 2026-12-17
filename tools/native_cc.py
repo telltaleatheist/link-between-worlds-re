@@ -50,7 +50,7 @@ def rewrite_new(text):
                 or "*" in param or "&" in param or "(" in param:
             continue
         out.append(text[pos:start])
-        out.append("__SIZE_TYPE__ " + name)
+        out.append("decltype(sizeof(0)) " + name)   # the host's size_t; this text is already preprocessed, so a predefined macro would not expand
         pos = i
     out.append(text[pos:])
     return "".join(out)
@@ -115,7 +115,7 @@ def main():
         lang = {"c++": "c++", "c": "c"}.get(args[args.index("-x") + 1], lang)
     srcdir = os.path.dirname(os.path.abspath(src))
     p1 = subprocess.run([args[0]] + pre + ["-iquote", srcdir, "-E", "-x", lang, "-"],
-                        input=('#line 1 "%s"\n' % src + text).encode(errors="surrogateescape"), capture_output=True)
+                        input=('#line 1 "%s"\n' % src.replace("\\", "/") + text).encode(errors="surrogateescape"), capture_output=True)
     if p1.returncode:
         sys.stderr.write(p1.stderr.decode(errors="replace"))
         return p1.returncode

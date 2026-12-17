@@ -6,7 +6,7 @@
 #ifndef ALBW_GAME_GLOBALS_GLOBALS_H
 #define ALBW_GAME_GLOBALS_GLOBALS_H
 
-#include <cstdint>
+#include <stdint.h>   // the C header: the Windows build of the upstream tests has no C++ standard library for this target
 
 namespace albw {
 

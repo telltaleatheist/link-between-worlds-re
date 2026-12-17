@@ -1,6 +1,6 @@
 #include "globals.h"
 
-#include <cstring>
+#include <string.h>
 
 #include "../../crt/arm_float.h"
 

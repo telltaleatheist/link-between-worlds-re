@@ -32,7 +32,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # coff_rename sits beside this file
 import arm_original
+import coff_rename
 import native
 from check import SPECIAL_F32, same_float
 
@@ -41,7 +43,7 @@ UP = native.UP                    # upstream's tree, relative to the repository 
 UPD = ROOT / UP
 TSV = 'shared/upstream_linked.tsv'
 CLI = 'tests/upstream/upstream_cli.cpp'
-ME = ['tests/upstream/upstream_run.py', CLI, TSV, 'src/crt/arm_float.h', 'src/crt/armcc_compat.h', 'tools/native_cc.py',
+ME = ['tests/upstream/upstream_run.py', 'tests/upstream/coff_rename.py', CLI, TSV, 'src/crt/arm_float.h', 'src/crt/armcc_compat.h', 'tools/native_cc.py',
       'shared/native_includes.tsv', 'shared/game_flags.txt']
 def game_flags():
     """shared/game_flags.txt: the flags albw_game is built with (CMakeLists.txt reads the same file)."""
@@ -49,6 +51,12 @@ def game_flags():
 
 
 PIC = [] if sys.platform == 'win32' else ['-fPIC']    # clang refuses -fPIC for the Windows target
+# On Windows clang names C++ functions the way MSVC does; the tables name them the way every other host does (shared/upstream_linked.tsv),
+# so upstream's sources and our definitions of its globals are built for the Itanium naming (same object format, same x64 code).
+TARGET = ['--target=x86_64-pc-windows-itanium'] if sys.platform == 'win32' else []
+# Our own definitions of the globals include C headers (string.h); that target does not read the Visual Studio command prompt's
+# INCLUDE folders by itself and the Windows headers need Microsoft's language mode, so for that one file they are named.
+OWN_TARGET = (TARGET + ['-fms-compatibility'] + ['-isystem' + d for d in os.environ.get('INCLUDE', '').split(';') if d]) if TARGET else []
 GAME_FLAGS = ['-I' + str(ROOT / 'src/crt'), '-I' + str(UPD / 'shared/include'), '-include', str(ROOT / 'src/crt/armcc_compat.h'),
               '-Wno-everything', '-Werror=pointer-to-int-cast'] + PIC + game_flags()
 BUF = 0x10000        # the bytes behind a pointer while the original's footprint is found; a gap as large follows each
@@ -180,8 +188,8 @@ def build(addrs, failed=None):
     for p in ME + srcs:
         h.update(p.encode() + (ROOT / p).read_bytes())
     out = native.build_dir() / 'upstream' / h.hexdigest()[:16]
-    lib = out / ('libupstream.dylib' if sys.platform == 'darwin' else 'libupstream.so')
-    cli = out / 'upstream_cli'
+    lib = out / ('libupstream.dylib' if sys.platform == 'darwin' else 'upstream.dll' if sys.platform == 'win32' else 'libupstream.so')
+    cli = out / ('upstream_cli.exe' if sys.platform == 'win32' else 'upstream_cli')
     if lib.exists() and cli.exists():
         return lib, cli, canon
     out.mkdir(parents=True, exist_ok=True)
@@ -195,7 +203,7 @@ def build(addrs, failed=None):
         iq = sum((['-iquote', str(UPD / d)] for d in inc.get(s, [])), [])
         obj = out / (re.sub(r'[^\w.]', '_', s) + '.o')
         cc = native.compiler() if cxx else os.environ.get('CC', 'clang')
-        cmd = [sys.executable, str(ROOT / 'tools/native_cc.py'), cc] + lang + GAME_FLAGS + iq + ['-o', str(obj), '-c', str(UPD / s)]
+        cmd = [sys.executable, str(ROOT / 'tools/native_cc.py'), cc] + lang + TARGET + GAME_FLAGS + iq + ['-o', str(obj), '-c', str(UPD / s)]
         p = subprocess.run(cmd, capture_output=True, text=True)
         if p.returncode and failed is not None:
             failed[s] = ' '.join(l for l in (p.stderr or p.stdout).splitlines() if 'error:' in l).replace(str(UPD) + '/', '').replace(str(ROOT) + '/', '')[:300]
@@ -208,6 +216,12 @@ def build(addrs, failed=None):
             ren += ['--redefine-sym', '%s=%s' % (mangle(cname), mangle(canon[ca]))]
         for ga, gname in r['globals']:
             ren += ['--redefine-sym', '%s=%s' % (mangle(gname), mangle(our_global(ga)))]
+        if sys.platform == 'win32':     # llvm-objcopy cannot do this to a COFF object
+            redefine = {mangle(r['symbol']): mangle(canon[r['address']])}
+            redefine.update({mangle(cname): mangle(canon[ca]) for ca, cname in r['callees']})
+            redefine.update({mangle(gname): mangle(our_global(ga)) for ga, gname in r['globals']})
+            coff_rename.rewrite(obj, {mangle(r['symbol'])}, redefine)
+            return str(obj)
         p = subprocess.run([objcopy()] + ren + [str(obj)], capture_output=True, text=True)
         if p.returncode:
             raise RuntimeError('renaming in %s failed: %s' % (s, p.stderr[-500:]))
@@ -220,17 +234,22 @@ def build(addrs, failed=None):
         return None, None, canon
     if len(upstream_srcs) < len(srcs):      # our definitions of the globals
         obj = out / 'globals.o'
-        p = subprocess.run([native.compiler(), '-std=c++14', '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', *PIC, '-c',
+        p = subprocess.run([native.compiler(), *OWN_TARGET, '-std=c++14', '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', *PIC, '-c',
                             str(ROOT / 'src/game/globals/globals.cpp'), '-o', str(obj)], capture_output=True, text=True)
         if p.returncode:
             raise RuntimeError('src/game/globals did not compile:\n' + p.stderr[-1500:])
         objs.append(str(obj))
-    nodefs = ['-Wl,-undefined,error'] if sys.platform == 'darwin' else ['-Wl,--no-undefined']
+    if sys.platform == 'win32':     # a DLL exports only what it is told to: the calls' symbols and the globals' (the program looks them up)
+        names = sorted({canon[a] for a in closure(addrs, all_rows)} | {our_global(ga) for ga in globals_of(addrs, all_rows)})
+        (out / 'upstream.def').write_text('EXPORTS\n' + ''.join('    %s\n' % n for n in names))
+        nodefs = ['-Wl,/DEF:' + str(out / 'upstream.def')]      # an undefined symbol is an error by default
+    else:
+        nodefs = ['-Wl,-undefined,error'] if sys.platform == 'darwin' else ['-Wl,--no-undefined']
     p = subprocess.run([native.compiler(), '-shared', '-o', str(lib)] + objs + nodefs, capture_output=True, text=True)
     if p.returncode:
         raise RuntimeError('the library did not link:\n' + p.stderr[-2000:])
     p = subprocess.run([native.compiler(), '-std=c++14', '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-Wall',
-                        str(ROOT / CLI), '-o', str(cli)] + ([] if sys.platform == 'darwin' else ['-ldl']),
+                        str(ROOT / CLI), '-o', str(cli)] + ([] if sys.platform in ('darwin', 'win32') else ['-ldl']),
                        capture_output=True, text=True)
     if p.returncode:
         raise RuntimeError('upstream_cli did not build:\n' + p.stderr[-2000:])
@@ -600,10 +619,11 @@ def test_function(c, addr_hex, r, cli, lib, symbol, log=None, nan_ok=False, outc
         fl = list(cs['floats']) + [0] * 8
         bufs = [cs['bufs'][k][:foot[k]] for k in range(len(cs['bufs']))] + [b''] * 4
         gtok = ','.join('%s:%s' % (our_global(ga), b.hex()) for ga, b in sorted(cs.get('globals', {}).items())) or '-'
-        lines.append('%s %s %s %s %s %s %s\n' % (symbol,
+        order = ''.join('f' if q == 'float' else 'i' for q in r['params']) or '-'   # the declared order, for hosts that pass arguments by position
+        lines.append('%s %s %s %s %s %s %s %s\n' % (symbol,
                                               'f' if r['ret'].startswith('float') else 'v' if r['ret'] == 'void' else 'i',
                                               cs['kinds'] or '-', ' '.join('%x' % (x & 0xFFFFFFFF) for x in ints[:4]),
-                                              ' '.join('%x' % x for x in fl[:8]), ' '.join(b.hex() or '-' for b in bufs[:4]), gtok))
+                                              ' '.join('%x' % x for x in fl[:8]), ' '.join(b.hex() or '-' for b in bufs[:4]), gtok, order))
     p = subprocess.run([str(cli), str(lib)], input=''.join(lines), capture_output=True, text=True, timeout=600)
     c.check(p.returncode == 0, '%s: upstream_cli failed (%d) on the call after %d answered: %s %s' % (
         addr_hex, p.returncode, len(p.stdout.splitlines()), lines[min(len(p.stdout.splitlines()), len(lines) - 1)][:160],
