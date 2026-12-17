@@ -48,6 +48,7 @@ import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "tools"))
+import upstream_root  # noqa: E402
 import pointer_layout  # noqa: E402
 
 TARGET = "i386-apple-macos10.13"
@@ -384,9 +385,9 @@ def main():
             print("%6d  %-36s e.g. %08X" % (v, k, ex[k]))
         return
     by_file = collections.defaultdict(list)
-    for addr, f in json.load(open(os.path.join(REPO, "functions.json"))).items():
+    for addr, f in json.load(open(upstream_root.up("functions.json"))).items():
         if f.get("path"):
-            by_file[os.path.join(REPO, f["path"])].append(addr.upper())
+            by_file[upstream_root.up(f["path"])].append(addr.upper())
     entries = pointer_layout.game_entries(a.build)
     scratch = tempfile.mkdtemp(prefix="arith_patterns_", dir=a.build)
     found, failed = {}, 0
@@ -397,7 +398,7 @@ def main():
             else:
                 for addr in by_file.get(os.path.normpath(src), []):
                     if addr in inv:
-                        found[addr] = (os.path.relpath(src, REPO), res)
+                        found[addr] = (os.path.relpath(src, upstream_root.UPSTREAM), res)
             if n % 2000 == 0:
                 print("%d/%d" % (n, len(entries)), file=sys.stderr)
     os.rmdir(scratch)

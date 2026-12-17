@@ -38,6 +38,8 @@ import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import upstream_root  # noqa: E402
 INT_TYPES = {"i1", "i8", "i16", "i32"}
 
 
@@ -158,7 +160,7 @@ def main():
         if r["indirect"]:
             why[addr] = "calls through a pointer"
             continue
-        if re.search(r"\bvirtual\b", open(os.path.join(ROOT, r["file"]), errors="replace").read()):
+        if re.search(r"\bvirtual\b", open(upstream_root.up(r["file"]), errors="replace").read()):
             # its objects hold a vtable pointer: the measure's -O1 IR can lose the stores (004942CC writes one at -O2)
             why[addr] = "a class with virtual functions"
             continue

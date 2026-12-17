@@ -31,15 +31,17 @@ extracts `code.bin`. It refuses an encrypted dump.
 
 ## For contributors
 
-The matching workflow (checking a source against the original's bytes with `tools/fn.py`) is described in
-`docs/LESSONS.md`, and needs your own `code.bin` and your own armcc 4.1 compiler (neither is included). Changes to
-the original's behavior are listed in `docs/fixes.md`; what I find along the way goes in `docs/discoveries.md`.
+Upstream's decompilation is a pinned submodule in `extern/albw-decomp-ai`: fetch it with `git submodule update --init`
+(docs/upstream.md). Its matching workflow (checking a source against the original's bytes with its `tools/fn.py`) is
+described in its `docs/LESSONS.md`, and needs your own `code.bin` and your own armcc 4.1 compiler (neither is
+included). Changes to the original's behavior are listed in `docs/fixes.md`; what I find along the way goes in
+`docs/discoveries.md`.
 
 ## Credits
 
 - **[albw-decomp-ai](https://github.com/7akeem0/albw-decomp-ai)** by 7akeem0 and its contributors, with matches
   from the forks by matthis ([mmaupas](https://github.com/mmaupas/albw-decomp-ai)) and
-  [Zamanax](https://github.com/Zamanax/albw-decomp-ai): the matching decompilation this repository is forked from.
+  [Zamanax](https://github.com/Zamanax/albw-decomp-ai): the matching decompilation this repository builds on, kept in `extern/albw-decomp-ai`.
   It drew on [rickfay/albw-decomp](https://github.com/rickfay/albw-decomp),
   [ShiromiyaG/Solstice](https://github.com/ShiromiyaG/Solstice), [open-ead/sead](https://github.com/open-ead/sead),
   [zeldaret/oot3d](https://github.com/zeldaret/oot3d), [3dsdecomp/asm-differ](https://github.com/3dsdecomp/asm-differ)

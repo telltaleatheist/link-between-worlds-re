@@ -24,8 +24,10 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import upstream_root  # noqa: E402
 FLAGS = ["-std=gnu++14", "-fms-extensions", "-include", os.path.join(ROOT, "src/crt/armcc_compat.h"),
-         "-I", os.path.join(ROOT, "src/crt"), "-I", os.path.join(ROOT, "shared/include"),
+         "-I", os.path.join(ROOT, "src/crt"), "-I", upstream_root.up("shared/include"),
          "-fwrapv", "-ffp-contract=off", "-fno-fast-math", "-fno-exceptions", "-Wno-everything", "-ferror-limit=20",
          "-O3", "-DNDEBUG"]
 CC = os.path.join(ROOT, "tools/native_cc.py")
@@ -33,13 +35,13 @@ NOT_FOUND = re.compile(r"fatal error: '([^']*)' file not found")
 
 
 def index_files():
-    """{file name: [repository-relative paths]} for every header-like file under src/ and shared/."""
+    """{file name: [paths relative to upstream's tree]} for every header-like file under its src/ and shared/."""
     by = {}
     for top in ("src", "shared"):
-        for d, _, names in os.walk(os.path.join(ROOT, top)):
+        for d, _, names in os.walk(upstream_root.up(top)):
             for n in names:
                 if n.endswith((".h", ".hpp")):
-                    by.setdefault(n, []).append(os.path.relpath(os.path.join(d, n), ROOT))
+                    by.setdefault(n, []).append(os.path.relpath(os.path.join(d, n), upstream_root.UPSTREAM))
     return by
 
 
@@ -69,15 +71,15 @@ def search_dir(name, target):
                     return r
         return None
 
-    d = down(os.path.join(ROOT, base), ups)  # ups levels down, through any folder there is
-    return os.path.relpath(d, ROOT) if d else None
+    d = down(upstream_root.up(base), ups)  # ups levels down, through any folder there is
+    return os.path.relpath(d, upstream_root.UPSTREAM) if d else None
 
 
 def compile_one(src, dirs, out):
     cmd = [sys.executable, CC, "clang++"] + FLAGS
     for d in dirs:
-        cmd += ["-iquote", os.path.join(ROOT, d)]
-    r = subprocess.run(cmd + ["-o", out, "-c", os.path.join(ROOT, src)], capture_output=True, text=True, errors="replace")
+        cmd += ["-iquote", upstream_root.up(d)]
+    r = subprocess.run(cmd + ["-o", out, "-c", upstream_root.up(src)], capture_output=True, text=True, errors="replace")
     return r.returncode, r.stderr
 
 

@@ -134,7 +134,7 @@ def float_widths(c):
     compare(c, ['f32_to_f64', 'f64_to_f32'], 7)
 
 
-@test('nan_default', sources=['src/crt/arm_float.h', 'src/work8/lead/matched_1020/003E2298.cpp'])
+@test('nan_default', sources=['src/crt/arm_float.h', native.UP + '/src/work8/lead/matched_1020/003E2298.cpp'])
 def nan_default(c):
     """A NaN the VFP makes (an invalid operation, or a NaN operand) is always 0x7FC00000. The cross product with
     albw_f32_canon on its results gives that pattern, bit for bit, on every host."""

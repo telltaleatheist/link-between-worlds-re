@@ -4,10 +4,12 @@ This project is licensed under the GNU General Public License, version 2 or (at 
 
 ## albw-decomp-ai (MIT)
 
-The matched sources in `src/`, the tools in `tools/` and the headers in `shared/` began as the work of
+The matched sources (`src/work*`), upstream's tools, its headers (`shared/include/`) and its data files (`functions.json`,
+`funcs.json`, `shared/symbols.jsonl`) are the work of
 [7akeem0/albw-decomp-ai](https://github.com/7akeem0/albw-decomp-ai) and its contributors, which is under the MIT
-license. Their notice is kept in full in `LICENSE-UPSTREAM-MIT` and covers that code. MIT is compatible with
-the GPL, so the combined work is distributed under the GPL.
+license. That code lives in `extern/albw-decomp-ai`, a git submodule pinned to one commit, and our builds compile it from
+there (docs/upstream.md). Their notice is kept in full in `LICENSE-UPSTREAM-MIT` and covers that code, and it travels
+with our source and our builds. MIT is compatible with the GPL, so the combined work is distributed under the GPL.
 
 The projects this work learned from, and the people who made it possible, are in the README's credits.
 

@@ -5,6 +5,8 @@ are made by `tools/native_report.py` (rerun it after any sweep and the table upd
 
 ## How to build
 
+Upstream's sources are a submodule: `git submodule update --init` first (docs/upstream.md).
+
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=/opt/homebrew      # SDL3 from Homebrew (macOS)
 ninja -C build albw_native                                            # the program
@@ -30,7 +32,7 @@ python3 tools/native_report.py build --log build.log                  # sort the
 - Upstream's sources for the functions ported by hand in our tree (`shared/hand_ported.tsv`, 25 files;
   docs/arm-arithmetic.md, "How each is handled") are left out of `albw_game`, so it builds 15,824 of the list's files (the table's rows with no upstream source are
   initializers upstream never matched).
-- The sources come from `shared/native_sources.txt`, made by `tools/native_sources.py` from `functions.json`: every
+- The sources come from `shared/native_sources.txt`, made by `tools/native_sources.py` from upstream's `functions.json` (in `extern/albw-decomp-ai`; the paths in the table are relative to it): every
   function with status `honest`, plus `hack` ones whose only reasons are source-shape tricks (`identical_arms`, `perm_t`,
   `dummy_local`, `volatile_dummy`, `__schedule_barrier`). Left out: `hack` with `asm` or `weak` (68 functions),
   `no_source` (173), `excluded_library` (8). `functions.json` names the one variant that matched, so only that file is

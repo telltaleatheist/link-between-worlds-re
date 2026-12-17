@@ -31,7 +31,15 @@ static void test_order() {
     CHECK(albw_fs::data_search_dirs("", nullptr).empty(), "nothing is searched without a base or env");
 }
 
+// The scratch folder holds the files this test makes; a run starts from nothing and leaves nothing, so it passes again in the same folder.
+static void clear_scratch() {
+    for (const char* f : {"dft_scratch/prog/x.csv", "dft_scratch/shared/x.csv", "dft_scratch/env/x.csv", "dft_scratch/prog", "dft_scratch/shared",
+                          "dft_scratch/env", "dft_scratch"})
+        SDL_RemovePath(f);
+}
+
 static void test_find() {
+    clear_scratch();
     SDL_CreateDirectory("dft_scratch");
     SDL_CreateDirectory("dft_scratch/prog");
     SDL_CreateDirectory("dft_scratch/shared");
@@ -45,6 +53,7 @@ static void test_find() {
     put("dft_scratch/env/x.csv", "env");
     CHECK(albw_fs::find_data_file("dft_scratch/prog/", "dft_scratch/env", "x.csv", &out) && out == "dft_scratch/env/x.csv", "the env folder wins over both");
     CHECK(!albw_fs::find_data_file("dft_scratch/prog/", nullptr, "dft_scratch", &out), "a folder is not a file");
+    clear_scratch();
 }
 
 int main(int argc, char** argv) {

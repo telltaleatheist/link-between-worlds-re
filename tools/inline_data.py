@@ -24,11 +24,13 @@ from capstone import CS_ARCH_ARM, CS_MODE_ARM, Cs
 from capstone import arm as A
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import upstream_root  # noqa: E402
 TEXT_BASE, TEXT_SIZE = 0x100000, 5841180
 
 
 def load_starts():
-    starts = set(json.load(open(os.path.join(ROOT, "funcs.json")))["starts"])
+    starts = set(json.load(open(upstream_root.up("funcs.json")))["starts"])
     extra = os.path.join(ROOT, "shared", "our_starts.txt")
     if os.path.exists(extra):
         for line in open(extra):

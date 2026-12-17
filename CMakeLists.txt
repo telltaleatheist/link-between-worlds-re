@@ -191,19 +191,25 @@ target_link_libraries(albw_startup PUBLIC albw_clock)
 add_executable(albw_native src/app/main.cpp)
 target_link_libraries(albw_native PRIVATE albw_startup SDL3::SDL3)
 
+# Upstream's tree (albw-decomp-ai, a pinned submodule: docs/upstream.md). The paths in the shared/ tables are relative to it.
+set(ALBW_UPSTREAM "${CMAKE_SOURCE_DIR}/extern/albw-decomp-ai" CACHE PATH "The folder holding upstream's tree (albw-decomp-ai)")
+if(NOT EXISTS "${ALBW_UPSTREAM}/functions.json")
+  message(STATUS "albw_game is not configured: upstream's tree is not at ${ALBW_UPSTREAM} (git submodule update --init extern/albw-decomp-ai)")
+  return()
+endif()
 # Every source compiles on its own, so one failure hides no other (run ninja with -k 0).
 file(STRINGS shared/native_sources.txt lines REGEX "^[^#]")
 set(game_sources "")
 foreach(line IN LISTS lines)
   string(REGEX REPLACE "\t.*$" "" path "${line}")
-  list(APPEND game_sources "${path}")
+  list(APPEND game_sources "${ALBW_UPSTREAM}/${path}")
 endforeach()
 # Functions ported by hand in our tree for their arithmetic (shared/hand_ported.tsv): upstream's source for each is left out.
 file(STRINGS shared/hand_ported.tsv hand_lines REGEX "^[0-9A-F]")
 foreach(line IN LISTS hand_lines)
   string(REPLACE "\t" ";" fields "${line}")
   list(GET fields 2 replaced)            # the upstream_source column
-  list(REMOVE_ITEM game_sources "${replaced}")
+  list(REMOVE_ITEM game_sources "${ALBW_UPSTREAM}/${replaced}")
 endforeach()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS shared/hand_ported.tsv)
 # Not in the default build: about 550 of upstream's sources fail on purpose until the 64-bit plan (docs/build-native.md), so a
@@ -217,9 +223,9 @@ foreach(line IN LISTS include_lines)
   list(POP_FRONT fields src)
   set(opts "")
   foreach(dir IN LISTS fields)
-    list(APPEND opts -iquote "${CMAKE_SOURCE_DIR}/${dir}")
+    list(APPEND opts -iquote "${ALBW_UPSTREAM}/${dir}")
   endforeach()
-  set_source_files_properties("${src}" PROPERTIES COMPILE_OPTIONS "${opts}")
+  set_source_files_properties("${ALBW_UPSTREAM}/${src}" PROPERTIES COMPILE_OPTIONS "${opts}")
 endforeach()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS shared/native_includes.tsv)
 # A few upstream .c files are C++ (they say extern "C"); armcc was told so by the build that made them.
@@ -236,7 +242,7 @@ endforeach()
 # __declspec / __forceinline are accepted.
 set_target_properties(albw_game PROPERTIES CXX_COMPILER_LAUNCHER "${CMAKE_SOURCE_DIR}/tools/native_cc.py"
                                            C_COMPILER_LAUNCHER "${CMAKE_SOURCE_DIR}/tools/native_cc.py")
-target_include_directories(albw_game PRIVATE src/crt shared/include)
+target_include_directories(albw_game PRIVATE src/crt "${ALBW_UPSTREAM}/shared/include")
 # The flags that decide what the code computes are in shared/game_flags.txt, which the tests building upstream's sources read too.
 file(STRINGS shared/game_flags.txt game_flags REGEX "^-")
 target_compile_options(albw_game PRIVATE ${game_flags} -include ${CMAKE_SOURCE_DIR}/src/crt/armcc_compat.h -ferror-limit=20)

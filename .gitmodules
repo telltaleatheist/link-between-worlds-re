@@ -1,3 +1,6 @@
 [submodule "extern/re-setup-kit"]
 	path = extern/re-setup-kit
 	url = https://github.com/telltaleatheist/re-setup-kit.git
+[submodule "extern/albw-decomp-ai"]
+	path = extern/albw-decomp-ai
+	url = https://github.com/7akeem0/albw-decomp-ai.git

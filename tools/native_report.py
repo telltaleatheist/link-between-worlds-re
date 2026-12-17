@@ -18,6 +18,8 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import upstream_root  # noqa: E402
 
 # (cause, regex on the first error message, what a sweep would do). The first match wins.
 CAUSES = [
@@ -183,7 +185,7 @@ def main():
         out.append("**%s** (%s files)" % (name, format(n, ",")))
         out.append("")
         for src, msg, _ in [items[0], items[len(items) // 2], items[-1]] if len(items) >= 3 else items:
-            line = msg.replace(ROOT + "/", "")
+            line = msg.replace(upstream_root.UPSTREAM + "/", "").replace(ROOT + "/", "")
             out.append("- `%s`: %s" % (os.path.basename(src), line.split(": ", 3)[-1][:160].replace("`", "'")))
         out.append("")
     block = "\n".join(out)

@@ -44,6 +44,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+import upstream_root  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "tests", "differential"))
 import pointer_layout   # noqa: E402
 
@@ -340,7 +341,7 @@ def main():
     funcs = json.load(open(a.json))["functions"]
     users = {x: r for x, r in funcs.items() if r["class"] == "free" and r["globals"]}
     files = sorted({r["file"] for r in users.values()})
-    entries = {os.path.relpath(os.path.normpath(e["file"]), ROOT): e for e in pointer_layout.game_entries(a.build)}
+    entries = {os.path.relpath(os.path.normpath(e["file"]), upstream_root.UPSTREAM): e for e in pointer_layout.game_entries(a.build)}
 
     def one(f):
         with tempfile.TemporaryDirectory() as d:

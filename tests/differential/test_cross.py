@@ -11,7 +11,7 @@ import native
 from check import SPECIAL_F32, float_inputs, same_float, test
 
 ADDR = 0x003E2298
-SRC = 'src/work8/lead/matched_1020/003E2298.cpp'
+SRC = native.UP + '/src/work8/lead/matched_1020/003E2298.cpp'
 
 
 def vec(rng, pool):

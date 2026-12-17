@@ -37,6 +37,8 @@ import native
 from check import SPECIAL_F32, same_float
 
 ROOT = native.ROOT
+UP = native.UP                    # upstream's tree, relative to the repository (extern/albw-decomp-ai; tools/upstream_root.py)
+UPD = ROOT / UP
 TSV = 'shared/upstream_linked.tsv'
 CLI = 'tests/upstream/upstream_cli.cpp'
 ME = ['tests/upstream/upstream_run.py', CLI, TSV, 'src/crt/arm_float.h', 'src/crt/armcc_compat.h', 'tools/native_cc.py',
@@ -46,7 +48,7 @@ def game_flags():
     return [l.strip() for l in (ROOT / 'shared/game_flags.txt').read_text().splitlines() if l.strip().startswith('-')]
 
 
-GAME_FLAGS = ['-I' + str(ROOT / 'src/crt'), '-I' + str(ROOT / 'shared/include'), '-include', str(ROOT / 'src/crt/armcc_compat.h'),
+GAME_FLAGS = ['-I' + str(ROOT / 'src/crt'), '-I' + str(UPD / 'shared/include'), '-include', str(ROOT / 'src/crt/armcc_compat.h'),
               '-Wno-everything', '-Werror=pointer-to-int-cast', '-fPIC'] + game_flags()
 BUF = 0x10000        # the bytes behind a pointer while the original's footprint is found; a gap as large follows each
 MIN_CASES, EXTRA, CAP = 24, 16, 400
@@ -116,7 +118,7 @@ def globals_of(addrs, all_rows):
 
 
 def sources_of(addrs, all_rows):
-    srcs = {all_rows[a]['source'] for a in closure(addrs, all_rows)}
+    srcs = {UP + '/' + all_rows[a]['source'] for a in closure(addrs, all_rows)}   # repository-relative: the ledger fingerprints them
     if globals_of(addrs, all_rows):
         srcs |= set(GLOBALS_SOURCES + [GLOBALS_TSV, 'tools/game_globals.py'])
     return sorted(srcs)
@@ -171,7 +173,7 @@ def build(addrs, failed=None):
     all_rows = rows()
     canon = canonical(all_rows)
     srcs = sources_of(addrs, all_rows)
-    upstream_srcs = [x for x in srcs if x not in GLOBALS_SOURCES + [GLOBALS_TSV, 'tools/game_globals.py']]
+    upstream_srcs = [x[len(UP) + 1:] for x in srcs if x.startswith(UP + '/')]   # relative to upstream's tree, as the table names them
     inc = includes()
     h = hashlib.sha256(native.compiler_version().encode() + ' '.join(GAME_FLAGS).encode())
     for p in ME + srcs:
@@ -187,15 +189,15 @@ def build(addrs, failed=None):
         by_source.setdefault(r['source'], r)
     def compile_one(s):
         r = by_source[s]
-        cxx = s.endswith('.cpp') or 'extern "C"' in (ROOT / s).read_text(errors='replace')
+        cxx = s.endswith('.cpp') or 'extern "C"' in (UPD / s).read_text(errors='replace')
         lang = ['-x', 'c++', '-std=gnu++14'] if cxx else ['-x', 'c', '-std=gnu99']
-        iq = sum((['-iquote', str(ROOT / d)] for d in inc.get(s, [])), [])
+        iq = sum((['-iquote', str(UPD / d)] for d in inc.get(s, [])), [])
         obj = out / (re.sub(r'[^\w.]', '_', s) + '.o')
         cc = native.compiler() if cxx else os.environ.get('CC', 'clang')
-        cmd = [sys.executable, str(ROOT / 'tools/native_cc.py'), cc] + lang + GAME_FLAGS + iq + ['-o', str(obj), '-c', str(ROOT / s)]
+        cmd = [sys.executable, str(ROOT / 'tools/native_cc.py'), cc] + lang + GAME_FLAGS + iq + ['-o', str(obj), '-c', str(UPD / s)]
         p = subprocess.run(cmd, capture_output=True, text=True)
         if p.returncode and failed is not None:
-            failed[s] = ' '.join(l for l in (p.stderr or p.stdout).splitlines() if 'error:' in l).replace(str(ROOT) + '/', '')[:300]
+            failed[s] = ' '.join(l for l in (p.stderr or p.stdout).splitlines() if 'error:' in l).replace(str(UPD) + '/', '').replace(str(ROOT) + '/', '')[:300]
             return None
         if p.returncode:
             raise RuntimeError('%s did not compile:\n%s' % (s, (p.stderr or p.stdout)[-1500:]))
@@ -488,8 +490,9 @@ def shared_original():
     its data and BSS as loaded, put back after each function, since a dropped case may have written there."""
     if not _shared:
         o = arm_original.original()
-        size = arm_original.up(arm_original.DATA_SIZE) + arm_original.up(arm_original.BSS_SIZE)
-        _shared.extend([o, bytes(o.uc.mem_read(arm_original.DATA, size))])
+        o.uc.mem_write(arm_original.DATA, o.data_as_loaded)      # other tests of the process may have used the instance and left their writes
+        o.uc.ctl_flush_tb()
+        _shared.extend([o, o.data_as_loaded])
     return _shared[0]
 
 

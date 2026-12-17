@@ -29,6 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import port_progress  # noqa: E402
+import upstream_root  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LABELS = ["engine", "graphics-code", "player", "enemies", "npcs", "objects", "world",
@@ -127,9 +128,9 @@ def pointer_classes():
 
 
 def load(analysis):
-    starts = json.load(open(os.path.join(ROOT, "funcs.json")))["starts"]
+    starts = json.load(open(upstream_root.up("funcs.json")))["starts"]
     starts = sorted(set(starts) | our_starts())
-    upstream = json.load(open(os.path.join(ROOT, "functions.json")))
+    upstream = json.load(open(upstream_root.up("functions.json")))
     strings = {}
     for line in open(os.path.join(analysis, "functions.tsv")):
         p = line.rstrip("\n").split("\t")
@@ -144,7 +145,7 @@ def load(analysis):
             calls[int(b, 16)].add(int(a, 16))
     vt.sort()
     syms = {}
-    for line in open(os.path.join(ROOT, "shared", "symbols.jsonl")):
+    for line in open(upstream_root.up("shared", "symbols.jsonl")):
         d = json.loads(line)
         syms[int(d["addr"], 16)] = d["name"]
     sdk = {}

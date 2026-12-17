@@ -12,13 +12,16 @@ Left out: "hack" entries that use inline assembler or weak linkage (reasons asm,
 import collections
 import json
 import os
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import upstream_root  # noqa: E402
 TRIVIAL = {"identical_arms", "perm_t", "dummy_local", "volatile_dummy", "__schedule_barrier"}
 
 
 def main():
-    funcs = json.load(open(os.path.join(ROOT, "functions.json")))
+    funcs = json.load(open(upstream_root.up("functions.json")))
     files = collections.OrderedDict()
     left = collections.Counter()
     for addr in sorted(funcs):

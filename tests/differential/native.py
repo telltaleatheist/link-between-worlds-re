@@ -8,16 +8,22 @@ compiler listed, or the harness changed.
 import ctypes
 import hashlib
 import os
+import shutil
 import subprocess
+import tempfile
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+import upstream_root  # noqa: E402
+
+UP = Path(upstream_root.rel_to_repo()).as_posix()   # upstream's tree relative to the repository (extern/albw-decomp-ai)
 
 # (source, extra compiler flags): the functions the tests call (tests/native/harness.cpp names them).
 SOURCES = [
-    ('src/work8/lead/matched_1020/003E2298.cpp', []),
-    ('src/work8/lead/matched_1020/00103CBC.c',
+    (UP + '/src/work8/lead/matched_1020/003E2298.cpp', []),
+    (UP + '/src/work8/lead/matched_1020/00103CBC.c',
      ['-x', 'c', '-Df=albw_f_00103CBC', '-include', str(ROOT / 'tests/native/arm_intrinsics.h'),
       '-Wno-pointer-to-int-cast']),
 ]
@@ -62,18 +68,27 @@ def build():
     want = stamp_of(srcs)
     if lib.is_file() and stamp.is_file() and stamp.read_text() == want:
         return lib
-    objs = []
-    for (src, flags) in SOURCES + [(HARNESS, [])]:
-        obj = out / (Path(src).stem + '.o')
-        cmd = [compiler(), '-c', *COMMON, *flags, str(ROOT / src), '-o', str(obj)]
-        r = subprocess.run(cmd, capture_output=True, text=True)
+    # Tests run side by side and each may find the stamp out of date: build in a private folder and move the results into place whole, so no
+    # test loads a library another is still writing.
+    work = Path(tempfile.mkdtemp(prefix='build-', dir=out))
+    try:
+        objs = []
+        for (src, flags) in SOURCES + [(HARNESS, [])]:
+            obj = work / (Path(src).stem + '.o')
+            cmd = [compiler(), '-c', *COMMON, *flags, str(ROOT / src), '-o', str(obj)]
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            if r.returncode:
+                raise SystemExit('native.py: %s failed:\n%s' % (' '.join(cmd), r.stderr))
+            objs.append(str(obj))
+        built = work / lib.name
+        r = subprocess.run([compiler(), '-shared', '-o', str(built), *objs], capture_output=True, text=True)
         if r.returncode:
-            raise SystemExit('native.py: %s failed:\n%s' % (' '.join(cmd), r.stderr))
-        objs.append(str(obj))
-    r = subprocess.run([compiler(), '-shared', '-o', str(lib), *objs], capture_output=True, text=True)
-    if r.returncode:
-        raise SystemExit('native.py: link failed:\n' + r.stderr)
-    stamp.write_text(want)
+            raise SystemExit('native.py: link failed:\n' + r.stderr)
+        (work / 'stamp').write_text(want)
+        os.replace(built, lib)
+        os.replace(work / 'stamp', stamp)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
     return lib
 
 

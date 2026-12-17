@@ -79,6 +79,8 @@ class Original:
         uc.mem_write(RODATA, data[t:t + RODATA_SIZE])
         uc.mem_map(DATA, up(DATA_SIZE) + up(BSS_SIZE))      # the data, then the zeroed BSS after it
         uc.mem_write(DATA, data[t + r:t + r + DATA_SIZE])
+        # the data and BSS as loaded: what a test that wants them back writes again (other tests may have used this instance first)
+        self.data_as_loaded = data[t + r:t + r + DATA_SIZE].ljust(up(DATA_SIZE) + up(BSS_SIZE), b'\0')
         uc.mem_map(STACK_TOP - STACK_SIZE, STACK_SIZE)
         uc.mem_map(HEAP, HEAP_SIZE)
         uc.mem_map(RETURN, PAGE)
@@ -115,6 +117,7 @@ class Original:
         the address to call. Each slot is 64 bytes."""
         addr = HEAP + HEAP_SIZE - 0x1000 + 64 * slot
         self.write(addr, struct.pack('<%dI' % len(words), *words))
+        self.uc.ctl_flush_tb()   # tests share these slots: code translated for an earlier stub there must not run again
         return addr
 
     # --- calling ---

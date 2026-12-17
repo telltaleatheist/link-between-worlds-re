@@ -38,6 +38,8 @@ import sys
 import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import upstream_root  # noqa: E402
 TARGETS = ("i386-apple-macos10.13", "x86_64-apple-macos10.13")
 DEFINE = re.compile(r"^define [^@]*@\"?([^\"(]+)\"?\(")
 TYPEDEF = re.compile(r"^(%[\w.\"$:<>,* -]+?) = type (?:<\{|\{)(.*)(?:\}>|\})\s*$")
@@ -99,7 +101,7 @@ def game_entries(build):
         replaced = [line.rstrip("\n").split("\t")[2] for line in f if re.match(r"[0-9A-F]{8}\t", line)]
     replaced = [r for r in replaced if r != "-"]     # unmatched upstream: no source to add back
     for rel in replaced:
-        path = os.path.normpath(os.path.join(REPO, rel))
+        path = os.path.normpath(upstream_root.up(rel))
         if path in have:
             continue
         ext = os.path.splitext(path)[1]
@@ -302,9 +304,9 @@ def main():
     a = ap.parse_args()
     inv = inventory()
     by_file = collections.defaultdict(list)          # the matched variant of each function (functions.json)
-    for addr, f in json.load(open(os.path.join(REPO, "functions.json"))).items():
+    for addr, f in json.load(open(upstream_root.up("functions.json"))).items():
         if f.get("path"):
-            by_file[os.path.join(REPO, f["path"])].append(addr.upper())
+            by_file[upstream_root.up(f["path"])].append(addr.upper())
     entries = game_entries(a.build)
     if a.limit:
         entries = entries[:a.limit]
@@ -313,11 +315,11 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
         for n, (src, res) in enumerate(ex.map(lambda e: measure(e, scratch), entries), 1):
             if res is None:
-                failed.append(os.path.relpath(src, REPO))
+                failed.append(os.path.relpath(src, upstream_root.UPSTREAM))
             else:
                 for addr in by_file.get(os.path.normpath(src), []):
                     if addr in inv:
-                        funcs[addr] = dict(res, file=os.path.relpath(src, REPO))
+                        funcs[addr] = dict(res, file=os.path.relpath(src, upstream_root.UPSTREAM))
             if n % 1000 == 0:
                 print(f"{n}/{len(entries)}", file=sys.stderr)
     os.rmdir(scratch)

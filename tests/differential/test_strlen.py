@@ -10,7 +10,7 @@ import native
 from check import test
 
 ADDR = 0x00103CBC
-SRC = 'src/work8/lead/matched_1020/00103CBC.c'
+SRC = native.UP + '/src/work8/lead/matched_1020/00103CBC.c'
 
 
 @test('strlen_00103CBC', sources=[SRC, 'tests/native/arm_intrinsics.h'])
