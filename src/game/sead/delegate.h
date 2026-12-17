@@ -1,0 +1,37 @@
+// sead's delegates: an object and one of its member functions, called through a base class that knows neither.
+#ifndef ALBW_GAME_SEAD_DELEGATE_H
+#define ALBW_GAME_SEAD_DELEGATE_H
+
+namespace sead {
+
+class IDelegate {
+public:
+    virtual void invoke() = 0;   // slot 0 (+0x00)
+
+protected:
+    ~IDelegate() = default;
+};
+
+// sead::Delegate<T> (0x10 bytes on the 3DS: the vtable, the object at +0x04, the member function at +0x08 as an
+// 8-byte pointer to member). Each owner class has its own vtable (0x006F7ADC, 0x006F7710, 0x006F7B3C, ...).
+template <class T>
+class Delegate : public IDelegate {
+public:
+    using Method = void (T::*)();
+
+    Delegate() = default;   // 0x0010D0C0, 0x0010BE44, 0x0010BE70: no object, no method (the null entry of a table)
+    Delegate(T* object_, Method method_) : object(object_), method(method_) {}
+
+    // 0x0068B45C (and its twins in the other vtables): nothing without an object or a method.
+    void invoke() override {
+        if (object && method)
+            (object->*method)();
+    }
+
+    T* object = nullptr;        // +0x04
+    Method method = nullptr;    // +0x08
+};
+
+}  // namespace sead
+
+#endif

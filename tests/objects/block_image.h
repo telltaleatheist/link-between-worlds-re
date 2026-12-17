@@ -18,6 +18,7 @@
 #include <map>
 #include <ostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "game/sead/heap.h"
@@ -47,11 +48,12 @@ public:
             u32(off, w);
         }
         // A pointer member: the 3DS address of what it points at (a block written or a name), found when the image
-        // is printed; null is 0.
-        void ptr(uint32_t off, const void* p) const {
+        // is printed; null is 0. `space` keeps apart names whose host addresses coincide: an object and a member
+        // at its start that is elsewhere on the 3DS (a list node after a vtable) take different spaces.
+        void ptr(uint32_t off, const void* p, int space = 0) const {
             u32(off, 0);
             if (p)
-                image_->fixups_.push_back({at_ + off, p});
+                image_->fixups_.push_back({at_ + off, p, space});
         }
         // Bytes as they are (a string's characters, a buffer).
         void bytes(uint32_t off, const void* p, uint32_t n) const {
@@ -78,8 +80,16 @@ public:
         blocks_[addr3ds];
         return Writer(this, addr3ds);
     }
-    // A host address something may point at, with its 3DS address: a member, an element of an array.
-    void name(const void* host, uint32_t addr3ds) { names_[host] = addr3ds; }
+    // A host address something may point at, with its 3DS address: a member, an element of an array. A host address
+    // named twice in one space with two 3DS addresses stops the program.
+    void name(const void* host, uint32_t addr3ds, int space = 0) {
+        auto it = names_.find({host, space});
+        if (it != names_.end() && it->second != addr3ds) {
+            std::fprintf(stderr, "block_image: one object named 0x%08X and 0x%08X\n", it->second, addr3ds);
+            std::exit(2);
+        }
+        names_[{host, space}] = addr3ds;
+    }
     bool has(uint32_t addr3ds) const { return blocks_.count(addr3ds) != 0; }
 
     // One line, the blocks in address order: "B<addr>:<bytes>:<marks>", the bytes in hex and a mark (1 or 0) for
@@ -87,7 +97,7 @@ public:
     // pointer to anything not written as a block or named stops the program, naming it.
     void print(std::ostream& out) {
         for (const Fixup& f : fixups_) {
-            auto it = names_.find(f.target);
+            auto it = names_.find({f.target, f.space});
             if (it == names_.end()) {
                 std::fprintf(stderr, "block_image: the pointer at 0x%08X is to nothing written or named\n", f.at);
                 std::exit(2);
@@ -118,6 +128,7 @@ private:
     struct Fixup {
         uint32_t at;
         const void* target;
+        int space;
     };
 
     // A byte at a 3DS address, in the nearest block or piece at or below it.
@@ -147,7 +158,7 @@ private:
     }
 
     std::map<uint32_t, std::vector<Byte>> blocks_;
-    std::map<const void*, uint32_t> names_;
+    std::map<std::pair<const void*, int>, uint32_t> names_;
     std::vector<Fixup> fixups_;
 };
 
