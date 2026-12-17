@@ -18,8 +18,9 @@ counts). That part is the game's own accounting: it decides how much room exists
 hand. The bottom is **the 3DS GPU's own handling**: a queue of requests to the graphics service (GSP) and about 80
 display-controller register writes at start-up, plus the emitters that write PICA200 register packets (value word, then a
 header word) into the command buffer. Our renderer replaces all of it (docs/platform-replacements.md, "Option A":
-replace the builders and the command-list calls). In bytes: **(a) 6,180 (27%), (b) 13,972 (61%), (c) 1,500 (7%), not
-graphics 1,312 (6%)**, of the 22,964 listed.
+replace the builders and the command-list calls). In bytes (after ALBW-121 placed the unclear group and added three
+fall-through functions the walk missed): **(a) 6,256 (27%), (b) 15,628 (67%), (c) 0, not graphics 1,312 (6%)**, of the 23,196 listed
+(95 graphics functions; the 92 first walked plus 0x003E3CB0, 0x003E3D2C and 0x003E3DB0).
 
 ## Reading the bookkeeping: the sizes the game reads back
 
@@ -41,7 +42,7 @@ same numbers, with no pointers into a 3DS address space.
 - **The record list.** Each manager owns a 0x10000 command block and a list of up to 16 records of 28 bytes (type byte,
   address, size, flags). 0x00601468 appends a record and writes three marker packets at the cursor; 0x00602214 closes a
   record; 0x0060226C walks the finished records and sends each to a GSP wrapper by type.
-- **Read-back.** 0x006003D8 answers fifteen queries (cases 0x200 to 0x20E): the mode, block base, size, cursor, used
+- **Read-back** (the queries game code actually makes are in "Who calls the manager" below). 0x006003D8 answers fifteen queries (cases 0x200 to 0x20E): the mode, block base, size, cursor, used
   count, record count, next record, a record's type, and two record fields. 0x0057EAC0 uses it (query 0x208) to take 0x208
   bytes of command space, have 0x00561C34 write a block into them, and give back the unused tail through 0x00601378.
   Which of the fifteen cases the game reads outside this graphics code is **not checked**; the case to handler mapping of
@@ -93,48 +94,93 @@ Sized from the table below (bytes to KB, 1 KB = 1,024).
 
 | Story | Functions | Size |
 |---|---|---:|
-| GPU block and buffer bookkeeping: ids, nodes, the cursor and end, release, the typed buffer sizes | 0x00600148, 0x0060027C, 0x005FF418, 0x005FF5DC, 0x005FF850, 0x005FF9AC, 0x005FFAF0, 0x005FFBDC, 0x005FEEAC, 0x005FEF14, 0x005FEF2C, 0x00601378, 0x00601450, 0x00590520, 0x00106030 | about 2.2 KB |
+| GPU block and buffer bookkeeping: ids, nodes, the cursor and end, release, the typed buffer sizes | 0x00600148, 0x0060027C, 0x005FF418, 0x005FF5DC, 0x005FF850, 0x005FF9AC, 0x005FFAF0, 0x005FFBDC, 0x005FEEAC, 0x005FEF14, 0x005FEF2C, 0x00601378, 0x00601450, 0x00590520, 0x00106030, 0x00496204 | about 2.3 KB |
 | The record list and the manager's queries: append, close, and the fifteen read-back cases | 0x00601468, 0x00602214, 0x006003D8, and the (a) half of 0x006006B0 | about 1.5 KB |
 | sead objects around the manager: the display buffers, the holder of four buffers, the default state objects, the per-update guard | 0x004963EC, 0x00499738, 0x00490304, 0x00491260, 0x0049F3DC, 0x0048B040, 0x0049F2C4, 0x003CBB00, 0x0057D740, 0x004966A4, 0x00322CF4 | about 2.6 KB |
-| Resolve the (c) group, then place each function in one of the two above or in (b) | the (c) table | about 1.5 KB |
+| (none left: ALBW-121 placed the (c) group; 0x00496204 joins the first story, the other ten are (b)) | | |
 
 The 0x00322CF4 start itself is the last of these: it creates the "sead::DefaultGfxMemoryMgrCtr" heap, builds the two
 display buffers from the sizes at +0x60/+0x64 (top) and +0x68/+0x6C (bottom) read as floats, runs the id and record
 makers with the small int tables at 0x006A4524, 0x006A4530 and 0x006A453C (2s and 3s), stores one object at 0x00715160
 and sets the per-slot entries of 0x20 from +0x16C. The three int tables were not decoded (not checked).
 
-## The (c) group: what is not clear
+## Placing the unclear group (ALBW-121, 2026-12-17)
 
-0x00496204 (three calls with no literals), 0x00590564 (writes 1 to its argument), 0x005FE8B4, 0x005FEB58, 0x005FEBCC and
-0x005FEDF4 (sub-objects and a flag at 0x007157D4 whose readers were not found), 0x006024D0, 0x00602598 and 0x00602630
-(tables of defaults: 0x2600, 0x2901, -1000, a 16-entry table with 4 and 0x1406 and floats), and 0x00106108 (dispatches
-through the hook at 0x00714824; its target was not checked). The first ask is to find each one's *readers*: a function is
-(a) if game code reads what it wrote, (b) if only GPU or GSP code does.
+The 11 functions that ALBW-118 left as (c) are now placed. The test was: who reads what the function writes? Two checks, both
+by reading: (1) every function that loads the literal address of a global the function writes (a scan of the literal words of
+the program's code image for that address, mapped to the function that holds it), and (2) the callers of the function in the analysis export's edge list.
 
-## Open items found on the way
+| Function | Readers and callers found | Class |
+|---|---|---|
+| 0x00496204 | one caller, 0x00322CF4; it only calls three (a) functions (0x00600148, 0x005FF418, 0x005FF850) | (a) |
+| 0x0057EAC0 | seven game functions call it (0x00323BFC, 0x0034B520, 0x003A0464, 0x003AA330, 0x003BC77C, 0x003C2184, 0x0048AB2C) and so does 0x0049F2C4; it takes the cursor (query 0x208), has 0x00561C34 write the render-target block from the state object at +0x68, and gives back the unused tail; it returns nothing | (b) |
+| 0x005FE8B4 and 0x00602598, 0x006024D0 | 0x006006B0 is the only caller; the object it makes (global 0x007157D0) is loaded only by the teardown 0x001036F4 and by itself; the two tables' own readers were **not located** | (b), moderate confidence |
+| 0x005FEB58 and 0x00602630 | 0x006006B0 only; the object (global 0x007157D8) is loaded by 0x00103A3C (teardown, frees a 0x200-bucket table) and 0x005FEBD8 (540 bytes, resets vertex attribute state through 0x006026E0) | (b) |
+| 0x005FEDF4, 0x00590564, 0x005FEBCC | 0x006006B0 only; the object (global 0x007157CC) is loaded only by 0x005FEDF4 and by the teardown 0x00103B70, which clears the pointer | (b) |
+| 0x00106108 | two callers: the graphics teardown 0x001036F4 and the failure path of 0x005FE8B4; it frees through the hook at 0x00714824 with the 0x10000 and 0x20000 flags | (b) |
 
-- 0x003E3C88 and 0x003E3D04 look like 40-byte functions with no return; they are the first half of a call that continues
-  in the unlabelled 0x003E3CB0 and 0x003E3D2C (read: after the `pop` they fall into the code that builds the IPC buffer
-  from the thread-local area). Their sizes in the function list are too small. The inventory should be corrected.
-- 0x00591B0C's loop copies 0xBD bytes from 0x17B1 to 0x15F4 in the shadow state; whether the 0x0F bytes mean "all four
-  lanes dirty" or something else is inferred from 0x00592430's reads, not checked.
-- 0x00590404 (0x0059038C) uses the register base alone while 0x005902C4 adds the chunk offset; the report asked whether
-  that is intended. Not checked; it is in (b), so it only matters if the packets are ever reproduced.
+What the readers are: **no function outside the driver reads any of these**. The readers found are the start (0x006006B0), the
+teardown (0x001036F4, 0x00103A3C, 0x00103B70), and the driver's state functions (0x005FEBD8, 0x006026E0), whose outputs are
+command words or frees. The match for "vertex attribute state" is the record shape: 0x00602630 fills 16 records of 24 bytes
+(count 4, type 0x1406), 0x00592D0C fills the same shape in the 0x868-byte object at 0x007157A4, and 0x006026E0 reads that
+shape to turn a type code into a byte size (0x1400 to 1 and so on, by the compares at 0x00602718 to 0x00602740). The type codes
+equal OpenGL enum numbers; that is the SDK's vocabulary, not a claim about OpenGL. The unread parts: whether a *sampler* table
+(0x006024D0, 0x00602598) is read by a function that loads neither global (an offset from a block pointer would not show in the
+scan), so that class is a judgment, not a proof.
+
+## Who calls the manager: the boundary between game code and the driver
+
+Counting callers outside the 95 listed functions (edges.txt, direct calls and data references):
+
+- **Game code calls the bookkeeping directly**: 0x005FF418 (15 callers, the selector), 0x005FF5DC (6), 0x005FEF2C (6), 0x00600148,
+  0x005FF850 and 0x005FF9AC (one each, 0x002FE7B4 to 0x002FEAFC), 0x005FFBDC (0x00132784), 0x00601468 (3), 0x00602214 (2).
+  These are the (a) story's real interface.
+- **Game code calls 0x006003D8 with five query codes** (sites found by scanning every call for the value loaded into r0 before it;
+  the one at 0x002FE81C passes a register and was not resolved): **0x208 at 46 sites** (the cursor: game code gets the command
+  cursor, writes words through the emitters, and advances it with 0x00601378, which has 24 callers), **0x201 at 7** (is this
+  list the active one: the handler compares the argument with the pointer at 0x0079CB58 and tests the byte at +0x11), **0x207 at
+  5** (the first word of the current manager, an id), **0x206 at 1** (the block's base) and **0x203 at 1** (the record count).
+  So of the fifteen queries, the **cursor protocol (0x208, 0x206 and 0x201) belongs to the command-writing the renderer
+  replaces**, and only the id (0x207) and the record count (0x203) are bookkeeping game code reads. A port can answer the other
+  ten when a caller needs them; no caller outside the driver does, in the sites found.
+- **Game code calls the emitters directly**: 0x00561B30 (0x002FF8A4, 0x0057E870), 0x00561C34 (0x0012D18C, 0x0054391C),
+  0x00561EB4 (four callers), 0x00562280 (eight) and 0x00562530 (0x003F9B70). That is the "builders" layer of docs/cpu-render.md.
+  0x00600660 (the VRAM bank base) is called by eight game functions (0x0023387C, 0x00233F4C, 0x003F3854 and others): a number the
+  game reads and compares, so a stand-in must return a distinct, stable base per bank.
+- **Nothing outside the driver calls** 0x005902C4, 0x0059038C, 0x00591B0C, 0x00592354, 0x00592430, 0x00592D0C or the GSP queue.
+
+The sizes stay as ALBW-118 found them. The two functions it called too short are **not**: 0x003E3C88 (40 bytes) is a wrapper that
+loads the GSP handle through 0x0010AF18 (a function that returns a constant pointer, 0x0071592C), restores its registers with a
+`pop` and falls into the next function; the body is 0x003E3CB0 (84 bytes, already in the inventory and the analysis export,
+header 0x00040080). 0x003E3D04 and 0x003E3D2C (72 bytes) are the same pair for header 0x00010082. The walk missed those bodies
+because a fall-through is not a call. 0x003E3DB0 (40 bytes, header 0x00190000, system call 0x32) was missed the same way. All three are
+added below as (b). Nothing in the inventory needs fixing. (Checked: the instruction streams at 0x003E3C88 to 0x003E3D70 and the
+inventory and analysis-export rows for 0x003E3CB0, 0x003E3D2C and 0x003E3DB0.)
+
+## Open items
+
+- The "register write" and "register read" names are for the argument patterns (address, buffer, size) of the two bodies; the
+  headers are 0x00010082 and 0x00040080, not matched against a service command list.
+- 0x0059038C's register field is the base alone while 0x005902C4 adds the chunk offset; not checked whether intended. It is in (b).
+- The three small int tables of 0x00322CF4 (0x006A4524, 0x006A4530, 0x006A453C) were not decoded.
+- 0x005FEBD8 and 0x006026E0 (driver state functions that read the placed objects) are not in the 95; they belong to the
+  vertex-attribute state and are class (b) by the same reading, not read in full.
+- Whether the 0x0079CAB8 manager has other readers outside the 45 functions that load it (a block pointer passed elsewhere) is
+  not checked.
 
 ## Already ported (left out of the lists)
 
 The shared heap and C-runtime code that the walk also reaches is ported already: 0x0010B954, 0x0010CEE0, 0x0010CF28,
 0x0010CBE8, 0x0010CD0C, 0x0010DB90, 0x0010DF58, 0x0010F0A8, 0x0010CE7C, 0x0010DA7C, 0x0010DEF0, 0x0010E2A4, 0x0010EF18,
-0x0010EEE8, 0x0010F1DC, 0x00110D44, 0x00110490 and the rest of that set. Twelve more tiny SDK accessors (0x0010AF08,
-0x0010AF18, 0x0010AEF8, 0x0010BB14, 0x0010B830, 0x0010C0B8, 0x0010C160, 0x0010DEB0, 0x0010E294, 0x0010EEE0, 0x001139F8,
-0x001164C4; 260 bytes) were reached and not read one by one, except 0x0010AF18, which returns the constant 0x0071592C.
+0x0010EEE8, 0x0010F1DC, 0x00110D44, 0x00110490 and the rest of that set. Twelve more tiny SDK accessors (260 bytes) were
+reached and not read one by one, except 0x0010AF18.
 
 ## Every function
 
-Class (a) is game behavior ported by hand; (b) is replaced by the renderer or platform layer (FIX (A) where a host call
-stands in); (c) is not clear yet. The last table is code reached but not graphics.
+Class (a) is game behavior ported by hand; (b) is replaced by the renderer or platform layer (FIX (A) where a host call stands
+in). No function is left in (c).
 
-### (a) game behavior to port: 29 functions, 6,204 bytes
+### (a) game behavior to port: 30 functions, 6,256 bytes
 
 | Address | Size | What it does | Group |
 |---|---:|---|---|
@@ -144,6 +190,7 @@ stands in); (c) is not clear yet. The last table is code reached but not graphic
 | 0x0048B040 | 96 | constructs a 0x100-byte object, vtable 0x006F4FE8, stored at 0x00715160 | sead object constructors and the display buffers |
 | 0x00490304 | 252 | constructs a display/image rectangle object from x, y, w, h and a 0x48-byte description | sead object constructors and the display buffers |
 | 0x00491260 | 216 | default-fills a 0xC0-byte state object (vtable 0x006F5CAC) | sead object constructors and the display buffers |
+| 0x00496204 | 52 | a wrapper of three bookkeeping calls: makes a block id, makes it current, builds its buffer (0x00600148, 0x005FF418, 0x005FF850); its only caller is the manager start | GPU buffer ids, blocks and records (the command-list manager's bookkeeping) |
 | 0x004963EC | 232 | builds a two-buffer display struct and allocates both buffers (2, 3 or 4 bytes a pixel) through the allocator at 0x00714FC0 | sead object constructors and the display buffers |
 | 0x004966A4 | 48 | stores the allocator at 0x00714FC0 and starts the GPU manager with an allocate and a free callback | GPU buffer ids, blocks and records (the command-list manager's bookkeeping) |
 | 0x00499738 | 104 | a holder of four buffers: 0x20000 and 0x30000 bytes from two allocators (0x00600660, 0x0010BB14) | sead object constructors and the display buffers |
@@ -168,10 +215,11 @@ stands in); (c) is not clear yet. The last table is code reached but not graphic
 | 0x00601468 | 408 | appends a 28-byte record to the manager and three marker packets to the command cursor | GPU buffer ids, blocks and records (the command-list manager's bookkeeping) |
 | 0x00602214 | 88 | closes a record of the list being built | GPU buffer ids, blocks and records (the command-list manager's bookkeeping) |
 
-### (b) replaced by the renderer / platform layer: 42 functions, 13,972 bytes
+### (b) replaced by the renderer / platform layer: 55 functions, 15,628 bytes
 
 | Address | Size | What it does | Group |
 |---|---:|---|---|
+| 0x00106108 | 232 | frees a driver object through the free hook with the 0x10000/0x20000 flags; callers are the graphics teardown 0x001036F4 and the manager failure path only | not clear yet |
 | 0x003E31E4 | 4 | no-op | GSP request queue and system-call wrappers |
 | 0x003E32EC | 128 | builds a 0x24-byte request (type 0) and queues it | GSP request queue and system-call wrappers |
 | 0x003E336C | 4 | no-op | GSP request queue and system-call wrappers |
@@ -186,8 +234,11 @@ stands in); (c) is not clear yet. The last table is code reached but not graphic
 | 0x003E3C28 | 4 | no-op | GSP request queue and system-call wrappers |
 | 0x003E3C74 | 4 | no-op | GSP request queue and system-call wrappers |
 | 0x003E3C88 | 40 | first half of the register-read call (loads the GSP handle); the rest is the unlabelled 0x003E3CB0 | GSP request queue and system-call wrappers |
+| 0x003E3CB0 | 84 | body of the register-read call: builds the IPC buffer (header 0x00040080) and sends it with system call 0x32; 0x003E3C88 falls into it | GSP request queue and system-call wrappers |
 | 0x003E3D04 | 40 | first half of the register-write call (loads the GSP handle); the rest is the unlabelled 0x003E3D2C | GSP request queue and system-call wrappers |
+| 0x003E3D2C | 72 | body of the register-write call (header 0x00010082); 0x003E3D04 falls into it | GSP request queue and system-call wrappers |
 | 0x003E3D74 | 60 | sends the cache-flush message (system call 0x32) | GSP request queue and system-call wrappers |
+| 0x003E3DB0 | 40 | sends a one-word message (header 0x00190000) with system call 0x32 | GSP request queue and system-call wrappers |
 | 0x003E3DD8 | 40 | sends the queue-trigger message (system call 0x32) | GSP request queue and system-call wrappers |
 | 0x003E3F00 | 4 | no-op | GSP request queue and system-call wrappers |
 | 0x003E3F10 | 4 | no-op | GSP request queue and system-call wrappers |
@@ -197,13 +248,19 @@ stands in); (c) is not clear yet. The last table is code reached but not graphic
 | 0x00562060 | 544 | emits the depth range and offset as float24 | register-packet emitters and shadow state |
 | 0x00562280 | 432 | emits the end-of-state block (write masks, buffer flags) | register-packet emitters and shadow state |
 | 0x00562530 | 400 | emits a state block with a 24-bit scaled value and two float16 | register-packet emitters and shadow state |
+| 0x0057EAC0 | 60 | takes the cursor (query 0x208), has 0x00561C34 write the render-target block from the state object at +0x68, gives back the unused tail (0x00601378); returns nothing; 7 outside callers, all game draw setup | GPU buffer ids, blocks and records (the command-list manager's bookkeeping) |
 | 0x005902C4 | 200 | writes a block of register words with one value | register-packet emitters and shadow state |
 | 0x0059038C | 404 | writes a block of register words from memory | register-packet emitters and shadow state |
+| 0x00590564 | 12 | writes 1 in a sub-object of the object at 0x007157CC; no other function loads that object but the start and the teardown | not clear yet |
 | 0x00591B0C | 2120 | fills the 0x1774-byte shadow register state and three 192-bit masks from tables | register-packet emitters and shadow state |
 | 0x00592354 | 220 | sets the base values and runs the full emitter | register-packet emitters and shadow state |
 | 0x00592430 | 2268 | emits the whole register state: about 60 fixed writes, 7x256 and 48x8 zero blocks, two table copies, then every dirty register | register-packet emitters and shadow state |
 | 0x00592D0C | 1176 | initializes the 0x868-byte shader-constant object: sixteen vec4 packed to float24 and a 16-entry attribute table | register-packet emitters and shadow state |
+| 0x005FE8B4 | 436 | the driver object with six 0x44-byte entries and two default tables (0x00602598, 0x006024D0); only caller is 0x006006B0; read by the teardown 0x001036F4 and the driver own state functions | not clear yet |
 | 0x005FEA68 | 240 | writes 0x1C00 and sets bits in a word of the object at 0x007157A4; falls into 0x005FEA90 | register-packet emitters and shadow state |
+| 0x005FEB58 | 116 | the driver 0x854-byte object (a 0x200-bucket table and the default attribute table from 0x00602630 at +0x800); only caller is 0x006006B0; read by 0x00103A3C (teardown) and 0x005FEBD8 | not clear yet |
+| 0x005FEBCC | 12 | stores 0x42 in the third sub-object; read by nothing outside the start and 0x00103B70 (teardown) | not clear yet |
+| 0x005FEDF4 | 64 | sets up the three sub-objects of the object at 0x007157CC (0x005FEA68, 0x00590564, 0x005FEBCC, 0x00592354); only caller is 0x006006B0 | not clear yet |
 | 0x00600660 | 80 | returns the VRAM bank base for 0x20000 or 0x30000 | display and GPU start-up |
 | 0x006006B0 | 3236 | the start: manager globals, screen sizes 400x240 and 320x240, the 0x10000 block, about 80 display-controller register writes, the first record | display and GPU start-up |
 | 0x00601914 | 4 | forwards to the cache-flush wrapper | GSP request queue and system-call wrappers |
@@ -214,22 +271,14 @@ stands in); (c) is not clear yet. The last table is code reached but not graphic
 | 0x00601994 | 32 | forwards a request (0x003E36E0) | GSP request queue and system-call wrappers |
 | 0x006019B4 | 4 | forwards to the register-write wrapper | GSP request queue and system-call wrappers |
 | 0x0060226C | 612 | sends each finished record to the GSP request wrappers | GSP request queue and system-call wrappers |
+| 0x006024D0 | 200 | 0x1CC-byte default sampler-like table (0x2600, 0x2901, -1000), made once for 0x005FE8B4; the readers were not located | not clear yet |
+| 0x00602598 | 152 | 0x78-byte table like the one above, made once for 0x005FE8B4; the readers were not located | not clear yet |
+| 0x00602630 | 176 | the 16-entry default attribute table (count 4, type 0x1406, floats); the 0x006026E0 family reads the same record shape to size vertex data | not clear yet |
 
-### (c) not clear yet: 11 functions, 1,512 bytes
+### (c) not clear yet: 0 functions, 0 bytes
 
 | Address | Size | What it does | Group |
 |---|---:|---|---|
-| 0x00106108 | 232 | dispatches on a code and calls a hook at 0x00714824 | not clear yet |
-| 0x00496204 | 52 | gets a buffer id, selects it, and (re)builds its block (0x00600148, 0x005FF418, 0x005FF850) | GPU buffer ids, blocks and records (the command-list manager's bookkeeping) |
-| 0x0057EAC0 | 60 | takes 0x208 bytes, has 0x00561C34 write into them, trims the unused tail | GPU buffer ids, blocks and records (the command-list manager's bookkeeping) |
-| 0x00590564 | 12 | writes 1 to its argument | not clear yet |
-| 0x005FE8B4 | 436 | object with six 0x44-byte entries and sub-objects (0x00602598, 0x006024D0); sets 0x007157D4 | not clear yet |
-| 0x005FEB58 | 116 | 0x854-byte object with a 16-entry constants table (0x00602630) | not clear yet |
-| 0x005FEBCC | 12 | stores 0x42 | not clear yet |
-| 0x005FEDF4 | 64 | sets up three sub-objects (0x005FEA68, 0x00590564, 0x005FEBCC, 0x00592354) | not clear yet |
-| 0x006024D0 | 200 | 0x1CC-byte table of sampler-like defaults (0x2600, 0x2901, -1000) and three slots | not clear yet |
-| 0x00602598 | 152 | 0x78-byte table like the one above | not clear yet |
-| 0x00602630 | 176 | 0x348-byte table: 16 entries of 4, 0x1406, floats | not clear yet |
 
 ### Not graphics (C runtime, system wrappers): 10 functions, 1,312 bytes
 
