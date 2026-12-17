@@ -55,7 +55,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/main_singletons.cpp', 's
         'src/game/sead/list.cpp', 'src/game/sead/ptr_array.cpp', 'src/game/sead/random.cpp',
         'src/game/sead/resource_mgr.cpp', 'src/game/sead/safe_string.cpp', 'src/game/sead/thread.cpp']
 CLI_SOURCES = ['tests/objects/startup_cli.cpp'] + GAME
-SOURCES = CLI_SOURCES + ['tests/objects/startup_run.py', 'tests/objects/objects_run.py',
+SOURCES = CLI_SOURCES + ['tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
                          'src/game/app/app_framework.h', 'src/game/app/main_singletons.h',
                          'src/game/app/resource_root.h', 'src/game/common/not_ported.h',
                          'src/game/graphics/gx_allocator.h', 'src/game/sdk/ctr_host.h', 'src/game/sdk/gx.h',
@@ -65,6 +65,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/startup_run.py', 'tests/objects/objects_
                          'src/game/sead/random.h', 'src/game/sead/resource_mgr.h', 'src/game/sead/safe_string.h',
                          'src/game/sead/singleton.h', 'src/game/sead/thread.h']
 
+EXIT_ORIGINAL_FAULTS = 91   # albw::originalFaults' exit code (src/game/common/not_ported.h)
 MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not taken
 DEVICE, DEVICE_SIZE = 0x14000000, 0x3850000     # the device memory main sizes (os_memory.cpp's figures)
 ROOT_MEMORY, ROOT_MEMORY_SIZE = 0x08040000, 0x20000
@@ -697,7 +698,7 @@ def run(c, name, cases, waive=()):
         else:
             c.check(len(got) >= len(lines), '%s: ours answered %d of %d' % (what, len(got), len(lines)))
         if fault:
-            ok = r.returncode != 0 and fault.startswith('fault@') and \
+            ok = r.returncode == EXIT_ORIGINAL_FAULTS and fault.startswith('fault@') and \
                 ('the original faults at 0x%08X' % int(fault[6:], 16)) in r.stderr
             c.check(ok, '%s: the original stopped (%s); ours: exit %d, %s' % (what, fault, r.returncode,
                                                                               r.stderr.strip()[-300:]))

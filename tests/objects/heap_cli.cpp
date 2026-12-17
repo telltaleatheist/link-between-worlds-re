@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "../native/quiet_faults.h"
 #include "game/sdk/os_memory.h"
 #include "game/sead/exp_heap.h"
 
@@ -264,6 +265,7 @@ void cleanUp(Sequence& s) {
 }  // namespace
 
 int main() {
+    albw_test::installQuietFaults();
     sead::ThreadMgr threadMgr;
     sead::ThreadMgr::setInstance(&threadMgr);
     threadMgr.setCurrentThread(&gThread);

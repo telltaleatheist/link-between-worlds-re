@@ -32,12 +32,13 @@
 #include <vector>
 
 #include "../../src/crt/arm_float.h"
+#include "../native/quiet_faults.h"
 
 typedef uint64_t (*IntCall)(uint64_t, uint64_t, uint64_t, uint64_t, float, float, float, float, float, float, float, float);
 typedef float (*FloatCall)(uint64_t, uint64_t, uint64_t, uint64_t, float, float, float, float, float, float, float, float);
 
 #ifdef _WIN32
-// Windows has no sigsetjmp and no SIGBUS, and a handler runs once (the next fault needs signal() again).
+// Windows has no sigsetjmp and no SIGBUS, and a handler runs once (each call sets it again).
 typedef jmp_buf FaultJump;
 #define FAULT_SET(b) setjmp(b)
 #define FAULT_JUMP(b) longjmp(b, 1)
@@ -100,10 +101,7 @@ int main(int argc, char** argv) {
 #else
     setvbuf(stdout, nullptr, _IOLBF, 0);
 #endif
-    signal(SIGSEGV, fault);    // a call that faults answers `fault` and the next call runs (the runner reports it)
-#ifdef SIGBUS
-    signal(SIGBUS, fault);    // a call that crashes leaves the answers before it readable
-#endif
+    albw_test::installQuietFaults();   // a fault outside a call ends the program with its code
     static char line[1 << 20];
     while (fgets(line, sizeof line, stdin)) {
         std::vector<char*> tok;
@@ -147,12 +145,16 @@ int main(int argc, char** argv) {
         const uint64_t mode = albw_float_mode_set();
         if (FAULT_SET(on_fault)) {
             albw_float_mode_put(mode);
+            albw_test::installQuietFaults();
             printf("fault\n");
             fflush(stdout);
             continue;
         }
+        signal(SIGSEGV, fault);   // a call that faults on memory answers `fault` and the next call runs (the runner reports it)
+#ifdef SIGBUS
+        signal(SIGBUS, fault);
+#endif
 #ifdef _WIN32
-        signal(SIGSEGV, fault);
         uint64_t pos[8] = {0, 0, 0, 0, 0, 0, 0, 0};   // the arguments by position
         int mask = 0, ni = 0, nf = 0;
         const char* order = tok.size() > 20 && strcmp(tok[20], "-") ? tok[20] : "";
@@ -167,6 +169,7 @@ int main(int argc, char** argv) {
         else r = ((IntCall)fn)(a[0], a[1], a[2], a[3], f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
 #endif
         albw_float_mode_put(mode);
+        albw_test::installQuietFaults();
         uint32_t sb;
         memcpy(&sb, &s, 4);
         printf("%x %x %x", (uint32_t)r, (uint32_t)(r >> 32), sb);

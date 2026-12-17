@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "../native/quiet_faults.h"
 #include "../../src/platform/audio/seq_math.h"
 
 using namespace albw_audio;
@@ -19,6 +20,7 @@ static float F(uint32_t b) { float f; memcpy(&f, &b, 4); return f; }
 static uint32_t B(float f) { uint32_t b; memcpy(&b, &f, 4); return b; }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     if (argc < 2) return 2;
     const std::string cmd = argv[1];
     SoundTables tables;

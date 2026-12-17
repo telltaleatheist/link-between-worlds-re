@@ -27,7 +27,7 @@ FLAGS = ['src/game/common/bit_flags.h', 'src/game/common/bit_flags.cpp'] + ARITH
 GLOBAL_FLAGS = FLAGS + ['src/game/globals/globals.h', 'src/game/globals/globals.cpp']
 REPEAT = ['src/game/input/button_repeat.h', 'src/game/input/button_repeat.cpp'] + ARITH
 SLOTS = ['src/game/enemies/point_slots.h', 'src/game/enemies/point_slots.cpp'] + ARITH
-ME = ['tests/differential/test_hand_ports.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'src/crt/arm_float.h']
+ME = ['tests/differential/test_hand_ports.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'tests/native/quiet_faults.h', 'src/crt/arm_float.h']
 
 # shift amounts: every one up to 300, where the shift leaves the word (32) and where only the low byte counts (256), and words
 # whose low byte is small

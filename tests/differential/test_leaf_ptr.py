@@ -21,7 +21,7 @@ leaf_run = _load_leaf_run()
 from check import SPECIAL_F32, test
 
 ENG = ['src/game/engine/vec_math.h', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.h', 'src/game/engine/mtx_math.cpp']
-ME = ['tests/differential/test_leaf_ptr.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'src/crt/arm_float.h', 'src/crt/arm_arith.h']
+ME = ['tests/differential/test_leaf_ptr.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'tests/native/quiet_faults.h', 'src/crt/arm_float.h', 'src/crt/arm_arith.h']
 
 
 def fb(x):

@@ -7,9 +7,11 @@
 #include <string>
 #include <vector>
 
+#include "../native/quiet_faults.h"
 #include "../../src/game/engine/texcoord_math.h"
 
 int main() {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     char line[4096];
     while (fgets(line, sizeof line, stdin)) {
         unsigned dirty, mode;

@@ -20,7 +20,7 @@ leaf_run = _load_leaf_run()
 from check import test
 
 GLOBALS = ['src/game/globals/globals.h', 'src/game/globals/globals.cpp', 'src/crt/arm_float.h']
-ME = ['tests/differential/test_globals.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp']
+ME = ['tests/differential/test_globals.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'tests/native/quiet_faults.h']
 
 
 def region_test(c, addr, name, start, size, code_size, seed):

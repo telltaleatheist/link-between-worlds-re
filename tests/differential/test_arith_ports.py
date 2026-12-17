@@ -24,7 +24,7 @@ ARITH = ['src/crt/arm_arith.h']
 BITS = ['src/game/common/bit_count.h', 'src/game/common/bit_count.cpp'] + ARITH
 MOTION = ['src/game/engine/step_motion.h', 'src/game/engine/step_motion.cpp']
 TIMES = ['src/game/player/frame_times.h', 'src/game/player/frame_times.cpp'] + ARITH
-ME = ['tests/differential/test_arith_ports.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'src/crt/arm_float.h']
+ME = ['tests/differential/test_arith_ports.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'tests/native/quiet_faults.h', 'src/crt/arm_float.h']
 
 INT_EDGES = [0, 1, 2, 3, 0x1F, 0x20, 0x21, 0x3F, 0x7F, 0x80, 0xFF, 0x100, 0x101, 0x120, 0xFFFF, 0x7FFFFFFF, 0x80000000,
              0xFFFFFFFF, 0xFFFFFFE0, 0x55555555, 0xAAAAAAAA]

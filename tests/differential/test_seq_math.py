@@ -14,7 +14,7 @@ import native
 from check import test
 
 ROOT = native.ROOT
-SRC = ['src/platform/audio/seq_math.h', 'src/platform/audio/seq_math.cpp', 'tests/assets/seq_math_cli.cpp', 'src/crt/game_sine.h',
+SRC = ['src/platform/audio/seq_math.h', 'src/platform/audio/seq_math.cpp', 'tests/assets/seq_math_cli.cpp', 'tests/native/quiet_faults.h', 'src/crt/game_sine.h',
        'src/crt/arm_float.h', 'src/crt/arm_arith.h']
 ME = ['tests/differential/test_seq_math.py']
 _exe = []

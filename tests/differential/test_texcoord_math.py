@@ -12,7 +12,7 @@ import arm_original
 import native
 from check import test
 
-SRC = ['tests/differential/test_texcoord_math.py', 'tests/differential/arm_original.py', 'tests/assets/texcoord_cli.cpp', 'src/crt/arm_float.h', 'src/crt/game_sine.h',
+SRC = ['tests/differential/test_texcoord_math.py', 'tests/differential/arm_original.py', 'tests/assets/texcoord_cli.cpp', 'tests/native/quiet_faults.h', 'src/crt/arm_float.h', 'src/crt/game_sine.h',
        'src/game/engine/texcoord_math.h', 'src/game/engine/texcoord_math.cpp']
 _exe = []
 

@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "../native/quiet_faults.h"
 #include "game/app/app_framework.h"
 #include "game/app/main_singletons.h"
 #include "game/app/resource_root.h"
@@ -370,6 +371,7 @@ Heap* root() { return HeapMgr::sRootHeaps.count > 0 ? HeapMgr::sRootHeaps.items[
 }  // namespace
 
 int main() {
+    albw_test::installQuietFaults();
     std::string text;
     std::getline(std::cin, text);
     {

@@ -22,7 +22,7 @@ from check import float_inputs, test
 ARITH = ['src/crt/arm_arith.h']
 GLOBALS = ['src/game/globals/globals.h', 'src/game/globals/globals.cpp']
 WAVE = ['src/game/engine/fading_wave.h', 'src/game/engine/fading_wave.cpp', 'src/game/engine/mtx_math.h'] + GLOBALS + ARITH
-ME = ['tests/differential/test_fading_wave.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'src/crt/arm_float.h']
+ME = ['tests/differential/test_fading_wave.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'tests/native/quiet_faults.h', 'src/crt/arm_float.h']
 
 G38 = 0x709A38
 INITIALIZED = 0x27100000          # what 0x005F3414 leaves in 0x00709A38

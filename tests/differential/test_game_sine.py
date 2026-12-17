@@ -15,7 +15,7 @@ from check import test
 ROOT = native.ROOT
 ADDR = 0x003E1F40
 TABLE = 0x006A6D54
-SRC = ['src/crt/game_sine.h', 'tests/assets/game_sine_cli.cpp']
+SRC = ['src/crt/game_sine.h', 'tests/assets/game_sine_cli.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 

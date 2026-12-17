@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <vector>
 #include <vector>
+#include "../native/quiet_faults.h"
 #include "../../src/crt/game_sine.h"
 
 // SHA-256 of a byte string (for the table's hash, so a machine without a hashing tool can print it).
@@ -42,6 +43,7 @@ static void sha256(const uint8_t* d, size_t n, uint8_t out[32]) {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     if (argc > 1 && !strcmp(argv[1], "hash")) {
         // the generated table as 4,096 little-endian bytes: its SHA-256
         const albw_crt::GameSineRow* t = albw_crt::game_sine_rows();

@@ -16,6 +16,7 @@
 #include <sstream>
 #include <string>
 
+#include "../native/quiet_faults.h"
 #include "convert_demo.h"
 
 using namespace objtest;
@@ -137,6 +138,7 @@ static void run_case(const std::string& line) {
 }
 
 int main() {
+    albw_test::installQuietFaults();
     std::string line;
     while (std::getline(std::cin, line))
         if (!line.empty())

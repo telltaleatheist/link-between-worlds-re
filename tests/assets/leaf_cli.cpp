@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "../native/quiet_faults.h"
 #include "../../src/crt/arm_float.h"
 #include "../../src/crt/game_sine.h"
 #include "../../src/platform/audio/seq_math.h"
@@ -231,6 +232,7 @@ static std::vector<uint8_t> unhex(const std::string& s) {
 }
 
 int main(int argc, char** argv) {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     if (argc > 1) {   // the player's code.bin: the tables some functions read
         FILE* f = fopen(argv[1], "rb");
         if (f) {

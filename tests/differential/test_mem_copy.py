@@ -17,7 +17,7 @@ def _load_leaf_run():   # the helper lives in tests/leaf (not a harness folder):
 leaf_run = _load_leaf_run()
 from check import test
 
-SRC = ['tests/differential/test_mem_copy.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'src/crt/arm_float.h', 'src/crt/arm_arith.h',
+SRC = ['tests/differential/test_mem_copy.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'tests/native/quiet_faults.h', 'src/crt/arm_float.h', 'src/crt/arm_arith.h',
        'src/game/common/mem_copy.h', 'src/game/common/mem_copy.cpp']
 
 

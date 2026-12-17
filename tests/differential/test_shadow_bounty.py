@@ -20,7 +20,7 @@ leaf_run = _load_leaf_run()
 import native
 from check import test
 
-SRC = ['tests/differential/test_shadow_bounty.py', 'tests/leaf/leaf_run.py', 'tests/assets/bounty_cli.cpp', 'src/crt/arm_float.h', 'src/game/streetpass/bounty_rule.h',
+SRC = ['tests/differential/test_shadow_bounty.py', 'tests/leaf/leaf_run.py', 'tests/assets/bounty_cli.cpp', 'tests/native/quiet_faults.h', 'src/crt/arm_float.h', 'src/game/streetpass/bounty_rule.h',
        'src/game/streetpass/bounty_rule.cpp']
 _exe = []
 

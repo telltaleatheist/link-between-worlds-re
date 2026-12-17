@@ -467,6 +467,41 @@ The branches no case reaches are listed in the test with their reasons.
 Also: the managers' teardown (the destructors listed above, 0x00102130 unmounting "rom", operator delete 0x0058FA08); the
 RomFS work size worked out from the RomFS (0x0010DC6C); the threads' blocking queue and the 3DS thread services.
 
+### Stops and their exit codes
+
+A deliberate stop prints one line to stderr, flushes stdout and stderr, and ends the program with `std::_Exit` and a
+fixed code (`src/game/common/not_ported.h`). It never calls `abort()` or raises a signal. A program that dies by a
+signal on macOS leaves a crash report in `~/Library/Logs/DiagnosticReports` and can show a crash dialog; one that
+exits with a code leaves neither.
+
+| Code | Stop | Line on stderr |
+|---|---|---|
+| 90 | `albw::notPorted`: the original's function is not ported yet | `the original's function at 0x… is not ported yet` |
+| 91 | `albw::originalFaults`: the original faults here (FIX (A)) | `the original faults at 0x… here: <what>` |
+| 92 | `albw::sdk::panic`: the game's own fatal stop (nn::dbg's panic, 0x0010A98C) | `the game stopped: <what> (result 0x…)` |
+| 93 | a test program faulted (`tests/native/quiet_faults.h`) | `the test program faulted: <signal> [at 0x…]` |
+
+The tests that expect a stop check the code and the line:
+- `startup_chain` wants 91 and the faulting address for each case where the original faults.
+- `quiet_faults` builds a small program and ends it each way: the three stops, a write through null, and a raised SIGBUS,
+  SIGFPE, SIGILL and SIGABRT. On macOS it also checks that no crash report appears for that program.
+
+Code 93 is for the test programs that the differential tests start as child processes to run game code or the
+original's code, which can really fault. These are the eleven `*_cli` programs:
+- `startup_cli`, `objects_cli` and `heap_cli` (tests/objects);
+- `upstream_cli` (tests/upstream);
+- `leaf_cli`, `bounty_cli`, `game_sine_cli`, `projection_cli`, `seq_math_cli`, `texcoord_cli` and `viewport_cli`
+  (tests/assets).
+
+They catch SIGSEGV, SIGBUS, SIGFPE, SIGILL and SIGABRT (a failed assert, an uncaught exception).
+The handler names the signal and, for a fault, the address, then exits with 93, which the runner reports as a failure.
+It does not flush stdout, because stdio is not safe to call in a signal handler. Only answers the program flushed
+before the fault are kept.
+`upstream_cli` keeps its own handler around each call, so a call that faults on memory answers `fault`, and the next
+call runs. Outside a call, it falls back to the code-93 handler.
+
+The game program itself installs no handler: a real bug in it still crashes, as it should.
+
 ## Read-only data
 
 The read-only and data segments hold code addresses (41,227 and 419 words equal a function's start), data addresses (1,002

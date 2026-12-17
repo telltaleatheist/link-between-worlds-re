@@ -43,7 +43,7 @@ UP = native.UP                    # upstream's tree, relative to the repository 
 UPD = ROOT / UP
 TSV = 'shared/upstream_linked.tsv'
 CLI = 'tests/upstream/upstream_cli.cpp'
-ME = ['tests/upstream/upstream_run.py', 'tests/upstream/coff_rename.py', CLI, TSV, 'src/crt/arm_float.h', 'src/crt/armcc_compat.h', 'tools/native_cc.py',
+ME = ['tests/upstream/upstream_run.py', 'tests/upstream/coff_rename.py', CLI, 'tests/native/quiet_faults.h', TSV, 'src/crt/arm_float.h', 'src/crt/armcc_compat.h', 'tools/native_cc.py',
       'shared/native_includes.tsv', 'shared/game_flags.txt']
 def game_flags():
     """shared/game_flags.txt: the flags albw_game is built with (CMakeLists.txt reads the same file)."""

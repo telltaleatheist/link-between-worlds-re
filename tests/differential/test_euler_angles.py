@@ -18,7 +18,7 @@ def _load_leaf_run():   # the helper lives in tests/leaf (not a harness folder):
 leaf_run = _load_leaf_run()
 from check import test
 
-SRC = ['tests/differential/test_euler_angles.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'src/crt/arm_float.h', 'src/crt/arm_arith.h',
+SRC = ['tests/differential/test_euler_angles.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'tests/native/quiet_faults.h', 'src/crt/arm_float.h', 'src/crt/arm_arith.h',
        'src/game/engine/euler_angles.h', 'src/game/engine/euler_angles.cpp', 'src/game/engine/mtx_math.h', 'src/game/engine/mtx_math.cpp']
 
 EDGES = [0, 1, 0x00FFFFFF, 0x01000000, 0x40000000, 0x7FFFFFFF, 0x80000000, 0xC0000000, 0xFF000000, 0xFFFFFFFF, 0x20000000, 0x60000000]

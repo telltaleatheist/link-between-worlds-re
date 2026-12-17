@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "../native/quiet_faults.h"
 #include "../../src/crt/arm_float.h"
 #include "../../src/game/streetpass/bounty_rule.h"
 
@@ -40,6 +41,7 @@ static std::map<std::string, std::function<void(Call&)>> table() {
 }
 
 int main() {
+    albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     const auto fns = table();
     char line[1 << 16];
     while (fgets(line, sizeof line, stdin)) {

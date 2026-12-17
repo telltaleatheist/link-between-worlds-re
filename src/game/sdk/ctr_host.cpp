@@ -2,7 +2,8 @@
 #include "game/sdk/ctr_host.h"
 
 #include <cstdio>
-#include <cstdlib>
+
+#include "game/common/not_ported.h"
 
 namespace albw {
 namespace sdk {
@@ -33,8 +34,10 @@ void installHost(const Host& host_) { sHost = host_; }
 void resetStandIns() { sStandInTick = 0; }
 
 void panic(const char* what, uint32_t result) {
-    std::fprintf(stderr, "the game stopped: %s (result 0x%08X)\n", what, static_cast<unsigned>(result));
-    std::abort();
+    std::fprintf(stderr, "the game stopped: %s ", what);
+    char line[32];
+    std::snprintf(line, sizeof line, "(result 0x%08X)", static_cast<unsigned>(result));
+    stopProgram(kExitGameStopped, line);
 }
 
 }  // namespace sdk
