@@ -46,16 +46,19 @@ sys.path.insert(0, os.path.join(HERE, '..', 'differential'))
 import arm_original  # noqa: E402
 import native  # noqa: E402
 import objects_run  # noqa: E402
+import block_compare  # noqa: E402
 
 ROOT = native.ROOT
 GAME = ['src/game/app/app_framework.cpp', 'src/game/app/main_singletons.cpp', 'src/game/app/resource_root.cpp',
         'src/game/common/not_ported.cpp', 'src/game/graphics/gx_allocator.cpp', 'src/game/sdk/ctr_host.cpp',
         'src/game/sdk/gx.cpp', 'src/game/sdk/os_memory.cpp', 'src/game/sead/disposer.cpp', 'src/game/sead/exp_heap.cpp',
         'src/game/sead/file_device.cpp', 'src/game/sead/framework.cpp', 'src/game/sead/heap.cpp',
-        'src/game/sead/list.cpp', 'src/game/sead/ptr_array.cpp', 'src/game/sead/random.cpp',
-        'src/game/sead/resource_mgr.cpp', 'src/game/sead/safe_string.cpp', 'src/game/sead/thread.cpp']
-CLI_SOURCES = ['tests/objects/startup_cli.cpp'] + GAME
-SOURCES = CLI_SOURCES + ['tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
+        'src/game/sead/list.cpp', 'src/game/sead/method_tree.cpp', 'src/game/sead/ptr_array.cpp',
+        'src/game/sead/random.cpp', 'src/game/sead/resource_mgr.cpp', 'src/game/sead/safe_string.cpp',
+        'src/game/sead/task.cpp', 'src/game/sead/task_mgr.cpp', 'src/game/sead/thread.cpp']
+CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp'] + GAME
+SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h',
+                         'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
                          'src/game/app/app_framework.h', 'src/game/app/main_singletons.h',
                          'src/game/app/resource_root.h', 'src/game/common/not_ported.h',
                          'src/game/graphics/gx_allocator.h', 'src/game/sdk/ctr_host.h', 'src/game/sdk/gx.h',
@@ -63,7 +66,8 @@ SOURCES = CLI_SOURCES + ['tests/objects/startup_run.py', 'tests/native/quiet_fau
                          'src/game/sead/exp_heap.h', 'src/game/sead/file_device.h', 'src/game/sead/framework.h',
                          'src/game/sead/heap.h', 'src/game/sead/list.h', 'src/game/sead/ptr_array.h',
                          'src/game/sead/random.h', 'src/game/sead/resource_mgr.h', 'src/game/sead/safe_string.h',
-                         'src/game/sead/singleton.h', 'src/game/sead/thread.h']
+                         'src/game/sead/method_tree.h', 'src/game/sead/singleton.h', 'src/game/sead/task.h',
+                         'src/game/sead/task_mgr.h', 'src/game/sead/thread.h']
 
 EXIT_ORIGINAL_FAULTS = 91   # albw::originalFaults' exit code (src/game/common/not_ported.h)
 MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not taken
@@ -88,6 +92,20 @@ SINGLETON_WORD = 0x00712468 + 8                   # main's copy of the second si
 GX_STATE, DISPLAY = 0x00715918, 0x0079CAB8        # the SDK's graphics state (+1 the VRAM flag) and display state
 GFX_MEMORY, SOUND = 0x00322CF4, 0x00103230         # the framework's slot +0x98 and the sound system's start: skipped
 TASK_ROOT = 0x00103C10
+RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
+THREAD_CREATE, TASK_FIRST = 0x00104248, 0x0049E064   # nn::os's thread start; the part that makes the first task
+THREAD_HANDLE_BASE, THREAD_ID_BASE = 0xD000, 0x20    # ctr_host.h's kStandInThreadHandleBase and kStandInThreadId
+EMPTY_TEXT = 0x0049E724                              # the empty text of the task manager's node (+0x130)
+# What the run's objects point at in the code (by their characters), for tasks_image.cpp.
+LITERALS = ['sead::RootCalc', 'sead::SysCalc', 'sead::AppCalc', 'sead::TopRootDraw', 'sead::TopSysDraw',
+            'sead::TopAppDraw', 'sead::TopAppDrawFinal', 'sead::BtmRootDraw', 'sead::BtmSysDraw', 'sead::BtmAppDraw',
+            'sead::BtmAppDrawFinal', 'sead::RightRootDraw', 'sead::RightSysDraw', 'sead::RightAppDraw',
+            'sead::RightAppDrawFinal', 'Prepare Thread', 'NullFader', 'NullFaderTask', 'calcCore_']
+# Texts that follow code without a zero byte before them.
+TEXT_AT_CODE = {'NullFaderTask': 0x0048E904, 'calcCore_': 0x0048E38C}
+# A 0x80-byte create argument copied from main's stack keeps what the stack held in its padding (the bytes after the
+# first, those after each entry's three, the three after +0x78): the test leaves them out.
+ARG_RESIDUE = [1, 2, 3] + [8 + 0x14 * e + 0x13 for e in range(4)] + [0x79, 0x7A, 0x7B]
 TICK_STEP = 0x10000
 USING_BEFORE_DEVICE = 0x6B0000 + 0x40000 + 0x60000   # os_memory.cpp: the code's pages, the main stack, the heap
 
@@ -106,7 +124,15 @@ FUNCTIONS = [(0x00100F68, STOP - 0x00100F68),
              (0x0010FD28, 116), (0x0048BFF4, 52), (0x0010C894, 100), (0x0010D3F0, 0x1B8), (0x0010C930, 284),
              (0x0010D78C, 0x148), (0x0010CAE0, 264), (0x0010D638, 340), (0x0010CEE0, 72), (0x0010CF28, 72),
              (0x00105C5C, 4), (0x00105C60, 4), (0x0010B47C, 4), (0x00103210, 16)]
+# The functions the run ported (address, size without the texts after the code): its coverage is checked by the
+# startup_tasks test.
+TASK_FUNCTIONS = [(0x004A12E0, 0x004A13A8 - 0x004A12E0), (0x0049CE98, 0x30), (0x0049E510, 0x210), (0x0049FA78, 0x5C),
+                  (0x0049DC40, 0x0049DE2C - 0x0049DC40), (0x0049E064, 0x1C8), (0x0048FAB0, 0x40), (0x0049BEAC, 0x14C),
+                  (0x0049BD4C, 0xF4), (0x00109868, 0x90), (0x0048E140, 0x224), (0x0048E8DC, 0x28),
+                  (0x0049A188, 0x404), (0x0049546C, 0x1B0), (0x0049AE90, 0x24), (0x0048E8AC, 0x1C),
+                  (0x001096AC, 0x70), (0x00490A18, 0xA0), (0x0049FB60, 0x64), (0x0049FBC4, 0x60)]
 _exe = []
+LITS = ['']   # the literals line, set by run()
 
 
 def build_cli():
@@ -115,7 +141,7 @@ def build_cli():
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('startup_cli.exe' if sys.platform == 'win32' else 'startup_cli')
         cmd = [native.compiler(), '-std=c++14', '-O2', '-Wall', '-Wextra', '-Wno-unused-parameter', '-fno-fast-math',
-               '-ffp-model=strict', '-I' + str(ROOT / 'src')] + [str(ROOT / s) for s in CLI_SOURCES] + ['-o', str(path)]
+               '-ffp-model=strict', '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'tests' / 'objects')] + [str(ROOT / s) for s in CLI_SOURCES] + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError('startup_cli did not build:\n' + r.stderr[-2000:])
@@ -140,12 +166,14 @@ class _Original:
         handlers = {0x0010DA24: self.on_tick, 0x0010EAE8: self.on_thread_id, 0x0010F228: self.on_priority,
                     0x001103B0: self.on_queue, 0x00108010: self.on_fs_init, 0x0010D0F4: self.on_rom_size,
                     0x0010D150: self.on_mount, GFX_MEMORY: self.on_gfx_memory, SOUND: self.on_sound, 0x001022A0: self.on_using,
-                    0x00101DC4: self.on_control_memory, 0x0010A98C: self.on_panic, LOCK: None, UNLOCK: None}
+                    0x00101DC4: self.on_control_memory, 0x0010A98C: self.on_panic, THREAD_CREATE: self.on_thread_create, LOCK: None, UNLOCK: None}
         self.patched = {a: o.read(a, 4) for a in handlers}
         for a in handlers:
             o.write(a, struct.pack('<I', BX_LR))
         self.hooks = [self.uc.hook_add(UC_HOOK_CODE, self._wrap(h), None, a, a) for a, h in handlers.items() if h]
         self.hooks.append(self.uc.hook_add(UC_HOOK_INTR, self.on_interrupt))
+        self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._wrap(self.on_task_first), None, TASK_FIRST, TASK_FIRST))
+        self.fw3ds, self.bl, self.created = 0, '', 0
         self.mapped = []
         for at, size in ((DEVICE, DEVICE_SIZE), (ROOT_MEMORY, ROOT_MEMORY_SIZE), (SHARED_PAGE, 0x1000)):
             self.map(at, size)
@@ -198,9 +226,27 @@ class _Original:
         self.o.write(self.reg(0), struct.pack('<Q', self.tick))
 
     def on_thread_id(self):
-        self.calls.append('id' if self.reg(1) == 0xFFFF8000 else 'id?%x' % self.reg(1))
-        self.put(self.reg(0), self.answers['id'])
+        handle = self.reg(1)
+        if handle == 0xFFFF8000:
+            self.calls.append('id')
+            self.put(self.reg(0), self.answers['id'])
+        else:   # a thread the game made: ctr_host.h's stand-in numbers them
+            tid = THREAD_ID_BASE + handle - THREAD_HANDLE_BASE
+            self.calls.append('tid%x' % tid)
+            self.put(self.reg(0), tid)
         self.ret(0)
+
+    def on_thread_create(self):   # (the object for the handle, params, entry, argument, [stack top, priority, processor])
+        self.created += 1
+        sp = self.uc.reg_read(self.A.UC_ARM_REG_SP)
+        self.calls.append('thr%x,%x,%x,%x,%x' % (self.reg(2), self.u32(self.reg(3)), self.stack(0), self.stack(1),
+                                                 self.stack(2)))
+        self.put(self.reg(0), THREAD_HANDLE_BASE + self.created)
+        self.ret(0)
+
+    def on_task_first(self):   # the frame below the stack pointer is what the first task copies three words of
+        sp = self.uc.reg_read(self.A.UC_ARM_REG_SP)
+        self.o.write(sp - 0x100, bytes(0x100))
 
     def on_priority(self):
         self.calls.append('prio')
@@ -288,6 +334,7 @@ class _Original:
         o.write(0x00725974, struct.pack('<4I', 0x006F5988, 0x005CB814, 0x006F599C, 0x006A8B52))
         self.answers = answers
         self.calls, self.queues, self.skipped, self.tick = [], {}, [], 0
+        self.created, self.bl = 0, ''
 
     # --- running ---
     def run_main(self):
@@ -328,6 +375,58 @@ class _Original:
                   '%x' % u(arg2 + 4)]
         return out + ':' + ','.join(words)
 
+    def roots(self):
+        return [self.u32(self.u32(ROOTS + 8) + 4 * i) for i in range(min(self.u32(ROOTS), 4))]
+
+    def heap_list(self, h, out):
+        out.append(h)
+        head, node = h + 0x28, self.u32(h + 0x2C)
+        while node != head and len(out) < 100:
+            self.heap_list(node - 0x38, out)
+            node = self.u32(node + 4)
+        return out
+
+    def used(self):
+        out = {}
+        for r in self.roots():
+            for h in self.heap_list(r, []):
+                out[h] = set(block_compare.used_blocks(self.u32, h))
+        return out
+
+    def do_run(self):
+        """The framework's run, from its call at main's end to the call of its slot +0x2C: the original's blocks it
+        allocated and the bytes it wrote there are what tasks_image.cpp's writers are compared with."""
+        fw = self.u32(FRAMEWORK)
+        before = self.used()
+        watch = block_compare.BlockWatch(self.uc, [(DEVICE, DEVICE_SIZE), (ROOT_MEMORY, ROOT_MEMORY_SIZE)])
+        watch.start()
+        try:
+            self.uc.emu_start(STOP, RUN_END, count=20_000_000)
+        except Exception as e:   # noqa: BLE001
+            watch.stop()
+            raise Fault('fault@%x' % self.uc.reg_read(self.A.UC_ARM_REG_PC)) from e
+        watch.stop()
+        pc = self.uc.reg_read(self.A.UC_ARM_REG_PC)
+        if pc != RUN_END:
+            raise Fault('stopped@%x' % pc)
+        after = self.used()
+        new = set()
+        for h, blocks in after.items():
+            new |= blocks - before.get(h, set())
+        for h in after:
+            if h not in before:   # a heap the run made: its object is in the block of its parent holding it
+                new = {b for b in new if not b[0] <= h < b[0] + b[1]}
+        tm = self.u32(fw + 0x1C)
+        pool = self.u32(tm + 0x8C)
+        buffer = self.u32(pool + 0x10)
+        for base, off in ((tm, 0x98), (buffer, 4)):   # the copies of main's stack
+            for r in ARG_RESIDUE:
+                watch.written.discard(base + off + r)
+        watch.written.difference_update(range(tm + 0x124, tm + 0x128))
+        pieces = sorted(new) + [(fw + 0x1C, 12), (self.u32(THREAD_MGR) + 0x14, 12)]
+        self.bl = block_compare.blocks_line(self.o, watch, pieces)
+        return '-', self.roots(), True
+
     def root(self):
         return self.u32(self.u32(ROOTS + 8)) if self.u32(ROOTS) else 0
 
@@ -340,6 +439,14 @@ class _Original:
             fw = self.u32(FRAMEWORK)
             heaps = [self.u32(self.u32(ROOTS + 8) + 4 * i) for i in range(min(self.u32(ROOTS), 4))]
             return self.run_call(fw), heaps, True
+        if kind == 'a2':   # the run's second argument, on main's stack: the Prepare Thread's stack size and priority
+            sp = self.uc.reg_read(self.A.UC_ARM_REG_SP)
+            a, _, b = rest.partition(' ')
+            self.put(sp + 0x10, int(a, 16))
+            self.put(sp + 0x14, int(b, 16))
+            return '-', [], False
+        if kind == 'run':
+            return self.do_run()
         if kind == 'd':
             self.call(0x001060C0, [n])
             return '-', [], False
@@ -626,18 +733,29 @@ class _Original:
         g = 'G%d,%s,%d,%s,%s,%x,%x' % (1 if u(HEAP_MGR_PTR) else 0,
                                        '%x,%x' % (u(arena), u(arena + 4)) if arena else '-', self.u8(ARENA_FLAG),
                                        self.array(ROOTS), self.array(INDEPENDENT), u(DEVICE_PTR), u(DEVICE_PTR + 4))
+        extra = [' BL ' + self.bl] if self.bl else []
+        self.bl = ''
         parts = lines + [g, self.threads(), self.random(), self.resources(), self.devices(),
                          self.framework(u(FRAMEWORK) if with_framework else 0), self.allocator(),
                          self.resource_root(), self.singletons(), self.display(), 'C' + ';'.join(self.calls)]
         self.calls = []
-        return ' | '.join(parts)
+        return ' | '.join(parts) + (' |' + extra[0] if extra else '')
+
+
+def literals_line(code):
+    """The 3DS address of each text the run's objects point at, for tasks_image.cpp: found in the original's code."""
+    items = ['%x:' % EMPTY_TEXT]
+    for text in LITERALS:
+        at = TEXT_AT_CODE[text] if text in TEXT_AT_CODE else 0x100000 + 1 + code.find(b'\0' + text.encode() + b'\0')
+        items.append('%x:%s' % (at, text.encode().hex()))
+    return 'lits ' + ' '.join(items) + '\n'
 
 
 def header(answers):
-    return 'prio %x id %x rom %x\n' % (answers['prio'], answers['id'], answers['rom'])
+    return 'prio %x id %x rom %x\n' % (answers['prio'], answers['id'], answers['rom']) + LITS[0]
 
 
-def run(c, name, cases, waive=()):
+def run(c, name, cases, waive=(), functions=None):
     """cases: [(answers, ops)]. Ops after a fault are dropped. Coverage of FUNCTIONS is checked over all of them."""
     from unicorn import UC_HOOK_CODE
     from unicorn import arm_const as A
@@ -658,8 +776,10 @@ def run(c, name, cases, waive=()):
             else:
                 e[2] += 1
 
+    LITS[0] = literals_line(code)
     orig = _Original(o, code)
-    cover = [o.uc.hook_add(UC_HOOK_CODE, on_code, None, a, a + n - 1) for a, n in FUNCTIONS]
+    functions = FUNCTIONS if functions is None else functions
+    cover = [o.uc.hook_add(UC_HOOK_CODE, on_code, None, a, a + n - 1) for a, n in functions]
     o.uc.ctl_flush_tb()
     want = []
     try:
@@ -688,8 +808,12 @@ def run(c, name, cases, waive=()):
         r = subprocess.run([exe], input=header(answers) + ''.join(op + '\n' for op in done), capture_output=True,
                            text=True, timeout=600)
         got = r.stdout.splitlines()
-        what = '%s case %d (%s; %s)' % (name, i, header(answers).strip(), ' '.join(done[-3:]))
+        what = '%s case %d (%s; %s)' % (name, i, header(answers).splitlines()[0], ' '.join(done[-3:]))
         for j, (w, g) in enumerate(zip(lines, got)):
+            w, _, w_blocks = w.partition(' | BL ')   # the blocks: values and marks compared (block_compare.py)
+            g, _, g_blocks = g.partition(' | BL ')
+            if w_blocks or g_blocks:
+                block_compare.compare(c, '%s: op %d %r: the blocks' % (what, j, done[j]), w_blocks, g_blocks)
             if w != g:
                 at = next((k for k in range(min(len(w), len(g))) if w[k] != g[k]), min(len(w), len(g)))
                 c.check(False, '%s: op %d %r, from character %d: original ...%s; ours ...%s'
@@ -708,7 +832,7 @@ def run(c, name, cases, waive=()):
                                                                r.stderr.strip()[-300:]))
     waived = set(waive)
     missing = []
-    for a, n in FUNCTIONS:
+    for a, n in functions:
         lits = objects_run._literal_words(code, a, a + n)
         for pc in range(a, a + n, 4):
             if pc in lits:

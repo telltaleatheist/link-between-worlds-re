@@ -71,6 +71,9 @@ void* createTaskRoot(void*) {
 }
 
 // 0x001031B4
-RunArg::RunArg(uint8_t kind, void* (*factory_)(void*)) : m00(kind), factory(factory_) {}
+RunArg::RunArg(uint8_t kind, void* (*factory_)(void*)) {
+    m00 = kind;
+    factory = factory_;
+}
 
 }  // namespace albw

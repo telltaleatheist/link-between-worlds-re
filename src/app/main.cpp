@@ -36,8 +36,9 @@ int main() {
     }
     albw_clock::GameClock clock(albw_clock::ClockConfig(), albw_ctr::startUpTickOrigin(SDL_GetTicksNS()));
     albw_ctr::installHost(&clock);
-    const albw::StartUp made = albw::runStartUp();
-    std::printf("start-up ran to the framework's run (0x00101288); the framework was %s\n",
+    albw::StartUp made = albw::runStartUp();
+    albw::runFramework(made);
+    std::printf("start-up ran through the framework's run to its slot +0x2C (0x00496678, not ported); the framework was %s\n",
                 made.framework ? "made" : "not made");
     for (int32_t i = 0; i < sead::HeapMgr::sRootHeaps.count; ++i)
         printHeap(sead::HeapMgr::sRootHeaps.items[i], 1);

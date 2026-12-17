@@ -26,33 +26,77 @@ public:
     int32_t capacity;   // the size given to the blocking queue (nn::os's, +0x04 on)
 };
 
+// The 8 bytes a thread made by sead keeps its nn::os thread in (a block of the thread's heap, at +0x7C of the thread):
+// the OS handle, 0 until the thread starts, and a flag set when made.
+struct OsThreadObject {
+    static constexpr uint32_t k3dsSize = 8;
+    uint32_t handle = 0;   // +0x00
+    uint8_t made = 1;      // +0x04
+};
+
 // sead::Thread (vtable 0x006F751C, a second vtable at +0x18). Only what the start-up writes is here.
 class Thread : public IDisposer {
 public:
+    // What sead::Thread's constructor 0x0049BEAC is given besides the name and the heap.
+    struct Params {
+        int32_t priority = 0;       // +0x84: sead's priority (0x0010F88C counts from the 3DS's)
+        uint8_t flag6C = 0;         // +0x6C
+        int32_t value70 = 0x7FFFFFFF;   // +0x70: a float's slot in the original (vstr s16), here its bits
+        uint32_t stackSize = 0;     // +0x54
+        int32_t queueSize = 0;      // messages in the queue (+0x1C)
+    };
+
     // A thread with no queue and no OS thread behind it, for code that needs only a current heap (the tests).
     Thread();
     // 0x0010EFDC: the main thread's form, over the running OS thread `osThread` (0x00716124 for the main thread).
     Thread(Heap* heap, uint32_t osThread, uint32_t threadId, uint32_t address3ds);
+    // 0x0049BEAC: a thread of its own: queue, stack and OS thread object from `heap`, then in the thread manager's
+    // list (when there is a manager).
+    Thread(const char* name, Heap* heap, const Params& params, uint32_t address3ds);
+    // Slot +0x14 (0x0049BD4C): the OS thread started, once. FIX (A): through the host table, which records the start
+    // and runs nothing (#861).
+    virtual bool start();
 
     // 0x0010F88C: the 3DS's priority (0x18 to 0x3F) as sead counts it.
     static int32_t calcPriority(int32_t ctrPriority);
 
     SafeString name;           // +0x10: "sead::MainThread" (0x006B2DB0)
     MessageQueue messageQueue; // +0x1C
-    uint32_t m54 = 0;          // +0x54
-    uint32_t m58 = 0;          // +0x58
-    uint32_t m5C = 0;          // +0x5C
-    Thread* m60 = nullptr;     // +0x60: the thread itself
-    uint32_t m64 = 0;          // +0x64
-    Heap* currentHeap = nullptr;   // +0x68
+    uint32_t stackSize = 0;    // +0x54
+    TListMember<Thread> listNode{this};   // +0x58: its place in the thread manager's list (its data, +0x60, is the
+                                          // thread; its list, +0x64, the manager's)
+    Heap* currentHeap = nullptr;   // +0x68: 0x0049BEAC leaves it null
     uint8_t m6C = 0;           // +0x6C
     int32_t m70 = 0;           // +0x70: 0x7FFFFFFF
     uint32_t threadId = 0;     // +0x74: the OS thread's id
-    uint32_t m78 = 0;          // +0x78
-    uint32_t osThread = 0;     // +0x7C: the 3DS address of the nn::os::Thread object (0x00716124)
-    uint32_t m80 = 0;          // +0x80
+    uint32_t m78 = 0;          // +0x78: 1 once started (the main thread: always)
+    uint32_t osThread = 0;     // +0x7C: the 3DS address of the nn::os::Thread object (0x00716124 for the main thread;
+                               // an OsThreadObject block for a thread made by 0x0049BEAC)
+    void* stack = nullptr;     // +0x80: the stack, a block of `stackSize` bytes (a thread made by 0x0049BEAC)
+    uint32_t stack3ds = 0;     // not in the original: the stack's 3DS address (the word +0x80 holds)
+    OsThreadObject* osObject = nullptr;   // not in the original: the block osThread's address is of
     int32_t priority = 0;      // +0x84
     int32_t m88 = 0;           // +0x88: -2
+};
+
+// sead::DelegateThread (vtable 0x006F5798, 0x90 bytes): a thread running a delegate, held at +0x8C.
+// A delegate a thread runs, 0x10 bytes: a vtable, the object, and a pointer to its member function (the ARM ABI's
+// pair), as the task manager's (vtable 0x006F7D28, function 0x0049E3C8).
+struct ThreadDelegate {
+    static constexpr uint32_t k3dsSize = 0x10;
+    uint32_t vtable3ds;       // +0x00
+    void* object;             // +0x04
+    uint32_t function3ds;     // +0x08
+    uint32_t adjust;          // +0x0C
+};
+
+class DelegateThread : public Thread {
+public:
+    static constexpr uint32_t k3dsSize = 0x90;
+    // 0x0048FAB0
+    DelegateThread(const char* name, ThreadDelegate* delegate_, Heap* heap, const Params& params, uint32_t address3ds)
+        : Thread(name, heap, params, address3ds), delegate(delegate_) {}
+    ThreadDelegate* delegate;   // +0x8C
 };
 
 // sead::MainThread (vtable 0x006F4EB8, 0x8C bytes): the thread the game starts on.

@@ -17,6 +17,9 @@ namespace sead {
 
 class Arena;
 class Heap;
+class MethodTreeMgr;
+struct TaskCreateArg;
+class TaskMgr;
 
 // sead::Framework (vtable 0x006F7DB0).
 class Framework {
@@ -42,9 +45,9 @@ public:
     // start-up reads it.
     uint32_t m0C = 0x006F551C;
     ListImpl list10;            // +0x10
-    uint32_t m1C = 0;           // +0x1C
-    uint32_t m20 = 0;           // +0x20
-    uint32_t m24 = 0;           // +0x24
+    TaskMgr* taskMgr = nullptr;                 // +0x1C: made by the run
+    MethodTreeMgr* methodTreeMgr = nullptr;     // +0x20: made by the run's slot +0x30
+    Heap* methodTreeHeap = nullptr;             // +0x24: "sead::MethodTreeMgr", shrunk to what the manager holds
 };
 
 // sead::GameFramework (vtable 0x006F55C8).
@@ -153,6 +156,15 @@ public:
 class Framework105C64 : public Framework1097FC {
 public:
     explicit Framework105C64(const CreateArg& arg) : Framework1097FC(arg) {}   // 0x00105C64
+
+    // Slot +0x10 (0x004A12E0), as main calls it: the empty slot +0x28, "sead::MethodTreeMgr" in `rootHeap` with the
+    // manager made through slot +0x30 and the heap shrunk to it, then "sead::TaskMgr" (stack size and priority as the
+    // run's second argument overrides them, 0 and -1 leaving them). The original goes on to slot +0x2C (0x00496678),
+    // where the port stops.
+    void run(Heap* rootHeap, const TaskCreateArg& createArg, uint32_t stackSize, int32_t priority);
+
+    virtual void slot28() {}                                  // 0x004A13CC: empty
+    virtual MethodTreeMgr* createMethodTreeMgr(Heap* heap);   // slot +0x30: 0x0049AE90
 };
 
 }  // namespace sead

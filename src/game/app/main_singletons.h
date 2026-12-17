@@ -10,6 +10,7 @@
 #include "game/sead/list.h"
 #include "game/sead/ptr_array.h"
 #include "game/sead/singleton.h"
+#include "game/sead/task.h"
 
 namespace sead {
 class Heap;
@@ -74,22 +75,10 @@ extern Singleton00712588* gSingleton00712588At00712470;
 // program if called.
 void* createTaskRoot(void* arg);
 
-// One of RunArg's four entries (0x14 bytes; 0x00105C38).
-struct RunArgEntry {
-    uint32_t words[4] = {};
-    uint8_t bytes[3] = {};
-};
-
-// What main builds on its stack for the framework's run (0x80 bytes; 0x001031B4), from {2, createTaskRoot}.
-struct RunArg {
-    RunArg(uint8_t kind, void* (*factory)(void*));   // 0x001031B4
-    uint8_t m00;                 // +0x00: the word's other three bytes are what the stack held
-    void* (*factory)(void*);     // +0x04
-    RunArgEntry entries[4];      // +0x08
-    uint32_t m58[7] = {};        // +0x58
-    int32_t m74 = -1;            // +0x74
-    uint8_t m78 = 1;             // +0x78
-    uint32_t m7C = 0;            // +0x7C
+// What main builds on its stack for the framework's run (0x80 bytes; 0x001031B4), from {2, createTaskRoot}: sead's
+// task argument, with its first two words set.
+struct RunArg : sead::TaskCreateArg {
+    RunArg(uint8_t kind, void* (*factory_)(void*));   // 0x001031B4
 };
 
 // What 0x00103220 makes for the run: {0, -1}.

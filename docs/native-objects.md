@@ -346,7 +346,7 @@ it headless, prints the heap tree it built and exits cleanly. In order:
    struct at 0x00712468); then the sound system's start (0x00103230, skipped).
 6. **The run's arguments**, on main's stack: 0x001031B4 builds a 0x80-byte one from {2, 0x00103C10} (0x00103C10 makes the
    task manager's root task, "TaskRoot"), and 0x00103220 a {0, -1} pair. The run takes the framework, the first root
-   heap and these two; it is the next story's (ALBW-116).
+   heap and these two; it is ALBW-116's ("The framework's run" below).
 
 **The graphics allocator** (`albw::GxAllocator`, `src/game/graphics/gx_allocator.h`; 0x2C bytes, instance 0x0070BB50, vtable
 0x006CEEFC, its singleton disposer at +8 with vtable 0x006EF63C). Its constructor (0x00103D30) makes a 0x14-byte region over
@@ -454,18 +454,53 @@ The further operations:
 
 The branches no case reaches are listed in the test with their reasons.
 
-**Next**, each a story. From main to the first frame is about 57 KB of unported code (373 functions, traced from
-0x00101140):
-- **ALBW-116:** the run (slot +0x10, 0x004A12E0) up to its slot +0x2C: the empty slot +0x28, the "sead::MethodTreeMgr"
-  heap and slot +0x30 (0x0049AE90, 0x0049546C), the task manager (0x0049CE98, 0x0049E510) with "TaskRoot" (0x00103C10,
-  0x110 bytes, 0x00105C7C), about 7.4 KB;
+### The framework's run (ALBW-116)
+
+Main's last call, slot +0x10 of the framework's vtable (0x004A12E0, `sead::Framework105C64::run`), is ported as far as
+its call of slot +0x2C (0x00496678), where the port stops: `albw_native` exits 0 there. In order:
+- slot +0x28 (0x004A13CC), which is empty;
+- a heap "sead::MethodTreeMgr" in the first root heap from all its free space (0x0010B954), the manager made in it through
+  slot +0x30 (0x0049AE90: 0x4D4 bytes aligned to 4, constructed by 0x0049546C, which runs 0x0049A188, which runs 0x0048E8AC): 15 method
+  tree nodes (calc and draw passes of the top screen, the bottom screen and the right eye), each a `MethodTreeNode`
+  (vtable 0x006F5930, 0x50 bytes) sharing the manager's lock; the three draw trees take their children in the order
+  AppDraw, AppDrawFinal, SysDraw; the heap is then shrunk (`adjust`, slot +0x14);
+- the task manager (`sead::TaskMgr`, 0x180 bytes, vtable 0x006F7610) from the first root heap through 0x0049CE98, built
+  by 0x0049E510 from six words (the pool size 0x20, the Prepare Thread's stack size 0x8000 and priority, which the run's
+  second argument overrides when it is not 0 and not -1, the first task's argument, the root heap, the framework);
+  - six empty lists (+0x2C to +0x73), and a heap "sead::TaskMgr" in each root heap (+0x74), none shrunk;
+  - a method tree node at +0x130 with no lock and no name (its empty text is 0x0049E724);
+  - 0x0049E064, in the first of those heaps: the Prepare Thread (a 0x90-byte `DelegateThread` of vtable 0x006F5798 running
+    a delegate of the manager's member 0x0049E3C8, a 32-message queue, its stack, an 8-byte OS thread object, joined to the
+    thread manager's list), started through slot +0x14 (0x0049BD4C: see FIX (A) in `docs/fixes.md`); the first task, a
+    0x1EC-byte `NullFaderTask` (vtable 0x006F5654; its name "NullFader" and state byte 4 set after its construction); and
+    the pool of 0x20 requests of 0x9C bytes, chained as a free list;
+  - the first task's argument (main's `RunArg`: 0x80 bytes) copied into the manager (+0x98) and into the first request of
+    the pool (0x0049DC40, which takes it from the free list and puts it in the pool's list).
+
+What is left of the original's memory that the port does not reproduce: the three padding bytes after the argument's first
+byte, the byte after each of its four entries' three, and the three after its +0x78 byte, are what main's stack held;
+a copy of the argument carries them, and the test leaves them out. Three words of the first task (+0x48 to +0x53) are the
+creating function's own stack, which the original copies from its frame uninitialized: ours are zero, and the test zeroes
+the frame in the original. The word at +0x124 of the manager is the address of the argument on main's stack: ours keeps a
+host pointer and the test leaves that word out.
+
+**The test** (`startup_tasks`, in `tests/differential/test_startup.py`) runs main in Unicorn to the run's call and then the
+run to its call of slot +0x2C, and ours likewise (`tests/objects/startup_cli.cpp`, the operation `run`), compares the heap tree
+as after main, the framework's three new words, the thread manager's list, and every block the run allocated, byte by byte
+with a mark for each byte the original wrote (`tests/objects/block_image.h`, `tests/objects/block_compare.py`; each class
+writes itself out in `tests/objects/tasks_image.cpp`). The system calls are compared too: the thread start (entry, argument,
+stack top, priority, processor) and the thread id asked for it. The run's second argument is set to several stack sizes and
+priorities. The branches no case reaches are listed in the test with their reasons.
+
+**Next**, each a story. From main to the first frame was about 57 KB of unported code before this story (373 functions, traced from 0x00101140; not re-measured since):
 - **ALBW-117:** slot +0x2C (0x00496678), which calls slot +0x58 (0x0048E7E4) and then the loop's door, slot +0x60
   (0x0049AD58: +0xA0 set from 0x005FF6E4(0x402) and two ticks), up to its first call of slot +0x64 (0x0049A944), which it
   calls forever: about 5 KB;
 - **ALBW-118 and ALBW-119:** the GPU memory manager (about 25 KB) and the sound system, surveyed.
 
 Also: the managers' teardown (the destructors listed above, 0x00102130 unmounting "rom", operator delete 0x0058FA08); the
-RomFS work size worked out from the RomFS (0x0010DC6C); the threads' blocking queue and the 3DS thread services.
+RomFS work size worked out from the RomFS (0x0010DC6C); the threads' blocking queue and the 3DS thread services; the
+Prepare Thread's body (0x0049BBCC, which runs the delegate 0x0049E3C8).
 
 ### Stops and their exit codes
 

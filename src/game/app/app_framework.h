@@ -34,7 +34,7 @@ public:
     uint8_t m190 = 0;           // +0x190
 };
 
-// What main has made by the point the port stops, the framework's run (0x00101288).
+// What main has made by the framework's run (0x00101288).
 struct StartUp {
     sead::Heap* frameworkHeap = nullptr;       // "Framework"
     AppFramework* framework = nullptr;
@@ -50,6 +50,10 @@ struct StartUp {
 // are not ported and are skipped: the framework's slot +0x98 (0x00322CF4, the GPU's memory manager) and 0x00103230
 // (the sound system's start).
 StartUp runStartUp();
+
+// 0x00101288: the framework's run (slot +0x10, 0x004A12E0) given the first root heap, the run's arguments and the
+// framework: its method tree manager and task manager made, as far as ported (sead::Framework105C64::run).
+void runFramework(StartUp& made);
 
 }  // namespace albw
 

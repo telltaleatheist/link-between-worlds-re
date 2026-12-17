@@ -22,16 +22,38 @@ void standInFsInitialize() {}
 uint32_t standInRomSize(int32_t, int32_t, bool) { return kStandInRomWorkSize; }
 int32_t standInMountRom(int32_t, int32_t, void*, uint32_t, bool) { return 0; }
 
-Host sHost = {standInTick, standInThreadId, standInPriority, standInFsInitialize, standInRomSize, standInMountRom};
+constexpr int32_t kMaxStandInThreads = 16;
+ThreadStart sStarted[kMaxStandInThreads];
+int32_t sStartedCount;
+
+uint32_t standInStartThread(const ThreadStart& start) {
+    if (sStartedCount < kMaxStandInThreads)
+        sStarted[sStartedCount] = start;
+    ++sStartedCount;
+    if (start.handleOut)
+        *start.handleOut = kStandInThreadHandleBase + static_cast<uint32_t>(sStartedCount);
+    return kStandInThreadId + static_cast<uint32_t>(sStartedCount);
+}
+
+Host sHost = {standInTick,        standInThreadId, standInPriority,   standInFsInitialize,
+              standInRomSize,     standInMountRom, standInStartThread};
 
 }  // namespace
 
-const Host kStandIns = {standInTick, standInThreadId, standInPriority, standInFsInitialize, standInRomSize,
-                        standInMountRom};
+const Host kStandIns = {standInTick,    standInThreadId, standInPriority,   standInFsInitialize,
+                        standInRomSize, standInMountRom, standInStartThread};
+
+const ThreadStart* standInStartedThreads(int32_t* count) {
+    *count = sStartedCount < kMaxStandInThreads ? sStartedCount : kMaxStandInThreads;
+    return sStarted;
+}
 
 const Host& host() { return sHost; }
 void installHost(const Host& host_) { sHost = host_; }
-void resetStandIns() { sStandInTick = 0; }
+void resetStandIns() {
+    sStandInTick = 0;
+    sStartedCount = 0;
+}
 
 void panic(const char* what, uint32_t result) {
     std::fprintf(stderr, "the game stopped: %s ", what);
@@ -48,6 +70,7 @@ namespace os {
 uint64_t GetSystemTick() { return albw::sdk::host().systemTick(); }
 uint32_t GetCurrentThreadId() { return albw::sdk::host().currentThreadId(); }
 int32_t GetCurrentThreadPriority() { return albw::sdk::host().currentThreadPriority(); }
+uint32_t StartThread(const albw::sdk::ThreadStart& start) { return albw::sdk::host().startThread(start); }
 }  // namespace os
 
 namespace fs {

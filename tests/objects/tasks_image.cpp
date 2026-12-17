@@ -1,0 +1,330 @@
+#include "tasks_image.h"
+
+#include <cstdio>
+#include <cstdlib>
+
+#include "game/sead/exp_heap.h"
+#include "game/sead/task_mgr.h"
+
+namespace objtest {
+
+namespace {
+
+using Writer = BlockImage::Writer;
+std::map<std::string, uint32_t> sLiterals;
+
+uint32_t literal(const std::string& text) {
+    auto it = sLiterals.find(text);
+    if (it == sLiterals.end()) {
+        std::fprintf(stderr, "tasks_image: the 3DS address of the text \"%s\" was not given\n", text.c_str());
+        std::exit(2);
+    }
+    return it->second;
+}
+
+uint32_t blockAddr(const void* block) { return block ? sead::Heap::address3ds(block) : 0; }
+uint32_t objectAddr(const sead::IDisposer* d) { return d ? d->objectAddress3ds : 0; }
+
+// A disposer list node: another disposer's node (+0x08 of it), or the head in its heap (+0x40 of the heap).
+uint32_t nodeAddr(const sead::ListNode* n, const sead::Heap* heap) {
+    if (!n)
+        return 0;
+    if (heap && n == &heap->disposers.startEnd)
+        return heap->objectAddress3ds + 0x40;
+    return static_cast<const sead::TListNode<sead::IDisposer>*>(n)->data->objectAddress3ds + 8;
+}
+
+// sead::IDisposer's 0x10 bytes with the vtable of the class it ended up as.
+void writeDisposer(const Writer& w, const sead::IDisposer& d, uint32_t vtable) {
+    w.u32(0, vtable);
+    w.u32(4, objectAddr(d.disposerHeap));
+    w.u32(8, nodeAddr(d.listNode.prev, d.disposerHeap));
+    w.u32(0xC, nodeAddr(d.listNode.next, d.disposerHeap));
+}
+
+void writeCriticalSection(const Writer& w, const sead::CriticalSection& cs) {   // 0x0010B830
+    writeDisposer(w, cs, 0x006F5B20);
+    w.u32(0x10, 1);
+    w.u32(0x14, 0);
+    w.u32(0x18, 0);
+}
+
+uint32_t treeAddr(const sead::TreeNode* t) {
+    return t ? static_cast<const sead::TTreeNode<sead::MethodTreeNode*>*>(t)->data->objectAddress3ds + 0x10 : 0;
+}
+
+// A method tree node (0x50 bytes; 0x001096AC), its name's text at `nameAddr`.
+void writeNode(const Writer& w, const sead::MethodTreeNode& n, uint32_t nameAddr, uint32_t csAddr) {
+    writeDisposer(w, n, 0x006F5930);
+    w.u32(0x10, treeAddr(n.treeNode.parent));
+    w.u32(0x14, treeAddr(n.treeNode.child));
+    w.u32(0x18, treeAddr(n.treeNode.next));
+    w.u32(0x1C, treeAddr(n.treeNode.prev));
+    w.u32(0x20, n.objectAddress3ds);
+    w.u32(0x24, 0x006F5988);
+    w.u32(0x28, nameAddr);
+    w.u32(0x2C, n.method.vtable3ds);
+    w.u32(0x30, n.method.object ? blockAddr(n.method.object) : 0);
+    w.u32(0x34, n.method.function3ds);
+    w.u32(0x38, n.method.adjust);
+    w.u32(0x3C, csAddr);
+    w.u32(0x44, n.pauseFlag);
+    w.u32(0x48, 0);
+    w.u32(0x4C, 0);
+}
+
+void writeMethodTreeMgr(BlockImage& img, const sead::MethodTreeMgr49546C& m) {
+    const Writer w = img.block(&m);
+    const uint32_t base = w.address();
+    w.u32(0, 0x006F6A34);
+    writeCriticalSection(w.sub(4), m.cs);
+    const uint32_t cs = base + 4;
+    struct Item {
+        const sead::MethodTreeNode* node;
+        uint32_t offset;
+        const char* name;
+    };
+    const Item items[] = {{&m.rootCalc, 0x020, "sead::RootCalc"},
+                          {&m.sysCalc, 0x070, "sead::SysCalc"},
+                          {&m.appCalc, 0x0C0, "sead::AppCalc"},
+                          {&m.topRootDraw, 0x110, "sead::TopRootDraw"},
+                          {&m.topSysDraw, 0x160, "sead::TopSysDraw"},
+                          {&m.topAppDraw, 0x1B0, "sead::TopAppDraw"},
+                          {&m.topAppDrawFinal, 0x200, "sead::TopAppDrawFinal"},
+                          {&m.btmRootDraw, 0x250, "sead::BtmRootDraw"},
+                          {&m.btmSysDraw, 0x2A0, "sead::BtmSysDraw"},
+                          {&m.btmAppDraw, 0x2F0, "sead::BtmAppDraw"},
+                          {&m.btmAppDrawFinal, 0x340, "sead::BtmAppDrawFinal"},
+                          {&m.rightRootDraw, 0x394, "sead::RightRootDraw"},
+                          {&m.rightSysDraw, 0x3E4, "sead::RightSysDraw"},
+                          {&m.rightAppDraw, 0x434, "sead::RightAppDraw"},
+                          {&m.rightAppDrawFinal, 0x484, "sead::RightAppDrawFinal"}};
+    for (const Item& i : items)
+        writeNode(w.sub(i.offset), *i.node, literal(i.name), cs);
+    w.u8(0x390, m.m390);
+    w.u8(0x391, m.m391);
+}
+
+void writeTask(BlockImage& img, const sead::NullFaderTask& t) {
+    const Writer w = img.block(&t);
+    const uint32_t me = w.address();
+    writeDisposer(w, t, 0x006F5654);
+    w.u32(0x10, 0);
+    w.u32(0x14, 0);
+    w.u32(0x18, 0);
+    w.u32(0x1C, 0);
+    w.u32(0x20, me);
+    w.u32(0x24, 0x006F5988);
+    w.u32(0x28, literal(t.name.cstr()));
+    w.u32(0x2C, t.m2C);
+    w.u32(0x30, t.m30);
+    w.u32(0x34, t.m34);
+    w.u32(0x38, t.m38);
+    w.u32(0x3C, me);
+    w.u32(0x40, t.m40);
+    w.u32(0x44, objectAddr(t.made.heap));
+    for (int i = 0; i < 3; ++i)
+        w.u32(0x48 + 4 * i, t.made.stackResidue[i]);
+    w.u32(0x54, t.made.zero10);
+    w.u32(0x58, t.made.zero14);
+    w.u32(0x5C, blockAddr(t.taskMgr));
+    w.u8(0x60, t.m60);
+    w.u8(0x61, t.m61);
+    w.u8(0x64, t.m64);
+    w.u32(0x68, t.m68);
+    w.u8(0x6C, t.state);
+    w.u32(0x70, t.m70);
+    // The create argument: 0x0049FA78 sets all but the bytes a word or an entry leaves over.
+    const Writer a = w.sub(0x74);
+    a.u8(0, t.createArg.m00);
+    a.u32(4, 0);
+    for (int e = 0; e < 4; ++e) {
+        const Writer en = a.sub(8 + 0x14 * e);
+        for (int i = 0; i < 4; ++i)
+            en.u32(4 * i, t.createArg.entries[e].words[i]);
+        for (int i = 0; i < 3; ++i)
+            en.u8(0x10 + i, t.createArg.entries[e].bytes[i]);
+    }
+    for (int i = 0; i < 7; ++i)
+        a.u32(0x58 + 4 * i, t.createArg.m58[i]);
+    a.u32(0x74, uint32_t(t.createArg.m74));
+    a.u8(0x78, t.createArg.m78);
+    a.u32(0x7C, t.createArg.m7C);
+    w.u32(0xF4, t.mF4);
+    // The delegate holder (+0xF8) and its delegate (+0x11C).
+    const Writer h = w.sub(0xF8);
+    writeDisposer(h, t.holder, 0x006F54FC);
+    h.u32(0x10, t.holder.m10);
+    h.u32(0x14, t.holder.m14);
+    h.u32(0x18, me + 0xF8);
+    h.u32(0x1C, t.holder.m1C);
+    h.u32(0x20, me + 0x11C);
+    h.u32(0x24, sead::TaskDelegateHolder::Delegate::kVtable3ds);
+    h.u32(0x28, blockAddr(t.holder.delegate.object));
+    h.u32(0x2C, t.holder.delegate.function3ds);
+    h.u32(0x30, t.holder.delegate.adjust);
+    h.u8(0x38, t.holder.m38);
+    writeNode(w.sub(0x134), t.prepareNode, literal(t.prepareNode.name.cstr()), 0);
+    writeNode(w.sub(0x184), t.calcNode, literal(t.calcNode.name.cstr()), 0);
+    w.u32(0x1D4, t.m1D4);
+    w.u32(0x1D8, t.m1D8);
+    w.u32(0x1DC, t.m1DC);
+    w.u32(0x1E0, t.m1E0);
+    w.f32(0x1E4, t.m1E4);
+    w.u8(0x1E8, t.m1E8);
+    w.u8(0x1E9, t.m1E9);
+}
+
+// A 0x80-byte create argument copied from main's: every byte, the bytes the original copies from main's stack as they
+// were (the ones this is told not to write) left out.
+void writeCopiedArg(const Writer& a, const sead::TaskCreateArg& g) {
+    a.u8(0, g.m00);   // +1..+3: the stack's
+    a.u32(4, g.factory ? 0x00103C10 : 0);
+    for (int e = 0; e < 4; ++e) {
+        const Writer en = a.sub(8 + 0x14 * e);
+        for (int i = 0; i < 4; ++i)
+            en.u32(4 * i, g.entries[e].words[i]);
+        for (int i = 0; i < 3; ++i)
+            en.u8(0x10 + i, g.entries[e].bytes[i]);   // +0x13: the stack's
+    }
+    for (int i = 0; i < 7; ++i)
+        a.u32(0x58 + 4 * i, g.m58[i]);
+    a.u32(0x74, uint32_t(g.m74));
+    a.u8(0x78, g.m78);   // +0x79..+0x7B: the stack's
+    a.u32(0x7C, g.m7C);
+}
+
+}  // namespace
+
+void setLiterals(const std::map<std::string, uint32_t>& literals) { sLiterals = literals; }
+
+void writeRun(BlockImage& img, const sead::Framework105C64& fw) {
+    const sead::MethodTreeMgr49546C* mtm = static_cast<const sead::MethodTreeMgr49546C*>(fw.methodTreeMgr);
+    const sead::TaskMgr* tm = fw.taskMgr;
+    writeMethodTreeMgr(img, *mtm);
+
+    // The framework's three words.
+    {
+        const Writer w = img.at(blockAddr(&fw) + 0x1C);
+        w.u32(0, blockAddr(tm));
+        w.u32(4, blockAddr(mtm));
+        w.u32(8, objectAddr(fw.methodTreeHeap));
+    }
+
+    // The task manager.
+    {
+        const Writer w = img.block(tm);
+        const uint32_t me = w.address();
+        w.u32(0, 0x006F7610);
+        writeCriticalSection(w.sub(4), tm->cs);
+        w.u32(0x20, blockAddr(tm->framework));
+        w.u32(0x24, blockAddr(tm->prepareThread));
+        w.u32(0x28, blockAddr(tm->nullFader));
+        for (int i = 0; i < 6; ++i) {
+            w.u32(0x2C + 12 * i, me + 0x2C + 12 * i);
+            w.u32(0x30 + 12 * i, me + 0x2C + 12 * i);
+            w.u32(0x34 + 12 * i, 0);
+        }
+        for (int i = 0; i < sead::HeapMgr::sRootHeaps.count; ++i)
+            w.u32(0x74 + 4 * i, objectAddr(tm->heaps[i]));
+        w.u32(0x84, tm->m84);
+        w.u32(0x88, uint32_t(tm->heapIndex));
+        w.u32(0x8C, blockAddr(tm->pool));
+        w.u32(0x90, tm->poolSize);
+        w.u32(0x94, tm->m94);
+        writeCopiedArg(w.sub(0x98), tm->createArg);
+        // +0x118: the six words; the pointer at +0x124 is to main's stack, which the test leaves out.
+        w.u32(0x118, tm->initArg.poolSize);
+        w.u32(0x11C, tm->initArg.stackSize);
+        w.u32(0x120, uint32_t(tm->initArg.priority));
+        w.u32(0x128, objectAddr(tm->initArg.heap));
+        w.u32(0x12C, blockAddr(tm->initArg.framework));
+        writeNode(w.sub(0x130), tm->node130, literal("") /* 0x0049E724 */, 0);
+    }
+
+    // The Prepare Thread, its delegate, queue, stack and OS object.
+    {
+        const sead::DelegateThread* t = tm->prepareThread;
+        const Writer w = img.block(t);
+        writeDisposer(w, *t, 0x006F5798);
+        w.u32(0x10, 0x006F5988);
+        w.u32(0x14, literal(t->name.cstr()));
+        w.u32(0x18, 0x006F5798 + 0x4C);
+        const Writer q = w.sub(0x1C);   // the message queue: 0x0010F924, then 0x0010F8E8's buffer
+        q.u32(0, blockAddr(t->messageQueue.buffer));
+        q.u32(8, 0);
+        q.u16(0xC, 0);
+        q.u32(0x10, 0);
+        q.u16(0x14, 0);
+        q.u32(0x18, 0);
+        q.u32(0x1C, 0);
+        q.u32(0x20, 0xFFFFFFFF);
+        q.u32(0x30, 0);
+        q.u32(0x34, 0);
+        w.u32(0x54, t->stackSize);
+        const uint32_t head = blockAddr(sead::ThreadMgr::sInstance) + 0x14;
+        w.u32(0x58, head);
+        w.u32(0x5C, head);
+        w.u32(0x60, w.address());
+        w.u32(0x64, head);
+        w.u32(0x68, 0);
+        w.u8(0x6C, t->m6C);
+        w.u32(0x70, uint32_t(t->m70));
+        w.u32(0x74, t->threadId);
+        w.u32(0x78, t->m78);
+        w.u32(0x7C, t->osThread);
+        w.u32(0x80, t->stack3ds);
+        w.u32(0x84, uint32_t(t->priority));
+        w.u32(0x88, uint32_t(t->m88));
+        w.u32(0x8C, blockAddr(t->delegate));
+        const Writer d = img.block(t->delegate);
+        d.u32(0, t->delegate->vtable3ds);
+        d.u32(4, blockAddr(t->delegate->object));
+        d.u32(8, t->delegate->function3ds);
+        d.u32(0xC, t->delegate->adjust);
+        img.block(t->stack);
+        img.block(t->messageQueue.buffer);
+        const Writer o = img.block(t->osObject);
+        o.u32(0, t->osObject->handle);
+        o.u8(4, t->osObject->made);
+        // The thread manager's list of threads: its head's two links and count.
+        const Writer l = img.at(head);
+        l.u32(0, w.address() + 0x58);
+        l.u32(4, w.address() + 0x58);
+        l.u32(8, uint32_t(sead::ThreadMgr::sInstance->threads.count));
+    }
+
+    writeTask(img, *tm->nullFader);
+
+    // The pool: its header, and the requests, the first taken.
+    {
+        const sead::TaskCreateRequestPool* p = tm->pool;
+        const Writer w = img.block(p);
+        const uint32_t me = w.address();
+        const sead::TaskCreateRequest* first = p->buffer;
+        const uint32_t firstAddr = blockAddr(first);
+        w.u32(0, firstAddr + 0x94);
+        w.u32(4, firstAddr + 0x94);
+        w.u32(8, uint32_t(p->requests.count));
+        const uint32_t bufferAddr = blockAddr(p->buffer);
+        auto requestAddr = [&](const sead::TaskCreateRequest* r) { return r ? bufferAddr + 0x9C * uint32_t(r - p->buffer) : 0; };
+        w.u32(0xC, requestAddr(p->freeHead));
+        w.u32(0x10, bufferAddr);
+        w.u32(0x14, uint32_t(p->capacity));
+        const Writer b = img.block(p->buffer);
+        for (int32_t i = 0; i < p->capacity; ++i) {
+            const sead::TaskCreateRequest* r = &p->buffer[i];
+            b.sub(0x9C * i).u32(0, requestAddr(r->freeNext));
+        }
+        const Writer e = b;
+        writeCopiedArg(e.sub(4), first->arg);
+        e.u32(0x84, 0x006F550C);
+        e.u32(0x88, firstAddr + 0x88);
+        e.u32(0x8C, firstAddr + 0x88);
+        e.u32(0x90, 0);
+        e.u32(0x94, me);
+        e.u32(0x98, me);
+    }
+}
+
+}  // namespace objtest

@@ -1,0 +1,142 @@
+// sead's method tree as the framework's run makes it (0x004A12E0, slot +0x30): one node per calc and draw pass of each
+// screen, linked into trees whose nodes share the manager's lock (docs/native-objects.md, "The framework's run"). The
+// binary has no type names: TreeNode, MethodTreeNode and MethodTreeMgr are sead's names (name from sead's public
+// decomp; not in this binary), matched by layout; the two managers above sead's carry their constructors' addresses.
+#ifndef ALBW_GAME_SEAD_METHOD_TREE_H
+#define ALBW_GAME_SEAD_METHOD_TREE_H
+
+#include <cstdint>
+
+#include "game/sead/critical_section.h"
+#include "game/sead/disposer.h"
+#include "game/sead/safe_string.h"
+
+namespace sead {
+
+class Heap;
+
+// A node of a tree: 0x10 bytes of links on the 3DS.
+class TreeNode {
+public:
+    TreeNode() = default;   // 0x0010BA60: every link null
+    TreeNode(const TreeNode&) = delete;
+    TreeNode& operator=(const TreeNode&) = delete;
+
+    // 0x0049FB60: out of its parent's children and its siblings, keeping its own children (detachSubTree in sead).
+    void detachSubTree();
+    // 0x0049FBC4: `node` detached, then the last of this node's children.
+    void pushBackChild(TreeNode* node);
+
+    TreeNode* parent = nullptr;   // +0x00
+    TreeNode* child = nullptr;    // +0x04: the first child
+    TreeNode* next = nullptr;     // +0x08: the next sibling
+    TreeNode* prev = nullptr;     // +0x0C: the previous sibling
+};
+
+template <class T>
+class TTreeNode : public TreeNode {
+public:
+    T data{};   // +0x10
+};
+
+class MethodTreeNode;
+
+// A delegate as sead keeps one in a node (+0x2C of a MethodTreeNode, 0x10 bytes): a vtable, the object, and a pointer to
+// the member function (the ARM ABI's pair: a function's address, or a vtable offset with `adjust` odd). An empty one
+// (vtable 0x006F7830) has no object; one for a member function of an object has vtable 0x006F7810.
+struct MethodDelegate {
+    static constexpr uint32_t kEmptyVtable3ds = 0x006F7830;
+    static constexpr uint32_t kMemberVtable3ds = 0x006F7810;
+    uint32_t vtable3ds = kEmptyVtable3ds;   // +0x00
+    void* object = nullptr;                 // +0x04
+    uint32_t function3ds = 0;               // +0x08
+    uint32_t adjust = 0;                    // +0x0C
+};
+
+// What a node calls when its pause flag changes (slot 0 of the object at +0x48). Nothing in the start-up sets one.
+class PauseEventDelegate {
+public:
+    virtual void invoke(MethodTreeNode* node, uint32_t flag) = 0;
+
+protected:
+    ~PauseEventDelegate() = default;
+};
+
+// sead::MethodTreeNode (vtable 0x006F5930, 0x50 bytes): one pass, with the method it calls and the lock it shares with
+// the rest of its tree.
+class MethodTreeNode : public IDisposer {
+public:
+    static constexpr uint32_t k3dsSize = 0x50;
+
+    // 0x001096AC: no name, no method, no pause flag; it joins the heap holding it.
+    MethodTreeNode(CriticalSection* cs_, uint32_t address3ds);
+
+    // 0x00490A18: `node` leaves its tree and becomes this node's last child, with this node's lock over its subtree.
+    void attachChild(MethodTreeNode* node);
+    // Inlined in the managers' constructors: under the lock, the delegate told, then the flag set.
+    void setPauseFlag(uint32_t flag);
+    void lock();     // 0x0010961C: the shared lock, when there is one
+    void unlock();   // 0x00109698
+
+    TTreeNode<MethodTreeNode*> treeNode;   // +0x10: its data (+0x20) is the node itself
+    SafeString name;                       // +0x24
+    // +0x2C: the method. Empty from 0x001096AC (the 8 zero bytes at 0x006A8AA8 for its function); set by the owner.
+    MethodDelegate method;
+    CriticalSection* cs;                   // +0x3C
+    // +0x40: sead's priority. 0x001096AC leaves it as the heap's memory was; nothing in the start-up reads it.
+    uint32_t priority = 0;
+    uint32_t pauseFlag = 0;                         // +0x44
+    PauseEventDelegate* pauseEventDelegate = nullptr;   // +0x48
+    void* userId = nullptr;                         // +0x4C
+};
+
+// sead::MethodTreeMgr (vtable 0x006F562C): the lock every node of its trees shares, its 0x1C bytes from +0x04.
+class MethodTreeMgr {
+public:
+    explicit MethodTreeMgr(uint32_t address3ds);   // 0x0048E8AC
+    virtual ~MethodTreeMgr() = default;
+    MethodTreeMgr(const MethodTreeMgr&) = delete;
+    MethodTreeMgr& operator=(const MethodTreeMgr&) = delete;
+
+    CriticalSection cs;   // +0x04
+};
+
+// The manager of both screens' passes (vtable 0x006F71BC): a calc tree and a draw tree per screen, each root paused.
+class MethodTreeMgr49A188 : public MethodTreeMgr {
+public:
+    explicit MethodTreeMgr49A188(uint32_t address3ds);   // 0x0049A188
+
+    MethodTreeNode rootCalc;          // +0x020 "sead::RootCalc"
+    MethodTreeNode sysCalc;           // +0x070 "sead::SysCalc", under RootCalc
+    MethodTreeNode appCalc;           // +0x0C0 "sead::AppCalc", under RootCalc
+    MethodTreeNode topRootDraw;       // +0x110 "sead::TopRootDraw"
+    MethodTreeNode topSysDraw;        // +0x160 "sead::TopSysDraw", under TopRootDraw (third)
+    MethodTreeNode topAppDraw;        // +0x1B0 "sead::TopAppDraw", under TopRootDraw (first)
+    MethodTreeNode topAppDrawFinal;   // +0x200 "sead::TopAppDrawFinal", under TopRootDraw (second)
+    MethodTreeNode btmRootDraw;       // +0x250 "sead::BtmRootDraw"
+    MethodTreeNode btmSysDraw;        // +0x2A0 "sead::BtmSysDraw", under BtmRootDraw (third)
+    MethodTreeNode btmAppDraw;        // +0x2F0 "sead::BtmAppDraw", under BtmRootDraw (first)
+    MethodTreeNode btmAppDrawFinal;   // +0x340 "sead::BtmAppDrawFinal", under BtmRootDraw (second)
+    uint8_t m390 = 1;                 // +0x390
+    uint8_t m391 = 0;                 // +0x391
+};
+
+// The game's manager (vtable 0x006F6A34, 0x4D4 bytes): a third draw tree, for the top screen's right eye.
+class MethodTreeMgr49546C : public MethodTreeMgr49A188 {
+public:
+    static constexpr uint32_t k3dsSize = 0x4D4;
+
+    // 0x0049AE90, the framework's slot +0x30: made in `heap` aligned to 4; null when there is no room.
+    static MethodTreeMgr49546C* create(Heap* heap);
+
+    explicit MethodTreeMgr49546C(uint32_t address3ds);   // 0x0049546C
+
+    MethodTreeNode rightRootDraw;       // +0x394 "sead::RightRootDraw"
+    MethodTreeNode rightSysDraw;        // +0x3E4 "sead::RightSysDraw", under RightRootDraw (third)
+    MethodTreeNode rightAppDraw;        // +0x434 "sead::RightAppDraw", under RightRootDraw (first)
+    MethodTreeNode rightAppDrawFinal;   // +0x484 "sead::RightAppDrawFinal", under RightRootDraw (second)
+};
+
+}  // namespace sead
+
+#endif

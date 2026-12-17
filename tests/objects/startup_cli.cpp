@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -25,7 +26,9 @@
 #include "game/sead/heap.h"
 #include "game/sead/random.h"
 #include "game/sead/resource_mgr.h"
+#include "game/sead/task_mgr.h"
 #include "game/sead/thread.h"
+#include "tasks_image.h"
 
 using sead::ExpHeap;
 using sead::Heap;
@@ -66,6 +69,17 @@ uint32_t threadId() {
 int32_t priority() {
     gCalls.push_back("prio");
     return gPriority;
+}
+// The thread start: recorded as the original's hook (startup_run.py) records it, and answered as the stand-in does.
+uint32_t startThread(const albw::sdk::ThreadStart& start) {
+    static uint32_t started = 0;
+    ++started;
+    gCalls.push_back("thr" + hex(start.entry3ds) + "," + hex(addr(start.argument)) + "," + hex(start.stackTop3ds) +
+                     "," + hex(uint32_t(start.priority)) + "," + hex(uint32_t(start.idealProcessor)));
+    if (start.handleOut)
+        *start.handleOut = albw::sdk::kStandInThreadHandleBase + started;
+    gCalls.push_back("tid" + hex(albw::sdk::kStandInThreadId + started));
+    return albw::sdk::kStandInThreadId + started;
 }
 void fsInit() { gCalls.push_back("fsinit"); }
 uint32_t romSize(int32_t f, int32_t d, bool cache) {
@@ -140,9 +154,9 @@ std::string threads() {
     if (t)
         out += " M" + hex(t->objectAddress3ds) + "," + hex(addrOf(t->disposerHeap)) + "," + str(t->name.cstr()) +
                "," + hex(addr(t->messageQueue.buffer)) + "," + hex(uint32_t(t->messageQueue.capacity)) + "," +
-               hex(t->m54) + "," + hex(t->m58) + "," + hex(t->m5C) + "," + hex(addrOf(t->m60)) + "," + hex(t->m64) +
+               hex(t->stackSize) + "," + hex(t->listNode.prev ? 1u : 0u) + "," + hex(t->listNode.next ? 1u : 0u) + "," + hex(addrOf(t->listNode.data)) + "," + hex(t->listNode.list ? 1u : 0u) +
                "," + hex(addrOf(t->currentHeap)) + "," + hex(t->m6C) + "," + hex(uint32_t(t->m70)) + "," +
-               hex(t->threadId) + "," + hex(t->m78) + "," + hex(t->osThread) + "," + hex(t->m80) + "," +
+               hex(t->threadId) + "," + hex(t->m78) + "," + hex(t->osThread) + "," + hex(t->stack3ds) + "," +
                hex(uint32_t(t->priority)) + "," + hex(uint32_t(t->m88));
     return out;
 }
@@ -217,8 +231,8 @@ std::string framework(const albw::AppFramework* fw) {
     std::string out = "W" + hex(at) + ":" + hex(fw->m04) + "," + hex(fw->m08) + "," + hex(fw->m0C) + "," +
                       hex(fw->list10.front() == fw->list10.end() && fw->list10.back() == fw->list10.end() ? at + 0x10
                                                                                                           : 1) +
-                      "," + hex(uint32_t(fw->list10.count)) + "," + hex(fw->m1C) + "," + hex(fw->m20) + "," +
-                      hex(fw->m24) + "," + hex(fw->m28) + "," + safe(fw->s2C) + "," + safe(fw->s34) + "," +
+                      "," + hex(uint32_t(fw->list10.count)) + "," + hex(addr(fw->taskMgr)) + "," + hex(addr(fw->methodTreeMgr)) + "," +
+                      hex(addrOf(fw->methodTreeHeap)) + "," + hex(fw->m28) + "," + safe(fw->s2C) + "," + safe(fw->s34) + "," +
                       safe(fw->s3C) + "," + hex(fw->m44) + "," +
                       hex(fw->m48 == &sead::GameFramework::callback10D3D0 ? 0x0010D3D0 : 1) + "," + hex(fw->m4C) + ":";
     const sead::GameFrameworkCtr::CreateArg& a = fw->createArg;
@@ -387,10 +401,27 @@ int main() {
                 gRomSize = uint32_t(v);
         }
     }
-    albw::sdk::Host host = {tick, threadId, priority, fsInit, romSize, mountRom};
+    if (std::cin.peek() == 'l') {   // "lits addr:hexText ...": the 3DS addresses of the texts the objects point at
+        std::getline(std::cin, text);
+        std::stringstream lits(text);
+        std::string item;
+        lits >> item;
+        std::map<std::string, uint32_t> literals;
+        while (lits >> item) {
+            const size_t colon = item.find(':');
+            std::string chars;
+            for (size_t i = colon + 1; i + 1 < item.size(); i += 2)
+                chars += static_cast<char>(std::strtol(item.substr(i, 2).c_str(), nullptr, 16));
+            literals[chars] = static_cast<uint32_t>(std::strtoul(item.substr(0, colon).c_str(), nullptr, 16));
+        }
+        objtest::setLiterals(literals);
+    }
+    albw::sdk::Host host = {tick, threadId, priority, fsInit, romSize, mountRom, startThread};
     albw::sdk::installHost(host);
     albw::AppFramework* fw = nullptr;
+    static albw::StartUp made;   // what main made; the run's arguments stay here for it
     while (std::getline(std::cin, text)) {
+        std::string blocks;
         std::stringstream words(text);
         std::string op, word;
         long long n = 0, m = 0;
@@ -434,14 +465,14 @@ int main() {
             r->singletonDisposer.~SingletonDisposer<sead::GlobalRandom>();
             heaps.push_back(root());
         } else if (op == "main") {
-            const albw::StartUp made = albw::runStartUp();
+            made = albw::runStartUp();
             fw = made.framework;
             // What main hands the run: the framework, the first root heap and its two arguments, as startup_run.py
             // reads them at the call
             const albw::RunArg& a = made.runArg;
             answer = hex(addr(fw)) + "," + hex(addrOf(root())) + ",a,b:" + hex(a.m00) + "," +
                      hex(a.factory == albw::createTaskRoot ? 0x00103C10 : 1);
-            for (const albw::RunArgEntry& e : a.entries) {
+            for (const sead::TaskCreateArgEntry& e : a.entries) {
                 for (uint32_t w : e.words)
                     answer += "," + hex(w);
                 for (uint8_t c : e.bytes)
@@ -451,6 +482,18 @@ int main() {
                 answer += "," + hex(w);
             answer += "," + hex(uint32_t(a.m74)) + "," + hex(a.m78) + "," + hex(a.m7C) + "," + hex(made.runArg2.m00) +
                       "," + hex(uint32_t(made.runArg2.m04));
+            for (int32_t i = 0; i < HeapMgr::sRootHeaps.count; ++i)
+                heaps.push_back(HeapMgr::sRootHeaps.items[i]);
+        } else if (op == "a2") {   // the run's second argument set: stack size and priority
+            made.runArg2.m00 = uint32_t(n);
+            made.runArg2.m04 = int32_t(m);
+        } else if (op == "run") {   // the framework's run (0x00101288), to its slot +0x2C
+            albw::runFramework(made);
+            objtest::BlockImage image;
+            objtest::writeRun(image, *fw);
+            std::ostringstream printed;
+            image.print(printed);
+            blocks = printed.str();
             for (int32_t i = 0; i < HeapMgr::sRootHeaps.count; ++i)
                 heaps.push_back(HeapMgr::sRootHeaps.items[i]);
         } else if (op == "again") {
@@ -528,7 +571,8 @@ int main() {
             }
             heaps.push_back(root());
         }
-        std::cout << answer << " | " << state(heaps, op == "main" ? fw : nullptr) << "\n" << std::flush;
+        std::cout << answer << " | " << state(heaps, op == "main" || op == "run" ? fw : nullptr)
+                  << (blocks.empty() ? "" : " | BL " + blocks) << "\n" << std::flush;
     }
     return 0;
 }

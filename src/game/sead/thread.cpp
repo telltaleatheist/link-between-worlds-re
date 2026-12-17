@@ -43,8 +43,42 @@ Thread::Thread(Heap* heap, uint32_t osThread_, uint32_t threadId_, uint32_t addr
     osThread = osThread_;
     priority = calcPriority(nn::os::GetCurrentThreadPriority());   // svc 0x0B; a failure would panic (0x0010A98C)
     m88 = -2;
-    m60 = this;
     messageQueue.allocate(0x20, heap);
+}
+
+// 0x0049BEAC sead::Thread::Thread (a thread of its own)
+Thread::Thread(const char* name_, Heap* heap, const Params& params, uint32_t address3ds)
+    : IDisposer(address3ds), name(name_) {
+    stackSize = params.stackSize;
+    m6C = params.flag6C;
+    m70 = params.value70;
+    priority = params.priority;
+    m88 = -2;
+    messageQueue.allocate(params.queueSize, heap);
+    stack = allocFromHeap(params.stackSize, heap, 4, params.stackSize);
+    stack3ds = stack ? Heap::address3ds(stack) : 0;
+    OsThreadObject* os = albw::game_new_in<OsThreadObject>(heap, 4);
+    osThread = os ? Heap::address3ds(os) : 0;
+    osObject = os;
+    if (ThreadMgr* mgr = ThreadMgr::instance())
+        mgr->threads.pushBackMember(&listNode);
+}
+
+// 0x0049BD4C
+bool Thread::start() {
+    if (m78 != 0)
+        return false;
+    albw::sdk::ThreadStart info;
+    info.entry3ds = 0x0049BBCC;
+    info.argument = this;
+    info.stackTop3ds = stack3ds + stackSize;
+    info.priority = priority;
+    info.idealProcessor = m88;
+    info.handleOut = osObject ? &osObject->handle : nullptr;
+    threadId = nn::os::StartThread(info);
+    if (m78 == 0)
+        m78 = 1;
+    return true;
 }
 
 // 0x0010F88C

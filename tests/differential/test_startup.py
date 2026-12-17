@@ -75,6 +75,22 @@ def chain(c):
     startup_run.run(c, 'startup_chain', cases, waive=WAIVE)
 
 
+@test('startup_tasks', sources=startup_run.SOURCES + ME)
+def tasks(c):
+    """The framework's run (slot +0x10, 0x004A12E0) from its call at the end of main to the call of its slot +0x2C
+    (0x00496678): the method tree manager's heap and manager (0x0049AE90, 0x0049546C, 0x0049A188, 0x0048E8AC and the nodes
+    and trees they make: 0x001096AC, 0x00490A18, 0x0049FB60, 0x0049FBC4), the task manager (0x0049CE98, 0x0049E510,
+    0x0049FA78, 0x0049DC40), its Prepare Thread (0x0049E064, 0x0048FAB0, 0x0049BEAC, started through 0x0049BD4C), its first
+    task (0x0048E8DC, 0x0048E140, 0x00109868) and its pool of requests. The heap tree and every block the run allocates
+    (written out by tests/objects/tasks_image.cpp) are compared, with the Prepare Thread's start and the thread's id as
+    the host table is asked for them, and the run's second argument (the thread's stack size and priority) set each way."""
+    ops = [['run'], ['a2 4000 -1', 'run'], ['a2 0 20', 'run'], ['a2 6000 22', 'run'], ['a2 0 0', 'run'],
+           ['a2 0 -2', 'run']]
+    cases = [(NORMAL, o) for o in ops]
+    cases += [({'prio': 0x10, 'id': 7, 'rom': 0x2000}, ['run'])]
+    startup_run.run(c, 'startup_tasks', cases, waive=TASK_WAIVE, functions=startup_run.TASK_FUNCTIONS)
+
+
 # Instructions no case can reach, each with its reason.
 FAULTS = 'taken only after the original has faulted on running out of memory (the fault cases end there)'
 ROOTS = 'HeapMgr::initialize always leaves the root heap array holding one, which main adds to (of 4)'
@@ -139,3 +155,58 @@ WAIVE = (_w(ROOTS, (0x00100FE0, 'held'), (0x00100FE4, 'held'), (0x00101000, 'fai
               *[(a, 'run') for a in range(0x0010A614, 0x0010A634, 4)])
          + _w(CARVED_B, (0x0010A6CC, 'held'), (0x0010A6D0, 'held'), (0x0010A6FC, 'failed'), (0x0010A700, 'failed'))
          + _w(EXCLUSIVE, (0x00104190, 'held')))
+
+
+# Instructions of the run's functions no case can reach, each with its reason.
+def _pause_delegate_calls(first, count, last):
+    """The managers' nodes' pause flags set in their constructors (inlined): a node's pause delegate is called when it
+    has one, and none has yet. Each check is 0x3C bytes after the last; the call is the five instructions after it."""
+    out = []
+    for i in range(count):
+        a = first + 0x3C * i
+        out.append((a, 'failed'))
+        out += [(x, 'run') for x in range(a + 4, a + 0x1C, 4) if x < (last + 4 if last else 1 << 32)]
+    return out
+
+
+NO_ROOM = 'taken only when a block of the original\'s heap is refused (the fault cases of the allocating functions)'
+ROOT_COUNT = 'the root heap array holds at least one here, and every index asked is below its count'
+POOL_SIZE = 'the pool is made for 0x20 requests, never fewer, and a request taken is never the last'
+POOL_LEFT = 'the one request the start-up takes finds the pool empty of requests and not full'
+NO_PARENT = 'the start-up asks for a request with no parent request and no request linked from its argument'
+NEW_THREAD = 'a thread made here is in no list yet, and is started once, with the system call answering success'
+NO_DELEGATE = 'a node made here has no pause delegate yet'
+NEW_NODE_TREE = 'the nodes attached here are new: no parent, no siblings, no children of their own'
+LOCKED = 'every node attached here shares the manager\'s lock'
+TASK_WAIVE = (_w(NO_ROOM, (0x0049CEB4, 'held'), (0x0049CEC4, 'run'), (0x0049E098, 'held'), (0x0049E0B0, 'held'),
+                 (0x0049E150, 'failed'), (0x0049E154, 'failed'), (0x0049E188, 'held'), (0x0049E18C, 'held'),
+                 (0x0049E1D4, 'held'), (0x0049BF80, 'held'))
+              + _w(NEVER_ZERO, (0x0049E60C, 'held'), (0x0048E1A0, 'held'), (0x0048E1A8, 'held'), (0x0048E204, 'held'),
+                   (0x0048E258, 'held'), (0x0048E2F8, 'held'), (0x0048E33C, 'held'), (0x0048E318, 'failed'),
+                   (0x0049BFA0, 'held'))
+              + _w(ROOT_COUNT, (0x0049E640, 'held'), (0x0049E660, 'failed'), (0x0049E668, 'failed'),
+                   (0x0049E66C, 'held'))
+              + _w(NO_PARENT, (0x0049E6D4, 'failed'), *[(a, 'run') for a in range(0x0049E6D8, 0x0049E6F8, 4)],
+                   (0x0049DCF4, 'failed'), *[(a, 'run') for a in range(0x0049DCF8, 0x0049DD80, 4)],
+                   (0x0049DD84, 'failed'), *[(a, 'run') for a in range(0x0049DD88, 0x0049DE10, 4)])
+              + _w(POOL_SIZE, (0x0049E1BC, 'held'), (0x0049E1E4, 'failed'), (0x0049E1E8, 'failed'),
+                   (0x0049E1F0, 'held'))
+              + _w(POOL_LEFT, (0x0049DC6C, 'held'), *[(a, 'run') for a in range(0x0049DE20, 0x0049DE2C, 4)],
+                   (0x0049DC7C, 'failed'), (0x0049DC80, 'held'), (0x0049DC84, 'failed'), (0x0049DC88, 'held'),
+                   (0x0049DCD8, 'held'))
+              + _w(NEW_THREAD, (0x0049BFB4, 'held'), (0x0049BFB8, 'failed'),
+                   *[(a, 'run') for a in range(0x0049BFBC, 0x0049BFD0, 4)], (0x0049BD60, 'held'),
+                   (0x0049BDD4, 'held'), (0x0049BDE0, 'held'), (0x0049BDE8, 'failed'),
+                   *[(a, 'run') for a in range(0x0049BDEC, 0x0049BDF8, 4)], (0x0049BE10, 'held'), (0x0049BE24, 'held'))
+              + _w(NO_DELEGATE, (0x0048E2B8, 'failed'), *[(a, 'run') for a in range(0x0048E2BC, 0x0048E2D0, 4)])
+              + _w(NO_DELEGATE, *_pause_delegate_calls(0x0049A328, 11, 0x0049A584), *_pause_delegate_calls(0x00495538, 4, 0))
+              + _w(NO_ROOM, (0x0049AEA4, 'held'), (0x0049AEB0, 'run'))
+              + _w(NEVER_ZERO, (0x001096FC, 'held'))
+              + _w(NEW_NODE_TREE, (0x0049FB6C, 'failed'), *[(a, 'run') for a in range(0x0049FB70, 0x0049FB94, 4)],
+                   (0x0049FBA0, 'held'), (0x0049FBA4, 'held'), (0x0049FBB0, 'failed'),
+                   *[(a, 'run') for a in range(0x0049FBB4, 0x0049FBC4, 4)], (0x00490A48, 'held'), (0x00490A4C, 'held'),
+                   (0x00490A50, 'failed'), *[(a, 'run') for a in range(0x00490A54, 0x00490A8C, 4)])
+              + _w('no node here gets a fourth child: the walk to the last child goes round the loop at most once',
+                   (0x0049FC0C, 'held'))
+              + _w(LOCKED, (0x00490A2C, 'failed'), (0x00490A94, 'failed'), (0x00490A98, 'held'), (0x00490AA8, 'held'),
+                   (0x00490AB4, 'run')))

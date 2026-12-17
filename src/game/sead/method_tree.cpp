@@ -1,0 +1,184 @@
+// sead's method tree, decompiled by hand (method_tree.h).
+#include "game/sead/method_tree.h"
+
+#include <new>
+
+#include "game/sead/heap.h"
+
+namespace sead {
+
+namespace {
+
+// 0x0057EA74: the lock set over a node, its children and, through them, every node below and beside them.
+void setCriticalSectionRecursively(MethodTreeNode* node, CriticalSection* cs) {
+    for (;;) {
+        node->cs = cs;
+        TreeNode* child = node->treeNode.child;
+        if (child && static_cast<TTreeNode<MethodTreeNode*>*>(child)->data)
+            setCriticalSectionRecursively(static_cast<TTreeNode<MethodTreeNode*>*>(child)->data, cs);
+        TreeNode* next = node->treeNode.next;
+        if (!next || !static_cast<TTreeNode<MethodTreeNode*>*>(next)->data)
+            return;
+        node = static_cast<TTreeNode<MethodTreeNode*>*>(next)->data;
+    }
+}
+
+MethodTreeNode* dataOf(TreeNode* n) { return n ? static_cast<TTreeNode<MethodTreeNode*>*>(n)->data : nullptr; }
+
+}  // namespace
+
+// 0x0049FB60
+void TreeNode::detachSubTree() {
+    if (prev) {
+        prev->next = next;
+        if (next) {
+            next->prev = prev;
+            next = nullptr;
+        }
+        prev = nullptr;
+        parent = nullptr;
+        return;
+    }
+    if (parent) {   // the first child: its parent's first child becomes the next
+        parent->child = next;
+        parent = nullptr;
+    }
+    if (next) {
+        next->prev = prev;
+        next = nullptr;
+    }
+}
+
+// 0x0049FBC4. The original detaches `node` a second time before walking the children, which changes nothing.
+void TreeNode::pushBackChild(TreeNode* node) {
+    node->detachSubTree();
+    if (!child) {
+        child = node;
+        node->parent = this;
+        return;
+    }
+    TreeNode* last = child;
+    while (last->next)
+        last = last->next;
+    last->next = node;
+    node->prev = last;
+    node->parent = last->parent;
+}
+
+// 0x001096AC
+MethodTreeNode::MethodTreeNode(CriticalSection* cs_, uint32_t address3ds) : IDisposer(address3ds), cs(cs_) {
+    treeNode.data = this;
+}
+
+void MethodTreeNode::lock() {
+    if (cs)
+        cs->lock();
+}
+
+void MethodTreeNode::unlock() {
+    if (cs)
+        cs->unlock();
+}
+
+// 0x00490A18. The lock is read again for the unlock: the one this node holds by then.
+void MethodTreeNode::attachChild(MethodTreeNode* node) {
+    if (cs)
+        cs->lock();
+    node->treeNode.detachSubTree();
+    node->cs = cs;
+    if (MethodTreeNode* first = dataOf(node->treeNode.child)) {
+        CriticalSection* shared = cs;
+        first->cs = shared;
+        if (MethodTreeNode* below = dataOf(first->treeNode.child))
+            setCriticalSectionRecursively(below, shared);
+        if (MethodTreeNode* beside = dataOf(first->treeNode.next))
+            setCriticalSectionRecursively(beside, shared);
+    }
+    treeNode.pushBackChild(node ? &node->treeNode : nullptr);
+    if (cs)
+        cs->unlock();
+}
+
+void MethodTreeNode::setPauseFlag(uint32_t flag) {
+    lock();
+    if (pauseEventDelegate)
+        pauseEventDelegate->invoke(this, flag);
+    pauseFlag = flag;
+    unlock();
+}
+
+// 0x0048E8AC: the lock joins the heap holding the manager (0x0010B830).
+MethodTreeMgr::MethodTreeMgr(uint32_t address3ds) : cs(address3ds + 0x04) {}
+
+// 0x0049A188
+MethodTreeMgr49A188::MethodTreeMgr49A188(uint32_t address3ds)
+    : MethodTreeMgr(address3ds),
+      rootCalc(&cs, address3ds + 0x020),
+      sysCalc(&cs, address3ds + 0x070),
+      appCalc(&cs, address3ds + 0x0C0),
+      topRootDraw(&cs, address3ds + 0x110),
+      topSysDraw(&cs, address3ds + 0x160),
+      topAppDraw(&cs, address3ds + 0x1B0),
+      topAppDrawFinal(&cs, address3ds + 0x200),
+      btmRootDraw(&cs, address3ds + 0x250),
+      btmSysDraw(&cs, address3ds + 0x2A0),
+      btmAppDraw(&cs, address3ds + 0x2F0),
+      btmAppDrawFinal(&cs, address3ds + 0x340) {
+    rootCalc.name = "sead::RootCalc";
+    sysCalc.name = "sead::SysCalc";
+    appCalc.name = "sead::AppCalc";
+    topRootDraw.name = "sead::TopRootDraw";
+    topSysDraw.name = "sead::TopSysDraw";
+    topAppDraw.name = "sead::TopAppDraw";
+    topAppDrawFinal.name = "sead::TopAppDrawFinal";
+    btmRootDraw.name = "sead::BtmRootDraw";
+    btmSysDraw.name = "sead::BtmSysDraw";
+    btmAppDraw.name = "sead::BtmAppDraw";
+    btmAppDrawFinal.name = "sead::BtmAppDrawFinal";
+
+    rootCalc.attachChild(&sysCalc);
+    rootCalc.attachChild(&appCalc);
+    topRootDraw.attachChild(&topAppDraw);
+    topRootDraw.attachChild(&topAppDrawFinal);
+    topRootDraw.attachChild(&topSysDraw);
+    btmRootDraw.attachChild(&btmAppDraw);
+    btmRootDraw.attachChild(&btmAppDrawFinal);
+    btmRootDraw.attachChild(&btmSysDraw);
+
+    for (MethodTreeNode* n : {&sysCalc, &appCalc, &topSysDraw, &topAppDraw, &topAppDrawFinal, &btmSysDraw, &btmAppDraw,
+                              &btmAppDrawFinal})
+        n->setPauseFlag(0);
+    for (MethodTreeNode* n : {&rootCalc, &topRootDraw, &btmRootDraw})
+        n->setPauseFlag(3);
+}
+
+// 0x0049546C
+MethodTreeMgr49546C::MethodTreeMgr49546C(uint32_t address3ds)
+    : MethodTreeMgr49A188(address3ds),
+      rightRootDraw(&cs, address3ds + 0x394),
+      rightSysDraw(&cs, address3ds + 0x3E4),
+      rightAppDraw(&cs, address3ds + 0x434),
+      rightAppDrawFinal(&cs, address3ds + 0x484) {
+    rightRootDraw.name = "sead::RightRootDraw";
+    rightSysDraw.name = "sead::RightSysDraw";
+    rightAppDraw.name = "sead::RightAppDraw";
+    rightAppDrawFinal.name = "sead::RightAppDrawFinal";
+
+    rightRootDraw.attachChild(&rightAppDraw);
+    rightRootDraw.attachChild(&rightAppDrawFinal);
+    rightRootDraw.attachChild(&rightSysDraw);
+
+    for (MethodTreeNode* n : {&rightSysDraw, &rightAppDraw, &rightAppDrawFinal})
+        n->setPauseFlag(0);
+    rightRootDraw.setPauseFlag(3);
+}
+
+// 0x0049AE90
+MethodTreeMgr49546C* MethodTreeMgr49546C::create(Heap* heap) {
+    void* block = allocFromHeap(k3dsSize, heap, 4, sizeof(MethodTreeMgr49546C));
+    if (!block)
+        return nullptr;
+    return new (block) MethodTreeMgr49546C(Heap::address3ds(block));
+}
+
+}  // namespace sead

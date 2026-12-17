@@ -10,6 +10,18 @@
 namespace albw {
 namespace sdk {
 
+// What the game gives nn::os to start a thread (0x00104248, called from sead::Thread::start 0x0049BD4C): the thread's
+// entry function and argument, the top of its stack and its priority. Until the thread's body is ported nothing runs
+// (docs/native-objects.md, "The start-up"); the call is recorded and the host answers with the thread's id.
+struct ThreadStart {
+    uint32_t entry3ds = 0;         // 0x0049BBCC for sead's threads
+    const void* argument = nullptr;   // the sead::Thread it runs
+    uint32_t stackTop3ds = 0;      // the stack's 3DS address plus its size
+    int32_t priority = 0;          // the 3DS's priority
+    int32_t idealProcessor = 0;    // -2: any
+    uint32_t* handleOut = nullptr; // where the thread's OS handle goes (the 8-byte object's first word)
+};
+
 struct Host {
     uint64_t (*systemTick)();             // svc 0x28 GetSystemTick: 268,111,856 ticks a second
     uint32_t (*currentThreadId)();        // svc 0x37 GetThreadId on the running thread
@@ -18,6 +30,8 @@ struct Host {
     void (*fsInitialize)();
     uint32_t (*romRequiredMemorySize)(int32_t maxFile, int32_t maxDirectory, bool useCache);
     int32_t (*mountRom)(int32_t maxFile, int32_t maxDirectory, void* workMemory, uint32_t workSize, bool useCache);
+    // svc 0x08 CreateThread (through nn::os 0x00104248) and svc 0x37 GetThreadId on it: the new thread's id.
+    uint32_t (*startThread)(const ThreadStart& start);
 };
 
 const Host& host();
@@ -28,10 +42,14 @@ void installHost(const Host& host);
 // kStandInRomWorkSize bytes.
 extern const Host kStandIns;
 constexpr uint64_t kStandInTickStep = 0x10000;
+constexpr uint32_t kStandInThreadHandleBase = 0xD000;   // the handle of the nth thread started is this plus n
 constexpr uint32_t kStandInThreadId = 0x20;
 constexpr int32_t kMainThreadPriority = 0x30;
 constexpr uint32_t kStandInRomWorkSize = 0x1000;
 void resetStandIns();   // the tick count back to its start
+// The stand-in for startThread records each start and answers kStandInThreadId plus the number started so far (the
+// first is kStandInThreadId + 1); nothing runs.
+const ThreadStart* standInStartedThreads(int32_t* count);
 
 // nn::dbg's panic (0x0010A98C, given a result code): the original stops the program. So does ours, with a message.
 [[noreturn]] void panic(const char* what, uint32_t result);
@@ -44,6 +62,8 @@ namespace os {
 uint64_t GetSystemTick();        // 0x0010DA24 (nn::os::Tick's constructor: the tick into an 8-byte value)
 uint32_t GetCurrentThreadId();   // 0x0010EAE8 on the pseudo-handle 0xFFFF8000 (0x006B2DAC)
 int32_t GetCurrentThreadPriority();   // 0x0010F228 on the main thread's handle (0x00716124)
+// 0x00104248 and 0x0010EAE8 on the thread made: a failure would panic (0x0010A98C).
+uint32_t StartThread(const albw::sdk::ThreadStart& start);
 }  // namespace os
 
 namespace fs {

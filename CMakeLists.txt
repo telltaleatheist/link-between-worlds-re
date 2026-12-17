@@ -186,8 +186,9 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/main
     src/game/app/resource_root.cpp src/game/common/not_ported.cpp src/game/graphics/gx_allocator.cpp
     src/game/sdk/ctr_host.cpp src/game/sdk/gx.cpp src/game/sdk/os_memory.cpp src/game/sead/disposer.cpp
     src/game/sead/exp_heap.cpp src/game/sead/file_device.cpp src/game/sead/framework.cpp src/game/sead/heap.cpp
-    src/game/sead/list.cpp src/game/sead/ptr_array.cpp src/game/sead/random.cpp src/game/sead/resource_mgr.cpp
-    src/game/sead/safe_string.cpp src/game/sead/thread.cpp src/platform/ctr/ctr_host.cpp)
+    src/game/sead/list.cpp src/game/sead/method_tree.cpp src/game/sead/ptr_array.cpp src/game/sead/random.cpp
+    src/game/sead/resource_mgr.cpp src/game/sead/safe_string.cpp src/game/sead/task.cpp src/game/sead/task_mgr.cpp
+    src/game/sead/thread.cpp src/platform/ctr/ctr_host.cpp)
 target_include_directories(albw_startup PUBLIC src)
 target_link_libraries(albw_startup PUBLIC albw_clock)
 add_executable(albw_native src/app/main.cpp)

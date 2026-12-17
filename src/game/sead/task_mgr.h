@@ -1,0 +1,89 @@
+// sead::TaskMgr as the framework's run makes it (0x0049CE98, 0x0049E510): the manager of the game's tasks, its lists,
+// a heap per root heap for its tasks, the Prepare Thread and the first task (docs/native-objects.md, "The framework's
+// run"). The binary has no type names: TaskMgr is sead's name (not in this binary), matched by layout.
+#ifndef ALBW_GAME_SEAD_TASK_MGR_H
+#define ALBW_GAME_SEAD_TASK_MGR_H
+
+#include <cstdint>
+
+#include "game/sead/critical_section.h"
+#include "game/sead/list.h"
+#include "game/sead/method_tree.h"
+#include "game/sead/task.h"
+#include "game/sead/thread.h"
+
+namespace sead {
+
+class Framework;
+class Heap;
+
+// A request to make a task kept until the manager's Prepare Thread takes it (0x9C bytes, from the pool; vtable
+// 0x006F550C at +0x84).
+struct TaskCreateRequest {
+    TaskCreateRequest* freeNext;   // +0x00: the next free one while it is in the pool
+    TaskCreateArg arg;             // +0x04
+    ListImpl children;             // +0x88: requests that wait for this one
+    ListNode node;                 // +0x94: its place in the pool's list of requests
+};
+
+// The pool of requests (0x18 bytes, made by 0x0049E064): the list of requests made, then the free ones.
+struct TaskCreateRequestPool {
+    static constexpr uint32_t k3dsSize = 0x18;
+    ListImpl requests;                       // +0x00
+    TaskCreateRequest* freeHead = nullptr;   // +0x0C
+    TaskCreateRequest* buffer = nullptr;     // +0x10: the array of `capacity` requests
+    int32_t capacity = 0;                    // +0x14
+};
+
+class TaskMgr {
+public:
+    static constexpr uint32_t k3dsSize = 0x180;
+    static constexpr int32_t kMaxRootHeaps = 4;
+    static const char kEmptyName[1];   // 0x0049E724: the empty text of the node at +0x130
+
+    // What 0x004A12E0 builds for the manager's maker, 0x18 bytes (kept at +0x118).
+    struct InitializeArg {
+        uint32_t poolSize = 0x20;       // +0x00: requests in the pool
+        uint32_t stackSize = 0x8000;    // +0x04: the Prepare Thread's stack
+        int32_t priority = -1;          // +0x08: its priority, or -1 for 0x11
+        const TaskCreateArg* createArg = nullptr;   // +0x0C: the first task's argument (on main's stack)
+        Heap* heap = nullptr;           // +0x10: where the manager is made
+        Framework* framework = nullptr; // +0x14
+    };
+
+    // 0x0049CE98: the manager made in arg.heap, aligned to 4; null when there is no room.
+    static TaskMgr* create(const InitializeArg& arg);
+
+    // 0x0049E510
+    TaskMgr(const InitializeArg& arg, uint32_t address3ds);
+    virtual ~TaskMgr() = default;   // vtable 0x006F7610
+    TaskMgr(const TaskMgr&) = delete;
+    TaskMgr& operator=(const TaskMgr&) = delete;
+
+    // 0x0049DC40 as the constructor calls it (no parent request, no linked request): `arg` copied into a free request
+    // of the pool, which joins the list of requests. False when the pool is full.
+    bool addCreateRequest(const TaskCreateArg& arg);
+
+    CriticalSection cs;       // +0x04
+    Framework* framework;     // +0x20
+    DelegateThread* prepareThread = nullptr;   // +0x24: "Prepare Thread"
+    NullFaderTask* nullFader = nullptr;        // +0x28
+    ListImpl lists[6];        // +0x2C, +0x38, +0x44, +0x50, +0x5C, +0x68: empty
+    Heap* heaps[kMaxRootHeaps] = {};   // +0x74: one in each root heap, "sead::TaskMgr"
+    uint32_t m84 = 0;         // +0x84
+    int32_t heapIndex = 0;    // +0x88: the heap the Prepare Thread and the first task are made in
+    TaskCreateRequestPool* pool = nullptr;   // +0x8C
+    uint32_t poolSize;        // +0x90
+    uint32_t m94 = 0;         // +0x94
+    TaskCreateArg createArg;  // +0x98: a copy of the first task's argument
+    InitializeArg initArg;    // +0x118
+    MethodTreeNode node130;   // +0x130: no lock, no method, an empty name
+    uint32_t address3ds_;     // not in the original: this manager's 3DS address
+
+private:
+    void makePrepareThreadAndFirstTask();   // 0x0049E064
+};
+
+}  // namespace sead
+
+#endif

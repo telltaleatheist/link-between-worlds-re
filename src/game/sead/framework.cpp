@@ -6,8 +6,10 @@
 #include "game/sead/exp_heap.h"
 #include "game/sead/file_device.h"
 #include "game/sead/heap.h"
+#include "game/sead/method_tree.h"
 #include "game/sead/random.h"
 #include "game/sead/resource_mgr.h"
+#include "game/sead/task_mgr.h"
 #include "game/sead/thread.h"
 
 namespace sead {
@@ -90,5 +92,29 @@ Framework1097FC::Framework1097FC(const CreateArg& arg) : GameFrameworkCtr(arg) {
 }
 
 Framework1097FC* Framework1097FC::instance() { return sFramework1097FC; }
+
+// 0x004A12E0
+void Framework105C64::run(Heap* rootHeap, const TaskCreateArg& createArg, uint32_t stackSize, int32_t priority) {
+    slot28();
+    Heap* heap = ExpHeap::create(0, "sead::MethodTreeMgr", rootHeap, 1, false);   // the text at 0x004A13B4
+    methodTreeMgr = createMethodTreeMgr(heap);
+    if (!heap)
+        albw::originalFaults(0x004A1350, "no room for the method tree manager's heap: it is shrunk through a null pointer");
+    heap->adjust();
+    methodTreeHeap = heap;
+    TaskMgr::InitializeArg arg;
+    arg.createArg = &createArg;
+    arg.heap = rootHeap;
+    arg.framework = this;
+    if (stackSize != 0)
+        arg.stackSize = stackSize;
+    if (priority != -1)
+        arg.priority = priority;
+    taskMgr = TaskMgr::create(arg);
+}   // the original goes on to slot +0x2C (0x00496678): not ported yet
+
+
+// 0x0049AE90
+MethodTreeMgr* Framework105C64::createMethodTreeMgr(Heap* heap) { return MethodTreeMgr49546C::create(heap); }
 
 }  // namespace sead

@@ -80,6 +80,12 @@ StartUp runStartUp() {
     return made;
 }
 
+// 0x00101288
+void runFramework(StartUp& made) {
+    sead::Heap* root = sead::HeapMgr::sRootHeaps.count > 0 ? sead::HeapMgr::sRootHeaps.items[0] : nullptr;
+    made.framework->run(root, made.runArg, made.runArg2.m00, made.runArg2.m04);
+}
+
 // 0x00103198
 void AppFramework::selectDisplayMode(bool second) {
     nn::gx::setDisplayMode(second ? 0x702 : 0x700);
