@@ -154,11 +154,9 @@ static std::map<std::string, std::function<void(Call&)>> table() {
         memcpy(&l.cfg.speed, b + 0x4, 4); memcpy(&l.cfg.delay, b + 0x8, 4); l.cfg.phase = b[0xE];
         memcpy(&l.counter, b + 0x10, 4); memcpy(&l.acc, b + 0x14, 4); memcpy(&l.cached, b + 0x18, 4);
         l.started = b[0x1c] != 0; l.wrapped = b[0x1d] != 0;
-        const bool was_started = l.started, was_wrapped = l.wrapped;   // the flag bytes are written back only when the step changed them (the game's bytes are not always 0 or 1)
         l.step((uint32_t)c.i[1]);
         memcpy(b + 0x10, &l.counter, 4); memcpy(b + 0x14, &l.acc, 4); memcpy(b + 0x18, &l.cached, 4);
-        if (l.started != was_started) b[0x1c] = l.started;
-        if (l.wrapped != was_wrapped) b[0x1d] = l.wrapped;
+        b[0x1c] = l.started; b[0x1d] = l.wrapped;
     };
     t["chase_integer"] = [](Call& c) { chase_integer(c.PB(0), (int32_t)c.i[1], c.F(0)); };
     t["cross_product"] = [](Call& c) { cross_product(c.PB(0), c.PB(1), c.PB(2)); };

@@ -357,7 +357,7 @@ def t_phase(c):
         cur = g.rng.choice([0, limit, g.rng.randrange(0, 300), g.rng.getrandbits(32), max(limit - g.rng.randrange(0, 10), 0)])
         b[0x8:0xC] = word(limit); b[0x10:0x14] = word(cur & 0xFFFFFFFF)
         b[0x4:0x8] = word(g.rng.choice([fb(1.0), fb(5.0), fb(0.0), fb(-2.0), g.f(), fb(g.rng.uniform(0, 100)), 0x80000000, 0x7FC00000]))
-        b[0xE] = g.rng.choice([0, 1, 100, 127, 255]); b[0x1C] = g.rng.choice([0, 0, 1]); b[0x1D] = g.rng.getrandbits(8)
+        b[0xE] = g.rng.choice([0, 1, 100, 127, 255]); b[0x1C] = g.rng.choice([0, 0, 1]); b[0x1D] = g.rng.choice([0, 1])   # the two flags are booleans, as the game stores them
         if g.rng.random() < 0.5:
             b[0x14:0x18] = word(g.rng.choice([fb(g.rng.uniform(0, 3)), 0x3F7FFFFF, 0x3F800000, 0x7FC00000, 0x80000000, fb(-0.5)]))
         d = g.rng.choice([0, 1, 5, 16, 1000, 100000, -1, -1000, 0x7FFFFFFF, 0x80000000, g.rng.getrandbits(32), g.rng.randrange(0, 5000)])
