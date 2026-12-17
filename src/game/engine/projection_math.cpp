@@ -3,11 +3,16 @@
 #include <cstring>
 
 #include "../../crt/arm_arith.h"
+#include "../../crt/arm_mul_fz.h"
 
 namespace albw {
 
 namespace {
 float field(const uint8_t* o, int off) { float f; memcpy(&f, o + off, 4); return f; }
+// The matrix as the VFP leaves it: a NaN is its default NaN, whatever sign and payload the host gives one (arm_float.h).
+void store_matrix(float out[16], const float m[16]) {
+    for (int i = 0; i < 16; i++) out[i] = albw_f32_canon(m[i]);
+}
 }  // namespace
 
 void mtx44_swap_first_rows(float m[16]) {   // 0x0049AFD0
@@ -43,11 +48,11 @@ void projection_perspective_matrix(const uint8_t* o, float out[16]) {   // 0x005
     const float c6 = tpb * inv_h;
     const float fmn = far_ - near_;
     const float inv_d = one / fmn;
-    const float c10 = -(far_ * inv_d);
+    const float c10 = -albw_f32_mul_fz(far_, inv_d);   // flush-to-zero before rounding, as the VFP (arm_mul_fz.h)
     const float fn = far_ * near_;
-    const float c11 = -(fn * inv_d);
+    const float c11 = -albw_f32_mul_fz(fn, inv_d);
     const float o16[16] = {c0, zero, c2, zero, zero, c5, c6, zero, zero, zero, c10, c11, zero, zero, -1.0f, zero};
-    memcpy(out, o16, sizeof o16);
+    store_matrix(out, o16);
 }
 
 void projection_frustum_matrix(const uint8_t* o, float out[16]) {   // 0x0057EFC0
@@ -67,11 +72,11 @@ void projection_frustum_matrix(const uint8_t* o, float out[16]) {   // 0x0057EFC
     const float c6 = cpd * inv_y;
     const float fmn = far_ - near_;
     const float inv_d = one / fmn;
-    const float c10 = -(far_ * inv_d);
+    const float c10 = -albw_f32_mul_fz(far_, inv_d);   // flush-to-zero before rounding, as the VFP (arm_mul_fz.h)
     const float fn = far_ * near_;
-    const float c11 = -(fn * inv_d);
+    const float c11 = -albw_f32_mul_fz(fn, inv_d);
     const float o16[16] = {c0, zero, c2, zero, zero, c5, c6, zero, zero, zero, c10, c11, zero, zero, -1.0f, zero};
-    memcpy(out, o16, sizeof o16);
+    store_matrix(out, o16);
 }
 
 void projection_ortho_matrix(const uint8_t* o, float out[16]) {   // 0x0057EAFC
@@ -94,7 +99,7 @@ void projection_ortho_matrix(const uint8_t* o, float out[16]) {   // 0x0057EAFC
     const float c10 = -inv_d;
     const float c11 = -(near_ * inv_d);
     const float o16[16] = {c0, zero, zero, c3, zero, c5, zero, c7, zero, zero, c10, c11, zero, zero, zero, one};
-    memcpy(out, o16, sizeof o16);
+    store_matrix(out, o16);
 }
 
 void projection_finish_matrix(const uint8_t* o, float out[16], const float base[16], uint32_t pivot) {   // 0x0057D3E0

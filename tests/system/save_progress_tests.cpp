@@ -3,6 +3,10 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 #include "../../src/platform/system/save_progress.h"
 #include "../../src/platform/system/shadow_links.h"
@@ -134,6 +138,9 @@ static void test_source() {
 
 int main(int argc, char** argv) {
     if (argc == 2 && !strcmp(argv[1], "--crc")) {      // reads bytes on stdin, prints the game's CRC-32 of them (for the test against the original)
+#ifdef _WIN32
+        _setmode(_fileno(stdin), _O_BINARY);   // the bytes are data: no text-mode translation
+#endif
         std::vector<uint8_t> in; int ch;
         while ((ch = getchar()) != EOF) in.push_back((uint8_t)ch);
         printf("%08x\n", save_crc32(in.data(), in.size()));

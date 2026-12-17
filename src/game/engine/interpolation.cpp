@@ -5,7 +5,10 @@
 
 namespace albw {
 // the original compares the float's bits as a signed integer with 1.0's (cmp r0, #0x3f800000; ble)
-static float held_at_one(float v) { return (int32_t)albw_f32_bits(v) <= 0x3F800000 ? v : 1.0f; }
+static float held_at_one(float v) {
+    v = albw_f32_canon(v);   // a NaN is the VFP's default NaN, whose bits are above 1.0's, whatever sign the host gives one (arm_float.h)
+    return (int32_t)albw_f32_bits(v) <= 0x3F800000 ? v : 1.0f;
+}
 }  // namespace albw
 
 namespace albw {

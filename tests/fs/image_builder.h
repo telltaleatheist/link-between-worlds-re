@@ -138,7 +138,7 @@ static void put_sha256(Bytes& b, size_t at, const uint8_t* data, size_t n) {
 
 static Bytes wrap_romfs(const Bytes& l3) {   // IVFC header, a small master hash, level 3 at 0x1000, the two upper levels after it
     const size_t l1 = pad(0x1000 + l3.size(), 0x1000), l2 = pad(l1 + 0x20, 0x1000);
-    Bytes r(std::max(0x1000 + pad(l3.size(), 0x200), pad(l2 + 0x20, 0x200)), 0);
+    Bytes r((std::max)(0x1000 + pad(l3.size(), 0x200), pad(l2 + 0x20, 0x200)), 0);
     memcpy(&r[0], "IVFC", 4);
     put32(r, 4, 0x10000);
     put32(r, 8, 0x20);   // master hash size

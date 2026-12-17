@@ -39,7 +39,7 @@ bool fading_wave_step(uint8_t* wave, const SinCosTable& table) {   // 0x00394E74
         v = albw_vfp_mla(row[2], row[3], frac) - 1.0f;   // cosine, less 1
     else
         v = albw_vfp_mla(row[0], row[1], frac);          // sine
-    float value = v * t * f32_at(wave, 4);
+    float value = albw_f32_canon(v * t * f32_at(wave, 4));   // the VFP's default NaN, whatever the host makes of a NaN (arm_float.h)
     if (albw_fcmp_lo(speed, 0.0f)) value = -value;        // vcmpe, vneglo: a NaN speed does not negate
     put_f32(wave, 0x14, value);
     return true;

@@ -5,6 +5,7 @@
 
 #include "../../crt/arm_float.h"
 #include "../../crt/arm_arith.h"
+#include "../../crt/arm_mul_fz.h"
 
 namespace albw {
 
@@ -55,9 +56,9 @@ static void frustum(float out[16], float l, float r, float b, float t, float n, 
     const float inv_w = one / rml, inv_h = one / tmb, inv_d = one / fmn;
     const float c0 = n2 * inv_w, c2 = rpl * inv_w;
     const float c5 = n2 * inv_h, c6 = tpb * inv_h;
-    const float c11 = nf * inv_d, c10 = f * inv_d;
+    const float c11 = albw_f32_mul_fz(nf, inv_d), c10 = albw_f32_mul_fz(f, inv_d);   // flush-to-zero before rounding, as the VFP (arm_mul_fz.h)
     const float o[16] = {c0, 0, c2, 0, 0, c5, c6, 0, 0, 0, c10, c11, 0, 0, -1.0f, 0};
-    memcpy(out, o, sizeof o);
+    for (int i = 0; i < 16; i++) out[i] = albw_f32_canon(o[i]);   // a NaN is the VFP's default NaN, whatever the host makes of one (arm_float.h)
 }
 
 void mtx44_frustum(float out[16], float l, float r, float b, float t, float n, float f) { frustum(out, l, r, b, t, n, f); }   // 0x003E1E9C

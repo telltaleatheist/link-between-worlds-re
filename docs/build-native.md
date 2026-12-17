@@ -33,7 +33,64 @@ python3 tools/native_report.py build --log build.log                  # sort the
   `dummy_local`, `volatile_dummy`, `__schedule_barrier`). Left out: `hack` with `asm` or `weak` (68 functions),
   `no_source` (173), `excluded_library` (8). `functions.json` names the one variant that matched, so only that file is
   compiled. That is 15,849 files for 18,960 functions (a file can define several).
-- Mac-only so far: the Homebrew prefix in the command. Nothing else is platform-specific; Windows and Linux are not tried.
+- The Homebrew prefix in the command is the Mac's; Linux and Windows are below (ALBW-106).
+
+## Linux (x86-64)
+
+Checked 2026-12-16 on Ubuntu 24.04 under WSL2, from a fresh clone with the submodule (`git submodule update --init`).
+
+```sh
+# SDL3 3.4 is not in Ubuntu 24.04's packages: build it once into a prefix. A headless build still needs the joystick drivers the input tests use,
+# and SDL turns the virtual joystick (what tests/input drives) on only with HIDAPI.
+cmake -S SDL -B sdl-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$HOME/sdl3 -DSDL_UNIX_CONSOLE_BUILD=ON \
+      -DSDL_HIDAPI=ON -DSDL_VIRTUAL_JOYSTICK=ON -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_X11=OFF -DSDL_WAYLAND=OFF -DSDL_LIBUDEV=OFF -DSDL_DBUS=OFF
+ninja -C sdl-build install
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$HOME/sdl3
+ninja -C build albw_viewer                                           # gcc 13 and clang 20 (with libstdc++) both build it
+SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy build/albw_viewer --headless --frames 120 --dump game.3ds --write-dir scratch/
+```
+
+The ledger tests need `clang++` (a recent one: `-fdenormal-fp-math=preserve-sign`), `pkg-config` finding SDL3 (`PKG_CONFIG_PATH=$HOME/sdl3/lib/pkgconfig`,
+`LD_LIBRARY_PATH=$HOME/sdl3/lib`) and Python with `unicorn` and `capstone`. Keep the host's results in their own ledger file (`ALBW_TEST_LEDGER`).
+
+## Windows (x64)
+
+Checked 2026-12-16 on Windows 11 with MSVC 19.5 (Visual Studio 2026 Community, `/fp:precise` is the default) and the SDL3 VC development package.
+
+```bat
+call "...\VC\Auxiliary\Build\vcvars64.bat"
+cmake -S . -B build-msvc -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:/path/to/SDL3-3.4.8 -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+ninja -C build-msvc albw_viewer
+copy C:\path\to\SDL3-3.4.8\lib\x64\SDL3.dll build-msvc
+set SDL_VIDEO_DRIVER=dummy & set SDL_AUDIO_DRIVER=dummy
+build-msvc\albw_viewer.exe --headless --frames 120 --dump game.3ds --write-dir scratch
+```
+
+The platform tests build with `clang++` (LLVM for Windows, in the Visual Studio command prompt for the headers) through the ledger; `pkg-config` (pkgconf) with a
+small `sdl3.pc` pointing at the SDL3 package gives them the flags. See "Results on other hosts" for what does not run there yet.
+
+## Results on other hosts
+
+(ALBW-106, 2026-12-16.) The frame the viewer draws after 120 steps on the reference dump is byte-identical on the Mac, Linux (gcc) and Windows (MSVC),
+and so is the page count line of `--pages`.
+
+The platform tests, every ledger test run once on each host with its own ledger file: all pass on Linux and on Windows except the groups below, which are
+about the test harness or upstream's compiled code, not our game code, and are left for the lead.
+
+- **Windows, harness:** `tests/differential/native.py` builds the original's matched functions with `-fPIC`, which clang refuses for the Windows target
+  (`unsupported option '-fPIC'`). Every test that builds one of them stops there: `arith_*`, `conv_*`, `cross_*`, `nan_default`, `round60_*`, `strlen_*`
+  and `upstream_*`. The Unicorn side itself was not reached, so whether its calling convention works on Windows is **not checked**.
+- **Linux and Windows, upstream's code:** a set of `upstream_*` tests compare upstream's compiled code with the original and differ where a NaN is
+  produced: x86-64 gives a different sign and payload than the VFP's default NaN. Our own code uses `albw_f32_canon` (`src/crt/arm_float.h`) and
+  `albw_f32_mul_fz` (`src/crt/arm_mul_fz.h`) where a NaN or a flushed product can be seen; upstream's files are not ours to change here.
+- **Not decided:** SSE flushes a denormal result after rounding, the VFP before it. `albw_f32_mul_fz` covers the product in the projection matrices; other
+  places that can show it are not searched.
+
+What the cross-host runs found and fixed here: MSVC's lack of `__attribute__((format))`, the `max` macro, `std::vector<std::pair<std::string, T>>` of an
+incomplete `T` (libstdc++ refuses it; `ByamlField` now), a NaN's sign in four engine functions, a flush-to-zero product in the projection matrices, and a
+test program reading its stdin in Windows text mode. A build of SDL3 for the tests needs the virtual joystick (the input tests drive it), which SDL builds
+only with HIDAPI on; and an `rpath` in `sdl3.pc` is read by `datapath_binary_clean` as a build-machine path, so use a `.pc` without one.
+
 
 ## Result
 

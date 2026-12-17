@@ -138,7 +138,7 @@ static ByamlNode F(double v) { ByamlNode n; n.kind = ByamlKind::Float; n.f = (fl
 static ByamlNode S(const std::string& s) { ByamlNode n; n.kind = ByamlKind::String; n.s = s; return n; }
 static ByamlNode B(bool v) { ByamlNode n; n.kind = ByamlKind::Bool; n.b = v; return n; }
 static ByamlNode A(std::vector<ByamlNode> v) { ByamlNode n; n.kind = ByamlKind::Array; n.items = std::move(v); return n; }
-static ByamlNode H(std::vector<std::pair<std::string, ByamlNode>> v) { ByamlNode n; n.kind = ByamlKind::Hash; n.fields = std::move(v); return n; }
+static ByamlNode H(std::vector<ByamlField> v) { ByamlNode n; n.kind = ByamlKind::Hash; n.fields = std::move(v); return n; }
 
 static bool parse(const Bytes& b, ByamlNode* r, std::string* err) { return byaml_parse(b.data(), b.size(), r, err); }
 
@@ -297,7 +297,7 @@ static void test_by_limits() {
 // ---- the stage reader --------------------------------------------------------------------------------------------------------------
 
 static ByamlNode actor(int id, int type, int unique, std::vector<ByamlNode> arg, std::vector<ByamlNode> flg, const char* name, int serial) {
-    std::vector<std::pair<std::string, ByamlNode>> f = {{"ARG", A(arg)}, {"CLP", I(-1)}, {"FLG", A(flg)}, {"ID", I(id)}, {"LNK", A({})},
+    std::vector<ByamlField> f = {{"ARG", A(arg)}, {"CLP", I(-1)}, {"FLG", A(flg)}, {"ID", I(id)}, {"LNK", A({})},
         {"RIL", A({})}, {"SRT", A({F(1), F(1), F(1), F(0), F(0.5), F(0), F(10), F(20), F(30)})}, {"TYP", I(type)}, {"UNQ", I(unique)}};
     if (name) f.push_back({"NME", S(name)});
     if (serial >= 0) f.push_back({"SER", I(serial)});

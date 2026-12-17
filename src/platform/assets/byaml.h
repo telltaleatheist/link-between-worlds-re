@@ -13,6 +13,8 @@ namespace albw_assets {
 
 enum class ByamlKind : uint8_t { Null, Bool, Int, UInt, Float, Int64, UInt64, Double, String, Binary, Array, Hash };
 
+struct ByamlField;   // a hash entry; defined after ByamlNode, which a standard library may not hold in a std::pair while it is incomplete
+
 struct ByamlNode {
     ByamlKind kind = ByamlKind::Null;
     bool b = false;
@@ -21,7 +23,7 @@ struct ByamlNode {
     double f = 0;                  // Float (exactly the 32-bit value) and Double
     std::string s;                 // String; Binary holds its bytes here too
     std::vector<ByamlNode> items;  // Array
-    std::vector<std::pair<std::string, ByamlNode>> fields;   // Hash, in the file's order (sorted by key index)
+    std::vector<ByamlField> fields;   // Hash, in the file's order (sorted by key index)
 
     bool is_number() const { return kind == ByamlKind::Int || kind == ByamlKind::UInt || kind == ByamlKind::Float || kind == ByamlKind::Int64 ||
                                     kind == ByamlKind::UInt64 || kind == ByamlKind::Double; }
@@ -30,6 +32,11 @@ struct ByamlNode {
     int64_t as_int() const;
     // A hash field by name, or null.
     const ByamlNode* find(const std::string& key) const;
+};
+
+struct ByamlField {
+    std::string first;   // the key
+    ByamlNode second;    // the value
 };
 
 constexpr int kByamlMaxDepth = 64;

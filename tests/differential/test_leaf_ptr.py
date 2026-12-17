@@ -188,7 +188,7 @@ def vectors(c):
     check_ptr(c, 0x115DAC, 'vec3_scale_add', 28, [3, 3, 3], outs=1, seed=32, floats=1)
 
 
-CAM = ENG + ['src/game/engine/camera_math.h', 'src/game/engine/camera_math.cpp', 'src/game/common/lz_leaves.h', 'src/game/common/lz_leaves.cpp', 'src/crt/game_sine.h']
+CAM = ENG + ['src/game/engine/camera_math.h', 'src/game/engine/camera_math.cpp', 'src/crt/arm_mul_fz.h', 'src/game/common/lz_leaves.h', 'src/game/common/lz_leaves.cpp', 'src/crt/game_sine.h']
 
 
 def check_cam(c, addr, name, size, sizes, count=600, outs=1, seed=1, waive=(), ints_fn=None, floats=0, special_gen=None, fl_mode=None):

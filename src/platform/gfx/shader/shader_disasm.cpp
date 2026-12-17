@@ -11,7 +11,12 @@ namespace shader {
 
 namespace {
 
-std::string fmt(const char* f, ...) __attribute__((format(printf, 1, 2)));
+#if defined(__GNUC__) || defined(__clang__)
+#define ALBW_PRINTF_CHECK __attribute__((format(printf, 1, 2)))
+#else
+#define ALBW_PRINTF_CHECK
+#endif
+std::string fmt(const char* f, ...) ALBW_PRINTF_CHECK;
 std::string fmt(const char* f, ...) {
     char buf[256];
     va_list ap;
