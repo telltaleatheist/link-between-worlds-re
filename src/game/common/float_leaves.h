@@ -17,9 +17,6 @@ void lower_value_by_75(uint8_t* self);
 // and the byte at +0x48 becomes 2.
 void scale_pair_when_active(uint8_t* self, float scale);
 
-// 0x00413F7C: the float at +0x44 becomes a + 1 (0 when that is below 0); when it changes, bit 3 of the halfword at +0x20 is set.
-void set_clamped_value_44(uint8_t* self, float a);
-
 // 0x0041F5E4: appends a vertex to the batch: the 16-byte slot at +0x88 + 16 * count (count: the byte at +0x30) gets the base at
 // +0x5FC (x, y, z, weight at +0x608); each of the delta bytes at +0x5F8, +0x5F9, +0x5FA, and +0x5FB (when the weight is above 1)
 // adds delta * 1/256, 1/16, 1/64 and 1/4 to its component; the count goes up by one (a byte, so 255 wraps to 0).
@@ -56,10 +53,6 @@ uint8_t step_index(uint8_t a, int32_t b, int32_t c);
 // 0x002F14EC: starts a turn: the float at +0xC70 becomes distance, the word at +0xC68 the low word of degrees * 2^32 / 360 cut to a
 // 64-bit integer, the word at +0xC78 duration, +0xC7C 1 / duration (0 for 0) and the word at +0xC74 0.
 void start_turn(uint8_t* self, float distance, float degrees, uint32_t duration);
-
-// 0x0041D698: moves a counter at +0x10 toward its limit at +0x8 by d; the part of d past the limit advances the phase at +0x14 by
-// (float at +0x4) * d / 1000, kept to its fraction, and sets the byte at +0x1D when the phase reached 1.
-void advance_phase(uint8_t* self, int32_t d);
 
 // 0x0051D2CC: the integer at self moves toward target by (target - value) * rate, cut toward zero.
 void chase_integer(uint8_t* self, int32_t target, float rate);

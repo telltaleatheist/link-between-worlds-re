@@ -199,6 +199,8 @@ struct SoundVoiceOut {   // the voice's fields after the game's setters (0x24, 0
     bool pan_set;   // false for a track of more than two channels: the game sets no pan
 };
 void game_sound_voice(const SoundTrackIn& t, const SoundPlayerIn& p, int channel, SoundVoiceOut* out);
+// The main send's value (the setter at game 0x413F7C): a + 1, 0 when that is below 0; a NaN made by the sum is the 3DS's default NaN.
+float game_main_send_value(float a);
 
 // ---- a voice's filters (game 0x414730 applies them; 0x413810, 0x3DE458 and the preset functions form them) -----------------------------
 // The one-pole filter's cut-off in Hz for a voice's value (+0x38; 1.0 and above is open, 0 to about 0.1356 is 80 Hz): 0x413810.

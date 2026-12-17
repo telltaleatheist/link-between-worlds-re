@@ -45,7 +45,7 @@ address	ours	upstream_source	callers_to_switch
 002D3B08	src/game/common/float_leaves.cpp lower_value_by_300	src/work7/gpt25/func_002D3B08.cpp	-
 002D3B54	src/game/common/float_leaves.cpp lower_value_by_150	src/work7/gpt25/func_002D3B54.cpp	-
 0037C320	src/game/common/float_leaves.cpp scale_pair_when_active	src/work7/gpt26/func_0037C320.cpp	-
-00413F7C	src/game/common/float_leaves.cpp set_clamped_value_44	src/work7/ds5/func_00413F7C.cpp	-
+00413F7C	src/platform/audio/seq_math.cpp game_main_send_value	src/work7/ds5/func_00413F7C.cpp	-
 0041F5E4	src/game/common/float_leaves.cpp append_vertex	src/work8/lead/matched_1020/0041F5E4.cpp	-
 004F86FC	src/game/common/float_leaves.cpp set_squared_radius	src/work7/gpt20/func_004F86FC.cpp	-
 00280948	src/game/common/float_leaves.cpp set_scale_from_distance	src/work8/lead/matched_1020/00280948.cpp	-
@@ -56,7 +56,7 @@ address	ours	upstream_source	callers_to_switch
 0040D914	src/game/common/float_leaves.cpp set_nonnegative_c4	src/work7/ds5/func_0040D914.cpp	-
 002AB1CC	src/game/common/float_leaves.cpp step_index	src/work8/lead/matched_1020/002AB1CC.c	-
 002F14EC	src/game/common/float_leaves.cpp start_turn	src/work8/lead/matched_1020/002F14EC.cpp	-
-0041D698	src/game/common/float_leaves.cpp advance_phase	src/work8/lead/matched_1020/0041D698.c	-
+0041D698	src/platform/audio/seq_math.cpp Lfo::step	src/work8/lead/matched_1020/0041D698.c	-
 0051D2CC	src/game/common/float_leaves.cpp chase_integer	src/work7/gpt28/func_0051D2CC.cpp	-
 005142F8	src/game/common/float_leaves.cpp chase_angle_toward_zero	src/work7/gpt20/func_005142F8.cpp	-
 00489A8C	src/game/common/float_leaves.cpp start_ramp	src/work7/ds5/f_00489A8C.cpp	-

@@ -25,6 +25,7 @@ VEC = ['src/game/engine/vec_leaves.h', 'src/game/engine/vec_leaves.cpp'] + ARITH
 FLT = ['src/game/common/float_leaves.h', 'src/game/common/float_leaves.cpp', 'src/game/crt/float_to_s64.h', 'src/game/crt/float_to_s64.cpp'] + ARITH
 REC = ['src/game/common/record_leaves.h', 'src/game/common/record_leaves.cpp'] + ARITH
 S64 = ['src/game/crt/float_to_s64.h', 'src/game/crt/float_to_s64.cpp', 'src/crt/arm_arith.h']
+SEQ = ['src/platform/audio/seq_math.h', 'src/platform/audio/seq_math.cpp']
 ME = ['tests/differential/test_hand_x86.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'src/crt/arm_float.h']
 
 ORDINARY = [0x3F800000, 0xBF800000, 0x40000000, 0x3F000000, 0xC0A00000, 0x41200000, 0x42C80000, 0x3DCCCCCD]
@@ -216,7 +217,7 @@ def t_scale_pair(c):
     run(c, 0x37C320, 'scale_pair_when_active', FLT, cases, 56)
 
 
-@test('hand_set_clamped_value_413f7c', sources=FLT + ME)
+@test('hand_set_clamped_value_413f7c', sources=FLT + SEQ + ME)
 def t_clamped(c):
     g = Gen(1292)
     cases = []
@@ -231,7 +232,7 @@ def t_clamped(c):
         cases.append({'ints': [0], 'floats': [a], 'bufs': [bytes(b)], 'ptr_regs': [0]})
     cases += [{'ints': [0], 'floats': [a], 'bufs': [put(bytes(0x48), 0x44, w)], 'ptr_regs': [0]} for a, w in
               ((0xBF800000, 0), (0xBF800000, 0x80000000), (0xC0000000, 0), (0x7FC00000, 0x7FC00000), (0x7FC00000, 0xFFC00000), (0x3F800000, 0x40000000))]
-    run(c, 0x413F7C, 'set_clamped_value_44', FLT, cases, 68)
+    run(c, 0x413F7C, 'set_clamped_value_44', FLT + SEQ, cases, 68)
 
 
 @test('hand_append_vertex_41f5e4', sources=FLT + ME)
@@ -346,7 +347,7 @@ def t_turn(c):
     run(c, 0x2F14EC, 'start_turn', FLT, cases, 112)
 
 
-@test('hand_advance_phase_41d698', sources=FLT + ME)
+@test('hand_advance_phase_41d698', sources=FLT + SEQ + ME)
 def t_phase(c):
     g = Gen(1303)
     cases = []
@@ -365,7 +366,7 @@ def t_phase(c):
         b = bytearray(g.buf(0x20, 'ord'))
         b[0x8:0xC] = word(0); b[0x10:0x14] = word(0); b[0x4:0x8] = word(rate); b[0x1C] = 1
         cases.append({'ints': [0, d], 'bufs': [bytes(b)], 'ptr_regs': [0]})
-    run(c, 0x41D698, 'advance_phase', FLT, cases, 188)
+    run(c, 0x41D698, 'advance_phase', FLT + SEQ, cases, 188)
 
 
 @test('hand_chase_integer_51d2cc', sources=FLT + ME)

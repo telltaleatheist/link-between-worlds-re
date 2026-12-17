@@ -27,17 +27,6 @@ void scale_pair_when_active(uint8_t* self, float scale) {   // 0x0037C320
     put_f32(self, 0x44, albw_f32_canon(b * scale));
 }
 
-void set_clamped_value_44(uint8_t* self, float a) {   // 0x00413F7C
-    float v = a + 1.0f;
-    const bool below = albw_fcmp_lo(v, 0.0f) != 0;
-    const float old = f32(self, 0x44);
-    if (below) v = 0.0f;
-    v = albw_f32_canon(v);
-    if (albw_fcmp_eq(old, v)) return;
-    put_u16(self, 0x20, (uint16_t)(u16(self, 0x20) | 8u));
-    put_f32(self, 0x44, v);
-}
-
 void append_vertex(uint8_t* self) {   // 0x0041F5E4
     const uint32_t count = self[0x30];
     const uint32_t weight_word = u32(self, 0x608);
@@ -140,32 +129,6 @@ void start_turn(uint8_t* self, float distance, float degrees, uint32_t duration)
     put_u32(self, 0xC78, duration);
     put_f32(self, 0xC7C, duration == 0 ? 0.0f : 1.0f / (float)duration);
     put_u32(self, 0xC74, 0u);
-}
-
-void advance_phase(uint8_t* self, int32_t d) {   // 0x0041D698
-    const uint32_t limit = u32(self, 0x8);
-    const uint32_t cur = u32(self, 0x10);
-    if (cur < limit) {
-        const uint32_t next = cur + (uint32_t)d;
-        if (next <= limit) {
-            put_u32(self, 0x10, next);
-            return;
-        }
-        d = (int32_t)((uint32_t)d - (limit - cur));
-        put_u32(self, 0x10, limit);
-    }
-    const float rate = f32(self, 0x4);
-    if (!albw_fcmp_gt(rate, 0.0f)) return;
-    if (self[0x1C] == 0) {
-        self[0x1C] = 1;
-        put_f32(self, 0x14, albw_f32_canon((float)(uint32_t)self[0xE] * 0.00787401574f));
-    }
-    const float step = (float)d * 0.001f;
-    const float acc = albw_f32_canon(albw_vfp_mla(f32(self, 0x14), rate, step));
-    const uint32_t bits = albw_f32_bits(acc);
-    put_f32(self, 0x14, acc);
-    self[0x1D] = (int32_t)bits >= 0x3F800000 ? 1 : 0;
-    put_f32(self, 0x14, albw_f32_canon(acc - (float)albw_f32_to_s32(acc)));
 }
 
 void chase_integer(uint8_t* self, int32_t target, float rate) {   // 0x0051D2CC

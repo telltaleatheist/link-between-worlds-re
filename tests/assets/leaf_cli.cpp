@@ -130,7 +130,14 @@ static std::map<std::string, std::function<void(Call&)>> table() {
     t["lower_value_by_300"] = [](Call& c) { lower_value_by_300(c.PB(0)); };
     t["lower_value_by_150"] = [](Call& c) { lower_value_by_150(c.PB(0)); };
     t["scale_pair_when_active"] = [](Call& c) { scale_pair_when_active(c.PB(0), c.F(0)); };
-    t["set_clamped_value_44"] = [](Call& c) { set_clamped_value_44(c.PB(0), c.F(0)); };
+    t["set_clamped_value_44"] = [](Call& c) {   // 0x413F7C: the value from seq_math, the store and the dirty bit are this test's glue
+        uint8_t* b = c.PB(0);
+        const float v = albw_audio::game_main_send_value(c.F(0));
+        float old; memcpy(&old, b + 0x44, 4);
+        if (old == v) return;
+        b[0x20] |= 8;
+        memcpy(b + 0x44, &v, 4);
+    };
     t["append_vertex"] = [](Call& c) { append_vertex(c.PB(0)); };
     t["set_squared_radius"] = [](Call& c) { set_squared_radius(c.PB(0), c.F(0), (uint8_t)c.i[1]); };
     t["set_scale_from_distance"] = [](Call& c) { set_scale_from_distance(c.PB(0)); };
@@ -141,7 +148,16 @@ static std::map<std::string, std::function<void(Call&)>> table() {
     t["set_nonnegative_c4"] = [](Call& c) { set_nonnegative_c4(c.PB(0), c.F(0)); };
     t["step_index"] = [](Call& c) { c.r[0] = step_index((uint8_t)c.i[0], (int32_t)c.i[1], (int32_t)c.i[2]); };
     t["start_turn"] = [](Call& c) { start_turn(c.PB(0), c.F(0), c.F(1), c.i[1]); };
-    t["advance_phase"] = [](Call& c) { advance_phase(c.PB(0), (int32_t)c.i[1]); };
+    t["advance_phase"] = [](Call& c) {   // 0x41D698 on seq_math's oscillator
+        uint8_t* b = c.PB(0);
+        albw_audio::Lfo l;
+        memcpy(&l.cfg.speed, b + 0x4, 4); memcpy(&l.cfg.delay, b + 0x8, 4); l.cfg.phase = b[0xE];
+        memcpy(&l.counter, b + 0x10, 4); memcpy(&l.acc, b + 0x14, 4); memcpy(&l.cached, b + 0x18, 4);
+        l.started = b[0x1c] != 0; l.wrapped = b[0x1d] != 0;
+        l.step((uint32_t)c.i[1]);
+        memcpy(b + 0x10, &l.counter, 4); memcpy(b + 0x14, &l.acc, 4); memcpy(b + 0x18, &l.cached, 4);
+        b[0x1c] = l.started; b[0x1d] = l.wrapped;
+    };
     t["chase_integer"] = [](Call& c) { chase_integer(c.PB(0), (int32_t)c.i[1], c.F(0)); };
     t["cross_product"] = [](Call& c) { cross_product(c.PB(0), c.PB(1), c.PB(2)); };
     t["normalize_vector_to"] = [](Call& c) { c.r[0] = (uint32_t)normalize_vector_to(c.PB(0), c.PB(1)); };
