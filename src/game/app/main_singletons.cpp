@@ -1,0 +1,76 @@
+// The small singletons main makes after the resource root, and the run's arguments, decompiled by hand.
+#include "game/app/main_singletons.h"
+
+#include <new>
+
+#include "game/common/not_ported.h"
+#include "game/sead/heap.h"
+
+namespace albw {
+
+Singleton007125B0* Singleton007125B0::sInstance;
+sead::SingletonDisposer<Singleton007125B0>* Singleton007125B0::sSingletonDisposer_;
+Singleton00712588* Singleton00712588::sInstance;
+sead::SingletonDisposer<Singleton00712588>* Singleton00712588::sSingletonDisposer_;
+Singleton00712588* gSingleton00712588At00712470;
+
+namespace {
+
+// The pattern of 0x00101ED4 and 0x00101FBC: with no room the disposer pointer and the instance are left null.
+template <class T>
+T* createSingleton(sead::Heap* heap) {
+    if (!T::sInstance) {
+        void* block = sead::allocFromHeap(T::k3dsSize, heap, 4, sizeof(T));
+        if (!block) {
+            T::sSingletonDisposer_ = nullptr;
+            return nullptr;
+        }
+        T* t = new (block) T(heap, sead::Heap::address3ds(block));
+        T::sSingletonDisposer_ = &t->singletonDisposer;
+        T::sInstance = t;
+    }
+    return T::sInstance;
+}
+
+}  // namespace
+
+// 0x00101ED4
+Singleton007125B0* Singleton007125B0::createInstance(sead::Heap* heap) { return createSingleton<Singleton007125B0>(heap); }
+
+void Singleton007125B0::deleteSingleton_() {
+    notPorted(0x001E2618);
+}
+
+Singleton007125B0::Singleton007125B0(sead::Heap* disposerHeap, uint32_t address3ds)
+    : singletonDisposer(disposerHeap, address3ds), cs(address3ds + 0x30) {}
+
+// 0x00104164
+void LightEvent::initialize(bool flag) {
+    lock = 1;
+    state = flag ? -2 : -1;
+}
+
+// 0x00101FBC
+Singleton00712588* Singleton00712588::createInstance(sead::Heap* heap) { return createSingleton<Singleton00712588>(heap); }
+
+void Singleton00712588::deleteSingleton_() {
+    notPorted(0x002DF418);
+}
+
+Singleton00712588::Singleton00712588(sead::Heap* disposerHeap, uint32_t address3ds)
+    : singletonDisposer(disposerHeap, address3ds) {
+    array18.ptrNum = 0;
+    array18.ptrNumMax = 0;
+    array18.ptrs = nullptr;
+    array18.setBuffer(4, buffer24);
+    event38.initialize(false);
+}
+
+void* createTaskRoot(void*) {
+    notPorted(0x00103C10);
+}
+
+// 0x001031B4
+RunArg::RunArg(uint8_t kind, void* (*factory_)(void*)) : m00(kind), factory(factory_) {}
+
+}  // namespace albw

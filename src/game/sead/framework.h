@@ -9,6 +9,10 @@
 #include "game/sead/list.h"
 #include "game/sead/safe_string.h"
 
+namespace albw {
+class GxAllocator;
+}
+
 namespace sead {
 
 class Arena;
@@ -111,7 +115,7 @@ public:
         float m30 = 1.0f;               // +0x30: a constant 1.0 read from 0x006A8B40
         uint32_t m34 = 0x100000;        // +0x34
         uint32_t m38 = 0x100;           // +0x38
-        uint32_t m3C = 0;               // +0x3C: the 3DS address of the graphics singleton (0x0070BB50) in main
+        albw::GxAllocator* allocator = nullptr;   // +0x3C: the graphics allocator (0x0070BB50) in main
         uint32_t m40 = 0x600000;        // +0x40
         uint32_t m44 = 0x8051;          // +0x44: a GPU format (GL_RGB8's number)
         uint32_t m48 = 0;               // +0x48

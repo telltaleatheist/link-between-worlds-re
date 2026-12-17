@@ -1,0 +1,103 @@
+// The two small singletons main makes in the first root heap after the resource root (0x00101ED4, 0x00101FBC), and
+// what main hands the framework's run (0x001031B4, 0x00103220) (docs/native-objects.md, "The start-up"). What either
+// singleton is for is not known yet: they are named by their instance's address.
+#ifndef ALBW_GAME_APP_MAIN_SINGLETONS_H
+#define ALBW_GAME_APP_MAIN_SINGLETONS_H
+
+#include <cstdint>
+
+#include "game/sead/critical_section.h"
+#include "game/sead/list.h"
+#include "game/sead/ptr_array.h"
+#include "game/sead/singleton.h"
+
+namespace sead {
+class Heap;
+}
+
+namespace albw {
+
+// Two lists of objects whose list nodes are at +0x90 and +0x98, and a lock (0x4C bytes).
+class Singleton007125B0 {
+public:
+    static constexpr uint32_t k3dsSize = 0x4C;
+    static Singleton007125B0* sInstance;                                   // 0x007125B0
+    static sead::SingletonDisposer<Singleton007125B0>* sSingletonDisposer_;     // 0x007125B4
+    // 0x00101ED4: made once in `heap` (the current heap when null); with no room, null.
+    static Singleton007125B0* createInstance(sead::Heap* heap);
+    static void deleteSingleton_();   // the disposer's destructor (0x001E2618) past its check: not ported
+
+    Singleton007125B0(sead::Heap* disposerHeap, uint32_t address3ds);
+
+    sead::SingletonDisposer<Singleton007125B0> singletonDisposer;   // +0x00
+    sead::ListImpl list10;                                          // +0x10
+    int32_t nodeOffset1C = 0x90;                                    // +0x1C: where an element's node is
+    sead::ListImpl list20;                                          // +0x20
+    int32_t nodeOffset2C = 0x98;                                    // +0x2C
+    sead::CriticalSection cs;                                       // +0x30
+};
+
+// What 0x00104164 makes at +0x38 of the next singleton: a word of -1 (-2 when asked with true) beside a word of 1
+// (0x0010818C). It looks like one of nn::os's light synchronization objects; which one is not checked.
+struct LightEvent {
+    void initialize(bool flag);   // 0x00104164
+    int32_t state = 0;            // +0x00
+    int32_t lock = 0;             // +0x04
+};
+
+// A flag word, four bytes, an array of up to four pointers and the event (0x40 bytes). Its address goes in the
+// pointer at 0x00712470.
+class Singleton00712588 {
+public:
+    static constexpr uint32_t k3dsSize = 0x40;
+    static Singleton00712588* sInstance;                                   // 0x00712588
+    static sead::SingletonDisposer<Singleton00712588>* sSingletonDisposer_;     // 0x0071258C
+    // 0x00101FBC: made once in `heap` (the current heap when null); with no room, null.
+    static Singleton00712588* createInstance(sead::Heap* heap);
+    static void deleteSingleton_();   // the disposer's destructor (0x002DF418) past its check: not ported
+
+    Singleton00712588(sead::Heap* disposerHeap, uint32_t address3ds);
+
+    sead::SingletonDisposer<Singleton00712588> singletonDisposer;   // +0x00
+    uint32_t m10 = 0;                                               // +0x10
+    uint8_t m14[4] = {};                                            // +0x14
+    sead::PtrArrayImpl array18;                                     // +0x18, over `buffer24`
+    void* buffer24[4] = {};                                         // +0x24
+    uint32_t m34 = 0xF;                                             // +0x34
+    LightEvent event38;                                             // +0x38
+};
+
+// The word at +8 of the struct at 0x00712468, which main sets to the singleton above; 167 places read that struct.
+extern Singleton00712588* gSingleton00712588At00712470;
+
+// 0x00103C10: the factory of the task manager's root task ("TaskRoot"), given to the run. Not ported, stops the
+// program if called.
+void* createTaskRoot(void* arg);
+
+// One of RunArg's four entries (0x14 bytes; 0x00105C38).
+struct RunArgEntry {
+    uint32_t words[4] = {};
+    uint8_t bytes[3] = {};
+};
+
+// What main builds on its stack for the framework's run (0x80 bytes; 0x001031B4), from {2, createTaskRoot}.
+struct RunArg {
+    RunArg(uint8_t kind, void* (*factory)(void*));   // 0x001031B4
+    uint8_t m00;                 // +0x00: the word's other three bytes are what the stack held
+    void* (*factory)(void*);     // +0x04
+    RunArgEntry entries[4];      // +0x08
+    uint32_t m58[7] = {};        // +0x58
+    int32_t m74 = -1;            // +0x74
+    uint8_t m78 = 1;             // +0x78
+    uint32_t m7C = 0;            // +0x7C
+};
+
+// What 0x00103220 makes for the run: {0, -1}.
+struct RunArg2 {
+    uint32_t m00 = 0;
+    int32_t m04 = -1;
+};
+
+}  // namespace albw
+
+#endif

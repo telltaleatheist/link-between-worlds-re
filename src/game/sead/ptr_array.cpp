@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "crt/arm_int.h"
+#include "game/sead/heap.h"
 
 namespace sead {
 
@@ -17,6 +18,27 @@ void PtrArrayImpl::insert(int32_t idx, void* ptr) {
         std::memmove(ptrs + idx + 1, ptrs + idx, static_cast<std::size_t>(ptrNum - idx) * sizeof(void*));
     ptrs[idx] = ptr;
     ptrNum = albw_s32_add(ptrNum, 1);
+}
+
+// 0x0010B3EC sead::PtrArrayImpl::setBuffer
+void PtrArrayImpl::setBuffer(int32_t max, void** buffer) {
+    if (max <= 0 || !buffer)
+        return;
+    ptrNum = 0;
+    ptrNumMax = max;
+    ptrs = buffer;
+}
+
+// 0x0010B380 sead::PtrArrayImpl::allocBuffer: the buffer charged at 4 bytes a pointer, as on the 3DS
+void PtrArrayImpl::allocBuffer(int32_t max, Heap* heap, int32_t alignment) {
+    if (max <= 0)
+        return;
+    void* buffer = allocFromHeap(uint32_t(max) * 4, heap, alignment, std::size_t(max) * sizeof(void*));
+    if (!buffer)
+        return;
+    ptrs = static_cast<void**>(buffer);
+    ptrNum = 0;
+    ptrNumMax = max;
 }
 
 }  // namespace sead

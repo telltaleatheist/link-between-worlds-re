@@ -13,7 +13,11 @@
 #include <vector>
 
 #include "game/app/app_framework.h"
+#include "game/app/main_singletons.h"
+#include "game/app/resource_root.h"
+#include "game/graphics/gx_allocator.h"
 #include "game/sdk/ctr_host.h"
+#include "game/sdk/gx.h"
 #include "game/sdk/os_memory.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/file_device.h"
@@ -216,10 +220,16 @@ std::string framework(const albw::AppFramework* fw) {
                       hex(fw->m24) + "," + hex(fw->m28) + "," + safe(fw->s2C) + "," + safe(fw->s34) + "," +
                       safe(fw->s3C) + "," + hex(fw->m44) + "," +
                       hex(fw->m48 == &sead::GameFramework::callback10D3D0 ? 0x0010D3D0 : 1) + "," + hex(fw->m4C) + ":";
-    uint32_t words[20];
-    std::memcpy(words, &fw->createArg, sizeof words);
-    for (int i = 0; i < 20; ++i)
-        out += (i ? "," : "") + hex(words[i]);
+    const sead::GameFrameworkCtr::CreateArg& a = fw->createArg;
+    auto f = [](float v) {
+        uint32_t b;
+        std::memcpy(&b, &v, 4);
+        return hex(b);
+    };
+    out += hex(uint32_t(a.m00)) + "," + hex(uint32_t(a.m04)) + "," + hex(uint32_t(a.m08)) + "," + hex(uint32_t(a.m0C)) +
+           "," + hex(a.m10) + "," + hex(a.m14) + "," + hex(a.m18) + "," + hex(a.m1C) + "," + hex(a.m20) + "," +
+           f(a.m24) + "," + f(a.m28) + "," + f(a.m2C) + "," + f(a.m30) + "," + hex(a.m34) + "," + hex(a.m38) + "," +
+           hex(addr(a.allocator)) + "," + hex(a.m40) + "," + hex(a.m44) + "," + hex(a.m48) + "," + hex(a.m4C);
     out += ":" + hex(fw->mA0) + "," + hex(fw->mA8) + "," + hex(fw->mAC) + "," + hex(fw->tickB0) + "," +
            hex(fw->tickB8) + "," + hex(fw->mC0) + ":" + screens(fw->screens, at + 0xD4) + ":" + hex(fw->m11C) + "," +
            hex(fw->m120) + "," + hex(fw->m124) + "," + hex(fw->m148) + "," + hex(fw->m14C) + "," + hex(fw->tick150) +
@@ -229,6 +239,108 @@ std::string framework(const albw::AppFramework* fw) {
     out += "," + hex(fw->m188) + "," + hex(fw->m189) + "," + hex(fw->m18A) + "," + hex(fw->m18B) + "," +
            hex(fw->m18C) + "," + hex(fw->m190);
     return out;
+}
+
+std::string region(const albw::VramRegion* r) {
+    if (!r)
+        return "-";
+    return hex(addr(r)) + ":" + hex(r->base) + "," + hex(r->size) + "," + hex(r->cursor) + "," + hex(r->mark) + "," +
+           hex(r->bank);
+}
+
+std::string allocator() {
+    const albw::GxAllocator* a = albw::GxAllocator::sInstance;
+    std::string out = "A" + hex(addr(a)) + "," + hex(addrOf(albw::GxAllocator::sSingletonDisposer_));
+    if (a)
+        out += "," + hex(a->m04) + "," + hex(heapOf(a->singletonDisposer)) + "," + region(a->vramA) + "," +
+               region(a->vramB) + "," + hex(addr(a->currentA)) + "," + hex(addr(a->currentB)) + "," +
+               hex(addrOf(a->fcramHeap));
+    return out;
+}
+
+// An array as the original holds it: its counts, then where its buffer is (`own` when it is the one at `ownAt`).
+std::string ptrArray(const sead::PtrArrayImpl& p, const void* own, uint32_t ownAt) {
+    return hex(uint32_t(p.ptrNum)) + "," + hex(uint32_t(p.ptrNumMax)) + "," +
+           hex(p.ptrs && static_cast<const void*>(p.ptrs) == own ? ownAt : addr(p.ptrs));
+}
+
+std::string slot(const albw::ResourceSlot& s, uint32_t at) {
+    return " s" + hex(addrOf(s.heap)) + "," + hex(s.m04) + "," + hex(s.m08) + "," + ptrArray(s.resources, s.buffer, at + 0x18);
+}
+
+std::string vramSlots(const albw::VramSlots* v) {
+    if (!v)
+        return " v-";
+    std::string out = " v" + hex(addr(v));
+    for (const albw::VramSlot& s : v->slots)
+        out += ";" + region(s.a) + "," + region(s.b) + "," + hex(uint32_t(s.m08)) + "," + hex(s.m0C) + "," + hex(s.m0D);
+    return out + ";" + hex(uint32_t(v->current));
+}
+
+std::string anyDevice(const sead::AnyFileDevice* d) {
+    if (!d)
+        return " a-";
+    std::string out = " a" + hex(d->objectAddress3ds) + "," + hex(addrOf(d->disposerHeap)) + ",'" + d->driveName.cstr() +
+                      "'," + hex(d->permission) + "," + hex(d->listNode.list ? 1 : 0) + "," +
+                      ptrArray(d->devices, nullptr, 0) + "," + hex(d->m5C);
+    for (int32_t i = 0; i < d->devices.size(); ++i) {
+        const sead::FileDevice* c = d->devices.at(i);
+        out += c ? " c" + hex(c->objectAddress3ds) + "," + hex(addrOf(c->disposerHeap)) + ",'" + c->driveName.cstr() +
+                       "'," + hex(c->permission) + "," + hex(c->listNode.list ? 1 : 0)
+                 : std::string(" c0");
+    }
+    return out;
+}
+
+std::string resourceRoot() {
+    const albw::ResourceRoot* r = albw::ResourceRoot::sInstance;
+    std::string out = "Q" + hex(addr(r)) + "," + hex(addrOf(albw::ResourceRoot::sSingletonDisposer_));
+    if (!r)
+        return out;
+    const uint32_t at = addr(r);
+    out += "," + hex(heapOf(r->singletonDisposer));
+    const albw::ResourceSlot* all[10] = {&r->slots[0], &r->slots[1], &r->slots[2], &r->slots[3], &r->slots[4],
+                                         &r->slots[5], &r->slots[6], &r->m1628, &r->m1950, &r->m1C78};
+    uint32_t current = addr(r->currentResources);
+    for (int i = 0; i < 10; ++i) {
+        out += slot(*all[i], at + 0x10 + uint32_t(i) * 0x328);
+        if (r->currentResources == &all[i]->resources)
+            current = at + 0x10 + uint32_t(i) * 0x328 + 0xC;
+    }
+    out += " r" + hex(r->m1FA0) + "," + hex(uint32_t(r->current)) + "," + hex(addrOf(r->currentHeap)) + "," +
+           hex(current) + "," + hex(addr(r->vramSlots)) + "," + hex(heapOf(r->cs)) + "," + hex(addr(r->anyDevice));
+    for (uint32_t w : r->m1FD4)
+        out += "," + hex(w);
+    return out + vramSlots(r->vramSlots) + anyDevice(r->anyDevice);
+}
+
+std::string emptyList(const sead::ListImpl& l) {
+    return l.front() == l.end() && l.back() == l.end() && l.count == 0 ? "e" : "x";
+}
+
+std::string singletons() {
+    const albw::Singleton007125B0* s = albw::Singleton007125B0::sInstance;
+    std::string out = "L" + hex(addr(s)) + "," + hex(addrOf(albw::Singleton007125B0::sSingletonDisposer_));
+    if (s)
+        out += "," + hex(heapOf(s->singletonDisposer)) + "," + emptyList(s->list10) + "," + hex(uint32_t(s->nodeOffset1C)) +
+               "," + emptyList(s->list20) + "," + hex(uint32_t(s->nodeOffset2C)) + "," + hex(heapOf(s->cs));
+    const albw::Singleton00712588* e = albw::Singleton00712588::sInstance;
+    out += " E" + hex(addr(e)) + "," + hex(addrOf(albw::Singleton00712588::sSingletonDisposer_));
+    if (e) {
+        out += "," + hex(heapOf(e->singletonDisposer)) + "," + hex(e->m10) + "," +
+               hex(uint32_t(e->m14[0]) | uint32_t(e->m14[1]) << 8 | uint32_t(e->m14[2]) << 16 |
+                   uint32_t(e->m14[3]) << 24) +
+               "," + ptrArray(e->array18, e->buffer24, addr(e) + 0x24);
+        for (void* p : e->buffer24)
+            out += "," + hex(addr(p));
+        out += "," + hex(e->m34) + "," + hex(uint32_t(e->event38.state)) + "," + hex(uint32_t(e->event38.lock));
+    }
+    return out + "," + hex(addr(albw::gSingleton00712588At00712470));
+}
+
+std::string display() {
+    return "X" + hex(nn::gx::sDisplay.topWidth) + "," + hex(nn::gx::sDisplay.mode) + "," +
+           hex(uint32_t(uint8_t(nn::gx::sVramFlag)));
 }
 
 std::string state(const std::vector<const Heap*>& heaps, const albw::AppFramework* fw) {
@@ -245,6 +357,7 @@ std::string state(const std::vector<const Heap*>& heaps, const albw::AppFramewor
            array(HeapMgr::sIndependentHeaps) + "," + hex(nn::os::GetDeviceMemoryAddress()) + "," +
            hex(nn::os::GetDeviceMemorySize());
     out += " | " + threads() + " | " + random() + " | " + resources() + " | " + devices() + " | " + framework(fw);
+    out += " | " + allocator() + " | " + resourceRoot() + " | " + singletons() + " | " + display();
     out += " | C";
     for (size_t i = 0; i < gCalls.size(); ++i)
         out += (i ? ";" : "") + gCalls[i];
@@ -318,16 +431,71 @@ int main() {
         } else if (op == "main") {
             const albw::StartUp made = albw::runStartUp();
             fw = made.framework;
-            answer = hex(addr(fw));
+            // What main hands the run: the framework, the first root heap and its two arguments, as startup_run.py
+            // reads them at the call
+            const albw::RunArg& a = made.runArg;
+            answer = hex(addr(fw)) + "," + hex(addrOf(root())) + ",a,b:" + hex(a.m00) + "," +
+                     hex(a.factory == albw::createTaskRoot ? 0x00103C10 : 1);
+            for (const albw::RunArgEntry& e : a.entries) {
+                for (uint32_t w : e.words)
+                    answer += "," + hex(w);
+                for (uint8_t c : e.bytes)
+                    answer += "," + hex(c);
+            }
+            for (uint32_t w : a.m58)
+                answer += "," + hex(w);
+            answer += "," + hex(uint32_t(a.m74)) + "," + hex(a.m78) + "," + hex(a.m7C) + "," + hex(made.runArg2.m00) +
+                      "," + hex(uint32_t(made.runArg2.m04));
             for (int32_t i = 0; i < HeapMgr::sRootHeaps.count; ++i)
                 heaps.push_back(HeapMgr::sRootHeaps.items[i]);
         } else if (op == "again") {
             answer = hex(addr(sead::ThreadMgr::createInstance(root()))) + "," +
                      hex(addr(sead::GlobalRandom::createInstance(root()))) + "," +
                      hex(addr(sead::ResourceMgr::createInstance(root()))) + "," +
-                     hex(addr(sead::FileDeviceMgr::createInstance(root())));
+                     hex(addr(sead::FileDeviceMgr::createInstance(root()))) + "," +
+                     hex(addr(albw::GxAllocator::createInstance(root()))) + "," +
+                     hex(addr(albw::ResourceRoot::createInstance(root()))) + "," +
+                     hex(addr(albw::Singleton007125B0::createInstance(root()))) + "," +
+                     hex(addr(albw::Singleton00712588::createInstance(root())));
         } else if (op == "G") {
             sead::GlobalRandom::sSingletonDisposer_->~SingletonDisposer<sead::GlobalRandom>();
+            heaps.push_back(root());
+        } else if (op == "d") {   // the top screen's display mode set (0x001060C0)
+            nn::gx::setDisplayMode(uint32_t(n));
+        } else if (op == "D") {   // 0x00103198 with true or false
+            albw::AppFramework::selectDisplayMode(n != 0);
+        } else if (op == "Z") {   // no graphics allocator
+            albw::GxAllocator::sInstance = nullptr;
+        } else if (op == "c") {   // the allocator's two regions' cursors set
+            albw::GxAllocator::sInstance->vramA->cursor = uint32_t(n);
+            albw::GxAllocator::sInstance->vramB->cursor = uint32_t(m);
+        } else if (op == "x" || op == "v" || op == "q" || op == "l" || op == "e") {
+            // A heap of n bytes in the first root heap, current meanwhile, and the object made anew in it (with the
+            // VRAM flag set first for 'v')
+            Heap* heap = ExpHeap::create(uint32_t(n), "TestHeap", root(), 1, false);
+            answer = hex(heap ? heap->start : 0);
+            if (heap) {
+                sead::ScopedCurrentHeapSetter current(heap);
+                if (op == "x" || op == "v") {
+                    if (op == "v")
+                        nn::gx::sVramFlag = 1;
+                    albw::GxAllocator::sInstance = nullptr;
+                    albw::GxAllocator::sSingletonDisposer_ = nullptr;
+                    answer += "," + hex(addr(albw::GxAllocator::createInstance(heap)));
+                } else if (op == "q") {
+                    albw::ResourceRoot::sInstance = nullptr;
+                    albw::ResourceRoot::sSingletonDisposer_ = nullptr;
+                    answer += "," + hex(addr(albw::ResourceRoot::createInstance(heap)));
+                } else if (op == "l") {
+                    albw::Singleton007125B0::sInstance = nullptr;
+                    albw::Singleton007125B0::sSingletonDisposer_ = nullptr;
+                    answer += "," + hex(addr(albw::Singleton007125B0::createInstance(heap)));
+                } else {
+                    albw::Singleton00712588::sInstance = nullptr;
+                    albw::Singleton00712588::sSingletonDisposer_ = nullptr;
+                    answer += "," + hex(addr(albw::Singleton00712588::createInstance(heap)));
+                }
+            }
             heaps.push_back(root());
         } else {   // R, F, M, T: a heap of n bytes in the first root heap, then the managers made in it
             Heap* heap = ExpHeap::create(uint32_t(n), "TestHeap", root(), 1, false);

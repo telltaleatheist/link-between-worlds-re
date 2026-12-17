@@ -1,20 +1,29 @@
 """The start-up's differential test (docs/native-objects.md, "The start-up"): the original's main run in Unicorn from its start
-to 0x00101140, and our start-up (tests/objects/startup_cli.cpp), with the 3DS system calls answered the same way on both
+to the framework's run (0x00101288), and our start-up (tests/objects/startup_cli.cpp), with the 3DS system calls answered the same way on both
 sides; then operations on what it made. After each the answer and the state are compared: every heap of the tree (its name,
 object, start and size, free and used blocks, children, disposers, the heaps its disposer and lock belong to, its flag), the
 heap manager's globals and the device memory, the thread manager and the main thread, the global random generator, the
-resource manager and its factories, the file-device manager and its devices, the framework's members (after main), and the
+resource manager and its factories, the file-device manager and its devices, the framework's members (after main), the
+graphics allocator and its VRAM regions, the resource root (its slots, VRAM slots and file devices), the two small
+singletons and main's copy of the second, the display mode and VRAM flag, what main hands the run (after main), and the
 system calls made, in order.
 
 A case is (answers, ops): answers the host's {'prio', 'id', 'rom'} (the main thread's 3DS priority, its id, the RomFS work
 size); ops, after 'main':
-  'again'      each manager's createInstance again, in the first root heap (0x0010DB24, 0x0010D5C8, 0x0010C894,
-               0x0010C930): the instances already made
+  'again'      each manager's and singleton's createInstance again, in the first root heap (0x0010DB24, 0x0010D5C8,
+               0x0010C894, 0x0010C930, 0x00101E00, 0x00101E6C, 0x00101ED4, 0x00101FBC): the instances already made
   'G'          the global random generator's singleton disposer destroyed (0x0048BFF4)
   'R n' 'F n'  a heap of n bytes in the first root heap (0x0010B954), then the resource manager (0x0010C894) or the
                file-device manager (0x0010C930) made in it anew (its instance pointers cleared first)
   'M n'        both, with no heap manager meanwhile
   'T n'        the main thread made anew in such a heap (0x0010E1C8): it becomes the running thread
+  'x n' 'q n'  a heap of n bytes in the first root heap, current meanwhile, and in it the graphics allocator (0x00101E00) or
+  'l n' 'e n'  the resource root (0x00101E6C) or the singleton at 0x007125B0 (0x00101ED4) or at 0x00712588 (0x00101FBC)
+               made anew (its instance pointers cleared first)
+  'v n'        'x n' with the VRAM flag set first
+  'Z'          the graphics allocator's instance pointer cleared
+  'c a b'      the graphics allocator's bank A and B regions' cursors set to a and b
+  'd m' 'D w'  the display mode m set (0x001060C0); 0x00103198 asked with w
 An operation where the original faults (reads or writes through null) ends the case: ours must stop at the same place, with
 the instruction's address in its message.
 
@@ -22,7 +31,9 @@ The system calls, hooked at the function in the original and answered by the CLI
 counting up by 0x10000), the thread's id and priority (0x0010EAE8, 0x0010F228), nn::fs's start, the RomFS work size and mount
 (0x00108010, 0x0010D0F4, 0x0010D150); on the original's side alone, with ours computing the same figures (os_memory.cpp), the
 memory in use (0x001022A0) and the kernel's memory call (0x00101DC4); and the blocking queue (0x001103B0), whose size is kept
-by ours. The graphics system's start (0x00101E00) is skipped on both sides. The heaps' locks return at once.
+by ours. Two calls main makes are skipped on both sides, the framework's slot +0x98 (0x00322CF4, the GPU's memory manager)
+and 0x00103230 (the sound system's start): the original's are checked to be called once each, with what main gives them.
+The heaps' locks return at once.
 """
 import os
 import struct
@@ -37,21 +48,24 @@ import native  # noqa: E402
 import objects_run  # noqa: E402
 
 ROOT = native.ROOT
-GAME = ['src/game/app/app_framework.cpp', 'src/game/common/not_ported.cpp', 'src/game/sdk/ctr_host.cpp',
-        'src/game/sdk/os_memory.cpp', 'src/game/sead/disposer.cpp', 'src/game/sead/exp_heap.cpp',
+GAME = ['src/game/app/app_framework.cpp', 'src/game/app/main_singletons.cpp', 'src/game/app/resource_root.cpp',
+        'src/game/common/not_ported.cpp', 'src/game/graphics/gx_allocator.cpp', 'src/game/sdk/ctr_host.cpp',
+        'src/game/sdk/gx.cpp', 'src/game/sdk/os_memory.cpp', 'src/game/sead/disposer.cpp', 'src/game/sead/exp_heap.cpp',
         'src/game/sead/file_device.cpp', 'src/game/sead/framework.cpp', 'src/game/sead/heap.cpp',
-        'src/game/sead/list.cpp', 'src/game/sead/random.cpp', 'src/game/sead/resource_mgr.cpp',
-        'src/game/sead/safe_string.cpp', 'src/game/sead/thread.cpp']
+        'src/game/sead/list.cpp', 'src/game/sead/ptr_array.cpp', 'src/game/sead/random.cpp',
+        'src/game/sead/resource_mgr.cpp', 'src/game/sead/safe_string.cpp', 'src/game/sead/thread.cpp']
 CLI_SOURCES = ['tests/objects/startup_cli.cpp'] + GAME
 SOURCES = CLI_SOURCES + ['tests/objects/startup_run.py', 'tests/objects/objects_run.py',
-                         'src/game/app/app_framework.h', 'src/game/common/not_ported.h', 'src/game/sdk/ctr_host.h',
+                         'src/game/app/app_framework.h', 'src/game/app/main_singletons.h',
+                         'src/game/app/resource_root.h', 'src/game/common/not_ported.h',
+                         'src/game/graphics/gx_allocator.h', 'src/game/sdk/ctr_host.h', 'src/game/sdk/gx.h',
                          'src/game/sdk/os_memory.h', 'src/game/sead/critical_section.h', 'src/game/sead/disposer.h',
                          'src/game/sead/exp_heap.h', 'src/game/sead/file_device.h', 'src/game/sead/framework.h',
-                         'src/game/sead/heap.h', 'src/game/sead/list.h', 'src/game/sead/random.h',
-                         'src/game/sead/resource_mgr.h', 'src/game/sead/safe_string.h', 'src/game/sead/singleton.h',
-                         'src/game/sead/thread.h']
+                         'src/game/sead/heap.h', 'src/game/sead/list.h', 'src/game/sead/ptr_array.h',
+                         'src/game/sead/random.h', 'src/game/sead/resource_mgr.h', 'src/game/sead/safe_string.h',
+                         'src/game/sead/singleton.h', 'src/game/sead/thread.h']
 
-MAIN, STOP = 0x00100F68, 0x00101140
+MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not taken
 DEVICE, DEVICE_SIZE = 0x14000000, 0x3850000     # the device memory main sizes (os_memory.cpp's figures)
 ROOT_MEMORY, ROOT_MEMORY_SIZE = 0x08040000, 0x20000
 SHARED_PAGE = 0x1FF80000                         # the kernel's shared page: +0x40, APPMEMALLOC
@@ -68,12 +82,23 @@ LOCK, UNLOCK = 0x0010C0B8, 0x0010EEE0
 HEAP_MGR_PTR, ARENA_PTR, DEVICE_PTR = 0x00715210, 0x00715214, 0x00714A30
 ROOTS, INDEPENDENT, ARENA_FLAG = 0x0079E048, 0x0079E080, 0x007166B0
 THREAD_MGR, RANDOM, RESOURCE_MGR, FILE_DEVICE_MGR, FRAMEWORK = 0x00715430, 0x00715388, 0x007153D0, 0x00714F90, 0x00714FA8
+GX_ALLOCATOR, RESOURCE_ROOT, SINGLETON_B0, SINGLETON_88 = 0x0070BB50, 0x00712538, 0x007125B0, 0x00712588
+SINGLETON_WORD = 0x00712468 + 8                   # main's copy of the second singleton
+GX_STATE, DISPLAY = 0x00715918, 0x0079CAB8        # the SDK's graphics state (+1 the VRAM flag) and display state
+GFX_MEMORY, SOUND = 0x00322CF4, 0x00103230         # the framework's slot +0x98 and the sound system's start: skipped
+TASK_ROOT = 0x00103C10
 TICK_STEP = 0x10000
 USING_BEFORE_DEVICE = 0x6B0000 + 0x40000 + 0x60000   # os_memory.cpp: the code's pages, the main stack, the heap
 
 # What the port covers: (address, size) of each function ported, main to its stop; the strings after a function's code
 # (named by `add rX, pc`) left out.
-FUNCTIONS = [(0x00100F68, STOP - 0x00100F68), (0x00102070, 84), (0x00105C64, 24), (0x001097FC, 64), (0x0010B880, 112),
+FUNCTIONS = [(0x00100F68, STOP - 0x00100F68),
+             (0x00101E00, 100), (0x00103D30, 364), (0x00109904, 72), (0x0010AEF8, 12), (0x0010BB14, 60),
+             (0x00101E6C, 92), (0x00103E9C, 0x00104108 - 0x00103E9C), (0x001066DC, 56), (0x0010B3EC, 32),
+             (0x0010949C, 0x001095D0 - 0x0010949C), (0x0010B380, 64), (0x00109470, 44), (0x001063C0, 264),
+             (0x0010A574, 208), (0x0010A644, 208), (0x0010A714, 128), (0x00101ED4, 152), (0x00101FBC, 172),
+             (0x00104164, 52), (0x001031B4, 88), (0x00103198, 28), (0x001060C0, 68),
+             (0x00102070, 84), (0x00105C64, 24), (0x001097FC, 64), (0x0010B880, 112),
              (0x0010CA4C, 96), (0x0010DA3C, 64), (0x0010BF5C, 120), (0x00103D1C, 20), (0x0010B480, 0x180),
              (0x0010CDB8, 0xA8), (0x0010DB24, 108), (0x0010E250, 68), (0x0010E1C8, 4), (0x0010E1CC, 132),
              (0x0010EFDC, 204), (0x0010F924, 52), (0x0010F8E8, 60), (0x0010F88C, 44), (0x0010D5C8, 112),
@@ -108,12 +133,12 @@ class _Original:
         from unicorn import UC_HOOK_CODE, UC_HOOK_INTR
         from unicorn import arm_const as A
         self.o, self.uc, self.A, self.code = o, o.uc, A, code
-        self.calls, self.queues, self.graphics = [], {}, 0
+        self.calls, self.queues, self.skipped = [], {}, []
         self.answers = {}
         self.tick = 0
         handlers = {0x0010DA24: self.on_tick, 0x0010EAE8: self.on_thread_id, 0x0010F228: self.on_priority,
                     0x001103B0: self.on_queue, 0x00108010: self.on_fs_init, 0x0010D0F4: self.on_rom_size,
-                    0x0010D150: self.on_mount, 0x00101E00: self.on_graphics, 0x001022A0: self.on_using,
+                    0x0010D150: self.on_mount, GFX_MEMORY: self.on_gfx_memory, SOUND: self.on_sound, 0x001022A0: self.on_using,
                     0x00101DC4: self.on_control_memory, 0x0010A98C: self.on_panic, LOCK: None, UNLOCK: None}
         self.patched = {a: o.read(a, 4) for a in handlers}
         for a in handlers:
@@ -124,6 +149,7 @@ class _Original:
         for at, size in ((DEVICE, DEVICE_SIZE), (ROOT_MEMORY, ROOT_MEMORY_SIZE), (SHARED_PAGE, 0x1000)):
             self.map(at, size)
         self.saved = o.read(arm_original.DATA, arm_original.up(arm_original.DATA_SIZE) + arm_original.up(arm_original.BSS_SIZE))
+        self.zeros = bytes(DEVICE_SIZE)
         self.uc.ctl_flush_tb()
 
     def map(self, at, size):   # the pages not mapped yet (an earlier test in this process may have mapped some)
@@ -195,8 +221,13 @@ class _Original:
                                                    self.stack(0) & 0xFF))
         self.ret(0)
 
-    def on_graphics(self):
-        self.graphics += 1
+    def on_gfx_memory(self):   # (framework, "GraphicSystem", the top screen's size, the bottom's, 0 on the stack)
+        f = lambda a: struct.unpack('<f', self.o.read(a, 4))[0]   # noqa: E731
+        self.skipped.append('gfx%x,%x,%g,%g,%g,%g,%x' % (self.reg(0), self.reg(1), f(self.reg(2)), f(self.reg(2) + 4),
+                                                         f(self.reg(3)), f(self.reg(3) + 4), self.stack(0)))
+
+    def on_sound(self):
+        self.skipped.append('sound%x' % self.reg(0))
 
     def on_using(self):
         self.ret(USING_BEFORE_DEVICE + self.u32(DEVICE_PTR + 4))
@@ -240,7 +271,7 @@ class _Original:
         """The memory as the 3DS loads the game, with the static initializers main relies on run."""
         o = self.o
         o.write(arm_original.DATA, self.saved)
-        o.write(DEVICE, bytes(0x400000))
+        o.write(DEVICE, self.zeros)   # all of it: the resource root's heap puts the tests' heaps past 26 MB
         o.write(ROOT_MEMORY, bytes(ROOT_MEMORY_SIZE))
         o.write(SHARED_PAGE, bytes(0x1000))
         self.put(SHARED_PAGE + 0x40, 0x04000000)
@@ -255,7 +286,7 @@ class _Original:
         o.write(0x00715368, struct.pack('<4I', 0xFFFFFFFF, 0xFFFFFFFF, 0, 0))
         o.write(0x00725974, struct.pack('<4I', 0x006F5988, 0x005CB814, 0x006F599C, 0x006A8B52))
         self.answers = answers
-        self.calls, self.queues, self.graphics, self.tick = [], {}, 0, 0
+        self.calls, self.queues, self.skipped, self.tick = [], {}, [], 0
 
     # --- running ---
     def run_main(self):
@@ -279,21 +310,69 @@ class _Original:
         except RuntimeError as e:
             raise Fault('fault@%x' % self.uc.reg_read(self.A.UC_ARM_REG_PC)) from e
 
+    def run_call(self, fw):
+        """What main hands the run at its call: the framework, the first root heap, the two arguments on its stack."""
+        A, u = self.A, self.u32
+        sp = self.uc.reg_read(A.UC_ARM_REG_SP)
+        r = [self.reg(i) for i in range(4)]
+        arg, arg2 = sp + 0x60, sp + 0x10
+        out = '%x,%x,%s,%s' % (fw if r[0] == fw else 1, r[1], 'a' if r[2] == arg else '%x' % r[2],
+                               'b' if r[3] == arg2 else '%x' % r[3])
+        words = ['%x' % self.u8(arg), '%x' % u(arg + 4)]
+        for e in range(4):
+            at = arg + 8 + 0x14 * e
+            words += ['%x' % u(at + 4 * i) for i in range(4)] + ['%x' % self.u8(at + 0x10 + i) for i in range(3)]
+        words += ['%x' % u(arg + 0x58 + 4 * i) for i in range(7)]
+        words += ['%x' % u(arg + 0x74), '%x' % self.u8(arg + 0x78), '%x' % u(arg + 0x7C), '%x' % u(arg2),
+                  '%x' % u(arg2 + 4)]
+        return out + ':' + ','.join(words)
+
     def root(self):
         return self.u32(self.u32(ROOTS + 8)) if self.u32(ROOTS) else 0
 
     def op(self, op):
         """One operation: its answer and the heaps whose trees the state lists (and whether the framework goes in)."""
         kind, _, rest = op.partition(' ')
-        n = int(rest, 16) if rest and kind in 'RFMTn' else 0
+        n = int(rest, 16) if rest and kind in 'RFMTnxvqledD' else 0
         if kind == 'main':
             self.run_main()
             fw = self.u32(FRAMEWORK)
             heaps = [self.u32(self.u32(ROOTS + 8) + 4 * i) for i in range(min(self.u32(ROOTS), 4))]
-            return '%x' % fw, heaps, True
+            return self.run_call(fw), heaps, True
+        if kind == 'd':
+            self.call(0x001060C0, [n])
+            return '-', [], False
+        if kind == 'D':
+            self.call(0x00103198, [self.u32(FRAMEWORK), n])
+            return '-', [], False
+        if kind == 'Z':
+            self.put(GX_ALLOCATOR, 0)
+            return '-', [], False
+        if kind == 'c':
+            a, _, b = rest.partition(' ')
+            g = self.u32(GX_ALLOCATOR)
+            self.put(self.u32(g + 0x18) + 8, int(a, 16))
+            self.put(self.u32(g + 0x1C) + 8, int(b, 16))
+            return '-', [], False
+        if kind in 'xvqle':
+            heap = self.call(0x0010B954, [n, NAME, self.root(), 1, 0])
+            answer = '%x' % (self.u32(heap + 0x1C) if heap else 0)
+            if heap:
+                mgr = self.u32(HEAP_MGR_PTR)
+                prev = self.call(0x0010983C, [mgr, heap])
+                if kind == 'v':
+                    self.o.write(GX_STATE + 1, b'\1')
+                at, make = {'x': (GX_ALLOCATOR, 0x00101E00), 'v': (GX_ALLOCATOR, 0x00101E00),
+                            'q': (RESOURCE_ROOT, 0x00101E6C), 'l': (SINGLETON_B0, 0x00101ED4),
+                            'e': (SINGLETON_88, 0x00101FBC)}[kind]
+                self.o.write(at, bytes(8))
+                answer += ',%x' % self.call(make, [heap])
+                self.call(0x0010983C, [mgr, prev])
+            return answer, [self.root()], False
         if kind == 'again':
             root = self.root()
-            got = [self.call(a, [root]) for a in (0x0010DB24, 0x0010D5C8, 0x0010C894, 0x0010C930)]
+            got = [self.call(a, [root]) for a in (0x0010DB24, 0x0010D5C8, 0x0010C894, 0x0010C930, 0x00101E00,
+                                                  0x00101E6C, 0x00101ED4, 0x00101FBC)]
             return ','.join('%x' % g for g in got), [], False
         if kind == 'G':
             self.call(0x0048BFF4, [self.u32(RANDOM + 4)])
@@ -466,6 +545,77 @@ class _Original:
                [b(fw + 0x188), b(fw + 0x189), b(fw + 0x18A), b(fw + 0x18B), u(fw + 0x18C), b(fw + 0x190)]
         return out + ':' + ','.join('%x' % v for v in tail)
 
+    def region(self, r):
+        u = self.u32
+        return '-' if not r else '%x:%x,%x,%x,%x,%x' % (r, u(r), u(r + 4), u(r + 8), u(r + 0xC), self.u8(r + 0x10))
+
+    def allocator(self):
+        u = self.u32
+        a = u(GX_ALLOCATOR)
+        out = 'A%x,%x' % (a, u(GX_ALLOCATOR + 4))
+        if a:
+            out += ',%x,%x,%s,%s,%x,%x,%x' % (self.u8(a + 4), u(a + 0xC), self.region(u(a + 0x18)),
+                                              self.region(u(a + 0x1C)), u(a + 0x20), u(a + 0x24), u(a + 0x28))
+        return out
+
+    def ptr_array(self, at, own):
+        u = self.u32
+        return '%x,%x,%x' % (u(at), u(at + 4), u(at + 8))
+
+    def resource_root(self):
+        u, b = self.u32, self.u8
+        r = u(RESOURCE_ROOT)
+        out = 'Q%x,%x' % (r, u(RESOURCE_ROOT + 4))
+        if not r:
+            return out
+        out += ',%x' % u(r + 4)
+        for i in range(10):
+            s = r + 0x10 + 0x328 * i
+            out += ' s%x,%x,%x,%s' % (u(s), u(s + 4), u(s + 8), self.ptr_array(s + 0xC, s + 0x18))
+        v, d = u(r + 0x1FB0), u(r + 0x1FD0)
+        out += ' r%x,%x,%x,%x,%x,%x,%x' % (u(r + 0x1FA0), u(r + 0x1FA4), u(r + 0x1FA8), u(r + 0x1FAC), v,
+                                           u(r + 0x1FB4 + 4), d)
+        out += ''.join(',%x' % u(r + 0x1FD4 + 4 * i) for i in range(7))
+        if v:
+            out += ' v%x' % v
+            for i in range(7):
+                s = v + 0x10 * i
+                out += ';%s,%s,%x,%x,%x' % (self.region(u(s)), self.region(u(s + 4)), u(s + 8), b(s + 0xC), b(s + 0xD))
+            out += ';%x' % u(v + 0x70)
+        else:
+            out += ' v-'
+        if not d:
+            return out + ' a-'
+        out += " a%x,%x,'%s',%x,%x,%s,%x" % (d, u(d + 4), self.cstr(u(d + 0x24)), b(d + 0x4C), 1 if u(d + 0x1C) else 0,
+                                             self.ptr_array(d + 0x50, 0), u(d + 0x5C))
+        for i in range(u(d + 0x50)):
+            c = u(u(d + 0x58) + 4 * i)
+            out += " c%x,%x,'%s',%x,%x" % (c, u(c + 4), self.cstr(u(c + 0x24)), b(c + 0x4C), 1 if u(c + 0x1C) else 0) \
+                if c else ' c0'
+        return out
+
+    def empty_list(self, at):
+        u = self.u32
+        return 'e' if u(at) == at and u(at + 4) == at and u(at + 8) == 0 else 'x'
+
+    def singletons(self):
+        u = self.u32
+        s = u(SINGLETON_B0)
+        out = 'L%x,%x' % (s, u(SINGLETON_B0 + 4))
+        if s:
+            out += ',%x,%s,%x,%s,%x,%x' % (u(s + 4), self.empty_list(s + 0x10), u(s + 0x1C), self.empty_list(s + 0x20),
+                                           u(s + 0x2C), u(s + 0x34))
+        e = u(SINGLETON_88)
+        out += ' E%x,%x' % (e, u(SINGLETON_88 + 4))
+        if e:
+            out += ',%x,%x,%x,%s' % (u(e + 4), u(e + 0x10), u(e + 0x14), self.ptr_array(e + 0x18, e + 0x24))
+            out += ''.join(',%x' % u(e + 0x24 + 4 * i) for i in range(4))
+            out += ',%x,%x,%x' % (u(e + 0x34), u(e + 0x38), u(e + 0x3C))
+        return out + ',%x' % u(SINGLETON_WORD)
+
+    def display(self):
+        return 'X%x,%x,%x' % (self.u32(DISPLAY + 8), self.u32(DISPLAY + 0x164), self.u8(GX_STATE + 1))
+
     def state(self, heaps, with_framework):
         lines = []
         for h in heaps:
@@ -476,7 +626,8 @@ class _Original:
                                        '%x,%x' % (u(arena), u(arena + 4)) if arena else '-', self.u8(ARENA_FLAG),
                                        self.array(ROOTS), self.array(INDEPENDENT), u(DEVICE_PTR), u(DEVICE_PTR + 4))
         parts = lines + [g, self.threads(), self.random(), self.resources(), self.devices(),
-                         self.framework(u(FRAMEWORK) if with_framework else 0), 'C' + ';'.join(self.calls)]
+                         self.framework(u(FRAMEWORK) if with_framework else 0), self.allocator(),
+                         self.resource_root(), self.singletons(), self.display(), 'C' + ';'.join(self.calls)]
         self.calls = []
         return ' | '.join(parts)
 
@@ -522,9 +673,10 @@ def run(c, name, cases, waive=()):
                     fault = str(e)
                     break
                 lines.append(answer + ' | ' + orig.state(heaps, fw))
-            started = 1 if done[0] == 'main' and not (fault and len(done) == 1) else 0
-            c.check(orig.graphics == started or fault, '%s: the graphics system was started %d times'
-                    % (name, orig.graphics))
+            if done[0] == 'main' and not (fault and len(done) == 1):
+                c.check(len(orig.skipped) == 2 and orig.skipped[0].startswith('gfx') and
+                        orig.skipped[0].endswith(',400,240,320,240,0') and orig.skipped[1] == 'sound0',
+                        '%s: the two skipped calls: %s' % (name, orig.skipped))
             want.append((answers, done, lines, fault))
     finally:
         for h in cover:
@@ -538,7 +690,9 @@ def run(c, name, cases, waive=()):
         what = '%s case %d (%s; %s)' % (name, i, header(answers).strip(), ' '.join(done[-3:]))
         for j, (w, g) in enumerate(zip(lines, got)):
             if w != g:
-                c.check(False, '%s: op %d %r: original %s; ours %s' % (what, j, done[j], w[:900], g[:900]))
+                at = next((k for k in range(min(len(w), len(g))) if w[k] != g[k]), min(len(w), len(g)))
+                c.check(False, '%s: op %d %r, from character %d: original ...%s; ours ...%s'
+                        % (what, j, done[j], at, w[max(0, at - 300):at + 300], g[max(0, at - 300):at + 300]))
                 break
         else:
             c.check(len(got) >= len(lines), '%s: ours answered %d of %d' % (what, len(got), len(lines)))

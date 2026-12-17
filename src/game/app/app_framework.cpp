@@ -1,7 +1,10 @@
 // The game's framework object and main's start, decompiled by hand.
 #include "game/app/app_framework.h"
 
+#include "game/app/resource_root.h"
 #include "game/common/not_ported.h"
+#include "game/graphics/gx_allocator.h"
+#include "game/sdk/gx.h"
 #include "game/sdk/os_memory.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
@@ -21,7 +24,7 @@ AppFramework::~AppFramework() {
     notPorted(0x0054D2A8);
 }
 
-// 0x00100F68 main, to 0x00101140
+// 0x00100F68 main, to the framework's run at 0x00101288
 StartUp runStartUp() {
     const uint32_t freeMemory = nn::os::GetAppMemorySize() - nn::os::GetUsingMemorySize() - kHeapBeforeMain;
     nn::os::SetDeviceMemorySize(freeMemory & ~0xFFFu);
@@ -41,8 +44,7 @@ StartUp runStartUp() {
         originalFaults(0x00101130, "no room for the Framework heap: it is shrunk through a null pointer");
     {
         sead::ScopedCurrentHeapSetter current(made.frameworkHeap);
-        // 0x00101E00(nullptr): the graphics system's singleton made in the current heap. Not ported; skipped
-        // (docs/native-objects.md, "The start-up").
+        GxAllocator::createInstance(nullptr);
     }
 
     sead::GameFrameworkCtr::CreateArg arg;
@@ -53,11 +55,34 @@ StartUp runStartUp() {
     arg.m28 = 0.0f;
     arg.m2C = 0.0f;
     arg.m30 = 1.0f;
-    arg.m3C = 0;        // [0x0070BB50]: the graphics singleton 0x00101E00 would have made
+    arg.allocator = GxAllocator::sInstance;
     arg.m44 = 0x8D62;   // GL_RGB565's number
     made.framework = game_new_in<AppFramework>(made.frameworkHeap, 4, arg);
     made.frameworkHeap->adjust();
+
+    made.graphicSystemHeap = sead::ExpHeap::create(0, "GraphicSystem", root, 1, false);
+    GxAllocator::sInstance->fcramHeap = made.graphicSystemHeap;
+    // Here main calls the framework's slot +0x98 (0x00322CF4) with "GraphicSystem" and the two screens' sizes (400 by
+    // 240, 320 by 240): the GPU's memory manager, not ported, skipped (docs/native-objects.md, "The start-up").
+    AppFramework::selectDisplayMode(false);
+    if (!made.graphicSystemHeap)
+        originalFaults(0x001011BC, "no room for the GraphicSystem heap: it is shrunk through a null pointer");
+    made.graphicSystemHeap->adjust();
+    GxAllocator::sInstance->fcramHeap = nullptr;
+    {
+        sead::ScopedCurrentHeapSetter current(root);
+        ResourceRoot::createInstance(root);
+        Singleton007125B0::createInstance(root);
+        Singleton00712588::createInstance(root);
+        gSingleton00712588At00712470 = Singleton00712588::sInstance;
+        // Here main calls 0x00103230 with no heap: the sound system's start, not ported, skipped.
+    }
     return made;
+}
+
+// 0x00103198
+void AppFramework::selectDisplayMode(bool second) {
+    nn::gx::setDisplayMode(second ? 0x702 : 0x700);
 }
 
 }  // namespace albw

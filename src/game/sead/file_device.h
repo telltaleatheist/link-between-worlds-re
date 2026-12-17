@@ -8,6 +8,7 @@
 
 #include "game/sead/disposer.h"
 #include "game/sead/list.h"
+#include "game/sead/ptr_array.h"
 #include "game/sead/safe_string.h"
 #include "game/sead/singleton.h"
 
@@ -47,6 +48,21 @@ public:
     ~MainFileDevice() override;   // 0x0049048C (vtable slot 0): not ported, stops the program
 
     CtrFileDevice* fileDevice = nullptr;   // +0x50: made in `heap` (the current heap when null)
+};
+
+// A device named "any" holding other devices (vtable 0x006F5160, 0x60 bytes), made by the resource root (0x00103E9C)
+// over its "ctr" device. The name is ours, after its drive name.
+class AnyFileDevice : public FileDevice {
+public:
+    static constexpr uint32_t k3dsSize = 0x60;
+    // 0x0010949C: room for `maxDevices`, the array's buffer from `heap` (the current heap when null).
+    AnyFileDevice(int32_t maxDevices, Heap* heap, int32_t alignment, uint32_t address3ds);
+    ~AnyFileDevice() override;   // 0x0048C678 (vtable slot 0): not ported, stops the program
+    // 0x00109470: false when the array is full.
+    bool addDevice(FileDevice* device);
+
+    PtrArray<FileDevice> devices;   // +0x50
+    uint32_t m5C = 0;               // +0x5C
 };
 
 // sead::FileDeviceMgr (0x28 bytes; its instance at 0x00714F90, its singleton disposer at +0x00 and 0x00714F94).

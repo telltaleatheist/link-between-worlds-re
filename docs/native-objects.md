@@ -311,9 +311,9 @@ main's "RootHeapMemory".
 
 ### The start-up
 
-The game starts in main (0x00100F68). Ours runs it from its start to 0x00101140, the point before "GraphicSystem" is made,
-as `albw::runStartUp` (`src/game/app/app_framework.cpp`). The program (`albw_native`, `src/app/main.cpp`) runs it headless,
-prints the heap tree it built and exits cleanly. In order:
+The game starts in main (0x00100F68). Ours runs it from its start to the framework's run (slot +0x10, called at
+0x00101288), as `albw::runStartUp` (`src/game/app/app_framework.cpp`). The program (`albw_native`, `src/app/main.cpp`) runs
+it headless, prints the heap tree it built and exits cleanly. In order:
 
 1. **The device memory** is sized as in "The root heap" above (`nn::os`, `src/game/sdk/os_memory.cpp`).
 2. **sead's start-up** runs. `GameFramework::initialize` (0x0010B480) is reached from main through 0x00105C5C and
@@ -334,9 +334,48 @@ prints the heap tree it built and exits cleanly. In order:
      makes the main device "main" (0x0010D78C) and mounts it under the empty name (0x0010D638), as the default. The main
      device holds a device named "ctr" (0x0010CAE0).
 3. **Back in main:** "RootHeapMemory" at 0x08040000 joins the root heaps. "Framework" takes all the first root's free
-   space, and the framework is made in it: 0x198 bytes, five constructors deep (0x00102070, 0x00105C64, 0x001097FC,
+   space. With it current, the graphics allocator is made (below), and its address goes in the create argument (+0x3C).
+   The framework is made in "Framework": 0x198 bytes, five constructors deep (0x00102070, 0x00105C64, 0x001097FC,
    0x0010B880, 0x0010CA4C, 0x0010DA3C). It holds a copy of main's 0x50-byte create argument, three system ticks and the
    screen block of 0x0010BF5C. "Framework" is then shrunk to it.
+4. **The graphics side:** "GraphicSystem" takes the first root's free space and is stored in the allocator (+0x28). Main
+   hands it to the framework's slot +0x98 (skipped, below), sets the top screen's display mode (0x00103198 with false, so
+   0x700 through 0x001060C0: 400 columns), shrinks "GraphicSystem" and clears the allocator's +0x28.
+5. **With the first root heap current** (main's own setter, put back after): the resource root (0x00101E6C), the
+   singletons at 0x007125B0 (0x00101ED4) and 0x00712588 (0x00101FBC), whose address is copied to 0x00712470 (+8 of the
+   struct at 0x00712468); then the sound system's start (0x00103230, skipped).
+6. **The run's arguments**, on main's stack: 0x001031B4 builds a 0x80-byte one from {2, 0x00103C10} (0x00103C10 makes the
+   task manager's root task, "TaskRoot"), and 0x00103220 a {0, -1} pair. The run takes the framework, the first root
+   heap and these two; it is the next story's (ALBW-116).
+
+**The graphics allocator** (`albw::GxAllocator`, `src/game/graphics/gx_allocator.h`; 0x2C bytes, instance 0x0070BB50, vtable
+0x006CEEFC, its singleton disposer at +8 with vtable 0x006EF63C). Its constructor (0x00103D30) makes a 0x14-byte region over
+each VRAM bank in the current heap ("Framework"): A from 0x1F000000, B from 0x1F300000, 0x300000 bytes each while the SDK's
+VRAM flag (+1 of 0x00715918) is 0, as it is until the GPU starts (0x0010190C sets it through 0x00102A18). VRAM is kept as
+bookkeeping only (#848): 3DS addresses and sizes, never host memory. The constructor never writes +0x28; main does, before
+anything reads it. Its allocate and free slots (+0x08, 0x001B7C24; +0x0C, 0x001B79E8) are the GPU layer's, ported with it.
+
+**The resource root** (`albw::ResourceRoot`, `src/game/app/resource_root.h`; 0x1FF4 bytes, instance 0x00712538, its disposer
+at +0 with vtable 0x006EF65C). Its constructor (0x00103E9C), with its parts from the current heap (the first root):
+- ten 0x328-byte slots, seven in use (0x001066DC: a heap, and an array of up to 196 pointers over a buffer of its own);
+- a lock (+0x1FB4);
+- a "ctr" device (`CtrFileDevice`, as the file-device manager's) inside an "any" device (`sead::AnyFileDevice`, 0x60 bytes,
+  0x0010949C: an array of devices, here room for one, its buffer from the current heap; 0x00109470 adds one). With no room
+  for the "any" device the original writes through null (0x00109470);
+- the VRAM slots (`albw::VramSlots`, 0x74 bytes, 0x001063C0): seven slots of two empty regions each (0x0010A714). Slot 0
+  takes the rest of each bank's region from its cursor rounded up to 128 (0x0010A574, 0x0010A644), and the allocator's
+  current regions (+0x20, +0x24) become slot 0's. The rounding divides as signed 32-bit numbers (the runtime's 0x001104E4);
+- "Res:Root", 0x1A60000 bytes (26.4 MB), which becomes slot 0's heap.
+
+**The two singletons** (`src/game/app/main_singletons.h`) are named by their instance addresses: what either is for is not
+known yet. 0x007125B0's (0x4C bytes) holds two empty lists whose elements' nodes are at +0x90 and +0x98, and a lock.
+0x00712588's (0x40 bytes) holds a flag word, four bytes, an array of up to four pointers over a buffer of its own, 0xF, and
+a pair of words 0x00104164 sets to -1 and 1 (`LightEvent`, perhaps one of nn::os's light synchronization objects: not
+checked).
+
+**Names:** `sead::AnyFileDevice`, `PtrArrayImpl::setBuffer` (0x0010B3EC) and `PtrArrayImpl::allocBuffer` (0x0010B380) are
+names from sead's public decomp; not in this binary. `GxAllocator`, `VramRegion`, `VramSlot`, `VramSlots`, `ResourceRoot`,
+`ResourceSlot`, `LightEvent`, `RunArg` and the singletons' names are ours.
 
 The objects are native classes (`src/game/sead/thread.h`, `random.h`, `resource_mgr.h`, `file_device.h`, `framework.h`,
 `src/game/app/app_framework.h`). Each is allocated at its 3DS size from the heap the original uses, by the original's
@@ -360,10 +399,12 @@ layer, so game code can't link against `src/platform`. What each call does now:
 | nn::fs start, RomFS work size, mount | 0x00108010, 0x0010D0F4, 0x0010D150 | stand-ins: nothing, 0x1000 bytes, success. The player's RomFS is read by `src/platform/fs`, not through this mount. What size the original asks for is not checked (it is worked out from the RomFS, 0x0010DC6C) |
 | panic | 0x0010A98C | `albw::sdk::panic`: stops with the result code. Not reached: no stand-in fails |
 
-**What main skips:** the graphics system's start (0x00101E00, called with the "Framework" heap current). On the 3DS it
-makes a 0x2C-byte singleton (0x0070BB50, constructor 0x00103D30) that carves VRAM at 0x1F000000. It is skipped on both
-sides of the test, so ours leaves "Framework" without that block and the create argument's +0x3C (the singleton's address)
-at 0.
+**What main skips**, on both sides of the test:
+- the framework's slot +0x98 (0x00322CF4, sead's `DefaultGfxMemoryMgrCtr`, the GPU's memory manager: docs/gfx-memory.md,
+  ALBW-118), given the framework, "GraphicSystem", the screens' sizes {400, 240} and {320, 240}, and 0;
+- the sound system's start (0x00103230, given 0: docs/sound.md, ALBW-119).
+
+The test checks that the original calls each once with those arguments.
 
 **What stops the program:** the destructors nothing runs before exit. Each one calls `albw::notPorted` with its address:
 - the main thread's, 0x0048A2A0;
@@ -371,19 +412,31 @@ at 0.
 - the default factory's, 0x00689574;
 - the devices', 0x0049048C and 0x0048A130;
 - the framework's, 0x0054D2A8;
-- the callback the framework keeps at +0x48 (0x0010D3D0).
+- the callback the framework keeps at +0x48 (0x0010D3D0);
+- the graphics allocator's (0x001B7D38) and its disposer's (0x001B7BD4), the resource root's disposer's (0x001E1858), the
+  singletons' disposers' (0x001E2618, 0x002DF418) and the "any" device's (0x0048C678);
+- the run's root-task factory (0x00103C10), which only the run calls.
+
+None of these is reached before the run. Each is preserved, never called, for the teardown story; operator delete
+(0x0058FA08, 0x0058FA5C) is what each would free through.
 
 The global random generator's disposer (0x0048BFF4) is ported. Where the original reads or writes through null (no room
-for a manager, no thread manager or running thread when the current heap is asked for), ours stops at the same
-instruction's address with `albw::originalFaults` (FIX (A)).
+for a manager, no thread manager or running thread when the current heap is asked for, no room for the graphics
+allocator (0x0010DA88), for the "any" device (0x00109470), no allocator or bank region when the VRAM slots are made
+(0x001063EC, 0x001063F0, 0x00106448), a slot without a region (0x0010A5C4, 0x0010A694)), ours stops at the same
+instruction's address with `albw::originalFaults` (FIX (A)). The two in main itself (no allocator at 0x00101184, no
+"GraphicSystem" at 0x001011BC) can't be reached: the allocator faults first, and "GraphicSystem" always finds room.
 
 **The test** (`tests/differential/test_startup.py`, through `tests/objects/startup_run.py`) runs the original's main in
-Unicorn to 0x00101140 and ours in `tests/objects/startup_cli.cpp`, with the system calls answered the same way on both
+Unicorn to the run's call (0x00101288) and ours in `tests/objects/startup_cli.cpp`, with the system calls answered the same way on both
 sides. After main and after each further operation it compares:
 - every heap of the tree;
 - the heap manager's globals and the device memory;
 - the thread manager and main thread, the random generator, both managers with their factory and devices;
 - the framework's members;
+- the graphics allocator and its regions, the resource root (its slots, VRAM slots and devices), the two singletons and
+  the word at 0x00712470, the display mode and the VRAM flag;
+- what main hands the run (the framework, the first root heap and both arguments, read at the call);
 - the system calls made, in order.
 
 The further operations:
@@ -393,24 +446,26 @@ The further operations:
 - the main device mounted under other names (a long one, one past the 0x40000-character cap, an empty one at another
   address);
 - the managers and the main thread made anew in heaps of every size around what they need, with and without a heap manager;
+- the graphics allocator, the resource root and the singletons made anew likewise, the allocator with the VRAM flag set or
+  missing, then the resource root over it; its regions' cursors moved to each side of the banks (at 0, below VRAM, past an
+  end, below 0); every display mode;
 - sead's start-up alone, over device memory and arenas of every size around what it needs. The fault cases check that ours
   stops at the original's faulting instruction.
 
 The branches no case reaches are listed in the test with their reasons.
 
-**Next**, each a story: main's calls after 0x00101140, in order:
-- "GraphicSystem" (0x00101160), stored at +0x28 of the graphics singleton;
-- the framework's slot +0x98 with it;
-- 0x00103198 (to 0x001060C0);
-- 0x00101E6C, 0x00101ED4, 0x00101FBC;
-- the word copy at 0x00712468;
-- 0x00103230 (the singleton at 0x00711F50, 0x84 bytes, constructor 0x00105DBC);
-- 0x001031B4, 0x00103220;
-- the framework's run, slot +0x10.
+**Next**, each a story. From main to the first frame is about 57 KB of unported code (373 functions, traced from
+0x00101140):
+- **ALBW-116:** the run (slot +0x10, 0x004A12E0) up to its slot +0x2C: the empty slot +0x28, the "sead::MethodTreeMgr"
+  heap and slot +0x30 (0x0049AE90, 0x0049546C), the task manager (0x0049CE98, 0x0049E510) with "TaskRoot" (0x00103C10,
+  0x110 bytes, 0x00105C7C), about 7.4 KB;
+- **ALBW-117:** slot +0x2C (0x00496678), which calls slot +0x58 (0x0048E7E4) and then the loop's door, slot +0x60
+  (0x0049AD58: +0xA0 set from 0x005FF6E4(0x402) and two ticks), up to its first call of slot +0x64 (0x0049A944), which it
+  calls forever: about 5 KB;
+- **ALBW-118 and ALBW-119:** the GPU memory manager (about 25 KB) and the sound system, surveyed.
 
-Also: the graphics system's start (0x00101E00, 0x00103D30); the managers' teardown (the destructors listed above, 0x00102130
-unmounting "rom", operator delete 0x0058FA08); the RomFS work size worked out from the RomFS (0x0010DC6C); the threads'
-blocking queue and the 3DS thread services.
+Also: the managers' teardown (the destructors listed above, 0x00102130 unmounting "rom", operator delete 0x0058FA08); the
+RomFS work size worked out from the RomFS (0x0010DC6C); the threads' blocking queue and the 3DS thread services.
 
 ## Read-only data
 
@@ -590,7 +645,7 @@ Breaks:
 
 ## Follow-ups
 
-- **The start-up past 0x00101140** and the rest listed under "The start-up", Next.
+- **The start-up past the run's call** and the rest listed under "The start-up", Next.
 - **operator delete** (0x0058FA08) frees through the heap holding the pointer (findContainHeap, then free), for the
   story that brings in the first game class freed with `delete`.
 - **ALBW-109:** `tools/ref.py` and `tools/field_atlas.py`, the per-class evidence.
@@ -610,6 +665,11 @@ Breaks:
 - The root heap's size on a console (0x3850000 worked out from the exheader, the kernel's own figure not read) and the
   device memory's address (0x14000000 on our side).
 - Whether the game ever empties a heap that adjust shrank to its own object.
+- The bank byte (+0x10) of the VRAM slots' regions 0x0010A714 makes: it is left as the heap's memory was, and only slot 0's
+  are written by the carve. Ours starts at 0; the test clears device memory, so it compares equal there. Whether the game
+  reads it for slots 1 to 6 before writing it is not checked.
+- What the singletons at 0x007125B0 and 0x00712588 are for, and what the 167 places that read the struct at 0x00712468
+  do with its +8.
 - Which formats the game loads that we have no native reader for.
 - What the game calls `Demo` and its commands, and what types 0x34 and 0x35 do in play. Type 0x34 sets +0x23F8 to 2,
   type 0x35 sets +0x2402 to 1, and emptying the queue sets +0x2403 to 1.

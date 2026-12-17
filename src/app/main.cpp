@@ -37,7 +37,8 @@ int main() {
     albw_clock::GameClock clock(albw_clock::ClockConfig(), albw_ctr::startUpTickOrigin(SDL_GetTicksNS()));
     albw_ctr::installHost(&clock);
     const albw::StartUp made = albw::runStartUp();
-    std::printf("start-up ran to 0x00101140; the framework was %s\n", made.framework ? "made" : "not made");
+    std::printf("start-up ran to the framework's run (0x00101288); the framework was %s\n",
+                made.framework ? "made" : "not made");
     for (int32_t i = 0; i < sead::HeapMgr::sRootHeaps.count; ++i)
         printHeap(sead::HeapMgr::sRootHeaps.items[i], 1);
     SDL_Window* window = SDL_CreateWindow("A Link Between Worlds", 800, 480, 0);

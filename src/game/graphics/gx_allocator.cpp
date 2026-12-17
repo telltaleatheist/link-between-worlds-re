@@ -1,0 +1,147 @@
+// The graphics memory allocator's start-up and the VRAM slots, decompiled by hand.
+#include "game/graphics/gx_allocator.h"
+
+#include <new>
+
+#include "game/common/not_ported.h"
+#include "game/sdk/gx.h"
+#include "game/sead/heap.h"
+
+namespace albw {
+
+using nn::gx::kAreaVramA;
+using nn::gx::kAreaVramB;
+using nn::gx::kVramBStart;
+using nn::gx::kVramStart;
+
+GxAllocator* GxAllocator::sInstance;
+sead::SingletonDisposer<GxAllocator>* GxAllocator::sSingletonDisposer_;
+
+namespace {
+
+// A region over a whole bank, as 0x00103D30 makes each (null when the current heap has no room).
+VramRegion* newBankRegion(uint32_t base, uint32_t size) {
+    void* block = sead::allocFromCurrentHeap(VramRegion::k3dsSize, sizeof(VramRegion));
+    if (!block)
+        return nullptr;
+    VramRegion* r = new (block) VramRegion;
+    r->base = base;
+    r->size = size;
+    r->cursor = base;
+    r->mark = 0;
+    const uint32_t last = r->base + r->size - 1;
+    if (nn::gx::vramAreaEnd(kAreaVramA) >= last)
+        r->bank = 0;
+    else if (r->base < kVramBStart)
+        r->bank = 2;
+    else if (nn::gx::vramAreaEnd(kAreaVramB) >= last)
+        r->bank = 1;
+    else
+        r->bank = 2;
+    return r;
+}
+
+VramRegion* newEmptyRegion() {   // 0x0010A714's: four words cleared
+    void* block = sead::allocFromCurrentHeap(VramRegion::k3dsSize, sizeof(VramRegion));
+    return block ? new (block) VramRegion : nullptr;
+}
+
+// 0x0010A574 and 0x0010A644. `fault` is where the original writes through a null region.
+void carve(VramRegion* into, VramRegion* from, int32_t size, uint32_t fault) {
+    if (size <= 0)
+        return;
+    const uint32_t aligned = vramAlign128(from->cursor);
+    from->cursor = aligned + uint32_t(size);
+    if (!into)
+        originalFaults(fault, "a VRAM slot without a region: its start is written through null");
+    into->base = aligned;
+    if (!aligned) {
+        into->bank = 2;
+        return;
+    }
+    into->size = uint32_t(size);
+    into->cursor = aligned;
+    into->mark = 0;
+    const uint32_t last = into->base + into->size - 1;
+    if (into->base >= kVramStart && nn::gx::vramAreaEnd(kAreaVramA) >= last)
+        into->bank = 0;
+    else if (into->base >= kVramBStart && last <= nn::gx::vramAreaEnd(kAreaVramB))
+        into->bank = 1;
+    else
+        into->bank = 2;
+}
+
+// What 0x001063C0 does with each bank's region: its cursor saved, and the rest of it from the cursor rounded up.
+int32_t restOf(VramRegion* r) {
+    r->mark = r->cursor;
+    const uint32_t aligned = vramAlign128(r->cursor);
+    const uint32_t end = r->base + r->size;
+    return int32_t(aligned < end ? end - aligned : 0);
+}
+
+}  // namespace
+
+uint32_t vramAlign128(uint32_t v) {
+    const int32_t s = int32_t(v);
+    const int32_t q = s >= 0 ? int32_t(v + 0x7F) / 0x80 : int32_t(v - 0x7F) / 0x80;
+    return uint32_t(q) << 7;
+}
+
+// 0x00101E00
+GxAllocator* GxAllocator::createInstance(sead::Heap* heap) {
+    if (!sInstance) {
+        void* block = sead::allocFromHeap(k3dsSize, heap, 4, sizeof(GxAllocator));
+        if (!block)
+            originalFaults(0x0010DA88, "no room for the graphics allocator: its disposer at 8 (0x0010DA7C)");
+        GxAllocator* a = new (block) GxAllocator(heap, sead::Heap::address3ds(block));
+        sSingletonDisposer_ = &a->singletonDisposer;
+        sInstance = a;
+    }
+    return sInstance;
+}
+
+void GxAllocator::deleteSingleton_() {
+    notPorted(0x001B7BD4);
+}
+
+// 0x00103D30
+GxAllocator::GxAllocator(sead::Heap* disposerHeap, uint32_t address3ds)
+    : singletonDisposer(disposerHeap, address3ds + 8) {
+    const uint32_t sizeA = nn::gx::vramAreaSize(kAreaVramA);
+    const uint32_t sizeB = nn::gx::vramAreaSize(kAreaVramB);
+    vramA = newBankRegion(kVramStart, sizeA);
+    vramB = newBankRegion(kVramBStart, sizeB);
+    currentA = vramA;
+    currentB = vramB;
+}
+
+GxAllocator::~GxAllocator() {
+    notPorted(0x001B7D38);
+}
+
+// 0x0010A714
+VramSlot::VramSlot() {
+    a = newEmptyRegion();
+    b = newEmptyRegion();
+}
+
+// 0x001063C0
+VramSlots::VramSlots() {
+    GxAllocator* g = GxAllocator::sInstance;
+    if (!g)
+        originalFaults(0x001063EC, "no graphics allocator: its bank A region is read through null");
+    if (!g->vramA)
+        originalFaults(0x001063F0, "the graphics allocator has no bank A region: its cursor is read through null");
+    carveA(g->vramA, restOf(g->vramA));
+    if (!g->vramB)
+        originalFaults(0x00106448, "the graphics allocator has no bank B region: its cursor is read through null");
+    carveB(g->vramB, restOf(g->vramB));
+    current = 0;
+    g->currentA = slots[0].a;
+    g->currentB = slots[current < 7 ? current : 0].b;
+}
+
+void VramSlots::carveA(VramRegion* from, int32_t size) { carve(slots[0].a, from, size, 0x0010A5C4); }
+void VramSlots::carveB(VramRegion* from, int32_t size) { carve(slots[0].b, from, size, 0x0010A694); }
+
+}  // namespace albw

@@ -10,6 +10,7 @@ namespace sead {
 namespace {
 const char kMainDriveName[] = "main";   // 0x0010D8D4
 const char kCtrDriveName[] = "ctr";     // 0x0010D8F4
+const char kAnyDriveName[] = "any";     // 0x001095D0
 }  // namespace
 
 FileDeviceMgr* FileDeviceMgr::sInstance;
@@ -33,6 +34,28 @@ MainFileDevice::MainFileDevice(Heap* heap, uint32_t address3ds) : FileDevice(Saf
 
 MainFileDevice::~MainFileDevice() {
     albw::notPorted(0x0049048C);
+}
+
+// 0x0010949C
+AnyFileDevice::AnyFileDevice(int32_t maxDevices, Heap* heap, int32_t alignment, uint32_t address3ds)
+    : FileDevice(SafeString(kAnyDriveName), address3ds) {
+    devices.ptrNum = 0;
+    devices.ptrNumMax = 0;
+    devices.ptrs = nullptr;
+    devices.allocBuffer(maxDevices, heap, alignment);
+}
+
+AnyFileDevice::~AnyFileDevice() {
+    albw::notPorted(0x0048C678);
+}
+
+// 0x00109470
+bool AnyFileDevice::addDevice(FileDevice* device) {
+    if (devices.ptrNum >= devices.ptrNumMax)
+        return false;
+    devices.ptrs[devices.ptrNum] = device;
+    devices.ptrNum += 1;
+    return true;
 }
 
 FileDeviceMgr* FileDeviceMgr::instance() { return sInstance; }
