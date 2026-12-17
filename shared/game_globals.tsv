@@ -1,0 +1,1475 @@
+# game globals that upstream's pointer-free functions use, and whether they qualify under #846 (tools/game_globals.py; docs/upstream-linked.md, "Globals")
+address	span	region	symbols	initializers	users	verdict
+00412BB4	0	rodata	_ZGVZ13func_00412BB4vE8instance,_ZZ13func_00412BB4vE8instance	-	1	src/work8/lead/matched_1020/00412BB4.cpp: its address returned
+00414FF0	0	rodata	_ZGVZ13func_00414FF0vE8instance,_ZZ13func_00414FF0vE8instance	-	1	src/work8/lead/matched_1020/00414FF0.cpp: its address returned
+0060B5C4	0	rodata	g_0060B5C4	-	1	src/work5/templater/gen/func_0012EA38.cpp: its address passed to a call
+006930B8	4	rodata	ro_006930B8	-	1	src/work8/lead/matched_1020/002A6768.cpp: declared constant (read-only data)
+00693124	4	rodata	ro_00693124	-	2	src/work8/lead/matched_1020/001492CC.cpp: declared constant (read-only data)
+00693150	4	rodata	ro_00693150	-	1	src/work8/lead/matched_1020/00583E90.c: declared constant (read-only data)
+00693158	4	rodata	ro_00693158	-	1	src/work8/lead/matched_1020/00583E90.c: declared constant (read-only data)
+006931B8	4	rodata	ro_006931B8	-	3	src/work7/gpt16/func_00194650.cpp: declared constant (read-only data)
+00693264	4	rodata	data_00693264	-	1	src/work8/lead/matched_1020/005B7FAC_replace_pragma1126.cpp: declared constant (read-only data)
+00693268	4	rodata	data_00693268	-	1	src/work8/lead/matched_1020/005B7FAC_replace_pragma1126.cpp: declared constant (read-only data)
+0069326C	4	rodata	data_0069326C	-	1	src/work8/lead/matched_1020/005B7FAC_replace_pragma1126.cpp: declared constant (read-only data)
+006934B8	4	rodata	ro_006934B8	-	1	read-only data
+006935DC	4	rodata	ro_006935DC	-	1	src/work7/ds6/func_00527B5C.cpp: declared constant (read-only data)
+006935E0	4	rodata	ro_006935E0	-	1	src/work7/ds6/func_00527B5C.cpp: declared constant (read-only data)
+006935E4	4	rodata	ro_006935E4	-	1	src/work7/ds6/func_00527B5C.cpp: declared constant (read-only data)
+00693690	4	rodata	G_00693690	-	1	src/work8/opus1/00374974.c: declared constant (read-only data)
+00693694	4	rodata	G_00693694	-	1	src/work8/opus1/00374974.c: declared constant (read-only data)
+00693698	4	rodata	G_00693698	-	1	src/work8/opus1/00374974.c: declared constant (read-only data)
+0069369C	4	rodata	G_0069369C	-	1	src/work8/opus1/00374974.c: declared constant (read-only data)
+006936FC	4	rodata	G_006936FC	-	1	src/work8/opus1/00374974.c: declared constant (read-only data)
+0069382C	4	rodata	data_0069382C	-	1	read-only data
+00693910	4	rodata	ro_00693910	-	2	src/work7/gpt16/func_0015D104.cpp: declared constant (read-only data)
+00693924	4	rodata	ro_00693924	-	1	src/work7/gpt21/func_0058F8F0.cpp: declared constant (read-only data)
+0069395C	4	rodata	ro_0069395C	-	1	read-only data
+00693960	4	rodata	ro_00693960	-	1	read-only data
+00693964	4	rodata	ro_00693964	-	1	read-only data
+006939FC	4	rodata	ro_006939FC	-	1	read-only data
+00693A60	0	rodata	ro_00693A60	-	1	src/work7/gpt17/func_002E0168.cpp: indexed by a variable
+00693CE0	0	rodata	ro_00693CE0	-	1	src/work7/gpt17/func_002E01AC.cpp: indexed by a variable
+0069BC52	0	rodata	ro_0069BC52	-	1	src/work7/gpt15/func_00120B44.cpp: indexed by a variable
+0069E0B8	64	rodata	ro_0069E0B8	-	1	read-only data
+006A01C8	0	rodata	ro_006A01C8	-	1	src/work7/gpt18/func_00374230.cpp: indexed by a variable
+006A03DC	0	rodata	G_006A03DC	-	1	src/work8/opus1/00374974.c: indexed by a variable
+006A2B24	0	rodata	ro_006A2B24	-	1	src/work7/gpt16/func_00194BFC.cpp: indexed by a variable
+006A3890	0	rodata	ro_006A3890	-	1	src/work7/gpt15/variants/0014A124/v2.cpp: indexed by a variable
+006A5F2C	0	rodata	ro_006A5F2C	-	1	src/work7/ds5/f_00481810.cpp: its address used otherwise
+006A6D48	12	rodata	ro_006A6D48	-	1	read-only data
+006A6D54	0	rodata	ro_006A6D54	-	2	src/work7/gpt18/func_003E21B4.cpp: indexed by a variable
+006A7D64	0	rodata	ro_006A7D64	-	1	src/work7/ds4/f_3DADBC.cpp: its address passed to a call
+006A7FEC	8	rodata	ro_006A7FEC	-	2	src/work8/lead/matched_1020/0010149C_replace_flags_1128.cpp: declared constant (read-only data)
+006A8164	0	rodata	data_006A8164	-	1	src/work7/gpt29/func_0056F468.cpp: its address passed to a call
+006A858C	0	rodata	ro_006A858C	-	1	src/work7/ds5/func_00400A64.cpp: its address passed to a call
+006A8B40	4	rodata	ro_006A8B40	-	1	src/work7/gpt20/func_004F1998.cpp: declared constant (read-only data)
+006B4764	4	rodata	ro_006B4764	-	1	src/work7/gpt15/variants/00102BA4/v2.cpp: declared constant (read-only data)
+006B4768	0	rodata	ro_006B4768	-	1	src/work7/ds4/f_3D127C.cpp: its address passed to a call
+006B4780	1	rodata	ro_006B4780	-	1	src/work7/ds4/f_3D239C.cpp: declared constant (read-only data)
+006B4784	4	rodata	ro_006B4784	-	1	src/work7/ds4/f_3D2360.cpp: declared constant (read-only data)
+006B4788	4	rodata	ro_006B4788	-	1	src/work8/lead/matched_1020/003D290C.cpp: declared constant (read-only data)
+006B479C	8	rodata	ro_006B479C	-	1	read-only data
+006B47A4	4	rodata	G_006B47A4	-	1	read-only data
+006B4964	0	rodata	ro_006B4964	-	1	src/work7/ds1/func_00104800.cpp: its address passed to a call
+006BB330	40	rodata	ro_006BB330	-	1	read-only data
+006BB410	0	rodata	ro_006BB410	-	1	src/work8/lead/matched_1020/00413810.cpp: indexed by a variable
+006BB870	0	rodata	ro_006BB870	-	1	src/work8/lead/matched_1020/00413ADC.cpp: indexed by a variable
+006BDFFC	8	rodata	ro_006BDFFC	-	1	read-only data
+006BE004	8	rodata	ro_006BE004	-	2	read-only data
+006BF08C	0	rodata	ro_006BF08C	-	1	src/work8/H5/func_0056A9DC.cpp: indexed by a variable
+006BF4EC	0	rodata	ro_006BF4EC	-	1	src/work8/H5/func_0056A988.cpp: indexed by a variable
+006BF8B6	0	rodata	ro_006BF8B6	-	1	src/work8/H4/func_0056BB80.cpp: indexed by a variable
+006BFD7A	0	rodata	ro_006BFD7A	-	1	src/work8/H1/func_0056C524.cpp: indexed by a variable
+006C011C	0	rodata	ro_006C011C	-	1	src/work8/audit_reloc/fix/src/0056C588.cpp: indexed by a variable
+006C04C0	4	rodata	ro_006C04C0	-	1	src/work8/game_re2/float/barrier/pass/dehacked/0041D3F8.cpp: declared constant (read-only data)
+006C05C4	0	rodata	ro_006C05C4	-	1	src/work8/lead/matched_1020/0040E554.c: indexed by a variable
+006C3AB8	0	rodata	ro_006C3AB8	-	8	src/work8/lead/matched_1020/001534C0.cpp: indexed by a variable
+006F815C	0	rodata	_ZTV18Service_vt006F815C	-	1	src/work8/lead/matched_1020/00504C5C.cpp: its address stored
+00701000	0	data	data_00701000	-	1	src/work8/lead/matched_1020/003D2410.c: its address passed to a call
+00703000	46	data	data_00703000	-	1	ok
+00706D40	0	data	g_00706D40	-	1	src/work5/templater/gen/func_002C42D0.cpp: its address passed to a call
+00706D48	0	data	g_00706D48	-	1	src/work5/templater/gen/func_002C42E0.cpp: its address passed to a call
+00706D50	0	data	g_00706D50	-	1	src/work5/templater/gen/func_002C4338.cpp: its address passed to a call
+00706D58	0	data	g_00706D58	-	1	src/work5/templater/gen/func_002C4308.cpp: its address passed to a call
+00706D60	0	data	g_00706D60	-	1	src/work5/templater/gen/func_002C42F8.cpp: its address passed to a call
+00706D68	0	data	g_00706D68	-	1	src/work5/templater/gen/func_002C4368.cpp: its address passed to a call
+00706D70	0	data	g_00706D70	-	1	src/work5/templater/gen/func_002C4318.cpp: its address passed to a call
+00706D78	0	data	g_00706D78	-	1	src/work5/templater/gen/func_002C4328.cpp: its address passed to a call
+00706D80	0	data	g_00706D80	-	1	src/work5/templater/gen/func_002C4348.cpp: its address passed to a call
+00706D88	0	data	g_00706D88	-	1	src/work5/templater/gen/func_002C4358.cpp: its address passed to a call
+00706E20	4	data	data_00706E20	-	2	ok
+00706E38	8	data	data_00706E38	-	1	ok
+00706E78	0	data	_ZL13data_00706E78	-	1	src/work7/gpt15/func_0011BCC8.cpp: its address passed to a call
+00706E80	0	data	_ZL13data_00706E80	-	1	src/work7/gpt15/func_0011C5DC.cpp: its address passed to a call
+00706E88	0	data	_ZL13data_00706E88	-	1	src/work7/gpt15/func_0011CE9C.cpp: its address passed to a call
+00706E90	0	data	_ZL13data_00706E90	-	1	src/work7/gpt15/func_0011D75C.cpp: its address passed to a call
+00706E98	0	data	_ZL13data_00706E98	-	1	src/work7/gpt15/func_0011DE5C.cpp: its address passed to a call
+00706EA0	0	data	_ZL13data_00706EA0	-	1	src/work7/gpt15/func_0011E444.cpp: its address passed to a call
+00706EA8	0	data	_ZL13data_00706EA8	-	1	src/work7/gpt15/func_00116AE8.cpp: its address passed to a call
+00706EB0	0	data	_ZL13data_00706EB0	-	1	src/work7/gpt15/func_00116F2C.cpp: its address passed to a call
+00706EB8	0	data	_ZL13data_00706EB8	-	1	src/work7/gpt15/func_00117338.cpp: its address passed to a call
+00706EC0	0	data	_ZL13data_00706EC0	-	1	src/work7/gpt15/func_00117680.cpp: its address passed to a call
+00706EC8	0	data	_ZL13data_00706EC8	-	1	src/work7/gpt15/func_001178CC.cpp: its address passed to a call
+00706ED0	0	data	_ZL13data_00706ED0	-	1	src/work7/gpt15/func_00117E28.cpp: its address passed to a call
+00706ED8	0	data	_ZL13data_00706ED8	-	1	src/work7/gpt15/func_001180AC.cpp: its address passed to a call
+00706EE0	0	data	_ZL13data_00706EE0	-	1	src/work7/gpt15/func_00118828.cpp: its address passed to a call
+00706EE8	0	data	_ZL13data_00706EE8	-	1	src/work7/gpt15/func_00118B70.cpp: its address passed to a call
+00706EF0	0	data	_ZL13data_00706EF0	-	1	src/work7/gpt15/func_00118E64.cpp: its address passed to a call
+00706EF8	0	data	_ZL13data_00706EF8	-	1	src/work7/gpt15/func_001191E4.cpp: its address passed to a call
+00706F00	0	data	_ZL13data_00706F00	-	1	src/work7/gpt15/func_0011936C.cpp: its address passed to a call
+00706F08	0	data	_ZL13data_00706F08	-	1	src/work7/gpt15/func_001194D8.cpp: its address passed to a call
+00706F10	0	data	_ZL13data_00706F10	-	1	src/work7/gpt15/func_001199E0.cpp: its address passed to a call
+00706F18	0	data	_ZL13data_00706F18	-	1	src/work7/gpt15/func_00119BDC.cpp: its address passed to a call
+00706F20	0	data	_ZL13data_00706F20	-	1	src/work7/gpt15/func_00119E44.cpp: its address passed to a call
+00706F28	0	data	_ZL13data_00706F28	-	1	src/work7/gpt15/func_0011A090.cpp: its address passed to a call
+00706F30	0	data	_ZL13data_00706F30	-	1	src/work7/gpt15/func_0011A384.cpp: its address passed to a call
+00706F38	0	data	_ZL13data_00706F38	-	1	src/work7/gpt15/func_0011A528.cpp: its address passed to a call
+00706F40	0	data	_ZL13data_00706F40	-	1	src/work7/gpt15/func_0011A758.cpp: its address passed to a call
+00706F48	0	data	_ZL13data_00706F48	-	1	src/work7/gpt15/func_0011A8FC.cpp: its address passed to a call
+00706F50	0	data	_ZL13data_00706F50	-	1	src/work7/gpt15/func_0011AA84.cpp: its address passed to a call
+00706F58	0	data	_ZL13data_00706F58	-	1	src/work7/gpt15/func_0011ABD4.cpp: its address passed to a call
+00706F60	0	data	_ZL13data_00706F60	-	1	src/work7/gpt15/func_0011AD78.cpp: its address passed to a call
+00706F68	0	data	_ZL13data_00706F68	-	1	src/work7/gpt15/func_0011AF54.cpp: its address passed to a call
+00706F70	0	data	_ZL13data_00706F70	-	1	src/work7/gpt15/func_0011B088.cpp: its address passed to a call
+00706F78	0	data	_ZL13data_00706F78	-	1	src/work7/gpt15/func_0011B1F4.cpp: its address passed to a call
+00706F80	0	data	_ZL13data_00706F80	-	1	src/work7/gpt15/func_0011B328.cpp: its address passed to a call
+00706F88	0	data	_ZL13data_00706F88	-	1	src/work7/gpt15/func_0011B4B0.cpp: its address passed to a call
+00706F90	0	data	_ZL13data_00706F90	-	1	src/work7/gpt15/func_0011B61C.cpp: its address passed to a call
+00706F98	0	data	_ZL13data_00706F98	-	1	src/work7/gpt15/func_0011B76C.cpp: its address passed to a call
+00706FA0	0	data	_ZL13data_00706FA0	-	1	src/work7/gpt15/func_0011B910.cpp: its address passed to a call
+00706FA8	0	data	_ZL13data_00706FA8	-	1	src/work7/gpt15/func_0011BAB4.cpp: its address passed to a call
+00706FB0	0	data	_ZL13data_00706FB0	-	1	src/work7/gpt15/func_0011BC20.cpp: its address passed to a call
+00706FB8	0	data	_ZL13data_00706FB8	-	1	src/work7/gpt15/func_0011BE6C.cpp: its address passed to a call
+00706FC0	0	data	_ZL13data_00706FC0	-	1	src/work7/gpt15/func_0011C02C.cpp: its address passed to a call
+00706FC8	0	data	_ZL13data_00706FC8	-	1	src/work7/gpt15/func_0011C1EC.cpp: its address passed to a call
+00706FD0	0	data	_ZL13data_00706FD0	-	1	src/work7/gpt15/func_0011C278.cpp: its address passed to a call
+00706FD8	0	data	_ZL13data_00706FD8	-	1	src/work7/gpt15/func_0011C358.cpp: its address passed to a call
+00706FE0	0	data	_ZL13data_00706FE0	-	1	src/work7/gpt15/func_0011C470.cpp: its address passed to a call
+00706FE8	0	data	_ZL13data_00706FE8	-	1	src/work7/gpt15/func_0011C4FC.cpp: its address passed to a call
+00706FF0	0	data	_ZL13data_00706FF0	-	1	src/work7/gpt15/func_0011C630.cpp: its address passed to a call
+00706FF8	0	data	_ZL13data_00706FF8	-	1	src/work7/gpt15/func_0011C748.cpp: its address passed to a call
+00707000	0	data	_ZL13data_00707000	-	1	src/work7/gpt15/func_0011C7F0.cpp: its address passed to a call
+00707008	0	data	_ZL13data_00707008	-	1	src/work7/gpt15/func_0011C860.cpp: its address passed to a call
+00707010	0	data	_ZL13data_00707010	-	1	src/work7/gpt15/func_0011C95C.cpp: its address passed to a call
+00707018	0	data	_ZL13data_00707018	-	1	src/work7/gpt15/func_0011CAAC.cpp: its address passed to a call
+00707020	0	data	_ZL13data_00707020	-	1	src/work7/gpt15/func_0011CB54.cpp: its address passed to a call
+00707028	0	data	_ZL13data_00707028	-	1	src/work7/gpt15/func_0011CC50.cpp: its address passed to a call
+00707030	0	data	_ZL13data_00707030	-	1	src/work7/gpt15/func_0011CDD8.cpp: its address passed to a call
+00707038	0	data	_ZL13data_00707038	-	1	src/work7/gpt15/func_0011CEF0.cpp: its address passed to a call
+00707040	0	data	_ZL13data_00707040	-	1	src/work7/gpt15/func_0011D024.cpp: its address passed to a call
+00707048	0	data	_ZL13data_00707048	-	1	src/work7/gpt15/func_0011D0B0.cpp: its address passed to a call
+00707050	0	data	_ZL13data_00707050	-	1	src/work7/gpt15/func_0011D21C.cpp: its address passed to a call
+00707058	0	data	_ZL13data_00707058	-	1	src/work7/gpt15/func_0011D334.cpp: its address passed to a call
+00707060	0	data	_ZL13data_00707060	-	1	src/work7/gpt15/func_0011D3DC.cpp: its address passed to a call
+00707068	0	data	_ZL13data_00707068	-	1	src/work7/gpt15/func_0011D4BC.cpp: its address passed to a call
+00707070	0	data	_ZL13data_00707070	-	1	src/work7/gpt15/func_0011D60C.cpp: its address passed to a call
+00707078	0	data	_ZL13data_00707078	-	1	src/work7/gpt15/func_0011D6D0.cpp: its address passed to a call
+00707080	0	data	_ZL13data_00707080	-	1	src/work7/gpt15/func_0011D794.cpp: its address passed to a call
+00707088	0	data	_ZL13data_00707088	-	1	src/work7/gpt15/func_0011D858.cpp: its address passed to a call
+00707090	0	data	_ZL13data_00707090	-	1	src/work7/gpt15/func_0011D91C.cpp: its address passed to a call
+00707098	0	data	_ZL13data_00707098	-	1	src/work7/gpt15/func_0011DA34.cpp: its address passed to a call
+007070A0	0	data	_ZL13data_007070A0	-	1	src/work7/gpt15/func_0011DAC0.cpp: its address passed to a call
+007070A8	0	data	_ZL13data_007070A8	-	1	src/work7/gpt15/func_0011DC10.cpp: its address passed to a call
+007070B0	0	data	_ZL13data_007070B0	-	1	src/work7/gpt15/func_0011DCF0.cpp: its address passed to a call
+007070B8	0	data	_ZL13data_007070B8	-	1	src/work7/gpt15/func_0011DD98.cpp: its address passed to a call
+007070C0	0	data	_ZL13data_007070C0	-	1	src/work7/gpt15/func_0011DECC.cpp: its address passed to a call
+007070C8	0	data	_ZL13data_007070C8	-	1	src/work7/gpt15/func_0011DF74.cpp: its address passed to a call
+007070D0	0	data	_ZL13data_007070D0	-	1	src/work7/gpt15/func_0011E054.cpp: its address passed to a call
+007070D8	0	data	_ZL13data_007070D8	-	1	src/work7/gpt15/func_0011E0FC.cpp: its address passed to a call
+007070E0	0	data	_ZL13data_007070E0	-	1	src/work7/gpt15/func_0011E188.cpp: its address passed to a call
+007070E8	0	data	_ZL13data_007070E8	-	1	src/work7/gpt15/func_0011E268.cpp: its address passed to a call
+007070F0	0	data	_ZL13data_007070F0	-	1	src/work7/gpt15/func_0011E2F4.cpp: its address passed to a call
+007070F8	0	data	_ZL13data_007070F8	-	1	src/work7/gpt15/func_0011E364.cpp: its address passed to a call
+00707100	0	data	_ZL13data_00707100	-	2	src/work7/gpt15/func_00116538.cpp: its address passed to a call
+00707108	0	data	_ZL13data_00707108	-	1	src/work7/gpt15/func_00116618.cpp: its address passed to a call
+00707110	0	data	_ZL13data_00707110	-	1	src/work7/gpt15/func_0011666C.cpp: its address passed to a call
+00707118	0	data	_ZL13data_00707118	-	1	src/work7/gpt15/func_001166DC.cpp: its address passed to a call
+00707120	0	data	_ZL13data_00707120	-	1	src/work7/gpt15/func_00116768.cpp: its address passed to a call
+00707128	0	data	_ZL13data_00707128	-	1	src/work7/gpt15/func_00116848.cpp: its address passed to a call
+00707130	0	data	_ZL13data_00707130	-	1	src/work7/gpt15/func_001168F0.cpp: its address passed to a call
+00707138	0	data	_ZL13data_00707138	-	1	src/work7/gpt15/func_001169B4.cpp: its address passed to a call
+00707140	0	data	_ZL13data_00707140	-	1	src/work7/gpt15/func_00116A08.cpp: its address passed to a call
+00707148	0	data	_ZL13data_00707148	-	1	src/work7/gpt15/func_00116A78.cpp: its address passed to a call
+00707150	0	data	_ZL13data_00707150	-	1	src/work7/gpt15/func_00116B04.cpp: its address passed to a call
+00707158	0	data	_ZL13data_00707158	-	1	src/work7/gpt15/func_00116B58.cpp: its address passed to a call
+00707160	0	data	_ZL13data_00707160	-	1	src/work7/gpt15/func_00116C1C.cpp: its address passed to a call
+00707168	0	data	_ZL13data_00707168	-	1	src/work7/gpt15/func_00116C8C.cpp: its address passed to a call
+00707170	0	data	_ZL13data_00707170	-	1	src/work7/gpt15/func_00116CFC.cpp: its address passed to a call
+00707178	0	data	_ZL13data_00707178	-	1	src/work7/gpt15/func_00116D6C.cpp: its address passed to a call
+00707180	0	data	_ZL13data_00707180	-	1	src/work7/gpt15/func_00116DF8.cpp: its address passed to a call
+00707188	0	data	_ZL13data_00707188	-	1	src/work7/gpt15/func_00116E30.cpp: its address passed to a call
+00707190	0	data	_ZL13data_00707190	-	1	src/work7/gpt15/func_00116E4C.cpp: its address passed to a call
+00707198	0	data	_ZL13data_00707198	-	1	src/work7/gpt15/func_00116EBC.cpp: its address passed to a call
+007071A0	0	data	_ZL13data_007071A0	-	1	src/work7/gpt15/func_00116F48.cpp: its address passed to a call
+007071A8	0	data	_ZL13data_007071A8	-	1	src/work7/gpt15/func_00116FD4.cpp: its address passed to a call
+007071B0	0	data	_ZL13data_007071B0	-	1	src/work7/gpt15/func_00117028.cpp: its address passed to a call
+007071B8	0	data	_ZL13data_007071B8	-	1	src/work7/gpt15/func_00117098.cpp: its address passed to a call
+007071C0	0	data	_ZL13data_007071C0	-	1	src/work7/gpt15/func_001170EC.cpp: its address passed to a call
+007071C8	0	data	_ZL13data_007071C8	-	1	src/work7/gpt15/func_00117178.cpp: its address passed to a call
+007071D0	0	data	_ZL13data_007071D0	-	1	src/work7/gpt15/func_001171E8.cpp: its address passed to a call
+007071D8	0	data	_ZL13data_007071D8	-	1	src/work7/gpt15/func_0011723C.cpp: its address passed to a call
+007071E0	0	data	_ZL13data_007071E0	-	1	src/work7/gpt15/func_00117290.cpp: its address passed to a call
+007071E8	0	data	_ZL13data_007071E8	-	1	src/work7/gpt15/func_00117354.cpp: its address passed to a call
+007071F0	0	data	_ZL13data_007071F0	-	1	src/work7/gpt15/func_0011738C.cpp: its address passed to a call
+007071F8	0	data	_ZL13data_007071F8	-	1	src/work7/gpt15/func_001173FC.cpp: its address passed to a call
+00707200	0	data	_ZL13data_00707200	-	1	src/work7/gpt15/func_001174A4.cpp: its address passed to a call
+00707208	0	data	_ZL13data_00707208	-	1	src/work7/gpt15/func_001174DC.cpp: its address passed to a call
+00707210	0	data	_ZL13data_00707210	-	1	src/work7/gpt15/func_001174F8.cpp: its address passed to a call
+00707218	0	data	_ZL13data_00707218	-	1	src/work7/gpt15/func_00117514.cpp: its address passed to a call
+00707220	0	data	_ZL13data_00707220	-	1	src/work7/gpt15/func_00117568.cpp: its address passed to a call
+00707228	0	data	_ZL13data_00707228	-	1	src/work7/gpt15/func_001175BC.cpp: its address passed to a call
+00707230	0	data	_ZL13data_00707230	-	1	src/work7/gpt15/func_00117610.cpp: its address passed to a call
+00707238	0	data	_ZL13data_00707238	-	1	src/work7/gpt15/func_001176B8.cpp: its address passed to a call
+00707240	0	data	_ZL13data_00707240	-	1	src/work7/gpt15/func_00117760.cpp: its address passed to a call
+00707248	0	data	_ZL13data_00707248	-	1	src/work7/gpt15/func_001177D0.cpp: its address passed to a call
+00707250	0	data	_ZL13data_00707250	-	1	src/work7/gpt15/func_001177EC.cpp: its address passed to a call
+00707258	0	data	_ZL13data_00707258	-	1	src/work7/gpt15/func_00117824.cpp: its address passed to a call
+00707260	0	data	_ZL13data_00707260	-	1	src/work7/gpt15/func_0011785C.cpp: its address passed to a call
+00707268	0	data	_ZL13data_00707268	-	1	src/work7/gpt15/func_00117878.cpp: its address passed to a call
+00707270	0	data	_ZL13data_00707270	-	1	src/work7/gpt15/func_00117894.cpp: its address passed to a call
+00707278	0	data	_ZL13data_00707278	-	1	src/work7/gpt15/func_001178B0.cpp: its address passed to a call
+00707280	0	data	_ZL13data_00707280	-	1	src/work7/gpt15/func_00117904.cpp: its address passed to a call
+00707288	0	data	_ZL13data_00707288	-	1	src/work7/gpt15/func_0011793C.cpp: its address passed to a call
+00707290	0	data	_ZL13data_00707290	-	1	src/work7/gpt15/func_00117990.cpp: its address passed to a call
+00707298	0	data	_ZL13data_00707298	-	1	src/work7/gpt15/func_001179E4.cpp: its address passed to a call
+007072A0	0	data	_ZL13data_007072A0	-	1	src/work7/gpt15/func_00117A38.cpp: its address passed to a call
+007072A8	0	data	_ZL13data_007072A8	-	1	src/work7/gpt15/func_00117A8C.cpp: its address passed to a call
+007072B0	0	data	_ZL13data_007072B0	-	1	src/work7/gpt15/func_00117AC4.cpp: its address passed to a call
+007072B8	0	data	_ZL13data_007072B8	-	1	src/work7/gpt15/func_00117B34.cpp: its address passed to a call
+007072C0	0	data	_ZL13data_007072C0	-	1	src/work7/gpt15/func_00117B88.cpp: its address passed to a call
+007072C8	0	data	_ZL13data_007072C8	-	1	src/work7/gpt15/func_00117BC0.cpp: its address passed to a call
+007072D0	0	data	_ZL13data_007072D0	-	1	src/work7/gpt15/func_00117C4C.cpp: its address passed to a call
+007072D8	0	data	_ZL13data_007072D8	-	1	src/work7/gpt15/func_00117C68.cpp: its address passed to a call
+007072E0	0	data	_ZL13data_007072E0	-	1	src/work7/gpt15/func_00117C84.cpp: its address passed to a call
+007072E8	0	data	_ZL13data_007072E8	-	1	src/work7/gpt15/func_00117CA0.cpp: its address passed to a call
+007072F0	0	data	_ZL13data_007072F0	-	1	src/work7/gpt15/func_00117CD8.cpp: its address passed to a call
+007072F8	0	data	_ZL13data_007072F8	-	1	src/work7/gpt15/func_00117D2C.cpp: its address passed to a call
+00707300	0	data	_ZL13data_00707300	-	1	src/work7/gpt15/func_00117D64.cpp: its address passed to a call
+00707308	0	data	_ZL13data_00707308	-	1	src/work7/gpt15/func_00117D80.cpp: its address passed to a call
+00707310	0	data	_ZL13data_00707310	-	1	src/work7/gpt15/func_00117DB8.cpp: its address passed to a call
+00707318	0	data	_ZL13data_00707318	-	1	src/work7/gpt15/func_00117DF0.cpp: its address passed to a call
+00707320	0	data	_ZL13data_00707320	-	1	src/work7/gpt15/func_00117E60.cpp: its address passed to a call
+00707328	0	data	_ZL13data_00707328	-	1	src/work7/gpt15/func_00117E98.cpp: its address passed to a call
+00707330	0	data	_ZL13data_00707330	-	1	src/work7/gpt15/func_00117EB4.cpp: its address passed to a call
+00707338	0	data	_ZL13data_00707338	-	1	src/work7/gpt15/func_00117ED0.cpp: its address passed to a call
+00707340	0	data	_ZL13data_00707340	-	1	src/work7/gpt15/func_00117EEC.cpp: its address passed to a call
+00707348	0	data	_ZL13data_00707348	-	1	src/work7/gpt15/func_00117F08.cpp: its address passed to a call
+00707350	0	data	_ZL13data_00707350	-	1	src/work7/gpt15/func_00117F78.cpp: its address passed to a call
+00707358	0	data	_ZL13data_00707358	-	1	src/work7/gpt15/func_00117FCC.cpp: its address passed to a call
+00707360	0	data	_ZL13data_00707360	-	1	src/work7/gpt15/func_00118004.cpp: its address passed to a call
+00707368	0	data	_ZL13data_00707368	-	1	src/work7/gpt15/func_00118074.cpp: its address passed to a call
+00707370	0	data	_ZL13data_00707370	-	1	src/work7/gpt15/func_001180C8.cpp: its address passed to a call
+00707378	0	data	_ZL13data_00707378	-	1	src/work7/gpt15/func_00118100.cpp: its address passed to a call
+00707380	0	data	_ZL13data_00707380	-	1	src/work7/gpt15/func_00118138.cpp: its address passed to a call
+00707388	0	data	_ZL13data_00707388	-	1	src/work7/gpt15/func_0011818C.cpp: its address passed to a call
+00707390	0	data	_ZL13data_00707390	-	1	src/work7/gpt15/func_001181C4.cpp: its address passed to a call
+00707398	0	data	_ZL13data_00707398	-	1	src/work7/gpt15/func_001181FC.cpp: its address passed to a call
+007073A0	0	data	_ZL13data_007073A0	-	1	src/work7/gpt15/func_0011826C.cpp: its address passed to a call
+007073A8	0	data	_ZL13data_007073A8	-	1	src/work7/gpt15/func_00118288.cpp: its address passed to a call
+007073B0	0	data	_ZL13data_007073B0	-	1	src/work7/gpt15/func_001182A4.cpp: its address passed to a call
+007073B8	0	data	_ZL13data_007073B8	-	1	src/work7/gpt15/func_001182C0.cpp: its address passed to a call
+007073C0	0	data	_ZL13data_007073C0	-	1	src/work7/gpt15/func_00118368.cpp: its address passed to a call
+007073C8	0	data	_ZL13data_007073C8	-	1	src/work7/gpt15/func_001183A0.cpp: its address passed to a call
+007073D0	0	data	_ZL13data_007073D0	-	1	src/work7/gpt15/func_001183BC.cpp: its address passed to a call
+007073D8	0	data	_ZL13data_007073D8	-	1	src/work7/gpt15/func_001183D8.cpp: its address passed to a call
+007073E0	0	data	_ZL13data_007073E0	-	1	src/work7/gpt15/func_001183F4.cpp: its address passed to a call
+007073E8	0	data	_ZL13data_007073E8	-	1	src/work7/gpt15/func_00118410.cpp: its address passed to a call
+007073F0	0	data	_ZL13data_007073F0	-	1	src/work7/gpt15/func_0011842C.cpp: its address passed to a call
+007073F8	0	data	_ZL13data_007073F8	-	1	src/work7/gpt15/func_00118480.cpp: its address passed to a call
+00707400	0	data	_ZL13data_00707400	-	1	src/work7/gpt15/func_001184D4.cpp: its address passed to a call
+00707408	0	data	_ZL13data_00707408	-	1	src/work7/gpt15/func_001184F0.cpp: its address passed to a call
+00707410	0	data	_ZL13data_00707410	-	1	src/work7/gpt15/func_00118668.cpp: its address passed to a call
+00707418	0	data	_ZL13data_00707418	-	1	src/work7/gpt15/func_00118684.cpp: its address passed to a call
+00707420	0	data	_ZL13data_00707420	-	1	src/work7/gpt15/func_001186BC.cpp: its address passed to a call
+00707428	0	data	_ZL13data_00707428	-	1	src/work7/gpt15/func_001186F4.cpp: its address passed to a call
+00707430	0	data	_ZL13data_00707430	-	1	src/work7/gpt15/func_0011872C.cpp: its address passed to a call
+00707438	0	data	_ZL13data_00707438	-	1	src/work7/gpt15/func_00118764.cpp: its address passed to a call
+00707440	0	data	_ZL13data_00707440	-	1	src/work7/gpt15/func_0011879C.cpp: its address passed to a call
+00707448	0	data	_ZL13data_00707448	-	1	src/work7/gpt15/func_001187D4.cpp: its address passed to a call
+00707450	0	data	_ZL13data_00707450	-	1	src/work7/gpt15/func_001187F0.cpp: its address passed to a call
+00707458	0	data	_ZL13data_00707458	-	1	src/work7/gpt15/func_0011880C.cpp: its address passed to a call
+00707460	0	data	_ZL13data_00707460	-	1	src/work7/gpt15/func_0011887C.cpp: its address passed to a call
+00707468	0	data	_ZL13data_00707468	-	1	src/work7/gpt15/func_001188B4.cpp: its address passed to a call
+00707470	0	data	_ZL13data_00707470	-	1	src/work7/gpt15/func_001188D0.cpp: its address passed to a call
+00707478	0	data	_ZL13data_00707478	-	1	src/work7/gpt15/func_00118908.cpp: its address passed to a call
+00707480	0	data	_ZL13data_00707480	-	1	src/work7/gpt15/func_00118940.cpp: its address passed to a call
+00707488	0	data	_ZL13data_00707488	-	1	src/work7/gpt15/func_00118978.cpp: its address passed to a call
+00707490	0	data	_ZL13data_00707490	-	1	src/work7/gpt15/func_00118A04.cpp: its address passed to a call
+00707498	0	data	_ZL13data_00707498	-	1	src/work7/gpt15/func_00118A58.cpp: its address passed to a call
+007074A0	0	data	_ZL13data_007074A0	-	1	src/work7/gpt15/func_00118AAC.cpp: its address passed to a call
+007074A8	0	data	_ZL13data_007074A8	-	1	src/work7/gpt15/func_00118B00.cpp: its address passed to a call
+007074B0	0	data	_ZL13data_007074B0	-	1	src/work7/gpt15/func_00118BC4.cpp: its address passed to a call
+007074B8	0	data	_ZL13data_007074B8	-	1	src/work7/gpt15/func_00118C6C.cpp: its address passed to a call
+007074C0	0	data	_ZL13data_007074C0	-	1	src/work7/gpt15/func_00118CC0.cpp: its address passed to a call
+007074C8	0	data	_ZL13data_007074C8	-	1	src/work7/gpt15/func_00118CF8.cpp: its address passed to a call
+007074D0	0	data	_ZL13data_007074D0	-	1	src/work7/gpt15/func_00118D30.cpp: its address passed to a call
+007074D8	0	data	_ZL13data_007074D8	-	1	src/work7/gpt15/func_00118D68.cpp: its address passed to a call
+007074E0	0	data	_ZL13data_007074E0	-	1	src/work7/gpt15/func_00118DA0.cpp: its address passed to a call
+007074E8	0	data	_ZL13data_007074E8	-	1	src/work7/gpt15/func_00118DD8.cpp: its address passed to a call
+007074F0	0	data	_ZL13data_007074F0	-	1	src/work7/gpt15/func_00118E10.cpp: its address passed to a call
+007074F8	0	data	_ZL13data_007074F8	-	1	src/work7/gpt15/func_00118ED4.cpp: its address passed to a call
+00707500	0	data	_ZL13data_00707500	-	1	src/work7/gpt15/func_00118EF0.cpp: its address passed to a call
+00707508	0	data	_ZL13data_00707508	-	1	src/work7/gpt15/func_00118F28.cpp: its address passed to a call
+00707510	0	data	_ZL13data_00707510	-	1	src/work7/gpt15/func_00118F60.cpp: its address passed to a call
+00707518	0	data	_ZL13data_00707518	-	1	src/work7/gpt15/func_00118F98.cpp: its address passed to a call
+00707520	0	data	_ZL13data_00707520	-	1	src/work7/gpt15/func_00118FB4.cpp: its address passed to a call
+00707528	0	data	_ZL13data_00707528	-	1	src/work7/gpt15/func_00118FD0.cpp: its address passed to a call
+00707530	0	data	_ZL13data_00707530	-	1	src/work7/gpt15/func_00118FEC.cpp: its address passed to a call
+00707538	0	data	_ZL13data_00707538	-	1	src/work7/gpt15/func_00119008.cpp: its address passed to a call
+00707540	0	data	_ZL13data_00707540	-	1	src/work7/gpt15/func_00119094.cpp: its address passed to a call
+00707548	0	data	_ZL13data_00707548	-	1	src/work7/gpt15/func_001190B0.cpp: its address passed to a call
+00707550	0	data	_ZL13data_00707550	-	1	src/work7/gpt15/func_001190CC.cpp: its address passed to a call
+00707558	0	data	_ZL13data_00707558	-	1	src/work7/gpt15/func_001190E8.cpp: its address passed to a call
+00707560	0	data	_ZL13data_00707560	-	1	src/work7/gpt15/func_00119120.cpp: its address passed to a call
+00707568	0	data	_ZL13data_00707568	-	1	src/work7/gpt15/func_00119158.cpp: its address passed to a call
+00707570	0	data	_ZL13data_00707570	-	1	src/work7/gpt15/func_00119190.cpp: its address passed to a call
+00707578	0	data	_ZL13data_00707578	-	1	src/work7/gpt15/func_001191AC.cpp: its address passed to a call
+00707580	0	data	_ZL13data_00707580	-	1	src/work7/gpt15/func_001191C8.cpp: its address passed to a call
+00707588	0	data	_ZL13data_00707588	-	1	src/work7/gpt15/func_00119254.cpp: its address passed to a call
+00707590	0	data	_ZL13data_00707590	-	1	src/work7/gpt15/func_00119270.cpp: its address passed to a call
+00707598	0	data	_ZL13data_00707598	-	1	src/work7/gpt15/func_0011928C.cpp: its address passed to a call
+007075A0	0	data	_ZL13data_007075A0	-	1	src/work7/gpt15/func_001192A8.cpp: its address passed to a call
+007075A8	0	data	_ZL13data_007075A8	-	1	src/work7/gpt15/func_001192C4.cpp: its address passed to a call
+007075B0	0	data	_ZL13data_007075B0	-	1	src/work7/gpt15/func_001192E0.cpp: its address passed to a call
+007075B8	0	data	_ZL13data_007075B8	-	1	src/work7/gpt15/func_001192FC.cpp: its address passed to a call
+007075C0	0	data	_ZL13data_007075C0	-	1	src/work7/gpt15/func_00119318.cpp: its address passed to a call
+007075C8	0	data	_ZL13data_007075C8	-	1	src/work7/gpt15/func_00119334.cpp: its address passed to a call
+007075D0	0	data	_ZL13data_007075D0	-	1	src/work7/gpt15/func_001193C0.cpp: its address passed to a call
+007075D8	0	data	_ZL13data_007075D8	-	1	src/work7/gpt15/func_001193DC.cpp: its address passed to a call
+007075E0	0	data	_ZL13data_007075E0	-	1	src/work7/gpt15/func_001193F8.cpp: its address passed to a call
+007075E8	0	data	_ZL13data_007075E8	-	1	src/work7/gpt15/func_00119414.cpp: its address passed to a call
+007075F0	0	data	_ZL13data_007075F0	-	1	src/work7/gpt15/func_001194A0.cpp: its address passed to a call
+007075F8	0	data	_ZL13data_007075F8	-	1	src/work7/gpt15/func_001194BC.cpp: its address passed to a call
+00707600	0	data	_ZL13data_00707600	-	1	src/work7/gpt15/func_00119564.cpp: its address passed to a call
+00707608	0	data	_ZL13data_00707608	-	1	src/work7/gpt15/func_0011959C.cpp: its address passed to a call
+00707610	0	data	_ZL13data_00707610	-	1	src/work7/gpt15/func_001195B8.cpp: its address passed to a call
+00707618	0	data	_ZL13data_00707618	-	1	src/work7/gpt15/func_001195D4.cpp: its address passed to a call
+00707620	0	data	_ZL13data_00707620	-	1	src/work7/gpt15/func_001195F0.cpp: its address passed to a call
+00707628	0	data	_ZL13data_00707628	-	1	src/work7/gpt15/func_0011960C.cpp: its address passed to a call
+00707630	0	data	_ZL13data_00707630	-	1	src/work7/gpt15/func_00119628.cpp: its address passed to a call
+00707638	0	data	_ZL13data_00707638	-	1	src/work7/gpt15/func_00119644.cpp: its address passed to a call
+00707640	0	data	_ZL13data_00707640	-	1	src/work7/gpt15/func_00119660.cpp: its address passed to a call
+00707648	0	data	_ZL13data_00707648	-	1	src/work7/gpt15/func_0011967C.cpp: its address passed to a call
+00707650	0	data	_ZL13data_00707650	-	1	src/work7/gpt15/func_001196D0.cpp: its address passed to a call
+00707658	0	data	_ZL13data_00707658	-	1	src/work7/gpt15/func_001196EC.cpp: its address passed to a call
+00707660	0	data	_ZL13data_00707660	-	1	src/work7/gpt15/func_00119708.cpp: its address passed to a call
+00707668	0	data	_ZL13data_00707668	-	1	src/work7/gpt15/func_00119724.cpp: its address passed to a call
+00707670	0	data	_ZL13data_00707670	-	1	src/work7/gpt15/func_00119740.cpp: its address passed to a call
+00707678	0	data	_ZL13data_00707678	-	1	src/work7/gpt15/func_0011975C.cpp: its address passed to a call
+00707680	0	data	_ZL13data_00707680	-	1	src/work7/gpt15/func_00119778.cpp: its address passed to a call
+00707688	0	data	_ZL13data_00707688	-	1	src/work7/gpt15/func_00119794.cpp: its address passed to a call
+00707690	0	data	_ZL13data_00707690	-	1	src/work7/gpt15/func_001197B0.cpp: its address passed to a call
+00707698	0	data	_ZL13data_00707698	-	1	src/work7/gpt15/func_001197E8.cpp: its address passed to a call
+007076A0	0	data	_ZL13data_007076A0	-	1	src/work7/gpt15/func_00119858.cpp: its address passed to a call
+007076A8	0	data	_ZL13data_007076A8	-	1	src/work7/gpt15/func_00119890.cpp: its address passed to a call
+007076B0	0	data	_ZL13data_007076B0	-	1	src/work7/gpt15/func_00119900.cpp: its address passed to a call
+007076B8	0	data	_ZL13data_007076B8	-	1	src/work7/gpt15/func_0011991C.cpp: its address passed to a call
+007076C0	0	data	_ZL13data_007076C0	-	1	src/work7/gpt15/func_00119938.cpp: its address passed to a call
+007076C8	0	data	_ZL13data_007076C8	-	1	src/work7/gpt15/func_00119970.cpp: its address passed to a call
+007076D0	0	data	_ZL13data_007076D0	-	1	src/work7/gpt15/func_0011998C.cpp: its address passed to a call
+007076D8	0	data	_ZL13data_007076D8	-	1	src/work7/gpt15/func_001199A8.cpp: its address passed to a call
+007076E0	0	data	_ZL13data_007076E0	-	1	src/work7/gpt15/func_001199C4.cpp: its address passed to a call
+007076E8	0	data	_ZL13data_007076E8	-	1	src/work7/gpt15/func_00119AA8.cpp: its address passed to a call
+007076F0	0	data	_ZL13data_007076F0	-	1	src/work7/gpt15/func_00119AE0.cpp: its address passed to a call
+007076F8	0	data	_ZL13data_007076F8	-	1	src/work7/gpt15/func_00119AFC.cpp: its address passed to a call
+00707700	0	data	_ZL13data_00707700	-	1	src/work7/gpt15/func_00119B18.cpp: its address passed to a call
+00707708	0	data	_ZL13data_00707708	-	1	src/work7/gpt15/func_00119B34.cpp: its address passed to a call
+00707710	0	data	_ZL13data_00707710	-	1	src/work7/gpt15/func_00119B50.cpp: its address passed to a call
+00707718	0	data	_ZL13data_00707718	-	1	src/work7/gpt15/func_00119B88.cpp: its address passed to a call
+00707720	0	data	_ZL13data_00707720	-	1	src/work7/gpt15/func_00119BA4.cpp: its address passed to a call
+00707728	0	data	_ZL13data_00707728	-	1	src/work7/gpt15/func_00119BC0.cpp: its address passed to a call
+00707730	0	data	_ZL13data_00707730	-	1	src/work7/gpt15/func_00119C68.cpp: its address passed to a call
+00707738	0	data	_ZL13data_00707738	-	1	src/work7/gpt15/func_00119C84.cpp: its address passed to a call
+00707740	0	data	_ZL13data_00707740	-	1	src/work7/gpt15/func_00119CBC.cpp: its address passed to a call
+00707748	0	data	_ZL13data_00707748	-	1	src/work7/gpt15/func_00119CD8.cpp: its address passed to a call
+00707750	0	data	_ZL13data_00707750	-	1	src/work7/gpt15/func_00119CF4.cpp: its address passed to a call
+00707758	0	data	_ZL13data_00707758	-	1	src/work7/gpt15/func_00119D2C.cpp: its address passed to a call
+00707760	0	data	_ZL13data_00707760	-	1	src/work7/gpt15/func_00119D9C.cpp: its address passed to a call
+00707768	0	data	_ZL13data_00707768	-	1	src/work7/gpt15/func_00119DF0.cpp: its address passed to a call
+00707770	0	data	_ZL13data_00707770	-	1	src/work7/gpt15/func_00119ED0.cpp: its address passed to a call
+00707778	0	data	_ZL13data_00707778	-	1	src/work7/gpt15/func_00119EEC.cpp: its address passed to a call
+00707780	0	data	_ZL13data_00707780	-	1	src/work7/gpt15/func_00119F24.cpp: its address passed to a call
+00707788	0	data	_ZL13data_00707788	-	1	src/work7/gpt15/func_00119F5C.cpp: its address passed to a call
+00707790	0	data	_ZL13data_00707790	-	1	src/work7/gpt15/func_00119F94.cpp: its address passed to a call
+00707798	0	data	_ZL13data_00707798	-	1	src/work7/gpt15/func_00119FB0.cpp: its address passed to a call
+007077A0	0	data	_ZL13data_007077A0	-	1	src/work7/gpt15/func_0011A004.cpp: its address passed to a call
+007077A8	0	data	_ZL13data_007077A8	-	1	src/work7/gpt15/func_0011A03C.cpp: its address passed to a call
+007077B0	0	data	_ZL13data_007077B0	-	1	src/work7/gpt15/func_0011A100.cpp: its address passed to a call
+007077B8	0	data	_ZL13data_007077B8	-	1	src/work7/gpt15/func_0011A170.cpp: its address passed to a call
+007077C0	0	data	_ZL13data_007077C0	-	1	src/work7/gpt15/func_0011A234.cpp: its address passed to a call
+007077C8	0	data	_ZL13data_007077C8	-	1	src/work7/gpt15/func_0011A26C.cpp: its address passed to a call
+007077D0	0	data	_ZL13data_007077D0	-	1	src/work7/gpt15/func_0011A2A4.cpp: its address passed to a call
+007077D8	0	data	_ZL13data_007077D8	-	1	src/work7/gpt15/func_0011A2DC.cpp: its address passed to a call
+007077E0	0	data	_ZL13data_007077E0	-	1	src/work7/gpt15/func_0011A3D8.cpp: its address passed to a call
+007077E8	0	data	_ZL13data_007077E8	-	1	src/work7/gpt15/func_0011A3F4.cpp: its address passed to a call
+007077F0	0	data	_ZL13data_007077F0	-	1	src/work7/gpt15/func_0011A448.cpp: its address passed to a call
+007077F8	0	data	_ZL13data_007077F8	-	1	src/work7/gpt15/func_0011A464.cpp: its address passed to a call
+00707800	0	data	_ZL13data_00707800	-	1	src/work7/gpt15/func_0011A480.cpp: its address passed to a call
+00707808	0	data	_ZL13data_00707808	-	1	src/work7/gpt15/func_0011A4B8.cpp: its address passed to a call
+00707810	0	data	_ZL13data_00707810	-	1	src/work7/gpt15/func_0011A4D4.cpp: its address passed to a call
+00707818	0	data	_ZL13data_00707818	-	1	src/work7/gpt15/func_0011A50C.cpp: its address passed to a call
+00707820	0	data	_ZL13data_00707820	-	1	src/work7/gpt15/func_0011A598.cpp: its address passed to a call
+00707828	0	data	_ZL13data_00707828	-	1	src/work7/gpt15/func_0011A5D0.cpp: its address passed to a call
+00707830	0	data	_ZL13data_00707830	-	1	src/work7/gpt15/func_0011A5EC.cpp: its address passed to a call
+00707838	0	data	_ZL13data_00707838	-	1	src/work7/gpt15/func_0011A608.cpp: its address passed to a call
+00707840	0	data	_ZL13data_00707840	-	1	src/work7/gpt15/func_0011A640.cpp: its address passed to a call
+00707848	0	data	_ZL13data_00707848	-	1	src/work7/gpt15/func_0011A678.cpp: its address passed to a call
+00707850	0	data	_ZL13data_00707850	-	1	src/work7/gpt15/func_0011A6B0.cpp: its address passed to a call
+00707858	0	data	_ZL13data_00707858	-	1	src/work7/gpt15/func_0011A6E8.cpp: its address passed to a call
+00707860	0	data	_ZL13data_00707860	-	1	src/work7/gpt15/func_0011A720.cpp: its address passed to a call
+00707868	0	data	_ZL13data_00707868	-	1	src/work7/gpt15/func_0011A7C8.cpp: its address passed to a call
+00707870	0	data	_ZL13data_00707870	-	1	src/work7/gpt15/func_0011A800.cpp: its address passed to a call
+00707878	0	data	_ZL13data_00707878	-	1	src/work7/gpt15/func_0011A81C.cpp: its address passed to a call
+00707880	0	data	_ZL13data_00707880	-	1	src/work7/gpt15/func_0011A838.cpp: its address passed to a call
+00707888	0	data	_ZL13data_00707888	-	1	src/work7/gpt15/func_0011A854.cpp: its address passed to a call
+00707890	0	data	_ZL13data_00707890	-	1	src/work7/gpt15/func_0011A870.cpp: its address passed to a call
+00707898	0	data	_ZL13data_00707898	-	1	src/work7/gpt15/func_0011A88C.cpp: its address passed to a call
+007078A0	0	data	_ZL13data_007078A0	-	1	src/work7/gpt15/func_0011A8A8.cpp: its address passed to a call
+007078A8	0	data	_ZL13data_007078A8	-	1	src/work7/gpt15/func_0011A8C4.cpp: its address passed to a call
+007078B0	0	data	_ZL13data_007078B0	-	1	src/work7/gpt15/func_0011A8E0.cpp: its address passed to a call
+007078B8	0	data	_ZL13data_007078B8	-	1	src/work7/gpt15/func_0011A934.cpp: its address passed to a call
+007078C0	0	data	_ZL13data_007078C0	-	1	src/work7/gpt15/func_0011A950.cpp: its address passed to a call
+007078C8	0	data	_ZL13data_007078C8	-	1	src/work7/gpt15/func_0011A96C.cpp: its address passed to a call
+007078D0	0	data	_ZL13data_007078D0	-	1	src/work7/gpt15/func_0011A9A4.cpp: its address passed to a call
+007078D8	0	data	_ZL13data_007078D8	-	1	src/work7/gpt15/func_0011A9DC.cpp: its address passed to a call
+007078E0	0	data	_ZL13data_007078E0	-	1	src/work7/gpt15/func_0011A9F8.cpp: its address passed to a call
+007078E8	0	data	_ZL13data_007078E8	-	1	src/work7/gpt15/func_0011AAA0.cpp: its address passed to a call
+007078F0	0	data	_ZL13data_007078F0	-	1	src/work7/gpt15/func_0011AABC.cpp: its address passed to a call
+007078F8	0	data	_ZL13data_007078F8	-	1	src/work7/gpt15/func_0011AAD8.cpp: its address passed to a call
+00707900	0	data	_ZL13data_00707900	-	1	src/work7/gpt15/func_0011AAF4.cpp: its address passed to a call
+00707908	0	data	_ZL13data_00707908	-	1	src/work7/gpt15/func_0011AB10.cpp: its address passed to a call
+00707910	0	data	_ZL13data_00707910	-	1	src/work7/gpt15/func_0011AB48.cpp: its address passed to a call
+00707918	0	data	_ZL13data_00707918	-	1	src/work7/gpt15/func_0011AB64.cpp: its address passed to a call
+00707920	0	data	_ZL13data_00707920	-	1	src/work7/gpt15/func_0011AB80.cpp: its address passed to a call
+00707928	0	data	_ZL13data_00707928	-	1	src/work7/gpt15/func_0011AB9C.cpp: its address passed to a call
+00707930	0	data	_ZL13data_00707930	-	1	src/work7/gpt15/func_0011ABB8.cpp: its address passed to a call
+00707938	0	data	_ZL13data_00707938	-	1	src/work7/gpt15/func_0011ABF0.cpp: its address passed to a call
+00707940	0	data	_ZL13data_00707940	-	1	src/work7/gpt15/func_0011AC0C.cpp: its address passed to a call
+00707948	0	data	_ZL13data_00707948	-	1	src/work7/gpt15/func_0011AC28.cpp: its address passed to a call
+00707950	0	data	_ZL13data_00707950	-	1	src/work7/gpt15/func_0011AC44.cpp: its address passed to a call
+00707958	0	data	_ZL13data_00707958	-	1	src/work7/gpt15/func_0011AC7C.cpp: its address passed to a call
+00707960	0	data	_ZL13data_00707960	-	1	src/work7/gpt15/func_0011AC98.cpp: its address passed to a call
+00707968	0	data	_ZL13data_00707968	-	1	src/work7/gpt15/func_0011ACD0.cpp: its address passed to a call
+00707970	0	data	_ZL13data_00707970	-	1	src/work7/gpt15/func_0011AD08.cpp: its address passed to a call
+00707978	0	data	_ZL13data_00707978	-	1	src/work7/gpt15/func_0011AD40.cpp: its address passed to a call
+00707980	0	data	_ZL13data_00707980	-	1	src/work7/gpt15/func_0011AE3C.cpp: its address passed to a call
+00707988	0	data	_ZL13data_00707988	-	1	src/work7/gpt15/func_0011AE58.cpp: its address passed to a call
+00707990	0	data	_ZL13data_00707990	-	1	src/work7/gpt15/func_0011AE74.cpp: its address passed to a call
+00707998	0	data	_ZL13data_00707998	-	1	src/work7/gpt15/func_0011AE90.cpp: its address passed to a call
+007079A0	0	data	_ZL13data_007079A0	-	1	src/work7/gpt15/func_0011AEAC.cpp: its address passed to a call
+007079A8	0	data	_ZL13data_007079A8	-	1	src/work7/gpt15/func_0011AEC8.cpp: its address passed to a call
+007079B0	0	data	_ZL13data_007079B0	-	1	src/work7/gpt15/func_0011AEE4.cpp: its address passed to a call
+007079B8	0	data	_ZL13data_007079B8	-	1	src/work7/gpt15/func_0011AF00.cpp: its address passed to a call
+007079C0	0	data	_ZL13data_007079C0	-	1	src/work7/gpt15/func_0011AF1C.cpp: its address passed to a call
+007079C8	0	data	_ZL13data_007079C8	-	1	src/work7/gpt15/func_0011AF38.cpp: its address passed to a call
+007079D0	0	data	_ZL13data_007079D0	-	1	src/work7/gpt15/func_0011AF70.cpp: its address passed to a call
+007079D8	0	data	_ZL13data_007079D8	-	1	src/work7/gpt15/func_0011AF8C.cpp: its address passed to a call
+007079E0	0	data	_ZL13data_007079E0	-	1	src/work7/gpt15/func_0011AFA8.cpp: its address passed to a call
+007079E8	0	data	_ZL13data_007079E8	-	1	src/work7/gpt15/func_0011AFC4.cpp: its address passed to a call
+007079F0	0	data	_ZL13data_007079F0	-	1	src/work7/gpt15/func_0011AFE0.cpp: its address passed to a call
+007079F8	0	data	_ZL13data_007079F8	-	1	src/work7/gpt15/func_0011AFFC.cpp: its address passed to a call
+00707A00	0	data	_ZL13data_00707A00	-	1	src/work7/gpt15/func_0011B018.cpp: its address passed to a call
+00707A08	0	data	_ZL13data_00707A08	-	1	src/work7/gpt15/func_0011B034.cpp: its address passed to a call
+00707A10	0	data	_ZL13data_00707A10	-	1	src/work7/gpt15/func_0011B050.cpp: its address passed to a call
+00707A18	0	data	_ZL13data_00707A18	-	1	src/work7/gpt15/func_0011B06C.cpp: its address passed to a call
+00707A20	0	data	_ZL13data_00707A20	-	1	src/work7/gpt15/func_0011B0DC.cpp: its address passed to a call
+00707A28	0	data	_ZL13data_00707A28	-	1	src/work7/gpt15/func_0011B0F8.cpp: its address passed to a call
+00707A30	0	data	_ZL13data_00707A30	-	1	src/work7/gpt15/func_0011B114.cpp: its address passed to a call
+00707A38	0	data	_ZL13data_00707A38	-	1	src/work7/gpt15/func_0011B130.cpp: its address passed to a call
+00707A40	0	data	_ZL13data_00707A40	-	1	src/work7/gpt15/func_0011B14C.cpp: its address passed to a call
+00707A48	0	data	_ZL13data_00707A48	-	1	src/work7/gpt15/func_0011B168.cpp: its address passed to a call
+00707A50	0	data	_ZL13data_00707A50	-	1	src/work7/gpt15/func_0011B184.cpp: its address passed to a call
+00707A58	0	data	_ZL13data_00707A58	-	1	src/work7/gpt15/func_0011B1A0.cpp: its address passed to a call
+00707A60	0	data	_ZL13data_00707A60	-	1	src/work7/gpt15/func_0011B1BC.cpp: its address passed to a call
+00707A68	0	data	_ZL13data_00707A68	-	1	src/work7/gpt15/func_0011B1D8.cpp: its address passed to a call
+00707A70	0	data	_ZL13data_00707A70	-	1	src/work7/gpt15/func_0011B210.cpp: its address passed to a call
+00707A78	0	data	_ZL13data_00707A78	-	1	src/work7/gpt15/func_0011B22C.cpp: its address passed to a call
+00707A80	0	data	_ZL13data_00707A80	-	1	src/work7/gpt15/func_0011B248.cpp: its address passed to a call
+00707A88	0	data	_ZL13data_00707A88	-	1	src/work7/gpt15/func_0011B264.cpp: its address passed to a call
+00707A90	0	data	_ZL13data_00707A90	-	1	src/work7/gpt15/func_0011B280.cpp: its address passed to a call
+00707A98	0	data	_ZL13data_00707A98	-	1	src/work7/gpt15/func_0011B2B8.cpp: its address passed to a call
+00707AA0	0	data	_ZL13data_00707AA0	-	1	src/work7/gpt15/func_0011B2D4.cpp: its address passed to a call
+00707AA8	0	data	_ZL13data_00707AA8	-	1	src/work7/gpt15/func_0011B2F0.cpp: its address passed to a call
+00707AB0	0	data	_ZL13data_00707AB0	-	1	src/work7/gpt15/func_0011B398.cpp: its address passed to a call
+00707AB8	0	data	_ZL13data_00707AB8	-	1	src/work7/gpt15/func_0011B3EC.cpp: its address passed to a call
+00707AC0	0	data	_ZL13data_00707AC0	-	1	src/work7/gpt15/func_0011B408.cpp: its address passed to a call
+00707AC8	0	data	_ZL13data_00707AC8	-	1	src/work7/gpt15/func_0011B424.cpp: its address passed to a call
+00707AD0	0	data	_ZL13data_00707AD0	-	1	src/work7/gpt15/func_0011B440.cpp: its address passed to a call
+00707AD8	0	data	_ZL13data_00707AD8	-	1	src/work7/gpt15/func_0011B494.cpp: its address passed to a call
+00707AE0	0	data	_ZL13data_00707AE0	-	1	src/work7/gpt15/func_0011B520.cpp: its address passed to a call
+00707AE8	0	data	_ZL13data_00707AE8	-	1	src/work7/gpt15/func_0011B53C.cpp: its address passed to a call
+00707AF0	0	data	_ZL13data_00707AF0	-	1	src/work7/gpt15/func_0011B558.cpp: its address passed to a call
+00707AF8	0	data	_ZL13data_00707AF8	-	1	src/work7/gpt15/func_0011B574.cpp: its address passed to a call
+00707B00	0	data	_ZL13data_00707B00	-	1	src/work7/gpt15/func_0011B600.cpp: its address passed to a call
+00707B08	0	data	_ZL13data_00707B08	-	1	src/work7/gpt15/func_0011B654.cpp: its address passed to a call
+00707B10	0	data	_ZL13data_00707B10	-	1	src/work7/gpt15/func_0011B670.cpp: its address passed to a call
+00707B18	0	data	_ZL13data_00707B18	-	1	src/work7/gpt15/func_0011B68C.cpp: its address passed to a call
+00707B20	0	data	_ZL13data_00707B20	-	1	src/work7/gpt15/func_0011B6A8.cpp: its address passed to a call
+00707B28	0	data	_ZL13data_00707B28	-	1	src/work7/gpt15/func_0011B6E0.cpp: its address passed to a call
+00707B30	0	data	_ZL13data_00707B30	-	1	src/work7/gpt15/func_0011B718.cpp: its address passed to a call
+00707B38	0	data	_ZL13data_00707B38	-	1	src/work7/gpt15/func_0011B734.cpp: its address passed to a call
+00707B40	0	data	_ZL13data_00707B40	-	1	src/work7/gpt15/func_0011B750.cpp: its address passed to a call
+00707B48	0	data	_ZL13data_00707B48	-	1	src/work7/gpt15/func_0011B7F8.cpp: its address passed to a call
+00707B50	0	data	_ZL13data_00707B50	-	1	src/work7/gpt15/func_0011B814.cpp: its address passed to a call
+00707B58	0	data	_ZL13data_00707B58	-	1	src/work7/gpt15/func_0011B830.cpp: its address passed to a call
+00707B60	0	data	_ZL13data_00707B60	-	1	src/work7/gpt15/func_0011B884.cpp: its address passed to a call
+00707B68	0	data	_ZL13data_00707B68	-	1	src/work7/gpt15/func_0011B8F4.cpp: its address passed to a call
+00707B70	0	data	_ZL13data_00707B70	-	1	src/work7/gpt15/func_0011B99C.cpp: its address passed to a call
+00707B78	0	data	_ZL13data_00707B78	-	1	src/work7/gpt15/func_0011B9B8.cpp: its address passed to a call
+00707B80	0	data	_ZL13data_00707B80	-	1	src/work7/gpt15/func_0011B9D4.cpp: its address passed to a call
+00707B88	0	data	_ZL13data_00707B88	-	1	src/work7/gpt15/func_0011B9F0.cpp: its address passed to a call
+00707B90	0	data	_ZL13data_00707B90	-	1	src/work7/gpt15/func_0011BA0C.cpp: its address passed to a call
+00707B98	0	data	_ZL13data_00707B98	-	1	src/work7/gpt15/func_0011BA28.cpp: its address passed to a call
+00707BA0	0	data	_ZL13data_00707BA0	-	1	src/work7/gpt15/func_0011BA44.cpp: its address passed to a call
+00707BA8	0	data	_ZL13data_00707BA8	-	1	src/work7/gpt15/func_0011BA60.cpp: its address passed to a call
+00707BB0	0	data	_ZL13data_00707BB0	-	1	src/work7/gpt15/func_0011BA7C.cpp: its address passed to a call
+00707BB8	0	data	_ZL13data_00707BB8	-	1	src/work7/gpt15/func_0011BA98.cpp: its address passed to a call
+00707BC0	0	data	_ZL13data_00707BC0	-	1	src/work7/gpt15/func_0011BB08.cpp: its address passed to a call
+00707BC8	0	data	_ZL13data_00707BC8	-	1	src/work7/gpt15/func_0011BB24.cpp: its address passed to a call
+00707BD0	0	data	_ZL13data_00707BD0	-	1	src/work7/gpt15/func_0011BB40.cpp: its address passed to a call
+00707BD8	0	data	_ZL13data_00707BD8	-	1	src/work7/gpt15/func_0011BB78.cpp: its address passed to a call
+00707BE0	0	data	_ZL13data_00707BE0	-	1	src/work7/gpt15/func_0011BB94.cpp: its address passed to a call
+00707BE8	0	data	_ZL13data_00707BE8	-	1	src/work7/gpt15/func_0011BBB0.cpp: its address passed to a call
+00707BF0	0	data	_ZL13data_00707BF0	-	1	src/work7/gpt15/func_0011BBCC.cpp: its address passed to a call
+00707BF8	0	data	_ZL13data_00707BF8	-	1	src/work7/gpt15/func_0011BD54.cpp: its address passed to a call
+00707C00	0	data	_ZL13data_00707C00	-	1	src/work7/gpt15/func_0011BD70.cpp: its address passed to a call
+00707C08	0	data	_ZL13data_00707C08	-	1	src/work7/gpt15/func_0011BD8C.cpp: its address passed to a call
+00707C10	0	data	_ZL13data_00707C10	-	1	src/work7/gpt15/func_0011BDC4.cpp: its address passed to a call
+00707C18	0	data	_ZL13data_00707C18	-	1	src/work7/gpt15/func_0011BDE0.cpp: its address passed to a call
+00707C20	0	data	_ZL13data_00707C20	-	1	src/work7/gpt15/func_0011BDFC.cpp: its address passed to a call
+00707C28	0	data	_ZL13data_00707C28	-	1	src/work7/gpt15/func_0011BE18.cpp: its address passed to a call
+00707C30	0	data	_ZL13data_00707C30	-	1	src/work7/gpt15/func_0011BE34.cpp: its address passed to a call
+00707C38	0	data	_ZL13data_00707C38	-	1	src/work7/gpt15/func_0011BE50.cpp: its address passed to a call
+00707C40	0	data	_ZL13data_00707C40	-	1	src/work7/gpt15/func_0011BF84.cpp: its address passed to a call
+00707C48	0	data	_ZL13data_00707C48	-	1	src/work7/gpt15/func_0011BFA0.cpp: its address passed to a call
+00707C50	0	data	_ZL13data_00707C50	-	1	src/work7/gpt15/func_0011BFBC.cpp: its address passed to a call
+00707C58	0	data	_ZL13data_00707C58	-	1	src/work7/gpt15/func_0011BFD8.cpp: its address passed to a call
+00707C60	0	data	_ZL13data_00707C60	-	1	src/work7/gpt15/func_0011BFF4.cpp: its address passed to a call
+00707C68	0	data	_ZL13data_00707C68	-	1	src/work7/gpt15/func_0011C010.cpp: its address passed to a call
+007086E0	16	data	data_007086E0	005F0590	1	src/work8/fam_sti/func_005F0590.cpp: defined by the source itself
+007086F0	8	data	data_007086F0	005F0590	1	src/work8/fam_sti/func_005F0590.cpp: defined by the source itself
+00708920	8	data	data_00708920	005EE298	2	ok
+00708A50	16	data	data_00708A50	005E4FFC	1	src/work8/fam_sti/func_005E4FFC.cpp: defined by the source itself
+00708A60	8	data	data_00708A60	005E4FFC	1	src/work8/fam_sti/func_005E4FFC.cpp: defined by the source itself
+00709B0C	0	data	data_00709B0C	-	1	src/work7/gpt20/func_004B070C.cpp: indexed by a variable
+00709B70	0	data	data_00709B70	-	1	src/work7/gpt20/func_004B06FC.cpp: indexed by a variable
+00709C78	4	data	head_00709C78	-	1	src/work8/lead/matched_1020/005B9CBC_replace_pragma1126.cpp: defined by the source itself
+00709C7C	4	data	word_00709C7C	005B9CBC	1	src/work8/lead/matched_1020/005B9CBC_replace_pragma1126.cpp: defined by the source itself
+00709C80	8	data	invalid_00709C80	005B9CBC	1	src/work8/lead/matched_1020/005B9CBC_replace_pragma1126.cpp: defined by the source itself
+00709C88	8	data	zero_00709C88	005B9CBC	1	src/work8/lead/matched_1020/005B9CBC_replace_pragma1126.cpp: defined by the source itself
+00709D28	12	data	g_00709D28	-	1	ok
+00709F30	16	data	data_00709F30	0059A548	1	src/work8/fam_sti/func_0059A548.cpp: defined by the source itself
+00709F40	8	data	data_00709F40	0059A548	1	src/work8/fam_sti/func_0059A548.cpp: defined by the source itself
+00709FC8	0	data	_ZL13data_00709FC8,data_00709FC8	-	2	src/work7/gpt15/func_0011ADE8.cpp: its address used otherwise
+0070A500	16	data	data_0070A500	0059A5F8	1	src/work8/fam_sti/func_0059A5F8.cpp: defined by the source itself
+0070A510	8	data	data_0070A510	0059A5F8	1	src/work8/fam_sti/func_0059A5F8.cpp: defined by the source itself
+0070A528	0	data	_ZL13data_0070A528	-	1	src/work7/gpt15/func_001185A0.cpp: its address passed to a call
+0070A5AC	0	data	g_0070A5AC	-	1	src/work5/templater/gen/func_004FAF94.cpp: its address returned
+0070A5F0	0	data	_ZL13data_0070A5F0	-	1	src/work7/gpt15/func_00118218.cpp: its address passed to a call
+0070A6C0	0	data	_ZL13data_0070A6C0	-	1	src/work7/gpt15/func_00116554.cpp: its address passed to a call
+0070A6C8	8	data	data_0070A6C8	005BA468	1	a word that looks like an address (006959D0 at +0)
+0070A7D8	0	data	_ZL13data_0070A7D8	-	1	src/work7/gpt15/func_0011C710.cpp: its address passed to a call
+0070A7E4	4	data	data_0070A7E4	005BAF50	1	ok
+0070A848	16	data	data_0070A848	005E5B78	1	src/work8/fam_sti/func_005E5B78.cpp: defined by the source itself
+0070A858	8	data	data_0070A858	005E5B78	1	src/work8/fam_sti/func_005E5B78.cpp: defined by the source itself
+0070A908	0	data	_ZL13data_0070A908	-	1	src/work7/gpt15/func_00116634.cpp: its address passed to a call
+0070A938	4	data	data_0070A938	005CC0A0	1	a word that looks like an address (005B05B0 at +0)
+0070A93C	4	data	data_0070A93C	005CC0A0	1	ok
+0070AA30	0	data	_ZL13data_0070AA30	-	1	src/work7/gpt15/func_00116650.cpp: its address passed to a call
+0070AA48	4	data	data_0070AA48	005B0154	1	ok
+0070AAB8	0	data	_ZL13data_0070AAB8	-	1	src/work7/gpt15/func_0011E3B8.cpp: its address passed to a call
+0070ABA0	0	data	_ZL13data_0070ABA0	-	1	src/work7/gpt15/func_0011A020.cpp: its address passed to a call
+0070ABA8	0	data	_ZL13data_0070ABA8	-	1	src/work7/gpt15/func_0011A154.cpp: its address passed to a call
+0070ABB8	4	data	data_0070ABB8	005A4EB0	1	ok
+0070AC68	0	data	_ZL13data_0070AC68	-	1	src/work7/gpt15/func_0011D0CC.cpp: its address passed to a call
+0070AC74	4	data	data_0070AC74	005AA044	1	ok
+0070ACC0	4	data	data_0070ACC0	005A517C	1	ok
+0070ADE8	0	data	_ZL13data_0070ADE8	-	1	src/work7/gpt15/func_00118710.cpp: its address passed to a call
+0070AE14	4	data	data_0070AE14	005B0924	1	ok
+0070AE70	0	data	_ZL13data_0070AE70	-	1	src/work7/gpt15/func_0011D254.cpp: its address passed to a call
+0070AEE8	0	data	g_0070AEE8	-	1	src/work5/templater/gen/func_002AF830.cpp: its address returned
+0070AEEC	0	data	g_0070AEEC	-	1	src/work5/templater/gen/func_002AF840.cpp: its address returned
+0070AF90	0	data	_ZL13data_0070AF90	-	1	src/work7/gpt15/func_0011849C.cpp: its address passed to a call
+0070B490	16	data	data_0070B490	005BC990	1	src/work8/fam_sti/func_005BC990.cpp: defined by the source itself
+0070B4A0	8	data	data_0070B4A0	005BC990	1	src/work8/fam_sti/func_005BC990.cpp: defined by the source itself
+0070B500	0	data	_ZL13data_0070B500	-	1	src/work7/gpt15/func_0011E038.cpp: its address passed to a call
+0070B540	0	data	_ZL13data_0070B540	-	1	src/work7/gpt15/func_00119DB8.cpp: its address passed to a call
+0070B5C0	0	data	_ZL13data_0070B5C0	-	1	src/work7/gpt15/func_00119F78.cpp: its address passed to a call
+0070B628	0	data	_ZL13data_0070B628	-	1	src/work7/gpt15/func_00117A54.cpp: its address passed to a call
+0070B728	16	data	G_0070B728,data_0070B728	0059B17C	2	src/work8/fam_sti/func_0059B17C.cpp: defined by the source itself
+0070B738	8	data	data_0070B738	0059B17C	1	src/work8/fam_sti/func_0059B17C.cpp: defined by the source itself
+0070B760	16	data	data_0070B760	005BD708	1	src/work8/fam_sti/func_005BD708.cpp: defined by the source itself
+0070B770	8	data	data_0070B770	005BD708	1	src/work8/fam_sti/func_005BD708.cpp: defined by the source itself
+0070B800	4	data	data_0070B800	-	1	ok
+0070B880	0	data	g_0070B880	-	1	src/work5/templater/gen/func_0051E5AC.cpp: its address returned
+0070B884	0	data	g_0070B884	-	1	src/work5/templater/gen/func_0053AB58.cpp: its address returned
+0070B898	16	data	data_0070B898	005A123C	1	src/work8/fam_sti/func_005A123C.cpp: defined by the source itself
+0070B8A8	8	data	data_0070B8A8	005A123C	1	src/work8/fam_sti/func_005A123C.cpp: defined by the source itself
+0070BA58	0	data	_ZL13data_0070BA58	-	1	src/work7/gpt15/func_0011DDEC.cpp: its address used otherwise
+0070BB18	4	data	data_0070BB18	-	1	ok
+0070BC20	0	data	data_0070BC20	-	1	src/work8/lead/matched_1020/00504C5C.cpp: a ptr loaded or stored through it
+0070BC60	16	data	data_0070BC60	005C4138	1	src/work8/fam_sti/func_005C4138.cpp: defined by the source itself
+0070BC70	8	data	data_0070BC70	005C4138	1	src/work8/fam_sti/func_005C4138.cpp: defined by the source itself
+0070BC78	0	data	str_0070BC78	-	1	src/work8/fam_sti/func_005C4138.cpp: its address stored
+0070BC80	0	data	str_0070BC80	-	1	src/work8/fam_sti/func_005C4138.cpp: its address stored
+0070BC88	0	data	str_0070BC88	-	1	src/work8/fam_sti/func_005C4138.cpp: its address stored
+0070BC90	0	data	str_0070BC90	-	1	src/work8/fam_sti/func_005C4138.cpp: its address stored
+0070BC98	0	data	str_0070BC98	-	1	src/work8/fam_sti/func_005C4138.cpp: its address stored
+0070BCA0	0	data	str_0070BCA0	-	1	src/work8/fam_sti/func_005C4138.cpp: its address stored
+0070BCA8	0	data	str_0070BCA8	-	1	src/work8/fam_sti/func_005C4138.cpp: its address stored
+0070BCB0	0	data	str_0070BCB0	-	1	src/work8/fam_sti/func_005C4138.cpp: its address stored
+0070BCB8	0	data	str_0070BCB8	-	1	src/work8/fam_sti/func_005C4138.cpp: its address stored
+0070BCC0	0	data	str_0070BCC0	-	1	src/work8/fam_sti/func_005C4138.cpp: its address stored
+0070BCC8	0	data	str_0070BCC8	-	1	src/work8/fam_sti/func_005C4138.cpp: its address stored
+0070BDD8	0	data	_ZL13data_0070BDD8	-	1	src/work7/gpt15/func_00117F24.cpp: its address passed to a call
+0070BDE0	0	data	_ZL13data_0070BDE0	-	1	src/work7/gpt15/func_00117F94.cpp: its address passed to a call
+0070BE08	0	data	_ZL13data_0070BE08	-	1	src/work7/gpt15/func_0011CB70.cpp: its address passed to a call
+0070BE28	0	data	_ZL13data_0070BE28	-	1	src/work7/gpt15/func_00116944.cpp: its address passed to a call
+0070BE80	0	data	_ZL13data_0070BE80	-	1	src/work7/gpt15/func_0011A790.cpp: its address passed to a call
+0070BE98	0	data	_ZL13data_0070BE98	-	1	src/work7/gpt15/func_0011C9CC.cpp: its address passed to a call
+0070BEA0	0	data	_ZL13data_0070BEA0	-	1	src/work7/gpt15/func_0011CAC8.cpp: its address passed to a call
+0070BF10	0	data	_ZL13data_0070BF10	-	1	src/work7/gpt15/func_0011A560.cpp: its address passed to a call
+0070BF28	0	data	_ZL13data_0070BF28	-	1	src/work7/gpt15/func_00117418.cpp: its address passed to a call
+0070BF40	0	data	_ZL13data_0070BF40	-	1	src/work7/gpt15/func_0011CAE4.cpp: its address passed to a call
+0070BF48	0	data	_ZL13data_0070BF48	-	1	src/work7/gpt15/func_0011CB8C.cpp: its address passed to a call
+0070BFA0	0	data	_ZL13data_0070BFA0	-	1	src/work7/gpt15/func_0011921C.cpp: its address passed to a call
+0070BFC8	0	data	_ZL13data_0070BFC8	-	1	src/work7/gpt15/func_0011D36C.cpp: its address passed to a call
+0070C030	0	data	_ZL13data_0070C030	-	1	src/work7/gpt15/func_0011C8D0.cpp: its address passed to a call
+0070C048	0	data	_ZL13data_0070C048	-	1	src/work7/gpt15/func_0011C9E8.cpp: its address passed to a call
+0070C128	0	data	_ZL13data_0070C128	-	1	src/work7/gpt15/func_0011C3AC.cpp: its address passed to a call
+0070C238	0	data	_ZL13data_0070C238	-	1	src/work7/gpt15/func_0011D120.cpp: its address passed to a call
+0070C290	0	data	_ZL13data_0070C290	-	1	src/work7/gpt15/func_0011C304.cpp: its address passed to a call
+0070C2A8	0	data	_ZL13data_0070C2A8	-	1	src/work7/gpt15/func_0011DA50.cpp: its address passed to a call
+0070C2F0	0	data	_ZL13data_0070C2F0	-	1	src/work7/gpt15/func_0011D954.cpp: its address passed to a call
+0070C318	0	data	_ZL13data_0070C318	-	1	src/work7/gpt15/func_00117B50.cpp: its address passed to a call
+0070C368	0	data	_ZL13data_0070C368	-	1	src/work7/gpt15/func_00116AB0.cpp: its address passed to a call
+0070C3F0	0	data	_ZL13data_0070C3F0	-	1	src/work7/gpt15/func_00116ACC.cpp: its address passed to a call
+0070C4C8	0	data	_ZL13data_0070C4C8	-	1	src/work7/gpt15/func_0011DE78.cpp: its address used otherwise
+0070C8E0	4	data	data_0070C8E0	-	2	ok
+0070D5B8	16	data	data_0070D5B8	005B665C	1	src/work8/fam_sti/func_005B665C.cpp: defined by the source itself
+0070D5C8	8	data	data_0070D5C8	005B665C	1	src/work8/fam_sti/func_005B665C.cpp: defined by the source itself
+0070D7D0	4	data	G_0070D7D0	-	1	ok
+0070D920	0	data	_ZL13data_0070D920	-	1	src/work7/gpt15/func_0011CD30.cpp: its address used otherwise
+0070D95C	0	data	_ZL13data_0070D95C	-	1	src/work7/gpt15/func_0011CE10.cpp: its address used otherwise
+0070D9A8	0	data	_ZL13data_0070D9A8	-	1	src/work7/gpt15/func_00118250.cpp: its address used otherwise
+0070DA08	0	data	data_0070DA08	-	1	src/work8/lead/matched_1020/0038862C_replace_rel1126.c: its address passed to a call
+0070DA10	0	data	_ZL13data_0070DA10	-	1	src/work7/gpt15/func_0011C048.cpp: its address used otherwise
+0070DA50	0	data	_ZL13data_0070DA50	-	1	src/work7/gpt15/func_0011C0F0.cpp: its address used otherwise
+0070DB18	0	data	_ZL13data_0070DB18	-	1	src/work7/gpt15/func_0011C10C.cpp: its address passed to a call
+0070DB20	0	data	_ZL13data_0070DB20	-	1	src/work7/gpt15/func_0011C080.cpp: its address used otherwise
+0070DB98	0	data	_ZL13data_0070DB98	-	1	src/work7/gpt15/func_0011D970.cpp: its address used otherwise
+0070DBC8	0	data	_ZL13data_0070DBC8	-	1	src/work7/gpt15/func_0011DA6C.cpp: its address used otherwise
+0070DC00	0	data	_ZL13data_0070DC00	-	1	src/work7/gpt15/func_0011C17C.cpp: its address used otherwise
+0070DC70	0	data	_ZL13data_0070DC70	-	1	src/work7/gpt15/func_0011CFB4.cpp: its address passed to a call
+0070DC78	0	data	_ZL13data_0070DC78	-	1	src/work7/gpt15/func_0011CF28.cpp: its address used otherwise
+0070DCD0	0	data	_ZL13data_0070DCD0	-	1	src/work7/gpt15/func_0011E3D4.cpp: its address used otherwise
+0070DD18	0	data	_ZL13data_0070DD18	-	1	src/work7/gpt15/func_00117D48.cpp: its address used otherwise
+0070DDC8	0	data	data_0070DDC8	-	1	src/work7/gpt25/func_00282FA0.cpp: its address passed to a call
+0070DDD0	0	data	_ZL13data_0070DDD0	-	1	src/work7/gpt15/func_0011CD4C.cpp: its address used otherwise
+0070DDF8	0	data	_ZL13data_0070DDF8	-	1	src/work7/gpt15/func_0011CD68.cpp: its address used otherwise
+0070DE40	0	data	_ZL13data_0070DE40	-	1	src/work7/gpt15/func_0011C224.cpp: its address used otherwise
+0070DE78	0	data	_ZL13data_0070DE78	-	1	src/work7/gpt15/func_0011BEF8.cpp: its address used otherwise
+0070DEB8	0	data	_ZL13data_0070DEB8	-	1	src/work7/gpt15/func_0011CF44.cpp: its address passed to a call
+0070DEC8	0	data	_ZL13data_0070DEC8	-	1	src/work7/gpt15/func_0011CE48.cpp: its address used otherwise
+0070DF04	0	data	_ZL13data_0070DF04	-	1	src/work7/gpt15/func_0011CFD0.cpp: its address used otherwise
+0070DF50	0	data	_ZL13data_0070DF50	-	1	src/work7/gpt15/func_0011CB1C.cpp: its address used otherwise
+0070DF98	0	data	_ZL13data_0070DF98	-	1	src/work7/gpt15/func_0011CBC4.cpp: its address used otherwise
+0070DFD0	0	data	_ZL13data_0070DFD0	-	1	src/work7/gpt15/func_0011C64C.cpp: its address used otherwise
+0070E008	0	data	data_0070E008	-	1	src/work7/gpt17/func_002CBB48.cpp: its address passed to a call
+0070E010	0	data	data_0070E010	-	1	src/work7/gpt18/func_0035DED8.cpp: its address passed to a call
+0070E018	0	data	_ZL13data_0070E018	-	1	src/work7/gpt15/func_0011D660.cpp: its address used otherwise
+0070E058	0	data	_ZL13data_0070E058	-	1	src/work7/gpt15/func_0011B92C.cpp: its address used otherwise
+0070E098	0	data	_ZL13data_0070E098	-	1	src/work7/gpt15/func_0011746C.cpp: its address used otherwise
+0070E0F8	0	data	_ZL13data_0070E0F8	-	1	src/work7/gpt15/func_0011BF14.cpp: its address used otherwise
+0070E140	0	data	_ZL13data_0070E140	-	1	src/work7/gpt15/func_0011C09C.cpp: its address used otherwise
+0070E1A0	0	data	_ZL13data_0070E1A0	-	1	src/work7/gpt15/func_0011D6EC.cpp: its address passed to a call
+0070E1A8	0	data	_ZL13data_0070E1A8	-	1	src/work7/gpt15/func_0011D67C.cpp: its address used otherwise
+0070E230	1	data	data_0070E230,g_0070E230	-	2	ok
+0070E248	0	data	data_0070E248	-	1	src/work7/gpt16/func_001CB860.cpp: its address passed to a call
+0070E250	0	data	_ZL13data_0070E250	-	1	src/work7/gpt15/func_0011D388.cpp: its address used otherwise
+0070E2A8	0	data	_ZL13data_0070E2A8	-	1	src/work7/gpt15/func_0011B948.cpp: its address used otherwise
+0070E2E8	0	data	_ZL13data_0070E2E8	-	1	src/work7/gpt15/func_0011BF30.cpp: its address used otherwise
+0070E328	0	data	_ZL13data_0070E328	-	1	src/work7/gpt15/func_0011C764.cpp: its address passed to a call
+0070E330	0	data	_ZL13data_0070E330	-	1	src/work7/gpt15/func_0011C668.cpp: its address used otherwise
+0070E378	0	data	_ZL13data_0070E378	-	1	src/work7/gpt15/func_0011DC80.cpp: its address used otherwise
+0070E3E4	0	data	_ZL13data_0070E3E4	-	1	src/work7/gpt15/func_0011DD44.cpp: its address used otherwise
+0070E438	0	data	_ZL13data_0070E438	-	1	src/work7/gpt15/func_00116DA4.cpp: its address used otherwise
+0070E4E8	0	data	_ZL13data_0070E4E8	-	1	src/work7/gpt15/func_0011C1B4.cpp: its address used otherwise
+0070E520	0	data	_ZL13data_0070E520	-	1	src/work7/gpt15/func_0011BC90.cpp: its address used otherwise
+0070E588	0	data	_ZL13data_0070E588	-	1	src/work7/gpt15/func_0011B964.cpp: its address used otherwise
+0070E5F8	0	data	_ZL13data_0070E5F8	-	1	src/work7/gpt15/func_001168B8.cpp: its address passed to a call
+0070E600	0	data	_ZL13data_0070E600	-	1	src/work7/gpt15/func_00116960.cpp: its address passed to a call
+0070E608	0	data	_ZL13data_0070E608	-	1	src/work7/gpt15/func_0011674C.cpp: its address used otherwise
+0070E6A0	0	data	_ZL13data_0070E6A0	-	1	src/work7/gpt15/func_00118DF4.cpp: its address used otherwise
+0070E6C4	0	data	_ZL13data_0070E6C4	-	1	src/work7/gpt15/func_00118E2C.cpp: its address used otherwise
+0070E6DC	0	data	_ZL13data_0070E6DC	-	1	src/work7/gpt15/func_00118924.cpp: its address used otherwise
+0070E70C	0	data	_ZL13data_0070E70C	-	1	src/work7/gpt15/func_0011895C.cpp: its address used otherwise
+0070E748	0	data	_ZL13data_0070E748	-	1	src/work7/gpt15/func_001189B0.cpp: its address used otherwise
+0070E778	0	data	_ZL13data_0070E778	-	1	src/work7/gpt15/func_00118A20.cpp: its address used otherwise
+0070E7B4	0	data	_ZL13data_0070E7B4	-	1	src/work7/gpt15/func_00118A74.cpp: its address used otherwise
+0070E7FC	0	data	_ZL13data_0070E7FC	-	1	src/work7/gpt15/func_00118AC8.cpp: its address used otherwise
+0070E82C	0	data	_ZL13data_0070E82C	-	1	src/work7/gpt15/func_00118B1C.cpp: its address used otherwise
+0070E850	0	data	_ZL13data_0070E850	-	1	src/work7/gpt15/func_00118BFC.cpp: its address used otherwise
+0070E88C	0	data	_ZL13data_0070E88C	-	1	src/work7/gpt15/func_00118C50.cpp: its address used otherwise
+0070E8C8	0	data	_ZL13data_0070E8C8	-	1	src/work7/gpt15/func_00118CA4.cpp: its address used otherwise
+0070E8F8	0	data	_ZL13data_0070E8F8	-	1	src/work7/gpt15/func_00118CDC.cpp: its address used otherwise
+0070E928	0	data	_ZL13data_0070E928	-	1	src/work7/gpt15/func_00118D14.cpp: its address used otherwise
+0070E958	0	data	_ZL13data_0070E958	-	1	src/work7/gpt15/func_00118D4C.cpp: its address used otherwise
+0070E988	0	data	_ZL13data_0070E988	-	1	src/work7/gpt15/func_00118D84.cpp: its address used otherwise
+0070E9C4	0	data	_ZL13data_0070E9C4	-	1	src/work7/gpt15/func_00118DBC.cpp: its address used otherwise
+0070EA08	0	data	_ZL13data_0070EA08	-	1	src/work7/gpt15/func_0011B980.cpp: its address used otherwise
+0070EA50	0	data	_ZL13data_0070EA50	-	1	src/work7/gpt15/func_0011BF4C.cpp: its address used otherwise
+0070EABC	0	data	_ZL13data_0070EABC	-	1	src/work7/gpt15/func_0011C0B8.cpp: its address used otherwise
+0070EB18	0	data	_ZL13data_0070EB18	-	1	src/work7/gpt15/func_0011DA88.cpp: its address used otherwise
+0070EB80	0	data	_ZL13data_0070EB80	-	1	src/work7/gpt15/func_0011DB84.cpp: its address used otherwise
+0070EBE0	0	data	_ZL13data_0070EBE0	-	1	src/work7/gpt15/func_0011C48C.cpp: its address used otherwise
+0070EC38	0	data	_ZL13data_0070EC38	-	1	src/work7/gpt15/func_001170D0.cpp: its address used otherwise
+0070ECA8	0	data	data_0070ECA8	-	1	src/work7/gpt18/func_00374230.cpp: its address passed to a call
+0070ECB0	0	data	_ZL13data_0070ECB0	-	1	src/work7/gpt15/func_0011CDA0.cpp: its address used otherwise
+0070ECC8	0	data	_ZL13data_0070ECC8	-	1	src/work7/gpt15/func_0011CE64.cpp: its address used otherwise
+0070ED18	0	data	_ZL13data_0070ED18	-	1	src/work7/gpt15/func_0011DE08.cpp: its address used otherwise
+0070EDC8	0	data	_ZL13data_0070EDC8	-	1	src/work7/gpt15/func_0011D564.cpp: its address used otherwise
+0070EDF8	0	data	_ZL13data_0070EDF8	-	1	src/work7/gpt15/func_0011D698.cpp: its address used otherwise
+0070EE10	0	data	_ZL13data_0070EE10	-	1	src/work7/gpt15/func_0011D708.cpp: its address used otherwise
+0070EE48	0	data	_ZL13data_0070EE48	-	1	src/work7/gpt15/func_0011C3C8.cpp: its address passed to a call
+0070EE50	0	data	_ZL13data_0070EE50	-	1	src/work7/gpt15/func_0011C320.cpp: its address used otherwise
+0070EEB8	0	data	_ZL13data_0070EEB8	-	1	src/work7/gpt15/func_0011D13C.cpp: its address used otherwise
+0070EF50	0	data	_ZL13data_0070EF50	-	1	src/work7/gpt15/func_0011C780.cpp: its address used otherwise
+0070EF80	0	data	_ZL13data_0070EF80	-	1	src/work7/gpt15/func_0011C828.cpp: its address used otherwise
+0070EFB0	0	data	_ZL13data_0070EFB0	-	1	src/work7/gpt15/func_0011C908.cpp: its address used otherwise
+0070EFE8	0	data	data_0070EFE8	-	1	src/work7/ds3/func_002CC468.cpp: its address passed to a call
+0070EFF0	0	data	_ZL13data_0070EFF0	-	1	src/work7/gpt15/func_00116EF4.cpp: its address used otherwise
+0070F050	0	data	_ZL13data_0070F050	-	1	src/work7/gpt15/func_0011C3E4.cpp: its address used otherwise
+0070F0F8	0	data	_ZL13data_0070F0F8	-	1	src/work7/gpt15/func_00117AA8.cpp: its address used otherwise
+0070F1A0	0	data	_ZL13data_0070F1A0	-	1	src/work7/gpt15/func_00117AFC.cpp: its address used otherwise
+0070F208	0	data	_ZL13data_0070F208	-	1	src/work7/gpt15/func_0011D2C4.cpp: its address passed to a call
+0070F210	0	data	_ZL13data_0070F210	-	1	src/work7/gpt15/func_0011D158.cpp: its address used otherwise
+0070F278	0	data	_ZL13data_0070F278	-	1	src/work7/gpt15/func_001171B0.cpp: its address used otherwise
+0070F2C0	0	data	_ZL13data_0070F2C0	-	1	src/work7/gpt15/func_00117204.cpp: its address used otherwise
+0070F630	0	data	_ZL13data_0070F630	-	1	src/work7/gpt15/func_0011CCF8.cpp: its address passed to a call
+0070F670	0	data	_ZL13data_0070F670	-	1	src/work7/gpt15/func_00118AE4.cpp: its address passed to a call
+0070F678	0	data	_ZL13data_0070F678	-	1	src/work7/gpt15/func_00118B38.cpp: its address passed to a call
+0070F690	0	data	_ZL13data_0070F690	-	1	src/work7/gpt15/func_0011C6A0.cpp: its address passed to a call
+0070F6E8	0	data	_ZL13data_0070F6E8	-	1	src/work7/gpt15/func_00116D50.cpp: its address passed to a call
+0070F890	0	data	_ZL13data_0070F890	-	1	src/work7/gpt15/func_0011E230.cpp: its address passed to a call
+0070F8B8	0	data	_ZL13data_0070F8B8	-	1	src/work7/gpt15/func_0011D9FC.cpp: its address passed to a call
+0070F908	0	data	_ZL13data_0070F908	-	1	src/work7/gpt15/func_00117BA4.cpp: its address passed to a call
+0070FAC8	0	data	_ZL13data_0070FAC8	-	1	src/work7/gpt15/func_0011C454.cpp: its address passed to a call
+0070FB60	16	data	G_0070FB60,data_0070FB60	005EC59C	10	src/work8/fam_sti/func_005EC59C.cpp: defined by the source itself
+0070FB70	8	data	data_0070FB70	005EC59C	1	src/work8/fam_sti/func_005EC59C.cpp: defined by the source itself
+0070FC28	0	data	data_0070FC28	-	1	src/work7/gpt25/func_0028E064.cpp: its address used otherwise
+0070FC30	0	data	_ZL13data_0070FC30,data_0070FC30	-	2	src/work7/gpt15/func_00119A8C.cpp: its address used otherwise
+00710DA8	24	data	data_00710DA8	005E32F8	1	ok
+00710E10	0	data	_ZL13data_00710E10	-	1	src/work7/gpt15/func_0011862C.cpp: its address used otherwise
+00711010	16	data	data_00711010	005A36A4	1	src/work8/fam_sti/func_005A36A4.cpp: defined by the source itself
+00711020	8	data	data_00711020	005A36A4	1	src/work8/fam_sti/func_005A36A4.cpp: defined by the source itself
+007110F8	16	data	data_007110F8	005CFFC0	1	src/work8/fam_sti/func_005CFFC0.cpp: defined by the source itself
+00711108	8	data	data_00711108	005CFFC0	1	src/work8/fam_sti/func_005CFFC0.cpp: defined by the source itself
+007111A8	0	data	_ZL13data_007111A8,data_007111A8	-	10	src/work7/gpt15/func_00119E0C.cpp: its address used otherwise
+00711DE8	0	data	data_00711DE8	-	1	src/work7/gpt15/variants/00101BC8/v0.cpp: a ptr loaded or stored through it
+00711E18	16	data	data_00711E18	005C1A60	1	src/work8/fam_sti/func_005C1A60.cpp: defined by the source itself
+00711E28	8	data	data_00711E28	005C1A60	1	src/work8/fam_sti/func_005C1A60.cpp: defined by the source itself
+00711F50	4	data	data_00711F50	-	1	ok
+00712588	4	data	G_00712588	-	1	ok
+007128A8	16	data	data_007128A8	005E389C	1	src/work8/fam_sti/func_005E389C.cpp: defined by the source itself
+007128B8	8	data	data_007128B8	005E389C	1	src/work8/fam_sti/func_005E389C.cpp: defined by the source itself
+00712FC0	0	data	_ZL13data_00712FC0	-	1	src/work7/gpt15/func_001166C0.cpp: its address used otherwise
+00713400	0	data	g_00713400	-	1	src/work5/templater/gen/func_0058F0FC.cpp: its address returned
+00713408	0	data	g_00713408	-	1	src/work5/templater/gen/func_0055D770.cpp: its address returned
+00713428	0	data	g_00713428	-	1	src/work5/templater/gen/func_0058F008.cpp: its address returned
+00713430	0	data	g_00713430	-	1	src/work5/templater/gen/func_005598A8.cpp: its address returned
+00713450	0	data	g_00713450	-	1	src/work5/templater/gen/func_00570308.cpp: its address returned
+00713458	0	data	g_00713458	-	1	src/work5/templater/gen/func_00570340.cpp: its address returned
+00713460	0	data	g_00713460	-	1	src/work5/templater/gen/func_00570378.cpp: its address returned
+00713468	0	data	g_00713468	-	1	src/work5/templater/gen/func_005702FC.cpp: its address returned
+00713470	0	data	g_00713470	-	1	src/work5/templater/gen/func_00570334.cpp: its address returned
+00713478	0	data	g_00713478	-	1	src/work5/templater/gen/func_0057036C.cpp: its address returned
+00713AD0	16	data	data_00713AD0	005FD578	1	src/work8/fam_sti/func_005FD578.cpp: defined by the source itself
+00713AE0	8	data	data_00713AE0	005FD578	1	src/work8/fam_sti/func_005FD578.cpp: defined by the source itself
+00713AE8	0	data	str_00713AE8	-	1	src/work8/fam_sti/func_005FD578.cpp: its address stored
+00713AF0	0	data	str_00713AF0	-	1	src/work8/fam_sti/func_005FD578.cpp: its address stored
+00713AF8	0	data	str_00713AF8	-	1	src/work8/fam_sti/func_005FD578.cpp: its address stored
+00713B00	0	data	str_00713B00	-	1	src/work8/fam_sti/func_005FD578.cpp: its address stored
+00713B08	0	data	str_00713B08	-	1	src/work8/fam_sti/func_005FD578.cpp: its address stored
+00713BB8	16	data	data_00713BB8	005C20EC	1	src/work8/fam_sti/func_005C20EC.cpp: defined by the source itself
+00713BC8	8	data	data_00713BC8	005C20EC	1	src/work8/fam_sti/func_005C20EC.cpp: defined by the source itself
+00713CC0	16	data	data_00713CC0	005F6764	1	src/work8/fam_sti/func_005F6764.cpp: defined by the source itself
+00713CD0	8	data	data_00713CD0	005F6764	1	src/work8/fam_sti/func_005F6764.cpp: defined by the source itself
+00713D58	16	data	data_00713D58	005EAEBC	1	src/work8/fam_sti/func_005EAEBC.cpp: defined by the source itself
+00713D68	8	data	data_00713D68	005EAEBC	1	src/work8/fam_sti/func_005EAEBC.cpp: defined by the source itself
+00713EA0	0	data	_ZL13data_00713EA0	-	1	src/work7/gpt15/func_0011A7AC.cpp: its address used otherwise
+00714060	0	data	_ZL13data_00714060	-	1	src/work7/gpt15/func_0011A3BC.cpp: its address used otherwise
+007142B0	16	data	data_007142B0	005D0988	1	src/work8/fam_sti/func_005D0988.cpp: defined by the source itself
+007142C0	8	data	data_007142C0	005D0988	1	src/work8/fam_sti/func_005D0988.cpp: defined by the source itself
+007142C8	16	data	data_007142C8	005A3804	2	src/work8/fam_sti/func_005A3804.cpp: defined by the source itself
+007142D8	8	data	data_007142D8	005A3804	1	src/work8/fam_sti/func_005A3804.cpp: defined by the source itself
+007143B8	16	data	G_007143B8,data_007143B8	005CB3A0	2	src/work8/fam_sti/func_005CB3A0.cpp: defined by the source itself
+007143C8	8	data	data_007143C8	005CB3A0	1	src/work8/fam_sti/func_005CB3A0.cpp: defined by the source itself
+00714530	16	data	data_00714530	005E4618	1	src/work8/fam_sti/func_005E4618.cpp: defined by the source itself
+00714540	8	data	data_00714540	005E4618	1	src/work8/fam_sti/func_005E4618.cpp: defined by the source itself
+00714548	0	data	str_00714548	-	1	src/work8/fam_sti/func_005E4618.cpp: its address stored
+00714550	0	data	str_00714550	-	1	src/work8/fam_sti/func_005E4618.cpp: its address stored
+00714558	0	data	str_00714558	-	1	src/work8/fam_sti/func_005E4618.cpp: its address stored
+007145F4	4	data	g_007145F4	-	2	a word that looks like an address (006F99CE at +0)
+00714820	8	data	data_00714820	-	1	ok
+00714838	5	data	data_00714838,g_00714838	-	4	ok
+00714858	28	data	data_00714858,g_00714858	-	41	ok
+00714888	140	data	data_00714888	-	8	src/work7/gpt15/variants/00102AB8/v0.cpp: a ptr loaded or stored through it
+00714928	5	data	data_00714928	-	3	ok
+00714988	8	data	data_00714988	005936CC	1	overlaps the global at 0071498C
+0071498C	4	data	data_0071498C	005936CC	1	overlaps the global at 00714988
+00714998	32	data	data_00714998	005EB560	2	ok
+007149B8	4	data	g_007149B8	-	1	ok
+00714A30	8	data	g_00714A30	-	2	ok
+00714A3C	1	data	data_00714A3C	-	2	ok
+00714A3D	1	data	data_00714A3D	-	2	ok
+00714A40	6	data	data_00714A40,g_00714A40,ro_00714A40	-	3	src/work7/ds4/f_3DE2E0.cpp: its address passed to a call
+00714C6C	0	data	g_00714C6C	-	1	src/work5/templater/gen/func_0056956C.cpp: its address returned
+00714C80	4	data	g_00714C80	-	1	ok
+00714C84	4	data	data_00714C84	-	1	ok
+00714C88	0	data	g_00714C88	-	1	src/work5/templater/gen/func_005691C8.cpp: its address returned
+00714C8C	0	data	g_00714C8C	-	1	src/work5/templater/gen/func_00568B4C.cpp: its address returned
+00714C90	0	data	g_00714C90	-	1	src/work5/templater/gen/func_00568BCC.cpp: its address returned
+00714C94	0	data	g_00714C94	-	1	src/work5/templater/gen/func_00569248.cpp: its address returned
+00714C9C	0	data	g_00714C9C	-	1	src/work5/templater/gen/func_00569560.cpp: its address returned
+00714CA0	0	data	g_00714CA0	-	1	src/work5/templater/gen/func_0056921C.cpp: its address returned
+00714CA8	0	data	g_00714CA8	-	1	src/work5/templater/gen/func_0056A100.cpp: its address returned
+00714CAC	0	data	g_00714CAC	-	1	src/work5/templater/gen/func_0056A238.cpp: its address returned
+00714CB4	2	data	g_00714CB4	-	1	ok
+00714CC4	0	data	g_00714CC4	-	1	src/work5/templater/gen/func_0056A198.cpp: its address returned
+00715480	4	data	data_00715480,g_00715480	-	3	ok
+007157A4	4	data	data_007157A4	-	1	ok
+007157CC	4	data	data_007157CC	-	1	ok
+007157F8	12	data	data_007157F8	-	1	ok
+0071580C	0	data	g_0071580C	-	3	src/work8/audit_reloc/fix/src/0010AF34.cpp: its address passed to a call
+00715830	4	data	g_00715830	005CB3CC	1	ok
+00715858	12	data	data_00715858,g_00715858	-	4	ok
+00715878	4	data	data_00715878	005A8148	1	ok
+00715890	2	data	data_00715890	-	2	ok
+00715894	8	data	data_00715894	-	1	ok
+0071589C	1	data	g_0071589C	-	1	ok
+007158E8	2	data	data_007158E8,g_007158E8	-	3	src/work8/lead/matched_1020/003D290C.cpp: a ptr loaded or stored through it
+00715918	32	data	data_00715918,g_00715918	005E4974	10	src/work8/nm2/func_003E3370.cpp: a ptr loaded or stored through it
+0071592C	0	data	data_0071592C,g_0071592C	-	2	src/work8/nm2/func_00104918.cpp: its address passed to a call
+00716118	1	data	g_00716118	-	1	ok
+0071611C	8	data	data_0071611C,g_0071611C	-	2	ok
+0071612C	2	data	G_0071612C	-	1	ok
+00716130	4	data	data_00716130	-	1	ok
+00716134	4	data	data_00716134	-	1	a word that looks like an address (006FC327 at +0)
+0071613C	4	data	data_0071613C	005A8568	2	src/work8/lead/matched_1020/0010149C_replace_flags_1128.cpp: its address passed to a call
+00716178	4	data	data_00716178	-	2	ok
+007164F4	0	data	g_007164F4	-	1	src/work5/templater/gen/func_0056F3D8.cpp: its address returned
+007166D8	8	data	data_007166D8	-	2	src/work7/gpt15/func_0011F188.cpp: a ptr loaded or stored through it
+00716784	4	data	data_00716784	0059A200	4	src/work7/ds4/f_3D127C.cpp: its address passed to a call
+00716788	4	data	data_00716788	005A8174	3	ok
+0071678C	4	data	data_0071678C	-	1	ok
+00716790	8	data	data_00716790	-	2	ok
+00716798	4	data	data_00716798	005AEA30	3	ok
+00722AD0	0	data	data_00722AD0	-	1	src/work8/lead/matched_1020/003DA0A0.c: indexed by a variable
+0072579C	0	data	data_0072579C	-	1	src/work7/gpt21/func_0056A448.cpp: its address used otherwise
+007257AC	12	data	data_007257AC	-	2	src/work7/ds5/func_003E6894.cpp: a ptr loaded or stored through it
+00725818	4	data	data_00725818	005AEA1C	1	src/work7/ds1/func_001085B0.cpp: its address passed to a call
+0072581C	4	data	data_0072581C	005A8188	3	src/work8/sol2/session3/0010846C.cpp: its address passed to a call
+00725834	0	data	data_00725834	-	1	src/work7/gpt18/func_003CA35C.cpp: a ptr loaded or stored through it
+007258E8	4	data	data_007258E8	-	1	ok
+0072596C	4	data	data_0072596C	005F689C	1	ok
+00725970	4	data	data_00725970	005F689C	1	ok
+00725974	0	data	g_00725974	-	45	src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0072599C	8	data	data_0072599C	005A8AD0	1	ok
+007279F0	0	bss	_ZL13data_007279F0	-	1	src/work7/gpt15/func_00117BF8.cpp: its address used otherwise
+00727C28	0	bss	bss_00727C28	-	1	src/work7/gpt16/func_0019B04C.cpp: indexed by a variable
+00728628	0	bss	bss_00728628	-	1	src/work7/gpt16/func_0019B504.cpp: indexed by a variable
+00729028	0	bss	_ZL13data_00729028	-	1	src/work7/gpt15/func_0011AD94.cpp: its address used otherwise
+0072A428	0	bss	_ZL13data_0072A428	-	1	src/work7/gpt15/func_00117C14.cpp: its address used otherwise
+0072A438	0	bss	_ZL13data_0072A438	-	1	src/work7/gpt15/func_001182DC.cpp: its address used otherwise
+0072A450	0	bss	_ZL13data_0072A450	-	1	src/work7/gpt15/func_0011850C.cpp: its address used otherwise
+0072A460	0	bss	_ZL13data_0072A460	-	1	src/work7/gpt15/func_00119040.cpp: its address used otherwise
+0072A470	0	bss	_ZL13data_0072A470	-	1	src/work7/gpt15/func_00119698.cpp: its address used otherwise
+0072A518	0	bss	_ZL13data_0072A518	-	1	src/work7/gpt15/func_00119820.cpp: its address used otherwise
+0072A538	0	bss	_ZL13data_0072A538	-	1	src/work7/gpt15/func_0011C0D4.cpp: its address used otherwise
+0072A548	0	bss	_ZL13data_0072A548	-	1	src/work7/gpt15/func_0011C160.cpp: its address used otherwise
+0072A560	0	bss	_ZL13data_0072A560	-	1	src/work7/gpt15/func_0011C400.cpp: its address used otherwise
+0072A5C0	0	bss	_ZL13data_0072A5C0	-	1	src/work7/gpt15/func_0011CD14.cpp: its address used otherwise
+0072A5D0	0	bss	_ZL13data_0072A5D0	-	1	src/work7/gpt15/func_0011CF98.cpp: its address used otherwise
+0072A5E0	0	bss	_ZL13data_0072A5E0	-	1	src/work7/gpt15/func_0011DB68.cpp: its address used otherwise
+0072A5F0	0	bss	_ZL13data_0072A5F0	-	1	src/work7/gpt15/func_0011DBA0.cpp: its address used otherwise
+0072A610	0	bss	_ZL13data_0072A610	-	1	src/work7/gpt15/func_0011E000.cpp: its address used otherwise
+0072A620	0	bss	_ZL13data_0072A620	-	1	src/work7/gpt15/func_0011E1C0.cpp: its address used otherwise
+0072A630	0	bss	_ZL13data_0072A630	-	1	src/work7/gpt15/func_001172E4.cpp: its address used otherwise
+0072A650	0	bss	_ZL13data_0072A650	-	1	src/work7/gpt15/func_00117728.cpp: its address used otherwise
+0072A660	0	bss	_ZL13data_0072A660	-	1	src/work7/gpt15/func_00118C18.cpp: its address used otherwise
+0072A670	0	bss	_ZL13data_0072A670	-	1	src/work7/gpt15/func_00118F7C.cpp: its address used otherwise
+0072A680	0	bss	_ZL13data_0072A680	-	1	src/work7/gpt15/func_00119078.cpp: its address used otherwise
+0072A698	0	bss	_ZL13data_0072A698	-	1	src/work7/gpt15/func_00119350.cpp: its address used otherwise
+0072A6A8	0	bss	_ZL13data_0072A6A8	-	1	src/work7/gpt15/func_00119430.cpp: its address used otherwise
+0072A6B8	0	bss	_ZL13data_0072A6B8	-	1	src/work7/gpt15/func_0011944C.cpp: its address used otherwise
+0072A6C8	0	bss	_ZL13data_0072A6C8	-	1	src/work7/gpt15/func_00119468.cpp: its address used otherwise
+0072A6D8	0	bss	_ZL13data_0072A6D8	-	1	src/work7/gpt15/func_00119484.cpp: its address used otherwise
+0072A6E8	0	bss	_ZL13data_0072A6E8	-	1	src/work7/gpt15/func_001198C8.cpp: its address used otherwise
+0072A6F8	0	bss	_ZL13data_0072A6F8	-	1	src/work7/gpt15/func_00119B6C.cpp: its address used otherwise
+0072A708	0	bss	_ZL13data_0072A708	-	1	src/work7/gpt15/func_00119D64.cpp: its address used otherwise
+0072A718	0	bss	_ZL13data_0072A718	-	1	src/work7/gpt15/func_00119E28.cpp: its address used otherwise
+0072A728	0	bss	_ZL13data_0072A728	-	1	src/work7/gpt15/func_00119F08.cpp: its address used otherwise
+0072A738	0	bss	_ZL13data_0072A738	-	1	src/work7/gpt15/func_00119FCC.cpp: its address used otherwise
+0072A750	0	bss	_ZL13data_0072A750	-	1	src/work7/gpt15/func_0011A1E0.cpp: its address used otherwise
+0072A760	0	bss	_ZL13data_0072A760	-	1	src/work7/gpt15/func_0011A314.cpp: its address used otherwise
+0072A770	0	bss	_ZL13data_0072A770	-	1	src/work7/gpt15/func_0011A34C.cpp: its address used otherwise
+0072A820	0	bss	_ZL13data_0072A820	-	1	src/work7/gpt15/func_0011A368.cpp: its address used otherwise
+0072A830	0	bss	_ZL13data_0072A830	-	1	src/work7/gpt15/func_0011A42C.cpp: its address used otherwise
+0072A840	0	bss	_ZL13data_0072A840	-	1	src/work7/gpt15/func_0011A4F0.cpp: its address used otherwise
+0072A850	0	bss	_ZL13data_0072A850	-	1	src/work7/gpt15/func_0011A5B4.cpp: its address used otherwise
+0072A860	0	bss	_ZL13data_0072A860	-	1	src/work7/gpt15/func_0011AA14.cpp: its address used otherwise
+0072A870	0	bss	_ZL13data_0072A870	-	1	src/work7/gpt15/func_0011AA30.cpp: its address used otherwise
+0072A880	0	bss	_ZL13data_0072A880	-	1	src/work7/gpt15/func_0011AA4C.cpp: its address used otherwise
+0072A890	0	bss	_ZL13data_0072A890	-	1	src/work7/gpt15/func_0011AA68.cpp: its address used otherwise
+0072A8A8	0	bss	_ZL13data_0072A8A8	-	1	src/work7/gpt15/func_0011AC60.cpp: its address used otherwise
+0072A8B8	0	bss	_ZL13data_0072A8B8	-	1	src/work7/gpt15/func_0011B29C.cpp: its address used otherwise
+0072A8C8	0	bss	_ZL13data_0072A8C8	-	1	src/work7/gpt15/func_0011B30C.cpp: its address used otherwise
+0072A8D8	0	bss	_ZL13data_0072A8D8	-	1	src/work7/gpt15/func_0011B3B4.cpp: its address used otherwise
+0072A8E8	0	bss	_ZL13data_0072A8E8	-	1	src/work7/gpt15/func_0011B3D0.cpp: its address used otherwise
+0072A8F8	0	bss	_ZL13data_0072A8F8	-	1	src/work7/gpt15/func_0011B45C.cpp: its address used otherwise
+0072A908	0	bss	_ZL13data_0072A908	-	1	src/work7/gpt15/func_0011B478.cpp: its address used otherwise
+0072A918	0	bss	_ZL13data_0072A918	-	1	src/work7/gpt15/func_0011B4E8.cpp: its address used otherwise
+0072A930	0	bss	_ZL13data_0072A930	-	1	src/work7/gpt15/func_0011B504.cpp: its address used otherwise
+0072A958	0	bss	_ZL13data_0072A958	-	1	src/work7/gpt15/func_0011B590.cpp: its address used otherwise
+0072A968	0	bss	_ZL13data_0072A968	-	1	src/work7/gpt15/func_0011B5AC.cpp: its address used otherwise
+0072A978	0	bss	_ZL13data_0072A978	-	1	src/work7/gpt15/func_0011B5E4.cpp: its address used otherwise
+0072A988	0	bss	_ZL13data_0072A988	-	1	src/work7/gpt15/func_0011B6C4.cpp: its address used otherwise
+0072A998	0	bss	_ZL13data_0072A998	-	1	src/work7/gpt15/func_0011B6FC.cpp: its address used otherwise
+0072A9A8	0	bss	_ZL13data_0072A9A8	-	1	src/work7/gpt15/func_0011B84C.cpp: its address used otherwise
+0072A9C0	0	bss	_ZL13data_0072A9C0	-	1	src/work7/gpt15/func_0011B868.cpp: its address used otherwise
+0072A9D0	0	bss	_ZL13data_0072A9D0	-	1	src/work7/gpt15/func_0011B8A0.cpp: its address used otherwise
+0072A9E0	0	bss	_ZL13data_0072A9E0	-	1	src/work7/gpt15/func_0011B8BC.cpp: its address used otherwise
+0072A9F0	0	bss	_ZL13data_0072A9F0	-	1	src/work7/gpt15/func_0011B8D8.cpp: its address used otherwise
+0072AA00	0	bss	_ZL13data_0072AA00	-	1	src/work7/gpt15/func_0011BB5C.cpp: its address used otherwise
+0072AA10	0	bss	_ZL13data_0072AA10	-	1	src/work7/gpt15/func_0011BBE8.cpp: its address used otherwise
+0072AA20	0	bss	_ZL13data_0072AA20	-	1	src/work7/gpt15/func_0011BC04.cpp: its address used otherwise
+0072AA30	0	bss	_ZL13data_0072AA30	-	1	src/work7/gpt15/func_0011BDA8.cpp: its address used otherwise
+0072AA58	0	bss	bss_0072AA58	-	1	src/work7/gpt21/func_0054D884.cpp: its address used otherwise
+0072AA68	0	bss	_ZL13data_0072AA68	-	1	src/work7/gpt15/func_0011B344.cpp: its address used otherwise
+0072AB68	0	bss	_ZL13data_0072AB68	-	1	src/work7/gpt15/func_0011B4CC.cpp: its address used otherwise
+0072AB88	0	bss	g_0072AB88	-	1	src/work5/templater/gen/func_00559B54.cpp: its address returned
+0072AB94	0	bss	_ZL13data_0072AB94	-	1	src/work7/gpt15/func_00119A54.cpp: its address used otherwise
+0072AC64	0	bss	_ZL13data_0072AC64	-	1	src/work7/gpt15/func_0011BCE4.cpp: its address used otherwise
+0072AC84	0	bss	_ZL13data_0072AC84	-	1	src/work7/gpt15/func_0011DADC.cpp: its address used otherwise
+0072D80C	0	bss	_ZL13data_0072D80C	-	1	src/work7/gpt15/func_00116B74.cpp: its address used otherwise
+0072DA94	0	bss	_ZL13data_0072DA94	-	1	src/work7/gpt15/func_0011C87C.cpp: its address used otherwise
+0072E1EC	0	bss	_ZL13data_0072E1EC	-	1	src/work7/gpt15/func_0011A774.cpp: its address used otherwise
+0072E474	0	bss	_ZL13data_0072E474	-	1	src/work7/gpt15/func_0011B0A4.cpp: its address used otherwise
+0072E6FC	0	bss	_ZL13data_0072E6FC	-	1	src/work7/gpt15/func_0011BE88.cpp: its address used otherwise
+0072F598	0	bss	_ZL13data_0072F598	-	1	src/work7/gpt15/func_0011E460.cpp: its address used otherwise
+007306DC	0	bss	_ZL13data_007306DC	-	1	src/work7/gpt15/func_0011854C.cpp: its address used otherwise
+00730734	0	bss	_ZL13data_00730734	-	1	src/work7/gpt15/func_0011ADB0.cpp: its address used otherwise
+0073075C	0	bss	_ZL13data_0073075C	-	1	src/work7/gpt15/func_00118568.cpp: its address used otherwise
+00733E3C	0	bss	data_00733E3C	-	1	src/work8/opus_tiny/f43283C.cpp: indexed by a variable
+00734F8C	0	bss	_ZL13data_00734F8C	-	1	src/work7/gpt15/func_00118584.cpp: its address used otherwise
+00735024	0	bss	_ZL13data_00735024	-	1	src/work7/gpt15/func_0011C978.cpp: its address used otherwise
+00735044	0	bss	_ZL13data_00735044	-	1	src/work7/gpt15/func_0011ADCC.cpp: its address used otherwise
+00735244	0	bss	_ZL13data_00735244	-	1	src/work7/gpt15/func_0011A544.cpp: its address used otherwise
+00735344	0	bss	_ZL13data_00735344	-	1	src/work7/gpt15/func_0011A3A0.cpp: its address used otherwise
+00735364	0	bss	_ZL13data_00735364,strs_00735364	-	2	src/work7/gpt15/func_00116B90.cpp: its address used otherwise
+00735384	0	bss	_ZL13data_00735384	-	1	src/work7/gpt15/func_0011CEB8.cpp: its address used otherwise
+00735484	0	bss	_ZL13data_00735484	-	1	src/work7/gpt15/func_0011C5F8.cpp: its address used otherwise
+007354A4	0	bss	_ZL13data_007354A4	-	1	src/work7/gpt15/func_0011DCD4.cpp: its address used otherwise
+00735DE4	0	bss	_ZL13data_00735DE4,strs_00735DE4	-	2	src/work7/gpt15/func_0011C994.cpp: its address used otherwise
+007367EC	0	bss	_ZL13data_007367EC	-	1	src/work7/gpt15/func_00117E0C.cpp: its address used otherwise
+0073681C	0	bss	_ZL13data_0073681C	-	1	src/work7/gpt15/func_00117E7C.cpp: its address used otherwise
+007369AC	0	bss	_ZL13data_007369AC	-	1	src/work7/gpt15/func_001181A8.cpp: its address used otherwise
+00736D14	0	bss	_ZL13data_00736D14	-	1	src/work7/gpt15/func_001181E0.cpp: its address used otherwise
+00736FD4	0	bss	_ZL13data_00736FD4	-	1	src/work7/gpt15/func_00116E68.cpp: its address used otherwise
+00737C58	0	bss	_ZL13data_00737C58	-	1	src/work7/gpt15/func_00117D9C.cpp: its address used otherwise
+007380D0	0	bss	_ZL13data_007380D0	-	1	src/work7/gpt15/func_0011A988.cpp: its address used otherwise
+00738170	0	bss	_ZL13data_00738170	-	1	src/work7/gpt15/func_0011A9C0.cpp: its address used otherwise
+00738464	0	bss	_ZL13data_00738464	-	1	src/work7/gpt15/func_0011DBBC.cpp: its address used otherwise
+00738734	0	bss	_ZL13data_00738734	-	1	src/work7/gpt15/func_0011E380.cpp: its address used otherwise
+00738CE8	0	bss	_ZL13data_00738CE8	-	1	src/work7/gpt15/func_0011E39C.cpp: its address used otherwise
+00738FD4	0	bss	_ZL13data_00738FD4	-	1	src/work7/gpt15/func_0011D874.cpp: its address used otherwise
+0073952C	0	bss	_ZL13data_0073952C	-	1	src/work7/gpt15/func_0011E310.cpp: its address used otherwise
+00739AB4	0	bss	_ZL13data_00739AB4	-	1	src/work7/gpt15/func_0011E01C.cpp: its address used otherwise
+00739D94	0	bss	_ZL13data_00739D94	-	1	src/work7/gpt15/func_00116ED8.cpp: its address used otherwise
+00739DDC	0	bss	_ZL13data_00739DDC	-	1	src/work7/gpt15/func_00116F64.cpp: its address used otherwise
+0073A30C	0	bss	_ZL13data_0073A30C	-	1	src/work7/gpt15/func_0011A624.cpp: its address used otherwise
+0073A324	0	bss	_ZL13data_0073A324	-	1	src/work7/gpt15/func_0011A65C.cpp: its address used otherwise
+0073A35C	0	bss	_ZL13data_0073A35C	-	1	src/work7/gpt15/func_0011A694.cpp: its address used otherwise
+0073A394	0	bss	_ZL13data_0073A394	-	1	src/work7/gpt15/func_0011A6CC.cpp: its address used otherwise
+0073A3CC	0	bss	_ZL13data_0073A3CC	-	1	src/work7/gpt15/func_0011A704.cpp: its address used otherwise
+0073A3DC	0	bss	_ZL13data_0073A3DC	-	1	src/work7/gpt15/func_0011A73C.cpp: its address used otherwise
+0073A3EC	0	bss	_ZL13data_0073A3EC	-	1	src/work7/gpt15/func_0011A7E4.cpp: its address used otherwise
+0073A6B8	0	bss	_ZL13data_0073A6B8	-	1	src/work7/gpt15/func_0011C6D8.cpp: its address used otherwise
+0073A6FC	12	bss	bss_0073A6FC	005BA86C	3	ok
+0073A720	0	bss	_ZL13data_0073A720	-	1	src/work7/gpt15/func_0011C6F4.cpp: its address used otherwise
+0073A828	0	bss	_ZL13data_0073A828	-	1	src/work7/gpt15/func_0011C72C.cpp: its address used otherwise
+0073A880	0	bss	_ZL13data_0073A880	-	1	src/work7/gpt15/func_00117584.cpp: its address used otherwise
+0073ABE8	0	bss	_ZL13data_0073ABE8	-	1	src/work7/gpt15/func_001175D8.cpp: its address used otherwise
+0073B3B8	0	bss	_ZL13data_0073B3B8	-	1	src/work7/gpt15/func_00116F80.cpp: its address used otherwise
+0073B978	0	bss	_ZL13data_0073B978	-	1	src/work7/gpt15/func_0011DF90.cpp: its address used otherwise
+0073BCA4	0	bss	_ZL13data_0073BCA4	-	1	src/work7/gpt15/func_00116B20.cpp: its address used otherwise
+0073BFEC	0	bss	_ZL13data_0073BFEC	-	1	src/work7/gpt15/func_00116E84.cpp: its address used otherwise
+0073C2F0	0	bss	_ZL13data_0073C2F0	-	1	src/work7/gpt15/func_00116688.cpp: its address used otherwise
+0073C850	0	bss	_ZL13data_0073C850	-	1	src/work7/gpt15/func_0011D7B0.cpp: its address used otherwise
+0073C898	0	bss	bss_0073C898	-	1	src/work7/gpt17/func_00261E84.cpp: its address passed to a call
+0073CB54	0	bss	_ZL13data_0073CB54	-	1	src/work7/gpt15/func_00116570.cpp: its address used otherwise
+0073CE50	0	bss	_ZL13data_0073CE50	-	1	src/work7/gpt15/func_0011A058.cpp: its address used otherwise
+0073CE68	0	bss	_ZL13data_0073CE68	-	1	src/work7/gpt15/func_0011A11C.cpp: its address used otherwise
+0073CF70	0	bss	_ZL13data_0073CF70	-	1	src/work7/gpt15/func_0011A18C.cpp: its address used otherwise
+0073CF98	0	bss	_ZL13data_0073CF98	-	1	src/work7/gpt15/func_0011A1FC.cpp: its address used otherwise
+0073D074	0	bss	bss_0073D074	-	1	src/work8/lead/matched_1020/002A6768.cpp: its address passed to a call
+0073D33C	0	bss	_ZL13data_0073D33C	-	1	src/work7/gpt15/func_0011CC6C.cpp: its address used otherwise
+0073DB14	0	bss	_ZL13data_0073DB14	-	1	src/work7/gpt15/func_00117CBC.cpp: its address used otherwise
+0073DE3C	0	bss	_ZL13data_0073DE3C	-	1	src/work7/gpt15/func_0011658C.cpp: its address used otherwise
+0073E12C	0	bss	_ZL13data_0073E12C	-	1	src/work7/gpt15/func_00116CA8.cpp: its address used otherwise
+0073E6A4	0	bss	_ZL13data_0073E6A4	-	1	src/work7/gpt15/func_0011A138.cpp: its address used otherwise
+0073E6D4	0	bss	_ZL13data_0073E6D4	-	1	src/work7/gpt15/func_0011A1A8.cpp: its address used otherwise
+0073EA10	0	bss	_ZL13data_0073EA10	-	1	src/work7/gpt15/func_0011CDF4.cpp: its address used otherwise
+0073ECE8	0	bss	_ZL13data_0073ECE8	-	1	src/work7/gpt15/func_0011E32C.cpp: its address used otherwise
+0073F760	0	bss	_ZL13data_0073F760	-	1	src/work7/gpt15/func_00118BE0.cpp: its address used otherwise
+0073F7E0	0	bss	_ZL13data_0073F7E0	-	1	src/work7/gpt15/func_00118C34.cpp: its address used otherwise
+0073F800	0	bss	_ZL13data_0073F800	-	1	src/work7/gpt15/func_00118C88.cpp: its address used otherwise
+0073FB18	0	bss	_ZL13data_0073FB18	-	1	src/work7/gpt15/func_0011DEE8.cpp: its address used otherwise
+0073FE08	0	bss	_ZL13data_0073FE08	-	1	src/work7/gpt15/func_00119FE8.cpp: its address used otherwise
+0073FED0	0	bss	_ZL13data_0073FED0	-	1	src/work7/gpt15/func_0011A074.cpp: its address used otherwise
+0073FEE0	0	bss	_ZL13data_0073FEE0	-	1	src/work7/gpt15/func_0011A1C4.cpp: its address used otherwise
+0073FEF0	0	bss	_ZL13data_0073FEF0	-	1	src/work7/gpt15/func_0011A218.cpp: its address used otherwise
+0073FF10	0	bss	_ZL13data_0073FF10	-	1	src/work7/gpt15/func_0011A250.cpp: its address used otherwise
+0073FF38	0	bss	_ZL13data_0073FF38	-	1	src/work7/gpt15/func_0011A288.cpp: its address used otherwise
+0073FF58	0	bss	_ZL13data_0073FF58	-	1	src/work7/gpt15/func_0011A2C0.cpp: its address used otherwise
+0073FF78	0	bss	_ZL13data_0073FF78	-	1	src/work7/gpt15/func_0011A2F8.cpp: its address used otherwise
+0073FF98	0	bss	_ZL13data_0073FF98	-	1	src/work7/gpt15/func_0011A330.cpp: its address used otherwise
+00740050	0	bss	bss_00740050	-	1	src/work7/ds3/func_002679E4.cpp: its address passed to a call
+007405EC	0	bss	_ZL13data_007405EC	-	1	src/work7/gpt15/func_0011DD0C.cpp: its address used otherwise
+00740B8C	0	bss	_ZL13data_00740B8C	-	1	src/work7/gpt15/func_00117BDC.cpp: its address used otherwise
+00740EB0	0	bss	_ZL13data_00740EB0	-	1	src/work7/gpt15/func_00116F9C.cpp: its address used otherwise
+007411B0	0	bss	_ZL13data_007411B0	-	1	src/work7/gpt15/func_001166F8.cpp: its address used otherwise
+007414A0	0	bss	_ZL13data_007414A0	-	1	src/work7/gpt15/func_0011D040.cpp: its address used otherwise
+00741760	0	bss	_ZL13data_00741760	-	1	src/work7/gpt15/func_0011DC2C.cpp: its address used otherwise
+00741A40	0	bss	_ZL13data_00741A40	-	1	src/work7/gpt15/func_0011D238.cpp: its address used otherwise
+00741D50	0	bss	_ZL13data_00741D50	-	1	src/work7/gpt15/func_00117530.cpp: its address used otherwise
+0074207C	0	bss	_ZL13data_0074207C	-	1	src/work7/gpt15/func_0011ACB4.cpp: its address used otherwise
+007420A8	0	bss	_ZL13data_007420A8	-	1	src/work7/gpt15/func_0011ACEC.cpp: its address used otherwise
+00742130	0	bss	_ZL13data_00742130	-	1	src/work7/gpt15/func_0011AD24.cpp: its address used otherwise
+007421B8	0	bss	_ZL13data_007421B8	-	1	src/work7/gpt15/func_0011AD5C.cpp: its address used otherwise
+00742478	0	bss	_ZL13data_00742478	-	1	src/work7/gpt15/func_0011D1AC.cpp: its address used otherwise
+00742498	0	bss	_ZL13data_00742498	-	1	src/work7/gpt15/func_0011D1C8.cpp: its address used otherwise
+007425F0	0	bss	_ZL13data_007425F0	-	1	src/work7/gpt15/func_0011D1E4.cpp: its address used otherwise
+00742650	0	bss	_ZL13data_00742650	-	1	src/work7/gpt15/func_0011D200.cpp: its address used otherwise
+00742CE4	0	bss	_ZL13data_00742CE4	-	1	src/work7/gpt15/func_001186A0.cpp: its address used otherwise
+00742D04	0	bss	_ZL13data_00742D04	-	1	src/work7/gpt15/func_001186D8.cpp: its address used otherwise
+00742FD4	0	bss	_ZL13data_00742FD4	-	1	src/work7/gpt15/func_0011E284.cpp: its address used otherwise
+0074352C	0	bss	_ZL13data_0074352C	-	1	src/work7/gpt15/func_00116784.cpp: its address used otherwise
+00743824	0	bss	_ZL13data_00743824	-	1	src/work7/gpt15/func_00116864.cpp: its address used otherwise
+007438A4	0	bss	bss_007438A4	-	1	src/work8/lead/matched_1020/00163B88_replace_tools3j_1127.cpp: its address passed to a call
+00743B60	0	bss	_ZL13data_00743B60	-	1	src/work7/gpt15/func_0011DC48.cpp: its address used otherwise
+00743E58	0	bss	_ZL13data_00743E58	-	1	src/work7/gpt15/func_0011D0E8.cpp: its address used otherwise
+00744398	0	bss	_ZL13data_00744398	-	1	src/work7/gpt15/func_0011D3F8.cpp: its address used otherwise
+00745020	0	bss	_ZL13data_00745020	-	1	src/work7/gpt15/func_00118780.cpp: its address used otherwise
+00745040	0	bss	_ZL13data_00745040	-	1	src/work7/gpt15/func_001187B8.cpp: its address used otherwise
+00745580	0	bss	_ZL13data_00745580	-	1	src/work7/gpt15/func_0011D414.cpp: its address used otherwise
+00745894	0	bss	_ZL13data_00745894	-	1	src/work7/gpt15/func_0011DAF8.cpp: its address used otherwise
+00745E00	0	bss	_ZL13data_00745E00	-	1	src/work7/gpt15/func_0011E070.cpp: its address used otherwise
+007460F0	0	bss	_ZL13data_007460F0	-	1	src/work7/gpt15/func_0011690C.cpp: its address used otherwise
+007463F8	0	bss	_ZL13data_007463F8	-	1	src/work7/gpt15/func_00117958.cpp: its address used otherwise
+00746448	0	bss	_ZL13data_00746448	-	1	src/work7/gpt15/func_001179AC.cpp: its address used otherwise
+00746710	0	bss	_ZL13data_00746710	-	1	src/work7/gpt15/func_00118448.cpp: its address used otherwise
+00746AA0	0	bss	_ZL13data_00746AA0	-	1	src/work7/gpt15/func_0011DFAC.cpp: its address used otherwise
+00746B08	0	bss	_ZL13data_00746B08	-	1	src/work7/gpt15/func_0011A410.cpp: its address used otherwise
+00746EC4	0	bss	_ZL13data_00746EC4	-	1	src/work7/gpt15/func_00119AC4.cpp: its address used otherwise
+00746FC4	0	bss	_ZL13data_00746FC4	-	1	src/work7/gpt15/func_0011C294.cpp: its address used otherwise
+007470DC	0	bss	_ZL13data_007470DC	-	1	src/work7/gpt15/func_0011C518.cpp: its address used otherwise
+007471F4	0	bss	_ZL13data_007471F4	-	1	src/work7/gpt15/func_00116928.cpp: its address used otherwise
+007472F4	0	bss	_ZL13data_007472F4	-	1	src/work7/gpt15/func_0011BEA4.cpp: its address used otherwise
+0074740C	0	bss	_ZL13data_0074740C	-	1	src/work7/gpt15/func_0011B360.cpp: its address used otherwise
+0074750C	0	bss	_ZL13data_0074750C	-	1	src/work7/gpt15/func_0011D270.cpp: its address used otherwise
+00747624	0	bss	_ZL13data_00747624	-	1	src/work7/gpt15/func_0011B0C0.cpp: its address used otherwise
+00747724	0	bss	_ZL13data_00747724	-	1	src/work7/gpt15/func_0011C208.cpp: its address used otherwise
+0074783C	0	bss	_ZL13data_0074783C	-	1	src/work7/gpt15/func_0011C2B0.cpp: its address used otherwise
+00747954	0	bss	_ZL13data_00747954	-	1	src/work7/gpt15/func_0011C9B0.cpp: its address used otherwise
+00747A6C	0	bss	_ZL13data_00747A6C	-	1	src/work7/gpt15/func_0011CED4.cpp: its address used otherwise
+00747B6C	0	bss	_ZL13data_00747B6C	-	1	src/work7/gpt15/func_0011E47C.cpp: its address used otherwise
+00747C6C	0	bss	_ZL13data_00747C6C	-	1	src/work7/gpt15/func_00116BAC.cpp: its address used otherwise
+00747D6C	0	bss	_ZL13data_00747D6C	-	1	src/work7/gpt15/func_00117974.cpp: its address used otherwise
+00747E6C	0	bss	_ZL13data_00747E6C	-	1	src/work7/gpt15/func_001179C8.cpp: its address used otherwise
+00747E7C	0	bss	_ZL13data_00747E7C	-	1	src/work7/gpt15/func_001185BC.cpp: its address used otherwise
+00747F7C	0	bss	_ZL13data_00747F7C	-	1	src/work7/gpt15/func_0011C2CC.cpp: its address used otherwise
+00748094	0	bss	_ZL13data_00748094	-	1	src/work7/gpt15/func_0011DDB4.cpp: its address used otherwise
+00748194	0	bss	_ZL13data_00748194	-	1	src/work7/gpt15/func_0011E1DC.cpp: its address used otherwise
+00748294	0	bss	_ZL13data_00748294	-	1	src/work7/gpt15/func_001167A0.cpp: its address used otherwise
+00748394	0	bss	_ZL13data_00748394	-	1	src/work7/gpt15/func_00117DD4.cpp: its address used otherwise
+00748494	0	bss	_ZL13data_00748494	-	1	src/work7/gpt15/func_0011DDD0.cpp: its address used otherwise
+00748594	0	bss	_ZL13data_00748594	-	1	src/work7/gpt15/func_001175A0.cpp: its address used otherwise
+00748694	0	bss	_ZL13data_00748694	-	1	src/work7/gpt15/func_0011E2A0.cpp: its address used otherwise
+00748794	0	bss	_ZL13data_00748794	-	1	src/work7/gpt15/func_0011E1F8.cpp: its address used otherwise
+00748894	0	bss	_ZL13data_00748894	-	1	src/work7/gpt15/func_00116BC8.cpp: its address used otherwise
+00748994	0	bss	_ZL13data_00748994	-	1	src/work7/gpt15/func_0011E08C.cpp: its address used otherwise
+00748A94	0	bss	_ZL13data_00748A94	-	1	src/work7/gpt15/func_0011D4D8.cpp: its address used otherwise
+00748B94	0	bss	_ZL13data_00748B94	-	1	src/work7/gpt15/func_0011777C.cpp: its address used otherwise
+00748C94	0	bss	_ZL13data_00748C94	-	1	src/work7/gpt15/func_001194F4.cpp: its address used otherwise
+00748D94	0	bss	_ZL13data_00748D94	-	1	src/work7/gpt15/func_0011E0A8.cpp: its address used otherwise
+00748E94	0	bss	_ZL13data_00748E94	-	1	src/work7/gpt15/func_001173A8.cpp: its address used otherwise
+00748F94	0	bss	_ZL13data_00748F94	-	1	src/work7/gpt15/func_0011AB2C.cpp: its address used otherwise
+00749094	0	bss	_ZL13data_00749094	-	1	src/work7/gpt15/func_001167BC.cpp: its address used otherwise
+00749194	0	bss	_ZL13data_00749194	-	1	src/work7/gpt15/func_00118994.cpp: its address used otherwise
+00749294	0	bss	_ZL13data_00749294	-	1	src/work7/gpt15/func_0011C898.cpp: its address used otherwise
+00749D4C	0	bss	_ZL13data_00749D4C	-	1	src/work7/gpt15/func_00116FF0.cpp: its address used otherwise
+00749DC4	0	bss	_ZL13data_00749DC4	-	1	src/work7/gpt15/func_00117044.cpp: its address used otherwise
+0074B5FC	0	bss	_ZL13data_0074B5FC	-	1	src/work7/gpt15/func_00119D10.cpp: its address used otherwise
+0074B97C	0	bss	_ZL13data_0074B97C	-	1	src/work7/gpt15/func_00116B3C.cpp: its address used otherwise
+0074BC8C	0	bss	_ZL13data_0074BC8C	-	1	src/work7/gpt15/func_0011C8B4.cpp: its address used otherwise
+0074C1DC	0	bss	_ZL13data_0074C1DC	-	1	src/work7/gpt15/func_00118898.cpp: its address used otherwise
+0074CA74	0	bss	_ZL13data_0074CA74	-	1	src/work7/gpt15/func_0011DB14.cpp: its address used otherwise
+0074CD5C	0	bss	_ZL13data_0074CD5C	-	1	src/work7/gpt15/func_0011DFC8.cpp: its address used otherwise
+0074D054	0	bss	_ZL13data_0074D054	-	1	src/work7/gpt15/func_0011D104.cpp: its address used otherwise
+0074D3A4	0	bss	_ZL13data_0074D3A4	-	1	src/work7/gpt15/func_00119D48.cpp: its address used otherwise
+0074D444	0	bss	_ZL13data_0074D444	-	1	src/work7/gpt15/func_00119D80.cpp: its address used otherwise
+0074D924	0	bss	_ZL13data_0074D924	-	1	src/work7/gpt15/func_00119F40.cpp: its address used otherwise
+0074DF34	0	bss	_ZL13data_0074DF34	-	1	src/work7/gpt15/func_00117300.cpp: its address used otherwise
+0074E4DC	0	bss	_ZL13data_0074E4DC	-	1	src/work7/gpt15/func_0011E118.cpp: its address used otherwise
+0074EA40	0	bss	_ZL13data_0074EA40	-	1	src/work7/gpt15/func_00117A00.cpp: its address used otherwise
+0074EFC4	0	bss	_ZL13data_0074EFC4	-	1	src/work7/gpt15/func_001169D0.cpp: its address used otherwise
+0074F064	0	bss	_ZL13data_0074F064	-	1	src/work7/gpt15/func_00119510.cpp: its address used otherwise
+0074F164	0	bss	_ZL13data_0074F164	-	1	src/work7/gpt15/func_00119388.cpp: its address used otherwise
+0074F184	0	bss	_ZL13data_0074F184	-	1	src/work7/gpt15/func_0011D28C.cpp: its address used otherwise
+0074F1A4	0	bss	_ZL13data_0074F1A4	-	1	src/work7/gpt15/func_00118B8C.cpp: its address used otherwise
+0074F1C4	0	bss	_ZL13data_0074F1C4	-	1	src/work7/gpt15/func_0011983C.cpp: its address used otherwise
+0074F1E4	0	bss	_ZL13data_0074F1E4	-	1	src/work7/gpt15/func_0011BD00.cpp: its address used otherwise
+0074F4EC	0	bss	_ZL13data_0074F4EC	-	1	src/work7/gpt15/func_00119BF8.cpp: its address used otherwise
+0074F518	0	bss	_ZL13data_0074F518	-	1	src/work7/gpt15/func_00118844.cpp: its address used otherwise
+0074F538	0	bss	_ZL13data_0074F538,strs_0074F538	-	2	src/work7/gpt15/func_0011C80C.cpp: its address used otherwise
+0074F558	0	bss	_ZL13data_0074F558	-	1	src/work7/gpt15/func_0011E498.cpp: its address used otherwise
+0074F5A8	0	bss	_ZL13data_0074F5A8	-	1	src/work7/gpt15/func_001185D8.cpp: its address used otherwise
+0074F5C0	0	bss	_ZL13data_0074F5C0,strs_0074F5C0	-	2	src/work7/gpt15/func_0011C374.cpp: its address used otherwise
+0074F698	0	bss	_ZL13data_0074F698	-	1	src/work7/gpt15/func_001185F4.cpp: its address used otherwise
+0074F73C	0	bss	_ZL13data_0074F73C,strs_0074F73C	-	2	src/work7/gpt15/func_001197CC.cpp: its address used otherwise
+0074F754	0	bss	_ZL13data_0074F754,strs_0074F754	-	2	src/work7/gpt15/func_00119804.cpp: its address used otherwise
+0074F76C	0	bss	_ZL13data_0074F76C,strs_0074F76C	-	2	src/work7/gpt15/func_00119874.cpp: its address used otherwise
+0074F77C	0	bss	_ZL13data_0074F77C,strs_0074F77C	-	2	src/work7/gpt15/func_001198AC.cpp: its address used otherwise
+0074F78C	0	bss	_ZL13data_0074F78C,strs_0074F78C	-	2	src/work7/gpt15/func_001198E4.cpp: its address used otherwise
+0074F7AC	12	bss	data_0074F7AC	005C4138	1	src/work8/fam_sti/func_005C4138.cpp: defined by the source itself
+0074F7E8	0	bss	_ZL13data_0074F7E8	-	1	src/work7/gpt15/func_001165A8.cpp: its address used otherwise
+0074FAB0	0	bss	_ZL13data_0074FAB0	-	1	src/work7/gpt15/func_00119200.cpp: its address used otherwise
+0074FAD0	0	bss	_ZL13data_0074FAD0	-	1	src/work7/gpt15/func_001193A4.cpp: its address used otherwise
+0074FFB0	0	bss	_ZL13data_0074FFB0	-	1	src/work7/gpt15/func_0011D7CC.cpp: its address used otherwise
+00750710	0	bss	_ZL13data_00750710	-	1	src/work7/gpt15/func_0011D938.cpp: its address used otherwise
+00752E00	0	bss	_ZL13data_00752E00	-	1	src/work7/gpt15/func_001175F4.cpp: its address used otherwise
+00752E20	0	bss	_ZL13data_00752E20	-	1	src/work7/gpt15/func_0011762C.cpp: its address used otherwise
+00753310	0	bss	_ZL13data_00753310	-	1	src/work7/gpt15/func_00116714.cpp: its address used otherwise
+00753328	0	bss	_ZL13data_00753328	-	1	src/work7/gpt15/func_001167D8.cpp: its address used otherwise
+007535A0	0	bss	_ZL13data_007535A0	-	1	src/work7/gpt15/func_0011C390.cpp: its address used otherwise
+007535C0	0	bss	_ZL13data_007535C0	-	1	src/work7/gpt15/func_0011C41C.cpp: its address used otherwise
+00753AA0	0	bss	_ZL13data_00753AA0	-	1	src/work7/gpt15/func_001174C0.cpp: its address used otherwise
+007546D0	0	bss	_ZL13data_007546D0	-	1	src/work7/gpt15/func_00116A24.cpp: its address used otherwise
+007546F0	0	bss	_ZL13data_007546F0	-	1	src/work7/gpt15/func_00116A94.cpp: its address used otherwise
+00754968	0	bss	_ZL13data_00754968	-	1	src/work7/gpt15/func_0011E214.cpp: its address used otherwise
+00754978	0	bss	_ZL13data_00754978	-	1	src/work7/gpt15/func_0011E2BC.cpp: its address used otherwise
+00755328	0	bss	_ZL13data_00755328	-	1	src/work7/gpt15/func_0011D350.cpp: its address used otherwise
+00755348	0	bss	_ZL13data_00755348	-	1	src/work7/gpt15/func_0011D430.cpp: its address used otherwise
+00755CF8	0	bss	_ZL13data_00755CF8	-	1	src/work7/gpt15/func_00116CC4.cpp: its address used otherwise
+00755D08	0	bss	_ZL13data_00755D08	-	1	src/work7/gpt15/func_00116D18.cpp: its address used otherwise
+00758398	0	bss	_ZL13data_00758398	-	1	src/work7/gpt15/func_00119E60.cpp: its address used otherwise
+00758FF0	0	bss	_ZL13data_00758FF0	-	1	src/work7/gpt15/func_001165C4.cpp: its address used otherwise
+007599A8	0	bss	_ZL13data_007599A8	-	1	src/work7/gpt15/func_00118464.cpp: its address used otherwise
+007599C0	0	bss	_ZL13data_007599C0	-	1	src/work7/gpt15/func_001184B8.cpp: its address used otherwise
+00759C38	0	bss	_ZL13data_00759C38	-	1	src/work7/gpt15/func_00117648.cpp: its address used otherwise
+00759C48	0	bss	_ZL13data_00759C48	-	1	src/work7/gpt15/func_001176D4.cpp: its address used otherwise
+00759C60	0	bss	g_00759C60	-	2	src/work5/templater/gen/func_0050A4F0.cpp: its address passed to a call
+0075A3C8	0	bss	_ZL13data_0075A3C8	-	1	src/work7/gpt15/func_0011DC64.cpp: its address used otherwise
+0075A3E8	0	bss	_ZL13data_0075A3E8	-	1	src/work7/gpt15/func_0011DD28.cpp: its address used otherwise
+0075B280	0	bss	_ZL13data_0075B280	-	1	src/work7/gpt15/func_0011E134.cpp: its address used otherwise
+0075CAAC	0	bss	_ZL13data_0075CAAC	-	1	src/work7/gpt15/func_0011C2E8.cpp: its address used otherwise
+0075CF8C	0	bss	_ZL13data_0075CF8C	-	1	src/work7/gpt15/func_0011CBA8.cpp: its address used otherwise
+0075D20C	0	bss	_ZL13data_0075D20C	-	1	src/work7/gpt15/func_001170B4.cpp: its address used otherwise
+0075D22C	0	bss	_ZL13data_0075D22C	-	1	src/work7/gpt15/func_00117108.cpp: its address used otherwise
+0075D264	0	bss	_ZL13data_0075D264	-	1	src/work7/gpt15/func_00117194.cpp: its address used otherwise
+0075D504	0	bss	_ZL13data_0075D504	-	1	src/work7/gpt15/func_00116C38.cpp: its address used otherwise
+0075DA14	0	bss	_ZL13data_0075DA14	-	1	src/work7/gpt15/func_001173C4.cpp: its address used otherwise
+0075DA34	0	bss	_ZL13data_0075DA34	-	1	src/work7/gpt15/func_00117434.cpp: its address used otherwise
+0075DCAC	0	bss	_ZL13data_0075DCAC	-	1	src/work7/gpt15/func_00118E80.cpp: its address used otherwise
+007605B4	0	bss	_ZL13data_007605B4	-	1	src/work7/gpt15/func_00117AE0.cpp: its address used otherwise
+00760AB4	0	bss	_ZL13data_00760AB4	-	1	src/work7/gpt15/func_00116730.cpp: its address used otherwise
+00760AD4	0	bss	_ZL13data_00760AD4	-	1	src/work7/gpt15/func_001167F4.cpp: its address used otherwise
+00760AFC	0	bss	_ZL13data_00760AFC	-	1	src/work7/gpt15/func_00116880.cpp: its address used otherwise
+00763FFC	0	bss	_ZL13data_00763FFC	-	1	src/work7/gpt15/func_00117450.cpp: its address used otherwise
+0076478C	0	bss	_ZL13data_0076478C	-	1	src/work7/gpt15/func_0011D4F4.cpp: its address used otherwise
+00766250	0	bss	_ZL13data_00766250	-	1	src/work7/gpt15/func_00116BE4.cpp: its address used otherwise
+00768050	0	bss	_ZL13data_00768050	-	1	src/work7/gpt15/func_00116D88.cpp: its address used otherwise
+007687A8	0	bss	_ZL13data_007687A8	-	1	src/work7/gpt15/func_00119174.cpp: its address used otherwise
+0076CB58	0	bss	_ZL13data_0076CB58	-	1	src/work7/gpt15/func_0011BD1C.cpp: its address used otherwise
+0076EDA8	0	bss	_ZL13data_0076EDA8	-	1	src/work7/gpt15/func_0011D778.cpp: its address used otherwise
+0076EDC8	0	bss	_ZL13data_0076EDC8	-	1	src/work7/gpt15/func_00118610.cpp: its address used otherwise
+0076F070	0	bss	_ZL13data_0076F070	-	1	src/work7/gpt15/func_0011D628.cpp: its address used otherwise
+0076F090	0	bss	_ZL13data_0076F090	-	1	src/work7/gpt15/func_00119A70.cpp: its address used otherwise
+0076F0B0	0	bss	_ZL13data_0076F0B0	-	1	src/work7/gpt15/func_001178E8.cpp: its address used otherwise
+0076F0D0	0	bss	_ZL13data_0076F0D0	-	1	src/work7/gpt15/func_0011CA04.cpp: its address used otherwise
+0076F0F0	0	bss	_ZL13data_0076F0F0	-	1	src/work7/gpt15/func_0011CF0C.cpp: its address used otherwise
+0076F378	0	bss	_ZL13data_0076F378	-	1	src/work7/gpt15/func_0011D510.cpp: its address used otherwise
+0076F398	0	bss	_ZL13data_0076F398	-	1	src/work7/gpt15/func_0011D644.cpp: its address used otherwise
+0076F678	0	bss	_ZL13data_0076F678	-	1	src/work7/gpt15/func_00116810.cpp: its address used otherwise
+0076F698	0	bss	_ZL13data_0076F698	-	1	src/work7/gpt15/func_0011689C.cpp: its address used otherwise
+0076F974	0	bss	_ZL13data_0076F974	-	1	src/work7/gpt15/func_0011B638.cpp: its address used otherwise
+0076FC28	0	bss	_ZL13data_0076FC28	-	1	src/work7/gpt15/func_0011CA20.cpp: its address used otherwise
+0076FC48	0	bss	_ZL13data_0076FC48	-	1	src/work7/gpt15/func_0011CB00.cpp: its address used otherwise
+0076FF10	0	bss	_ZL13data_0076FF10	-	1	src/work7/gpt15/func_0011C8EC.cpp: its address used otherwise
+0076FF30	0	bss	_ZL13data_0076FF30	-	1	src/work7/gpt15/func_0011CA3C.cpp: its address used otherwise
+00770678	0	bss	_ZL13data_00770678	-	1	src/work7/gpt15/func_0011769C.cpp: its address used otherwise
+00770B68	0	bss	_ZL13data_00770B68	-	1	src/work7/gpt15/func_0011CC88.cpp: its address used otherwise
+00770BD8	0	bss	_ZL13data_00770BD8	-	1	src/work7/gpt15/func_00118234.cpp: its address used otherwise
+00770E7C	0	bss	_ZL13data_00770E7C	-	1	src/work7/gpt15/func_00118020.cpp: its address used otherwise
+00770E9C	0	bss	bss_00770E9C	-	1	src/work8/perm_server/0017D38C_match.cpp: its address passed to a call
+00770EE4	0	bss	_ZL13data_00770EE4	-	1	src/work7/gpt15/func_00118090.cpp: its address used otherwise
+007711BC	0	bss	_ZL13data_007711BC	-	1	src/work7/gpt15/func_0011BEC0.cpp: its address used otherwise
+0077146C	0	bss	_ZL13data_0077146C	-	1	src/work7/gpt15/func_0011C064.cpp: its address used otherwise
+0077171C	0	bss	_ZL13data_0077171C	-	1	src/work7/gpt15/func_0011BEDC.cpp: its address used otherwise
+007719DC	0	bss	_ZL13data_007719DC	-	1	src/work7/gpt15/func_0011D890.cpp: its address used otherwise
+00771C9C	0	bss	_ZL13data_00771C9C	-	1	src/work7/gpt15/func_0011C128.cpp: its address used otherwise
+00771F4C	0	bss	_ZL13data_00771F4C	-	1	src/work7/gpt15/func_0011CE2C.cpp: its address used otherwise
+0077220C	0	bss	_ZL13data_0077220C	-	1	src/work7/gpt15/func_0011E348.cpp: its address used otherwise
+0077222C	0	bss	_ZL13data_0077222C	-	1	src/work7/gpt15/func_001165E0.cpp: its address used otherwise
+007724DC	0	bss	_ZL13data_007724DC	-	1	src/work7/gpt15/func_00117CF4.cpp: its address used otherwise
+00772A04	0	bss	_ZL13data_00772A04	-	1	src/work7/gpt15/func_0011CCA4.cpp: its address used otherwise
+00772F44	0	bss	_ZL13data_00772F44	-	1	src/work7/gpt15/func_0011CCC0.cpp: its address used otherwise
+0077321C	0	bss	_ZL13data_0077321C	-	1	src/work7/gpt15/func_0011C198.cpp: its address used otherwise
+007734CC	0	bss	_ZL13data_007734CC	-	1	src/work7/gpt15/func_0011BC3C.cpp: its address used otherwise
+007739E4	0	bss	_ZL13data_007739E4	-	1	src/work7/gpt15/func_0011CD84.cpp: its address used otherwise
+00773F24	0	bss	_ZL13data_00773F24	-	1	src/work7/gpt15/func_0011CA58.cpp: its address used otherwise
+007741FC	0	bss	_ZL13data_007741FC	-	1	src/work7/gpt15/func_0011C534.cpp: its address used otherwise
+00774714	0	bss	_ZL13data_00774714	-	1	src/work7/gpt15/func_0011D52C.cpp: its address used otherwise
+007749EC	0	bss	_ZL13data_007749EC	-	1	src/work7/gpt15/func_0011B788.cpp: its address used otherwise
+00774C9C	0	bss	_ZL13data_00774C9C	-	1	src/work7/gpt15/func_001173E0.cpp: its address used otherwise
+00774F4C	0	bss	_ZL13data_00774F4C	-	1	src/work7/gpt15/func_0011BC58.cpp: its address used otherwise
+007751FC	0	bss	_ZL13data_007751FC	-	1	src/work7/gpt15/func_0011D548.cpp: its address used otherwise
+007754AC	0	bss	_ZL13data_007754AC	-	1	src/work7/gpt15/func_0011D2A8.cpp: its address used otherwise
+0077575C	0	bss	_ZL13data_0077575C	-	1	src/work7/gpt15/func_0011B7A4.cpp: its address used otherwise
+00775A0C	0	bss	_ZL13data_00775A0C	-	1	src/work7/gpt15/func_0011BC74.cpp: its address used otherwise
+00775CBC	0	bss	_ZL13data_00775CBC	-	1	src/work7/gpt15/func_0011C550.cpp: its address used otherwise
+00775F7C	0	bss	_ZL13data_00775F7C	-	1	src/work7/gpt15/func_0011DBD8.cpp: its address used otherwise
+00776248	0	bss	_ZL13data_00776248	-	1	src/work7/gpt15/func_00116D34.cpp: its address used otherwise
+0077676C	0	bss	_ZL13data_0077676C	-	1	src/work7/gpt15/func_0011C144.cpp: its address used otherwise
+00776A44	0	bss	_ZL13data_00776A44	-	1	src/work7/gpt15/func_0011BAD0.cpp: its address used otherwise
+00776CF4	0	bss	_ZL13data_00776CF4	-	1	src/work7/gpt15/func_0011B7C0.cpp: its address used otherwise
+00776FB4	0	bss	_ZL13data_00776FB4	-	1	src/work7/gpt15/func_001166A4.cpp: its address used otherwise
+00776FD4	0	bss	_ZL13data_00776FD4	-	1	src/work7/gpt15/func_0011682C.cpp: its address used otherwise
+0077D098	0	bss	_ZL13data_0077D098	-	1	src/work7/gpt15/func_001188EC.cpp: its address used otherwise
+0077D960	0	bss	_ZL13data_0077D960	-	1	src/work7/gpt15/func_0011B7DC.cpp: its address used otherwise
+0077DC10	0	bss	_ZL13data_0077DC10	-	1	src/work7/gpt15/func_0011BCAC.cpp: its address used otherwise
+0077DEC0	0	bss	_ZL13data_0077DEC0	-	1	src/work7/gpt15/func_0011D98C.cpp: its address used otherwise
+0077E188	0	bss	_ZL13data_0077E188	-	1	src/work7/gpt15/func_0011DB30.cpp: its address used otherwise
+0077E1E0	0	bss	_ZL13data_0077E1E0	-	1	src/work7/gpt15/func_0011952C.cpp: its address used otherwise
+0077E468	0	bss	_ZL13data_0077E468	-	1	src/work7/gpt15/func_0011C438.cpp: its address used otherwise
+0077E718	0	bss	_ZL13data_0077E718	-	1	src/work7/gpt15/func_00117060.cpp: its address used otherwise
+0077EC30	0	bss	_ZL13data_0077EC30	-	1	src/work7/gpt15/func_0011CCDC.cpp: its address used otherwise
+0077EF08	0	bss	_ZL13data_0077EF08	-	1	src/work7/gpt15/func_0011DD60.cpp: its address used otherwise
+0077EF50	0	bss	_ZL13data_0077EF50	-	1	src/work7/gpt15/func_0011DF04.cpp: its address used otherwise
+0077FB98	0	bss	_ZL13data_0077FB98	-	1	src/work7/gpt15/func_0011D44C.cpp: its address used otherwise
+0077FC80	0	bss	G_0077FC80,_ZL13data_0077FC80	-	2	src/work7/gpt15/func_0011D7E8.cpp: its address used otherwise
+0077FCD0	0	bss	G_0077FCD0,_ZL13data_0077FCD0	-	2	src/work7/gpt15/func_0011D8AC.cpp: its address used otherwise
+0077FCE0	0	bss	G_0077FCE0,_ZL13data_0077FCE0	-	2	src/work7/gpt15/func_0011D9A8.cpp: its address used otherwise
+0077FCF0	0	bss	G_0077FCF0,_ZL13data_0077FCF0	-	2	src/work7/gpt15/func_0011DAA4.cpp: its address used otherwise
+0077FD00	0	bss	G_0077FD00,_ZL13data_0077FD00	-	2	src/work7/gpt15/func_0011DB4C.cpp: its address used otherwise
+0077FF78	0	bss	_ZL13data_0077FF78	-	1	src/work7/gpt15/func_0011C240.cpp: its address used otherwise
+00780238	0	bss	_ZL13data_00780238	-	1	src/work7/gpt15/func_0011D05C.cpp: its address used otherwise
+007809B8	0	bss	_ZL13data_007809B8	-	1	src/work7/gpt15/func_0011C684.cpp: its address used otherwise
+00780CB8	0	bss	_ZL13data_00780CB8	-	1	src/work7/gpt15/func_00116EA0.cpp: its address used otherwise
+00780F68	0	bss	_ZL13data_00780F68	-	1	src/work7/gpt15/func_0011C33C.cpp: its address used otherwise
+00781480	0	bss	_ZL13data_00781480	-	1	src/work7/gpt15/func_00117A70.cpp: its address used otherwise
+007817B8	0	bss	_ZL13data_007817B8	-	1	src/work7/gpt15/func_0011D078.cpp: its address used otherwise
+00781CE0	0	bss	_ZL13data_00781CE0	-	1	src/work7/gpt15/func_00117124.cpp: its address used otherwise
+00781D50	0	bss	_ZL13data_00781D50	-	1	src/work7/gpt15/func_0011DE24.cpp: its address used otherwise
+00782A70	0	bss	_ZL13data_00782A70	-	1	src/work7/gpt15/func_00117808.cpp: its address used otherwise
+00782A80	0	bss	_ZL13data_00782A80	-	1	src/work7/gpt15/func_00117840.cpp: its address used otherwise
+00782AA0	0	bss	_ZL13data_00782AA0	-	1	src/work7/gpt15/func_00117F40.cpp: its address used otherwise
+00783070	0	bss	_ZL13data_00783070	-	1	src/work7/gpt15/func_00116DC0.cpp: its address used otherwise
+007844BC	0	bss	_ZL13data_007844BC	-	1	src/work7/gpt15/func_0011D9C4.cpp: its address used otherwise
+00785D2C	0	bss	_ZL13data_00785D2C	-	1	src/work7/gpt15/func_00117664.cpp: its address used otherwise
+007860B8	0	bss	_ZL13data_007860B8	-	1	src/work7/gpt15/func_001176F0.cpp: its address used otherwise
+00786330	0	bss	_ZL13data_00786330	-	1	src/work7/gpt15/func_001182F8.cpp: its address used otherwise
+00787B7C	0	bss	_ZL13data_00787B7C	-	1	src/work7/gpt15/func_0011DD7C.cpp: its address used otherwise
+00787B94	0	bss	_ZL13data_00787B94	-	1	src/work7/gpt15/func_0011DC9C.cpp: its address used otherwise
+00787BB4	0	bss	_ZL13data_00787BB4	-	1	src/work7/gpt15/func_0011C56C.cpp: its address used otherwise
+00787F1C	0	bss	_ZL13data_00787F1C	-	1	src/work7/gpt15/func_00118E48.cpp: its address used otherwise
+007889BC	0	bss	_ZL13data_007889BC	-	1	src/work7/gpt15/func_0011707C.cpp: its address used otherwise
+00789474	0	bss	_ZL13data_00789474	-	1	src/work7/gpt15/func_0011CBE0.cpp: its address used otherwise
+00789BBC	0	bss	_ZL13data_00789BBC	-	1	src/work7/gpt15/func_001189CC.cpp: its address used otherwise
+00789BDC	0	bss	_ZL13data_00789BDC	-	1	src/work7/gpt15/func_00118A3C.cpp: its address used otherwise
+00789C34	0	bss	_ZL13data_00789C34	-	1	src/work7/gpt15/func_00118A90.cpp: its address used otherwise
+00789EAC	0	bss	_ZL13data_00789EAC	-	1	src/work7/gpt15/func_0011C588.cpp: its address used otherwise
+0078A86C	0	bss	_ZL13data_0078A86C	-	1	src/work7/gpt15/func_00118F0C.cpp: its address used otherwise
+0078A88C	0	bss	_ZL13data_0078A88C	-	1	src/work7/gpt15/func_00118F44.cpp: its address used otherwise
+0078AB3C	0	bss	_ZL13data_0078AB3C	-	1	src/work7/gpt15/func_00116C54.cpp: its address used otherwise
+0078AB5C	0	bss	_ZL13data_0078AB5C	-	1	src/work7/gpt15/func_00116CE0.cpp: its address used otherwise
+0078B2C4	0	bss	_ZL13data_0078B2C4	-	1	src/work7/gpt15/func_001168D4.cpp: its address used otherwise
+0078B2E4	0	bss	_ZL13data_0078B2E4	-	1	src/work7/gpt15/func_0011697C.cpp: its address used otherwise
+0078B304	0	bss	_ZL13data_0078B304	-	1	src/work7/gpt15/func_001169EC.cpp: its address used otherwise
+0078C6FC	0	bss	_ZL13data_0078C6FC	-	1	src/work7/gpt15/func_0011C79C.cpp: its address used otherwise
+0078CE90	0	bss	_ZL13data_0078CE90	-	1	src/work7/gpt15/func_0011DCB8.cpp: its address used otherwise
+0078D858	0	bss	_ZL13data_0078D858	-	1	src/work7/gpt15/func_00116A40.cpp: its address used otherwise
+0078DAE0	0	bss	_ZL13data_0078DAE0	-	1	src/work7/gpt15/func_0011E1A4.cpp: its address used otherwise
+0078EBE4	0	bss	_ZL13data_0078EBE4	-	1	src/work7/gpt15/func_0011D8C8.cpp: its address used otherwise
+0078EC04	0	bss	_ZL13data_0078EC04	-	1	src/work7/gpt15/func_0011D9E0.cpp: its address used otherwise
+0078EEA4	0	bss	_ZL13data_0078EEA4	-	1	src/work7/gpt15/func_0011D804.cpp: its address used otherwise
+0078EEC4	0	bss	_ZL13data_0078EEC4	-	1	src/work7/gpt15/func_0011D8E4.cpp: its address used otherwise
+0078F180	0	bss	_ZL13data_0078F180	-	1	src/work7/gpt15/func_00117B18.cpp: its address used otherwise
+0078F1A0	0	bss	_ZL13data_0078F1A0	-	1	src/work7/gpt15/func_00117B6C.cpp: its address used otherwise
+007913DC	0	bss	_ZL13data_007913DC	-	1	src/work7/gpt15/func_0011754C.cpp: its address used otherwise
+00791744	0	bss	_ZL13data_00791744	-	1	src/work7/gpt15/func_00119580.cpp: its address used otherwise
+00791D14	0	bss	_ZL13data_00791D14	-	1	src/work7/gpt15/func_00116998.cpp: its address used otherwise
+00793A18	0	bss	_ZL13data_00793A18	-	1	src/work7/gpt15/func_0011770C.cpp: its address used otherwise
+00793A38	0	bss	_ZL13data_00793A38	-	1	src/work7/gpt15/func_00117744.cpp: its address used otherwise
+00793A50	0	bss	_ZL13data_00793A50	-	1	src/work7/gpt15/func_00117798.cpp: its address used otherwise
+00793CC8	0	bss	_ZL13data_00793CC8	-	1	src/work7/gpt15/func_00117D10.cpp: its address used otherwise
+00794E20	0	bss	_ZL13data_00794E20	-	1	src/work7/gpt15/func_00116F10.cpp: its address used otherwise
+00794E40	0	bss	_ZL13data_00794E40	-	1	src/work7/gpt15/func_00116FB8.cpp: its address used otherwise
+007950CC	0	bss	_ZL13data_007950CC	-	1	src/work7/gpt15/func_00116C00.cpp: its address used otherwise
+007950EC	0	bss	_ZL13data_007950EC	-	1	src/work7/gpt15/func_00116C70.cpp: its address used otherwise
+0079538C	0	bss	_ZL13data_0079538C	-	1	src/work7/gpt15/func_00116DDC.cpp: its address used otherwise
+007953AC	0	bss	_ZL13data_007953AC	-	1	src/work7/gpt15/func_00116E14.cpp: its address used otherwise
+00795644	0	bss	_ZL13data_00795644	-	1	src/work7/gpt15/func_00117258.cpp: its address used otherwise
+00795664	0	bss	_ZL13data_00795664	-	1	src/work7/gpt15/func_001172AC.cpp: its address used otherwise
+0079603C	0	bss	_ZL13data_0079603C,strs_0079603C	-	2	src/work7/gpt15/func_0011700C.cpp: its address used otherwise
+00796068	0	bss	_ZL13data_00796068	-	1	src/work7/gpt15/func_0011BAEC.cpp: its address used otherwise
+00796078	0	bss	_ZL13data_00796078	-	1	src/work7/gpt15/func_00118384.cpp: its address used otherwise
+00796104	0	bss	_ZL13data_00796104	-	1	src/work7/gpt15/func_00117C30.cpp: its address used otherwise
+00796124	0	bss	_ZL13data_00796124	-	1	src/work7/gpt15/func_0011AE04.cpp: its address used otherwise
+007963F8	0	bss	_ZL13data_007963F8	-	1	src/work7/gpt15/func_00119104.cpp: its address used otherwise
+0079644C	0	bss	_ZL13data_0079644C	-	1	src/work7/gpt15/func_00118154.cpp: its address used otherwise
+0079646C	0	bss	_ZL13data_0079646C	-	1	src/work7/gpt15/func_0011913C.cpp: its address used otherwise
+007964EC	0	bss	_ZL13data_007964EC,strs_007964EC	-	2	src/work7/gpt15/func_0011C4A8.cpp: its address used otherwise
+0079650C	0	bss	_ZL13data_0079650C	-	1	src/work7/gpt15/func_0011D580.cpp: its address used otherwise
+0079652C	0	bss	_ZL13data_0079652C	-	1	src/work7/gpt15/func_00118748.cpp: its address used otherwise
+0079654C	0	bss	_ZL13data_0079654C	-	1	src/work7/gpt15/func_00119DD4.cpp: its address used otherwise
+0079656C	0	bss	_ZL13data_0079656C	-	1	src/work7/gpt15/func_00118B54.cpp: its address used otherwise
+0079658C	0	bss	_ZL13data_0079658C	-	1	src/work7/gpt15/func_0011C7B8.cpp: its address used otherwise
+007965C4	0	bss	_ZL13data_007965C4	-	1	src/work7/gpt15/func_00119954.cpp: its address used otherwise
+007965F0	0	bss	_ZL13data_007965F0	-	1	src/work7/gpt15/func_00116A5C.cpp: its address used otherwise
+00796610	0	bss	_ZL13data_00796610	-	1	src/work7/gpt15/func_0011BD38.cpp: its address used otherwise
+00796630	0	bss	_ZL13data_00796630	-	1	src/work7/gpt15/func_0011C1D0.cpp: its address used otherwise
+00796674	0	bss	_ZL13data_00796674	-	1	src/work7/gpt15/func_00119024.cpp: its address used otherwise
+007967EC	0	bss	_ZL13data_007967EC	-	1	src/work7/gpt15/func_0011AE20.cpp: its address used otherwise
+0079680C	0	bss	_ZL13data_0079680C	-	1	src/work7/gpt15/func_0011C614.cpp: its address used otherwise
+00799114	0	bss	_ZL13data_00799114	-	1	src/work7/gpt15/func_0011B37C.cpp: its address used otherwise
+0079986C	0	bss	_ZL13data_0079986C	-	1	src/work7/gpt15/func_00118314.cpp: its address used otherwise
+0079A238	0	bss	_ZL13data_0079A238	-	1	src/work7/gpt15/func_00119548.cpp: its address used otherwise
+0079A990	0	bss	_ZL13data_0079A990	-	1	src/work7/gpt15/func_00118E9C.cpp: its address used otherwise
+0079AC20	0	bss	_ZL13data_0079AC20	-	1	src/work7/gpt15/func_0011DFE4.cpp: its address used otherwise
+0079B9B0	0	bss	_ZL13data_0079B9B0	-	1	src/work7/gpt15/func_0011D2E0.cpp: its address used otherwise
+0079B9D0	0	bss	_ZL13data_0079B9D0	-	1	src/work7/gpt15/func_0011DF20.cpp: its address used otherwise
+0079BA08	0	bss	_ZL13data_0079BA08	-	1	src/work7/gpt15/func_0011DE94.cpp: its address used otherwise
+0079BA28	0	bss	_ZL13data_0079BA28	-	1	src/work7/gpt15/func_0011DEB0.cpp: its address used otherwise
+0079BA54	0	bss	_ZL13data_0079BA54	-	1	src/work7/gpt15/func_0011D59C.cpp: its address used otherwise
+0079BA74	0	bss	_ZL13data_0079BA74	-	1	src/work7/gpt15/func_0011E3F0.cpp: its address used otherwise
+0079BA94	0	bss	_ZL13data_0079BA94	-	1	src/work7/gpt15/func_0011C5A4.cpp: its address used otherwise
+0079BBC0	0	bss	_ZL13data_0079BBC0	-	1	src/work7/gpt15/func_0011B5C8.cpp: its address used otherwise
+0079BC40	0	bss	_ZL13data_0079BC40	-	1	src/work7/gpt15/func_0011DBF4.cpp: its address used otherwise
+0079BC60	0	bss	_ZL13data_0079BC60	-	1	src/work7/gpt15/func_0011D008.cpp: its address used otherwise
+0079BC8C	0	bss	_ZL13data_0079BC8C	-	1	src/work7/gpt15/func_0011E24C.cpp: its address used otherwise
+0079BCAC	0	bss	_ZL13data_0079BCAC	-	1	src/work7/gpt15/func_0011E2D8.cpp: its address used otherwise
+0079BD7C	0	bss	_ZL13data_0079BD7C	-	1	src/work7/gpt15/func_001196B4.cpp: its address used otherwise
+0079BD94	0	bss	_ZL13data_0079BD94	-	1	src/work7/gpt15/func_00119C14.cpp: its address used otherwise
+0079BDC4	0	bss	_ZL13data_0079BDC4	-	1	src/work7/gpt15/func_00119E7C.cpp: its address used otherwise
+0079BDF4	0	bss	_ZL13data_0079BDF4	-	1	src/work7/gpt15/func_0011A0AC.cpp: its address used otherwise
+0079BE24	0	bss	_ZL13data_0079BE24	-	1	src/work7/gpt15/func_0011CFEC.cpp: its address used otherwise
+0079BE44	0	bss	_ZL13data_0079BE44	-	1	src/work7/gpt15/func_0011D094.cpp: its address used otherwise
+0079BE6C	0	bss	_ZL13data_0079BE6C	-	1	src/work7/gpt15/func_0011D174.cpp: its address used otherwise
+0079BE8C	0	bss	_ZL13data_0079BE8C	-	1	src/work7/gpt15/func_0011D2FC.cpp: its address used otherwise
+0079BEC4	0	bss	_ZL13data_0079BEC4	-	1	src/work7/gpt15/func_0011D3A4.cpp: its address used otherwise
+0079BEEC	0	bss	_ZL13data_0079BEEC	-	1	src/work7/gpt15/func_0011D468.cpp: its address used otherwise
+0079BF04	0	bss	_ZL13data_0079BF04	-	1	src/work7/gpt15/func_0011D5B8.cpp: its address used otherwise
+0079BF1C	0	bss	_ZL13data_0079BF1C	-	1	src/work7/gpt15/func_0011D6B4.cpp: its address used otherwise
+0079BF3C	0	bss	_ZL13data_0079BF3C	-	1	src/work7/gpt15/func_0011D724.cpp: its address used otherwise
+0079BF74	0	bss	_ZL13data_0079BF74	-	1	src/work7/gpt15/func_0011D820.cpp: its address used otherwise
+0079BFAC	0	bss	_ZL13data_0079BFAC	-	1	src/work7/gpt15/func_0011D900.cpp: its address used otherwise
+0079BFCC	0	bss	_ZL13data_0079BFCC	-	1	src/work7/gpt15/func_0011DA18.cpp: its address used otherwise
+0079BFDC	0	bss	_ZL13data_0079BFDC	-	1	src/work7/gpt15/func_0011E0C4.cpp: its address used otherwise
+0079C01C	0	bss	_ZL13data_0079C01C	-	1	src/work7/gpt15/func_0011E150.cpp: its address used otherwise
+0079C03C	0	bss	_ZL13data_0079C03C	-	1	src/work7/gpt15/func_0011D484.cpp: its address used otherwise
+0079C05C	0	bss	_ZL13data_0079C05C	-	1	src/work7/gpt15/func_0011D5D4.cpp: its address used otherwise
+0079C06C	0	bss	_ZL13data_0079C06C	-	1	src/work7/gpt15/func_0011D190.cpp: its address used otherwise
+0079C09C	0	bss	_ZL13data_0079C09C	-	1	src/work7/gpt15/func_0011D318.cpp: its address used otherwise
+0079C0C4	0	bss	_ZL13data_0079C0C4	-	1	src/work7/gpt15/func_0011D3C0.cpp: its address used otherwise
+0079C0E4	0	bss	_ZL13data_0079C0E4	-	1	src/work7/gpt15/func_0011D4A0.cpp: its address used otherwise
+0079C0FC	0	bss	_ZL13data_0079C0FC	-	1	src/work7/gpt15/func_0011D5F0.cpp: its address used otherwise
+0079C114	0	bss	_ZL13data_0079C114	-	1	src/work7/gpt15/func_0011905C.cpp: its address used otherwise
+0079C12C	0	bss	_ZL13data_0079C12C	-	1	src/work7/gpt15/func_00119238.cpp: its address used otherwise
+0079C144	0	bss	_ZL13data_0079C144	-	1	src/work7/gpt15/func_0011DE40.cpp: its address used otherwise
+0079C164	0	bss	_ZL13data_0079C164	-	1	src/work7/gpt15/func_0011DF3C.cpp: its address used otherwise
+0079C198	0	bss	_ZL13data_0079C198	-	1	src/work7/gpt15/func_0011C5C0.cpp: its address used otherwise
+0079C1B8	0	bss	_ZL13data_0079C1B8	-	1	src/work7/gpt15/func_0011C6BC.cpp: its address used otherwise
+0079C1E0	0	bss	_ZL13data_0079C1E0	-	1	src/work7/gpt15/func_0011C7D4.cpp: its address used otherwise
+0079C208	0	bss	_ZL13data_0079C208	-	1	src/work7/gpt15/func_0011C844.cpp: its address used otherwise
+0079C24C	0	bss	_ZL13data_0079C24C	-	1	src/work7/gpt15/func_00117140.cpp: its address used otherwise
+0079C26C	0	bss	_ZL13data_0079C26C	-	1	src/work7/gpt15/func_001171CC.cpp: its address used otherwise
+0079C2AC	0	bss	_ZL13data_0079C2AC	-	1	src/work7/gpt15/func_00117220.cpp: its address used otherwise
+0079C2C4	0	bss	_ZL13data_0079C2C4	-	1	src/work7/gpt15/func_00117274.cpp: its address used otherwise
+0079C2D4	0	bss	_ZL13data_0079C2D4	-	1	src/work7/gpt15/func_001172C8.cpp: its address used otherwise
+0079C2E4	0	bss	_ZL13data_0079C2E4	-	1	src/work7/gpt15/func_0011731C.cpp: its address used otherwise
+0079C304	0	bss	_ZL13data_0079C304	-	1	src/work7/gpt15/func_0011C4C4.cpp: its address used otherwise
+0079C324	0	bss	_ZL13data_0079C324	-	1	src/work7/gpt15/func_00118860.cpp: its address used otherwise
+0079C344	0	bss	_ZL13data_0079C344	-	1	src/work7/gpt15/func_00118BA8.cpp: its address used otherwise
+0079C364	0	bss	_ZL13data_0079C364	-	1	src/work7/gpt15/func_00118EB8.cpp: its address used otherwise
+0079C384	0	bss	_ZL13data_0079C384	-	1	src/work7/gpt15/func_0011A0C8.cpp: its address used otherwise
+0079C3A4	0	bss	_ZL13data_0079C3A4	-	1	src/work7/gpt15/func_0011CBFC.cpp: its address used otherwise
+0079C3C4	0	bss	_ZL13data_0079C3C4	-	1	src/work7/gpt15/func_0011715C.cpp: its address used otherwise
+0079C3E4	0	bss	_ZL13data_0079C3E4	-	1	src/work7/gpt15/func_0011C924.cpp: its address used otherwise
+0079C3FC	0	bss	_ZL13data_0079C3FC	-	1	src/work7/gpt15/func_0011C940.cpp: its address used otherwise
+0079C414	0	bss	_ZL13data_0079C414	-	1	src/work7/gpt15/func_0011CA90.cpp: its address used otherwise
+0079C444	0	bss	_ZL13data_0079C444	-	1	src/work7/gpt15/func_0011CA74.cpp: its address used otherwise
+0079C464	0	bss	_ZL13data_0079C464	-	1	src/work7/gpt15/func_0011CB38.cpp: its address used otherwise
+0079C484	0	bss	_ZL13data_0079C484	-	1	src/work7/gpt15/func_0011A57C.cpp: its address used otherwise
+0079C49C	0	bss	_ZL13data_0079C49C,strs_0079C49C	-	2	src/work7/gpt15/func_0011E40C.cpp: its address used otherwise
+0079C4BC	0	bss	_ZL13data_0079C4BC,strs_0079C4BC	-	2	src/work7/gpt15/func_001165FC.cpp: its address used otherwise
+0079C4EC	0	bss	_ZL13data_0079C4EC	-	1	src/work7/gpt15/func_00119C30.cpp: its address used otherwise
+0079C50C	0	bss	_ZL13data_0079C50C	-	1	src/work7/gpt15/func_00119E98.cpp: its address used otherwise
+0079C534	0	bss	_ZL13data_0079C534	-	1	src/work7/gpt15/func_0011803C.cpp: its address used otherwise
+0079C554	0	bss	_ZL13data_0079C554	-	1	src/work7/gpt15/func_00118330.cpp: its address used otherwise
+0079C574	0	bss	_ZL13data_0079C574	-	1	src/work7/gpt15/func_0011D740.cpp: its address used otherwise
+0079C594	0	bss	_ZL13data_0079C594	-	1	src/work7/gpt15/func_0011D83C.cpp: its address used otherwise
+0079C5BC	0	bss	_ZL13data_0079C5BC	-	1	src/work7/gpt15/func_001199FC.cpp: its address used otherwise
+0079C5DC	0	bss	_ZL13data_0079C5DC	-	1	src/work7/gpt15/func_0011E0E0.cpp: its address used otherwise
+0079C5FC	0	bss	_ZL13data_0079C5FC	-	1	src/work7/gpt15/func_0011E16C.cpp: its address used otherwise
+0079C61C	0	bss	_ZL13data_0079C61C	-	1	src/work7/gpt15/func_001177B4.cpp: its address used otherwise
+0079C63C	0	bss	_ZL13data_0079C63C,strs_0079C63C	-	2	src/work7/gpt15/func_001189E8.cpp: its address used otherwise
+0079C65C	0	bss	_ZL13data_0079C65C	-	1	src/work7/gpt15/func_00117A1C.cpp: its address used otherwise
+0079C67C	0	bss	_ZL13data_0079C67C	-	1	src/work7/gpt15/func_00117920.cpp: its address used otherwise
+0079C69C	0	bss	_ZL13data_0079C69C	-	1	src/work7/gpt15/func_0011834C.cpp: its address used otherwise
+0079C6BC	0	bss	_ZL13data_0079C6BC	-	1	src/work7/gpt15/func_001180E4.cpp: its address used otherwise
+0079C6DC	0	bss	_ZL13data_0079C6DC	-	1	src/work7/gpt15/func_0011811C.cpp: its address used otherwise
+0079C6EC	0	bss	_ZL13data_0079C6EC	-	1	src/work7/gpt15/func_00118170.cpp: its address used otherwise
+0079C6FC	0	bss	_ZL13data_0079C6FC	-	1	src/work7/gpt15/func_0011CC18.cpp: its address used otherwise
+0079C71C	0	bss	_ZL13data_0079C71C	-	1	src/work7/gpt15/func_0011CDBC.cpp: its address used otherwise
+0079C73C	0	bss	_ZL13data_0079C73C	-	1	src/work7/gpt15/func_0011CE80.cpp: its address used otherwise
+0079C75C	0	bss	_ZL13data_0079C75C	-	1	src/work7/gpt15/func_0011CF60.cpp: its address used otherwise
+0079C77C	0	bss	_ZL13data_0079C77C	-	1	src/work7/gpt15/func_00117F5C.cpp: its address used otherwise
+0079C79C	0	bss	_ZL13data_0079C79C	-	1	src/work7/gpt15/func_00117FB0.cpp: its address used otherwise
+0079C7B4	0	bss	_ZL13data_0079C7B4	-	1	src/work7/gpt15/func_00117FE8.cpp: its address used otherwise
+0079C7C4	0	bss	_ZL13data_0079C7C4	-	1	src/work7/gpt15/func_00118058.cpp: its address used otherwise
+0079C7E4	0	bss	_ZL13data_0079C7E4	-	1	src/work7/gpt15/func_00119C4C.cpp: its address used otherwise
+0079C804	0	bss	_ZL13data_0079C804	-	1	src/work7/gpt15/func_00119EB4.cpp: its address used otherwise
+0079C81C	0	bss	_ZL13data_0079C81C	-	1	src/work7/gpt15/func_0011A0E4.cpp: its address used otherwise
+0079C83C	0	bss	_ZL13data_0079C83C	-	1	src/work7/gpt15/func_00117488.cpp: its address used otherwise
+0079C85C	0	bss	_ZL13data_0079C85C	-	1	src/work7/gpt15/func_00119CA0.cpp: its address used otherwise
+0079C87C	0	bss	_ZL13data_0079C87C	-	1	src/work7/gpt15/func_0011CF7C.cpp: its address used otherwise
+0079C89C	0	bss	_ZL13data_0079C89C	-	1	src/work7/gpt15/func_0011A918.cpp: its address used otherwise
+0079C8BC	0	bss	_ZL13data_0079C8BC,strs_0079C8BC	-	2	src/work7/gpt15/func_0011A49C.cpp: its address used otherwise
+0079C8DC	0	bss	_ZL13data_0079C8DC	-	1	src/work7/gpt15/func_00117370.cpp: its address used otherwise
+0079C93C	0	bss	_ZL13data_0079C93C,strs_0079C93C	-	2	src/work7/gpt15/func_0011C25C.cpp: its address used otherwise
+0079C964	0	bss	_ZL13data_0079C964	-	1	src/work7/gpt15/func_0011DF58.cpp: its address used otherwise
+0079C9A4	0	bss	_ZL13data_0079C9A4	-	1	src/work7/gpt15/func_0011CC34.cpp: its address used otherwise
+0079C9C4	0	bss	bss_0079C9C4	-	1	src/work7/gpt27/func_00436700.cpp: indexed by a variable
+0079C9F4	0	bss	bss_0079C9F4	-	1	src/work7/gpt27/func_0043672C.cpp: indexed by a variable
+0079CA54	0	bss	_ZL13data_0079CA54	-	1	src/work7/gpt15/func_00117E44.cpp: its address used otherwise
+0079CA98	0	bss	_ZL13data_0079CA98	-	1	src/work7/gpt15/func_0011E428.cpp: its address used otherwise
+0079CAB8	360	bss	bss_0079CAB8,g_0079CAB8	-	10	src/work8/H5/tmp/r2.cpp: a ptr loaded or stored through it
+0079CC98	0	bss	bss_0079CC98	-	1	src/work8/lead/matched_1020/003D2410.c: its address passed to a call
+0079CCA8	12	bss	bss_0079CCA8,data_0079CCA8	-	3	src/work7/gpt23/func_00102550.cpp: its address passed to a call
+0079D098	0	bss	bss_0079D098,g_0079D098	-	3	src/work7/gpt15/func_00101434.cpp: its address passed to a call
+0079D0A0	0	bss	g_0079D0A0	-	1	src/work5/templater/gen/func_003D37F4.cpp: its address returned
+0079D0A8	0	bss	g_0079D0A8	-	1	src/work5/templater/gen/func_003D48E8.cpp: its address returned
+0079D104	0	bss	bss_0079D104	-	2	src/work7/gpt15/variants/00101390/v0.cpp: its address passed to a call
+0079D780	0	bss	_ZL13data_0079D780	-	1	src/work7/gpt15/func_0011C4E0.cpp: its address used otherwise
+0079DF64	0	bss	g_0079DF64	-	1	src/work8/audit_reloc/fix/src/00323158.cpp: its address passed to a call
+0079F2B8	0	bss	_ZL13data_0079F2B8	-	1	src/work7/gpt15/func_0011BF68.cpp: its address used otherwise
+0079F2C4	0	bss	g_0079F2C4	-	1	src/work5/templater/gen/func_00102C24.cpp: its address returned
+007A03B8	0	bss	bss_007A03B8,data_007A03B8	-	2	src/work8/sol1/003D2BB0.cpp: indexed by a variable
+007A03D8	0	bss	bss_007A03D8,data_007A03D8	-	2	src/work8/sol1/003D2BB0.cpp: indexed by a variable
+007A042C	0	bss	bss_007A042C	-	3	src/work8/perm_server/00104944_match.cpp: its address passed to a call
+007A0460	0	bss	g_007A0460	-	1	src/work8/audit_reloc/fix/src/001013C4.cpp: its address passed to a call
+007A0670	0	bss	bss_007A0670,g_007A0670	-	3	src/work7/gpt15/func_001013E4.cpp: its address passed to a call
+007A0688	0	bss	g_007A0688	-	1	src/work5/templater/gen/func_003DC2E4.cpp: its address returned
+007A06A0	0	bss	bss_007A06A0,data_007A06A0,g_007A06A0	-	12	src/work8/audit_reloc/fix/src/003DBC38.cpp: its address passed to a call
+007A06F0	0	bss	bss_007A06F0,data_007A06F0,g_007A06F0	-	14	src/work7/gpt26/func_003DCC18.cpp: its address passed to a call
+007A16F0	816	bss	g_007A16F0	005A909C	1	overlaps the global at 007A19F0
+007A19F0	26	bss	bss_007A19F0	005A909C	2	overlaps the global at 007A16F0
+007A1CF0	0	bss	bss_007A1CF0,g_007A1CF0	-	3	src/work7/gpt18/func_003DB6DC.cpp: its address passed to a call
+007A3330	0	bss	bss_007A3330	-	1	src/work7/ds1/func_00104800.cpp: its address passed to a call
+007A3548	0	bss	g_007A3548	-	1	src/work5/templater/gen/func_00112388.cpp: its address returned
+007A3AA8	3	bss	bss_007A3AA8	005F00A8	2	src/work7/gpt28/func_0048F1EC.cpp: its address passed to a call
+007A3DC4	0	bss	bss_007A3DC4	-	2	src/work7/gpt27/func_0041B9E0.cpp: indexed by a variable
+007A8108	172	bss	bss_007A8108	0059F8A4	1	src/work8/lead/matched_1020/0059F8A4_replace_pragma1126.cpp: indexed by a variable
+007A81B8	0	bss	g_007A81B8	-	1	src/work8/audit_reloc/fix/src/0048AB2C.cpp: its address passed to a call
+007A86F0	0	bss	bss_007A86F0	-	1	src/work7/gpt15/func_001013D0.cpp: its address passed to a call
+007A8708	0	bss	g_007A8708	-	1	src/work5/templater/gen/func_003DD93C.cpp: its address returned
+007A8798	0	bss	bss_007A8798,g_007A8798	-	10	src/work7/gpt26/func_003DCB3C.cpp: its address passed to a call
+007A912C	0	bss	g_007A912C	-	1	src/work5/templater/gen/func_00111A14.cpp: its address returned
+007A9140	0	bss	data_007A9140	-	1	src/work8/lead/matched_1020/003010C4.c: its address returned
+007A9254	12	bss	bss_007A9254	005A8AD0	1	ok
+007A9260	12	bss	bss_007A9260,data_007A9260	005A8AD0	7	src/work8/lead/matched_1020/00289FF0.cpp: its address passed to a call
+1FF80000	68	other	g_1FF80000	-	1	not in the game's memory
+1FF81000	193	other	ro_1FF81000	-	1	not in the game's memory

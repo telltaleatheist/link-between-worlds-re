@@ -16,6 +16,12 @@ stack and the original's code and read-only data (a null or wild pointer) is dro
 original touched before ours gets it, so ours can only reach what the original did. Compared after the call: the result
 (as the function's type has it: a narrow integer extended as its type says, a 64-bit one in r0 and r1, a float in s0, where a
 NaN only has to be a NaN), and every buffer byte for byte.
+
+Globals (#846; docs/upstream-linked.md, "Globals"): a function that uses game globals (the `globals` column, `address=symbol`)
+has each symbol renamed to our definition, `albw::g_<address>` in src/game/globals, which is linked into the library. Each case
+draws the bytes of every global the function and its callees reach (its span, shared/game_globals.tsv): often the value the
+original's static constructors leave (all of them run once, in order, in Unicorn), otherwise drawn bytes. They are written at
+the global's 3DS address on the original's side and into our definition on ours, and compared after the call.
 """
 import hashlib
 import os
@@ -60,6 +66,7 @@ def rows():
         r = dict(zip(cols, f))
         r['params'] = [] if r['params'] == '-' else r['params'].split(',')
         r['callees'] = [] if r['callees'] == '-' else [c.split('=', 1) for c in r['callees'].split(',')]
+        r['globals'] = [] if r.get('globals', '-') == '-' else [g.split('=', 1) for g in r['globals'].split(',')]
         out[r['address']] = r
     return out
 
@@ -99,8 +106,42 @@ def closure(addrs, all_rows):
     return out
 
 
+GLOBALS_SOURCES = ['src/game/globals/globals.h', 'src/game/globals/globals.cpp']
+GLOBALS_TSV = 'shared/game_globals.tsv'
+
+
+def globals_of(addrs, all_rows):
+    """The 3DS addresses of the globals these functions and their callees use."""
+    return sorted({ga for a in closure(addrs, all_rows) for ga, _ in all_rows[a]['globals']})
+
+
 def sources_of(addrs, all_rows):
-    return sorted({all_rows[a]['source'] for a in closure(addrs, all_rows)})
+    srcs = {all_rows[a]['source'] for a in closure(addrs, all_rows)}
+    if globals_of(addrs, all_rows):
+        srcs |= set(GLOBALS_SOURCES + [GLOBALS_TSV, 'tools/game_globals.py'])
+    return sorted(srcs)
+
+
+def global_spans():
+    """3DS address -> the bytes the batch reaches from it (shared/game_globals.tsv)."""
+    out = {}
+    for line in (ROOT / GLOBALS_TSV).read_text().splitlines():
+        f = line.split('\t')
+        if re.match(r'[0-9A-F]{8}$', f[0]) and f[-1] == 'ok':
+            out[f[0]] = int(f[1])
+    return out
+
+
+def globals_with_spans(addrs, all_rows):
+    """(address, span) of each global these functions and their callees use: what a test draws and compares."""
+    gl = globals_of(addrs, all_rows)
+    spans = global_spans() if gl else {}
+    return [(ga, spans[ga]) for ga in gl]
+
+
+def our_global(ga):
+    """The symbol of our definition of the global at 3DS address ga: albw::g_<address> (src/game/globals)."""
+    return '_ZN4albw10g_%sE' % ga
 
 
 def objcopy():
@@ -130,6 +171,7 @@ def build(addrs, failed=None):
     all_rows = rows()
     canon = canonical(all_rows)
     srcs = sources_of(addrs, all_rows)
+    upstream_srcs = [x for x in srcs if x not in GLOBALS_SOURCES + [GLOBALS_TSV, 'tools/game_globals.py']]
     inc = includes()
     h = hashlib.sha256(native.compiler_version().encode() + ' '.join(GAME_FLAGS).encode())
     for p in ME + srcs:
@@ -161,6 +203,8 @@ def build(addrs, failed=None):
         ren = ['--keep-global-symbol', mangle(r['symbol']), '--redefine-sym', '%s=%s' % (mangle(r['symbol']), mangle(canon[r['address']]))]
         for ca, cname in r['callees']:
             ren += ['--redefine-sym', '%s=%s' % (mangle(cname), mangle(canon[ca]))]
+        for ga, gname in r['globals']:
+            ren += ['--redefine-sym', '%s=%s' % (mangle(gname), mangle(our_global(ga)))]
         p = subprocess.run([objcopy()] + ren + [str(obj)], capture_output=True, text=True)
         if p.returncode:
             raise RuntimeError('renaming in %s failed: %s' % (s, p.stderr[-500:]))
@@ -168,9 +212,16 @@ def build(addrs, failed=None):
 
     import concurrent.futures
     with concurrent.futures.ThreadPoolExecutor(min(8, os.cpu_count() or 2)) as ex:
-        objs = list(ex.map(compile_one, srcs))
+        objs = list(ex.map(compile_one, upstream_srcs))
     if failed is not None:
         return None, None, canon
+    if len(upstream_srcs) < len(srcs):      # our definitions of the globals
+        obj = out / 'globals.o'
+        p = subprocess.run([native.compiler(), '-std=c++14', '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-fPIC', '-c',
+                            str(ROOT / 'src/game/globals/globals.cpp'), '-o', str(obj)], capture_output=True, text=True)
+        if p.returncode:
+            raise RuntimeError('src/game/globals did not compile:\n' + p.stderr[-1500:])
+        objs.append(str(obj))
     nodefs = ['-Wl,-undefined,error'] if sys.platform == 'darwin' else ['-Wl,--no-undefined']
     p = subprocess.run([native.compiler(), '-shared', '-o', str(lib)] + objs + nodefs, capture_output=True, text=True)
     if p.returncode:
@@ -359,9 +410,29 @@ class Coverage:
         return out
 
 
+def draw_globals(rng, gl, consts):
+    """Bytes for each global (address, span): half the time what the original's static constructors leave, else drawn."""
+    start = started()
+    out = {}
+    for ga, n in gl:
+        a = int(ga, 16)
+        if rng.random() < 0.5:
+            out[ga] = start[a - arm_original.DATA:a - arm_original.DATA + n]
+        else:
+            b = draw_buf(rng, consts)
+            k = rng.randrange(0, 1024 - n) // 4 * 4 if n < 1024 else 0
+            out[ga] = b[k:k + n]
+    return out
+
+
 def run_original(o, addr, cs, touched, ret='void'):
-    """Runs one case; returns (result registers, buffers after, the footprint of each buffer) or None to drop the case."""
+    """Runs one case; returns (result registers, buffers after, the footprint of each buffer, globals after) or None to drop
+    the case."""
     o.reset_heap()
+    gspans = []
+    for ga, b in cs.get('globals', {}).items():
+        o.write(int(ga, 16), b)
+        gspans.append((int(ga, 16), len(b)))
     ints = list(cs['ints'])
     spans = []
     for k, reg in enumerate(cs['ptr_regs']):
@@ -384,6 +455,8 @@ def run_original(o, addr, cs, touched, ret='void'):
                 hit = True
         if hit or arm_original.STACK_TOP - arm_original.STACK_SIZE <= a < arm_original.STACK_TOP:
             continue
+        if any(g <= a and a + n <= g + gn for g, gn in gspans):
+            continue        # the globals it uses, by name
         if not write and arm_original.TEXT <= a < arm_original.DATA:
             continue        # the original's own code and read-only data (literal pools, constant tables), read only
         return None
@@ -391,7 +464,8 @@ def run_original(o, addr, cs, touched, ret='void'):
         return None         # a bool result other than 0 or 1: a byte drawn into a bool field, which the game never holds
     foot = [(f + 3) // 4 * 4 for f in foot]
     after = [o.read(p, foot[k]) for k, p in enumerate(spans)]
-    return {'r0': r0, 'r1': r1, 's0': s0}, after, foot
+    gafter = {ga: o.read(int(ga, 16), len(b)) for ga, b in cs.get('globals', {}).items()}
+    return {'r0': r0, 'r1': r1, 's0': s0}, after, foot, gafter
 
 
 def show(cs, foot=None):
@@ -419,14 +493,36 @@ def shared_original():
     return _shared[0]
 
 
+_started = []
+
+
+def started():
+    """The data and BSS as the original's static constructors leave them (all 1,230, in order, in the shared Unicorn), then
+    the memory put back as loaded."""
+    if not _started:
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import game_globals
+        o = shared_original()
+        _, _, stopped, after = game_globals.run_constructors(code_bin(), o)
+        o.uc.mem_write(arm_original.DATA, _shared[1])
+        o.uc.ctl_flush_tb()     # the code they ran stays translated, and a code hook added later would not see it run
+        o.reset_heap()
+        _started.append(after)
+    return _started[0]
+
+
 def is_nan(w):
     return (w & 0x7F800000) == 0x7F800000 and (w & 0x7FFFFF) != 0
 
 
 def nan_input(cs, foot):
-    """Whether a case gives the function a NaN: a float argument, or a word of a buffer within what the original touched."""
+    """Whether a case gives the function a NaN: a float argument, a word of a buffer within what the original touched, or a
+    word of a global."""
     if any(is_nan(x) for x in cs['floats']):
         return True
+    for g in cs.get('globals', {}).values():
+        if any(is_nan(struct.unpack_from('<I', g, j)[0]) for j in range(0, len(g) - 3, 4)):
+            return True
     for k, b in enumerate(cs['bufs']):
         n = foot[k] if k < len(foot) else 0
         if any(is_nan(struct.unpack_from('<I', b, j)[0]) for j in range(0, n - 3, 4)):
@@ -443,12 +539,15 @@ class Outcome:
         return self.diff_nan and not self.diff_other
 
 
-def test_function(c, addr_hex, r, cli, lib, symbol, log=None, nan_ok=False, outcome=None):
+def test_function(c, addr_hex, r, cli, lib, symbol, log=None, nan_ok=False, outcome=None, globals_=()):
     """Draw, run and compare one function. Returns (cases, missing coverage); `outcome` (an Outcome) is filled in too.
     With nan_ok, a case that differs while a NaN is among its inputs is counted in the outcome, not failed: the outcome
     "differs on NaN only" (docs/upstream-linked.md), for functions whose float compares armcc's fast mode answered
-    differently on a NaN, once that is accepted (#693)."""
+    differently on a NaN, once that is accepted (#693). `globals_` are the (address, span) of the globals it and its callees
+    use (globals_of, global_spans)."""
     out = outcome if outcome is not None else Outcome()
+    if globals_:
+        started()
     from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE
     o = shared_original()
     addr, size = int(addr_hex, 16), int(r['size'])
@@ -466,6 +565,8 @@ def test_function(c, addr_hex, r, cli, lib, symbol, log=None, nan_ok=False, outc
     try:
         for i in range(CAP * 3):
             cs = draw_case(rng, r, consts)
+            if globals_:
+                cs['globals'] = draw_globals(rng, globals_, consts)
             res = run_original(o, addr, cs, touched, r['ret'])
             if res is None:
                 dropped += 1
@@ -488,16 +589,17 @@ def test_function(c, addr_hex, r, cli, lib, symbol, log=None, nan_ok=False, outc
     if not kept:
         return 0, ['no case']
     lines = []
-    for cs, (_, after, foot) in kept:
+    for cs, (_, after, foot, _) in kept:
         ints = [0 if x is None else x for x in cs['ints']] + [0] * 4
         for k, reg in enumerate(cs['ptr_regs']):
             ints[reg] = 0x100 + k
         fl = list(cs['floats']) + [0] * 8
         bufs = [cs['bufs'][k][:foot[k]] for k in range(len(cs['bufs']))] + [b''] * 4
-        lines.append('%s %s %s %s %s %s\n' % (symbol,
+        gtok = ','.join('%s:%s' % (our_global(ga), b.hex()) for ga, b in sorted(cs.get('globals', {}).items())) or '-'
+        lines.append('%s %s %s %s %s %s %s\n' % (symbol,
                                               'f' if r['ret'].startswith('float') else 'v' if r['ret'] == 'void' else 'i',
                                               cs['kinds'] or '-', ' '.join('%x' % (x & 0xFFFFFFFF) for x in ints[:4]),
-                                              ' '.join('%x' % x for x in fl[:8]), ' '.join(b.hex() or '-' for b in bufs[:4])))
+                                              ' '.join('%x' % x for x in fl[:8]), ' '.join(b.hex() or '-' for b in bufs[:4]), gtok))
     p = subprocess.run([str(cli), str(lib)], input=''.join(lines), capture_output=True, text=True, timeout=600)
     c.check(p.returncode == 0, '%s: upstream_cli failed (%d) on the call after %d answered: %s %s' % (
         addr_hex, p.returncode, len(p.stdout.splitlines()), lines[min(len(p.stdout.splitlines()), len(lines) - 1)][:160],
@@ -505,7 +607,7 @@ def test_function(c, addr_hex, r, cli, lib, symbol, log=None, nan_ok=False, outc
     got = [l.split() for l in p.stdout.splitlines()]
     c.check(len(got) == len(kept), '%s: ours answered %d of %d' % (addr_hex, len(got), len(kept)))
     ret = r['ret']
-    for (cs, (want, after, foot)), g in zip(kept, got):
+    for (cs, (want, after, foot, gafter)), g in zip(kept, got):
         why = ''
         if g == ['fault']:
             c.check(False, '%s %s: ours stopped on a memory fault; the original ran' % (addr_hex, show(cs)))
@@ -523,6 +625,10 @@ def test_function(c, addr_hex, r, cli, lib, symbol, log=None, nan_ok=False, outc
             gb = bytes.fromhex(g[3 + k]) if g[3 + k] != '-' else b''
             if gb != wb:
                 why += ' buffer %d original %s ours %s;' % (k, wb.hex(), gb.hex())
+        gg = g[7].split(',') if len(g) > 7 and g[7] != '-' else []
+        for (ga, wb), gh in zip(sorted(gafter.items()), gg + [''] * len(gafter)):
+            if bytes.fromhex(gh) != wb:
+                why += ' global %s original %s ours %s;' % (ga, wb.hex(), gh)
         if why and nan_input(cs, foot):
             out.diff_nan += 1
             if nan_ok:

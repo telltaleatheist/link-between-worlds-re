@@ -11,7 +11,8 @@ except what the test lists in `waive` (address, 'taken' or 'not taken' or 'run')
 
 Globals: a function that reads or writes the game's globals by name takes `pre(o, case)`, called before each original call
 to write them into the emulator's memory, and `post(o, case, out)`, called after it to put what they hold into `out` (the
-registers compared) and restore them; ours sets and reports the same globals in its CLI entry.
+registers compared) and restore them; ours sets and reports the same globals in its CLI entry. `out['in']` holds the four
+argument registers as the original got them (a buffer's emulator address among them), for a post that checks a returned pointer.
 """
 import os
 import struct
@@ -126,6 +127,7 @@ def run(c, spec, spec_name, extra_sources, cases, regs=('r0',), fbuf=False, waiv
             r0, r1, s0, _ = o.call(addr, ints[:4], cs.get('floats', []), max_instructions)
             out = {'r0': r0, 'r1': r1, 'r2': uc.reg_read(arm_original.A.UC_ARM_REG_R2), 'r3': uc.reg_read(arm_original.A.UC_ARM_REG_R3), 's0': s0}
             if post:
+                out['in'] = ints[:4]
                 post(o, cs, out)
             want.append((out, [None if pn is None else o.read(*pn) for pn in ptrs]))
     finally:

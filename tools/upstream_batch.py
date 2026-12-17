@@ -7,9 +7,11 @@ POINTER_LAYOUT.json is tools/pointer_layout.py's output. A function is a candida
 
 - its source is in the free class (the same memory accesses on 32- and 64-bit, no pointer word in memory, no cast
   between pointers and integers), so it means the same under every option of docs/64bit.md;
-- its source uses no game global (writable or external data: globals move into the guest window under plan C, #834), has
-  no inline assembly, makes no call through a pointer and declares no virtual function (objects of such a class hold a
-  vtable pointer, whose stores the measure's -O1 IR can lose);
+- every game global its source uses qualifies under #846 (held by name, holding no pointer, its address never stored), and
+  so does its machine code: tools/game_globals.py decides both (--globals, its JSON; without it, a function that uses any
+  global is left out), and every start-up initializer that writes the global (shared/game_globals.tsv) is ported in our
+  tree (shared/hand_ported.tsv): until then the global's starting value would not be the original's. Its source has no inline assembly, makes no call through a pointer and declares no virtual function
+  (objects of such a class hold a vtable pointer, whose stores the measure's -O1 IR can lose);
 - its source exports exactly one function, and that function is this address's (the source is functions.json's matched
   variant for the address; a source several identical functions share serves each of them);
 - the function's arguments are integers of 32 bits or fewer, pointers and floats, at most four of the first two kinds and
@@ -26,7 +28,8 @@ POINTER_LAYOUT.json is tools/pointer_layout.py's output. A function is a candida
   are ported by hand with src/crt/arm_arith.h (docs/arm-arithmetic.md).
 
 The list is data for the build of the tests (tests/upstream/upstream_run.py): address, size, subsystem, source, the symbol
-the source defines, its signature, and the addresses of its callees.
+the source defines, its signature, the addresses of its callees, and the globals it uses (`address=symbol`, the symbol its
+source names; shared/game_globals.tsv has each one's span and initializers).
 """
 import argparse
 import collections
@@ -94,6 +97,7 @@ def main():
     ap.add_argument("json")
     ap.add_argument("--out", default=os.path.join(ROOT, "shared", "upstream_linked.tsv"))
     ap.add_argument("--md")
+    ap.add_argument("--globals", help="tools/game_globals.py's JSON: which functions' globals qualify under #846")
     ap.add_argument("--exclude", help="shared/upstream_excluded.tsv: functions a trial in Unicorn left out (tools/upstream_trial.py)")
     ap.add_argument("--notes", default=os.path.join(ROOT, "shared", "pointer_class_notes.tsv"),
                     help="where to write the class notes for free functions that depend on the pointer size after all")
@@ -119,6 +123,13 @@ def main():
                 f = line.rstrip("\n").split("\t")
                 excluded[f[0]] = f[1]
     inv = inventory()
+    gverdict = json.load(open(a.globals))["functions"] if a.globals else {}
+    ginits = {}             # each global's start-up initializers, and the ones ported in our tree
+    for line in open(os.path.join(ROOT, "shared", "game_globals.tsv")) if a.globals else ():
+        f = line.rstrip("\n").split("\t")
+        if re.match(r"[0-9A-F]{8}$", f[0]):
+            ginits[f[0]] = [] if f[4] == "-" else f[4].split(",")
+    hand_ported = {line.split("\t")[0] for line in open(os.path.join(ROOT, "shared", "hand_ported.tsv")) if re.match(r"[0-9A-F]{8}\t", line)}
     funcs = json.load(open(a.json))["functions"]
     by_source = collections.defaultdict(list)
     for addr, r in funcs.items():
@@ -130,9 +141,17 @@ def main():
         if r["class"] != "free":
             why[addr] = "class " + r["class"]
             continue
+        used = []
         if r["globals"]:
-            why[addr] = "uses a global"
-            continue
+            v = gverdict.get(addr)
+            if not v or v["verdict"] != "ok":
+                why[addr] = "uses a global" + (": " + v["verdict"] if v else "")
+                continue
+            used = [g.split("=")[::-1] for g in v["globals"]]
+            waiting = [(ga, i) for ga, _ in used for i in ginits.get(ga, []) if i not in hand_ported]
+            if waiting:
+                why[addr] = "uses a global whose initializer is not ported (%s, by %s)" % waiting[0]
+                continue
         if r["asm"]:
             why[addr] = "inline assembly"
             continue
@@ -167,7 +186,8 @@ def main():
                 break
             callees.append((c, ca, r.get("callee_types", {}).get(c)))
         else:
-            pick[addr] = {"source": r["file"], "symbol": sym, "ret": d["ret"], "params": d["params"], "callees": callees}
+            pick[addr] = {"source": r["file"], "symbol": sym, "ret": d["ret"], "params": d["params"], "callees": callees,
+                          "globals": used}
 
     def closure():              # callers of a function that is not a candidate wait
         changed = True
@@ -198,12 +218,13 @@ def main():
     with open(a.out, "w") as f:
         f.write("# upstream's matched functions that run in our program before the 64-bit plan (tools/upstream_batch.py; "
                 "docs/upstream-linked.md)\n")
-        f.write("address\tsize\tsubsystem\tsource\tsymbol\tret\tparams\tcallees\n")
+        f.write("address\tsize\tsubsystem\tsource\tsymbol\tret\tparams\tcallees\tglobals\n")
         for addr in sorted(pick):
             p = pick[addr]
             f.write("\t".join([addr, inv[addr]["size"], inv[addr]["subsystem"], p["source"], p["symbol"], p["ret"],
                                ",".join(p["params"]) or "-",
-                               ",".join("%s=%s" % (ca, c) for c, ca, _ in p["callees"]) or "-"]) + "\n")
+                               ",".join("%s=%s" % (ca, c) for c, ca, _ in p["callees"]) or "-",
+                               ",".join("%s=%s" % (ga, g) for ga, g in p["globals"]) or "-"]) + "\n")
 
     notes = {x: "free*: wraps" for x, w in why.items() if w == "left out by the trial: wraps"}
     notes.update({x: "free*: an integer passed as a pointer" for x, w in why.items() if w.startswith("passes an integer")})
@@ -220,14 +241,15 @@ def main():
         sub[s][0] += 1
         sub[s][1] += int(inv[addr]["size"])
         srcs[s].add(pick[addr]["source"])
-    lines = ["Free-class functions: %d; candidates: %d (%.1f KB) from %d sources." % (
+    lines = ["Free-class functions: %d; candidates: %d (%.1f KB) from %d sources; %d of them use globals." % (
         sum(1 for r in funcs.values() if r["class"] == "free"), len(pick),
-        sum(int(inv[x]["size"]) for x in pick) / 1024, len({p["source"] for p in pick.values()})), "",
+        sum(int(inv[x]["size"]) for x in pick) / 1024, len({p["source"] for p in pick.values()}),
+        sum(1 for p in pick.values() if p["globals"])), "",
         "| Subsystem | Functions | Sources | KB |", "|---|---:|---:|---:|"]
     for s, (n, b, _) in sorted(sub.items(), key=lambda x: -x[1][1]):
         lines.append("| %s | %d | %d | %.2f |" % (s, n, len(srcs[s]), b / 1024))
-    reasons = collections.Counter(re.sub(r"[0-9A-F]{8}|_\w+|\w+\(\)", "X", w) if w.startswith("calls") else w for w in why.values()
-                                  if not w.startswith("class"))
+    reasons = collections.Counter(re.sub(r"[0-9A-F]{8}|_\w+|\w+\(\)", "X", w) if w.startswith("calls") else
+                                  "uses a global" if w.startswith("uses a global") else w for w in why.values() if not w.startswith("class"))
     lines += ["", "Free-class functions left out, by the first reason:", ""]
     lines += ["- %s: %d" % (k, v) for k, v in reasons.most_common()]
     text = "\n".join(lines)

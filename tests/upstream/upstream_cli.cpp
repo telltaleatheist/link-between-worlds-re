@@ -1,13 +1,15 @@
 // The differential tests' side of upstream's linked functions (shared/upstream_linked.tsv, docs/upstream-linked.md): loads the
 // library tests/upstream/upstream_run.py links from upstream's sources, and runs one call per line of stdin:
 //
-//     symbol ret kinds i0 i1 i2 i3 f0 .. f7 b0 b1 b2 b3
+//     symbol ret kinds i0 i1 i2 i3 f0 .. f7 b0 b1 b2 b3 [globals]
 //
 // `ret` is v (nothing), i (an integer of 32 bits or fewer, or a 64-bit one) or f (a float); `kinds` is one letter per integer
 // argument in order, I (the value as given, already extended to its type by the runner) or P (a pointer: 0x100 + buffer +
 // (offset << 12), 0 for null), or `-`; the integer registers and float bit patterns are hex; buffers are hex bytes or `-`.
-// Each answer line is `r0 r1 s0 b0 b1 b2 b3`: the result's low and high words, the float result's bits, the buffers after;
-// or `fault` when the call stopped on a memory fault.
+// `globals`, when given, is `-` or `symbol:hex,...`: the game globals the call uses (our definitions in src/game/globals,
+// by symbol), written before the call.
+// Each answer line is `r0 r1 s0 b0 b1 b2 b3 g`: the result's low and high words, the float result's bits, the buffers after,
+// and the globals after (hex, in the order given, comma-separated, or `-`); or `fault` when the call stopped on a memory fault.
 //
 // The call goes through one pointer type with four 64-bit integer and eight float parameters: on the hosts the tests run on
 // (the AAPCS64 and System V conventions: macOS, Linux), integer arguments take the integer registers in their order among
@@ -65,6 +67,19 @@ int main(int argc, char** argv) {
         for (int k = 0; k < 4; k++) in[k] = (uint32_t)strtoul(tok[3 + k], nullptr, 16);
         for (int k = 0; k < 8; k++) { fb[k] = (uint32_t)strtoul(tok[7 + k], nullptr, 16); memcpy(&f[k], &fb[k], 4); }
         for (int k = 0; k < 4; k++) b[k] = unhex(tok[15 + k]);
+        std::vector<std::pair<uint8_t*, size_t>> globals;
+        if (tok.size() > 19 && strcmp(tok[19], "-")) {
+            for (char* g = strtok(tok[19], ","); g; g = strtok(nullptr, ",")) {
+                char* colon = strchr(g, ':');
+                if (!colon) { fprintf(stderr, "upstream_cli: bad global %s\n", g); return 5; }
+                *colon = 0;
+                uint8_t* at = (uint8_t*)dlsym(lib, g);
+                if (!at) { fprintf(stderr, "upstream_cli: no global %s\n", g); return 4; }
+                const std::vector<uint8_t> v = unhex(colon + 1);
+                memcpy(at, v.data(), v.size());
+                globals.push_back({at, v.size()});
+            }
+        }
         uint64_t a[4] = {0, 0, 0, 0};
         for (int k = 0; k < 4 && kinds[k]; k++) {
             if (kinds[k] == 'P') {
@@ -92,6 +107,12 @@ int main(int argc, char** argv) {
             printf(" ");
             if (b[k].empty()) printf("-");
             for (uint8_t x : b[k]) printf("%02x", x);
+        }
+        printf(" ");
+        if (globals.empty()) printf("-");
+        for (size_t k = 0; k < globals.size(); k++) {
+            if (k) printf(",");
+            for (size_t j = 0; j < globals[k].second; j++) printf("%02x", globals[k].first[j]);
         }
         printf("\n");
     }

@@ -98,6 +98,7 @@ def game_entries(build):
     have = {os.path.normpath(e["file"]) for e in entries}
     with open(os.path.join(REPO, "shared", "hand_ported.tsv")) as f:
         replaced = [line.rstrip("\n").split("\t")[2] for line in f if re.match(r"[0-9A-F]{8}\t", line)]
+    replaced = [r for r in replaced if r != "-"]     # unmatched upstream: no source to add back
     for rel in replaced:
         path = os.path.normpath(os.path.join(REPO, rel))
         if path in have:

@@ -29,7 +29,7 @@ def register(name, addrs, rows):
         lib, cli, canon = up.build(addrs)
         partial = []
         for a in addrs:
-            n, miss = up.test_function(c, a, rows[a], cli, lib, canon[a])
+            n, miss = up.test_function(c, a, rows[a], cli, lib, canon[a], globals_=up.globals_with_spans([a], rows))
             if miss:
                 partial.append('%s (%s)' % (a, '; '.join(miss[:4])))
         # every instruction and both ways of every condition reached: the test's claim for each function it lists

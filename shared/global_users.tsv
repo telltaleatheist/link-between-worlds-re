@@ -1,0 +1,1725 @@
+# upstream's free-class functions that use data, and whether every global they use qualifies under #846 (tools/game_globals.py; docs/upstream-linked.md, "Globals")
+address	verdict
+00100E50	ok
+00100E78	uses g, which names no address
+00100EA4	uses gdata, which names no address
+00101300	ok
+00101354	ok
+00101390	uses a global left out: src/work7/gpt15/variants/00101390/v0.cpp: its address passed to a call
+001013C4	uses a global left out: src/work8/audit_reloc/fix/src/001013C4.cpp: its address passed to a call
+001013D0	uses a global left out: src/work7/gpt15/func_001013D0.cpp: its address passed to a call
+001013E4	uses a global left out: src/work7/gpt15/func_001013E4.cpp: its address passed to a call
+001013F8	ok
+00101434	uses a global left out: src/work7/gpt15/func_00101434.cpp: its address passed to a call
+0010144C	uses a global left out: src/work7/gpt15/func_00101434.cpp: its address passed to a call
+0010149C	uses a global left out: src/work8/lead/matched_1020/0010149C_replace_flags_1128.cpp: declared constant (read-only data)
+001014EC	uses a global left out: src/work8/lead/matched_1020/0010149C_replace_flags_1128.cpp: its address passed to a call
+0010173C	uses a global left out: src/work7/gpt15/variants/00102AB8/v0.cpp: a ptr loaded or stored through it
+00101774	uses a global left out: src/work7/gpt15/variants/00102AB8/v0.cpp: a ptr loaded or stored through it
+00101788	uses a global left out: src/work7/gpt15/variants/00102AB8/v0.cpp: a ptr loaded or stored through it
+0010179C	ok
+00101BC8	uses a global left out: src/work7/gpt15/variants/00101BC8/v0.cpp: a ptr loaded or stored through it
+00101D4C	uses a global left out: src/work7/gpt15/variants/00101390/v0.cpp: its address passed to a call
+001020C4	ok
+00102120	ok
+00102290	uses a global left out: not in the game's memory
+001022F4	ok
+001023E8	ok
+00102550	uses a global left out: src/work7/gpt23/func_00102550.cpp: its address passed to a call
+00102A18	uses a global left out: src/work8/nm2/func_003E3370.cpp: a ptr loaded or stored through it
+00102A2C	uses a global left out: src/work7/gpt15/variants/00102AB8/v0.cpp: a ptr loaded or stored through it
+00102A4C	ok
+00102A5C	ok
+00102A7C	ok
+00102A8C	ok
+00102AA8	ok
+00102AB8	uses a global left out: src/work7/gpt15/variants/00102AB8/v0.cpp: a ptr loaded or stored through it
+00102AF0	uses a global left out: src/work7/gpt15/variants/00102AB8/v0.cpp: a ptr loaded or stored through it
+00102B84	ok
+00102B94	ok
+00102BA4	uses a global left out: src/work7/gpt15/variants/00102BA4/v2.cpp: declared constant (read-only data)
+00102BF0	ok
+00102C00	ok
+00102C10	ok
+00102C24	uses a global left out: src/work5/templater/gen/func_00102C24.cpp: its address returned
+00102C30	ok
+00102DF8	ok
+001036D8	its machine code uses a global's address: 001036EC returns with a global's address in r0
+00103B70	its machine code uses a global's address: 00103B84 returns with a global's address in r0
+00104800	uses a global left out: src/work7/ds1/func_00104800.cpp: its address passed to a call
+00104868	ok
+00104918	uses a global left out: src/work8/nm2/func_003E3370.cpp: a ptr loaded or stored through it
+00104944	uses a global left out: src/work8/perm_server/00104944_match.cpp: its address passed to a call
+001049A8	ok
+001049BC	ok
+00104A70	ok
+00104A80	ok
+00104A90	ok
+00104F58	ok
+00104F7C	ok
+001052E8	ok
+001052FC	ok
+001057CC	its machine code uses a global's address: 001057EC returns with a global's address in r0
+001057F4	ok
+0010584C	ok
+0010585C	ok
+0010586C	ok
+00105C24	ok
+00105C64	uses _ZTV1D, which names no address
+001060C0	uses a global left out: src/work8/H5/tmp/r2.cpp: a ptr loaded or stored through it
+001081CC	uses a global left out: src/work7/gpt15/func_001013E4.cpp: its address passed to a call
+0010846C	uses a global left out: src/work8/sol2/session3/0010846C.cpp: its address passed to a call
+00108534	uses a global left out: src/work8/sol2/session3/0010846C.cpp: its address passed to a call
+001085B0	uses a global left out: src/work7/ds1/func_001085B0.cpp: its address passed to a call
+0010873C	uses a global left out: src/work7/gpt23/func_00102550.cpp: its address passed to a call
+00108AE8	ok
+00108AF8	ok
+00108B08	ok
+00108B18	ok
+00108B2C	ok
+00108B3C	ok
+00108B50	ok
+00108B60	ok
+00108B74	ok
+00108B84	ok
+00108B98	ok
+00108DA8	ok
+00108EE4	ok
+00108EF4	ok
+00108F04	ok
+00108F14	ok
+00108FBC	ok
+00108FCC	ok
+00108FDC	ok
+0010939C	ok
+001093C0	ok
+00109430	ok
+0010AA9C	uses a global left out: src/work8/lead/matched_1020/003D290C.cpp: a ptr loaded or stored through it
+0010AC24	uses a global left out: src/work7/gpt23/func_00102550.cpp: its address passed to a call
+0010ADF0	uses a global left out: src/work8/nm2/func_003E3370.cpp: a ptr loaded or stored through it
+0010AEF8	uses a global left out: src/work8/nm2/func_003E3370.cpp: a ptr loaded or stored through it
+0010AF08	uses a global left out: src/work8/nm2/func_003E3370.cpp: a ptr loaded or stored through it
+0010AF18	uses a global left out: src/work8/nm2/func_00104918.cpp: its address passed to a call
+0010AF24	ok
+0010AF34	uses a global left out: src/work8/audit_reloc/fix/src/0010AF34.cpp: its address passed to a call
+0010AF40	uses a global left out: src/work8/audit_reloc/fix/src/0010AF34.cpp: its address passed to a call
+0010AFEC	uses a global left out: src/work8/audit_reloc/fix/src/0010AF34.cpp: its address passed to a call
+0010D11C	uses a global left out: overlaps the global at 00714988
+0010EE40	ok
+00111A14	uses a global left out: src/work5/templater/gen/func_00111A14.cpp: its address returned
+00112388	uses a global left out: src/work5/templater/gen/func_00112388.cpp: its address returned
+00116538	uses __dso_handle, which names no address
+00116554	uses __dso_handle, which names no address
+00116570	uses __dso_handle, which names no address
+0011658C	uses __dso_handle, which names no address
+001165A8	uses __dso_handle, which names no address
+001165C4	uses __dso_handle, which names no address
+001165E0	uses __dso_handle, which names no address
+001165FC	uses __dso_handle, which names no address
+00116618	uses __dso_handle, which names no address
+00116634	uses __dso_handle, which names no address
+00116650	uses __dso_handle, which names no address
+0011666C	uses __dso_handle, which names no address
+00116688	uses __dso_handle, which names no address
+001166A4	uses __dso_handle, which names no address
+001166C0	uses __dso_handle, which names no address
+001166DC	uses __dso_handle, which names no address
+001166F8	uses __dso_handle, which names no address
+00116714	uses __dso_handle, which names no address
+00116730	uses __dso_handle, which names no address
+0011674C	uses __dso_handle, which names no address
+00116768	uses __dso_handle, which names no address
+00116784	uses __dso_handle, which names no address
+001167A0	uses __dso_handle, which names no address
+001167BC	uses __dso_handle, which names no address
+001167D8	uses __dso_handle, which names no address
+001167F4	uses __dso_handle, which names no address
+00116810	uses __dso_handle, which names no address
+0011682C	uses __dso_handle, which names no address
+00116848	uses __dso_handle, which names no address
+00116864	uses __dso_handle, which names no address
+00116880	uses __dso_handle, which names no address
+0011689C	uses __dso_handle, which names no address
+001168B8	uses __dso_handle, which names no address
+001168D4	uses __dso_handle, which names no address
+001168F0	uses __dso_handle, which names no address
+0011690C	uses __dso_handle, which names no address
+00116928	uses __dso_handle, which names no address
+00116944	uses __dso_handle, which names no address
+00116960	uses __dso_handle, which names no address
+0011697C	uses __dso_handle, which names no address
+00116998	uses __dso_handle, which names no address
+001169B4	uses __dso_handle, which names no address
+001169D0	uses __dso_handle, which names no address
+001169EC	uses __dso_handle, which names no address
+00116A08	uses __dso_handle, which names no address
+00116A24	uses __dso_handle, which names no address
+00116A40	uses __dso_handle, which names no address
+00116A5C	uses __dso_handle, which names no address
+00116A78	uses __dso_handle, which names no address
+00116A94	uses __dso_handle, which names no address
+00116AB0	uses __dso_handle, which names no address
+00116ACC	uses __dso_handle, which names no address
+00116AE8	uses __dso_handle, which names no address
+00116B04	uses __dso_handle, which names no address
+00116B20	uses __dso_handle, which names no address
+00116B3C	uses __dso_handle, which names no address
+00116B58	uses __dso_handle, which names no address
+00116B74	uses __dso_handle, which names no address
+00116B90	uses __dso_handle, which names no address
+00116BAC	uses __dso_handle, which names no address
+00116BC8	uses __dso_handle, which names no address
+00116BE4	uses __dso_handle, which names no address
+00116C00	uses __dso_handle, which names no address
+00116C1C	uses __dso_handle, which names no address
+00116C38	uses __dso_handle, which names no address
+00116C54	uses __dso_handle, which names no address
+00116C70	uses __dso_handle, which names no address
+00116C8C	uses __dso_handle, which names no address
+00116CA8	uses __dso_handle, which names no address
+00116CC4	uses __dso_handle, which names no address
+00116CE0	uses __dso_handle, which names no address
+00116CFC	uses __dso_handle, which names no address
+00116D18	uses __dso_handle, which names no address
+00116D34	uses __dso_handle, which names no address
+00116D50	uses __dso_handle, which names no address
+00116D6C	uses __dso_handle, which names no address
+00116D88	uses __dso_handle, which names no address
+00116DA4	uses __dso_handle, which names no address
+00116DC0	uses __dso_handle, which names no address
+00116DDC	uses __dso_handle, which names no address
+00116DF8	uses __dso_handle, which names no address
+00116E14	uses __dso_handle, which names no address
+00116E30	uses __dso_handle, which names no address
+00116E4C	uses __dso_handle, which names no address
+00116E68	uses __dso_handle, which names no address
+00116E84	uses __dso_handle, which names no address
+00116EA0	uses __dso_handle, which names no address
+00116EBC	uses __dso_handle, which names no address
+00116ED8	uses __dso_handle, which names no address
+00116EF4	uses __dso_handle, which names no address
+00116F10	uses __dso_handle, which names no address
+00116F2C	uses __dso_handle, which names no address
+00116F48	uses __dso_handle, which names no address
+00116F64	uses __dso_handle, which names no address
+00116F80	uses __dso_handle, which names no address
+00116F9C	uses __dso_handle, which names no address
+00116FB8	uses __dso_handle, which names no address
+00116FD4	uses __dso_handle, which names no address
+00116FF0	uses __dso_handle, which names no address
+0011700C	uses __dso_handle, which names no address
+00117028	uses __dso_handle, which names no address
+00117044	uses __dso_handle, which names no address
+00117060	uses __dso_handle, which names no address
+0011707C	uses __dso_handle, which names no address
+00117098	uses __dso_handle, which names no address
+001170B4	uses __dso_handle, which names no address
+001170D0	uses __dso_handle, which names no address
+001170EC	uses __dso_handle, which names no address
+00117108	uses __dso_handle, which names no address
+00117124	uses __dso_handle, which names no address
+00117140	uses __dso_handle, which names no address
+0011715C	uses __dso_handle, which names no address
+00117178	uses __dso_handle, which names no address
+00117194	uses __dso_handle, which names no address
+001171B0	uses __dso_handle, which names no address
+001171CC	uses __dso_handle, which names no address
+001171E8	uses __dso_handle, which names no address
+00117204	uses __dso_handle, which names no address
+00117220	uses __dso_handle, which names no address
+0011723C	uses __dso_handle, which names no address
+00117258	uses __dso_handle, which names no address
+00117274	uses __dso_handle, which names no address
+00117290	uses __dso_handle, which names no address
+001172AC	uses __dso_handle, which names no address
+001172C8	uses __dso_handle, which names no address
+001172E4	uses __dso_handle, which names no address
+00117300	uses __dso_handle, which names no address
+0011731C	uses __dso_handle, which names no address
+00117338	uses __dso_handle, which names no address
+00117354	uses __dso_handle, which names no address
+00117370	uses __dso_handle, which names no address
+0011738C	uses __dso_handle, which names no address
+001173A8	uses __dso_handle, which names no address
+001173C4	uses __dso_handle, which names no address
+001173E0	uses __dso_handle, which names no address
+001173FC	uses __dso_handle, which names no address
+00117418	uses __dso_handle, which names no address
+00117434	uses __dso_handle, which names no address
+00117450	uses __dso_handle, which names no address
+0011746C	uses __dso_handle, which names no address
+00117488	uses __dso_handle, which names no address
+001174A4	uses __dso_handle, which names no address
+001174C0	uses __dso_handle, which names no address
+001174DC	uses __dso_handle, which names no address
+001174F8	uses __dso_handle, which names no address
+00117514	uses __dso_handle, which names no address
+00117530	uses __dso_handle, which names no address
+0011754C	uses __dso_handle, which names no address
+00117568	uses __dso_handle, which names no address
+00117584	uses __dso_handle, which names no address
+001175A0	uses __dso_handle, which names no address
+001175BC	uses __dso_handle, which names no address
+001175D8	uses __dso_handle, which names no address
+001175F4	uses __dso_handle, which names no address
+00117610	uses __dso_handle, which names no address
+0011762C	uses __dso_handle, which names no address
+00117648	uses __dso_handle, which names no address
+00117664	uses __dso_handle, which names no address
+00117680	uses __dso_handle, which names no address
+0011769C	uses __dso_handle, which names no address
+001176B8	uses __dso_handle, which names no address
+001176D4	uses __dso_handle, which names no address
+001176F0	uses __dso_handle, which names no address
+0011770C	uses __dso_handle, which names no address
+00117728	uses __dso_handle, which names no address
+00117744	uses __dso_handle, which names no address
+00117760	uses __dso_handle, which names no address
+0011777C	uses __dso_handle, which names no address
+00117798	uses __dso_handle, which names no address
+001177B4	uses __dso_handle, which names no address
+001177D0	uses __dso_handle, which names no address
+001177EC	uses __dso_handle, which names no address
+00117808	uses __dso_handle, which names no address
+00117824	uses __dso_handle, which names no address
+00117840	uses __dso_handle, which names no address
+0011785C	uses __dso_handle, which names no address
+00117878	uses __dso_handle, which names no address
+00117894	uses __dso_handle, which names no address
+001178B0	uses __dso_handle, which names no address
+001178CC	uses __dso_handle, which names no address
+001178E8	uses __dso_handle, which names no address
+00117904	uses __dso_handle, which names no address
+00117920	uses __dso_handle, which names no address
+0011793C	uses __dso_handle, which names no address
+00117958	uses __dso_handle, which names no address
+00117974	uses __dso_handle, which names no address
+00117990	uses __dso_handle, which names no address
+001179AC	uses __dso_handle, which names no address
+001179C8	uses __dso_handle, which names no address
+001179E4	uses __dso_handle, which names no address
+00117A00	uses __dso_handle, which names no address
+00117A1C	uses __dso_handle, which names no address
+00117A38	uses __dso_handle, which names no address
+00117A54	uses __dso_handle, which names no address
+00117A70	uses __dso_handle, which names no address
+00117A8C	uses __dso_handle, which names no address
+00117AA8	uses __dso_handle, which names no address
+00117AC4	uses __dso_handle, which names no address
+00117AE0	uses __dso_handle, which names no address
+00117AFC	uses __dso_handle, which names no address
+00117B18	uses __dso_handle, which names no address
+00117B34	uses __dso_handle, which names no address
+00117B50	uses __dso_handle, which names no address
+00117B6C	uses __dso_handle, which names no address
+00117B88	uses __dso_handle, which names no address
+00117BA4	uses __dso_handle, which names no address
+00117BC0	uses __dso_handle, which names no address
+00117BDC	uses __dso_handle, which names no address
+00117BF8	uses __dso_handle, which names no address
+00117C14	uses __dso_handle, which names no address
+00117C30	uses __dso_handle, which names no address
+00117C4C	uses __dso_handle, which names no address
+00117C68	uses __dso_handle, which names no address
+00117C84	uses __dso_handle, which names no address
+00117CA0	uses __dso_handle, which names no address
+00117CBC	uses __dso_handle, which names no address
+00117CD8	uses __dso_handle, which names no address
+00117CF4	uses __dso_handle, which names no address
+00117D10	uses __dso_handle, which names no address
+00117D2C	uses __dso_handle, which names no address
+00117D48	uses __dso_handle, which names no address
+00117D64	uses __dso_handle, which names no address
+00117D80	uses __dso_handle, which names no address
+00117D9C	uses __dso_handle, which names no address
+00117DB8	uses __dso_handle, which names no address
+00117DD4	uses __dso_handle, which names no address
+00117DF0	uses __dso_handle, which names no address
+00117E0C	uses __dso_handle, which names no address
+00117E28	uses __dso_handle, which names no address
+00117E44	uses __dso_handle, which names no address
+00117E60	uses __dso_handle, which names no address
+00117E7C	uses __dso_handle, which names no address
+00117E98	uses __dso_handle, which names no address
+00117EB4	uses __dso_handle, which names no address
+00117ED0	uses __dso_handle, which names no address
+00117EEC	uses __dso_handle, which names no address
+00117F08	uses __dso_handle, which names no address
+00117F24	uses __dso_handle, which names no address
+00117F40	uses __dso_handle, which names no address
+00117F5C	uses __dso_handle, which names no address
+00117F78	uses __dso_handle, which names no address
+00117F94	uses __dso_handle, which names no address
+00117FB0	uses __dso_handle, which names no address
+00117FCC	uses __dso_handle, which names no address
+00117FE8	uses __dso_handle, which names no address
+00118004	uses __dso_handle, which names no address
+00118020	uses __dso_handle, which names no address
+0011803C	uses __dso_handle, which names no address
+00118058	uses __dso_handle, which names no address
+00118074	uses __dso_handle, which names no address
+00118090	uses __dso_handle, which names no address
+001180AC	uses __dso_handle, which names no address
+001180C8	uses __dso_handle, which names no address
+001180E4	uses __dso_handle, which names no address
+00118100	uses __dso_handle, which names no address
+0011811C	uses __dso_handle, which names no address
+00118138	uses __dso_handle, which names no address
+00118154	uses __dso_handle, which names no address
+00118170	uses __dso_handle, which names no address
+0011818C	uses __dso_handle, which names no address
+001181A8	uses __dso_handle, which names no address
+001181C4	uses __dso_handle, which names no address
+001181E0	uses __dso_handle, which names no address
+001181FC	uses __dso_handle, which names no address
+00118218	uses __dso_handle, which names no address
+00118234	uses __dso_handle, which names no address
+00118250	uses __dso_handle, which names no address
+0011826C	uses __dso_handle, which names no address
+00118288	uses __dso_handle, which names no address
+001182A4	uses __dso_handle, which names no address
+001182C0	uses __dso_handle, which names no address
+001182DC	uses __dso_handle, which names no address
+001182F8	uses __dso_handle, which names no address
+00118314	uses __dso_handle, which names no address
+00118330	uses __dso_handle, which names no address
+0011834C	uses __dso_handle, which names no address
+00118368	uses __dso_handle, which names no address
+00118384	uses __dso_handle, which names no address
+001183A0	uses __dso_handle, which names no address
+001183BC	uses __dso_handle, which names no address
+001183D8	uses __dso_handle, which names no address
+001183F4	uses __dso_handle, which names no address
+00118410	uses __dso_handle, which names no address
+0011842C	uses __dso_handle, which names no address
+00118448	uses __dso_handle, which names no address
+00118464	uses __dso_handle, which names no address
+00118480	uses __dso_handle, which names no address
+0011849C	uses __dso_handle, which names no address
+001184B8	uses __dso_handle, which names no address
+001184D4	uses __dso_handle, which names no address
+001184F0	uses __dso_handle, which names no address
+0011850C	uses __dso_handle, which names no address
+00118528	ok
+0011854C	uses __dso_handle, which names no address
+00118568	uses __dso_handle, which names no address
+00118584	uses __dso_handle, which names no address
+001185A0	uses __dso_handle, which names no address
+001185BC	uses __dso_handle, which names no address
+001185D8	uses __dso_handle, which names no address
+001185F4	uses __dso_handle, which names no address
+00118610	uses __dso_handle, which names no address
+0011862C	uses __dso_handle, which names no address
+00118668	uses __dso_handle, which names no address
+00118684	uses __dso_handle, which names no address
+001186A0	uses __dso_handle, which names no address
+001186BC	uses __dso_handle, which names no address
+001186D8	uses __dso_handle, which names no address
+001186F4	uses __dso_handle, which names no address
+00118710	uses __dso_handle, which names no address
+0011872C	uses __dso_handle, which names no address
+00118748	uses __dso_handle, which names no address
+00118764	uses __dso_handle, which names no address
+00118780	uses __dso_handle, which names no address
+0011879C	uses __dso_handle, which names no address
+001187B8	uses __dso_handle, which names no address
+001187D4	uses __dso_handle, which names no address
+001187F0	uses __dso_handle, which names no address
+0011880C	uses __dso_handle, which names no address
+00118828	uses __dso_handle, which names no address
+00118844	uses __dso_handle, which names no address
+00118860	uses __dso_handle, which names no address
+0011887C	uses __dso_handle, which names no address
+00118898	uses __dso_handle, which names no address
+001188B4	uses __dso_handle, which names no address
+001188D0	uses __dso_handle, which names no address
+001188EC	uses __dso_handle, which names no address
+00118908	uses __dso_handle, which names no address
+00118924	uses __dso_handle, which names no address
+00118940	uses __dso_handle, which names no address
+0011895C	uses __dso_handle, which names no address
+00118978	uses __dso_handle, which names no address
+00118994	uses __dso_handle, which names no address
+001189B0	uses __dso_handle, which names no address
+001189CC	uses __dso_handle, which names no address
+001189E8	uses __dso_handle, which names no address
+00118A04	uses __dso_handle, which names no address
+00118A20	uses __dso_handle, which names no address
+00118A3C	uses __dso_handle, which names no address
+00118A58	uses __dso_handle, which names no address
+00118A74	uses __dso_handle, which names no address
+00118A90	uses __dso_handle, which names no address
+00118AAC	uses __dso_handle, which names no address
+00118AC8	uses __dso_handle, which names no address
+00118AE4	uses __dso_handle, which names no address
+00118B00	uses __dso_handle, which names no address
+00118B1C	uses __dso_handle, which names no address
+00118B38	uses __dso_handle, which names no address
+00118B54	uses __dso_handle, which names no address
+00118B70	uses __dso_handle, which names no address
+00118B8C	uses __dso_handle, which names no address
+00118BA8	uses __dso_handle, which names no address
+00118BC4	uses __dso_handle, which names no address
+00118BE0	uses __dso_handle, which names no address
+00118BFC	uses __dso_handle, which names no address
+00118C18	uses __dso_handle, which names no address
+00118C34	uses __dso_handle, which names no address
+00118C50	uses __dso_handle, which names no address
+00118C6C	uses __dso_handle, which names no address
+00118C88	uses __dso_handle, which names no address
+00118CA4	uses __dso_handle, which names no address
+00118CC0	uses __dso_handle, which names no address
+00118CDC	uses __dso_handle, which names no address
+00118CF8	uses __dso_handle, which names no address
+00118D14	uses __dso_handle, which names no address
+00118D30	uses __dso_handle, which names no address
+00118D4C	uses __dso_handle, which names no address
+00118D68	uses __dso_handle, which names no address
+00118D84	uses __dso_handle, which names no address
+00118DA0	uses __dso_handle, which names no address
+00118DBC	uses __dso_handle, which names no address
+00118DD8	uses __dso_handle, which names no address
+00118DF4	uses __dso_handle, which names no address
+00118E10	uses __dso_handle, which names no address
+00118E2C	uses __dso_handle, which names no address
+00118E48	uses __dso_handle, which names no address
+00118E64	uses __dso_handle, which names no address
+00118E80	uses __dso_handle, which names no address
+00118E9C	uses __dso_handle, which names no address
+00118EB8	uses __dso_handle, which names no address
+00118ED4	uses __dso_handle, which names no address
+00118EF0	uses __dso_handle, which names no address
+00118F0C	uses __dso_handle, which names no address
+00118F28	uses __dso_handle, which names no address
+00118F44	uses __dso_handle, which names no address
+00118F60	uses __dso_handle, which names no address
+00118F7C	uses __dso_handle, which names no address
+00118F98	uses __dso_handle, which names no address
+00118FB4	uses __dso_handle, which names no address
+00118FD0	uses __dso_handle, which names no address
+00118FEC	uses __dso_handle, which names no address
+00119008	uses __dso_handle, which names no address
+00119024	uses __dso_handle, which names no address
+00119040	uses __dso_handle, which names no address
+0011905C	uses __dso_handle, which names no address
+00119078	uses __dso_handle, which names no address
+00119094	uses __dso_handle, which names no address
+001190B0	uses __dso_handle, which names no address
+001190CC	uses __dso_handle, which names no address
+001190E8	uses __dso_handle, which names no address
+00119104	uses __dso_handle, which names no address
+00119120	uses __dso_handle, which names no address
+0011913C	uses __dso_handle, which names no address
+00119158	uses __dso_handle, which names no address
+00119174	uses __dso_handle, which names no address
+00119190	uses __dso_handle, which names no address
+001191AC	uses __dso_handle, which names no address
+001191C8	uses __dso_handle, which names no address
+001191E4	uses __dso_handle, which names no address
+00119200	uses __dso_handle, which names no address
+0011921C	uses __dso_handle, which names no address
+00119238	uses __dso_handle, which names no address
+00119254	uses __dso_handle, which names no address
+00119270	uses __dso_handle, which names no address
+0011928C	uses __dso_handle, which names no address
+001192A8	uses __dso_handle, which names no address
+001192C4	uses __dso_handle, which names no address
+001192E0	uses __dso_handle, which names no address
+001192FC	uses __dso_handle, which names no address
+00119318	uses __dso_handle, which names no address
+00119334	uses __dso_handle, which names no address
+00119350	uses __dso_handle, which names no address
+0011936C	uses __dso_handle, which names no address
+00119388	uses __dso_handle, which names no address
+001193A4	uses __dso_handle, which names no address
+001193C0	uses __dso_handle, which names no address
+001193DC	uses __dso_handle, which names no address
+001193F8	uses __dso_handle, which names no address
+00119414	uses __dso_handle, which names no address
+00119430	uses __dso_handle, which names no address
+0011944C	uses __dso_handle, which names no address
+00119468	uses __dso_handle, which names no address
+00119484	uses __dso_handle, which names no address
+001194A0	uses __dso_handle, which names no address
+001194BC	uses __dso_handle, which names no address
+001194D8	uses __dso_handle, which names no address
+001194F4	uses __dso_handle, which names no address
+00119510	uses __dso_handle, which names no address
+0011952C	uses __dso_handle, which names no address
+00119548	uses __dso_handle, which names no address
+00119564	uses __dso_handle, which names no address
+00119580	uses __dso_handle, which names no address
+0011959C	uses __dso_handle, which names no address
+001195B8	uses __dso_handle, which names no address
+001195D4	uses __dso_handle, which names no address
+001195F0	uses __dso_handle, which names no address
+0011960C	uses __dso_handle, which names no address
+00119628	uses __dso_handle, which names no address
+00119644	uses __dso_handle, which names no address
+00119660	uses __dso_handle, which names no address
+0011967C	uses __dso_handle, which names no address
+00119698	uses __dso_handle, which names no address
+001196B4	uses __dso_handle, which names no address
+001196D0	uses __dso_handle, which names no address
+001196EC	uses __dso_handle, which names no address
+00119708	uses __dso_handle, which names no address
+00119724	uses __dso_handle, which names no address
+00119740	uses __dso_handle, which names no address
+0011975C	uses __dso_handle, which names no address
+00119778	uses __dso_handle, which names no address
+00119794	uses __dso_handle, which names no address
+001197B0	uses __dso_handle, which names no address
+001197CC	uses __dso_handle, which names no address
+001197E8	uses __dso_handle, which names no address
+00119804	uses __dso_handle, which names no address
+00119820	uses __dso_handle, which names no address
+0011983C	uses __dso_handle, which names no address
+00119858	uses __dso_handle, which names no address
+00119874	uses __dso_handle, which names no address
+00119890	uses __dso_handle, which names no address
+001198AC	uses __dso_handle, which names no address
+001198C8	uses __dso_handle, which names no address
+001198E4	uses __dso_handle, which names no address
+00119900	uses __dso_handle, which names no address
+0011991C	uses __dso_handle, which names no address
+00119938	uses __dso_handle, which names no address
+00119954	uses __dso_handle, which names no address
+00119970	uses __dso_handle, which names no address
+0011998C	uses __dso_handle, which names no address
+001199A8	uses __dso_handle, which names no address
+001199C4	uses __dso_handle, which names no address
+001199E0	uses __dso_handle, which names no address
+001199FC	uses __dso_handle, which names no address
+00119A54	uses __dso_handle, which names no address
+00119A70	uses __dso_handle, which names no address
+00119A8C	uses __dso_handle, which names no address
+00119AA8	uses __dso_handle, which names no address
+00119AC4	uses __dso_handle, which names no address
+00119AE0	uses __dso_handle, which names no address
+00119AFC	uses __dso_handle, which names no address
+00119B18	uses __dso_handle, which names no address
+00119B34	uses __dso_handle, which names no address
+00119B50	uses __dso_handle, which names no address
+00119B6C	uses __dso_handle, which names no address
+00119B88	uses __dso_handle, which names no address
+00119BA4	uses __dso_handle, which names no address
+00119BC0	uses __dso_handle, which names no address
+00119BDC	uses __dso_handle, which names no address
+00119BF8	uses __dso_handle, which names no address
+00119C14	uses __dso_handle, which names no address
+00119C30	uses __dso_handle, which names no address
+00119C4C	uses __dso_handle, which names no address
+00119C68	uses __dso_handle, which names no address
+00119C84	uses __dso_handle, which names no address
+00119CA0	uses __dso_handle, which names no address
+00119CBC	uses __dso_handle, which names no address
+00119CD8	uses __dso_handle, which names no address
+00119CF4	uses __dso_handle, which names no address
+00119D10	uses __dso_handle, which names no address
+00119D2C	uses __dso_handle, which names no address
+00119D48	uses __dso_handle, which names no address
+00119D64	uses __dso_handle, which names no address
+00119D80	uses __dso_handle, which names no address
+00119D9C	uses __dso_handle, which names no address
+00119DB8	uses __dso_handle, which names no address
+00119DD4	uses __dso_handle, which names no address
+00119DF0	uses __dso_handle, which names no address
+00119E0C	uses __dso_handle, which names no address
+00119E28	uses __dso_handle, which names no address
+00119E44	uses __dso_handle, which names no address
+00119E60	uses __dso_handle, which names no address
+00119E7C	uses __dso_handle, which names no address
+00119E98	uses __dso_handle, which names no address
+00119EB4	uses __dso_handle, which names no address
+00119ED0	uses __dso_handle, which names no address
+00119EEC	uses __dso_handle, which names no address
+00119F08	uses __dso_handle, which names no address
+00119F24	uses __dso_handle, which names no address
+00119F40	uses __dso_handle, which names no address
+00119F5C	uses __dso_handle, which names no address
+00119F78	uses __dso_handle, which names no address
+00119F94	uses __dso_handle, which names no address
+00119FB0	uses __dso_handle, which names no address
+00119FCC	uses __dso_handle, which names no address
+00119FE8	uses __dso_handle, which names no address
+0011A004	uses __dso_handle, which names no address
+0011A020	uses __dso_handle, which names no address
+0011A03C	uses __dso_handle, which names no address
+0011A058	uses __dso_handle, which names no address
+0011A074	uses __dso_handle, which names no address
+0011A090	uses __dso_handle, which names no address
+0011A0AC	uses __dso_handle, which names no address
+0011A0C8	uses __dso_handle, which names no address
+0011A0E4	uses __dso_handle, which names no address
+0011A100	uses __dso_handle, which names no address
+0011A11C	uses __dso_handle, which names no address
+0011A138	uses __dso_handle, which names no address
+0011A154	uses __dso_handle, which names no address
+0011A170	uses __dso_handle, which names no address
+0011A18C	uses __dso_handle, which names no address
+0011A1A8	uses __dso_handle, which names no address
+0011A1C4	uses __dso_handle, which names no address
+0011A1E0	uses __dso_handle, which names no address
+0011A1FC	uses __dso_handle, which names no address
+0011A218	uses __dso_handle, which names no address
+0011A234	uses __dso_handle, which names no address
+0011A250	uses __dso_handle, which names no address
+0011A26C	uses __dso_handle, which names no address
+0011A288	uses __dso_handle, which names no address
+0011A2A4	uses __dso_handle, which names no address
+0011A2C0	uses __dso_handle, which names no address
+0011A2DC	uses __dso_handle, which names no address
+0011A2F8	uses __dso_handle, which names no address
+0011A314	uses __dso_handle, which names no address
+0011A330	uses __dso_handle, which names no address
+0011A34C	uses __dso_handle, which names no address
+0011A368	uses __dso_handle, which names no address
+0011A384	uses __dso_handle, which names no address
+0011A3A0	uses __dso_handle, which names no address
+0011A3BC	uses __dso_handle, which names no address
+0011A3D8	uses __dso_handle, which names no address
+0011A3F4	uses __dso_handle, which names no address
+0011A410	uses __dso_handle, which names no address
+0011A42C	uses __dso_handle, which names no address
+0011A448	uses __dso_handle, which names no address
+0011A464	uses __dso_handle, which names no address
+0011A480	uses __dso_handle, which names no address
+0011A49C	uses __dso_handle, which names no address
+0011A4B8	uses __dso_handle, which names no address
+0011A4D4	uses __dso_handle, which names no address
+0011A4F0	uses __dso_handle, which names no address
+0011A50C	uses __dso_handle, which names no address
+0011A528	uses __dso_handle, which names no address
+0011A544	uses __dso_handle, which names no address
+0011A560	uses __dso_handle, which names no address
+0011A57C	uses __dso_handle, which names no address
+0011A598	uses __dso_handle, which names no address
+0011A5B4	uses __dso_handle, which names no address
+0011A5D0	uses __dso_handle, which names no address
+0011A5EC	uses __dso_handle, which names no address
+0011A608	uses __dso_handle, which names no address
+0011A624	uses __dso_handle, which names no address
+0011A640	uses __dso_handle, which names no address
+0011A65C	uses __dso_handle, which names no address
+0011A678	uses __dso_handle, which names no address
+0011A694	uses __dso_handle, which names no address
+0011A6B0	uses __dso_handle, which names no address
+0011A6CC	uses __dso_handle, which names no address
+0011A6E8	uses __dso_handle, which names no address
+0011A704	uses __dso_handle, which names no address
+0011A720	uses __dso_handle, which names no address
+0011A73C	uses __dso_handle, which names no address
+0011A758	uses __dso_handle, which names no address
+0011A774	uses __dso_handle, which names no address
+0011A790	uses __dso_handle, which names no address
+0011A7AC	uses __dso_handle, which names no address
+0011A7C8	uses __dso_handle, which names no address
+0011A7E4	uses __dso_handle, which names no address
+0011A800	uses __dso_handle, which names no address
+0011A81C	uses __dso_handle, which names no address
+0011A838	uses __dso_handle, which names no address
+0011A854	uses __dso_handle, which names no address
+0011A870	uses __dso_handle, which names no address
+0011A88C	uses __dso_handle, which names no address
+0011A8A8	uses __dso_handle, which names no address
+0011A8C4	uses __dso_handle, which names no address
+0011A8E0	uses __dso_handle, which names no address
+0011A8FC	uses __dso_handle, which names no address
+0011A918	uses __dso_handle, which names no address
+0011A934	uses __dso_handle, which names no address
+0011A950	uses __dso_handle, which names no address
+0011A96C	uses __dso_handle, which names no address
+0011A988	uses __dso_handle, which names no address
+0011A9A4	uses __dso_handle, which names no address
+0011A9C0	uses __dso_handle, which names no address
+0011A9DC	uses __dso_handle, which names no address
+0011A9F8	uses __dso_handle, which names no address
+0011AA14	uses __dso_handle, which names no address
+0011AA30	uses __dso_handle, which names no address
+0011AA4C	uses __dso_handle, which names no address
+0011AA68	uses __dso_handle, which names no address
+0011AA84	uses __dso_handle, which names no address
+0011AAA0	uses __dso_handle, which names no address
+0011AABC	uses __dso_handle, which names no address
+0011AAD8	uses __dso_handle, which names no address
+0011AAF4	uses __dso_handle, which names no address
+0011AB10	uses __dso_handle, which names no address
+0011AB2C	uses __dso_handle, which names no address
+0011AB48	uses __dso_handle, which names no address
+0011AB64	uses __dso_handle, which names no address
+0011AB80	uses __dso_handle, which names no address
+0011AB9C	uses __dso_handle, which names no address
+0011ABB8	uses __dso_handle, which names no address
+0011ABD4	uses __dso_handle, which names no address
+0011ABF0	uses __dso_handle, which names no address
+0011AC0C	uses __dso_handle, which names no address
+0011AC28	uses __dso_handle, which names no address
+0011AC44	uses __dso_handle, which names no address
+0011AC60	uses __dso_handle, which names no address
+0011AC7C	uses __dso_handle, which names no address
+0011AC98	uses __dso_handle, which names no address
+0011ACB4	uses __dso_handle, which names no address
+0011ACD0	uses __dso_handle, which names no address
+0011ACEC	uses __dso_handle, which names no address
+0011AD08	uses __dso_handle, which names no address
+0011AD24	uses __dso_handle, which names no address
+0011AD40	uses __dso_handle, which names no address
+0011AD5C	uses __dso_handle, which names no address
+0011AD78	uses __dso_handle, which names no address
+0011AD94	uses __dso_handle, which names no address
+0011ADB0	uses __dso_handle, which names no address
+0011ADCC	uses __dso_handle, which names no address
+0011ADE8	uses __dso_handle, which names no address
+0011AE04	uses __dso_handle, which names no address
+0011AE20	uses __dso_handle, which names no address
+0011AE3C	uses __dso_handle, which names no address
+0011AE58	uses __dso_handle, which names no address
+0011AE74	uses __dso_handle, which names no address
+0011AE90	uses __dso_handle, which names no address
+0011AEAC	uses __dso_handle, which names no address
+0011AEC8	uses __dso_handle, which names no address
+0011AEE4	uses __dso_handle, which names no address
+0011AF00	uses __dso_handle, which names no address
+0011AF1C	uses __dso_handle, which names no address
+0011AF38	uses __dso_handle, which names no address
+0011AF54	uses __dso_handle, which names no address
+0011AF70	uses __dso_handle, which names no address
+0011AF8C	uses __dso_handle, which names no address
+0011AFA8	uses __dso_handle, which names no address
+0011AFC4	uses __dso_handle, which names no address
+0011AFE0	uses __dso_handle, which names no address
+0011AFFC	uses __dso_handle, which names no address
+0011B018	uses __dso_handle, which names no address
+0011B034	uses __dso_handle, which names no address
+0011B050	uses __dso_handle, which names no address
+0011B06C	uses __dso_handle, which names no address
+0011B088	uses __dso_handle, which names no address
+0011B0A4	uses __dso_handle, which names no address
+0011B0C0	uses __dso_handle, which names no address
+0011B0DC	uses __dso_handle, which names no address
+0011B0F8	uses __dso_handle, which names no address
+0011B114	uses __dso_handle, which names no address
+0011B130	uses __dso_handle, which names no address
+0011B14C	uses __dso_handle, which names no address
+0011B168	uses __dso_handle, which names no address
+0011B184	uses __dso_handle, which names no address
+0011B1A0	uses __dso_handle, which names no address
+0011B1BC	uses __dso_handle, which names no address
+0011B1D8	uses __dso_handle, which names no address
+0011B1F4	uses __dso_handle, which names no address
+0011B210	uses __dso_handle, which names no address
+0011B22C	uses __dso_handle, which names no address
+0011B248	uses __dso_handle, which names no address
+0011B264	uses __dso_handle, which names no address
+0011B280	uses __dso_handle, which names no address
+0011B29C	uses __dso_handle, which names no address
+0011B2B8	uses __dso_handle, which names no address
+0011B2D4	uses __dso_handle, which names no address
+0011B2F0	uses __dso_handle, which names no address
+0011B30C	uses __dso_handle, which names no address
+0011B328	uses __dso_handle, which names no address
+0011B344	uses __dso_handle, which names no address
+0011B360	uses __dso_handle, which names no address
+0011B37C	uses __dso_handle, which names no address
+0011B398	uses __dso_handle, which names no address
+0011B3B4	uses __dso_handle, which names no address
+0011B3D0	uses __dso_handle, which names no address
+0011B3EC	uses __dso_handle, which names no address
+0011B408	uses __dso_handle, which names no address
+0011B424	uses __dso_handle, which names no address
+0011B440	uses __dso_handle, which names no address
+0011B45C	uses __dso_handle, which names no address
+0011B478	uses __dso_handle, which names no address
+0011B494	uses __dso_handle, which names no address
+0011B4B0	uses __dso_handle, which names no address
+0011B4CC	uses __dso_handle, which names no address
+0011B4E8	uses __dso_handle, which names no address
+0011B504	uses __dso_handle, which names no address
+0011B520	uses __dso_handle, which names no address
+0011B53C	uses __dso_handle, which names no address
+0011B558	uses __dso_handle, which names no address
+0011B574	uses __dso_handle, which names no address
+0011B590	uses __dso_handle, which names no address
+0011B5AC	uses __dso_handle, which names no address
+0011B5C8	uses __dso_handle, which names no address
+0011B5E4	uses __dso_handle, which names no address
+0011B600	uses __dso_handle, which names no address
+0011B61C	uses __dso_handle, which names no address
+0011B638	uses __dso_handle, which names no address
+0011B654	uses __dso_handle, which names no address
+0011B670	uses __dso_handle, which names no address
+0011B68C	uses __dso_handle, which names no address
+0011B6A8	uses __dso_handle, which names no address
+0011B6C4	uses __dso_handle, which names no address
+0011B6E0	uses __dso_handle, which names no address
+0011B6FC	uses __dso_handle, which names no address
+0011B718	uses __dso_handle, which names no address
+0011B734	uses __dso_handle, which names no address
+0011B750	uses __dso_handle, which names no address
+0011B76C	uses __dso_handle, which names no address
+0011B788	uses __dso_handle, which names no address
+0011B7A4	uses __dso_handle, which names no address
+0011B7C0	uses __dso_handle, which names no address
+0011B7DC	uses __dso_handle, which names no address
+0011B7F8	uses __dso_handle, which names no address
+0011B814	uses __dso_handle, which names no address
+0011B830	uses __dso_handle, which names no address
+0011B84C	uses __dso_handle, which names no address
+0011B868	uses __dso_handle, which names no address
+0011B884	uses __dso_handle, which names no address
+0011B8A0	uses __dso_handle, which names no address
+0011B8BC	uses __dso_handle, which names no address
+0011B8D8	uses __dso_handle, which names no address
+0011B8F4	uses __dso_handle, which names no address
+0011B910	uses __dso_handle, which names no address
+0011B92C	uses __dso_handle, which names no address
+0011B948	uses __dso_handle, which names no address
+0011B964	uses __dso_handle, which names no address
+0011B980	uses __dso_handle, which names no address
+0011B99C	uses __dso_handle, which names no address
+0011B9B8	uses __dso_handle, which names no address
+0011B9D4	uses __dso_handle, which names no address
+0011B9F0	uses __dso_handle, which names no address
+0011BA0C	uses __dso_handle, which names no address
+0011BA28	uses __dso_handle, which names no address
+0011BA44	uses __dso_handle, which names no address
+0011BA60	uses __dso_handle, which names no address
+0011BA7C	uses __dso_handle, which names no address
+0011BA98	uses __dso_handle, which names no address
+0011BAB4	uses __dso_handle, which names no address
+0011BAD0	uses __dso_handle, which names no address
+0011BAEC	uses __dso_handle, which names no address
+0011BB08	uses __dso_handle, which names no address
+0011BB24	uses __dso_handle, which names no address
+0011BB40	uses __dso_handle, which names no address
+0011BB5C	uses __dso_handle, which names no address
+0011BB78	uses __dso_handle, which names no address
+0011BB94	uses __dso_handle, which names no address
+0011BBB0	uses __dso_handle, which names no address
+0011BBCC	uses __dso_handle, which names no address
+0011BBE8	uses __dso_handle, which names no address
+0011BC04	uses __dso_handle, which names no address
+0011BC20	uses __dso_handle, which names no address
+0011BC3C	uses __dso_handle, which names no address
+0011BC58	uses __dso_handle, which names no address
+0011BC74	uses __dso_handle, which names no address
+0011BC90	uses __dso_handle, which names no address
+0011BCAC	uses __dso_handle, which names no address
+0011BCC8	uses __dso_handle, which names no address
+0011BCE4	uses __dso_handle, which names no address
+0011BD00	uses __dso_handle, which names no address
+0011BD1C	uses __dso_handle, which names no address
+0011BD38	uses __dso_handle, which names no address
+0011BD54	uses __dso_handle, which names no address
+0011BD70	uses __dso_handle, which names no address
+0011BD8C	uses __dso_handle, which names no address
+0011BDA8	uses __dso_handle, which names no address
+0011BDC4	uses __dso_handle, which names no address
+0011BDE0	uses __dso_handle, which names no address
+0011BDFC	uses __dso_handle, which names no address
+0011BE18	uses __dso_handle, which names no address
+0011BE34	uses __dso_handle, which names no address
+0011BE50	uses __dso_handle, which names no address
+0011BE6C	uses __dso_handle, which names no address
+0011BE88	uses __dso_handle, which names no address
+0011BEA4	uses __dso_handle, which names no address
+0011BEC0	uses __dso_handle, which names no address
+0011BEDC	uses __dso_handle, which names no address
+0011BEF8	uses __dso_handle, which names no address
+0011BF14	uses __dso_handle, which names no address
+0011BF30	uses __dso_handle, which names no address
+0011BF4C	uses __dso_handle, which names no address
+0011BF68	uses __dso_handle, which names no address
+0011BF84	uses __dso_handle, which names no address
+0011BFA0	uses __dso_handle, which names no address
+0011BFBC	uses __dso_handle, which names no address
+0011BFD8	uses __dso_handle, which names no address
+0011BFF4	uses __dso_handle, which names no address
+0011C010	uses __dso_handle, which names no address
+0011C02C	uses __dso_handle, which names no address
+0011C048	uses __dso_handle, which names no address
+0011C064	uses __dso_handle, which names no address
+0011C080	uses __dso_handle, which names no address
+0011C09C	uses __dso_handle, which names no address
+0011C0B8	uses __dso_handle, which names no address
+0011C0D4	uses __dso_handle, which names no address
+0011C0F0	uses __dso_handle, which names no address
+0011C10C	uses __dso_handle, which names no address
+0011C128	uses __dso_handle, which names no address
+0011C144	uses __dso_handle, which names no address
+0011C160	uses __dso_handle, which names no address
+0011C17C	uses __dso_handle, which names no address
+0011C198	uses __dso_handle, which names no address
+0011C1B4	uses __dso_handle, which names no address
+0011C1D0	uses __dso_handle, which names no address
+0011C1EC	uses __dso_handle, which names no address
+0011C208	uses __dso_handle, which names no address
+0011C224	uses __dso_handle, which names no address
+0011C240	uses __dso_handle, which names no address
+0011C25C	uses __dso_handle, which names no address
+0011C278	uses __dso_handle, which names no address
+0011C294	uses __dso_handle, which names no address
+0011C2B0	uses __dso_handle, which names no address
+0011C2CC	uses __dso_handle, which names no address
+0011C2E8	uses __dso_handle, which names no address
+0011C304	uses __dso_handle, which names no address
+0011C320	uses __dso_handle, which names no address
+0011C33C	uses __dso_handle, which names no address
+0011C358	uses __dso_handle, which names no address
+0011C374	uses __dso_handle, which names no address
+0011C390	uses __dso_handle, which names no address
+0011C3AC	uses __dso_handle, which names no address
+0011C3C8	uses __dso_handle, which names no address
+0011C3E4	uses __dso_handle, which names no address
+0011C400	uses __dso_handle, which names no address
+0011C41C	uses __dso_handle, which names no address
+0011C438	uses __dso_handle, which names no address
+0011C454	uses __dso_handle, which names no address
+0011C470	uses __dso_handle, which names no address
+0011C48C	uses __dso_handle, which names no address
+0011C4A8	uses __dso_handle, which names no address
+0011C4C4	uses __dso_handle, which names no address
+0011C4E0	uses __dso_handle, which names no address
+0011C4FC	uses __dso_handle, which names no address
+0011C518	uses __dso_handle, which names no address
+0011C534	uses __dso_handle, which names no address
+0011C550	uses __dso_handle, which names no address
+0011C56C	uses __dso_handle, which names no address
+0011C588	uses __dso_handle, which names no address
+0011C5A4	uses __dso_handle, which names no address
+0011C5C0	uses __dso_handle, which names no address
+0011C5DC	uses __dso_handle, which names no address
+0011C5F8	uses __dso_handle, which names no address
+0011C614	uses __dso_handle, which names no address
+0011C630	uses __dso_handle, which names no address
+0011C64C	uses __dso_handle, which names no address
+0011C668	uses __dso_handle, which names no address
+0011C684	uses __dso_handle, which names no address
+0011C6A0	uses __dso_handle, which names no address
+0011C6BC	uses __dso_handle, which names no address
+0011C6D8	uses __dso_handle, which names no address
+0011C6F4	uses __dso_handle, which names no address
+0011C710	uses __dso_handle, which names no address
+0011C72C	uses __dso_handle, which names no address
+0011C748	uses __dso_handle, which names no address
+0011C764	uses __dso_handle, which names no address
+0011C780	uses __dso_handle, which names no address
+0011C79C	uses __dso_handle, which names no address
+0011C7B8	uses __dso_handle, which names no address
+0011C7D4	uses __dso_handle, which names no address
+0011C7F0	uses __dso_handle, which names no address
+0011C80C	uses __dso_handle, which names no address
+0011C828	uses __dso_handle, which names no address
+0011C844	uses __dso_handle, which names no address
+0011C860	uses __dso_handle, which names no address
+0011C87C	uses __dso_handle, which names no address
+0011C898	uses __dso_handle, which names no address
+0011C8B4	uses __dso_handle, which names no address
+0011C8D0	uses __dso_handle, which names no address
+0011C8EC	uses __dso_handle, which names no address
+0011C908	uses __dso_handle, which names no address
+0011C924	uses __dso_handle, which names no address
+0011C940	uses __dso_handle, which names no address
+0011C95C	uses __dso_handle, which names no address
+0011C978	uses __dso_handle, which names no address
+0011C994	uses __dso_handle, which names no address
+0011C9B0	uses __dso_handle, which names no address
+0011C9CC	uses __dso_handle, which names no address
+0011C9E8	uses __dso_handle, which names no address
+0011CA04	uses __dso_handle, which names no address
+0011CA20	uses __dso_handle, which names no address
+0011CA3C	uses __dso_handle, which names no address
+0011CA58	uses __dso_handle, which names no address
+0011CA74	uses __dso_handle, which names no address
+0011CA90	uses __dso_handle, which names no address
+0011CAAC	uses __dso_handle, which names no address
+0011CAC8	uses __dso_handle, which names no address
+0011CAE4	uses __dso_handle, which names no address
+0011CB00	uses __dso_handle, which names no address
+0011CB1C	uses __dso_handle, which names no address
+0011CB38	uses __dso_handle, which names no address
+0011CB54	uses __dso_handle, which names no address
+0011CB70	uses __dso_handle, which names no address
+0011CB8C	uses __dso_handle, which names no address
+0011CBA8	uses __dso_handle, which names no address
+0011CBC4	uses __dso_handle, which names no address
+0011CBE0	uses __dso_handle, which names no address
+0011CBFC	uses __dso_handle, which names no address
+0011CC18	uses __dso_handle, which names no address
+0011CC34	uses __dso_handle, which names no address
+0011CC50	uses __dso_handle, which names no address
+0011CC6C	uses __dso_handle, which names no address
+0011CC88	uses __dso_handle, which names no address
+0011CCA4	uses __dso_handle, which names no address
+0011CCC0	uses __dso_handle, which names no address
+0011CCDC	uses __dso_handle, which names no address
+0011CCF8	uses __dso_handle, which names no address
+0011CD14	uses __dso_handle, which names no address
+0011CD30	uses __dso_handle, which names no address
+0011CD4C	uses __dso_handle, which names no address
+0011CD68	uses __dso_handle, which names no address
+0011CD84	uses __dso_handle, which names no address
+0011CDA0	uses __dso_handle, which names no address
+0011CDBC	uses __dso_handle, which names no address
+0011CDD8	uses __dso_handle, which names no address
+0011CDF4	uses __dso_handle, which names no address
+0011CE10	uses __dso_handle, which names no address
+0011CE2C	uses __dso_handle, which names no address
+0011CE48	uses __dso_handle, which names no address
+0011CE64	uses __dso_handle, which names no address
+0011CE80	uses __dso_handle, which names no address
+0011CE9C	uses __dso_handle, which names no address
+0011CEB8	uses __dso_handle, which names no address
+0011CED4	uses __dso_handle, which names no address
+0011CEF0	uses __dso_handle, which names no address
+0011CF0C	uses __dso_handle, which names no address
+0011CF28	uses __dso_handle, which names no address
+0011CF44	uses __dso_handle, which names no address
+0011CF60	uses __dso_handle, which names no address
+0011CF7C	uses __dso_handle, which names no address
+0011CF98	uses __dso_handle, which names no address
+0011CFB4	uses __dso_handle, which names no address
+0011CFD0	uses __dso_handle, which names no address
+0011CFEC	uses __dso_handle, which names no address
+0011D008	uses __dso_handle, which names no address
+0011D024	uses __dso_handle, which names no address
+0011D040	uses __dso_handle, which names no address
+0011D05C	uses __dso_handle, which names no address
+0011D078	uses __dso_handle, which names no address
+0011D094	uses __dso_handle, which names no address
+0011D0B0	uses __dso_handle, which names no address
+0011D0CC	uses __dso_handle, which names no address
+0011D0E8	uses __dso_handle, which names no address
+0011D104	uses __dso_handle, which names no address
+0011D120	uses __dso_handle, which names no address
+0011D13C	uses __dso_handle, which names no address
+0011D158	uses __dso_handle, which names no address
+0011D174	uses __dso_handle, which names no address
+0011D190	uses __dso_handle, which names no address
+0011D1AC	uses __dso_handle, which names no address
+0011D1C8	uses __dso_handle, which names no address
+0011D1E4	uses __dso_handle, which names no address
+0011D200	uses __dso_handle, which names no address
+0011D21C	uses __dso_handle, which names no address
+0011D238	uses __dso_handle, which names no address
+0011D254	uses __dso_handle, which names no address
+0011D270	uses __dso_handle, which names no address
+0011D28C	uses __dso_handle, which names no address
+0011D2A8	uses __dso_handle, which names no address
+0011D2C4	uses __dso_handle, which names no address
+0011D2E0	uses __dso_handle, which names no address
+0011D2FC	uses __dso_handle, which names no address
+0011D318	uses __dso_handle, which names no address
+0011D334	uses __dso_handle, which names no address
+0011D350	uses __dso_handle, which names no address
+0011D36C	uses __dso_handle, which names no address
+0011D388	uses __dso_handle, which names no address
+0011D3A4	uses __dso_handle, which names no address
+0011D3C0	uses __dso_handle, which names no address
+0011D3DC	uses __dso_handle, which names no address
+0011D3F8	uses __dso_handle, which names no address
+0011D414	uses __dso_handle, which names no address
+0011D430	uses __dso_handle, which names no address
+0011D44C	uses __dso_handle, which names no address
+0011D468	uses __dso_handle, which names no address
+0011D484	uses __dso_handle, which names no address
+0011D4A0	uses __dso_handle, which names no address
+0011D4BC	uses __dso_handle, which names no address
+0011D4D8	uses __dso_handle, which names no address
+0011D4F4	uses __dso_handle, which names no address
+0011D510	uses __dso_handle, which names no address
+0011D52C	uses __dso_handle, which names no address
+0011D548	uses __dso_handle, which names no address
+0011D564	uses __dso_handle, which names no address
+0011D580	uses __dso_handle, which names no address
+0011D59C	uses __dso_handle, which names no address
+0011D5B8	uses __dso_handle, which names no address
+0011D5D4	uses __dso_handle, which names no address
+0011D5F0	uses __dso_handle, which names no address
+0011D60C	uses __dso_handle, which names no address
+0011D628	uses __dso_handle, which names no address
+0011D644	uses __dso_handle, which names no address
+0011D660	uses __dso_handle, which names no address
+0011D67C	uses __dso_handle, which names no address
+0011D698	uses __dso_handle, which names no address
+0011D6B4	uses __dso_handle, which names no address
+0011D6D0	uses __dso_handle, which names no address
+0011D6EC	uses __dso_handle, which names no address
+0011D708	uses __dso_handle, which names no address
+0011D724	uses __dso_handle, which names no address
+0011D740	uses __dso_handle, which names no address
+0011D75C	uses __dso_handle, which names no address
+0011D778	uses __dso_handle, which names no address
+0011D794	uses __dso_handle, which names no address
+0011D7B0	uses __dso_handle, which names no address
+0011D7CC	uses __dso_handle, which names no address
+0011D7E8	uses __dso_handle, which names no address
+0011D804	uses __dso_handle, which names no address
+0011D820	uses __dso_handle, which names no address
+0011D83C	uses __dso_handle, which names no address
+0011D858	uses __dso_handle, which names no address
+0011D874	uses __dso_handle, which names no address
+0011D890	uses __dso_handle, which names no address
+0011D8AC	uses __dso_handle, which names no address
+0011D8C8	uses __dso_handle, which names no address
+0011D8E4	uses __dso_handle, which names no address
+0011D900	uses __dso_handle, which names no address
+0011D91C	uses __dso_handle, which names no address
+0011D938	uses __dso_handle, which names no address
+0011D954	uses __dso_handle, which names no address
+0011D970	uses __dso_handle, which names no address
+0011D98C	uses __dso_handle, which names no address
+0011D9A8	uses __dso_handle, which names no address
+0011D9C4	uses __dso_handle, which names no address
+0011D9E0	uses __dso_handle, which names no address
+0011D9FC	uses __dso_handle, which names no address
+0011DA18	uses __dso_handle, which names no address
+0011DA34	uses __dso_handle, which names no address
+0011DA50	uses __dso_handle, which names no address
+0011DA6C	uses __dso_handle, which names no address
+0011DA88	uses __dso_handle, which names no address
+0011DAA4	uses __dso_handle, which names no address
+0011DAC0	uses __dso_handle, which names no address
+0011DADC	uses __dso_handle, which names no address
+0011DAF8	uses __dso_handle, which names no address
+0011DB14	uses __dso_handle, which names no address
+0011DB30	uses __dso_handle, which names no address
+0011DB4C	uses __dso_handle, which names no address
+0011DB68	uses __dso_handle, which names no address
+0011DB84	uses __dso_handle, which names no address
+0011DBA0	uses __dso_handle, which names no address
+0011DBBC	uses __dso_handle, which names no address
+0011DBD8	uses __dso_handle, which names no address
+0011DBF4	uses __dso_handle, which names no address
+0011DC10	uses __dso_handle, which names no address
+0011DC2C	uses __dso_handle, which names no address
+0011DC48	uses __dso_handle, which names no address
+0011DC64	uses __dso_handle, which names no address
+0011DC80	uses __dso_handle, which names no address
+0011DC9C	uses __dso_handle, which names no address
+0011DCB8	uses __dso_handle, which names no address
+0011DCD4	uses __dso_handle, which names no address
+0011DCF0	uses __dso_handle, which names no address
+0011DD0C	uses __dso_handle, which names no address
+0011DD28	uses __dso_handle, which names no address
+0011DD44	uses __dso_handle, which names no address
+0011DD60	uses __dso_handle, which names no address
+0011DD7C	uses __dso_handle, which names no address
+0011DD98	uses __dso_handle, which names no address
+0011DDB4	uses __dso_handle, which names no address
+0011DDD0	uses __dso_handle, which names no address
+0011DDEC	uses __dso_handle, which names no address
+0011DE08	uses __dso_handle, which names no address
+0011DE24	uses __dso_handle, which names no address
+0011DE40	uses __dso_handle, which names no address
+0011DE5C	uses __dso_handle, which names no address
+0011DE78	uses __dso_handle, which names no address
+0011DE94	uses __dso_handle, which names no address
+0011DEB0	uses __dso_handle, which names no address
+0011DECC	uses __dso_handle, which names no address
+0011DEE8	uses __dso_handle, which names no address
+0011DF04	uses __dso_handle, which names no address
+0011DF20	uses __dso_handle, which names no address
+0011DF3C	uses __dso_handle, which names no address
+0011DF58	uses __dso_handle, which names no address
+0011DF74	uses __dso_handle, which names no address
+0011DF90	uses __dso_handle, which names no address
+0011DFAC	uses __dso_handle, which names no address
+0011DFC8	uses __dso_handle, which names no address
+0011DFE4	uses __dso_handle, which names no address
+0011E000	uses __dso_handle, which names no address
+0011E01C	uses __dso_handle, which names no address
+0011E038	uses __dso_handle, which names no address
+0011E054	uses __dso_handle, which names no address
+0011E070	uses __dso_handle, which names no address
+0011E08C	uses __dso_handle, which names no address
+0011E0A8	uses __dso_handle, which names no address
+0011E0C4	uses __dso_handle, which names no address
+0011E0E0	uses __dso_handle, which names no address
+0011E0FC	uses __dso_handle, which names no address
+0011E118	uses __dso_handle, which names no address
+0011E134	uses __dso_handle, which names no address
+0011E150	uses __dso_handle, which names no address
+0011E16C	uses __dso_handle, which names no address
+0011E188	uses __dso_handle, which names no address
+0011E1A4	uses __dso_handle, which names no address
+0011E1C0	uses __dso_handle, which names no address
+0011E1DC	uses __dso_handle, which names no address
+0011E1F8	uses __dso_handle, which names no address
+0011E214	uses __dso_handle, which names no address
+0011E230	uses __dso_handle, which names no address
+0011E24C	uses __dso_handle, which names no address
+0011E268	uses __dso_handle, which names no address
+0011E284	uses __dso_handle, which names no address
+0011E2A0	uses __dso_handle, which names no address
+0011E2BC	uses __dso_handle, which names no address
+0011E2D8	uses __dso_handle, which names no address
+0011E2F4	uses __dso_handle, which names no address
+0011E310	uses __dso_handle, which names no address
+0011E32C	uses __dso_handle, which names no address
+0011E348	uses __dso_handle, which names no address
+0011E364	uses __dso_handle, which names no address
+0011E380	uses __dso_handle, which names no address
+0011E39C	uses __dso_handle, which names no address
+0011E3B8	uses __dso_handle, which names no address
+0011E3D4	uses __dso_handle, which names no address
+0011E3F0	uses __dso_handle, which names no address
+0011E40C	uses __dso_handle, which names no address
+0011E428	uses __dso_handle, which names no address
+0011E444	uses __dso_handle, which names no address
+0011E460	uses __dso_handle, which names no address
+0011E47C	uses __dso_handle, which names no address
+0011E498	uses __dso_handle, which names no address
+0011F054	uses a global left out: src/work7/gpt15/func_0011F188.cpp: a ptr loaded or stored through it
+0011F188	uses a global left out: src/work7/gpt15/func_0011F188.cpp: a ptr loaded or stored through it
+00120B44	uses a global left out: src/work7/gpt15/func_00120B44.cpp: indexed by a variable
+00127CB4	ok
+0012994C	uses zeroVec3, which names no address
+001299C8	uses a global left out: src/work8/lead/matched_1020/00289FF0.cpp: its address passed to a call
+0012EA38	uses a global left out: src/work5/templater/gen/func_0012EA38.cpp: its address passed to a call
+0014921C	uses a global left out: src/work8/lead/matched_1020/001492CC.cpp: declared constant (read-only data)
+001492CC	uses a global left out: src/work8/fam_sti/func_005EC59C.cpp: defined by the source itself
+0014A124	uses a global left out: src/work7/gpt15/variants/0014A124/v2.cpp: indexed by a variable
+0014F0B0	ok
+001534C0	uses a global left out: src/work8/lead/matched_1020/001534C0.cpp: indexed by a variable
+00153528	uses a global left out: src/work8/lead/matched_1020/001534C0.cpp: indexed by a variable
+00159E10	ok
+0015D104	uses a global left out: src/work7/gpt16/func_0015D104.cpp: declared constant (read-only data)
+0015D4A4	uses a global left out: src/work7/gpt16/func_0015D104.cpp: declared constant (read-only data)
+0015E430	uses a global left out: src/work8/fam_sti/func_005EC59C.cpp: defined by the source itself
+00163B88	uses a global left out: src/work8/lead/matched_1020/00163B88_replace_tools3j_1127.cpp: its address passed to a call
+00171D64	uses a global left out: src/work8/fam_sti/func_005A3804.cpp: defined by the source itself
+0017D38C	uses a global left out: src/work8/perm_server/0017D38C_match.cpp: its address passed to a call
+00187DA4	uses a global left out: src/work8/fam_sti/func_005EC59C.cpp: defined by the source itself
+00194650	uses a global left out: src/work7/gpt16/func_00194650.cpp: declared constant (read-only data)
+00194A5C	uses a global left out: src/work7/gpt16/func_00194650.cpp: declared constant (read-only data)
+00194A94	uses a global left out: src/work7/gpt16/func_00194650.cpp: declared constant (read-only data)
+00194BFC	uses a global left out: src/work7/gpt16/func_00194BFC.cpp: indexed by a variable
+0019B04C	uses a global left out: src/work7/gpt16/func_0019B04C.cpp: indexed by a variable
+0019B504	uses a global left out: src/work7/gpt16/func_0019B504.cpp: indexed by a variable
+001A31A8	uses a global left out: src/work8/lead/matched_1020/001534C0.cpp: indexed by a variable
+001A5D24	ok
+001AA810	ok
+001C3C2C	uses a global left out: read-only data
+001CB784	ok
+001CB860	uses a global left out: src/work7/gpt16/func_001CB860.cpp: its address passed to a call
+001CB9B8	ok
+001FE680	uses _ZN3eng8Vector3f6originE, which names no address
+00203F34	uses a global left out: a word that looks like an address (006959D0 at +0)
+0020A204	ok
+0020B614	ok
+0020C500	ok
+00211574	ok
+0022AE40	uses a global left out: src/work8/lead/matched_1020/001534C0.cpp: indexed by a variable
+0022B628	uses a global left out: read-only data
+0025D9E8	uses _ZTV8TaskBase, which names no address
+00261E84	uses a global left out: src/work7/gpt17/func_00261E84.cpp: its address passed to a call
+00265734	uses a global left out: src/work8/lead/matched_1020/001534C0.cpp: indexed by a variable
+0026579C	uses a global left out: src/work8/lead/matched_1020/001534C0.cpp: indexed by a variable
+002679E4	uses a global left out: src/work7/ds3/func_002679E4.cpp: its address passed to a call
+00282FA0	uses a global left out: src/work7/gpt25/func_00282FA0.cpp: its address passed to a call
+00289FF0	uses a global left out: src/work8/lead/matched_1020/00289FF0.cpp: its address passed to a call
+0028E064	uses a global left out: src/work7/gpt15/func_00119A8C.cpp: its address used otherwise
+0029DAF4	uses a global left out: src/work8/fam_sti/func_005CB3A0.cpp: defined by the source itself
+002A363C	uses a global left out: src/work8/lead/matched_1020/00289FF0.cpp: its address passed to a call
+002A6768	uses a global left out: src/work8/lead/matched_1020/002A6768.cpp: its address passed to a call
+002A6B9C	uses a global left out: src/work8/lead/matched_1020/00289FF0.cpp: its address passed to a call
+002AF830	uses a global left out: src/work5/templater/gen/func_002AF830.cpp: its address returned
+002AF840	uses a global left out: src/work5/templater/gen/func_002AF840.cpp: its address returned
+002B3C88	uses a global left out: src/work8/lead/matched_1020/001534C0.cpp: indexed by a variable
+002C42D0	uses a global left out: src/work5/templater/gen/func_002C42D0.cpp: its address passed to a call
+002C42E0	uses a global left out: src/work5/templater/gen/func_002C42E0.cpp: its address passed to a call
+002C42F8	uses a global left out: src/work5/templater/gen/func_002C42F8.cpp: its address passed to a call
+002C4308	uses a global left out: src/work5/templater/gen/func_002C4308.cpp: its address passed to a call
+002C4318	uses a global left out: src/work5/templater/gen/func_002C4318.cpp: its address passed to a call
+002C4328	uses a global left out: src/work5/templater/gen/func_002C4328.cpp: its address passed to a call
+002C4338	uses a global left out: src/work5/templater/gen/func_002C4338.cpp: its address passed to a call
+002C4348	uses a global left out: src/work5/templater/gen/func_002C4348.cpp: its address passed to a call
+002C4358	uses a global left out: src/work5/templater/gen/func_002C4358.cpp: its address passed to a call
+002C4368	uses a global left out: src/work5/templater/gen/func_002C4368.cpp: its address passed to a call
+002CBB48	uses a global left out: src/work7/gpt17/func_002CBB48.cpp: its address passed to a call
+002CC468	uses a global left out: src/work7/ds3/func_002CC468.cpp: its address passed to a call
+002E0168	uses a global left out: src/work7/gpt17/func_002E0168.cpp: indexed by a variable
+002E01AC	uses a global left out: src/work7/gpt17/func_002E01AC.cpp: indexed by a variable
+003010C4	uses a global left out: src/work8/lead/matched_1020/003010C4.c: its address returned
+0031BC9C	uses a global left out: src/work8/fam_sti/func_005EC59C.cpp: defined by the source itself
+00323158	uses a global left out: src/work8/audit_reloc/fix/src/00323158.cpp: its address passed to a call
+0032C0AC	uses a global left out: read-only data
+0034B1C0	uses _ZTV7Obj34B1, which names no address
+0034B58C	ok
+0035ADBC	ok
+0035DED8	uses a global left out: src/work7/gpt18/func_0035DED8.cpp: its address passed to a call
+0036FA1C	ok
+003704C8	uses a global left out: src/work8/lead/matched_1020/00289FF0.cpp: its address passed to a call
+00374230	uses a global left out: src/work7/gpt18/func_00374230.cpp: indexed by a variable
+00374974	uses a global left out: src/work8/opus1/00374974.c: indexed by a variable
+0037CD38	uses a global left out: src/work8/fam_sti/func_005EC59C.cpp: defined by the source itself
+0037F7E8	uses a global left out: src/work8/lead/matched_1020/00289FF0.cpp: its address passed to a call
+00380544	uses zeroVec3, which names no address
+0038862C	uses a global left out: src/work8/lead/matched_1020/0038862C_replace_rel1126.c: its address passed to a call
+0038F438	uses _ZTV1D, which names no address
+00399A2C	uses _ZTV1D, which names no address
+003B7144	uses a global left out: src/work7/gpt15/func_0011ADE8.cpp: its address used otherwise
+003CA35C	uses a global left out: src/work7/gpt18/func_003CA35C.cpp: a ptr loaded or stored through it
+003CD524	uses g, which names no address
+003CD750	ok
+003CD95C	ok
+003CDC2C	uses a global left out: src/work7/gpt15/func_001013E4.cpp: its address passed to a call
+003CDDA0	ok
+003CDEA4	ok
+003CDF08	uses a global left out: a word that looks like an address (006FC327 at +0)
+003CE8BC	ok
+003CEACC	ok
+003CEC70	ok
+003D0FC8	ok
+003D0FD8	ok
+003D10C4	uses a global left out: src/work7/ds4/f_3D127C.cpp: its address passed to a call
+003D1168	uses a global left out: src/work7/ds4/f_3D127C.cpp: its address passed to a call
+003D127C	uses a global left out: src/work7/ds4/f_3D127C.cpp: its address passed to a call
+003D12B8	uses a global left out: src/work7/ds4/f_3D127C.cpp: its address passed to a call
+003D2360	uses a global left out: src/work7/ds4/f_3D2360.cpp: declared constant (read-only data)
+003D239C	uses a global left out: src/work7/ds4/f_3D239C.cpp: declared constant (read-only data)
+003D2410	uses a global left out: src/work8/lead/matched_1020/003D2410.c: its address passed to a call
+003D290C	uses a global left out: src/work8/lead/matched_1020/003D290C.cpp: a ptr loaded or stored through it
+003D297C	uses a global left out: src/work8/lead/matched_1020/003D290C.cpp: a ptr loaded or stored through it
+003D2BB0	uses a global left out: src/work8/sol1/003D2BB0.cpp: indexed by a variable
+003D2C00	uses a global left out: src/work8/sol1/003D2BB0.cpp: indexed by a variable
+003D37F4	uses a global left out: src/work5/templater/gen/func_003D37F4.cpp: its address returned
+003D48E8	uses a global left out: src/work5/templater/gen/func_003D48E8.cpp: its address returned
+003D55A8	uses a global left out: src/work7/gpt15/func_00101434.cpp: its address passed to a call
+003DA0A0	uses a global left out: src/work8/lead/matched_1020/003DA0A0.c: indexed by a variable
+003DADBC	uses a global left out: src/work7/ds4/f_3DADBC.cpp: its address passed to a call
+003DB6DC	uses a global left out: src/work7/gpt18/func_003DB6DC.cpp: its address passed to a call
+003DB770	uses a global left out: overlaps the global at 007A16F0
+003DBC38	uses a global left out: src/work8/audit_reloc/fix/src/003DBC38.cpp: its address passed to a call
+003DBCC4	uses a global left out: overlaps the global at 007A16F0
+003DC2E4	uses a global left out: src/work5/templater/gen/func_003DC2E4.cpp: its address returned
+003DC398	uses a global left out: overlaps the global at 007A19F0
+003DCB3C	uses a global left out: src/work7/gpt26/func_003DCB3C.cpp: its address passed to a call
+003DCB58	uses a global left out: src/work7/gpt26/func_003DCB3C.cpp: its address passed to a call
+003DCB78	uses a global left out: src/work7/gpt26/func_003DCB3C.cpp: its address passed to a call
+003DCB98	uses a global left out: src/work7/gpt26/func_003DCB3C.cpp: its address passed to a call
+003DCBB0	uses a global left out: src/work7/gpt26/func_003DCB3C.cpp: its address passed to a call
+003DCBD4	uses a global left out: src/work7/gpt26/func_003DCB3C.cpp: its address passed to a call
+003DCBEC	uses a global left out: src/work7/gpt26/func_003DCB3C.cpp: its address passed to a call
+003DCBF8	uses a global left out: src/work7/gpt26/func_003DCB3C.cpp: its address passed to a call
+003DCC08	uses a global left out: src/work7/gpt26/func_003DCB3C.cpp: its address passed to a call
+003DCC18	uses a global left out: src/work7/gpt26/func_003DCC18.cpp: its address passed to a call
+003DCC44	uses a global left out: src/work7/gpt26/func_003DCB3C.cpp: its address passed to a call
+003DD48C	uses a global left out: src/work8/audit_reloc/fix/src/003DBC38.cpp: its address passed to a call
+003DD770	uses a global left out: src/work8/audit_reloc/fix/src/003DBC38.cpp: its address passed to a call
+003DD77C	uses a global left out: src/work8/audit_reloc/fix/src/003DBC38.cpp: its address passed to a call
+003DD93C	uses a global left out: src/work5/templater/gen/func_003DD93C.cpp: its address returned
+003DDB5C	uses a global left out: src/work8/audit_reloc/fix/src/003DBC38.cpp: its address passed to a call
+003DDE0C	uses a global left out: src/work7/gpt26/func_003DCC18.cpp: its address passed to a call
+003DDE34	uses a global left out: src/work7/gpt26/func_003DCC18.cpp: its address passed to a call
+003DDE84	uses a global left out: src/work7/gpt26/func_003DCC18.cpp: its address passed to a call
+003DDF70	uses a global left out: src/work7/gpt26/func_003DCC18.cpp: its address passed to a call
+003DE034	uses a global left out: src/work7/gpt26/func_003DCC18.cpp: its address passed to a call
+003DE058	uses a global left out: src/work7/gpt26/func_003DCC18.cpp: its address passed to a call
+003DE064	uses a global left out: src/work7/gpt26/func_003DCC18.cpp: its address passed to a call
+003DE110	uses a global left out: src/work7/ds4/f_3DE2E0.cpp: its address passed to a call
+003DE120	uses a global left out: src/work8/audit_reloc/fix/src/003DBC38.cpp: its address passed to a call
+003DE12C	uses a global left out: src/work7/ds4/f_3DE2E0.cpp: its address passed to a call
+003DE188	uses a global left out: src/work8/audit_reloc/fix/src/003DBC38.cpp: its address passed to a call
+003DE198	uses a global left out: src/work8/audit_reloc/fix/src/003DBC38.cpp: its address passed to a call
+003DE2D0	uses a global left out: src/work8/audit_reloc/fix/src/003DBC38.cpp: its address passed to a call
+003DE2E0	uses a global left out: src/work7/ds4/f_3DE2E0.cpp: its address passed to a call
+003DE404	uses a global left out: src/work7/gpt18/func_003DB6DC.cpp: its address passed to a call
+003E0AF0	uses a global left out: src/work7/gpt18/func_003DB6DC.cpp: its address passed to a call
+003E0B00	uses a global left out: src/work8/audit_reloc/fix/src/003DBC38.cpp: its address passed to a call
+003E0B14	uses a global left out: src/work8/audit_reloc/fix/src/003DBC38.cpp: its address passed to a call
+003E0D84	uses a global left out: src/work7/gpt26/func_003DCC18.cpp: its address passed to a call
+003E11D8	uses a global left out: src/work7/gpt26/func_003DCC18.cpp: its address passed to a call
+003E1684	uses a global left out: src/work7/gpt26/func_003DCC18.cpp: its address passed to a call
+003E1700	uses a global left out: src/work7/gpt26/func_003DCC18.cpp: its address passed to a call
+003E2134	uses _ZZ13func_003E2134E8identity, which names no address
+003E21B4	uses a global left out: src/work7/gpt18/func_003E21B4.cpp: indexed by a variable
+003E2230	uses a global left out: src/work7/gpt18/func_003E21B4.cpp: indexed by a variable
+003E3370	uses a global left out: src/work8/nm2/func_003E3370.cpp: a ptr loaded or stored through it
+003E35E0	uses a global left out: read-only data
+003E3BA0	uses a global left out: src/work8/nm2/func_003E3370.cpp: a ptr loaded or stored through it
+003E3C78	uses a global left out: src/work8/nm2/func_003E3370.cpp: a ptr loaded or stored through it
+003E3F04	uses a global left out: src/work8/perm_server/00104944_match.cpp: its address passed to a call
+003E3F14	uses a global left out: src/work8/perm_server/00104944_match.cpp: its address passed to a call
+003E3F20	uses a global left out: src/work8/nm2/func_003E3370.cpp: a ptr loaded or stored through it
+003E4470	uses a global left out: src/work7/gpt15/variants/00102AB8/v0.cpp: a ptr loaded or stored through it
+003E452C	uses a global left out: src/work7/gpt15/variants/00102AB8/v0.cpp: a ptr loaded or stored through it
+003E4540	ok
+003E5120	ok
+003E6868	uses a global left out: src/work7/ds5/func_003E6894.cpp: a ptr loaded or stored through it
+003E6894	uses a global left out: src/work7/ds5/func_003E6894.cpp: a ptr loaded or stored through it
+003FD6D8	its machine code uses a global's address: 003FD6EC returns with a global's address in r0
+004001B4	uses _ZZN8Instance5resetEvE8identity, which names no address
+00400A64	uses a global left out: src/work7/ds5/func_00400A64.cpp: its address passed to a call
+00403FCC	uses _ZTV1S, which names no address
+00404350	ok
+00408458	ok
+0040E554	uses a global left out: src/work8/lead/matched_1020/0040E554.c: indexed by a variable
+00412BB4	uses __dso_handle, which names no address
+00413708	uses a global left out: read-only data
+004137E4	uses g_randSeed, which names no address
+00413810	uses a global left out: src/work8/lead/matched_1020/00413810.cpp: indexed by a variable
+00413ADC	uses a global left out: src/work8/lead/matched_1020/00413ADC.cpp: indexed by a variable
+00414FF0	uses __dso_handle, which names no address
+00419650	uses _ZTV1S, which names no address
+0041B9E0	uses a global left out: src/work7/gpt27/func_0041B9E0.cpp: indexed by a variable
+0041BAEC	uses a global left out: src/work7/gpt27/func_0041B9E0.cpp: indexed by a variable
+0041C81C	uses _ZZ7getListvE4list, which names no address
+0041D3F8	uses a global left out: src/work8/game_re2/float/barrier/pass/dehacked/0041D3F8.cpp: declared constant (read-only data)
+0041F7CC	ok
+0041F7DC	ok
+00421244	uses _ZTV1D, which names no address
+004265BC	uses a global left out: src/work8/fam_sti/func_005EC59C.cpp: defined by the source itself
+00427688	uses a global left out: src/work8/fam_sti/func_005EC59C.cpp: defined by the source itself
+0043283C	uses a global left out: src/work8/opus_tiny/f43283C.cpp: indexed by a variable
+00436700	uses a global left out: src/work7/gpt27/func_00436700.cpp: indexed by a variable
+0043672C	uses a global left out: src/work7/gpt27/func_0043672C.cpp: indexed by a variable
+00481810	uses a global left out: src/work7/ds5/f_00481810.cpp: its address used otherwise
+0048AB2C	uses a global left out: src/work8/audit_reloc/fix/src/0048AB2C.cpp: its address passed to a call
+0048F1EC	uses a global left out: src/work7/gpt28/func_0048F1EC.cpp: its address passed to a call
+0048F338	ok
+0049C1D4	uses g1, which names no address
+004AC854	uses a global left out: read-only data
+004B06FC	uses a global left out: src/work7/gpt20/func_004B06FC.cpp: indexed by a variable
+004B070C	uses a global left out: src/work7/gpt20/func_004B070C.cpp: indexed by a variable
+004F0240	uses a global left out: src/work8/fam_sti/func_005EC59C.cpp: defined by the source itself
+004F1998	uses a global left out: src/work7/gpt20/func_004F1998.cpp: declared constant (read-only data)
+004F7DFC	uses zeroVec3, which names no address
+004FAF94	uses a global left out: src/work5/templater/gen/func_004FAF94.cpp: its address returned
+00504C5C	uses a global left out: src/work8/lead/matched_1020/00504C5C.cpp: a ptr loaded or stored through it
+0050A4F0	uses a global left out: src/work5/templater/gen/func_0050A4F0.cpp: its address passed to a call
+0051E33C	uses _ZZN16RttiRoot0051E33C11getTypeInfoEvE6s_type, which names no address
+0051E5AC	uses a global left out: src/work5/templater/gen/func_0051E5AC.cpp: its address returned
+00527B5C	uses a global left out: src/work7/ds6/func_00527B5C.cpp: declared constant (read-only data)
+0052F24C	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0052FA40	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0053042C	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+00539BD4	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+00539F18	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0053A17C	uses _ZZN16RttiRoot0053A17C11getTypeInfoEvE6s_type, which names no address
+0053AB58	uses a global left out: src/work5/templater/gen/func_0053AB58.cpp: its address returned
+0053AD08	uses _ZZN16RttiRoot0053AD0811getTypeInfoEvE6s_type, which names no address
+0053ADA0	uses _ZZN16RttiRoot0053ADA011getTypeInfoEvE6s_type, which names no address
+0053F5E0	uses a global left out: src/work7/gpt15/func_00119E0C.cpp: its address used otherwise
+0053F5F4	uses a global left out: src/work7/gpt15/func_00119E0C.cpp: its address used otherwise
+0053F6D8	uses a global left out: src/work7/gpt15/func_00119E0C.cpp: its address used otherwise
+0053F910	uses a global left out: src/work7/gpt15/func_00119E0C.cpp: its address used otherwise
+0053F938	uses a global left out: src/work7/gpt15/func_00119E0C.cpp: its address used otherwise
+0053F998	uses a global left out: src/work7/gpt15/func_00119E0C.cpp: its address used otherwise
+0053FB04	uses a global left out: src/work7/gpt15/func_00119E0C.cpp: its address used otherwise
+0053FF0C	uses a global left out: src/work7/gpt15/func_00119E0C.cpp: its address used otherwise
+0053FF38	uses a global left out: src/work7/gpt15/func_00119E0C.cpp: its address used otherwise
+00541AD8	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+005420C0	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+005420CC	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+00542E14	uses a global left out: src/work8/fam_sti/func_005EC59C.cpp: defined by the source itself
+00544004	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0054642C	uses _ZZN16RttiRoot0054642C11getTypeInfoEvE6s_type, which names no address
+00546890	uses _ZZN16RttiRoot0054689011getTypeInfoEvE6s_type, which names no address
+00547F08	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+00548148	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+00548258	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0054B278	uses _ZZN16RttiRoot0054B27811getTypeInfoEvE6s_type, which names no address
+0054C998	ok
+0054D884	uses a global left out: src/work7/gpt21/func_0054D884.cpp: its address used otherwise
+0054EA88	uses a global left out: src/work8/lead/matched_1020/00289FF0.cpp: its address passed to a call
+0054EE38	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0054EF98	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0054F0F8	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+00550630	uses a global left out: read-only data
+00553B98	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+00557BB4	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+00557D14	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+00557E74	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+00557FD4	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+005598A8	uses a global left out: src/work5/templater/gen/func_005598A8.cpp: its address returned
+00559B54	uses a global left out: src/work5/templater/gen/func_00559B54.cpp: its address returned
+00559FFC	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0055AEDC	uses a global left out: a word that looks like an address (006F99CE at +0)
+0055C21C	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0055D770	uses a global left out: src/work5/templater/gen/func_0055D770.cpp: its address returned
+005602CC	uses a global left out: a word that looks like an address (006F99CE at +0)
+00568B4C	uses a global left out: src/work5/templater/gen/func_00568B4C.cpp: its address returned
+00568BCC	uses a global left out: src/work5/templater/gen/func_00568BCC.cpp: its address returned
+005691C8	uses a global left out: src/work5/templater/gen/func_005691C8.cpp: its address returned
+0056921C	uses a global left out: src/work5/templater/gen/func_0056921C.cpp: its address returned
+00569248	uses a global left out: src/work5/templater/gen/func_00569248.cpp: its address returned
+00569560	uses a global left out: src/work5/templater/gen/func_00569560.cpp: its address returned
+0056956C	uses a global left out: src/work5/templater/gen/func_0056956C.cpp: its address returned
+0056A100	uses a global left out: src/work5/templater/gen/func_0056A100.cpp: its address returned
+0056A198	uses a global left out: src/work5/templater/gen/func_0056A198.cpp: its address returned
+0056A238	uses a global left out: src/work5/templater/gen/func_0056A238.cpp: its address returned
+0056A448	uses a global left out: src/work7/gpt21/func_0056A448.cpp: its address used otherwise
+0056A988	uses a global left out: src/work8/H5/func_0056A988.cpp: indexed by a variable
+0056A9DC	uses a global left out: src/work8/H5/func_0056A9DC.cpp: indexed by a variable
+0056BB80	uses a global left out: src/work8/H4/func_0056BB80.cpp: indexed by a variable
+0056C524	uses a global left out: src/work8/H1/func_0056C524.cpp: indexed by a variable
+0056C588	uses a global left out: src/work8/audit_reloc/fix/src/0056C588.cpp: indexed by a variable
+0056F3D8	uses a global left out: src/work5/templater/gen/func_0056F3D8.cpp: its address returned
+0056F468	uses a global left out: src/work7/gpt29/func_0056F468.cpp: its address passed to a call
+005702FC	uses a global left out: src/work5/templater/gen/func_005702FC.cpp: its address returned
+00570308	uses a global left out: src/work5/templater/gen/func_00570308.cpp: its address returned
+00570334	uses a global left out: src/work5/templater/gen/func_00570334.cpp: its address returned
+00570340	uses a global left out: src/work5/templater/gen/func_00570340.cpp: its address returned
+0057036C	uses a global left out: src/work5/templater/gen/func_0057036C.cpp: its address returned
+00570378	uses a global left out: src/work5/templater/gen/func_00570378.cpp: its address returned
+005706BC	uses _ZZN16RttiRoot005706BC11getTypeInfoEvE6s_type, which names no address
+00570CA4	uses _ZZN16RttiRoot00570CA411getTypeInfoEvE6s_type, which names no address
+0057D630	uses _ZZN16RttiRoot0057D63011getTypeInfoEvE6s_type, which names no address
+0057D8EC	uses _ZZN16RttiRoot0057D8EC11getTypeInfoEvE6s_type, which names no address
+0057DFF4	uses _ZZN16RttiRoot0057DFF411getTypeInfoEvE6s_type, which names no address
+0057E448	uses _ZZN16RttiRoot0057E44811getTypeInfoEvE6s_type, which names no address
+0057FC8C	uses _ZZN16RttiRoot0057FC8C11getTypeInfoEvE6s_type, which names no address
+00580190	uses _ZZN16RttiRoot0058019011getTypeInfoEvE6s_type, which names no address
+00580860	uses _ZZN16RttiRoot0058086011getTypeInfoEvE6s_type, which names no address
+00580F90	uses _ZZN16RttiRoot00580F9011getTypeInfoEvE6s_type, which names no address
+00581A08	ok
+00583E90	uses a global left out: src/work8/lead/matched_1020/00583E90.c: declared constant (read-only data)
+00584208	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+00584E08	uses _ZZN16RttiRoot00584E0811getTypeInfoEvE6s_type, which names no address
+00588CA0	uses _ZZN16RttiRoot00588CA011getTypeInfoEvE6s_type, which names no address
+0058B6AC	uses _ZZN16RttiRoot0058B6AC11getTypeInfoEvE6s_type, which names no address
+0058C364	uses a global left out: src/work5/templater/gen/func_0050A4F0.cpp: its address passed to a call
+0058F008	uses a global left out: src/work5/templater/gen/func_0058F008.cpp: its address returned
+0058F0FC	uses a global left out: src/work5/templater/gen/func_0058F0FC.cpp: its address returned
+0058F2C4	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F2D0	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F2DC	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F2E8	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F2F4	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F310	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F31C	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F328	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F334	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F340	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F34C	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F368	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F374	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F380	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F38C	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F398	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F3A4	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F3B0	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F3BC	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F3C8	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F3DC	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F3F0	uses a global left out: src/work5/templater/gen/func_0052F24C.cpp: its address returned
+0058F8F0	uses a global left out: src/work7/gpt21/func_0058F8F0.cpp: declared constant (read-only data)
+00593214	uses data_hi, which names no address
+0059A214	uses g, which names no address
+0059A414	uses g, which names no address
+0059A4F0	uses data_hi, which names no address
+0059A548	uses a global left out: src/work8/fam_sti/func_0059A548.cpp: defined by the source itself
+0059A5F8	uses a global left out: src/work8/fam_sti/func_0059A5F8.cpp: defined by the source itself
+0059B17C	uses a global left out: src/work8/fam_sti/func_0059B17C.cpp: defined by the source itself
+0059B1A8	uses data_hi, which names no address
+0059F8A4	uses a global left out: src/work8/lead/matched_1020/0059F8A4_replace_pragma1126.cpp: indexed by a variable
+0059F908	uses data_hi, which names no address
+005A123C	uses a global left out: src/work8/fam_sti/func_005A123C.cpp: defined by the source itself
+005A14A0	uses data_hi, which names no address
+005A36A4	uses a global left out: src/work8/fam_sti/func_005A36A4.cpp: defined by the source itself
+005A3804	uses a global left out: src/work8/fam_sti/func_005A3804.cpp: defined by the source itself
+005A3960	uses g, which names no address
+005A3BC0	uses A, which names no address
+005A3F80	uses data_hi, which names no address
+005A7CC0	uses data_hi, which names no address
+005A7EC4	uses data_hi, which names no address
+005A8220	uses data_hi, which names no address
+005A8A74	uses data_hi, which names no address
+005AAFB4	uses data_hi, which names no address
+005AB178	uses data_hi, which names no address
+005AE988	uses g, which names no address
+005AEA44	uses data_hi, which names no address
+005AEA9C	uses __dso_handle, which names no address
+005AEF50	uses data_hi, which names no address
+005B2E98	uses data_hi, which names no address
+005B665C	uses a global left out: src/work8/fam_sti/func_005B665C.cpp: defined by the source itself
+005B7FAC	uses _ZN7Statics16invalid_0070F3D0E, which names no address
+005B8B50	uses data_hi, which names no address
+005B92F8	uses _ZN7Globals13high_00714980E, which names no address
+005B943C	uses data_hi, which names no address
+005B9468	uses data_hi, which names no address
+005B9494	uses data_hi, which names no address
+005B9704	uses A, which names no address
+005B9C90	uses data_hi, which names no address
+005B9CBC	uses a global left out: src/work8/lead/matched_1020/005B9CBC_replace_pragma1126.cpp: defined by the source itself
+005B9D70	uses data_hi, which names no address
+005BC990	uses a global left out: src/work8/fam_sti/func_005BC990.cpp: defined by the source itself
+005BD708	uses a global left out: src/work8/fam_sti/func_005BD708.cpp: defined by the source itself
+005BD8C4	uses data_hi, which names no address
+005C1A60	uses a global left out: src/work8/fam_sti/func_005C1A60.cpp: defined by the source itself
+005C1BCC	uses data_hi, which names no address
+005C20EC	uses a global left out: src/work8/fam_sti/func_005C20EC.cpp: defined by the source itself
+005C252C	uses data_hi, which names no address
+005C25D0	uses data_hi, which names no address
+005C280C	uses data_hi, which names no address
+005C2864	uses data_hi, which names no address
+005C28A8	uses data_hi, which names no address
+005C2E9C	uses data_hi, which names no address
+005C3EA0	uses _ZN16AttributeStatics7Globals13mode_0070B878E, which names no address
+005C3F44	uses data_hi, which names no address
+005C4138	uses a global left out: src/work8/fam_sti/func_005C4138.cpp: defined by the source itself
+005CB01C	uses data_hi, which names no address
+005CB3A0	uses a global left out: src/work8/fam_sti/func_005CB3A0.cpp: defined by the source itself
+005CB5BC	uses data_hi, which names no address
+005CB71C	uses data_hi, which names no address
+005CBF30	uses data_hi, which names no address
+005CDB0C	uses data_hi, which names no address
+005CDB38	uses _ZN1S7Globals13head_0070BA08E, which names no address
+005CDB6C	uses A, which names no address
+005CFFC0	uses a global left out: src/work8/fam_sti/func_005CFFC0.cpp: defined by the source itself
+005D01A4	uses data_hi, which names no address
+005D0988	uses a global left out: src/work8/fam_sti/func_005D0988.cpp: defined by the source itself
+005D0C5C	uses data_hi, which names no address
+005D0CB4	uses g, which names no address
+005D0D70	uses data_hi, which names no address
+005D0D9C	uses data_hi, which names no address
+005D0EDC	uses data_hi, which names no address
+005D0F34	uses g, which names no address
+005E389C	uses a global left out: src/work8/fam_sti/func_005E389C.cpp: defined by the source itself
+005E4618	uses a global left out: src/work8/fam_sti/func_005E4618.cpp: defined by the source itself
+005E4A50	uses a, which names no address
+005E4B70	uses data_hi, which names no address
+005E4B9C	uses data_hi, which names no address
+005E4FFC	uses a global left out: src/work8/fam_sti/func_005E4FFC.cpp: defined by the source itself
+005E5068	uses data_hi, which names no address
+005E5B78	uses a global left out: src/work8/fam_sti/func_005E5B78.cpp: defined by the source itself
+005EAEBC	uses a global left out: src/work8/fam_sti/func_005EAEBC.cpp: defined by the source itself
+005EB508	uses data_hi, which names no address
+005EB9C8	uses data_hi, which names no address
+005EB9F4	uses data_hi, which names no address
+005EBAFC	uses data_hi, which names no address
+005EBBA4	uses data_hi, which names no address
+005EC59C	uses a global left out: src/work8/fam_sti/func_005EC59C.cpp: defined by the source itself
+005EC89C	uses data_hi, which names no address
+005EDE38	uses A, which names no address
+005EDEC4	uses data_hi, which names no address
+005EDF1C	uses g, which names no address
+005EFA58	uses data_hi, which names no address
+005EFF74	uses data_hi, which names no address
+005F0590	uses a global left out: src/work8/fam_sti/func_005F0590.cpp: defined by the source itself
+005F24C4	uses data_hi, which names no address
+005F308C	uses data_hi, which names no address
+005F6764	uses a global left out: src/work8/fam_sti/func_005F6764.cpp: defined by the source itself
+005F689C	its machine code uses a global's address: 005F68B0 returns with a global's address in r0
+005F6A44	uses data_hi, which names no address
+005F7B24	uses data_hi, which names no address
+005FA79C	uses data_hi, which names no address
+005FD578	uses a global left out: src/work8/fam_sti/func_005FD578.cpp: defined by the source itself
+005FE5FC	uses data_hi, which names no address
+005FEF2C	uses a global left out: src/work8/H5/tmp/r2.cpp: a ptr loaded or stored through it
+006003B4	ok
+00600614	uses a global left out: src/work8/H5/tmp/r2.cpp: a ptr loaded or stored through it
+00600624	uses a global left out: src/work8/H5/tmp/r2.cpp: a ptr loaded or stored through it
+00600634	uses a global left out: src/work8/H5/tmp/r2.cpp: a ptr loaded or stored through it
+00601378	ok
+00601390	uses a global left out: src/work8/H5/tmp/r2.cpp: a ptr loaded or stored through it
+006013F0	uses a global left out: src/work8/H5/tmp/r2.cpp: a ptr loaded or stored through it
+00601450	uses a global left out: src/work8/H5/tmp/r2.cpp: a ptr loaded or stored through it
+006020AC	uses a global left out: src/work8/H5/tmp/r2.cpp: a ptr loaded or stored through it
+006020F0	uses a global left out: src/work8/H5/tmp/r2.cpp: a ptr loaded or stored through it
+006093F8	uses _ZTV11Derived6093, which names no address
+0060A368	uses _ZTV11Derived60A3, which names no address
+0060A410	uses _ZTV1D, which names no address
+00654B58	uses a global left out: src/work8/lead/matched_1020/001534C0.cpp: indexed by a variable

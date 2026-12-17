@@ -47,32 +47,42 @@ def reason(c, miss, out):
     return None, ""
 
 
-def ported():
-    """Add a docs/ported.tsv row for every function of the batch that has none: full, its upstream source, its ledger test."""
+def ported(story):
+    """Add a docs/ported.tsv row for every function of the batch that has none: full, its upstream source, its ledger test,
+    the story that brought it in; and correct the test group of the rows that have one."""
     path = os.path.join(ROOT, "docs", "ported.tsv")
     lines = open(path).read().splitlines()
     have = {l.split("\t")[0] for l in lines[1:]}
     rows = up.rows()
+    group = {addr: name for name, addrs in up.groups(rows).items() for addr in addrs}
+    moved = 0
+    for k, line in enumerate(lines):        # groups are cut in address order: a new function moves the ones after it
+        f = line.split("\t")
+        if f[0] in group and f[3].startswith("upstream_") and f[3] != group[f[0]]:
+            f[3] = group[f[0]]
+            lines[k] = "\t".join(f)
+            moved += 1
     added = 0
     for name, addrs in up.groups(rows).items():
         for addr in addrs:
             if addr in have:
                 continue
-            lines.append("\t".join([addr, "full", "%s (upstream source, built natively)" % rows[addr]["source"], name, "ALBW-88",
+            lines.append("\t".join([addr, "full", "%s (upstream source, built natively)" % rows[addr]["source"], name, story,
                                     "upstream's matched source linked as it is; against the original in Unicorn on drawn "
                                     "inputs reaching every instruction and both ways of every condition"]))
             added += 1
     open(path, "w").write("\n".join(lines) + "\n")
-    print("ported.tsv: %d rows added" % added)
+    print("ported.tsv: %d rows added, %d rows' test group corrected" % (added, moved))
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only")
     ap.add_argument("--ported", action="store_true", help="add the batch's rows to docs/ported.tsv and stop")
+    ap.add_argument("--story", default="ALBW-88", help="with --ported: the story the new rows came in with")
     a = ap.parse_args()
     if a.ported:
-        return ported()
+        return ported(a.story)
     rows = up.rows()
     addrs = a.only.split(",") if a.only else sorted(rows)
     failed = {}
@@ -92,7 +102,8 @@ def main():
     for k, addr in enumerate(addrs_ok):
         c = Checks()
         out = up.Outcome()
-        n, miss = up.test_function(c, addr, rows[addr], cli, lib, canon[addr], outcome=out)
+        n, miss = up.test_function(c, addr, rows[addr], cli, lib, canon[addr], outcome=out,
+                                   globals_=up.globals_with_spans([addr], rows))
         why, detail = reason(c, miss, out)
         if why:
             found[addr] = "%s\t%s\t%s\n" % (addr, why, detail.replace("\t", " ")[:600])

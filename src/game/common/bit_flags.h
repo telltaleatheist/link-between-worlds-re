@@ -22,6 +22,9 @@ bool flag_on_at_48(const uint8_t* self, uint32_t i);
 // clear.
 bool mask_bit_clear(const uint8_t* self, const uint8_t* item);
 
+// 0x003CD95C: turns off flag *n of the sixteen in the global g_0071612C (a number of 16 or more does nothing); returns n.
+uint32_t* clear_flag_0071612C(uint32_t* n);
+
 }  // namespace albw
 
 #endif

@@ -291,8 +291,9 @@ saturating, NaN to 0), then keeps the low bits (`sxth`, `uxth`, `strh`, `strb`, 
   `src/game/engine/fading_wave.cpp`, tested in `tests/differential/test_fading_wave.py`), so `0x00351CB0` came in beside it.
   `0x00394E74` reads the global `0x00709A38`, allowed by the ALBW-102 ruling (a global reached by name, holding no pointer,
   whose address is never stored): it is declared in `src/game/globals`, and its initializer `0x005F3414` is ported there
-  too (upstream's source for it defines the globals itself, so it is left out of `albw_game`). The other two unmatched
-  blockers stop:
+  too (upstream's source for it defines the globals itself, so it is left out of `albw_game`). ALBW-103 ported `0x003CD95C`,
+  which clears a flag of the global `0x0071612C` by name (`src/game/common/bit_flags.cpp`). The other two unmatched blockers
+  stop, and `blocked_by` carries what each waits for (`shared/blocker_notes.tsv`: "0014D9D8 (#693)"):
 
   | Function | Waits for |
   |---|---|
@@ -302,7 +303,6 @@ saturating, NaN to 0), then keeps the low bits (`sxth`, `uxth`, `strh`, `strb`, 
   | `0x003D56F0` | `0x003D56B8` (casts class) |
   | `0x003D5710` | `0x0010478C` (casts class) |
   | `0x0048F4E4` | `0x004905E0`, the angle table lookup (casts class) |
-  | `0x003CD95C` | the global `G_0071612C` |
   | `0x003DDE34` | the global `g_007A06F0` and `0x003DEC28` (layout class) |
 
   The 20 in the casts and layout classes wait for the 64-bit plan.

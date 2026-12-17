@@ -30,9 +30,10 @@ and fsum that the original's machine code shows too (hand_kinds): those function
 src/crt/arm_arith.h instead of linked from upstream.
 
 The `blocked_by` column says, for a `hand` function not yet ported (docs/ported.tsv), what keeps it from running in our
-program: "64-bit plan" for the casts and layout classes, else the game globals it uses and the callees not yet ported, by
-name and address, from tools/pointer_layout.py's JSON (PL_JSON). "-" when nothing does, or the function is ported or not
-`hand`. A batch tool can take up a function once its blockers are gone.
+program: "64-bit plan" for the casts and layout classes, else the game globals it uses that #846 does not allow
+(shared/game_globals.tsv) and the callees not yet ported, by name and address, from tools/pointer_layout.py's JSON (PL_JSON);
+a callee upstream never matched carries what it waits for (shared/blocker_notes.tsv), as "0014D9D8 (#693)". "-" when
+nothing does, or the function is ported or not `hand`. A batch tool can take up a function once its blockers are gone.
 """
 import argparse
 import collections
@@ -296,15 +297,39 @@ def ported_addresses():
         return {line.split("\t", 1)[0] for line in f if re.match(r"[0-9A-F]{8}\t", line)}
 
 
-def blocked_by(addr, cls, hand, layout, ported, inv):
+def blocker_notes():
+    """shared/blocker_notes.tsv: what a blocker upstream never matched waits for."""
+    out = {}
+    with open(os.path.join(REPO, "shared", "blocker_notes.tsv")) as f:
+        for line in f:
+            if re.match(r"[0-9A-F]{8}\t", line):
+                a, note = line.rstrip("\n").split("\t")[:2]
+                out[a] = note
+    return out
+
+
+def usable_globals():
+    """The globals ported code may use (shared/game_globals.tsv, verdict ok, under #846), by symbol."""
+    out = set()
+    path = os.path.join(REPO, "shared", "game_globals.tsv")
+    if os.path.exists(path):
+        for line in open(path):
+            f = line.rstrip("\n").split("\t")
+            if re.match(r"[0-9A-F]{8}$", f[0]) and f[-1] == "ok":
+                out.update(f[3].split(","))
+    return out
+
+
+def blocked_by(addr, cls, hand, layout, ported, inv, notes=None, usable=()):
     """What keeps a `hand` function from running in our program (the module's doc)."""
     if not hand or addr in ported:
         return "-"
     if cls != "free":
         return "64-bit plan"
     import upstream_batch
+    notes = notes or {}
     r = layout[addr]
-    parts = sorted(r["globals"])
+    parts = sorted(g for g in r["globals"] if g not in usable)
     for c in r["callees"]:
         ca = upstream_batch.name_address(c, inv)
         m = re.search(r"func_([0-9A-Fa-f]{8})", c)
@@ -313,13 +338,14 @@ def blocked_by(addr, cls, hand, layout, ported, inv):
         if ca is None:
             parts.append(c)
         elif ca not in ported:
-            parts.append(ca)
+            parts.append(ca + (" (%s)" % notes[ca] if ca in notes else ""))
     return ",".join(parts) or "-"
 
 
 def rewrite_blocked(tsv, layout_json):
     layout = json.load(open(layout_json))["functions"]
     ported, inv = ported_addresses(), {k.upper(): v for k, v in pointer_layout.inventory().items()}
+    notes, usable = blocker_notes(), usable_globals()
     lines = open(tsv).read().splitlines()
     out, cols = [], None
     for line in lines:
@@ -332,7 +358,7 @@ def rewrite_blocked(tsv, layout_json):
             out.append("\t".join(cols))
             continue
         r = dict(zip(cols, f))
-        r["blocked_by"] = blocked_by(r["address"], r["class"], r["hand"] != "-", layout, ported, inv)
+        r["blocked_by"] = blocked_by(r["address"], r["class"], r["hand"] != "-", layout, ported, inv, notes, usable)
         out.append("\t".join(r[c] for c in cols))
     open(tsv, "w").write("\n".join(out) + "\n")
 
@@ -428,7 +454,8 @@ def main():
             ported, invu = ported_addresses(), {k.upper(): v for k, v in inv.items()}
             for addr in sorted(rows):
                 src, counts, hand = rows[addr]
-                blocked = blocked_by(addr, classes.get(addr, ""), bool(hand), layout, ported, invu) if layout else "not checked"
+                blocked = blocked_by(addr, classes.get(addr, ""), bool(hand), layout, ported, invu, blocker_notes(), usable_globals()) \
+                    if layout else "not checked"
                 f.write("\t".join([addr, classes.get(addr, ""), src] + [str(counts.get(k, 0)) for k in PATTERNS] +
                                    [",".join(hand) or "-", blocked]) + "\n")
 

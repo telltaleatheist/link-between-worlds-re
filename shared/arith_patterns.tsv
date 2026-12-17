@@ -22,7 +22,7 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 00144C10	layout	src/work8/lead/matched_1020/00144C10.cpp	0	0	1	1	0	0	0	0	0	-	-
 00147BC8	layout	src/work8/lead/matched_1020/00147BC8.cpp	0	0	4	0	4	0	0	0	0	-	-
 0014F794	layout	src/work7/ds1/func_0014F794.cpp	0	0	1	0	1	0	0	0	0	-	-
-001507A8	free	src/work7/gpt24/func_001507A8.cpp	1	0	0	0	0	0	0	0	0	shift	0014D9D8
+001507A8	free	src/work7/gpt24/func_001507A8.cpp	1	0	0	0	0	0	0	0	0	shift	0014D9D8 (#693)
 00152F90	layout	src/work8/lead/matched_1020/00152F90_replace_weak2tmpl_1127.cpp	0	0	12	8	0	0	0	0	0	-	-
 001531E0	layout	src/work8/lead/matched_1020/001531E0_replace_weak2tmpl_1127.cpp	0	0	12	0	0	0	0	0	0	-	-
 00153230	free	src/work8/lead/matched_1020/00153230_replace_drafter_1211.cpp	0	0	7	7	0	0	0	0	0	-	-
@@ -319,7 +319,7 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 002F4FD0	casts	src/work8/lead/matched_1020/002F4FD0_replace_pragma1126.c	0	0	2	0	0	0	0	0	0	-	-
 002F5CBC	layout	src/work8/lead/matched_1020/002F5CBC_replace_weak2tmpl_1127.cpp	0	0	2	0	0	0	0	0	0	-	-
 002F653C	layout	src/work8/lead/matched_1020/002F653C_replace_weak2tmpl_1127.cpp	0	0	2	0	0	0	0	0	0	-	-
-002FAF84	free	src/work8/lead/matched_1020/002FAF84.c	1	0	0	0	0	0	0	0	0	shift	004F7A60
+002FAF84	free	src/work8/lead/matched_1020/002FAF84.c	1	0	0	0	0	0	0	0	0	shift	004F7A60 (64-bit plan)
 002FBE44	layout	src/work8/lead/matched_1020/002FBE44.cpp	0	0	1	0	0	0	0	0	0	-	-
 002FC480	layout	src/work8/lead/matched_1020/002FC480.cpp	0	0	1	0	0	0	0	0	0	-	-
 00301B90	layout	src/work8/lead/matched_1020/00301B90_replace_drafter_1211.cpp	0	0	0	0	0	1	1	0	0	fdiv_recip	64-bit plan
@@ -418,7 +418,7 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 003C4D2C	layout	src/work8/lead/matched_1020/003C4D2C_replace_pragma1126.c	0	0	2	0	1	0	0	0	0	-	-
 003CBDDC	free	src/work7/ds4/f_3CBDDC.cpp	0	0	0	0	0	0	0	0	2	-	-
 003CBE20	free	src/work7/ds7/hid/fl_3cbe20.cpp	0	0	0	0	0	0	0	0	1	-	-
-003CD95C	free	src/work8/lead/matched_1020/003CD95C.c	1	0	0	0	0	0	0	0	0	shift	G_0071612C
+003CD95C	free	src/work8/lead/matched_1020/003CD95C.c	1	0	0	0	0	0	0	0	0	shift	-
 003D56F0	free	src/work7/gpt26/func_003D56F0.cpp	1	0	0	0	0	0	0	0	0	shift	003D56B8
 003D5710	free	src/work7/gpt18/func_003D5710.cpp	1	0	0	0	0	0	0	0	0	shift	0010478C
 003D57CC	layout	src/work8/lead/matched_1020/003D57CC.c	1	0	0	0	0	0	0	0	0	shift	64-bit plan

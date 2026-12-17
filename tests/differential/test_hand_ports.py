@@ -1,5 +1,6 @@
 """Hand ports of upstream's functions whose arithmetic clang builds differently from armcc (ALBW-98; docs/arm-arithmetic.md, "What
-armcc emitted"; shared/hand_ported.tsv): shifts by a register and floats cut to 16 bits. Each runs as the original code in Unicorn
+armcc emitted"; shared/hand_ported.tsv): shifts by a register and floats cut to 16 bits, and one that clears a flag of a
+game global (ALBW-103). Each runs as the original code in Unicorn
 and as ours (tests/assets/leaf_cli.cpp) on the same registers and bytes, compared bit for bit, with cases drawn at each pattern's
 edge (shift amounts of 32 and up, and of 256 and up, where only the low byte counts; seconds that leave 16 bits), and every
 instruction and both outcomes of every condition reached (tests/leaf/leaf_run.py)."""
@@ -23,6 +24,7 @@ from check import float_inputs, test
 ARITH = ['src/crt/arm_arith.h']
 TIMES = ['src/game/player/frame_times.h', 'src/game/player/frame_times.cpp'] + ARITH
 FLAGS = ['src/game/common/bit_flags.h', 'src/game/common/bit_flags.cpp'] + ARITH
+GLOBAL_FLAGS = FLAGS + ['src/game/globals/globals.h', 'src/game/globals/globals.cpp']
 REPEAT = ['src/game/input/button_repeat.h', 'src/game/input/button_repeat.cpp'] + ARITH
 SLOTS = ['src/game/enemies/point_slots.h', 'src/game/enemies/point_slots.cpp'] + ARITH
 ME = ['tests/differential/test_hand_ports.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'src/crt/arm_float.h']
@@ -155,6 +157,31 @@ def flag_sets(c):
         cases.append({'ints': [0, 0], 'bufs': [rbytes(rng, 12), bytes(item)], 'ptr_regs': [0, 1]})
         cases.append({'ints': [0, 0], 'bufs': [with_word(bytes(12), 8, 1 << (i & 31)), bytes(item)], 'ptr_regs': [0, 1]})
     leaf_run.run(c, 0x54D758, 'mask_bit_clear', FLAGS, cases, regs=('r0',), size=32)
+
+
+@test('hand_flag_of_16', sources=GLOBAL_FLAGS + ME)
+def flag_of_16(c):
+    """0x003CD95C: turns off flag n of the sixteen in the global 0x0071612C, for every n up to 300 and the values where only the
+    low byte of the shift counts, over random and full flag words; the global is compared after the call, and the result must
+    be the argument."""
+    rng = random.Random(985)
+    saved = []
+
+    def pre(o, cs):
+        if not saved:
+            saved.append(o.read(0x71612C, 2))
+        o.write(0x71612C, struct.pack('<H', cs['ints'][1] & 0xFFFF))
+
+    def post(o, cs, out):
+        out['r1'] = struct.unpack('<H', o.read(0x71612C, 2))[0]
+        out['r0'] = 1 if out['r0'] == out['in'][0] else 0
+        o.write(0x71612C, saved[0])
+
+    cases = []
+    for n in AMOUNTS:
+        for g in (0xFFFF, 0, rng.getrandbits(16), 1 << (n & 15)):
+            cases.append({'ints': [0, g], 'bufs': [struct.pack('<I', n & 0xFFFFFFFF)], 'ptr_regs': [0]})
+    leaf_run.run(c, 0x3CD95C, 'clear_flag_0071612C', GLOBAL_FLAGS, cases, regs=('r0', 'r1'), size=52, pre=pre, post=post)
 
 
 @test('hand_button_repeat', sources=REPEAT + ME)

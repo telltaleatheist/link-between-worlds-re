@@ -1,5 +1,6 @@
 # upstream's functions ported by hand in our tree: for their arithmetic (shared/arith_patterns.tsv, the hand column; docs/arm-arithmetic.md),
-# or because upstream's source defines the game's globals itself. Upstream's source is left out of albw_game (CMakeLists.txt reads this), never edited.
+# or because upstream's source defines the game's globals itself, or a start-up initializer of a global upstream never matched (upstream_source -).
+# Upstream's source is left out of albw_game (CMakeLists.txt reads this), never edited.
 # callers_to_switch: upstream objects that still call the left-out function by its upstream name (nm -u over albw_game, ALBW-102);
 # they are in the casts or layout class, and the batch that brings them in calls our port instead
 address	ours	upstream_source	callers_to_switch
@@ -7,6 +8,7 @@ address	ours	upstream_source	callers_to_switch
 0017247C	src/game/player/frame_times.cpp set_record_flag	src/work7/gpt16/func_0017247C.cpp	-
 00259CC4	src/game/common/bit_flags.cpp set_flag_of_96	src/work8/lead/matched_1020/00259CC4.c	-
 00351CB0	src/game/engine/fading_wave.cpp step_two_fading_waves	src/work8/lead/matched_1020/00351CB0.cpp	-
+003CD95C	src/game/common/bit_flags.cpp clear_flag_0071612C	src/work8/lead/matched_1020/003CD95C.c	-
 0041376C	src/platform/audio/seq_math.cpp Lfo::curve (case 0)	src/work7/ds7/hid/f2u16.cpp	-
 0048ACAC	src/game/common/bit_count.cpp count_bits_through	src/work8/lead/matched_1020/0048ACAC_replace_pragma1126.c	0031B6A0 (calls func_0048ACAC by name)
 0048F4A4	src/game/input/button_repeat.cpp set_button_repeat	src/work8/lead/matched_1020/0048F4A4_replace_prov1.cpp	-
@@ -26,4 +28,6 @@ address	ours	upstream_source	callers_to_switch
 0052A1B4	src/game/common/bit_flags.cpp flag_on_at_13c	src/work8/opus_tiny/f52A1B4.cpp	-
 0054D758	src/game/common/bit_flags.cpp mask_bit_clear	src/work7/gpt21/func_0054D758.cpp	-
 00584A80	src/game/common/bit_flags.cpp flag_on_at_48	src/work8/opus_tiny/f584A80.cpp	-
+005E32F8	src/game/globals/globals.cpp init_globals_005E32F8	-	-
+005EE298	src/game/globals/globals.cpp init_globals_005EE298	-	-
 005F3414	src/game/globals/globals.cpp init_globals_005F3414	src/work8/lead/matched_1020/005F3414_replace_pragma1126.cpp	-

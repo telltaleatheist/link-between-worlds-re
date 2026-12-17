@@ -2,7 +2,8 @@
 
 Upstream (albw-decomp-ai) has byte-exact sources for most of the game's functions. Before the 64-bit plan is decided
 (docs/64bit.md, #834), the ones that can run in our program are those whose meaning no plan can change: this page says which
-they are, how each is checked against the original, and what was left out and why. The first batch came in with ALBW-88.
+they are, how each is checked against the original, and what was left out and why. The first batch came in with ALBW-88,
+the second, with game globals used by name, with ALBW-103.
 
 ## Which functions
 
@@ -12,9 +13,9 @@ The class is the inventory's `pointer_class` column (docs/port-inventory.tsv, fr
 
 `tools/upstream_batch.py` picks from the free class the functions whose source
 
-- uses no game global (writable or external data moves into the guest window under plan C), has no inline assembly, makes
-  no call through a pointer and declares no virtual function (objects of such a class hold a vtable pointer; the measure's
-  -O1 IR can lose its stores: `004942CC`, a destructor, is classed free and writes one at -O2);
+- uses only game globals that #846 allows (below, "Globals"), each of whose start-up initializers is ported in our tree; has
+  no inline assembly, makes no call through a pointer and declares no virtual function (objects of such a class hold a
+  vtable pointer; the measure's -O1 IR can lose its stores: `004942CC`, a destructor, is classed free and writes one at -O2);
 - exports exactly one function, this address's (a source several identical functions share serves each of them);
 - takes integers of 32 bits or fewer, pointers and floats (at most four of the first two and eight floats) and returns nothing,
   such an integer, a 64-bit integer or a float: what reaches the original in r0-r3 and s0-s7 and what the test can call;
@@ -30,10 +31,11 @@ that cannot pass, with the reason and the inputs that show it; `tools/upstream_b
 and their callers: `shared/upstream_linked.tsv`. The trial chooses; it records no pass. The passes are the ledger's.
 
     python3 tools/pointer_layout.py BUILD --jobs 12 --json pl.json --tsv shared/pointer_classes.tsv
-    python3 tools/upstream_batch.py pl.json
+    ALBW_CODE_BIN=... <test python> tools/game_globals.py pl.json BUILD --json-out gg.json   # shared/game_globals.tsv, global_users.tsv
+    python3 tools/upstream_batch.py pl.json --globals gg.json
     ALBW_CODE_BIN=... <test python> tools/upstream_trial.py
-    python3 tools/upstream_batch.py pl.json --exclude shared/upstream_excluded.tsv
-    <test python> tools/upstream_trial.py --ported          # their docs/ported.tsv rows
+    python3 tools/upstream_batch.py pl.json --globals gg.json --exclude shared/upstream_excluded.tsv
+    <test python> tools/upstream_trial.py --ported --story ALBW-<n>   # their docs/ported.tsv rows, and the groups moved
     python3 tools/port_progress.py --fill
 
 Free-class functions that turn out to depend on the pointer size after all get a note in the inventory's class column
@@ -67,6 +69,46 @@ reruns only its group. `tests/upstream/upstream_run.py` does the work:
   r0 and r1, a float in s0 where any NaN matches any NaN) and every buffer byte for byte.
 
 These sources are built with exactly `albw_game`'s flags, from the one list in `shared/game_flags.txt` (docs/build-native.md).
+
+## Globals
+
+Decision #846 (ALBW-102) allows a game global read or written by name, holding no pointer, whose address is never stored: code
+reaches it the same way however objects are laid out, so it means the same under plan A (#847). Each is defined once in
+`src/game/globals` (`albw::g_<address>`), starting at the original's load-time bytes, and set by its ported start-up initializer.
+
+`tools/game_globals.py` decides, for every free-class source that uses data (`shared/game_globals.tsv`, one row per global;
+`shared/global_users.tsv`, one per function):
+
+- **From the IR** (x86-64, -O1, as the measure compiles it): every use of the global is a load, a store or a constant-size copy
+  of the global or of a constant offset into it, of an integer or float type, and its declared type holds no pointer. Its
+  address passed, returned, stored, compared, cast or indexed by a variable leaves it out, and so does a source that defines
+  the global itself (one definition only) or declares it constant (read-only data is the game's, read from the player's copy).
+  The loads and stores give the bytes reached; a global's span is the most any source reaches.
+- **From the name**: the eight hex digits in the symbol (`data_00714858`, `g_00714858`, `G_0071612C`) are its 3DS address, in
+  the original's data or BSS. A symbol with no address (`__dso_handle`, `g`, a vtable) leaves its function out.
+- **From the machine code**: in each function that uses it, a register loaded from a literal pool with an address inside the
+  global is only ever the base of a load or store with an immediate offset (or of an add of a constant used the same way):
+  never stored, passed in the r0-r3 a callee takes (its declaration in the source says how many), handed to a tail call,
+  returned, moved or compared. A forward data flow over the function's blocks decides it. On the 183 functions whose IR passes
+  or returns a global's address, it flags 171; the other 12 escape in another function of the same source, or copy the global
+  with an `ldm` that the IR wrote as `memcpy`.
+- **From the start-up**: the original's static constructors (1,230 self-relative words at `0x006FD2C0`, called in order before
+  the game starts) all run in Unicorn, and the bytes each writes are recorded. A global's initializers are those that write its
+  span. Three stop in Unicorn (`005A39C8`, `005B9704`, `005F30B8`: they call out of what is mapped); one that refers to a
+  global leaves it out. Its words, as loaded and after start-up, must not look like addresses into the game's memory
+  (`0x00715918` holds two). Two globals whose spans overlap are left out: two names of one storage would need one definition.
+
+`tools/upstream_batch.py --globals` takes a function only when all of its globals qualify, its machine code passes, and every
+initializer of its globals is in `shared/hand_ported.tsv`. Initializers have no exported function (static members' constructors,
+or unmatched upstream), so they are decompiled by hand into `src/game/globals` and tested in `tests/differential/test_globals.py`:
+the original's memory from the first global an initializer writes to past the last is seeded with drawn bytes on both sides and
+compared after the call.
+
+In the tests, each upstream symbol of a global is renamed to our definition (llvm-objcopy) and `src/game/globals` is linked into
+the library. Every case draws the bytes of each global the function and its callees use: half the time the value the original's
+constructors leave (all of them run once in the shared Unicorn), otherwise drawn bytes. They are written at the 3DS address on
+the original's side and into our definition on ours, a touch inside a global's span counts as the function's own, and the
+globals are compared byte for byte after the call. A NaN in a global's words counts as a NaN input.
 
 ## What was left out
 
@@ -152,6 +194,28 @@ re-ran the batch with the result. Measured on main 9d7447dc's sources, with `sha
   of the `hand` column.
 - The trial now finds no function that plainly differs. The batch is **2,303 functions, 37.7 KB, from 1,122 sources**;
   the trial left out 84 (`does not build` 1, `wraps` 20, `not covered` 58, `no case` 2, `differs on NaN only` 3).
+
+## The second batch (ALBW-103)
+
+Measured with the measure's JSON of ALBW-98 (main c193248b's sources): of the 1,723 free-class functions that use data, 95
+qualify under the rules above (57 of 1,473 globals named by an address). The largest reasons they do not: a static constructor's
+`__dso_handle` (1,164), a global's address passed to a call (106) or returned (80), an unnamed `data_hi`/`data_lo` pair (58), a
+global indexed by a variable (38), a pointer loaded from a global (37), a global the source defines itself (36). With the batch's
+other rules, **62 functions using 18 globals come in, and one more caller they unblock (`003D5638`)**: the batch is now 2,366
+functions, 38.9 KB, from 1,185 sources. The trial left none of the 63 out. Not in: `0048F338`, whose global `0x0072599C` is also
+written by the 1,440-byte unmatched initializer `005A8AD0` (not ported here); `003CD95C`, whose shift by a register made it a
+hand port (`src/game/common/bit_flags.cpp`, test `hand_flag_of_16`); 31 others for the first batch's reasons (more than one
+exported function, a callee that does not qualify, the signature). The initializers ported by hand: `005EE298` and `005E32F8`
+(unmatched upstream, decompiled from the machine code). By subsystem, the 63:
+
+| Subsystem | Functions | KB |
+|---|---:|---:|
+| unknown | 32 | 0.68 |
+| sdk/system | 29 | 0.49 |
+| player | 2 | 0.07 |
+
+`docs/ported.tsv` has their rows (ALBW-103). Adding functions moves the ones after them into later test groups (groups are
+cut in address order); `tools/upstream_trial.py --ported` corrects the group named in each row.
 
 ## What this proves and what it does not
 

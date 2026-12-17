@@ -25,8 +25,9 @@ python3 tools/native_report.py build --log build.log                  # sort the
   "What armcc emitted", pattern 2. Besides those: 64-bit clang with `-std=gnu++14` / `gnu99`, include paths `src/crt` and
   `shared/include`, `-include src/crt/armcc_compat.h`, warnings off. `-ferror-limit=20` caps the errors shown per file.
   Each file is compiled through `tools/native_cc.py` (see Result).
-- Upstream's sources for the functions ported by hand in our tree (`shared/hand_ported.tsv`, 24 files;
-  docs/arm-arithmetic.md, "How each is handled") are left out of `albw_game`, so it builds 15,825 of the list's files.
+- Upstream's sources for the functions ported by hand in our tree (`shared/hand_ported.tsv`, 25 files;
+  docs/arm-arithmetic.md, "How each is handled") are left out of `albw_game`, so it builds 15,824 of the list's files (the table's rows with no upstream source are
+  initializers upstream never matched).
 - The sources come from `shared/native_sources.txt`, made by `tools/native_sources.py` from `functions.json`: every
   function with status `honest`, plus `hack` ones whose only reasons are source-shape tricks (`identical_arms`, `perm_t`,
   `dummy_local`, `volatile_dummy`, `__schedule_barrier`). Left out: `hack` with `asm` or `weak` (68 functions),
@@ -36,7 +37,7 @@ python3 tools/native_report.py build --log build.log                  # sort the
 
 ## Result
 
-Of the 15,825 source files `albw_game` builds (the list's 15,849 less the 24 left out for hand ports), **15,273 compile and 552
+Of the 15,824 source files `albw_game` builds (the list's 15,849 less the 25 left out for hand ports), **15,272 compile and 552
 do not (3.5 %)**, the same 552 as before the hand ports left; the first run (ALBW-21) had 13,138 and 2,711, the sweep (ALBW-28) 15,134
 and 715. 511 of
 the 552 fail (490 before: files that stopped on a header or a declaration now reach their pointer casts) because a pointer is cast to a 32-bit integer, on purpose (below). The full build (`ninja -k 0 -j10`, 20
@@ -102,7 +103,7 @@ bound for the files that also have a pointer cast.
 - A few C++ rules armcc did not enforce: a `goto` over an initialization (9); the address of a temporary and a literal
   suffix are hidden for now behind the pointer errors (13 files between them in the sweep before the pointer fix).
 
-The undefined symbols across the compiled objects are now **16,090** (before ALBW-30: 15,845; at ALBW-21: 12,208): the game's own
+The undefined symbols across the compiled objects are now **16,089** (before ALBW-30: 15,845; at ALBW-21: 12,208): the game's own
 functions and globals, system calls and the C library. Not sorted by kind, and not a link.
 
 <!-- generated:start -->
@@ -114,7 +115,7 @@ functions and globals, system calls and the C library. Not sorted by kind, and n
 | armcc __svc declaration |  | 1 | 1 | a compat header for __svc, plus a host stand-in for each system call |
 | call with the wrong arguments |  | 1 | 1 | usually a declaration that differs between files; case by case |
 | **failed** | **** | **552** | | |
-| compiled |  | 15,273 | | |
+| compiled |  | 15,272 | | |
 
 **pointer stored in a 32-bit integer** (511 files)
 

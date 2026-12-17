@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "../../crt/arm_arith.h"
+#include "../globals/globals.h"
 
 namespace albw {
 
@@ -43,6 +44,13 @@ bool mask_bit_clear(const uint8_t* self, const uint8_t* item) {   // 0x0054D758
     uint16_t index;
     memcpy(&index, item + 0x20, sizeof index);
     return (word_at(self, 8) & albw_lsl(1u, index & 0x1Fu)) == 0;
+}
+
+uint32_t* clear_flag_0071612C(uint32_t* n) {   // 0x003CD95C
+    const uint32_t bit = *n;
+    if (bit < 16 && (albw_lsr(g_0071612C, bit) & 1) != 0)          // lsr ip, r3, r1
+        g_0071612C = (uint16_t)(g_0071612C & ~albw_lsl(1u, bit));     // bic r1, r3, ip, lsl r1
+    return n;
 }
 
 }  // namespace albw

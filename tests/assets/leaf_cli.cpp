@@ -57,6 +57,15 @@ struct Call {
     uint32_t* PW(int reg) { return reinterpret_cast<uint32_t*>(PB(reg)); }
 };
 
+// Our globals laid over a buffer that mirrors the original's memory: each piece is a global and its offset in the buffer.
+struct Region {
+    struct Piece { void* at; uint32_t offset, size; };
+    uint8_t* buf;
+    std::vector<Piece> pieces;
+    void in() const { for (const Piece& p : pieces) memcpy(p.at, buf + p.offset, p.size); }
+    void out() const { for (const Piece& p : pieces) memcpy(buf + p.offset, p.at, p.size); }
+};
+
 static std::map<std::string, std::function<void(Call&)>> table() {
     std::map<std::string, std::function<void(Call&)>> t;
     t["busy_wait_countdown"] = [](Call& c) { c.r[0] = (uint32_t)busy_wait_countdown((int32_t)c.i[0]); };
@@ -106,14 +115,25 @@ static std::map<std::string, std::function<void(Call&)>> table() {
     // functions that reach the game's globals: the global comes in a register the original does not read and goes back in r1
     t["fading_wave_step"] = [](Call& c) { g_00709A38 = c.i[1]; c.r[0] = fading_wave_step(c.PB(0), g_sincos) ? 1 : 0; c.r[1] = g_00709A38; };
     t["step_two_fading_waves"] = [](Call& c) { g_00709A38 = c.i[1]; step_two_fading_waves(c.PB(0), g_sincos); c.r[1] = g_00709A38; };
-    t["init_globals_005F3414"] = [](Call& c) {   // seeded from r1-r3, then the three globals back in r0-r3 and s0
-        g_00709A38 = c.i[1];
-        g_00709A40 = (int64_t)(((uint64_t)~c.i[2] << 32) | c.i[2]);
-        g_00709A48 = (int64_t)(((uint64_t)~c.i[3] << 32) | c.i[3]);
-        init_globals_005F3414();
-        c.r[0] = g_00709A38;
-        c.r[1] = (uint32_t)g_00709A40; c.r[2] = (uint32_t)((uint64_t)g_00709A40 >> 32);
-        c.r[3] = (uint32_t)g_00709A48; c.s0 = (uint32_t)((uint64_t)g_00709A48 >> 32);
+    // start-up initializers: buffer 0 mirrors the original's memory from the first global on, copied into our globals
+    // before the call and back after it (the bytes between them are no global of ours and stay as they came)
+    t["init_globals_005F3414"] = [](Call& c) {
+        Region r{c.PB(0), {{&g_00709A38, 0, 4}, {&g_00709A40, 8, 8}, {&g_00709A48, 0x10, 8}}};
+        r.in(); init_globals_005F3414(); r.out();
+    };
+    t["init_globals_005EE298"] = [](Call& c) {
+        Region r{c.PB(0), {{g_00708920, 0, 0x14}, {&g_00708938, 0x18, 8}, {&g_00708940, 0x20, 8}}};
+        r.in(); init_globals_005EE298(); r.out();
+    };
+    t["init_globals_005E32F8"] = [](Call& c) {
+        Region r{c.PB(0), {{g_00710DA8, 0, 24}, {&g_00710DD0, 0x28, 8}, {&g_00710DD8, 0x30, 8}}};
+        r.in(); init_globals_005E32F8(); r.out();
+    };
+    // the global comes in r1 and goes back in r1; r0 is 1 when the result is the argument
+    t["clear_flag_0071612C"] = [](Call& c) {
+        g_0071612C = (uint16_t)c.i[1];
+        c.r[0] = clear_flag_0071612C(c.PW(0)) == c.PW(0) ? 1 : 0;
+        c.r[1] = g_0071612C;
     };
     t["mtx34_zero"] = [](Call& c) { mtx34_zero(c.P(0)); };
     t["mtx34_identity"] = [](Call& c) { mtx34_identity(c.P(0)); };

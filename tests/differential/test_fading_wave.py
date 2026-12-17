@@ -1,5 +1,5 @@
-"""Decompiled by hand from the machine code (upstream never matched 0x00394E74; ALBW-102): the fading wave and its caller, and the
-initializer of the global it reads (src/game/engine/fading_wave.cpp, src/game/globals/globals.cpp). Each runs as the original code
+"""Decompiled by hand from the machine code (upstream never matched 0x00394E74; ALBW-102): the fading wave and its caller
+(src/game/engine/fading_wave.cpp), reading the global 0x00709A38 (its initializer's test is in test_globals.py). Each runs as the original code
 in Unicorn and as ours (tests/assets/leaf_cli.cpp) on the same registers, bytes and globals, compared bit for bit, the globals
 after the call included, with every instruction and both outcomes of every condition reached (tests/leaf/leaf_run.py)."""
 import importlib.util
@@ -24,7 +24,7 @@ GLOBALS = ['src/game/globals/globals.h', 'src/game/globals/globals.cpp']
 WAVE = ['src/game/engine/fading_wave.h', 'src/game/engine/fading_wave.cpp', 'src/game/engine/mtx_math.h'] + GLOBALS + ARITH
 ME = ['tests/differential/test_fading_wave.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'src/crt/arm_float.h']
 
-G38, G40, G48 = 0x709A38, 0x709A40, 0x709A48
+G38 = 0x709A38
 INITIALIZED = 0x27100000          # what 0x005F3414 leaves in 0x00709A38
 
 
@@ -105,26 +105,3 @@ def two_waves(c):
         b[0x2C:0x44] = ws[2 * k + 1]
         cases.append({'ints': [0, global_values(rng)], 'bufs': [bytes(b)], 'ptr_regs': [0]})
     leaf_run.run(c, 0x351CB0, 'step_two_fading_waves', WAVE, cases, regs=('r1',), size=72, pre=g.pre, post=g.post)
-
-
-@test('decomp_globals_005F3414', sources=GLOBALS + ME)
-def init_globals(c):
-    """0x005F3414: the three globals, seeded with other values first, as it leaves them."""
-    rng = random.Random(1023)
-    saved = []
-
-    def pre(o, cs):
-        if not saved:
-            saved.append(o.read(G38, 0x18))
-        s38, s40, s48 = cs['ints'][1:4]
-        o.write(G38, struct.pack('<I', s38))
-        o.write(G40, struct.pack('<II', s40, u32(~s40)))
-        o.write(G48, struct.pack('<II', s48, u32(~s48)))
-
-    def post(o, cs, out):
-        out.update(r0=o.read_u32(G38), r1=o.read_u32(G40), r2=o.read_u32(G40 + 4), r3=o.read_u32(G48), s0=o.read_u32(G48 + 4))
-        o.write(G38, saved[0])
-
-    cases = [{'ints': [0, rng.getrandbits(32), rng.getrandbits(32), rng.getrandbits(32)]} for _ in range(20)]
-    cases.append({'ints': [0, 0, 0, 0]})
-    leaf_run.run(c, 0x5F3414, 'init_globals_005F3414', GLOBALS, cases, regs=('r0', 'r1', 'r2', 'r3', 's0'), size=60, pre=pre, post=post)
