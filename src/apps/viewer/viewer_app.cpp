@@ -379,6 +379,7 @@ int run_viewer(int argc, const char* const* argv) {
         say("Viewer", std::string("The window could not be made: ") + SDL_GetError(), true);
         if (ren) SDL_DestroyRenderer(ren);
         if (window) SDL_DestroyWindow(window);
+        v.audio().close();   // SDL_Quit destroys the audio stream, so ours goes first
         SDL_Quit();
         return 1;
     }
@@ -421,6 +422,7 @@ int run_viewer(int argc, const char* const* argv) {
     SDL_DestroyTexture(tex);
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(window);
+    v.audio().close();   // SDL_Quit destroys the audio stream, so ours goes first
     SDL_Quit();
     return 0;
 }
