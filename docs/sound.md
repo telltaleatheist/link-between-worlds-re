@@ -247,7 +247,7 @@ matters most, because the state machines' handlers are stored as data (see "The 
 
 ### What it is
 
-`0x00103230` makes the sound singleton once: a 0x84-byte object at `0x00711F50`, built by `0x00105DBC`. That constructor
+`0x00103230` makes the sound singleton once: a 0x84-byte object, allocated from a heap and built by `0x00105DBC`; its pointer is kept in the word at `0x00711F50` (`0x00103230` tests that word, stores the new object into it, and 475 functions load that word as a literal; ALBW-124). That constructor
 makes fourteen member objects (at +0x20 to +0x54: record pools and lists, 0x00107CFC, 0x00107C90, 0x00109758, 0x001097A4,
 0x001095EC, 0x001064F8, 0x001078C0, 0x00107AF8, 0x00106FC4, 0x00107AE0, 0x00107E6C, **0x00107018**, **0x00106714**,
 0x00107D38), passes the archive path `rom:/World/Sound/Jack.bcsar` (string at 0x00106010) to `0x00109790`, which stores it
@@ -273,8 +273,7 @@ credits, a race, the last boss). That is the names' reading, **not verified agai
 `0x0010BEC4` stores a name in record `k` (copies up to 0x40 bytes, 0x24 bytes a record). `0x0010BB50` changes the state:
 it reads the current state (a signed byte at +4, -1 for none), calls that state's exit handler from the table at +0x20,
 stores the new state, and calls its entry handler from the table at +0x18; `0x0010BC94` is the same code for a second object
-layout (0x144 bytes on). Each state has two 8-byte slots in the +0x18 table and one in each of +0x1C and +0x20 (the
-builders copy them in, state by state; **which slot is the enter, update and exit handler is not decoded**). They are
+layout (0x144 bytes on). Each state has one 8-byte entry in each of three arrays (+0x18, +0x1C, +0x20; see "The loose ends" below for which is which). They are
 8-byte pointer-to-member entries (a function address and an adjustment, always 0 here).
 
 ### The handlers: where the game's music choices are
@@ -292,7 +291,7 @@ The handlers are stored as data in the tables above, so no call edge reaches the
   0x002587A8, 0x00258830, 0x002583E4, 0x00257E5C, 0x0025915C, 0x0025825C, 0x00258778, 0x0025808C, 0x002585A0, 0x0025862C,
   0x00258B2C, 0x00258890, 0x00258C68, 0x00258B6C and two 4-byte no-ops. The tables hold more rows than the 11 states'
   worth of handlers read here; what each row is was not decoded. A further run of handler-like addresses follows the
-  second table (0x003217B0 to 0x0032181C, nine entries); **whose they are is not checked**.
+  second table (0x003217B0 to 0x0032181C): these are not state handlers; they are the entries of a seventeen-command table, see "The loose ends".
 
 In all, about **9.4 KB** of handler code in three groups. **0x00259E44** is the handler in the second row of the first table
 (the `Normal` state by table order, not checked against the registering code), and it calls `0x005382AC`, the room-music
@@ -420,21 +419,102 @@ no function there names a sound, a voice or a wave.
 | The first machine's handlers, with the room-music chooser | the 21 handlers (4.9 KB) and 0x005382AC with its neighbors (about 3.5 KB, read in "Room music") | about 8.4 KB |
 | The second and third machines' handlers | 7 handlers (1 KB) and about 18 (3.3 KB) | about 4.3 KB |
 | The name lookup and the range evaluators | 0x00110B44 (weighted pick by name), 0x001110BC (ramp start), 0x001114C0, 0x00111610, 0x00111764, 0x001118F8 (random float and integer ranges) | about 1.9 KB |
-| Find what the survey missed | where `Jack.bcsar` is opened; whose the handler-like run at 0x003217B0 is; what the (c) group is (8 KB, mostly pools) | 8.1 KB to place |
+| The sound command table | the 17 command functions at 0x006A37F0 (play by index, stop, set a flag, set a mode), with 0x0025BDA4 (play a name), 0x0025B970 and 0x00296D70 behind them; none of these was in the 102 | 1.2 KB for the 17; about 2.5 KB with the three behind them |
+| Loose ends | where `Jack.bcsar` is opened (still not found, see below); what the pools hold (placed below) | none to place; the opener stays open |
 
 A few facts that bear on the port, each marked as read:
 
-- **The random numbers.** The range evaluators and the name lookup draw from a generator at `0x0079D770` when given none, or
-  from one seeded from the tick (`0x0010FD28`, then `0x00111A64`). That is **not** the global generator, which is at
-  `0x00715388` (docs/native-objects.md). So the sound's random choices do not move the game's random numbers, which the
-  glitch catalog depends on (docs/glitches.md, R-items). **Not checked:** every caller that passes a generator; one that
-  passes the global one would change that.
+- **The random numbers** are placed in "The loose ends" below: the range evaluators use the default generator at `0x0079D770`
+  (a separate instance, seeded once from the system tick), the name lookup makes its own tick-seeded generator on its stack, and
+  none of them touches the global generator at `0x00715388` (docs/native-objects.md), so the sound's draws do not move the
+  game's random numbers that the glitch catalog depends on (docs/glitches.md, R-items).
 - **What a handler gives back** is a sound name, passed on to the player. Porting the handlers replaces
   `shared/room_music.toml` for the rooms (the flag table and the viewer's model in `src/apps/viewer/room_music.cpp`), once
   the handler's inputs (the game object, the flags, the playing names) come from the ported game; until then the model stays
   as the check on the port.
-- **No stream or file is opened by anything in this walk.** If the original reads `Jack.bcsar` through the file-device layer
-  the main already ports, the call is in code not reached by direct calls from 0x00103230.
+- **No stream or file is opened by anything in this walk**, and ALBW-124 did not find the opener either (what was searched is
+  under "The loose ends").
+
+### The loose ends (ALBW-124)
+
+Each item read from the disassembly and the data tables of `code.bin`; "not found" says what was searched.
+
+**Which slot is enter, update and exit.** In `0x0010BB50` (and its twin `0x0010BC94`): the old state's handler is called from
+the array at **+0x20** (exit), then the byte at +4 takes the new state, then the new state's handler is called from the array
+at **+0x18** (enter). The arrays are indexed by the state number times 8 (one 8-byte pointer-to-member each). The first
+machine's builder `0x00106714` allocates the +0x18 table as 0x130 bytes (two runs of 19 entries) and sets **+0x1C to the second
+run**; it fills the +0x18 and +0x20 entries of every state with the table's first and third entries at `0x006A43D4` (both
+all-zero, so enter and exit do nothing), and fills the +0x1C entry of each state from the following table entries
+(`0x259350`, `0x25B614`, `0x259D28`, ...). So **for the first machine the 21 handlers are the +0x1C slot, which nothing in the
+state change reads: by elimination the per-frame handler**. The code that calls the +0x1C slot was **not found**: a scan of
+the 121 functions of this survey for a load from +0x1C followed by an index and an indirect call found only the builders. The
+second and third machines share the same change code, but their builders fill the arrays in another layout and were **not**
+read slot by slot, so the same split is **not checked** for them. (The earlier text of this doc, "two 8-byte slots in the
++0x18 table", was a misreading of that 0x130-byte allocation.)
+
+**0x003217B0 to 0x0032181C.** They are entries of a **table of seventeen command functions** at `0x006A37F0` (8 bytes each,
+the second word zero), copied into a 0x110-byte block of 16-byte records by `0x00107D38`, the object stored at +0x54 of the
+singleton (0x00105F18 to 0x00105F28). Read: `0x003217B0` takes an index below 0x47, takes the name at that index of the table at `0x00711FC8` and passes it
+to `0x0025BDA4` with the singleton's member at +0x40 (play a sound by name); `0x00321738` is the same shape; `0x00321800` passes
+an index of 0 or more to `0x00297298`, which calls `0x00296D70` on the singleton's +0x4C member (the second machine);
+`0x00321610` and `0x0032153C` set a halfword at +0x74 and +0x76 of the singleton to 0 or 1; `0x0032181C`, `0x0032140C` and
+`0x00321690` take an index below 13 and build a name into a 0x40-byte buffer from a 12-byte-row table at `0x007120E4` before a
+call. The nine entries after the first eight (`0x321634, 0x321560, 0x321570, 0x321650, 0x3213FC, 0x3214AC, 0x3214F4, 0x321678,
+0x321660`) are small setters and getters of the singleton's fields (not read one by one). All seventeen: 1,248 bytes by the
+inventory's sizes; **none was in the 102 above**, and none is ported. Who calls the command table (the object at +0x54) is **not
+found**; the names and the 0x40-byte buffers suggest scripted sound commands, which is a guess.
+
+**The (c) group (8 KB).** The singleton's members are made in the order of `0x00105DBC`; each (c) constructor is one of them:
+
+| Offset | Constructor | What it makes |
+|---|---|---|
+| +0x20 | 0x00107CFC | 0x8C-byte object over 0x0010B6E0 |
+| +0x24 | 0x00107C90 | 0x1A8-byte object over 0x0010B64C |
+| +0x28 | 0x00109758 | list head (0x00105F80 to 0x00105F88 sets the +0x20 object as its second word, and 0x00105FB4 to 0x00105FE0 append the +0x2C and +0x34 objects to it) |
+| +0x2C | 0x001097A4 | 0x30-byte object that holds the archive path (below) |
+| +0x30 | 0x001095EC | 0x1C-byte object |
+| +0x34 | 0x001064F8 | 0xA4-byte object with float blocks |
+| +0x38 | 0x001078C0 | 0x94-byte object, pool of 96 records of 0x50 bytes |
+| +0x3C | 0x00107AF8 | pool of 128 records of 0x138 bytes |
+| +0x40 | 0x00106FC4 | the ring that the play-by-name calls fill (an empty ring, indices -1, -1, 0x00FFFFFF) |
+| +0x44 | 0x00107AE0 | list, records of 0x18 bytes |
+| +0x48 | 0x00107E6C | pool of 32 records of 0xAC bytes |
+| +0x4C | 0x00107018 | the second machine |
+| +0x50 | 0x00106714 | the first machine |
+| +0x54 | 0x00107D38 | the seventeen-command block |
+| +0x58 | none | set to 0 (0x00105F24); the third machine's builder 0x00109E58 is **not** called from 0x00105DBC (its caller was not looked for here) |
+
+So the pools belong to the singleton's sound-request side (the ring at +0x40 receives requests by name from the command
+functions and the handlers: `0x0025BDA4` takes a name and an object, walks a free-record chain through the helpers `0x002DEB34` and `0x002DEAC8`, fills a record with `0x001E035C` and appends it to an array at +0x58 of its object; read only roughly). What each pool's
+records hold (a voice, a request, a fade) was **not decoded**; "request records" is the best reading and is not checked. The
+constructors stay (c)-sized (about 8 KB of pool and float constructors), to be ported as plain structures together with the
+core story, since the game only reaches the members through the singleton.
+
+**Where Jack.bcsar is opened: not found.** Searched: the string `rom:/World/Sound/Jack.bcsar` occurs once, in the literal pool of
+`0x00105DBC` (read at 0x00105FA0, a stack record of a string-class vtable `0x006F5988` and the string pointer, handed to
+`0x00109790`, which copies the string pointer to +0x24 of the +0x2C object and sets a flag byte at +4). A second, relative form
+`Sound/Jack.bcsar` is in the literal pool of the static initializer `0x0059F24C`, which writes it as the second word of a small
+record at `0x00711F88` (the first word zero; a 1 MB size and a destructor `0x00119024` registered next to it). No function
+reads a literal for `0x00711F88` except that initializer, and a scan of the 121 functions of the survey for a read of +0x24 of
+the +0x2C object found none. The system call that opens a file directly (`0x08030204`) is built only in `0x0010F7EC`, whose
+callers (`0x0010DC6C`, `0x0010EC5C`, `0x003C8BF0`) are the log and print path and one function outside the sound code: **not
+the sound archive**. So the archive is read through code that was not reached, most likely the sound library's own loader
+(not located). Not traced.
+
+**The generator at 0x0079D770.** It is a `sead::Random` (xorshift128: `0x00111A64` is its 32-bit draw, `0x0010FD28` its seed
+from the system tick, a call to system call 0x28, with the usual 0x6C078965 multiplier; note #851). It is seeded **once, at
+start**, by the static initializer `0x005B9704` (an entry of the initializer table, at `0x006FE210` as an offset), which also
+clears two 8-byte globals at `0x00714CC8` and `0x00714CD0`. The literal `0x0079D770` occurs in exactly five functions:
+`0x005B9704` and the four range evaluators `0x001114C0` (float between bounds), `0x00111610`, `0x00111764` and `0x001118F8`,
+which use it when the generator they are given is null. Every call to the evaluators that was found passes null: `0x00110EE8`
+(its calls to the evaluators), `0x00299C04` and its helper `0x0029A460`, `0x00391CEC` and its helper `0x0039222C`; `0x00110EE8` is reached from
+`0x00110988` (callers `0x001100CC`, `0x00110244`, `0x004A6694`), `0x00299C04` from the vtable entry `0x002999EC` (data word at
+`0x006DA754`), `0x00391CEC` from the data word at `0x006E70C8`. None of the callers loads the global generator's address
+`0x00715388`. A corrected earlier claim: **the name lookup `0x00110B44` does not use 0x0079D770**: it seeds a generator on its
+own stack with `0x0010FD28` (so from the tick, every call) and draws once with `0x00111A64`. So the sound's draws never touch the
+game's global generator; `0x00111A64` itself is the shared `sead::Random` draw that about 600 functions call, so it is ported
+once with the shared random code, not with the sound. Not checked: whether any caller that passes a non-null generator exists
+(none found among the callers above); whether the callers of the vtable-entered functions pass anything else.
 
 ### Anomalies noted, not chased
 
