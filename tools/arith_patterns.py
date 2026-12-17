@@ -2,7 +2,8 @@
 """Find, in every upstream source, the arithmetic that comes out differently when clang builds it instead of armcc, and
 check each constant compare and constant division against what armcc emitted in the original (read-only; reports).
 
-    python3 tools/arith_patterns.py BUILD_DIR [--jobs 12] [--tsv shared/arith_patterns.tsv] [--md OUT.md]
+    python3 tools/arith_patterns.py BUILD_DIR [--jobs 12] [--tsv shared/arith_patterns.tsv] [--md OUT.md] [--layout PL_JSON]
+    python3 tools/arith_patterns.py --blocked PL_JSON --tsv shared/arith_patterns.tsv     # only the blocked_by column, again
 
 BUILD_DIR is a configured native build (compile_commands.json); each source of `albw_game` is compiled to LLVM IR for a
 32-bit target at -O1 (tools/pointer_layout.py's compile step) and its functions are read for (docs/arm-arithmetic.md,
@@ -27,6 +28,11 @@ counted as compared as integers (`fcmp_const_int`); a constant division whose co
 of the function is counted as multiplied (`fdiv_recip`). The `hand` column lists the patterns of shift, narrow, fdiv_recip
 and fsum that the original's machine code shows too (hand_kinds): those functions are ported by hand with
 src/crt/arm_arith.h instead of linked from upstream.
+
+The `blocked_by` column says, for a `hand` function not yet ported (docs/ported.tsv), what keeps it from running in our
+program: "64-bit plan" for the casts and layout classes, else the game globals it uses and the callees not yet ported, by
+name and address, from tools/pointer_layout.py's JSON (PL_JSON). "-" when nothing does, or the function is ported or not
+`hand`. A batch tool can take up a function once its blockers are gone.
 """
 import argparse
 import collections
@@ -285,15 +291,66 @@ def original_scan(code, inv):
     return n, ex
 
 
+def ported_addresses():
+    with open(os.path.join(REPO, "docs", "ported.tsv")) as f:
+        return {line.split("\t", 1)[0] for line in f if re.match(r"[0-9A-F]{8}\t", line)}
+
+
+def blocked_by(addr, cls, hand, layout, ported, inv):
+    """What keeps a `hand` function from running in our program (the module's doc)."""
+    if not hand or addr in ported:
+        return "-"
+    if cls != "free":
+        return "64-bit plan"
+    import upstream_batch
+    r = layout[addr]
+    parts = sorted(r["globals"])
+    for c in r["callees"]:
+        ca = upstream_batch.name_address(c, inv)
+        m = re.search(r"func_([0-9A-Fa-f]{8})", c)
+        if ca is None and m and m.group(1).upper() in inv:     # a mangled name runs on into hex: _Z13func_004905E0f
+            ca = m.group(1).upper()
+        if ca is None:
+            parts.append(c)
+        elif ca not in ported:
+            parts.append(ca)
+    return ",".join(parts) or "-"
+
+
+def rewrite_blocked(tsv, layout_json):
+    layout = json.load(open(layout_json))["functions"]
+    ported, inv = ported_addresses(), {k.upper(): v for k, v in pointer_layout.inventory().items()}
+    lines = open(tsv).read().splitlines()
+    out, cols = [], None
+    for line in lines:
+        if line.startswith("#"):
+            out.append(line)
+            continue
+        f = line.split("\t")
+        if cols is None:
+            cols = f if "blocked_by" in f else f + ["blocked_by"]
+            out.append("\t".join(cols))
+            continue
+        r = dict(zip(cols, f))
+        r["blocked_by"] = blocked_by(r["address"], r["class"], r["hand"] != "-", layout, ported, inv)
+        out.append("\t".join(r[c] for c in cols))
+    open(tsv, "w").write("\n".join(out) + "\n")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("build")
+    ap.add_argument("build", nargs="?")
     ap.add_argument("--jobs", type=int, default=10)
     ap.add_argument("--tsv")
     ap.add_argument("--md")
     ap.add_argument("--code-bin", default=os.environ.get("ALBW_CODE_BIN", os.path.join(REPO, "code.bin")))
     ap.add_argument("--original", action="store_true", help="only the original's side: what armcc emitted, over all of code.bin")
+    ap.add_argument("--layout", help="tools/pointer_layout.py's JSON, for the blocked_by column")
+    ap.add_argument("--blocked", metavar="PL_JSON", help="only refill the blocked_by column of --tsv from this JSON")
     a = ap.parse_args()
+    if a.blocked:
+        rewrite_blocked(a.tsv, a.blocked)
+        return
     inv = pointer_layout.inventory()
     if a.original:
         n, ex = original_scan(open(a.code_bin, "rb").read(), {"%08X" % int(k, 16): v for k, v in inv.items()})
@@ -304,7 +361,7 @@ def main():
     for addr, f in json.load(open(os.path.join(REPO, "functions.json"))).items():
         if f.get("path"):
             by_file[os.path.join(REPO, f["path"])].append(addr.upper())
-    entries = [e for e in json.load(open(os.path.join(a.build, "compile_commands.json"))) if "albw_game.dir" in e["command"]]
+    entries = pointer_layout.game_entries(a.build)
     scratch = tempfile.mkdtemp(prefix="arith_patterns_", dir=a.build)
     found, failed = {}, 0
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
@@ -366,11 +423,14 @@ def main():
         with open(a.tsv, "w") as f:
             f.write("# upstream's functions whose arithmetic clang builds differently from armcc unless a helper or flag covers it "
                     "(tools/arith_patterns.py; docs/arm-arithmetic.md): occurrences per pattern\n")
-            f.write("address\tclass\tsource\t" + "\t".join(PATTERNS) + "\thand\n")
+            f.write("address\tclass\tsource\t" + "\t".join(PATTERNS) + "\thand\tblocked_by\n")
+            layout = json.load(open(a.layout))["functions"] if a.layout else None
+            ported, invu = ported_addresses(), {k.upper(): v for k, v in inv.items()}
             for addr in sorted(rows):
                 src, counts, hand = rows[addr]
+                blocked = blocked_by(addr, classes.get(addr, ""), bool(hand), layout, ported, invu) if layout else "not checked"
                 f.write("\t".join([addr, classes.get(addr, ""), src] + [str(counts.get(k, 0)) for k in PATTERNS] +
-                                   [",".join(hand) or "-"]) + "\n")
+                                   [",".join(hand) or "-", blocked]) + "\n")
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "../../crt/arm_arith.h"
 #include "../../crt/game_sine.h"
 
 namespace albw_audio {
@@ -314,7 +315,7 @@ float Lfo::curve(uint8_t mode, float x, SeqRandom& rng) {
     switch (mode) {
     case 0: {   // game 0x41376C: the sine, by a 16-bit phase
         float p = x * 65536.0f;
-        return game_sin16(game_f2u32(p) & 0xFFFF);
+        return game_sin16(albw_f32_to_u16(p));   // vcvt.u32.f32, uxth
     }
     case 1: {   // game 0x413708: four straight segments, offset + slope * x
         static const float slope[5] = {4.0f, -4.0f, -4.0f, 4.0f, 4.0f}, offset[5] = {0.0f, 2.0f, 2.0f, -4.0f, 0.0f};   // game 0x6BB330

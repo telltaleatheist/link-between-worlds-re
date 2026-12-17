@@ -30,6 +30,9 @@
 #include "../../src/game/common/bit_count.h"
 #include "../../src/game/engine/step_motion.h"
 #include "../../src/game/player/frame_times.h"
+#include "../../src/game/common/bit_flags.h"
+#include "../../src/game/input/button_repeat.h"
+#include "../../src/game/enemies/point_slots.h"
 
 using namespace albw;
 
@@ -82,6 +85,22 @@ static std::map<std::string, std::function<void(Call&)>> table() {
     t["frame_count_hundredths"] = [](Call& c) { c.r[0] = (uint32_t)frame_count_hundredths(c.PB(0)); };
     t["frame_record_seconds"] = [](Call& c) { c.r[0] = frame_record_seconds(c.PB(0), c.i[1]); };
     t["frame_count_seconds"] = [](Call& c) { c.r[0] = frame_count_seconds(c.PB(0)); };
+    t["frame_record_minutes"] = [](Call& c) { c.r[0] = frame_record_minutes(c.PB(0), c.i[1]); };
+    t["frame_count_whole_seconds"] = [](Call& c) { c.r[0] = (uint32_t)(int32_t)frame_count_whole_seconds(c.PB(0)); };
+    t["frame_count_whole_seconds_again"] = [](Call& c) { c.r[0] = (uint32_t)(int32_t)frame_count_whole_seconds_again(c.PB(0)); };
+    t["frame_record0_whole_seconds"] = [](Call& c) { c.r[0] = (uint32_t)(int32_t)frame_record0_whole_seconds(c.PB(0)); };
+    t["second_count_whole_seconds"] = [](Call& c) { c.r[0] = (uint32_t)(int32_t)second_count_whole_seconds(c.PB(0)); };
+    t["set_frame_record"] = [](Call& c) { set_frame_record(c.PB(0), c.i[1], c.i[2]); };
+    t["frame_record_marked"] = [](Call& c) { c.r[0] = frame_record_marked(c.PB(0), c.i[1]) ? 1 : 0; };
+    t["set_record_flag"] = [](Call& c) { set_record_flag(c.PB(0), c.i[1]); };
+    t["record_flag"] = [](Call& c) { c.r[0] = record_flag(c.PB(0), c.i[1]) ? 1 : 0; };
+    t["set_flag_of_96"] = [](Call& c) { set_flag_of_96(c.PB(0), (int32_t)c.i[1]); };
+    t["flag_on_at_11c"] = [](Call& c) { c.r[0] = flag_on_at_11c(c.PB(0), c.i[1]) ? 1 : 0; };
+    t["flag_on_at_13c"] = [](Call& c) { c.r[0] = flag_on_at_13c(c.PB(0), c.i[1]) ? 1 : 0; };
+    t["flag_on_at_48"] = [](Call& c) { c.r[0] = flag_on_at_48(c.PB(0), c.i[1]) ? 1 : 0; };
+    t["mask_bit_clear"] = [](Call& c) { c.r[0] = mask_bit_clear(c.PB(0), c.PB(1)) ? 1 : 0; };
+    t["set_button_repeat"] = [](Call& c) { set_button_repeat(c.PB(0), c.i[1], (uint8_t)c.i[2], (uint8_t)c.i[3]); };
+    t["set_point_slot"] = [](Call& c) { set_point_slot(c.PB(0), c.PB(1), c.i[2], c.F(0)); };
     t["mtx34_zero"] = [](Call& c) { mtx34_zero(c.P(0)); };
     t["mtx34_identity"] = [](Call& c) { mtx34_identity(c.P(0)); };
     t["mtx44_zero"] = [](Call& c) { mtx44_zero(c.P(0)); };

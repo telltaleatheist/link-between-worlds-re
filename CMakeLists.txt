@@ -184,6 +184,13 @@ foreach(line IN LISTS lines)
   string(REGEX REPLACE "\t.*$" "" path "${line}")
   list(APPEND game_sources "${path}")
 endforeach()
+# Functions ported by hand in our tree for their arithmetic (shared/hand_ported.tsv): upstream's source for each is left out.
+file(STRINGS shared/hand_ported.tsv hand_lines REGEX "^[0-9A-F]")
+foreach(line IN LISTS hand_lines)
+  string(REGEX REPLACE "^.*\t" "" replaced "${line}")
+  list(REMOVE_ITEM game_sources "${replaced}")
+endforeach()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS shared/hand_ported.tsv)
 # Not in the default build: about 550 of upstream's sources fail on purpose until the 64-bit plan (docs/build-native.md), so a
 # plain `ninja` builds the program and the tests, and this is built by name: ninja -k 0 albw_game.
 add_library(albw_game OBJECT EXCLUDE_FROM_ALL ${game_sources})

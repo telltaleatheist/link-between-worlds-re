@@ -91,6 +91,23 @@ def compile_ir(entry, target, outdir):
     return text
 
 
+def game_entries(build):
+    """The compile commands of albw_game's sources, plus upstream's sources that our hand ports keep out of albw_game
+    (shared/hand_ported.tsv), each given the command of another source in the same language, so the measures still see them."""
+    entries = [e for e in json.load(open(os.path.join(build, "compile_commands.json"))) if "albw_game.dir" in e["command"]]
+    have = {os.path.normpath(e["file"]) for e in entries}
+    with open(os.path.join(REPO, "shared", "hand_ported.tsv")) as f:
+        replaced = [line.rstrip("\n").split("\t")[-1] for line in f if re.match(r"[0-9A-F]{8}\t", line)]
+    for rel in replaced:
+        path = os.path.normpath(os.path.join(REPO, rel))
+        if path in have:
+            continue
+        ext = os.path.splitext(path)[1]
+        like = next(e for e in entries if e["file"].endswith(ext) and "-iquote" not in e["command"])
+        entries.append(dict(like, file=path, command=like["command"].replace(like["file"], path)))
+    return entries
+
+
 def ptr_types(text):
     """Names of the struct types that hold a pointer, directly or through a member struct."""
     members = {}
@@ -288,8 +305,7 @@ def main():
     for addr, f in json.load(open(os.path.join(REPO, "functions.json"))).items():
         if f.get("path"):
             by_file[os.path.join(REPO, f["path"])].append(addr.upper())
-    entries = [e for e in json.load(open(os.path.join(a.build, "compile_commands.json")))
-               if "albw_game.dir" in e["command"]]
+    entries = game_entries(a.build)
     if a.limit:
         entries = entries[:a.limit]
     scratch = tempfile.mkdtemp(prefix="pointer_layout_", dir=a.build)

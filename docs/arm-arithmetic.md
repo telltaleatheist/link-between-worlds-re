@@ -271,6 +271,36 @@ saturating, NaN to 0), then keeps the low bits (`sxth`, `uxth`, `strh`, `strb`, 
   The first five are `0x0048ACAC` (`src/game/common/bit_count.cpp`), `0x00523894`, `0x00523A1C`, `0x00523BD0`
   (`src/game/player/frame_times.cpp`) and `0x004F8184` (`src/game/engine/step_motion.cpp`), each tested against the
   original in `tests/differential/test_arith_ports.py`.
+- The next sixteen (ALBW-98), tested in `tests/differential/test_hand_ports.py` with cases at each pattern's edge (shift
+  amounts of 32 and up and of 256 and up, 16-bit seconds that wrap, frame counts whose minutes the reciprocal changes):
+  - `src/game/player/frame_times.cpp`, the same record object as the first three: `0x00171888`, `0x0017247C`,
+    `0x00523774`, `0x00523ABC` (its flags), `0x005237A8`, `0x00523934`, `0x00523910`, `0x00523860` (whole seconds cut to
+    16 bits) and `0x005239DC` (minutes, by the reciprocal);
+  - `src/game/common/bit_flags.cpp`: `0x00259CC4`, `0x0052A05C`, `0x0052A1B4`, `0x00584A80`, `0x0054D758`;
+  - `src/game/input/button_repeat.cpp`: `0x0048F4A4`, whose loop past 32 buttons matches none and past 256 writes beyond
+    its tables, as the original does;
+  - `src/game/enemies/point_slots.cpp`: `0x004F8864`.
+
+  `0x0041376C`, ported with the sound code (ALBW-66), now cuts its phase with `albw_f32_to_u16`. No caller had to be
+  switched: no pointer-free function without globals calls any of them (checked in `tools/pointer_layout.py`'s output).
+- Every function ported this way is listed in `shared/hand_ported.tsv`, and CMake leaves its upstream source out of
+  `albw_game`. `tools/pointer_layout.py` and `tools/arith_patterns.py` still measure those sources (`game_entries`).
+- The other eleven pointer-free `hand` functions cannot run in our program yet. The `blocked_by` column of
+  `shared/arith_patterns.tsv` names what each waits for (`tools/arith_patterns.py --blocked PL_JSON` refills it):
+
+  | Function | Waits for |
+  |---|---|
+  | `0x001507A8` | its callee `0x0014D9D8` (not matched upstream) |
+  | `0x001CE648`, `0x004AFEB8`, `0x004C2E98` | `0x001507A8` |
+  | `0x002FAF84` | `0x004F7A60` (not matched upstream) |
+  | `0x00351CB0` | `0x00394E74` (not matched upstream) |
+  | `0x003D56F0` | `0x003D56B8` (casts class) |
+  | `0x003D5710` | `0x0010478C` (casts class) |
+  | `0x0048F4E4` | `0x004905E0`, the angle table lookup (casts class) |
+  | `0x003CD95C` | the global `G_0071612C` |
+  | `0x003DDE34` | the global `g_007A06F0` and `0x003DEC28` (layout class) |
+
+  The 20 in the casts and layout classes wait for the 64-bit plan.
 - Pattern 1: waits for #693.
 
 Each helper in `src/crt/arm_arith.h` is tested against the instructions themselves in Unicorn

@@ -25,6 +25,8 @@ python3 tools/native_report.py build --log build.log                  # sort the
   "What armcc emitted", pattern 2. Besides those: 64-bit clang with `-std=gnu++14` / `gnu99`, include paths `src/crt` and
   `shared/include`, `-include src/crt/armcc_compat.h`, warnings off. `-ferror-limit=20` caps the errors shown per file.
   Each file is compiled through `tools/native_cc.py` (see Result).
+- Upstream's sources for the functions ported by hand for their arithmetic (`shared/hand_ported.tsv`, 22 files;
+  docs/arm-arithmetic.md, "How each is handled") are left out of `albw_game`, so it builds 15,827 of the list's files.
 - The sources come from `shared/native_sources.txt`, made by `tools/native_sources.py` from `functions.json`: every
   function with status `honest`, plus `hack` ones whose only reasons are source-shape tricks (`identical_arms`, `perm_t`,
   `dummy_local`, `volatile_dummy`, `__schedule_barrier`). Left out: `hack` with `asm` or `weak` (68 functions),

@@ -3150,7 +3150,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00171744	108	honest	src/work8/lead/matched_1020/00171744.cpp	unknown	no evidence				free
 001717B0	196	unmatched		unknown	no evidence				
 00171874	20	honest	src/work5/templater/gen/func_00171874.cpp	unknown	no evidence				layout
-00171888	64	honest	src/work7/gpt16/func_00171888.cpp	unknown	no evidence				free
+00171888	64	honest	src/work7/gpt16/func_00171888.cpp	unknown	no evidence	src/game/player/frame_times.cpp set_frame_record	hand_frame_record_flags		free
 001718C8	612	honest	src/work8/lead/matched_1020/001718C8_replace_drafter_1211.cpp	unknown	no evidence				layout
 00171B2C	40	honest	src/work7/gpt16/func_00171B2C.cpp	unknown	no evidence				layout
 00171B54	192	unmatched		unknown	no evidence				
@@ -3185,7 +3185,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001723A0	136	honest	src/work8/lead/matched_1020/001723A0_replace_pragma1126.c	unknown	no evidence				layout
 00172428	36	honest	src/work8/sol2/session4/00172428.cpp	unknown	no evidence				free
 0017244C	48	honest	src/work7/gpt16/func_0017244C.cpp	unknown	no evidence				free
-0017247C	28	honest	src/work7/gpt16/func_0017247C.cpp	unknown	no evidence				free
+0017247C	28	honest	src/work7/gpt16/func_0017247C.cpp	unknown	no evidence	src/game/player/frame_times.cpp set_record_flag	hand_frame_record_flags		free
 00172498	180	unmatched		unknown	no evidence				
 0017254C	96	unmatched		unknown	no evidence				
 001725AC	36	honest	src/work7/gpt16/func_001725AC.cpp	unknown	no evidence	src/work7/gpt16/func_001725AC.cpp (upstream source, built natively)	upstream_unknown_2		free
@@ -6579,7 +6579,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002599A4	712	honest	src/work8/lead/matched_1020/002599A4.cpp	unknown	no evidence				layout
 00259C6C	80	honest	src/work7/ds3/func_00259C6C.cpp	unknown	no evidence				layout
 00259CBC	8	honest	src/work5/templater/gen/func_00259CBC.cpp	unknown	no evidence				layout
-00259CC4	100	honest	src/work8/lead/matched_1020/00259CC4.c	unknown	no evidence				free
+00259CC4	100	honest	src/work8/lead/matched_1020/00259CC4.c	unknown	no evidence	src/game/common/bit_flags.cpp set_flag_of_96	hand_flag_of_96		free
 00259D28	284	honest	src/work8/lead/matched_1020/00259D28.cpp	unknown	no evidence				layout
 00259E44	1044	unmatched		unknown	no evidence				
 0025A258	284	honest	src/work8/lead/matched_1020/0025A258_replace_drafter_1211.cpp	unknown	no evidence				layout
@@ -16125,7 +16125,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048F338	160	honest	src/work8/lead/matched_1020/0048F338_replace_prov1.cpp	unknown	no evidence				free
 0048F3D8	8	honest	src/work8/nm1/fh_0048F3D8.cpp	unknown	no evidence				free
 0048F3E0	196	unmatched		unknown	no evidence				
-0048F4A4	64	honest	src/work8/lead/matched_1020/0048F4A4_replace_prov1.cpp	unknown	no evidence				free
+0048F4A4	64	honest	src/work8/lead/matched_1020/0048F4A4_replace_prov1.cpp	unknown	no evidence	src/game/input/button_repeat.cpp set_button_repeat	hand_button_repeat		free
 0048F4E4	480	honest	src/work8/lead/matched_1020/0048F4E4.cpp	unknown	no evidence				free
 0048F6C4	272	unmatched		unknown	no evidence				
 0048F7D4	456	unmatched		unknown	no evidence				
@@ -17928,7 +17928,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004F8738	60	unmatched		unknown	no evidence				
 004F8774	132	unmatched		enemies	callers: all 4 callers are enemies				
 004F87F8	108	honest	src/work7/ds6/func_004F87F8.cpp	unknown	no evidence				layout
-004F8864	52	honest	src/work7/gpt20/func_004F8864.cpp	unknown	no evidence				free
+004F8864	52	honest	src/work7/gpt20/func_004F8864.cpp	unknown	no evidence	src/game/enemies/point_slots.cpp set_point_slot	hand_point_slot		free
 004F8898	8	honest	src/work7/gpt20/func_004F8898.cpp	unknown	no evidence				layout
 004F88A0	152	honest	src/work8/lead/matched_1020/004F88A0_replace_pragma1126.c	unknown	no evidence				casts
 004F8938	44	honest	src/work7/gpt20/func_004F8938.cpp	unknown	no evidence				free
@@ -18773,22 +18773,22 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005236EC	20	honest	src/work7/gpt20/func_005236EC.cpp	unknown	no evidence	src/work7/gpt20/func_005236EC.cpp (upstream source, built natively)	upstream_unknown_15		free
 00523700	24	honest	src/work7/gpt20/func_00523700.cpp	enemies	callers: all 2 callers are enemies	src/work7/gpt20/func_00523700.cpp (upstream source, built natively)	upstream_enemies_7		free
 00523718	92	unmatched		unknown	no evidence				
-00523774	52	honest	src/work7/gpt20/func_00523774.cpp	unknown	no evidence				free
-005237A8	36	honest	src/work7/gpt20/func_005237A8.cpp	unknown	no evidence				free
+00523774	52	honest	src/work7/gpt20/func_00523774.cpp	unknown	no evidence	src/game/player/frame_times.cpp frame_record_marked	hand_frame_record_flags		free
+005237A8	36	honest	src/work7/gpt20/func_005237A8.cpp	unknown	no evidence	src/game/player/frame_times.cpp frame_count_whole_seconds	hand_frame_whole_seconds		free
 005237CC	44	honest	src/work7/gpt28/func_005237CC.cpp	unknown	no evidence	src/work7/gpt28/func_005237CC.cpp (upstream source, built natively)	upstream_unknown_15		free
 005237F8	8	honest	src/work5/templater/gen/func_005237F8.cpp	unknown	no evidence	src/work5/templater/gen/func_005237F8.cpp (upstream source, built natively)	upstream_unknown_15		free
 00523800	72	honest	src/work8/lead/matched_1020/00523800.c	unknown	no evidence				free
 00523848	24	honest	src/work7/gpt20/func_00523848.cpp	player	callers: all 2 callers are player	src/work7/gpt20/func_00523848.cpp (upstream source, built natively)	upstream_player_5		free
-00523860	52	honest	src/work7/gpt20/func_00523860.cpp	unknown	no evidence				free
+00523860	52	honest	src/work7/gpt20/func_00523860.cpp	unknown	no evidence	src/game/player/frame_times.cpp second_count_whole_seconds	hand_frame_whole_seconds		free
 00523894	80	honest	src/work8/lead/matched_1020/00523894.cpp	unknown	no evidence	src/game/player/frame_times.cpp frame_count_hundredths	arith_frame_count_hundredths		free
 005238E4	44	honest	src/work7/gpt28/func_005238E4.cpp	unknown	no evidence				layout
-00523910	36	honest	src/work7/gpt20/func_00523910.cpp	unknown	no evidence				free
-00523934	36	honest	src/work7/gpt20/template_00523934_0.cpp	unknown	no evidence				free
+00523910	36	honest	src/work7/gpt20/func_00523910.cpp	unknown	no evidence	src/game/player/frame_times.cpp frame_record0_whole_seconds	hand_frame_whole_seconds		free
+00523934	36	honest	src/work7/gpt20/template_00523934_0.cpp	unknown	no evidence	src/game/player/frame_times.cpp frame_count_whole_seconds_again	hand_frame_whole_seconds		free
 00523958	132	unmatched		unknown	no evidence				
-005239DC	64	honest	src/work7/ds6/func_005239DC.cpp	unknown	no evidence				free
+005239DC	64	honest	src/work7/ds6/func_005239DC.cpp	unknown	no evidence	src/game/player/frame_times.cpp frame_record_minutes	hand_frame_record_minutes		free
 00523A1C	72	honest	src/work7/ds6/func_00523A1C.cpp	unknown	no evidence	src/game/player/frame_times.cpp frame_record_seconds	arith_frame_record_seconds		free
 00523A64	88	no_source		unknown	no evidence				
-00523ABC	20	honest	src/work7/gpt20/func_00523ABC.cpp	unknown	no evidence				free
+00523ABC	20	honest	src/work7/gpt20/func_00523ABC.cpp	unknown	no evidence	src/game/player/frame_times.cpp record_flag	hand_frame_record_flags		free
 00523AD0	84	hack	src/work8/perm_local/imported/func_00523AD0.cpp	unknown	no evidence				free
 00523B24	124	honest	src/work8/lead/matched_1020/00523B24.cpp	unknown	no evidence				free
 00523BA0	48	honest	src/work7/gpt28/func_00523BA0.cpp	unknown	no evidence	src/work7/gpt28/func_00523BA0.cpp (upstream source, built natively)	upstream_unknown_15		free
@@ -18903,10 +18903,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00529E78	420	honest	src/work7/ds7/chain5base.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				layout
 0052A01C	8	honest	src/work8/nm1/fh_0052A01C.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				layout
 0052A024	56	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				
-0052A05C	32	honest	src/work8/opus_tiny/f52A05C.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				free
+0052A05C	32	honest	src/work8/opus_tiny/f52A05C.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/common/bit_flags.cpp flag_on_at_11c	hand_flag_sets		free
 0052A07C	36	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				
 0052A0A0	276	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				
-0052A1B4	32	honest	src/work8/opus_tiny/f52A1B4.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				free
+0052A1B4	32	honest	src/work8/opus_tiny/f52A1B4.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/common/bit_flags.cpp flag_on_at_13c	hand_flag_sets		free
 0052A1D4	420	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				
 0052A378	192	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				
 0052A438	220	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				
@@ -19747,7 +19747,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0054D49C	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout
 0054D5A0	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
 0054D654	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout
-0054D758	32	honest	src/work7/gpt21/func_0054D758.cpp	unknown	no evidence				free
+0054D758	32	honest	src/work7/gpt21/func_0054D758.cpp	unknown	no evidence	src/game/common/bit_flags.cpp mask_bit_clear	hand_flag_sets		free
 0054D778	8	honest	src/work4/agent5/b6/func_001E6948.cpp	enemies	vtable: 106 labelled in its table(s) agree	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_enemies_7		free
 0054D780	260	honest	src/work7/ds7/chain3base.cpp	enemies	sandwich-wide: 14 unlabelled between 0054D778 and 0054DF14				layout
 0054D884	24	honest	src/work7/gpt21/func_0054D884.cpp	enemies	sandwich-wide: 14 unlabelled between 0054D778 and 0054DF14				free
@@ -21170,7 +21170,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00584978	96	honest	src/work8/lead/matched_1020/00584978_replace_gnu_p5_rtti_rest.cpp	unknown	no evidence				layout
 005849D8	96	honest	src/work8/lead/matched_1020/005849D8_replace_gnu_p5_rtti_rest.cpp	unknown	no evidence				layout
 00584A38	72	honest	src/work8/H10/func_00584A38.cpp	unknown	no evidence				casts
-00584A80	32	honest	src/work8/opus_tiny/f584A80.cpp	unknown	no evidence				free
+00584A80	32	honest	src/work8/opus_tiny/f584A80.cpp	unknown	no evidence	src/game/common/bit_flags.cpp flag_on_at_48	hand_flag_sets		free
 00584AA0	124	unmatched		unknown	no evidence				
 00584B1C	120	unmatched		unknown	no evidence				
 00584B94	48	hack	src/work8/sol1/00584B94.cpp	unknown	no evidence				free
