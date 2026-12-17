@@ -44,6 +44,14 @@ struct CourseMaiamai {
 };
 bool course_maiamai_from_byaml(const ByamlNode& root, std::vector<CourseMaiamai>* out, std::string* error);
 
+// A course file's stage list (SET): each stage in the course and the origin that is added to the positions of everything it places (the spawner's
+// Vec3 add at 0x00279D34; docs/map.md). The map uses the origin's x and z.
+struct CourseStage {
+    std::string name;              // NME
+    float origin[3] = {0, 0, 0};   // POS
+};
+bool course_stages_from_byaml(const ByamlNode& root, std::vector<CourseStage>* out, std::string* error);
+
 // The actor kind the stage files place Maiamai as: found by data, not by a name (docs/stages.md has the evidence: 50 per world, numbered 1 to 50,
 // each number in the stage its KST region group says).
 constexpr int32_t kMaiamaiActorId = 308;

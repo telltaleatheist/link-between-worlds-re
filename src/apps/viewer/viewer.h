@@ -20,6 +20,8 @@
 #include "layout_raster.h"
 #include "message.h"
 #include "hud_draw.h"
+#include "map_load.h"
+#include "map_view.h"
 #include "menu.h"
 #include "message_text.h"
 #include "region.h"
@@ -83,6 +85,13 @@ public:
     // Turns on our HUD over a stand-in game view (docs/hud.md): `toml_text` is shared/hud.toml. After open(). With the menu, the HUD is under it (hidden
     // or dimmed while it is open, as the file says); without, the viewer shows the stand-in view alone and the pad changes the HUD's values.
     void set_hud(const std::string& toml_text);
+    // The map page (docs/map.md): its view state, for tests and the app. Null until set_menu has run.
+    albw_ui::MapView* map_view() { return map_.get(); }
+    // Tests only: the map's files are read through `fn` instead of the player's copy.
+    void use_map_reader(std::function<bool(const std::string&, std::vector<uint8_t>*)> fn) { map_read_ = std::move(fn); }
+    // The Maiamai the map has for the shown world (loaded when first asked for), and what could not be read.
+    const albw_viewer::MapWorldData& map_data();
+    int map_markers_drawn() const { return map_markers_drawn_; }   // markers the last map picture showed
     bool hud_mode() const { return hud_ != nullptr; }
     albw_ui::HudState& hud_state() { return hud_state_; }
     // Draws a real room behind the HUD and the menu (docs/scene.md): `stage` is a stage name ("DungeonCastle1"), `room` which of its placed models the camera
@@ -152,6 +161,10 @@ private:
     const albw_ui::RasterImage& page_image();                 // the page as the touch screen shows it, with the highlight and the corner text
     bool show_layout(const std::string& layout);
     void menu_keys(const albw_input::PadState& pad);
+    bool on_map_page() const;
+    void map_keys(const albw_input::PadState& pad);
+    void map_press(const std::string& which);
+    void draw_map(albw_ui::RasterImage* img);
     void draw_menu();
     void hud_keys(const albw_input::PadState& pad, int stick_x, int stick_y);
     void draw_hud_layer(albw_ui::RasterImage* canvas, int x, int y, int strength);
@@ -185,6 +198,11 @@ private:
     albw_input::StickRepeat rstick_x_, lstick_x_, lstick_y_;
     std::string skip_page_, skip_button_;
     albw_ui::RasterImage slide_old_, menu_canvas_;
+    std::unique_ptr<albw_ui::MapView> map_;
+    albw_viewer::MapWorldData map_data_[2];
+    bool map_loaded_[2] = {false, false};
+    int map_markers_drawn_ = 0;
+    std::function<bool(const std::string&, std::vector<uint8_t>*)> map_read_;
     std::unique_ptr<albw_ui::HudConfig> hud_;
     albw_ui::HudState hud_state_;
     void draw_game_view(albw_ui::RasterImage* canvas, int y0, int strength);   // the scene, or the stand-in color, over 400 x 240 at y0

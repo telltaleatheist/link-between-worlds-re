@@ -49,7 +49,7 @@ set_target_properties(albw_system PROPERTIES CXX_STANDARD 17)   # save_progress.
 add_library(albw_layout STATIC src/platform/assets/layout.cpp src/platform/assets/layout_anim.cpp)
 target_include_directories(albw_layout PUBLIC src/platform/assets)
 add_library(albw_ui STATIC src/platform/ui/focus_nav.cpp src/platform/ui/page_targets.cpp src/platform/ui/page_states.cpp
-    src/platform/ui/menu.cpp src/platform/ui/layout_raster.cpp src/platform/ui/hud.cpp src/platform/ui/hud_draw.cpp)
+    src/platform/ui/menu.cpp src/platform/ui/layout_raster.cpp src/platform/ui/hud.cpp src/platform/ui/hud_draw.cpp src/platform/ui/map_view.cpp)
 target_include_directories(albw_ui PUBLIC src/platform/ui)
 target_link_libraries(albw_ui PUBLIC albw_layout albw_input)
 add_library(albw_settings STATIC src/platform/settings/settings.cpp)
@@ -164,7 +164,7 @@ set_target_properties(albw_scene PROPERTIES CXX_STANDARD 17)
 
 # The viewer (src/apps/viewer): the touch screen's pages and the game's music from the player's own dump, in one SDL3 window, with a headless mode
 # for tests. Build it with: cmake --build build --target albw_viewer. docs/viewer.md.
-add_library(albw_viewer_core STATIC src/apps/viewer/viewer.cpp src/apps/viewer/viewer_app.cpp src/apps/viewer/scene_load.cpp)
+add_library(albw_viewer_core STATIC src/apps/viewer/viewer.cpp src/apps/viewer/viewer_app.cpp src/apps/viewer/scene_load.cpp src/apps/viewer/map_load.cpp)
 target_include_directories(albw_viewer_core PUBLIC src/apps/viewer)
 target_link_libraries(albw_viewer_core PUBLIC albw_ui albw_scene albw_assets albw_fs albw_audio albw_clock albw_input albw_settings albw_text SDL3::SDL3)
 add_executable(albw_viewer EXCLUDE_FROM_ALL src/apps/viewer/main.cpp)

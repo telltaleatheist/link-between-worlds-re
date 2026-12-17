@@ -23,3 +23,24 @@ Blob make_scene_stage() {
     ByamlNode objs = A({placed("room_floor", 2, 0, 100, 0), placed("Invalid", 1, 0, 0, 0), unnamed, placed("gone_model", 1, 0, 0, 0), placed("room_floor", 1, 0.5, 0, -30)});
     return build(H({{"Objs", objs}, {"Rails", A({})}, {"System", A({placed("room_floor", 1, 0, 5, 0)})}}), false, 1);
 }
+
+static ByamlNode maiamai_at(int number, double tx, double tz) {
+    ByamlNode a = actor(kMaiamaiActorId, 4, 35 + number, {I(number), I(4), I(0)}, {I(4), I(0), I(950), I(0)}, nullptr, 8);
+    for (auto& f : a.fields)
+        if (f.first == "SRT") f.second = A({F(1), F(1), F(1), F(0), F(0), F(0), F(tx), F(0), F(tz)});
+    return a;
+}
+
+static Blob stage_of(std::vector<ByamlNode> objs) {
+    return build(H({{"Objs", A(objs)}, {"Rails", A({})}, {"System", A({})}}), false, 1);
+}
+
+Blob make_map_course() {
+    return build(H({{"FLR", A({})},
+                    {"SET", A({H({{"NME", S("StageA")}, {"POS", A({F(10), F(0), F(20)})}}), H({{"NME", S("StageB")}, {"POS", A({F(-30), F(0), F(5)})}}),
+                               H({{"NME", S("StageMissing")}, {"POS", A({F(0), F(0), F(0)})}})})},
+                    {"KST", A({A({I(1), I(0)}), A({I(2), I(0)}), A({I(3), I(1)})})}}), false, 1);
+}
+
+Blob make_map_stage_a() { return stage_of({maiamai_at(2, 1, 2), placed("somewhere", 1, 0, 50, 50), maiamai_at(3, 3, -4)}); }
+Blob make_map_stage_b() { return stage_of({maiamai_at(1, 4, 6)}); }

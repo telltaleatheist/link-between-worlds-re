@@ -80,7 +80,7 @@ bool parse_script(const std::string& text, std::vector<ScriptEvent>* out, std::s
             *why = "Script line " + std::to_string(line_no) + " is not \"<frame> <button> [<steps held>]\".";
             return false;
         }
-        static const char* const ok[] = {"L", "R", "UP", "DOWN", "LEFT", "RIGHT", "A", "B", "X", "Y", "START", "SELECT", "shot",
+        static const char* const ok[] = {"L", "R", "UP", "DOWN", "LEFT", "RIGHT", "A", "B", "X", "Y", "START", "SELECT", "ZL", "ZR", "shot",
                                   "LSTICK_UP", "LSTICK_DOWN", "LSTICK_LEFT", "LSTICK_RIGHT", "RSTICK_UP", "RSTICK_DOWN", "RSTICK_LEFT", "RSTICK_RIGHT"};
         bool known = false;
         for (const char* k : ok) known = known || strcmp(k, action) == 0;
@@ -96,7 +96,7 @@ bool parse_script(const std::string& text, std::vector<ScriptEvent>* out, std::s
 static uint32_t button_bit(const std::string& n) {
     static const struct { const char* name; uint32_t bit; } t[] = {
         {"L", kL}, {"R", kR}, {"UP", kDpadUp}, {"DOWN", kDpadDown}, {"LEFT", kDpadLeft}, {"RIGHT", kDpadRight},
-        {"A", kA}, {"B", kB}, {"X", kX}, {"Y", kY}, {"START", kStart}, {"SELECT", kSelect}};
+        {"A", kA}, {"B", kB}, {"X", kX}, {"Y", kY}, {"START", kStart}, {"SELECT", kSelect}, {"ZL", kZL}, {"ZR", kZR}};
     for (const auto& e : t) if (n == e.name) return e.bit;
     return 0;
 }

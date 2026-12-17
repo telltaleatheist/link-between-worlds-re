@@ -91,6 +91,28 @@ bool course_maiamai_from_byaml(const ByamlNode& root, std::vector<CourseMaiamai>
     return true;
 }
 
+bool course_stages_from_byaml(const ByamlNode& root, std::vector<CourseStage>* out, std::string* error) {
+    out->clear();
+    if (root.kind != ByamlKind::Hash) return fail(error, "the course file's root is not a hash");
+    const ByamlNode* set = root.find("SET");
+    if (!set) return true;
+    if (set->kind != ByamlKind::Array) return fail(error, "SET is not an array");
+    for (const ByamlNode& e : set->items) {
+        const ByamlNode* nme = e.kind == ByamlKind::Hash ? e.find("NME") : nullptr;
+        const ByamlNode* pos = e.kind == ByamlKind::Hash ? e.find("POS") : nullptr;
+        if (!nme || nme->kind != ByamlKind::String || !pos || pos->kind != ByamlKind::Array || pos->items.size() != 3 || !pos->items[0].is_number() ||
+            !pos->items[1].is_number() || !pos->items[2].is_number()) {
+            out->clear();
+            return fail(error, "a SET entry has no name or no three-number origin");
+        }
+        CourseStage c;
+        c.name = nme->s;
+        for (int k = 0; k < 3; k++) c.origin[k] = (float)pos->items[(size_t)k].as_double();
+        out->push_back(c);
+    }
+    return true;
+}
+
 std::vector<MaiamaiPlace> maiamai_in_stage(const Stage& s) {
     std::vector<MaiamaiPlace> r;
     for (const StageActor& a : s.actors) {

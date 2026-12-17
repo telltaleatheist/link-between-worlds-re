@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "focus_nav.h"
@@ -28,6 +29,18 @@ static bool ends_with(const std::string& s, const char* suffix) {
     return s.size() >= n && s.compare(s.size() - n, n, suffix) == 0;
 }
 static std::string stem(const std::string& file) { return file.substr(0, file.rfind('.')); }
+
+namespace {
+constexpr const char* kMapLayout = "Gm_FieldMap";
+constexpr int kMapButtons = 4, kMapButtonsX = 2, kMapButtonsY = 202, kMapButtonH = 28, kMapButtonGap = 4;
+constexpr int kMapButtonW[kMapButtons] = {70, 60, 60, 112};   // the bell's name is the longest
+int map_button_x(int i) { int x = kMapButtonsX; for (int k = 0; k < i; k++) x += kMapButtonW[k] + kMapButtonGap; return x; }
+// The box of the map on the touch screen: B_AreaMap_00 sits at the middle of N_Root_00, which Gm_FieldMap puts at (-15, 16) from the layout's center.
+constexpr int kMapCenterX = 160 - 15, kMapCenterY = 120 - 16;
+constexpr int kMapStickDeadZone = 8192;   // of 32767: a right-stick push smaller than this does not pan
+}  // namespace
+
+bool Viewer::on_map_page() const { return map_ && menu_ && page_ == kMapLayout; }
 
 Viewer::Viewer() { base_.width = composed_.width = kScreenWidth; base_.height = composed_.height = kScreenHeight; }
 Viewer::~Viewer() = default;
@@ -316,6 +329,18 @@ void Viewer::refresh_targets() {
     targets_.clear();
     const albw_assets::Layout posed = posed_layout();
     albw_ui::page_targets(posed, {}, 0.0f, resolver_, &targets_);
+    if (on_map_page()) {   // our own buttons in a row under the map (docs/map.md)
+        static const char* const names[kMapButtons] = {"Our_Maiamai", "Our_World", "Our_Zoom", "Our_Bell"};
+        for (int i = 0; i < kMapButtons; i++) {
+            albw_ui::PageTarget t;
+            t.name = names[i];
+            t.nav.x0 = (float)map_button_x(i);
+            t.nav.x1 = t.nav.x0 + (float)kMapButtonW[i];
+            t.nav.y0 = (float)kMapButtonsY;
+            t.nav.y1 = (float)(kMapButtonsY + kMapButtonH);
+            targets_.push_back(t);
+        }
+    }
     std::vector<albw_ui::NavTarget> nav;
     for (const albw_ui::PageTarget& t : targets_) nav.push_back(t.nav);
     links_ = albw_ui::build_navigation(nav);
@@ -366,6 +391,10 @@ bool Viewer::set_menu(const std::string& toml_text, std::string* why) {
     cfg.pages = kept;
     if (cfg.pages.empty()) { *why = "The menu holds no page the dump can show. Check the page list in menu.toml."; return false; }
     menu_.reset(new albw_ui::MenuState(cfg));
+    albw_ui::MapConfig mcfg;
+    albw_ui::parse_map_config(toml_text, &mcfg);
+    for (const std::string& err : mcfg.errors) notes_.push_back("menu: " + err);
+    map_.reset(new albw_ui::MapView(mcfg));
     set_skip_prompt(cfg.skip_page, cfg.skip_button);
     show_layout(cfg.pages[0].layout);
     return true;
@@ -502,9 +531,43 @@ void Viewer::set_skip_prompt(const std::string& page, const std::string& button)
 
 static uint32_t button_bit_of(const std::string& n) {
     static const struct { const char* name; uint32_t bit; } t[] = {
-        {"a", kA}, {"b", kB}, {"x", kX}, {"y", kY}, {"l", kL}, {"r", kR}, {"start", kStart}, {"select", kSelect}};
+        {"a", kA}, {"b", kB}, {"x", kX}, {"y", kY}, {"l", kL}, {"r", kR}, {"zl", kZL}, {"zr", kZR}, {"start", kStart}, {"select", kSelect}};
     for (const auto& e : t) if (n == e.name) return e.bit;
     return 0;
+}
+
+const albw_viewer::MapWorldData& Viewer::map_data() {
+    const int w = map_ && map_->world() == albw_ui::MapWorld::Lorule ? 1 : 0;
+    if (!map_loaded_[w]) {
+        map_loaded_[w] = true;
+        albw_viewer::load_map_world(map_read_ ? map_read_ : [this](const std::string& path, std::vector<uint8_t>* out) { return read_all(path, out); },
+                                    w ? albw_ui::MapWorld::Lorule : albw_ui::MapWorld::Hyrule, &map_data_[w]);
+        for (const std::string& n : map_data_[w].notes) notes_.push_back("map: " + n);
+    }
+    return map_data_[w];
+}
+
+// What one of the map page's buttons does, by its target's name.
+void Viewer::map_press(const std::string& which) {
+    if (which == "Our_Maiamai") map_->toggle_maiamai();
+    else if (which == "Our_World") map_->switch_world();
+    else if (which == "Our_Zoom") { if (map_->zoom_level() + 1 >= map_->zoom_count()) { while (map_->zoom_level() > 0) map_->zoom_out(); } else map_->zoom_in(); }
+    else if (which == "Our_Bell") shown_name_ = tr("map.btn.bell");   // no warp code yet: the button shows its name only
+}
+
+// The map page's bindings (menu.toml's [map]) and the right stick, which pans a zoomed-in map.
+void Viewer::map_keys(const PadState& pad) {
+    const albw_ui::MapConfig& c = map_->config();
+    const struct { const std::string* button; const char* target; } binds[] = {{&c.maiamai_button, "Our_Maiamai"}, {&c.world_button, "Our_World"},
+        {&c.bell_button, "Our_Bell"}};
+    for (const auto& b : binds)
+        if (!b.button->empty() && (pad.pressed & button_bit_of(*b.button))) map_press(b.target);
+    if (!c.zoom_in_button.empty() && (pad.pressed & button_bit_of(c.zoom_in_button))) map_->zoom_in();
+    if (!c.zoom_out_button.empty() && (pad.pressed & button_bit_of(c.zoom_out_button))) map_->zoom_out();
+    if (map_->zoom_level() > 0) {
+        auto axis = [](int v) { return std::abs(v) < kMapStickDeadZone ? 0.0f : (float)v / (float)albw_input::kStickMax; };
+        map_->pan_by(axis(pad.rstick_x) * (float)c.pan_speed, -axis(pad.rstick_y) * (float)c.pan_speed);   // stick up is positive; the map's y runs down
+    }
 }
 
 void Viewer::menu_keys(const PadState& pad) {
@@ -521,7 +584,12 @@ void Viewer::menu_keys(const PadState& pad) {
         return;
     }
     if (p & kB) { menu_->close(); return; }
-    const int dir = (p & kR) ? 1 : (p & kL) ? -1 : stick_turn;
+    int turn = stick_turn;
+    if (on_map_page()) {
+        if (map_->zoom_level() > 0) turn = 0;   // zoomed in, the right stick pans the map
+        map_keys(pad);
+    }
+    const int dir = (p & kR) ? 1 : (p & kL) ? -1 : turn;
     if (dir) {
         slide_old_ = page_image();
         if (menu_->turn(dir)) show_layout(pages[(size_t)menu_->page()].layout);
@@ -534,7 +602,11 @@ void Viewer::menu_keys(const PadState& pad) {
     if (stick_y < 0) move_focus(1);
     if (stick_x < 0) move_focus(2);
     if (stick_x > 0) move_focus(3);
-    if (p & kA) shown_name_ = focus_name();
+    if (p & kA) {
+        const std::string n = focus_name();
+        if (on_map_page() && n.compare(0, 4, "Our_") == 0) map_press(n);
+        else shown_name_ = n;
+    }
 }
 
 void Viewer::step(const PadState& pad) {
@@ -642,9 +714,80 @@ void Viewer::draw_text(albw_ui::RasterImage* img, const std::string& text, int x
     }
 }
 
+
+// One map texel at a fractional place, blended between the four around it; false when the place is off the texture.
+static bool sample_map(const albw_ui::RasterImage& art, float u, float v, uint8_t rgb[3]) {
+    if (u < 0 || v < 0 || u > (float)art.width - 1 || v > (float)art.height - 1) return false;
+    const int x0 = (int)u, y0 = (int)v, x1 = std::min(x0 + 1, (int)art.width - 1), y1 = std::min(y0 + 1, (int)art.height - 1);
+    const float fx = u - (float)x0, fy = v - (float)y0;
+    for (int c = 0; c < 3; c++) {
+        const float top = art.at((uint32_t)x0, (uint32_t)y0)[c] * (1 - fx) + art.at((uint32_t)x1, (uint32_t)y0)[c] * fx;
+        const float bot = art.at((uint32_t)x0, (uint32_t)y1)[c] * (1 - fx) + art.at((uint32_t)x1, (uint32_t)y1)[c] * fx;
+        rgb[c] = (uint8_t)(top * (1 - fy) + bot * fy + 0.5f);
+    }
+    return true;
+}
+
+// The map page's own drawing over the layout (docs/map.md): the map texture in the area map's box at the zoom and pan, the Maiamai markers placed by
+// the game's transform, the buttons' words and the world's name.
+void Viewer::draw_map(albw_ui::RasterImage* img) {
+    const albw_viewer::MapWorldData& d = map_data();
+    const float scale = map_->scale();
+    const int half = albw_ui::kMapBoxSize / 2;
+    for (int y = -half; y < half; y++)
+        for (int x = -half; x < half; x++) {
+            uint8_t rgb[3] = {0x18, 0x1C, 0x24};
+            if (!d.art.rgba.empty()) {
+                const float u = (float)(albw_ui::kMapTextureSize / 2) + map_->pan_x() + ((float)x + 0.5f) / scale - 0.5f;
+                const float v = (float)(albw_ui::kMapTextureSize / 2) + map_->pan_y() + ((float)y + 0.5f) / scale - 0.5f;
+                if (!sample_map(d.art, u, v, rgb)) { rgb[0] = 0x18; rgb[1] = 0x1C; rgb[2] = 0x24; }
+            }
+            put_px(img, kMapCenterX + x, kMapCenterY + y, rgb[0], rgb[1], rgb[2], 255);
+        }
+    int drawn = 0;
+    if (map_->maiamai_on()) {
+        for (const albw_ui::MapMarker& m : d.markers) {
+            float sx = 0, sy = 0;
+            map_->to_screen(m.x, m.z, (float)kMapCenterX, (float)kMapCenterY, &sx, &sy);
+            const int px = (int)std::lround(sx), py = (int)std::lround(sy);
+            if (px < kMapCenterX - half + 3 || px >= kMapCenterX + half - 3 || py < kMapCenterY - half + 3 || py >= kMapCenterY + half - 3) continue;
+            drawn++;
+            const uint8_t fr = m.rescued ? 255 : 255, fg = m.rescued ? 200 : 255, fb = m.rescued ? 40 : 255;   // gold once rescued, white while not
+            for (int dy = -3; dy <= 3; dy++)
+                for (int dx = -3; dx <= 3; dx++) {
+                    const int r = std::abs(dx) + std::abs(dy);
+                    if (r == 3 || r == 4) put_px(img, px + dx, py + dy, 0, 0, 0, 255);
+                    else if (r < 3) put_px(img, px + dx, py + dy, fr, fg, fb, 255);
+                }
+            if (map_->zoom_level() > 0) draw_text(img, std::to_string(m.number), px + 5, py - 8);
+        }
+    }
+    map_markers_drawn_ = drawn;
+    const std::string world = tr(map_->world() == albw_ui::MapWorld::Hyrule ? "map.world.hyrule" : "map.world.lorule");
+    std::string head = world;
+    if (map_->zoom_level() > 0) head += "  " + tr("map.zoom", {{"percent", std::to_string(map_->config().zoom_percent[(size_t)map_->zoom_level()])}});
+    draw_text(img, head, kMapCenterX - half + 4, kMapCenterY - half + 3);
+    if (map_->maiamai_on()) draw_text(img, tr(d.total > (int)d.markers.size() ? "map.count_some" : "map.count", {{"count", std::to_string(d.markers.size())}, {"total", std::to_string(d.total)}}), kMapCenterX - half + 4, kMapCenterY + half - 20);
+    static const char* const keys[kMapButtons] = {"map.btn.maiamai", "map.btn.world", "map.btn.zoom", "map.btn.bell"};
+    for (int i = 0; i < kMapButtons; i++) {
+        const int x0 = map_button_x(i), bw = kMapButtonW[i];
+        for (int y = 0; y < kMapButtonH; y++)
+            for (int x = 0; x < bw; x++) {
+                const bool edge = x == 0 || y == 0 || x == bw - 1 || y == kMapButtonH - 1;
+                const bool lit = i == 0 && map_->maiamai_on();
+                put_px(img, x0 + x, kMapButtonsY + y, edge ? 255 : (lit ? 120 : 40), edge ? 255 : (lit ? 100 : 44), edge ? 255 : (lit ? 20 : 56), 255);
+            }
+        const std::string t = tr(keys[i]);
+        int w = 0;
+        if (have_font_) w = albw_assets::layout_utf8(font_.font, t.c_str(), t.size(), 512).width;
+        draw_text(img, t, x0 + (bw - w) / 2, kMapButtonsY + 6);
+    }
+}
+
 const albw_ui::RasterImage& Viewer::page_image() {
     if (base_dirty_) render_base();
     composed_ = base_;
+    if (on_map_page()) draw_map(&composed_);
     if (focus_ >= 0 && focus_ < (int)targets_.size()) {   // the highlight: a yellow frame two pixels thick with a dark edge
         const albw_ui::NavTarget& t = targets_[focus_].nav;
         const int x0 = (int)t.x0, y0 = (int)t.y0, x1 = (int)t.x1 - 1, y1 = (int)t.y1 - 1;

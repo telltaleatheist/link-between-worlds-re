@@ -4,10 +4,14 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cmath>
 #include <cstring>
+#include <functional>
+#include <map>
 #include <string>
 
 #include "maker.h"
+#include "../../src/apps/viewer/map_load.h"
 #include "../../src/apps/viewer/viewer.h"
 #include "../../src/apps/viewer/viewer_app.h"
 #include "../../src/platform/assets/byaml.h"
@@ -629,9 +633,193 @@ static void test_scene_viewer() {
     CHECK(v.set_scene("Room", 4) && draws == 2 && v.scene_renders() == renders0 + 1, "a new scene draws once more");
 }
 
+
+// ---- the map page (docs/map.md) ----
+
+static std::function<bool(const std::string&, std::vector<uint8_t>*)> made_up_map_files() {
+    std::map<std::string, Blob> f;
+    f["World/Byaml/FieldLight_course.byaml"] = make_map_course();
+    f["World/Byaml/StageA_stage.byaml"] = make_map_stage_a();
+    f["World/Byaml/StageB_stage.byaml"] = make_map_stage_b();
+    return [f](const std::string& path, std::vector<uint8_t>* out) {
+        auto it = f.find(path);
+        if (it == f.end()) return false;
+        *out = it->second;
+        return true;
+    };
+}
+
+static void test_map_model() {
+    using namespace albw_ui;
+    float tx = 0, ty = 0;
+    map_texture_offset(10, -20, &tx, &ty);
+    CHECK(tx == 19.0625f && ty == -38.125f, "a world position is 1.90625 texture pixels a unit, as the game's marker code has it");
+    MapView v;
+    CHECK(v.zoom_count() == 3 && v.zoom_level() == 0 && v.scale() == 184.0f / 512.0f, "the whole world is the box over the texture: 184 / 512");
+    CHECK(v.pan_limit() == 0, "the whole world has nowhere to pan");
+    v.pan_by(50, 50);
+    CHECK(v.pan_x() == 0 && v.pan_y() == 0, "a pan on the whole-world view changes nothing");
+    v.zoom_in();
+    CHECK(v.zoom_level() == 1 && v.scale() == 2 * 184.0f / 512.0f && v.pan_limit() == 128, "200% halves the view: the pan may reach 128 texture pixels");
+    v.zoom_in();
+    v.zoom_in();
+    CHECK(v.zoom_level() == 2 && v.pan_limit() == 192, "zoom stops at the last level; 400% may pan 192");
+    v.pan_by(500, -500);
+    CHECK(v.pan_x() == 192 && v.pan_y() == -192, "the pan stops at the limit each way");
+    v.pan_by(-100, 100);
+    CHECK(v.pan_x() == 92 && v.pan_y() == -92, "and moves back from it");
+    v.zoom_out();
+    CHECK(v.zoom_level() == 1 && v.pan_x() == 92 && v.pan_y() == -92, "zooming out keeps a pan that still fits");
+    v.zoom_out();
+    v.zoom_out();
+    CHECK(v.zoom_level() == 0 && v.pan_x() == 0 && v.pan_y() == 0, "the whole world is centered again");
+    float sx = 0, sy = 0;
+    v.to_screen(0, 0, 145, 104, &sx, &sy);
+    CHECK(sx == 145 && sy == 104, "the world's origin is the box's center");
+    v.to_screen(10, 20, 145, 104, &sx, &sy);
+    CHECK(std::abs(sx - (145 + 19.0625f * 0.359375f)) < 1e-4f && std::abs(sy - (104 + 38.125f * 0.359375f)) < 1e-4f, "x goes right and z goes down on the screen");
+    v.zoom_in();
+    v.zoom_in();
+    v.center_on(50, 0);
+    v.to_screen(50, 0, 145, 104, &sx, &sy);
+    CHECK(std::abs(sx - 145) < 1e-3f && std::abs(sy - 104) < 1e-3f, "centering on a place puts it at the box's center");
+    v.center_on(300, 0);
+    CHECK(v.pan_x() == 192, "a place beyond the limit is centered as far as the view may go");
+    v.switch_world();
+    CHECK(v.world() == MapWorld::Lorule && v.pan_x() == 0, "the world switch goes to Lorule and re-centers");
+    v.switch_world();
+    CHECK(v.world() == MapWorld::Hyrule, "and back to Hyrule");
+    CHECK(!v.maiamai_on(), "the Maiamai are off until asked for");
+    v.toggle_maiamai();
+    CHECK(v.maiamai_on(), "the toggle turns them on");
+
+    MapConfig c;
+    parse_map_config("", &c);
+    CHECK(c.errors.empty() && c.zoom_percent == std::vector<int>({100, 200, 400}) && c.maiamai_button == "y" && c.zoom_in_button == "zr", "no file keeps the defaults");
+    parse_map_config("[map]\nzoom_percent = [\"150\", \"300\", \"800\"]\npan_speed = 10\nmaiamai_button = \"b\"\nworld_button = \"\"\nbell_button = \"start\"\nunknown_key = 1\n", &c);
+    CHECK(c.errors.empty() && c.zoom_percent == std::vector<int>({100, 150, 300, 800}) && c.pan_speed == 10 && c.maiamai_button == "b" && c.world_button.empty() &&
+              c.bell_button == "start",
+          "a file's levels follow the whole-world level, and its buttons and speed are taken; an unknown key is ignored");
+    parse_map_config("[map]\nzoom_percent = [\"300\", \"200\"]\npan_speed = 0\nmaiamai_button = \"q\"\n", &c);
+    CHECK(c.errors.size() == 3 && c.zoom_percent == std::vector<int>({100, 200, 400}) && c.pan_speed == 6 && c.maiamai_button == "y", "a level list that falls, a speed of 0 and a button that is not one are refused and keep the defaults");
+    parse_map_config("[map]\nzoom_percent = [\"50\"]\n", &c);
+    CHECK(c.errors.size() == 1 && c.zoom_percent.size() == 3, "a level under 100 is refused");
+    parse_map_config("[map]\nzoom_percent = \"200\"\n", &c);
+    CHECK(c.errors.size() == 1, "a level that is not a list is refused");
+    MapConfig one;
+    one.zoom_percent = {100};
+    MapView w(one);
+    w.zoom_in();
+    CHECK(w.zoom_level() == 0, "a config with the whole world only does not zoom");
+}
+
+static void test_map_loader() {
+    MapWorldData d;
+    load_map_world(made_up_map_files(), albw_ui::MapWorld::Hyrule, &d);
+    CHECK(d.stages_listed == 3 && d.stages_read == 2 && d.total == 3 && d.markers.size() == 3, "two stages read of three listed; three Maiamai placed of the three the course has");
+    CHECK(d.markers.size() == 3 && d.markers[0].number == 1 && d.markers[1].number == 2 && d.markers[2].number == 3, "they come in number order, as the data numbers them");
+    CHECK(d.markers.size() == 3 && d.markers[0].x == -26 && d.markers[0].z == 11 && d.markers[1].x == 11 && d.markers[1].z == 22 && d.markers[2].x == 13 && d.markers[2].z == 16,
+          "each is its stage's origin plus its place in the stage");
+    CHECK(!d.markers[0].rescued && !d.markers[1].rescued && !d.markers[2].rescued, "none shows as rescued: the save link does not exist yet");
+    bool missing = false, no_art = false;
+    for (const std::string& n : d.notes) {
+        missing = missing || n.find("StageMissing") != std::string::npos;
+        no_art = no_art || n.find("without it") != std::string::npos;
+    }
+    CHECK(missing && no_art && d.art.rgba.empty(), "the unreadable stage and the missing picture are said in notes, and the picture is left empty");
+    MapWorldData dark;
+    load_map_world(made_up_map_files(), albw_ui::MapWorld::Lorule, &dark);
+    CHECK(dark.markers.empty() && dark.total == 0 && !dark.notes.empty(), "a world whose course file is missing has no markers and says so");
+    MapWorldData none;
+    load_map_world([](const std::string&, std::vector<uint8_t>*) { return false; }, albw_ui::MapWorld::Hyrule, &none);
+    CHECK(none.markers.empty() && none.notes.size() == 2, "a copy with no map files gives two notes and nothing else");
+    // a stage list that is not the shape the game's is refused
+    albw_assets::ByamlNode bad;
+    std::vector<albw_assets::CourseStage> cs;
+    std::string err;
+    CHECK(!albw_assets::course_stages_from_byaml(bad, &cs, &err) && cs.empty(), "a course whose root is not a hash is refused");
+}
+
+static void test_map_viewer() {
+    const std::string path = make_world("map.3ds", {"Gm_FieldMap"}, false);
+    Viewer v;
+    std::string why;
+    CHECK(v.open(path, "", "", &why), "the made-up dump opens");
+    CHECK(v.set_menu("[page.map]\nlayout = \"Gm_FieldMap\"\nlabel = \"menu.page.map\"\n[map]\nzoom_percent = [\"200\", \"400\"]\npan_speed = 8\n", &why), "the menu takes the map page");
+    v.use_map_reader(made_up_map_files());
+    CHECK(v.map_view() && !v.map_view()->maiamai_on(), "the map has its view, markers off");
+    v.step(press(albw_input::kSelect));
+    v.image();
+    CHECK(v.map_markers_drawn() == 0, "no marker is drawn while they are off");
+    v.step(press(albw_input::kY));
+    v.image();
+    CHECK(v.map_view()->maiamai_on() && v.map_markers_drawn() == 3, "Y turns the markers on: three are drawn");
+    // the buttons under the map are targets the d-pad reaches
+    bool reached[4] = {false, false, false, false};
+    for (int i = 0; i < 40; i++) {
+        const std::string n = v.focus_name();
+        if (n == "Our_Maiamai") reached[0] = true;
+        if (n == "Our_World") reached[1] = true;
+        if (n == "Our_Zoom") reached[2] = true;
+        if (n == "Our_Bell") reached[3] = true;
+        v.step(press(i < 20 ? albw_input::kDpadDown : albw_input::kDpadRight));
+        v.step(PadState());
+    }
+    CHECK(reached[0] || reached[1] || reached[2] || reached[3], "the d-pad reaches our buttons");
+    // each button by its name: put the focus on it, press A
+    auto focus_on = [&](const char* name) {
+        const uint32_t seq[3] = {albw_input::kDpadDown, albw_input::kDpadLeft, albw_input::kDpadRight};   // to the row, to its left end, then along it
+        for (int k = 0; k < 3; k++)
+            for (int i = 0; i < 8; i++) {
+                if (k == 2 && v.focus_name() == name) break;
+                v.step(press(seq[k]));
+                v.step(PadState());
+            }
+        return v.focus_name() == name;
+    };
+    CHECK(focus_on("Our_World"), "the world button can be focused");
+    v.step(press(albw_input::kA));
+    CHECK(v.map_view()->world() == albw_ui::MapWorld::Lorule, "A on it switches to Lorule");
+    v.image();
+    CHECK(v.map_markers_drawn() == 0, "Lorule has no markers in the made-up files");
+    v.step(press(albw_input::kX));
+    CHECK(v.map_view()->world() == albw_ui::MapWorld::Hyrule, "the X binding switches back");
+    CHECK(focus_on("Our_Zoom"), "the zoom button can be focused");
+    v.step(press(albw_input::kA));
+    CHECK(v.map_view()->zoom_level() == 1, "A on it zooms in a level");
+    v.step(press(albw_input::kA));
+    v.step(press(albw_input::kA));
+    CHECK(v.map_view()->zoom_level() == 0, "and past the last level it goes back to the whole world");
+    CHECK(focus_on("Our_Maiamai"), "the Maiamai button can be focused");
+    v.step(press(albw_input::kA));
+    CHECK(!v.map_view()->maiamai_on(), "A on it turns the markers off");
+    CHECK(focus_on("Our_Bell"), "the bell button can be focused");
+    v.step(press(albw_input::kA));
+    CHECK(!v.shown_name().empty() && v.shown_name().find("Our_") == std::string::npos && v.shown_name().find("bell") != std::string::npos, "the bell shows its name and does nothing else");
+    // zoom with the pad's triggers; the right stick pans only while zoomed in
+    v.step(press(albw_input::kZR));
+    CHECK(v.map_view()->zoom_level() == 1, "ZR zooms in");
+    PadState right;
+    right.rstick_x = (int16_t)albw_input::kStickMax;
+    for (int i = 0; i < 5; i++) v.step(right);
+    CHECK(v.map_view()->pan_x() > 30 && v.map_view()->pan_x() <= 40 && v.map_view()->pan_y() == 0 && v.menu_page() == 0, "the right stick pans five steps of the file's speed, and turns no page");
+    PadState small;
+    small.rstick_x = 3000;
+    const float before = v.map_view()->pan_x();
+    v.step(small);
+    CHECK(v.map_view()->pan_x() == before, "a push inside the dead zone does not pan");
+    for (int i = 0; i < 100; i++) v.step(right);
+    CHECK(v.map_view()->pan_x() == v.map_view()->pan_limit(), "the pan stops at the edge of the map");
+    v.step(press(albw_input::kZL));
+    CHECK(v.map_view()->zoom_level() == 0 && v.map_view()->pan_x() == 0, "ZL zooms out and the whole world is centered");
+    v.step(press(albw_input::kB));
+    v.step(press(albw_input::kY));
+    CHECK(!v.map_view()->maiamai_on(), "with the menu closed Y is not the map's");
+}
+
 int main(int argc, char** argv) {
     struct T { const char* name; void (*fn)(); };
-    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}};
+    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}, {"vw_map_model", test_map_model}, {"vw_map_loader", test_map_loader}, {"vw_map_viewer", test_map_viewer}};
     if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO)) { printf("SDL_Init failed\n"); return 1; }
     int ran = 0;
     for (const T& t : tests)

@@ -68,5 +68,7 @@ on this page the viewer draws "[X] Skip" in the bottom right corner (`menu.skip`
 3DS button it stands for), and pressing that button shows the page's button's name, as A does. No game code acts on it yet. In the viewer, X and Y keep their
 music jobs everywhere except on this page, where the skip button wins.
 
-Not done yet: the map page's own buttons (the Maiamai map, zoom, Irene's bell do nothing), game state in the pages (the item grid shows the
-layout's placeholder icons), the corner "[X] to skip" prompt.
+The map page has our own buttons, drawn under the map: the Maiamai markers, zoom, the Hyrule and Lorule switch and Irene's bell (docs/map.md; settings in the
+`[map]` table of `menu.toml`). On that page the right stick pans a zoomed-in map instead of turning pages.
+
+Not done yet: game state in the pages (the item grid shows the layout's placeholder icons), the corner "[X] to skip" prompt.

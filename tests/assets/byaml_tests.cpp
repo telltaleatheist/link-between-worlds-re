@@ -359,6 +359,13 @@ static void test_st_course() {
     CHECK(!course_maiamai_from_byaml(H({{"KST", A({A({I(1)})})}}), &k, &err) && k.empty(), "an entry of one number is refused");
     CHECK(!course_maiamai_from_byaml(H({{"KST", I(3)}}), &k, &err), "a KST that is not a list is refused");
     CHECK(!course_maiamai_from_byaml(A({}), &k, &err), "a course whose root is a list is refused");
+    std::vector<CourseStage> cs;
+    ByamlNode set = H({{"SET", A({H({{"NME", S("FieldLight18")}, {"POS", A({F(0), F(0), F(0)})}}), H({{"NME", S("FieldLight27")}, {"POS", A({F(16), F(0), F(48)})}})})}});
+    CHECK(course_stages_from_byaml(set, &cs, &err) && cs.size() == 2 && cs[1].name == "FieldLight27" && cs[1].origin[0] == 16 && cs[1].origin[1] == 0 && cs[1].origin[2] == 48, "a course's stage list: name and origin");
+    CHECK(course_stages_from_byaml(H({{"FLR", A({})}}), &cs, &err) && cs.empty(), "a course with no stage list has no stages");
+    CHECK(!course_stages_from_byaml(H({{"SET", A({H({{"NME", S("a")}, {"POS", A({F(1), F(2)})}})})}}), &cs, &err) && cs.empty(), "an origin of two numbers is refused");
+    CHECK(!course_stages_from_byaml(H({{"SET", A({H({{"POS", A({F(1), F(2), F(3)})}})})}}), &cs, &err), "a stage with no name is refused");
+    CHECK(!course_stages_from_byaml(H({{"SET", I(1)}}), &cs, &err) && !course_stages_from_byaml(A({}), &cs, &err), "a stage list that is not a list, and a root that is not a hash, are refused");
 }
 
 int main(int argc, char** argv) {

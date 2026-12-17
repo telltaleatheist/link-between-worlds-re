@@ -26,3 +26,16 @@ label = "menu.page.items"
 [page.gear]
 layout = "Gm_MainSystemCollectContentsB"
 label = "menu.page.gear"
+
+# The map page's own buttons (docs/map.md). Each button also shows on the page, under the map; the names here are the pad buttons that do the same:
+# a b x y l r zl zr start select, or "" for none. Keep L, R, A, B, Start and Select free: the menu uses them.
+[map]
+# Zoom levels after the whole world, as percentages of its scale (each higher than the one before, 100 to 1600, in quotes). Zoom in and out step through them.
+zoom_percent = ["200", "400"]
+# While zoomed in, the right stick moves the view: map texture pixels per step at full push (1 to 64).
+pan_speed = 6
+maiamai_button = "y"       # show or hide the Maiamai markers
+world_button = "x"         # switch between Hyrule and Lorule
+zoom_in_button = "zr"
+zoom_out_button = "zl"
+bell_button = ""           # Irene's bell shows its name only for now
