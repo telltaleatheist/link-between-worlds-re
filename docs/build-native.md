@@ -130,8 +130,8 @@ The platform tests, every ledger test run once on each host with its own ledger 
 about the test harness or upstream's compiled code, not our game code, and are left for the lead.
 
 - **Windows, harness:** fixed in ALBW-114: `-fPIC` is dropped for the Windows target and the harness DLLs export their entry points. The arithmetic and conversion tests
-  (`arith_*`, `conv_*`, `cross_*`, `nan_default`, `round60_*`, `strlen_*`) pass on Windows. Still failing there: the 45 `upstream_*` groups and `startup_chain`, because
-  `llvm-objcopy` cannot rename symbols in COFF files (docs/arm-arithmetic.md, "The harness on Windows").
+  (`arith_*`, `conv_*`, `cross_*`, `nan_default`, `round60_*`, `strlen_*`) pass on Windows. The 45 `upstream_*` groups and `startup_chain` run there since ALBW-130 (symbols renamed by a Python COFF rewriter, `tests/upstream/coff_rename.py`; nothing installed on the PC): `startup_chain` and 24 of the 45 groups pass and
+  the same 21 groups fail as on Linux (docs/arm-arithmetic.md, "The harness on Windows").
 - **Linux and Windows, upstream's code:** 21 `upstream_*` groups differ on x86-64: 19 functions by a NaN's bits, 11 by float-to-integer casts outside the range and one integer divide by
   zero. Our own code passes every test on Linux x86-64. The functions, the decision and the flush-to-zero census are in docs/arm-arithmetic.md, "x86-64".
 

@@ -473,7 +473,21 @@ operations can land there:
 - **`startup_chain` found a real order dependence in a test program**: `tests/objects/startup_cli.cpp` made two heap calls in one `a + "," + b` expression, and clang for the
   Windows target evaluates the operands right to left, which swapped two addresses. Now one statement for each call. (The game's own code was not at fault in this case; `grep`
   for the same shape in `src/game` was not done.)
-- **What still fails on Windows, one cause:** the upstream tests (45 `upstream_*` groups and `startup_chain`, which also builds upstream's sources) rename the symbols of each compiled
-  source with `llvm-objcopy --redefine-sym` and `--keep-global-symbol`, and `llvm-objcopy` refuses both for COFF ("option is not supported for COFF"). GNU `objcopy` accepts them for PE
-  files but is not installed on the PC (and was not installed for this story). A fix is one of: GNU binutils on the PC, or renaming at compile time with `-D` for each symbol. So the
-  Windows comparison of upstream's code with the original was **not run**; the arithmetic it would show is the x86-64 one above.
+- **The upstream tests on Windows (ALBW-130, 2026-12-17).** They did not run at first because `llvm-objcopy` refuses `--redefine-sym` and `--keep-global-symbol` for COFF, and nothing is installed on the PC. They run now with
+  no tool beyond Python and clang. What it took, in the order the failures came:
+  1. **The renaming is done by `tests/upstream/coff_rename.py`**, which edits a COFF object's symbol table (a name goes to the string table, an external definition not kept becomes static). Its own test, `coff_rename`, builds a small
+     COFF object on any host and reads the table back; broken twice on purpose (localizing off, renaming off), it fails each time.
+  2. **Names.** clang for Windows names C++ functions the MSVC way (`?f_100E50@@YAXE@Z`); the tables hold the Itanium names (`_Z8f_100E50h`) that every other host produces. Upstream's sources and our globals are built
+     with `--target=x86_64-pc-windows-itanium`, which gives the Itanium names with the same object format and x64 code. That target has no C++ library and does not read the Visual Studio `INCLUDE` folders, so
+     `src/game/globals` includes the C headers (`stdint.h`, `string.h`) and is built with `-fms-compatibility` and the folders named.
+  3. **The DLL** exports the calls' symbols and the globals' from a generated `.def` file; the test program loads it with `LoadLibrary`.
+  4. **The calls.** Windows x64 gives each parameter the register of its *position* (RCX, RDX, R8, R9 or XMM0 to XMM3, then the stack) where the other hosts give integers and floats their own register runs, so
+     `upstream_cli.cpp` calls each function through a pointer type chosen by which of its first four parameters are floats, from the declared order the line now carries (`order`).
+  5. **Two things the Windows run found in our own files.** `setvbuf(stdout, nullptr, _IOLBF, 0)` is refused by that C runtime (a fast-fail on the first call), so the stream has a buffer and each answer line is flushed. And
+     `IDisposer::~IDisposer` set its `destructed_` flag as the last store of the destructor, which the tests (and the game) read afterwards: clang for Windows dropped the store as dead (lifetime DSE), so
+     `startup_chain` saw a destroyed random generator as alive. The store is volatile now. `tools/native_cc.py` also wrote the source path into a `#line` directive with backslashes (read as escapes) and spelled the allocation
+     operators' size type with a predefined macro that does not expand in preprocessed text on that target; both fixed.
+  **Result (one ledger of its own on the PC):** `startup_chain` and `coff_rename` pass, and so do 24 of the 45 `upstream_*` groups; the **same 21 groups fail as on Linux**, and the 30 functions listed above fail on Windows in the
+  same way. Two more functions fail inside groups that already fail: `0x001E5B90` (a NaN's bits only: `7fc00000` against `ffc0f94f`, the compiler's operand order) and `0x0040D0F0` (upstream's loop writes
+  `u32`s through a byte pointer over its own loop counter, `cnt`, which the original's code re-reads and so stops after 21 iterations; clang 23 assumes the stores cannot reach it and runs 216, past the buffer: undefined behavior in
+  the source, so the heap aborts). Both go to the hand-port list of ALBW-128.
