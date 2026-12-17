@@ -58,8 +58,18 @@ takes its Maiamai, and puts each at origin + position (x and z). The markers are
 | Hyrule | 50 | 47 | 3: one each in `FieldLight45` (a field stage the course does not list), `CaveLight28` and `IndoorLight2` |
 | Lorule | 50 | 50 | 0 |
 
-The three Hyrule ones have no origin on the map: the course lists no origin for them, and where the game's map would show a cave or a house is not traced.
-The page says "47 of 50 Maiamai" for Hyrule. Nothing is guessed for them.
+The three Hyrule ones are **left out, not traced** (ALBW-105). What was searched, 2026-12-16, on the player's copy:
+
+- The Hyrule course's `SET` lists `FieldLight1` to `FieldLight40` and nothing else: none of the three names is in it. Its `ICN` (43 map icons, each a position, a
+  small argument list and sometimes a location-name message) holds no stage name either; what its argument numbers mean is not traced, so no icon is tied to a stage.
+- `Mapdata.byaml`'s `scene` rows (the list the room music reads, docs/sound.md) name the three but give no position: `FieldLight45` is a field-kind scene
+  numbered 44 in its kind that the data describes as a special room (a shop), `IndoorLight2` is the magic shop's interior (the course's `ICN` has an icon with
+  the magic shop's location name, but nothing links that icon to the stage), and `CaveLight28` is a cave passage. Its `numeric` list does not hold their names.
+- The marker code (`0x00454CB8`, above) takes the position of the object it follows; it holds no per-stage offset, and no caller that chooses a stage's
+  offset was found among the ones looked at (`0x00455170`, `0x00279C14`). Not every caller was read.
+
+An origin for an interior stage would be a choice of ours (for example the icon of the building above it), which is fitting by eye, so nothing is placed.
+The page says "47 of 50 Maiamai" for Hyrule.
 
 **Every marker shows as not rescued** (white). The save link, which flag or bit holds a rescued Maiamai, is not found yet (docs/stages.md); the marker's
 `rescued` field is there for when the collection code is ported, and shows gold. The positions are read at run time and not kept anywhere.
@@ -80,5 +90,5 @@ The page says "47 of 50 Maiamai" for Hyrule. Nothing is guessed for them.
 
 ## What is not done
 
-- Rescued state (the save link), the three unplaced Hyrule Maiamai, following the focus, and the small texture as a zoom step.
+- Rescued state (the save link), the three unplaced Hyrule Maiamai (searched, not traced: above), following the focus, and the small texture as a zoom step.
 - Kingdom maps, the weathervane map, the pins and the player's own marker on the map.

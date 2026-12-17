@@ -21,6 +21,8 @@ void make_sound(Blob* csar, Blob* stream);
 // A message file (MsgStdBn) with labels T_Title_00 "Hello", L_Btn_00_T_Name_00 "Part text", T_Name_00 "Plain name", T_Value_00 "User " and a name tag, and
 // T_Color_00 "A" "B" around color tags.
 Blob make_msbt();
+// A made-up message project file ("MsgPrjBn") whose color list holds three colors; the second is (11, 22, 33, 44).
+Blob make_msbp();
 // A Message.byaml: set "Boot" holds Gm_AppleB, set "FieldLight" holds Gm_ZooB.
 Blob make_message_map();
 

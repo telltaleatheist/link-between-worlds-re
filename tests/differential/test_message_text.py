@@ -40,5 +40,5 @@ def _t(name):
     return _run
 
 
-for _n in ['plain', 'tags']:
+for _n in ['plain', 'tags', 'colors']:
     _t(_n)

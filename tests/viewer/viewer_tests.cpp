@@ -65,6 +65,7 @@ static std::string make_text_world(const char* name, bool with_text) {
     files.push_back({"Archive/Lyt_Test.arc", make_sarc({{"blyt/Gm_AppleB.bflyt", make_page("Gm_AppleB")}, {"blyt/Gm_ZooB.bflyt", make_page("Gm_ZooB")}})});
     files.push_back({"World/Byaml/Message.byaml", make_message_map()});
     if (with_text) files.push_back({"US_English/LanguageBoot.szs", make_sarc({{"US_English/Gm_AppleB.msbt", make_msbt()}})});
+    if (with_text) files.push_back({"US/RegionBoot.szs", make_sarc({{"World/Message/CTRJack.msbp", make_msbp()}})});
     else files.push_back({"US_English/other.bin", Blob{1}});
     const std::string path = dump_path(name);
     CHECK(write_dump(path, files), "the made-up dump is written");
@@ -83,7 +84,11 @@ static void test_text() {
     CHECK(v.text_for("Gm_AppleB", "L_Btn_00", "T_Name_00", &t) && t == "Part text", "a box in a part is found by the part's name and its label");
     CHECK(v.text_for("Gm_AppleB", "L_Other_00", "T_Name_00", &t) && t == "Plain name", "without a match with the part's name the plain label is tried");
     CHECK(v.text_for("Gm_AppleB", "", "T_Value_00", &t) && t == "User {1.3}", "a value tag is a marker");
-    CHECK(v.text_for("Gm_AppleB", "", "T_Color_00", &t) && t == "AB", "color tags draw nothing");
+    v.text_counts();
+    CHECK(v.text_for("Gm_AppleB", "", "T_Color_00", &t) && t == "A\xF4\x8F\x80\x89" "B\xF4\x8F\x84\x80", "color tags become color marks");
+    CHECK(v.text_counts().colored == 1, "a colored message is counted");
+    CHECK(v.message_colors().size() == 3 && v.message_colors()[1].r == 11 && v.message_colors()[1].g == 22 && v.message_colors()[1].b == 33 && v.message_colors()[1].a == 44,
+          "the color list is read from the project file in the boot archive");
     CHECK(!v.text_for("Gm_AppleB", "", "T_Nothing_00", &t), "an unknown label is not found");
     CHECK(v.text_for("Gm_Missing", "", "T_Title_00", &t) && t == "Hello", "a part's layout with no file of its own falls back to the page's");
     v.text_counts();

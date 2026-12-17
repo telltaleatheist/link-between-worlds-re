@@ -42,8 +42,10 @@ struct Scene {
     std::map<std::string, RasterFont> fonts;
     std::map<std::string, std::string> messages;
     std::map<std::string, Layout> others;      // layouts for parts
+    std::vector<LayoutRgba> colors;            // the message project's color list
     RasterResources res() {
         RasterResources r;
+        r.message_colors = colors;
         r.texture = [this](const std::string& n) -> const RasterTexture* { auto it = tex.find(n); return it == tex.end() ? nullptr : &it->second; };
         r.font = [this](const std::string& n) -> const RasterFont* { auto it = fonts.find(n); return it == fonts.end() ? nullptr : &it->second; };
         r.message = [this](const std::string& l, std::string* out) { auto it = messages.find(l); if (it == messages.end()) return false; *out = it->second; return true; };
@@ -999,6 +1001,37 @@ static void test_lrs_text() {
     CHECK(ra.at(1, 6)[3] == 157 && ra.at(0, 6)[3] == 0, "right aligned");
 }
 
+// A color mark in a box's text (message_text.h): the glyphs after it take the listed color's red, green and blue and keep the box's alpha; the end mark
+// gives the box's color back; marks take no room; a number past the list, or no list, leaves the box's color.
+static void test_lrs_message_colors() {
+    const std::string m1 = "\xF4\x8F\x80\x81", end = "\xF4\x8F\x84\x80", m7 = "\xF4\x8F\x80\x87";   // U+10F001, U+10F100, U+10F007
+    Scene s;
+    s.lay = new_layout(16, 16);
+    s.fonts["F.bffnt"] = test_font();
+    add_text(s.lay, "", "AB", 8, 8);
+    s.lay.panes[1].text.text = "AB";
+    const RasterImage plain = draw(s);
+    s.colors.assign(3, LayoutRgba());
+    s.colors[1].r = 0; s.colors[1].g = 255; s.colors[1].b = 0;
+    s.lay.panes[1].text.text = m1 + "A" + end + "B";
+    const RasterImage col = draw(s);
+    // A (pixels 3 to 6) is green now: its red and blue are gone, its green is the white color times 255 (200, as in lrs_text), its alpha is the box's
+    CHECK(col.at(4, 6)[0] == 0 && col.at(4, 6)[1] == 200 && col.at(4, 6)[2] == 0 && col.at(4, 6)[3] == 157, "a marked glyph takes the listed color and the box's alpha");
+    // the marks take no room: B stands where it stood, and has the box's own color back
+    CHECK(col.at(9, 6)[3] == plain.at(9, 6)[3] && col.at(12, 6)[3] == plain.at(12, 6)[3] && col.at(13, 6)[3] == 0, "the marks take no room");
+    CHECK(!memcmp(col.at(10, 6), plain.at(10, 6), 4), "after the end mark the box's color is back");
+    CHECK(memcmp(col.at(4, 6), plain.at(4, 6), 4) != 0, "and the marked glyph differs from the unmarked one");
+    // a number past the list leaves the box's color
+    s.lay.panes[1].text.text = m7 + "AB";
+    const RasterImage past = draw(s);
+    CHECK(!memcmp(past.at(4, 6), plain.at(4, 6), 4) && !memcmp(past.at(10, 6), plain.at(10, 6), 4), "a color number past the list leaves the box's color");
+    // no list: the marks are skipped
+    s.colors.clear();
+    s.lay.panes[1].text.text = m1 + "AB";
+    const RasterImage none = draw(s);
+    CHECK(!memcmp(none.at(4, 6), plain.at(4, 6), 4) && !memcmp(none.at(10, 6), plain.at(10, 6), 4), "with no list the marks change nothing");
+}
+
 // The message callback that knows where the box is: the name of the layout holding it and the parts around it joined by '_'.
 static void test_lrs_message_for() {
     Scene s;
@@ -1558,7 +1591,7 @@ int main(int argc, char** argv) {
         {"lrs_two_textures", test_lrs_two_textures}, {"lrs_window_around_one_frame", test_lrs_window_around_one_frame}, {"lrs_window_eight_frames", test_lrs_window_eight_frames}, {"lrs_window_shader_fit", test_lrs_window_shader_fit}, {"lrs_window_shader_pieces", test_lrs_window_shader_pieces},
         {"lrs_window_four_frames", test_lrs_window_four_frames}, {"lrs_window_horizontal", test_lrs_window_horizontal},
         {"lrs_window_colors", test_lrs_window_colors}, {"lrs_rotation", test_lrs_rotation}, {"lrs_alpha_inheritance", test_lrs_alpha_inheritance},
-        {"lrs_hidden", test_lrs_hidden}, {"lrs_parts", test_lrs_parts}, {"lrs_text", test_lrs_text}, {"lrs_text_sources", test_lrs_text_sources}, {"lrs_message_for", test_lrs_message_for},
+        {"lrs_hidden", test_lrs_hidden}, {"lrs_parts", test_lrs_parts}, {"lrs_text", test_lrs_text}, {"lrs_message_colors", test_lrs_message_colors}, {"lrs_text_sources", test_lrs_text_sources}, {"lrs_message_for", test_lrs_message_for},
         {"lrs_output", test_lrs_output}, {"lrs_skips", test_lrs_skips}, {"lrs_read_materials", test_lrs_read_materials}, {"lrs_read_panes", test_lrs_read_panes}, {"lrs_bflim", test_lrs_bflim}, {"lrs_anim_material_color", test_lrs_anim_material_color}, {"lrs_anim_texture_transform", test_lrs_anim_texture_transform}, {"lrs_anim_texture_pattern", test_lrs_anim_texture_pattern}, {"lrs_anim_alpha_ref", test_lrs_anim_alpha_ref}, {"lrs_anim_vertex_color", test_lrs_anim_vertex_color},
     };
     bool any = false;

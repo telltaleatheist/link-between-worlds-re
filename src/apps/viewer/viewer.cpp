@@ -138,6 +138,7 @@ bool Viewer::open(const std::string& dump_path, const std::string& code_bin, con
 
     load_messages();
     load_font();
+    load_message_colors();
     load_music(code_bin);
     set_page(0);
     return true;
@@ -155,6 +156,25 @@ void Viewer::load_font() {
         return;
     }
     notes_.push_back("The message font was not found in the dump; names show in the window title only.");
+}
+
+// The colors a message's color tag picks from: the CLR1 section of "World/Message/CTRJack.msbp" in the boot archive (the game's own path strings are at
+// 0x0069E948; the name's hash is the archive entry's). Without it colored words keep the box's color.
+void Viewer::load_message_colors() {
+    const std::string arc = region_.boot_archive.empty() ? std::string(kFontArchive) : region_.boot_archive.substr(1);
+    std::vector<uint8_t> bytes;
+    std::vector<albw_assets::MsgColor> colors;
+    std::string why;
+    if (!read_all(arc + "/World/Message/CTRJack.msbp", &bytes) || !albw_assets::msbp_read_colors(bytes.data(), bytes.size(), &colors, &why)) {
+        notes_.push_back("The message colors were not found in the dump" + (why.empty() ? std::string() : " (" + why + ")") + "; colored words use the box's color.");
+        return;
+    }
+    res_.message_colors.clear();
+    for (const albw_assets::MsgColor& c : colors) {
+        albw_assets::LayoutRgba l;
+        l.r = c.r; l.g = c.g; l.b = c.b; l.a = c.a;
+        res_.message_colors.push_back(l);
+    }
 }
 
 bool Viewer::give_stream(void* user, const std::string& path, std::vector<uint8_t>* out) {
@@ -219,9 +239,10 @@ bool Viewer::text_for(const std::string& layout, const std::string& parts, const
             albw_assets::Message m;
             if (mf->message(keys[k], &m) != albw_assets::MsgStatus::Ok) continue;
             albw_assets::MessageTextReport rep;
-            *out = albw_assets::message_display_text(m, &rep);
+            *out = albw_assets::message_display_text(m, &rep, true);
             if (rep.markers) counts_.with_marker++;
             if (rep.only_markers) counts_.only_marker++;
+            if (rep.colored) counts_.colored++;
             return true;
         }
     }

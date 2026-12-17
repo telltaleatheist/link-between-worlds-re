@@ -31,6 +31,7 @@
 #include "page_targets.h"
 #include "romfs.h"
 #include "room_music.h"
+#include "../../platform/assets/message_project.h"
 #include "scene_load.h"
 #include "sound_player.h"
 #include "string_table.h"
@@ -60,12 +61,15 @@ public:
     // from_message: boxes whose text came from a message (including the next three); with_marker: of those, text holding a marker for a value the game
     // fills in; only_marker: of those, nothing but markers; empty: of those, a message with no text (game code fills it in); default_text: no message,
     // the layout's own text kept; no_text: no message and no text at all.
-    struct TextCounts { int from_message = 0, with_marker = 0, only_marker = 0, empty = 0, default_text = 0, no_text = 0; };
+    struct TextCounts { int from_message = 0, with_marker = 0, only_marker = 0, empty = 0, default_text = 0, no_text = 0, colored = 0; };
     // The labels the last drawn page asked for that no message holds, as "layout|parts|label".
     const std::vector<std::string>& text_misses() { image(); return misses_; }
     TextCounts text_counts() { image(); return counts_; }
     // The text of a box: its label (with the names of the parts around it put in front, joined by '_', tried first) in the messages of the page, or of the layout
     // holding the box. False when there is none. This is what the renderer asks for.
+    // The message project's color list as loaded (empty when the dump has none): what a color mark in a message draws.
+    const std::vector<albw_assets::LayoutRgba>& message_colors() const { return res_.message_colors; }
+    void load_message_colors();
     bool text_for(const std::string& layout, const std::string& parts, const std::string& label, std::string* out);
 
     // The table of what each page shows when it opens (shared/page_states.toml's text; docs/touch-screen.md). Before open(); without one,

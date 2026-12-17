@@ -1,5 +1,7 @@
 #include "layout_raster.h"
 
+#include "../assets/message_text.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -748,16 +750,18 @@ void draw_text(const Ctx& c, const Item& it) {
     const double sx = font.width ? tx.font_size[0] / font.width : 1.0, sy = font.height ? tx.font_size[1] / font.height : 1.0;
     // Lay the text out: each glyph's pen position in layout pixels (the font's widths scaled to the box's font size, plus the box's
     // character spacing), line by line.
-    struct Placed { double x, y_line_top; int line; uint32_t cp; Glyph g; };
+    struct Placed { double x, y_line_top; int line; uint32_t cp; Glyph g; int color; };
     std::vector<Placed> placed;
     std::vector<double> line_w(1, 0.0);
     {
-        size_t pos = 0; uint32_t cp; int line = 0; double pen = 0;
+        size_t pos = 0; uint32_t cp; int line = 0; double pen = 0; int color = -1;
         while (utf8_next(text.data(), text.size(), &pos, &cp)) {
             if (cp == '\r') continue;
+            if (cp >= kMsgColorBase && cp <= kMsgColorBase + kMsgColorMax) { color = (int)(cp - kMsgColorBase); continue; }   // a color mark: no glyph, no room
+            if (cp == kMsgColorEnd) { color = -1; continue; }
             if (cp == '\n') { line_w[(size_t)line] = pen; pen = 0; line++; line_w.push_back(0.0); continue; }
             const Glyph g = font.find(cp);
-            placed.push_back({pen, 0, line, cp, g});
+            placed.push_back({pen, 0, line, cp, g, color});
             pen += g.widths.advance * sx + tx.char_space;
         }
         line_w[(size_t)line] = pen;
@@ -800,7 +804,11 @@ void draw_text(const Ctx& c, const Item& it) {
             const double us[4] = {u0, u1, u0, u1}, vs[4] = {v0, v0, v1, v1};
             for (int k = 0; k < 4; k++) {
                 to_canvas(c, it.m, cxs[k], cys[k], &cn[k].x, &cn[k].y);
-                const LayoutRgba& col = k < 2 ? top : bottom;
+                LayoutRgba col = k < 2 ? top : bottom;
+                if (!shadow && pl.color >= 0 && (size_t)pl.color < c.res->message_colors.size()) {
+                    const LayoutRgba& mc = c.res->message_colors[(size_t)pl.color];
+                    col.r = mc.r; col.g = mc.g; col.b = mc.b;
+                }
                 cn[k].color[0] = col.r; cn[k].color[1] = col.g; cn[k].color[2] = col.b; cn[k].color[3] = col.a;
                 cn[k].uv[0][0] = us[k]; cn[k].uv[0][1] = vs[k];
             }

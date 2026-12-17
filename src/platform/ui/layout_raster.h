@@ -48,6 +48,10 @@ struct RasterResources {
     // The same with where the box is: the name of the layout holding it (a part's own layout when it is inside one), and the names of the parts
     // around it, outermost first, joined by '_' (empty at the page's own level). When set it is used instead of `message`.
     std::function<bool(const std::string& layout, const std::string& parts, const std::string& label, std::string* text)> message_for;
+    // The message project's color list (docs/messages.md, "Colors"). A color mark in a message's text (message_text.h: kMsgColorBase + n) draws the glyphs after
+    // it in the n-th color, its red, green and blue taking the place of the box's top and bottom colors (the box's alpha is kept), until the end mark; a number
+    // past the list's end draws in the box's own color. The marks themselves take no room. Empty: the marks are skipped and the box's color is used.
+    std::vector<albw_assets::LayoutRgba> message_colors;
 };
 
 struct RasterImage {

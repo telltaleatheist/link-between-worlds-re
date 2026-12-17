@@ -72,6 +72,21 @@ reads a tag's meaning from the game's code when it is reached.
 UTF-16 to UTF-8. A high surrogate followed by a low one makes one character (beyond the BMP); a surrogate alone becomes
 U+FFFD. A message is parsed only when asked for.
 
+## Colors
+
+A color tag (group 0, type 3, one 16-bit parameter) picks a color by number. The numbers are indices into the **CLR1 section of the message project file**,
+`World/Message/CTRJack.msbp` in the boot archive of the region (`US/RegionBoot.szs`): a `MsgPrjBn` file of 16-byte-header sections, whose CLR1 is a
+u32 count and then that many colors of four bytes, red, green, blue, alpha. Evidence (2026-12-16): the project loader at `0x0011EED0` reads the section names
+(`0x0011EFE8`, `0x0011EFF4`), the getter at `0x0011E7CC` copies one color by index (an error for an index past the count), the game's own table of them is
+filled by `0x00490724`, and the name's hash equals the archive entry's stored hash. The file's CLR1 has 12 colors. In the English messages the tag has two
+parameter bytes everywhere (counts: 3,298 tags; numbers 9, 10 and 11 and the end value 0xFFFF, which 1,646 of them carry), so numbers 9 to 11 are the
+ones in use. `msbp_read_colors` (`src/platform/assets/message_project`) reads the list from the player's copy at run time; no color is in the repo.
+
+How the text gets its color: `message_display_text` can leave a mark where a color tag stands (a private-use code point per number, one for the end) and
+`layout_raster` draws the glyphs after a mark in that color. **The rule is ours, not traced**: the game's own code that applies a color to glyphs was
+searched for (the message library's tag scanners, readers of the group and type, uses of the getter) and not found; so the color replaces the box's red,
+green and blue (top and bottom) and keeps the box's alpha. Without the project file the words keep the box's color.
+
 ## Reading hostile input
 
 Everything is checked against its section before it is used: header size and magic, section count (at most 16) and sizes,

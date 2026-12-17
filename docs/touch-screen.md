@@ -127,7 +127,7 @@ that name a font names `MessageFont.bffnt`.
 
 | tag | seen in | shown as |
 |---|---|---|
-| 0.3 (parameter 9, 10, 11 or 0xFFFF) | a word set in a color; 0xFFFF ends it | nothing (the box's own color; the color table is not traced) |
+| 0.3 (parameter 9, 10, 11 or 0xFFFF) | a word set in a color; 0xFFFF ends it | the color of that number (docs/messages.md, "Colors"): the viewer shows the words in it |
 | 0.2 (parameter 100) | text size | nothing |
 | 1.2, 1.3 | a player name, a user name | `{1.2}`, `{1.3}` |
 | 1.0, 1.4, 1.10 | a name, an item name, a medal count | `{1.0}`, `{1.4}`, `{1.10}` |
@@ -171,12 +171,23 @@ as before.
 Where a getter plainly reads a save field, so the later menu story can wire it: not matched to any save_progress field in this story (the
 two B-icon getters are not traced far enough to say); nothing is wired to a save.
 
-Not traced, so left as the layouts have them: which one of the five B-slot icons shows; the file select's prompt texts that overlap (no
-animation at its Wait state hides them, so the game's own hiding is elsewhere); the field map's second hold at 0x0044C39C; the Pin menu,
+Not traced, so left as the layouts have them: which one of the five B-slot icons shows; the file select's prompt panes that overlap (no
+animation at its Wait state hides them, and the search above found no visibility call); the field map's second hold at 0x0044C39C; the Pin menu,
 dungeon map, warp, skip and gear pages and the other pages not named above.
 
-Colored words: the message tag 0.3 with parameters 9, 10 and 11 (a 0xFFFF parameter ends the run) is the game's color tag. The table
-of colors it selects was searched for and not found, so the viewer still draws those words in the box's own color. Not traced.
+Colored words: the message tag 0.3 with parameters 9, 10 and 11 (a 0xFFFF parameter ends the run) is the game's color tag; the colors are the
+message project file's list (docs/messages.md, "Colors"), and the viewer draws those words in them. None of the 44 bottom pages holds a colored message
+(counted with `--pages`, the `colored` column); colored words are in dialogue. The rule that the color replaces the box's own red, green and blue and keeps
+its alpha is **ours, not traced** in the game's drawing code.
+
+File select's prompts: the layout `Mn_FileSelectB` has all of its prompt panes visible at once (the three text boxes `T_HeadLineText_00`, `T_FileFull_00` and
+`T_Delete_00`, the six menu buttons `L_OK_00`, `L_Copy_00`, `L_Delete_00`, `L_NormalMode_00`, `L_HardMode_00` and `L_SetName_00`, `L_Start_00`, `L_Back_00` and
+`N_DeleteCommand_00`), and the game shows one set at a time. **Not traced**: the code that hides the others. Searched (2026-12-16): the controller's
+constructor (`0x0045BB5C`), its 22 states' 67 handlers (the table at `0x006A5B4C`, from `0x00456FD0` to `0x0045B84C`) decompiled and read for a visibility or
+flag write (none), the layout library for a function that sets and clears bit 0 of a pane's flag byte (none with that shape; the matches are the
+Maiamai, player and sound code's own flags), and `0x004576CC` (it looks like a prompt switch with eight cases, but it is the button highlight: it moves the
+select frame and plays the select sound). The buttons and text boxes are objects of their own (`0x00482360`, `0x00482800`, `0x00474FCC`) that play
+animations in their part layouts; whether those animations hide them was not read to the end. So no pane-visibility rows are in `page_states.toml`.
 
 ## Not settled
 

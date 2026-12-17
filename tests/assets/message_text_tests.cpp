@@ -51,9 +51,23 @@ static void test_mt_tags() {
     CHECK(message_display_text(msg({tag(7, 7), text("t")}), &rep) == "t" && rep.dropped == 1, "an unknown tag draws nothing");
 }
 
+// Color marks (only when asked for): a color tag with a number becomes kMsgColorBase + the number, the end value 0xFFFF becomes kMsgColorEnd.
+static void test_mt_colors() {
+    MessageTextReport rep;
+    const std::string m9 = "\xF4\x8F\x80\x89", end = "\xF4\x8F\x84\x80";   // U+10F009, U+10F100
+    const Message m = msg({text("A"), tag(0, 3, {9, 0}), text("B"), tag(0, 3, {0xFF, 0xFF}), text("C")});
+    CHECK(message_display_text(m, &rep, true) == "A" + m9 + "B" + end + "C" && rep.colored == 2 && rep.dropped == 0, "a color tag and its end become marks");
+    CHECK(message_display_text(m, &rep) == "ABC" && rep.colored == 0 && rep.dropped == 2, "without the flag the color tags are dropped as before");
+    CHECK(message_display_text(msg({tag(0, 3, {0xFF, 0, 0, 0})}), &rep, true) == "" && rep.colored == 0 && rep.dropped == 1, "a color tag with four parameter bytes is dropped");
+    CHECK(message_display_text(msg({tag(0, 3, {0x00, 0x01})}), &rep, true) == "" && rep.dropped == 1, "a color number past the marks' range is dropped");
+    CHECK(message_display_text(msg({tag(0, 3, {0xFF, 0}), tag(0, 3, {0, 0})}), &rep, true).size() == 8 && rep.colored == 2, "numbers 255 and 0 are in range");
+    CHECK(message_display_text(msg({tag(0, 3, {9, 0}, true)}), &rep, true) == "" && rep.dropped == 1, "a closing color tag is dropped");
+    CHECK(message_display_text(msg({tag(0, 2, {9, 0})}), &rep, true) == "" && rep.dropped == 1, "a size tag is not a color");
+}
+
 int main(int argc, char** argv) {
     struct T { const char* name; void (*fn)(); };
-    const T tests[] = {{"mt_plain", test_mt_plain}, {"mt_tags", test_mt_tags}};
+    const T tests[] = {{"mt_plain", test_mt_plain}, {"mt_tags", test_mt_tags}, {"mt_colors", test_mt_colors}};
     int ran = 0;
     for (const T& t : tests)
         if (argc < 2 || strcmp(argv[1], t.name) == 0) { t.fn(); ran++; }

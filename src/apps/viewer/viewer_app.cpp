@@ -259,8 +259,8 @@ int run_headless(const Args& a, HeadlessResult* r, std::string* why) {
             for (int n = 0; n < 400 && v.animation_playing(); n++) v.step(PadState());
             const Viewer::TextCounts c = v.text_counts();
             char line[256];
-            snprintf(line, sizeof line, "%02d %s: message=%d marker=%d only_marker=%d empty_message=%d default=%d no_text=%d targets=%zu", (int)i + 1, v.page_name().c_str(),
-                     c.from_message, c.with_marker, c.only_marker, c.empty, c.default_text, c.no_text, v.target_count());
+            snprintf(line, sizeof line, "%02d %s: message=%d marker=%d only_marker=%d empty_message=%d default=%d no_text=%d colored=%d targets=%zu", (int)i + 1, v.page_name().c_str(),
+                     c.from_message, c.with_marker, c.only_marker, c.empty, c.default_text, c.no_text, c.colored, v.target_count());
             r->page_lines.push_back(line);
             for (const std::string& m : v.text_misses()) r->page_lines.push_back("    no message: " + m);
             r->text_from_message += c.from_message; r->text_with_marker += c.with_marker; r->text_only_marker += c.only_marker;
