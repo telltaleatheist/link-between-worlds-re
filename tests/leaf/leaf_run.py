@@ -19,7 +19,7 @@ import native
 from check import Checks, same_float
 
 ROOT = native.ROOT
-CLI_SRC = ['tests/assets/leaf_cli.cpp', 'src/crt/arm_float.h', 'src/crt/arm_ops.h']
+CLI_SRC = ['tests/assets/leaf_cli.cpp', 'src/crt/arm_float.h', 'src/crt/arm_arith.h']
 _exe = []
 
 

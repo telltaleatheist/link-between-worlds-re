@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-#include "../../crt/arm_ops.h"
+#include "../../crt/arm_arith.h"
 
 namespace albw {
 
@@ -113,10 +113,10 @@ void projection_finish_matrix(const uint8_t* o, float out[16], const float base[
     const float p8c = field(o, 0x8c), p90 = field(o, 0x90);
     out[8] = out[8] * p8c;
     out[9] = out[9] * p8c;
-    float m10 = vfp_mla(out[10], out[14], p90);
+    float m10 = albw_vfp_mla(out[10], out[14], p90);
     out[10] = m10 * p8c;
     float m11 = out[11] * p8c;
-    out[11] = vfp_mla(m11, out[15], p90);
+    out[11] = albw_vfp_mla(m11, out[15], p90);
 }
 
 }  // namespace albw

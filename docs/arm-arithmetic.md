@@ -275,8 +275,11 @@ saturating, NaN to 0), then keeps the low bits (`sxth`, `uxth`, `strh`, `strb`, 
 
 Each helper in `src/crt/arm_arith.h` is tested against the instructions themselves in Unicorn
 (`tests/differential/test_arith_helpers.py`): the shift by register, `vcvt` then `sxth`/`uxth`/`and`, `vcmpe` with
-`vmrs` then each condition, the integer compare of two floats' bits, and the multiply by the reciprocal of 60 (checked
-to equal the original's literal), over the special values, edges and random inputs.
+`vmrs` then each condition (through `albw_fcmp_<cond>` and through C++'s `albw::arm_fcmp` flags), the integer compare of
+two floats' bits, the multiply by the reciprocal of 60 (checked to equal the original's literal), and `vmla`, `vmls` and
+`vnmls` (`albw_vfp_mla`, `albw_vfp_mls`, `albw_vfp_nmls`, with products drawn near the accumulator, where a fused form
+would round differently), over the special values, edges and random inputs. It is the one header of these helpers:
+`arm_ops.h`, which had the same shifts and compares for C++ ports, was merged into it (ALBW-97).
 
 ## Rules for porting and for review
 
@@ -330,7 +333,8 @@ the stack. The harness follows that.
 
 ## How the VFP rounds, and what the compiler did with it
 
-- VFPv2 has no fused multiply-add. `VMLA`/`VMLS` round the product, then add or subtract, so two roundings. The cross
+- VFPv2 has no fused multiply-add. `VMLA`/`VMLS` round the product, then add or subtract, so two roundings
+  (`albw_vfp_mla` and its kin in `src/crt/arm_arith.h`). The cross
   product `0x003E2298` is `VMUL` then `VMLS` ×3. The example sources are built for the host with contraction off
   (`-ffp-contract=off`) to get the same two roundings; a host build that fuses would differ in the last bit.
 - `VCVT.S32.F32` and `VCVT.U32.F32` round toward zero and **saturate** (a float above 2³¹−1 gives `0x7FFFFFFF`, below

@@ -26,7 +26,7 @@ CRT = ['src/game/crt/runtime_leaves.h', 'src/game/crt/runtime_leaves.cpp']
 COMMON = ['src/game/common/numeric_leaves.h', 'src/game/common/numeric_leaves.cpp']
 ENGINE = ['src/game/engine/interpolation.h', 'src/game/engine/interpolation.cpp', 'src/game/engine/fast_math.h', 'src/game/engine/fast_math.cpp']
 SOUND = ['src/game/sound/wave_sizes.h', 'src/game/sound/wave_sizes.cpp']
-ME = ['tests/differential/test_leaves.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'src/crt/arm_float.h', 'src/crt/arm_ops.h']
+ME = ['tests/differential/test_leaves.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'src/crt/arm_float.h', 'src/crt/arm_arith.h']
 
 INT_EDGES = [0, 1, 2, 3, 0x7F, 0x80, 0xFF, 0x100, 0xFFFF, 0x10000, 0x7FFFFFFF, 0x80000000, 0x80000001, 0xFFFFFFFF, 0xFFFFFFFE, 0x55555555, 0xAAAAAAAA]
 

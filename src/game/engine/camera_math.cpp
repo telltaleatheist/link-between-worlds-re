@@ -4,7 +4,7 @@
 #include <cstring>
 
 #include "../../crt/arm_float.h"
-#include "../../crt/arm_ops.h"
+#include "../../crt/arm_arith.h"
 
 namespace albw {
 
@@ -15,34 +15,34 @@ void mtx34_look_at(float out[12], const float pos_in[3], const float up_in[3], c
     // the z axis points from the target back at the camera
     const float dx = px - tx, dy = py - ty, dz = pz - tz;
     float len2 = dx * dx;
-    len2 = vfp_mla(len2, dy, dy);
-    len2 = vfp_mla(len2, dz, dz);
+    len2 = albw_vfp_mla(len2, dy, dy);
+    len2 = albw_vfp_mla(len2, dz, dz);
     const float inv_z = 1.0f / std::sqrt(len2);
     const float zz = dz * inv_z, zy = dy * inv_z, zx = dx * inv_z;
     // the x axis is up x z, made unit length
     float cx = uy * zz, cz = ux * zy, cy = uz * zx;
-    cx = vfp_mls(cx, uz, zy);
-    cz = vfp_mls(cz, uy, zx);
-    cy = vfp_mls(cy, ux, zz);
+    cx = albw_vfp_mls(cx, uz, zy);
+    cz = albw_vfp_mls(cz, uy, zx);
+    cy = albw_vfp_mls(cy, ux, zz);
     float xlen2 = cx * cx;
-    xlen2 = vfp_mla(xlen2, cy, cy);
-    xlen2 = vfp_mla(xlen2, cz, cz);
+    xlen2 = albw_vfp_mla(xlen2, cy, cy);
+    xlen2 = albw_vfp_mla(xlen2, cz, cz);
     const float inv_x = 1.0f / std::sqrt(xlen2);
     const float xz = cz * inv_x, xx = cx * inv_x, xy = cy * inv_x;
     float tz_row = px * zx;                      // the camera position on the z axis
-    tz_row = vfp_mla(tz_row, py, zy);
+    tz_row = albw_vfp_mla(tz_row, py, zy);
     // the y axis is z x x
     float yx = zy * xz, yy = zz * xx, yz = zx * xy;
     float tx_row = px * xx;
-    tz_row = vfp_mla(tz_row, pz, zz);
-    yx = vfp_mls(yx, zz, xy);
-    yy = vfp_mls(yy, zx, xz);
-    yz = vfp_mls(yz, zy, xx);
-    tx_row = vfp_mla(tx_row, py, xy);
+    tz_row = albw_vfp_mla(tz_row, pz, zz);
+    yx = albw_vfp_mls(yx, zz, xy);
+    yy = albw_vfp_mls(yy, zx, xz);
+    yz = albw_vfp_mls(yz, zy, xx);
+    tx_row = albw_vfp_mla(tx_row, py, xy);
     float ty_row = px * yx;
-    tx_row = vfp_mla(tx_row, pz, xz);
-    ty_row = vfp_mla(ty_row, py, yy);
-    ty_row = vfp_mla(ty_row, pz, yz);
+    tx_row = albw_vfp_mla(tx_row, pz, xz);
+    ty_row = albw_vfp_mla(ty_row, py, yy);
+    ty_row = albw_vfp_mla(ty_row, pz, yz);
     const float o[12] = {xx, xy, xz, -tx_row, yx, yy, yz, -ty_row, zx, zy, zz, -tz_row};
     memcpy(out, o, sizeof o);
 }
@@ -137,9 +137,9 @@ void quat_multiply(float out[4], const float a_in[4], const float b_in[4]) {   /
     const float ax = a_in[0], ay = a_in[1], az = a_in[2], aw = a_in[3];
     const float bx = b_in[0], by = b_in[1], bz = b_in[2], bw = b_in[3];
     float x = aw * bx, y = aw * by, z = aw * bz, w = aw * bw;
-    x = vfp_mla(x, ax, bw); y = vfp_mls(y, ax, bz); z = vfp_mla(z, ax, by); w = vfp_mls(w, ax, bx);
-    x = vfp_mla(x, ay, bz); y = vfp_mla(y, ay, bw); z = vfp_mls(z, ay, bx); w = vfp_mls(w, ay, by);
-    x = vfp_mls(x, az, by); y = vfp_mla(y, az, bx); z = vfp_mla(z, az, bw); w = vfp_mls(w, az, bz);
+    x = albw_vfp_mla(x, ax, bw); y = albw_vfp_mls(y, ax, bz); z = albw_vfp_mla(z, ax, by); w = albw_vfp_mls(w, ax, bx);
+    x = albw_vfp_mla(x, ay, bz); y = albw_vfp_mla(y, ay, bw); z = albw_vfp_mls(z, ay, bx); w = albw_vfp_mls(w, ay, by);
+    x = albw_vfp_mls(x, az, by); y = albw_vfp_mla(y, az, bx); z = albw_vfp_mla(z, az, bw); w = albw_vfp_mls(w, az, bz);
     out[0] = x; out[1] = y; out[2] = z; out[3] = w;
 }
 
@@ -162,17 +162,17 @@ void quat_to_mtx33(float out[9], const float q[4]) {   // 0x00491404
     const float x = q[0], y = q[1], z = q[2], w = q[3];
     const float two = 2.0f, one = 1.0f;
     const float xx = x * x, xy = x * y, xz = x * z, yz = y * z, yy = y * y, zz = z * z, wz = w * z, wy = w * y, wx = w * x;
-    const float one_xx = vfp_mls(one, two, xx);
+    const float one_xx = albw_vfp_mls(one, two, xx);
     const float c2xy = xy * two, c2xz = xz * two, c2yz = yz * two;
-    float r0 = vfp_mls(vfp_mls(one, two, yy), two, zz);
-    float r1 = vfp_mls(c2xy, two, wz);
-    float r2 = vfp_mla(c2xz, two, wy);
-    float r3 = vfp_mla(c2xy, two, wz);
-    float r4 = vfp_mls(one_xx, two, zz);
-    float r5 = vfp_mls(c2yz, two, wx);
-    float r6 = vfp_mls(c2xz, two, wy);
-    float r7 = vfp_mla(c2yz, two, wx);
-    float r8 = vfp_mls(one_xx, two, yy);
+    float r0 = albw_vfp_mls(albw_vfp_mls(one, two, yy), two, zz);
+    float r1 = albw_vfp_mls(c2xy, two, wz);
+    float r2 = albw_vfp_mla(c2xz, two, wy);
+    float r3 = albw_vfp_mla(c2xy, two, wz);
+    float r4 = albw_vfp_mls(one_xx, two, zz);
+    float r5 = albw_vfp_mls(c2yz, two, wx);
+    float r6 = albw_vfp_mls(c2xz, two, wy);
+    float r7 = albw_vfp_mla(c2yz, two, wx);
+    float r8 = albw_vfp_mls(one_xx, two, yy);
     const float o[9] = {r0, r1, r2, r3, r4, r5, r6, r7, r8};
     memcpy(out, o, sizeof o);
 }
@@ -182,16 +182,16 @@ void quat_to_mtx34(float out[12], const float q[4]) {   // 0x00491B3C
     const float two = 2.0f, one = 1.0f, zero = 0.0f;
     const float xy = x * y, xz = x * z, xx = x * x, yz = y * z, yy = y * y, wy = w * y, wz = w * z, zz = z * z, wx = w * x;
     const float c2xy = xy * two, c2xz = xz * two, c2yz = yz * two;
-    const float one_xx = vfp_mls(one, two, xx);
-    const float r0 = vfp_mls(vfp_mls(one, two, yy), two, zz);
-    const float r1 = vfp_mls(c2xy, two, wz);
-    const float r2 = vfp_mla(c2xz, two, wy);
-    const float r4 = vfp_mla(c2xy, two, wz);
-    const float r5 = vfp_mls(one_xx, two, zz);
-    const float r6 = vfp_mls(c2yz, two, wx);
-    const float r8 = vfp_mls(c2xz, two, wy);
-    const float r9 = vfp_mla(c2yz, two, wx);
-    const float r10 = vfp_mls(one_xx, two, yy);
+    const float one_xx = albw_vfp_mls(one, two, xx);
+    const float r0 = albw_vfp_mls(albw_vfp_mls(one, two, yy), two, zz);
+    const float r1 = albw_vfp_mls(c2xy, two, wz);
+    const float r2 = albw_vfp_mla(c2xz, two, wy);
+    const float r4 = albw_vfp_mla(c2xy, two, wz);
+    const float r5 = albw_vfp_mls(one_xx, two, zz);
+    const float r6 = albw_vfp_mls(c2yz, two, wx);
+    const float r8 = albw_vfp_mls(c2xz, two, wy);
+    const float r9 = albw_vfp_mla(c2yz, two, wx);
+    const float r10 = albw_vfp_mls(one_xx, two, yy);
     const float o[12] = {r0, r1, r2, zero, r4, r5, r6, zero, r8, r9, r10, zero};
     memcpy(out, o, sizeof o);
 }
@@ -202,15 +202,15 @@ float point_segment_distance2(const float p[2], const float seg[4], float* t_out
     const float dx = bx - ax, apx = px - ax, dy = by - ay, apy = py - ay;
     const float zero = 0.0f, one = 1.0f;
     float dot = apx * dx;
-    dot = vfp_mla(dot, apy, dy);
+    dot = albw_vfp_mla(dot, apy, dy);
     float cx = ax, cy = ay, t = zero;
     if (!arm_fcmp(dot, zero).ls()) {
         float len2 = dx * dx;
-        len2 = vfp_mla(len2, dy, dy);
+        len2 = albw_vfp_mla(len2, dy, dy);
         if (arm_fcmp(dot, len2).lt()) {
             t = dot / len2;
-            cx = vfp_mla(ax, dx, t);
-            cy = vfp_mla(ay, dy, t);
+            cx = albw_vfp_mla(ax, dx, t);
+            cy = albw_vfp_mla(ay, dy, t);
         } else {
             cx = bx; cy = by; t = one;
         }
@@ -218,7 +218,7 @@ float point_segment_distance2(const float p[2], const float seg[4], float* t_out
     if (t_out) *t_out = t;
     const float ex = cx - px, ey = cy - py;
     float d2 = ex * ex;
-    d2 = vfp_mla(d2, ey, ey);
+    d2 = albw_vfp_mla(d2, ey, ey);
     return d2;
 }
 

@@ -21,7 +21,7 @@ leaf_run = _load_leaf_run()
 import native
 from check import SPECIAL_F32, test
 
-SRC = ['tests/differential/test_projection_math.py', 'tests/leaf/leaf_run.py', 'tests/assets/projection_cli.cpp', 'src/crt/arm_float.h', 'src/crt/arm_ops.h',
+SRC = ['tests/differential/test_projection_math.py', 'tests/leaf/leaf_run.py', 'tests/assets/projection_cli.cpp', 'src/crt/arm_float.h', 'src/crt/arm_arith.h',
        'src/game/engine/projection_math.h', 'src/game/engine/projection_math.cpp']
 _exe = []
 

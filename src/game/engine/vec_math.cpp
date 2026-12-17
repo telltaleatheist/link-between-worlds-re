@@ -2,13 +2,13 @@
 
 #include <cmath>
 
-#include "../../crt/arm_ops.h"
+#include "../../crt/arm_arith.h"
 
 namespace albw {
 
 void vec2_normalize(float v[2]) {   // 0x00115C14
     const float x = v[0], y = v[1];
-    const float len = std::sqrt(vfp_mla(x * x, y, y));
+    const float len = std::sqrt(albw_vfp_mla(x * x, y, y));
     if (arm_fcmp(len, 0.0f).le()) return;   // vcmpe, ble
     const float inv = 1.0f / len;
     v[0] = x * inv;
@@ -18,8 +18,8 @@ void vec2_normalize(float v[2]) {   // 0x00115C14
 void vec3_normalize(float v[3]) {   // 0x00115DC8
     const float x = v[0], y = v[1], z = v[2];
     float sum = x * x;
-    sum = vfp_mla(sum, y, y);
-    sum = vfp_mla(sum, z, z);
+    sum = albw_vfp_mla(sum, y, y);
+    sum = albw_vfp_mla(sum, z, z);
     const float len = std::sqrt(sum);
     if (arm_fcmp(len, 0.0f).le()) return;
     const float inv = 1.0f / len;
@@ -60,14 +60,14 @@ void vec3_scale_by_reciprocal(float out[3], const float v[3], float s) {   // 0x
 }
 
 void vec3_scale_add(float out[3], const float v[3], float s, const float a[3]) {   // 0x00115DAC
-    const float x = vfp_mla(a[0], v[0], s), y = vfp_mla(a[1], v[1], s), z = vfp_mla(a[2], v[2], s);
+    const float x = albw_vfp_mla(a[0], v[0], s), y = albw_vfp_mla(a[1], v[1], s), z = albw_vfp_mla(a[2], v[2], s);
     out[0] = x; out[1] = y; out[2] = z;
 }
 
 void vec3_cross(float out[3], const float a[3], const float b[3]) {   // 0x00115E10
-    const float x = vfp_mls(a[1] * b[2], a[2], b[1]);
-    const float y = vfp_mls(a[2] * b[0], a[0], b[2]);
-    const float z = vfp_mls(a[0] * b[1], a[1], b[0]);
+    const float x = albw_vfp_mls(a[1] * b[2], a[2], b[1]);
+    const float y = albw_vfp_mls(a[2] * b[0], a[0], b[2]);
+    const float z = albw_vfp_mls(a[0] * b[1], a[1], b[0]);
     out[0] = x; out[1] = y; out[2] = z;
 }
 

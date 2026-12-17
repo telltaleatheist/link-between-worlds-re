@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-#include "../../crt/arm_ops.h"
+#include "../../crt/arm_arith.h"
 
 namespace albw {
 
@@ -11,7 +11,7 @@ float segment_turn_xz(const float a[6], const float b[6]) {   // 0x005500C0
     const float dz = a[5] - a[2];
     const float step_z = b[5] - a[5];
     const float step_x = b[3] - a[3];
-    return vfp_mls(dx * step_z, dz, step_x);   // dx*step_z - dz*step_x
+    return albw_vfp_mls(dx * step_z, dz, step_x);   // dx*step_z - dz*step_x
 }
 
 void box_from_center_size(float out[6], const float center[3], float size_x, float size_y, float size_z) {   // 0x0068B294
@@ -53,17 +53,17 @@ void write_z_rotation(float out[12], float u, float v, float length_squared) {
 
 void mtx34_z_rotation_of_column1(float out[12], const float m[12]) {   // 0x003FB540
     const float u = m[1], v = m[5];
-    write_z_rotation(out, u, v, vfp_mla(u * u, v, v));
+    write_z_rotation(out, u, v, albw_vfp_mla(u * u, v, v));
 }
 
 void mtx34_z_rotation_of_product_column1(float out[12], const float a[12], const float b[12]) {   // 0x003FBC88
     float u = a[0] * b[1];
-    u = vfp_mla(u, a[1], b[5]);
-    u = vfp_mla(u, a[2], b[9]);
+    u = albw_vfp_mla(u, a[1], b[5]);
+    u = albw_vfp_mla(u, a[2], b[9]);
     float v = a[4] * b[1];
-    v = vfp_mla(v, a[5], b[5]);
-    v = vfp_mla(v, a[6], b[9]);
-    write_z_rotation(out, u, v, vfp_mla(u * u, v, v));
+    v = albw_vfp_mla(v, a[5], b[5]);
+    v = albw_vfp_mla(v, a[6], b[9]);
+    write_z_rotation(out, u, v, albw_vfp_mla(u * u, v, v));
 }
 
 }  // namespace albw

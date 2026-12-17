@@ -4,7 +4,7 @@
 #include <cmath>
 
 #include "../../crt/arm_float.h"
-#include "../../crt/arm_ops.h"
+#include "../../crt/arm_arith.h"
 
 namespace albw {
 
@@ -90,9 +90,9 @@ static void transform_point(float out[3], const float m[12], const float v[3]) {
     memcpy(t, m, sizeof t);
     const float vx = v[0], vy = v[1], vz = v[2];
     float x = t[3], y = t[7], z = t[11];
-    x = vfp_mla(x, t[0], vx); y = vfp_mla(y, t[4], vx); z = vfp_mla(z, t[8], vx);
-    x = vfp_mla(x, t[1], vy); y = vfp_mla(y, t[5], vy); z = vfp_mla(z, t[9], vy);
-    x = vfp_mla(x, t[2], vz); y = vfp_mla(y, t[6], vz); z = vfp_mla(z, t[10], vz);
+    x = albw_vfp_mla(x, t[0], vx); y = albw_vfp_mla(y, t[4], vx); z = albw_vfp_mla(z, t[8], vx);
+    x = albw_vfp_mla(x, t[1], vy); y = albw_vfp_mla(y, t[5], vy); z = albw_vfp_mla(z, t[9], vy);
+    x = albw_vfp_mla(x, t[2], vz); y = albw_vfp_mla(y, t[6], vz); z = albw_vfp_mla(z, t[10], vz);
     out[0] = x; out[1] = y; out[2] = z;
 }
 
@@ -104,8 +104,8 @@ void mtx34_transform_vector(float out[3], const float m[12], const float v[3]) {
     memcpy(t, m, sizeof t);
     const float vx = v[0], vy = v[1], vz = v[2];
     float x = t[0] * vx, y = t[4] * vx, z = t[8] * vx;
-    x = vfp_mla(x, t[1], vy); y = vfp_mla(y, t[5], vy); z = vfp_mla(z, t[9], vy);
-    x = vfp_mla(x, t[2], vz); y = vfp_mla(y, t[6], vz); z = vfp_mla(z, t[10], vz);
+    x = albw_vfp_mla(x, t[1], vy); y = albw_vfp_mla(y, t[5], vy); z = albw_vfp_mla(z, t[9], vy);
+    x = albw_vfp_mla(x, t[2], vz); y = albw_vfp_mla(y, t[6], vz); z = albw_vfp_mla(z, t[10], vz);
     out[0] = x; out[1] = y; out[2] = z;
 }
 
@@ -114,15 +114,15 @@ void mtx33_transform_vector(float out[3], const float m[9], const float v[3]) { 
     memcpy(t, m, sizeof t);
     const float vx = v[0], vy = v[1], vz = v[2];
     float x = t[0] * vx, y = t[3] * vx, z = t[6] * vx;
-    x = vfp_mla(x, t[1], vy); y = vfp_mla(y, t[4], vy); z = vfp_mla(z, t[7], vy);
-    x = vfp_mla(x, t[2], vz); y = vfp_mla(y, t[5], vz); z = vfp_mla(z, t[8], vz);
+    x = albw_vfp_mla(x, t[1], vy); y = albw_vfp_mla(y, t[4], vy); z = albw_vfp_mla(z, t[7], vy);
+    x = albw_vfp_mla(x, t[2], vz); y = albw_vfp_mla(y, t[5], vz); z = albw_vfp_mla(z, t[8], vz);
     out[0] = x; out[1] = y; out[2] = z;
 }
 
 void mtx22_multiply(float out[4], const float a[4], const float b[4]) {   // 0x00115268
     const float a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], b0 = b[0], b1 = b[1], b2 = b[2], b3 = b[3];
     float r0 = a0 * b0, r1 = a0 * b1, r2 = a2 * b0, r3 = a2 * b1;
-    r0 = vfp_mla(r0, a1, b2); r1 = vfp_mla(r1, a1, b3); r2 = vfp_mla(r2, a3, b2); r3 = vfp_mla(r3, a3, b3);
+    r0 = albw_vfp_mla(r0, a1, b2); r1 = albw_vfp_mla(r1, a1, b3); r2 = albw_vfp_mla(r2, a3, b2); r3 = albw_vfp_mla(r3, a3, b3);
     out[0] = r0; out[1] = r1; out[2] = r2; out[3] = r3;
 }
 
@@ -133,8 +133,8 @@ void mtx33_multiply(float out[9], const float a[9], const float b[9]) {   // 0x0
     float r[9];
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 3; j++) r[i * 3 + j] = B[j] * A[i * 3];                   // row i of a times row 0 of b
-        for (int j = 0; j < 3; j++) r[i * 3 + j] = vfp_mla(r[i * 3 + j], B[3 + j], A[i * 3 + 1]);
-        for (int j = 0; j < 3; j++) r[i * 3 + j] = vfp_mla(r[i * 3 + j], B[6 + j], A[i * 3 + 2]);
+        for (int j = 0; j < 3; j++) r[i * 3 + j] = albw_vfp_mla(r[i * 3 + j], B[3 + j], A[i * 3 + 1]);
+        for (int j = 0; j < 3; j++) r[i * 3 + j] = albw_vfp_mla(r[i * 3 + j], B[6 + j], A[i * 3 + 2]);
     }
     memcpy(out, r, sizeof r);
 }
@@ -146,9 +146,9 @@ void mtx34_multiply(float out[12], const float a[12], const float b[12]) {   // 
     float r[12];
     for (int i = 0; i < 4 - 1; i++) {
         for (int j = 0; j < 3; j++) r[i * 4 + j] = B[j] * A[i * 4];
-        r[i * 4 + 3] = vfp_mla(A[i * 4 + 3], B[3], A[i * 4]);                        // the translation starts from a's own
-        for (int j = 0; j < 4; j++) r[i * 4 + j] = vfp_mla(r[i * 4 + j], B[4 + j], A[i * 4 + 1]);
-        for (int j = 0; j < 4; j++) r[i * 4 + j] = vfp_mla(r[i * 4 + j], B[8 + j], A[i * 4 + 2]);
+        r[i * 4 + 3] = albw_vfp_mla(A[i * 4 + 3], B[3], A[i * 4]);                        // the translation starts from a's own
+        for (int j = 0; j < 4; j++) r[i * 4 + j] = albw_vfp_mla(r[i * 4 + j], B[4 + j], A[i * 4 + 1]);
+        for (int j = 0; j < 4; j++) r[i * 4 + j] = albw_vfp_mla(r[i * 4 + j], B[8 + j], A[i * 4 + 2]);
     }
     memcpy(out, r, sizeof r);
 }
@@ -160,9 +160,9 @@ void mtx44_multiply(float out[16], const float a[16], const float b[16]) {   // 
     float r[16];
     for (int i = 0; i < 4; i++) {
         for (int j = 0; j < 4; j++) r[i * 4 + j] = B[j] * A[i * 4];
-        for (int j = 0; j < 4; j++) r[i * 4 + j] = vfp_mla(r[i * 4 + j], B[4 + j], A[i * 4 + 1]);
-        for (int j = 0; j < 4; j++) r[i * 4 + j] = vfp_mla(r[i * 4 + j], B[8 + j], A[i * 4 + 2]);
-        for (int j = 0; j < 4; j++) r[i * 4 + j] = vfp_mla(r[i * 4 + j], B[12 + j], A[i * 4 + 3]);
+        for (int j = 0; j < 4; j++) r[i * 4 + j] = albw_vfp_mla(r[i * 4 + j], B[4 + j], A[i * 4 + 1]);
+        for (int j = 0; j < 4; j++) r[i * 4 + j] = albw_vfp_mla(r[i * 4 + j], B[8 + j], A[i * 4 + 2]);
+        for (int j = 0; j < 4; j++) r[i * 4 + j] = albw_vfp_mla(r[i * 4 + j], B[12 + j], A[i * 4 + 3]);
     }
     memcpy(out, r, sizeof r);
 }
@@ -175,8 +175,8 @@ void mtx33_mul_mtx34(float out[12], const float a_in[9], const float b_in[12]) {
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 4; j++) {
             float v = a[i * 3] * b[j];
-            v = vfp_mla(v, a[i * 3 + 1], b[4 + j]);
-            v = vfp_mla(v, a[i * 3 + 2], b[8 + j]);
+            v = albw_vfp_mla(v, a[i * 3 + 1], b[4 + j]);
+            v = albw_vfp_mla(v, a[i * 3 + 2], b[8 + j]);
             r[i * 4 + j] = v;
         }
     }
@@ -191,8 +191,8 @@ void mtx34_mul_mtx33(float out[12], const float a_in[12], const float b_in[9]) {
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 3; j++) {
             float v = a[i * 4] * b[j];
-            v = vfp_mla(v, a[i * 4 + 1], b[3 + j]);
-            v = vfp_mla(v, a[i * 4 + 2], b[6 + j]);
+            v = albw_vfp_mla(v, a[i * 4 + 1], b[3 + j]);
+            v = albw_vfp_mla(v, a[i * 4 + 2], b[6 + j]);
             r[i * 4 + j] = v;
         }
         memcpy(&r[i * 4 + 3], &a[i * 4 + 3], sizeof(float));
@@ -208,13 +208,13 @@ void mtx44_mul_mtx34(float out[16], const float a_in[16], const float b_in[12]) 
     for (int i = 0; i < 4; i++) {
         for (int j = 0; j < 3; j++) {
             float v = a[i * 4] * b[j];
-            v = vfp_mla(v, a[i * 4 + 1], b[4 + j]);
-            v = vfp_mla(v, a[i * 4 + 2], b[8 + j]);
+            v = albw_vfp_mla(v, a[i * 4 + 1], b[4 + j]);
+            v = albw_vfp_mla(v, a[i * 4 + 2], b[8 + j]);
             r[i * 4 + j] = v;
         }
         float sum_a = a[i * 4 + 1] * b[7];                       // the right column: two products, then the other two terms
-        sum_a = vfp_mla(sum_a, a[i * 4 + 2], b[11]);
-        const float sum_b = vfp_mla(a[i * 4 + 3], a[i * 4], b[3]);
+        sum_a = albw_vfp_mla(sum_a, a[i * 4 + 2], b[11]);
+        const float sum_b = albw_vfp_mla(a[i * 4 + 3], a[i * 4], b[3]);
         r[i * 4 + 3] = sum_a + sum_b;
     }
     memcpy(out, r, sizeof r);
@@ -225,9 +225,9 @@ static float det3(const float m[9]) {
     float t0 = (m[0] * m[4]) * m[8];
     float t1 = (m[1] * m[5]) * m[6];
     float t2 = (m[2] * m[3]) * m[7];
-    t0 = vfp_mls(t0, m[6] * m[4], m[2]);
-    t1 = vfp_mls(t1, m[3] * m[1], m[8]);
-    t2 = vfp_mls(t2, m[0] * m[7], m[5]);
+    t0 = albw_vfp_mls(t0, m[6] * m[4], m[2]);
+    t1 = albw_vfp_mls(t1, m[3] * m[1], m[8]);
+    t2 = albw_vfp_mls(t2, m[0] * m[7], m[5]);
     return (t0 + t1) + t2;
 }
 
@@ -237,18 +237,18 @@ static bool is_zero_bits(float x) { return (albw_f32_bits(x) & 0x7FFFFFFFu) == 0
 static void cofactors_a(const float m[9], float c[9]) {
     float s16 = m[4] * m[8], s17 = m[1] * m[8], s18 = m[1] * m[5], s19 = m[3] * m[8], s20 = m[0] * m[8], s21 = m[0] * m[5];
     float s9 = m[3] * m[7], s10 = m[0] * m[7], s11 = m[0] * m[4];
-    s16 = vfp_mls(s16, m[7], m[5]); s17 = vfp_mls(s17, m[7], m[2]); s18 = vfp_mls(s18, m[4], m[2]);
-    s19 = vfp_mls(s19, m[6], m[5]); s20 = vfp_mls(s20, m[6], m[2]); s21 = vfp_mls(s21, m[3], m[2]);
-    s9 = vfp_mls(s9, m[6], m[4]); s10 = vfp_mls(s10, m[6], m[1]); s11 = vfp_mls(s11, m[3], m[1]);
+    s16 = albw_vfp_mls(s16, m[7], m[5]); s17 = albw_vfp_mls(s17, m[7], m[2]); s18 = albw_vfp_mls(s18, m[4], m[2]);
+    s19 = albw_vfp_mls(s19, m[6], m[5]); s20 = albw_vfp_mls(s20, m[6], m[2]); s21 = albw_vfp_mls(s21, m[3], m[2]);
+    s9 = albw_vfp_mls(s9, m[6], m[4]); s10 = albw_vfp_mls(s10, m[6], m[1]); s11 = albw_vfp_mls(s11, m[3], m[1]);
     c[0] = s16; c[1] = s17; c[2] = s18; c[3] = s19; c[4] = s20; c[5] = s21; c[6] = s9; c[7] = s10; c[8] = s11;
 }
 
 static void cofactors_b(const float m[9], float c[9]) {
     float s16 = m[4] * m[8], s17 = m[3] * m[8], s18 = m[3] * m[7], s19 = m[1] * m[8], s20 = m[0] * m[8], s21 = m[0] * m[7];
     float s9 = m[1] * m[5], s10 = m[0] * m[5], s11 = m[0] * m[4];
-    s16 = vfp_mls(s16, m[7], m[5]); s17 = vfp_mls(s17, m[6], m[5]); s18 = vfp_mls(s18, m[6], m[4]);
-    s19 = vfp_mls(s19, m[7], m[2]); s20 = vfp_mls(s20, m[6], m[2]); s21 = vfp_mls(s21, m[6], m[1]);
-    s9 = vfp_mls(s9, m[4], m[2]); s10 = vfp_mls(s10, m[3], m[2]); s11 = vfp_mls(s11, m[3], m[1]);
+    s16 = albw_vfp_mls(s16, m[7], m[5]); s17 = albw_vfp_mls(s17, m[6], m[5]); s18 = albw_vfp_mls(s18, m[6], m[4]);
+    s19 = albw_vfp_mls(s19, m[7], m[2]); s20 = albw_vfp_mls(s20, m[6], m[2]); s21 = albw_vfp_mls(s21, m[6], m[1]);
+    s9 = albw_vfp_mls(s9, m[4], m[2]); s10 = albw_vfp_mls(s10, m[3], m[2]); s11 = albw_vfp_mls(s11, m[3], m[1]);
     c[0] = s16; c[1] = s17; c[2] = s18; c[3] = s19; c[4] = s20; c[5] = s21; c[6] = s9; c[7] = s10; c[8] = s11;
 }
 
@@ -303,8 +303,8 @@ void mtx34_inverse(float out[12], const float in[12]) {   // 0x0011558C
     float o[12] = {r[0], r[1], r[2], 0, r[3], r[4], r[5], 0, r[6], r[7], r[8], 0};
     for (int i = 0; i < 3; i++) {   // translation: -(row . t), one term at a time
         float v = -(o[i * 4] * tx);
-        v = vfp_mls(v, o[i * 4 + 1], ty);
-        v = vfp_mls(v, o[i * 4 + 2], tz);
+        v = albw_vfp_mls(v, o[i * 4 + 1], ty);
+        v = albw_vfp_mls(v, o[i * 4 + 2], tz);
         o[i * 4 + 3] = v;
     }
     memcpy(out, o, sizeof o);
@@ -328,8 +328,8 @@ void angle_table_pair(const SinCosTable& table, float* a_out, float* b_out, uint
     const float fraction = (float)(angle & 0xFFFFFFu) * 5.9604644775390625e-08f;   // x 2^-24 (vcvt of the unsigned low 24 bits)
     const float* row = table.row[angle >> 24];
     float a = row[0], b = row[2];
-    a = vfp_mla(a, row[1], fraction);
-    b = vfp_mla(b, row[3], fraction);
+    a = albw_vfp_mla(a, row[1], fraction);
+    b = albw_vfp_mla(b, row[3], fraction);
     *a_out = a;
     *b_out = b;
 }

@@ -1,7 +1,7 @@
 #include "color_pack.h"
 
 #include "../../crt/arm_float.h"
-#include "../../crt/arm_ops.h"
+#include "../../crt/arm_arith.h"
 
 namespace albw {
 
@@ -10,7 +10,7 @@ namespace {
 uint32_t channel_byte(float x) {
     if (arm_fcmp(x, 1.0f).gt()) x = 1.0f;
     else if (arm_fcmp(x, 0.0f).lo()) x = 0.0f;
-    return albw_f32_to_u32(vfp_mla(0.5f, x, 255.0f)) & 0xFFu;
+    return albw_f32_to_u32(albw_vfp_mla(0.5f, x, 255.0f)) & 0xFFu;
 }
 
 }  // namespace

@@ -79,4 +79,35 @@ uint32_t arith_mul_recip(uint32_t x_bits, uint32_t c_bits) {
     Mode m;
     return albw_f32_bits(albw_f32_mul_recip(albw_f32_from_bits(x_bits), albw_f32_from_bits(c_bits)));
 }
+
+int arith_fcmp_flags(int cond, uint32_t a, uint32_t b) {   // the same conditions through C++'s albw::arm_fcmp
+    Mode m;
+    const albw::ArmFlags f = albw::arm_fcmp(albw_f32_from_bits(a), albw_f32_from_bits(b));
+    switch (cond) {
+    case 0: return f.eq();
+    case 1: return f.ne();
+    case 2: return f.hs();
+    case 3: return f.lo();
+    case 4: return f.mi();
+    case 5: return f.pl();
+    case 6: return f.vs();
+    case 7: return f.vc();
+    case 8: return f.hi();
+    case 9: return f.ls();
+    case 10: return f.ge();
+    case 11: return f.lt();
+    case 12: return f.gt();
+    default: return f.le();
+    }
+}
+
+uint32_t arith_vfp_mac(int kind, uint32_t d, uint32_t n, uint32_t mm) {   // 0 vmla, 1 vmls, 2 vnmls
+    Mode m;
+    const float x = albw_f32_from_bits(d), y = albw_f32_from_bits(n), z = albw_f32_from_bits(mm);
+    switch (kind) {
+    case 0: return albw_f32_bits(albw_vfp_mla(x, y, z));
+    case 1: return albw_f32_bits(albw_vfp_mls(x, y, z));
+    default: return albw_f32_bits(albw_vfp_nmls(x, y, z));
+    }
+}
 }

@@ -92,6 +92,8 @@ def fcmp_cond(c):
             want = o.call(addr, floats=[a, b])[0]
             got = L.arith_fcmp(cond, a, b)
             c.check(got == want, 'vcmpe %08x, %08x then %s: original %d ours %d' % (a, b, COND_NAMES[cond], want, got))
+            got = L.arith_fcmp_flags(cond, a, b)        # albw::arm_fcmp's flags, for C++ ports
+            c.check(got == want, 'vcmpe %08x, %08x then ArmFlags.%s: original %d ours %d' % (a, b, COND_NAMES[cond], want, got))
 
 
 @test('arith_bits_cmp', sources=SRC)
@@ -127,3 +129,28 @@ def mul_recip(c):
             want = o.call(addr, floats=[x, literal])[2]
             got = L.arith_mul_recip(x, d)
             c.check(same_float(got, want), 'x %08x / %g: original vmul %08x ours %08x' % (x, divisor, want, got))
+
+
+MAC = [(0xEE000A81, 'vmla.f32 s0, s1, s2 (0x0051D070)'), (0xEE000AC1, 'vmls.f32 s0, s1, s2'),
+       (0xEE100A81, 'vnmls.f32 s0, s1, s2')]
+
+
+@test('arith_vfp_mac', sources=SRC)
+def vfp_mac(c):
+    """The multiply-accumulate family, two roundings (product, then sum), against the instructions: special values and random
+    ones, plus products that land near the accumulator, where a fused form would round differently."""
+    o, L = arm_original.original(), ar.lib()
+    xs = float_inputs(200, 935)
+    rng = random.Random(936)
+    triples = [(rng.choice(xs), rng.choice(xs), rng.choice(xs)) for _ in range(3000)]
+    for _ in range(1000):
+        n, m = rng.uniform(-8, 8), rng.uniform(-8, 8)
+        p = struct.unpack('<f', struct.pack('<f', n * m))[0]
+        d = -p * (1 + rng.uniform(-1e-6, 1e-6))
+        triples.append(tuple(struct.unpack('<I', struct.pack('<f', v))[0] for v in (d, n, m)))
+    for kind, (word, what) in enumerate(MAC):
+        addr = o.stub([word, MOV_R0_S0, BX_LR], slot=50 + kind)
+        for d, n, m in triples:
+            want = o.call(addr, floats=[d, n, m])[0]
+            got = L.arith_vfp_mac(kind, d, n, m)
+            c.check(same_float(got, want), '%s with s0 %08x s1 %08x s2 %08x: original %08x ours %08x' % (what, d, n, m, want, got))

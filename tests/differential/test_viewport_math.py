@@ -21,7 +21,7 @@ leaf_run = _load_leaf_run()
 import native
 from check import test
 
-SRC = ['tests/differential/test_viewport_math.py', 'tests/leaf/leaf_run.py', 'tests/assets/viewport_cli.cpp', 'src/crt/arm_float.h', 'src/crt/arm_ops.h',
+SRC = ['tests/differential/test_viewport_math.py', 'tests/leaf/leaf_run.py', 'tests/assets/viewport_cli.cpp', 'src/crt/arm_float.h', 'src/crt/arm_arith.h',
        'src/game/engine/viewport_math.h', 'src/game/engine/viewport_math.cpp']
 _exe = []
 

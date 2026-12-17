@@ -3,7 +3,7 @@
  *
  *  - Shifts by a variable amount: ARM's register shift takes the amount's low byte; from 32 up a logical shift gives 0 and
  *    an arithmetic one the sign. C leaves a shift of 32 or more undefined and the host shifts by the amount modulo 32.
- *    albw_lsl, albw_lsr, albw_asr (the same as albw::arm_lsl and its kin in arm_ops.h, for C sources).
+ *    albw_lsl, albw_lsr, albw_asr.
  *  - A float to an 8- or 16-bit integer: armcc converts to 32 bits (vcvt.s32.f32 or vcvt.u32.f32: toward zero, saturating,
  *    NaN 0) and keeps the low bits (sxth, uxth, strh, strb). C leaves an out-of-range value undefined. albw_f32_to_s16,
  *    albw_f32_to_u16, albw_f32_to_s8, albw_f32_to_u8.
@@ -13,6 +13,8 @@
  *    albw_f32_bits (unsigned, arm_float.h) give the words armcc compared.
  *  - A division by a constant: armcc's fast mode multiplies by the rounded reciprocal where it can (vmul with the
  *    reciprocal's bits in the literal pool). albw_f32_mul_recip(x, c) is x * (1/c), the reciprocal rounded to a float first.
+ *  - Multiply-accumulate: vmla, vmls and vnmls round the product, then add (no fused multiply-add on VFPv2). albw_vfp_mla,
+ *    albw_vfp_mls, albw_vfp_nmls. In C++, albw::arm_fcmp gives a compare's flags as an albw::ArmFlags.
  */
 #ifndef ALBW_CRT_ARM_ARITH_H
 #define ALBW_CRT_ARM_ARITH_H
@@ -78,8 +80,41 @@ static inline float albw_f32_mul_recip(float x, float c) {
     return x * r;
 }
 
+/* The VFP's multiply-accumulate family: the product is rounded first, then added (VFPv2 has no fused form). */
+static inline float albw_vfp_mla(float d, float n, float m) { const float p = n * m; return d + p; }    /* vmla:  d + n*m */
+static inline float albw_vfp_mls(float d, float n, float m) { const float p = n * m; return d - p; }    /* vmls:  d - n*m */
+static inline float albw_vfp_nmls(float d, float n, float m) { const float p = n * m; return p - d; }   /* vnmls: n*m - d */
+
 #ifdef __cplusplus
 }
+
+namespace albw {
+
+/* For C++ ports that read several conditions from one compare: the flags vcmp or vcmpe leaves, as vmrs copies them
+ * (albw_fcmp_nzcv), with the condition codes as methods. */
+struct ArmFlags {
+    bool n, z, c, v;
+    bool hi() const { return c && !z; }
+    bool hs() const { return c; }
+    bool lo() const { return !c; }
+    bool ls() const { return !c || z; }
+    bool ge() const { return n == v; }
+    bool lt() const { return n != v; }
+    bool gt() const { return !z && n == v; }
+    bool le() const { return z || n != v; }
+    bool eq() const { return z; }
+    bool ne() const { return !z; }
+    bool mi() const { return n; }
+    bool pl() const { return !n; }
+    bool vs() const { return v; }
+    bool vc() const { return !v; }
+};
+inline ArmFlags arm_fcmp(float a, float b) {
+    const unsigned f = albw_fcmp_nzcv(a, b);
+    return {((f >> 3) & 1) != 0, ((f >> 2) & 1) != 0, ((f >> 1) & 1) != 0, (f & 1) != 0};
+}
+
+}  // namespace albw
 #endif
 
 #endif

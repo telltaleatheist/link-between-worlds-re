@@ -19,7 +19,7 @@ def _load_leaf_run():   # the helper lives in tests/leaf (not a harness folder):
 leaf_run = _load_leaf_run()
 from check import SPECIAL_F32, test
 
-SRC = ['tests/differential/test_geometry_leaves.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'src/crt/arm_float.h', 'src/crt/arm_ops.h',
+SRC = ['tests/differential/test_geometry_leaves.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'src/crt/arm_float.h', 'src/crt/arm_arith.h',
        'src/game/engine/geometry_leaves.h', 'src/game/engine/geometry_leaves.cpp', 'src/game/graphics/color_pack.h', 'src/game/graphics/color_pack.cpp']
 
 

@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-#include "../../crt/arm_ops.h"
+#include "../../crt/arm_arith.h"
 
 namespace albw {
 
@@ -26,11 +26,11 @@ void pitch_y(const Trig& t, float m[9]) {
     const float cx_cz = t.cx * t.cz;
     const float sx_sy = t.sx * t.sy;
     m[0] = t.cy * t.cz;
-    m[1] = vfp_nmls(cx_sz, sx_sy, t.cz);              // sx*sy*cz - cx*sz
-    m[2] = vfp_mla(t.sx * t.sz, cx_cz, t.sy);         // sx*sz + cx*cz*sy
+    m[1] = albw_vfp_nmls(cx_sz, sx_sy, t.cz);              // sx*sy*cz - cx*sz
+    m[2] = albw_vfp_mla(t.sx * t.sz, cx_cz, t.sy);         // sx*sz + cx*cz*sy
     m[3] = t.cy * t.sz;
-    m[4] = vfp_mla(cx_cz, sx_sy, t.sz);               // cx*cz + sx*sy*sz
-    m[5] = vfp_mls(t.sy * cx_sz, t.sx, t.cz);         // sy*(cx*sz) - sx*cz
+    m[4] = albw_vfp_mla(cx_cz, sx_sy, t.sz);               // cx*cz + sx*sy*sz
+    m[5] = albw_vfp_mls(t.sy * cx_sz, t.sx, t.cz);         // sy*(cx*sz) - sx*cz
     m[6] = -t.sy;
     m[7] = t.sx * t.cy;
     m[8] = t.cx * t.cy;
@@ -42,14 +42,14 @@ void pitch_x(const Trig& t, float m[9]) {
     const float sy_cz = t.sy * t.cz;
     const float sy_sz = t.sy * t.sz;
     const float cy_sz = t.cy * t.sz;
-    m[0] = vfp_mla(cy_cz, t.sx, sy_sz);               // cy*cz + sx*(sy*sz)
-    m[1] = vfp_nmls(cy_sz, t.sx, sy_cz);              // sx*(sy*cz) - cy*sz
+    m[0] = albw_vfp_mla(cy_cz, t.sx, sy_sz);               // cy*cz + sx*(sy*sz)
+    m[1] = albw_vfp_nmls(cy_sz, t.sx, sy_cz);              // sx*(sy*cz) - cy*sz
     m[2] = t.cx * t.sy;
     m[3] = t.cx * t.sz;
     m[4] = t.cx * t.cz;
     m[5] = -t.sx;
-    m[6] = vfp_nmls(sy_cz, t.sx, cy_sz);              // sx*(cy*sz) - sy*cz
-    m[7] = vfp_mla(sy_sz, t.sx, cy_cz);               // sy*sz + sx*(cy*cz)
+    m[6] = albw_vfp_nmls(sy_cz, t.sx, cy_sz);              // sx*(cy*sz) - sy*cz
+    m[7] = albw_vfp_mla(sy_sz, t.sx, cy_cz);               // sy*sz + sx*(cy*cz)
     m[8] = t.cx * t.cy;
 }
 

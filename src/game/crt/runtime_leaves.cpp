@@ -1,7 +1,7 @@
 #include "runtime_leaves.h"
 
 #include "../../crt/arm_float.h"
-#include "../../crt/arm_ops.h"
+#include "../../crt/arm_arith.h"
 
 namespace albw {
 
@@ -16,12 +16,12 @@ uint64_t shift_right_s64(uint32_t lo, uint32_t hi, uint32_t shift) {   // 0x0011
     const uint32_t over = shift - 0x20u;   // subs r3, r2, #0x20
     uint32_t rlo, rhi;
     if ((int32_t)over >= 0) {              // bpl: 32 or more (the flags of the 32-bit subtraction)
-        rlo = arm_asr(hi, over);
-        rhi = arm_asr(hi, 31);
+        rlo = (uint32_t)albw_asr((int32_t)hi, over);
+        rhi = (uint32_t)albw_asr((int32_t)hi, 31);
     } else {
         const uint32_t back = 0x20u - shift;   // rsb r3, r2, #0x20
-        rlo = arm_lsr(lo, shift) | arm_lsl(hi, back);
-        rhi = arm_asr(hi, shift);
+        rlo = albw_lsr(lo, shift) | albw_lsl(hi, back);
+        rhi = (uint32_t)albw_asr((int32_t)hi, shift);
     }
     return ((uint64_t)rhi << 32) | rlo;
 }

@@ -33,7 +33,8 @@ def lib():
     u32, i = ctypes.c_uint32, ctypes.c_int
     for name, args, res in (('arith_shift', [i, u32, u32], u32), ('arith_narrow', [i, u32], u32),
                             ('arith_fcmp', [i, u32, u32], i), ('arith_bits_cmp', [i, u32, u32], i),
-                            ('arith_recip', [u32], u32), ('arith_mul_recip', [u32, u32], u32)):
+                            ('arith_recip', [u32], u32), ('arith_mul_recip', [u32, u32], u32),
+                            ('arith_fcmp_flags', [i, u32, u32], i), ('arith_vfp_mac', [i, u32, u32, u32], u32)):
         getattr(L, name).argtypes = args
         getattr(L, name).restype = res
     _lib.append(L)
