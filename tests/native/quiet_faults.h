@@ -77,9 +77,16 @@ inline void installQuietFaults() {
 #ifdef _WIN32
     for (int sig : {SIGSEGV, SIGFPE, SIGILL, SIGABRT}) signal(sig, quietHandler);
 #else
+    // The handler runs on a stack of its own, kept for the program's life: a stack overflow's SIGSEGV has no stack left to run it on, and
+    // without one the program would still die by the signal. (A stack is per thread: this is the calling thread's, normally the main one.)
+    static char altStack[64 * 1024];
+    stack_t ss = {};
+    ss.ss_sp = altStack;
+    ss.ss_size = sizeof altStack;
+    sigaltstack(&ss, nullptr);
     struct sigaction sa = {};
     sa.sa_sigaction = quietHandler;
-    sa.sa_flags = SA_SIGINFO;
+    sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
     sigemptyset(&sa.sa_mask);
     for (int sig : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT}) sigaction(sig, &sa, nullptr);
 #endif

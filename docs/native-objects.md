@@ -495,6 +495,8 @@ original's code, which can really fault. These are the eleven `*_cli` programs:
 
 They catch SIGSEGV, SIGBUS, SIGFPE, SIGILL and SIGABRT (a failed assert, an uncaught exception).
 The handler names the signal and, for a fault, the address, then exits with 93, which the runner reports as a failure.
+The handler runs on a 64 KB stack of its own (`sigaltstack`, `SA_ONSTACK`, kept for the program's life, the calling thread's), so a
+stack overflow's SIGSEGV is caught too; without it the program would die by the signal and the system would write a crash report.
 It does not flush stdout, because stdio is not safe to call in a signal handler. Only answers the program flushed
 before the fault are kept.
 `upstream_cli` keeps its own handler around each call, so a call that faults on memory answers `fault`, and the next
