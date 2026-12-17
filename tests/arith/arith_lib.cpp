@@ -11,6 +11,12 @@
 #define ALBW_X
 #endif
 
+// An exported function that switches the float mode must run its float operations between the two switches. The compiler
+// does not know the switch (an inline asm) changes what a float operation does, so at -O2 it moves the operations out
+// (clang on Linux put a multiply before the switch on and the add after the switch off, and the flush never happened);
+// optnone keeps them in program order. The helpers it calls are still compiled with the test's own flags.
+#define ALBW_XM ALBW_X __attribute__((optnone, noinline))
+
 namespace {
 struct Mode {
     uint64_t old;
@@ -28,7 +34,7 @@ ALBW_X uint32_t arith_shift(int kind, uint32_t x, uint32_t amount) {
     }
 }
 
-ALBW_X uint32_t arith_narrow(int kind, uint32_t bits) {
+ALBW_XM uint32_t arith_narrow(int kind, uint32_t bits) {
     Mode m;
     const float x = albw_f32_from_bits(bits);
     switch (kind) {
@@ -41,7 +47,7 @@ ALBW_X uint32_t arith_narrow(int kind, uint32_t bits) {
     }
 }
 
-ALBW_X int arith_fcmp(int cond, uint32_t a, uint32_t b) {
+ALBW_XM int arith_fcmp(int cond, uint32_t a, uint32_t b) {
     Mode m;
     const float x = albw_f32_from_bits(a), y = albw_f32_from_bits(b);
     switch (cond) {   // ARM's condition numbers
@@ -76,18 +82,18 @@ ALBW_X int arith_bits_cmp(int cond, uint32_t a, uint32_t b) {
     }
 }
 
-ALBW_X uint32_t arith_recip(uint32_t c_bits) {    // the reciprocal's bits, as the helper rounds it
+ALBW_XM uint32_t arith_recip(uint32_t c_bits) {    // the reciprocal's bits, as the helper rounds it
     Mode m;
     const float r = 1.0f / albw_f32_from_bits(c_bits);
     return albw_f32_bits(r);
 }
 
-ALBW_X uint32_t arith_mul_recip(uint32_t x_bits, uint32_t c_bits) {
+ALBW_XM uint32_t arith_mul_recip(uint32_t x_bits, uint32_t c_bits) {
     Mode m;
     return albw_f32_bits(albw_f32_mul_recip(albw_f32_from_bits(x_bits), albw_f32_from_bits(c_bits)));
 }
 
-ALBW_X int arith_fcmp_flags(int cond, uint32_t a, uint32_t b) {   // the same conditions through C++'s albw::arm_fcmp
+ALBW_XM int arith_fcmp_flags(int cond, uint32_t a, uint32_t b) {   // the same conditions through C++'s albw::arm_fcmp
     Mode m;
     const albw::ArmFlags f = albw::arm_fcmp(albw_f32_from_bits(a), albw_f32_from_bits(b));
     switch (cond) {
@@ -108,7 +114,7 @@ ALBW_X int arith_fcmp_flags(int cond, uint32_t a, uint32_t b) {   // the same co
     }
 }
 
-ALBW_X uint32_t arith_vfp_mac(int kind, uint32_t d, uint32_t n, uint32_t mm) {   // 0 vmla, 1 vmls, 2 vnmls
+ALBW_XM uint32_t arith_vfp_mac(int kind, uint32_t d, uint32_t n, uint32_t mm) {   // 0 vmla, 1 vmls, 2 vnmls
     Mode m;
     const float x = albw_f32_from_bits(d), y = albw_f32_from_bits(n), z = albw_f32_from_bits(mm);
     switch (kind) {
