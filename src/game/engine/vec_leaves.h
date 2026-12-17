@@ -38,6 +38,25 @@ void copy_segment_and_measure(uint8_t* self);
 // first value; at or past the last index the value at that index.
 float sample_curve(const uint8_t* curve, const uint8_t* values, float x);
 
+// 0x003E2298: out = a x b (the cross product), each component a product less a product, nothing fused.
+void cross_product(uint8_t* out, const uint8_t* a, const uint8_t* b);
+
+// 0x003FBE8C: like normalize_or_copy but out is left alone when the squared length is zero, and the answer is whether it wrote (1) or not (0).
+int normalize_vector_to(uint8_t* out, const uint8_t* v);
+
+// 0x00408794: unless the byte at +0x80 is set, the vector at +0x74 becomes v less the one at +0x68; then the one at +0x68 becomes v and the byte at +0x80 0.
+void move_to_position(uint8_t* self, const uint8_t* v);
+
+// 0x004916EC: out (3 by 3) = a (3 by 4, rows 16 bytes apart; its first three columns) times b (3 by 3), every element computed before any is stored.
+void multiply_mtx34_mtx33(uint8_t* out, const uint8_t* a, const uint8_t* b);
+
+// 0x00491AFC: the 12 floats at p are each multiplied by s.
+void scale_twelve_floats(uint8_t* p, float s);
+
+// 0x0068B200: grows the box (minimum at +0, maximum at +0xC) to hold the point v: a minimum above the point's component takes it, a maximum not above it takes it
+// (so a NaN counts as not above for the minimum and as not above for the maximum, which takes the point's component).
+void grow_bounds(uint8_t* box, const uint8_t* v);
+
 }  // namespace albw
 
 #endif

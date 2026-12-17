@@ -195,10 +195,12 @@ def t_curve(c):
     check_nans(c, 'sample_curve', cases)
 
 
-@test('hand_lower_value_2d3b08_2d3b54', sources=FLT + ME)
+@test('hand_lower_value_2d3b08_2d3c54', sources=FLT + ME)
 def t_lower(c):
     g = Gen(1290)
-    for addr, name in ((0x2D3B08, 'lower_value_by_300'), (0x2D3B54, 'lower_value_by_150')):
+    for addr, name in ((0x2D3B08, 'lower_value_by_300'), (0x2D3B54, 'lower_value_by_150'), (0x2D3B74, 'lower_value_by_150'), (0x2D3B94, 'lower_value_by_300'),
+                       (0x2D3BB4, 'lower_value_by_150'), (0x2D3BD4, 'lower_value_by_150'), (0x2D3BF4, 'lower_value_by_150'), (0x2D3C14, 'lower_value_by_75'),
+                       (0x2D3C34, 'lower_value_by_75'), (0x2D3C54, 'lower_value_by_75')):
         cases = [{'ints': [0], 'bufs': [g.buf(0x20)], 'ptr_regs': [0]} for _ in range(200)]
         run(c, addr, name, FLT, cases, 32)
 
@@ -463,3 +465,89 @@ def t_s64(c):
             cases.append({'ints': [sign | (e << 23) | g.rng.getrandbits(23), g.rng.getrandbits(32)]})
     cases += [{'ints': [0xDF000000 + d, 0]} for d in (-1, 0, 1)] + [{'ints': [0x5F000000 + d, 0]} for d in (-1, 0, 1)]
     run(c, 0x114608, 'float_bits_to_s64', S64, cases, 100, regs=('r0', 'r1'))
+
+
+@test('hand_cross_product_3e2298', sources=VEC + ME)
+def t_cross(c):
+    g = Gen(1312)
+    cases = [{'ints': [0, 0, 0], 'bufs': [g.buf(12), g.buf(12), g.buf(12)], 'ptr_regs': [0, 1, 2]} for _ in range(400)]
+    cases += [{'ints': [0, 0, 0], 'bufs': [g.buf(12), g.buf(12)], 'ptr_regs': [0, 1, 2], 'alias': {2: 0}} for _ in range(15)]
+    cases += [{'ints': [0, 0, 0], 'bufs': [g.buf(12), g.buf(12), g.buf(12)], 'ptr_regs': [0, 1, 2], 'alias': {0: 1}} for _ in range(15)]
+    run(c, 0x3E2298, 'cross_product', VEC, cases, 52)
+
+
+@test('hand_normalize_vector_to_3fbe8c', sources=VEC + ME)
+def t_normalize_to(c):
+    g = Gen(1313)
+    cases = []
+    for _ in range(300):
+        v = g.buf(12, g.rng.choice([None, 'ord', 'small']))
+        if g.rng.random() < 0.15:
+            v = b'\0' * 12
+        cases.append({'ints': [0, 0], 'bufs': [g.buf(12), v], 'ptr_regs': [0, 1]})
+    cases += [{'ints': [0, 0], 'bufs': [g.buf(12), g.buf(12)], 'ptr_regs': [0, 1], 'alias': {0: 1}} for _ in range(10)]
+    run(c, 0x3FBE8C, 'normalize_vector_to', VEC, cases, 92, regs=('r0',))
+
+
+@test('hand_set_nonnegative_3c_407f88', sources=FLT + ME)
+def t_nonneg3c(c):
+    g = Gen(1314)
+    cases = [{'ints': [0], 'floats': [g.f()], 'bufs': [g.buf(0x40)], 'ptr_regs': [0]} for _ in range(300)]
+    cases += [{'ints': [0], 'floats': [w], 'bufs': [g.buf(0x40)], 'ptr_regs': [0]} for w in SPECIAL_F32]
+    run(c, 0x407F88, 'set_nonnegative_3c', FLT, cases, 28)
+
+
+@test('hand_move_to_position_408794', sources=VEC + ME)
+def t_move(c):
+    g = Gen(1315)
+    cases = []
+    for _ in range(400):
+        b = bytearray(g.buf(0x88))
+        b[0x80] = g.rng.choice([0, 0, 1, 0xFF])
+        cases.append({'ints': [0, 0], 'bufs': [bytes(b), g.buf(12)], 'ptr_regs': [0, 1]})
+    cases += [{'ints': [0, 0], 'bufs': [g.buf(0x88)], 'ptr_regs': [0, 1], 'alias': {1: (0, 0x60)}} for _ in range(20)]
+    run(c, 0x408794, 'move_to_position', VEC, cases, 84)
+
+
+@test('hand_multiply_mtx34_mtx33_4916ec', sources=VEC + ME)
+def t_mtx(c):
+    g = Gen(1316)
+    cases = [{'ints': [0, 0, 0], 'bufs': [g.buf(36), g.buf(48), g.buf(36)], 'ptr_regs': [0, 1, 2]} for _ in range(300)]
+    cases += [{'ints': [0, 0, 0], 'bufs': [g.buf(36), g.buf(48), g.buf(36)], 'ptr_regs': [0, 1, 2], 'alias': {0: 2}} for _ in range(20)]
+    cases += [{'ints': [0, 0, 0], 'bufs': [b'', g.buf(48), g.buf(36)], 'ptr_regs': [0, 1, 2], 'alias': {0: 1}} for _ in range(20)]
+    run(c, 0x4916EC, 'multiply_mtx34_mtx33', VEC, cases, 212)
+
+
+@test('hand_scale_twelve_floats_491afc', sources=VEC + ME)
+def t_twelve(c):
+    g = Gen(1317)
+    cases = [{'ints': [0], 'floats': [g.f()], 'bufs': [g.buf(48)], 'ptr_regs': [0]} for _ in range(400)]
+    run(c, 0x491AFC, 'scale_twelve_floats', VEC, cases, 64)
+
+
+@test('hand_grow_bounds_68b200', sources=VEC + ME)
+def t_bounds(c):
+    g = Gen(1318)
+    cases = [{'ints': [0, 0], 'bufs': [g.buf(24), g.buf(12)], 'ptr_regs': [0, 1]} for _ in range(500)]
+    run(c, 0x68B200, 'grow_bounds', VEC, cases, 148)
+
+
+@test('hand_hermite_segment_68c7e0', sources=FLT + ME)
+def t_hermite(c):
+    g = Gen(1319)
+    cases = [{'floats': [g.f() for _ in range(7)]} for _ in range(500)]
+    cases += [{'floats': [fb(g.rng.uniform(0, 1)), 0, fb(g.rng.uniform(0, 255)), 0, fb(1.0), fb(g.rng.uniform(0, 255)), fb(1.0)]} for _ in range(100)]
+    run(c, 0x68C7E0, 'hermite_segment', FLT, cases, 68, regs=('s0',))
+    check_nans(c, 'hermite_segment', cases)
+
+
+@test('hand_blend_bytes_51d3ec', sources=FLT + ME)
+def t_blend(c):
+    g = Gen(1320)
+    cases = []
+    for _ in range(400):
+        t = g.rng.choice([g.f(), fb(g.rng.uniform(0, 1)), fb(g.rng.uniform(-0.5, 1.5)), fb(1.0), fb(0.0)])
+        cases.append({'ints': [0, 0, 0], 'floats': [t], 'bufs': [g.buf(4), bytes(g.rng.getrandbits(8) for _ in range(4)), bytes(g.rng.getrandbits(8) for _ in range(4))], 'ptr_regs': [0, 1, 2]})
+    cases += [{'ints': [0, 0, 0], 'floats': [fb(g.rng.uniform(0, 1))], 'bufs': [bytes(g.rng.getrandbits(8) for _ in range(8)), b'', bytes(g.rng.getrandbits(8) for _ in range(4))],
+               'ptr_regs': [0, 1, 2], 'alias': {1: (0, g.rng.choice([0, 1, 2, 3]))}} for _ in range(20)]
+    run(c, 0x51D3EC, 'blend_bytes', FLT, cases, 288)

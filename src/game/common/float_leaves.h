@@ -7,9 +7,11 @@
 
 namespace albw {
 
-// 0x002D3B08 and 0x002D3B54: the float at +0x10 goes down by 300 (0x002D3B08) or 150 (0x002D3B54), and the word at +0x1C becomes 60.
+// The float at +0x10 goes down by 300, 150 or 75, and the word at +0x1C becomes 60: by 300 at 0x002D3B08 and 0x002D3B94, by 150 at 0x002D3B54,
+// 0x002D3B74, 0x002D3BB4, 0x002D3BD4 and 0x002D3BF4, by 75 at 0x002D3C14, 0x002D3C34 and 0x002D3C54.
 void lower_value_by_300(uint8_t* self);
 void lower_value_by_150(uint8_t* self);
+void lower_value_by_75(uint8_t* self);
 
 // 0x0037C320: when the byte at +0x48 is not zero, the floats at +0x40 and +0x44 are multiplied by scale, the byte at +0x49 becomes 1
 // and the byte at +0x48 becomes 2.
@@ -71,6 +73,15 @@ void start_ramp(uint8_t* self, float a, float b);
 // 0x001E5B90: sets the byte at +0x475 to v; the vector (a, b, c) goes to +0x478, +0x484, +0x490 and +0x49C, with +0x4A4 then c + d;
 // the floats at +0x3DC and +0x3E0 become 0 and the one at +0x3E4 e.
 void init_motion_vectors(uint8_t* self, uint8_t v, float a, float b, float c, float d, float e);
+
+// 0x00407F88: the float at +0x3C becomes x, or 0 when x is below 0.
+void set_nonnegative_3c(uint8_t* self, float x);
+
+// 0x0068C7E0: the cubic Hermite value at x between (x0, y0, tangent t0) and (x1, y1, tangent t1).
+float hermite_segment(float x, float x0, float y0, float t0, float x1, float y1, float t1);
+
+// 0x0051D3EC: each of the four bytes of dst is the Hermite blend (hermite_segment) from the byte of p1 to the byte of p2 at t, cut to an integer and then to a byte.
+void blend_bytes(uint8_t* dst, const uint8_t* p1, const uint8_t* p2, float t);
 
 }  // namespace albw
 

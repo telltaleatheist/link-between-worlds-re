@@ -811,14 +811,6 @@ address	size	subsystem	source	symbol	ret	params	callees	globals
 002D0B50	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-	-
 002D12B0	4	game-ui	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-	-
 002D3B28	44	player	src/work7/gpt25/best/func_002D3B28.cpp	f_002D3B28	void	ptr,i1 zeroext	-	-
-002D3B74	32	player	src/work7/gpt25/func_002D3B74.cpp	f_002D3B74	void	ptr	-	-
-002D3B94	32	player	src/work7/gpt17/func_002D3B94.cpp	_Z10f_002D3B94P3Obj	void	ptr	-	-
-002D3BB4	32	player	src/work7/gpt25/func_002D3BB4.cpp	f_002D3BB4	void	ptr	-	-
-002D3BD4	32	player	src/work7/gpt25/func_002D3B54.cpp	f_002D3B54	void	ptr	-	-
-002D3BF4	32	player	src/work7/gpt25/func_002D3B54.cpp	f_002D3B54	void	ptr	-	-
-002D3C14	32	player	src/work7/gpt25/func_002D3C14.cpp	f_002D3C14	void	ptr	-	-
-002D3C34	32	player	src/work7/gpt17/func_002D3C34.cpp	_Z10f_002D3C34P3Obj	void	ptr	-	-
-002D3C54	32	player	src/work7/gpt25/func_002D3C14.cpp	f_002D3C14	void	ptr	-	-
 002D4054	44	unknown	src/work7/gpt25/best/func_002D4054.cpp	f_002D4054	void	ptr	-	-
 002D4388	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-	-
 002D438C	4	player	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-	-
@@ -1325,7 +1317,6 @@ address	size	subsystem	source	symbol	ret	params	callees	globals
 003E1778	20	sound-lib	src/work8/opus_tiny/f3E1778.cpp	_ZN5S3E173setEf	void	ptr,float	-	-
 003E1A24	76	engine	src/work7/ds4/f_3E1A24.cpp	_Z13func_003E1A24ffffff	float	float,float,float,float,float,float	-	-
 003E21EC	68	engine	src/work8/lead/matched_1020/003E21EC_replace_pragma1126.c	func_003E21EC	i32	i32	-	-
-003E2298	52	engine	src/work8/lead/matched_1020/003E2298.cpp	func_003E2298	void	ptr,ptr,ptr	-	-
 003E2E70	4	graphics-code	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-	-
 003E2E74	20	graphics-code	src/work5/templater/gen/func_003E2E74.cpp	_Z8f_3E2E74P8S_3E2E74	void	ptr	-	-
 003E4480	4	sdk/system	src/work8/opus_tiny/fempty.cpp	_Z8empty_fnv	void	-	-	-
@@ -1351,7 +1342,6 @@ address	size	subsystem	source	symbol	ret	params	callees	globals
 003FA678	16	unknown	src/work7/ds7/hid/auto_003fa678_0.cpp	_Z1fPc	void	ptr	-	-
 003FA688	40	unknown	src/work7/ds7/hid/auto_003fa688_0.cpp	_Z1fPc	void	ptr	-	-
 003FB53C	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-	-
-003FBE8C	92	unknown	src/work8/lead/matched_1020/003FBE8C.cpp	_Z13func_003FBE8CP4Vec3PKS_	i32	ptr,ptr	-	-
 003FD92C	24	unknown	src/work5/templater/gen/func_003FD92C.cpp	_Z8f_3FD92CP8S_3FD92C	void	ptr	-	-
 003FDD7C	8	unknown	src/work5/templater/gen/func_003FDD7C.cpp	_Z8f_3FDD7CP9S0_3FDD7Ch	void	ptr,i8 zeroext	-	-
 003FF5B8	32	unknown	src/work7/ds5/func_003FF5B8.cpp	_ZN3Cls1fEPv	i1 zeroext	ptr,ptr	-	-
@@ -1364,10 +1354,8 @@ address	size	subsystem	source	symbol	ret	params	callees	globals
 00407524	20	unknown	src/work5/templater/gen/func_00407524.cpp	_Z8f_407524P8S_407524	void	ptr	-	-
 00407788	92	unknown	src/work8/lead/matched_1020/00407788.c	func_00407788	void	ptr	-	-
 00407B38	12	unknown	src/work7/gpt19/func_00407B38.cpp	_Z10f_00407B38P6Obj407jf	void	ptr,i32,float	-	-
-00407F88	28	unknown	src/work7/ds5/func_00407F88.cpp	_ZN3Cls1fEf	void	ptr,float	-	-
 00408458	16	unknown	src/work5/templater/gen/func_00408458.cpp	_Z8f_408458v	i8 signext	-	-	00714CB4=g_00714CB4
 0040854C	16	unknown	src/work7/gpt19/func_0040854C.cpp	_Z10f_0040854CP1S	i32	ptr	-	-
-00408794	84	unknown	src/work8/nm1/b11_8784a.cpp	_Z1fP1PPK4Vec3	void	ptr,ptr	-	-
 004087F0	44	unknown	src/work8/lead/matched_1020/004087F0.c	func_004087F0	void	ptr	-	-
 004088D0	44	unknown	src/work7/gpt19/func_004088D0.cpp	_Z10f_004088D0P1S	void	ptr	-	-
 00408B58	36	unknown	src/work7/gpt27/func_00408B58.cpp	_Z13func_00408B58P7Obj408B	void	ptr	00408B7C=_Z13func_00408B7CPv,00413634=_Z13func_00413634Pv	-
@@ -1677,8 +1665,6 @@ address	size	subsystem	source	symbol	ret	params	callees	globals
 00491254	4	graphics-code	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-	-
 00491258	4	graphics-code	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-	-
 0049125C	4	graphics-code	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-	-
-004916EC	212	engine	src/work8/lead/matched_1020/004916EC.cpp	_ZN5Mat3313func_004916ECERK5Mat34RKS_	void	ptr,ptr,ptr	-	-
-00491AFC	64	engine	src/work8/lead/matched_1020/00491AFC.cpp	func_00491AFC	void	ptr,float	-	-
 00494100	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-	-
 004941CC	4	engine	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-	-
 00494504	12	engine	src/work5/templater/gen/func_00494504.cpp	_Z8f_494504P9S0_494504jj	void	ptr,i32,i32	-	-
@@ -1882,7 +1868,6 @@ address	size	subsystem	source	symbol	ret	params	callees	globals
 0051D27C	80	unknown	src/work8/sol1/0051D27C.cpp	_Z13func_0051D27CPiii	i32	ptr,i32,i32	-	-
 0051D39C	68	unknown	src/work7/ds7/hid/lerp_d.cpp	_Z1fPiii	void	ptr,i32,i32	-	-
 0051D3E0	12	unknown	src/work7/ds7/hid/_bulk_0010be38.cpp	_Z1fPj	void	ptr	-	-
-0051D3EC	288	unknown	src/work8/lead/matched_1020/0051D3EC.c	func_0051D3EC	void	ptr,ptr,ptr,float	0068C7E0=func_0068C7E0	-
 0051D5BC	8	game-ui	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-	-
 0051E300	60	unknown	src/work7/ds6/func_0051E300.cpp	_Z13func_0051E300P9Obj51E300	i32	ptr	-	-
 0051E964	8	enemies	src/work4/agent5/b6/func_001E6948.cpp	_ZN1A1gEv	i1 zeroext	ptr	-	-
@@ -2314,9 +2299,7 @@ address	size	subsystem	source	symbol	ret	params	callees	globals
 0068B134	84	graphics-code	src/work7/gpt30/func_0068B134.cpp	_Z10f_0068B134P8Mtx34_30PK4Vec3S3_	void	ptr,ptr,ptr	-	-
 0068B188	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-	-
 0068B18C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-	-
-0068B200	148	unknown	src/work7/gpt22/probe_0068B200_bounds1.cpp	_Z6targetP8Bounds22PK4Vec3	void	ptr,ptr	-	-
 0068C550	4	unknown	src/work7/ds7/hid/_bulk_00103c0c.cpp	_Z1fv	void	-	-	-
-0068C7E0	68	unknown	src/work7/gpt22/probe_0068C7E0_mutate2.cpp	_Z6targetfffffff	float	float,float,float,float,float,float,float	-	-
 00691560	8	unknown	src/work5/templater/gen/func_00691560.cpp	_Z8f_691560P9S0_691560	i32	ptr	-	-
 006916EC	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-	-
 00691B6C	4	unknown	src/work7/ds7/hid_empty.cpp	_Z1fv	void	-	-	-

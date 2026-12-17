@@ -143,6 +143,16 @@ static std::map<std::string, std::function<void(Call&)>> table() {
     t["start_turn"] = [](Call& c) { start_turn(c.PB(0), c.F(0), c.F(1), c.i[1]); };
     t["advance_phase"] = [](Call& c) { advance_phase(c.PB(0), (int32_t)c.i[1]); };
     t["chase_integer"] = [](Call& c) { chase_integer(c.PB(0), (int32_t)c.i[1], c.F(0)); };
+    t["cross_product"] = [](Call& c) { cross_product(c.PB(0), c.PB(1), c.PB(2)); };
+    t["normalize_vector_to"] = [](Call& c) { c.r[0] = (uint32_t)normalize_vector_to(c.PB(0), c.PB(1)); };
+    t["move_to_position"] = [](Call& c) { move_to_position(c.PB(0), c.PB(1)); };
+    t["multiply_mtx34_mtx33"] = [](Call& c) { multiply_mtx34_mtx33(c.PB(0), c.PB(1), c.PB(2)); };
+    t["scale_twelve_floats"] = [](Call& c) { scale_twelve_floats(c.PB(0), c.F(0)); };
+    t["grow_bounds"] = [](Call& c) { grow_bounds(c.PB(0), c.PB(1)); };
+    t["lower_value_by_75"] = [](Call& c) { lower_value_by_75(c.PB(0)); };
+    t["set_nonnegative_3c"] = [](Call& c) { set_nonnegative_3c(c.PB(0), c.F(0)); };
+    t["hermite_segment"] = [](Call& c) { c.ret_f(hermite_segment(c.F(0), c.F(1), c.F(2), c.F(3), c.F(4), c.F(5), c.F(6))); };
+    t["blend_bytes"] = [](Call& c) { blend_bytes(c.PB(0), c.PB(1), c.PB(2), c.F(0)); };
     t["chase_angle_toward_zero"] = [](Call& c) { chase_angle_toward_zero(c.PB(0)); };
     t["start_ramp"] = [](Call& c) { start_ramp(c.PB(0), c.F(0), c.F(1)); };
     t["init_motion_vectors"] = [](Call& c) { init_motion_vectors(c.PB(0), (uint8_t)c.i[1], c.F(0), c.F(1), c.F(2), c.F(3), c.F(4)); };

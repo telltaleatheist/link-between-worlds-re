@@ -126,4 +126,79 @@ float sample_curve(const uint8_t* curve, const uint8_t* values, float x) {   // 
     return albw_f32_canon(albw_vfp_mla(lo, hi - lo, frac));
 }
 
+void cross_product(uint8_t* out, const uint8_t* a, const uint8_t* b) {   // 0x003E2298
+    const float bx = f32(b, 0), by = f32(b, 4), bz = f32(b, 8);
+    const float ax = f32(a, 0), ay = f32(a, 4), az = f32(a, 8);
+    float z = ax * by;
+    float x = ay * bz;
+    float y = az * bx;
+    z = albw_vfp_mls(z, ay, bx);
+    x = albw_vfp_mls(x, az, by);
+    y = albw_vfp_mls(y, ax, bz);
+    put_f32(out, 0, albw_f32_canon(x));
+    put_f32(out, 4, albw_f32_canon(y));
+    put_f32(out, 8, albw_f32_canon(z));
+}
+
+int normalize_vector_to(uint8_t* out, const uint8_t* v) {   // 0x003FBE8C
+    const float x = f32(v, 0), y = f32(v, 4), z = f32(v, 8);
+    float l = x * x;
+    l = albw_vfp_mla(l, y, y);
+    l = albw_vfp_mla(l, z, z);
+    if (albw_fcmp_eq(l, 0.0f)) return 0;
+    const float inv = 1.0f / sqrtf(l);
+    put_f32(out, 0, albw_f32_canon(x * inv));
+    put_f32(out, 4, albw_f32_canon(y * inv));
+    put_f32(out, 8, albw_f32_canon(z * inv));
+    return 1;
+}
+
+void move_to_position(uint8_t* self, const uint8_t* v) {   // 0x00408794
+    if (self[0x80] == 0) {
+        for (int k = 0; k < 3; k++) {
+            const float a = f32(v, 4 * k), b = f32(self, 0x68 + 4 * k);
+            put_f32(self, 0x74 + 4 * k, albw_f32_canon(a - b));
+        }
+    }
+    const uint32_t x = u32(v, 0), y = u32(v, 4), z = u32(v, 8);
+    put_u32(self, 0x70, z);
+    put_u32(self, 0x68, x);
+    put_u32(self, 0x6C, y);
+    self[0x80] = 0;
+}
+
+void multiply_mtx34_mtx33(uint8_t* out, const uint8_t* a, const uint8_t* b) {   // 0x004916EC
+    float t[9];
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+            float s = f32(a, 16 * i) * f32(b, 4 * j);
+            s = albw_vfp_mla(s, f32(a, 16 * i + 4), f32(b, 12 + 4 * j));
+            s = albw_vfp_mla(s, f32(a, 16 * i + 8), f32(b, 24 + 4 * j));
+            t[3 * i + j] = albw_f32_canon(s);
+        }
+    }
+    for (int k = 0; k < 9; k++) put_f32(out, 4 * k, t[k]);
+}
+
+void scale_twelve_floats(uint8_t* p, float s) {   // 0x00491AFC
+    float v[12];
+    for (int k = 0; k < 12; k++) v[k] = f32(p, 4 * k);
+    for (int k = 0; k < 12; k++) put_f32(p, 4 * k, albw_f32_canon(v[k] * s));
+}
+
+void grow_bounds(uint8_t* box, const uint8_t* v) {   // 0x0068B200
+    for (int k = 0; k < 3; k++) {
+        float m = f32(box, 4 * k);
+        const float x = f32(v, 4 * k);
+        if (albw_fcmp_gt(m, x)) m = x;
+        put_f32(box, 4 * k, m);
+    }
+    for (int k = 0; k < 3; k++) {
+        float m = f32(box, 12 + 4 * k);
+        const float x = f32(v, 4 * k);
+        if (albw_fcmp_le(m, x)) m = x;
+        put_f32(box, 12 + 4 * k, m);
+    }
+}
+
 }  // namespace albw

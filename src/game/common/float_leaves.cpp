@@ -14,8 +14,9 @@ static void lower_value(uint8_t* self, float amount) {
     put_u32(self, 0x1C, 60u);
     put_f32(self, 0x10, albw_f32_canon(v - amount));
 }
-void lower_value_by_300(uint8_t* self) { lower_value(self, 300.0f); }   // 0x002D3B08
-void lower_value_by_150(uint8_t* self) { lower_value(self, 150.0f); }   // 0x002D3B54
+void lower_value_by_300(uint8_t* self) { lower_value(self, 300.0f); }   // 0x002D3B08, 0x002D3B94
+void lower_value_by_150(uint8_t* self) { lower_value(self, 150.0f); }   // 0x002D3B54, 0x002D3B74, 0x002D3BB4, 0x002D3BD4, 0x002D3BF4
+void lower_value_by_75(uint8_t* self) { lower_value(self, 75.0f); }   // 0x002D3C14, 0x002D3C34, 0x002D3C54
 
 void scale_pair_when_active(uint8_t* self, float scale) {   // 0x0037C320
     if (self[0x48] == 0) return;
@@ -203,6 +204,36 @@ void init_motion_vectors(uint8_t* self, uint8_t v, float a, float b, float c, fl
     put_f32(self, 0x3DC, 0.0f);
     put_f32(self, 0x3E0, 0.0f);
     put_f32(self, 0x3E4, e);
+}
+
+void set_nonnegative_3c(uint8_t* self, float x) {   // 0x00407F88
+    if (albw_fcmp_lo(x, 0.0f)) x = 0.0f;
+    put_f32(self, 0x3C, x);
+}
+
+float hermite_segment(float x, float x0, float y0, float t0, float x1, float y1, float t1) {   // 0x0068C7E0
+    const float d = x - x0;
+    const float span = x1 - x0;
+    const float u = d / span;
+    float u2 = u * u;
+    const float q = albw_vfp_nmls(u, u, u);        // u * u - u
+    const float r = q * u;
+    u2 = albw_vfp_mls(u2, r, 2.0f);                // u2 - 2 r
+    const float h = r - q;
+    float v = y0;
+    v = albw_vfp_mls(v, u2, y0);
+    v = albw_vfp_mla(v, u2, y1);
+    v = albw_vfp_mla(v, h, t0);
+    v = albw_vfp_mla(v, r, t1);
+    return albw_f32_canon(v);
+}
+
+void blend_bytes(uint8_t* dst, const uint8_t* p1, const uint8_t* p2, float t) {   // 0x0051D3EC
+    for (int k = 0; k < 4; k++) {
+        const float to = (float)(uint32_t)p2[k];
+        const float from = (float)(uint32_t)p1[k];
+        dst[k] = (uint8_t)albw_f32_to_u32(hermite_segment(t, 0.0f, from, 0.0f, 1.0f, to, 1.0f));
+    }
 }
 
 }  // namespace albw
