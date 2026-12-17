@@ -2452,3 +2452,6 @@ address	status	ported_where	reaching_tests	story	note
 0052A1B4	full	src/game/common/bit_flags.cpp flag_on_at_13c	hand_flag_sets	ALBW-98	hand port with src/crt/arm_arith.h from upstream's source and the machine code (docs/arm-arithmetic.md)
 0054D758	full	src/game/common/bit_flags.cpp mask_bit_clear	hand_flag_sets	ALBW-98	hand port with src/crt/arm_arith.h from upstream's source and the machine code (docs/arm-arithmetic.md)
 00584A80	full	src/game/common/bit_flags.cpp flag_on_at_48	hand_flag_sets	ALBW-98	hand port with src/crt/arm_arith.h from upstream's source and the machine code (docs/arm-arithmetic.md)
+00394E74	full	src/game/engine/fading_wave.cpp fading_wave_step	decomp_fading_wave_step	ALBW-102	decompiled by hand from the machine code (upstream never matched it); reads the global 0x00709A38 by name
+00351CB0	full	src/game/engine/fading_wave.cpp step_two_fading_waves	decomp_two_fading_waves	ALBW-102	hand port with src/crt/arm_arith.h from upstream's source and the machine code (docs/arm-arithmetic.md)
+005F3414	full	src/game/globals/globals.cpp init_globals_005F3414	decomp_globals_005F3414	ALBW-102	hand port: upstream's source defines the globals itself (static members); ours sets the named globals of src/game/globals

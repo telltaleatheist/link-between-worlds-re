@@ -137,6 +137,7 @@ def main():
     text = run_build(a.build, a.jobs, a.log)
     failed = parse(text)
     total = sum(1 for _ in open(os.path.join(ROOT, "shared", "native_sources.txt")) if not _.startswith("#"))
+    total -= sum(1 for _ in open(os.path.join(ROOT, "shared", "hand_ported.tsv")) if _[:1].isdigit())   # left out of albw_game
     if a.histogram:
         h = collections.Counter(normalize(m) for m, _, _ in failed.values() if m)
         for k, n in h.most_common(80):

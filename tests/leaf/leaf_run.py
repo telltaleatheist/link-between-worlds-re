@@ -8,6 +8,10 @@ registers named in `regs` (r0..r3, s0) and the buffers (as floats when `fbuf` is
 Coverage: a Unicorn code hook over the function records which instructions ran, and, for every instruction with a condition,
 whether the condition held and whether it failed. The cases must reach every instruction and both outcomes of every condition,
 except what the test lists in `waive` (address, 'taken' or 'not taken' or 'run'), each with a reason in the test.
+
+Globals: a function that reads or writes the game's globals by name takes `pre(o, case)`, called before each original call
+to write them into the emulator's memory, and `post(o, case, out)`, called after it to put what they hold into `out` (the
+registers compared) and restore them; ours sets and reports the same globals in its CLI entry.
 """
 import os
 import struct
@@ -76,7 +80,8 @@ def literal_words(lo, hi):
     return {x for x in leaf_candidates.literal_words(md, code, lo, hi) if lo <= x < hi}, code
 
 
-def run(c, spec, spec_name, extra_sources, cases, regs=('r0',), fbuf=False, waive=(), size=None, max_instructions=2_000_000):
+def run(c, spec, spec_name, extra_sources, cases, regs=('r0',), fbuf=False, waive=(), size=None, max_instructions=2_000_000,
+        pre=None, post=None):
     """spec: the original's address. `size`: the function's size in bytes (the inventory's)."""
     from unicorn import UC_HOOK_CODE
     from unicorn.arm_const import UC_ARM_REG_CPSR
@@ -116,8 +121,12 @@ def run(c, spec, spec_name, extra_sources, cases, regs=('r0',), fbuf=False, waiv
             for k, a in alias.items():       # a register that points at another buffer's memory (an output that is also an input), maybe further in
                 j, off = a if isinstance(a, tuple) else (a, 0)
                 ints[cs['ptr_regs'][k]] = ints[cs['ptr_regs'][j]] + off
+            if pre:
+                pre(o, cs)
             r0, r1, s0, _ = o.call(addr, ints[:4], cs.get('floats', []), max_instructions)
             out = {'r0': r0, 'r1': r1, 'r2': uc.reg_read(arm_original.A.UC_ARM_REG_R2), 'r3': uc.reg_read(arm_original.A.UC_ARM_REG_R3), 's0': s0}
+            if post:
+                post(o, cs, out)
             want.append((out, [None if pn is None else o.read(*pn) for pn in ptrs]))
     finally:
         uc.hook_del(h)

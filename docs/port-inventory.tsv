@@ -10356,7 +10356,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00351BF0	8	honest	src/work5/templater/gen/func_00351BF0.cpp	unknown	no evidence				layout
 00351BF8	132	unmatched		unknown	no evidence				
 00351C7C	52	honest	src/work8/lead/matched_1020/00351C7C.c	unknown	no evidence	src/work8/lead/matched_1020/00351C7C.c (upstream source, built natively)	upstream_unknown_8		free
-00351CB0	72	honest	src/work8/lead/matched_1020/00351CB0.cpp	unknown	no evidence				free
+00351CB0	72	honest	src/work8/lead/matched_1020/00351CB0.cpp	unknown	no evidence	src/game/engine/fading_wave.cpp step_two_fading_waves	decomp_two_fading_waves		free
 00351CF8	68	honest	src/work8/lead/matched_1020/00351CF8_replace_pragma1126.c	unknown	no evidence				casts
 00351D3C	4	honest	src/work8/audit_reloc/fix/src/00351D3C.cpp	unknown	no evidence				free
 00351D40	556	unmatched		unknown	no evidence				
@@ -11415,7 +11415,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00394D28	276	unmatched		unknown	no evidence				
 00394E3C	28	honest	src/work7/gpt26/func_00394E3C.cpp	unknown	no evidence	src/work7/gpt26/func_00394E3C.cpp (upstream source, built natively)	upstream_unknown_10		free
 00394E58	28	honest	src/work7/gpt26/func_00394E58.cpp	unknown	no evidence	src/work7/gpt26/func_00394E58.cpp (upstream source, built natively)	upstream_unknown_10		free
-00394E74	300	unmatched		unknown	no evidence				
+00394E74	300	unmatched		unknown	no evidence	src/game/engine/fading_wave.cpp fading_wave_step	decomp_fading_wave_step		
 00394FA0	44	honest	src/work7/ds7/hid/zerohalf4f.cpp	unknown	no evidence	src/work7/ds7/hid/zerohalf4f.cpp (upstream source, built natively)	upstream_unknown_10		free
 00394FCC	4	honest	src/work8/audit_reloc/fix/src/00394FCC.cpp	unknown	no evidence				free
 00394FD0	356	unmatched		unknown	no evidence				
@@ -22743,7 +22743,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005F3190	44	honest	src/work8/lead/matched_1020/005F3190_replace_pragma1126.cpp	unknown	no evidence				free
 005F31BC	236	honest	src/work8/fam_sti/func_005F31BC.cpp	unknown	no evidence				layout
 005F32A8	364	honest	src/work8/fam_sti/func_005F32A8.cpp	unknown	no evidence				layout
-005F3414	60	honest	src/work8/lead/matched_1020/005F3414_replace_pragma1126.cpp	unknown	no evidence				free
+005F3414	60	honest	src/work8/lead/matched_1020/005F3414_replace_pragma1126.cpp	unknown	no evidence	src/game/globals/globals.cpp init_globals_005F3414	decomp_globals_005F3414		free
 005F3450	836	honest	src/work8/fam_sti/func_005F3450.cpp	unknown	no evidence				free
 005F3794	836	honest	src/work8/fam_sti/func_005F3794.cpp	unknown	no evidence				free
 005F3AD8	900	honest	src/work8/lead/matched_1020/005F3AD8_replace_pragma1126.cpp	unknown	no evidence				layout

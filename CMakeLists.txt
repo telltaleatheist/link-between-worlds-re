@@ -187,7 +187,8 @@ endforeach()
 # Functions ported by hand in our tree for their arithmetic (shared/hand_ported.tsv): upstream's source for each is left out.
 file(STRINGS shared/hand_ported.tsv hand_lines REGEX "^[0-9A-F]")
 foreach(line IN LISTS hand_lines)
-  string(REGEX REPLACE "^.*\t" "" replaced "${line}")
+  string(REPLACE "\t" ";" fields "${line}")
+  list(GET fields 2 replaced)            # the upstream_source column
   list(REMOVE_ITEM game_sources "${replaced}")
 endforeach()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS shared/hand_ported.tsv)

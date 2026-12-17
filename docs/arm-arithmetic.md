@@ -285,15 +285,20 @@ saturating, NaN to 0), then keeps the low bits (`sxth`, `uxth`, `strh`, `strb`, 
   switched: no pointer-free function without globals calls any of them (checked in `tools/pointer_layout.py`'s output).
 - Every function ported this way is listed in `shared/hand_ported.tsv`, and CMake leaves its upstream source out of
   `albw_game`. `tools/pointer_layout.py` and `tools/arith_patterns.py` still measure those sources (`game_entries`).
-- The other eleven pointer-free `hand` functions cannot run in our program yet. The `blocked_by` column of
-  `shared/arith_patterns.tsv` names what each waits for (`tools/arith_patterns.py --blocked PL_JSON` refills it):
+- The other eleven pointer-free `hand` functions could not run in our program at first. The `blocked_by` column of
+  `shared/arith_patterns.tsv` names what each waits for (`tools/arith_patterns.py --blocked PL_JSON` refills it). ALBW-102
+  decompiled the blocker `0x00394E74` by hand from the machine code (upstream never matched it;
+  `src/game/engine/fading_wave.cpp`, tested in `tests/differential/test_fading_wave.py`), so `0x00351CB0` came in beside it.
+  `0x00394E74` reads the global `0x00709A38`, allowed by the ALBW-102 ruling (a global reached by name, holding no pointer,
+  whose address is never stored): it is declared in `src/game/globals`, and its initializer `0x005F3414` is ported there
+  too (upstream's source for it defines the globals itself, so it is left out of `albw_game`). The other two unmatched
+  blockers stop:
 
   | Function | Waits for |
   |---|---|
-  | `0x001507A8` | its callee `0x0014D9D8` (not matched upstream) |
+  | `0x001507A8` | its callee `0x0014D9D8` (not matched upstream), which waits for #693: its only call is `0x005895C4` |
   | `0x001CE648`, `0x004AFEB8`, `0x004C2E98` | `0x001507A8` |
-  | `0x002FAF84` | `0x004F7A60` (not matched upstream) |
-  | `0x00351CB0` | `0x00394E74` (not matched upstream) |
+  | `0x002FAF84` | `0x004F7A60` (not matched upstream), which waits for the 64-bit plan: it calls `0x004D80A4` (casts), `0x005568E8` and `0x005569D4` (layout), `0x003248BC` (hack) and `0x00115DC8` (not matched) |
   | `0x003D56F0` | `0x003D56B8` (casts class) |
   | `0x003D5710` | `0x0010478C` (casts class) |
   | `0x0048F4E4` | `0x004905E0`, the angle table lookup (casts class) |

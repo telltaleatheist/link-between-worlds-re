@@ -97,7 +97,7 @@ def game_entries(build):
     entries = [e for e in json.load(open(os.path.join(build, "compile_commands.json"))) if "albw_game.dir" in e["command"]]
     have = {os.path.normpath(e["file"]) for e in entries}
     with open(os.path.join(REPO, "shared", "hand_ported.tsv")) as f:
-        replaced = [line.rstrip("\n").split("\t")[-1] for line in f if re.match(r"[0-9A-F]{8}\t", line)]
+        replaced = [line.rstrip("\n").split("\t")[2] for line in f if re.match(r"[0-9A-F]{8}\t", line)]
     for rel in replaced:
         path = os.path.normpath(os.path.join(REPO, rel))
         if path in have:

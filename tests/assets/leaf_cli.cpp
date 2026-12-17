@@ -33,6 +33,8 @@
 #include "../../src/game/common/bit_flags.h"
 #include "../../src/game/input/button_repeat.h"
 #include "../../src/game/enemies/point_slots.h"
+#include "../../src/game/engine/fading_wave.h"
+#include "../../src/game/globals/globals.h"
 
 using namespace albw;
 
@@ -101,6 +103,18 @@ static std::map<std::string, std::function<void(Call&)>> table() {
     t["mask_bit_clear"] = [](Call& c) { c.r[0] = mask_bit_clear(c.PB(0), c.PB(1)) ? 1 : 0; };
     t["set_button_repeat"] = [](Call& c) { set_button_repeat(c.PB(0), c.i[1], (uint8_t)c.i[2], (uint8_t)c.i[3]); };
     t["set_point_slot"] = [](Call& c) { set_point_slot(c.PB(0), c.PB(1), c.i[2], c.F(0)); };
+    // functions that reach the game's globals: the global comes in a register the original does not read and goes back in r1
+    t["fading_wave_step"] = [](Call& c) { g_00709A38 = c.i[1]; c.r[0] = fading_wave_step(c.PB(0), g_sincos) ? 1 : 0; c.r[1] = g_00709A38; };
+    t["step_two_fading_waves"] = [](Call& c) { g_00709A38 = c.i[1]; step_two_fading_waves(c.PB(0), g_sincos); c.r[1] = g_00709A38; };
+    t["init_globals_005F3414"] = [](Call& c) {   // seeded from r1-r3, then the three globals back in r0-r3 and s0
+        g_00709A38 = c.i[1];
+        g_00709A40 = (int64_t)(((uint64_t)~c.i[2] << 32) | c.i[2]);
+        g_00709A48 = (int64_t)(((uint64_t)~c.i[3] << 32) | c.i[3]);
+        init_globals_005F3414();
+        c.r[0] = g_00709A38;
+        c.r[1] = (uint32_t)g_00709A40; c.r[2] = (uint32_t)((uint64_t)g_00709A40 >> 32);
+        c.r[3] = (uint32_t)g_00709A48; c.s0 = (uint32_t)((uint64_t)g_00709A48 >> 32);
+    };
     t["mtx34_zero"] = [](Call& c) { mtx34_zero(c.P(0)); };
     t["mtx34_identity"] = [](Call& c) { mtx34_identity(c.P(0)); };
     t["mtx44_zero"] = [](Call& c) { mtx44_zero(c.P(0)); };
