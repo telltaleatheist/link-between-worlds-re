@@ -94,7 +94,7 @@ the loudest sample. The script is one press a line, `<frame> <button>`, the butt
 
 ## Tests
 
-`tests/viewer/viewer_tests.cpp`, through the ledger as `viewer_pages`, `_focus`, `_refusals`, `_music`, `_headless`, `_args` and `_text` (labels, parts, markers and the language fallback, on a made-up message file and map) (and `datapath_finder`, `datapath_binary_clean` for the data-file lookup). Every dump is made up
+`tests/viewer/viewer_tests.cpp`, through the ledger as `viewer_pages`, `_focus`, `_refusals`, `_music`, `_headless`, `_args`, `_text` and `_room_music_tables`, `_room_music_choose`, `_room_music_rows`, `_room_music_viewer` (the room music, on made-up code tables, rows and sounds) (labels, parts, markers and the language fallback, on a made-up message file and map) (and `datapath_finder`, `datapath_binary_clean` for the data-file lookup). Every dump is made up
 in the test (`tests/viewer/maker.h`: a made-up RomFS with one page archive of one layout, and a sound archive with one stream, one wave and one
 sequence, built by the sound tests' own builders), so no game byte is in the repo. They check the page order and wrapping, the highlight and the
 d-pad, the name overlay, the refusals (missing, damaged and wrong dumps, a damaged layout skipped), the music (refused without sound tables, a
@@ -114,3 +114,8 @@ The pad changes the HUD's values so every state can be seen (with `--menu`, thes
 `--scene <stage> [room]` draws a room from your copy under the HUD (it turns the HUD on) and the menu, instead of the solid stand-in color: the
 stage's static models and Link, through the game's camera, drawn once and kept. A room that cannot be drawn falls back to the stand-in color with a
 note on the terminal. `docs/scene.md` says how a room is chosen, what is left out and what is a stand-in.
+
+The room also **plays its music**: the viewer looks the stage up in `Mapdata.byaml`, runs the game's choice (docs/sound.md, "Room music") with the event flags
+of `shared/room_music.toml` (all off: the first visit) and starts the sound through the sound player. A room that chooses nothing, a stage that is not in the
+list or a name the sound archive lacks plays nothing and says so on the terminal. The headless summary adds a line, `room music: <name>` or `none`.
+`--music-counts` (developers) prints, instead, how many scenes of the dump choose a name, ask about flags or choose nothing.

@@ -129,7 +129,7 @@ in the array at slot + 0x40 (the live copy of the array is at +0x48 of the save 
 - `0x00584B94` (object, id): is the flag set (0 or 1). 179 call sites in 95 functions found by scanning for the call.
 - `0x004CDF40` (object, id, value): sets or clears it; id 0 does nothing. 29 call sites.
 - `0x004CDF88` (object, first id, last id): is any flag between the two bit numbers set (the two ids are put in order first).
-The ids passed by constant are few and scattered (examples: 0xFA, 0xFB, 0xD2, 0x174, 0x1A4, 0x2C8 and 0x2CC in the big message handler `0x005382AC`; 0x3B6 and 0x255
+The ids passed by constant are few and scattered (examples: 0xFA, 0xFB, 0xD2, 0x174, 0x1A4, 0x2C8 and 0x2CC in the room music chooser `0x005382AC` (docs/sound.md); 0x3B6 and 0x255
 in the dialog handler `0x0028E480`; `0x0025E3B0` builds a 128-byte mask in which every bit up to the one for id 0x2DA is set, the bit for 0xFA is cleared, the
 bits for 0x381 and 0x3E9 are carried over from the save, and two more come from a table at `0x006A4BA4`, then copies it to another object: purpose not checked);
 most are loaded from tables, so the map from an id to what it

@@ -255,6 +255,11 @@ void Viewer::load_music(const std::string& code_bin) {
         return;
     }
     code_checked_ = code_bin.empty();   // a developer's own code.bin is not checked
+    {
+        std::string room_why;
+        have_room_tables_ = !code.empty() && read_room_music_tables(code.data(), code.size(), &room_tables_, &room_why);
+        if (!have_room_tables_) notes_.push_back("room music: " + (room_why.empty() ? std::string("code.bin is empty") : room_why) + "; rooms will not start music.");
+    }
     if (code.empty() || !player_->set_sequence_tables_from_code(code.data(), code.size())) {
         notes_.push_back("The sound tables could not be read from code.bin: no music.");
         return;
@@ -491,7 +496,65 @@ bool Viewer::set_scene(const std::string& stage, int room) {
     scene_ok_ = scene_cache_.get(scene_key(), [this](albw_gfx::cpu::SceneResult* r) { return render_scene_now(r); }) != nullptr;
     for (const std::string& n : scene_report_.notes) notes_.push_back("scene: " + n);
     if (!scene_ok_) notes_.push_back("scene: " + stage + " could not be drawn; the stand-in view is shown instead.");
+    start_room_music(stage);
     return scene_ok_;
+}
+
+bool Viewer::mapdata_rows(std::vector<SceneRow>* rows, std::string* why) {
+    std::vector<uint8_t> bytes;
+    albw_assets::ByamlNode root;
+    int skipped = 0;
+    if (!read_all("World/Byaml/Mapdata.byaml", &bytes)) { *why = "Mapdata.byaml is not in the dump"; return false; }
+    if (!albw_assets::byaml_parse(bytes.data(), bytes.size(), &root, why)) return false;
+    return scene_rows_from_byaml(root, rows, &skipped, why);
+}
+
+// The room's music (docs/sound.md): the scene's row in Mapdata.byaml and the game's choice from it, started through the sound player. Nothing is
+// guessed: a room the code chooses nothing for, or a name the archive lacks, plays nothing and says so.
+void Viewer::start_room_music(const std::string& stage) {
+    room_music_name_.clear();
+    auto none = [&](const std::string& why) { notes_.push_back("room music: " + stage + ": " + why + "; nothing plays."); };
+    if (!music_ready()) { none("the sound archive or its tables are not loaded"); return; }
+    if (!have_room_tables_) { none("the room music names could not be read from code.bin"); return; }
+    std::vector<SceneRow> rows;
+    std::string why;
+    if (!mapdata_rows(&rows, &why)) { none(why); return; }
+    const SceneRow* row = nullptr;
+    for (const SceneRow& r : rows)
+        if (r.name == stage) { row = &r; break; }
+    if (!row) { none("it is not in Mapdata.byaml's scene list"); return; }
+    RoomMusicInput in;
+    in.room = *row;
+    in.flags = music_flags_;
+    const RoomMusic m = choose_room_music(room_tables_, in);
+    if (m.status == RoomMusicStatus::NullEntry) { none("the game's table has no name for its sound group"); return; }
+    if (m.status != RoomMusicStatus::Chosen) { none("the game chooses no music for it"); return; }
+    if (player_->archive().find(m.name) == 0xFFFFFFFFu) { none(m.name + " is not in the sound archive"); return; }
+    player_->stop_all();
+    if (player_->play_by_name(m.name) != albw_audio::PlayStatus::Ok) { none(m.name + " could not be played"); return; }
+    room_music_name_ = m.name;
+    music_name_ = m.name;
+    notice_.clear();
+}
+
+bool Viewer::room_music_counts(RoomMusicCounts* out) {
+    *out = RoomMusicCounts();
+    std::vector<SceneRow> rows;
+    std::string why;
+    if (!have_room_tables_ || !player_ || !mapdata_rows(&rows, &why)) return false;
+    for (const SceneRow& r : rows) {
+        if (!files_->open("Archive/" + r.name + ".szs")) continue;
+        out->scenes++;
+        RoomMusicInput in;
+        in.room = r;
+        const RoomMusic m = choose_room_music(room_tables_, in);
+        if (!m.consulted.empty()) out->with_conditions++;
+        if (m.status == RoomMusicStatus::NullEntry) { out->null_entry++; out->not_found++; }
+        else if (m.status != RoomMusicStatus::Chosen) { out->no_choice++; out->not_found++; }
+        else if (player_->archive().find(m.name) == 0xFFFFFFFFu) { out->not_in_archive++; out->not_found++; }
+        else out->found++;
+    }
+    return true;
 }
 
 // The game view under the HUD: the room's picture (drawn once, kept) at `strength` percent over the stand-in color, or the stand-in color alone.
@@ -624,10 +687,12 @@ void Viewer::step(const PadState& pad) {
             if (anim_frame_ >= anim_end_) { anim_frame_ = anim_end_; playing_ = false; }
             refresh_targets();
         }
+        run_audio_step();
         return;
     }
     if (hud_) {
         hud_keys(pad, lstick_x_.step(pad.lstick_x), lstick_y_.step(pad.lstick_y));
+        run_audio_step();
         return;
     }
     const uint32_t p = pressed;
@@ -650,18 +715,22 @@ void Viewer::step(const PadState& pad) {
         if (anim_frame_ >= anim_end_) { anim_frame_ = anim_end_; playing_ = false; }
         refresh_targets();
     }
-    // the audio, paced by steps: the frames this step is owed, mixed and handed to the output
-    if (player_) {
-        int16_t lr[320];
-        for (int n = audio_.frames_owed_this_step(); n > 0; n--) {
-            player_->run_frame();
-            mixer_.mix_frame(lr);
-            for (int i = 0; i < 320; i++) audio_peak_ = std::max(audio_peak_, (int)std::abs((int)lr[i]));
-            audio_.submit_frame(lr);
-            audio_frames_++;
-        }
-        if (steps_ % 60 == 0) player_->reap();
+    run_audio_step();
+}
+
+// The audio, paced by steps: the frames this step is owed, mixed and handed to the output. Every mode does this, so a room's music plays under the
+// HUD and the menu as well as on the plain pages.
+void Viewer::run_audio_step() {
+    if (!player_) return;
+    int16_t lr[320];
+    for (int n = audio_.frames_owed_this_step(); n > 0; n--) {
+        player_->run_frame();
+        mixer_.mix_frame(lr);
+        for (int i = 0; i < 320; i++) audio_peak_ = std::max(audio_peak_, (int)std::abs((int)lr[i]));
+        audio_.submit_frame(lr);
+        audio_frames_++;
     }
+    if (steps_ % 60 == 0) player_->reap();
 }
 
 void Viewer::render_base() {

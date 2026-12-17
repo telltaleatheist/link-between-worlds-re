@@ -165,7 +165,7 @@ set_target_properties(albw_scene PROPERTIES CXX_STANDARD 17)
 
 # The viewer (src/apps/viewer): the touch screen's pages and the game's music from the player's own dump, in one SDL3 window, with a headless mode
 # for tests. Build it with: cmake --build build --target albw_viewer. docs/viewer.md.
-add_library(albw_viewer_core STATIC src/apps/viewer/viewer.cpp src/apps/viewer/viewer_app.cpp src/apps/viewer/scene_load.cpp src/apps/viewer/map_load.cpp)
+add_library(albw_viewer_core STATIC src/apps/viewer/viewer.cpp src/apps/viewer/viewer_app.cpp src/apps/viewer/scene_load.cpp src/apps/viewer/map_load.cpp src/apps/viewer/room_music.cpp)
 target_include_directories(albw_viewer_core PUBLIC src/apps/viewer)
 target_link_libraries(albw_viewer_core PUBLIC albw_ui albw_scene albw_assets albw_fs albw_audio albw_clock albw_input albw_settings albw_text SDL3::SDL3)
 add_executable(albw_viewer EXCLUDE_FROM_ALL src/apps/viewer/main.cpp)

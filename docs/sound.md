@@ -152,6 +152,63 @@ from decoded samples. When all 24 voices are used the mixer takes back the oldes
 Streams come through a callback that returns the file for the archive's path (`stream/<name>.bcstm` under the sound folder);
 the player never touches a path itself. Not wired into the game.
 
+## Room music (ALBW-99)
+
+Which music a room plays is **chosen by code, from a row of `World/Byaml/Mapdata.byaml` and from event flags**; no stage, course or scene file names a sound.
+Checked 2026-12-16: the stage files' top level holds `Objs`, `Rails` and `System`, the course files `FLR`, `ICN`, `KST` and `SET`, and the 195 sets of
+`SceneEnv.byaml` use 32 keys in all, none of them a sound or music key (`amb`, `areaId`, `bg0`, `ch0`, `come`, `crs`, `fog0`, `isdark`, `stg`, `sw` and so on).
+
+**The row.** `Mapdata.byaml`'s `scene` list has 502 rows of six fields: the name, a developer's description, the room's **kind** (0 Hyrule field, 1 Lorule
+field, 2 indoors, 4 caves, 9 to 20 the dungeons; the kinds run to 61, the rule knows 0 to 26), its **number among those of its kind**, the author, and a **sound group** (0 to 36; 0 is none).
+The reader `0x004AB7F0` (680 bytes; the file is named at `0x004ABA70`) puts each row into the array of its kind (`game + 0x44 + kind * 0x16C`, 32 bytes an
+entry, `0x004ABA04` to `0x004ABA58`) with the group at +0, the name at +8, the description at +0x10 and the author at +0x18. `0x00582260` finds the entry
+from a kind and a number. Beside the music table below there is a table of 37 names (`None`, `LinkHouse`, `Charch`, ... at `0x00712240`, under the label `GROUP_GameScene` at `0x0071222C`)
+in the same 37 places; the rows agree with it by position (the house's group 1 is the second name, the castle field's group 30 the thirty-first), and what the game
+does with the names is not traced.
+
+**The choice.** The function at **`0x005382AC`** (3,156 bytes) takes the game object, a string buffer, the room (`s8` kind at +0, number at +4) and a flag
+(always 1 at the four call sites read: `0x004EA0C8`, `0x004EC8BC`, `0x00537FB0`, `0x00538F48`; the fifth, `0x0025A118` in `0x00259E44`, was not read for it), and
+writes a sound name into the buffer; it returns 0 and an empty buffer when it chooses nothing. At the end `0x00587FCC` asks the sound archive whether the
+name exists and the name is thrown away when it does not. A name is passed to `0x004994B0`, a `printf`-style setter, as its format. The rule, in short:
+
+- **Group 0** (the room has none): by kind. Kinds 4, 5, 22 and 23 take the cave entry of the field table; 0 and 2 the light-field rule; 1 the dark-field rule;
+  7 an entry; 8 a name made from a format and the room's number plus one (rooms 0 to 9); 9, 10, 11 and 13 to 19 an entry of the dungeon table (kind 9 asks flag
+  `0xFA` in its room 2 first); 12 the dungeon entry, or in its room 5 a field entry until flag `0x1A4` is set; 20 the last castle's name with a level appended
+  (`_Lv%d`, from four flags `0x2C6`, `0x2C8`, `0x2CA`, `0x2CC`); 24 to 26 an entry; 3, 6, 21 and 27 and up nothing.
+- **A group:** a few groups run conditions (the house `1`, the castle town `10`, the spring `13`, the walkway `23`, `24`, `25`, the two `28` and `29`, `30`,
+  `31`, `36`, and `27`), which set a name or mark the room light, dark or the last castle's; then, if no name is chosen yet, **the group's own entry** in the
+  group table; then the light, dark or last-castle rule runs when marked.
+- **The light field's rule** (`0x00538B5C` to `0x00538C9C`): the field name, replaced by the intro name when flag `0xA6` is not set, by the first-time name when
+  flag `1` is set and `0xE1` is not, and by the intro name when it is already playing.
+- **The dark field's rule** (`0x00538CAC` to `0x00538DE0`): the dark name, the intro name until flag `0x20A` is set, the final name when flag `0x29E` is set.
+
+**The tables, in the player's own `code.bin`** (names are read at run time; none is in this repo): the field table of 27 pointers at `0x007121C0`, the dungeon
+table of 12 at `0x00712390`, the group table of 37 at `0x007122D4`, and six literals (`0x005385F4` the telepathy sound, `0x0053860C`, `0x00538940` a format with
+`%d`, `0x0053894C`, `0x00538960`, `0x00538EF8` the level format). The file leaves five group entries and dungeon entry 3 null; the start-up code at
+**`0x005C1AE4`** fills them from the field table (so a null left over is not a guess we fill in: the viewer says so and plays nothing).
+
+**The flags.** The rule asks `0x00584B94` about 25 flags; `shared/room_music.toml` names each with an address of one place it asks. **What each flag means in
+play is not traced.** The viewer takes none as set (the first visit) unless that file says `viewer_value = true`. Which sounds are playing is also an input to
+the rule (the intro and the final names, the telepathy sound); a room that just opened has none playing.
+
+**Not modeled** (the code is read; the inputs are the viewer's defaults): the master sword's variant of the light field (`0x00538B78` to `0x00538BB4`: it reads Link's
+state at `[0x0070FB60]` through `0x00537B38`, and is skipped when there is no Link or no sword); the race object at `[0x0070D858]` (a stack of conditions at
+`0x00538660`, `0x00538AD8` and `0x00538B14` that choose the race name only when that object is in state 4); the result of `0x0058843C` in the dark field's
+rule (956 bytes, not traced: taken as false); what the callers do with an empty answer (whether the music keeps playing or stops) and where the running
+game's kind and number come from (`[0x00709DF8] + 0x18`).
+
+**Counts** (the player's own dump, 2026-12-16, with `--music-counts`; counts only): of the **292** scenes of the list that have an archive, with no flag set and
+nothing playing, **267** choose a name and every one of those names is in `Jack.bcsar` (none missing), **25** choose nothing (13 of kinds 3 and 21 with no group, and
+12 whose group has no name or whose conditions are not met), and **84** ask about at least one flag on the way. The other 210 rows have no archive.
+
+The viewer's chooser (`src/apps/viewer/room_music.cpp`) is a model for the viewer, read from the disassembly and not tested against the original; the real `0x005382AC` gets ported and tested with the game code, and this model's result is then the check on it.
+
+**In the viewer.** `--scene <stage>` looks the stage up in the list, runs the rule and starts the name with `SoundPlayer::play_by_name` (a stream loops, a
+sequence runs on the sequencer); a stage not in the list, a room that chooses nothing, a null entry and a name the archive lacks each play nothing and say so
+on the terminal, and nothing else is ever played in their place. The audio now runs in every mode (it ran only on the plain pages). **Checked** by reading
+the disassembly; not run against the original's machine code (it needs the game's string, flag and sound objects), so a flag combination is as read, and the
+tests are on made-up tables, rows and sounds.
+
 ## Dump counts (a local check over the player's own dump, never committed; counts only)
 
 - **Effects (ALBW-68):** each sound played alone on a fresh mixer, before and after the sends and filters: 699 of 1,442 sequences change, 0 of

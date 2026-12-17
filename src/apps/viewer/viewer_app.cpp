@@ -36,6 +36,7 @@ Args parse_args(int argc, const char* const* argv) {
         if (s == "--help" || s == "-h") a.help = true;
         else if (s == "--headless") a.headless = true;
         else if (s == "--pages") a.all_pages = true;
+        else if (s == "--music-counts") a.music_counts = true;
         else if (s == "--menu") a.menu = true;
         else if (s == "--hud") a.hud = true;
         else if (name == "--scene") {
@@ -156,7 +157,7 @@ static Config load_config(const albw_fs::Folders& folders) {
 static bool open_folders(const Args& a, albw_fs::Folders* f, std::string* why) { return albw_fs::resolve_folders(a.write_dir, f, why, true); }
 
 static const char* kUsage =
-    "viewer [--dump <game.3ds>] [--code-bin <code.bin> (developers)] [--write-dir <folder>] [--strings <strings.csv>] [--menu] [--hud] [--scene <stage> [room]]\n"
+    "viewer [--dump <game.3ds>] [--code-bin <code.bin> (developers)] [--write-dir <folder>] [--strings <strings.csv>] [--menu] [--hud] [--scene <stage> [room]] [--music-counts (developers)]\n"
     "       [--headless --frames N [--script <file>] [--dump-png <folder>]]\n"
     "The dump and code.bin may also be set in settings.toml under [viewer]. docs/viewer.md has the controls.\n";
 
@@ -195,6 +196,17 @@ static bool open_viewer(Viewer* v, const Args& a, const Config& c, const albw_fs
         v->set_hud(std::string((const char*)hd, hn));
         SDL_free(hd);
         if (!a.scene.empty()) {
+            std::string cond_file;
+            size_t cn = 0;
+            void* cd = albw_fs::find_program_data_file("room_music.toml", &cond_file) ? SDL_LoadFile(cond_file.c_str(), &cn) : nullptr;
+            if (cd) {
+                std::set<int> flags;
+                std::vector<std::string> errs;
+                albw_viewer::parse_room_music_conditions(std::string((const char*)cd, cn), &flags, &errs);
+                SDL_free(cd);
+                for (const std::string& e : errs) fprintf(stderr, "room_music.toml: %s\n", e.c_str());
+                v->set_music_flags(flags);
+            }
             v->set_scene(a.scene, a.scene_room);
         }
     }
@@ -232,6 +244,15 @@ int run_headless(const Args& a, HeadlessResult* r, std::string* why) {
     if (!open_viewer(&v, a, cfg, folders, why)) return 3;
     v.audio().open();            // with SDL_AUDIO_DRIVER=dummy this is a silent device; without a device the frames are only counted
     v.apply_audio_config(cfg.audio);
+    if (a.music_counts) {
+        Viewer::RoomMusicCounts c;
+        if (!v.room_music_counts(&c)) { *why = "The room music counts could not be made (the sound archive, code.bin's tables or Mapdata.byaml is missing)."; r->notes = v.notes(); return 3; }
+        r->have_music_counts = true;
+        const int vals[7] = {c.scenes, c.found, c.with_conditions, c.not_found, c.no_choice, c.null_entry, c.not_in_archive};
+        for (int i = 0; i < 7; i++) r->music_counts[i] = vals[i];
+        r->notes = v.notes();
+        return 0;
+    }
     if (a.all_pages) {
         for (size_t i = 0; i < v.page_count(); i++) {
             v.set_page((int)i);
@@ -296,6 +317,7 @@ int run_headless(const Args& a, HeadlessResult* r, std::string* why) {
     r->focus_name = v.focus_name();
     r->shown_name = v.shown_name();
     r->music = v.music_name();
+    r->room_music = v.room_music();
     r->audio_frames = v.audio_frames();
     r->audio_peak = v.audio_peak();
     r->notes = v.notes();
@@ -322,6 +344,11 @@ int run_viewer(int argc, const char* const* argv) {
         else {
             for (const std::string& n : r.notes) printf("note: %s\n", n.c_str());
             for (const std::string& l : r.page_lines) printf("%s\n", l.c_str());
+            if (r.have_music_counts)
+                printf("room music: scenes=%d found=%d with_conditions=%d not_found=%d (no_choice=%d null_entry=%d not_in_archive=%d)\n", r.music_counts[0],
+                       r.music_counts[1], r.music_counts[2], r.music_counts[3], r.music_counts[4], r.music_counts[5], r.music_counts[6]);
+            else if (!a.scene.empty())
+                printf("room music: %s\n", r.room_music.empty() ? "none" : r.room_music.c_str());
             if (a.all_pages)
                 printf("total: pages=%d message=%d marker=%d only_marker=%d empty_message=%d default=%d no_text=%d pictures=%d\n", r.pages, r.text_from_message,
                        r.text_with_marker, r.text_only_marker, r.text_empty, r.text_default, r.text_none, r.pictures);

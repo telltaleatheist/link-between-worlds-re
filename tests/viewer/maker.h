@@ -36,3 +36,10 @@ Blob make_scene_stage();
 Blob make_map_course();
 Blob make_map_stage_a();
 Blob make_map_stage_b();
+
+// A Mapdata.byaml with the scene list's rows [name, description, kind, number in kind, author, sound group]: RoomA (kind 0, group 4), RoomB (kind 2, group 1),
+// RoomC (kind 3, group 0), RoomD (kind 7, group 0), RoomE (group 5), RoomGone (kind 0, group 4; the dump has no archive for it), and three rows the reader
+// skips: one of three fields, one of seven, and one whose group is text.
+Blob make_mapdata();
+// The same without the "scene" list.
+Blob make_mapdata_without_scenes();

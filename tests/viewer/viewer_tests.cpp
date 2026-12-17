@@ -12,6 +12,7 @@
 
 #include "maker.h"
 #include "../../src/apps/viewer/map_load.h"
+#include "../../src/apps/viewer/room_music.h"
 #include "../../src/apps/viewer/viewer.h"
 #include "../../src/apps/viewer/viewer_app.h"
 #include "../../src/platform/assets/byaml.h"
@@ -873,9 +874,223 @@ static void test_dump_only() {
     CHECK(w.open(path, "dump_only_scratch/code.bin", "", &why) && !w.code_checked(), "an override file is used without a check, so it does not get the dump remembered");
 }
 
+// ---- room music (docs/sound.md) ----
+
+// A made-up code.bin: only the places the room music reads (the US build's addresses), with made-up names. Field names are T_F<i> (entry 2 is SE_SEQ), dungeon names T_D<i>
+// (entry 3 null), group names empty except group 4 (SE_STREAM, in the made-up sound archive) and group 5 (a null pointer the start-up code does not fill);
+// groups 3, 7, 10, 13 and 21 are null as in the file the start-up code works on.
+static Blob made_up_code() {
+    Blob code(0x713000 - 0x100000, 0);
+    uint32_t pool = 0x6F9000;
+    auto put_word = [&](uint32_t address, uint32_t v) { for (int i = 0; i < 4; i++) code[address - 0x100000 + (uint32_t)i] = (uint8_t)(v >> (8 * i)); };
+    auto put_text = [&](uint32_t address, const std::string& t) { memcpy(&code[address - 0x100000], t.c_str(), t.size() + 1); };
+    auto name = [&](const std::string& t) { const uint32_t at = pool; put_text(at, t); pool += (uint32_t)t.size() + 1; return at; };
+    const uint32_t empty = 0x6F8404;
+    for (int i = 0; i < 27; i++) put_word(0x7121C0 + 4 * (uint32_t)i, name(i == 2 ? std::string("SE_SEQ") : "T_F" + std::to_string(i)));
+    for (int i = 0; i < 11; i++) put_word(0x712390 + 4 * (uint32_t)i, i == 3 ? 0 : name("T_D" + std::to_string(i)));
+    for (int i = 0; i < 37; i++) {
+        uint32_t v = empty;
+        if (i == 4) v = name("SE_STREAM");
+        else if (i == 3 || i == 5 || i == 7 || i == 10 || i == 13 || i == 21) v = 0;
+        put_word(0x7122D4 + 4 * (uint32_t)i, v);
+    }
+    put_text(0x5385F4, "T_TELEPATHY");
+    put_text(0x53860C, "T_EVENT_MEDIUM");
+    put_text(0x538940, "T_DEMO%d");
+    put_text(0x53894C, "T_RENTAL");
+    put_text(0x538960, "T_BARRIER");
+    put_text(0x538EF8, "_L%d");
+    return code;
+}
+
+static RoomMusicTables made_up_tables() {
+    const Blob code = made_up_code();
+    RoomMusicTables t;
+    std::string why;
+    CHECK(read_room_music_tables(code.data(), code.size(), &t, &why), "the made-up code's tables are read");
+    return t;
+}
+
+static RoomMusic choose(const RoomMusicTables& t, int kind, int sub, int group, std::set<int> flags = {}, std::set<std::string> playing = {}) {
+    RoomMusicInput in;
+    in.room.kind = kind; in.room.sub = sub; in.room.group = group;
+    in.flags = flags;
+    in.playing = playing;
+    return choose_room_music(t, in);
+}
+
+static void test_room_music_tables() {
+    const Blob code = made_up_code();
+    RoomMusicTables t;
+    std::string why;
+    CHECK(read_room_music_tables(code.data(), code.size(), &t, &why), "the tables are read from the code");
+    CHECK(t.field.size() == 27 && t.field[0] == "T_F0" && t.field[26] == "T_F26", "27 field names, in order");
+    CHECK(t.dungeon.size() == 11 && t.dungeon[0] == "T_D0" && t.dungeon[10] == "T_D10", "11 dungeon names");
+    CHECK(t.group.size() == 37 && t.group[4] == "SE_STREAM" && t.group[0].empty(), "37 group names, an empty one where the code points at the empty string");
+    CHECK(t.telepathy == "T_TELEPATHY" && t.demo_format == "T_DEMO%d" && t.level_format == "_L%d", "the names and formats the code holds");
+    // what the start-up code at 0x005C1AE4 fills in
+    CHECK(t.group[3] == "T_F11" && t.group[7] == "T_F12" && t.group[13] == "T_F12" && t.group[10] == "T_F8" && t.group[21] == "T_F14", "the group entries the start-up code fills come from the field table");
+    CHECK(t.dungeon[3] == "T_F9" && !t.dungeon_null[3], "dungeon entry 3 is the field table's ninth");
+    CHECK(t.group_null[5] && !t.group_null[3], "an entry that stays null is known as null");
+    // refusals
+    CHECK(!read_room_music_tables(code.data(), 1000, &t, &why) && !why.empty(), "a code.bin that ends before the tables is refused");
+    Blob bad = code;
+    bad[0x7121C0 - 0x100000] = 0xFF; bad[0x7121C1 - 0x100000] = 0xFF; bad[0x7121C2 - 0x100000] = 0xFF; bad[0x7121C3 - 0x100000] = 0x7F;
+    CHECK(!read_room_music_tables(bad.data(), bad.size(), &t, &why), "a pointer outside code.bin is refused");
+    bad = code;
+    bad[0x6F9000 - 0x100000] = 0x01;
+    CHECK(!read_room_music_tables(bad.data(), bad.size(), &t, &why), "a name with a control byte is refused");
+    bad = code;
+    bad[0x538940 - 0x100000 + 3] = '%';
+    CHECK(!read_room_music_tables(bad.data(), bad.size(), &t, &why), "a format with two numbers is refused");
+}
+
+static void test_room_music_choose() {
+    const RoomMusicTables t = made_up_tables();
+    RoomMusic r = choose(t, 0, 0, 0);
+    CHECK(r.status == RoomMusicStatus::Chosen && r.name == "T_F1", "a field on the first visit (no flag set) starts with its intro");
+    CHECK(r.consulted == std::vector<int>({0xFB, 0x174, 0x1, 0xA6}), "and the flags it asked about are listed in the order the code asks");
+    CHECK(choose(t, 0, 0, 0, {0xA6}).name == "T_F0", "flag A6 set: the plain field music");
+    CHECK(choose(t, 0, 0, 0, {1}).name == "SE_SEQ", "flag 1 set and E1 not: the first-time music");
+    CHECK(choose(t, 0, 0, 0, {1, 0xE1}).name == "T_F1", "flags 1 and E1 set: back to the intro");
+    CHECK(choose(t, 0, 0, 0, {}, {"T_F1"}).name == "T_F1", "the intro already playing stays");
+    CHECK(choose(t, 0, 0, 0, {0xFB}).status == RoomMusicStatus::Silent, "flag FB without 136: nothing is chosen");
+    CHECK(choose(t, 0, 0, 0, {0xFB, 0x136}).name == "T_F1", "FB and 136: the field again");
+    CHECK(choose(t, 0, 0, 0, {0x174, 0x156}).status == RoomMusicStatus::Silent, "174 and 156 without 175, 176 silence the field");
+    CHECK(choose(t, 0, 0, 0, {0x174, 0x156}, {"T_TELEPATHY"}).name == "T_F1", "unless the telepathy sound is playing");
+    CHECK(choose(t, 0, 0, 0, {0x174, 0x156, 0x175}).name == "T_F1", "or 175 is set");
+    // the dark field
+    CHECK(choose(t, 1, 0, 0).name == "T_F6", "the dark field starts with its intro");
+    CHECK(choose(t, 1, 0, 0, {0x20A}).name == "T_F5", "flag 20A set: the plain dark music");
+    CHECK(choose(t, 1, 0, 0, {0x20A}).consulted == std::vector<int>({0x29E, 0x20A}), "asking 29E then 20A");
+    CHECK(choose(t, 1, 0, 0, {0x29E}).name == "T_F7", "flag 29E: the final dark music");
+    CHECK(choose(t, 1, 0, 0, {}, {"T_F5"}).name == "T_F5", "the dark music already playing stays");
+    {
+        RoomMusicInput in;
+        in.room.kind = 1; in.flags = {0x20A}; in.entry_check = true;
+        CHECK(choose_room_music(t, in).name == "T_F6", "the untraced entry check gives the intro");
+    }
+    // by kind
+    CHECK(choose(t, 4, 0, 0).name == "T_F12" && choose(t, 5, 3, 0).name == "T_F12" && choose(t, 22, 0, 0).name == "T_F12" && choose(t, 23, 0, 0).name == "T_F12", "caves: kinds 4, 5, 22, 23");
+    CHECK(choose(t, 7, 0, 0).name == "T_F16", "kind 7");
+    CHECK(choose(t, 24, 0, 0).name == "T_F20" && choose(t, 26, 0, 0).name == "T_F20", "kinds 24 to 26");
+    CHECK(choose(t, 3, 0, 0).status == RoomMusicStatus::Silent && choose(t, 21, 0, 0).status == RoomMusicStatus::Silent && choose(t, 27, 0, 0).status == RoomMusicStatus::Silent,
+          "kinds 3, 21 and 27 and up choose nothing");
+    CHECK(choose(t, 10, 0, 0).name == "T_D1" && choose(t, 19, 0, 0).name == "T_D10" && choose(t, 13, 0, 0).name == "T_D4", "kinds 10 to 19 take the dungeon entry kind - 9");
+    CHECK(choose(t, 9, 1, 0).name == "T_D0", "kind 9 takes the first dungeon entry");
+    CHECK(choose(t, 9, 2, 0).name == "T_EVENT_MEDIUM" && choose(t, 9, 2, 0, {0xFA}).name == "T_D0", "kind 9, room 2: the event music until FA is set");
+    CHECK(choose(t, 12, 2, 0).name == "T_F9", "kind 12: the dungeon entry the start-up code filled");
+    CHECK(choose(t, 12, 5, 0).name == "T_F24" && choose(t, 12, 5, 0, {0x1A4}).status == RoomMusicStatus::Silent, "kind 12, room 5: until 1A4 is set");
+    CHECK(choose(t, 8, 3, 0).name == "T_DEMO4" && choose(t, 8, 9, 0).name == "T_DEMO10" && choose(t, 8, 10, 0).status == RoomMusicStatus::Silent, "kind 8 names the demo by its number, to 10");
+    CHECK(choose(t, 20, 0, 0).name == "T_F10" && choose(t, 20, 0, 0, {0x2C6, 0x2CA}).name == "T_F10_L3", "kind 20: the last castle's level in the name");
+    // by group
+    CHECK(choose(t, 0, 0, 4).name == "SE_STREAM", "a group with its own name");
+    CHECK(choose(t, 0, 0, 3).name == "T_F11", "a group whose entry the start-up code filled");
+    CHECK(choose(t, 0, 0, 1).status == RoomMusicStatus::Silent, "the house, first visit: nothing");
+    CHECK(choose(t, 0, 0, 1, {0x104}).name == "T_RENTAL" && choose(t, 0, 0, 1, {7}).name == "SE_SEQ", "the house with 104, or with 7");
+    CHECK(choose(t, 0, 0, 1, {0x6E}).status == RoomMusicStatus::Silent && choose(t, 0, 0, 1, {0x6E, 0xD2}).name == "T_F22" && choose(t, 0, 0, 1, {0xD2}).name == "T_F22", "the house with 6E and D2");
+    CHECK(choose(t, 0, 0, 10).name == "T_F8" && choose(t, 0, 0, 10, {0x136}).name == "T_F9", "the castle town's group");
+    CHECK(choose(t, 0, 0, 13).name == "T_F23" && choose(t, 0, 0, 13, {0x144}).name == "T_F13", "group 13 by flag 144");
+    CHECK(choose(t, 0, 0, 5).status == RoomMusicStatus::NullEntry, "an entry that is still null is said to be null, not guessed");
+    CHECK(choose(t, 0, 0, 23).status == RoomMusicStatus::Silent && choose(t, 0, 0, 23, {0x2C6, 0x2C8, 0x2CA, 0x2CC}).name == "T_F10_L5", "group 23 needs all four flags");
+    CHECK(choose(t, 0, 0, 24).name == "T_F1" && choose(t, 5, 0, 24).name == "T_F6", "group 24 is light or dark by the room's kind");
+    CHECK(choose(t, 0, 0, 36).name == "T_F1", "the smith's group is the light field");
+    CHECK(choose(t, 0, 0, 30).name == "T_F1" && choose(t, 0, 0, 30, {0xFB}).name == "T_BARRIER", "group 30 and the barrier");
+    CHECK(choose(t, 0, 0, 30, {0xFB, 0x134, 0x136}).status == RoomMusicStatus::Silent, "group 30 with FB, 134 and 136: nothing");
+    CHECK(choose(t, 0, 0, 27).name == "T_F1" && choose(t, 0, 0, 27, {0x174, 0x156}).status == RoomMusicStatus::Silent, "group 27 is silenced like kind 0");
+    CHECK(choose(t, 0, 0, 28).name == "T_F1" && choose(t, 0, 0, 28, {0x69}).name == "T_F21" && choose(t, 0, 0, 28, {0x69, 0x6E}).name == "T_F1", "groups 28 and 29");
+    CHECK(choose(t, 0, 0, 31).status == RoomMusicStatus::Silent && choose(t, 0, 0, 31, {0x20A}).name == "T_F5", "group 31 turns dark with 20A");
+}
+
+static void test_room_music_rows() {
+    albw_assets::ByamlNode root;
+    std::string why;
+    const Blob good = make_mapdata();
+    CHECK(albw_assets::byaml_parse(good.data(), good.size(), &root, &why), "(setup) the made-up Mapdata parses");
+    std::vector<SceneRow> rows;
+    int skipped = 0;
+    CHECK(scene_rows_from_byaml(root, &rows, &skipped, &why) && rows.size() == 6 && skipped == 3, "six rows are read and the three that are not six fields of the right kinds are skipped");
+    CHECK(rows[0].name == "RoomA" && rows[0].kind == 0 && rows[0].sub == 0 && rows[0].group == 4 && rows[4].group == 5 && rows[5].sub == 2, "each row's kind, number and group");
+    const Blob none = make_mapdata_without_scenes();
+    CHECK(albw_assets::byaml_parse(none.data(), none.size(), &root, &why) && !scene_rows_from_byaml(root, &rows, &skipped, &why) && !why.empty() && rows.empty(),
+          "a Mapdata without the scene list is refused with a message");
+    // the named conditions file
+    std::set<int> flags;
+    std::vector<std::string> errors;
+    parse_room_music_conditions("[condition.a]\nflag = \"0x136\"\nviewer_value = true\n[condition.b]\nflag = \"7\"\nviewer_value = false\n[condition.c]\nflag = \"0x1A4\"\n[other]\nx = 1\n",
+                                &flags, &errors);
+    CHECK(flags == std::set<int>({0x136}) && errors.empty(), "only the flags marked true are taken; the rest are the first visit");
+    parse_room_music_conditions("[condition.a]\nflag = 5\nviewer_value = true\n[condition.b]\nflag = \"0x9\"\nviewer_value = \"yes\"\n[condition.c]\nflag = \"0xZZ\"\n", &flags, &errors);
+    CHECK(flags.empty() && errors.size() == 3, "a bad flag or value is said and leaves the default");
+}
+
+// A dump with a made-up Mapdata, the made-up sounds, and an empty archive for each room but RoomGone.
+static std::string make_room_world(const char* name) {
+    Blob csar, stream;
+    make_sound(&csar, &stream);
+    std::vector<std::pair<std::string, Blob>> arc, files;
+    arc.push_back({"blyt/Gm_OneB.bflyt", make_page("Gm_OneB")});
+    files.push_back({"Archive/Lyt_Test.arc", make_sarc(arc)});
+    files.push_back({"World/Sound/Jack.bcsar", csar});
+    files.push_back({"World/Sound/stream/test.bcstm", stream});
+    files.push_back({"World/Byaml/Mapdata.byaml", make_mapdata()});
+    for (const char* room : {"RoomA", "RoomB", "RoomC", "RoomD", "RoomE"}) files.push_back({std::string("Archive/") + room + ".szs", make_sarc({{"x", Blob(4, 0)}})});
+    const std::string path = dump_path(name);
+    CHECK(write_dump(path, files), "the made-up dump is written");
+    return path;
+}
+
+static void room_scene_stub(Viewer& v) {
+    v.use_scene_renderer([](const std::string&, int, albw_gfx::cpu::SceneResult* r, SceneReport*) {
+        r->width = 400; r->height = 240;
+        r->rgba.assign(400 * 240 * 4, 0);
+        return true;
+    });
+}
+
+static void test_room_music_viewer() {
+    const std::string path = make_room_world("room_music.3ds");
+    Viewer v;
+    std::string why;
+    CHECK(v.open(path, "", "", &why), "the made-up dump opens");
+    v.set_hud("");
+    room_scene_stub(v);
+    // nothing is loaded for the room music yet: no tables, so no music and a note that says so
+    CHECK(v.set_scene("RoomA", 0) && v.room_music().empty() && has_note(v.notes(), "room music: RoomA") && has_note(v.notes(), "not loaded"), "without the sound tables the room plays nothing and says so");
+    v.use_sequence_tables(albw_audio::SeqTables::defaults());
+    CHECK(v.set_scene("RoomA", 0) && v.room_music().empty() && has_note(v.notes(), "could not be read from code.bin"), "without the room music names it says so");
+    v.use_room_music_tables(made_up_tables());
+    // RoomA: kind 0, group 4: the group's own name, a stream in the archive
+    CHECK(v.set_scene("RoomA", 0), "the room opens");
+    CHECK(v.room_music() == "SE_STREAM" && v.music_name() == "SE_STREAM", "its music is the sound the code chooses");
+    steps(v, 30);
+    CHECK(v.audio_frames() >= 30 * 3 && v.audio_peak() >= 4000 && v.voices_playing() >= 1, "audio frames are made under the HUD and the stream is heard");
+    // Y and X cycle as before (a plain page mode is where they act; the HUD's keys are the HUD's)
+    // RoomB: kind 2, group 1: nothing on the first visit, the first-time sequence once flag 7 is set
+    const size_t notes_before = v.notes().size();
+    CHECK(v.set_scene("RoomB", 0) && v.room_music().empty() && v.notes().size() == notes_before + 1 && has_note(v.notes(), "RoomB: the game chooses no music"), "RoomB: nothing is chosen on the first visit, with a note");
+    v.set_music_flags({7});
+    CHECK(v.set_scene("RoomB", 0) && v.room_music() == "SE_SEQ" && v.music_name() == "SE_SEQ", "with flag 7 set the room plays the other name, a sequence");
+    steps(v, 30);
+    CHECK(v.voices_playing() >= 1, "and the sequencer plays it");
+    v.set_music_flags({});
+    // RoomC: nothing chosen; the music of the last room is stopped by the new room? no: a room with no music leaves what plays alone
+    CHECK(v.set_scene("RoomC", 0) && v.room_music().empty() && has_note(v.notes(), "RoomC: the game chooses no music"), "RoomC: kind 3 with no group chooses nothing");
+    // RoomD: chosen, but the name is not in the sound archive: nothing is played, never another track
+    CHECK(v.set_scene("RoomD", 0) && v.room_music().empty() && has_note(v.notes(), "T_F16 is not in the sound archive"), "RoomD: a name the archive lacks plays nothing");
+    // RoomE: a null entry
+    CHECK(v.set_scene("RoomE", 0) && v.room_music().empty() && has_note(v.notes(), "has no name for its sound group"), "RoomE: a null table entry plays nothing");
+    // a stage that is not in the list
+    CHECK(v.set_scene("Nowhere", 0) && v.room_music().empty() && has_note(v.notes(), "not in Mapdata.byaml"), "a stage the list lacks plays nothing");
+    // the counts over the scenes that have an archive: A found; B, C silent; D not in the archive; E null; Gone has no archive
+    Viewer::RoomMusicCounts c;
+    CHECK(v.room_music_counts(&c) && c.scenes == 5 && c.found == 1 && c.no_choice == 2 && c.not_in_archive == 1 && c.null_entry == 1 && c.not_found == 4, "the counts over the five scenes that have an archive");
+    CHECK(c.with_conditions == 1, "one of them (RoomB) asks about a flag");
+}
+
 int main(int argc, char** argv) {
     struct T { const char* name; void (*fn)(); };
-    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}, {"vw_map_model", test_map_model}, {"vw_map_loader", test_map_loader}, {"vw_map_viewer", test_map_viewer}, {"vw_dump_only", test_dump_only}};
+    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}, {"vw_map_model", test_map_model}, {"vw_map_loader", test_map_loader}, {"vw_map_viewer", test_map_viewer}, {"vw_dump_only", test_dump_only}, {"vw_room_music_tables", test_room_music_tables}, {"vw_room_music_choose", test_room_music_choose}, {"vw_room_music_rows", test_room_music_rows}, {"vw_room_music_viewer", test_room_music_viewer}};
     if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO)) { printf("SDL_Init failed\n"); return 1; }
     int ran = 0;
     for (const T& t : tests)
