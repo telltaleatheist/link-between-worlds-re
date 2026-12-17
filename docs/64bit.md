@@ -1,5 +1,12 @@
 # The 64-bit plan
 
+**Decided (Dispatch decision #847, 2026-12-16): A, native objects.** Owen chose to rewrite the game so it "works natively
+and naturally on mac, windows, or linux", not laid out like the 3DS's memory, since a 3DS-shaped version already exists
+upstream (the matching decomp). The recommendation below (C, the guest window) was not taken. The rules that follow from
+the decision, and the first classes written under them, are in `docs/native-objects.md`; the port is also written to
+outlive today's machines (#848, the same page). This page stays as the record of the options and the evidence that was
+weighed.
+
 How the game's 32-bit pointers and memory layout can work on a 64-bit PC (ALBW-22). This is a recommendation with its
 options and evidence, written for Owen to decide; nothing here is decided until he does. The facts it builds on are in
 `docs/64bit-evidence.md` (what the native build of upstream's sources does with pointers) and part 1 of

@@ -295,7 +295,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00109790	20	honest	src/work7/gpt15/func_00109790.cpp	engine	sandwich: 6 unlabelled between 00109698 and 0010983C	src/work7/gpt15/func_00109790.cpp (upstream source, built natively)	upstream_engine_1		free
 001097A4	88	unmatched		engine	sandwich: 6 unlabelled between 00109698 and 0010983C				
 001097FC	64	honest	src/work7/gpt15/variants/001097FC/v0.cpp	engine	sandwich: 6 unlabelled between 00109698 and 0010983C				layout
-0010983C	44	honest	src/work7/gpt23/func_0010983C.cpp	engine	sdk: albw-native area 'os-memory/heap'				layout
+0010983C	44	honest	src/work7/gpt23/func_0010983C.cpp	engine	sdk: albw-native area 'os-memory/heap'	src/game/sead/heap.cpp sead::HeapMgr::setCurrentHeap_	native_objects_demo_queue34		layout
 00109868	156	unmatched		engine	sdk: albw-native area 'os-memory/heap'				
 00109904	72	honest	src/work7/gpt15/variants/00109904/v0.cpp	engine	sandwich: 5 unlabelled between 00109868 and 00109D6C				free
 0010994C	64	honest	src/work7/gpt15/variants/0010994C/v0.cpp	engine	sandwich: 5 unlabelled between 00109868 and 00109D6C				layout
@@ -374,7 +374,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010B954	268	unmatched		engine	sdk: albw-native area 'os-memory/heap'				
 0010BA60	24	honest	src/work5/templater/gen/func_0010BA60.cpp	engine	sdk: albw-native area 'framework'	src/work5/templater/gen/func_0010BA60.cpp (upstream source, built natively)	upstream_engine_1		free
 0010BA78	60	honest	src/work7/gpt15/variants/0010BA78/v0.cpp	engine	sdk: albw-native area 'os-memory/heap'				layout
-0010BAB4	60	honest	src/work7/gpt23/func_0010BAB4.cpp	engine	sdk: albw-native area 'os-memory/heap'				layout
+0010BAB4	60	honest	src/work7/gpt23/func_0010BAB4.cpp	engine	sdk: albw-native area 'os-memory/heap'	src/game/sead/heap.cpp sead::allocFromCurrentHeap	native_objects_demo_queue34		layout
 0010BAF0	16	honest	src/work7/gpt15/func_0010BAF0.cpp	engine	sandwich: 1 unlabelled between 0010BAB4 and 0010BB00	src/work7/gpt15/func_0010BAF0.cpp (upstream source, built natively)	upstream_engine_1		free
 0010BB00	20	honest	src/work8/opus_tiny/f10BB00.cpp	engine	sdk: albw-native area 'framework'	src/work8/opus_tiny/f10BB00.cpp (upstream source, built natively)	upstream_engine_1		free
 0010BB14	60	honest	src/work7/gpt15/variants/0010BB14/v0.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free
@@ -451,7 +451,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010DA3C	64	honest	src/work8/lead/matched_1020/0010DA3C.c	unknown	no evidence				casts
 0010DA7C	168	unmatched		engine	sdk: albw-native area 'framework'				
 0010DB24	108	honest	src/work7/ds1/func_0010DB24.cpp	engine	sandwich: 1 unlabelled between 0010DA7C and 0010DB90				layout
-0010DB90	32	honest	src/work7/gpt15/variants/0010DB90/v0.cpp	engine	sdk: albw-native area 'os-memory/heap'				layout
+0010DB90	32	honest	src/work7/gpt15/variants/0010DB90/v0.cpp	engine	sdk: albw-native area 'os-memory/heap'	src/game/sead/heap.cpp sead::HeapMgr::getCurrentHeap	native_objects_demo_queue34		layout
 0010DBB0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_1		free
 0010DBB4	8	honest	src/work5/templater/gen/func_0010DBB4.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free
 0010DBBC	176	honest	src/work8/lead/matched_1020/0010DBBC_replace_pragma1126.c	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
@@ -16014,7 +16014,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048C22C	44	honest	src/work8/lead/matched_1020/0048C22C_replace_pragma1126.c	unknown	no evidence				casts
 0048C258	200	honest	src/work8/lead/matched_1020/0048C258_replace_prov1.cpp	unknown	no evidence				layout
 0048C320	88	honest	src/work8/sol1/0048C320.c	unknown	no evidence				layout
-0048C378	100	honest	src/work8/lead/matched_1020/0048C378_replace_rauto_1211.c	unknown	no evidence				casts
+0048C378	100	honest	src/work8/lead/matched_1020/0048C378_replace_rauto_1211.c	unknown	no evidence	src/game/sead/ptr_array.cpp sead::PtrArrayImpl::insert	native_objects_ptr_array_insert,native_objects_demo_queue34		casts
 0048C3DC	76	honest	src/work7/ds5/f_0048C3DC.cpp	player	callers: all 2 callers are player				layout
 0048C428	308	honest	src/work8/M4/func_0048C428.cpp	unknown	no evidence				layout
 0048C55C	52	honest	src/work7/gpt19/func_0048C55C.cpp	unknown	no evidence				layout
@@ -16832,7 +16832,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004B071C	20	honest	src/work7/gpt20/func_004B071C.cpp	unknown	no evidence				layout
 004B0730	268	honest	src/work8/lead/matched_1020/004B0730_replace_missing_1211.c	unknown	no evidence				layout
 004B083C	48	honest	src/work7/gpt28/func_004B083C.cpp	unknown	no evidence				layout
-004B086C	144	unmatched		unknown	no evidence				
+004B086C	144	unmatched		unknown	no evidence	src/game/demo/demo.cpp albw::Demo::discardQueuedCommands	native_objects_demo_discard		
 004B08FC	272	no_source		unknown	no evidence				
 004B0A0C	304	honest	src/work8/opus6/004B0A0C.cpp	world	string: DemoCommandHeap (2)				layout
 004B0B3C	412	unmatched		world	string: Demo10 (1)				
@@ -16878,7 +16878,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004B44B0	416	no_source		unknown	no evidence				
 004B4650	428	honest	src/work8/lead/matched_1020/004B4650_replace_drafter_1211.cpp	unknown	no evidence				layout
 004B47FC	280	unmatched		unknown	no evidence				
-004B4914	160	unmatched		unknown	no evidence				
+004B4914	160	unmatched		unknown	no evidence	src/game/demo/demo.cpp albw::Demo::queueCommandType34	native_objects_demo_queue34		
 004B49B4	160	no_source		unknown	no evidence				
 004B4A54	308	unmatched		unknown	no evidence				
 004B4B88	128	honest	src/work8/lead/matched_1020/004B4B88.cpp	unknown	no evidence				layout

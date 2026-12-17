@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pick upstream's matched functions that can run in our program before the 64-bit plan is decided, and write the list.
+"""Pick upstream's matched functions that run in our program unchanged (their meaning does not depend on the size of a pointer), and write the list.
 
     python3 tools/upstream_batch.py POINTER_LAYOUT.json [--out shared/upstream_linked.tsv] [--md OUT.md]
 
@@ -216,7 +216,7 @@ def main():
     closure()
 
     with open(a.out, "w") as f:
-        f.write("# upstream's matched functions that run in our program before the 64-bit plan (tools/upstream_batch.py; "
+        f.write("# upstream's matched functions that run in our program unchanged (tools/upstream_batch.py; "
                 "docs/upstream-linked.md)\n")
         f.write("address\tsize\tsubsystem\tsource\tsymbol\tret\tparams\tcallees\tglobals\n")
         for addr in sorted(pick):

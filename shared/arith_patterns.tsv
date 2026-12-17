@@ -28,7 +28,7 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 00153230	free	src/work8/lead/matched_1020/00153230_replace_drafter_1211.cpp	0	0	7	7	0	0	0	0	0	-	-
 00153408	layout	src/work8/lead/matched_1020/00153408_replace_weak2tmpl_1127.cpp	0	0	12	0	0	0	0	0	0	-	-
 00154F1C	layout	src/work8/lead/matched_1020/00154F1C.cpp	0	0	4	0	0	0	0	0	0	-	-
-001566F4	layout	src/work8/lead/matched_1020/001566F4.cpp	0	0	2	0	0	1	1	0	0	fdiv_recip	64-bit plan
+001566F4	layout	src/work8/lead/matched_1020/001566F4.cpp	0	0	2	0	0	1	1	0	0	fdiv_recip	native object model (ALBW-104)
 001575B8	free	src/work8/nm3/v_1575_le.cpp	0	0	1	1	0	0	0	0	0	-	-
 00157964	layout	src/work7/ds2/v157964_a.cpp	0	0	1	1	0	0	0	0	0	-	-
 00159E10	free	src/work8/lead/matched_1020/00159E10.cpp	0	0	4	0	4	0	0	0	0	-	-
@@ -51,7 +51,7 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 0016E834	layout	src/work8/lead/matched_1020/0016E834.cpp	0	0	4	0	0	0	0	0	0	-	-
 00171744	free	src/work8/lead/matched_1020/00171744.cpp	0	0	0	0	1	0	0	0	0	-	-
 00171888	free	src/work7/gpt16/func_00171888.cpp	1	0	0	0	0	0	0	0	0	shift	-
-001718C8	layout	src/work8/lead/matched_1020/001718C8_replace_drafter_1211.cpp	2	0	0	0	0	0	0	0	0	shift	64-bit plan
+001718C8	layout	src/work8/lead/matched_1020/001718C8_replace_drafter_1211.cpp	2	0	0	0	0	0	0	0	0	shift	native object model (ALBW-104)
 0017247C	free	src/work7/gpt16/func_0017247C.cpp	1	0	0	0	0	0	0	0	0	shift	-
 00176370	layout	src/work8/lead/matched_1020/00176370.cpp	0	0	1	0	0	0	0	0	0	-	-
 00180F98	layout	src/work8/lead/matched_1020/00180F98_replace_prov1.cpp	0	0	1	1	0	0	0	0	0	-	-
@@ -59,7 +59,7 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 00184440	casts	src/work8/lead/matched_1020/00184440_replace_rauto_1211.c	0	0	0	0	0	0	0	0	1	-	-
 00187E9C	free	src/work7/ds2/v187E9C_b_nw.cpp	0	0	2	0	0	0	0	0	0	-	-
 00189D3C	free	src/work8/sol1/00189D3C.cpp	0	0	3	0	0	0	0	0	0	-	-
-0018C300	casts	src/work8/lead/matched_1020/0018C300_replace_pragma1126.c	1	0	1	0	0	0	0	0	1	shift	64-bit plan
+0018C300	casts	src/work8/lead/matched_1020/0018C300_replace_pragma1126.c	1	0	1	0	0	0	0	0	1	shift	native object model (ALBW-104)
 001922D4	layout	src/work8/lead/matched_1020/001922D4.cpp	0	0	2	0	1	0	0	0	0	-	-
 00192F70	free	src/work8/perm_local/imported/func_00192F70.cpp	0	0	0	0	1	0	0	0	0	-	-
 0019579C	layout	src/work8/lead/matched_1020/0019579C.cpp	0	0	2	0	1	0	0	0	0	-	-
@@ -243,8 +243,8 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 00259CC4	free	src/work8/lead/matched_1020/00259CC4.c	1	0	0	0	0	0	0	0	0	shift	-
 0025F794	layout	src/work8/lead/matched_1020/0025F794_replace_drafter_1211.cpp	0	0	1	0	1	0	0	0	0	-	-
 0025F9FC	layout	src/work8/lead/matched_1020/0025F9FC.cpp	0	0	0	0	1	0	0	0	0	-	-
-0025FBA4	layout	src/work8/lead/matched_1020/0025FBA4.cpp	0	0	2	0	0	1	1	0	0	fdiv_recip	64-bit plan
-002607AC	casts	src/work8/lead/matched_1020/002607AC_replace_pragma1126.c	1	0	0	0	0	0	0	0	0	shift	64-bit plan
+0025FBA4	layout	src/work8/lead/matched_1020/0025FBA4.cpp	0	0	2	0	0	1	1	0	0	fdiv_recip	native object model (ALBW-104)
+002607AC	casts	src/work8/lead/matched_1020/002607AC_replace_pragma1126.c	1	0	0	0	0	0	0	0	0	shift	native object model (ALBW-104)
 00262004	layout	src/work8/lead/matched_1020/00262004.cpp	0	0	1	0	0	0	0	0	0	-	-
 00263E4C	layout	src/work8/lead/matched_1020/00263E4C_replace_drafter_1211.cpp	0	0	1	0	0	0	0	0	0	-	-
 00265214	layout	src/work8/lead/matched_1020/00265214.cpp	0	0	6	4	0	0	0	0	0	-	-
@@ -287,7 +287,7 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 0028C8EC	layout	src/work8/opus_tp3b/func_0028C8EC.cpp	0	0	0	0	1	0	0	0	0	-	-
 0028F1FC	free	src/work7/gpt17/func_0028F1FC.cpp	0	0	1	1	0	0	0	0	0	-	-
 0028F2B8	free	src/work7/gpt17/func_0028F2B8.cpp	0	0	1	1	0	0	0	0	0	-	-
-0029E18C	layout	src/work8/sol1/0029E18C.cpp	1	0	0	0	0	0	0	0	0	shift	64-bit plan
+0029E18C	layout	src/work8/sol1/0029E18C.cpp	1	0	0	0	0	0	0	0	0	shift	native object model (ALBW-104)
 002A405C	casts	src/work8/lead/matched_1020/002A405C_replace_pragma1126.c	1	0	0	0	0	0	0	0	0	-	-
 002A40E8	casts	src/work8/lead/matched_1020/002A40E8_replace_pragma1126.c	0	0	0	0	4	0	0	0	0	-	-
 002AB1CC	free	src/work8/lead/matched_1020/002AB1CC.c	0	0	0	0	1	0	0	0	0	-	-
@@ -298,7 +298,7 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 002BBE94	free	src/work8/lead/matched_1020/002BBE94.c	0	0	0	0	0	0	0	0	1	-	-
 002BBF1C	layout	src/work8/lead/matched_1020/002BBF1C.cpp	0	0	2	0	0	0	0	0	0	-	-
 002C0AB4	free	src/work7/gpt17/func_002C0AB4.cpp	0	0	2	0	0	0	0	0	0	-	-
-002C7520	layout	src/work8/lead/matched_1020/002C7520.cpp	0	1	5	0	4	0	0	0	0	narrow	64-bit plan
+002C7520	layout	src/work8/lead/matched_1020/002C7520.cpp	0	1	5	0	4	0	0	0	0	narrow	native object model (ALBW-104)
 002C816C	layout	src/work8/lead/matched_1020/002C816C.c	0	0	1	1	0	0	0	0	0	-	-
 002C82A0	layout	src/work8/lead/matched_1020/002C82A0.cpp	0	0	1	0	0	0	0	0	0	-	-
 002C82F4	layout	src/work8/lead/matched_1020/002C82F4.cpp	0	0	1	1	0	0	0	0	0	-	-
@@ -319,10 +319,10 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 002F4FD0	casts	src/work8/lead/matched_1020/002F4FD0_replace_pragma1126.c	0	0	2	0	0	0	0	0	0	-	-
 002F5CBC	layout	src/work8/lead/matched_1020/002F5CBC_replace_weak2tmpl_1127.cpp	0	0	2	0	0	0	0	0	0	-	-
 002F653C	layout	src/work8/lead/matched_1020/002F653C_replace_weak2tmpl_1127.cpp	0	0	2	0	0	0	0	0	0	-	-
-002FAF84	free	src/work8/lead/matched_1020/002FAF84.c	1	0	0	0	0	0	0	0	0	shift	004F7A60 (64-bit plan)
+002FAF84	free	src/work8/lead/matched_1020/002FAF84.c	1	0	0	0	0	0	0	0	0	shift	004F7A60 (native object model (ALBW-104))
 002FBE44	layout	src/work8/lead/matched_1020/002FBE44.cpp	0	0	1	0	0	0	0	0	0	-	-
 002FC480	layout	src/work8/lead/matched_1020/002FC480.cpp	0	0	1	0	0	0	0	0	0	-	-
-00301B90	layout	src/work8/lead/matched_1020/00301B90_replace_drafter_1211.cpp	0	0	0	0	0	1	1	0	0	fdiv_recip	64-bit plan
+00301B90	layout	src/work8/lead/matched_1020/00301B90_replace_drafter_1211.cpp	0	0	0	0	0	1	1	0	0	fdiv_recip	native object model (ALBW-104)
 003035D4	layout	src/work8/lead/matched_1020/003035D4.cpp	0	0	0	0	4	0	0	0	0	-	-
 00307F2C	layout	src/work8/lead/matched_1020/00307F2C_replace_searcher.cpp	0	0	2	0	1	0	0	0	0	-	-
 0030D120	layout	src/work8/opus2/0030D120_dh.cpp	0	0	1	0	0	0	0	0	0	-	-
@@ -331,7 +331,7 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 0031A2AC	layout	src/work8/auto/var/v_0031A2AC_from_00253AA8.cpp	0	0	2	0	1	0	0	0	0	-	-
 0031A57C	layout	src/work8/lead/matched_1020/0031A57C.cpp	0	0	4	0	4	0	0	0	0	-	-
 0031A710	layout	src/work8/lead/matched_1020/0031A710.cpp	0	0	2	0	1	0	0	0	0	-	-
-0031B6A0	layout	src/work8/lead/matched_1020/0031B6A0_replace_drafter_1211.cpp	1	0	0	0	0	0	0	0	0	shift	64-bit plan
+0031B6A0	layout	src/work8/lead/matched_1020/0031B6A0_replace_drafter_1211.cpp	1	0	0	0	0	0	0	0	0	shift	native object model (ALBW-104)
 0031C0B8	layout	src/work8/lead/matched_1020/0031C0B8_replace_searcher.cpp	0	0	1	0	0	0	0	0	0	-	-
 0031C3A4	layout	src/work8/lead/matched_1020/0031C3A4.cpp	0	0	5	0	1	0	0	0	0	-	-
 0031C464	layout	src/work8/lead/matched_1020/0031C464.cpp	0	0	5	0	2	0	0	0	0	-	-
@@ -340,7 +340,7 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 0031D460	layout	src/work7/ds3/func_0031D460_nw.cpp	0	0	2	0	1	0	0	0	0	-	-
 0031D4D4	layout	src/work7/gpt25/best/func_0031D4D4.cpp	0	0	0	0	1	0	0	0	0	-	-
 00323A80	layout	src/work8/lead/matched_1020/00323A80.c	0	0	1	0	0	0	0	0	0	-	-
-003272D4	layout	src/work8/opus6/003272D4.cpp	1	0	0	0	0	0	0	0	0	shift	64-bit plan
+003272D4	layout	src/work8/opus6/003272D4.cpp	1	0	0	0	0	0	0	0	0	shift	native object model (ALBW-104)
 00327A78	layout	src/work8/lead/matched_1020/00327A78.cpp	0	0	0	0	12	0	0	0	0	-	-
 00328A88	casts	src/work8/lead/matched_1020/00328A88_replace_diag_1128.c	0	0	0	0	0	0	0	0	1	-	-
 00333F40	casts	src/work8/lead/matched_1020/00333F40_replace_rauto_1211.c	0	0	1	0	1	0	0	0	0	-	-
@@ -421,7 +421,7 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 003CD95C	free	src/work8/lead/matched_1020/003CD95C.c	1	0	0	0	0	0	0	0	0	shift	-
 003D56F0	free	src/work7/gpt26/func_003D56F0.cpp	1	0	0	0	0	0	0	0	0	shift	003D56B8
 003D5710	free	src/work7/gpt18/func_003D5710.cpp	1	0	0	0	0	0	0	0	0	shift	0010478C
-003D57CC	layout	src/work8/lead/matched_1020/003D57CC.c	1	0	0	0	0	0	0	0	0	shift	64-bit plan
+003D57CC	layout	src/work8/lead/matched_1020/003D57CC.c	1	0	0	0	0	0	0	0	0	shift	native object model (ALBW-104)
 003DB7C4	free	src/work8/lead/matched_1020/003DB7C4_replace_prov1.cpp	1	0	0	0	0	0	0	0	0	-	-
 003DDE34	free	src/work8/lead/matched_1020/003DDE34.cpp	0	1	2	0	0	0	0	0	0	narrow	g_007A06F0,003DEC28
 003DE4E4	layout	src/work7/gpt18/func_003DE4E4.cpp	0	0	1	0	0	0	0	0	0	-	-
@@ -480,7 +480,7 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 00470498	layout	src/work7/ds5/func_00470498_nw.cpp	0	0	0	0	1	0	0	0	0	-	-
 00477088	layout	src/work8/lead/matched_1020/00477088_replace_drafter_1211.cpp	0	0	0	0	1	0	0	0	0	-	-
 004801E0	casts	src/work8/lead/matched_1020/004801E0_replace_pragma1126.c	0	0	0	0	0	0	0	0	2	-	-
-00482B8C	layout	src/work8/lead/matched_1020/00482B8C.cpp	0	1	5	1	0	0	0	0	0	narrow	64-bit plan
+00482B8C	layout	src/work8/lead/matched_1020/00482B8C.cpp	0	1	5	1	0	0	0	0	0	narrow	native object model (ALBW-104)
 00482D70	layout	src/work8/lead/matched_1020/00482D70.cpp	0	1	5	0	0	0	0	0	0	-	-
 004836E8	layout	src/work8/lead/matched_1020/004836E8.cpp	0	1	5	0	0	0	0	0	0	-	-
 00483708	layout	src/work8/lead/matched_1020/00483708.cpp	0	1	5	0	0	0	0	0	0	-	-
@@ -525,9 +525,9 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 004E427C	layout	src/work8/lead/matched_1020/004E427C.cpp	0	0	2	0	1	0	0	0	0	-	-
 004E4FA4	layout	src/work8/lead/matched_1020/004E4FA4.cpp	0	0	2	0	1	0	0	0	0	-	-
 004E6970	layout	src/work8/H2/func_004E6970_c_nw.cpp	0	0	2	0	1	0	0	0	0	-	-
-004EB8B8	layout	src/work7/ds6/func_004EB8B8.cpp	1	0	0	0	0	0	0	0	0	shift	64-bit plan
+004EB8B8	layout	src/work7/ds6/func_004EB8B8.cpp	1	0	0	0	0	0	0	0	0	shift	native object model (ALBW-104)
 004ED600	free	src/work7/gpt20/func_004ED600.cpp	0	0	0	0	1	0	0	0	0	-	-
-004F0864	layout	src/work8/lead/matched_1020/004F0864.cpp	1	0	0	0	0	0	0	0	0	shift	64-bit plan
+004F0864	layout	src/work8/lead/matched_1020/004F0864.cpp	1	0	0	0	0	0	0	0	0	shift	native object model (ALBW-104)
 004F23B0	layout	src/work8/lead/matched_1020/004F23B0.cpp	0	0	0	0	1	0	0	0	0	-	-
 004F25AC	layout	src/work8/lead/matched_1020/004F25AC.cpp	0	0	0	0	1	0	0	0	0	-	-
 004F2A04	layout	src/work8/lead/matched_1020/004F2A04.cpp	0	0	0	0	1	0	0	0	0	-	-
@@ -543,7 +543,7 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 004FB0D8	free	src/work8/ds_srv/ds3/func_004FB0D8.c	0	0	1	0	0	0	0	0	0	-	-
 004FC1CC	free	src/work7/ds6/func_004FC1CC.cpp	0	0	1	0	0	0	0	0	0	-	-
 004FF2D0	layout	src/work8/lead/matched_1020/004FF2D0_replace_prov1.cpp	0	0	5	0	4	0	0	0	0	-	-
-00501D50	layout	src/work8/lead/matched_1020/00501D50.cpp	0	1	5	0	4	0	0	0	0	narrow	64-bit plan
+00501D50	layout	src/work8/lead/matched_1020/00501D50.cpp	0	1	5	0	4	0	0	0	0	narrow	native object model (ALBW-104)
 00509E24	layout	src/work8/lead/matched_1020/00509E24_replace_weak2tmpl_1127.cpp	0	0	4	0	2	0	0	0	0	-	-
 00509F0C	layout	src/work8/lead/matched_1020/00509F0C_replace_weak2tmpl_1127.cpp	0	0	4	0	2	0	0	0	0	-	-
 00509FA0	layout	src/work8/lead/matched_1020/00509FA0_replace_weak2tmpl_1127.cpp	0	0	4	0	2	0	0	0	0	-	-
@@ -566,7 +566,7 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 0052114C	free	src/work8/sol2/variants/0052114C_50_dh.cpp	0	0	0	0	2	0	0	0	0	-	-
 005211A0	free	src/work7/gpt20/func_005211A0.cpp	0	0	1	1	0	0	0	0	0	-	-
 005211BC	layout	src/work8/lead/matched_1020/005211BC.cpp	0	0	0	0	5	0	0	0	0	-	-
-005234B8	casts	src/work8/lead/matched_1020/005234B8_replace_pragma1126.c	1	0	0	0	0	0	0	0	0	shift	64-bit plan
+005234B8	casts	src/work8/lead/matched_1020/005234B8_replace_pragma1126.c	1	0	0	0	0	0	0	0	0	shift	native object model (ALBW-104)
 00523774	free	src/work7/gpt20/func_00523774.cpp	1	0	0	0	0	0	0	0	0	shift	-
 005237A8	free	src/work7/gpt20/func_005237A8.cpp	0	1	0	0	0	0	0	0	0	narrow	-
 00523860	free	src/work7/gpt20/func_00523860.cpp	0	1	0	0	0	0	0	0	0	narrow	-
@@ -628,8 +628,8 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 00546730	layout	src/work8/lead/matched_1020/00546730_replace_w2_1126.cpp	0	0	0	0	1	0	0	0	0	-	-
 00546CC0	layout	src/work7/ds7/probe_batch2.cpp	0	0	1	0	0	0	0	0	0	-	-
 0054A5E4	casts	src/work8/lead/matched_1020/0054A5E4_replace_pragma1126.c	0	0	0	0	0	0	0	0	1	-	-
-0054B238	layout	src/work7/gpt21/func_0054B238.cpp	1	0	0	0	0	0	0	0	0	shift	64-bit plan
-0054B260	layout	src/work7/gpt21/func_0054B260.cpp	1	0	0	0	0	0	0	0	0	shift	64-bit plan
+0054B238	layout	src/work7/gpt21/func_0054B238.cpp	1	0	0	0	0	0	0	0	0	shift	native object model (ALBW-104)
+0054B260	layout	src/work7/gpt21/func_0054B260.cpp	1	0	0	0	0	0	0	0	0	shift	native object model (ALBW-104)
 0054C998	free	src/work7/gpt21/func_0054C998.cpp	0	0	1	0	0	0	0	0	0	-	-
 0054CB00	layout	src/work8/H10/func_0054CB00.cpp	0	0	2	0	0	0	0	0	0	-	-
 0054D758	free	src/work7/gpt21/func_0054D758.cpp	1	0	0	0	0	0	0	0	0	shift	-
@@ -675,7 +675,7 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 00588F28	layout	src/work8/lead/matched_1020/00588F28.c	0	0	0	0	4	0	0	0	0	-	-
 0058959C	layout	src/work7/gpt29/func_0058959C.cpp	0	0	1	0	0	0	0	0	0	-	-
 005895C4	free	src/work8/opus7/005895C4.cpp	0	0	3	0	0	0	0	0	0	-	-
-00589DFC	layout	src/work8/lead/matched_1020/00589DFC_replace_audit_1210.cpp	1	0	0	0	0	0	0	0	0	shift	64-bit plan
+00589DFC	layout	src/work8/lead/matched_1020/00589DFC_replace_audit_1210.cpp	1	0	0	0	0	0	0	0	0	shift	native object model (ALBW-104)
 0058A204	free	src/work8/lead/matched_1020/0058A204.cpp	0	0	6	0	4	0	0	0	0	-	-
 0058A6B0	casts	src/work8/lead/matched_1020/0058A6B0_replace_pragma1126.c	0	0	1	0	0	0	0	0	1	-	-
 0058A7F4	layout	src/work8/lead/matched_1020/0058A7F4.cpp	0	0	1	0	0	0	0	0	0	-	-
@@ -979,4 +979,4 @@ address	class	source	shift	narrow	fcmp_const	fcmp_const_int	fcmp	fdiv_const	fdiv
 0068C690	free	src/work7/ds8/func_0068C690.cpp	0	0	4	0	4	0	0	0	0	-	-
 0068C794	free	src/work7/gpt30/func_0068C794_nw.cpp	0	0	1	0	2	0	0	0	0	-	-
 0068FD18	layout	src/work8/lead/matched_1020/0068FD18.c	0	0	1	0	1	0	0	0	0	-	-
-00691234	layout	src/work7/gpt22/probe_00691234_commonfloat0.cpp	2	0	0	0	0	0	0	0	0	shift	64-bit plan
+00691234	layout	src/work7/gpt22/probe_00691234_commonfloat0.cpp	2	0	0	0	0	0	0	0	0	shift	native object model (ALBW-104)

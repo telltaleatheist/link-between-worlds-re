@@ -30,7 +30,7 @@ and fsum that the original's machine code shows too (hand_kinds): those function
 src/crt/arm_arith.h instead of linked from upstream.
 
 The `blocked_by` column says, for a `hand` function not yet ported (docs/ported.tsv), what keeps it from running in our
-program: "64-bit plan" for the casts and layout classes, else the game globals it uses that #846 does not allow
+program: "native object model (ALBW-104)" for the casts and layout classes, else the game globals it uses that #846 does not allow
 (shared/game_globals.tsv) and the callees not yet ported, by name and address, from tools/pointer_layout.py's JSON (PL_JSON);
 a callee upstream never matched carries what it waits for (shared/blocker_notes.tsv), as "0014D9D8 (#693)". "-" when
 nothing does, or the function is ported or not `hand`. A batch tool can take up a function once its blockers are gone.
@@ -325,7 +325,7 @@ def blocked_by(addr, cls, hand, layout, ported, inv, notes=None, usable=()):
     if not hand or addr in ported:
         return "-"
     if cls != "free":
-        return "64-bit plan"
+        return "native object model (ALBW-104)"
     import upstream_batch
     notes = notes or {}
     r = layout[addr]

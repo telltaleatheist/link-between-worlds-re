@@ -1,0 +1,358 @@
+# Native objects: how the game's classes are written for the PC
+
+Owen chose native objects on 2026-12-16 (Dispatch decision #847, answering #692; `docs/64bit.md` has the options that were
+weighed). The game becomes natural C++ for each platform, not laid out like the 3DS's memory. The original's behavior stays the
+spec, its memory limits included. The port is also written to outlive today's machines (#848, "Built to last" below). This
+page is the rules every port follows from now on. They were proven on a small real slice of the game, the demo system's
+command queue ("The prototype").
+
+In short:
+
+- A game class is a C++ class. It has named members, each with its 3DS offset in a comment, and C++ virtual functions in the
+  original's slot order. It declares only the members ported code uses.
+- Pointers are real pointers. An address the game kept in a plain word becomes a pointer type.
+- Allocations are charged at the original's 3DS size, against the original heap's capacity, by the original heap's own
+  algorithm. The memory itself comes from the host. Arrays and pools keep the original's counts.
+- Tables of code addresses (vtables, handler tables) become native C++. Numbers and other data stay in the player's
+  `code.bin` and are read from it at run time.
+- Every class has a hand-written converter between its 3DS layout and its native object. The differential tests run the
+  original on 3DS-layout objects in Unicorn and ours on native ones, and compare every byte.
+- Upstream's matched code is the reference for what each function does. The code that reaches objects is rewritten by hand
+  (#837); the code that doesn't stays as it is.
+
+## Classes
+
+### Where a class comes from
+
+The binary has no C++ run-time type information: no typeinfo objects and no mangled names. Its read-only data holds only
+3,450 printable strings (counted in `code.bin` from 0x693000), and few are class names (`sead::MainThread`, `MsgMgr::Boot`).
+A class is put together from:
+
+- **Its vtable.** Each vtable in the read-only data is two zero words, then the slots: the code addresses of its virtual
+  functions. A constructor stores the vtable's address at +0 of the object. 1,376 vtable addresses are stored that way by
+  some function. They were found by decoding every function (literal-pool loads of a read-only word that has two zero
+  words before it and a function start at it, stored at offset 0). A derived class's constructor stores its base's vtable
+  first, then its own, so the order of stores gives the hierarchy. Some vtables have zero words between slots (sead's
+  `ExpHeap`, 0x006F7584, at +0x04 to +0x0C); what they stand for is not checked.
+- **sead's own type information.** sead classes declare `SEAD_RTTI`. Each such class has a `checkDerivedRuntimeTypeInfo`
+  virtual (for example 0x0057E708) whose code compares against the static type objects of the class and of each of its
+  ancestors, so it also gives the hierarchy. It is game behavior and is ported as sead wrote it, in plain C++ (static type
+  objects with parent links), not with C++'s `dynamic_cast`.
+- **The allocation.** `mov r0, #size; bl operator new` gives the 3DS size (`0x004B4914`: `mov r0, #0xC`).
+- **Upstream's sources.** Their names, and their padded structs as evidence of offsets and types. They are never copied as
+  a layout: they are byte offsets on the 3DS.
+- **Debug strings.** Heap names, for example ("DemoCommandHeap", 0x004B0A0C).
+
+`tools/field_atlas.py` (ALBW-109) gathers this evidence per class: fields from every padded struct and every machine-code
+access, grouped by vtable and constructor. It presents evidence and never writes game code (#837).
+
+### Naming
+
+- **A name the game or sead gives is used as it is:** `sead::PtrArrayImpl`, `sead::HeapMgr`, `insert`.
+- **Otherwise, a name from evidence, said in a comment.** For example, `Demo` is named after its heaps ("DemoCommandHeap",
+  "DemoWaitCommandHeap"). `DemoCommandType34` is named after the type number the game stores in it (+0x08).
+- **A member nothing names yet is `m` plus its 3DS offset** (`m23F8`), as upstream's sources do. It is renamed once its
+  meaning is known. A name carries no layout, so renaming is free.
+- **No name is a guess written as fact.** A name that only describes what the ported code does says so in its comment.
+
+### Members
+
+- Each member has a name and a type from the code that uses it, and its 3DS offset in a comment (`float time; // +0x04`).
+- A class declares only the members ported code uses, and gains the others as more of its functions are ported.
+- There are no padding arrays and no checks of `sizeof` against the 3DS size. The native layout is the compiler's.
+- The 3DS size is a separate constant, `k3dsSize`, for the heap charge (below).
+- Integer members have the width and signedness of the game's own arithmetic on them: `int32_t ptrNum` (compared signed),
+  `uint8_t m2403` (`strb`). Floats are `float` (see "Built to last").
+
+### Functions
+
+- **A function whose first argument is `this` becomes a member function**, with its address in a comment:
+  `// 0x004B086C`. A function that reached an object only by offsets becomes a member of that object's class.
+- **A function that never reads its `this` becomes `static`.** `sead::HeapMgr::setCurrentHeap_` (0x0010983C) is called with
+  the HeapMgr instance in r0 and never reads it, so a null instance works on the 3DS. Calling a member function on null is
+  undefined in C++, so it is static.
+- **A function the compiler inlined everywhere** has no address of its own. It is written once as an inline member of its
+  class: `PtrArrayImpl::popBack`, inlined in 0x004B086C.
+
+### Virtual functions
+
+- Virtual functions are C++ virtuals, declared in the original's slot order. Each carries its slot offset in a comment, and
+  the class comment gives its vtable address: `virtual void run(Demo&) = 0; // slot 0 (+0x00)` under
+  `DemoCommandType34 (vtable 0x006E8AFC)`.
+- The compiler builds the native vtables. Nothing reads or compares a vtable word: code that did so on the 3DS (a check of
+  an object's class by its vtable address) becomes a virtual function or sead's type check.
+- A class gets a virtual destructor only when the original's vtable has one. The demo commands' vtables have a single slot,
+  their `run`. They are never deleted one by one: their heap is freed as a whole.
+
+## Pointers and handles
+
+- **Pointers are real host pointers**, for members, globals, parameters and locals alike.
+- **A word that held an address becomes a pointer type.** This covers the casts class (932 functions, 113.9 KB,
+  `docs/64bit.md`) and the 219 stores of a global's address into memory (`docs/64bit-evidence.md`, section 1).
+- **A global holding a pointer becomes a typed pointer** with its address in a comment, usually a static member of its
+  class: `Demo* Demo::sInstance; // 0x0070A210`. Scalar globals stay plain C globals in `src/game/globals` (#846).
+- **A 3DS address that came from the allocator's bookkeeping never becomes a host pointer** ("Memory").
+
+Arithmetic on addresses is a case to handle wherever it appears. The kinds seen so far:
+
+| Kind | Example (address) | Native form |
+|---|---|---|
+| An intrusive list node to its object, by subtracting the node's offset (sead `OffsetList`, `TList`) | `subs r4, r0, #4` in 0x005036A0; the heap tree's lists in 0x0010EF18 (offset at +0x34) | sead's list templates with a pointer back to the object, or the node as a member found by name; the order of the walk kept |
+| A range test: is this pointer inside that block? | `Heap::isInclude` (ExpHeap slot +0x40, 0x0058073C), `findContainHeap` (0x0010EF18) | the owner a block records (`sead::Heap::owner`), or the range test run on 3DS addresses in the allocator's bookkeeping |
+| An array index from a pointer difference divided by the 3DS element size | not counted | typed pointer subtraction (the native element size differs) |
+| An address aligned by masking (`p & ~3`) | heap internals (not counted) | done on the 3DS addresses inside the allocator; host pointers are aligned by the host |
+| An index that wraps back into the object through 32-bit address arithmetic | 20 functions with the note `free*: wraps` (`docs/upstream-linked.md`) | each read with its intent; a FIX marker where the wrap is a bug |
+| A fixed 3DS address used as a number | 0x08040000 for "RootHeapMemory", VRAM and the shared pages (`docs/64bit.md`) | the platform layer's own objects |
+| A local's address stored in memory | 155 casts in 91 files, 1 stored into memory (0x004A693C) | a pointer to the local; checked that it does not outlive the frame |
+| String literals stored as addresses | 37 casts, 18 stored into memory (sound effect names) | `const char*` to the literal |
+
+Sorting, hashing or comparing objects by their address would order things differently on the PC. Whether the game does
+any of this is not checked. A port that finds it writes it down here.
+
+## Memory
+
+### The heap model
+
+The game allocates from sead heaps: `operator new` takes the current heap of the calling thread and calls slot +0x18 of
+its vtable, `tryAlloc(size, alignment)`. There are five entry points: 0x0010BAB4 `operator new(u32)` (1,653 call sites),
+0x0010BA78 `new[]` (770), 0x0010CF28 `operator new(u32, Heap*, s32)` (135), 0x0010CEE0 `new[]` of the same (600), and
+0x0058FAAC `operator new(u32, s32)` (14), counted from `bl` instructions. Each returns null when the heap has no room, and
+the callers test for it. Our objects are bigger than the 3DS's, so the native heap keeps two things apart:
+
+- **The charge.** Each allocation is charged at its 3DS size against the original heap's capacity, by the original heap's
+  own algorithm (`sead::Heap::reserve`), which runs on 3DS addresses. So an allocation fails exactly when the original's
+  would, and each block keeps the 3DS address the original would have given it. **These 3DS addresses are numbers inside
+  the allocator's bookkeeping only. They never become host pointers, nothing dereferences them, and no pointer is made from
+  them (#848).** Besides the allocator itself, only the tests and logs read them (`sead::Heap::address3ds`): the tests to
+  pair a new native object with the original's, a log to name an object as the original would.
+- **The memory.** It comes from the host, sized for the native object, with a small record before it: the heap that owns
+  it, its place in the heap's list of blocks, and its 3DS address. `free` gives one block back; `freeAll` gives them all
+  back without running a destructor, as on the 3DS.
+
+```cpp
+// src/game/sead/heap.h
+void* tryAlloc(uint32_t size, int32_t alignment, std::size_t host_size);   // slot +0x18: null when the original's was full
+template <class T, class... Args> T* game_new(Args&&... args);             // T::k3dsSize charged; no constructor on null
+```
+
+Game code writes `game_new<DemoCommandType34>(time)` where the original wrote `new DemoCommandType34(time)`. The 3DS size is
+`T::k3dsSize`, taken from the size the original's code passes to `operator new`. An array is charged its count times the
+3DS element size. Nothing overloads the global `operator new`. The host's own allocations (ours, SDL's) are never charged.
+
+- **The current heap** belongs to each thread: sead keeps it in the thread object (`sead::Thread` +0x68), found through a TLS
+  slot (0x0010E294). Here it is a `thread_local` holding the current `sead::Thread`. `sead::ScopedCurrentHeapSetter`
+  replaces the 3DS's pattern of setting a heap and putting the old one back (0x004B4914 keeps "no heap was set" as the value
+  1 in a register; the native class keeps a flag).
+- **Each heap keeps the original's size.** For example, "DemoCommandHeap" is 0x10800 bytes and "DemoWaitCommandHeap"
+  0x460, both created by 0x004B0A0C. Child heaps take their 3DS addresses from their parent's `reserve`. The root heap
+  takes the address and size the original's start-up gives it (0x00100F68, through `nn::os`). Which numbers those are on an
+  old 3DS: not checked; ALBW-110.
+- **The original's own algorithm:** sead's `ExpHeap` (vtable 0x006F7584) is unmatched upstream: `tryAlloc` 0x0049CBE4
+  (640 bytes), `free` 0x0049C840 (228), its helpers 0x0049C4BC, 0x0049C5BC, 0x0049C724, 0x005804EC, 0x00580588 and
+  0x00580654 (1,464 bytes in all), `freeAll` 0x0049CB68, `adjust` 0x0049C924 and the resize pair 0x0049C334 and
+  0x0049C208. Porting it onto `reserve` and `release`, with tests against the original's own heap in Unicorn, is ALBW-110.
+  Until then no game heap is native; the prototype's tests use a stand-in heap that runs one rule on both sides.
+- **Arrays and pools keep the original's counts.** `sead::PtrArray` keeps the capacity the original gave it
+  (`ptrNumMax`), and a fixed pool keeps its count as a constant traced to its address. A count that limits play (how many
+  actors fit) is never raised, except as an upgrade.
+- **Memory the original never wrote.** On the 3DS a fresh block holds whatever was there before. Here it holds whatever the
+  host gives. A port that reads a member before the original's code writes it cannot match. When a test finds one, it is
+  written up in `docs/discoveries.md` and the port handles it with a FIX marker.
+
+## Read-only data
+
+The read-only and data segments hold code addresses (41,227 and 419 words equal a function's start), data addresses (1,002
+and 1,322 point into the game's data) and numbers (`docs/64bit.md`). The rule for each word is what it points at:
+
+- **A code address** (a function start in the inventory): the table it sits in is code. Vtables become C++ virtuals. A
+  handler table becomes an array of function pointers, or of member-function pointers, written in our source as its
+  functions are ported, each entry with its 3DS address in a comment.
+- **Anything else** (numbers, strings, and tables of addresses of data): game data. It is read at run time from the
+  player's own `code.bin` (`src/platform/fs/code_bin.h` loads and checks it) and never committed. A table of addresses of
+  data is resolved at run time against the loaded image: an address becomes a pointer into that image's copy of the read-only
+  data, made once at load, never by adding a base to a word on each use.
+- **Reads from the image go through one reader** that puts each word together a byte at a time, so the host's byte order
+  doesn't matter. The sound sequencer already reads its attack-rate table from `code.bin`, but by `memcpy`
+  (`src/platform/audio/sequencer.cpp:73`, a follow-up below).
+- **A string the code names** (a heap's name, a file path) stays a literal in our source, as in upstream's matched
+  sources. A long table of text or names is data.
+
+## Files whose loaders write addresses in place
+
+The game's own file loaders are never ported as they are. Our native readers read each format into native structs:
+
+- **BCH** writes 32-bit addresses into the loaded file in place (`docs/64bit-evidence.md`, section 4). Ours
+  (`src/platform/assets/bch*.cpp`) reads it by offset into native structs.
+- **The other formats we read:** BYAML, CTPK, FFNT, FLYT and its animations, FLIM, MSBT, MSBP, the regions and stages
+  files, and the sound archives and banks. Each has a native reader in `src/platform/assets` or `src/platform/audio`.
+- **What the original's loaders do:** SARC keeps offsets, and FLIM and FFNT are read by offset. Whether the original's
+  BYAML, FLYT, MSBT and audio loaders write addresses in place: not checked. It doesn't matter here, since none of them is
+  ported as is.
+- **Formats the game loads that we have no reader for yet** (collision `.kcl` files, for one): the full list is not
+  checked. Each gets a native reader when the code that loads it is ported.
+
+## Testing across two layouts
+
+The original runs in Unicorn on objects in the 3DS layout; ours runs on native objects. A converter for each class, written
+by hand with the class, copies between the two (`tests/objects/`):
+
+- **`objtest::Image`** holds pieces of the original's memory at their 3DS addresses. Words are put together a byte at a time.
+- **`objtest::PtrMap`** pairs each original object's 3DS address with our native object. A native object made during the
+  call takes the 3DS address its heap's bookkeeping gave it (the heap's numbers; nothing is dereferenced through them).
+- **A converter** (`tests/objects/convert_demo.cpp`) reads each declared member at its 3DS offset into the native object,
+  pointers through the map, and writes it back after the call:
+  - A pointer to a polymorphic class is converted by the vtable word it points at: 0x006E8AFC gives a `DemoCommandType34`.
+  - A container converts only its live elements; the words past them stay as the image had them.
+  - An object the call made is found through its heap's blocks.
+  - A member a converter doesn't declare is never touched, so the whole of every piece is compared after the call.
+    Anything the original writes and ours doesn't (or the reverse) shows, whichever member it falls in.
+- **Stand-ins** take the place of what the slice doesn't port. On the original's side they are Unicorn hooks on a
+  `bx lr` in scratch code; on ours they are classes in the tests:
+  - a heap (`objtest::BumpHeap`, one rule on both sides), whose blocks and charged sizes are compared;
+  - a command class under a made-up vtable (`objtest::TestCommand`), which records the order it ran in and the demo it was
+    given, so the virtual call is seen to reach the right object with the right argument.
+- **Coverage** is measured as in the leaf tests: every instruction of each original function, and both outcomes of every
+  condition, across the cases. A waiver names its instruction and the reason.
+- **Floats** are compared by their bits.
+- **The tests' CLI** (`tests/objects/objects_cli.cpp`) builds with the classes it tests, through the shared ledger like
+  every other test.
+
+## How upstream's matched code is used
+
+Upstream's matched sources are the reference for what each function does: its control flow, constants and calls, checked
+against the machine code. A function that reaches a game object is rewritten by hand to the native class's named members
+(#837). Counted from `tools/pointer_layout.py`'s measure of the native build (`docs/64bit.md`: 18,919 functions, 1,854.2 KB
+compiled), by its class and by whether any function in the source takes a pointer:
+
+| Upstream's code | Functions | KB | Under native objects |
+|---|---:|---:|---|
+| free, no pointer parameter | 2,340 | 61.5 | runs unchanged (with scalar globals by name, #846) |
+| free, a pointer parameter | 5,520 | 246.4 | unchanged when the pointer is to a struct of scalars (vectors, matrices); rewritten when it reaches a game object by offset. The split is not checked; the atlas (ALBW-109) shows it per class |
+| casts | 932 | 113.9 | rewritten: each integer holding an address becomes a pointer |
+| layout | 10,127 | 1,432.4 | rewritten to native classes |
+
+A free function that reaches an object by a raw offset is the risk the classes cannot see (`docs/64bit.md`). The prototype
+has two: 0x0055EC28 (`*(u32*)(p + 0x23F8) = 2`) and 0x0054F504 (a byte at +0x2402). Both were linked unchanged in ALBW-88,
+which is right only while the object is laid out as on the 3DS. Once their class (`Demo`) is native, they are its commands'
+`run` methods, and the linked forms serve nothing native. So once a class is native, a linked function that reaches it by
+offset is rewritten with it. The two stay counted under ALBW-88.
+
+A function rewritten into a native class doesn't replace upstream's object in `albw_game`: the signatures differ
+(`shared/hand_ported.tsv` is for drop-in replacements with upstream's signature). Its native form lives in `src/game/<area>/`.
+
+## Built to last (#848)
+
+Owen, 2026-12-16: "in 50 years, when we've moved to 256 bit systems or whatever, itll be easy to port". So game code follows
+these rules:
+
+1. **No assumption about the size of a pointer or of `long`, or about byte order.** Data from the 3DS is put together a
+   byte at a time. Nothing stores a pointer in an integer.
+2. **Fixed-width integers only where the game's own arithmetic has that width.** A counter the game keeps in 32 bits is
+   `int32_t`; a host size or count is `std::size_t` or `int`.
+3. **No intrinsics, inline assembly or compiler extensions in game code**, only standard C++.
+4. **The 3DS's quirks are expressed in plain C++ in `src/crt`.** The prototype adds `albw_s32_add` (`src/crt/arm_int.h`),
+   a 32-bit wrapping add, rather than relying on `-fwrapv`.
+5. **The float mode is set in one place**, `float_mode.h` (`src/platform/system/float_mode.h`).
+6. **IEEE 754 single precision is the only assumption about floats.**
+
+The prototype follows them. There are no pointer casts. Its only fixed-width integers are the game's own (`int32_t ptrNum`,
+`uint8_t m2403`, `uint32_t` 3DS sizes and addresses inside the allocator's bookkeeping). The test image is built byte by
+byte. It uses no extension and no intrinsic, and builds as C++14. The one assumption it states is the two's-complement
+conversion in `albw_s32_add`, which C++20 defines.
+
+Existing code that breaks a rule, to fix in later stories (not fixed here):
+
+- **`-fwrapv`** (`shared/game_flags.txt`). Upstream's sources and the hand ports' builds rely on the compiler wrapping signed
+  overflow. The wrapping adds that matter go through `src/crt` helpers as code is rewritten.
+- **`-fms-extensions` and `src/crt/armcc_compat.h`** (armcc's keywords, `__declspec`, `__forceinline`): these build
+  upstream's sources. The flag goes once no linked source needs it. `armcc_compat.h`'s `__return_address()` cuts a host
+  pointer to 32 bits (`(uint32_t)(uintptr_t)__builtin_return_address(0)`).
+- **`-fdenormal-fp-math=preserve-sign`** (`shared/game_flags.txt`): a compiler-specific promise about the float mode, kept
+  in the build flags rather than in `float_mode.h`.
+- **The float mode's register access** (inline assembly for FPCR on ARM64, `_mm_getcsr` on x86-64) sits in
+  `src/crt/arm_float.h`, a header game code includes. It belongs behind `float_mode.h`. That code also stops the build on
+  any other CPU (`#error`).
+- **Hand ports that take a 3DS-layout object as a byte buffer** and read members by offset with `memcpy` into host
+  integers: a layout assumption and a byte-order assumption at once. They are `src/game/common/bit_flags.cpp`,
+  `src/game/input/button_repeat.cpp` (+0xF8), `src/game/player/frame_times.cpp`, `src/game/engine/fading_wave.cpp`,
+  `projection_math.cpp`, `texcoord_math.cpp` and `viewport_math.cpp`. Each becomes a member of its native class (or a
+  struct of scalars) when that class is ported.
+- **The sound sequencer** reads a table from `code.bin` with `memcpy` into host words
+  (`src/platform/audio/sequencer.cpp:73`), which assumes a little-endian host. It should go through the byte-order-safe
+  reader proposed above.
+- **Platform code:** `src/platform/gfx/shader/shader_disasm.cpp` uses `__attribute__((format))`. Platform code is not game
+  code, but the same rule would remove it.
+
+Not looked at for these rules: the rest of `src/platform`, and `src/apps`.
+
+## The prototype
+
+The demo (cutscene) system's command queue. The demo object (`Demo`, its instance at 0x0070A210) builds its commands on
+its own heap ("DemoCommandHeap", +0x20) and queues them in a `sead::PtrArray` (+0x18B4). Each command is its own class,
+with one virtual function, `run` (slot 0): about 45 classes are built by the factories around 0x004B0DB4 to 0x004B7460.
+When the queue is emptied, only the commands of types 0x2D and 0x35 run. Written natively under these rules:
+
+| Address | Bytes | Native | Upstream |
+|---|---:|---|---|
+| 0x004B086C | 144 | `albw::Demo::discardQueuedCommands` | unmatched: decompiled by hand |
+| 0x004B4914 | 160 | `albw::Demo::queueCommandType34` | unmatched: decompiled by hand |
+| 0x0048C378 | 100 | `sead::PtrArrayImpl::insert` | matched (the casts class) |
+| 0x0010BAB4 | 60 | `sead::allocFromCurrentHeap` (`operator new(u32)`) | matched (layout) |
+| 0x0010DB90 | 32 | `sead::HeapMgr::getCurrentHeap` | matched (layout) |
+| 0x0010983C | 44 | `sead::HeapMgr::setCurrentHeap_` | matched (layout) |
+| 0x0010E294 | 16 | a `thread_local` (`sead::ThreadMgr::getCurrentThread`) | a replacement, counted apart |
+| 0x0055EC28, 0x0054F504 | 36 | `DemoCommandType34::run`, `DemoCommandType35::run` | linked in ALBW-88, counted there |
+
+Six functions, 540 bytes (0.53 KB, `tools/port_progress.py --stories`), are counted in `docs/ported.tsv` under ALBW-104.
+
+It shows:
+
+- **Classes**, with members at their offsets: `DemoCommand` (`time` +0x04, `type` +0x08), `Demo`, `sead::Thread`.
+- **A pointer member and a container of pointers:** `Demo::commandHeap`, and `Demo::commands`, a `sead::PtrArray` of
+  `DemoCommand*`.
+- **A pointer global:** `Demo::sInstance`.
+- **A virtual call:** `command->run(*demo)`, dispatched by the object's class whatever its type number says.
+- **An allocation charged at the 3DS size** (0xC) to the demo's heap through the real `operator new` and the current-heap
+  code. A full heap queues a null command, as on the 3DS; a full queue drops the command it built, which stays in the
+  heap, as on the 3DS.
+
+The tests (`tests/differential/test_native_objects.py`), through the shared ledger:
+
+| Test | Original functions | Cases | Result |
+|---|---|---:|---|
+| `native_objects_ptr_array_insert` | 0x0048C378 | 160 | 162 checks, 0 failed |
+| `native_objects_demo_discard` | 0x004B086C, 0x0055EC28, 0x0054F504 | 121 | 123 checks, 0 failed |
+| `native_objects_demo_queue34` | 0x004B4914, 0x0010BAB4, 0x0010DB90, 0x0010983C, 0x0010E294 | 120 | 122 checks, 0 failed |
+
+One waiver: 0x004B08AC, `popBack`'s own test for an empty queue, which the loop has always just answered.
+
+Breaks:
+
+- `insert` moving one element too few: 16 of 162 checks failed.
+- `discardQueuedCommands` not running type 0x35: 23 of 123 failed.
+- `operator new` asking for alignment 8 instead of 4: 35 of 122 failed (the blocks given, their 3DS addresses and the
+  commands built at them).
+- The converter of `Demo` not writing `m2402` back: every case that ran a type-0x35 command failed at +0x2402. The
+  whole-memory compare catches a member a converter forgets.
+
+## Follow-ups
+
+- **ALBW-110:** sead's `ExpHeap` onto `reserve` and `release`, with the root heap's address and size, so allocations fail
+  exactly when the original's would.
+- **ALBW-109:** `tools/ref.py` and `tools/field_atlas.py`, the per-class evidence.
+- **The start-up initializer 0x005A8AD0** (1,440 bytes, unmatched, writes 956 bytes across many globals). It is what keeps
+  0x0048F338 out of the second upstream batch (`docs/upstream-linked.md`); a later batch story.
+- **The #848 list above**, each in the story that rewrites the code it names.
+- **A shared, byte-order-safe reader** of numbers and tables in `code.bin`, used by game code and the sequencer.
+
+## Not checked
+
+- What the zero words inside some vtables stand for, and whether any class has a second vtable (multiple inheritance).
+- Whether the game sorts, hashes or compares objects by address.
+- Of the free functions with a pointer parameter, how many reach game objects rather than structs of scalars.
+- The old 3DS's root heap address and size as the game's start-up computes them.
+- Which formats the game loads that we have no native reader for.
+- What the game calls `Demo` and its commands, and what types 0x34 and 0x35 do in play. Type 0x34 sets +0x23F8 to 2,
+  type 0x35 sets +0x2402 to 1, and emptying the queue sets +0x2403 to 1.
+- The class of type 0x2D (the tests use their own command class for it).
+- Windows and Linux builds of the prototype's tests (built and run on the Mac only).

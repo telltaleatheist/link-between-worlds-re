@@ -299,13 +299,13 @@ saturating, NaN to 0), then keeps the low bits (`sxth`, `uxth`, `strh`, `strb`, 
   |---|---|
   | `0x001507A8` | its callee `0x0014D9D8` (not matched upstream), which waits for #693: its only call is `0x005895C4` |
   | `0x001CE648`, `0x004AFEB8`, `0x004C2E98` | `0x001507A8` |
-  | `0x002FAF84` | `0x004F7A60` (not matched upstream), which waits for the 64-bit plan: it calls `0x004D80A4` (casts), `0x005568E8` and `0x005569D4` (layout), `0x003248BC` (hack) and `0x00115DC8` (not matched) |
+  | `0x002FAF84` | `0x004F7A60` (not matched upstream), which waits for the native object model (ALBW-104, docs/native-objects.md): it calls `0x004D80A4` (casts), `0x005568E8` and `0x005569D4` (layout), `0x003248BC` (hack) and `0x00115DC8` (not matched) |
   | `0x003D56F0` | `0x003D56B8` (casts class) |
   | `0x003D5710` | `0x0010478C` (casts class) |
   | `0x0048F4E4` | `0x004905E0`, the angle table lookup (casts class) |
   | `0x003DDE34` | the global `g_007A06F0` and `0x003DEC28` (layout class) |
 
-  The 20 in the casts and layout classes wait for the 64-bit plan.
+  The 20 in the casts and layout classes wait for the native object model (ALBW-104): each is rewritten to native classes by hand.
 - Pattern 1: waits for #693.
 
 Each helper in `src/crt/arm_arith.h` is tested against the instructions themselves in Unicorn

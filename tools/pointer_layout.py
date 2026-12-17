@@ -16,8 +16,7 @@ functions.json says the source holds (docs/64bit.md, "The measure"):
   are offsets from a base.
 - layout: it reads or writes a pointer-sized word in memory (a pointer member, a vtable, a pointer in a table or a
   local passed by address), uses a struct that holds a pointer, or its offsets or copy sizes differ between the
-  targets. Needs its pointer members held in 4-byte words (or every struct it touches laid out again) under any
-  64-bit plan.
+  targets. Under native objects (#847, docs/native-objects.md) it is rewritten by hand to native classes.
 
 The classes say what the text of the source does on each target, not what the original's machine code does; a source
 that reaches an object through raw constant offsets (`*(u32*)((char*)p + 0x1EC)`) gives the same IR on both targets
@@ -173,8 +172,8 @@ def signature(define_line):
 
 
 def module_facts(text):
-    """What a module refers to outside itself: the data it declares or defines as writable (game globals: they move into the
-    guest window under the 64-bit plan, docs/64bit.md), the functions it calls that it does not define with the signature it
+    """What a module refers to outside itself: the data it declares or defines as writable (game globals: under native objects
+    each becomes a typed native global, docs/native-objects.md), the functions it calls that it does not define with the signature it
     declares them with, inline assembly, and each defined function's linkage and signature."""
     data, declared, defs, decls = set(), set(), {}, {}
     for line in text.splitlines():

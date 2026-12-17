@@ -1,9 +1,11 @@
 # Upstream's functions running in our program
 
-Upstream (albw-decomp-ai) has byte-exact sources for most of the game's functions. Before the 64-bit plan is decided
-(docs/64bit.md, #834), the ones that can run in our program are those whose meaning no plan can change: this page says which
+Upstream (albw-decomp-ai) has byte-exact sources for most of the game's functions. The ones that run in our program as they
+are, unchanged, are those whose meaning does not depend on the size of a pointer: this page says which
 they are, how each is checked against the original, and what was left out and why. The first batch came in with ALBW-88,
-the second, with game globals used by name, with ALBW-103.
+the second, with game globals used by name, with ALBW-103. Both were chosen while #834 held porting to such code; since
+Owen chose native objects (#847, 2026-12-16) the rest of upstream's code is the reference for functions rewritten by hand to
+native classes (docs/native-objects.md), and these batches are the part that needs no rewriting.
 
 ## Which functions
 
@@ -157,7 +159,7 @@ gives the cause when the source shows one: `001A3260` and `00354558` fault becau
 pointer, `00568AA4` because it returns a struct through memory):
 
 - **wraps** (20 with that cause): an index of `0x80000000`, `0x7FFFFFFF`, `0xFFFFFFFF` or a small negative number, which the
-  original's 32-bit address arithmetic wraps back into the object. They wait for the 64-bit plan, with the note `free*: wraps`.
+  original's 32-bit address arithmetic wraps back into the object. They wait for the native object model (docs/native-objects.md), with the note `free*: wraps`.
 - **not covered** (59): 400 cases fell short of some instruction or condition (byte fields compared with several values,
   chains of conditions on one input). More cases or smarter drawing may bring them in.
 - **no case** (2 left after the static rules): every case touched memory outside its buffers on the original.

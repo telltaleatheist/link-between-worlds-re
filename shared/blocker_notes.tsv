@@ -2,4 +2,4 @@
 # column (tools/arith_patterns.py; docs/arm-arithmetic.md): ALBW-102 stopped at each
 address	note
 0014D9D8	#693
-004F7A60	64-bit plan
+004F7A60	native object model (ALBW-104)
