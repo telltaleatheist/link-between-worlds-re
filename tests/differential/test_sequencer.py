@@ -13,7 +13,7 @@ from check import test
 
 ROOT = native.ROOT
 MODULE = ['src/platform/audio/ctr_bank.h', 'src/platform/audio/ctr_bank.cpp', 'src/platform/audio/ctr_seq.h', 'src/platform/audio/ctr_seq.cpp',
-          'src/platform/audio/sequencer.h', 'src/platform/audio/sequencer.cpp', 'src/platform/audio/seq_math.h', 'src/platform/audio/seq_math.cpp',
+          'src/platform/audio/sequencer.h', 'src/platform/audio/sequencer.cpp', 'src/platform/audio/seq_math.h', 'src/platform/audio/seq_math.cpp', 'src/crt/arm_float.h', 'src/crt/arm_arith.h',
           'src/crt/game_sine.h', 'tests/audio/sequencer_tests.cpp']
 _exe = []
 

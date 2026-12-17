@@ -40,9 +40,6 @@ struct SoundTables {
 
 // The game's signed divide (0x1104E4): truncates toward zero.
 int32_t game_sdiv(int32_t a, int32_t b);
-// The VFP's float to integer conversions (vcvt): truncate toward zero, saturate, and a number that is not a number gives 0.
-int32_t game_f2i32(float x);
-uint32_t game_f2u32(float x);
 
 // The game's random generator (0x4137E4): a linear congruential step on a 32-bit state, the high 16 bits out. The state starts at
 // 0x12345678 (the data word at 0x7164D8).

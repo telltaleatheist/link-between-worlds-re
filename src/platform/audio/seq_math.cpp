@@ -56,18 +56,6 @@ int32_t game_sdiv(int32_t a, int32_t b) {
     return a / b;
 }
 
-int32_t game_f2i32(float x) {
-    if (!(x == x)) return 0;
-    if (x >= 2147483648.0f) return INT32_MAX;
-    if (x <= -2147483648.0f) return INT32_MIN;
-    return (int32_t)x;
-}
-uint32_t game_f2u32(float x) {
-    if (!(x == x) || x <= 0.0f) return 0;
-    if (x >= 4294967296.0f) return 0xFFFFFFFFu;
-    return (uint32_t)x;
-}
-
 // ---- tables ------------------------------------------------------------------------------------------------------------------------
 SoundTables SoundTables::defaults() {
     SoundTables t;
@@ -147,7 +135,7 @@ float game_pitch_ratio(int32_t x) {   // game 0x4139B0
 
 float game_db_gain(const SoundTables& t, float db) {   // game 0x413ADC
     db = clamp_hi_lo(db, 6.0f, game_float(0xC2B4CCCDu));
-    const int32_t i = game_f2i32(db * 10.0f) + 0x388;
+    const int32_t i = albw_f32_to_s32(db * 10.0f) + 0x388;
     return t.amplitude[i];
 }
 
@@ -167,7 +155,7 @@ float game_pan_gain(const SoundTables& t, const PanCurve& c, OutputMode m, float
     const float* tab = t.pan[set][c.curve % 3];
     float f = 0.5f;
     f = f + u * 256.0f;
-    int32_t idx = game_f2i32(f);
+    int32_t idx = albw_f32_to_s32(f);
     if (idx < 0) idx = 0;
     if (idx > 256) idx = 256;
     float v = tab[idx];
@@ -187,7 +175,7 @@ float game_rear_gain(const SoundTables& t, const PanCurve& c, float x) {   // ga
     float s = x * 0.5f;
     float f = 0.5f;
     f = f + s * 256.0f;
-    int32_t idx = game_f2i32(f);
+    int32_t idx = albw_f32_to_s32(f);
     if (idx < 0) idx = 0;
     if (idx > 256) idx = 256;
     float v = t.pan[0][c.curve % 3][idx];
@@ -286,7 +274,7 @@ void Lfo::step(uint32_t ms) {   // game 0x41D698
     const float s2 = (float)d * game_float(0x3A83126Fu);
     float a = acc;
     a = a + cfg.speed * s2;
-    const int32_t trunc_a = game_f2i32(a);
+    const int32_t trunc_a = albw_f32_to_s32(a);
     wrapped = (int32_t)bits_of(a) >= 0x3f800000;
     a = a - (float)trunc_a;
     acc = a;
@@ -320,7 +308,7 @@ float Lfo::curve(uint8_t mode, float x, SeqRandom& rng) {
     case 1: {   // game 0x413708: four straight segments, offset + slope * x
         static const float slope[5] = {4.0f, -4.0f, -4.0f, 4.0f, 4.0f}, offset[5] = {0.0f, 2.0f, 2.0f, -4.0f, 0.0f};   // game 0x6BB330
         float p = x * 4.0f;
-        uint32_t i = game_f2u32(p);
+        uint32_t i = albw_f32_to_u32(p);
         if (i > 4) i = 4;   // FIX (A): the table has five entries (docs/fixes.md)
         float v = offset[i];
         v = v + slope[i] * x;
@@ -490,7 +478,7 @@ uint32_t game_lowpass_hz(const FilterTables& f, float x) {   // game 0x413810
     const float s1 = game_float(0x3E0ADE7Fu), s2 = game_float(0x41EFFFFFu);
     float d = x - s1;
     d = d * s2;
-    const int32_t i = game_f2i32(d);
+    const int32_t i = albw_f32_to_s32(d);
     return f.cutoff_hz[(uint32_t)i < 23u ? (uint32_t)i : 0u];
 }
 
@@ -500,7 +488,7 @@ float game_cos_turn(const FilterTables& f, float x) {   // game 0x3E2230
     int32_t bits;
     std::memcpy(&bits, &x, 4);
     for (int n = 0; bits >= (int32_t)0x47800000u && n < 1000; n++) { x = x - turn; std::memcpy(&bits, &x, 4); }
-    const uint32_t u = game_f2u32(x) & 0xFFFFu;
+    const uint32_t u = albw_f32_to_u16(x);   // vcvt.u32.f32, the low 16 bits
     const float whole = (float)u;
     const float frac = x - whole;
     const float* row = f.cos_table[u & 0xFFu];
@@ -523,22 +511,22 @@ void game_mono_filter(const FilterTables& f, uint32_t hz, int16_t* b0, int16_t* 
     const float s1 = n * q15;
     const float s0b = n + one;
     const float s2 = s0b * q15;
-    *a1 = (int16_t)(-game_f2i32(s1));
-    *b0 = (int16_t)game_f2i32(s2);
+    *a1 = (int16_t)(-albw_f32_to_s32(s1));
+    *b0 = (int16_t)albw_f32_to_s32(s2);
 }
 
 bool game_biquad(const FilterTables& f, int type, float x, int16_t out[5]) {
     if (type < 1 || type > 5) return false;
     int32_t row;
     if (type == 1) {
-        row = game_f2i32(x * 111.0f);
+        row = albw_f32_to_s32(x * 111.0f);
     } else if (type == 2) {
-        row = game_f2i32(x * 96.0f);
+        row = albw_f32_to_s32(x * 96.0f);
     } else {
         const float two = 2.0f;
         float s0 = two - x;
         s0 = s0 * x;
-        row = game_f2i32(s0 * (type == 3 ? 121.0f : 92.0f));
+        row = albw_f32_to_s32(s0 * (type == 3 ? 121.0f : 92.0f));
     }
     const int32_t top = kBiquadRows[type - 1] - 1;
     row = row > top ? top : row < 0 ? 0 : row;

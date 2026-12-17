@@ -5,6 +5,8 @@
 #include <cmath>
 #include <cstring>
 
+#include "../../crt/arm_float.h"
+
 namespace albw_audio {
 namespace {
 
@@ -501,7 +503,7 @@ void Sequencer::porta_start(Track& t, Voice& v, int key, int len) {
     if (t.porta_time != 0) {
         const int32_t n = t.porta_time * t.porta_time;
         const float mag = (0.0f <= off) ? off : -off;
-        const int32_t units = game_f2i32(mag * (float)n) >> 5;
+        const int32_t units = albw_f32_to_s32(mag * (float)n) >> 5;
         v.porta.total = units * 5;
         v.porta.running = true;
     } else {
@@ -640,7 +642,7 @@ bool Sequencer::voice_frame(Voice& v, float* pitch_out, SeqVoiceMix* mix) {
     float semis = v.porta.pitch() + (float)(v.key - v.root_key);
     semis = semis + v.push.bend;
     for (int i = 0; i < 4; i++) if (v.lfo_type[i] == 0) semis = semis + v.lfo[i].value(rng);
-    const float rate = game_pitch_ratio(game_f2i32(semis * 256.0f));
+    const float rate = game_pitch_ratio(albw_f32_to_s32(semis * 256.0f));
     *pitch_out = (v.tune * v.push.rate) * rate;
     float pan = v.pan + v.push.pan;
     for (int i = 0; i < 4; i++) if (v.lfo_type[i] == 2) pan = pan + v.lfo[i].value(rng);
