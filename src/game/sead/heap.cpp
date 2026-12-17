@@ -1,8 +1,9 @@
 // The game's heaps and the current heap of each thread (docs/native-objects.md, "Memory").
 #include "game/sead/heap.h"
 
-#include "game/sead/exp_heap.h"
+#include "game/common/not_ported.h"
 #include "game/sdk/os_memory.h"
+#include "game/sead/exp_heap.h"
 
 namespace sead {
 
@@ -192,14 +193,6 @@ void Heap::forEachBlock(void (*fn)(void* block, void* context), void* context) c
         fn(b + 1, context);
 }
 
-static ThreadMgr* s_thread_mgr;              // 0x00715430
-static thread_local Thread* t_current;       // the TLS slot 0x0010E294 reads
-
-ThreadMgr* ThreadMgr::instance() { return s_thread_mgr; }
-void ThreadMgr::setInstance(ThreadMgr* mgr) { s_thread_mgr = mgr; }
-Thread* ThreadMgr::getCurrentThread() const { return t_current; }
-void ThreadMgr::setCurrentThread(Thread* thread) { t_current = thread; }
-
 HeapMgr* HeapMgr::sInstance;
 HeapMgr HeapMgr::sHeapMgr;
 Arena* HeapMgr::sArena;
@@ -253,14 +246,28 @@ Heap* HeapMgr::findContainHeap(uint32_t address) {
     return nullptr;
 }
 
+namespace {
+// The running thread, as 0x0010DB90 and 0x0010983C find it. FIX (A): with no thread manager or no thread the original
+// reads through null, at `read`; ours stops there.
+Thread* runningThread(uint32_t read) {
+    ThreadMgr* threads = ThreadMgr::instance();
+    if (!threads)
+        albw::originalFaults(0x0010E298, "the running thread asked of no thread manager");
+    Thread* thread = threads->getCurrentThread();
+    if (!thread)
+        albw::originalFaults(read, "the current heap asked of no running thread");
+    return thread;
+}
+}  // namespace
+
 // 0x0010DB90 sead::HeapMgr::getCurrentHeap
 Heap* HeapMgr::getCurrentHeap() {
-    return ThreadMgr::instance()->getCurrentThread()->currentHeap;
+    return runningThread(0x0010DBA4)->currentHeap;
 }
 
 // 0x0010983C sead::HeapMgr::setCurrentHeap_
 Heap* HeapMgr::setCurrentHeap_(Heap* heap) {
-    Thread* thread = ThreadMgr::instance()->getCurrentThread();
+    Thread* thread = runningThread(0x00109854);
     Heap* prev = thread->currentHeap;
     thread->currentHeap = heap;
     return prev;
@@ -272,6 +279,16 @@ void* allocFromCurrentHeap(uint32_t size, std::size_t host_size) {
     if (!heap)
         return nullptr;
     return heap->tryAlloc(size, 4, host_size);
+}
+
+// 0x0010CF28 and 0x0010CEE0
+void* allocFromHeap(uint32_t size, Heap* heap, int32_t alignment, std::size_t host_size) {
+    if (!heap) {
+        heap = HeapMgr::getCurrentHeap();
+        if (!heap)
+            return nullptr;
+    }
+    return heap->tryAlloc(size, alignment, host_size);
 }
 
 }  // namespace sead

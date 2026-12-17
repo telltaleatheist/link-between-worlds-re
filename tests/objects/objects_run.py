@@ -34,12 +34,15 @@ import native  # noqa: E402
 ROOT = native.ROOT
 CLI_SOURCES = ['tests/objects/objects_cli.cpp', 'tests/objects/convert_demo.cpp', 'src/game/demo/demo.cpp',
                'src/game/sead/heap.cpp', 'src/game/sead/exp_heap.cpp', 'src/game/sead/list.cpp',
-               'src/game/sead/ptr_array.cpp', 'src/game/sead/disposer.cpp', 'src/game/sdk/os_memory.cpp']
+               'src/game/sead/ptr_array.cpp', 'src/game/sead/disposer.cpp', 'src/game/sdk/os_memory.cpp',
+               'src/game/sead/thread.cpp', 'src/game/sead/safe_string.cpp', 'src/game/common/not_ported.cpp',
+               'src/game/sdk/ctr_host.cpp']
 SOURCES = CLI_SOURCES + ['tests/objects/objects_run.py', 'tests/objects/image.h', 'tests/objects/convert_demo.h',
                          'src/game/demo/demo.h', 'src/game/sead/heap.h', 'src/game/sead/exp_heap.h',
                          'src/game/sead/list.h', 'src/game/sead/critical_section.h', 'src/game/sead/disposer.h',
                          'src/game/sdk/os_memory.h', 'src/game/sead/ptr_array.h',
-                         'src/crt/arm_int.h']
+                         'src/crt/arm_int.h', 'src/game/sead/thread.h', 'src/game/sead/safe_string.h',
+                         'src/game/sead/singleton.h', 'src/game/common/not_ported.h', 'src/game/sdk/ctr_host.h']
 
 STUB_PAGE = arm_original.HEAP + arm_original.HEAP_SIZE - 0x1000
 TEST_VT = STUB_PAGE + 0x480          # the tests' command class: slot 0 is its run

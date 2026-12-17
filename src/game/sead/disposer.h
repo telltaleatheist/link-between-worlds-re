@@ -39,6 +39,9 @@ public:
     // with its range (a number in the bookkeeping; nothing dereferences it).
     uint32_t objectAddress3ds;
 
+    // Destroyed already (the original's heap pointer then reads 1).
+    bool destructed() const { return destructed_; }
+
 private:
     bool destructed_;
 };

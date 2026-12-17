@@ -309,6 +309,109 @@ main's "RootHeapMemory".
 | 0x0051A418 | in parent | 0x23000 | start | ? |
 | 0x0051A44C | in parent | ? | start | ? |
 
+### The start-up
+
+The game starts in main (0x00100F68). Ours runs it from its start to 0x00101140, the point before "GraphicSystem" is made,
+as `albw::runStartUp` (`src/game/app/app_framework.cpp`). The program (`albw_native`, `src/app/main.cpp`) runs it headless,
+prints the heap tree it built and exits cleanly. In order:
+
+1. **The device memory** is sized as in "The root heap" above (`nn::os`, `src/game/sdk/os_memory.cpp`).
+2. **sead's start-up** runs. `GameFramework::initialize` (0x0010B480) is reached from main through 0x00105C5C and
+   0x00105C60, which only pass the argument on (`InitializeArg`, 0x00103210: 48 MB, no arena; main sets the device
+   memory's size in it). `Framework::initialize` (0x0010CDB8) then makes, in order:
+   - the root heap;
+   - "sead::ThreadMgr", holding the thread manager (0x0010DB24, 0x0010E250: 0x28 bytes, instance 0x00715430);
+   - the main thread (0x0010E1C8 falls into 0x0010E1CC; `sead::MainThread`, 0x8C bytes, made by 0x0010EFDC). Its 32-message
+     queue's buffer also lives in that heap (0x0010F8E8). It becomes the running thread, so the current heap works from
+     here on;
+   - in the root: the global random generator (0x0010D5C8: 0x20 bytes, instance 0x00715388, seeded from the system tick
+     by 0x0010FD28).
+
+   Then "sead::SystemManagers" is made, holding two heaps, each made current while its manager is made and then shrunk:
+   - "sead::ResourceMgr": the resource manager (0x0010C894, 0x0010D3F0: three lists, and its default factory, a
+     `DirectResourceFactory` registered for files with no extension);
+   - "sead::FileDeviceMgr": the file-device manager (0x0010C930). It mounts the RomFS with work memory from its heap, then
+     makes the main device "main" (0x0010D78C) and mounts it under the empty name (0x0010D638), as the default. The main
+     device holds a device named "ctr" (0x0010CAE0).
+3. **Back in main:** "RootHeapMemory" at 0x08040000 joins the root heaps. "Framework" takes all the first root's free
+   space, and the framework is made in it: 0x198 bytes, five constructors deep (0x00102070, 0x00105C64, 0x001097FC,
+   0x0010B880, 0x0010CA4C, 0x0010DA3C). It holds a copy of main's 0x50-byte create argument, three system ticks and the
+   screen block of 0x0010BF5C. "Framework" is then shrunk to it.
+
+The objects are native classes (`src/game/sead/thread.h`, `random.h`, `resource_mgr.h`, `file_device.h`, `framework.h`,
+`src/game/app/app_framework.h`). Each is allocated at its 3DS size from the heap the original uses, by the original's
+algorithm, so every object's 3DS address and every heap's lists come out as the original's. The binary has no type names:
+sead's names are used where the layout matches sead's. The two framework classes between sead's and the game's are named
+by their addresses, and the game's own is ours (`AppFramework`).
+
+**The 3DS system calls** go through one table of host functions (`src/game/sdk/ctr_host.h`, FIX (A) rows in
+`docs/fixes.md`). Game code calls `nn::os` and `nn::fs` as the original does. The table starts with fixed stand-ins, so the
+tests and headless runs give the same answers every time. The platform layer installs the host's own
+(`src/platform/ctr/ctr_host.cpp`). The seam exists because the leaf tests build all of `src/game` without the platform
+layer, so game code can't link against `src/platform`. What each call does now:
+
+| Call | Original | Ours |
+|---|---|---|
+| system tick | 0x0010DA24 (svc 0x28) | the game clock's tick (decision #812), from an origin taken from the host's monotonic clock at start-up, so the random seed differs each run as on a console; stand-in: 0x10000 more at each call |
+| thread id | 0x0010EAE8 (svc 0x37) | stand-in 0x20 |
+| thread priority | 0x0010F228 (svc 0x0B) | stand-in 0x30, the exheader's main thread priority |
+| thread-local slot | 0x0010EDCC, 0x0010EDBC, 0x0010E294 (TLS through CP15) | a C++ `thread_local`; the manager keeps no slot index (+0x24) |
+| blocking queue | 0x001103B0 (nn::os) | not made; the buffer and its size are kept |
+| nn::fs start, RomFS work size, mount | 0x00108010, 0x0010D0F4, 0x0010D150 | stand-ins: nothing, 0x1000 bytes, success. The player's RomFS is read by `src/platform/fs`, not through this mount. What size the original asks for is not checked (it is worked out from the RomFS, 0x0010DC6C) |
+| panic | 0x0010A98C | `albw::sdk::panic`: stops with the result code. Not reached: no stand-in fails |
+
+**What main skips:** the graphics system's start (0x00101E00, called with the "Framework" heap current). On the 3DS it
+makes a 0x2C-byte singleton (0x0070BB50, constructor 0x00103D30) that carves VRAM at 0x1F000000. It is skipped on both
+sides of the test, so ours leaves "Framework" without that block and the create argument's +0x3C (the singleton's address)
+at 0.
+
+**What stops the program:** the destructors nothing runs before exit. Each one calls `albw::notPorted` with its address:
+- the main thread's, 0x0048A2A0;
+- the managers' singleton disposers past their check: 0x004A1568 to 0x004A15B8, 0x0048B9D0 and 0x0048E43C;
+- the default factory's, 0x00689574;
+- the devices', 0x0049048C and 0x0048A130;
+- the framework's, 0x0054D2A8;
+- the callback the framework keeps at +0x48 (0x0010D3D0).
+
+The global random generator's disposer (0x0048BFF4) is ported. Where the original reads or writes through null (no room
+for a manager, no thread manager or running thread when the current heap is asked for), ours stops at the same
+instruction's address with `albw::originalFaults` (FIX (A)).
+
+**The test** (`tests/differential/test_startup.py`, through `tests/objects/startup_run.py`) runs the original's main in
+Unicorn to 0x00101140 and ours in `tests/objects/startup_cli.cpp`, with the system calls answered the same way on both
+sides. After main and after each further operation it compares:
+- every heap of the tree;
+- the heap manager's globals and the device memory;
+- the thread manager and main thread, the random generator, both managers with their factory and devices;
+- the framework's members;
+- the system calls made, in order.
+
+The further operations:
+- each createInstance again;
+- the random generator's disposer destroyed;
+- `new` with no heap given;
+- the main device mounted under other names (a long one, one past the 0x40000-character cap, an empty one at another
+  address);
+- the managers and the main thread made anew in heaps of every size around what they need, with and without a heap manager;
+- sead's start-up alone, over device memory and arenas of every size around what it needs. The fault cases check that ours
+  stops at the original's faulting instruction.
+
+The branches no case reaches are listed in the test with their reasons.
+
+**Next**, each a story: main's calls after 0x00101140, in order:
+- "GraphicSystem" (0x00101160), stored at +0x28 of the graphics singleton;
+- the framework's slot +0x98 with it;
+- 0x00103198 (to 0x001060C0);
+- 0x00101E6C, 0x00101ED4, 0x00101FBC;
+- the word copy at 0x00712468;
+- 0x00103230 (the singleton at 0x00711F50, 0x84 bytes, constructor 0x00105DBC);
+- 0x001031B4, 0x00103220;
+- the framework's run, slot +0x10.
+
+Also: the graphics system's start (0x00101E00, 0x00103D30); the managers' teardown (the destructors listed above, 0x00102130
+unmounting "rom", operator delete 0x0058FA08); the RomFS work size worked out from the RomFS (0x0010DC6C); the threads'
+blocking queue and the 3DS thread services.
+
 ## Read-only data
 
 The read-only and data segments hold code addresses (41,227 and 419 words equal a function's start), data addresses (1,002
@@ -487,9 +590,7 @@ Breaks:
 
 ## Follow-ups
 
-- **The managers' start-up:** the rest of sead's start-up and main (0x0010B480, 0x0010CDB8, 0x00100F68): ThreadMgr
-  (0x0010DB24), the singleton at 0x00715388 (0x0010D5C8), ResourceMgr (0x0010C894), FileDeviceMgr (0x0010C930) and the
-  framework (0x00102070), which make the heaps listed above.
+- **The start-up past 0x00101140** and the rest listed under "The start-up", Next.
 - **operator delete** (0x0058FA08) frees through the heap holding the pointer (findContainHeap, then free), for the
   story that brings in the first game class freed with `delete`.
 - **ALBW-109:** `tools/ref.py` and `tools/field_atlas.py`, the per-class evidence.
@@ -503,6 +604,9 @@ Breaks:
 - What the zero words inside some vtables stand for, and whether any class has a second vtable (multiple inheritance).
 - Whether the game sorts, hashes or compares objects by address.
 - Of the free functions with a pointer parameter, how many reach game objects rather than structs of scalars.
+- The RomFS work size the original asks for at start-up (0x0010D0F4, worked out from the RomFS); ours stands in 0x1000.
+- The names of the two framework classes between sead's and the game's, of the "ctr" device's classes, and of the
+  resource manager's second and third lists.
 - The root heap's size on a console (0x3850000 worked out from the exheader, the kernel's own figure not read) and the
   device memory's address (0x14000000 on our side).
 - Whether the game ever empties a heap that adjust shrank to its own object.

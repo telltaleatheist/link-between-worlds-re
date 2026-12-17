@@ -1,0 +1,82 @@
+// sead's file-device manager as the start-up makes it: the RomFS mounted, and the main device made and mounted under
+// the empty name (docs/native-objects.md, "The start-up"). Class names follow sead's where the binary's strings and
+// layouts match it; the two inside the main device are named for what they hold (the binary has no type names).
+#ifndef ALBW_GAME_SEAD_FILE_DEVICE_H
+#define ALBW_GAME_SEAD_FILE_DEVICE_H
+
+#include <cstdint>
+
+#include "game/sead/disposer.h"
+#include "game/sead/list.h"
+#include "game/sead/safe_string.h"
+#include "game/sead/singleton.h"
+
+namespace sead {
+
+class Heap;
+
+// sead::FileDevice (vtable 0x006F4E30): a named source of files.
+class FileDevice : public IDisposer {
+public:
+    // The constructor inlined in 0x0010D78C and 0x0010CAE0: the device joins no list, takes `driveName` (at most 31
+    // characters) and allows access.
+    FileDevice(const SafeString& driveName_, uint32_t address3ds);
+
+    TListMember<FileDevice> listNode;   // +0x10: its place in the manager's list of mounted devices
+    FixedSafeString<32> driveName;      // +0x20
+    uint8_t permission = 1;             // +0x4C
+};
+
+// The device the main device works through (vtable 0x006F7140 for its base, 0x006F53F0 for itself, 0x58 bytes),
+// made with the name "ctr" (0x0010D8F4).
+class CtrFileDevice : public FileDevice {
+public:
+    static constexpr uint32_t k3dsSize = 0x58;
+    CtrFileDevice(const SafeString& driveName_, uint32_t address3ds);   // 0x0010CAE0, then the final vtable
+    ~CtrFileDevice() override;   // 0x0048A130 (vtable slot 0): not ported, stops the program
+
+    uint32_t m50 = 0;   // +0x50
+    uint8_t m54 = 0;    // +0x54
+};
+
+// sead::MainFileDevice (vtable 0x006F58A8, 0x54 bytes), named "main" (0x0010D8D4).
+class MainFileDevice : public FileDevice {
+public:
+    static constexpr uint32_t k3dsSize = 0x54;
+    MainFileDevice(Heap* heap, uint32_t address3ds);   // 0x0010D78C
+    ~MainFileDevice() override;   // 0x0049048C (vtable slot 0): not ported, stops the program
+
+    CtrFileDevice* fileDevice = nullptr;   // +0x50: made in `heap` (the current heap when null)
+};
+
+// sead::FileDeviceMgr (0x28 bytes; its instance at 0x00714F90, its singleton disposer at +0x00 and 0x00714F94).
+class FileDeviceMgr {
+public:
+    static constexpr uint32_t k3dsSize = 0x28;
+    // What the RomFS mount is asked for (0x0010C9B8): 16 files and 16 folders open at once, with its cache.
+    static constexpr int32_t kRomMaxFile = 16;
+    static constexpr int32_t kRomMaxDirectory = 16;
+
+    static FileDeviceMgr* instance();
+    static FileDeviceMgr* createInstance(Heap* heap);   // 0x0010C930
+
+    FileDeviceMgr(Heap* disposerHeap, uint32_t address3ds);   // inlined in 0x0010C930
+    // 0x0010D638: the device takes `name` unless it is the empty string by its characters, and goes at the end of
+    // the list of mounted devices.
+    void mount(FileDevice* device, const SafeString& name);
+
+    static FileDeviceMgr* sInstance;                                // 0x00714F90
+    static SingletonDisposer<FileDeviceMgr>* sSingletonDisposer_;   // 0x00714F94
+    static void deleteSingleton_();   // what 0x0048E43C does past its check: not ported, stops the program
+
+    SingletonDisposer<FileDeviceMgr> singletonDisposer;   // +0x00
+    ListImpl devices;                                     // +0x10
+    FileDevice* defaultDevice = nullptr;                  // +0x1C
+    MainFileDevice* mainDevice = nullptr;                 // +0x20
+    void* romWorkMemory = nullptr;                        // +0x24: the RomFS mount's work memory
+    uint32_t romWorkSize = 0;                             // what was asked for it (on the 3DS only nn::fs keeps it)
+};
+
+}  // namespace sead
+
+#endif

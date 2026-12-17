@@ -12,8 +12,10 @@ ninja -C build -k 0 -j 10 albw_game                                   # every so
 python3 tools/native_report.py build --log build.log                  # sort the failures by cause (or let it run ninja)
 ```
 
-- `albw_native` (src/app/main.cpp) opens an SDL3 window and quits. With `SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy`
-  it prints the driver name and exits 0 (checked on macOS, Apple Silicon).
+- `albw_native` (src/app/main.cpp) runs the game's start-up as far as it is ported (the `albw_startup` library;
+  docs/native-objects.md, "The start-up"), prints the heap tree it built, opens an SDL3 window and quits. With
+  `SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy` it prints the heap tree and the driver name and exits 0 (checked on
+  macOS, Apple Silicon).
 - `albw_game` is an object library: one object per source file, no link. It is left out of the default target (a plain
   `ninja` builds the program and the tests), because the files below fail on purpose and the first failure would stop the
   build; build it by name with `-k 0`. The flags that decide what the code computes are in `shared/game_flags.txt`, one

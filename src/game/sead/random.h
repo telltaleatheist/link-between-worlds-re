@@ -1,0 +1,41 @@
+// sead::Random (xorshift128) and the global instance the start-up makes (docs/native-objects.md, "The start-up").
+#ifndef ALBW_GAME_SEAD_RANDOM_H
+#define ALBW_GAME_SEAD_RANDOM_H
+
+#include <cstdint>
+
+#include "game/sead/singleton.h"
+
+namespace sead {
+
+class Heap;
+
+class Random {
+public:
+    Random();                      // 0x0010FD28: seeded from the system tick's low 32 bits
+    void init(uint32_t seed);      // inlined in 0x0010FD28
+
+    uint32_t state[4];             // +0x00
+};
+
+// The random generator made at start-up (0x00715388, 0x20 bytes, its singleton disposer at +0x10 and 0x0071538C).
+// Named after what it holds: sead's own name for it is not in the binary.
+class GlobalRandom : public Random {
+public:
+    static constexpr uint32_t k3dsSize = 0x20;
+
+    static GlobalRandom* instance();
+    static GlobalRandom* createInstance(Heap* heap);   // 0x0010D5C8
+
+    GlobalRandom(Heap* disposerHeap, uint32_t address3ds);
+
+    static GlobalRandom* sInstance;                                // 0x00715388
+    static SingletonDisposer<GlobalRandom>* sSingletonDisposer_;   // 0x0071538C
+    static void deleteSingleton_();   // 0x0048BFF4 past its check: the instance is forgotten, nothing destroyed
+
+    SingletonDisposer<GlobalRandom> singletonDisposer;   // +0x10
+};
+
+}  // namespace sead
+
+#endif

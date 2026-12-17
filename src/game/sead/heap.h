@@ -12,6 +12,7 @@
 #include "game/sead/critical_section.h"
 #include "game/sead/disposer.h"
 #include "game/sead/list.h"
+#include "game/sead/thread.h"
 
 namespace sead {
 
@@ -118,21 +119,6 @@ private:
     std::mutex hostLock_;   // the host's list of blocks only; nothing of the original's
 };
 
-class Thread {
-public:
-    Heap* currentHeap;    // +0x68
-};
-
-// sead::ThreadMgr (its instance is 0x00715430). The thread running the caller was a TLS slot whose index the
-// manager holds at +0x24 (0x0010E294 reads it); here it is a C++ thread_local.
-class ThreadMgr {
-public:
-    static ThreadMgr* instance();
-    static void setInstance(ThreadMgr* mgr);
-    Thread* getCurrentThread() const;
-    void setCurrentThread(Thread* thread);
-};
-
 // What a failed allocation tells the heap manager's callback: built on the stack by 0x0049CBE4.
 struct AllocFailedCallbackArg {
     Heap* heap;                 // +0x00
@@ -214,6 +200,9 @@ private:
 
 // 0x0010BAB4 operator new(u32 size): from the current heap, aligned to 4; null when there is no heap or it is full.
 void* allocFromCurrentHeap(uint32_t size, std::size_t host_size);
+// 0x0010CF28 operator new(u32 size, Heap* heap, s32 alignment), and 0x0010CEE0, its new[], the same code: from
+// `heap`, or the current heap when that is null; null when there is no heap or it is full.
+void* allocFromHeap(uint32_t size, Heap* heap, int32_t alignment, std::size_t host_size);
 
 }  // namespace sead
 
@@ -224,6 +213,13 @@ namespace albw {
 template <class T, class... Args>
 T* game_new(Args&&... args) {
     void* p = sead::allocFromCurrentHeap(T::k3dsSize, sizeof(T));
+    return p ? new (p) T(std::forward<Args>(args)...) : nullptr;
+}
+
+// `new (heap, alignment) T(args)`: the same from `heap` (the current heap when null).
+template <class T, class... Args>
+T* game_new_in(sead::Heap* heap, int32_t alignment, Args&&... args) {
+    void* p = sead::allocFromHeap(T::k3dsSize, heap, alignment, sizeof(T));
     return p ? new (p) T(std::forward<Args>(args)...) : nullptr;
 }
 

@@ -58,7 +58,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00101F74	12	honest	src/work5/templater/gen/func_00101F74.cpp	sdk/system	sandwich-wide: 13 unlabelled between 00101BE8 and 00102130	src/work5/templater/gen/func_00101F74.cpp (upstream source, built natively)	upstream_sdk_system_1		free
 00101F80	60	honest	src/work7/gpt23/func_00101F80.cpp	sdk/system	sandwich-wide: 13 unlabelled between 00101BE8 and 00102130				free
 00101FBC	180	unmatched		sdk/system	sandwich-wide: 13 unlabelled between 00101BE8 and 00102130				
-00102070	84	unmatched		sdk/system	sandwich-wide: 13 unlabelled between 00101BE8 and 00102130				
+00102070	84	unmatched		sdk/system	sandwich-wide: 13 unlabelled between 00101BE8 and 00102130	src/game/app/app_framework.cpp albw::AppFramework::AppFramework	startup_chain		
 001020C4	44	honest	src/work7/gpt23/func_001020C4.cpp	sdk/system	sandwich-wide: 13 unlabelled between 00101BE8 and 00102130				free
 001020F0	48	honest	src/work8/lead/matched_1020/001020F0.cpp	sdk/system	sandwich-wide: 13 unlabelled between 00101BE8 and 00102130				casts
 00102120	16	honest	src/work8/audit_reloc/fix/src/00102120.cpp	sdk/system	sandwich-wide: 13 unlabelled between 00101BE8 and 00102130				free
@@ -187,9 +187,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00105960	708	unmatched		sdk/system	callers: all 2 callers are sdk/system				
 00105C24	20	honest	src/work7/gpt23/func_00105C24.cpp	sdk/system	callers: all 2 callers are sdk/system	src/work7/gpt23/func_00105C24.cpp (upstream source, built natively)	upstream_sdk_system_1		free
 00105C38	36	honest	src/work8/lead/matched_1020/00105C38_replace_pragma1126.c	unknown	no evidence	src/work8/lead/matched_1020/00105C38_replace_pragma1126.c (upstream source, built natively)	upstream_unknown_1		free
-00105C5C	4	honest	src/work7/gpt15/func_00105C5C.cpp	unknown	no evidence				free
-00105C60	4	honest	src/work8/audit_reloc/fix/src/00105C60.cpp	unknown	no evidence				free
-00105C64	24	honest	src/work7/gpt15/func_00105C64.cpp	unknown	no evidence				free
+00105C5C	4	honest	src/work7/gpt15/func_00105C5C.cpp	unknown	no evidence	src/game/app/app_framework.cpp albw::runStartUp (a nop falling into 0x00105C60)	startup_chain		free
+00105C60	4	honest	src/work8/audit_reloc/fix/src/00105C60.cpp	unknown	no evidence	src/game/app/app_framework.cpp albw::runStartUp (a branch to 0x0010B47C)	startup_chain		free
+00105C64	24	honest	src/work7/gpt15/func_00105C64.cpp	unknown	no evidence	src/game/sead/framework.h sead::Framework105C64::Framework105C64	startup_chain		free
 00105C7C	320	unmatched		unknown	no evidence				
 00105DBC	628	unmatched		unknown	no evidence				
 00106030	144	unmatched		unknown	no evidence				
@@ -294,7 +294,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00109758	56	honest	src/work7/gpt15/variants/00109758/v19.cpp	engine	sandwich: 6 unlabelled between 00109698 and 0010983C				layout
 00109790	20	honest	src/work7/gpt15/func_00109790.cpp	engine	sandwich: 6 unlabelled between 00109698 and 0010983C	src/work7/gpt15/func_00109790.cpp (upstream source, built natively)	upstream_engine_1		free
 001097A4	88	unmatched		engine	sandwich: 6 unlabelled between 00109698 and 0010983C				
-001097FC	64	honest	src/work7/gpt15/variants/001097FC/v0.cpp	engine	sandwich: 6 unlabelled between 00109698 and 0010983C				layout
+001097FC	64	honest	src/work7/gpt15/variants/001097FC/v0.cpp	engine	sandwich: 6 unlabelled between 00109698 and 0010983C	src/game/sead/framework.cpp sead::Framework1097FC::Framework1097FC	startup_chain		layout
 0010983C	44	honest	src/work7/gpt23/func_0010983C.cpp	engine	sdk: albw-native area 'os-memory/heap'	src/game/sead/heap.cpp sead::HeapMgr::setCurrentHeap_	native_objects_demo_queue34		layout
 00109868	156	unmatched		engine	sdk: albw-native area 'os-memory/heap'				
 00109904	72	honest	src/work7/gpt15/variants/00109904/v0.cpp	engine	sandwich: 5 unlabelled between 00109868 and 00109D6C				free
@@ -359,8 +359,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010B3EC	32	honest	src/work7/gpt15/variants/0010B3EC/v0.cpp	engine	sdk: albw-native area 'framework'				layout
 0010B40C	12	honest	src/work5/templater/gen/func_0010B40C.cpp	engine	sandwich: 9 unlabelled between 0010B3EC and 0010B830				layout
 0010B418	100	honest	src/work8/lead/matched_1020/0010B418_replace_pragma1126.c	engine	sandwich: 9 unlabelled between 0010B3EC and 0010B830				casts
-0010B47C	4	honest	src/work8/lead/matched_1020/0010B47C.cpp	engine	sandwich: 9 unlabelled between 0010B3EC and 0010B830				free
-0010B480	460	unmatched		engine	sandwich: 9 unlabelled between 0010B3EC and 0010B830				
+0010B47C	4	honest	src/work8/lead/matched_1020/0010B47C.cpp	engine	sandwich: 9 unlabelled between 0010B3EC and 0010B830	src/game/sead/framework.cpp sead::GameFramework::initialize (a nop falling into it)	startup_chain		free
+0010B480	460	unmatched		engine	sandwich: 9 unlabelled between 0010B3EC and 0010B830	src/game/sead/framework.cpp sead::GameFramework::initialize	startup_chain		
 0010B64C	136	honest	src/work8/lead/matched_1020/0010B64C_replace_pragma1126.c	engine	sandwich: 9 unlabelled between 0010B3EC and 0010B830				casts
 0010B6D4	12	honest	src/work5/templater/gen/func_0010B6D4.cpp	engine	sandwich: 9 unlabelled between 0010B3EC and 0010B830	src/work5/templater/gen/func_0010B6D4.cpp (upstream source, built natively)	upstream_engine_1		free
 0010B6E0	196	unmatched		engine	sandwich: 9 unlabelled between 0010B3EC and 0010B830				
@@ -368,7 +368,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010B7D8	88	unmatched		engine	sandwich: 9 unlabelled between 0010B3EC and 0010B830				
 0010B830	44	honest	src/work7/gpt15/variants/0010B830/v1.cpp	engine	sdk: albw-native area 'framework'				layout
 0010B85C	36	honest	src/work7/gpt15/variants/0010B85C/v0.cpp	engine	sandwich: 4 unlabelled between 0010B830 and 0010B954				layout
-0010B880	112	honest	src/work8/lead/matched_1020/0010B880.c	engine	sandwich: 4 unlabelled between 0010B830 and 0010B954				casts
+0010B880	112	honest	src/work8/lead/matched_1020/0010B880.c	engine	sandwich: 4 unlabelled between 0010B830 and 0010B954	src/game/sead/framework.cpp sead::GameFrameworkCtr::GameFrameworkCtr	startup_chain		casts
 0010B8F0	64	honest	src/work7/gpt15/variants/0010B8F0/v1.cpp	engine	sandwich: 4 unlabelled between 0010B830 and 0010B954				layout
 0010B930	36	honest	src/work7/gpt15/variants/0010B930/v1.cpp	engine	sandwich: 4 unlabelled between 0010B830 and 0010B954				layout
 0010B954	268	unmatched		engine	sdk: albw-native area 'os-memory/heap'	src/game/sead/exp_heap.cpp sead::ExpHeap::create (in a parent)	exp_heap_create,exp_heap_tree		
@@ -388,7 +388,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010BE9C	24	unmatched		sdk/system	callers: all 6 callers are sdk/system				
 0010BEB4	16	honest	src/work7/gpt15/func_0010BEB4.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free
 0010BEC4	152	honest	src/work8/lead/matched_1020/0010BEC4.cpp	engine	sdk: albw-native area 'framework'				layout
-0010BF5C	120	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
+0010BF5C	120	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sead/framework.cpp sead::ScreenSetup::ScreenSetup	startup_chain		
 0010BFD4	40	unmatched		sdk/system	sandwich: 2 unlabelled between 0010BF5C and 0010C0B8				
 0010BFFC	188	unmatched		sdk/system	sandwich: 2 unlabelled between 0010BF5C and 0010C0B8				
 0010C0B8	8	honest	src/work5/templater/gen/func_0010C0B8.cpp	sdk/system	sdk: albw-native area 'os-threads/sync'				free
@@ -415,21 +415,21 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010C7E0	24	honest	src/work7/gpt15/func_0010C7E0.cpp	graphics-code	sandwich: 3 unlabelled between 0010C58C and 0010C7F8				layout
 0010C7F8	108	honest	src/work7/ds1/func_0010C7F8.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
 0010C864	48	honest	src/work7/gpt15/variants/0010C864/v0.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
-0010C894	100	honest	src/work7/ds1/t_s2.cpp	unknown	no evidence				layout
+0010C894	100	honest	src/work7/ds1/t_s2.cpp	unknown	no evidence	src/game/sead/resource_mgr.cpp sead::ResourceMgr::createInstance	startup_chain		layout
 0010C8F8	16	honest	src/work7/ds7/hid/ptr1.cpp	engine	callers: all 2 callers are engine				layout
 0010C908	40	honest	src/work7/gpt23/func_0010C908.cpp	unknown	no evidence				layout
-0010C930	284	unmatched		unknown	no evidence				
-0010CA4C	96	unmatched		unknown	no evidence				
+0010C930	284	unmatched		unknown	no evidence	src/game/sead/file_device.cpp sead::FileDeviceMgr::createInstance, FileDeviceMgr	startup_chain		
+0010CA4C	96	unmatched		unknown	no evidence	src/game/sead/framework.cpp sead::GameFramework::GameFramework	startup_chain		
 0010CAAC	52	honest	src/work7/gpt15/variants/0010CAAC/v0.cpp	unknown	no evidence				layout
-0010CAE0	264	unmatched		unknown	no evidence				
+0010CAE0	264	unmatched		unknown	no evidence	src/game/sead/file_device.cpp sead::CtrFileDevice::CtrFileDevice, FileDevice	startup_chain		
 0010CBE8	148	unmatched		unknown	no evidence	src/game/sead/exp_heap.cpp sead::ExpHeap::createFreeBlock_	exp_heap_alloc_free,exp_heap_create		
 0010CC7C	144	unmatched		unknown	no evidence	src/game/sead/exp_heap.cpp sead::ExpHeap::create (at an address)	exp_heap_create,native_objects_demo_queue34		
 0010CD0C	172	unmatched		unknown	no evidence	src/game/sead/exp_heap.cpp sead::ExpHeap::ExpHeap	exp_heap_create,exp_heap_alloc_free		
-0010CDB8	196	unmatched		unknown	no evidence				
+0010CDB8	196	unmatched		unknown	no evidence	src/game/sead/framework.cpp sead::Framework::initialize	startup_chain		
 0010CE7C	84	honest	src/work8/lead/matched_1020/0010CE7C.cpp	engine	sdk: albw-native area 'framework'	src/game/sead/disposer.cpp sead::IDisposer::IDisposer	exp_heap_tree		layout
 0010CED0	16	honest	src/work7/gpt15/func_0010CED0.cpp	engine	sandwich: 1 unlabelled between 0010CE7C and 0010CEE0				layout
-0010CEE0	72	honest	src/work7/gpt23/func_0010CEE0.cpp	engine	sdk: albw-native area 'os-memory/heap'				layout
-0010CF28	72	honest	src/work7/ds1/func_0010CF28.cpp	engine	sdk: albw-native area 'os-memory/heap'				layout
+0010CEE0	72	honest	src/work7/gpt23/func_0010CEE0.cpp	engine	sdk: albw-native area 'os-memory/heap'	src/game/sead/heap.cpp sead::allocFromHeap (operator new[])	startup_chain		layout
+0010CF28	72	honest	src/work7/ds1/func_0010CF28.cpp	engine	sdk: albw-native area 'os-memory/heap'	src/game/sead/heap.cpp sead::allocFromHeap (operator new)	startup_chain		layout
 0010CF70	12	honest	src/work8/lead/matched_1020/0010CF70.cpp	engine	sandwich: 1 unlabelled between 0010CF28 and 0010CF7C				casts
 0010CF7C	324	honest	src/work8/opus_fam/a1/006563C8.cpp	engine	sdk: albw-native area 'framework'				layout
 0010D0C0	44	honest	src/work7/ds7/hid/_bulk_0010be44.cpp	engine	sandwich-wide: 13 unlabelled between 0010CF7C and 0010D8FC				layout
@@ -441,16 +441,16 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010D370	64	honest	src/work8/lead/matched_1020/0010D370_replace_pragma1126.c	engine	sandwich-wide: 13 unlabelled between 0010CF7C and 0010D8FC				casts
 0010D3B0	32	honest	src/work8/opus_tiny/f10D3B0.cpp	engine	sandwich-wide: 13 unlabelled between 0010CF7C and 0010D8FC				layout
 0010D3D0	32	honest	src/work8/opus_tiny/f10D3D0.cpp	engine	sandwich-wide: 13 unlabelled between 0010CF7C and 0010D8FC				layout
-0010D3F0	472	unmatched		engine	sandwich-wide: 13 unlabelled between 0010CF7C and 0010D8FC				
-0010D5C8	112	honest	src/work8/lead/matched_1020/0010D5C8.cpp	engine	sandwich-wide: 13 unlabelled between 0010CF7C and 0010D8FC				layout
-0010D638	340	honest	src/work8/lead/matched_1020/0010D638.cpp	engine	sandwich-wide: 13 unlabelled between 0010CF7C and 0010D8FC				layout
-0010D78C	368	unmatched		engine	sandwich-wide: 13 unlabelled between 0010CF7C and 0010D8FC				
+0010D3F0	472	unmatched		engine	sandwich-wide: 13 unlabelled between 0010CF7C and 0010D8FC	src/game/sead/resource_mgr.cpp sead::ResourceMgr::ResourceMgr, registerFactory	startup_chain		
+0010D5C8	112	honest	src/work8/lead/matched_1020/0010D5C8.cpp	engine	sandwich-wide: 13 unlabelled between 0010CF7C and 0010D8FC	src/game/sead/random.cpp sead::GlobalRandom::createInstance	startup_chain		layout
+0010D638	340	honest	src/work8/lead/matched_1020/0010D638.cpp	engine	sandwich-wide: 13 unlabelled between 0010CF7C and 0010D8FC	src/game/sead/file_device.cpp sead::FileDeviceMgr::mount	startup_chain		layout
+0010D78C	368	unmatched		engine	sandwich-wide: 13 unlabelled between 0010CF7C and 0010D8FC	src/game/sead/file_device.cpp sead::MainFileDevice::MainFileDevice	startup_chain		
 0010D8FC	124	unmatched		engine	string: RootHeap (1)	src/game/sead/heap.cpp sead::HeapMgr::initialize (arena)	exp_heap_tree		
 0010D978	172	unmatched		engine	string: RootHeap (1)	src/game/sead/heap.cpp sead::HeapMgr::initialize (size)	exp_heap_tree		
 0010DA24	24	honest	src/work7/gpt15/func_0010DA24.cpp	sdk/system	sdk: albw-native area 'time'				free
-0010DA3C	64	honest	src/work8/lead/matched_1020/0010DA3C.c	unknown	no evidence				casts
+0010DA3C	64	honest	src/work8/lead/matched_1020/0010DA3C.c	unknown	no evidence	src/game/sead/framework.cpp sead::Framework::Framework	startup_chain		casts
 0010DA7C	168	unmatched		engine	sdk: albw-native area 'framework'	src/game/sead/disposer.cpp sead::IDisposer::IDisposer (heap, option)	exp_heap_alloc_free,exp_heap_resize,exp_heap_create,exp_heap_tree,native_objects_demo_queue34		
-0010DB24	108	honest	src/work7/ds1/func_0010DB24.cpp	engine	sandwich: 1 unlabelled between 0010DA7C and 0010DB90				layout
+0010DB24	108	honest	src/work7/ds1/func_0010DB24.cpp	engine	sandwich: 1 unlabelled between 0010DA7C and 0010DB90	src/game/sead/thread.cpp sead::ThreadMgr::createInstance	startup_chain		layout
 0010DB90	32	honest	src/work7/gpt15/variants/0010DB90/v0.cpp	engine	sdk: albw-native area 'os-memory/heap'	src/game/sead/heap.cpp sead::HeapMgr::getCurrentHeap	native_objects_demo_queue34		layout
 0010DBB0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_1		free
 0010DBB4	8	honest	src/work5/templater/gen/func_0010DBB4.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free
@@ -465,9 +465,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010E0B8	40	honest	src/work8/lead/matched_1020/0010E0B8_replace_arity2.cpp	engine	sandwich: 1 unlabelled between 0010DF58 and 0010E0E0	src/game/sead/heap.cpp sead::Arena::initialize	exp_heap_tree		layout
 0010E0E0	124	honest	src/work7/ds1/func_0010E0E0.cpp	engine	sdk: albw-native area 'os-memory/heap'				layout
 0010E15C	108	honest	src/work7/ds1/func_0010E15C.cpp	engine	sdk: albw-native area 'os-memory/heap'				layout
-0010E1C8	4	honest	src/work8/lead/matched_1020/0010E1C8.cpp	unknown	no evidence				free
-0010E1CC	132	unmatched		unknown	no evidence				
-0010E250	68	honest	src/work8/lead/matched_1020/0010E250.cpp	unknown	no evidence				layout
+0010E1C8	4	honest	src/work8/lead/matched_1020/0010E1C8.cpp	unknown	no evidence	src/game/sead/thread.cpp sead::ThreadMgr::initMainThread (the nop before it)	startup_chain		free
+0010E1CC	132	unmatched		unknown	no evidence	src/game/sead/thread.cpp sead::ThreadMgr::initMainThread	startup_chain		
+0010E250	68	honest	src/work8/lead/matched_1020/0010E250.cpp	unknown	no evidence	src/game/sead/thread.cpp sead::ThreadMgr::ThreadMgr	startup_chain		layout
 0010E294	16	honest	src/work8/lead/matched_1020/0010E294.cpp	sdk/system	sdk: albw-native area 'os-threads/sync'				casts
 0010E2A4	268	honest	src/work8/lead/matched_1020/0010E2A4_replace_drafter_1211.cpp	engine	sdk: albw-native area 'os-memory/heap'	src/game/sead/heap.cpp sead::HeapMgr::findContainHeap	exp_heap_tree		layout
 0010E3B0	20	honest	src/work7/gpt15/func_0010E3B0.cpp	crt/runtime	sdk: albw-native area 'crt/libc'				free
@@ -489,7 +489,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010EEE0	8	honest	src/work5/templater/gen/func_0010EEE0.cpp	sdk/system	sdk: albw-native area 'os-threads/sync'				free
 0010EEE8	48	honest	src/work7/gpt15/variants/0010EEE8/v0.cpp	unknown	no evidence	src/game/sead/critical_section.h sead::CriticalSection::CriticalSection (heap)	exp_heap_alloc_free,exp_heap_resize,exp_heap_create,exp_heap_tree,native_objects_demo_queue34		layout
 0010EF18	196	unmatched		unknown	no evidence	src/game/sead/heap.cpp sead::Heap::findContainHeap_	exp_heap_tree		
-0010EFDC	204	unmatched		unknown	no evidence				
+0010EFDC	204	unmatched		unknown	no evidence	src/game/sead/thread.cpp sead::Thread::Thread	startup_chain		
 0010F0A8	136	unmatched		unknown	no evidence	src/game/sead/exp_heap.cpp sead::ExpHeap::pushToFreeList_	exp_heap_alloc_free,exp_heap_resize		
 0010F130	172	unmatched		unknown	no evidence	src/game/sead/exp_heap.cpp sead::ExpHeap::mergeFreeBlocks_	exp_heap_alloc_free,exp_heap_resize		
 0010F1DC	28	honest	src/work8/lead/matched_1020/0010F1DC.cpp	engine	sdk: albw-native area 'framework'	src/game/sead/list.cpp sead::ListNode::insertFront_	exp_heap_alloc_free,exp_heap_resize		layout
@@ -501,8 +501,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010F7EC	160	unmatched		unknown	no evidence				
 0010F88C	44	honest	src/work7/gpt23/func_0010F88C.cpp	unknown	no evidence	src/work7/gpt23/func_0010F88C.cpp (upstream source, built natively)	upstream_unknown_1		free
 0010F8B8	48	unmatched		unknown	no evidence	src/game/common/lz_leaves.cpp fill_words	leaf_ptr_fill_words		
-0010F8E8	60	honest	src/work7/gpt23/func_0010F8E8.cpp	unknown	no evidence				layout
-0010F924	52	unmatched		unknown	no evidence				
+0010F8E8	60	honest	src/work7/gpt23/func_0010F8E8.cpp	unknown	no evidence	src/game/sead/thread.cpp sead::MessageQueue::allocate	startup_chain		layout
+0010F924	52	unmatched		unknown	no evidence	src/game/sead/thread.cpp sead::MessageQueue::MessageQueue	startup_chain		
 0010F958	24	honest	src/work7/gpt15/func_0010F958.cpp	unknown	no evidence				layout
 0010F970	60	honest	src/work7/gpt15/variants/0010F970/v0.cpp	unknown	no evidence				layout
 0010F9AC	412	unmatched		unknown	no evidence				
@@ -510,7 +510,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010FBAC	188	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'				
 0010FC68	32	honest	src/work7/gpt15/variants/0010FC68/v0.cpp	unknown	no evidence				free
 0010FC88	160	unmatched		engine	sdk: albw-native area 'framework'				
-0010FD28	116	honest	src/work7/ds1/func_0010FD28.cpp	engine	sdk: albw-native area 'math'				free
+0010FD28	116	honest	src/work7/ds1/func_0010FD28.cpp	engine	sdk: albw-native area 'math'	src/game/sead/random.cpp sead::Random::Random, init	startup_chain		free
 0010FD9C	740	unmatched		unknown	no evidence				
 00110080	76	honest	src/work7/gpt23/func_00110080.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
 001100CC	76	honest	src/work7/gpt15/variants/001100CC/v1.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
@@ -16001,7 +16001,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048BDDC	268	honest	src/work8/lead/matched_1020/0048BDDC.c	unknown	no evidence				casts
 0048BEE8	212	unmatched		unknown	no evidence				
 0048BFBC	56	excluded_library		unknown	no evidence				
-0048BFF4	52	honest	src/work7/gpt19/func_0048BFF4.cpp	unknown	no evidence				layout
+0048BFF4	52	honest	src/work7/gpt19/func_0048BFF4.cpp	unknown	no evidence	src/game/sead/random.cpp sead::GlobalRandom::deleteSingleton_ (the singleton disposer's destructor)	startup_chain		layout
 0048C028	112	hack	src/work8/perm_local/imported/func_0048C028.c	unknown	no evidence				free
 0048C098	40	honest	src/work7/gpt19/func_0048C098.cpp	unknown	no evidence				free
 0048C0C0	44	honest	src/work7/gpt27/func_0048C0C0.cpp	unknown	no evidence				layout

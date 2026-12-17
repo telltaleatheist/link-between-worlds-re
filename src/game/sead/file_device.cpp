@@ -1,0 +1,86 @@
+// sead's file-device manager's start-up, decompiled by hand.
+#include "game/sead/file_device.h"
+
+#include "game/common/not_ported.h"
+#include "game/sdk/ctr_host.h"
+#include "game/sead/heap.h"
+
+namespace sead {
+
+namespace {
+const char kMainDriveName[] = "main";   // 0x0010D8D4
+const char kCtrDriveName[] = "ctr";     // 0x0010D8F4
+}  // namespace
+
+FileDeviceMgr* FileDeviceMgr::sInstance;
+SingletonDisposer<FileDeviceMgr>* FileDeviceMgr::sSingletonDisposer_;
+
+FileDevice::FileDevice(const SafeString& driveName_, uint32_t address3ds) : IDisposer(address3ds), listNode(this) {
+    driveName.copy(driveName_);
+}
+
+CtrFileDevice::CtrFileDevice(const SafeString& driveName_, uint32_t address3ds) : FileDevice(driveName_, address3ds) {}
+
+CtrFileDevice::~CtrFileDevice() {
+    albw::notPorted(0x0048A130);
+}
+
+// 0x0010D78C sead::MainFileDevice::MainFileDevice
+MainFileDevice::MainFileDevice(Heap* heap, uint32_t address3ds) : FileDevice(SafeString(kMainDriveName), address3ds) {
+    void* block = allocFromHeap(CtrFileDevice::k3dsSize, heap, 4, sizeof(CtrFileDevice));
+    fileDevice = block ? new (block) CtrFileDevice(SafeString(kCtrDriveName), Heap::address3ds(block)) : nullptr;
+}
+
+MainFileDevice::~MainFileDevice() {
+    albw::notPorted(0x0049048C);
+}
+
+FileDeviceMgr* FileDeviceMgr::instance() { return sInstance; }
+
+// 0x0010C930 sead::FileDeviceMgr::createInstance. With no room the instance stays null.
+FileDeviceMgr* FileDeviceMgr::createInstance(Heap* heap) {
+    if (!sInstance) {
+        void* block = allocFromHeap(k3dsSize, heap, 4, sizeof(FileDeviceMgr));
+        if (!block) {
+            sSingletonDisposer_ = nullptr;
+            sInstance = nullptr;
+            return nullptr;
+        }
+        FileDeviceMgr* mgr = new (block) FileDeviceMgr(heap, Heap::address3ds(block));
+        sSingletonDisposer_ = &mgr->singletonDisposer;
+        sInstance = mgr;
+    }
+    return sInstance;
+}
+
+// sead::FileDeviceMgr::FileDeviceMgr, inlined in 0x0010C930: with a heap manager, the RomFS mounted with work
+// memory from the heap holding the manager, then the main device made there, mounted and made the default.
+FileDeviceMgr::FileDeviceMgr(Heap* disposerHeap, uint32_t address3ds) : singletonDisposer(disposerHeap, address3ds) {
+    if (!HeapMgr::sInstance)
+        return;
+    Heap* heap = HeapMgr::findContainHeap(address3ds);
+    nn::fs::Initialize();
+    romWorkSize = nn::fs::GetRomRequiredMemorySize(kRomMaxFile, kRomMaxDirectory, true);
+    romWorkMemory = allocFromHeap(romWorkSize, heap, 4, romWorkSize);
+    nn::fs::MountRom(kRomMaxFile, kRomMaxDirectory, romWorkMemory, romWorkSize, true);   // its result is not read
+    void* block = allocFromHeap(MainFileDevice::k3dsSize, heap, 4, sizeof(MainFileDevice));
+    mainDevice = block ? new (block) MainFileDevice(heap, Heap::address3ds(block)) : nullptr;
+    if (!mainDevice)
+        albw::originalFaults(0x0010D744, "no room for the main file device: its list node is read at 0x1C");
+    mount(mainDevice, SafeString::cEmptyString);
+    defaultDevice = mainDevice;
+}
+
+// 0x0010D638 sead::FileDeviceMgr::mount
+void FileDeviceMgr::mount(FileDevice* device, const SafeString& name) {
+    if (!name.isEqual(SafeString::cEmptyString))
+        device->driveName.copy(name);
+    devices.pushBackMember(&device->listNode);
+}
+
+// 0x0048E43C past its check: the manager's destructor deletes the main device and unmounts the RomFS; not ported.
+void FileDeviceMgr::deleteSingleton_() {
+    albw::notPorted(0x0048E43C);
+}
+
+}  // namespace sead

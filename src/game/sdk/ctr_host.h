@@ -1,0 +1,57 @@
+// The 3DS system calls the game's start-up makes, as the game calls them (nn::os, nn::fs, nn::dbg), each answered
+// through one table of host functions (docs/native-objects.md, "The start-up"; docs/fixes.md, FIX (A) rows). The
+// table starts with fixed stand-ins, so the tests and headless runs give the same answers every time; the platform
+// layer installs the host's own (src/platform/ctr/ctr_host.cpp). Game code never reaches the host except through it.
+#ifndef ALBW_GAME_SDK_CTR_HOST_H
+#define ALBW_GAME_SDK_CTR_HOST_H
+
+#include <cstdint>
+
+namespace albw {
+namespace sdk {
+
+struct Host {
+    uint64_t (*systemTick)();             // svc 0x28 GetSystemTick: 268,111,856 ticks a second
+    uint32_t (*currentThreadId)();        // svc 0x37 GetThreadId on the running thread
+    int32_t (*currentThreadPriority)();   // svc 0x0B GetThreadPriority on the running thread
+    // nn::fs: the RomFS mount the file-device manager makes at start-up.
+    void (*fsInitialize)();
+    uint32_t (*romRequiredMemorySize)(int32_t maxFile, int32_t maxDirectory, bool useCache);
+    int32_t (*mountRom)(int32_t maxFile, int32_t maxDirectory, void* workMemory, uint32_t workSize, bool useCache);
+};
+
+const Host& host();
+void installHost(const Host& host);
+
+// The stand-ins: the tick counts up by kStandInTickStep from kStandInTickStep at each call; the thread is
+// kStandInThreadId at the main thread's priority, 0x30 (the exheader's); the RomFS mount succeeds and asks for
+// kStandInRomWorkSize bytes.
+extern const Host kStandIns;
+constexpr uint64_t kStandInTickStep = 0x10000;
+constexpr uint32_t kStandInThreadId = 0x20;
+constexpr int32_t kMainThreadPriority = 0x30;
+constexpr uint32_t kStandInRomWorkSize = 0x1000;
+void resetStandIns();   // the tick count back to its start
+
+// nn::dbg's panic (0x0010A98C, given a result code): the original stops the program. So does ours, with a message.
+[[noreturn]] void panic(const char* what, uint32_t result);
+
+}  // namespace sdk
+}  // namespace albw
+
+namespace nn {
+namespace os {
+uint64_t GetSystemTick();        // 0x0010DA24 (nn::os::Tick's constructor: the tick into an 8-byte value)
+uint32_t GetCurrentThreadId();   // 0x0010EAE8 on the pseudo-handle 0xFFFF8000 (0x006B2DAC)
+int32_t GetCurrentThreadPriority();   // 0x0010F228 on the main thread's handle (0x00716124)
+}  // namespace os
+
+namespace fs {
+void Initialize();                                                          // 0x00108010
+uint32_t GetRomRequiredMemorySize(int32_t maxFile, int32_t maxDirectory, bool useCache);   // 0x0010D0F4
+// 0x0010D150
+int32_t MountRom(int32_t maxFile, int32_t maxDirectory, void* workMemory, uint32_t workSize, bool useCache);
+}  // namespace fs
+}  // namespace nn
+
+#endif

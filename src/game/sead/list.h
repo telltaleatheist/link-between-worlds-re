@@ -27,6 +27,17 @@ public:
     T* data;
 };
 
+class ListImpl;
+
+// sead::TListNode as sead's TList keeps it, with the list holding it (+0x0C): a node put in a list first leaves the
+// list it was in (inlined at each push, as in 0x0010D3F0 and 0x0010D638).
+template <class T>
+class TListMember : public TListNode<T> {
+public:
+    explicit TListMember(T* data_) : TListNode<T>(data_) {}
+    ListImpl* list = nullptr;
+};
+
 class ListImpl {
 public:
     ListImpl();
@@ -45,6 +56,16 @@ public:
     void erase(ListNode* node) {      // inlined everywhere
         node->erase_();
         --count;
+    }
+    // TList::pushBack: the node leaves the list it was in (if any) and goes at the end of this one.
+    template <class T>
+    void pushBackMember(TListMember<T>* node) {
+        if (ListImpl* old = node->list) {
+            node->list = nullptr;
+            old->erase(node);
+        }
+        node->list = this;
+        pushBack(node);
     }
     void clear();                     // 0x0049F5FC: unlinks every node
     // 0x0049F434: an insertion sort; `compare(a, b) > 0` puts b before a.
