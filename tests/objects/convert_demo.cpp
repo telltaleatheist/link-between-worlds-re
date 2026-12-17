@@ -6,14 +6,28 @@ uint32_t TestCommand::vtable3ds;
 uint32_t TestCommand::runs;
 std::vector<albw::DemoCommand*> commands_loaded;
 
-uint32_t BumpHeap::reserve(uint32_t size, int32_t alignment) {
-    const uint64_t align = uint32_t(alignment);
-    const uint64_t at = (next + align - 1) / align * align;
-    if (at + size > end)
-        return 0;
-    next = uint32_t(at + size);
-    charges.push_back(Charge{size, alignment});
-    return uint32_t(at);
+void store_exp_heap(Image& img, uint32_t object, const sead::ExpHeap* heap) {
+    img.put_u8(object + 0x74, heap->allocMode);
+    auto store_list = [&](const sead::ListImpl& list, uint32_t at) {
+        auto addr = [&](const sead::ListNode* n) {
+            return n == list.end() ? at : static_cast<const sead::ExpHeapMemBlock*>(n)->address;
+        };
+        img.put_u32(at, addr(list.back()));
+        img.put_u32(at + 4, addr(list.front()));
+        img.put_u32(at + 8, uint32_t(list.count));
+        img.put_u32(at + 0xC, 0);
+        for (const sead::ListNode* n = list.front(); n != list.end(); n = n->next) {
+            const auto* b = static_cast<const sead::ExpHeapMemBlock*>(n);
+            img.put_u32(b->address, addr(n->prev));
+            img.put_u32(b->address + 4, addr(n->next));
+            img.put_u32(b->address + 8, b->size);
+            img.put_u32(b->address + 0xC, b->offset);
+            if (b->offset)
+                img.put_u32(b->dataAddress() - 4, b->address + 1);
+        }
+    };
+    store_list(heap->freeList, object + 0x78);
+    store_list(heap->useList, object + 0x88);
 }
 
 // sead::Thread: currentHeap +0x68.

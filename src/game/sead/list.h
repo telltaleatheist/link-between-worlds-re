@@ -1,0 +1,50 @@
+// sead's intrusive doubly linked list: each element holds its node, and a list runs in a circle through its own
+// startEnd node. The original's OffsetList finds an element from its node by an offset kept in the list; here the
+// element's class derives from ListNode, so the node is the element (docs/native-objects.md, "Pointers").
+#ifndef ALBW_GAME_SEAD_LIST_H
+#define ALBW_GAME_SEAD_LIST_H
+
+#include <cstdint>
+
+namespace sead {
+
+class ListNode {
+public:
+    ListNode* prev = nullptr;   // +0x00
+    ListNode* next = nullptr;   // +0x04
+
+    void insertFront_(ListNode* node);   // 0x0010F1DC: `node` goes just before this one
+    void insertBack_(ListNode* node);    // `node` goes just after this one (inlined in 0x0049F434)
+    void erase_();                       // 0x0010F1F8
+};
+
+class ListImpl {
+public:
+    ListImpl();
+    ListImpl(const ListImpl&) = delete;
+    ListImpl& operator=(const ListImpl&) = delete;
+
+    ListNode* front() const { return startEnd.next; }
+    ListNode* back() const { return startEnd.prev; }
+    const ListNode* end() const { return &startEnd; }
+    int32_t size() const { return count; }
+
+    void pushBack(ListNode* node) {   // inlined everywhere
+        startEnd.insertFront_(node);
+        ++count;
+    }
+    void erase(ListNode* node) {      // inlined everywhere
+        node->erase_();
+        --count;
+    }
+    void clear();                     // 0x0049F5FC: unlinks every node
+    // 0x0049F434: an insertion sort; `compare(a, b) > 0` puts b before a.
+    void sort(int (*compare)(const ListNode* a, const ListNode* b));
+
+    ListNode startEnd;   // +0x00
+    int32_t count;       // +0x08
+};
+
+}  // namespace sead
+
+#endif

@@ -98,8 +98,9 @@ def demo_discard(c):
 def demo_queue34(c):
     """0x004B4914 Demo::queueCommandType34: a command built through operator new (0x0010BAB4) on the demo's heap when it has
     one, else on the thread's current heap (0x0010DB90, 0x0010983C, the thread found through its TLS slot as 0x0010E294
-    finds it), the heap put back after; heaps with room, exactly full and too full; no heap at all; a full queue, which drops
-    the command it built. The blocks each heap gave, with the size and alignment charged, are compared too."""
+    finds it), the heap put back after; heaps with room, exactly full and too full, some with blocks taken before; no heap
+    at all; a full queue, which drops the command it built. The heaps are sead::ExpHeaps, the original's on its side and
+    ours on ours, and their headers and lists are compared byte for byte with the rest."""
     rng = random.Random(1043)
     cases = []
     for k in range(120):
@@ -107,12 +108,14 @@ def demo_queue34(c):
         heaps = []
 
         def heap(room):
-            h = L.alloc(struct.pack('<II', objects_run.HEAP_VT, 0))
-            start = rng.choice([0, 1, 2, 3])
-            arena = L.alloc(junk(rng, start + 0x30), align=4)
-            heaps.append((h, arena + start, arena + start + room))
-            return h
-        room = lambda: rng.choice([0, 0xB, 0xC, 0xC + rng.randrange(0, 0x20)])
+            take = [rng.randrange(0, 0x30) for _ in range(rng.randrange(0, 3))]
+            used = sum(max(4, (t + 3) // 4 * 4) + 0x10 for t in take)
+            size = 0xA8 + used + (room if room or take else 4)
+            a = L.gap(0x74)                        # the heap object's head: the original's create writes it
+            L.alloc(junk(rng, size - 0x74), align=4)
+            heaps.append({'address': a, 'size': size, 'take': take})
+            return a
+        room = lambda: rng.choice([0, 4, 8, 0xC, 0x10, 0x1C, 0x20 + 4 * rng.randrange(0, 8)])
         demo_heap = heap(room()) if rng.random() < 0.6 else 0
         thread_heap = heap(room()) if rng.random() < 0.7 else 0
         mx = rng.randrange(0, 6)

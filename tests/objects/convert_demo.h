@@ -7,27 +7,10 @@
 #include <vector>
 
 #include "game/demo/demo.h"
+#include "game/sead/exp_heap.h"
 #include "image.h"
 
 namespace objtest {
-
-// A heap standing in for the original's in both runs: blocks one after another from `next`, each at the next
-// multiple of its alignment, none past `end`. The tests' Unicorn side runs the same rule (tests/objects/objects_run.py).
-class BumpHeap : public sead::Heap {
-public:
-    struct Charge {
-        uint32_t size;
-        int32_t alignment;
-    };
-    BumpHeap(uint32_t next_, uint32_t end_) : next(next_), end(end_) {}
-    uint32_t next, end;
-    std::vector<Charge> charges;
-
-protected:
-    uint32_t reserve(uint32_t size, int32_t alignment) override;
-    void release(uint32_t) override {}
-    void releaseAll() override {}
-};
 
 // A command class only the tests have, under a vtable address they make up: run() writes the order it ran in (+0x0C,
 // counted from 1 in each case) and the demo it was given (+0x10).
@@ -48,6 +31,13 @@ public:
 struct Opaque {
     uint32_t word;
 };
+
+// sead::ExpHeap with its object at `object`: allocMode +0x74, the free list +0x78 and the used list +0x88 (each its own
+// node's prev and next, its count, and the node offset 0), and each block's header in the heap's memory (prev +0x00 and
+// next +0x04, a list's own node being the heap's +0x78 or +0x88; size +0x08; offset +0x0C), with the header's address
+// plus 1 in the word before the data of a block that has an offset. Every byte the original's allocator writes into
+// the heap's memory is a live header, as long as no block has been freed into a neighbor (the tests free none).
+void store_exp_heap(Image& img, uint32_t object, const sead::ExpHeap* heap);
 
 sead::Thread* load_thread(Image& img, PtrMap& map, uint32_t addr);
 void store_thread(Image& img, const PtrMap& map, const sead::Thread* t);

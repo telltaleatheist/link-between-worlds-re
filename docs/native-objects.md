@@ -126,7 +126,8 @@ the callers test for it. Our objects are bigger than the 3DS's, so the native he
   them (#848).** Besides the allocator itself, only the tests and logs read them (`sead::Heap::address3ds`): the tests to
   pair a new native object with the original's, a log to name an object as the original would.
 - **The memory.** It comes from the host, sized for the native object, with a small record before it: the heap that owns
-  it, its place in the heap's list of blocks, and its 3DS address. `free` gives one block back; `freeAll` gives them all
+  it, its place in the heap's list of blocks, its 3DS address, and the allocator's own record of it (on the 3DS, the
+  block's header in the heap's memory). `free` gives one block back; `freeAll` gives them all
   back without running a destructor, as on the 3DS.
 
 ```cpp
@@ -143,21 +144,113 @@ Game code writes `game_new<DemoCommandType34>(time)` where the original wrote `n
   slot (0x0010E294). Here it is a `thread_local` holding the current `sead::Thread`. `sead::ScopedCurrentHeapSetter`
   replaces the 3DS's pattern of setting a heap and putting the old one back (0x004B4914 keeps "no heap was set" as the value
   1 in a register; the native class keeps a flag).
-- **Each heap keeps the original's size.** For example, "DemoCommandHeap" is 0x10800 bytes and "DemoWaitCommandHeap"
-  0x460, both created by 0x004B0A0C. Child heaps take their 3DS addresses from their parent's `reserve`. The root heap
-  takes the address and size the original's start-up gives it (0x00100F68, through `nn::os`). Which numbers those are on an
-  old 3DS: not checked; ALBW-110.
-- **The original's own algorithm:** sead's `ExpHeap` (vtable 0x006F7584) is unmatched upstream: `tryAlloc` 0x0049CBE4
-  (640 bytes), `free` 0x0049C840 (228), its helpers 0x0049C4BC, 0x0049C5BC, 0x0049C724, 0x005804EC, 0x00580588 and
-  0x00580654 (1,464 bytes in all), `freeAll` 0x0049CB68, `adjust` 0x0049C924 and the resize pair 0x0049C334 and
-  0x0049C208. Porting it onto `reserve` and `release`, with tests against the original's own heap in Unicorn, is ALBW-110.
-  Until then no game heap is native; the prototype's tests use a stand-in heap that runs one rule on both sides.
+- **Each heap keeps the original's size and place.** A heap made in a parent (0x0010B954) takes its 3DS address from the
+  parent's allocator; a root heap (0x0010CC7C) is made at the address the start-up gives it. Where the game makes its
+  heaps is listed under "sead::ExpHeap" below.
 - **Arrays and pools keep the original's counts.** `sead::PtrArray` keeps the capacity the original gave it
   (`ptrNumMax`), and a fixed pool keeps its count as a constant traced to its address. A count that limits play (how many
   actors fit) is never raised, except as an upgrade.
 - **Memory the original never wrote.** On the 3DS a fresh block holds whatever was there before. Here it holds whatever the
   host gives. A port that reads a member before the original's code writes it cannot match. When a test finds one, it is
   written up in `docs/discoveries.md` and the port handles it with a FIX marker.
+
+### sead::ExpHeap
+
+The game's heap (vtable 0x006F7584), decompiled by hand in `src/game/sead/exp_heap.cpp` (ALBW-110; upstream never matched
+it). Each block has a 16-byte header before its data, which the original keeps in the heap's memory: its list links, the
+data's size, and the padding before the data (the offset). Ours keeps the same header as a host record
+(`sead::ExpHeapMemBlock`) with the header's 3DS address as a number. On the 3DS the heap object itself takes 0x98 bytes of
+the heap's memory (its first bytes when the heap is laid out from its start, its last when from its end), and the first
+free block is the rest less a header: 0xA8 bytes less than the heap.
+
+- **The free list** is kept in address order, and a block freed next to a free neighbor is joined to it, header and all.
+  **The used list** is in the order the blocks were given out (adjust sorts it by address).
+- **tryAlloc** counts at least 4 bytes, rounded up to 4. The alignment times the heap's direction picks the end: positive,
+  from the heap's start (the data at the lowest address that fits); negative, from its end (the highest). An alignment of 4
+  or less asks for nothing more; a larger one leaves padding before the data, which the block's offset records (from the
+  start) or which stays in the block given out (from the end). An alignment that isn't a power of 2 fails, and so does a
+  size not below the heap's.
+- **Which free block** (allocMode, +0x74): 0, the first that fits, from the end the allocation is made from; 1, the smallest
+  that fits; 2, the largest; any other value, the first found.
+- **What's left of a free block** becomes a free block of its own when there is room for a header and more (over 0x10
+  bytes); otherwise it stays in the block given out.
+- **A failure** is told to the heap manager's callback (HeapMgr +0x04, `sead::AllocFailedCallback`) with the sizes and
+  alignments asked and counted. Whether the game ever sets one: not checked.
+- **The heap's lock** is taken only when the heap was made with one (flag bit 0). It is recursive: freeAll holds it and makes
+  the new free block, which takes it again. The host's list of blocks has a mutex of its own.
+- **Quirks kept:** resizeFront shrinking a block by less than 0x10 moves the data's start but keeps its size, so the block
+  runs into the next header; resizeBack to a larger size wraps the count of spare bytes and makes a free block past the
+  block's end. The original then writes headers over its neighbors'; ours keeps its records apart, so the two part ways
+  from there (the tests stop at that point). Whether the game resizes a block other than through adjust, which only shrinks
+  by more than a header: not checked. getMaxAllocatableSize gives the largest suitable free block's size without taking the
+  alignment's padding off. adjust of a heap laid out from its end gives nothing back when it has no used block, where one
+  laid out from its start gives back its free end.
+- **Left out:** the disposers registered with a heap, which freeAll and a heap's destruction run (0x0049B044, sead's
+  IDisposer); the heap's place in its parent's list of children and the base constructor's other members (0x0010DF58,
+  0x0010DA7C, 0x0010DEF0); a heap's destruction (0x0049CAF8, 0x0049CE64); findContainHeap (0x0010EF18; a host block knows
+  its heap); and the start-up that makes the root heaps (0x00100F68, 0x0010D8FC, 0x0010D978). They are the next story, the
+  heap tree. No native class is a disposer yet, so nothing is lost so far. Two walks of the lists whose output was stripped
+  from the build (0x00580204, 0x005802E8), which free calls only for a block at address 0, do nothing and are not ported.
+
+The tests (`tests/differential/test_exp_heap.py`, through `tests/objects/heap_run.py`) run long drawn sequences of
+operations on the original's heaps in Unicorn and on ours, and compare the answer and every heap's start, size and free and
+used lists after each operation: `exp_heap_alloc_free` (70 sequences), `exp_heap_resize` (60) and `exp_heap_create` (80).
+The demo's `native_objects_demo_queue34` runs on real heaps too, the original's made by its own create, and compares their
+headers byte for byte with the rest of its memory.
+
+Where the game makes its heaps, read from the machine code before each call: "?" for a size or direction that isn't a
+constant there; size 0 is all the parent can give; a name where the code loads one just before the call. Two are made at
+an address, both named "RootHeap"; the start-up's (0x00100FCC) is the third call of that kind.
+
+| Call | Made | Size | From | Name |
+|---|---|---|---|---|
+| 0x00100FCC | at address | ? | - | ? |
+| 0x0010102C | in parent | 0x0 | start | ? |
+| 0x00101160 | in parent | 0x0 | start | ? |
+| 0x00104070 | in parent | ? | start | ? |
+| 0x0010B4E0 | in parent | ? | start | ? |
+| 0x0010B520 | in parent | ? | start | ? |
+| 0x0010B5A0 | in parent | ? | start | ? |
+| 0x0010CE20 | in parent | 0x0 | start | ? |
+| 0x0010D934 | at address | ? | - | RootHeap |
+| 0x0010D9D0 | at address | ? | - | RootHeap |
+| 0x0012F978 | in parent | ? | start | ? |
+| 0x0014C064 | in parent | ? | start | ? |
+| 0x00152BD0 | in parent | 0x28000 | start | CecHeap |
+| 0x00152C58 | in parent | 0x5000 | start | CecHeap |
+| 0x0016CC48 | in parent | 0x2800 | start | ? |
+| 0x0016CFA4 | in parent | 0x0 | start | ? |
+| 0x001B68D0 | in parent | 0x4000 | start | ? |
+| 0x001E0924 | in parent | 0x0 | start | ? |
+| 0x001E0A60 | in parent | 0x0 | start | ? |
+| 0x001E0DB4 | in parent | 0x0 | start | ? |
+| 0x001E17B0 | in parent | 0xF000 | start | ? |
+| 0x001E17E4 | in parent | 0xB4000 | start | ? |
+| 0x001E1818 | in parent | 0x18000 | start | ? |
+| 0x001E1918 | in parent | 0x50000 | start | ? |
+| 0x001E1984 | in parent | ? | start | ? |
+| 0x001E1B14 | in parent | ? | start | ? |
+| 0x001E1CFC | in parent | 0x0 | start | ? |
+| 0x00231A74 | in parent | 0x0 | start | CaptureReal |
+| 0x0025B364 | in parent | 0x34800 | start | ? |
+| 0x002702C8 | in parent | 0x1E000 | start | PEFilter |
+| 0x002CB0F4 | in parent | 0x800 | start | MsgFlowHeap |
+| 0x002E2FB0 | in parent | 0xA0000 | start | ? |
+| 0x00322D68 | in parent | ? | start | ? |
+| 0x00463CB8 | in parent | 0x0 | end | UICollect |
+| 0x0049CFB0 | in parent | ? | ? | ? |
+| 0x0049D024 | in parent | ? | ? | ? |
+| 0x0049E674 | in parent | 0x0 | start | ? |
+| 0x004A132C | in parent | 0x0 | start | ? |
+| 0x004B0A78 | in parent | 0x10800 | start | DemoCommandHeap |
+| 0x004B0AAC | in parent | 0x460 | start | DemoWaitCommandHeap |
+| 0x004C478C | in parent | 0xB0000 | start | ? |
+| 0x004C59A4 | in parent | 0x0 | start | ? |
+| 0x004EE994 | in parent | ? | start | ? |
+| 0x004EEA20 | in parent | ? | start | ? |
+| 0x005192C0 | in parent | ? | start | ? |
+| 0x0051A418 | in parent | 0x23000 | start | ? |
+| 0x0051A44C | in parent | ? | start | ? |
 
 ## Read-only data
 
@@ -206,11 +299,11 @@ by hand with the class, copies between the two (`tests/objects/`):
   - An object the call made is found through its heap's blocks.
   - A member a converter doesn't declare is never touched, so the whole of every piece is compared after the call.
     Anything the original writes and ours doesn't (or the reverse) shows, whichever member it falls in.
-- **Stand-ins** take the place of what the slice doesn't port. On the original's side they are Unicorn hooks on a
-  `bx lr` in scratch code; on ours they are classes in the tests:
-  - a heap (`objtest::BumpHeap`, one rule on both sides), whose blocks and charged sizes are compared;
-  - a command class under a made-up vtable (`objtest::TestCommand`), which records the order it ran in and the demo it was
-    given, so the virtual call is seen to reach the right object with the right argument.
+- **Stand-ins** take the place of what isn't ported yet. On the original's side they are Unicorn hooks on a `bx lr` in
+  scratch code; on ours they are classes in the tests. A command class under a made-up vtable (`objtest::TestCommand`)
+  records the order it ran in and the demo it was given, so the virtual call is seen to reach the right object with the
+  right argument. The heaps are real (ALBW-110): the original's are made by its own create and ours by ours, and the
+  converter writes our heap's lists and headers back (`store_exp_heap`).
 - **Coverage** is measured as in the leaf tests: every instruction of each original function, and both outcomes of every
   condition, across the cases. A waiver names its instruction and the reason.
 - **Floats** are compared by their bits.
@@ -337,8 +430,9 @@ Breaks:
 
 ## Follow-ups
 
-- **ALBW-110:** sead's `ExpHeap` onto `reserve` and `release`, with the root heap's address and size, so allocations fail
-  exactly when the original's would.
+- **The heap tree:** sead's disposers (0x0049B044, 0x0010DA7C, 0x0010DEF0), the base heap's constructor and destruction
+  (0x0010DF58, 0x0049CAF8, 0x0049CE64), and the start-up that makes the root heaps (0x00100F68, 0x0010D8FC, 0x0010D978),
+  with the old 3DS's root address and size.
 - **ALBW-109:** `tools/ref.py` and `tools/field_atlas.py`, the per-class evidence.
 - **The start-up initializer 0x005A8AD0** (1,440 bytes, unmatched, writes 956 bytes across many globals). It is what keeps
   0x0048F338 out of the second upstream batch (`docs/upstream-linked.md`); a later batch story.

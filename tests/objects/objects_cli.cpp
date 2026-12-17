@@ -7,10 +7,10 @@
 //   g=                   Demo::sInstance (0x0070A210)
 //   thread=              the 3DS address of the thread running the call (sead::Thread)
 //   testvt=              the vtable address of the tests' own command class
-//   heap=addr:next:end   a stand-in heap (BumpHeap) at addr
+//   heap=addr:size:a,b   a sead::ExpHeap made at addr (sead::ExpHeap::create, no lock), then blocks of sizes a, b...
+//                        taken from it, as the original's were before its call (tests/objects/objects_run.py)
 //   mem=addr:bytes       a piece of the original's memory
-// The answer: mem=addr:bytes for every piece after the call, then heap=addr:next and charge=addr:size:alignment for
-// each block the heaps gave, in order.
+// The answer: mem=addr:bytes for every piece after the call, the heaps' headers and lists stored into them.
 #include <cstdio>
 #include <iostream>
 #include <sstream>
@@ -44,7 +44,8 @@ static void run_case(const std::string& line) {
     in >> entry;
     Image img;
     PtrMap map;
-    std::vector<std::pair<uint32_t, BumpHeap*>> heaps;
+    std::vector<std::pair<uint32_t, sead::ExpHeap*>> heaps;
+    std::vector<void*> taken;   // the blocks taken before the call: not commands
     uint32_t r[3] = {0, 0, 0}, g = 0, thread = 0;
     while (in >> word) {
         const size_t eq = word.find('=');
@@ -59,7 +60,12 @@ static void run_case(const std::string& line) {
             TestCommand::vtable3ds = hex32(val);
         } else if (key == "heap") {
             const auto p = split(val, ':');
-            BumpHeap* h = new BumpHeap(hex32(p[1]), hex32(p[2]));
+            sead::ExpHeap* h = sead::ExpHeap::create(hex32(p[0]), hex32(p[1]), "TestHeap", false);
+            if (!h)
+                fail("a heap the original could not make", hex32(p[0]));
+            if (p.size() > 2)
+                for (const std::string& size : split(p[2], ','))
+                    taken.push_back(h->tryAlloc(hex32(size), 4, 1));
             map.add(hex32(p[0]), h);
             heaps.push_back({hex32(p[0]), h});
         } else if (key == "mem") {
@@ -94,10 +100,14 @@ static void run_case(const std::string& line) {
         struct Ctx {
             Image* img;
             PtrMap* map;
-        } ctx{&img, &map};
+            std::vector<void*>* taken;
+        } ctx{&img, &map, &taken};
         for (const auto& h : heaps)
             h.second->forEachBlock([](void* block, void* c) {
                 Ctx* x = static_cast<Ctx*>(c);
+                for (void* t : *x->taken)
+                    if (t == block)
+                        return;
                 store_command(*x->img, *x->map, static_cast<albw::DemoCommandType34*>(block));
             }, &ctx);
     } else {
@@ -107,6 +117,8 @@ static void run_case(const std::string& line) {
         store_command(img, map, c);
     if (t)
         store_thread(img, map, t);
+    for (const auto& h : heaps)
+        store_exp_heap(img, h.first, h.second);
 
     std::string out;
     char buf[64];
@@ -119,15 +131,9 @@ static void run_case(const std::string& line) {
         }
         out += ' ';
     }
-    for (const auto& h : heaps) {
-        std::snprintf(buf, sizeof buf, "heap=%08x:%08x ", h.first, h.second->next);
-        out += buf;
-        for (const auto& c : h.second->charges) {
-            std::snprintf(buf, sizeof buf, "charge=%08x:%x:%x ", h.first, c.size, uint32_t(c.alignment));
-            out += buf;
-        }
-    }
     std::cout << out << '\n';
+    for (const auto& h : heaps)
+        delete h.second;
 }
 
 int main() {
