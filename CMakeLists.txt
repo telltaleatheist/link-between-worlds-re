@@ -67,12 +67,18 @@ target_link_libraries(text_tests PRIVATE albw_text)
 
 # The game's files from the player's dump (a RomFS reader, nothing extracted) and the per-user folders
 # (src/platform/fs; docs/romfs.md, docs/folders.md). Not called by the game yet.
+# The setup kit's 3DS reader (extern/re-setup-kit, a submodule): only the kit pieces albw_fs links are built.
+if(NOT EXISTS "${CMAKE_SOURCE_DIR}/extern/re-setup-kit/CMakeLists.txt")
+  message(FATAL_ERROR "extern/re-setup-kit is empty: run git submodule update --init")
+endif()
+add_subdirectory(extern/re-setup-kit EXCLUDE_FROM_ALL)
 add_library(albw_fs STATIC src/platform/fs/data_files.cpp src/platform/fs/romfs.cpp src/platform/fs/folders.cpp src/platform/fs/game_files.cpp
             src/platform/fs/yaz0.cpp src/platform/fs/sarc.cpp
             src/platform/fs/mods_config.cpp src/platform/fs/save_store.cpp
             src/platform/fs/sha1.cpp src/platform/fs/code_bin.cpp)
 target_include_directories(albw_fs PUBLIC src/platform/fs)
-target_link_libraries(albw_fs PUBLIC albw_input SDL3::SDL3)
+target_link_libraries(albw_fs PUBLIC albw_input rekit_3ds SDL3::SDL3)
+target_compile_features(albw_fs PUBLIC cxx_std_20)   # the kit's headers are C++20
 add_executable(fs_tests EXCLUDE_FROM_ALL tests/fs/fs_tests.cpp)
 target_include_directories(fs_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(fs_tests PRIVATE albw_fs)

@@ -6,19 +6,17 @@ else. The file is never written to disk.
 
 ## What it does
 
-1. Finds the main NCCH in the image (`.3ds`, `.cci`, `.cia` or `.cxi`: the RomFS reader's own finder, `src/platform/fs/romfs.cpp`).
-2. Refuses an image whose NCCH is not marked NoCrypto (flags byte 7, bit 2, at `0x18F`) with: "This dump is still encrypted. Dump your cartridge
-   decrypted with GodMode9 and use that file." Nothing is decrypted and no key is held, here or anywhere in the program.
-3. Reads the ExeFS (NCCH `0x1A0`/`0x1A4`, in media units), finds the file `.code` in its header (ten entries of name, offset, size) and reads it
-   into memory (`read_exefs_file`).
-4. If the exheader's flag byte (`0x0D` of the exheader at NCCH + `0x200`, bit 0) says the code is compressed, unpacks it (`blz_decompress`, the 3DS's
-   reverse LZ77: the last eight bytes hold the compressed size, the footer length and the extra size). **Not checked against a real compressed
-   `.code`**: the reference dump's is stored uncompressed (flag 0); the unpacker is tested on streams built by hand from the format's description.
-5. Checks the size (6,455,296 bytes) and SHA-1 (`e6ab7d66ee62e879248b0660aaf38d22202e604b`), the US release, version 0 (CLAUDE.md). If they differ, a
-   plain message: another title is named by its id and "only the US release (title 00040000000ec300) is supported for now"; the right title with other
-   code says it is not the supported version.
+1. Opens the image (`.3ds`, `.cci`, `.cia` or `.cxi`) with the setup kit's 3DS reader (`rekit::ds::Dump`, `extern/re-setup-kit`). It tells an encrypted dump
+   from a plain one by the hashes in the NCCH header and refuses an encrypted one with the kit's message ("This dump is encrypted, or damaged. Decrypt it
+   on your own 3DS with GodMode9, then pick it again."). Nothing is decrypted and no key is held, here or anywhere in the program.
+2. Takes the kit's `exefs/code.bin`: the ExeFS's `.code` with the compression already undone when the exheader says it is compressed (the kit does that;
+   the reference dump's is stored uncompressed).
+3. Checks the size (6,455,296 bytes, before reading it) and SHA-1 (`e6ab7d66ee62e879248b0660aaf38d22202e604b`), the US release, version 0 (CLAUDE.md). That
+   check is ours, a rule of this game. If they differ, a plain message: another title is named by its product code, region and id ("CTR-P-BZLP, Europe,
+   title ...", from the kit's Info) and "only the US release (title 00040000000ec300) is supported for now"; the right title with other code says it is
+   not the supported version.
 
-Every number in the image is treated as hostile, as in the RomFS reader: ranges are checked, a truncated image or a lying size gives a message.
+The ranges, truncated images and lying sizes are the kit's to check; a damaged image gives a message, not a crash.
 
 `--code-bin <file>` (or `code_bin` under `[viewer]`) is for developers: the file is used as it is, with no check, instead of the dump's.
 
@@ -31,7 +29,6 @@ A dump given with `--dump` that is the one already in the settings is not writte
 
 ## The setup kit
 
-The setup kit's 3DS reader was to be used through a general hook if it could read the ExeFS. In the kit's local checkout no 3DS, NCCH or ExeFS code
-was found (searched for ncsd, exefs, .3ds, cartridge and romfs in its sources, headers and docs, 2026-12-17), so this is our reader, in
-`src/platform/fs`. For the kit: an ExeFS `.code` read with the compression undone, checked against a size and SHA-1 the game supplies, would be the
-general piece; the NCCH finder, the NoCrypto test and the unpacker here are what it would take.
+The kit is a git submodule at `extern/re-setup-kit`, pinned to one commit of its `main`; CMake builds only the part `albw_fs` links (`rekit_3ds` and the
+core library under it, no launcher and no setup screens). Our own ExeFS reader and unpacker were removed when the kit's was found. Nothing in the kit is
+changed here: a change it needs is written up for the kit's owner.

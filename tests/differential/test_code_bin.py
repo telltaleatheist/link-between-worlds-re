@@ -9,7 +9,11 @@ import native
 from check import test
 
 ROOT = native.ROOT
-MODULE = ['src/platform/fs/romfs.h', 'src/platform/fs/romfs.cpp', 'src/platform/fs/code_bin.h', 'src/platform/fs/code_bin.cpp', 'src/platform/fs/sha1.h',
+# The setup kit's 3DS reader (extern/re-setup-kit), which src/platform/fs/romfs.cpp and code_bin.cpp call.
+KIT_SOURCES = ['extern/re-setup-kit/include/rekit/ds_dump.h', 'extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/include/rekit/hash.h',
+               'extern/re-setup-kit/src/hash.cpp']
+KIT_FLAGS = ['-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'include'), '-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'third_party')]
+MODULE = ['src/platform/fs/romfs.h', 'src/platform/fs/romfs.cpp', *KIT_SOURCES, 'src/platform/fs/code_bin.h', 'src/platform/fs/code_bin.cpp', 'src/platform/fs/sha1.h',
           'src/platform/fs/sha1.cpp', 'tests/fs/code_bin_tests.cpp']
 _exe = []
 
@@ -20,7 +24,7 @@ def exe():
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('code_bin_tests.exe' if sys.platform == 'win32' else 'code_bin_tests')
         flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
-        cmd = [native.compiler(), '-std=c++14', '-O1', '-Wall', '-I' + str(ROOT)] + \
+        cmd = [native.compiler(), '-std=c++20', '-O1', '-Wall', *KIT_FLAGS, '-I' + str(ROOT)] + \
               [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + flags + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

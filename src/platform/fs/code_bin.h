@@ -1,6 +1,6 @@
 // The game's code.bin, from the player's dump, in memory (docs/code-bin.md). The one place the program gets it: the music tables, and later the
-// 64-bit window's data, call load_code_bin and nothing else. The file is the main NCCH's ExeFS ".code" of the player's decrypted image, with its
-// compression undone when the exheader says it is compressed, checked against the size and SHA-1 of the one release the program supports. It is never
+// 64-bit window's data, call load_code_bin and nothing else. The setup kit's 3DS reader (extern/re-setup-kit, rekit/ds_dump.h) gives the ExeFS's
+// "exefs/code.bin" with its compression already undone; this checks it against the size and SHA-1 of the one release the program supports. It is never
 // written to disk, and nothing is ever decrypted: an encrypted dump is refused.
 #pragma once
 #include <cstdint>
@@ -21,10 +21,6 @@ enum class CodeBinStatus {
     Encrypted,       // the dump is still encrypted
     WrongRelease,    // a readable dump of another release or version (or a changed one)
 };
-
-// Undoes the 3DS code compression (reverse LZ77, 3dbrew "LZ77": the footer holds the compressed size and the extra size). False with *why when the
-// data is not well formed.
-bool blz_decompress(const uint8_t* in, size_t n, std::vector<uint8_t>* out, std::string* why);
 
 // `override_path`, when not empty, names a code.bin file to read as it is (the developer's --code-bin; no check). Otherwise the dump at `dump_path` is read.
 // On Ok, *out holds the file. Otherwise *why says in plain words what is wrong and what to do about it, and *out is empty.

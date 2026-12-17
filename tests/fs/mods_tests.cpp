@@ -169,7 +169,7 @@ static void test_override_and_fallback() {
     fm2 = d && d->from_mod();
     CHECK(!fm2, "and is not reported as a mod file");
     CHECK(w.gf.open("/World/Byaml/nothing.bin") == nullptr && w.gf.open("/Nowhere/x") == nullptr, "a path in neither source is not found");
-    CHECK(w.gf.is_file("/World/Byaml/a.byaml") && w.gf.is_file("/root.bin") && !w.gf.is_file("/World") && w.gf.is_dir("/World") && w.gf.is_dir("/") && w.gf.exists("/Sound") && !w.gf.exists("/Sound/x"), "exists, is_file and is_dir see both sources");
+    CHECK(w.gf.is_file("/World/Byaml/a.byaml") && w.gf.is_file("/root.bin") && !w.gf.is_file("/World") && w.gf.is_dir("/World") && w.gf.is_dir("/") && !w.gf.exists("/Sound") && !w.gf.exists("/Sound/x"), "exists, is_file and is_dir see both sources");
     // a mod folder that does not exist is refused, and nothing is added
     size_t n = w.gf.mod_folder_count();
     std::string why2;
@@ -392,8 +392,8 @@ static void test_merged_listing() {
     CHECK(w.gf.list("/", &e), "the root is listed");
     n = names_of(e);
     s = std::set<std::string>(n.begin(), n.end());
-    CHECK(s.count("World") && s.count("OnlyMod") && s.count("root.bin") && s.count("Sound") && s.count("Text") && n.size() == s.size() && n.back() == "OnlyMod", "the root merges both, the new folder last");
-    CHECK(w.gf.list("/Sound", &e) && e.empty(), "an empty dump folder lists as empty");
+    CHECK(s.count("World") && s.count("OnlyMod") && s.count("root.bin") && s.count("Text") && n.size() == s.size() && n.back() == "OnlyMod", "the root merges both, the new folder last");
+    CHECK(!w.gf.list("/Sound", &e), "an empty dump folder is not seen (the kit lists files only)");
     CHECK(!w.gf.list("/Nothing", &e) && e.empty(), "a folder in neither source is not listed");
     CHECK(!w.gf.list("/root.bin", &e), "a file is not a folder");
     finish();

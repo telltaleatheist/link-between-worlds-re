@@ -11,7 +11,11 @@ import native
 from check import test
 
 ROOT = native.ROOT
-MODULE = ['src/platform/fs/romfs.h', 'src/platform/fs/romfs.cpp', 'src/platform/fs/folders.h', 'src/platform/fs/folders.cpp',
+# The setup kit's 3DS reader (extern/re-setup-kit), which src/platform/fs/romfs.cpp and code_bin.cpp call.
+KIT_SOURCES = ['extern/re-setup-kit/include/rekit/ds_dump.h', 'extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/include/rekit/hash.h',
+               'extern/re-setup-kit/src/hash.cpp']
+KIT_FLAGS = ['-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'include'), '-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'third_party')]
+MODULE = ['src/platform/fs/romfs.h', 'src/platform/fs/romfs.cpp', *KIT_SOURCES, 'src/platform/fs/folders.h', 'src/platform/fs/folders.cpp',
           'tests/fs/image_builder.h', 'tests/fs/fs_tests.cpp']
 _exe = []
 
@@ -22,7 +26,7 @@ def exe():
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('fs_tests.exe' if sys.platform == 'win32' else 'fs_tests')
         flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
-        cmd = [native.compiler(), '-std=c++14', '-O1', '-Wall', '-I' + str(ROOT)] + \
+        cmd = [native.compiler(), '-std=c++20', '-O1', '-Wall', *KIT_FLAGS, '-I' + str(ROOT)] + \
               [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + flags + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
@@ -53,6 +57,6 @@ def _t(name):
     return _run
 
 
-for _n in ['valid_images_in_every_container', 'non_ascii_dump_path', 'hostile_tables', 'hostile_wrappers',
+for _n in ['valid_images_in_every_container', 'non_ascii_dump_path', 'unsafe_names', 'refusals',
            'failed_open_then_good_open', 'many_entries_and_depth', 'folders']:
     _t(_n)

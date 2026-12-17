@@ -22,7 +22,7 @@ def _build(out_name, sources, extra):
     out.mkdir(parents=True, exist_ok=True)
     path = out / out_name
     flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
-    cmd = [native.compiler(), '-std=c++17', '-O1', '-Wall'] + extra + sources + flags + ['-o', str(path)]
+    cmd = [native.compiler(), '-std=c++20', '-O1', '-Wall'] + extra + sources + flags + ['-o', str(path)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(out_name + ' did not build:\n' + r.stderr[-1500:])
@@ -44,8 +44,8 @@ def _finder(c):
 
 @test('datapath_binary_clean', sources=SCAN)
 def _clean(c):
-    incs = ['-I' + str(ROOT)] + ['-I' + str(ROOT / d) for d in test_viewer._DIRS if d.startswith('src/')]
-    srcs = [str(ROOT / s) for s in test_viewer._SOURCES if s.startswith('src/')] + [str(ROOT / 'src/apps/viewer/main.cpp')]
+    incs = test_viewer.KIT_FLAGS + ['-I' + str(ROOT)] + ['-I' + str(ROOT / d) for d in test_viewer._DIRS if d.startswith('src/')]
+    srcs = [str(ROOT / s) for s in test_viewer._SOURCES if s.startswith('src/') or s.startswith('extern/')] + [str(ROOT / 'src/apps/viewer/main.cpp')]
     exe = _build('viewer_program', srcs, incs)
     hits = check_binary_paths.scan(exe, [native.build_dir()])
     for p, at in hits:

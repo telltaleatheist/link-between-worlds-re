@@ -30,7 +30,11 @@ def _files():
     return out + _EXTRA
 
 
-MODULE = _files()
+# The setup kit's 3DS reader (extern/re-setup-kit), which src/platform/fs/romfs.cpp and code_bin.cpp call.
+KIT_SOURCES = ['extern/re-setup-kit/include/rekit/ds_dump.h', 'extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/include/rekit/hash.h',
+               'extern/re-setup-kit/src/hash.cpp']
+KIT_FLAGS = ['-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'include'), '-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'third_party')]
+MODULE = _files() + KIT_SOURCES
 # the library's sources: every .cpp of the modules (the other tests' files in the folders are not built; viewer_tests' own three are)
 _SOURCES = [s for s in MODULE if s.endswith('.cpp') and not s.startswith('tests/audio/') and not s.startswith('tests/assets/') and not s.startswith('src/platform/gfx/texture/texture_')]
 _exe = []
@@ -43,7 +47,7 @@ def exe():
         path = out / ('viewer_tests.exe' if sys.platform == 'win32' else 'viewer_tests')
         flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
         incs = ['-I' + str(ROOT)] + ['-I' + str(ROOT / d) for d in _DIRS if d.startswith('src/')]
-        cmd = [native.compiler(), '-std=c++17', '-O1', '-Wall', '-ffp-contract=off'] + incs + [str(ROOT / s) for s in _SOURCES] + flags + ['-o', str(path)]
+        cmd = [native.compiler(), '-std=c++20', '-O1', '-Wall', '-ffp-contract=off'] + KIT_FLAGS + incs + [str(ROOT / s) for s in _SOURCES] + flags + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError('viewer_tests did not build:\n' + r.stderr[-2500:])

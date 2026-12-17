@@ -1,12 +1,8 @@
-// The game's own files, read straight from the player's decrypted dump: a RomFS reader with no extraction. It opens a
-// decrypted cartridge image (.3ds / .cci), a decrypted .cia or a bare .cxi, finds the main NCCH's RomFS, reads its level-3
-// directory and file tables into a path index, and serves the files by path. Reads go to the dump, which stays open; no
-// game file is ever copied to disk. The setup kit has already checked the dump's hashes at install, so none are checked
-// per read. Not called by the game yet. docs/romfs.md has the layout and the checks.
-//
-// Every number in the dump is treated as hostile: offsets and sizes are range-checked with wrap-safe 64-bit arithmetic,
-// chains are followed once per entry (a loop is an error), names must be valid UTF-16 without NUL, '/' or control
-// characters and may not be "." or "..". A bad dump gives a message in error(), never a crash. Paths are UTF-8.
+// The game's own files, read straight from the player's decrypted dump, with no extraction. The setup kit's 3DS reader (rekit::ds::Dump, the
+// extern/re-setup-kit submodule) opens the cartridge image (.3ds / .cci), the .cia or the bare .cxi, decides by the hashes whether it is decrypted, and
+// lists the RomFS files; this class indexes those paths (exact and case-sensitive, as on the 3DS) and serves the files by path. Reads go to the dump,
+// which stays open; no game file is ever copied to disk. A directory exists when a file lies under it: the kit lists files only, so an empty directory is
+// not seen. Not called by the game yet. docs/romfs.md has the layout and the checks.
 #pragma once
 #include <cstdint>
 #include <map>
@@ -15,6 +11,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "rekit/ds_dump.h"
+
 namespace albw_fs {
 
 class RomfsSource;   // the open dump, shared by the RomFs and every file handle
@@ -22,7 +20,7 @@ class RomfsSource;   // the open dump, shared by the RomFs and every file handle
 // One open file inside the RomFS: a size, a position, and reads that go straight to the dump.
 class RomFile {
 public:
-    RomFile(std::shared_ptr<RomfsSource> src, uint64_t abs_offset, uint64_t size) : src_(std::move(src)), abs_(abs_offset), size_(size) {}
+    RomFile(std::shared_ptr<RomfsSource> src, size_t file, uint64_t size) : src_(std::move(src)), file_(file), size_(size) {}
     uint64_t size() const { return size_; }
     uint64_t tell() const { return pos_; }
     // Moves to `pos` (0 to size, the end included); returns false and stays put past the end.
@@ -34,7 +32,8 @@ public:
 
 private:
     std::shared_ptr<RomfsSource> src_;
-    uint64_t abs_, size_, pos_ = 0;
+    size_t file_;   // index into the dump's file list
+    uint64_t size_, pos_ = 0;
 };
 
 struct RomfsEntry {
@@ -65,6 +64,9 @@ public:
     // The children of a directory, in the image's order; false when the path is not a directory.
     bool list(const std::string& path, std::vector<RomfsEntry>* out) const;
 
+    // What the kit read from the image's headers (product, region, version, title); empty when nothing is open.
+    const rekit::ds::Info& info() const;
+
     uint64_t file_count() const { return files_; }
     uint64_t dir_count() const { return dirs_; }       // the root included
     uint64_t total_size() const { return total_; }     // the sum of the file sizes
@@ -73,16 +75,12 @@ public:
         for (const auto& kv : paths_) if (!kv.second.is_dir) fn(kv.first, kv.second.size);
     }
 
-    // Bytes of the RomFS's level 3 (the data the console's SDK reads: its header, tables and file data), `offset` from the
-    // start of level 3. Returns the count read (0 outside it).
-    size_t read_level3(uint64_t offset, void* buf, size_t n) const;
-    uint64_t level3_size() const { return l3_size_; }
-
 private:
     struct Node {
         bool is_dir = false;
-        uint64_t data_off = 0, size = 0;     // files: offset in the file-data area, size
-        std::vector<uint32_t> children;      // dirs: indexes into nodes_
+        uint64_t size = 0;                   // files only
+        size_t file = 0;                     // files: index into the dump's file list
+        std::vector<uint32_t> children;      // dirs: indexes into nodes_, in the order first met
         std::string name;
     };
     std::shared_ptr<RomfsSource> src_;
@@ -90,16 +88,10 @@ private:
     std::vector<Node> nodes_;
     struct PathInfo { bool is_dir; uint64_t size; uint32_t node; };
     std::unordered_map<std::string, PathInfo> paths_;
-    uint64_t l3_abs_ = 0, l3_size_ = 0, data_off_ = 0, files_ = 0, dirs_ = 0, total_ = 0;
+    uint64_t files_ = 0, dirs_ = 0, total_ = 0;
     std::string error_;
     bool fail(const std::string& why);
     const PathInfo* find(const std::string& path) const;
 };
-
-// A file of the main NCCH's ExeFS ("\.code"), read from the dump at `path` into memory, as stored (still compressed when `*compressed` comes back true:
-// the exheader's flag). Nothing is decrypted: an image whose NCCH is not marked NoCrypto is refused with `*encrypted` set. `*program_id` is the NCCH's
-// title id. False with *why in plain words otherwise. docs/code-bin.md.
-bool read_exefs_file(const std::string& path, const std::string& name, std::vector<uint8_t>* out, bool* compressed, bool* encrypted, uint64_t* program_id,
-                     std::string* why);
 
 }  // namespace albw_fs

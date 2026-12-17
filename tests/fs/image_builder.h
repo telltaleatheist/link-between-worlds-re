@@ -1,7 +1,9 @@
 // The test image builder shared by the fs tests: a made-up RomFS level 3 inside an IVFC wrapper inside an NCCH inside a
 // cartridge image, a CIA or a bare .cxi, built from nothing (no game bytes). Header only, for tests.
 #pragma once
+#include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <string>
 #include <vector>
@@ -9,6 +11,7 @@
 #include <SDL3/SDL.h>
 
 #include "../../src/platform/fs/romfs.h"
+#include "rekit/hash.h"
 
 using namespace albw_fs;
 typedef std::vector<uint8_t> Bytes;
@@ -127,8 +130,15 @@ struct Builder {
     }
 };
 
-static Bytes wrap_romfs(const Bytes& l3) {   // IVFC header, a small master hash, level 3 at 0x1000
-    Bytes r(0x1000 + pad(l3.size(), 0x200), 0);
+// The 32 raw bytes of a SHA-256 (the kit's reader trusts an NCCH section only when it matches the hash its header carries).
+static void put_sha256(Bytes& b, size_t at, const uint8_t* data, size_t n) {
+    const std::string h = rekit::sha256_hex(data, n);
+    for (int i = 0; i < 32; i++) b[at + i] = (uint8_t)std::stoi(h.substr(2 * i, 2), nullptr, 16);
+}
+
+static Bytes wrap_romfs(const Bytes& l3) {   // IVFC header, a small master hash, level 3 at 0x1000, the two upper levels after it
+    const size_t l1 = pad(0x1000 + l3.size(), 0x1000), l2 = pad(l1 + 0x20, 0x1000);
+    Bytes r(std::max(0x1000 + pad(l3.size(), 0x200), pad(l2 + 0x20, 0x200)), 0);
     memcpy(&r[0], "IVFC", 4);
     put32(r, 4, 0x10000);
     put32(r, 8, 0x20);   // master hash size
@@ -136,13 +146,17 @@ static Bytes wrap_romfs(const Bytes& l3) {   // IVFC header, a small master hash
     memcpy(&r[0x1000], l3.data(), l3.size());
     return r;
 }
+// An NCCH around a RomFS, with the header's hash of the RomFS's first block (what the kit's reader checks).
 static Bytes wrap_ncch(const Bytes& romfs) {
     size_t ro = 0x1000;
     Bytes n(pad(ro + romfs.size(), 0x200), 0);
     memcpy(&n[0x100], "NCCH", 4);
     put32(n, 0x104, (uint32_t)(n.size() / 0x200));
+    n[0x18F] = 4;   // NoCrypto
     put32(n, 0x1B0, (uint32_t)(ro / 0x200)); put32(n, 0x1B4, (uint32_t)(romfs.size() / 0x200));
+    put32(n, 0x1B8, 1);   // the hashed part: the first 0x200 bytes
     memcpy(&n[ro], romfs.data(), romfs.size());
+    put_sha256(n, 0x1E0, &n[ro], 0x200);
     return n;
 }
 static Bytes wrap_ncsd(const Bytes& ncch) {

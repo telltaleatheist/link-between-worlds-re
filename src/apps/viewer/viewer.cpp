@@ -66,14 +66,15 @@ bool Viewer::open(const std::string& dump_path, const std::string& code_bin, con
     if (!strings_csv.empty() && !strings_.load_file(strings_csv, &problems)) notes_.push_back("The text file " + strings_csv + " could not be read; the overlay shows its keys.");
     if (!romfs_.open(dump_path)) {
         *why = "The game dump could not be read: " + romfs_.error();
-        if (romfs_.error().find("encrypted") != std::string::npos) *why += " Dump your cartridge decrypted with GodMode9 and use that file.";
         return false;
     }
     files_.reset(new albw_fs::GameFiles(&romfs_));
 
     std::vector<albw_fs::RomfsEntry> arcs;
     if (!files_->list(kArchiveFolder, &arcs)) {
-        *why = "The dump has no Archive folder, so it is not this game's dump (or it is damaged).";
+        const rekit::ds::Info& in = romfs_.info();
+        *why = "The dump has no Archive folder, so it is not this game's dump (it reads as " + (in.product.empty() ? std::string("an unknown title") : in.product + ", " + in.region) +
+               "), or it is damaged.";
         return false;
     }
     std::set<std::string> parts;

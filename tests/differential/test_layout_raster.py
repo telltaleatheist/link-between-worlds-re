@@ -9,6 +9,10 @@ import native
 from check import test
 
 ROOT = native.ROOT
+# The setup kit's 3DS reader (extern/re-setup-kit), which src/platform/fs/romfs.cpp and code_bin.cpp call.
+KIT_SOURCES = ['extern/re-setup-kit/include/rekit/ds_dump.h', 'extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/include/rekit/hash.h',
+               'extern/re-setup-kit/src/hash.cpp']
+KIT_FLAGS = ['-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'include'), '-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'third_party')]
 MODULE = ['src/platform/ui/layout_raster.h', 'src/platform/ui/layout_raster.cpp', 'src/platform/assets/layout.h', 'src/platform/assets/layout.cpp',
           'src/platform/assets/layout_anim.h', 'src/platform/assets/layout_anim.cpp',
           'src/platform/assets/font.h', 'src/platform/assets/font.cpp', 'src/platform/assets/font_layout.h', 'src/platform/assets/font_layout.cpp',
@@ -16,7 +20,7 @@ MODULE = ['src/platform/ui/layout_raster.h', 'src/platform/ui/layout_raster.cpp'
           'src/crt/game_sine.h', 'src/platform/gfx/texture/texture.h', 'src/platform/gfx/texture/texture.cpp', 'src/platform/gfx/combiner/combiner.h',
           'src/platform/gfx/combiner/combiner.cpp', 'src/platform/gfx/shader/shader.h', 'src/platform/gfx/shader/shader_binary.cpp', 'src/platform/gfx/shader/shader_disasm.cpp',
           'src/platform/gfx/shader/shader_float24.cpp', 'src/platform/gfx/shader/shader_run.cpp',
-          'src/platform/fs/romfs.h', 'src/platform/fs/romfs.cpp', 'src/platform/fs/yaz0.h', 'src/platform/fs/yaz0.cpp', 'src/platform/fs/sarc.h',
+          'src/platform/fs/romfs.h', 'src/platform/fs/romfs.cpp', *KIT_SOURCES, 'src/platform/fs/yaz0.h', 'src/platform/fs/yaz0.cpp', 'src/platform/fs/sarc.h',
           'src/platform/fs/sarc.cpp', 'tests/ui/layout_raster_tests.cpp']
 _exe = []
 
@@ -27,7 +31,7 @@ def exe():
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('layout_raster_tests.exe' if sys.platform == 'win32' else 'layout_raster_tests')
         flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
-        cmd = [native.compiler(), '-std=c++17', '-O1', '-ffp-contract=off', '-Wall', '-D_CRT_SECURE_NO_WARNINGS', '-I' + str(ROOT)] + \
+        cmd = [native.compiler(), '-std=c++20', '-O1', '-ffp-contract=off', '-Wall', '-D_CRT_SECURE_NO_WARNINGS', *KIT_FLAGS, '-I' + str(ROOT)] + \
               [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + flags + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

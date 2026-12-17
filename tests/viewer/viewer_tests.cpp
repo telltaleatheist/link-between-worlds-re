@@ -859,14 +859,27 @@ static void test_dump_only() {
     CHECK(albw_settings::remember_setting(f, "viewer", "dump", "/d.3ds") && read_text(f) == "[viewer]\r\ndump = \"/d.3ds\"\r\n", "a file's line endings are kept");
     CHECK(!albw_settings::remember_setting("dump_only_scratch/nothing.toml", "viewer", "dump", "x"), "a file that is not there is refused");
 
-    // a dump the code cannot be read from: the viewer says so, plainly, and does not count the code as checked
+    // a dump with no ExeFS (the made-up image has none): the viewer says the code cannot be read, plainly, and does not count the code as checked
     const std::string path = make_world("dumponly.3ds", {"Gm_OneB"}, true);
     Viewer v;
     std::string why;
     CHECK(v.open(path, "", "", &why), "a dump opens with no code.bin given");
     bool said = false;
-    for (const std::string& n : v.notes()) said = said || (n.find("still encrypted") != std::string::npos && n.find("GodMode9") != std::string::npos && n.find("No music") != std::string::npos);
-    CHECK(said && !v.code_checked() && !v.music_ready(), "a made-up image that is not marked NoCrypto is called encrypted, in words, and gives no music");
+    for (const std::string& n : v.notes()) said = said || (n.find("code could not be read") != std::string::npos && n.find("No music") != std::string::npos);
+    CHECK(said && !v.code_checked() && !v.music_ready(), "a made-up image with no ExeFS says its code cannot be read, in words, and gives no music");
+    // an encrypted dump (its RomFS no longer matches the hash in the header) is refused at the door with the kit's words
+    {
+        size_t n = 0;
+        void* raw = SDL_LoadFile(path.c_str(), &n);
+        std::vector<uint8_t> bytes((const uint8_t*)raw, (const uint8_t*)raw + n);
+        SDL_free(raw);
+        bytes[0x1000 + 0x10] ^= 0x5A;
+        const std::string enc = dump_path("dumponly_encrypted.3ds");
+        SDL_SaveFile(enc.c_str(), bytes.data(), bytes.size());
+        Viewer ve;
+        std::string why_enc;
+        CHECK(!ve.open(enc, "", "", &why_enc) && why_enc.find("GodMode9") != std::string::npos && why_enc.find("encrypted") != std::string::npos, "an encrypted dump is refused with the GodMode9 message");
+    }
     // a developer's code.bin is used as it is and is not what gets a dump remembered
     const Blob nothing(64, 0);
     SDL_SaveFile("dump_only_scratch/code.bin", nothing.data(), nothing.size());
