@@ -88,7 +88,10 @@ def run(c):
                 line = line.split(' at ')[0]   # Windows' signal() gives no address
             p = subprocess.run([str(exe), arg], capture_output=True, text=True, timeout=60)
             c.check(p.returncode == code, '%s: exit %d (a negative one is death by that signal), wanted %d' % (arg, p.returncode, code))
-            c.check(p.stderr.strip().splitlines()[-1:] == [line], '%s: stderr %r, wanted %r' % (arg, p.stderr.strip()[-200:], line))
+            got = p.stderr.strip().splitlines()[-1:]
+            if arg == 'SIGBUS' and got:   # macOS gives a raised SIGBUS an address (0); Linux gives none
+                got = [got[0].split(' at ')[0]]
+            c.check(got == [line], '%s: stderr %r, wanted %r' % (arg, p.stderr.strip()[-200:], line))
             c.check(p.stdout == 'answered before the stop\n', '%s: stdout %r' % (arg, p.stdout))
         if sys.platform != 'win32':   # Windows' signal() has no alternate stack, and its stack overflow is not a signal
             p = subprocess.run([str(exe), RECURSE], capture_output=True, text=True, timeout=120)
