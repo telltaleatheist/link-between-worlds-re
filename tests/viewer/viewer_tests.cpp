@@ -18,6 +18,8 @@
 #include "../../src/platform/assets/stage.h"
 #include "../../src/platform/audio/sequencer.h"
 #include "../../src/platform/input/hid_pad.h"
+#include "../../src/platform/input/toml_lite.h"
+#include "../../src/platform/settings/settings.h"
 
 using namespace albw_viewer;
 using albw_input::PadState;
@@ -817,9 +819,62 @@ static void test_map_viewer() {
     CHECK(!v.map_view()->maiamai_on(), "with the menu closed Y is not the map's");
 }
 
+// ---- the dump alone (docs/code-bin.md) ----
+
+static std::string read_text(const std::string& path) {
+    size_t n = 0;
+    void* d = SDL_LoadFile(path.c_str(), &n);
+    if (!d) return "";
+    std::string r((const char*)d, n);
+    SDL_free(d);
+    return r;
+}
+
+static void test_dump_only() {
+    // the remembered path: one line changes and every other line stays
+    SDL_CreateDirectory("dump_only_scratch");
+    const std::string f = "dump_only_scratch/settings.toml";
+    const std::string text = "# top comment\n[viewer]\n# the dump\ndump = \"\"\ncode_bin = \"\"\nscale = 0\n[text]\nlanguage = \"auto\"\ndump = \"other table\"\n";
+    SDL_SaveFile(f.c_str(), text.data(), text.size());
+    CHECK(albw_settings::remember_setting(f, "viewer", "dump", "/games/a \"b\".3ds"), "a setting is remembered");
+    std::string got = read_text(f);
+    CHECK(got == "# top comment\n[viewer]\n# the dump\ndump = \"/games/a \\\"b\\\".3ds\"\ncode_bin = \"\"\nscale = 0\n[text]\nlanguage = \"auto\"\ndump = \"other table\"\n",
+          "only the key's line changes; comments, other keys and the other table's key of the same name stay");
+    albw_input::TomlDoc doc;
+    std::vector<std::string> problems;
+    CHECK(albw_settings::load_settings_file(f, &doc, &problems) && doc.values["viewer.dump"].str == "/games/a \"b\".3ds" && doc.values["text.dump"].str == "other table",
+          "the file reads back with the path, quotes and all");
+    CHECK(albw_settings::remember_setting(f, "viewer", "dump", "/second.3ds") && read_text(f).find("second") != std::string::npos && read_text(f).find("games") == std::string::npos,
+          "remembering again replaces the line");
+    const std::string nokey = "[viewer]\nscale = 0\n[text]\nx = 1\n";
+    SDL_SaveFile(f.c_str(), nokey.data(), nokey.size());
+    CHECK(albw_settings::remember_setting(f, "viewer", "dump", "/d.3ds") && read_text(f) == "[viewer]\ndump = \"/d.3ds\"\nscale = 0\n[text]\nx = 1\n", "a missing key goes in under its table");
+    const std::string notable = "[text]\nx = 1\n";
+    SDL_SaveFile(f.c_str(), notable.data(), notable.size());
+    CHECK(albw_settings::remember_setting(f, "viewer", "dump", "/d.3ds") && read_text(f) == "[text]\nx = 1\n\n[viewer]\ndump = \"/d.3ds\"\n", "a missing table is added at the end");
+    const std::string crlf = "[viewer]\r\ndump = \"\"\r\n";
+    SDL_SaveFile(f.c_str(), crlf.data(), crlf.size());
+    CHECK(albw_settings::remember_setting(f, "viewer", "dump", "/d.3ds") && read_text(f) == "[viewer]\r\ndump = \"/d.3ds\"\r\n", "a file's line endings are kept");
+    CHECK(!albw_settings::remember_setting("dump_only_scratch/nothing.toml", "viewer", "dump", "x"), "a file that is not there is refused");
+
+    // a dump the code cannot be read from: the viewer says so, plainly, and does not count the code as checked
+    const std::string path = make_world("dumponly.3ds", {"Gm_OneB"}, true);
+    Viewer v;
+    std::string why;
+    CHECK(v.open(path, "", "", &why), "a dump opens with no code.bin given");
+    bool said = false;
+    for (const std::string& n : v.notes()) said = said || (n.find("still encrypted") != std::string::npos && n.find("GodMode9") != std::string::npos && n.find("No music") != std::string::npos);
+    CHECK(said && !v.code_checked() && !v.music_ready(), "a made-up image that is not marked NoCrypto is called encrypted, in words, and gives no music");
+    // a developer's code.bin is used as it is and is not what gets a dump remembered
+    const Blob nothing(64, 0);
+    SDL_SaveFile("dump_only_scratch/code.bin", nothing.data(), nothing.size());
+    Viewer w;
+    CHECK(w.open(path, "dump_only_scratch/code.bin", "", &why) && !w.code_checked(), "an override file is used without a check, so it does not get the dump remembered");
+}
+
 int main(int argc, char** argv) {
     struct T { const char* name; void (*fn)(); };
-    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}, {"vw_map_model", test_map_model}, {"vw_map_loader", test_map_loader}, {"vw_map_viewer", test_map_viewer}};
+    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}, {"vw_map_model", test_map_model}, {"vw_map_loader", test_map_loader}, {"vw_map_viewer", test_map_viewer}, {"vw_dump_only", test_dump_only}};
     if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO)) { printf("SDL_Init failed\n"); return 1; }
     int ran = 0;
     for (const T& t : tests)

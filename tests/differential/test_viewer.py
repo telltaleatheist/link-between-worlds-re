@@ -67,5 +67,5 @@ def _t(name):
     return _run
 
 
-for _n in ['pages', 'focus', 'refusals', 'music', 'headless', 'args', 'text', 'menu', 'sticks', 'hud', 'scene_choose', 'scene_cache', 'scene_geometry', 'scene_fallback', 'scene_loader', 'scene_viewer', 'map_model', 'map_loader', 'map_viewer']:
+for _n in ['pages', 'focus', 'refusals', 'music', 'headless', 'args', 'text', 'menu', 'sticks', 'hud', 'scene_choose', 'scene_cache', 'scene_geometry', 'scene_fallback', 'scene_loader', 'scene_viewer', 'map_model', 'map_loader', 'map_viewer', 'dump_only']:
     _t(_n)

@@ -1,5 +1,7 @@
 #include "viewer.h"
 
+#include "code_bin.h"
+
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -58,10 +60,13 @@ std::string Viewer::tr(const std::string& key, const std::map<std::string, std::
 }
 
 bool Viewer::open(const std::string& dump_path, const std::string& code_bin, const std::string& strings_csv, std::string* why) {
+    dump_path_ = dump_path;
+    code_checked_ = false;
     std::vector<std::string> problems;
     if (!strings_csv.empty() && !strings_.load_file(strings_csv, &problems)) notes_.push_back("The text file " + strings_csv + " could not be read; the overlay shows its keys.");
     if (!romfs_.open(dump_path)) {
         *why = "The game dump could not be read: " + romfs_.error();
+        if (romfs_.error().find("encrypted") != std::string::npos) *why += " Dump your cartridge decrypted with GodMode9 and use that file.";
         return false;
     }
     files_.reset(new albw_fs::GameFiles(&romfs_));
@@ -243,18 +248,13 @@ void Viewer::load_music(const std::string& code_bin) {
         if (snd[i].kind == albw_audio::SoundKind::Stream) streams_.push_back(n);
         else if (snd[i].kind == albw_audio::SoundKind::Sequence && seqs_.size() < kMaxSequences) seqs_.push_back(n);
     }
-    if (code_bin.empty()) {
-        notes_.push_back("No code.bin was given, so the sound tables are missing: no music. Pass --code-bin or set [viewer] code_bin.");
+    std::vector<uint8_t> code;
+    std::string why;
+    if (albw_fs::load_code_bin(dump_path_, code_bin, &code, &why) != albw_fs::CodeBinStatus::Ok) {
+        notes_.push_back(why + " No music.");
         return;
     }
-    FILE* f = fopen(code_bin.c_str(), "rb");
-    std::vector<uint8_t> code;
-    if (f) {
-        uint8_t buf[65536];
-        size_t n;
-        while ((n = fread(buf, 1, sizeof buf, f)) > 0) code.insert(code.end(), buf, buf + n);
-        fclose(f);
-    }
+    code_checked_ = code_bin.empty();   // a developer's own code.bin is not checked
     if (code.empty() || !player_->set_sequence_tables_from_code(code.data(), code.size())) {
         notes_.push_back("The sound tables could not be read from code.bin: no music.");
         return;

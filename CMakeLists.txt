@@ -69,7 +69,8 @@ target_link_libraries(text_tests PRIVATE albw_text)
 # (src/platform/fs; docs/romfs.md, docs/folders.md). Not called by the game yet.
 add_library(albw_fs STATIC src/platform/fs/data_files.cpp src/platform/fs/romfs.cpp src/platform/fs/folders.cpp src/platform/fs/game_files.cpp
             src/platform/fs/yaz0.cpp src/platform/fs/sarc.cpp
-            src/platform/fs/mods_config.cpp src/platform/fs/save_store.cpp)
+            src/platform/fs/mods_config.cpp src/platform/fs/save_store.cpp
+            src/platform/fs/sha1.cpp src/platform/fs/code_bin.cpp)
 target_include_directories(albw_fs PUBLIC src/platform/fs)
 target_link_libraries(albw_fs PUBLIC albw_input SDL3::SDL3)
 add_executable(fs_tests EXCLUDE_FROM_ALL tests/fs/fs_tests.cpp)

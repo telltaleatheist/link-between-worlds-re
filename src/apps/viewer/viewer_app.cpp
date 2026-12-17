@@ -121,9 +121,9 @@ struct Config {
 
 static std::string viewer_section() {
     return "# ---- The viewer program (docs/viewer.md).\n[viewer]\n"
-           "# The game dump to read: a decrypted .3ds image of your own cartridge. Empty: give it on the command line (--dump).\n"
+           "# The game dump to read: a decrypted .3ds image of your own cartridge. Empty: give it once on the command line (--dump); it is written here after it checks out.\n"
            "dump = \"\"\n"
-           "# The decrypted code.bin from the same dump; the sound tables come from it. Empty: no music.\n"
+           "# For developers: a code.bin file to use instead of the one inside the dump (which is read and checked in memory). Leave empty.\n"
            "code_bin = \"\"\n"
            "# Window pixels per screen pixel: 0 sizes the picture to the window (a whole number of pixels), 1 to 8 fixes it.\n"
            "scale = 0\n"
@@ -155,14 +155,15 @@ static Config load_config(const albw_fs::Folders& folders) {
 static bool open_folders(const Args& a, albw_fs::Folders* f, std::string* why) { return albw_fs::resolve_folders(a.write_dir, f, why, true); }
 
 static const char* kUsage =
-    "viewer [--dump <game.3ds>] [--code-bin <code.bin>] [--write-dir <folder>] [--strings <strings.csv>] [--menu] [--hud] [--scene <stage> [room]]\n"
+    "viewer [--dump <game.3ds>] [--code-bin <code.bin> (developers)] [--write-dir <folder>] [--strings <strings.csv>] [--menu] [--hud] [--scene <stage> [room]]\n"
     "       [--headless --frames N [--script <file>] [--dump-png <folder>]]\n"
     "The dump and code.bin may also be set in settings.toml under [viewer]. docs/viewer.md has the controls.\n";
 
-static bool open_viewer(Viewer* v, const Args& a, const Config& c, std::string* why) {
+static bool open_viewer(Viewer* v, const Args& a, const Config& c, const albw_fs::Folders& folders, std::string* why) {
     const std::string dump = !a.dump.empty() ? a.dump : c.dump;
     if (dump.empty()) {
-        *why = "No game dump was given. Pass --dump <your .3ds file>, or set dump under [viewer] in the settings file.";
+        *why = "No game dump yet. Run the program once with --dump <your decrypted .3ds file>, or write its path as dump = \"...\" under [viewer] in " + folders.settings_file +
+               ". It is remembered after that.";
         return false;
     }
     std::string strings = a.strings;
@@ -178,6 +179,12 @@ static bool open_viewer(Viewer* v, const Args& a, const Config& c, std::string* 
         }
     }
     if (!v->open(dump, !a.code_bin.empty() ? a.code_bin : c.code_bin, strings, why)) return false;
+    if (v->code_checked() && dump != c.dump) {   // found and checked: the next run needs nothing
+        std::string full = dump;
+        const bool absolute = !full.empty() && (full[0] == '/' || full[0] == '\\' || (full.size() > 2 && full[1] == ':'));
+        if (!absolute) { const char* cwd = SDL_GetCurrentDirectory(); if (cwd) { full = std::string(cwd) + "/" + dump; SDL_free((void*)cwd); } }
+        albw_settings::remember_setting(folders.settings_file, "viewer", "dump", full);
+    }
     v->set_stick_repeat(c.input.stick_threshold, c.input.repeat_delay, c.input.repeat_interval);
     if (a.hud || !a.scene.empty()) {
         std::string hud_file;
@@ -220,7 +227,7 @@ int run_headless(const Args& a, HeadlessResult* r, std::string* why) {
     }
     if (!a.png_dir.empty() && !SDL_CreateDirectory(a.png_dir.c_str())) { *why = "The picture folder could not be made."; return 2; }
     Viewer v;
-    if (!open_viewer(&v, a, cfg, why)) return 3;
+    if (!open_viewer(&v, a, cfg, folders, why)) return 3;
     v.audio().open();            // with SDL_AUDIO_DRIVER=dummy this is a silent device; without a device the frames are only counted
     v.apply_audio_config(cfg.audio);
     if (a.all_pages) {
@@ -328,7 +335,7 @@ int run_viewer(int argc, const char* const* argv) {
     const Config cfg = load_config(folders);
     for (const std::string& p : cfg.problems) fprintf(stderr, "settings: %s\n", p.c_str());
     Viewer v;
-    if (!open_viewer(&v, a, cfg, &why)) { say("Viewer", why + "\n\n" + kUsage, true); SDL_Quit(); return 3; }
+    if (!open_viewer(&v, a, cfg, folders, &why)) { say("Viewer", why + "\n\n" + kUsage, true); SDL_Quit(); return 3; }
     for (const std::string& n : v.notes()) fprintf(stderr, "%s\n", n.c_str());
     v.audio().open();
     v.apply_audio_config(cfg.audio);

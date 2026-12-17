@@ -18,17 +18,21 @@ The program is `build/albw_viewer`. (`-DCMAKE_PREFIX_PATH` is for macOS with Hom
 
 ## Run
 
-You bring your own game: a decrypted `.3ds` image of your own cartridge, and the `code.bin` from the same dump (the music's sound tables are read
-from it; without it the pages work and the music is off, with a plain message).
+You bring your own game: a decrypted `.3ds` image of your own cartridge, and nothing else. The program reads the game's code (`code.bin`) from inside
+the dump, in memory, and checks it is the US release (docs/code-bin.md); the music's sound tables come from it.
 
 ```
-build/albw_viewer --dump /path/to/your-game.3ds --code-bin /path/to/code.bin
+build/albw_viewer --dump /path/to/your-game.3ds
 ```
 
-Or write them once in the settings file, under `[viewer]` (`dump = "..."`, `code_bin = "..."`); `--dump` and `--code-bin` win when given. The
+The first time, give the dump on the command line; once it is read and checked, its path is written to the settings file under `[viewer]`
+(`dump = "..."`), and after that the program needs no arguments. You can also write the path there yourself. `--dump` wins when both are given. The
 settings file is `settings.toml` in the program's folder under your user folder (`--write-dir <folder>` puts it, and everything else the program
-writes, somewhere else). It is made with every default the first time, and never overwritten. The program writes nothing else: no save, no copy of
-any game file.
+writes, somewhere else). It is made with every default the first time; the program changes only the `dump` line, and only to remember the path. It
+writes nothing else: no save, no copy of any game file.
+
+A dump that is still encrypted is refused with a plain message (dump it decrypted with GodMode9); the program never decrypts. For developers,
+`--code-bin <code.bin>` (or `code_bin` under `[viewer]`) uses that file instead of the one inside the dump, unchecked.
 
 If the dump is missing, damaged or not this game's, a plain message says so (on the terminal, and in a message box when a window would have
 opened) and the program ends. A layout or sound that cannot be read is skipped with a note on the terminal; the rest still works.

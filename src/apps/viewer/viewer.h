@@ -108,6 +108,8 @@ public:
     int view_width() const { return menu_ ? kMenuWidth : hud_ ? kHudViewWidth : kScreenWidth; }
     int view_height() const { return menu_ ? kMenuHeight : hud_ ? kHudViewHeight : kScreenHeight; }
 
+    // True once code.bin was read from the dump and matched the supported release (not when a --code-bin file was used instead): the dump is worth remembering.
+    bool code_checked() const { return code_checked_; }
     bool open(const std::string& dump_path, const std::string& code_bin, const std::string& strings_csv, std::string* why);
     // Tests only: sound tables to use instead of reading code.bin.
     void use_sequence_tables(const albw_audio::SeqTables& t);
@@ -175,6 +177,8 @@ private:
     void play_music(bool stream);
     static bool give_stream(void* user, const std::string& path, std::vector<uint8_t>* out);
 
+    std::string dump_path_;
+    bool code_checked_ = false;
     albw_fs::RomFs romfs_;
     std::unique_ptr<albw_fs::GameFiles> files_;
     std::vector<std::string> notes_;

@@ -444,4 +444,47 @@ size_t RomFile::read(void* buf, size_t n) {
     return got;
 }
 
+// ---------------------------------------------------------------------------------------------------- the ExeFS
+
+bool read_exefs_file(const std::string& path, const std::string& name, std::vector<uint8_t>* out, bool* compressed, bool* encrypted, uint64_t* program_id,
+                     std::string* why) {
+    out->clear();
+    *compressed = *encrypted = false;
+    *program_id = 0;
+    RomfsSource src;
+    src.io = SDL_IOFromFile(path.c_str(), "rb");
+    if (!src.io) { *why = "the dump cannot be opened: " + std::string(SDL_GetError()); return false; }
+    Sint64 sz = SDL_GetIOSize(src.io);
+    if (sz < 0) { *why = "the dump's size cannot be read"; return false; }
+    src.size = (uint64_t)sz;
+    Parser p(src);
+    uint64_t base, limit;
+    if (!p.find_ncch(&base, &limit)) { *why = p.err; return false; }
+    uint8_t n[0x200];
+    if (!src.read_exact(base, n, sizeof n) || memcmp(n + 0x100, "NCCH", 4)) { *why = "no NCCH header where one should be; this is not a 3DS game image or the file is damaged"; return false; }
+    *program_id = le64(n + 0x118);
+    if (!(n[0x18F] & 4)) { *encrypted = true; *why = "this dump is encrypted"; return false; }   // flags[7] bit 2: NoCrypto
+    uint64_t content = (uint64_t)le32(n + 0x104) * kMU;
+    uint64_t eo = (uint64_t)le32(n + 0x1A0) * kMU, es = (uint64_t)le32(n + 0x1A4) * kMU;
+    if (!content || content > limit - base) { *why = "the NCCH's size does not fit its partition"; return false; }
+    if (!es) { *why = "this game image has no ExeFS"; return false; }
+    if (!in_range(eo, es, content) || es < 0x200) { *why = "the ExeFS runs past the end of its NCCH"; return false; }
+    if (!in_range(base + eo, es, src.size)) { *why = "the image is cut short: the ExeFS runs past the end of the file"; return false; }
+    uint8_t hd[0x200];
+    if (!src.read_exact(base + eo, hd, sizeof hd)) { *why = "the ExeFS header cannot be read"; return false; }
+    for (int i = 0; i < 10; i++) {
+        const uint8_t* e = hd + 16 * i;
+        if (!e[0] || strncmp((const char*)e, name.c_str(), 8) != 0 || name.size() > 8) continue;
+        uint64_t off = le32(e + 8), len = le32(e + 12);
+        if (!in_range(0x200 + off, len, es) || len > kMaxMetaBytes) { *why = "the ExeFS file " + name + " runs past the end of the ExeFS, or the image is cut short"; return false; }
+        out->resize((size_t)len);
+        if (len && !src.read_exact(base + eo + 0x200 + off, out->data(), (size_t)len)) { out->clear(); *why = "the ExeFS file " + name + " cannot be read"; return false; }
+        uint8_t ex[0x10];
+        if (le32(n + 0x180) >= 0x10 && src.read_exact(base + 0x200, ex, sizeof ex)) *compressed = (ex[0xD] & 1) != 0;   // the exheader's flag byte, bit 0: code compressed
+        return true;
+    }
+    *why = "the ExeFS has no file called " + name;
+    return false;
+}
+
 }  // namespace albw_fs

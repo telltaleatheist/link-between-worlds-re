@@ -96,4 +96,10 @@ private:
     const PathInfo* find(const std::string& path) const;
 };
 
+// A file of the main NCCH's ExeFS ("\.code"), read from the dump at `path` into memory, as stored (still compressed when `*compressed` comes back true:
+// the exheader's flag). Nothing is decrypted: an image whose NCCH is not marked NoCrypto is refused with `*encrypted` set. `*program_id` is the NCCH's
+// title id. False with *why in plain words otherwise. docs/code-bin.md.
+bool read_exefs_file(const std::string& path, const std::string& name, std::vector<uint8_t>* out, bool* compressed, bool* encrypted, uint64_t* program_id,
+                     std::string* why);
+
 }  // namespace albw_fs

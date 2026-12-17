@@ -32,6 +32,9 @@ std::vector<std::string> document_problems(const albw_input::TomlDoc& doc, const
 bool load_settings_file(const std::string& path, albw_input::TomlDoc* doc, std::vector<std::string>* problems);
 
 // Writes `text` to `path` when no file is there; never overwrites. Returns true when it wrote.
+// Sets `key` in `[table]` of the settings file to the string `value`, keeping every other line and comment as it is: an existing `key = ...` line is
+// replaced, otherwise the line goes in under the table's header, and a file with no such table gets one at its end. False when the file cannot be read or written.
+bool remember_setting(const std::string& path, const std::string& table, const std::string& key, const std::string& value);
 bool write_default_settings(const std::string& path, const std::string& text);
 
 }  // namespace albw_settings

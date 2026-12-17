@@ -80,4 +80,45 @@ bool write_default_settings(const std::string& path, const std::string& text) {
     return SDL_CloseIO(f) && ok;
 }
 
+bool remember_setting(const std::string& path, const std::string& table, const std::string& key, const std::string& value) {
+    size_t n = 0;
+    void* d = SDL_LoadFile(path.c_str(), &n);
+    if (!d) return false;
+    std::string text((const char*)d, n);
+    SDL_free(d);
+    std::string esc;
+    for (char c : value) { if (c == '\\' || c == '"') esc.push_back('\\'); esc.push_back(c); }
+    const std::string line = key + " = \"" + esc + "\"";
+    // split into lines (keeping the file's line ending)
+    const std::string nl = text.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+    std::vector<std::string> lines;
+    size_t i = 0;
+    while (i < text.size()) {
+        size_t j = text.find('\n', i);
+        if (j == std::string::npos) j = text.size();
+        size_t e = j;
+        if (e > i && text[e - 1] == '\r') e--;
+        lines.push_back(text.substr(i, e - i));
+        i = j + 1;
+    }
+    auto trimmed = [](const std::string& s) { size_t a = s.find_first_not_of(" \t"); return a == std::string::npos ? std::string() : s.substr(a); };
+    long header = -1, found = -1;
+    for (size_t k = 0; k < lines.size(); k++) {
+        const std::string t = trimmed(lines[k]);
+        if (!t.empty() && t[0] == '[') {
+            if (header >= 0) break;                              // the next table: the key is not in ours
+            if (t.compare(0, table.size() + 2, "[" + table + "]") == 0) header = (long)k;
+        } else if (header >= 0 && t.compare(0, key.size(), key) == 0) {
+            const std::string rest = trimmed(t.substr(key.size()));
+            if (!rest.empty() && rest[0] == '=') { found = (long)k; break; }
+        }
+    }
+    if (found >= 0) lines[(size_t)found] = line;
+    else if (header >= 0) lines.insert(lines.begin() + header + 1, line);
+    else { lines.push_back(""); lines.push_back("[" + table + "]"); lines.push_back(line); }
+    std::string out;
+    for (const std::string& l : lines) out += l + nl;
+    return SDL_SaveFile(path.c_str(), out.data(), out.size());
+}
+
 }  // namespace albw_settings
