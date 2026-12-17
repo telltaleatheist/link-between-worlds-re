@@ -35,6 +35,10 @@
 #include "../../src/game/input/button_repeat.h"
 #include "../../src/game/enemies/point_slots.h"
 #include "../../src/game/engine/fading_wave.h"
+#include "../../src/game/common/float_leaves.h"
+#include "../../src/game/common/record_leaves.h"
+#include "../../src/game/crt/float_to_s64.h"
+#include "../../src/game/engine/vec_leaves.h"
 #include "../../src/game/globals/globals.h"
 
 using namespace albw;
@@ -113,6 +117,38 @@ static std::map<std::string, std::function<void(Call&)>> table() {
     t["mask_bit_clear"] = [](Call& c) { c.r[0] = mask_bit_clear(c.PB(0), c.PB(1)) ? 1 : 0; };
     t["set_button_repeat"] = [](Call& c) { set_button_repeat(c.PB(0), c.i[1], (uint8_t)c.i[2], (uint8_t)c.i[3]); };
     t["set_point_slot"] = [](Call& c) { set_point_slot(c.PB(0), c.PB(1), c.i[2], c.F(0)); };
+    // hand ports of upstream's functions whose NaNs, float to integer casts or divide by zero differ on x86 (docs/arm-arithmetic.md, "x86-64")
+    t["copy_position_raised"] = [](Call& c) { copy_position_raised(c.PB(0), c.PB(1)); };
+    t["normalize_or_copy"] = [](Call& c) { normalize_or_copy(c.PB(0), c.PB(1), c.PB(2)); };
+    t["set_vector_length"] = [](Call& c) { c.r[0] = set_vector_length(c.PB(0), c.F(0)) ? 1 : 0; };
+    t["normalize_vector_into"] = [](Call& c) { c.ret_f(normalize_vector_into(c.PB(0), c.PB(1))); };
+    t["lerp_vector"] = [](Call& c) { lerp_vector(c.PB(0), c.PB(1), c.PB(2), c.F(0)); };
+    t["add_velocity"] = [](Call& c) { add_velocity(c.PB(0)); };
+    t["spring_step"] = [](Call& c) { spring_step(c.PB(0), c.F(0), c.F(1), c.F(2)); };
+    t["copy_segment_and_measure"] = [](Call& c) { copy_segment_and_measure(c.PB(0)); };
+    t["sample_curve"] = [](Call& c) { c.ret_f(sample_curve(c.PB(0), c.PB(1), c.F(0))); };
+    t["lower_value_by_300"] = [](Call& c) { lower_value_by_300(c.PB(0)); };
+    t["lower_value_by_150"] = [](Call& c) { lower_value_by_150(c.PB(0)); };
+    t["scale_pair_when_active"] = [](Call& c) { scale_pair_when_active(c.PB(0), c.F(0)); };
+    t["set_clamped_value_44"] = [](Call& c) { set_clamped_value_44(c.PB(0), c.F(0)); };
+    t["append_vertex"] = [](Call& c) { append_vertex(c.PB(0)); };
+    t["set_squared_radius"] = [](Call& c) { set_squared_radius(c.PB(0), c.F(0), (uint8_t)c.i[1]); };
+    t["set_scale_from_distance"] = [](Call& c) { set_scale_from_distance(c.PB(0)); };
+    t["ease_scale_toward_one"] = [](Call& c) { ease_scale_toward_one(c.PB(0)); };
+    t["settle_value_478"] = [](Call& c) { settle_value_478(c.PB(0)); };
+    t["counter_score"] = [](Call& c) { c.r[0] = (uint32_t)counter_score(c.PB(0), (int32_t)c.i[1], c.F(0)); };
+    t["round_times_60"] = [](Call& c) { c.r[0] = (uint32_t)round_times_60(c.F(0)); };
+    t["set_nonnegative_c4"] = [](Call& c) { set_nonnegative_c4(c.PB(0), c.F(0)); };
+    t["step_index"] = [](Call& c) { c.r[0] = step_index((uint8_t)c.i[0], (int32_t)c.i[1], (int32_t)c.i[2]); };
+    t["start_turn"] = [](Call& c) { start_turn(c.PB(0), c.F(0), c.F(1), c.i[1]); };
+    t["advance_phase"] = [](Call& c) { advance_phase(c.PB(0), (int32_t)c.i[1]); };
+    t["chase_integer"] = [](Call& c) { chase_integer(c.PB(0), (int32_t)c.i[1], c.F(0)); };
+    t["start_ramp"] = [](Call& c) { start_ramp(c.PB(0), c.F(0), c.F(1)); };
+    t["init_motion_vectors"] = [](Call& c) { init_motion_vectors(c.PB(0), (uint8_t)c.i[1], c.F(0), c.F(1), c.F(2), c.F(3), c.F(4)); };
+    t["read_entry_words"] = [](Call& c) { read_entry_words(c.PB(0), c.PB(1)); };
+    t["clear_entry_arrays"] = [](Call& c) { clear_entry_arrays(c.PB(0)); };
+    t["string_hash_mod"] = [](Call& c) { c.r[0] = string_hash_mod(reinterpret_cast<const int8_t*>(c.PB(0)), c.i[1]); };
+    t["float_bits_to_s64"] = [](Call& c) { const uint64_t r = float_bits_to_s64(c.i[0]); c.r[0] = (uint32_t)r; c.r[1] = (uint32_t)(r >> 32); };
     // functions that reach the game's globals: the global comes in a register the original does not read and goes back in r1
     t["fading_wave_step"] = [](Call& c) { g_00709A38 = c.i[1]; c.r[0] = fading_wave_step(c.PB(0), g_sincos) ? 1 : 0; c.r[1] = g_00709A38; };
     t["step_two_fading_waves"] = [](Call& c) { g_00709A38 = c.i[1]; step_two_fading_waves(c.PB(0), g_sincos); c.r[1] = g_00709A38; };
