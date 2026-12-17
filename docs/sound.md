@@ -236,3 +236,209 @@ ADPCM rule (with all-zero coefficients a sample is the signed nibble shifted by 
 the last sample). They cover each encoding, blocks across a seam, loops and their history, a last block that stops mid-frame, every table of the archive
 and the wave sound chain, the player's routing, volume, pitch, loop context and voice take-back, and every prefix and
 every damaged byte of each made-up file.
+
+## The game's sound system (ALBW-119)
+
+What `main` builds at 0x00103230 and what hangs off it, read from the disassembly (2026-12-17). Nothing here was run.
+Surveyed by reading: a call-graph walk from 0x00103230 over `analysis-output/edges.txt` (direct calls only) reaches 121
+functions, 22,420 bytes; 19 of them are already ported (shared heap code), leaving the 102 listed below (20,932 bytes
+by the inventory's size column, which counts each function's literal pool and strings). The walk misses the code that
+matters most, because the state machines' handlers are stored as data (see "The handlers").
+
+### What it is
+
+`0x00103230` makes the sound singleton once: a 0x84-byte object at `0x00711F50`, built by `0x00105DBC`. That constructor
+makes fourteen member objects (at +0x20 to +0x54: record pools and lists, 0x00107CFC, 0x00107C90, 0x00109758, 0x001097A4,
+0x001095EC, 0x001064F8, 0x001078C0, 0x00107AF8, 0x00106FC4, 0x00107AE0, 0x00107E6C, **0x00107018**, **0x00106714**,
+0x00107D38), passes the archive path `rom:/World/Sound/Jack.bcsar` (string at 0x00106010) to `0x00109790`, which stores it
+and sets a flag, and sets the word at `0x00714CB8` to 14. **It does not open the file here.** It only hands the path on; the
+read happens later, in code this walk does not reach (not found yet).
+
+Three sets of named states are built, each by a constructor that registers state names with `0x0010BEC4` and fills a
+table of handler functions from the game's data:
+
+| Builder | States | Handler table |
+|---|---|---|
+| 0x00106714 (2,224 B) | **19**: Exit, Normal, Demo, DungeonEast, DungeonWind, DungeonHera, DungeonCastle, CastleHyrule, WalkwayHyrule, WalkwayLowrule, ForestSword, ForestSwordEpilogue, HolyPlace, ZoraSpring, WaterFallPre, WaterFall, Mountain, Volcano, UnderBridge | 0x006A43D4 |
+| 0x00107018 (2,216 B) | **3**: Normal, PlayerDown, PlayerDownResurge | 0x006A36D0 |
+| 0x00109E58 (1,548 B) | **11**: Normal, BardSong, DemoFrameCheck, StaffCredit, Race, KinSta, EventZora, DungionCastle, EventTriforce, BossMediumGanon2nd, BossMediumGanon2ndEvent | 0x006A3720 and 0x006A3730 |
+
+(The names are read from the player's own `code.bin`; "DungionCastle" is the game's spelling. They are listed here because
+a name is not game content we copy; counts, not the file, go in the repo.) The first machine reads as the music: places and
+story moments. The second looks like the player's own sound state (down, getting up); the third like events (a song, the
+credits, a race, the last boss). That is the names' reading, **not verified against what the handlers do**.
+
+### The state machine itself
+
+`0x0010BEC4` stores a name in record `k` (copies up to 0x40 bytes, 0x24 bytes a record). `0x0010BB50` changes the state:
+it reads the current state (a signed byte at +4, -1 for none), calls that state's exit handler from the table at +0x20,
+stores the new state, and calls its entry handler from the table at +0x18; `0x0010BC94` is the same code for a second object
+layout (0x144 bytes on). Each state has two 8-byte slots in the +0x18 table and one in each of +0x1C and +0x20 (the
+builders copy them in, state by state; **which slot is the enter, update and exit handler is not decoded**). They are
+8-byte pointer-to-member entries (a function address and an adjustment, always 0 here).
+
+### The handlers: where the game's music choices are
+
+The handlers are stored as data in the tables above, so no call edge reaches them. Read from the tables:
+
+- **First machine (19 states): 21 functions, 5,032 bytes**, 0x00259350 to 0x0025B618: 0x0025B618, 0x00259350, 0x0025B614,
+  0x00259D28 (284), 0x0025A258 (284), **0x00259E44 (1,044)**, 0x0025A668 (528), 0x0025A4B0 (188), 0x0025A878 (472),
+  0x0025AC00 (648), 0x0025A374 (236), 0x0025AEE8 (92), 0x0025AE88, 0x0025AE8C (92), 0x00259800 (80), 0x00259C6C (80),
+  0x0025A56C (224), 0x00259850 (232), 0x00259460 (236), 0x00259388 (216), 0x0025A460 (80). Four of them are 4-byte
+  no-ops, already ported.
+- **Second machine (3 states): 7 functions, 980 bytes**, 0x00293F30 to 0x00296434: 0x00293F30 (4), 0x00295ABC (176),
+  0x00296434 (112), 0x002960B4 (188), 0x0029699C (156), 0x002968E0 (188), 0x00296844 (156).
+- **Third machine (11 states): about 18 functions, 3,356 bytes**, 0x00257A38 to 0x0025915C: 0x00257A68 (1,012), 0x00258998,
+  0x002587A8, 0x00258830, 0x002583E4, 0x00257E5C, 0x0025915C, 0x0025825C, 0x00258778, 0x0025808C, 0x002585A0, 0x0025862C,
+  0x00258B2C, 0x00258890, 0x00258C68, 0x00258B6C and two 4-byte no-ops. The tables hold more rows than the 11 states'
+  worth of handlers read here; what each row is was not decoded. A further run of handler-like addresses follows the
+  second table (0x003217B0 to 0x0032181C, nine entries); **whose they are is not checked**.
+
+In all, about **9.4 KB** of handler code in three groups. **0x00259E44** is the handler in the second row of the first table
+(the `Normal` state by table order, not checked against the registering code), and it calls `0x005382AC`, the room-music
+chooser read in "Room music" above: so the room music of the viewer is today a model of one call out of this machine.
+The handlers' own callees outside this walk are few and mostly known: 0x004EC988 and 0x005380E0/0x005381B4 (called by
+the first handlers), 0x00539024/0x00539200 (the chooser's neighbors), 0x00584B94 (the flag query), 0x00294F4C, 0x00297448
+and 0x00297138/0x00297298/0x00297474 (8-byte calls). Not read.
+
+### What our audio layer already covers
+
+`src/platform/audio` reads the archive (`csar.cpp`), the waves and streams (`ctr_wave.cpp`), the sequences (`ctr_seq.cpp`,
+`sequencer.cpp`) and mixes (`mixer/`); `sound_player.h` plays a sound by name. Those are the **library**: nothing the
+singleton's constructors do is needed to play a name, and none of them is on the path of a handler's choice. What a
+handler produces is a **sound name** (and a few parameters), which the player takes.
+
+### Classes
+
+Class (a) means game logic that decides what plays, plus the engine helpers a handler needs. Class (b) is code the
+platform layer already covers or replaces. Class (c) is not clear: mostly constructors of pools and lists that nothing
+in the survey connects to a choice of sound. They may be the 3DS sound library's handle pools (their sizes, 96 records of
+80 bytes, 128 of 312, 32 of 172, are the kind of per-voice records a sound library keeps), but **that is a guess**:
+no function there names a sound, a voice or a wave.
+
+#### (a) game logic to port by hand: 16 functions, 8,988 bytes
+
+| Address | Size | What it does |
+|---|---:|---|
+| 0x00103230 | 100 | makes the 0x84-byte sound singleton at 0x00711F50 (0x00105DBC builds it) once |
+| 0x00106714 | 2224 | builds the 19-state music machine: allocates the state tables (+0x18, +0x1C, +0x20) and 19 name records (0x24 bytes), registers cState_Exit, Normal, Demo, DungeonEast, DungeonWind, DungeonHera, DungeonCastle, CastleHyrule, WalkwayHyrule, WalkwayLowrule, ForestSword, ForestSwordEpilogue, HolyPlace, ZoraSpring, WaterFallPre, WaterFall, Mountain, Volcano, UnderBridge, and fills the handler table from 0x006A43D4 |
+| 0x00107018 | 2216 | builds the second machine (cState_Normal, cState_PlayerDown, cState_PlayerDownResurge): pools of 8, 4 and 3 entries, three name records, handler table from 0x006A36D0 |
+| 0x00109758 | 56 | empty list head |
+| 0x00109E58 | 1548 | builds the third machine (11 states: Normal, BardSong, DemoFrameCheck, StaffCredit, Race, KinSta, EventZora, DungionCastle, EventTriforce, BossMediumGanon2nd, BossMediumGanon2ndEvent), tables from 0x006A3720 and 0x006A3730 |
+| 0x0010B368 | 24 | empty list head |
+| 0x0010BB50 | 324 | changes the active state: calls the old state's exit handler, stores the new one, calls its entry handler |
+| 0x0010BC94 | 324 | the same state change for a second machine type (same code, offset 0x144) |
+| 0x0010BEC4 | 152 | registers a state name: copies the string into record index k (up to 0x40 bytes) |
+| 0x0010C7F8 | 108 | timed ramp: sets target and step count, steps (cur - target)/n, calls a callback at the end |
+| 0x00110B44 | 440 | finds a record by name (binary search with strcmp) and makes a weighted random choice among the records of the matching range; own random state seeded from the tick |
+| 0x001110BC | 204 | starts a ramp on a sub-object (floats, flags, a virtual call), skipping when the value is zero or a flag is set |
+| 0x001114C0 | 336 | random float between bounds, by mode 1, 2 or 3 (range, range, sum of two draws); default generator 0x0079D770 |
+| 0x00111610 | 340 | the same for a second float parameter (mode 3 is a product) |
+| 0x00111764 | 340 | the same for a third float parameter |
+| 0x001118F8 | 252 | the same as integers, clamped at 0 |
+
+#### (b) library or system code the platform layer covers: 13 functions, 2,252 bytes
+
+| Address | Size | What it does |
+|---|---:|---|
+| 0x0010818C | 24 | atomic test-and-set |
+| 0x0010A938 | 84 | atomic negate; releases a waiter through svc 0x22 when the result is above 1 |
+| 0x0010BE9C | 24 | svc 0x22 wrapper |
+| 0x0010E3C4 | 352 | memcpy (forward, returns dst+n); misaligned-destination tail at 0x0010E524 is outside the listed size |
+| 0x0010E524 | 172 | memcpy tail |
+| 0x0010E5D0 | 156 | memcpy tail |
+| 0x0010E66C | 224 | memcpy tail |
+| 0x0010E74C | 372 | memmove (forward calls memcpy, backward copies from the end) |
+| 0x0010E8C0 | 172 | memmove helper for a destination 1 byte off a word |
+| 0x0010E96C | 156 | memmove helper, 2 bytes off |
+| 0x0010EA08 | 224 | memmove helper, 3 bytes off, and the byte tail |
+| 0x0010FBAC | 188 | strcmp |
+| 0x00110FA0 | 104 | round-robin search for a free 72-byte slot in a pool |
+
+#### (c) not clear yet: 48 functions, 8,072 bytes
+
+| Address | Size | What it does |
+|---|---:|---|
+| 0x00105DBC | 628 | singleton constructor: fourteen member objects, passes "rom:/World/Sound/Jack.bcsar" to 0x00109790 (the archive object), links them; sets the word at 0x00714CB8 to 14 |
+| 0x001064D0 | 40 | copies a word and sets a float through 0x0010B40C |
+| 0x001064F8 | 484 | constructor of a 0xA4-byte object: three float blocks of 0x18 bytes, a 0x4C object (0x00109D78), floats at +0x5C..+0x9C |
+| 0x00106FC4 | 84 | constructor: an empty ring, three indices set to -1/-1/0x00FFFFFF, three flag bytes set |
+| 0x001078C0 | 544 | constructor of a 0x94-byte object with a pool of 0x60 records of 0x50 bytes |
+| 0x00107AE0 | 24 | empty list head, record size 0x18 |
+| 0x00107AF8 | 408 | constructor with a pool of 0x80 records of 0x138 bytes |
+| 0x00107C90 | 108 | constructor of a 0x1A8-byte object over 0x0010B64C |
+| 0x00107CFC | 60 | constructor of a 0x8C-byte object over 0x0010B6E0 |
+| 0x00107D38 | 308 | fills a 0x110-byte block of 16 records from the table at 0x006A37F0 |
+| 0x00107E6C | 420 | constructor with a pool of 0x20 records of 0xAC bytes |
+| 0x001095EC | 48 | small initializer (a vtable word and zeros) |
+| 0x00109730 | 40 | appends an entry to a list |
+| 0x001097A4 | 88 | initializer of a 0x30-byte object (float 1.0 and constants) |
+| 0x00109994 | 208 | constructor of an object with a 0x88-byte sub-object |
+| 0x00109A64 | 776 | large constructor: array of five 0x10-byte parts, a free list of five nodes, a copy of the table at 0x006A44DC |
+| 0x00109D78 | 108 | constructor with floats |
+| 0x00109DE4 | 116 | initializer: indices -1, flags, a halfword 0x8000 |
+| 0x0010A464 | 104 | constructor with indices -1 |
+| 0x0010A4CC | 168 | constructor: an empty list and five floats |
+| 0x0010A794 | 40 | initializer of a 0x14-byte object |
+| 0x0010B3EC | 32 | array header (count and end) |
+| 0x0010B40C | 12 | stores a float into a sub-object |
+| 0x0010B418 | 100 | constructor with two sub-objects (0x3C and 0x6C bytes) |
+| 0x0010B64C | 136 | constructor (vtable 0x006F56C4, zeros, a 0x230-byte object) |
+| 0x0010B6E0 | 196 | constructor (vtable 0x006F572C; sizes 0x4000, 0x20000, flags) |
+| 0x0010B7A4 | 52 | adds an entry to a list |
+| 0x0010B7D8 | 88 | constructor with floats and a list head |
+| 0x0010B85C | 36 | constructor over 0x0010C908 |
+| 0x0010B8F0 | 64 | constructor with 250, 0.4, 0.5 |
+| 0x0010B930 | 36 | constructor over 0x0010C3D8 and 0x0010C8F8 |
+| 0x0010BA78 | 60 | allocation through a hook at 0x00715210 |
+| 0x0010C3D8 | 80 | initializer with 60, 4000, 100 and four floats |
+| 0x0010C428 | 92 | constructor: four 16-byte parts, floats |
+| 0x0010C484 | 96 | constructor over 0x0010C428 |
+| 0x0010C4E4 | 56 | four angle floats (pi/4, pi/6, 2pi/3, 0) |
+| 0x0010C51C | 112 | constructor with two vtables and a list |
+| 0x0010C58C | 96 | copies six parameters into a sub-object |
+| 0x0010C5EC | 144 | float parameter block (zeros and ones) |
+| 0x0010C67C | 356 | container with lists |
+| 0x0010C864 | 48 | initializer with a float |
+| 0x0010C8F8 | 16 | base constructor (vtable word) |
+| 0x0010C908 | 40 | base constructor (vtable word, zeros) |
+| 0x0010F9AC | 412 | walks a table by index and fills a flag byte array; calls six helpers (0x00110318 to 0x00110244) |
+| 0x00110118 | 196 | walks a list; two virtual calls |
+| 0x001108B0 | 216 | finds an entry by a key pair in a list; ends without a visible call |
+| 0x00110988 | 312 | allocates an entry and registers it, with a counter at 0x00714D08 that wraps to 1; passes an integer where 0x00110EE8 reads a float |
+| 0x00110EE8 | 184 | constructor of a parameter object: four range evaluators (0x00111764, 0x00111610, 0x001114C0, 0x001118F8) and defaults |
+
+#### Reached, small, not read one by one: 25 functions, 1,620 bytes
+
+0x0010B830 (44), 0x0010BEB4 (16), 0x0010C0B8 (8), 0x0010C160 (32), 0x0010CAAC (52), 0x0010CF7C (324), 0x0010D370 (64), 0x0010DA24 (24), 0x0010DBBC (176), 0x0010DEB0 (28), 0x0010DECC (36), 0x0010E294 (16), 0x0010EEE0 (8), 0x0010F958 (24), 0x00110080 (76), 0x001100CC (76), 0x001101DC (104), 0x00110244 (104), 0x00110318 (108), 0x00110AC0 (44), 0x00110AEC (88), 0x00110DDC (20), 0x001118B8 (64), 0x00111EF0 (44), 0x0011224C (40)
+
+### Proposed porting stories for (a), sized from the tables (1 KB = 1,024 bytes)
+
+| Story | What | Size |
+|---|---|---:|
+| The state machine core and the sound singleton's start | 0x0010BEC4, 0x0010BB50, 0x0010BC94, the ramp 0x0010C7F8, the list heads, and the three builders 0x00106714, 0x00107018, 0x00109E58 with their tables as data | about 8.2 KB listed (the builders' 6 KB is mostly pool and strings; the code is less) |
+| The first machine's handlers, with the room-music chooser | the 21 handlers (4.9 KB) and 0x005382AC with its neighbors (about 3.5 KB, read in "Room music") | about 8.4 KB |
+| The second and third machines' handlers | 7 handlers (1 KB) and about 18 (3.3 KB) | about 4.3 KB |
+| The name lookup and the range evaluators | 0x00110B44 (weighted pick by name), 0x001110BC (ramp start), 0x001114C0, 0x00111610, 0x00111764, 0x001118F8 (random float and integer ranges) | about 1.9 KB |
+| Find what the survey missed | where `Jack.bcsar` is opened; whose the handler-like run at 0x003217B0 is; what the (c) group is (8 KB, mostly pools) | 8.1 KB to place |
+
+A few facts that bear on the port, each marked as read:
+
+- **The random numbers.** The range evaluators and the name lookup draw from a generator at `0x0079D770` when given none, or
+  from one seeded from the tick (`0x0010FD28`, then `0x00111A64`). That is **not** the global generator, which is at
+  `0x00715388` (docs/native-objects.md). So the sound's random choices do not move the game's random numbers, which the
+  glitch catalog depends on (docs/glitches.md, R-items). **Not checked:** every caller that passes a generator; one that
+  passes the global one would change that.
+- **What a handler gives back** is a sound name, passed on to the player. Porting the handlers replaces
+  `shared/room_music.toml` for the rooms (the flag table and the viewer's model in `src/apps/viewer/room_music.cpp`), once
+  the handler's inputs (the game object, the flags, the playing names) come from the ported game; until then the model stays
+  as the check on the port.
+- **No stream or file is opened by anything in this walk.** If the original reads `Jack.bcsar` through the file-device layer
+  the main already ports, the call is in code not reached by direct calls from 0x00103230.
+
+### Anomalies noted, not chased
+
+0x0010E3C4's misaligned tail is at 0x0010E524 (listed as its own function here); 0x001108B0 ends without a visible call or
+branch before the next function; 0x00110988 passes an integer counter where 0x00110EE8 reads a float; 0x00109A64 at
+0x00109D48 would store to address 0x14 if its array count were at or below the index (not checked whether it can); 0x0010F9AC
+reads a field before its null test.
