@@ -185,35 +185,92 @@ free block is the rest less a header: 0xA8 bytes less than the heap.
   by more than a header: not checked. getMaxAllocatableSize gives the largest suitable free block's size without taking the
   alignment's padding off. adjust of a heap laid out from its end gives nothing back when it has no used block, where one
   laid out from its start gives back its free end.
-- **Left out:** the disposers registered with a heap, which freeAll and a heap's destruction run (0x0049B044, sead's
-  IDisposer); the heap's place in its parent's list of children and the base constructor's other members (0x0010DF58,
-  0x0010DA7C, 0x0010DEF0); a heap's destruction (0x0049CAF8, 0x0049CE64); findContainHeap (0x0010EF18; a host block knows
-  its heap); and the start-up that makes the root heaps (0x00100F68, 0x0010D8FC, 0x0010D978). They are the next story, the
-  heap tree. No native class is a disposer yet, so nothing is lost so far. Two walks of the lists whose output was stripped
-  from the build (0x00580204, 0x005802E8), which free calls only for a block at address 0, do nothing and are not ported.
+- **freeAll** destroys everything registered with the heap first (its disposers, below), then gives every block back. On a
+  heap shrunk by adjust below 0xA8 bytes (only its own object left), the original writes the new free block's header past
+  the heap's end, over memory it gave back to its parent; ours keeps its records apart, so the two part ways there (the
+  tests leave that case out). Whether the game empties a heap it has shrunk: not checked.
+- **Left out:** two walks of the lists whose output was stripped from the build (0x00580204, 0x005802E8), which free calls
+  only for a block at address 0. They do nothing and are not ported.
+
+### The heap tree
+
+Every heap and every disposer belongs to a heap, and destroying a heap destroys what belongs to it, as sead does (ALBW-112,
+decompiled by hand in `src/game/sead/disposer.cpp` and `heap.cpp`):
+
+- **A disposer** (`sead::IDisposer`, vtable 0x006F7DF0, 0x10 bytes on the 3DS: the heap at +0x04, a list node at +0x08)
+  joins a heap's list of disposers when it is made (0x0010DA7C, 0x0010DEF0) and leaves it when it is destroyed (0x004A1520,
+  0x0049AFE4), marking itself destroyed (the heap word becomes 1) so a second destruction does nothing. Which heap it joins:
+  the one it is given; with none, by option, the heap whose memory holds it (0 and 1, found through the heap manager,
+  0x0010E2A4), the current heap (3) or none (2). The default constructor (0x0010CE7C) takes the heap holding it. Each native
+  disposer carries the 3DS address its object would have had (`objectAddress3ds`), a number for the range test below only.
+- **A heap is a disposer** of the heap it was made in (0x0010DF58, with option 1, so a root heap made inside a block of
+  another heap belongs to that one), and so is its lock (sead::CriticalSection, 0x0010EEE8, at heap +0x54). The heap joins
+  its parent's list of children (+0x28) and keeps a list of its own disposers (+0x40); both are taken under the heap's
+  lock and the parent's, when they have one.
+- **Destroying disposers** (0x0049B044, `dispose_`): every disposer of the heap, or those whose 3DS address lies in a
+  range, is destroyed, front first, the walk starting over from the front after each, since a destructor can take others
+  with it. freeAll (0x0049CB68) and a heap's destruction (0x0049B0E4) destroy them all.
+- **Destroying a heap** (0x0049CAF8, `destroy`, under the tree's lock 0x0079E064): its destructor (0x0049CE64, 0x0049B194)
+  destroys its disposers, leaves its parent's children, and then the heap gives its own block back to its parent. A heap
+  with no parent was made at an address (a root): its host memory is freed instead.
+- **findContainHeap** (0x0010EF18) walks down the children to the deepest heap whose memory holds an address, the heap's
+  own object excluded; the heap manager's (0x0010E2A4) starts from the current heap, then the root heaps, then the
+  independent ones, under the tree's lock. Here it runs on the 3DS addresses kept as numbers.
+- **What is kept in a native destructor:** the original's destructors run through each class's vtable slot 0; ours are
+  C++ virtual destructors in the same order. A disposer destroyed twice is undefined in C++, so the original's guard
+  (0x004A1540) is kept but never taken.
+
+### The root heap
+
+The start-up makes the first heap from the memory the system leaves the game, traced from the machine code:
+
+1. **main** (0x00100F68, called at 0x00100D14) takes the application's memory (0x00102290, the kernel's APPMEMALLOC at
+   0x1FF80040) less what is already used (0x001022A0, svc GetResourceLimitCurrentValues) less 0x60000, rounded down to
+   0x1000, and asks for that much device memory (0x00102304, svc ControlMemory, linear); its address and size are kept at
+   0x00714A30.
+2. **sead's start-up** (0x0010B480, through 0x0010CDB8) makes the arena from the device memory (0x0010E0B8, flag at
+   0x007166B0) and the root heap "RootHeap" over the whole of it (`HeapMgr::initialize`, 0x0010D978 with a size, 0x0010D8FC
+   with an arena), pushed into the manager's four root places (0x0079E048; when the create fails, a null is pushed). The
+   manager (0x00715218) becomes the instance (0x00715210).
+3. In the root: "sead::ThreadMgr" (size 0, all it can give, then adjusted), then "sead::SystemManagers" (the root's largest
+   block), holding "sead::ResourceMgr" and "sead::FileDeviceMgr", each adjusted.
+4. Back in main: "RootHeapMemory", a second root made at the address 0x08040000 with 0x20000 bytes (the regular heap that
+   0x00100DA4 set at 0x08000000), then "Framework" (size 0) in the first root, and "GraphicSystem".
+
+On an old 3DS in the game's memory mode (64 MB, exheader system mode 0), with the code, data, stack and regular heap
+already taken (0x750000 bytes, worked out from the exheader), the root heap comes to 0x3850000 bytes (about 56 MB). That
+figure and the device memory's address (0x14000000 on our side) are not checked against a console. Ours makes the root at
+start with that size, for the accounting (#848): `nn::os` in `src/game/sdk/os_memory.cpp` answers the system calls with
+these figures.
 
 The tests (`tests/differential/test_exp_heap.py`, through `tests/objects/heap_run.py`) run long drawn sequences of
-operations on the original's heaps in Unicorn and on ours, and compare the answer and every heap's start, size and free and
-used lists after each operation: `exp_heap_alloc_free` (70 sequences), `exp_heap_resize` (60) and `exp_heap_create` (80).
+operations on the original's heaps in Unicorn and on ours, and compare the answer after each operation with every heap's
+start, size, free and used lists, children, disposers, own heap, lock's heap and flags, the heap manager's root and
+independent heaps and arena, and the tests' own disposers: `exp_heap_alloc_free` (70 sequences), `exp_heap_resize` (60),
+`exp_heap_create` (80) and `exp_heap_tree` (111: heaps in heaps and in blocks of others, disposers made every way,
+destroyed alone, by range, by freeAll and with their heap, findContainHeap with and without a thread and current heap, and
+root heaps made by the manager past its four places). What each operation destroys is worked out on both sides by one rule,
+and the original's objects must carry the destroyed mark exactly where it says.
 The demo's `native_objects_demo_queue34` runs on real heaps too, the original's made by its own create, and compares their
 headers byte for byte with the rest of its memory.
 
 Where the game makes its heaps, read from the machine code before each call: "?" for a size or direction that isn't a
-constant there; size 0 is all the parent can give; a name where the code loads one just before the call. Two are made at
-an address, both named "RootHeap"; the start-up's (0x00100FCC) is the third call of that kind.
+constant there (a size worked out by the code before it is given in words); size 0 is all the parent can give; a name
+where the code loads one just before the call. Three are made at an address: the two "RootHeap"s of the heap manager and
+main's "RootHeapMemory".
 
 | Call | Made | Size | From | Name |
 |---|---|---|---|---|
-| 0x00100FCC | at address | ? | - | ? |
-| 0x0010102C | in parent | 0x0 | start | ? |
-| 0x00101160 | in parent | 0x0 | start | ? |
+| 0x00100FCC | at 0x08040000 | 0x20000 | - | RootHeapMemory |
+| 0x0010102C | in parent | 0x0 | start | Framework |
+| 0x00101160 | in parent | 0x0 | start | GraphicSystem |
 | 0x00104070 | in parent | ? | start | ? |
-| 0x0010B4E0 | in parent | ? | start | ? |
-| 0x0010B520 | in parent | ? | start | ? |
-| 0x0010B5A0 | in parent | ? | start | ? |
-| 0x0010CE20 | in parent | 0x0 | start | ? |
-| 0x0010D934 | at address | ? | - | RootHeap |
-| 0x0010D9D0 | at address | ? | - | RootHeap |
+| 0x0010B4E0 | in parent | the root's largest block | start | sead::SystemManagers |
+| 0x0010B520 | in parent | SystemManagers' largest block | start | sead::ResourceMgr |
+| 0x0010B5A0 | in parent | SystemManagers' largest block | start | sead::FileDeviceMgr |
+| 0x0010CE20 | in parent | 0x0 | start | sead::ThreadMgr |
+| 0x0010D934 | at the arena's start | the arena's size | - | RootHeap |
+| 0x0010D9D0 | at the device memory | the size given | - | RootHeap |
 | 0x0012F978 | in parent | ? | start | ? |
 | 0x0014C064 | in parent | ? | start | ? |
 | 0x00152BD0 | in parent | 0x28000 | start | CecHeap |
@@ -430,9 +487,11 @@ Breaks:
 
 ## Follow-ups
 
-- **The heap tree:** sead's disposers (0x0049B044, 0x0010DA7C, 0x0010DEF0), the base heap's constructor and destruction
-  (0x0010DF58, 0x0049CAF8, 0x0049CE64), and the start-up that makes the root heaps (0x00100F68, 0x0010D8FC, 0x0010D978),
-  with the old 3DS's root address and size.
+- **The managers' start-up:** the rest of sead's start-up and main (0x0010B480, 0x0010CDB8, 0x00100F68): ThreadMgr
+  (0x0010DB24), the singleton at 0x00715388 (0x0010D5C8), ResourceMgr (0x0010C894), FileDeviceMgr (0x0010C930) and the
+  framework (0x00102070), which make the heaps listed above.
+- **operator delete** (0x0058FA08) frees through the heap holding the pointer (findContainHeap, then free), for the
+  story that brings in the first game class freed with `delete`.
 - **ALBW-109:** `tools/ref.py` and `tools/field_atlas.py`, the per-class evidence.
 - **The start-up initializer 0x005A8AD0** (1,440 bytes, unmatched, writes 956 bytes across many globals). It is what keeps
   0x0048F338 out of the second upstream batch (`docs/upstream-linked.md`); a later batch story.
@@ -444,7 +503,9 @@ Breaks:
 - What the zero words inside some vtables stand for, and whether any class has a second vtable (multiple inheritance).
 - Whether the game sorts, hashes or compares objects by address.
 - Of the free functions with a pointer parameter, how many reach game objects rather than structs of scalars.
-- The old 3DS's root heap address and size as the game's start-up computes them.
+- The root heap's size on a console (0x3850000 worked out from the exheader, the kernel's own figure not read) and the
+  device memory's address (0x14000000 on our side).
+- Whether the game ever empties a heap that adjust shrank to its own object.
 - Which formats the game loads that we have no native reader for.
 - What the game calls `Demo` and its commands, and what types 0x34 and 0x35 do in play. Type 0x34 sets +0x23F8 to 2,
   type 0x35 sets +0x2402 to 1, and emptying the queue sets +0x2403 to 1.

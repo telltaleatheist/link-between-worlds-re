@@ -34,10 +34,11 @@ import native  # noqa: E402
 ROOT = native.ROOT
 CLI_SOURCES = ['tests/objects/objects_cli.cpp', 'tests/objects/convert_demo.cpp', 'src/game/demo/demo.cpp',
                'src/game/sead/heap.cpp', 'src/game/sead/exp_heap.cpp', 'src/game/sead/list.cpp',
-               'src/game/sead/ptr_array.cpp']
+               'src/game/sead/ptr_array.cpp', 'src/game/sead/disposer.cpp', 'src/game/sdk/os_memory.cpp']
 SOURCES = CLI_SOURCES + ['tests/objects/objects_run.py', 'tests/objects/image.h', 'tests/objects/convert_demo.h',
                          'src/game/demo/demo.h', 'src/game/sead/heap.h', 'src/game/sead/exp_heap.h',
-                         'src/game/sead/list.h', 'src/game/sead/critical_section.h', 'src/game/sead/ptr_array.h',
+                         'src/game/sead/list.h', 'src/game/sead/critical_section.h', 'src/game/sead/disposer.h',
+                         'src/game/sdk/os_memory.h', 'src/game/sead/ptr_array.h',
                          'src/crt/arm_int.h']
 
 STUB_PAGE = arm_original.HEAP + arm_original.HEAP_SIZE - 0x1000

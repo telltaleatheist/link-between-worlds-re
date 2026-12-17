@@ -10,6 +10,8 @@
 #include <utility>
 
 #include "game/sead/critical_section.h"
+#include "game/sead/disposer.h"
+#include "game/sead/list.h"
 
 namespace sead {
 
@@ -18,12 +20,19 @@ namespace sead {
 // on 3DS addresses, while the memory itself comes from the host. So an allocation fails exactly when the original's
 // would, and each block keeps the 3DS address the original would have given it. Those addresses (and `start`) are
 // numbers in the allocator's bookkeeping: nothing dereferences them.
-class Heap {
+//
+// Heaps form a tree: each made in a parent is in the parent's list of children, and it and its lock are among the
+// parent's disposers, so destroying or emptying the parent destroys it (docs/native-objects.md, "The heap tree").
+class Heap : public IDisposer {
 public:
-    Heap(const char* name, Heap* parent, uint32_t start, uint32_t size, int8_t direction, bool enableLock);
-    virtual ~Heap();
+    // 0x0010DF58. `address3ds` is where the original's heap object is (its disposer's address).
+    Heap(const char* name, Heap* parent, uint32_t start, uint32_t size, int8_t direction, bool enableLock,
+         uint32_t address3ds);
+    ~Heap() override;   // 0x0049B194; the host memory of its blocks goes back with it
     Heap(const Heap&) = delete;
     Heap& operator=(const Heap&) = delete;
+
+    virtual void destroy() = 0;   // +0x10: the heap destroyed and its memory given back to its parent
 
     // Slot +0x18 of the original's vtable: (size, alignment), here with the host size of what is built in the block.
     // Null when the original heap could not give `allocSize` bytes.
@@ -42,6 +51,7 @@ public:
     virtual uint32_t getFreeSize() = 0;                             // +0x38
     virtual uint32_t getMaxAllocatableSize(int32_t alignment) = 0;  // +0x3C
     virtual bool isInclude(uint32_t address) const = 0;             // +0x40: is this 3DS address in the heap?
+    virtual bool isFreeable(uint32_t address) const = 0;            // +0x44
     uint32_t getStartAddress() const { return start; }              // +0x2C (0x00580354)
     uint32_t getSize() const { return size; }                       // +0x34 (0x00580734)
 
@@ -51,10 +61,20 @@ public:
     // Every block not given back, newest first (for the tests and for logs).
     void forEachBlock(void (*fn)(void* block, void* context), void* context) const;
 
+    void appendDisposer_(IDisposer* disposer);   // 0x0010DEF0
+    void removeDisposer_(IDisposer* disposer);   // 0x0049AFE4
+    // 0x0049B044: destroys the disposers whose 3DS address is in [low, high), or all of them when both are 0.
+    void dispose_(uint32_t low, uint32_t high);
+    // 0x0010EF18: the innermost heap of this one's tree holding the 3DS address, or null.
+    Heap* findContainHeap_(uint32_t address);
+
     const char* name;       // +0x14 (the string of the SafeString at +0x10)
     uint32_t start;         // +0x1C: the heap's 3DS address
     uint32_t size;          // +0x20
     Heap* parent;           // +0x24
+    ListImpl children;          // +0x28: the heaps made in this one, oldest first (each one's childNode)
+    TListNode<Heap> childNode;  // +0x38: this heap's place in its parent's children
+    ListImpl disposers;         // +0x40: oldest first (each one's listNode)
     int8_t direction;       // +0x50: 1, the heap is laid out from its start; -1, from its end
     CriticalSection cs;     // +0x54
     uint32_t flag;          // +0x70: bit 0, take `cs`; bit 1, set while disposing; bit 2, set by the constructor
@@ -68,6 +88,9 @@ protected:
     virtual uint32_t reserveResizeFront(uint32_t address, void*& record, uint32_t newSize) = 0;
     virtual uint32_t reserveResizeBack(uint32_t address, void*& record, uint32_t newSize) = 0;
     virtual void releaseAll() = 0;
+
+    // 0x0049B0E4, the first part of a heap's destruction: its disposers destroyed, then it leaves its parent.
+    void destruct_();
 
     // The original's pattern: the heap's lock taken when its flag says so, read once on the way in.
     class ConditionalLock {
@@ -124,14 +147,48 @@ public:
     virtual void invoke(AllocFailedCallbackArg* arg) = 0;   // slot 0
 };
 
-// sead::HeapMgr: the manager is 0x00715218, the pointer to it 0x00715210. getCurrentHeap and setCurrentHeap_ are
-// given the manager as `this` and never read it, so they are static.
+// sead::Arena (0x0079E03C): the memory a root heap is made in, as 3DS numbers.
+class Arena {
+public:
+    // 0x0010E0B8: `size` bytes from the start of the device memory (nn::os, game/sdk/os_memory.h).
+    void initialize(uint32_t size_);
+    uint32_t start = 0;   // +0x00
+    uint32_t size = 0;    // +0x04
+    static bool sInitialized;   // 0x007166B0: set by initialize; what reads it is not checked
+};
+
+// The root heaps and the independent ones: a sead::PtrArray with room for 4 (the static initializer 0x005AEBDC sets
+// both up with their buffers).
+struct HeapArray {
+    int32_t count = 0;      // +0x00
+    int32_t max = 4;        // +0x04
+    Heap* items[4] = {};    // +0x0C (+0x08 points at it)
+    void pushBack(Heap* heap) {   // inlined in 0x0010D8FC and 0x0010D978
+        if (count < max)
+            items[count++] = heap;
+    }
+};
+
+// sead::HeapMgr: the manager is 0x00715218, the pointer to it 0x00715210, set once the root heap is made.
+// Functions given the manager as `this` that never read it are static.
 class HeapMgr {
 public:
     static HeapMgr* sInstance;                       // 0x00715210
+    static HeapMgr sHeapMgr;                         // 0x00715218
+    static Arena* sArena;                            // 0x00715214
+    static Arena sDefaultArena;                      // 0x0079E03C
+    static HeapArray sRootHeaps;                     // 0x0079E048
+    static HeapArray sIndependentHeaps;              // 0x0079E080
     static CriticalSection sHeapTreeLock;            // 0x0079E064: held while a heap is made
     static Heap* getCurrentHeap();                   // 0x0010DB90
     static Heap* setCurrentHeap_(Heap* heap);        // 0x0010983C: returns the heap it replaces
+    // 0x0010D8FC: the root heap made in `arena`, named "RootHeap", and the manager set.
+    static void initialize(Arena* arena);
+    // 0x0010D978: the same in sDefaultArena, made `size` bytes at the start of the device memory.
+    static void initialize(uint32_t size);
+    // 0x0010E2A4: the innermost heap holding the 3DS address, looked for in the current heap's tree, then each root
+    // heap's, then each independent heap's; null if none.
+    static Heap* findContainHeap(uint32_t address);
 
     AllocFailedCallback* allocFailedCallback = nullptr;   // +0x04
 };

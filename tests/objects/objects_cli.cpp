@@ -133,7 +133,7 @@ static void run_case(const std::string& line) {
     }
     std::cout << out << '\n';
     for (const auto& h : heaps)
-        delete h.second;
+        h.second->destroy();
 }
 
 int main() {

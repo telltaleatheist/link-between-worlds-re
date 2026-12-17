@@ -204,3 +204,101 @@ def create(c):
     heap_run.run(c, 'create', seqs, [(0x10CC7C, 144), (0x10B954, 268)],
                  waive=[(0x10CCC8, 'held'),                         # a heap at address 0: the original would crash
                         (0x10B9FC, 'held'), (0x10BA00, 'held')])    # a heap object at address 0
+
+
+def offset(rng):
+    return rng.choice([0, 4, 0x97, 0x98, 0x99, 0xA8, 0x100, 0x400, 0xFFC, 0x1000, 0x3FFF, rng.randrange(0, 0x8000), -4,
+                       -0x100])
+
+
+@test('exp_heap_tree', sources=heap_run.SOURCES + ME)
+def tree(c):
+    """The heap tree: heaps made at an address (0x0010CC7C), in a parent (0x0010B954) and in a block of another heap, each
+    joining its parent's children (0x0010DF58) and, with its lock (0x0010EEE8), its parent's or holder's disposers
+    (0x0010DA7C, 0x0010DEF0); the tests' own disposers made with every option and with none (0x0010CE7C), destroyed on their
+    own (0x004A1520, 0x0049AFE4); heaps destroyed (0x0049CAF8, 0x0049CE64, 0x0049B0E4, 0x0049B194, 0x0049116C) and emptied
+    (0x0049CB68), which destroys everything belonging to them, and disposers destroyed by address range (0x0049B044);
+    findContainHeap from a heap (0x0010EF18) and from the manager (0x0010E2A4), with and without a thread manager, a thread
+    and a current heap, through the root and independent heaps; the root heaps made by HeapMgr::initialize in the device
+    memory (0x0010D978, 0x0010E0B8) and in arenas (0x0010D8FC), past the 4 the manager keeps."""
+    rng = random.Random(1121)
+    seqs = []
+    for k in range(110):
+        ops = []
+        region = [0]
+
+        def fresh():
+            region[0] += 1
+            return heap_run.HEAPS_FROM + 0x10000 * region[0] + 4 * rng.randrange(0, 16)
+        made = 0
+        device = rng.random() < 0.5
+        late = rng.random() < 0.3       # after the arenas: the manager's four places may be taken
+        if device and not late:
+            ops.append(('I', rng.choice([0xAC, 0x400, 0x2000, 0x8000])))
+            made += 1
+        for i in range(rng.randrange(0, 6) if rng.random() < 0.4 else 0):
+            ops.append(('A', fresh(), rng.choice([0xAC, 0x400, 0x2000, 0x8000])))
+            made += 1
+        if device and late:
+            ops.append(('I', rng.choice([0xAC, 0x400, 0x2000, 0x8000])))
+            made += 1
+        for i in range(rng.randrange(1, 3)):
+            ops.append(('R', fresh(), rng.choice([0x1000, 0x4000, 0x8000]), rng.randrange(2)))
+            made += 1
+        for i in range(rng.randrange(40, 120)):
+            h = rng.randrange(0, made + 1)
+            r = rng.random()
+            if r < 0.12:
+                ops.append(('C', rng.choice([0, 0x200, 0x400, 0x800, 0x1000]), rng.choice([h, h, -1]), rng.choice([1, -1]),
+                            rng.randrange(2)))
+                made += 1
+            elif r < 0.30:
+                ops.append(('a', h, rng.choice([0x10, 0x40, 0x100, 0x200, 0x400, 0x800]), rng.choice([4, 4, 8, -4])))
+            elif r < 0.36:
+                ops.append(('Q', h, rng.randrange(50), rng.choice([0xAC, 0x100, 0x200, 0x400]), rng.randrange(2)))
+                made += 1
+            elif r < 0.44:
+                ops.append(('N', h, rng.randrange(50), rng.randrange(3), rng.choice([-1, 0, 1, 2, 3, 3, 4])))
+            elif r < 0.47:
+                ops.append(('n', rng.randrange(0, 12)))
+            elif r < 0.52:
+                ops.append(('T', rng.choice([-1, h, h])))
+            elif r < 0.56:
+                ops.append(('D', h))
+            elif r < 0.59:
+                ops.append(('x', h))
+            elif r < 0.61:
+                ops.append(('X', h, rng.choice([-1, rng.randrange(8)]), rng.choice([-1, rng.randrange(8)])))
+            elif r < 0.64:
+                # two heaps made in one, then a range from the later: the earlier is below it
+                ops += [('C', 0x200, h, 1, 0), ('C', 0x200, h, 1, 0), ('X', h, 1, rng.choice([-1, 0, 2]))]
+                made += 2
+            elif r < 0.71:
+                ops.append(('H', h, rng.randrange(-1, made + 1), offset(rng)))
+            elif r < 0.79:
+                ops.append(('h', rng.randrange(-1, made + 1), offset(rng), rng.choice([0, 0, 0, 1, 2])))
+            elif r < 0.81:
+                ops.append(('P', h))
+            elif r < 0.84:
+                ops.append(('F', h, rng.choice([4, 5])))
+            elif r < 0.88:
+                ops.append(('f', h, rng.randrange(50)))
+            elif r < 0.91:
+                ops.append(('j', h))
+            elif r < 0.93:
+                ops.append(('A', fresh(), rng.choice([0xAC, 0x400, 0x1000])))
+                made += 1
+            else:
+                ops.append(('g', h))
+        seqs.append({'cb': rng.choice([0, 1, 2]), 'ops': ops, 'what': '%d operations' % len(ops)})
+    # a disposer made with no heap manager at all, by either constructor
+    seqs.append({'cb': 0, 'ops': [('R', heap_run.HEAPS_FROM + 0x10000, 0x4000, 0), ('a', 0, 0x40, 4), ('a', 0, 0x40, 4),
+                                  ('N', 0, 0, 0, -1), ('N', 0, 0, 0, 1), ('D', 0)], 'what': 'no heap manager'})
+    heap_run.run(c, 'tree', seqs,
+                 [(0x10DA7C, 168), (0x10CE7C, 84), (0x4A1520, 72), (0x10DEF0, 104), (0x49AFE4, 96), (0x49B044, 160),
+                  (0x49B0E4, 176), (0x49B194, 40), (0x49CE64, 48), (0x49CAF8, 112), (0x10EEE8, 48), (0x49116C, 16),
+                  (0x10DF58, 352), (0x10EF18, 196), (0x10E2A4, 268), (0x10D8FC, 124), (0x10D978, 172), (0x10E0B8, 40),
+                  (0x10CD0C, 172)],
+                 waive=[(0x4A1540, 'held'),     # a disposer destroyed twice: undefined in C++ (docs/native-objects.md)
+                        (0x49B08C, 'held'),     # a disposer in a heap's list always has its heap
+                        (0x49CB40, 'held')])    # ExpHeap's isFreeable (0x005801FC) always gives 1

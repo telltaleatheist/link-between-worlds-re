@@ -18,6 +18,15 @@ public:
     void erase_();                       // 0x0010F1F8
 };
 
+// A node that knows the element holding it. The original's OffsetList finds the element from its node by an offset
+// the list keeps (+0x0C): 8 for a heap's disposers, 0x38 for its children.
+template <class T>
+class TListNode : public ListNode {
+public:
+    explicit TListNode(T* data_) : data(data_) {}
+    T* data;
+};
+
 class ListImpl {
 public:
     ListImpl();

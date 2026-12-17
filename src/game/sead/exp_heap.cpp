@@ -62,14 +62,30 @@ uint32_t addressOf(const ExpHeapMemBlock* b) {
 }  // namespace
 
 ExpHeap::ExpHeap(const char* name_, Heap* parent_, uint32_t start_, uint32_t heapSize, int8_t direction_,
-                 bool enableLock)
-    : Heap(name_, parent_, start_, heapSize, direction_, enableLock), allocMode(0) {}
+                 bool enableLock, uint32_t address3ds_)
+    : Heap(name_, parent_, start_, heapSize, direction_, enableLock, address3ds_), allocMode(0) {}
 
-// Only the host's records go here; what the original's destructor (0x0049CE64) does is not ported
-// (docs/native-objects.md, "Memory").
+// 0x0049CE64 sead::ExpHeap::~ExpHeap: its disposers destroyed and the heap out of its parent's children (0x0049B0E4),
+// then the base's destructor. The host records of its blocks go too.
 ExpHeap::~ExpHeap() {
+    destruct_();
     deleteList_(useList);
     deleteList_(freeList);
+}
+
+// 0x0049CAF8 sead::ExpHeap::destroy: the parent and the start are read before the destructor runs.
+void ExpHeap::destroy() {
+    std::lock_guard<CriticalSection> lock(HeapMgr::sHeapTreeLock);
+    Heap* parentHeap = parent;
+    const uint32_t blockAddress = start;
+    void* storage = this;
+    this->~ExpHeap();
+    if (parentHeap) {
+        if (parentHeap->isFreeable(blockAddress))
+            parentHeap->free(storage);
+    } else {
+        ::operator delete(storage);
+    }
 }
 
 // 0x0010CC7C sead::ExpHeap::create (at an address, with no parent)
@@ -78,7 +94,7 @@ ExpHeap* ExpHeap::create(uint32_t address, uint32_t heapSize, const char* name, 
     const uint32_t rounded = (heapSize + 3) & ~3u;
     if (rounded <= k3dsSize + kHeaderSize)
         return nullptr;
-    ExpHeap* heap = new ExpHeap(name, nullptr, address, rounded, 1, enableLock);
+    ExpHeap* heap = new (::operator new(sizeof(ExpHeap))) ExpHeap(name, nullptr, address, rounded, 1, enableLock, address);
     heap->createFreeBlock_();
     return heap;
 }
@@ -100,8 +116,10 @@ ExpHeap* ExpHeap::create(uint32_t heapSize, const char* name, Heap* parentHeap, 
     void* block = parentHeap->tryAlloc(heapSize, albw_s32_mul(dir, 4), sizeof(ExpHeap));
     if (!block)
         return nullptr;
-    ExpHeap* heap =
-        new (block) ExpHeap(name, parentHeap, Heap::address3ds(block), heapSize, static_cast<int8_t>(dir), enableLock);
+    const uint32_t blockAddress = Heap::address3ds(block);
+    const uint32_t object = dir == 1 ? blockAddress : blockAddress + heapSize - k3dsSize;
+    ExpHeap* heap = new (block)
+        ExpHeap(name, parentHeap, blockAddress, heapSize, static_cast<int8_t>(dir), enableLock, object);
     heap->createFreeBlock_();
     return heap;
 }
@@ -390,10 +408,10 @@ uint32_t ExpHeap::reserveResizeBack(uint32_t address, void*& record, uint32_t ne
     return b->dataAddress();
 }
 
-// 0x0049CB68 sead::ExpHeap::freeAll. The original first runs the disposers registered with the heap (0x0049B044);
-// no native class registers one (docs/native-objects.md, "Memory").
+// 0x0049CB68 sead::ExpHeap::freeAll: its disposers destroyed first (the heaps made in it among them).
 void ExpHeap::releaseAll() {
     ConditionalLock lock(*this);
+    dispose_(0, 0);
     deleteList_(useList);
     deleteList_(freeList);
     createFreeBlock_();
@@ -457,6 +475,11 @@ uint32_t ExpHeap::getMaxAllocatableSize(int32_t alignment) {
         b = directed > 4 ? findFreeBlockFromHead_(4, static_cast<uint32_t>(directed), 2) : findFreeBlockFromHead_(4, 2);
     }
     return b ? b->size : 0;
+}
+
+// 0x005801FC
+bool ExpHeap::isFreeable(uint32_t) const {
+    return true;
 }
 
 // 0x0058073C: the heap's bytes less its own object's.

@@ -31,12 +31,17 @@ public:
     // 0x0010B954: a heap inside a block of `parent` (the current heap when null), from its start (direction 1) or
     // its end (-1). A size of 0 takes all the parent can give.
     static ExpHeap* create(uint32_t heapSize, const char* name, Heap* parent, int32_t direction, bool enableLock);
-    ~ExpHeap() override;
+    ~ExpHeap() override;   // 0x0049CE64
+
+    // 0x0049CAF8: destroyed under the heap tree's lock, then its block given back to its parent. A heap with no parent
+    // was made at an address (create above): its host memory goes back instead.
+    void destroy() override;
 
     uint32_t adjust() override;                                  // 0x0049C924
     uint32_t getFreeSize() override;                             // 0x00580270
     uint32_t getMaxAllocatableSize(int32_t alignment) override;  // 0x0058035C
     bool isInclude(uint32_t address) const override;             // 0x0058073C
+    bool isFreeable(uint32_t address) const override;            // 0x005801FC: always
 
     // How a free block is picked: 0, the first that fits; 1, the smallest that fits (the first of equals);
     // 2, the largest. The heap's own blocks are searched from its start or its end, as the allocation asks.
@@ -54,8 +59,9 @@ protected:
 private:
     using MemBlock = ExpHeapMemBlock;
 
-    // 0x0010CD0C, with the fields of the base's 0x0010DF58.
-    ExpHeap(const char* name, Heap* parent, uint32_t start, uint32_t heapSize, int8_t direction, bool enableLock);
+    // 0x0010CD0C. `address3ds` is where the heap object is on the 3DS.
+    ExpHeap(const char* name, Heap* parent, uint32_t start, uint32_t heapSize, int8_t direction, bool enableLock,
+            uint32_t address3ds);
 
     static MemBlock* block(ListNode* node) { return static_cast<MemBlock*>(node); }
     MemBlock* newBlock_(uint32_t address);   // a zeroed header at `address`, in no list

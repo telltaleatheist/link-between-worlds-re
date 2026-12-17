@@ -1,27 +1,65 @@
-// Our side of the sead::ExpHeap tests (tests/objects/heap_run.py has the protocol): one sequence of operations per line,
-// answered with each operation's result, the failed-allocation callbacks it made and every heap's state, ' ; ' between
-// operations.
+// Our side of the sead::ExpHeap and heap tree tests (tests/objects/heap_run.py has the protocol): one sequence of
+// operations per line, answered with each operation's result, the failed-allocation callbacks it made and the state
+// of every heap, the heap manager and the tests' disposers, ' ; ' between operations.
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <deque>
 #include <iostream>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "game/sdk/os_memory.h"
 #include "game/sead/exp_heap.h"
 
 namespace {
+
+using sead::ExpHeap;
+using sead::Heap;
+using sead::HeapMgr;
+using sead::IDisposer;
 
 struct Callback : sead::AllocFailedCallback {
     std::vector<sead::AllocFailedCallbackArg> calls;
     void invoke(sead::AllocFailedCallbackArg* arg) override { calls.push_back(*arg); }
 };
 
-struct Sequence {
-    std::vector<sead::ExpHeap*> heaps;
-    std::vector<std::vector<void*>> live;   // per heap, the live blocks oldest first
+// A disposer of the tests' own: it says when it is destroyed, in storage the tests keep.
+struct TestDisposer : IDisposer {
+    TestDisposer(uint32_t address, bool* destroyed_) : IDisposer(address), destroyed(destroyed_) {}
+    TestDisposer(Heap* heap, HeapNullOption option, uint32_t address, bool* destroyed_)
+        : IDisposer(heap, option, address), destroyed(destroyed_) {}
+    ~TestDisposer() override { *destroyed = true; }
+    bool* destroyed;
 };
+
+struct HeapEntry {
+    ExpHeap* heap;
+    bool alive;
+    int host;         // the heap whose memory it lives in, -1 for none
+    char kind;        // R, C, Q, I, A
+    bool storageGone; // destroy() gave back a root's host memory
+};
+
+struct BareEntry {
+    TestDisposer* d;
+    bool alive;
+    int host;
+};
+
+struct Sequence {
+    std::vector<HeapEntry> heaps;
+    std::vector<std::vector<void*>> live;   // per heap, the live blocks oldest first
+    std::vector<BareEntry> bares;
+    std::deque<bool> destroyed;             // per tests' disposer
+    std::deque<sead::Arena> arenas;
+    bool inited = false;
+    bool device = false;
+};
+
+sead::Thread gThread;
 
 std::string hex(uint64_t v) {
     char b[24];
@@ -29,7 +67,24 @@ std::string hex(uint64_t v) {
     return b;
 }
 
-std::string listState(const sead::ListImpl& list) {
+uint32_t addressOf(const IDisposer* d) {
+    return d ? d->objectAddress3ds : 0;
+}
+
+bool alive(const Sequence& s, long long h) {
+    return h >= 0 && size_t(h) < s.heaps.size() && s.heaps[size_t(h)].alive;
+}
+
+std::string index(const Sequence& s, const Heap* h) {
+    if (!h)
+        return "-1";
+    for (size_t i = 0; i < s.heaps.size(); ++i)
+        if (s.heaps[i].alive && s.heaps[i].heap == h)
+            return std::to_string(i);
+    return "u";
+}
+
+std::string blockList(const sead::ListImpl& list) {
     std::string out;
     const sead::ListNode* prev = list.end();
     for (const sead::ListNode* node = list.front(); node != list.end(); node = node->next) {
@@ -42,23 +97,61 @@ std::string listState(const sead::ListImpl& list) {
     return out;
 }
 
-std::string state(const Sequence& s) {
+template <class T>
+std::vector<T*> elements(const sead::ListImpl& list) {
+    std::vector<T*> out;
+    for (const sead::ListNode* node = list.front(); node != list.end(); node = node->next)
+        out.push_back(static_cast<const sead::TListNode<T>*>(node)->data);
+    return out;
+}
+
+template <class T>
+std::string addressList(const sead::ListImpl& list) {
     std::string out;
-    for (size_t i = 0; i < s.heaps.size(); ++i) {
-        const sead::ExpHeap* h = s.heaps[i];
-        if (i)
-            out += " | ";
-        out += hex(h->start) + ":" + hex(h->size) + ":" + hex(uint32_t(h->freeList.count)) + ":" +
-               hex(uint32_t(h->useList.count)) + ":F" + listState(h->freeList) + ":U" + listState(h->useList);
+    const sead::ListNode* prev = list.end();
+    for (const sead::ListNode* node = list.front(); node != list.end(); node = node->next) {
+        if (node->prev != prev)
+            out += (out.empty() ? "" : "/") + std::string("badprev");
+        out += (out.empty() ? "" : "/") + hex(static_cast<const sead::TListNode<T>*>(node)->data->objectAddress3ds);
+        prev = node;
     }
     return out;
 }
 
-int heapIndex(const Sequence& s, const sead::Heap* h) {
-    for (size_t i = 0; i < s.heaps.size(); ++i)
-        if (s.heaps[i] == h)
-            return int(i);
-    return -1;
+std::string array(const sead::HeapArray& a) {
+    std::string out = std::to_string(a.count) + ":";
+    for (int32_t i = 0; i < a.count && i < 8; ++i)
+        out += (i ? "," : "") + hex(addressOf(a.items[i]));
+    return out;
+}
+
+std::string state(const Sequence& s) {
+    std::string out;
+    for (const HeapEntry& e : s.heaps) {
+        if (!e.alive) {
+            out += "x | ";
+            continue;
+        }
+        const ExpHeap* h = e.heap;
+        out += hex(h->start) + ":" + hex(h->size) + ":" + hex(uint32_t(h->freeList.count)) + ":" +
+               hex(uint32_t(h->useList.count)) + ":F" + blockList(h->freeList) + ":U" + blockList(h->useList) +
+               ":K" + hex(uint32_t(h->children.count)) + "," + addressList<Heap>(h->children) + ":D" +
+               hex(uint32_t(h->disposers.count)) + "," + addressList<IDisposer>(h->disposers) + ":" +
+               hex(addressOf(h->disposerHeap)) + ":" + hex(addressOf(h->cs.disposerHeap)) + ":" + hex(h->flag) + " | ";
+    }
+    const sead::Arena* arena = HeapMgr::sArena;
+    out += "G" + std::to_string(HeapMgr::sInstance ? 1 : 0) + "," +
+           (arena ? hex(arena->start) + "," + hex(arena->size) : std::string("-")) + "," +
+           std::to_string(sead::Arena::sInitialized ? 1 : 0) + "," + array(HeapMgr::sRootHeaps) + "," +
+           array(HeapMgr::sIndependentHeaps) + " | B";
+    bool first = true;
+    for (const BareEntry& b : s.bares) {
+        if (!b.alive)
+            continue;
+        out += (first ? "" : "/") + hex(b.d->objectAddress3ds) + ":" + hex(addressOf(b.d->disposerHeap));
+        first = false;
+    }
+    return out;
 }
 
 std::vector<long long> numbers(const std::string& text) {
@@ -70,15 +163,110 @@ std::vector<long long> numbers(const std::string& text) {
     return out;
 }
 
+const sead::ExpHeapMemBlock* recordOf(const ExpHeap* h, void* p) {
+    for (const sead::ListNode* n = h->useList.front(); n != h->useList.end(); n = n->next)
+        if (static_cast<const sead::ExpHeapMemBlock*>(n)->dataAddress() == Heap::address3ds(p))
+            return static_cast<const sead::ExpHeapMemBlock*>(n);
+    return nullptr;
+}
+
+// What an operation destroys (heap_run.py's rule), from the heaps as they are before it.
+void doomed(const Sequence& s, std::vector<int> heaps, const std::vector<int>& bares, bool killSelf,
+            std::set<int>& deadH, std::set<int>& deadB) {
+    if (killSelf)
+        deadH.insert(heaps.begin(), heaps.end());
+    deadB.insert(bares.begin(), bares.end());
+    while (!heaps.empty()) {
+        const int k = heaps.back();
+        heaps.pop_back();
+        const Heap* kh = s.heaps[size_t(k)].heap;
+        for (size_t i = 0; i < s.heaps.size(); ++i) {
+            const HeapEntry& e = s.heaps[i];
+            if (!e.alive || deadH.count(int(i)) || int(i) == k)
+                continue;
+            if (e.heap->disposerHeap == kh || e.host == k) {
+                deadH.insert(int(i));
+                heaps.push_back(int(i));
+            }
+        }
+        for (size_t i = 0; i < s.bares.size(); ++i) {
+            const BareEntry& b = s.bares[i];
+            if (b.alive && !deadB.count(int(i)) && (b.d->disposerHeap == kh || b.host == k))
+                deadB.insert(int(i));
+        }
+    }
+}
+
+void bury(Sequence& s, const std::set<int>& deadH, const std::set<int>& deadB) {
+    for (int i : deadH) {
+        s.heaps[size_t(i)].alive = false;
+        s.live[size_t(i)].clear();
+        if (gThread.currentHeap == s.heaps[size_t(i)].heap)
+            gThread.currentHeap = nullptr;
+    }
+    for (int i : deadB)
+        s.bares[size_t(i)].alive = false;
+}
+
+uint32_t address(const Sequence& s, long long g, long long o) {
+    return alive(s, g) ? s.heaps[size_t(g)].heap->start + uint32_t(o) : uint32_t(o);
+}
+
+bool inArrays(const Heap* h) {
+    for (const sead::HeapArray* a : {&HeapMgr::sRootHeaps, &HeapMgr::sIndependentHeaps})
+        for (int32_t i = 0; i < a->count; ++i)
+            if (a->items[i] == h)
+                return true;
+    return false;
+}
+
+std::string addRoot(Sequence& s, int32_t before, char kind) {
+    const int32_t n = HeapMgr::sRootHeaps.count;
+    if (n == before)
+        return ".";
+    ExpHeap* root = static_cast<ExpHeap*>(HeapMgr::sRootHeaps.items[n - 1]);
+    if (!root)
+        return "0";
+    s.heaps.push_back({root, true, -1, kind, false});
+    s.live.emplace_back();
+    return hex(root->start);
+}
+
+void resetGlobals() {
+    HeapMgr::sInstance = nullptr;
+    HeapMgr::sHeapMgr.allocFailedCallback = nullptr;
+    HeapMgr::sArena = nullptr;
+    HeapMgr::sDefaultArena = sead::Arena();
+    HeapMgr::sRootHeaps = sead::HeapArray();
+    HeapMgr::sIndependentHeaps = sead::HeapArray();
+    sead::Arena::sInitialized = false;
+    gThread.currentHeap = nullptr;
+}
+
+// Heaps go newest first (whatever lives in a heap was made after it); a root destroyed with the heap it lived in
+// leaves its host memory to here. Then the tests' disposers no heap destroyed.
+void cleanUp(Sequence& s) {
+    HeapMgr::sInstance = nullptr;
+    for (size_t i = s.heaps.size(); i-- > 0;) {
+        HeapEntry& e = s.heaps[i];
+        if (e.alive)
+            e.heap->destroy();
+        else if (e.kind != 'C' && !e.storageGone)
+            ::operator delete(static_cast<void*>(e.heap));
+    }
+    for (size_t i = 0; i < s.bares.size(); ++i) {
+        if (!s.destroyed[i])
+            s.bares[i].d->~TestDisposer();
+        ::operator delete(static_cast<void*>(s.bares[i].d));
+    }
+}
+
 }  // namespace
 
 int main() {
     sead::ThreadMgr threadMgr;
-    sead::Thread thread;
-    thread.currentHeap = nullptr;
     sead::ThreadMgr::setInstance(&threadMgr);
-    threadMgr.setCurrentThread(&thread);
-    sead::HeapMgr mgr;
+    threadMgr.setCurrentThread(&gThread);
     Callback callback;
     std::string text;
     while (std::getline(std::cin, text)) {
@@ -87,48 +275,177 @@ int main() {
         words >> word;
         const int cb = std::atoi(word.c_str() + 3);
         Sequence s;
-        thread.currentHeap = nullptr;
+        resetGlobals();
         std::vector<std::string> answers;
         while (words >> word) {
             const char kind = word[0];
             const std::vector<long long> a = numbers(word.substr(1));
-            sead::HeapMgr::sInstance = (cb && kind != 'R' && kind != 'C') ? &mgr : nullptr;
-            mgr.allocFailedCallback = cb == 2 ? &callback : nullptr;
+            HeapMgr::sInstance = (cb || s.inited) ? &HeapMgr::sHeapMgr : nullptr;
+            HeapMgr::sHeapMgr.allocFailedCallback = cb == 2 ? &callback : nullptr;
             std::string r;
-            sead::ExpHeap* h = nullptr;
-            if (kind != 'R' && kind != 'C' && kind != 'T') {
-                if (a[0] >= 0 && size_t(a[0]) < s.heaps.size())
-                    h = s.heaps[size_t(a[0])];
-            }
+            ExpHeap* h = alive(s, a.empty() ? -1 : a[0]) ? s.heaps[size_t(a[0])].heap : nullptr;
             auto pick = [&](long long k) -> long long {
                 std::vector<void*>& live = s.live[size_t(a[0])];
                 return live.empty() ? -1 : k % (long long)live.size();
             };
             if (kind == 'R') {
-                sead::ExpHeap* n = sead::ExpHeap::create(uint32_t(a[0]), uint32_t(a[1]), "TestHeap", a[2] != 0);
+                ExpHeap* n = ExpHeap::create(uint32_t(a[0]), uint32_t(a[1]), "TestHeap", a[2] != 0);
                 if (n) {
-                    s.heaps.push_back(n);
+                    s.heaps.push_back({n, true, -1, 'R', false});
                     s.live.emplace_back();
                 }
                 r = n ? hex(n->start) : "0";
             } else if (kind == 'C') {
-                if (a[1] >= (long long)s.heaps.size()) {
+                if (a[1] >= (long long)s.heaps.size() || (a[1] >= 0 && !alive(s, a[1]))) {
                     r = "-";
                 } else {
-                    sead::ExpHeap* parent = a[1] >= 0 ? s.heaps[size_t(a[1])] : nullptr;
-                    sead::ExpHeap* n = sead::ExpHeap::create(uint32_t(a[0]), "TestHeap", parent, int32_t(a[2]),
-                                                             a[3] != 0);
+                    ExpHeap* parent = a[1] >= 0 ? s.heaps[size_t(a[1])].heap : nullptr;
+                    const std::string current = index(s, gThread.currentHeap);
+                    ExpHeap* n = ExpHeap::create(uint32_t(a[0]), "TestHeap", parent, int32_t(a[2]), a[3] != 0);
                     if (n) {
-                        s.heaps.push_back(n);
+                        s.heaps.push_back({n, true, a[1] >= 0 ? int(a[1]) : std::atoi(current.c_str()), 'C', false});
                         s.live.emplace_back();
                     }
                     r = n ? hex(n->start) : "0";
                 }
             } else if (kind == 'T') {
-                thread.currentHeap = (a[0] >= 0 && size_t(a[0]) < s.heaps.size()) ? s.heaps[size_t(a[0])] : nullptr;
-                r = ".";
+                if (a[0] >= 0 && size_t(a[0]) < s.heaps.size() && !alive(s, a[0])) {
+                    r = "-";
+                } else {
+                    gThread.currentHeap = alive(s, a[0]) ? s.heaps[size_t(a[0])].heap : nullptr;
+                    r = ".";
+                }
+            } else if (kind == 'Q' || kind == 'N') {
+                const long long i = h ? pick(a[1]) : -1;
+                if (i < 0 || (kind == 'Q' && !HeapMgr::sInstance)) {
+                    r = "-";
+                } else {
+                    void* p = s.live[size_t(a[0])][size_t(i)];
+                    const uint32_t data = Heap::address3ds(p);
+                    const sead::ExpHeapMemBlock* m = recordOf(h, p);
+                    const char hk = s.heaps[size_t(a[0])].kind;
+                    if (m->size < (kind == 'Q' ? uint64_t(a[2]) : 0x10) ||
+                        (kind == 'N' && a[2] == 2 &&
+                         !(a[3] == 3 || !HeapMgr::sInstance || hk == 'R' || hk == 'I' || hk == 'A'))) {
+                        r = "-";
+                    } else {
+                        Heap* saved = gThread.currentHeap;
+                        gThread.currentHeap = (kind == 'N' && a[2] == 2) ? nullptr : h;
+                        if (kind == 'Q') {
+                            ExpHeap* n = ExpHeap::create(data, uint32_t(a[2]), "TestHeap", a[3] != 0);
+                            gThread.currentHeap = saved;
+                            if (n) {
+                                s.heaps.push_back({n, true, int(a[0]), 'Q', false});
+                                s.live.emplace_back();
+                                s.live[size_t(a[0])].erase(s.live[size_t(a[0])].begin() + i);
+                            }
+                            r = n ? hex(n->start) : "0";
+                        } else {
+                            s.destroyed.push_back(false);
+                            bool* flag = &s.destroyed.back();
+                            void* storage = ::operator new(sizeof(TestDisposer));
+                            TestDisposer* d =
+                                a[3] < 0 ? new (storage) TestDisposer(data, flag)
+                                         : new (storage) TestDisposer(a[2] == 1 ? h : nullptr,
+                                                                      static_cast<IDisposer::HeapNullOption>(a[3]),
+                                                                      data, flag);
+                            gThread.currentHeap = saved;
+                            s.bares.push_back({d, true, int(a[0])});
+                            s.live[size_t(a[0])].erase(s.live[size_t(a[0])].begin() + i);
+                            r = hex(addressOf(d->disposerHeap));
+                        }
+                    }
+                }
+            } else if (kind == 'n') {
+                if (!(a[0] >= 0 && size_t(a[0]) < s.bares.size() && s.bares[size_t(a[0])].alive)) {
+                    r = "-";
+                } else {
+                    s.bares[size_t(a[0])].d->~TestDisposer();
+                    bury(s, {}, {int(a[0])});
+                    r = ".";
+                }
+            } else if (kind == 'h') {
+                sead::Thread* savedThread = threadMgr.getCurrentThread();
+                if (a[2] == 1)
+                    sead::ThreadMgr::setInstance(nullptr);
+                else if (a[2] == 2)
+                    threadMgr.setCurrentThread(nullptr);
+                r = index(s, HeapMgr::findContainHeap(address(s, a[0], a[1])));
+                sead::ThreadMgr::setInstance(&threadMgr);
+                threadMgr.setCurrentThread(savedThread);
+            } else if (kind == 'I') {
+                if (s.device) {
+                    r = "-";
+                } else {
+                    s.device = true;
+                    nn::os::SetDeviceMemorySize(0x40000);
+                    const int32_t before = HeapMgr::sRootHeaps.count;
+                    HeapMgr::initialize(uint32_t(a[0]));
+                    s.inited = true;
+                    r = addRoot(s, before, 'I');
+                }
+            } else if (kind == 'A') {
+                s.arenas.emplace_back();
+                s.arenas.back().start = uint32_t(a[0]);
+                s.arenas.back().size = uint32_t(a[1]);
+                const int32_t before = HeapMgr::sRootHeaps.count;
+                HeapMgr::initialize(&s.arenas.back());
+                s.inited = true;
+                r = addRoot(s, before, 'A');
             } else if (!h) {
                 r = "-";
+            } else if (kind == 'P') {
+                const char k = s.heaps[size_t(a[0])].kind;
+                if (k != 'R' && k != 'I' && k != 'A') {
+                    r = "-";
+                } else {
+                    HeapMgr::sIndependentHeaps.pushBack(h);
+                    r = ".";
+                }
+            } else if (kind == 'D') {
+                if (inArrays(h)) {
+                    r = "-";
+                } else {
+                    std::set<int> deadH, deadB;
+                    doomed(s, {int(a[0])}, {}, true, deadH, deadB);
+                    if (!h->parent)
+                        s.heaps[size_t(a[0])].storageGone = true;
+                    h->destroy();
+                    bury(s, deadH, deadB);
+                    r = ".";
+                }
+            } else if (kind == 'X') {
+                std::vector<uint32_t> sel;
+                for (IDisposer* d : elements<IDisposer>(h->disposers)) {
+                    bool lock = false;
+                    for (const HeapEntry& e : s.heaps)
+                        if (e.alive && d == &e.heap->cs)
+                            lock = true;
+                    if (!lock)
+                        sel.push_back(d->objectAddress3ds);
+                }
+                if ((a[1] >= 0 || a[2] >= 0) && sel.empty()) {
+                    r = "-";
+                } else {
+                    const uint32_t lo = a[1] >= 0 ? sel[size_t(a[1]) % sel.size()] : 0;
+                    const uint32_t hi = a[2] >= 0 ? sel[size_t(a[2]) % sel.size()] : (a[1] < 0 ? 0 : 0xFFFFFFFFu);
+                    auto inRange = [&](uint32_t x) { return (lo | hi) == 0 || (lo <= x && x < hi); };
+                    std::vector<int> seedsH, seedsB;
+                    for (size_t i = 0; i < s.heaps.size(); ++i)
+                        if (s.heaps[i].alive && s.heaps[i].heap->disposerHeap == h &&
+                            inRange(s.heaps[i].heap->objectAddress3ds))
+                            seedsH.push_back(int(i));
+                    for (size_t i = 0; i < s.bares.size(); ++i)
+                        if (s.bares[i].alive && s.bares[i].d->disposerHeap == h && inRange(s.bares[i].d->objectAddress3ds))
+                            seedsB.push_back(int(i));
+                    std::set<int> deadH, deadB;
+                    doomed(s, seedsH, seedsB, true, deadH, deadB);
+                    h->dispose_(lo, hi);
+                    bury(s, deadH, deadB);
+                    r = hex(lo) + "," + hex(hi);
+                }
+            } else if (kind == 'H') {
+                r = index(s, h->findContainHeap_(address(s, a[1], a[2])));
             } else if (kind == 'M') {
                 h->allocMode = uint8_t(a[1]);
                 r = ".";
@@ -139,7 +456,7 @@ int main() {
                 void* p = h->tryAlloc(uint32_t(a[1]), int32_t(a[2]), 8);
                 if (p)
                     s.live[size_t(a[0])].push_back(p);
-                r = hex(p ? sead::Heap::address3ds(p) : 0);
+                r = hex(p ? Heap::address3ds(p) : 0);
             } else if (kind == 'f') {
                 if (a[1] < 0) {
                     h->free(nullptr);
@@ -161,10 +478,7 @@ int main() {
                     r = "-";
                 } else {
                     void* p = s.live[size_t(a[0])][size_t(i)];
-                    const sead::ExpHeapMemBlock* m = nullptr;
-                    for (const sead::ListNode* n = h->useList.front(); n != h->useList.end(); n = n->next)
-                        if (static_cast<const sead::ExpHeapMemBlock*>(n)->dataAddress() == sead::Heap::address3ds(p))
-                            m = static_cast<const sead::ExpHeapMemBlock*>(n);
+                    const sead::ExpHeapMemBlock* m = recordOf(h, p);
                     long long newSize;
                     if (kind == 'b') {
                         newSize = m->size > a[2] ? m->size - a[2] : 0;
@@ -179,12 +493,17 @@ int main() {
                         r = "-";
                     } else {
                         void* q = kind == 'b' ? h->resizeBack(p, uint32_t(newSize)) : h->resizeFront(p, uint32_t(newSize));
-                        r = hex(q ? sead::Heap::address3ds(q) : 0);
+                        r = hex(q ? Heap::address3ds(q) : 0);
                     }
                 }
+            } else if (kind == 'x' && h->size < 0xA8) {
+                r = "-";
             } else if (kind == 'x') {
+                std::set<int> deadH, deadB;
+                doomed(s, {int(a[0])}, {}, false, deadH, deadB);
                 h->freeAll();
                 s.live[size_t(a[0])].clear();
+                bury(s, deadH, deadB);
                 r = ".";
             } else if (kind == 'g') {
                 r = hex(h->getFreeSize());
@@ -199,26 +518,15 @@ int main() {
                 return 2;
             }
             for (const sead::AllocFailedCallbackArg& c : callback.calls)
-                r += " c" + std::to_string(heapIndex(s, c.heap)) + "," + hex(c.requestSize) + "," +
-                     hex(uint32_t(c.requestAlignment)) + "," + hex(c.allocSize) + "," + hex(uint32_t(c.allocAlignment));
+                r += " c" + index(s, c.heap) + "," + hex(c.requestSize) + "," + hex(uint32_t(c.requestAlignment)) + "," +
+                     hex(c.allocSize) + "," + hex(uint32_t(c.allocAlignment));
             callback.calls.clear();
             answers.push_back(r + " | " + state(s));
         }
         for (size_t i = 0; i < answers.size(); ++i)
             std::cout << (i ? " ; " : "") << answers[i];
         std::cout << "\n";
-        // Heaps made in a parent go first, newest first (a child is always made after its parent), then the roots.
-        sead::HeapMgr::sInstance = nullptr;
-        for (size_t i = s.heaps.size(); i-- > 0;) {
-            sead::ExpHeap* heap = s.heaps[i];
-            sead::Heap* parent = heap->parent;
-            if (parent) {
-                heap->~ExpHeap();
-                parent->free(heap);
-            } else {
-                delete heap;
-            }
-        }
+        cleanUp(s);
     }
     return 0;
 }

@@ -1,6 +1,9 @@
 // The game's heaps and the current heap of each thread (docs/native-objects.md, "Memory").
 #include "game/sead/heap.h"
 
+#include "game/sead/exp_heap.h"
+#include "game/sdk/os_memory.h"
+
 namespace sead {
 
 // Each block's host memory starts with this record; what is built in the block follows it, aligned for any type.
@@ -16,12 +19,25 @@ Heap::Block* Heap::blockOf(const void* p) {
     return static_cast<Block*>(const_cast<void*>(p)) - 1;
 }
 
-// The fields of 0x0010DF58 sead::Heap::Heap that the allocator reads. Its disposer and its place in the parent's
-// list of children are not here (docs/native-objects.md, "Memory").
-Heap::Heap(const char* name_, Heap* parent_, uint32_t start_, uint32_t size_, int8_t direction_, bool enableLock)
-    : name(name_), start(start_), size(size_), parent(parent_), direction(direction_), flag(enableLock ? 5 : 4),
-      blocks_(nullptr) {}
+// 0x0010DF58 sead::Heap::Heap: the heap and then its lock join the parent's disposers (or, with no parent, those of
+// the heap holding them), and the heap joins the parent's children under both heaps' locks. The lists' node offsets
+// the original sets (+0x34 0x38, +0x4C 8) are the nodes' data pointers here.
+Heap::Heap(const char* name_, Heap* parent_, uint32_t start_, uint32_t size_, int8_t direction_, bool enableLock,
+           uint32_t address3ds_)
+    : IDisposer(parent_, HeapNullOption::ContainHeap, address3ds_), name(name_), start(start_), size(size_),
+      parent(parent_), childNode(this), direction(direction_), cs(parent_, address3ds_ + 0x54), flag(4),
+      blocks_(nullptr) {
+    if (enableLock)
+        flag = 5;
+    ConditionalLock lock(*this);
+    if (parent) {
+        ConditionalLock parentLock(*parent);
+        parent->children.pushBack(&childNode);
+    }
+}
 
+// 0x0049B194 sead::Heap::~Heap: the lock and then the heap leave their heap's disposers (the members' and the base's
+// destructors, in that order). The host memory of the heap's blocks goes back, no destructor run.
 Heap::~Heap() {
     while (blocks_) {
         Block* b = blocks_;
@@ -109,6 +125,60 @@ void Heap::freeAll() {
     }
 }
 
+// 0x0010DEF0 sead::Heap::appendDisposer_
+void Heap::appendDisposer_(IDisposer* disposer) {
+    ConditionalLock lock(*this);
+    disposers.pushBack(&disposer->listNode);
+}
+
+// 0x0049AFE4 sead::Heap::removeDisposer_
+void Heap::removeDisposer_(IDisposer* disposer) {
+    ConditionalLock lock(*this);
+    disposers.erase(&disposer->listNode);
+}
+
+// 0x0049B044 sead::Heap::dispose_: flag bit 1 is set throughout (free gives nothing back meanwhile). Each disposer
+// destroyed leaves the list, so the walk starts over from the front after each one. The original calls slot 0 of the
+// disposer's vtable, its most derived class's destructor; its memory stays where it is.
+void Heap::dispose_(uint32_t low, uint32_t high) {
+    flag |= 2;
+    const bool all = (low | high) == 0;
+    ListNode* node = disposers.front();
+    while (node != disposers.end()) {
+        IDisposer* d = static_cast<TListNode<IDisposer>*>(node)->data;
+        if (d->disposerHeap && (all || (low <= d->objectAddress3ds && d->objectAddress3ds < high))) {
+            d->~IDisposer();
+            node = disposers.front();
+        } else {
+            node = node->next;
+        }
+    }
+    flag &= ~2u;
+}
+
+// 0x0049B0E4
+void Heap::destruct_() {
+    ConditionalLock lock(*this);
+    dispose_(0, 0);
+    if (parent) {
+        ConditionalLock parentLock(*parent);
+        parent->children.erase(&childNode);
+    }
+}
+
+// 0x0010EF18 sead::Heap::findContainHeap_
+Heap* Heap::findContainHeap_(uint32_t address) {
+    if (!isInclude(address))
+        return nullptr;
+    ConditionalLock lock(*this);
+    for (ListNode* node = children.front(); node != children.end(); node = node->next) {
+        Heap* child = static_cast<TListNode<Heap>*>(node)->data;
+        if (child->isInclude(address))
+            return child->findContainHeap_(address);
+    }
+    return this;
+}
+
 uint32_t Heap::address3ds(const void* block) {
     return blockOf(block)->address;
 }
@@ -131,7 +201,57 @@ Thread* ThreadMgr::getCurrentThread() const { return t_current; }
 void ThreadMgr::setCurrentThread(Thread* thread) { t_current = thread; }
 
 HeapMgr* HeapMgr::sInstance;
-CriticalSection HeapMgr::sHeapTreeLock;
+HeapMgr HeapMgr::sHeapMgr;
+Arena* HeapMgr::sArena;
+Arena HeapMgr::sDefaultArena;
+HeapArray HeapMgr::sRootHeaps;
+HeapArray HeapMgr::sIndependentHeaps;
+CriticalSection HeapMgr::sHeapTreeLock(0x0079E064);
+bool Arena::sInitialized;
+
+// 0x0010E0B8 sead::Arena::initialize
+void Arena::initialize(uint32_t size_) {
+    sInitialized = true;
+    size = size_;
+    start = nn::os::GetDeviceMemoryAddress();
+}
+
+// 0x0010D8FC sead::HeapMgr::initialize(Arena*). A root heap too small to make is recorded as null, as in the original.
+void HeapMgr::initialize(Arena* arena) {
+    sArena = arena;
+    sHeapMgr.allocFailedCallback = nullptr;
+    sRootHeaps.pushBack(ExpHeap::create(arena->start, arena->size, "RootHeap", false));
+    sInstance = &sHeapMgr;
+}
+
+// 0x0010D978 sead::HeapMgr::initialize(u32)
+void HeapMgr::initialize(uint32_t size) {
+    std::lock_guard<CriticalSection> lock(sHeapTreeLock);
+    sArena = &sDefaultArena;
+    sDefaultArena.initialize(size);
+    sHeapMgr.allocFailedCallback = nullptr;
+    sRootHeaps.pushBack(ExpHeap::create(sArena->start, sArena->size, "RootHeap", false));
+    sInstance = &sHeapMgr;
+}
+
+// 0x0010E2A4 sead::HeapMgr::findContainHeap
+Heap* HeapMgr::findContainHeap(uint32_t address) {
+    std::lock_guard<CriticalSection> lock(sHeapTreeLock);
+    if (ThreadMgr* threads = ThreadMgr::instance()) {
+        Thread* thread = threads->getCurrentThread();
+        if (thread && thread->currentHeap) {
+            if (Heap* heap = thread->currentHeap->findContainHeap_(address))
+                return heap;
+        }
+    }
+    for (int32_t i = 0; i < sRootHeaps.count; ++i)
+        if (Heap* heap = sRootHeaps.items[i]->findContainHeap_(address))
+            return heap;
+    for (int32_t i = 0; i < sIndependentHeaps.count; ++i)
+        if (Heap* heap = sIndependentHeaps.items[i]->findContainHeap_(address))
+            return heap;
+    return nullptr;
+}
 
 // 0x0010DB90 sead::HeapMgr::getCurrentHeap
 Heap* HeapMgr::getCurrentHeap() {
