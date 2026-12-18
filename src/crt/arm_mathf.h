@@ -418,6 +418,92 @@ inline float powf(float x, float y) {
     return signedLike(zero, sign);   // 0x005919B4's tiny square, flushed: zero
 }
 
+namespace mathf_detail {
+
+// 0x00691F88: the remainder of x by y to the nearest (IEEE remainder: x - n y with n the nearest whole number, ties to
+// even), on the bit patterns, with its special cases (0x00692084 through the C library's case table 0x00114D80, whose
+// word for this function is 0x3EFFFFED). The result is exact; one that would be denormal is +0.
+inline uint32_t remainderBits(uint32_t x, uint32_t y) {
+    const uint32_t ax = x << 1, ay = y << 1;
+    if ((~ay & 0xFF000000u) == 0 || (~ax & 0xFF000000u) == 0) {   // an infinity or a NaN (0x00692084)
+        if (ay > 0xFF000000u || ax > 0xFF000000u)
+            return 0x7FC00000u;                                   // a NaN: the default NaN
+        if (ax == 0xFF000000u)
+            return 0x7FC00000u;                                   // x infinite
+        return ax < 0x01000000u && ax != 0 ? 0u : x;              // y infinite: x, a denormal flushed to +0
+    }
+    uint32_t ey = (y >> 7) & 0xFF0000u;                           // y's exponent, <<16
+    if (x & 0x80000000u)
+        ey |= 5u;                                                 // bit 0: the result's sign; bit 2: x's
+    int32_t ex = int32_t((x >> 7) & 0xFF0000u);
+    if (ex == 0 || (ey & 0xFF0000u) == 0) {                       // 0x00692090: a zero or denormal
+        if ((ey & 0xFF0000u) == 0)
+            return 0x7FC00000u;                                   // y zero or denormal: the default NaN
+        return (x & 0x7FFFFFFFu) ? 0u : x;                        // x denormal: +0; x zero: itself
+    }
+    uint32_t mx = 0x80000000u | (x << 8), my = 0x80000000u | (y << 8);
+    uint32_t r3 = ey - 0x10000u;
+    while (ex > int32_t(r3)) {                                    // 0x00691FC4: one bit of the quotient a step
+        r3 &= ~2u;
+        if (mx >= 0x80000000u) {
+            const uint32_t d = mx - my;
+            r3 |= 2u;
+            if (int32_t(d) < 0) {
+                mx = 0u - d;
+                r3 ^= 1u;
+            } else {
+                mx = d;
+            }
+        }
+        mx <<= 1;
+        ex -= 0x10000;
+    }
+    // 0x00691FF4: past half of y, take y less it (a tie goes by the last quotient bit)
+    if (!((ex >> 16) < (int32_t(r3) >> 16)) && mx >= my && (mx != my || (r3 & 2u))) {
+        mx = 0u - (mx - (my << 1));
+        r3 ^= 1u;
+    }
+    // 0x00692018: normalized and packed
+    const bool top = (mx & 0x80000000u) != 0;
+    mx <<= 1;
+    if (!top) {
+        if (mx & 0x80000000u) {                                   // 0x00692060
+            ex -= 0x10000;
+            mx <<= 1;
+        } else if (mx == 0) {
+            return (r3 << 29) & 0x80000000u;                      // 0x00692048: a zero with x's sign
+        } else {                                                  // 0x00692028
+            const int k = __builtin_clz(mx) + 1;
+            mx = k >= 32 ? 0u : mx << k;
+            ex -= k << 16;
+        }
+    }
+    if (ex <= 0)
+        return 0u;                                                // 0x00692038: too small: +0
+    return (uint32_t(ex) << 7) | (mx >> 9) | (r3 << 31);
+}
+
+}  // namespace mathf_detail
+
+// 0x00590DEC: the remainder of x by y with x's sign. An infinite x or a zero y gives the default NaN and errno 1 (EDOM),
+// unless the other is a NaN. A result whose sign differs from x's (the remainder's own rounding, or a +0 from a denormal
+// or a remainder too small) has y's size taken from it, toward x's sign.
+inline float fmodf(float x, float y) {
+    using namespace mathf_detail;
+    const uint32_t bx = B(x), by = B(y);
+    const bool nan = (bx & 0x7FFFFFFFu) > 0x7F800000u || (by & 0x7FFFFFFFu) > 0x7F800000u;
+    if (!nan && ((bx << 1) == 0xFF000000u || (by << 1) == 0)) {
+        game_errno() = 1;
+        return defaultNan();                                      // 0x00590EB4: 0/0
+    }
+    const uint32_t r = remainderBits(bx, by);
+    if (((r >> 23) & 0xFFu) == 0xFFu)
+        return F(r);
+    if ((bx & 0x80000000u) == (r & 0x80000000u))
+        return F(r);
+    return F(r) - F((r & 0x80000000u) | (by & 0x7FFFFFFFu));
+}
+
 }  // namespace albw_crt
 
 #endif

@@ -593,7 +593,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001139FC	56	honest	src/work7/gpt15/variants/001139FC/v0.cpp	sdk/system	sandwich: 3 unlabelled between 001139F8 and 0011410C	src/game/sdk/gx.cpp nn::gx::virtualToPhysical	startup_gfx		free
 00113A34	1272	unmatched		sdk/system	sandwich: 3 unlabelled between 001139F8 and 0011410C				
 00113F2C	480	unmatched		sdk/system	sandwich: 3 unlabelled between 001139F8 and 0011410C				
-0011410C	1204	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
+0011410C	1204	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/effect/effect_frame.cpp albw::effect::jitterEmitter	effect_frame_matrices,effect_frame_update		
 001145C0	64	honest	src/work8/lead/matched_1020/001145C0.c	unknown	no evidence				free
 00114600	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_1		free
 00114608	100	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/crt/float_to_s64.cpp float_bits_to_s64	hand_float_bits_to_s64_114608		
@@ -606,7 +606,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00114CB8	200	unmatched		crt/runtime	sandwich: 2 unlabelled between 00114B1C and 00114D80				
 00114D80	160	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'				
 00114E20	84	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp normalize_mantissa	leaf_normalize_mantissa		
-00114E74	228	unmatched		engine	sdk: albw-native area 'math'				
+00114E74	228	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp albw::mtx34_multiply	leaf_ptr_multiply,effect_frame_update		
 00114F58	284	unmatched		engine	sdk: albw-native area 'math'				
 00115074	60	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_transform_point	leaf_ptr_transform		
 001150B0	8	honest	src/work5/templater/gen/func_001150B0.cpp	engine	sdk: albw-native area 'math'				free
@@ -13225,8 +13225,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E9B20	8	honest	src/work5/templater/gen/func_003E9B20.cpp	graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/work5/templater/gen/func_003E9B20.cpp (upstream source, built natively)	upstream_graphics_code_1		free
 003E9B28	1596	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				
 003EA164	960	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				
-003EA524	4	honest	src/work8/lead/matched_1020/003EA524.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free
-003EA528	316	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
+003EA524	4	honest	src/work8/lead/matched_1020/003EA524.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_frame.cpp albw::effect::releaseParticle	effect_frame_lists		free
+003EA528	316	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_frame.cpp albw::effect::releaseParticle	effect_frame_lists,effect_frame_update		
 003EA664	932	unmatched		graphics-code	sandwich: 1 unlabelled between 003EA528 and 003EAA08				
 003EAA08	128	honest	src/work8/lead/matched_1020/003EAA08.c	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
 003EAA88	972	unmatched		graphics-code	sandwich: 2 unlabelled between 003EAA08 and 003EB564				
@@ -13307,7 +13307,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F31AC	796	unmatched		unknown	no evidence				
 003F34C8	56	honest	src/work7/gpt27/func_003F34C8.cpp	unknown	no evidence				layout
 003F3500	68	honest	src/work8/game_re2/float/barrier/pass/new/003F3500.cpp	unknown	no evidence				layout
-003F3544	100	honest	src/work7/ds5/func_003F3544.cpp	unknown	no evidence				layout
+003F3544	100	honest	src/work7/ds5/func_003F3544.cpp	unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::Record60::release	effect_frame_lists		layout
 003F35A8	88	honest	src/work7/ds5/f_003F35A8.cpp	unknown	no evidence	src/work7/ds5/f_003F35A8.cpp (upstream source, built natively)	upstream_unknown_11		free
 003F3600	104	honest	src/work8/opus_tp2/func_003F3600.cpp	unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::Record60::release	startup_effect_setup		layout
 003F3668	492	unmatched		unknown	no evidence				
@@ -13315,11 +13315,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F41C8	24	honest	src/work7/gpt19/func_003F41C8.cpp	unknown	no evidence				free
 003F41E0	24	honest	src/work7/ds7/hid/auto_0041359c_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_0041359c_0.cpp (upstream source, built natively)	upstream_unknown_11		free
 003F41F8	172	unmatched		unknown	no evidence				
-003F42A4	312	unmatched		unknown	no evidence				
+003F42A4	312	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::curveValue	effect_curve,effect_frame_matrices,effect_frame_update		
 003F43DC	272	unmatched		unknown	no evidence				
-003F44EC	404	unmatched		unknown	no evidence				
+003F44EC	404	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::emitOverDistance	effect_frame_update		
 003F4680	208	honest	src/work8/lead/matched_1020/003F4680_replace_pragma1126.c	unknown	no evidence				casts
-003F4750	760	unmatched		unknown	no evidence				
+003F4750	760	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::animateEmitter	effect_frame_matrices,effect_frame_update		
 003F4A48	748	unmatched		unknown	no evidence				
 003F4D34	252	honest	src/work8/lead/matched_1020/003F4D34.c	unknown	no evidence				layout
 003F4E30	104	honest	src/work8/lead/matched_1020/003F4E30_replace_pragma1126.c	unknown	no evidence				casts
@@ -13343,9 +13343,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F6F84	56	unmatched		unknown	no evidence				
 003F6FBC	56	honest	src/work8/lead/matched_1020/003F6FBC.cpp	unknown	no evidence	src/work8/lead/matched_1020/003F6FBC.cpp (upstream source, built natively)	upstream_unknown_11		free
 003F6FF4	1984	unmatched		unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::EffectSystem::setUp	startup_effect_setup		
-003F77B4	856	unmatched		unknown	no evidence				
-003F7B0C	220	honest	src/work8/opus6/003F7B0C.cpp	unknown	no evidence				layout
-003F7BE8	144	honest	src/work8/lead/matched_1020/003F7BE8_replace_pragma1126.c	unknown	no evidence				casts
+003F77B4	856	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::updateEmitter	effect_frame_update		
+003F7B0C	220	honest	src/work8/opus6/003F7B0C.cpp	unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::killEmitter	effect_frame_lists,effect_frame_update		layout
+003F7BE8	144	honest	src/work8/lead/matched_1020/003F7BE8_replace_pragma1126.c	unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::unlinkSet	effect_frame_lists		casts
 003F7C78	76	unmatched		unknown	no evidence				
 003F7CC4	172	unmatched		unknown	no evidence				
 003F7D70	8	honest	src/work8/lead/matched_1020/003F7D70_replace_prov1.cpp	unknown	no evidence				layout
@@ -21635,7 +21635,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005909A0	380	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::cosf	mathf_cosf		
 00590B1C	560	unmatched		unknown	no evidence				
 00590D4C	160	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp game_floorf	leaf_game_floorf		
-00590DEC	220	unmatched		unknown	no evidence				
+00590DEC	220	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::fmodf	mathf_fmodf,effect_curve,effect_frame_matrices,effect_frame_update		
 00590EC8	1672	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::powf	mathf_powf		
 00591550	236	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::powf (its tail)	mathf_powf		
 0059163C	456	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::sinf	mathf_sinf		
@@ -26003,8 +26003,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00691F18	16	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp float_bits_to_u32	leaf_float_bits_to_u32		
 00691F28	8	honest	src/work5/templater/gen/func_00691F28.cpp	unknown	no evidence				free
 00691F30	88	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp s64_to_float_bits	leaf_s64_to_float_bits		
-00691F88	252	unmatched		unknown	no evidence				
-00692084	44	unmatched		unknown	no evidence				
+00691F88	252	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::mathf_detail::remainderBits	mathf_fmodf,effect_curve,effect_frame_matrices,effect_frame_update		
+00692084	44	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::mathf_detail::remainderBits	mathf_fmodf		
 006920B0	72	unmatched		unknown	no evidence				
 006920F8	24	unmatched		unknown	no evidence				
 00692110	4	honest	src/work8/opus_tiny/f692110.cpp	unknown	no evidence	src/work8/opus_tiny/f692110.cpp (upstream source, built natively)	upstream_unknown_19		free

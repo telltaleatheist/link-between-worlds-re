@@ -38,7 +38,8 @@ void mtx33_transform_vector(float out[3], const float m[9], const float v[3]);
 
 // 0x00115268: 2x2 product out = a b.
 void mtx22_multiply(float out[4], const float a[4], const float b[4]);
-// 0x0011549C: 3x3 product, 0x001157FC: 3x4 product (the translations added), 0x00115960: 4x4 product.
+// 0x0011549C: 3x3 product, 0x001157FC: 3x4 product (the translations added; 0x00114E74 is a copy of it, the same
+// arithmetic in the same order), 0x00115960: 4x4 product.
 void mtx33_multiply(float out[9], const float a[9], const float b[9]);
 void mtx34_multiply(float out[12], const float a[12], const float b[12]);
 void mtx44_multiply(float out[16], const float a[16], const float b[16]);

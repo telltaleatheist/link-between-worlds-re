@@ -1,5 +1,5 @@
 // src/crt/arm_mathf.h driven from the test (tests/differential/test_mathf.py): one call per line, floats as bit patterns
-// in hex, in the 3DS's float mode. Lines: "sin x", "cos x", "tan x", "pow x y", "rred x"; each answers the result's bits and the
+// in hex, in the 3DS's float mode. Lines: "sin x", "cos x", "tan x", "pow x y", "fmod x y", "rem x y" (the remainder's bits), "rred x"; each answers the result's bits and the
 // errno it left (0 before each call); "rred" answers the reduced value and the quadrant.
 #include <cstddef>
 #include <cstdio>
@@ -19,7 +19,15 @@ int main() {
         const float x = albw_f32_from_bits(a);
         float r;   // computed before errno is read: a call's arguments are evaluated in no set order
         int32_t second;
-        if (!std::strcmp(op, "pow")) {
+        if (!std::strcmp(op, "fmod") || !std::strcmp(op, "rem")) {
+            if (std::scanf("%x", &b) != 1)
+                return 2;
+            if (op[0] == 'r') {
+                std::printf("%08x 0\n", albw_crt::mathf_detail::remainderBits(a, b));
+                continue;
+            }
+            r = albw_crt::fmodf(x, albw_f32_from_bits(b));
+        } else if (!std::strcmp(op, "pow")) {
             if (std::scanf("%x", &b) != 1)
                 return 2;
             r = albw_crt::powf(x, albw_f32_from_bits(b));

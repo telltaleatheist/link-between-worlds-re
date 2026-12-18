@@ -139,7 +139,7 @@ void mtx33_multiply(float out[9], const float a[9], const float b[9]) {   // 0x0
     memcpy(out, r, sizeof r);
 }
 
-void mtx34_multiply(float out[12], const float a[12], const float b[12]) {   // 0x001157FC
+void mtx34_multiply(float out[12], const float a[12], const float b[12]) {   // 0x001157FC and its copy 0x00114E74
     float A[12], B[12];
     memcpy(A, a, sizeof A);
     memcpy(B, b, sizeof B);

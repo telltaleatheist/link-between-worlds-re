@@ -135,9 +135,12 @@ void writeSystem(BlockImage& image, const EffectSystem& s, bool rendererMade) {
     w.u32(0x014, slots);
     w.u32(0x018, uint32_t(s.slotsC));
     w.u32(0x01C, s.slotsCLast);
-    static const uint32_t kBlocks[4] = {0x20, 0x120, 0x220, 0x340};
-    for (int i = 0; i < 4; ++i)
-        w.bytes(kBlocks[i], s.blocks[i], 0x100);
+    for (uint32_t i = 0; i < 64; ++i) {
+        w.ptr(0x20 + 4 * i, s.emitterLists[i]);
+        w.ptr(0x340 + 4 * i, s.setLists[i]);
+    }
+    w.bytes(0x120, s.block120, 0x100);
+    w.bytes(0x220, s.block220, 0x100);
     w.u32(0x320, addr(s.emitters));
     w.u32(0x324, s.m324);
     w.u32(0x328, uint32_t(s.emitterCount));
@@ -155,7 +158,7 @@ void writeSystem(BlockImage& image, const EffectSystem& s, bool rendererMade) {
     w.u32(0x458, s.particleLast);
     w.u32(0x45C, s.setLast);
     const uint32_t zeros[9][2] = {{0x460, s.m460}, {0x464, s.m464}, {0x468, s.m468}, {0x46C, s.m46C}, {0x470, s.m470},
-                                  {0x474, s.m474}, {0x47C, s.m47C}, {0x480, s.m480}, {0x490, s.m490}};
+                                  {0x474, uint32_t(s.m474)}, {0x47C, s.m47C}, {0x480, s.m480}, {0x490, s.m490}};
     for (const auto& z : zeros)
         w.u32(z[0], z[1]);
     for (uint32_t i = 0; i < 3; ++i) {
@@ -241,7 +244,7 @@ void writeSystem(BlockImage& image, const EffectSystem& s, bool rendererMade) {
         const BlockImage::Writer t = image.block(s.sets);
         for (int32_t i = 0; i < s.setMax; ++i) {
             const BlockImage::Writer x = t.sub(0x5880 * uint32_t(i));
-            x.u32(4, s.sets[i].m04);
+            x.u32(4, uint32_t(s.sets[i].liveEmitters));
             x.u32(8, s.sets[i].m08);
             x.u32(0x5814, s.sets[i].m5814);
             x.u32(0x587C, s.sets[i].m587C);

@@ -84,8 +84,13 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
     m444 = m460 = m470 = m464 = m468 = m46C = m47C = m480 = m490 = m440 = m474 = 0;
     m4B8 = -1;
     m4BC = -1;
-    for (auto& block : blocks)
-        mem_clear(block, sizeof block);   // 0x00110490
+    // 0x00110490 on each of the four 0x100-byte blocks
+    for (auto& head : emitterLists)
+        head = nullptr;
+    mem_clear(block120, sizeof block120);
+    mem_clear(block220, sizeof block220);
+    for (auto& head : setLists)
+        head = nullptr;
 
     makeRandomVectors(heap);   // 0x003E70C8
 
@@ -154,7 +159,10 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
     for (int32_t i = 0; i < setMax; ++i) {
         if (!sets)
             originalFaults(0x003F74A8, "no room for the emitter set slots: they are written through null");
-        sets[i] = SetSlot();
+        sets[i].liveEmitters = 0;
+        sets[i].m08 = 0;
+        sets[i].m5814 = 0;
+        sets[i].m587C = 0;
     }
 
     for (auto& w : slotWords)

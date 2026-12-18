@@ -54,23 +54,105 @@ struct Record60 {
     uint32_t m40 = 0, m44 = 1, m48 = 0, m4C = 1;   // +0x40
 };
 
-// An emitter slot (0x2B0 bytes; the set-up writes only these).
-struct EmitterSlot {
-    uint32_t mD4 = 0;    // +0x0D4
-    Record60 record;     // +0x23C
+struct EffectCurve;
+struct EmitterSlot;
+struct SetSlot;
+
+// What an emitter's resource gives it (E+0xD8): only the members the per-frame work reads. It lives in the effect
+// resource's memory.
+struct EmitterData {
+    uint8_t keepsEmitting;       // +0x17D: 0 lets a fading emitter (set byte +0x280) go on emitting
+    uint8_t byDistance;          // +0x181: emits along the path moved (0x003F44EC)
+    uint8_t jitters;             // +0x183: new jitter and matrices after each emission (0x0011410C)
+    float scale[3];              // +0x208
+    float angles[3];             // +0x214: in radians
+    float translation[3];        // +0x220
+    float jitterRange[6];        // +0x22C: angles x, y, z, then translation x, y, z
+    int32_t shape;               // +0x250: the emission shape, an index into the table at 0x007162E8
+    float distanceStep;          // +0x2B4
+    float distanceMax;           // +0x2B8
+    float distanceMin;           // +0x2BC
+    float distanceThreshold;     // +0x2C0: a move shorter than this counts as none
+    int32_t emitStart, emitEnd;  // +0x2C8: the frames (from the set's +0x260) it emits between
+    int32_t waitBase, waitRange; // +0x2D0: the frames between emissions, base and random range
+    int32_t m31C;                // +0x31C: 0x7FFFFFFF keeps a fading emitter alive while the fade step is not positive
+    float fadeStep;              // +0x53C
 };
 
-// A particle slot (0x158 bytes): two pointers into the system's own tables, and a word.
+// The object at an emitter's +0x1C: its +4 is the emission rate.
+struct EmitterRate {
+    float m00;
+    float rate;   // +0x04
+};
+
+// A particle slot (0x158 bytes).
 struct ParticleSlot {
-    uint8_t* m60 = nullptr;    // +0x060: its 0x10 bytes of the table at +0x334
-    uint8_t* m6C = nullptr;    // +0x06C: its 0x18 bytes of the table at +0x338
-    uint32_t m138 = 0;         // +0x138
+    float position[3];             // +0x008
+    uint8_t* m60 = nullptr;        // +0x060: its 0x10 bytes of the table at +0x334
+    uint8_t* m6C = nullptr;        // +0x06C: its 0x18 bytes of the table at +0x338
+    uint32_t m138 = 0;             // +0x138: nonzero while in use
+    ParticleSlot* prev;            // +0x13C
+    ParticleSlot* next;            // +0x140
+    EmitterSlot* emitter;          // +0x144
+    SetSlot* childSet;             // +0x148: a set this particle started, stopped with it
+    int32_t kind;                  // +0x14C: 2 in the emitter's second list, else its first
 };
 
-// An emitter set's slot (0x5880 bytes; the set-up writes four words).
+// An emitter slot (0x2B0 bytes). Members without an initializer are left as the heap's memory was by the set-up.
+struct EmitterSlot {
+    static constexpr int kCurves = 25;     // +0x104 to +0x167
+    static constexpr int kAnimated = 25;   // +0x168 to +0x1CB
+
+    int32_t frame;                 // +0x000
+    int32_t emitCounter;           // +0x004
+    uint32_t flags;                // +0x008: 1 no translation jitter, 2 no angle jitter, 4 curves drive the matrices,
+                                   // 8 holds emission between waits, 0x10 has run a frame
+    int32_t countA, countB;        // +0x00C: particles in each list
+    int32_t group;                 // +0x014: its list among the system's 64 at +0x20
+    SetSlot* set;                  // +0x018
+    const EmitterRate* rate;       // +0x01C
+    int32_t m20;                   // +0x020: -1 once stopped
+    float world[12];               // +0x024: the set's +0x1CC times the emitter's +0x1CC
+    float worldScaled[12];         // +0x054: the set's +0x19C times the emitter's +0x1FC
+    uint32_t seed;                 // +0x088: x * 0x41C64E6D + 0x3039, the old value drawn
+    int32_t wait;                  // +0x08C: frames to the next emission
+    float fade;                    // +0x090
+    float lastPosition[3];         // +0x094: the translation of +0x24 at the end of the last frame
+    float distanceLeft;            // +0x0A0
+    float jitter[9];               // +0x0A4: three unused, the angles, the translation
+    EmitterSlot* prev;             // +0x0CC
+    EmitterSlot* next;             // +0x0D0
+    uint32_t mD4 = 0;              // +0x0D4
+    const EmitterData* data;       // +0x0D8
+    ParticleSlot* headA;           // +0x0DC
+    ParticleSlot* headB;           // +0x0E0
+    ParticleSlot* tailA;           // +0x0E4
+    ParticleSlot* tailB;           // +0x0E8
+    uint32_t animates;             // +0x0FC: nonzero runs the curves (0x003F4750)
+    uint32_t curveCount;           // +0x100
+    const EffectCurve* curves[kCurves];   // +0x104
+    float animated[kAnimated];     // +0x168: the curves' targets; scale +0x170, angles +0x17C, translation +0x188
+    float local[12];               // +0x1CC: angles and translation
+    float localScaled[12];         // +0x1FC: scale, angles and translation
+    Record60 record;               // +0x23C
+};
+
+// An emitter set's slot (0x5880 bytes). Members without an initializer are left as the heap's memory was.
 struct SetSlot {
-    uint32_t m04 = 0, m08 = 0;      // +0x0004
-    uint32_t m5814 = 0, m587C = 0;  // +0x5814
+    class EffectSystem* system;    // +0x0000
+    int32_t liveEmitters = 0;      // +0x0004
+    uint32_t m08 = 0;              // +0x0008
+    float matrixScaled[12];        // +0x019C
+    float matrix[12];              // +0x01CC
+    int32_t startFrame;            // +0x0260
+    int32_t offsetCount;           // +0x0270
+    const float (*offsets)[3];     // +0x0274: one emission per offset, each moving what it made
+    uint8_t fades;                 // +0x0280: the emitters fade out instead of in
+    int32_t group;                 // +0x5810: its list among the system's 64 at +0x340
+    uint32_t m5814 = 0;            // +0x5814
+    SetSlot* prev;                 // +0x5870
+    SetSlot* next;                 // +0x5874
+    uint32_t m587C = 0;            // +0x587C
 };
 
 // The three 0x24-byte objects (vtables 0x006EFDE4, 0x006EFE34 and 0x006EFE0C over the base 0x006EFDAC, with a second
@@ -102,21 +184,26 @@ public:
     Slot288* slots288 = nullptr;         // +0x014 and +0x4A4
     int32_t slotsC = 0;                  // +0x018
     uint32_t slotsCLast = 0;             // +0x01C
-    uint8_t blocks[4][0x100] = {};       // +0x020, +0x120, +0x220, +0x340: cleared
+    EmitterSlot* emitterLists[64] = {};  // +0x020: the heads of the emitters' lists, by group
+    uint8_t block120[0x100] = {};        // +0x120
+    uint8_t block220[0x100] = {};        // +0x220
     EmitterSlot* emitters = nullptr;     // +0x320
     uint32_t m324 = 0;                   // +0x324
-    int32_t emitterCount = 0;            // +0x328
+    int32_t emitterCount = 0;            // +0x328: emitter slots free
     ParticleSlot* particles = nullptr;   // +0x32C
     uint32_t m330 = 0;                   // +0x330
     uint8_t* particleTable10 = nullptr;  // +0x334
     uint8_t* particleTable18 = nullptr;  // +0x338
     SetSlot* sets = nullptr;             // +0x33C
+    SetSlot* setLists[64] = {};          // +0x340: the heads of the sets' lists, by group
     uint32_t m440 = 0, m444 = 0;         // +0x440
     int32_t emitterMax = 0;              // +0x448
     int32_t particleMax = 0;             // +0x44C
     int32_t setMax = 0;                  // +0x450
     uint32_t emitterLast = 0, particleLast = 0, setLast = 0;   // +0x454
-    uint32_t m460 = 0, m464 = 0, m468 = 0, m46C = 0, m470 = 0, m474 = 0, m47C = 0, m480 = 0, m490 = 0;
+    uint32_t m460 = 0, m464 = 0, m468 = 0, m46C = 0, m470 = 0;
+    int32_t m474 = 0;                    // +0x474: sets with emitters alive
+    uint32_t m47C = 0, m480 = 0, m490 = 0;
     Callback24* callbacks[3] = {};       // +0x494 and +0x4A8
     int32_t m4B8 = -1, m4BC = -1;        // +0x4B8
     uint32_t slotWords[8] = {};          // +0x4C0

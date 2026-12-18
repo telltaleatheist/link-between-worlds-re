@@ -1,0 +1,472 @@
+// Our side of test_effect_frame.py: the effect system's per-frame functions (src/game/effect/effect_frame.cpp) run on a
+// made-up scene of objects at 3DS addresses, the scene printed after in the 3DS layout (tests/objects/block_image.h).
+//
+// Each input line is one case:
+//   <function> <address> <object>... [last=<address>] [pool=<address>,...]
+//     function   release (a particle), unlinkset (a set, on the system at last=), kill, animate, jitter, distance,
+//                update (an emitter; kill and update on the system at last=)
+//     object     <kind>@<address>=<offset>:<bytes in hex>/..., kind one of sys, set, emi, dat, rate, crv, off, par,
+//                heap; the bytes not given are 0
+//     last=      the system at 0x00716288
+//     pool=      the free particles the shape stand-ins take, in order
+//     times=     the function run up to this many times, stopping once the emitter is stopped (+0x20 is -1)
+// The answer, one line: the calls the scene's stand-ins logged (or -), the errno at 0x007A9140, then the image of
+// every sys, set, emi and par. "layout" prints, for each of those kinds, the bytes the image writes ("<kind>:<marks>").
+//
+// The shapes (gEmitShapes) are not ported: each stand-in logs "S<index>,<emitter>,<x>,<y>,<z>" (the bits of the
+// emitter's +0x30, +0x40, +0x50) and takes the next (calls so far mod 3) particles of the pool, each put at the head of
+// the emitter's first list: links, count, emitter, kind 0, no set, +0x138 = 1, its position the emitter's. The heap
+// object's free (slot +0xC) logs "F<block>".
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "../../src/crt/arm_float.h"
+#include "../../src/crt/arm_int.h"
+#include "../../src/crt/arm_mathf.h"
+#include "../../src/game/effect/effect_frame.h"
+#include "../../src/game/effect/effect_heap.h"
+#include "../../src/game/effect/effect_system.h"
+#include "../../src/platform/system/float_mode.h"
+#include "../objects/block_image.h"
+
+using namespace albw::effect;
+using objtest::BlockImage;
+
+namespace {
+
+struct LoggingHeap : EffectHeap {
+    LoggingHeap() : EffectHeap(nullptr) {}
+    void free(void* block) override;
+};
+
+struct Object {
+    std::string kind;
+    uint32_t at;
+    std::vector<uint8_t> bytes;
+    void* host;
+};
+
+std::map<uint32_t, Object> gScene;
+std::vector<std::string> gCalls;
+std::vector<ParticleSlot*> gPool;
+size_t gPoolNext = 0;
+int gShapeCalls = 0;
+uint32_t gLast = 0;
+
+std::string hex(uint32_t v) {
+    char b[12];
+    std::snprintf(b, sizeof b, "%x", v);
+    return b;
+}
+
+[[noreturn]] void fail(const std::string& why) {
+    std::fprintf(stderr, "effect_frame_cli: %s\n", why.c_str());
+    std::exit(2);
+}
+
+uint32_t addressOf(const void* host) {
+    if (!host)
+        return 0;
+    for (auto& o : gScene)
+        if (o.second.host == host)
+            return o.first;
+    fail("a pointer to nothing in the scene");
+}
+
+void LoggingHeap::free(void* block) { gCalls.push_back("F" + hex(uint32_t(reinterpret_cast<uintptr_t>(block)))); }
+
+template <class T> const char* kindOf();
+template <> const char* kindOf<EffectSystem>() { return "sys"; }
+template <> const char* kindOf<SetSlot>() { return "set"; }
+template <> const char* kindOf<EmitterSlot>() { return "emi"; }
+template <> const char* kindOf<EmitterData>() { return "dat"; }
+template <> const char* kindOf<EmitterRate>() { return "rate"; }
+template <> const char* kindOf<EffectCurve>() { return "crv"; }
+template <> const char* kindOf<ParticleSlot>() { return "par"; }
+template <> const char* kindOf<EffectHeap>() { return "heap"; }
+
+// Reads the members from an object's bytes.
+struct Loader {
+    const Object& o;
+    uint32_t word(uint32_t off) const {
+        uint32_t w;
+        std::memcpy(&w, &o.bytes.at(off + 3) - 3, 4);
+        return w;
+    }
+    void u8(uint32_t off, uint8_t& x) { x = o.bytes.at(off); }
+    void u32(uint32_t off, uint32_t& x) { x = word(off); }
+    void s32(uint32_t off, int32_t& x) { x = int32_t(word(off)); }
+    void f32(uint32_t off, float& x) { x = albw_f32_from_bits(word(off)); }
+    void f32s(uint32_t off, float* x, int n) {
+        for (int i = 0; i < n; ++i)
+            f32(off + 4 * uint32_t(i), x[i]);
+    }
+    void raw(uint32_t off, void*& p) { p = reinterpret_cast<void*>(uintptr_t(word(off))); }
+    template <class T> void ptr(uint32_t off, T*& p) {
+        const uint32_t a = word(off);
+        if (!a) {
+            p = nullptr;
+            return;
+        }
+        auto it = gScene.find(a);
+        if (it == gScene.end() || it->second.kind != kindOf<typename std::remove_const<T>::type>())
+            fail("the pointer at +0x" + hex(off) + " of " + hex(o.at) + " is to no " +
+                 kindOf<typename std::remove_const<T>::type>() + " in the scene");
+        p = static_cast<T*>(it->second.host);
+    }
+    void offsets(uint32_t off, const float (*&p)[3]) {
+        const uint32_t a = word(off);
+        auto it = gScene.find(a);
+        p = a && it != gScene.end() && it->second.kind == "off" ? static_cast<const float(*)[3]>(it->second.host)
+                                                                : nullptr;
+        if (a && !p)
+            fail("the set's offsets are nothing in the scene");
+    }
+};
+
+// Writes the members into the image.
+struct Writer {
+    BlockImage::Writer w;
+    void u8(uint32_t off, uint8_t& x) { w.u8(off, x); }
+    void u32(uint32_t off, uint32_t& x) { w.u32(off, x); }
+    void s32(uint32_t off, int32_t& x) { w.u32(off, uint32_t(x)); }
+    void f32(uint32_t off, float& x) { w.f32(off, x); }
+    void f32s(uint32_t off, float* x, int n) {
+        for (int i = 0; i < n; ++i)
+            w.f32(off + 4 * uint32_t(i), x[i]);
+    }
+    void raw(uint32_t off, void*& p) { w.u32(off, uint32_t(reinterpret_cast<uintptr_t>(p))); }
+    template <class T> void ptr(uint32_t off, T*& p) { w.u32(off, addressOf(p)); }
+    void offsets(uint32_t off, const float (*&p)[3]) { w.u32(off, addressOf(p)); }
+};
+
+template <class V> void visit(V& v, EffectSystem& s) {
+    for (uint32_t i = 0; i < 64; ++i) {
+        v.ptr(0x20 + 4 * i, s.emitterLists[i]);
+        v.ptr(0x340 + 4 * i, s.setLists[i]);
+    }
+    v.s32(0x328, s.emitterCount);
+    v.s32(0x474, s.m474);
+}
+
+template <class V> void visit(V& v, SetSlot& s) {
+    v.ptr(0x0, s.system);
+    v.s32(0x4, s.liveEmitters);
+    v.f32s(0x19C, s.matrixScaled, 12);
+    v.f32s(0x1CC, s.matrix, 12);
+    v.s32(0x260, s.startFrame);
+    v.s32(0x270, s.offsetCount);
+    v.offsets(0x274, s.offsets);
+    v.u8(0x280, s.fades);
+    v.s32(0x5810, s.group);
+    v.u32(0x5814, s.m5814);
+    v.ptr(0x5870, s.prev);
+    v.ptr(0x5874, s.next);
+}
+
+template <class V> void visit(V& v, EmitterSlot& e) {
+    v.s32(0x00, e.frame);
+    v.s32(0x04, e.emitCounter);
+    v.u32(0x08, e.flags);
+    v.s32(0x0C, e.countA);
+    v.s32(0x10, e.countB);
+    v.s32(0x14, e.group);
+    v.ptr(0x18, e.set);
+    v.ptr(0x1C, e.rate);
+    v.s32(0x20, e.m20);
+    v.f32s(0x24, e.world, 12);
+    v.f32s(0x54, e.worldScaled, 12);
+    v.u32(0x88, e.seed);
+    v.s32(0x8C, e.wait);
+    v.f32(0x90, e.fade);
+    v.f32s(0x94, e.lastPosition, 3);
+    v.f32(0xA0, e.distanceLeft);
+    v.f32s(0xA4, e.jitter, 9);
+    v.ptr(0xCC, e.prev);
+    v.ptr(0xD0, e.next);
+    v.u32(0xD4, e.mD4);
+    v.ptr(0xD8, e.data);
+    v.ptr(0xDC, e.headA);
+    v.ptr(0xE0, e.headB);
+    v.ptr(0xE4, e.tailA);
+    v.ptr(0xE8, e.tailB);
+    v.u32(0xFC, e.animates);
+    v.u32(0x100, e.curveCount);
+    for (uint32_t i = 0; i < uint32_t(EmitterSlot::kCurves); ++i)
+        v.ptr(0x104 + 4 * i, e.curves[i]);
+    v.f32s(0x168, e.animated, EmitterSlot::kAnimated);
+    v.f32s(0x1CC, e.local, 12);
+    v.f32s(0x1FC, e.localScaled, 12);
+    Record60& r = e.record;
+    v.raw(0x23C, r.buffers[0]);
+    v.raw(0x240, r.buffers[1]);
+    v.u32(0x244, r.m08[0]);
+    v.u32(0x248, r.m08[1]);
+    v.u32(0x24C, r.m10[0]);
+    v.u32(0x250, r.m10[1]);
+    v.ptr(0x26C, r.heap);
+    v.u8(0x274, r.held[0]);
+    v.u8(0x275, r.held[1]);
+}
+
+template <class V> void visit(V& v, EmitterData& d) {
+    v.u8(0x17D, d.keepsEmitting);
+    v.u8(0x181, d.byDistance);
+    v.u8(0x183, d.jitters);
+    v.f32s(0x208, d.scale, 3);
+    v.f32s(0x214, d.angles, 3);
+    v.f32s(0x220, d.translation, 3);
+    v.f32s(0x22C, d.jitterRange, 6);
+    v.s32(0x250, d.shape);
+    v.f32(0x2B4, d.distanceStep);
+    v.f32(0x2B8, d.distanceMax);
+    v.f32(0x2BC, d.distanceMin);
+    v.f32(0x2C0, d.distanceThreshold);
+    v.s32(0x2C8, d.emitStart);
+    v.s32(0x2CC, d.emitEnd);
+    v.s32(0x2D0, d.waitBase);
+    v.s32(0x2D4, d.waitRange);
+    v.s32(0x31C, d.m31C);
+    v.f32(0x53C, d.fadeStep);
+}
+
+template <class V> void visit(V& v, EmitterRate& r) { v.f32(0x4, r.rate); }
+
+template <class V> void visit(V& v, ParticleSlot& p) {
+    v.f32s(0x08, p.position, 3);
+    v.u32(0x138, p.m138);
+    v.ptr(0x13C, p.prev);
+    v.ptr(0x140, p.next);
+    v.ptr(0x144, p.emitter);
+    v.ptr(0x148, p.childSet);
+    v.s32(0x14C, p.kind);
+}
+
+// The shape stand-ins.
+template <int I> void shape(EmitterSlot* e) {
+    gCalls.push_back("S" + hex(I) + "," + hex(addressOf(e)) + "," + hex(albw_f32_bits(e->world[3])) + "," +
+                     hex(albw_f32_bits(e->world[7])) + "," + hex(albw_f32_bits(e->world[11])));
+    const int n = gShapeCalls++ % 3;
+    for (int k = 0; k < n && gPoolNext < gPool.size(); ++k) {
+        ParticleSlot* p = gPool[gPoolNext++];
+        p->prev = nullptr;
+        p->next = e->headA;
+        if (e->headA)
+            e->headA->prev = p;
+        else
+            e->tailA = p;
+        e->headA = p;
+        e->countA = albw_s32_add(e->countA, 1);
+        p->emitter = e;
+        p->kind = 0;
+        p->childSet = nullptr;
+        p->m138 = 1;
+        p->position[0] = e->world[3];
+        p->position[1] = e->world[7];
+        p->position[2] = e->world[11];
+    }
+}
+template <int I> void installShapes() {
+    gEmitShapes[I] = shape<I>;
+    installShapes<I + 1>();
+}
+template <> void installShapes<kEmitShapes>() {}
+
+// The bytes each kind's object takes (curves and offsets: as many as given).
+size_t sizeOf(const std::string& k) {
+    static const std::map<std::string, size_t> kSizes = {{"sys", 0x4F8}, {"set", 0x5880}, {"emi", 0x2B0},
+                                                        {"dat", 0x540}, {"rate", 8},     {"par", 0x158},
+                                                        {"heap", 4}};
+    auto it = kSizes.find(k);
+    return it == kSizes.end() ? 0 : it->second;
+}
+
+void* make(Object& o) {
+    const std::string& k = o.kind;
+    if (k == "sys")
+        return new EffectSystem(EffectConfig());
+    if (k == "set")
+        return new SetSlot;
+    if (k == "emi")
+        return new EmitterSlot;
+    if (k == "dat")
+        return new EmitterData;
+    if (k == "rate")
+        return new EmitterRate;
+    if (k == "par")
+        return new ParticleSlot;
+    if (k == "heap")
+        return new LoggingHeap;
+    if (k == "crv" || k == "off") {   // the bytes as they are in a 0x100-byte slot of zeros, as the scene places them
+        void* p = std::calloc(o.bytes.size() / 4 + 0x40, 4);
+        std::memcpy(p, o.bytes.data(), o.bytes.size());
+        return p;
+    }
+    fail("no kind " + k);
+}
+
+template <class T> void load(Object& o) {
+    Loader l{o};
+    visit(l, *static_cast<T*>(o.host));
+}
+
+void loadScene() {
+    for (auto& e : gScene) {
+        Object& o = e.second;
+        if (o.kind == "sys")
+            load<EffectSystem>(o);
+        else if (o.kind == "set")
+            load<SetSlot>(o);
+        else if (o.kind == "emi")
+            load<EmitterSlot>(o);
+        else if (o.kind == "dat")
+            load<EmitterData>(o);
+        else if (o.kind == "rate")
+            load<EmitterRate>(o);
+        else if (o.kind == "par")
+            load<ParticleSlot>(o);
+    }
+}
+
+template <class T> void write(BlockImage& image, Object& o) {
+    Writer w{image.at(o.at)};
+    visit(w, *static_cast<T*>(o.host));
+}
+
+std::string image() {
+    BlockImage image;
+    for (auto& e : gScene) {
+        Object& o = e.second;
+        if (o.kind == "sys")
+            write<EffectSystem>(image, o);
+        else if (o.kind == "set")
+            write<SetSlot>(image, o);
+        else if (o.kind == "emi")
+            write<EmitterSlot>(image, o);
+        else if (o.kind == "par")
+            write<ParticleSlot>(image, o);
+    }
+    std::ostringstream out;
+    image.print(out);
+    return out.str();
+}
+
+template <class T> std::string marks(uint32_t size) {
+    Object o{kindOf<T>(), 0x10000, std::vector<uint8_t>(size), nullptr};
+    T* t = static_cast<T*>(make(o));
+    o.host = t;
+    Loader l{o};
+    visit(l, *t);
+    BlockImage image;
+    Writer w{image.at(0x10000)};
+    visit(w, *t);
+    std::ostringstream out;
+    image.print(out);
+    const std::string s = out.str();
+    return std::string(kindOf<T>()) + ":" + s.substr(s.rfind(':') + 1);
+}
+
+}  // namespace
+
+int main() {
+    std::string why;
+    if (!albw::enter_game_float_mode(&why))
+        fail(why);
+    installShapes<0>();
+    std::string line;
+    while (std::getline(std::cin, line)) {
+        std::istringstream in(line);
+        std::string fn, word;
+        in >> fn;
+        if (fn == "layout") {
+            std::cout << marks<EffectSystem>(0x4F8) << ' ' << marks<SetSlot>(0x5880) << ' '
+                      << marks<EmitterSlot>(0x2B0) << ' ' << marks<ParticleSlot>(0x158) << '\n';
+            continue;
+        }
+        uint32_t target = 0;
+        in >> std::hex >> target >> std::dec;
+        gScene.clear();
+        gCalls.clear();
+        gPool.clear();
+        gPoolNext = 0;
+        gShapeCalls = 0;
+        gLast = 0;
+        std::vector<uint32_t> pool;
+        int times = 1;
+        while (in >> word) {
+            if (word.compare(0, 5, "last=") == 0) {
+                gLast = uint32_t(std::stoul(word.substr(5), nullptr, 16));
+                continue;
+            }
+            if (word.compare(0, 6, "times=") == 0) {
+                times = std::stoi(word.substr(6));
+                continue;
+            }
+            if (word.compare(0, 5, "pool=") == 0) {
+                std::istringstream p(word.substr(5));
+                for (std::string a; std::getline(p, a, ',');)
+                    if (!a.empty())
+                        pool.push_back(uint32_t(std::stoul(a, nullptr, 16)));
+                continue;
+            }
+            const size_t at = word.find('@'), eq = word.find('=');
+            Object o;
+            o.kind = word.substr(0, at);
+            o.at = uint32_t(std::stoul(word.substr(at + 1, eq - at - 1), nullptr, 16));
+            o.bytes.assign(sizeOf(o.kind), 0);
+            std::istringstream chunks(word.substr(eq + 1));
+            for (std::string c; std::getline(chunks, c, '/');) {
+                const size_t colon = c.find(':');
+                if (colon == std::string::npos)
+                    continue;
+                const uint32_t off = uint32_t(std::stoul(c.substr(0, colon), nullptr, 16));
+                const std::string h = c.substr(colon + 1);
+                if (o.bytes.size() < off + h.size() / 2)
+                    o.bytes.resize(off + h.size() / 2, 0);
+                for (size_t i = 0; i + 1 < h.size(); i += 2)
+                    o.bytes[off + i / 2] = uint8_t(std::stoul(h.substr(i, 2), nullptr, 16));
+            }
+            o.host = make(o);
+            gScene[o.at] = o;
+        }
+        loadScene();
+        for (uint32_t a : pool)
+            gPool.push_back(static_cast<ParticleSlot*>(gScene.at(a).host));
+        gLastSystem = gLast ? static_cast<EffectSystem*>(gScene.at(gLast).host) : nullptr;
+        albw_crt::game_errno() = 0;
+        void* t = gScene.at(target).host;
+        for (int n = 0; n < times; ++n) {
+            if (n && static_cast<EmitterSlot*>(t)->m20 == -1)
+                break;
+            if (fn == "release")
+                releaseParticle(static_cast<ParticleSlot*>(t));
+            else if (fn == "unlinkset")
+                unlinkSet(gLastSystem, static_cast<SetSlot*>(t));
+            else if (fn == "kill")
+                killEmitter(gLastSystem, static_cast<EmitterSlot*>(t));
+            else if (fn == "animate")
+                animateEmitter(nullptr, static_cast<EmitterSlot*>(t));
+            else if (fn == "jitter")
+                jitterEmitter(static_cast<EmitterSlot*>(t));
+            else if (fn == "distance")
+                emitOverDistance(nullptr, static_cast<EmitterSlot*>(t)->data, static_cast<EmitterSlot*>(t));
+            else if (fn == "update")
+                updateEmitter(gLastSystem, static_cast<EmitterSlot*>(t));
+            else
+                fail("no function " + fn);
+        }
+        std::string calls;
+        for (const std::string& c : gCalls)
+            calls += (calls.empty() ? "" : ";") + c;
+        std::cout << (calls.empty() ? "-" : calls) << ' ' << albw_crt::game_errno() << ' ' << image() << '\n';
+        std::cout.flush();
+    }
+    return 0;
+}

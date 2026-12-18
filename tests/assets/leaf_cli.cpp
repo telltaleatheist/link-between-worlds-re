@@ -38,6 +38,7 @@
 #include "../../src/game/common/float_leaves.h"
 #include "../../src/game/common/record_leaves.h"
 #include "../../src/game/crt/float_to_s64.h"
+#include "../../src/game/effect/effect_frame.h"
 #include "../../src/game/engine/vec_leaves.h"
 #include "../../src/game/globals/globals.h"
 
@@ -218,6 +219,7 @@ static std::map<std::string, std::function<void(Call&)>> table() {
     t["mtx22_multiply"] = [](Call& c) { mtx22_multiply(c.P(0), c.P(1), c.P(2)); };
     t["mtx33_multiply"] = [](Call& c) { mtx33_multiply(c.P(0), c.P(1), c.P(2)); };
     t["mtx34_multiply"] = [](Call& c) { mtx34_multiply(c.P(0), c.P(1), c.P(2)); };
+    t["effect_curve_value"] = [](Call& c) { c.ret_f(effect::curveValue(reinterpret_cast<const effect::EffectCurve*>(c.PB(0)), c.F(0))); };
     t["mtx44_multiply"] = [](Call& c) { mtx44_multiply(c.P(0), c.P(1), c.P(2)); };
     t["mtx33_inverse"] = [](Call& c) { mtx33_inverse(c.P(0), c.P(1)); };
     t["mtx33_inverse_transpose"] = [](Call& c) { mtx33_inverse_transpose(c.P(0), c.P(1)); };

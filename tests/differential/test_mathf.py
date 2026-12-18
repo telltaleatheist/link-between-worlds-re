@@ -25,7 +25,9 @@ import objects_run  # noqa: E402  (the condition test and the literal finder)
 ROOT = native.ROOT
 SIN, COS, TAN, POW, RRED = 0x0059163C, 0x005909A0, 0x00591804, 0x00590EC8, 0x005919C4
 ERRNO = 0x007A9140
-SIZES = {SIN: 456, COS: 380, TAN: 432, RRED: 324, POW: 1672, 0x00591550: 236}   # docs/port-inventory.tsv
+FMOD, REM, REM_SPECIAL, CASES = 0x00590DEC, 0x00691F88, 0x00692084, 0x00114D80
+SIZES = {SIN: 456, COS: 380, TAN: 432, RRED: 324, POW: 1672, 0x00591550: 236, FMOD: 220, REM: 252, REM_SPECIAL: 44,
+         CASES: 160}   # docs/port-inventory.tsv
 SRC = ['src/crt/arm_mathf.h', 'src/crt/arm_mathf_tables.h', 'src/crt/arm_float.h', 'src/crt/arm_mul_fz.h', 'tests/assets/mathf_cli.cpp',
        'tests/native/quiet_faults.h', 'tests/differential/test_mathf.py']
 _exe = []
@@ -260,3 +262,54 @@ def tables(c):
     at = [a + 4 * i for a, n in TABLES for i in range(n)]
     bad = ['0x%08X: the original %08x, ours %08x' % (a, w, g) for a, w, g in zip(at, want, got) if w != g]
     c.check(not bad, 'tables: %d words differ: %s' % (len(bad), '; '.join(bad[:8])))
+
+
+def fmod_pairs():
+    """Each special against each, x a whole or half multiple of y (the ties) and beside one, x and y far apart in size,
+    y the smallest normals (remainders that would be denormal), denormals, and random patterns."""
+    vals = SPECIAL + [0x40400000, 0xC0400000, 0x3E800000, 0x41200000, 0xC1200000, 0x00800001, 0x00FFFFFF, 0x01000000,
+                      0x7F000000, 0x00000003, 0x4B000000, 0x4B800001]
+    p = [(x, y) for x in vals for y in vals]
+    rng = random.Random(590)
+    for _ in range(4000):   # x = (n + 1/2) y and beside it: ties to even and their neighbors
+        y = rng.uniform(0.01, 100) * rng.choice((1, -1))
+        n = rng.randint(0, 2 ** rng.randint(1, 23))
+        x = (n + rng.choice((0.5, 0, 1, 0.25))) * y * rng.choice((1, -1))
+        p += [(b, bits(y)) for b in near(bits(x), 1)]
+    for _ in range(3000):   # far apart: many quotient bits
+        p.append(((rng.getrandbits(1) << 31) | (rng.randint(100, 0xFE) << 23) | rng.getrandbits(23),
+                  (rng.getrandbits(1) << 31) | (rng.randint(1, 60) << 23) | rng.getrandbits(23)))
+    for _ in range(3000):   # y among the smallest normals
+        p.append((rng.getrandbits(32) & 0x87FFFFFF, (rng.getrandbits(1) << 31) | (rng.randint(1, 3) << 23) |
+                  rng.getrandbits(23)))
+    for _ in range(2000):   # x denormal or zero against ordinary y
+        p.append(((rng.getrandbits(1) << 31) | rng.getrandbits(rng.choice((0, 1, 23))), bits(rng.uniform(-50, 50))))
+    for _ in range(6000):
+        p.append((rng.getrandbits(32), rng.getrandbits(32)))
+    for _ in range(4000):
+        p.append((bits(rng.uniform(-1000, 1000)), bits(rng.uniform(-30, 30))))
+    return p
+
+
+FMOD_WAIVE = [
+    ('the C library\'s case table is shared: the word fmod\'s remainder gives it (0x3EFFFFED) has bit 31 clear and no '
+     'action below 4 or of 4, so the paths for other words never run',
+     [(0x00114D88, 'held'), (0x00114DDC, 'failed')] + [(a, 'run') for a in (0x00114DE0, 0x00114DE4, 0x00114DE8,
+                                                                          0x00114DF4, 0x00114E0C)]),
+    ('not instructions: the case table\'s word after the call (0x0069208C) and the jump table\'s first slot, a no-op '
+     'the computed jump lands past (0x00114DF0)', [(0x0069208C, 'run'), (0x00114DF0, 'run')]),
+]
+
+
+@test('mathf_fmodf', sources=SRC)
+def fmodf(c):
+    """fmodf (0x00590DEC) with the errno it leaves, and the remainder under it (0x00691F88 with its special cases
+    0x00692084 over 0x00114D80) called on its own, so an infinite x reaches it too."""
+    o = arm_original.original()
+    ps = fmod_pairs()
+    cover = Coverage(o, [FMOD, REM, REM_SPECIAL, CASES])
+    theirs = [original(o, FMOD, [x, y]) for x, y in ps]
+    rems = [(o.call(REM, [x, y])[0], 0) for x, y in ps]
+    cover.check(c, 'fmodf', FMOD_WAIVE)
+    compare(c, 'fmodf', ps, run_native(['fmod %08x %08x' % p for p in ps]), theirs)
+    compare(c, 'remainder', ps, run_native(['rem %08x %08x' % p for p in ps]), rems, 'zero')

@@ -2,7 +2,9 @@
 
 The particle effects (sparkles, dust, smoke and the like) are run by one large object that the render task's set-up
 makes: 0x002E2F78 builds a configuration on its stack and makes the system with it (0x003F8600). The code is in
-`src/game/effect/`; the test is `startup_effect_setup` (`tests/objects/startup_effect.py`, `tests/objects/effect_ops.cpp`).
+`src/game/effect/`; the set-up's test is `startup_effect_setup` (`tests/objects/startup_effect.py`,
+`tests/objects/effect_ops.cpp`), and the per-frame work's are `effect_curve` and the three `effect_frame_*`
+(`tests/differential/test_effect_frame.py`, `tests/assets/effect_frame_cli.cpp`).
 
 **A reading, not proven:** the layout (emitter sets, emitters, particles, a renderer object shared by every system, a
 heap passed in as an object with allocate and free slots, a xorshift table of random vectors made at start) looks like
@@ -80,18 +82,83 @@ time the game starts: the effects' "random" directions repeat from run to run.
 table with its step (the angle turned into 2^32ths of a turn through 0x00114608, the top byte the row, the low 24 bits
 the fraction). A raised-cosine curve from 1 down to 0 and back.
 
+## Each frame
+
+`src/game/effect/effect_frame.cpp`. What calls the emitter update each frame is not ported yet; the functions are
+tested by direct calls on a made-up scene (below).
+
+**An emitter (0x2B0 bytes)** belongs to an emitter set (+0x18) and reads its data from the effect resource (+0xD8).
+Its members are in `EmitterSlot` (`effect_system.h`), the data's in `EmitterData`, the set's in `SetSlot`. It keeps
+two lists of particles (+0xDC/+0xE4 and +0xE0/+0xE8, counted at +0xC and +0x10; a particle of kind 2 is in the second)
+and is itself on one of 64 lists of the system's (+0x20, by its group at +0x14); sets are on 64 more (+0x340).
+
+**The update (0x003F77B4)**, in order:
+
+1. The fade (+0x90): when the set's byte +0x280 is set it falls by the data's step (+0x53C) and the emitter stops
+   once it is 0 or less, or when the step is not positive and the data's +0x31C is 0x7FFFFFFF; while it fades the
+   emitter emits only if the data's byte +0x17D is 0. Otherwise the fade rises by the step and is held at 1.0. That
+   hold compares the float's bits as a signed integer, so a NaN fade also becomes 1.0.
+2. The curves (0x003F4750), when +0xFC is set: each curve (+0x100 of them at +0x104) gives its value at the frame
+   number (0x003F42A4) to one of the 25 floats at +0x168. With flag 4 the floats then make the two local matrices:
+   +0x1FC from the scale (+0x170), the angles (+0x17C, radians, x then y then z) and the translation (+0x188), +0x1CC
+   from the angles and translation alone. The sines and cosines come from the sine table with its steps, the angle
+   turned into 2^32ths of a turn.
+3. The world matrices: +0x24 is the set's +0x1CC times +0x1CC, +0x54 the set's +0x19C times +0x1FC (0x00114E74, a copy
+   of the 3x4 product 0x001157FC).
+4. On its first frame the emitter's last position (+0x94) is where it is now.
+5. Between the data's frames +0x2C8 and +0x2CC (counted from the set's +0x260) it emits:
+   - **by distance** (0x003F44EC, data byte +0x181): one emission on its first frame; after that, the distance from
+     where it was to where it is (a move under +0x2C0 counts as none; the distance is held between +0x2BC and +0x2B8)
+     is added to what was left over (+0xA0), and every +0x2B4 of it gives one emission at that point on the line, the
+     translations of both world matrices moved there for the call and put back after.
+   - **by time**, otherwise: the wait (+0x8C) times the rate (+0x1C's +4), cut to a whole number, against a counter
+     (+4): an emission when the counter has reached it (the counter starts again) or when it is 0; between them, an
+     emission every frame unless flag 8 holds it. An emission calls the data's shape (+0x250) once per offset of the
+     set (+0x270 of them at +0x274), each time moving the particles that call made by that offset; with data byte
+     +0x183 the emitter then gets new jitter and matrices (0x0011410C: angle jitter unless flag 2, translation jitter
+     unless flag 1, each a draw in [-1, 1) times the data's range, added to the data's angles and translation; the
+     data's scale has 0 added, which turns -0 into +0). Then the next wait: the data's base (+0x2D0) plus the high word
+     of the old seed times the range (+0x2D4).
+   Past its frames, an emitter with no particles left is stopped.
+6. Flag 0x10, the last position kept, and the frame number counted on.
+
+**The emitter's random numbers** come from its own seed (+0x88): seed = seed x 0x41C64E6D + 0x3039, the value drawn
+being the seed before the step. These are the constants of the C standard's example rand().
+
+**Stopping an emitter (0x003F7B0C)** releases its particles (0x003EA528: off the list, the count less one, +0x138
+cleared, and any set the particle started, +0x148, taken off its list by 0x003F7BE8), gives back its record's buffers
+(0x003F3544, the same code as 0x003F3600), counts one emitter fewer in its set (a set left with none counts one fewer
+at the system's +0x474), one slot free at +0x328, marks +0x20 as -1 and takes the emitter off its group's list. The
+update stops emitters through the system at 0x00716288 (the one whose callbacks were made last), not the one it is
+given.
+
+**The shapes.** The 15 functions in the table at 0x007162E8 (0x003E83AC, 0x003E90EC, 0x003EC2CC, 0x003EAA88,
+0x003E9470, 0x003EC6A4, 0x003ECD88, 0x003EAE54, 0x003EA164, 0x003EB748, 0x003EE804, 0x003E9B28, 0x003EEC6C,
+0x003EBE38, 0x003EA664) make the particles of one emission. They are not ported (ALBW-170): `gEmitShapes` holds a stop
+for each. The table's 16th word is -1, so a shape of 15 would call address 0xFFFFFFFF.
+
+**The tests.** `effect_frame_lists`, `effect_frame_matrices` and `effect_frame_update` write a scene of a system,
+sets, emitters, their data, curves and particles at fixed addresses into the original's memory and, as native
+objects, into ours, run the function on both, and compare every member ours models of every system, set, emitter and
+particle, the calls logged and the errno; the original must write nothing else in the scene. On both sides each shape
+stands in by logging its emitter and position and taking the next (calls so far mod 3) particles from a free pool onto
+the emitter's first list, and the record's heap logs each block given back. The curve alone is `effect_curve`.
+
 ## Departures
 
-All three are FIX (A) in `docs/fixes.md`:
+All are FIX (A) in `docs/fixes.md`:
 
 - A particle slot's pointer into a table that wasn't made (no room): the original stores the offset from address 0
   (16 or 24 times the slot's number); ours stores null.
 - 0x003F8500 with a negative index writes before the eight words in the original; ours ignores it. The only caller
   gives 0.
 - The emitter records' bytes 0x003F35A8 leaves unset: stack leftovers in the original, 0 in ours (step 5 above).
+- In the per-frame work, an index past one of our arrays stops ours: a shape past the table, a group past the 64
+  lists, more than 25 curves, or a curve target past the 25 animated floats. The original reads or writes whatever
+  follows. So does a write through null (an emitter or set not at its list's head with nothing before it, or new
+  particles whose list ends before the old head): the original faults.
 
 ## Not ported here
 
 - The renderer's set-up, 0x003F3854 (ALBW-165).
-- The per-frame work (ALBW-167): the emitter update 0x003F77B4 and what it calls, including the 15 emission-shape
-  functions in the table at 0x007162E8 (0x003E83AC, 0x003E90EC, 0x003EC2CC, ...).
+- The 15 emission shapes (ALBW-170), and what calls the emitter update each frame.

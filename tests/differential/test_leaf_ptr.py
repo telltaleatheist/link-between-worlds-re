@@ -139,6 +139,7 @@ def multiply(c):
     check_ptr(c, 0x115268, 'mtx22_multiply', 52, [4, 4, 4], outs=1, seed=13)
     check_ptr(c, 0x11549C, 'mtx33_multiply', 168, [9, 9, 9], outs=1, seed=14)
     check_ptr(c, 0x1157FC, 'mtx34_multiply', 228, [12, 12, 12], outs=1, seed=15)
+    check_ptr(c, 0x114E74, 'mtx34_multiply', 228, [12, 12, 12], outs=1, seed=60)   # its copy, the same arithmetic
     check_ptr(c, 0x115960, 'mtx44_multiply', 304, [16, 16, 16], outs=1, seed=16)
     check_ptr(c, 0x491F5C, 'mtx33_mul_mtx34', 284, [12, 9, 12], outs=1, seed=57)
     check_ptr(c, 0x492078, 'mtx34_mul_mtx33', 244, [12, 12, 9], outs=1, seed=58)
