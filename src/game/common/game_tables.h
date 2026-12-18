@@ -16,13 +16,15 @@ struct AtanRow {
 };
 
 struct GameTables {
-    AtanRow atan[129];   // 0x006C53D8: atan(i / 128) for i from 0 to 128 (the last row's base is 0x20000000, 45 degrees)
+    AtanRow atan[129];        // 0x006C53D8: atan(i / 128) for i from 0 to 128 (the last row's base is 0x20000000, 45 degrees)
+    uint32_t filterSizes[3];  // 0x00716150: nn::snd's reverb's default comb and all-pass lengths, in samples
 };
 
 // Fills the tables from the player's code.bin (the code segment mapped at 0x00100000); false if it is too short.
 bool loadGameTables(const uint8_t* code, std::size_t size);
 // The tables; with none loaded the program stops (a set-up error, not the game's).
 const GameTables& gameTables();
+bool gameTablesLoaded();
 
 }  // namespace albw
 

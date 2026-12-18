@@ -3,6 +3,8 @@
 #include <cmath>
 #include <vector>
 
+#include "game/common/game_tables.h"
+
 namespace albw_audio {
 namespace mixer {
 
@@ -75,9 +77,9 @@ private:
 class Reverb : public Effect {
 public:
     explicit Reverb(const ReverbParams& p) {
-        const uint32_t fs[3] = {p.filter_size[0] ? p.filter_size[0] : kDefaultFilterSize[0],
-                                p.filter_size[1] ? p.filter_size[1] : kDefaultFilterSize[1],
-                                p.filter_size[2] ? p.filter_size[2] : kDefaultFilterSize[2]};
+        const uint32_t* def = albw::gameTables().filterSizes;   // data at USA 00716150, read by 003DC06C
+        const uint32_t fs[3] = {p.filter_size[0] ? p.filter_size[0] : def[0], p.filter_size[1] ? p.filter_size[1] : def[1],
+                                p.filter_size[2] ? p.filter_size[2] : def[2]};
         uint32_t cf[3];
         for (int k = 0; k < 3; k++) cf[k] = (uint32_t)(((uint64_t)fs[k] * 0xCCCCCCCDull) >> 32) >> 7;   // samples / 160
         for (int c = 0; c < 2; c++) {

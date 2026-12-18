@@ -35,8 +35,7 @@ Angles10C4E4::Angles10C4E4() : a04(0.785398185f), a08(0.523598790f), a0C(2.09439
 
 Angles10C4E4 gAngles0079D15C;
 
-const uint32_t kFilterSizes00716150[3] = {0xBE0, 0xE60, 0x820};
-
+// The 3x4 identity the static initializer 0x005A8630 stores at 0x007A96F0 (0x005A8708 to 0x005A8738: 1.0f and 0.0f).
 const float kIdentity007A96F0[12] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
 
 // 0x00109994

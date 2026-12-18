@@ -6,6 +6,7 @@
 
 #include <cstdint>
 
+#include "game/common/game_tables.h"
 #include "game/sead/disposer.h"
 #include "game/sead/heap.h"
 #include "game/sead/list.h"
@@ -19,9 +20,6 @@ inline uint32_t dspFrames(uint32_t ms) {
     const uint32_t scaled = ms * 1000u;
     return uint32_t((uint64_t(scaled) * 0xD6853CC1u) >> 32) >> 12;
 }
-
-// The reverb's default filter sizes, the three words at 0x00716150 (src/platform/audio/mixer/effects.h has the same).
-extern const uint32_t kFilterSizes00716150[3];
 
 // The kinds of parameters the factory tells apart before it builds an effect (the original tests the parameter object's
 // run-time type against the one each kind needs).
@@ -42,7 +40,7 @@ struct DspReverbParameter {
     uint32_t preDelayMs = 100;                             // +0x08
     float coloration = 0.5f;                               // +0x0C
     float damping = 0.4f;                                  // +0x10
-    const uint32_t* filterSizes = kFilterSizes00716150;    // +0x14: null takes the defaults
+    const uint32_t* filterSizes = albw::gameTables().filterSizes;   // +0x14: 0x00716150; null takes the defaults
     float earlyGain = 0.6f;                                // +0x18
     float fusedGain = 0.4f;                                // +0x1C
     uint8_t highPass = 0;                                  // +0x20

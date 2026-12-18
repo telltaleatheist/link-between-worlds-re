@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "game_tables_env.h"
 #include "../native/quiet_faults.h"
 #include "game/app/app_framework.h"
 #include "game/app/main_singletons.h"
@@ -706,14 +707,7 @@ int main() {
     // platform host set it (src/app/main.cpp, src/platform/ctr/ctr_host.cpp).
     albw::enter_game_float_mode(nullptr);
     albw::sdk::kernel::setThreadSetup([] { albw::enter_game_float_mode(nullptr); });
-    if (const char* path = std::getenv("ALBW_CODE_BIN")) {   // the game's tables, from the player's code.bin
-        if (FILE* file = std::fopen(path, "rb")) {
-            std::vector<uint8_t> code(8u << 20);
-            code.resize(std::fread(code.data(), 1, code.size(), file));
-            std::fclose(file);
-            albw::loadGameTables(code.data(), code.size());
-        }
-    }
+    albw_test::loadGameTablesFromEnv();   // the game's tables, from the player's code.bin
     std::string text;
     std::getline(std::cin, text);
     {
@@ -1183,7 +1177,7 @@ int main() {
                 case 0xC: p.preDelayMs = v; break;
                 case 0x10: p.coloration = f; break;
                 case 0x14: p.damping = f; break;
-                case 0x18: p.filterSizes = v ? albw::sound::kFilterSizes00716150 : nullptr; break;
+                case 0x18: p.filterSizes = v ? albw::gameTables().filterSizes : nullptr; break;
                 case 0x1C: p.earlyGain = f; break;
                 case 0x20: p.fusedGain = f; break;
                 default: p.highPass = uint8_t(v); break;

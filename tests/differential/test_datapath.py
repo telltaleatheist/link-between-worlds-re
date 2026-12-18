@@ -44,7 +44,7 @@ def _finder(c):
 
 @test('datapath_binary_clean', sources=SCAN)
 def _clean(c):
-    incs = test_viewer.KIT_FLAGS + ['-I' + str(ROOT)] + ['-I' + str(ROOT / d) for d in test_viewer._DIRS if d.startswith('src/')]
+    incs = test_viewer.KIT_FLAGS + ['-I' + str(ROOT), '-I' + str(ROOT / 'src')] + ['-I' + str(ROOT / d) for d in test_viewer._DIRS if d.startswith('src/')]
     srcs = [str(ROOT / s) for s in test_viewer._SOURCES if s.startswith('src/') or s.startswith('extern/')] + [str(ROOT / 'src/apps/viewer/main.cpp')]
     exe = _build('viewer_program', srcs, incs)
     hits = check_binary_paths.scan(exe, [native.build_dir()])

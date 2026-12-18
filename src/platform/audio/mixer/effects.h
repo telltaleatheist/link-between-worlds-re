@@ -21,12 +21,11 @@ struct DelayParams {
 struct ReverbParams {
     uint32_t early_ms = 0, fused_ms = 1, predelay_ms = 0;
     float coloration = 0.0f, damping = 0.0f;
-    uint32_t filter_size[3] = {0, 0, 0};   // comb lengths in samples; zeros take the SDK's default {0xBE0, 0xE60, 0x820}
+    uint32_t filter_size[3] = {0, 0, 0};   // comb lengths in samples; zeros take the SDK's default (albw::GameTables)
     float early_gain = 0.0f, fused_gain = 0.0f;
     bool high_pass = false;
 };
 
-constexpr uint32_t kDefaultFilterSize[3] = {0xBE0, 0xE60, 0x820};   // data at USA 00716150, read by 003DC06C
 
 // The SDK's own checks: floats in 0..1 (the unit_range checks in 003DB9EC / 003DBF3C), a filter size without a zero.
 bool valid(const DelayParams& p);

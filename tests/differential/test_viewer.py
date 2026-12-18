@@ -17,7 +17,8 @@ _DIRS = ['src/apps/viewer', 'src/platform/assets', 'src/platform/audio', 'src/pl
 _SKIP = {'src/apps/viewer/main.cpp'}          # the program's own main
 _ENGINE = ['src/game/engine/texcoord_math', 'src/game/engine/projection_math', 'src/game/engine/camera_math', 'src/game/engine/mtx_math', 'src/game/engine/viewport_math']
 _EXTRA = ['tests/fs/image_builder.h', 'tests/native/quiet_faults.h', 'tests/audio/sound_tests.cpp', 'tests/assets/message_tests.cpp', 'tests/assets/byaml_tests.cpp', 'tests/assets/model_tests.cpp',
-          'src/crt/game_sine.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h', 'src/crt/arm_mul_fz.h'] + [e + ext for e in _ENGINE for ext in ('.h', '.cpp')]
+          'src/crt/game_sine.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h', 'src/crt/arm_mul_fz.h',
+          'src/game/common/game_tables.h', 'src/game/common/game_tables.cpp', 'src/game/common/not_ported.h', 'src/game/common/not_ported.cpp', 'tests/objects/game_tables_env.h'] + [e + ext for e in _ENGINE for ext in ('.h', '.cpp')]
 
 
 def _files():
@@ -46,7 +47,7 @@ def exe():
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('viewer_tests.exe' if sys.platform == 'win32' else 'viewer_tests')
         flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
-        incs = ['-I' + str(ROOT)] + ['-I' + str(ROOT / d) for d in _DIRS if d.startswith('src/')]
+        incs = ['-I' + str(ROOT), '-I' + str(ROOT / 'src')] + ['-I' + str(ROOT / d) for d in _DIRS if d.startswith('src/')]
         cmd = [native.compiler(), '-std=c++20', '-O1', '-Wall', '-ffp-contract=off'] + KIT_FLAGS + incs + [str(ROOT / s) for s in _SOURCES] + flags + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

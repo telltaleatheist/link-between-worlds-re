@@ -5,7 +5,8 @@
 // Every step is the VFP's, in the code's order: a multiply-add (VMLA, VMLS) is a product rounded and then a sum rounded,
 // never fused (build with -ffp-contract=off); every product goes through albw_f32_mul_fz, so a result under the
 // smallest normal is a zero on x86-64 too; the 3DS's float mode (flush-to-zero, default NaN) must be set on the
-// calling thread (arm_float.h). The constants and tables are the code's own, with their addresses.
+// calling thread (arm_float.h). The constants are the code's own, with their addresses; the tables are computed from
+// their formulas (arm_mathf_tables.h).
 //
 // The original sets the C library's errno (0x007A9140, through 0x00100986) on a domain or range error: game_errno().
 // FIX (A): it also calls 0x005919B4 on an underflow, which only sets the FPSCR's sticky underflow flag; nothing in the
@@ -16,6 +17,7 @@
 #include <stdint.h>
 
 #include "arm_float.h"
+#include "arm_mathf_tables.h"
 #include "arm_mul_fz.h"
 
 namespace albw_crt {
@@ -39,10 +41,6 @@ inline float defaultNan() { return F(0x7FC00000u); }   // 0/0 under default NaN
 // ARM's shift by a register: 32 gives 0.
 inline uint32_t shr(uint32_t v, uint32_t n) { return n >= 32 ? 0 : v >> n; }
 
-// 0x006C3A04: 2/pi's bits, a zero word first, as far as the largest float needs.
-static const uint32_t kTwoOverPi[8] = {0x00000000u, 0xA2F9836Eu, 0x4E441529u, 0xFC2757D1u,
-                                       0xF534DDC0u, 0xDB629599u, 0x3C439041u, 0xFE5163ABu};
-
 // x reduced by multiples of pi/2 for |x| from 12867.6 (0x46490E49) up, and the quadrant; -1 for infinity and NaN,
 // which are returned as they are.
 // 0x005919C4
@@ -55,7 +53,7 @@ inline float reduceLarge(float x, int32_t* quadrant) {
     const uint32_t mant = 0x80000000u | (ux << 8);
     const int32_t at = static_cast<int32_t>((ux << 1) >> 24) - 0x78;
     const uint32_t sh = static_cast<uint32_t>(at) & 31;
-    const uint32_t* t = kTwoOverPi + (at >> 5);
+    const uint32_t* t = mathf_tables::tables().twoOverPi + (at >> 5);   // 2/pi's bits, 0x006C3A04
     const uint32_t w0 = (t[0] << sh) | shr(t[1], 32 - sh);
     const uint32_t w1 = (t[1] << sh) | shr(t[2], 32 - sh);
     const uint32_t w2 = (t[2] << sh) | shr(t[3], 32 - sh);
@@ -125,23 +123,6 @@ inline float cosPoly(float r) {
     p = mla(F(0xBEFFFFDDu), r2, p);
     return mla(F(0x3F800000u), r2, p);
 }
-
-// 0x00590EC8's tables. 0x006C388C: 16 log2(1 + i/16), as a high part with 12 low bits clear and the rest.
-static const uint32_t kLog2Table[16][2] = {
-    {0x00000000u, 0x00000000u}, {0x3FB30000u, 0x3A7DBEB2u}, {0x402E0000u, 0x3851CFDFu}, {0x407E0000u, 0xBAFA51BFu},
-    {0x40A4E000u, 0xBAC3DA19u}, {0x40C8E000u, 0xB98AEDC2u}, {0x40EB4000u, 0xBA2C1FCDu}, {0x41061000u, 0xBAFAFF2Au},
-    {0x4115C000u, 0x37D1CFDFu}, {0x4124D000u, 0x3A70979Au}, {0x41335000u, 0x368E4789u}, {0x41414000u, 0x389D5BE7u},
-    {0x414EB000u, 0xB9980AC0u}, {0x415BA000u, 0x3A948F55u}, {0x41683000u, 0xBAC092DAu}, {0x41744000u, 0x3AC6B362u}};
-// 2^(i/16): 0x006C390C with 12 low bits clear, 0x006C394C what that leaves, 0x006C398C rounded to a float.
-static const uint32_t kExp2High[16] = {0x3F800000u, 0x3F85A000u, 0x3F8B9000u, 0x3F91C000u, 0x3F983000u, 0x3F9EF000u,
-                                       0x3FA5F000u, 0x3FAD5000u, 0x3FB50000u, 0x3FBD0000u, 0x3FC56000u, 0x3FCE2000u,
-                                       0x3FD74000u, 0x3FE0C000u, 0x3FEAC000u, 0x3FF52000u};
-static const uint32_t kExp2Low[16] = {0x00000000u, 0x39AC367Du, 0x39383C7Du, 0x38F4DCEBu, 0x397E0A32u, 0x39264C12u,
-                                      0x39ED6A9Bu, 0x3983EEA4u, 0x391E667Fu, 0x398A39F6u, 0x3965422Bu, 0x391182A4u,
-                                      0x391F995Bu, 0x39CDEEC3u, 0x37C6E7DDu, 0x392FA2A5u};
-static const uint32_t kExp2[16] = {0x3F800000u, 0x3F85AAC3u, 0x3F8B95C2u, 0x3F91C3D3u, 0x3F9837F0u, 0x3F9EF532u,
-                                   0x3FA5FED7u, 0x3FAD583Fu, 0x3FB504F3u, 0x3FBD08A4u, 0x3FC5672Au, 0x3FCE248Cu,
-                                   0x3FD744FDu, 0x3FE0CCDFu, 0x3FEAC0C7u, 0x3FF5257Du};
 
 // y's kind for the special cases: 0 not a whole number, 1 odd, 2 even (infinity counts as even).
 inline int wholeKind(uint32_t uy) {
@@ -384,7 +365,8 @@ inline float powf(float x, float y) {
         b2 = mla(b2, b, F(0x4238AA3Bu));
         const float h2 = hi12(a2 + b2);
         const float l2 = (a2 - h2) + b2;
-        const float tHi = F(kLog2Table[i][0]), tLo = F(kLog2Table[i][1]);
+        const uint32_t* row = mathf_tables::tables().log2[i];   // 16 log2(1 + i/16), 0x006C388C
+        const float tHi = F(row[0]), tLo = F(row[1]);
         const float ef = static_cast<float>(static_cast<int32_t>(static_cast<uint32_t>(exponent) << 4));
         hi = hi12((((l2 + tLo) + h2) + tHi) + ef);
         lo = l2 - ((((hi - ef) - tHi) - h2) - tLo);
@@ -407,8 +389,9 @@ inline float powf(float x, float y) {
     float p = mla(F(0x3A75FFC9u), f, F(0x376359FCu));
     p = mla(F(0x3D317218u), f, p);
     p = mul(p, f);
-    const float frac = mla(F(kExp2Low[j]), F(kExp2[j]), p);
-    float result = frac + F(kExp2High[j]);   // s17
+    const mathf_tables::Tables& e = mathf_tables::tables();   // 2^(j/16): 0x006C398C, its parts 0x006C390C, 0x006C394C
+    const float frac = mla(F(e.exp2Low[j]), F(e.exp2[j]), p);
+    float result = frac + F(e.exp2High[j]);   // s17
     const float absExp = albw_f32_from_bits(B(scaleExp) & 0x7FFFFFFFu);
     if (!(absExp >= F(0x42FC0000u)) && absExp == absExp) {   // under 126 (VCMPE, HS: unordered goes to the tail)
         const uint32_t two = albw_f32_to_u32(mul(scaleExp + F(0x42FE0000u), F(0x4B000000u)));   // 0x00691F18

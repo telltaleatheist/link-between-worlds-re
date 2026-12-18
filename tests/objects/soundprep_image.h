@@ -106,7 +106,7 @@ inline void objects(BlockImage& img, EffectBus* const buses[2]) {
         img.name(&m->reverbParams->p, a3(m->reverbParams) + 4);
     if (m->delayParams)
         img.name(&m->delayParams->p, a3(m->delayParams) + 4);
-    img.name(kFilterSizes00716150, 0x00716150);
+    img.name(albw::gameTables().filterSizes, 0x00716150);
     for (const EffectHolder* h : {m->reverb, m->delay}) {
         if (!h)
             continue;

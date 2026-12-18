@@ -1,6 +1,7 @@
 #include "viewer.h"
 
 #include "code_bin.h"
+#include "game/common/game_tables.h"
 
 #include <SDL3/SDL.h>
 
@@ -255,6 +256,15 @@ void Viewer::load_music(const std::string& code_bin) {
         notes_.push_back("The sound archive is not in the dump: no music.");
         return;
     }
+    // code.bin first: the game's tables in it (game_tables.h) give the player's reverb its default sizes.
+    std::vector<uint8_t> code;
+    std::string why;
+    const bool code_read = albw_fs::load_code_bin(dump_path_, code_bin, &code, &why) == albw_fs::CodeBinStatus::Ok;
+    if (code_read) albw::loadGameTables(code.data(), code.size());
+    if (!albw::gameTablesLoaded()) {
+        notes_.push_back((code_read ? std::string("code.bin is cut short.") : why) + " No music.");
+        return;
+    }
     player_.reset(new albw_audio::SoundPlayer(&mixer_));
     albw_audio::CsarStatus st = player_->load_archive(csar_bytes_.data(), csar_bytes_.size());
     if (st != albw_audio::CsarStatus::Ok) {
@@ -270,9 +280,7 @@ void Viewer::load_music(const std::string& code_bin) {
         if (snd[i].kind == albw_audio::SoundKind::Stream) streams_.push_back(n);
         else if (snd[i].kind == albw_audio::SoundKind::Sequence && seqs_.size() < kMaxSequences) seqs_.push_back(n);
     }
-    std::vector<uint8_t> code;
-    std::string why;
-    if (albw_fs::load_code_bin(dump_path_, code_bin, &code, &why) != albw_fs::CodeBinStatus::Ok) {
+    if (!code_read) {
         notes_.push_back(why + " No music.");
         return;
     }

@@ -552,6 +552,16 @@ powf pushed. Its row in `docs/ported.tsv` says it is part of 0x00590EC8.
   - then 2^(n/16) comes from three 16-entry tables (0x006C390C, 0x006C394C, 0x006C398C), with the power of two put in
     by building its bits.
 
+**The float library's tables.** None of the five is copied from the game: `src/crt/arm_mathf_tables.h` computes them
+once, on first use, with exact integer arithmetic (320-bit fixed point, truncated), and rounds each value once to a
+float, to nearest with ties to even. The mathf_tables test compares all 88 words with the player's code.bin.
+- 0x006C3A04, 2/pi's bits: a zero word, then 2/pi's binary digits 32 at a time, pi from Machin's formula.
+- 0x006C398C, 2^(i/16) rounded to a float; 0x006C390C, that float with its 12 low bits cleared; 0x006C394C, the exact
+  value less that high part, rounded. 2^(1/16) comes from four square roots of 2.
+- 0x006C388C, 16 log2(1 + i/16) in two parts: the rule that reproduces the table is a high part of the nearest
+  multiple of 1/256 (ties up) and a low part of the exact value less that, rounded. It was found by testing against the
+  table, not taken from how the original tool made it; log2 is worked out a bit at a time by squaring.
+
 **Exactly as the VFP does it.**
 - Every multiply-add is a product rounded, then a sum rounded (VFPv2 has no fused multiply-add): `-ffp-contract=off`,
   and the code writes each one out. With fused multiply-adds all five tests fail.

@@ -26,7 +26,7 @@ ROOT = native.ROOT
 SIN, COS, TAN, POW, RRED = 0x0059163C, 0x005909A0, 0x00591804, 0x00590EC8, 0x005919C4
 ERRNO = 0x007A9140
 SIZES = {SIN: 456, COS: 380, TAN: 432, RRED: 324, POW: 1672, 0x00591550: 236}   # docs/port-inventory.tsv
-SRC = ['src/crt/arm_mathf.h', 'src/crt/arm_float.h', 'src/crt/arm_mul_fz.h', 'tests/assets/mathf_cli.cpp',
+SRC = ['src/crt/arm_mathf.h', 'src/crt/arm_mathf_tables.h', 'src/crt/arm_float.h', 'src/crt/arm_mul_fz.h', 'tests/assets/mathf_cli.cpp',
        'tests/native/quiet_faults.h', 'tests/differential/test_mathf.py']
 _exe = []
 
@@ -37,7 +37,7 @@ def exe():
         out.mkdir(parents=True, exist_ok=True)
         path = out / 'mathf_cli'
         cmd = [native.compiler(), '-std=c++14', '-O2', '-ffp-contract=off', '-fno-fast-math', '-Wall',
-               '-I' + str(ROOT / 'src' / 'crt'), str(ROOT / SRC[3]), '-o', str(path)]
+               '-I' + str(ROOT / 'src' / 'crt'), str(ROOT / 'tests/assets/mathf_cli.cpp'), '-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError('mathf_cli did not build:\n' + r.stderr[-1500:])
@@ -239,3 +239,24 @@ def powf(c):
     theirs = [original(o, POW, [x, y]) for x, y in ps]
     cover.check(c, 'powf', POW_WAIVE)
     compare(c, 'powf', ps, run_native(['pow %08x %08x' % p for p in ps]), theirs)
+
+
+# The float library's tables as the original has them, in arm_mathf_tables.h's order: (address, words).
+TABLES = [(0x006C3A04, 8), (0x006C388C, 32), (0x006C390C, 16), (0x006C394C, 16), (0x006C398C, 16)]
+
+
+@test('mathf_tables', sources=SRC)
+def tables(c):
+    """The tables our code computes from their formulas (src/crt/arm_mathf_tables.h: 2/pi's bits, 16 log2(1 + i/16) in
+    two parts, 2^(i/16) and its two parts) against the player's code.bin, every word: the proof that none differs."""
+    code = open(os.environ['ALBW_CODE_BIN'], 'rb').read()
+    want = []
+    for at, n in TABLES:
+        want += list(struct.unpack_from('<%dI' % n, code, at - 0x00100000))
+    r = subprocess.run([str(exe())], input='tables 0\n', capture_output=True, text=True, timeout=60)
+    c.check(r.returncode == 0, 'mathf_cli stopped with %d: %s' % (r.returncode, r.stderr[-500:]))
+    got = [int(w, 16) for w in r.stdout.split()]
+    c.check(len(got) == len(want), 'tables: ours gave %d words of %d' % (len(got), len(want)))
+    at = [a + 4 * i for a, n in TABLES for i in range(n)]
+    bad = ['0x%08X: the original %08x, ours %08x' % (a, w, g) for a, w, g in zip(at, want, got) if w != g]
+    c.check(not bad, 'tables: %d words differ: %s' % (len(bad), '; '.join(bad[:8])))

@@ -33,7 +33,7 @@ uint32_t DspReverb::requiredMemSize() const {
     int32_t preDelay = int32_t(dspFrames(param->preDelayMs));
     if (preDelay < 1)
         preDelay = 1;
-    const uint32_t* sizes = param->filterSizes ? param->filterSizes : kFilterSizes00716150;
+    const uint32_t* sizes = param->filterSizes ? param->filterSizes : albw::gameTables().filterSizes;   // 0x00716150
     const uint32_t lines = uint32_t(preDelay + early) * 5u;
     return (sizes[2] + (sizes[0] + sizes[1]) + (lines << 5)) << 3;
 }

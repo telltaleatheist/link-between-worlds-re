@@ -20,7 +20,7 @@ ERRNO = 0x007A9140
 INIT_0694, INIT_3A98 = 0x005B9764, 0x005B9780
 SRC = ['tests/audio/cpu_effects_cli.cpp', 'src/game/sound/cpu_effects.cpp', 'src/game/common/not_ported.cpp']
 SOURCES = SRC + ['src/game/sound/cpu_effects.h', 'src/game/sound/sound_effects.h', 'src/game/common/not_ported.h',
-                 'src/crt/arm_float.h', 'src/crt/arm_arith.h', 'src/crt/arm_mathf.h', 'tests/native/quiet_faults.h',
+                 'src/crt/arm_float.h', 'src/crt/arm_arith.h', 'src/crt/arm_mathf.h', 'src/crt/arm_mathf_tables.h', 'tests/native/quiet_faults.h',
                  'tests/leaf/leaf_run.py', 'tests/differential/test_cpu_effects.py']
 _exe = []
 

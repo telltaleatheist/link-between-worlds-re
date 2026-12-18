@@ -295,7 +295,7 @@ inline void machine2(BlockImage& img, const MusicMachine2& m) {
 // The game's effects (game/sound/sound_effects.h): a holder's members from +0x04, and the blocks it holds.
 inline void reverbParameter(BlockImage& img, W w, const DspReverbParameter& p) {
     img.name(&p, w.address());
-    img.name(kFilterSizes00716150, 0x00716150);
+    img.name(albw::gameTables().filterSizes, 0x00716150);
     w.u32(0, p.earlyMs);
     w.u32(4, p.fusedMs);
     w.u32(8, p.preDelayMs);
@@ -766,7 +766,7 @@ inline void archive1097A4(BlockImage& img, W x, const Archive1097A4& a) {
 // Everything the start made, from the instance; the two words it sets.
 inline void write(BlockImage& img) {
     img.name(kSoundArchivePath, 0x00106010);
-    img.name(kFilterSizes00716150, 0x00716150);
+    img.name(albw::gameTables().filterSizes, 0x00716150);
     img.name(&gAngles0079D15C, 0x0079D15C);
     W g = img.at(0x00711F50);
     g.ptr(0, SoundSystem::sInstance);

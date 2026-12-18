@@ -146,6 +146,11 @@ add_executable(layout_raster_tests EXCLUDE_FROM_ALL tests/ui/layout_raster_tests
 target_include_directories(layout_raster_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(layout_raster_tests PRIVATE albw_ui)
 
+# The game's tables read from the player's code.bin (src/game/common/game_tables.h), shared by the game and the platform
+# layer, with the program's deliberate stops (not_ported.h).
+add_library(albw_tables STATIC src/game/common/game_tables.cpp src/game/common/not_ported.cpp)
+target_include_directories(albw_tables PUBLIC src)
+
 # Sound out of the speakers (src/platform/audio): the DSP's mixed frames through an SDL3 stream, the cadence in game time,
 # the buffer policy (docs/audio.md). Not called by the game yet.
 add_library(albw_audio STATIC src/platform/audio/audio_config.cpp src/platform/audio/frame_queue.cpp
@@ -153,7 +158,7 @@ add_library(albw_audio STATIC src/platform/audio/audio_config.cpp src/platform/a
             src/platform/audio/ctr_wave.cpp src/platform/audio/csar.cpp src/platform/audio/sound_player.cpp
             src/platform/audio/ctr_bank.cpp src/platform/audio/ctr_seq.cpp src/platform/audio/sequencer.cpp src/platform/audio/seq_math.cpp)
 target_include_directories(albw_audio PUBLIC src/platform/audio src/platform/audio/mixer)
-target_link_libraries(albw_audio PUBLIC albw_input SDL3::SDL3)
+target_link_libraries(albw_audio PUBLIC albw_input albw_tables SDL3::SDL3)
 add_executable(audio_tests EXCLUDE_FROM_ALL tests/audio/audio_tests.cpp)
 target_include_directories(audio_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(audio_tests PRIVATE albw_audio albw_clock)
@@ -183,7 +188,7 @@ target_link_libraries(viewer_tests PRIVATE albw_viewer_core)
 # The game's start-up, decompiled by hand onto native classes (docs/native-objects.md, "The start-up"), and the host's
 # answers to the 3DS system calls it makes (src/platform/ctr).
 add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engine_singleton.cpp src/game/app/main_singletons.cpp
-    src/game/app/resource_root.cpp src/game/common/mem_copy.cpp src/game/common/not_ported.cpp src/game/common/game_tables.cpp src/game/graphics/gpu_memory.cpp
+    src/game/app/resource_root.cpp src/game/common/mem_copy.cpp src/game/graphics/gpu_memory.cpp
     src/game/graphics/gpu_start.cpp src/game/graphics/display.cpp src/game/graphics/gx_allocator.cpp
     src/game/sdk/ctr_host.cpp src/game/sdk/kernel.cpp src/game/sdk/os_sync.cpp src/game/sdk/gx.cpp src/game/sdk/os_memory.cpp
     src/game/sead/disposer.cpp
@@ -195,7 +200,7 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engi
     src/game/sound/sound_parts.cpp src/game/sound/sound_system.cpp src/platform/ctr/ctr_host.cpp)
 target_include_directories(albw_startup PUBLIC src)
 find_package(Threads REQUIRED)   # the game's threads (src/game/sdk/kernel.cpp)
-target_link_libraries(albw_startup PUBLIC albw_clock Threads::Threads)
+target_link_libraries(albw_startup PUBLIC albw_clock albw_tables Threads::Threads)
 add_executable(albw_native src/app/main.cpp)
 target_link_libraries(albw_native PRIVATE albw_startup SDL3::SDL3)
 

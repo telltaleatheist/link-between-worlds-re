@@ -780,8 +780,20 @@ and 1,322 point into the game's data) and numbers (`docs/64bit.md`). The rule fo
 tests from `ALBW_CODE_BIN`; each word is put together a byte at a time. Code that needs a table reads it there, and with
 none loaded the program stops. Nothing copied from the game's bytes goes in git (decision #876): a table may be in our
 source only when our code computes it (a ported static initializer or a formula) and a test shows it matches the
-original bit for bit. It holds sead's atan table (0x006C53D8, ALBW-150) so far; the tables still in the source are
-moved to it by ALBW-151.
+original bit for bit. It holds sead's atan table (0x006C53D8, ALBW-150) and nn::snd's reverb's default filter sizes
+(0x00716150, three words), which the game's DSP reverb and the platform's mixer both read (ALBW-151). It lives in its
+own small library, `albw_tables`, with the program's stops (not_ported.cpp), so the game and the platform layer share
+it. The viewer fills it when it reads the dump's code.bin, before it builds its sound player; test programs fill it
+through tests/objects/game_tables_env.h.
+
+The float library's tables (2/pi's bits, 16 log2(1 + i/16), 2^(i/16)) are computed instead: src/crt/arm_mathf_tables.h
+works them out from their formulas with exact integer arithmetic, and the mathf_tables test compares every word with
+code.bin (docs/arm-arithmetic.md). What else in src/ was checked (ALBW-151):
+- 0x005A8630 and 0x005A8AD0, the static initializers that fill the math library's constant vectors and matrices
+  (0x007152D0 to 0x007A97A0, and 0x00725984 to 0x007A94B8), load only 0.0f, 1.0f, 0.0 and 1.0 from their pools and the
+  immediates 0, 1 and -1. kIdentity007A96F0 (sound_parts.cpp) is the 3x4 identity 0x005A8630 stores at 0x005A8708 to
+  0x005A8738, and needs no table.
+- The cpu_effects filter sizes are the immediates the static initializers 0x005B9764 and 0x005B9780 store.
 
 ## Files whose loaders write addresses in place
 
