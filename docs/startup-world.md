@@ -8,7 +8,7 @@ A survey, with nothing ported: the root task's prepare (`0x004ECA48`, TaskRoot s
 From `0x004ECA48` the walk follows direct calls, data references that are function starts (delegates, handler
 tables), the vtable slots of every vtable the code stores (as ALBW-119 did for the sound handlers), and functions
 that run into the next one without a return (nine tiny entries do, e.g. `0x00108630` into `0x00108634`; the call
-graph misses those). That gives **322 functions, of which 244 are not ported yet: 47,744 bytes (46.6 KB)**. The 78
+graph misses those). That gives **322 functions, of which 244 are not ported yet: 47,744 bytes (46.6 KB)**. (This walk was not complete: it missed TaskRender's prepare and the input task's; see "What TaskRender builds before the first frame (ALBW-148)" at the end.) The 78
 others are already native or partly native (rows marked "partial" in docs/ported.tsv count as ported, and
 `0x0057EA74` is native inside method_tree.cpp). The lead's figure of 232 functions and 46.8 KB is the same walk before the fall-through
 entries and what they lead to were added (12 more functions).
@@ -482,3 +482,652 @@ Class (a), each read in the disassembly (the starred ones down to their calls on
 3 KB. Its test runs `0x004A081C` in Unicorn on both sides with the singleton made (startup_sound), and hooks the
 library calls and compares them in order, as startup_sound_prepare does. ALBW-143 then needs 144-A, and its
 full-prepare test needs the harness additions listed under "When it runs".
+
+## What TaskRender builds before the first frame (ALBW-148)
+
+Written 2026-12-18. A survey, nothing ported. TaskRender (`0x004ECCAC` makes it in place; vtable slot +0x28 is its
+prepare `0x0014BDE0`) is walked here the way ALBW-134 walked the root prepare, and what
+the original does when it runs is checked in Unicorn.
+
+### Correction to the first survey
+
+The section "How it was traced" above says the walk from `0x004ECA48` is complete. It was not. It stopped at
+`createTask` (`0x0049D4A8`), whose call of the new task's prepare goes through the task's vtable, which the walk did
+not follow, so **TaskRender's prepare `0x0014BDE0` and everything under it were missed by 134** (the 15 fader tasks
+through `0x0014A168` too), and so was **the input task's prepare `0x0048D288`** (ALBW-147 and ALBW-150 ported it
+afterwards; 144 found the audio task's `0x004A081C` the same way). The three tasks the root prepare makes in place
+(input `0x004ECAF0`, AudioTask `0x004ECB48`, TaskRender `0x004ECCAC`) are the only ones; the faders are made by
+TaskRender's prepare. 134's figures (322 functions, 46.6 KB not ported) cover the root prepare's own calls only.
+
+### How it was walked
+
+From `0x0014BDE0` by direct calls (`bl`), with and without function pointers stored in data; vtable slots were *not*
+followed for the table below, because the vtables of the singletons it makes also list the per-frame virtuals, which
+belong to the frame loop and not to the build. Numbers:
+
+| walk | functions | bytes | not ported |
+|---|---|---|---|
+| direct calls only (used here) | 649 | 152,780 | 527 fn, 136,980 B (133.8 KB) |
+| + function pointers in data | 1,357 | 215,660 | 177,212 B |
+| + vtable slots, as 134 walked | 2,880 | 485,976 | 431,948 B |
+
+The first is the one the prepare needs: 527 unported functions. The other two overcount (the vtable walk reaches the
+draw, the enemies and the game screens). Only the first is classed and cut into stories. The class descriptions were read from the annotated
+disassembly (callees with sizes, strings, literal-pool values) and spot-checked, not checked function by function. Rows
+marked unclear were resolved by the address range and callees where possible; the table says "c" for those still open.
+
+### What the prepare does (read from `0x0014BDE0`)
+
+It is a sequence of lazy singleton makers and manager starts, in this order: the render manager `0x00504C5C`;
+the 0x4C-byte sub-object `0x0010BAB4`; `0x00580844` (a getter); then one call each to `0x0016E5A0`, `0x00505094`
+(two resources through `0x00504D48` and a count-sized table), `0x002330F8`, `0x00232CA8`, `0x0012F77C` (singleton
+`0x0070B960`, 0x2C34 bytes, vtable `0x006EF5A8`, built by `0x00132A20`), `0x002E38E0`, `0x002E2F78` (an object that
+makes a 0xA0000-byte heap and two 0x80000-byte buffers), `0x00272570` (singleton `0x0070BC60`, 0x7CDC bytes),
+`0x0016B550` (`0x0070BB18`, 0xFAC bytes), `0x0050450C` (`0x0070B9E8`, 0x718 bytes), `0x002C2574` (`0x0070BA08`, 0x37CA0
+bytes), `0x002610A0` (a loop over 0x280 entries), `0x001B8DCC` (`0x0070BCD0`), `0x002C3034`, `0x004AE0E0` (`0x0070D7D0`),
+`0x0013B020` (fills two entries of table `0x0076F090`; calls the resource load `0x001E1EDC`), `0x004AB4D0`
+(`0x0070BD68`), `0x00503BE4` (`0x0070B898`), `0x00503A8C` (the "World" resource: `0x0048B8B8`, `0x001E1EDC` on the
+boot record the root keeps at `0x00712538`), `0x0012DF9C` (`0x0070B800`), `0x0012D18C` (the game-UI object),
+`0x004C870C` (a large object), and last `0x0014A168`, which makes the 15 faders. Boot record index 2 is made with
+`0x001E06D0` (ALBW-136) after the first managers.
+
+### What the original does when it runs
+
+On the startup harness (`tests/objects/startup_run.py`, `main` then `run`, Unicorn with the 3DS kernel as far as it
+goes), `0x0014BDE0` was called on a zeroed task block with the maker's heaps (`+0x44`) and the task manager
+(`+0x5C`) filled in, the resource manager made (`0x0010C894`), and a block hook recording function entries.
+**It runs 28 distinct functions** (about 5.9 KB: `0x0010983C`, `0x00504C5C`, `0x0010BAB4`, `0x00505094`, `0x00504D48`,
+`0x001E1EDC`, `0x001E1064`, the string and format helpers, and the heap and lock calls under them) **and then stops
+at `0x0048BA9C`** (`lr` = `0x001E2290`): inside `0x001E1EDC`, the resource load asks the resource manager for the
+record of the name it was given (`0x0048BA30`), gets none because no archive of the game has been opened (the file
+device has no RomFS in the harness), and reads through the null record. So the harness gets as far as the first
+file the render task asks for, `0x00504D48`'s resource through `0x001E1EDC`, and no further: the rest of the
+prepare is reached only with a RomFS, which the harness does not have (docs/startup-world.md, "When it runs").
+A second try, from the root prepare `0x004ECA48`, stops earlier, at `0x0049D460` inside `createTask`, inside `createTask` (cause
+not examined). Neither run touched `0x006F7024` or the
+sound archive open (ALBW-144's watch).
+
+### Counts
+
+| class | functions | bytes | what |
+|---|---|---|---|
+| a: game | 323 | 82.2 KB | singletons, their constructors, tables, resource and string helpers, sead-style code |
+| b: platform | 141 | 27.7 KB | PICA200 command-list writers (`0x003C…`, `0x003E…`, `0x0056…`, `0x005F…`–`0x0060…`), the GPU queue, svc and kernel wrappers, the SDK heap (`0x0010C238`, `0x0010D18C`) |
+| c: unclear | 63 | 23.8 KB | mostly the renderer's object code at `0x0010DBBC`–`0x0011300C` (draw-item records, no GPU write visible) |
+
+A description is trusted only where the disassembly shows it; the quoted addresses and constants were spot-read
+against the listing, not all checked (**not checked** function by function). Class c rows in the table are the ones to read before their story starts.
+
+### Overlap with ALBW-141 and ALBW-142
+
+141 (the renderer objects and the data block loader, from `0x004950E8`, `0x00497E80`, `0x003CC530`, `0x004970E8`)
+and 142 (the renderer's mesh and float tables: `0x004988D4`–`0x00498E5C`, `0x00496C18`–`0x00496FEC`) are called
+from the **root** prepare (`0x004ECD2C` calls `0x004950E8`), not from TaskRender's. Checked by running the
+walk from `0x0014BDE0` and testing each entry: of 141's and 142's entry points only `0x003CC530` is reached from
+here, and only as class b (a PICA200 command-record builder, called from `0x002C2610`); the closure of
+`0x004950E8` (11 functions by direct calls) shares six functions with this walk, all small shared helpers
+(`0x0010CF28`, `0x0010DB90`, `0x0010E294`, `0x00110490`, `0x003CD2EC`, `0x003CD588`). So 141 and 142 are
+independent of the stories below and can go in either order; 148 neither pulls them in nor makes them smaller.
+The renderer objects they port are the ones the later frame uses; this task's build only makes the singletons.
+
+### Proposed stories, in the order the prepare needs them
+
+Each is class a and c functions only (b goes to the platform story at the end), 3 to 8 KB by walk order; "entry" is
+the prepare's callee the story starts from, "also" the callees folded into the same story. Sizes are KB of
+original code not yet ported.
+
+| story | KB | functions | entry (also) | what |
+|---|---|---|---|---|
+| 148-A | 7.2 | 31 | 10983C (504C5C, 10BAB4, 580844, 16E5A0, 505094, 2330F8, 232CA8) | render manager `0x00504C5C`, the 0x4C-byte sub-object, `0x0016E5A0`, `0x00505094` and the two small singletons it makes (`0x002330F8`, `0x00232CA8`) |
+| 148-B | 5.9 | 22 | 12F77C (2E38E0, 2E2F78, 10B954) | singleton `0x0070B960` (0x2C34 B) with its 0x132A20 constructor, `0x002E2F78` with the 0xA0000-byte heap |
+| 148-C | 7.7 | 20 | 3F8600 (3F8500) | the font/model resource parsers (`0x003F8600`, `0x003F8500`, tags `MATC`) the render managers load |
+| 148-D | 9.2 | 20 | 2E32DC (272570, 2738F4, 16A878, 1B8C78, 2701E0) + 16D9C0 (16CF38) | singleton `0x0070BC60` (0x7CDC B) and what its start `0x002738F4` builds, `0x002701E0`/`0x0027139C` (named asset paths) |
+| 148-E | 7.8 | 23 | 2C2D00 (4CE68C, 4CF478, 584CA8, 564ABC) | `0x002C2574`'s block builder `0x002C2610` and the lists under `0x004CE68C` |
+| 148-F | 7.1 | 30 | 16A2FC (16A2A4, 16A02C, 27139C, 16B550, 16C9B0, 3FA02C) | singleton `0x0070BB18` (0xFAC B) with its constructor `0x0016C9B0` and the colour arrays |
+| 148-G | 7.1 | 16 | 3F9B70 (3FA6B0, 26FCE8, 50450C, 2C2574, 1E06D0) | `0x0050450C`/`0x002C2574` singletons, `0x001E06D0`'s resource record (ported) and the GPU buffer setups `0x003F9B70` |
+| 148-H | 3.8 | 13 | 2610A0 (1B8DCC, 2C3034) | the 0x280-entry loop `0x002610A0`, `0x001B8DCC` (`0x0070BCD0`), `0x002C3034` |
+| 148-I | 7.9 | 37 | 4AE0E0 (13B418) | singleton `0x0070D7D0` and `0x004AF18C` (a message-file reader, "%s.msbf") |
+| 148-J | 8.0 | 48 | 13B020 (4AB4D0, 1664CC, 503BE4, 503A8C, 12DF9C, 12EEE8, 403FCC, 405F20, 26E134, 4B9A10) | `0x0013B020`'s two table entries, `0x004AB4D0`, `0x00503BE4`, `0x00503A8C` (the "World" resource), `0x0012DF9C` |
+| 148-K | 7.9 | 18 | 231EE4 (65EDC8, 10BEB4, 12D18C, 400A64, 561C34, 12D58C, 492604) | the game-UI object `0x0012D18C` and its parts |
+| 148-L | 4.9 | 25 | 4388EC (4B9958, 44578C, 4C8E10) | parts the game-UI object and `0x004C8E10` use |
+| 148-M | 5.8 | 23 | 4C870C (3239BC, 14A250, 14A168) | the large object `0x004C870C` and the fader maker `0x0014A168` (15 faders from table `0x00796774`) |
+| 148-N | 7.4 | 38 | `0x10DBB4`–`0x111EF0` | the renderer's draw-item and scene-record code (graphics-code, class c: read first; no GPU write visible in its bodies) |
+| 148-O | 8.3 | 22 | `0x111F1C`–`0x3FAEF8` | the renderer's draw-item and scene-record code (graphics-code, class c: read first; no GPU write visible in its bodies) |
+| 148-P | b | 141 | the b rows | platform: the PICA200 command-list writers and the GPU queue become the PC renderer's calls (ALBW-141/142's layer), the SDK heap and svc wrappers fall to the platform layer; nothing is ported from them |
+
+The total of the class a and c stories is about 106.0 KB. Each story ends with a test that runs the original
+prepare function in Unicorn on both sides (as startup_boot and startup_sound do), stopping where the harness stops,
+so the first stories can be tested now and the later ones need a RomFS in the harness (or stops at the file reads).
+The order is the prepare's order, because each singleton's start reads what the earlier ones made.
+
+### The table
+
+| address | bytes | class | flags | owner (the prepare's callee it is reached through) | what |
+|---|---|---|---|---|---|
+| 0010140C | 40 | b | - | 12F77C | Result check: calls 0x104368 (176 B, sdk/system), then tail-calls 0x10AC24 (48 B, unknown) when bit 31 of the returned word is set; otherwise returns. |
+| 001024E0 | 112 | b | - | 12F77C | Decrements the counter at 0x7158B0+4; at zero with the flag byte at 0x7158B0 set, clears the flag, calls svc 0x23 on the handle at 0x716798 if nonzero, and reloads that handle from 0x6B4778. |
+| 0010293C | 160 | b | - | 12F77C | Connects a service port: calls the svc 0x2d wrapper 0x106358 on the handle at 0x71618C, checks result word against literal 0x3FA, and on success calls 0x10489C (svc 0x32 IPC) and bumps the counter at 0x716178. |
+| 00104338 | 48 | c | - | 12F77C | Compares the 64-bit value r1:r0 with 0x3477 (signed); below it, multiplies by 0x44A2FA85 with umull and tail-calls 0x106348 (16 B), otherwise tail-calls 0x106394 (8 B). Meaning of the value not visible. |
+| 00104368 | 176 | b | - | 12F77C | Service-session open: when the counter at 0x7158B0+4 is zero, calls 0x104800 and the handle at 0x716798 checks against literals 0xD92103FB and 0xD8A103F9, using 0x103CBC (96 B, crt) and svc-wrapper 0x104868; otherwise increments the counter. |
+| 00104560 | 284 | b | - | 12F77C | Service-session close and reopen: locks 0x79CD28 (0x10C0C0), uses the handle at 0x714960 with svc 0x2d/0x35 wrappers (0x106358, 0x106370), svc 0x23, and IPC via 0x10A7BC (200 B); unlocks with 0x10C160. |
+| 00104800 | 104 | b | - | 12F77C | Locks 0x7A3330 (0x10C0C0); if the counter at 0x716178 is positive it increments it, otherwise connects to "srv:" at 0x6B4964 via 0x10293C; unlocks with 0x10C160 and returns the result. |
+| 00104868 | 52 | b | - | 12F77C | If the counter at 0x716178 is positive and r2 is at most 8, tail-calls 0x108878 (92 B, unknown IPC path); otherwise returns with a literal from 0xD8A067F8 or 0xD9006405. |
+| 0010489C | 60 | b | - | 12F77C | Builds an IPC request in the thread-local buffer (TPIDRURO +0x80) with header 0x00010002 and length 0x20, calls svc 0x32 on the handle at 0x71618C, returns the reply word at +4 on success. |
+| 00106358 | 24 | b | - | 12F77C | Bare svc 0x2d wrapper: passes r0 to the SVC, then stores r1 through the pointer saved at [sp] (out-handle store). |
+| 00106370 | 24 | b | - | 12F77C | Bare svc 0x35 wrapper: passes r0 to the SVC, then stores r1 through the pointer saved at [sp] (out-handle store). |
+| 00106394 | 8 | b | - | 12F77C | Bare svc 0x0a wrapper: issues SVC 0x0a and returns. |
+| 00108630 | 4 | b | - | 12F77C | Four-byte stub that is only mov r0,r0; nothing else visible, so its role is unclear. |
+| 00108634 | 76 | b | - | 12F77C | IPC request in the TLS buffer (TPIDRURO +0x80): header 0x00010082, words from r1/r2 and r0 at +0x10; svc 0x32 on the handle at 0x716798; returns reply word +4 on success. |
+| 00108784 | 56 | b | - | 12F77C | IPC request in the TLS buffer with header 0x00010800: copies 0x80 bytes via 0x110D44 (116 B, crt, ported), svc 0x32 on the handle pointed to by r0; returns reply word +4 on success. |
+| 00108878 | 92 | b | - | 12F77C | IPC request in the TLS buffer with header 0x00050100 (via 0x10BB00, engine, ported); svc 0x32 on the handle at 0x71618C; on success stores the reply word +0xC through the pointer in r5. |
+| 0010A7BC | 200 | b | - | 12F77C | Atomic lock state machine on the word at r0 (ldrex/strex) using the global at 0x716130: states -2, -1, 0 and 1 branch to 0x10BE9C (svc 0x22 wrapper). |
+| 0010AC24 | 48 | b | - | 12F77C | Stores r1 and r2 into 0x79CCA8 (+8, +4), writes 0xCACA and clears the bytes at +0 to +2, then tail-calls 0x104560 (284 B, service-session close and reopen). |
+| 0010AC54 | 100 | a | - | 12F77C | Object method: calls 0x10C398, 0x10C3A8 and 0x10C3C8 (ported helpers) on obj+0x18, then 0x10C238 (328 B, unported) with the arguments; increments obj+0x54 when that returns nonzero. |
+| 0010AF08 | 16 | a | - | 16E5A0 | Getter: returns the word at offset 0x1C of the object pointed to by the global at 0x715918. |
+| 0010AF18 | 12 | a | - | 16E5A0 | Returns the address of the global at 0x71592C (from the literal pool), with no other work. |
+| 0010BE9C | 24 | b | - | 504C5C | Bare svc 0x22 wrapper: loads two stack arguments into r4 and r5 and issues SVC 0x22. |
+| 0010BEB4 | 16 | c | - | 12DF9C | Sets r2 to 1, loads a float from the literal pool into s0, and tail-calls 0x10DBBC (176 B, graphics-code); what the float is for is not visible here. |
+| 0010C1B8 | 8 | b | - | 12F77C | Returns 0 (mov r0,#0 plus a nop); the callers use it as a result hook, its own purpose is not visible. |
+| 0010C1C0 | 80 | c | - | 12F77C | If the callback pointer at 0x71495C is set, clears it and calls it with zeros, then tail-calls 0x10D0EC (svc 0x3c wrapper); the callback's identity is not visible. |
+| 0010C210 | 40 | b | - | 12F77C | IPC request in the TLS buffer with header 0x00120000: svc 0x32 on the handle pointed to by r0; returns reply word +4 on success. |
+| 0010C238 | 328 | b | - | 12F77C | Walks a block list at [r0+0x24] for a fit of size r2 with alignment r1 and splits a block through 0x10D18C (484 B, engine); looks like an allocator, whether game logic or runtime is not decided here. |
+| 0010D0EC | 8 | b | - | 12F77C | Bare svc 0x3c wrapper: issues SVC 0x3c and returns. |
+| 0010D18C | 484 | b | - | 12F77C | Heap block split and relink: writes header halfwords 0x4652 and 0x5544, relinks neighbours via [r0], [r0+4], [r0+8], may zero payload words with a str loop, returns r2; allocator role not decided here. |
+| 0010DA24 | 24 | b | - | 16B550 | Stores the two words returned by svc 0x28 into the object at r0 and returns that pointer. |
+| 0010DBB4 | 8 | c | - | 16B550 | Sets r2 to 0 and falls through into 0x10DBBC (176 B, graphics-code), so it has no other visible work. |
+| 0010DBBC | 176 | c | - | 16B550 | Calls a virtual method on the object at r1, converts a float to int, then calls 0x10F958 (24 B) and tail-calls 0x10F9AC (412 B), both graphics-code and unported; no GPU writes visible here. |
+| 0010E0E0 | 124 | c | - | 16E5A0 | Per-thread check via 0x10E294 on global 0x715430; calls the function at obj+0x34 with r0=1 when set, else counts obj+0x14, calls 0x10C0B8 and vtable +0x44. Purpose not visible. |
+| 0010E15C | 108 | c | - | 16E5A0 | Counterpart of 0x10E0E0: calls obj+0x34 with r0=0 when set, else decrements obj+0x14 via the per-thread slot; at zero calls vtable +0x48 and tail-calls 0x10EEE0 (8 B). |
+| 0010E294 | 16 | b | - | 10983C | Reads a per-thread word: TPIDRURO (mrc p15 c13 c0 3) indexed by the word at r0, returns that slot (ARM11 thread-local access). |
+| 0010E3C4 | 352 | b | - | 504C5C | Forward memcpy (dst r0, src r1, len r2) with size-specialized moves, 0x20-byte block loops and pld prefetch; reached from 0x10E74C when the regions do not overlap. |
+| 0010E524 | 172 | b | - | 504C5C | memcpy for the unaligned case r3 == 1: merges words with lsl/lsr #8 in 0x20-byte blocks, then tail-jumps to 0x10E704 for the remainder. |
+| 0010E5D0 | 156 | b | - | 504C5C | memcpy for the unaligned case r3 == 2: merges halfwords with lsl/lsr #16 in 0x20-byte blocks, then tail-jumps to 0x10E704 for the remainder. |
+| 0010E66C | 224 | b | - | 504C5C | memcpy for the unaligned case r3 == 3: merges bytes with lsl/lsr #24 in 0x20-byte blocks, then tail-jumps to 0x10E704 for the remainder. |
+| 0010E74C | 372 | b | - | 12D18C | memmove: tail-calls the forward copy 0x10E3C4 (352 B) when the regions do not overlap forward; otherwise copies backward from the end in 0x20-byte blocks. |
+| 0010E8C0 | 172 | b | - | 12D18C | Backward memcpy for the unaligned case r3 == 1: merges words with shifts of 8, in 0x20-byte blocks, then tail-jumps to 0x10EAA0 for the remainder. |
+| 0010E96C | 156 | b | - | 12D18C | Backward memcpy for the unaligned case r3 == 2: merges halfwords with shifts of 16, in 0x20-byte blocks, then tail-jumps to 0x10EAA0 for the remainder. |
+| 0010EA08 | 224 | b | - | 12D18C | Backward memcpy for the unaligned case r3 == 3: merges bytes with 3-byte shifts in 0x20-byte blocks, then tail-jumps to 0x10EAA0 for the remainder. |
+| 0010F958 | 24 | a | - | 16B550 | Returns the address of record r3 in the table at [r0+0x38] (12-byte records: r3*3 scaled by 4); r3 is set to the object pointer. |
+| 0010F970 | 60 | c | - | 16B550 | Looks up a record with 0x1102AC (108 B, graphics-code) from [r3+0xc]+0xc, then calls 0x10FD9C (740 B, unknown) with that record and the arguments; callee roles not visible enough to class. |
+| 0010F9AC | 412 | c | - | 16B550 | Loops over the 12-byte records at [r0+0x24], calling 0x110318 (108 B, graphics-code) per record and 0x110118 (196 B) and 0x110848 for entries; callees unported, so the role is not decided. |
+| 0010FBAC | 188 | b | - | 272570 | memcmp-like compare of r0 and r1: word-at-a-time with the 0x01010101 zero-byte test when both are 4-byte aligned, otherwise bytewise; returns the difference of the first differing byte. |
+| 0010FD9C | 740 | c | - | 16B550 | Updates a list of 16-byte records at [obj+0x58] over the range given by r5 (+0x8, +0xa): zeroes flag bytes, inserts or refreshes entries via 0x1107D8 (112 B) and 0x110848 (104 B); purpose not decided. |
+| 00110080 | 76 | c | - | 16B550 | Builds a 0x14-byte record on the stack (zeros, -1 at +0xc, r2 at +8), calls 0x110AEC (88 B, graphics-code) and then 0x1108B0 (216 B, graphics-code) with it; whether GPU commands result is not visible. |
+| 001100CC | 76 | c | - | 16B550 | Same record build as 0x110080, but passes the record to 0x110988 (312 B, graphics-code) after 0x110AEC; whether GPU commands result is not visible. |
+| 00110118 | 196 | c | - | 16B550 | If the byte at obj+0x38 is zero, reads the range from [obj+0x40]/[obj+0x48]; otherwise makes a record and calls virtual slots via [r5+0x10]; loops calling 0x110AC0 (44 B, graphics-code). Purpose not decided. |
+| 001101DC | 104 | c | - | 16B550 | Builds a 0x18-byte record (-1 at +0xc, r3 at +0x14), calls 0x110B44 (440 B), 0x110AEC (88 B) and 0x1108B0 (216 B), all graphics-code and unported; GPU effect not visible. |
+| 00110244 | 104 | c | - | 16B550 | Same record build as 0x1101DC, but ends with 0x110988 (312 B, graphics-code) instead of 0x1108B0; GPU effect not visible. |
+| 001102AC | 108 | c | - | 16B550 | Not described; a record lookup called by 0x10F970 (108 B, graphics-code). |
+| 00110318 | 108 | a | - | 16B550 | Binary search over the 12-byte records at [[r0]+0xc] (count at [[[r0]]+0x10]), comparing key r1 with each record's word +4 through 0x10FBAC (memcmp); returns the matching record or 0. |
+| 00110470 | 32 | a | - | 12F77C | Sets the vtable word 0x006EFC68 at [r0], clears the pointer at +0x24 when set, then tail-calls 0x110778 (96 B); constructor step. |
+| 001104E4 | 556 | b | - | 16E5A0 | Integer divide routine (shift-subtract, signed and unsigned): quotient in r0, remainder in r1; a zero divisor goes to 0x110700, which calls 0x110384 (4 B, ported). |
+| 00110710 | 48 | b | - | 2E2F78 | Entry into the divide loop of 0x1104E4: picks a starting shift by comparing r0 with r1 shifted by 2, 5, 8, 12 or 16, then branches into that loop. |
+| 00110740 | 56 | b | - | 2E2F78 | IPC request in the TLS buffer with header 0x08630000: svc 0x32 on the handle at [r0]; on success stores the word +8 through the pointer in r1 and returns the word +4. |
+| 00110778 | 96 | a | - | 12F77C | Sets the vtable word 0x006EFD10 at [r0], calls 0x10C1B8 (returns 0) when +0xc or +0x10 is set, clears the links of the list at [r0+0x10] and its head; returns r0-0x10. |
+| 001107D8 | 112 | c | - | 16B550 | Calls 0x111008 (108 B, graphics-code), builds a stack argument block with the float at [sp+0x30], and calls 0x110DF0 (248 B, graphics-code); no GPU writes visible here. |
+| 00110848 | 104 | a | - | 16B550 | Sets bit 3 and clears bit 2 of the word at obj+0x3c; when the object at +0xc has byte +0x34 set and its child at +0x20 matches, sets byte +0x280 of that child. Flag update only. |
+| 001108B0 | 216 | c | - | 16B550 | Builds an output record at r5 from r1: if the byte at +0x38 is set calls two virtual methods, else uses the ranges at [r4+4]/[r4+8] and [r3+0x40]/[r3+0x48] and 0x110924; graphics-code, purpose not decided. |
+| 00110988 | 312 | c | - | 16B550 | Like 0x1108B0 with more paths: calls 0x110FA0 (104 B, graphics-code) and 0x110EE8 (184 B), then 0x10F1DC (28 B, ported), and increments the global counter at 0x714D08; purpose not decided. |
+| 00110AC0 | 44 | c | - | 16B550 | If [r0+0x10] equals r1, calls 0x110DDC (20 B, graphics-code) with the halfword at r1+0x1a and sets byte +0x24 to 4; the callee's effect is not visible here. |
+| 00110AEC | 88 | a | - | 16B550 | Sets the record at r0: word +0xc to -1 then to the field at [r2+0x1c] or [r1+8], and byte +0x10 to 1, 2 or 3 depending on which of r1/r2 is set; no hardware access. |
+| 00110B44 | 440 | a | - | 16B550 | Lookup: binary search over the records at [[r0]+0xc] through 0x10FBAC (memcmp); on a match it scans neighbours comparing fields +0xc and +0x14, else scans with 0x10FD28 (116 B, engine) and 0x111A64 (ported) and returns a record. |
+| 00110DDC | 20 | c | - | 16B550 | If [r0] is nonzero, tail-calls 0x1110BC (204 B, graphics-code); otherwise returns. The callee's effect on hardware is not visible here. |
+| 00110DF0 | 248 | c | - | 16B550 | If [r2] is set, calls 0x1113A0 (288 B, graphics-code); otherwise, through 0x1112A8 (100 B) and 0x111188 (288 B), builds an entry, increments the global at 0x714AB0 and stores r5/r6 at r8; calls 0x11130C. |
+| 00110EE8 | 184 | c | - | 16B550 | Object init: stores r1 at +0x1c, copies 0x11 bytes via 0x110D44 (116 B, ported), sets float fields from literals, then calls 0x111764, 0x111610, 0x1114C0, 0x1118F8 and 0x1118B8 (all graphics-code, unported). |
+| 00110FA0 | 104 | a | - | 16B550 | Ring search: from the index at [r0+0x1c] over [r0+0x18] entries of 0x18 bytes, returns the first record with a nonzero word +0x1c and stores the new index; returns 0 if none. |
+| 00111008 | 108 | a | - | 16B550 | Binary search over 20-byte records at [[r0]+0x14] (count at [[[r0]]+0xc]) comparing key r1 with each record's word +4 through 0x10FBAC (memcmp); returns the match or 0. |
+| 001110BC | 204 | c | - | 16B550 | Sets float fields at r4+0x64 from 0x111EA8 (60 B, ported) and the scaled value, clears state bytes +0x96, +0x97, +0x9d, +0x9e, +0x9f, then calls vtable +0x24; a vtable tail-call when the state byte is 2. |
+| 00111188 | 288 | c | - | 16B550 | Initializes a record at r4 from r2 (16 bytes), copies the 3-word global at 0x79DFCC, sets +0x3c flags, calls 0x111AA0 (440 B, graphics-code) under checks, then a vtable call; purpose not decided. |
+| 001112A8 | 100 | a | - | 16B550 | Ring allocator search: from the index at [r0+0x1c] over [r0+0x18] entries of 0x40 bytes, returns the first record whose word +0x18 is zero, else 0; stores the new index. |
+| 0011130C | 148 | c | - | 16B550 | If [r0+0x24] is set, formats into a 256-byte stack buffer via 0x111A20 (68 B, crt) with literal 0x006F5BD0, calls a vtable method, then 0x111C58 (592 B, graphics-code); purpose not decided. |
+| 001113A0 | 288 | a | - | 16B550 | Scans 40-byte records from [r0+8] over the short range at [r1+0x10]..[r1+0x12], comparing fields +0xc, +0x14 and +0x1c with r2, r3 and the stack argument (-1 marks free); returns a matching record or 0. |
+| 001114C0 | 336 | a | - | 16B550 | Float value by mode byte at +0x10 (1, 2 or 3) from floats at [r5+4] and [r5+8] (+0x2c..+0x34), scaled by a u32 from 0x111A64 (60 B, ported); returns it in s0; time base is r1 or global 0x79D770. |
+| 00111610 | 340 | a | - | 16B550 | Same mode-switched float evaluation as 0x1114C0, reading floats at +0x24..+0x2c of the two sub-records; scales by a u32 from 0x111A64 (ported); result in s0. |
+| 00111764 | 340 | a | - | 16B550 | Same mode-switched float evaluation as 0x1114C0, reading floats at +0x1c..+0x24 of the two sub-records; scales by a u32 from 0x111A64 (ported); result in s0. |
+| 001118B8 | 64 | a | - | 16B550 | Returns 0 or 1: mode 1 gives 1 when the byte at [[r0+4]+0x40] is nonzero; modes 2 and 3 give bit 3 of the halfword at [[r0+8]+0x18]; otherwise 0. |
+| 001118F8 | 252 | a | - | 16B550 | Mode-dependent integer: sums halfwords at [[r0+4]+0x38/+0x3a] and [[r0+8]+0x34/+0x36], scaling a span by a 0x111A64 result (ported) with umull; returns 0 when negative. |
+| 00111A20 | 68 | b | - | 505094 | String helper: calls the function at 0x10013C (target not visible here) to measure, then copies at most the given length and writes a terminating NUL; C runtime. |
+| 00111AA0 | 440 | c | - | 16B550 | Draw-item setup: vtable calls on the record at [r0+0x18], a guard at 0x7270F4 with blx 0x100174, float constants to 0x7AF2A4, copies from 0x7A9260 into a stack block, then calls 0x111F1C (816 B); GPU effect not visible. |
+| 00111C58 | 592 | a | - | 16B550 | Scans 6 entries of 160 bytes at r6 (tag byte at +0, name at +4 compared through 0x10FBAC), copies a name into a free entry with 0x10E3C4 and stores tag r8; calls a vtable slot at [r6+0x3c4] when set. |
+| 00111EF0 | 44 | a | - | 16B550 | Removes node r1 from a doubly linked list: relinks the neighbours through words [r1] and [r1+4], decrements the count at r2, and clears the node's two link words. |
+| 00111F1C | 816 | c | - | 16B550 | Large setup routine: looks up an entry by index in the table at [r8+0xc], calls 0x112448 (128 B) and 0x1124C8 (2148 B), advances an xorshift state at [r4] (shifts 11, 8, 19), bumps counters at [r8+0x474] and [r8+0x490]; purpose not decided. |
+| 0011224C | 40 | a | - | 16B550 | Removes the node at r1+0x104 from the list at r0+0xc by calling 0x111EF0 (44 B, engine); a trailing no-op follows. |
+| 00112274 | 224 | a | - | 16B550 | Walks the list at [r0+0x10], comparing each node's byte +0x99 plus word +0x50 (clamped to 0..0x7F) with r1's, then tail-calls 0x112364 (36 B, engine, ported) to place the node. |
+| 00112354 | 16 | a | - | 16B550 | Sets r1 = r0+4 and r2 = r1+4 (link addresses), then falls through into 0x112364 (36 B, engine, ported). |
+| 00112388 | 12 | a | - | 16B550 | Returns the address of the global at 0x7A3548 (literal pool), with no other work. |
+| 00112394 | 180 | a | - | 16B550 | Probes the entries at [r0+0x320] with stride 688 bytes from index [r0+0x324] masked by [r0+0x454], up to [r0+0x448] tries; a free entry is linked and returned with count [r0+0x328] raised, else 0. |
+| 00112448 | 128 | a | - | 16B550 | Probes for a free entry in the table at [r0+0x14], stride 648 bytes, from index [r0+0x440] masked by [r0+0x1c], up to [r0+0x18] tries; stores the entry pointer in [r1] and returns 0 or 1. |
+| 001124C8 | 2148 | c | - | 16B550 | Large per-entry setup with a 0xA10-byte stack frame: calls 0x1130F4 (460 B, sdk/system), 0x113A34 (1272 B), 0x113388 (1324 B), 0x112D70, 0x112EA0 and copies via 0x110D44; purpose not decided. |
+| 00112D2C | 64 | a | - | 16B550 | Inserts node r1 at the head of the per-index list at [r0+r2*4+0x120], linking it through words +0x278 and +0x27C and the list head at +0x220. |
+| 00112D70 | 304 | b | - | 272570 | Maps r3 (below 0x10) to a code 1, 2, 3, 6, 12, 4, 8 or 16 in r8, calls 0x1138EC (268 B, sdk/system), then writes a record with words at +0, +0x10 and +0x40 and 11 paired entries (-1 marks); purpose not decided. |
+| 00112EA0 | 152 | b | - | 16B550 | Sets a flag byte at [r1+0x154] (index from [r1+2]), writes byte +0x6A0 of the record, and stores four floats at +0x2A4..+0x2B0 from table 0x6A6D38 or the argument array; calls 0x1138EC (268 B). |
+| 00112F38 | 48 | a | - | 16B550 | Grow helper: returns when [r0+r3*4+0x10] is at least r2; otherwise sets [r0+r3*4+8] to r2 and tail-calls 0x10E3C4 (memcpy) on the entry at [r0+r3*4] with r2*4 bytes. |
+| 00112F68 | 12 | a | - | 16B550 | Stores the byte r1 at [r0+r2+0x38]. |
+| 00112F74 | 152 | a | - | 16B550 | Copies parameter fields from record r1 into the object at r0: words +0x18, +0x20, +0x28, +0x58 and bytes +0x50..+0x56, then +0x40/+0x44 or +0x48/+0x4C depending on r3. |
+| 0011300C | 112 | b | - | 16B550 | Per-slot buffer: when [r0+0x30] (an allocator object) is set, frees the buffer in slot r2 through its vtable +0xC, then allocates 0x80 bytes through vtable +8 with size r1*4 into that slot; purpose not decided. |
+| 0011307C | 120 | b | - | 16B550 | Resets the object at r0: frees the buffers at [r0] and [r0+4] through the allocator object at +0x30 (vtable +0xC), clears its fields and the bytes at +0x38/+0x39, then stores r1 at +0x30. |
+| 001130F4 | 460 | a | - | 16B550 | Object init: stores r1 at +0xd8, zeroes the fields, seeds a multiply-add generator (multiplier 0x41C64E6D, adds 0x3039) from [r1+0x2d4] into +0x88, runs the once-guard at 0x7270F4, then calls 0x11410C (1204 B) and tail-calls 0x113F2C (480 B). |
+| 001132C0 | 12 | a | - | 16B550 | Stores r1 at [[r0+0x10]+0xc8]. |
+| 001132CC | 28 | a | - | 16B550 | Table read: returns the word at [[[r0+0x18]+0x28+r1*60]+r2*4]. |
+| 001132E8 | 160 | b | G | 272570 | Writes a PICA200-style command block at r1 (header words 0x000F025F, 0x00010245, 0x0008025E) from the record at r2 and the global at 0x7149BC; a GPU command-list writer. |
+| 00113388 | 1324 | b | G | 272570 | Writes a PICA200 command list: header words 0x000B02B9, 0x00010242, 0x000F02BB, 0x800F0200, 0x803F0232, packs float parameters into 24-bit float words over 12 entries at [r8+0x160]; a GPU command-list writer. |
+| 001138EC | 268 | a | - | 272570 | Per-slot release for index r1: when the flag byte at [r0+r1+0x154] is set, clears it and the slot's entries at +0x160 (12 entries), comparing against r1; table bookkeeping only. |
+| 00113A34 | 1272 | a | - | 16B550 | Builds the 3x4 transform at [r4+0x1cc] from the record at [r0+0xd8]: angles go through 0x114608 (100 B, ported) and the table at 0x6BE07C into 12 floats; scalar fields are copied to +0x168..+0x1c8. |
+| 00113F2C | 480 | a | - | 16B550 | Derives the flag bytes at [r0+0x2a8..0x2ad] from the bits of the word at [r1+0x188] and float fields at [r1+0x300..0x3a4], compared with 0.0 and 1.0 literals. |
+| 0011410C | 1204 | a | - | 2E2F78 | Builds the 3x4 transform at [r4+0x1cc] like 0x113A34, drawing random offsets from the generator at [r4+0x88] (multiplier 0x41C64E6D) and the table at 0x6BE07C via 0x114608 (ported). |
+| 00114D80 | 160 | b | - | 2E2F78 | Floating-point special-case dispatch (C runtime soft-float helper): classifies both operands by exponent against 0xFF000000, then picks a result through a bit-mask word read after the call site. |
+| 00114E74 | 228 | a | - | 2E2F78 | Multiplies the 12-float matrix at r1 by the 12-float matrix at r2 and writes the 12-float product to r0. |
+| 00114F58 | 284 | a | - | 272570 | Inverts the 3x4 matrix at r1 (rows at +0, +0x10, +0x20): returns 0 when the determinant is 0 or 0x80000000; otherwise writes the 12-float inverse to r0 and returns 1. |
+| 00115224 | 16 | a | - | 50450C | Copies 16 floats (64 bytes) from r1 to r0 with vldmia and vstmia; a matrix-copy helper. |
+| 0011629C | 240 | b | - | 505094 | strncmp-like compare of r0 and r1 up to the length r2: word at a time with the 0x01010101 zero-byte test when both are aligned, else bytewise; returns the difference. |
+| 001163A0 | 136 | b | - | 2E2F78 | memcpy: aligns the destination, copies 8 bytes at a time when the source is word-aligned, tail-calls 0x110D44 (116 B, ported) when both are aligned, and copies the tail bytes. |
+| 001164A8 | 28 | b | - | 4AE0E0 | memset wrapper: replicates the byte in r1 across a word and calls the memset core 0x1164F8 with length r2. |
+| 001164C4 | 16 | b | - | 4AB4D0 | memset wrapper: replicates the byte in r2 across a word and tail-branches to the memset core 0x1164F8. |
+| 001164D4 | 32 | b | - | 4AB4D0 | Heap pool header: stores r1 at [r0], r1+0xc00 at [r0+4] and 0 at [r0+8], then falls through to the zero-fill 0x1164F4 for 0xC00 bytes at r1. |
+| 001164F4 | 64 | b | - | 2E2F78 | Zero-fill (memset with 0) of r1 bytes at r0: byte stores below 4 bytes, otherwise aligns and tail-calls 0x110494 (ported); the memset core entry 0x1164F8 takes the value in r2. |
+| 0011E674 | 32 | a | - | 4AE0E0 | Teardown step: calls 0x11F188 (16 B, engine) on the pointer at [r0+0xc] when set, then tail-calls 0x11F188 on r0. |
+| 0011E694 | 28 | a | - | 4AE0E0 | Returns the first word of the 16-byte entry at [r0+0xc] + index [r0+0x1c]*16, or 0 when the index is -1. |
+| 0011E6B0 | 60 | a | - | 4AE0E0 | Keyed lookup in the 16-byte entry at index [r0+0x1c]: when its first word is above r1 returns the word at entry+4+r1*8+4, else -1. |
+| 0011E6EC | 60 | a | - | 4AE0E0 | Keyed lookup like 0x11E6B0 but returns the byte at entry+4+r1*8, or 0xFF when the key is not found. |
+| 0011E728 | 72 | a | - | 4AE0E0 | Keyed lookup in the table at [r0+0xc] using the index at [r0+0x34]: returns the word at entry+0xc, -1 when not found, or -10 when that word is -1. |
+| 0011E7CC | 88 | a | - | 4AE0E0 | Reads the entry at index [r0+0x14] of the table at [r0+0xc]: when its first word is above r1, copies 4 bytes from entry+4+r1*4 to r2 and returns 0; otherwise -1, or -4 when the index is -1. |
+| 0011E824 | 28 | a | - | 4AE0E0 | Returns the first word of the 16-byte entry at index [r0+0x14] of the table at [r0+0xc], or 0 when the index is -1. |
+| 0011E87C | 28 | a | - | 4AE0E0 | Returns the first word of the 16-byte entry at index [r0+0x3c] of the table at [r0+0xc], or -1 when the index is -1. |
+| 0011E9A4 | 72 | a | - | 4AE0E0 | Keyed lookup in the entry at index [r0+0x34]: when its first word is above r1 returns the word at entry+8 (or -10 if that word is -1), else -1. |
+| 0011EA68 | 60 | a | - | 4AE0E0 | Keyed lookup in the entry at index [r0+0x34]: when its first word is above r1 returns the word at entry+4, else -1. |
+| 0011EAE8 | 60 | a | - | 4AE0E0 | Keyed lookup in the entry at index [r0+0x34]: when its first word is above r1 returns the word at entry+0, else -1. |
+| 0011EB24 | 28 | a | - | 4AE0E0 | Returns the first word of the 16-byte entry at index [r0+0x34] of the table at [r0+0xc], or 0 when the index is -1. |
+| 0011EC80 | 28 | a | - | 4AE0E0 | Returns the first word of the 16-byte entry at index [r0+0x14] of the table at [r0+0xc], or -1 when the index is -1. |
+| 0011EE2C | 164 | a | - | 4AE0E0 | Object constructor: allocates 0x20 bytes through 0x11F1D8 (16 B), stores r5 at [r0], calls 0x11F064 (260 B) and four times 0x11F2BC (104 B) with pc-relative arguments, storing results at +0x10..+0x1c. |
+| 0011EED0 | 388 | a | - | 4AE0E0 | Object constructor: allocates 0x40 bytes through 0x11F1D8 (16 B), stores r5 at [r0], calls 0x11F064 (260 B) and 0x11F2BC (104 B) fourteen times with pc-relative arguments, storing results at +0x10..+0x3c. |
+| 0011F054 | 16 | a | - | 4AE0E0 | Stores the pair r0, r1 into the global at 0x7166D8. |
+| 0011F064 | 260 | a | - | 4AE0E0 | Parses a binary table in the buffer at [r0]: reads a halfword count, allocates 16-byte entries through 0x11F1D8 when it is nonzero, and copies each entry's bytes, word and halfword fields. Reads no files itself. |
+| 0011F188 | 16 | b | - | 4AE0E0 | Calls the function pointer at [0x7166D8+4] (the second hook stored by 0x11F054) with r0 as a tail call; a platform hook. |
+| 0011F1D8 | 16 | b | - | 4AE0E0 | Calls the function pointer at [0x7166D8] (the first hook stored by 0x11F054) with r0 as argument, tail-jump; a platform hook. |
+| 0011F1E8 | 144 | b | - | 4AE0E0 | Compares two signed-byte strings for r2 bytes, two at a time; returns 1 when equal, 0 otherwise (C runtime compare). |
+| 0011F2BC | 104 | a | - | 4AE0E0 | Name lookup: for each entry index from 0 up to the halfword count at [r0+0xa], compares name r1 with the entry at [r0+0xc]+4+index*16 through 0x11F1E8; returns that index or -1. |
+| 00120024 | 1684 | a | - | 4C870C | Enemy table setup: once-guard at 0x709E18 (blx 0x100174), then fills the static record at 0x735044 with pc-relative pointers and 0x6F5988 words (+0 to +0x1F8), then stores the pair at 0x735044+r6*8+4 into [r5+4] and 0x6F5988 into [r5]. |
+| 0012C9C4 | 64 | a | - | 12DF9C | Constructor: stores vtable 0x006C62EC at [r0], clears fields at +0x4, +0x8, +0xC to +0xE, +0x10 and +0x14, sets byte +0xF to 0x80 and +0x18 to 3; allocation size not visible. |
+| 0012D18C | 1024 | a | - | 12D18C | Builds a game-ui object: 0x48-byte parts via 0x10BAB4 (at 0x12D1B0, 0x12D1D8), 0x74 at 0x12D4B0, 0x80 at 0x12D51C; calls 0x12D58C, 0x3CBB00, 0x2FE7B4, 0x503CA4; reads 0x0070B898, table 0x007AF2A4. |
+| 0012D58C | 848 | a | - | 12D18C | Computes a camera-style 3x3 basis from float tables at 0x007A9260 and 0x007A923C (vsqrt, vdiv), stores it at this+0x1400 and +0x1800 offsets, calls 0x3E18CC, 0x3E183C, 0x3E1A70. |
+| 0012DF9C | 112 | a | - | 12DF9C | Lazily creates the singleton at 0x0070B800 once: 0x10CEE0 with 0x1850 as first argument, stores vtable 0x006EF598 on the returned sub-object via 0x10DA7C, then runs 0x12EEE8 on it. |
+| 0012ED04 | 52 | a | - | 12D18C | Appends r1 to the array at this+0xE18 when the count at +0xE10 is below the capacity at +0xE14, then tail-calls 0x48C258 with 0x0060B5C4 and this+0xE10. |
+| 0012ED38 | 92 | a | - | 12D18C | Scans the array at this+0xE18 (count at +0xE10) for r1; on a match tail-calls 0x48C320 with r2=1 and this+0xE10, otherwise returns. |
+| 0012EEE8 | 328 | a | - | 12DF9C | Builds a game-ui object: stores vtable 0x006C6370 at its start and 0x006EE410 in a sub-object; calls 0x403FCC, 0x405F20, 0x10B3EC, 0x3E2E74, 0x3E22D4, a 0x90-byte alloc via 0x10BAB4 and 0x26E134. |
+| 0012F77C | 112 | a | - | 12F77C | Lazily creates the singleton at 0x0070B960 once: 0x10CEE0 with 0x2C34 as first argument, stores vtable 0x006EF5A8 on the returned sub-object via 0x10DA7C, then runs 0x132A20 on it. |
+| 001300D4 | 96 | a | - | 272570 | Pops the head of the free list at +0x68 (node [0]=r1, [4]=0) and returns it, or 0 if empty; the array at +0x64 gets the node (or 0) appended while count at +0x5C is below limit at +0x60. |
+| 001329C4 | 92 | a | - | 272570 | Moves node r1 (its owner list pointer at +0xC, link at +0x10) out of its current list via 0x10F1F8, decrementing that list's count at +8, then into the list at this+0x50 via 0x10F1DC, incrementing its count. |
+| 00132A20 | 2544 | c | - | 12F77C | Constructor: stores vtable 0x006C63F4, builds arrays of 0x200 entries (0x10B3EC), allocates parts (0x10BAB4), calls 0x494EC0 and 0x4928E8; listing stops at 0x132FEC, rest unseen. |
+| 00133410 | 92 | a | - | 12F77C | Destructor for the object built by 0x132A20: stores vtable 0x006C63F4, calls virtual slot +0x20 of the object at this+0x28EC with 0, then 0x49116C twice (graphics-code callee). |
+| 0013388C | 248 | a | - | 272570 | Switches on byte +5 of the object at [this] (kinds 0, 1, 2) and calls 0x3FA1C8, 0x3FA0B0 or 0x3FA2E0; kind 6 entries go to 0x3FB084; returns 1 & ~(result>>15). |
+| 0013B020 | 1016 | a | - | 13B020 | Fills two entries of table 0x0076F090 (names compared up to 0x40000 bytes, virtual calls on each), allocates via 0x10CF28, and calls 0x1E1EDC, 0x420F0C and 0x4994B0; 1016 bytes. |
+| 0013B418 | 100 | a | - | 13B418 | Lazily creates the singleton at 0x0070D780 once: 0x10CEE0 with 0x18, then 0x10DA7C on the result, stores vtable 0x006EF5B8 and the pointer into the singleton. |
+| 0014A168 | 156 | a | - | 14A168 | Fills 15 slots at this+0x10 with results of 0x49D4A8 (716 B, not read) called on 8-byte pairs from table 0x00796774; starts with 0x49FA78 and a count from 0x0079E048. |
+| 0014A250 | 192 | a | - | 14A250 | Lazily creates the singleton at 0x00712450 once: 0x10CEE0 with 0x60, stores vtable 0x006EF5C8, self-links a list at +0x4C, clears 15 slots at +0x10, sets +0x58 to 0x30. |
+| 0014BDE0 | 808 | a | - | - | Game boot sequence: allocates two 0x4C objects (0x10BAB4), stored at this+0x1B0 and +0x1B4 via 0x16E5A0; then calls 0x12F77C, 0x12DF9C, 0x12D18C, 0x13B020, 0x13B418, 0x1664CC, 0x14A250, 0x14A168, 0x1E06D0. |
+| 001664CC | 160 | a | - | 1664CC | Lazily creates the singleton at 0x0070B850 once: 0x10CEE0 with 0xA8, stores vtable 0x006EF5E8, sets a 0x20-entry array at +0x18 via 0x10B3EC, bytes +0xA4=1 and +0xA5=0. |
+| 00166C20 | 1216 | a | - | 12D18C | Object routine: looks up through 0x5807BC and 0x3FDF90, allocates 0x24 and 0x48 parts (0x10BAB4, 0x407788 on the 0x48 part), calls 0x407538, 0x1B6E54, 0x689578; reads global 0x0070B898; 1216 bytes. |
+| 001670E0 | 356 | a | - | 12D18C | Per-frame update: clears bits 0x5 of byte +0x70, walks a 72-byte entry array (count at +8, base at +0xC), compares float +0x30 with entry +0x10 and makes virtual calls; calls 0x1681E4 on a child. |
+| 0016773C | 144 | a | - | 12D18C | Sets this+8 to count r1 and allocates r1 entries of 72 bytes via 0x10CEE0 (pointer at +0xC), constructed by 0x168204 through 0x100118 (element 0x38); then zeroes +0x10 of each entry. |
+| 001681E4 | 32 | a | - | 12D18C | Walks the chain through the link at +4 from this, setting bit 0x02 of the byte at +0x70 on each object until the link is null. |
+| 00169344 | 692 | a | - | 16B550 | Per-entry update over the list at [r1]: picks entries by key and flags (0xFFFF sentinel, float compares with 0.0 and 0x3F000000), fills entry fields, and calls 0x10DBB4 (graphics-code, 8 B) when this+0xA4 is set. |
+| 001696F8 | 680 | a | - | 16B550 | Refresh step: when [r1] is non-zero, matches entries of the table at this+0x14 against the key at [r1+8], zeroes flags, then calls 0x169344 and 0x10E3C4 (memcpy) on the table at +0x20. |
+| 0016A02C | 632 | a | - | 272570 | Sizes and allocates per-object buffers from the largest counts in the list at +0x4, through 0x10DB90 and a virtual call (slot +0x18, size r5), filling entries with 0x3FA3F4, 0x3FAF74 and 0x13388C; sets flag +0x85. |
+| 0016A2A4 | 88 | a | - | 272570 | Stores r2 (or 0 if r2 is null) into slot r1 of the array at this+8 when r1 is below the count at +4; if r2 is non-null and [this] is negative, [this] takes byte +5 of the object at [r2]. |
+| 0016A2FC | 508 | a | - | 272570 | Constructor: sets the -1 and zero fields of this, two 0x28-stride arrays of r5 entries via 0x10BA78 with helper 0x270A2C through 0x100118, and an array of 2*r5 words via 0x10CEE0 at this+0x90. |
+| 0016A65C | 384 | c | - | 272570 | Fills four arrays of this (counts at +0, +8, +0x10, +0x18) with byte-rotated constants 0xFF, 0x808080FF, 0x9999B3FF and 0xFF; the target colour format is not visible here. |
+| 0016A878 | 152 | a | - | 272570 | Allocates a block via 0x100118 (element 8, count 4), fills four arrays at this+0x20 onward sized from table 0x0069C634, then calls 0x16A65C. |
+| 0016B550 | 104 | a | - | 16B550 | Lazily creates the singleton at 0x0070BB18 once: 0x10CEE0 with 0xFAC, stores vtable 0x006EF60C via 0x10DA7C, then runs 0x16C9B0 on it. |
+| 0016C9B0 | 1264 | c | - | 16B550 | Constructor (1264 bytes): zeroes this+0x10..+0x1C, builds arrays through 0x100118 with 0x234AA4, allocates 0x2800 via 0x10B954 and 0x74 via 0x10BAB4 with 0x26FCE8; listing stops at 0x16CD78, rest unseen. |
+| 0016CEA0 | 152 | a | - | 16B550 | Returns unless [this+0xC] is non-null with its field +4 greater than r1; otherwise builds a stack record (counts 3 and 10, float constants) and calls 0x1696F8 on [this+0xC]. |
+| 0016CF38 | 1092 | a | - | 272570 | Resets this: runs virtual slot +0x10 on the object at +0x24 if set, then builds a parameter record for 0x10B954, 0x504D48 and 0x2C2D00, initialises via 0x4CE68C, 0x4CF478, 0x584CA8, and fills arrays via 0x16A2FC, 0x16A2A4, 0x16A02C. |
+| 0016D9C0 | 256 | a | - | 272570 | Constructor: zeroes this+0 and +4, allocates 0x58 via 0x10BAB4 (zeroed with 0x110490), runs 0x10CE7C, stores vtable 0x006E83AC, sets fields +0x8 to +0x3C and copies three floats from 0x007A9260. |
+| 0016E5A0 | 516 | a | - | 16E5A0 | Constructor for the object returned by 0x4A064C: stores vtable 0x006C8904, sets fields +0x18 to +0x48 (0xF0, 0x100 values), runs 0x580AE8 and 0x580C50, then builds an array via 0x1B79FC or 0x58FAAC with 0x10E3C4. |
+| 0019B04C | 24 | a | - | 2610A0 | Table lookup: returns the word at 0x00727C28 + 4*r0 when r0 is below 0x280, otherwise the word at 0x00727C28. |
+| 0019B064 | 1136 | c | - | 2610A0 | Loops over the objects at this+0x1C8, builds name strings in a 0x100-byte stack buffer (vtable 0x006F5BD0, string 0x006F5988) and calls 0x2E0150, 0x2E01AC, 0x2E0168 (unseen); whether it opens files is not visible. |
+| 001B6E04 | 80 | a | - | 12DF9C | Constructor for the object returned by 0x232540 (44 B): stores vtable 0x006CEEA8 at +0x20, sets halfword fields and float constants at +0x20 to +0x34, zeroes +0x34 of the object; returns it. |
+| 001B6E54 | 184 | a | - | 12D18C | Searches the list at this+0x10 and the array of object pointers at this+0x18 comparing virtual slot +8 results, calls 0x569578 on a match and returns its result (0 otherwise). |
+| 001B79FC | 472 | a | - | 16E5A0 | Computes a byte range in a ring-like buffer from the index at [this+0x20]+8 and the count, using helper 0x1104E4 (556 B, not read) for the arithmetic, and allocates via 0x10CEE0 when this+0x28 is null. |
+| 001B8C78 | 332 | a | - | 272570 | Constructor: stores vtable 0x006CEF1C at [r0], builds three 0x4C-element arrays through 0x100118 with helper 0x689024, sets fields up to +0x364 from globals 0x006F5C98, 0x006A8B40, 0x006A8B44, then calls 0x16A878. |
+| 001B8DCC | 272 | a | - | 1B8DCC | Lazily creates the singleton at 0x0070BCD0 once: 0x10CEE0 with 0x154, stores vtable 0x006EF64C via 0x10DA7C, builds arrays via 0x100118 (helpers 0x1B8DC4, 0x6874D4), then calls 0x1B8EDC on it. |
+| 001B8EDC | 1176 | a | - | 1B8DCC | Builds per-entry vectors from table 0x0074F7E8 (8-byte entries, scaled by a float constant) into arrays at this+0x10 and +0x38, then creates objects via 0x504D48, 0x533400, 0x2C2D00, 0x4CF478, 0x4D0134 and 0x5189DC; 1176 bytes. |
+| 001E1064 | 452 | a | - | 505094 | Walks the kind-indexed lists (7 kinds, 0x65-entry stride, count at +0xC, array at +8) calling 0x437144 on each entry with r1 until one returns nonzero; kinds 1, 2, 4 and 5 also check fields at +0x1C, +0x344, +0x66C. |
+| 001E1EDC | 1384 | c | - | 505094 | Builds a request record (vtable 0x006F5CE4, a 0x20-byte buffer, string 0x006F5988) from the fields of its input and passes it to 0x48BA30 (136 B, not read); whether the request reads files is not visible. |
+| 001E2444 | 232 | a | - | 505094 | Looks up an entry by index r5 (or the default at this+0x1FD0), formats a name via 0x689650, calls 0x489CE0 (36 B, not read) on it, and returns the entry, or 0 when the check fails. |
+| 00231EE4 | 1084 | a | - | 12DF9C | Constructor (game-ui, 1084 bytes): stores vtable 0x006D3B20 and a sub-object at +0x4C, builds arrays via 0x58FAAC, 0x5FF938, 0x10BA78 and 0x10CEE0, copies a string via 0x10E3C4, and ends with 0x65EDC8 on +0x4C. |
+| 00232540 | 44 | a | - | 12DF9C | Calls 0x12C9C4 on this, stores vtable 0x006D3B3C at [r0], zeroes +0x1C and sets bit 0x4 of the word at +0x18. |
+| 00232CA8 | 140 | a | - | 232CA8 | For two records at this+0x10 (index times 0x1707 words, plus 0x1400+0x18C), zeroes the word at +0x80 and sets byte +0x7C to 1 and +0x7D to 0; tail-calls 0x10983C with global 0x00715210 unless r1 is 1. |
+| 002330F8 | 248 | a | - | 2330F8 | Lazily creates the singleton at 0x0070B928 once: 0x10CEE0 with 0xB908, stores vtable 0x006EF67C via 0x10DA7C, builds arrays via 0x100118 (0x2334E0, 0x421450), sets flag bytes at offsets from 0xB838 and 0xB904, runs 0x10B830 twice. |
+| 0025EDD0 | 124 | a | - | 12F77C | Constructor: calls 0x49BEAC (344 B) with a stack block (0x1000, 0x20, string 0x006F5988), stores vtable 0x006D6C08 at the returned object, zeroes byte +0x8C, sets +0x18 to 0x006D6C54, then calls 0x49BE9C. |
+| 002610A0 | 108 | a | - | 2610A0 | Loops i from 0 to 0x27F: calls 0x2E0168 with i and, when its result equals r5 and 0x19B04C(i) is nonzero, calls 0x19B064(i, 0, r2); then calls 0x5808BC on a stack record. |
+| 0026E134 | 124 | a | - | 12DF9C | Constructor: calls 0x4B9A10 (136 B), stores 0x006D7798 ('x/X' string) at [r4] and +0x38, allocates 0x84 via 0x10BAB4 and calls 0x231EE4 on it (kept at +0x74), sets +0x8E=1, +0x18 bit 0x4. |
+| 0026ED38 | 368 | a | - | 12F77C | Constructor (368 B): stores vtable 0x006D7880 at [r0], sub-objects with vtables 0x006F7500, 0x006F5108 and 0x006F50DC, calls 0x498624 and 0x494058 (graphics-code, not read), zeroes a 0x210 area via 0x110490. |
+| 0026F124 | 72 | a | - | 272570 | Builds a 0x14-byte object through 0x100118 with helper 0x26F0F0 (count 2) and sets bytes +0x10 to +0x13 (0,0,0,0xFF) and +0x24 to +0x27 (0x80,0x80,0x80,0xFF). |
+| 0026FCE8 | 960 | a | - | 16B550 | Constructor (960 B): allocates two 0x54 objects (0x10BAB4, initialised by 0x270DFC), builds a 0x50 array via 0x10BA78 from table 0x0069C664, and calls 0x10BEC4 five times with strings and vectors from 0x007A9260. |
+| 002701E0 | 288 | a | FLazily creates the singleton at 0x0070BB80 once: 0x10CEE0 with 0x60, vtable 0x006EF6AC, a 0x38 object via 0x16D9C0, calls 0x16CF38 with path 'Environment/GlassFilter.bch' (0x0069C704), then 0x10B954 with 'PEFilter' (0x0069C6F8). | 272570 |  |
+| 00270DFC | 60 | a | - | 16B550 | Initialises an object: zeroes +0, +4, +8 and +0x4C, calls 0x10B3EC on +0xC with count 0x10, sets byte +0x50 to 2 and +0x51 to 0; returns this. |
+| 0027139C | 248 | a | FScene setup: builds a request with path 'Byaml/SceneEnv.byaml' (0x0069C76C) through 0x1E1EDC, stores the result at this+0x7CA8, then calls 0x2715F8 with 'Common' (0x0069C764) and 0x271968 with 'Common_SW' (0x0069C758). | 272570 |  |
+| 002715F8 | 276 | a | - | 272570 | Enumerates objects from the array at this+0x10 (index r1, below 3) through 0x560EF8, 0x5610A8 and 0x560E74 (not read) over table 0x0074F78C, calling virtual slots +0x8 and +0x4; 276 bytes. |
+| 00271968 | 336 | a | - | 272570 | Like 0x2715F8, with a new entry appended to the list at this+0x3D74 (count and capacity in its first two words) for each matched entry; 336 bytes. |
+| 00272570 | 104 | a | - | 272570 | Lazily creates the singleton at 0x0070BC60 once: 0x10CEE0 with 0x7CDC, stores vtable 0x006EF6BC via 0x10DA7C, then runs 0x2738F4 on it. |
+| 002738F4 | 432 | a | - | 272570 | Constructor (432 B): builds arrays through 0x100118 (helper 0x300BE4, element 0x620, count 0xA) at this+0x28 and this+0x3D74, calls 0x16A878, 0x1B8C78 on 0x588 and 0x5D4 objects, then runs 0x2701E0 and 0x27139C. |
+| 002C1754 | 1784 | a | - | 272570 | Constructor: calls 0x4D08D4 (enemies), stores vtable 0x006DBB00, allocates a 0x24-byte block (0x10BAB4) at +0x178, builds arrays via 0x100118 and 0x1119F4; several callees unported. |
+| 002C1E4C | 916 | a | - | 272570 | Dispatcher for message id r1 (6 and up return 0; bit 0 of 0x0070BA10 returns 1): ids 0 and 1 walk 3 lists at 0x0070BA08, calling vtable +0xC or +0x14 on objects whose byte +0x12 has bit 1 or 2. |
+| 002C2574 | 104 | a | - | 2C2574 | Singleton getter for 0x0070BA08: on first call allocates 0x37CA0 bytes (0x10CEE0), makes an object with vtable 0x006EF724 (0x10DA7C) at 0x0070BA0C, builds the block with 0x2C2610, stores it. |
+| 002C2610 | 1676 | a | - | 2C2574 | Builds the 0x37CA0-byte block of 2C2574: fills tables at +0x2CC to +0x2F4, sets vtables 0x006D78B4, 0x006EF6EC and 0x006EF708 in sub-objects, calls 0x1E1EDC (unported) and 0x504ED0. |
+| 002C2D00 | 648 | a | - | 272570 | Allocates an object by the type byte at +0x1C: 0 gives 0x190 bytes built by 0x2C4098, 1 gives 0x178 built by 0x4D08D4, 2 gives 0x220 built by 0x2C1754; then calls its vtable +0x1C and +0x10. |
+| 002C3034 | 100 | a | - | 2C3034 | Singleton getter for global 0x0070BBD8: on first call allocates 0x28 bytes (0x10CEE0), makes an object with vtable 0x006EF734 (0x10DA7C), builds it with 0x2C3304 and stores the pointer. |
+| 002C3304 | 408 | a | - | 2C3034 | Constructs the object at r0: self-linked list at +0x10, a 0x98-byte block of 12 records (0x18 each, word 0x803F0232) via 0x110490, buffer via 0x58FAAC and 0x10E3C4, size at +0x24. |
+| 002C4098 | 60 | a | - | 272570 | Constructor: calls 0x4D08D4 (enemies), then on its return value stores vtable 0x006DBB44 at +0 and zeroes +0x178 to +0x180 and +0x184 to +0x18C; returns the object. |
+| 002E0150 | 24 | a | - | 2610A0 | Returns the 32-bit word at table 0x00707C80 indexed by r0 when r0 is below 0x280, otherwise 0. |
+| 002E0168 | 24 | a | - | 2610A0 | Returns the signed byte at table 0x00693A60 indexed by r0 when r0 is below 0x280, otherwise 0. |
+| 002E01AC | 24 | a | - | 2610A0 | Returns the unsigned byte at table 0x00693CE0 indexed by r0 when r0 is below 0x280, otherwise 0. |
+| 002E2F78 | 868 | a | - | 2E2F78 | Initialiser for the object at r0: calls 0x10B954 with 0xA0000, sets fields from constants, allocates two 0x80000 buffers (0x58FAAC), builds 12 flags and 4 record arrays, then calls 0x2E32DC. |
+| 002E32DC | 440 | a | F | 2E2F78 | Sets resource pointers at 0x0070A528 and formats "%s.ptcl" (0x694FF0) with 0x689794, passing it to 0x3F7CC4 (unknown); whether that loads a file is not confirmed. |
+| 002E38E0 | 176 | a | - | 2E38E0 | Singleton getter for 0x0070A518: on first call allocates 0xF4 bytes (0x10CEE0), makes an object with vtable 0x006EF780 (0x10DA7C), sets fields, builds a 4-entry 0x14-byte array at +0xA4 (0x100118). |
+| 002FE7B4 | 184 | c | - | 12F77C | Calls 0x10E0E0, 0x6003D8 (id 0x207), 0x600148, 0x5FF418, 0x5FF850 and 0x10E15C (all unknown); stores two words at +0x28, bytes +0x44 and +0x45. Purpose not identified. |
+| 002FEA9C | 96 | a | - | 12F77C | Constructor: allocates an object with 0x10DA7C (type 3), stores vtable 0x006DE848 at its start, calls 0x3CC124, then zeroes fields at +0x24 to +0x2C and bytes +0x44 to +0x47. |
+| 0032465C | 224 | a | - | 272570 | Validates a record (enemies): halfword 0x4259 at +0, halfword 1 at +2, then checks two offset sub-blocks with 0x32473C and their ranges; returns 1 if valid, else 0. |
+| 0032473C | 384 | a | - | 272570 | Validates a block at r0: first byte 0xC2, entry count from bits 8 up of the first word, offset pairs checked for order and bounds, names compared with 0x10FBAC; returns 1 if valid. |
+| 003303D4 | 716 | a | - | 4AB4D0 | Constructor: type-3 object (0x10DA7C) with vtable 0x006E16DC, copies 4 words from 0x00712F70+0x1B0, sets floats from 0x0070BD60, allocates 0x9C and 0xC8 blocks, loops twice over 0x0074FAD0. |
+| 00388254 | 108 | a | - | 12F77C | Constructor: calls 0x26ED38, stores vtable 0x006E632C at +0 and advances 0x528 for the call to 0x4956E0 (graphics code, unported), sets floats and a byte at +0x2D0 to +0x2D8, then calls 0x3E22CC. |
+| 003C7A20 | 80 | a | - | 272570 | Sets +0 to the pointer argument and +4 to 0; if the pointer passes 0x32465C, +4 becomes the pointer plus the word at its +0xC when that word is non-zero; otherwise both are cleared. |
+| 003C9E8C | 1232 | b | G | 2E2F78 | Converts pixel data for the 3DS GPU, by format id r0 (0x64 to 0x6F, else error 0xE0E1300C): 8x8 tile reorder, byte reversal, 16-bit and 3-byte copies; buffers from the hook at 0x00714820. |
+| 003CA35C | 36 | b | - | 2E2F78 | Calls the hook pointer at 0x00725834+4 with r0 when it is set, then returns r0 unchanged (SDK diagnostics hook). |
+| 003CB2E0 | 12 | b | - | 2C3034 | Sets r1 to 0 and r2 to 3, then falls through into 0x3CB2EC; no other work in this 12-byte entry. |
+| 003CB2EC | 240 | b | - | 2C3034 | Writes a mixed table of words at r0 (0x0002025E, 0x00900251, 0x00010229, 0x00010244, fill 0xEAD0FEAD, 0x01D00200), r1 choosing the first words; meaning not identified. |
+| 003CBA44 | 160 | b | - | 2C2574 | Writes a block of constants at r0 (0x00010040, 0x00E40100, 0x01010000, 0x000F0101, 0x000F0107, 0x80310112, 0xF40), plus two more words when r1 is non-zero; meaning not identified. |
+| 003CBC1C | 88 | b | - | 16B550 | Writes a block of constants at r0 (0x00200080 when r1 is non-zero, 0x000F008F, 0x000F01C6 and a computed word); meaning not identified. |
+| 003CBCDC | 256 | a | - | 16B550 | Initialiser: clears bytes at +0 to +2 and +0x184 to +0x1AE, builds 8 entries of 0x2C bytes at +4 via 0x100118 with 0x3CBC74, clears bytes at +0x164, +0x16C, +0x174, +0x17C for 8 indexes. |
+| 003CBF44 | 236 | a | - | 2C2574 | Setup: calls 0x3CCFF4, writes 0x000F0201 at +4 and 0x000F0202 at +0xC, zeroes a 0x98-byte block at +0x10 (0x110490), fills 12 records of 0x18 bytes, then calls 0x3CBC1C, 0x3CD350, 0x3CBA44. |
+| 003CC030 | 36 | b | G | 16E5A0 | Writes two words at r0: 1, then 0x000F023C or 0x000F023D (when r1 is non-zero), and returns r0 + 8; likely a PICA200 command-header writer, not confirmed. |
+| 003CC1E4 | 76 | b | - | 272570 | Pads the byte count in r1 to a 16-byte boundary by writing zero words at r0 and returns the new end pointer; a memset helper. |
+| 003CC230 | 88 | b | G | 272570 | Writes a record at r0: the value r3 >> 3, then header 0x804F0238 (likely PICA200, unconfirmed), stores r0 at [r1], and writes zero and sizes from r2 and 0x1139F8 (each >> 3). |
+| 003CC530 | 236 | b | G | 2C2574 | Sets up a GPU record at r0 from the input at r1 (count at +4, pointers copied into +0x8C, +0x90, +0x94 and +0x294), then calls 0x3CD0F0 and 0x3CC61C to build its command words. |
+| 003CC61C | 2520 | b | G | 2C2574 | Builds a PICA200-style command list (2520 bytes of code): headers such as 0x000A0229, 0x00030253, 0x000B0289, 0x000F028A, LUT words 0x76543210 and 0xFEDCBA98, and 0x0001025E. |
+| 003CCFF4 | 12 | b | - | 12F77C | Sets r2 to 3 and r1 to 0, then falls through into 0x3CD000; no other work in this 12-byte entry. |
+| 003CD000 | 240 | b | - | 12F77C | Writes the same mixed table of words as 0x3CB2EC (identical code), with r1 choosing the first words; meaning not identified. |
+| 003CD0F0 | 420 | b | G | 2C2574 | Loops over the record's entries (count byte at +8) and writes PICA200-style words with 0xF0000 header bits into a buffer; stores a word count per slot at +0x12868. |
+| 003CD350 | 56 | b | G | 16B550 | Writes a PICA200-style command block at r0: when r1 is non-zero the header 0x00200080 and two zeros first, then the words 0x00013000 and 0x000F0080; leaves r0 past the block. |
+| 003CD588 | 456 | b | - | 16B550 | Builds an array of 6 records of 0x18 bytes via 0x100118 (with 0x3CD524); each record is a temporary with a halfword 0xC0 to 0xF8 by index, copied in; purpose not identified. |
+| 003E2134 | 128 | a | - | 16B550 | Once-guarded init (flag word 0x007270F4, gate call 0x100174) of the float block at 0x007AF2A4: sets words at +0 to +0x2C from literal pool floats; returns 0x007AF2A4. |
+| 003E22CC | 8 | a | - | 12F77C | Returns r0 + 0x270 (address of a sub-object within the object at r0). |
+| 003E22D4 | 208 | a | - | 12F77C | Once-guarded init (flag 0x00714A68; calls 0x10140C, 0x108630, 0x10C1B8, 0x1024E0), then fills 0x48 bytes at r0 with floats and words, the first from 0x0079D13C+0x10. |
+| 003E32EC | 128 | b | - | 16E5A0 | Builds a type-0 packet from global 0x00722A38's block and r0 to r3, calls 0x10AF08, then queues it via 0x3E33E0 at r0+0x58; the packet's use is not identified. |
+| 003E33E0 | 248 | b | - | 16E5A0 | Lock-free queue push: null queue gives 0xD8A02BF8, byte +1 must be below 0xF (else 0xD8A02A02); copies the packet into slot (header bytes 0 and 2, mod 15) via ldrex/strex and DSB. |
+| 003E356C | 112 | b | - | 16E5A0 | Builds a type-2 packet from global 0x00722A38's block and arguments, calls 0x10AF08, queues it via 0x3E33E0 at r0+0x58; the packet's use is not identified. |
+| 003E35DC | 4 | b | - | 16E5A0 | Single no-op instruction (mov r0,r0); an empty stub, callers not checked. |
+| 003E35E0 | 48 | b | - | 16E5A0 | Calls 0x10AF18, then tail-calls 0x3E3D74 with r1 set from the word at global 0x006B47A4; purpose not identified. |
+| 003E3610 | 4 | b | - | 16E5A0 | Single no-op instruction (mov r0,r0); an empty stub, callers not checked. |
+| 003E3614 | 204 | b | - | 16E5A0 | Builds up to two packets from global 0x00722A38's block (type 5 when r2 is non-zero, then type 1 unless bit 31 of r0 is set), queues each via 0x3E33E0; purpose not identified. |
+| 003E36E0 | 100 | b | - | 16E5A0 | Builds a type-4 packet from global 0x00722A38's block and arguments, calls 0x10AF08, queues it via 0x3E33E0 at r0+0x58; the packet's use is not identified. |
+| 003E3AFC | 108 | b | - | 16E5A0 | Builds a type-3 packet from global 0x00722A38's block and arguments, calls 0x10AF08, queues it via 0x3E33E0 at r0+0x58; the packet's use is not identified. |
+| 003E3C88 | 40 | b | - | 16E5A0 | Calls 0x10AF18, copies its arguments into r1 to r3, then falls into the IPC wrapper at 0x3E3CB0 (the pop does not return). |
+| 003E3CB0 | 84 | b | - | 16E5A0 | IPC wrapper: header 0x00040080 at TLS+0x80 (mrc p15 c13), arguments, then svc 0x32 (SendSyncRequest); returns TLS+4 when the result's top bit is clear, else the result. |
+| 003E3D74 | 60 | b | - | 16E5A0 | IPC wrapper: header 0x00080082 at TLS+0x80 with a parameter at +0x10, then svc 0x32; returns TLS+4 when the result's top bit is clear, else the result. |
+| 003E3DD8 | 40 | b | - | 16E5A0 | IPC wrapper: header 0x000C0000 at TLS+0x80, then svc 0x32; returns TLS+4 when the result's top bit is clear, else the result. |
+| 003E3F00 | 4 | b | - | 16E5A0 | Single no-op instruction (mov r0,r0); an empty stub, callers not checked. |
+| 003E3F04 | 12 | b | - | 16E5A0 | Loads the word at global 0x007A042C into r0 and tail-calls 0x10C0C0 (sdk, ported); the callee's effect is not identified here. |
+| 003E3F10 | 4 | b | - | 16E5A0 | Single no-op instruction (mov r0,r0); an empty stub, callers not checked. |
+| 003E3F14 | 12 | b | - | 16E5A0 | Loads the word at global 0x007A042C into r0 and tail-calls 0x10C160 (sdk, ported); the callee's effect is not identified here. |
+| 003E3F20 | 16 | a | - | 16E5A0 | Loads the pointer at global 0x00715918 and returns its byte at +2, sign-extended. |
+| 003E6600 | 128 | a | - | 13B020 | Checks table entry r0 for key r1: word at +0 equals r1, halfword 0xFEFF at +4, bytes of the word at +8 bounded by r2, index r3 bounded by the sizes at +0xC and +0x10; returns 1 or 0. |
+| 003E6A04 | 44 | b | - | 503A8C | Appends r2 bytes from r1 to the buffer at r0 (base +0, used count +4) by memcpy through 0x1163A0 (crt, unported) at base plus used, then adds r2 to the used count. |
+| 003E6A30 | 44 | c | - | 503A8C | Sets up a memory block descriptor: base (r1) aligned up to 4 at +0, zero at +4, size rounded to 8 bytes at +8, byte r3 at +0xC; whether the port keeps this allocator is not decided here. |
+| 003E6A5C | 52 | b | - | 503A8C | Advances the used offset at +4 to the next multiple of r1 and clears the gap through 0x1164F4 (crt, unported, probably memset; not confirmed), then stores the new offset at +4. |
+| 003E70C8 | 452 | a | - | 2E2F78 | Builds 0x200 unit vectors (3 floats each) from xorshift constants 0x178EAB2C, 0xE318145E, 0x45F0CDB4, 0x720A056D; buffers from vtable +8 stored at 0x00716454 and its +4. |
+| 003EA524 | 4 | a | - | 2E2F78 | Single no-op instruction (mov r0,r0) that falls into the unlink at 0x3EA528; called in a loop from 0x3F7B0C and 0x3F7B44. |
+| 003EA528 | 316 | a | - | 2E2F78 | Unlinks the object at r0 from one of two lists (links +0x13C, +0x140; heads in its owner at +0xDC to +0xE8), decrements the owner's count, clears +0x138, calls 0x3F7BE8 if +0x148 is set. |
+| 003ECB98 | 208 | a | - | 2E2F78 | Builds a 0x80-entry float table in a 0x200-byte buffer from vtable +8 (stored at 0x007162C0), each value from 0x114608 (crt, ported) on a scaled integer and a 16-byte entry at 0x006BE07C. |
+| 003EEF24 | 68 | b | G | 2E2F78 | Calls the pixel converter 0x3C9E8C when r0 is not -1 and the pointers are set; returns 1 when its result's top bit is clear, else 0. |
+| 003F3544 | 100 | a | - | 2E2F78 | Releases up to two slots at r0+0 and +4 through the vtable +0xC of the object at +0x30 when set, zeroing each slot and its flag byte at +0x38, then clears +0x30. |
+| 003F3600 | 104 | a | - | 2E2F78 | Same release loop as 0x3F3544 (two slots through vtable +0xC of the object at +0x30, zeroing slots and flag bytes at +0x38), then clears +0x30 and returns the object. |
+| 003F41C8 | 24 | a | - | 2E2F78 | If r1 is non-zero and the word at r2+0x1C is non-zero, tail-calls 0x3F6EC0 (unknown, unported) with the same arguments; otherwise returns. |
+| 003F42A4 | 312 | a | - | 2E2F78 | Looks up a float in the sorted table at r0+0x14 (count at +0; key and value pairs 8 bytes apart): end values, or interpolation between neighbouring keys; calls 0x590DEC when +0xC is set. |
+| 003F44EC | 404 | a | - | 2E2F78 | If flag 0x10 is set at r2+8, moves the object at r2 along a segment in steps (points at +0x30, +0x40, +0x50, +0x94), calling 0x007162E8[+0x250] per step; else tail-calls that handler. |
+| 003F4750 | 760 | a | - | 2E2F78 | For each of the count entries at +0x100 calls 0x3F42A4 and stores the result at +0x168; with flag 4 in +8 it builds vector sets (0x114608, table 0x006BE07C) at +0x1CC and +0x1FC. |
+| 003F6EC0 | 192 | c | - | 2E2F78 | Allocates 0x20000 bytes via 0x600660 (unknown), fills slots at r5+0x24 and +0x28 (+0x180 if set) from global 0x00716270, sets +4, +8, +0xC; the block's purpose is not identified. |
+| 003F6F80 | 4 | c | - | 2E2F78 | Single no-op instruction (mov r0,r0); an empty stub, callers not checked. |
+| 003F6F84 | 56 | a | - | 2E2F78 | If the words at r0+4 and r0+8 are non-zero and the byte at +0xC is zero, tail-calls vtable slot +0xC of the object passed in r1, with that object as argument; otherwise returns. |
+| 003F6FF4 | 1984 | a | - | 2E2F78 | Large constructor for r0: sets counts, zeroes four 0x100-byte blocks (0x110490), calls 0x3E70C8 and 0x3ECB98, allocates tables via vtable +8, builds objects with vtables 0x006EFDAC and 0x006EFDD4. |
+| 003F77B4 | 856 | a | - | 2E2F78 | Per-frame update of the object at r1: timer and position floats at +0x90 and +0x13C; calls 0x3F7B0C, 0x3F4750 and 0x114E74 by flags; advances an LCG seed at +0x88 (0x41C64E6D, +0x3039). |
+| 003F7B0C | 220 | a | - | 2E2F78 | Removes the object at r1 from its lists: drains the lists at +0xDC and +0xE0 through 0x3EA524 until empty, releases +0x23C via 0x3F3544, zeroes +0xD4, unlinks it from the list at r0+0x20 by index. |
+| 003F7BE8 | 144 | a | - | 2E2F78 | Unlinks entry r1 from a per-slot list in the object at r0: head at +0x340 + index*4, link words at offsets built from 0x5800, 0x5000 and 0x870 (constants not identified further). |
+| 003F7CC4 | 172 | a | - | 2E2F78 | Replaces slot r3 of the table at [r0+0xC]: if occupied, calls 0x3F9538 and the old entry's vtable +0xC; then allocates 0x3C bytes (vtable +8 of r1), calls 0x3F99B8 on it and stores the result. |
+| 003F8500 | 24 | a | - | 2E2F78 | When the signed 64-bit value r3:r2 is below 8, stores the stack argument at [r0 + 4*r2 + 0x4C0]; otherwise does nothing. |
+| 003F8600 | 96 | a | - | 2E2F78 | Sets vtable 0x006EFE74 at +0 and clears the byte at +4; calls vtable slot +0xC of r1, and if non-zero calls it again and passes the result with r1 to 0x3F6FF4 (the large constructor). |
+| 003F8674 | 3780 | a | F | 2E2F78 | Loader for a binary resource (3780 bytes of code): block offsets at +0x10 and +0x14, arrays via vtable +8 (align 0x80), 'MATC' tag check (0x4D 0x41 0x54 0x43) on data at +0x158, calls 0x3F9AA4. |
+| 003F9538 | 1152 | c | - | 2E2F78 | Walks nested lists (outer count at [r8+0xc]+8, inner 0x3C-byte entries) and per entry calls virtual slot +0xc of r7 or 3F9A00 on pointers at +0xb8 and +0x134; the objects are not identified. |
+| 003F99B8 | 72 | a | - | 2E2F78 | Constructor: stores vtable 0x006EFE88 at [r4], zeroes bytes +0x30 and +0x31 and word +0x34, calls 3F8674 (3780 B) with the two float arguments and returns this; object size not visible. |
+| 003F9A00 | 164 | c | - | 2E2F78 | Picks size 0x20000 or 0x30000 by comparing r4 with the results of 600660 and 10BB14, calls 600614, and when nonzero calls the function pointer from 6003B4 with r5, r1, 0, r4; purpose unclear. |
+| 003F9AA4 | 204 | c | - | 2E2F78 | Mode 1 or 2 selects size 0x20000 or 0x30000 for the function pointer from 6003B4, then calls 5FF398 (128 B) or 5FF314 (132 B) on the result; the purpose is unclear. |
+| 003F9B70 | 1212 | a | - | 16B550 | Lays out memory from the buffer at r1 for the descriptor at r2: sets [r4], [r4+4], [r4+0x40], [r4+0x44] and [r4+0x60]; a table sized (count+1)*0x6c is set up; callees 3FA4EC, 3E2134 and 561F74-562280 unidentified. |
+| 003FA02C | 132 | a | - | 16B550 | Returns an address inside the object at r0, computed from its fields at +0x2, +0x4, +0x6, +0x8 and +0xa with strides 0xd0 and 0x6c, plus 0x64 when [r0+0xa] is set and 0x1d0 when [r0+8] is set. |
+| 003FA0B0 | 280 | a | - | 272570 | Maps each entry of the list at r1 by string (length from 103CBC, compare via 564ABC against the table at r2+0x34), writes u16 indices into [r0] filled with 0xFFFF, returns 0x80000001, 0x80008000 or 0x4000. |
+| 003FA1C8 | 280 | a | - | 272570 | Same mapping as 3FA0B0 with the string table at r2+0x70 instead of r2+0x34; writes u16 indices into [r0], fills the rest with 0xFFFF, returns 0x80000001, 0x80008000 or 0x4000. |
+| 003FA2E0 | 276 | a | - | 272570 | Same mapping as 3FA0B0 with the string table at r2+0x88; fills unused u16 slots with the 0xFFFF literal and returns 0x80000001, 0x80008000 or 0x4000. |
+| 003FA3F4 | 52 | a | - | 272570 | Stores r1 as the array pointer at [r0] and r2 as the count at [r0+4], then fills the r2 u16 entries of that array with 0xFFFF; with a zero count it only stores. |
+| 003FA4EC | 396 | a | - | 16B550 | Carves memory for r6 entries from the buffer at r1 (0xd0 bytes each) and two 0x20-stride tables; per 0x100-byte entry calls 100118 with 3FA678, size 0x20, count 8; stores flag r7 at [r4+0x4c]. |
+| 003FA6B0 | 508 | b | G | 16B550 | Writes PICA200-style command-header words (bit 0x80000000, mask 0xf0000, count<<20 fields; not checked against the register map) into two lists for each of [r6+4] entries, using 3CC030 for the ends. |
+| 003FAEF8 | 124 | a | - | 16B550 | Zeroes [r0+4] entries of the 0x20-byte array at [r0]: words +0 and +4 set to 0 and floats +8 and +0xc set to 0.0 (literal at 3FAF70). |
+| 003FAF74 | 100 | a | - | 272570 | Stores array r1 and count r2 at [r0] and [r0+4], then zeroes the r2 entries of 0x20 bytes (words +0 and +4, floats +8 and +0xc set to 0.0 from the literal at 3FAFD4). |
+| 003FB084 | 276 | a | - | 272570 | Per entry, looks up the string (length from 103CBC, compare via 564ABC) in the table at [[sb+0x30]+0x24] and stores the found pointer or 0 into [r0]; returns 0x80000001, 0x80008000 or 0x4000. |
+| 003FB500 | 60 | a | - | 272570 | Bump-carves memory: when the size argument is nonzero, takes the pointer at [r1] aligned to r3, advances [r1] by the size and stores pointer and size at [r0]; otherwise stores zeros. |
+| 003FD6D8 | 28 | a | - | 503A8C | Calls 404350 (16 B) with r0 and r1 as passed, then stores r1 into the global at 0x00714C84. |
+| 003FD888 | 164 | a | - | 12D18C | Zeroes four words at r0, calls 3E6600 (engine, unported) with r1 = 0x4E414C46 ('FLAN') and r2 = 0x3000000, then records entries whose first word plus 0xCE979E90 is 0, 0x10000 or 0xC0000 into [r4+0xc], [r4+4] and [r4+8]. |
+| 003FDF90 | 100 | a | - | 12D18C | Searches the circular list headed at [r0+4] for a node whose 0x18-byte name at +0x14 equals the string at r1 and returns the node pointer minus 4, or 0 when not found. |
+| 003FDFF4 | 80 | c | - | 503A8C | One-time setup guarded by byte [r0+0x2c]: calls 41F33C(r1, r2), then 404478(result, 4), then 420574(r4, result, r1, r2) and sets [r4+0x2c]=1; those callees are not identified. |
+| 003FE044 | 44 | a | - | 503BE4 | Constructor without a vtable store: zeroes the word at [r0], calls 3E6A90 (24 B, engine) on r0+4 and r0+0x14, then zeroes bytes +0x28, +0x29 and +0x2c; object size not visible. |
+| 003FE194 | 16 | a | - | 503BE4 | Constructor: stores vtable 0x006EFE98 at [r0] and nothing else; object size not visible. |
+| 003FE664 | 612 | c | - | 12D18C | Scans records of the object at r0 (counts [r0+0x20], [r0+0x22]) against the list at [sp+0x14]; compares tags with 0x50544C46 ('FLTP') and flag bits of [r1+0x74] and [r1+0x78], appends pairs at [r0+0x1c]; the tags' meaning is not identified. |
+| 003FF044 | 68 | a | - | 12D18C | Constructor: stores vtable 0x006EFEC0 at [r0]; zeroes words +4, +8, +0xc, +0x18, +0x1c and halfwords +0x20, +0x22; sets byte +0x14 to 1 and float +0x10 to 0.0 (literal at 3FF080). |
+| 003FF2A8 | 784 | c | - | 12D18C | Builds eight float words at r4 from the table at [ip+0x7c] and bit fields of [ip+0x74] (float divisions, calls 114E74 twice and 40659C); the transform's meaning is not identified. |
+| 00400A64 | 80 | a | - | 12D18C | Initializer: calls 41E7C4 (124 B), zeroes words +0x61c, +0x620, +0x624, sets bytes +0x628 and +0x629 to 1, bytes +0x62a and +0x62b to 7, then copies 0x60 bytes from 0x006A858C to +0x634 via 110D44. |
+| 00400AB4 | 460 | c | - | 12D18C | Copies float blocks from r4+0x48..0x70 into r6+0x74..0x9c and updates the counter byte at [r5+0x31]; calls 4030E4, 568A68, 401434, 401160, 4018A8, 401C98, 568B68, 401498 and 41F5E4; purpose not identified. |
+| 004010C8 | 152 | b | G | 12D18C | When [r0+0x30] is nonzero, writes the pair [r0+0x624] and 0x000F02B1 (PICA200-style header layout, not checked against the register map) into a block picked by 41F6CC, 41F5A8 and 41F6F8, then calls 41F54C and tail-calls 56F468. |
+| 00401160 | 724 | b | G | 12D18C | Dispatches on [r5+0x78] & 3 to 4016FC, 402110, 4032F0, 401E44 or 4010C8; writes command pairs with headers 0x0EE30E33, 0x0EE30E3E and 0x000F00C0 (PICA200-style layout, not checked) and copies 0x18-byte templates via 110D44. |
+| 00401498 | 612 | a | - | 12D18C | Converts four packed 32-bit words at r1 (bytes times a float constant) into 16-byte float sets, zeros for 0xFFFFFFFF, appends them at base 0x1f8 with the count at [r0+0x31], and sets float [r0+0x608]. |
+| 004016FC | 428 | b | G | 12D18C | Emits command-header pairs at r0 (headers 0x000F0104 and 0x000F0111, mask 0xF, PICA200-style layout not checked), chosen by bits of [r2+0x74]; calls 4010C8. |
+| 004018A8 | 496 | b | G | 12D18C | Writes PICA200-style header words (0x00200080, 0x0002006F, 0x000B0080, 0x00040080, 0x000F02B0) and copies 0x20-byte blocks via 110D44, selected by flags at [r6+0x78] and [r6+0x9e]. |
+| 00401A98 | 512 | c | - | 12D18C | Packs bit fields of [r2+0x74] and the table at [r2+0x7c] into one word stored at sp+0x60, then copies a 16-byte block to r5 via 110D44; whether the block is GPU state is not established. |
+| 00401C98 | 248 | c | - | 12D18C | Calls 568BD8 (1520 B, unknown) on flags at [r6+0x9e] and [r6+0x66], 401D90 when [r4+0x30] is set and the value at [r4+0x624] changed, and copies a 16-byte block via 110D44; purpose not identified. |
+| 00401D90 | 132 | b | G | 12D18C | Writes the PICA200-style pair [r4+0x624] and 0x000F02B1 into a block picked by 41F6CC, 41F5A8 and 41F6F8, then calls 41F54C and tail-calls 56F468. |
+| 00401E14 | 48 | a | - | 12D18C | Zeroes the words at [r0+0x63c], [r0+0x65c] and [r0+0x67c]; when r2 is nonzero returns the result of 41F7EC(r1) (80 B), otherwise returns r1. |
+| 00401E44 | 716 | b | G | 12D18C | Emits command records: copies 0x18-byte templates from 0x006A8624 and others via 110D44, writes pairs (0x2200 or 0x2500, 0x000200E0), sets byte +0x62a to 3 and calls 4010C8 first. |
+| 00402110 | 864 | b | G | 12D18C | Emits command records as 401E44 does, from templates at 0x006A8624 onward via 110D44, writing pairs (0x4400, 0x000200E0) and sets byte +0x62a to 4; calls 4010C8 first. |
+| 004030E4 | 112 | b | G | 12D18C | Command-buffer fit check: if the counts at [r4+0x30], [r4+0x31] and [r4+0x33] plus the arguments exceed 0x17 or 0x20, calls 401D90 when [r4+0x30] is nonzero and clears [r4+0x31] and [r4+0x32] when the stack flag is set. |
+| 004032F0 | 112 | b | G | 12D18C | Writes up to two register pairs: (r2, 0x000F00DB) unless equal to the cache at [r0+0x62c] and not forced, and (r3, 0x000F00F3) unless equal to the cache at [r0+0x630]; updates the caches. |
+| 00403FCC | 24 | a | - | 12DF9C | Constructor: calls 420110 (124 B) with the arguments as passed, then stores vtable 0x006F0008 at [r0], where r0 is the value 420110 returned; object size not visible. |
+| 00404350 | 16 | a | - | 503A8C | Stores r0 into the global word at 0x00714C80 (16 B). |
+| 00404478 | 36 | c | - | 503A8C | Calls virtual slot +8 of the object at [[0x00714C80]+4] with r1 = arg0 and r2 = arg1 & 0xff; that object's role is not identified (36 B). |
+| 00404550 | 88 | a | - | 12D18C | Factory: vtable slot +8 of the object at [0x00714C80] allocates 0x24 bytes (alignment 4); when non-null, constructs it with 3FF044 and copies r5+8 into r4+4 via 112364 (36 B, engine). |
+| 00405F20 | 448 | a | - | 12DF9C | Constructor: stores vtable 0x006F021C at [r4], zeroes fields up to +0xc4, and fills the static float tables at 0x007AF2D4 and 0x007AF2A4 once, guarded by the flag words 0x007270F8 and 0x007270F4 via 100174; calls 1150B8 and 1119F4 on sub-objects. |
+| 0040659C | 196 | a | - | 12D18C | Computes six floats at r4 from the values at [r1+0..0x10] and the angle at [r1+8] scaled by a literal, using 3E183C (144 B, engine) on that angle. |
+| 00407538 | 592 | c | - | 12D18C | Scans the entries of the table at [r4+0x10] (count halfword [r4+0xe]) against strings fetched by virtual slots +0x24 and +0x28 of the argument, building a result list on the stack; purpose not identified. |
+| 0041E7C4 | 124 | a | - | 12D18C | When [r0+0x2c] is zero, copies word [r5] to [r4], 0xd bytes from [r5+4] and [r5+0x14] (110D44), word [r5+0x24] and byte [r5+0x28], sets byte +0x29 to 1; then zeroes floats at r0+0x78, +0x7c, +0x80, +0x84. |
+| 0041F33C | 132 | c | - | 503A8C | Returns 4 * (S + 6 * [r0+0x1c]) + 0xc18, where S sums two rounded 7-bit size fields read from [r1+0xc] and [r1+0x14]; what S and the table stand for are not identified. |
+| 0041F3C0 | 124 | b | G | 12D18C | Writes a PICA200-style command block at r1: header word (r3 & 0xff) / 0x80000000 and 0x000F02C0, a size word from r4, copies the data from r0 via 110D44 and writes a zero word after it. |
+| 0041F54C | 92 | b | G | 12D18C | Writes a header pair at r1: 0x80000000 plus 0x20 or 0 (from the low 12 bits of [r0+0x28] plus an offset) and 0x000F0227 (PICA200-style layout, not checked); stores the count r2 after it. |
+| 0041F5A8 | 60 | b | G | 12D18C | Emits a command block via 41F3C0 for the entries between [r0+0x32] and [r0+0x31] (data at r0+0x1f8+16*[r0+0x32], r3 = [r0+0x32]+0x20), then sets bytes [r0+0x31] and [r0+0x32] to r2. |
+| 0041F6CC | 44 | b | G | 12D18C | Emits the block at r0+0x88 with count [r0+0x30] via 41F3C0 (r3 = 9), then clears byte [r0+0x30]. |
+| 0041F6F8 | 60 | b | G | 12D18C | Emits a command block via 41F3C0 for the entries between [r0+0x34] and [r0+0x33] (data at r0+0x3f8, r3 = [r0+0x34]+0x40), then sets bytes [r0+0x33] and [r0+0x34] to r2. |
+| 0041F7EC | 80 | b | G | 12D18C | Writes a command block at r0: pairs (0, 0x0002006F) at +0, (0, 0x00200080) at +8, zero words at +0x10 and +0x14, (0x1000, 0x000B0080) at +0x18; returns r0+0x20. |
+| 00420110 | 124 | a | - | 12DF9C | Constructor: stores vtable 0x006F097C at [r0], calls 3E6A90 (24 B) on r0+8 and r0+0x18, zeroes bytes +0x2c, +0x2d, +0x30 to +0x35 and words +0x60c to +0x618, and sets four floats at +0x5fc to +0x608 to 0.0 (literal at 420188). |
+| 004201B8 | 100 | c | - | 13B020 | Calls virtual slot +0x7c of the object at r0, then passes a 0x18-byte record built from fields of [[r0+0xc]+0xc] to 42128C (80 B) at r0+0x10; purpose not identified. |
+| 0042021C | 192 | a | - | 13B020 | If the word at [r1] equals 0x554E4643 (bytes 'CFNU'), copies font-info fields from [r2] into [r0+0x2c] to +0x40, [r0+0x44] and [r0+0x46] and stores r1 at [r0+0xc]; otherwise sets [r0+0x44] and [r0+0x46] from [r2+0xc]. |
+| 00420308 | 216 | a | - | 13B020 | Constructor: calls 420EE0 (28 B) for the object, stores vtable 0x006F09A4 at [r4], zeroes words +0x8, +0xc and +0x28, sets +0x24 to 6, and calls 42128C (80 B) on r4+0x10; object size not visible. |
+| 00420574 | 48 | a | - | 503A8C | Runs 4205A4 (1784 B, unknown) once, guarded by byte [r0+0x28]; afterwards sets [r0+0x28] to 1 and [r0+0x29] to 0. |
+| 004205A4 | 1784 | b | G | 503A8C | Builds a command buffer of PICA200-style headers (registers 0x2CC and 0x2D6, mask 0xF, and 0x00010700 checks) from the tables at 0x006A8024 and 0x006A8424 and fields of r2, appending blocks via 3E6A04 (44 B, engine). |
+| 00420C9C | 28 | a | - | 503A8C | If byte [r0+0x28] is nonzero, zeroes the word at [r0] and clears that byte; otherwise returns at once (28 B). |
+| 00420EE0 | 28 | a | - | 13B020 | Constructor: stores vtable 0x006F0A74 at [r0] and sets bytes +4 and +5 to 1; object size not visible (28 B). |
+| 00420F0C | 424 | a | - | 13B020 | Finds font sections by tag in the data at r1 (CFNU 0x554E4643, FINF 0x464E4946, CFNT 0x544E4643, FFNU 0x554E4646, KRNG 0x474E524B); calls 4210B4, 42021C and 4201B8 on them. |
+| 004210B4 | 400 | a | - | 13B020 | Adjusts the entries of the font section at r0 by tag (CMAP 0x50414D43 among the tests): adds the base r0 to offset fields and sets the header tag to CFNU or FFNU (400 B). |
+| 00421244 | 24 | a | - | 13B020 | Derived constructor: calls 420308 (216 B), then stores vtable 0x006F0AF8 at the returned object. |
+| 0042128C | 80 | a | - | 13B020 | Fills the record at r4: [r4] = r1, [r4+4] = r2 (through 1139F8 when r2 is nonzero, then >> 3), [r4+0x10] = r8 >> 3, halfwords +8, +0xa, +0xc and bytes +0xe, +0xf from the stack arguments (80 B). |
+| 004388EC | 160 | a | - | 12D18C | UI object constructor: calls 4B9A10 (136 B) with r1 = 0, stores 0x006F13D0 at [r4+0x38] and 0x006F137C at [r4], calls the pointer at [0x006F137C+0x38] with r1 = 0x00713BA0, then 16773C and 166C20 on [r4+0x1c]. |
+| 0044578C | 296 | a | - | 12D18C | UI object constructor: calls 4B9A10 (136 B) with r1 = 3, stores 0x006F1A3C at [r4+0x38] and 0x006F19E8 at [r4], calls the pointer at [0x006F19E8+0x38] with r1 = 0x007135E0, sets state words +0x20 to +0x2e and calls 16773C and 166C20 on [r4+0x1c]. |
+| 00489CE0 | 36 | a | F | 505094 | Returns 0 unless byte [r0+0x4c] is set and r1 is nonzero; then tail-calls virtual slot +0x4c of r0 with r1 (the file device's exists dispatch, as the repo notes name it). |
+| 0048AB38 | 32 | a | - | 4AB4D0 | Singleton accessor: returns the pointer at 0x00716698, or the word at 0x007257D8 when that pointer is null (32 B). |
+| 0048B7E4 | 48 | a | - | 14A168 | Drains the list headed at [r0+0x20] (sentinel r0+0x1c): calls 49F6F4 (60 B, engine) on the +8 value of each head node until the list is empty. |
+| 0048B8B8 | 220 | c | - | 504C5C | Copies a name of up to 0x40000 bytes into a buffer via 10E3C4 (352 B, crt), links an entry into the list at r8+0x10 (10F1DC) and unlinks one (10F1F8); the list's meaning is not identified. |
+| 0048BA30 | 136 | a | - | 505094 | Uses the object at [r1+0x20] if set; otherwise builds a name and looks it up with 49B570 (table 0x006F5BF8) and 48B814, falling back to [r0+0x34]; tail-calls virtual slot +0x10 of the result with r1. |
+| 0048BAF4 | 60 | a | - | 14A168 | Detaches the node at r1+4 when its flag [r1+0xc] is set (via 10F1F8, 48 B, engine) and decrements the count [r0+0x24]; does nothing when r1 is null or the flag is clear. |
+| 0048BB48 | 372 | c | F | 1E06D0 | Resource lookup: builds a name buffer, finds the entry with 49B570 and 48B814, scans the list at [r6+0x2c], then calls virtual slot +0x14 of the handler; the file read itself is in the callees, not visible here. |
+| 0048C258 | 200 | a | - | 12D18C | Bidirectional bubble sort of the pointer array at [r0+8] (count [r0]) with comparator r1 called as cmp(a, b): forward passes swap when the result is above 0, backward passes when it is below 0. |
+| 0048C320 | 88 | a | - | 12D18C | Erases n (r2) entries at index r1 from the pointer array at [r0+8] with memmove 10E74C (372 B, crt) and reduces the count [r0] by n; returns at once for negative arguments. |
+| 0048D854 | 100 | a | - | 4AB4D0 | Constructor: stores vtable 0x006F546C at [r0], sets [r0+4] and [r0+8] to -1, [r0+0xc] to 0, [r0+0x14] to r0+0x1c with capacity 0x40 at [r0+0x18], zeroes the first and last bytes of that buffer, stores 0x006F5C98 at [r0+0x10]; size at least 0x5c. |
+| 00490724 | 588 | c | - | 4AE0E0 | Sets up several arrays from the source object at r1: 4-byte records via 11E7CC (88 B), 16-byte and 8-byte records via 11EAE8, 11EA68, 11E9A4, 11E728, 11E6EC and 11E6B0; allocates through 10CEE0 (72 B, engine); purpose not identified. |
+| 00490988 | 120 | c | - | 4AE0E0 | Calls 11EE2C (164 B) on r1 and stores the result at [r4+4]; stores the 11EC80 (28 B) result at [r4+8] or clears both through 11E674 when it is negative; returns 1 for a nonnegative result, else 0. |
+| 004928E8 | 144 | a | - | 12F77C | Constructor (graphics-code): stores 0x006F4F20 then 0x006F5CBC at [r0], sets bytes +4 and +5 to 1, copies the globals 0x00715164, 0x00715168 and 0x0071516C into +0x88, +0x8c and +0x90, and sets floats +0x94 to +0xa8 from literals. |
+| 004929F0 | 816 | c | - | 1E06D0 | Bit-level decoder over the buffer at r1 (up to r2 bytes), with state in [r0+0x12], [r0+4], [r0+0xf] and [r0+0x10]; tests input bytes against 'Y', 'a', 'z' and '0' by state; the format is not identified. |
+| 00494058 | 120 | a | - | 12F77C | Constructor (graphics-code): stores 0x006F4F20 then 0x006F67AC at [r4], sets bytes +4 and +5 to 1, copies the globals 0x00715164, 0x00715168 and 0x0071516C into +0x88, +0x8c and +0x90, and calls 1150B8 (20 B) on r4+0x94. |
+| 004945FC | 168 | c | - | 4AB4D0 | For r1 up to 0x20: records r1 at [r0+0x108], copies r2 bytes into r0+0x170 via 10E3C4 (352 B, crt), and stores the indexes of bytes 0x14, 0x18 (when r3 is set) and 0x0F in [r0+0x10c], [r0+0x110] and [r0+0x114]; purpose not identified. |
+| 0049481C | 48 | a | - | 4AB4D0 | Constructor: calls 49823C (80 B), stores 0x006F6980 (annotated as the string 'LHI') at the returned object, then copies 0x1c bytes from 0x006A8A6C to obj+0x170 via 10E3C4 (352 B, crt). |
+| 00494CF8 | 260 | a | - | 4AB4D0 | Constructor: calls 10CE7C (84 B, engine) on r0, stores vtable 0x006F69A4 at [r0], zeroes fields +0x10 to +0x34, stores r1 at [r0+0x24] and 0 at +0x28, copies a string of up to 0x40000 bytes into a 0x40-byte buffer at r0+0x44 via 10E3C4. |
+| 00494EC0 | 144 | a | - | 12F77C | Constructor (graphics-code): stores 0x006F4F20 then 0x006F69D8 at [r0], sets bytes +4 and +5 to 1, copies the globals 0x00715164, 0x00715168 and 0x0071516C into +0x88, +0x8c and +0x90, and sets six floats at +0x94 from literals. |
+| 004956E0 | 128 | a | - | 12F77C | Constructor for a pair: calls 494058 on r0 and on r0+0xd4, stores vtables 0x006F7500 and 0x006F50DC at sub-object slots, calls 1119F4 (32 B, engine) on sub-objects and 3E2E74 (20 B) at +0x270. |
+| 004981A4 | 144 | a | - | 4AB4D0 | Moves the object r0 to the list of r1: unlinks it from its current list via 10F1F8 and links it via 10F1DC (both engine), updates the counts, sets [r0+0x140] to r1; when r2 is nonzero copies two 0x20-byte fields via 10E3C4. |
+| 0049823C | 80 | a | - | 4AB4D0 | Constructor: calls 48F99C (248 B, ported) on r0+0x10 with size 0x1c, then 10CE7C (84 B, engine) on r0; stores vtable 0x006F6E2C at [r0], zeroes +0x140, +0x148, +0x14c and sets byte +0x144 to 1. |
+| 00498564 | 192 | a | - | 50450C | Constructor (graphics-code): stores vtables 0x006F4F20 then 0x006F6FFC at [r4], sets bytes +4 and +5 to 1, copies the globals 0x00715164, 0x00715168 and 0x0071516C into +0x88, +0x8c and +0x90, copies 8 bytes from 0x0072599C to +0xb0, and sets floats +0xa0, +0xa4 and +0xa8 from 59163C, 5909A0 and 591804 (ported). |
+| 00498624 | 220 | a | - | 12F77C | Constructor (graphics-code), like 498564 with other literals: vtables 0x006F4F20 then 0x006F6FFC, globals copied into +0x88, +0x8c and +0x90, 8 bytes from 0x0072599C to +0xb0, floats +0xa0, +0xa4 and +0xa8 from 59163C, 5909A0 and 591804 (ported). |
+| 004994B0 | 76 | b | - | 13B020 | Variadic formatting wrapper: calls the unnamed formatter at 10013C with the buffer at [r0+4], size [r0+8], the format and the va-list at sp+0x18; when the result is negative or not less than the size it writes 0 at the last byte. |
+| 0049D060 | 120 | a | - | 14A168 | Recursive walk of child entries (list at [r4+0x14], links at +0x10) for objects in state 4 with flag bits 2 or 4 in [r4+0x30]; brackets the walk with 10C0B8 and 10EEE0 (sdk, ported); returns 1 when the child list runs out, else 0. |
+| 0049D1E8 | 4 | a | - | 14A168 | A four-byte no-op (mov r0, r0). |
+| 0049D1EC | 492 | c | - | 14A168 | Walks the list at [r0+0x8c] (count [r0+8]); for entries in state 2 (byte +0x60) builds data via 49CEC8 (408 B) and 49D3D8 (200 B), updates the table at 0x0079E048 and steps the state through 49DA04; locks with 3CD8E0 and 10EEE0; purpose not identified. |
+| 0049D4A8 | 716 | c | - | 14A168 | Locks with 10C0B8, builds data via 49CEC8 and 49D3D8, sets state 1 at [r5+0x60], calls 10983C (44 B), virtual slot +0x28 of r5, 49F9C8 (160 B) per entry and 49DA04; purpose not identified. |
+| 0049DA04 | 472 | c | - | 14A168 | State-machine step: locks with 10C0B8, dispatches on the requested state r2 (jump table for states 0 to 7, others go to the exit) and sets [r4+0x60]; uses 49D0D8 (272 B), 48B7E4 and virtual slots +0xc, +0x2c, +0x44, +0x48. |
+| 0049F6F4 | 60 | a | - | 14A168 | Calls virtual slot +0x10 of the object at [r0] with r0 as the object, then detaches it with 48BAF4 (60 B) when the global at 0x007153D0 is nonzero. |
+| 0049FB60 | 100 | a | - | 14A168 | Unlinks the node r0 from its list through the links at +8 and +0xc, handling the cases with and without a previous node, and clears the node's links and the word at [r0]. |
+| 0049FBC4 | 96 | a | - | 14A168 | Inserts the node r1 into the list at [r0+4]: unlinks it via 49FB60 first, then links it as head or after the chain's last node (96 B). |
+| 004A05A0 | 172 | a | - | 16E5A0 | Updates a float range at r0 (+4, +8, +0xc, +0x10) from the value in s0 and the bounds at [r1+4] to [r1+0xc], selected by the kind byte [r0+0x14] (six cases; other kinds return). |
+| 004A064C | 84 | a | - | 16E5A0 | Constructor: sets floats +4, +8, +0xc and +0x10 from literals, stores vtable 0x006F7A20 at [r0], copies the global byte 0x00715164 to +0x14, then calls 4A05A0 (172 B) on it. |
+| 004A0988 | 60 | a | - | 4AB4D0 | Links the entry r1 into the list at [r0+4] (10F1DC, 28 B, engine) with key [r0+0x10]+r1 and increments its count; sets the entry's owner at +0x20 to r0 and copies [r0+0x1c4] to +0x34. |
+| 004A09C4 | 228 | a | - | 4AB4D0 | Moves the current selection of the object at r0 from the value at [r0+0x24] to r1, unlinking and linking entries in the range with 10F1F8 and 10F1DC (engine), updating the counts; stores r1 at +0x24. |
+| 004A0AFC | 272 | a | - | 4AB4D0 | Constructor: stores vtable 0x006F7A94 at [r0], sets list heads, then calls 49481C, 4981A4, 4945FC (with 0x006A8A88) and 48F4A4 twice; stores 0x0079DBA0 at +0x194; object size at least 0x198. |
+| 004A107C | 452 | c | - | 4AE0E0 | Under lock 0x0079E064 (10C0B8, 10EEE0), allocates through the object's vtable slots +0x3c and +0x18, then constructs with 10DF58 (352 B, engine) and sets vtable 0x006F7D38+8; purpose not identified. |
+| 004A25E4 | 56 | a | - | 4C870C | Appends the pair (r1, r2) as an 8-byte record at [r0+8] + 8*count, where count is [r0+4], then increments the count. |
+| 004A261C | 52 | a | - | 4C870C | Initializer: stores r1 at [r0], allocates 8*r1 bytes (10CEE0, 72 B, engine, alignment 4) into [r0+8] and zeroes [r0+4]. |
+| 004A2704 | 68 | a | - | 4C870C | Constructor: stores r1 at [r4+0xc], vtable 0x006F7E34 at [r4], [r4+4] = r3, allocates 4*r3 bytes (10CEE0, alignment 4) into [r4+8] and calls 1164F4 (64 B, crt) on it with that size. |
+| 004A3B28 | 208 | a | - | 4C870C | Constructor: stores vtable 0x006F7E40 at [r4], zeroes its fields, allocates 8+0x40*n bytes (10CEE0; n from the stack) and constructs n elements via 100118 (function 4A3734), then builds a 0x10-entry object with 4A2704 on a 10CF28 block. |
+| 004A6C60 | 56 | a | - | 4C870C | Appends an 8-byte pair (r1, r2) to the array at object+8 at index [object+4], then increments the count at [object+4]; no calls. |
+| 004A6C98 | 52 | a | - | 4C870C | Sets [r0] to r1, allocates r1*8 bytes with allocator 0x10CEE0 (align 4) into [r0+8], and zeroes [r0+4]. |
+| 004A6D24 | 68 | a | - | 4C870C | Stores vtable 0x6F7FD8 at [r0] and r3 at [r0+4], allocates r3*4 bytes with 0x10CEE0 into [r0+8], calls 0x1164F4 (64 B C runtime) on it; r1 stored at [r0+0xC]. |
+| 004A7548 | 184 | a | - | 4C870C | Constructor: vtable 0x6F7FE4 at [r0], self-linked list head at [r0+4], count 0, [r0+0x18]=0x100; allocates 0x4808 bytes (0x10CEE0) and calls 0x100118 on it; then allocates 0x10 bytes (0x10CF28) and calls 0x4A6D24 with it. |
+| 004AB4D0 | 120 | a | - | 4AB4D0 | Lazy singleton at 0x70BD68: if null, allocates 0x14 bytes, builds an object with vtable 0x6F8000 (0x10DA7C, 168 B), allocates 0x1F4 bytes and calls 0x3303D4 on it; returns the singleton. |
+| 004ADEDC | 264 | a | - | 4AE0E0 | Allocates a 0x24-byte object with vtable 0x6F5920 (fields zeroed) into [r0+0x18], builds stack strings "World" (0x69E92C) and "World/Message" (0x69E958), calls 0x1E1EDC (engine, 1384 B) with global 0x712538, then 0x490724 (588 B). |
+| 004AE0E0 | 100 | a | - | 4AE0E0 | Lazy singleton at 0x70D7D0: if null, allocates 0x68 bytes, builds an object with vtable 0x6F8020 (0x10DA7C), calls 0x4AF18C on it, and stores the result in the singleton slot. |
+| 004AE144 | 924 | a | - | 4AE0E0 | Builds the named-list setup from "World" (0x69E92C) through 0x1E1EDC and the string helpers, takes an entry count from 0x56128C, allocates count*0x54 bytes into [r8+0x3C] and the count into [r8+0x48], then links per-entry nodes via 0x687F18 (460 B). |
+| 004AE81C | 2020 | a | - | 4AE0E0 | Second list builder from "World" (0x69E92C) and 0x1E1EDC: allocates count*8 bytes, per entry a 0xC-byte node (0x10BAB4) with its name copied by 0x10E3C4 (352 B, C runtime); fills [r8+0x14], [r8+0x1C], [r8+0x20], [r8+0x28], [r8+0x2C], [r8+0x34]. |
+| 004AF000 | 376 | a | F | 4AE0E0 | Loads a message list: calls the object's slot +8, then for each entry formats "%s.msbf" (0x69E940) with 0x689794 and calls 0x1E1EDC with "World/Flow" (0x69E934); the file read itself is inside 0x1E1EDC, not visible here. |
+| 004AF18C | 276 | a | - | 4AE0E0 | Constructor of the message manager ('MsgMgr::Boot', 0x69E968): zeroes fields +0x10..+0x64, makes an object via 0x4A107C, runs 0x4ADEDC, 0x4AE144 and 0x4AE81C on it, calls its slot +0x14. |
+| 004AF2A0 | 240 | a | - | 4AE0E0 | Looks up a named entry through 0x1E1EDC (global 0x712538, strings 0x6C57E0, 0x6F5988) and passes the result and the original r3 to 0x490988 (120 B); returns 1. |
+| 004AF390 | 32 | a | - | 4AE0E0 | Constructor: zeroes [r0], [r0+8] and [r0+0xC], stores vtable 0x6F4F10 at [r0+4]. |
+| 004AF3B0 | 20 | a | - | 4AE0E0 | Returns its argument unchanged (adds 4 then subtracts 4); no calls. |
+| 004B070C | 16 | a | - | 4C870C | Table lookup: returns the word at index r0 of the table at 0x709B0C (load at 0x709B0C + r0*4). |
+| 004B9958 | 40 | a | - | 12D18C | Calls 0x12ED04 (52 B, unknown) with r0 read from global 0x70B800, then stores r1 (arg) at [r0+0x68]. |
+| 004B9A10 | 136 | a | - | 12DF9C | Sets up a list object at +0x38 of the object returned by 0x1B6E04: name "x/X" (0x6EB32C), self-linked list heads, count 2, [+0x54]=4, [+0x64]=0x18, byte r1 at [+0x70], OR 0x180 into [+0x18]. |
+| 004C870C | 1008 | a | - | 4C870C | Constructor of a large object (fields +0x10 to +0x38): builds 0x40-byte table via 0x4A3B28, several 0x4A25E4 entries, 0x19 and 0xA arrays, a 0x40-slot loop via 0x120024 (1684 B, enemies), and the 0x4A7548 object (0x28 B). |
+| 004C8E10 | 192 | a | - | 4C8E10 | Lazy singleton at 0x70A500: if null, allocates 0x29C bytes, builds an object with vtable 0x6F8070 (0x10DA7C), stores 0x6E36FC at +0x28, and calls 0x100118 with 0x18 bytes and 0x4C86E8 (36 B). |
+| 004CE68C | 172 | a | - | 272570 | Looks up entry r1 in the table at [r0+0x64] (count at [r0+0x5C]), sets [r2+0x1C] to that item's +0xA8 pointer plus 4 and releases the old one (0x10F1F8, 0x10F1DC); sets the flag at [r2+0x38] to 1. |
+| 004CF478 | 156 | a | - | 272570 | Sets the byte at [r0+0x30] to r1 under the lock at global 0x70B960+0x2800+0x3C8 (0x10C0B8 and 0x10EEE0, sdk/system); when r1 is 0 and [r0+0x4C] is null, makes it via 0x1300D4 (96 B). |
+| 004D0134 | 96 | a | - | 1B8DCC | Loops over the [r0+0x5C] entries of the table at [r0+0x64]: writes byte r1 at [item+0x89] and replaces bits 0x30000000 of [item+0x7C] with (r1 & 3) << 28. |
+| 004D08D4 | 392 | a | - | 272570 | Enemies-subsystem constructor: makes an object in r0's block with 0x10DA7C (168 B), vtable 0x6EBEF0, copies 12 bytes from 0x7A9254 to +0x74 and 8 floats from 0x7A95DC to +0xE0, and sets fields up to +0x174; calls 0x1119F4 and 0x26F124 (72 B). |
+| 00503A8C | 336 | a | - | 503A8C | Sets up the "World" resource at r0+0x120 and 0x16C: calls 0x48B8B8 (220 B), 0x3FD6D8, 0x1E1EDC (global 0x712538) and 0x3FDFF4 (80 B), zeroes +0x10..+0x54 entries, then calls 0x503CA4 with r1=2. |
+| 00503BE4 | 100 | a | - | 503BE4 | Lazy singleton at 0x70B898: if null, allocates 0x170 bytes, builds an object with vtable 0x6F8144 (0x10DA7C) and calls 0x503E54 on it; returns the singleton. |
+| 00503CA4 | 432 | a | - | 503A8C | Stores a resource pointer into slot r1 (of 0x11 slots at +0x10) from table 0x74F5C0 (8-byte entries); if the entry's name is set, loads it via 0x1E1EDC and appends r1 to a ring buffer at +0x54, else copies [r0+0x18]. |
+| 00503E54 | 252 | a | - | 503BE4 | Initializes a sub-object at +0x54 (vtable 0x6E36D4, 0x11-entry table cleared), calls 0x3FE194 and 0x3FE044 (44 B), makes a 0x20-byte buffer with 0x10CE7C and stores vtable 0x6F5CE4 in it. |
+| 0050450C | 104 | a | - | 50450C | Lazy singleton at 0x70B9E8: if null, allocates 0x718 bytes, builds an object with vtable 0x6F8154 (0x10DA7C) and calls 0x504698 on it; returns the singleton. |
+| 00504698 | 364 | a | - | 50450C | Initializes an object block: zeroes fields, builds a 0x25-step index table via 0x10B3EC (32 B), calls 0x498624 (220 B) and 0x498564 (192 B), both graphics-code and not visible here, then copies 0x88 to 0xB4 fields from the result. |
+| 00504C5C | 100 | a | - | 504C5C | Lazy singleton at 0x70BC20: if null, allocates 0x118 bytes, builds an object with vtable 0x6F8164 (0x10DA7C) and calls 0x50547C (392 B) on it; returns the singleton. |
+| 00504CC0 | 136 | a | - | 272570 | One-time getter: calls 0x1E1064 (452 B) on global 0x712538; a once flag at 0x7261F4 guards a 0x100174 call that stores vtable 0x6F5D44 at 0x7261F8; returns r4 if its slot-0 call succeeds, else 0. |
+| 00504D48 | 392 | a | - | 505094 | Loads a named resource: copies fields of the struct at r1 onto the stack, calls 0x1E1EDC on global 0x712538, and uses the same once-flag guard (0x7261F4, vtable 0x6F5D44 at 0x7261F8) as 0x504CC0. |
+| 00504ED0 | 452 | b | G | 16E5A0 | Runs only when r1 is in 0x1F000000-0x1F5FFFFF (the GPU's VRAM range) and r2 is nonzero: locks (0x10C0B8), copies r2 bytes (0x10E3C4) and drives GPU buffer calls 0x5FF398, 0x6013F0, 0x5FF7F0, 0x5FF418, then unlocks (0x10EEE0). |
+| 00505094 | 456 | a | - | 505094 | Loads two resources through 0x504D48 into [r8+0xB0] and [r8+0xB4], allocates a count*4 table (0x10CEE0) at [r8+0x14] with count at [r8+0x10], and calls 0x50525C (452 B, graphics-code) per entry. |
+| 0050525C | 452 | a | - | 505094 | Makes a 0x48-byte record (0x10CF28) with byte defaults 0, 2, 0xFF, 0xFF in each of eight 8-byte slots, fills eight entries via 0x5616A0 (360 B, graphics-code), and stores it at [r5+0x14+r6*4]. |
+| 0050547C | 392 | a | - | 504C5C | Constructor: zeroes fields, makes two sub-objects with 0x10CE7C (84 B) and vtables 0x6F5CE4 and 0x6F5BF8, calls 0x48B8B8 (220 B) twice and 0x5FF938 (116 B), and returns r0-0xFC. |
+| 005189DC | 352 | a | - | 1B8DCC | Constructor: vtable 0x6D78B4 then 0x6EF508, zeroes fields from +0x78, packs bitfields into [+0x7C], stores r2 at [+0x78], and calls 0x100118 with 0x273AA4 (24 B) and size 0x10. |
+| 00522E1C | 96 | a | - | 272570 | Calls virtual slot 0x18 on the object at [r4+0x54] (global 0x715210 via 0x10DB90 when r2 is zero), then 0x566350 (440 B) with r4+0x4C. |
+| 00522E7C | 200 | a | - | 272570 | Same pattern as 0x522E1C with two virtual slot 0x18 calls on [r5+0x4C] and [r5+0x50], then 0x566A28 (488 B); then for each 340-byte entry of the list at [r4] clears halfword bit 0x100 when bit 0x1 is clear. |
+| 00533400 | 240 | a | - | 272570 | Searches a list at [r0+0xC8] for an entry whose name matches the string at [r4+4] (virtual calls, compared byte by byte up to 0x40000); returns 1 if found, else 0. |
+| 00560CC8 | 140 | a | - | 272570 | Binary search in a sorted table of 8-byte entries at [r0] (count = word >> 8) for key r2 (low 24 bits); on a match stores the entry's high byte at [r1+4] and its word at [r1], returns 1; else 0. |
+| 00560D54 | 68 | a | - | 272570 | Reads the 8-byte entry r2 of the table at [r0] (count = word >> 8, must be above 0; no index check): stores its high byte at [r1+4] and its second word at [r1]; returns 1, or 0 for an empty table. |
+| 00560D98 | 88 | a | - | 272570 | Reads entry r2 of the table at [r0] if 0 <= r2 < count (count = word >> 8): byte at +4+r2 goes to [r1+4], word at the aligned offset plus r2*4 goes to [r1]; returns 1, else 0. |
+| 00560DF0 | 108 | a | - | 272570 | Binary search over the sorted offset table at [r0] (count = word >> 8), comparing the string at r1 with each entry through 0x10FBAC (188 B, C runtime); returns the matching index or -1. |
+| 00560E5C | 24 | a | - | 4AE0E0 | Returns a pointer from an offset table: base = [r0], result = base + ([base + 4 + r1*4]). |
+| 00560E74 | 60 | a | - | 272570 | Reads one tagged value through 0x560FDC; if the tag at +4 is 0xD1, stores the word at [r1] and returns 1, else 0. |
+| 00560EF8 | 108 | a | - | 272570 | Reads one tagged value through 0x560FDC: tag 0xC0 or 0xC1 yields the tag and base+offset, 0xFF yields the base and 0, other tags yield 0; returns 1 if the first word is nonzero. |
+| 00560FDC | 132 | a | - | 272570 | Tag 0xC1 at [r0+4]: finds index r2 through 0x560DF0 (sorted name search) and reads the entry through 0x560CC8 into r1; returns 1 on success, else 0. |
+| 005610A8 | 108 | a | - | 272570 | Same shape as 0x560EF8, reading its tagged value through 0x5611C0 (108 B) instead. |
+| 005611C0 | 108 | a | - | 272570 | Reads the tagged value at [r0+4]: tag 0xC0 goes to 0x560D98 (index read), tag 0xC1 to 0x560D54 (entry read), any other tag returns 0. |
+| 0056122C | 96 | a | - | 4AE0E0 | Reads a tagged value through 0x5611C0; if its tag is 0xA0, stores the base-plus-offset pointer (via 0x560E5C) at [r1] and returns 1, else 0. |
+| 0056128C | 44 | a | - | 4AE0E0 | Returns the entry count (word >> 8) of the table at [r0+4] when its tag byte is 0xC0 or 0xC1, else 0. |
+| 005616A0 | 360 | a | - | 505094 | Looks up a name at r1 in an 8-byte-record table (names compared by 0x11629C, a 0x2E or NUL end), fills a 4-byte output (bytes at +1..+3 and a pointer at +4) from the record, and returns 1 if found, else 0. |
+| 00561C34 | 500 | b | G | 12D18C | PICA200 command-list writer: stores header and value words (0x000F0040, 0x00E40000, 0x00030100, 0x000F0104 and others) into the buffer at r1 for the state at r0, and calls 0x561EB4, 0x562530, 0x562060. |
+| 00561E28 | 140 | b | G | 16B550 | PICA200 command-list writer: stores header words 0x000F0105 and 0x000F0106 with packed state bytes into the buffer at r1; when r2 is nonzero calls 0x562280. |
+| 00561EB4 | 192 | b | G | 16B550 | PICA200 command-list writer: stores header words 0x00E40100, 0x000F0101 and 0x00030100 with packed state into the buffer at r1; when r2 is nonzero calls 0x562280. |
+| 00561F74 | 124 | b | G | 16B550 | PICA200 command-list writer: stores header 0x000F0040 with a packed state value into the buffer at r1; when r2 is nonzero calls 0x562280. |
+| 00561FF0 | 112 | b | G | 16B550 | PICA200 command-list writer: stores headers 0x00E40000, 0x00030100, 0x000F0101 and 0x000F0102 with a state byte into the buffer at r1; when r2 is nonzero calls 0x562280. |
+| 00562060 | 544 | b | G | 12D18C | Converts a float (and a second float scaled by a bit count) into PICA200 fixed-point command words and stores them with header 0x000F006D into the buffer at r1. |
+| 00562280 | 432 | b | G | 16B550 | PICA200 command-list writer: stores headers 0x000F0111 and 0x00010112 with packed state (bits at [r4+0x18], [r4+0x50], [r4+0x54]) into the buffer at r1. |
+| 00562430 | 88 | b | G | 16B550 | PICA200 command-list writer: stores header 0x00030104 with a packed state word from the bytes at r0 into the buffer at r1; when r2 is nonzero calls 0x562280. |
+| 00562488 | 168 | b | G | 16B550 | PICA200 command-list writer: stores header 0x000F0107 with bits taken from the bytes at r0 and the flags at [r4+0x50] into the buffer at r1; when r2 is nonzero calls 0x562280. |
+| 00562530 | 400 | b | G | 16B550 | PICA200 command-list writer: stores headers 0xE40103, 0x00010100, 0x00200080, 0x000F008B and 0x000F0130 with values converted from floats at r0 (scaled, clamped to 0xFF or 0xFFFFFFFF) into the buffer at r1. |
+| 00562B24 | 568 | b | G | 2C2574 | Fills the GPU command list for one layer at r1: calls 0x3CD000 (240 B, sdk/system) and 0x562D5C twice, writes the headers 0x000F029B, 0x000F028F, 0x000F02CB, 0x000F02BF, 0x000F02B0, 0x00020229 and 0x00020253 with 0x110D44 copies. |
+| 00562D5C | 160 | b | G | 2C2574 | Writes a PICA upload block: a header 0xFFF00000 plus the count and register id, a copy of the data by 0x110D44 (116 B, C runtime), and the 0xEAD0FEAD marker word, repeated in chunks of 0x80 words. |
+| 00562DFC | 360 | a | - | 2C2574 | Same name lookup as 0x5616A0 over a record table at [r0] (record at +0xC instead of +0x10): fills the output's bytes at +1..+3 and a pointer at +4 and returns 1 if found, else 0. |
+| 00562F64 | 356 | b | G | 2C2574 | PICA200 command-list writer: when r2 is nonzero calls 0x3CD000 (240 B, sdk/system); writes headers 0x000F0280, 0x000F02B0, 0x00020229 and 0x00020253 and copies data with 0x110D44. |
+| 00563170 | 176 | b | G | 16E5A0 | Packs six clamped index and count values from the struct at r0 into two words and writes them as a PICA command pair with header 0x802F0065 into the buffer at r1; returns the pointer past them. |
+| 00563918 | 324 | b | G | 16B550 | Packs six 8-byte records of the struct at r0 into PICA command words (headers 0x000200E0 and 0x000F00FD) written to the buffer at r1; returns the pointer past them. |
+| 00564ABC | 212 | a | - | 272570 | Walks a 12-byte-node tree at [r0+4] (the bitmap at r1 picks the branch, limit r2), compares a name with 0x10FBAC (C runtime) at the leaf; returns the node offset / 12, or 0xFFFF if not found. |
+| 00566350 | 440 | a | - | 272570 | Reads four counts through 0x3FB500 (60 B, not visible) from the struct at r4, derives table sizes into [r7+4], [r7+0xC], [r7+0x14], [r7+0x18] and [r7+0x20], then calls 0x566750 (728 B) and 0x114F58 (284 B, engine) per entry. |
+| 00566508 | 460 | a | - | 272570 | Copies one 44-byte entry (index r1 from the table at [r0+0x34]) into the record at r2: flag halfwords, six words at +0x3C..+0x4C, float vectors at +0xE8, +0x100 and +0x118, and sub-entry pointers at +0x130..+0x150. |
+| 00566750 | 728 | a | - | 272570 | For each of [sb+0x10] records (0x40-byte stride), scales three floats by a constant, wraps them into range (limit 0x47800000, 65536.0), indexes a 16-byte-entry table at 0x6A6D54, builds a 3x3 float matrix and calls 0x114E74 (228 B, engine). |
+| 00566A28 | 488 | a | - | 272570 | Sizes and allocates per-layer arrays: counts through 0x3FB500 (60 B), 0x110710 (48 B) for sizes, 340-byte (0x154) records initialized through 0x100118 with 0x3E6760 and 0x3FB53C, then calls 0x566508 per record. |
+| 005675BC | 376 | a | - | 272570 | For each entry of the array at [r0+0xC] (count at [r0+0x10]), looks up a 16-bit index from [r2] and sets status bits (0x200, 0x400, 0x800, 0x1000, 0x2000, 0x4000, 0x8000) in the halfword at [r3] by a jump table on the type byte. |
+| 005689B4 | 16 | a | - | 12D18C | Returns the halfword at [[r0+8]+0xA], or 0 when [r0+8] is null. |
+| 005689C4 | 20 | a | - | 12D18C | Returns [r0+8] plus its word at +0x10 (a pointer), or 0 when [r0+8] is null. |
+| 005689D8 | 16 | a | - | 12D18C | Returns the halfword at [[r0+0xC]+0xC], or 0 when [r0+0xC] is null. |
+| 005689E8 | 20 | a | - | 12D18C | Returns [r0+0xC] plus its word at +8 (a pointer), or 0 when [r0+0xC] is null. |
+| 00568A68 | 60 | a | - | 12D18C | Calls virtual slot +0x24 on the object at r0; if the result is nonzero, tail-calls virtual slot +0x28 on it with r1 = 0. |
+| 00568B68 | 100 | a | - | 12D18C | Returns two floats: s0 from [r0+0x3C] and s1 from [r0+0x40], with sign and a scale chosen by the bits of byte [r0+0x47]. |
+| 00568BD8 | 1520 | a | - | 12D18C | Layout pass over 2D elements: builds float quads from the 0x20-byte entries at [r4+0x7C], uses 0x3E183C (144 B, engine) for offsets and calls 0x3FF2A8 (784 B) for entry types 3 and 4; writes bit masks to [r4+0x64..0x67]. |
+| 00569578 | 224 | a | - | 12D18C | Gets an object through 0x404550 (88 B), calls its slot +0x24, appends an entry (count at [r5+0x10] path) to the list at [sb+0x1C], then calls 0x3FE664 (612 B, engine) for each sub-entry. |
+| 0056F468 | 40 | a | - | 12D18C | Copies 64 bytes from the constant at 0x6A8164 into r1 with 0x110D44 (C runtime copy) and returns r1+0x40. |
+| 005807BC | 80 | a | - | 12D18C | Walks the circular list at [r0+4] (node base = node minus r5), calling the comparator r3 on each node with r1; returns the first matching node, or 0. |
+| 00580844 | 12 | a | - | 580844 | Returns the word at [[r0+0x5C]+0x20]; no calls. |
+| 005808BC | 36 | b | - | 2610A0 | Reads the system tick through svc 0x28 and stores its 64-bit difference from the 64-bit value at r1 into r0 (sdk/system timer). |
+| 00580AE8 | 360 | a | - | 16E5A0 | Computes two floats from the element at r0 (type byte at +0x14, six cases) and writes them to r1 scaled by the floats at r2+4 and r2+8 (divides). |
+| 00580C50 | 140 | a | - | 16E5A0 | Computes two float extents from the element at r0 (end minus start at +0xC/+4 and +0x10/+8) into r1, then branches on the type byte at +0x14. |
+| 00580CDC | 8 | a | - | 16E5A0 | Returns its second argument unchanged (mov r0, r1). |
+| 00580CE4 | 116 | c | - | 16E5A0 | If global 0x715148 is set, computes a 4-float rect with 0x580AE8 and 0x580C50 and calls virtual slots +0xC and +0x10 of the object at global 0x715160; that object is not visible here. |
+| 00580FEC | 36 | c | - | 16E5A0 | Calls 0x10E294 (16 B, sdk/system, not visible) on [r0+0x24] and returns 1 if it equals the word at [r0+0x20], else 0; what 0x10E294 does is not visible. |
+| 00584CA8 | 32 | a | - | 272570 | Returns the address of field r2 of the 340-byte record r1 in the table at [[r0+0x20]], plus 0x24; no calls. |
+| 0058FA5C | 68 | a | - | 16E5A0 | If r0 is nonzero, looks it up with 0x10E2A4 (268 B, engine) on the object at global 0x715210 and tail-calls that object's slot +0x1C with r1 = r0 when found. |
+| 0058FAAC | 64 | a | - | 504C5C | Gets the object at global 0x715210 through 0x10DB90 (32 B, engine) and tail-calls its slot +0x18 with r1 = r0 and r2 = r1 argument. |
+| 00590DEC | 220 | a | - | 2E2F78 | Float remainder-style helper: tests both inputs for zero and inf/NaN exponent bits, calls 0x691F88 (252 B) for the general case, and returns s0 minus a signed multiple of s1; the zero-divisor path calls 0x100986. |
+| 005FF314 | 132 | b | G | 2E2F78 | GPU command-queue writer: appends a 28-byte command (type byte 0, then r0, r1, r2) to the buffer at [queue+0x18] for the queue at global 0x79CAB8+0x9C, under 0x3E3F00/0x3E3F10 (4 B, sdk/system); calls 0x60226C when the queue is current. |
+| 005FF398 | 128 | b | G | 16E5A0 | GPU command-queue writer: appends a 28-byte command (type byte 0, then r1, r2, r3) to the queue at [r0+0x18], under 0x3E3F00/0x3E3F10; calls 0x60226C when the queue is current. |
+| 005FF7F0 | 96 | b | G | 504C5C | Resets a GPU command-queue object at r0: clears its buffer of (count * 28) bytes with 0x110490 (84 B, C runtime clear) and zeroes its counters at +0x0C..+0x34. |
+| 005FF938 | 116 | b | G | 504C5C | Initializes a GPU command-queue object at r0: clears its 0x44-byte struct with 0x110490, sets the capacity word at +0x2C to 0x300, stores its arguments, and clears the buffer of count * 28 bytes. |
+| 00600614 | 16 | b | - | 2E2F78 | Returns the byte at 0x79CAB8+0x10 of the GPU queue singleton. |
+| 00600624 | 16 | b | - | 16E5A0 | Returns the byte at 0x79CAB8+0x11 of the GPU queue singleton. |
+| 00600634 | 44 | b | - | 16E5A0 | Returns 1 when r0 is the current queue at [0x79CAB8+0xA0] and its byte +0x11 is set, else 0. |
+| 00601390 | 96 | b | G | 16E5A0 | Makes the queue at [0x79CAB8+0x9C] current (store at +0xA0) when byte +0x11 is clear and entries are pending; when its word +0x2C is 0x300 it flushes through 0x60226C under 0x3E3F00/0x3E3F10. |
+| 006013F0 | 96 | b | G | 16E5A0 | Makes r0 the current GPU queue when byte +0x11 is clear and entries are pending; when its word +0x2C is 0x300 it flushes through 0x60226C under 0x3E3F00/0x3E3F10. |
+| 00601600 | 88 | b | G | 16E5A0 | If a current queue is set, under 0x3E3F00/0x3E3F10 writes byte 1 into its buffer at [+0x18] (a fixed offset of -0x19 plus entry * 28) and sets byte +0x18 of the singleton. |
+| 0060191C | 4 | b | - | 16E5A0 | Tail-calls 0x3E3C88 (40 B, sdk/system); what that SDK call does is not visible here. |
+| 00601920 | 20 | b | - | 16E5A0 | Calls 0x3E32EC (128 B, sdk/system) with a stack word of 1; the SDK function's purpose is not visible here. |
+| 00601954 | 32 | b | - | 16E5A0 | Forwards five argument words to 0x3E3AFC (108 B, sdk/system), called from the GPU queue flush; the SDK function's purpose is not visible here. |
+| 00601974 | 32 | b | - | 16E5A0 | Forwards six argument words to 0x3E356C (112 B, sdk/system), called from the GPU queue flush; the SDK function's purpose is not visible here. |
+| 00601994 | 32 | b | - | 16E5A0 | Forwards six argument words to 0x3E36E0 (100 B, sdk/system), called from the GPU queue flush; the SDK function's purpose is not visible here. |
+| 0060226C | 612 | b | G | 16E5A0 | GPU command-queue flush: walks the current queue at [0x79CAB8+0xA0] (28-byte entries with type bytes 0 to 5) and hands each to 0x601920, 0x3E3610, 0x601954, 0x601974 or 0x601994; sets [0x79CAB8+0x18] when an entry's flag byte is 1. |
+| 0065EDC8 | 324 | a | - | 12DF9C | Enemies-subsystem state change: calls the handler from the table at [r4+0x20] for the current id at [r4+4] (blx), stores the new id, rebuilds the entry at [r4+0xC] and calls 0x10BEB4 (16 B, graphics-code, not visible). |
+| 00687F18 | 460 | a | - | 4AE0E0 | Tree insert and rebalance for a keyed map: compares keys through 0x69190C (204 B), relinks the nodes at +4 and +8, sets the colour byte at +0xC and calls the node's vtable slot +8 when a node is unlinked. |
+| 00689578 | 108 | a | - | 503A8C | String-buffer constructor: stores vtable 0x6F6F84 at [r0], makes an 0x80-byte buffer at [r0+8] with its pointer at [r0+4], clears it, and calls 0x111A20 (68 B, C runtime). |
+| 006896BC | 108 | a | - | 1B8DCC | String-buffer constructor: stores vtable 0x6F6FC0 at [r0], makes a 0x20-byte buffer at [r0+8] with its pointer at [r0+4], clears it, and calls 0x111A20 (68 B, C runtime). |
+| 00689794 | 108 | a | - | 2E2F78 | String-buffer constructor: stores vtable 0x6F6FE8 at [r0], makes a 0x40-byte buffer at [r0+8] with its pointer at [r0+4], clears it, and calls 0x111A20 (68 B, C runtime). |
+| 00689894 | 148 | a | - | 272570 | Copies a string from the source object at r1 (virtual slot +8 calls) into a buffer of r2 bytes, scanning for its NUL up to 0x40000 when r2 is negative, through 0x10E3C4 (352 B, C runtime), then writes the terminator. |
+| 0069149C | 196 | a | - | 4AE0E0 | Looks up a string key (r2) in the node tree at r1, comparing keys with virtual slot +8 calls and walking the +4 and +8 links; returns the matching node or 0. |
+| 0069190C | 204 | a | - | 4AE0E0 | Compares two strings (signed bytes, up to 0x40000 characters) through virtual slot +8 calls and returns -1, 0 or 1 by the first difference. |
+| 00691F88 | 252 | a | - | 2E2F78 | Soft-float remainder on raw IEEE single bits (sign, exponent and mantissa shifts, clz normalization); special values go to 0x692084 (44 B). |
+| 00692084 | 44 | a | - | 2E2F78 | Special-case tail of 0x691F88: calls 0x114D80 (160 B, C runtime, not visible), then returns r0, 0 or the quiet NaN 0x7FC00000 by the NaN and zero tests on the operand bits. |
