@@ -6,6 +6,7 @@
 #include "game/sdk/kernel.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/task_mgr.h"
+#include "game/sead/task_scene.h"
 
 namespace objtest {
 
@@ -214,6 +215,22 @@ void writeMessageQueue(BlockImage& img, const Writer& q, const sead::MessageQueu
     }
 }
 
+// The list a test puts a task in (a head of the test's own at a 3DS address of its own).
+const sead::ListImpl* sTestList = nullptr;
+uint32_t sTestListAddr = 0;
+
+uint32_t treeAddrTask(const sead::TreeNode* t) {
+    return t ? blockAddr(static_cast<const sead::TTreeNode<sead::TaskBase*>*>(t)->data) + 0x10 : 0;
+}
+uint32_t mgrNodeAddr(const sead::ListNode* n) {
+    if (!n)
+        return 0;
+    if (sTestList && n == &sTestList->startEnd)
+        return sTestListAddr;
+    return blockAddr(static_cast<const sead::TListNode<sead::TaskBase>*>(n)->data) + 0x34;
+}
+uint32_t listHeadAddr(const sead::ListImpl* l) { return l && l == sTestList ? sTestListAddr : 0; }
+
 }  // namespace
 
 void setThreadLocal(uint32_t base, uint32_t step, uint32_t handleBase) {
@@ -222,19 +239,23 @@ void setThreadLocal(uint32_t base, uint32_t step, uint32_t handleBase) {
     gTlsHandleBase = handleBase;
 }
 
-void writeTask(BlockImage& img, const sead::NullFaderTask& t) {
-    const Writer w = img.block(&t);
+// A task's first 0x6C bytes (sead::TaskBase, 0x00109868): its name's text at `nameAddr`.
+static void writeTaskBase(BlockImage& img, const Writer& w, const sead::TaskBase& t, uint32_t vtable, uint32_t nameAddr) {
     const uint32_t me = w.address();
-    writeDisposer(w, t, 0x006F5654);
+    writeDisposer(w, t, vtable);
     w.u32(0x10, 0);
     w.u32(0x14, 0);
     w.u32(0x18, 0);
     w.u32(0x1C, 0);
     w.u32(0x20, me);
     w.u32(0x24, 0x006F5988);
-    w.u32(0x28, literal(t.name.cstr()));
+    w.u32(0x28, nameAddr);
     w.u32(0x2C, t.m2C);
     w.u32(0x30, t.m30);
+    if (sTestList) {   // the test's own list head, named where the test says it is
+        img.name(sTestList, sTestListAddr);
+        img.name(&sTestList->startEnd, sTestListAddr);
+    }
     writeMember(img, w.sub(0x34), t.mgrNode);
     for (int i = 0; i < 4; ++i)
         w.u32(0x44 + 4 * i, objectAddr(t.made.heaps[i]));
@@ -246,6 +267,12 @@ void writeTask(BlockImage& img, const sead::NullFaderTask& t) {
     w.u8(0x61, t.m61);
     w.u8(0x64, t.m64);
     w.u32(0x68, t.m68);
+}
+
+void writeTask(BlockImage& img, const sead::NullFaderTask& t) {
+    const Writer w = img.block(&t);
+    const uint32_t me = w.address();
+    writeTaskBase(img, w, t, 0x006F5654, literal(t.name.cstr()));
     w.u8(0x6C, t.state);
     w.u32(0x70, t.m70);
     // The create argument: 0x0049FA78 sets all but the bytes a word or an entry leaves over.
@@ -286,6 +313,27 @@ void writeTask(BlockImage& img, const sead::NullFaderTask& t) {
     w.u8(0x1E9, t.m1E9);
 }
 
+// A method tree node a scene task makes in place, its method a delegate of the task's own virtual function (the
+// delegate's 0x10 bytes at +0x2C: `vtable`, the task, and the pointer to member as the ARM ABI's pair).
+void writeSceneNode(const Writer& w, const sead::MethodTreeNode& n, uint32_t nameAddr, uint32_t delegateVtable,
+                    uint32_t task, uint32_t slot) {
+    writeDisposer(w, n, 0x006F5930);
+    w.u32(0x10, treeAddr(n.treeNode.parent));
+    w.u32(0x14, treeAddr(n.treeNode.child));
+    w.u32(0x18, treeAddr(n.treeNode.next));
+    w.u32(0x1C, treeAddr(n.treeNode.prev));
+    w.u32(0x20, n.objectAddress3ds);
+    w.u32(0x24, 0x006F5988);
+    w.u32(0x28, nameAddr);
+    w.u32(0x2C, delegateVtable);
+    w.u32(0x30, task);
+    w.u32(0x34, slot);   // the virtual function's offset in the vtable
+    w.u32(0x38, 1);      // the adjust word: virtual, no this-adjust
+    w.u32(0x3C, 0);
+    w.u32(0x44, n.pauseFlag);
+    w.u32(0x48, 0);
+    w.u32(0x4C, 0);
+}
 namespace {
 
 // A 0x80-byte create argument copied from main's: every byte, the bytes the original copies from main's stack as they
@@ -310,6 +358,11 @@ void writeCopiedArg(const Writer& a, const sead::TaskCreateArg& g) {
 }  // namespace
 
 void setLiterals(const std::map<std::string, uint32_t>& literals) { sLiterals = literals; }
+
+void setTestList(const sead::ListImpl* list, uint32_t address3ds) {
+    sTestList = list;
+    sTestListAddr = address3ds;
+}
 
 void writeRun(BlockImage& img, const sead::Framework105C64& fw) {
     const sead::MethodTreeMgr49546C* mtm = static_cast<const sead::MethodTreeMgr49546C*>(fw.methodTreeMgr);
@@ -427,6 +480,76 @@ void writeRun(BlockImage& img, const sead::Framework105C64& fw) {
         e.u32(0x90, 0);
         e.u32(0x94, me);
         e.u32(0x98, me);
+    }
+}
+
+
+void writeTask(BlockImage& img, const sead::AudioTask& t) {
+    const Writer w = img.block(&t);
+    const uint32_t me = w.address();
+    writeTaskBase(img, w, t, 0x006F7A30, 0x004A0910);
+    writeSceneNode(w.sub(0x6C), t.node, 0x004A0910, 0x006F7800, me, 0x58);
+    w.u8(0xBC, t.isInstance);
+    w.u32(0xC0, blockAddr(t.name2));
+    if (t.name2) {
+        const Writer n = img.block(t.name2);
+        n.u32(0, 0x006F5988);
+        n.u32(4, 0x004A0924);
+    }
+}
+
+void writeTask(BlockImage& img, const sead::TaskRender& t) {
+    const Writer w = img.block(&t);
+    const uint32_t me = w.address();
+    writeTaskBase(img, w, t, 0x006C7CA8, 0x0014CF5C);
+    writeSceneNode(w.sub(0x6C), t.node0, 0x0014CF5C, 0x006F7820, me, 0x58);
+    writeSceneNode(w.sub(0xBC), t.node1, 0x0014CF5C, 0x006F7820, me, 0x5C);
+    writeSceneNode(w.sub(0x10C), t.node2, 0x0014CF5C, 0x006F7820, me, 0x60);
+    writeSceneNode(w.sub(0x15C), t.node3, 0x0014CF5C, 0x006F7850, me, 0x68);
+    w.u8(0x1AC, t.isInstance);
+    w.u32(0x1B0, t.m1B0);
+    w.u32(0x1B4, t.m1B4);
+    w.u32(0x1B8, t.m1B8);
+    w.u32(0x1BC, t.m1BC);
+    w.u32(0x1C0, t.m1C0);
+    w.u32(0x1C4, me + 0x1D4);
+    w.u32(0x1C8, t.m1C8);
+    w.u32(0x1CC, t.m1CC);
+    w.u32(0x1D0, t.m1D0);
+    w.u8(0x210, t.m210);
+    w.u8(0x211, t.m211);
+    w.u32(0x214, t.m214);
+    for (int i = 0; i < 3; ++i)
+        w.u32(0x218 + 4 * i, t.m218[i]);
+    w.u32(0x224, t.m224);
+}
+
+// The words a task's destruction changes, whole (the test compares them before and after): its tree links, its place
+// in a list and its state, and each node's tree links.
+void writeTaskLinks(BlockImage& img, const sead::TaskBase& t, const sead::MethodTreeNode* const* nodes, int nodeCount) {
+    const Writer w = img.at(blockAddr(&t) + 0x10);
+    w.u32(0, treeAddrTask(t.treeNode.parent));
+    w.u32(4, treeAddrTask(t.treeNode.child));
+    w.u32(8, treeAddrTask(t.treeNode.next));
+    w.u32(0xC, treeAddrTask(t.treeNode.prev));
+    const Writer l = img.at(blockAddr(&t) + 0x34);
+    l.u32(0, mgrNodeAddr(t.mgrNode.prev));
+    l.u32(4, mgrNodeAddr(t.mgrNode.next));
+    l.u32(8, blockAddr(&t));
+    l.u32(0xC, listHeadAddr(t.mgrNode.list));
+    img.at(blockAddr(&t) + 0x60).u8(0, t.m60);
+    if (sTestList) {
+        const Writer h = img.at(sTestListAddr);
+        h.u32(0, mgrNodeAddr(sTestList->startEnd.prev));
+        h.u32(4, mgrNodeAddr(sTestList->startEnd.next));
+        h.u32(8, uint32_t(sTestList->count));
+    }
+    for (int i = 0; i < nodeCount; ++i) {
+        const Writer n = img.at(nodes[i]->objectAddress3ds + 0x10);
+        n.u32(0, treeAddr(nodes[i]->treeNode.parent));
+        n.u32(4, treeAddr(nodes[i]->treeNode.child));
+        n.u32(8, treeAddr(nodes[i]->treeNode.next));
+        n.u32(0xC, treeAddr(nodes[i]->treeNode.prev));
     }
 }
 

@@ -2806,3 +2806,24 @@ address	status	ported_where	reaching_tests	story	note
 005919C4	full	src/crt/arm_mathf.h albw_crt::mathf_detail::reduceLarge	mathf_reduce,mathf_sinf,mathf_cosf,mathf_tanf	ALBW-140	decompiled by hand from the machine code (armcc mathlib); against the original in Unicorn, bit for bit with errno, every branch reached
 00590EC8	full	src/crt/arm_mathf.h albw_crt::powf	mathf_powf	ALBW-140	decompiled by hand from the machine code (armcc mathlib); against the original in Unicorn, bit for bit with errno, every branch reached but one in its tail (0x00591550)
 00591550	full	src/crt/arm_mathf.h albw_crt::powf (its tail)	mathf_powf	ALBW-140	part of 0x00590EC8, not a function of its own: powf's tail (two steps of scaling, overflow and underflow); decompiled by hand from the machine code (armcc mathlib); against the original in Unicorn, bit for bit with errno, every branch reached but one, which flush-to-zero makes unreachable
+0014B1B0	full	src/game/sead/task_scene.cpp sead::TaskRender::makeInstance	startup_scene	ALBW-135	the render task takes the global instance place (0x00712F70) and sets its flag
+0014CEE4	full	src/game/sead/task_scene.cpp sead::TaskRender::TaskRender	startup_scene	ALBW-135	the render task: every byte of the block, in heaps of every size around its need
+0014CF70	full	src/game/sead/task_scene.cpp sead::TaskRender::~TaskRender	startup_scene	ALBW-135	instance word cleared only for the instance; the nodes, the tree and the list left as the original leaves them
+0048D088	full	src/game/sead/task_scene.cpp sead::Task48D088::Task48D088	startup_scene	ALBW-135	the scene task base: one method tree node and its delegate
+0048D1B0	full	src/game/sead/task_scene.cpp sead::Task48D088::~Task48D088	startup_scene	ALBW-135	the node destroyed, then the task base
+004900D0	full	src/game/sead/task_scene.cpp sead::Task4900D0::Task4900D0	startup_scene	ALBW-135	three method tree nodes and their delegates
+00490298	partial	src/game/sead/task_scene.cpp sead::Task4900D0::~Task4900D0	startup_scene	ALBW-135	not called by the tasks made here (0x0049FF98 inlines the same node sequence, which is checked); this function itself is not run
+00490C38	full	src/game/sead/method_tree.cpp sead::MethodTreeNode::~MethodTreeNode	startup_scene	ALBW-135	children and siblings freed of their lock, links cleared; checked with nodes below and beside, alone and in a task; the locked path (a node with a lock) is not checked here
+00490CA8	partial	src/game/sead/method_tree.cpp sead::MethodTreeNode::~MethodTreeNode	startup_scene	ALBW-135	its body is 0x00490C38 behind one vtable word; the call itself is not run by the tests
+0049E800	partial	src/game/sead/task_scene.cpp sead::AudioParts::takeDown	startup_scene	ALBW-135	checked with the pair set both ways; its only caller (0x004A0928) never calls it with the first of the pair null
+0049FAD8	partial	src/game/sead/task.cpp sead::TaskBase::~TaskBase	startup_scene	ALBW-135	checked with no task manager: the children-destroyed-by-manager loop (0x0049D83C) is not run
+0049FCA8	full	src/game/sead/method_tree.cpp sead::TreeNode::clearLinksBelow	startup_scene	ALBW-135	checked with nodes below nodes, one and two at a time
+0049FCE8	full	src/game/sead/method_tree.cpp sead::TreeNode::clearChildren	startup_scene	ALBW-135	checked with no child, one and two children, and grandchildren
+0049FE74	full	src/game/sead/task_scene.cpp sead::Task49FE74::Task49FE74	startup_scene	ALBW-135	four method tree nodes and their delegates
+0049FF98	full	src/game/sead/task_scene.cpp sead::Task49FE74::~Task49FE74	startup_scene	ALBW-135	the four nodes destroyed in order and the task base after them
+004A07BC	full	src/game/sead/task_scene.cpp sead::AudioTask::makeInstance	startup_scene	ALBW-135	the audio task takes the global instance place (0x00714E58)
+004A08BC	full	src/game/sead/task_scene.cpp sead::AudioTask::AudioTask	startup_scene	ALBW-135	the audio task with its empty name, in heaps of every size around its need
+004A0928	partial	src/game/sead/task_scene.cpp sead::AudioTask::~AudioTask	startup_scene	ALBW-135	checked except with the name pointer null (a name that was not made), which no case reaches
+0058FA5C	partial	src/game/sead/heap.cpp sead::freeBlock	startup_scene	ALBW-135	checked with a block in a heap; null and a block no heap holds are not run
+0068821C	full	src/game/sead/task_scene.cpp sead::createTaskRender	startup_scene	ALBW-135	the factory the root task registers for the render task; a heap index other than 0 stops as the original faults
+006887E0	full	src/game/sead/task_scene.cpp sead::createAudioTask	startup_scene	ALBW-135	the factory the root task registers for the audio task

@@ -73,6 +73,8 @@ public:
     bool changeTaskState(TaskBase* task, int32_t state);
     // 0x0049D0D8: the task out of its list and into `list`, before the first task of a lower priority (+0x61).
     void insertTask(ListImpl& list, TaskBase* task);
+    // 0x0049D83C: under the method tree's lock, the task killed (0x0049D774). Not ported: stops the program.
+    void destroyTask(TaskBase* task);
 
     CriticalSection cs;       // +0x04
     Framework* framework;     // +0x20

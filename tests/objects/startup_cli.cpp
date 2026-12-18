@@ -33,6 +33,7 @@
 #include "game/sead/random.h"
 #include "game/sead/resource_mgr.h"
 #include "game/sead/task_mgr.h"
+#include "game/sead/task_scene.h"
 #include "game/sead/thread.h"
 #include "game/sound/sound_system.h"
 #include "gfx_image.h"
@@ -50,6 +51,16 @@ namespace {
 constexpr uint32_t kDeviceSize = 0x3850000;     // startup_run.py's DEVICE_SIZE
 constexpr uint32_t kArenaStart = 0x14100000;    // startup_run.py's ARENA_START
 int32_t gPriority = 0x30;
+sead::TaskBase* gKTask = nullptr;   // the last task 'ktask' made, and its kind: 'a' (audio) or 'r' (render)
+char gKKind = 0;
+sead::ListImpl gKList;              // the list 'klist' puts it in, its head at the 3DS address the operation gives
+bool gKListed = false;
+bool gKParts = false;               // the pair at 0x007165A0 set by 'kparts'
+struct FakePart : sead::AudioPart {   // an object of the pair: its two slots log themselves
+    uint32_t id = 0;
+    void slot0() override;
+    void slot8() override;
+} gPartA, gPartB;
 bool gSoundRan = false;   // the sound system's start ran in this operation
 struct AllocLog : albw::GxAllocator::Observer {   // the hooks' allocate and free calls, in order, in the calls log
     void allocated(uint32_t type, uint32_t kind, uint32_t id, uint32_t size, uint32_t answer) override;
@@ -61,6 +72,10 @@ uint32_t gThreadId = 0x20;
 uint32_t gRomSize = 0x1000;
 uint64_t gTick = 0;
 std::vector<std::string> gCalls;
+
+std::string hex(uint64_t v);
+void FakePart::slot0() { gCalls.push_back("p0:" + hex(id)); }
+void FakePart::slot8() { gCalls.push_back("p8:" + hex(id)); }
 
 std::string hex(uint64_t v) {
     char b[24];
@@ -554,6 +569,112 @@ int main() {
             name = word == "empty" ? std::string() : word == "huge" ? std::string(0x40001, 'a') : word;
             sead::FileDeviceMgr* mgr = sead::FileDeviceMgr::sInstance;
             mgr->mount(mgr->mainDevice, sead::SafeString(name.c_str()));
+        } else if (op == "ktask") {
+            uint32_t parameter = 0x1234;
+            {
+                std::stringstream again(text);
+                std::string skip, which;
+                unsigned long size = 0, given = 0;
+                again >> skip >> which >> std::hex >> size;
+                if (again >> given)
+                    parameter = uint32_t(given);
+            }   // a heap of m bytes in the first root heap, current meanwhile, and the factory of the
+            // audio task ('a') or of the render task ('r') run in it (tests/objects/startup_scene.py)
+            Heap* heap = ExpHeap::create(uint32_t(m), "TestHeap", root(), 1, false);
+            answer = hex(heap ? heap->start : 0);
+            gKTask = nullptr;
+            gKListed = false;
+            objtest::setTestList(nullptr, 0);
+            if (heap) {
+                sead::ScopedCurrentHeapSetter current(heap);
+                sead::TaskBase::MakeArg make;
+                make.heaps[0] = heap;
+                sead::TaskFactoryArg arg{&make, nullptr, parameter};
+                void* got = word == "a" ? sead::createAudioTask(&arg) : sead::createTaskRender(&arg);
+                gKTask = static_cast<sead::TaskBase*>(got);
+                gKKind = word[0];
+                answer += "," + hex(addr(got));
+                objtest::BlockImage image;
+                if (got && gKKind == 'a')
+                    objtest::writeTask(image, *static_cast<sead::AudioTask*>(got));
+                else if (got)
+                    objtest::writeTask(image, *static_cast<sead::TaskRender*>(got));
+                std::ostringstream printed;
+                image.print(printed);
+                blocks = printed.str();
+            }
+            heaps.push_back(root());
+        } else if (op == "kparts") {   // the pair at 0x007165A0: two objects at the 3DS addresses n and m (0: none)
+            gPartA.id = uint32_t(n);
+            gPartB.id = uint32_t(m);
+            sead::gAudioParts.first = n ? &gPartA : nullptr;
+            sead::gAudioParts.second = m ? &gPartB : nullptr;
+            gKParts = true;
+        } else if (op[0] == 'k' && !gKTask) {   // no task made (the heap was too small): nothing to do
+        } else if (op[0] == 'k') {   // what the last task is put through, and the words that change
+            sead::AudioTask* audio = gKKind == 'a' ? static_cast<sead::AudioTask*>(gKTask) : nullptr;
+            sead::TaskRender* render = gKKind == 'r' ? static_cast<sead::TaskRender*>(gKTask) : nullptr;
+            if (op == "kinst") {
+                if (audio)
+                    audio->makeInstance();
+                else
+                    render->makeInstance();
+            } else if (op == "klist") {
+                objtest::setTestList(&gKList, uint32_t(n));
+                gKList.pushBackMember(&gKTask->mgrNode);
+                gKListed = true;
+            } else if (op == "kkid") {
+                if (render) {
+                    render->node0.attachChild(&render->node1);
+                    render->node0.attachChild(&render->node2);
+                    render->node1.attachChild(&render->node3);
+                }
+            } else if (op == "kkid2") {
+                if (render) {
+                    render->node0.attachChild(&render->node3);
+                    render->node0.attachChild(&render->node2);
+                    render->node3.attachChild(&render->node1);
+                }
+            } else if (op == "kkid4") {
+                if (render) {
+                    render->node3.attachChild(&render->node1);
+                    render->node1.attachChild(&render->node2);
+                    render->node1.attachChild(&render->node0);
+                }
+            } else if (op == "kkid5") {
+                if (render) {
+                    render->node3.attachChild(&render->node1);
+                    render->node3.attachChild(&render->node2);
+                }
+            } else if (op == "kkid3") {
+                if (render) {
+                    render->node0.attachChild(&render->node3);
+                    render->node3.attachChild(&render->node1);
+                    render->node1.attachChild(&render->node2);
+                }
+            } else if (op == "knode") {
+                if (render) {
+                    sead::MethodTreeNode* nodes[] = {&render->node0, &render->node1, &render->node2, &render->node3};
+                    nodes[n & 3]->~MethodTreeNode();
+                }
+            } else if (op == "kdel") {
+                gKTask->~TaskBase();
+            }
+            const sead::MethodTreeNode* audioNodes[] = {audio ? &audio->node : nullptr};
+            const sead::MethodTreeNode* renderNodes[] = {render ? &render->node0 : nullptr, render ? &render->node1 : nullptr,
+                                                          render ? &render->node2 : nullptr, render ? &render->node3 : nullptr};
+            objtest::BlockImage image;
+            objtest::writeTaskLinks(image, *gKTask, audio ? audioNodes : renderNodes, audio ? 1 : 4);
+            if (gKParts) {
+                image.at(0x007165A0).u32(0, sead::gAudioParts.first ? static_cast<FakePart*>(sead::gAudioParts.first)->id : 0);
+                image.at(0x007165A0).u32(4, sead::gAudioParts.second ? static_cast<FakePart*>(sead::gAudioParts.second)->id : 0);
+            }
+            image.at(0x00714E58).u32(0, addr(sead::AudioTask::sInstance));
+            image.at(0x00712F70).u32(0, addr(sead::TaskRender::sInstance));
+            image.at(addr(gKTask) + (audio ? 0xBC : 0x1AC)).u8(0, audio ? audio->isInstance : render->isInstance);
+            std::ostringstream printed;
+            image.print(printed);
+            blocks = printed.str();
         } else if (op == "g") {   // the random generator's disposer destroyed when it is not the singleton's
             sead::GlobalRandom* r = sead::GlobalRandom::sInstance;
             sead::GlobalRandom::sSingletonDisposer_ = nullptr;

@@ -63,10 +63,16 @@ public:
         Heap* heaps[4] = {};          // +0x00
         uint8_t heapAdjusted[4] = {}; // +0x10
         int32_t heapIndex = 0;        // +0x14
+        // The heap the task's factory makes it in (0x0049CEC8's one heap per root heap, the word at +0x14 telling
+        // which). Only the first is ever filled in the start-up; another index reads what the stack held.
+        Heap* heapForIndex() const;
     };
 
     // 0x00109868: `name` is the SafeString's text, `parameter` the word kept at +0x2C.
-    TaskBase(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds);
+    TaskBase(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds, uint32_t parameter = 0);
+    // 0x0049FAD8: its children are destroyed by the manager, its state set to 7, its tree links cleared, and it leaves
+    // the manager's list it is on.
+    ~TaskBase() override;
 
     // The task manager's calls into the task, by vtable slot. sead::TaskBase leaves +0x10, +0x14 and +0x3C to +0x48
     // pure (0x00100ABB, the pure-virtual stop); the rest do nothing unless named.

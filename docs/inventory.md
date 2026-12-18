@@ -71,7 +71,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **2435 functions, 57.50 KB of 5704 KB (1.01%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **2777 functions, 108.41 KB of 5704 KB (1.90%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`, counted apart and never as ported. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -79,10 +79,25 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 
 | Story | Functions | KB |
 |---|---:|---:|
-| ALBW-23 | 3 | 0.20 |
+| ALBW-102 | 3 | 0.42 |
+| ALBW-103 | 65 | 1.43 |
+| ALBW-104 | 6 | 0.53 |
+| ALBW-110 | 26 | 5.46 |
+| ALBW-112 | 19 | 2.23 |
+| ALBW-113 | 30 | 4.02 |
+| ALBW-115 | 22 | 3.23 |
+| ALBW-116 | 15 | 4.59 |
+| ALBW-122 | 19 | 3.47 |
+| ALBW-123 | 18 | 3.68 |
+| ALBW-125 | 59 | 13.18 |
+| ALBW-127 | 26 | 2.50 |
+| ALBW-128 | 51 | 3.71 |
+| ALBW-135 | 15 | 1.94 |
+| ALBW-140 | 6 | 3.42 |
+| ALBW-23 | 1 | 0.09 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
-| ALBW-67 | 9 | 1.09 |
+| ALBW-67 | 8 | 1.02 |
 | ALBW-68 | 8 | 0.84 |
 | ALBW-70 | 78 | 9.42 |
 | ALBW-71 | 13 | 2.18 |
@@ -90,7 +105,9 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-78 | 2 | 0.49 |
 | ALBW-79 | 1 | 0.41 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2298 | 37.32 |
+| ALBW-88 | 2240 | 33.37 |
+| ALBW-93 | 7 | 0.51 |
+| ALBW-98 | 16 | 0.71 |
 
 A story's number here can differ from what its check-in claimed: ALBW-68 claimed 1.55 KB for 11 functions; 0x414730 (588 bytes) is partial and the two setters 0x413ECC and 0x414428 (140 bytes) belong to ALBW-67's tested path, so 0.84 KB counts under ALBW-68. ALBW-23's three functions are upstream's matched sources built natively and tested; ALBW-27's float helpers (`src/crt/arm_float.h`) are not game functions and have no row.
 
@@ -102,6 +119,34 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00560AB8` | src/platform/system/streetpass_box.cpp | ported with 0x00560A68 but not run against the original by itself: not checked |
 | `006920B0` | src/platform/audio/seq_math.cpp game_f2u64 | non-error values run against the original (leaf_ptr_f2u64_values); the error path (a call out of the runtime for a negative, too large or NaN value) is not run, FIX (A) returns 0 there |
 | `003FA8AC` | src/game/engine/texcoord_math.cpp texcoord_update, texcoord_matrix | the three texture matrices for mappings 0, 2 and above 5, the whole routine run in Unicorn byte for byte on 600 blocks; the camera-dependent mappings 1, 3, 4 and 5 are not ported (refused, not guessed) |
+| `00100F68` | src/game/app/app_framework.cpp albw::runStartUp (main) | from its start to the framework's run (slot +0x10, called at 0x00101288, ALBW-116); the framework's slot +0x98 (0x00322CF4) skipped on both sides; the sound system's start (0x00103230) run on both, ALBW-125 (docs/native-objects.md, "The start-up") |
+| `00413F7C` | src/platform/audio/seq_math.cpp game_sound_voice (main send setter), game_main_send_value | the value only (game_main_send_value); the compare with the old value, the store at +0x44 and bit 3 of the halfword at +0x20 are in the test's lambda (tests/assets/leaf_cli.cpp), not in game code: they go with the sound porting; run by the original inside the 0x41A728 test, which reads back every store; the upstream as-is build excluded (hand_ported.tsv), ALBW-128 |
+| `004A12E0` | src/game/sead/framework.cpp sead::Framework105C64::run | the run up to its call of slot +0x2C (0x00496678), which is the next story's; the second argument set to several stack sizes and priorities |
+| `0049DC40` | src/game/sead/task_mgr.cpp sead::TaskMgr::addCreateRequest | only the path the constructor takes (no parent request, none linked from the argument); the other two are not ported and stop the program |
+| `00490A18` | src/game/sead/method_tree.cpp sead::MethodTreeNode::attachChild | only nodes with no children of their own are attached in the start-up, so the call of 0x0057EA74 (the lock set over a subtree) is ported (setCriticalSectionRecursively) but never run; every node attached has the manager's lock |
+| `0049FB60` | src/game/sead/method_tree.cpp sead::TreeNode::detachSubTree | only new nodes are detached in the start-up (no parent, no siblings), so the paths that unlink a node from a list are ported but not run |
+| `0049FBC4` | src/game/sead/method_tree.cpp sead::TreeNode::pushBackChild | no node gets a fourth child in the start-up: the walk to the last child goes round its loop at most once |
+| `0010BB50` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only from no state to state 0 without handlers: the exit and enter calls and the timeline (0x0010BEB4, not ported) run once the handlers are ported |
+| `0010BC94` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only from no state to state 0 without handlers: the exit and enter calls and the timeline (0x0010BEB4, not ported) run once the handlers are ported |
+| `0010C7F8` | src/game/sound/sound_parts.cpp albw::sound::Ramp::set | ported whole; checked only setting a ramp made at 1.0 to 0.0 in 0 frames with no callback: the equal-value, frames and callback paths run once the sound code that calls it is ported |
+| `0010CF7C` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only from no state or state 0 to state 0 without handlers: the exit and enter calls and the timeline (0x0010BEB4, not ported) run once the handlers are ported |
+| `0057EAC0` | src/game/graphics/display.cpp Guarded::updateRenderState (the render-state part) | only the part the display state's update runs; its command-stream writer 0x00561C34 goes to GpuDriver::applyRenderState (FIX (A)) |
+| `006006B0` | src/game/graphics/gpu_start.cpp startManager | the bookkeeping and allocation half; the GPU service and register-write blocks (0x00600944 to 0x00600F7C) and the driver's objects (0x00592D0C, 0x005FEB58, 0x00591B0C, 0x005FE8B4, 0x00592430, 0x00602598, 0x006024D0 contents) are GpuDriver's (FIX (A)); a time limit for the wait stops the program at 0x00115F28 |
+| `0049E3C8` | src/game/sead/task_mgr.cpp sead::TaskMgr::prepareThreadMain | every path checked but one: the pool holds one request here, so the walk past a first request that is not the task's is not run |
+| `0049DA04` | src/game/sead/task_mgr.cpp sead::TaskMgr::changeTaskState | every state checked, but states 4 and 6 only up to the task's attachCalc and detachCalc (0x0048D960, 0x0048D9C8), not ported: the rest of those two paths is not checked |
+| `0049BE50` | src/game/sead/thread.cpp sead::Thread::waitDone | checked on a started thread; waiting for a thread never started (+0x78 0) is not run |
+| `00676500` | src/game/sead/thread.cpp sead::MessageQueue::pop | the waiting receive checked; receiving without waiting (the thread's +0x6C set) is not run |
+| `0048C098` | src/game/sead/thread.cpp sead::MessageQueue::jam | jamming with waiting checked; without waiting is not run (quit always waits) |
+| `0067629C` | src/game/sdk/os_sync.cpp nn::os::BlockingQueue::TryDequeue | checked with no sender waiting; waking a waiting sender is not run |
+| `003CD868` | src/game/sdk/os_sync.cpp nn::os::LightSemaphore::Release | every path checked but the clamp at its most (0x7FFF): a queue's semaphores never count near it |
+| `0048B7E4` | src/game/sead/resource_mgr.cpp sead::ResourceMgr::processList1C | checked with its list empty; a list with entries stops at 0x0049F6F4, not ported |
+| `0049F7D4` | src/game/sead/task.cpp sead::TaskBase::enterCommon | checked up to its first call, sead::Task's attachCalc (0x0048D960), not ported |
+| `00490298` | src/game/sead/task_scene.cpp sead::Task4900D0::~Task4900D0 | not called by the tasks made here (0x0049FF98 inlines the same node sequence, which is checked); this function itself is not run |
+| `00490CA8` | src/game/sead/method_tree.cpp sead::MethodTreeNode::~MethodTreeNode | its body is 0x00490C38 behind one vtable word; the call itself is not run by the tests |
+| `0049E800` | src/game/sead/task_scene.cpp sead::AudioParts::takeDown | checked with the pair set both ways; its only caller (0x004A0928) never calls it with the first of the pair null |
+| `0049FAD8` | src/game/sead/task.cpp sead::TaskBase::~TaskBase | checked with no task manager: the children-destroyed-by-manager loop (0x0049D83C) is not run |
+| `004A0928` | src/game/sead/task_scene.cpp sead::AudioTask::~AudioTask | checked except with the name pointer null (a name that was not made), which no case reaches |
+| `0058FA5C` | src/game/sead/heap.cpp sead::freeBlock | checked with a block in a heap; null and a block no heap holds are not run |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** none is marked yet. Our mixer replaces the sound chip's work and the platform layer the SDK services (`docs/platform-replacements.md`), but no row has been tied to an address of ours; a row set to `replacement` in `docs/ported.tsv` is reported apart by `tools/port_progress.py` once one is.
 

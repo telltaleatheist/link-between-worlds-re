@@ -27,6 +27,28 @@ MethodTreeNode* dataOf(TreeNode* n) { return n ? static_cast<TTreeNode<MethodTre
 
 }  // namespace
 
+// 0x0049FCA8: the links of every node below `node`, not its own.
+static void clearLinksBelow(TreeNode* node) {
+    for (TreeNode* c = node->child; c;) {
+        TreeNode* next = c->next;
+        clearLinksBelow(c);
+        c->prev = c->next = c->child = c->parent = nullptr;
+        c = next;
+    }
+}
+
+// 0x0049FCE8
+void TreeNode::clearChildren() {
+    detachSubTree();
+    for (TreeNode* c = child; c;) {
+        TreeNode* next = c->next;
+        clearLinksBelow(c);
+        c->prev = c->next = c->child = c->parent = nullptr;
+        c = next;
+    }
+    prev = next = child = parent = nullptr;
+}
+
 // 0x0049FB60
 void TreeNode::detachSubTree() {
     if (prev) {
@@ -68,6 +90,23 @@ void TreeNode::pushBackChild(TreeNode* node) {
 // 0x001096AC
 MethodTreeNode::MethodTreeNode(CriticalSection* cs_, uint32_t address3ds) : IDisposer(address3ds), cs(cs_) {
     treeNode.data = this;
+}
+
+// 0x00490C38 inside 0x00490CA8
+MethodTreeNode::~MethodTreeNode() {
+    CriticalSection* held = cs;
+    cs = nullptr;
+    if (MethodTreeNode* below = dataOf(treeNode.child))
+        setCriticalSectionRecursively(below, nullptr);
+    if (MethodTreeNode* beside = dataOf(treeNode.next))
+        setCriticalSectionRecursively(beside, nullptr);
+    cs = held;
+    if (held)
+        held->lock();
+    treeNode.clearChildren();
+    if (cs)
+        cs->unlock();
+    cs = nullptr;
 }
 
 void MethodTreeNode::lock() {

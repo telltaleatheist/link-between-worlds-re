@@ -1,0 +1,152 @@
+// The game's own tasks above sead::TaskBase: a task with one method tree node (0x0048D088) and its "AudioTask", one with
+// three (0x004900D0), one with a fourth (0x0049FE74) and its "TaskRender", with the factories that make the two named
+// ones (docs/native-objects.md, "The tasks the root task makes"). The binary has no type names: the classes carry
+// their constructors' addresses; the two names are the strings the constructors hold.
+#ifndef ALBW_GAME_SEAD_TASK_SCENE_H
+#define ALBW_GAME_SEAD_TASK_SCENE_H
+
+#include <cstdint>
+
+#include "game/sead/delegate.h"
+#include "game/sead/method_tree.h"
+#include "game/sead/safe_string.h"
+#include "game/sead/task.h"
+
+namespace sead {
+
+// What a task's factory is given (0x0049D3D8 builds it on its stack): the heaps' array, the manager and the word the
+// task keeps at +0x2C.
+struct TaskFactoryArg {
+    const TaskBase::MakeArg* make;   // +0x00
+    TaskMgr* mgr;                    // +0x04
+    uint32_t parameter;              // +0x08
+};
+
+// A task with one method tree node (vtable 0x006F52FC, 0xBC bytes): its method is the virtual function at +0x58.
+class Task48D088 : public TaskBase {
+public:
+    static constexpr uint32_t k3dsSize = 0xBC;
+
+    // 0x0048D088: `name` is the task's and, when given, the node's.
+    Task48D088(const TaskFactoryArg& arg, const char* name_, uint32_t address3ds);
+    ~Task48D088() override = default;   // 0x0048D1B0: the node, then the task (0x0049FAD8)
+
+    MethodTreeNode node;   // +0x6C: its method (+0x98) is slot58Delegate
+    virtual void slot58();   // slot +0x58: 0x0048D018. Not ported: stops the program.
+    Delegate<Task48D088> slot58Delegate{this, &Task48D088::slot58};
+};
+
+// The audio part of the game's start (vtable 0x006F7A30, 0xC4 bytes, "AudioTask"). Its instance is kept at 0x00714E58.
+class AudioTask : public Task48D088 {
+public:
+    static constexpr uint32_t k3dsSize = 0xC4;
+
+    // 0x004A08BC; the name's text is at 0x004A0910.
+    AudioTask(const TaskFactoryArg& arg, uint32_t address3ds);
+    ~AudioTask() override;   // 0x004A0928
+
+    // 0x004A07BC: the instance, if there is none.
+    void makeInstance();
+    static AudioTask* sInstance;   // 0x00714E58
+
+    uint8_t isInstance = 0;       // +0xBC
+    SafeString* name2 = nullptr;  // +0xC0: an empty string made in the current heap (its text is at 0x004A0924)
+    void slot58() override;       // 0x004A07E0. Not ported: stops the program.
+};
+
+// An object the pair at 0x007165A0 holds (nothing the start-up makes puts one there): its slots 0 and +8, which
+// 0x0049E800 calls to take the pair down.
+class AudioPart {
+public:
+    virtual void slot0() = 0;   // slot +0x00
+    virtual void slot8() = 0;   // slot +0x08
+
+protected:
+    ~AudioPart() = default;
+};
+
+// The pair at 0x007165A0.
+struct AudioParts {
+    AudioPart* first = nullptr;    // +0x00
+    AudioPart* second = nullptr;   // +0x04
+    // 0x0049E800: with a second one, it is cleared and told (slot 0), then the first is told (slot +8) and cleared.
+    static void takeDown();
+};
+extern AudioParts gAudioParts;     // 0x007165A0
+
+// A task with three method tree nodes (vtable 0x006F5814, 0x15C bytes): their methods are the virtual functions at
+// +0x58, +0x5C and +0x60.
+class Task4900D0 : public TaskBase {
+public:
+    static constexpr uint32_t k3dsSize = 0x15C;
+
+    Task4900D0(const TaskFactoryArg& arg, const char* name_, uint32_t address3ds);   // 0x004900D0
+    ~Task4900D0() override = default;   // 0x00490298: the three nodes, then the task
+
+    MethodTreeNode node0;   // +0x6C
+    MethodTreeNode node1;   // +0xBC
+    MethodTreeNode node2;   // +0x10C
+    virtual void slot58();   // 0x0048FF78. Not ported: stops the program.
+    virtual void slot5C();   // 0x0048FF80
+    virtual void slot60();   // 0x0048FF7C
+    Delegate<Task4900D0> delegate0{this, &Task4900D0::slot58};   // node0's method (+0x98)
+    Delegate<Task4900D0> delegate1{this, &Task4900D0::slot5C};   // node1's (+0xE8)
+    Delegate<Task4900D0> delegate2{this, &Task4900D0::slot60};   // node2's (+0x138)
+};
+
+// The same with a fourth node (vtable 0x006F793C, 0x1AC bytes): its method is the virtual function at +0x68.
+class Task49FE74 : public Task4900D0 {
+public:
+    static constexpr uint32_t k3dsSize = 0x1AC;
+
+    Task49FE74(const TaskFactoryArg& arg, const char* name_, uint32_t address3ds);   // 0x0049FE74
+    ~Task49FE74() override = default;   // 0x0049FF98: the fourth node, then what 0x00490298 does
+
+    MethodTreeNode node3;   // +0x15C
+    void slot5C() override;   // 0x0049FDEC. Not ported: stops the program.
+    virtual void slot68();    // 0x0049FDFC
+    Delegate<Task49FE74> delegate3{this, &Task49FE74::slot68};   // node3's method (+0x188)
+};
+
+// "TaskRender" (vtable 0x006C7CA8, 0x228 bytes), the game's rendering task. Its instance is kept at 0x00712F70.
+class TaskRender : public Task49FE74 {
+public:
+    static constexpr uint32_t k3dsSize = 0x228;
+
+    // 0x0014CEE4; the name's text is at 0x0014CF5C.
+    TaskRender(const TaskFactoryArg& arg, uint32_t address3ds);
+    ~TaskRender() override;   // 0x0014CF70
+
+    // 0x0014B1B0: the instance, if there is none.
+    void makeInstance();
+    static TaskRender* sInstance;   // 0x00712F70
+
+    uint8_t isInstance = 0;       // +0x1AC
+    uint32_t m1B0 = 0;            // +0x1B0
+    uint32_t m1B4 = 0;            // +0x1B4
+    uint32_t m1B8 = 0;            // +0x1B8
+    uint32_t m1BC = 0;            // +0x1BC
+    uint32_t m1C0 = 0;            // +0x1C0
+    // +0x1C4: a pointer to a buffer at +0x1D4 and 3, then zeros; the buffer's bytes (+0x1D4 to +0x20F) are left as
+    // memory had them.
+    uint32_t m1C8 = 3;            // +0x1C8
+    uint32_t m1CC = 0;            // +0x1CC
+    uint32_t m1D0 = 0;            // +0x1D0
+    uint8_t m210 = 0;             // +0x210
+    uint8_t m211 = 0;             // +0x211
+    uint32_t m214 = 0;            // +0x214
+    uint32_t m218[3] = {};        // +0x218: three words, each made by 0x0010BE38 (zero)
+    uint32_t m224 = 0;            // +0x224
+    void slot58() override;       // 0x0014B610
+    void slot60() override;       // 0x0014B788
+    void slot68() override;       // 0x0014C804
+};
+
+// 0x006887E0 and 0x0068821C: the factories the root task hands the task manager, `void* (*)(void*)` as the manager
+// calls them: the task made in the heap the arguments name (4-aligned), null when it is full.
+void* createAudioTask(void* arg);
+void* createTaskRender(void* arg);
+
+}  // namespace sead
+
+#endif

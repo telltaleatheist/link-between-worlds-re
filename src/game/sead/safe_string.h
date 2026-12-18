@@ -12,6 +12,7 @@ namespace sead {
 class SafeString {
 public:
     static constexpr int32_t kMaximumLength = 0x40000;
+    static constexpr uint32_t k3dsSize = 8;   // the vtable and the pointer
 
     SafeString() : str(cNullChar) {}
     SafeString(const char* str_) : str(str_) {}   // implicit, as sead's own

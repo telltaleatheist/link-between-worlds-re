@@ -462,3 +462,64 @@ PREPARE_WAIVE = (
     + _w(RECEIVE_BLOCKING, (0x00676508, 'failed'), *[(a, 'run') for a in range(0x0067650C, 0x00676524, 4)])
     + _w(ONE_DELEGATE, (0x0068C470, 'held'), (0x0068C47C, 'failed'), *[(a, 'run') for a in range(0x0068C480, 0x0068C494, 4)],
          (0x0068C4A0, 'failed'), (0x0068C4A4, 'run'), (0x0068C4A8, 'run'), (0x0068C4B4, 'run'), (0x0068C4B8, 'run')))
+
+# What the factories' port covers: the code of each function, its strings and pool left out.
+SCENE_FUNCTIONS = [  # the deleting variants (0x00490298, 0x00490CA8) are other classes' and not reached(0x006887E0, 56), (0x0068821C, 56), (0x004A08BC, 0x54), (0x0014CEE4, 0x78), (0x0048D088, 0x108),
+                   (0x004900D0, 0x1BC), (0x0049FE74, 0x108), (0x0048D1B0, 0x34), (0x0049FF98, 0x84),
+                   (0x0014CF70, 0x28), (0x004A0928, 0x54), (0x00490C38, 0x70), (0x0049FAD8, 0x84),
+                   (0x0049FCA8, 0x40), (0x0049FCE8, 0x58), (0x004A07BC, 0x20), (0x0014B1B0, 0x20), (0x0049E800, 0x4C),
+                   (0x0058FA5C, 0x40), (0x00490A18, 0x60)]
+SCENE_NULL_UPCAST = 'an upcast of a pointer to a task or node already made: never null'
+SCENE_PAUSE = ('a node\'s pause listener (+0x48) is set by the manager when it joins a task to its tree; nothing here sets '
+               'one (method_tree.h)')
+SCENE_LOCKED = ('a node under a manager\'s lock (+0x3C set): these tasks are made with no manager, so no node has a lock; '
+                'the locked paths run in startup_tasks and startup_prepare_thread')
+SCENE_MGR = 'a task with a manager (+0x5C) destroys its children through the manager (0x0049D83C), the next story\'s'
+SCENE_FREE = ('0x0058FA5C of a block no heap holds, or null: the callers pass a block they allocated (0x004A0928 a name '
+              'that exists)')
+SCENE_PARTS = ('0x0049E800 is called only by 0x004A0928, which calls it when the first of the pair is set: its test of that '
+               'word never finds it null here')
+SCENE_WAIVE = (_w(SCENE_PARTS, (0x0049E830, 'held'))
+               + _w(SCENE_NULL_UPCAST, (0x004A08F0, 'held'), (0x0014CF2C, 'failed'), (0x0048D0F0, 'held'), (0x0048D15C, 'held'),
+                  (0x0048D180, 'failed'), (0x004901DC, 'held'), (0x0049021C, 'held'), (0x0049025C, 'held'),
+                  (0x0049FEDC, 'held'), (0x0049FF48, 'held'), (0x0049FF6C, 'failed'))
+               + _w(SCENE_PAUSE, (0x0048D120, 'failed'), *[(a, 'run') for a in range(0x0048D124, 0x0048D138, 4)],
+                    (0x00490124, 'failed'), *[(a, 'run') for a in range(0x00490128, 0x0049013C, 4)],
+                    (0x00490160, 'failed'), *[(a, 'run') for a in range(0x00490164, 0x00490178, 4)],
+                    (0x0049019C, 'failed'), *[(a, 'run') for a in range(0x004901A0, 0x004901B4, 4)],
+                    (0x004901FC, 'failed'), (0x0049023C, 'failed'), (0x0049027C, 'failed'),
+                    (0x0049FF0C, 'failed'), *[(a, 'run') for a in range(0x0049FF10, 0x0049FF24, 4)])
+               + _w(SCENE_LOCKED, (0x00490C84, 'held'), (0x00490C98, 'held'), (0x00490A2C, 'held'), (0x00490A48, 'held'),
+                    (0x00490A4C, 'held'), (0x00490A50, 'failed'), *[(a, 'run') for a in range(0x00490A54, 0x00490A78, 4)])
+               + _w(SCENE_MGR, (0x0049FAF0, 'failed'), *[(a, 'run') for a in range(0x0049FAF4, 0x0049FB18, 4)])
+               + _w(SCENE_FREE, (0x0058FA60, 'held'), (0x0058FA80, 'held'), (0x0058FA98, 'run'), (0x004A0944, 'held')))
+
+
+@test('startup_scene', sources=startup_run.SOURCES + ME)
+def scene(c):
+    """The tasks the root task's factories make (0x006887E0 "AudioTask", 0x0068821C "TaskRender" and the constructors
+    0x004A08BC, 0x0014CEE4, 0x0048D088, 0x004900D0, 0x0049FE74, 0x00109868 and the nodes' 0x001096AC): each block they
+    make compared byte for byte (tests/objects/tasks_image.cpp), in heaps of every size around what they need; and the
+    destructors (0x0048D1B0, 0x00490298, 0x0049FF98, 0x0014CF70, 0x004A0928, 0x0049FAD8, 0x00490CA8, 0x00490C38) with the
+    words they change compared whole: the tree links of the task and its nodes, its place in a list and its state, the two
+    instance words and what 0x004A07BC, 0x0014B1B0 and 0x0049E800 do. Nothing here makes a task with children or a task
+    manager (the manager's own work is the next story's)."""
+    ss = startup_run.startup_scene
+    L = 'klist %x' % ss.LIST
+    P1, P2 = ss.arm_original.HEAP + 0x900, ss.arm_original.HEAP + 0x920
+    cases = []
+    for mk in ('ktask a 20000', 'ktask r 20000'):
+        cases += [(NORMAL, [mk]), (NORMAL, [mk, 'kdel']), (NORMAL, [mk, 'kinst']), (NORMAL, [mk, 'kinst', 'kdel']),
+                  (NORMAL, [mk, 'kinst', mk, 'kinst', 'kdel']), (NORMAL, [mk, L]), (NORMAL, [mk, L, 'kdel']),
+                  (NORMAL, [mk, 'kkid']), (NORMAL, [mk, 'kkid', 'kdel']), (NORMAL, [mk, 'kkid2']),
+                  (NORMAL, [mk, 'kkid2', 'kdel']), (NORMAL, [mk, 'kkid3']), (NORMAL, [mk, 'kkid3', 'kdel']),
+                  (NORMAL, [mk, 'kkid4', 'kdel']), (NORMAL, [mk, 'kkid5', 'kdel']), (NORMAL, [mk + ' 0']),
+                  (NORMAL, [mk + ' 0', 'kdel'])]
+    cases += [(NORMAL, ['ktask r 20000', k, 'knode %d' % i]) for k in ('kkid3', 'kkid4', 'kkid5') for i in range(4)]
+    cases += [(NORMAL, ['ktask a 20000', 'kparts %x %x' % (P1, P2), 'kdel']),
+              (NORMAL, ['ktask a 20000', 'kparts %x 0' % P1, 'kdel']),
+              (NORMAL, ['ktask a 20000', 'kparts 0 %x' % P2, 'kdel']),
+              (NORMAL, ['ktask a 20000', 'kinst', 'kparts %x %x' % (P1, P2), 'kdel'])]
+    cases += [(NORMAL, ['ktask a %x' % n, 'kdel']) for n in range(0x80, 0x200, 4)]
+    cases += [(NORMAL, ['ktask r %x' % n, 'kdel']) for n in range(0x1C0, 0x340, 4)]
+    startup_run.run(c, 'startup_scene', cases, waive=SCENE_WAIVE, functions=SCENE_FUNCTIONS)

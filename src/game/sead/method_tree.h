@@ -27,6 +27,8 @@ public:
     void detachSubTree();
     // 0x0049FBC4: `node` detached, then the last of this node's children.
     void pushBackChild(TreeNode* node);
+    // 0x0049FCE8: detached, then every node below it has its links cleared (0x0049FCA8, recursively), and its own.
+    void clearChildren();
 
     TreeNode* parent = nullptr;   // +0x00
     TreeNode* child = nullptr;    // +0x04: the first child
@@ -59,6 +61,9 @@ public:
 
     // 0x001096AC: no name, no method, no pause flag; it joins the heap holding it.
     MethodTreeNode(CriticalSection* cs_, uint32_t address3ds);
+    // 0x00490CA8 (0x00490C38, then the disposer's): the lock of the child and of the next node is cleared, the children
+    // are cut loose under the node's own lock, and the node holds none.
+    ~MethodTreeNode() override;
 
     // 0x00490A18: `node` leaves its tree and becomes this node's last child, with this node's lock over its subtree.
     void attachChild(MethodTreeNode* node);

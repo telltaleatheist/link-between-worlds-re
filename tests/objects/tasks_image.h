@@ -12,6 +12,7 @@
 #include "block_image.h"
 #include "game/sead/framework.h"
 #include "game/sead/task.h"
+#include "game/sead/task_scene.h"
 
 namespace objtest {
 
@@ -22,6 +23,14 @@ void setLiterals(const std::map<std::string, uint32_t>& literals);
 // Where the original's side puts each thread's thread-local block, which a held lock names as its owner: the main
 // thread's at `base`, the thread with handle handleBase + n at base + step * n.
 void setThreadLocal(uint32_t base, uint32_t step, uint32_t handleBase);
+// The list a test puts a task in: a head of the test's own, at a 3DS address of its own.
+void setTestList(const sead::ListImpl* list, uint32_t address3ds);
+
+// The tasks the root task's factories make (src/game/sead/task_scene.h), and the words their destruction changes.
+void writeTask(BlockImage& image, const sead::AudioTask& task);
+void writeTask(BlockImage& image, const sead::TaskRender& task);
+void writeTaskLinks(BlockImage& image, const sead::TaskBase& task, const sead::MethodTreeNode* const* nodes,
+                    int nodeCount);
 
 // Everything the run made, from the framework it ran on.
 void writeRun(BlockImage& image, const sead::Framework105C64& framework);

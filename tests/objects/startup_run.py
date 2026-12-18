@@ -53,6 +53,7 @@ import native  # noqa: E402
 import objects_run  # noqa: E402
 import block_compare  # noqa: E402
 import startup_gfx  # noqa: E402
+import startup_scene  # noqa: E402
 import startup_sound  # noqa: E402
 import gpumem_run  # noqa: E402
 import ctr_kernel  # noqa: E402
@@ -66,7 +67,8 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/main_singletons.cpp', 's
         'src/game/sead/file_device.cpp', 'src/game/sead/framework.cpp', 'src/game/sead/heap.cpp',
         'src/game/sead/list.cpp', 'src/game/sead/method_tree.cpp', 'src/game/sead/ptr_array.cpp',
         'src/game/sead/random.cpp', 'src/game/sead/resource_mgr.cpp', 'src/game/sead/safe_string.cpp',
-        'src/game/sead/task.cpp', 'src/game/sead/task_mgr.cpp', 'src/game/sead/thread.cpp',
+        'src/game/sead/task.cpp', 'src/game/sead/task_mgr.cpp', 'src/game/sead/task_scene.cpp',
+        'src/game/sead/thread.cpp',
         'src/game/common/state_mgr.cpp', 'src/game/sound/music_machines.cpp', 'src/game/sound/sound_parts.cpp',
         'src/game/sound/sound_system.cpp']
 CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp'] + GAME
@@ -84,7 +86,8 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/sead/task_mgr.h', 'src/game/sead/thread.h', 'src/game/common/state_mgr.h',
                          'src/game/sead/obj_array.h', 'src/game/sound/music_machines.h', 'src/game/sound/sound_parts.h',
                          'src/game/sound/sound_system.h', 'tests/objects/sound_image.h',
-                         'tests/objects/startup_sound.py']
+                         'tests/objects/startup_sound.py', 'tests/objects/startup_scene.py',
+                         'src/game/sead/task_scene.h']
 
 EXIT_NOT_PORTED, EXIT_ORIGINAL_FAULTS, EXIT_GAME_STOPPED, EXIT_ALL_THREADS_WAIT = 90, 91, 92, 94   # not_ported.h's
 MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not taken
@@ -256,6 +259,7 @@ class _Original:
         self.saved = o.data_as_loaded   # as loaded, never what another test in this process left in the shared emulator
         self.zeros = bytes(DEVICE_SIZE)
         self.sound = startup_sound.SoundStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE)
+        self.scene = startup_scene.SceneOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS)
         self.gfx = startup_gfx.GfxStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE, lambda text: self.calls.append(text),
                                         startup_sound.heaps)
         self.gfx.screens = self.screens
@@ -280,6 +284,7 @@ class _Original:
         self.gfx.close()
         self.sound.close()
         self._end_run_watch()
+        self.scene.close()
         for h in self.hooks:
             self.uc.hook_del(h)
         for a, v in self.patched.items():
@@ -480,6 +485,7 @@ class _Original:
         o.write(IDENTITY, struct.pack('<12f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0))
         self.sound.abandon()
         self.gfx.abandon()
+        self.scene.reset()
         self.gsp_ok = True
         self.sizes = [400.0, 240.0, 320.0, 240.0]
         self._end_run_watch()
@@ -697,6 +703,8 @@ class _Original:
                 answer += ',%x' % got
                 self.call(0x0010983C, [mgr, prev])
             return answer, [self.root()], False
+        if kind[0] == 'k' and kind != 'kind':   # the tasks the root task's factories make (startup_scene.py)
+            return self.scene.op(kind, rest)
         if kind == 'noalloc':   # the framework's creation argument without the graphics allocator
             self.put(self.u32(FRAMEWORK) + 0x8C, 0)
             return '-', [], False

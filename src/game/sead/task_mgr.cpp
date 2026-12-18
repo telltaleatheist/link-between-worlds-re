@@ -200,6 +200,9 @@ void TaskMgr::insertTask(ListImpl& list, TaskBase* task) {
     cs.unlock();
 }
 
+// 0x0049D83C
+void TaskMgr::destroyTask(TaskBase*) { albw::notPorted(0x0049D83C); }
+
 // 0x0049E064
 void TaskMgr::makePrepareThreadAndFirstTask() {
     Heap* heap = heaps[heapIndex];

@@ -502,6 +502,33 @@ Also: the managers' teardown (the destructors listed above, 0x00102130 unmountin
 RomFS work size worked out from the RomFS (0x0010DC6C). The Prepare Thread's body and the 3DS thread services are ported
 ("Threads", ALBW-127), up to the task root's prepare (0x004ECA48, ALBW-134).
 
+### The scene tasks the root task registers (ALBW-135, part b)
+
+The root task's prepare registers two task factories, 0x006887E0 and 0x0068821C (`src/game/sead/task_scene.h`). Each takes
+`{the heaps array, the manager, a parameter}` and makes one task in the heap its array names:
+
+- `AudioTask` (0xC4 bytes, vtable 0x006F7A30; name "AudioTask"): a `Task48D088` (0xBC bytes: the `TaskBase` and one method
+  tree node at +0x6C whose method is a delegate of the task's own virtual slot +0x58) with an instance byte at +0xBC and an
+  empty `SafeString` made at +0xC0. The global instance word is 0x00714E58; `makeInstance` (0x004A07BC) sets it and the
+  byte, and the destructor clears it for the instance only. The destructor also takes down the pair at 0x007165A0 (two
+  parts the sound code keeps, `AudioParts::takeDown`, 0x0049E800). Nothing in the start-up makes the pair.
+- `TaskRender` (0x228 bytes, vtable 0x006C7CA8; name "TaskRender"): a `Task49FE74` over a `Task4900D0` (0x15C bytes with three
+  method tree nodes at +0x6C, +0xBC, +0x10C, methods of slots +0x58, +0x5C, +0x60) and a fourth node at +0x15C (slot +0x68);
+  instance byte +0x1AC, word 0x00712F70.
+
+The method tree nodes' delegates are native pointers to the task's own virtual members (`slot58` and the like), so the 3DS
+words (the delegate vtables 0x006F7800, 0x006F7820, 0x006F7850 and the offset-and-adjust pairs) are only in the test's
+image writers (`tests/objects/tasks_image.cpp`). Every member the original fills in later (what the slots do) stops the
+program with its address (`notPorted`) until a story ports it.
+
+A task's destructor (0x0049FAD8) takes its children out through the manager (0x0049D83C: not ported yet, stops), sets its
+state byte to 7, clears its tree links and leaves its list. The method tree node's (0x00490C38) frees the lock from its
+children and siblings first, then clears the links below it (0x0049FCA8, 0x0049FCE8).
+
+Tested by `startup_scene` (tests/objects/startup_scene.py): the blocks the factories make compared byte for byte, then each
+destructor with the words it changes (tree links, list place, state, the two instance words) compared whole, with the nodes
+joined every way the tree allows.
+
 ### The sound system's start (ALBW-125)
 
 Main's last call, 0x00103230, makes the sound singleton and its fourteen members (docs/sound.md, "The singleton's start,

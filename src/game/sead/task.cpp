@@ -5,6 +5,7 @@
 
 #include "game/common/not_ported.h"
 #include "game/sead/heap.h"
+#include "game/sead/task_mgr.h"
 
 namespace sead {
 
@@ -31,8 +32,8 @@ namespace {
 }  // namespace
 
 // 0x00109868
-TaskBase::TaskBase(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds)
-    : IDisposer(address3ds), name(name_), made(arg), taskMgr(mgr) {
+TaskBase::TaskBase(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds, uint32_t parameter)
+    : IDisposer(address3ds), name(name_), m2C(parameter), made(arg), taskMgr(mgr) {
     treeNode.data = this;
 }
 
@@ -66,6 +67,28 @@ void TaskBase::adjustHeap(int32_t index, uint32_t size) {
     heap->adjust();                                                 // slot +0x14
     if (block)
         heap->free(block);                                          // slot +0x1C
+}
+
+// 0x0049CEC8's array, as the factories read it (0x006887E8): the heap its index names.
+Heap* TaskBase::MakeArg::heapForIndex() const {
+    if (heapIndex != 0)
+        albw::originalFaults(0x006887F4, "a task made in the second or a later root heap: the heap's entry is what the stack held");
+    return heaps[0];
+}
+
+// 0x0049FAD8
+TaskBase::~TaskBase() {
+    if (taskMgr) {
+        while (TreeNode* c = treeNode.child)
+            taskMgr->destroyTask(static_cast<TTreeNode<TaskBase*>*>(c)->data);   // 0x0049D83C
+    }
+    m60 = 7;
+    treeNode.clearChildren();
+    if (ListImpl* l = mgrNode.list) {
+        mgrNode.list = nullptr;
+        mgrNode.erase_();
+        --l->count;
+    }
 }
 
 // 0x0048E140. The two method tree nodes join the heap holding the task, after the delegate holder, as the original

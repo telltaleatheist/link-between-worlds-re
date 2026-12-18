@@ -291,4 +291,12 @@ void* allocFromHeap(uint32_t size, Heap* heap, int32_t alignment, std::size_t ho
     return heap->tryAlloc(size, alignment, host_size);
 }
 
+// 0x0058FA5C, 0x0058FA08
+void freeBlock(void* block) {
+    if (!block)
+        return;
+    if (Heap* heap = HeapMgr::findContainHeap(Heap::address3ds(block)))
+        heap->free(block);
+}
+
 }  // namespace sead
