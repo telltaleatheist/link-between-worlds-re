@@ -1,10 +1,35 @@
 Local changes to Azahar 2127.1 (GPL-2.0-or-later, github.com/azahar-emu/azahar) for the test reference in
-docs/emulator.md: offscreen runs without a Metal layer or painting, a reset request on the scripting server, and
-a wait for the debugger at every boot (ALBW_EMU_GDB_WAIT). Apply in the source folder with: patch -p1 < emu_azahar.patch
+docs/emulator.md: offscreen runs without a Metal layer or painting, a reset request on the scripting server, a wait
+for the debugger at every boot (ALBW_EMU_GDB_WAIT), screenshots with the software renderer, the system keyboard
+answered at once (ALBW_EMU_KEYBOARD_TEXT), the software renderer's worker count (ALBW_EMU_SW_THREADS) and frames
+left undrawn (ALBW_EMU_DRAW_EVERY). Apply in the unified source's folder with: patch -p1 < emu_azahar.patch
 
-diff -ru a/src/citra_qt/bootmanager.cpp b/src/citra_qt/bootmanager.cpp
---- a/src/citra_qt/bootmanager.cpp	2026-12-18 00:25:52
-+++ b/src/citra_qt/bootmanager.cpp	2026-12-18 00:25:52
+--- a/src/citra_qt/applets/swkbd.cpp
++++ b/src/citra_qt/applets/swkbd.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv3 or any later version
+ // Refer to the LICENSE.txt file included.
+ 
++#include <cstdlib>
+ #include <algorithm>
+ #include <iterator>
+ #include <limits>
+@@ -586,7 +587,12 @@
+     if (this->config.button_config != Frontend::ButtonConfig::None) {
+         ok_id = static_cast<u8>(this->config.button_config);
+     }
+-    if (UISettings::values.use_on_screen_software_keyboard.GetValue()) {
++    if (const char* text = std::getenv("ALBW_EMU_KEYBOARD_TEXT")) {
++        // Local patch (a test reference): with no window, answer the keyboard at once with this
++        // text and the OK button, instead of a dialog nobody can see.
++        result_text = text;
++        result_button = ok_id;
++    } else if (UISettings::values.use_on_screen_software_keyboard.GetValue()) {
+         QMetaObject::invokeMethod(this, "OpenSoftwareKeyboardDialog", Qt::BlockingQueuedConnection);
+     } else {
+         QMetaObject::invokeMethod(this, "OpenInputDialog", Qt::BlockingQueuedConnection);
+--- a/src/citra_qt/bootmanager.cpp
++++ b/src/citra_qt/bootmanager.cpp
 @@ -395,6 +395,11 @@
          if (!isVisible()) {
              return;
@@ -28,9 +53,8 @@ diff -ru a/src/citra_qt/bootmanager.cpp b/src/citra_qt/bootmanager.cpp
  #else
          QPlatformNativeInterface* pni = QGuiApplication::platformNativeInterface();
          wsi.display_connection = pni->nativeResourceForWindow("display", window);
-diff -ru a/src/core/gdbstub/gdbstub.cpp b/src/core/gdbstub/gdbstub.cpp
---- a/src/core/gdbstub/gdbstub.cpp	2026-12-18 00:25:52
-+++ b/src/core/gdbstub/gdbstub.cpp	2026-12-18 00:25:52
+--- a/src/core/gdbstub/gdbstub.cpp
++++ b/src/core/gdbstub/gdbstub.cpp
 @@ -10,6 +10,9 @@
  
  #include <algorithm>
@@ -55,9 +79,8 @@ diff -ru a/src/core/gdbstub/gdbstub.cpp b/src/core/gdbstub/gdbstub.cpp
      }
  
      if (!IsConnected()) {
-diff -ru a/src/core/rpc/packet.h b/src/core/rpc/packet.h
---- a/src/core/rpc/packet.h	2026-12-18 00:25:52
-+++ b/src/core/rpc/packet.h	2026-12-18 00:25:52
+--- a/src/core/rpc/packet.h
++++ b/src/core/rpc/packet.h
 @@ -25,6 +25,7 @@
      SaveState = 9,
      LoadState = 10,
@@ -66,10 +89,50 @@ diff -ru a/src/core/rpc/packet.h b/src/core/rpc/packet.h
  };
  
  namespace FreeCamFlags {
-diff -ru a/src/core/rpc/rpc_server.cpp b/src/core/rpc/rpc_server.cpp
---- a/src/core/rpc/rpc_server.cpp	2026-12-18 00:25:52
-+++ b/src/core/rpc/rpc_server.cpp	2026-12-18 00:25:52
-@@ -358,6 +358,7 @@
+--- a/src/core/rpc/rpc_server.cpp
++++ b/src/core/rpc/rpc_server.cpp
+@@ -20,6 +20,7 @@
+ #include "core/savestate.h"
+ #include "video_core/gpu.h"
+ #include "video_core/renderer_base.h"
++#include "video_core/renderer_software/renderer_software.h"
+ 
+ namespace Core::RPC {
+ 
+@@ -168,7 +169,31 @@
+         return fail(ScreenshotResult::InvalidArgument);
+     }
+     if (Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Software) {
+-        return fail(ScreenshotResult::Unsupported);
++        // Local patch (a test reference): the software renderer's last frame, read on the emulation
++        // thread, as a PNG of the top screen (or the bottom one with SecondaryWindow).
++        const auto& sw = static_cast<SwRenderer::RendererSoftware&>(system.GPU().Renderer());
++        const auto& screen = sw.Screen(True(flags & ScreenshotFlags::SecondaryWindow)
++                                           ? VideoCore::ScreenId::Bottom
++                                           : VideoCore::ScreenId::TopLeft);
++        const u32 w = screen.height;
++        const u32 h = screen.width;
++        if (w == 0 || h == 0 || screen.pixels.size() < static_cast<std::size_t>(w) * h * 4) {
++            return fail(ScreenshotResult::Timeout);
++        }
++        std::vector<u8> png;
++        if (lodepng::encode(png, screen.pixels.data(), w, h) != 0) {
++            return fail(ScreenshotResult::EncodeFailed);
++        }
++        ScreenshotInfo info{};
++        {
++            std::scoped_lock lock{screenshot_mutex};
++            screenshot_data = std::move(png);
++            info.data_size = static_cast<u32>(screenshot_data.size());
++        }
++        info.result = ScreenshotResult::Success;
++        info.width = w;
++        info.height = h;
++        return reply(*packet, info);
+     }
+ 
+     auto& renderer = system.GPU().Renderer();
+@@ -358,6 +383,7 @@
          case PacketType::GetPerfStats:
          case PacketType::SaveState:
          case PacketType::LoadState:
@@ -77,10 +140,12 @@ diff -ru a/src/core/rpc/rpc_server.cpp b/src/core/rpc/rpc_server.cpp
              if (packet_header.packet_size >= (sizeof(u32) * 2)) {
                  return true;
              }
-@@ -444,6 +445,19 @@
+@@ -442,8 +468,21 @@
+     case PacketType::LoadState:
+         HandleSaveLoadState(*request_packet,
                              request_packet->GetPacketType() == PacketType::LoadState, arg1);
-         success = true;
-         break;
++        success = true;
++        break;
 +    case PacketType::Reset: {
 +        // Local patch (a test reference): the same reset as the menu's Restart, without a new window.
 +        u32 accepted = 0;
@@ -91,9 +156,118 @@ diff -ru a/src/core/rpc/rpc_server.cpp b/src/core/rpc/rpc_server.cpp
 +        std::memcpy(request_packet->GetPacketData().data(), &accepted, sizeof(accepted));
 +        request_packet->SetPacketDataSize(sizeof(accepted));
 +        request_packet->SendReply();
-+        success = true;
-+        break;
+         success = true;
+         break;
 +    }
      case PacketType::SetInput: {
          InputInfo input;
          std::memcpy(&input, packet_data.data(), sizeof(input));
+--- a/src/video_core/renderer_software/renderer_software.cpp
++++ b/src/video_core/renderer_software/renderer_software.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the misc/licenses/gplv2.txt file included.
+ 
++#include <cstdlib>
+ #include "common/color.h"
+ #include "core/core.h"
+ #include "video_core/gpu.h"
+@@ -17,9 +18,28 @@
+ 
+ RendererSoftware::~RendererSoftware() = default;
+ 
++namespace {
++
++// Local patch (a test reference): with ALBW_EMU_DRAW_EVERY=N (3 or more), only two frames in N
++// are drawn, and the screens are taken from the second, so the game runs far faster on the
++// software renderer and a screenshot still shows a whole frame. The game's own work is unchanged.
++u64 DrawEvery() {
++    const char* text = std::getenv("ALBW_EMU_DRAW_EVERY");
++    const long n = text != nullptr ? std::strtol(text, nullptr, 10) : 0;
++    return n >= 3 ? static_cast<u64>(n) : 1;
++}
++
++} // Anonymous namespace
++
+ void RendererSoftware::SwapBuffers() {
++    static const u64 draw_every = DrawEvery();
++    static u64 frames = 0;
++    const u64 ended = frames++; // the frame this swap ends
++    rasterizer.skip_draw = draw_every > 1 && frames % draw_every > 1;
+     system.perf_stats->StartSwap();
+-    PrepareRenderTarget();
++    if (draw_every == 1 || ended % draw_every == 1) {
++        PrepareRenderTarget();
++    }
+     system.perf_stats->EndSwap();
+     EndFrame();
+ }
+--- a/src/video_core/renderer_software/sw_rasterizer.cpp
++++ b/src/video_core/renderer_software/sw_rasterizer.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the misc/licenses/gplv2.txt file included.
+ 
++#include <cstdlib>
+ #include <boost/container/static_vector.hpp>
+ #include "common/logging/log.h"
+ #include "common/microprofile.h"
+@@ -97,16 +98,31 @@
+     Common::Vec4<f24> coeffs;
+     Common::Vec4<f24> bias;
+ };
++
++// Local patch (a test reference): ALBW_EMU_SW_THREADS sets how many workers draw; with 1 the
++// scanlines are drawn in place, without the hand-over to other threads that slows a busy frame.
++std::size_t SwThreads() {
++    if (const char* text = std::getenv("ALBW_EMU_SW_THREADS")) {
++        const long n = std::strtol(text, nullptr, 10);
++        if (n >= 1) {
++            return static_cast<std::size_t>(n);
++        }
++    }
++    return std::max(std::thread::hardware_concurrency(), 2U);
++}
+ 
+ } // Anonymous namespace
+ 
+ RasterizerSoftware::RasterizerSoftware(Memory::MemorySystem& memory_, Pica::PicaCore& pica_)
+     : memory{memory_}, pica{pica_}, regs{pica.regs.internal},
+-      num_sw_threads{std::max(std::thread::hardware_concurrency(), 2U)},
++      num_sw_threads{SwThreads()},
+       sw_workers{num_sw_threads, "SwRenderer workers"}, fb{memory, regs.framebuffer} {}
+ 
+ void RasterizerSoftware::AddTriangle(const Pica::OutputVertex& v0, const Pica::OutputVertex& v1,
+                                      const Pica::OutputVertex& v2) {
++    if (skip_draw) {
++        return;
++    }
+     /**
+      * Clipping a planar n-gon against a plane will remove at least 1 vertex and introduces 2 at
+      * the new edge (or less in degenerate cases). As such, we can say that each clipping plane
+@@ -467,7 +483,11 @@
+                 }
+             }
+         };
+-        sw_workers.QueueWork(std::move(process_scanline));
++        if (num_sw_threads == 1) {
++            process_scanline();
++        } else {
++            sw_workers.QueueWork(std::move(process_scanline));
++        }
+     }
+     sw_workers.WaitForRequests();
+ }
+--- a/src/video_core/renderer_software/sw_rasterizer.h
++++ b/src/video_core/renderer_software/sw_rasterizer.h
+@@ -33,6 +33,10 @@
+     void FlushAndInvalidateRegion(PAddr addr, u32 size) override {}
+     void ClearAll(bool flush) override {}
+ 
++    /// Local patch (a test reference): while set, triangles are dropped undrawn
++    /// (ALBW_EMU_DRAW_EVERY, renderer_software.cpp).
++    bool skip_draw = false;
++
+ private:
+     /// Computes the screen coordinates of the provided vertex.
+     void MakeScreenCoords(Vertex& vtx);
