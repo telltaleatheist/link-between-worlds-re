@@ -1560,6 +1560,8 @@ int main() {
                     en.parentHeap = heapOf(getw(e + "p", 0));
                     en.size = uint32_t(getw(e + "s", 0));
                     en.reserve = uint32_t(getw(e + "r", 0));
+                    if (has((e + "f").c_str()) && en.parentHeap)   // the parent's room plus the signed difference given
+                        en.reserve = en.parentHeap->getMaxAllocatableSize(4) + uint32_t(getw(e + "f", 0));
                     en.adjustSize = uint32_t(getw(e + "d", 0));
                     en.adjust = uint8_t(getw(e + "a", 0));
                     en.fromTop = uint8_t(getw(e + "t", 0));

@@ -5,7 +5,8 @@ the run. Each operation names its argument's words as key=hex pairs, the rest le
   kind fac (0 none, n the test's NullFader maker, a 0x006887E0, r 0x0068821C) idx par (0 none, else the task number) prm
   (nf: the first task) prio cb (1: a callback that notes its task) res (1: a place for the task) lnk (1: a linked object)
   e<i>p (r: the root heap, m and s: the task manager's heaps) e<i>s e<i>r e<i>d (words) e<i>a e<i>t e<i>n (bytes) and, for 'tmake', h<i> (r, m, s as for e<i>p)
-  and ix (the heap index the array holds).
+  and ix (the heap index the array holds); e<i>f (a signed difference) sets the reserve to the parent heap's room (its
+  getMaxAllocatableSize with alignment 4) plus that difference.
 
   tcreate   0x0049D4A8        theaps  0x0049CEC8        tmake  0x0049D3D8 (0x0057D87C inside; own=1: the heaps made first)
   tkill n   0x0049D774        tdestroy n  0x0049D83C    tadj n  0x0049F838 on task n
@@ -89,8 +90,11 @@ class Make:
             off = 8 + 0x14 * i
             ph = c.get('e%dp' % i, '0')
             ph = self.heap(ph)
-            struct.pack_into('<4I', b, off, ph, self.word(c, 'e%ds' % i), self.word(c, 'e%dr' % i),
-                             self.word(c, 'e%dd' % i))
+            reserve = self.word(c, 'e%dr' % i)
+            if 'e%df' % i in c:   # the parent's room (its slot +0x3C, alignment 4) and the signed difference given
+                room = r.call(r.u32(r.u32(ph) + 0x3C), [ph, 4])
+                reserve = (room + int(c['e%df' % i], 16)) & 0xFFFFFFFF
+            struct.pack_into('<4I', b, off, ph, self.word(c, 'e%ds' % i), reserve, self.word(c, 'e%dd' % i))
             b[off + 0x10] = self.word(c, 'e%da' % i)
             b[off + 0x11] = self.word(c, 'e%dt' % i)
             b[off + 0x12] = self.word(c, 'e%dn' % i)

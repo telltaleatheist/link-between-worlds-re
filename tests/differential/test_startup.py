@@ -108,6 +108,34 @@ CHILD = 'tmake kind=2 fac=n own=1 e0s=800 e1n=1 e2n=1 e3n=1 par=1'   # in a heap
 NONE = 'e0n=1 e1n=1 e2n=1 e3n=1'
 
 
+# The mutants of the ALBW-157 sample (a comparison or sign changed on one line of the code ALBW-135 and 136 ported) that
+# no case can tell from the original, and why. Each names the line by its code, the change, and the reason no real input
+# reaches the difference; the others of the sample are killed by cases here and in startup_boot.
+MUTANT_WAIVE = [
+    ('task_mgr.cpp makeTaskHeaps (0x0049CEC8) and createTask\'s adjust loop (0x0049D4A8): i < count', '<=',
+     'the extra entry is one past the root-heap count (2 in the run: RootHeap from 0x0010D978 and RootHeapMemory), '
+     'which no caller sets: the argument constructors 0x001031B4 and 0x0049FA78 zero all four entries'),
+    ('task_mgr.cpp killTask (0x0049D774) and task.cpp adjustAllHeaps (0x0049F838): i < count', '<=',
+     'the task\'s heap one past the count is null in every run here (makeTaskHeaps sets only those below the '
+     'count); that every caller leaves it null is not checked'),
+    ('sound_system.cpp presetTaskArg: heapIndex >= 4', '>', 'its one caller (0x004ECB20) passes an argument whose '
+     'index 0x0049F920 bounds by the root-heap count (cmp at 0x0049F964), so it is never 4'),
+    ('safe_string.h calcLength: i <= kMaximumLength', '<', 'no caller passes a text of 0x40000 characters: names '
+     'come from file paths and "%s.szs"'),
+    ('resource_mgr.cpp load: the list28 walk', '==', 'needs a resource registered in the manager\'s list, which only '
+     'the factory loader (0x0049A778, 0x0049A690, not ported) makes'),
+    ('resource_root.cpp makeBootRecord: nameCapacity - 1', '+', 'a record exists only after the factory loader, which '
+     'stops both sides before the name is copied'),
+    ('resource_root.cpp makeRecord: room - 0x300 - 0x81', '+ 0x81', 'the buffer\'s size is read only by the load, '
+     'which stops both sides at the factory loader before the buffer is used or freed'),
+    ('resource_mgr.cpp DirectResource: (size + 0x1F)', '-', 'only a null buffer rounds the size, and the size is '
+     'read only by the factory loader, where both sides stop'),
+    ('delegate.h invoke: object && method', '||', 'differs only with one of the two null; every delegate made by the '
+     'code ported so far has both or neither (the null table entries 0x0010D0C0, 0x0010BE44, 0x0010BE70 have neither); '
+     'code not ported yet not checked'),
+]
+
+
 @test('startup_make', sources=startup_run.SOURCES + ME + ['tests/objects/startup_make.py'])
 def make(c):
     """Tasks made and killed through the task manager, after the run: the heaps a task asks for (0x0049CEC8: the sizes, a
@@ -124,6 +152,10 @@ def make(c):
              (NORMAL, run + ['theaps e0s=0 e0r=ffffffff e1n=1 e2n=1 e3n=1']),
              (NORMAL, run + ['theaps e0s=100 e0r=1000 e1n=1 e2n=1 e3n=1']),
              (NORMAL, run + ['theaps e0s=0 e0r=0 e1n=1 e2n=1 e3n=1']),
+             # A reserve of exactly the parent's room, one below and one above (the `<` at 0x0049CEC8's reserve check).
+             (NORMAL, run + ['theaps e0p=m e0s=0 e0f=0 e1n=1 e2n=1 e3n=1']),
+             (NORMAL, run + ['theaps e0p=m e0s=0 e0f=-1 e1n=1 e2n=1 e3n=1']),
+             (NORMAL, run + ['theaps e0p=m e0s=0 e0f=1 e1n=1 e2n=1 e3n=1']),
              (NORMAL, run + ['theaps ' + ONE + ' e0t=1']),
              (NORMAL, run + ['theaps e0s=2000 e1s=1000 e2n=1 e3n=1 ix=1']),
              (NORMAL, run + ['theaps e0s=2000 e1s=1000 e1p=s e2n=1 e3n=1 e0p=m']),
@@ -1518,6 +1550,9 @@ def boot_records(c):
      (NORMAL, ['bsing 20000', 'bmake Archive/X.szs']),
      (NORMAL, ['bfind ', 'bfind szs', 'bfind sarc', 'bfind x']),
      (NORMAL, ['bunreg 0']),
+     # The lookup with no factory left (the default one gone, as its destructor 0x004929B8 takes it out): the loop's
+     # end test met first, the default factory answered.
+     (NORMAL, ['bunreg 0', 'bfind x', 'bfind ']),
      (NORMAL, ['bunreg 1']),
      (NORMAL, ['bunreg 2']),
     ]
