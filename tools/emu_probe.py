@@ -230,7 +230,7 @@ def cmd_run(args):
         proc = start_emulator(emu, dump, home, args.port, offscreen=not args.window)
     report = {"breaks": []}
     try:
-        gdb = Gdb(args.port, connect_for=args.connect_for)
+        gdb = Gdb(args.port, timeout=args.wait, connect_for=args.connect_for)
         gdb.ask("?")   # the stub attaches to the game's process on the first packet; breakpoints need that
         for addr in args.breaks:
             gdb.set_break(addr)
@@ -286,6 +286,7 @@ def main():
                      help="a code address to stop at (repeatable)")
     run.add_argument("--dump", dest="dumps", type=parse_range, action="append", default=[],
                      help="START:SIZE of memory to save at each stop (repeatable)")
+    run.add_argument("--wait", type=float, default=120.0, help="seconds to wait for each stop (default 120)")
     run.add_argument("--hits", type=int, default=1, help="how many stops to take before quitting")
     run.add_argument("--once-each", action="store_true", help="clear each breakpoint after its first stop")
     run.add_argument("--out", required=True, help="a scratch folder for what is saved")
