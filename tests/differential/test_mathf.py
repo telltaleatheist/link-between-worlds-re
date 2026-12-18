@@ -1,0 +1,241 @@
+"""The C library's float sine, cosine, tangent and power (USA 0x0059163C, 0x005909A0, 0x00591804, 0x00590EC8 with its
+tail at 0x00591550) and their large-argument reduction (0x005919C4), run as the original code in Unicorn and as
+src/crt/arm_mathf.h on the same inputs, compared bit for bit, NaNs included, with the errno each leaves
+(0x007A9140, 0 before each call).
+
+Inputs are drawn at the code's edges: zeros of both signs, denormals, the 2^-12, pi/4 and 12867.57 boundaries of the
+reduction and the floats beside them, the floats nearest whole multiples of pi/2 up to the largest float (where the
+reduced value is smallest and tan's -1/x is largest), every exponent, infinities and NaNs; for powf, each special case
+against each, negative x with whole and fractional y, x beside 1, tiny and huge y, and results at the edges of
+overflow and underflow; then random bit patterns from a fixed seed."""
+import math
+import os
+import random
+import struct
+import subprocess
+import sys
+
+import arm_original
+import native
+from check import test
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'objects'))
+import objects_run  # noqa: E402  (the condition test and the literal finder)
+
+ROOT = native.ROOT
+SIN, COS, TAN, POW, RRED = 0x0059163C, 0x005909A0, 0x00591804, 0x00590EC8, 0x005919C4
+ERRNO = 0x007A9140
+SIZES = {SIN: 456, COS: 380, TAN: 432, RRED: 324, POW: 1672, 0x00591550: 236}   # docs/port-inventory.tsv
+SRC = ['src/crt/arm_mathf.h', 'src/crt/arm_float.h', 'src/crt/arm_mul_fz.h', 'tests/assets/mathf_cli.cpp',
+       'tests/native/quiet_faults.h', 'tests/differential/test_mathf.py']
+_exe = []
+
+
+def exe():
+    if not _exe:
+        out = native.build_dir()
+        out.mkdir(parents=True, exist_ok=True)
+        path = out / 'mathf_cli'
+        cmd = [native.compiler(), '-std=c++14', '-O2', '-ffp-contract=off', '-fno-fast-math', '-Wall',
+               '-I' + str(ROOT / 'src' / 'crt'), str(ROOT / SRC[3]), '-o', str(path)]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError('mathf_cli did not build:\n' + r.stderr[-1500:])
+        _exe.append(path)
+    return _exe[0]
+
+
+def bits(x):
+    return struct.unpack('<I', struct.pack('<f', x))[0]
+
+
+def fl(b):
+    return struct.unpack('<f', struct.pack('<I', b & 0xFFFFFFFF))[0]
+
+
+def near(b, n=2):
+    return [(b + d) & 0xFFFFFFFF for d in range(-n, n + 1)]
+
+
+SPECIAL = [0x00000000, 0x80000000, 0x00000001, 0x80000001, 0x007FFFFF, 0x807FFFFF, 0x00400000, 0x00800000, 0x80800000,
+           0x7F7FFFFF, 0xFF7FFFFF, 0x7F800000, 0xFF800000, 0x7FC00000, 0xFFC00000, 0x7F800001, 0xFF800001, 0x7FBFFFFF,
+           0x7FC12345, 0x3F800000, 0xBF800000, 0x3F000000, 0x40000000, 0xC0000000]
+
+
+def angles():
+    v = list(SPECIAL)
+    for b in (0x39800000, 0x3F490FDB, 0x46490E49):   # 2^-12, pi/4, the reduction's large path
+        for s in (0, 0x80000000):
+            v += [x | s for x in near(b, 3)]
+    # floats nearest k * pi/2, at small and large k and at every power of two of k
+    ks = list(range(1, 200)) + [2 ** e + d for e in range(8, 128) for d in (-1, 0, 1)]
+    for k in ks:
+        a = k * math.pi / 2
+        if a < 3.4e38:
+            b = bits(a)
+            v += near(b, 2) + [x | 0x80000000 for x in near(b, 1)]
+    # floats whose reduced value is known to be tiny (the hardest cases for float reduction)
+    for b in (0x5922AA80, 0x6A1C8460, 0x4B9A8E5E, 0x58A02E70, 0x7EE8B29B, 0x71A3DA4B, 0x6E1F2D6E, 0x4F72D3F1):
+        v += near(b, 2) + [x | 0x80000000 for x in near(b, 1)]
+    for e in range(0, 255):
+        v += [(e << 23) | m for m in (0, 1, 0x2AAAAA, 0x400000, 0x7FFFFF)]
+    rng = random.Random(140)
+    v += [rng.getrandbits(32) for _ in range(6000)]
+    v += [bits(rng.uniform(-20000, 20000)) for _ in range(3000)]
+    v += [bits(rng.uniform(-7, 7)) for _ in range(3000)]
+    return v
+
+
+def pow_pairs():
+    ys = SPECIAL + [0x40400000, 0xC0400000, 0x40800000, 0xC0800000, 0x3E800000, 0xBF000000, 0x4B000000, 0x4B000001,
+                    0x4B800000, 0xCB000001, 0x3F800001, 0x3F7FFFFF, 0x1F000000, 0x9F000000, 0x1E800000, 0x7F000000,
+                    0xFF000000, 0x7F000001, 0x42FE0000, 0xC2FE0000, 0x43000000, 0xC3000000, 0x4F000000, 0xCF000000]
+    xs = SPECIAL + [0xC0400000, 0x3E800000, 0xBE800000, 0x41200000, 0xC1200000, 0x3F7FF000, 0x3F801000, 0x3F7FEFFF,
+                    0x3F801001, 0x3F7FFFFF, 0x3F800001, 0xBF800001, 0x00000003, 0x80000003, 0x7F000000, 0x00FFFFFF]
+    p = [(x, y) for x in xs for y in ys]
+    rng = random.Random(1400)
+    for _ in range(4000):   # x near 1, the short path and its edges
+        p.append((0x3F800000 + rng.randint(-0x1200, 0x1200), rng.getrandbits(32)))
+    for _ in range(4000):   # ordinary values
+        p.append((bits(rng.uniform(0, 100)), bits(rng.uniform(-30, 30))))
+    for _ in range(3000):   # negative x, whole y odd and even
+        p.append((bits(-rng.uniform(0, 10)), bits(float(rng.randint(-40, 40)))))
+    for _ in range(3000):   # results at the edges of overflow and underflow: y * log2(x) near +-126, 128, 149, 192
+        x = rng.uniform(0.01, 100)
+        if abs(math.log2(x)) < 1e-3:
+            continue
+        t = rng.choice([126, 127, 128, 149, 150, 191, 192, 193, -125, -126, -127, -149, -150, -192, -193])
+        y = (t + rng.uniform(-1.5, 1.5)) / math.log2(x)
+        p.append((bits(x), bits(y)))
+    for _ in range(3000):
+        p.append((rng.getrandbits(32), rng.getrandbits(32)))
+    for _ in range(1000):   # tiny and huge y
+        p.append((bits(rng.uniform(0, 4)), (rng.getrandbits(1) << 31) | (rng.randint(0, 0x3D) << 23) | rng.getrandbits(23)))
+        p.append((bits(rng.uniform(0, 4)), (rng.getrandbits(1) << 31) | (0xFE << 23) | rng.getrandbits(23)))
+    return p
+
+
+class Coverage:
+    """Which instructions of the original's functions ran, and whether each condition held and failed."""
+
+    def __init__(self, o, starts):
+        from unicorn import UC_HOOK_CODE
+        from unicorn import arm_const as A
+        self.o, self.code = o, arm_original.code_bin_path().read_bytes()
+        self.ranges = [(a, SIZES[a]) for a in starts]
+        self.seen = {}
+        code = self.code
+
+        def on_code(uc, pc, sz, user):
+            e = self.seen.setdefault(pc, [0, 0, 0])
+            e[0] += 1
+            cc = struct.unpack_from('<I', code, pc - 0x100000)[0] >> 28
+            if cc < 14:
+                f = uc.reg_read(A.UC_ARM_REG_CPSR) >> 28
+                e[1 if objects_run._cond(cc, bool(f & 8), bool(f & 4), bool(f & 2), bool(f & 1)) else 2] += 1
+
+        self.hooks = [o.uc.hook_add(UC_HOOK_CODE, on_code, None, a, a + n - 1) for a, n in self.ranges]
+        o.uc.ctl_flush_tb()   # code translated before the hooks were added would not call them
+
+    def check(self, c, name, waive):
+        for h in self.hooks:
+            self.o.uc.hook_del(h)
+        self.o.uc.ctl_flush_tb()
+        waived = {(pc, k) for reason, items in waive for pc, k in items}
+        missing = []
+        for a, n in self.ranges:
+            lits = objects_run._literal_words(self.code, a, a + n)
+            for pc in range(a, a + n, 4):
+                if pc in lits:
+                    continue
+                e = self.seen.get(pc)
+                if not e:
+                    if (pc, 'run') not in waived:
+                        missing.append('%08X never ran' % pc)
+                    continue
+                if struct.unpack_from('<I', self.code, pc - 0x100000)[0] >> 28 < 14:
+                    if not e[1] and (pc, 'held') not in waived:
+                        missing.append('%08X condition never held' % pc)
+                    if not e[2] and (pc, 'failed') not in waived:
+                        missing.append('%08X condition never failed' % pc)
+        c.check(not missing, '%s: not covered: %s' % (name, '; '.join(missing)))
+
+
+POW_WAIVE = [
+    ('words of the literal pool the finder does not count: padding (0x005914E4, 0x005914F4) and the second word of '
+     'the double 1.0 loaded at 0x00591214', [(0x005914E4, 'run'), (0x005914F4, 'run'), (0x005914FC, 'run')]),
+    ('a product under flush-to-zero is never a denormal, so the tail\'s result never classifies as one (0x0058FBFC '
+     'answering 4)', [(0x005915C0, 'held')]),
+]
+
+
+def run_native(lines):
+    r = subprocess.run([str(exe())], input=''.join(l + '\n' for l in lines), capture_output=True, text=True, timeout=600)
+    if r.returncode:
+        raise RuntimeError('mathf_cli stopped with %d: %s' % (r.returncode, r.stderr[-500:]))
+    return [tuple(int(w, 16) if i == 0 else int(w) for i, w in enumerate(l.split())) for l in r.stdout.splitlines()]
+
+
+def original(o, addr, floats):
+    o.write(ERRNO, b'\0' * 4)
+    r = o.call(addr, [], floats)
+    return r[2], struct.unpack('<i', o.read(ERRNO, 4))[0]
+
+
+def compare(c, name, inputs, ours, theirs, second='errno'):
+    c.check(len(ours) == len(inputs), '%s: ours answered %d of %d' % (name, len(ours), len(inputs)))
+    bad = [(i, t, u) for i, (t, u) in enumerate(zip(theirs, ours)) if t != u]
+    for i, t, u in bad[:8]:
+        c.check(False, '%s(%s): original %08x %s %d, ours %08x %s %d'
+                % (name, ', '.join('%08x' % w for w in inputs[i]), t[0], second, t[1], u[0], second, u[1]))
+    c.check(not bad, '%s: %d of %d differ' % (name, len(bad), len(inputs)))
+
+
+def one_arg(c, name, addr, op, waive=()):
+    o = arm_original.original()
+    xs = angles()
+    cover = Coverage(o, [addr])
+    theirs = [original(o, addr, [x]) for x in xs]
+    cover.check(c, name, waive)
+    compare(c, name, [(x,) for x in xs], run_native(['%s %08x' % (op, x) for x in xs]), theirs)
+
+
+@test('mathf_sinf', sources=SRC)
+def sinf(c):
+    one_arg(c, 'sinf', SIN, 'sin')
+
+
+@test('mathf_cosf', sources=SRC)
+def cosf(c):
+    one_arg(c, 'cosf', COS, 'cos')
+
+
+@test('mathf_tanf', sources=SRC)
+def tanf(c):
+    one_arg(c, 'tanf', TAN, 'tan')
+
+
+@test('mathf_reduce', sources=SRC)
+def reduce_large(c):
+    """The reduction alone, for the arguments it is called with: |x| from 12867.57, infinities and NaNs."""
+    o = arm_original.original()
+    xs = [x for x in angles() if (x & 0x7FFFFFFF) >= 0x46490E49]
+    q = arm_original.HEAP + 0x100
+    cover = Coverage(o, [RRED])
+    theirs = []
+    for x in xs:
+        o.write(q, b'\0' * 4)
+        r = o.call(RRED, [q, x], [x])
+        theirs.append((r[2], struct.unpack('<i', o.read(q, 4))[0]))
+    cover.check(c, 'reduce', ())
+    compare(c, 'reduce', [(x,) for x in xs], run_native(['rred %08x' % x for x in xs]), theirs, 'quadrant')
+
+
+@test('mathf_powf', sources=SRC)
+def powf(c):
+    o = arm_original.original()
+    ps = pow_pairs()
+    cover = Coverage(o, [POW, 0x00591550])
+    theirs = [original(o, POW, [x, y]) for x, y in ps]
+    cover.check(c, 'powf', POW_WAIVE)
+    compare(c, 'powf', ps, run_native(['pow %08x %08x' % p for p in ps]), theirs)

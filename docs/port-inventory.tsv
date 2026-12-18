@@ -21632,16 +21632,16 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00590570	300	unmatched		unknown	no evidence				
 0059069C	624	unmatched		unknown	no evidence				
 0059090C	148	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp game_ceilf	leaf_game_ceilf		
-005909A0	380	unmatched		unknown	no evidence				
+005909A0	380	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::cosf	mathf_cosf		
 00590B1C	560	unmatched		unknown	no evidence				
 00590D4C	160	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp game_floorf	leaf_game_floorf		
 00590DEC	220	unmatched		unknown	no evidence				
-00590EC8	1672	unmatched		unknown	no evidence				
-00591550	236	unmatched		unknown	no evidence				
-0059163C	456	unmatched		unknown	no evidence				
-00591804	432	unmatched		unknown	no evidence				
+00590EC8	1672	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::powf	mathf_powf		
+00591550	236	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::powf (its tail)	mathf_powf		
+0059163C	456	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::sinf	mathf_sinf		
+00591804	432	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::tanf	mathf_tanf		
 005919B4	16	honest	src/work8/opus_tiny/f5919B4.cpp	unknown	no evidence	src/work8/opus_tiny/f5919B4.cpp (upstream source, built natively)	upstream_unknown_18		free
-005919C4	324	unmatched		unknown	no evidence				
+005919C4	324	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::mathf_detail::reduceLarge	mathf_reduce,mathf_sinf,mathf_cosf,mathf_tanf		
 00591B08	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free
 00591B0C	2120	unmatched		unknown	no evidence				
 00592354	220	unmatched		unknown	no evidence				

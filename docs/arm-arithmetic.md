@@ -522,3 +522,75 @@ operations can land there:
   same way. Two more functions fail inside groups that already fail: `0x001E5B90` (a NaN's bits only: `7fc00000` against `ffc0f94f`, the compiler's operand order) and `0x0040D0F0` (upstream's loop writes
   `u32`s through a byte pointer over its own loop counter, `cnt`, which the original's code re-reads and so stops after 21 iterations; clang 23 assumes the stores cannot reach it and runs 216, past the buffer: undefined behavior in
   the source, so the heap aborts). Both go to the hand-port list of ALBW-128.
+
+## The float library: sinf, cosf, tanf, powf (ALBW-140)
+
+armcc's mathlib, as linked into the game, in `src/crt/arm_mathf.h` (`albw_crt::sinf`, `cosf`, `tanf`, `powf`):
+
+| Function | Address | Callers in the game |
+|---|---|---|
+| sinf | 0x0059163C | 33 |
+| cosf | 0x005909A0 | 24 |
+| tanf | 0x00591804 | 8 |
+| the reduction of large arguments (Payne-Hanek, 2/pi's bits at 0x006C3A04) | 0x005919C4 | sinf, cosf and tanf only |
+| powf | 0x00590EC8 | 7 |
+| powf's tail: two steps of scaling for an exponent of 126 or more, or an overflow or underflow | 0x00591550 | powf only (one branch, 0x005914B4) |
+
+0x00591550 is not a function of its own: powf's 1,672 bytes end exactly there, and the tail pops d8 to d10, which only
+powf pushed. Its row in `docs/ported.tsv` says it is part of 0x00590EC8.
+
+**How they compute.**
+- sinf, cosf and tanf share one reduction: below 2^-12 the argument is the answer (sinf, tanf) or 1 (cosf).
+  - Below 12867.57 the argument is reduced by k = x * 2/pi, rounded by adding and taking away 2^23, with pi/2 taken away
+    in four parts.
+  - Above, the large reduction multiplies the mantissa by 96 bits of 2/pi.
+  - Then a short polynomial, and for tanf in an odd quadrant -1/tan.
+- powf works in log2:
+  - it takes log2(x) * 16 as a high part (12 low bits clear) and a low part, from a 16-entry table at 0x006C388C, or a
+    short series for x within 2^-12 of 1;
+  - it multiplies by y, splitting the same way;
+  - then 2^(n/16) comes from three 16-entry tables (0x006C390C, 0x006C394C, 0x006C398C), with the power of two put in
+    by building its bits.
+
+**Exactly as the VFP does it.**
+- Every multiply-add is a product rounded, then a sum rounded (VFPv2 has no fused multiply-add): `-ffp-contract=off`,
+  and the code writes each one out. With fused multiply-adds all five tests fail.
+- Every product goes through `albw_f32_mul_fz` ("Flush to zero after rounding"). These functions cannot actually
+  reach that edge, which was found by trying:
+  - The only products that can fall below the smallest normal are powf's scalings by a power of two. Such a product
+    is exact with an unbounded exponent, so it never rounds up to the smallest normal.
+  - On x86-64 (WSL, g++), plain products in place of the helper pass all five tests.
+  - 774 million powf calls aimed at results of 2^-126 found no difference between the helper and a plain product. That
+    includes 9,805 that brought a fraction of 0x3F7FFFFF (just under 1) to the tail at 2^-126.
+  - The polynomials' products stay far above the smallest normal.
+- A NaN result is `albw_f32_canon`'s 0x7FC00000. Comparisons that decide a path read the bits, as the code does,
+  except `vcmpe`s whose NaN case is written out.
+
+**errno.**
+- On a domain error (EDOM, 1) or a range error (ERANGE, 2) the original stores to the C library's errno at 0x007A9140,
+  through 0x00100986 (Thumb, which asks 0x003010C4 for the address).
+- Ours stores to `albw_crt::game_errno()`, one game-side global (one core, decision #870), and the tests compare it
+  after every call.
+- **Nothing in the game reads errno back.** 0x007A9140 appears as a word once, in 0x003010C4. That function is called
+  from three Thumb sites: 0x0010098A (the setter 0x00100986) and 0x0010081E store to it, and 0x0010097E is a getter
+  (0x0010097C) that nothing calls and no word points to (0 calls from ARM or Thumb, 0 words). The setter's 13 callers
+  are all in the math library (0x005905BC to 0x005918F8).
+
+**The FPSCR's flags (FIX (A)).** On an underflow the original calls 0x005919B4, which squares a tiny constant only to
+set the FPSCR's sticky underflow flag. Ours does not model the sticky flags. Nothing reads them: code.bin has 8,576
+`vmrs APSR_nzcv, fpscr` (compares) and 1 `vmsr`, and no `vmrs` into a general register, in ARM or Thumb. The 63
+Thumb-shaped matches are all halves of ARM compare reads.
+
+**Tests** (`tests/differential/test_mathf.py`: `mathf_sinf`, `mathf_cosf`, `mathf_tanf`, `mathf_reduce`,
+`mathf_powf`).
+- Each runs the original in Unicorn and ours on the same inputs. The result's bits and errno are compared, NaNs
+  included.
+- About 20,000 inputs for each one-argument function, and about 21,000 pairs for powf. They are drawn at the edges:
+  - zeros, denormals and the reduction's three boundaries;
+  - the floats nearest k * pi/2 for k up to 2^127, and the known hardest arguments;
+  - every exponent, infinities and NaNs;
+  - powf's special cases against each other, negative x with whole and fractional y, x beside 1, tiny and huge y, and
+    results at the edges of overflow and underflow.
+- Every instruction of the six pieces runs, and every condition both holds and fails. The exceptions are three
+  literal-pool words the literal finder does not count, and one branch flush-to-zero makes unreachable, each waived in
+  the test with its reason.

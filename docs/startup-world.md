@@ -55,7 +55,7 @@ Class (a) only; KB of original code. Class (b) is not ported (next section).
 | 137 (134-C) | 4.1 | 42 | The engine singleton, the World objects (types 0x12, 0x13) and the shared 0x4DEC-byte object | 0x0014A6A4 (engine part), 0x0019AB64, 0x003AE8B8, 0x004C3914 |
 | 138 (134-D) | 4.2 | 17 | Sound parameter objects, first half | 0x004EC564 (first half) |
 | 139 (134-E) | 3.4 | 12 | Sound parameter objects, second half (0x003DBB54 to 0x0040D2DC) | 0x004EC564 (second half) |
-| 140 (134-F) | 3.0 | 5 | Float sine and cosine with their large-argument reduction | 0x005909A0, 0x0059163C, 0x005919C4, 0x00590EC8, 0x00591550 |
+| 140 (134-F) | 3.4 | 6 | Float sine, cosine and tangent with their large-argument reduction, and powf | 0x005909A0, 0x0059163C, 0x00591804, 0x005919C4, 0x00590EC8 (with its tail 0x00591550) |
 | 141 (134-G) | 4.5 | 16 | Renderer objects: the engine object, the data block loader and its tables | 0x004950E8, 0x00497E80, 0x003CC530, 0x004970E8 |
 | 142 (134-H) | 3.4 | 9 | Renderer mesh and float tables built once at start | 0x004988D4 to 0x00498E5C, 0x00496C18 to 0x00496FEC |
 | 134-0 | 0.9 | 1 | The root prepare itself, last | 0x004ECA48 |
@@ -297,10 +297,10 @@ not the command words.
 | 00588A64 | 36 | a | 134-D | - | Looks up an entry by index in the table on the object at this+0x24: returns 0 when the index is at or past the count at +0x1c, otherwise adds 0x04000000 to the index and passes it, with obj… |
 | 0058FA08 | 68 | a | 134-C | - | Same as 0x0058FA5C: passes the pointer to the handler from the table at global 0x00715210 through its virtual slot +0x1C; does nothing for null or when no handler is found; what the handler… |
 | 0058FA5C | 68 | a | 134-C | - | Passes the pointer to the handler looked up in the table at global 0x00715210 (through 0x0010E2A4) by calling its virtual slot +0x1C; does nothing for a null pointer or when no handler is f… |
-| 005909A0 | 380 | a | 134-F | - | Float sine-or-cosine routine (the code alone does not settle which): the same pi/4 reduction and quadrant selection as 0x59163C, calling 0x5919C4 for large arguments. |
-| 00590EC8 | 1672 | a | 134-F | - | Single-precision power function (pow-like) with the usual special cases for zero, infinity and NaN and an odd-integer exponent test; calls an error hook at 0x00100986 on the domain cases. |
-| 00591550 | 236 | a | 134-F | - | A libm-style float helper with special cases for zero, infinity and NaN that computes a value from its arguments by exponent manipulation; which function it is is not clear. |
-| 0059163C | 456 | a | 134-F | - | Float sine-or-cosine routine (the code alone does not settle which): reduces /x/ against pi/4 and picks the kernel by quadrant, calling 0x5919C4 for large arguments. |
+| 005909A0 | 380 | a | 134-F | - | cosf (armcc's mathlib): the pi/4 and pi/2 reduction shared with sinf and tanf, 0x005919C4 for large arguments, then the cosine or sine polynomial by quadrant (docs/arm-arithmetic.md, "The float library"). |
+| 00590EC8 | 1672 | a | 134-F | - | powf (armcc's mathlib): the special cases, log2(x) * 16 in two parts from tables, times y, then 2^(n/16) from tables; its tail is 0x00591550. Sets errno through 0x00100986 (docs/arm-arithmetic.md, "The float library"). |
+| 00591550 | 236 | a | 134-F | - | Part of powf (0x00590EC8), not a function of its own: its tail, two steps of scaling for an exponent of 126 or more, or an overflow or underflow. powf's 1,672 bytes end here, and the tail pops d8 to d10, which only powf pushed. |
+| 0059163C | 456 | a | 134-F | - | sinf (armcc's mathlib): the reduction shared with cosf and tanf, 0x005919C4 for large arguments, then the sine or cosine polynomial by quadrant (docs/arm-arithmetic.md, "The float library"). |
 | 005919C4 | 324 | a | 134-F | - | Large-argument float reduction (Payne-Hanek style): multiplies the input against a table of 32-bit words at pc+0x131ff8 to get the reduced remainder, stores the quadrant at [r0], and return… |
 | 0068821C | 56 | a | 134-A | - | Creates a 0x228-byte object through 0x0010CF28 and, if that succeeds, constructs it with 0x0014CEE4. |
 | 006887E0 | 56 | a | 134-A | - | Creates a 0xC4-byte object through 0x0010CF28 and, if that succeeds, passes it to 0x004A08BC to construct. |
