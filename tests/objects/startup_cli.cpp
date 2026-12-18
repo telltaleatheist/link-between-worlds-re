@@ -29,8 +29,11 @@
 #include "game/sdk/os_memory.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/file_device.h"
+#include "game/common/game_tables.h"
+#include "platform/system/float_mode.h"
 #include "game/sdk/input_library.h"
 #include "game/sead/controller_mgr.h"
+#include "game/sead/mathf.h"
 #include "game/sead/heap.h"
 #include "game/sead/random.h"
 #include "game/sead/resource_mgr.h"
@@ -110,6 +113,45 @@ struct TestInput final : albw::InputLibrary {
     albw::AccelerometerReader* makeAccelerometerReader() override {
         gCalls.push_back("ac:");
         return reinterpret_cast<albw::AccelerometerReader*>(this);
+    }
+    // What 'icalc' gives each frame's reads, in its order (startup_inputprep.py answers the original the same).
+    uint32_t v[17] = {};
+    static float f(uint32_t bits) {
+        float x;
+        std::memcpy(&x, &bits, 4);
+        return x;
+    }
+    bool readPad(albw::PadReader*, albw::PadStatus* out) override {
+        gCalls.push_back("rp:");
+        *out = {v[1], 0, 0, int16_t(v[2]), int16_t(v[3])};
+        return v[0] != 0;
+    }
+    bool readTouchPanel(albw::TouchPanelReader*, albw::TouchPanelStatus* out) override {
+        gCalls.push_back("rt:");
+        *out = {uint16_t(v[7]), uint16_t(v[8]), uint8_t(v[9])};
+        return v[6] != 0;
+    }
+    bool readAccelerometer(albw::AccelerometerReader*, albw::AccelerometerStatus* out) override {
+        gCalls.push_back("ra:");
+        *out = {int16_t(v[11]), int16_t(v[12]), int16_t(v[13])};
+        return v[10] != 0;
+    }
+    void convertAccelerometer(albw::AccelerometerReader*, float* out, int32_t count,
+                              const albw::AccelerometerStatus* in) override {
+        gCalls.push_back("cv:" + hex(uint32_t(count)) + "," + hex(uint16_t(in->x)) + "," + hex(uint16_t(in->y)) + "," +
+                         hex(uint16_t(in->z)));
+        out[0] = f(v[14]);
+        out[1] = f(v[15]);
+        out[2] = f(v[16]);
+    }
+    bool readDebugPad(void*, void*) override {
+        gCalls.push_back("rd:");
+        return false;
+    }
+    void normalizeStick(albw::PadReader*, float* x, float* y, int16_t rawX, int16_t rawY) override {
+        gCalls.push_back("ns:" + hex(uint16_t(rawX)) + "," + hex(uint16_t(rawY)));
+        *x = f(v[4]);
+        *y = f(v[5]);
     }
 } gInput;
 sead::ControllerMgr* gInputTask = nullptr;   // the task 'iprep' made
@@ -659,6 +701,18 @@ Heap* root() { return HeapMgr::sRootHeaps.count > 0 ? HeapMgr::sRootHeaps.items[
 
 int main() {
     albw_test::installQuietFaults();
+    // The game's code runs in the 3DS's float mode, on this thread and any the kernel starts, as the program's main and
+    // platform host set it (src/app/main.cpp, src/platform/ctr/ctr_host.cpp).
+    albw::enter_game_float_mode(nullptr);
+    albw::sdk::kernel::setThreadSetup([] { albw::enter_game_float_mode(nullptr); });
+    if (const char* path = std::getenv("ALBW_CODE_BIN")) {   // the game's tables, from the player's code.bin
+        if (FILE* file = std::fopen(path, "rb")) {
+            std::vector<uint8_t> code(8u << 20);
+            code.resize(std::fread(code.data(), 1, code.size(), file));
+            std::fclose(file);
+            albw::loadGameTables(code.data(), code.size());
+        }
+    }
     std::string text;
     std::getline(std::cin, text);
     {
@@ -996,6 +1050,50 @@ int main() {
                 }
             }
             heaps.push_back(root());
+        } else if (op == "icalc" || op == "istick" || op == "ibound" || op == "irep") {
+            // 'icalc n v0..v16': n frames of the task's method with the reads' answers; 'istick lx ly rx ry prev hold
+            // release': the controller's derived bits with stick directions on; 'ibound x0 y0 x1 y1 flag': its pointer's
+            // bound and flag bits set; 'irep d p': every pad bit's repeat delay and pulse (tests/objects/startup_inputprep.py)
+            std::stringstream again(text);
+            std::string skip;
+            again >> skip >> std::hex;
+            uint32_t x[18] = {};
+            for (uint32_t& one : x)
+                again >> one;
+            if (gInputTask && gInputTask->controllers.ptrNum > 0) {
+                sead::ControllerBase& b = gInputTask->controllers.at(0)->base;
+                if (op == "icalc") {
+                    std::memcpy(gInput.v, x + 1, sizeof(gInput.v));
+                    for (uint32_t i = 0; i < x[0]; ++i)
+                        gInputTask->slot58();
+                } else if (op == "istick") {
+                    b.leftStickCrossStartBit = 0x14;   // as 0x00489C30 gives them
+                    b.rightStickCrossStartBit = 0x18;
+                    b.leftStick[0] = TestInput::f(x[0]);
+                    b.leftStick[1] = TestInput::f(x[1]);
+                    b.rightStick[0] = TestInput::f(x[2]);
+                    b.rightStick[1] = TestInput::f(x[3]);
+                    b.leftStickHoldThreshold = b.rightStickHoldThreshold = TestInput::f(x[5]);
+                    b.leftStickReleaseThreshold = b.rightStickReleaseThreshold = TestInput::f(x[6]);
+                    b.updateDerivativeParams(x[4], false);
+                } else if (op == "irep") {   // as sead's setPadRepeat leaves them
+                    for (int i = 0; i < 32; ++i) {
+                        b.padRepeatDelays[i] = uint8_t(x[0]);
+                        b.padRepeatPulses[i] = uint8_t(x[1]);
+                    }
+                } else {
+                    for (int i = 0; i < 4; ++i)
+                        b.pointerBound[i] = TestInput::f(x[i]);
+                    b.pointerFlag |= x[4];
+                }
+                objtest::BlockImage image;
+                objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice);
+                std::ostringstream printed;
+                image.print(printed);
+                blocks = printed.str();
+            }
+        } else if (op == "iatan") {   // sead's atan (0x004905E0) of the float with these bits
+            answer = hex(sead::atanIdx(TestInput::f(uint32_t(n))));
         } else if (op == "idel") {   // the last input task destroyed (slot 0, its block not freed): the instance word
             if (gInputTask)
                 gInputTask->~ControllerMgr();

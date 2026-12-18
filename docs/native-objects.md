@@ -773,6 +773,16 @@ and 1,322 point into the game's data) and numbers (`docs/64bit.md`). The rule fo
 - **A string the code names** (a heap's name, a file path) stays a literal in our source, as in upstream's matched
   sources. A long table of text or names is data.
 
+### The game's tables from code.bin
+
+`albw::GameTables` (src/game/common/game_tables.h) is the one place the game's own tables read from the loaded
+`code.bin` live. The platform layer fills it once from the player's ExeFS code (the reader behind note #845), and the
+tests from `ALBW_CODE_BIN`; each word is put together a byte at a time. Code that needs a table reads it there, and with
+none loaded the program stops. Nothing copied from the game's bytes goes in git (decision #876): a table may be in our
+source only when our code computes it (a ported static initializer or a formula) and a test shows it matches the
+original bit for bit. It holds sead's atan table (0x006C53D8, ALBW-150) so far; the tables still in the source are
+moved to it by ALBW-151.
+
 ## Files whose loaders write addresses in place
 
 The game's own file loaders are never ported as they are. Our native readers read each format into native structs:

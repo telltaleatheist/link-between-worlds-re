@@ -14,6 +14,14 @@ public:
     PadReader* makePadReader() override { notPorted(0x003D5684); }
     const void* touchPanelDevice() override { notPorted(0x003D37F4); }
     AccelerometerReader* makeAccelerometerReader() override { notPorted(0x003D52C4); }
+    bool readPad(PadReader*, PadStatus*) override { notPorted(0x003D3800); }
+    bool readTouchPanel(TouchPanelReader*, TouchPanelStatus*) override { notPorted(0x003D48F4); }
+    bool readAccelerometer(AccelerometerReader*, AccelerometerStatus*) override { notPorted(0x003D4D38); }
+    void convertAccelerometer(AccelerometerReader*, float*, int32_t, const AccelerometerStatus*) override {
+        notPorted(0x003D4DFC);
+    }
+    bool readDebugPad(void*, void*) override { notPorted(0x003D3904); }
+    void normalizeStick(PadReader*, float*, float*, int16_t, int16_t) override { notPorted(0x003D566C); }
 };
 
 NoLibrary gNoLibrary;

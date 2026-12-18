@@ -75,13 +75,50 @@ nn::hid's calls are on `albw::InputLibrary` (src/game/sdk/input_library.h, docs/
 answers with the PadInput above. The names are sead's (from sead's public decomp; not in this binary), matched by
 layout.
 
+### Each frame (ALBW-150)
+
+The task's method (0x0048D210, slot +0x58, which the method tree calls each frame) runs each device's calc, then each
+controller's. Ported in src/game/sead/controller_mgr.cpp:
+
+- **The CTR device's calc** (0x0048BDDC) reads the pad (0x003D3800 into +0x15C0), the touch panel (0x003D48F4 into
+  +0x15D4) and the accelerometer (0x003D4D38 into +0x15E0, then 0x003D4DFC turns it into g at +0x15E8), and sets bit 1,
+  2 or 4 of +0x1634 for each read that gave something. The debug pad's read (bit 8) needs a reader the device's constructor doesn't make.
+- **The controller's calc** (0x00489B3C) keeps what was held and whether the pointer was on, reads (slot +0x18), works
+  out the derived bits (0x0048F7D4), runs the addons (an addon that answers true stops the idle count) and moves the
+  idle count (the base's +0x108: up by one while 0x0048F330 finds nothing held, the pointer off and the sticks and
+  triggers at 0; else back to 0). Then it runs the wrappers' calcs, given what was held before.
+- **The CTR controller's read** (0x0048D4B4) finds the manager's device of kind 2 (0x0057E178, then a sead DynamicCast to
+  the CTR device). When the pad read something, the 3DS's buttons become sead's pad bits (A 0, B 1, X 3, Y 4, the
+  3DS's bit 12 bit 7, Start 11, Select 12, L 13, R 14, the d-pad up, down, left and right 16 to 19, and the Circle Pad's own
+  directions (the 3DS's bits 30, 31, 29 and 28: up, down, left, right) 20 to 23). The Circle Pad's raw numbers become the
+  left stick through nn::hid (0x003D566C), and the right stick and both triggers are set to 0. When the touch panel read
+  something, its x and y become the pointer (0x0048F6C4), on while touched.
+- **The derived bits** (0x0048F7D4): with a stick's start bit at 0 or more, its directions replace those four bits
+  (0x0048F4E4). Then what was pressed and released since the last frame, the repeats (a bit held exactly its delay of
+  frames repeats, then every `pulse` frames after; 30 and 1 by default; a pulse of 0 never repeats), the hold counts,
+  the pointer's touched and released flags (2 and 4), and the pointer as integers (truncated, as the VFP converts).
+- **The stick's directions** (0x0048F4E4): none below the release threshold (0.25), and below the hold threshold (0.5)
+  only while one of the four was held. Otherwise the angle by sead's atan (0x004905E0, the table 0x006C53D8 read from
+  the player's code.bin through albw::GameTables) picks one of eight 45-degree sectors: one direction near an axis, two
+  near a diagonal. A stick at exactly 0, past thresholds of 0, gives right. No controller in this game uses it: the CTR
+  controller turns both sticks' directions off (0x0048D77C), and the controller wrapper's base is built with them off
+  (0x00498240).
+- **The pointer** (0x0048F6C4): with a bound set (its corners ordered), a touch inside it (edges included) is made
+  relative to the bound's corner and one outside turns the pointer off; with no bound (the default) it is taken as it
+  is. The touch key's bit (15) is held while the pointer is on. Flag 8 asks for the pointer to be put off the panel when
+  it is off.
+- **The accelerometer addon's calc** (0x004982DC) copies the device's accelerations and raw numbers when its read gave
+  something, and marks itself valid; it always answers false.
+
+The compares are the VFP's (the helpers in src/crt/arm_arith.h), in the 3DS's float mode: a denormal stick counts as 0
+for the idle count, as on the 3DS.
+
 ### Not ported yet
 
-The per-frame half: the task's calc (0x0048D210), the device's reads (0x0048BDDC), the controller's calc (0x00489B3C,
-0x0048D4B4, 0x0048F7D4), the stick's directions (0x0048F4E4, with the atan table at 0x006C53D8 through 0x004905E0),
-the pointer (0x0048F6C4), the idle count (0x0048F338), the addon's calc (0x004982DC), and the calc task's slots
-(0x0048CF74, 0x0048D008, 0x0048D01C, 0x00109630). Also the teardown: the controller's destructor (0x0048A134) and the
-device's (0x0048BFBC). Nothing in the start-up reaches the teardown.
+The calc task's other slots (0x0048CF74, 0x0048D008, 0x0048D01C, 0x00109630), the controller wrapper (vtable
+0x006F6980, made by 0x0049481C for 0x0038F43C and 0x004A0B4C) and its calc (which calls 0x0048F6C4 and 0x0048F7D4 at
+0x00494794 and 0x004947D0), and the teardown: the controller's destructor (0x0048A134) and the device's (0x0048BFBC).
+Nothing in the start-up reaches the teardown.
 
 ### Tests
 
@@ -91,3 +128,12 @@ is compared byte for byte, with the instance word, in heaps of every size around
 with the original's fault); the destructor is compared after one task and after two. The original's side runs the
 static initializer 0x005EDD90 first, as the 3DS's start-up does before main. Branches no case reaches are listed with
 their reasons in tests/differential/test_startup.py (INPUT_WAIVE).
+
+startup_input_frame (the same files): the task's method over frames after the prepare, with nn::hid's six reads hooked
+and answering the same on both sides, compared in order; every byte of every block written since the prepare compared
+after each step. The cases draw each read alone and together, every button bit, the idle count's resets (a denormal
+stick, NaN, -0), the repeats at the default and other delays and pulses, the pointer's bound (inside, its edges,
+outside, an empty bound, NaN in it) and flag 8. The stick's directions run through 0x0048F7D4 with the start bits the
+base's constructor gives (20 and 24): the eight sectors' middles and both sides of each edge, the thresholds with and
+without a direction held, a stick at 0, NaN, infinities and -0. sead's atan runs alone on tangents from 0 to 1, NaN and
+denormals. Branches no case reaches are listed with their reasons (INPUT_FRAME_WAIVE).

@@ -75,7 +75,8 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/main_singletons.cpp', 's
         'src/game/sead/thread.cpp',
         'src/game/common/state_mgr.cpp', 'src/game/sound/music_machines.cpp', 'src/game/sound/sound_parts.cpp',
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
-        'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sdk/input_library.cpp']
+        'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sdk/input_library.cpp',
+        'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp']
 CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp'] + GAME
 SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
@@ -96,6 +97,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/startup_sound.py', 'tests/objects/startup_scene.py', 'tests/objects/startup_soundprep.py',
                          'tests/objects/startup_audioprep.py', 'tests/objects/audioprep_image.h',
                          'src/game/sead/task_scene.h', 'src/game/sead/controller_mgr.h', 'src/game/sdk/input_library.h',
+                         'src/game/sead/mathf.h', 'src/game/common/game_tables.h', 'src/platform/system/float_mode.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h',
                          'tests/objects/startup_inputprep.py', 'tests/objects/inputprep_image.h']
 
 EXIT_NOT_PORTED, EXIT_ORIGINAL_FAULTS, EXIT_GAME_STOPPED, EXIT_ALL_THREADS_WAIT = 90, 91, 92, 94   # not_ported.h's
@@ -763,7 +765,7 @@ class _Original:
             return self.prep.op(kind, rest)
         if kind in ('aopen', 'aset', 'aprep', 'afade', 'aslot', 'adel', 'aheap'):   # startup_audioprep.py
             return self.aprep.op(kind, rest)
-        if kind in ('iprep', 'idel'):   # startup_inputprep.py
+        if kind in ('iprep', 'idel', 'icalc', 'istick', 'ibound', 'irep', 'iatan'):   # startup_inputprep.py
             return self.iprep.op(kind, rest)
         if kind == 'noalloc':   # the framework's creation argument without the graphics allocator
             self.put(self.u32(FRAMEWORK) + 0x8C, 0)

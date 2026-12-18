@@ -2908,14 +2908,26 @@ address	status	ported_where	reaching_tests	story	note
 004A081C	full	src/game/sound/audio_mgr.cpp albw::sound::AudioMgr::prepareTask	startup_audio_prepare	ALBW-145	
 0057E050	full	src/game/sound/audio_mgr.cpp albw::sound::AudioMgr::anyMemberSlot2C	startup_audio_prepare	ALBW-145	
 0057EE84	full	src/game/sound/sound_parts.cpp albw::sound::Part493EAC::slot14	startup_audio_prepare	ALBW-145	never called; preserved
+00489B3C	full	src/game/sead/controller_mgr.cpp sead::Controller::calc	startup_input_frame	ALBW-150	the wrappers' loop is not run: no wrapper is ported
 00489C30	full	src/game/sead/controller_mgr.cpp sead::Controller::Controller	startup_input_prepare	ALBW-147	
+0048BDDC	full	src/game/sead/controller_mgr.cpp sead::CtrDevice::calc	startup_input_frame	ALBW-150	nn::hid's reads on InputLibrary; the debug pad's read is not run: the game makes no debug pad reader
 0048BEE8	full	src/game/sead/controller_mgr.cpp sead::CtrDevice::CtrDevice	startup_input_prepare	ALBW-147	nn::hid's start and readers on InputLibrary
 0048D1EC	full	src/game/sead/controller_mgr.cpp sead::ControllerMgr::makeInstance	startup_input_prepare	ALBW-147	
+0048D210	full	src/game/sead/controller_mgr.cpp sead::ControllerMgr::slot58	startup_input_frame	ALBW-150	
 0048D288	partial	src/game/sead/controller_mgr.cpp sead::ControllerMgr::prepare	startup_input_prepare	ALBW-147	the default path checked; the Parameter path (no caller gives one) is not run
 0048D41C	full	src/game/sead/controller_mgr.cpp sead::ControllerMgr::ControllerMgr	startup_input_prepare	ALBW-147	
 0048D484	full	src/game/sead/controller_mgr.cpp sead::ControllerMgr::~ControllerMgr	startup_input_prepare	ALBW-147	
+0048D4B4	full	src/game/sead/controller_mgr.cpp sead::CtrController::calcImpl	startup_input_frame	ALBW-150	nn::hid's stick normalizing on InputLibrary
 0048D77C	full	src/game/sead/controller_mgr.cpp sead::CtrController::CtrController	startup_input_prepare	ALBW-147	
+0048F330	full	src/game/sead/controller_mgr.h sead::Controller::isIdle	startup_input_frame	ALBW-150	
+0048F338	full	src/game/sead/controller_mgr.cpp sead::ControllerBase::isIdleBase	startup_input_frame	ALBW-150	the right stick and the triggers are only ever 0 here: their tests are not run
+0048F4E4	full	src/game/sead/controller_mgr.cpp sead::ControllerBase::getStickHold	startup_input_frame	ALBW-150	never reached in this game (every controller turns stick directions off); run through 0x0048F7D4 with the base constructor's start bits
+0048F6C4	full	src/game/sead/controller_mgr.cpp sead::ControllerBase::setPointerWithBound	startup_input_frame	ALBW-150	
+0048F7D4	full	src/game/sead/controller_mgr.cpp sead::ControllerBase::updateDerivativeParams	startup_input_frame	ALBW-150	
 0048F99C	full	src/game/sead/controller_mgr.cpp sead::ControllerBase::ControllerBase	startup_input_prepare	ALBW-147	the cap at 32 pad bits is not run: both callers pass 28
+004905E0	full	src/game/sead/mathf.cpp sead::atanIdx	startup_input_frame	ALBW-150	the table read from code.bin through albw::GameTables
+004982DC	full	src/game/sead/controller_mgr.cpp sead::AccelerometerAddon::calc	startup_input_frame	ALBW-150	
 004983C0	full	src/game/sead/controller_mgr.h sead::AccelerometerAddon::AccelerometerAddon	startup_input_prepare	ALBW-147	
+0057E178	full	src/game/sead/controller_mgr.cpp sead::ControllerMgr::getControlDevice	startup_input_frame	ALBW-150	the miss is not run: the manager's one device is the one searched for
 005EDD90	full	src/game/sead/controller_mgr.cpp kInvalidPointer, kInvalidPointerS32	startup_input_prepare	ALBW-147	the static initializer, as the constants it stores; checked through the controller it fills
 006887A8	full	src/game/sead/controller_mgr.cpp sead::createControllerMgr	startup_input_prepare	ALBW-147	

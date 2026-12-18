@@ -15913,7 +15913,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00489A6C	32	honest	src/work7/gpt27/func_00489A6C.cpp	unknown	no evidence				layout
 00489A8C	76	honest	src/work7/ds5/f_00489A8C.cpp	unknown	no evidence	src/game/common/float_leaves.cpp start_ramp	hand_start_ramp_489a8c		free
 00489AD8	100	honest	src/work8/lead/matched_1020/00489AD8_replace_pragma1126.c	unknown	no evidence				casts
-00489B3C	244	unmatched		unknown	no evidence				
+00489B3C	244	unmatched		unknown	no evidence	src/game/sead/controller_mgr.cpp sead::Controller::calc	startup_input_frame		
 00489C30	112	honest	src/work8/lead/matched_1020/00489C30.c	unknown	no evidence	src/game/sead/controller_mgr.cpp sead::Controller::Controller	startup_input_prepare		layout
 00489CA0	16	honest	src/work7/gpt19/func_00489CA0.cpp	unknown	no evidence				layout
 00489CB0	40	honest	src/work7/gpt19/func_00489CB0.cpp	unknown	no evidence				layout
@@ -15998,7 +15998,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048BD24	8	honest	src/work5/templater/gen/func_0048BD24.cpp	unknown	no evidence				free
 0048BD2C	20	honest	src/work5/templater/gen/func_0048BD2C.cpp	unknown	no evidence				layout
 0048BD40	156	unmatched		unknown	no evidence				
-0048BDDC	268	honest	src/work8/lead/matched_1020/0048BDDC.c	unknown	no evidence				casts
+0048BDDC	268	honest	src/work8/lead/matched_1020/0048BDDC.c	unknown	no evidence	src/game/sead/controller_mgr.cpp sead::CtrDevice::calc	startup_input_frame		casts
 0048BEE8	212	unmatched		unknown	no evidence	src/game/sead/controller_mgr.cpp sead::CtrDevice::CtrDevice	startup_input_prepare		
 0048BFBC	56	excluded_library		unknown	no evidence				
 0048BFF4	52	honest	src/work7/gpt19/func_0048BFF4.cpp	unknown	no evidence	src/game/sead/random.cpp sead::GlobalRandom::deleteSingleton_ (the singleton disposer's destructor)	startup_chain		layout
@@ -16055,11 +16055,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048D1AC	4	honest	src/work8/lead/matched_1020/0048D1AC.cpp	unknown	no evidence				free
 0048D1B0	60	honest	src/work8/lead/matched_1020/0048D1B0.c	unknown	no evidence	src/game/sead/task_scene.cpp sead::Task48D088::~Task48D088	startup_scene		casts
 0048D1EC	36	honest	src/work7/ds7/hid/slotinit.cpp	unknown	no evidence	src/game/sead/controller_mgr.cpp sead::ControllerMgr::makeInstance	startup_input_prepare		layout
-0048D210	120	unmatched		unknown	no evidence				
+0048D210	120	unmatched		unknown	no evidence	src/game/sead/controller_mgr.cpp sead::ControllerMgr::slot58	startup_input_frame		
 0048D288	404	unmatched		unknown	no evidence				
 0048D41C	104	honest	src/work8/lead/matched_1020/0048D41C_replace_prov1.cpp	unknown	no evidence	src/game/sead/controller_mgr.cpp sead::ControllerMgr::ControllerMgr	startup_input_prepare		layout
 0048D484	48	honest	src/work7/gpt27/func_0048D484.cpp	unknown	no evidence	src/game/sead/controller_mgr.cpp sead::ControllerMgr::~ControllerMgr	startup_input_prepare		layout
-0048D4B4	712	unmatched		unknown	no evidence				
+0048D4B4	712	unmatched		unknown	no evidence	src/game/sead/controller_mgr.cpp sead::CtrController::calcImpl	startup_input_frame		
 0048D77C	44	honest	src/work7/gpt19/func_0048D77C.cpp	unknown	no evidence	src/game/sead/controller_mgr.cpp sead::CtrController::CtrController	startup_input_prepare		layout
 0048D7A8	16	honest	src/work8/audit_reloc/fix/src/0048D7A8.cpp	unknown	no evidence				free
 0048D7B8	36	honest	src/work7/gpt19/func_0048D7B8.cpp	unknown	no evidence				layout
@@ -16121,14 +16121,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048F20C	84	honest	src/work7/ds6/func_0048F20C.cpp	unknown	no evidence				layout
 0048F260	40	honest	src/work7/gpt20/func_0048F260.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part10B6E0::destroy	startup_audio_prepare		layout
 0048F288	168	honest	src/work8/lead/matched_1020/0048F288.cpp	unknown	no evidence				layout
-0048F330	8	honest	src/work5/templater/gen/func_0048F330.cpp	unknown	no evidence				free
-0048F338	160	honest	src/work8/lead/matched_1020/0048F338_replace_prov1.cpp	unknown	no evidence				free
+0048F330	8	honest	src/work5/templater/gen/func_0048F330.cpp	unknown	no evidence	src/game/sead/controller_mgr.h sead::Controller::isIdle	startup_input_frame		free
+0048F338	160	honest	src/work8/lead/matched_1020/0048F338_replace_prov1.cpp	unknown	no evidence	src/game/sead/controller_mgr.cpp sead::ControllerBase::isIdleBase	startup_input_frame		free
 0048F3D8	8	honest	src/work8/nm1/fh_0048F3D8.cpp	unknown	no evidence				free
 0048F3E0	196	unmatched		unknown	no evidence				
 0048F4A4	64	honest	src/work8/lead/matched_1020/0048F4A4_replace_prov1.cpp	unknown	no evidence	src/game/input/button_repeat.cpp set_button_repeat	hand_button_repeat		free
-0048F4E4	480	honest	src/work8/lead/matched_1020/0048F4E4.cpp	unknown	no evidence				free
-0048F6C4	272	unmatched		unknown	no evidence				
-0048F7D4	456	unmatched		unknown	no evidence				
+0048F4E4	480	honest	src/work8/lead/matched_1020/0048F4E4.cpp	unknown	no evidence	src/game/sead/controller_mgr.cpp sead::ControllerBase::getStickHold	startup_input_frame		free
+0048F6C4	272	unmatched		unknown	no evidence	src/game/sead/controller_mgr.cpp sead::ControllerBase::setPointerWithBound	startup_input_frame		
+0048F7D4	456	unmatched		unknown	no evidence	src/game/sead/controller_mgr.cpp sead::ControllerBase::updateDerivativeParams	startup_input_frame		
 0048F99C	248	unmatched		unknown	no evidence	src/game/sead/controller_mgr.cpp sead::ControllerBase::ControllerBase	startup_input_prepare		
 0048FA94	28	honest	src/work7/gpt20/func_0048FA94.cpp	unknown	no evidence	src/game/sead/thread.cpp sead::DelegateThread::calc	startup_prepare_thread		layout
 0048FAB0	68	honest	src/work8/lead/matched_1020/0048FAB0.cpp	unknown	no evidence	src/game/sead/thread.h sead::DelegateThread::DelegateThread	startup_tasks		layout
@@ -16161,7 +16161,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00490440	76	no_source		engine	sandwich: 6 unlabelled between 00490304 and 004904CC				
 0049048C	64	honest	src/work7/ds6/func_0049048C.cpp	engine	sandwich: 6 unlabelled between 00490304 and 004904CC				layout
 004904CC	276	honest	src/work8/lead/matched_1020/004904CC.cpp	engine	sdk: albw-native area 'math'				free
-004905E0	72	honest	src/work8/lead/matched_1020/004905E0_replace_pragma1126.c	engine	sdk: albw-native area 'math'				casts
+004905E0	72	honest	src/work8/lead/matched_1020/004905E0_replace_pragma1126.c	engine	sdk: albw-native area 'math'	src/game/sead/mathf.cpp sead::atanIdx	startup_input_frame		casts
 00490628	128	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/fast_math.cpp fast_exp	leaf_fast_exp		
 004906A8	124	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/fast_math.cpp fast_log	leaf_fast_log		
 00490724	588	unmatched		engine	sdk: albw-native area 'framework'				
@@ -16352,7 +16352,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0049823C	80	honest	src/work8/lead/matched_1020/0049823C_replace_prov1.cpp	engine	sandwich: 3 unlabelled between 004981A4 and 00498290				layout
 0049828C	4	honest	src/work8/lead/matched_1020/0049828C.cpp	engine	sandwich: 3 unlabelled between 004981A4 and 00498290				free
 00498290	76	unmatched		engine	sdk: albw-native area 'framework'				
-004982DC	228	honest	src/work8/lead/matched_1020/004982DC.cpp	engine	sandwich: 1 unlabelled between 00498290 and 004983C0				layout
+004982DC	228	honest	src/work8/lead/matched_1020/004982DC.cpp	engine	sandwich: 1 unlabelled between 00498290 and 004983C0	src/game/sead/controller_mgr.cpp sead::AccelerometerAddon::calc	startup_input_frame		layout
 004983C0	76	hack	src/work8/perm_server/004983C0_match.cpp	engine	sdk: albw-native area 'framework'	src/game/sead/controller_mgr.h sead::AccelerometerAddon::AccelerometerAddon	startup_input_prepare		layout
 0049840C	100	hack	src/work8/sol2/variants/0049840C_0.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free
 00498470	164	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
@@ -20965,7 +20965,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0057DFF4	92	honest	src/work8/lead/matched_1020/0057DFF4.cpp	unknown	no evidence				free
 0057E050	116	honest	src/work8/lead/matched_1020/0057E050_replace_pragma1126.c	unknown	no evidence	src/game/sound/audio_mgr.cpp albw::sound::AudioMgr::anyMemberSlot2C	startup_audio_prepare		casts
 0057E0C4	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
-0057E178	72	unmatched		unknown	no evidence				
+0057E178	72	unmatched		unknown	no evidence	src/game/sead/controller_mgr.cpp sead::ControllerMgr::getControlDevice	startup_input_frame		
 0057E1C0	12	honest	src/work7/gpt21/func_0057E1C0.cpp	unknown	no evidence				free
 0057E1CC	136	honest	src/work8/lead/matched_1020/0057E1CC.cpp	unknown	no evidence				layout
 0057E254	164	honest	src/work8/lead/matched_1020/0057E254.cpp	unknown	no evidence				layout

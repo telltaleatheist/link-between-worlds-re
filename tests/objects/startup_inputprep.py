@@ -7,11 +7,26 @@ prepared (0x0048D288):
                            instance word (0x00714EE8)
   'idel'                   the last task destroyed through its first vtable slot (0x0048D484; its block not freed): the
                            instance word
+  'icalc n v0..v16'        n frames of the task's method (0x0048D210), the reads answering v (below); then the blocks
+                           'iprep' made, every byte written since it marked
+  'istick lx ly rx ry prev hold release'
+                           the controller's sticks, thresholds and stick direction bits (20 and 24, as its base's
+                           constructor 0x00489C30 gives them before 0x0048D77C turns them off) set, and its derived bits
+                           (0x0048F7D4) worked out from `prev`, the pointer off before: the blocks as for 'icalc'
+  'ibound x0 y0 x1 y1 f'   the controller's pointer bound set and `f` put in its pointer flags (both as sead's
+                           setPointerBound and invalidatePointer leave them): the blocks
+  'irep d p'               every pad bit's repeat delay and pulse set, as sead's setPadRepeat leaves them: the blocks
+  'iatan t'                sead's atan (0x004905E0) of the float with bits t: its answer
 
 nn::hid's calls are hooked (their code replaced by a return) and logged in the calls, in order: its start (0x00101434,
 'hi'), the pad reader's constructor (0x003D5684, 'pr'), the touch panel's device (0x003D37F4, 'td', which answers the
 3DS's 0x0079D0A0) and the accelerometer reader's constructor (0x003D52C4, 'ac'). The two constructors answer the reader
-they were given, as on the 3DS. The first 'iprep' runs the static initializer 0x005EDD90 first, as the 3DS's start-up
+they were given, as on the 3DS. Each frame's reads are hooked the same way, answering what 'icalc' gives, in this
+order: the pad (0x003D3800, 'rp': v0 the answer, v1 the buttons held, v2 and v3 the Circle Pad's raw numbers), the
+Circle Pad made a stick (0x003D566C, 'ns' with the raw numbers: v4 and v5, float bits), the touch panel (0x003D48F4,
+'rt': v6 the answer, v7 x, v8 y, v9 touched), the accelerometer (0x003D4D38, 'ra': v10 the answer, v11 to v13) and its
+conversion (0x003D4DFC, 'cv' with the count and the raw numbers: v14 to v16, float bits); the debug pad's read
+(0x003D3904, 'rd') answers 0, though the device's constructor makes no debug pad reader. The first 'iprep' runs the static initializer 0x005EDD90 first, as the 3DS's start-up
 does before main (the emulator's start does not run it): it sets the pointer that is not on the panel (0x00714EC8,
 0x00714ED0) that the controller's constructor copies.
 """
@@ -34,10 +49,14 @@ class InputPrep:
         self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (INSTANCE, 4)])
         self.hooks, self.patched = [], {}
         self.task = 0
+        self.frame = [0] * 17
+        self.made = []
 
     def reset(self):
         self.close()
         self.task = 0
+        self.frame[:] = [0] * 17
+        self.made = []
 
     def close(self):
         for h in self.hooks:
@@ -59,7 +78,40 @@ class InputPrep:
                     o.ret(answer())
             return hook
 
+        v = self.frame
+
+        def pad(uc, pc, size, user):
+            o.calls.append('rp:')
+            o.o.write(o.reg(1), struct.pack('<IIIHH', v[1], 0, 0, v[2] & 0xFFFF, v[3] & 0xFFFF))
+            o.ret(v[0])
+
+        def stick(uc, pc, size, user):
+            o.calls.append('ns:%x,%x' % (o.reg(3) & 0xFFFF, o.stack(0) & 0xFFFF))
+            o.o.write(o.reg(1), struct.pack('<I', v[4]))
+            o.o.write(o.reg(2), struct.pack('<I', v[5]))
+
+        def touch(uc, pc, size, user):
+            o.calls.append('rt:')
+            o.o.write(o.reg(1), struct.pack('<HHB', v[7] & 0xFFFF, v[8] & 0xFFFF, v[9] & 0xFF))
+            o.ret(v[6])
+
+        def accel(uc, pc, size, user):
+            o.calls.append('ra:')
+            o.o.write(o.reg(1), struct.pack('<HHH', v[11] & 0xFFFF, v[12] & 0xFFFF, v[13] & 0xFFFF))
+            o.ret(v[10])
+
+        def convert(uc, pc, size, user):
+            raw = struct.unpack('<HHH', o.o.read(o.reg(3), 6))
+            o.calls.append('cv:%x,%x,%x,%x' % ((o.reg(2),) + raw))
+            o.o.write(o.reg(1), struct.pack('<3I', v[14], v[15], v[16]))
+
+        def debug(uc, pc, size, user):
+            o.calls.append('rd:')
+            o.ret(0)
+
         handlers = {
+            0x003D3800: pad, 0x003D566C: stick, 0x003D48F4: touch, 0x003D4D38: accel, 0x003D4DFC: convert,
+            0x003D3904: debug,
             0x00101434: logged('hi', None),
             0x003D5684: logged('pr', lambda: o.reg(0)),
             0x003D37F4: logged('td', lambda: TOUCH_DEVICE),
@@ -103,9 +155,39 @@ class InputPrep:
                     made = sorted(self._used() - before)
                     for h in set(startup_sound.heaps(o.u32, self.roots)) - heaps_before:
                         made = [b for b in made if not b[0] <= h < b[0] + b[1]]
+                    self.made = made
                     o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made),
                                                 self.whole([(INSTANCE, 4)])) if x)
             return answer, [o.root()], False
+        if kind in ('icalc', 'istick', 'ibound', 'irep'):
+            x = [int(w, 16) for w in rest.split()] + [0] * 18
+            if not self.task:
+                return '-', [], False
+            ctrl = o.u32(o.u32(self.task + 0xD8))
+            base = ctrl + 4
+            self.watch.start()
+            try:
+                if kind == 'icalc':
+                    self.frame[:] = x[1:18]
+                    for _ in range(x[0]):
+                        o.call(0x0048D210, [self.task])
+                elif kind == 'istick':
+                    o.o.write(base + 0xE8, struct.pack('<4I', x[5], x[5], x[6], x[6]))
+                    o.o.write(base + 0xFC, struct.pack('<2I', 0x14, 0x18))
+                    o.o.write(base + 0x118, struct.pack('<4I', *x[:4]))
+                    o.call(0x0048F7D4, [base, x[4], 0])
+                elif kind == 'irep':
+                    o.o.write(base + 0xA8, bytes([x[0] & 0xFF] * 32 + [x[1] & 0xFF] * 32))
+                else:
+                    o.o.write(base + 0x18, struct.pack('<4I', *x[:4]))
+                    o.o.write(base + 0xC, struct.pack('<I', o.u32(base + 0xC) | x[4]))
+            finally:
+                self.watch.stop()
+            o.bl = ' '.join(y for y in (block_compare.blocks_line(o.o, self.watch, self.made),
+                                        self.whole([(INSTANCE, 4)])) if y)
+            return '-', [], False
+        if kind == 'iatan':
+            return '%x' % o.o.call(0x004905E0, [], [int(rest, 16)])[0], [], False
         if kind == 'idel':
             if self.task:
                 o.call(o.u32(o.u32(self.task)), [self.task])

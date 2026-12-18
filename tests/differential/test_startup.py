@@ -3,6 +3,7 @@ original's main in Unicorn to 0x00101140 and ours, with the 3DS system calls ans
 again in heaps of every size around what they need; the heap tree and every object compared (tests/objects/startup_run.py)."""
 import importlib.util
 import os
+import struct
 
 
 def _load(name):   # the helpers live in tests/objects (not a harness folder): they are sources of these tests only
@@ -897,3 +898,116 @@ def input_prepare(c):
              (NORMAL, ['iprep 20000', 'iprep 20000', 'idel', 'idel'])]
     cases += [(NORMAL, ['iprep %x' % n]) for n in range(0x100, 0x1C00, 0x40)]
     startup_run.run(c, 'startup_input_prepare', cases, waive=INPUT_WAIVE, functions=INPUT_FUNCTIONS)
+
+
+# The input task's work each frame, ported (docs/input.md): nn::hid's reads are hooked and answer the same on both sides.
+INPUT_FRAME_FUNCTIONS = [(0x0048D210, 0x78), (0x0057E178, 0x48), (0x0048BDDC, 0x10C), (0x00489B3C, 0xF4),
+                         (0x0048D4B4, 0x2C8), (0x0048F7D4, 0x1C8), (0x0048F4E4, 0x1E0), (0x004905E0, 0x48),
+                         (0x0048F6C4, 0x110), (0x0048F338, 0xA0), (0x0048F330, 0x8), (0x004982DC, 0xE4)]
+# What no case reaches, and why (each function's callers from a scan of code.bin for branches and words naming it).
+FRAME_ONE_DEVICE = ('the manager\'s only device is the CTR device (id 2): 0x0048BEE8, its constructor, has one caller, the '
+                    'prepare 0x0048D288, so the search 0x0057E178 finds it first and the cast to it holds')
+FRAME_NO_WRAPPER = ('the wrappers\' list is filled only by the controller wrapper (vtable 0x006F6980, made by 0x0049481C for '
+                    '0x0038F43C and 0x004A0B4C); it and its calc are not ported yet')
+INPUT_FRAME_WAIVE = (
+    _w(FRAME_ONE_DEVICE, (0x0057E19C, 'held'), (0x0057E1A0, 'held'), (0x0057E1AC, 'held'), (0x0057E1B0, 'held'),
+       (0x0057E1B4, 'held'), (0x0048D50C, 'held'), (0x0048D524, 'failed'), (0x0048D528, 'run'), (0x0048D530, 'held'),
+       (0x00498334, 'held'), (0x0049834C, 'failed'), (0x00498350, 'run')) +
+    # The guard of the cast's type object (0x007275C0): taken by the controller's read (0x0048D4B4), which runs before
+    # the addon's each frame, so the addon finds it set; and the acquire answers 0 only for another thread.
+    _w(AUDIO_GUARD, (0x0048D4EC, 'held'), (0x00498304, 'failed')) + _runs(0x00498308, 0x00498328) +
+    # 0x0048BEE8 makes the accelerometer's reader at +0x64 of the device (never null) and no debug pad reader.
+    [(0x0048BE4C, 'held'), (0x0048BEB0, 'failed')] + _runs(0x0048BEB4, 0x0048BECC) +
+    # The accelerometer addon (0x004982DC) is the controller's only addon and always answers 0.
+    [(0x00489B98, 'held'), (0x00489BBC, 'held')] +
+    _w(FRAME_NO_WRAPPER, (0x00489C28, 'held')) + _runs(0x00489BF4, 0x00489C10) +
+    # Both makers of a controller base (0x00489C50, 0x00498258) give 28 pad bits and the touch key at bit 15.
+    [(0x0048F8BC, 'held'), (0x0048F778, 'held')] +
+    # The pointer is on only through 0x0048F6C4, which then holds the touch key's bit (the read gives touchKeyBound 1),
+    # so nothing held means the pointer off; the right stick and both triggers are set only to 0 (0x0048D4B4).
+    [(0x0048F34C, 'held'), (0x0048F38C, 'held'), (0x0048F3A0, 'held'), (0x0048F3B4, 'failed'),
+     (0x0048F3B8, 'failed'), (0x0048F3BC, 'failed'), (0x0048F3C0, 'failed'), (0x0048F3C4, 'failed')])
+
+
+def _f(x):
+    return struct.unpack('<I', struct.pack('<f', x))[0]
+
+
+def _frame(n=1, rp=0, hold=0, sx=0, sy=0, nx=0.0, ny=0.0, rt=0, tx=0, ty=0, tt=0, ra=0, a=(0, 0, 0),
+           g=(0.0, 0.0, 0.0)):
+    v = [n, rp, hold, sx & 0xFFFF, sy & 0xFFFF, _f(nx), _f(ny), rt, tx, ty, tt, ra] + [q & 0xFFFF for q in a]
+    return 'icalc ' + ' '.join('%x' % w for w in v + [_f(q) for q in g])
+
+
+def _stick(lx, ly, rx=0.0, ry=0.0, prev=0, hold=0.5, release=0.25):
+    return 'istick ' + ' '.join('%x' % w for w in [_f(lx), _f(ly), _f(rx), _f(ry), prev, _f(hold), _f(release)])
+
+
+def _bound(x0, y0, x1, y1, flag=0):
+    return 'ibound ' + ' '.join('%x' % w for w in [_f(x0), _f(y0), _f(x1), _f(y1), flag])
+
+
+@test('startup_input_frame', sources=startup_run.SOURCES + ME)
+def input_frame(c):
+    """The input task's method each frame (0x0048D210) after its prepare, with nn::hid's reads hooked and compared in
+    order (tests/objects/startup_inputprep.py): the CTR device's reads (0x0048BDDC), the controller's (0x00489B3C), its
+    buttons, Circle Pad and touch panel (0x0048D4B4 with the device search 0x0057E178), its derived bits and repeats
+    (0x0048F7D4), the pointer (0x0048F6C4), the idle count (0x0048F330, 0x0048F338) and the accelerometer addon
+    (0x004982DC); every byte of every block written since the prepare compared. The stick directions (0x0048F4E4) are
+    reached through 0x0048F7D4 with the start bits the base's constructor gives, as no controller in this game keeps
+    them on, and sead's atan (0x004905E0) with the ratios its atan2 callers divide out."""
+    P = 'iprep 20000'
+    import math
+    cases = [
+        # Nothing read; then each read alone; then all, over several frames (the idle count and the pointer's flags)
+        (NORMAL, [P, _frame()]), (NORMAL, [P, _frame(5)]),
+        (NORMAL, [P, _frame(rp=1, hold=1, sx=0x10, sy=-0x20, nx=0.25, ny=-0.5)]),
+        (NORMAL, [P, _frame(rt=1, tx=0x40, ty=0x80, tt=1)]),
+        (NORMAL, [P, _frame(rt=1, tx=0xFFFF, ty=0, tt=0), _frame(rt=1, tx=3, ty=4, tt=2)]),
+        (NORMAL, [P, _frame(ra=1, a=(0x123, -0x456, 0x7FFF), g=(0.5, -1.25, 3.0))]),
+        (NORMAL, [P, _frame(ra=1, a=(1, 2, 3), g=(1.0, 2.0, 3.0)), _frame(ra=0)]),
+        (NORMAL, [P, _frame(3, rp=1, rt=1, ra=1, hold=0xFFFFFFFF, sx=0x9C, sy=-0x9C, nx=1.0, ny=-1.0, tx=319, ty=239,
+                            tt=1, a=(-1, -2, -3), g=(-0.0, float('inf'), float('nan')))]),
+        # Idle: nothing held counts up; the stick, a trigger-free zero, the pointer each reset it
+        (NORMAL, [P, _frame(4, rp=1), _frame(1, rp=1, nx=1e-38), _frame(2, rp=1), _frame(1, rp=1, ny=-0.0), _frame(1, rp=1, ny=0.5),
+                  _frame(1, rt=1, tt=1), _frame(1, rt=1, tt=0), _frame(1, rt=1, tt=0), _frame(1, rp=1, nx=float('nan'))]),
+        # Repeats: held past the delay at the default pulse, then other delays and pulses (0 never repeats)
+        (NORMAL, [P, _frame(29, rp=1, hold=1), _frame(1, rp=1, hold=1), _frame(1, rp=1, hold=1), _frame(10, rp=1, hold=3),
+                  _frame(1, rp=1, hold=2), _frame(1, rp=1)]),
+        (NORMAL, [P, 'irep 2 3', _frame(1, rp=1, hold=1), _frame(1, rp=1, hold=1), _frame(1, rp=1, hold=1),
+                  _frame(1, rp=1, hold=1), _frame(1, rp=1, hold=1), _frame(1, rp=1, hold=1), _frame(3, rp=1, hold=1)]),
+        (NORMAL, [P, 'irep 0 0', _frame(3, rp=1, hold=0x8000001)]),
+        (NORMAL, [P, 'irep ff 1', _frame(3, rp=1, hold=0x80)]),
+        # The pointer's bound: inside, its edges, outside, an empty bound, NaN in it; the invalidation flag (8)
+        (NORMAL, [P, _bound(10, 20, 100, 200), _frame(rt=1, tx=50, ty=60, tt=1)]),
+        (NORMAL, [P, _bound(10, 20, 100, 200), _frame(rt=1, tx=10, ty=20, tt=1), _frame(rt=1, tx=100, ty=200, tt=1)]),
+        (NORMAL, [P, _bound(10, 20, 100, 200), _frame(rt=1, tx=9, ty=60, tt=1), _frame(rt=1, tx=50, ty=201, tt=1),
+                  _frame(rt=1, tx=101, ty=60, tt=1), _frame(rt=1, tx=50, ty=19, tt=1)]),
+        (NORMAL, [P, _bound(100, 20, 10, 200), _frame(rt=1, tx=5, ty=6, tt=1)]),
+        (NORMAL, [P, _bound(10, 200, 100, 20), _frame(rt=1, tx=5, ty=6, tt=1)]),
+        (NORMAL, [P, _bound(float('nan'), 20, 100, 200), _frame(rt=1, tx=50, ty=60, tt=1)]),
+        (NORMAL, [P, _bound(10, 20, 100, float('nan')), _frame(rt=1, tx=50, ty=60, tt=1)]),
+        (NORMAL, [P, _frame(rt=1, tx=5, ty=6, tt=1), _bound(-3.4e38, -3.4e38, 3.4e38, 3.4e38, 8),
+                  _frame(rt=1, tx=7, ty=8, tt=1), _bound(-3.4e38, -3.4e38, 3.4e38, 3.4e38, 8), _frame(rt=1, tt=0)]),
+    ]
+    # The stick directions: the eight sectors' middles and edges, the diagonals, the dead zone and the hold threshold
+    # with and without a direction held before, a stick at 0 past zero thresholds, NaN, infinities and -0
+    sticks = []
+    for deg in [0, 22, 22.5, 23, 45, 67.5, 90, 112.5, 135, 157.5, 180, 202.5, 225, 247.5, 270, 292.5, 315, 337.5,
+                359.9, 11.25, 191.25, 33.75, 300] + [22.5 + 45 * k + d for k in range(8) for d in (-0.4, 0.4)]:
+        r = math.radians(deg)
+        sticks.append(_stick(math.cos(r), math.sin(r), -math.sin(r) * 0.7, math.cos(r) * 0.7))
+    sticks += [_stick(0.5, 0.5, -0.5, -0.5), _stick(-0.5, 0.5, 0.5, -0.5), _stick(0.2, 0.1), _stick(0.3, 0.1),
+               _stick(0.3, 0.1, prev=1 << 0x17), _stick(0.3, 0.1, prev=1 << 0x18), _stick(0.3, 0.1, prev=1 << 0x14),
+               _stick(0.25, 0), _stick(0.0, 0.0, hold=0.0, release=0.0), _stick(-0.0, -0.0, 0.0, -0.0, 0, 0.0, -0.0),
+               _stick(float('nan'), 0.5), _stick(0.5, float('nan')), _stick(float('nan'), -0.5),
+               _stick(-0.5, float('nan')), _stick(float('inf'), 0.5), _stick(float('inf'), float('inf')),
+               _stick(-float('inf'), -float('inf')), _stick(0.5, -0.5), _stick(-0.5, -0.5), _stick(-0.7, 0.3),
+               _stick(-0.3, 0.7), _stick(-0.3, -0.7), _stick(-0.7, -0.3), _stick(0.3, -0.7), _stick(0.7, -0.3),
+               _stick(1.0, 0.0, hold=float('nan')), _stick(1.0, 0.0, release=float('nan')),
+               _stick(1e-20, 1e-20, hold=0.0, release=0.0), _stick(1.0, 0.0, 0.0, 1.0, 0xFFFFFFFF)]
+    cases += [(NORMAL, [P] + sticks[i:i + 8]) for i in range(0, len(sticks), 8)]
+    ts = [0.0, -0.0, 1.0, 0.5, 1 / 128, 127 / 128, 0.99999994, 1e-45, 1e-38, float('nan'), 0.1, 0.3333333, 0.7071068]
+    ts += [i / 128 + 1 / 256 for i in range(0, 128, 7)]
+    cases += [(NORMAL, ['iatan %x' % _f(t) for t in ts])]
+    startup_run.run(c, 'startup_input_frame', cases, waive=INPUT_FRAME_WAIVE, functions=INPUT_FRAME_FUNCTIONS)
