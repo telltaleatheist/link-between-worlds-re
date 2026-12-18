@@ -113,8 +113,14 @@ class Gdb:
     def clear_break(self, address):
         self.ask(f"z0,{address:x},4")
 
-    def resume(self):
-        """Continues and waits for the next stop; answers the stop packet."""
+    def resume(self, over=None):
+        """Continues and waits for the next stop; answers the stop packet. The stub does not step past a breakpoint
+        it stopped on, so `over` (the address of the one just hit) is lifted for one step first."""
+        if over is not None:
+            self.clear_break(over)
+            self._send("s")
+            self._receive()
+            self.set_break(over)
         self._send("c")
         return self._receive()
 
@@ -234,8 +240,14 @@ def cmd_run(args):
         gdb.ask("?")   # the stub attaches to the game's process on the first packet; breakpoints need that
         for addr in args.breaks:
             gdb.set_break(addr)
+        last = None
         for hit in range(args.hits):
-            stop = gdb.resume()
+            try:
+                stop = gdb.resume(over=last)
+            except socket.timeout:
+                print(f"no stop within {args.wait:g} s after {hit} stop(s)", flush=True)
+                report["timed_out_after"] = hit
+                break
             regs = gdb.registers()
             entry = {"stop": stop, "registers": {k: f"0x{v:08X}" for k, v in regs.items()}}
             pc = regs["r15"]
@@ -245,12 +257,15 @@ def cmd_run(args):
                 entry.setdefault("memory", []).append({"start": f"0x{start:08X}", "size": size, "file": name})
             report["breaks"].append(entry)
             print(f"stop {hit}: pc=0x{pc:08X} ({stop})", flush=True)
-            if args.once_each and pc in args.breaks:
+            last = pc if pc in args.breaks else None
+            if args.once_each and last is not None:
                 gdb.clear_break(pc)
+                last = None
         (out / "report.json").write_text(json.dumps(report, indent=2))
-        for addr in args.breaks:
-            gdb.clear_break(addr)
-        gdb.ask("D")   # detach: the game runs on until the next reset
+        if "timed_out_after" not in report:   # a timed-out stub is still running the game and answers nothing more
+            for addr in args.breaks:
+                gdb.clear_break(addr)
+            gdb.ask("D")   # detach: the game runs on until the next reset
     finally:
         if proc is not None:
             proc.terminate()
