@@ -129,8 +129,16 @@ static uint32_t alignSigned(uint32_t v, uint32_t a) {
 }
 
 // 0x001B7C24
+GxAllocator::Observer* GxAllocator::observer = nullptr;
+
 uint32_t GxAllocator::allocate(uint32_t type, uint32_t kind, uint32_t id, uint32_t size) {
-    (void)id;
+    const uint32_t answer = allocateMemory(type, kind, size);
+    if (observer)
+        observer->allocated(type, kind, id, size, answer);
+    return answer;
+}
+
+uint32_t GxAllocator::allocateMemory(uint32_t type, uint32_t kind, uint32_t size) {
     uint32_t alignment = 0x80;
     switch (kind - 0x100) {
     case 0: alignment = 4; break;
@@ -160,8 +168,8 @@ uint32_t GxAllocator::allocate(uint32_t type, uint32_t kind, uint32_t id, uint32
 
 // 0x001B79E8
 void GxAllocator::free(uint32_t type, uint32_t kind, uint32_t id, uint32_t address) {
-    (void)kind;
-    (void)id;
+    if (observer)
+        observer->freed(type, kind, id, address);
     if (type != nn::gx::kAreaFcram || address == 0)
         return;
     auto it = mainBlocks_.find(address);

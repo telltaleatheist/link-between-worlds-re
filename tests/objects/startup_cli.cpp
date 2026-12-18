@@ -51,6 +51,10 @@ constexpr uint32_t kDeviceSize = 0x3850000;     // startup_run.py's DEVICE_SIZE
 constexpr uint32_t kArenaStart = 0x14100000;    // startup_run.py's ARENA_START
 int32_t gPriority = 0x30;
 bool gSoundRan = false;   // the sound system's start ran in this operation
+struct AllocLog : albw::GxAllocator::Observer {   // the hooks' allocate and free calls, in order, in the calls log
+    void allocated(uint32_t type, uint32_t kind, uint32_t id, uint32_t size, uint32_t answer) override;
+    void freed(uint32_t type, uint32_t kind, uint32_t id, uint32_t address) override;
+};
 float gSizes[4] = {400.0f, 240.0f, 320.0f, 240.0f};
 bool gGfxRan = false;     // the framework's slot +0x98 ran in this operation
 uint32_t gThreadId = 0x20;
@@ -99,6 +103,14 @@ uint32_t threadIdOf(uint32_t handle) {
     gCalls.push_back("tid" + hex(threadIdOfHandle(handle)));
     return threadIdOfHandle(handle);
 }
+void AllocLog::allocated(uint32_t type, uint32_t kind, uint32_t id, uint32_t size, uint32_t answer) {
+    gCalls.push_back("a" + hex(type) + "," + hex(kind) + "," + hex(id) + "," + hex(size) + "=" + hex(answer));
+}
+void AllocLog::freed(uint32_t type, uint32_t kind, uint32_t id, uint32_t address) {
+    gCalls.push_back("f" + hex(type) + "," + hex(kind) + "," + hex(id) + "," + hex(address));
+}
+AllocLog gAllocLog;
+
 void fsInit() { gCalls.push_back("fsinit"); }
 uint32_t romSize(int32_t f, int32_t d, bool cache) {
     gCalls.push_back("romsize" + hex(uint32_t(f)) + "," + hex(uint32_t(d)) + "," + hex(cache ? 1 : 0));
@@ -500,6 +512,7 @@ int main() {
     }
     albw::sdk::Host host = {tick, threadId, priority, fsInit, romSize, mountRom, startThread, threadIdOf};
     albw::sdk::installHost(host);
+    albw::GxAllocator::observer = &gAllocLog;
     albw::AppFramework* fw = nullptr;
     static albw::StartUp made;   // what main made; the run's arguments stay here for it
     while (std::getline(std::cin, text)) {

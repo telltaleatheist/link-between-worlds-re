@@ -58,10 +58,21 @@ public:
     // its current region's cursor; 0 for anything else.
     bool hasAllocate() const override { return true; }
     bool hasFree() const override { return true; }
+    // The tests' view of every call the manager makes on the hooks, in order (null in the game).
+    struct Observer {
+        virtual void allocated(uint32_t type, uint32_t kind, uint32_t id, uint32_t size, uint32_t answer) = 0;
+        virtual void freed(uint32_t type, uint32_t kind, uint32_t id, uint32_t address) = 0;
+    };
+    static Observer* observer;
     uint32_t allocate(uint32_t type, uint32_t kind, uint32_t id, uint32_t size) override;   // 0x001B7C24
     // Main memory back to its heap (0x001B79E8, 0x0058FA08); anything else is not freed. FIX (A): only an address this
     // allocator gave is known to the port, any other is left alone (docs/fixes.md).
     void free(uint32_t type, uint32_t kind, uint32_t id, uint32_t address) override;
+
+private:
+    uint32_t allocateMemory(uint32_t type, uint32_t kind, uint32_t size);
+
+public:
 
     uint8_t m04 = 0;                                          // +0x04
     sead::SingletonDisposer<GxAllocator> singletonDisposer;   // +0x08

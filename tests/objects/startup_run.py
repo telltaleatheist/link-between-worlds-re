@@ -239,6 +239,8 @@ class _Original:
             o.write(a, struct.pack('<I', BX_LR))
         self.hooks = [self.uc.hook_add(UC_HOOK_CODE, self._wrap(h), None, a, a) for a, h in handlers.items() if h]
         self.hooks.append(self.uc.hook_add(UC_HOOK_INTR, self.on_interrupt))
+        self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._wrap(self.on_alloc_log), None, 0x001B7C24, 0x001B7C24))
+        self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._wrap(self.on_free_log), None, 0x001B79E8, 0x001B79E8))
         self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._wrap(self.on_clear), None, 0x00110490, 0x00110490))
         self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._wrap(self.on_task_first), None, TASK_FIRST, TASK_FIRST))
         self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._wrap(self.on_thread_exit), None, THREAD_EXIT,
@@ -372,6 +374,20 @@ class _Original:
 
     # The GPU service and the register layer, which ours has as the GpuDriver (docs/fixes.md): they answer as a working GPU
     # would and the ones that ours calls once are logged as the CLI's driver logs them.
+    def on_alloc_log(self):   # the graphics allocator's allocate (0x001B7C24): its arguments now, its answer on return
+        from unicorn import UC_HOOK_CODE
+        text = 'a%x,%x,%x,%x' % (self.reg(1), self.reg(2), self.reg(3), self.stack(0))
+        back = self.uc.reg_read(self.A.UC_ARM_REG_LR)
+        once = []
+
+        def done(uc, pc, size, user):
+            self.calls.append('%s=%x' % (text, self.reg(0)))
+            uc.hook_del(once[0])
+        once.append(self.uc.hook_add(UC_HOOK_CODE, done, None, back, back))
+
+    def on_free_log(self):   # its free (0x001B79E8)
+        self.calls.append('f%x,%x,%x,%x' % (self.reg(1), self.reg(2), self.reg(3), self.stack(0)))
+
     def on_clear(self):   # the memory clear (0x00110490): on the 3DS an address below the data is the code (read-only) or unmapped
         if self.reg(0) < 0x00710000:
             raise Fault('fault@1104a8')
