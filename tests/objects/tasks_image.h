@@ -22,6 +22,8 @@ void setLiterals(const std::map<std::string, uint32_t>& literals);
 
 // Where the original's side puts each thread's thread-local block, which a held lock names as its owner: the main
 // thread's at `base`, the thread with handle handleBase + n at base + step * n.
+// The 3DS address a factory of the test's stands at (the original's side keeps its own code there).
+void setTestFactory(void* (*f)(void*), uint32_t address3ds);
 void setThreadLocal(uint32_t base, uint32_t step, uint32_t handleBase);
 // The list a test puts a task in: a head of the test's own, at a 3DS address of its own.
 void setTestList(const sead::ListImpl* list, uint32_t address3ds);

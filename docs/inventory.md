@@ -71,7 +71,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **2803 functions, 111.38 KB of 5704 KB (1.95%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **2814 functions, 112.78 KB of 5704 KB (1.98%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`, counted apart and never as ported. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -92,7 +92,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-125 | 59 | 13.18 |
 | ALBW-127 | 26 | 2.50 |
 | ALBW-128 | 51 | 3.71 |
-| ALBW-135 | 15 | 1.94 |
+| ALBW-135 | 26 | 3.34 |
 | ALBW-138 | 26 | 2.96 |
 | ALBW-140 | 6 | 3.42 |
 | ALBW-23 | 1 | 0.09 |
@@ -149,6 +149,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `004A0928` | src/game/sead/task_scene.cpp sead::AudioTask::~AudioTask | checked except with the name pointer null (a name that was not made), which no case reaches |
 | `0058FA5C` | src/game/sead/heap.cpp sead::freeBlock | checked with a block in a heap; null and a block no heap holds are not run |
 | `00493800` | src/game/sound/sound_effects.cpp albw::sound::makeEffect | kinds 5, 6 and 7 or more; kinds 0 to 4 stop as not ported: no call reaches them (its two calls, in 0x0025B1B4, ask for 5 and 6) |
+| `0049D4A8` | src/game/sead/task_mgr.cpp sead::TaskMgr::createTask | the linked group (0x0049D604 to 0x0049D744) stops: nothing in the start-up makes a linked task |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** none is marked yet. Our mixer replaces the sound chip's work and the platform layer the SDK services (`docs/platform-replacements.md`), but no row has been tied to an address of ours; a row set to `replacement` in `docs/ported.tsv` is reported apart by `tools/port_progress.py` once one is.
 

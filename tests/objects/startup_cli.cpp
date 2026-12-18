@@ -62,6 +62,26 @@ struct FakePart : sead::AudioPart {   // an object of the pair: its two slots lo
     void slot0() override;
     void slot8() override;
 } gPartA, gPartB;
+std::vector<sead::NullFaderTask*> gExtra;   // the tasks the operations after the run made (a null one is gone or not compared)
+std::map<size_t, long long> gParent;        // a task's number -> its parent's, for what 'par' said
+sead::TaskBase* gCallbackTask = nullptr;
+sead::TaskBase* gResultTask = nullptr;
+// The test's task maker (the original's stub in startup_make.py): a NullFaderTask in the first heap of the array.
+struct TestFaderTask : sead::NullFaderTask {   // Task's slots that are not ported yet return at once (see startup_make.py)
+    using sead::NullFaderTask::NullFaderTask;
+    void attachCalc() override {}
+    void detachCalc() override {}
+    void pauseCalc(bool) override {}
+    void enter() override {}
+};
+void* nullFaderMaker(void* p) {
+    const sead::TaskFactoryArg* c = static_cast<const sead::TaskFactoryArg*>(p);
+    sead::Heap* heap = c->make->heaps[0];
+    void* block = sead::allocFromHeap(sead::NullFaderTask::k3dsSize, heap, 4, sizeof(TestFaderTask));
+    return block ? new (block) TestFaderTask(*c->make, c->mgr, sead::Heap::address3ds(block), c->parameter) : nullptr;
+}
+void noteCallback(sead::TaskBase* t) { gCallbackTask = t; }
+void* noteCallbackMaker(void*) { return nullptr; }   // a factory of the test's that is not the NullFader maker
 bool gSoundRan = false;   // the sound system's start ran in this operation
 // 'popen': the state the sound library leaves once the archive is open (tests/objects/startup_soundprep.py), and its
 // answers, each call logged as the original's hook logs it.
@@ -559,6 +579,7 @@ int main() {
         uint32_t base = 0, step = 0, handleBase = 0;
         tls >> word0 >> std::hex >> base >> step >> handleBase;
         objtest::setThreadLocal(base, step, handleBase);
+        objtest::setTestFactory(nullFaderMaker, 0x203FF140);   // startup_make.py's stub: slot 5 of the scratch code
     }
     albw::sdk::Host host = {tick, threadId, priority, fsInit, romSize, mountRom, startThread, threadIdOf};
     albw::sdk::installHost(host);
@@ -605,14 +626,14 @@ int main() {
             sead::FileDeviceMgr* mgr = sead::FileDeviceMgr::sInstance;
             mgr->mount(mgr->mainDevice, sead::SafeString(name.c_str()));
         } else if (op == "ktask") {
-            uint32_t parameter = 0x1234;
+            const void* parameter = reinterpret_cast<const void*>(uintptr_t(0x1234));
             {
                 std::stringstream again(text);
                 std::string skip, which;
                 unsigned long size = 0, given = 0;
                 again >> skip >> which >> std::hex >> size;
                 if (again >> given)
-                    parameter = uint32_t(given);
+                    parameter = reinterpret_cast<const void*>(uintptr_t(given));
             }   // a heap of m bytes in the first root heap, current meanwhile, and the factory of the
             // audio task ('a') or of the render task ('r') run in it (tests/objects/startup_scene.py)
             Heap* heap = ExpHeap::create(uint32_t(m), "TestHeap", root(), 1, false);
@@ -869,14 +890,15 @@ int main() {
             answer = hex(addr(fw)) + "," + hex(addrOf(root())) + ",a,b:" + hex(a.m00) + "," +
                      hex(a.factory == albw::createTaskRoot ? 0x00103C10 : 1);
             for (const sead::TaskCreateArgEntry& e : a.entries) {
-                for (uint32_t w : e.words)
+                for (uint32_t w : {uint32_t(e.parentHeap ? 1 : 0), e.size, e.reserve, e.adjustSize})
                     answer += "," + hex(w);
-                for (uint8_t c : e.bytes)
+                for (uint8_t c : {e.adjust, e.fromTop, e.none})
                     answer += "," + hex(c);
             }
-            for (uint32_t w : a.m58)
+            for (uint32_t w : {uint32_t(a.heapIndex), uint32_t(a.parent ? 1 : 0), uint32_t(reinterpret_cast<uintptr_t>(a.parameter)), a.m64, uint32_t(a.m68),
+                               uint32_t(a.result ? 1 : 0), uint32_t(a.linked ? 1 : 0)})
                 answer += "," + hex(w);
-            answer += "," + hex(uint32_t(a.m74)) + "," + hex(a.m78) + "," + hex(a.m7C) + "," + hex(made.runArg2.m00) +
+            answer += "," + hex(uint32_t(a.m74)) + "," + hex(a.m78) + "," + hex(a.callback ? 1 : 0) + "," + hex(made.runArg2.m00) +
                       "," + hex(uint32_t(made.runArg2.m04));
             for (int32_t i = 0; i < HeapMgr::sRootHeaps.count; ++i)
                 heaps.push_back(HeapMgr::sRootHeaps.items[i]);
@@ -924,8 +946,7 @@ int main() {
             // After the run: the Prepare Thread and the first task driven (startup_run.py's thread_op)
             sead::TaskMgr* tm = fw->taskMgr;
             sead::DelegateThread* t = tm->prepareThread;
-            static std::vector<sead::NullFaderTask*> extra;   // the tasks 'task' made
-            auto taskAt = [&](long long i) { return i == 0 ? tm->nullFader : extra[size_t(i - 1)]; };
+            auto taskAt = [&](long long i) { return i == 0 ? tm->nullFader : gExtra[size_t(i - 1)]; };
             sead::TaskCreateRequest* request = reinterpret_cast<sead::TaskCreateRequest*>(
                 reinterpret_cast<char*>(tm->pool->requests.front()) - offsetof(sead::TaskCreateRequest, node));
             if (op == "send")
@@ -948,6 +969,8 @@ int main() {
                 request->task = taskAt(n);
             else if (op == "tpool")
                 tm->pool->requests.count = int32_t(n);
+            else if (op == "tbyte" && n >= 0x54 && n < 0x58)
+                taskAt(k)->made.heapAdjusted[n - 0x54] = uint8_t(m);
             else if (op == "tbyte" && n == 0x58)
                 taskAt(k)->made.heapIndex = int32_t(m);
             else if (op == "sleep")
@@ -974,20 +997,175 @@ int main() {
                 }
                 sead::NullFaderTask* t2 = new (block) sead::NullFaderTask(made, tm, Heap::address3ds(block));
                 t2->m61 = uint8_t(n);
-                extra.push_back(t2);
+                gExtra.push_back(t2);
                 answer = hex(addr(block));
             }
             else if (op == "tentry") {
-                request->arg.entries[n].bytes[0] = 1;
-                request->arg.entries[n].words[3] = uint32_t(m);
+                request->arg.entries[n].adjust = 1;
+                request->arg.entries[n].adjustSize = uint32_t(m);
             } else {
                 std::fprintf(stderr, "startup_cli: tbyte at an offset it does not know\n");
                 return 2;
             }
             objtest::BlockImage image;
             objtest::writeRun(image, *fw);
-            for (const sead::NullFaderTask* e : extra)
-                objtest::writeTask(image, *e);
+            for (const sead::NullFaderTask* e : gExtra)
+                if (e)
+                    objtest::writeTask(image, *e);
+            std::ostringstream printed;
+            image.print(printed);
+            blocks = printed.str();
+            for (int32_t i = 0; i < HeapMgr::sRootHeaps.count; ++i)
+                heaps.push_back(HeapMgr::sRootHeaps.items[i]);
+        } else if (op == "tcreate" || op == "theaps" || op == "tmake" || op == "tfill" || op == "tkill" ||
+                   op == "tdestroy" || op == "tadj" || op == "targ2" || op == "mtctr" || op == "mttry") {
+            // After the run: tasks made and killed through the task manager (startup_make.py's operations)
+            sead::TaskMgr* tm = fw->taskMgr;
+            std::map<std::string, long long> kv;
+            std::vector<std::string> keys;
+            std::stringstream rest(text);
+            std::string item;
+            rest >> item;
+            const bool keyed = op == "tcreate" || op == "theaps" || op == "tmake" || op == "tfill";
+            while (rest >> item) {
+                const size_t eq = item.find('=');
+                if (eq != std::string::npos) {
+                    keys.push_back(item.substr(0, eq));
+                    kv[item.substr(0, eq)] = std::strtoll(item.substr(eq + 1).c_str(), nullptr, 16);
+                    if (item.size() > eq + 1 && (item[eq + 1] == 'r' || item[eq + 1] == 'n' || item[eq + 1] == 'a' || item[eq + 1] == 'm' || item[eq + 1] == 's'))
+                        kv[item.substr(0, eq)] = item[eq + 1];   // the letters stand for themselves
+                }
+            }
+            auto has = [&](const char* key) { return kv.count(key) != 0; };
+            auto getw = [&](const std::string& key, long long dflt) { return kv.count(key) ? kv[key] : dflt; };
+            auto taskAt = [&](long long i) -> sead::TaskBase* { return i == 0 ? tm->nullFader : gExtra[size_t(i - 1)]; };
+            auto heapOf = [&](long long key) -> sead::Heap* {
+                return key == 'r' ? root() : key == 'm' ? tm->heaps[0] : key == 's' ? tm->heaps[1] : nullptr;
+            };
+            sead::TaskCreateArg arg;
+            sead::TaskBase::MakeArg madeArg;
+            if (keyed) {
+                arg.m00 = uint8_t(getw("kind", 0));
+                const long long fac = getw("fac", '0');
+                arg.factory = fac == 'n' ? nullFaderMaker : fac == 'a' ? sead::createAudioTask
+                              : fac == 'r' ? sead::createTaskRender : nullptr;
+                for (int i = 0; i < 4; ++i) {
+                    const std::string e = "e" + std::to_string(i);
+                    sead::TaskCreateArgEntry& en = arg.entries[i];
+                    en.parentHeap = heapOf(getw(e + "p", 0));
+                    en.size = uint32_t(getw(e + "s", 0));
+                    en.reserve = uint32_t(getw(e + "r", 0));
+                    en.adjustSize = uint32_t(getw(e + "d", 0));
+                    en.adjust = uint8_t(getw(e + "a", 0));
+                    en.fromTop = uint8_t(getw(e + "t", 0));
+                    en.none = uint8_t(getw(e + "n", 0));
+                }
+                arg.heapIndex = int32_t(getw("idx", 0));
+                const long long par = getw("par", 0);
+                arg.parent = par ? taskAt(par) : nullptr;
+                arg.parameter = getw("prm", 0) == 'n' ? static_cast<const void*>(tm->nullFader)
+                                : reinterpret_cast<const void*>(uintptr_t(getw("prm", 0)));
+                arg.m78 = uint8_t(getw("prio", 1));
+                arg.callback = getw("cb", 0) ? noteCallback : nullptr;
+                arg.result = getw("res", 0) ? &gResultTask : nullptr;
+                static const int kLinked = 0;
+                arg.linked = getw("lnk", 0) ? &kLinked : nullptr;
+                for (int i = 0; i < 4; ++i)
+                    madeArg.heaps[i] = heapOf(getw("h" + std::to_string(i), 0));
+                madeArg.heapIndex = int32_t(getw("ix", 0));
+                gCallbackTask = gResultTask = nullptr;
+            }
+            (void)has;
+            auto fmtBytes = [](const uint8_t* b, int count) {
+                std::string out;
+                char two[4];
+                for (int i = 0; i < count; ++i) {
+                    std::snprintf(two, sizeof two, "%02x", b[i]);
+                    out += two;
+                }
+                return out;
+            };
+            auto dumpArg = [&](const sead::TaskCreateArg& a) {
+                std::string out = fmtBytes(&a.m00, 1) + (a.factory == nullFaderMaker ? " n" : a.factory ? " x" : " 0");
+                for (const sead::TaskCreateArgEntry& e : a.entries) {
+                    const uint8_t flags[3] = {e.adjust, e.fromTop, e.none};
+                    out += " " + hex(e.parentHeap ? 1 : 0) + " " + hex(e.size) + " " + hex(e.reserve) + " " + hex(e.adjustSize) +
+                           " " + fmtBytes(flags, 3);
+                }
+                return out + " " + hex(uint32_t(a.heapIndex)) + " " + hex(a.parameter && reinterpret_cast<uintptr_t>(a.parameter) >= 0x100000 ? addr(a.parameter) : uint32_t(reinterpret_cast<uintptr_t>(a.parameter))) +
+                       " " + hex(uint32_t(a.m74)) + " " + fmtBytes(&a.m78, 1);
+            };
+            auto taskAnswer = [&](sead::TaskBase* t) {
+                if (!t)
+                    return hex(0) + " cb" + hex(addr(gCallbackTask)) + " r" + hex(addr(gResultTask));
+                return hex(addr(t)) + " cb" + hex(addr(gCallbackTask)) + " r" + hex(addr(gResultTask));
+            };
+            auto remember = [&](sead::TaskBase* t) {
+                if (!t)
+                    return;
+                gExtra.push_back(getw("fac", '0') == 'n' ? static_cast<sead::NullFaderTask*>(t) : nullptr);
+                gParent[gExtra.size()] = getw("par", 0);
+            };
+            if (op == "tcreate") {
+                sead::TaskBase* t = tm->createTask(arg);
+                answer = taskAnswer(t);
+                remember(t);
+            } else if (op == "tmake") {
+                if (getw("own", 0))
+                    tm->makeTaskHeaps(madeArg, arg);   // its heaps made first, as 0x0049D4A8 does
+                sead::TaskBase* t = tm->makeTask(arg, madeArg);
+                answer = taskAnswer(t);
+                remember(t);
+            } else if (op == "theaps") {
+                tm->makeTaskHeaps(madeArg, arg);
+                answer.clear();
+                for (int i = 0; i < 4; ++i)
+                    answer += (i ? " " : "") + hex(madeArg.heaps[i] ? madeArg.heaps[i]->objectAddress3ds : 0);
+                answer += " ix" + hex(uint32_t(madeArg.heapIndex));
+            } else if (op == "tfill") {
+                tm->presetTaskArg(arg);
+                answer = dumpArg(arg);
+            } else if (op == "targ2") {
+                std::stringstream nums(text);
+                std::string o2;
+                long long kind = 0, fac = 0;
+                nums >> o2 >> std::hex >> kind >> fac;
+                albw::ScenePartArg a(uint8_t(kind), fac == 1 ? nullFaderMaker : fac ? noteCallbackMaker : nullptr);
+                answer = dumpArg(a);
+            } else if (op == "tadj") {
+                taskAt(n)->adjustAllHeaps();
+            } else if (op == "mtctr") {
+                fw->methodTreeMgr->cs.cs.counter = int32_t(n);
+            } else if (op == "mttry") {
+                answer = hex(fw->methodTreeMgr->cs.cs.TryEnter() ? 1 : 0);
+            } else {   // tkill, tdestroy
+                const nn::os::CriticalSection& lock = fw->methodTreeMgr->cs.cs;
+                const bool taken = op == "tkill" || lock.counter > 0 || lock.owner;
+                std::vector<size_t> gone;
+                if (taken) {
+                    std::vector<size_t> todo = {size_t(n)};
+                    while (!todo.empty()) {
+                        const size_t t = todo.back();
+                        todo.pop_back();
+                        if (gExtra[t - 1] && gExtra[t - 1]->made.heaps[gExtra[t - 1]->made.heapIndex] && gExtra[t - 1]->m60 != 7)
+                            gone.push_back(t);
+                        for (const auto& p : gParent)
+                            if (size_t(p.second) == t)
+                                todo.push_back(p.first);
+                    }
+                }
+                if (op == "tkill")
+                    tm->killTask(taskAt(n));
+                else
+                    tm->destroyTask(taskAt(n));
+                for (size_t t : gone)
+                    gExtra[t - 1] = nullptr;
+            }
+            objtest::BlockImage image;
+            objtest::writeRun(image, *fw);
+            for (const sead::NullFaderTask* e : gExtra)
+                if (e)
+                    objtest::writeTask(image, *e);
             std::ostringstream printed;
             image.print(printed);
             blocks = printed.str();

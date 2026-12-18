@@ -2854,3 +2854,15 @@ address	status	ported_where	reaching_tests	story	note
 003DB6FC	full	src/game/sound/sound_effects.cpp albw::sound::DspEffect::assignWorkBuffer	startup_sound_prepare	ALBW-138	the same code as 0x003DBC50
 003DC2BC	full	src/game/sound/sound_effects.h albw::sound::DspReverb (constructed)	startup_sound_prepare	ALBW-138	
 003DBB54	full	src/game/sound/sound_effects.h albw::sound::DspDelay (constructed)	startup_sound_prepare	ALBW-138	
+0049CEC8	full	src/game/sead/task_mgr.cpp sead::TaskMgr::makeTaskHeaps	startup_make	ALBW-135	
+0049D3D8	full	src/game/sead/task_mgr.cpp sead::TaskMgr::makeTask	startup_make	ALBW-135	a factory that makes no task stops as the original faults
+0057D87C	full	src/game/sead/task_mgr.cpp (makeByKind)	startup_make	ALBW-135	kinds 1 and 3 call handler words (0x00716650, +4) nothing sets: they make none
+0049D4A8	partial	src/game/sead/task_mgr.cpp sead::TaskMgr::createTask	startup_make	ALBW-135	the linked group (0x0049D604 to 0x0049D744) stops: nothing in the start-up makes a linked task
+0049D774	full	src/game/sead/task_mgr.cpp sead::TaskMgr::killTask	startup_make	ALBW-135	
+0049D83C	full	src/game/sead/task_mgr.cpp sead::TaskMgr::destroyTask	startup_make	ALBW-135	
+003CD8E0	full	src/game/sdk/os_sync.cpp nn::os::CriticalSection::TryEnter	startup_make	ALBW-135	its entry for a sead lock: adds 0x10 to the lock's address
+003CD8E8	full	src/game/sdk/os_sync.cpp nn::os::CriticalSection::TryEnter	startup_make	ALBW-135	with 0x003CD764 (the counter taken when above 0)
+003CD764	full	src/game/sdk/os_sync.cpp nn::os::CriticalSection::TryEnter	startup_make	ALBW-135	the exclusive store of one game thread never fails: no retry
+0049F838	full	src/game/sead/task.cpp sead::TaskBase::adjustAllHeaps	startup_make	ALBW-135	
+0049F920	full	src/game/app/main_singletons.cpp albw::ScenePartArg::ScenePartArg	startup_make	ALBW-135	with 0x001031B4
+00588054	full	src/game/sead/task_mgr.cpp sead::TaskMgr::presetTaskArg	startup_make	ALBW-135	an index of 4 or more stops as the original writes past the argument

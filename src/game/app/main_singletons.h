@@ -81,6 +81,13 @@ struct RunArg : sead::TaskCreateArg {
     RunArg(uint8_t kind, void* (*factory_)(void*));   // 0x001031B4
 };
 
+// The argument for a task made under the root task (0x0049F920): RunArg's two words, then every root heap's entry told
+// to shrink its heap once the task is prepared, the entries of the other root heaps than the argument's index told to
+// make none, and the priority 0.
+struct ScenePartArg : RunArg {
+    ScenePartArg(uint8_t kind, void* (*factory_)(void*));   // 0x0049F920
+};
+
 // What 0x00103220 makes for the run: {0, -1}.
 struct RunArg2 {
     uint32_t m00 = 0;

@@ -25,6 +25,24 @@ uint32_t literal(const std::string& text) {
 }
 
 uint32_t blockAddr(const void* block) { return block ? sead::Heap::address3ds(block) : 0; }
+// A word that is a number or an object of the game's: below 0x100000 it is a number.
+uint32_t wordOf(const void* p) {
+    return reinterpret_cast<uintptr_t>(p) < 0x100000 ? uint32_t(reinterpret_cast<uintptr_t>(p)) : blockAddr(p);
+}
+// The 3DS address of a factory (0x0049D3D8 keeps it at +0x68 of the task): ours are host functions.
+void* (*gTestFactory)(void*) = nullptr;
+uint32_t gTestFactoryAddr = 0;
+uint32_t factoryAddr(void* (*f)(void*)) {
+    if (!f)
+        return 0;
+    if (f == gTestFactory)
+        return gTestFactoryAddr;
+    if (f == sead::createAudioTask)
+        return 0x006887E0;
+    if (f == sead::createTaskRender)
+        return 0x0068821C;
+    return 1;
+}
 uint32_t objectAddr(const sead::IDisposer* d) { return d ? d->objectAddress3ds : 0; }
 
 // A disposer list node: another disposer's node (+0x08 of it), or the head in its heap (+0x40 of the heap).
@@ -233,24 +251,51 @@ uint32_t listHeadAddr(const sead::ListImpl* l) { return l && l == sTestList ? sT
 
 }  // namespace
 
+void setTestFactory(void* (*f)(void*), uint32_t address3ds) {
+    gTestFactory = f;
+    gTestFactoryAddr = address3ds;
+}
+
 void setThreadLocal(uint32_t base, uint32_t step, uint32_t handleBase) {
     gTlsBase = base;
     gTlsStep = step;
     gTlsHandleBase = handleBase;
 }
 
+// The words of a create argument from +0x58 to +0x70: its heap index, the parent task, the factory's word, two more,
+// where the task made is stored (`resultAddr`, the 3DS address of the word) and the linked object (never set here).
+void writeArgEntry(const Writer& en, const sead::TaskCreateArgEntry& e) {
+    en.u32(0, objectAddr(e.parentHeap));
+    en.u32(4, e.size);
+    en.u32(8, e.reserve);
+    en.u32(0xC, e.adjustSize);
+    en.u8(0x10, e.adjust);
+    en.u8(0x11, e.fromTop);
+    en.u8(0x12, e.none);
+}
+
+void writeArgWords(const Writer& a, const sead::TaskCreateArg& g, uint32_t resultAddr) {
+    a.u32(0x58, uint32_t(g.heapIndex));
+    a.u32(0x5C, blockAddr(g.parent));
+    a.u32(0x60, wordOf(g.parameter));
+    a.u32(0x64, g.m64);
+    a.u32(0x68, g.m68);
+    a.u32(0x6C, resultAddr);
+    a.u32(0x70, g.linked ? 1 : 0);
+}
+
 // A task's first 0x6C bytes (sead::TaskBase, 0x00109868): its name's text at `nameAddr`.
 static void writeTaskBase(BlockImage& img, const Writer& w, const sead::TaskBase& t, uint32_t vtable, uint32_t nameAddr) {
     const uint32_t me = w.address();
     writeDisposer(w, t, vtable);
-    w.u32(0x10, 0);
-    w.u32(0x14, 0);
-    w.u32(0x18, 0);
-    w.u32(0x1C, 0);
+    w.u32(0x10, treeAddrTask(t.treeNode.parent));
+    w.u32(0x14, treeAddrTask(t.treeNode.child));
+    w.u32(0x18, treeAddrTask(t.treeNode.next));
+    w.u32(0x1C, treeAddrTask(t.treeNode.prev));
     w.u32(0x20, me);
     w.u32(0x24, 0x006F5988);
     w.u32(0x28, nameAddr);
-    w.u32(0x2C, t.m2C);
+    w.u32(0x2C, wordOf(t.m2C));
     w.u32(0x30, t.m30);
     if (sTestList) {   // the test's own list head, named where the test says it is
         img.name(sTestList, sTestListAddr);
@@ -265,8 +310,11 @@ static void writeTaskBase(BlockImage& img, const Writer& w, const sead::TaskBase
     w.u32(0x5C, blockAddr(t.taskMgr));
     w.u8(0x60, t.m60);
     w.u8(0x61, t.m61);
-    w.u8(0x64, t.m64);
-    w.u32(0x68, t.m68);
+    if (t.kindKept)
+        w.u32(0x64, t.m64);
+    else
+        w.u8(0x64, uint8_t(t.m64));
+    w.u32(0x68, factoryAddr(t.factory));
 }
 
 void writeTask(BlockImage& img, const sead::NullFaderTask& t) {
@@ -281,16 +329,12 @@ void writeTask(BlockImage& img, const sead::NullFaderTask& t) {
     a.u32(4, 0);
     for (int e = 0; e < 4; ++e) {
         const Writer en = a.sub(8 + 0x14 * e);
-        for (int i = 0; i < 4; ++i)
-            en.u32(4 * i, t.createArg.entries[e].words[i]);
-        for (int i = 0; i < 3; ++i)
-            en.u8(0x10 + i, t.createArg.entries[e].bytes[i]);
+        writeArgEntry(en, t.createArg.entries[e]);
     }
-    for (int i = 0; i < 7; ++i)
-        a.u32(0x58 + 4 * i, t.createArg.m58[i]);
+    writeArgWords(a, t.createArg, 0);
     a.u32(0x74, uint32_t(t.createArg.m74));
     a.u8(0x78, t.createArg.m78);
-    a.u32(0x7C, t.createArg.m7C);
+    a.u32(0x7C, t.createArg.callback ? 1 : 0);
     w.u32(0xF4, t.mF4);
     // The delegate holder (+0xF8) and its delegate (+0x11C).
     const Writer h = w.sub(0xF8);
@@ -338,21 +382,17 @@ namespace {
 
 // A 0x80-byte create argument copied from main's: every byte, the bytes the original copies from main's stack as they
 // were (the ones this is told not to write) left out.
-void writeCopiedArg(const Writer& a, const sead::TaskCreateArg& g) {
+void writeCopiedArg(const Writer& a, const sead::TaskCreateArg& g, uint32_t resultAddr) {
     a.u8(0, g.m00);   // +1..+3: the stack's
     a.u32(4, g.factory ? 0x00103C10 : 0);
     for (int e = 0; e < 4; ++e) {
         const Writer en = a.sub(8 + 0x14 * e);
-        for (int i = 0; i < 4; ++i)
-            en.u32(4 * i, g.entries[e].words[i]);
-        for (int i = 0; i < 3; ++i)
-            en.u8(0x10 + i, g.entries[e].bytes[i]);   // +0x13: the stack's
+        writeArgEntry(en, g.entries[e]);   // +0x13: the stack's
     }
-    for (int i = 0; i < 7; ++i)
-        a.u32(0x58 + 4 * i, g.m58[i]);
+    writeArgWords(a, g, resultAddr);
     a.u32(0x74, uint32_t(g.m74));
     a.u8(0x78, g.m78);   // +0x79..+0x7B: the stack's
-    a.u32(0x7C, g.m7C);
+    a.u32(0x7C, g.callback ? 1 : 0);
 }
 
 }  // namespace
@@ -398,8 +438,8 @@ void writeRun(BlockImage& img, const sead::Framework105C64& fw) {
         w.u32(0x88, uint32_t(tm->heapIndex));
         w.u32(0x8C, blockAddr(tm->pool));
         w.u32(0x90, tm->poolSize);
-        w.u32(0x94, tm->m94);
-        writeCopiedArg(w.sub(0x98), tm->createArg);
+        w.u32(0x94, blockAddr(tm->m94));
+        writeCopiedArg(w.sub(0x98), tm->createArg, tm->createArg.result ? w.address() + 0x94 : 0);
         // +0x118: the six words; the pointer at +0x124 is to main's stack, which the test leaves out.
         w.u32(0x118, tm->initArg.poolSize);
         w.u32(0x11C, tm->initArg.stackSize);
@@ -473,7 +513,7 @@ void writeRun(BlockImage& img, const sead::Framework105C64& fw) {
                 b.sub(0x9C * i).u32(0, requestAddr(r->freeNext));
         }
         const Writer e = b;
-        writeCopiedArg(e.sub(4), first->arg);
+        writeCopiedArg(e.sub(4), first->arg, first->arg.result ? blockAddr(tm) + 0x94 : 0);
         e.u32(0x84, 0x006F550C);
         e.u32(0x88, firstAddr + 0x88);
         e.u32(0x8C, firstAddr + 0x88);

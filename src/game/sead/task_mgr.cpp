@@ -7,6 +7,7 @@
 
 #include "game/common/not_ported.h"
 #include "game/sead/exp_heap.h"
+#include "game/sead/framework.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
 #include "game/sdk/ctr_host.h"
@@ -40,8 +41,8 @@ TaskMgr::TaskMgr(const InitializeArg& arg, uint32_t address3ds)
         heaps[i] = ExpHeap::create(0, "sead::TaskMgr", HeapMgr::sRootHeaps.items[i], 1, false);   // 0x0049E73C
     makePrepareThreadAndFirstTask();
     createArg.m78 = 1;
-    createArg.m58[5] = address3ds + 0x94;
-    createArg.m58[3] = 0;
+    createArg.result = &m94;
+    createArg.m64 = 0;
     cs.lock();
     addCreateRequest(createArg);
     cs.unlock();
@@ -67,7 +68,7 @@ bool TaskMgr::addCreateRequest(const TaskCreateArg& arg) {
     new (&entry->node) ListNode();
     p->requests.pushBack(&entry->node);
     entry->arg = arg;
-    if (arg.m58[6] != 0)
+    if (arg.linked != nullptr)
         albw::notPorted(0x0049DD80);   // a request linked from the argument: not reached in the start-up
     cs.unlock();
     return true;
@@ -115,8 +116,8 @@ void TaskMgr::prepareThreadMain(Thread*, MessageQueue::Element) {
                 albw::originalFaults(0x0049E4AC, "no request for the task: the original reads its heap sizes through a "
                                                  "null pointer");
             const TaskCreateArgEntry& entry = request->arg.entries[i];
-            if (entry.bytes[0] != 0)
-                task->adjustHeap(i, entry.words[3]);
+            if (entry.adjust != 0)
+                task->adjustHeap(i, entry.adjustSize);
         }
         changeTaskState(task, 2);
         if (own)
@@ -200,8 +201,150 @@ void TaskMgr::insertTask(ListImpl& list, TaskBase* task) {
     cs.unlock();
 }
 
+// 0x0049CEC8
+void TaskMgr::makeTaskHeaps(TaskBase::MakeArg& made, const TaskCreateArg& arg) {
+    made.heapIndex = arg.heapIndex;
+    cs.lock();
+    const int32_t count = HeapMgr::sRootHeaps.count;
+    for (int32_t i = 0; i < count; ++i) {
+        const TaskCreateArgEntry& e = arg.entries[i];
+        if (e.none) {
+            made.heaps[i] = nullptr;
+            continue;
+        }
+        Heap* parent = e.parentHeap;
+        if (!parent)
+            parent = arg.parent ? arg.parent->made.heaps[i] : heaps[i];
+        if (!parent) {
+            made.heaps[i] = nullptr;
+            continue;
+        }
+        const int32_t direction = e.fromTop ? -1 : 1;
+        Heap* heap = nullptr;
+        if (e.reserve == 0 || e.size != 0) {
+            heap = ExpHeap::create(e.size, "TaskHeap", parent, direction, false);   // 0x0010B954
+        } else {
+            const uint32_t free = parent->getMaxAllocatableSize(4);   // slot +0x3C
+            if (e.reserve < free)
+                heap = ExpHeap::create(free - e.reserve, "TaskHeap", parent, direction, false);
+        }
+        made.heaps[i] = heap;
+    }
+    cs.unlock();
+}
+
+namespace {
+
+// The word the index names in the array of heaps (0x0049D410, 0x0049D55C): the heaps of the root heaps there are, then
+// what the stack held. Only an index below four is read here.
+Heap* heapAt(const TaskBase::MakeArg& made, int32_t index) {
+    if (uint32_t(index) >= 4)
+        albw::originalFaults(0x0049D410, "a heap index past the four heaps: the original reads the array's other words as a heap");
+    return made.heaps[index];
+}
+
+// 0x0057D87C: what makes a task from its argument by its kind: 2 calls the factory; 1 and 3 call a handler in
+// 0x00716650 and +4, which nothing in the binary sets (only a static initializer writes that struct's +8 and +0xC), so
+// they make none.
+TaskBase* makeByKind(const TaskCreateArg& arg, TaskFactoryArg& ctx) {
+    if (arg.m00 == 2) {
+        if (!arg.factory)
+            albw::originalFaults(0x00000000, "kind 2 with no factory: the original calls address 0");
+        return static_cast<TaskBase*>(arg.factory(&ctx));
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+// 0x0049D3D8
+TaskBase* TaskMgr::makeTask(const TaskCreateArg& arg, const TaskBase::MakeArg& made) {
+    cs.lock();
+    TaskBase* task;
+    {
+        ScopedCurrentHeapSetter current(heapAt(made, made.heapIndex));
+        TaskFactoryArg ctx{&made, this, arg.parameter};
+        task = makeByKind(arg, ctx);
+    }
+    if (!task)
+        albw::originalFaults(0x0049D460, "no task made: the original writes its kind and factory at +0x64 through null");
+    task->m64 = arg.m00;
+    task->kindKept = true;
+    task->factory = arg.factory;
+    task->m61 = arg.m78;
+    if (arg.parent)
+        arg.parent->treeNode.pushBackChild(&task->treeNode);   // 0x0049FBC4
+    cs.unlock();
+    return task;
+}
+
+// 0x0049D4A8
+TaskBase* TaskMgr::createTask(const TaskCreateArg& arg) {
+    cs.lock();
+    // FIX (A): the original's array (0x0049D4A8's frame) keeps what the stack held in the words for root heaps past the count; ours are zero (docs/fixes.md)
+    TaskBase::MakeArg made;
+    makeTaskHeaps(made, arg);
+    TaskBase* task = makeTask(arg, made);
+    const int32_t count = HeapMgr::sRootHeaps.count;
+    if (count > 0 && !task)
+        albw::originalFaults(0x0049D508, "no task made: the original reads its heaps through null");
+    for (int32_t i = 0; i < count; ++i)
+        if (Heap* heap = task->made.heaps[i])
+            heap->name = task->name.cstr();   // +0x14: the heap named after its task
+    if (arg.callback)
+        arg.callback(task);
+    task->m60 = 1;
+    {
+        ScopedCurrentHeapSetter current(heapAt(made, made.heapIndex));
+        task->prepare();   // slot +0x28
+    }
+    for (int32_t i = 0; i < count; ++i)
+        if (arg.entries[i].adjust != 0)
+            task->adjustHeap(i, arg.entries[i].adjustSize);
+    changeTaskState(task, 2);
+    changeTaskState(task, 4);
+    if (arg.linked)
+        albw::notPorted(0x0049D604);   // the linked group's machinery: nothing in the start-up makes a linked task
+    if (arg.result)
+        *arg.result = task;
+    cs.unlock();
+    return task;
+}
+
+// 0x0049D774
+void TaskMgr::killTask(TaskBase* task) {
+    cs.lock();
+    while (TreeNode* c = task->treeNode.child)
+        killTask(static_cast<TTreeNode<TaskBase*>*>(c)->data);
+    if (changeTaskState(task, 7)) {
+        task->treeNode.clearChildren();   // 0x0049FCE8
+        Heap* own[kMaxRootHeaps];
+        for (int32_t i = 0; i < kMaxRootHeaps; ++i)
+            own[i] = task->made.heaps[i];
+        const int32_t count = HeapMgr::sRootHeaps.count;
+        for (int32_t i = 0; i < count; ++i)
+            if (own[i])
+                own[i]->destroy();   // slot +0x10: the task is in it
+    }
+    cs.unlock();
+}
+
+// 0x00588054
+void TaskMgr::presetTaskArg(TaskCreateArg& arg) const {
+    if (uint32_t(arg.heapIndex) >= uint32_t(kMaxRootHeaps))
+        albw::originalFaults(0x00588068, "an index past the argument's four entries: the original writes past +0x58");
+    arg.entries[arg.heapIndex].size = 0x600000;
+    arg.parameter = nullFader;
+}
+
 // 0x0049D83C
-void TaskMgr::destroyTask(TaskBase*) { albw::notPorted(0x0049D83C); }
+void TaskMgr::destroyTask(TaskBase* task) {
+    CriticalSection& tree = framework->methodTreeMgr->cs;
+    if (tree.cs.TryEnter()) {   // 0x003CD8E0
+        killTask(task);
+        tree.unlock();
+    }
+}
 
 // 0x0049E064
 void TaskMgr::makePrepareThreadAndFirstTask() {

@@ -54,6 +54,7 @@ import objects_run  # noqa: E402
 import block_compare  # noqa: E402
 import startup_gfx  # noqa: E402
 import startup_scene  # noqa: E402
+import startup_make  # noqa: E402
 import startup_sound  # noqa: E402
 import startup_soundprep  # noqa: E402
 import gpumem_run  # noqa: E402
@@ -253,7 +254,8 @@ class _Original:
         for a in NOT_PORTED:
             self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._not_ported, None, a, a))
         self.kernel = ctr_kernel.Kernel(self.uc, TLS)
-        self.run_watch, self.run_pieces, self.extra_tasks = None, [], []
+        self.run_watch, self.run_pieces, self.extra_tasks, self.make = None, [], [], None
+        self.nostop = False
         self.fw3ds, self.bl, self.created = 0, '', 0
         self.mapped = []
         for at, size in ((DEVICE, DEVICE_SIZE), (ROOT_MEMORY, ROOT_MEMORY_SIZE), (SHARED_PAGE, 0x1000)):
@@ -353,6 +355,8 @@ class _Original:
         self.kernel.thread_exit()
 
     def _not_ported(self, uc, pc, size, user):
+        if self.nostop and pc in startup_make.TASK_SLOTS:   # patched to return at once (make_op)
+            return
         raise Fault('notported@%x' % pc)
 
     def on_task_first(self):   # the frame below the stack pointer is what the first task copies three words of
@@ -611,6 +615,36 @@ class _Original:
             self.run_watch.written.difference_update(range(self.u32(t + 0x80), self.u32(t + 0x80) + self.u32(t + 0x54)))
         return block_compare.blocks_line(self.o, self.run_watch, self.run_pieces)
 
+    def make_op(self, kind, rest):
+        """After the run: tasks made and killed through the task manager (startup_make.py)."""
+        if not self.run_watch:
+            raise Fault('a make operation before the run')
+        if not self.make:
+            self.make = startup_make.Make(self)
+            self.nostop = True
+            for a in startup_make.TASK_SLOTS:   # Task's own slots return at once: ours do too in the test's task class
+                self.patched.setdefault(a, self.o.read(a, 4))
+                self.o.write(a, struct.pack('<I', BX_LR))
+            self.uc.ctl_flush_tb()
+        self.make.stubs()
+        tm = self.u32(self.u32(FRAMEWORK) + 0x1C)
+        tasks = [self.u32(tm + 0x28)] + self.extra_tasks
+        got = self.make.op(kind, rest, tm, tasks)
+        answer, gone = got if isinstance(got, tuple) else (got, [])
+        for t in gone:   # their heaps destroyed, the tasks with them
+            block = self.extra_tasks[t - 1]
+            self.run_pieces.remove((block, 0x1EC))
+            self.extra_tasks[t - 1] = 0
+        if self.make.added:
+            self.extra_tasks.append(self.make.added)
+            self.run_pieces.append((self.make.added, 0x1EC))
+        elif kind in ('tcreate', 'tmake') and self.make.got:
+            self.extra_tasks.append(0)   # a task made that the test does not compare (its number is kept)
+        if kind in ('tcreate', 'tmake') and self.make.got:
+            self.make.parent[len(self.extra_tasks)] = int(startup_make.Make.pairs(self.make, rest).get('par', '0'), 16)
+        self.bl = self.run_line()
+        return answer, self.roots(), False
+
     def thread_op(self, kind, args):
         """After the run: the Prepare Thread and the first task driven, and the run's blocks as they are then."""
         if not self.run_watch:
@@ -673,7 +707,7 @@ class _Original:
     def _end_run_watch(self):
         if self.run_watch:
             self.run_watch.stop()
-        self.run_watch, self.run_pieces, self.extra_tasks = None, [], []
+        self.run_watch, self.run_pieces, self.extra_tasks, self.make = None, [], [], None
 
     def op(self, op):
         """One operation: its answer and the heaps whose trees the state lists (and whether the framework goes in)."""
@@ -752,6 +786,8 @@ class _Original:
             return '-', [], False
         if kind == 'run':
             return self.do_run()
+        if kind in startup_make.OPS:
+            return self.make_op(kind, rest)
         if kind in THREAD_OPS:
             return self.thread_op(kind, [int(w, 16) for w in rest.split()])
         if kind == 'd':

@@ -17,6 +17,7 @@ public:
     void Initialize();   // 0x0010DEB0 (0x0010818C sets the counter)
     void Enter();        // 0x0010C0C0, with 0x0010BFD4 and its slow path 0x0010BFFC
     void Leave();        // 0x0010C160, with 0x0010A938
+    bool TryEnter();     // 0x003CD8E8 (0x003CD8E0 gives it this+0x10: the sead lock's), with 0x003CD764
 
     int32_t counter = 0;            // +0x00
     const void* owner = nullptr;    // +0x04: the holding thread (the 3DS: its TLS address)

@@ -106,6 +106,25 @@ TaskRender* TaskRender::sInstance = nullptr;
 // 0x0014CEE4
 TaskRender::TaskRender(const TaskFactoryArg& arg, uint32_t address3ds) : Task49FE74(arg, "TaskRender", address3ds) {}
 
+void AudioTask::pauseCalc(bool) { albw::notPorted(0x0048D01C); }
+void AudioTask::pauseDraw(bool) { albw::notPorted(0x0048D084); }
+void AudioTask::prepare() { albw::notPorted(0x004A081C); }
+void AudioTask::enter() { albw::notPorted(0x004A0818); }
+void AudioTask::exit() { albw::notPorted(0x004A07FC); }
+void AudioTask::attachCalc() { albw::notPorted(0x0048CF74); }
+void AudioTask::attachDraw() { albw::notPorted(0x0048D000); }
+void AudioTask::detachCalc() { albw::notPorted(0x00490C30); }
+void AudioTask::detachDraw() { albw::notPorted(0x0048D004); }
+
+void TaskRender::pauseCalc(bool) { albw::notPorted(0x0048FF84); }
+void TaskRender::pauseDraw(bool) { albw::notPorted(0x0049FE00); }
+void TaskRender::prepare() { albw::notPorted(0x0014BDE0); }
+void TaskRender::enter() { albw::notPorted(0x0014B768); }
+void TaskRender::attachCalc() { albw::notPorted(0x0048FC48); }
+void TaskRender::attachDraw() { albw::notPorted(0x0010EE50); }
+void TaskRender::detachCalc() { albw::notPorted(0x0048FDA4); }
+void TaskRender::detachDraw() { albw::notPorted(0x0049FDD4); }
+
 void TaskRender::slot58() { albw::notPorted(0x0014B610); }
 void TaskRender::slot60() { albw::notPorted(0x0014B788); }
 void TaskRender::slot68() { albw::notPorted(0x0014C804); }

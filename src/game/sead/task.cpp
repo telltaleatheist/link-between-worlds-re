@@ -32,7 +32,7 @@ namespace {
 }  // namespace
 
 // 0x00109868
-TaskBase::TaskBase(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds, uint32_t parameter)
+TaskBase::TaskBase(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds, const void* parameter)
     : IDisposer(address3ds), name(name_), m2C(parameter), made(arg), taskMgr(mgr) {
     treeNode.data = this;
 }
@@ -69,6 +69,23 @@ void TaskBase::adjustHeap(int32_t index, uint32_t size) {
         heap->free(block);                                          // slot +0x1C
 }
 
+// 0x0049F838
+void TaskBase::adjustAllHeaps() {
+    CriticalSection& lock = taskMgr->cs;
+    lock.lock();
+    const int32_t count = HeapMgr::sRootHeaps.count;
+    for (int32_t i = 0; i < count; ++i) {
+        Heap* heap = made.heaps[i];
+        if (!heap)
+            continue;
+        if (made.heapAdjusted[i] != 1) {
+            made.heapAdjusted[i] = 1;
+            heap->adjust();   // slot +0x14
+        }
+    }
+    lock.unlock();
+}
+
 // 0x0049CEC8's array, as the factories read it (0x006887E8): the heap its index names.
 Heap* TaskBase::MakeArg::heapForIndex() const {
     if (heapIndex != 0)
@@ -93,8 +110,8 @@ TaskBase::~TaskBase() {
 
 // 0x0048E140. The two method tree nodes join the heap holding the task, after the delegate holder, as the original
 // makes them; each gets the task's lock-free state (no lock), then the methods and the pause flag below.
-Task::Task(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds)
-    : TaskBase(arg, mgr, name_, address3ds),
+Task::Task(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds, const void* parameter)
+    : TaskBase(arg, mgr, name_, address3ds, parameter),
       holder(this, address3ds + 0xF8),
       prepareNode(nullptr, address3ds + 0x134),
       calcNode(nullptr, address3ds + 0x184) {
@@ -110,8 +127,8 @@ Task::Task(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address
 }
 
 // 0x0048E8DC: Task, then its last three words zeroed
-NullFaderTask::NullFaderTask(const MakeArg& arg, TaskMgr* mgr, uint32_t address3ds)
-    : Task(arg, mgr, "NullFaderTask", address3ds) {   // the text at 0x0048E904
+NullFaderTask::NullFaderTask(const MakeArg& arg, TaskMgr* mgr, uint32_t address3ds, const void* parameter)
+    : Task(arg, mgr, "NullFaderTask", address3ds, parameter) {   // the text at 0x0048E904
     m1D8 = 0;
     m1DC = 0;
     m1E0 = 0;

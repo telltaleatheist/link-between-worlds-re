@@ -48,6 +48,21 @@ void CriticalSection::Enter() {
     count += 1;
 }
 
+// 0x003CD8E8: taken at once when it is free or this thread holds it, else not taken and not waited for.
+bool CriticalSection::TryEnter() {
+    const void* me = kernel::currentThreadToken();
+    if (owner != me) {
+        // 0x003CD764: free when the counter is above 0, then it is negated (the original's exclusive store: no retry,
+        // one game thread being on the core)
+        if (counter <= 0)
+            return false;
+        counter = -counter;
+        owner = me;
+    }
+    count += 1;
+    return true;
+}
+
 // 0x0010C160
 void CriticalSection::Leave() {
     count -= 1;

@@ -14,12 +14,19 @@
 namespace sead {
 
 class Heap;
+class TaskBase;
 class TaskMgr;
 
-// One of TaskCreateArg's four entries (0x14 bytes; 0x00105C38): zeros.
+// One of TaskCreateArg's four entries (0x14 bytes; 0x00105C38): what to make of the task's heap in one root heap
+// (0x0049CEC8): zeros, which leaves it to the task's parent or to the manager's heap with a heap of all that is free.
 struct TaskCreateArgEntry {
-    uint32_t words[4] = {};   // +0x00
-    uint8_t bytes[3] = {};    // +0x10
+    Heap* parentHeap = nullptr;   // +0x00: the heap it is made in, or the parent's or the manager's heap in that root
+    uint32_t size = 0;            // +0x04: its size; 0 with `reserve` set means all that is free less `reserve`
+    uint32_t reserve = 0;         // +0x08
+    uint32_t adjustSize = 0;      // +0x0C: the block 0x0049F9C8 asks for before it shrinks the heap (0: none)
+    uint8_t adjust = 0;           // +0x10: the heap is shrunk once the task is prepared
+    uint8_t fromTop = 0;          // +0x11: made from the top of its parent (the direction -1)
+    uint8_t none = 0;             // +0x12: no heap in this root heap
 };
 
 // What describes a task to make, 0x80 bytes (0x0049FA78 sets it empty). The word at +0x6C holds, in a copy kept by the
@@ -29,10 +36,16 @@ struct TaskCreateArg {
     uint8_t m00 = 0;                 // +0x00: the word's other three bytes are what memory held
     void* (*factory)(void*) = nullptr;   // +0x04: makes the task (host pointer)
     TaskCreateArgEntry entries[4];   // +0x08
-    uint32_t m58[7] = {};            // +0x58
+    int32_t heapIndex = 0;           // +0x58: the root heap whose heap the task runs in (0x0049CEC8, 0x0049F920)
+    TaskBase* parent = nullptr;      // +0x5C: the task this one is made under, or none
+    const void* parameter = nullptr; // +0x60: the word the factory is given: a number, or an object (0x00588054)
+    uint32_t m64 = 0;                // +0x64
+    uint32_t m68 = 0;                // +0x68
+    TaskBase** result = nullptr;     // +0x6C: where the task made is stored, if anywhere
+    const void* linked = nullptr;    // +0x70: an object whose tasks the new one is told of; not ported (0x0049D5F8)
     int32_t m74 = -1;                // +0x74
     uint8_t m78 = 1;                 // +0x78
-    uint32_t m7C = 0;                // +0x7C
+    void (*callback)(TaskBase*) = nullptr;   // +0x7C: called with the task made, once it is ready to prepare
 };
 
 // A delegate holder in a task (+0xF8 of a Task, vtable 0x006F54FC, 0x3C bytes): an IDisposer, a list head, and a
@@ -69,7 +82,7 @@ public:
     };
 
     // 0x00109868: `name` is the SafeString's text, `parameter` the word kept at +0x2C.
-    TaskBase(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds, uint32_t parameter = 0);
+    TaskBase(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds, const void* parameter = nullptr);
     // 0x0049FAD8: its children are destroyed by the manager, its state set to 7, its tree links cleared, and it leaves
     // the manager's list it is on.
     ~TaskBase() override;
@@ -90,18 +103,29 @@ public:
     // and it is not adjusted yet: marked, given a block of `size` bytes first when `size` is not 0, adjusted, and the
     // block freed.
     void adjustHeap(int32_t index, uint32_t size);
+    // 0x0049F838: each of its heaps not adjusted yet marked and adjusted, under the manager's lock.
+    void adjustAllHeaps();
 
     TTreeNode<TaskBase*> treeNode;   // +0x10: its data (+0x20) is the task itself
     SafeString name;                 // +0x24
-    uint32_t m2C = 0;                // +0x2C
+    const void* m2C = nullptr;       // +0x2C: the word its factory was given
     uint32_t m30 = 0;                // +0x30
     TListMember<TaskBase> mgrNode{this};   // +0x34: its place in one of the manager's lists (data +0x3C, list +0x40)
     MakeArg made;                    // +0x44
     TaskMgr* taskMgr;                // +0x5C
     uint8_t m60 = 0;                 // +0x60: its state as the manager keeps it (0x0049DA04)
     uint8_t m61 = 1;                 // +0x61: its priority in the manager's lists (higher first)
-    uint8_t m64 = 0;                 // +0x64
-    uint32_t m68 = 0;                // +0x68
+    uint32_t m64 = 0;                // +0x64: the argument's kind (0x0049D3D8 copies its first eight bytes here)
+    bool kindKept = false;           // that copy was made: all of the word is written, not only its byte
+    void* (*factory)(void*) = nullptr;   // +0x68: and its factory
+};
+
+// What a task's factory is given (0x0049D3D8 builds it on its stack): the heaps' array, the manager and the word the
+// task keeps at +0x2C.
+struct TaskFactoryArg {
+    const TaskBase::MakeArg* make;   // +0x00
+    TaskMgr* mgr;                    // +0x04
+    const void* parameter;           // +0x08
 };
 
 // sead::Task (vtable 0x006F554C while it is built): a task with its create argument, a delegate holder and two method
@@ -111,7 +135,7 @@ public:
     static constexpr uint32_t kMakeState = 5;
 
     // 0x0048E140
-    Task(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds);
+    Task(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds, const void* parameter = nullptr);
 
     uint8_t state = kMakeState;   // +0x6C
     uint32_t m70 = 0;             // +0x70
@@ -148,7 +172,7 @@ class NullFaderTask : public Task {
 public:
     static constexpr uint32_t k3dsSize = 0x1EC;
     // 0x0048E8DC
-    NullFaderTask(const MakeArg& arg, TaskMgr* mgr, uint32_t address3ds);
+    NullFaderTask(const MakeArg& arg, TaskMgr* mgr, uint32_t address3ds, const void* parameter = nullptr);
     void pauseDraw(bool) override {}   // +0x14: 0x0048E8D8, nothing
     void attachDraw() override {}      // +0x40: 0x0048E8C8, nothing
     void detachDraw() override {}      // +0x48: 0x0048E8CC, nothing

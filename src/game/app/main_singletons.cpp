@@ -76,4 +76,15 @@ RunArg::RunArg(uint8_t kind, void* (*factory_)(void*)) {
     factory = factory_;
 }
 
+ScenePartArg::ScenePartArg(uint8_t kind, void* (*factory_)(void*)) : RunArg(kind, factory_) {
+    const int32_t count = sead::HeapMgr::sRootHeaps.count;
+    for (int32_t i = 0; i < count; ++i)
+        entries[i].adjust = 1;
+    const int32_t index = heapIndex;
+    if (uint32_t(index) < uint32_t(count))
+        for (int32_t i = 0; i < count; ++i)
+            entries[i].none = index != i;
+    m78 = 0;
+}
+
 }  // namespace albw

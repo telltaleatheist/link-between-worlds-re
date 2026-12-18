@@ -96,6 +96,95 @@ def tasks(c):
     startup_run.run(c, 'startup_tasks', cases, waive=TASK_WAIVE, functions=startup_run.TASK_FUNCTIONS)
 
 
+MAKE_FUNCTIONS = [(0x0049D4A8, 716), (0x0049CEC8, 408), (0x0049D3D8, 200), (0x0057D87C, 112), (0x0049D774, 200),
+                  (0x0049D83C, 72), (0x0049F838, 140), (0x0049F920, 144), (0x00588054, 36), (0x003CD8E0, 8),
+                  (0x003CD8E8, 0x44), (0x003CD764, 0x2C)]
+ONE = 'e0s=2000 e1n=1 e2n=1 e3n=1'      # one heap of 8 KB in the manager's first heap, none in the others
+OWN = 'tmake kind=2 fac=n own=1 e0s=2000 e1n=1 e2n=1 e3n=1'
+OWN2 = 'tmake kind=2 fac=n own=1 e0s=2000 e1s=1000 e2n=1 e3n=1'   # and one in the second root heap
+T2 = 'tcreate kind=2 fac=n e0s=2000 e1s=1000 e2n=1 e3n=1'
+CHILD = 'tmake kind=2 fac=n own=1 e0s=800 e1n=1 e2n=1 e3n=1 par=1'   # in a heap of the parent's heap   # a task in a heap of its own, not yet made ready
+NONE = 'e0n=1 e1n=1 e2n=1 e3n=1'
+
+
+@test('startup_make', sources=startup_run.SOURCES + ME + ['tests/objects/startup_make.py'])
+def make(c):
+    """Tasks made and killed through the task manager, after the run: the heaps a task asks for (0x0049CEC8: the sizes, a
+    reserve instead of a size, the top or the bottom, none, the parent task's or the manager's heap when none is given), the
+    task made in its heap by its factory (0x0049D3D8, 0x0057D87C), the whole creation (0x0049D4A8: the heaps named, the
+    callback, the result, the adjustment, the states 2 and 4), the task and its children killed with their heaps
+    (0x0049D774) and through the method tree's lock (0x0049D83C, the lock's try 0x003CD8E8), every heap shrunk
+    (0x0049F838), the argument built for a scene task (0x0049F920) and the preset of 0x00588054."""
+    run = ['run']
+    mk = 'tmake kind=2 fac=n h0=m'
+    T1 = 'tcreate kind=2 fac=n ' + ONE
+    cases = [(NORMAL, run + ['theaps ' + ONE]),
+             (NORMAL, run + ['theaps e0s=0 e0r=1000 e1n=1 e2n=1 e3n=1']),
+             (NORMAL, run + ['theaps e0s=0 e0r=ffffffff e1n=1 e2n=1 e3n=1']),
+             (NORMAL, run + ['theaps e0s=100 e0r=1000 e1n=1 e2n=1 e3n=1']),
+             (NORMAL, run + ['theaps e0s=0 e0r=0 e1n=1 e2n=1 e3n=1']),
+             (NORMAL, run + ['theaps ' + ONE + ' e0t=1']),
+             (NORMAL, run + ['theaps e0s=2000 e1s=1000 e2n=1 e3n=1 ix=1']),
+             (NORMAL, run + ['theaps e0s=2000 e1s=1000 e1p=s e2n=1 e3n=1 e0p=m']),
+             (NORMAL, run + ['theaps e0s=2000 e1n=1 e2n=1 e3n=1 e0p=r']),
+             (NORMAL, run + ['theaps ' + ONE + ' idx=1']),
+             (NORMAL, run + ['theaps ' + NONE]),
+             (NORMAL, run + [T1, 'theaps e0s=1000 e1n=1 e2n=1 e3n=1 par=1']),
+             (NORMAL, run + [T1, 'theaps e0s=1000 e1s=1000 e2n=1 e3n=1 par=1']),
+             (NORMAL, run + ['theaps e0s=7fffffff e1n=1 e2n=1 e3n=1']),
+             (NORMAL, run + ['theaps e0s=0 e0r=2000 e1s=0 e1r=2000 e2n=1 e3n=1']),
+             (NORMAL, run + [mk]),
+             (NORMAL, run + [mk + ' prio=5']),
+             (NORMAL, run + ['tmake kind=2 fac=n']),
+             (NORMAL, run + [mk + ' ix=1']),
+             (NORMAL, run + ['tmake kind=1 fac=n h0=m']),
+             (NORMAL, run + ['tmake kind=3 fac=n h0=m']),
+             (NORMAL, run + ['tmake kind=0 fac=n h0=m']),
+             (NORMAL, run + ['tmake kind=2 h0=m']),
+             (NORMAL, run + [mk + ' prm=1234']),
+             (NORMAL, run + ['task 1', mk + ' par=1']),
+             (NORMAL, run + ['task 1', mk + ' par=1 prio=0', mk + ' par=1 prio=9']),
+             (NORMAL, run + [T1]),
+             (NORMAL, run + [T1 + ' cb=1 res=1 prio=3']),
+             (NORMAL, run + [T1 + ' e0a=1 e0d=40']),
+             (NORMAL, run + [T1 + ' e0a=1 e0d=1000000']),
+             (NORMAL, run + [T2 + ' e1a=1 e1d=40']),
+             (NORMAL, run + ['tcreate kind=2 fac=n e0s=2000 e1s=1000 e2n=1 e3n=1 idx=1']),
+             (NORMAL, run + ['tcreate kind=2 fac=n e0s=2000 e1s=1000 e2n=1 e3n=1 idx=1 e0a=1 e1a=1 e0d=20 e1d=20']),
+             (NORMAL, run + ['tcreate kind=2 fac=n ' + NONE]),
+             (NORMAL, run + ['tcreate kind=2 fac=n e0s=0 e0r=1000 e1n=1 e2n=1 e3n=1']),
+             (NORMAL, run + ['tcreate kind=2 fac=n e0s=0 e0r=ffffffff e1n=1 e2n=1 e3n=1']),
+             (NORMAL, run + ['tcreate kind=2 ' + ONE]),
+             (NORMAL, run + ['tcreate kind=1 fac=n ' + ONE]),
+             (NORMAL, run + [T1, T1 + ' par=1']),
+             (NORMAL, run + [T1, 'tkill 1']),
+             (NORMAL, run + [T1, T1 + ' par=1 e0s=800', 'tkill 1']),
+             (NORMAL, run + [T1, T1 + ' par=1 e0s=800', 'tdestroy 1']),
+             (NORMAL, run + [OWN, 'ins 0 1', 'tkill 1']),
+             (NORMAL, run + [T2, 'tkill 1']),
+             (NORMAL, run + [OWN, CHILD, 'ins 0 1', 'ins 0 2', 'tkill 1']),
+             (NORMAL, run + [OWN, CHILD, CHILD.replace('par=1', 'par=2'), 'ins 0 1', 'ins 0 2', 'ins 0 3', 'tkill 1']),
+             (NORMAL, run + [OWN, CHILD, 'ins 0 1', 'ins 0 2', 'tkill 2', 'tkill 1']),
+             (NORMAL, run + [OWN2, 'ins 0 1', 'tkill 1']),
+             (NORMAL, run + [OWN, 'ins 0 1', 'tbyte 60 7 1', 'tkill 1']),
+             (NORMAL, run + [OWN, 'theaps e0s=1000 e1s=1000 e2n=1 e3n=1 par=1']),
+             (NORMAL, run + [OWN, 'ins 0 1', 'tdestroy 1']),
+             (NORMAL, run + [OWN, 'ins 0 1', 'mtctr 0', 'tdestroy 1']),
+             (NORMAL, run + [OWN, 'ins 0 1', 'mttry', 'mtctr 0', 'tdestroy 1']),
+             (NORMAL, run + [OWN, CHILD, 'ins 0 1', 'ins 0 2', 'tdestroy 1']),
+             (NORMAL, run + ['mttry', 'mttry', 'mtctr 0', 'mttry', 'mtctr 5', 'mttry']),
+             (NORMAL, run + [OWN, 'tadj 1']),
+             (NORMAL, run + [OWN, 'tadj 1', 'tadj 1']),
+             (NORMAL, run + [OWN, 'tbyte 54 1 1', 'tadj 1']),
+             (NORMAL, run + [OWN2, 'tbyte 54 1 1', 'tadj 1']),
+             (NORMAL, run + [OWN2, 'tadj 1']),
+             (NORMAL, run + ['task 1', 'tadj 1', 'tadj 0']),
+             (NORMAL, run + ['targ2 2 1', 'targ2 1 0', 'targ2 3 ffff']),
+             (NORMAL, run + ['tfill kind=2 idx=0', 'tfill kind=2 idx=1', 'tfill idx=3']),
+             ]
+    startup_run.run(c, 'startup_make', cases, waive=MAKE_WAIVE, functions=MAKE_FUNCTIONS)
+
+
 @test('startup_gfx', sources=startup_run.SOURCES + ME)
 def gfx(c):
     """The framework's slot +0x98 (0x00322CF4), run by main and run anew in heaps of each size around what it allocates: the
@@ -215,6 +304,32 @@ INDEX_0 = 'always asked about index 0'
 
 def _w(reason, *items):
     return [(pc, what) for pc, what in items]
+
+
+MAKE_COUNT = 'the run has two root heaps: a count of none never occurs'
+MAKE_BOUND = 'an index that runs over the count is always below it'
+MAKE_INDEX0 = 'the argument\'s constructor sets its heap index to 0: it is below the count'
+MAKE_NOCURRENT = ('a task made with no heap at its index is made in the current heap, the first root heap, which the run '
+                  'leaves full: it makes none, and both stop at 0x0049D460')
+MAKE_NULLTASK = 'a task that is not made stops at 0x0049D460 before these'
+MAKE_HANDLERS = 'the handler words at 0x00716650 and +4 are never set: kinds 1 and 3 make none'
+MAKE_DATA = 'literal words that end the function, not code'
+MAKE_LINKED = ('a task made with a linked object (+0x70) runs 0x0049D604 to 0x0049D744, not ported: ours stops there, and '
+               'nothing in the start-up makes one')
+MAKE_STREX = 'the exclusive store of a single game thread never fails: no retry'
+MAKE_WAIVE = (_w(MAKE_COUNT, (0x0049D500, 'held'), (0x0049D594, 'held'), (0x0049CF00, 'held'), (0x0049D7FC, 'failed'),
+                 (0x0049D800, 'held'), (0x0049F860, 'failed'), (0x0049F864, 'held'), (0x0049F93C, 'failed'),
+                 (0x0049F940, 'held'), (0x0049F970, 'failed'), (0x0049F974, 'held'))
+              + _w(MAKE_BOUND, (0x0049D5A0, 'failed'), (0x0049D5A8, 'failed'), (0x0049CF1C, 'failed'),
+                   (0x0049CF20, 'failed'), (0x0049F874, 'failed'), (0x0049F878, 'held'))
+              + _w(MAKE_INDEX0, (0x0049F968, 'held'))
+              + _w(MAKE_NOCURRENT, (0x0049D554, 'held'), (0x0049D558, 'held'), (0x0049D57C, 'failed'),
+                   (0x0049D584, 'failed'))
+              + _w(MAKE_NULLTASK, (0x0049D47C, 'failed'), (0x0049D480, 'held'))
+              + _w(MAKE_HANDLERS, (0x0057D8B0, 'held'), (0x0057D8D0, 'failed'), (0x0057D8D4, 'run'), (0x0057D8D8, 'run'))
+              + _w(MAKE_DATA, (0x0049D054, 'run'), (0x0049D058, 'run'), (0x0049D05C, 'run'))
+              + _w(MAKE_LINKED, (0x0049D600, 'failed'), *[(a, 'run') for a in range(0x0049D604, 0x0049D748, 4)])
+              + _w(MAKE_STREX, (0x003CD77C, 'held')))
 
 
 WAIVE = (_w(ROOTS, (0x00100FE0, 'held'), (0x00100FE4, 'held'), (0x00101000, 'failed'), (0x00101004, 'held'),

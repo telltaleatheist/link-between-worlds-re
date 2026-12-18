@@ -73,7 +73,23 @@ public:
     bool changeTaskState(TaskBase* task, int32_t state);
     // 0x0049D0D8: the task out of its list and into `list`, before the first task of a lower priority (+0x61).
     void insertTask(ListImpl& list, TaskBase* task);
-    // 0x0049D83C: under the method tree's lock, the task killed (0x0049D774). Not ported: stops the program.
+    // 0x0049D4A8: a task made as `arg` says, in the heaps it asks for, under the lock, its heaps named after it, prepared
+    // in its own heap, moved to state 2 and then 4, and stored where the argument says. Null when its factory makes
+    // none.
+    TaskBase* createTask(const TaskCreateArg& arg);
+    // 0x0049CEC8: the heaps for each root heap `arg` asks for, made in `made` (+0x00, +0x14 the index of the heap it
+    // runs in); none where it asks for none or its parent has none there.
+    void makeTaskHeaps(TaskBase::MakeArg& made, const TaskCreateArg& arg);
+    // 0x0049D3D8 with 0x0057D87C: the task made by the argument's factory in the heap of `made`'s index, its kind and
+    // factory, its priority and its place under its parent kept.
+    TaskBase* makeTask(const TaskCreateArg& arg, const TaskBase::MakeArg& made);
+    // 0x0049D774: the task and, first, all below it moved to state 7, their heaps destroyed (the tasks live in them).
+    void killTask(TaskBase* task);
+    // 0x00588054: `arg` asked to make its heap of 6 MB in the root heap of its index, and given the first task as its
+    // word.
+    void presetTaskArg(TaskCreateArg& arg) const;
+    // 0x0049D83C: the task killed, when the method tree's lock can be taken without waiting. That lock is not held
+    // afterwards: the function releases it, held or not.
     void destroyTask(TaskBase* task);
 
     CriticalSection cs;       // +0x04
@@ -86,7 +102,7 @@ public:
     int32_t heapIndex = 0;    // +0x88: the heap the Prepare Thread and the first task are made in
     TaskCreateRequestPool* pool = nullptr;   // +0x8C
     uint32_t poolSize;        // +0x90
-    uint32_t m94 = 0;         // +0x94
+    TaskBase* m94 = nullptr;  // +0x94: where the first task's argument says its task is stored
     TaskCreateArg createArg;  // +0x98: a copy of the first task's argument
     InitializeArg initArg;    // +0x118
     MethodTreeNode node130;   // +0x130: no lock, no method, an empty name

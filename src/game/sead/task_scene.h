@@ -14,14 +14,6 @@
 
 namespace sead {
 
-// What a task's factory is given (0x0049D3D8 builds it on its stack): the heaps' array, the manager and the word the
-// task keeps at +0x2C.
-struct TaskFactoryArg {
-    const TaskBase::MakeArg* make;   // +0x00
-    TaskMgr* mgr;                    // +0x04
-    uint32_t parameter;              // +0x08
-};
-
 // A task with one method tree node (vtable 0x006F52FC, 0xBC bytes): its method is the virtual function at +0x58.
 class Task48D088 : public TaskBase {
 public:
@@ -52,6 +44,17 @@ public:
     uint8_t isInstance = 0;       // +0xBC
     SafeString* name2 = nullptr;  // +0xC0: an empty string made in the current heap (its text is at 0x004A0924)
     void slot58() override;       // 0x004A07E0. Not ported: stops the program.
+    // The slots the task manager calls (task.h), each the original's own function, none ported yet: they stop the
+    // program with the original's address.
+    void pauseCalc(bool pause) override;   // 0x0048D01C
+    void pauseDraw(bool pause) override;   // 0x0048D084
+    void prepare() override;               // 0x004A081C
+    void enter() override;                 // 0x004A0818
+    void exit() override;                  // 0x004A07FC
+    void attachCalc() override;            // 0x0048CF74
+    void attachDraw() override;            // 0x0048D000
+    void detachCalc() override;            // 0x00490C30
+    void detachDraw() override;            // 0x0048D004
 };
 
 // An object the pair at 0x007165A0 holds (nothing the start-up makes puts one there): its slots 0 and +8, which
@@ -120,6 +123,16 @@ public:
     // 0x0014B1B0: the instance, if there is none.
     void makeInstance();
     static TaskRender* sInstance;   // 0x00712F70
+
+    // The slots the task manager calls, none ported yet: they stop the program with the original's address.
+    void pauseCalc(bool pause) override;   // 0x0048FF84
+    void pauseDraw(bool pause) override;   // 0x0049FE00
+    void prepare() override;               // 0x0014BDE0
+    void enter() override;                 // 0x0014B768
+    void attachCalc() override;            // 0x0048FC48
+    void attachDraw() override;            // 0x0010EE50
+    void detachCalc() override;            // 0x0048FDA4
+    void detachDraw() override;            // 0x0049FDD4
 
     uint8_t isInstance = 0;       // +0x1AC
     uint32_t m1B0 = 0;            // +0x1B0

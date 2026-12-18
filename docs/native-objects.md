@@ -521,13 +521,44 @@ words (the delegate vtables 0x006F7800, 0x006F7820, 0x006F7850 and the offset-an
 image writers (`tests/objects/tasks_image.cpp`). Every member the original fills in later (what the slots do) stops the
 program with its address (`notPorted`) until a story ports it.
 
-A task's destructor (0x0049FAD8) takes its children out through the manager (0x0049D83C: not ported yet, stops), sets its
+A task's destructor (0x0049FAD8) takes its children out through the manager (0x0049D83C, below), sets its
 state byte to 7, clears its tree links and leaves its list. The method tree node's (0x00490C38) frees the lock from its
 children and siblings first, then clears the links below it (0x0049FCA8, 0x0049FCE8).
 
 Tested by `startup_scene` (tests/objects/startup_scene.py): the blocks the factories make compared byte for byte, then each
 destructor with the words it changes (tree links, list place, state, the two instance words) compared whole, with the nodes
 joined every way the tree allows.
+
+### Making and killing tasks (ALBW-135)
+
+The task manager makes a task from a `TaskCreateArg` (0x80 bytes: the kind and factory, an entry for each root heap, the
+heap index, the parent task, the factory's word, the priority, the callback, the place for the result, a linked object).
+The fields hold native values (the parent is a `TaskBase*`, the callback a function, the entry's parent a `Heap*`); the
+3DS's words are written only by the test's image writer.
+
+- `TaskMgr::createTask` (0x0049D4A8), under the manager's lock: `makeTaskHeaps` (0x0049CEC8) makes a heap ("TaskHeap") for
+  each root heap its entry asks for (a size, or what is left of the parent's heap minus a reserve; from the top or the
+  bottom; none; the parent task's heap or the manager's when the entry names no parent); `makeTask` (0x0049D3D8) makes the
+  task by its factory in the heap of the argument's index (kind 2: the factory; kinds 1 and 3 call a handler word at
+  0x00716650 that nothing in the binary sets, so they make none), keeps the kind, factory and priority in it and files it
+  under its parent's tree node; then each heap is named after the task, the callback is called, the task's prepare
+  (slot +0x28) runs in its own heap, each entry that asks has its heap shrunk (0x0049F9C8), the task goes to state 2 and
+  then 4, and the result is stored.
+- `TaskMgr::killTask` (0x0049D774) kills the children first, moves the task to state 7 and clears its tree links, then
+  destroys each of its heaps, which destroys the task with them. `destroyTask` (0x0049D83C) does this only when the method
+  tree's lock can be taken without waiting (`nn::os::CriticalSection::TryEnter`, 0x003CD8E8), and releases it afterwards.
+- `TaskBase::adjustAllHeaps` (0x0049F838) shrinks each of the task's heaps once. `ScenePartArg` (0x0049F920) is the
+  argument the root task builds for its parts, and `presetTaskArg` (0x00588054) gives one a 6 MB heap and the null fader.
+
+Not ported: the linked group (0x0049D604 to 0x0049D744), which nothing in the start-up uses, and the resource manager's
+list walk (0x0049F6F4 with 0x0048BAF4 and 0x0048B7E4). The scene tasks' own slots (pause, prepare, enter, attach, detach)
+stop with their addresses until a story ports them.
+
+Tested by `startup_make` (tests/objects/startup_make.py): each function on its own and through `createTask`, a task's
+heaps and its place under its parent compared byte for byte with the original's, then kills and destroys with the lock
+free, taken, and refused. `Task`'s four unported slots return at once on both sides in that test (the original's
+patched to return, the test's task class's empty), so a created task can get through its states. The stack under each
+call is zeroed first: the heap words past the root heaps' count are what the stack held in the original, ours are zero.
 
 ### The sound system's start (ALBW-125)
 
