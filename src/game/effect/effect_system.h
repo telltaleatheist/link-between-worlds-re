@@ -39,7 +39,7 @@ struct Slot288 {
 };
 
 // The 0x60 bytes at +0x23C of each emitter slot: a copy of a stack object 0x003F35A8 builds. The bytes it does not set
-// (+0x18 to +0x27, +0x3A to +0x3F, +0x50 on) are copied from the stack as they were; ours leaves them unset.
+// (+0x18 to +0x27, +0x3A to +0x3F, +0x50 on) are copied from the stack as they were; FIX (A): ours are 0.
 struct Record60 {
     // 0x003F3600: each of the two buffers given back to the heap at +0x30 and its words cleared, then the heap; nothing
     // without a heap.

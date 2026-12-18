@@ -82,12 +82,13 @@ the fraction). A raised-cosine curve from 1 down to 0 and back.
 
 ## Departures
 
-Both are FIX (A) in `docs/fixes.md`:
+All three are FIX (A) in `docs/fixes.md`:
 
 - A particle slot's pointer into a table that wasn't made (no room): the original stores the offset from address 0
   (16 or 24 times the slot's number); ours stores null.
 - 0x003F8500 with a negative index writes before the eight words in the original; ours ignores it. The only caller
   gives 0.
+- The emitter records' bytes 0x003F35A8 leaves unset: stack leftovers in the original, 0 in ours (step 5 above).
 
 ## Not ported here
 
