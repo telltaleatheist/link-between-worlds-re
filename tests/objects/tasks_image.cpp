@@ -736,8 +736,8 @@ void writeTask(BlockImage& img, const sead::TaskRender& t) {
     writeSceneNode(w.sub(0x10C), t.node2, 0x0014CF5C, 0x006F7820, me, 0x60);
     writeSceneNode(w.sub(0x15C), t.node3, 0x0014CF5C, 0x006F7850, me, 0x68);
     w.u8(0x1AC, t.isInstance);
-    w.u32(0x1B0, t.m1B0);
-    w.u32(0x1B4, t.m1B4);
+    w.ptr(0x1B0, t.m1B0);
+    w.ptr(0x1B4, t.m1B4);
     w.u32(0x1B8, t.m1B8);
     w.u32(0x1BC, t.m1BC);
     w.u32(0x1C0, t.m1C0);

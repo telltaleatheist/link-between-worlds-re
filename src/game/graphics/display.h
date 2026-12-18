@@ -126,6 +126,11 @@ public:
     virtual void onUpdate() = 0;   // slot +0x08
     virtual void onEnter() = 0;    // slot +0x44, when the lock is first taken
     virtual void onLeave() = 0;    // slot +0x48, when it is let go
+    // 0x0010E0E0: the lock taken, or taken again by the thread holding it (onEnter when first taken); with a function
+    // set at +0x34, that function given true instead.
+    void acquire();
+    // 0x0010E15C: let go once (onLeave and the lock let go the last time); with the function, false given to it.
+    void release();
     // 0x0049F2C4: the lock taken, the default render state made and given to the driver, the lock let go.
     void updateRenderState();
 };

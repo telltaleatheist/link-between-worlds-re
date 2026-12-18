@@ -1,0 +1,248 @@
+// The render task's manager (render_mgr.h), decompiled by hand.
+#include "game/graphics/render_mgr.h"
+
+#include <cstring>
+#include <new>
+
+#include "game/app/resource_root.h"
+#include "game/common/not_ported.h"
+#include "game/graphics/display.h"
+#include "game/graphics/gpu_memory.h"
+#include "game/sead/heap.h"
+
+namespace albw {
+namespace display {
+
+RenderMgr* RenderMgr::sInstance;
+sead::SingletonDisposer<RenderMgr>* RenderMgr::sSingletonDisposer_;
+
+uint8_t gLoadFlag = 1;   // 0x0070BC20
+uint8_t gLoadByte37 = 0;   // 0x0070BC21
+const char* gLoadingName = "";
+
+namespace {
+
+constexpr uint32_t kRecordBytes = 28;
+const char kShaderPath[] = "Shader/nwh3d_DefaultShader.bch";   // 0x00505218
+const char kLutPath[] = "LUT/common_lut.bch";                  // 0x00505248
+const char kNoPath[] = "";                                      // 0x006C57E0
+const char kWorld[] = "World";                                  // 0x0069C720
+
+}  // namespace
+
+BchResourceFactory::~BchResourceFactory() { notPorted(0x0068941C); }
+CtpkResourceFactory::~CtpkResourceFactory() { notPorted(0x006894CC); }
+
+// 0x005FF938
+void CommandList::init(uint32_t size_, void* commands_, uint32_t capacity, void* records_) {
+    *this = CommandList();   // 0x00110490, the 0x44 bytes cleared
+    mode = 0x300;
+    used = 0;
+    size = size_;
+    commands = commands_;
+    recordCount = 0;
+    m10 = 0;
+    recordIndex = 0;
+    m24 = 0;
+    m34 = 0;
+    records = records_;
+    recordCapacity = capacity;
+    m30 = 0;
+    if (capacity) {
+        if (!records_)
+            originalFaults(0x001104A8, "no memory for a command list's records: they are cleared through null");
+        std::memset(records_, 0, capacity * kRecordBytes);   // 0x00110490
+    }
+}
+
+// 0x005FF7F0
+void CommandList::clear() {
+    if (!commands && !records)
+        return;
+    if (recordCount) {
+        if (!records)
+            originalFaults(0x001104A8, "a command list's records cleared through null");
+        std::memset(records, 0, recordCount * kRecordBytes);   // 0x00110490
+    }
+    used = 0;
+    m10 = 0;
+    recordCount = 0;
+    recordIndex = 0;
+    m14 = 0;
+    m24 = 0;
+    m34 = 0;
+    m30 = 0;
+}
+
+// 0x00504C5C
+RenderMgr* RenderMgr::createInstance(sead::Heap* heap) {
+    if (!sInstance) {
+        void* block = sead::allocFromHeap(k3dsSize, heap, 4, sizeof(RenderMgr));
+        if (!block) {
+            sSingletonDisposer_ = nullptr;
+            sInstance = nullptr;
+            return nullptr;
+        }
+        RenderMgr* mgr = new (block) RenderMgr(heap, sead::Heap::address3ds(block));
+        sSingletonDisposer_ = &mgr->singletonDisposer;
+        sInstance = mgr;
+    }
+    return sInstance;
+}
+
+void RenderMgr::deleteSingleton_() { notPorted(0x00505420); }
+
+// 0x0050547C
+RenderMgr::RenderMgr(sead::Heap* disposerHeap, uint32_t address3ds)
+    : singletonDisposer(disposerHeap, address3ds),
+      bchFactory(address3ds + 0x18),
+      ctpkFactory(address3ds + 0x64),
+      lock(address3ds + 0xFC) {
+    sead::ResourceMgr* resources = sead::ResourceMgr::sInstance;
+    if (!resources)
+        originalFaults(0x0048B94C, "no resource manager: a factory is put in its list through null");
+    resources->registerFactory(&bchFactory, sead::SafeString("bch"));    // 0x0048B8B8
+    resources->registerFactory(&ctpkFactory, sead::SafeString("ctpk"));
+    const uint32_t recordBytes = 0x20 * kRecordBytes;                     // 0x006005B0
+    void* buffer = sead::allocFromHeap(0x400, nullptr, 0x10, 0x400);      // 0x0058FAAC
+    void* records = sead::allocFromHeap(recordBytes, nullptr, 4, recordBytes);
+    commands.init(0x400, buffer, 0x20, records);
+    commands.clear();
+}
+
+// 0x00505094, up to its first load: the resource root's load (0x001E1EDC) is not ported yet.
+void RenderMgr::loadDefaults(RenderMgr* mgr) {
+    LoadArg a;
+    a.arg.path = sead::SafeString(kNoPath);
+    a.arg.alignment = 0x20;
+    a.arg.archiveName = sead::SafeString(kWorld);
+    a.arg.b34 = 7;
+    a.arg.b35 = 0;
+    a.arg.b36 = 0xF;
+    a.arg.b37 = 0;
+    a.arg.b38 = 0;
+    a.name = sead::SafeString(kShaderPath);
+    mgr->shader = load(mgr, a);
+    (void)kLutPath;   // the second load's name
+}
+
+// 0x00504D48, up to the resource root's load.
+sead::LoadedResource* RenderMgr::load(RenderMgr* mgr, const LoadArg& a) {
+    gLoadFlag = a.m4C;
+    gLoadByte37 = a.arg.b37;
+    sead::ResourceLoadArg arg = a.arg;
+    arg.path = a.name;
+    arg.heap = a.heap;
+    arg.heap2 = a.heap;
+    arg.m14 = 0x80;
+    // With no manager the original passes 0x18 here, a factory at that address.
+    arg.factory = mgr ? &mgr->bchFactory : nullptr;
+    arg.m24 = a.m48;
+    gLoadingName = a.name.cstr();
+    (void)arg;
+    notPorted(0x001E1EDC);   // the resource root's load of `arg`, then gLoadingName "" and the cast to a .bch resource
+}
+
+// 0x0050525C
+UniformRecord* RenderMgr::makeUniformRecord(uint32_t index, const ShaderUniform* uniform, sead::Heap* heap) {
+    static const char* const kNames[8] = {"WrldMtx", "NormMtx", "UnivReg", "HslGCol",
+                                          "HslSCol", "HslSDir", "MatAmbi", "MatDiff"};   // 0x005053E0 ...
+    void* block = sead::allocFromHeap(UniformRecord::k3dsSize, heap, 4, sizeof(UniformRecord));
+    if (!block)
+        originalFaults(0x00505338, "no room for a uniform record: its number is written through null");
+    UniformRecord* r = new (block) UniformRecord;   // 0x00110490, then each slot's four bytes and word
+    r->index = uint8_t(index);
+    r->uniform = uniform;
+    if (!uniform)
+        originalFaults(0x00505340, "a uniform record for no uniform: its symbols are read through null");
+    if (!uniform->symbols)
+        originalFaults(0x005616B4, "a uniform with no symbols: its table number is read through null");
+    for (int i = 0; i < 8; ++i)
+        findUniform(*uniform->symbols, r->slots[i], kNames[i]);
+    UniformRecord** at = uniformCount > index ? uniforms + index : uniforms;
+    if (!at)
+        originalFaults(0x005053D4, "no uniform table: a record is stored through null");
+    *at = r;
+    return r;
+}
+
+namespace {
+
+uint32_t le32(const uint8_t* p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24; }
+
+}  // namespace
+
+// 0x005616A0
+bool findUniform(const ShaderSymbols& symbols, UniformSlot& slot, const char* name) {
+    const int32_t which = slot.table == 1 ? symbols.table[1] : symbols.table[0];
+    const uint8_t* table = symbols.tables[which];
+    const uint8_t* names = table + le32(table + 0x38);
+    const uint8_t* entries = table + le32(table + 0x30);
+    const uint32_t length = uint32_t(std::strlen(name));   // 0x00103CBC
+    const uint32_t count = le32(table + 0x34);
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint8_t* e = entries + 8 * i;
+        const char* symbol = reinterpret_cast<const char*>(names + le32(e));
+        if (std::strncmp(name, symbol, length) != 0)   // 0x0011629C
+            continue;
+        const signed char after = static_cast<signed char>(symbol[length]);
+        if (after != 0 && after != '.')
+            continue;
+        slot.name = symbol;
+        const uint32_t word = le32(e + 4);
+        uint8_t first = uint8_t(word);
+        uint8_t last = uint8_t(word >> 16);
+        slot.first = first;
+        slot.last = last;
+        if (first >= 0x88)
+            return false;
+        uint8_t base, kind;
+        if (first >= 0x78) {
+            base = 0x78;
+            kind = 4;
+        } else if (first >= 0x70) {
+            base = 0x70;
+            kind = 3;
+        } else if (first >= 0x10) {
+            base = 0x10;
+            kind = 2;
+        } else {
+            return slot.kind == 1;
+        }
+        slot.first = uint8_t(first - base);
+        slot.last = uint8_t(last - base);
+        return slot.kind == kind;
+    }
+    return false;
+}
+
+// 0x00504ED0
+void RenderMgr::uploadToVram(const void* src, uint32_t src3ds, uint32_t dst, uint32_t size) {
+    if (dst - 0x1F000000u >= 0x600000u || size == 0)
+        return;
+    RenderMgr* mgr = sInstance;
+    if (!mgr)
+        originalFaults(0x0010C0CC, "no render manager: its lock (+0xFC) is taken through null");
+    mgr->lock.lock();   // 0x0010C0B8
+    void* copy = nullptr;
+    if (src3ds - 0x14000000u > 0x07FFFFFFu) {
+        copy = sead::allocFromHeap(size, nullptr, 0x10, size);   // 0x0058FAAC
+        if (!copy)
+            originalFaults(0x0010E4D8, "no room for the copy of the bytes for VRAM: they are copied to null");
+        std::memcpy(copy, src, size);   // 0x0010E3C4
+        src = copy;
+    }
+    // FIX (A): the GPU's DMA (0x003E35DC on, the command list at +0xB8 run and waited for) is the renderer's.
+    DisplayState* state = DisplayState::sInstance;
+    if (!state)
+        originalFaults(0x0010E0E8, "no display state: its lock is taken through null");
+    state->acquire();   // 0x0010E0E0
+    if (gpu::GpuDriver* d = gpu::State::instance().driver)
+        d->uploadToVram(src, dst, size);
+    state->release();   // 0x0010E15C
+    sead::freeBlock(copy);   // 0x0058FA5C
+    mgr->lock.unlock();   // 0x0010EEE0
+}
+
+}  // namespace display
+}  // namespace albw

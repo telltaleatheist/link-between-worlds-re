@@ -1,0 +1,20 @@
+// Our side of startup_render.py's operations (the render task's prepare and what it makes), run from startup_cli.cpp.
+#ifndef ALBW_TESTS_OBJECTS_RENDER_OPS_H
+#define ALBW_TESTS_OBJECTS_RENDER_OPS_H
+
+#include <string>
+#include <vector>
+
+#include "game/sead/framework.h"
+#include "game/sead/heap.h"
+
+namespace objtest {
+
+// Runs the operation `text` when it is one of startup_render.py's: returns true, with its answer, the blocks line and
+// the heaps whose trees the state lists. `fw` is the framework main made.
+bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::string& answer, std::string& blocks,
+              std::vector<const sead::Heap*>& heaps);
+
+}  // namespace objtest
+
+#endif

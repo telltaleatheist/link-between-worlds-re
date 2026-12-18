@@ -49,6 +49,7 @@
 #include "audioprep_image.h"
 #include "inputprep_image.h"
 #include "boot_ops.h"
+#include "render_ops.h"
 #include "soundprep_image.h"
 #include "tasks_image.h"
 
@@ -507,6 +508,15 @@ public:
     void lockQueue() override { gCalls.push_back("K"); }
     void unlockQueue() override { gCalls.push_back("U"); }
     void applyScreen(const sead::ScreenSetup& screen) override { gCalls.push_back("A" + screens(screen, 0)); }
+    void uploadToVram(const void* src, uint32_t dst, uint32_t size) override {
+        std::string bytes;
+        for (uint32_t i = 0; i < size; ++i) {
+            char b[4];
+            std::snprintf(b, sizeof b, "%02x", static_cast<const uint8_t*>(src)[i]);
+            bytes += b;
+        }
+        gCalls.push_back("V" + hex(dst) + "," + hex(size) + "," + bytes);
+    }
     void applyRenderState(const albw::display::RenderStateObject& r) override {
         objtest::BlockImage image;
         objtest::gfx_image::renderState(image, r);
@@ -773,6 +783,8 @@ int main() {
         std::vector<const Heap*> heaps;
         if (objtest::bootOp(text, root(), gCalls, answer, blocks, heaps)) {
             // the engine singleton and the boot records (tests/objects/startup_boot.py)
+        } else if (objtest::renderOp(text, fw, answer, blocks, heaps)) {
+            // the render task's prepare (tests/objects/startup_render.py)
         } else if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes
             static sead::Arena arena;
             nn::os::SetDeviceMemorySize(kDeviceSize);

@@ -117,4 +117,32 @@ void Framework105C64::run(Heap* rootHeap, const TaskCreateArg& createArg, uint32
 // 0x0049AE90
 MethodTreeMgr* Framework105C64::createMethodTreeMgr(Heap* heap) { return MethodTreeMgr49546C::create(heap); }
 
+// 0x0057F3D0
+albw::display::ScreenTarget* GameFrameworkCtr::screenTarget(int32_t layer) {
+    switch (layer) {
+    case 2: case 3: case 4: {
+        // sead's DynamicCast to the dual-screen manager (its type record 0x007276C4)
+        MethodTreeMgr49A188* trees = dynamic_cast<MethodTreeMgr49A188*>(methodTreeMgr);
+        if (!trees)
+            albw::originalFaults(layer == 2 ? 0x0057F470 : 0x0057F4D8,
+                                 "no dual-screen method tree manager: its screen byte is read through null");
+        const uint8_t bottom = layer == 2 ? trees->m390 : trees->m391;
+        return bottom ? m120 : m11C;
+    }
+    case 5: case 6: case 7:
+        return m11C;
+    case 8: case 9: case 10:
+        return m120;
+    default:
+        return nullptr;
+    }
+}
+
+// 0x0057FEF0
+albw::display::ScreenTarget* Framework105C64::screenTarget(int32_t layer) {
+    if (uint32_t(layer - 11) <= 5)
+        return m11C;
+    return GameFrameworkCtr::screenTarget(layer);
+}
+
 }  // namespace sead

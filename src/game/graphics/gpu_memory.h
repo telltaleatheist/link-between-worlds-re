@@ -69,6 +69,8 @@ public:
     // not advanced (FIX (A), docs/fixes.md).
     virtual void applyScreen(const sead::ScreenSetup& screen) { (void)screen; }
     virtual void applyRenderState(const display::RenderStateObject& state) { (void)state; }
+    // `size` bytes for VRAM at the 3DS address `dst`: what 0x00504ED0 has the GPU copy there (FIX (A), docs/fixes.md).
+    virtual void uploadToVram(const void* src, uint32_t dst, uint32_t size) { (void)src; (void)dst; (void)size; }
 
 protected:
     ~GpuDriver() = default;

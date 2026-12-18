@@ -12,6 +12,12 @@
 #include "game/sead/safe_string.h"
 #include "game/sead/task.h"
 
+namespace albw {
+namespace display {
+class RenderViewport;
+}
+}  // namespace albw
+
 namespace sead {
 
 // A task with one method tree node (vtable 0x006F52FC, 0xBC bytes): its method is the virtual function at +0x58.
@@ -115,8 +121,8 @@ public:
     void detachDraw() override;            // 0x0049FDD4
 
     uint8_t isInstance = 0;       // +0x1AC
-    uint32_t m1B0 = 0;            // +0x1B0
-    uint32_t m1B4 = 0;            // +0x1B4
+    albw::display::RenderViewport* m1B0 = nullptr;   // +0x1B0: the top screen's viewport (layer 6), made by the prepare
+    albw::display::RenderViewport* m1B4 = nullptr;   // +0x1B4: the bottom's (layer 9)
     uint32_t m1B8 = 0;            // +0x1B8
     uint32_t m1BC = 0;            // +0x1BC
     uint32_t m1C0 = 0;            // +0x1C0

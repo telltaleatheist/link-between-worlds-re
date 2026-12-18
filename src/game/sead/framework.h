@@ -130,6 +130,10 @@ public:
 
     explicit GameFrameworkCtr(const CreateArg& arg);   // 0x0010B880
 
+    // Slot +0x18 (0x0057F3D0): the screen target for a draw layer: 5 to 7 the top screen's, 8 to 10 the bottom's, 2 to
+    // 4 the top's or the bottom's as the method tree manager's byte +0x390 (2) or +0x391 (3, 4) says; null otherwise.
+    virtual albw::display::ScreenTarget* screenTarget(int32_t layer);
+
     CreateArg createArg;        // +0x50 (copied by 0x00110D44)
     uint32_t mA0 = 0;           // +0xA0
     uint32_t mA8 = 0;           // +0xA8
@@ -167,6 +171,8 @@ public:
     void run(Heap* rootHeap, const TaskCreateArg& createArg, uint32_t stackSize, int32_t priority);
 
     virtual void slot28() {}                                  // 0x00496674: bx lr
+    // Slot +0x18 (0x0057FEF0): layers 11 to 16 are the top screen's; the others as GameFrameworkCtr's.
+    albw::display::ScreenTarget* screenTarget(int32_t layer) override;
     virtual MethodTreeMgr* createMethodTreeMgr(Heap* heap);   // slot +0x30: 0x0049AE90
 };
 

@@ -69,8 +69,14 @@ public:
     // allocator gave is known to the port, any other is left alone (docs/fixes.md).
     void free(uint32_t type, uint32_t kind, uint32_t id, uint32_t address) override;
 
+    // 0x001B79FC: `size` bytes of VRAM aligned to `alignment` from the current region of bank A (`prefer` 0 first), of
+    // bank B (1 first) or of the one with more room (any other); main memory as allocate's when neither has room, 0
+    // for a size of 0 or less. The answer is a 3DS address.
+    uint32_t allocateVram(uint32_t size, uint32_t alignment, uint32_t prefer);
+
 private:
     uint32_t allocateMemory(uint32_t type, uint32_t kind, uint32_t size);
+    uint32_t allocateMain(uint32_t size, int32_t alignment);
 
 public:
 

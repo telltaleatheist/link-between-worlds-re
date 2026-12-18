@@ -1,0 +1,154 @@
+// The render task's manager (0x00504C5C, 0x118 bytes at 0x0070BC28): its two resource factories, the default shader's
+// uniform records, a command list of its own and its lock (docs/render-task.md). The binary has no type names; these
+// names are ours.
+#ifndef ALBW_GAME_GRAPHICS_RENDER_MGR_H
+#define ALBW_GAME_GRAPHICS_RENDER_MGR_H
+
+#include <cstdint>
+
+#include "game/sead/critical_section.h"
+#include "game/sead/resource_mgr.h"
+#include "game/sead/singleton.h"
+
+namespace sead {
+class Heap;
+}
+
+namespace albw {
+namespace display {
+
+// The factory of .bch files (vtable 0x006F6EBC) and of .ctpk files (0x006F6EE4): sead's direct factory with a
+// resource of their own (slot +0x1C, 0x006893EC and 0x00689420, not ported yet).
+class BchResourceFactory : public sead::ResourceFactory {
+public:
+    static constexpr uint32_t k3dsSize = 0x4C;
+    explicit BchResourceFactory(uint32_t address3ds) : ResourceFactory(address3ds) {}
+    ~BchResourceFactory() override;   // 0x0068941C: not ported, stops the program
+};
+class CtpkResourceFactory : public sead::ResourceFactory {
+public:
+    static constexpr uint32_t k3dsSize = 0x4C;
+    explicit CtpkResourceFactory(uint32_t address3ds) : ResourceFactory(address3ds) {}
+    ~CtpkResourceFactory() override;   // 0x006894CC: not ported, stops the program
+};
+
+// 0x44 bytes: a command list over memory its owner gives, laid out as the GPU layer's blocks are (gpu_memory.h's
+// BlockNode). Its commands are the renderer's (FIX (A), docs/fixes.md): only the bookkeeping is kept.
+struct CommandList {
+    // 0x005FF938: cleared, then `size` bytes of commands at `commands` and `capacity` records of 28 bytes at
+    // `records`, which are cleared.
+    void init(uint32_t size, void* commands, uint32_t capacity, void* records);
+    void clear();   // 0x005FF7F0: the records cleared and the counts reset, when it has memory
+
+    uint32_t id = 0;               // +0x00
+    void* commands = nullptr;      // +0x04
+    uint32_t size = 0;             // +0x08
+    uint32_t used = 0;             // +0x0C
+    uint32_t m10 = 0;              // +0x10
+    uint32_t m14 = 0;              // +0x14
+    void* records = nullptr;       // +0x18
+    uint32_t recordCapacity = 0;   // +0x1C
+    uint32_t recordCount = 0;      // +0x20
+    uint32_t m24 = 0;              // +0x24
+    uint32_t recordIndex = 0;      // +0x28
+    uint32_t mode = 0;             // +0x2C
+    uint32_t m30 = 0;              // +0x30
+    uint32_t m34 = 0;              // +0x34
+    uint32_t m38 = 0;              // +0x38
+    uint8_t m3C = 0;               // +0x3C
+    uint8_t m3D = 0;               // +0x3D
+    uint32_t m40 = 0;              // +0x40
+};
+
+// A shader's table of symbols, as its .bch file holds it: from the table's start, +0x30 the offset of its entries
+// (8 bytes each: a name's offset and a word), +0x34 how many, +0x38 the offset of the names.
+// What 0x005616A0 is given: two numbers picking a table (+0x00 for slot kind 0, +0x04 for kind 1) and the tables (+0x10).
+struct ShaderSymbols {
+    int32_t table[2];             // +0x00
+    const uint8_t* const* tables;   // +0x10: the array there
+};
+// A uniform of the default shader: what 0x0050525C reads of it.
+struct ShaderUniform {
+    const ShaderSymbols* symbols;   // +0x24
+};
+
+// One of a uniform record's eight slots (8 bytes): which table and what kind of register it wants, the register range
+// found (as the PICA200's numbers less the kind's base) and the symbol's name.
+struct UniformSlot {
+    uint8_t table = 0;            // +0x00
+    uint8_t kind = 2;             // +0x01: 1 boolean, 2 float vector, 3 integer, 4 the last band
+    uint8_t first = 0xFF;         // +0x02
+    uint8_t last = 0xFF;          // +0x03
+    const char* name = nullptr;   // +0x04
+};
+// 0x0050525C's record (0x48 bytes): a uniform's number, the uniform, and its slots for WrldMtx, NormMtx, UnivReg,
+// HslGCol, HslSCol, HslSDir, MatAmbi and MatDiff.
+struct UniformRecord {
+    static constexpr uint32_t k3dsSize = 0x48;
+    uint8_t index = 0;                        // +0x00
+    const ShaderUniform* uniform = nullptr;   // +0x04
+    UniformSlot slots[8];                     // +0x08
+};
+
+// 0x005616A0: the symbol named `name` (up to its end or a '.') looked for in the table the slot names; when found, its
+// name and register range are put in the slot, and the answer is whether the range is of the slot's kind.
+bool findUniform(const ShaderSymbols& symbols, UniformSlot& slot, const char* name);
+
+class RenderMgr {
+public:
+    static constexpr uint32_t k3dsSize = 0x118;
+
+    static RenderMgr* sInstance;                                    // 0x0070BC28
+    static sead::SingletonDisposer<RenderMgr>* sSingletonDisposer_;   // 0x0070BC2C
+    // 0x00504C5C: made once in `heap` (the current heap when null); with no room, null.
+    static RenderMgr* createInstance(sead::Heap* heap);
+    // What the singleton disposer's destructor (0x00505420) does past its check. Not ported, stops the program.
+    static void deleteSingleton_();
+
+    RenderMgr(sead::Heap* disposerHeap, uint32_t address3ds);   // 0x0050547C, after the disposer
+
+    // 0x00505094: the default shader and the lookup table loaded, with a record per uniform of the shader between.
+    // `mgr` may be null (the instance when there was no room for it).
+    static void loadDefaults(RenderMgr* mgr);
+    // 0x00504D48: the file `name` names loaded through the resource root with the .bch factory.
+    struct LoadArg;
+    static sead::LoadedResource* load(RenderMgr* mgr, const LoadArg& arg);
+    // 0x0050525C: a record for uniform `index`, made in `heap` (the current heap when null) and kept in the table at
+    // that index (at 0 when the index is past the table's end).
+    UniformRecord* makeUniformRecord(uint32_t index, const ShaderUniform* uniform, sead::Heap* heap);
+
+    // 0x00504ED0: `size` bytes copied from `src` (`src3ds` its 3DS address) into VRAM at `dst`, when `dst` is in VRAM
+    // and there are bytes: a copy of them in a block of the current heap when they are outside the 3DS's device
+    // memory (0x14000000 on), the copy handed to the renderer (FIX (A)) under the manager's lock and the display
+    // state's, the block let go.
+    static void uploadToVram(const void* src, uint32_t src3ds, uint32_t dst, uint32_t size);
+
+    sead::SingletonDisposer<RenderMgr> singletonDisposer;   // +0x00
+    uint32_t uniformCount = 0;                // +0x10
+    UniformRecord** uniforms = nullptr;       // +0x14
+    BchResourceFactory bchFactory;            // +0x18
+    CtpkResourceFactory ctpkFactory;          // +0x64
+    sead::LoadedResource* shader = nullptr;   // +0xB0: "Shader/nwh3d_DefaultShader.bch"
+    sead::LoadedResource* lut = nullptr;      // +0xB4: "LUT/common_lut.bch"
+    CommandList commands;                     // +0xB8
+    sead::CriticalSection lock;               // +0xFC
+};
+
+// 0x00504D48's argument (0x50 bytes on 0x00505094's stack): sead's load argument, the name, and three more.
+struct RenderMgr::LoadArg {
+    sead::ResourceLoadArg arg;     // +0x00
+    sead::SafeString name;         // +0x3C
+    sead::Heap* heap = nullptr;    // +0x44
+    uint32_t m48 = 0;              // +0x48
+    uint8_t m4C = 1;               // +0x4C
+};
+
+// 0x0070BC20 and 0x0070BC21: what the last load was given (its +0x4C and +0x37); 0x0070BC40: the name it is loading.
+extern uint8_t gLoadFlag;
+extern uint8_t gLoadByte37;
+extern const char* gLoadingName;
+
+}  // namespace display
+}  // namespace albw
+
+#endif

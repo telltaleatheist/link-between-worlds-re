@@ -61,6 +61,7 @@ import startup_soundcmd  # noqa: E402
 import startup_audioprep  # noqa: E402
 import startup_inputprep  # noqa: E402
 import startup_boot  # noqa: E402
+import startup_render  # noqa: E402
 import gpumem_run  # noqa: E402
 import ctr_kernel  # noqa: E402
 
@@ -78,8 +79,10 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/common/state_mgr.cpp', 'src/game/sound/music_machines.cpp', 'src/game/sound/sound_parts.cpp', 'src/game/sound/sound_commands.cpp',
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
         'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sead/controller_wrapper.cpp', 'src/game/sdk/input_library.cpp', 'src/game/sdk/system_settings.cpp', 'src/game/sdk/game_coin_library.cpp', 'src/game/sdk/save_fs.cpp',
-        'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp']
-CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp', 'tests/objects/boot_ops.cpp'] + GAME
+        'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp', 'src/game/graphics/viewport.cpp',
+        'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/engine/viewport_math.cpp']
+CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp', 'tests/objects/boot_ops.cpp',
+               'tests/objects/render_ops.cpp'] + GAME
 SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
                          'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/game_threads.h', 'src/game/app/save_data.h', 'src/game/common/crc_table.h', 'src/game/app/main_singletons.h',
@@ -101,7 +104,9 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/startup_boot.py', 'tests/objects/save_fs_script.py', 'tests/objects/save_fs_script.h', 'tests/objects/boot_image.h', 'tests/objects/save_image.h', 'tests/objects/boot_ops.h',
                          'src/game/sead/task_scene.h', 'src/game/sead/controller_mgr.h', 'src/game/sead/controller_wrapper.h', 'src/game/sdk/input_library.h', 'src/game/sdk/system_settings.h', 'src/game/sdk/game_coin_library.h', 'src/game/sdk/save_fs.h',
                          'src/game/sead/mathf.h', 'src/game/common/game_tables.h', 'src/platform/system/float_mode.h', 'tests/objects/game_tables_env.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h',
-                         'tests/objects/startup_inputprep.py', 'tests/objects/inputprep_image.h']
+                         'tests/objects/startup_inputprep.py', 'tests/objects/inputprep_image.h',
+                         'src/game/graphics/viewport.h', 'src/game/graphics/render_mgr.h', 'src/game/graphics/holder_2330f8.h',
+                         'src/game/engine/viewport_math.h', 'tests/objects/startup_render.py', 'tests/objects/render_image.h', 'tests/objects/render_ops.h']
 
 EXIT_NOT_PORTED, EXIT_ORIGINAL_FAULTS, EXIT_GAME_STOPPED, EXIT_ALL_THREADS_WAIT = 90, 91, 92, 94   # not_ported.h's
 MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not taken
@@ -288,6 +293,7 @@ class _Original:
         self.iprep = startup_inputprep.InputPrep(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS,
                                                  startup_scene.CTX, startup_scene.MAKE)
         self.boot = startup_boot.Boot(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
+        self.render = startup_render.RenderOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.gfx = startup_gfx.GfxStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE, lambda text: self.calls.append(text),
                                         startup_sound.heaps)
         self.gfx.screens = self.screens
@@ -318,6 +324,7 @@ class _Original:
         self.aprep.close()
         self.iprep.close()
         self.boot.close()
+        self.render.close()
         for h in self.hooks:
             self.uc.hook_del(h)
         for a, v in self.patched.items():
@@ -526,6 +533,7 @@ class _Original:
         o.write(IDENTITY, struct.pack('<12f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0))
         self.sound.abandon()
         self.gfx.abandon()
+        self.render.reset()
         self.scene.reset()
         self.prep.reset()
         self.scmd.reset()
@@ -784,6 +792,8 @@ class _Original:
         if kind in ('popen', 'pprep', 'pvol', 'pbusy', 'pparam', 'pfx', 'pattach', 'prelease', 'pappend',
                     'phand'):   # startup_soundprep.py
             return self.prep.op(kind, rest)
+        if kind in startup_render.OPS:   # startup_render.py
+            return self.render.op(kind, rest)
         if kind in startup_soundcmd.OPS:   # startup_soundcmd.py
             return self.scmd.op(kind, rest)
         if kind in ('aopen', 'aset', 'aprep', 'afade', 'aslot', 'adel', 'aheap'):   # startup_audioprep.py

@@ -646,7 +646,9 @@ record of the name it was given (`0x0048BA30`), gets none because no archive of 
 device has no RomFS in the harness), and reads through the null record. So the harness gets as far as the first
 file the render task asks for, `0x00504D48`'s resource through `0x001E1EDC`, and no further: the rest of the
 prepare is reached only with a RomFS, which the harness does not have (docs/startup-world.md, "When it runs").
-A second try, from the root prepare `0x004ECA48`, stops earlier, at `0x0049D460` inside `createTask`, inside `createTask` (cause
+ALBW-154 found why `0x0016E5A0` is missing from that run: its heap had no room left for the viewports' 0x4C-byte
+blocks, so the prepare went from the render manager straight to the load. With room, both viewports are built and
+uploaded first (docs/render-task.md). A second try, from the root prepare `0x004ECA48`, stops earlier, at `0x0049D460` inside `createTask`, inside `createTask` (cause
 not examined). Neither run touched `0x006F7024` or the
 sound archive open (ALBW-144's watch).
 

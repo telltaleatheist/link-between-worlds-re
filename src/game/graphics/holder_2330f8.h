@@ -1,0 +1,115 @@
+// The 0xB908-byte singleton the render task's prepare makes after its manager (0x002330F8, at 0x0070B928): two halves
+// of slots and entries, each entry with its own lock, and two locks of its own (docs/render-task.md). What the halves
+// hold is not known yet: these names are ours, by the addresses that make them.
+#ifndef ALBW_GAME_GRAPHICS_HOLDER_2330F8_H
+#define ALBW_GAME_GRAPHICS_HOLDER_2330F8_H
+
+#include <cstdint>
+#include <new>
+
+#include "game/sead/critical_section.h"
+#include "game/sead/singleton.h"
+
+namespace sead {
+class Heap;
+}
+
+namespace albw {
+namespace display {
+
+// The C library's array constructor (0x00100118) for elements that need their own 3DS address: `N` of them made in
+// order, each at `address3ds` plus its place times `Stride`.
+template <class T, int N, uint32_t Stride>
+class AddressedArray {
+public:
+    explicit AddressedArray(uint32_t address3ds) {
+        for (int i = 0; i < N; ++i)
+            new (&storage_[i]) T(address3ds + uint32_t(i) * Stride);
+    }
+    AddressedArray(const AddressedArray&) = delete;
+    AddressedArray& operator=(const AddressedArray&) = delete;
+    T& operator[](int i) { return *reinterpret_cast<T*>(&storage_[i]); }
+    const T& operator[](int i) const { return *reinterpret_cast<const T*>(&storage_[i]); }
+
+private:
+    struct alignas(T) Slot {
+        unsigned char bytes[sizeof(T)];
+    };
+    Slot storage_[N];
+};
+
+// 0x001B80C0 (0x70 bytes): seven words, a word at +0x4C, a lock at +0x50 and two bytes; +0x1C to +0x4B are left as
+// the heap's memory was.
+struct Entry1B80C0 {
+    explicit Entry1B80C0(uint32_t address3ds) : lock(address3ds + 0x50) {}
+    uint32_t words[7] = {};       // +0x00
+    uint32_t m4C = 0;             // +0x4C
+    sead::CriticalSection lock;   // +0x50 (0x0010B830)
+    uint8_t m6C = 0;              // +0x6C
+    uint8_t m6D = 0;              // +0x6D
+};
+
+// 0x003A40D0 (0x38 bytes): a word at +0x30 and two bytes; the rest is left as the heap's memory was.
+struct Entry3A40D0 {
+    uint32_t m30 = 0;   // +0x30
+    uint8_t m34 = 0;    // +0x34
+    uint8_t m36 = 0;    // +0x36
+};
+
+// 0x002334E0 (0x5C1C bytes, never called alone; preserved): six slots of 0x10 bytes at +0x18 that their constructor
+// (0x00421450, empty) leaves as the heap's memory was, then 48 entries of 0x70 (+0x8C, counted at +0x80 to +0x88); six
+// more slots at +0x15A4, then 320 entries of 0x38 (+0x1618, counted at +0x160C to +0x1614). The bytes at +0x7C, +0x7D,
+// +0x1608 and +0x1609 are written only by 0x00232CA8.
+class Half2334E0 {
+public:
+    explicit Half2334E0(uint32_t address3ds) : entries(address3ds + 0x8C) { array = &entries[0]; }
+    uint8_t m78 = 1;                                    // +0x78
+    uint8_t m79 = 4;                                    // +0x79
+    uint8_t m7C = 0;                                    // +0x7C
+    uint8_t m7D = 0;                                    // +0x7D
+    uint32_t count = 0;                                 // +0x80
+    uint32_t capacity = 0x30;                           // +0x84
+    Entry1B80C0* array = nullptr;                       // +0x88
+    AddressedArray<Entry1B80C0, 0x30, 0x70> entries;    // +0x8C
+    uint8_t m1604 = 1;                                  // +0x1604
+    uint8_t m1605 = 4;                                  // +0x1605
+    uint8_t m1608 = 0;                                  // +0x1608
+    uint8_t m1609 = 0;                                  // +0x1609
+    uint32_t count2 = 0;                                // +0x160C
+    uint32_t capacity2 = 0x140;                         // +0x1610
+    Entry3A40D0* array2 = entries2;                     // +0x1614
+    Entry3A40D0 entries2[0x140];                        // +0x1618
+    uint32_t m5C18 = 0;                                 // +0x5C18
+};
+
+class Holder2330F8 {
+public:
+    static constexpr uint32_t k3dsSize = 0xB908;
+
+    static Holder2330F8* sInstance;                                    // 0x0070B928
+    static sead::SingletonDisposer<Holder2330F8>* sSingletonDisposer_;   // 0x0070B92C
+    // 0x002330F8: made once in `heap` (the current heap when null); with no room, null.
+    static Holder2330F8* createInstance(sead::Heap* heap);
+    // What the singleton disposer's destructor does past its check. Not ported, stops the program.
+    static void deleteSingleton_();
+
+    Holder2330F8(sead::Heap* disposerHeap, uint32_t address3ds);
+
+    // 0x00232CA8: each half's pair of slots reset, with `heap` current meanwhile (when there is one).
+    void reset(sead::Heap* heap);
+
+    sead::SingletonDisposer<Holder2330F8> singletonDisposer;   // +0x00 (vtable 0x006EF67C)
+    AddressedArray<Half2334E0, 2, 0x5C1C> halves;                // +0x10
+    uint8_t mB848 = 1;                                         // +0xB848: then six slots of 0x10 at +0xB864, as the halves'
+    uint8_t mB8C4 = 1;                                         // +0xB8C4
+    uint8_t mB8C5 = 4;                                         // +0xB8C5
+    uint32_t mB8C8 = 0;                                        // +0xB8C8
+    sead::CriticalSection lockA;                               // +0xB8CC
+    sead::CriticalSection lockB;                               // +0xB8E8
+    uint8_t mB904 = 1;                                         // +0xB904
+};
+
+}  // namespace display
+}  // namespace albw
+
+#endif

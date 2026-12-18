@@ -1,0 +1,307 @@
+// Our side of startup_render.py's operations (the render task's prepare and what it makes), run from startup_cli.cpp.
+#include "render_ops.h"
+
+#include <cstdio>
+#include <cstring>
+#include <sstream>
+#include <vector>
+
+#include "game/graphics/display.h"
+#include "game/graphics/gx_allocator.h"
+#include "game/graphics/holder_2330f8.h"
+#include "game/graphics/render_mgr.h"
+#include "game/graphics/viewport.h"
+#include "game/sead/exp_heap.h"
+#include "game/sead/method_tree.h"
+#include "game/sead/task_mgr.h"
+#include "game/sead/task_scene.h"
+#include "render_image.h"
+#include "tasks_image.h"
+
+namespace objtest {
+
+namespace {
+
+using namespace albw::display;
+
+constexpr uint32_t kAt = 0x2006E000;   // arm_original.HEAP + 0x6E000: the made-up shader (startup_render.py's AT)
+constexpr uint32_t kUniform3ds = kAt + 0x80;
+constexpr uint32_t kTables3ds[2] = {kAt + 0x100, kAt + 0x800};
+constexpr uint32_t kNamesAt = 0x200;
+
+std::string hex(uint64_t v) {
+    char b[24];
+    std::snprintf(b, sizeof b, "%llx", static_cast<unsigned long long>(v));
+    return b;
+}
+uint32_t addr(const void* p) { return p ? sead::Heap::address3ds(p) : 0; }
+
+sead::Heap* gHeap = nullptr;                 // the heap 'rtask' made
+sead::TaskRender* gTask = nullptr;
+std::vector<uint8_t> gTables[2];
+const uint8_t* gTablePtrs[2] = {nullptr, nullptr};
+ShaderSymbols gSymbols{{0, 1}, gTablePtrs};
+ShaderUniform gUniform{&gSymbols};
+
+std::string print(BlockImage& image) {
+    std::ostringstream out;
+    image.print(out);
+    return out.str();
+}
+
+uint32_t nameAt(const char* name) {
+    for (int i = 0; i < 2; ++i) {
+        const uint8_t* base = gTables[i].data();
+        if (!gTables[i].empty() && reinterpret_cast<const uint8_t*>(name) >= base &&
+            reinterpret_cast<const uint8_t*>(name) < base + gTables[i].size())
+            return kTables3ds[i] + uint32_t(reinterpret_cast<const uint8_t*>(name) - base);
+    }
+    return 0;
+}
+
+void putLe(std::vector<uint8_t>& v, uint32_t at, uint32_t w) {
+    for (int i = 0; i < 4; ++i)
+        v[at + uint32_t(i)] = uint8_t(w >> (8 * i));
+}
+
+}  // namespace
+
+bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::string& answer, std::string& blocks,
+              std::vector<const sead::Heap*>& heaps) {
+    std::stringstream in(text);
+    std::string op;
+    in >> op;
+    if (op.size() < 2 || op[0] != 'r')
+        return false;
+    static const char* const kOps[] = {"rtask", "rprep", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
+                                       "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx"};
+    bool known = false;
+    for (const char* k : kOps)
+        known = known || op == k;
+    if (!known)
+        return false;
+    std::vector<std::string> words;
+    for (std::string w; in >> w;)
+        words.push_back(w);
+    auto x = [&](size_t i) { return i < words.size() ? uint32_t(std::stoul(words[i], nullptr, 16)) : 0u; };
+    sead::TaskMgr* tm = fw ? fw->taskMgr : nullptr;
+    answer = "-";
+
+    if (op == "rtask") {
+        sead::Heap* heap = sead::ExpHeap::create(x(0), "TestHeap", tm->heaps[0], 1, false);
+        answer = hex(heap ? heap->start : 0);
+        if (heap) {
+            gHeap = heap;
+            sead::ScopedCurrentHeapSetter current(heap);
+            sead::TaskBase::MakeArg make;
+            make.heaps[0] = words.size() < 2 || x(1) ? heap : nullptr;
+            sead::TaskFactoryArg arg{&make, tm, reinterpret_cast<const void*>(uintptr_t(0x1234))};
+            gTask = static_cast<sead::TaskRender*>(sead::createTaskRender(&arg));
+            answer += "," + hex(addr(gTask));
+            BlockImage image;
+            if (gTask)
+                writeTask(image, *gTask);
+            blocks = print(image);
+        }
+        heaps.push_back(tm->heaps[0]);
+        return true;
+    }
+    if (op == "rfill") {
+        const uint32_t room = gHeap->getMaxAllocatableSize(4);
+        if (room > x(0))
+            sead::allocFromHeap(room - x(0), gHeap, 4, room - x(0));
+        answer = hex(gHeap->getMaxAllocatableSize(4));
+        return true;
+    }
+    if (op == "rgx") {
+        albw::GxAllocator::sInstance->fcramHeap = x(0) ? gHeap : nullptr;
+        return true;
+    }
+    if (op == "rprep") {
+        if (gTask)
+            gTask->prepare();
+        return true;
+    }
+    if (op == "rmk") {
+        BlockImage image;
+        const bool had = RenderMgr::sInstance != nullptr;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            answer = hex(addr(RenderMgr::createInstance(nullptr)));
+        }
+        if (!had) {
+            if (RenderMgr::sInstance)
+                render_image::renderMgr(image, *RenderMgr::sInstance, *sead::ResourceMgr::sInstance);
+            render_image::factories(image, *sead::ResourceMgr::sInstance, RenderMgr::sInstance);
+        }
+        render_image::instanceWords(image);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rvp") {
+        RenderViewport* v = nullptr;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            void* block = sead::allocFromCurrentHeap(RenderViewport::k3dsSize, sizeof(RenderViewport));
+            if (block) {
+                const ScreenTarget* t = fw->screenTarget(int32_t(x(0)));
+                RenderViewport::checkTarget(t);
+                v = new (block) RenderViewport(*t, x(1) != 0);
+            }
+        }
+        answer = hex(addr(v));
+        BlockImage image;
+        if (v) {
+            render_image::viewport(image, *v);
+            render_image::scratch(image, v->words);
+            if (!v->commands && v->commandsVram && sead::HeapMgr::findContainHeap(v->commandsVram))
+                image.at(v->commandsVram);   // VRAM was full: a block of main memory, nothing written in it
+        }
+        render_image::cursors(image);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rslot") {
+        const ScreenTarget* t = fw->screenTarget(int32_t(x(0)));
+        answer = !t ? "0" : t == fw->m11C ? "t" : t == fw->m120 ? "b" : "?";
+        return true;
+    }
+    if (op == "rmt") {
+        auto* trees = dynamic_cast<sead::MethodTreeMgr49A188*>(fw->methodTreeMgr);
+        (x(0) ? trees->m391 : trees->m390) = uint8_t(x(1));
+        return true;
+    }
+    if (op == "rpos") {
+        gDevicePosture = uint8_t(x(0));
+        return true;
+    }
+    if (op == "rtgt") {
+        ScreenTarget* t = fw->m11C;
+        float f[6];
+        for (size_t i = 0; i < 6; ++i) {
+            const uint32_t b = x(i);
+            std::memcpy(&f[i], &b, 4);
+        }
+        t->m04 = f[0];
+        t->m08 = f[1];
+        for (int i = 0; i < 4; ++i)
+            t->rect[i] = f[2 + i];
+        return true;
+    }
+    if (op == "rvram") {
+        uint32_t got;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            got = albw::GxAllocator::sInstance->allocateVram(x(0), x(1), x(2));
+        }
+        answer = hex(got);
+        BlockImage image;
+        if (got && sead::HeapMgr::findContainHeap(got))
+            image.at(got);   // a block of main memory, nothing written in it
+        render_image::cursors(image);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rcur") {
+        albw::GxAllocator::sInstance->currentA->cursor = x(0);
+        albw::GxAllocator::sInstance->currentB->cursor = x(1);
+        return true;
+    }
+    if (op == "rhold") {
+        BlockImage image;
+        const bool had = Holder2330F8::sInstance != nullptr;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            answer = hex(addr(Holder2330F8::createInstance(nullptr)));
+        }
+        if (Holder2330F8::sInstance && !had)
+            render_image::holder(image, *Holder2330F8::sInstance, false);
+        render_image::holderWords(image);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rreset") {
+        Holder2330F8::sInstance->reset(x(0) ? gHeap : nullptr);
+        BlockImage image;
+        render_image::holder(image, *Holder2330F8::sInstance, true);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rtab") {
+        RenderMgr* m = RenderMgr::sInstance;
+        if (!m) {
+            answer = "0";
+            return true;
+        }
+        sead::ScopedCurrentHeapSetter current(gHeap);
+        const uint32_t n = x(0);
+        void* t = sead::allocFromHeap(n * 4, nullptr, 4, n * sizeof(UniformRecord*));
+        if (t) {
+            m->uniforms = static_cast<UniformRecord**>(t);
+            m->uniformCount = n;
+        }
+        answer = hex(addr(t));
+        return true;
+    }
+    if (op == "rsym") {
+        const uint32_t i = x(0);
+        std::vector<std::pair<std::string, uint32_t>> entries;
+        for (size_t k = 1; k < words.size(); ++k) {
+            const size_t eq = words[k].find('=');
+            entries.emplace_back(words[k].substr(0, eq), uint32_t(std::stoul(words[k].substr(eq + 1), nullptr, 16)));
+        }
+        std::vector<uint8_t>& t = gTables[i];
+        t.assign(kNamesAt, 0);
+        putLe(t, 0x30, 0x40);
+        putLe(t, 0x34, uint32_t(entries.size()));
+        putLe(t, 0x38, kNamesAt);
+        uint32_t at = 0x40;
+        for (const auto& e : entries) {
+            putLe(t, at, uint32_t(t.size()) - kNamesAt);   // from the start of the names
+            putLe(t, at + 4, e.second);
+            at += 8;
+            t.insert(t.end(), e.first.begin(), e.first.end());
+            t.push_back(0);
+        }
+        t.push_back(0);
+        for (std::vector<uint8_t>& other : gTables)   // a table not written is zeros, as the original's memory there
+            if (other.empty())
+                other.assign(kNamesAt + 1, 0);
+        gTablePtrs[0] = gTables[0].empty() ? nullptr : gTables[0].data();
+        gTablePtrs[1] = gTables[1].empty() ? nullptr : gTables[1].data();
+        return true;
+    }
+    if (op == "runi") {
+        RenderMgr* m = RenderMgr::sInstance;
+        UniformRecord* r;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            r = m->makeUniformRecord(x(0), &gUniform, nullptr);
+        }
+        answer = r ? "1" : "0";
+        BlockImage image;
+        render_image::uniformRecord(image, *r, kUniform3ds, nameAt);
+        if (m->uniforms) {
+            BlockImage::Writer w = image.at(addr(m->uniforms));
+            for (uint32_t i = 0; i < m->uniformCount; ++i)
+                w.u32(4 * i, addr(m->uniforms[i]));
+        }
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rfind") {
+        UniformSlot slot;
+        slot.table = uint8_t(x(0));
+        slot.kind = uint8_t(x(1));
+        const std::string name = words.size() > 2 ? words[2] : "";
+        const bool got = findUniform(gSymbols, slot, name.c_str());
+        const uint32_t at = nameAt(slot.name);
+        const uint32_t table = kTables3ds[slot.table == 1 ? 1 : 0];
+        answer = hex(got ? 1 : 0) + "," + hex(slot.first) + "," + hex(slot.last) + "," +
+                 hex(slot.name ? at - table : 0xFFFFFFFFu);
+        return true;
+    }
+    return false;
+}
+
+}  // namespace objtest

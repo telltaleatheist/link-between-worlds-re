@@ -1,0 +1,286 @@
+"""The render task's prepare and what it makes (src/game/graphics/render_mgr.h, viewport.h, holder_2330f8.h;
+docs/render-task.md) on the original's side of startup_run.py, after main and the run:
+
+  'rtask n [h]'      a heap of n bytes in the task manager's first heap (the first root heap is full after the run),
+                     and the render task's factory (0x0068821C) run in it with the manager given, so the task's +0x5C
+                     is the manager; the blocks made are compared. With h 0 the task's make argument has no heap.
+  'rfill k'          a block taken from the task's heap so that k bytes are left for one block (0x0058035C, alignment 4)
+  'rgx h'            the graphics allocator's main-memory heap (+0x28): the task's heap (h 1) or none
+  'rprep'            the task's prepare (0x0014BDE0): it stops where the port does (the resource root's load
+                     0x001E1EDC), so only the stop is compared
+  'rmk'              the render manager made (0x00504C5C with no heap) with the task's heap current: the blocks made,
+                     its two words (0x0070BC28) and the resource manager's list of factories (its head and each node)
+  'rvp l f'          with the task's heap current, a 0x4C-byte block (0x0010BAB4) and in it the viewport of the
+                     framework's target for layer l (its slot +0x18) made by 0x0016E5A0 (`f` its VRAM flag): the
+                     blocks made, the words written in the scratch (0x0074F838) and the VRAM regions' cursors
+  'rslot l'          the framework's slot +0x18 for layer l: 't' the top screen's target, 'b' the bottom's, '0' none
+  'rmt b v'          the method tree manager's byte +0x390 + b set to v
+  'rpos p'           the device posture (0x00715164) set to p
+  'rtgt a b x0 y0 x1 y1'   the top screen's target's size (+0x04, +0x08) and area (+0x0C ..) set (float bits)
+  'rvram s a p'      0x001B79FC on the graphics allocator: its answer, the blocks made and the cursors
+  'rcur a b'         the cursors of the allocator's current regions set
+  'rhold'            the second singleton made (0x002330F8 with no heap) with the task's heap current: the blocks made
+                     and its two words (0x0070B928)
+  'rreset h'         0x00232CA8 on it, with the task's heap (h 1) or none: the singleton's block, every byte written
+                     since 'rhold' marked
+  'rtab n'           the manager's uniform table made as 0x00505094 makes it (n words from the current heap, 0x0010CEE0)
+  'rsym i [name=word]...'  the shader's symbol table i (0 or 1) written with those entries
+  'runi i'           0x0050525C on the manager for uniform number i: the blocks made and the table
+  'rfind t k name'   0x005616A0 for a slot of table t and kind k: its answer, the slot's bytes and its name's offset
+
+0x00504ED0's part that runs the GPU (0x00504F4C to 0x00505058) is the renderer's on our side: the original's is
+skipped and logged as 'V<dst>,<size>,<the bytes>'.
+"""
+import struct
+
+import arm_original
+import block_compare
+import startup_scene
+import startup_sound
+
+OPS = ('rtask', 'rprep', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
+       'rsym', 'runi', 'rfind', 'rfill', 'rgx')
+FACTORY, PREPARE = 0x0068821C, 0x0014BDE0
+RENDER_MGR, HOLDER = 0x0070BC28, 0x0070B928
+MAKE_MGR, MAKE_HOLDER, RESET_HOLDER = 0x00504C5C, 0x002330F8, 0x00232CA8
+VIEWPORT, NEW, NEW_IN = 0x0016E5A0, 0x0010BAB4, 0x0010CEE0
+SLOT_TARGET = 0x0057FEF0
+VRAM = 0x001B79FC
+RECORD, FIND = 0x0050525C, 0x005616A0
+POSTURE = 0x00715164
+SCRATCH, SCRATCH_SIZE = 0x0074F838, 0x100
+UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
+STOPS = [0x001E1EDC, 0x0012F77C]
+FRAMEWORK, GX_ALLOCATOR, RESOURCE_MGR = 0x00714FA8, 0x0070BB50, 0x007153D0
+AT = arm_original.HEAP + 0x6E000   # the made-up shader: its symbols, a uniform, two tables and a slot
+SYMS, UNIFORM, SLOT = AT, AT + 0x80, AT + 0xC0
+TABLES = [AT + 0x100, AT + 0x800]
+NAMES_AT = 0x200                    # each table's names, from its start
+PARAM = 0x1234
+
+
+class RenderOps:
+    def __init__(self, orig, name, heap_mgr_ptr, device, device_size, roots, fault):
+        self.orig, self.name, self.hm, self.roots, self.fault = orig, name, heap_mgr_ptr, roots, fault
+        self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (SCRATCH, SCRATCH_SIZE)])
+        self.hooks = []
+        self.reset()
+
+    def reset(self):
+        self.close()
+        self.task, self.heap, self.holder = 0, 0, []
+
+    def close(self):
+        for h in self.hooks:
+            self.orig.uc.hook_del(h)
+        self.hooks = []
+
+    def _install(self):
+        from unicorn import UC_HOOK_CODE
+        o = self.orig
+
+        def stop(at):
+            def hook(uc, pc, size, user):
+                raise self.fault('notported@%x' % at)
+            return hook
+
+        def upload(uc, pc, size, user):
+            A = o.A
+            sp = uc.reg_read(A.UC_ARM_REG_SP)
+            dst, n = uc.reg_read(A.UC_ARM_REG_R10), uc.reg_read(A.UC_ARM_REG_R9)
+            src = o.u32(sp)
+            o.calls.append('V%x,%x,%s' % (dst, n, o.o.read(src, n).hex()))
+            uc.reg_write(A.UC_ARM_REG_PC, UPLOAD_END)
+
+        for a in STOPS:
+            self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, stop(a), None, a, a))
+        self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, upload, None, UPLOAD_GPU, UPLOAD_GPU))
+        o.uc.ctl_flush_tb()
+
+    def _tm(self):
+        return self.orig.u32(self.orig.u32(FRAMEWORK) + 0x1C)
+
+    def _used(self):
+        return {b for h in startup_sound.heaps(self.orig.u32, self.roots)
+                for b in block_compare.used_blocks(self.orig.u32, h)}
+
+    def _whole(self, pieces):
+        o = self.orig
+        return ' '.join('B%x:%s:%s' % (at, o.o.read(at, n).hex(), '1' * n) for at, n in sorted(pieces))
+
+    def _cursors(self):
+        o = self.orig
+        g = o.u32(GX_ALLOCATOR)
+        return [(o.u32(g + 0x20) + 8, 4), (o.u32(g + 0x24) + 8, 4)]
+
+    def _factories(self):
+        o = self.orig
+        mgr, render = o.u32(RESOURCE_MGR), o.u32(RENDER_MGR)
+        out, head = [(mgr + 0x10, 0xC)], mgr + 0x10
+        n = o.u32(head + 4)
+        while n != head and len(out) < 50:
+            if not render <= n < render + 0x118:   # the render manager's own are in its block
+                out.append((n, 0x10))
+            n = o.u32(n + 4)
+        return out
+
+    def _in_heap(self, call):
+        """`call` with the task's heap current; the blocks it made, the written bytes marked (the watch cleared)."""
+        o = self.orig
+        mgr = o.u32(self.hm)
+        before = self._used()
+        self.watch.clear()
+        prev = o.call(0x0010983C, [mgr, self.heap])
+        self.watch.start()
+        try:
+            got = call()
+        finally:
+            self.watch.stop()
+            o.call(0x0010983C, [mgr, prev])
+        return got, sorted(self._used() - before)
+
+    def _scratch(self):
+        written = sorted(a for a in self.watch.written if SCRATCH <= a < SCRATCH + SCRATCH_SIZE)
+        return [(SCRATCH, written[-1] + 1 - SCRATCH)] if written else []
+
+    def op(self, kind, rest):
+        o = self.orig
+        if not self.hooks:
+            self._install()
+        words = rest.split()
+        if kind == 'rtask':
+            tm = self._tm()
+            n = int(words[0], 16)
+            heap = o.call(0x0010B954, [n, self.name, o.u32(tm + 0x74), 1, 0])
+            answer = '%x' % (o.u32(heap + 0x1C) if heap else 0)
+            if heap:
+                given = heap if len(words) < 2 or int(words[1], 16) else 0
+                o.o.write(startup_scene.MAKE, struct.pack('<6I', given, 0, 0, 0, 0, 0))
+                o.o.write(startup_scene.CTX, struct.pack('<3I', startup_scene.MAKE, tm, PARAM))
+                self.heap = heap
+                got, made = self._in_heap(lambda: o.call(FACTORY, [startup_scene.CTX]))
+                self.task = got
+                answer += ',%x' % got
+                o.bl = block_compare.blocks_line(o.o, self.watch, made)
+            return answer, [o.u32(tm + 0x74)], False
+        if kind == 'rfill':
+            room = o.call(0x0058035C, [self.heap, 4])
+            k = int(words[0], 16)
+            if room > k:
+                o.call(NEW_IN, [room - k, self.heap, 4])
+            return '%x' % o.call(0x0058035C, [self.heap, 4]), [], False
+        if kind == 'rgx':
+            o.put(o.u32(GX_ALLOCATOR) + 0x28, self.heap if int(words[0], 16) else 0)
+            return '-', [], False
+        if kind == 'rprep':
+            if self.task:
+                o.call(PREPARE, [self.task])
+            return '-', [], False
+        if kind == 'rmk':
+            had = o.u32(RENDER_MGR)
+            got, made = self._in_heap(lambda: o.call(MAKE_MGR, [0]))
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made),
+                                        self._whole([(RENDER_MGR, 8)] + ([] if had else self._factories()))) if x)
+            return '%x' % got, [], False
+        if kind == 'rvp':
+            layer, flag = (int(w, 16) for w in words)
+
+            def make():
+                block = o.call(NEW, [0x4C])
+                if not block:
+                    return 0
+                fw = o.u32(FRAMEWORK)
+                target = o.call(SLOT_TARGET, [fw, layer])
+                return o.call(VIEWPORT, [block, target, flag])
+
+            got, made = self._in_heap(make)
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made + self._scratch()),
+                                        self._whole(self._cursors())) if x)
+            return '%x' % got, [], False
+        if kind == 'rslot':
+            fw = o.u32(FRAMEWORK)
+            t = o.call(SLOT_TARGET, [fw, int(words[0], 16)])
+            return '0' if not t else {o.u32(fw + 0x11C): 't', o.u32(fw + 0x120): 'b'}.get(t, '?'), [], False
+        if kind == 'rmt':
+            mt = o.u32(o.u32(FRAMEWORK) + 0x20)
+            o.o.write(mt + 0x390 + int(words[0], 16), bytes([int(words[1], 16) & 0xFF]))
+            return '-', [], False
+        if kind == 'rpos':
+            o.o.write(POSTURE, bytes([int(words[0], 16) & 0xFF]))
+            return '-', [], False
+        if kind == 'rtgt':
+            t = o.u32(o.u32(FRAMEWORK) + 0x11C)
+            o.o.write(t + 4, struct.pack('<6I', *(int(w, 16) for w in words)))
+            return '-', [], False
+        if kind == 'rvram':
+            s, a, p = (int(w, 16) for w in words)
+            got, made = self._in_heap(lambda: o.call(VRAM, [o.u32(GX_ALLOCATOR), s, a, p]))
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made),
+                                        self._whole(self._cursors())) if x)
+            return '%x' % got, [], False
+        if kind == 'rcur':
+            for (at, _), w in zip(self._cursors(), words):
+                o.put(at, int(w, 16))
+            return '-', [], False
+        if kind == 'rhold':
+            got, made = self._in_heap(lambda: o.call(MAKE_HOLDER, [0]))
+            self.holder = made
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made),
+                                        self._whole([(HOLDER, 8)])) if x)
+            return '%x' % got, [], False
+        if kind == 'rreset':
+            heap = self.heap if int(words[0], 16) else 0
+            self.watch.start()
+            try:
+                o.call(RESET_HOLDER, [o.u32(HOLDER), heap])
+            finally:
+                self.watch.stop()
+            o.bl = block_compare.blocks_line(o.o, self.watch, self.holder)
+            return '-', [], False
+        if kind == 'rtab':
+            n = int(words[0], 16)
+            mgr = o.u32(RENDER_MGR)
+            if not mgr:
+                return '0', [], False
+
+            def make():
+                t = o.call(NEW_IN, [n * 4, 0, 4])
+                if t:
+                    o.put(mgr + 0x14, t)
+                    o.put(mgr + 0x10, n)
+                return t
+
+            got, _ = self._in_heap(make)
+            return '%x' % got, [], False
+        if kind == 'rsym':
+            i = int(words[0])
+            entries = [w.partition('=') for w in words[1:]]
+            table = TABLES[i]
+            names, at = b'', []
+            for name, _, _ in entries:
+                at.append(len(names))   # from the start of the names
+                names += name.encode() + b'\0'
+            head = struct.pack('<12I', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) + struct.pack('<3I', 0x40, len(entries),
+                                                                                           NAMES_AT)
+            body = b''.join(struct.pack('<2I', off, int(w, 16)) for off, (_, _, w) in zip(at, entries))
+            o.o.write(table, (head + b'\0' * 4 + body).ljust(NAMES_AT, b'\0') + names + b'\0')
+            o.o.write(SYMS, struct.pack('<6I', 0, 1, 0, 0, TABLES[0], TABLES[1]))
+            o.o.write(UNIFORM + 0x24, struct.pack('<I', SYMS))
+            return '-', [], False
+        if kind == 'runi':
+            mgr = o.u32(RENDER_MGR)
+            got, made = self._in_heap(lambda: o.call(RECORD, [mgr, int(words[0], 16), UNIFORM, 0]))
+            table = o.u32(mgr + 0x14)
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made),
+                                        self._whole([(table, 4 * o.u32(mgr + 0x10))] if table else [])) if x)
+            return '%x' % (1 if got else 0), [], False
+        if kind == 'rfind':
+            t, k, name = int(words[0], 16), int(words[1], 16), words[2]
+            o.o.write(SLOT, struct.pack('<4BI', t, k, 0xFF, 0xFF, 0))
+            o.o.write(SLOT + 0x10, name.encode() + b'\0')
+            got = o.call(FIND, [SYMS, SLOT, SLOT + 0x10])
+            b = o.o.read(SLOT, 4)
+            p = o.u32(SLOT + 4)
+            table = TABLES[1] if t == 1 else TABLES[0]
+            return '%x,%x,%x,%x' % (got & 0xFF, b[2], b[3], p - table if p else 0xFFFFFFFF), [], False
+        return '-', [], False

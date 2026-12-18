@@ -147,22 +147,54 @@ uint32_t GxAllocator::allocateMemory(uint32_t type, uint32_t kind, uint32_t size
     case 4: case 5: alignment = 0x10; break;
     default: break;
     }
-    if (type == nn::gx::kAreaFcram) {
-        if (int32_t(size) <= 0)
-            return 0;
-        sead::Heap* heap = fcramHeap ? fcramHeap : sead::HeapMgr::getCurrentHeap();
-        void* block = sead::allocFromHeap(size, heap, int32_t(alignment), size);
-        if (!block)
-            return 0;
-        const uint32_t address = sead::Heap::address3ds(block);
-        mainBlocks_[address] = block;
-        return address;
-    }
+    if (type == nn::gx::kAreaFcram)
+        return allocateMain(size, int32_t(alignment));
     VramRegion* region = type == kAreaVramA ? currentA : type == kAreaVramB ? currentB : nullptr;
     if (!region)
         return 0;
     const uint32_t aligned = alignSigned(region->cursor, alignment);
     region->cursor = aligned + size;
+    return aligned;
+}
+
+// Main memory from the framework's heap or the current one: 0 for a size of 0 or less.
+uint32_t GxAllocator::allocateMain(uint32_t size, int32_t alignment) {
+    if (int32_t(size) <= 0)
+        return 0;
+    sead::Heap* heap = fcramHeap ? fcramHeap : sead::HeapMgr::getCurrentHeap();
+    void* block = sead::allocFromHeap(size, heap, alignment, size);
+    if (!block)
+        return 0;
+    const uint32_t address = sead::Heap::address3ds(block);
+    mainBlocks_[address] = block;
+    return address;
+}
+
+// 0x001B79FC
+uint32_t GxAllocator::allocateVram(uint32_t size, uint32_t alignment, uint32_t prefer) {
+    if (!currentA)
+        originalFaults(0x001B7A18, "no bank A region: its cursor is read through null");
+    const uint32_t alignedA = alignSigned(currentA->cursor, alignment);
+    const uint32_t endA = currentA->size + currentA->base;
+    const uint32_t roomA = alignedA < endA ? endA - alignedA : 0;
+    if (!currentB)
+        originalFaults(0x001B7A60, "no bank B region: its cursor is read through null");
+    const uint32_t alignedB = alignSigned(currentB->cursor, alignment);
+    const uint32_t endB = currentB->size + currentB->base;
+    const uint32_t roomB = alignedB < endB ? endB - alignedB : 0;
+    VramRegion* from = nullptr;
+    if (prefer == 0)
+        from = roomA >= size ? currentA : roomB >= size ? currentB : nullptr;
+    else if (prefer == 1)
+        from = roomB >= size ? currentB : roomA >= size ? currentA : nullptr;
+    else if (roomA <= roomB)
+        from = roomB >= size ? currentB : nullptr;
+    else
+        from = size <= roomA ? currentA : nullptr;
+    if (!from)
+        return allocateMain(size, int32_t(alignment));   // 0x0010CEE0
+    const uint32_t aligned = alignSigned(from->cursor, alignment);
+    from->cursor = aligned + size;
     return aligned;
 }
 

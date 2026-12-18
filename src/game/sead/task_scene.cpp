@@ -4,8 +4,13 @@
 #include <new>
 
 #include "game/common/not_ported.h"
+#include "game/graphics/holder_2330f8.h"
+#include "game/graphics/render_mgr.h"
+#include "game/graphics/viewport.h"
+#include "game/sead/framework.h"
 #include "game/sead/heap.h"
 #include "game/sound/audio_mgr.h"
+#include "game/sead/task_mgr.h"
 
 namespace sead {
 
@@ -106,7 +111,44 @@ void AudioTask::detachDraw() { albw::notPorted(0x0048D004); }
 
 void TaskRender::pauseCalc(bool) { albw::notPorted(0x0048FF84); }
 void TaskRender::pauseDraw(bool) { albw::notPorted(0x0049FE00); }
-void TaskRender::prepare() { albw::notPorted(0x0014BDE0); }
+namespace {
+
+// What the prepare makes for each screen (0x0014BE28 to 0x0014BE64): a viewport of the framework's target for `layer`,
+// its commands in VRAM; null when the current heap has no room.
+albw::display::RenderViewport* makeViewport(TaskBase& task, int32_t layer) {
+    using albw::display::RenderViewport;
+    void* block = allocFromCurrentHeap(RenderViewport::k3dsSize, sizeof(RenderViewport));   // 0x0010BAB4
+    if (!block)
+        return nullptr;
+    if (!task.taskMgr)
+        albw::originalFaults(0x00580844, "no task manager: its framework is read through null");
+    Framework* fw = task.taskMgr->framework;   // 0x00580844
+    if (!fw)
+        albw::originalFaults(0x0014BE44, "no framework: its vtable is read through null");
+    const albw::display::ScreenTarget* target = static_cast<GameFrameworkCtr*>(fw)->screenTarget(layer);
+    RenderViewport::checkTarget(target);
+    return new (block) RenderViewport(*target, true);   // 0x0016E5A0
+}
+
+}  // namespace
+
+// 0x0014BDE0, up to the render manager's load of the default shader (0x00505094 stops at the resource root's load).
+void TaskRender::prepare() {
+    using namespace albw::display;
+    m224 = 0;
+    if (made.heaps[0])
+        HeapMgr::setCurrentHeap_(made.heaps[0]);   // put back at the prepare's end
+    RenderMgr::createInstance(nullptr);
+    m1B0 = makeViewport(*this, 6);
+    m1B4 = makeViewport(*this, 9);
+    RenderMgr::loadDefaults(RenderMgr::sInstance);
+    Holder2330F8::createInstance(nullptr);
+    Holder2330F8* holder = Holder2330F8::sInstance;
+    if (!holder)
+        albw::originalFaults(0x00232CF0, "no holder: its first half is written through null");
+    holder->reset(HeapMgr::sRootHeaps.count > 1 ? made.heaps[1] : made.heaps[0]);
+    albw::notPorted(0x0012F77C);
+}
 void TaskRender::enter() { albw::notPorted(0x0014B768); }
 void TaskRender::attachCalc() { albw::notPorted(0x0048FC48); }
 void TaskRender::attachDraw() { albw::notPorted(0x0010EE50); }

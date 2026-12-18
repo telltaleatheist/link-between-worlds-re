@@ -1703,3 +1703,89 @@ SCMD_CALLER = [(0x00296D88, 'failed'), (0x00296D8C, 'held'), (0x00296DE8, 'faile
 # empty (as SCMD_EMPTY).
 SCMD_RING = [(0x0025BA08, 'failed'), (0x0025BA0C, 'failed'), (0x0025BA2C, 'held')]
 SCMD_WAIVE = SCMD_EMPTY + SCMD_THREE + SCMD_CALLER + SCMD_RING
+
+
+# The render task's set-up, ported as far as the resource root's load (docs/render-task.md).
+RENDER_FUNCTIONS = [(0x0014BDE0, 808), (0x00504C5C, 100), (0x0050547C, 392), (0x005FF938, 116), (0x005FF7F0, 96),
+                    (0x00505094, 456), (0x00504D48, 392), (0x0050525C, 452), (0x005616A0, 360), (0x00504ED0, 452),
+                    (0x0016E5A0, 516), (0x004A064C, 84), (0x004A05A0, 172), (0x00580AE8, 360), (0x00580C50, 140),
+                    (0x00563170, 176), (0x003CC030, 36), (0x001B79FC, 472), (0x002330F8, 248), (0x00232CA8, 140),
+                    (0x002334E0, 216), (0x001B80C0, 64), (0x003A40D0, 20), (0x0057F3D0, 312), (0x0057FEF0, 24)]
+RENDER_ONE_CALLER = ('0x0016E5A0, the only caller ported, always writes 14 command words (0x00563A5C ten, 0x00563170 '
+                     'four) from its scratch in .bss (0x0074F838), with the scissor on and the end flag 1')
+RENDER_WAIVE = (
+    # Data, not instructions: jump tables and the texts the code names.
+    _runs(0x0014C0CC, 0x0014C0D8) + _runs(0x0014C0F4, 0x0014C100) + _runs(0x005055F4, 0x00505600) +
+    _runs(0x005053E0, 0x0050541C) + _runs(0x004A05B8, 0x004A05C8) + _runs(0x00580B0C, 0x00580B1C) +
+    _runs(0x00580C80, 0x00580C84) + _runs(0x0057F3F8, 0x0057F414) +
+    # After the resource root's load (0x001E1EDC), which is not ported: every case stops there.
+    _runs(0x0014BEB8, 0x0014C0AC) + _runs(0x0050512C, 0x00505258) + _runs(0x00504E3C, 0x00504EAC) +
+    _runs(0x00504EC0, 0x00504EC0) +
+    # The render manager's command list (+0xB8), the only one the ported callers give, is never null; its records,
+    # when there is no buffer, are made before it is cleared (with neither, 0x005FF938 faults first).
+    [(0x005FF950, 'held'), (0x005FF7F8, 'held'), (0x005FF810, 'held')] + _runs(0x005FF9A8, 0x005FF9A8) +
+    _w(RENDER_ONE_CALLER, (0x0016E6BC, 'failed'), (0x0016E738, 'failed'), (0x0016E740, 'held'),
+       (0x0016E744, 'failed'), (0x00504EF4, 'held'), (0x00504F28, 'held'), (0x00505060, 'failed'),
+       (0x00505064, 'failed'), (0x005631A0, 'failed'), (0x005631A4, 'held'), (0x003CC034, 'failed'),
+       (0x003CC03C, 'held')) + _runs(0x0016E6C0, 0x0016E6F8) +
+    # FIX (A): the GPU's part of the upload is the renderer's, skipped on the original's side (startup_render.py).
+    _runs(0x00504F50, 0x00505058) +
+    # 0x002334E0's arrays are inside a block: their address is never 0.
+    [(0x00233528, 'failed'), (0x0023357C, 'failed')] +
+    _w(AUDIO_GUARD, (0x0057F434, 'held'), (0x0057F49C, 'held')) +
+    # The run's method tree manager (+0x20 of the framework) is always there and of the dual-screen type.
+    _w(AUDIO_TYPE, (0x0057F450, 'held'), (0x0057F468, 'failed'), (0x0057F4B8, 'held'), (0x0057F4D0, 'failed')) +
+    _runs(0x0057F46C, 0x0057F46C) + _runs(0x0057F4D4, 0x0057F4D4))
+
+
+def _fl(*xs):
+    return ' '.join('%x' % _f(x) for x in xs)
+
+
+@test('startup_render_setup', sources=startup_run.SOURCES + ME)
+def render_setup(c):
+    """The render task's prepare (0x0014BDE0) to the resource root's load, and what it makes on the way, each compared
+    byte for byte after main and the run (tests/objects/startup_render.py): the render manager (0x00504C5C, its
+    constructor 0x0050547C with the command list 0x005FF938, 0x005FF7F0), the two viewports (0x0016E5A0 over the
+    framework's slot +0x18, 0x0057FEF0 and 0x0057F3D0, with their command words and the upload to VRAM 0x00504ED0), the
+    VRAM allocation (0x001B79FC), the second singleton (0x002330F8) and its reset (0x00232CA8), and a uniform record
+    (0x0050525C over 0x005616A0) for a made-up shader; in heaps with every amount of room the prepare's blocks need."""
+    base = ['run', 'rtask 80000']
+    cases = [(NORMAL, base + ['rprep']), (NORMAL, ['run', 'rtask 80000 0', 'rprep'])]
+    cases += [(NORMAL, base + ['rfill %x' % k, 'rprep']) for k in range(0, 0xC00, 0x40)]
+    cases += [(NORMAL, base + ['rmk', 'rmk', 'rvp 6 1', 'rvp 9 0', 'rvp 6 0', 'rvp 9 1'])]
+    cases += [(NORMAL, base + ['rpos %x' % p, 'rmk', 'rvp 6 0', 'rvp 9 1']) for p in range(0, 9)]
+    cases += [(NORMAL, base + ['rmt 1 1', 'rslot 3', 'rslot 2'])]
+    cases += [(NORMAL, base + ['rmt 0 0', 'rslot 2', 'rvp 2 0', 'rmt 0 1', 'rslot 2', 'rvp 2 0', 'rmt 1 0', 'rslot 3',
+                               'rslot 4', 'rvp 3 0', 'rmt 1 1', 'rslot 3', 'rslot 4', 'rvp 4 0'] +
+               ['rslot %x' % n for n in (0, 1, 5, 7, 8, 0xA, 0xB, 0x10, 0x11, 0xFFFFFFFF)] + ['rvp 10 0', 'rvp 11 0'])]
+    cases += [(NORMAL, base + ['rtgt ' + _fl(*t), 'rpos %x' % p, 'rvp 6 0'])
+              for t in [(400, 240, 0, 0, 240, 400), (320.5, 240.75, 10.5, -3.25, 200.5, 300.25),
+                        (-10, -20, -5, -6, -7, -8), (1e10, -1e10, 3e9, -3e9, 0.5, -0.5)]
+              for p in (0, 1, 2, 3, 6)]
+    cases += [(NORMAL, base + ['rcur 1f300000 1f600000', 'rmk', 'rvp 6 1', 'rvp 9 1'])]
+    cases += [(NORMAL, base + ['rvram %x %x %x' % (s, a, p) for s in (0, 0x10, 0x101) for a in (1, 0x10, 0x80)
+                               for p in (0, 1, 2)])]
+    cases += [(NORMAL, base + ['rcur %x %x' % cur, 'rvram %x 10 %x' % (s, p)])
+              for cur in [(0x1F300000, 0x1F600000), (0x1F2FFF00, 0x1F600000), (0x1F300000, 0x1F5FFF00),
+                          (0x1F2FFF00, 0x1F5FFF80), (0x1F2FFF80, 0x1F5FFF00), (0x80000010, 0x80000020),
+                          (0xFFFFFFF0, 0x1F5FFF00)]
+              for s in (0x10, 0x100, 0x200, 0) for p in (0, 1, 2)]
+    cases += [(NORMAL, base + ['rcur 1f300000 1f600000', 'rvram %x 10 2' % s]) for s in (0, 0x7FFFFFF0, 0x80000000)]
+    cases += [(NORMAL, base + ['rgx 1', 'rcur 1f300000 1f600000', 'rvram 10 10 2', 'rvram 30 20 0', 'rgx 0'])]
+    cases += [(NORMAL, base + ['rhold', 'rreset 1', 'rreset 0', 'rhold'])]
+    cases += [(NORMAL, base + ['rfill %x' % k, 'rhold']) for k in (0, 0xB000, 0xB910, 0xB920, 0xC000)]
+    cases += [(NORMAL, base + ['rfill %x' % k, 'rmk']) for k in range(0, 0xA00, 0x40)]
+    syms = 'rsym 0 WrldMtx=50010 NormMtx.x=70072 NormMtx=70070 UnivReg=7c007e HslGCol=5 HslS=10 HslSCol=880088 ' \
+           'HslSDir=870087 MatAmbix=10 MatAmbi=78 MatDiff.y=6f'
+    cases += [(NORMAL, base + ['rmk', 'rtab %x' % n, syms, 'rsym 1 WrldMtx=10 MatDiff=80', 'runi 0', 'runi 2',
+                               'runi 9'])
+              for n in (0, 3, 10)]
+    cases += [(NORMAL, base + ['rmk', 'rtab 3', syms, 'rsym 1', 'rfill %x' % k, 'runi 0']) for k in (0, 0x40, 0x60)]
+    cases += [(NORMAL, base + ['rmk', 'rfill 60', 'rtab 20', syms, 'runi 0'])]
+    cases += [(NORMAL, base + ['rmk', 'rtab 3', syms, 'rsym 1 WrldMtx=10'] +
+               ['rfind %x %x %s' % (t, k, nm) for t in (0, 1, 2) for k in (0, 1, 2, 3, 4)
+                for nm in ('WrldMtx', 'NormMtx', 'UnivReg', 'HslGCol', 'HslSCol', 'HslSDir', 'MatAmbi', 'MatDiff',
+                           'Nothing')])]
+    cases += [(NORMAL, base + ['rmk', syms, 'rsym 1', 'rfind 1 2 WrldMtx'])]
+    startup_run.run(c, 'startup_render_setup', cases, waive=RENDER_WAIVE, functions=RENDER_FUNCTIONS)

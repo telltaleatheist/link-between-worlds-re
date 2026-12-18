@@ -161,32 +161,33 @@ uint32_t* writeScreenCommands(const sead::ScreenSetup& s, uint32_t* out, uint32_
 // 0x0049F3DC
 Guarded::Guarded(uint32_t address3ds) : sead::IDisposer(address3ds), lock(address3ds + 0x18) {}
 
-// 0x0049F2C4
-void Guarded::updateRenderState() {
-    sead::ThreadMgr* threads = sead::ThreadMgr::sInstance;
+// 0x0010E0E0
+void Guarded::acquire() {
     if (override_) {
         override_(true);
-    } else {
-        if (!threads)
-            originalFaults(0x0010E298, "no thread manager: the original reads its TLS slot through a null pointer");
-        sead::Thread* me = threads->getCurrentThread();
-        if (owner == me && count > 0) {
-            count += 1;
-        } else {
-            lock.lock();
-            onEnter();
-            owner = me;
-            count = 1;
-        }
+        return;
     }
-    onUpdate();
-    RenderStateObject state;
-    if (gpu::GpuDriver* d = st().driver)
-        d->applyRenderState(state);
+    sead::ThreadMgr* threads = sead::ThreadMgr::sInstance;
+    if (!threads)
+        originalFaults(0x0010E298, "no thread manager: the original reads its TLS slot through a null pointer");
+    sead::Thread* me = threads->getCurrentThread();
+    if (owner == me && count > 0) {
+        count += 1;
+        return;
+    }
+    lock.lock();
+    onEnter();
+    owner = me;
+    count = 1;
+}
+
+// 0x0010E15C
+void Guarded::release() {
     if (override_) {
         override_(false);
         return;
     }
+    sead::ThreadMgr* threads = sead::ThreadMgr::sInstance;
     if (!threads)
         originalFaults(0x0010E298, "no thread manager: the original reads its TLS slot through a null pointer");
     (void)threads->getCurrentThread();
@@ -196,6 +197,16 @@ void Guarded::updateRenderState() {
         onLeave();
         lock.unlock();
     }
+}
+
+// 0x0049F2C4
+void Guarded::updateRenderState() {
+    acquire();
+    onUpdate();
+    RenderStateObject state;
+    if (gpu::GpuDriver* d = st().driver)
+        d->applyRenderState(state);
+    release();
 }
 
 DisplayState* DisplayState::sInstance;   // 0x00715160
