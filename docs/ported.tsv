@@ -2389,7 +2389,7 @@ address	status	ported_where	reaching_tests	story	note
 00171888	full	src/game/player/frame_times.cpp set_frame_record	hand_frame_record_flags	ALBW-98	hand port with src/crt/arm_arith.h from upstream's source and the machine code (docs/arm-arithmetic.md)
 0017247C	full	src/game/player/frame_times.cpp set_record_flag	hand_frame_record_flags	ALBW-98	hand port with src/crt/arm_arith.h from upstream's source and the machine code (docs/arm-arithmetic.md)
 00259CC4	full	src/game/common/bit_flags.cpp set_flag_of_96	hand_flag_of_96	ALBW-98	hand port with src/crt/arm_arith.h from upstream's source and the machine code (docs/arm-arithmetic.md)
-0048F4A4	full	src/game/input/button_repeat.cpp set_button_repeat	hand_button_repeat	ALBW-98	hand port with src/crt/arm_arith.h from upstream's source and the machine code (docs/arm-arithmetic.md)
+0048F4A4	full	src/game/input/button_repeat.cpp set_button_repeat; src/game/sead/controller_mgr.cpp sead::ControllerBase::setPadRepeat	hand_button_repeat,startup_game_input	ALBW-98	hand port with src/crt/arm_arith.h from upstream's source and the machine code (docs/arm-arithmetic.md)
 004F8864	full	src/game/enemies/point_slots.cpp set_point_slot	hand_point_slot	ALBW-98	hand port with src/crt/arm_arith.h from upstream's source and the machine code (docs/arm-arithmetic.md)
 00523774	full	src/game/player/frame_times.cpp frame_record_marked	hand_frame_record_flags	ALBW-98	hand port with src/crt/arm_arith.h from upstream's source and the machine code (docs/arm-arithmetic.md)
 005237A8	full	src/game/player/frame_times.cpp frame_count_whole_seconds	hand_frame_whole_seconds	ALBW-98	hand port with src/crt/arm_arith.h from upstream's source and the machine code (docs/arm-arithmetic.md)
@@ -2957,3 +2957,19 @@ address	status	ported_where	reaching_tests	story	note
 00691BD0	full	src/game/sead/safe_string.h sead::FixedSafeString<N>::assureTermination	startup_boot	ALBW-136	
 0057EA74	full	src/game/sead/method_tree.cpp setCriticalSectionRecursively	startup_scene	ALBW-135	the lock set over a method tree node, its children and the nodes below and beside them (0x0049FCA8 is a different function); run by the detach in 0x00490C38 and the attach in 0x00490A18; the test run reaches it through those: the exact tests that reach it were not re-run for this row (row added by the inventory audit, ALBW-158)
 0068B45C	partial	src/game/sead/delegate.h sead::Delegate::invoke		ALBW-135	delegates are native C++ (#865): invoke calls the member on the object, and does nothing without both; the null-object and null-method forms are not run, so the row is partial; which test reaches the other form: not checked (row added by the inventory audit, ALBW-158)
+0019AB64	full	src/game/app/game_input.cpp albw::GameInput::createInstance	startup_game_input	ALBW-137	
+0019ABC8	full	src/game/app/game_input.cpp albw::GameInput::deleteSingleton_ (with sead::SingletonDisposer)	startup_game_input	ALBW-137	called with a disposer other than the global's is not run: one instance at a time
+0019ACC8	full	src/game/app/game_input.cpp albw::GameInput::prepareBuffer	startup_game_input	ALBW-137	
+0019AF4C	full	src/game/app/game_input.cpp albw::GameInput::GameInput	startup_game_input	ALBW-137	the input task with no controller is not run: its prepare always makes one
+0038F438	full	src/game/app/game_input.h albw::GamePadWrapper::GamePadWrapper	startup_game_input	ALBW-137	
+003E40F4	full	src/game/app/game_input.cpp albw::InputSettings::init	startup_game_input	ALBW-137	
+003E41D0	full	src/game/app/game_input.cpp albw::InputSettings::bufferSize	startup_game_input	ALBW-137	its other paths are run with settings its one caller never gives (ysize)
+0048F3D8	full	src/game/sead/controller_wrapper.h sead::ControllerWrapperBase::setIdle	startup_game_input	ALBW-137	
+0048F3E0	full	src/game/sead/controller_mgr.cpp sead::ControllerBase::setIdleBase	startup_game_input	ALBW-137	fewer than 28 pad bits are not run: the only maker gives 28
+0049481C	full	src/game/sead/controller_wrapper.cpp sead::ControllerWrapper::ControllerWrapper	startup_game_input	ALBW-137	the table it copies (0x006A8A6C) is each bit's own number, filled by our code
+0049823C	full	src/game/sead/controller_wrapper.cpp sead::ControllerWrapperBase::ControllerWrapperBase	startup_game_input	ALBW-137	
+0049828C	full	src/game/sead/controller_wrapper.cpp sead::ControllerWrapperBase::~ControllerWrapperBase	startup_game_input	ALBW-137	the destructor 0x00498290 entered one instruction early
+00498290	full	src/game/sead/controller_wrapper.cpp sead::ControllerWrapperBase::~ControllerWrapperBase	startup_game_input	ALBW-137	a wrapper following no controller is not run: every wrapper is registered when made
+004981A4	full	src/game/sead/controller_wrapper.cpp sead::ControllerWrapperBase::registerWith	startup_game_input	ALBW-137	
+004946A4	full	src/game/sead/controller_wrapper.cpp sead::ControllerWrapper::calc	startup_game_input,startup_input_frame	ALBW-137	a controller not connected and fewer pad bits are not run: the CTR controller is always connected, the base has 28 bits
+00498234	full	src/game/sead/controller_wrapper.h sead::ControllerWrapperBase::isIdle	startup_game_input	ALBW-137	

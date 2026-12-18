@@ -17,6 +17,7 @@ namespace sead {
 
 class Controller;
 class ControllerMgr;
+class ControllerWrapperBase;
 
 // A control device (vtable 0x006F50C8 at its end): what the manager keeps in its devices' list (node at +0x04).
 class ControlDevice {
@@ -80,6 +81,11 @@ struct ControllerBase {
     void setPointerWithBound(bool isOn, bool touchKeyBound, const float pos[2]);
     // 0x0048F338: nothing held, the pointer off, both sticks and both triggers at 0.
     bool isIdleBase() const;
+    // 0x0048F3E0: nothing held, pressed, released or repeated, every hold count below the pad bits cleared, the pointer
+    // off and invalid, both sticks and both triggers at 0.
+    void setIdleBase();
+    // 0x0048F4A4 (sead's setPadRepeat): each pad bit below the count whose bit is in `mask` gets the delay and pulse.
+    void setPadRepeat(uint32_t mask, uint8_t delay, uint8_t pulse);
 
     uint32_t padTrig = 0;                     // +0x00
     uint32_t padRelease = 0;                  // +0x04
@@ -139,20 +145,6 @@ public:
     int16_t raw[3] = {};            // +0x24
 };
 
-// What a controller's second list holds (node at +0x148): the controller wrapper (vtable 0x006F6980, made by
-// 0x0049481C), not ported yet.
-class ControllerWrapper {
-public:
-    ControllerWrapper() = default;
-    virtual ~ControllerWrapper() = default;
-    ControllerWrapper(const ControllerWrapper&) = delete;
-    ControllerWrapper& operator=(const ControllerWrapper&) = delete;
-
-    // Slot +0x10, each frame after the controller: what was held and whether the pointer was on before it.
-    virtual void calc(uint32_t prevHold, bool prevPointerOn) = 0;
-    TListNode<ControllerWrapper> node{this};   // +0x148
-};
-
 // sead::Controller (vtable 0x006F43E4): the base at +0x04, then its id, its manager and two lists.
 class Controller {
 public:
@@ -175,7 +167,7 @@ public:
     uint8_t id = 0;         // +0x134
     ControllerMgr* mgr;     // +0x138
     OffsetList addons;      // +0x13C (its offset 4)
-    OffsetList wrappers;    // +0x14C (its offset 0x148)
+    OffsetList wrappers;    // +0x14C (its offset 0x148): the wrappers following it (game/sead/controller_wrapper.h)
 };
 
 // The 3DS's controller (vtable 0x006F53C4, 0x15C bytes, id 2).

@@ -187,14 +187,14 @@ target_link_libraries(viewer_tests PRIVATE albw_viewer_core)
 
 # The game's start-up, decompiled by hand onto native classes (docs/native-objects.md, "The start-up"), and the host's
 # answers to the 3DS system calls it makes (src/platform/ctr).
-add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engine_singleton.cpp src/game/app/main_singletons.cpp
+add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engine_singleton.cpp src/game/app/game_input.cpp src/game/app/main_singletons.cpp
     src/game/app/resource_root.cpp src/game/common/mem_copy.cpp src/game/graphics/gpu_memory.cpp
     src/game/graphics/gpu_start.cpp src/game/graphics/display.cpp src/game/graphics/gx_allocator.cpp
     src/game/sdk/ctr_host.cpp src/game/sdk/kernel.cpp src/game/sdk/os_sync.cpp src/game/sdk/gx.cpp src/game/sdk/os_memory.cpp
     src/game/sead/disposer.cpp
     src/game/sead/exp_heap.cpp src/game/sead/file_device.cpp src/game/sead/framework.cpp src/game/sead/heap.cpp
     src/game/sead/list.cpp src/game/sead/method_tree.cpp src/game/sead/ptr_array.cpp src/game/sead/random.cpp
-    src/game/sead/resource_mgr.cpp src/game/sead/safe_string.cpp src/game/sead/task.cpp src/game/sead/task_mgr.cpp src/game/sead/task_scene.cpp src/game/sead/controller_mgr.cpp src/game/sead/mathf.cpp
+    src/game/sead/resource_mgr.cpp src/game/sead/safe_string.cpp src/game/sead/task.cpp src/game/sead/task_mgr.cpp src/game/sead/task_scene.cpp src/game/sead/controller_mgr.cpp src/game/sead/controller_wrapper.cpp src/game/sead/mathf.cpp
     src/game/sead/thread.cpp src/game/common/state_mgr.cpp src/game/sound/music_machines.cpp
     src/game/sound/audio_mgr.cpp src/game/sound/cpu_effects.cpp src/game/sound/sound_effects.cpp src/game/sound/sound_library.cpp src/game/sdk/input_library.cpp
     src/game/sound/sound_parts.cpp src/game/sound/sound_system.cpp src/platform/ctr/ctr_host.cpp)

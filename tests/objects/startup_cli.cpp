@@ -157,6 +157,7 @@ struct TestInput final : albw::InputLibrary {
     }
 } gInput;
 sead::ControllerMgr* gInputTask = nullptr;   // the task 'iprep' made
+bool gGameInputMade = false;                 // whether 'ymake' ran (the game's input singleton's words are written)
 
 std::string words(const albw::sound::SystemParams& q) {
     uint32_t bytes = uint32_t(q.m1C) | uint32_t(q.m1D) << 8 | uint32_t(q.m1E) << 16 | uint32_t(q.m1F) << 24;
@@ -1040,7 +1041,7 @@ int main() {
                     sead::ControllerMgr::makeInstance(gInputTask);
                     gInputTask->prepare();
                     objtest::BlockImage image;
-                    objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice);
+                    objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, gGameInputMade);
                     std::ostringstream printed;
                     image.print(printed);
                     blocks = printed.str();
@@ -1084,7 +1085,7 @@ int main() {
                     b.pointerFlag |= x[4];
                 }
                 objtest::BlockImage image;
-                objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice);
+                objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, gGameInputMade);
                 std::ostringstream printed;
                 image.print(printed);
                 blocks = printed.str();
@@ -1101,6 +1102,80 @@ int main() {
             image.print(printed);
             blocks = printed.str();
             gInputTask = nullptr;
+        } else if (op == "ymake" || op == "ybuf") {
+            // 'ymake n': a heap of n bytes in the first root heap, current meanwhile: the game's input singleton made
+            // (0x0019AB64 with no heap); 'ybuf n': a heap of n bytes, and the singleton's buffer made in it (0x0019ACC8).
+            // Then the input task's blocks and the singleton (tests/objects/startup_inputprep.py)
+            Heap* heap = ExpHeap::create(uint32_t(n), "TestHeap", root(), 1, false);
+            answer = hex(heap ? heap->start : 0);
+            if (heap) {
+                if (op == "ymake") {
+                    gGameInputMade = true;
+                    sead::ScopedCurrentHeapSetter current(heap);
+                    answer += "," + hex(addr(albw::GameInput::createInstance(nullptr)));
+                } else if (albw::GameInput::sInstance) {
+                    albw::GameInput::sInstance->prepareBuffer(heap);
+                }
+                if (gInputTask) {
+                    objtest::BlockImage image;
+                    objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, gGameInputMade);
+                    std::ostringstream printed;
+                    image.print(printed);
+                    blocks = printed.str();
+                }
+            }
+            heaps.push_back(root());
+        } else if (op == "yen" || op == "yreg") {
+            // 'yen i v': the singleton's wrapper i enabled or not (its byte at +0x144, as sead's setEnable leaves it);
+            // 'yreg i c': wrapper i registered again with the input task's first controller (0x004981A4), copying its
+            // repeat settings when c is not 0. Then the blocks
+            std::stringstream again(text);
+            std::string skip;
+            uint32_t i = 0, v = 0;
+            again >> skip >> std::hex >> i >> v;
+            if (albw::GameInput::sInstance && gInputTask && i < uint32_t(albw::GameInput::kWrappers)) {
+                sead::ControllerWrapper* w = albw::GameInput::sInstance->wrapper(int32_t(i));
+                if (op == "yen")
+                    w->isEnable = uint8_t(v);
+                else
+                    w->registerWith(gInputTask->controllers.at(0), v != 0);
+                objtest::BlockImage image;
+                objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, gGameInputMade);
+                std::ostringstream printed;
+                image.print(printed);
+                blocks = printed.str();
+            }
+        } else if (op == "ysize") {   // the settings' +0x10, +0x1C, +0x20, +0x22 set, then their size with a and b
+            std::stringstream again(text);
+            std::string skip;
+            uint32_t x[6] = {};
+            again >> skip >> std::hex;
+            for (uint32_t& one : x)
+                again >> one;
+            if (albw::GameInput* g = albw::GameInput::sInstance) {
+                g->settings.m10 = x[0];
+                g->settings.m1C = x[1];
+                g->settings.m20 = uint16_t(x[2]);
+                g->settings.m22 = uint16_t(x[3]);
+                answer = hex(g->settings.bufferSize(x[4] != 0, x[5] != 0));
+                if (gInputTask) {
+                    objtest::BlockImage image;
+                    objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, gGameInputMade);
+                    std::ostringstream printed;
+                    image.print(printed);
+                    blocks = printed.str();
+                }
+            }
+        } else if (op == "ydel") {   // the singleton's disposer destroyed (0x0019ABC8; its block not freed): the two words
+            if (albw::GameInput::sSingletonDisposer_)
+                albw::GameInput::sSingletonDisposer_->~SingletonDisposer();
+            objtest::BlockImage image;
+            if (gInputTask)
+                objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice);
+            objtest::inputprep_image::gameInputWords(image);
+            std::ostringstream printed;
+            image.print(printed);
+            blocks = printed.str();
         } else if (op == "afade" || op == "aslot" || op == "adel" || op == "aheap") {
             std::stringstream again(text);
             std::string skip;

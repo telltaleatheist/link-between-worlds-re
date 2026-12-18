@@ -113,12 +113,50 @@ controller's. Ported in src/game/sead/controller_mgr.cpp:
 The compares are the VFP's (the helpers in src/crt/arm_arith.h), in the 3DS's float mode: a denormal stick counts as 0
 for the idle count, as on the 3DS.
 
+### Controller wrappers (ALBW-137)
+
+src/game/sead/controller_wrapper.h. A wrapper is a controller base of its own (+0x10) that follows a controller: each
+frame, after the controller's own work and its addons, the controller runs every wrapper in its second list (0x00489B3C,
+slot +0x10 with the hold and pointer from before the frame).
+- **sead::ControllerWrapperBase** (vtable 0x006F6E2C; 0x0049823C, destructor 0x00498290): a disposer that joins the heap
+  holding it; its base has 28 pad bits, no stick directions and the touch key at bit 15; enabled (+0x144), following no
+  controller (+0x140), its node at +0x148. Slot +0x14 (0x0048F3D8) makes the base idle (0x0048F3E0: nothing held,
+  pressed, released or repeated, the hold counts cleared, the pointer off and invalid, sticks and triggers at 0); slot
+  +0x18 (0x00498234) is the base's idle test. 0x004981A4 moves it from the controller it followed to another's list (at
+  the end), copying that controller's repeat delays and pulses when asked.
+- **sead::ControllerWrapper** (vtable 0x006F6980; 0x0049481C) adds a table at +0x170 giving, for each of its 28 bits, the
+  controller's bit it reads. The table it copies (0x006A8A6C) holds each bit's own number, so the wrapper sees the
+  controller's buttons as they are; ours fills it the same way.
+- **Its calc** (0x004946A4): enabled and following a connected controller, it renumbers the controller's hold through the
+  table, copies the sticks and triggers, sets its pointer from the controller's (the touch key held when its hold has bit
+  15), and works its derived bits out from the controller's previous hold, renumbered the same way. Otherwise it makes
+  itself idle. Then its idle count moves on or resets. A table entry of 32 or more names no bit (ARM's register shift).
+
+Each wrapper's vtable ends at +0x20: the words after 0x006F6980 and 0x006F6E2C are the next classes' vtables
+(0x006F69A4, whose destructor is 0x00494DFC; and the accelerometer addon's 0x006F6E50). The zeros inside them are slots
+armcc's virtual function elimination removed.
+
+### The game's input singleton (ALBW-137)
+
+src/game/app/game_input.h. A 0xA80-byte singleton at 0x007124F0 (0x0019AB64), read in 342 places, that the root task's
+prepare makes through 0x0014A6A4. Our name for it; the binary has none.
+- Four wrappers of the game's own class (vtable 0x006E6E20, made by 0x0038F438: sead's ControllerWrapper with nothing
+  added), registered with the input task's first controller, each repeating bits 16 to 23 after 20 frames every 6.
+- A random generator (+0x660), seeded from the system tick (its constructor reads the tick; then the tick is read twice
+  more, the second time inline with svc 0x28, and its low word reseeds it).
+- The player's name (+0xA7C): a pointer to the UTF-16 text "Link" (0x006FC390, from the word at 0x007124F8) until
+  0x0019AC24 sets another.
+- Settings at +0x674 (0x355 bytes, 0x003E40F4) and a buffer of their size, aligned to 0x1000, made once by 0x0019ACC8 in
+  the heap it is given. With the settings 0x0019ACC8 sets, the size (0x003E41D0) is 0x1000. Which library the settings
+  and buffer are for is not checked: none of this code calls a library.
+- Its destructor (0x0019ABC8) destroys the wrappers last first through the base's destructor (0x0049828C), whichever
+  class they are.
+
 ### Not ported yet
 
-The calc task's other slots (0x0048CF74, 0x0048D008, 0x0048D01C, 0x00109630), the controller wrapper (vtable
-0x006F6980, made by 0x0049481C for 0x0038F43C and 0x004A0B4C) and its calc (which calls 0x0048F6C4 and 0x0048F7D4 at
-0x00494794 and 0x004947D0), and the teardown: the controller's destructor (0x0048A134) and the device's (0x0048BFBC).
-Nothing in the start-up reaches the teardown.
+The calc task's other slots (0x0048CF74, 0x0048D008, 0x0048D01C, 0x00109630), and the teardown: the controller's
+destructor (0x0048A134) and the device's (0x0048BFBC). Nothing in the start-up reaches the teardown. The input
+singleton's other functions (0x0019AC24, 0x0019AD50 onwards) and the other maker of wrappers (0x004A0B4C).
 
 ### Tests
 
@@ -137,3 +175,9 @@ outside, an empty bound, NaN in it) and flag 8. The stick's directions run throu
 base's constructor gives (20 and 24): the eight sectors' middles and both sides of each edge, the thresholds with and
 without a direction held, a stick at 0, NaN, infinities and -0. sead's atan runs alone on tangents from 0 to 1, NaN and
 denormals. Branches no case reaches are listed with their reasons (INPUT_FRAME_WAIVE).
+One case makes the game's input singleton first, so the controller's wrapper loop runs.
+
+startup_game_input (the same files): the game's input singleton made, its buffer, its wrappers each frame (renumbered
+holds, sticks, the pointer and touch key, repeats, idle), disabled and enabled again, registered again with and without
+the repeats copied, and destroyed; the settings' size on settings its one caller never gives. Every block compared byte
+for byte, with the singleton's two words. Branches no case reaches are listed with their reasons (GAME_INPUT_WAIVE).

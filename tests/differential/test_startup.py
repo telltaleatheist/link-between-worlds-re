@@ -907,8 +907,6 @@ INPUT_FRAME_FUNCTIONS = [(0x0048D210, 0x78), (0x0057E178, 0x48), (0x0048BDDC, 0x
 # What no case reaches, and why (each function's callers from a scan of code.bin for branches and words naming it).
 FRAME_ONE_DEVICE = ('the manager\'s only device is the CTR device (id 2): 0x0048BEE8, its constructor, has one caller, the '
                     'prepare 0x0048D288, so the search 0x0057E178 finds it first and the cast to it holds')
-FRAME_NO_WRAPPER = ('the wrappers\' list is filled only by the controller wrapper (vtable 0x006F6980, made by 0x0049481C for '
-                    '0x0038F43C and 0x004A0B4C); it and its calc are not ported yet')
 INPUT_FRAME_WAIVE = (
     _w(FRAME_ONE_DEVICE, (0x0057E19C, 'held'), (0x0057E1A0, 'held'), (0x0057E1AC, 'held'), (0x0057E1B0, 'held'),
        (0x0057E1B4, 'held'), (0x0048D50C, 'held'), (0x0048D524, 'failed'), (0x0048D528, 'run'), (0x0048D530, 'held'),
@@ -920,7 +918,6 @@ INPUT_FRAME_WAIVE = (
     [(0x0048BE4C, 'held'), (0x0048BEB0, 'failed')] + _runs(0x0048BEB4, 0x0048BECC) +
     # The accelerometer addon (0x004982DC) is the controller's only addon and always answers 0.
     [(0x00489B98, 'held'), (0x00489BBC, 'held')] +
-    _w(FRAME_NO_WRAPPER, (0x00489C28, 'held')) + _runs(0x00489BF4, 0x00489C10) +
     # Both makers of a controller base (0x00489C50, 0x00498258) give 28 pad bits and the touch key at bit 15.
     [(0x0048F8BC, 'held'), (0x0048F778, 'held')] +
     # The pointer is on only through 0x0048F6C4, which then holds the touch key's bit (the read gives touchKeyBound 1),
@@ -1010,7 +1007,70 @@ def input_frame(c):
     ts = [0.0, -0.0, 1.0, 0.5, 1 / 128, 127 / 128, 0.99999994, 1e-45, 1e-38, float('nan'), 0.1, 0.3333333, 0.7071068]
     ts += [i / 128 + 1 / 256 for i in range(0, 128, 7)]
     cases += [(NORMAL, ['iatan %x' % _f(t) for t in ts])]
+    # The game's input singleton's four wrappers in the controller's list (startup_game_input has the rest)
+    cases += [(NORMAL, [P, 'ymake 2000', _frame(2, rp=1, hold=0x8001, nx=0.5, rt=1, tx=3, ty=4, tt=1)])]
     startup_run.run(c, 'startup_input_frame', cases, waive=INPUT_FRAME_WAIVE, functions=INPUT_FRAME_FUNCTIONS)
+
+
+# The game's input singleton (src/game/app/game_input.h) and sead's controller wrappers (src/game/sead/controller_wrapper.h).
+GAME_INPUT_FUNCTIONS = [(0x0019AB64, 0x64), (0x0019AF4C, 0x100), (0x0019ABC8, 0x5C), (0x0019ACC8, 0x88),
+                        (0x003E40F4, 0xDC), (0x003E41D0, 0x9C), (0x0038F438, 0x18), (0x0049481C, 0x30),
+                        (0x0049823C, 0x50), (0x0049828C, 4), (0x00498290, 0x4C), (0x004981A4, 0x90),
+                        (0x004946A4, 0x178), (0x0048F3D8, 8), (0x0048F3E0, 0xC4), (0x00498234, 8),
+                        (0x0048F4A4, 0x40)]
+# What no case reaches, and why (callers from a scan of code.bin for branches and words naming each function).
+WRAPPER_BITS = ('the wrappers\' base has 28 pad bits and the touch key at bit 15: 0x0049823C, its only maker, gives them '
+                '(called only by 0x0049481C), and nothing else writes them')
+GAME_INPUT_WAIVE = (
+    # 0x0019AF4C: the input task's prepare (0x0048D288) always makes its one controller (with no room for it the
+    # program faults first: INPUT_WAIVE at 0x0048D3B4), so the first controller is always there.
+    [(0x0019AFB0, 'failed'), (0x0019AFB4, 'held'), (0x0019AFB8, 'failed')] +
+    # 0x0019ABC8: one instance at a time; 0x0019AB64 sets the instance and its disposer together and only this
+    # destructor clears them, so the disposer destroyed is always the one the global names.
+    [(0x0019ABE4, 'held')] +
+    # 0x00498290: every wrapper is registered when it is made (0x0019AF4C; registering with no controller faults), and
+    # registering again only moves it, so a wrapper destroyed always follows a controller.
+    [(0x004982A8, 'held')] +
+    # 0x004946A4: the only controller is the CTR controller, whose slot +0x14 is 0x0057D214 (mov r0, #1), as is the base
+    # Controller's (vtables 0x006F53C4 and 0x006F43E4, the only words naming 0x0057D214).
+    [(0x004946DC, 'held')] +
+    _w(WRAPPER_BITS, (0x004946FC, 'held'), (0x00494764, 'held'), (0x004947A8, 'held'), (0x0048F404, 'held'),
+       (0x0048F414, 'held'), (0x0048F418, 'held'), (0x0048F420, 'held'), (0x0048F4B0, 'failed'),
+       (0x0048F4B4, 'failed'), (0x0048F4B8, 'held')))
+
+
+@test('startup_game_input', sources=startup_run.SOURCES + ME)
+def game_input(c):
+    """The game's input singleton (0x007124F0) after the input task's prepare (tests/objects/startup_inputprep.py): made
+    (0x0019AB64, its constructor 0x0019AF4C with its four wrappers 0x0038F438 over 0x0049481C and 0x0049823C, registered
+    with the first controller by 0x004981A4 with their repeats set by 0x0048F4A4, and its generator seeded from the system
+    tick twice), its buffer (0x0019ACC8 with the settings 0x003E40F4 and their size 0x003E41D0), the wrappers worked out
+    each frame (0x004946A4, and when disabled made idle through 0x0048F3D8 and 0x0048F3E0; idle counted through
+    0x00498234), registered again, and the singleton destroyed (0x0019ABC8 with the wrappers' destructor 0x0049828C,
+    0x00498290); every block compared byte for byte."""
+    P, M = 'iprep 20000', 'ymake 2000'
+    cases = [(NORMAL, [P, M]), (NORMAL, [P, M, M]), (NORMAL, [P, 'ymake 100']), (NORMAL, [P, 'ymake a80']),
+             (NORMAL, [P, M, 'ybuf 3000']), (NORMAL, [P, M, 'ybuf 3000', 'ybuf 3000']), (NORMAL, [P, M, 'ybuf 1800']),
+             (NORMAL, [P, M, 'ydel']), (NORMAL, [P, M, 'ybuf 3000', 'ydel', M]),
+             # Each frame: held buttons renumbered (the touch key, bit 15, from the controller's), the sticks and the
+             # pointer copied, the repeats of bits 16 to 23, the idle count
+             (NORMAL, [P, M, _frame(3, rp=1, hold=0xFFFFFFFF, sx=0x9C, sy=-0x9C, nx=1.0, ny=-1.0, rt=1, tx=319, ty=239,
+                                    tt=1), _frame(25, rp=1, hold=0x0F000F00, nx=-0.25), _frame(4, rp=1)]),
+             (NORMAL, [P, M, 'irep 3 2', _frame(1, rp=1, hold=0x8000), _frame(1, rt=1, tx=5, ty=6, tt=1),
+                       _frame(1, rt=1, tt=0), _frame(2, rp=1, ny=float('nan'))]),
+             # Disabled: made idle each frame; enabled again
+             (NORMAL, [P, M, _frame(1, rp=1, hold=3, nx=0.5), 'yen 1 0', _frame(2, rp=1, hold=3, nx=0.5), 'yen 1 1',
+                       _frame(1, rp=1, hold=1)]),
+             # Registered again: out of the list and back at its end, with and without the repeats copied
+             (NORMAL, [P, M, 'irep 9 4', 'yreg 0 0', 'yreg 2 1', _frame(2, rp=1, hold=0x10000)]),
+             (NORMAL, [P, M, 'yreg 3 1', 'ydel']),
+             # The settings' size (0x003E41D0) beyond what its one caller (0x0019ACC8) gives: +0x10 set (below 3, from
+             # 3), each of `a` and `b`, +0x1C's two bits, the larger of the two sums either way and equal
+             (NORMAL, [P, M, 'ybuf 3000', 'ysize 1 0 a 0 0 0', 'ysize 2 0 0 0 1 1', 'ysize 3 0 0 0 0 0',
+                       'ysize ffffffff 3 ffff ffff 1 1', 'ysize 0 0 a 0 1 0', 'ysize 0 0 a 0 0 1', 'ysize 0 1 a 0 0 0',
+                       'ysize 0 2 a 0 0 0', 'ysize 0 3 a 0 0 0', 'ysize 0 1 a 0 1 0', 'ysize 0 0 ffff ffff 1 1',
+                       'ysize 0 3 ffff 0 0 0', 'ysize 0 fffffffc 7 3 0 0'])]
+    startup_run.run(c, 'startup_game_input', cases, waive=GAME_INPUT_WAIVE, functions=GAME_INPUT_FUNCTIONS)
 
 
 BOOT_FUNCTIONS = [(0x0014A834, 100), (0x0014A898, 232), (0x0014A9B4, 20), (0x0014AE80, 352), (0x001E06D0, 1060),

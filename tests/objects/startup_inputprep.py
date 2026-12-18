@@ -17,6 +17,19 @@ prepared (0x0048D288):
                            setPointerBound and invalidatePointer leave them): the blocks
   'irep d p'               every pad bit's repeat delay and pulse set, as sead's setPadRepeat leaves them: the blocks
   'iatan t'                sead's atan (0x004905E0) of the float with bits t: its answer
+  'ymake n'                a heap of n bytes in the first root heap, current meanwhile: the game's input singleton
+                           made (0x0019AB64 with no heap); the blocks 'iprep' made and the singleton's, with its two
+                           words (0x007124F0); from then on 'icalc' compares the singleton's blocks too
+  'ybuf n'                 a heap of n bytes, and the singleton's buffer made in it (0x0019ACC8): the blocks
+  'yen i v'                the singleton's wrapper i enabled (v 1) or not (its byte at +0x144, as sead's setEnable
+                           leaves it): the blocks
+  'yreg i c'               wrapper i registered again with the first controller (0x004981A4), copying its repeat
+                           settings when c is not 0: the blocks
+  'ysize f10 f1c f20 f22 a b'
+                           the settings' words at +0x10 and +0x1C and halfwords at +0x20 and +0x22 set, then their
+                           buffer's size worked out (0x003E41D0) with `a` and `b`: its answer, and the blocks
+  'ydel'                   the singleton's disposer destroyed through its first vtable slot (0x0019ABC8; its block not
+                           freed): the blocks 'iprep' made and the two words
 
 nn::hid's calls are hooked (their code replaced by a return) and logged in the calls, in order: its start (0x00101434,
 'hi'), the pad reader's constructor (0x003D5684, 'pr'), the touch panel's device (0x003D37F4, 'td', which answers the
@@ -38,6 +51,8 @@ import startup_sound
 FACTORY, CALLBACK, PREPARE = 0x006887A8, 0x0048D1EC, 0x0048D288
 INITIALIZER = 0x005EDD90
 INSTANCE = 0x00714EE8
+GAME_INPUT = 0x007124F0   # the game's input singleton, its disposer
+GAME_INPUT_MAKE, GAME_INPUT_BUFFER, WRAPPER_REGISTER, SETTINGS_SIZE = 0x0019AB64, 0x0019ACC8, 0x004981A4, 0x003E41D0
 TOUCH_DEVICE = 0x0079D0A0
 BX_LR = 0xE12FFF1E
 
@@ -46,17 +61,21 @@ class InputPrep:
     def __init__(self, orig, name, heap_mgr_ptr, device, device_size, roots, ctx, make):
         self.orig, self.name, self.hm, self.roots = orig, name, heap_mgr_ptr, roots
         self.ctx, self.make = ctx, make
-        self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (INSTANCE, 4)])
+        self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (INSTANCE, 4), (GAME_INPUT, 8)])
         self.hooks, self.patched = [], {}
         self.task = 0
         self.frame = [0] * 17
         self.made = []
+        self.made_game_input = []
+        self.game_input = False
 
     def reset(self):
         self.close()
         self.task = 0
         self.frame[:] = [0] * 17
         self.made = []
+        self.made_game_input = []
+        self.game_input = False
 
     def close(self):
         for h in self.hooks:
@@ -183,8 +202,80 @@ class InputPrep:
                     o.o.write(base + 0xC, struct.pack('<I', o.u32(base + 0xC) | x[4]))
             finally:
                 self.watch.stop()
-            o.bl = ' '.join(y for y in (block_compare.blocks_line(o.o, self.watch, self.made),
-                                        self.whole([(INSTANCE, 4)])) if y)
+            o.bl = self._line()
+            return '-', [], False
+        if kind in ('ymake', 'ybuf'):
+            n = int(rest, 16)
+            heap = o.call(0x0010B954, [n, self.name, o.root(), 1, 0])
+            answer = '%x' % (o.u32(heap + 0x1C) if heap else 0)
+            if heap:
+                mgr = o.u32(self.hm)
+                before = self._used()
+                heaps_before = set(startup_sound.heaps(o.u32, self.roots))
+                self.watch.start()
+                try:
+                    if kind == 'ymake':
+                        prev = o.call(0x0010983C, [mgr, heap])
+                        try:
+                            answer += ',%x' % o.call(GAME_INPUT_MAKE, [0])
+                        finally:
+                            o.call(0x0010983C, [mgr, prev])
+                        self.game_input = True
+                    elif o.u32(GAME_INPUT):
+                        o.call(GAME_INPUT_BUFFER, [o.u32(GAME_INPUT), heap])
+                finally:
+                    self.watch.stop()
+                if self.task:
+                    made = self._used() - before
+                    for h in set(startup_sound.heaps(o.u32, self.roots)) - heaps_before:
+                        made = {b for b in made if not b[0] <= h < b[0] + b[1]}
+                    self.made_game_input = sorted(set(self.made_game_input) | made)
+                    o.bl = self._line()
+            return answer, [o.root()], False
+        if kind in ('yen', 'yreg'):
+            i, v = (int(w, 16) for w in rest.split())
+            single = o.u32(GAME_INPUT)
+            if single and self.task and i < 4:
+                w = single + 0x10 + 0x190 * i
+                self.watch.start()
+                try:
+                    if kind == 'yen':
+                        o.o.write(w + 0x144, bytes([v & 0xFF]))
+                    else:
+                        o.call(WRAPPER_REGISTER, [w, o.u32(o.u32(self.task + 0xD8)), v])
+                finally:
+                    self.watch.stop()
+                o.bl = self._line()
+            return '-', [], False
+        if kind == 'ysize':
+            x = [int(w, 16) for w in rest.split()]
+            single = o.u32(GAME_INPUT)
+            if not single:
+                return '-', [], False
+            s = single + 0x674
+            self.watch.start()
+            try:
+                o.o.write(s + 0x10, struct.pack('<I', x[0]))
+                o.o.write(s + 0x1C, struct.pack('<I', x[1]))
+                o.o.write(s + 0x20, struct.pack('<HH', x[2] & 0xFFFF, x[3] & 0xFFFF))
+                answer = '%x' % o.call(SETTINGS_SIZE, [s, x[4], x[5]])
+            finally:
+                self.watch.stop()
+            if self.task:
+                o.bl = self._line()
+            return answer, [], False
+        if kind == 'ydel':
+            disposer = o.u32(GAME_INPUT + 4)
+            self.watch.start()
+            try:
+                if disposer:
+                    o.call(o.u32(o.u32(disposer)), [disposer])
+            finally:
+                self.watch.stop()
+            self.made_game_input = []   # the singleton's block is the heap's again: what is left there is not compared
+            o.bl = ' '.join(y for y in (block_compare.blocks_line(o.o, self.watch, self.made) if self.task else '',
+                                        self.whole([(INSTANCE, 4)]) if self.task else '',
+                                        self.whole([(GAME_INPUT, 8)])) if y)
             return '-', [], False
         if kind == 'iatan':
             return '%x' % o.o.call(0x004905E0, [], [int(rest, 16)])[0], [], False
@@ -195,6 +286,12 @@ class InputPrep:
             o.bl = self.whole([(INSTANCE, 4)])
             return '-', [], False
         return '-', [], False
+
+    def _line(self):
+        """The blocks 'iprep' and 'ymake' made, the instance word, and the singleton's two words once it is made."""
+        words = [(INSTANCE, 4)] + ([(GAME_INPUT, 8)] if self.game_input else [])
+        line = block_compare.blocks_line(self.orig.o, self.watch, self.made + self.made_game_input)
+        return ' '.join(y for y in (line, self.whole(words)) if y)
 
     def whole(self, pieces):
         o = self.orig

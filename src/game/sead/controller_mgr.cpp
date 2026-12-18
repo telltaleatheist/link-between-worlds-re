@@ -8,6 +8,7 @@
 #include "crt/arm_arith.h"
 #include "crt/arm_float.h"
 #include "game/common/not_ported.h"
+#include "game/sead/controller_wrapper.h"
 #include "game/sead/heap.h"
 #include "game/sead/mathf.h"
 
@@ -251,6 +252,37 @@ bool ControllerBase::isIdleBase() const {
            albw_fcmp_eq(rightAnalogTrigger, 0.0f);
 }
 
+// 0x0048F3E0. The hold counts are cleared up to the pad bits (the constructor keeps them at 32 or fewer).
+void ControllerBase::setIdleBase() {
+    padHold = 0;
+    padTrig = 0;
+    padRelease = 0;
+    padRepeat = 0;
+    pointerFlag = 0;
+    for (int32_t i = 0; i < padBitMax; ++i)
+        padHoldCounts[i] = 0;
+    pointer[0] = kInvalidPointer[0];
+    pointer[1] = kInvalidPointer[1];
+    pointerS32[0] = kInvalidPointerS32[0];
+    pointerS32[1] = kInvalidPointerS32[1];
+    leftStick[0] = 0.0f;
+    leftStick[1] = 0.0f;
+    rightStick[0] = 0.0f;
+    rightStick[1] = 0.0f;
+    leftAnalogTrigger = 0.0f;
+    rightAnalogTrigger = 0.0f;
+}
+
+// 0x0048F4A4. The bit is tested with ARM's register shift; the constructor keeps the count at 32 or fewer.
+void ControllerBase::setPadRepeat(uint32_t mask, uint8_t delay, uint8_t pulse) {
+    for (int32_t i = 0; i < padBitMax; ++i) {
+        if (mask & albw_lsl(1, static_cast<uint32_t>(i))) {
+            padRepeatDelays[i] = delay;
+            padRepeatPulses[i] = pulse;
+        }
+    }
+}
+
 // 0x004982DC
 bool AccelerometerAddon::calc() {
     CtrDevice* device = ctrDevice(controller->mgr);
@@ -285,7 +317,7 @@ void Controller::calc() {
     else
         base.idleFrame = 0;
     for (ListNode* n = wrappers.front(); n != wrappers.end(); n = n->next)
-        static_cast<TListNode<ControllerWrapper>*>(n)->data->calc(prevHold, prevPointerOn);
+        static_cast<TListNode<ControllerWrapperBase>*>(n)->data->calc(prevHold, prevPointerOn);
 }
 
 // 0x00489C30

@@ -3766,13 +3766,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0019AA88	20	honest	src/work7/gpt16/func_0019AA88.cpp	unknown	no evidence				free
 0019AA9C	96	unmatched		unknown	no evidence				
 0019AAFC	104	hack	src/work8/sol2/variants/0019AAFC_1.cpp	unknown	no evidence				free
-0019AB64	100	honest	src/work8/audit_reloc/fix/src/0019AB64.cpp	unknown	no evidence				layout
-0019ABC8	92	honest	src/work8/nm3/f_0019ABC8.cpp	unknown	no evidence				layout
+0019AB64	100	honest	src/work8/audit_reloc/fix/src/0019AB64.cpp	unknown	no evidence	src/game/app/game_input.cpp albw::GameInput::createInstance	startup_game_input		layout
+0019ABC8	92	honest	src/work8/nm3/f_0019ABC8.cpp	unknown	no evidence	src/game/app/game_input.cpp albw::GameInput::deleteSingleton_ (with sead::SingletonDisposer)	startup_game_input		layout
 0019AC24	164	unmatched		unknown	no evidence				
-0019ACC8	136	honest	src/work7/ds2/f_0019ACC8.cpp	unknown	no evidence				casts
+0019ACC8	136	honest	src/work7/ds2/f_0019ACC8.cpp	unknown	no evidence	src/game/app/game_input.cpp albw::GameInput::prepareBuffer	startup_game_input		casts
 0019AD50	152	unmatched		unknown	no evidence				
 0019ADE8	356	unmatched		unknown	no evidence				
-0019AF4C	256	unmatched		unknown	no evidence				
+0019AF4C	256	unmatched		unknown	no evidence	src/game/app/game_input.cpp albw::GameInput::GameInput	startup_game_input		
 0019B04C	24	honest	src/work7/gpt16/func_0019B04C.cpp	unknown	no evidence				free
 0019B064	1136	unmatched		unknown	no evidence				
 0019B4D4	48	honest	src/work7/gpt24/func_0019B4D4.cpp	unknown	no evidence	src/work7/gpt24/func_0019B4D4.cpp (upstream source, built natively)	upstream_unknown_3		free
@@ -11320,7 +11320,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0038F194	64	honest	src/work7/ds4/f_38F194.cpp	unknown	no evidence				layout
 0038F1D4	272	unmatched		unknown	no evidence				
 0038F2E4	340	unmatched		unknown	no evidence				
-0038F438	24	honest	src/work7/gpt15/func_00105C64.cpp	unknown	no evidence				free
+0038F438	24	honest	src/work7/gpt15/func_00105C64.cpp	unknown	no evidence	src/game/app/game_input.h albw::GamePadWrapper::GamePadWrapper	startup_game_input		free
 0038F450	4	honest	src/work8/lead/matched_1020/0038F450.cpp	unknown	no evidence				free
 0038F454	228	honest	src/work8/lead/matched_1020/0038F454_replace_pragma1126.c	unknown	no evidence				casts
 0038F538	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free
@@ -13137,8 +13137,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E3F14	12	honest	src/work8/opus_tiny/f3E3F14.cpp	sdk/system	sandwich: 3 unlabelled between 003E3F10 and 003E40F4				free
 003E3F20	16	honest	src/work5/templater/gen/func_003E3F20.cpp	sdk/system	sandwich: 3 unlabelled between 003E3F10 and 003E40F4				free
 003E3F30	452	unmatched		sdk/system	sandwich: 3 unlabelled between 003E3F10 and 003E40F4				
-003E40F4	220	honest	src/work8/lead/matched_1020/003E40F4_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'				casts
-003E41D0	156	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
+003E40F4	220	honest	src/work8/lead/matched_1020/003E40F4_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/app/game_input.cpp albw::InputSettings::init	startup_game_input		casts
+003E41D0	156	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/app/game_input.cpp albw::InputSettings::bufferSize	startup_game_input		
 003E426C	324	unmatched		sdk/system	sdk: albw-native area 'apt'				
 003E43B0	192	unmatched		sdk/system	sandwich: 4 unlabelled between 003E426C and 003E4488				
 003E4470	16	honest	src/work7/gpt19/func_003E4470.cpp	sdk/system	sandwich: 4 unlabelled between 003E426C and 003E4488				free
@@ -16123,9 +16123,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048F288	168	honest	src/work8/lead/matched_1020/0048F288.cpp	unknown	no evidence				layout
 0048F330	8	honest	src/work5/templater/gen/func_0048F330.cpp	unknown	no evidence	src/game/sead/controller_mgr.h sead::Controller::isIdle	startup_input_frame		free
 0048F338	160	honest	src/work8/lead/matched_1020/0048F338_replace_prov1.cpp	unknown	no evidence	src/game/sead/controller_mgr.cpp sead::ControllerBase::isIdleBase	startup_input_frame		free
-0048F3D8	8	honest	src/work8/nm1/fh_0048F3D8.cpp	unknown	no evidence				free
-0048F3E0	196	unmatched		unknown	no evidence				
-0048F4A4	64	honest	src/work8/lead/matched_1020/0048F4A4_replace_prov1.cpp	unknown	no evidence	src/game/input/button_repeat.cpp set_button_repeat	hand_button_repeat		free
+0048F3D8	8	honest	src/work8/nm1/fh_0048F3D8.cpp	unknown	no evidence	src/game/sead/controller_wrapper.h sead::ControllerWrapperBase::setIdle	startup_game_input		free
+0048F3E0	196	unmatched		unknown	no evidence	src/game/sead/controller_mgr.cpp sead::ControllerBase::setIdleBase	startup_game_input		
+0048F4A4	64	honest	src/work8/lead/matched_1020/0048F4A4_replace_prov1.cpp	unknown	no evidence	src/game/input/button_repeat.cpp set_button_repeat; src/game/sead/controller_mgr.cpp sead::ControllerBase::setPadRepeat	hand_button_repeat,startup_game_input		free
 0048F4E4	480	honest	src/work8/lead/matched_1020/0048F4E4.cpp	unknown	no evidence	src/game/sead/controller_mgr.cpp sead::ControllerBase::getStickHold	startup_input_frame		free
 0048F6C4	272	unmatched		unknown	no evidence	src/game/sead/controller_mgr.cpp sead::ControllerBase::setPointerWithBound	startup_input_frame		
 0048F7D4	456	unmatched		unknown	no evidence	src/game/sead/controller_mgr.cpp sead::ControllerBase::updateDerivativeParams	startup_input_frame		
@@ -16260,8 +16260,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00494510	160	honest	src/work8/lead/matched_1020/00494510_replace_pragma1126.c	engine	sandwich: 12 unlabelled between 004941D0 and 004945FC				layout
 004945B0	76	honest	src/work8/lead/matched_1020/004945B0_replace_pragma1126.c	engine	sandwich: 12 unlabelled between 004941D0 and 004945FC				casts
 004945FC	168	honest	src/work8/lead/matched_1020/004945FC.cpp	engine	sdk: albw-native area 'framework'				free
-004946A4	376	unmatched		engine	sandwich: 1 unlabelled between 004945FC and 0049481C				
-0049481C	48	honest	src/work7/gpt20/func_0049481C.cpp	engine	sdk: albw-native area 'framework'				layout
+004946A4	376	unmatched		engine	sandwich: 1 unlabelled between 004945FC and 0049481C	src/game/sead/controller_wrapper.cpp sead::ControllerWrapper::calc	startup_game_input,startup_input_frame		
+0049481C	48	honest	src/work7/gpt20/func_0049481C.cpp	engine	sdk: albw-native area 'framework'	src/game/sead/controller_wrapper.cpp sead::ControllerWrapper::ControllerWrapper	startup_game_input		layout
 0049484C	4	honest	src/work8/audit_reloc/fix/src/0049484C.cpp	engine	sandwich: 2 unlabelled between 0049481C and 00494CF8				free
 00494850	1192	unmatched		engine	sandwich: 2 unlabelled between 0049481C and 00494CF8				
 00494CF8	260	honest	src/work8/lead/matched_1020/00494CF8.cpp	engine	sdk: albw-native area 'framework'				layout
@@ -16347,11 +16347,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00497E80	688	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
 00498130	60	unmatched		engine	sdk: albw-native area 'framework'				
 0049816C	56	honest	src/work8/lead/matched_1020/0049816C.cpp	engine	sdk: albw-native area 'framework'				layout
-004981A4	144	unmatched		engine	sdk: albw-native area 'framework'				
-00498234	8	honest	src/work5/templater/gen/func_00498234.cpp	engine	sandwich: 3 unlabelled between 004981A4 and 00498290				free
-0049823C	80	honest	src/work8/lead/matched_1020/0049823C_replace_prov1.cpp	engine	sandwich: 3 unlabelled between 004981A4 and 00498290				layout
-0049828C	4	honest	src/work8/lead/matched_1020/0049828C.cpp	engine	sandwich: 3 unlabelled between 004981A4 and 00498290				free
-00498290	76	unmatched		engine	sdk: albw-native area 'framework'				
+004981A4	144	unmatched		engine	sdk: albw-native area 'framework'	src/game/sead/controller_wrapper.cpp sead::ControllerWrapperBase::registerWith	startup_game_input		
+00498234	8	honest	src/work5/templater/gen/func_00498234.cpp	engine	sandwich: 3 unlabelled between 004981A4 and 00498290	src/game/sead/controller_wrapper.h sead::ControllerWrapperBase::isIdle	startup_game_input		free
+0049823C	80	honest	src/work8/lead/matched_1020/0049823C_replace_prov1.cpp	engine	sandwich: 3 unlabelled between 004981A4 and 00498290	src/game/sead/controller_wrapper.cpp sead::ControllerWrapperBase::ControllerWrapperBase	startup_game_input		layout
+0049828C	4	honest	src/work8/lead/matched_1020/0049828C.cpp	engine	sandwich: 3 unlabelled between 004981A4 and 00498290	src/game/sead/controller_wrapper.cpp sead::ControllerWrapperBase::~ControllerWrapperBase	startup_game_input		free
+00498290	76	unmatched		engine	sdk: albw-native area 'framework'	src/game/sead/controller_wrapper.cpp sead::ControllerWrapperBase::~ControllerWrapperBase	startup_game_input		
 004982DC	228	honest	src/work8/lead/matched_1020/004982DC.cpp	engine	sandwich: 1 unlabelled between 00498290 and 004983C0	src/game/sead/controller_mgr.cpp sead::AccelerometerAddon::calc	startup_input_frame		layout
 004983C0	76	hack	src/work8/perm_server/004983C0_match.cpp	engine	sdk: albw-native area 'framework'	src/game/sead/controller_mgr.h sead::AccelerometerAddon::AccelerometerAddon	startup_input_prepare		layout
 0049840C	100	hack	src/work8/sol2/variants/0049840C_0.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free

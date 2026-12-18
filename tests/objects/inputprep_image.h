@@ -7,7 +7,9 @@
 #include <cstdint>
 
 #include "block_image.h"
+#include "game/app/game_input.h"
 #include "game/sead/controller_mgr.h"
+#include "game/sead/controller_wrapper.h"
 #include "sound_image.h"
 #include "tasks_image.h"
 
@@ -102,8 +104,88 @@ inline void addon(BlockImage& img, const sead::AccelerometerAddon& a) {
     }
 }
 
-// The task and every block its prepare made, and the instance word.
-inline void write(BlockImage& img, const sead::ControllerMgr& m, const void* touchDevice) {
+constexpr uint32_t kGameInput = 0x007124F0;   // the game's input singleton and its disposer
+
+// A controller wrapper in the game's singleton (the game's vtable 0x006E6E20; the base's 0x006F6E2C once destroyed).
+inline void wrapper(BlockImage& img, W w, const sead::ControllerWrapper& r) {
+    sound_image::disposer(w, 0x006E6E20, r);
+    controllerBase(w.sub(0x10), r.base);
+    w.ptr(0x140, r.controller);
+    w.u8(0x144, r.isEnable);
+    sound_image::listNode(img, w, 0x148, r.node);
+    for (uint32_t i = 0; i < sizeof(r.padConfig); ++i)
+        w.u8(0x170 + i, r.padConfig[i]);
+}
+
+inline void settings(W w, const albw::InputSettings& s) {
+    w.u32(0, s.m00);
+    w.u32(4, s.m04);
+    w.u32(8, s.m08);
+    w.u32(0xC, s.m0C);
+    w.u32(0x10, s.m10);
+    w.u32(0x14, s.m14);
+    w.u32(0x18, s.m18);
+    w.u32(0x1C, s.m1C);
+    w.u16(0x20, s.m20);
+    w.u16(0x22, s.m22);
+    w.u16(0x24, s.m24);
+    for (uint32_t i = 0; i < sizeof(s.m26); ++i)
+        w.u8(0x26 + i, s.m26[i]);
+    w.u32(0x8C, s.m8C);
+    for (uint32_t i = 0; i < sizeof(s.m90); ++i)
+        w.u8(0x90 + i, s.m90[i]);
+    for (uint32_t i = 0; i < sizeof(s.m112); ++i)
+        w.u8(0x112 + i, s.m112[i]);
+    for (uint32_t i = 0; i < 4; ++i) {
+        w.u32(0x120 + 4 * i, s.m120[i]);
+        w.u32(0x138 + 4 * i, s.m138[i]);
+    }
+    w.u32(0x130, s.m130);
+    w.u16(0x134, s.m134);
+    w.u16(0x148, s.m148);
+    w.u32(0x14C, s.m14C);
+    for (uint32_t i = 0; i < sizeof(s.m150); ++i)
+        w.u8(0x150 + i, s.m150[i]);
+    w.u8(0x354, s.m354);
+}
+
+// The game's input singleton (game/app/game_input.h) and its two words.
+inline void gameInput(BlockImage& img, const albw::GameInput& g) {
+    W w = img.block(&g);
+    sound_image::disposer(w, 0x006EF62C, g);
+    for (int32_t i = 0; i < albw::GameInput::kWrappers; ++i)
+        wrapper(img, w.sub(0x10 + 0x190 * uint32_t(i)), *g.wrapper(i));
+    w.u32(0x650, g.m650);
+    w.u32(0x654, g.m654);
+    w.u32(0x658, g.m658);
+    w.u32(0x65C, g.m65C);
+    for (uint32_t i = 0; i < 4; ++i)
+        w.u32(0x660 + 4 * i, g.random.state[i]);
+    w.u8(0x670, g.m670);
+    w.u8(0x671, g.m671);
+    w.u8(0x672, g.m672);
+    w.u8(0x673, g.m673);
+    if (g.bufferSize)
+        settings(w.sub(0x674), g.settings);
+    w.u32(0xA74, g.bufferSize);
+    if (g.buffer)
+        img.block(g.buffer);   // made, never written
+    w.ptr(0xA78, g.buffer);
+    if (g.name == albw::GameInput::kDefaultName)
+        w.u32(0xA7C, 0x006FC390);
+    else
+        w.ptr(0xA7C, g.name);
+}
+
+inline void gameInputWords(BlockImage& img) {
+    W w = img.at(kGameInput);
+    w.u32(0, albw::GameInput::sInstance ? a3(albw::GameInput::sInstance) : 0);
+    w.u32(4, albw::GameInput::sSingletonDisposer_ ? a3(albw::GameInput::sSingletonDisposer_) : 0);
+}
+
+// The task and every block its prepare made, and the instance word; with `gameInputMade`, the game's input singleton
+// (when there is one) and its two words.
+inline void write(BlockImage& img, const sead::ControllerMgr& m, const void* touchDevice, bool gameInputMade = false) {
     W w = writeTask(img, m);
     sound_image::offsetList(img, w, 0xC0, m.devices);
     w.u32(0xD0, uint32_t(m.controllers.ptrNum));
@@ -128,6 +210,11 @@ inline void write(BlockImage& img, const sead::ControllerMgr& m, const void* tou
                            static_cast<const sead::TListNode<sead::ControllerAddon>*>(n)->data));
     }
     img.at(kInstance).u32(0, sead::ControllerMgr::sInstance ? a3(sead::ControllerMgr::sInstance) : 0);
+    if (gameInputMade) {
+        if (albw::GameInput::sInstance)
+            gameInput(img, *albw::GameInput::sInstance);
+        gameInputWords(img);
+    }
 }
 
 }  // namespace inputprep_image
