@@ -17,6 +17,40 @@ DirectResourceFactory::~DirectResourceFactory() {
     albw::notPorted(0x00689574);
 }
 
+// 0x00493250: the resource's own part, then its name "szs" (the SafeString literal at 0x00493370).
+DirectResource::DirectResource(uint32_t address3ds, uint32_t size_, void* buffer_) : Resource(address3ds) {
+    ext.copy(SafeString("szs"));
+    if (buffer_) {
+        size = size_;
+        buffer = buffer_;
+    } else {
+        size = (size_ + 0x1F) & ~0x1Fu;
+        buffer = nullptr;
+    }
+}
+
+// 0x0048BFBC
+Resource::~Resource() {
+    if (ResourceMgr::sInstance)
+        ResourceMgr::sInstance->unregisterResource(this);
+}
+
+// 0x004929B8
+ResourceFactory::~ResourceFactory() {
+    if (ResourceMgr::sInstance)
+        ResourceMgr::sInstance->unregisterFactory(this);
+}
+
+// 0x0049A778
+LoadedResource* ResourceFactory::create_(const ResourceLoadArg& arg) {
+    albw::notPorted(0x0049A778);
+}
+
+// 0x0049A690
+LoadedResource* ResourceFactory::createInto_(const ResourceLoadArg& arg, Resource* into) {
+    albw::notPorted(0x0049A690);
+}
+
 ResourceMgr* ResourceMgr::instance() { return sInstance; }
 
 // 0x0010C894 sead::ResourceMgr::createInstance. With no room the instance stays null.
@@ -57,6 +91,100 @@ void ResourceMgr::registerFactory(ResourceFactory* factory, const SafeString& ex
 // 0x0048B9D0 past its check: the manager's destructor deletes its default factory; not ported.
 void ResourceMgr::deleteSingleton_() {
     albw::notPorted(0x0048B9D0);
+}
+
+namespace {
+// The compare loop in 0x0048B814 and 0x0048BB48: the same pointer, or the same characters up to the end of both (signed
+// bytes, as the original reads them); texts that agree for more than the limit count as different.
+bool sameName(const char* a, const char* b) {
+    if (a == b)
+        return true;
+    for (int32_t i = 0; i <= SafeString::kMaximumLength; ++i) {
+        const signed char x = static_cast<signed char>(a[i]);
+        const signed char y = static_cast<signed char>(b[i]);
+        if (x != y)
+            return false;
+        if (x == 0)
+            return true;
+    }
+    return false;
+}
+}  // namespace
+
+// 0x0048B814
+ResourceFactory* ResourceMgr::findFactory(const SafeString& key) {
+    for (const ListNode* node = factories.front(); node != factories.end(); node = node->next) {
+        ResourceFactory* factory = static_cast<const TListNode<ResourceFactory>*>(node)->data;
+        factory->ext.assureTermination();
+        factory->ext.assureTermination();
+        key.assureTermination();
+        if (sameName(factory->ext.cstr(), key.cstr()))
+            return factory;
+    }
+    return defaultFactory;
+}
+
+// 0x0048B994
+void ResourceMgr::unregisterFactory(ResourceFactory* factory) {
+    if (!factory)
+        albw::originalFaults(0x0048B9A8, "a null factory: its list is read at +0x1C");
+    if (factory->listNode.list) {
+        factory->listNode.list = nullptr;
+        factory->listNode.erase_();
+        --factories.count;
+    }
+}
+
+// 0x0048BAB8
+void ResourceMgr::unregisterResource(Resource* resource) {
+    if (!resource)
+        albw::originalFaults(0x0048BACC, "a null resource: its list is read at +0x1C");
+    if (resource->listNode.list) {
+        resource->listNode.list = nullptr;
+        resource->listNode.erase_();
+        --list28.count;
+    }
+}
+
+// 0x0048BB48
+LoadedResource* ResourceMgr::load(ResourceMgr* mgr, const ResourceLoadArg& arg, const SafeString& ext,
+                                  Resource* buffer) {
+    FixedSafeString<32> extension;
+    const char* key;
+    if (buffer) {
+        key = ext.cstr();
+    } else {
+        if (!splitExtension(extension, arg.path))
+            return nullptr;
+        if (!mgr)
+            albw::originalFaults(0x0048BBB0, "no resource manager: its list at +0x28 is read");
+        Resource* found = nullptr;
+        for (const ListNode* node = mgr->list28.front(); node != mgr->list28.end(); node = node->next) {
+            Resource* candidate = static_cast<const TListNode<Resource>*>(node)->data;
+            candidate->ext.assureTermination();
+            candidate->ext.assureTermination();
+            extension.assureTermination();
+            if (sameName(candidate->ext.cstr(), extension.cstr())) {
+                found = candidate;
+                break;
+            }
+        }
+        if (found) {
+            buffer = found;
+            key = ext.cstr();
+        } else {
+            key = extension.cstr();
+        }
+    }
+    ResourceFactory* factory = arg.factory;
+    if (!factory) {
+        if (!mgr)
+            albw::originalFaults(0x0048B820, "no resource manager: its factories are read at +0x14");
+        factory = mgr->findFactory(SafeString(key));
+    }
+    if (!factory)
+        albw::originalFaults(0x0048BC78, "no factory: its vtable is read");
+    return buffer ? factory->createInto_(arg, buffer) : factory->create_(arg);
 }
 
 // 0x0048B7E4

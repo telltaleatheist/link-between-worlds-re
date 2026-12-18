@@ -2,7 +2,9 @@
 #ifndef ALBW_GAME_SEAD_SAFE_STRING_H
 #define ALBW_GAME_SEAD_SAFE_STRING_H
 
+#include <cstdarg>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 namespace sead {
@@ -17,6 +19,10 @@ public:
     SafeString() : str(cNullChar) {}
     SafeString(const char* str_) : str(str_) {}   // implicit, as sead's own
     const char* cstr() const { return str; }
+
+    // Slot +0x08 (0x006916EC): a plain SafeString has nothing to make sure of. Where the original calls the slot on
+    // a string that may be a FixedSafeString, ours calls this and that class's own.
+    void assureTermination() const {}
 
     // The length the inlined copies count: up to kMaximumLength characters; a text longer than that counts as empty
     // (0x0010D3F0, 0x0010D78C, 0x0010CAE0, 0x0010D638).
@@ -58,6 +64,9 @@ public:
     }
     const char* cstr() const { return buffer; }
 
+    // Slot +0x08 (0x00691BD0): the last byte of the buffer made a zero.
+    void assureTermination() { buffer[N - 1] = '\0'; }
+
     // copy(), inlined at each use: at most N - 1 characters, then a terminating zero.
     void copy(const SafeString& src) {
         int32_t length = src.calcLength();
@@ -69,6 +78,48 @@ public:
 
     char buffer[N];   // +0x0C
 };
+
+// sead's FormatFixedSafeString<N> as 0x00689650 builds it for N = 256 (vtable 0x006F6FAC): a fixed string whose
+// text is the formatted arguments. The C runtime's vsnprintf (0x0010013C) is the host's (FIX (A), docs/fixes.md);
+// when it reports an error or a text that did not fit, the last byte is made a zero, as 0x00111A20 does.
+template <int32_t N>
+class FormatFixedSafeString : public FixedSafeString<N> {
+public:
+    FormatFixedSafeString() = default;
+#if defined(__GNUC__)
+    __attribute__((format(printf, 2, 3)))
+#endif
+    explicit FormatFixedSafeString(const char* format_, ...) {
+        va_list args;
+        va_start(args, format_);
+        vformat(format_, args);
+        va_end(args);
+    }
+#if defined(__GNUC__)
+    __attribute__((format(printf, 2, 3)))
+#endif
+    void format(const char* format_, ...) {
+        va_list args;
+        va_start(args, format_);
+        vformat(format_, args);
+        va_end(args);
+    }
+
+private:
+    void vformat(const char* format_, va_list args) {   // 0x00111A20
+        int32_t written = std::vsnprintf(this->buffer, static_cast<std::size_t>(N), format_, args);
+        if (written < 0 || written >= N)
+            this->buffer[N - 1] = '\0';
+    }
+};
+
+// 0x00691568: the index of the last place in `haystack` where `needle` starts, or -1 when there is none. An empty
+// needle is found at the end. Both strings are made sure of their end first.
+int32_t rfind(const SafeString& haystack, const SafeString& needle);
+
+// 0x0049B570: the text after the last '.' of `path`, put in `out` (cut to fit), when no '/' follows that dot. Returns
+// false, and leaves `out` empty, when there is no dot or a '/' follows it.
+bool splitExtension(FixedSafeString<32>& out, const SafeString& path);
 
 }  // namespace sead
 

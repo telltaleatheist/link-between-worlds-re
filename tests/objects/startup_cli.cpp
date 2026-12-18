@@ -47,6 +47,7 @@
 #include "sound_image.h"
 #include "audioprep_image.h"
 #include "inputprep_image.h"
+#include "boot_ops.h"
 #include "soundprep_image.h"
 #include "tasks_image.h"
 
@@ -569,7 +570,7 @@ std::string ptrArray(const sead::PtrArrayImpl& p, const void* own, uint32_t ownA
 }
 
 std::string slot(const albw::ResourceSlot& s, uint32_t at) {
-    return " s" + hex(addrOf(s.heap)) + "," + hex(s.m04) + "," + hex(s.m08) + "," + ptrArray(s.resources, s.buffer, at + 0x18);
+    return " s" + hex(addrOf(s.heap)) + "," + hex(addrOf(s.subHeap)) + "," + hex(addrOf(s.archiveHeap)) + "," + ptrArray(s.resources, s.buffer, at + 0x18);
 }
 
 std::string vramSlots(const albw::VramSlots* v) {
@@ -613,8 +614,8 @@ std::string resourceRoot() {
     }
     out += " r" + hex(r->m1FA0) + "," + hex(uint32_t(r->current)) + "," + hex(addrOf(r->currentHeap)) + "," +
            hex(current) + "," + hex(addr(r->vramSlots)) + "," + hex(heapOf(r->cs)) + "," + hex(addr(r->anyDevice));
-    for (uint32_t w : r->m1FD4)
-        out += "," + hex(w);
+    for (const albw::ArchiveRecord* record : r->records)
+        out += "," + hex(addr(record));
     return out + vramSlots(r->vramSlots) + anyDevice(r->anyDevice);
 }
 
@@ -765,7 +766,9 @@ int main() {
         words >> std::hex >> m >> k;
         std::string answer = "-";
         std::vector<const Heap*> heaps;
-        if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes
+        if (objtest::bootOp(text, root(), gCalls, answer, blocks, heaps)) {
+            // the engine singleton and the boot records (tests/objects/startup_boot.py)
+        } else if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes
             static sead::Arena arena;
             nn::os::SetDeviceMemorySize(kDeviceSize);
             sead::Framework::InitializeArg arg;

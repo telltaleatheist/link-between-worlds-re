@@ -2931,3 +2931,29 @@ address	status	ported_where	reaching_tests	story	note
 0057E178	full	src/game/sead/controller_mgr.cpp sead::ControllerMgr::getControlDevice	startup_input_frame	ALBW-150	the miss is not run: the manager's one device is the one searched for
 005EDD90	full	src/game/sead/controller_mgr.cpp kInvalidPointer, kInvalidPointerS32	startup_input_prepare	ALBW-147	the static initializer, as the constants it stores; checked through the controller it fills
 006887A8	full	src/game/sead/controller_mgr.cpp sead::createControllerMgr	startup_input_prepare	ALBW-147	
+0014A834	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::createInstance	startup_boot	ALBW-136	
+0014A898	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::deleteSingleton_ (the deleting destructor)	startup_boot	ALBW-136	the older singleton destroyed while the instance is another is not run
+0014A9B4	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::setM28	startup_boot	ALBW-136	the word kept at +0x28 is read by nothing here, so a wrong store is not seen
+0014AE80	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::EngineSingleton	startup_boot	ALBW-136	
+001E06D0	full	src/game/app/resource_root.cpp albw::ResourceRoot::makeBootRecord	startup_boot	ALBW-136	the file-exists answer true goes through 0x0048C590, not ported, and the record's name copy and slot writes after the loader are not run
+001E1228	full	src/game/app/resource_root.cpp albw::ResourceRoot::makeRecord	startup_boot	ALBW-136	the factory's loader 0x0049A690 and 0x0049A778 is not ported: the load stops there; the record's name copy after it is not run
+00297C44	full	src/game/app/engine_singleton.cpp albw::BootLocale::BootLocale	startup_boot	ALBW-136	
+00489CE0	partial	src/game/sead/file_device.cpp sead::AnyFileDevice::tryIsExistFile	startup_boot	ALBW-136	answers 0 without permission or an answer place; otherwise 0x0048C590 (not ported) stops
+0048B814	full	src/game/sead/resource_mgr.cpp sead::ResourceMgr::findFactory	startup_boot	ALBW-136	its other caller, 0x0048BA98, is not in this story
+0048B994	full	src/game/sead/resource_mgr.cpp sead::ResourceMgr::unregisterFactory	startup_boot	ALBW-136	
+0048BAB8	full	src/game/sead/resource_mgr.cpp sead::ResourceMgr::unregisterResource	startup_boot	ALBW-136	
+0048BB48	partial	src/game/sead/resource_mgr.cpp sead::ResourceMgr::load	startup_boot	ALBW-136	the branch with no buffer (its only caller 0x001E13F0 always gives one) is ported, not run
+0048BD40	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::EngineSingleton (the second listener put in the list)	startup_boot	ALBW-136	the already-registered paths are not run: the listener is new
+0048BFBC	full	src/game/sead/resource_mgr.cpp sead::Resource::~Resource	startup_boot	ALBW-136	named only by a vtable word: not run; preserved
+004929B8	full	src/game/sead/resource_mgr.cpp sead::ResourceFactory::~ResourceFactory	startup_boot	ALBW-136	
+00493250	full	src/game/sead/resource_mgr.cpp sead::DirectResource::DirectResource	startup_boot	ALBW-136	
+0049338C	full	src/game/sead/resource_mgr.cpp sead::DirectResource (its destructor is Resource's)	startup_boot	ALBW-136	named only by a vtable word: not run; preserved
+0049B570	full	src/game/sead/safe_string.cpp sead::splitExtension	startup_boot	ALBW-136	its only caller, 0x0048BBA8, is in the branch with no buffer: tested alone
+0049F76C	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::setM28 (the task given back, inlined)	startup_boot	ALBW-136	the render task's slot +0x44 (0x0048FDA4) is not ported
+00688938	full	src/game/app/engine_singleton.h albw::EngineListener::~EngineListener (second listener)	startup_boot	ALBW-136	
+00688A00	full	src/game/app/engine_singleton.h albw::EngineListener::~EngineListener (first listener)	startup_boot	ALBW-136	the first listener registered is not run: nothing in this story registers it
+0068950C	full	src/game/sead/resource_mgr.h sead::ArchiveResourceFactory (its destructor is ResourceFactory's)	startup_boot	ALBW-136	named only by a vtable word: not run; preserved
+00689650	full	src/game/sead/safe_string.h sead::FormatFixedSafeString<N>::format	startup_boot	ALBW-136	the C runtime's vsnprintf is the host's (FIX (A))
+0068B380	full	src/game/sead/delegate.h sead::Delegate1::invoke	startup_boot	ALBW-136	delegates are native C++ (#865); the virtual-member and null-object forms are not run
+00691568	full	src/game/sead/safe_string.cpp sead::rfind	startup_boot	ALBW-136	called alone: its caller 0x0049B570 is the only one
+00691BD0	full	src/game/sead/safe_string.h sead::FixedSafeString<N>::assureTermination	startup_boot	ALBW-136	

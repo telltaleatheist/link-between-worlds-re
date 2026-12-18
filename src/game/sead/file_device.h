@@ -60,6 +60,10 @@ public:
     ~AnyFileDevice() override;   // 0x0048C678 (vtable slot 0): not ported, stops the program
     // 0x00109470: false when the array is full.
     bool addDevice(FileDevice* device);
+    // 0x00489CE0, inlined as the original calls it through the base's slot +0x4C: nothing (0) unless the device
+    // allows access and an answer place is given; otherwise the device's own slot +0x4C (0x0048C590): not ported,
+    // stops the program.
+    uint32_t tryIsExistFile(int8_t* isExist, const SafeString& path);
 
     PtrArray<FileDevice> devices;   // +0x50
     uint32_t m5C = 0;               // +0x5C

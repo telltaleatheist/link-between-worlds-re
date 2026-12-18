@@ -106,4 +106,12 @@ void FileDeviceMgr::deleteSingleton_() {
     albw::notPorted(0x0048E43C);
 }
 
+// 0x00489CE0
+uint32_t AnyFileDevice::tryIsExistFile(int8_t* isExist, const SafeString& path) {
+    if (!permission || !isExist)
+        return 0;
+    (void)path;
+    albw::notPorted(0x0048C590);
+}
+
 }  // namespace sead

@@ -93,6 +93,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-127 | 26 | 2.50 |
 | ALBW-128 | 51 | 3.71 |
 | ALBW-135 | 27 | 3.42 |
+| ALBW-136 | 24 | 5.14 |
 | ALBW-138 | 26 | 2.96 |
 | ALBW-139 | 12 | 3.33 |
 | ALBW-140 | 6 | 3.42 |
@@ -154,6 +155,8 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00493800` | src/game/sound/sound_effects.cpp albw::sound::makeEffect | kinds 0, 5, 6 and 7 or more (kind 0 goes where 7 and up go); kinds 1 to 4, the processor-side effects, stop as not ported: no call reaches them (its two calls, in 0x0025B1B4, ask for 5 and 6) |
 | `0049D4A8` | src/game/sead/task_mgr.cpp sead::TaskMgr::createTask | the linked group (0x0049D604 to 0x0049D744) stops: nothing in the start-up makes a linked task |
 | `0048D288` | src/game/sead/controller_mgr.cpp sead::ControllerMgr::prepare | the default path checked; the Parameter path (no caller gives one) is not run |
+| `00489CE0` | src/game/sead/file_device.cpp sead::AnyFileDevice::tryIsExistFile | answers 0 without permission or an answer place; otherwise 0x0048C590 (not ported) stops |
+| `0048BB48` | src/game/sead/resource_mgr.cpp sead::ResourceMgr::load | the branch with no buffer (its only caller 0x001E13F0 always gives one) is ported, not run |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** none is marked yet. Our mixer replaces the sound chip's work and the platform layer the SDK services (`docs/platform-replacements.md`), but no row has been tied to an address of ours; a row set to `replacement` in `docs/ported.tsv` is reported apart by `tools/port_progress.py` once one is.
 

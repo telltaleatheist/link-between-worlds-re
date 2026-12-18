@@ -1011,3 +1011,154 @@ def input_frame(c):
     ts += [i / 128 + 1 / 256 for i in range(0, 128, 7)]
     cases += [(NORMAL, ['iatan %x' % _f(t) for t in ts])]
     startup_run.run(c, 'startup_input_frame', cases, waive=INPUT_FRAME_WAIVE, functions=INPUT_FRAME_FUNCTIONS)
+
+
+BOOT_FUNCTIONS = [(0x0014A834, 100), (0x0014A898, 232), (0x0014A9B4, 20), (0x0014AE80, 352), (0x001E06D0, 1060),
+                  (0x001E1228, 720), (0x00297C44, 484), (0x00489CE0, 36), (0x0048B814, 164), (0x0048B994, 60),
+                  (0x0048BAB8, 60), (0x0048BB48, 372), (0x0048BD40, 156), (0x0048BFBC, 56), (0x004929B8, 56),
+                  (0x00493250, 316), (0x0049338C, 56), (0x0049B570, 552), (0x0049F76C, 36), (0x00688938, 88),
+                  (0x00688A00, 88), (0x0068950C, 4), (0x00689650, 108), (0x0068B380, 88), (0x00691568, 388),
+                  (0x00691BD0, 24)]
+# What no case reaches, and why. Callers were counted by a scan of code.bin for branches and words naming each
+# function: 0x0048BB48 has one (0x001E13F0, in 0x001E1228, which always gives it a buffer), 0x0049B570 one (0x0048BBA8,
+# in the branch that has no buffer), 0x0048B814 two (0x0048BA98, 0x0048BC74), 0x00493250 one (0x001E1334), 0x0048BD40
+# one (0x0014AFBC), 0x0049F76C one (a branch at 0x0014A9C0), 0x0048BFBC, 0x0049338C and 0x0068950C only as words in
+# vtables (0x006F50C8, 0x006F6704, 0x006F6F0C).
+BOOT_LITERAL = 'words of a jump table or literal pool, not code'
+BOOT_GUARD = 'the guard of a run-time static: it answers 0 only when another thread finished the set-up (one thread)'
+BOOT_CAP = ('a text past 0x40000 characters reads as empty (every scan is capped there): this one is a literal of the '
+            'binary, or has been found to hold a dot, so its length is below the cap')
+BOOT_TAIL = ('the text from the dot: the dot lies inside the text (found by the scan that came first), so neither '
+             'tail is cut off')
+BOOT_COMPARE = ('0x00691568 compares as many characters as the needle has, and the haystack has at least as many past '
+                'the position tried: neither text ends before the compare does')
+BOOT_FRESH = ('the second listener (0x0048BD40) is made by the constructor 0x0014AE80, so it is never registered and '
+              'has no list yet')
+BOOT_VTABLE = ('a function named only by a vtable word: nothing here makes the object it belongs to (preserved; the '
+               'vtable is not ported)')
+BOOT_NO_BUFFER = ('0x0048BB48 is called only by 0x001E13F0, which always passes the resource it made on its stack: the '
+                  'branch with none, and the factory chosen by the file name, never run')
+BOOT_DELEGATE = ('the two delegates are non-virtual members of the singleton with an object: the null object and the '
+                 'virtual member forms never occur')
+BOOT_EXISTS = ('the check that the file exists answers true only through 0x0048C590 (the file device, not ported: it '
+               'stops the program); the other answers are all tested')
+BOOT_GAP = ('TEST GAP: reachable, but no case does it (a second, older singleton destroyed while the instance is another; '
+            'the first listener registered, which nothing in this story does; a name past 0x40000 characters, which the '
+            'harness cannot run)')
+BOOT_WRAP = 'the address of the member is never 0 (an object at 0xFFFFFFDC would wrap)'
+BOOT_LOADER = ('after the loader of the factory (slots +0x10 and +0x14, 0x0049A778 and 0x0049A690, not ported): both sides stop '
+               'there, so what follows it, and a resource or factory that the loader would put in a list, never runs')
+BOOT_SLOT44 = ('slot +0x44 of the render task (0x0048FDA4) is not ported: the call stops the program on both sides')
+# Reachable and not tested: the largest-buffer branch of 0x001E1228 (its one caller, 0x001E06D0, passes no heap), the
+# default of 0x0048B814 when nothing matches (the default is the first factory, so a wrong answer is the same), the
+# store of 0x0014A9B4 (read by nothing here), the paths and arguments the boot record hands the loader (the loader is
+# not ported, so a wrong path such as "Archives/" is not seen), the record's name copy and its two bytes (after
+# the loader), and 0x0048BAB8 with a resource in a list (only the loader puts one there).
+BOOT_WAIVE = (
+    _w(BOOT_GAP, (0x0014A8B4, 'held'), (0x0014A92C, 'failed'), *_runs(0x0014A930, 0x0014A954), (0x00688950, 'held'),
+       (0x00688A18, 'failed'), *_runs(0x00688A1C, 0x00688A44), (0x001E09A8, 'failed'), (0x001E09B4, 'failed'),
+       (0x001E09AC, 'run'), (0x001E09B8, 'run'), (0x00297CCC, 'failed'), (0x00297D7C, 'failed')) +
+    [(0x0014A8EC, 'held'), (0x00688964, 'held')] +    # a registered listener always has its list
+    _w(BOOT_WRAP, (0x0014AF00, 'held'), (0x0014AF08, 'held'), (0x0014AF60, 'held')) +
+    _w(BOOT_GUARD, (0x001E1418, 'held')) +
+    _w(BOOT_LITERAL, *_runs(0x001E076C, 0x001E0778), *_runs(0x001E0AB4, 0x001E0AB8), *_runs(0x001E0AC0, 0x001E0AD0),
+       *_runs(0x001E0AD8, 0x001E0AE0), *_runs(0x001E14E0, 0x001E14E4), *_runs(0x00297E04, 0x00297E04),
+       *_runs(0x00297E18, 0x00297E20), (0x0049B78C, 'run'), (0x00493370, 'run')) +
+    _w(BOOT_EXISTS, (0x001E08D4, 'failed'), (0x001E08D8, 'run')) +
+    _w(BOOT_CAP, (0x00297CD0, 'run'), (0x00297CD8, 'failed'), (0x00297CDC, 'run'), (0x00297D80, 'run'),
+       (0x00297D88, 'failed'), (0x00297D8C, 'run'), (0x00297CF0, 'held'), (0x00297DA0, 'held'), (0x004932F4, 'failed'),
+       (0x004932F8, 'run'), (0x00493300, 'failed'), (0x00493304, 'run'), (0x00493318, 'held'),
+       (0x0048B868, 'failed'), (0x0048B86C, 'failed'), (0x0048B870, 'held'), (0x0048B888, 'failed'),
+       *_runs(0x0048B88C, 0x0048B894), (0x00691668, 'held'), (0x0069166C, 'held'), (0x00691670, 'held'),
+       (0x006915B4, 'failed'), (0x006915F4, 'failed'),
+       (0x0049B590, 'failed'), (0x0049B594, 'failed'), (0x0049B598, 'failed'), *_runs(0x0049B59C, 0x0049B5C8),
+       (0x0049B620, 'failed'), (0x0049B624, 'run'), (0x0049B62C, 'failed'), (0x0049B630, 'run'),
+       (0x0049B690, 'failed'), (0x0049B6DC, 'failed'), (0x0049B6E0, 'run'), (0x0049B6E8, 'failed'),
+       (0x0049B6EC, 'run'), (0x0049B73C, 'failed'), (0x0049B740, 'run'), (0x0049B748, 'failed'), (0x0049B74C, 'run')) +
+    _w(BOOT_TAIL, (0x0049B63C, 'failed'), (0x0049B640, 'failed'), (0x0049B648, 'held'), (0x0049B64C, 'failed'),
+       (0x0049B6F4, 'failed'), (0x0049B6F8, 'failed'), (0x0049B700, 'held'), (0x0049B704, 'failed')) +
+    _w(BOOT_COMPARE, (0x0069168C, 'held'), (0x00691690, 'held'), (0x00691694, 'held'), (0x0069169C, 'held'),
+       (0x006916A8, 'held')) +
+    _w(BOOT_FRESH, (0x0048BD58, 'failed'), *_runs(0x0048BD5C, 0x0048BD80), (0x0048BD94, 'held'),
+       (0x0048BD98, 'failed'), *_runs(0x0048BD9C, 0x0048BDAC)) +
+    _w(BOOT_NO_BUFFER, (0x0048BB94, 'held'), *_runs(0x0048BBA0, 0x0048BC44), (0x0048BC54, 'failed'),
+       *_runs(0x0048BC58, 0x0048BC74), (0x0048BC80, 'held'), *_runs(0x0048BC94, 0x0048BCAC)) +
+    _w(BOOT_VTABLE, *_runs(0x0048BFBC, 0x0048BFE8), *_runs(0x0049338C, 0x004933B8), (0x0068950C, 'run')) +
+    _w(BOOT_LOADER, *_runs(0x001E0964, 0x001E0AA8), *_runs(0x001E0AE4, 0x001E0AE8), *_runs(0x001E13F4, 0x001E14BC),
+       (0x0048B9B0, 'held'), (0x0048BAC4, 'held'), (0x0048BAC8, 'failed'), *_runs(0x0048BAD0, 0x0048BAF0),
+       *_runs(0x004929B8, 0x004929E4)) +
+    _w(BOOT_SLOT44, *_runs(0x0049F784, 0x0049F78C)) +
+    _w(BOOT_DELEGATE, (0x0068B38C, 'held'), (0x0068B398, 'failed'), *_runs(0x0068B39C, 0x0068B3AC),
+       (0x0068B3BC, 'failed'), *_runs(0x0068B3C0, 0x0068B3C4), *_runs(0x0068B3D0, 0x0068B3D4)))
+
+
+@test('startup_boot', sources=startup_run.SOURCES + ME)
+def boot_records(c):
+    """The engine singleton (0x0014A834, 0x0014A898, 0x0014AE80, its locale names 0x00297C44 and its two listeners) and
+    the boot records the root task registers (0x001E06D0, 0x001E1228, with the resource manager's load 0x0048BB48 and the
+    helpers it reaches), on both sides (tests/objects/startup_boot.py): the singleton made in heaps of every size and
+    deleted directly, through its heap and with its listeners already gone; the five records by number with names as
+    their callers give them, the root's current slot and heap, up to the factory's loader (0x0049A778, 0x0049A690, not
+    ported), where both sides stop and the blocks written so far are compared; the helpers the lookup branch reaches
+    are called alone with the kind of text it gives them (0x0049B570, 0x00691568, 0x0048B814). Every block written is
+    compared byte for byte."""
+    cases = ([(NORMAL, ['bsing %x' % n]) for n in (0x10,0x100,0x1100,0x1140,0x1150,0x1158,0x1160,0x1180,0x11a0,0x1200,0x1300,0x11000,0x11140,0x11160,0x11200,0x12000,0x20000)] + [
+     (NORMAL, ['bsing 20000', 'bagain']),
+     (NORMAL, ['bsing 20000', 'bdel']),
+     (NORMAL, ['bdel']),
+     (NORMAL, ['bheap']),
+     (NORMAL, ['bsing 20000', 'bheap']),
+     (NORMAL, ['bsing 20000', 'bsing 20000']),
+     (NORMAL, ['bsing 20000', 'bsing 20000', 'bsing 20000']),
+     (NORMAL, ['bsing 20000', 'blis 0']),
+     (NORMAL, ['bsing 20000', 'blis 1']),
+     (NORMAL, ['bsing 20000', 'binv 5']),
+     (NORMAL, ['ktask r 20000', 'kinst', 'bsing 20000', 'binv 5']),
+     (NORMAL, ['bsing 20000', 'brec 0 Boot.szs', 'brec 1 Boot.szs', 'brec 2 Boot.szs', 'brecf 4 Boot']),
+     (NORMAL, ['bsing 20000', 'brecf 3 Boot']),
+     (NORMAL, ['bsing 20000', 'bperm0', 'brecf 3 Boot']),
+     (NORMAL, ['bsing 20000', 'bperm0', 'brec 3 Boot']),
+     (NORMAL, ['bsing 20000', 'brec 2 Boot.szs']),
+     (NORMAL, ['bsing 20000', 'brec 2 A.szs']),
+     (NORMAL, ['bsing 20000', 'brec 2 ' + 'a' * 300]),
+     (NORMAL, ['bsing 20000', 'brec 1 ' + 'a' * 300]),
+     (NORMAL, ['bsing 20000', 'brecf 4 ' + 'a' * 300]),
+     (NORMAL, ['bsing 20000', 'brec 2 ']),
+     (NORMAL, ['bsing 20000', 'brec 2 Boot.szs']),
+     (NORMAL, ['bsing 20000', 'brec 2 Boot.szs']),
+     (NORMAL, ['bsing 20000', 'brec 2 Boot.szs']),
+     (NORMAL, ['bsing 20000', 'brec 4 Boot.szs']),
+     (NORMAL, ['bsing 20000', 'brec 5 A.szs']),
+     (NORMAL, ['bsing 20000', 'brec 6 A.szs']),
+     (NORMAL, ['bsing 20000', 'brec 7 A.szs']),
+     (NORMAL, ['brec 0 A.szs']),
+     (NORMAL, ['brec 1 A.szs']),
+     (NORMAL, ['brec 3 A.szs']),
+     (NORMAL, ['brec 2 A.szs', 'brec 4 A.szs']),
+     (NORMAL, ['bsing 20000', 'bany0', 'brec 3 A.szs']),
+     (NORMAL, ['bsing 20000', 'bcur 0', 'brec 2 A.szs']),
+     (NORMAL, ['bsing 20000', 'bcur 100', 'brec 4 A.szs']),
+     (NORMAL, ['bsing 20000', 'bcur 100000', 'brec 4 A.szs']),
+     (NORMAL, ['bsing 20000', 'bcur 100000', 'brec 2 A.szs']),
+     (NORMAL, ['bsing 20000', 'bnomgr', 'brec 2 A.szs']),
+     (NORMAL, ['bsing 20000', 'bmake Archive/X.szs']),
+     (NORMAL, ['bsing 20000', 'bcur 60000', 'bmake Archive/X.szs']),
+     (NORMAL, ['bsing 20000', 'bcur 40000', 'bmake Archive/X.szs']),
+     (NORMAL, ['bsing 20000', 'bcur 0', 'bmake Archive/X.szs']),
+     (NORMAL, ['bsing 20000', 'bmake Archive/X.szs']),
+     (NORMAL, ['bsing 20000', 'bmake Archive/X.szs']),
+     (NORMAL, ['bfind ', 'bfind szs', 'bfind sarc', 'bfind x']),
+     (NORMAL, ['bunreg 0']),
+     (NORMAL, ['bunreg 1']),
+     (NORMAL, ['bunreg 2']),
+    ]
+    + [(NORMAL, ['bsplit ' + t]) for t in ('a.szs', 'dir/a.b/c', 'noext', '.hidden', 'a.', 'x/.y', 'a.b.c', '', 'q/r.sarc', 'a' * 40 + '.' + 'b' * 40)]
+    + [(NORMAL, ['brfind %s|%s' % (h, n)]) for h, n in [('a.b/c.d','.'),('abc','abc'),('abc','abcd'),('abc',''),('','x'),('',''),('abcabc','bc'),('abcabc','cab'),('abcabd','abd'),('ab','b'),('a','a'),('aaa','aa'),('x.y','.y'),('/./','./'),('a'*60,'a'*30+'b'),('same','same')]]
+    + [(NORMAL, ['bsplit ' + t]) for t in ('x.y.z/w', 'a/b.c/d', '.', '..', 'a./b', 'dir.d/f.e', 'f.' + 'e'*40, 'f.' + 'e'*31, 'f.' + 'e'*32)]
+    + [(NORMAL, ['brfind ' + h + '|' + n]) for h, n in (('a' * 0x40001, '.'), ('.', 'a' * 0x40001), ('ab.' + 'c' * 0x40001, '.'))]
+    + [(NORMAL, ['bsplit ' + t]) for t in ('x' * 0x40001, 'x.' + 'y' * 0x40001, 'x/' + 'y' * 0x40001 + '.z')]
+    + [(NORMAL, ['bsing 20000', 'bcur 100', 'brec 2 A.szs']), (NORMAL, ['bsing 20000', 'bcur 100', 'bmake Archive/X.szs']), (NORMAL, ['bsing 20000', 'bcur 51000', 'bmake Archive/X.szs']), (NORMAL, ['bsing 20000', 'bcur 100', 'bmake Archive/X.szs'])]
+    + [(NORMAL, ['bsing 20000', 'bslot %s' % v, 'brec %s A.szs' % i]) for v in ('3', '6', '7', '9', 'ffffffff') for i in (2, 4)]
+    + [(NORMAL, ['bsing 20000', 'bslot 9', 'bcur 100000', 'brec 4 A.szs']), (NORMAL, ['bsing 20000', 'bslot 9', 'bmake Archive/X.szs'])]
+    + [(NORMAL, ['bsing 20000', 'blis 1', 'bdel']), (NORMAL, ['bsing 20000', 'blis 0', 'bdel']), (NORMAL, ['bsing 20000', 'blis 1', 'blis 0', 'bheap'])])
+    startup_run.run(c, 'startup_boot', cases, waive=BOOT_WAIVE, functions=BOOT_FUNCTIONS)

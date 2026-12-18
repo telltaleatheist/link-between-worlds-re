@@ -59,12 +59,13 @@ import startup_sound  # noqa: E402
 import startup_soundprep  # noqa: E402
 import startup_audioprep  # noqa: E402
 import startup_inputprep  # noqa: E402
+import startup_boot  # noqa: E402
 import gpumem_run  # noqa: E402
 import ctr_kernel  # noqa: E402
 
 ROOT = native.ROOT
-GAME = ['src/game/app/app_framework.cpp', 'src/game/app/main_singletons.cpp', 'src/game/app/resource_root.cpp',
-        'src/game/common/not_ported.cpp', 'src/game/graphics/display.cpp', 'src/game/graphics/gpu_memory.cpp',
+GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', 'src/game/app/main_singletons.cpp', 'src/game/app/resource_root.cpp',
+        'src/game/common/mem_copy.cpp', 'src/game/common/not_ported.cpp', 'src/game/graphics/display.cpp', 'src/game/graphics/gpu_memory.cpp',
         'src/game/graphics/gpu_start.cpp', 'src/game/graphics/gx_allocator.cpp', 'src/game/sdk/ctr_host.cpp', 'src/game/sdk/kernel.cpp',
         'src/game/sdk/os_sync.cpp',
         'src/game/sdk/gx.cpp', 'src/game/sdk/os_memory.cpp', 'src/game/sead/disposer.cpp', 'src/game/sead/exp_heap.cpp',
@@ -77,10 +78,10 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/main_singletons.cpp', 's
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
         'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sdk/input_library.cpp',
         'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp']
-CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp'] + GAME
+CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp', 'tests/objects/boot_ops.cpp'] + GAME
 SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
-                         'src/game/app/app_framework.h', 'src/game/app/main_singletons.h',
+                         'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/main_singletons.h',
                          'src/game/app/resource_root.h', 'src/game/common/not_ported.h',
                          'src/game/graphics/display.h', 'src/game/graphics/gpu_memory.h', 'src/game/graphics/gpu_start.h',
                          'src/game/graphics/gx_allocator.h', 'src/game/sdk/ctr_host.h', 'src/game/sdk/gx.h',
@@ -96,6 +97,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/sound_image.h',
                          'tests/objects/startup_sound.py', 'tests/objects/startup_scene.py', 'tests/objects/startup_soundprep.py',
                          'tests/objects/startup_audioprep.py', 'tests/objects/audioprep_image.h',
+                         'tests/objects/startup_boot.py', 'tests/objects/boot_image.h', 'tests/objects/boot_ops.h',
                          'src/game/sead/task_scene.h', 'src/game/sead/controller_mgr.h', 'src/game/sdk/input_library.h',
                          'src/game/sead/mathf.h', 'src/game/common/game_tables.h', 'src/platform/system/float_mode.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h',
                          'tests/objects/startup_inputprep.py', 'tests/objects/inputprep_image.h']
@@ -136,7 +138,10 @@ THREAD_OPS = ('send', 'quit', 'wait', 'qw', 'qw20', 'state', 'tbyte', 'treq', 't
 TASK_ARG = arm_original.HEAP + 0x500   # 'task': the heaps {heap, 0, 0, 0, 0, 0} and the argument {heaps, manager, 0}
 # Functions ours stops at as not ported (notPorted), which an operation can reach: the original stops there too.
 NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
-              0x0048F20C, 0x0048ED90, 0x0048CEC0, 0x0048C7A0, 0x0048EEC0]   # the audio parts' stops (audio_mgr.h)
+              0x0048F20C, 0x0048ED90, 0x0048CEC0, 0x0048C7A0, 0x0048EEC0,
+              0x0048FDA4,   # the render task's slot +0x44 (task_scene.cpp)
+              0x0049A778, 0x0049A690,   # the resource factory's loader (slots +0x10, +0x14)
+              0x0048C590]   # the 'any' file device's check for a file, past its first test (file_device.cpp)   # the audio parts' stops (audio_mgr.h)
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
 THREAD_CREATE, TASK_FIRST = 0x00104248, 0x0049E064   # nn::os's thread start; the part that makes the first task
 THREAD_HANDLE_BASE, THREAD_ID_BASE = 0xD000, 0x20    # ctr_host.h's kStandInThreadHandleBase and kStandInThreadId
@@ -277,6 +282,7 @@ class _Original:
         self.aprep = startup_audioprep.AudioPrep(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.iprep = startup_inputprep.InputPrep(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS,
                                                  startup_scene.CTX, startup_scene.MAKE)
+        self.boot = startup_boot.Boot(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.gfx = startup_gfx.GfxStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE, lambda text: self.calls.append(text),
                                         startup_sound.heaps)
         self.gfx.screens = self.screens
@@ -305,6 +311,7 @@ class _Original:
         self.prep.close()
         self.aprep.close()
         self.iprep.close()
+        self.boot.close()
         for h in self.hooks:
             self.uc.hook_del(h)
         for a, v in self.patched.items():
@@ -511,6 +518,7 @@ class _Original:
         self.prep.reset()
         self.aprep.reset()
         self.iprep.reset()
+        self.boot.reset()
         self.gsp_ok = True
         self.sizes = [400.0, 240.0, 320.0, 240.0]
         self._end_run_watch()
@@ -767,6 +775,8 @@ class _Original:
             return self.aprep.op(kind, rest)
         if kind in ('iprep', 'idel', 'icalc', 'istick', 'ibound', 'irep', 'iatan'):   # startup_inputprep.py
             return self.iprep.op(kind, rest)
+        if kind in ('bsing', 'bdel', 'bheap', 'binv', 'bfake', 'brec', 'bagain', 'bcur', 'bany0', 'bmake', 'bnomgr', 'bperm0', 'bsplit', 'bfind', 'bunreg', 'blis', 'brecf', 'brfind', 'bslot'):   # startup_boot.py
+            return self.boot.op(kind, rest)
         if kind == 'noalloc':   # the framework's creation argument without the graphics allocator
             self.put(self.u32(FRAMEWORK) + 0x8C, 0)
             return '-', [], False

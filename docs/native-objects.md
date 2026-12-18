@@ -941,6 +941,14 @@ Breaks:
 - The converter of `Demo` not writing `m2402` back: every case that ran a type-0x35 command failed at +0x2402. The
   whole-memory compare catches a member a converter forgets.
 
+## The engine singleton and the boot records (ALBW-136)
+
+The root task's prepare makes the engine singleton first (`0x0014A834`, `EngineSingleton` in `src/game/app/engine_singleton.h`: 0x1144 bytes in a heap of its own, with a block of 0x10000 bytes taken from the current heap, two names and two listeners). Its two names (`0x00297C44`, `BootLocale`) start as the region "JP" and the language "JP_Japanese"; the boot records read them when they build their paths. The singleton's second listener is put in the engine's list at `0x0079DB94`, the first stays out of it; both leave the list when the singleton is destroyed (`0x00688938`, `0x00688A00`), directly or through its heap.
+
+`ResourceRoot::makeBootRecord` (`0x001E06D0`) makes one record by its number, 0 to 4: 0 and 1 look for the file in the region's and the language's folders, 2 and 4 in "Archive/", 3 in the language's folder and only when the file device says the file exists (otherwise nothing is made). Number 4 makes the archive's heap and then goes on in a sub-heap named for it. `makeRecord` (`0x001E1228`) reads the file into a buffer from the heap (the largest it can give, when that is over 0x50000 bytes) through a factory built on its stack, with the root's lock held and the current heap set; the resource manager's `load` (`0x0048BB48`) hands it to the factory's slot +0x14, and the record's name is then copied into the record (at most as many characters as it has room for).
+
+What is not ported: the factory's loader (slots +0x10 and +0x14, `0x0049A778` and `0x0049A690`, 232 and 372 bytes, which reach the archive and file code) and the file device's exists check (`0x0048C590`, 48 bytes). `ResourceFactory::create_` and `createInto_` stop there (`notPorted`), and the tests run each case up to that stop on both sides and compare the blocks written so far: the path the root hands the loader and the record's name copy are not compared until the loader is ported. Nothing in this story creates the object at `0x006F7024` or opens the sound archive.
+
 ## Follow-ups
 
 - **The start-up past the run's call** and the rest listed under "The start-up", Next.

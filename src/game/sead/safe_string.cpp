@@ -10,4 +10,67 @@ const char kEmptyStringChars[1] = {'\0'};   // 0x005CB814
 const char SafeString::cNullChar[1] = {'\0'};
 const SafeString SafeString::cEmptyString(kEmptyStringChars);
 
+namespace {
+// The compare loop inside 0x00691568: from the start of `at`, up to `length` characters, equal when the texts agree
+// or both end together.
+bool startsWithAt(const char* at, const char* needle, int32_t length) {
+    if (at == needle)
+        return true;
+    for (int32_t i = 0; i < length && i <= SafeString::kMaximumLength; ++i) {
+        const signed char a = static_cast<signed char>(at[i]);
+        const signed char b = static_cast<signed char>(needle[i]);
+        if (a == 0 && b == 0)
+            return true;
+        if (a == 0 || b == 0 || a != b)
+            return false;
+    }
+    return true;
+}
+}  // namespace
+
+// 0x00691568
+int32_t rfind(const SafeString& haystack, const SafeString& needle) {
+    haystack.assureTermination();
+    const int32_t haystackLength = haystack.calcLength();
+    needle.assureTermination();
+    const int32_t needleLength = needle.calcLength();
+    for (int32_t i = haystackLength - needleLength; i >= 0; --i)
+        if (startsWithAt(haystack.cstr() + i, needle.cstr(), needleLength))
+            return i;
+    return -1;
+}
+
+namespace {
+// The part of `path` from index `at` on, or the empty string when `at` is past the end (inlined in 0x0049B570).
+SafeString tailFrom(const SafeString& path, int32_t length, int32_t at) {
+    if (at >= 0 && length >= at)
+        return SafeString(path.cstr() + at);
+    return SafeString(SafeString::cEmptyString.cstr());
+}
+}  // namespace
+
+// 0x0049B570. The dot is the literal at 0x0049B78C.
+bool splitExtension(FixedSafeString<32>& out, const SafeString& path) {
+    out.buffer[0] = '\0';
+    const int32_t dot = rfind(path, SafeString("."));
+    if (dot < 0)
+        return false;
+    path.assureTermination();
+    const int32_t length = path.calcLength();
+    SafeString fromDot = tailFrom(path, length, dot);
+    fromDot.assureTermination();
+    for (int32_t i = 0; i <= SafeString::kMaximumLength; ++i) {
+        const signed char c = static_cast<signed char>(fromDot.cstr()[i]);
+        if (c == 0)
+            break;
+        if (c == '/')
+            return false;
+    }
+    path.assureTermination();
+    const int32_t length2 = path.calcLength();
+    SafeString extension = tailFrom(path, length2, dot + 1);
+    out.copy(extension);
+    return true;
+}
+
 }  // namespace sead

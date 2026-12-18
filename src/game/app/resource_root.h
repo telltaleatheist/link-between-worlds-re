@@ -7,7 +7,10 @@
 #include <cstdint>
 
 #include "game/sead/critical_section.h"
+#include "game/sead/disposer.h"
 #include "game/sead/ptr_array.h"
+#include "game/sead/resource_mgr.h"
+#include "game/sead/safe_string.h"
 #include "game/sead/singleton.h"
 
 namespace sead {
@@ -25,10 +28,24 @@ struct ResourceSlot {
     ResourceSlot();
 
     sead::Heap* heap = nullptr;          // +0x00
-    uint32_t m04 = 0;                    // +0x04
-    uint32_t m08 = 0;                    // +0x08
+    sead::Heap* subHeap = nullptr;       // +0x04: "Sub", made by 0x001E06D0 after an archive heap (0x001E0A40)
+    sead::Heap* archiveHeap = nullptr;   // +0x08: "ArcHeap", made by 0x001E06D0 for record 4
     sead::PtrArrayImpl resources;        // +0x0C, over `buffer`
     void* buffer[kMaxResources] = {};    // +0x18
+};
+
+// What a boot archive is loaded as (made by a resource factory's create, not ported yet): a disposer with the loaded
+// resource's part after it (+0x10), a name kept in a string at +0x54 and the two bytes the root writes. Only what
+// the root's 0x001E06D0 touches is here.
+class ArchiveRecord : public sead::IDisposer, public sead::LoadedResource {
+public:
+    ArchiveRecord(uint32_t address3ds, char* nameBuffer_, int32_t nameCapacity_)
+        : IDisposer(address3ds), nameBuffer(nameBuffer_), nameCapacity(nameCapacity_) {}
+
+    char* nameBuffer;        // +0x58: the text of the name string at +0x54
+    int32_t nameCapacity;    // +0x5C: its room, the last byte for the end
+    uint8_t slotIndex = 0;   // +0xE0: the root's slot in use when the record was made
+    uint8_t index = 0;       // +0xE1: which boot record it is
 };
 
 class ResourceRoot {
@@ -52,6 +69,18 @@ public:
     // The slot at `i`, or slot 0 when i is outside 0..6 (inlined three times in 0x00103E9C).
     ResourceSlot& slot(int32_t i) { return slots[uint32_t(i) < uint32_t(kSlots) ? i : 0]; }
 
+    // 0x001E06D0: record number `index` (0 to 4; larger numbers load nothing of their own) loaded from the path the
+    // number and `name` give, and kept in the table at +0x1FD4. The callers' names are plain SafeStrings (0, 1, 2) or
+    // formatted ones (3, 4: use the overload, which makes sure the name has its end first).
+    void makeBootRecord(int32_t index, const sead::SafeString& name);
+    void makeBootRecord(int32_t index, sead::FixedSafeString<256>& name) {
+        name.assureTermination();
+        makeBootRecord(index, sead::SafeString(name.cstr()));
+    }
+    // 0x001E1228: the file the argument names loaded into a buffer from `heap` (the argument's heap when null), made
+    // into a record by the argument's factory. Null when nothing was made.
+    ArchiveRecord* makeRecord(const sead::ResourceLoadArg& arg, sead::Heap* heap);
+
     sead::SingletonDisposer<ResourceRoot> singletonDisposer;   // +0x0000
     ResourceSlot slots[kSlots];                                // +0x0010
     ResourceSlot m1628;                                        // +0x1628
@@ -64,7 +93,7 @@ public:
     VramSlots* vramSlots = nullptr;                            // +0x1FB0
     sead::CriticalSection cs;                                  // +0x1FB4
     sead::AnyFileDevice* anyDevice = nullptr;                  // +0x1FD0
-    uint32_t m1FD4[7] = {};                                    // +0x1FD4
+    ArchiveRecord* records[7] = {};                            // +0x1FD4: the boot records, by number
 };
 
 }  // namespace albw

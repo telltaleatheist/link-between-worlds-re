@@ -14,13 +14,85 @@ namespace sead {
 
 class Heap;
 
+class ResourceMgr;
+class ResourceFactory;
+
+// The common base of what a factory makes: an object with more than this part, found again with dynamic_cast. The
+// original's slot 0 of the object (given a static runtime-type record, 0x007263C0) says whether it is the wanted
+// kind, as sead's DynamicCast does (not checked: the slot's body belongs to a class not ported yet).
+class LoadedResource {
+public:
+    virtual ~LoadedResource() = default;
+};
+
+// What the resource root builds on its stack for each load (0x001E06D0 fills it, 0x001E1228 copies it, the factory
+// reads it): the names after sead's LoadArg are ours, from how the code uses each field.
+struct ResourceLoadArg {
+    SafeString path;                        // +0x00
+    Heap* heap = nullptr;                   // +0x08: the heap the resource is made in (and the current heap while loading)
+    Heap* heap2 = nullptr;                  // +0x0C: set to the same heap as +0x08 by 0x001E06D0; its use is not known
+    int32_t alignment = 0x20;               // +0x10
+    uint32_t m14 = 0;                       // +0x14
+    uint32_t m18 = 0;                       // +0x18
+    uint32_t m1C = 0;                       // +0x1C
+    ResourceFactory* factory = nullptr;     // +0x20: the factory to use; when null the manager looks one up
+    uint32_t m24 = 0;                       // +0x24
+    uint32_t m28 = 0;                       // +0x28
+    SafeString archiveName;                 // +0x2C: "World" in 0x001E06D0's
+    uint8_t b34 = 7;                        // +0x34
+    uint8_t b35 = 4;                        // +0x35
+    uint8_t b36 = 0;                        // +0x36
+    uint8_t b37 = 0;                        // +0x37
+    uint8_t b38 = 0;                        // +0x38
+};
+
+// A resource the manager keeps in its list at +0x28 (vtable 0x006F50C8, 0x4C bytes up to its last member): a node and
+// a name of 31 characters at most, which the manager matches against a path's extension. The names Resource and
+// DirectResource follow sead's; the binary has no type names.
+class Resource : public IDisposer {
+public:
+    explicit Resource(uint32_t address3ds) : IDisposer(address3ds), listNode(this) {}
+    // 0x0048BFBC: it leaves the manager's list when a manager exists.
+    ~Resource() override;
+
+    TListMember<Resource> listNode;   // +0x10: its place in the manager's list at +0x28
+    FixedSafeString<32> ext;          // +0x20
+};
+
+// vtable 0x006F6704, 0x54 bytes: a resource holding the buffer a file is read into. The destructor (0x0049338C) is
+// the base's.
+class DirectResource : public Resource {
+public:
+    static constexpr uint32_t k3dsSize = 0x54;
+    // 0x00493250: named "szs". With a buffer the size is as given; without one it is rounded up to 32 and the buffer
+    // is empty.
+    DirectResource(uint32_t address3ds, uint32_t size_, void* buffer_);
+
+    uint32_t size;   // +0x4C
+    void* buffer;    // +0x50
+};
+
 // sead::ResourceFactory (vtable 0x006F5CE4): makes resources for files with its extension.
 class ResourceFactory : public IDisposer {
 public:
     explicit ResourceFactory(uint32_t address3ds) : IDisposer(address3ds), listNode(this) {}
+    // 0x004929B8: it leaves the manager's list when a manager exists.
+    ~ResourceFactory() override;
+
+    // Slot +0x10 (0x0049A778): a resource made from the file the arguments name.
+    virtual LoadedResource* create_(const ResourceLoadArg& arg);
+    // Slot +0x14 (0x0049A690): the same, with the resource that holds the buffer to read into.
+    virtual LoadedResource* createInto_(const ResourceLoadArg& arg, Resource* buffer);
 
     TListMember<ResourceFactory> listNode;   // +0x10: its place in the manager's list of factories
     FixedSafeString<32> ext;                 // +0x20
+};
+
+// The factory 0x001E1228 builds on its stack for one load (vtable 0x006F6F0C; its destructor 0x0068950C is
+// 0x004929B8's). It makes what DirectResourceFactory's slot +0x1C would not: not ported yet.
+class ArchiveResourceFactory : public ResourceFactory {
+public:
+    explicit ArchiveResourceFactory(uint32_t address3ds) : ResourceFactory(address3ds) {}
 };
 
 // sead::DirectResourceFactory<DirectResource> (vtable 0x006F6F5C, 0x4C bytes): the manager's default factory.
@@ -46,6 +118,16 @@ public:
     // 0x0048B7E4: each entry of +0x1C handed to 0x0049F6F4 (its slot +0x10, then 0x0048BAF4), which takes it out;
     // nothing when the list is empty. 0x0049F6F4 is not ported: an entry stops the program.
     void processList1C();
+    // 0x0048B814: the factory registered for `ext`, or the default factory when none is.
+    ResourceFactory* findFactory(const SafeString& ext);
+    // 0x0048B994 and 0x0048BAB8: the factory (or the resource) leaves its list, and the list's count at +0x18 (or
+    // +0x30) goes down, when it is in a list.
+    void unregisterFactory(ResourceFactory* factory);
+    void unregisterResource(Resource* resource);
+    // 0x0048BB48: what the factory for the file makes. With no resource given, the file's extension picks one from
+    // the list at +0x28; the factory is the argument's, or the one registered for `ext`. `mgr` may be null only when
+    // nothing reads it.
+    static LoadedResource* load(ResourceMgr* mgr, const ResourceLoadArg& arg, const SafeString& ext, Resource* buffer);
 
     static ResourceMgr* sInstance;                                // 0x007153D0
     static SingletonDisposer<ResourceMgr>* sSingletonDisposer_;   // 0x007153D4
