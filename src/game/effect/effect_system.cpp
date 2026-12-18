@@ -1,0 +1,176 @@
+// The effect system's set-up (effect_system.h), decompiled by hand.
+#include "game/effect/effect_system.h"
+
+#include <cstring>
+#include <new>
+
+#include "game/common/mem_copy.h"
+#include "game/common/not_ported.h"
+#include "game/effect/effect_heap.h"
+#include "game/effect/effect_tables.h"
+
+namespace albw {
+namespace effect {
+
+EffectRenderer* gRenderer = nullptr;
+EffectSystem* gLastSystem = nullptr;
+
+namespace {
+
+void rendererSetUpNotPorted(EffectRenderer*, EffectHeap*, uint32_t, uint8_t) { notPorted(0x003F3854); }
+
+// The heap's slot +8 for an array of `count` elements of `size3ds` bytes on the 3DS, each built in place. The 3DS size
+// is the 32-bit product, as the original multiplies.
+template <class T>
+T* allocArray(EffectHeap* heap, uint32_t count, uint32_t size3ds) {
+    void* block = heap->alloc(count * size3ds, 0x80, std::size_t(count) * sizeof(T));
+    if (!block)
+        return nullptr;
+    T* items = static_cast<T*>(block);
+    for (uint32_t i = 0; i < count; ++i)
+        new (&items[i]) T;
+    return items;
+}
+
+}  // namespace
+
+void (*gRendererSetUp)(EffectRenderer*, EffectHeap*, uint32_t, uint8_t) = rendererSetUpNotPorted;
+
+// 0x003F3600
+void Record60::release() {
+    if (!heap)
+        return;
+    for (int i = 0; i < 2; ++i) {
+        if (buffers[i]) {
+            heap->free(buffers[i]);   // the heap's slot +0xC
+            m08[i] = 0;
+            m10[i] = 0;
+            buffers[i] = nullptr;
+        }
+        held[i] = 0;
+    }
+    heap = nullptr;
+}
+
+// 0x003F8600
+EffectSystem::EffectSystem(const EffectConfig& config) {
+    if (config.heap())
+        setUp(config.heap(), config);
+}
+
+// 0x003F8500
+void EffectSystem::setSlotWord(int64_t index, uint32_t value) {
+    // FIX (A): the original's compare is signed, so a negative index writes before the eight words, into the rest of
+    // the object; ours ignores it. Its only caller (0x002E2F78) gives 0.
+    if (index >= 0 && index < 8)
+        slotWords[index] = value;
+}
+
+// 0x003F6FF4
+void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
+    heap = heap_;
+    words = config.words;
+    emitterMax = config.emitters;
+    particleMax = config.particles;
+    slotsC = config.slotsC;
+    setMax = config.sets;
+    emitterLast = uint32_t(config.emitters) - 1u;
+    particleLast = uint32_t(config.particles) - 1u;
+    slotsCLast = uint32_t(config.slotsC) - 1u;
+    setLast = uint32_t(config.sets) - 1u;
+    emitterCount = config.emitters;
+    m324 = 0;
+    m330 = 0;
+    m444 = m460 = m470 = m464 = m468 = m46C = m47C = m480 = m490 = m440 = m474 = 0;
+    m4B8 = -1;
+    m4BC = -1;
+    for (auto& block : blocks)
+        mem_clear(block, sizeof block);   // 0x00110490
+
+    makeRandomVectors(heap);   // 0x003E70C8
+
+    const uint32_t tableBytes = (uint32_t(words) << 2) + 0x40;
+    table = static_cast<uint8_t*>(heap->alloc(tableBytes, 0x80, tableBytes));
+    if (!table)
+        originalFaults(0x001104A8, "no room for the system's table: it is cleared through null");
+    mem_clr(table, tableBytes);   // 0x001164F4
+
+    // The 0x288-byte slots, one for each of +0x18, in a block 0x20 bytes longer, built by the C library's array
+    // constructor (0x00100118) with 0x003E7050, each then given the system.
+    const uint32_t n = uint32_t(slotsC);
+    void* block = heap->alloc(0x20u + n * 0x288u, 0x80, std::size_t(n) * sizeof(Slot288) + 1);
+    slots288 = nullptr;
+    if (block) {
+        slots288 = static_cast<Slot288*>(block);
+        for (uint32_t i = 0; i < n; ++i)
+            new (&slots288[i]) Slot288;
+    }
+    if (slotsC > 0) {
+        if (!slots288)
+            originalFaults(slotsC & 1 ? 0x003F7190 : 0x003F71C0,
+                           "no room for the system's slots: the system is written through null");
+        for (int32_t i = 0; i < slotsC; ++i)
+            slots288[i].system = this;
+    }
+
+    emitters = allocArray<EmitterSlot>(heap, uint32_t(emitterMax), 0x2B0);
+    for (int32_t i = 0; i < emitterMax; ++i) {
+        if (!emitters)
+            originalFaults(0x003F7224, "no room for the emitter slots: they are written through null");
+        emitters[i].mD4 = 0;
+        Record60 made;   // 0x003F35A8, on the stack, then copied (0x00110D44) and released (0x003F3600)
+        emitters[i].record = made;
+        made.release();
+    }
+
+    particles = allocArray<ParticleSlot>(heap, uint32_t(particleMax), 0x158);
+    particleTable10 = static_cast<uint8_t*>(heap->alloc(uint32_t(particleMax) << 4, 0x80, uint32_t(particleMax) << 4));
+    const uint32_t bytes18 = uint32_t(particleMax) * 24u;
+    particleTable18 = static_cast<uint8_t*>(heap->alloc(bytes18, 0x80, bytes18));
+    for (int32_t i = 0; i < particleMax; ++i) {
+        if (!particles)
+            originalFaults(0x003F7304, "no room for the particle slots: they are written through null");
+        particles[i].m138 = 0;
+        // FIX (A): with no room for a table the original stores the offset from address 0; ours stores null.
+        particles[i].m60 = particleTable10 ? particleTable10 + 16 * i : nullptr;
+        particles[i].m6C = particleTable18 ? particleTable18 + 24 * i : nullptr;
+    }
+
+    static const uint32_t kVtables[3] = {0x006EFDE4, 0x006EFE34, 0x006EFE0C};
+    for (int i = 0; i < 3; ++i) {
+        void* p = heap->alloc(0x24, 0x80, sizeof(Callback24));
+        Callback24* c = nullptr;
+        if (p) {
+            c = new (p) Callback24;
+            c->vtable3ds = kVtables[i];
+            gLastSystem = this;
+        }
+        callbacks[i] = c;
+    }
+
+    makeWeights(heap);   // 0x003ECB98
+
+    sets = allocArray<SetSlot>(heap, uint32_t(setMax), 0x5880);
+    for (int32_t i = 0; i < setMax; ++i) {
+        if (!sets)
+            originalFaults(0x003F74A8, "no room for the emitter set slots: they are written through null");
+        sets[i] = SetSlot();
+    }
+
+    for (auto& w : slotWords)
+        w = 0;
+    m4E4 = config.b1C;
+    m4E8 = config.b1D;
+    m4EC = config.b1E;
+    m4F0 = config.m20;
+
+    if (heap && !gRenderer) {
+        void* r = heap->alloc(EffectRenderer::k3dsSize, 4, sizeof(EffectRenderer));
+        gRenderer = r ? new (r) EffectRenderer : nullptr;
+    }
+    gRendererSetUp(gRenderer, heap, m4F0, uint8_t(m4EC));
+    ready = 1;
+}
+
+}  // namespace effect
+}  // namespace albw

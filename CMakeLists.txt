@@ -191,6 +191,7 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engi
     src/game/app/resource_root.cpp src/game/common/mem_copy.cpp src/game/graphics/gpu_memory.cpp
     src/game/graphics/gpu_start.cpp src/game/graphics/display.cpp src/game/graphics/gx_allocator.cpp
     src/game/graphics/viewport.cpp src/game/graphics/render_mgr.cpp src/game/graphics/holder_2330f8.cpp src/game/engine/viewport_math.cpp
+    src/game/effect/effect_system.cpp src/game/effect/effect_tables.cpp src/game/crt/float_to_s64.cpp
     src/game/sdk/ctr_host.cpp src/game/sdk/kernel.cpp src/game/sdk/os_sync.cpp src/game/sdk/gx.cpp src/game/sdk/os_memory.cpp
     src/game/sead/disposer.cpp
     src/game/sead/exp_heap.cpp src/game/sead/file_device.cpp src/game/sead/framework.cpp src/game/sead/heap.cpp

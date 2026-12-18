@@ -50,6 +50,7 @@
 #include "audioprep_image.h"
 #include "inputprep_image.h"
 #include "boot_ops.h"
+#include "effect_ops.h"
 #include "render_ops.h"
 #include "soundprep_image.h"
 #include "tasks_image.h"
@@ -787,6 +788,8 @@ int main() {
             // the engine singleton and the boot records (tests/objects/startup_boot.py)
         } else if (objtest::renderOp(text, fw, answer, blocks, heaps)) {
             // the render task's prepare (tests/objects/startup_render.py)
+        } else if (objtest::effectOp(text, fw, gCalls, answer, blocks, heaps)) {
+            // the effect system (tests/objects/startup_effect.py)
         } else if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes
             static sead::Arena arena;
             nn::os::SetDeviceMemorySize(kDeviceSize);

@@ -1789,3 +1789,36 @@ def render_setup(c):
                            'Nothing')])]
     cases += [(NORMAL, base + ['rmk', syms, 'rsym 1', 'rfind 1 2 WrldMtx'])]
     startup_run.run(c, 'startup_render_setup', cases, waive=RENDER_WAIVE, functions=RENDER_FUNCTIONS)
+
+
+# The effect system's set-up (docs/effects.md).
+EFFECT_FUNCTIONS = [(0x003F8600, 96), (0x003F8500, 24), (0x003F6FF4, 1984), (0x003E70C8, 452), (0x003ECB98, 208),
+                    (0x003F3600, 104), (0x001DB4F4, 16), (0x001DB4E4, 16), (0x003E7050, 120), (0x005648E4, 8)]
+EFFECT_WAIVE = (
+    # 0x003F8600 sets up only with the configuration's heap, which it checks is there: the set-up's own test of it
+    # never finds it missing.
+    [(0x003F7520, 'held')])
+
+
+@test('startup_effect_setup', sources=startup_run.SOURCES + ME)
+def effect_setup(c):
+    """The effect system the render task's set-up makes (0x003F8600 over 0x003F6FF4, with the random vectors 0x003E70C8,
+    the weights 0x003ECB98 and the renderer's block), each block compared byte for byte after main and the run
+    (tests/objects/startup_effect.py), in heaps with every amount of room it needs; the slot word (0x003F8500), an
+    emitter slot's record released (0x003F3600 through the effect heap's slots 0x001DB4F4 and 0x001DB4E4), and the sine
+    table at 0x006BE07C, computed, against the game's own."""
+    small = 'ecfg 2 2 3 4 1 0 1 1 9'
+    cases = [(NORMAL, ['run', 'eheap 100000', 'ecfg 80 100 80 2 8 0 0 1 0', 'esys', 'eword 0 0 2e361c'])]
+    cases += [(NORMAL, ['run', 'eheap 40000', cfg, 'esys']) for cfg in
+              (small, 'ecfg 0 0 0 0 0 1 1 0 12345678', 'ecfg 1 1 1 0 1 ff 0 ff ffffffff', 'ecfg 3 5 2 7 3 0 0 0 0',
+               'ecfg 1 1 1 1 1 0 0 0 0 0')]
+    cases += [(NORMAL, ['run', 'eheap 40000', small, 'esys', 'ecfg 1 2 1 1 1 0 0 0 5', 'esys'])]
+    cases += [(NORMAL, ['run', 'eheap 40000 0', small, 'esys'])]
+    cases += [(NORMAL, ['run', 'eheap 40000', small, 'efill %x' % k, 'esys']) for k in range(0, 0x10000, 0x200)]
+    cases += [(NORMAL, ['run', 'eheap 40000', small, 'esys'] +
+               ['eword %x %x %x' % (lo, hi, 0x100 + lo) for lo, hi in ((0, 0), (7, 0), (3, 0), (8, 0), (9, 0),
+                                                                     (0, 1), (5, 0x7FFFFFFF))])]
+    cases += [(NORMAL, ['run', 'eheap 40000', 'erec %x %x %x' % r])
+              for r in ((1, 1, 1), (1, 0, 1), (0, 1, 1), (0, 0, 1), (1, 1, 0))]
+    cases += [(NORMAL, ['run', 'eheap 40000', 'esine'])]
+    startup_run.run(c, 'startup_effect_setup', cases, waive=EFFECT_WAIVE, functions=EFFECT_FUNCTIONS)

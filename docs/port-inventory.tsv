@@ -4738,8 +4738,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001DB220	76	honest	src/work8/lead/matched_1020/001DB220_replace_prov1.cpp	unknown	no evidence				layout
 001DB26C	588	unmatched		unknown	no evidence				
 001DB4B8	44	honest	src/work5/agent6/func_001DB4B8.cpp	unknown	no evidence				layout
-001DB4E4	16	honest	src/work5/agent6/func_001DB4E4.cpp	unknown	no evidence				layout
-001DB4F4	16	honest	src/work5/agent6/func_001DB4F4.cpp	unknown	no evidence				layout
+001DB4E4	16	honest	src/work5/agent6/func_001DB4E4.cpp	unknown	no evidence	src/game/effect/effect_heap.h albw::effect::EffectHeap::free	startup_effect_setup		layout
+001DB4F4	16	honest	src/work5/agent6/func_001DB4F4.cpp	unknown	no evidence	src/game/effect/effect_heap.h albw::effect::EffectHeap::alloc	startup_effect_setup		layout
 001DB504	20	honest	src/work5/agent6/func_001DB504.cpp	unknown	no evidence				layout
 001DB518	8	honest	src/work8/lead/matched_1020/001DB518.cpp	unknown	no evidence				layout
 001DB520	36	honest	src/work8/lead/matched_1020/001DB520_replace_prov1.cpp	unknown	no evidence				layout
@@ -12495,7 +12495,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CD294	76	honest	src/work8/sol2/session6/003CD294.cpp	sdk/system	sandwich: 3 unlabelled between 003CD000 and 003CD2EC				free
 003CD2E0	12	honest	src/work5/templater/gen/func_00323994.cpp	sdk/system	sandwich: 3 unlabelled between 003CD000 and 003CD2EC	src/work5/templater/gen/func_00323994.cpp (upstream source, built natively)	upstream_sdk_system_1		free
 003CD2EC	60	honest	src/work8/perm_local/imported/func_003CD2EC.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work8/perm_local/imported/func_003CD2EC.cpp (upstream source, built natively)	upstream_sdk_system_1		free
-003CD328	40	honest	src/work7/gpt18/func_003CD328.cpp	sdk/system	sandwich: 1 unlabelled between 003CD2EC and 003CD350				free
+003CD328	40	honest	src/work7/gpt18/func_003CD328.cpp	sdk/system	sandwich: 1 unlabelled between 003CD2EC and 003CD350	src/game/effect/effect_system.h albw::effect::RendererSlot70	startup_effect_setup		free
 003CD350	56	honest	src/work7/gpt26/func_003CD350.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free
 003CD388	84	honest	src/work8/lead/matched_1020/003CD388.c	sdk/system	sandwich: 1 unlabelled between 003CD350 and 003CD3DC	src/work8/lead/matched_1020/003CD388.c (upstream source, built natively)	upstream_sdk_system_1		free
 003CD3DC	128	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
@@ -13214,8 +13214,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E6D64	112	honest	src/work8/lead/matched_1020/003E6D64_replace_pragma1126.c	engine	sdk: albw-native area 'os-memory/heap'				casts
 003E6DD4	396	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
 003E6F60	240	honest	src/work8/lead/matched_1020/003E6F60_replace_pragma1126.c	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
-003E7050	120	unmatched		graphics-code	sandwich: 1 unlabelled between 003E6F60 and 003E70C8				
-003E70C8	452	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
+003E7050	120	unmatched		graphics-code	sandwich: 1 unlabelled between 003E6F60 and 003E70C8	src/game/effect/effect_system.h albw::effect::Slot288	startup_effect_setup		
+003E70C8	452	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_tables.cpp albw::effect::makeRandomVectors	startup_effect_setup		
 003E728C	4384	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				
 003E83AC	748	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				
 003E8698	152	honest	src/work8/lead/matched_1020/003E8698_replace_pragma1126.c	graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				casts
@@ -13243,7 +13243,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003EC2CC	984	unmatched		graphics-code	sandwich: 3 unlabelled between 003EC100 and 003ECB98				
 003EC6A4	1264	unmatched		graphics-code	sandwich: 3 unlabelled between 003EC100 and 003ECB98				
 003ECB94	4	honest	src/work7/ds7/hid_empty.cpp	graphics-code	sandwich: 3 unlabelled between 003EC100 and 003ECB98	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_graphics_code_1		free
-003ECB98	208	honest	src/work8/lead/matched_1020/003ECB98.c	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
+003ECB98	208	honest	src/work8/lead/matched_1020/003ECB98.c	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_tables.cpp albw::effect::makeWeights	startup_effect_setup		layout
 003ECC68	288	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
 003ECD88	1276	unmatched		graphics-code	sandwich: 1 unlabelled between 003ECC68 and 003ED284				
 003ED284	1296	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
@@ -13309,7 +13309,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F3500	68	honest	src/work8/game_re2/float/barrier/pass/new/003F3500.cpp	unknown	no evidence				layout
 003F3544	100	honest	src/work7/ds5/func_003F3544.cpp	unknown	no evidence				layout
 003F35A8	88	honest	src/work7/ds5/f_003F35A8.cpp	unknown	no evidence	src/work7/ds5/f_003F35A8.cpp (upstream source, built natively)	upstream_unknown_11		free
-003F3600	104	honest	src/work8/opus_tp2/func_003F3600.cpp	unknown	no evidence				layout
+003F3600	104	honest	src/work8/opus_tp2/func_003F3600.cpp	unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::Record60::release	startup_effect_setup		layout
 003F3668	492	unmatched		unknown	no evidence				
 003F3854	2420	unmatched		unknown	no evidence				
 003F41C8	24	honest	src/work7/gpt19/func_003F41C8.cpp	unknown	no evidence				free
@@ -13342,7 +13342,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F6F80	4	honest	src/work8/lead/matched_1020/003F6F80.cpp	unknown	no evidence				free
 003F6F84	56	unmatched		unknown	no evidence				
 003F6FBC	56	honest	src/work8/lead/matched_1020/003F6FBC.cpp	unknown	no evidence	src/work8/lead/matched_1020/003F6FBC.cpp (upstream source, built natively)	upstream_unknown_11		free
-003F6FF4	1984	unmatched		unknown	no evidence				
+003F6FF4	1984	unmatched		unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::EffectSystem::setUp	startup_effect_setup		
 003F77B4	856	unmatched		unknown	no evidence				
 003F7B0C	220	honest	src/work8/opus6/003F7B0C.cpp	unknown	no evidence				layout
 003F7BE8	144	honest	src/work8/lead/matched_1020/003F7BE8_replace_pragma1126.c	unknown	no evidence				casts
@@ -13355,10 +13355,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F80EC	356	unmatched		unknown	no evidence				
 003F8250	544	unmatched		unknown	no evidence				
 003F8470	144	unmatched		unknown	no evidence				
-003F8500	24	honest	src/work7/gpt19/func_003F8500.cpp	unknown	no evidence				free
+003F8500	24	honest	src/work7/gpt19/func_003F8500.cpp	unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::EffectSystem::setSlotWord	startup_effect_setup		free
 003F8518	84	unmatched		unknown	no evidence				
 003F856C	148	unmatched		unknown	no evidence				
-003F8600	96	honest	src/work7/ds5/func_003F8600.cpp	unknown	no evidence				layout
+003F8600	96	honest	src/work7/ds5/func_003F8600.cpp	unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::EffectSystem::EffectSystem	startup_effect_setup		layout
 003F8660	20	honest	src/work5/templater/gen/func_003F8660.cpp	unknown	no evidence	src/work5/templater/gen/func_003F8660.cpp (upstream source, built natively)	upstream_unknown_11		free
 003F8674	3780	unmatched		unknown	no evidence				
 003F9538	1152	unmatched		unknown	no evidence				
