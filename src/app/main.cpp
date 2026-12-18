@@ -1,12 +1,21 @@
-// The program: runs the game's start-up as far as it is ported (docs/native-objects.md, "The start-up") and prints the
-// heap tree it built, then opens an SDL3 window, lets the event queue run once, and quits. With SDL_VIDEO_DRIVER=dummy
+// The program: runs the game's start-up as far as it is ported (docs/native-objects.md, "The start-up") from the
+// player's dump (ALBW_DUMP: its code.bin's tables and its files, the sound archive among them) and prints the heap tree
+// it built, then opens an SDL3 window, lets the event queue run once, and quits. With SDL_VIDEO_DRIVER=dummy
 // and SDL_AUDIO_DRIVER=dummy it runs without a display or sound device.
 #include <SDL3/SDL.h>
 
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "../game/app/app_framework.h"
+#include "../game/common/game_tables.h"
+#include "../game/sound/sound_library.h"
+#include "../platform/audio/audio_output.h"
+#include "../platform/audio/game_sound_library.h"
+#include "../platform/audio/mixer/mixer.h"
+#include "../platform/fs/code_bin.h"
+#include "../platform/fs/romfs.h"
 #include "../game/sead/heap.h"
 #include "../platform/clock/game_clock.h"
 #include "../platform/ctr/ctr_host.h"
@@ -34,6 +43,39 @@ int main() {
         SDL_Quit();
         return 1;
     }
+    // The player's dump (ALBW_DUMP): the game's tables from its code.bin, its files from its RomFS.
+    const char* dumpEnv = SDL_getenv("ALBW_DUMP");
+    const std::string dump = dumpEnv ? dumpEnv : "";
+    {
+        std::vector<uint8_t> code;
+        std::string whyCode;
+        if (albw_fs::load_code_bin(dump, "", &code, &whyCode) == albw_fs::CodeBinStatus::Ok)
+            albw::loadGameTables(code.data(), code.size());
+        else
+            std::fprintf(stderr, "code.bin: %s\n", whyCode.c_str());
+    }
+    albw_fs::RomFs romfs;
+    if (!dump.empty() && !romfs.open(dump))
+        std::fprintf(stderr, "the dump's files: %s\n", romfs.error().c_str());
+    // A game path is "rom:/..." on the 3DS: the RomFS's own path after the colon.
+    auto readGameFile = [&romfs](const std::string& path, std::vector<uint8_t>* out) {
+        const std::string::size_type colon = path.find(':');
+        if (!romfs.is_open() || colon == std::string::npos || path.compare(0, colon, "rom") != 0)
+            return false;
+        auto file = romfs.open_file(path.substr(colon + 1));
+        if (!file)
+            return false;
+        out->resize(size_t(file->size()));
+        return file->read_at(0, out->data(), out->size()) == out->size();
+    };
+    albw_audio::mixer::Mixer mixer;
+    albw_audio::AudioOutput output;
+    // The sound system's start opens the device; with none, the sound is counted and dropped (audio_output.h).
+    albw_audio::GameSoundLibrary sound(readGameFile, &mixer, [&output] {
+        if (!output.is_open())
+            output.open();
+    });
+    albw::sound::setSoundLibrary(&sound);
     albw_clock::GameClock clock(albw_clock::ClockConfig(), albw_ctr::startUpTickOrigin(SDL_GetTicksNS()));
     albw_ctr::installHost(&clock);
     albw::StartUp made = albw::runStartUp();

@@ -171,6 +171,14 @@ CsarStatus Csar::parse(const uint8_t* data, size_t size) {
         s.player_id = b.u32(p + 4);
         s.volume = data[p + 8];
         s.flags = b.u32(p + 0x14);
+        if (s.flags >> 31) {   // the values follow the word in bit order: the user parameter is the last
+            uint64_t set = 0;
+            for (uint32_t m = s.flags; m; m &= m - 1) set++;
+            const uint64_t at = p + 0x14 + 4 * set;
+            if (!b.has(at, 4)) { clear(); return CsarStatus::BadInfo; }
+            s.has_user_param = true;
+            s.user_param = b.u32(at);
+        }
         const uint16_t dt = b.u16(p + 0xC);
         if (dt < 0x2201 || dt > 0x2203) { clear(); return CsarStatus::BadInfo; }
         s.kind = (SoundKind)(dt - 0x2200);

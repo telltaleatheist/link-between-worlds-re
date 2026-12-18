@@ -21238,7 +21238,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00588090	24	honest	src/work7/gpt21/func_00588090.cpp	unknown	no evidence				layout
 005880A8	172	honest	src/work8/lead/matched_1020/005880A8.cpp	unknown	no evidence				layout
 00588154	32	honest	src/work7/gpt21/func_00588154.cpp	unknown	no evidence				layout
-00588174	32	honest	src/work7/gpt21/func_00588174.cpp	unknown	no evidence				layout
+00588174	32	honest	src/work7/gpt21/func_00588174.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::soundUserParam	startup_sound_commands		layout
 00588194	52	honest	src/work7/gpt29/func_00588194.cpp	unknown	no evidence				layout
 005881C8	92	honest	src/work8/H6/func_005881C8.cpp	unknown	no evidence				layout
 00588224	44	honest	src/work7/gpt21/func_00588224.cpp	unknown	no evidence				layout
@@ -21247,7 +21247,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00588268	236	unmatched		unknown	no evidence				
 00588354	68	honest	src/work8/H10/func_00588354.cpp	unknown	no evidence				layout
 00588398	24	honest	src/work7/gpt21/func_00588398.cpp	unknown	no evidence				layout
-005883B0	56	honest	src/work7/ds7/probe_batch4.cpp	unknown	no evidence				layout
+005883B0	56	honest	src/work7/ds7/probe_batch4.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::soundPlayerId	startup_sound_commands		layout
 005883E8	16	honest	src/work5/templater/gen/func_005883E8.cpp	unknown	no evidence				layout
 005883F8	68	honest	src/work8/H10/func_005883F8.cpp	unknown	no evidence				layout
 0058843C	956	unmatched		unknown	no evidence				

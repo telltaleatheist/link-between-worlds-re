@@ -202,8 +202,12 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engi
 target_include_directories(albw_startup PUBLIC src)
 find_package(Threads REQUIRED)   # the game's threads (src/game/sdk/kernel.cpp)
 target_link_libraries(albw_startup PUBLIC albw_clock albw_tables Threads::Threads)
+# The game's sound library on the PC (src/platform/audio/game_sound_library.h): the game's side and the audio layer.
+add_library(albw_game_audio STATIC src/platform/audio/game_sound_library.cpp)
+target_include_directories(albw_game_audio PUBLIC src src/platform/audio)
+target_link_libraries(albw_game_audio PUBLIC albw_startup albw_audio)
 add_executable(albw_native src/app/main.cpp)
-target_link_libraries(albw_native PRIVATE albw_startup SDL3::SDL3)
+target_link_libraries(albw_native PRIVATE albw_game_audio albw_fs SDL3::SDL3)
 
 # Upstream's tree (albw-decomp-ai, a pinned submodule: docs/upstream.md). The paths in the shared/ tables are relative to it.
 set(ALBW_UPSTREAM "${CMAKE_SOURCE_DIR}/extern/albw-decomp-ai" CACHE PATH "The folder holding upstream's tree (albw-decomp-ai)")

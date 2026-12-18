@@ -70,6 +70,32 @@ uint32_t SoundSystem::itemId(const sead::SafeString& name) {
     return library.itemId(*data, name.cstr());   // 0x0056D3E4
 }
 
+// 0x005883B0
+uint32_t SoundSystem::soundPlayerId(uint32_t id) {
+    if (!part24)
+        originalFaults(0x005883C0, "no archive player");
+    Part10CAAC* data = part24->part140;
+    if (!data)
+        originalFaults(0x0057F264, "no sound data manager");
+    SoundLibrary& library = soundLibrary();
+    if (!library.hasArchive(*data))   // 0x0057F260
+        originalFaults(0x00569718, "no open sound archive");
+    return library.soundPlayerId(*data, id);   // 0x00569710
+}
+
+// 0x00588174
+uint32_t SoundSystem::soundUserParam(uint32_t id) {
+    if (!part24)
+        originalFaults(0x00588180, "no archive player");
+    Part10CAAC* data = part24->part140;
+    if (!data)
+        originalFaults(0x0057F264, "no sound data manager");
+    SoundLibrary& library = soundLibrary();
+    if (!library.hasArchive(*data))   // 0x0057F260
+        originalFaults(0x0056988C, "no open sound archive");
+    return library.soundUserParam(*data, id);   // 0x00569884
+}
+
 // 0x00297298, 0x002972A0
 bool SoundSystem::stopMusic(int32_t arg) {
     if (!machine2)
@@ -135,12 +161,28 @@ uint32_t Ring106FC4::startByName(Ring106FC4* ring, const sead::SafeString& name)
     notPorted(0x002DEB34);   // the next free slot of the ring's player
 }
 
-// 0x0025B970, up to its first call.
+// 0x0025B970, up to the calls its sound's user parameter leads to.
 bool Ring106FC4::mayStart(uint32_t id) {
-    (void)id;
-    if (m84 == 0)
-        notPorted(0x005883B0);   // the sound library's state
-    notPorted(0x00588174);       // the sound's flags
+    SoundSystem* system = SoundSystem::sInstance;
+    if (m84 == 0) {
+        // The players 2 and 3 may start; 5 to 7 only with +0x85 set; any other (and none) may not.
+        const uint32_t player = system->soundPlayerId(id) - 0x04000002u;
+        if (player >= 6 || player == 2)
+            return false;
+        if (player >= 3 && m85 == 0)
+            return false;
+    }
+    const uint32_t param = system->soundUserParam(id);
+    if (param & 4) {
+        notPorted(0x00547224);   // the singleton asked about the sound (its answer refuses the start when not 0)
+    } else if ((param & 1) && id != 0xFFFFFFFFu && list58.count != 0 && list58.front() != list58.end()) {
+        notPorted(0x0052EF04);   // each of the list's sounds asked whether it is `id` (one that is refuses it)
+    }
+    if (param & 8)
+        notPorted(0x002DF174);   // the singleton told of the sound
+    else if (param & 2)
+        notPorted(0x0025BCE8);   // the ring's own handling of the sound
+    return true;
 }
 
 // 0x003217B0

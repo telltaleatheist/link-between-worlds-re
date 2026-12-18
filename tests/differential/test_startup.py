@@ -1534,12 +1534,13 @@ def boot_records(c):
 
 
 # The sound commands (docs/sound.md, "The sound commands"): what each reaches before its first function not ported.
-SCMD_STOPS = set(startup_run.startup_soundcmd.STOPS) | {0x0025B970}   # 0x0025B970 always stops at its first call
+SCMD_STOPS = set(startup_run.startup_soundcmd.STOPS)
 SCMD_ROOTS = [(0x0032178C, 0x24), (0x003217B0, 0x50), (0x00321738, 0x54), (0x0032181C, 0xE4), (0x00321800, 0x1C),
               (0x0032140C, 0xA0), (0x00321610, 0x24), (0x0032153C, 0x24), (0x00321690, 0xA8), (0x00321634, 0x1C),
               (0x00321560, 0x10), (0x00321570, 0xA0), (0x00321650, 0x10), (0x003213FC, 0x10), (0x003214AC, 0x48),
               (0x003214F4, 0x48), (0x00321678, 0x18), (0x00321660, 0x18), (0x00296A38, 0x94), (0x00297298, 0x28),
-              (0x00296D70, 0x3C8), (0x0025BDA4, 0xF4), (0x0025B970, 0x13C), (0x00587FCC, 0x38)]
+              (0x00296D70, 0x3C8), (0x0025BDA4, 0xF4), (0x0025B970, 0x13C), (0x00587FCC, 0x38),
+              (0x005883B0, 0x38), (0x00588174, 0x20)]
 
 
 def _before_stops(code, start, size):
@@ -1599,9 +1600,32 @@ def sound_commands(c):
                  'scmd 3 ffffffff', 'scmd 3 0', 'scmd 4 d', 'scmd 7 d', 'scmd a d', 'scmd a ffffffff',
                  'scmd d 1', 'scmd e ffffffff', 'scmd 3 7fffffff'),
              one(POPEN % 0xFFFFFFFF, 'scmd 0 5', 'scmd 0 46'),         # no such sound: nothing
-             one(POPEN % 0x01000005, 'scmd 0 5'),                      # (0, 5): the library's state asked
-             one(POPEN % 0x01000005, 'sring 1', 'scmd 0 0'),           # the ring's flag: the sound's flags asked
-             one(POPEN % 0x01000005, 'sring 0', 'scmd 0 0'),
+             one(POPEN % 0x01000005, 'sinfo ffffffff 0', 'scmd 0 5'),   # (0, 5): the ring's +0x84 set: no player asked
+             one(POPEN % 0x01000005, 'sinfo ffffffff 0', 'sring 1', 'scmd 0 0'),
+             one(POPEN % 0x01000005, 'sinfo ffffffff 0', 'sring 0', 'scmd 0 0'),   # +0x84 clear, no such sound: refused
+             one('popen 1 0 1000005 0 0 0 0 0', 'sring 0', 'scmd 0 0'),   # no archive at the player's read
+             one('popen 1 0 1000005 0 0 0 0 0', 'sring 1', 'scmd 0 0'),   # and at the user parameter's
+             # +0x84 clear: each player on each side of the ranges (2 and 3 go on, 4 never, 5 to 7 only with +0x85);
+             # a case ends at its first stop, so the refusals come first and one start goes on to 0x002DEB34
+             one(POPEN % 0x01000005, 'sring 0 0', 'sinfo ffffffff 0', 'scmd 0 0', 'sinfo 4000001 0', 'scmd 0 0',
+                 'sinfo 4000004 0', 'scmd 0 0', 'sinfo 4000005 0', 'scmd 0 0', 'sinfo 4000007 0', 'scmd 0 0',
+                 'sinfo 4000008 0', 'scmd 0 0', 'sinfo 0 0', 'scmd 0 0', 'sinfo 4000003 0', 'scmd 0 0'),
+             one(POPEN % 0x01000005, 'sring 0 0', 'sinfo 4000002 0', 'scmd 0 0'),
+             one(POPEN % 0x01000005, 'sring 0 1', 'sinfo 4000004 0', 'scmd 0 0', 'sinfo 4000008 0', 'scmd 0 0',
+                 'sinfo 4000005 0', 'scmd 0 0'),
+             one(POPEN % 0x01000005, 'sring 0 1', 'sinfo 4000007 0', 'scmd 0 0'),
+             # the user parameter's bits, each case to its stop: 1 with the ring's list empty (on to 0x002DEB34) and
+             # not, 3 (bit 1 after bit 0), 2, 4 (and all bits), 8, 9 and a (bit 3 before bit 1)
+             one(POPEN % 0x01000005, 'sinfo 4000002 1', 'scmd 0 0'),
+             one(POPEN % 0x01000005, 'sringl', 'sinfo 4000002 1', 'scmd 0 0'),
+             one(POPEN % 0x01000005, 'sinfo 4000002 3', 'scmd 0 0'),
+             one(POPEN % 0x01000005, 'sinfo 4000002 2', 'scmd 0 0'),
+             one(POPEN % 0x01000005, 'sinfo 4000002 4', 'scmd 0 0'),
+             one(POPEN % 0x01000005, 'sinfo 4000002 ffffffff', 'scmd 0 0'),
+             one(POPEN % 0x01000005, 'sinfo 4000002 8', 'scmd 0 0'),
+             one(POPEN % 0x01000005, 'sinfo 4000002 9', 'scmd 0 0'),
+             one(POPEN % 0x01000005, 'sinfo 4000002 a', 'scmd 0 0'),
+             one(POPEN % 0x01000005, 'sring 1', 'sinfo 4000004 8', 'scmd 0 0'),   # +0x84 set: the player not asked
              one('popen 1 0 5 0 0 0 0 0', 'scmd 0 5'),                 # no archive: the lookup reads through null
              one('scmd 1 46'), one('scmd 1 0'),
              one('scmd 2 0'), one('scmd 2 5'), one('scmd 2 c'),
@@ -1639,4 +1663,8 @@ SCMD_CALLER = [(0x00296D88, 'failed'), (0x00296D8C, 'held'), (0x00296DE8, 'faile
                (0x00296DF0, 'run'), (0x00296DF4, 'run'), (0x00296E08, 'failed'), (0x00296E0C, 'run'),
                (0x00296E10, 'run'), (0x00296E14, 'run'), (0x00296E18, 'run'), (0x00297084, 'failed')] + \
     [(pc, 'run') for pc in list(range(0x00297088, 0x00297098, 4)) + list(range(0x0029710C, 0x0029712C, 4))]
-SCMD_WAIVE = SCMD_EMPTY + SCMD_THREE + SCMD_CALLER
+# 0x0025B970's walk of the ring's list: its one caller (0x0025BDA4) returns before it for the id 0xFFFFFFFF, so the id
+# test never fails; and the walk's end is reached only after 0x0052EF04 (a stop) or with a count above 0 and the list
+# empty (as SCMD_EMPTY).
+SCMD_RING = [(0x0025BA08, 'failed'), (0x0025BA0C, 'failed'), (0x0025BA2C, 'held')]
+SCMD_WAIVE = SCMD_EMPTY + SCMD_THREE + SCMD_CALLER + SCMD_RING

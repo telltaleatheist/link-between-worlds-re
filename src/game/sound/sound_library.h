@@ -63,6 +63,12 @@ public:
     virtual bool hasArchive(const Part10CAAC& data) = 0;
     // 0x0056D3E4: the id of the archive's item with this name (its type in the top byte), 0xFFFFFFFF when none.
     virtual uint32_t itemId(const Part10CAAC& data, const char* name) = 0;
+    // 0x00569710 (from 0x005883B0) through 0x0056CC94: the player id of the archive's sound `id` (the word at +4 of its
+    // info), 0xFFFFFFFF when `id` is not one of its sounds.
+    virtual uint32_t soundPlayerId(const Part10CAAC& data, uint32_t id) = 0;
+    // 0x00569884 (from 0x00588174) through 0x0056CDA0: the user parameter of the archive's sound `id` (its optional
+    // value 31), 0xFFFFFFFF when the sound has none, 0 when `id` is not one of its sounds.
+    virtual uint32_t soundUserParam(const Part10CAAC& data, uint32_t id) = 0;
     // 0x00495BD0 with (-1, 0, 0): the item's data loaded into the sound heap. Its answer is not used.
     virtual void loadData(Part10CAAC& data, uint32_t id) = 0;
     // 0x0041E1C4 on the sound heap (the archive player's +0x144): its state saved, and the level it is at now.

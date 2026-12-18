@@ -592,7 +592,8 @@ The archive player, the data manager's archive, the group load, the sound heap a
 which the platform layer replaces (the boundary approved on ALBW-138). The game-side code above is ported as it is; its calls into the library
 go through `SoundLibrary` (`sound_library.h`): `hasArchive` (`0x0057F260`), `itemId` (`0x0056D3E4`), `loadData`
 (`0x00495BD0`), `saveHeapState` (`0x0041E1C4`), `appendDspReverb` (`0x004082C8`) and `appendDspDelay` (`0x00408254`).
-Until the platform layer sets one, each call stops the program as not ported. ALBW-138 kept the bus's hand-off (slot
+The platform answers them since ALBW-146 ("The library on the PC", below); with none set, each stops the program as not
+ported. ALBW-138 kept the bus's hand-off (slot
 +0x24 of the bus owner's +0x14) behind the interface whole; it is game code (`0x0048F0B0`, the framework part's), ported
 on ALBW-145, and only the two nw::snd calls it makes are the library's. The players, the sound heap and the buses are given
 to the game's objects by whoever opens the archive (on the 3DS the archive's open: `0x004959A8`, `0x00495B14` or
@@ -752,7 +753,7 @@ function it calls that is not ported; there ours stops the program naming it, as
 
 | Index | Command | What it does before its stop | Stops at (system) |
 |---|---|---|---|
-| 0 | `0x003217B0` | an argument below 0x47: the name at that index of `0x00711FC8`, its id from the archive (`0x00587FCC`: the archive player's data manager, `SoundLibrary::hasArchive` and `itemId`); an id of 0xFFFFFFFF ends it; then the ring (+0x40) checks whether it may start (`0x0025B970`) | `0x005883B0` with the ring's +0x84 clear, `0x00588174` with it set (the sound library's state and the sound's flags) |
+| 0 | `0x003217B0` | an argument below 0x47: the name at that index of `0x00711FC8`, its id from the archive (`0x00587FCC`: the archive player's data manager, `SoundLibrary::hasArchive` and `itemId`); an id of 0xFFFFFFFF ends it; then the ring (+0x40) checks whether it may start (`0x0025B970`, below) | `0x002DEB34` when it may (the ring's next free slot); in the check, `0x00547224`, `0x0052EF04`, `0x002DF174` or `0x0025BCE8` by the sound's user parameter |
 | 1 | `0x00321738` | an argument below 0x47 | `0x0025BCAC` (the ring: a sound by name) |
 | 2 | `0x0032181C` | an argument up to 12; 0 asks the first music machine for its name, the others copy row n's name of `0x007120E4` into a 64-character string | `0x00539000` for 0 (the first music machine), `0x00540A70` (the music: whether it is playing) |
 | 3 | `0x00321800` | an argument of 0 or more: `0x00297298`, the second music machine's stop of its third machines (`0x00296D70`, all of them, any music, the held ones kept): for each machine in the first list, a held one (+0x6A) is passed over; a machine in the second or third list is asked whether it plays | `0x00258CA8` (a third music machine's stop), `0x00537D70` (whether it plays) |
@@ -797,7 +798,57 @@ zero, -0, a NaN or drawn, a generator given or not, and the lookup over made-up 
 missing names, counts of 0 and below, weights summing to 0, below 0 and past 2^31, every key form), on both sides, with
 the generators' states and the tick after compared. startup_sound_commands (tests/objects/startup_soundcmd.py): after
 main, each command through the dispatcher with arguments on each side of its tests, the three records seen in play, the
-play-by-name path with the archive's answers (startup_soundprep.py's 'popen') and the ring's flag both ways, the music
+play-by-name path with the archive's answers (startup_soundprep.py's 'popen'; the sound's player and user parameter
+by 'sinfo', ALBW-146) through each branch of the ring's check, the ring's flags and its list, the music
 stop and the marking with the third machines moved between the second machine's lists and held; both sides stop at the
 same function, and the words the commands may change are compared after each. What neither test reaches is listed with
 its reason in the tests (WAIVE, SCMD_WAIVE).
+
+**The ring's check** (`0x0025B970`, ALBW-146). With the ring's +0x84 clear it first asks the archive for the sound's
+player (`0x005883B0`: the data manager's archive, then nw::snd's info read `0x00569710` into `0x0056CC94`, whose +4 is
+the player; -1 when the id is not one of the archive's sounds): players 2 and 3 (ids 0x04000002, 0x04000003) go on,
+4 never, 5 to 7 only with the ring's +0x85 set, any other (and none) is refused (the jump table at `0x0025B9A4`). Then
+it reads the sound's user parameter (`0x00588174`: `0x00569884` into `0x0056CDA0` and `0x0056B904`: optional value 31
+after the mask at +0x14 of the sound's info, -1 when absent, 0 when the id is not a sound) and acts on its bits: bit 2
+asks the singleton (`0x00547224`; not 0 refuses), else bit 0 with the ring's list not empty asks each sound in it
+(`0x0052EF04`; one that answers refuses); then bit 3 tells the singleton (`0x002DF174`), else bit 1 hands the sound to
+the ring (`0x0025BCE8`); and it answers 1. Those four and the start that follows (`0x002DEB34`) are where ours stops.
+Both archive reads first offer their answer to a hook object at the archive's +8 (nw::snd's parameters hook) when it is
+there and on: ours has none (whether the game sets one is not checked).
+
+## The library on the PC (ALBW-146)
+
+`src/platform/audio/game_sound_library.h`, `albw_audio::GameSoundLibrary`, answers every `SoundLibrary` call. The program
+(`src/app/main.cpp`) makes it over the player's dump (`ALBW_DUMP`: its RomFS for the game's files, its code.bin for the
+game's tables), our mixer and the audio output, and sets it before the start-up runs. The program still ends at the
+framework's slot +0x2C (ALBW-117), before the AudioTask's prepare that first calls it; the headless run through the
+sound start-up is ALBW-117's.
+
+| What the game asks | The answer on the PC | Checked by |
+|---|---|---|
+| the open (`0x004959A8` kind 1, `0x00495834` kind 3, by the holder's path) | the dump's file at the path after `rom:`, read with our reader; a path not in the dump, or bytes that are not an archive, leave none open | gamesound_open |
+| the open from memory (`0x00495B14`, kind 2) | stops as not ported (the game opens by path) | gamesound_kind2 |
+| whether there is an archive (`0x0057F260`), whether it is available (`0x00569658`) | whether one is open | gamesound_open |
+| an item's id by name (`0x0056D3E4`) | the reader's `find` | sound_archive_ids (every name, against the original), gamesound_open |
+| a sound's player and user parameter (`0x005883B0`, `0x00588174`) | the sound's info: its player id, its optional value 31; -1 and 0 as the original for ids that are not sounds | gamesound_info (every sound and ids beside them, against the original's reads in Unicorn) |
+| the archive player set up (`0x00409DE4`) | one sound player per player of the archive, at volume 1.0, at its +0x1C and +0x20; none without an archive | gamesound_players |
+| the sound heap made (`0x00495760`), a load (`0x00495BD0`), its levels (`0x0041E1C4`, `0x0041E178`) | `GameSoundHeap`: sections as the frame heap's (below); a load goes in the top section and takes its file's bytes; one that does not fit, or is not the archive's, is refused | gamesound_heap |
+| the DSP reverb and delay on a bus (`0x004082C8`, `0x00408254`) | the mixer's aux bus A or B with the same parameters (the filter sizes read through their pointer); refused for another bus, no parameters, or parameters the SDK refuses | gamesound_effects |
+| nw::snd's and nn::snd's start, master volume, output mode (`0x00408030`, `0x003DE268`, `0x003DDB5C`, `0x003DE120`, `0x004102BC`) | the start opens the audio device; the volume goes to the mixer; the mode is stereo (1) | gamesound_system, gamesound_effects |
+| every size the library asks for (`0x00408468`, `0x0040854C`, `0x0056A0D0`, `0x00569F3C`, `0x0056A0A0`, `0x00408F50`) | 0x20 bytes: ours keep their own memory (docs/fixes.md) | gamesound_system |
+| the 3D manager's start (`0x00408EC4`) | taken when an archive is open | gamesound_system |
+| a sound player's sounds stopped (`0x00407AB8`) | nothing: no sound of the game's plays through the library yet | - |
+
+**The sound heap's sections** (`0x0041DB40` to `0x0041DCF0`): the frame heap is made with one section (`0x0041DB84`); a
+save records the state, pushes a section and answers the count less one (`0x0041DCAC`: 1 the first time), or -1 when
+there is no room for either; a load of level L (`0x0041DBD0`) with L = 0 frees everything and pushes one section again;
+with L above 0 it pops every section above L, each disposing what was loaded into it, frees back to state L, records it
+again and pushes a section, so the next save answers L + 1. GROUP_STATIC is loaded before the prepare's save, so it stays
+in the first section, under every level the game keeps.
+
+**Not checked:** the sound heap's size. The holder's +0x0C is what the set-up makes the heap with (`0x004992F4`); its
+constructor (`0x001097A4`) leaves it 0 and a scan of the code for stores to it through the singleton's +0x2C found
+none. With 0 our heap has no room: GROUP_STATIC is refused and the level is -1. ALBW-117's run shows what the game
+passes; a stop at `0x00495760` on the emulator reference would too (tried on 2026-12-18 with a second emulator in a
+fresh home folder: its debugger did not come up).
+

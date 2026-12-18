@@ -42,6 +42,10 @@ public:
     void runCommand(uint32_t index, int32_t arg);
     // 0x00587FCC: the id of the archive's item named `name`, 0xFFFFFFFF when none.
     uint32_t itemId(const sead::SafeString& name);
+    // 0x005883B0: the player id of the archive's sound `id`, 0xFFFFFFFF when none.
+    uint32_t soundPlayerId(uint32_t id);
+    // 0x00588174: the user parameter of the archive's sound `id` (0xFFFFFFFF when it has none, 0 when no such sound).
+    uint32_t soundUserParam(uint32_t id);
     // 0x00297298 (falling into 0x002972A0): the second machine's third machines stopped, those held kept.
     bool stopMusic(int32_t arg);
     // 0x00296A38 (falling into 0x00296A40): the second machine's markListed.

@@ -184,6 +184,16 @@ struct TestLibrary final : albw::sound::SoundLibrary {
         gCalls.push_back("id:" + hex(objtest::soundprep_image::kArchive) + "," + name);
         return id;
     }
+    // 'sinfo' (startup_soundcmd.py): any sound's player id and user parameter
+    uint32_t playerId = 0xFFFFFFFFu, userParam = 0;
+    uint32_t soundPlayerId(const albw::sound::Part10CAAC&, uint32_t item) override {
+        gCalls.push_back("pi:" + hex(objtest::soundprep_image::kArchive) + "," + hex(item));
+        return playerId;
+    }
+    uint32_t soundUserParam(const albw::sound::Part10CAAC&, uint32_t item) override {
+        gCalls.push_back("up:" + hex(objtest::soundprep_image::kArchive) + "," + hex(item));
+        return userParam;
+    }
     void loadData(albw::sound::Part10CAAC& data, uint32_t item) override {
         gCalls.push_back("ld:" + hex(addr(&data)) + "," + hex(item) + ",ffffffff,0,0");
     }
@@ -954,8 +964,20 @@ int main() {
                 x->m38 = uint32_t(k);
             else
                 x->m64[m - 0x64] = uint8_t(k);
-        } else if (op == "sring") {   // the ring's +0x84
-            albw::sound::SoundSystem::sInstance->ring40->m84 = uint8_t(n);
+        } else if (op == "sring") {   // the ring's +0x84 (and +0x85)
+            albw::sound::Ring106FC4* ring = albw::sound::SoundSystem::sInstance->ring40;
+            ring->m84 = uint8_t(n);
+            std::stringstream again(text);
+            std::string skip;
+            unsigned long v84 = 0, v85 = 0;
+            if (again >> skip >> std::hex >> v84 >> v85)
+                ring->m85 = uint8_t(v85);
+        } else if (op == "sringl") {   // a node at the end of the ring's list at +0x58
+            static sead::ListNode node;
+            albw::sound::SoundSystem::sInstance->ring40->list58.pushBack(&node);
+        } else if (op == "sinfo") {   // the archive's answers for any sound: its player id and user parameter
+            gLibrary.playerId = uint32_t(n);
+            gLibrary.userParam = uint32_t(m);
         } else if (op == "popen") {   // the opened archive's state made up, and the library's answers
             std::stringstream again(text);
             std::string skip;

@@ -665,7 +665,8 @@ public:
     // such sound or the start is refused. Ported up to the ring's check (0x0025B970).
     // `ring` is the singleton's +0x40, read only once the id is known.
     static uint32_t startByName(Ring106FC4* ring, const sead::SafeString& name);
-    // 0x0025B970: whether the sound `id` may start; it asks the sound library first (not ported: the program stops).
+    // 0x0025B970: whether the sound `id` may start, by its player and its user parameter (the archive's answers); ported
+    // up to the calls the parameter's bits 0 to 3 lead to (0x00547224, 0x0052EF04, 0x002DF174, 0x0025BCE8).
     bool mayStart(uint32_t id);
 
     sead::ListImpl list58;      // +0x58

@@ -1,0 +1,118 @@
+// The game's sound library on the PC: what nw::snd and nn::snd answered on the 3DS (src/game/sound/sound_library.h),
+// answered over the player's own sound archive (Jack.bcsar, read with csar.h) and our mixer. docs/sound.md, "The
+// library on the PC", has each answer and what it rests on; docs/fixes.md the departures.
+#pragma once
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "csar.h"
+#include "game/sound/sound_library.h"
+
+namespace albw_audio {
+
+namespace mixer {
+class Mixer;
+}
+
+// The sound heap (nw::snd's SoundHeap over a frame heap, kept at the archive player's +0x144), as the game sees it: a
+// stack of sections, each holding what was loaded after the state that made it.
+class GameSoundHeap {
+public:
+    explicit GameSoundHeap(uint32_t size) : size_(size), sections_(1) {}
+    // 0x0041E1C4 (0x0041DCAC): a new section; the level to come back to, the sections less one, or -1 with no room.
+    int32_t saveState();
+    // 0x0041E178 (0x0041DBD0): back to `level`: 0 empties the heap; any other drops the sections above it, then makes
+    // one again, so the next save answers level + 1.
+    void loadState(int32_t level);
+    // An item's data loaded into the top section, `bytes` of the heap's room; false when it does not fit.
+    bool load(uint32_t item, uint64_t bytes);
+
+    uint32_t size() const { return size_; }
+    uint64_t used() const;
+    int32_t sections() const { return int32_t(sections_.size()); }
+    // The items loaded, oldest first.
+    std::vector<uint32_t> loaded() const;
+
+private:
+    struct Section {
+        std::vector<uint32_t> items;
+        uint64_t bytes = 0;
+    };
+    uint32_t size_;
+    std::vector<Section> sections_;
+};
+
+class GameSoundLibrary final : public albw::sound::SoundLibrary {
+public:
+    // Reads a game file by the game's path ("rom:/..."): false when it is not there.
+    using ReadFile = std::function<bool(const std::string& path, std::vector<uint8_t>* out)>;
+    // `mixer` takes the aux effects and the master volume (null: none, a test); `startDevice` is called by the sound
+    // system's start (the program opens its audio output there; may be empty).
+    GameSoundLibrary(ReadFile read, mixer::Mixer* mixer, std::function<void()> startDevice);
+    ~GameSoundLibrary() override;
+
+    bool hasArchive(const albw::sound::Part10CAAC& data) override;
+    uint32_t itemId(const albw::sound::Part10CAAC& data, const char* name) override;
+    uint32_t soundPlayerId(const albw::sound::Part10CAAC& data, uint32_t id) override;
+    uint32_t soundUserParam(const albw::sound::Part10CAAC& data, uint32_t id) override;
+    void loadData(albw::sound::Part10CAAC& data, uint32_t id) override;
+    int32_t saveHeapState(albw::sound::Part10B64C& player) override;
+    bool appendDspReverb(int32_t bus, albw::sound::DspReverb& effect,
+                         const albw::sound::DspReverbParameter* param) override;
+    bool appendDspDelay(int32_t bus, albw::sound::DspDelay& effect, const albw::sound::DspDelayParameter* param) override;
+    void openArchive(albw::sound::Part10CAAC& data, uint8_t kind, const albw::sound::Archive1097A4& holder,
+                     sead::Heap* heap) override;
+    bool archiveAvailable(const albw::sound::Part10CAAC& data) override;
+    uint32_t systemWorkSize(const albw::sound::SystemParams& params) override;
+    void startSystem(const albw::sound::SystemParams& params, void* work, uint32_t size) override;
+    uint32_t userWorkSize(const albw::sound::SystemParams& params) override;
+    void setUserWork(const albw::sound::SystemParams& params, void* work, uint32_t size) override;
+    void startSnd() override;
+    void setMasterVolume(float volume) override;
+    void snd003DE2D0(int32_t value) override;
+    int32_t sndOutputMode() override;
+    void setOutputMode(int32_t mode) override;
+    uint32_t playerMemSize(albw::sound::Part10B64C& player, bool archive) override;
+    uint32_t streamBufferSize(albw::sound::Part10B64C& player, bool archive, uint32_t m1C) override;
+    uint32_t userAreaSize(albw::sound::Part10B64C& player, bool archive, uint32_t size) override;
+    void setUpPlayer(albw::sound::Part10B64C& player, const albw::sound::PlayerSetup& setup) override;
+    void makeSoundHeap(albw::sound::Part10B64C& player, uint32_t size, sead::Heap* heap) override;
+    void stopAllSounds(albw::sound::SoundPlayer& player, int32_t frames) override;
+    uint32_t sound3DWorkSize(albw::sound::Part10C51C& manager) override;
+    bool startSound3D(albw::sound::Part10C51C& manager, void* work, uint32_t size) override;
+
+    // 0x0041E178 on the sound heap: not yet called by the game's ported code (docs/sound.md, "The sound heap's level").
+    void loadHeapState(albw::sound::Part10B64C& player, int32_t level);
+
+    // What the game has made of it, for the tests and the program's report.
+    bool open() const { return open_; }
+    const std::string& openError() const { return error_; }
+    const Csar& archive() const { return csar_; }
+    const GameSoundHeap* soundHeap() const { return heap_.get(); }
+    bool systemStarted() const { return systemStarted_; }
+    int32_t outputMode() const { return outputMode_; }
+    // The groups and other items a load asked for that did not fit or are not the archive's, in order.
+    const std::vector<uint32_t>& refusedLoads() const { return refused_; }
+
+    // The size each of the library's own memory asks answers (docs/fixes.md): the 3DS's are nw::snd's and not checked.
+    static constexpr uint32_t kWorkSize = 0x20;
+
+private:
+    ReadFile read_;
+    mixer::Mixer* mixer_;
+    std::function<void()> startDevice_;
+    std::vector<uint8_t> bytes_;
+    Csar csar_;
+    bool open_ = false;
+    std::string error_;
+    std::unique_ptr<GameSoundHeap> heap_;
+    std::vector<albw::sound::SoundPlayer> players_;
+    std::vector<uint32_t> refused_;
+    bool systemStarted_ = false;
+    int32_t outputMode_ = 0;
+};
+
+}  // namespace albw_audio

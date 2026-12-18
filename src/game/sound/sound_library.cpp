@@ -13,6 +13,8 @@ class NoLibrary final : public SoundLibrary {
 public:
     bool hasArchive(const Part10CAAC&) override { notPorted(0x0057F260); }
     uint32_t itemId(const Part10CAAC&, const char*) override { notPorted(0x0056D3E4); }
+    uint32_t soundPlayerId(const Part10CAAC&, uint32_t) override { notPorted(0x00569710); }
+    uint32_t soundUserParam(const Part10CAAC&, uint32_t) override { notPorted(0x00569884); }
     void loadData(Part10CAAC&, uint32_t) override { notPorted(0x00495BD0); }
     int32_t saveHeapState(Part10B64C&) override { notPorted(0x0041E1C4); }
     bool appendDspReverb(int32_t, DspReverb&, const DspReverbParameter*) override { notPorted(0x004082C8); }

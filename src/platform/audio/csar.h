@@ -38,7 +38,10 @@ struct CsarSound {
     uint32_t file_id = 0;        // the entry of the file table: a stream's external file, or the file holding a wave sound's CWSD
     uint32_t player_id = 0;      // an item id of type player
     uint8_t volume = 0;          // 0..127
-    uint32_t flags = 0;          // the word at +0x14, kept whole (docs/sound.md)
+    uint32_t flags = 0;          // the word at +0x14, kept whole (docs/sound.md): a bit for each optional value after it
+    // Optional value 31, the user parameter (read as the game reads it, 0x0056D40C), when its bit is set.
+    bool has_user_param = false;
+    uint32_t user_param = 0;
     uint32_t detail = 0;         // Wave: the index of the entry in the CWSD file; Stream: 0 (not decoded)
     // Sequence sounds (docs/sequencer.md): where the sequence starts in its CSEQ's data, the tracks it may open (a bit per track),
     // its priority, the release flag, and the banks (item ids) its instruments come from.
