@@ -558,7 +558,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001119F4	32	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp mtx34_copy	leaf_ptr_mtx34_copy		
 00111A14	12	honest	src/work5/templater/gen/func_00111A14.cpp	unknown	no evidence				free
 00111A20	68	honest	src/work7/gpt15/variants/00111A20/v0.cpp	crt/runtime	sdk: albw-native area 'crt/libc'				layout
-00111A64	60	honest	src/work7/gpt15/variants/00111A64/v2.cpp	engine	sdk: albw-native area 'math'	src/game/sead/random.cpp sead::Random::getU32	sound_ranges		free
+00111A64	60	honest	src/work7/gpt15/variants/00111A64/v2.cpp	engine	sdk: albw-native area 'math'	src/game/sead/random.cpp sead::Random::getU32	sound_ranges,startup_save_thread		free
 00111AA0	440	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
 00111C58	592	unmatched		graphics-code	sandwich: 1 unlabelled between 00111AA0 and 00111EA8				
 00111EA8	60	honest	src/work7/gpt15/variants/00111EA8/v1.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/work7/gpt15/variants/00111EA8/v1.cpp (upstream source, built natively)	upstream_graphics_code_1		free
@@ -670,7 +670,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001164A8	28	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'				
 001164C4	16	honest	src/work8/lead/matched_1020/001164C4_replace_pragma1126.c	crt/runtime	sdk: albw-native area 'crt/libc'				free
 001164D4	32	honest	src/work8/opus_tiny/f1164D4.cpp	crt/runtime	sandwich: 1 unlabelled between 001164C4 and 001164F4				layout
-001164F4	64	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'				
+001164F4	64	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/common/mem_copy.cpp albw::mem_clr	startup_save_thread		
 00116534	4	honest	src/work8/audit_reloc/fix/src/00116534.cpp	unknown	no evidence				free
 00116538	28	honest	src/work7/gpt15/func_00116538.cpp	unknown	no evidence				free
 00116554	28	honest	src/work7/gpt15/func_00116554.cpp	unknown	no evidence				free
@@ -4808,7 +4808,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001DE958	252	honest	src/work8/lead/matched_1020/001DE958_replace_prov1.cpp	player	string: SE_PL_Shield_GARD (1)				layout
 001DEA54	2536	honest	src/work8/lead/matched_1020/001DEA54_replace_prov1.cpp	player	sandwich: 1 unlabelled between 001DE958 and 001DF43C				layout
 001DF43C	60	honest	src/work4/agent8/func_001DF43C.cpp	player	symbol: Player::~Player (D1)				layout
-001DF478	332	honest	src/work8/lead/matched_1020/001DF478_replace_prov1.cpp	unknown	no evidence				layout
+001DF478	332	honest	src/work8/lead/matched_1020/001DF478_replace_prov1.cpp	unknown	no evidence	src/game/app/save_data.cpp albw::SaveSlot::newGame	startup_save_thread		layout
 001DF5C4	96	honest	src/work8/lead/matched_1020/001DF5C4_replace_prov1.cpp	sound-lib	symbol: SndObj::setValue124(f32 v, s32 frames)				layout
 001DF624	84	honest	src/work8/lead/matched_1020/001DF624_replace_prov1.cpp	sound-lib	symbol: SndObj::start(s32, const SafeString& name, ModelHolder*)				layout
 001DF678	24	honest	src/work8/lead/matched_1020/001DF678_replace_prov1.cpp	sound-lib	sandwich: 9 unlabelled between 001DF624 and 001DF8C4				layout
@@ -6506,7 +6506,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00256034	1916	unmatched		player	string: SE_PL_RS_HIT_WOOD (5)				
 002567B0	52	honest	src/work7/gpt24/func_002567B0.cpp	unknown	no evidence				layout
 002567E4	44	honest	src/work7/gpt24/func_002567E4.cpp	unknown	no evidence				layout
-00256810	96	honest	src/work8/lead/matched_1020/00256810_replace_pragma1126.cpp	unknown	no evidence				layout
+00256810	96	honest	src/work8/lead/matched_1020/00256810_replace_pragma1126.cpp	unknown	no evidence	src/game/app/save_data.cpp albw::SaveSlot::clearSecondPart	startup_save_thread		layout
 00256870	8	honest	src/work5/templater/gen/func_00256870.cpp	unknown	no evidence				layout
 00256878	48	honest	src/work7/gpt24/func_00256878.cpp	unknown	no evidence				free
 002568A8	12	honest	src/work7/gpt16/func_002568A8.cpp	unknown	no evidence	src/work7/gpt16/func_002568A8.cpp (upstream source, built natively)	upstream_unknown_5		free
@@ -6642,18 +6642,18 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0025BF90	208	honest	src/work8/lead/matched_1020/0025BF90.cpp	unknown	no evidence				layout
 0025C060	420	unmatched		engine	callers: all 2 callers are engine				
 0025C204	124	unmatched		unknown	no evidence				
-0025C280	172	honest	src/work8/lead/matched_1020/0025C280_replace_pragma1126.c	unknown	no evidence				casts
-0025C32C	312	unmatched		engine	string: %s/%s (1)				
-0025C464	88	hack	src/work8/sol2/variants/0025C464_0.cpp	engine	sandwich: 2 unlabelled between 0025C32C and 0025C5FC				layout
-0025C4BC	320	unmatched		engine	sandwich: 2 unlabelled between 0025C32C and 0025C5FC				
-0025C5FC	816	unmatched		engine	string: %s/%s (1)				
-0025C92C	160	unmatched		engine	sandwich: 1 unlabelled between 0025C5FC and 0025C9CC				
-0025C9CC	1340	unmatched		engine	string: %s/%s (1)				
-0025CF08	1056	unmatched		engine	string: %s/%s (1)				
-0025D328	88	hack	src/work8/auto/var/v_0025D328_from_0025C464.cpp	unknown	no evidence				layout
-0025D380	88	hack	src/work8/auto/var/v_0025D380_from_0025C464.cpp	unknown	no evidence				layout
-0025D3D8	88	hack	src/work8/auto/var/v_0025D3D8_from_0025C464.cpp	unknown	no evidence				layout
-0025D430	88	hack	src/work8/auto/var/v_0025D430_from_0025C464.cpp	unknown	no evidence				layout
+0025C280	172	honest	src/work8/lead/matched_1020/0025C280_replace_pragma1126.c	unknown	no evidence	src/game/app/save_thread.cpp albw::SaveThread::work, formatState	startup_save_thread		casts
+0025C32C	312	unmatched		engine	string: %s/%s (1)	src/game/app/save_thread.cpp albw::SaveThread::writeCommonState	startup_save_thread		
+0025C464	88	hack	src/work8/sol2/variants/0025C464_0.cpp	engine	sandwich: 2 unlabelled between 0025C32C and 0025C5FC	src/game/app/save_thread.cpp albw::SaveThread::askWriteCommon	startup_save_thread		layout
+0025C4BC	320	unmatched		engine	sandwich: 2 unlabelled between 0025C32C and 0025C5FC	src/game/app/save_thread.cpp albw::SaveThread::mountState	startup_save_thread		
+0025C5FC	816	unmatched		engine	string: %s/%s (1)	src/game/app/save_thread.cpp albw::SaveThread::writeSlotState	startup_save_thread		
+0025C92C	160	unmatched		engine	sandwich: 1 unlabelled between 0025C5FC and 0025C9CC	src/game/app/save_thread.cpp albw::SaveThread::endSave	startup_save_thread		
+0025C9CC	1340	unmatched		engine	string: %s/%s (1)	src/game/app/save_thread.cpp albw::SaveThread::loadState	startup_save_thread		
+0025CF08	1056	unmatched		engine	string: %s/%s (1)	src/game/app/save_thread.cpp albw::SaveThread::newSaveState	startup_save_thread		
+0025D328	88	hack	src/work8/auto/var/v_0025D328_from_0025C464.cpp	unknown	no evidence	src/game/app/save_thread.cpp albw::SaveThread::askMount	startup_save_thread		layout
+0025D380	88	hack	src/work8/auto/var/v_0025D380_from_0025C464.cpp	unknown	no evidence	src/game/app/save_thread.cpp albw::SaveThread::askWriteSlot	startup_save_thread		layout
+0025D3D8	88	hack	src/work8/auto/var/v_0025D3D8_from_0025C464.cpp	unknown	no evidence	src/game/app/save_thread.cpp albw::SaveThread::askFormat	startup_save_thread		layout
+0025D430	88	hack	src/work8/auto/var/v_0025D430_from_0025C464.cpp	unknown	no evidence	src/game/app/save_thread.cpp albw::SaveThread::askLoad	startup_save_thread		layout
 0025D488	108	unmatched		unknown	no evidence	src/game/app/game_threads.cpp albw::SaveThread::SaveThread	startup_engine_prepare		
 0025D4F4	164	unmatched		unknown	no evidence				
 0025D598	48	honest	src/work7/gpt17/func_0025D598.cpp	unknown	no evidence	src/game/app/game_threads.cpp albw::GameThread::park	startup_engine_prepare		layout
@@ -7604,7 +7604,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002937AC	24	honest	src/work7/gpt17/func_002937AC.cpp	unknown	no evidence				free
 002937C4	120	unmatched		unknown	no evidence				
 0029383C	48	honest	src/work7/gpt17/func_0029383C.cpp	unknown	no evidence	src/work7/gpt17/func_0029383C.cpp (upstream source, built natively)	upstream_unknown_6		free
-0029386C	312	unmatched		unknown	no evidence				
+0029386C	312	unmatched		unknown	no evidence	src/game/app/save_data.cpp albw::SaveFiles::makeNew	startup_save_thread		
 002939A4	320	unmatched		unknown	no evidence				
 00293AE4	320	unmatched		unknown	no evidence				
 00293C24	76	honest	src/work8/lead/matched_1020/00293C24_replace_pragma1126.c	unknown	no evidence	src/game/app/save_data.cpp albw::SaveFiles::init	startup_save_data		casts
@@ -16593,7 +16593,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A13CC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free
 004A13D0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free
 004A13D4	104	honest	src/work8/lead/matched_1020/004A13D4_replace_pragma1126.c	unknown	no evidence	src/game/common/crc_table.cpp albw::buildCrcTable	startup_save_data		casts
-004A143C	224	unmatched		unknown	no evidence	src/platform/system/save_progress.cpp save_crc32	saveprog_crc_vs_original		
+004A143C	224	unmatched		unknown	no evidence	src/platform/system/save_progress.cpp save_crc32; src/game/common/crc_table.cpp albw::crc32 (ALBW-162, the game side)	saveprog_crc_vs_original,startup_save_thread		
 004A151C	4	honest	src/work8/lead/matched_1020/004A151C.cpp	unknown	no evidence				free
 004A1520	72	hack	src/work8/perm_local/imported/func_004A1520.c	engine	symbol: sead::IDisposer::~IDisposer()	src/game/sead/disposer.cpp sead::IDisposer::~IDisposer	exp_heap_tree		casts
 004A1568	80	honest	src/work8/lead/matched_1020/004A1568_replace_prov1.cpp	unknown	no evidence				layout
@@ -24715,7 +24715,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0064CB28	7884	unmatched		unknown	no evidence				
 0064E9F4	8240	unmatched		unknown	no evidence				
 00650A24	6352	unmatched		unknown	no evidence				
-006522F4	816	unmatched		engine	callers: all 2 callers are engine				
+006522F4	816	unmatched		engine	callers: all 2 callers are engine	src/game/app/save_thread.cpp albw::SaveThread::makeSlotFile	startup_save_thread		
 00652624	136	honest	src/work7/gpt30/func_00652624.cpp	unknown	no evidence				layout
 006526AC	144	honest	src/work7/gpt22/probe_006526AC_phase2.cpp	unknown	no evidence				layout
 0065273C	124	honest	src/work7/gpt22/func_0065273C.cpp	player	vtable: 73 labelled in its table(s) agree				layout

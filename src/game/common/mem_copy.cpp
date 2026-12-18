@@ -43,4 +43,11 @@ void mem_copy(void* dst, const void* src, uint32_t count) {   // 0x00110D44
     }
 }
 
+// 0x001164F4
+void mem_clr(void* dst, uint32_t count) {
+    uint8_t* p = static_cast<uint8_t*>(dst);
+    for (uint32_t i = 0; i < count; ++i)
+        p[i] = 0;
+}
+
 }  // namespace albw

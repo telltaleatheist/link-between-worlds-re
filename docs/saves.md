@@ -1,8 +1,8 @@
 # Saves
 
-What the game does with its save archive (read from code.bin, USA), and how `src/platform/fs/save_store` keeps the same
-files safe on a PC. The store is not called by the game yet; wiring the game's file calls to it is a later story (the
-system services, docs/platform-replacements.md, "Files").
+What the game does with its save archive (read from code.bin, USA), how the Save thread's work is ported
+(`src/game/app/save_thread.cpp`), and how `src/platform/fs/game_save_fs` answers its file calls over
+`src/platform/fs/save_store`, which keeps the same files safe on a PC.
 
 ## What the game does (evidence: code.bin)
 
@@ -56,7 +56,8 @@ the shared extra data (`003CDED0`, `003CE6EC`): **not checked**; the coin file i
   existing file; if that fails the file is made with `0x006522F4`). It then **seeks and writes pieces of the fixed-size file**,
   by which of three dirty bits are set (the slot's flag word, `r5`): bit 0 writes 0xE00 bytes at offset 0, bit 1 writes 0x600
   at 0xE00, bit 2 writes 0x200 at 0x1400; all three together write the whole 0x1604 bytes in one call, and the first two write
-  0x1400 in one call (`0x0025C8A8`, `0x0025C8D0`). The stream is flushed (`0x003C8BA4`). Then **`SaveCommon.bin` is rewritten whole**
+  0x1400 in one call (`0x0025C8A8`, `0x0025C8D0`). After pieces the stream is flushed (`0x003C8BA4`); a write in one call is
+  flushed by itself and skips that flush. Then **`SaveCommon.bin` is rewritten whole**
   (0x200 bytes at offset 0, its CRC recomputed, written with flush: `0x0025C82C` to `0x0025C868`). Then the commit.
 - **State 6, the common file alone (`0x0025C32C`).** Writes `SaveCommon.bin` whole (0x200 at 0, flushed) and commits.
 - **State 4, a new save (`0x0025CF08`).** Makes `SaveCommon.bin` (0x200) and the three slot files with `0x006522F4`, then commits.
@@ -66,13 +67,46 @@ the shared extra data (`003CDED0`, `003CE6EC`): **not checked**; the coin file i
   itself overwrites a bad save without asking.** The store has to put it aside before the game reaches that point.
 - **Commit: yes, after every save.** `0x0025C92C` calls `0x003C7C28`, which calls `nn_fs_ControlArchive` (`0x003C98E4`, command
   word `0x080D0144`) on the open save archive with **action 0** (the stack argument at `0x003C7C64` to `0x003C7C70`; 0 is the
-  console's "commit save data"). It is called from `0x0025C948` only, at the end of states 4, 5 and 6 and after a format. A
-  failing commit is tolerated when the code is module 0x11 with description 0x64 to 0xB3, and otherwise goes to the fatal-error
-  function `0x0010AC24` (`0x0025C960` to `0x0025C990`).
+  console's "commit save data"). It is called from `0x0025C948` only, in the end of a save `0x0025C92C`, which ends states
+  4, 5 and 6 (a format is not committed). A failing commit is tolerated when the code is module 0x11 with description 0x64 to
+  0xB3, and otherwise goes to the fatal-error function `0x0010AC24` (`0x0025C960` to `0x0025C990`).
 - **Opening and formatting (`0x0025C4BC`).** Opens the archive (`0x003C7BAC`); a failure with module 0x11 and description 0x154 to
   0x18F is taken as "not formatted": it formats (`0x003C7C84` with 4, 1, 1) and opens again. Other failures are fatal. This is
   the call the platform notes meant by "retry after formatting" (docs/platform-replacements.md). **A PC folder is never
   formatted by us over saves that exist** (decision in the playbook, section 2; the store only ever creates what is missing).
+
+### The Save thread's states, as ported (`src/game/app/save_thread.cpp`, ALBW-162)
+
+The thread "Save" (`0x0025D488`, priority 0x12) runs its work `0x0025C280` in a loop that never waits for messages: the work
+picks its state from +0xB0, and the thread waits after its work only when +0x8F is set (the game thread's calc, `0x0025D5C8`).
+So a state that ends without setting +0x8F runs the next state at once: a load that fails goes straight on to a new save, a
+mount that succeeds straight on to the load.
+
+| state | function | what it does | where it goes |
+|---|---|---|---|
+| 0 | | nothing (so do 7 and up, which nothing sets) | |
+| 1 | in `0x0025C280` (`0x0025C2B4`) | formats the archive (4 files, 1 directory, duplicated data) | 2 when the format succeeds, else 1 again |
+| 2 | `0x0025C4BC` | mounts `data:`; descriptions 0x154 to 0x18F: formats and mounts again | 3; 2 again if the second mount fails; fatal for any other failure, or a format that fails |
+| 3 | `0x0025C9CC` | the load above | 0 and waits (`+0x9C0` of the save data 6); 4 when a file cannot be opened or read whole, or fails a check |
+| 4 | `0x0025CF08` | the new save above (`0x0029386C` in memory first; `+0x9BA` set before, `+0x9B8` after) | through the end of a save; a create failing with 0x186 to 0x18F sets 1 (and `+0x9C0` 5), which a good commit then sets to 0 |
+| 5 | `0x0025C5FC` | the slot at `+0x9BC` written by its dirty bits (the word at `+0x4DD8 + 4 * slot`; bits 0 to 2, never cleared here), its data taken from the slot `+0x14` points to; then the common file, with the slot's index at +4 unless `+0x9C4` | through the end of a save; with no bit set, only the end |
+| 6 | `0x0025C32C` | the common file written | through the end of a save |
+
+- **The end of a save** (`0x0025C92C`): the commit; success sets the state to 0, a tolerated failure keeps it (so the same
+  state runs again once the thread is resumed); then `+0x9C0` of the save data is 6 after a new save and 0xA after states 5
+  and 6, the thread leaves the busy array (`0x002DF44C`) and +0x8F is set, so it waits.
+- **The requests** (`0x0025D3D8` 1, `0x0025D328` 2, `0x0025D430` 3, `0x0025D380` 5, `0x0025C464` 6; only 6 has a caller in
+  the binary found so far, `0x004C41DC`): when the state is 0, the state is set and a thread waiting after its work is resumed
+  (slot +0x44) and put in the busy array (`0x002DF504`); the answer is 1, or 0 when the thread was busy.
+- **The results the states test**, all of the file system's module 0x11, by description: 0x64 to 0xB3 (not found and the like:
+  a create taken as done, a commit tolerated), 0xB4 to 0xC7 (already exists: deleted and made again), 0x154 to 0x167 and 0x168
+  to 0x185 (not formatted, bad format: format at the mount), 0x186 to 0x18F (format at the mount; at a create, state 1), 0xE6 to
+  0x153 and everything else (fatal at the mount and the commit; ignored elsewhere). The test `startup_save_thread` drives each
+  range and the values on each side of it.
+- **Quirks kept:** the load asks for 0x1604 bytes into the 0x200-byte common part (docs/fixes.md); it writes each part's
+  computed CRC over the stored one before comparing them; a second open of a slot after making it, and every write's result,
+  are not looked at, so a slot that cannot be opened is written through a handle of 0; the common file's open in state 5 is
+  not looked at either.
 
 ### How the console's save archive behaves (from the above, and what we assume)
 
@@ -197,7 +231,24 @@ nothing can write to a real folder by accident.
   tests as the Mac's, minus the kill test and the read-only-folder test.
 - **How the save is laid out inside the data** (what the slot's fields mean) is the game's, and is not read here.
 
+## The game's file calls on a PC (`src/platform/fs/game_save_fs`)
+
+The Save thread's thirteen file calls (`src/game/sdk/save_fs.h`) are answered over the store (FIX (A), docs/fixes.md, with
+every address): the archive is the store's folder and a path is `data:/<name>`; the mount opens the store; the format does
+nothing; creates, writes and deletes are staged and made by the store's commit; reads see the last commit through the
+game's own checks (a bad file set aside, its backup read when it passes, else not found). A failed commit is a media error,
+which the game treats as fatal, and the files stay as the last commit had them. The result codes are in `save_fs.h`
+(`fs_result`), each in the range the states test for that case.
+
 ## Tests
+
+`startup_save_thread` (tests/differential/test_startup.py) runs the Save thread's work on both sides, its file calls
+answered by an archive of the tests' own (tests/objects/save_fs_script.py and .h) and compared in order with their
+arguments, and every byte of the save data compared after each step. `tests/fs/game_save_fs_tests.cpp`, registered by
+`tests/differential/test_game_save_fs.py`, tests the platform's answers: `gamefs_codes` (each answer and the range the states
+test for it), `gamefs_save` (a save made and read back as the states do it, a damaged slot set aside and its backup read),
+`gamefs_failed_commit` (a save failing at each step of its staging and commit, three ways: the previous save reads back
+whole).
 
 `tests/fs/save_store_tests.cpp`, registered by `tests/differential/test_save_store.py` (the program takes its scratch folder from
 `ALBW_WRITE_DIR` and refuses to run without one):

@@ -12,6 +12,9 @@ extern uint8_t gCrcTableReady;    // 0x00714E80
 // 0x004A13D4: each entry is its index run through eight steps of the polynomial; then the flag set.
 void buildCrcTable();
 
+// 0x004A143C: the CRC-32 of `size` bytes (start and end inverted), the table built first when it is not yet.
+uint32_t crc32(const void* data, uint32_t size);
+
 }  // namespace albw
 
 #endif

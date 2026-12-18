@@ -17,4 +17,15 @@ void buildCrcTable() {
     gCrcTableReady = 1;
 }
 
+// 0x004A143C (its build of the table is 0x004A13D4's, inlined)
+uint32_t crc32(const void* data, uint32_t size) {
+    if (!gCrcTableReady)
+        buildCrcTable();
+    const uint8_t* p = static_cast<const uint8_t*>(data);
+    uint32_t c = 0xFFFFFFFFu;
+    for (uint32_t i = 0; i < size; ++i)
+        c = gCrcTable[(c ^ p[i]) & 0xFF] ^ (c >> 8);
+    return ~c;
+}
+
 }  // namespace albw

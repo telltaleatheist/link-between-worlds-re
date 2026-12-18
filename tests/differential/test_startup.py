@@ -1201,6 +1201,161 @@ def engine_prepare(c):
                     functions=ENGINE_PREPARE_FUNCTIONS)
 
 
+# The Save thread's work (src/game/app/save_thread.cpp, docs/saves.md): its states, requests and helpers.
+SAVE_THREAD_FUNCTIONS = [(0x0025C280, 172), (0x0025C32C, 312), (0x0025C464, 88), (0x0025C4BC, 320), (0x0025C5FC, 816),
+                         (0x0025C92C, 160), (0x0025C9CC, 1340), (0x0025CF08, 1056), (0x0025D328, 88), (0x0025D380, 88),
+                         (0x0025D3D8, 88), (0x0025D430, 88), (0x006522F4, 816), (0x0029386C, 312), (0x00256810, 96),
+                         (0x001DF478, 332), (0x004A143C, 224), (0x00111A64, 60), (0x001164F4, 64)]
+SAVE_DATA_WORDS = ('words of data in the code: the work\'s jump table, and the format strings "%s/%s" and '
+                   '"%s/Save_%d.bin" that the states point at with adr (no load names them, so they read as code)')
+SAVE_ASCII = ('the paths are ASCII (formatted from "data:", "SaveCommon.bin" and "Save_%d.bin"), so the C library\'s '
+              'mbrtowc converts every byte and the loop ends at the terminator')
+SAVE_HANDLE = ('the inlined closes test the handle: a failed open leaves it as it was (0, cleared by the last close or '
+               'never set), a file read or written was opened, and a close clears it, so a second test finds 0')
+SAVE_BIT0 = ('bit 0 of a handle is set only by a write without its flush; every such write is followed by the flush '
+             '(0x003C8BA4), which clears it first, and every other write here is flushed')
+SAVE_FAILED = ('reached only with a failure (bit 31 set): the test of bit 31 before 0x0010AC24 always passes')
+SAVE_FATAL = 'after nn::err\'s fatal error (0x0010AC24), which shows the error screen and never returns'
+SAVE_THREAD_WAIVE = (
+    # 0x0025C280: +0xB0 is only ever 0 to 6 (stored by the constructor 0x0025D488, the requests and the states, the last
+    # at 0x0025D088 and 0x00652400); and the tail call at 0x0025C2E8 (0x00152218, when the word at 0x00709EC0 is set) only
+    # loads +0x514 of that object into r0, which calc (0x0025D5C8) drops.
+    [(0x0025C290, 'failed'), (0x0025C2E0, 'failed'), (0x0025C2E4, 'run'), (0x0025C2E8, 'run')] +
+    _w(SAVE_DATA_WORDS, *_runs(0x0025C29C, 0x0025C2B0), *_runs(0x0025C458, 0x0025C45C), *_runs(0x0025C904, 0x0025C910),
+       *_runs(0x0025C920, 0x0025C924), *_runs(0x0025CD90, 0x0025CD94), *_runs(0x0025CD9C, 0x0025CDA8),
+       *_runs(0x0025D300, 0x0025D304), *_runs(0x0025D314, 0x0025D320)) +
+    _w(SAVE_ASCII, *[(a, 'failed') for a in (0x0025CAB8, 0x0025CABC, 0x0025CAC0, 0x0025CC94, 0x0025CC98, 0x0025CC9C,
+                                             0x0025D004, 0x0025D008, 0x0025D00C, 0x0025D118, 0x0025D11C, 0x0025D120,
+                                             0x0025D1AC, 0x0025D1B0, 0x0025D1B4, 0x0065237C, 0x00652380, 0x00652384,
+                                             0x00652494, 0x00652498, 0x0065249C, 0x00652520, 0x00652524, 0x00652528)]) +
+    _w(SAVE_HANDLE, (0x0025CB04, 'failed'), *_runs(0x0025CB08, 0x0025CB24), (0x0025CB6C, 'held'), (0x0025CB88, 'held'),
+       (0x0025CBDC, 'failed'), *_runs(0x0025CBE0, 0x0025CBEC), (0x0025CCE0, 'failed'), *_runs(0x0025CCE4, 0x0025CCF0),
+       (0x0025CD2C, 'held'), (0x0025CD68, 'failed'), *_runs(0x0025CD6C, 0x0025CD78), (0x0025CEB0, 'failed'),
+       *_runs(0x0025CEB4, 0x0025CEBC), (0x0025CEE8, 'failed'), *_runs(0x0025CEEC, 0x0025CEF8), (0x0025D274, 'failed'),
+       *_runs(0x0025D278, 0x0025D290), (0x006525E8, 'failed'), *_runs(0x006525EC, 0x0065260C)) +
+    _w(SAVE_BIT0, (0x0025C42C, 'held'), (0x0025C7E0, 'held'), (0x0025C880, 'held'), (0x0025CB78, 'failed'),
+       (0x0025CB7C, 'run'), (0x0025CB94, 'held'), (0x0025CD38, 'held'), (0x0025D258, 'held'), (0x006525CC, 'held')) +
+    _w(SAVE_FAILED, (0x0025C598, 'held'), (0x0025C5B8, 'failed'), (0x0025C990, 'failed')) +
+    _w(SAVE_FATAL, *_runs(0x0025C5A4, 0x0025C5AC)) +
+    # 0x0025C4BC: 0x0025C5BC is reached with a failed format's result (or after a fatal error, which never returns), so
+    # it is never 0 or more there.
+    [(0x0025C5C8, 'held')] +
+    # 0x0029386C: the count of ids made starts at 1, so the search always looks at one.
+    [(0x002938B0, 'held')] +
+    # 0x004A143C: the save data's constructor (0x004C4268) builds the table before any work of Save's, and every size
+    # passed here is 0x1FC, 0x5FC or 0xDFC: never 0, never odd, never 1.
+    [(0x004A144C, 'failed'), *_runs(0x004A1450, 0x004A1498), (0x004A14A8, 'held'), (0x004A14B4, 'failed'),
+     *_runs(0x004A14B8, 0x004A14C8), (0x004A14D0, 'held')] +
+    # 0x001164F4: every clear here is of 4 bytes or more at a word-aligned address (parts of the slots, whose offsets in
+    # the save data are multiples of 4, and of the common part).
+    [(0x001164FC, 'held'), (0x00116510, 'held'), (0x00116518, 'failed'), *_runs(0x00116520, 0x00116530)])
+_COMMON, _S0, _S1, _S2 = 'data:/SaveCommon.bin', 'data:/Save_0.bin', 'data:/Save_1.bin', 'data:/Save_2.bin'
+_NF, _EX, _MEDIA = 'c8804478', 'c82044be', 'c8a044f0'
+
+
+@test('startup_save_thread', sources=startup_run.SOURCES + ME)
+def save_thread(c):
+    """The Save thread's work (0x0025C280) on both sides (tests/objects/startup_boot.py), its file calls answered by
+    the tests' archive (tests/objects/save_fs_script.py) and compared in order with their arguments: the mount with
+    every failure it tells apart, the format, the load of a missing, damaged or good save (each check failing in
+    turn), the new save with each answer to its creates, the writes of a slot for every set of parts and of the common
+    file, the commit tolerated or fatal, and the requests while idle and busy. The save data from +0x9B8 and the random
+    state compared whole after each step, and every byte written to the threads."""
+    P = ['iprep 20000', 'ktask r 40000', 'bsing 20000', 'bprep 5 6 1 1 31 1 0 0', 'bsfill']
+    R = P + ['bsleep 100000']   # Save run once, waiting to be asked
+    # mounted, nothing to load: a new save made; its dirty words cleared, so a load's own bit 3 shows
+    NEW = R + ['bsv 2', 'bsleep 100000', 'bsput 4dd8' + ' 0' * 12]
+    # slot 0 current and the index kept in the common file (the fill left both other)
+    LOAD = NEW + ['bsv 3', 'bsleep 100000', 'bsput 9bc 0 0 0 0', 'bsput 9c4 0']
+    cases = [
+        # the requests: before Save first runs (not waiting), then busy, then each in turn
+        (NORMAL, P + ['bsv 2', 'bsv 3', 'bsleep 100000', 'bsv 6', 'bsv 1']),
+        (NORMAL, NEW),
+        (NORMAL, LOAD + ['bsv 6', 'bsleep 100000', 'bsv 3', 'bsleep 100000']),
+        # the mount: not formatted, a bad format (the second mount failing too), the third range, and each fatal end
+        (NORMAL, R + ['bfs m c8a04554', 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs m c8a0456e c8a04570', 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs m c8a04587', 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs m c8a04554', 'bfs f c8a044f0', 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs m c8a044f0', 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs m c8a0458f', 'bfs f d8e007f7', 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs m ' + _NF, 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs m d8e007f7', 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs m c8a04553', 'bsv 2', 'bsleep 100000']),
+        # the format asked for: failing once, then the mount and the rest
+        (NORMAL, R + ['bfs f ' + _MEDIA, 'bsv 1', 'bsleep 100000']),
+        # the load: the common file failing to open or read, its CRC or version wrong, longer than 0x200
+        (NORMAL, NEW + ['bfs p ' + _NF, 'bsv 3', 'bsleep 100000']),
+        (NORMAL, NEW + ['bfs r ' + _MEDIA, 'bsv 3', 'bsleep 100000']),
+        (NORMAL, NEW + ['bfpoke %s 10 ff' % _COMMON, 'bsv 3', 'bsleep 100000']),
+        (NORMAL, NEW + ['bfpoke %s 0 5' % _COMMON, 'bfcrc %s 0 1fc' % _COMMON, 'bsv 3', 'bsleep 100000']),
+        (NORMAL, NEW + ['bfpoke %s 20f 1 2 3' % _COMMON, 'bfpoke %s 200 9 a b c d e f' % _COMMON, 'bsv 3',
+                        'bsleep 100000']),
+        # a slot failing to open, read short, failing its read, its first part damaged; the second and third repaired
+        (NORMAL, NEW + ['bfs p 0 ' + _NF, 'bsv 3', 'bsleep 100000']),
+        (NORMAL, NEW + ['bfs p 0 0 0 ' + _NF, 'bsv 3', 'bsleep 100000']),
+        (NORMAL, NEW + ['bftrunc %s 1000' % _S1, 'bsv 3', 'bsleep 100000']),
+        (NORMAL, NEW + ['bfs r 0 ' + _MEDIA, 'bsv 3', 'bsleep 100000']),
+        (NORMAL, NEW + ['bfpoke %s 100 ff' % _S0, 'bsv 3', 'bsleep 100000']),
+        (NORMAL, NEW + ['bfpoke %s f00 ff' % _S0, 'bfpoke %s 1450 ff' % _S2, 'bfpoke %s 1500 7' % _S1, 'bsv 3',
+                        'bsleep 100000']),
+        # the new save over files already there (each deleted and made again), a delete failing, the third range
+        # (format asked, nothing written), not found taken as made, another failure, the stream failing
+        (NORMAL, NEW + ['bfpoke %s 10 ff' % _COMMON, 'bsv 3', 'bsleep 100000']),
+        (NORMAL, NEW + ['bfs d ' + _NF, 'bfpoke %s 10 ff' % _COMMON, 'bsv 3', 'bsleep 100000']),
+        (NORMAL, NEW + ['bfs d 0 ' + _MEDIA, 'bfpoke %s 10 ff' % _COMMON, 'bsv 3', 'bsleep 100000']),
+        (NORMAL, R + ['bfs n c8a04586', 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs n c8a04587 0 c8a0458f', 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs n %s c8a04590 c8a04585 %s' % (_NF, _NF), 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs n d8e007f7 c82044b3 c82044c8', 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs n c82044b4 c82044c7', 'bfs o %s 0 %s' % (_MEDIA, _MEDIA), 'bsv 2', 'bsleep 100000']),
+        # the commit: tolerated (the state kept; resumed, it runs again), or fatal
+        (NORMAL, R + ['bfs c ' + _NF, 'bsv 2', 'bsleep 100000', 'bresume 1', 'bsleep 100000']),
+        (NORMAL, R + ['bfs c c8804464 c88044b3', 'bsv 2', 'bsleep 100000', 'bresume 1', 'bsleep 100000',
+                      'bresume 1', 'bsleep 100000']),
+        (NORMAL, R + ['bfs c ' + _MEDIA, 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs c c88044b4', 'bsv 2', 'bsleep 100000']),
+        # the common file written: when it opens and when it does not
+        (NORMAL, LOAD + ['bsput 4bd8 1 2 3', 'bsv 6', 'bsleep 100000']),
+        (NORMAL, LOAD + ['bfs o ' + _NF, 'bsv 6', 'bsleep 100000']),
+    ]
+    # a slot written for each set of parts, from each slot and with the slot's index kept out of the common file
+    for bits in range(8):
+        cases.append((NORMAL, LOAD + ['bsput 4dd8 %x' % bits, 'bsput 9cc 1 2 3', 'bsput 1e00 4 5', 'bsput 2000 6',
+                                      'bsv 5', 'bsleep 100000']))
+    cases += [
+        (NORMAL, LOAD + ['bsput 9bc 2', 'bsput 4de0 5', 'bsv 5', 'bsleep 100000', 'bsput 9c4 1', 'bsput 4de0 3',
+                         'bsv 5', 'bsleep 100000']),
+        # the slot's file not opening: made by 0x006522F4 and opened again; that open failing too; the make asking
+        # for a format
+        (NORMAL, LOAD + ['bsput 4dd8 7', 'bfs o ' + _NF, 'bsv 5', 'bsleep 100000']),
+        (NORMAL, LOAD + ['bsput 4dd8 6', 'bfs o %s 0 %s' % (_NF, _NF), 'bsv 5', 'bsleep 100000']),
+        (NORMAL, LOAD + ['bsput 4dd8 1', 'bfs o ' + _NF, 'bfs n c8a04588', 'bsv 5', 'bsleep 100000']),
+        # flushes and writes failing (their results are not looked at); the common file not opening after the slot
+        (NORMAL, LOAD + ['bsput 4dd8 5', 'bfs w ' + _MEDIA, 'bfs s ' + _MEDIA, 'bfs l ' + _MEDIA, 'bsv 5',
+                         'bsleep 100000']),
+        (NORMAL, LOAD + ['bsput 4dd8 2', 'bfs o 0 ' + _NF, 'bsv 5', 'bsleep 100000']),
+        # each request before Save first runs (not waiting): it only sets the state
+        (NORMAL, P + ['bsv 1', 'bsv 2', 'bsv 5', 'bsleep 100000']),
+        (NORMAL, P + ['bsv 3', 'bsleep 100000']),
+        (NORMAL, P + ['bsput 9bc 0 0 0 0', 'bsv 5', 'bsleep 100000']),
+        (NORMAL, P + ['bsv 6', 'bsleep 100000']),
+        # the mount, the commit and the creates failing outside the ranges they test
+        (NORMAL, R + ['bfs m c8a04590', 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs c d8e007f7', 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs c c8804463', 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs n c8804463 d8e007f7 c8804463 c8a04590', 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs n c8a04590', 'bsv 2', 'bsleep 100000']),
+        (NORMAL, R + ['bfs n c82044c8', 'bsv 2', 'bsleep 100000']),
+        # the new save's ids: the generator set to draw 0xDEAD twice (the first kept, the slot's own drawn again by
+        # 0x001DF478; the second skipped) and then one id twice (skipped)
+        (NORMAL, R + ['brand 17a4 4a03 13e400 12345678', 'bsv 2', 'bsleep 100000']),
+        # and 0xDEAD drawn second, after another id: skipped for itself, not as a repeat
+        (NORMAL, R + ['brand 13579 889d 1 2468ace0', 'bsv 2', 'bsleep 100000']),
+    ]
+    startup_run.run(c, 'startup_save_thread', cases, waive=SAVE_THREAD_WAIVE, functions=SAVE_THREAD_FUNCTIONS)
+
+
 # The save data singleton (src/game/app/save_data.h), the CRC table and sead::Random's four-word seeding.
 SAVE_FUNCTIONS = [(0x004C3914, 104), (0x004C3DC0, 52), (0x004C4268, 252), (0x00293C24, 76), (0x004E9534, 80),
                   (0x00320B3C, 56), (0x004A13D4, 104), (0x0049BB88, 68)]

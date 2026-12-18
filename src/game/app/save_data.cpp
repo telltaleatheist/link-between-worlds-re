@@ -59,6 +59,86 @@ void SaveFiles::init() {
         w = 0;
 }
 
+namespace {
+
+void put32(uint8_t* p, uint32_t v) {
+    for (int i = 0; i < 4; ++i)
+        p[i] = uint8_t(v >> (8 * i));
+}
+
+}  // namespace
+
+// 0x001DF478
+void SaveSlot::newGame(uint16_t id) {
+    uint8_t* b = bytes();
+    for (uint32_t at = 0xDE0; at < 0xDFC; at += 4)
+        put32(b + at, 0);
+    mem_clr(b + 0xC0, 0x1A0);   // the player block
+    b[0xC0] = 12;                // life, in quarter hearts
+    b[0xC1] = 12;                // the most life
+    b[0xC0 + 0x27] = 2;          // item 31
+    b[0xC0 + 0xC8] = 0xFF;       // the three equipped items: none
+    b[0xC0 + 0xC9] = 0xFF;
+    b[0xC0 + 0xCA] = 0xFF;
+    mem_clr(b, 0x40);
+    put32(b, 8);
+    put32(b + 4, 0);
+    put32(b + 8, 0);
+    mem_clr(b + 0x260, 0x100);
+    const uint16_t value = id != 0xDEAD ? id : uint16_t(sead::GlobalRandom::sInstance->getU32());
+    b[0x260] = uint8_t(value);
+    b[0x261] = uint8_t(value >> 8);
+    mem_clr(b + 0x360, 0x200);
+    for (uint32_t i = 0; i < 20; ++i)   // the item screen's order
+        b[0x450 + i] = uint8_t(i);
+    mem_clear(b + 0x40, 0x80);          // the flags
+    for (uint32_t i = 0; i < 32; ++i)
+        mem_clr(b + 0x560 + 0x40 * i, 0x40);
+    mem_clr(b + 0xD60, 0x20);
+    mem_clr(b + 0xD80, 0x60);
+    put32(b + 0xDFC, crc32(b, 0xDFC));
+}
+
+// 0x00256810
+void SaveSlot::clearSecondPart() {
+    uint8_t* part = bytes() + 0xE00;
+    mem_clr(part, 0x600);
+    for (uint32_t i = 0; i < 20; ++i)
+        part[0x38 * i + 0x34] = 0xFF;
+    put32(part + 0x5FC, crc32(part, 0x5FC));
+}
+
+// 0x0029386C. The global generator is read through its instance (0x00715388), as the original does: it is made at
+// start-up before the save data.
+void SaveFiles::makeNew() {
+    sead::Random& random = *sead::GlobalRandom::sInstance;
+    ids[0] = uint16_t(random.getU32());
+    uint32_t made = 1;
+    while (made < 3) {
+        const uint16_t id = uint16_t(random.getU32());
+        if (id == 0xDEAD)
+            continue;
+        bool taken = false;
+        for (uint32_t i = 0; i < made && !taken; ++i)
+            taken = ids[i] == id;
+        if (!taken)
+            ids[made++] = id;
+    }
+    for (uint32_t i = 0; i < 3; ++i) {
+        SaveSlot& slot = slots[i];
+        slot.newGame(ids[i]);
+        slot.clearSecondPart();
+        uint8_t* third = slot.bytes() + 0x1400;
+        mem_clr(third, 0x200);
+        put32(third + 0x1FC, crc32(third, 0x1FC));
+        slot.bytes()[0x1600] = 1;
+        m440C[i] |= 8;
+    }
+    mem_clr(common, 0x200);
+    put32(common, 4);
+    put32(common + 0x1FC, crc32(common, 0x1FC));
+}
+
 // 0x004C4268
 SaveData::SaveData(sead::Heap* disposerHeap, uint32_t address3ds)
     : sead::SingletonDisposer<SaveData>(disposerHeap, address3ds) {

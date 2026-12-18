@@ -37,10 +37,21 @@
   'bbusy i a'    game thread i put in (a 1, 0x002DF504) or taken out of (a 0, 0x002DF44C) the busy array at 0x00712588
   'bcoin r c s t'  the Play Coin library's answers from now on (its four calls hooked and logged): the read's result
                  r and count c, the spend's result s and count t (no count given for 0xC8A11465)
+  'bsv k'        Save asked for state k (1 format, 2 mount, 3 load, 5 write a slot, 6 write the common file) through its
+                 request (0x0025D3D8, 0x0025D328, 0x0025D430, 0x0025D380, 0x0025C464); the answer is the request's. Save's
+                 file calls are answered by the tests' archive (tests/objects/save_fs_script.py) from the first thread op
+                 on, and nn::err's fatal error (0x0010AC24) stops both sides with its result
+                 once 'bsfill' has run, the save data from +0x9B8 to its end and the global random generator's state
+                 are compared whole after each of these
   'btfree'       BackgroundLoad destroyed and given back through slot +0x04 (0x003AEAAC), after it ended
   'btdel i'      game thread i destroyed through its vtable's slot +0x00, as a heap's destruction does
                  after each of these too: the threads (a destroyed one without its queue buffer and OS object, given
                  back), the busy array and its flag, the parked list and its lock compared
+  'bsfill'       the save data from +0x9B8 to its end filled with a pattern (byte i is i * 0x3B + 0x11), not compared
+  'bsput o b...' the bytes b written in the save data at +o (0x9B8 or more), not compared
+  'bfs t c...'   results c queued for the archive's calls of letter t; 'bfpoke p o b...' bytes b written in its file p
+                 at o; 'bfcrc p o n' the CRC-32 of p's bytes o to o + n written after them; 'bftrunc p n' p cut to n
+                 bytes (save_fs_script.py)
   'brand a b c d'  0x0049BB88 on the global random generator with the four words; its state compared
   'brec i text'  boot record i made (0x001E06D0, on the instance the root keeps at 0x00712538) for the name `text`
 
@@ -51,6 +62,7 @@ import struct
 
 import arm_original
 import block_compare
+import save_fs_script
 import startup_sound
 
 ENGINE, LISTENERS, ROOT_PTR = 0x00712468, 0x0079DB94, 0x00712538
@@ -58,7 +70,12 @@ SAVE, CRC_TABLE, CRC_READY, RANDOM = 0x00711DE8, 0x0079D790, 0x00714E80, 0x00715
 SAVE_MAKE, RANDOM_INIT = 0x004C3914, 0x0049BB88
 READ_SETTINGS, PREPARE, WAKE_ALL = 0x00297AD8, 0x0014A6A4, 0x001E2720
 THREAD_SIZES = (0x110, 0xB4, 0xB8)
-THREAD_OPS = ('bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree')
+THREAD_OPS = ('bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree',
+              'bsv')
+SAVE_OPS = ('bsfill', 'bsput', 'bfs', 'bfpoke', 'bfcrc', 'bftrunc')
+# Save's requests by the state they ask for
+SAVE_ASK = {1: 0x0025D3D8, 2: 0x0025D328, 3: 0x0025D430, 5: 0x0025D380, 6: 0x0025C464}
+SAVE_FROM, SAVE_SIZE = 0x9B8, 0x4DEC
 BUSY, SLEEP, UNPARK, ADD_BUSY, REMOVE_BUSY = 0x00712588, 0x00106394, 0x001E26CC, 0x002DF504, 0x002DF44C
 ASK_COUNT, ASK_SPEND = 0x0034B258, 0x0034B268
 # The Play Coin library's four calls GameCoin's work makes, with their tags in the call log
@@ -99,6 +116,8 @@ class Boot:
         self.coin = [0] * 4
         self.destroyed = set()
         self.freed = set()
+        self.fs = save_fs_script.ScriptFs()
+        self.save_filled = False
 
     def close(self):
         o = self.orig
@@ -162,10 +181,39 @@ class Boot:
         o.uc.ctl_flush_tb()
         self.coin_hooked = True
 
+    def _fs_hooks(self):
+        """Save's file calls answered by the tests' archive and logged; the fatal error stops the original's side."""
+        from unicorn import UC_HOOK_CODE
+        o = self.orig
+        hook = self.fs.hooks(o, self.watch.written)
+
+        def fatal(uc, pc, size, user):
+            raise self.fault('fatal %x' % o.reg(0))
+        for a in list(save_fs_script.FS) + [save_fs_script.FATAL]:
+            self.patched[a] = o.o.read(a, 4)
+            o.o.write(a, struct.pack('<I', BX_LR))
+            self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, fatal if a == save_fs_script.FATAL else hook, None, a, a))
+        convert = save_fs_script.ScriptFs.conversion_hook(o)
+        for a in (save_fs_script.MBRLEN, save_fs_script.MBRTOWC):
+            self.patched[a] = o.o.read(a, 2)
+            o.o.write(a, save_fs_script.THUMB_BX_LR)
+            self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, convert, None, a, a))
+        o.uc.ctl_flush_tb()
+
     def op(self, kind, rest):
         o = self.orig
         words = rest.split()
         pieces = []
+        if kind in SAVE_OPS:
+            save = o.u32(SAVE)
+            if kind == 'bsfill' and save:
+                o.o.write(save + SAVE_FROM, bytes((i * 0x3B + 0x11) & 0xFF for i in range(SAVE_SIZE - SAVE_FROM)))
+                self.save_filled = True
+            elif kind == 'bsput' and save:
+                o.o.write(save + int(words[0], 16), bytes(int(w, 16) & 0xFF for w in words[1:]))
+            elif kind not in ('bsfill', 'bsput'):
+                self.fs.op([kind] + words)
+            return '-', [o.root()], False
         if kind == 'bsing':
             n = int(words[0], 16)
             if not o.u32(LISTENERS):   # the list's head as its static initializer leaves it (0x005E4AB0)
@@ -293,8 +341,10 @@ class Boot:
                 return '-', [], False
             if not self.coin_hooked:
                 self._coin_hooks()
+                self._fs_hooks()
             b0, busy = o.u32(PARKED), o.u32(BUSY)
             n = int(words[0], 16) if words else 0
+            answer = '-'
             self.watch.start()   # not cleared: every byte written since 'bprep' is compared
             try:
                 if kind == 'bwake':
@@ -318,6 +368,8 @@ class Boot:
                     o.call(ADD_BUSY if int(words[1], 16) else REMOVE_BUSY, [busy, threads[n]])
                 elif kind == 'bcoin':
                     self.coin[:] = [int(w, 16) for w in words[:4]]
+                elif kind == 'bsv':
+                    answer = '%x' % (o.call(SAVE_ASK[n], [threads[1]]) & 0xFF)
                 elif kind == 'btfree':   # BackgroundLoad through slot +0x04, its deleting destructor (0x003AEAAC)
                     self.freed.add(threads[0])
                     o.call(o.u32(o.u32(threads[0]) + 4), [threads[0]])
@@ -335,8 +387,13 @@ class Boot:
                 pieces.append((t, size))
                 if t not in self.destroyed:   # a destroyed thread's queue buffer and OS object were given back
                     pieces += [(o.u32(t + 0x1C), 8), (o.u32(t + 0x7C), 8)]
+            save = o.u32(SAVE)
+            if self.save_filled and save:   # filled on both sides: compared whole, written or not
+                self.watch.written.update(range(save + SAVE_FROM, save + SAVE_SIZE))
+                self.watch.written.update(range(o.u32(RANDOM), o.u32(RANDOM) + 0x10))
+                pieces += [(save + SAVE_FROM, SAVE_SIZE - SAVE_FROM), (o.u32(RANDOM), 0x10)]
             o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
-            return '-', [o.root()], False
+            return answer, [o.root()], False
         if kind == 'bev':
             out = []
             for step in words:
@@ -348,6 +405,7 @@ class Boot:
             x = [int(w, 16) & 0xFFFFFFFF for w in words[:4]]
             r = o.u32(RANDOM)
             if r:
+                kept = self.watch.written   # what the threads' ops compare stays recorded
                 self.watch.clear()
                 self.watch.start()
                 try:
@@ -355,6 +413,7 @@ class Boot:
                 finally:
                     self.watch.stop()
                 o.bl = block_compare.blocks_line(o.o, self.watch, [(r, 0x10)])
+                self.watch.written |= kept
             return '-', [o.root()], False
         if kind == 'bagain':
             return '%x' % o.call(CREATE, [0]), [o.root()], False

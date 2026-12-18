@@ -25,6 +25,13 @@ struct SaveEntry40 {
 // A slot (0x1604 bytes, made by 0x004E9534): the bytes it clears, and 32 entries at +0x560.
 struct SaveSlot {
     void init();   // 0x004E9534
+    // 0x001DF478: the first part as a new game has it (life 12 of 12, item 31 at 2, the item screen's order, the
+    // flags and the rest cleared), `id` at +0x260 (a fresh random number when it is 0xDEAD), and its CRC at +0xDFC.
+    void newGame(uint16_t id);
+    // 0x00256810: the second part (+0xE00, 0x600 bytes) cleared, 0xFF at +0x34 of each of its 20 entries of 0x38
+    // bytes, and its CRC at +0x13FC.
+    void clearSecondPart();
+    uint8_t* bytes() { return reinterpret_cast<uint8_t*>(this); }
 
     uint8_t head[0x40];      // +0x00: left as the heap had them
     uint8_t m40[0x80];       // +0x40: cleared (0x00110490)
@@ -39,11 +46,19 @@ static_assert(sizeof(SaveSlot) == 0x1604, "a save slot is 0x1604 bytes on the 3D
 // The part at +0x9CC (0x00293C24): the three slots, the common part, and three words.
 struct SaveFiles {
     void init();   // 0x00293C24
+    // 0x0029386C: a new save: three different ids (the first as drawn, the others drawn again until new and not
+    // 0xDEAD) from the global generator, each slot a new game with its id, its other parts cleared, +0x1600 set and
+    // bit 3 of its word at +0x440C set; the common part cleared, 4 in its first word, its CRC at +0x1FC.
+    void makeNew();
 
     SaveSlot slots[3];       // +0x0000
     uint8_t common[0x200];   // +0x420C: left as the heap had it
-    uint32_t m440C[3];       // +0x440C: 0 (0x0010BE38 each, then 0x0058FB00)
+    uint32_t m440C[3];       // +0x440C: 0 (0x0010BE38 each, then 0x0058FB00); per slot, bits 0 to 2 its parts to
+                             // write, bit 3 set once loaded or made
+    uint16_t ids[3];         // +0x4418: left as the heap had them; the slots' ids from 0x0029386C
+    uint8_t m441E[2];        // +0x441E
 };
+static_assert(sizeof(SaveFiles) == 0x4420, "the save files' part ends the 0x4DEC-byte singleton");
 
 class SaveData : public sead::SingletonDisposer<SaveData> {
 public:

@@ -89,9 +89,29 @@ class SaveThread : public GameThread {
 public:
     static constexpr uint32_t k3dsSize = 0xB4;
     SaveThread(sead::Heap* heap, uint32_t address3ds);   // 0x0025D488
-    void work() override;   // slot +0x48 (0x0025C280): not ported (ALBW-161)
+    // Slot +0x48 (0x0025C280): the state's work (src/game/app/save_thread.cpp, docs/saves.md).
+    void work() override;
 
-    uint32_t state = 0;   // +0xB0: 0 to 6 pick the work
+    // The requests (88 bytes each): when idle, the state set, and a waiting thread resumed (slot +0x44) and put in the
+    // busy array (0x002DF504); 1, or 0 when it was busy.
+    bool askFormat();        // 0x0025D3D8: state 1
+    bool askMount();         // 0x0025D328: state 2
+    bool askLoad();          // 0x0025D430: state 3
+    bool askWriteSlot();     // 0x0025D380: state 5
+    bool askWriteCommon();   // 0x0025C464: state 6
+
+    uint32_t state = 0;   // +0xB0: 0 idle; 1 format, 2 mount, 3 load, 4 new save, 5 write a slot, 6 write the common file
+
+private:
+    bool ask(uint32_t newState);
+    void formatState();       // state 1 (0x0025C2B4, in the work)
+    void mountState();        // 0x0025C4BC
+    void loadState();         // 0x0025C9CC
+    void newSaveState();      // 0x0025CF08
+    void writeSlotState();    // 0x0025C5FC
+    void writeCommonState();  // 0x0025C32C
+    void endSave(bool made);  // 0x0025C92C
+    void makeSlotFile(const char* path, const uint8_t* data);   // 0x006522F4
 };
 
 // "GameCoin" (vtable 0x006E30F8, 0xB8 bytes, priority 0x13): the console's Play Coins.

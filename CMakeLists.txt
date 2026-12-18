@@ -74,7 +74,7 @@ endif()
 add_subdirectory(extern/re-setup-kit EXCLUDE_FROM_ALL)
 add_library(albw_fs STATIC src/platform/fs/data_files.cpp src/platform/fs/romfs.cpp src/platform/fs/folders.cpp src/platform/fs/game_files.cpp
             src/platform/fs/yaz0.cpp src/platform/fs/sarc.cpp
-            src/platform/fs/mods_config.cpp src/platform/fs/save_store.cpp
+            src/platform/fs/mods_config.cpp src/platform/fs/save_store.cpp src/platform/fs/game_save_fs.cpp
             src/platform/fs/sha1.cpp src/platform/fs/code_bin.cpp)
 target_include_directories(albw_fs PUBLIC src/platform/fs)
 target_link_libraries(albw_fs PUBLIC albw_input rekit_3ds SDL3::SDL3)
@@ -187,7 +187,7 @@ target_link_libraries(viewer_tests PRIVATE albw_viewer_core)
 
 # The game's start-up, decompiled by hand onto native classes (docs/native-objects.md, "The start-up"), and the host's
 # answers to the 3DS system calls it makes (src/platform/ctr).
-add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engine_singleton.cpp src/game/app/game_input.cpp src/game/app/game_threads.cpp src/game/app/save_data.cpp src/game/common/crc_table.cpp src/game/app/main_singletons.cpp
+add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engine_singleton.cpp src/game/app/game_input.cpp src/game/app/game_threads.cpp src/game/app/save_thread.cpp src/game/app/save_data.cpp src/game/common/crc_table.cpp src/game/app/main_singletons.cpp
     src/game/app/resource_root.cpp src/game/common/mem_copy.cpp src/game/graphics/gpu_memory.cpp
     src/game/graphics/gpu_start.cpp src/game/graphics/display.cpp src/game/graphics/gx_allocator.cpp
     src/game/sdk/ctr_host.cpp src/game/sdk/kernel.cpp src/game/sdk/os_sync.cpp src/game/sdk/gx.cpp src/game/sdk/os_memory.cpp
@@ -196,7 +196,7 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engi
     src/game/sead/list.cpp src/game/sead/method_tree.cpp src/game/sead/ptr_array.cpp src/game/sead/random.cpp
     src/game/sead/resource_mgr.cpp src/game/sead/safe_string.cpp src/game/sead/task.cpp src/game/sead/task_mgr.cpp src/game/sead/task_scene.cpp src/game/sead/controller_mgr.cpp src/game/sead/controller_wrapper.cpp src/game/sead/mathf.cpp
     src/game/sead/thread.cpp src/game/common/state_mgr.cpp src/game/sound/music_machines.cpp
-    src/game/sound/audio_mgr.cpp src/game/sound/cpu_effects.cpp src/game/sound/sound_effects.cpp src/game/sound/sound_library.cpp src/game/sdk/input_library.cpp src/game/sdk/system_settings.cpp src/game/sdk/game_coin_library.cpp
+    src/game/sound/audio_mgr.cpp src/game/sound/cpu_effects.cpp src/game/sound/sound_effects.cpp src/game/sound/sound_library.cpp src/game/sdk/input_library.cpp src/game/sdk/system_settings.cpp src/game/sdk/game_coin_library.cpp src/game/sdk/save_fs.cpp
     src/game/sound/sound_parts.cpp src/game/sound/sound_commands.cpp src/game/sound/sound_ranges.cpp src/game/sound/sound_system.cpp
     src/platform/ctr/ctr_host.cpp)
 target_include_directories(albw_startup PUBLIC src)

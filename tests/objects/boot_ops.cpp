@@ -9,6 +9,7 @@
 #include <sstream>
 
 #include "boot_image.h"
+#include "save_fs_script.h"
 #include "save_image.h"
 #include "tasks_image.h"
 #include "game/app/engine_singleton.h"
@@ -105,6 +106,18 @@ public:
     void close() override { calls->push_back("gc:"); }
 };
 ScriptedCoins gCoins;
+ScriptFs gFs;   // Save's file calls (save_fs_script.h)
+bool gSaveFilled = false;   // 'bsfill' has run: the save data from +0x9B8 and the random state are compared whole
+constexpr uint32_t kSaveFrom = 0x9B8, kSaveSize = 0x4DEC;
+
+// The save data's bytes from +0x9B8 to its end, laid out as on the 3DS from m9B8 on (checked here).
+uint8_t* saveBytes(albw::SaveData& s) {
+    uint8_t* at = s.m9B8;
+    if (reinterpret_cast<uint8_t*>(&s.currentIndex) != at + 4 || reinterpret_cast<uint8_t*>(&s.m9C8) != at + 0x10 ||
+        reinterpret_cast<uint8_t*>(&s.files) != at + 0x14)
+        albw::stopProgram(1, "boot_ops: the save data's fields from +0x9B8 are not laid out as on the 3DS");
+    return at;
+}
 const albw::GameThread* gFreed = nullptr;
 std::map<const albw::GameThread*, uint32_t> gDestroyed;   // a destroyed thread and its queue's kept address
 sead::TaskBase* gRootTask = nullptr;
@@ -271,8 +284,24 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             c.u32(8, 0);
             image_used = true;
         }
+    } else if (op == "bsfill" || op == "bsput" || op == "bfs" || op == "bfpoke" || op == "bfcrc" || op == "bftrunc") {
+        albw::SaveData* s = albw::SaveData::sInstance;
+        if (op == "bsfill" && s) {
+            uint8_t* b = saveBytes(*s);
+            for (uint32_t i = 0; i < kSaveSize - kSaveFrom; ++i)
+                b[i] = uint8_t(i * 0x3B + 0x11);
+            gSaveFilled = true;
+        } else if (op == "bsput" && s) {
+            uint32_t at = 0, v = 0;
+            words >> std::hex >> at;
+            for (uint32_t i = 0; words >> std::hex >> v; ++i)
+                saveBytes(*s)[at - kSaveFrom + i] = uint8_t(v);
+        } else if (op != "bsfill" && op != "bsput") {
+            gFs.op(op, words);
+        }
     } else if (op == "bwake" || op == "bresume" || op == "bquit" || op == "bsend" || op == "bsleep" || op == "bask" ||
-               op == "bspend" || op == "btdel" || op == "btfree" || op == "bunpark" || op == "bbusy" || op == "bcoin") {
+               op == "bspend" || op == "btdel" || op == "btfree" || op == "bunpark" || op == "bbusy" || op == "bcoin" ||
+               op == "bsv") {
         // the game threads after the prepare: woken, resumed, told to quit, sent a message, run while main sleeps,
         // asked for coins, destroyed, unparked, put in or out of the busy array; or the coin library's answers set
         albw::EngineSingleton* e = albw::EngineSingleton::sInstance;
@@ -282,6 +311,8 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             words >> std::hex >> i;
             gCoins.calls = &calls;
             albw::setGameCoinLibrary(&gCoins);
+            gFs.calls = &calls;
+            albw::setSaveFileSystem(&gFs);
             if (op == "bwake") {
                 albw::Singleton007125B0::sInstance->wakeAll();
             } else if (op == "bresume") {
@@ -310,6 +341,18 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             } else if (op == "bcoin") {   // i is the read's result; then its count, the spend's result and count
                 gCoins.v[0] = uint32_t(i);
                 words >> std::hex >> gCoins.v[1] >> gCoins.v[2] >> gCoins.v[3];
+            } else if (op == "bsv") {   // Save asked for state i through its request
+                albw::SaveThread* s = e->save;
+                bool got = false;
+                switch (i) {
+                case 1: got = s->askFormat(); break;
+                case 2: got = s->askMount(); break;
+                case 3: got = s->askLoad(); break;
+                case 5: got = s->askWriteSlot(); break;
+                case 6: got = s->askWriteCommon(); break;
+                default: albw::stopProgram(1, "boot_ops: Save has no request for that state");
+                }
+                answer = hex(got);
             } else if (op == "btfree") {   // BackgroundLoad through its deleting destructor
                 albw::BackgroundLoadThread::destroyAndFree(e->backgroundLoad);
                 gFreed = e->backgroundLoad;
@@ -326,6 +369,11 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
                     writeDestroyedGameThread(image, *t, d->second);
             }
             writeBusyThreads(image);
+            if (gSaveFilled && albw::SaveData::sInstance) {
+                albw::SaveData& s = *albw::SaveData::sInstance;
+                image.at(sead::Heap::address3ds(&s) + kSaveFrom).bytes(0, saveBytes(s), kSaveSize - kSaveFrom);
+                save_image::random(image);
+            }
             const albw::Singleton007125B0* b0 = albw::Singleton007125B0::sInstance;
             const uint32_t b0At = sead::Heap::address3ds(b0);
             BlockImage::Writer l = image.at(b0At + 0x10);

@@ -65,6 +65,14 @@ void panic(const char* what, uint32_t result) {
     stopProgram(kExitGameStopped, line);
 }
 
+// 0x0010AC24
+void fatalError(const char* what, uint32_t result) {
+    std::fprintf(stderr, "the game stopped with a fatal error: %s ", what);
+    char line[32];
+    std::snprintf(line, sizeof line, "(result 0x%08X)", static_cast<unsigned>(result));
+    stopProgram(kExitGameStopped, line);
+}
+
 }  // namespace sdk
 }  // namespace albw
 

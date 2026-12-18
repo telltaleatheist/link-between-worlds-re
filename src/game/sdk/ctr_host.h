@@ -55,6 +55,9 @@ const ThreadStart* standInStartedThreads(int32_t* count);
 
 // nn::dbg's panic (0x0010A98C, given a result code): the original stops the program. So does ours, with a message.
 [[noreturn]] void panic(const char* what, uint32_t result);
+// nn::err's fatal error (0x0010AC24, given a result and the caller's address; through 0x00104560 the console shows its
+// error screen and stops): ours stops the program with a message, as the panic does.
+[[noreturn]] void fatalError(const char* what, uint32_t result);
 
 }  // namespace sdk
 }  // namespace albw

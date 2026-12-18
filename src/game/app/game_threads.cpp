@@ -115,10 +115,6 @@ void BackgroundLoadThread::destroyAndFree(BackgroundLoadThread* thread) {
 SaveThread::SaveThread(sead::Heap* heap, uint32_t address3ds)
     : GameThread("Save", heap, 0x12, 0x2800, 2, false, address3ds) {}
 
-void SaveThread::work() {
-    notPorted(0x0025C280);
-}
-
 // 0x0034B2BC
 GameCoinThread::GameCoinThread(sead::Heap* heap, uint32_t address3ds)
     : GameThread("GameCoin", heap, 0x13, 0x2800, 2, false, address3ds) {}
