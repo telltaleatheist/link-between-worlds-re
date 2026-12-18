@@ -8,9 +8,10 @@ A survey, with nothing ported: the root task's prepare (`0x004ECA48`, TaskRoot s
 From `0x004ECA48` the walk follows direct calls, data references that are function starts (delegates, handler
 tables), the vtable slots of every vtable the code stores (as ALBW-119 did for the sound handlers), and functions
 that run into the next one without a return (nine tiny entries do, e.g. `0x00108630` into `0x00108634`; the call
-graph misses those). That gives **322 functions, of which 247 are not ported yet: 48,008 bytes (46.9 KB)**. The 75
-others are already native. The lead's figure of 232 functions and 46.8 KB is the same walk before the fall-through
-entries and what they lead to were added (15 more functions, 1.2 KB).
+graph misses those). That gives **322 functions, of which 244 are not ported yet: 47,744 bytes (46.6 KB)**. The 78
+others are already native or partly native (rows marked "partial" in docs/ported.tsv count as ported, and
+`0x0057EA74` is native inside method_tree.cpp). The lead's figure of 232 functions and 46.8 KB is the same walk before the fall-through
+entries and what they lead to were added (12 more functions).
 
 Each function was read in an annotated disassembly (callees with sizes, strings, ported flags). Five Haiku helpers
 wrote the first description and class of 231 of them. I read the disassembly of every class (c) row and every
@@ -20,7 +21,7 @@ fall-through entries, and the "does nothing" stubs, which were not stubs. The 16
 table. Not checked: running the original past the prepare (waits for ALBW-127's scheduler).
 
 Classes: **a** game behavior to port; **b** replaced by the platform layer (3DS service calls, locks, GPU command
-lists, C runtime copies); **c** unclear (two left: `0x0019ACC8`, an unexplained 0x1000-aligned buffer, and `0x003E41D0`, a size calculation; both sit in story C and D's reach and get settled there). Flags: F reads the player's files, G reaches
+lists, C runtime copies); **c** unclear (none left after the review). Flags: F reads the player's files, G reaches
 graphics, S reaches sound.
 
 ## What the prepare does
@@ -39,7 +40,7 @@ Only one function in the set reads files itself: `0x003C7EEC` (reads the title's
 
 | class | functions | bytes |
 |---|---|---|
-| a | 168 | 35564 (34.7 KB) |
+| a | 165 | 35300 (34.5 KB) |
 | b | 77 | 12152 (11.9 KB) |
 | c | 2 | 292 (0.3 KB) |
 
@@ -49,14 +50,14 @@ Class (a) only; KB of original code. Class (b) is not ported (next section).
 
 | story | KB | functions | what | entry points |
 |---|---|---|---|---|
-| 134-A | 6.0 | 42 | The task and registration objects the root builds first, the named-object helpers, and the delegate glue | 0x0049D4A8, 0x00588054, 0x0049F920, 0x0049F838, 0x004A07BC, 0x0014B1B0, 0x006887E0, 0x0068821C, 0x00494F60 |
-| 134-B | 5.5 | 26 | The five named records the prepare registers (the boot archives) and the singleton behind them | 0x001E06D0, 0x0014A834 |
-| 134-C | 4.1 | 42 | The engine singleton, the World objects (types 0x12, 0x13) and the shared 0x4DEC-byte object | 0x0014A6A4 (engine part), 0x0019AB64, 0x003AE8B8, 0x004C3914 |
-| 134-D | 4.2 | 17 | Sound parameter objects, first half | 0x004EC564 (first half) |
-| 134-E | 3.4 | 12 | Sound parameter objects, second half (0x003DBB54 to 0x0040D2DC) | 0x004EC564 (second half) |
-| 134-F | 3.0 | 5 | Float sine and cosine with their large-argument reduction | 0x005909A0, 0x0059163C, 0x005919C4, 0x00590EC8, 0x00591550 |
-| 134-G | 4.5 | 16 | Renderer objects: the engine object, the data block loader and its tables | 0x004950E8, 0x00497E80, 0x003CC530, 0x004970E8 |
-| 134-H | 3.4 | 9 | Renderer mesh and float tables built once at start | 0x004988D4 to 0x00498E5C, 0x00496C18 to 0x00496FEC |
+| 135 (134-A) | 5.7 | 39 | The task and registration objects the root builds first, the named-object helpers, and the delegate glue | 0x0049D4A8, 0x00588054, 0x0049F920, 0x0049F838, 0x004A07BC, 0x0014B1B0, 0x006887E0, 0x0068821C, 0x00494F60 |
+| 136 (134-B) | 5.5 | 26 | The five named records the prepare registers (the boot archives) and the singleton behind them | 0x001E06D0, 0x0014A834 |
+| 137 (134-C) | 4.1 | 42 | The engine singleton, the World objects (types 0x12, 0x13) and the shared 0x4DEC-byte object | 0x0014A6A4 (engine part), 0x0019AB64, 0x003AE8B8, 0x004C3914 |
+| 138 (134-D) | 4.2 | 17 | Sound parameter objects, first half | 0x004EC564 (first half) |
+| 139 (134-E) | 3.4 | 12 | Sound parameter objects, second half (0x003DBB54 to 0x0040D2DC) | 0x004EC564 (second half) |
+| 140 (134-F) | 3.0 | 5 | Float sine and cosine with their large-argument reduction | 0x005909A0, 0x0059163C, 0x005919C4, 0x00590EC8, 0x00591550 |
+| 141 (134-G) | 4.5 | 16 | Renderer objects: the engine object, the data block loader and its tables | 0x004950E8, 0x00497E80, 0x003CC530, 0x004970E8 |
+| 142 (134-H) | 3.4 | 9 | Renderer mesh and float tables built once at start | 0x004988D4 to 0x00498E5C, 0x00496C18 to 0x00496FEC |
 | 134-0 | 0.9 | 1 | The root prepare itself, last | 0x004ECA48 |
 
 Sizes run 3.0 to 6.0 KB. D and E split one subsystem at its natural seam. F (sine and cosine) depends on nothing
@@ -270,8 +271,6 @@ not the command words.
 | 0049F920 | 144 | a | 134-A | - | Sets up the per-slot flags for the count in 0x0079E048: marks each slot's byte at +0x10 as 1, sets its byte at +0x12 by comparing the index with the value at +0x58, stores the count at +0x5… |
 | 0049F9C8 | 160 | a | 134-A | - | Sets a per-slot flag byte at +0x54 for slot index r1 (table at +0x44) and, if the slot was not already flagged, runs the slot object's vtable slots +0x18, +0x14 and +0x1C. |
 | 0049FAD8 | 136 | a | 134-A | - | Destructor for a list-owning object: sets vtable 0x006F78DC, drains the list at +0x14 through 0x0049D83C, sets state 7, empties the list at +0x10, then frees the object through 0x004A1520. |
-| 0049FB60 | 100 | a | 134-A | - | Unlinks a node from the list it is on, patching its neighbours and the list head. |
-| 0049FBC4 | 96 | a | 134-A | - | Appends a node to the end of an intrusive list, unlinking it from any list it was on first. |
 | 0049FCA8 | 64 | a | 134-A | - | Recursively clears a node's child list, zeroing each child's links and owner word. |
 | 0049FCE8 | 88 | a | 134-A | - | Empties a list: unlinks the head with 0x0049FB60, clears each node's links through 0x0049FCA8, and clears the head. |
 | 0049FE74 | 292 | a | 134-A | - | Constructor for an object of about 0x124 bytes: runs the base constructor 0x004900D0, sets vtable 0x006F793C, and builds sub-objects at +0x15C and +0x188 with vtables 0x006F5930 and 0x006F7… |
@@ -292,7 +291,6 @@ not the command words.
 | 00562D5C | 160 | b | platform | G | Writes a PICA200-style attribute block: header words with 0x7000000 and 0xFF0000 masks, 0xEAD0FEAD filler, and copies attribute data in 0x80-entry chunks through 0x110D44 (0x1fc bytes per c… |
 | 00562DFC | 360 | b | platform | - | Looks up a name in the symbol table of a loaded data block (entries of an offset and a packed code; a name matches when it ends at NUL or "."), and decodes the code. The layout looks like t… |
 | 0057D87C | 112 | a | 134-A | - | Runs one of three handler kinds stored in the block at r0 (kind byte 1, 2 or 3), passing r1, and returns the handler's result or 0. |
-| 0057EA74 | 68 | a | 134-A | - | Sets the handle at +0x3c of an object to r1 and recurses into its +0x14 and +0x18 children that have a +0x10 pointer. |
 | 0057F260 | 368 | a | 134-D | - | Takes the object at this+0x220 and returns its interior pointer (+8) when a type test passes, choosing the test by the object's kind byte at +4 (0, 1 or 2); returns 0 otherwise. |
 | 0058080C | 56 | a | 134-C | - | Searches the circular list whose head is the first argument for the second argument and returns its index, or -1 when it is absent. |
 | 00588054 | 36 | a | 134-A | - | Writes the constant 0x00600000 into a table entry of the object at r1 (entry at +8 plus count times 20, word +4) and stores r0's +0x28 into r1+0x60. |
