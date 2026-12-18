@@ -1,0 +1,107 @@
+// The game's three worker threads, which the engine singleton's prepare makes and starts (0x0014A728): "BackgroundLoad",
+// "Save" and "GameCoin", over a game thread class of their own on sead::Thread (docs/startup-world.md, "The game
+// threads"). The binary has no type names; these names are ours, after the threads' own.
+#ifndef ALBW_GAME_APP_GAME_THREADS_H
+#define ALBW_GAME_APP_GAME_THREADS_H
+
+#include <cstdint>
+
+#include "game/sead/critical_section.h"
+#include "game/sead/list.h"
+#include "game/sead/thread.h"
+#include "game/sdk/os_sync.h"
+
+namespace albw {
+
+// The game thread (vtable 0x006D6988, a second at +0x18; 0xB0 bytes). Its loop takes messages without waiting (+0x6C
+// is 1), so its calc runs whether or not a message came: the thread's work (slot +0x48), then, when asked (+0x8F), a
+// wait on the event at +0xA8 until slot +0x44 signals it.
+class GameThread : public sead::Thread {
+public:
+    // 0x0025D640: sead::Thread's with the quit message 0x7FFFFFFF and +0x6C the opposite of `waitForMessages`.
+    GameThread(const char* name, sead::Heap* heap, int32_t priority, uint32_t stackSize, int32_t queueSize,
+               bool waitForMessages, uint32_t address3ds);
+    ~GameThread() override;   // 0x0025D6E4 (0x0025D6E0 enters one instruction early): not ported (ALBW-161)
+
+    // Slot +0x14 (0x0049BD40): +0x8C set, then sead::Thread's (0x0049BD4C).
+    bool start() override;
+    // Slot +0x3C (0x0025D5C8): quit when asked (+0x8D), else the work, then the wait when asked.
+    void calc(sead::MessageQueue::Element message) override;
+    // Slot +0x44 (0x0025D624): the event at +0xA8 signaled and +0x8E cleared.
+    virtual void resume();
+    // Slot +0x48: the thread's work (pure here).
+    virtual void work() = 0;
+
+    // 0x0025D598: once started and not asked to quit, the thread parks in the list at 0x007125B0 (0x001E2664).
+    void park();
+
+    uint8_t started = 0;      // +0x8C: set by the start
+    uint8_t quitAsked = 0;    // +0x8D
+    uint8_t waiting = 0;      // +0x8E: waiting on +0xA8
+    uint8_t waitAfterWork = 0;   // +0x8F
+    sead::TListNode<GameThread> node90{this};   // +0x90: its place in 0x007125B0's list at +0x10
+    sead::ListNode node98;    // +0x98: in its list at +0x20
+    nn::os::LightEvent eventA0;   // +0xA0: what a parked thread waits on
+    nn::os::LightEvent eventA8;   // +0xA8: what a thread waits on after its work
+};
+
+// "BackgroundLoad" (vtable 0x006E8FB0, 0x110 bytes, priority 0xF, on processor 1): a load request at +0xCC that its
+// work runs when +0x10C is 1, through the loader at +0x108.
+class BackgroundLoadThread : public GameThread {
+public:
+    static constexpr uint32_t k3dsSize = 0x110;
+    static const char kEmptyPath[];   // 0x006C57E0
+    static const char kWorld[];       // 0x006A450C: "World"
+
+    BackgroundLoadThread(sead::Heap* heap, uint32_t address3ds);   // 0x003AE8B8
+    ~BackgroundLoadThread() override;   // 0x003AEAD8: not ported (ALBW-161)
+    // Slot +0x48 (0x003AE744): a request made (+0x10C 1) is run; then the thread parks (0x0025D598).
+    void work() override;
+
+    sead::CriticalSection cs;          // +0xB0
+    sead::SafeString path;             // +0xCC: kEmptyPath
+    uint32_t mD4 = 0;                  // +0xD4
+    uint32_t mD8 = 0;                  // +0xD8
+    uint32_t mDC = 0x20;               // +0xDC
+    uint32_t mE0 = 0;                  // +0xE0
+    uint32_t mE4[4] = {};              // +0xE4
+    uint32_t mF4 = 0;                  // +0xF4
+    sead::SafeString kind;             // +0xF8: kWorld
+    uint8_t m100 = 7;                  // +0x100
+    uint8_t m101 = 4;                  // +0x101
+    uint8_t m102 = 0;                  // +0x102
+    uint8_t m103 = 0;                  // +0x103
+    uint8_t m104 = 0;                  // +0x104
+    void* loader = nullptr;            // +0x108
+    uint8_t requestState = 0;          // +0x10C: 1 made, 2 running, 0 none
+};
+
+// "Save" (vtable 0x006D6928, 0xB4 bytes, priority 0x12).
+class SaveThread : public GameThread {
+public:
+    static constexpr uint32_t k3dsSize = 0xB4;
+    SaveThread(sead::Heap* heap, uint32_t address3ds);   // 0x0025D488
+    void work() override;   // slot +0x48 (0x0025C280): not ported (ALBW-161)
+
+    uint32_t state = 0;   // +0xB0: 0 to 6 pick the work
+};
+
+// "GameCoin" (vtable 0x006E30F8, 0xB8 bytes, priority 0x13): the console's Play Coins.
+class GameCoinThread : public GameThread {
+public:
+    static constexpr uint32_t k3dsSize = 0xB8;
+    GameCoinThread(sead::Heap* heap, uint32_t address3ds);   // 0x0034B2BC
+    // Slot +0x14 (0x0034B278): +0xB1 cleared, +0x8C set, then sead::Thread's.
+    bool start() override;
+    void resume() override;   // slot +0x44 (0x0034B28C): not ported (ALBW-161)
+    void work() override;     // slot +0x48 (0x0034B1DC): not ported (ALBW-161)
+
+    uint8_t mB0 = 0;     // +0xB0
+    uint8_t mB1 = 0;     // +0xB1
+    uint16_t mB2 = 0;    // +0xB2
+    uint16_t mB4 = 1;    // +0xB4
+};
+
+}  // namespace albw
+
+#endif

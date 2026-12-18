@@ -16,33 +16,43 @@ void CriticalSection::Initialize() {
     count = 0;
 }
 
+// 0x0010BFD4: free, so taken
+void lockCounter(int32_t* counter) {
+    if (*counter > 0) {
+        *counter = -*counter;
+        return;
+    }
+    // 0x0010BFFC: counted among the waiters while it is held, then taken once it is freed
+    for (;;) {
+        if (*counter < 0) {
+            *counter -= 1;
+            for (;;) {
+                kernel::arbitrateAddress(counter, Arbitration::WaitIfLessThan, 0);
+                if (*counter > 0) {
+                    *counter = 1 - *counter;
+                    return;
+                }
+            }
+        }
+        if (*counter > 0) {
+            *counter = -*counter;
+            return;
+        }
+    }
+}
+
+// 0x0010A938: freed, and one waiter woken when there are any
+void unlockCounter(int32_t* counter) {
+    *counter = -*counter;
+    if (*counter > 1)
+        kernel::arbitrateAddress(counter, Arbitration::Signal, 1);
+}
+
 // 0x0010C0C0
 void CriticalSection::Enter() {
     const void* me = kernel::currentThreadToken();
     if (owner != me) {
-        // 0x0010BFD4: free, so taken
-        if (counter > 0) {
-            counter = -counter;
-        } else {
-            // 0x0010BFFC: counted among the waiters while it is held, then taken once it is freed
-            for (;;) {
-                if (counter < 0) {
-                    counter -= 1;
-                    for (;;) {
-                        kernel::arbitrateAddress(&counter, Arbitration::WaitIfLessThan, 0);
-                        if (counter > 0) {
-                            counter = 1 - counter;
-                            break;
-                        }
-                    }
-                    break;
-                }
-                if (counter > 0) {
-                    counter = -counter;
-                    break;
-                }
-            }
-        }
+        lockCounter(&counter);
         owner = me;
     }
     count += 1;
@@ -69,10 +79,65 @@ void CriticalSection::Leave() {
     if (count != 0)
         return;
     owner = nullptr;
-    // 0x0010A938: freed, and one waiter woken when there are any
-    counter = -counter;
-    if (counter > 1)
-        kernel::arbitrateAddress(&counter, Arbitration::Signal, 1);
+    unlockCounter(&counter);
+}
+
+// 0x00104164
+void LightEvent::Initialize(bool manualClear) {
+    lock = 1;
+    state = manualClear ? -2 : -1;
+}
+
+// 0x001080D4. The original's exclusive stores need no retry: one game thread is on the core at a time.
+void LightEvent::Signal() {
+    if (state == -1) {
+        state = 0;
+        kernel::arbitrateAddress(&state, Arbitration::Signal, 1);
+    } else if (state == -2) {
+        lockCounter(&lock);
+        state = 1;
+        kernel::arbitrateAddress(&state, Arbitration::Signal, -1);
+        unlockCounter(&lock);
+    }
+}
+
+// 0x0010A7BC. An event that stays signaled returns after its first wake without looking again.
+void LightEvent::Wait() {
+    for (;;) {
+        const int32_t s = state;
+        if (s == 1)
+            return;
+        if (s == -2) {
+            kernel::arbitrateAddress(&state, Arbitration::WaitIfLessThan, 0);
+            return;
+        }
+        if (s == 0) {
+            state = -1;   // taken: the original's exchange of 0 for -1
+            return;
+        }
+        kernel::arbitrateAddress(&state, Arbitration::WaitIfLessThan, 0);
+    }
+}
+
+// 0x0010A884
+bool LightEvent::TryWait() {
+    if (state == 1)
+        return true;
+    if (state != 0)
+        return false;
+    state = -1;
+    return true;
+}
+
+// 0x0010A8D4
+void LightEvent::Clear() {
+    if (state == 1) {
+        lockCounter(&lock);
+        state = -2;
+        unlockCounter(&lock);
+    } else if (state == 0) {
+        state = -1;
+    }
 }
 
 // 0x003CD7B4

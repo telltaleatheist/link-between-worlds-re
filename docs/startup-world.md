@@ -338,6 +338,53 @@ What its constructor (0x004C4268) does:
 
 Everything else in the block is left as the heap had it.
 
+## The engine's prepare (ALBW-137)
+
+The root task's prepare calls 0x0014A6A4 on the engine singleton (0x00712468) with the task and two words. In order:
+
+1. It keeps the task at +0x14 and the two words at +0x18 and +0x1C.
+2. It makes the game input's buffer (0x0019ACC8) in the second root heap when there is more than one, else the first.
+   There is one root heap: HeapMgr's start (0x0010D8FC or 0x0010D978) makes one, and nothing in the start-up makes a
+   second. With no game input singleton, the original stores through null at 0x0019ACD4.
+3. It reads the console's settings into +0x2C (0x00297AD8): the region and language folder names, the language byte
+   (1 English, 3 French, 4 Spanish; any other language is English), the country, the address block (0x1008 bytes),
+   the EULA flag, one restriction bit and the user's name. The seven reads go through nn::cfg; ours go through
+   `albw::SystemSettings` (src/game/sdk/system_settings.h), which the platform answers from the settings file
+   (docs/fixes.md). docs/regions.md has the folder names.
+4. It makes and starts the three game threads (0x0014A728, below), with the task's heap current.
+5. It makes the save data (0x004C3914, above).
+
+## The game threads (ALBW-137)
+
+0x0014A728 makes three threads in the root task's heap, starts each (0x0049BD40, or 0x0034B278 for GameCoin), and sets
+each one's +0x8F so it waits after its next round of work. They share a class (vtable slots +0x3C calc 0x0025D5C8,
++0x44 resume 0x0025D624, +0x48 the work), made by 0x0025D640 on sead::Thread with 10 KB of stack and room for two
+messages, and two automatic-clear nn::os light events at +0xA0 and +0xA8.
+
+| Thread | Size | sead priority (3DS) | Maker | Its work |
+|---|---|---|---|---|
+| BackgroundLoad | 0x110 | 0xF (0x2F) | 0x003AE8B8, ideal processor 1 | 0x003AE744: a load request (+0x10C = 1) runs the World loader (not ported); then it parks |
+| Save | 0xB4 | 0x12 (0x32) | 0x0025D488 | 0x0025C280 (not ported: ALBW-161) |
+| GameCoin | 0xB8 | 0x13 (0x33) | 0x0034B2BC | 0x0034B1DC, and its own resume 0x0034B28C (not ported: ALBW-161, with nn::ptm's play coins) |
+
+Their destructors (0x0025D6E4, 0x003AEAD8 and GameCoin's) are not ported either (ALBW-161, with 0x0049C008).
+
+How a round goes (calc, 0x0025D5C8): a thread asked to quit (+0x8D) jams sead's quit message and ends; otherwise it does
+its work, and if +0x8F is set it marks itself waiting (+0x8E), waits on the event at +0xA8 and clears +0x8F. Resume
+signals that event and clears +0x8E.
+
+Parking (0x0025D598 with 0x001E2664): a started thread not asked to quit takes the lock of the singleton at 0x007125B0
+(+0x30), clears its event at +0xA0, puts its node (+0x90) at the end of that singleton's list (+0x10), lets the lock go,
+and waits on the event. 0x001E2720 wakes them all: under the same lock, it takes each node off the front (0x0049F688)
+and signals its thread's event.
+
+When main starts BackgroundLoad (kernel priority 0x2F, above main's 0x30), it runs at once (decision #870): its first
+round finds no request and parks it. Save and GameCoin (0x32, 0x33) wait until main waits.
+
+The test (startup_engine_prepare) runs the prepare on both sides and compares every byte it writes, then wakes,
+resumes, quits and sends messages to the threads and compares again; it also puts a light event through each step
+from each state one thread can reach.
+
 ## The audio task's prepare, and the sound archive's open (ALBW-144)
 
 Written 2026-12-17. The walk above stops at `0x0049D4A8` (createTask), whose call of the new task's prepare goes through

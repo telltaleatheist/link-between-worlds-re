@@ -11,6 +11,7 @@
 #include "game/sead/ptr_array.h"
 #include "game/sead/singleton.h"
 #include "game/sead/task.h"
+#include "game/sdk/os_sync.h"
 
 namespace sead {
 class Heap;
@@ -30,6 +31,9 @@ public:
 
     Singleton007125B0(sead::Heap* disposerHeap, uint32_t address3ds);
 
+    // 0x001E2720: each game thread parked in the list at +0x10 (0x001E2664) taken off and woken.
+    void wakeAll();
+
     sead::SingletonDisposer<Singleton007125B0> singletonDisposer;   // +0x00
     sead::ListImpl list10;                                          // +0x10
     int32_t nodeOffset1C = 0x90;                                    // +0x1C: where an element's node is
@@ -38,13 +42,8 @@ public:
     sead::CriticalSection cs;                                       // +0x30
 };
 
-// What 0x00104164 makes at +0x38 of the next singleton: a word of -1 (-2 when asked with true) beside a word of 1
-// (0x0010818C). It looks like one of nn::os's light synchronization objects; which one is not checked.
-struct LightEvent {
-    void initialize(bool flag);   // 0x00104164
-    int32_t state = 0;            // +0x00
-    int32_t lock = 0;             // +0x04
-};
+// nn::os's light event (game/sdk/os_sync.h): 0x00104164 makes it, and the game threads wait on it (0x0010A7BC).
+using LightEvent = nn::os::LightEvent;
 
 // A flag word, four bytes, an array of up to four pointers and the event (0x40 bytes). Its address goes in the
 // pointer at 0x00712470.

@@ -9,13 +9,18 @@
 
 #include "boot_image.h"
 #include "save_image.h"
+#include "tasks_image.h"
 #include "game/app/engine_singleton.h"
 #include "game/app/resource_root.h"
+#include "game/app/game_input.h"
+#include "game/app/game_threads.h"
+#include "game/app/main_singletons.h"
 #include "game/app/save_data.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/file_device.h"
 #include "game/sead/resource_mgr.h"
 #include "game/sead/safe_string.h"
+#include "game/sdk/system_settings.h"
 
 namespace objtest {
 
@@ -47,9 +52,41 @@ namespace objtest {
 namespace {
 
 sead::Heap* gHeap = nullptr;                      // the heap 'bsing' made
+
+// nn::cfg's reads answered as 'bcfg' gives them, each logged with the tag startup_boot.py logs.
+class ScriptedSettings final : public albw::SystemSettings {
+public:
+    uint32_t v[6] = {};
+    std::vector<std::string>* calls = nullptr;
+    uint8_t region() override { return log("cr", v[0]); }
+    uint8_t language() override { return log("cl", v[1]); }
+    uint8_t country() override { return log("cc", v[2]); }
+    void simpleAddress(uint8_t* out) override {
+        log("ca", 0);
+        for (uint32_t i = 0; i < kSimpleAddressSize; ++i)
+            out[i] = uint8_t(v[5] + i);
+    }
+    bool eulaAgreed() override { return log("ce", v[3]) != 0; }
+    bool restrictionBit5() override { return log("cp", v[4]) != 0; }
+    void userName(uint8_t* out) override {
+        log("cu", 0);
+        for (uint32_t i = 0; i < kUserNameSize; ++i)
+            out[i] = uint8_t(3 * v[5] + i);
+    }
+
+private:
+    uint8_t log(const char* tag, uint32_t answer) {
+        calls->push_back(std::string(tag) + ":");
+        return uint8_t(answer);
+    }
+};
+ScriptedSettings gSettings;
+sead::TaskBase* gRootTask = nullptr;
 std::vector<std::string>* gCalls = nullptr;
 
 }  // namespace
+
+void setRootTask(sead::TaskBase* task) { gRootTask = task; }
 
 bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>& calls, std::string& answer,
             std::string& blocks, std::vector<const sead::Heap*>& heaps) {
@@ -146,6 +183,119 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             image.at(save_image::kInstance);   // nothing written
         }
         image_used = true;
+    } else if (op == "bcfg") {   // 0x00297AD8 on the singleton's settings, nn::cfg answering as given
+        for (uint32_t& x : gSettings.v)
+            words >> std::hex >> x;
+        gSettings.calls = &calls;
+        if (albw::EngineSingleton* e = albw::EngineSingleton::sInstance) {
+            albw::setSystemSettings(&gSettings);
+            e->locale.readSystemSettings();
+            albw::setSystemSettings(nullptr);
+            boot_image::systemSettings(image, *e);
+            image_used = true;
+        }
+    } else if (op == "bprep") {   // 0x0014A6A4 on the singleton with the last task made, a and b, nn::cfg as 'bcfg'
+        uint32_t ab[2] = {};
+        words >> std::hex >> ab[0] >> ab[1];
+        for (uint32_t& x : gSettings.v)
+            words >> std::hex >> x;
+        gSettings.calls = &calls;
+        albw::EngineSingleton* e = albw::EngineSingleton::sInstance;
+        if (e && gRootTask) {
+            const sead::ListNode* oldLast = sead::ThreadMgr::sInstance->threads.startEnd.prev;
+            albw::setSystemSettings(&gSettings);
+            {
+                sead::ScopedCurrentHeapSetter current(gRootTask->made.heaps[0]);   // as for the task's prepare
+                e->prepare(gRootTask, ab[0], ab[1]);
+            }
+            albw::setSystemSettings(nullptr);
+            const uint32_t at = e->objectAddress3ds;
+            BlockImage::Writer w = image.at(at + 0x14);
+            w.u32(0, sead::Heap::address3ds(e->rootTask));
+            w.u32(4, e->m18);
+            w.u32(8, e->m1C);
+            boot_image::systemSettings(image, *e);
+            BlockImage::Writer t = image.at(at + 0x1128);
+            t.u32(0, e->backgroundLoad->objectAddress3ds);
+            t.u32(4, e->save->objectAddress3ds);
+            t.u32(8, e->gameCoin->objectAddress3ds);
+            BlockImage::Writer g = image.at(0x007124F0);   // the input singleton's two words
+            g.u32(0, sead::Heap::address3ds(albw::GameInput::sInstance));
+            g.u32(4, sead::Heap::address3ds(albw::GameInput::sInstance));
+            save_image::instanceWords(image);
+            image.name(albw::SaveData::sInstance, sead::Heap::address3ds(albw::SaveData::sInstance));
+            save_image::crcTable(image);
+            save_image::random(image);
+            writeGameThread(image, *e->backgroundLoad);
+            writeGameThread(image, *e->save);
+            writeGameThread(image, *e->gameCoin);
+            writeThreadList(image, oldLast);
+            const albw::Singleton007125B0* b0 = albw::Singleton007125B0::sInstance;
+            const uint32_t b0At = sead::Heap::address3ds(b0);
+            BlockImage::Writer l = image.at(b0At + 0x10);   // the parked threads' list
+            auto node = [&](const sead::ListNode* n) {
+                return n == &b0->list10.startEnd ? b0At + 0x10 : e->backgroundLoad->objectAddress3ds + 0x90;
+            };
+            l.u32(0, node(b0->list10.startEnd.prev));
+            l.u32(4, node(b0->list10.startEnd.next));
+            l.u32(8, uint32_t(b0->list10.count));
+            BlockImage::Writer c = image.at(b0At + 0x40);   // its lock, taken and given back
+            c.u32(0, 1);
+            c.u32(4, 0);
+            c.u32(8, 0);
+            image_used = true;
+        }
+    } else if (op == "bwake" || op == "bresume" || op == "bquit" || op == "bsend") {   // the parked thread woken, resumed or told to quit
+        albw::EngineSingleton* e = albw::EngineSingleton::sInstance;
+        if (e && e->backgroundLoad) {
+            albw::GameThread* threads[3] = {e->backgroundLoad, e->save, e->gameCoin};
+            unsigned long i = 0;
+            words >> std::hex >> i;
+            if (op == "bwake")
+                albw::Singleton007125B0::sInstance->wakeAll();
+            else if (op == "bresume")
+                threads[i]->resume();
+            else if (op == "bsend") {
+                uint32_t message = 0;
+                words >> std::hex >> message;
+                threads[i]->sendMessage(message, sead::MessageQueue::BlockType::NoBlocking);
+            }
+            else
+                threads[i]->quitAsked = 1;
+            for (const albw::GameThread* t : threads)
+                writeGameThread(image, *t);
+            const albw::Singleton007125B0* b0 = albw::Singleton007125B0::sInstance;
+            const uint32_t b0At = sead::Heap::address3ds(b0);
+            BlockImage::Writer l = image.at(b0At + 0x10);
+            auto node = [&](const sead::ListNode* n) {
+                return n == &b0->list10.startEnd ? b0At + 0x10 : e->backgroundLoad->objectAddress3ds + 0x90;
+            };
+            l.u32(0, node(b0->list10.startEnd.prev));
+            l.u32(4, node(b0->list10.startEnd.next));
+            l.u32(8, uint32_t(b0->list10.count));
+            BlockImage::Writer c = image.at(b0At + 0x40);
+            c.u32(0, 1);
+            c.u32(4, 0);
+            c.u32(8, 0);
+            image_used = true;
+        }
+    } else if (op == "bev") {   // nn::os's light event put through each step given
+        static nn::os::LightEvent event;
+        std::string step;
+        answer.clear();
+        while (words >> step) {
+            uint32_t got = 0;
+            switch (step[0]) {
+            case 'm': event.Initialize(true); break;
+            case 'a': event.Initialize(false); break;
+            case 's': event.Signal(); break;
+            case 't': got = event.TryWait() ? 1 : 0; break;
+            case 'c': event.Clear(); break;
+            case 'w': event.Wait(); break;
+            }
+            answer += (answer.empty() ? "" : " ") + step + hex(got) + ":" + std::to_string(event.state) + "," +
+                      std::to_string(event.lock);
+        }
     } else if (op == "brand") {   // 0x0049BB88 on the global random generator with four words
         uint32_t x[4] = {};
         words >> std::hex >> x[0] >> x[1] >> x[2] >> x[3];

@@ -15,6 +15,10 @@
 #include "game/sead/task.h"
 #include "game/sead/task_scene.h"
 
+namespace albw {
+class GameThread;
+}
+
 namespace objtest {
 
 // The 3DS address of each text the original's code holds that the objects point at (read from the original by the
@@ -39,6 +43,14 @@ void writeTaskLinks(BlockImage& image, const sead::TaskBase& task, const sead::M
 
 // Everything the run made, from the framework it ran on.
 void writeRun(BlockImage& image, const sead::Framework105C64& framework);
+
+// A game thread (src/game/app/game_threads.h) as the engine's prepare leaves it (0x0014A728), with its queue and OS
+// object; its stack is left out (the original's thread runs on it). Its place in the thread manager's list as the
+// node's words; the list's head and the node before it are writeThreadList's.
+void writeGameThread(BlockImage& image, const albw::GameThread& thread);
+// The thread manager's list after threads joined it: the head's words and count, and the next word of `oldLast`, the
+// node that was last before (its head's next word when the list was empty).
+void writeThreadList(BlockImage& image, const sead::ListNode* oldLast);
 
 // A task made after the run (the start-up test's 'task'), as writeRun writes the first.
 void writeTask(BlockImage& image, const sead::NullFaderTask& task);

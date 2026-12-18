@@ -43,6 +43,14 @@ Inputs are drawn on purpose: zeros of both signs, denormals, the smallest and la
 infinities, quiet and signaling NaNs with payloads, then more from a fixed seed. Floats compare as bit patterns, with all
 NaNs counted alike (the host may give a different NaN pattern); integers and memory compare exactly.
 
+### Heap memory in the start-up tests
+
+The start-up tests compare the bytes a call writes into the blocks it allocates. On our side a block's memory comes from
+the host, which often hands back zeros, so a member our code forgets to set to 0 would read 0 and match the original's
+write by luck. While `bsave` makes the save data (tests/objects/boot_ops.cpp), the test program's own nothrow `operator
+new` (the allocation sead::Heap uses for its blocks) fills new memory with 0xA5, so such a member shows as a difference.
+It is the test program's replacement only, on only while that operation runs; the game's code is unchanged.
+
 ## The test ledger
 
 `tools/test_ledger.py` runs them and remembers what passed.

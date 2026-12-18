@@ -7,6 +7,7 @@
 #include "../clock/game_clock.h"
 #include "../fs/mods_config.h"
 #include "../input/input_config.h"
+#include "../system/console_settings.h"
 #include "../system/play_coins.h"
 #include "../system/shadow_links.h"
 
@@ -20,6 +21,7 @@ std::vector<Section> builtin_sections() {
     s.push_back({"mods", {"mods"}, albw_fs::default_settings_section()});
     s.push_back({"play_coins", {"play_coins"}, albw_system::default_settings_section()});
     s.push_back({"shadow_links", {"shadow_links"}, albw_system::shadow_links_default_settings_section()});
+    s.push_back({"console", {"console"}, albw_system::console_default_settings_section()});
     return s;
 }
 

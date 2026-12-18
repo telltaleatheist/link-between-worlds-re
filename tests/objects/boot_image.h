@@ -88,7 +88,7 @@ inline void engine(BlockImage& img, const albw::EngineSingleton& e) {
     W w = img.block(&e);
     sound_image::disposer(w, 0x006EF5D8, e);
     w.u32(0x10, e.m10);
-    w.u32(0x14, e.m14);
+    w.ptr(0x14, e.rootTask);
     w.u32(0x18, e.m18);
     w.u32(0x1C, e.m1C);
     w.u8(0x20, e.m20);
@@ -107,17 +107,17 @@ inline void engine(BlockImage& img, const albw::EngineSingleton& e) {
     safeString32(l.sub(8), e.locale.region);
     safeString32(l.sub(0x34), e.locale.language);
     l.u16(0x62, e.locale.m62);
-    for (uint32_t i = 0; i < sizeof e.locale.zeros; ++i)
-        l.u8(0x64 + i, e.locale.zeros[i]);
+    for (uint32_t i = 0; i < sizeof e.locale.address; ++i)
+        l.u8(0x64 + i, e.locale.address[i]);
     const uint32_t tail[6] = {e.locale.m106C, e.locale.m1070, e.locale.m1074, e.locale.m1078, e.locale.m107C,
                               e.locale.m1080};
     for (uint32_t i = 0; i < 6; ++i)
         l.u32(0x106C + 4 * i, tail[i]);
     listener(img, w.sub(0x10B0), e.listenerA, 0x006F54FC, 0x006F7AC4, 0x0014A9B4);
     listener(img, w.sub(0x10EC), e.listenerB, 0x006F54DC, 0x006F7AB8, 0x0014A830);
-    w.u32(0x1128, e.m1128);
-    w.u32(0x112C, e.m112C);
-    w.u32(0x1130, e.m1130);
+    w.ptr(0x1128, e.backgroundLoad);
+    w.ptr(0x112C, e.save);
+    w.ptr(0x1130, e.gameCoin);
     if (e.block)
         img.name(e.block, a3(e.block));
     w.ptr(0x1134, e.block);
@@ -127,6 +127,22 @@ inline void engine(BlockImage& img, const albw::EngineSingleton& e) {
     w.u8(0x1142, e.m1142);
     if (e.block)
         img.block(e.block);   // the 0x10000 bytes: nothing written
+}
+
+// What 0x00297AD8 writes of the settings at +0x2C: the region, both names (the language's as far as its longest copy,
+// "US_English" and its end), the language, the country, the simple address, the two flags and the user name.
+inline void systemSettings(BlockImage& img, const albw::EngineSingleton& e) {
+    const albw::BootLocale& l = e.locale;
+    W w = img.at(a3(&e) + 0x2C);
+    w.u8(1, l.m01);
+    w.u8(2, l.m02);
+    w.u8(3, l.m03);
+    w.bytes(0x8 + 0xC, l.region.cstr(), 3);
+    w.bytes(0x34 + 0xC, l.language.cstr(), 11);
+    w.u8(0x60, l.region3ds);
+    w.u16(0x62, l.m62);
+    w.bytes(0x64, l.address, sizeof l.address);
+    w.bytes(0x106C, &l.m106C, 0x18);
 }
 
 // What 0x001E06D0 writes into the record: its name (as far as it was copied) and the two bytes after the table.

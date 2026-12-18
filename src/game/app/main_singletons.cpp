@@ -3,6 +3,7 @@
 
 #include <new>
 
+#include "game/app/game_threads.h"
 #include "game/common/not_ported.h"
 #include "game/sead/heap.h"
 
@@ -44,10 +45,12 @@ void Singleton007125B0::deleteSingleton_() {
 Singleton007125B0::Singleton007125B0(sead::Heap* disposerHeap, uint32_t address3ds)
     : singletonDisposer(disposerHeap, address3ds), cs(address3ds + 0x30) {}
 
-// 0x00104164
-void LightEvent::initialize(bool flag) {
-    lock = 1;
-    state = flag ? -2 : -1;
+// 0x001E2720. A node at the list's own offset (an element at address 0) would end the loop: none is ever there.
+void Singleton007125B0::wakeAll() {
+    cs.lock();
+    while (sead::ListNode* node = list10.popFront())
+        static_cast<sead::TListNode<GameThread>*>(node)->data->eventA0.Signal();
+    cs.unlock();
 }
 
 // 0x00101FBC
@@ -63,7 +66,7 @@ Singleton00712588::Singleton00712588(sead::Heap* disposerHeap, uint32_t address3
     array18.ptrNumMax = 0;
     array18.ptrs = nullptr;
     array18.setBuffer(4, buffer24);
-    event38.initialize(false);
+    event38.Initialize(false);
 }
 
 void* createTaskRoot(void*) {

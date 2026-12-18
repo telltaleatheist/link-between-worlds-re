@@ -82,6 +82,12 @@ public:
     // 0x0049BCB8: each message the queue gives passed to slot +0x3C, until the quit message.
     void run();
 
+    // 0x0049BE9C: the processor the OS thread is to run on (+0x88), while it is not started.
+    void setIdealProcessor(int32_t processor) {
+        if (m78 == 0)
+            m88 = processor;
+    }
+
     // 0x0010F88C: the 3DS's priority (0x18 to 0x3F) as sead counts it.
     static int32_t calcPriority(int32_t ctrPriority);
 

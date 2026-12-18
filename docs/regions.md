@@ -69,6 +69,9 @@ differences above, and the only differences we know of are the text, the languag
 
 ## What our readers do now
 
+- **The language setup** (`0x00297AD8`) is ported (`src/game/app/engine_singleton.cpp`). The console's language and the
+  other settings it reads come from `albw::SystemSettings`, which the platform answers from the settings file: by default
+  what a US console gives (English), with a commented key for each (`docs/fixes.md`).
 - **Language choice** (`src/platform/assets/message`) knows English, French, German, Italian and Spanish by their names, codes and
   locales (`de_DE.UTF-8`, `Deutsch`, `it-IT`, `italiano`...), and reads the language from any folder `<region>_<language>`.
 - **`src/platform/assets/region`** finds the region from a RomFS's file list: the top-level folder holding `RegionBoot.szs` (so `US`

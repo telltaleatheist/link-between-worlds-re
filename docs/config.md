@@ -67,6 +67,24 @@ editing it. Anything the game later shows about input goes in the string table.
 `default_settings_section()` in the clock module gives its commented section. The same rules: an unknown key is
 reported and ignored, a bad value keeps the default.
 
+## [console] (src/platform/system/console_settings)
+
+The 3DS's own system settings, which the game reads through nn::cfg when it starts (docs/fixes.md). The defaults are
+what a US console gives this US copy, so nothing here needs setting.
+
+| table | key | meaning | default |
+|---|---|---|---|
+| `[console]` | `language` | the console's language: `japanese`, `english`, `french`, `german`, `italian`, `spanish`, `chinese`, `korean`, `dutch`, `portuguese`, `russian` or `chinese_traditional`. This copy has English, French and Spanish and shows English for any other | `"english"` |
+| `[console]` | `user_name` | the console's user name, up to 10 characters (longer is cut and reported) | `"Link"` |
+| `[console]` | `region` | 0 Japan, 1 the Americas, 2 Europe, 3 Australia, 4 China, 5 Korea, 6 Taiwan | 1 |
+| `[console]` | `country` | the console's country code, 0 to 255 | 49 (the United States) |
+| `[console]` | `state` | the console's state or province code, 0 to 255 | 0 |
+| `[console]` | `eula_accepted` | whether the console's user agreement was accepted | `true` |
+| `[console]` | `parental_restriction` | bit 5 of the console's parental restrictions | `false` |
+
+`console_default_settings_section()` gives its commented section. The same rules: an unknown key is reported and
+ignored, a bad value keeps the default.
+
 ## [audio] (src/platform/audio)
 
 | table | key | meaning | default |

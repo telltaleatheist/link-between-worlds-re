@@ -815,6 +815,7 @@ int main() {
                 sead::TaskFactoryArg arg{&make, nullptr, parameter};
                 void* got = word == "a" ? sead::createAudioTask(&arg) : sead::createTaskRender(&arg);
                 gKTask = static_cast<sead::TaskBase*>(got);
+                objtest::setRootTask(gKTask);
                 gKKind = word[0];
                 answer += "," + hex(addr(got));
                 objtest::BlockImage image;

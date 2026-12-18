@@ -24,6 +24,26 @@ public:
     int32_t count = -1;             // +0x08: times the owner holds it
 };
 
+// The lock word nn::os's critical section and light event share: 1 when free, -(1 + n) when held with n threads
+// waiting. Taking it (0x0010BFD4, with its slow path 0x0010BFFC) waits while it is held; giving it back (0x0010A938)
+// wakes one waiter.
+void lockCounter(int32_t* counter);
+void unlockCounter(int32_t* counter);
+
+// 8 bytes: the state and a lock word. The state is 1 when signaled and -2 when not, for an event that stays signaled
+// until cleared; 0 when signaled and -1 when not, for one that a single wait clears.
+class LightEvent {
+public:
+    void Initialize(bool manualClear);   // 0x00104164 (0x0010818C sets the lock)
+    void Signal();                       // 0x001080D4: the waiters woken (one, for an event a wait clears)
+    void Wait();                         // 0x0010A7BC: until signaled; an event a wait clears is cleared
+    bool TryWait();                      // 0x0010A884: whether it was signaled, clearing it as a wait would
+    void Clear();                        // 0x0010A8D4
+
+    int32_t state = 0;   // +0x00
+    int32_t lock = 0;    // +0x04
+};
+
 // 8 bytes: a count, the threads waiting, and the most the count may reach.
 class LightSemaphore {
 public:

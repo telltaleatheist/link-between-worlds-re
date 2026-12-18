@@ -1,12 +1,18 @@
 // The engine singleton's start-up, decompiled by hand.
 #include "game/app/engine_singleton.h"
 
+#include <cstring>
 #include <new>
 
+#include "game/app/game_input.h"
+#include "game/app/game_threads.h"
+#include "game/app/save_data.h"
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
 #include "game/sead/heap.h"
+#include "game/sead/task.h"
 #include "game/sead/task_scene.h"
+#include "game/sdk/system_settings.h"
 
 namespace albw {
 
@@ -39,7 +45,39 @@ void EngineSingleton::deleteSingleton_() {
 BootLocale::BootLocale() {
     region.copy(sead::SafeString("JP"));
     language.copy(sead::SafeString("JP_Japanese"));
-    mem_clear(zeros, sizeof(zeros));
+    mem_clear(address, sizeof(address));
+}
+
+// 0x00297AD8
+void BootLocale::readSystemSettings() {
+    SystemSettings& cfg = systemSettings();
+    region3ds = cfg.region();
+    region.copy(sead::SafeString("US"), 2);           // 0x006A4554
+    language.copy(sead::SafeString("US_English"), -1);   // 0x006A4548
+    m01 = 1;
+    switch (cfg.language()) {
+    case 1:
+        m01 = 1;
+        language.copy(sead::SafeString("US_English"), -1);   // 0x00297C20
+        break;
+    case 2:
+        m01 = 3;
+        language.copy(sead::SafeString("US_French"), -1);    // 0x00297C2C
+        break;
+    case 5:
+        m01 = 4;
+        language.copy(sead::SafeString("US_Spanish"), -1);   // 0x00297C38
+        break;
+    default:
+        break;
+    }
+    m62 = cfg.country();
+    cfg.simpleAddress(address);
+    m02 = cfg.eulaAgreed() ? 1 : 0;
+    m03 = cfg.restrictionBit5() ? 1 : 0;
+    uint8_t name[SystemSettings::kUserNameSize];
+    cfg.userName(name);
+    std::memcpy(&m106C, name, sizeof(name));   // the six words from +0x106C
 }
 
 // 0x0014AE80. The first listener's delegate is the singleton's setM28 (0x0014A9B4), the second's its 0x0014A830; the
@@ -54,6 +92,49 @@ EngineSingleton::EngineSingleton(sead::Heap* disposerHeap, uint32_t address3ds)
     listenerB.release();
     sListeners.pushBackMember(&listenerB.node);
     listenerB.registered = true;
+}
+
+// 0x0014A6A4
+void EngineSingleton::prepare(sead::TaskBase* rootTask_, uint32_t word18, uint32_t word1C) {
+    rootTask = rootTask_;
+    m18 = word18;
+    m1C = word1C;
+    locale.readSystemSettings();
+    GameInput::createInstance(nullptr);
+    sead::Heap* heap = sead::HeapMgr::sRootHeaps.count > 1 ? rootTask_->made.heaps[1] : rootTask_->made.heaps[0];
+    GameInput* input = GameInput::sInstance;
+    if (!input)
+        originalFaults(0x0019ACD4, "no room for the game's input singleton: its buffer is looked for through null");
+    input->prepareBuffer(heap);
+    makeThreads(rootTask_);
+    SaveData::createInstance(nullptr);
+}
+
+namespace {
+
+// One of 0x0014A728's three: made in `heap` (the current heap when null), started, then told to wait after its work.
+template <class T>
+T* makeGameThread(sead::Heap* heap, uint32_t faultAt) {
+    void* block = sead::allocFromHeap(T::k3dsSize, heap, 4, sizeof(T));
+    if (!block)
+        originalFaults(faultAt, "no room for a game thread: it is started through null");
+    T* thread = new (block) T(heap, sead::Heap::address3ds(block));
+    thread->start();
+    thread->waitAfterWork = 1;
+    return thread;
+}
+
+}  // namespace
+
+// 0x0014A728
+void EngineSingleton::makeThreads(sead::TaskBase* rootTask_) {
+    sead::Heap* heap = rootTask_->made.heaps[0];
+    sead::Heap* previous = heap ? sead::HeapMgr::setCurrentHeap_(heap) : nullptr;
+    backgroundLoad = makeGameThread<BackgroundLoadThread>(heap, 0x0014A778);
+    save = makeGameThread<SaveThread>(heap, 0x0014A7AC);
+    gameCoin = makeGameThread<GameCoinThread>(heap, 0x0014A7E0);
+    if (heap)
+        sead::HeapMgr::setCurrentHeap_(previous);
 }
 
 // 0x0014A9B4, with 0x0049F76C: the task is given back and nothing reads it.

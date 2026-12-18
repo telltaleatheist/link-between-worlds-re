@@ -1073,6 +1073,83 @@ def game_input(c):
     startup_run.run(c, 'startup_game_input', cases, waive=GAME_INPUT_WAIVE, functions=GAME_INPUT_FUNCTIONS)
 
 
+# The engine singleton's prepare (0x0014A6A4): the console's settings read (0x00297AD8, with sead's length-taking
+# string copy 0x00689894).
+ENGINE_PREPARE_FUNCTIONS = [(0x00297AD8, 328), (0x00689894, 148), (0x0014A6A4, 104), (0x0014A728, 232),
+                            (0x0025D640, 156), (0x003AE8B8, 212), (0x0025D488, 92), (0x0034B2BC, 108),
+                            (0x0049BD40, 12), (0x0034B278, 20), (0x0049BE9C, 16), (0x0025D5C8, 92), (0x0025D624, 28),
+                            (0x0025D598, 44), (0x001E2664, 104), (0x001E2720, 88), (0x003AE744, 124),
+                            (0x0010A7BC, 196), (0x0010A884, 80), (0x0010A8D4, 100), (0x001080D4, 180),
+                            (0x0049F688, 84)]
+ENGINE_PREPARE_WAIVE = (
+    # 0x00689894: its callers here give the length 2 for "US" and -1 for the language names, all shorter than the
+    # 32-byte buffer and than sead's 0x40000-character limit.
+    [(0x006898DC, 'failed'), (0x006898E0, 'run'), (0x006898E8, 'failed'), (0x006898EC, 'run'), (0x006898F8, 'held')] +
+    # 0x0014A6A4: one root heap (HeapMgr::initialize, 0x0010D8FC and 0x0010D978, pushes one; nothing in the start-up pushes
+    # a second), so the buffer goes in the first.
+    [(0x0014A6D8, 'failed'), (0x0014A6DC, 'held')] +
+    # 0x0014A728: the root task always has a heap (the scene makes it for the task before its prepare), so the current heap
+    # is always set and put back; and the task's heap has room for each thread object (with none, the original stores
+    # through null at 0x0014A778, 0x0014A7AC or 0x0014A7E0, where ours stops too; a heap too small for a thread's stack
+    # is sead::Thread's own path, outside this story).
+    [(0x0014A740, 'held'), (0x0014A744, 'held'), (0x0014A768, 'failed'), (0x0014A76C, 'failed'), (0x0014A7A0,
+     'failed'), (0x0014A7A4, 'failed'), (0x0014A7D4, 'failed'), (0x0014A7D8, 'failed'), (0x0014A7FC, 'held'),
+     (0x0014A80C, 'run')] +
+    # 0x0049BE9C: its three callers are thread constructors (0x0025EE2C, 0x003AE97C, 0x003AEA7C), where the state (+0x78) is
+    # still 0.
+    [(0x0049BEA4, 'failed')] +
+    # 0x0025D598: called only from a thread's work, which runs only once the thread has started; and calc (0x0025D5C8) ends a
+    # thread asked to quit before its work, so the quit is seen here only if another core sets it during the work.
+    [(0x0025D5A0, 'held'), (0x0025D5AC, 'held'), (0x0025D5C0, 'run')] +
+    # 0x001E2664: nothing can signal the event between its clear under the lock and the try that follows, on one core.
+    [(0x001E26B8, 'held'), (0x001E26C8, 'run')] +
+    # 0x001E2720: a node at the list's offset (an element at address 0) never comes.
+    [(0x001E2754, 'held')] +
+    # 0x003AE744: a load request (state 1) runs the World loader's work (0x003AE758 on), not ported: a later story of the
+    # loader.
+    [(0x003AE754, 'failed'), (0x003AE758, 'run'), (0x003AE75C, 'run'), (0x003AE760, 'run'), (0x003AE764, 'run'),
+     (0x003AE768, 'run'), (0x003AE76C, 'run'), (0x003AE770, 'run'), (0x003AE774, 'run'), (0x003AE778, 'run'),
+     (0x003AE77C, 'run'), (0x003AE780, 'run'), (0x003AE784, 'run'), (0x003AE788, 'run'), (0x003AE78C, 'run'),
+     (0x003AE790, 'run'), (0x003AE794, 'run'), (0x003AE798, 'run'), (0x003AE79C, 'run'), (0x003AE7A0, 'run'),
+     (0x003AE7A4, 'run'), (0x003AE7A8, 'run'), (0x003AE7AC, 'run'), (0x003AE7B0, 'run')] +
+    # nn::os::LightEvent: the exclusive store's retries and the race checks after a failed compare happen only when
+    # another core writes the word between the load and the store; the state is only -2 to 1; and a manual-clear event
+    # waited for unsignaled (0x0010A7F8) needs a second thread to signal it, which no event here has (all are
+    # automatic-clear).
+    [(0x0010A7D4, 'held'), (0x0010A7EC, 'held'), (0x0010A7F8, 'run'), (0x0010A7FC, 'run'), (0x0010A800, 'run'),
+     (0x0010A804, 'run'), (0x0010A808, 'run'), (0x0010A80C, 'run'), (0x0010A810, 'run'), (0x0010A814, 'run'),
+     (0x0010A818, 'run'), (0x0010A81C, 'run'), (0x0010A834, 'held'), (0x0010A840, 'held'), (0x0010A848, 'run'),
+     (0x0010A850, 'failed'), (0x0010A8B0, 'held'), (0x0010A904, 'held'), (0x0010A928, 'held'), (0x0010811C,
+     'held'), (0x0010815C, 'held')] +
+    # 0x0049F688: a node in a list always has both links (the list is a ring through its head).
+    [(0x0049F6A8, 'failed'), (0x0049F6AC, 'failed'), (0x0049F6B8, 'failed'), (0x0049F6BC, 'failed')])
+
+
+@test('startup_engine_prepare', sources=startup_run.SOURCES + ME)
+def engine_prepare(c):
+    """The engine singleton's prepare (tests/objects/startup_boot.py): the console's settings read into the singleton
+    (0x00297AD8) with nn::cfg's seven reads answered the same on both sides and compared in order: every language the
+    function tests and others around them, both answers of each flag (the library's wrappers give only 0 and 1), bytes
+    of every value in the address and name.
+    Every byte written compared."""
+    cases = [(NORMAL, ['bsing 20000'] + ['bcfg %s' % a for a in group]) for group in (
+        ('1 1 31 1 0 0', '1 2 31 0 1 10', '1 5 31 1 1 20'),
+        ('0 0 0 0 0 0', '2 3 ff 1 0 40', '1 4 ff 0 0 80', '6 6 1 1 1 c0'),
+        ('1 ff 31 1 1 ff', '1 2 31 1 0 7', '1 1 31 1 0 5'),
+        ('1 5 31 1 1 20', '1 2 31 1 1 20'))]
+    P = ['iprep 20000', 'ktask r 40000', 'bsing 20000', 'bprep 5 6 1 1 31 1 0 0']
+    cases += [(NORMAL, P),
+              (NORMAL, P + ['bwake']),
+              (NORMAL, P + ['bwake', 'bresume 0', 'bwake']),
+              (NORMAL, P + ['bresume 1']),
+              (NORMAL, P + ['bquit 0', 'bwake', 'bresume 0']),
+              (NORMAL, P + ['bwake', 'bresume 0', 'bquit 0', 'bwake', 'bsend 0 5', 'bsend 0 6']),
+              # the light event alone: each step from each state it can be in without a second thread
+              (NORMAL, ['bev a t s s t s w c s c t', 'bev m t c s s t w c c s t', 'bev a s m c s c'])]
+    startup_run.run(c, 'startup_engine_prepare', cases, waive=ENGINE_PREPARE_WAIVE,
+                    functions=ENGINE_PREPARE_FUNCTIONS)
+
+
 # The save data singleton (src/game/app/save_data.h), the CRC table and sead::Random's four-word seeding.
 SAVE_FUNCTIONS = [(0x004C3914, 104), (0x004C3DC0, 52), (0x004C4268, 252), (0x00293C24, 76), (0x004E9534, 80),
                   (0x00320B3C, 56), (0x004A13D4, 104), (0x0049BB88, 68)]

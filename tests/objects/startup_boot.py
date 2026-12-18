@@ -12,6 +12,24 @@
                  flag, and the global random generator's state compared
   'bsagain'      0x004C3914 again
   'bsdel'        the save data's disposer's destructor (0x004C3DC0); its two words compared
+  'bcfg r l c e p f'  0x00297AD8 on the singleton's settings (+0x2C), nn::cfg's seven reads hooked and logged: the
+                 region r, the language l, the country c, the EULA e and the restriction bit p as answers; the simple
+                 address's bytes (f + i) and the user name's (3f + i); the settings' bytes compared
+  'bprep a b r l c e p f'  0x0014A6A4 on the singleton with the task 'ktask' made last, a and b, and nn::cfg answering
+                 as 'bcfg' (the input task made first), the task's heap current as for its prepare: the engine's words and settings, the three game threads and
+                 their queues and OS objects (not their stacks: the original's runs on its own), the thread manager's
+                 list, the list the first thread parks in (0x007125B0) and its lock, the CRC table and the random state
+                 compared; the input singleton and the save data by their words only (their own tests compare them)
+  'bwake'        the parked threads woken the game's way (0x001E2720 on the list at 0x007125B0)
+  'bresume i'    game thread i (0 BackgroundLoad, 1 Save) resumed through its slot +0x44 (0x0025D624)
+  'bquit i'      game thread i asked to quit (+0x8D set, as the game's code would)
+  'bsend i m'    message m sent to game thread i without blocking (0x0048C0EC): it runs its work once more
+                 after each of these four: the threads, their queues and OS objects, and the list at 0x007125B0 and its
+                 lock compared
+  'bev x...'     nn::os's light event (a word pair of the test's own) put through each step: m or a, made for a manual
+                 or an automatic clear (0x00104164); s signaled (0x001080D4); t tried (0x0010A884); c cleared
+                 (0x0010A8D4); w waited for (0x0010A7BC, given only when signaled: no other thread signals it). Each
+                 step's answer and the two words after it
   'brand a b c d'  0x0049BB88 on the global random generator with the four words; its state compared
   'brec i text'  boot record i made (0x001E06D0, on the instance the root keeps at 0x00712538) for the name `text`
 
@@ -27,6 +45,17 @@ import startup_sound
 ENGINE, LISTENERS, ROOT_PTR = 0x00712468, 0x0079DB94, 0x00712538
 SAVE, CRC_TABLE, CRC_READY, RANDOM = 0x00711DE8, 0x0079D790, 0x00714E80, 0x00715388
 SAVE_MAKE, RANDOM_INIT = 0x004C3914, 0x0049BB88
+READ_SETTINGS, PREPARE, WAKE_ALL = 0x00297AD8, 0x0014A6A4, 0x001E2720
+THREAD_SIZES = (0x110, 0xB4, 0xB8)
+SEND_MESSAGE = 0x0048C0EC
+EVENT = arm_original.HEAP + 0x600   # past the arguments of 'task' (startup_run.TASK_ARG)
+EVENT_STEPS = {'m': 0x00104164, 'a': 0x00104164, 's': 0x001080D4, 't': 0x0010A884, 'c': 0x0010A8D4,
+               'w': 0x0010A7BC}
+GAME_INPUT, THREAD_MGR, PARKED = 0x007124F0, 0x00715430, 0x007125B0
+BX_LR = 0xE12FFF1E
+# nn::cfg's reads 0x00297AD8 makes, with their tags in the call log (src/game/sdk/system_settings.h)
+CFG = {0x003D25A0: 'cr', 0x003D239C: 'cl', 0x003D2360: 'cc', 0x003D2490: 'ca', 0x003D2410: 'ce', 0x003D252C: 'cp',
+       0x003D23D8: 'cu'}
 CREATE, DISPOSE, MAKE_RECORD, INVOKE = 0x0014A834, 0x0014A898, 0x001E06D0, 0x0068B380
 HEAP_DESTROY, ALLOC, DISPOSER_INIT = 0x0049CAF8, 0x0010CF28, 0x0010DA7C
 RESOURCE_MGR = 0x007153D0
@@ -42,15 +71,44 @@ class Boot:
     def __init__(self, orig, name, heap_mgr_ptr, device, device_size, roots, fault):
         self.orig, self.name, self.hm, self.roots, self.fault = orig, name, heap_mgr_ptr, roots, fault
         self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (ENGINE, 8), (LISTENERS, 12), (SAVE, 8),
-                                                        (CRC_TABLE, 0x400), (CRC_READY, 1)])
+                                                        (CRC_TABLE, 0x400), (CRC_READY, 1), (GAME_INPUT, 8)])
         self.reset()
 
     def reset(self):
         self.close()
         self.heap = 0
+        self.cfg = [0] * 6
 
     def close(self):
-        pass
+        o = self.orig
+        for h in getattr(self, 'hooks', []):
+            o.uc.hook_del(h)
+        for a, v in getattr(self, 'patched', {}).items():
+            o.o.write(a, v)
+        if getattr(self, 'hooks', []):
+            o.uc.ctl_flush_tb()
+        self.hooks, self.patched = [], {}
+
+    def _cfg_hooks(self):
+        """nn::cfg's reads answered from self.cfg and logged, each returning at once."""
+        from unicorn import UC_HOOK_CODE
+        o = self.orig
+        v = self.cfg
+
+        def hook(uc, pc, size, user):
+            tag = CFG[pc]
+            o.calls.append(tag + ':')
+            if tag in ('ca', 'cu'):   # the library's writes, marked as the game's would be
+                n, first = (0x1008, v[5]) if tag == 'ca' else (0x18, 3 * v[5])
+                o.o.write(o.reg(0), bytes((first + i) & 0xFF for i in range(n)))
+                self.watch.written.update(range(o.reg(0), o.reg(0) + n))
+            else:
+                o.ret({'cr': v[0], 'cl': v[1], 'cc': v[2], 'ce': v[3], 'cp': v[4]}[tag] & 0xFF)
+        for a in CFG:
+            self.patched[a] = o.o.read(a, 4)
+            o.o.write(a, struct.pack('<I', BX_LR))
+            self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, hook, None, a, a))
+        o.uc.ctl_flush_tb()
 
     def op(self, kind, rest):
         o = self.orig
@@ -131,6 +189,84 @@ class Boot:
                 self.watch.stop()
             o.bl = block_compare.blocks_line(o.o, self.watch, [(SAVE, 8)])
             return '-', [o.root()], False
+        if kind == 'bcfg':
+            self.cfg[:] = [int(w, 16) for w in words[:6]]
+            e = o.u32(ENGINE)
+            if e:
+                if not self.hooks:
+                    self._cfg_hooks()
+                self.watch.clear()
+                self.watch.start()
+                try:
+                    o.call(READ_SETTINGS, [e + 0x2C])
+                finally:
+                    self.watch.stop()
+                o.bl = block_compare.blocks_line(o.o, self.watch, [(e + 0x2C, 0x1084)])
+            return '-', [o.root()], False
+        if kind == 'bprep':
+            x = [int(w, 16) for w in words[:8]]
+            self.cfg[:] = x[2:8]
+            e, task = o.u32(ENGINE), o.scene.task
+            if e and task:
+                if not self.hooks:
+                    self._cfg_hooks()
+                tm = o.u32(THREAD_MGR)
+                old_last = o.u32(tm + 0x14)   # the head's previous word
+                before = self._used()
+                mgr = o.u32(self.hm)
+                prev = o.call(0x0010983C, [mgr, o.u32(task + 0x44)])   # the task's heap current, as for its prepare
+                self.watch.clear()
+                self.watch.start()
+                try:
+                    o.call(PREPARE, [e, task, x[0], x[1]])
+                finally:
+                    self.watch.stop()
+                    o.call(0x0010983C, [mgr, prev])
+                threads = [o.u32(e + 0x1128 + 4 * i) for i in range(3)]
+                gi = o.u32(GAME_INPUT)
+                own_tests = {gi, o.u32(gi + 0xA78), o.u32(SAVE)} | {o.u32(t + 0x80) for t in threads}
+                b0 = o.u32(PARKED)
+                pieces = [b for b in sorted(self._used() - before) if b[0] not in own_tests]
+                pieces += [(e + 0x14, 0xC), (e + 0x2C, 0x1084), (e + 0x1128, 0xC), (GAME_INPUT, 8), (SAVE, 8),
+                           (CRC_TABLE, 0x400), (CRC_READY, 1), (o.u32(RANDOM), 0x10), (tm + 0x14, 0xC),
+                           (b0 + 0x10, 0xC), (b0 + 0x40, 0xC)]
+                if old_last != tm + 0x14:
+                    pieces.append((old_last + 4, 4))
+                o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
+            return '-', [o.root()], False
+        if kind in ('bwake', 'bresume', 'bquit', 'bsend'):
+            e = o.u32(ENGINE)
+            threads = [o.u32(e + 0x1128 + 4 * i) for i in range(3)] if e else [0, 0, 0]
+            if not threads[0]:
+                return '-', [], False
+            b0 = o.u32(PARKED)
+            self.watch.start()   # not cleared: every byte written since 'bprep' is compared
+            try:
+                if kind == 'bwake':
+                    o.call(WAKE_ALL, [b0])
+                elif kind == 'bsend':
+                    o.call(SEND_MESSAGE, [threads[int(words[0], 16)], int(words[1], 16), 1])
+                elif kind == 'bresume':
+                    t = threads[int(words[0], 16)]
+                    o.call(o.u32(o.u32(t) + 0x44), [t])
+                else:
+                    o.o.write(threads[int(words[0], 16)] + 0x8D, b'\1')
+            finally:
+                self.watch.stop()
+            pieces = [(b0 + 0x10, 0xC), (b0 + 0x40, 0xC)]
+            for t, size in zip(threads, THREAD_SIZES):
+                pieces += [(t, size), (o.u32(t + 0x1C), 8), (o.u32(t + 0x7C), 8)]
+            if kind == 'bquit':
+                self.watch.written.add(threads[int(words[0], 16)] + 0x8D)
+            o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
+            return '-', [o.root()], False
+        if kind == 'bev':
+            out = []
+            for step in words:
+                got = o.call(EVENT_STEPS[step], [EVENT] + ([1 if step == 'm' else 0] if step in 'ma' else []))
+                state, lock = struct.unpack('<ii', o.o.read(EVENT, 8))
+                out.append('%s%x:%d,%d' % (step, got & 1 if step == 't' else 0, state, lock))
+            return ' '.join(out), [o.root()], False
         if kind == 'brand':
             x = [int(w, 16) & 0xFFFFFFFF for w in words[:4]]
             r = o.u32(RANDOM)

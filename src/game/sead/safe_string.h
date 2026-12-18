@@ -76,6 +76,18 @@ public:
         buffer[length] = '\0';
     }
 
+    // 0x00689894 (sead::BufferedSafeString::copy): `length` characters of `src` (counted as calcLength does when
+    // negative), at most N - 1, then a terminating zero; returns how many were copied.
+    int32_t copy(const SafeString& src, int32_t length) {
+        if (length < 0)
+            length = src.calcLength();
+        if (N <= length)
+            length = N - 1;
+        std::memcpy(buffer, src.cstr(), static_cast<std::size_t>(length));   // 0x0010E3C4
+        buffer[length] = '\0';
+        return length;
+    }
+
     char buffer[N];   // +0x0C
 };
 

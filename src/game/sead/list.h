@@ -57,6 +57,15 @@ public:
         node->erase_();
         --count;
     }
+    // 0x0049F688: the first node taken off, or null when the list is empty.
+    ListNode* popFront() {
+        if (count <= 0)
+            return nullptr;
+        ListNode* node = startEnd.next;
+        node->erase_();
+        --count;
+        return node;
+    }
     // TList::pushBack: the node leaves the list it was in (if any) and goes at the end of this one.
     template <class T>
     void pushBackMember(TListMember<T>* node) {

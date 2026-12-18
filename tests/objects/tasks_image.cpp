@@ -3,6 +3,9 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "game/app/engine_singleton.h"
+#include "game/app/game_threads.h"
+#include "game/app/main_singletons.h"
 #include "game/sdk/kernel.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/task_mgr.h"
@@ -315,6 +318,121 @@ static void writeTaskBase(BlockImage& img, const Writer& w, const sead::TaskBase
     else
         w.u8(0x64, uint8_t(t.m64));
     w.u32(0x68, factoryAddr(t.factory));
+}
+
+namespace {
+
+// A thread's node in the thread manager's list: the head (+0x14 of the manager) or another thread's (+0x58 of it).
+uint32_t threadNodeAddr(const sead::ListNode* n) {
+    if (!n)
+        return 0;
+    const sead::ThreadMgr* m = sead::ThreadMgr::sInstance;
+    if (n == &m->threads.startEnd)
+        return blockAddr(m) + 0x14;
+    return static_cast<const sead::TListNode<sead::Thread>*>(n)->data->objectAddress3ds + 0x58;
+}
+
+}  // namespace
+
+void writeGameThread(BlockImage& img, const albw::GameThread& t) {
+    uint32_t vtable = 0x006D6928;   // "Save"
+    if (dynamic_cast<const albw::BackgroundLoadThread*>(&t))
+        vtable = 0x006E8FB0;
+    else if (dynamic_cast<const albw::GameCoinThread*>(&t))
+        vtable = 0x006E30F8;
+    const Writer w = img.block(&t);
+    writeDisposer(w, t, vtable);
+    w.u32(0x10, 0x006F5988);
+    w.u32(0x14, literal(t.name.cstr()));
+    w.u32(0x18, vtable + 0x54);
+    writeMessageQueue(img, w.sub(0x1C), t.messageQueue);
+    w.u32(0x54, t.stackSize);
+    w.u32(0x58, threadNodeAddr(t.listNode.prev));
+    w.u32(0x5C, threadNodeAddr(t.listNode.next));
+    w.u32(0x60, w.address());
+    w.u32(0x64, blockAddr(sead::ThreadMgr::sInstance) + 0x14);
+    w.u32(0x68, 0);
+    w.u8(0x6C, t.m6C);
+    w.u32(0x70, uint32_t(t.m70));
+    w.u32(0x74, t.threadId);
+    w.u32(0x78, t.m78);
+    w.u32(0x7C, t.osThread);
+    w.u32(0x80, t.stack3ds);
+    w.u32(0x84, uint32_t(t.priority));
+    w.u32(0x88, uint32_t(t.m88));
+    w.u8(0x8C, t.started);
+    w.u8(0x8D, t.quitAsked);
+    w.u8(0x8E, t.waiting);
+    w.u8(0x8F, t.waitAfterWork);
+    // +0x90: its node in the list at 0x007125B0 (+0x10 there is the head) once it parked
+    const albw::Singleton007125B0* parked = albw::Singleton007125B0::sInstance;
+    auto parkedAddr = [&](const sead::ListNode* n) -> uint32_t {
+        if (!n)
+            return 0;
+        if (parked && n == &parked->list10.startEnd)
+            return blockAddr(parked) + 0x10;
+        const albw::EngineSingleton* e = albw::EngineSingleton::sInstance;
+        const albw::GameThread* threads[3] = {e->backgroundLoad, e->save, e->gameCoin};
+        for (const albw::GameThread* other : threads)
+            if (other && n == &other->node90)
+                return other->objectAddress3ds + 0x90;
+        std::fprintf(stderr, "tasks_image: a parked thread's node points at none of the game threads\n");
+        std::exit(2);
+    };
+    w.u32(0x90, parkedAddr(t.node90.prev));
+    w.u32(0x94, parkedAddr(t.node90.next));
+    w.u32(0x98, 0);
+    w.u32(0x9C, 0);
+    w.u32(0xA0, uint32_t(t.eventA0.state));
+    w.u32(0xA4, uint32_t(t.eventA0.lock));
+    w.u32(0xA8, uint32_t(t.eventA8.state));
+    w.u32(0xAC, uint32_t(t.eventA8.lock));
+    if (const auto* b = dynamic_cast<const albw::BackgroundLoadThread*>(&t)) {
+        writeDisposer(w.sub(0xB0), b->cs, 0x006F5B20);
+        w.u32(0xC0, 1);   // the nn::os critical section as 0x0010DEB0 leaves it
+        w.u32(0xC4, 0);
+        w.u32(0xC8, 0);
+        w.u32(0xCC, 0x006F5988);
+        w.u32(0xD0, 0x006C57E0);
+        w.u32(0xD4, b->mD4);
+        w.u32(0xD8, b->mD8);
+        w.u32(0xDC, b->mDC);
+        w.u32(0xE0, b->mE0);
+        for (int i = 0; i < 4; ++i)
+            w.u32(0xE4 + 4 * i, b->mE4[i]);
+        w.u32(0xF4, b->mF4);
+        w.u32(0xF8, 0x006F5988);
+        w.u32(0xFC, 0x006A450C);
+        w.u8(0x100, b->m100);
+        w.u8(0x101, b->m101);
+        w.u8(0x102, b->m102);
+        w.u8(0x103, b->m103);
+        w.u8(0x104, b->m104);
+        w.u32(0x108, blockAddr(b->loader));
+        w.u8(0x10C, b->requestState);
+    } else if (const auto* s = dynamic_cast<const albw::SaveThread*>(&t)) {
+        w.u32(0xB0, s->state);
+    } else if (const auto* c = dynamic_cast<const albw::GameCoinThread*>(&t)) {
+        w.u8(0xB0, c->mB0);
+        w.u8(0xB1, c->mB1);
+        w.u16(0xB2, c->mB2);
+        w.u16(0xB4, c->mB4);
+    }
+    const Writer o = img.block(t.osObject);
+    o.u32(0, t.osObject->handle);
+    o.u8(4, t.osObject->made);
+}
+
+void writeThreadList(BlockImage& img, const sead::ListNode* oldLast) {
+    const sead::ThreadMgr* m = sead::ThreadMgr::sInstance;
+    const uint32_t head = blockAddr(m) + 0x14;
+    const Writer l = img.at(head);
+    l.u32(0, threadNodeAddr(m->threads.startEnd.prev));
+    if (!oldLast || oldLast == &m->threads.startEnd)
+        l.u32(4, threadNodeAddr(m->threads.startEnd.next));
+    l.u32(8, uint32_t(m->threads.count));
+    if (oldLast && oldLast != &m->threads.startEnd)
+        img.at(threadNodeAddr(oldLast) + 4).u32(0, threadNodeAddr(oldLast->next));
 }
 
 void writeTask(BlockImage& img, const sead::NullFaderTask& t) {

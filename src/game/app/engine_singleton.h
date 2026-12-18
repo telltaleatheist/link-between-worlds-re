@@ -14,26 +14,35 @@
 
 namespace sead {
 class Heap;
+class TaskBase;
 }
 
 namespace albw {
 
 class EngineSingleton;
+class BackgroundLoadThread;
+class SaveThread;
+class GameCoinThread;
 
-// The two names the singleton starts with (0x00297C44, 0x1084 bytes at +0x2C of the singleton) and a block of zeros.
+// The console's settings as the game keeps them (0x1084 bytes at +0x2C of the singleton): the Japanese names and zeros
+// 0x00297C44 starts them with, then what 0x00297AD8 reads (docs/regions.md).
 struct BootLocale {
     BootLocale();   // 0x00297C44
+    // 0x00297AD8: the region and the US folder names, the language's folder for English, French or Spanish (English
+    // for any other), and the rest of the console's settings, read through albw::systemSettings().
+    void readSystemSettings();
 
     uint8_t m00 = 0;                       // +0x00
-    uint8_t m01 = 0;                       // +0x01
-    uint8_t m02 = 0;                       // +0x02
-    uint8_t m03 = 0;                       // +0x03
+    uint8_t m01 = 0;                       // +0x01: the language: 1 English, 3 French, 4 Spanish
+    uint8_t m02 = 0;                       // +0x02: the EULA agreed to
+    uint8_t m03 = 0;                       // +0x03: the parental controls' restriction bit 5
     uint16_t m04 = 0;                      // +0x04
     sead::FixedSafeString<32> region;      // +0x08: "JP" (0x00297E04)
     sead::FixedSafeString<32> language;    // +0x34: "JP_Japanese" (0x00297E18)
-    uint16_t m62 = 0;                      // +0x62
-    uint8_t zeros[0x1008];                 // +0x64: cleared (0x00110490)
-    uint32_t m106C = 0;                    // +0x106C
+    uint8_t region3ds = 0;                 // +0x60: the console's region
+    uint16_t m62 = 0;                      // +0x62: the country
+    uint8_t address[0x1008];               // +0x64: cleared (0x00110490), then the console's simple address
+    uint32_t m106C = 0;                    // +0x106C: from here 0x18 bytes of the console's user name
     uint32_t m1070 = 0;                    // +0x1070
     uint32_t m1074 = 0;                    // +0x1074
     uint32_t m1078 = 0;                    // +0x1078
@@ -89,8 +98,16 @@ public:
     // 0x0014A830: nothing.
     void nothing();
 
+    // 0x0014A6A4, as the root task's prepare calls it (0x004ECBCC): the root task and two words kept, the console's
+    // settings read, the game's input singleton made with its buffer (in the root task's second heap when there are
+    // two root heaps), the three game threads made and started, then the save data made.
+    void prepare(sead::TaskBase* rootTask, uint32_t word18, uint32_t word1C);
+    // 0x0014A728: the three game threads made in the root task's first heap (current meanwhile, when it has one),
+    // each started and then told to wait after its work.
+    void makeThreads(sead::TaskBase* rootTask);
+
     uint32_t m10 = 0;        // +0x10
-    uint32_t m14 = 0;        // +0x14
+    sead::TaskBase* rootTask = nullptr;   // +0x14
     uint32_t m18 = 0;        // +0x18
     uint32_t m1C = 0;        // +0x1C
     uint8_t m20 = 1;         // +0x20
@@ -103,9 +120,9 @@ public:
     BootLocale locale;       // +0x2C
     EngineListener<sead::Delegate1<EngineSingleton, uint32_t>> listenerA;   // +0x10B0
     EngineListener<sead::Delegate<EngineSingleton>> listenerB;               // +0x10EC: registered at the end
-    uint32_t m1128 = 0;      // +0x1128
-    uint32_t m112C = 0;      // +0x112C
-    uint32_t m1130 = 0;      // +0x1130
+    BackgroundLoadThread* backgroundLoad = nullptr;   // +0x1128
+    SaveThread* save = nullptr;                       // +0x112C
+    GameCoinThread* gameCoin = nullptr;               // +0x1130
     void* block = nullptr;   // +0x1134: 0x10000 bytes from the current heap
     uint8_t m1138 = 0;       // +0x1138
     uint32_t m113C = 0;      // +0x113C
