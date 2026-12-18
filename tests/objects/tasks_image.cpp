@@ -44,6 +44,8 @@ uint32_t factoryAddr(void* (*f)(void*)) {
         return 0x006887E0;
     if (f == sead::createTaskRender)
         return 0x0068821C;
+    if (f == albw::createTaskRoot)
+        return 0x00103C10;
     return 1;
 }
 uint32_t objectAddr(const sead::IDisposer* d) { return d ? d->objectAddress3ds : 0; }
@@ -736,6 +738,21 @@ BlockImage::Writer writeTask(BlockImage& img, const sead::ControllerMgr& t) {
     writeSceneNode(w.sub(0x6C), t.node, 0x0048D46C, 0x006F7800, me, 0x58);
     w.u8(0xBC, t.isInstance);
     return w;
+}
+
+// The root task (0x00103C10, 0x00105C7C): its name's text is the factory's, at 0x00103C58.
+void writeTask(BlockImage& img, const sead::TaskRoot& t) {
+    const Writer w = img.block(&t);
+    const uint32_t me = w.address();
+    writeTaskBase(img, w, t, 0x006ED7DC, 0x00103C58);
+    for (const sead::MethodTreeNode* n : {&t.node0, &t.node1})
+        if (n->name.cstr() != t.name.cstr()) {   // each node takes the task's name (0x00105D60, 0x00105DA0)
+            std::fprintf(stderr, "tasks_image: a root task's node without the task's name\n");
+            std::exit(2);
+        }
+    writeSceneNode(w.sub(0x6C), t.node0, 0x00103C58, 0x006F7840, me, 0x58);
+    writeSceneNode(w.sub(0xBC), t.node1, 0x00103C58, 0x006F7840, me, 0x5C);
+    w.u8(0x10C, t.m10C);
 }
 
 void writeTask(BlockImage& img, const sead::TaskRender& t) {

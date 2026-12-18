@@ -97,6 +97,43 @@ public:
     Delegate<Task49FE74> delegate3{this, &Task49FE74::slot68};   // node3's method (+0x188)
 };
 
+// A task with two method tree nodes (vtable 0x006F7488, 0x10C bytes): their methods are the virtual functions at +0x58
+// and +0x5C, both empty here.
+class Task105C7C : public TaskBase {
+public:
+    static constexpr uint32_t k3dsSize = 0x10C;
+
+    // 0x00105C7C: `name` is the task's and, when given, the nodes'.
+    Task105C7C(const TaskFactoryArg& arg, const char* name_, uint32_t address3ds);
+    ~Task105C7C() override = default;   // 0x0049BA3C: the two nodes, then the task
+
+    MethodTreeNode node0;   // +0x6C: its method (+0x98) is delegate0
+    MethodTreeNode node1;   // +0xBC: its method (+0xE8) is delegate1
+    void pauseCalc(bool pause) override;   // 0x0049B968. Not ported: stops the program.
+    void pauseDraw(bool pause) override;   // 0x0049B9D0
+    void attachCalc() override;            // 0x0049B800
+    void attachDraw() override;            // 0x0049B88C
+    void detachCalc() override;            // 0x0049B918
+    void detachDraw() override;            // 0x0049B920
+    virtual void slot58() {}               // 0x0049B960: bx lr
+    virtual void slot5C() {}               // 0x0049B964: bx lr
+    Delegate<Task105C7C> delegate0{this, &Task105C7C::slot58};
+    Delegate<Task105C7C> delegate1{this, &Task105C7C::slot5C};
+};
+
+// "TaskRoot" (vtable 0x006ED7DC, 0x110 bytes): the task manager's first task, made by the factory 0x00103C10 that
+// main gives the framework's run. The parent of every task the game runs.
+class TaskRoot : public Task105C7C {
+public:
+    static constexpr uint32_t k3dsSize = 0x110;
+
+    TaskRoot(const TaskFactoryArg& arg, uint32_t address3ds);   // inside 0x00103C10
+    void prepare() override;   // 0x004ECA48. Not ported: stops the program.
+    void enter() override;     // 0x004ECA20
+    void slot58() override;    // 0x004EC9F8
+    uint8_t m10C = 0;          // +0x10C
+};
+
 // "TaskRender" (vtable 0x006C7CA8, 0x228 bytes), the game's rendering task. Its instance is kept at 0x00712F70.
 class TaskRender : public Task49FE74 {
 public:

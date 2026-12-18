@@ -15,7 +15,7 @@ FUNCTIONS = [(0x00496678, 44), (0x0048E7E4, 200), (0x0049AD58, 56), (0x0049D1E8,
              (0x0049D8E0, 4), (0x0049D8E4, 288), (0x0049D060, 120), (0x00490B60, 120), (0x00490BD8, 88),
              (0x0010E0E0, 124), (0x0010E15C, 108), (0x0010D3D0, 32), (0x004953F8, 116), (0x0049A02C, 348),
              (0x005FF6E4, 124), (0x006020AC, 68), (0x006020F0, 72), (0x0049BCF4, 76), (0x00104338, 40),
-             (0x00106348, 16)]
+             (0x00106348, 16), (0x00103C10, 88), (0x00105C7C, 320), (0x0010961C, 20), (0x00109698, 20)]
 
 # The first task made by the test's maker, prepared and started (state 4, in the manager's list 2, the one afterCalc reads
 # for tasks asked to die): the pool's request taken, then given back.
@@ -37,8 +37,10 @@ OPS = [
     ['run', 'nsleep 3476', 'nsleep 0', 'nsleep ffffffff ffffffff', 'nsleep 3477', 'nsleep 0 1', 'sleep 1'],
     # the method trees' roots paused and not
     ['run', 'mpause 1', 'mpause 0', 'mpause 1', 'mpause 1'],
-    # beforeCalc: the first request's task made by the root task's maker (not ported: both stop there)
+    # beforeCalc: the root task made by the run's own factory (0x00103C10, 0x00105C7C), then left for the Prepare
+    # Thread, whose call of its prepare (0x004ECA48, not ported) stops both sides
     ['run', 'bcalc'],
+    ['run', 'bcalc', 'bcalc', 'acalc', 'sleep 1'],
     # with the test's maker: made (state 1), not yet prepared, prepared, started and given back; then an empty pool
     ['run', 'rfac', 'bcalc', 'bcalc', 'acalc', 'sleep 1', 'bcalc', 'bcalc', 'acalc'],
     # the manager's method tree node paused each way: its method, its children, both
@@ -56,7 +58,7 @@ OPS = [
                        'acalc'],
     # the wait for the first task with the test's maker, then the whole slot +0x2C to the game's frame
     ['run', 'rfac', 'wait1', 'door'],
-    # the whole slot +0x2C on the root task's maker: both stop at it
+    # the whole slot +0x2C with the root task: both stop at its prepare
     ['run', 'door'],
     # the wait with +0x28 already set: one pass, the task made and not yet prepared
     ['run', 'fbyte 28 1', 'rfac', 'wait1'],
@@ -85,6 +87,12 @@ NOT_ZERO = ('the lock\'s owner is this thread only while its count is above 0: t
 CALLBACKS = ('nothing sets the GPU state\'s vblank callbacks (+0x15C, +0x160): the 4 KB before each of the 45 '
              'literals of the state\'s address (0x0079CAB8) hold no store to either')
 FRAME = 'the loop\'s first call of the game\'s frame (0x00322460, not ported) stops both sides'
+ROOM = ('the root task\'s heap is made by 0x0049CEC8 just before, from main\'s argument, with all of the manager\'s '
+        'heap left: there is always room for its 0x110 bytes')
+ROOT_TEXT = 'the words at 0x00103C58 are the factory\'s text "TaskRoot", not code'
+IN_PLACE = ('the compiler\'s test of a delegate\'s place (the task plus 0x98 or 0xE8) for null before building it there: '
+            'never null')
+NAMED = 'the factory always gives the base constructor a name ("TaskRoot")'
 
 
 def _waive():
@@ -101,6 +109,10 @@ def _waive():
         run(at + 4, at + 0x18)
     run(0x00495440, 0x00495444)   # NO_HOOK
     run(0x0049A0E4, 0x0049A0E8)   # NO_HOOK
+    for at in (0x00105CC4, 0x00105D00):   # NO_HOOK, in the root task's constructor
+        w.append((at, 'failed'))
+        run(at + 4, at + 0x18)
+    run(0x00103C58, 0x00103C64)   # ROOT_TEXT
     return w
 
 
@@ -122,6 +134,9 @@ WAIVE = _waive() + [
     (0x0010E128, 'failed'), (0x0010E12C, 'failed'),   # NOT_ZERO
     (0x006020BC, 'held'), (0x006020C0, 'held'), (0x00602100, 'held'), (0x00602104, 'held'),   # CALLBACKS
     (0x0049AD88, 'run'),      # FRAME
+    (0x00103C34, 'held'),     # ROOM
+    (0x00105D40, 'held'), (0x00105D80, 'held'),   # IN_PLACE
+    (0x00105D60, 'failed'), (0x00105DA0, 'failed'),   # NAMED
 ]
 
 

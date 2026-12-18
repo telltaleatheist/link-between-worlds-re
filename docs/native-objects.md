@@ -534,14 +534,22 @@ The run's last call, slot +0x2C (0x00496678), calls slot +0x58 and then slot +0x
 interrupts do; `src/app/main.cpp` sets the hook). Nothing drives the clock's steps yet: the frame's wait for the refresh,
 inside 0x00322460, will.
 
-**Where the program stops.** `albw_native` runs main's start-up and the run to slot +0x2C, then stops in the first pass
-of the wait: the first request's factory is the root task's (0x00103C10, not ported). With it ported, the root task's
-prepare (0x004ECA48) comes next, on the Prepare Thread.
+**The root task (ALBW-168).** The first request's factory, 0x00103C10, makes "TaskRoot" (`sead::TaskRoot`, vtable
+0x006ED7DC, 0x110 bytes aligned to 4) in the task's heap of the argument's index: the two-node task of 0x00105C7C
+(`sead::Task105C7C`, vtable 0x006F7488: the task (0x00109868), its method tree nodes at +0x6C and +0xBC (0x001096AC, no
+lock), each paused (flag 3), each given a delegate (vtable 0x006F7840) of the task's slot +0x58 or +0x5C and the task's
+name), then its own vtable and the byte +0x10C cleared. Its slots are not ported: the prepare (+0x28, 0x004ECA48), enter
+(+0x30, 0x004ECA20), slot +0x58 (0x004EC9F8) and the base's pause, attach and detach slots stop the program.
+
+**Where the program stops.** `albw_native` runs main's start-up and the run to slot +0x2C; the wait's first pass makes
+the root task and moves it to state 1, and the main thread sleeps. The Prepare Thread then calls the root task's prepare,
+0x004ECA48, which is not ported: the program stops there (exit 90).
 
 **The test** (`startup_main_loop`, `tests/differential/test_main_loop.py`) runs the operations of
 `tests/objects/startup_run.py` after the run on both sides: the lock taken and let go (with its count), the vblank
 counts and the query at their edges, ticks to nanoseconds, nn::os's sleep, the pause, beforeCalc and afterCalc on the
-first task made by the test's maker through its states, canDestroy each way, a task in another list, a parent with a
+first task made by the test's maker through its states, the root task made by the run's own factory and compared
+byte by byte up to its prepare, canDestroy each way, a task in another list, a parent with a
 child, the manager's node paused each way, the wait (with and without +0x28) and the whole slot +0x2C to the game's
 frame. The task made in beforeCalc copies two words of 0x0049D1EC's frame (the FIX (A) row for 0x0049D4A8): the test
 zeroes the stack first. A task killed leaves its address at the manager's +0x94 in both; ours cannot name it and the

@@ -123,7 +123,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00103BF0	16	honest	src/work8/lead/matched_1020/00103BF0.c	unknown	no evidence	src/work8/lead/matched_1020/00103BF0.c (upstream source, built natively)	upstream_unknown_1		free
 00103C00	12	honest	src/work7/ds7/hid/fnptrtail.cpp	unknown	no evidence				free
 00103C0C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_1		free
-00103C10	88	honest	src/work7/ds1/func_00103C10.cpp	unknown	no evidence				layout
+00103C10	88	honest	src/work7/ds1/func_00103C10.cpp	unknown	no evidence	src/game/app/main_singletons.cpp albw::createTaskRoot	startup_main_loop		layout
 00103C68	24	unmatched		unknown	no evidence				
 00103C80	36	unmatched		unknown	no evidence				
 00103CA4	24	unmatched		unknown	no evidence				
@@ -190,7 +190,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00105C5C	4	honest	src/work7/gpt15/func_00105C5C.cpp	unknown	no evidence	src/game/app/app_framework.cpp albw::runStartUp (a nop falling into 0x00105C60)	startup_chain		free
 00105C60	4	honest	src/work8/audit_reloc/fix/src/00105C60.cpp	unknown	no evidence	src/game/app/app_framework.cpp albw::runStartUp (a branch to 0x0010B47C)	startup_chain		free
 00105C64	24	honest	src/work7/gpt15/func_00105C64.cpp	unknown	no evidence	src/game/sead/framework.h sead::Framework105C64::Framework105C64	startup_chain		free
-00105C7C	320	unmatched		unknown	no evidence				
+00105C7C	320	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp sead::Task105C7C::Task105C7C	startup_main_loop		
 00105DBC	628	unmatched		unknown	no evidence	src/game/sound/sound_system.cpp albw::sound::SoundSystem::SoundSystem	startup_chain		
 00106030	144	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp clearListEntries	gpu_memory_list		
 001060C0	72	honest	src/work7/gpt15/variants/001060C0/v1.cpp	unknown	no evidence	src/game/sdk/gx.cpp nn::gx::setDisplayMode	startup_chain		free
@@ -286,9 +286,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00109470	44	honest	src/work7/gpt15/variants/00109470/v0.cpp	unknown	no evidence	src/game/sead/file_device.cpp sead::AnyFileDevice::addDevice	startup_chain		layout
 0010949C	336	unmatched		unknown	no evidence	src/game/sead/file_device.cpp sead::AnyFileDevice::AnyFileDevice	startup_chain		
 001095EC	48	honest	src/work7/gpt15/variants/001095EC/v0.cpp	unknown	no evidence	src/game/sound/sound_parts.h albw::sound::Part1095EC	startup_chain		layout
-0010961C	20	honest	src/work5/templater/gen/func_0010961C.cpp	engine	sdk: albw-native area 'os-memory/heap'				layout
+0010961C	20	honest	src/work5/templater/gen/func_0010961C.cpp	engine	sdk: albw-native area 'os-memory/heap'	src/game/sead/method_tree.h sead::MethodTreeNode::lock	startup_main_loop		layout
 00109630	104	honest	src/work8/lead/matched_1020/00109630_replace_pragma1126.c	engine	sandwich: 1 unlabelled between 0010961C and 00109698				casts
-00109698	20	honest	src/work5/templater/gen/func_00109698.cpp	engine	sdk: albw-native area 'os-memory/heap'				layout
+00109698	20	honest	src/work5/templater/gen/func_00109698.cpp	engine	sdk: albw-native area 'os-memory/heap'	src/game/sead/method_tree.h sead::MethodTreeNode::unlock	startup_main_loop		layout
 001096AC	132	unmatched		engine	sandwich: 6 unlabelled between 00109698 and 0010983C	src/game/sead/method_tree.cpp sead::MethodTreeNode::MethodTreeNode	startup_tasks		
 00109730	40	honest	src/work7/gpt23/func_00109730.cpp	engine	sandwich: 6 unlabelled between 00109698 and 0010983C	src/game/sound/sound_parts.h albw::sound::Links109758::append	startup_chain		layout
 00109758	56	honest	src/work7/gpt15/variants/00109758/v19.cpp	engine	sandwich: 6 unlabelled between 00109698 and 0010983C	src/game/sound/sound_parts.h albw::sound::Links109758	startup_chain		layout

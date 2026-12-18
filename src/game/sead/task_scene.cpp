@@ -84,6 +84,30 @@ void Task4900D0::slot58() { albw::notPorted(0x0048FF78); }
 void Task4900D0::slot5C() { albw::notPorted(0x0048FF80); }
 void Task4900D0::slot60() { albw::notPorted(0x0048FF7C); }
 
+// 0x00105C7C
+Task105C7C::Task105C7C(const TaskFactoryArg& arg, const char* name_, uint32_t address3ds)
+    : TaskBase(*arg.make, arg.mgr, name_, address3ds, arg.parameter),
+      node0(nullptr, address3ds + 0x6C),
+      node1(nullptr, address3ds + 0xBC) {
+    node0.setPauseFlag(3);
+    node1.setPauseFlag(3);
+    setUpNode(node0, &delegate0, name_);
+    setUpNode(node1, &delegate1, name_);
+}
+
+void Task105C7C::pauseCalc(bool) { albw::notPorted(0x0049B968); }
+void Task105C7C::pauseDraw(bool) { albw::notPorted(0x0049B9D0); }
+void Task105C7C::attachCalc() { albw::notPorted(0x0049B800); }
+void Task105C7C::attachDraw() { albw::notPorted(0x0049B88C); }
+void Task105C7C::detachCalc() { albw::notPorted(0x0049B918); }
+void Task105C7C::detachDraw() { albw::notPorted(0x0049B920); }
+
+TaskRoot::TaskRoot(const TaskFactoryArg& arg, uint32_t address3ds) : Task105C7C(arg, "TaskRoot", address3ds) {}
+
+void TaskRoot::prepare() { albw::notPorted(0x004ECA48); }
+void TaskRoot::enter() { albw::notPorted(0x004ECA20); }
+void TaskRoot::slot58() { albw::notPorted(0x004EC9F8); }
+
 // 0x0049FE74
 Task49FE74::Task49FE74(const TaskFactoryArg& arg, const char* name_, uint32_t address3ds)
     : Task4900D0(arg, name_, address3ds), node3(nullptr, address3ds + 0x15C) {

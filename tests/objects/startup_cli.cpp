@@ -69,6 +69,7 @@ char gKKind = 0;
 sead::ListImpl gKList;              // the list 'klist' puts it in, its head at the 3DS address the operation gives
 bool gKListed = false;
 bool gKParts = false;               // the audio manager made by 'kparts'
+sead::TaskRoot* gRoot = nullptr;   // the root task, once 'bcalc' made it with the run's own factory
 std::vector<sead::NullFaderTask*> gExtra;   // the tasks the operations after the run made (a null one is gone or not compared)
 std::map<size_t, long long> gParent;        // a task's number -> its parent's, for what 'par' said
 sead::TaskBase* gCallbackTask = nullptr;
@@ -1499,8 +1500,14 @@ int main() {
             else if (op == "bcalc") {   // a task it makes is numbered and compared
                 const bool pending = tm->pool->requests.count > 0 && !request->task;
                 tm->beforeCalc();
-                if (pending && request->task)
-                    gExtra.push_back(static_cast<sead::NullFaderTask*>(request->task));
+                if (pending && request->task) {
+                    if (request->arg.factory == albw::createTaskRoot) {   // the root task: numbered, written apart
+                        gRoot = static_cast<sead::TaskRoot*>(request->task);
+                        gExtra.push_back(nullptr);
+                    } else {
+                        gExtra.push_back(static_cast<sead::NullFaderTask*>(request->task));
+                    }
+                }
             }
             else if (op == "acalc") {
                 // The tasks it will kill: list 5's, and list 2's asked to die that may (canDestroy only locks and reads).
@@ -1595,6 +1602,8 @@ int main() {
             for (const sead::NullFaderTask* e : gExtra)
                 if (e)
                     objtest::writeTask(image, *e);
+            if (gRoot)
+                objtest::writeTask(image, *gRoot);
             std::ostringstream printed;
             image.print(printed);
             blocks = printed.str();
@@ -1751,6 +1760,8 @@ int main() {
             for (const sead::NullFaderTask* e : gExtra)
                 if (e)
                     objtest::writeTask(image, *e);
+            if (gRoot)
+                objtest::writeTask(image, *gRoot);
             std::ostringstream printed;
             image.print(printed);
             blocks = printed.str();

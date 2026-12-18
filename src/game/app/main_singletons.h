@@ -82,8 +82,8 @@ public:
 // The word at +8 of the struct at 0x00712468, which main sets to the singleton above; 167 places read that struct.
 extern Singleton00712588* gSingleton00712588At00712470;
 
-// 0x00103C10: the factory of the task manager's root task ("TaskRoot"), given to the run. Not ported, stops the
-// program if called.
+// 0x00103C10: the factory of the task manager's root task (sead::TaskRoot, 0x110 bytes aligned to 4, in the heap of the
+// argument's index), given to the run.
 void* createTaskRoot(void* arg);
 
 // What main builds on its stack for the framework's run (0x80 bytes; 0x001031B4), from {2, createTaskRoot}: sead's

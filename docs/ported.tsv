@@ -3128,3 +3128,8 @@ address	status	ported_where	reaching_tests	story	note
 006020F0	full	src/game/graphics/gpu_memory.cpp albw::gpu::countVBlank	startup_main_loop	ALBW-117	the bottom screen's; as 0x006020AC
 0049BCF4	full	src/game/sead/thread.cpp sead::Thread::sleep; src/game/sdk/ctr_host.cpp nn::os::TickSpanToNanoseconds	startup_main_loop	ALBW-117	ticks to nanoseconds, then nn::os's sleep
 00104338	full	src/game/sdk/ctr_host.cpp nn::os::Sleep	startup_main_loop	ALBW-117	a sleep below 13,431 ns returns at once (FIX (A), docs/fixes.md)
+00103C10	full	src/game/app/main_singletons.cpp albw::createTaskRoot	startup_main_loop	ALBW-168	the root task in the heap of the argument's index; a heap with no room is not reached (the test lists why)
+00105C7C	full	src/game/sead/task_scene.cpp sead::Task105C7C::Task105C7C	startup_main_loop	ALBW-168	a task with two method tree nodes (+0x6C, +0xBC), methods slots +0x58 and +0x5C
+0010961C	full	src/game/sead/method_tree.h sead::MethodTreeNode::lock	startup_main_loop	ALBW-168	the node's lock taken when it has one (+0x3C)
+00109698	full	src/game/sead/method_tree.h sead::MethodTreeNode::unlock	startup_main_loop	ALBW-168	the node's lock let go when it has one
+0010BE9C	replacement	src/game/sdk/kernel.h kernel::arbitrateAddress	startup_prepare_thread	ALBW-168	svc 0x22 ArbitrateAddress: the kernel's arbiter (FIX (A), ALBW-127)

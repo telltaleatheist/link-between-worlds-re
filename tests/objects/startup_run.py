@@ -149,7 +149,8 @@ NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
               0x0048FDA4,   # the render task's slot +0x44 (task_scene.cpp)
               0x0049A778, 0x0049A690,   # the resource factory's loader (slots +0x10, +0x14)
               0x0048C590,   # the 'any' file device's check for a file, past its first test (file_device.cpp)
-              TASK_ROOT,    # the root task's factory (main_singletons.cpp)
+              0x004ECA48, 0x004ECA20, 0x004EC9F8,   # the root task's prepare, enter and slot +0x58 (task_scene.cpp)
+              0x0049B968, 0x0049B9D0, 0x0049B800, 0x0049B88C, 0x0049B918, 0x0049B920,   # its base's slots (task_scene.cpp)
               0x00322460,   # the game's frame, the framework's slot +0x64 (app_framework.cpp)
               0x0049D304]   # a request's waiting holders (task_mgr.cpp)   # the audio parts' stops (audio_mgr.h)
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
@@ -751,11 +752,12 @@ class _Original:
             answer = '%x' % block
         elif kind == 'bcalc':    # the task manager's beforeCalc (0x0049D1E8); a task it makes is numbered and compared
             pending = struct.unpack('<i', self.o.read(self.u32(tm + 0x8C) + 8, 4))[0] > 0 and not self.u32(request)
+            root = pending and self.u32(request + 8) == TASK_ROOT   # the root task (0x110 bytes) or the test's maker's
             self.o.write(arm_original.STACK_TOP - 0x600, bytes(0x500))   # see FRAME below
             self.call(0x0049D1E8, [tm])
             if pending and self.u32(request):
                 self.extra_tasks.append(self.u32(request))
-                self.run_pieces.append((self.u32(request), 0x1EC))
+                self.run_pieces.append((self.u32(request), 0x110 if root else 0x1EC))
         elif kind == 'acalc':    # its afterCalc (0x0049D8E0); the tasks it killed leave the compared blocks
             self.call(0x0049D8E0, [tm])
             for i, task in enumerate(self.extra_tasks):

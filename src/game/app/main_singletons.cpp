@@ -6,6 +6,7 @@
 #include "game/app/game_threads.h"
 #include "game/common/not_ported.h"
 #include "game/sead/heap.h"
+#include "game/sead/task_scene.h"
 
 namespace albw {
 
@@ -97,8 +98,12 @@ Singleton00712588::Singleton00712588(sead::Heap* disposerHeap, uint32_t address3
     event38.Initialize(false);
 }
 
-void* createTaskRoot(void*) {
-    notPorted(0x00103C10);
+// 0x00103C10
+void* createTaskRoot(void* arg) {
+    const sead::TaskFactoryArg* a = static_cast<const sead::TaskFactoryArg*>(arg);
+    sead::Heap* heap = a->make->heapForIndex();
+    void* block = sead::allocFromHeap(sead::TaskRoot::k3dsSize, heap, 4, sizeof(sead::TaskRoot));
+    return block ? new (block) sead::TaskRoot(*a, sead::Heap::address3ds(block)) : nullptr;
 }
 
 // 0x001031B4
