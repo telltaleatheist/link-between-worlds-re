@@ -5,6 +5,7 @@
 
 #include "game/common/not_ported.h"
 #include "game/sead/heap.h"
+#include "game/sead/task.h"
 
 namespace albw {
 namespace sound {
@@ -65,15 +66,15 @@ SoundSystem::SoundSystem(sead::Heap* disposerHeap, uint32_t address3ds)
     commands = game_new<Commands107D38>();
     if (!links)
         originalFaults(0x00105F88, "no Links109758");
-    links->m04 = part20;
-    links->m0C = part24;
+    links->framework = part20;
+    links->player = part24;
     if (!archive)
         originalFaults(0x00109798, "no Archive1097A4");   // in 0x00109790
     archive->setPath(sead::SafeString(kSoundArchivePath));
     if (!part30)
         originalFaults(0x0010F1E4, "no Part1095EC");      // its node (at 0 + 4) linked by 0x0010F1DC
     links->append(&part30->node);
-    links->m10 = archive;
+    links->holder = archive;
     // 0x001064D0: the first part of Part1064F8 points at its Part109D78 instead of the static angles
     if (!part34)
         originalFaults(0x001064D4, "no Part1064F8");
@@ -93,6 +94,14 @@ SoundPlayer* SoundSystem::playerAt(uint32_t index) {
     if (index >= player->playerCount)
         return nullptr;
     return player->players + ((index + 0x04000000u) & 0x00FFFFFFu);
+}
+
+// 0x00588054
+void SoundSystem::presetTaskArg(sead::TaskCreateArg& arg) const {
+    if (uint32_t(arg.heapIndex) >= 4u)
+        originalFaults(0x00588068, "an index past the argument's four entries: the original writes past +0x58");
+    arg.entries[arg.heapIndex].size = 0x600000;
+    arg.parameter = links;
 }
 
 // 0x0048CD04

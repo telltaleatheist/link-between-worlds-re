@@ -3,9 +3,9 @@ side of startup_run.py, after main has made the sound system:
 
   'popen p a i l f0 f1 b0 b1'  the state the sound library leaves once the archive is open, made up the same way on both
                            sides: p sound players (at PLAYERS, each 0x5C bytes, its volume 1.0), the sound heap (SNDHEAP)
-                           and two aux buses (BUS0, BUS1, ids 0 and 1, owned by OWNER whose +0x14 is the library object
-                           LIB); the library's answers: an archive (a 1) or none (0), the id i "GROUP_STATIC" has, the
-                           heap's level l, and whether each bus's start is taken (f0, f1); each bus busy (b: 1 an effect
+                           and two aux buses (BUS0, BUS1, ids 0 and 1, owned by OWNER, a manager whose framework part,
+                           +0x14, is the sound system's +0x20); the library's answers: an archive (a 1) or none (0), the id i "GROUP_STATIC" has, the
+                           heap's level l, and whether nw::snd takes an effect on each bus (f0, f1); each bus busy (b: 1 an effect
                            being taken off, 2 its flag byte set) or free (0)
   'pprep n'                a heap of n bytes in the first root heap, current meanwhile, and the prepare run in it
   'pvol k v'               the k'th volume ramp set to the float with bits v at once (0x0010C7F8), so its delegate sets
@@ -22,11 +22,13 @@ and the effect functions the prepare reaches, called alone on the first music ma
   'pattach h'              the work buffer taken (0x0048C7F8)
   'prelease h'             and given back (0x0048C91C)
   'pappend h b n'          the effect handed to aux bus b (0x0048CD04)
+  'phand h b'              the framework part's hand-off to bus b (0x0048F0B0) alone; h 2 for no holder
 
 The library's calls are hooked (their code replaced by a return) and logged in the calls, with their arguments, in
 order: 'ar:<data manager>' (0x0057F260), 'id:<archive>,<name>' (0x0056D3E4), 'ld:<data manager>,<id>,<r2>,<r3>,<5th>'
-(0x00495BD0), 'hs:<sound heap>' (0x0041E1C4), 'fx:<library object>,<bus id>,<holder>' (the bus's start, slot +0x24 of
-LIB's vtable). 'pprep' prints the blocks the prepare made (bytes it wrote marked) and, whole, the words it may change in
+(0x00495BD0), 'hs:<sound heap>' (0x0041E1C4), 'fx5:<bus>,<effect>,<parameters>' and 'fx6:...' (nw::snd's
+AppendEffect for a DSP reverb, 0x004082C8, and a DSP delay, 0x00408254, which the framework part's hand-off, 0x0048F0B0,
+calls). nw::snd's other AppendEffect overloads (0x004083B0, 0x00408368, 0x004083F8) stop as not ported, as ours do. 'pprep' prints the blocks the prepare made (bytes it wrote marked) and, whole, the words it may change in
 objects that were there before (PIECES); 'pvol' the players' volumes.
 """
 import struct
@@ -45,13 +47,11 @@ ARCHIVE = AT + 0x2100
 BUSES = AT + 0x2200                # the array of two bus pointers
 BUS0, BUS1 = AT + 0x2240, AT + 0x2280
 OWNER = AT + 0x22C0
-LIB = AT + 0x2300
-LIB_VT = AT + 0x2340
-FX_STUB = arm_original.HEAP + arm_original.HEAP_SIZE - 0x1000 + 0x200
 BX_LR = 0xE12FFF1E
 NODE_OFFSET = 0x10                 # the holder's node (+0x10), each bus list's offset
-LIBRARY = [0x0057F260, 0x0056D3E4, 0x00495BD0, 0x0041E1C4]
-FACTORY, ATTACH, RELEASE, APPEND = 0x00493800, 0x0048C7F8, 0x0048C91C, 0x0048CD04
+LIBRARY = [0x0057F260, 0x0056D3E4, 0x00495BD0, 0x0041E1C4, 0x004082C8, 0x00408254]
+APPEND_OTHERS = [0x004083B0, 0x00408368, 0x004083F8]   # nw::snd's AppendEffect for the other kinds
+FACTORY, ATTACH, RELEASE, APPEND, HAND_OFF = 0x00493800, 0x0048C7F8, 0x0048C91C, 0x0048CD04, 0x0048F0B0
 
 
 def bus_pieces(bus):
@@ -87,15 +87,22 @@ class SoundPrep:
     def _install(self):
         from unicorn import UC_HOOK_CODE
         o = self.orig
-        handlers = dict(zip(LIBRARY, (self.on_archive, self.on_item_id, self.on_load, self.on_save)))
-        handlers[FX_STUB] = self.on_fx
+        handlers = dict(zip(LIBRARY, (self.on_archive, self.on_item_id, self.on_load, self.on_save, self._fx('fx5'),
+                                      self._fx('fx6'))))
         for a in handlers:
             if a == 0x0056D3E4:   # left to run when there is no archive: it reads through null, as on the 3DS
                 continue
             self.patched[a] = o.o.read(a, 4)
             o.o.write(a, struct.pack('<I', BX_LR))
+        for a in APPEND_OTHERS:
+            handlers[a] = self._stop(a)
         self.hooks = [o.uc.hook_add(UC_HOOK_CODE, self._hook(h), None, a, a) for a, h in handlers.items()]
         o.uc.ctl_flush_tb()
+
+    def _stop(self, at):
+        def handler():
+            raise self.fault('notported@%x' % at)
+        return handler
 
     # --- the library's answers ---
     def on_archive(self):
@@ -121,12 +128,13 @@ class SoundPrep:
         o.calls.append('hs:%x' % o.reg(0))
         o.ret(self.answers['level'])
 
-    def on_fx(self):
-        o = self.orig
-        bus = o.reg(1) & 0xFF
-        bus = bus - 0x100 if bus & 0x80 else bus
-        o.calls.append('fx:%x,%x,%x' % (o.reg(0), bus & 0xFFFFFFFF, o.reg(2)))
-        o.ret(self.answers['fx'][bus] if bus in (0, 1) else 0)
+    def _fx(self, tag):
+        def handler():
+            o = self.orig
+            bus = o.reg(0)
+            o.calls.append('%s:%x,%x,%x' % (tag, bus, o.reg(1), o.reg(2)))
+            o.ret(self.answers['fx'][bus] if bus in (0, 1) else 0)
+        return handler
 
     # --- the operations ---
     def op(self, kind, rest):
@@ -157,10 +165,7 @@ class SoundPrep:
                 if busy == 1:
                     o.put(bus + 0x34, 1)
                 o.o.write(bus + 0x3C, bytes([1 if busy == 2 else 0]))
-            o.put(OWNER + 0x14, LIB)
-            o.put(LIB, LIB_VT)
-            o.o.write(LIB_VT, bytes(0x28))
-            o.put(LIB_VT + 0x24, FX_STUB)
+            o.put(OWNER + 0x14, o.u32(s + 0x20))
             return '-', [], False
         if kind == 'pprep':
             n = words[0]
@@ -211,10 +216,10 @@ class SoundPrep:
             else:
                 o.put(obj + off, v)
             return '-', [], False
-        if kind in ('pfx', 'pattach', 'prelease', 'pappend'):
+        if kind in ('pfx', 'pattach', 'prelease', 'pappend', 'phand'):
             s = o.u32(SOUND_PTR)
             m1 = o.u32(s + 0x50)
-            holder = o.u32(m1 + (0x68, 0x70)[words[0]])
+            holder = o.u32(m1 + (0x68, 0x70)[words[0]]) if words[0] < 2 else 0
             n = words[-1] if kind in ('pfx', 'pappend') else 0
             heap = 0
             if kind in ('pfx', 'pappend'):
@@ -227,6 +232,8 @@ class SoundPrep:
             elif kind == 'prelease':
                 o.call(RELEASE, [holder])
                 r = 0
+            elif kind == 'phand':
+                r = o.call(HAND_OFF, [o.u32(s + 0x20), words[1], holder])
             else:
                 r = o.call(APPEND, [s, words[1], holder, heap])
             o.bl = self.whole(self.objects(m1))

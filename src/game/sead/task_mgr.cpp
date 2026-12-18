@@ -329,14 +329,6 @@ void TaskMgr::killTask(TaskBase* task) {
     cs.unlock();
 }
 
-// 0x00588054
-void TaskMgr::presetTaskArg(TaskCreateArg& arg) const {
-    if (uint32_t(arg.heapIndex) >= uint32_t(kMaxRootHeaps))
-        albw::originalFaults(0x00588068, "an index past the argument's four entries: the original writes past +0x58");
-    arg.entries[arg.heapIndex].size = 0x600000;
-    arg.parameter = nullFader;
-}
-
 // 0x0049D83C
 void TaskMgr::destroyTask(TaskBase* task) {
     CriticalSection& tree = framework->methodTreeMgr->cs;

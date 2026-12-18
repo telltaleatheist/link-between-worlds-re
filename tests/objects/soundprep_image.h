@@ -27,7 +27,6 @@ constexpr uint32_t kArchive = kAt + 0x2100;
 constexpr uint32_t kBus0 = kAt + 0x2240;
 constexpr uint32_t kBus1 = kAt + 0x2280;
 constexpr uint32_t kOwner = kAt + 0x22C0;
-constexpr uint32_t kLibrary = kAt + 0x2300;
 
 inline void names(BlockImage& img, const std::vector<SoundPlayer>& players, EffectBus* const buses[2]) {
     for (size_t i = 0; i < players.size(); ++i)

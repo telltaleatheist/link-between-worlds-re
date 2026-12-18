@@ -1,8 +1,12 @@
 // The parts the sound system's start makes (game/sound/sound_parts.h).
 #include "game/sound/sound_parts.h"
 
+#include <new>
+
+#include "../../crt/arm_arith.h"
 #include "game/common/not_ported.h"
 #include "game/sead/heap.h"
+#include "game/sound/audio_mgr.h"
 #include "game/sound/sound_system.h"
 
 namespace albw {
@@ -132,16 +136,207 @@ Pool107E6C::Pool107E6C() {
         list14.pushBack(&entries.at(i)->node);
 }
 
-// 0x00107CFC over 0x0010B6E0
-Part107CFC::Part107CFC(uint32_t address3ds) : cs(address3ds + 0x70) {
+// 0x0010B6E0
+Part10B6E0::Part10B6E0(uint32_t address3ds) : cs(address3ds + 0x70) {
     list60.offset = 4;
 }
 
-// 0x00107C90 over 0x0010B64C (and 0x0010C67C for its +0x04)
-Part107C90::Part107C90(uint32_t address3ds) : self10(this), cs(address3ds + 0x14C) {
+// 0x0048F260
+void Part10B6E0::destroy() {
+    this->~Part10B6E0();
+    sead::freeBlock(this);
+}
+
+// 0x0048EF78
+void Part10B6E0::start() {
+    params.m00 = m08;
+    params.m08 = m10;
+    params.m10 = m0C;
+    params.m14 = m14;
+    params.m04 = m24;
+    params.m1C = m25;
+    params.m1D = m26;
+    params.m20 = m28;
+    params.m1E = m2C;
+    paramsSet = 1;
+    SoundLibrary& library = soundLibrary();
+    if (!userWorkOnly) {
+        library.startSnd();   // slot +0x3C, 0x003DE268 in both vtables
+        workSize = library.systemWorkSize(params);
+        work = sead::allocFromHeap(workSize, workHeap, 0x20, workSize);
+        library.startSystem(params, work, workSize);
+        started = 1;
+        return;
+    }
+    const uint32_t userSize = library.userWorkSize(params);
+    userWork = sead::allocFromHeap(userSize, workHeap, 0x20, userSize);
+    library.setUserWork(params, userWork, userSize);
+    SystemParams sized = params;   // sized with +0x0C and +0x18 cleared
+    sized.m0C = 0;
+    sized.m18 = 0;
+    workSize = library.systemWorkSize(sized);
+    work = sead::allocFromHeap(workSize, workHeap, 0x20, workSize);
+}
+
+void Part10B6E0::stop() { notPorted(0x0048F20C); }
+
+// 0x0048F0B0
+bool Part10B6E0::appendEffect(int8_t busId, EffectHolder* holder) {
+    const int32_t bus = busId == 1 ? 1 : 0;
+    if (!holder)   // the holder's type test (its slot +0x04) is passed by every holder; null's kind is read
+        originalFaults(0x0048F130, "an effect handed to a bus with no holder");
+    const uint8_t kind = holder->kind;
+    if (!holder->wrapper)
+        originalFaults(0x0048F138, "an effect handed to a bus with no wrapper");
+    void* effect = holder->wrapper->effectObject();
+    SoundLibrary& library = soundLibrary();
+    switch (kind) {
+    case 5:
+        return library.appendDspReverb(bus, *static_cast<DspReverb*>(effect),
+                                       static_cast<const DspReverbParameter*>(holder->wrapper->param()));
+    case 6:
+        return library.appendDspDelay(bus, *static_cast<DspDelay*>(effect),
+                                      static_cast<const DspDelayParameter*>(holder->wrapper->param()));
+    // Only kinds 5 and 6 get a wrapper (makeEffect), so nw::snd's processor-side and plain AppendEffect are never
+    // reached.
+    case 3:
+        notPorted(0x004083B0);
+    case 4:
+        notPorted(0x00408368);
+    default:
+        notPorted(0x004083F8);
+    }
+}
+
+// 0x00107CFC over 0x0010B6E0 (and 0x0010B6D4 with 4 and 3, the base's values again)
+Part107CFC::Part107CFC(uint32_t address3ds) : Part10B6E0(address3ds) {
+    m24 = 1;
+}
+
+// 0x00321368
+void Part107CFC::start() {
+    Part10B6E0::start();
+    SoundLibrary& library = soundLibrary();
+    library.setMasterVolume(1.0f);
+    library.snd003DE2D0(0);
+    const int32_t mode = library.sndOutputMode();
+    if (mode == 0 || mode == 1 || mode == 2)
+        library.setOutputMode(mode);
+}
+
+// 0x0010B64C (and 0x0010C67C for its +0x04)
+Part10B64C::Part10B64C(uint32_t address3ds) : self10(this), cs(address3ds + 0x14C) {
     void* block = sead::allocFromCurrentHeap(Part10CAAC::k3dsSize, sizeof(Part10CAAC));
     part140 = block ? new (block) Part10CAAC() : nullptr;
 }
+
+void Part10B64C::destroy() { notPorted(0x0048EEC0); }
+
+void Part10B64C::stop() { notPorted(0x0048ED90); }
+
+namespace {
+
+bool openArchive(Part10B64C& player) {
+    if (!player.part140)
+        originalFaults(0x0057F264, "no sound data manager");
+    return soundLibrary().hasArchive(*player.part140);
+}
+
+}  // namespace
+
+// 0x0048EB14
+void Part10B64C::setUp(float scale, uint32_t userArg, uint32_t streamArg, sead::Heap* heap) {
+    const bool archive = openArchive(*this);
+    const uint32_t need = soundLibrary().playerMemSize(*this, archive);
+    playerNeed = need;
+    const uint32_t size = need ? albw_f32_to_u32(float(need) * scale) : 0;
+    allocate(archive, size, userArg, streamArg, heap);
+}
+
+// 0x0048EB80
+void Part10B64C::setUpWith(uint32_t extra, uint32_t userArg, uint32_t streamArg, sead::Heap* heap) {
+    const bool archive = openArchive(*this);
+    const uint32_t need = soundLibrary().playerMemSize(*this, archive);
+    playerNeed = need;
+    allocate(archive, need ? need + extra : 0, userArg, streamArg, heap);
+}
+
+// 0x0048EBE8
+void Part10B64C::allocate(bool archive, uint32_t size, uint32_t userArg, uint32_t streamArg, sead::Heap* heap) {
+    SoundLibrary& library = soundLibrary();
+    const uint32_t stream = library.streamBufferSize(*this, archive, streamArg);
+    streamBuffer = sead::allocFromHeap(stream, heap, 0x20, stream);
+    if (size == 0) {
+        playerBuffer = nullptr;
+    } else {
+        playerBuffer = sead::allocFromHeap(size, heap, 0x20, size);
+        if (userArg) {
+            userSize = library.userAreaSize(*this, archive, (userArg + 0x1F) & ~0x1Fu);
+            userBuffer = sead::allocFromHeap(userSize, heap, 0x20, userSize);
+        }
+    }
+    const PlayerSetup setup{archive,    part140,  streamBuffer, stream,   playerBuffer,
+                            size,       userBuffer, userSize,   streamArg};
+    library.setUpPlayer(*this, setup);
+    streamSize = stream;
+    playerSize = size;
+}
+
+// 0x0048ED44, each sound player through 0x00409F74 (the index's low 24 bits)
+void Part10B64C::stopAllSounds(int32_t frames) {
+    for (uint32_t i = 0; i < playerCount; ++i)
+        soundLibrary().stopAllSounds(players[(i + 0x04000000u) & 0x00FFFFFFu], frames);
+}
+
+// 0x004991E4 into 0x004991F0
+void Archive1097A4::open(AudioMgr* mgr_) {
+    mgr = mgr_;
+    if (!mgr)
+        originalFaults(0x00499200, "the archive opened with no audio manager");
+    Part10B64C* player = mgr->player;   // its type test (0x0057E4A4) passes every archive player
+    sead::Heap* h = heap ? heap : sead::HeapMgr::getCurrentHeap();
+    if (kind != 1 && kind != 2 && kind != 3)
+        return;
+    if (!player)
+        originalFaults(kind == 2 ? 0x004992C8 : kind == 1 ? 0x004992AC : 0x00499294,
+                       "the archive opened with no archive player");
+    if (!player->part140)   // the opens build the archive and hand it to the data manager (not ported, nw::snd's)
+        notPorted(kind == 1 ? 0x004959A8 : kind == 2 ? 0x00495B14 : 0x00495834);
+    soundLibrary().openArchive(*player->part140, kind, *this, h);
+}
+
+// 0x004992EC into 0x004992F4
+void Archive1097A4::setUp() {
+    if (!mgr)
+        originalFaults(0x00499308, "the archive player set up with no audio manager");
+    Part10B64C* player = mgr->player;
+    sead::Heap* h = heap ? heap : sead::HeapMgr::getCurrentHeap();
+    if (!player)
+        originalFaults(extra ? 0x0048EB98 : 0x0048EB1C, "the archive player set up with none");
+    if (extra)
+        player->setUpWith(extra, m18, m1C, h);
+    else
+        player->setUp(scale, m18, m1C, h);
+    soundLibrary().makeSoundHeap(*player, soundHeapSize, h);
+}
+
+// 0x0048CB18
+void Part1095EC::start(AudioMgr* mgr_, sead::Heap* heap) {
+    if (started)
+        return;
+    mgr = mgr_;
+    const uint32_t size = uint32_t(busCount) << 2;
+    buses = static_cast<EffectBus**>(sead::allocFromHeap(size, heap, 4, std::size_t(size) * 2));
+    for (int32_t i = 0; i < busCount; ++i) {
+        EffectBus* bus = game_new_in<EffectBus>(heap, 4, mgr_, int8_t(i));
+        if (!buses)
+            originalFaults(0x0048CBD8, "no room for the aux buses' array");
+        buses[i] = bus;
+    }
+    started = 1;
+}
+
+void Part1095EC::stop() { notPorted(0x0048CEC0); }
 
 namespace {
 
@@ -212,7 +407,11 @@ bool Part1095EC::appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* hea
     }
     if (!holder->attachBuffer())
         return false;
-    if (soundLibrary().appendEffect(*b, b->busId, *holder)) {
+    if (!b->owner)
+        originalFaults(0x0048CDBC, "an aux bus with no audio manager");
+    if (!b->owner->framework)
+        originalFaults(0x0048CDC0, "an audio manager with no framework part");
+    if (b->owner->framework->appendEffect(b->busId, holder)) {
         b->running.pushBack(&holder->node);
         return true;
     }
@@ -298,6 +497,68 @@ void Commands107D38::command003214AC() { notPorted(0x003214AC); }
 void Commands107D38::command003214F4() { notPorted(0x003214F4); }
 void Commands107D38::command00321678() { notPorted(0x00321678); }
 void Commands107D38::command00321660() { notPorted(0x00321660); }
+
+// 0x0048C6A0
+void Part1064F8::start(AudioMgr* mgr, sead::Heap* heap) {
+    if (!mgr)
+        originalFaults(0x0048C6B0, "the 3D manager started with no audio manager");
+    Part10B64C* player = mgr->player;   // its type test (0x0057E4A4) passes every archive player
+    if (!player)
+        originalFaults(0x0048C70C, "the 3D manager started with no archive player");
+    if (!player->part140)
+        originalFaults(0x0057F264, "no sound data manager");
+    SoundLibrary& library = soundLibrary();
+    if (!library.hasArchive(*player->part140))
+        originalFaults(0x00569658, "no open sound archive");
+    if (!library.archiveAvailable(*player->part140))
+        return;
+    // part0C is never null here: the sound system's start stops without it (0x001064E0)
+    const uint32_t size = library.sound3DWorkSize(*part0C);
+    work = sead::allocFromHeap(size, heap, 0x20, size);
+    if (!library.startSound3D(*part0C, work, size))
+        return;
+    if (!params)
+        originalFaults(0x00112368, "the 3D manager's listener with no parameters");
+    part0C->listeners.insertAfter(&params->link, part0C->listenerCount);   // 0x00112364
+}
+
+void Part1064F8::stop() { notPorted(0x0048C7A0); }
+
+Fade007A3AAC gFade007A3AAC;
+
+// 0x00493D8C
+void Part493EAC::update() {
+    const Fade007A3AAC& f = gFade007A3AAC;
+    float value = f.to;
+    if (f.frame < f.frames)
+        value = (f.to - f.from) * float(f.frame) / float(f.frames) + f.from;
+    if (state == 1) {
+        if (value == 0.0f) {
+            state = 2;
+            return;
+        }
+    } else if (state == 2) {
+        return;
+    }
+    if (m08 != 1 || !(value == 0.0f))
+        return;
+    if (!mgr)
+        originalFaults(0x00493E08, "the third part updated with no audio manager");
+    Part10B64C* player = mgr->player;   // its type test (0x0057E4A4) passes every archive player
+    if (!player)
+        originalFaults(0x0048ED50, "every sound stopped with no archive player");
+    player->stopAllSounds(0);
+    m08 = 2;
+}
+
+// 0x0057EE84
+bool Part493EAC::slot14() const {
+    if (m08)
+        return true;
+    if (!mgr)
+        originalFaults(0x0057E05C, "the third part asked with no audio manager");
+    return mgr->anyMemberSlot2C();
+}
 
 }  // namespace sound
 }  // namespace albw

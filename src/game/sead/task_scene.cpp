@@ -5,6 +5,7 @@
 
 #include "game/common/not_ported.h"
 #include "game/sead/heap.h"
+#include "game/sound/audio_mgr.h"
 
 namespace sead {
 
@@ -32,7 +33,6 @@ Task48D088::Task48D088(const TaskFactoryArg& arg, const char* name_, uint32_t ad
 void Task48D088::slot58() { albw::notPorted(0x0048D018); }
 
 AudioTask* AudioTask::sInstance = nullptr;
-AudioParts gAudioParts;
 
 // 0x004A08BC
 AudioTask::AudioTask(const TaskFactoryArg& arg, uint32_t address3ds) : Task48D088(arg, "AudioTask", address3ds) {
@@ -55,22 +55,10 @@ AudioTask::~AudioTask() {
         freeBlock(name2);
         name2 = nullptr;
     }
-    if (gAudioParts.first)
-        AudioParts::takeDown();
+    if (albw::sound::AudioMgr::sInstance)
+        albw::sound::AudioMgr::deleteInstance();   // 0x0049E800
     if (isInstance)
         sInstance = nullptr;
-}
-
-// 0x0049E800
-void AudioParts::takeDown() {
-    if (!gAudioParts.second)
-        return;
-    AudioPart* b = gAudioParts.second;
-    gAudioParts.second = nullptr;
-    b->slot0();
-    if (gAudioParts.first)
-        gAudioParts.first->slot8();
-    gAudioParts.first = nullptr;
 }
 
 // 0x004900D0
@@ -108,7 +96,7 @@ TaskRender::TaskRender(const TaskFactoryArg& arg, uint32_t address3ds) : Task49F
 
 void AudioTask::pauseCalc(bool) { albw::notPorted(0x0048D01C); }
 void AudioTask::pauseDraw(bool) { albw::notPorted(0x0048D084); }
-void AudioTask::prepare() { albw::notPorted(0x004A081C); }
+void AudioTask::prepare() { albw::sound::AudioMgr::prepareTask(m2C); }
 void AudioTask::enter() { albw::notPorted(0x004A0818); }
 void AudioTask::exit() { albw::notPorted(0x004A07FC); }
 void AudioTask::attachCalc() { albw::notPorted(0x0048CF74); }

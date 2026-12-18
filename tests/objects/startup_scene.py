@@ -5,8 +5,8 @@
   'kinst'                  the last task made takes the global instance place (0x004A07BC, 0x0014B1B0)
   'klist'                  the last task put in a list of the test's own (head at LIST, kept by the test)
   'kkid'                   the render task's nodes joined: the second and third under the first, the fourth under the second
-  'kparts a b'             the pair at 0x007165A0 set to two objects of the test's (at a and b, 0 for none), whose slots
-                           log "p0:<object>" and "p8:<object>" in the calls
+  'kparts n'               the audio manager made (0x0049E74C) in a heap of n bytes in the first root heap, so the
+                           audio task's destructor takes it down (0x0049E800)
   'kkid4' 'kkid5'          the fourth node with two nodes below the second ('kkid4: the second has the third and first
                            below it') or two nodes directly below it ('kkid5')
   'kkid2' 'kkid3'          the nodes joined the other way round, so the one the destructor takes first has a node beside
@@ -31,11 +31,7 @@ NODES = {'a': [0x6C], 'r': [0x6C, 0xBC, 0x10C, 0x15C]}
 INSTANCE_BYTE = {'a': 0xBC, 'r': 0x1AC}
 ATTACH = 0x00490A18
 PARAMETER = 0x1234
-PARTS = 0x007165A0
-PART_VT = arm_original.HEAP + 0x840    # the test's part class: {slot 0, 0, slot +8}
-STUB0 = arm_original.HEAP + arm_original.HEAP_SIZE - 0x1000 + 0x100
-STUB8 = STUB0 + 4
-BX_LR = 0xE12FFF1E
+PARTS = 0x007165A0                    # the audio manager and its disposer
 CTX = arm_original.HEAP + 0x600       # the factory's argument {the heaps' array, the manager, the parameter}
 MAKE = arm_original.HEAP + 0x620      # the heaps' array: the heap, then five words of zero
 LIST = arm_original.HEAP + 0x700      # the test's list head
@@ -46,23 +42,12 @@ class SceneOps:
         self.orig, self.name, self.hm, self.roots = orig, name, heap_mgr_ptr, roots
         self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size)])
         self.kind, self.task, self.listed, self.parts = None, 0, False, False
-        self.hooks = []
 
     def reset(self):
         self.kind, self.task, self.listed, self.parts = None, 0, False, False
-        self.close()
 
     def close(self):
-        for h in self.hooks:
-            self.orig.uc.hook_del(h)
-        self.hooks = []
-
-    def _part_hook(self, tag):
-        from unicorn import arm_const as A
-
-        def hook(uc, pc, size, user):
-            self.orig.calls.append('%s:%x' % (tag, uc.reg_read(A.UC_ARM_REG_R0)))
-        return hook
+        pass
 
     def op(self, kind, rest):
         o = self.orig
@@ -92,21 +77,9 @@ class SceneOps:
                 answer += ',%x' % got
             return answer, [o.root()], False
         if kind == 'kparts':
-            from unicorn import UC_HOOK_CODE
-            a, b = (int(x, 16) for x in rest.split())
-            o.o.write(PART_VT, struct.pack('<3I', STUB0, 0, STUB8))
-            o.o.write(STUB0, struct.pack('<I', BX_LR))
-            o.o.write(STUB8, struct.pack('<I', BX_LR))
-            for obj in (a, b):
-                if obj:
-                    o.o.write(obj, struct.pack('<I', PART_VT))
-            o.o.write(PARTS, struct.pack('<2I', a, b))
-            if not self.hooks:
-                self.hooks = [o.uc.hook_add(UC_HOOK_CODE, self._part_hook('p0'), None, STUB0, STUB0),
-                              o.uc.hook_add(UC_HOOK_CODE, self._part_hook('p8'), None, STUB8, STUB8)]
-                o.uc.ctl_flush_tb()
+            heap = o.call(0x0010B954, [int(rest, 16), self.name, o.root(), 1, 0])
             self.parts = True
-            return '-', [], False
+            return '%x' % (o.call(0x0049E74C, [heap]) if heap else 0), [o.root()], False
         if self.task == 0:
             return '-', [], False
         t, k = self.task, self.kind

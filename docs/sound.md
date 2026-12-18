@@ -577,8 +577,9 @@ byte at +0x78. Ported by hand in `src/game/sound/` (`SoundSystem::prepare`), wit
    channels; kind 6; 0x21200 bytes against what the heap has left) to bus 1. The factory makes a 0xC-byte wrapper (vtables
    `0x006F5AF8`, `0x006F5AD0`) and nn::snd's 0x14-byte DSP effect (`0x003DC2BC`, `0x003DBB54`); the bus hand-off
    (`0x0048CD04`) takes the work buffer from the heap (`0x0048C7F8`: a 0x1C-byte record, a disposer with vtable
-   `0x006F5230`, and the buffer at 0x20 alignment), asks the library to start it, and keeps the holder in the bus's running
-   list; a refusal gives the buffer back (`0x0048C91C`). A busy bus (an effect being taken off, or its flag at +0x3C) puts
+   `0x006F5230`, and the buffer at 0x20 alignment), hands the effect on through the bus's owner (the audio manager, +0x04)
+   to its framework part's slot +0x24 (`0x0048F0B0`: nw::snd's AppendEffect for a DSP reverb, `0x004082C8`, or delay,
+   `0x00408254`, on bus 1 for the bus id 1 and bus 0 for any other), and keeps the holder in the bus's running list; a refusal gives the buffer back (`0x0048C91C`). A busy bus (an effect being taken off, or its flag at +0x3C) puts
    the holder in its waiting list instead. The sizes are nn::snd's (`0x003DBD18`, `0x003DB7C4`), with times turned into DSP
    frames as `((ms * 1000) * 0xD6853CC1 >> 32) >> 12`.
 3. **"GROUP_STATIC" loaded**: the data manager's archive (`0x0057F260` on +0x140), the group's id (`0x0056D3E4`), and if it
@@ -590,8 +591,10 @@ byte at +0x78. Ported by hand in `src/game/sound/` (`SoundSystem::prepare`), wit
 The archive player, the data manager's archive, the group load, the sound heap and the aux buses are nw::snd's objects,
 which the platform layer replaces (the boundary approved on ALBW-138). The game-side code above is ported as it is; its calls into the library
 go through `SoundLibrary` (`sound_library.h`): `hasArchive` (`0x0057F260`), `itemId` (`0x0056D3E4`), `loadData`
-(`0x00495BD0`), `saveHeapState` (`0x0041E1C4`) and `appendEffect` (slot +0x24 of the bus owner's +0x14). Until the
-platform layer sets one, each call stops the program as not ported. The players, the sound heap and the buses are given
+(`0x00495BD0`), `saveHeapState` (`0x0041E1C4`), `appendDspReverb` (`0x004082C8`) and `appendDspDelay` (`0x00408254`).
+Until the platform layer sets one, each call stops the program as not ported. ALBW-138 kept the bus's hand-off (slot
++0x24 of the bus owner's +0x14) behind the interface whole; it is game code (`0x0048F0B0`, the framework part's), ported
+on ALBW-145, and only the two nw::snd calls it makes are the library's. The players, the sound heap and the buses are given
 to the game's objects by whoever opens the archive (on the 3DS the archive's open: `0x004959A8`, `0x00495B14` or
 `0x00495834`, reached from the archive holder's `0x004991F0`, set the data manager's +0x220). That runs inside the AudioTask's
 prepare, before the root prepare reaches `0x004EC564`: docs/startup-world.md, "The audio task's prepare, and the sound
@@ -627,8 +630,11 @@ answers) and its calls are hooked and compared in order with their arguments. Ca
 busy buses, no archive (the lookup reads through null on the 3DS), refused effects, no players, heaps too small for each
 array and for the effects' heap; then the effect functions alone (the factory with each kind of parameters and no room,
 the buffer's attach and release, the hand-off to a busy bus from either list, parameters at their edges). Every byte the
-prepare writes into new blocks and objects made before it is compared. Branches no case reaches are listed with their
-reasons in tests/differential/test_startup.py (PREP_WAIVE).
+prepare writes into new blocks and objects made before it is compared, the buses' lists included. Since ALBW-145 the
+buses' owner is a real audio manager whose framework part is the sound system's, so the hand-off (`0x0048F0B0`) runs as
+it is on both sides and only nw::snd's AppendEffect calls are hooked; it is also called alone (a bus id past 1, no
+holder, no wrapper, kinds recorded over a wrapper, which reach nw::snd's other overloads). Branches no case reaches are
+listed with their reasons in tests/differential/test_startup.py (PREP_WAIVE).
 
 ### The processor-side effects, ported (ALBW-139)
 
@@ -674,6 +680,56 @@ alone with times around the floor and past 2^32 / 1000, a fused time of 0, negat
 bound and high-pass byte. Every byte of the effect, the parameters and the work buffer is compared, with the answer and
 errno; every instruction and both outcomes of every condition are reached, except the delays' constructors' test of a
 channel count they set to 4 just before.
+
+### The audio manager, ported (ALBW-145)
+
+The AudioTask's prepare (`0x004A081C`) makes the audio manager in the current heap (`0x0049E74C`, 0x3C bytes, vtable
+`0x006F762C`, a sead singleton kept at `0x007165A0` with its disposer, vtable `0x006F761C`, at its +0x04) and starts it
+(`0x0049E9DC`) with the task's parameter: the sound system's list object (Links109758), which the root prepare gives the
+task through the sound system's preset (`0x00588054`). The path is in docs/startup-world.md, "The audio task's prepare,
+and the sound archive's open (ALBW-144)". Ported in src/game/sound/audio_mgr.h and sound_parts.h:
+
+- **The start** copies the list object's framework part, third part, archive player and archive holder (+0x04 to
+  +0x10) into the manager's +0x14 to +0x20 and moves its members into the manager's own list. A part it lacks is made in
+  the heap it was given and owned (+0x39 to +0x3B): the framework part's base (`0x0010B6E0`, 0x8C bytes), the archive
+  player's base (`0x0010B64C`, 0x16C bytes), a third part (`0x00493EAC`, 0x10 bytes). The game's list object has no third
+  part, so the manager always makes its own. Then, in order: the framework part's start, the player's (nothing), the
+  third part given the manager, the holder's open, each member's start, the holder's set-up; the manager is started.
+- **The framework part's start** (`0x00321368` over `0x0048EF78`) copies its settings into nw::snd's system parameters
+  at +0x30, then either starts nn::snd, sizes nw::snd's work, takes it from its heap (+0x18, the current one when none)
+  and starts nw::snd with it, or (with +0x5C set) only sizes and hands over the user work. It then sets the master volume
+  to 1.0, sets `0x003DE2D0` to 0 and hands nn::snd's output mode to nw::snd when it is 0, 1 or 2.
+- **The holder's open** (`0x004991F0`) keeps the manager and opens the archive by its kind byte (1 by path, the game's;
+  2 from memory; 3 by path the third way). **Its set-up** (`0x004992F4`) sizes the archive player's memory (scaled by
+  +0x14, or the need plus +0x10 when that is set), takes the stream buffer, the player's memory and the user area from
+  the holder's heap (`0x0048EBE8`), sets the player up and makes the sound heap of +0x0C bytes.
+- **The members**: the bus part (`0x0048CB18`) makes its aux buses once, each owned by the manager; the 3D part
+  (`0x0048C6A0`) takes its work memory and starts nw::snd's 3D manager when the archive is available, and joins the
+  listener to it (`0x00112364`).
+- **Never called; preserved**: the third part's update (`0x00493D8C`: once the fade at `0x007A3AAC` reaches 0 with its
+  state 1 and +0x08 at 1, every sound player's sounds are stopped, `0x0048ED44`) and its slot +0x14 (`0x0057EE84`, with
+  the members' slot +0x2C, `0x0057E050`).
+- **The manager's stop and destructor** (`0x0049E92C`, `0x0049EC8C`, `0x0049EBF8`) and its delete (`0x0049E800`, and
+  through its heap `0x0049E84C`) are ported; the parts' own stops (`0x0048F20C`, `0x0048ED90`, `0x0048CEC0`,
+  `0x0048C7A0`) and the default player's destructor (`0x0048EEC0`) are not, and stop the program. Nothing in the start-up
+  stops or deletes the manager.
+
+The library's calls the start makes are on SoundLibrary (docs/fixes.md). Polymorphism is native: the parts are C++
+classes (Part10B6E0 under Part107CFC, Part10B64C under Part107C90, the members under AudioMember) and the original's type
+tests, which every object given passes, are the static types.
+
+#### Tests
+
+startup_audio_prepare (tests/objects/startup_audioprep.py and audioprep_image.h): after main, the library's calls are
+hooked on the original's side and answered the same on both sides, and compared in order with their arguments. Cases:
+the game's way; a user area, a size beyond the need, opens from memory and the third way, no open, no player memory, the
+3D manager refused, the archive not available or none (read through null), the user work only, no room for the work,
+the buffers and the buses, bus counts of 0, below 0 and too large, the manager's own parts beside the members, its own
+player made in no room (the open, the 3D part's start and the set-up each read through null), heaps too small for the
+manager and each part, a second prepare, the holder's own heap; then the third part's slot +0x14 and its update through
+the fade's states, and the manager deleted directly or with its heap. Every byte the prepare writes into the blocks it
+makes and into the sound system's objects is compared. Branches no case reaches are listed with their reasons in
+tests/differential/test_startup.py (AUDIO_WAIVE).
 
 ### Anomalies noted, not chased
 

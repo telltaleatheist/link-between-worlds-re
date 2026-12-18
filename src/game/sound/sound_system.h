@@ -11,6 +11,7 @@
 
 namespace sead {
 class Heap;
+struct TaskCreateArg;
 }
 
 namespace albw {
@@ -33,6 +34,9 @@ public:
     void prepare();
     // 0x00588A64 (over 0x00409F74): the instance's archive player's sound player `index`, null past the last.
     static SoundPlayer* playerAt(uint32_t index);
+    // 0x00588054, from the root task's prepare only (0x004ECB20): `arg` asked to make its heap of 6 MB in the root heap
+    // of its index, and given the list object (+0x28) as its word, the AudioTask's parameter.
+    void presetTaskArg(sead::TaskCreateArg& arg) const;
     // 0x0048CD04: Part1095EC::appendEffect on +0x30.
     bool appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* heap);
 

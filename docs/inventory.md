@@ -71,7 +71,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **2826 functions, 116.11 KB of 5704 KB (2.04%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **2857 functions, 120.48 KB of 5704 KB (2.11%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`, counted apart and never as ported. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -92,10 +92,11 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-125 | 59 | 13.18 |
 | ALBW-127 | 26 | 2.50 |
 | ALBW-128 | 51 | 3.71 |
-| ALBW-135 | 26 | 3.34 |
+| ALBW-135 | 27 | 3.42 |
 | ALBW-138 | 26 | 2.96 |
 | ALBW-139 | 12 | 3.33 |
 | ALBW-140 | 6 | 3.42 |
+| ALBW-145 | 30 | 4.30 |
 | ALBW-23 | 1 | 0.09 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
@@ -145,7 +146,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0049F7D4` | src/game/sead/task.cpp sead::TaskBase::enterCommon | checked up to its first call, sead::Task's attachCalc (0x0048D960), not ported |
 | `00490298` | src/game/sead/task_scene.cpp sead::Task4900D0::~Task4900D0 | not called by the tasks made here (0x0049FF98 inlines the same node sequence, which is checked); this function itself is not run |
 | `00490CA8` | src/game/sead/method_tree.cpp sead::MethodTreeNode::~MethodTreeNode | its body is 0x00490C38 behind one vtable word; the call itself is not run by the tests |
-| `0049E800` | src/game/sead/task_scene.cpp sead::AudioParts::takeDown | checked with the pair set both ways; its only caller (0x004A0928) never calls it with the first of the pair null |
 | `0049FAD8` | src/game/sead/task.cpp sead::TaskBase::~TaskBase | checked with no task manager: the children-destroyed-by-manager loop (0x0049D83C) is not run |
 | `004A0928` | src/game/sead/task_scene.cpp sead::AudioTask::~AudioTask | checked except with the name pointer null (a name that was not made), which no case reaches |
 | `0058FA5C` | src/game/sead/heap.cpp sead::freeBlock | checked with a block in a heap; null and a block no heap holds are not run |

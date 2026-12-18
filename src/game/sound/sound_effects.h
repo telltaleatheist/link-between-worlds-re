@@ -112,6 +112,7 @@ public:
     virtual uint32_t requiredMemSize() = 0;                         // +0x0C
     virtual bool assignWorkBuffer(void* block, uint32_t size) = 0;  // +0x10
     virtual void releaseWorkBuffer() = 0;                           // +0x14
+    virtual void* effectObject() const = 0;                         // +0x18: nn::snd's effect
     virtual const void* param() const = 0;                          // +0x1C
 
 protected:
@@ -127,6 +128,7 @@ public:
         return effect->assignWorkBuffer(block, block ? sead::Heap::address3ds(block) : 0, size);
     }
     void releaseWorkBuffer() override {}     // 0x00688DC0
+    void* effectObject() const override { return effect; }      // 0x00691BC0
     const void* param() const override { return parameter; }   // 0x00691BC8
 
     DspReverb* effect = nullptr;                     // +0x04
@@ -142,6 +144,7 @@ public:
         return effect->assignWorkBuffer(block, block ? sead::Heap::address3ds(block) : 0, size);
     }
     void releaseWorkBuffer() override {}     // 0x00688DA4
+    void* effectObject() const override { return effect; }      // 0x00691BB0
     const void* param() const override { return parameter; }   // 0x00691BB8
 
     DspDelay* effect = nullptr;                    // +0x04
@@ -185,11 +188,20 @@ public:
 // the kind and parameters; 1 to 4 (the processor-side effects) stop as not ported, being never reached.
 bool makeEffect(EffectHolder& holder, int32_t kind, const EffectParams* params, sead::Heap* heap);
 
-// One aux bus (the library's, reached from Part1095EC's +0x18): its id and three lists of holders: waiting to start
-// (+0x0C), running (+0x1C) and being taken off (+0x2C).
+class AudioMgr;
+
+// One aux bus (0x40 bytes, vtable 0x006F525C; made by Part1095EC's start, 0x0048CB18): the audio manager that owns it,
+// its id and three lists of holders (each at offset 0x10): waiting to start (+0x0C), running (+0x1C) and being taken
+// off (+0x2C).
 class EffectBus {
 public:
-    void* owner = nullptr;          // +0x04: the library's
+    static constexpr uint32_t k3dsSize = 0x40;
+    EffectBus() { waiting.offset = running.offset = leaving.offset = 0x10; }
+    EffectBus(AudioMgr* owner_, int8_t busId_) : EffectBus() {
+        owner = owner_;
+        busId = busId_;
+    }
+    AudioMgr* owner = nullptr;      // +0x04
     int8_t busId = 0;               // +0x08
     sead::OffsetList waiting;       // +0x0C
     sead::OffsetList running;       // +0x1C

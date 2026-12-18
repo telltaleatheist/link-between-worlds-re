@@ -510,8 +510,9 @@ The root task's prepare registers two task factories, 0x006887E0 and 0x0068821C 
 - `AudioTask` (0xC4 bytes, vtable 0x006F7A30; name "AudioTask"): a `Task48D088` (0xBC bytes: the `TaskBase` and one method
   tree node at +0x6C whose method is a delegate of the task's own virtual slot +0x58) with an instance byte at +0xBC and an
   empty `SafeString` made at +0xC0. The global instance word is 0x00714E58; `makeInstance` (0x004A07BC) sets it and the
-  byte, and the destructor clears it for the instance only. The destructor also takes down the pair at 0x007165A0 (two
-  parts the sound code keeps, `AudioParts::takeDown`, 0x0049E800). Nothing in the start-up makes the pair.
+  byte, and the destructor clears it for the instance only. The destructor also deletes the audio manager when there is one
+  (0x0049E800; the manager and its disposer are the pair at 0x007165A0, made by the task's prepare: docs/sound.md, "The
+  audio manager").
 - `TaskRender` (0x228 bytes, vtable 0x006C7CA8; name "TaskRender"): a `Task49FE74` over a `Task4900D0` (0x15C bytes with three
   method tree nodes at +0x6C, +0xBC, +0x10C, methods of slots +0x58, +0x5C, +0x60) and a fourth node at +0x15C (slot +0x68);
   instance byte +0x1AC, word 0x00712F70.
@@ -548,7 +549,9 @@ The fields hold native values (the parent is a `TaskBase*`, the callback a funct
   destroys each of its heaps, which destroys the task with them. `destroyTask` (0x0049D83C) does this only when the method
   tree's lock can be taken without waiting (`nn::os::CriticalSection::TryEnter`, 0x003CD8E8), and releases it afterwards.
 - `TaskBase::adjustAllHeaps` (0x0049F838) shrinks each of the task's heaps once. `ScenePartArg` (0x0049F920) is the
-  argument the root task builds for its parts, and `presetTaskArg` (0x00588054) gives one a 6 MB heap and the null fader.
+  argument the root task builds for its parts. `presetTaskArg` (0x00588054) is the sound system's, not the task
+  manager's: it gives the argument a 6 MB heap and the sound system's list object (Links109758) as its parameter, which
+  the AudioTask's prepare takes (corrected in ALBW-145; docs/sound.md, "The audio manager").
 
 Not ported: the linked group (0x0049D604 to 0x0049D744), which nothing in the start-up uses, and the resource manager's
 list walk (0x0049F6F4 with 0x0048BAF4 and 0x0048B7E4). The scene tasks' own slots (pause, prepare, enter, attach, detach)

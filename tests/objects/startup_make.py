@@ -9,7 +9,7 @@ the run. Each operation names its argument's words as key=hex pairs, the rest le
 
   tcreate   0x0049D4A8        theaps  0x0049CEC8        tmake  0x0049D3D8 (0x0057D87C inside; own=1: the heaps made first)
   tkill n   0x0049D774        tdestroy n  0x0049D83C    tadj n  0x0049F838 on task n
-  targ2 k f 0x0049F920        tfill   0x00588054        mtctr v  the method tree lock's counter set to v
+  targ2 k f 0x0049F920        tfill   0x00588054 on the sound system      mtctr v  the method tree lock's counter set to v
 """
 import struct
 
@@ -167,7 +167,7 @@ class Make:
             got = r.call(0x0049D3D8, [tm, ARG, MADE])
             return self.new_task(c, got, tasks)
         if kind == 'tfill':
-            r.call(0x00588054, [tm, ARG])
+            r.call(0x00588054, [r.u32(0x00711F50), ARG])   # the sound system, as the root prepare calls it
             return self.dump_arg()
         if kind in ('tkill', 'tdestroy', 'mttry'):
             mtm = r.u32(r.u32(FRAMEWORK) + 0x20)

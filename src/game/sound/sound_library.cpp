@@ -14,8 +14,30 @@ public:
     bool hasArchive(const Part10CAAC&) override { notPorted(0x0057F260); }
     uint32_t itemId(const Part10CAAC&, const char*) override { notPorted(0x0056D3E4); }
     void loadData(Part10CAAC&, uint32_t) override { notPorted(0x00495BD0); }
-    int32_t saveHeapState(Part107C90&) override { notPorted(0x0041E1C4); }
-    bool appendEffect(EffectBus&, int8_t, EffectHolder&) override { notPorted(0x0048CDCC); }
+    int32_t saveHeapState(Part10B64C&) override { notPorted(0x0041E1C4); }
+    bool appendDspReverb(int32_t, DspReverb&, const DspReverbParameter*) override { notPorted(0x004082C8); }
+    bool appendDspDelay(int32_t, DspDelay&, const DspDelayParameter*) override { notPorted(0x00408254); }
+    void openArchive(Part10CAAC&, uint8_t kind, const Archive1097A4&, sead::Heap*) override {
+        notPorted(kind == 1 ? 0x004959A8 : kind == 2 ? 0x00495B14 : 0x00495834);
+    }
+    bool archiveAvailable(const Part10CAAC&) override { notPorted(0x00569658); }
+    uint32_t systemWorkSize(const SystemParams&) override { notPorted(0x00408468); }
+    void startSystem(const SystemParams&, void*, uint32_t) override { notPorted(0x00408030); }
+    uint32_t userWorkSize(const SystemParams&) override { notPorted(0x0040854C); }
+    void setUserWork(const SystemParams&, void*, uint32_t) override { notPorted(0x004084F8); }
+    void startSnd() override { notPorted(0x003DE268); }
+    void setMasterVolume(float) override { notPorted(0x003DDB5C); }
+    void snd003DE2D0(int32_t) override { notPorted(0x003DE2D0); }
+    int32_t sndOutputMode() override { notPorted(0x003DE120); }
+    void setOutputMode(int32_t) override { notPorted(0x004102BC); }
+    uint32_t playerMemSize(Part10B64C&, bool) override { notPorted(0x0056A0D0); }
+    uint32_t streamBufferSize(Part10B64C&, bool, uint32_t) override { notPorted(0x00569F3C); }
+    uint32_t userAreaSize(Part10B64C&, bool, uint32_t) override { notPorted(0x0056A0A0); }
+    void setUpPlayer(Part10B64C&, const PlayerSetup&) override { notPorted(0x00409DE4); }
+    void makeSoundHeap(Part10B64C&, uint32_t, sead::Heap*) override { notPorted(0x00495760); }
+    void stopAllSounds(SoundPlayer&, int32_t) override { notPorted(0x00407AB8); }
+    uint32_t sound3DWorkSize(Part10C51C&) override { notPorted(0x00408F50); }
+    bool startSound3D(Part10C51C&, void*, uint32_t) override { notPorted(0x00408EC4); }
 };
 
 NoLibrary gNoLibrary;

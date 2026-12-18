@@ -85,9 +85,6 @@ public:
     TaskBase* makeTask(const TaskCreateArg& arg, const TaskBase::MakeArg& made);
     // 0x0049D774: the task and, first, all below it moved to state 7, their heaps destroyed (the tasks live in them).
     void killTask(TaskBase* task);
-    // 0x00588054: `arg` asked to make its heap of 6 MB in the root heap of its index, and given the first task as its
-    // word.
-    void presetTaskArg(TaskCreateArg& arg) const;
     // 0x0049D83C: the task killed, when the method tree's lock can be taken without waiting. That lock is not held
     // afterwards: the function releases it, held or not.
     void destroyTask(TaskBase* task);

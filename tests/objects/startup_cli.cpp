@@ -35,10 +35,12 @@
 #include "game/sead/task_mgr.h"
 #include "game/sead/task_scene.h"
 #include "game/sead/thread.h"
+#include "game/sound/audio_mgr.h"
 #include "game/sound/sound_system.h"
 #include "gfx_image.h"
 #include "gpumem_state.h"
 #include "sound_image.h"
+#include "audioprep_image.h"
 #include "soundprep_image.h"
 #include "tasks_image.h"
 
@@ -56,12 +58,7 @@ sead::TaskBase* gKTask = nullptr;   // the last task 'ktask' made, and its kind:
 char gKKind = 0;
 sead::ListImpl gKList;              // the list 'klist' puts it in, its head at the 3DS address the operation gives
 bool gKListed = false;
-bool gKParts = false;               // the pair at 0x007165A0 set by 'kparts'
-struct FakePart : sead::AudioPart {   // an object of the pair: its two slots log themselves
-    uint32_t id = 0;
-    void slot0() override;
-    void slot8() override;
-} gPartA, gPartB;
+bool gKParts = false;               // the audio manager made by 'kparts'
 std::vector<sead::NullFaderTask*> gExtra;   // the tasks the operations after the run made (a null one is gone or not compared)
 std::map<size_t, long long> gParent;        // a task's number -> its parent's, for what 'par' said
 sead::TaskBase* gCallbackTask = nullptr;
@@ -84,20 +81,34 @@ void noteCallback(sead::TaskBase* t) { gCallbackTask = t; }
 void* noteCallbackMaker(void*) { return nullptr; }   // a factory of the test's that is not the NullFader maker
 bool gSoundRan = false;   // the sound system's start ran in this operation
 // 'popen': the state the sound library leaves once the archive is open (tests/objects/startup_soundprep.py), and its
-// answers, each call logged as the original's hook logs it.
+// answers, each call logged as the original's hook logs it; 'aopen' the same for the audio manager's start
+// (tests/objects/startup_audioprep.py).
 std::vector<albw::sound::SoundPlayer> gPlayers;
+albw::sound::AudioMgr gOwner;   // what the buses' +0x04 points at: its framework part is the sound system's
 albw::sound::EffectBus gBus0, gBus1;
 albw::sound::EffectBus* gBuses[2] = {&gBus0, &gBus1};
-int gOwner = 0;       // what the buses' +0x04 points at (the library's)
 int gSoundHeap = 0;   // what the archive player's +0x144 points at
+Heap* gAudioHeap = nullptr;   // the heap 'aprep' made
 std::vector<std::string> gCalls;
 std::string hex(uint64_t v);
 uint32_t addr(const void* block);
+std::string words(const albw::sound::SystemParams& q) {
+    uint32_t bytes = uint32_t(q.m1C) | uint32_t(q.m1D) << 8 | uint32_t(q.m1E) << 16 | uint32_t(q.m1F) << 24;
+    std::string out;
+    for (uint32_t w : {q.m00, q.m04, q.m08, q.m0C, q.m10, q.m14, q.m18, bytes, uint32_t(q.m20)})
+        out += (out.empty() ? "" : ",") + hex(w);
+    return out;
+}
 struct TestLibrary final : albw::sound::SoundLibrary {
     bool archive = false;
     uint32_t id = 0;
     int32_t level = 0;
     bool fx[2] = {false, false};
+    // 'aopen'
+    bool available = false, start3d = false;
+    int32_t mode = 0;
+    uint32_t ws = 0, us = 0, pm = 0, sb = 0, ua = 0, s3 = 0;
+    std::string arch(bool a) const { return hex(a ? objtest::soundprep_image::kArchive : 0); }
     bool hasArchive(const albw::sound::Part10CAAC& data) override {
         gCalls.push_back("ar:" + hex(addr(&data)));
         return archive;
@@ -109,14 +120,79 @@ struct TestLibrary final : albw::sound::SoundLibrary {
     void loadData(albw::sound::Part10CAAC& data, uint32_t item) override {
         gCalls.push_back("ld:" + hex(addr(&data)) + "," + hex(item) + ",ffffffff,0,0");
     }
-    int32_t saveHeapState(albw::sound::Part107C90& player) override {
+    int32_t saveHeapState(albw::sound::Part10B64C& player) override {
         gCalls.push_back("hs:" + hex(player.soundHeap == &gSoundHeap ? objtest::soundprep_image::kSoundHeap : 0));
         return level;
     }
-    bool appendEffect(albw::sound::EffectBus& bus, int8_t busId, albw::sound::EffectHolder& holder) override {
-        gCalls.push_back("fx:" + hex(bus.owner == &gOwner ? objtest::soundprep_image::kLibrary : 0) + "," +
-                         hex(uint32_t(int32_t(busId))) + "," + hex(addr(&holder)));
-        return busId == 0 || busId == 1 ? fx[busId] : false;
+    bool appendDspReverb(int32_t bus, albw::sound::DspReverb& effect, const albw::sound::DspReverbParameter* p) override;
+    bool appendDspDelay(int32_t bus, albw::sound::DspDelay& effect, const albw::sound::DspDelayParameter* p) override;
+    void openArchive(albw::sound::Part10CAAC& data, uint8_t kind, const albw::sound::Archive1097A4& holder,
+                     sead::Heap* heap) override {
+        const std::string head = "op" + hex(kind) + ":" + hex(addr(&data)) + ",";
+        if (kind == 2)
+            gCalls.push_back(head + hex(holder.memory) + "," + hex(heap ? heap->objectAddress3ds : 0));
+        else
+            gCalls.push_back(head + hex(addr(&holder) + 0x20) + "," + hex(heap ? heap->objectAddress3ds : 0) + ",1");
+    }
+    bool archiveAvailable(const albw::sound::Part10CAAC&) override {
+        gCalls.push_back("av:" + arch(archive));
+        return available;
+    }
+    uint32_t systemWorkSize(const albw::sound::SystemParams& q) override {
+        gCalls.push_back("ws:" + words(q));
+        return ws;
+    }
+    void startSystem(const albw::sound::SystemParams& q, void* work, uint32_t size) override {
+        gCalls.push_back("ss:" + words(q) + "," + hex(addr(work)) + "," + hex(size));
+    }
+    uint32_t userWorkSize(const albw::sound::SystemParams& q) override {
+        gCalls.push_back("us:" + words(q));
+        return us;
+    }
+    void setUserWork(const albw::sound::SystemParams& q, void* work, uint32_t size) override {
+        gCalls.push_back("uw:" + words(q) + "," + hex(addr(work)) + "," + hex(size));
+    }
+    void startSnd() override { gCalls.push_back("sn:"); }
+    void setMasterVolume(float v) override {
+        uint32_t bits;
+        std::memcpy(&bits, &v, 4);
+        gCalls.push_back("mv:" + hex(bits));
+    }
+    void snd003DE2D0(int32_t v) override { gCalls.push_back("x2d0:" + hex(uint32_t(v))); }
+    int32_t sndOutputMode() override {
+        gCalls.push_back("om:");
+        return mode;
+    }
+    void setOutputMode(int32_t m) override { gCalls.push_back("so:0," + hex(uint32_t(m))); }
+    uint32_t playerMemSize(albw::sound::Part10B64C& p, bool a) override {
+        gCalls.push_back("pm:" + hex(addr(&p) + 4) + "," + arch(a));
+        return pm;
+    }
+    uint32_t streamBufferSize(albw::sound::Part10B64C& p, bool a, uint32_t v) override {
+        gCalls.push_back("sb:" + hex(addr(&p) + 4) + "," + arch(a) + "," + hex(v));
+        return sb;
+    }
+    uint32_t userAreaSize(albw::sound::Part10B64C& p, bool a, uint32_t v) override {
+        gCalls.push_back("ua:" + hex(addr(&p) + 4) + "," + arch(a) + "," + hex(v));
+        return ua;
+    }
+    void setUpPlayer(albw::sound::Part10B64C& p, const albw::sound::PlayerSetup& q) override {
+        gCalls.push_back("su:" + hex(addr(&p) + 4) + "," + arch(q.archive) + "," + hex(addr(q.data)) + "," +
+                         hex(addr(q.streamBuffer)) + "," + hex(q.streamSize) + "," + hex(addr(q.playerBuffer)) + "," +
+                         hex(q.playerSize) + "," + hex(addr(q.userBuffer)) + "," + hex(q.userSize) + "," + hex(q.m1C));
+    }
+    void makeSoundHeap(albw::sound::Part10B64C& p, uint32_t size, sead::Heap* heap) override {
+        gCalls.push_back("sh:" + hex(addr(&p)) + "," + hex(size) + "," + hex(heap ? heap->objectAddress3ds : 0));
+        p.soundHeap = &gSoundHeap;
+    }
+    void stopAllSounds(albw::sound::SoundPlayer& player, int32_t frames) override;
+    uint32_t sound3DWorkSize(albw::sound::Part10C51C& m) override {
+        gCalls.push_back("3w:" + hex(addr(&m)) + "," + arch(archive));
+        return s3;
+    }
+    bool startSound3D(albw::sound::Part10C51C& m, void* work, uint32_t size) override {
+        gCalls.push_back("3s:" + hex(addr(&m)) + "," + arch(archive) + "," + hex(addr(work)) + "," + hex(size));
+        return start3d;
     }
 } gLibrary;
 struct AllocLog : albw::GxAllocator::Observer {   // the hooks' allocate and free calls, in order, in the calls log
@@ -129,8 +205,6 @@ uint32_t gThreadId = 0x20;
 uint32_t gRomSize = 0x1000;
 uint64_t gTick = 0;
 
-void FakePart::slot0() { gCalls.push_back("p0:" + hex(id)); }
-void FakePart::slot8() { gCalls.push_back("p8:" + hex(id)); }
 
 std::string hex(uint64_t v) {
     char b[24];
@@ -139,6 +213,25 @@ std::string hex(uint64_t v) {
 }
 
 uint32_t addr(const void* block) { return block ? Heap::address3ds(block) : 0; }
+
+// The DSP effects handed to a bus: the effect's block and its parameters (at +0x04 of the first music machine's).
+bool TestLibrary::appendDspReverb(int32_t bus, albw::sound::DspReverb& effect, const albw::sound::DspReverbParameter* p) {
+    const albw::sound::ReverbParams* rp = albw::sound::SoundSystem::sInstance->machine1->reverbParams;
+    gCalls.push_back("fx5:" + hex(uint32_t(bus)) + "," + hex(addr(&effect)) + "," +
+                     hex(p && rp && p == &rp->p ? addr(rp) + 4 : 0));
+    return bus == 0 || bus == 1 ? fx[bus] : false;
+}
+bool TestLibrary::appendDspDelay(int32_t bus, albw::sound::DspDelay& effect, const albw::sound::DspDelayParameter* p) {
+    const albw::sound::DelayParams* dp = albw::sound::SoundSystem::sInstance->machine1->delayParams;
+    gCalls.push_back("fx6:" + hex(uint32_t(bus)) + "," + hex(addr(&effect)) + "," +
+                     hex(p && dp && p == &dp->p ? addr(dp) + 4 : 0));
+    return bus == 0 || bus == 1 ? fx[bus] : false;
+}
+// A sound player by its place in the test's players (startup_audioprep.py's PLAYERS).
+void TestLibrary::stopAllSounds(albw::sound::SoundPlayer& player, int32_t frames) {
+    gCalls.push_back("sa:" + hex(objtest::audioprep_image::kPlayers + 0x5C * uint32_t(&player - gPlayers.data())) + "," +
+                     hex(uint32_t(frames)));
+}
 uint32_t addrOf(const IDisposer* d) { return d ? d->objectAddress3ds : 0; }
 // The heap a disposer belongs to, as the original reads it: 1 once the disposer is destroyed.
 uint32_t heapOf(const IDisposer& d) { return d.destructed() ? 1 : addrOf(d.disposerHeap); }
@@ -660,12 +753,11 @@ int main() {
                 blocks = printed.str();
             }
             heaps.push_back(root());
-        } else if (op == "kparts") {   // the pair at 0x007165A0: two objects at the 3DS addresses n and m (0: none)
-            gPartA.id = uint32_t(n);
-            gPartB.id = uint32_t(m);
-            sead::gAudioParts.first = n ? &gPartA : nullptr;
-            sead::gAudioParts.second = m ? &gPartB : nullptr;
+        } else if (op == "kparts") {   // the audio manager made in a heap of n bytes in the first root heap
+            Heap* heap = ExpHeap::create(uint32_t(n), "TestHeap", root(), 1, false);
+            answer = hex(heap ? addr(albw::sound::AudioMgr::createInstance(heap)) : 0);
             gKParts = true;
+            heaps.push_back(root());
         } else if (op[0] == 'k' && !gKTask) {   // no task made (the heap was too small): nothing to do
         } else if (op[0] == 'k') {   // what the last task is put through, and the words that change
             sead::AudioTask* audio = gKKind == 'a' ? static_cast<sead::AudioTask*>(gKTask) : nullptr;
@@ -722,8 +814,9 @@ int main() {
             objtest::BlockImage image;
             objtest::writeTaskLinks(image, *gKTask, audio ? audioNodes : renderNodes, audio ? 1 : 4);
             if (gKParts) {
-                image.at(0x007165A0).u32(0, sead::gAudioParts.first ? static_cast<FakePart*>(sead::gAudioParts.first)->id : 0);
-                image.at(0x007165A0).u32(4, sead::gAudioParts.second ? static_cast<FakePart*>(sead::gAudioParts.second)->id : 0);
+                const auto* d = albw::sound::AudioMgr::sSingletonDisposer_;
+                image.at(0x007165A0).u32(0, addr(albw::sound::AudioMgr::sInstance));
+                image.at(0x007165A0).u32(4, d ? d->objectAddress3ds : 0);
             }
             image.at(0x00714E58).u32(0, addr(sead::AudioTask::sInstance));
             image.at(0x00712F70).u32(0, addr(sead::TaskRender::sInstance));
@@ -767,6 +860,7 @@ int main() {
             sys->part24->players = gPlayers.data();
             sys->part24->soundHeap = &gSoundHeap;
             sys->part30->buses = gBuses;
+            gOwner.framework = sys->part20;
             const unsigned long busy[2] = {b0, b1};
             for (int b = 0; b < 2; ++b) {
                 albw::sound::EffectBus* bus = gBuses[b];
@@ -775,6 +869,129 @@ int main() {
                 bus->waiting.offset = bus->running.offset = bus->leaving.offset = 0x10;
                 bus->leaving.count = busy[b] == 1 ? 1 : 0;
                 bus->m3C = busy[b] == 2 ? 1 : 0;
+            }
+        } else if (op == "aopen") {   // the library's answers for the audio manager's start
+            std::stringstream again(text);
+            std::string skip;
+            unsigned long v[10] = {};
+            again >> skip >> std::hex;
+            for (unsigned long& x : v)
+                again >> x;
+            gLibrary.archive = v[0] != 0;
+            gLibrary.available = v[1] != 0;
+            gLibrary.mode = int32_t(uint32_t(v[2]));
+            gLibrary.ws = uint32_t(v[3]);
+            gLibrary.us = uint32_t(v[4]);
+            gLibrary.pm = uint32_t(v[5]);
+            gLibrary.sb = uint32_t(v[6]);
+            gLibrary.ua = uint32_t(v[7]);
+            gLibrary.s3 = uint32_t(v[8]);
+            gLibrary.start3d = v[9] != 0;
+            albw::sound::setSoundLibrary(&gLibrary);
+        } else if (op == "aset") {   // a member of the sound system's objects, by object and 3DS offset
+            std::stringstream again(text);
+            std::string skip, which;
+            unsigned long off = 0, v = 0;
+            again >> skip >> which >> std::hex >> off >> v;
+            albw::sound::SoundSystem* sys = albw::sound::SoundSystem::sInstance;
+            const uint32_t w = uint32_t(v);
+            float f;
+            std::memcpy(&f, &w, 4);
+            if (which == "f" && off == 0x5C) {
+                sys->part20->userWorkOnly = uint8_t(w);
+            } else if (which == "f" && off == 0x8) {
+                sys->part20->m08 = w;
+            } else if (which == "h") {
+                albw::sound::Archive1097A4* h = sys->archive;
+                switch (off) {
+                case 0x4: h->kind = uint8_t(w); break;
+                case 0x8: h->heap = w ? root() : nullptr; break;
+                case 0xC: h->soundHeapSize = w; break;
+                case 0x10: h->extra = w; break;
+                case 0x14: h->scale = f; break;
+                case 0x18: h->m18 = w; break;
+                case 0x1C: h->m1C = w; break;
+                default: h->memory = w; break;
+                }
+            } else if (which == "b") {
+                sys->part30->busCount = int32_t(w);
+            } else if (which == "l") {
+                albw::sound::Links109758* l = sys->links;
+                if (off == 0x1C)
+                    l->list14.count = 0;   // the members left in place, as the original's word
+                else if (off == 0x4)
+                    l->framework = nullptr;
+                else if (off == 0x8)
+                    l->third = nullptr;
+                else if (off == 0xC)
+                    l->player = nullptr;
+                else
+                    l->holder = nullptr;
+            } else if (which == "p") {
+                gPlayers.assign(w, albw::sound::SoundPlayer());
+                sys->part24->playerCount = w;
+                sys->part24->players = gPlayers.data();
+            }
+        } else if (op == "aprep") {   // a heap of n bytes in the first root heap, current meanwhile, and the prepare
+            // for a task whose word is the list object (m 1) or null
+            Heap* heap = ExpHeap::create(uint32_t(n), "TestHeap", root(), 1, false);
+            answer = hex(heap ? heap->start : 0);
+            if (heap) {
+                gAudioHeap = heap;
+                albw::sound::SoundSystem* sys = albw::sound::SoundSystem::sInstance;
+                const objtest::audioprep_image::Blocks before = objtest::audioprep_image::live();
+                {
+                    sead::ScopedCurrentHeapSetter current(heap);
+                    albw::sound::AudioMgr::prepareTask(m ? sys->links : nullptr);
+                }
+                objtest::BlockImage image;
+                objtest::audioprep_image::write(image, gPlayers, &gSoundHeap, before);
+                std::ostringstream printed;
+                image.print(printed);
+                blocks = printed.str();
+            }
+            heaps.push_back(root());
+        } else if (op == "afade" || op == "aslot" || op == "adel" || op == "aheap") {
+            std::stringstream again(text);
+            std::string skip;
+            unsigned long v[6] = {};
+            again >> skip >> std::hex;
+            for (unsigned long& x : v)
+                again >> x;
+            albw::sound::AudioMgr* mgr = albw::sound::AudioMgr::sInstance;
+            albw::sound::Part493EAC* third = mgr ? mgr->third : nullptr;
+            objtest::BlockImage image;
+            if (op == "afade") {   // the fade set, the third part's +0x08 and +0x09 set, and its update run
+                albw::sound::Fade007A3AAC& g = albw::sound::gFade007A3AAC;
+                const uint32_t bits[2] = {uint32_t(v[0]), uint32_t(v[1])};
+                std::memcpy(&g.from, &bits[0], 4);
+                std::memcpy(&g.to, &bits[1], 4);
+                g.frames = int32_t(uint32_t(v[2]));
+                g.frame = int32_t(uint32_t(v[3]));
+                third->m08 = uint8_t(v[4]);
+                third->state = uint8_t(v[5]);
+                third->update();
+                image.at(addr(third) + 8).u8(0, third->m08);
+                image.at(addr(third) + 8).u8(1, third->state);
+            } else if (op == "aslot") {   // the third part's +0x08 set and its slot +0x14 asked
+                third->m08 = uint8_t(v[0]);
+                answer = hex(third->slot14() ? 1 : 0);
+            } else {   // the manager deleted, directly or through its heap, its started byte set first
+                if (mgr)
+                    mgr->started = uint8_t(v[0]);
+                if (op == "adel")
+                    albw::sound::AudioMgr::deleteInstance();
+                else
+                    gAudioHeap->destroy();
+                const auto* d = albw::sound::AudioMgr::sSingletonDisposer_;
+                image.at(0x007165A0).u32(0, addr(albw::sound::AudioMgr::sInstance));
+                image.at(0x007165A0).u32(4, d ? d->objectAddress3ds : 0);
+                heaps.push_back(root());
+            }
+            if (op != "aslot") {
+                std::ostringstream printed;
+                image.print(printed);
+                blocks = printed.str();
             }
         } else if (op == "pprep") {   // a heap of n bytes in the first root heap, current meanwhile, and the prepare
             Heap* heap = ExpHeap::create(uint32_t(n), "TestHeap", root(), 1, false);
@@ -824,12 +1041,12 @@ int main() {
                 default: p.surround = uint8_t(v); break;
                 }
             }
-        } else if (op == "pfx" || op == "pattach" || op == "prelease" || op == "pappend") {
-            // an effect function alone on the first music machine's holder n (0 the reverb's, 1 the delay's), with a
-            // heap of the last number's bytes made in the first root heap (0: the machine's effects heap)
+        } else if (op == "pfx" || op == "pattach" || op == "prelease" || op == "pappend" || op == "phand") {
+            // an effect function alone on the first music machine's holder n (0 the reverb's, 1 the delay's, 2 none),
+            // with a heap of the last number's bytes made in the first root heap (0: the machine's effects heap)
             albw::sound::SoundSystem* sys = albw::sound::SoundSystem::sInstance;
             albw::sound::MusicMachine1* m1 = sys->machine1;
-            albw::sound::EffectHolder* holder = n ? m1->delay : m1->reverb;
+            albw::sound::EffectHolder* holder = n == 2 ? nullptr : n ? m1->delay : m1->reverb;
             long long size = op == "pappend" ? k : 0;
             int32_t pk = 0;
             if (op == "pfx") {
@@ -854,6 +1071,8 @@ int main() {
                 r = holder->attachBuffer();
             } else if (op == "prelease") {
                 holder->releaseBuffer();
+            } else if (op == "phand") {
+                r = sys->part20->appendEffect(int8_t(m), holder);
             } else {
                 r = sys->appendEffect(int32_t(m), holder, heap);
             }
@@ -1123,7 +1342,7 @@ int main() {
                     answer += (i ? " " : "") + hex(madeArg.heaps[i] ? madeArg.heaps[i]->objectAddress3ds : 0);
                 answer += " ix" + hex(uint32_t(madeArg.heapIndex));
             } else if (op == "tfill") {
-                tm->presetTaskArg(arg);
+                albw::sound::SoundSystem::sInstance->presetTaskArg(arg);
                 answer = dumpArg(arg);
             } else if (op == "targ2") {
                 std::stringstream nums(text);

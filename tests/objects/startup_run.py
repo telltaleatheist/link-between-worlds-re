@@ -57,6 +57,7 @@ import startup_scene  # noqa: E402
 import startup_make  # noqa: E402
 import startup_sound  # noqa: E402
 import startup_soundprep  # noqa: E402
+import startup_audioprep  # noqa: E402
 import gpumem_run  # noqa: E402
 import ctr_kernel  # noqa: E402
 
@@ -72,7 +73,8 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/main_singletons.cpp', 's
         'src/game/sead/task.cpp', 'src/game/sead/task_mgr.cpp', 'src/game/sead/task_scene.cpp',
         'src/game/sead/thread.cpp',
         'src/game/common/state_mgr.cpp', 'src/game/sound/music_machines.cpp', 'src/game/sound/sound_parts.cpp',
-        'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp']
+        'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
+        'src/game/sound/audio_mgr.cpp']
 CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp'] + GAME
 SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
@@ -88,8 +90,10 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/sead/task_mgr.h', 'src/game/sead/thread.h', 'src/game/common/state_mgr.h',
                          'src/game/sead/obj_array.h', 'src/game/sound/music_machines.h', 'src/game/sound/sound_parts.h',
                          'src/game/sound/sound_system.h', 'src/game/sound/sound_effects.h', 'src/game/sound/sound_library.h',
+                         'src/game/sound/audio_mgr.h',
                          'tests/objects/sound_image.h',
                          'tests/objects/startup_sound.py', 'tests/objects/startup_scene.py', 'tests/objects/startup_soundprep.py',
+                         'tests/objects/startup_audioprep.py', 'tests/objects/audioprep_image.h',
                          'src/game/sead/task_scene.h']
 
 EXIT_NOT_PORTED, EXIT_ORIGINAL_FAULTS, EXIT_GAME_STOPPED, EXIT_ALL_THREADS_WAIT = 90, 91, 92, 94   # not_ported.h's
@@ -127,7 +131,8 @@ THREAD_OPS = ('send', 'quit', 'wait', 'qw', 'qw20', 'state', 'tbyte', 'treq', 't
               'tryjam', 'trydq', 'tpool', 'sleep')
 TASK_ARG = arm_original.HEAP + 0x500   # 'task': the heaps {heap, 0, 0, 0, 0, 0} and the argument {heaps, manager, 0}
 # Functions ours stops at as not ported (notPorted), which an operation can reach: the original stops there too.
-NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4]
+NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
+              0x0048F20C, 0x0048ED90, 0x0048CEC0, 0x0048C7A0, 0x0048EEC0]   # the audio parts' stops (audio_mgr.h)
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
 THREAD_CREATE, TASK_FIRST = 0x00104248, 0x0049E064   # nn::os's thread start; the part that makes the first task
 THREAD_HANDLE_BASE, THREAD_ID_BASE = 0xD000, 0x20    # ctr_host.h's kStandInThreadHandleBase and kStandInThreadId
@@ -265,6 +270,7 @@ class _Original:
         self.sound = startup_sound.SoundStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE)
         self.scene = startup_scene.SceneOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS)
         self.prep = startup_soundprep.SoundPrep(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
+        self.aprep = startup_audioprep.AudioPrep(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.gfx = startup_gfx.GfxStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE, lambda text: self.calls.append(text),
                                         startup_sound.heaps)
         self.gfx.screens = self.screens
@@ -291,6 +297,7 @@ class _Original:
         self._end_run_watch()
         self.scene.close()
         self.prep.close()
+        self.aprep.close()
         for h in self.hooks:
             self.uc.hook_del(h)
         for a, v in self.patched.items():
@@ -495,6 +502,7 @@ class _Original:
         self.gfx.abandon()
         self.scene.reset()
         self.prep.reset()
+        self.aprep.reset()
         self.gsp_ok = True
         self.sizes = [400.0, 240.0, 320.0, 240.0]
         self._end_run_watch()
@@ -744,8 +752,11 @@ class _Original:
             return answer, [self.root()], False
         if kind[0] == 'k' and kind != 'kind':   # the tasks the root task's factories make (startup_scene.py)
             return self.scene.op(kind, rest)
-        if kind in ('popen', 'pprep', 'pvol', 'pbusy', 'pparam', 'pfx', 'pattach', 'prelease', 'pappend'):   # startup_soundprep.py
+        if kind in ('popen', 'pprep', 'pvol', 'pbusy', 'pparam', 'pfx', 'pattach', 'prelease', 'pappend',
+                    'phand'):   # startup_soundprep.py
             return self.prep.op(kind, rest)
+        if kind in ('aopen', 'aset', 'aprep', 'afade', 'aslot', 'adel', 'aheap'):   # startup_audioprep.py
+            return self.aprep.op(kind, rest)
         if kind == 'noalloc':   # the framework's creation argument without the graphics allocator
             self.put(self.u32(FRAMEWORK) + 0x8C, 0)
             return '-', [], False

@@ -48,7 +48,7 @@ public:
     // program with the original's address.
     void pauseCalc(bool pause) override;   // 0x0048D01C
     void pauseDraw(bool pause) override;   // 0x0048D084
-    void prepare() override;               // 0x004A081C
+    void prepare() override;               // 0x004A081C: the audio manager made and started (AudioMgr::prepareTask)
     void enter() override;                 // 0x004A0818
     void exit() override;                  // 0x004A07FC
     void attachCalc() override;            // 0x0048CF74
@@ -56,26 +56,6 @@ public:
     void detachCalc() override;            // 0x00490C30
     void detachDraw() override;            // 0x0048D004
 };
-
-// An object the pair at 0x007165A0 holds (nothing the start-up makes puts one there): its slots 0 and +8, which
-// 0x0049E800 calls to take the pair down.
-class AudioPart {
-public:
-    virtual void slot0() = 0;   // slot +0x00
-    virtual void slot8() = 0;   // slot +0x08
-
-protected:
-    ~AudioPart() = default;
-};
-
-// The pair at 0x007165A0.
-struct AudioParts {
-    AudioPart* first = nullptr;    // +0x00
-    AudioPart* second = nullptr;   // +0x04
-    // 0x0049E800: with a second one, it is cleared and told (slot 0), then the first is told (slot +8) and cleared.
-    static void takeDown();
-};
-extern AudioParts gAudioParts;     // 0x007165A0
 
 // A task with three method tree nodes (vtable 0x006F5814, 0x15C bytes): their methods are the virtual functions at
 // +0x58, +0x5C and +0x60.

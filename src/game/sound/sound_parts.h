@@ -4,6 +4,7 @@
 #ifndef ALBW_GAME_SOUND_SOUND_PARTS_H
 #define ALBW_GAME_SOUND_SOUND_PARTS_H
 
+#include <cstddef>
 #include <cstdint>
 
 #include "game/sead/critical_section.h"
@@ -17,6 +18,44 @@
 
 namespace albw {
 namespace sound {
+
+class AudioMgr;
+class EffectHolder;
+class Part10B64C;
+
+// nw::snd's SoundSystemParam as the framework part keeps it (0x24 bytes, at its +0x30): what nw::snd's sound system is
+// sized and started with. What each member means is nw::snd's business and not checked: they are named by offset.
+struct SystemParams {
+    uint32_t m00 = 4;          // +0x00
+    uint32_t m04 = 0;          // +0x04
+    uint32_t m08 = 0x4000;     // +0x08
+    uint32_t m0C = 0x20000;    // +0x0C
+    uint32_t m10 = 3;          // +0x10
+    uint32_t m14 = 0x4000;     // +0x14
+    uint32_t m18 = 0x2000;     // +0x18
+    uint8_t m1C = 1;           // +0x1C
+    uint8_t m1D = 0;           // +0x1D
+    uint8_t m1E = 1;           // +0x1E
+    uint8_t m1F = 0;           // +0x1F: padding, copied with the rest
+    int32_t m20 = -1;          // +0x20
+};
+
+// A member of the audio manager's list (the sound system's +0x30 and +0x34): its place in the list (+0x04) and the
+// slots the manager calls.
+class AudioMember {
+public:
+    // Slot +0x14: started by the manager, with the heap it was given.
+    virtual void start(AudioMgr* mgr, sead::Heap* heap) = 0;
+    // Slot +0x18: stopped by the manager's stop.
+    virtual void stop() = 0;
+    // Slot +0x2C: 0x0057EAB8 in both members: false. 0x0057E050 asks it of each member.
+    virtual bool slot2C() const { return false; }
+
+    sead::TListNode<AudioMember> node{this};   // +0x04
+
+protected:
+    ~AudioMember() = default;
+};
 
 // A value that moves to a target over a number of frames (0x18 bytes, vtable 0x006F43D0; 0x0010C864). When it gets
 // there it calls its delegate, if it has one, with the new value (left in s0 by 0x0010C7F8).
@@ -37,8 +76,18 @@ public:
 // A ring head whose prev and next are itself (8 bytes), as several constructors here leave it.
 struct Ring {
     Ring() : prev(this), next(this) {}
+    // A link that joins a ring later: both words zero.
+    explicit Ring(std::nullptr_t) : prev(nullptr), next(nullptr) {}
     Ring(const Ring&) = delete;
     Ring& operator=(const Ring&) = delete;
+    // 0x00112364's link: `link` goes just after this one, and `count` goes up by one.
+    void insertAfter(Ring* link, uint32_t& count) {
+        link->prev = this;
+        link->next = next;
+        next = link;
+        link->next->prev = link;
+        count += 1;
+    }
     Ring* prev;   // +0x00
     Ring* next;   // +0x04
 };
@@ -255,41 +304,53 @@ public:
     List10B368* list34 = nullptr;          // +0x34: null when the heap had no room
 };
 
-// The singleton's +0x20 (0x8C bytes, vtables 0x006E07F8 and 0x006E0844; 0x00107CFC over 0x0010B6E0).
-class Part107CFC {
+// The audio manager's framework part (0x8C bytes, vtables 0x006F572C and 0x006F5778; 0x0010B6E0): the settings nw::snd's
+// sound system is started with, and the start. The manager makes one of these when its list object gives none; the
+// game's is the sound system's +0x20, a Part107CFC.
+class Part10B6E0 {
 public:
     static constexpr uint32_t k3dsSize = 0x8C;
-    explicit Part107CFC(uint32_t address3ds);
+    explicit Part10B6E0(uint32_t address3ds);
+    virtual ~Part10B6E0() = default;
+    // Slot +0x0C, the deleting destructor: 0x0048F260 (the lock at +0x70 destroyed, then the block freed).
+    void destroy();
 
-    uint32_t m08 = 4;              // +0x08
-    uint32_t m0C = 3;              // +0x0C
-    uint32_t m10 = 0x4000;         // +0x10
-    uint32_t m14 = 0x4000;         // +0x14
-    uint32_t m18 = 0;              // +0x18
-    uint32_t m1C = 0;              // +0x1C
-    uint32_t m20 = 0;              // +0x20
-    uint8_t m24 = 1;               // +0x24: 0 in 0x0010B6E0, 1 once 0x00107CFC is done
-    uint8_t m25 = 1;               // +0x25
-    uint8_t m26 = 0;               // +0x26
-    int32_t m28 = -1;              // +0x28
-    uint8_t m2C = 1;               // +0x2C
-    uint32_t m30 = 4;              // +0x30
-    uint32_t m34 = 0;              // +0x34
-    uint32_t m38 = 0x4000;         // +0x38
-    uint32_t m3C = 0x20000;        // +0x3C
-    uint32_t m40 = 3;              // +0x40
-    uint32_t m44 = 0x4000;         // +0x44
-    uint32_t m48 = 0x2000;         // +0x48
-    uint8_t m4C = 1;               // +0x4C
-    uint8_t m4D = 0;               // +0x4D
-    uint8_t m4E = 1;               // +0x4E
-    int32_t m50 = -1;              // +0x50
-    uint8_t m54 = 0;               // +0x54
-    uint32_t m58 = 0;              // +0x58
-    uint8_t m5C = 0;               // +0x5C
-    uint8_t m5D = 0;               // +0x5D
+    // Slot +0x10: 0x0048EF78, nw::snd's sound system started with the settings (docs/sound.md, "The audio manager").
+    virtual void start();
+    // Slot +0x14: 0x0048F20C. Not ported: stops the program.
+    void stop();
+    // Slot +0x24: 0x0048F0B0, the holder's effect handed to nw::snd's aux bus `busId` (1 is bus B; anything else bus
+    // A) by the effect's kind. nw::snd's answer.
+    bool appendEffect(int8_t busId, EffectHolder* holder);
+
+    uint32_t m08 = 4;              // +0x08: copied into params.m00 by the start
+    uint32_t m0C = 3;              // +0x0C: into params.m10
+    uint32_t m10 = 0x4000;         // +0x10: into params.m08
+    uint32_t m14 = 0x4000;         // +0x14: into params.m14
+    sead::Heap* workHeap = nullptr;   // +0x18: where the start takes nw::snd's work memory (null: the current heap)
+    void* work = nullptr;          // +0x1C: nw::snd's work memory
+    uint32_t workSize = 0;         // +0x20
+    uint8_t m24 = 0;               // +0x24: into params.m04; 1 in a Part107CFC
+    uint8_t m25 = 1;               // +0x25: into params.m1C
+    uint8_t m26 = 0;               // +0x26: into params.m1D
+    int32_t m28 = -1;              // +0x28: into params.m20
+    uint8_t m2C = 1;               // +0x2C: into params.m1E
+    SystemParams params;           // +0x30
+    uint8_t paramsSet = 0;         // +0x54: set by the start
+    void* userWork = nullptr;      // +0x58: the user work memory, with userWorkOnly
+    uint8_t userWorkOnly = 0;      // +0x5C: set, the start hands nw::snd a user work area and only sizes the rest
+    uint8_t started = 0;           // +0x5D: set once nw::snd's sound system is started
     sead::OffsetList list60;       // +0x60 (its offset 4)
     sead::CriticalSection cs;      // +0x70
+};
+
+// The sound system's +0x20 (vtables 0x006E07F8 and 0x006E0844; 0x00107CFC over 0x0010B6E0).
+class Part107CFC : public Part10B6E0 {
+public:
+    explicit Part107CFC(uint32_t address3ds);
+    // Slot +0x10: 0x00321368, the base's start, then nn::snd's master volume (1.0), 0x003DE2D0 with 0, and nw::snd's
+    // output mode set from nn::snd's (0, 1 or 2; any other is left).
+    void start() override;
 };
 
 // A 0x230-byte part of Part107C90 (vtables 0x006F6C94 and 0x006F6CB4 at +0x0C; 0x0010CAAC over 0x0010D370 and
@@ -320,20 +381,35 @@ public:
     SoundPlayer* player;   // +0x00
 };
 
-// The singleton's +0x24 (0x1A8 bytes, vtables 0x006E0790, 0x006E07D4 at +0x04, 0x006E07EC at +0x11C; 0x00107C90
-// over 0x0010B64C and 0x0010C67C): the game's sound archive player. Mostly rings and zeros at the start; the library
-// fills in the players (+0x1C, +0x20) and the sound heap (+0x144) when the archive opens.
-class Part107C90 {
+// The audio manager's archive player (0x16C bytes, vtables 0x006F56C4, 0x006F5708 at +0x04, 0x006F5720 at +0x11C;
+// 0x0010B64C over 0x0010C67C): its library side is nw::snd's (docs/sound.md, "The library's side"). The manager makes
+// one when its list object gives none; the game's is the sound system's +0x24, a Part107C90. Mostly rings and zeros at
+// the start; the library fills in the players (+0x1C, +0x20) and the sound heap (+0x144) when the archive opens.
+class Part10B64C {
 public:
-    static constexpr uint32_t k3dsSize = 0x1A8;
-    explicit Part107C90(uint32_t address3ds);
+    static constexpr uint32_t k3dsSize = 0x16C;
+    explicit Part10B64C(uint32_t address3ds);
+    // Slot +0x0C, the deleting destructor: 0x0048EEB0 over 0x0048EEC0. Not ported: stops the program.
+    void destroy();
 
-    // 0x00320F90: a volume ramp for each sound player, each calling the player's volume through a delegate.
-    void buildPlayerVolumes();
+    // Slot +0x10: 0x0048EABC, nothing.
+    void start() {}
+    // Slot +0x14: 0x0048ED90. Not ported: stops the program.
+    void stop();
+    // 0x0048EB14: the player's memory the library asks for, scaled by `scale`, then allocate. `userArg` is the user
+    // area asked for (the holder's +0x18), `streamArg` what the stream buffer is sized from (its +0x1C).
+    void setUp(float scale, uint32_t userArg, uint32_t streamArg, sead::Heap* heap);
+    // 0x0048EB80: the same with `extra` bytes added to the player's memory instead of a scale.
+    void setUpWith(uint32_t extra, uint32_t userArg, uint32_t streamArg, sead::Heap* heap);
+    // 0x0048EBE8: the stream buffer, the player's memory (`size`, none when 0) and the user area (when `userArg` is set)
+    // taken from `heap`, 0x20-aligned, and nw::snd's archive player set up in them.
+    void allocate(bool archive, uint32_t size, uint32_t userArg, uint32_t streamArg, sead::Heap* heap);
+    // 0x0048ED44: every sound player's sounds stopped with `frames` of fade.
+    void stopAllSounds(int32_t frames);
 
     uint32_t m08 = 0;                 // +0x08
     uint32_t m0C = 0x006F0410;        // +0x0C: a vtable word that no later constructor replaces (a member's)
-    Part107C90* self10;               // +0x10: the object at +0x04 (this + 4)
+    Part10B64C* self10;               // +0x10: the object at +0x04 (this + 4)
     uint32_t m14[2] = {};             // +0x14
     uint32_t playerCount = 0;         // +0x1C
     SoundPlayer* players = nullptr;   // +0x20
@@ -364,67 +440,132 @@ public:
     // +0xF8: a member with vtable 0x006F08E4 whose word at +0x04 points at the next (+0x104, vtable 0x006F0914)
     uint32_t m100 = 0;                // +0x100
     uint32_t m108[5] = {};            // +0x108
-    uint32_t m120[10] = {};           // +0x120
+    void* streamBuffer = nullptr;     // +0x120: sized by the library (0x00569F3C)
+    uint32_t streamSize = 0;          // +0x124
+    void* playerBuffer = nullptr;     // +0x128: the archive player's own memory
+    uint32_t playerSize = 0;          // +0x12C
+    uint32_t playerNeed = 0;          // +0x130: what the library says the archive player needs (0x0056A0D0)
+    uint32_t m134 = 0;                // +0x134
+    void* userBuffer = nullptr;       // +0x138: sized by the library (0x0056A0A0)
+    uint32_t userSize = 0;            // +0x13C
     Part10CAAC* part140 = nullptr;    // +0x140: null when the heap had no room
-    void* soundHeap = nullptr;        // +0x144: the library's sound heap (SoundLibrary::saveHeapState)
+    void* soundHeap = nullptr;        // +0x144: the library's sound heap (SoundLibrary::makeSoundHeap)
     uint8_t m148 = 0;                 // +0x148
     sead::CriticalSection cs;         // +0x14C
     uint8_t m168 = 0;                 // +0x168
+};
+
+// The sound system's +0x24 (0x1A8 bytes, vtables 0x006E0790, 0x006E07D4 at +0x04, 0x006E07EC at +0x11C; 0x00107C90 over
+// 0x0010B64C): the game's sound archive player, with a volume ramp for each of its sound players.
+class Part107C90 : public Part10B64C {
+public:
+    static constexpr uint32_t k3dsSize = 0x1A8;
+    explicit Part107C90(uint32_t address3ds) : Part10B64C(address3ds) {}
+
+    // 0x00320F90: a volume ramp for each sound player, each calling the player's volume through a delegate.
+    void buildPlayerVolumes();
+
     sead::ObjArray<Ramp> volumes;                                     // +0x16C
     sead::ObjArray<PlayerVolume> playerVolumes;                       // +0x180
     sead::ObjArray<sead::Delegate1<PlayerVolume, float>> setters;     // +0x194 (vtable 0x006F7BCC)
 };
 
-// The singleton's +0x28 (0x24 bytes, vtable 0x006F6E1C; 0x00109758): what the start links, and a list of two of the
-// other members (offset 4).
+// The default third part of the audio manager (0x10 bytes, vtable 0x006F6778; 0x00493EAC over 0x0048CF5C, vtable
+// 0x006F52C8): the manager makes one when its list object gives none, which the game's never does (its +0x08 is 0).
+class Part493EAC {
+public:
+    static constexpr uint32_t k3dsSize = 0x10;
+    // Slot +0x08: 0x0048CF50 into 0x0048CF54, the manager kept.
+    void attach(AudioMgr* mgr_) { mgr = mgr_; }
+    // Slot +0x0C: 0x00493D8C. Once the fade at 0x007A3AAC reaches 0 with the state at 1 and +0x08 at 1, every sound
+    // player's sounds are stopped at once and +0x08 becomes 2. Never called; preserved.
+    void update();
+    // Slot +0x14: 0x0057EE84, true when +0x08 is set, else 0x0057E050's answer. Never called; preserved.
+    bool slot14() const;
+    // Slot +0x04: 0x00493EDC, sead's delete (0x0058FA5C).
+
+    AudioMgr* mgr = nullptr;   // +0x04
+    uint8_t m08 = 0;           // +0x08
+    uint8_t state = 0;         // +0x09: 1 turns to 2 when the fade reaches 0; 2, nothing is done
+    float m0C = 1.0f;          // +0x0C
+};
+
+// The fade 0x00493D8C reads (the four words at 0x007A3AAC): from `from` to `to` over `frames`, `frame` of them gone.
+struct Fade007A3AAC {
+    float from = 0.0f;      // +0x00
+    float to = 0.0f;        // +0x04
+    int32_t frames = 0;     // +0x08
+    int32_t frame = 0;      // +0x0C
+};
+extern Fade007A3AAC gFade007A3AAC;
+
+class Archive1097A4;
+
+// The sound system's +0x28 (0x24 bytes, vtable 0x006F6E1C; 0x00109758): the parts the audio manager is started with,
+// and its members (offset 4), which the manager's start moves into its own list. The AudioTask is given it as its
+// parameter (0x00588054, from the root task's prepare).
 class Links109758 {
 public:
     static constexpr uint32_t k3dsSize = 0x24;
     Links109758() { list14.offset = 4; }
-    void* m04 = nullptr;           // +0x04: the singleton's +0x20
-    uint32_t m08 = 0;              // +0x08
-    void* m0C = nullptr;           // +0x0C: the singleton's +0x24
-    void* m10 = nullptr;           // +0x10: the singleton's +0x2C
-    sead::OffsetList list14;       // +0x14 (its offset 4)
+    Part10B6E0* framework = nullptr;   // +0x04: the sound system's +0x20
+    Part493EAC* third = nullptr;       // +0x08: none in the game
+    Part10B64C* player = nullptr;      // +0x0C: the sound system's +0x24
+    Archive1097A4* holder = nullptr;   // +0x10: the sound system's +0x2C
+    sead::OffsetList list14;           // +0x14 (its offset 4)
 
     // 0x00109730: `node` goes at the end of the list.
     void append(sead::ListNode* node) { list14.pushBack(node); }
 };
 
-// The singleton's +0x2C (0x30 bytes, vtable 0x006F7064; 0x001097A4): the sound archive's path, once given.
+// The sound system's +0x2C (0x30 bytes, vtable 0x006F7064; 0x001097A4): how the sound archive is opened (by path or
+// from memory) and the sizes the archive player is set up with.
 class Archive1097A4 {
 public:
     static constexpr uint32_t k3dsSize = 0x30;
-    // 0x00109790: the path kept (its text pointer) and the flag set.
+    // 0x00109790: the path kept (its text pointer) and the kind set to 1.
     void setPath(const sead::SafeString& p) {
         path.str = p.str;
-        hasPath = 1;
+        kind = 1;
     }
-    uint8_t hasPath = 0;           // +0x04
-    uint32_t m08 = 0;              // +0x08
-    uint32_t m0C = 0;              // +0x0C
-    uint32_t m10 = 0;              // +0x10
-    float m14 = 1.0f;              // +0x14
-    uint32_t m18 = 0;              // +0x18
-    uint32_t m1C = 0;              // +0x1C
+    // Slot +0x10: 0x004991E4 into 0x004991F0. The manager kept, then the archive opened in the manager's archive
+    // player's data manager, by kind: 1 and 3 by path, 2 from memory; any other, nothing.
+    void open(AudioMgr* mgr_);
+    // Slot +0x14: 0x004992EC into 0x004992F4. The manager's archive player set up from the sizes here, then its sound
+    // heap of soundHeapSize bytes made.
+    void setUp();
+    // Slot +0x18: 0x00499408, nothing.
+    void stop() {}
+
+    uint8_t kind = 0;              // +0x04
+    sead::Heap* heap = nullptr;    // +0x08: where the opens and the set-up take memory (null: the current heap)
+    uint32_t soundHeapSize = 0;    // +0x0C
+    uint32_t extra = 0;            // +0x10: set, the archive player gets this many bytes more (0x0048EB80)
+    float scale = 1.0f;            // +0x14: else its own buffer is scaled by this (0x0048EB14)
+    uint32_t m18 = 0;              // +0x18: sizes the archive player's user area (0x0056A0A0), when set
+    uint32_t m1C = 0;              // +0x1C: sizes its stream buffer (0x00569F3C)
     sead::SafeString path;         // +0x20 (vtable 0x006F5988), empty at first: the text at 0x006C57E0
-    uint32_t m28 = 0;              // +0x28
-    uint32_t m2C = 0;              // +0x2C
+    uint32_t memory = 0;           // +0x28: the archive in memory, for kind 2
+    AudioMgr* mgr = nullptr;       // +0x2C
 };
 
-// The singleton's +0x30 (0x1C bytes, vtable 0x006F5270; 0x001095EC), in Links109758's list.
-class Part1095EC {
+// The sound system's +0x30 (0x1C bytes, vtable 0x006F5270; 0x001095EC), in Links109758's list: the aux buses.
+class Part1095EC : public AudioMember {
 public:
     static constexpr uint32_t k3dsSize = 0x1C;
-    sead::ListNode node;           // +0x04
-    uint32_t m0C = 0;              // +0x0C
-    uint32_t m10 = 2;              // +0x10
-    uint8_t m14 = 0;               // +0x14
-    EffectBus** buses = nullptr;   // +0x18: the aux buses, set by the library once it is started
+    // Slot +0x14: 0x0048CB18, once: the manager kept, and busCount buses made in `heap`.
+    void start(AudioMgr* mgr_, sead::Heap* heap) override;
+    // Slot +0x18: 0x0048CEC0. Not ported: stops the program.
+    void stop() override;
+
+    AudioMgr* mgr = nullptr;       // +0x0C
+    int32_t busCount = 2;          // +0x10
+    uint8_t started = 0;           // +0x14
+    EffectBus** buses = nullptr;   // +0x18
 
     // 0x0048CD0C: the holder handed to bus `bus`. A bus taking effects gets it at once (its work buffer taken, then
-    // the library asked to start it); a bus that is busy puts it at the end of its waiting list. False when the
-    // buffer or the library refuses.
+    // the bus's owner's framework part asked to start it); a bus that is busy puts it at the end of its waiting list.
+    // False when the buffer or nw::snd refuses.
     bool appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* heap);
 };
 
@@ -433,8 +574,8 @@ class Part10C51C {
 public:
     static constexpr uint32_t k3dsSize = 0x3C;
     uint32_t m08 = 0;                           // +0x08
-    uint32_t m0C = 0;                           // +0x0C
-    Ring ring10;                                // +0x10
+    uint32_t listenerCount = 0;                 // +0x0C
+    Ring listeners;                             // +0x10: the Params10C5EC joined by 0x0048C6A0 (their +0x64)
     Angles10C4E4* angles = &gAngles0079D15C;    // +0x18
     uint32_t m1C = 0x20;                        // +0x1C
     float m20 = 0.9f;                           // +0x20
@@ -457,8 +598,7 @@ struct Params10C5EC {
     float m58 = 0.5f;         // +0x58
     float m5C = 1.0f;         // +0x5C
     uint8_t m60 = 1;          // +0x60
-    uint32_t m64 = 0;         // +0x64
-    uint32_t m68 = 0;         // +0x68
+    Ring link{nullptr};       // +0x64: its place in Part10C51C's listeners
 };
 
 // Six numbers (0x18 bytes) that 0x001064F8 makes three of; 0x0010C58C copies the first into Params10C5EC's +0x48.
@@ -490,15 +630,19 @@ public:
 
 // The singleton's +0x34 (0xA4 bytes, vtable 0x006C7BC0; 0x001064F8 over 0x0010B418), in Links109758's list: two
 // parts, a Part109D78, three Floats6, a matrix (vtable 0x006F5108) copied from the identity at 0x007A96F0, and floats.
-class Part1064F8 {
+class Part1064F8 : public AudioMember {
 public:
     static constexpr uint32_t k3dsSize = 0xA4;
     Part1064F8();
+    // Slot +0x14: 0x0048C6A0. With an archive the library says is available: the 3D manager (+0x0C) given its work
+    // memory from `heap` and started, and the listener (+0x10) joined to it.
+    void start(AudioMgr* mgr, sead::Heap* heap) override;
+    // Slot +0x18: 0x0048C7A0. Not ported: stops the program.
+    void stop() override;
 
-    sead::ListNode node;               // +0x04
     Part10C51C* part0C = nullptr;      // +0x0C
     Params10C5EC* params = nullptr;    // +0x10
-    uint32_t m14 = 0;                  // +0x14
+    void* work = nullptr;              // +0x14: the 3D manager's work memory
     Part109D78* part18 = nullptr;      // +0x18
     Floats6* floats1C = nullptr;       // +0x1C
     Floats6* floats20 = nullptr;       // +0x20

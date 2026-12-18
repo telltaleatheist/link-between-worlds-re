@@ -592,9 +592,10 @@ SCENE_LOCKED = ('a node under a manager\'s lock (+0x3C set): these tasks are mad
 SCENE_MGR = 'a task with a manager (+0x5C) destroys its children through the manager (0x0049D83C), the next story\'s'
 SCENE_FREE = ('0x0058FA5C of a block no heap holds, or null: the callers pass a block they allocated (0x004A0928 a name '
               'that exists)')
-SCENE_PARTS = ('0x0049E800 is called only by 0x004A0928, which calls it when the first of the pair is set: its test of that '
-               'word never finds it null here')
-SCENE_WAIVE = (_w(SCENE_PARTS, (0x0049E830, 'held'))
+SCENE_PARTS = ('0x0049E800 is called only by 0x004A0928, when the audio manager is set; 0x0049E74C sets it and its '
+               'disposer together (with no room it faults), so the disposer is always set there, and the manager still '
+               'set after the disposer\'s destructor, which leaves it when it is not the singleton\'s disposer')
+SCENE_WAIVE = (_w(SCENE_PARTS, (0x0049E810, 'held'), (0x0049E830, 'held'))
                + _w(SCENE_NULL_UPCAST, (0x004A08F0, 'held'), (0x0014CF2C, 'failed'), (0x0048D0F0, 'held'), (0x0048D15C, 'held'),
                   (0x0048D180, 'failed'), (0x004901DC, 'held'), (0x0049021C, 'held'), (0x0049025C, 'held'),
                   (0x0049FEDC, 'held'), (0x0049FF48, 'held'), (0x0049FF6C, 'failed'))
@@ -621,7 +622,6 @@ def scene(c):
     manager (the manager's own work is the next story's)."""
     ss = startup_run.startup_scene
     L = 'klist %x' % ss.LIST
-    P1, P2 = ss.arm_original.HEAP + 0x900, ss.arm_original.HEAP + 0x920
     cases = []
     for mk in ('ktask a 20000', 'ktask r 20000'):
         cases += [(NORMAL, [mk]), (NORMAL, [mk, 'kdel']), (NORMAL, [mk, 'kinst']), (NORMAL, [mk, 'kinst', 'kdel']),
@@ -631,10 +631,9 @@ def scene(c):
                   (NORMAL, [mk, 'kkid4', 'kdel']), (NORMAL, [mk, 'kkid5', 'kdel']), (NORMAL, [mk + ' 0']),
                   (NORMAL, [mk + ' 0', 'kdel'])]
     cases += [(NORMAL, ['ktask r 20000', k, 'knode %d' % i]) for k in ('kkid3', 'kkid4', 'kkid5') for i in range(4)]
-    cases += [(NORMAL, ['ktask a 20000', 'kparts %x %x' % (P1, P2), 'kdel']),
-              (NORMAL, ['ktask a 20000', 'kparts %x 0' % P1, 'kdel']),
-              (NORMAL, ['ktask a 20000', 'kparts 0 %x' % P2, 'kdel']),
-              (NORMAL, ['ktask a 20000', 'kinst', 'kparts %x %x' % (P1, P2), 'kdel'])]
+    cases += [(NORMAL, ['ktask a 20000', 'kparts 1000', 'kdel']),
+              (NORMAL, ['ktask a 20000', 'kparts 1000', 'kparts 1000', 'kdel']),
+              (NORMAL, ['ktask a 20000', 'kinst', 'kparts 1000', 'kdel'])]
     cases += [(NORMAL, ['ktask a %x' % n, 'kdel']) for n in range(0x80, 0x200, 4)]
     cases += [(NORMAL, ['ktask r %x' % n, 'kdel']) for n in range(0x1C0, 0x340, 4)]
     startup_run.run(c, 'startup_scene', cases, waive=SCENE_WAIVE, functions=SCENE_FUNCTIONS)
@@ -648,7 +647,8 @@ PREP_FUNCTIONS = [(0x004EC564, 0xB4), (0x00320F90, 0x3B8), (0x00320EBC, 8), (0x0
                   (0x0048CD04, 8), (0x0048CD0C, 0x104), (0x00688DC4, 0x18), (0x00688DA8, 0x18), (0x00688DC0, 4),
                   (0x00688DA4, 4), (0x00691BC8, 8), (0x00691BB8, 8), (0x003DBD0C, 12), (0x003DBD18, 116),
                   (0x003DB7B8, 12), (0x003DB7C4, 64), (0x003DBC48, 8), (0x003DBC50, 116), (0x003DB6F4, 8),
-                  (0x003DB6FC, 116), (0x003DC2BC, 40), (0x003DBB54, 40)]
+                  (0x003DB6FC, 116), (0x003DC2BC, 40), (0x003DBB54, 40), (0x0048F0B0, 0x13C), (0x00691BC0, 8),
+                  (0x00691BB0, 8)]
 
 
 def _runs(a, b):
@@ -693,7 +693,10 @@ PREP_WAIVE = (
     # heap in linear memory, and sets the buffer and the flag together.
     [(0x003DBC60, 'held'), (0x003DBC68, 'held'), (0x003DBC78, 'failed'), (0x003DBC90, 'held'), (0x003DBC98, 'failed'),
      (0x003DBC7C, 'run'), (0x003DBC9C, 'run'), (0x003DB70C, 'held'), (0x003DB714, 'held'), (0x003DB724, 'failed'),
-     (0x003DB73C, 'held'), (0x003DB744, 'failed'), (0x003DB728, 'run'), (0x003DB748, 'run')])
+     (0x003DB73C, 'held'), (0x003DB744, 'failed'), (0x003DB728, 'run'), (0x003DB748, 'run')] +
+    # 0x0048F0B0: the guard of its holder's type object (one thread), and the holder's type test, which every holder
+    # passes.
+    [(0x0048F0EC, 'held'), (0x0048F124, 'failed'), (0x0048F128, 'failed')])
 OPEN = 'popen 3 1 6000001 7 1 1 0 0'
 
 
@@ -740,6 +743,124 @@ def sound_prepare(c):
              (NORMAL, bare + ['pfx 0 5 5 100000', 'pappend 0 0 100000', 'prelease 0', 'pparam 0 4 0', 'pparam 0 c 4',
                               'pparam 0 18 0', 'pattach 0']),
              (NORMAL, bare + ['pfx 1 6 6 100000', 'pparam 1 4 0', 'pparam 1 10 1', 'pappend 1 1 100000', 'prelease 1',
-                              'pattach 1'])]
+                              'pattach 1']),
+             # The framework part's hand-off alone: a bus past 1 (bus 0 is given), no holder, no wrapper, and the kinds
+             # recorded over a wrapper (3, 4 and past 6, as a kind's low byte), which go to nw::snd's other overloads
+             (NORMAL, bare + ['pfx 0 5 5 100000', 'pfx 1 6 6 100000', 'phand 0 2', 'phand 1 7f', 'phand 0 ff']),
+             (NORMAL, bare + ['phand 2 0']),
+             (NORMAL, bare + ['pfx 0 9 0 0', 'phand 0 0']),
+             (NORMAL, bare + ['pfx 0 5 5 100000', 'pfx 0 103 0 0', 'phand 0 1']),
+             (NORMAL, bare + ['pfx 0 5 5 100000', 'pfx 0 104 0 0', 'phand 0 1']),
+             (NORMAL, bare + ['pfx 0 5 5 100000', 'pfx 0 9 0 0', 'phand 0 1'])]
     startup_run.run(c, 'startup_sound_prepare', cases, waive=PREP_WAIVE, functions=PREP_FUNCTIONS)
 
+
+
+# What the AudioTask's prepare runs, ported (docs/sound.md, "The audio manager"); the library's calls are hooked.
+AUDIO_FUNCTIONS = [(0x004A081C, 0xA0), (0x0049E74C, 0xB4), (0x0049E9DC, 0x21C), (0x0049F688, 0x54),
+                   (0x00321368, 0x6C), (0x0048EF78, 0x11C), (0x004991E4, 0xC), (0x004991F0, 0xFC), (0x004992EC, 8),
+                   (0x004992F4, 0x114), (0x0048EB14, 0x6C), (0x0048EB80, 0x68), (0x0048EBE8, 0x108),
+                   (0x0048CB18, 0xE4), (0x0048C6A0, 0x100), (0x00112364, 0x24), (0x00493EAC, 0x30),
+                   (0x0048CF5C, 0x14), (0x0048CF50, 4), (0x00493D8C, 0x120), (0x0048ED44, 0x4C), (0x0057EE84, 0x24),
+                   (0x0057E050, 0x74), (0x0049E800, 0x4C), (0x0049E84C, 0x50), (0x0049EC8C, 0x94), (0x0049EBF8, 0x94),
+                   (0x0049E92C, 0xB0), (0x00493EDC, 4), (0x0048CF54, 8), (0x0048EABC, 4), (0x0048F260, 0x28),
+                   (0x0057EAB8, 8)]
+# What no case reaches, and why. Callers were found by a scan of code.bin for branches and words naming each function:
+# 0x0049E9DC is called only by 0x004A081C, 0x004A081C only through the AudioTask's vtable, and the preset of its word
+# (0x00588054) only by the root prepare (at 0x004ECB20), with the sound system's list object.
+AUDIO_GUARD = ('the guard of a run-time type object: the acquire answers 0 only when another thread finished the set-up '
+               'meanwhile (one thread here; the native code has no such static)')
+AUDIO_TYPE = 'a type test that every object it is given passes (the list object, an archive player)'
+AUDIO_WAIVE = (
+    _w(AUDIO_GUARD, (0x004A0854, 'held'), (0x00499220, 'held'), (0x0048C6CC, 'held'), (0x00493E44, 'held')) +
+    _w(AUDIO_TYPE, (0x004A088C, 'failed'), (0x00499258, 'failed'), (0x00499360, 'failed'), (0x0048C704, 'failed'),
+       (0x00493E7C, 'failed')) +
+    # 0x0049E74C: a block of 0xFFFFFFFC is never given; with no block the disposer is built at 4 and faults (0x0010DA88)
+    # before the test of the block.
+    [(0x0049E77C, 'held'), (0x0049E79C, 'held')] +
+    # 0x0049E9DC: the prepare always passes the current heap, never null.
+    [(0x0049E9EC, 'failed'), (0x0049E9F0, 'held')] + _runs(0x0049EA80, 0x0049EA94) +
+    # The members are taken off while the count is above 0, so the pop (0x0049F688) never finds the list empty, and a
+    # node in the list always has both neighbours.
+    [(0x0049EA38, 'failed'), (0x0049EA40, 'failed'), (0x0049F694, 'held'), (0x0049F698, 'held'),
+     (0x0049F6A8, 'failed'), (0x0049F6AC, 'failed'), (0x0049F6B8, 'failed'), (0x0049F6BC, 'failed')] +
+    # The list object is made once (0x00109758, called only at 0x00105E08, its vtable 0x006F6E1C named only there), in
+    # the sound system's constructor, which leaves its third part (+0x08) null: the manager always makes and owns its
+    # own.
+    [(0x0049EAF4, 'held'), (0x0049EC60, 'failed'), (0x0049EC64, 'failed'), (0x0049ECF8, 'failed'),
+     (0x0049ECFC, 'failed')] +
+    # The set-up (0x004992F4) always follows the open (0x004991F0), which sets up the same type object first.
+    [(0x00499318, 'failed')] + _runs(0x0049931C, 0x0049933C) +
+    # The sound players are counted from 1 when the count is not 0 (an unsigned compare after a test for 0).
+    [(0x0048ED64, 'held')] +
+    # Both members' slot +0x2C is 0x0057EAB8, which answers 0.
+    [(0x0057EE9C, 'failed'), (0x0057E08C, 'failed')] + _runs(0x0057E090, 0x0057E094) +
+    # 0x0049E800: 0x0049E74C sets the instance and its disposer together, and the disposer's destructor clears both.
+    [(0x0049E830, 'held')] +
+    # The archive player's stop and destructor (0x0048ED90, 0x0048EEC0) are not ported and stop the program: once
+    # started with an archive holder or members there is a player (the open, the 3D part's start and the set-up read
+    # it), so the stop goes no further than the player's; the destructor no further than its own player's.
+    [(0x0049E960, 'failed'), (0x0049E978, 'held'), (0x0049E97C, 'held'), (0x0049E980, 'failed')] +
+    _runs(0x0049E964, 0x0049E96C) + _runs(0x0049E984, 0x0049E9B4) +
+    [(0x0049EC54, 'run'), (0x0049ECEC, 'run')])
+AOPEN = 'aopen 1 1 1 100 80 200 300 40 180 1'
+
+
+@test('startup_audio_prepare', sources=startup_run.SOURCES + ME)
+def audio_prepare(c):
+    """The AudioTask's prepare (0x004A081C) after main, with the sound library's calls hooked and answered the same on
+    both sides (tests/objects/startup_audioprep.py): the audio manager made (0x0049E74C) and started (0x0049E9DC) with
+    the sound system's list object or none, its framework part's start (0x00321368, 0x0048EF78), the archive holder's
+    open and set-up (0x004991F0, 0x004992F4) with the archive player's (0x0048EB14, 0x0048EB80, 0x0048EBE8), the bus
+    part's and the 3D part's starts (0x0048CB18, 0x0048C6A0, 0x00112364), the default parts; the third part's update
+    and slot +0x14 (0x00493D8C, 0x0057EE84, 0x0057E050); the manager deleted directly (0x0049E800) or through its heap
+    (0x0049E84C), its stop and destructor (0x0049E92C, 0x0049EC8C, 0x0049EBF8)."""
+    big = 'aprep 100000 1'
+    cases = [(NORMAL, [AOPEN, big, 'adel 0', 'adel 0']),   # the game's way, then deleted twice
+             (NORMAL, [AOPEN, 'aset h 18 41', 'aset h 1c 9', 'aset h 14 3fc00000', big]),   # a user area
+             (NORMAL, [AOPEN, 'aset h 10 123', 'aset h 18 20', big]),   # a size given beyond the need
+             (NORMAL, [AOPEN, 'aset h 4 2', 'aset h 28 1234', big]),     # opened from memory
+             (NORMAL, [AOPEN, 'aset h 4 3', big]),
+             (NORMAL, [AOPEN, 'aset h 4 0', big]),                       # no open
+             (NORMAL, ['aopen 1 1 0 100 80 0 300 40 180 1', big]),       # no memory for the player; mode 0
+             (NORMAL, ['aopen 1 1 2 100 80 200 300 40 180 0', big]),     # the 3D manager refuses; mode 2
+             (NORMAL, ['aopen 1 0 3 100 80 200 300 40 180 1', big]),     # the archive not available; mode 3
+             (NORMAL, ['aopen 0 1 1 100 80 200 300 40 180 1', big]),     # no archive: read through null
+             (NORMAL, [AOPEN, 'aset f 5c 1', big]),                      # the user work only
+             (NORMAL, ['aopen 1 1 1 f0000000 f0000000 200 300 40 f0000000 1', 'aset f 5c 1', big]),   # no room
+             (NORMAL, ['aopen 1 1 1 f0000000 80 f0000000 f0000000 f0000000 f0000000 1', 'aset h 18 40', big]),
+             (NORMAL, [AOPEN, 'aset b 10 0', big]),                      # no buses
+             (NORMAL, [AOPEN, 'aset b 10 ffffffff', big]),               # a count below 0
+             (NORMAL, [AOPEN, 'aset b 10 20000000', big]),               # no room for the buses' array
+             (NORMAL, [AOPEN, 'aset l 4 0', 'aset l c 0', 'aset l 10 0', big]),   # its own parts beside the members
+             (NORMAL, [AOPEN, 'aset l c 0', big, 'adel 0']),             # its own player: deleted, it stops
+             (NORMAL, [AOPEN, 'aprep 100000 0', 'adel 1']),              # no list object: started, stopped
+             (NORMAL, [AOPEN, 'aprep 100000 0', 'adel 0']),
+             (NORMAL, [AOPEN, 'aprep a0 0']),                            # no heap
+             (NORMAL, [AOPEN, 'aprep c0 0']),                            # no room for the manager
+             (NORMAL, [AOPEN, 'aprep 100 0', 'adel 1']),                 # room for the manager alone
+             (NORMAL, [AOPEN, 'aprep 100 0', 'aheap 0']),
+             (NORMAL, [AOPEN, 'aprep 260 0', 'aheap 0']),                # no room for the player
+             (NORMAL, [AOPEN, 'aprep 100000 0', 'aheap 0']),             # its own player destroyed: it stops
+             (NORMAL, [AOPEN, 'aprep 100 0', 'aprep 140 0', 'adel 1']),
+             (NORMAL, [AOPEN, 'aprep 1a0 0', 'afade 0 0 0 0 1 0']),     # no room for the player: stopped through null
+             (NORMAL, [AOPEN, 'aprep 100000 0', 'aslot 0', 'afade 0 0 0 0 1 0']),   # no members, no players
+             (NORMAL, [AOPEN, big, 'aopen 1 0 1 100 80 200 300 40 180 1', big]),   # prepared again
+             (NORMAL, ['aopen 1 1 1 100 80 0 300 40 180 1', 'aset h 10 123', big]),   # a size given, no need
+             (NORMAL, [AOPEN, 'aset h 8 1', big]),                      # the holder's own heap
+             (NORMAL, [AOPEN, 'aset b 10 1000', 'aprep 20000 1']),      # no room for every bus
+             # Its own player made in no room: the open, the 3D part's start or the set-up reads through null
+             (NORMAL, [AOPEN, 'aset l c 0', 'aprep 120 1']),
+             (NORMAL, [AOPEN, 'aset l c 0', 'aset h 4 0', 'aprep 120 1']),
+             (NORMAL, [AOPEN, 'aset l c 0', 'aset h 4 0', 'aset l 1c 0', 'aprep 120 1']),
+             (NORMAL, [AOPEN, 'aprep 260 0', 'adel 1']),
+             (NORMAL, [AOPEN, 'aprep 400 0', 'adel 1']),
+             (NORMAL, [AOPEN, big, 'aheap 0']),                          # deleted with its heap
+             (NORMAL, [AOPEN, big, 'aheap 1']),
+             # The third part: its slot +0x14, and the fade's states
+             (NORMAL, [AOPEN, 'aset p 1c 3', big, 'aslot 0', 'aslot 1', 'aslot 2',
+                       'afade 3f800000 0 10 10 1 1', 'afade 3f800000 0 10 8 1 1', 'afade 0 0 0 0 1 1',
+                       'afade 0 3f800000 0 0 1 1', 'afade 3f800000 0 10 10 0 1', 'afade 3f800000 0 10 10 1 2',
+                       'afade 3f800000 0 10 10 1 0', 'afade 3f800000 0 10 10 2 1', 'afade 3f800000 0 10 8 0 1',
+                       'afade 3f800000 0 10 8 1 0'])]
+    startup_run.run(c, 'startup_audio_prepare', cases, waive=AUDIO_WAIVE, functions=AUDIO_FUNCTIONS)

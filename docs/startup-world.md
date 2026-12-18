@@ -359,6 +359,26 @@ So the "dispatcher at `0x004992A8`" named on ALBW-143 is the kind-3 tail branch 
 `0x004990C8`. `0x004990C8` is slot +0x10 of the archive object that the kind-3 open makes (vtable `0x006F7024`), called
 from inside that open.
 
+### The other tasks the root prepare makes in place
+
+createTask runs every task's prepare in place, so each task the root prepare makes adds a prepare the first walk
+missed. There are three:
+
+- **An input task (ALBW-147), made first, at `0x004ECAF0`.**
+  - It is made through the framework's slot +0x14 (TaskMgr+0x20, vtable `0x006E0850`; `0x0048E670`), whose slot +0x38
+    (`0x0048E718`) calls createTask.
+  - Factory `0x006887A8` (0xDC bytes, constructor `0x0048D41C`, vtable `0x006F5360`), callback `0x0048D1EC`.
+  - Its prepare, `0x0048D288`, sets up input through nn::hid.
+  - 30 functions in no story, 4.4 KB.
+- **The AudioTask (ALBW-145), at `0x004ECB48`:** this section.
+- **TaskRender (ALBW-148), at `0x004ECCAC`, after `0x004EC564`.**
+  - Its prepare is `0x0014BDE0`: about 116 KB in no story, not classed yet.
+  - Inside it, `0x0014A168` makes 15 screen faders the same way. Their factories come from a table at `0x00796774`,
+    which the static initializer `0x005A7CEC` fills. Every fader's prepare is the empty default `0x0049FA74`.
+
+createTask's other caller `0x004EE6C8` and makeTask's other caller `0x0049D1EC` were not reached in these walks. The
+walks don't resolve every virtual call, so that means not found, not "never".
+
 ### When it runs
 
 **Before the Prepare Thread reaches `0x004EC564`.** The root prepare makes the AudioTask at `0x004ECB48` and calls
