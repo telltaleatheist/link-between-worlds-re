@@ -25,6 +25,10 @@ game runs under the emulator.
   dump checker's are `dumpcheck_*` in `tests/differential/test_dumpcheck.py`: one ledger test for each check in
   `tools/test_dump_check.py` (made-up NCCH images and product codes), with `tools/dump_check.py` and that file as sources. Run
   them through the ledger like the rest; `tools/test_dump_check.py` still runs alone with python3, but a pass there is not recorded.
+- `szsreader_*` in `tests/differential/test_szsreader.py`: `tools/szs_reader.py` opens a file inside the player's dump in memory (RomFS path, Yaz0, SARC, inner
+  file; `--check` and `--find HEXBYTES` on the command line), for tests that need real data. Its own tests build Yaz0 and SARC data themselves; the check
+  of the whole dump reads the file named by `ALBW_DUMP` and is skipped without it. The archives mostly keep no file names, only hashes: an inner file is
+  named by its index and hash.
 - Python with `unicorn` (`pip install unicorn`), a C++ compiler on the path (`CXX`, default `clang++`). The same shape as the
   other rebuilds' differential tests: Python for drawing inputs and comparing, ctypes for the native side.
 
