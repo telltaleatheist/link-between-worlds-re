@@ -12,6 +12,7 @@ namespace albw {
 constexpr int kExitNotPorted = 90;        // notPorted
 constexpr int kExitOriginalFaults = 91;   // originalFaults
 constexpr int kExitGameStopped = 92;      // sdk::panic, the game's own fatal stop
+constexpr int kExitAllThreadsWait = 94;   // sdk::kernel: every game thread waits for ever (the 3DS hangs)
 
 [[noreturn]] void notPorted(uint32_t address);
 

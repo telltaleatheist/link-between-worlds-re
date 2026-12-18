@@ -4,6 +4,7 @@
 #include <cstdio>
 
 #include "game/common/not_ported.h"
+#include "game/sdk/kernel.h"
 
 namespace albw {
 namespace sdk {
@@ -16,7 +17,11 @@ uint64_t standInTick() {
     sStandInTick += kStandInTickStep;
     return sStandInTick;
 }
-uint32_t standInThreadId() { return kStandInThreadId; }
+uint32_t standInThreadIdOf(uint32_t handle) { return kStandInThreadId + (handle - kStandInThreadHandleBase); }
+uint32_t standInThreadId() {
+    const uint32_t handle = kernel::currentThreadHandle();
+    return handle ? standInThreadIdOf(handle) : kStandInThreadId;
+}
 int32_t standInPriority() { return kMainThreadPriority; }
 void standInFsInitialize() {}
 uint32_t standInRomSize(int32_t, int32_t, bool) { return kStandInRomWorkSize; }
@@ -30,18 +35,16 @@ uint32_t standInStartThread(const ThreadStart& start) {
     if (sStartedCount < kMaxStandInThreads)
         sStarted[sStartedCount] = start;
     ++sStartedCount;
-    if (start.handleOut)
-        *start.handleOut = kStandInThreadHandleBase + static_cast<uint32_t>(sStartedCount);
-    return kStandInThreadId + static_cast<uint32_t>(sStartedCount);
+    return kStandInThreadHandleBase + static_cast<uint32_t>(sStartedCount);
 }
 
-Host sHost = {standInTick,        standInThreadId, standInPriority,   standInFsInitialize,
-              standInRomSize,     standInMountRom, standInStartThread};
+Host sHost = {standInTick,    standInThreadId, standInPriority,    standInFsInitialize,
+              standInRomSize, standInMountRom, standInStartThread, standInThreadIdOf};
 
 }  // namespace
 
-const Host kStandIns = {standInTick,    standInThreadId, standInPriority,   standInFsInitialize,
-                        standInRomSize, standInMountRom, standInStartThread};
+const Host kStandIns = {standInTick,    standInThreadId, standInPriority,    standInFsInitialize,
+                        standInRomSize, standInMountRom, standInStartThread, standInThreadIdOf};
 
 const ThreadStart* standInStartedThreads(int32_t* count) {
     *count = sStartedCount < kMaxStandInThreads ? sStartedCount : kMaxStandInThreads;
@@ -70,7 +73,30 @@ namespace os {
 uint64_t GetSystemTick() { return albw::sdk::host().systemTick(); }
 uint32_t GetCurrentThreadId() { return albw::sdk::host().currentThreadId(); }
 int32_t GetCurrentThreadPriority() { return albw::sdk::host().currentThreadPriority(); }
-uint32_t StartThread(const albw::sdk::ThreadStart& start) { return albw::sdk::host().startThread(start); }
+// 0x001042B8: the game's priority as the kernel's. 0 to 0x20 lie 0x20 above; two ranges of large values (nn::os's
+// own, not named) map to 0x18 to 0x3F and 0 to 0x40; anything else is -1, which the kernel refuses.
+int32_t KernelPriority(int32_t priority) {
+    const uint32_t p = static_cast<uint32_t>(priority);
+    if (p <= 0x20)
+        return static_cast<int32_t>(p + 0x20);
+    if (p + 0xAEF62B00u <= 0x27)
+        return static_cast<int32_t>(p + 0xAEF62B00u + 0x18);
+    const uint32_t r = p + 0x93725B00u;
+    return r > 0x40 ? -1 : static_cast<int32_t>(r);
+}
+
+uint32_t StartThread(const albw::sdk::ThreadStart& start) {
+    const uint32_t handle = albw::sdk::host().startThread(start);
+    if (!albw::sdk::kernel::createThread(start.entry, const_cast<void*>(start.argument),
+                                         KernelPriority(start.priority), handle))
+        // sead's start panics on the refusal (0x0049BDE0): its summary is not 3, out of resource
+        albw::sdk::panic("the kernel refused the thread's priority", albw::sdk::kernel::kResultPriorityRefused);
+    if (start.handleOut)
+        *start.handleOut = handle;
+    return albw::sdk::host().threadId(handle);
+}
+void WaitThread(uint32_t handle) { albw::sdk::kernel::waitThread(handle); }
+void SleepThread(int64_t ns) { albw::sdk::kernel::sleepThread(ns); }
 }  // namespace os
 
 namespace fs {

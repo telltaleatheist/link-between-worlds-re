@@ -55,11 +55,13 @@ import block_compare  # noqa: E402
 import startup_gfx  # noqa: E402
 import startup_sound  # noqa: E402
 import gpumem_run  # noqa: E402
+import ctr_kernel  # noqa: E402
 
 ROOT = native.ROOT
 GAME = ['src/game/app/app_framework.cpp', 'src/game/app/main_singletons.cpp', 'src/game/app/resource_root.cpp',
         'src/game/common/not_ported.cpp', 'src/game/graphics/display.cpp', 'src/game/graphics/gpu_memory.cpp',
-        'src/game/graphics/gpu_start.cpp', 'src/game/graphics/gx_allocator.cpp', 'src/game/sdk/ctr_host.cpp',
+        'src/game/graphics/gpu_start.cpp', 'src/game/graphics/gx_allocator.cpp', 'src/game/sdk/ctr_host.cpp', 'src/game/sdk/kernel.cpp',
+        'src/game/sdk/os_sync.cpp',
         'src/game/sdk/gx.cpp', 'src/game/sdk/os_memory.cpp', 'src/game/sead/disposer.cpp', 'src/game/sead/exp_heap.cpp',
         'src/game/sead/file_device.cpp', 'src/game/sead/framework.cpp', 'src/game/sead/heap.cpp',
         'src/game/sead/list.cpp', 'src/game/sead/method_tree.cpp', 'src/game/sead/ptr_array.cpp',
@@ -74,7 +76,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/app/resource_root.h', 'src/game/common/not_ported.h',
                          'src/game/graphics/display.h', 'src/game/graphics/gpu_memory.h', 'src/game/graphics/gpu_start.h',
                          'src/game/graphics/gx_allocator.h', 'src/game/sdk/ctr_host.h', 'src/game/sdk/gx.h',
-                         'src/game/sdk/os_memory.h', 'src/game/sead/critical_section.h', 'src/game/sead/disposer.h',
+                         'src/game/sdk/os_memory.h', 'src/game/sdk/kernel.h', 'src/game/sdk/os_sync.h', 'tests/objects/ctr_kernel.py', 'src/game/sead/critical_section.h', 'src/game/sead/disposer.h',
                          'src/game/sead/exp_heap.h', 'src/game/sead/file_device.h', 'src/game/sead/framework.h',
                          'src/game/sead/heap.h', 'src/game/sead/list.h', 'src/game/sead/ptr_array.h',
                          'src/game/sead/random.h', 'src/game/sead/resource_mgr.h', 'src/game/sead/safe_string.h',
@@ -84,13 +86,14 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/sound/sound_system.h', 'tests/objects/sound_image.h',
                          'tests/objects/startup_sound.py']
 
-EXIT_NOT_PORTED = 90         # albw::notPorted's
-EXIT_ORIGINAL_FAULTS = 91   # albw::originalFaults' exit code (src/game/common/not_ported.h)
+EXIT_NOT_PORTED, EXIT_ORIGINAL_FAULTS, EXIT_GAME_STOPPED, EXIT_ALL_THREADS_WAIT = 90, 91, 92, 94   # not_ported.h's
 MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not taken
 DEVICE, DEVICE_SIZE = 0x14000000, 0x3850000     # the device memory main sizes (os_memory.cpp's figures)
 ROOT_MEMORY, ROOT_MEMORY_SIZE = 0x08040000, 0x20000
 SHARED_PAGE = 0x1FF80000                         # the kernel's shared page: +0x40, APPMEMALLOC
-TLS = arm_original.HEAP + 0x100                  # the thread-local block
+TLS = arm_original.HEAP + 0x100                  # the main thread's thread-local block; thread n's is 0x40 * n on
+TLS_STEP, MAX_THREADS = 0x40, 7
+THREAD_EXIT = arm_original.RETURN + 0x100         # where a started thread's function returns to: the thread ends
 NAME = arm_original.HEAP + 0x300                 # a SafeString "TestHeap"
 NAME_CHARS = arm_original.HEAP + 0x310
 TEXT_NAME = arm_original.HEAP + 0x340           # a SafeString over TEXT_AT, for 'N'
@@ -99,9 +102,9 @@ ARG_AT = arm_original.HEAP + 0x420              # an InitializeArg {heap size, a
 TEXT_AT = arm_original.HEAP + 0x10000           # up to 0x40002 bytes
 ARENA_START = 0x14100000
 BX_LR = 0xE12FFF1E
-LOCK, UNLOCK = 0x0010C0B8, 0x0010EEE0
 HEAP_MGR_PTR, ARENA_PTR, DEVICE_PTR = 0x00715210, 0x00715214, 0x00714A30
 ROOTS, INDEPENDENT, ARENA_FLAG = 0x0079E048, 0x0079E080, 0x007166B0
+HEAP_TREE_LOCK = 0x0079E064                       # HeapMgr's sead::CriticalSection
 THREAD_MGR, RANDOM, RESOURCE_MGR, FILE_DEVICE_MGR, FRAMEWORK = 0x00715430, 0x00715388, 0x007153D0, 0x00714F90, 0x00714FA8
 GX_ALLOCATOR, RESOURCE_ROOT, SINGLETON_B0, SINGLETON_88 = 0x0070BB50, 0x00712538, 0x007125B0, 0x00712588
 SINGLETON_WORD = 0x00712468 + 8                   # main's copy of the second singleton
@@ -113,6 +116,12 @@ SOUND = startup_sound.SOUND                       # the sound system's start
 SOUND_PTR = 0x00711F50                            # its instance and disposer
 IDENTITY = 0x007A96F0                             # the 3x4 identity the static initializer 0x005A8630 writes
 TASK_ROOT = 0x00103C10
+# The operations after the run that drive the Prepare Thread and the first task (thread_op).
+THREAD_OPS = ('send', 'quit', 'wait', 'qw', 'qw20', 'state', 'tbyte', 'treq', 'tentry', 'task', 'ins', 'lock', 'unlock',
+              'tryjam', 'trydq', 'tpool', 'sleep')
+TASK_ARG = arm_original.HEAP + 0x500   # 'task': the heaps {heap, 0, 0, 0, 0, 0} and the argument {heaps, manager, 0}
+# Functions ours stops at as not ported (notPorted), which an operation can reach: the original stops there too.
+NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4]
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
 THREAD_CREATE, TASK_FIRST = 0x00104248, 0x0049E064   # nn::os's thread start; the part that makes the first task
 THREAD_HANDLE_BASE, THREAD_ID_BASE = 0xD000, 0x20    # ctr_host.h's kStandInThreadHandleBase and kStandInThreadId
@@ -172,6 +181,17 @@ TASK_FUNCTIONS = [(0x004A12E0, 0x004A13A8 - 0x004A12E0), (0x0049CE98, 0x30), (0x
                   (0x0049BD4C, 0xF4), (0x00109868, 0x90), (0x0048E140, 0x224), (0x0048E8DC, 0x28),
                   (0x0049A188, 0x404), (0x0049546C, 0x1B0), (0x0049AE90, 0x24), (0x0048E8AC, 0x1C),
                   (0x001096AC, 0x70), (0x00490A18, 0xA0), (0x0049FB60, 0x64), (0x0049FBC4, 0x60)]
+# The Prepare Thread and what it reaches (ALBW-127): its entry and run, the messages, quitting and waiting, the task
+# manager's thread body, change of state and insertion, the heap adjustment, and nn::os's queue, semaphore and lock.
+PREPARE_FUNCTIONS = [(0x0049E3C8, 328), (0x0049DA04, 472), (0x0049D0D8, 272), (0x0049F9C8, 160), (0x0049BBCC, 108),
+                     (0x0049BCB8, 60), (0x0048C0EC, 48), (0x0049BC70, 72), (0x0049BE50, 76), (0x0049BC38, 12),
+                     (0x0049BC44, 44), (0x0048FA94, 28), (0x0068C464, 88), (0x00676500, 48), (0x0048C11C, 40),
+                     (0x0048C098, 40), (0x001103B0, 192), (0x00676328, 128), (0x0067660C, 204), (0x00676478, 136),
+                     (0x006763A8, 208), (0x0067629C, 140), (0x00676530, 200), (0x003CD7B4, 180), (0x003CD868, 120),
+                     (0x0010DEB0, 28), (0x0010818C, 24), (0x0010C0C0, 56), (0x0010BFD4, 40), (0x0010BFFC, 188),
+                     (0x0010C160, 32), (0x0010A938, 84), (0x0048B7E4, 48), (0x0049F7D4, 100), (0x0010C0B8, 8),
+                     (0x0010EEE0, 8), (0x00106388, 12), (0x0010EDBC, 16), (0x00110710, 48),
+                     (0x00106394, 8)]
 _exe = []
 LITS = ['']   # the literals line, set by run()
 
@@ -201,15 +221,15 @@ class _Original:
         from unicorn import UC_HOOK_CODE, UC_HOOK_INTR
         from unicorn import arm_const as A
         self.o, self.uc, self.A, self.code = o, o.uc, A, code
-        self.calls, self.queues, self.skipped = [], {}, []
+        self.calls, self.skipped = [], []
         self.gsp_ok = True
         self.sizes = [400.0, 240.0, 320.0, 240.0]
         self.answers = {}
         self.tick = 0
         handlers = {0x0010DA24: self.on_tick, 0x0010EAE8: self.on_thread_id, 0x0010F228: self.on_priority,
-                    0x001103B0: self.on_queue, 0x00108010: self.on_fs_init, 0x0010D0F4: self.on_rom_size,
+                    0x00108010: self.on_fs_init, 0x0010D0F4: self.on_rom_size,
                     0x0010D150: self.on_mount, 0x001022A0: self.on_using,
-                    0x00101DC4: self.on_control_memory, 0x0010A98C: self.on_panic, THREAD_CREATE: self.on_thread_create, LOCK: None, UNLOCK: None,
+                    0x00101DC4: self.on_control_memory, 0x0010A98C: self.on_panic, THREAD_CREATE: self.on_thread_create,
                     0x003E31E4: self.on_gsp_zero, 0x003E3B9C: self.on_gsp_one, 0x003E3C74: self.on_gsp_zero,
                     0x003E3C28: self.on_gsp_nop, 0x003E3B68: self.on_gsp_nop, 0x006019B4: self.on_gsp_nop,
                     0x003E336C: self.on_gsp_wait, 0x003E3F00: self.on_gsp_lock, 0x003E3F10: self.on_gsp_unlock,
@@ -221,11 +241,17 @@ class _Original:
         self.hooks.append(self.uc.hook_add(UC_HOOK_INTR, self.on_interrupt))
         self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._wrap(self.on_clear), None, 0x00110490, 0x00110490))
         self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._wrap(self.on_task_first), None, TASK_FIRST, TASK_FIRST))
+        self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._wrap(self.on_thread_exit), None, THREAD_EXIT,
+                                           THREAD_EXIT))
+        for a in NOT_PORTED:
+            self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._not_ported, None, a, a))
+        self.kernel = ctr_kernel.Kernel(self.uc, TLS)
+        self.run_watch, self.run_pieces, self.extra_tasks = None, [], []
         self.fw3ds, self.bl, self.created = 0, '', 0
         self.mapped = []
         for at, size in ((DEVICE, DEVICE_SIZE), (ROOT_MEMORY, ROOT_MEMORY_SIZE), (SHARED_PAGE, 0x1000)):
             self.map(at, size)
-        self.saved = o.read(arm_original.DATA, arm_original.up(arm_original.DATA_SIZE) + arm_original.up(arm_original.BSS_SIZE))
+        self.saved = o.data_as_loaded   # as loaded, never what another test in this process left in the shared emulator
         self.zeros = bytes(DEVICE_SIZE)
         self.sound = startup_sound.SoundStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE)
         self.gfx = startup_gfx.GfxStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE, lambda text: self.calls.append(text),
@@ -251,6 +277,7 @@ class _Original:
     def close(self):
         self.gfx.close()
         self.sound.close()
+        self._end_run_watch()
         for h in self.hooks:
             self.uc.hook_del(h)
         for a, v in self.patched.items():
@@ -282,9 +309,10 @@ class _Original:
 
     def on_thread_id(self):
         handle = self.reg(1)
-        if handle == 0xFFFF8000:
+        if handle == 0xFFFF8000:   # the running thread
             self.calls.append('id')
-            self.put(self.reg(0), self.answers['id'])
+            me = self.kernel.current.handle
+            self.put(self.reg(0), THREAD_ID_BASE + me - THREAD_HANDLE_BASE if me else self.answers['id'])
         else:   # a thread the game made: ctr_host.h's stand-in numbers them
             tid = THREAD_ID_BASE + handle - THREAD_HANDLE_BASE
             self.calls.append('tid%x' % tid)
@@ -292,12 +320,29 @@ class _Original:
         self.ret(0)
 
     def on_thread_create(self):   # (the object for the handle, params, entry, argument, [stack top, priority, processor])
+        A = self.A
         self.created += 1
-        sp = self.uc.reg_read(self.A.UC_ARM_REG_SP)
-        self.calls.append('thr%x,%x,%x,%x,%x' % (self.reg(2), self.u32(self.reg(3)), self.stack(0), self.stack(1),
-                                                 self.stack(2)))
-        self.put(self.reg(0), THREAD_HANDLE_BASE + self.created)
+        if self.created > MAX_THREADS:
+            raise Fault('more threads than the test gives thread-local blocks')
+        entry, argument = self.reg(2), self.u32(self.reg(3))
+        top, priority = self.stack(0), self.stack(1)
+        self.calls.append('thr%x,%x,%x,%x,%x' % (entry, argument, top, priority, self.stack(2)))
+        handle, handle_at = THREAD_HANDLE_BASE + self.created, self.reg(0)
+        # Returned (the hooked instruction is skipped once the pc is written), then the kernel may switch. The handle
+        # is stored once the caller has the core again, as nn::os's start stores it after the call (0x00104314).
+        self.uc.reg_write(A.UC_ARM_REG_PC, self.uc.reg_read(A.UC_ARM_REG_LR))
         self.ret(0)
+        made = self.kernel.create(entry, argument, top, kernel_priority(self.code, priority), handle,
+                                  TLS + TLS_STEP * self.created, THREAD_EXIT, self.uc.reg_read(A.UC_ARM_REG_CPSR),
+                                  self.o.fpscr, then=lambda: self.put(handle_at, handle))
+        if made is None:
+            self.ret(ctr_kernel.RESULT_PRIORITY_REFUSED)
+
+    def on_thread_exit(self):
+        self.kernel.thread_exit()
+
+    def _not_ported(self, uc, pc, size, user):
+        raise Fault('notported@%x' % pc)
 
     def on_task_first(self):   # the frame below the stack pointer is what the first task copies three words of
         sp = self.uc.reg_read(self.A.UC_ARM_REG_SP)
@@ -307,9 +352,6 @@ class _Original:
         self.calls.append('prio')
         self.put(self.reg(0), self.answers['prio'])
         self.ret(0)
-
-    def on_queue(self):
-        self.queues[self.reg(0)] = self.reg(2)
 
     def on_fs_init(self):
         self.calls.append('fsinit')
@@ -371,6 +413,11 @@ class _Original:
 
     def on_interrupt(self, uc, number, user):
         pc = uc.reg_read(self.A.UC_ARM_REG_PC)
+        try:
+            if self.kernel.svc(self.u32(pc - 4) & 0xFFFFFF):
+                return
+        except ctr_kernel.Stuck as e:
+            raise Fault('stuck: %s' % e) from e
         self.calls.append('svc@%x' % pc)
         uc.emu_stop()
 
@@ -404,7 +451,7 @@ class _Original:
         o.write(ROOT_MEMORY, bytes(ROOT_MEMORY_SIZE))
         o.write(SHARED_PAGE, bytes(0x1000))
         self.put(SHARED_PAGE + 0x40, 0x04000000)
-        o.write(TLS, bytes(0x40))
+        o.write(TLS, bytes(TLS_STEP * (MAX_THREADS + 1)))
         o.write(NAME, struct.pack('<II', 0x006F5988, NAME_CHARS))
         o.write(NAME_CHARS, b'TestHeap\0')
         self.uc.reg_write(self.A.UC_ARM_REG_C13_C0_3, TLS)
@@ -419,8 +466,12 @@ class _Original:
         self.gfx.abandon()
         self.gsp_ok = True
         self.sizes = [400.0, 240.0, 320.0, 240.0]
+        self._end_run_watch()
+        self.kernel = ctr_kernel.Kernel(self.uc, TLS)
+        # The heap tree's lock, as the static initializer before main makes it (0x005AEC6C calls its constructor)
+        self.call(0x0010B830, [HEAP_TREE_LOCK])
         self.answers = answers
-        self.calls, self.queues, self.skipped, self.tick = [], {}, [], 0
+        self.calls, self.skipped, self.tick = [], [], 0
         self.created, self.bl = 0, ''
 
     # --- running ---
@@ -440,6 +491,8 @@ class _Original:
             raise Fault('stopped@%x' % pc)
 
     def call(self, addr, ints):
+        if self.kernel.current is not self.kernel.main:
+            raise Fault('a call made while the main thread does not hold the core')
         try:
             return self.o.call(addr, ints, max_instructions=2_000_000)[0]
         except RuntimeError as e:
@@ -489,12 +542,15 @@ class _Original:
         watch.start()
         try:
             self.uc.emu_start(STOP, RUN_END, count=20_000_000)
+        except Fault:
+            watch.stop()
+            raise
         except Exception as e:   # noqa: BLE001
             watch.stop()
             raise Fault('fault@%x' % self.uc.reg_read(self.A.UC_ARM_REG_PC)) from e
-        watch.stop()
         pc = self.uc.reg_read(self.A.UC_ARM_REG_PC)
         if pc != RUN_END:
+            watch.stop()
             raise Fault('stopped@%x' % pc)
         after = self.used()
         new = set()
@@ -511,11 +567,86 @@ class _Original:
                 watch.written.discard(base + off + r)
         watch.written.difference_update(range(tm + 0x124, tm + 0x128))
         pieces = sorted(new) + [(fw + 0x1C, 12), (self.u32(THREAD_MGR) + 0x14, 12)]
-        self.bl = block_compare.blocks_line(self.o, watch, pieces)
+        # The watch goes on: each later operation's line is the run's blocks as they are then.
+        self.run_watch, self.run_pieces = watch, pieces
+        self.bl = self.run_line()
         return '-', self.roots(), True
 
     def root(self):
         return self.u32(self.u32(ROOTS + 8)) if self.u32(ROOTS) else 0
+
+    def run_line(self):
+        """The run's blocks as they are now. A started thread's stack is left out: the frames it leaves there are the
+        3DS's (ours runs on a host stack)."""
+        tm = self.u32(self.u32(FRAMEWORK) + 0x1C)
+        t = self.u32(tm + 0x24)
+        if t and self.u32(t + 0x80):
+            self.run_watch.written.difference_update(range(self.u32(t + 0x80), self.u32(t + 0x80) + self.u32(t + 0x54)))
+        return block_compare.blocks_line(self.o, self.run_watch, self.run_pieces)
+
+    def thread_op(self, kind, args):
+        """After the run: the Prepare Thread and the first task driven, and the run's blocks as they are then."""
+        if not self.run_watch:
+            raise Fault('a thread operation before the run')
+        tm = self.u32(self.u32(FRAMEWORK) + 0x1C)
+        t = self.u32(tm + 0x24)
+        tasks = [self.u32(tm + 0x28)] + self.extra_tasks
+        request = self.u32(self.u32(tm + 0x8C) + 4) - 0x94   # the first request of the pool's list
+        answer = '-'
+        if kind == 'send':     # slot +0x0C: message, block type
+            answer = '%x' % self.call(0x0048C0EC, [t, args[0], args[1]])
+        elif kind == 'quit':   # slot +0x18: at the front or not
+            self.call(0x0049BC70, [t, args[0]])
+        elif kind == 'wait':   # slot +0x1C
+            self.call(0x0049BE50, [t])
+        elif kind == 'qw':     # slot +0x24
+            self.call(0x0049BC44, [t, args[0]])
+        elif kind == 'qw20':   # slot +0x20
+            self.call(0x0049BC38, [t, args[0]])
+        elif kind == 'state':  # 0x0049DA04 on task k (0 the first task, then those 'task' made)
+            answer = '%x' % self.call(0x0049DA04, [tm, tasks[args[1] if len(args) > 1 else 0], args[0]])
+        elif kind == 'tbyte':  # a byte of task k set
+            self.o.write(tasks[args[2] if len(args) > 2 else 0] + args[0], bytes([args[1]]))
+        elif kind == 'treq':   # the first request's task set to task k, as 0x0049CEC8 sets a request's
+            self.put(request, tasks[args[0] if args else 0])
+        elif kind == 'tpool':  # the count of the pool's list of requests set
+            self.put(self.u32(tm + 0x8C) + 8, args[0])
+        elif kind == 'sleep':    # the main thread sleeps n nanoseconds (0x00106394, svc 0x0A; 0 a yield)
+            self.call(0x00106394, [args[0] & 0xFFFFFFFF, args[0] >> 32])
+        elif kind == 'lock':     # the manager's lock taken by the main thread, and kept
+            self.call(0x0010C0B8, [tm + 4])
+        elif kind == 'unlock':
+            self.call(0x0010EEE0, [tm + 4])
+        elif kind == 'tryjam':   # the thread's queue (+0x20): a message at the front, not waiting
+            answer = '%x' % self.call(0x00676478, [t + 0x20, args[0]])
+        elif kind == 'trydq':    # the thread's queue: a message taken, not waiting
+            got = self.call(0x0067629C, [t + 0x20, TASK_ARG + 0x40])
+            answer = '%x' % self.u32(TASK_ARG + 0x40) if got else '-'
+        elif kind == 'ins':    # 0x0049D0D8: task k into the manager's list l
+            self.call(0x0049D0D8, [tm, tm + 0x2C + 0xC * args[0], tasks[args[1]]])
+        elif kind == 'task':   # another NullFaderTask (0x0048E8DC) in the manager's heap, its priority (+0x61) p
+            heap = self.u32(tm + 0x74 + 4 * self.u32(tm + 0x88))
+            self.o.write(TASK_ARG, struct.pack('<6I', heap, 0, 0, 0, 0, 0))
+            self.o.write(TASK_ARG + 0x20, struct.pack('<3I', TASK_ARG, tm, 0))
+            block = self.call(0x0010CF28, [0x1EC, heap, 4])
+            if not block:
+                raise Fault('no room for another task')
+            self.call(0x0048E8DC, [block, TASK_ARG + 0x20])
+            self.o.write(block + 0x61, bytes([args[0]]))
+            self.extra_tasks.append(block)
+            self.run_pieces.append((block, 0x1EC))
+            answer = '%x' % block
+        elif kind == 'tentry':   # the first request's heap entry i asks for an adjustment, after a block of n bytes
+            entry = request + 4 + 8 + 0x14 * args[0]
+            self.o.write(entry + 0x10, b'\x01')
+            self.put(entry + 0xC, args[1])
+        self.bl = self.run_line()
+        return answer, self.roots(), False
+
+    def _end_run_watch(self):
+        if self.run_watch:
+            self.run_watch.stop()
+        self.run_watch, self.run_pieces, self.extra_tasks = None, [], []
 
     def op(self, op):
         """One operation: its answer and the heaps whose trees the state lists (and whether the framework goes in)."""
@@ -590,6 +721,8 @@ class _Original:
             return '-', [], False
         if kind == 'run':
             return self.do_run()
+        if kind in THREAD_OPS:
+            return self.thread_op(kind, [int(w, 16) for w in rest.split()])
         if kind == 'd':
             self.call(0x001060C0, [n])
             return '-', [], False
@@ -716,7 +849,7 @@ class _Original:
                                       u(TLS + 4 * u(m + 0x24)))
         t = u(m + 0x20)
         if t:
-            out += ' M%x,%x,%s,%x,%x,%s' % (t, u(t + 4), self.cstr(u(t + 0x14)), u(t + 0x1C), self.queues.get(t + 0x20, 0),
+            out += ' M%x,%x,%s,%x,%x,%s' % (t, u(t + 4), self.cstr(u(t + 0x14)), u(t + 0x1C), u(t + 0x40),
                                            ','.join('%x' % (self.u8(t + off) if off == 0x6C else u(t + off))
                                                     for off in range(0x54, 0x8C, 4)))
         return out
@@ -894,7 +1027,8 @@ def literals_line(code):
     for text in LITERALS:
         at = TEXT_AT_CODE[text] if text in TEXT_AT_CODE else 0x100000 + 1 + code.find(b'\0' + text.encode() + b'\0')
         items.append('%x:%s' % (at, text.encode().hex()))
-    return 'lits ' + ' '.join(items) + '\n'
+    # Then where each thread's thread-local block is, which a held lock names as its owner.
+    return 'lits ' + ' '.join(items) + '\n' + 'tls %x %x %x\n' % (TLS, TLS_STEP, THREAD_HANDLE_BASE)
 
 
 def sound_short_sizes(answers):
@@ -964,6 +1098,43 @@ def _sound_part(line):
 
 def header(answers):
     return 'prio %x id %x rom %x\n' % (answers['prio'], answers['id'], answers['rom']) + LITS[0]
+
+
+_PRIORITY_UC = []
+
+
+def kernel_priority(code, priority):
+    """nn::os's mapping of the game's thread priority to the kernel's, run as the original's own instructions
+    (0x001042B8 to 0x001042F0, inside the thread start the test hooks whole) in an emulator of its own."""
+    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_ARM
+    from unicorn import arm_const as A
+    if not _PRIORITY_UC:
+        uc = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+        uc.mem_map(0x00104000, 0x1000)
+        uc.mem_write(0x00104000, code[0x4000:0x5000])
+        uc.mem_map(0x00200000, 0x1000)   # its stack: one word written
+        _PRIORITY_UC.append(uc)
+    uc = _PRIORITY_UC[0]
+    uc.reg_write(A.UC_ARM_REG_SP, 0x00200800)
+    uc.reg_write(A.UC_ARM_REG_R5, priority & 0xFFFFFFFF)
+    uc.emu_start(0x001042B8, 0x001042F0)
+    r0 = uc.reg_read(A.UC_ARM_REG_R0)
+    return r0 - (1 << 32) if r0 >> 31 else r0
+
+
+def _same_stop(fault, code, stderr):
+    """Whether ours stopped as the original did: a fault at the same address, the same function not ported, or every
+    game thread waiting for ever."""
+    kind, _, at = fault.partition('@')
+    if kind == 'fault':
+        return code == EXIT_ORIGINAL_FAULTS and ('the original faults at 0x%08X' % int(at, 16)) in stderr
+    if kind in ('notported', 'unported'):
+        return code == EXIT_NOT_PORTED and ('function at 0x%08X is not ported' % int(at, 16)) in stderr
+    if fault.startswith('panic '):   # the game's own stop (0x0010A98C) with the same result
+        return code == EXIT_GAME_STOPPED and ('(result 0x%08X)' % int(fault.split()[1], 16)) in stderr
+    if fault.startswith('stuck: every game thread'):
+        return code == EXIT_ALL_THREADS_WAIT
+    return False
 
 
 def run(c, name, cases, waive=(), functions=None):
@@ -1039,13 +1210,8 @@ def run(c, name, cases, waive=(), functions=None):
                 break
         else:
             c.check(len(got) >= len(lines), '%s: ours answered %d of %d' % (what, len(got), len(lines)))
-        if fault and fault.startswith('unported@'):   # a function ours does not have yet: it stops naming it
-            ok = r.returncode == EXIT_NOT_PORTED and ('function at 0x%08X is not ported' % int(fault[9:], 16)) in r.stderr
-            c.check(ok, '%s: the original reached an unported function (%s); ours: exit %d, %s'
-                    % (what, fault, r.returncode, r.stderr.strip()[-300:]))
-        elif fault:
-            ok = r.returncode == EXIT_ORIGINAL_FAULTS and fault.startswith('fault@') and \
-                ('the original faults at 0x%08X' % int(fault[6:], 16)) in r.stderr
+        if fault:
+            ok = _same_stop(fault, r.returncode, r.stderr)
             c.check(ok, '%s: the original stopped (%s); ours: exit %d, %s' % (what, fault, r.returncode,
                                                                               r.stderr.strip()[-300:]))
         else:

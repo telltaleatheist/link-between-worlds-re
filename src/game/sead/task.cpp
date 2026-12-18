@@ -1,7 +1,10 @@
 // sead's tasks, decompiled by hand (task.h).
 #include "game/sead/task.h"
 
+#include <cstdio>
+
 #include "game/common/not_ported.h"
+#include "game/sead/heap.h"
 
 namespace sead {
 
@@ -9,14 +12,60 @@ namespace sead {
 TaskDelegateHolder::TaskDelegateHolder(Task* task, uint32_t address3ds)
     : IDisposer(address3ds), self18(this), delegate(task, &Task::holderFunction) {}
 
-void Task::prepare() { albw::notPorted(0x0048DBB0); }
+void Task::prepareMethod() { albw::notPorted(0x0048DBB0); }
 void Task::calc() { albw::notPorted(0x0048DD08); }
 void Task::holderFunction() { albw::notPorted(0x0048D934); }
+void Task::pauseCalc(bool) { albw::notPorted(0x0048E0B0); }
+void Task::enter() { albw::notPorted(0x0048DCD0); }
+void Task::attachCalc() { albw::notPorted(0x0048D960); }
+void Task::detachCalc() { albw::notPorted(0x0048D9C8); }
+
+namespace {
+
+[[noreturn]] void pureVirtual(const char* slot) {
+    char line[96];
+    std::snprintf(line, sizeof line, "the game stopped: sead::TaskBase's pure virtual function (slot %s) was called", slot);
+    albw::stopProgram(albw::kExitGameStopped, line);
+}
+
+}  // namespace
 
 // 0x00109868
 TaskBase::TaskBase(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds)
-    : IDisposer(address3ds), name(name_), self3C(this), made(arg), taskMgr(mgr) {
+    : IDisposer(address3ds), name(name_), made(arg), taskMgr(mgr) {
     treeNode.data = this;
+}
+
+void TaskBase::pauseCalc(bool) { pureVirtual("+0x10"); }
+void TaskBase::pauseDraw(bool) { pureVirtual("+0x14"); }
+void TaskBase::prepare() {}   // 0x0049FA74
+void TaskBase::enter() {}     // 0x0049FA6C
+void TaskBase::exit() {}      // 0x0049FA68
+void TaskBase::attachCalc() { pureVirtual("+0x3C"); }
+void TaskBase::attachDraw() { pureVirtual("+0x40"); }
+void TaskBase::detachCalc() { pureVirtual("+0x44"); }
+void TaskBase::detachDraw() { pureVirtual("+0x48"); }
+
+// 0x0049F7D4
+void TaskBase::enterCommon() {
+    attachCalc();
+    attachDraw();
+    pauseCalc(false);
+    pauseDraw(false);
+    enter();
+}
+
+// 0x0049F9C8
+void TaskBase::adjustHeap(int32_t index, uint32_t size) {
+    Heap* heap = static_cast<uint32_t>(HeapMgr::sRootHeaps.count) > static_cast<uint32_t>(index) ? made.heaps[index]
+                                                                                                : made.heaps[0];
+    if (!heap || made.heapAdjusted[index] == 1)
+        return;
+    made.heapAdjusted[index] = 1;
+    void* block = size != 0 ? heap->tryAlloc(size, 4, size) : nullptr;   // slot +0x18
+    heap->adjust();                                                 // slot +0x14
+    if (block)
+        heap->free(block);                                          // slot +0x1C
 }
 
 // 0x0048E140. The two method tree nodes join the heap holding the task, after the delegate holder, as the original

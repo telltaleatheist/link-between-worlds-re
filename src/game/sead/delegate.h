@@ -35,6 +35,35 @@ public:
     Method method = nullptr;    // +0x08
 };
 
+// sead's two-argument delegates (the same 0x10 bytes): the call passes both arguments on to the member function.
+template <class A1, class A2>
+class IDelegate2 {
+public:
+    virtual void invoke(A1 a1, A2 a2) = 0;   // slot 0 (+0x00)
+
+protected:
+    ~IDelegate2() = default;
+};
+
+// sead::Delegate2<T, A1, A2> (vtable 0x006F7D28 for the task manager's): invoke 0x0068C464, nothing without an object
+// or a method.
+template <class T, class A1, class A2>
+class Delegate2 : public IDelegate2<A1, A2> {
+public:
+    static constexpr uint32_t k3dsSize = 0x10;
+    using Method = void (T::*)(A1, A2);
+
+    Delegate2(T* object_, Method method_) : object(object_), method(method_) {}
+
+    void invoke(A1 a1, A2 a2) override {
+        if (object && method)
+            (object->*method)(a1, a2);
+    }
+
+    T* object = nullptr;        // +0x04
+    Method method = nullptr;    // +0x08
+};
+
 }  // namespace sead
 
 #endif

@@ -1,6 +1,8 @@
 // sead's thread manager and main thread, decompiled by hand (docs/native-objects.md, "The start-up").
 #include "game/sead/thread.h"
 
+#include <cstring>
+
 #include "game/common/not_ported.h"
 #include "game/sdk/ctr_host.h"
 #include "game/sead/heap.h"
@@ -19,16 +21,41 @@ ThreadMgr* ThreadMgr::sInstance;
 SingletonDisposer<ThreadMgr>* ThreadMgr::sSingletonDisposer_;
 
 // 0x0010F924 sead::MessageQueue::MessageQueue
-MessageQueue::MessageQueue() : buffer(nullptr), capacity(0) {}
+MessageQueue::MessageQueue() {}
 
-// 0x0010F8E8 sead::MessageQueue::allocate. FIX (A): the 3DS's blocking queue over the buffer (0x001103B0) is not
-// made; the capacity is kept for the host's queue.
+// 0x0010F8E8 sead::MessageQueue::allocate
 void MessageQueue::allocate(int32_t size, Heap* heap) {
     if (size <= 0)
         return;
-    buffer = static_cast<intptr_t*>(
-        allocFromHeap(static_cast<uint32_t>(size) * 4, heap, 4, static_cast<std::size_t>(size) * sizeof(intptr_t)));
-    capacity = size;
+    buffer = static_cast<Element*>(
+        allocFromHeap(static_cast<uint32_t>(size) * 4, heap, 4, static_cast<std::size_t>(size) * sizeof(Element)));
+    if (buffer)   // zeros where the 3DS leaves the heap's bytes: nothing reads a slot before it is written
+        std::memset(buffer, 0, static_cast<std::size_t>(size) * sizeof(Element));
+    queue.Initialize(buffer, size);
+}
+
+// 0x0048C11C
+bool MessageQueue::push(Element message, BlockType block) {
+    if (block != BlockType::Blocking)
+        return queue.TryEnqueue(message);
+    queue.Enqueue(message);
+    return true;
+}
+
+// 0x0048C098
+bool MessageQueue::jam(Element message, BlockType block) {
+    if (block != BlockType::Blocking)
+        return queue.TryJam(message);
+    queue.Jam(message);
+    return true;
+}
+
+// 0x00676500
+MessageQueue::Element MessageQueue::pop(BlockType block) {
+    if (block == BlockType::Blocking)
+        return queue.Dequeue();
+    Element message;
+    return queue.TryDequeue(&message) ? message : 0;
 }
 
 Thread::Thread() : IDisposer(0u) {}
@@ -65,9 +92,71 @@ Thread::Thread(const char* name_, Heap* heap, const Params& params, uint32_t add
 }
 
 // 0x0049BBCC
-void Thread::threadEntry(void*) {
-    albw::notPorted(0x0049BBCC);
+void Thread::threadEntry(void* argument) {
+    Thread* t = static_cast<Thread*>(argument);
+    ThreadMgr::instance()->setCurrentThread(t);
+    t->threadId = nn::os::GetCurrentThreadId();   // 0x0010EAE8; a failure would panic (0x0010A98C)
+    t->m78 = 1;
+    t->run();
+    t->m78 = 3;
 }
+
+// 0x0049BCB8
+void Thread::run() {
+    for (;;) {
+        const MessageQueue::Element message = messageQueue.pop(static_cast<MessageQueue::BlockType>(m6C));
+        if (message == m70)
+            return;
+        calc(message);
+    }
+}
+
+// 0x0048C0EC
+bool Thread::sendMessage(MessageQueue::Element message, MessageQueue::BlockType block) {
+    if (message == 0 || m78 == 3 || m78 == 4 || message == m70)
+        return false;
+    return messageQueue.push(message, block);
+}
+
+// 0x0049BC70
+void Thread::quit(bool isJam) {
+    if (m78 == 3 || m78 == 4)
+        return;
+    if (m78 == 1)
+        m78 = 2;
+    if (isJam)
+        messageQueue.jam(m70, MessageQueue::BlockType::Blocking);
+    else
+        messageQueue.push(m70, MessageQueue::BlockType::Blocking);
+}
+
+// 0x0049BE50
+void Thread::waitDone() {
+    if (m78 == 0 || m78 == 4)
+        return;
+    if (!osObject)
+        albw::originalFaults(0x0049BE68, "no OS thread object");
+    nn::os::WaitThread(osObject->handle);   // svc 0x24 with no timeout; a failure would panic (0x0010A98C)
+    osObject->made = 1;
+    m78 = 4;
+}
+
+// 0x0049BC38
+void Thread::quitAndWaitDoneThroughSlot24(bool isJam) { quitAndWaitDone(isJam); }
+
+// 0x0049BC44
+void Thread::quitAndWaitDone(bool isJam) {
+    quit(isJam);
+    waitDone();
+}
+
+// Slot +0x3C of sead::Thread's vtable is the pure-virtual entry: the 3DS stops there.
+void Thread::calc(MessageQueue::Element) {
+    albw::stopProgram(albw::kExitGameStopped, "the game stopped: sead::Thread's pure virtual function (slot +0x3C) was called");
+}
+
+// 0x0048FA94
+void DelegateThread::calc(MessageQueue::Element message) { delegate->invoke(this, message); }
 
 // 0x0049BD4C
 bool Thread::start() {

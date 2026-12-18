@@ -396,7 +396,9 @@ layer, so game code can't link against `src/platform`. What each call does now:
 | thread id | 0x0010EAE8 (svc 0x37) | stand-in 0x20 |
 | thread priority | 0x0010F228 (svc 0x0B) | stand-in 0x30, the exheader's main thread priority |
 | thread-local slot | 0x0010EDCC, 0x0010EDBC, 0x0010E294 (TLS through CP15) | a C++ `thread_local`; the manager keeps no slot index (+0x24) |
-| blocking queue | 0x001103B0 (nn::os) | not made; the buffer and its size are kept |
+| blocking queue, light semaphore, critical section | 0x001103B0 and the rest (nn::os) | ported (`src/game/sdk/os_sync.h`; "Threads") |
+| thread start | 0x00104248 (svc 0x08) | the host starts it (`startThread`, answering a handle, then `threadId` for its id) and the kernel runs it (`src/game/sdk/kernel.h`); stand-in handles 0xD001 on, ids 0x21 on |
+| address arbiter, sleep, wait for a thread | svc 0x22, 0x0A, 0x24 | the kernel ("Threads") |
 | nn::fs start, RomFS work size, mount | 0x00108010, 0x0010D0F4, 0x0010D150 | stand-ins: nothing, 0x1000 bytes, success. The player's RomFS is read by `src/platform/fs`, not through this mount. What size the original asks for is not checked (it is worked out from the RomFS, 0x0010DC6C) |
 | panic | 0x0010A98C | `albw::sdk::panic`: stops with the result code. Not reached: no stand-in fails |
 
@@ -497,8 +499,8 @@ priorities. The branches no case reaches are listed in the test with their reaso
 - **ALBW-118 and ALBW-119:** the GPU memory manager (about 25 KB) and the sound system, surveyed.
 
 Also: the managers' teardown (the destructors listed above, 0x00102130 unmounting "rom", operator delete 0x0058FA08); the
-RomFS work size worked out from the RomFS (0x0010DC6C); the threads' blocking queue and the 3DS thread services; the
-Prepare Thread's body (0x0049BBCC, which runs the delegate 0x0049E3C8).
+RomFS work size worked out from the RomFS (0x0010DC6C). The Prepare Thread's body and the 3DS thread services are ported
+("Threads", ALBW-127), up to the task root's prepare (0x004ECA48, ALBW-134).
 
 ### The sound system's start (ALBW-125)
 
@@ -518,6 +520,134 @@ Objects whose disposer joins a heap (`Entry109994`, `Part10A464`, the critical s
 take their own 3DS address at construction (`ObjArray::constructAllAt`, `newAt` in `sound_system.cpp`), so the heap's
 disposer list holds the original's addresses in the original's order.
 
+### Threads (ALBW-127)
+
+**One core, strict priority.** The exheader puts every game thread on the application core: ideal processor 0, affinity
+mask 1, the main thread at priority 0x30. So only one game thread runs at a time. The kernel runs the ready thread of
+the highest priority (the lowest number), and a thread keeps the core until it waits, ends or is outranked.
+`src/game/sdk/kernel.h` models exactly that, on every host and in the tests: - each game thread is a host thread
+(`std::thread`), but only the one holding the core runs; - the core changes hands under one mutex, at the 3DS's switch
+points only; - the platform host and the test host differ only in the handles and ids the host table answers
+(`ctr_host.h`), so the   game's threads interleave the same way on every machine and every run.
+
+**The switch points.** The core changes hands only at these points: - **A thread starts** (svc 0x08, from nn::os's start
+0x00104248). A new thread that outranks the caller runs before the start returns; the Prepare Thread does not (below).
+- **ArbitrateAddress** (svc 0x22, nn::os's one arbiter, handle at
+0x00716130). A wait (type 1, when the word is below the   value) gives the core away. A signal (type 0) makes up to `n`
+waiters ready, the highest priority first and the   earliest to wait first among equals, and one that outranks the
+caller takes the core at once. - **SleepThread** (svc 0x0A). 0 is a yield: the thread goes behind the ready threads of
+its own priority, and a lower one   never runs. More than 0 waits that many nanoseconds of virtual time (below). -
+**WaitSynchronization1 on a thread's handle** (svc 0x24, no timeout; sead's `waitDone`, 0x0049BE50). The caller waits
+until that thread ends, and a thread's end wakes the threads waiting for it. - **A timeout reached or an OS event
+signalled.** These wakes are involuntary: a higher-priority thread whose timeout   expires or whose event the OS signals
+(vblank, a GSP interrupt, a DSP event) preempts whatever runs. They happen only   where virtual time advances.
+
+Threads of equal priority take turns only at these points. Whether the 3DS's kernel also rotates them on a timer is not
+checked. No two game threads share a priority so far.
+
+**Where virtual time advances.** The kernel's clock (`kernel::virtualTimeNs`) moves at one point only today: when every
+game thread waits and at least one waits with a timeout. It moves to the earliest timeout, and the threads due by then
+become ready in the order of their timeouts; the highest priority runs. When every game thread waits with no timeout,
+the 3DS would hang: ours stops with code 94 (below).
+
+When the frame loop is ported (ALBW-117 on), virtual time will also advance at the start of each 1/60 s logic step, as
+the clock takes the step (`docs/clock.md`), to that step's time. Then, in the 3DS's order:
+1. the timeouts due by that time are reached;
+2. the step's OS events (the refresh signal, decision #812) are signalled;
+3. the highest-priority ready thread runs.
+
+The order among the events themselves (vblank, GSP, DSP) is read from the 3DS's code when each event is ported: not
+checked yet. Inside a step virtual time stands still, so a thread that sleeps wakes at a step boundary.
+
+**Which threads join.** Only threads that run game code join the scheduler. So far there are two:
+
+| Thread | Priority | Entry | Made by |
+|---|---|---|---|
+| main | 0x30 (the exheader's) | main, 0x00100F68 | the host: the first host thread to ask the kernel for anything is adopted as main |
+| Prepare Thread | 0x31 (sead's 0x11: 0x0049E108 turns the manager's priority word -1 into 0x11) | 0x0049BBCC | 0x0049E064 in the framework's run, started by 0x0049BD4C on processor -2 |
+
+**Priorities are mapped before the kernel sees them.** nn::os's start (0x001042B8 to 0x001042EC) turns the priority
+sead gives it into the kernel's: 0 to 0x20 become 0x20 to 0x40; two ranges of very large values (0x5109D500 to
+0x5109D527, and 0x6C8DA500 to 0x6C8DA540) become 0x18 to 0x3F and 0 to 0x40; anything else becomes -1. Ours is
+`nn::os::KernelPriority` (`ctr_host.cpp`); the test runs the original's own instructions for it. So the Prepare
+Thread, sead's 0x11, is the kernel's 0x31, one below the main thread's 0x30: it never takes the core from the main
+thread, and runs only while the main thread waits (a sleep or yield, a wait for the thread's end, a wait for room in its
+queue or for a lock it holds).
+
+**A priority the kernel refuses.** The kernel refuses a priority outside 0 to 0x3F (the mapping's -1 and 0x40, from
+sead's 0x20 and up or a negative one): no thread is made, and nn::os answers the refusal. sead's start (0x0049BDC8)
+stops the game (0x0010A98C, exit 92) on any failure but "out of resource". Both sides model the refusal this way, with
+one placeholder result, 0xE0E01BFD (`kernel::kResultPriorityRefused`). The kernel's real check (the range, and any
+check against the process's own limit) and the result it answers: not checked. 3dbrew's page on the calls refused an
+automated read.
+
+Our platform threads stay outside it: the SDL audio callback and any render or file threads of ours. They never call the
+kernel, so they never wait for the core or hold up a game thread's hand-off. A host thread that is not a game thread and
+calls the kernel stops the program, so a slip shows at once. The 3DS's sound library runs threads of its own at their
+own priorities. When those are ported they join the scheduler like the Prepare Thread, started through the host table.
+
+**File reads are instant.** A read of the player's RomFS returns in the same step, with no switch of thread. The 3DS's
+reads took as long as the card took, and the order in which other threads ran meanwhile was never fixed. One
+consequence: anything that advances once per frame during a load (the frame counter, per-frame random draws, music
+ramps) advances zero frames for us. That is one valid outcome among the 3DS's many, not a departure, but players and
+speedrunners may ask about it. No known trick depends on a load's length (none known to us; not checked with players).
+
+**nn::os's locks, semaphores and queues** (`src/game/sdk/os_sync.h`) are ported as the game's code has them: the same
+words, changed in the same steps, waiting and waking through the arbiter.
+- `CriticalSection`, 0xC bytes: the counter is 1 when free and -(1 + n) when held with n waiting.
+  0x0010C0C0, 0x0010BFD4 and 0x0010BFFC enter; 0x0010C160 and 0x0010A938 leave; 0x0010DEB0 initializes.
+  sead's critical section (`src/game/sead/critical_section.h`) holds one at +0x10 and locks through it.
+- `LightSemaphore`, 8 bytes: 0x003CD7B4 acquires; 0x003CD868 releases, clamped to its most.
+- `BlockingQueue`, 0x34 bytes, in sead's message queue at +4: 0x001103B0 initializes; 0x00676328, 0x0067660C,
+  0x00676478 and 0x006763A8 send and jam, with and without waiting; 0x0067629C and 0x00676530 receive.
+  The index arithmetic is 0x00110710's unsigned remainder.
+
+The 3DS's exclusive loads and stores need no counterpart: one game thread runs at a time, and the core changes hands
+under the kernel's mutex, which also orders memory. A lock's owner is the holding thread's identity (the 3DS keeps its
+TLS address there; the test writes that address).
+
+**The Prepare Thread** (0x0049BBCC) sets itself as the running thread (0x0010EDBC), asks its id (+0x74), marks itself
+started (+0x78 = 1), runs 0x0049BCB8 and marks itself ended (3). 0x0049BCB8 receives a message (waiting: +0x6C is 0)
+until it gets the quit message (+0x70), and hands each other one to `calc` (slot +0x3C). The `DelegateThread`'s calc
+invokes its delegate, the task manager's 0x0049E3C8: 1. under the manager's lock, it takes the first task of list 0; 2.
+it makes the task's heap current, when the task has one; 3. it calls the task's prepare (slot +0x28); 4. it finds the
+task's request in the pool; 5. it adjusts the task's heap in each root heap the request asks for (0x0049F9C8); 6. it
+sets the task's state to 2, restores the heap and yields (0x00106388).
+
+Quitting (0x0049BC70) marks the thread told to quit (2) and sends the quit message, jammed at the front or pushed at the
+back, waiting for room. `waitDone` (0x0049BE50) waits for the thread's end and marks it waited for (4); slot +0x24
+(0x0049BC44) does both, and slot +0x20 (0x0049BC38) calls slot +0x24.
+
+The task manager's change of state (0x0049DA04) holds the manager's lock throughout. For state 1 it files the task in
+list 0 (0x0049D0D8, before the first task of lower priority, +0x61) and then sends message 1 without waiting. The thread
+is below the caller, so the send only queues the message; the caller unlocks and goes on. The thread first runs when the
+main thread next waits (in the game, its first sleep or yield in slot +0x58's loop, not ported yet), takes the message,
+takes the manager's lock and runs the prepare. Ours does the same in the same order, because the scheduler and the lock
+are the 3DS's.
+
+What it reaches that is not ported yet stops with its address:
+- the task root's prepare (0x004ECA48, about 39.5 KB; surveyed in ALBW-134);
+- `sead::Task`'s calc attach and detach (0x0048D960, 0x0048D9C8), its pause (0x0048E0B0) and its enter (0x0048DCD0);
+- the resource manager's list walk (0x0049F6F4).
+
+**The test** (`startup_prepare_thread`, in `tests/differential/test_startup.py`) runs the original with the 3DS's kernel
+modelled in the harness (`tests/objects/ctr_kernel.py`): the same rules as `kernel.cpp`, each thread's registers swapped
+in and out of Unicorn, a TLS block per thread. The original's own nn::os code runs; the harness answers only svcs 0x0A,
+0x22 and 0x24. After the run, each case drives the thread and the first task, and compares the run's blocks after every
+operation; the main thread sleeps or yields (0x00106394) to let the thread run: - messages, some of them refused; - quitting at the front and the back, and waiting for the end once, twice,
+or before any quit (a hang); - changes of state, from each state to each, including the thread taking the task at once;
+- a request found or missing, and heap adjustments asked for, with and without a size, twice; - insertion of tasks of
+equal and different priorities; - the queue filled while the thread waits for the manager's lock, a send refused, and a
+waiting send that hangs.
+
+A stop on one side must be the same stop on the other: a fault at the same address, the same function not ported, or the
+hang. The branches no case reaches are listed in the test with their reasons.
+
+`ctr_kernel.Kernel(uc, main_tls)` is meant to be reused, for ALBW-134's survey to run the original past the run:
+- `create(...)` from the hook of nn::os's thread start;
+- `svc(number)` from the interrupt hook;
+- `thread_exit()` from a hook at the address a started thread returns to.
+
 ### Stops and their exit codes
 
 A deliberate stop prints one line to stderr, flushes stdout and stderr, and ends the program with `std::_Exit` and a
@@ -531,10 +661,13 @@ exits with a code leaves neither.
 | 91 | `albw::originalFaults`: the original faults here (FIX (A)) | `the original faults at 0x… here: <what>` |
 | 92 | `albw::sdk::panic`: the game's own fatal stop (nn::dbg's panic, 0x0010A98C) | `the game stopped: <what> (result 0x…)` |
 | 93 | a test program faulted (`tests/native/quiet_faults.h`) | `the test program faulted: <signal> [at 0x…]` |
+| 94 | `albw::sdk::kernel`: every game thread waits with no timeout, where the 3DS would hang ("Threads") | `every game thread is waiting with no timeout: the 3DS would hang here` |
 
 The tests that expect a stop check the code and the line:
 - `startup_chain` wants 91 and the faulting address for each case where the original faults.
-- `quiet_faults` builds a small program and ends it each way: the three stops, a write through null, and a raised SIGBUS,
+- `startup_prepare_thread` wants 90 and the function's address where the original reaches a function ours has not ported,
+  and 94 where the original's threads all wait.
+- `quiet_faults` builds a small program and ends it each way: the four stops, a write through null, and a raised SIGBUS,
   SIGFPE, SIGILL and SIGABRT. On macOS it also checks that no crash report appears for that program.
 
 Code 93 is for the test programs that the differential tests start as child processes to run game code or the

@@ -86,9 +86,11 @@ def tasks(c):
     0x0049FA78, 0x0049DC40), its Prepare Thread (0x0049E064, 0x0048FAB0, 0x0049BEAC, started through 0x0049BD4C), its first
     task (0x0048E8DC, 0x0048E140, 0x00109868) and its pool of requests. The heap tree and every block the run allocates
     (written out by tests/objects/tasks_image.cpp) are compared, with the Prepare Thread's start and the thread's id as
-    the host table is asked for them, and the run's second argument (the thread's stack size and priority) set each way."""
+    the host table is asked for them, and the run's second argument (the thread's stack size and priority) set each way.
+    nn::os maps the priority to the kernel's (0x001042B8): the default 0x11 is 0x31, below the main thread, and waits
+    for the core; 5 is 0x25 and runs at once, to its first wait; 0x20, 0x22 and -2 are refused, and the game panics."""
     ops = [['run'], ['a2 4000 -1', 'run'], ['a2 0 20', 'run'], ['a2 6000 22', 'run'], ['a2 0 0', 'run'],
-           ['a2 0 -2', 'run']]
+           ['a2 0 -2', 'run'], ['a2 0 5', 'run']]
     cases = [(NORMAL, o) for o in ops]
     cases += [({'prio': 0x10, 'id': 7, 'rom': 0x2000}, ['run'])]
     startup_run.run(c, 'startup_tasks', cases, waive=TASK_WAIVE, functions=startup_run.TASK_FUNCTIONS)
@@ -122,6 +124,61 @@ GFX_FUNCTIONS = [(0x00322CF4, 0x003230E4 - 0x00322CF4), (0x0032312C, 0x00323158 
                  (0x0048B040, 96), (0x0049F3DC, 52), (0x0049F2C4, 256), (0x0057EAC0, 60), (0x001139F8, 60),
                  (0x00600660, 80), (0x006006B0, 0x00600970 - 0x006006B0), (0x00600F7C, 0x00601054 - 0x00600F7C),
                  (0x006011D8, 0x00601354 - 0x006011D8)]
+
+# With the thread held at the manager's lock: the first message taken while the main thread sleeps, then 32 fill the
+# queue and one more is refused.
+FULL = ['send 1 1', 'sleep 1'] + ['send 1 1'] * 0x21
+
+
+@test('startup_prepare_thread', sources=startup_run.SOURCES + ME)
+def prepare_thread(c):
+    """The Prepare Thread after the framework's run, the 3DS's kernel modelled on both sides (one core, strict
+    priority: src/game/sdk/kernel.cpp, tests/objects/ctr_kernel.py). Its kernel priority is 0x31, below the main
+    thread's 0x30, so it runs only while the main thread waits: here when the main thread sleeps (0x00106394), waits
+    for it, or waits for room in its queue. It starts, waits on its queue (0x00676500) and runs the task manager's
+    body (0x0049E3C8) on each message; messages queued before it first runs, messages refused (0x0048C0EC), quitting
+    (0x0049BC70) before and after it ran, and waiting for its end (0x0049BE50, 0x0049BC44, 0x0049BC38); the first
+    task's changes of state (0x0049DA04), the thread finding the task's request and adjusting its heaps (0x0049F9C8);
+    insertion by priority (0x0049D0D8); the queue filled while the thread waits for the manager's lock, a woken waiter
+    finding the lock taken again, a yield that never lets the thread run, and the two hangs the 3DS would have. The
+    run's blocks are compared after every operation."""
+    ops = [['run', 'send 5 1', 'send 0 1', 'send 3 0', 'sleep 1', 'qw 0', 'send 2 1', 'quit 0'],
+           ['run', 'sleep 1', 'send 5 1', 'sleep 1', 'quit 1', 'wait', 'wait'],
+           ['run', 'qw20 0'],
+           ['run', 'sleep 1', 'quit 0', 'send 4 1', 'quit 1', 'sleep 1'],
+           ['run', 'sleep 1', 'wait'],
+           ['run', 'tbyte 60 0', 'state 1', 'sleep 1'],
+           ['run', 'tbyte 60 0', 'treq', 'state 1', 'state 1', 'sleep 1', 'state 4'],
+           ['run', 'tbyte 60 0', 'treq', 'tentry 0 100', 'state 1', 'sleep 1', 'state 2', 'state 7', 'state 7'],
+           ['run', 'tbyte 60 0', 'treq', 'tentry 0 0', 'tentry 1 40', 'state 1', 'sleep 1', 'state 5'],
+           ['run', 'state 2', 'state 7', 'state 8', 'state 3', 'state 5', 'state 5', 'state 0', 'state 6',
+            'tbyte 60 4', 'state 6'],
+           ['run', 'task 3', 'task 5', 'task 1', 'task 5', 'ins 0 1', 'ins 0 2', 'ins 0 3', 'ins 0 4', 'ins 0 0',
+            'ins 2 2', 'ins 0 2', 'ins 5 0'],
+           ['run', 'sleep 1', 'lock'] + FULL + ['unlock', 'sleep 1', 'send 6 1', 'sleep 1'],
+           ['run', 'sleep 1', 'lock'] + FULL + ['send 1 0'],
+           ['run', 'sleep 1', 'lock'] + FULL + ['quit 1'],
+           ['run', 'sleep 1', 'lock', 'send 1 1', 'sleep 1', 'tryjam 7', 'tryjam 8', 'trydq', 'trydq', 'trydq',
+            'unlock', 'sleep 1'],
+           ['run', 'sleep 1', 'lock'] + FULL + ['tryjam 9', 'trydq', 'tryjam 9', 'unlock', 'qw 1'],
+           ['run', 'sleep 1', 'lock', 'send 1 1', 'sleep 1', 'quit 0', 'quit 1', 'send 2 0', 'unlock', 'wait'],
+           ['run', 'sleep 1', 'tryjam 7', 'sleep 1', 'trydq'],
+           ['run', 'task 3', 'tbyte 58 1 1', 'treq 1', 'ins 0 1', 'send 1 1', 'send 1 1', 'sleep 1'],
+           ['run', 'tbyte 60 0', 'treq', 'tentry 0 100', 'state 1', 'sleep 1', 'tbyte 60 0', 'state 1', 'sleep 1'],
+           ['run', 'tbyte 60 0', 'tpool 0', 'state 1', 'sleep 1'],
+           ['run', 'qw 0', 'tbyte 60 0', 'state 1'],
+           ['run', 'tbyte 60 0', 'ins 0 0', 'state 7'],
+           ['run', 'tbyte 60 0', 'ins 0 0', 'state 4'],
+           ['run', 'sleep 1', 'lock', 'send 1 1', 'sleep 1', 'unlock', 'lock', 'sleep 1', 'unlock', 'sleep 1'],
+           ['run', 'sleep 0', 'send 1 1', 'sleep 0', 'sleep 10000000000'],
+           ['run', 'state 1', 'sleep 1', 'quit 0', 'sleep 1', 'quit 0', 'wait'],
+           ['run', 'sleep 1', 'lock'] + FULL + ['unlock', 'send 7 0', 'qw 0'],
+           # the thread waiting to receive while 32 are sent, so the semaphore counts them all; the waiting send
+           # lets it take one, and the main thread, woken in its receive, sends with the count left above 0
+           ['run', 'sleep 1', 'lock'] + ['send 1 1'] * 0x20 + ['send 2 0', 'unlock', 'sleep 1']]
+    cases = [(NORMAL, o) for o in ops]
+    startup_run.run(c, 'startup_prepare_thread', cases, waive=PREPARE_WAIVE, functions=startup_run.PREPARE_FUNCTIONS)
+
 # Instructions no case can reach, each with its reason.
 FAULTS = 'taken only after the original has faulted on running out of memory (the fault cases end there)'
 ROOTS = 'HeapMgr::initialize always leaves the root heap array holding one, which main adds to (of 4)'
@@ -354,3 +411,54 @@ TASK_WAIVE = (_w(NO_ROOM, (0x0049CEB4, 'held'), (0x0049CEC4, 'run'), (0x0049E098
                    (0x0049FC0C, 'held'))
               + _w(LOCKED, (0x00490A2C, 'failed'), (0x00490A94, 'failed'), (0x00490A98, 'held'), (0x00490AA8, 'held'),
                    (0x00490AB4, 'run')))
+
+EXCLUSIVE_RETRY = 'an exclusive store with one game thread on the core never fails: no retry'
+ONE_CORE_LOCK = ('entered only from 0x0010BFD4 just after it found the lock held, with no switch of thread between: '
+                 'the lock is still held')
+SMALL_DIVIDEND = 'the queue\'s indices divided are below twice its capacity: the first step always finishes'
+SEMAPHORE_MAX = 'a queue\'s semaphores count only messages and senders, never near their most (0x7FFF)'
+RESOURCE_LIST = 'the resource manager\'s list at +0x1C is empty: nothing ported adds to it'
+JAM_BLOCKING = 'its one caller here, quit (0x0049BC70), always jams waiting'
+STARTED = 'the run always starts the Prepare Thread, so it is never waited for unstarted'
+JUST_LEFT = 'the task has just left its list (0x0049D0F0): the second look finds it in none'
+JUMP_TABLE = 'the words of the jump table at 0x0049DA3C: data, not code'
+HAS_THREAD = 'the run always makes the Prepare Thread'
+HAS_RESOURCES = 'main always makes the resource manager'
+ATTACH_NOT_PORTED = ('after the task\'s attachCalc or detachCalc (0x0048D960, 0x0048D9C8), which are not ported: the '
+                     'cases stop there on both sides')
+LIST_LINKS = 'a list holding requests always has a first link'
+ONE_REQUEST = 'the pool holds only the request the start-up made: no second to look at'
+SECOND_SENDER = ('only the main thread sends here and only it calls this: while it waits as a sender it cannot take a '
+                 'message too')
+RECEIVE_BLOCKING = 'the Prepare Thread receives waiting (its +0x6C is 0)'
+ONE_DELEGATE = ('the one two-argument delegate invoked here is the task manager\'s, with its object and a member '
+                'function that is not virtual')
+PREPARE_WAIVE = (
+    _w(EXCLUSIVE_RETRY, (0x0010819C, 'held'), (0x0010A950, 'held'), (0x0010BFEC, 'held'), (0x0010C024, 'held'),
+       (0x0010C0A0, 'held'), (0x001103D4, 'held'), (0x001103EC, 'held'), (0x0011040C, 'held'), (0x00110424, 'held'),
+       (0x00110440, 'held'), (0x00110458, 'held'), (0x003CD7E0, 'held'), (0x003CD808, 'held'), (0x003CD850, 'held'),
+       (0x003CD894, 'held'), (0x006763C8, 'held'), (0x0067644C, 'held'), (0x0067654C, 'held'), (0x006765C8, 'held'),
+       (0x0067662C, 'held'), (0x006766AC, 'held'))
+    + _w(ONE_CORE_LOCK, (0x0010C014, 'held'), *[(a, 'run') for a in range(0x0010C030, 0x0010C064, 4)])
+    + _w(SMALL_DIVIDEND, (0x00110718, 'failed'), *[(a, 'run') for a in range(0x0011071C, 0x00110740, 4)])
+    + _w(SEMAPHORE_MAX, (0x003CD884, 'held'), (0x003CD888, 'failed'))
+    + _w(RESOURCE_LIST, (0x0048B7F8, 'failed'), *[(a, 'run') for a in range(0x0048B7FC, 0x0048B810, 4)])
+    + _w(JAM_BLOCKING, (0x0048C0A4, 'failed'), (0x0048C0A8, 'run'), (0x0048C0AC, 'run'))
+    + _w(SYSCALL, (0x0049BC00, 'held'), (0x0049BE80, 'held'))
+    + _w(STARTED, (0x0049BE60, 'failed'))
+    + _w(JUST_LEFT, (0x0049D150, 'held'), (0x0049D154, 'failed'), *[(a, 'run') for a in range(0x0049D158, 0x0049D16C, 4)],
+         (0x0049D1A4, 'held'), (0x0049D1A8, 'failed'), *[(a, 'run') for a in range(0x0049D1AC, 0x0049D1C0, 4)])
+    + _w(JUMP_TABLE, *[(a, 'run') for a in range(0x0049DA40, 0x0049DA5C, 4)])
+    + _w(HAS_THREAD, (0x0049DA84, 'held'))
+    + _w(HAS_RESOURCES, (0x0049DB20, 'failed'))
+    + _w(ATTACH_NOT_PORTED, (0x0049DB34, 'run'), *[(a, 'run') for a in range(0x0049DB74, 0x0049DBA0, 4)],
+         *[(a, 'run') for a in range(0x0049F7EC, 0x0049F838, 4)])
+    + _w(LIST_LINKS, (0x0049E454, 'failed'), (0x0049E458, 'held'))
+    + _w(ONE_REQUEST, (0x0049E478, 'held'), (0x0049E47C, 'held'))
+    + _w(ROOT_COUNT, (0x0049E494, 'held'))
+    + _w(DEAD, (0x0049E4A0, 'failed'), (0x0049E4A8, 'failed'))
+    + _w(ROOT_COUNT, (0x0049F9E0, 'failed'), (0x0049F9E4, 'held'))
+    + _w(SECOND_SENDER, (0x006762F8, 'failed'), (0x006762FC, 'run'), (0x00676300, 'run'), (0x00676304, 'run'))
+    + _w(RECEIVE_BLOCKING, (0x00676508, 'failed'), *[(a, 'run') for a in range(0x0067650C, 0x00676524, 4)])
+    + _w(ONE_DELEGATE, (0x0068C470, 'held'), (0x0068C47C, 'failed'), *[(a, 'run') for a in range(0x0068C480, 0x0068C494, 4)],
+         (0x0068C4A0, 'failed'), (0x0068C4A4, 'run'), (0x0068C4A8, 'run'), (0x0068C4B4, 'run'), (0x0068C4B8, 'run')))

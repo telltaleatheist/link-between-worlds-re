@@ -5,6 +5,7 @@
 
 #include <cstdint>
 
+#include "game/sdk/os_sync.h"
 #include "game/sead/delegate.h"
 #include "game/sead/disposer.h"
 #include "game/sead/list.h"
@@ -15,16 +16,24 @@ namespace sead {
 
 class Heap;
 
-// sead::MessageQueue, a thread's queue of messages (at +0x1C of a thread). Its buffer comes from the heap; the 3DS's
-// nn::os::BlockingQueue over it (0x001103B0) is not made: nothing posts a message yet.
+// sead::MessageQueue, a thread's queue of messages (at +0x1C of a thread, 0x38 bytes): its buffer from the heap, and
+// nn::os's blocking queue over it (+0x04).
 class MessageQueue {
 public:
-    MessageQueue();   // 0x0010F924
-    // 0x0010F8E8: a buffer of `size` messages from `heap` (the current heap when null); nothing for a size under 1.
-    void allocate(int32_t size, Heap* heap);
+    using Element = intptr_t;
+    // sead's block type: whether a call waits for a message or for room.
+    enum class BlockType : int32_t { Blocking = 0, NoBlocking = 1 };
 
-    intptr_t* buffer;   // +0x00
-    int32_t capacity;   // the size given to the blocking queue (nn::os's, +0x04 on)
+    MessageQueue();   // 0x0010F924: the blocking queue's words as nn::os's constructors leave them
+    // 0x0010F8E8: a buffer of `size` messages from `heap` (the current heap when null) and the blocking queue over it
+    // (0x001103B0); nothing for a size under 1.
+    void allocate(int32_t size, Heap* heap);
+    bool push(Element message, BlockType block);   // 0x0048C11C: false when not waiting and full
+    bool jam(Element message, BlockType block);    // 0x0048C098: at the front
+    Element pop(BlockType block);                  // 0x00676500: 0 when not waiting and empty
+
+    Element* buffer = nullptr;      // +0x00
+    nn::os::BlockingQueue queue;    // +0x04
 };
 
 // The 8 bytes a thread made by sead keeps its nn::os thread in (a block of the thread's heap, at +0x7C of the thread):
@@ -54,11 +63,24 @@ public:
     // 0x0049BEAC: a thread of its own: queue, stack and OS thread object from `heap`, then in the thread manager's
     // list (when there is a manager).
     Thread(const char* name, Heap* heap, const Params& params, uint32_t address3ds);
-    // Slot +0x14 (0x0049BD4C): the OS thread started, once. FIX (A): through the host table, which records the start
-    // and runs nothing (#861).
+    // Slot +0x0C (0x0048C0EC): `message` into the queue, unless it is 0 or the quit message or the thread has ended.
+    virtual bool sendMessage(MessageQueue::Element message, MessageQueue::BlockType block);
+    // Slot +0x14 (0x0049BD4C): the OS thread started, once, through the host table and the kernel.
     virtual bool start();
-    // What the OS thread runs (0x0049BBCC): not ported, stops the program.
+    // Slot +0x18 (0x0049BC70): the quit message sent, waiting for room (at the front when `isJam`).
+    virtual void quit(bool isJam);
+    // Slot +0x1C (0x0049BE50): waits for the OS thread to end.
+    virtual void waitDone();
+    // Slot +0x20 (0x0049BC38): slot +0x24. Never called; preserved.
+    virtual void quitAndWaitDoneThroughSlot24(bool isJam);
+    // Slot +0x24 (0x0049BC44): slot +0x18, then slot +0x1C. Never called; preserved.
+    virtual void quitAndWaitDone(bool isJam);
+    // Slot +0x3C: what the thread does with each message. Pure in sead::Thread (vtable 0x006F751C).
+    virtual void calc(MessageQueue::Element message);
+    // What the OS thread runs (0x0049BBCC): the thread made current, its id kept, its loop run.
     static void threadEntry(void* thread);
+    // 0x0049BCB8: each message the queue gives passed to slot +0x3C, until the quit message.
+    void run();
 
     // 0x0010F88C: the 3DS's priority (0x18 to 0x3F) as sead counts it.
     static int32_t calcPriority(int32_t ctrPriority);
@@ -69,10 +91,10 @@ public:
     TListMember<Thread> listNode{this};   // +0x58: its place in the thread manager's list (its data, +0x60, is the
                                           // thread; its list, +0x64, the manager's)
     Heap* currentHeap = nullptr;   // +0x68: 0x0049BEAC leaves it null
-    uint8_t m6C = 0;           // +0x6C
-    int32_t m70 = 0;           // +0x70: 0x7FFFFFFF
+    uint8_t m6C = 0;           // +0x6C: the block type the loop takes messages with
+    int32_t m70 = 0;           // +0x70: the quit message, 0x7FFFFFFF
     uint32_t threadId = 0;     // +0x74: the OS thread's id
-    uint32_t m78 = 0;          // +0x78: 1 once started (the main thread: always)
+    uint32_t m78 = 0;          // +0x78: 0 made, 1 started, 2 told to quit, 3 ended, 4 waited for (the main thread: 1)
     uint32_t osThread = 0;     // +0x7C: the 3DS address of the nn::os::Thread object (0x00716124 for the main thread;
                                // an OsThreadObject block for a thread made by 0x0049BEAC)
     void* stack = nullptr;     // +0x80: the stack, a block of `stackSize` bytes (a thread made by 0x0049BEAC)
@@ -86,10 +108,13 @@ public:
 class DelegateThread : public Thread {
 public:
     static constexpr uint32_t k3dsSize = 0x90;
+    using Delegate = IDelegate2<Thread*, MessageQueue::Element>;
     // 0x0048FAB0
-    DelegateThread(const char* name, IDelegate* delegate_, Heap* heap, const Params& params, uint32_t address3ds)
+    DelegateThread(const char* name, Delegate* delegate_, Heap* heap, const Params& params, uint32_t address3ds)
         : Thread(name, heap, params, address3ds), delegate(delegate_) {}
-    IDelegate* delegate;   // +0x8C: what the thread runs
+    // Slot +0x3C (0x0048FA94): the delegate called with the thread and the message.
+    void calc(MessageQueue::Element message) override;
+    Delegate* delegate;   // +0x8C: what the thread runs
 };
 
 // sead::MainThread (vtable 0x006F4EB8, 0x8C bytes): the thread the game starts on.
@@ -99,6 +124,10 @@ public:
     MainThread(Heap* heap, uint32_t osThread, uint32_t threadId, uint32_t address3ds)
         : Thread(heap, osThread, threadId, address3ds) {}
     ~MainThread() override;   // 0x0048A2A0: not ported; stops the program if reached (docs/native-objects.md)
+    void quit(bool) override {}                           // 0x0048A294: nothing
+    void waitDone() override {}                           // 0x0048A29C: nothing
+    void quitAndWaitDoneThroughSlot24(bool) override {}   // 0x0048A290: nothing
+    void calc(MessageQueue::Element) override {}          // 0x0048A298: nothing
 };
 
 // sead::ThreadMgr (vtable 0x006F7E20, 0x28 bytes; its instance at 0x00715430, its singleton disposer at 0x00715434).

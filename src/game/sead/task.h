@@ -56,30 +56,44 @@ public:
 // sead::TaskBase (vtable 0x006F78DC while it is built): a node of the task tree and its name, made by 0x00109868.
 class TaskBase : public IDisposer {
 public:
-    // What the task is made in and from: the heap, three words of the maker's stack the original leaves as they were
-    // (here zero), and two zeros.
+    // What the task is made in and from (copied to +0x44): a heap in each root heap, of which the maker gives the
+    // first and leaves the other three as its stack held them (here zero); the flags 0x0049F9C8 sets; the index of
+    // the heap the task runs in.
     struct MakeArg {
-        Heap* heap;
-        uint32_t stackResidue[3] = {};
-        uint32_t zero10 = 0;
-        uint32_t zero14 = 0;
+        Heap* heaps[4] = {};          // +0x00
+        uint8_t heapAdjusted[4] = {}; // +0x10
+        int32_t heapIndex = 0;        // +0x14
     };
 
     // 0x00109868: `name` is the SafeString's text, `parameter` the word kept at +0x2C.
     TaskBase(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds);
 
+    // The task manager's calls into the task, by vtable slot. sead::TaskBase leaves +0x10, +0x14 and +0x3C to +0x48
+    // pure (0x00100ABB, the pure-virtual stop); the rest do nothing unless named.
+    virtual void pauseCalc(bool pause);   // +0x10
+    virtual void pauseDraw(bool pause);   // +0x14
+    virtual void prepare();               // +0x28: 0x0049FA74, run by the Prepare Thread (0x0049E3C8)
+    virtual void enterCommon();           // +0x2C: 0x0049F7D4, when the task starts (state 4)
+    virtual void enter();                 // +0x30: 0x0049FA6C
+    virtual void exit();                  // +0x34: 0x0049FA68, when the task is destroyed (state 7)
+    virtual void attachCalc();            // +0x3C
+    virtual void attachDraw();            // +0x40
+    virtual void detachCalc();            // +0x44: when the task dies (state 6)
+    virtual void detachDraw();            // +0x48
+    // 0x0049F9C8: the task's heap in root heap `index` (the first when there are fewer root heaps), when it has one
+    // and it is not adjusted yet: marked, given a block of `size` bytes first when `size` is not 0, adjusted, and the
+    // block freed.
+    void adjustHeap(int32_t index, uint32_t size);
+
     TTreeNode<TaskBase*> treeNode;   // +0x10: its data (+0x20) is the task itself
     SafeString name;                 // +0x24
     uint32_t m2C = 0;                // +0x2C
     uint32_t m30 = 0;                // +0x30
-    uint32_t m34 = 0;                // +0x34
-    uint32_t m38 = 0;                // +0x38
-    TaskBase* self3C;                // +0x3C: itself
-    uint32_t m40 = 0;                // +0x40
-    MakeArg made;                    // +0x44: the six words
+    TListMember<TaskBase> mgrNode{this};   // +0x34: its place in one of the manager's lists (data +0x3C, list +0x40)
+    MakeArg made;                    // +0x44
     TaskMgr* taskMgr;                // +0x5C
-    uint8_t m60 = 0;                 // +0x60
-    uint8_t m61 = 1;                 // +0x61
+    uint8_t m60 = 0;                 // +0x60: its state as the manager keeps it (0x0049DA04)
+    uint8_t m61 = 1;                 // +0x61: its priority in the manager's lists (higher first)
     uint8_t m64 = 0;                 // +0x64
     uint32_t m68 = 0;                // +0x68
 };
@@ -108,12 +122,17 @@ public:
     uint8_t m1E8 = 0;             // +0x1E8
     uint8_t m1E9 = 0;             // +0x1E9
 
+    void pauseCalc(bool pause) override;   // +0x10: 0x0048E0B0
+    void enter() override;                 // +0x30: 0x0048DCD0
+    void attachCalc() override;            // +0x3C: 0x0048D960
+    void detachCalc() override;            // +0x44: 0x0048D9C8
+
     // The nodes' delegates (the 3DS keeps each inside its node, +0x2C): the original's functions are not ported, so
     // calling one stops the program.
-    virtual void prepare();   // vtable slot +0x60: 0x0048DBB0
-    void calc();              // 0x0048DD08
-    void holderFunction();    // 0x0048D934
-    Delegate<Task> prepareDelegate{this, &Task::prepare};
+    virtual void prepareMethod();   // vtable slot +0x60: 0x0048DBB0
+    void calc();                    // 0x0048DD08
+    void holderFunction();          // 0x0048D934
+    Delegate<Task> prepareDelegate{this, &Task::prepareMethod};
     Delegate<Task> calcDelegate{this, &Task::calc};
 };
 
@@ -124,6 +143,9 @@ public:
     static constexpr uint32_t k3dsSize = 0x1EC;
     // 0x0048E8DC
     NullFaderTask(const MakeArg& arg, TaskMgr* mgr, uint32_t address3ds);
+    void pauseDraw(bool) override {}   // +0x14: 0x0048E8D8, nothing
+    void attachDraw() override {}      // +0x40: 0x0048E8C8, nothing
+    void detachDraw() override {}      // +0x48: 0x0048E8CC, nothing
 };
 
 }  // namespace sead

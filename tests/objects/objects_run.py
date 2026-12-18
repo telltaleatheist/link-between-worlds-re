@@ -36,7 +36,7 @@ CLI_SOURCES = ['tests/objects/objects_cli.cpp', 'tests/objects/convert_demo.cpp'
                'src/game/sead/heap.cpp', 'src/game/sead/exp_heap.cpp', 'src/game/sead/list.cpp',
                'src/game/sead/ptr_array.cpp', 'src/game/sead/disposer.cpp', 'src/game/sdk/os_memory.cpp',
                'src/game/sead/thread.cpp', 'src/game/sead/safe_string.cpp', 'src/game/common/not_ported.cpp',
-               'src/game/sdk/ctr_host.cpp']
+               'src/game/sdk/ctr_host.cpp', 'src/game/sdk/kernel.cpp', 'src/game/sdk/os_sync.cpp']
 SOURCES = CLI_SOURCES + ['tests/objects/objects_run.py', 'tests/native/quiet_faults.h', 'tests/objects/image.h', 'tests/objects/convert_demo.h',
                          'src/game/demo/demo.h', 'src/game/sead/heap.h', 'src/game/sead/exp_heap.h',
                          'src/game/sead/list.h', 'src/game/sead/critical_section.h', 'src/game/sead/disposer.h',

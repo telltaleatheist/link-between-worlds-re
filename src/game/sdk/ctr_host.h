@@ -11,8 +11,8 @@ namespace albw {
 namespace sdk {
 
 // What the game gives nn::os to start a thread (0x00104248, called from sead::Thread::start 0x0049BD4C): the thread's
-// entry function and argument, the top of its stack and its priority. Until the thread's body is ported nothing runs
-// (docs/native-objects.md, "The start-up"); the call is recorded and the host answers with the thread's id.
+// entry function and argument, the top of its stack and its priority. The host answers with the thread's handle; the
+// kernel (kernel.h) runs it (docs/native-objects.md, "Threads").
 struct ThreadStart {
     void (*entry)(void*) = nullptr;   // sead::Thread::threadEntry (0x0049BBCC) for sead's threads
     const void* argument = nullptr;   // the sead::Thread it runs
@@ -30,15 +30,18 @@ struct Host {
     void (*fsInitialize)();
     uint32_t (*romRequiredMemorySize)(int32_t maxFile, int32_t maxDirectory, bool useCache);
     int32_t (*mountRom)(int32_t maxFile, int32_t maxDirectory, void* workMemory, uint32_t workSize, bool useCache);
-    // svc 0x08 CreateThread (through nn::os 0x00104248) and svc 0x37 GetThreadId on it: the new thread's id.
+    // svc 0x08 CreateThread (through nn::os 0x00104248): the new thread's handle. The kernel runs the thread.
     uint32_t (*startThread)(const ThreadStart& start);
+    // svc 0x37 GetThreadId on a thread's handle.
+    uint32_t (*threadId)(uint32_t handle);
 };
 
 const Host& host();
 void installHost(const Host& host);
 
-// The stand-ins: the tick counts up by kStandInTickStep from kStandInTickStep at each call; the thread is
-// kStandInThreadId at the main thread's priority, 0x30 (the exheader's); the RomFS mount succeeds and asks for
+// The stand-ins: the tick counts up by kStandInTickStep from kStandInTickStep at each call; the main thread is
+// kStandInThreadId at the main thread's priority, 0x30 (the exheader's), and the nth thread started has the handle
+// kStandInThreadHandleBase + n and the id kStandInThreadId + n; the RomFS mount succeeds and asks for
 // kStandInRomWorkSize bytes.
 extern const Host kStandIns;
 constexpr uint64_t kStandInTickStep = 0x10000;
@@ -47,8 +50,7 @@ constexpr uint32_t kStandInThreadId = 0x20;
 constexpr int32_t kMainThreadPriority = 0x30;
 constexpr uint32_t kStandInRomWorkSize = 0x1000;
 void resetStandIns();   // the tick count back to its start
-// The stand-in for startThread records each start and answers kStandInThreadId plus the number started so far (the
-// first is kStandInThreadId + 1); nothing runs.
+// The starts the stand-in has answered, in order.
 const ThreadStart* standInStartedThreads(int32_t* count);
 
 // nn::dbg's panic (0x0010A98C, given a result code): the original stops the program. So does ours, with a message.
@@ -62,8 +64,12 @@ namespace os {
 uint64_t GetSystemTick();        // 0x0010DA24 (nn::os::Tick's constructor: the tick into an 8-byte value)
 uint32_t GetCurrentThreadId();   // 0x0010EAE8 on the pseudo-handle 0xFFFF8000 (0x006B2DAC)
 int32_t GetCurrentThreadPriority();   // 0x0010F228 on the main thread's handle (0x00716124)
-// 0x00104248 and 0x0010EAE8 on the thread made: a failure would panic (0x0010A98C).
+// 0x00104248 (svc 0x08, the handle into the thread's object, the thread to the kernel), then 0x0010EAE8 on the thread
+// made: its id. A failure would panic (0x0010A98C).
 uint32_t StartThread(const albw::sdk::ThreadStart& start);
+int32_t KernelPriority(int32_t priority);   // 0x001042B8, inside 0x00104248
+void WaitThread(uint32_t handle);   // svc 0x24 WaitSynchronization1 on a thread's handle, no timeout (in 0x0049BE50)
+void SleepThread(int64_t ns);       // svc 0x0A SleepThread (0x00106388 with 0: a yield)
 }  // namespace os
 
 namespace fs {

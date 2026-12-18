@@ -59,4 +59,10 @@ void ResourceMgr::deleteSingleton_() {
     albw::notPorted(0x0048B9D0);
 }
 
+// 0x0048B7E4
+void ResourceMgr::processList1C() {
+    if (list1C.front() != list1C.end())
+        albw::notPorted(0x0049F6F4);
+}
+
 }  // namespace sead

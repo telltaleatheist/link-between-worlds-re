@@ -21,6 +21,7 @@ class Heap;
 // 0x006F550C at +0x84).
 struct TaskCreateRequest {
     TaskCreateRequest* freeNext;   // +0x00: the next free one while it is in the pool
+    TaskBase* task = nullptr;      // +0x00 as well, once the request's task is made (0x0049CEC8)
     TaskCreateArg arg;             // +0x04
     ListImpl children;             // +0x88: requests that wait for this one
     ListNode node;                 // +0x94: its place in the pool's list of requests
@@ -63,7 +64,15 @@ public:
     // 0x0049DC40 as the constructor calls it (no parent request, no linked request): `arg` copied into a free request
     // of the pool, which joins the list of requests. False when the pool is full.
     bool addCreateRequest(const TaskCreateArg& arg);
-    void prepareThreadMain();   // 0x0049E3C8: the Prepare Thread's delegate; not ported, stops the program
+    // 0x0049E3C8, the Prepare Thread's delegate (each message): the first task of list 0 prepared in its own heap,
+    // each of its root heaps its request asks for adjusted, the task moved to state 2; then the thread yields.
+    void prepareThreadMain(Thread* thread, MessageQueue::Element message);
+    // 0x0049DA04: the task moved to `state` under the lock, with what each state does on the way in (into a list,
+    // the Prepare Thread told, the task's own calls); false when it was in that state already, the move is not one
+    // the state allows, or the Prepare Thread refused the message.
+    bool changeTaskState(TaskBase* task, int32_t state);
+    // 0x0049D0D8: the task out of its list and into `list`, before the first task of a lower priority (+0x61).
+    void insertTask(ListImpl& list, TaskBase* task);
 
     CriticalSection cs;       // +0x04
     Framework* framework;     // +0x20

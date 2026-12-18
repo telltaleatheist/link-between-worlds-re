@@ -43,6 +43,9 @@ public:
     // 0x0010D5C4's registration of a factory, inlined in the constructor: its extension copied, then the factory
     // put at the end of the list.
     void registerFactory(ResourceFactory* factory, const SafeString& ext);
+    // 0x0048B7E4: each entry of +0x1C handed to 0x0049F6F4 (its slot +0x10, then 0x0048BAF4), which takes it out;
+    // nothing when the list is empty. 0x0049F6F4 is not ported: an entry stops the program.
+    void processList1C();
 
     static ResourceMgr* sInstance;                                // 0x007153D0
     static SingletonDisposer<ResourceMgr>* sSingletonDisposer_;   // 0x007153D4

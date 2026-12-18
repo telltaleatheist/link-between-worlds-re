@@ -72,7 +72,7 @@ ROOT = native.ROOT
 CLI_SOURCES = ['tests/objects/heap_cli.cpp', 'src/game/sead/exp_heap.cpp', 'src/game/sead/heap.cpp',
                'src/game/sead/list.cpp', 'src/game/sead/disposer.cpp', 'src/game/sdk/os_memory.cpp',
                'src/game/sead/thread.cpp', 'src/game/sead/safe_string.cpp', 'src/game/common/not_ported.cpp',
-               'src/game/sdk/ctr_host.cpp']
+               'src/game/sdk/ctr_host.cpp', 'src/game/sdk/kernel.cpp', 'src/game/sdk/os_sync.cpp']
 SOURCES = CLI_SOURCES + ['tests/objects/heap_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py', 'src/game/sead/exp_heap.h',
                          'src/game/sead/heap.h', 'src/game/sead/list.h', 'src/game/sead/critical_section.h',
                          'src/game/sead/disposer.h', 'src/game/sdk/os_memory.h', 'src/crt/arm_int.h',

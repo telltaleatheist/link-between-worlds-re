@@ -3,12 +3,14 @@
 // one operation per line. Each operation is answered on its own line, "answer | state", in the format startup_run.py
 // reads from the original. A case whose operation stops the program (a fault of the original's, guarded) ends there,
 // with the message on stderr.
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
 #include <map>
+#include <new>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -23,6 +25,7 @@
 #include "game/graphics/gx_allocator.h"
 #include "game/sdk/ctr_host.h"
 #include "game/sdk/gx.h"
+#include "game/sdk/kernel.h"
 #include "game/sdk/os_memory.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/file_device.h"
@@ -72,9 +75,12 @@ uint64_t tick() {
     gCalls.push_back("tick" + hex(gTick));
     return gTick;
 }
+// The running thread's id: the main thread's as the case gives it; a started thread's as the stand-in numbers it.
+uint32_t threadIdOfHandle(uint32_t handle) { return albw::sdk::kStandInThreadId + (handle - albw::sdk::kStandInThreadHandleBase); }
 uint32_t threadId() {
     gCalls.push_back("id");
-    return gThreadId;
+    const uint32_t handle = albw::sdk::kernel::currentThreadHandle();
+    return handle ? threadIdOfHandle(handle) : gThreadId;
 }
 int32_t priority() {
     gCalls.push_back("prio");
@@ -84,12 +90,14 @@ int32_t priority() {
 uint32_t startThread(const albw::sdk::ThreadStart& start) {
     static uint32_t started = 0;
     ++started;
-    gCalls.push_back("thr" + hex(start.entry == &sead::Thread::threadEntry ? 0x0049BBCCu : 0u) + "," + hex(addr(start.argument)) + "," + hex(start.stackTop3ds) +
-                     "," + hex(uint32_t(start.priority)) + "," + hex(uint32_t(start.idealProcessor)));
-    if (start.handleOut)
-        *start.handleOut = albw::sdk::kStandInThreadHandleBase + started;
-    gCalls.push_back("tid" + hex(albw::sdk::kStandInThreadId + started));
-    return albw::sdk::kStandInThreadId + started;
+    gCalls.push_back("thr" + hex(start.entry == &sead::Thread::threadEntry ? 0x0049BBCCu : 0u) + "," +
+                     hex(addr(start.argument)) + "," + hex(start.stackTop3ds) + "," + hex(uint32_t(start.priority)) +
+                     "," + hex(uint32_t(start.idealProcessor)));
+    return albw::sdk::kStandInThreadHandleBase + started;
+}
+uint32_t threadIdOf(uint32_t handle) {
+    gCalls.push_back("tid" + hex(threadIdOfHandle(handle)));
+    return threadIdOfHandle(handle);
 }
 void fsInit() { gCalls.push_back("fsinit"); }
 uint32_t romSize(int32_t f, int32_t d, bool cache) {
@@ -163,7 +171,7 @@ std::string threads() {
     const sead::MainThread* t = m->mainThread;
     if (t)
         out += " M" + hex(t->objectAddress3ds) + "," + hex(addrOf(t->disposerHeap)) + "," + str(t->name.cstr()) +
-               "," + hex(addr(t->messageQueue.buffer)) + "," + hex(uint32_t(t->messageQueue.capacity)) + "," +
+               "," + hex(addr(t->messageQueue.buffer)) + "," + hex(t->messageQueue.queue.capacity) + "," +
                hex(t->stackSize) + "," + hex(t->listNode.prev ? 1u : 0u) + "," + hex(t->listNode.next ? 1u : 0u) + "," + hex(addrOf(t->listNode.data)) + "," + hex(t->listNode.list ? 1u : 0u) +
                "," + hex(addrOf(t->currentHeap)) + "," + hex(t->m6C) + "," + hex(uint32_t(t->m70)) + "," +
                hex(t->threadId) + "," + hex(t->m78) + "," + hex(t->osThread) + "," + hex(t->stack3ds) + "," +
@@ -483,8 +491,14 @@ int main() {
             literals[chars] = static_cast<uint32_t>(std::strtoul(item.substr(0, colon).c_str(), nullptr, 16));
         }
         objtest::setLiterals(literals);
+        std::getline(std::cin, text);   // "tls base step handleBase": each thread's thread-local block
+        std::stringstream tls(text);
+        std::string word0;
+        uint32_t base = 0, step = 0, handleBase = 0;
+        tls >> word0 >> std::hex >> base >> step >> handleBase;
+        objtest::setThreadLocal(base, step, handleBase);
     }
-    albw::sdk::Host host = {tick, threadId, priority, fsInit, romSize, mountRom, startThread};
+    albw::sdk::Host host = {tick, threadId, priority, fsInit, romSize, mountRom, startThread, threadIdOf};
     albw::sdk::installHost(host);
     albw::AppFramework* fw = nullptr;
     static albw::StartUp made;   // what main made; the run's arguments stay here for it
@@ -492,10 +506,10 @@ int main() {
         std::string blocks;
         std::stringstream words(text);
         std::string op, word;
-        long long n = 0, m = 0;
+        long long n = 0, m = 0, k = 0;
         words >> op >> word;
         n = std::strtoll(word.c_str(), nullptr, 16);
-        words >> std::hex >> m;
+        words >> std::hex >> m >> k;
         std::string answer = "-";
         std::vector<const Heap*> heaps;
         if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes
@@ -602,6 +616,81 @@ int main() {
             albw::runFramework(made);
             objtest::BlockImage image;
             objtest::writeRun(image, *fw);
+            std::ostringstream printed;
+            image.print(printed);
+            blocks = printed.str();
+            for (int32_t i = 0; i < HeapMgr::sRootHeaps.count; ++i)
+                heaps.push_back(HeapMgr::sRootHeaps.items[i]);
+        } else if (op == "send" || op == "quit" || op == "wait" || op == "qw" || op == "qw20" || op == "state" ||
+                   op == "tbyte" || op == "treq" || op == "tentry" || op == "task" || op == "ins" || op == "lock" || op == "unlock" ||
+                   op == "tryjam" || op == "trydq" || op == "tpool" || op == "sleep") {
+            // After the run: the Prepare Thread and the first task driven (startup_run.py's thread_op)
+            sead::TaskMgr* tm = fw->taskMgr;
+            sead::DelegateThread* t = tm->prepareThread;
+            static std::vector<sead::NullFaderTask*> extra;   // the tasks 'task' made
+            auto taskAt = [&](long long i) { return i == 0 ? tm->nullFader : extra[size_t(i - 1)]; };
+            sead::TaskCreateRequest* request = reinterpret_cast<sead::TaskCreateRequest*>(
+                reinterpret_cast<char*>(tm->pool->requests.front()) - offsetof(sead::TaskCreateRequest, node));
+            if (op == "send")
+                answer = hex(t->sendMessage(n, sead::MessageQueue::BlockType(m)) ? 1 : 0);
+            else if (op == "quit")
+                t->quit(n != 0);
+            else if (op == "wait")
+                t->waitDone();
+            else if (op == "qw")
+                t->quitAndWaitDone(n != 0);
+            else if (op == "qw20")
+                t->quitAndWaitDoneThroughSlot24(n != 0);
+            else if (op == "state")
+                answer = hex(tm->changeTaskState(taskAt(m), int32_t(n)) ? 1 : 0);
+            else if (op == "tbyte" && n == 0x60)
+                taskAt(k)->m60 = uint8_t(m);
+            else if (op == "tbyte" && n == 0x61)
+                taskAt(k)->m61 = uint8_t(m);
+            else if (op == "treq")
+                request->task = taskAt(n);
+            else if (op == "tpool")
+                tm->pool->requests.count = int32_t(n);
+            else if (op == "tbyte" && n == 0x58)
+                taskAt(k)->made.heapIndex = int32_t(m);
+            else if (op == "sleep")
+                nn::os::SleepThread(int64_t(n));
+            else if (op == "lock")
+                tm->cs.lock();
+            else if (op == "unlock")
+                tm->cs.unlock();
+            else if (op == "tryjam")
+                answer = hex(t->messageQueue.queue.TryJam(intptr_t(n)) ? 1 : 0);
+            else if (op == "trydq") {
+                intptr_t got = 0;
+                answer = t->messageQueue.queue.TryDequeue(&got) ? hex(uint32_t(got)) : "-";
+            } else if (op == "ins")
+                tm->insertTask(tm->lists[n], taskAt(m));
+            else if (op == "task") {   // another NullFaderTask in the manager's heap, its priority n
+                Heap* heap = tm->heaps[tm->heapIndex];
+                sead::TaskBase::MakeArg made;
+                made.heaps[0] = heap;
+                void* block = sead::allocFromHeap(sead::NullFaderTask::k3dsSize, heap, 4, sizeof(sead::NullFaderTask));
+                if (!block) {
+                    std::fprintf(stderr, "startup_cli: no room for another task\n");
+                    return 2;
+                }
+                sead::NullFaderTask* t2 = new (block) sead::NullFaderTask(made, tm, Heap::address3ds(block));
+                t2->m61 = uint8_t(n);
+                extra.push_back(t2);
+                answer = hex(addr(block));
+            }
+            else if (op == "tentry") {
+                request->arg.entries[n].bytes[0] = 1;
+                request->arg.entries[n].words[3] = uint32_t(m);
+            } else {
+                std::fprintf(stderr, "startup_cli: tbyte at an offset it does not know\n");
+                return 2;
+            }
+            objtest::BlockImage image;
+            objtest::writeRun(image, *fw);
+            for (const sead::NullFaderTask* e : extra)
+                objtest::writeTask(image, *e);
             std::ostringstream printed;
             image.print(printed);
             blocks = printed.str();

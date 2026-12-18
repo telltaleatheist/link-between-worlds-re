@@ -11,6 +11,7 @@
 
 #include "block_image.h"
 #include "game/sead/framework.h"
+#include "game/sead/task.h"
 
 namespace objtest {
 
@@ -18,8 +19,15 @@ namespace objtest {
 // test and given to us), by its characters. A text not given stops the program.
 void setLiterals(const std::map<std::string, uint32_t>& literals);
 
+// Where the original's side puts each thread's thread-local block, which a held lock names as its owner: the main
+// thread's at `base`, the thread with handle handleBase + n at base + step * n.
+void setThreadLocal(uint32_t base, uint32_t step, uint32_t handleBase);
+
 // Everything the run made, from the framework it ran on.
 void writeRun(BlockImage& image, const sead::Framework105C64& framework);
+
+// A task made after the run (the start-up test's 'task'), as writeRun writes the first.
+void writeTask(BlockImage& image, const sead::NullFaderTask& task);
 
 }  // namespace objtest
 
