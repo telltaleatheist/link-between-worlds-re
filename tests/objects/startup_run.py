@@ -64,7 +64,7 @@ import gpumem_run  # noqa: E402
 import ctr_kernel  # noqa: E402
 
 ROOT = native.ROOT
-GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', 'src/game/app/game_input.cpp', 'src/game/app/main_singletons.cpp', 'src/game/app/resource_root.cpp',
+GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', 'src/game/app/game_input.cpp', 'src/game/app/save_data.cpp', 'src/game/common/crc_table.cpp', 'src/game/app/main_singletons.cpp', 'src/game/app/resource_root.cpp',
         'src/game/common/mem_copy.cpp', 'src/game/common/not_ported.cpp', 'src/game/graphics/display.cpp', 'src/game/graphics/gpu_memory.cpp',
         'src/game/graphics/gpu_start.cpp', 'src/game/graphics/gx_allocator.cpp', 'src/game/sdk/ctr_host.cpp', 'src/game/sdk/kernel.cpp',
         'src/game/sdk/os_sync.cpp',
@@ -81,7 +81,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
 CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp', 'tests/objects/boot_ops.cpp'] + GAME
 SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
-                         'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/main_singletons.h',
+                         'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/save_data.h', 'src/game/common/crc_table.h', 'src/game/app/main_singletons.h',
                          'src/game/app/resource_root.h', 'src/game/common/not_ported.h',
                          'src/game/graphics/display.h', 'src/game/graphics/gpu_memory.h', 'src/game/graphics/gpu_start.h',
                          'src/game/graphics/gx_allocator.h', 'src/game/sdk/ctr_host.h', 'src/game/sdk/gx.h',
@@ -97,7 +97,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/sound_image.h',
                          'tests/objects/startup_sound.py', 'tests/objects/startup_scene.py', 'tests/objects/startup_soundprep.py',
                          'tests/objects/startup_audioprep.py', 'tests/objects/audioprep_image.h',
-                         'tests/objects/startup_boot.py', 'tests/objects/boot_image.h', 'tests/objects/boot_ops.h',
+                         'tests/objects/startup_boot.py', 'tests/objects/boot_image.h', 'tests/objects/save_image.h', 'tests/objects/boot_ops.h',
                          'src/game/sead/task_scene.h', 'src/game/sead/controller_mgr.h', 'src/game/sead/controller_wrapper.h', 'src/game/sdk/input_library.h',
                          'src/game/sead/mathf.h', 'src/game/common/game_tables.h', 'src/platform/system/float_mode.h', 'tests/objects/game_tables_env.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h',
                          'tests/objects/startup_inputprep.py', 'tests/objects/inputprep_image.h']
@@ -782,7 +782,7 @@ class _Original:
         if kind in ('iprep', 'idel', 'icalc', 'istick', 'ibound', 'irep', 'iatan', 'ymake', 'ybuf', 'yen', 'yreg',
                     'ydel', 'ysize'):   # startup_inputprep.py
             return self.iprep.op(kind, rest)
-        if kind in ('bsing', 'bdel', 'bheap', 'binv', 'bfake', 'brec', 'bagain', 'bcur', 'bany0', 'bmake', 'bnomgr', 'bperm0', 'bsplit', 'bfind', 'bunreg', 'blis', 'brecf', 'brfind', 'bslot'):   # startup_boot.py
+        if kind in ('bsing', 'bdel', 'bheap', 'bsave', 'bsagain', 'bsdel', 'brand', 'binv', 'bfake', 'brec', 'bagain', 'bcur', 'bany0', 'bmake', 'bnomgr', 'bperm0', 'bsplit', 'bfind', 'bunreg', 'blis', 'brecf', 'brfind', 'bslot'):   # startup_boot.py
             return self.boot.op(kind, rest)
         if kind == 'noalloc':   # the framework's creation argument without the graphics allocator
             self.put(self.u32(FRAMEWORK) + 0x8C, 0)

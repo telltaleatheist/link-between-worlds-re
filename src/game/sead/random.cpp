@@ -23,6 +23,19 @@ void Random::init(uint32_t seed) {
     state[3] = kMultiplier * (state[2] ^ (state[2] >> 30)) + 4;
 }
 
+void Random::init(uint32_t s0, uint32_t s1, uint32_t s2, uint32_t s3) {
+    if ((s0 | s1 | s2 | s3) == 0) {
+        s0 = 1;
+        s1 = 0x6C078967;
+        s2 = 0x714ACB41;
+        s3 = 0x48077044;
+    }
+    state[0] = s0;
+    state[1] = s1;
+    state[2] = s2;
+    state[3] = s3;
+}
+
 GlobalRandom::GlobalRandom(Heap* disposerHeap, uint32_t address3ds)
     : Random(), singletonDisposer(disposerHeap, address3ds + 0x10) {}
 

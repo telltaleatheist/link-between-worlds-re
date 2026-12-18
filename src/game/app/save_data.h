@@ -1,0 +1,79 @@
+// A 0x4DEC-byte singleton at 0x00711DE8 that the root task's prepare makes last (0x004C3914, through 0x0014A6A4). Named
+// for the save files its parts match in size: three slots of 0x1604 bytes and a common part of 0x200 (the sizes
+// src/platform/fs/save_store.cpp checks); what reads and writes them is not ported (docs/startup-world.md, "The save
+// data"). The binary has no type names; these names are ours.
+#ifndef ALBW_GAME_APP_SAVE_DATA_H
+#define ALBW_GAME_APP_SAVE_DATA_H
+
+#include <cstdint>
+
+#include "game/sead/singleton.h"
+
+namespace sead {
+class Heap;
+}
+
+namespace albw {
+
+// 0x40 bytes, made by 0x00320B3C: its first twelve words cleared, the rest left as the heap had them.
+struct SaveEntry40 {
+    void init();   // 0x00320B3C
+    uint32_t words[12];
+    uint8_t rest[0x10];
+};
+
+// A slot (0x1604 bytes, made by 0x004E9534): the bytes it clears, and 32 entries at +0x560.
+struct SaveSlot {
+    void init();   // 0x004E9534
+
+    uint8_t head[0x40];      // +0x00: left as the heap had them
+    uint8_t m40[0x80];       // +0x40: cleared (0x00110490)
+    uint8_t mC0[0x1AC];      // +0xC0: left
+    uint32_t m26C[6];        // +0x26C: 0
+    uint8_t m284[0x2DC];     // +0x284: left
+    SaveEntry40 entries[32]; // +0x560
+    uint8_t tail[0x8A4];     // +0xD60: left
+};
+static_assert(sizeof(SaveSlot) == 0x1604, "a save slot is 0x1604 bytes on the 3DS");
+
+// The part at +0x9CC (0x00293C24): the three slots, the common part, and three words.
+struct SaveFiles {
+    void init();   // 0x00293C24
+
+    SaveSlot slots[3];       // +0x0000
+    uint8_t common[0x200];   // +0x420C: left as the heap had it
+    uint32_t m440C[3];       // +0x440C: 0 (0x0010BE38 each, then 0x0058FB00)
+};
+
+class SaveData : public sead::SingletonDisposer<SaveData> {
+public:
+    static constexpr uint32_t k3dsSize = 0x4DEC;
+
+    static SaveData* sInstance;                                    // 0x00711DE8
+    static sead::SingletonDisposer<SaveData>* sSingletonDisposer_;   // 0x00711DEC
+
+    // 0x004C3914: made once in `heap` (the current heap when null); with no room, null.
+    static SaveData* createInstance(sead::Heap* heap);
+    // 0x004C3DC0 past its check: the instance forgotten, nothing destroyed.
+    static void deleteSingleton_();
+
+    // 0x004C4268, after the disposer: the entries and slots made, the CRC table built (0x004A13D4), the global random
+    // generator seeded from the system tick (read twice; the second, inline with svc 0x28, is used), and the current
+    // slot set from its index.
+    SaveData(sead::Heap* disposerHeap, uint32_t address3ds);
+
+    uint32_t m10;              // +0x10: 0
+    SaveSlot* current;         // +0x14: &files.slots[currentIndex]
+    SaveEntry40 entries[32];   // +0x18
+    uint8_t m818[0x1A0];       // +0x818: left as the heap had them
+    uint8_t m9B8[4];           // +0x9B8: 0
+    uint32_t currentIndex;     // +0x9BC: 0
+    uint32_t m9C0;             // +0x9C0: 0
+    uint8_t m9C4;              // +0x9C4: 0
+    uint32_t m9C8;             // +0x9C8: 0
+    SaveFiles files;           // +0x9CC
+};
+
+}  // namespace albw
+
+#endif

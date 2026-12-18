@@ -7,6 +7,12 @@
   'bdel'         the singleton's destructor (0x0014A898) run on the instance
   'bheap'        the heap 'bsing' made destroyed, so its disposers' destructors run
   'binv v'       the first listener's delegate called with v (0x0068B380): it sets a word and asks the render task
+  'bsave n'      a heap of n bytes in the first root heap, current meanwhile, and the save data made in it (0x004C3914
+                 given 0, as its one caller does); the blocks it made, its two words (0x00711DE8), the CRC table and its
+                 flag, and the global random generator's state compared
+  'bsagain'      0x004C3914 again
+  'bsdel'        the save data's disposer's destructor (0x004C3DC0); its two words compared
+  'brand a b c d'  0x0049BB88 on the global random generator with the four words; its state compared
   'brec i text'  boot record i made (0x001E06D0, on the instance the root keeps at 0x00712538) for the name `text`
 
 The factory's loader (slots +0x10 and +0x14, 0x0049A778 and 0x0049A690) is not ported: both sides stop there, and the
@@ -19,6 +25,8 @@ import block_compare
 import startup_sound
 
 ENGINE, LISTENERS, ROOT_PTR = 0x00712468, 0x0079DB94, 0x00712538
+SAVE, CRC_TABLE, CRC_READY, RANDOM = 0x00711DE8, 0x0079D790, 0x00714E80, 0x00715388
+SAVE_MAKE, RANDOM_INIT = 0x004C3914, 0x0049BB88
 CREATE, DISPOSE, MAKE_RECORD, INVOKE = 0x0014A834, 0x0014A898, 0x001E06D0, 0x0068B380
 HEAP_DESTROY, ALLOC, DISPOSER_INIT = 0x0049CAF8, 0x0010CF28, 0x0010DA7C
 RESOURCE_MGR = 0x007153D0
@@ -33,7 +41,8 @@ FORMAT, WORLD = AT + 0x200, AT + 0x240
 class Boot:
     def __init__(self, orig, name, heap_mgr_ptr, device, device_size, roots, fault):
         self.orig, self.name, self.hm, self.roots, self.fault = orig, name, heap_mgr_ptr, roots, fault
-        self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (ENGINE, 8), (LISTENERS, 12)])
+        self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (ENGINE, 8), (LISTENERS, 12), (SAVE, 8),
+                                                        (CRC_TABLE, 0x400), (CRC_READY, 1)])
         self.reset()
 
     def reset(self):
@@ -86,6 +95,53 @@ class Boot:
             finally:
                 self.watch.stop()
             o.bl = block_compare.blocks_line(o.o, self.watch, [(ENGINE, 8), (LISTENERS, 12)])
+            return '-', [o.root()], False
+        if kind == 'bsave':
+            n = int(words[0], 16)
+            heap = o.call(0x0010B954, [n, self.name, o.root(), 1, 0])
+            answer = '%x' % (o.u32(heap + 0x1C) if heap else 0)
+            if heap:
+                mgr = o.u32(self.hm)
+                prev = o.call(0x0010983C, [mgr, heap])
+                before = self._used()
+                had = o.u32(SAVE)
+                self.watch.clear()
+                self.watch.start()
+                try:
+                    got = o.call(SAVE_MAKE, [0])
+                finally:
+                    self.watch.stop()
+                    o.call(0x0010983C, [mgr, prev])
+                answer += ',%x' % got
+                pieces = sorted(self._used() - before) + [(SAVE, 8)]
+                if got and not had:
+                    pieces += [(CRC_TABLE, 0x400), (CRC_READY, 1), (o.u32(RANDOM), 0x10)]
+                o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
+            return answer, [o.root()], False
+        if kind == 'bsagain':
+            return '%x' % o.call(SAVE_MAKE, [0]), [o.root()], False
+        if kind == 'bsdel':
+            disposer = o.u32(SAVE + 4)
+            self.watch.clear()
+            self.watch.start()
+            try:
+                if disposer:
+                    o.call(o.u32(o.u32(disposer)), [disposer])
+            finally:
+                self.watch.stop()
+            o.bl = block_compare.blocks_line(o.o, self.watch, [(SAVE, 8)])
+            return '-', [o.root()], False
+        if kind == 'brand':
+            x = [int(w, 16) & 0xFFFFFFFF for w in words[:4]]
+            r = o.u32(RANDOM)
+            if r:
+                self.watch.clear()
+                self.watch.start()
+                try:
+                    o.call(RANDOM_INIT, [r] + x)
+                finally:
+                    self.watch.stop()
+                o.bl = block_compare.blocks_line(o.o, self.watch, [(r, 0x10)])
             return '-', [o.root()], False
         if kind == 'bagain':
             return '%x' % o.call(CREATE, [0]), [o.root()], False

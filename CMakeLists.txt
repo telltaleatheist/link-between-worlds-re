@@ -187,7 +187,7 @@ target_link_libraries(viewer_tests PRIVATE albw_viewer_core)
 
 # The game's start-up, decompiled by hand onto native classes (docs/native-objects.md, "The start-up"), and the host's
 # answers to the 3DS system calls it makes (src/platform/ctr).
-add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engine_singleton.cpp src/game/app/game_input.cpp src/game/app/main_singletons.cpp
+add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engine_singleton.cpp src/game/app/game_input.cpp src/game/app/save_data.cpp src/game/common/crc_table.cpp src/game/app/main_singletons.cpp
     src/game/app/resource_root.cpp src/game/common/mem_copy.cpp src/game/graphics/gpu_memory.cpp
     src/game/graphics/gpu_start.cpp src/game/graphics/display.cpp src/game/graphics/gx_allocator.cpp
     src/game/sdk/ctr_host.cpp src/game/sdk/kernel.cpp src/game/sdk/os_sync.cpp src/game/sdk/gx.cpp src/game/sdk/os_memory.cpp

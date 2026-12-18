@@ -1,13 +1,17 @@
 #include "boot_ops.h"
 
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <new>
 #include <sstream>
 
 #include "boot_image.h"
+#include "save_image.h"
 #include "game/app/engine_singleton.h"
 #include "game/app/resource_root.h"
+#include "game/app/save_data.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/file_device.h"
 #include "game/sead/resource_mgr.h"
@@ -23,6 +27,24 @@ std::string hex(uint64_t v) {
     return b;
 }
 uint32_t heapAddr(const sead::Heap* h) { return h ? h->objectAddress3ds : 0; }
+
+bool gScribble = false;   // while set, new host memory is filled with 0xA5 (so a member left unset shows)
+
+}  // namespace
+}  // namespace objtest
+
+// The test program's own nothrow allocation (the one sead::Heap::tryAlloc uses): host memory comes back as the host
+// left it, often zero, which would hide a member the original sets to 0 and ours leaves unset.
+void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
+    void* p = std::malloc(size ? size : 1);
+    if (p && objtest::gScribble)
+        std::memset(p, 0xA5, size);
+    return p;
+}
+void operator delete(void* p, const std::nothrow_t&) noexcept { std::free(p); }
+
+namespace objtest {
+namespace {
 
 sead::Heap* gHeap = nullptr;                      // the heap 'bsing' made
 std::vector<std::string>* gCalls = nullptr;
@@ -87,6 +109,51 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             image.at(boot_image::kListeners);
         }
         image_used = true;
+    } else if (op == "bsave") {   // a heap of n bytes, current meanwhile, and the save data made in it (0x004C3914 given 0)
+        unsigned long n = 0;
+        words >> std::hex >> n;
+        sead::Heap* heap = sead::ExpHeap::create(uint32_t(n), "TestHeap", root, 1, false);
+        answer = hex(heap ? heap->start : 0);
+        if (heap) {
+            const bool had = albw::SaveData::sInstance != nullptr;
+            {
+                sead::ScopedCurrentHeapSetter current(heap);
+                gScribble = true;
+                albw::SaveData* made = albw::SaveData::createInstance(nullptr);
+                gScribble = false;
+                answer += "," + hex(made
+                                        ? sead::Heap::address3ds(albw::SaveData::sInstance)
+                                        : 0);
+            }
+            if (had)
+                image.at(save_image::kInstance);   // made before: nothing written
+            else
+                save_image::instanceWords(image);
+            if (albw::SaveData::sInstance && !had) {
+                save_image::save(image, *albw::SaveData::sInstance);
+                save_image::crcTable(image);
+                save_image::random(image);
+            }
+            image_used = true;
+        }
+    } else if (op == "bsagain") {   // 0x004C3914 again, the instance already made
+        answer = hex(albw::SaveData::createInstance(nullptr) ? sead::Heap::address3ds(albw::SaveData::sInstance) : 0);
+    } else if (op == "bsdel") {   // the save data's disposer destroyed (0x004C3DC0)
+        if (albw::SaveData::sSingletonDisposer_) {
+            albw::SaveData::sSingletonDisposer_->~SingletonDisposer();
+            save_image::instanceWords(image);
+        } else {
+            image.at(save_image::kInstance);   // nothing written
+        }
+        image_used = true;
+    } else if (op == "brand") {   // 0x0049BB88 on the global random generator with four words
+        uint32_t x[4] = {};
+        words >> std::hex >> x[0] >> x[1] >> x[2] >> x[3];
+        if (sead::GlobalRandom::sInstance) {
+            sead::GlobalRandom::sInstance->init(x[0], x[1], x[2], x[3]);
+            save_image::random(image);
+            image_used = true;
+        }
     } else if (op == "bagain") {   // 0x0014A834 again, the instance already made
         answer = hex(albw::EngineSingleton::createInstance(nullptr)
                          ? sead::Heap::address3ds(albw::EngineSingleton::sInstance)

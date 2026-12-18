@@ -1073,6 +1073,32 @@ def game_input(c):
     startup_run.run(c, 'startup_game_input', cases, waive=GAME_INPUT_WAIVE, functions=GAME_INPUT_FUNCTIONS)
 
 
+# The save data singleton (src/game/app/save_data.h), the CRC table and sead::Random's four-word seeding.
+SAVE_FUNCTIONS = [(0x004C3914, 104), (0x004C3DC0, 52), (0x004C4268, 252), (0x00293C24, 76), (0x004E9534, 80),
+                  (0x00320B3C, 56), (0x004A13D4, 104), (0x0049BB88, 68)]
+SAVE_WAIVE = (
+    # 0x004C3DC0: one instance at a time; 0x004C3914 sets the instance and its disposer together and only this
+    # destructor clears them, so the disposer destroyed is always the one the global names.
+    [(0x004C3DD4, 'held')])
+
+
+@test('startup_save_data', sources=startup_run.SOURCES + ME)
+def save_data(c):
+    """The save data singleton (0x004C3914, 0x004C4268 with its slots and entries, the CRC table 0x004A13D4 and the
+    global random generator's seeding 0x0049BB88) on both sides (tests/objects/startup_boot.py): made in heaps around
+    its size, made again, destroyed and made anew; the seeding alone with all four words 0 and with each one set.
+    Every block written is compared byte for byte, with the singleton's words, the table and its flag."""
+    cases = ([(NORMAL, ['bsave %x' % n]) for n in (0x10, 0x4D00, 0x4DC0, 0x4E00, 0x4E40, 0x5000, 0x8000)] + [
+        (NORMAL, ['bsave 8000', 'bsagain']),
+        (NORMAL, ['bsave 8000', 'bsdel']),
+        (NORMAL, ['bsdel']),
+        (NORMAL, ['bsave 8000', 'bsdel', 'bsave 8000']),
+        (NORMAL, ['bsave 8000', 'bsave 8000']),
+        (NORMAL, ['brand 0 0 0 0', 'brand 1 0 0 0', 'brand 0 1 0 0', 'brand 0 0 1 0', 'brand 0 0 0 1',
+                  'brand ffffffff ffffffff ffffffff ffffffff'])])
+    startup_run.run(c, 'startup_save_data', cases, waive=SAVE_WAIVE, functions=SAVE_FUNCTIONS)
+
+
 BOOT_FUNCTIONS = [(0x0014A834, 100), (0x0014A898, 232), (0x0014A9B4, 20), (0x0014AE80, 352), (0x001E06D0, 1060),
                   (0x001E1228, 720), (0x00297C44, 484), (0x00489CE0, 36), (0x0048B814, 164), (0x0048B994, 60),
                   (0x0048BAB8, 60), (0x0048BB48, 372), (0x0048BD40, 156), (0x0048BFBC, 56), (0x004929B8, 56),

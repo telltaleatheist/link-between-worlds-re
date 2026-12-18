@@ -7607,7 +7607,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0029386C	312	unmatched		unknown	no evidence				
 002939A4	320	unmatched		unknown	no evidence				
 00293AE4	320	unmatched		unknown	no evidence				
-00293C24	76	honest	src/work8/lead/matched_1020/00293C24_replace_pragma1126.c	unknown	no evidence				casts
+00293C24	76	honest	src/work8/lead/matched_1020/00293C24_replace_pragma1126.c	unknown	no evidence	src/game/app/save_data.cpp albw::SaveFiles::init	startup_save_data		casts
 00293C70	128	unmatched		unknown	no evidence				
 00293CF0	32	honest	src/work7/gpt25/func_00293CF0.cpp	unknown	no evidence				layout
 00293D10	60	honest	src/work7/gpt17/func_00293D10.cpp	unknown	no evidence				layout
@@ -9709,7 +9709,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0032079C	544	unmatched		unknown	no evidence				
 003209BC	252	honest	src/work8/lead/matched_1020/003209BC_replace_pragma1126.c	unknown	no evidence				casts
 00320AB8	132	honest	src/work8/lead/matched_1020/00320AB8.cpp	unknown	no evidence				layout
-00320B3C	56	honest	src/work7/ds7/hid/auto_00320b3c_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_00320b3c_0.cpp (upstream source, built natively)	upstream_unknown_8		free
+00320B3C	56	honest	src/work7/ds7/hid/auto_00320b3c_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_00320b3c_0.cpp (upstream source, built natively); src/game/app/save_data.cpp albw::SaveEntry40::init	upstream_unknown_8,startup_save_data		free
 00320B74	388	unmatched		unknown	no evidence				
 00320CF8	60	honest	src/work8/lead/matched_1020/00320CF8.cpp	unknown	no evidence	src/work8/lead/matched_1020/00320CF8.cpp (upstream source, built natively)	upstream_unknown_8		free
 00320D34	20	honest	src/work7/gpt17/func_00320D34.cpp	unknown	no evidence				free
@@ -16442,7 +16442,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0049BAA8	80	unmatched		sdk/system	sdk: albw-native area 'os-threads/sync'				
 0049BAF8	56	honest	src/work7/gpt20/func_0049BAF8.cpp	unknown	no evidence				layout
 0049BB30	88	honest	src/work8/lead/matched_1020/0049BB30.cpp	engine	sdk: albw-native area 'math'	src/work8/lead/matched_1020/0049BB30.cpp (upstream source, built natively)	upstream_engine_1		free
-0049BB88	68	honest	src/work7/ds6/func_0049BB88.cpp	unknown	no evidence				free
+0049BB88	68	honest	src/work7/ds6/func_0049BB88.cpp	unknown	no evidence	src/game/sead/random.cpp sead::Random::init (four words)	startup_save_data		free
 0049BBCC	108	unmatched		unknown	no evidence	src/game/sead/thread.cpp sead::Thread::threadEntry	startup_prepare_thread		
 0049BC38	12	honest	src/work5/templater/gen/func_0049BC38.cpp	sdk/system	vtable: 19 labelled in its table(s) agree	src/game/sead/thread.cpp sead::Thread::quitAndWaitDoneThroughSlot24	startup_prepare_thread		layout
 0049BC44	44	honest	src/work7/gpt28/func_0049BC44.cpp	sdk/system	vtable: 27 labelled in its table(s) agree	src/game/sead/thread.cpp sead::Thread::quitAndWaitDone	startup_prepare_thread		layout
@@ -16592,7 +16592,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A12E0	236	unmatched		unknown	no evidence				
 004A13CC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free
 004A13D0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free
-004A13D4	104	honest	src/work8/lead/matched_1020/004A13D4_replace_pragma1126.c	unknown	no evidence				casts
+004A13D4	104	honest	src/work8/lead/matched_1020/004A13D4_replace_pragma1126.c	unknown	no evidence	src/game/common/crc_table.cpp albw::buildCrcTable	startup_save_data		casts
 004A143C	224	unmatched		unknown	no evidence	src/platform/system/save_progress.cpp save_crc32	saveprog_crc_vs_original		
 004A151C	4	honest	src/work8/lead/matched_1020/004A151C.cpp	unknown	no evidence				free
 004A1520	72	hack	src/work8/perm_local/imported/func_004A1520.c	engine	symbol: sead::IDisposer::~IDisposer()	src/game/sead/disposer.cpp sead::IDisposer::~IDisposer	exp_heap_tree		casts
@@ -17093,11 +17093,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004C3798	140	unmatched		unknown	no evidence				
 004C3824	140	unmatched		unknown	no evidence				
 004C38B0	100	honest	src/work8/game_re2/float/barrier/pass/new/004C38B0.cpp	unknown	no evidence				layout
-004C3914	104	honest	src/work8/audit_reloc/fix/src/004C3914.cpp	unknown	no evidence				layout
+004C3914	104	honest	src/work8/audit_reloc/fix/src/004C3914.cpp	unknown	no evidence	src/game/app/save_data.cpp albw::SaveData::createInstance	startup_save_data		layout
 004C397C	244	unmatched		unknown	no evidence				
 004C3A70	328	honest	src/work8/opus1/004C3A70.c	unknown	no evidence				layout
 004C3BB8	520	unmatched		unknown	no evidence				
-004C3DC0	52	honest	src/work7/gpt28/func_004C3DC0.cpp	unknown	no evidence				layout
+004C3DC0	52	honest	src/work7/gpt28/func_004C3DC0.cpp	unknown	no evidence	src/game/app/save_data.cpp albw::SaveData::deleteSingleton_ (with sead::SingletonDisposer)	startup_save_data		layout
 004C3DF4	80	honest	src/work8/nm3/v_4c3d_chain.cpp	unknown	no evidence				layout
 004C3E44	324	unmatched		unknown	no evidence				
 004C3F88	180	unmatched		unknown	no evidence				
@@ -17105,7 +17105,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004C40E8	40	honest	src/work7/gpt20/func_004C40E8.cpp	unknown	no evidence				layout
 004C4110	264	unmatched		unknown	no evidence				
 004C4218	80	honest	src/work7/ds6/func_004C4218.cpp	unknown	no evidence				layout
-004C4268	252	unmatched		unknown	no evidence				
+004C4268	252	unmatched		unknown	no evidence	src/game/app/save_data.cpp albw::SaveData::SaveData	startup_save_data		
 004C4364	124	honest	src/work8/lead/matched_1020/004C4364_replace_flags_1128.c	unknown	no evidence				casts
 004C43E0	412	unmatched		unknown	no evidence				
 004C457C	72	honest	src/work8/lead/matched_1020/004C457C_replace_pragma1126.c	unknown	no evidence				layout
@@ -17625,7 +17625,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004E920C	40	honest	src/work7/gpt16/func_001BCC28.cpp	unknown	no evidence				layout
 004E9234	764	unmatched		unknown	no evidence				
 004E9530	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free
-004E9534	80	unmatched		unknown	no evidence				
+004E9534	80	unmatched		unknown	no evidence	src/game/app/save_data.cpp albw::SaveSlot::init	startup_save_data		
 004E9584	504	unmatched		unknown	no evidence				
 004E977C	64	honest	src/work7/ds6/func_004E977C.cpp	unknown	no evidence				layout
 004E97BC	64	honest	src/work8/sol1/004E97BC.cpp	unknown	no evidence				layout

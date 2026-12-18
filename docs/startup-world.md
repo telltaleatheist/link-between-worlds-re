@@ -279,7 +279,7 @@ not the command words.
 | 004A08BC | 108 | a | 134-A | - | Constructs a 0x124-byte object through 0x0048D088, sets its vtable 0x006F7A30 and fields at +0xBC and +0xC0, and allocates a 60-byte sub-object with vtable 0x006F5988. |
 | 004A0928 | 96 | a | 134-A | - | Destructor for an object with vtable 0x006F7A30: frees its +0xC0 sub-object through 0x0058FA5C, clears global 0x007165A0 through 0x0049E800 when set, clears global 0x00714E58 when its flag… |
 | 004A13D4 | 104 | a | 134-C | - | Builds the 256-entry CRC-32 lookup table (polynomial 0xEDB88320) at 0x0079D790 and sets the ready flag at 0x00714E80 to 1. |
-| 004C3914 | 104 | a | 134-C | - | Returns the shared object in global 0x00711DE8, creating it on first use: allocates a 0x4DEC-byte block, builds a helper object with vtable 0x006F8040, and initializes the block through 0x0… |
+| 004C3914 | 104 | a | 134-C | - | Returns the save data singleton ("The save data" below) at 0x00711DE8, making it on first use: a 0x4DEC-byte block, its singleton disposer at the start (vtable 0x006F8040), then 0x004C4268; both words stored. |
 | 004C3DC0 | 52 | a | 134-C | - | Destructor for the shared object (vtable 0x006F8040): when the global 0x00711DE8 holds this object, it clears the global's two words, then tail-calls the base destructor 0x004A1520. |
 | 004C4268 | 252 | a | 134-C | - | Initializes the 0x4DEC-byte shared object: zeroes its first words, builds an array (arguments 0x40 and 0x20) with constructor 0x00320B3C, sets flag bytes, sets up sub-objects through 0x0029… |
 | 004E9534 | 80 | a | 134-C | - | Constructor for the 0x1604 block: zeroes the words from +0x26C to +0x280, clears an 0x80-byte block at +0x40 through 0x00110490, and builds an array (arguments 0x40 and 0x20) at +0x560 with… |
@@ -317,6 +317,26 @@ not the command words.
 | 0068BB24 | 80 | a | 134-D | - | Invokes a stored member-function pointer (object pointer plus adjustment, with a virtual slot when the low bit is set) by tail jump; returns at once when the pointer is empty. |
 | 00691568 | 388 | a | 134-B | - | Searches for the last occurrence of one string inside another and returns its index, or -1 when there is none. |
 | 00691BD0 | 24 | a | 134-B | - | Truncates a string buffer: writes a zero at the last byte of the buffer (its size minus one). |
+
+## The save data (ALBW-137)
+
+The last thing the root task's prepare makes through 0x0014A6A4 is a 0x4DEC-byte singleton at 0x00711DE8
+(src/game/app/save_data.h). We call it the save data because of its parts' sizes: at +0x9CC it holds three blocks of
+0x1604 bytes and one of 0x200, the sizes of the cartridge's three save slots and its common save file (the sizes
+src/platform/fs/save_store.cpp checks). What reads and writes them is not ported; the name is ours.
+
+What its constructor (0x004C4268) does:
+- It clears a few words and bytes, and 32 entries of 0x40 bytes at +0x18 (0x00320B3C clears their first 12 words).
+- It clears each slot's 0x80 bytes at +0x40, six words at +0x26C, and its own 32 entries at +0x560 (0x004E9534), then
+  three words after the common part (0x0010BE38 each, and 0x0058FB00 again).
+- It builds the CRC-32 table at 0x0079D790 (0x004A13D4, reflected polynomial 0xEDB88320) and sets the flag at
+  0x00714E80. The table is built again each time a save data is made.
+- It reads the system tick twice (0x0010DA24, then inline with svc 0x28), and reseeds **the global random
+  generator** (0x00715388, not its own) with 0x0049BB88: the tick's low word, 0x67, its high word, 0x11. So making the
+  save data reseeds the generator sead's other users share.
+- It points +0x14 at the slot its index (+0x9BC, 0) names.
+
+Everything else in the block is left as the heap had it.
 
 ## The audio task's prepare, and the sound archive's open (ALBW-144)
 

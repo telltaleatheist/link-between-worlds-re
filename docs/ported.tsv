@@ -1732,7 +1732,7 @@ address	status	ported_where	reaching_tests	story	note
 0031D7C8	full	src/work7/gpt25/best/func_0031D7C8.cpp (upstream source, built natively)	upstream_unknown_8	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0031D8A0	full	src/work7/gpt25/best/func_0031D8A0.cpp (upstream source, built natively)	upstream_unknown_8	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0031E30C	full	src/work8/opus_tiny/f31E30C.cpp (upstream source, built natively)	upstream_unknown_8	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-00320B3C	full	src/work7/ds7/hid/auto_00320b3c_0.cpp (upstream source, built natively)	upstream_unknown_8	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+00320B3C	full	src/work7/ds7/hid/auto_00320b3c_0.cpp (upstream source, built natively); src/game/app/save_data.cpp albw::SaveEntry40::init	upstream_unknown_8,startup_save_data	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00320CF8	full	src/work8/lead/matched_1020/00320CF8.cpp (upstream source, built natively)	upstream_unknown_8	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00322940	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_8	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00328624	full	src/work7/gpt17/func_00328624.cpp (upstream source, built natively)	upstream_unknown_8	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -2973,3 +2973,10 @@ address	status	ported_where	reaching_tests	story	note
 004981A4	full	src/game/sead/controller_wrapper.cpp sead::ControllerWrapperBase::registerWith	startup_game_input	ALBW-137	
 004946A4	full	src/game/sead/controller_wrapper.cpp sead::ControllerWrapper::calc	startup_game_input,startup_input_frame	ALBW-137	a controller not connected and fewer pad bits are not run: the CTR controller is always connected, the base has 28 bits
 00498234	full	src/game/sead/controller_wrapper.h sead::ControllerWrapperBase::isIdle	startup_game_input	ALBW-137	
+004C3914	full	src/game/app/save_data.cpp albw::SaveData::createInstance	startup_save_data	ALBW-137	
+004C3DC0	full	src/game/app/save_data.cpp albw::SaveData::deleteSingleton_ (with sead::SingletonDisposer)	startup_save_data	ALBW-137	called with a disposer other than the global's is not run: one instance at a time
+004C4268	full	src/game/app/save_data.cpp albw::SaveData::SaveData	startup_save_data	ALBW-137	
+00293C24	full	src/game/app/save_data.cpp albw::SaveFiles::init	startup_save_data	ALBW-137	the three words its two callees clear (0x0010BE38, 0x0058FB00) are cleared in place
+004E9534	full	src/game/app/save_data.cpp albw::SaveSlot::init	startup_save_data	ALBW-137	
+004A13D4	full	src/game/common/crc_table.cpp albw::buildCrcTable	startup_save_data	ALBW-137	
+0049BB88	full	src/game/sead/random.cpp sead::Random::init (four words)	startup_save_data	ALBW-137	all four words 0 is run alone (brand): the one caller passes 0x11 as the fourth
