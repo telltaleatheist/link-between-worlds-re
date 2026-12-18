@@ -14,6 +14,12 @@
 namespace albw {
 namespace sound {
 
+// Milliseconds to the DSP's frames of 160 samples: ((ms * 1000) * 0xD6853CC1 >> 32) >> 12, the product kept to 32 bits.
+inline uint32_t dspFrames(uint32_t ms) {
+    const uint32_t scaled = ms * 1000u;
+    return uint32_t((uint64_t(scaled) * 0xD6853CC1u) >> 32) >> 12;
+}
+
 // The reverb's default filter sizes, the three words at 0x00716150 (src/platform/audio/mixer/effects.h has the same).
 extern const uint32_t kFilterSizes00716150[3];
 
@@ -175,7 +181,8 @@ public:
 };
 
 // 0x00493800: the effect of `kind` built from `params` in `heap`, once per holder (false when the holder has one).
-// Kinds 5 (the DSP reverb) and 6 (the DSP delay) are the only ones the game builds; 0 to 4 are ALBW-139's.
+// Kinds 5 (the DSP reverb) and 6 (the DSP delay) are the only ones the game builds; kind 0 and 7 and up only record
+// the kind and parameters; 1 to 4 (the processor-side effects) stop as not ported, being never reached.
 bool makeEffect(EffectHolder& holder, int32_t kind, const EffectParams* params, sead::Heap* heap);
 
 // One aux bus (the library's, reached from Part1095EC's +0x18): its id and three lists of holders: waiting to start

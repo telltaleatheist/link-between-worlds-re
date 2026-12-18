@@ -628,6 +628,51 @@ the buffer's attach and release, the hand-off to a busy bus from either list, pa
 prepare writes into new blocks and objects made before it is compared. Branches no case reaches are listed with their
 reasons in tests/differential/test_startup.py (PREP_WAIVE).
 
+### The processor-side effects, ported (ALBW-139)
+
+The effect factory `0x00493800` can build four effects that run on the main processor: through its jump table at
+`0x00493828`, kind 1 is nw::snd's reverb (`0x0040D2DC`), 2 nw::snd's delay (`0x0040CA14`), 3 nn::snd's reverb
+(`0x003E099C`) and 4 nn::snd's delay (`0x003E00A8`). Kind 0 goes where 7 and up go (`0x00493C6C`): only the kind and the
+parameters are recorded, so ours now does the same there (it stopped as not ported before).
+
+**Never called; preserved.** A scan of code.bin for every BL and BLX to each address and every word equal to it finds:
+the factory called only at `0x0025B24C` (kind 5) and `0x0025B2BC` (kind 6), both in `0x0025B1B4`, and named by no word;
+each of the four constructors and four parameter functions called only from its own kind's case in the factory; each of
+the four vtables (`0x006F045C`, `0x006F043C`, `0x006EFD80`, `0x006EFD70`) named once, in its constructor's literal pool;
+the two filter updates reached only from those classes' members. So the game never makes one of these objects. They are
+in src/game/sound/cpu_effects.h, compiled, tested, and called by nothing; the factory's kinds 1 to 4 still stop as not
+ported (building them needs the wrappers' members, which are not ported).
+
+**What they do.** Each reverb keeps its parameters (times in milliseconds, four levels from 0 to 1, a pointer to three
+filter sizes: comb 0, comb 1, all-pass) and works out its filters from them in the mixer's integers: the early-reflection
+and pre-delay lines at least 4.888 ms long (one frame of 160 samples), each comb's feedback `10^(-3 * length / (fused time
+* 32728))` (a 60 dB fall over the fused time at the 3DS's sample rate) times 128, the gains and damping times 128 (the
+damping at most 0.95, its two coefficients turned negative when the high-pass byte is 1), then clears its work buffer. A
+parameter set is refused when a level is below 0 or (as a signed bit pattern) above 1, when a given filter size is 0, or,
+once a work buffer is held, when a time or size passes what the buffer allows. The delays keep a delay in frames (at
+least 1), a feedback and damping times 128 and a channel count of 2 or 4.
+
+Two differences between the two libraries' copies, both kept: nw::snd's reverb takes the parameters' first 0x22 bytes
+(through +0x21) and reads its high-pass byte at +0x21, its four-channel byte at +0x20; nn::snd's takes the word at +0x20
+whole (its padding with it) and reads its high-pass byte at +0x20. nw::snd's delay takes 0x0D bytes of its parameters,
+nn::snd's all 16. The default filter-size tables each reverb points at (`0x007A0694`, `0x007A3A98`) are BSS, filled at
+start-up by `0x005B9764` and `0x005B9780` with 0xBE0, 0xE60 and 0x820; ours are constant tables with those values.
+
+The constructors leave some bytes as they were (the largest times allowed, the work buffer's size, the four-channel
+permission, padding); ours sets them to 0. Nothing in these classes reads them before the work buffer is handed out,
+which sets them (not ported).
+
+#### Tests
+
+tests/differential/test_cpu_effects.py (its CLI tests/audio/cpu_effects_cli.cpp reads each effect from the 3DS layout into
+our class and writes it back): the constructors over junk, with the bytes they leave checked on the original alone; the
+parameter functions with every level at and past its bounds (NaNs, infinities, -0, denormals), filter sizes absent, the
+effect's own, a start-up table or given, each limit met and passed, with and without a work buffer; the filter updates
+alone with times around the floor and past 2^32 / 1000, a fused time of 0, negative and large filter sizes, every damping
+bound and high-pass byte. Every byte of the effect, the parameters and the work buffer is compared, with the answer and
+errno; every instruction and both outcomes of every condition are reached, except the delays' constructors' test of a
+channel count they set to 4 just before.
+
 ### Anomalies noted, not chased
 
 0x0010E3C4's misaligned tail is at 0x0010E524 (listed as its own function here); 0x001108B0 ends without a visible call or

@@ -8,16 +8,6 @@
 namespace albw {
 namespace sound {
 
-namespace {
-
-// Milliseconds to the DSP's frames of 160 samples: ((ms * 1000) * 0xD6853CC1 >> 32) >> 12, the product kept to 32 bits.
-uint32_t framesOf(uint32_t ms) {
-    const uint32_t scaled = ms * 1000u;
-    return uint32_t((uint64_t(scaled) * 0xD6853CC1u) >> 32) >> 12;
-}
-
-}  // namespace
-
 // 0x003DBC48 and 0x003DB6F4
 bool DspEffect::assignWorkBuffer(void* block, uint32_t at, uint32_t blockSize) {
     if (assigned || !block || !blockSize)
@@ -37,10 +27,10 @@ bool DspEffect::assignWorkBuffer(void* block, uint32_t at, uint32_t blockSize) {
 uint32_t DspReverb::requiredMemSize() const {
     if (!param)
         originalFaults(0x003DBD18, "a DSP reverb with no parameters");
-    int32_t early = int32_t(framesOf(param->earlyMs));
+    int32_t early = int32_t(dspFrames(param->earlyMs));
     if (early < 1)
         early = 1;
-    int32_t preDelay = int32_t(framesOf(param->preDelayMs));
+    int32_t preDelay = int32_t(dspFrames(param->preDelayMs));
     if (preDelay < 1)
         preDelay = 1;
     const uint32_t* sizes = param->filterSizes ? param->filterSizes : kFilterSizes00716150;
@@ -52,7 +42,7 @@ uint32_t DspReverb::requiredMemSize() const {
 uint32_t DspDelay::requiredMemSize() const {
     if (!param)
         originalFaults(0x003DB7C4, "a DSP delay with no parameters");
-    uint32_t frames = framesOf(param->delayMs);
+    uint32_t frames = dspFrames(param->delayMs);
     if (frames == 0)
         frames = 1;
     const uint32_t channels = param->surround ? 4 : 2;
@@ -164,7 +154,7 @@ EffectWrapper* buildDsp(const Parameter* p, sead::Heap* heap, uint32_t faultAt) 
 
 // 0x00493800
 bool makeEffect(EffectHolder& holder, int32_t kind, const EffectParams* params, sead::Heap* heap) {
-    if (uint32_t(kind) >= 7) {
+    if (kind == 0 || uint32_t(kind) >= 7) {   // the jump table sends kind 0 where it sends 7 and up
         holder.kind = uint8_t(kind);
         holder.params = params;
         return true;
@@ -192,7 +182,7 @@ bool makeEffect(EffectHolder& holder, int32_t kind, const EffectParams* params, 
         break;
     }
     default:
-        notPorted(0x00493800);   // kinds 0 to 4, the CPU effects: ALBW-139
+        notPorted(0x00493800);   // kinds 1 to 4, the processor-side effects (game/sound/cpu_effects.h): never reached
     }
     holder.wrapper = made;
     holder.kind = uint8_t(kind);

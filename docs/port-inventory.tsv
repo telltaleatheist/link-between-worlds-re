@@ -13005,12 +13005,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003DFF04	28	honest	src/work8/nm2/func_003DFF04.cpp	sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0	src/work8/nm2/func_003DFF04.cpp (upstream source, built natively)	upstream_sound_lib_1		free
 003DFF20	76	honest	src/work8/lead/matched_1020/003DFF20.cpp	sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0				layout
 003DFF6C	12	honest	src/work7/gpt18/func_003DFF6C.cpp	sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0				layout
-003DFF78	304	unmatched		sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0				
-003E00A8	156	unmatched		sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0				
+003DFF78	304	unmatched		sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0	src/game/sound/cpu_effects.cpp albw::sound::SndFxDelay::setParameter (CpuDelayCore::take)	cpu_effects_delay_parameters		
+003E00A8	156	unmatched		sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0	src/game/sound/cpu_effects.cpp albw::sound::SndFxDelay::SndFxDelay	cpu_effects_constructors		
 003E0144	128	honest	src/work8/lead/matched_1020/003E0144_replace_pragma1126.c	sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0				casts
 003E01C4	268	unmatched		sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0				
 003E02D0	560	unmatched		sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0				
-003E0500	500	unmatched		sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0				
+003E0500	500	unmatched		sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0	src/game/sound/cpu_effects.cpp albw::sound::CpuReverbCore::update (SndFxReverb::update)	cpu_effects_reverb_update,cpu_effects_reverb_parameters		
 003E06F4	8	honest	src/work8/nm1/fh_003E06F4.cpp	sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0				layout
 003E06FC	24	honest	src/work8/nm1/r_003E06F4.cpp	sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0				layout
 003E0714	8	honest	src/work8/nm1/fh_003E0714.cpp	sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0				layout
@@ -13019,8 +13019,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E0730	172	unmatched		sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0				
 003E07DC	64	honest	src/work7/ds4/f_3E07DC.cpp	sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0	src/work7/ds4/f_3E07DC.cpp (upstream source, built natively)	upstream_sound_lib_1		free
 003E081C	12	honest	src/work7/gpt18/func_003E081C.cpp	sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0				layout
-003E0828	372	unmatched		sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0				
-003E099C	340	unmatched		sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0				
+003E0828	372	unmatched		sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0	src/game/sound/cpu_effects.cpp albw::sound::SndFxReverb::setParameter	cpu_effects_reverb_parameters		
+003E099C	340	unmatched		sound-lib	sandwich-wide: 29 unlabelled between 003DFA68 and 003E0AF0	src/game/sound/cpu_effects.cpp albw::sound::SndFxReverb::SndFxReverb	cpu_effects_constructors		
 003E0AF0	16	honest	src/work8/audit_reloc/fix/src/003E0AF0.cpp	sound-lib	sdk: albw-native area 'snd/dsp'				free
 003E0B00	20	honest	src/work7/gpt18/func_003E0B00.cpp	sound-lib	sandwich: 3 unlabelled between 003E0AF0 and 003E0C30				free
 003E0B14	20	honest	src/work7/gpt18/func_003E0B14.cpp	sound-lib	sandwich: 3 unlabelled between 003E0AF0 and 003E0C30				free
@@ -13694,11 +13694,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0040C878	28	honest	src/work8/nm2/func_0040C878.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/work8/nm2/func_0040C878.cpp (upstream source, built natively)	upstream_sound_lib_1		free
 0040C894	76	honest	src/work8/lead/matched_1020/0040C894.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				layout
 0040C8E0	12	honest	src/work7/gpt19/func_0040C8E0.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				layout
-0040C8EC	296	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				
-0040CA14	168	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				
+0040C8EC	296	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/game/sound/cpu_effects.cpp albw::sound::NwFxDelay::setParameter (CpuDelayCore::take)	cpu_effects_delay_parameters		
+0040CA14	168	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/game/sound/cpu_effects.cpp albw::sound::NwFxDelay::NwFxDelay	cpu_effects_constructors		
 0040CABC	280	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				
 0040CBD4	624	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				
-0040CE44	464	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				
+0040CE44	464	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/game/sound/cpu_effects.cpp albw::sound::CpuReverbCore::update (NwFxReverb::update)	cpu_effects_reverb_update,cpu_effects_reverb_parameters		
 0040D014	8	honest	src/work8/nm2/fwd/f_0040D014.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				layout
 0040D01C	24	honest	src/work8/auto/var/v_0040D01C_from_003E06FC.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				layout
 0040D034	8	honest	src/work8/nm1/fh_0040D034.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				layout
@@ -13707,8 +13707,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0040D050	160	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				
 0040D0F0	84	honest	src/work8/lead/matched_1020/0040D0F0.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/game/common/record_leaves.cpp clear_entry_arrays	hand_clear_entry_arrays_40d0f0		free
 0040D144	12	honest	src/work7/gpt19/func_0040D144.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				layout
-0040D150	396	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				
-0040D2DC	356	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				
+0040D150	396	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/game/sound/cpu_effects.cpp albw::sound::NwFxReverb::setParameter	cpu_effects_reverb_parameters		
+0040D2DC	356	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/game/sound/cpu_effects.cpp albw::sound::NwFxReverb::NwFxReverb	cpu_effects_constructors		
 0040D440	420	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				
 0040D5E4	8	honest	src/work5/templater/gen/func_0040D5E4.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/work5/templater/gen/func_0040D5E4.cpp (upstream source, built natively)	upstream_sound_lib_1		free
 0040D5EC	8	honest	src/work5/templater/gen/func_0040D5EC.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/work5/templater/gen/func_0040D5EC.cpp (upstream source, built natively)	upstream_sound_lib_1		free
@@ -22078,8 +22078,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005B96D8	44	honest	src/work8/lead/matched_1020/005B96D8_replace_pragma1126.cpp	unknown	no evidence				free
 005B9704	52	honest	src/work7/ds7/hid/tailreg_d.cpp	unknown	no evidence				free
 005B9738	44	honest	src/work8/lead/matched_1020/005B9738_replace_pragma1126.cpp	unknown	no evidence				free
-005B9764	28	honest	src/work8/lead/matched_1020/005B9764_replace_pragma1126.cpp	unknown	no evidence				free
-005B9780	28	honest	src/work8/lead/matched_1020/005B9780_replace_pragma1126.cpp	unknown	no evidence				free
+005B9764	28	honest	src/work8/lead/matched_1020/005B9764_replace_pragma1126.cpp	unknown	no evidence	src/game/sound/cpu_effects.cpp albw::sound::kFilterSizes007A0694 (a constant table)	cpu_effects_constructors		free
+005B9780	28	honest	src/work8/lead/matched_1020/005B9780_replace_pragma1126.cpp	unknown	no evidence	src/game/sound/cpu_effects.cpp albw::sound::kFilterSizes007A3A98 (a constant table)	cpu_effects_constructors		free
 005B979C	44	honest	src/work8/lead/matched_1020/005B979C_replace_pragma1126.cpp	unknown	no evidence				free
 005B97C8	44	honest	src/work8/lead/matched_1020/005B97C8_replace_pragma1126.cpp	unknown	no evidence				free
 005B97F4	44	honest	src/work8/lead/matched_1020/005B97F4_replace_pragma1126.cpp	unknown	no evidence				free

@@ -722,7 +722,7 @@ def sound_prepare(c):
              (NORMAL, [OPEN, 'pprep 100000', 'pfx 0 5 5 0', 'pfx 1 6 6 0', 'pattach 0', 'pbusy 0 2', 'pappend 0 0 0',
                        'pbusy 0 1', 'pappend 0 0 0', 'prelease 0', 'prelease 0']),
              # Holders with no effect yet (no effects heap): kinds past 6, parameters of the other kind, no room
-             (NORMAL, bare + ['prelease 0', 'pfx 0 9 5 0', 'pfx 0 ffffffff 0 0', 'pfx 1 6 5 100000', 'pattach 1']),
+             (NORMAL, bare + ['prelease 0', 'pfx 0 9 5 0', 'pfx 0 ffffffff 0 0', 'pfx 1 0 6 0', 'pfx 1 6 5 100000', 'pattach 1']),
              (NORMAL, bare + ['pfx 0 5 6 100000', 'pattach 0']),   # a reverb with no parameters asked its size
              (NORMAL, bare + ['pfx 0 5 0 0']),                     # no parameter object
              (NORMAL, bare + ['pfx 1 6 0 0']),
