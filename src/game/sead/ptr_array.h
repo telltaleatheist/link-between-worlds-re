@@ -21,6 +21,16 @@ public:
     // 0 or less, and the array as it was when the heap has no room.
     void allocBuffer(int32_t max, Heap* heap, int32_t alignment);
     void insert(int32_t idx, void* ptr);    // 0x0048C378
+    // 0x0048C320: `num` pointers from `idx` taken out, those after moved down; nothing for a negative index or count
+    // or a range past the end.
+    void erase(int32_t idx, int32_t num);
+    // The first place holding `ptr`, or -1 (inlined in 0x002DF44C and 0x002DF504).
+    int32_t indexOf(const void* ptr) const {
+        for (int32_t i = 0; i < ptrNum; ++i)
+            if (ptrs[i] == ptr)
+                return i;
+        return -1;
+    }
     void* popBack() {
         if (ptrNum <= 0)
             return nullptr;

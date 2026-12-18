@@ -30,6 +30,16 @@
                  or an automatic clear (0x00104164); s signaled (0x001080D4); t tried (0x0010A884); c cleared
                  (0x0010A8D4); w waited for (0x0010A7BC, given only when signaled: no other thread signals it). Each
                  step's answer and the two words after it
+  'bsleep n'     main sleeps n nanoseconds (0x00106394): the threads below it run
+  'bask'         GameCoin's next work reads the count (0x0034B258)
+  'bspend n'     GameCoin's next work spends n coins (0x0034B268)
+  'bunpark i'    game thread i taken out of the parked list (0x001E26CC)
+  'bbusy i a'    game thread i put in (a 1, 0x002DF504) or taken out of (a 0, 0x002DF44C) the busy array at 0x00712588
+  'bcoin r c s t'  the Play Coin library's answers from now on (its four calls hooked and logged): the read's result
+                 r and count c, the spend's result s and count t (no count given for 0xC8A11465)
+  'btdel i'      game thread i destroyed through its vtable's slot +0x00, as a heap's destruction does
+                 after each of these too: the threads (a destroyed one without its queue buffer and OS object, given
+                 back), the busy array and its flag, the parked list and its lock compared
   'brand a b c d'  0x0049BB88 on the global random generator with the four words; its state compared
   'brec i text'  boot record i made (0x001E06D0, on the instance the root keeps at 0x00712538) for the name `text`
 
@@ -47,6 +57,13 @@ SAVE, CRC_TABLE, CRC_READY, RANDOM = 0x00711DE8, 0x0079D790, 0x00714E80, 0x00715
 SAVE_MAKE, RANDOM_INIT = 0x004C3914, 0x0049BB88
 READ_SETTINGS, PREPARE, WAKE_ALL = 0x00297AD8, 0x0014A6A4, 0x001E2720
 THREAD_SIZES = (0x110, 0xB4, 0xB8)
+THREAD_OPS = ('bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel')
+BUSY, SLEEP, UNPARK, ADD_BUSY, REMOVE_BUSY = 0x00712588, 0x00106394, 0x001E26CC, 0x002DF504, 0x002DF44C
+ASK_COUNT, ASK_SPEND = 0x0034B258, 0x0034B268
+# The Play Coin library's four calls GameCoin's work makes, with their tags in the call log
+# (src/game/sdk/game_coin_library.h)
+COIN = {0x003CDEA4: 'go', 0x003CDDC8: 'gr', 0x003CDC80: 'gs', 0x003CDDA0: 'gc'}
+NOT_ENOUGH = 0xC8A11465
 SEND_MESSAGE = 0x0048C0EC
 EVENT = arm_original.HEAP + 0x600   # past the arguments of 'task' (startup_run.TASK_ARG)
 EVENT_STEPS = {'m': 0x00104164, 'a': 0x00104164, 's': 0x001080D4, 't': 0x0010A884, 'c': 0x0010A8D4,
@@ -78,6 +95,8 @@ class Boot:
         self.close()
         self.heap = 0
         self.cfg = [0] * 6
+        self.coin = [0] * 4
+        self.destroyed = set()
 
     def close(self):
         o = self.orig
@@ -88,6 +107,7 @@ class Boot:
         if getattr(self, 'hooks', []):
             o.uc.ctl_flush_tb()
         self.hooks, self.patched = [], {}
+        self.coin_hooked = False
 
     def _cfg_hooks(self):
         """nn::cfg's reads answered from self.cfg and logged, each returning at once."""
@@ -109,6 +129,36 @@ class Boot:
             o.o.write(a, struct.pack('<I', BX_LR))
             self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, hook, None, a, a))
         o.uc.ctl_flush_tb()
+
+    def _coin_hooks(self):
+        """The Play Coin library's four calls answered from self.coin and logged, each returning at once."""
+        from unicorn import UC_HOOK_CODE
+        o = self.orig
+        v = self.coin
+
+        def hook(uc, pc, size, user):
+            tag = COIN[pc]
+            if tag == 'gs':
+                o.calls.append('gs:%x' % (o.reg(1) & 0xFFFF))
+            else:
+                o.calls.append(tag + ':')
+            out = None
+            if tag == 'gr':
+                out, result = v[1], v[0]
+            elif tag == 'gs':
+                out, result = (None if v[2] == NOT_ENOUGH else v[3]), v[2]
+            else:
+                result = 0
+            if out is not None:   # the library's write, marked as the game's would be
+                o.o.write(o.reg(0), struct.pack('<H', out & 0xFFFF))
+                self.watch.written.update(range(o.reg(0), o.reg(0) + 2))
+            o.ret(result)
+        for a in COIN:
+            self.patched[a] = o.o.read(a, 4)
+            o.o.write(a, struct.pack('<I', BX_LR))
+            self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, hook, None, a, a))
+        o.uc.ctl_flush_tb()
+        self.coin_hooked = True
 
     def op(self, kind, rest):
         o = self.orig
@@ -234,30 +284,50 @@ class Boot:
                     pieces.append((old_last + 4, 4))
                 o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
             return '-', [o.root()], False
-        if kind in ('bwake', 'bresume', 'bquit', 'bsend'):
+        if kind in THREAD_OPS:
             e = o.u32(ENGINE)
             threads = [o.u32(e + 0x1128 + 4 * i) for i in range(3)] if e else [0, 0, 0]
             if not threads[0]:
                 return '-', [], False
-            b0 = o.u32(PARKED)
+            if not self.coin_hooked:
+                self._coin_hooks()
+            b0, busy = o.u32(PARKED), o.u32(BUSY)
+            n = int(words[0], 16) if words else 0
             self.watch.start()   # not cleared: every byte written since 'bprep' is compared
             try:
                 if kind == 'bwake':
                     o.call(WAKE_ALL, [b0])
                 elif kind == 'bsend':
-                    o.call(SEND_MESSAGE, [threads[int(words[0], 16)], int(words[1], 16), 1])
+                    o.call(SEND_MESSAGE, [threads[n], int(words[1], 16), 1])
                 elif kind == 'bresume':
-                    t = threads[int(words[0], 16)]
-                    o.call(o.u32(o.u32(t) + 0x44), [t])
-                else:
-                    o.o.write(threads[int(words[0], 16)] + 0x8D, b'\1')
+                    o.call(o.u32(o.u32(threads[n]) + 0x44), [threads[n]])
+                elif kind == 'bquit':
+                    o.o.write(threads[n] + 0x8D, b'\1')
+                    self.watch.written.add(threads[n] + 0x8D)
+                elif kind == 'bsleep':
+                    o.call(SLEEP, [n & 0xFFFFFFFF, n >> 32])
+                elif kind == 'bask':
+                    o.call(ASK_COUNT, [threads[2]])
+                elif kind == 'bspend':
+                    o.call(ASK_SPEND, [threads[2], n])
+                elif kind == 'bunpark':
+                    o.call(UNPARK, [b0, threads[n]])
+                elif kind == 'bbusy':
+                    o.call(ADD_BUSY if int(words[1], 16) else REMOVE_BUSY, [busy, threads[n]])
+                elif kind == 'bcoin':
+                    self.coin[:] = [int(w, 16) for w in words[:4]]
+                elif kind == 'btdel':
+                    self.destroyed.add(threads[n])
+                    o.call(o.u32(o.u32(threads[n])), [threads[n]])   # slot +0x00, as a heap's destruction does
             finally:
                 self.watch.stop()
-            pieces = [(b0 + 0x10, 0xC), (b0 + 0x40, 0xC)]
+            # the busy array was made before 'bprep': its words are compared whole, written or not
+            self.watch.written.update(range(busy + 0x14, busy + 0x38))
+            pieces = [(b0 + 0x10, 0xC), (b0 + 0x40, 0xC), (busy + 0x14, 0x24)]
             for t, size in zip(threads, THREAD_SIZES):
-                pieces += [(t, size), (o.u32(t + 0x1C), 8), (o.u32(t + 0x7C), 8)]
-            if kind == 'bquit':
-                self.watch.written.add(threads[int(words[0], 16)] + 0x8D)
+                pieces.append((t, size))
+                if t not in self.destroyed:   # a destroyed thread's queue buffer and OS object were given back
+                    pieces += [(o.u32(t + 0x1C), 8), (o.u32(t + 0x7C), 8)]
             o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
             return '-', [o.root()], False
         if kind == 'bev':

@@ -34,6 +34,21 @@ void MessageQueue::allocate(int32_t size, Heap* heap) {
     queue.Initialize(buffer, size);
 }
 
+// 0x0048C0C0
+void MessageQueue::freeBuffer() {
+    queue.Finalize();
+    if (buffer) {
+        freeBlock(buffer);   // 0x0058FA08
+        buffer = nullptr;
+    }
+}
+
+// 0x0048C144
+MessageQueue::~MessageQueue() {
+    freeBuffer();
+    queue.Finalize();   // 0x00676724
+}
+
 // 0x0048C11C
 bool MessageQueue::push(Element message, BlockType block) {
     if (block != BlockType::Blocking)
@@ -89,6 +104,51 @@ Thread::Thread(const char* name_, Heap* heap, const Params& params, uint32_t add
     osObject = os;
     if (ThreadMgr* mgr = ThreadMgr::instance())
         mgr->threads.pushBackMember(&listNode);
+}
+
+// 0x0049C008
+Thread::~Thread() {
+    ThreadMgr* mgr = ThreadMgr::sInstance;
+    if (!mgr)
+        return;   // the queue's destructor (a member) and IDisposer's follow
+    if (mgr->mainThread != this) {
+        if (listNode.list) {
+            listNode.list = nullptr;
+            listNode.erase_();   // 0x0010F1F8
+            mgr->threads.count -= 1;
+        }
+        if (m78 == 1) {
+            Thread::quitAndWaitDone(false);
+        } else if (m78 == 2 || m78 == 3) {
+            nn::os::WaitThread(osObject->handle);   // a failure would panic (0x0010A98C)
+            osObject->made = 1;
+            m78 = 4;
+        }
+        // 0x0010C180 then svc 0x23, twice over (the second finds the handle closed)
+        for (int i = 0; i < 2; ++i) {
+            OsThreadObject* os = osObject;
+            if (!os) {
+                if (i == 0)
+                    albw::originalFaults(0x0010C188, "no OS thread object: its flag is read through null");
+                break;
+            }
+            if (!os->made) {
+                nn::os::WaitThread(os->handle);
+                os->made = 1;
+            }
+            if (os->handle) {
+                nn::os::CloseThread(os->handle);
+                os->handle = 0;
+            }
+        }
+        if (osObject) {
+            freeBlock(osObject);   // 0x0058FA5C; +0x7C keeps the address
+            osObject = nullptr;
+        }
+        freeBlock(stack);   // 0x0058FA08 (nothing for null); +0x80 keeps the address
+        stack = nullptr;
+    }
+    messageQueue.freeBuffer();
 }
 
 // 0x0049BBCC

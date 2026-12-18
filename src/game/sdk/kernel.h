@@ -37,6 +37,11 @@ void sleepThread(int64_t ns);
 // svc 0x24 WaitSynchronization1 with no timeout on a thread's handle: returns once that thread has ended.
 void waitThread(uint32_t handle);
 
+// svc 0x23 CloseHandle on a thread's handle, as sead's thread destructor (0x0049C008) closes one it has waited for:
+// the handle names no thread from then on. Only an ended thread's handle is closed here; closing a running thread's
+// is not modelled and stops the program.
+void closeThread(uint32_t handle);
+
 // The running game thread: its handle (0 for the main thread, which the game names by the pseudo-handle) and an
 // identity nn::os keeps as a lock's owner (the 3DS keeps the thread's TLS address there).
 uint32_t currentThreadHandle();

@@ -31,6 +31,7 @@ struct GameThread {
     std::condition_variable turn;   // signalled when the thread is given the core
     void (*entry)(void*) = nullptr;
     void* argument = nullptr;
+    bool closed = false;   // its handle closed (svc 0x23): no longer found by its handle
 };
 
 struct Core {
@@ -120,7 +121,7 @@ void reschedule(Core& c, std::unique_lock<std::mutex>& held, GameThread* me) {
 
 GameThread* threadOfHandle(Core& c, uint32_t handle) {
     for (GameThread* t : c.threads)
-        if (t->handle == handle && t != c.threads[0])
+        if (t->handle == handle && t != c.threads[0] && !t->closed)
             return t;
     return nullptr;
 }
@@ -220,6 +221,18 @@ void waitThread(uint32_t handle) {
     me->state = GameThread::State::Waiting;
     me->waitHandle = handle;
     reschedule(c, held, me);
+}
+
+void closeThread(uint32_t handle) {
+    Core& c = core();
+    std::unique_lock<std::mutex> held(c.lock);
+    self(c);
+    GameThread* t = threadOfHandle(c, handle);
+    if (!t)
+        stop("the kernel: a handle closed that is no thread the game started");
+    if (t->state != GameThread::State::Ended)
+        stop("the kernel: a running thread's handle closed, which is not modelled");
+    t->closed = true;   // the record stays: its host thread may still be finishing
 }
 
 uint32_t currentThreadHandle() {

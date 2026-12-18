@@ -19,6 +19,8 @@ class Heap;
 
 namespace albw {
 
+class GameThread;
+
 // Two lists of objects whose list nodes are at +0x90 and +0x98, and a lock (0x4C bytes).
 class Singleton007125B0 {
 public:
@@ -33,6 +35,9 @@ public:
 
     // 0x001E2720: each game thread parked in the list at +0x10 (0x001E2664) taken off and woken.
     void wakeAll();
+    // 0x001E26CC: under the lock, the thread's node (at the list's offset, +0x1C) taken out of the list at +0x10 when it
+    // is there (0x0058080C).
+    void unpark(GameThread* thread);
 
     sead::SingletonDisposer<Singleton007125B0> singletonDisposer;   // +0x00
     sead::ListImpl list10;                                          // +0x10
@@ -57,6 +62,13 @@ public:
     static void deleteSingleton_();   // the disposer's destructor (0x002DF418) past its check: not ported
 
     Singleton00712588(sead::Heap* disposerHeap, uint32_t address3ds);
+
+    // 0x002DF504: `thread` put at the end of the array at +0x18 unless it is there (when the array has room), and the
+    // flag at +0x14 set; a thread already there changes nothing.
+    void addBusy(GameThread* thread);
+    // 0x002DF44C: `thread` taken out of the array (0x0048C320) when it is there, and the flag set to whether any is left;
+    // a thread not there changes nothing.
+    void removeBusy(GameThread* thread);
 
     sead::SingletonDisposer<Singleton00712588> singletonDisposer;   // +0x00
     uint32_t m10 = 0;                                               // +0x10

@@ -364,10 +364,8 @@ messages, and two automatic-clear nn::os light events at +0xA0 and +0xA8.
 | Thread | Size | sead priority (3DS) | Maker | Its work |
 |---|---|---|---|---|
 | BackgroundLoad | 0x110 | 0xF (0x2F) | 0x003AE8B8, ideal processor 1 | 0x003AE744: a load request (+0x10C = 1) runs the World loader (not ported); then it parks |
-| Save | 0xB4 | 0x12 (0x32) | 0x0025D488 | 0x0025C280 (not ported: ALBW-161) |
-| GameCoin | 0xB8 | 0x13 (0x33) | 0x0034B2BC | 0x0034B1DC, and its own resume 0x0034B28C (not ported: ALBW-161, with nn::ptm's play coins) |
-
-Their destructors (0x0025D6E4, 0x003AEAD8 and GameCoin's) are not ported either (ALBW-161, with 0x0049C008).
+| Save | 0xB4 | 0x12 (0x32) | 0x0025D488 | 0x0025C280 (not ported: ALBW-162) |
+| GameCoin | 0xB8 | 0x13 (0x33) | 0x0034B2BC | 0x0034B1DC, and its own resume 0x0034B28C (ALBW-161, below) |
 
 How a round goes (calc, 0x0025D5C8): a thread asked to quit (+0x8D) jams sead's quit message and ends; otherwise it does
 its work, and if +0x8F is set it marks itself waiting (+0x8E), waits on the event at +0xA8 and clears +0x8F. Resume
@@ -384,6 +382,44 @@ round finds no request and parks it. Save and GameCoin (0x32, 0x33) wait until m
 The test (startup_engine_prepare) runs the prepare on both sides and compares every byte it writes, then wakes,
 resumes, quits and sends messages to the threads and compares again; it also puts a light event through each step
 from each state one thread can reach.
+
+### GameCoin's work (ALBW-161)
+
+Two setters ask for the next round's work: 0x0034B258 (its one caller 0x001CB9E0) asks for the count, clearing +0xB1
+and +0xB0; 0x0034B268 (its one caller 0x001CB460, a hint that costs one coin) asks for a spend of the amount at +0xB4.
+The work (0x0034B1DC) opens the Play Coin library (0x003CDEA4); a spend asked for calls 0x003CDC80 with the count at
++0xB2 and the amount, its result not looked at; otherwise 0x003CDDC8 reads the count into +0xB2, which is set to 0 when
+the result is negative, and +0xB0 is set. Then the library is closed (0x003CDDA0), +0xB1 cleared, and the thread waits
+at +0xA8 (+0x8E set while it waits, +0x8F cleared after) until resumed; last, it leaves the array of busy threads.
+
+GameCoin's resume (0x0034B28C) puts it in that array before signaling +0xA8. The array is the singleton at 0x00712588:
+four places at +0x24 (a sead::PtrArray at +0x18), with a flag at +0x14. 0x002DF504 adds a thread not already there
+(when there is room) and sets the flag; 0x002DF44C takes a thread out (0x0048C320) when it is there and sets the flag
+to whether any are left. The four library calls are the platform's (FIX (A), docs/fixes.md; docs/play-coins.md).
+
+### The threads' destructors (ALBW-161)
+
+Nothing calls the destructors directly: a heap's destruction destroys its disposers through slot +0x00, the complete
+destructor (BackgroundLoad's deleting destructor 0x003AEAAC, in slot +0x04, is never called; Save's and GameCoin's
+slot +0x04 is 0).
+
+- BackgroundLoad's (0x003AEAD8) destroys its lock (+0xB0) and goes on to the game thread's; GameCoin's (0x0034B33C)
+  branches to it; Save's slot holds 0x0025D6E0, one instruction before it.
+- The game thread's (0x0025D6E4): a started thread is taken out of the parked list (0x001E26CC, which finds its node
+  with 0x0058080C under the lock at +0x30), then, unless it has ended (state 3 or 4), told to quit and waited for
+  (slot +0x24); an ended one is only waited for (0x0049BE50). Then sead::Thread's.
+- sead::Thread's (0x0049C008): out of the thread manager's list; a running thread told to quit and waited for, a
+  quitting or ended one waited for (svc 0x24); its OS thread waited for (0x0010C180) and its handle closed (svc 0x23,
+  which the kernel model takes only for an ended thread); the OS thread object and the stack given back; then the
+  queue's buffer (0x0048C0C0) and the queue (0x0048C144, the blocking queue's lock count left -1). The manager's main
+  thread only gives back its queue's buffer; with no manager only the queue goes.
+
+A thread waiting at +0xA8 cannot be destroyed: the quit is never seen and the wait for it never ends, on the console
+as here. The tests resume GameCoin first.
+
+The test adds cases for GameCoin's work (a read, a spend, a spend of too many, a failed read), each destructor (GameCoin
+resumed and running, BackgroundLoad and Save after they ended), unparking, and the busy array searched at each place.
+Save is told to quit before main waits, so its own work (ALBW-162) never runs.
 
 ## The audio task's prepare, and the sound archive's open (ALBW-144)
 

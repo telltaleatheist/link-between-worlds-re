@@ -334,12 +334,21 @@ uint32_t threadNodeAddr(const sead::ListNode* n) {
 
 }  // namespace
 
-void writeGameThread(BlockImage& img, const albw::GameThread& t) {
-    uint32_t vtable = 0x006D6928;   // "Save"
+// Which of the three a game thread is, by the engine's slots: a destroyed one's dynamic type is its base's.
+static int threadKind(const albw::GameThread& t) {
+    const albw::EngineSingleton* e = albw::EngineSingleton::sInstance;
+    if (e && &t == e->backgroundLoad)
+        return 0;
+    if (e && &t == e->gameCoin)
+        return 2;
     if (dynamic_cast<const albw::BackgroundLoadThread*>(&t))
-        vtable = 0x006E8FB0;
-    else if (dynamic_cast<const albw::GameCoinThread*>(&t))
-        vtable = 0x006E30F8;
+        return 0;
+    return dynamic_cast<const albw::GameCoinThread*>(&t) ? 2 : 1;
+}
+
+void writeGameThread(BlockImage& img, const albw::GameThread& t) {
+    const int kind = threadKind(t);
+    const uint32_t vtable = kind == 0 ? 0x006E8FB0 : kind == 2 ? 0x006E30F8 : 0x006D6928;
     const Writer w = img.block(&t);
     writeDisposer(w, t, vtable);
     w.u32(0x10, 0x006F5988);
@@ -350,7 +359,7 @@ void writeGameThread(BlockImage& img, const albw::GameThread& t) {
     w.u32(0x58, threadNodeAddr(t.listNode.prev));
     w.u32(0x5C, threadNodeAddr(t.listNode.next));
     w.u32(0x60, w.address());
-    w.u32(0x64, blockAddr(sead::ThreadMgr::sInstance) + 0x14);
+    w.u32(0x64, t.listNode.list ? blockAddr(sead::ThreadMgr::sInstance) + 0x14 : 0);
     w.u32(0x68, 0);
     w.u8(0x6C, t.m6C);
     w.u32(0x70, uint32_t(t.m70));
@@ -387,7 +396,8 @@ void writeGameThread(BlockImage& img, const albw::GameThread& t) {
     w.u32(0xA4, uint32_t(t.eventA0.lock));
     w.u32(0xA8, uint32_t(t.eventA8.state));
     w.u32(0xAC, uint32_t(t.eventA8.lock));
-    if (const auto* b = dynamic_cast<const albw::BackgroundLoadThread*>(&t)) {
+    if (kind == 0) {
+        const auto* b = static_cast<const albw::BackgroundLoadThread*>(&t);
         writeDisposer(w.sub(0xB0), b->cs, 0x006F5B20);
         w.u32(0xC0, 1);   // the nn::os critical section as 0x0010DEB0 leaves it
         w.u32(0xC4, 0);
@@ -410,17 +420,69 @@ void writeGameThread(BlockImage& img, const albw::GameThread& t) {
         w.u8(0x104, b->m104);
         w.u32(0x108, blockAddr(b->loader));
         w.u8(0x10C, b->requestState);
-    } else if (const auto* s = dynamic_cast<const albw::SaveThread*>(&t)) {
-        w.u32(0xB0, s->state);
-    } else if (const auto* c = dynamic_cast<const albw::GameCoinThread*>(&t)) {
-        w.u8(0xB0, c->mB0);
-        w.u8(0xB1, c->mB1);
-        w.u16(0xB2, c->mB2);
-        w.u16(0xB4, c->mB4);
+    } else if (kind == 1) {
+        w.u32(0xB0, static_cast<const albw::SaveThread*>(&t)->state);
+    } else {
+        const auto* c = static_cast<const albw::GameCoinThread*>(&t);
+        w.u8(0xB0, c->countRead);
+        w.u8(0xB1, c->spendAsked);
+        w.u16(0xB2, c->count);
+        w.u16(0xB4, c->amount);
     }
-    const Writer o = img.block(t.osObject);
-    o.u32(0, t.osObject->handle);
-    o.u8(4, t.osObject->made);
+    if (t.osObject) {   // given back by the destructor
+        const Writer o = img.block(t.osObject);
+        o.u32(0, t.osObject->handle);
+        o.u8(4, t.osObject->made);
+    }
+}
+
+uint32_t destroyGameThread(albw::GameThread* t) {
+    const uint32_t queueBuffer = blockAddr(t->messageQueue.queue.buffer);
+    static_cast<sead::IDisposer&>(*t).~IDisposer();   // slot +0x00
+    return queueBuffer;
+}
+
+void writeDestroyedGameThread(BlockImage& img, const albw::GameThread& thread, uint32_t queueBuffer) {
+    const albw::GameThread* t = &thread;
+    const bool load = threadKind(*t) == 0;
+    // Read from the object as the destructors left it: its scalars, its lists' words and its queue's lock; the other
+    // threads' and the lists' words are written with them.
+    writeGameThread(img, *t);
+    const Writer w = img.block(t);
+    w.u32(0x20, queueBuffer);   // the blocking queue keeps the address of the buffer given back
+    auto destroyed = [](const Writer& d) {
+        d.u32(0, 0x006F7DF0);   // sead::IDisposer's vtable, its destructor's
+        d.u32(4, 1);            // the heap word a destroyed disposer reads (0x007151D8's)
+        d.u32(8, 0);
+        d.u32(0xC, 0);
+    };
+    destroyed(w);
+    w.u32(0x18, 0x006F751C + 0x4C);   // sead::Thread's second vtable
+    if (load)
+        destroyed(w.sub(0xB0));
+}
+
+void writeBusyThreads(BlockImage& img) {
+    const albw::Singleton00712588* s = albw::Singleton00712588::sInstance;
+    const Writer w = img.at(blockAddr(s) + 0x14);
+    for (int i = 0; i < 4; ++i)
+        w.u8(i, s->m14[i]);
+    w.u32(4, uint32_t(s->array18.ptrNum));
+    w.u32(8, uint32_t(s->array18.ptrNumMax));
+    w.u32(0xC, blockAddr(s) + 0x24);
+    const albw::EngineSingleton* e = albw::EngineSingleton::sInstance;
+    for (int i = 0; i < 4; ++i) {
+        const void* p = s->buffer24[i];
+        uint32_t word = 0;
+        if (p) {
+            const albw::GameThread* threads[3] = {e->backgroundLoad, e->save, e->gameCoin};
+            for (const albw::GameThread* t : threads)
+                if (p == t)
+                    word = t->objectAddress3ds;
+        }
+        w.u32(0x10 + 4 * i, word);
+    }
+    w.u32(0x20, s->m34);
 }
 
 void writeThreadList(BlockImage& img, const sead::ListNode* oldLast) {

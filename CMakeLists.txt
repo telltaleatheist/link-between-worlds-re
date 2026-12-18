@@ -41,7 +41,7 @@ target_link_libraries(clock_tests PRIVATE albw_clock)
 # The one settings file (src/platform/settings) and the string table (src/platform/text); docs/config.md. Not called by
 # the game yet.
 # Play Coins and the StreetPass mailbox (src/platform/system; docs/play-coins.md, docs/streetpass.md). Not called by the game yet.
-add_library(albw_system STATIC src/platform/system/console_settings.cpp src/platform/system/play_coins.cpp src/platform/system/streetpass_box.cpp src/platform/system/shadow_links.cpp src/platform/system/save_progress.cpp src/game/streetpass/bounty_rule.cpp)
+add_library(albw_system STATIC src/platform/system/console_settings.cpp src/platform/system/play_coins.cpp src/platform/system/game_coins.cpp src/platform/system/streetpass_box.cpp src/platform/system/shadow_links.cpp src/platform/system/save_progress.cpp src/game/streetpass/bounty_rule.cpp)
 target_include_directories(albw_system PUBLIC src/platform/system)
 target_link_libraries(albw_system PUBLIC albw_input albw_fs albw_text)
 set_target_properties(albw_system PROPERTIES CXX_STANDARD 17)   # save_progress.cpp uses std::clamp
@@ -196,7 +196,7 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engi
     src/game/sead/list.cpp src/game/sead/method_tree.cpp src/game/sead/ptr_array.cpp src/game/sead/random.cpp
     src/game/sead/resource_mgr.cpp src/game/sead/safe_string.cpp src/game/sead/task.cpp src/game/sead/task_mgr.cpp src/game/sead/task_scene.cpp src/game/sead/controller_mgr.cpp src/game/sead/controller_wrapper.cpp src/game/sead/mathf.cpp
     src/game/sead/thread.cpp src/game/common/state_mgr.cpp src/game/sound/music_machines.cpp
-    src/game/sound/audio_mgr.cpp src/game/sound/cpu_effects.cpp src/game/sound/sound_effects.cpp src/game/sound/sound_library.cpp src/game/sdk/input_library.cpp src/game/sdk/system_settings.cpp
+    src/game/sound/audio_mgr.cpp src/game/sound/cpu_effects.cpp src/game/sound/sound_effects.cpp src/game/sound/sound_library.cpp src/game/sdk/input_library.cpp src/game/sdk/system_settings.cpp src/game/sdk/game_coin_library.cpp
     src/game/sound/sound_parts.cpp src/game/sound/sound_system.cpp src/platform/ctr/ctr_host.cpp)
 target_include_directories(albw_startup PUBLIC src)
 find_package(Threads REQUIRED)   # the game's threads (src/game/sdk/kernel.cpp)

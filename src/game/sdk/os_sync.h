@@ -65,6 +65,8 @@ public:
     void Jam(intptr_t message);                            // 0x006763A8: at the front, waiting for room
     bool TryDequeue(intptr_t* message);                    // 0x0067629C: false when empty
     intptr_t Dequeue();                                    // 0x00676530: waits for a message
+    // 0x006766E8, and the destructor 0x00676724 the same: the lock's count set to -1.
+    void Finalize() { lock.count = -1; }
 
     intptr_t* buffer = nullptr;      // +0x00
     LightSemaphore notEmpty;         // +0x04: what a receiver waits on

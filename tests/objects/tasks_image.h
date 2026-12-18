@@ -48,6 +48,14 @@ void writeRun(BlockImage& image, const sead::Framework105C64& framework);
 // object; its stack is left out (the original's thread runs on it). Its place in the thread manager's list as the
 // node's words; the list's head and the node before it are writeThreadList's.
 void writeGameThread(BlockImage& image, const albw::GameThread& thread);
+// A game thread destroyed through its vtable's slot +0x00, as a heap's destruction destroys its disposers, and written
+// as the destructors leave it (its queue buffer, stack and OS thread object given back, so not written).
+// Returns the 3DS address its blocking queue keeps (+0x20), for the writer.
+uint32_t destroyGameThread(albw::GameThread* thread);
+void writeDestroyedGameThread(BlockImage& image, const albw::GameThread& thread, uint32_t queueBuffer);
+// The array of busy threads and its flag at 0x00712588 (+0x14 to +0x37).
+void writeBusyThreads(BlockImage& image);
+
 // The thread manager's list after threads joined it: the head's words and count, and the next word of `oldLast`, the
 // node that was last before (its head's next word when the list was empty).
 void writeThreadList(BlockImage& image, const sead::ListNode* oldLast);

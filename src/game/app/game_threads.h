@@ -21,7 +21,10 @@ public:
     // 0x0025D640: sead::Thread's with the quit message 0x7FFFFFFF and +0x6C the opposite of `waitForMessages`.
     GameThread(const char* name, sead::Heap* heap, int32_t priority, uint32_t stackSize, int32_t queueSize,
                bool waitForMessages, uint32_t address3ds);
-    ~GameThread() override;   // 0x0025D6E4 (0x0025D6E0 enters one instruction early): not ported (ALBW-161)
+    // 0x0025D6E4 (Save's slot, 0x0025D6E0, enters one instruction early; GameCoin's, 0x0034B33C, branches here): a
+    // started thread taken out of the parked list (0x001E26CC) and told to quit and waited for (slot +0x24), or, once
+    // it has ended, waited for (0x0049BE50); then sead::Thread's.
+    ~GameThread() override;
 
     // Slot +0x14 (0x0049BD40): +0x8C set, then sead::Thread's (0x0049BD4C).
     bool start() override;
@@ -54,7 +57,9 @@ public:
     static const char kWorld[];       // 0x006A450C: "World"
 
     BackgroundLoadThread(sead::Heap* heap, uint32_t address3ds);   // 0x003AE8B8
-    ~BackgroundLoadThread() override;   // 0x003AEAD8: not ported (ALBW-161)
+    // 0x003AEAD8: its lock (0x0049116C, a member), then the game thread's. The deleting form (0x003AEAAC, vtable slot
+    // +0x04) is never called: a heap's destruction calls slot +0x00.
+    ~BackgroundLoadThread() override = default;
     // Slot +0x48 (0x003AE744): a request made (+0x10C 1) is run; then the thread parks (0x0025D598).
     void work() override;
 
@@ -93,13 +98,27 @@ public:
     GameCoinThread(sead::Heap* heap, uint32_t address3ds);   // 0x0034B2BC
     // Slot +0x14 (0x0034B278): +0xB1 cleared, +0x8C set, then sead::Thread's.
     bool start() override;
-    void resume() override;   // slot +0x44 (0x0034B28C): not ported (ALBW-161)
-    void work() override;     // slot +0x48 (0x0034B1DC): not ported (ALBW-161)
+    // Slot +0x44 (0x0034B28C): into the busy threads' array (0x002DF504), then the wait at +0xA8 signaled.
+    void resume() override;
+    // Slot +0x48 (0x0034B1DC): the coin library opened; a spend asked for (+0xB1) is made, else the count is read
+    // (+0xB2, 0 on a failure; +0xB0 set); the library closed; then the thread waits at +0xA8 to be resumed, and leaves the
+    // busy threads' array (0x002DF44C).
+    void work() override;
+    // 0x0034B258: the next work reads the count. Its one caller, 0x001CB9E0, is not ported.
+    void askCount() {
+        spendAsked = 0;
+        countRead = 0;
+    }
+    // 0x0034B268: the next work spends `amount_` coins. Its one caller, 0x001CB460, asks for 1 (a hint).
+    void askSpend(uint16_t amount_) {
+        spendAsked = 1;
+        amount = amount_;
+    }
 
-    uint8_t mB0 = 0;     // +0xB0
-    uint8_t mB1 = 0;     // +0xB1
-    uint16_t mB2 = 0;    // +0xB2
-    uint16_t mB4 = 1;    // +0xB4
+    uint8_t countRead = 0;    // +0xB0: set when a read has given the count
+    uint8_t spendAsked = 0;   // +0xB1
+    uint16_t count = 0;       // +0xB2: the coins, as the library last gave them
+    uint16_t amount = 1;      // +0xB4: the coins a spend takes
 };
 
 }  // namespace albw

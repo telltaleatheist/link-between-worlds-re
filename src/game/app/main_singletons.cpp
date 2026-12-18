@@ -45,6 +45,34 @@ void Singleton007125B0::deleteSingleton_() {
 Singleton007125B0::Singleton007125B0(sead::Heap* disposerHeap, uint32_t address3ds)
     : singletonDisposer(disposerHeap, address3ds), cs(address3ds + 0x30) {}
 
+// 0x001E26CC
+void Singleton007125B0::unpark(GameThread* thread) {
+    cs.lock();
+    if (list10.indexOf(&thread->node90) >= 0)   // the node at the list's offset (+0x1C, 0x90)
+        list10.erase(&thread->node90);
+    cs.unlock();
+}
+
+// 0x002DF504
+void Singleton00712588::addBusy(GameThread* thread) {
+    if (array18.indexOf(thread) >= 0)
+        return;
+    if (array18.ptrNum < array18.ptrNumMax) {
+        array18.ptrs[array18.ptrNum] = thread;
+        array18.ptrNum += 1;
+    }
+    m14[0] = 1;
+}
+
+// 0x002DF44C
+void Singleton00712588::removeBusy(GameThread* thread) {
+    const int32_t i = array18.indexOf(thread);
+    if (i < 0)
+        return;
+    array18.erase(i, 1);
+    m14[0] = array18.ptrNum != 0 ? 1 : 0;
+}
+
 // 0x001E2720. A node at the list's own offset (an element at address 0) would end the loop: none is ever there.
 void Singleton007125B0::wakeAll() {
     cs.lock();

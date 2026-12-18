@@ -14,7 +14,8 @@ import native
 from check import test
 
 ROOT = native.ROOT
-MODULE = ['src/platform/system/play_coins.h', 'src/platform/system/play_coins.cpp', 'src/platform/fs/save_store.h',
+MODULE = ['src/platform/system/play_coins.h', 'src/platform/system/play_coins.cpp', 'src/platform/system/game_coins.h',
+          'src/platform/system/game_coins.cpp', 'src/game/sdk/game_coin_library.h', 'src/platform/fs/save_store.h',
           'src/platform/fs/save_store.cpp', 'src/platform/clock/game_clock.h', 'src/platform/clock/game_clock.cpp',
           'src/platform/input/toml_lite.h', 'src/platform/input/toml_lite.cpp', 'tests/system/play_coins_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
@@ -59,5 +60,5 @@ def _t(name):
     return _run
 
 
-for _n in ['play_earn', 'play_cap', 'play_first_run', 'play_spend', 'play_persist', 'play_layout', 'play_config']:
+for _n in ['play_earn', 'play_cap', 'play_first_run', 'play_spend', 'play_persist', 'play_layout', 'play_config', 'play_library']:
     _t(_n)

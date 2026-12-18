@@ -96,6 +96,7 @@ uint32_t StartThread(const albw::sdk::ThreadStart& start) {
     return albw::sdk::host().threadId(handle);
 }
 void WaitThread(uint32_t handle) { albw::sdk::kernel::waitThread(handle); }
+void CloseThread(uint32_t handle) { albw::sdk::kernel::closeThread(handle); }
 void SleepThread(int64_t ns) { albw::sdk::kernel::sleepThread(ns); }
 }  // namespace os
 

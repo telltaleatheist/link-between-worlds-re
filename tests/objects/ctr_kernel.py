@@ -9,6 +9,8 @@ switches the emulator between threads, register set by register set:
   svc 0x22 ArbitrateAddress  type 0 signals (up to r3 threads, all when negative), type 1 waits while the word at r1
                              is less than r3
   svc 0x24 WaitSynchronization1, no timeout, on a thread's handle: returns once the thread has ended
+  svc 0x23 CloseHandle       on an ended thread's handle: the handle names no thread from then on (a running
+                             thread's is not modelled and stops)
 
 One core: the runnable thread of the highest priority (the lowest number) runs; among equals, the one that became
 runnable first. A thread made runnable (started, signalled, its timeout reached) takes the core at once from a thread
@@ -26,7 +28,7 @@ from unicorn import arm_const as A
 MAIN_PRIORITY = 0x30   # the exheader's
 LOWEST_PRIORITY = 0x3F
 RESULT_PRIORITY_REFUSED = 0xE0E01BFD   # kernel.h's placeholder: the 3DS kernel's own result is not checked
-SLEEP, ARBITRATE, WAIT1 = 0x0A, 0x22, 0x24
+SLEEP, ARBITRATE, CLOSE, WAIT1 = 0x0A, 0x22, 0x23, 0x24
 
 _REGS = ([getattr(A, 'UC_ARM_REG_R%d' % i) for i in range(13)] +
          [A.UC_ARM_REG_SP, A.UC_ARM_REG_LR, A.UC_ARM_REG_PC, A.UC_ARM_REG_CPSR, A.UC_ARM_REG_FPSCR,
@@ -46,6 +48,7 @@ class Thread:
         self.wait_handle = None
         self.timed, self.wake_at, self.wait_order = False, 0, 0
         self.on_resume = []       # what the thread does as it takes the core again (the rest of a call it made)
+        self.closed = False       # its handle closed (svc 0x23)
 
 
 class Kernel:
@@ -164,16 +167,28 @@ class Kernel:
                 raise Stuck('an address arbitration of type %d, which the game\'s code here does not use' % kind)
         elif number == WAIT1:
             handle = reg(A.UC_ARM_REG_R0)
-            target = next((t for t in self.threads if t.handle == handle and t is not self.main), None)
+            target = self._of_handle(handle)
             if target is None:
                 raise Stuck('a wait on the handle 0x%x, which is no thread the game started' % handle)
             self.uc.reg_write(A.UC_ARM_REG_R0, 0)
             if target.state != 'ended':
                 me.state, me.wait_handle = 'waiting', handle
+        elif number == CLOSE:
+            handle = reg(A.UC_ARM_REG_R0)
+            target = self._of_handle(handle)
+            if target is None:
+                raise Stuck('a close of the handle 0x%x, which is no thread the game started' % handle)
+            if target.state != 'ended':
+                raise Stuck('a running thread\'s handle closed, which is not modelled')
+            target.closed = True
+            self.uc.reg_write(A.UC_ARM_REG_R0, 0)
         else:
             return False
         self.reschedule()
         return True
+
+    def _of_handle(self, handle):
+        return next((t for t in self.threads if t.handle == handle and t is not self.main and not t.closed), None)
 
     def thread_exit(self):
         """The running thread's function returned."""

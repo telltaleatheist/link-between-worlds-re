@@ -5,6 +5,7 @@
 #include <cstring>
 #include <memory>
 #include <new>
+#include <map>
 #include <sstream>
 
 #include "boot_image.h"
@@ -16,6 +17,8 @@
 #include "game/app/game_threads.h"
 #include "game/app/main_singletons.h"
 #include "game/app/save_data.h"
+#include "game/sdk/ctr_host.h"
+#include "game/sdk/game_coin_library.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/file_device.h"
 #include "game/sead/resource_mgr.h"
@@ -81,6 +84,28 @@ private:
     }
 };
 ScriptedSettings gSettings;
+
+// The Play Coin library answering as 'bcoin' sets: the read's result and count, the spend's result and count.
+class ScriptedCoins final : public albw::GameCoinLibrary {
+public:
+    uint32_t v[4] = {};
+    std::vector<std::string>* calls = nullptr;
+    void open() override { calls->push_back("go:"); }
+    uint32_t read(uint16_t* count) override {
+        calls->push_back("gr:");
+        *count = uint16_t(v[1]);
+        return v[0];
+    }
+    uint32_t spend(uint16_t* count, uint16_t amount) override {
+        calls->push_back("gs:" + hex(amount));
+        if (v[2] != kResultNotEnough)
+            *count = uint16_t(v[3]);
+        return v[2];
+    }
+    void close() override { calls->push_back("gc:"); }
+};
+ScriptedCoins gCoins;
+std::map<const albw::GameThread*, uint32_t> gDestroyed;   // a destroyed thread and its queue's kept address
 sead::TaskBase* gRootTask = nullptr;
 std::vector<std::string>* gCalls = nullptr;
 
@@ -245,30 +270,63 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             c.u32(8, 0);
             image_used = true;
         }
-    } else if (op == "bwake" || op == "bresume" || op == "bquit" || op == "bsend") {   // the parked thread woken, resumed or told to quit
+    } else if (op == "bwake" || op == "bresume" || op == "bquit" || op == "bsend" || op == "bsleep" || op == "bask" ||
+               op == "bspend" || op == "btdel" || op == "bunpark" || op == "bbusy" || op == "bcoin") {
+        // the game threads after the prepare: woken, resumed, told to quit, sent a message, run while main sleeps,
+        // asked for coins, destroyed, unparked, put in or out of the busy array; or the coin library's answers set
         albw::EngineSingleton* e = albw::EngineSingleton::sInstance;
         if (e && e->backgroundLoad) {
             albw::GameThread* threads[3] = {e->backgroundLoad, e->save, e->gameCoin};
             unsigned long i = 0;
             words >> std::hex >> i;
-            if (op == "bwake")
+            gCoins.calls = &calls;
+            albw::setGameCoinLibrary(&gCoins);
+            if (op == "bwake") {
                 albw::Singleton007125B0::sInstance->wakeAll();
-            else if (op == "bresume")
+            } else if (op == "bresume") {
                 threads[i]->resume();
-            else if (op == "bsend") {
+            } else if (op == "bsend") {
                 uint32_t message = 0;
                 words >> std::hex >> message;
                 threads[i]->sendMessage(message, sead::MessageQueue::BlockType::NoBlocking);
-            }
-            else
+            } else if (op == "bquit") {
                 threads[i]->quitAsked = 1;
-            for (const albw::GameThread* t : threads)
-                writeGameThread(image, *t);
+            } else if (op == "bsleep") {
+                nn::os::SleepThread(int64_t(i));
+            } else if (op == "bask") {
+                e->gameCoin->askCount();
+            } else if (op == "bspend") {
+                e->gameCoin->askSpend(uint16_t(i));
+            } else if (op == "bunpark") {
+                albw::Singleton007125B0::sInstance->unpark(threads[i]);
+            } else if (op == "bbusy") {   // i: the thread; a second word, 1 adds and 0 removes
+                unsigned long add = 0;
+                words >> std::hex >> add;
+                if (add)
+                    albw::Singleton00712588::sInstance->addBusy(threads[i]);
+                else
+                    albw::Singleton00712588::sInstance->removeBusy(threads[i]);
+            } else if (op == "bcoin") {   // i is the read's result; then its count, the spend's result and count
+                gCoins.v[0] = uint32_t(i);
+                words >> std::hex >> gCoins.v[1] >> gCoins.v[2] >> gCoins.v[3];
+            } else if (op == "btdel") {
+                gDestroyed[threads[i]] = destroyGameThread(threads[i]);
+            }
+            for (const albw::GameThread* t : threads) {
+                auto d = gDestroyed.find(t);
+                if (d == gDestroyed.end())
+                    writeGameThread(image, *t);
+                else
+                    writeDestroyedGameThread(image, *t, d->second);
+            }
+            writeBusyThreads(image);
             const albw::Singleton007125B0* b0 = albw::Singleton007125B0::sInstance;
             const uint32_t b0At = sead::Heap::address3ds(b0);
             BlockImage::Writer l = image.at(b0At + 0x10);
             auto node = [&](const sead::ListNode* n) {
-                return n == &b0->list10.startEnd ? b0At + 0x10 : e->backgroundLoad->objectAddress3ds + 0x90;
+                return n == &b0->list10.startEnd
+                           ? b0At + 0x10
+                           : static_cast<const sead::TListNode<albw::GameThread>*>(n)->data->objectAddress3ds + 0x90;
             };
             l.u32(0, node(b0->list10.startEnd.prev));
             l.u32(4, node(b0->list10.startEnd.next));

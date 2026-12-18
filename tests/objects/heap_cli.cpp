@@ -60,7 +60,9 @@ struct Sequence {
     bool device = false;
 };
 
-sead::Thread gThread;
+// The running thread's stand-in: only its current heap is used. Never destroyed: it has no OS thread and is in no
+// manager's list, and sead::Thread's destructor (0x0049C008) is for threads that were made and started.
+sead::Thread& gThread = *new sead::Thread;
 
 std::string hex(uint64_t v) {
     char b[24];

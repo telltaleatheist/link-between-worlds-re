@@ -3,6 +3,7 @@
 
 #include "game/app/main_singletons.h"
 #include "game/common/not_ported.h"
+#include "game/sdk/game_coin_library.h"
 
 namespace albw {
 
@@ -28,8 +29,19 @@ GameThread::GameThread(const char* name_, sead::Heap* heap, int32_t priority_, u
     eventA8.Initialize(false);
 }
 
+// 0x0025D6E4
 GameThread::~GameThread() {
-    notPorted(0x0025D6E4);
+    if (!started)
+        return;
+    Singleton007125B0* list = Singleton007125B0::sInstance;
+    if (!list)
+        originalFaults(0x0010C0B8, "no list at 0x007125B0: its lock (+0x30) is taken through null");
+    list->unpark(this);
+    if (m78 != 3 && m78 != 4)
+        quitAndWaitDone(true);   // slot +0x24
+    else
+        Thread::waitDone();      // 0x0049BE50
+    started = 0;
 }
 
 // 0x0049BD40
@@ -85,10 +97,6 @@ BackgroundLoadThread::BackgroundLoadThread(sead::Heap* heap, uint32_t address3ds
     setIdealProcessor(1);
 }
 
-BackgroundLoadThread::~BackgroundLoadThread() {
-    notPorted(0x003AEAD8);
-}
-
 // 0x003AE744. Running a load request (state 1) is not ported.
 void BackgroundLoadThread::work() {
     if (requestState == 1)
@@ -110,17 +118,41 @@ GameCoinThread::GameCoinThread(sead::Heap* heap, uint32_t address3ds)
 
 // 0x0034B278
 bool GameCoinThread::start() {
-    mB1 = 0;
+    spendAsked = 0;
     started = 1;
     return sead::Thread::start();
 }
 
+// 0x0034B28C
 void GameCoinThread::resume() {
-    notPorted(0x0034B28C);
+    Singleton00712588* busy = Singleton00712588::sInstance;
+    if (!busy)
+        originalFaults(0x002DF508, "no singleton at 0x00712588: its array's count is read through null");
+    busy->addBusy(this);
+    eventA8.Signal();
+    waiting = 0;
 }
 
+// 0x0034B1DC. A spend's result is not looked at; a read's failure (a negative result) leaves the count 0.
 void GameCoinThread::work() {
-    notPorted(0x0034B1DC);
+    GameCoinLibrary& coins = gameCoinLibrary();
+    coins.open();
+    if (spendAsked) {
+        coins.spend(&count, amount);
+    } else {
+        if (static_cast<int32_t>(coins.read(&count)) < 0)
+            count = 0;
+        countRead = 1;
+    }
+    coins.close();
+    spendAsked = 0;
+    waiting = 1;
+    eventA8.Wait();
+    waitAfterWork = 0;
+    Singleton00712588* busy = Singleton00712588::sInstance;
+    if (!busy)
+        originalFaults(0x002DF458, "no singleton at 0x00712588: its array's count is read through null");
+    busy->removeBusy(this);
 }
 
 }  // namespace albw

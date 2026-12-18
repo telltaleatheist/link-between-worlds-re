@@ -20,6 +20,18 @@ void PtrArrayImpl::insert(int32_t idx, void* ptr) {
     ptrNum = albw_s32_add(ptrNum, 1);
 }
 
+// 0x0048C320 sead::PtrArrayImpl::erase
+void PtrArrayImpl::erase(int32_t idx, int32_t num) {
+    if (idx < 0 || num < 0)
+        return;
+    const int32_t end = idx + num;
+    if (ptrNum < end)
+        return;
+    if (ptrNum > end)
+        std::memmove(ptrs + idx, ptrs + end, static_cast<std::size_t>(ptrNum - end) * sizeof(void*));
+    ptrNum -= num;
+}
+
 // 0x0010B3EC sead::PtrArrayImpl::setBuffer
 void PtrArrayImpl::setBuffer(int32_t max, void** buffer) {
     if (max <= 0 || !buffer)

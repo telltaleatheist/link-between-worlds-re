@@ -57,6 +57,14 @@ public:
         node->erase_();
         --count;
     }
+    // 0x0058080C: the node's place counted from the front, or -1 when it is not in the list.
+    int32_t indexOf(const ListNode* node) const {
+        int32_t i = 0;
+        for (const ListNode* n = startEnd.next; n != &startEnd; n = n->next, ++i)
+            if (n == node)
+                return i;
+        return -1;
+    }
     // 0x0049F688: the first node taken off, or null when the list is empty.
     ListNode* popFront() {
         if (count <= 0)

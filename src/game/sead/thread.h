@@ -31,6 +31,10 @@ public:
     bool push(Element message, BlockType block);   // 0x0048C11C: false when not waiting and full
     bool jam(Element message, BlockType block);    // 0x0048C098: at the front
     Element pop(BlockType block);                  // 0x00676500: 0 when not waiting and empty
+    // 0x0048C0C0: the blocking queue finalized and the buffer given back.
+    void freeBuffer();
+    // 0x0048C144: the same, and the blocking queue finalized again as it is destroyed (0x00676724).
+    ~MessageQueue();
 
     Element* buffer = nullptr;      // +0x00
     nn::os::BlockingQueue queue;    // +0x04
@@ -63,6 +67,12 @@ public:
     // 0x0049BEAC: a thread of its own: queue, stack and OS thread object from `heap`, then in the thread manager's
     // list (when there is a manager).
     Thread(const char* name, Heap* heap, const Params& params, uint32_t address3ds);
+    // 0x0049C008: out of the thread manager's list; a running thread told to quit and waited for (0x0049BC44), one
+    // told to quit or ended waited for; its OS thread waited for and its handle closed (svc 0x23), the OS thread object
+    // and the stack given back; then the queue's buffer. The manager's main thread only gives back its queue's buffer,
+    // and with no manager only the queue's destructor runs. A thread made by 0x0049BEAC always has its OS thread object;
+    // with none, the original reads through null at 0x0010C188.
+    ~Thread() override;
     // Slot +0x0C (0x0048C0EC): `message` into the queue, unless it is 0 or the quit message or the thread has ended.
     virtual bool sendMessage(MessageQueue::Element message, MessageQueue::BlockType block);
     // Slot +0x14 (0x0049BD4C): the OS thread started, once, through the host table and the kernel.
@@ -73,7 +83,7 @@ public:
     virtual void waitDone();
     // Slot +0x20 (0x0049BC38): slot +0x24. Never called; preserved.
     virtual void quitAndWaitDoneThroughSlot24(bool isJam);
-    // Slot +0x24 (0x0049BC44): slot +0x18, then slot +0x1C. Never called; preserved.
+    // Slot +0x24 (0x0049BC44): slot +0x18, then slot +0x1C. Called by the destructors 0x0049C008 and 0x0025D6E4.
     virtual void quitAndWaitDone(bool isJam);
     // Slot +0x3C: what the thread does with each message. Pure in sead::Thread (vtable 0x006F751C).
     virtual void calc(MessageQueue::Element message);

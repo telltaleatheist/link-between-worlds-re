@@ -1080,7 +1080,15 @@ ENGINE_PREPARE_FUNCTIONS = [(0x00297AD8, 328), (0x00689894, 148), (0x0014A6A4, 1
                             (0x0049BD40, 12), (0x0034B278, 20), (0x0049BE9C, 16), (0x0025D5C8, 92), (0x0025D624, 28),
                             (0x0025D598, 44), (0x001E2664, 104), (0x001E2720, 88), (0x003AE744, 124),
                             (0x0010A7BC, 196), (0x0010A884, 80), (0x0010A8D4, 100), (0x001080D4, 180),
-                            (0x0049F688, 84)]
+                            (0x0049F688, 84),
+                            # the threads' teardown and GameCoin's work (ALBW-161)
+                            (0x0049C008, 332), (0x0048C0C0, 44), (0x0048C144, 72), (0x006766E8, 12), (0x00676724, 12),
+                            (0x0025D6E4, 128), (0x003AEAD8, 40), (0x0034B33C, 4), (0x001E26CC, 84), (0x0058080C, 56),
+                            (0x002DF504, 192), (0x002DF44C, 184), (0x0048C320, 88), (0x0034B1DC, 124), (0x0034B28C, 48),
+                            (0x0034B258, 16), (0x0034B268, 16), (0x0010C180, 56), (0x0049BC44, 44), (0x0049BE50, 76)]
+THREAD_GONE = ('a game thread is destroyed here only through 0x0025D6E4, which has already waited for it to end '
+               '(quitAndWaitDone or 0x0049BE50 leave the state 4 and the OS thread waited for): the waits for a '
+               'running or quitting thread, and a second wait, are never needed')
 ENGINE_PREPARE_WAIVE = (
     # 0x00689894: its callers here give the length 2 for "US" and -1 for the language names, all shorter than the
     # 32-byte buffer and than sead's 0x40000-character limit.
@@ -1121,6 +1129,33 @@ ENGINE_PREPARE_WAIVE = (
      (0x0010A818, 'run'), (0x0010A81C, 'run'), (0x0010A834, 'held'), (0x0010A840, 'held'), (0x0010A848, 'run'),
      (0x0010A850, 'failed'), (0x0010A8B0, 'held'), (0x0010A904, 'held'), (0x0010A928, 'held'), (0x0010811C,
      'held'), (0x0010815C, 'held')] +
+    # 0x0049C008: the thread manager exists throughout (made before the threads, never destroyed here), and a game
+    # thread is never its main thread; sead::Thread's constructor (0x0049BEAC) always puts the thread in the manager's
+    # list and makes its OS thread object, with a handle once started.
+    [(0x0049C02C, 'held'), (0x0049C038, 'held'), (0x0049C04C, 'held'), (0x0049C0EC, 'held'), (0x0049C100, 'held')] +
+    _w(THREAD_GONE, (0x0049C06C, 'held'), (0x0049C074, 'failed'), (0x0049C078, 'held'),
+       *[(a, 'run') for a in range(0x0049C080, 0x0049C0D8, 4)], (0x0049C114, 'failed'), (0x0049C118, 'run'),
+       (0x0049C11C, 'run'), (0x0010C190, 'held'), (0x0010C194, 'failed'),
+       *[(a, 'run') for a in range(0x0010C198, 0x0010C1B4, 4)]) +
+    # 0x0049BE50: called here only by 0x0025D6E4 for a thread that has ended (state 3): the state is never 0 or 4, and
+    # waiting for an ended thread's handle does not fail (a failure would stop the console at 0x0010A98C).
+    [(0x0049BE60, 'failed'), (0x0049BE64, 'failed'), (0x0049BE68, 'failed'), (0x0049BE6C, 'held'),
+     (0x0049BE80, 'held')] +
+    # 0x0048C0C0 and 0x0048C144: a thread's queue always has its buffer (sead::Thread's constructor makes it), and
+    # 0x0048C0C0 has given it back by the time 0x0048C144 runs.
+    [(0x0048C0D8, 'held'), (0x0048C15C, 'failed'), (0x0048C160, 'run'), (0x0048C164, 'run'), (0x0048C168, 'run')] +
+    # 0x0025D6E4: the prepare (0x0014A728) starts each thread right after making it.
+    [(0x0025D704, 'held')] +
+    # 0x0058080C: only BackgroundLoad parks (0x0025D598's one caller, 0x003AE7BC, is in its work), so the list at
+    # 0x007125B0 holds one thread at most and a search never goes past it.
+    [(0x00580838, 'held')] +
+    # 0x002DF504 and 0x002DF44C, the array of busy threads: four places and three threads, so the array is never full
+    # and never holds a second pair; the first loop checks count & 1 places, so it never goes round; and a place found
+    # is never negative.
+    [(0x002DF548, 'held'), (0x002DF498, 'held'), (0x002DF580, 'failed'), (0x002DF58C, 'held'), (0x002DF5BC, 'held'), (0x002DF4D0, 'held'),
+     (0x002DF4FC, 'held')] +
+    # 0x0048C320: its caller here (0x002DF4DC) passes a place found in the array and 1.
+    [(0x0048C324, 'failed'), (0x0048C328, 'held'), (0x0048C344, 'held')] +
     # 0x0049F688: a node in a list always has both links (the list is a ring through its head).
     [(0x0049F6A8, 'failed'), (0x0049F6AC, 'failed'), (0x0049F6B8, 'failed'), (0x0049F6BC, 'failed')])
 
@@ -1144,6 +1179,20 @@ def engine_prepare(c):
               (NORMAL, P + ['bresume 1']),
               (NORMAL, P + ['bquit 0', 'bwake', 'bresume 0']),
               (NORMAL, P + ['bwake', 'bresume 0', 'bquit 0', 'bwake', 'bsend 0 5', 'bsend 0 6']),
+              # GameCoin's work (Save told to quit first: its own work is ALBW-162's), resumed and run again
+              (NORMAL, P + ['bquit 1', 'bcoin 0 7 0 6', 'bsleep 100000', 'bresume 2', 'bsleep 100000']),
+              (NORMAL, P + ['bquit 1', 'bcoin 11464 7 0 6', 'bspend 1', 'bsleep 100000', 'bspend 3',
+                            'bcoin 0 5 c8a11465 0', 'bresume 2', 'bsleep 100000', 'bask', 'bcoin 80000000 9 0 0',
+                            'bresume 2', 'bsleep 100000']),
+              # the destructors: GameCoin waiting to be resumed, BackgroundLoad and Save after they ended
+              (NORMAL, P + ['bquit 1', 'bcoin 0 1 0 0', 'bsleep 100000', 'bresume 2', 'btdel 2']),
+              (NORMAL, P + ['bwake', 'bresume 0', 'bquit 0', 'bwake', 'btdel 0', 'bquit 1', 'bsleep 100000', 'btdel 1']),
+              # unparking, and the busy array
+              (NORMAL, P + ['bunpark 0', 'bunpark 0', 'bbusy 2 1', 'bbusy 2 1', 'bbusy 0 1', 'bbusy 1 1', 'bbusy 2 0',
+                            'bbusy 2 0', 'bbusy 0 0', 'bbusy 1 0']),
+              # each place a search can find its thread: the odd one first, then each of a pair; and not found
+              (NORMAL, P + ['bwake', 'bunpark 1', 'bbusy 2 0', 'bbusy 0 1', 'bbusy 1 0', 'bbusy 1 1', 'bbusy 0 1',
+                            'bbusy 1 1', 'bbusy 2 1', 'bbusy 1 0', 'bbusy 1 1', 'bbusy 1 0', 'bbusy 2 0', 'bbusy 0 0']),
               # the light event alone: each step from each state it can be in without a second thread
               (NORMAL, ['bev a t s s t s w c s c t', 'bev m t c s s t w c c s t', 'bev a s m c s c'])]
     startup_run.run(c, 'startup_engine_prepare', cases, waive=ENGINE_PREPARE_WAIVE,

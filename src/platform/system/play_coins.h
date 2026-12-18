@@ -1,7 +1,7 @@
 // Play Coins (decision #802): the 3DS counted steps; a PC has no pedometer, so a new player starts with 10 coins and each
 // 3 minutes of game time adds 1, up to the game's 300. The game keeps its count in a 20-byte file in the console's shared
 // extra data ($coin:/gamecoin.dat); this module is that file for the game: it serves the exact bytes and takes the game's
-// write-back as spending only. docs/play-coins.md has the evidence. Not called by the game yet.
+// write-back as spending only. docs/play-coins.md has the evidence. The game reaches it through GameCoins (game_coins.h).
 //
 // Time comes from the game clock (albw_clock::GameClock::steps_run(), logic steps of 1/60 s), never from wall time, so a
 // paused or stalled game earns nothing and a fast screen earns the same. The count and the part-way remainder persist

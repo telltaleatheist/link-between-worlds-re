@@ -11,6 +11,7 @@
 
 #include "../../src/platform/clock/game_clock.h"
 #include "../../src/platform/fs/save_store.h"
+#include "../../src/platform/system/game_coins.h"
 #include "../../src/platform/system/play_coins.h"
 #include "../native/quiet_faults.h"
 
@@ -291,6 +292,30 @@ static void test_play_spend() {
     CHECK(p.pc.read_file()[8] == 0, "the step total served is still ours");
 }
 
+// The game's four library calls (GameCoins): what GameCoin's work (0x0034B1DC) gets back.
+static void test_play_library() {
+    std::string dir = fresh("library");
+    Rig r(dir);
+    GameCoins lib(&r.pc);
+    lib.open();
+    uint16_t count = 0xA5A5;
+    CHECK(lib.read(&count) == GameCoins::kResultOk && count == 10, "a read gives the count, 10 to start, and 0");
+    count = 0xA5A5;
+    CHECK(lib.spend(&count, 1) == GameCoins::kResultOk && count == 9 && r.pc.coins() == 9, "spending 1 leaves 9");
+    CHECK(!r.pc.dirty(), "and the spending is saved");
+    count = 0xA5A5;
+    CHECK(lib.spend(&count, 10) == GameCoins::kResultNotEnough && count == 0xA5A5 && r.pc.coins() == 9,
+          "spending more than there is gives 0xC8A11465, no count, and nothing spent");
+    CHECK(lib.spend(&count, 9) == GameCoins::kResultOk && count == 0 && r.pc.coins() == 0, "spending all of it leaves 0");
+    CHECK(lib.spend(&count, 0) == GameCoins::kResultOk && count == 0, "spending none of none is allowed");
+    CHECK(lib.spend(&count, 1) == GameCoins::kResultNotEnough, "and one of none is not");
+    r.pc.advance(kCoin);
+    CHECK(lib.read(&count) == GameCoins::kResultOk && count == 1, "a coin earned shows at the next read");
+    lib.close();
+    Rig again(dir);
+    CHECK(again.pc.coins() == 1, "what was spent and earned is there after a restart");
+}
+
 static void test_play_persist() {
     std::string dir = fresh("persist");
     {
@@ -430,7 +455,7 @@ int main(int argc, char** argv) {
     static const T tests[] = {
         {"play_earn", test_play_earn}, {"play_cap", test_play_cap}, {"play_first_run", test_play_first_run},
         {"play_spend", test_play_spend}, {"play_persist", test_play_persist}, {"play_layout", test_play_layout},
-        {"play_config", test_play_config},
+        {"play_config", test_play_config}, {"play_library", test_play_library},
     };
     for (const T& t : tests) {
         bool want = argc < 2 || (argc == 3 && !strcmp(argv[1], "--write-dir"));

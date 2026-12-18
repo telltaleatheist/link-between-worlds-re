@@ -69,6 +69,7 @@ int32_t GetCurrentThreadPriority();   // 0x0010F228 on the main thread's handle 
 uint32_t StartThread(const albw::sdk::ThreadStart& start);
 int32_t KernelPriority(int32_t priority);   // 0x001042B8, inside 0x00104248
 void WaitThread(uint32_t handle);   // svc 0x24 WaitSynchronization1 on a thread's handle, no timeout (in 0x0049BE50)
+void CloseThread(uint32_t handle);  // svc 0x23 CloseHandle on an ended thread's handle (in 0x0049C008)
 void SleepThread(int64_t ns);       // svc 0x0A SleepThread (0x00106388 with 0: a yield)
 }  // namespace os
 
