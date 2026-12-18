@@ -22,6 +22,8 @@ const char kWorld[] = "World";             // 0x001E0AB4
 const char kArcHeapName[] = "ArcHeap";     // 0x001E0AD8
 const char kSubHeapName[] = "Sub";         // 0x001E0AE0
 const char kSharc[] = "sharc";             // 0x001E14E0
+const char kArchivePath[] = "%s/%s";       // 0x001E2360
+const char kWorldPath[] = "World/%s";      // 0x001E251C
 constexpr uint32_t kStackObject3ds = 0;    // objects on the stack are in no heap
 }  // namespace
 
@@ -189,6 +191,198 @@ ArchiveRecord* ResourceRoot::makeRecord(const sead::ResourceLoadArg& arg, sead::
         HeapMgr::setCurrentHeap_(previous);
     cs.unlock();
     return record;
+}
+
+// 0x001E1064's comparison (0x00437144): the resource's name made sure of its end, twice, then compared as SafeString's
+// operator== does. A null entry in a slot is read through.
+namespace {
+bool sameName(void* entry, const sead::SafeString& name) {
+    if (!entry)
+        originalFaults(0x00437148, "a null entry in a resource slot: its name is read");
+    sead::NamedResource* resource = static_cast<sead::NamedResource*>(entry);
+    resource->name.assureTermination();
+    resource->name.assureTermination();
+    name.assureTermination();
+    return sead::SafeString(resource->name.cstr()).isEqual(name);
+}
+}  // namespace
+
+ArchiveRecord* ResourceRoot::record(int32_t i, uint32_t at) const {
+    if (static_cast<uint32_t>(i) >= 7)
+        originalFaults(at, "a boot record past the table's seven is read");
+    return records[i];
+}
+
+// 0x001E1064
+sead::NamedResource* ResourceRoot::findResource(const sead::SafeString& name, int32_t slotIndex) {
+    for (;;) {
+        if (slotIndex == -1)
+            slotIndex = static_cast<int8_t>(current);
+        if (slotIndex == 7) {
+            for (int32_t s = 0; s < kSlots; ++s) {
+                const sead::PtrArrayImpl& a = slots[s].resources;
+                for (int32_t i = 0; i < a.ptrNum; ++i) {
+                    if (sameName(a.ptrs[i], name)) {
+                        if (a.ptrs[i])
+                            return static_cast<sead::NamedResource*>(a.ptrs[i]);
+                        break;
+                    }
+                }
+            }
+            return nullptr;
+        }
+        const sead::PtrArrayImpl& a = slot(slotIndex).resources;
+        if (a.ptrNum == 0)
+            return nullptr;
+        for (int32_t i = 0; i < a.ptrNum; ++i) {
+            if (sameName(a.ptrs[i], name)) {
+                if (a.ptrs[i])
+                    return static_cast<sead::NamedResource*>(a.ptrs[i]);
+                break;
+            }
+        }
+        // The fall-backs: each only to a slot with resources.
+        const int32_t from = slotIndex;
+        slotIndex = -2;
+        if ((from == 4 || from == 5) && slots[2].resources.ptrNum != 0)
+            slotIndex = 2;
+        else if ((from == 2 || from == 4 || from == 5) && slots[1].resources.ptrNum != 0)
+            slotIndex = 1;
+        else if ((from == 1 || from == 2 || from == 4 || from == 5) && slots[0].resources.ptrNum != 0)
+            slotIndex = 0;
+        if (slotIndex == -2)
+            return nullptr;
+    }
+}
+
+// 0x001E1EDC. `copy` is the argument as the factory gets it.
+sead::NamedResource* ResourceRoot::load(const sead::ResourceLoadArg& arg) {
+    using namespace sead;
+    ResourceLoadArg copy = arg;
+    if (copy.b37 == 0 && copy.b38 == 0) {
+        NamedResource* found = findResource(copy.path, static_cast<int8_t>(current));
+        if (found)
+            return found;
+    }
+    arg.path.assureTermination();
+    arg.archiveName.assureTermination();
+    FormatFixedSafeString<256> path;
+    path.format(kArchivePath, arg.archiveName.cstr(), arg.path.cstr());   // 0x00689650
+    copy.path = SafeString(path.cstr());
+
+    // The device: the given one (its record's number when it is a record's archive), the 'any' device for a
+    // negative +0x35, else the first record from +0x35 down whose archive has the file.
+    int8_t recordIndex = static_cast<int8_t>(copy.b35);
+    if (copy.device) {
+        for (int32_t i = 0; i < 7; ++i) {
+            if (records[i] && copy.device == records[i]->device) {
+                recordIndex = static_cast<int8_t>(i);
+                break;
+            }
+        }
+    } else if (recordIndex < 0) {
+        copy.device = anyDevice;
+    } else {
+        FileDevice* found = nullptr;
+        for (int32_t i = recordIndex; i >= 0; --i) {
+            ArchiveRecord* r = record(i, 0x001E206C);
+            if (!r)
+                continue;
+            int8_t exists = 0;
+            if (r->device->tryIsExistFile(&exists, copy.path) && exists) {
+                recordIndex = static_cast<int8_t>(i);
+                found = r->device;
+                break;
+            }
+        }
+        copy.device = found;
+        if (!found) {
+            copy.device = anyDevice;
+            recordIndex = -1;
+        }
+    }
+    if (copy.device == anyDevice)
+        recordIndex = -1;
+
+    // The heaps: the slot +0x34 names (slot 0 for a negative one), or the current slot's for those not given.
+    int32_t slotIndex = 7;
+    const int8_t wanted = static_cast<int8_t>(copy.b34);
+    if (wanted < 7) {
+        slotIndex = wanted;
+        copy.heap2 = slot(wanted).heap;
+        copy.heap = slot(wanted).heap;
+    } else {
+        if (!copy.heap2) {
+            copy.heap2 = currentHeap;
+            slotIndex = static_cast<int8_t>(current);
+        }
+        if (!copy.heap) {
+            copy.heap = currentHeap;
+            slotIndex = static_cast<int8_t>(current);
+        }
+    }
+    bool locked = true;
+    if (copy.device != anyDevice && copy.b37 == 0) {
+        locked = false;
+        copy.heap2 = nullptr;
+        copy.m18 = 0;
+    }
+
+    NamedResourceFactory factory(kStackObject3ds);
+    if (!copy.factory)
+        copy.factory = &factory;
+    if (locked)
+        cs.lock();
+    Heap* previous = nullptr;
+    if (copy.heap)
+        previous = HeapMgr::setCurrentHeap_(copy.heap);
+    LoadedResource* loaded = ResourceMgr::loadNoBuffer(ResourceMgr::sInstance, copy);
+    NamedResource* resource = loaded ? dynamic_cast<NamedResource*>(loaded) : nullptr;
+    if (copy.heap)
+        HeapMgr::setCurrentHeap_(previous);
+    if (locked)
+        cs.unlock();
+    if (resource) {
+        arg.path.assureTermination();
+        resource->name.copy(arg.path);
+        resource->slotIndex = static_cast<uint8_t>(slotIndex);
+        resource->recordIndex = recordIndex;
+        if (copy.b38 == 0 && recordIndex >= -1 && slotIndex < 7) {
+            sead::PtrArrayImpl& a = slot(slotIndex).resources;
+            if (a.ptrNum < a.ptrNumMax) {
+                a.ptrs[a.ptrNum] = resource;
+                ++a.ptrNum;
+            }
+        }
+    }
+    return resource;
+}
+
+// 0x001E2444
+sead::FileDevice* ResourceRoot::findDevice(const sead::SafeString& name, int32_t index) {
+    using namespace sead;
+    name.assureTermination();
+    FormatFixedSafeString<256> path;
+    path.format(kWorldPath, name.cstr());   // 0x00689650
+    FileDevice* device = anyDevice;
+    bool locked = true;
+    if (index >= 0) {
+        ArchiveRecord* r = record(index, 0x001E2494);
+        if (r) {
+            device = r->device;
+            locked = false;
+        }
+    }
+    if (locked)
+        cs.lock();
+    if (!device)
+        originalFaults(0x00489CE0, "no 'any' file device: its permission is read through null");
+    int8_t exists = 0;
+    if (!device->tryIsExistFile(&exists, SafeString(path.cstr())) || !exists)
+        device = nullptr;
+    if (locked)
+        cs.unlock();
+    return device;
 }
 
 }  // namespace albw

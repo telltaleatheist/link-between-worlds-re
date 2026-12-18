@@ -7,7 +7,7 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
   'rfill k'          a block taken from the task's heap so that k bytes are left for one block (0x0058035C, alignment 4)
   'rgx h'            the graphics allocator's main-memory heap (+0x28): the task's heap (h 1) or none
   'rprep'            the task's prepare (0x0014BDE0): it stops where the port does (the resource root's load
-                     0x001E1EDC), so only the stop is compared
+                     0x001E1EDC, down to the factory loader 0x0049A778), so only the stop is compared
   'rmk'              the render manager made (0x00504C5C with no heap) with the task's heap current: the blocks made,
                      its two words (0x0070BC28) and the resource manager's list of factories (its head and each node)
   'rvp l f'          with the task's heap current, a 0x4C-byte block (0x0010BAB4) and in it the viewport of the
@@ -50,7 +50,7 @@ RECORD, FIND = 0x0050525C, 0x005616A0
 POSTURE = 0x00715164
 SCRATCH, SCRATCH_SIZE = 0x0074F838, 0x100
 UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
-STOPS = [0x001E1EDC, 0x0012F77C]
+STOPS = [0x0049A778, 0x0012F77C]
 FRAMEWORK, GX_ALLOCATOR, RESOURCE_MGR = 0x00714FA8, 0x0070BB50, 0x007153D0
 AT = arm_original.HEAP + 0x6E000   # the made-up shader: its symbols, a uniform, two tables and a slot
 SYMS, UNIFORM, SLOT = AT, AT + 0x80, AT + 0xC0

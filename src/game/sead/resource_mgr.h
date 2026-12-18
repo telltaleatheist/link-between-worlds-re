@@ -12,6 +12,7 @@
 
 namespace sead {
 
+class FileDevice;
 class Heap;
 
 class ResourceMgr;
@@ -25,6 +26,20 @@ public:
     virtual ~LoadedResource() = default;
 };
 
+// The resource the resource root's load (0x001E1EDC) gives (vtable 0x006C7C18, 0xB4 bytes): sead's resource base
+// (0x0048FB4C, vtable 0x006F57F0, 0x24 bytes), a name and the two bytes the load writes. The load's own factory
+// (0x00689240, vtable 0x006F6E6C) makes one; the .bch resource (0x00234700) is built on one. The load keeps it only
+// when it is one, as the original's type check (slot 0 against 0x00725B38, 0x00520B98) does: here dynamic_cast. The
+// base's words (+0x04 to +0x20) are not here: nothing ported reads them.
+class NamedResource : public LoadedResource {
+public:
+    static constexpr uint32_t k3dsSize = 0xB4;
+
+    FixedSafeString<128> name;   // +0x24: the path the load was given
+    uint8_t slotIndex = 7;       // +0xB0: the resource root's slot it was loaded for (7: none)
+    int8_t recordIndex = -1;     // +0xB1: the boot record whose archive it came from (-1: the 'any' device)
+};
+
 // What the resource root builds on its stack for each load (0x001E06D0 fills it, 0x001E1228 copies it, the factory
 // reads it): the names after sead's LoadArg are ours, from how the code uses each field.
 struct ResourceLoadArg {
@@ -36,7 +51,7 @@ struct ResourceLoadArg {
     uint32_t m18 = 0;                       // +0x18
     uint32_t m1C = 0;                       // +0x1C
     ResourceFactory* factory = nullptr;     // +0x20: the factory to use; when null the manager looks one up
-    uint32_t m24 = 0;                       // +0x24
+    FileDevice* device = nullptr;           // +0x24: the device the resource root's load (0x001E1EDC) reads through
     uint32_t m28 = 0;                       // +0x28
     SafeString archiveName;                 // +0x2C: "World" in 0x001E06D0's
     uint8_t b34 = 7;                        // +0x34
@@ -95,6 +110,13 @@ public:
     explicit ArchiveResourceFactory(uint32_t address3ds) : ResourceFactory(address3ds) {}
 };
 
+// The factory the resource root's load (0x001E1EDC) builds on its stack and uses when its argument names none (vtable
+// 0x006F6E6C, its destructor 0x004929B4 the base's): its slot +0x1C (0x00689240) makes a NamedResource.
+class NamedResourceFactory : public ResourceFactory {
+public:
+    explicit NamedResourceFactory(uint32_t address3ds) : ResourceFactory(address3ds) {}
+};
+
 // sead::DirectResourceFactory<DirectResource> (vtable 0x006F6F5C, 0x4C bytes): the manager's default factory.
 class DirectResourceFactory : public ResourceFactory {
 public:
@@ -128,6 +150,9 @@ public:
     // the list at +0x28; the factory is the argument's, or the one registered for `ext`. `mgr` may be null only when
     // nothing reads it.
     static LoadedResource* load(ResourceMgr* mgr, const ResourceLoadArg& arg, const SafeString& ext, Resource* buffer);
+    // 0x0048BA30: what the argument's factory makes from the file, or, with none given, the factory registered for
+    // the path's extension (the default factory when the path has none). `mgr` may be null only with a factory given.
+    static LoadedResource* loadNoBuffer(ResourceMgr* mgr, const ResourceLoadArg& arg);
 
     static ResourceMgr* sInstance;                                // 0x007153D0
     static SingletonDisposer<ResourceMgr>* sSingletonDisposer_;   // 0x007153D4

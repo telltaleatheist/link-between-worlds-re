@@ -52,6 +52,7 @@
 #include "boot_ops.h"
 #include "effect_ops.h"
 #include "render_ops.h"
+#include "resload_ops.h"
 #include "soundprep_image.h"
 #include "tasks_image.h"
 
@@ -640,7 +641,7 @@ std::string resourceRoot() {
     out += " r" + hex(r->m1FA0) + "," + hex(uint32_t(r->current)) + "," + hex(addrOf(r->currentHeap)) + "," +
            hex(current) + "," + hex(addr(r->vramSlots)) + "," + hex(heapOf(r->cs)) + "," + hex(addr(r->anyDevice));
     for (const albw::ArchiveRecord* record : r->records)
-        out += "," + hex(addr(record));
+        out += "," + hex(objtest::resloadRecordAddress(record) ? objtest::resloadRecordAddress(record) : addr(record));
     return out + vramSlots(r->vramSlots) + anyDevice(r->anyDevice);
 }
 
@@ -790,6 +791,8 @@ int main() {
             // the render task's prepare (tests/objects/startup_render.py)
         } else if (objtest::effectOp(text, fw, gCalls, answer, blocks, heaps)) {
             // the effect system (tests/objects/startup_effect.py)
+        } else if (objtest::resloadOp(text, answer)) {
+            // the resource root's load (tests/objects/startup_resload.py)
         } else if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes
             static sead::Arena arena;
             nn::os::SetDeviceMemorySize(kDeviceSize);

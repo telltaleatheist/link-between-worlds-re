@@ -1014,6 +1014,45 @@ The root task's prepare makes the engine singleton first (`0x0014A834`, `EngineS
 
 What is not ported: the factory's loader (slots +0x10 and +0x14, `0x0049A778` and `0x0049A690`, 232 and 372 bytes, which reach the archive and file code) and the file device's exists check (`0x0048C590`, 48 bytes). `ResourceFactory::create_` and `createInto_` stop there (`notPorted`), and the tests run each case up to that stop on both sides and compare the blocks written so far: the path the root hands the loader and the record's name copy are not compared until the loader is ported. Nothing in this story creates the object at `0x006F7024` or opens the sound archive.
 
+## The resource root's load (ALBW-164)
+
+`ResourceRoot::load` (`0x001E1EDC`) is how the game asks for a named resource: 30 places call it (shaders, lighting
+tables, scene files, message lists). It gives a `NamedResource` (vtable `0x006C7C18`, 0xB4 bytes: sead's resource
+base, a 128-character name at +0x24 and two bytes at +0xB0 and +0xB1) or null. In order:
+
+1. **Already loaded?** When the argument's bytes +0x37 and +0x38 are both 0, the root's slots are searched for a
+   resource of that name (`findResource`, `0x001E1064`, in the current slot), and one found is given back at once.
+   The search compares names as SafeString's `==` does (`0x00437144`). A slot number of -1 is the current slot and
+   7 is every slot in turn (each slot's search stops at its first match). Otherwise, when the slot has resources but
+   not this one, the search goes on in a fall-back slot, as long as that slot has resources: 1 falls back to 0; 2
+   to 1, then 0; 4 and 5 to 2, then 1, then 0. A slot with no resources gives null at once, with no fall-back.
+2. **The path** becomes "<archive name>/<path>" (the argument's +0x2C, usually "World").
+3. **The device.** A device given at +0x24 is kept; when it is a boot record's archive (+0xE4 of a record), the
+   resource remembers that record's number. With none given, a negative +0x35 means the 'any' device; otherwise the
+   records are tried from number +0x35 down to 0, and the first whose archive has the file (`0x00489CE0`, the
+   device's slot +0x4C) is used, or the 'any' device when none has it. The 'any' device always counts as record -1.
+4. **The heaps.** A slot number +0x34 below 7 takes that slot's heap for both of the argument's heaps (a negative
+   one takes slot 0's heap, but its own number is what the resource remembers). With 7, a heap not given is the
+   current slot's heap, and the resource remembers the current slot.
+5. **Through an archive**, unless +0x37 is set, the load runs without the root's lock, and the argument's second heap
+   and +0x18 are cleared. Through the 'any' device the lock is held.
+6. **The factory**: the argument's, or one the load builds on its stack (`NamedResourceFactory`, vtable
+   `0x006F6E6C`, which makes a bare named resource). The manager's load without a buffer (`0x0048BA30`) calls its slot
+   +0x10, with the argument's heap made current meanwhile. That slot is the factory loader `0x0049A778` for every
+   factory the game has, and it is not ported (ALBW-169): the program stops there.
+7. **What comes back** is kept only when it is a named resource (the original's type check, here dynamic_cast). Its
+   name becomes the path as given (not the archive's path, cut to 127 characters), +0xB0 the slot and +0xB1 the
+   record. It joins the slot's resources when +0x38 is 0, the record is -1 or above, the slot is below 7 (a
+   negative one is slot 0) and the slot has room.
+
+`findDevice` (`0x001E2444`) answers which device has "World/<name>": record `index`'s archive when that record
+exists (asked without the lock), otherwise the 'any' device (asked under the lock); null when the device says no.
+The render manager's named load (`0x00504D48`) goes through `load` and keeps what it gets only when it is a .bch
+resource (`BchResource`, built on the named resource by `0x00234700`).
+
+`startup_resource_load` drives all three on both sides with the test's own factory, resources and archive devices,
+which stand in for the factory loader and the archives (tests/objects/startup_resload.py).
+
 ## Follow-ups
 
 - **The start-up past the run's call** and the rest listed under "The start-up", Next.

@@ -187,6 +187,21 @@ LoadedResource* ResourceMgr::load(ResourceMgr* mgr, const ResourceLoadArg& arg, 
     return buffer ? factory->createInto_(arg, buffer) : factory->create_(arg);
 }
 
+// 0x0048BA30
+LoadedResource* ResourceMgr::loadNoBuffer(ResourceMgr* mgr, const ResourceLoadArg& arg) {
+    ResourceFactory* factory = arg.factory;
+    if (!factory) {
+        FixedSafeString<32> extension;
+        const bool has = splitExtension(extension, arg.path);
+        if (!mgr)
+            albw::originalFaults(has ? 0x0048B820 : 0x0048BA88, "no resource manager: its factories are read");
+        factory = has ? mgr->findFactory(SafeString(extension.cstr())) : mgr->defaultFactory;
+    }
+    if (!factory)
+        albw::originalFaults(0x0048BA9C, "no factory: its vtable is read");
+    return factory->create_(arg);
+}
+
 // 0x0048B7E4
 void ResourceMgr::processList1C() {
     if (list1C.front() != list1C.end())

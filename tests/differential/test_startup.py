@@ -1718,7 +1718,8 @@ RENDER_WAIVE = (
     _runs(0x0014C0CC, 0x0014C0D8) + _runs(0x0014C0F4, 0x0014C100) + _runs(0x005055F4, 0x00505600) +
     _runs(0x005053E0, 0x0050541C) + _runs(0x004A05B8, 0x004A05C8) + _runs(0x00580B0C, 0x00580B1C) +
     _runs(0x00580C80, 0x00580C84) + _runs(0x0057F3F8, 0x0057F414) +
-    # After the resource root's load (0x001E1EDC), which is not ported: every case stops there.
+    # After the factory loader (0x0049A778) under the resource root's load, which is not ported: every case stops
+    # there.
     _runs(0x0014BEB8, 0x0014C0AC) + _runs(0x0050512C, 0x00505258) + _runs(0x00504E3C, 0x00504EAC) +
     _runs(0x00504EC0, 0x00504EC0) +
     # The render manager's command list (+0xB8), the only one the ported callers give, is never null; its records,

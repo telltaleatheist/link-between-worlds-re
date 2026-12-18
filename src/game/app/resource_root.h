@@ -15,7 +15,9 @@
 
 namespace sead {
 class AnyFileDevice;
+class FileDevice;
 class Heap;
+class NamedResource;
 }  // namespace sead
 
 namespace albw {
@@ -46,6 +48,9 @@ public:
     int32_t nameCapacity;    // +0x5C: its room, the last byte for the end
     uint8_t slotIndex = 0;   // +0xE0: the root's slot in use when the record was made
     uint8_t index = 0;       // +0xE1: which boot record it is
+    // +0xE4: the archive's file device. The original keeps it inside the record; the root's load compares its
+    // address and asks it for files. Set by whoever makes the record (the archive factory's 0x006894D0, not ported).
+    sead::FileDevice* device = nullptr;
 };
 
 class ResourceRoot {
@@ -80,6 +85,21 @@ public:
     // 0x001E1228: the file the argument names loaded into a buffer from `heap` (the argument's heap when null), made
     // into a record by the argument's factory. Null when nothing was made.
     ArchiveRecord* makeRecord(const sead::ResourceLoadArg& arg, sead::Heap* heap);
+
+    // 0x001E1EDC: the resource the argument names (docs/native-objects.md, "The resource root's load"): one already
+    // in the slots when the argument's +0x37 and +0x38 are 0, otherwise made by the argument's factory (the load's
+    // own, NamedResourceFactory, when it names none) from "<archive name>/<path>" through a boot record's archive or
+    // the 'any' device, and kept in the slot the argument's +0x34 names. Null when nothing was made.
+    sead::NamedResource* load(const sead::ResourceLoadArg& arg);
+    // 0x001E1064: the first resource named `name` in slot `slotIndex` (-1: the current slot; 7: every slot, each
+    // stopping at its first match), or, when that slot has resources but not this one, in the slots it falls back
+    // to (1 to 0; 2 to 1, else 0; 4 and 5 to 2, else 1, else 0). An empty slot gives null at once.
+    sead::NamedResource* findResource(const sead::SafeString& name, int32_t slotIndex);
+    // 0x001E2444: the device that has "World/<name>": boot record `index`'s archive when there is one, otherwise the
+    // 'any' device (asked under the lock); null when the device has no such file.
+    sead::FileDevice* findDevice(const sead::SafeString& name, int32_t index);
+    // Boot record `i` (0 to 6), read for the instruction at `at`; past the table the port stops (FIX (A)).
+    ArchiveRecord* record(int32_t i, uint32_t at) const;
 
     sead::SingletonDisposer<ResourceRoot> singletonDisposer;   // +0x0000
     ResourceSlot slots[kSlots];                                // +0x0010

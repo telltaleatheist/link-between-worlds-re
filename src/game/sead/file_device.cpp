@@ -107,11 +107,14 @@ void FileDeviceMgr::deleteSingleton_() {
 }
 
 // 0x00489CE0
-uint32_t AnyFileDevice::tryIsExistFile(int8_t* isExist, const SafeString& path) {
+uint32_t FileDevice::tryIsExistFile(int8_t* isExist, const SafeString& path) {
     if (!permission || !isExist)
         return 0;
-    (void)path;
-    albw::notPorted(0x0048C590);
+    return doIsExistFile_(isExist, path);
 }
+
+uint32_t FileDevice::doIsExistFile_(int8_t*, const SafeString&) { albw::notPorted(0x00499974); }
+uint32_t MainFileDevice::doIsExistFile_(int8_t*, const SafeString&) { albw::notPorted(0x00489CD8); }
+uint32_t AnyFileDevice::doIsExistFile_(int8_t*, const SafeString&) { albw::notPorted(0x0048C590); }
 
 }  // namespace sead

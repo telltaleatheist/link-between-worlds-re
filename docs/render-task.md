@@ -16,7 +16,8 @@ on the way. The binary has no type names here; the names in the code are ours.
    the framework gives for layer 6, the second for layer 9 (the framework's slot +0x18). They are kept at +0x1B0 and
    +0x1B4. A block that could not be had leaves the word 0 and nothing is built.
 4. The manager loads its default shader (`0x00505094`). That load goes through the resource root's load
-   (`0x001E1EDC`), which is not ported: the program stops there. What comes after is written but not reached:
+   (`0x001E1EDC`, ported: docs/native-objects.md, "The resource root's load") to the .bch factory's loader
+   (`0x0049A778`), which is not ported: the program stops there. What comes after is written but not reached:
 5. The second singleton is made (`0x002330F8`) and reset (`0x00232CA8`) with the task's second heap (its first when
    there is one root heap), then the third singleton (`0x0012F77C`, not ported).
 

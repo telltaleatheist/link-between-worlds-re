@@ -23,6 +23,13 @@ public:
     // characters) and allows access.
     FileDevice(const SafeString& driveName_, uint32_t address3ds);
 
+    // 0x00489CE0: whether the file is there, through the device's own check (slot +0x4C), when the device allows
+    // access and there is a place for the answer; 0 otherwise.
+    uint32_t tryIsExistFile(int8_t* isExist, const SafeString& path);
+    // Slot +0x4C: whether the device has the file (0x00499974 for the base and the "ctr" device). Not ported: stops
+    // the program.
+    virtual uint32_t doIsExistFile_(int8_t* isExist, const SafeString& path);
+
     TListMember<FileDevice> listNode;   // +0x10: its place in the manager's list of mounted devices
     FixedSafeString<32> driveName;      // +0x20
     uint8_t permission = 1;             // +0x4C
@@ -47,6 +54,8 @@ public:
     MainFileDevice(Heap* heap, uint32_t address3ds);   // 0x0010D78C
     ~MainFileDevice() override;   // 0x0049048C (vtable slot 0): not ported, stops the program
 
+    uint32_t doIsExistFile_(int8_t* isExist, const SafeString& path) override;   // 0x00489CD8: not ported
+
     CtrFileDevice* fileDevice = nullptr;   // +0x50: made in `heap` (the current heap when null)
 };
 
@@ -60,10 +69,7 @@ public:
     ~AnyFileDevice() override;   // 0x0048C678 (vtable slot 0): not ported, stops the program
     // 0x00109470: false when the array is full.
     bool addDevice(FileDevice* device);
-    // 0x00489CE0, inlined as the original calls it through the base's slot +0x4C: nothing (0) unless the device
-    // allows access and an answer place is given; otherwise the device's own slot +0x4C (0x0048C590): not ported,
-    // stops the program.
-    uint32_t tryIsExistFile(int8_t* isExist, const SafeString& path);
+    uint32_t doIsExistFile_(int8_t* isExist, const SafeString& path) override;   // 0x0048C590: not ported
 
     PtrArray<FileDevice> devices;   // +0x50
     uint32_t m5C = 0;               // +0x5C

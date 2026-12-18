@@ -641,9 +641,10 @@ goes), `0x0014BDE0` was called on a zeroed task block with the maker's heaps (`+
 (`+0x5C`) filled in, the resource manager made (`0x0010C894`), and a block hook recording function entries.
 **It runs 28 distinct functions** (about 5.9 KB: `0x0010983C`, `0x00504C5C`, `0x0010BAB4`, `0x00505094`, `0x00504D48`,
 `0x001E1EDC`, `0x001E1064`, the string and format helpers, and the heap and lock calls under them) **and then stops
-at `0x0048BA9C`** (`lr` = `0x001E2290`): inside `0x001E1EDC`, the resource load asks the resource manager for the
-record of the name it was given (`0x0048BA30`), gets none because no archive of the game has been opened (the file
-device has no RomFS in the harness), and reads through the null record. So the harness gets as far as the first
+at `0x0048BA9C`** (`lr` = `0x001E2290`). Correction (ALBW-164): that read is the factory's vtable in the manager's
+load without a buffer (`0x0048BA30`), and the factory there is the render manager's .bch factory, so the read finds
+its vtable and the load goes on to the factory loader `0x0049A778`, where the port and startup_render_setup now
+stop. So the harness gets as far as the first
 file the render task asks for, `0x00504D48`'s resource through `0x001E1EDC`, and no further: the rest of the
 prepare is reached only with a RomFS, which the harness does not have (docs/startup-world.md, "When it runs").
 ALBW-154 found why `0x0016E5A0` is missing from that run: its heap had no room left for the viewports' 0x4C-byte

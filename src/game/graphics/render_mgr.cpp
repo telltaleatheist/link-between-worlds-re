@@ -110,7 +110,7 @@ RenderMgr::RenderMgr(sead::Heap* disposerHeap, uint32_t address3ds)
     commands.clear();
 }
 
-// 0x00505094, up to its first load: the resource root's load (0x001E1EDC) is not ported yet.
+// 0x00505094, up to its first load, which stops at the factory loader (0x0049A778) under the resource root's load.
 void RenderMgr::loadDefaults(RenderMgr* mgr) {
     LoadArg a;
     a.arg.path = sead::SafeString(kNoPath);
@@ -126,7 +126,8 @@ void RenderMgr::loadDefaults(RenderMgr* mgr) {
     (void)kLutPath;   // the second load's name
 }
 
-// 0x00504D48, up to the resource root's load.
+// 0x00504D48: the resource root's load with the .bch factory (the factory at 0x18 with no manager), kept when it is
+// a .bch resource (the original's type check through slot 0 against 0x007261F8).
 sead::LoadedResource* RenderMgr::load(RenderMgr* mgr, const LoadArg& a) {
     gLoadFlag = a.m4C;
     gLoadByte37 = a.arg.b37;
@@ -135,12 +136,18 @@ sead::LoadedResource* RenderMgr::load(RenderMgr* mgr, const LoadArg& a) {
     arg.heap = a.heap;
     arg.heap2 = a.heap;
     arg.m14 = 0x80;
-    // With no manager the original passes 0x18 here, a factory at that address.
-    arg.factory = mgr ? &mgr->bchFactory : nullptr;
-    arg.m24 = a.m48;
+    // With no manager the original passes 0x18 here, a factory at that address, whose vtable it reads in 0x0048BA30
+    // unless the slots already hold the resource. The port stops here (FIX (A)): no caller has no manager.
+    if (!mgr)
+        originalFaults(0x0048BA9C, "no render manager: the factory at 0x18 is read");
+    arg.factory = &mgr->bchFactory;
+    arg.device = a.device;
     gLoadingName = a.name.cstr();
-    (void)arg;
-    notPorted(0x001E1EDC);   // the resource root's load of `arg`, then gLoadingName "" and the cast to a .bch resource
+    if (!albw::ResourceRoot::sInstance)
+        originalFaults(0x00504E38, "no resource root: its load reads through null");
+    sead::LoadedResource* loaded = albw::ResourceRoot::sInstance->load(arg);
+    gLoadingName = "";
+    return loaded ? dynamic_cast<BchResource*>(loaded) : nullptr;
 }
 
 // 0x0050525C

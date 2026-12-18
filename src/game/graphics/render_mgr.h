@@ -19,6 +19,10 @@ namespace display {
 
 // The factory of .bch files (vtable 0x006F6EBC) and of .ctpk files (0x006F6EE4): sead's direct factory with a
 // resource of their own (slot +0x1C, 0x006893EC and 0x00689420, not ported yet).
+// A .bch resource (vtable 0x006D3BC8, 0x120 bytes): made by the factory's slot +0x1C (0x006893EC) through its
+// constructor 0x00234700, which builds the named resource first. Not ported past that: what 0x00504D48 casts to.
+class BchResource : public sead::NamedResource {};
+
 class BchResourceFactory : public sead::ResourceFactory {
 public:
     static constexpr uint32_t k3dsSize = 0x4C;
@@ -139,7 +143,7 @@ struct RenderMgr::LoadArg {
     sead::ResourceLoadArg arg;     // +0x00
     sead::SafeString name;         // +0x3C
     sead::Heap* heap = nullptr;    // +0x44
-    uint32_t m48 = 0;              // +0x48
+    sead::FileDevice* device = nullptr;   // +0x48: the load argument's device (+0x24)
     uint8_t m4C = 1;               // +0x4C
 };
 

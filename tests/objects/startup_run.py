@@ -63,6 +63,7 @@ import startup_inputprep  # noqa: E402
 import startup_boot  # noqa: E402
 import startup_render  # noqa: E402
 import startup_effect  # noqa: E402
+import startup_resload  # noqa: E402
 import gpumem_run  # noqa: E402
 import ctr_kernel  # noqa: E402
 
@@ -84,7 +85,8 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/engine/viewport_math.cpp',
         'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.cpp', 'src/game/crt/float_to_s64.cpp']
 CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp', 'tests/objects/boot_ops.cpp',
-               'tests/objects/render_ops.cpp', 'tests/objects/effect_ops.cpp'] + GAME
+               'tests/objects/render_ops.cpp', 'tests/objects/effect_ops.cpp',
+               'tests/objects/resload_ops.cpp'] + GAME
 SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
                          'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/game_threads.h', 'src/game/app/save_data.h', 'src/game/common/crc_table.h', 'src/game/app/main_singletons.h',
@@ -111,7 +113,8 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/engine/viewport_math.h', 'tests/objects/startup_render.py', 'tests/objects/render_image.h', 'tests/objects/render_ops.h',
                          'src/game/effect/effect_heap.h', 'src/game/effect/effect_system.h', 'src/game/effect/effect_tables.h',
                          'src/game/crt/float_to_s64.h', 'src/crt/game_sine.h', 'tests/objects/startup_effect.py',
-                         'tests/objects/effect_ops.h']
+                         'tests/objects/effect_ops.h',
+                         'tests/objects/startup_resload.py', 'tests/objects/resload_ops.h']
 
 EXIT_NOT_PORTED, EXIT_ORIGINAL_FAULTS, EXIT_GAME_STOPPED, EXIT_ALL_THREADS_WAIT = 90, 91, 92, 94   # not_ported.h's
 MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not taken
@@ -306,6 +309,7 @@ class _Original:
         self.boot = startup_boot.Boot(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.render = startup_render.RenderOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.effect = startup_effect.EffectOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
+        self.resload = startup_resload.ResLoad(self, Fault)
         self.gfx = startup_gfx.GfxStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE, lambda text: self.calls.append(text),
                                         startup_sound.heaps)
         self.gfx.screens = self.screens
@@ -338,6 +342,7 @@ class _Original:
         self.boot.close()
         self.render.close()
         self.effect.close()
+        self.resload.close()
         for h in self.hooks:
             self.uc.hook_del(h)
         for a, v in self.patched.items():
@@ -548,6 +553,7 @@ class _Original:
         self.gfx.abandon()
         self.render.reset()
         self.effect.reset()
+        self.resload.reset()
         self.scene.reset()
         self.prep.reset()
         self.scmd.reset()
@@ -886,6 +892,8 @@ class _Original:
             return self.render.op(kind, rest)
         if kind in startup_effect.OPS:   # startup_effect.py
             return self.effect.op(kind, rest)
+        if kind in startup_resload.OPS:   # startup_resload.py
+            return self.resload.op(kind, rest)
         if kind in startup_soundcmd.OPS:   # startup_soundcmd.py
             return self.scmd.op(kind, rest)
         if kind in ('aopen', 'aset', 'aprep', 'afade', 'aslot', 'adel', 'aheap'):   # startup_audioprep.py
