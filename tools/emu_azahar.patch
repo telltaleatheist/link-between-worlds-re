@@ -1,0 +1,99 @@
+Local changes to Azahar 2127.1 (GPL-2.0-or-later, github.com/azahar-emu/azahar) for the test reference in
+docs/emulator.md: offscreen runs without a Metal layer or painting, a reset request on the scripting server, and
+a wait for the debugger at every boot (ALBW_EMU_GDB_WAIT). Apply in the source folder with: patch -p1 < emu_azahar.patch
+
+diff -ru a/src/citra_qt/bootmanager.cpp b/src/citra_qt/bootmanager.cpp
+--- a/src/citra_qt/bootmanager.cpp	2026-12-18 00:25:52
++++ b/src/citra_qt/bootmanager.cpp	2026-12-18 00:25:52
+@@ -395,6 +395,11 @@
+         if (!isVisible()) {
+             return;
+         }
++        // Local patch (a test reference): offscreen there is nothing to show, and painting during a reset
++        // reads the GPU while it is being remade.
++        if (QGuiApplication::platformName() != QStringLiteral("cocoa")) {
++            return;
++        }
+         if (!system.IsPoweredOn()) {
+             return;
+         }
+@@ -467,7 +472,9 @@
+         // Our Win32 Qt external doesn't have the private API.
+         wsi.render_surface = reinterpret_cast<void*>(window->winId());
+ #elif defined(__APPLE__)
+-        wsi.render_surface = MetalUtil::CreateMetalLayer(window->winId());
++        // Local patch (a headless test reference): no Metal layer without a real window.
++        if (QGuiApplication::platformName() == QStringLiteral("cocoa"))
++            wsi.render_surface = MetalUtil::CreateMetalLayer(window->winId());
+ #else
+         QPlatformNativeInterface* pni = QGuiApplication::platformNativeInterface();
+         wsi.display_connection = pni->nativeResourceForWindow("display", window);
+diff -ru a/src/core/gdbstub/gdbstub.cpp b/src/core/gdbstub/gdbstub.cpp
+--- a/src/core/gdbstub/gdbstub.cpp	2026-12-18 00:25:52
++++ b/src/core/gdbstub/gdbstub.cpp	2026-12-18 00:25:52
+@@ -10,6 +10,9 @@
+ 
+ #include <algorithm>
+ #include <atomic>
++#include <chrono>
++#include <cstdlib>
++#include <thread>
+ #include <csignal>
+ #include <cstdarg>
+ #include <cstdio>
+@@ -2052,6 +2055,13 @@
+     if (defer_start) {
+         ToggleServer(true);
+         defer_start = false;
++        // Local patch (a test reference): with ALBW_EMU_GDB_WAIT set, every boot (the first and each reset)
++        // waits here for the debugger, so a client can set its breakpoints before the game's first instruction.
++        if (std::getenv("ALBW_EMU_GDB_WAIT") != nullptr) {
++            while (server_enabled && !IsConnected()) {
++                std::this_thread::sleep_for(std::chrono::milliseconds(20));
++            }
++        }
+     }
+ 
+     if (!IsConnected()) {
+diff -ru a/src/core/rpc/packet.h b/src/core/rpc/packet.h
+--- a/src/core/rpc/packet.h	2026-12-18 00:25:52
++++ b/src/core/rpc/packet.h	2026-12-18 00:25:52
+@@ -25,6 +25,7 @@
+     SaveState = 9,
+     LoadState = 10,
+     SetInput = 11,
++    Reset = 82, // local patch (a test reference): power the emulated system off and on
+ };
+ 
+ namespace FreeCamFlags {
+diff -ru a/src/core/rpc/rpc_server.cpp b/src/core/rpc/rpc_server.cpp
+--- a/src/core/rpc/rpc_server.cpp	2026-12-18 00:25:52
++++ b/src/core/rpc/rpc_server.cpp	2026-12-18 00:25:52
+@@ -358,6 +358,7 @@
+         case PacketType::GetPerfStats:
+         case PacketType::SaveState:
+         case PacketType::LoadState:
++        case PacketType::Reset:
+             if (packet_header.packet_size >= (sizeof(u32) * 2)) {
+                 return true;
+             }
+@@ -444,6 +445,19 @@
+                             request_packet->GetPacketType() == PacketType::LoadState, arg1);
+         success = true;
+         break;
++    case PacketType::Reset: {
++        // Local patch (a test reference): the same reset as the menu's Restart, without a new window.
++        u32 accepted = 0;
++        if (system.IsPoweredOn()) {
++            system.RequestReset();
++            accepted = 1;
++        }
++        std::memcpy(request_packet->GetPacketData().data(), &accepted, sizeof(accepted));
++        request_packet->SetPacketDataSize(sizeof(accepted));
++        request_packet->SendReply();
++        success = true;
++        break;
++    }
+     case PacketType::SetInput: {
+         InputInfo input;
+         std::memcpy(&input, packet_data.data(), sizeof(input));
