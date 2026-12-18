@@ -462,8 +462,8 @@ an index of 0 or more to `0x00297298`, which calls `0x00296D70` on the singleton
 `0x00321690` take an index below 13 and build a name into a 0x40-byte buffer from a 12-byte-row table at `0x007120E4` before a
 call. The nine entries after the first eight (`0x321634, 0x321560, 0x321570, 0x321650, 0x3213FC, 0x3214AC, 0x3214F4, 0x321678,
 0x321660`) are small setters and getters of the singleton's fields (not read one by one). All seventeen: 1,248 bytes by the
-inventory's sizes; **none was in the 102 above**, and none is ported. Who calls the command table (the object at +0x54) is **not
-found**; the names and the 0x40-byte buffers suggest scripted sound commands, which is a guess.
+inventory's sizes; **none was in the 102 above**. (Since ALBW-133 the caller is found and the commands are ported up to
+their stops: "The sound commands, ported" below.)
 
 **The (c) group (8 KB).** The singleton's members are made in the order of `0x00105DBC`; each (c) constructor is one of them:
 
@@ -737,3 +737,67 @@ tests/differential/test_startup.py (AUDIO_WAIVE).
 branch before the next function; 0x00110988 passes an integer counter where 0x00110EE8 reads a float; 0x0010F9AC reads a
 field before its null test. (0x00109A64's store to address 0x14 at 0x00109D48 cannot happen: with no ramps, the loop before
 it has already faulted at 0x0010C7F8. ALBW-125.)
+
+### The sound commands, ported (ALBW-133)
+
+**Who runs them.** The event-script interpreter `0x0030A5B4` switches on the halfword at +0xA of the current record
+([this+0xF0]); its case at `0x0030AEAC` reads the record's word at +4 (the low half is the command's index, the high half
+its argument) and calls the dispatcher `0x0032178C` with the sound system. The dispatcher (an 8-byte stub at `0x0032178C`
+falling into `0x00321794`) does nothing for an index of 17 or more; otherwise it calls the delegate at +0x54 plus 16
+times the index through its vtable's invoke (`0x0068B714`), with the argument. Seen in play on the emulator reference
+(docs/emulator.md): (0, 5) as the opening starts, and (7, 4) and (10, 4) in Gulley's wake-up scene, all from that case.
+
+**The seventeen** (`src/game/sound/sound_commands.cpp`, `SoundSystem::runCommand`). Each is ported up to the first
+function it calls that is not ported; there ours stops the program naming it, as `notPorted` does everywhere:
+
+| Index | Command | What it does before its stop | Stops at (system) |
+|---|---|---|---|
+| 0 | `0x003217B0` | an argument below 0x47: the name at that index of `0x00711FC8`, its id from the archive (`0x00587FCC`: the archive player's data manager, `SoundLibrary::hasArchive` and `itemId`); an id of 0xFFFFFFFF ends it; then the ring (+0x40) checks whether it may start (`0x0025B970`) | `0x005883B0` with the ring's +0x84 clear, `0x00588174` with it set (the sound library's state and the sound's flags) |
+| 1 | `0x00321738` | an argument below 0x47 | `0x0025BCAC` (the ring: a sound by name) |
+| 2 | `0x0032181C` | an argument up to 12; 0 asks the first music machine for its name, the others copy row n's name of `0x007120E4` into a 64-character string | `0x00539000` for 0 (the first music machine), `0x00540A70` (the music: whether it is playing) |
+| 3 | `0x00321800` | an argument of 0 or more: `0x00297298`, the second music machine's stop of its third machines (`0x00296D70`, all of them, any music, the held ones kept): for each machine in the first list, a held one (+0x6A) is passed over; a machine in the second or third list is asked whether it plays | `0x00258CA8` (a third music machine's stop), `0x00537D70` (whether it plays) |
+| 4 | `0x0032140C` | as 2 | `0x00539000`, `0x00297138` (the second music machine) |
+| 5 | `0x00321610` | an argument of 0 or more: the sound system's +0x74 set to 1 above 0, else 0 | none |
+| 6 | `0x0032153C` | the same for +0x76 | none |
+| 7 | `0x00321690` | as 2 | `0x00539000`, `0x004EBB28` (the sound system, with the row's third word) |
+| 8 | `0x00321634` | (an argument below 0 taken as 0) | `0x004EC4FC` (the sound system) |
+| 9 | `0x00321560` | | `0x004EB4A4` (the sound system) |
+| 10 | `0x00321570` | as 2 | `0x00539000`, `0x00296784` (the second music machine) |
+| 11 | `0x00321650` | `0x00296A38`: every third machine in the second machine's first three lists marked (+0x38 gets 0x200, +0x6C 1) | none |
+| 12 | `0x003213FC` | | `0x002973C4` (the second music machine) |
+| 13 | `0x003214AC` | an argument of 0 | `0x002944C4` (the second music machine, with the name at `0x00711FB0`) |
+| 14 | `0x003214F4` | an argument of 0 | `0x004EA120` (the sound system, with the same name) |
+| 15 | `0x00321678` | the sound system's +0x80 cleared | none |
+| 16 | `0x00321660` | and set | none |
+
+**The names.** The 71 at `0x00711FC8`, the 13 rows of `0x007120E4` (a name and two words each) and the one at `0x00711FB0`
+are read from the player's code.bin into `albw::GameTables` (none is in the repository). Rows 1 to 7 of `0x007120E4` have
+no name in code.bin: the static initializer `0x005E3428` puts them there before main, from the eight words at `0x00711F90`
+(row 1 the seventh word, rows 2 to 4 the third, second and first, rows 5 to 7 the fourth to sixth; `0x00711FB0` the
+eighth), and the loader reads them the same way. `0x004994B0` formats a row's name into the 64-character string with the
+name as the format; none of the 13 holds a '%' (checked), so ours copies it.
+
+**Parameter ranges** (`src/game/sound/sound_ranges.cpp`). Four evaluators draw a value from an entry's range, a minimum
+and a maximum: `0x001114C0` (floats at +0x30 of the first entry, +0x2C of the second), `0x00111610` (+0x28, +0x24),
+`0x00111764` (+0x20, +0x1C) and `0x001118F8` (16-bit integers at +0x38, +0x34). The pair they get (`0x00110EE8` copies its
+0x11 bytes) names the two entries (+4, +8) and a mode (+0x10): 1 the first, 2 the second, 3 both, added by the first
+evaluator (and the integer one, kept at 0 or above) and multiplied by the other two; any other mode gives 0 (the first
+and the integer one) or 1. A maximum of 0 gives the minimum with no draw; otherwise min + u * 2^-32 * (max - min) for a
+draw u of sead::Random (`0x00111A64`), the integer one the high word of the product. With no generator given they draw
+from the one at `0x0079D770` (seeded from the system tick by `0x005B9704`; ours when first used, docs/fixes.md). The
+lookup `0x00110B44` finds a name by binary search (strcmp, `0x0010FBAC`) in a table of 12-byte rows (the name, the first
+and last entry); among those 0x44-byte entries, when the weights (+0xC) of those marked (+0x42) sum above 0, one is drawn
+from a generator seeded from the tick, the running sum counting every entry's weight, marked or not (so a negative weight
+can leave none picked); otherwise the entry matching both keys (+0xC, +0x14) is taken at once, or the best of those with
+a wildcard (0xFFFF) in one or both (10 for one key matching beside a wildcard, 1 for two wildcards). Who calls the
+evaluators (`0x00110EE8`) and the lookup (`0x00110218`, `0x00110280`, `0x004A66D0`, `0x005817E0`) is not ported.
+
+**Tests.** sound_ranges (tests/differential/test_sound_ranges.py): the four evaluators in every mode with each maximum
+zero, -0, a NaN or drawn, a generator given or not, and the lookup over made-up tables (names with bytes above 0x7F,
+missing names, counts of 0 and below, weights summing to 0, below 0 and past 2^31, every key form), on both sides, with
+the generators' states and the tick after compared. startup_sound_commands (tests/objects/startup_soundcmd.py): after
+main, each command through the dispatcher with arguments on each side of its tests, the three records seen in play, the
+play-by-name path with the archive's answers (startup_soundprep.py's 'popen') and the ring's flag both ways, the music
+stop and the marking with the third machines moved between the second machine's lists and held; both sides stop at the
+same function, and the words the commands may change are compared after each. What neither test reaches is listed with
+its reason in the tests (WAIVE, SCMD_WAIVE).

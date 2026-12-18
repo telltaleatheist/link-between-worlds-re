@@ -76,6 +76,12 @@ public:
     void call0029699C();
     void call002968E0();
     void call00296844();
+    // 0x00296A40: every third machine in the first three lists marked (+0x38 |= 0x200, +0x6C = 1).
+    void markListed();
+    // 0x00296D70: the third machines in the first three lists that `mask` picks (all with its bit 0x10000; those with
+    // a held +0x6A kept when `keepHeld`) stopped; `which` -1 for any. Ported up to the first machine it stops: the
+    // calls there are not ported, and the program stops. Returns whether one was stopped.
+    bool stopMachines(uint32_t mask, int32_t which, int32_t arg, int32_t keepHeld);
 
     sead::ObjArray<MusicMachine3> machines;        // +0x000
     sead::OffsetList lists[5];                     // +0x014 (their offsets 0)

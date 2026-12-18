@@ -1376,3 +1376,112 @@ def boot_records(c):
     + [(NORMAL, ['bsing 20000', 'bslot 9', 'bcur 100000', 'brec 4 A.szs']), (NORMAL, ['bsing 20000', 'bslot 9', 'bmake Archive/X.szs'])]
     + [(NORMAL, ['bsing 20000', 'blis 1', 'bdel']), (NORMAL, ['bsing 20000', 'blis 0', 'bdel']), (NORMAL, ['bsing 20000', 'blis 1', 'blis 0', 'bheap'])])
     startup_run.run(c, 'startup_boot', cases, waive=BOOT_WAIVE, functions=BOOT_FUNCTIONS)
+
+
+# The sound commands (docs/sound.md, "The sound commands"): what each reaches before its first function not ported.
+SCMD_STOPS = set(startup_run.startup_soundcmd.STOPS) | {0x0025B970}   # 0x0025B970 always stops at its first call
+SCMD_ROOTS = [(0x0032178C, 0x24), (0x003217B0, 0x50), (0x00321738, 0x54), (0x0032181C, 0xE4), (0x00321800, 0x1C),
+              (0x0032140C, 0xA0), (0x00321610, 0x24), (0x0032153C, 0x24), (0x00321690, 0xA8), (0x00321634, 0x1C),
+              (0x00321560, 0x10), (0x00321570, 0xA0), (0x00321650, 0x10), (0x003213FC, 0x10), (0x003214AC, 0x48),
+              (0x003214F4, 0x48), (0x00321678, 0x18), (0x00321660, 0x18), (0x00296A38, 0x94), (0x00297298, 0x28),
+              (0x00296D70, 0x3C8), (0x0025BDA4, 0xF4), (0x0025B970, 0x13C), (0x00587FCC, 0x38)]
+
+
+def _before_stops(code, start, size):
+    """The instructions of [start, start + size) the code can reach from `start` before a call of SCMD_STOPS: the
+    ported part, one (address, 4) each. Calls of other functions return; an unconditional return, a branch out of
+    the range (a tail call) or a stop ends a path."""
+    end, seen, todo = start + size, set(), [start]
+    while todo:
+        pc = todo.pop()
+        while start <= pc < end and pc not in seen:
+            seen.add(pc)
+            w = struct.unpack_from('<I', code, pc - 0x100000)[0]
+            cond = w >> 28
+            if (w >> 25) & 7 == 5:   # b, bl
+                off = w & 0xFFFFFF
+                target = pc + 8 + ((off - (1 << 24)) if off & 0x800000 else off) * 4
+                if w >> 24 & 1:      # bl
+                    if target in SCMD_STOPS:
+                        if cond == 14:
+                            break
+                    pc += 4
+                    continue
+                if start <= target < end:
+                    todo.append(target)
+                if cond == 14:
+                    break
+                pc += 4
+                continue
+            returns = (w & 0x0FFFFFFF) == 0x012FFF1E or (w & 0x0FFF8000) == 0x08BD8000 or \
+                (w & 0x0FFFFFFF) == 0x049DF004 or (w & 0x0FFFFFF0) == 0x012FFF10 or (w & 0x0FFFF000) == 0x059FF000 \
+                or (w & 0x0FFFFFFF) == 0x049DF014
+            if returns and cond == 14:
+                break
+            pc += 4
+    return [(pc, 4) for pc in sorted(seen)]
+
+
+def _scmd_functions():
+    code = startup_run.arm_original.code_bin_path().read_bytes()
+    return [r for a, n in SCMD_ROOTS for r in _before_stops(code, a, n)]
+
+
+POPEN = 'popen 1 1 %x 0 0 0 0 0'   # the library's answers (startup_soundprep.py): an archive, the id the name has
+
+
+@test('startup_sound_commands', sources=startup_run.SOURCES + ME)
+def sound_commands(c):
+    """The sound commands the event scripts run, through the dispatcher (0x0032178C) after main (tests/objects/
+    startup_soundcmd.py): every command with arguments on each side of its tests, each up to the first function not
+    ported, where both sides stop at the same one; the records seen in play, (0, 5), (7, 4) and (10, 4); the
+    play-by-name path (0x0025BDA4 with the archive's lookup 0x00587FCC and the ring's check 0x0025B970); the music
+    stop (0x00297298, 0x00296D70) and marking (0x00296A38) with the third machines moved between the second
+    machine's lists. The words the commands may change are compared after each."""
+    one = lambda *ops: (NORMAL, list(ops))
+    cases = [one('scmd 11 0', 'scmd 12 5', 'scmd ffffffff 0'),
+             one('scmd 0 47', 'scmd 0 ffffffff', 'scmd 1 47', 'scmd 1 ffffffff', 'scmd 2 d', 'scmd 2 ffffffff',
+                 'scmd 3 ffffffff', 'scmd 3 0', 'scmd 4 d', 'scmd 7 d', 'scmd a d', 'scmd a ffffffff',
+                 'scmd d 1', 'scmd e ffffffff', 'scmd 3 7fffffff'),
+             one(POPEN % 0xFFFFFFFF, 'scmd 0 5', 'scmd 0 46'),         # no such sound: nothing
+             one(POPEN % 0x01000005, 'scmd 0 5'),                      # (0, 5): the library's state asked
+             one(POPEN % 0x01000005, 'sring 1', 'scmd 0 0'),           # the ring's flag: the sound's flags asked
+             one(POPEN % 0x01000005, 'sring 0', 'scmd 0 0'),
+             one('popen 1 0 5 0 0 0 0 0', 'scmd 0 5'),                 # no archive: the lookup reads through null
+             one('scmd 1 46'), one('scmd 1 0'),
+             one('scmd 2 0'), one('scmd 2 5'), one('scmd 2 c'),
+             one('scmd 4 0'), one('scmd 4 7'),
+             one('scmd 7 0'), one('scmd 7 4'), one('scmd 7 c'),        # (7, 4)
+             one('scmd 8 ffffffff'), one('scmd 8 3'), one('scmd 9 0'),
+             one('scmd a 0'), one('scmd a 4'), one('scmd a 1'),        # (10, 4)
+             one('scmd c 0'), one('scmd d 0'), one('scmd e 0'),
+             one('scmd 5 ffffffff', 'scmd 5 3', 'scmd 5 0', 'scmd 6 ffffffff', 'scmd 6 7fffffff', 'scmd 6 0',
+                 'scmd 6 1', 'scmd 5 1', 'scmd f 0', 'scmd 10 0', 'scmd 10 5', 'scmd f 1'),
+             # The marking: machines in each of the first three lists, one left in the fourth
+             one('sm3 1 38 12345678', 'smove 1 0', 'smove 2 0', 'smove 3 1', 'smove 4 2', 'smove 5 3', 'scmd b 0',
+                 'scmd b 9'),
+             one('smove 0 1', 'scmd b 0'),
+             # The music stop: held machines kept, the first one not held stopped, a machine in the second or third
+             # list asked whether it plays
+             one('smove 0 0', 'sm3 0 6a 1', 'scmd 3 0'),
+             one('smove 0 0', 'scmd 3 0'),
+             one('smove 0 0', 'smove 1 0', 'sm3 0 6a 1', 'scmd 3 5'),
+             one('smove 2 1', 'scmd 3 0'),
+             one('smove 2 2', 'scmd 3 0'),
+             one('smove 2 3', 'smove 3 0', 'sm3 3 6a ff', 'scmd 3 0'),
+             one('sm3 0 38 4', 'smove 0 0', 'scmd 3 0')]
+    startup_run.run(c, 'startup_sound_commands', cases, waive=SCMD_WAIVE, functions=_scmd_functions())
+
+
+# A list's count is never above 0 with the list empty: the lists change only through their own erase and push.
+SCMD_EMPTY = [(0x00296A90, 'held'), (0x00296DD8, 'failed'), (0x00296DDC, 'failed'), (0x00296DE0, 'held'),
+              (0x00296ED8, 'held'), (0x00296F90, 'held')]
+# 0x00296A40's index test against the five lists: it runs over the first three only.
+SCMD_THREE = [(0x00296A54, 'failed'), (0x00296A6C, 'failed'), (0x00296A78, 'failed')]
+# 0x00296D70's one ported caller (0x002972A0) passes `which` -1 and the mask 0x10000: the which test (0x00537E04)
+# and the mask's test of each machine are not reached; the flag the end tests is set only on the way to a stop.
+SCMD_CALLER = [(0x00296D88, 'failed'), (0x00296D8C, 'held'), (0x00296DE8, 'failed'), (0x00296DEC, 'run'),
+               (0x00296DF0, 'run'), (0x00296DF4, 'run'), (0x00296E08, 'failed'), (0x00296E0C, 'run'),
+               (0x00296E10, 'run'), (0x00296E14, 'run'), (0x00296E18, 'run'), (0x00297084, 'failed')] + \
+    [(pc, 'run') for pc in list(range(0x00297088, 0x00297098, 4)) + list(range(0x0029710C, 0x0029712C, 4))]
+SCMD_WAIVE = SCMD_EMPTY + SCMD_THREE + SCMD_CALLER

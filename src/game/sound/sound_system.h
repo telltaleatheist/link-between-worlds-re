@@ -11,6 +11,7 @@
 
 namespace sead {
 class Heap;
+class SafeString;
 struct TaskCreateArg;
 }
 
@@ -37,6 +38,14 @@ public:
     // 0x00588054, from the root task's prepare only (0x004ECB20): `arg` asked to make its heap of 6 MB in the root heap
     // of its index, and given the list object (+0x28) as its word, the AudioTask's parameter.
     void presetTaskArg(sead::TaskCreateArg& arg) const;
+    // 0x0032178C (falling into 0x00321794): command `index` of +0x54 run with `arg`; nothing for 17 and above.
+    void runCommand(uint32_t index, int32_t arg);
+    // 0x00587FCC: the id of the archive's item named `name`, 0xFFFFFFFF when none.
+    uint32_t itemId(const sead::SafeString& name);
+    // 0x00297298 (falling into 0x002972A0): the second machine's third machines stopped, those held kept.
+    bool stopMusic(int32_t arg);
+    // 0x00296A38 (falling into 0x00296A40): the second machine's markListed.
+    void markMachines();
     // 0x0048CD04: Part1095EC::appendEffect on +0x30.
     bool appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* heap);
 

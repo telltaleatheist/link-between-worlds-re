@@ -886,7 +886,7 @@ inline void write(BlockImage& img) {
     if (const Commands107D38* c = s->commands) {
         W x = img.block(c);
         for (uint32_t i = 0; i < 17; ++i) {
-            const sead::Delegate<Commands107D38>& d = c->commands[i];
+            const sead::Delegate1<Commands107D38, int32_t>& d = c->commands[i];
             img.name(&d, x.address() + 0x10 * i);
             x.u32(0x10 * i, 0x006F7B3C);
             x.ptr(0x10 * i + 4, d.object);

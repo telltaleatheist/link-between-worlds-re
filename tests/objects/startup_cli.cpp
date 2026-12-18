@@ -918,6 +918,44 @@ int main() {
                 answer += "," + hex(addr(albw::sound::SoundSystem::createInstance(nullptr)));
             }
             heaps.push_back(root());
+        } else if (op == "scmd") {   // a sound command run through the dispatcher (startup_soundcmd.py), then the
+            // words the commands may change
+            albw::sound::SoundSystem* sys = albw::sound::SoundSystem::sInstance;
+            sys->runCommand(uint32_t(n), int32_t(uint32_t(m)));
+            objtest::BlockImage image;
+            const uint32_t sa = sead::Heap::address3ds(sys);
+            image.at(sa + 0x74).u16(0, sys->m74);
+            image.at(sa + 0x74).u16(2, sys->m76);
+            image.at(sa + 0x80).u8(0, sys->m78[8]);
+            const auto& ms = sys->machine2->machines;
+            const uint32_t slots = sead::Heap::address3ds(ms.work);
+            for (int32_t i = 0; i < ms.ptrNum; ++i) {
+                const albw::sound::MusicMachine3* x = ms.at(i);
+                const uint32_t xa = slots + uint32_t(i) * albw::sound::MusicMachine3::k3dsSize;
+                image.at(xa + 0x38).u32(0, x->m38);
+                image.at(xa + 0x6C).u8(0, x->m64[8]);
+            }
+            std::ostringstream printed;
+            image.print(printed);
+            blocks = printed.str();
+        } else if (op == "smove") {   // third machine n moved to the end of the second machine's list m
+            albw::sound::MusicMachine2* m2 = albw::sound::SoundSystem::sInstance->machine2;
+            albw::sound::MusicMachine3* x = m2->machines.at(int32_t(n));
+            for (sead::OffsetList& l : m2->lists)
+                for (sead::ListNode* p = l.startEnd.next; p != &l.startEnd; p = p->next)
+                    if (p == &x->node) {
+                        l.erase(&x->node);
+                        break;
+                    }
+            m2->lists[m].pushBack(&x->node);
+        } else if (op == "sm3") {   // third machine n's +0x38 (m 38) or byte +0x6A (m 6a) set to k
+            albw::sound::MusicMachine3* x = albw::sound::SoundSystem::sInstance->machine2->machines.at(int32_t(n));
+            if (m == 0x38)
+                x->m38 = uint32_t(k);
+            else
+                x->m64[m - 0x64] = uint8_t(k);
+        } else if (op == "sring") {   // the ring's +0x84
+            albw::sound::SoundSystem::sInstance->ring40->m84 = uint8_t(n);
         } else if (op == "popen") {   // the opened archive's state made up, and the library's answers
             std::stringstream again(text);
             std::string skip;

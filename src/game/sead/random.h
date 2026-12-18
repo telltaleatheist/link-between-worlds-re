@@ -16,6 +16,7 @@ public:
     void init(uint32_t seed);      // 0x0049BB30, inlined in 0x0010FD28
     // 0x0049BB88: the four words as the state, or sead's defaults when all four are 0.
     void init(uint32_t s0, uint32_t s1, uint32_t s2, uint32_t s3);
+    uint32_t getU32();             // 0x00111A64: the next number (xorshift128)
 
     uint32_t state[4];             // +0x00
 };

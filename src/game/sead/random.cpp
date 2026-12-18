@@ -36,6 +36,18 @@ void Random::init(uint32_t s0, uint32_t s1, uint32_t s2, uint32_t s3) {
     state[3] = s3;
 }
 
+// 0x00111A64 sead::Random::getU32
+uint32_t Random::getU32() {
+    uint32_t t = state[0] ^ (state[0] << 11);
+    t ^= t >> 8;
+    t ^= state[3] ^ (state[3] >> 19);
+    state[0] = state[1];
+    state[1] = state[2];
+    state[2] = state[3];
+    state[3] = t;
+    return t;
+}
+
 GlobalRandom::GlobalRandom(Heap* disposerHeap, uint32_t address3ds)
     : Random(), singletonDisposer(disposerHeap, address3ds + 0x10) {}
 

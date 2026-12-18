@@ -15,9 +15,22 @@ struct AtanRow {
     float slope;
 };
 
+// A row of the sound commands' table at 0x007120E4 (12 bytes: the name's pointer and two words).
+struct SoundCommandRow {
+    char name[64];            // empty where the pointer is to an empty text
+    int32_t m04;
+    int32_t m08;
+};
+
 struct GameTables {
     AtanRow atan[129];        // 0x006C53D8: atan(i / 128) for i from 0 to 128 (the last row's base is 0x20000000, 45 degrees)
     uint32_t filterSizes[3];  // 0x00716150: nn::snd's reverb's default comb and all-pass lengths, in samples
+    // The sound commands' names (docs/sound.md, "The sound commands"): the 71 at 0x00711FC8; the 13 rows at
+    // 0x007120E4, rows 1 to 7 named as the static initializer 0x005E3428 sets them, from the words at 0x00711F90; and
+    // the name at 0x00711FB0, which that initializer also sets.
+    char soundNames[71][64];
+    SoundCommandRow soundRows[13];
+    char soundName00711FB0[64];
 };
 
 // Fills the tables from the player's code.bin (the code segment mapped at 0x00100000); false if it is too short.

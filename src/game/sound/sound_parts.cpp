@@ -463,40 +463,6 @@ Part10A464::~Part10A464() {
     notPorted(0x0010A4C8);   // its destructor, by its vtable's slot 0 (0x006D68BC): not read
 }
 
-// 0x00107D38
-const Commands107D38::Command Commands107D38::kCommands[17] = {
-    &Commands107D38::command003217B0, &Commands107D38::command00321738, &Commands107D38::command0032181C,
-    &Commands107D38::command00321800, &Commands107D38::command0032140C, &Commands107D38::command00321610,
-    &Commands107D38::command0032153C, &Commands107D38::command00321690, &Commands107D38::command00321634,
-    &Commands107D38::command00321560, &Commands107D38::command00321570, &Commands107D38::command00321650,
-    &Commands107D38::command003213FC, &Commands107D38::command003214AC, &Commands107D38::command003214F4,
-    &Commands107D38::command00321678, &Commands107D38::command00321660};
-
-Commands107D38::Commands107D38() {
-    for (int i = 0; i < 17; ++i) {
-        commands[i].object = this;
-        commands[i].method = kCommands[i];
-    }
-}
-
-void Commands107D38::command003217B0() { notPorted(0x003217B0); }
-void Commands107D38::command00321738() { notPorted(0x00321738); }
-void Commands107D38::command0032181C() { notPorted(0x0032181C); }
-void Commands107D38::command00321800() { notPorted(0x00321800); }
-void Commands107D38::command0032140C() { notPorted(0x0032140C); }
-void Commands107D38::command00321610() { notPorted(0x00321610); }
-void Commands107D38::command0032153C() { notPorted(0x0032153C); }
-void Commands107D38::command00321690() { notPorted(0x00321690); }
-void Commands107D38::command00321634() { notPorted(0x00321634); }
-void Commands107D38::command00321560() { notPorted(0x00321560); }
-void Commands107D38::command00321570() { notPorted(0x00321570); }
-void Commands107D38::command00321650() { notPorted(0x00321650); }
-void Commands107D38::command003213FC() { notPorted(0x003213FC); }
-void Commands107D38::command003214AC() { notPorted(0x003214AC); }
-void Commands107D38::command003214F4() { notPorted(0x003214F4); }
-void Commands107D38::command00321678() { notPorted(0x00321678); }
-void Commands107D38::command00321660() { notPorted(0x00321660); }
-
 // 0x0048C6A0
 void Part1064F8::start(AudioMgr* mgr, sead::Heap* heap) {
     if (!mgr)

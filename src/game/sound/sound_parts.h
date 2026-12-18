@@ -661,6 +661,13 @@ extern const float kIdentity007A96F0[12];
 class Ring106FC4 : public Part10C428 {
 public:
     static constexpr uint32_t k3dsSize = 0x88;
+    // 0x0025BDA4: the sound named `name` started (its id from the archive, 0x00587FCC); 0 when the archive has no
+    // such sound or the start is refused. Ported up to the ring's check (0x0025B970).
+    // `ring` is the singleton's +0x40, read only once the id is known.
+    static uint32_t startByName(Ring106FC4* ring, const sead::SafeString& name);
+    // 0x0025B970: whether the sound `id` may start; it asks the sound library first (not ported: the program stops).
+    bool mayStart(uint32_t id);
+
     sead::ListImpl list58;      // +0x58
     uint32_t m64 = 0;           // +0x64
     uint32_t m68[4] = {};       // +0x68
@@ -723,34 +730,36 @@ public:
     sead::ListNode childNode;     // +0x30
 };
 
-// The singleton's +0x54 (0x110 bytes; 0x00107D38): seventeen delegates (vtable 0x006F7B3C) on itself, one for each of
-// the seventeen command functions of the table at 0x006A37F0. Who calls them is not found (docs/sound.md).
+// The singleton's +0x54 (0x110 bytes; 0x00107D38): seventeen one-argument delegates (vtable 0x006F7B3C, invoke
+// 0x0068B714) on itself, one for each of the seventeen command functions of the table at 0x006A37F0. The event
+// scripts reach them through SoundSystem::runCommand (docs/sound.md, "The sound commands"). Each command takes the
+// script's argument; where it reaches a function not ported yet, the program stops there.
 class Commands107D38 {
 public:
     static constexpr uint32_t k3dsSize = 0x110;
-    using Command = void (Commands107D38::*)();
+    using Command = void (Commands107D38::*)(int32_t);
     static const Command kCommands[17];   // the table at 0x006A37F0
     Commands107D38();
 
-    void command003217B0();
-    void command00321738();
-    void command0032181C();
-    void command00321800();
-    void command0032140C();
-    void command00321610();
-    void command0032153C();
-    void command00321690();
-    void command00321634();
-    void command00321560();
-    void command00321570();
-    void command00321650();
-    void command003213FC();
-    void command003214AC();
-    void command003214F4();
-    void command00321678();
-    void command00321660();
+    void command003217B0(int32_t arg);   // a sound by name (0x00711FC8), started by the ring (0x0025BDA4)
+    void command00321738(int32_t arg);   // the same names, to 0x0025BCAC
+    void command0032181C(int32_t arg);   // a music row (0x007120E4)
+    void command00321800(int32_t arg);   // the music stopped (0x00297298)
+    void command0032140C(int32_t arg);   // a music row, to 0x00297138
+    void command00321610(int32_t arg);   // the singleton's +0x74: 1 for an argument above 0, 0 for 0
+    void command0032153C(int32_t arg);   // the same for +0x76
+    void command00321690(int32_t arg);   // a music row, to 0x004EBB28
+    void command00321634(int32_t arg);   // to 0x004EC4FC
+    void command00321560(int32_t arg);   // to 0x004EB4A4
+    void command00321570(int32_t arg);   // a music row, to 0x00296784
+    void command00321650(int32_t arg);   // the music machines in the first three lists marked (0x00296A38)
+    void command003213FC(int32_t arg);   // to 0x002973C4
+    void command003214AC(int32_t arg);   // with 0: the name at 0x00711FB0, to 0x002944C4
+    void command003214F4(int32_t arg);   // with 0: the same name, to 0x004EA120
+    void command00321678(int32_t arg);   // the singleton's +0x80 cleared
+    void command00321660(int32_t arg);   // and set
 
-    sead::Delegate<Commands107D38> commands[17];   // +0x00
+    sead::Delegate1<Commands107D38, int32_t> commands[17];   // +0x00
 };
 
 }  // namespace sound

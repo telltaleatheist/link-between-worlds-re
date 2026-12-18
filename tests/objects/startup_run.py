@@ -57,6 +57,7 @@ import startup_scene  # noqa: E402
 import startup_make  # noqa: E402
 import startup_sound  # noqa: E402
 import startup_soundprep  # noqa: E402
+import startup_soundcmd  # noqa: E402
 import startup_audioprep  # noqa: E402
 import startup_inputprep  # noqa: E402
 import startup_boot  # noqa: E402
@@ -74,7 +75,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sead/random.cpp', 'src/game/sead/resource_mgr.cpp', 'src/game/sead/safe_string.cpp',
         'src/game/sead/task.cpp', 'src/game/sead/task_mgr.cpp', 'src/game/sead/task_scene.cpp',
         'src/game/sead/thread.cpp',
-        'src/game/common/state_mgr.cpp', 'src/game/sound/music_machines.cpp', 'src/game/sound/sound_parts.cpp',
+        'src/game/common/state_mgr.cpp', 'src/game/sound/music_machines.cpp', 'src/game/sound/sound_parts.cpp', 'src/game/sound/sound_commands.cpp',
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
         'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sead/controller_wrapper.cpp', 'src/game/sdk/input_library.cpp', 'src/game/sdk/system_settings.cpp', 'src/game/sdk/game_coin_library.cpp',
         'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp']
@@ -95,7 +96,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/sound/sound_system.h', 'src/game/sound/sound_effects.h', 'src/game/sound/sound_library.h',
                          'src/game/sound/audio_mgr.h',
                          'tests/objects/sound_image.h',
-                         'tests/objects/startup_sound.py', 'tests/objects/startup_scene.py', 'tests/objects/startup_soundprep.py',
+                         'tests/objects/startup_sound.py', 'tests/objects/startup_scene.py', 'tests/objects/startup_soundprep.py', 'tests/objects/startup_soundcmd.py',
                          'tests/objects/startup_audioprep.py', 'tests/objects/audioprep_image.h',
                          'tests/objects/startup_boot.py', 'tests/objects/boot_image.h', 'tests/objects/save_image.h', 'tests/objects/boot_ops.h',
                          'src/game/sead/task_scene.h', 'src/game/sead/controller_mgr.h', 'src/game/sead/controller_wrapper.h', 'src/game/sdk/input_library.h', 'src/game/sdk/system_settings.h', 'src/game/sdk/game_coin_library.h',
@@ -282,6 +283,7 @@ class _Original:
         self.sound = startup_sound.SoundStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE)
         self.scene = startup_scene.SceneOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS)
         self.prep = startup_soundprep.SoundPrep(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
+        self.scmd = startup_soundcmd.SoundCommands(self, Fault)
         self.aprep = startup_audioprep.AudioPrep(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.iprep = startup_inputprep.InputPrep(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS,
                                                  startup_scene.CTX, startup_scene.MAKE)
@@ -312,6 +314,7 @@ class _Original:
         self._end_run_watch()
         self.scene.close()
         self.prep.close()
+        self.scmd.close()
         self.aprep.close()
         self.iprep.close()
         self.boot.close()
@@ -525,6 +528,7 @@ class _Original:
         self.gfx.abandon()
         self.scene.reset()
         self.prep.reset()
+        self.scmd.reset()
         self.aprep.reset()
         self.iprep.reset()
         self.boot.reset()
@@ -780,6 +784,8 @@ class _Original:
         if kind in ('popen', 'pprep', 'pvol', 'pbusy', 'pparam', 'pfx', 'pattach', 'prelease', 'pappend',
                     'phand'):   # startup_soundprep.py
             return self.prep.op(kind, rest)
+        if kind in startup_soundcmd.OPS:   # startup_soundcmd.py
+            return self.scmd.op(kind, rest)
         if kind in ('aopen', 'aset', 'aprep', 'afade', 'aslot', 'adel', 'aheap'):   # startup_audioprep.py
             return self.aprep.op(kind, rest)
         if kind in ('iprep', 'idel', 'icalc', 'istick', 'ibound', 'irep', 'iatan', 'ymake', 'ybuf', 'yen', 'yreg',

@@ -197,7 +197,8 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engi
     src/game/sead/resource_mgr.cpp src/game/sead/safe_string.cpp src/game/sead/task.cpp src/game/sead/task_mgr.cpp src/game/sead/task_scene.cpp src/game/sead/controller_mgr.cpp src/game/sead/controller_wrapper.cpp src/game/sead/mathf.cpp
     src/game/sead/thread.cpp src/game/common/state_mgr.cpp src/game/sound/music_machines.cpp
     src/game/sound/audio_mgr.cpp src/game/sound/cpu_effects.cpp src/game/sound/sound_effects.cpp src/game/sound/sound_library.cpp src/game/sdk/input_library.cpp src/game/sdk/system_settings.cpp src/game/sdk/game_coin_library.cpp
-    src/game/sound/sound_parts.cpp src/game/sound/sound_system.cpp src/platform/ctr/ctr_host.cpp)
+    src/game/sound/sound_parts.cpp src/game/sound/sound_commands.cpp src/game/sound/sound_ranges.cpp src/game/sound/sound_system.cpp
+    src/platform/ctr/ctr_host.cpp)
 target_include_directories(albw_startup PUBLIC src)
 find_package(Threads REQUIRED)   # the game's threads (src/game/sdk/kernel.cpp)
 target_link_libraries(albw_startup PUBLIC albw_clock albw_tables Threads::Threads)
