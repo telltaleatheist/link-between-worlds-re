@@ -500,7 +500,8 @@ reads a literal for `0x00711F88` except that initializer, and a scan of the 121 
 the +0x2C object found none. The system call that opens a file directly (`0x08030204`) is built only in `0x0010F7EC`, whose
 callers (`0x0010DC6C`, `0x0010EC5C`, `0x003C8BF0`) are the log and print path and one function outside the sound code: **not
 the sound archive**. So the archive is read through code that was not reached, most likely the sound library's own loader
-(not located). Not traced.
+(not located). Traced since (ALBW-144): the AudioTask's prepare opens it through the archive holder's slot +0x10
+(`0x004991E4`), docs/startup-world.md, "The audio task's prepare, and the sound archive's open".
 
 **The generator at 0x0079D770.** It is a `sead::Random` (xorshift128: `0x00111A64` is its 32-bit draw, `0x0010FD28` its seed
 from the system tick, a call to system call 0x28, with the usual 0x6C078965 multiplier; note #851). It is seeded **once, at
@@ -592,8 +593,9 @@ go through `SoundLibrary` (`sound_library.h`): `hasArchive` (`0x0057F260`), `ite
 (`0x00495BD0`), `saveHeapState` (`0x0041E1C4`) and `appendEffect` (slot +0x24 of the bus owner's +0x14). Until the
 platform layer sets one, each call stops the program as not ported. The players, the sound heap and the buses are given
 to the game's objects by whoever opens the archive (on the 3DS the archive's open: `0x004959A8`, `0x00495B14` or
-`0x00495834`, whose one caller is `0x004992A8`, set the data manager's +0x220). When that runs relative to the prepare:
-**not checked** (noted on ALBW-143).
+`0x00495834`, reached from the archive holder's `0x004991F0`, set the data manager's +0x220). That runs inside the AudioTask's
+prepare, before the root prepare reaches `0x004EC564`: docs/startup-world.md, "The audio task's prepare, and the sound
+archive's open (ALBW-144)".
 
 **The ids must be the original's.** The stand-in for `itemId` is `src/platform/audio/csar.h`'s `find`. The test
 sound_archive_ids runs the original lookup (`0x0056D3E4` into the string tree's search `0x0056B544`) in Unicorn on the

@@ -30,6 +30,8 @@ struct CpuReverbParameter {
     uint8_t m22 = 0, m23 = 0;                       // +0x22: padding, taken whole by nn::snd's reverb
 };
 
+// FIX (A): the bytes the original's constructors leave keep the heap's leftovers there; ours are zero (docs/fixes.md).
+
 // What both reverbs hold from their parameters on (0x100 bytes, at +0x0C of nw::snd's and +0x04 of nn::snd's): the
 // parameters, the work buffer, the filter sizes kept, and the filters' state in the mixer's integers (gains times 128).
 struct CpuReverbCore {

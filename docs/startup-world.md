@@ -317,3 +317,148 @@ not the command words.
 | 0068BB24 | 80 | a | 134-D | - | Invokes a stored member-function pointer (object pointer plus adjustment, with a virtual slot when the low bit is set) by tail jump; returns at once when the pointer is empty. |
 | 00691568 | 388 | a | 134-B | - | Searches for the last occurrence of one string inside another and returns its index, or -1 when there is none. |
 | 00691BD0 | 24 | a | 134-B | - | Truncates a string buffer: writes a zero at the last byte of the buffer (its size minus one). |
+
+## The audio task's prepare, and the sound archive's open (ALBW-144)
+
+Written 2026-12-17. The walk above stops at `0x0049D4A8` (createTask), whose call of the new task's prepare goes through
+the task's vtable, so the walk never followed it. One task the root prepare makes is the AudioTask (factory
+`0x006887E0`), and its prepare (`0x004A081C`) is where the sound archive is opened.
+
+### The path
+
+All on the Prepare Thread (priority 0x31), inside the root task's prepare:
+
+1. `0x004ECA48`, the root task's prepare, calls createTask at `0x004ECB48` for the AudioTask.
+2. createTask runs the task's prepare in place, with no message or wait between them (`TaskMgr::createTask` in
+   src/game/sead/task_mgr.cpp, ported from `0x0049D4A8`). That prepare is `0x004A081C`.
+3. `0x004A081C` takes the current heap and the task's +0x2C (the sound singleton's list object, Links109758, made
+   by `0x00105DBC`; checked with its type test `0x0057F60C`). It makes the 0x3C-byte audio manager (`0x0049E74C`,
+   kept in the pair at `0x007165A0`: the manager first, its +0x04 part second) and starts it (`0x0049E9DC`).
+4. `0x0049E9DC` copies the list object's +0x04, +0x08, +0x0C and +0x10 into the manager's +0x14 to +0x20. It moves
+   the list object's members into the manager's own list (+0x24, offset +0x30), emptying the list object's. It makes default parts where the list object has none:
+   +0x14 over `0x0010B6E0`, +0x1C over `0x0010B64C`, +0x18 over `0x00493EAC`. Then, in order:
+   - the framework part (+0x14, vtable `0x006E07F8`), slot +0x10: `0x00321368`, which starts nn::snd and nw::snd;
+   - the archive player (+0x1C, vtable `0x006E0790`), slot +0x10: `0x0048EABC`, which returns at once;
+   - the third part (+0x18, vtable `0x006F6778`), slot +0x08, given the manager: `0x0048CF50`;
+   - **the archive holder** (+0x20, Archive1097A4, vtable `0x006F7064`), slot +0x10, given the manager:
+     **`0x004991E4`**, called at `0x0049EB80`;
+   - each list member's slot +0x14, given the manager and the heap: the singleton's +0x30 (vtable `0x006F5270`,
+     `0x0048CB18`), then its +0x34 (vtable `0x006C7BC0`, `0x0048C6A0`);
+   - the archive holder's slot +0x14 (`0x004992EC`); then the manager's +0x38 is set.
+5. `0x004991E4` keeps the manager at the holder's +0x2C and falls into `0x004991F0`. That checks that the manager's
+   +0x1C is the archive player (type `0x00727624`, test `0x0057E4A4`), takes the heap (the current one when none is
+   given), and opens by the holder's kind byte (+0x04):
+   - kind 1, the path at +0x20: `0x004959A8`;
+   - kind 2, the memory at +0x28: `0x00495B14`;
+   - kind 3, the path at +0x20: `0x00495834`.
+
+   Each open is given the archive player's data manager (+0x140) and sets that manager's +0x220. The game uses
+   kind 1: `0x00109790` sets the kind byte to 1 and the path to "rom:/World/Sound/Jack.bcsar".
+
+So the "dispatcher at `0x004992A8`" named on ALBW-143 is the kind-3 tail branch of `0x004991F0`, not part of
+`0x004990C8`. `0x004990C8` is slot +0x10 of the archive object that the kind-3 open makes (vtable `0x006F7024`), called
+from inside that open.
+
+### When it runs
+
+**Before the Prepare Thread reaches `0x004EC564`.** The root prepare makes the AudioTask at `0x004ECB48` and calls
+`0x004EC564` later, at `0x004ECBA8`. createTask runs the task's prepare in place, so plain program order on that one
+thread is all that orders them: no wait, no message, no task state. The main thread (priority 0x30) is in its frame
+loop all this time. The Prepare Thread runs whenever the main thread sleeps between frames.
+
+**Evidence.**
+
+- The disassembly of the functions named above.
+- A run of the original in Unicorn, through startup_run.py and ctr_kernel.py, run past RUN_END. The watch hooks saw,
+  on the Prepare Thread, in this order: `0x004ECA48`, createTask (returning to `0x004ECB4C`), `0x004A081C`,
+  `0x0049E9DC`, `0x004991E4` (from `0x0049EB80`), `0x004991F0` and the kind-1 open `0x004959A8`.
+- `0x004ECBA8` had not been reached when the open began.
+- At the open, the manager's parts had the vtables listed above, read from memory.
+
+What the run needed, none of it in the harness yet:
+
+- The static initializers. The table is at `0x006FD2C0`, 1,230 offsets. Without `0x005B95F4` the tick rate at
+  `0x00715458` stays 0, every frame's sleep is 0 ns, and the Prepare Thread never runs. Two entries stop in the
+  harness (`0x005A39C8`, `0x005F30B8`).
+- The input lock at `0x007A067C`, made free.
+- The HID ring read `0x003E63E8`, answered empty.
+- The kernel's config and shared pages (`0x1FF80000`), mapped as zeros.
+- The framework part's start (`0x00321368`), skipped. nn::snd's and nw::snd's starts need the DSP.
+
+Past the open, the run stops in the file read (`0x00499800` into nw::snd's file stream), because the harness has
+no RomFS. So the open's own work and the steps after it were read in the disassembly only, not run. ALBW-143's
+full-prepare test needs the same additions.
+
+### What it reaches
+
+The same walk as above, from `0x004A081C` and the slot targets read at the open (`0x00321368`, `0x0048EABC`,
+`0x0048CF50`, `0x004991E4`, `0x004992EC`, `0x0048CB18`, `0x0048C6A0`, `0x00493EAC`). Two rules are tighter than the
+first walk's:
+
+- a vtable counts only when it is stored into an object (not into a global, such as the type tests' statics) and
+  has at least two function slots, and it ends where another referenced vtable begins;
+- fall-through counts only for functions with no return at all.
+
+The walk finds 362 functions: 61 already native (3.8 KB), 29 class (a) (4,036 bytes, 3.9 KB), and 272 class (b)
+(30,268 bytes, 29.6 KB).
+
+Class (b) follows the boundary approved on ALBW-138: the archive, the archive player's library side, the sound heap
+and the buses are nw::snd's, and the platform layer replaces them. It covers:
+
+| what | functions | bytes |
+|---|---|---|
+| nw::snd (0x003F0000 to 0x0041FFFF) | 154 | 20,696 |
+| nw::snd's archive reader (0x00569000 to 0x0056FFFF) | 53 | 3,212 |
+| the three opens and the archive classes they make (`0x00495834`, `0x004959A8`, `0x00495B14`, `0x004990C8`, `0x00499174`, `0x00499800`, `0x004998AC`, `0x0049A68C`, `0x0049A8EC`, `0x0049A900`, their type tests and destructors), the sound heap's wrapper (`0x00495760`, `0x004957A8`, `0x00494510`, `0x004945B0`) and `0x0057F260` | 23 | 3,528 |
+| nn's heap (`0x003E655C` to `0x003E6D50`), which the sound heap is built on | 12 | 1,112 |
+| nn::snd | 13 | 288 |
+| nn::fs, the SDK, the C library, and helpers reached only from nw::snd (`0x0056137C`, `0x0011038C`, `0x001110BC`, `0x00111EE4`, `0x00111EF0`) | 17 | 1,432 |
+
+The opens sit beside `0x00495BD0`, the group load that 138 put behind `SoundLibrary`. They become one more call of
+that interface; the platform's csar reader (src/platform/audio/csar.h) opens the player's Jack.bcsar.
+
+Class (a), each read in the disassembly (the starred ones down to their calls only):
+
+| address | bytes | what |
+|---|---|---|
+| 004A081C | 160 | The AudioTask's prepare: the current heap, the task's +0x2C checked as the sound list object, the audio manager made and started with it. |
+| 0049E74C | 180 | Makes the audio manager once, in the given heap: 0x3C bytes, vtable `0x006F762C`, its +0x04 part built by `0x0010DA7C` with vtable `0x006F761C`. Kept at `0x007165A0`, the part at `0x007165A4`. |
+| 0049E9DC | 540 | Starts the audio manager: copies the list object's parts and members, makes the missing parts, calls each part's start in the order above. |
+| 0049F688 | 84 | Takes the first node off a list and returns it (null when the count at +0x08 is 0); `0x0049E9DC` moves the members with it. |
+| 0049E92C | 176 | The manager's stop, once it has started (+0x38): the archive player's slot +0x14, the holder's slot +0x18, each member's slot +0x18, the framework part's slot +0x14; then +0x38 is cleared. |
+| 0049EBF8 | 148 | The manager's destructor (vtable `0x006F762C`): its stop, then the parts it made itself deleted and cleared. * |
+| 0049EC8C | 148 | A second form of the destructor, with the same steps. * |
+| 004991E4 | 12 | Archive holder, slot +0x10: keeps the manager at +0x2C; falls into `0x004991F0`. |
+| 004991F0 | 252 | Checks the manager's archive player, picks the heap, opens by kind (1 and 3 a path, 2 memory). |
+| 004992EC | 8 | Archive holder, slot +0x14: falls into `0x004992F4`. |
+| 004992F4 | 276 | Sets up the archive player from the holder's sizes (`0x0048EB80` when +0x10 is set, else `0x0048EB14`), then its sound heap of +0x0C bytes (`0x00495760`). |
+| 00499408 | 4 | Archive holder, slot +0x18: returns at once. Never called; preserved. |
+| 00321368 | 108 | Framework part, slot +0x10: `0x0048EF78`, then nn::snd's `0x003DDB5C` (with 1.0) and `0x003DE2D0` (with 0), then nw::snd's `0x004102BC` given `0x003DE120`'s answer (0, 1 or 2; any other leaves it). |
+| 0048EF78 | 284 | Copies the framework part's settings into nw::snd's sound system parameters (+0x30 to +0x50) and sets +0x54. With +0x5C clear: its slot +0x3C (`0x003DE268`, nn::snd's start), then the library's size (`0x00408468`) into +0x20, a block of it into +0x1C, nw::snd's start (`0x00408030`) and +0x5D set. With +0x5C set: a user block sized by `0x0040854C` into +0x58 and handed over (`0x004084F8`), then the size and block, with no start. |
+| 0048EB14 | 108 | Archive player setup without a user area: the archive's size (`0x0056A0D0`) at +0x130, then `0x0048EBE8`. * |
+| 0048EB80 | 104 | The same with one. * |
+| 0048EBE8 | 264 | Allocates the archive player's buffers (+0x120, +0x128, +0x138, +0x13C) at the library's sizes (`0x00569F3C`, `0x0056A0A0`) and sets the player up. * |
+| 0048ED44 | 76 | Two nw::snd calls on a sound player (`0x00409F74`, `0x00407AB8`). * |
+| 0048CB18 | 228 | The singleton's +0x30, slot +0x14: keeps the manager; allocates its work (+0x18) and an array of records (vtable `0x006F525C`). * |
+| 0048C6A0 | 256 | The singleton's +0x34, slot +0x14: when the data manager holds an archive, sizes (`0x00408F50`), allocates (+0x14) and sets up (`0x00408EC4`) its library object, then joins it to the player (`0x00112364`). |
+| 00112364 | 36 | The join at the end of `0x0048C6A0`. * |
+| 00493EAC | 48 | The manager's default third part (0x10 bytes, vtable `0x006F6778`) over `0x0048CF5C`. |
+| 0048CF5C | 20 | Its base constructor (vtable `0x006F52C8`). |
+| 0048CF50 | 4 | Its slot +0x08 (the manager's call): falls into `0x0048CF54` (native), which keeps the manager at +0x04. |
+| 00493EDC | 4 | Its slot +0x04: a branch to `0x0058FA5C` (native). |
+| 00493D8C | 288 | Its slot +0x0C: checks the archive player, then `0x0048ED44` on a player. * |
+| 0057EE84 | 36 | Its slot +0x14: true when its byte +0x08 is set, else `0x0057E050`'s answer. |
+| 0057E050 | 116 | Asks each member of the manager's list (slot +0x2C): true at the first that answers true, false when none does. |
+| 0058FA08 | 68 | Frees a block through the heap that holds it (`0x0010E2A4`, slot +0x1C). |
+
+### Proposed stories
+
+| story | KB | functions | what | entry points |
+|---|---|---|---|---|
+| 144-A | 3.9 | 29 | The AudioTask's prepare and the audio manager it starts: the archive holder's slots with the three opens behind `SoundLibrary`, the framework part's start (nw::snd's and nn::snd's starts behind it), the archive player's setup, the two members' starts, the default third part, and the teardown | 0x004A081C, 0x0049E9DC, 0x004991E4, 0x004992EC, 0x00321368, 0x0048C6A0, 0x0048CB18 |
+| platform | (b) | - | The `SoundLibrary` calls 144-A adds, on the PC: open the archive (the csar reader on the player's Jack.bcsar; the players, the sound heap and the buses that 138's objects use), the sound system's start (the audio device), the player's setup sizes, the sound heap | - |
+
+29 functions in one subsystem, called in one order from one place, so one story. Split in two it would fall below
+3 KB. Its test runs `0x004A081C` in Unicorn on both sides with the singleton made (startup_sound), and hooks the
+library calls and compares them in order, as startup_sound_prepare does. ALBW-143 then needs 144-A, and its
+full-prepare test needs the harness additions listed under "When it runs".
