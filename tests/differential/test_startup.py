@@ -1082,7 +1082,7 @@ ENGINE_PREPARE_FUNCTIONS = [(0x00297AD8, 328), (0x00689894, 148), (0x0014A6A4, 1
                             (0x0010A7BC, 196), (0x0010A884, 80), (0x0010A8D4, 100), (0x001080D4, 180),
                             (0x0049F688, 84),
                             # the threads' teardown and GameCoin's work (ALBW-161)
-                            (0x0049C008, 332), (0x0048C0C0, 44), (0x0048C144, 72), (0x006766E8, 12), (0x00676724, 12),
+                            (0x0049C008, 332), (0x003AEAAC, 44), (0x0048C0C0, 44), (0x0048C144, 72), (0x006766E8, 12), (0x00676724, 12),
                             (0x0025D6E4, 128), (0x003AEAD8, 40), (0x0034B33C, 4), (0x001E26CC, 84), (0x0058080C, 56),
                             (0x002DF504, 192), (0x002DF44C, 184), (0x0048C320, 88), (0x0034B1DC, 124), (0x0034B28C, 48),
                             (0x0034B258, 16), (0x0034B268, 16), (0x0010C180, 56), (0x0049BC44, 44), (0x0049BE50, 76)]
@@ -1187,6 +1187,8 @@ def engine_prepare(c):
               # the destructors: GameCoin waiting to be resumed, BackgroundLoad and Save after they ended
               (NORMAL, P + ['bquit 1', 'bcoin 0 1 0 0', 'bsleep 100000', 'bresume 2', 'btdel 2']),
               (NORMAL, P + ['bwake', 'bresume 0', 'bquit 0', 'bwake', 'btdel 0', 'bquit 1', 'bsleep 100000', 'btdel 1']),
+              # BackgroundLoad's deleting destructor (never called by the game; preserved)
+              (NORMAL, P + ['bwake', 'bresume 0', 'bquit 0', 'bwake', 'btfree']),
               # unparking, and the busy array
               (NORMAL, P + ['bunpark 0', 'bunpark 0', 'bbusy 2 1', 'bbusy 2 1', 'bbusy 0 1', 'bbusy 1 1', 'bbusy 2 0',
                             'bbusy 2 0', 'bbusy 0 0', 'bbusy 1 0']),

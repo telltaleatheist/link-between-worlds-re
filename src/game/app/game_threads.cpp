@@ -3,6 +3,7 @@
 
 #include "game/app/main_singletons.h"
 #include "game/common/not_ported.h"
+#include "game/sead/heap.h"
 #include "game/sdk/game_coin_library.h"
 
 namespace albw {
@@ -102,6 +103,12 @@ void BackgroundLoadThread::work() {
     if (requestState == 1)
         notPorted(0x003AE758);
     park();
+}
+
+// 0x003AEAAC
+void BackgroundLoadThread::destroyAndFree(BackgroundLoadThread* thread) {
+    thread->~BackgroundLoadThread();
+    sead::freeBlock(thread);
 }
 
 // 0x0025D488

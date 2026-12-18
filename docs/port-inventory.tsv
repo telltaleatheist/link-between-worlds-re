@@ -11835,7 +11835,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003AE7F4	196	honest	src/work8/lead/matched_1020/003AE7F4_replace_pragma1126.c	unknown	no evidence				casts
 003AE8B8	244	unmatched		unknown	no evidence	src/game/app/game_threads.cpp albw::BackgroundLoadThread::BackgroundLoadThread	startup_engine_prepare		
 003AE9AC	256	unmatched		unknown	no evidence				
-003AEAAC	44	honest	src/work7/gpt26/func_003AEAAC.cpp	unknown	no evidence				layout
+003AEAAC	44	honest	src/work7/gpt26/func_003AEAAC.cpp	unknown	no evidence	src/game/app/game_threads.cpp albw::BackgroundLoadThread::destroyAndFree	startup_engine_prepare		layout
 003AEAD8	40	honest	src/work8/lead/matched_1020/003AEAD8_replace_prov1.cpp	unknown	no evidence	src/game/app/game_threads.h albw::BackgroundLoadThread::~BackgroundLoadThread	startup_engine_prepare		layout
 003AEB00	248	honest	src/work8/fam_rtti2/func_003AEB00.cpp	unknown	no evidence				layout
 003AEBF8	248	honest	src/work8/fam_rtti2/func_003AEBF8.cpp	unknown	no evidence				layout

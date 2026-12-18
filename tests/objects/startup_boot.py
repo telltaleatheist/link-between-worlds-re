@@ -37,6 +37,7 @@
   'bbusy i a'    game thread i put in (a 1, 0x002DF504) or taken out of (a 0, 0x002DF44C) the busy array at 0x00712588
   'bcoin r c s t'  the Play Coin library's answers from now on (its four calls hooked and logged): the read's result
                  r and count c, the spend's result s and count t (no count given for 0xC8A11465)
+  'btfree'       BackgroundLoad destroyed and given back through slot +0x04 (0x003AEAAC), after it ended
   'btdel i'      game thread i destroyed through its vtable's slot +0x00, as a heap's destruction does
                  after each of these too: the threads (a destroyed one without its queue buffer and OS object, given
                  back), the busy array and its flag, the parked list and its lock compared
@@ -57,7 +58,7 @@ SAVE, CRC_TABLE, CRC_READY, RANDOM = 0x00711DE8, 0x0079D790, 0x00714E80, 0x00715
 SAVE_MAKE, RANDOM_INIT = 0x004C3914, 0x0049BB88
 READ_SETTINGS, PREPARE, WAKE_ALL = 0x00297AD8, 0x0014A6A4, 0x001E2720
 THREAD_SIZES = (0x110, 0xB4, 0xB8)
-THREAD_OPS = ('bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel')
+THREAD_OPS = ('bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree')
 BUSY, SLEEP, UNPARK, ADD_BUSY, REMOVE_BUSY = 0x00712588, 0x00106394, 0x001E26CC, 0x002DF504, 0x002DF44C
 ASK_COUNT, ASK_SPEND = 0x0034B258, 0x0034B268
 # The Play Coin library's four calls GameCoin's work makes, with their tags in the call log
@@ -97,6 +98,7 @@ class Boot:
         self.cfg = [0] * 6
         self.coin = [0] * 4
         self.destroyed = set()
+        self.freed = set()
 
     def close(self):
         o = self.orig
@@ -316,6 +318,9 @@ class Boot:
                     o.call(ADD_BUSY if int(words[1], 16) else REMOVE_BUSY, [busy, threads[n]])
                 elif kind == 'bcoin':
                     self.coin[:] = [int(w, 16) for w in words[:4]]
+                elif kind == 'btfree':   # BackgroundLoad through slot +0x04, its deleting destructor (0x003AEAAC)
+                    self.freed.add(threads[0])
+                    o.call(o.u32(o.u32(threads[0]) + 4), [threads[0]])
                 elif kind == 'btdel':
                     self.destroyed.add(threads[n])
                     o.call(o.u32(o.u32(threads[n])), [threads[n]])   # slot +0x00, as a heap's destruction does
@@ -325,6 +330,8 @@ class Boot:
             self.watch.written.update(range(busy + 0x14, busy + 0x38))
             pieces = [(b0 + 0x10, 0xC), (b0 + 0x40, 0xC), (busy + 0x14, 0x24)]
             for t, size in zip(threads, THREAD_SIZES):
+                if t in self.freed:   # given back: only the heap's tree shows it
+                    continue
                 pieces.append((t, size))
                 if t not in self.destroyed:   # a destroyed thread's queue buffer and OS object were given back
                     pieces += [(o.u32(t + 0x1C), 8), (o.u32(t + 0x7C), 8)]

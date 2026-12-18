@@ -105,6 +105,7 @@ public:
     void close() override { calls->push_back("gc:"); }
 };
 ScriptedCoins gCoins;
+const albw::GameThread* gFreed = nullptr;
 std::map<const albw::GameThread*, uint32_t> gDestroyed;   // a destroyed thread and its queue's kept address
 sead::TaskBase* gRootTask = nullptr;
 std::vector<std::string>* gCalls = nullptr;
@@ -271,7 +272,7 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             image_used = true;
         }
     } else if (op == "bwake" || op == "bresume" || op == "bquit" || op == "bsend" || op == "bsleep" || op == "bask" ||
-               op == "bspend" || op == "btdel" || op == "bunpark" || op == "bbusy" || op == "bcoin") {
+               op == "bspend" || op == "btdel" || op == "btfree" || op == "bunpark" || op == "bbusy" || op == "bcoin") {
         // the game threads after the prepare: woken, resumed, told to quit, sent a message, run while main sleeps,
         // asked for coins, destroyed, unparked, put in or out of the busy array; or the coin library's answers set
         albw::EngineSingleton* e = albw::EngineSingleton::sInstance;
@@ -309,10 +310,15 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             } else if (op == "bcoin") {   // i is the read's result; then its count, the spend's result and count
                 gCoins.v[0] = uint32_t(i);
                 words >> std::hex >> gCoins.v[1] >> gCoins.v[2] >> gCoins.v[3];
+            } else if (op == "btfree") {   // BackgroundLoad through its deleting destructor
+                albw::BackgroundLoadThread::destroyAndFree(e->backgroundLoad);
+                gFreed = e->backgroundLoad;
             } else if (op == "btdel") {
                 gDestroyed[threads[i]] = destroyGameThread(threads[i]);
             }
             for (const albw::GameThread* t : threads) {
+                if (t == gFreed)
+                    continue;   // given back: only the heap's tree shows it
                 auto d = gDestroyed.find(t);
                 if (d == gDestroyed.end())
                     writeGameThread(image, *t);

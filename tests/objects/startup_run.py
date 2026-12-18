@@ -785,7 +785,7 @@ class _Original:
         if kind in ('iprep', 'idel', 'icalc', 'istick', 'ibound', 'irep', 'iatan', 'ymake', 'ybuf', 'yen', 'yreg',
                     'ydel', 'ysize'):   # startup_inputprep.py
             return self.iprep.op(kind, rest)
-        if kind in ('bsing', 'bdel', 'bheap', 'bsave', 'bsagain', 'bsdel', 'brand', 'bcfg', 'bprep', 'bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'bev', 'binv', 'bfake', 'brec', 'bagain', 'bcur', 'bany0', 'bmake', 'bnomgr', 'bperm0', 'bsplit', 'bfind', 'bunreg', 'blis', 'brecf', 'brfind', 'bslot'):   # startup_boot.py
+        if kind in ('bsing', 'bdel', 'bheap', 'bsave', 'bsagain', 'bsdel', 'brand', 'bcfg', 'bprep', 'bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree', 'bev', 'binv', 'bfake', 'brec', 'bagain', 'bcur', 'bany0', 'bmake', 'bnomgr', 'bperm0', 'bsplit', 'bfind', 'bunreg', 'blis', 'brecf', 'brfind', 'bslot'):   # startup_boot.py
             return self.boot.op(kind, rest)
         if kind == 'noalloc':   # the framework's creation argument without the graphics allocator
             self.put(self.u32(FRAMEWORK) + 0x8C, 0)

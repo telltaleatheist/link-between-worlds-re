@@ -400,7 +400,7 @@ to whether any are left. The four library calls are the platform's (FIX (A), doc
 ### The threads' destructors (ALBW-161)
 
 Nothing calls the destructors directly: a heap's destruction destroys its disposers through slot +0x00, the complete
-destructor (BackgroundLoad's deleting destructor 0x003AEAAC, in slot +0x04, is never called; Save's and GameCoin's
+destructor (BackgroundLoad's deleting destructor 0x003AEAAC, in slot +0x04, is never called but ported, preserved; Save's and GameCoin's
 slot +0x04 is 0).
 
 - BackgroundLoad's (0x003AEAD8) destroys its lock (+0xB0) and goes on to the game thread's; GameCoin's (0x0034B33C)

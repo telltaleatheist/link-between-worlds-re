@@ -60,6 +60,9 @@ public:
     // 0x003AEAD8: its lock (0x0049116C, a member), then the game thread's. The deleting form (0x003AEAAC, vtable slot
     // +0x04) is never called: a heap's destruction calls slot +0x00.
     ~BackgroundLoadThread() override = default;
+    // 0x003AEAAC, the deleting form (vtable slot +0x04): the destructor, then the memory given back (0x0058FA5C).
+    // Never called; preserved.
+    static void destroyAndFree(BackgroundLoadThread* thread);
     // Slot +0x48 (0x003AE744): a request made (+0x10C 1) is run; then the thread parks (0x0025D598).
     void work() override;
 
