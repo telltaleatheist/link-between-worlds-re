@@ -523,3 +523,108 @@ def scene(c):
     cases += [(NORMAL, ['ktask a %x' % n, 'kdel']) for n in range(0x80, 0x200, 4)]
     cases += [(NORMAL, ['ktask r %x' % n, 'kdel']) for n in range(0x1C0, 0x340, 4)]
     startup_run.run(c, 'startup_scene', cases, waive=SCENE_WAIVE, functions=SCENE_FUNCTIONS)
+
+
+# What the sound system's part of the prepare runs, ported (docs/sound.md, "The start-up's second half"); the nn::snd
+# effect leaves it reaches are tested alone in test_sound_fx.py.
+PREP_FUNCTIONS = [(0x004EC564, 0xB4), (0x00320F90, 0x3B8), (0x00320EBC, 8), (0x00588A64, 0x24), (0x00409F74, 0x18),
+                  (0x0068BB24, 0x50), (0x0025B324, 0x64), (0x0025B1B4, 0x158), (0x00493800, 0x28), (0x00493918, 8),
+                  (0x00493B9C, 0x1A4), (0x0048C7CC, 0x18), (0x0048C7F8, 0x120), (0x0048C91C, 0x64), (0x0048C980, 0x10),
+                  (0x0048CD04, 8), (0x0048CD0C, 0x104), (0x00688DC4, 0x18), (0x00688DA8, 0x18), (0x00688DC0, 4),
+                  (0x00688DA4, 4), (0x00691BC8, 8), (0x00691BB8, 8), (0x003DBD0C, 12), (0x003DBD18, 116),
+                  (0x003DB7B8, 12), (0x003DB7C4, 64), (0x003DBC48, 8), (0x003DBC50, 116), (0x003DB6F4, 8),
+                  (0x003DB6FC, 116), (0x003DC2BC, 40), (0x003DBB54, 40)]
+
+
+def _runs(a, b):
+    return [(pc, 'run') for pc in range(a, b + 4, 4)]
+
+
+# What no case reaches, and why (every caller named was found by a scan of code.bin for branches and words that name
+# the function: 0x00320F90, 0x0025B324 and 0x00588A64 have one caller each, 0x0025B1B4 one, the factory 0x00493800 two,
+# both in 0x0025B1B4).
+PREP_WAIVE = (
+    # 0x00320F90. Its one caller, the prepare, runs it once (the guard at +0x78), so each array is empty before its
+    # fill: the ramps' pointers moved up by the fill, and an insert at i finding pointers past i, need a second run.
+    [(0x0032104C, 'failed'), (0x00321178, 'failed'), (0x003212A8, 'failed')] + _runs(0x00321050, 0x00321060) +
+    _runs(0x0032117C, 0x00321194) + _runs(0x003212AC, 0x003212C4) +
+    # A free slot is always there: the fill and the inserts pass the room check only with a new buffer of a slot for
+    # each player.
+    [(0x0032107C, 'failed'), (0x00321080, 'failed'), (0x00321084, 'failed'), (0x00321088, 'failed'),
+     (0x003211A0, 'held'), (0x003212D0, 'held')] +
+    # 0x00588A64: its one caller (0x00320F90) asks only for players below the count.
+    [(0x00588A70, 'held'), (0x00588A74, 'held'), (0x00588A84, 'run')] +
+    # 0x0068BB24, the delegates' call: the object is null only when the players' array had no room and the delegates'
+    # array did, which one heap never gives (8 bytes a player asked first, then 0x14); the pointer to member is always
+    # 0x00320EBC, a plain function (never null, never virtual).
+    [(0x0068BB2C, 'held'), (0x0068BB38, 'failed'), (0x0068BB5C, 'failed')] + _runs(0x0068BB3C, 0x0068BB4C) +
+    _runs(0x0068BB60, 0x0068BB64) + [(0x0068BB70, 'run')] +
+    # 0x0025B324 runs once (its one caller is the prepare) and starts the effects only with its new heap; 0x0025B1B4's
+    # holders are new (only it builds their effects, once); its parameters are its own constants, giving sizes of
+    # 0x12700 and 0x21200 bytes, below 0x34800 and below what the reverb leaves of the heap.
+    [(0x0025B338, 'held'), (0x0025B1C4, 'held'), (0x0025B258, 'held'), (0x0025B268, 'held'), (0x0025B2C8, 'held'),
+     (0x0025B2EC, 'held'), (0x0025B308, 'run')] +
+    # The factory's guard of its run-time type objects: the acquire answers 0 only when another thread finished the
+    # set-up meanwhile (one thread here; the native code has no such static: EffectParams::isA).
+    [(0x00493BBC, 'held'), (0x00493C9C, 'held')] +
+    # 0x0048C7F8: the size is never 0 (the reverb's at least 0x1400 bytes and below 2^32 for any times with the two
+    # filter size tables it can have, the delay's at least 0x500), never above 0x7FFFFFFF once it passed the heap's
+    # check, and the heap then always gives it; a record that failed faulted before its delete.
+    [(0x0048C888, 'held'), (0x0048C8B4, 'held'), (0x0048C8DC, 'held'), (0x0048C8E8, 'failed'),
+     (0x0048C8EC, 'failed')] +
+    # 0x0048C91C: a record always has its block (above), and is checked on entry.
+    [(0x0048C950, 'held'), (0x0048C968, 'held')] +
+    # The DSP effects' buffer (0x003DBC50, 0x003DB6FC): 0x0048C7F8 hands only a block it has, of a size above 0, from a
+    # heap in linear memory, and sets the buffer and the flag together.
+    [(0x003DBC60, 'held'), (0x003DBC68, 'held'), (0x003DBC78, 'failed'), (0x003DBC90, 'held'), (0x003DBC98, 'failed'),
+     (0x003DBC7C, 'run'), (0x003DBC9C, 'run'), (0x003DB70C, 'held'), (0x003DB714, 'held'), (0x003DB724, 'failed'),
+     (0x003DB73C, 'held'), (0x003DB744, 'failed'), (0x003DB728, 'run'), (0x003DB748, 'run')])
+OPEN = 'popen 3 1 6000001 7 1 1 0 0'
+
+
+@test('startup_sound_prepare', sources=startup_run.SOURCES + ME)
+def sound_prepare(c):
+    """The sound system's part of the root task's prepare (0x004EC564) after main, with the state the sound library leaves
+    once the archive is open made up the same way on both sides and its calls hooked (tests/objects/startup_soundprep.py):
+    a volume ramp for each sound player (0x00320F90, its delegate 0x0068BB24 and 0x00320EBC, the players 0x00588A64,
+    0x00409F74), the effects' heap and the reverb and delay (0x0025B324, 0x0025B1B4, the factory 0x00493800, the holders'
+    buffers 0x0048C7F8, 0x0048C91C, 0x0048C980, 0x0048C7CC, the wrappers' slots, the handing to a bus 0x0048CD04,
+    0x0048CD0C), "GROUP_STATIC" looked up and loaded, and the sound heap's level kept."""
+    many = 'popen 40 1 6000001 7 1 1 0 0'   # 64 players: the three arrays need 0x700, 0x200 and 0x500 bytes
+    bare = [OPEN, 'pprep 1200']
+    cases = [(NORMAL, [OPEN, 'pprep 100000', 'pprep 100000', 'pvol 0 3f000000', 'pvol 2 bf800000', 'pvol 1 7fc00001',
+                       'pvol 0 80000000', 'pvol 3 3f800000']),
+             (NORMAL, ['popen 3 1 ffffffff ffffff9c 0 0 1 2', 'pprep 100000']),   # no such group; both buses busy
+             (NORMAL, ['popen 3 0 6000001 7 1 1 0 0', 'pprep 100000']),   # no archive: the lookup reads through null
+             (NORMAL, ['popen 1 1 6000001 0 0 0 0 0', 'pprep 100000', 'pvol 0 40000000']),   # both effects refused
+             (NORMAL, ['popen 0 1 6000001 7 1 0 0 0', 'pprep 100000']),   # no players; the delay refused
+             (NORMAL, [many, 'pprep 100']),    # no room for the ramps: the first ramp's delegate set through null
+             (NORMAL, [many, 'pprep 800']),    # the ramps only
+             (NORMAL, [many, 'pprep b00']),    # no room for the delegates
+             (NORMAL, [many, 'pprep 1200']),   # no room for the effects' heap
+             # The effect functions alone. After a whole prepare: a holder that has its effect and buffer, an effect
+             # moved to a busy bus from the running list and from the waiting list, the buffer given back twice.
+             (NORMAL, [OPEN, 'pprep 100000', 'pfx 0 5 5 0', 'pfx 1 6 6 0', 'pattach 0', 'pbusy 0 2', 'pappend 0 0 0',
+                       'pbusy 0 1', 'pappend 0 0 0', 'prelease 0', 'prelease 0']),
+             # Holders with no effect yet (no effects heap): kinds past 6, parameters of the other kind, no room
+             (NORMAL, bare + ['prelease 0', 'pfx 0 9 5 0', 'pfx 0 ffffffff 0 0', 'pfx 1 6 5 100000', 'pattach 1']),
+             (NORMAL, bare + ['pfx 0 5 6 100000', 'pattach 0']),   # a reverb with no parameters asked its size
+             (NORMAL, bare + ['pfx 0 5 0 0']),                     # no parameter object
+             (NORMAL, bare + ['pfx 1 6 0 0']),
+             (NORMAL, bare + ['pattach 0']),                       # no effect
+             (NORMAL, bare + ['pfx 0 5 5 a0', 'pfx 1 6 6 a0', 'pfx 1 6 6 80']),   # no room for a wrapper
+             (NORMAL, bare + ['pfx 0 5 5 c0']),                    # room for the wrapper, not the effect
+             (NORMAL, bare + ['pfx 1 6 6 c0']),
+             (NORMAL, bare + ['pfx 0 5 5 100000', 'pattach 0']),   # no heap: no buffer record
+             (NORMAL, bare + ['pfx 0 5 5 100000', 'pappend 0 0 c0']),   # no room for the record
+             # room for the record, not the buffer; then the same heap kept
+             (NORMAL, bare + ['pfx 1 6 6 100000', 'pappend 1 1 1000', 'pappend 1 1 0', 'pattach 1']),
+             # The DSP effects' sizes and buffers: the constructors' parameters (the reverb's filter sizes given); then
+             # times under one frame, no filter sizes, a buffer asked again after it was given back (the effect still
+             # holds it and refuses); the delay with no time and four channels
+             (NORMAL, bare + ['pfx 0 5 5 100000', 'pappend 0 0 100000', 'prelease 0', 'pparam 0 4 0', 'pparam 0 c 4',
+                              'pparam 0 18 0', 'pattach 0']),
+             (NORMAL, bare + ['pfx 1 6 6 100000', 'pparam 1 4 0', 'pparam 1 10 1', 'pappend 1 1 100000', 'prelease 1',
+                              'pattach 1'])]
+    startup_run.run(c, 'startup_sound_prepare', cases, waive=PREP_WAIVE, functions=PREP_FUNCTIONS)
+

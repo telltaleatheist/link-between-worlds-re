@@ -39,6 +39,7 @@
 #include "gfx_image.h"
 #include "gpumem_state.h"
 #include "sound_image.h"
+#include "soundprep_image.h"
 #include "tasks_image.h"
 
 using sead::ExpHeap;
@@ -62,6 +63,42 @@ struct FakePart : sead::AudioPart {   // an object of the pair: its two slots lo
     void slot8() override;
 } gPartA, gPartB;
 bool gSoundRan = false;   // the sound system's start ran in this operation
+// 'popen': the state the sound library leaves once the archive is open (tests/objects/startup_soundprep.py), and its
+// answers, each call logged as the original's hook logs it.
+std::vector<albw::sound::SoundPlayer> gPlayers;
+albw::sound::EffectBus gBus0, gBus1;
+albw::sound::EffectBus* gBuses[2] = {&gBus0, &gBus1};
+int gOwner = 0;       // what the buses' +0x04 points at (the library's)
+int gSoundHeap = 0;   // what the archive player's +0x144 points at
+std::vector<std::string> gCalls;
+std::string hex(uint64_t v);
+uint32_t addr(const void* block);
+struct TestLibrary final : albw::sound::SoundLibrary {
+    bool archive = false;
+    uint32_t id = 0;
+    int32_t level = 0;
+    bool fx[2] = {false, false};
+    bool hasArchive(const albw::sound::Part10CAAC& data) override {
+        gCalls.push_back("ar:" + hex(addr(&data)));
+        return archive;
+    }
+    uint32_t itemId(const albw::sound::Part10CAAC&, const char* name) override {
+        gCalls.push_back("id:" + hex(objtest::soundprep_image::kArchive) + "," + name);
+        return id;
+    }
+    void loadData(albw::sound::Part10CAAC& data, uint32_t item) override {
+        gCalls.push_back("ld:" + hex(addr(&data)) + "," + hex(item) + ",ffffffff,0,0");
+    }
+    int32_t saveHeapState(albw::sound::Part107C90& player) override {
+        gCalls.push_back("hs:" + hex(player.soundHeap == &gSoundHeap ? objtest::soundprep_image::kSoundHeap : 0));
+        return level;
+    }
+    bool appendEffect(albw::sound::EffectBus& bus, int8_t busId, albw::sound::EffectHolder& holder) override {
+        gCalls.push_back("fx:" + hex(bus.owner == &gOwner ? objtest::soundprep_image::kLibrary : 0) + "," +
+                         hex(uint32_t(int32_t(busId))) + "," + hex(addr(&holder)));
+        return busId == 0 || busId == 1 ? fx[busId] : false;
+    }
+} gLibrary;
 struct AllocLog : albw::GxAllocator::Observer {   // the hooks' allocate and free calls, in order, in the calls log
     void allocated(uint32_t type, uint32_t kind, uint32_t id, uint32_t size, uint32_t answer) override;
     void freed(uint32_t type, uint32_t kind, uint32_t id, uint32_t address) override;
@@ -71,9 +108,7 @@ bool gGfxRan = false;     // the framework's slot +0x98 ran in this operation
 uint32_t gThreadId = 0x20;
 uint32_t gRomSize = 0x1000;
 uint64_t gTick = 0;
-std::vector<std::string> gCalls;
 
-std::string hex(uint64_t v);
 void FakePart::slot0() { gCalls.push_back("p0:" + hex(id)); }
 void FakePart::slot8() { gCalls.push_back("p8:" + hex(id)); }
 
@@ -694,6 +729,134 @@ int main() {
                 answer += "," + hex(addr(albw::sound::SoundSystem::createInstance(nullptr)));
             }
             heaps.push_back(root());
+        } else if (op == "popen") {   // the opened archive's state made up, and the library's answers
+            std::stringstream again(text);
+            std::string skip;
+            unsigned long p = 0, archive = 0, item = 0, level = 0, f0 = 0, f1 = 0, b0 = 0, b1 = 0;
+            again >> skip >> std::hex >> p >> archive >> item >> level >> f0 >> f1 >> b0 >> b1;
+            gLibrary.archive = archive != 0;
+            gLibrary.id = uint32_t(item);
+            gLibrary.level = int32_t(uint32_t(level));
+            gLibrary.fx[0] = f0 != 0;
+            gLibrary.fx[1] = f1 != 0;
+            albw::sound::setSoundLibrary(&gLibrary);
+            albw::sound::SoundSystem* sys = albw::sound::SoundSystem::sInstance;
+            gPlayers.assign(p, albw::sound::SoundPlayer());
+            sys->part24->playerCount = uint32_t(p);
+            sys->part24->players = gPlayers.data();
+            sys->part24->soundHeap = &gSoundHeap;
+            sys->part30->buses = gBuses;
+            const unsigned long busy[2] = {b0, b1};
+            for (int b = 0; b < 2; ++b) {
+                albw::sound::EffectBus* bus = gBuses[b];
+                bus->owner = &gOwner;
+                bus->busId = int8_t(b);
+                bus->waiting.offset = bus->running.offset = bus->leaving.offset = 0x10;
+                bus->leaving.count = busy[b] == 1 ? 1 : 0;
+                bus->m3C = busy[b] == 2 ? 1 : 0;
+            }
+        } else if (op == "pprep") {   // a heap of n bytes in the first root heap, current meanwhile, and the prepare
+            Heap* heap = ExpHeap::create(uint32_t(n), "TestHeap", root(), 1, false);
+            answer = hex(heap ? heap->start : 0);
+            if (heap) {
+                const bool first = albw::sound::SoundSystem::sInstance->m78[0] == 0;
+                {
+                    sead::ScopedCurrentHeapSetter current(heap);
+                    albw::sound::SoundSystem::sInstance->prepare();
+                }
+                objtest::BlockImage image;
+                objtest::soundprep_image::write(image, gPlayers, gBuses, first);
+                std::ostringstream printed;
+                image.print(printed);
+                blocks = printed.str();
+            }
+            heaps.push_back(root());
+        } else if (op == "pbusy") {   // aux bus n busy (m 1: an effect being taken off; 2: its flag) or free
+            albw::sound::EffectBus* bus = gBuses[n & 1];
+            bus->leaving.count = m == 1 ? 1 : 0;
+            bus->m3C = m == 2 ? 1 : 0;
+        } else if (op == "pparam") {   // a member of the first music machine's reverb (n 0) or delay (1) parameters,
+            // by its 3DS offset m, set to k
+            albw::sound::MusicMachine1* m1 = albw::sound::SoundSystem::sInstance->machine1;
+            const uint32_t v = uint32_t(k);
+            float f;
+            std::memcpy(&f, &v, 4);
+            if (n == 0) {
+                albw::sound::DspReverbParameter& p = m1->reverbParams->p;
+                switch (m) {
+                case 0x4: p.earlyMs = v; break;
+                case 0x8: p.fusedMs = v; break;
+                case 0xC: p.preDelayMs = v; break;
+                case 0x10: p.coloration = f; break;
+                case 0x14: p.damping = f; break;
+                case 0x18: p.filterSizes = v ? albw::sound::kFilterSizes00716150 : nullptr; break;
+                case 0x1C: p.earlyGain = f; break;
+                case 0x20: p.fusedGain = f; break;
+                default: p.highPass = uint8_t(v); break;
+                }
+            } else {
+                albw::sound::DspDelayParameter& p = m1->delayParams->p;
+                switch (m) {
+                case 0x4: p.delayMs = v; break;
+                case 0x8: p.feedback = f; break;
+                case 0xC: p.damping = f; break;
+                default: p.surround = uint8_t(v); break;
+                }
+            }
+        } else if (op == "pfx" || op == "pattach" || op == "prelease" || op == "pappend") {
+            // an effect function alone on the first music machine's holder n (0 the reverb's, 1 the delay's), with a
+            // heap of the last number's bytes made in the first root heap (0: the machine's effects heap)
+            albw::sound::SoundSystem* sys = albw::sound::SoundSystem::sInstance;
+            albw::sound::MusicMachine1* m1 = sys->machine1;
+            albw::sound::EffectHolder* holder = n ? m1->delay : m1->reverb;
+            long long size = op == "pappend" ? k : 0;
+            int32_t pk = 0;
+            if (op == "pfx") {
+                std::stringstream again(text);
+                std::string skip;
+                unsigned long h = 0, kind = 0, p = 0, z = 0;
+                again >> skip >> std::hex >> h >> kind >> p >> z;
+                m = static_cast<long long>(kind);
+                pk = int32_t(p);
+                size = static_cast<long long>(z);
+            }
+            Heap* heap = nullptr;
+            if (op == "pfx" || op == "pappend")
+                heap = size ? ExpHeap::create(uint32_t(size), "TestHeap", root(), 1, false) : m1->fxHeap;
+            bool r = false;
+            if (op == "pfx") {
+                const albw::sound::EffectParams* params =
+                    pk == 5 ? static_cast<const albw::sound::EffectParams*>(m1->reverbParams)
+                            : pk == 6 ? static_cast<const albw::sound::EffectParams*>(m1->delayParams) : nullptr;
+                r = albw::sound::makeEffect(*holder, int32_t(m), params, heap);
+            } else if (op == "pattach") {
+                r = holder->attachBuffer();
+            } else if (op == "prelease") {
+                holder->releaseBuffer();
+            } else {
+                r = sys->appendEffect(int32_t(m), holder, heap);
+            }
+            answer = hex(r ? 1 : 0);
+            objtest::BlockImage image;
+            objtest::soundprep_image::objects(image, gBuses);
+            std::ostringstream printed;
+            image.print(printed);
+            blocks = printed.str();
+            heaps.push_back(root());
+        } else if (op == "pvol") {   // the k'th volume ramp set at once to the float with bits m
+            albw::sound::Part107C90* p = albw::sound::SoundSystem::sInstance->part24;
+            if (uint32_t(n) < uint32_t(p->volumes.size())) {
+                float v;
+                const uint32_t bits = uint32_t(m);
+                std::memcpy(&v, &bits, 4);
+                if (albw::sound::Ramp* r = p->volumes.at(int32_t(n)))
+                    r->set(v, 0);
+            }
+            objtest::BlockImage image;
+            objtest::soundprep_image::volumes(image, gPlayers);
+            std::ostringstream printed;
+            image.print(printed);
+            blocks = printed.str();
         } else if (op == "main") {
             gSoundRan = true;
             gGfxRan = true;

@@ -71,7 +71,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **2777 functions, 108.41 KB of 5704 KB (1.90%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **2803 functions, 111.38 KB of 5704 KB (1.95%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`, counted apart and never as ported. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -93,6 +93,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-127 | 26 | 2.50 |
 | ALBW-128 | 51 | 3.71 |
 | ALBW-135 | 15 | 1.94 |
+| ALBW-138 | 26 | 2.96 |
 | ALBW-140 | 6 | 3.42 |
 | ALBW-23 | 1 | 0.09 |
 | ALBW-63 | 2 | 0.70 |
@@ -128,7 +129,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0049FBC4` | src/game/sead/method_tree.cpp sead::TreeNode::pushBackChild | no node gets a fourth child in the start-up: the walk to the last child goes round its loop at most once |
 | `0010BB50` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only from no state to state 0 without handlers: the exit and enter calls and the timeline (0x0010BEB4, not ported) run once the handlers are ported |
 | `0010BC94` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only from no state to state 0 without handlers: the exit and enter calls and the timeline (0x0010BEB4, not ported) run once the handlers are ported |
-| `0010C7F8` | src/game/sound/sound_parts.cpp albw::sound::Ramp::set | ported whole; checked only setting a ramp made at 1.0 to 0.0 in 0 frames with no callback: the equal-value, frames and callback paths run once the sound code that calls it is ported |
+| `0010C7F8` | src/game/sound/sound_parts.cpp albw::sound::Ramp::set | ported whole; checked setting a ramp made at 1.0 to 0.0 in 0 frames with no callback (startup_chain), and with its delegate in 0 frames (startup_sound_prepare); the equal-value and frames paths run once the sound code that calls them is ported |
 | `0010CF7C` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only from no state or state 0 to state 0 without handlers: the exit and enter calls and the timeline (0x0010BEB4, not ported) run once the handlers are ported |
 | `0057EAC0` | src/game/graphics/display.cpp Guarded::updateRenderState (the render-state part) | only the part the display state's update runs; its command-stream writer 0x00561C34 goes to GpuDriver::applyRenderState (FIX (A)) |
 | `006006B0` | src/game/graphics/gpu_start.cpp startManager | the bookkeeping and allocation half; the GPU service and register-write blocks (0x00600944 to 0x00600F7C) and the driver's objects (0x00592D0C, 0x005FEB58, 0x00591B0C, 0x005FE8B4, 0x00592430, 0x00602598, 0x006024D0 contents) are GpuDriver's (FIX (A)); a time limit for the wait stops the program at 0x00115F28 |
@@ -147,6 +148,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0049FAD8` | src/game/sead/task.cpp sead::TaskBase::~TaskBase | checked with no task manager: the children-destroyed-by-manager loop (0x0049D83C) is not run |
 | `004A0928` | src/game/sead/task_scene.cpp sead::AudioTask::~AudioTask | checked except with the name pointer null (a name that was not made), which no case reaches |
 | `0058FA5C` | src/game/sead/heap.cpp sead::freeBlock | checked with a block in a heap; null and a block no heap holds are not run |
+| `00493800` | src/game/sound/sound_effects.cpp albw::sound::makeEffect | kinds 5, 6 and 7 or more; kinds 0 to 4 stop as not ported: no call reaches them (its two calls, in 0x0025B1B4, ask for 5 and 6) |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** none is marked yet. Our mixer replaces the sound chip's work and the platform layer the SDK services (`docs/platform-replacements.md`), but no row has been tied to an address of ours; a row set to `replacement` in `docs/ported.tsv` is reported apart by `tools/port_progress.py` once one is.
 

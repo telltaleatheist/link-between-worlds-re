@@ -69,11 +69,11 @@ const PmfName<void (M3::*)()> kM3[] = {
     {&M3::execute00257A38, 0x00257A38}, {&M3::execute0025808C, 0x0025808C}, {&M3::execute002585A0, 0x002585A0},
     {&M3::execute0025862C, 0x0025862C}, {&M3::execute00258890, 0x00258890}, {&M3::execute00258B6C, 0x00258B6C}};
 const PmfName<void (M3::*)(int32_t)> kM3Exit[] = {{nullptr, 0}};
-const PmfName<void (Entry109A64::*)()> kEntry109A64[] = {
+const PmfName<void (Entry109A64::*)(float)> kEntry109A64[] = {
     {&Entry109A64::handle0048BCD8, 0x0048BCD8}, {&Entry109A64::handle001DFEB4, 0x001DFEB4},
     {&Entry109A64::handle001DF678, 0x001DF678}, {&Entry109A64::handle001DF968, 0x001DF968},
     {&Entry109A64::handle001DF7F0, 0x001DF7F0}};
-const PmfName<void (Pool1078C0Hook::*)()> kHook[] = {{&Pool1078C0Hook::call002974F0, 0x002974F0},
+const PmfName<void (Pool1078C0Hook::*)(float)> kHook[] = {{&Pool1078C0Hook::call002974F0, 0x002974F0},
                                                      {&Pool1078C0Hook::call002975CC, 0x002975CC}};
 
 // A ring or list head whose own address the writer knows: its two words.
@@ -133,8 +133,8 @@ inline void ramp(BlockImage& img, W w, const Ramp& r) {
     w.ptr(0x14, r.onDone);
 }
 
-template <class T, class F, std::size_t N>
-void delegate(BlockImage& img, W w, uint32_t vtable, const sead::Delegate<T>& d, const PmfName<F> (&names)[N]) {
+template <class D, class F, std::size_t N>
+void delegate(BlockImage& img, W w, uint32_t vtable, const D& d, const PmfName<F> (&names)[N]) {
     img.name(&d, w.address());
     w.u32(0, vtable);
     w.ptr(4, d.object);
@@ -292,6 +292,76 @@ inline void machine2(BlockImage& img, const MusicMachine2& m) {
     w.u32(0x1A8, m.m1A8);
 }
 
+// The game's effects (game/sound/sound_effects.h): a holder's members from +0x04, and the blocks it holds.
+inline void reverbParameter(BlockImage& img, W w, const DspReverbParameter& p) {
+    img.name(&p, w.address());
+    img.name(kFilterSizes00716150, 0x00716150);
+    w.u32(0, p.earlyMs);
+    w.u32(4, p.fusedMs);
+    w.u32(8, p.preDelayMs);
+    w.f32(0xC, p.coloration);
+    w.f32(0x10, p.damping);
+    w.ptr(0x14, p.filterSizes);
+    w.f32(0x18, p.earlyGain);
+    w.f32(0x1C, p.fusedGain);
+    w.u8(0x20, p.highPass);
+}
+inline void delayParameter(BlockImage& img, W w, const DspDelayParameter& p) {
+    img.name(&p, w.address());
+    w.u32(0, p.delayMs);
+    w.f32(4, p.feedback);
+    w.f32(8, p.damping);
+    w.u8(0xC, p.surround);
+}
+// `buffer`: the work buffer's own block listed too (it is new); otherwise only pointed at.
+inline void effectBlocks(BlockImage& img, const EffectHolder& h, bool buffer = true) {
+    if (h.wrapper) {
+        W w = img.block(h.wrapper);
+        const bool reverb = h.kind == 5;
+        w.u32(0, reverb ? 0x006F5AF8 : 0x006F5AD0);
+        const DspEffect* fx = reverb ? static_cast<const DspEffect*>(static_cast<const ReverbWrapper*>(h.wrapper)->effect)
+                                     : static_cast<const DspEffect*>(static_cast<const DelayWrapper*>(h.wrapper)->effect);
+        w.ptr(4, fx);
+        w.ptr(8, h.wrapper->param());
+        if (fx) {
+            W e = img.block(fx);
+            e.u32(0, fx->buffer ? fx->physical - 0x0C000000u : 0);   // by the address it kept: the block may be freed
+            e.u32(4, fx->physical);
+            e.u32(8, fx->size);
+            e.u8(0xC, fx->assigned);
+            e.u8(0xD, fx->m0D);
+            e.u8(0xE, fx->m0E);
+            e.u8(0xF, fx->m0F);
+            e.ptr(0x10, reverb ? static_cast<const void*>(static_cast<const DspReverb*>(fx)->param)
+                               : static_cast<const void*>(static_cast<const DspDelay*>(fx)->param));
+        }
+    }
+    if (const EffectBuffer* b = h.buffer) {
+        W r = img.block(b);
+        disposer(r, 0x006F5230, *b);
+        r.u32(0x10, b->size);
+        r.ptr(0x14, b->block);
+        r.ptr(0x18, b->heap);
+        if (b->heap)
+            img.name(b->heap, b->heap->objectAddress3ds);
+        if (b->block && buffer)
+            img.block(b->block);
+        else if (b->block)
+            img.name(b->block, a3(b->block));
+    }
+}
+inline void effectHolder(BlockImage& img, W x, const EffectHolder& e) {
+    if (e.heap)
+        img.name(e.heap, e.heap->objectAddress3ds);
+    x.ptr(4, e.wrapper);
+    x.ptr(8, e.buffer);
+    x.ptr(0xC, e.heap);
+    listNode(img, x, 0x10, e.node);
+    x.u8(0x18, e.kind);
+    x.ptr(0x1C, e.params);
+    effectBlocks(img, e);
+}
+
 inline void machine1(BlockImage& img, const MusicMachine1& m) {
     W w = img.block(&m);
     stateMgr(img, w, m.state, kM1, kM1Exit);
@@ -310,41 +380,29 @@ inline void machine1(BlockImage& img, const MusicMachine1& m) {
     w.u32(0x54, m.m54);
     for (uint32_t i = 0; i < 3; ++i)
         w.u32(0x58 + 4 * i, m.m58[i]);
-    w.u32(0x64, m.m64);
-    w.ptr(0x68, m.effect68);
-    w.ptr(0x6C, m.effect6C);
-    w.ptr(0x70, m.effect70);
-    w.ptr(0x74, m.effect74);
-    for (const Effect10B85C* e : {m.effect68, m.effect70}) {
+    if (m.fxHeap)
+        img.name(m.fxHeap, m.fxHeap->objectAddress3ds);
+    w.ptr(0x64, m.fxHeap);
+    w.ptr(0x68, m.reverb);
+    w.ptr(0x6C, m.reverbParams);
+    w.ptr(0x70, m.delay);
+    w.ptr(0x74, m.delayParams);
+    for (const EffectHolder* e : {m.reverb, m.delay}) {
         if (!e)
             continue;
         W x = img.block(e);
         x.u32(0, 0x006F675C);
-        for (uint32_t i = 0; i < 5; ++i)
-            x.u32(4 + 4 * i, e->m04[i]);
-        x.u8(0x18, e->m18);
-        x.u32(0x1C, e->m1C);
+        effectHolder(img, x, *e);
     }
-    if (const Effect10B930* e = m.effect6C) {
+    if (const ReverbParams* e = m.reverbParams) {
         W x = img.block(e);
         x.u32(0, 0x006F71E4);
-        x.u32(4, e->m04);
-        x.u32(8, e->m08);
-        x.u32(0xC, e->m0C);
-        x.f32(0x10, e->m10);
-        x.f32(0x14, e->m14);
-        x.ptr(0x18, e->filterSizes);
-        x.f32(0x1C, e->m1C);
-        x.f32(0x20, e->m20);
-        x.u8(0x24, e->m24);
+        reverbParameter(img, x.sub(4), e->p);
     }
-    if (const Effect10B8F0* e = m.effect74) {
+    if (const DelayParams* e = m.delayParams) {
         W x = img.block(e);
         x.u32(0, 0x006F70E4);
-        x.u32(4, e->m04);
-        x.f32(8, e->m08);
-        x.f32(0xC, e->m0C);
-        x.u8(0x10, e->m10);
+        delayParameter(img, x.sub(4), e->p);
     }
     W p = w.sub(0x78);
     const Part10A464& q = m.part78;
@@ -581,6 +639,19 @@ inline void part107CFC(BlockImage& img, const Part107CFC& p) {
     criticalSection(w.sub(0x70), p.cs);
 }
 
+// The archive player's three arrays (`w` at its +0x16C): a volume ramp, the player it sets and the delegate between, for each
+// sound player (0x00320F90).
+inline void volumeArrays(BlockImage& img, W w, const Part107C90& p) {
+    objArray(img, w, p.volumes, [&](W e, const Ramp& r) { ramp(img, e, r); });
+    objArray(img, w.sub(0x14), p.playerVolumes, [&](W e, const PlayerVolume& v) { e.ptr(0, v.player); });
+    objArray(img, w.sub(0x28), p.setters, [&](W e, const sead::Delegate1<PlayerVolume, float>& d) {
+        e.u32(0, 0x006F7BCC);
+        e.ptr(4, d.object);
+        e.u32(8, d.method ? 0x00320EBC : 0);
+        e.u32(0xC, 0);
+    });
+}
+
 inline void part107C90(BlockImage& img, const Part107C90& p) {
     W w = img.block(&p);
     w.u32(0, 0x006E0790);
@@ -588,8 +659,12 @@ inline void part107C90(BlockImage& img, const Part107C90& p) {
     w.u32(8, p.m08);
     w.u32(0xC, p.m0C);
     w.u32(0x10, p.self10 == &p ? w.address() + 4 : 0);
-    for (uint32_t i = 0; i < 6; ++i)
-        w.u32(0x14 + 4 * i, p.m14[i]);
+    w.u32(0x14, p.m14[0]);
+    w.u32(0x18, p.m14[1]);
+    w.u32(0x1C, p.playerCount);
+    w.ptr(0x20, p.players);
+    w.u32(0x24, p.m24[0]);
+    w.u32(0x28, p.m24[1]);
     w.u32(0x2C, p.m2C);
     ring(img, w, 0x30, p.ring30);
     w.u32(0x38, p.m38);
@@ -630,8 +705,7 @@ inline void part107C90(BlockImage& img, const Part107C90& p) {
     w.u8(0x148, p.m148);
     criticalSection(w.sub(0x14C), p.cs);
     w.u8(0x168, p.m168);
-    for (uint32_t i = 0; i < 15; ++i)
-        w.u32(0x16C + 4 * i, p.m16C[i]);
+    volumeArrays(img, w.sub(0x16C), p);
     if (const Part10CAAC* c = p.part140) {
         W x = img.block(c);
         x.u32(0, 0x006F6C94);
@@ -724,7 +798,7 @@ inline void write(BlockImage& img) {
         x.u32(0xC, p->m0C);
         x.u32(0x10, p->m10);
         x.u8(0x14, p->m14);
-        x.u32(0x18, p->m18);
+        x.ptr(0x18, p->buses);
     }
     if (s->part34)
         part1064F8(img, *s->part34);

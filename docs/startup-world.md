@@ -145,8 +145,8 @@ not the command words.
 | 00293C24 | 76 | a | 134-C | - | Allocates and constructs two blocks: one with constructor 0x004E9534 (arguments 0x1604 and 3), and a smaller one through 0x0010BE38, then returns the main block after a call to 0x0058FB00. |
 | 00297AD8 | 364 | b | platform | - | Reads the console's system settings (language and other config bytes and words) into the object's fields and two string fields, with the string defaulting to "US_English". |
 | 00297C44 | 484 | a | 134-B | - | Constructs a named object: stores its name and two 32-byte name buffers, sets up a list sentinel and FUN_00110490(84) on the object, and zeroes six words far into it. |
-| 00320EBC | 8 | a | 134-D | - | Passes the first field of the object to FUN_00407F88 (ported) with the fixed argument 28; what that does is not clear. |
-| 00320F90 | 968 | a | 134-D | - | Rebuilds three record tables at this+0x16c, +0x180 and +0x194, sized from the count at +0x1c: allocates each block, fills in per-entry pointers and copies existing entries across with the m… |
+| 00320EBC | 8 | a | 134-D | - | The volume ramps' delegate target: hands the object's first word (a sound player) and the ramp's new value, left in s0, to the volume setter 0x00407F88 (ported). Corrected by ALBW-138: there is no fixed argument; the value is the float in s0. |
+| 00320F90 | 968 | a | 134-D | - | Builds three arrays at this+0x16c, +0x180 and +0x194 with a slot for each sound player (the count at +0x1c): a volume ramp, the player (0x00588A64), and a sead delegate (vtable 0x006F7BCC) that the ramp calls. Corrected by ALBW-138: the two words at 0x006A36C8 are the delegate's pointer to member {0x00320EBC, 0}, not floats; the arrays are made once (its one caller is 0x004EC564). |
 | 0034B2BC | 128 | a | 134-C | - | Creates an engine object of type 0x13 through the base constructor 0x0025D640, sets its vtable to 0x006E30F8, clears the flag bytes at +0xB0 and +0xB1 and the halfword at +0xB2, and sets th… |
 | 0034B33C | 4 | a | 134-C | - | Forwards straight to the destructor at 0x0025D6E4. |
 | 0038F438 | 24 | a | 134-C | - | Creates an object through 0x0049481C and sets its vtable to 0x006E6E20. |
@@ -182,8 +182,8 @@ not the command words.
 | 003D2564 | 60 | b | platform | - | One IPC request (header 0x00020000, svc 0x32); stores a reply byte through its argument. |
 | 003D25A0 | 4 | b | platform | - | Entry that falls into the next function (no return of its own): callers run 0x003D25A4 too. With 0x003D25A4/0x003D2564: reads one byte of console configuration over IPC (header 0x00020000,… |
 | 003D25A4 | 28 | b | platform | - | Reads one byte of console configuration through 0x003D2564 and returns it. |
-| 003DBB54 | 40 | a | 134-E | - | Initialises a 16-byte record with the same layout as the one at 0x003DC2BC: three words zero, bytes 0, 0xff, 0, 0. |
-| 003DC2BC | 40 | a | 134-E | - | Initialises a 16-byte record: three words zero, a zero byte at +0xc, 0xff at +0xd, zero bytes at +0xe and +0xf. |
+| 003DBB54 | 40 | a | 134-E | - | Initialises a 16-byte record with the same layout as the one at 0x003DC2BC: three words zero, bytes 0, 0xff, 0, 0. ALBW-138: nn::snd's DSP delay, made by the factory's kind 6; ported there (DspDelay). |
+| 003DC2BC | 40 | a | 134-E | - | Initialises a 16-byte record: three words zero, a zero byte at +0xc, 0xff at +0xd, zero bytes at +0xe and +0xf. ALBW-138: nn::snd's DSP reverb, made by the factory's kind 5; ported there (DspReverb). |
 | 003DFF78 | 304 | a | 134-E | - | Validates a request record against two float bounds and, when the flag at +0x56 is 1, an id check; then writes its scaled values (times 1000 through a magic-constant multiply, floats to int… |
 | 003E00A8 | 156 | a | 134-E | - | Constructor for an object: sets vtable 0x006EFD70, 250 at +4, floats at +8 and +0xc, clears its fields, and sets an entry count of 4 at +0x55 with its arrays cleared. |
 | 003E0500 | 500 | a | 134-E | - | Recomputes this object's output values (the same kind of pow-curve scaling as FUN_0040CE44) and then zeroes the buffer at +0x28 (size at +0x2c) through FUN_001164F4. |
@@ -215,7 +215,7 @@ not the command words.
 | 0048C7E8 | 16 | a | 134-D | - | Destructor: sets vtable 0x006F5230, then 0x004A1520. |
 | 0048C7F8 | 292 | a | 134-D | - | Gets a buffer for a handle object from its source object (virtual slots +0x1C, +8, +0xC, +0x3C), allocates its 0x1C-byte record and a buffer of the size needed, and fails (freeing it) when… |
 | 0048C91C | 100 | a | 134-D | - | Releases a handle object: calls its source object (slot +0x14), frees the record and its buffer. |
-| 0048C980 | 16 | a | 134-D | - | Calls slot +0xc of the vtable of the object at this+4 and returns its result; what that method does is not clear. |
+| 0048C980 | 16 | a | 134-D | - | An effect holder's work buffer size: slot +0xc of its wrapper, which falls into nn::snd's size of the DSP reverb (0x003DBD0C into 0x003DBD18) or delay (0x003DB7B8 into 0x003DB7C4). Corrected by ALBW-138. |
 | 0048CD04 | 8 | a | 134-D | - | Entry that falls into the next function (no return of its own): callers run 0x0048CD0C too. Loads the word at +0x30 of its argument and then runs 0x0048CD0C (adds an entry to the lists of a… |
 | 0048CD0C | 260 | a | 134-D | - | Adds an entry to the lists of slot r1 (lists at +0x0C and +0x28 with counts at +8 and +0x34): attaches a new handle (0x0048C7F8) when the slot has none, asks its owner object (slot +0x24) a… |
 | 0048D088 | 292 | a | 134-A | - | Constructor for a 292-byte object: sets vtable 0x006F52FC, builds sub-objects at +0x6C, +0x7C and +0x98 with vtables 0x006F5930, 0x006F5988 and 0x006F7800, and stores the parent in +0x28. |
@@ -228,7 +228,7 @@ not the command words.
 | 004929B8 | 56 | a | 134-B | - | Destructor for a named object (vtable 0x006F5CE4): unregisters it from the manager at global 0x007153D0 when set, then frees it. |
 | 00493250 | 316 | a | 134-B | - | Constructs a named object: stores a name string, creates sub-objects with 32-byte name buffers, and stores the given size rounded up to 32 bytes (or the two given values) at +0x4C and +0x50. |
 | 0049338C | 56 | a | 134-B | - | Destructor for a named object: sets its vtable, unregisters it from the manager at global 0x007153D0 when that is set, then frees it. |
-| 00493800 | 1420 | a | 134-D | - | Builds one of seven kinds of object chosen by a mode number 0 to 6 (jump table): each case sets a one-time static guard, calls a virtual method on its argument, allocates a block with FUN_0… |
+| 00493800 | 1420 | a | 134-D | - | Builds one of seven kinds of effect chosen by a number 0 to 6 (jump table); 7 and above only store the kind and parameters. ALBW-138: only kinds 5 (the DSP reverb) and 6 (the DSP delay) are ever asked for (its two calls are both in 0x0025B1B4, a scan of code.bin for branches and words naming it), and those are ported; kinds 0 to 4 (the processor-side effects) are never reached. |
 | 0049481C | 48 | a | 134-C | - | Creates an object through 0x0049823C, stores the string "LHI" in its field at +0x170, and copies a 0x1C-byte block from 0x006A8A6C into it; what "LHI" names is not clear. |
 | 0049484C | 4 | a | 134-C | - | Forwards straight to the destructor at 0x00498290. |
 | 00494F60 | 156 | a | 134-G | - | Creates the global object at 0x00715190 on first use: allocates a 0x54-byte object through 0x0010CEE0, sets its first word to the value the disassembler shows as "0PI" at 0x006F6A00, adds a… |
@@ -291,7 +291,7 @@ not the command words.
 | 00562D5C | 160 | b | platform | G | Writes a PICA200-style attribute block: header words with 0x7000000 and 0xFF0000 masks, 0xEAD0FEAD filler, and copies attribute data in 0x80-entry chunks through 0x110D44 (0x1fc bytes per c… |
 | 00562DFC | 360 | b | platform | - | Looks up a name in the symbol table of a loaded data block (entries of an offset and a packed code; a name matches when it ends at NUL or "."), and decodes the code. The layout looks like t… |
 | 0057D87C | 112 | a | 134-A | - | Runs one of three handler kinds stored in the block at r0 (kind byte 1, 2 or 3), passing r1, and returns the handler's result or 0. |
-| 0057F260 | 368 | a | 134-D | - | Takes the object at this+0x220 and returns its interior pointer (+8) when a type test passes, choosing the test by the object's kind byte at +4 (0, 1 or 2); returns 0 otherwise. |
+| 0057F260 | 368 | b | 134-D | - | Takes the object at this+0x220 and returns its interior pointer (+8) when a type test passes, choosing the test by the object's kind byte at +4 (0, 1 or 2); returns 0 otherwise. Corrected by ALBW-138: the data manager's open sound archive, nw::snd's; behind SoundLibrary::hasArchive (docs/fixes.md, FIX (A)), not ported. |
 | 0058080C | 56 | a | 134-C | - | Searches the circular list whose head is the first argument for the second argument and returns its index, or -1 when it is absent. |
 | 00588054 | 36 | a | 134-A | - | Writes the constant 0x00600000 into a table entry of the object at r1 (entry at +8 plus count times 20, word +4) and stores r0's +0x28 into r1+0x60. |
 | 00588A64 | 36 | a | 134-D | - | Looks up an entry by index in the table on the object at this+0x24: returns 0 when the index is at or past the count at +0x1c, otherwise adds 0x04000000 to the index and passes it, with obj… |

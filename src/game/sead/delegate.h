@@ -35,6 +35,35 @@ public:
     Method method = nullptr;    // +0x08
 };
 
+// sead's one-argument delegates (the same 0x10 bytes): the call passes its argument on to the member function. The
+// invoke code is the same instructions as Delegate's (0x0068BB24, 0x0068BAD4, ...): a float argument rides in s0.
+template <class A1>
+class IDelegate1 {
+public:
+    virtual void invoke(A1 a1) = 0;   // slot 0 (+0x00)
+
+protected:
+    ~IDelegate1() = default;
+};
+
+template <class T, class A1>
+class Delegate1 : public IDelegate1<A1> {
+public:
+    static constexpr uint32_t k3dsSize = 0x10;
+    using Method = void (T::*)(A1);
+
+    Delegate1() = default;
+    Delegate1(T* object_, Method method_) : object(object_), method(method_) {}
+
+    void invoke(A1 a1) override {
+        if (object && method)
+            (object->*method)(a1);
+    }
+
+    T* object = nullptr;        // +0x04
+    Method method = nullptr;    // +0x08
+};
+
 // sead's two-argument delegates (the same 0x10 bytes): the call passes both arguments on to the member function.
 template <class A1, class A2>
 class IDelegate2 {

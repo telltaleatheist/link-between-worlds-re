@@ -2730,7 +2730,7 @@ address	status	ported_where	reaching_tests	story	note
 0010C58C	full	src/game/sound/sound_parts.cpp albw::sound::Part1064F8::Part1064F8 (inlined)	startup_chain	ALBW-125	decompiled by hand onto a native class; against the original in Unicorn: the sound system's start in main and in a heap one word short of each of its 287 blocks, every block and byte compared
 0010C5EC	full	src/game/sound/sound_parts.h albw::sound::Params10C5EC	startup_chain	ALBW-125	decompiled by hand onto a native class; against the original in Unicorn: the sound system's start in main and in a heap one word short of each of its 287 blocks, every block and byte compared
 0010C67C	full	src/game/sound/sound_parts.cpp albw::sound::Part107C90::Part107C90 (its +0x04)	startup_chain	ALBW-125	decompiled by hand onto a native class; against the original in Unicorn: the sound system's start in main and in a heap one word short of each of its 287 blocks, every block and byte compared
-0010C7F8	partial	src/game/sound/sound_parts.cpp albw::sound::Ramp::set	startup_chain	ALBW-125	ported whole; checked only setting a ramp made at 1.0 to 0.0 in 0 frames with no callback: the equal-value, frames and callback paths run once the sound code that calls it is ported
+0010C7F8	partial	src/game/sound/sound_parts.cpp albw::sound::Ramp::set	startup_chain,startup_sound_prepare	ALBW-125	ported whole; checked setting a ramp made at 1.0 to 0.0 in 0 frames with no callback (startup_chain), and with its delegate in 0 frames (startup_sound_prepare); the equal-value and frames paths run once the sound code that calls them is ported
 0010C864	full	src/game/sound/sound_parts.h albw::sound::Ramp::Ramp	startup_chain	ALBW-125	decompiled by hand onto a native class; against the original in Unicorn: the sound system's start in main and in a heap one word short of each of its 287 blocks, every block and byte compared
 0010C8F8	full	src/game/sound/sound_parts.h albw::sound::Effect10B8F0, Effect10B930 (their base)	startup_chain	ALBW-125	decompiled by hand onto a native class; against the original in Unicorn: the sound system's start in main and in a heap one word short of each of its 287 blocks, every block and byte compared
 0010C908	full	src/game/sound/sound_parts.h albw::sound::Effect10B85C (its base)	startup_chain	ALBW-125	decompiled by hand onto a native class; against the original in Unicorn: the sound system's start in main and in a heap one word short of each of its 287 blocks, every block and byte compared
@@ -2827,3 +2827,30 @@ address	status	ported_where	reaching_tests	story	note
 0058FA5C	partial	src/game/sead/heap.cpp sead::freeBlock	startup_scene	ALBW-135	checked with a block in a heap; null and a block no heap holds are not run
 0068821C	full	src/game/sead/task_scene.cpp sead::createTaskRender	startup_scene	ALBW-135	the factory the root task registers for the render task; a heap index other than 0 stops as the original faults
 006887E0	full	src/game/sead/task_scene.cpp sead::createAudioTask	startup_scene	ALBW-135	the factory the root task registers for the audio task
+004EC564	full	src/game/sound/sound_system.cpp albw::sound::SoundSystem::prepare	startup_sound_prepare	ALBW-138	the library calls go through SoundLibrary (docs/fixes.md); with no archive it stops where the original faults
+00320F90	full	src/game/sound/sound_parts.cpp albw::sound::Part107C90::buildPlayerVolumes	startup_sound_prepare	ALBW-138	the moves of existing pointers need a second run its one caller never makes (PREP_WAIVE)
+00320EBC	full	src/game/sound/sound_parts.h albw::sound::PlayerVolume::set	startup_sound_prepare	ALBW-138	the volume ramps' delegate target, with the ramp's value
+00588A64	full	src/game/sound/sound_system.cpp albw::sound::SoundSystem::playerAt	startup_sound_prepare	ALBW-138	an index past the count is never asked by its one caller
+00409F74	full	src/game/sound/sound_system.cpp albw::sound::SoundSystem::playerAt (the table index)	startup_sound_prepare	ALBW-138	
+0068BB24	full	src/game/sead/delegate.h sead::Delegate1::invoke	startup_sound_prepare	ALBW-138	native pointers to members (decision #865): the virtual and null cases have no native form and are never reached here
+0025B324	full	src/game/sound/music_machines.cpp albw::sound::MusicMachine1::setUpEffects	startup_sound_prepare	ALBW-138	
+0025B1B4	full	src/game/sound/music_machines.cpp albw::sound::MusicMachine1::startEffects	startup_sound_prepare	ALBW-138	its size refusals cannot happen with its own constants (PREP_WAIVE)
+00493800	partial	src/game/sound/sound_effects.cpp albw::sound::makeEffect	startup_sound_prepare	ALBW-138	kinds 5, 6 and 7 or more; kinds 0 to 4 stop as not ported: no call reaches them (its two calls, in 0x0025B1B4, ask for 5 and 6)
+0048C7CC	full	src/game/sound/sound_effects.h albw::sound::EffectBuffer (destroyed and freed)	startup_sound_prepare	ALBW-138	
+0048C7E8	full	src/game/sound/sound_effects.h albw::sound::EffectBuffer::~EffectBuffer		ALBW-138	the same destructor without the free; nothing in the ported code calls it
+0048C7F8	full	src/game/sound/sound_effects.cpp albw::sound::EffectHolder::attachBuffer	startup_sound_prepare	ALBW-138	
+0048C91C	full	src/game/sound/sound_effects.cpp albw::sound::EffectHolder::releaseBuffer	startup_sound_prepare	ALBW-138	
+0048C980	full	src/game/sound/sound_effects.cpp albw::sound::EffectHolder::requiredMemSize	startup_sound_prepare	ALBW-138	
+0048CD04	full	src/game/sound/sound_system.cpp albw::sound::SoundSystem::appendEffect	startup_sound_prepare	ALBW-138	
+0048CD0C	full	src/game/sound/sound_parts.cpp albw::sound::Part1095EC::appendEffect	startup_sound_prepare	ALBW-138	the library's start goes through SoundLibrary::appendEffect
+00688DC4	full	src/game/sound/sound_effects.cpp albw::sound::ReverbWrapper::setParam	startup_sound_prepare	ALBW-138	
+00688DA8	full	src/game/sound/sound_effects.cpp albw::sound::DelayWrapper::setParam	startup_sound_prepare	ALBW-138	
+003DBD0C	full	src/game/sound/sound_effects.h albw::sound::ReverbWrapper::requiredMemSize	startup_sound_prepare	ALBW-138	falls into 0x003DBD18
+003DBD18	full	src/game/sound/sound_effects.cpp albw::sound::DspReverb::requiredMemSize	startup_sound_prepare	ALBW-138	
+003DB7B8	full	src/game/sound/sound_effects.h albw::sound::DelayWrapper::requiredMemSize	startup_sound_prepare	ALBW-138	falls into 0x003DB7C4
+003DBC48	full	src/game/sound/sound_effects.h albw::sound::ReverbWrapper::assignWorkBuffer	startup_sound_prepare	ALBW-138	falls into 0x003DBC50
+003DBC50	full	src/game/sound/sound_effects.cpp albw::sound::DspEffect::assignWorkBuffer	startup_sound_prepare	ALBW-138	a missing block, a size of 0 and a buffer outside linear memory are never handed to it (PREP_WAIVE)
+003DB6F4	full	src/game/sound/sound_effects.h albw::sound::DelayWrapper::assignWorkBuffer	startup_sound_prepare	ALBW-138	falls into 0x003DB6FC
+003DB6FC	full	src/game/sound/sound_effects.cpp albw::sound::DspEffect::assignWorkBuffer	startup_sound_prepare	ALBW-138	the same code as 0x003DBC50
+003DC2BC	full	src/game/sound/sound_effects.h albw::sound::DspReverb (constructed)	startup_sound_prepare	ALBW-138	
+003DBB54	full	src/game/sound/sound_effects.h albw::sound::DspDelay (constructed)	startup_sound_prepare	ALBW-138	

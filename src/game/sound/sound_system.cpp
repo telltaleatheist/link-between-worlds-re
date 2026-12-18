@@ -85,5 +85,49 @@ SoundSystem::SoundSystem(sead::Heap* disposerHeap, uint32_t address3ds)
     g00714CB8 = 14;
 }
 
+// 0x00588A64 over 0x00409F74, which keeps the index's low 24 bits (the type 4 the first adds is cleared again).
+SoundPlayer* SoundSystem::playerAt(uint32_t index) {
+    Part107C90* player = sInstance->part24;
+    if (!player)
+        originalFaults(0x00588A68, "no archive player");
+    if (index >= player->playerCount)
+        return nullptr;
+    return player->players + ((index + 0x04000000u) & 0x00FFFFFFu);
+}
+
+// 0x0048CD04
+bool SoundSystem::appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* heap) {
+    if (!part30)
+        originalFaults(0x0048CD20, "no effect part");
+    return part30->appendEffect(bus, holder, heap);
+}
+
+// 0x004EC564
+void SoundSystem::prepare() {
+    if (m78[0])
+        return;
+    if (!part24)
+        originalFaults(0x00320FAC, "no archive player");
+    part24->buildPlayerVolumes();
+    if (!machine1)
+        originalFaults(0x0025B32C, "no first music machine");
+    machine1->setUpEffects();
+    const char* group = "GROUP_STATIC";   // the text at 0x004EC618, through a SafeString's cstr
+    Part10CAAC* data = part24->part140;
+    if (!data)
+        originalFaults(0x0057F264, "no sound data manager");
+    SoundLibrary& library = soundLibrary();
+    if (!library.hasArchive(*data))
+        originalFaults(0x0056D3E4, "no open sound archive");
+    const uint32_t id = library.itemId(*data, group);
+    if (id != 0xFFFFFFFFu)
+        library.loadData(*part24->part140, id);
+    m10[0] = library.saveHeapState(*part24);
+    m10[1] = -1;
+    m10[2] = -1;
+    m10[3] = -1;
+    m78[0] = 1;
+}
+
 }  // namespace sound
 }  // namespace albw

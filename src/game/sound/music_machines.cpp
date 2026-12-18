@@ -3,7 +3,9 @@
 #include "game/sound/music_machines.h"
 
 #include "game/common/not_ported.h"
+#include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
+#include "game/sound/sound_system.h"
 
 namespace albw {
 namespace sound {
@@ -165,13 +167,61 @@ void MusicMachine2::call00296844() { notPorted(0x00296844); }
 
 // 0x00106714
 MusicMachine1::MusicMachine1(uint32_t address3ds) : part78(address3ds + 0x78) {
-    effect68 = game_new<Effect10B85C>();
-    effect6C = game_new<Effect10B930>();
-    effect70 = game_new<Effect10B85C>();
-    effect74 = game_new<Effect10B8F0>();
+    reverb = game_new<EffectHolder>();
+    reverbParams = game_new<ReverbParams>();
+    delay = game_new<EffectHolder>();
+    delayParams = game_new<DelayParams>();
     buildStates(state, this, kMachine1Rows, 0x00106854, 0x00106894, kNameFault);
     for (uint32_t& w : m58)
         w = 0;
+}
+
+// 0x0025B324
+void MusicMachine1::setUpEffects() {
+    if (mD8)
+        return;
+    fxHeap = sead::ExpHeap::create(0x34800, "SoundFxHeap", nullptr, 1, false);
+    if (fxHeap)
+        startEffects();
+    mD8 = 1;
+}
+
+// 0x0025B1B4
+void MusicMachine1::startEffects() {
+    if (!fxHeap)
+        return;
+    fxHeap->freeAll();
+    if (!reverbParams)
+        originalFaults(0x0025B1E4, "no reverb parameters");
+    DspReverbParameter& r = reverbParams->p;
+    r.earlyMs = 5;
+    r.fusedMs = 1200;
+    r.preDelayMs = 15;
+    r.coloration = 0.5f;
+    r.damping = 0.75f;
+    r.filterSizes = nullptr;
+    r.earlyGain = 0.8f;
+    r.fusedGain = 0.9f;
+    r.highPass = 0;
+    if (!reverb)
+        originalFaults(0x00493BF4, "no reverb holder");
+    if (makeEffect(*reverb, 5, reverbParams, fxHeap) && reverb->requiredMemSize() <= 0x34800)
+        SoundSystem::sInstance->appendEffect(0, reverb, fxHeap);
+    if (!delayParams)
+        originalFaults(0x0025B28C, "no delay parameters");
+    DspDelayParameter& d = delayParams->p;
+    d.delayMs = 0x104;
+    d.feedback = 0.6f;
+    d.damping = 0.6f;
+    d.surround = 1;
+    if (!delay)
+        originalFaults(0x00493CD4, "no delay holder");
+    if (!makeEffect(*delay, 6, delayParams, fxHeap))
+        return;
+    const uint32_t need = delay->requiredMemSize();
+    if (need > fxHeap->getFreeSize())
+        return;
+    SoundSystem::sInstance->appendEffect(1, delay, fxHeap);
 }
 
 void MusicMachine1::execute0025B618() {}   // 0x0025B618: does nothing

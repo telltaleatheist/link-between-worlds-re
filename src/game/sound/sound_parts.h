@@ -12,12 +12,14 @@
 #include "game/sead/list.h"
 #include "game/sead/obj_array.h"
 #include "game/sead/safe_string.h"
+#include "game/sound/sound_effects.h"
+#include "game/sound/sound_library.h"
 
 namespace albw {
 namespace sound {
 
 // A value that moves to a target over a number of frames (0x18 bytes, vtable 0x006F43D0; 0x0010C864). When it gets
-// there it calls its delegate, if it has one.
+// there it calls its delegate, if it has one, with the new value (left in s0 by 0x0010C7F8).
 class Ramp {
 public:
     static constexpr uint32_t k3dsSize = 0x18;
@@ -29,7 +31,7 @@ public:
     float target;                          // +0x08
     float step = 0.0f;                     // +0x0C: taken off the value each frame
     uint32_t frames = 0;                   // +0x10: frames left
-    sead::IDelegate* onDone = nullptr;     // +0x14
+    sead::IDelegate1<float>* onDone = nullptr;   // +0x14
 };
 
 // A ring head whose prev and next are itself (8 bytes), as several constructors here leave it.
@@ -52,10 +54,6 @@ struct Angles10C4E4 {
 
 // The static instance at 0x0079D15C (the static initializer 0x005EDF1C makes it), what 0x0010C51C points at first.
 extern Angles10C4E4 gAngles0079D15C;
-
-// The reverb's default filter sizes, the three words at 0x00716150 that 0x0010C3D8's parameters point at
-// (src/platform/audio/mixer/effects.h has the same numbers).
-extern const uint32_t kFilterSizes00716150[3];
 
 // 0x10 bytes (0x0010D3B0): a word, an empty ring, a word of 1.
 struct Part10D3B0 {
@@ -129,8 +127,8 @@ class Pool1078C0;
 // What Pool1078C0's two delegates call through (4 bytes: the pool).
 struct Pool1078C0Hook {
     explicit Pool1078C0Hook(Pool1078C0* pool_) : pool(pool_) {}
-    void call002974F0();   // not ported
-    void call002975CC();   // not ported
+    void call002974F0(float value);   // not ported
+    void call002975CC(float value);   // not ported
     Pool1078C0* pool;      // +0x00
 };
 
@@ -145,9 +143,9 @@ public:
     sead::OffsetList list14;                      // +0x14
     sead::OffsetList list24;                      // +0x24
     Pool1078C0Hook hook34;                        // +0x34
-    sead::Delegate<Pool1078C0Hook> delegate38;    // +0x38 (vtable 0x006F7BB4)
+    sead::Delegate1<Pool1078C0Hook, float> delegate38;   // +0x38 (vtable 0x006F7BB4)
     Pool1078C0Hook hook48;                        // +0x48
-    sead::Delegate<Pool1078C0Hook> delegate4C;    // +0x4C (vtable 0x006F7BC0)
+    sead::Delegate1<Pool1078C0Hook, float> delegate4C;   // +0x4C (vtable 0x006F7BC0)
     Ramp ramp5C;                                  // +0x5C
     Ramp ramp74;                                  // +0x74
     float m8C = 0.0f;                             // +0x8C
@@ -161,11 +159,11 @@ public:
     static constexpr uint32_t k3dsSize = 0x138;
     Entry109A64();
 
-    void handle0048BCD8();   // not ported
-    void handle001DFEB4();   // not ported
-    void handle001DF678();   // not ported
-    void handle001DF968();   // not ported
-    void handle001DF7F0();   // not ported
+    void handle0048BCD8(float value);   // not ported
+    void handle001DFEB4(float value);   // not ported
+    void handle001DF678(float value);   // not ported
+    void handle001DF968(float value);   // not ported
+    void handle001DF7F0(float value);   // not ported
 
     uint32_t m00 = 0;                           // +0x00
     uint32_t m04 = 0;                           // +0x04
@@ -190,7 +188,7 @@ public:
     uint8_t m71 = 0xFF;                         // +0x71
     uint32_t m78 = 0;                           // +0x78
     sead::ObjArray<Ramp> ramps;                 // +0x7C
-    sead::Delegate<Entry109A64> delegates[5];   // +0x90 (vtable 0x006F7ADC)
+    sead::Delegate1<Entry109A64, float> delegates[5];   // +0x90 (vtable 0x006F7ADC)
     int32_t mE0 = -1;                           // +0xE0
     int32_t mE4 = -1;                           // +0xE4
     uint32_t mE8 = 0;                           // +0xE8
@@ -312,17 +310,34 @@ public:
     uint8_t m22C = 0;       // +0x22C
 };
 
+// What a sound player's volume ramp calls (4 bytes): the player.
+class PlayerVolume {
+public:
+    static constexpr uint32_t k3dsSize = 4;
+    explicit PlayerVolume(SoundPlayer* player_) : player(player_) {}
+    // 0x00320EBC: the ramp's value as the player's volume.
+    void set(float value) { player->setVolume(value); }
+    SoundPlayer* player;   // +0x00
+};
+
 // The singleton's +0x24 (0x1A8 bytes, vtables 0x006E0790, 0x006E07D4 at +0x04, 0x006E07EC at +0x11C; 0x00107C90
-// over 0x0010B64C and 0x0010C67C). Mostly rings and zeros.
+// over 0x0010B64C and 0x0010C67C): the game's sound archive player. Mostly rings and zeros at the start; the library
+// fills in the players (+0x1C, +0x20) and the sound heap (+0x144) when the archive opens.
 class Part107C90 {
 public:
     static constexpr uint32_t k3dsSize = 0x1A8;
     explicit Part107C90(uint32_t address3ds);
 
+    // 0x00320F90: a volume ramp for each sound player, each calling the player's volume through a delegate.
+    void buildPlayerVolumes();
+
     uint32_t m08 = 0;                 // +0x08
     uint32_t m0C = 0x006F0410;        // +0x0C: a vtable word that no later constructor replaces (a member's)
     Part107C90* self10;               // +0x10: the object at +0x04 (this + 4)
-    uint32_t m14[6] = {};             // +0x14
+    uint32_t m14[2] = {};             // +0x14
+    uint32_t playerCount = 0;         // +0x1C
+    SoundPlayer* players = nullptr;   // +0x20
+    uint32_t m24[2] = {};             // +0x24
     uint32_t m2C = 0;                 // +0x2C
     Ring ring30;                      // +0x30
     uint32_t m38 = 0;                 // +0x38
@@ -351,10 +366,13 @@ public:
     uint32_t m108[5] = {};            // +0x108
     uint32_t m120[10] = {};           // +0x120
     Part10CAAC* part140 = nullptr;    // +0x140: null when the heap had no room
+    void* soundHeap = nullptr;        // +0x144: the library's sound heap (SoundLibrary::saveHeapState)
     uint8_t m148 = 0;                 // +0x148
     sead::CriticalSection cs;         // +0x14C
     uint8_t m168 = 0;                 // +0x168
-    uint32_t m16C[15] = {};           // +0x16C
+    sead::ObjArray<Ramp> volumes;                                     // +0x16C
+    sead::ObjArray<PlayerVolume> playerVolumes;                       // +0x180
+    sead::ObjArray<sead::Delegate1<PlayerVolume, float>> setters;     // +0x194 (vtable 0x006F7BCC)
 };
 
 // The singleton's +0x28 (0x24 bytes, vtable 0x006F6E1C; 0x00109758): what the start links, and a list of two of the
@@ -402,7 +420,12 @@ public:
     uint32_t m0C = 0;              // +0x0C
     uint32_t m10 = 2;              // +0x10
     uint8_t m14 = 0;               // +0x14
-    uint32_t m18 = 0;              // +0x18
+    EffectBus** buses = nullptr;   // +0x18: the aux buses, set by the library once it is started
+
+    // 0x0048CD0C: the holder handed to bus `bus`. A bus taking effects gets it at once (its work buffer taken, then
+    // the library asked to start it); a bus that is busy puts it at the end of its waiting list. False when the
+    // buffer or the library refuses.
+    bool appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* heap);
 };
 
 // 0x3C bytes, vtables 0x006F02FC and 0x006F031C at +0x04 (0x0010C51C).
@@ -509,38 +532,6 @@ public:
 struct List107AE0 : sead::OffsetList {
     static constexpr uint32_t k3dsSize = 0x10;
     List107AE0() { offset = 0x18; }
-};
-
-// One of the effects the first music machine keeps (0x20 bytes, vtable 0x006F675C; 0x0010B85C over 0x0010C908).
-struct Effect10B85C {
-    static constexpr uint32_t k3dsSize = 0x20;
-    uint32_t m04[5] = {};   // +0x04
-    uint8_t m18 = 0;        // +0x18
-    uint32_t m1C = 0;       // +0x1C
-};
-
-// 0x28 bytes, vtable 0x006F71E4 (0x0010B930 over 0x0010C3D8 and 0x0010C8F8): reverb-like parameters, 60, 4000, 100,
-// four fractions and the default filter sizes.
-struct Effect10B930 {
-    static constexpr uint32_t k3dsSize = 0x28;
-    uint32_t m04 = 60;                              // +0x04
-    uint32_t m08 = 4000;                            // +0x08
-    uint32_t m0C = 100;                             // +0x0C
-    float m10 = 0.5f;                               // +0x10
-    float m14 = 0.4f;                               // +0x14
-    const uint32_t* filterSizes = kFilterSizes00716150;   // +0x18
-    float m1C = 0.6f;                               // +0x1C
-    float m20 = 0.4f;                               // +0x20
-    uint8_t m24 = 0;                                // +0x24
-};
-
-// 0x14 bytes, vtable 0x006F70E4 (0x0010B8F0 over 0x0010C8F8): a delay-like 250, 0.4, 0.5.
-struct Effect10B8F0 {
-    static constexpr uint32_t k3dsSize = 0x14;
-    uint32_t m04 = 250;     // +0x04
-    float m08 = 0.4f;       // +0x08
-    float m0C = 0.5f;       // +0x0C
-    uint8_t m10 = 0;        // +0x10
 };
 
 // A part of the first music machine (vtable 0x006D68BC; 0x0010A464): a disposer in the current heap.

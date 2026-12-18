@@ -28,6 +28,14 @@ public:
 
     SoundSystem(sead::Heap* disposerHeap, uint32_t address3ds);   // 0x00105DBC
 
+    // 0x004EC564, from the root task's prepare, once: a volume ramp for each sound player, the effects started, the
+    // archive's "GROUP_STATIC" loaded and the sound heap's state saved (its level in +0x10).
+    void prepare();
+    // 0x00588A64 (over 0x00409F74): the instance's archive player's sound player `index`, null past the last.
+    static SoundPlayer* playerAt(uint32_t index);
+    // 0x0048CD04: Part1095EC::appendEffect on +0x30.
+    bool appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* heap);
+
     sead::SingletonDisposer<SoundSystem> singletonDisposer;   // +0x00
     int32_t m10[4] = {-1, -1, -1, -1};                         // +0x10
     Part107CFC* part20 = nullptr;                              // +0x20

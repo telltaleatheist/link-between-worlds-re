@@ -539,7 +539,8 @@ What the port showed, each read from the code and checked by the test:
   four callbacks on itself (+0xE8, the functions 0x002960B4, 0x0029699C, 0x002968E0, 0x00296844).
 - **The first machine's +0x68 to +0x74** are four small objects with numbers that read as effect settings: 60, 4000 and 100 with
   0.5 and 0.4 (the second, with a pointer to the three sizes 0xBE0, 0xE60, 0x820 at 0x00716150), and 250 with 0.4 and 0.5 (the
-  fourth), which look like a reverb and a delay. A reading, not checked.
+  fourth), which look like a reverb and a delay. Checked by ALBW-138: they are the reverb's and the delay's holders and
+  parameters (next section).
 - **The command block** (+0x54) holds **seventeen** callbacks on itself, not sixteen.
 - **The word at 0x00714CB8** (set to 14 at the start's end) is the word at +4 of a small global at 0x00714CB4, whose bytes +1
   and +2 are flags. Read: 0x00408030 (at 0x0040812C) and 0x00408468 (at 0x0040848C and 0x0040849C) load it from that base and
@@ -550,6 +551,82 @@ What the port showed, each read from the code and checked by the test:
   an angles object: it looks like the listener (a position and an orientation for 3D sound). A guess.
 - **Running out of memory:** of the 287 places the start can run out, 108 leave a null member and go on, and 179 fault on the
   3DS (17 different instructions). docs/fixes.md lists them; ours stops at the same instruction.
+
+### The sound system's part of the prepare, ported (ALBW-138)
+
+The root task's prepare calls `0x004EC564` once (from `0x004ECBA8`, with the singleton `*0x00711F50`), guarded by the
+byte at +0x78. Ported by hand in `src/game/sound/` (`SoundSystem::prepare`), with `sound_effects.*` (the effects) and
+`sound_library.*` (what the game asks of nw::snd). In order:
+
+1. **A volume ramp for each sound player** (`0x00320F90` on the archive player, the singleton's +0x24). Three arrays at
+   +0x16C, +0x180 and +0x194, each with a slot per player (the count at +0x1C): ramps made at 1.0; the players
+   (`0x00588A64`, the table at +0x20, 0x5C bytes each, indexed as `(i + 0x04000000) & 0xFFFFFF` by `0x00409F74`); and a
+   sead delegate for each (vtable `0x006F7BCC`, its call `0x0068BB24`, the pointer to member `{0x00320EBC, 0}` at
+   `0x006A36C8`), which each ramp calls when it moves. `0x00320EBC` hands the ramp's value to the player's volume setter
+   `0x00407F88` (below 0 becomes 0, at +0x3C).
+   **Ramp callbacks carry the value.** `0x0010C7F8` (a ramp's set) calls its callback with the new value left in `s0`, and
+   every callback the ramps are given reads `s0` (`0x002975CC`, `0x002974F0`, `0x0048BCD8`, `0x001DFEB4`, `0x001DF678`,
+   `0x001DF968`, `0x001DF7F0`, `0x00320EBC`), so they are `sead::Delegate1<T, float>`; ALBW-125's model dropped the value,
+   and `Ramp::onDone` is now `IDelegate1<float>*`.
+2. **The effects** (`0x0025B324` on the first music machine, +0x50): a 0x34800-byte heap "SoundFxHeap" (`0x0010B954` in the
+   current heap) at +0x64, then `0x0025B1B4`, then the byte at +0xD8. `0x0025B1B4` empties that heap, sets the reverb's
+   parameters (early 5 ms, fused 1200 ms, pre-delay 15 ms, coloration 0.5, damping 0.75, the default filter sizes, early gain
+   0.8, fused gain 0.9, no high pass), builds it through the factory `0x00493800` (kind 5) and, if its work buffer fits the
+   heap (0x12700 bytes against 0x34800), hands it to aux bus 0; then the delay (260 ms, feedback 0.6, damping 0.6, all four
+   channels; kind 6; 0x21200 bytes against what the heap has left) to bus 1. The factory makes a 0xC-byte wrapper (vtables
+   `0x006F5AF8`, `0x006F5AD0`) and nn::snd's 0x14-byte DSP effect (`0x003DC2BC`, `0x003DBB54`); the bus hand-off
+   (`0x0048CD04`) takes the work buffer from the heap (`0x0048C7F8`: a 0x1C-byte record, a disposer with vtable
+   `0x006F5230`, and the buffer at 0x20 alignment), asks the library to start it, and keeps the holder in the bus's running
+   list; a refusal gives the buffer back (`0x0048C91C`). A busy bus (an effect being taken off, or its flag at +0x3C) puts
+   the holder in its waiting list instead. The sizes are nn::snd's (`0x003DBD18`, `0x003DB7C4`), with times turned into DSP
+   frames as `((ms * 1000) * 0xD6853CC1 >> 32) >> 12`.
+3. **"GROUP_STATIC" loaded**: the data manager's archive (`0x0057F260` on +0x140), the group's id (`0x0056D3E4`), and if it
+   has one, its data loaded (`0x00495BD0` with -1, 0, 0; the answer is not used).
+4. **The sound heap's level kept** (`0x0041E1C4` on +0x144): the level goes to +0x10 and -1 to +0x14, +0x18 and +0x1C.
+
+#### The library's side
+
+The archive player, the data manager's archive, the group load, the sound heap and the aux buses are nw::snd's objects,
+which the platform layer replaces (the boundary approved on ALBW-138). The game-side code above is ported as it is; its calls into the library
+go through `SoundLibrary` (`sound_library.h`): `hasArchive` (`0x0057F260`), `itemId` (`0x0056D3E4`), `loadData`
+(`0x00495BD0`), `saveHeapState` (`0x0041E1C4`) and `appendEffect` (slot +0x24 of the bus owner's +0x14). Until the
+platform layer sets one, each call stops the program as not ported. The players, the sound heap and the buses are given
+to the game's objects by whoever opens the archive (on the 3DS the archive's open: `0x004959A8`, `0x00495B14` or
+`0x00495834`, whose one caller is `0x004992A8`, set the data manager's +0x220). When that runs relative to the prepare:
+**not checked** (noted on ALBW-143).
+
+**The ids must be the original's.** The stand-in for `itemId` is `src/platform/audio/csar.h`'s `find`. The test
+sound_archive_ids runs the original lookup (`0x0056D3E4` into the string tree's search `0x0056B544`) in Unicorn on the
+string block of the player's own `Jack.bcsar` (ALBW_DUMP, read only, nothing kept) for every one of the archive's names
+and for near misses of each kind the tree tells apart: all agree (3,727 names asked on the USA dump).
+
+#### The sound heap's level (what the group load leaves)
+
+`0x0041E1C4` locks the sound heap and calls the frame heap's save (`0x0041DCAC`), which answers the number of its
+sections less one after making a new one, or -1 when it has no room for the state record (`0x003E6B78`) or the section
+(`0x0041D87C`). The singleton's +0x10 to +0x1C are a stack of four such levels:
+
+- `0x004EADBC` (save at depth k below 4) keeps a new level at depth k unless one above 0 is there, and clears the deeper ones;
+- `0x004EAC54` (back to depth k) hands the level at k, or the nearest shallower one above 0, to the heap's load
+  (`0x0041E178`, which frees what was loaded after it), and clears the deeper ones;
+- `0x004EB9F4` hands back the level at +0x10 (the one the prepare kept) and clears the rest.
+
+So later game logic reads the level twice: it compares it with 0 and hands it back to the heap. It never reads the heap's
+room: no size check on the sound heap was found in these three or in the prepare. What the group load does to the room on
+the 3DS (the heap's size less GROUP_STATIC's files and nw::snd's records) is **not checked**, and so is whether any other
+code reads a failed load (`0x00495BD0`'s answer is dropped here). The platform's `saveHeapState` must answer as the 3DS
+does: the level its later load returns to, above 0 when it worked, -1 when it did not (docs/fixes.md).
+
+#### Tests
+
+startup_sound_prepare (tests/objects/startup_soundprep.py and soundprep_image.h): after main, the state the library leaves
+once the archive is open is made up the same way on both sides (players, the sound heap, two buses, the library's
+answers) and its calls are hooked and compared in order with their arguments. Cases: the whole prepare, twice; no group,
+busy buses, no archive (the lookup reads through null on the 3DS), refused effects, no players, heaps too small for each
+array and for the effects' heap; then the effect functions alone (the factory with each kind of parameters and no room,
+the buffer's attach and release, the hand-off to a busy bus from either list, parameters at their edges). Every byte the
+prepare writes into new blocks and objects made before it is compared. Branches no case reaches are listed with their
+reasons in tests/differential/test_startup.py (PREP_WAIVE).
 
 ### Anomalies noted, not chased
 

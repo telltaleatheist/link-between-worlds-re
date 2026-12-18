@@ -108,6 +108,12 @@ public:
     static constexpr uint8_t kStateCount = 19;
     explicit MusicMachine1(uint32_t address3ds);
 
+    // 0x0025B324: the effects' heap made and the effects started, once.
+    void setUpEffects();
+    // 0x0025B1B4: the heap emptied, the reverb's and the delay's parameters set, each effect built and handed to its
+    // bus when its work buffer fits.
+    void startEffects();
+
     void execute0025B618();
     void execute00259350();
     void execute0025B614();
@@ -144,11 +150,11 @@ public:
     int32_t m44[4] = {-1, -1, -1, -1};   // +0x44
     uint32_t m54 = 0;                    // +0x54
     uint32_t m58[3] = {};                // +0x58 (0x0010BE38 each, and cleared again at the end)
-    uint32_t m64 = 0;                    // +0x64
-    Effect10B85C* effect68 = nullptr;    // +0x68
-    Effect10B930* effect6C = nullptr;    // +0x6C
-    Effect10B85C* effect70 = nullptr;    // +0x70
-    Effect10B8F0* effect74 = nullptr;    // +0x74
+    sead::Heap* fxHeap = nullptr;        // +0x64: "SoundFxHeap", the effects' work memory
+    EffectHolder* reverb = nullptr;      // +0x68: on aux bus 0
+    ReverbParams* reverbParams = nullptr;   // +0x6C
+    EffectHolder* delay = nullptr;       // +0x70: on aux bus 1
+    DelayParams* delayParams = nullptr;  // +0x74
     Part10A464 part78;                   // +0x78
     uint8_t mD8 = 0;                     // +0xD8
     uint8_t mD9 = 0;                     // +0xD9

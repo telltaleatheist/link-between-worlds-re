@@ -3,6 +3,7 @@
 
 #include "game/common/not_ported.h"
 #include "game/sead/heap.h"
+#include "game/sound/sound_system.h"
 
 namespace albw {
 namespace sound {
@@ -22,7 +23,7 @@ void Ramp::set(float to, uint32_t frameCount) {
     value = to;
     step = 0.0f;
     if (onDone)
-        onDone->invoke();
+        onDone->invoke(to);
 }
 
 // 0x0010C4E4
@@ -44,11 +45,11 @@ Entry109994::~Entry109994() {
     notPorted(0x00109A5C);   // its destructor, by its vtable's slot 0 (0x006CE070): not read
 }
 
-void Pool1078C0Hook::call002974F0() {
+void Pool1078C0Hook::call002974F0(float) {
     notPorted(0x002974F0);
 }
 
-void Pool1078C0Hook::call002975CC() {
+void Pool1078C0Hook::call002975CC(float) {
     notPorted(0x002975CC);
 }
 
@@ -89,19 +90,19 @@ Entry109A64::Entry109A64()
         ramps.at(i)->onDone = &delegates[i];
 }
 
-void Entry109A64::handle0048BCD8() {
+void Entry109A64::handle0048BCD8(float) {
     notPorted(0x0048BCD8);
 }
-void Entry109A64::handle001DFEB4() {
+void Entry109A64::handle001DFEB4(float) {
     notPorted(0x001DFEB4);
 }
-void Entry109A64::handle001DF678() {
+void Entry109A64::handle001DF678(float) {
     notPorted(0x001DF678);
 }
-void Entry109A64::handle001DF968() {
+void Entry109A64::handle001DF968(float) {
     notPorted(0x001DF968);
 }
-void Entry109A64::handle001DF7F0() {
+void Entry109A64::handle001DF7F0(float) {
     notPorted(0x001DF7F0);
 }
 
@@ -140,6 +141,83 @@ Part107CFC::Part107CFC(uint32_t address3ds) : cs(address3ds + 0x70) {
 Part107C90::Part107C90(uint32_t address3ds) : self10(this), cs(address3ds + 0x14C) {
     void* block = sead::allocFromCurrentHeap(Part10CAAC::k3dsSize, sizeof(Part10CAAC));
     part140 = block ? new (block) Part10CAAC() : nullptr;
+}
+
+namespace {
+
+// The inlined ObjArray buffer of 0x00320F90: `n` slots and pointers from the current heap, nothing for none.
+template <class T>
+void allocSlots(sead::ObjArray<T>& a, int32_t n) {
+    if (n > 0)
+        a.allocBuffer(n);
+}
+
+// The inlined ObjArray insert of 0x00320F90: room checked (0x0010B3C0), the pointers from `idx` moved up one, the
+// object made in the next free slot (a null pointer when none is left), the count raised.
+template <class T, class... Args>
+void insertAt(sead::ObjArray<T>& a, int32_t idx, const Args&... args) {
+    if (!a.checkInsert(idx, 1))
+        return;
+    for (int32_t i = a.ptrNum; i > idx; --i)
+        a.ptrs[i] = a.ptrs[i - 1];
+    T* made = nullptr;
+    if (typename sead::ObjArray<T>::FreeSlot* slot = a.freeHead) {
+        a.freeHead = slot->next;
+        made = new (static_cast<void*>(slot)) T(args...);
+    }
+    a.ptrs[idx] = made;
+    a.ptrNum += 1;
+}
+
+template <class T>
+T* atOrNull(const sead::ObjArray<T>& a, uint32_t i) {
+    return uint32_t(a.ptrNum) > i ? a.at(int32_t(i)) : nullptr;
+}
+
+}  // namespace
+
+// 0x00320F90
+void Part107C90::buildPlayerVolumes() {
+    const int32_t n = int32_t(playerCount);
+    allocSlots(volumes, n);
+    volumes.constructAll(n, 1.0f);   // the inlined fill at index 0 (no pointers to move: the array is new)
+    allocSlots(playerVolumes, n);
+    for (uint32_t i = 0; i < uint32_t(n); ++i)
+        insertAt(playerVolumes, int32_t(i), SoundSystem::playerAt(i));
+    allocSlots(setters, n);
+    for (uint32_t i = 0; i < uint32_t(n); ++i) {
+        insertAt(setters, int32_t(i), atOrNull(playerVolumes, i), &PlayerVolume::set);
+        Ramp* ramp = atOrNull(volumes, i);
+        if (!ramp)
+            originalFaults(0x00321338, "a sound player with no volume ramp");
+        ramp->onDone = atOrNull(setters, i);
+    }
+}
+
+// 0x0048CD0C
+bool Part1095EC::appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* heap) {
+    if (!holder->heap)
+        holder->heap = heap;
+    if (!buses)
+        originalFaults(0x0048CD24, "no aux buses yet");
+    EffectBus* b = buses[bus];
+    if (b->leaving.count != 0 || b->m3C != 0) {
+        sead::ListNode& node = holder->node;
+        if (node.next || node.prev) {
+            node.erase_();
+            b->leaving.count -= 1;
+        }
+        b->waiting.pushBack(&holder->node);
+        return true;
+    }
+    if (!holder->attachBuffer())
+        return false;
+    if (soundLibrary().appendEffect(*b, b->busId, *holder)) {
+        b->running.pushBack(&holder->node);
+        return true;
+    }
+    holder->releaseBuffer();
+    return false;
 }
 
 // 0x001064F8 over 0x0010B418
