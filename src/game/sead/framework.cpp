@@ -2,6 +2,8 @@
 #include "game/sead/framework.h"
 
 #include "game/common/not_ported.h"
+#include "game/graphics/display.h"
+#include "game/graphics/gpu_memory.h"
 #include "game/sdk/ctr_host.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/file_device.h"
@@ -72,8 +74,15 @@ Framework::Framework() = default;
 // 0x0010CA4C sead::GameFramework::GameFramework
 GameFramework::GameFramework() : m48(callback10D3D0) {}
 
-void GameFramework::callback10D3D0(int32_t) {
-    albw::notPorted(0x0010D3D0);
+// 0x0010D3D0
+void GameFramework::callback10D3D0(int32_t enter) {
+    albw::display::DisplayState* d = albw::display::DisplayState::sInstance;
+    if (!d)
+        albw::originalFaults(enter ? 0x0010E0E8 : 0x0010E160, "no display state: its lock is read through null");
+    if (enter)
+        d->acquire();
+    else
+        d->release();
 }
 
 // 0x0010BF5C
@@ -95,6 +104,11 @@ Framework1097FC* Framework1097FC::instance() { return sFramework1097FC; }
 
 // 0x004A12E0
 void Framework105C64::run(Heap* rootHeap, const TaskCreateArg& createArg, uint32_t stackSize, int32_t priority) {
+    startRun(rootHeap, createArg, stackSize, priority);
+    runLoop();   // slot +0x2C, at 0x004A13A8
+}
+
+void Framework105C64::startRun(Heap* rootHeap, const TaskCreateArg& createArg, uint32_t stackSize, int32_t priority) {
     slot28();
     Heap* heap = ExpHeap::create(0, "sead::MethodTreeMgr", rootHeap, 1, false);   // the text at 0x004A13B4
     methodTreeMgr = createMethodTreeMgr(heap);
@@ -111,7 +125,49 @@ void Framework105C64::run(Heap* rootHeap, const TaskCreateArg& createArg, uint32
     if (priority != -1)
         arg.priority = priority;
     taskMgr = TaskMgr::create(arg);
-}   // the original goes on to slot +0x2C (0x00496678): not ported yet
+}
+
+// 0x00496678
+void Framework105C64::runLoop() {
+    waitForFirstTask();   // slot +0x58
+    mainLoop();           // slot +0x60
+}
+
+// 0x0048E7E4
+void Framework105C64::waitForFirstTask() {
+    const int64_t rateTimes10 = nn::os::kTicksPerSecond * 10;   // 0x00715458's 64 bits times 10
+    for (;;) {
+        albw::display::DisplayState* display = albw::display::DisplayState::sInstance;
+        if (!display)
+            albw::originalFaults(0x0010E0E8, "no display state: its lock is read through null");
+        display->acquire();   // 0x0010E0E0
+        if (!taskMgr)
+            albw::originalFaults(0x003CD8F4, "no task manager: its lock is read through null");
+        taskMgr->beforeCalc();   // 0x0049D1E8
+        taskMgr->afterCalc();    // 0x0049D8E0
+        display->release();      // 0x0010E15C
+        if (taskMgr->m94 || m28)
+            break;
+        Thread::sleep(rateTimes10 / 1000);   // 10 ms: 0x0011624C (C's signed 64-bit division), then 0x0049BCF4
+    }
+    if (!methodTreeMgr)
+        albw::originalFaults(0x0048E854, "no method tree manager: its slot +0x18 is read through null");
+    methodTreeMgr->pauseAll(false);   // slot +0x18
+    if (!m28)
+        m28 = 1;
+}
+
+// 0x0049AD58
+void Framework105C64::mainLoop() {
+    mA0 = static_cast<uint32_t>(albw::gpu::vblankCount(0x402));   // 0x005FF6E4
+    tickB0 = nn::os::GetSystemTick();   // svc 0x28
+    tickB8 = nn::os::GetSystemTick();
+    for (;;)
+        frame();   // slot +0x64
+}
+
+// 0x0049A944
+void Framework105C64::frame() { albw::notPorted(0x0049A944); }
 
 
 // 0x0049AE90

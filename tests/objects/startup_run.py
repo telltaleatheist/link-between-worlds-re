@@ -140,14 +140,18 @@ IDENTITY = 0x007A96F0                             # the 3x4 identity the static 
 TASK_ROOT = 0x00103C10
 # The operations after the run that drive the Prepare Thread and the first task (thread_op).
 THREAD_OPS = ('send', 'quit', 'wait', 'qw', 'qw20', 'state', 'tbyte', 'treq', 'tentry', 'task', 'ins', 'lock', 'unlock',
-              'tryjam', 'trydq', 'tpool', 'sleep')
+              'tryjam', 'trydq', 'tpool', 'sleep', 'bcalc', 'acalc', 'cand', 'wait1', 'door', 'dcb', 'mpause', 'tns',
+              'nsleep', 'vset', 'vbl', 'vq', 'rfac', 'fbyte', 'nflag')
 TASK_ARG = arm_original.HEAP + 0x500   # 'task': the heaps {heap, 0, 0, 0, 0, 0} and the argument {heaps, manager, 0}
 # Functions ours stops at as not ported (notPorted), which an operation can reach: the original stops there too.
 NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
               0x0048F20C, 0x0048ED90, 0x0048CEC0, 0x0048C7A0, 0x0048EEC0,
               0x0048FDA4,   # the render task's slot +0x44 (task_scene.cpp)
               0x0049A778, 0x0049A690,   # the resource factory's loader (slots +0x10, +0x14)
-              0x0048C590]   # the 'any' file device's check for a file, past its first test (file_device.cpp)   # the audio parts' stops (audio_mgr.h)
+              0x0048C590,   # the 'any' file device's check for a file, past its first test (file_device.cpp)
+              TASK_ROOT,    # the root task's factory (main_singletons.cpp)
+              0x00322460,   # the game's frame, the framework's slot +0x64 (app_framework.cpp)
+              0x0049D304]   # a request's waiting holders (task_mgr.cpp)   # the audio parts' stops (audio_mgr.h)
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
 THREAD_CREATE, TASK_FIRST = 0x00104248, 0x0049E064   # nn::os's thread start; the part that makes the first task
 THREAD_HANDLE_BASE, THREAD_ID_BASE = 0xD000, 0x20    # ctr_host.h's kStandInThreadHandleBase and kStandInThreadId
@@ -166,6 +170,7 @@ TEXT_AT_CODE = {'NullFaderTask': 0x0048E904, 'calcCore_': 0x0048E38C, 'Backgroun
 # first, those after each entry's three, the three after +0x78): the test leaves them out.
 ARG_RESIDUE = [1, 2, 3] + [8 + 0x14 * e + 0x13 for e in range(4)] + [0x79, 0x7A, 0x7B]
 TICK_STEP = 0x10000
+GPU_STATE = 0x0079CAB8   # the GPU's state object: the vblank counts at +0x154 and +0x158
 USING_BEFORE_DEVICE = 0x6B0000 + 0x40000 + 0x60000   # os_memory.cpp: the code's pages, the main stack, the heap
 
 # What the port covers: (address, size) of each function ported, main to its stop; the strings after a function's code
@@ -546,6 +551,8 @@ class _Original:
         self.kernel = ctr_kernel.Kernel(self.uc, TLS)
         # The heap tree's lock, as the static initializer before main makes it (0x005AEC6C calls its constructor)
         self.call(0x0010B830, [HEAP_TREE_LOCK])
+        # The system tick's rate and the words beside it (0x005B95F4): the framework's wait sleeps 10 ms of it
+        self.call(0x005B95F4, [])
         self.answers = answers
         self.calls, self.skipped, self.tick = [], [], 0
         self.created, self.bl = 0, ''
@@ -742,6 +749,79 @@ class _Original:
             self.extra_tasks.append(block)
             self.run_pieces.append((block, 0x1EC))
             answer = '%x' % block
+        elif kind == 'bcalc':    # the task manager's beforeCalc (0x0049D1E8); a task it makes is numbered and compared
+            pending = struct.unpack('<i', self.o.read(self.u32(tm + 0x8C) + 8, 4))[0] > 0 and not self.u32(request)
+            self.o.write(arm_original.STACK_TOP - 0x600, bytes(0x500))   # see FRAME below
+            self.call(0x0049D1E8, [tm])
+            if pending and self.u32(request):
+                self.extra_tasks.append(self.u32(request))
+                self.run_pieces.append((self.u32(request), 0x1EC))
+        elif kind == 'acalc':    # its afterCalc (0x0049D8E0); the tasks it killed leave the compared blocks
+            self.call(0x0049D8E0, [tm])
+            for i, task in enumerate(self.extra_tasks):
+                if task and self.o.read(task + 0x60, 1)[0] == 7:
+                    self.run_pieces.remove((task, 0x1EC))
+                    self.extra_tasks[i] = 0
+                    if self.u32(tm + 0x94) == task:   # the manager keeps the dead task's address: ours has no 3DS name for it
+                        self.run_watch.written.difference_update(range(tm + 0x94, tm + 0x98))
+        elif kind == 'cand':     # 0x0049D060 on task k
+            answer = '%x' % self.call(0x0049D060, [tm, tasks[args[0]]])
+        elif kind == 'wait1':    # the framework's slot +0x58 (0x0048E7E4): the wait for the first task
+            self.o.write(arm_original.STACK_TOP - 0x600, bytes(0x500))   # see FRAME below
+            pending = struct.unpack('<i', self.o.read(self.u32(tm + 0x8C) + 8, 4))[0] > 0 and not self.u32(request)
+            self.call(0x0048E7E4, [self.u32(FRAMEWORK)])
+            # the first task, numbered and compared: given back to the manager's +0x94, or still the request's
+            first = self.u32(tm + 0x94) or (self.u32(request) if pending else 0)
+            if first and first not in self.extra_tasks:
+                self.extra_tasks.append(first)
+                self.run_pieces.append((first, 0x1EC))
+        elif kind == 'door':     # its slot +0x2C (0x00496678): the wait, then the loop, to the game's frame
+            # FRAME: a task beforeCalc makes copies words 2 and 3 of its heaps from 0x0049D1EC's frame, never written
+            # there (docs/fixes.md, 0x0049D4A8): the stack is zeroed first, as ours are zero.
+            self.o.write(arm_original.STACK_TOP - 0x600, bytes(0x500))
+            self.call(0x00496678, [self.u32(FRAMEWORK)])
+        elif kind == 'dcb':      # the framework's callback (0x0010D3D0) given a flag: the display state's lock
+            self.call(0x0010D3D0, [args[0]])
+            ds = self.u32(0x00715160)   # the lock's count, and whether it has an owner
+            answer = '%x,%d' % (self.u32(ds + 0x14), self.u32(ds + 0x10) != 0)
+        elif kind == 'mpause':   # the method tree manager's slot +0x18 (0x004953F8)
+            self.call(0x004953F8, [self.u32(self.u32(FRAMEWORK) + 0x20), args[0]])
+        elif kind == 'tns':      # 0x0049BCF4 on a span of ticks (lo, hi): the nanoseconds it hands nn::os's sleep
+            got = []
+            def at_sleep(uc, pc, size, user):
+                got.append(self.reg(0) | self.reg(1) << 32)   # then straight back to the caller
+                self.uc.reg_write(self.A.UC_ARM_REG_PC, self.uc.reg_read(self.A.UC_ARM_REG_LR))
+            from unicorn import UC_HOOK_CODE
+            h = self.uc.hook_add(UC_HOOK_CODE, at_sleep, None, 0x00104338, 0x00104338)
+            try:
+                self.call(0x0049BCF4, [args[0], args[1]])
+            finally:
+                self.uc.hook_del(h)
+            answer = '%x' % got[0] if got else '-'
+        elif kind == 'nsleep':   # nn::os's sleep (0x00104338) of n nanoseconds (lo, hi)
+            self.call(0x00104338, [args[0], args[1] if len(args) > 1 else 0])
+        elif kind == 'vset':     # the GPU state's two vblank counts (+0x154, +0x158)
+            self.put(GPU_STATE + 0x154, args[0])
+            self.put(GPU_STATE + 0x158, args[1])
+        elif kind == 'vbl':      # a screen's vblank counted (0x006020AC, 0x006020F0)
+            self.call(0x006020F0 if args[0] else 0x006020AC, [])
+            answer = '%x,%x' % (self.u32(GPU_STATE + 0x154), self.u32(GPU_STATE + 0x158))
+        elif kind == 'vq':       # the count asked for (0x005FF6E4)
+            answer = '%x' % self.call(0x005FF6E4, [args[0]])
+        elif kind == 'nflag':    # the pause flag of the task manager's method tree node (+0x130, its +0x44)
+            self.put(tm + 0x174, args[0])
+        elif kind == 'fbyte':    # a byte of the framework set
+            self.o.write(self.u32(FRAMEWORK) + args[0], bytes([args[1]]))
+        elif kind == 'rfac':     # the first request's factory: the test's NullFader maker (startup_make.py)
+            if not self.make:
+                self.make = startup_make.Make(self)
+                self.nostop = True
+                for a in startup_make.TASK_SLOTS:
+                    self.patched.setdefault(a, self.o.read(a, 4))
+                    self.o.write(a, struct.pack('<I', BX_LR))
+                self.uc.ctl_flush_tb()
+                self.make.stubs()
+            self.put(request + 8, self.make.maker)
         elif kind == 'tentry':   # the first request's heap entry i asks for an adjustment, after a block of n bytes
             entry = request + 4 + 8 + 0x14 * args[0]
             self.o.write(entry + 0x10, b'\x01')

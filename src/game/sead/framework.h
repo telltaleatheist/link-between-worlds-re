@@ -69,9 +69,9 @@ public:
     uint32_t m44 = 0;           // +0x44
     void (*m48)(int32_t);       // +0x48: callback10D3D0
 
-    // 0x0010D3D0: given a flag, one of two calls on the object at 0x00715160 (0x0010E0E0 or 0x0010E15C). Not ported:
-    // nothing in the start-up calls it, and it stops the program if called.
-    static void callback10D3D0(int32_t flag);
+    // 0x0010D3D0: the display state's lock (the object at 0x00715160) taken with a flag (0x0010E0E0), let go without
+    // (0x0010E15C).
+    static void callback10D3D0(int32_t enter);
     uint32_t m4C = 0;           // +0x4C
 };
 
@@ -164,16 +164,28 @@ class Framework105C64 : public Framework1097FC {
 public:
     explicit Framework105C64(const CreateArg& arg) : Framework1097FC(arg) {}   // 0x00105C64
 
-    // Slot +0x10 (0x004A12E0), as main calls it: the empty slot +0x28, "sead::MethodTreeMgr" in `rootHeap` with the
+    // Slot +0x10 (0x004A12E0), as main calls it: startRun, then slot +0x2C, which never returns.
+    [[noreturn]] void run(Heap* rootHeap, const TaskCreateArg& createArg, uint32_t stackSize, int32_t priority);
+    // 0x004A12E0 up to its call of slot +0x2C: the empty slot +0x28, "sead::MethodTreeMgr" in `rootHeap` with the
     // manager made through slot +0x30 and the heap shrunk to it, then "sead::TaskMgr" (stack size and priority as the
-    // run's second argument overrides them, 0 and -1 leaving them). The original goes on to slot +0x2C (0x00496678),
-    // where the port stops.
-    void run(Heap* rootHeap, const TaskCreateArg& createArg, uint32_t stackSize, int32_t priority);
+    // run's second argument overrides them, 0 and -1 leaving them).
+    void startRun(Heap* rootHeap, const TaskCreateArg& createArg, uint32_t stackSize, int32_t priority);
 
     virtual void slot28() {}                                  // 0x00496674: bx lr
     // Slot +0x18 (0x0057FEF0): layers 11 to 16 are the top screen's; the others as GameFrameworkCtr's.
     albw::display::ScreenTarget* screenTarget(int32_t layer) override;
+    // Slot +0x2C (0x00496678): slot +0x58, then slot +0x60.
+    [[noreturn]] virtual void runLoop();
     virtual MethodTreeMgr* createMethodTreeMgr(Heap* heap);   // slot +0x30: 0x0049AE90
+    // Slot +0x58 (0x0048E7E4, sead's GameFramework's): until the first task is made (+0x94 of the task manager) or +0x28
+    // is set, each pass under the display state's lock (0x00715160) the task manager's beforeCalc and afterCalc, then a
+    // sleep of 10 ms of ticks; then the method trees' roots unpaused (slot +0x18 with false) and +0x28 set.
+    virtual void waitForFirstTask();
+    // Slot +0x60 (0x0049AD58): +0xA0 the vblanks counted (the GPU's 0x402), +0xB0 and +0xB8 the tick read twice, then
+    // slot +0x64 for ever.
+    [[noreturn]] virtual void mainLoop();
+    // Slot +0x64 (0x0049A944): the frame.
+    virtual void frame();
 };
 
 }  // namespace sead

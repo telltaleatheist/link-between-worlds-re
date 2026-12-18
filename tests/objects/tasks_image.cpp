@@ -564,7 +564,7 @@ namespace {
 // were (the ones this is told not to write) left out.
 void writeCopiedArg(const Writer& a, const sead::TaskCreateArg& g, uint32_t resultAddr) {
     a.u8(0, g.m00);   // +1..+3: the stack's
-    a.u32(4, g.factory ? 0x00103C10 : 0);
+    a.u32(4, g.factory == gTestFactory && g.factory ? gTestFactoryAddr : g.factory ? 0x00103C10 : 0);   // the root task's, or the test's
     for (int e = 0; e < 4; ++e) {
         const Writer en = a.sub(8 + 0x14 * e);
         writeArgEntry(en, g.entries[e]);   // +0x13: the stack's
@@ -618,7 +618,8 @@ void writeRun(BlockImage& img, const sead::Framework105C64& fw) {
         w.u32(0x88, uint32_t(tm->heapIndex));
         w.u32(0x8C, blockAddr(tm->pool));
         w.u32(0x90, tm->poolSize);
-        w.u32(0x94, blockAddr(tm->m94));
+        if (!tm->m94 || blockAddr(tm->m94))   // a task killed since keeps its address here, which ours cannot name
+            w.u32(0x94, blockAddr(tm->m94));
         writeCopiedArg(w.sub(0x98), tm->createArg, tm->createArg.result ? w.address() + 0x94 : 0);
         // +0x118: the six words; the pointer at +0x124 is to main's stack, which the test leaves out.
         w.u32(0x118, tm->initArg.poolSize);
@@ -676,11 +677,21 @@ void writeRun(BlockImage& img, const sead::Framework105C64& fw) {
         const uint32_t me = w.address();
         const sead::TaskCreateRequest* first = p->buffer;
         const uint32_t firstAddr = blockAddr(first);
-        w.u32(0, firstAddr + 0x94);
-        w.u32(4, firstAddr + 0x94);
-        w.u32(8, uint32_t(p->requests.count));
         const uint32_t bufferAddr = blockAddr(p->buffer);
         auto requestAddr = [&](const sead::TaskCreateRequest* r) { return r ? bufferAddr + 0x9C * uint32_t(r - p->buffer) : 0; };
+        // a node of the pool's list: its head, a request's node, or none (0x0010F1F8 zeroes a node it takes out)
+        auto nodeAddr = [&](const sead::ListNode* n) -> uint32_t {
+            if (!n)
+                return 0;
+            if (n == p->requests.end())
+                return me;
+            const auto* r = reinterpret_cast<const sead::TaskCreateRequest*>(
+                reinterpret_cast<const char*>(n) - offsetof(sead::TaskCreateRequest, node));
+            return requestAddr(r) + 0x94;
+        };
+        w.u32(0, nodeAddr(p->requests.back()));
+        w.u32(4, nodeAddr(p->requests.front()));
+        w.u32(8, uint32_t(p->requests.count));
         w.u32(0xC, requestAddr(p->freeHead));
         w.u32(0x10, bufferAddr);
         w.u32(0x14, uint32_t(p->capacity));
@@ -698,8 +709,8 @@ void writeRun(BlockImage& img, const sead::Framework105C64& fw) {
         e.u32(0x88, firstAddr + 0x88);
         e.u32(0x8C, firstAddr + 0x88);
         e.u32(0x90, 0);
-        e.u32(0x94, me);
-        e.u32(0x98, me);
+        e.u32(0x94, nodeAddr(first->node.prev));
+        e.u32(0x98, nodeAddr(first->node.next));
     }
 }
 

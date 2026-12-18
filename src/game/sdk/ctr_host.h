@@ -65,6 +65,14 @@ const ThreadStart* standInStartedThreads(int32_t* count);
 namespace nn {
 namespace os {
 uint64_t GetSystemTick();        // 0x0010DA24 (nn::os::Tick's constructor: the tick into an 8-byte value)
+// The ticks in a second, the word at 0x00715458 the static initializer 0x005B95F4 sets (its +0x08 and +0x10 the
+// largest and smallest tick spans).
+constexpr int64_t kTicksPerSecond = 268111856;
+// 0x00104338, nn::os::Thread::Sleep: 13,431 ns or more through svc 0x0A; less is a counted spin (0x00106348).
+void Sleep(int64_t ns);
+// A span of ticks as nanoseconds, inlined in 0x0049BCF4: the upper 64 bits of the 96-bit product of the span (its high
+// word signed) and 0x3_BAD34AEE (2^32 times 10^9 over the tick rate, rounded).
+int64_t TickSpanToNanoseconds(int64_t ticks);
 uint32_t GetCurrentThreadId();   // 0x0010EAE8 on the pseudo-handle 0xFFFF8000 (0x006B2DAC)
 int32_t GetCurrentThreadPriority();   // 0x0010F228 on the main thread's handle (0x00716124)
 // 0x00104248 (svc 0x08, the handle into the thread's object, the thread to the kernel), then 0x0010EAE8 on the thread

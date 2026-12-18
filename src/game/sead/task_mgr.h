@@ -88,6 +88,20 @@ public:
     // 0x0049D83C: the task killed, when the method tree's lock can be taken without waiting. That lock is not held
     // afterwards: the function releases it, held or not.
     void destroyTask(TaskBase* task);
+    // 0x0049D1E8 (into 0x0049D1EC), when the manager's lock can be had at once: the first request of the pool moved one
+    // step. With no task yet, its task made in the heaps it asks for, the heaps named after it, the task moved to state
+    // 1 (the Prepare Thread is told). With its task prepared (state 2), the task moved to state 4 and stored where the
+    // argument says, and the request back among the pool's free ones. Otherwise nothing.
+    void beforeCalc();
+    // 0x0049D8E0 (into 0x0049D8E4): node +0x130 called; then, when the lock can be had at once, each task of list 3
+    // whose kill was asked (+0x30 bit 1) and that canDestroy allows moved to state 6, and each task of list 5 detached
+    // and killed (the list read again each time).
+    void afterCalc();
+    // 0x0049D060, under the lock: true when the task's +0x30 has bits 1 and 2, it is in state 4 and it has no child
+    // left. With a first child it asks again of that child; while that answers true it asks again, of the same child
+    // (the original reads no next child), so such a tree never answers (docs/native-objects.md, "The wait for the first
+    // task").
+    bool canDestroy(TaskBase* task);
 
     CriticalSection cs;       // +0x04
     Framework* framework;     // +0x20

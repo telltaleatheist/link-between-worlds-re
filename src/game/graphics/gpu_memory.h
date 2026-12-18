@@ -158,6 +158,10 @@ public:
     uint8_t m12 = 0;                 // +0x12
     uint32_t gspHandle = 0;          // +0x14
     uint8_t m18 = 0;                 // +0x18
+    // +0x154, +0x158: the top and bottom screens' vblanks counted, each modulo 0x7FFFFFFF (0x006020AC, 0x006020F0);
+    // +0x15C, +0x160: a function each calls first with 0x400 or 0x401, when set
+    int32_t vblanks[2] = {0, 0};
+    void (*vblankCallbacks[2])(uint32_t) = {nullptr, nullptr};
     void (*timeoutCallback)() = nullptr;   // +0x170
     uint64_t timeoutTicks = 0;       // +0x178
     uint32_t driverBlock = 0;        // 0x00714830: the 3DS address of the 0x30FC bytes the driver's objects are in
@@ -191,6 +195,11 @@ uint32_t makeBlock(uint32_t commandBytes, uint32_t records);   // 0x00496204: th
 void appendRecord();                                        // 0x00601468
 void closeRecord(BlockNode* block, uint32_t record);        // 0x00602214
 void query(uint32_t code, uint32_t* out);                   // 0x006003D8
+// 0x006020AC (screen 0, the top) and 0x006020F0 (1): a screen's vblank counted, its callback told first.
+void countVBlank(int screen);
+// 0x005FF6E4: 0x400 and 0x401 the top's and the bottom's count, 0x402 the smaller (0x7FFFFFFE against 0, the count
+// that has not wrapped yet), anything else 0.
+int32_t vblankCount(uint32_t code);
 // 0x00600F80 to 0x0060102C, in the manager's start: the next record of the current block made a type-3 record over a
 // buffer of 0x8010 bytes the hook gives (`bufferAddress`, as the hook gave it). False when there was none.
 bool startDisplayRecord(uint32_t* bufferAddress);

@@ -666,5 +666,31 @@ void markListBlockRecord() {
     s.m18 = 1;
 }
 
+// 0x006020AC, 0x006020F0
+void countVBlank(int screen) {
+    State& s = State::instance();
+    if (void (*callback)(uint32_t) = s.vblankCallbacks[screen])
+        callback(screen ? 0x401 : 0x400);
+    const int32_t next = static_cast<int32_t>(static_cast<uint32_t>(s.vblanks[screen]) + 1u);
+    s.vblanks[screen] = next % 0x7FFFFFFF;
+}
+
+// 0x005FF6E4
+int32_t vblankCount(uint32_t code) {
+    const State& s = State::instance();
+    const int32_t top = s.vblanks[0], bottom = s.vblanks[1];
+    if (code == 0x400)
+        return top;
+    if (code == 0x401)
+        return bottom;
+    if (code != 0x402)
+        return 0;
+    if (top == bottom)
+        return top;
+    if ((top == 0x7FFFFFFE && bottom == 0) || (bottom == 0x7FFFFFFE && top == 0))
+        return 0x7FFFFFFE;
+    return bottom <= top ? bottom : top;
+}
+
 }  // namespace gpu
 }  // namespace albw

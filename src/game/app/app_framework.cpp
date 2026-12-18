@@ -177,6 +177,14 @@ void runFramework(StartUp& made) {
     made.framework->run(root, made.runArg, made.runArg2.m00, made.runArg2.m04);
 }
 
+void startFramework(StartUp& made) {
+    sead::Heap* root = sead::HeapMgr::sRootHeaps.count > 0 ? sead::HeapMgr::sRootHeaps.items[0] : nullptr;
+    made.framework->startRun(root, made.runArg, made.runArg2.m00, made.runArg2.m04);
+}
+
+// 0x00322460
+void AppFramework::frame() { notPorted(0x00322460); }
+
 // 0x00103198
 void AppFramework::selectDisplayMode(bool second) {
     nn::gx::setDisplayMode(second ? 0x702 : 0x700);

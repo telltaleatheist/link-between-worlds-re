@@ -1,7 +1,8 @@
-// The program: runs the game's start-up as far as it is ported (docs/native-objects.md, "The start-up") from the
-// player's dump (ALBW_DUMP: its code.bin's tables and its files, the sound archive among them) and prints the heap tree
-// it built, then opens an SDL3 window, lets the event queue run once, and quits. With SDL_VIDEO_DRIVER=dummy
-// and SDL_AUDIO_DRIVER=dummy it runs without a display or sound device.
+// The program: opens an SDL3 window, lets the event queue run once and closes it, then runs the game from the player's
+// dump (ALBW_DUMP: its code.bin's tables and its files, the sound archive among them): main's start-up, whose heap tree
+// it prints, then the framework's run, which never returns: the program ends where the ported code first stops, with
+// that stop's line and exit code (docs/native-objects.md, "The start-up"). With SDL_VIDEO_DRIVER=dummy and
+// SDL_AUDIO_DRIVER=dummy it runs without a display or sound device.
 #include <SDL3/SDL.h>
 
 #include <cstdio>
@@ -10,6 +11,7 @@
 
 #include "../game/app/app_framework.h"
 #include "../game/common/game_tables.h"
+#include "../game/graphics/gpu_memory.h"
 #include "../game/sound/sound_library.h"
 #include "../platform/audio/audio_output.h"
 #include "../platform/audio/game_sound_library.h"
@@ -37,6 +39,17 @@ int main() {
         std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return 1;
     }
+    SDL_Window* window = SDL_CreateWindow("A Link Between Worlds", 800, 480, 0);
+    if (!window) {
+        std::fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
+        SDL_Quit();
+        return 1;
+    }
+    SDL_Event ev;
+    while (SDL_PollEvent(&ev)) {
+    }
+    std::printf("window opened (video driver %s)\n", SDL_GetCurrentVideoDriver());
+    SDL_DestroyWindow(window);
     std::string why;
     if (!albw::enter_game_float_mode(&why)) {   // this thread runs the game's code: the 3DS's float mode, checked
         std::fprintf(stderr, "%s\n", why.c_str());
@@ -78,23 +91,20 @@ int main() {
     albw::sound::setSoundLibrary(&sound);
     albw_clock::GameClock clock(albw_clock::ClockConfig(), albw_ctr::startUpTickOrigin(SDL_GetTicksNS()));
     albw_ctr::installHost(&clock);
+    // Each logic step is one 3DS refresh: both screens' vblanks counted, as the GPU's interrupts count them
+    // (0x006020AC, 0x006020F0); the main loop's door reads them (0x005FF6E4).
+    clock.set_refresh_hook([](uint64_t) {
+        albw::gpu::countVBlank(0);
+        albw::gpu::countVBlank(1);
+    });
     albw::StartUp made = albw::runStartUp();
-    albw::runFramework(made);
-    std::printf("start-up ran through the framework's run to its slot +0x2C (0x00496678, not ported); the framework was %s\n",
-                made.framework ? "made" : "not made");
+    std::printf("main's start-up ran; the framework was %s\n", made.framework ? "made" : "not made");
     for (int32_t i = 0; i < sead::HeapMgr::sRootHeaps.count; ++i)
         printHeap(sead::HeapMgr::sRootHeaps.items[i], 1);
-    SDL_Window* window = SDL_CreateWindow("A Link Between Worlds", 800, 480, 0);
-    if (!window) {
-        std::fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
+    std::fflush(stdout);
+    if (!made.framework) {
         SDL_Quit();
         return 1;
     }
-    SDL_Event ev;
-    while (SDL_PollEvent(&ev)) {
-    }
-    std::printf("window opened (video driver %s)\n", SDL_GetCurrentVideoDriver());
-    SDL_DestroyWindow(window);
-    SDL_Quit();
-    return 0;
+    albw::runFramework(made);   // never returns
 }

@@ -338,6 +338,93 @@ void TaskMgr::destroyTask(TaskBase* task) {
     }
 }
 
+// 0x0049D1EC
+void TaskMgr::beforeCalc() {
+    if (!cs.tryLock())
+        return;
+    TaskCreateRequestPool* p = pool;
+    if (!p)
+        albw::originalFaults(0x0049D20C, "no pool of requests: its count is read through a null pointer");
+    TaskCreateRequest* request = nullptr;
+    if (p->requests.count > 0) {
+        if (ListNode* f = p->requests.front())
+            request = reinterpret_cast<TaskCreateRequest*>(reinterpret_cast<char*>(f) -
+                                                           offsetof(TaskCreateRequest, node));
+    }
+    if (request) {
+        TaskBase* task = request->task;
+        if (!task) {
+            // FIX (A): the original's array (0x0049D1EC's frame) keeps what the stack held in the words for root heaps
+            // past the count, as 0x0049D4A8's does (docs/fixes.md); ours are zero
+            TaskBase::MakeArg made;
+            makeTaskHeaps(made, request->arg);
+            task = makeTask(request->arg, made);
+            const int32_t count = HeapMgr::sRootHeaps.count;
+            if (count > 0 && !task)
+                albw::originalFaults(0x0049D2A0, "no task made: the original reads its heaps through null");
+            for (int32_t i = 0; i < count; ++i)
+                if (Heap* heap = task->made.heaps[i])
+                    heap->name = task->name.cstr();   // +0x14: the heap named after its task
+            request->task = task;
+            changeTaskState(task, 1);
+        } else if (task->m60 == 2) {
+            changeTaskState(task, 4);
+            if (request->arg.result)
+                *request->arg.result = task;
+            // The holders waiting for the task (+0x88): each told of it, then let go (0x0049D304, 0x0049D364). Nothing
+            // in the start-up adds one (the requests' linked objects stop at 0x0049DD80).
+            if (request->children.front() != request->children.end())
+                albw::notPorted(0x0049D304);
+            p->requests.erase(&request->node);   // 0x0010F1F8, then the count
+            request->task = nullptr;   // the word at +0x00 is the free list's link from here (see TaskCreateRequest)
+            request->freeNext = p->freeHead;
+            p->freeHead = request;
+        }
+    }
+    cs.unlock();
+}
+
+// 0x0049D8E4
+void TaskMgr::afterCalc() {
+    node130.call();   // 0x00490B60
+    if (!cs.tryLock())
+        return;
+    for (ListNode* n = lists[2].front(); n != lists[2].end();) {   // +0x44: the running tasks (state 4)
+        TaskBase* task = static_cast<TListMember<TaskBase>*>(n)->data;
+        n = n->next;
+        if (!(task->m30 & 2))
+            continue;
+        if (canDestroy(task))   // inlined: the same lock taken and let go around the same test
+            changeTaskState(task, 6);
+    }
+    while (lists[5].front() != lists[5].end()) {
+        TaskBase* task = static_cast<TListMember<TaskBase>*>(lists[5].front())->data;
+        task->detachCalc();            // slot +0x44
+        task->detachDraw();            // slot +0x48
+        task->treeNode.clearChildren();   // 0x0049FCE8
+        killTask(task);                // 0x0049D774
+    }
+    cs.unlock();
+}
+
+// 0x0049D060
+bool TaskMgr::canDestroy(TaskBase* task) {
+    cs.lock();
+    if ((task->m30 & 2) && (task->m30 & 4) && task->m60 == 4) {
+        for (;;) {
+            TreeNode* child = task->treeNode.child;
+            if (!child) {
+                cs.unlock();
+                return true;
+            }
+            if (!canDestroy(static_cast<TTreeNode<TaskBase*>*>(child)->data))
+                break;
+        }
+    }
+    cs.unlock();
+    return false;
+}
+
 // 0x0049E064
 void TaskMgr::makePrepareThreadAndFirstTask() {
     Heap* heap = heaps[heapIndex];

@@ -3108,5 +3108,23 @@ address	status	ported_where	reaching_tests	story	note
 001B80C0	full	src/game/graphics/holder_2330f8.h albw::display::Entry1B80C0::Entry1B80C0	startup_render_setup	ALBW-154	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_render_setup)
 0057F3D0	full	src/game/sead/framework.cpp sead::GameFrameworkCtr::screenTarget	startup_render_setup	ALBW-154	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_render_setup): every layer, both method-tree bytes; a method tree manager of another type is not reached
 0057FEF0	full	src/game/sead/framework.cpp sead::Framework105C64::screenTarget	startup_render_setup	ALBW-154	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_render_setup): every layer
-0010E0E0	full	src/game/graphics/display.cpp albw::display::Guarded::acquire	startup_gfx	ALBW-154	the display state's lock taken, as part of the render state update (0x0049F2C4) and the upload (0x00504ED0)
-0010E15C	full	src/game/graphics/display.cpp albw::display::Guarded::release	startup_gfx	ALBW-154	the display state's lock given back, as for 0x0010E0E0
+0010E0E0	full	src/game/graphics/display.cpp albw::display::Guarded::acquire	startup_gfx,startup_main_loop	ALBW-154	the display state's lock taken, as part of the render state update (0x0049F2C4) and the upload (0x00504ED0); and through the framework's callback 0x0010D3D0 and the wait 0x0048E7E4 (ALBW-117)
+0010E15C	full	src/game/graphics/display.cpp albw::display::Guarded::release	startup_gfx,startup_main_loop	ALBW-154	the display state's lock given back, as for 0x0010E0E0; and through the framework's callback 0x0010D3D0 and the wait 0x0048E7E4 (ALBW-117)
+00496678	full	src/game/sead/framework.cpp sead::Framework105C64::runLoop	startup_main_loop	ALBW-117	slot +0x2C: slot +0x58, then slot +0x60
+0048E7E4	full	src/game/sead/framework.cpp sead::Framework105C64::waitForFirstTask	startup_main_loop	ALBW-117	slot +0x58: the wait for the first task, 10 ms sleeps
+0049AD58	full	src/game/sead/framework.cpp sead::Framework105C64::mainLoop	startup_main_loop	ALBW-117	slot +0x60: the loop's door; its slot +0x64 for AppFramework is 0x00322460, not ported
+0049D1E8	full	src/game/sead/task_mgr.cpp sead::TaskMgr::beforeCalc	startup_main_loop	ALBW-117	the jump into 0x0049D1EC
+0049D1EC	partial	src/game/sead/task_mgr.cpp sead::TaskMgr::beforeCalc	startup_main_loop	ALBW-117	missing: the holders waiting on a request (0x0049D304 to 0x0049D3A8), which nothing in the start-up adds; ours stops there. The frame's two words: FIX (A)
+0049D8E0	full	src/game/sead/task_mgr.cpp sead::TaskMgr::afterCalc	startup_main_loop	ALBW-117	the jump into 0x0049D8E4
+0049D8E4	full	src/game/sead/task_mgr.cpp sead::TaskMgr::afterCalc	startup_main_loop	ALBW-117	list 2 (+0x44) for tasks asked to die, then list 5 killed
+0049D060	full	src/game/sead/task_mgr.cpp sead::TaskMgr::canDestroy	startup_main_loop	ALBW-117	a first child that may die is asked about again for ever (docs/discoveries.md)
+00490B60	full	src/game/sead/method_tree.cpp sead::MethodTreeNode::call	startup_main_loop	ALBW-117	reached only for the task manager's node: no lock, no children
+00490BD8	partial	src/game/sead/method_tree.cpp sead::MethodTreeNode::callRec	startup_main_loop	ALBW-117	missing: never run in the test (nothing puts a child under the task manager's node; the trees' own nodes are called from the frame, not ported)
+0010D3D0	full	src/game/sead/framework.cpp sead::GameFramework::callback10D3D0	startup_main_loop	ALBW-117	the display state's lock taken or let go
+004953F8	full	src/game/sead/method_tree.cpp sead::MethodTreeMgr49546C::pauseAll	startup_main_loop	ALBW-117	slot +0x18; the pause hooks at +0x48 are never set
+0049A02C	full	src/game/sead/method_tree.cpp sead::MethodTreeMgr49A188::pauseAll	startup_main_loop	ALBW-117	the pause hooks at +0x48 are never set
+005FF6E4	full	src/game/graphics/gpu_memory.cpp albw::gpu::vblankCount	startup_main_loop	ALBW-117	the codes 0x400, 0x401, 0x402 and others
+006020AC	full	src/game/graphics/gpu_memory.cpp albw::gpu::countVBlank	startup_main_loop	ALBW-117	the top screen's; counted once per clock step (src/app/main.cpp); the callbacks at +0x15C are never set
+006020F0	full	src/game/graphics/gpu_memory.cpp albw::gpu::countVBlank	startup_main_loop	ALBW-117	the bottom screen's; as 0x006020AC
+0049BCF4	full	src/game/sead/thread.cpp sead::Thread::sleep; src/game/sdk/ctr_host.cpp nn::os::TickSpanToNanoseconds	startup_main_loop	ALBW-117	ticks to nanoseconds, then nn::os's sleep
+00104338	full	src/game/sdk/ctr_host.cpp nn::os::Sleep	startup_main_loop	ALBW-117	a sleep below 13,431 ns returns at once (FIX (A), docs/fixes.md)

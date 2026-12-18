@@ -1,0 +1,131 @@
+"""The framework's way into its main loop, against the original in Unicorn after main and the framework's run
+(tests/objects/startup_run.py's operations; the 3DS kernel modelled on both sides): slot +0x2C (0x00496678), the wait
+for the first task (slot +0x58, 0x0048E7E4) with the task manager's two calls each pass (0x0049D1EC, 0x0049D8E4, and
+0x0049D060), the method tree's call (0x00490B60, 0x00490BD8) and the managers' pause (0x004953F8, 0x0049A02C), the
+display state's lock (0x0010E0E0, 0x0010E15C, through the framework's callback 0x0010D3D0), the sleep (0x0049BCF4,
+0x00104338), the vblank counts and their query (0x006020AC, 0x006020F0, 0x005FF6E4), and the loop's door (0x0049AD58)
+up to the game's frame (0x00322460, not ported: both stop there). The run's blocks are compared after every
+operation."""
+import startup_run
+from check import test
+
+ME = ['tests/differential/test_main_loop.py']
+NORMAL = {'prio': 0x30, 'id': 0x20, 'rom': 0x1000}
+FUNCTIONS = [(0x00496678, 44), (0x0048E7E4, 200), (0x0049AD58, 56), (0x0049D1E8, 4), (0x0049D1EC, 492),
+             (0x0049D8E0, 4), (0x0049D8E4, 288), (0x0049D060, 120), (0x00490B60, 120), (0x00490BD8, 88),
+             (0x0010E0E0, 124), (0x0010E15C, 108), (0x0010D3D0, 32), (0x004953F8, 116), (0x0049A02C, 348),
+             (0x005FF6E4, 124), (0x006020AC, 68), (0x006020F0, 72), (0x0049BCF4, 76), (0x00104338, 40),
+             (0x00106348, 16)]
+
+# The first task made by the test's maker, prepared and started (state 4, in the manager's list 2, the one afterCalc reads
+# for tasks asked to die): the pool's request taken, then given back.
+FIRST = ['rfac', 'bcalc', 'sleep 1', 'bcalc']
+
+OPS = [
+    # the display state's lock, taken twice and let go twice by the framework's callback
+    ['run', 'dcb 1', 'dcb 1', 'dcb 0', 'dcb 0', 'dcb 1', 'dcb 0'],
+    # the vblank counts and the query: each code, equal counts, either smaller, one wrapped to 0
+    ['run', 'vq 400', 'vq 401', 'vq 402', 'vq 403', 'vq 3ff', 'vset 5 3', 'vq 400', 'vq 401', 'vq 402', 'vset 3 5',
+     'vq 402', 'vset 7ffffffe 0', 'vq 402', 'vset 0 7ffffffe', 'vq 402', 'vset 7ffffffe 7ffffffe', 'vq 402',
+     'vset 7ffffffd 0', 'vq 402', 'vset 0 7ffffffd', 'vq 402', 'vset 80000000 1', 'vq 402', 'vset 7ffffffe 0',
+     'vset 1 80000000', 'vq 402', 'vset 7ffffffd 7ffffffe', 'vbl 0', 'vbl 1', 'vbl 0', 'vbl 1', 'vbl 1',
+     'vset ffffffff fffffffe', 'vbl 0', 'vbl 1'],
+    # ticks into nanoseconds: 10 ms of ticks, the edges of each word, spans below 0
+    ['run', 'tns 28e91e 0', 'tns 0 0', 'tns 1 0', 'tns ffffffff 0', 'tns 0 1', 'tns ffffffff ffffffff',
+     'tns 0 80000000', 'tns 12345678 9abcdef0', 'tns ffffffff 7fffffff', 'tns 80000000 0', 'tns 3a1c 0'],
+    # nn::os's sleep: just under the spin's limit, at it, a long one, one below 0
+    ['run', 'nsleep 3476', 'nsleep 0', 'nsleep ffffffff ffffffff', 'nsleep 3477', 'nsleep 0 1', 'sleep 1'],
+    # the method trees' roots paused and not
+    ['run', 'mpause 1', 'mpause 0', 'mpause 1', 'mpause 1'],
+    # beforeCalc: the first request's task made by the root task's maker (not ported: both stop there)
+    ['run', 'bcalc'],
+    # with the test's maker: made (state 1), not yet prepared, prepared, started and given back; then an empty pool
+    ['run', 'rfac', 'bcalc', 'bcalc', 'acalc', 'sleep 1', 'bcalc', 'bcalc', 'acalc'],
+    # the manager's method tree node paused each way: its method, its children, both
+    ['run', 'nflag 1', 'acalc', 'nflag 2', 'acalc', 'nflag 3', 'acalc'],
+    # a pool whose count is 0, or below 0
+    ['run', 'tpool 0', 'bcalc', 'tpool ffffffff', 'bcalc'],
+    # afterCalc on tasks asked to die: canDestroy each way, a task moved to state 6 and then killed
+    ['run'] + FIRST + ['cand 1', 'tbyte 30 2 1', 'cand 1', 'tbyte 30 4 1', 'cand 1', 'tbyte 30 6 1', 'cand 1',
+                       'acalc', 'acalc'],
+    ['run'] + FIRST + ['tbyte 30 2 1', 'acalc', 'tbyte 30 6 1', 'tbyte 60 5 1', 'acalc', 'tbyte 60 4 1', 'acalc'],
+    # a task asked to die in another list (3): afterCalc leaves it
+    ['run'] + FIRST + ['tbyte 30 6 1', 'ins 3 1', 'acalc'],
+    # a parent with a child that may not die yet: canDestroy asks the child once and answers false
+    ['run'] + FIRST + ['tcreate kind=2 fac=n e0s=800 e1n=1 e2n=1 e3n=1 par=1', 'tbyte 30 6 1', 'cand 1', 'acalc', 'tbyte 30 6 2', 'tbyte 60 3 2', 'cand 1',
+                       'acalc'],
+    # the wait for the first task with the test's maker, then the whole slot +0x2C to the game's frame
+    ['run', 'rfac', 'wait1', 'door'],
+    # the whole slot +0x2C on the root task's maker: both stop at it
+    ['run', 'door'],
+    # the wait with +0x28 already set: one pass, the task made and not yet prepared
+    ['run', 'fbyte 28 1', 'rfac', 'wait1'],
+]
+
+# Instructions no case can reach, each with its reason.
+LOCK_HELD = ('the manager\'s lock is never held by another thread when the main thread runs this: the Prepare Thread '
+             'takes it only between kernel calls that do not wait, and runs only while the main thread waits')
+NEVER_NULL = 'the pool\'s list is a circle through its own head: its front is never null'
+ROOT_HEAPS = 'there is always a root heap (the run has two)'
+EVERY_HEAP = ('the start-up\'s only request is main\'s, which asks for a heap in each root heap: no word of the made '
+              'task\'s array is null below the root heaps\' count')
+ONE_REQUEST = 'main\'s request, the only one, always has its result word (the manager\'s +0x94)'
+HOLDERS = ('no holder ever waits on a request in the start-up (the requests\' linked objects stop at 0x0049DD80); '
+           'ours stops at 0x0049D304')
+RECHECK = ('the flag tested again under the lock: only another thread could have cleared it since, and none touches '
+           'a task\'s flags')
+CHILD_LOOP = ('a child that may die makes the loop ask the same child again, forever (the original reads no next '
+              'child): no case can run it and return')
+NO_LOCK = 'the manager\'s method tree node (+0x130) is made with no lock (0x0049E510)'
+NO_CHILDREN = 'nothing puts a child under the manager\'s method tree node, so 0x00490BD8 is never called from it'
+NO_HOOK = 'no method tree node has a pause hook (+0x48): nothing in the code sets one (method_tree.h)'
+OVERRIDE = 'nothing sets the display state\'s function at +0x34 (0x0049F3DC leaves it null)'
+NOT_ZERO = ('the lock\'s owner is this thread only while its count is above 0: the leave that takes the count to 0 '
+            'clears the owner')
+CALLBACKS = ('nothing sets the GPU state\'s vblank callbacks (+0x15C, +0x160): the 4 KB before each of the 45 '
+             'literals of the state\'s address (0x0079CAB8) hold no store to either')
+FRAME = 'the loop\'s first call of the game\'s frame (0x00322460, not ported) stops both sides'
+
+
+def _waive():
+    w = []
+
+    def run(a, b):
+        w.extend((pc, 'run') for pc in range(a, b, 4))
+    run(0x0049D304, 0x0049D328)   # HOLDERS
+    run(0x0049D364, 0x0049D3A0)   # HOLDERS
+    run(0x00490B9C, 0x00490BC0)   # NO_CHILDREN
+    run(0x00490BD8, 0x00490C30)   # NO_CHILDREN
+    for at in (0x00495428, 0x0049A054, 0x0049A090, 0x0049A0CC, 0x0049A0FC, 0x0049A138):   # NO_HOOK
+        w.append((at, 'failed'))
+        run(at + 4, at + 0x18)
+    run(0x00495440, 0x00495444)   # NO_HOOK
+    run(0x0049A0E4, 0x0049A0E8)   # NO_HOOK
+    return w
+
+
+WAIVE = _waive() + [
+    (0x0049D204, 'held'), (0x0049D3C8, 'run'), (0x0049D3CC, 'run'),   # LOCK_HELD
+    (0x0049D900, 'failed'), (0x0049D904, 'held'), (0x0049DA00, 'run'),   # LOCK_HELD
+    (0x0049D224, 'failed'), (0x0049D228, 'failed'),   # NEVER_NULL
+    (0x0049D298, 'held'),     # ROOT_HEAPS
+    (0x0049D2A8, 'held'),     # EVERY_HEAP
+    (0x0049D2F8, 'failed'),   # ONE_REQUEST
+    (0x0049D334, 'held'), (0x0049D3A8, 'held'),   # HOLDERS
+    (0x0049D934, 'failed'),   # RECHECK
+    (0x0049D968, 'held'), (0x0049D0B4, 'held'),   # CHILD_LOOP
+    (0x00490B70, 'held'), (0x00490BC8, 'failed'), (0x00490BCC, 'run'), (0x00490BD0, 'run'),   # NO_LOCK
+    (0x00490B98, 'failed'),   # NO_CHILDREN
+    (0x00495458, 'held'), (0x0049A174, 'held'),   # NO_HOOK
+    (0x0010E0F0, 'failed'), (0x0010E0F4, 'run'), (0x0010E0F8, 'run'), (0x0010E0FC, 'run'),   # OVERRIDE
+    (0x0010E16C, 'failed'), (0x0010E170, 'run'), (0x0010E174, 'run'), (0x0010E178, 'run'),   # OVERRIDE
+    (0x0010E128, 'failed'), (0x0010E12C, 'failed'),   # NOT_ZERO
+    (0x006020BC, 'held'), (0x006020C0, 'held'), (0x00602100, 'held'), (0x00602104, 'held'),   # CALLBACKS
+    (0x0049AD88, 'run'),      # FRAME
+]
+
+
+@test('startup_main_loop', sources=startup_run.SOURCES + ME)
+def main_loop(c):
+    cases = [(NORMAL, o) for o in OPS]
+    startup_run.run(c, 'startup_main_loop', cases, waive=WAIVE, functions=FUNCTIONS)

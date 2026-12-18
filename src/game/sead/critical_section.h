@@ -24,6 +24,7 @@ public:
 
     void lock() { cs.Enter(); }     // 0x0010C0B8
     void unlock() { cs.Leave(); }   // 0x0010EEE0
+    bool tryLock() { return cs.TryEnter(); }   // 0x003CD8E0 (into nn::os's 0x003CD8E8)
 
     nn::os::CriticalSection cs;     // +0x10 (set up by 0x0010DEB0)
 };

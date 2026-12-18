@@ -293,4 +293,7 @@ void ThreadMgr::deleteSingleton_() {
     albw::notPorted(0x004A15B8);
 }
 
+// 0x0049BCF4
+void Thread::sleep(int64_t ticks) { nn::os::Sleep(nn::os::TickSpanToNanoseconds(ticks)); }   // 0x00104338
+
 }  // namespace sead

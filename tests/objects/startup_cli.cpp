@@ -3,6 +3,7 @@
 // one operation per line. Each operation is answered on its own line, "answer | state", in the format startup_run.py
 // reads from the original. A case whose operation stops the program (a fault of the original's, guarded) ends there,
 // with the message on stderr.
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -1449,7 +1450,7 @@ int main() {
             made.runArg2.m00 = uint32_t(n);
             made.runArg2.m04 = int32_t(m);
         } else if (op == "run") {   // the framework's run (0x00101288), to its slot +0x2C
-            albw::runFramework(made);
+            albw::startFramework(made);
             objtest::BlockImage image;
             objtest::writeRun(image, *fw);
             std::ostringstream printed;
@@ -1459,7 +1460,10 @@ int main() {
                 heaps.push_back(HeapMgr::sRootHeaps.items[i]);
         } else if (op == "send" || op == "quit" || op == "wait" || op == "qw" || op == "qw20" || op == "state" ||
                    op == "tbyte" || op == "treq" || op == "tentry" || op == "task" || op == "ins" || op == "lock" || op == "unlock" ||
-                   op == "tryjam" || op == "trydq" || op == "tpool" || op == "sleep") {
+                   op == "tryjam" || op == "trydq" || op == "tpool" || op == "sleep" || op == "bcalc" || op == "acalc" ||
+                   op == "cand" || op == "wait1" || op == "door" || op == "dcb" || op == "mpause" || op == "tns" ||
+                   op == "nsleep" || op == "vset" || op == "vbl" || op == "vq" || op == "rfac" ||
+                   op == "fbyte" || op == "nflag") {
             // After the run: the Prepare Thread and the first task driven (startup_run.py's thread_op)
             sead::TaskMgr* tm = fw->taskMgr;
             sead::DelegateThread* t = tm->prepareThread;
@@ -1490,6 +1494,68 @@ int main() {
                 taskAt(k)->made.heapAdjusted[n - 0x54] = uint8_t(m);
             else if (op == "tbyte" && n == 0x58)
                 taskAt(k)->made.heapIndex = int32_t(m);
+            else if (op == "tbyte" && n == 0x30)
+                taskAt(k)->m30 = (taskAt(k)->m30 & ~0xFFu) | uint32_t(m & 0xFF);
+            else if (op == "bcalc") {   // a task it makes is numbered and compared
+                const bool pending = tm->pool->requests.count > 0 && !request->task;
+                tm->beforeCalc();
+                if (pending && request->task)
+                    gExtra.push_back(static_cast<sead::NullFaderTask*>(request->task));
+            }
+            else if (op == "acalc") {
+                // The tasks it will kill: list 5's, and list 2's asked to die that may (canDestroy only locks and reads).
+                std::vector<sead::TaskBase*> dying;
+                for (sead::ListNode* e = tm->lists[5].front(); e != tm->lists[5].end(); e = e->next)
+                    dying.push_back(static_cast<sead::TListMember<sead::TaskBase>*>(e)->data);
+                for (sead::ListNode* e = tm->lists[2].front(); e != tm->lists[2].end(); e = e->next) {
+                    sead::TaskBase* t3 = static_cast<sead::TListMember<sead::TaskBase>*>(e)->data;
+                    if ((t3->m30 & 2) && tm->canDestroy(t3))
+                        dying.push_back(t3);
+                }
+                tm->afterCalc();
+                for (sead::NullFaderTask*& e : gExtra)
+                    for (sead::TaskBase* d : dying)
+                        if (e && static_cast<sead::TaskBase*>(e) == d)
+                            e = nullptr;
+            } else if (op == "nflag")
+                tm->node130.pauseFlag = uint32_t(n);
+            else if (op == "fbyte" && n == 0x28)
+                fw->m28 = uint8_t(m);
+            else if (op == "cand")
+                answer = hex(tm->canDestroy(taskAt(n)) ? 1 : 0);
+            else if (op == "wait1") {
+                const bool pending = tm->pool->requests.count > 0 && !request->task;
+                fw->waitForFirstTask();
+                // the first task, numbered and compared: given back to the manager's +0x94, or still the request's
+                auto* first = static_cast<sead::NullFaderTask*>(tm->m94 ? tm->m94 : pending ? request->task : nullptr);
+                if (first && std::find(gExtra.begin(), gExtra.end(), first) == gExtra.end())
+                    gExtra.push_back(first);
+            }
+            else if (op == "door")
+                fw->runLoop();
+            else if (op == "dcb") {   // the lock's count, and whether it has an owner
+                sead::GameFramework::callback10D3D0(int32_t(n));
+                const albw::display::DisplayState* ds = albw::display::DisplayState::sInstance;
+                answer = hex(uint32_t(ds->count)) + "," + (ds->owner ? "1" : "0");
+            }
+            else if (op == "mpause")
+                fw->methodTreeMgr->pauseAll(n != 0);
+            else if (op == "tns") {
+                const int64_t ticks = int64_t(uint64_t(n) | uint64_t(m) << 32);
+                answer = hex(uint64_t(nn::os::TickSpanToNanoseconds(ticks)));
+            } else if (op == "nsleep")
+                nn::os::Sleep(int64_t(uint64_t(n) | uint64_t(m) << 32));
+            else if (op == "vset") {
+                albw::gpu::State::instance().vblanks[0] = int32_t(n);
+                albw::gpu::State::instance().vblanks[1] = int32_t(m);
+            } else if (op == "vbl") {
+                albw::gpu::countVBlank(n ? 1 : 0);
+                answer = hex(uint32_t(albw::gpu::State::instance().vblanks[0])) + "," +
+                         hex(uint32_t(albw::gpu::State::instance().vblanks[1]));
+            } else if (op == "vq")
+                answer = hex(uint32_t(albw::gpu::vblankCount(uint32_t(n))));
+            else if (op == "rfac")
+                request->arg.factory = nullFaderMaker;
             else if (op == "sleep")
                 nn::os::SleepThread(int64_t(n));
             else if (op == "lock")

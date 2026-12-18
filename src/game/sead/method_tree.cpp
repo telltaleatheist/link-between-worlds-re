@@ -146,6 +146,40 @@ void MethodTreeNode::setPauseFlag(uint32_t flag) {
     unlock();
 }
 
+// 0x00490B60
+void MethodTreeNode::call() {
+    lock();
+    callRec();
+    unlock();
+}
+
+// 0x00490BD8. With no method the 3DS's node holds the empty delegate (0x006F7830), whose call (0x0068AF80) does nothing
+// without an object.
+void MethodTreeNode::callRec() {
+    if (!(pauseFlag & 1) && method)
+        method->invoke();
+    TreeNode* child = treeNode.child;
+    if (!child || (pauseFlag & 2))
+        return;
+    do {
+        MethodTreeNode* node = static_cast<TTreeNode<MethodTreeNode*>*>(child)->data;
+        node->callRec();
+        child = static_cast<TTreeNode<MethodTreeNode*>*>(child)->data->treeNode.next;
+    } while (child);
+}
+
+// 0x0049A02C
+void MethodTreeMgr49A188::pauseAll(bool pause) {
+    for (MethodTreeNode* n : {&rootCalc, &topRootDraw, &btmRootDraw})
+        n->setPauseFlag(pause ? 3 : 0);
+}
+
+// 0x004953F8
+void MethodTreeMgr49546C::pauseAll(bool pause) {
+    MethodTreeMgr49A188::pauseAll(pause);
+    rightRootDraw.setPauseFlag(pause ? 3 : 0);
+}
+
 // 0x0048E8AC: the lock joins the heap holding the manager (0x0010B830).
 MethodTreeMgr::MethodTreeMgr(uint32_t address3ds) : cs(address3ds + 0x04) {}
 

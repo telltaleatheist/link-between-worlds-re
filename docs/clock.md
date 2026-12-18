@@ -1,7 +1,8 @@
 # The game's clock
 
-`src/platform/clock/` decides when the game runs a logic step (decision #812). Not called by the game yet; the platform
-layer will call it from its frame loop, and the engine's vblank wait will be fed by its refresh hook
+`src/platform/clock/` decides when the game runs a logic step (decision #812). The game reads its system tick from it
+(`albw_ctr::installHost`), and its refresh hook counts both screens' vblanks (`src/app/main.cpp`, ALBW-117); nothing runs
+its steps yet: the platform layer will call it from its frame loop, and the engine's vblank wait will be fed by that hook
 (`docs/platform-replacements.md`, section 4, graphics timing).
 
 ## What it does

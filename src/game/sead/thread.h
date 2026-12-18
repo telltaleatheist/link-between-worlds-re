@@ -51,6 +51,10 @@ struct OsThreadObject {
 // sead::Thread (vtable 0x006F751C, a second vtable at +0x18). Only what the start-up writes is here.
 class Thread : public IDisposer {
 public:
+    // 0x0049BCF4: the calling thread sleeps `ticks` of the system tick, as nanoseconds (nn::os::TickSpanToNanoseconds)
+    // through nn::os::Thread::Sleep.
+    static void sleep(int64_t ticks);
+
     // What sead::Thread's constructor 0x0049BEAC is given besides the name and the heap.
     struct Params {
         int32_t priority = 0;       // +0x84: sead's priority (0x0010F88C counts from the 3DS's)

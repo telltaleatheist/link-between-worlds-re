@@ -22,6 +22,8 @@ public:
 
     explicit AppFramework(const CreateArg& arg);   // 0x00102070
     ~AppFramework() override;   // 0x0054D2A8 (vtable slot 0): not ported, stops the program
+    // Slot +0x64, the game's frame (0x00322460; the base's 0x0049A944 is not in this vtable): not ported.
+    void frame() override;
     // 0x00103198: the top screen's display mode, 0x702 when asked with true, else 0x700 (it reads nothing of the
     // framework it is given).
     static void selectDisplayMode(bool second);
@@ -66,8 +68,11 @@ struct StartUp {
 StartUp runStartUp();
 
 // 0x00101288: the framework's run (slot +0x10, 0x004A12E0) given the first root heap, the run's arguments and the
-// framework: its method tree manager and task manager made, as far as ported (sead::Framework105C64::run).
-void runFramework(StartUp& made);
+// framework: its method tree manager and task manager made, the wait for the first task, then the main loop, which
+// never returns (sead::Framework105C64::run); the program ends where the ported code first stops.
+[[noreturn]] void runFramework(StartUp& made);
+// The same run up to its call of slot +0x2C (0x004A13A8), for the tests, which go on from there by steps.
+void startFramework(StartUp& made);
 
 }  // namespace albw
 

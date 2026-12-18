@@ -71,6 +71,11 @@ public:
     void setPauseFlag(uint32_t flag);
     void lock();     // 0x0010961C: the shared lock, when there is one
     void unlock();   // 0x00109698
+    // 0x00490B60: under the shared lock, callRec.
+    void call();
+    // 0x00490BD8: the node's method unless its pause flag has bit 0, then, unless it has bit 1, each child's callRec in
+    // order (the next one read from the child after its call).
+    void callRec();
 
     TTreeNode<MethodTreeNode*> treeNode;   // +0x10: its data (+0x20) is the node itself
     SafeString name;                       // +0x24
@@ -89,6 +94,8 @@ class MethodTreeMgr {
 public:
     explicit MethodTreeMgr(uint32_t address3ds);   // 0x0048E8AC
     virtual ~MethodTreeMgr() = default;
+    // Slot +0x18: the roots paused or not (0x006F562C's slot is the pure-virtual call at 0x00100ABA).
+    virtual void pauseAll(bool pause) = 0;
     MethodTreeMgr(const MethodTreeMgr&) = delete;
     MethodTreeMgr& operator=(const MethodTreeMgr&) = delete;
 
@@ -99,6 +106,9 @@ public:
 class MethodTreeMgr49A188 : public MethodTreeMgr {
 public:
     explicit MethodTreeMgr49A188(uint32_t address3ds);   // 0x0049A188
+
+    // Slot +0x18 (0x0049A02C): the pause flag of RootCalc, TopRootDraw and BtmRootDraw set to 3 when `pause`, else 0.
+    void pauseAll(bool pause) override;
 
     MethodTreeNode rootCalc;          // +0x020 "sead::RootCalc"
     MethodTreeNode sysCalc;           // +0x070 "sead::SysCalc", under RootCalc
@@ -124,6 +134,9 @@ public:
     static MethodTreeMgr49546C* create(Heap* heap);
 
     explicit MethodTreeMgr49546C(uint32_t address3ds);   // 0x0049546C
+
+    // Slot +0x18 (0x004953F8): the base's, then RightRootDraw's flag the same way.
+    void pauseAll(bool pause) override;
 
     MethodTreeNode rightRootDraw;       // +0x394 "sead::RightRootDraw"
     MethodTreeNode rightSysDraw;        // +0x3E4 "sead::RightSysDraw", under RightRootDraw (third)

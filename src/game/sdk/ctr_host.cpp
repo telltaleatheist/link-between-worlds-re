@@ -106,6 +106,26 @@ uint32_t StartThread(const albw::sdk::ThreadStart& start) {
 void WaitThread(uint32_t handle) { albw::sdk::kernel::waitThread(handle); }
 void CloseThread(uint32_t handle) { albw::sdk::kernel::closeThread(handle); }
 void SleepThread(int64_t ns) { albw::sdk::kernel::sleepThread(ns); }
+int64_t TickSpanToNanoseconds(int64_t ticks) {
+    constexpr uint32_t kLow = 0xBAD34AEE;
+    const uint64_t t = static_cast<uint64_t>(ticks);
+    const uint32_t lo = static_cast<uint32_t>(t), hi = static_cast<uint32_t>(t >> 32);
+    const uint64_t ns = (static_cast<uint64_t>(hi * 3u) << 32) + ((static_cast<uint64_t>(lo) * kLow) >> 32) +
+                        static_cast<uint64_t>(static_cast<int64_t>(static_cast<int32_t>(hi)) * kLow) +
+                        static_cast<uint64_t>(lo) * 3u;
+    return static_cast<int64_t>(ns);
+}
+
+// 0x00104338
+void Sleep(int64_t ns) {
+    if (ns >= 0x3477) {
+        SleepThread(ns);   // 0x00106394
+        return;
+    }
+    // FIX (A): the original spins in 0x00106348 for a count worked out from the 3DS's clock (two a loop); a host's
+    // spin of that count is no time at all, and no game thread can run meanwhile on the one core either way, so ours
+    // returns at once (docs/fixes.md)
+}
 }  // namespace os
 
 namespace fs {

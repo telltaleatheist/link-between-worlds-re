@@ -502,6 +502,51 @@ Also: the managers' teardown (the destructors listed above, 0x00102130 unmountin
 RomFS work size worked out from the RomFS (0x0010DC6C). The Prepare Thread's body and the 3DS thread services are ported
 ("Threads", ALBW-127), up to the task root's prepare (0x004ECA48, ALBW-134).
 
+### The wait for the first task and the main loop's door (ALBW-117)
+
+The run's last call, slot +0x2C (0x00496678), calls slot +0x58 and then slot +0x60, which never returns. Ported in
+`src/game/sead/framework.cpp` (`runLoop`, `waitForFirstTask`, `mainLoop`), with the pieces they call:
+- **slot +0x58** (0x0048E7E4, sead's GameFramework's): each pass takes the display state's lock (the object at
+  0x00715160: 0x0010E0E0, a lock counted per thread, slot +0x44 when first taken), runs the task manager's beforeCalc
+  (0x0049D1E8, 0x0049D1EC) and afterCalc (0x0049D8E0, 0x0049D8E4), lets the lock go (0x0010E15C), and stops once the
+  manager's +0x94 holds the first task or the framework's +0x28 is set; otherwise it sleeps 10 ms of the system tick
+  (the rate at 0x00715458, which the static initializer 0x005B95F4 sets to 268,111,856, times 10 over 1000 through
+  0x0011624C, then 0x0049BCF4, 0x00104338). After the loop the method trees' roots are unpaused (slot +0x18 with false:
+  0x004953F8, 0x0049A02C, each root's flag 0 under the manager's lock) and +0x28 set;
+- **beforeCalc** takes the manager's lock only if it is free (0x003CD8E0). The first request in the pool's list: with no
+  task yet, its heaps and task are made (0x0049CEC8, 0x0049D3D8), each of its heaps below the root heaps' count named
+  after the task, and the task moved to state 1, which wakes the Prepare Thread. Once the Prepare Thread has put it in
+  state 2, the task goes to state 4, the request's result word (main's: the manager's +0x94) gets it, the holders
+  waiting on the request are told (0x0049D304; none in the start-up: ours stops there), the request leaves the list
+  (0x0010F1F8, the count by hand), gets the vtable 0x006F550C at +0x84 again and goes back on the free list;
+- **afterCalc** calls the manager's own method tree node (+0x130: 0x00490B60, with no lock and the empty delegate), then,
+  with the lock free, walks list 2 (+0x44, the running tasks): a task asked to die (+0x30 bits 2 and 4) in state 4 whose
+  first child may not die stays; with no child it goes to state 6 (list 5). Every task in list 5 is then detached
+  (slots +0x44, +0x48), its tree node's children cleared (0x0049FCE8) and killed (0x0049D774). See the discoveries for
+  0x0049D060, which never moves past a first child that may die;
+- **slot +0x60** (0x0049AD58): +0xA0 is the vblank count 0x005FF6E4 gives for 0x402 (the smaller of the two screens'
+  counts, with the wrap from 0x7FFFFFFE to 0 handled), +0xB0 and +0xB8 the system tick read twice, then slot +0x64 for
+  ever. The game's framework (AppFramework, vtable 0x006E0850) has its own slot +0x64, 0x00322460, not sead's 0x0049A944:
+  the port stops there.
+
+**Timing.** The tick the loop reads is the game clock's (`src/platform/clock`, decision #812, installed by
+`albw_ctr::installHost`), and each clock step counts both screens' vblanks (0x006020AC, 0x006020F0, as the GPU's
+interrupts do; `src/app/main.cpp` sets the hook). Nothing drives the clock's steps yet: the frame's wait for the refresh,
+inside 0x00322460, will.
+
+**Where the program stops.** `albw_native` runs main's start-up and the run to slot +0x2C, then stops in the first pass
+of the wait: the first request's factory is the root task's (0x00103C10, not ported). With it ported, the root task's
+prepare (0x004ECA48) comes next, on the Prepare Thread.
+
+**The test** (`startup_main_loop`, `tests/differential/test_main_loop.py`) runs the operations of
+`tests/objects/startup_run.py` after the run on both sides: the lock taken and let go (with its count), the vblank
+counts and the query at their edges, ticks to nanoseconds, nn::os's sleep, the pause, beforeCalc and afterCalc on the
+first task made by the test's maker through its states, canDestroy each way, a task in another list, a parent with a
+child, the manager's node paused each way, the wait (with and without +0x28) and the whole slot +0x2C to the game's
+frame. The task made in beforeCalc copies two words of 0x0049D1EC's frame (the FIX (A) row for 0x0049D4A8): the test
+zeroes the stack first. A task killed leaves its address at the manager's +0x94 in both; ours cannot name it and the
+test leaves that word out. The branches no case reaches are listed in the test with their reasons.
+
 ### The scene tasks the root task registers (ALBW-135, part b)
 
 The root task's prepare registers two task factories, 0x006887E0 and 0x0068821C (`src/game/sead/task_scene.h`). Each takes
