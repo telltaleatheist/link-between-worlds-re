@@ -580,8 +580,8 @@ original code not yet ported.
 |---|---|---|---|---|
 | 148-A | 7.2 | 31 | 10983C (504C5C, 10BAB4, 580844, 16E5A0, 505094, 2330F8, 232CA8) | render manager `0x00504C5C`, the 0x4C-byte sub-object, `0x0016E5A0`, `0x00505094` and the two small singletons it makes (`0x002330F8`, `0x00232CA8`) |
 | 148-B | 5.9 | 22 | 12F77C (2E38E0, 2E2F78, 10B954) | singleton `0x0070B960` (0x2C34 B) with its 0x132A20 constructor, `0x002E2F78` with the 0xA0000-byte heap |
-| 148-C | 7.7 | 20 | 3F8600 (3F8500) | the font/model resource parsers (`0x003F8600`, `0x003F8500`, tags `MATC`) the render managers load |
-| 148-D | 9.2 | 20 | 2E32DC (272570, 2738F4, 16A878, 1B8C78, 2701E0) + 16D9C0 (16CF38) | singleton `0x0070BC60` (0x7CDC B) and what its start `0x002738F4` builds, `0x002701E0`/`0x0027139C` (named asset paths) |
+| 148-C | 7.7 | 20 | 3F8600 (3F8500) | the object `0x003F8600` builds from a stream (the large constructor `0x003F6FF4`, its per-frame update `0x003F77B4`, and helpers that use a linear congruential generator, multiplier `0x41C64E6D`, and the table at `0x006BE07C`); `0x003F8500` stores a word into its eight-slot table. Called by 148-B's `0x002E2F78`, so 148-C goes first |
+| 148-D | 9.2 | 20 | 2E32DC (272570, 2738F4, 16A878, 1B8C78, 2701E0) + 16D9C0 (16CF38) | singleton `0x0070BC60` (0x7CDC B) and what its start `0x002738F4` builds, `0x002701E0`/`0x0027139C` (named asset paths), and the loader `0x003F8674` for a binary resource (tag `MATC`, 3,780 B, flag F), which the table lists under owner `0x002E2F78` but which this story's walk reaches |
 | 148-E | 7.8 | 23 | 2C2D00 (4CE68C, 4CF478, 584CA8, 564ABC) | `0x002C2574`'s block builder `0x002C2610` and the lists under `0x004CE68C` |
 | 148-F | 7.1 | 30 | 16A2FC (16A2A4, 16A02C, 27139C, 16B550, 16C9B0, 3FA02C) | singleton `0x0070BB18` (0xFAC B) with its constructor `0x0016C9B0` and the colour arrays |
 | 148-G | 7.1 | 16 | 3F9B70 (3FA6B0, 26FCE8, 50450C, 2C2574, 1E06D0) | `0x0050450C`/`0x002C2574` singletons, `0x001E06D0`'s resource record (ported) and the GPU buffer setups `0x003F9B70` |
