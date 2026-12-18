@@ -17,6 +17,7 @@
 
 #include "../../src/game/app/app_framework.h"
 #include "../../src/game/sdk/ctr_host.h"
+#include "../../src/game/sead/exp_heap.h"
 #include "../../src/game/sound/sound_effects.h"
 #include "../../src/game/sound/sound_parts.h"
 #include "../../src/platform/audio/game_sound_library.h"
@@ -188,8 +189,27 @@ static void test_gamesound_heap() {
         o.lib.makeSoundHeap(player, uint32_t(bytes), nullptr);
         o.lib.loadData(o.data, group);
         CHECK(o.lib.saveHeapState(player) == -1, "a heap the group fills has no room for a level: -1");
-        o.lib.makeSoundHeap(player, 0, nullptr);
-        CHECK(o.lib.saveHeapState(player) == -1, "nor has an empty heap");
+    }
+    // the size the game passes, 0 (seen on the emulator reference at 0x00495760): all the game's heap can give
+    {
+        Opened o;
+        snd::Part10B64C player(0);
+        sead::Heap* root = sead::HeapMgr::sRootHeaps.items[0];
+        sead::Heap* audio = sead::ExpHeap::create(0x200000, "test sound heap", root, 1, false);
+        CHECK(audio != nullptr, "a game heap for the sound heap");
+        if (audio) {
+            o.lib.makeSoundHeap(player, 0, audio);
+            const uint32_t size = o.lib.soundHeap() ? o.lib.soundHeap()->size() : 0;
+            CHECK(size > 0x200000 - 0x200 && size < 0x200000, "a size of 0 takes nearly all of the game's heap");
+            CHECK(audio->getMaxAllocatableSize(0x20) < 0x100, "and the game's heap is left with almost nothing");
+            o.lib.loadData(o.data, group);
+            CHECK(o.lib.refusedLoads().empty() == (bytes <= size) && o.lib.saveHeapState(player) == 1,
+                  "GROUP_STATIC loads into it when it fits, and the first level is 1");
+            o.lib.makeSoundHeap(player, 0, audio);   // a full game heap: no room for the heap object
+            CHECK(player.soundHeap == nullptr && o.lib.soundHeap() == nullptr,
+                  "with no room for the heap object, none is made");
+            audio->destroy();
+        }
     }
     {
         Opened missing("rom:/none");

@@ -5,6 +5,7 @@
 #include "mixer/mixer.h"
 #include "game/common/not_ported.h"
 #include "game/sound/sound_effects.h"
+#include "game/sead/heap.h"
 #include "game/sound/sound_parts.h"
 
 namespace albw_audio {
@@ -237,7 +238,22 @@ void GameSoundLibrary::setUpPlayer(albw::sound::Part10B64C& player, const albw::
     player.players = players_.empty() ? nullptr : players_.data();
 }
 
-void GameSoundLibrary::makeSoundHeap(albw::sound::Part10B64C& player, uint32_t size, sead::Heap*) {
+// 0x00495760 and the sound heap's constructor 0x00494510: the heap object (0x30 bytes, aligned to 0x20) and then its
+// memory are taken from the game's heap, so that heap is left as on the 3DS. A size of 0, which the game passes (seen
+// on the emulator reference at 0x00495760), takes all the heap can give at that alignment less 0x20. With no heap, the
+// current one (0x0049454C).
+void GameSoundLibrary::makeSoundHeap(albw::sound::Part10B64C& player, uint32_t size, sead::Heap* heap) {
+    if (!heap)
+        heap = sead::HeapMgr::getCurrentHeap();
+    if (heap && !sead::allocFromHeap(0x30, heap, 0x20, 0)) {   // no room for the object: none made (0x00495784)
+        heap_.reset();
+        player.soundHeap = nullptr;
+        return;
+    }
+    if (heap && size == 0)
+        size = heap->getMaxAllocatableSize(0x20) - 0x20;
+    if (heap && !sead::allocFromHeap(size, heap, 0x20, 0))
+        size = 0;   // the heap made over no memory: no room for anything
     heap_.reset(new GameSoundHeap(size));
     player.soundHeap = heap_.get();
 }

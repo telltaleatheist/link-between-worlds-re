@@ -14,7 +14,8 @@ ROOT = native.ROOT
 _DIRS = ['src/apps/viewer', 'src/platform/assets', 'src/platform/audio', 'src/platform/audio/mixer', 'src/platform/clock', 'src/platform/fs',
          'src/platform/gfx/combiner', 'src/platform/gfx/cpu_render', 'src/platform/gfx/lighting', 'src/platform/gfx/shader', 'src/platform/gfx/texture', 'src/platform/input', 'src/platform/settings', 'src/platform/system',
          'src/platform/text', 'src/platform/ui', 'src/game/streetpass', 'tests/viewer']
-_SKIP = {'src/apps/viewer/main.cpp'}          # the program's own main
+# the program's own main; the game's sound library, which the game program builds over the game's code (albw_native)
+_SKIP = {'src/apps/viewer/main.cpp', 'src/platform/audio/game_sound_library.h', 'src/platform/audio/game_sound_library.cpp'}
 _ENGINE = ['src/game/engine/texcoord_math', 'src/game/engine/projection_math', 'src/game/engine/camera_math', 'src/game/engine/mtx_math', 'src/game/engine/viewport_math']
 _EXTRA = ['tests/fs/image_builder.h', 'tests/native/quiet_faults.h', 'tests/audio/sound_tests.cpp', 'tests/assets/message_tests.cpp', 'tests/assets/byaml_tests.cpp', 'tests/assets/model_tests.cpp',
           'src/crt/game_sine.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h', 'src/crt/arm_mul_fz.h',

@@ -846,9 +846,9 @@ with L above 0 it pops every section above L, each disposing what was loaded int
 again and pushes a section, so the next save answers L + 1. GROUP_STATIC is loaded before the prepare's save, so it stays
 in the first section, under every level the game keeps.
 
-**Not checked:** the sound heap's size. The holder's +0x0C is what the set-up makes the heap with (`0x004992F4`); its
-constructor (`0x001097A4`) leaves it 0 and a scan of the code for stores to it through the singleton's +0x2C found
-none. With 0 our heap has no room: GROUP_STATIC is refused and the level is -1. ALBW-117's run shows what the game
-passes; a stop at `0x00495760` on the emulator reference would too (tried on 2026-12-18 with a second emulator in a
-fresh home folder: its debugger did not come up).
+**The sound heap's size** (checked on 2026-12-18): the holder's +0x0C, which the set-up hands to `0x00495760`, is 0
+from its constructor (`0x001097A4`), and the emulator reference stopped at `0x00495760` shows the game passing 0 (r1)
+with the audio heap in r2. The heap's constructor (`0x00494510`) takes a size of 0 as all the given heap can give at
+0x20 alignment, less 0x20 (its slot +0x3C, then `0x0010CEE0`), after the 0x30 bytes of the heap object itself
+(`0x0010CF28`). Ours does the same from the game's heap (gamesound_heap), so the audio heap is left as on the 3DS.
 
