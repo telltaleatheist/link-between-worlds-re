@@ -52,11 +52,14 @@ import arm_original  # noqa: E402
 import native  # noqa: E402
 import objects_run  # noqa: E402
 import block_compare  # noqa: E402
+import startup_gfx  # noqa: E402
 import startup_sound  # noqa: E402
+import gpumem_run  # noqa: E402
 
 ROOT = native.ROOT
 GAME = ['src/game/app/app_framework.cpp', 'src/game/app/main_singletons.cpp', 'src/game/app/resource_root.cpp',
-        'src/game/common/not_ported.cpp', 'src/game/graphics/gx_allocator.cpp', 'src/game/sdk/ctr_host.cpp',
+        'src/game/common/not_ported.cpp', 'src/game/graphics/display.cpp', 'src/game/graphics/gpu_memory.cpp',
+        'src/game/graphics/gpu_start.cpp', 'src/game/graphics/gx_allocator.cpp', 'src/game/sdk/ctr_host.cpp',
         'src/game/sdk/gx.cpp', 'src/game/sdk/os_memory.cpp', 'src/game/sead/disposer.cpp', 'src/game/sead/exp_heap.cpp',
         'src/game/sead/file_device.cpp', 'src/game/sead/framework.cpp', 'src/game/sead/heap.cpp',
         'src/game/sead/list.cpp', 'src/game/sead/method_tree.cpp', 'src/game/sead/ptr_array.cpp',
@@ -69,6 +72,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
                          'src/game/app/app_framework.h', 'src/game/app/main_singletons.h',
                          'src/game/app/resource_root.h', 'src/game/common/not_ported.h',
+                         'src/game/graphics/display.h', 'src/game/graphics/gpu_memory.h', 'src/game/graphics/gpu_start.h',
                          'src/game/graphics/gx_allocator.h', 'src/game/sdk/ctr_host.h', 'src/game/sdk/gx.h',
                          'src/game/sdk/os_memory.h', 'src/game/sead/critical_section.h', 'src/game/sead/disposer.h',
                          'src/game/sead/exp_heap.h', 'src/game/sead/file_device.h', 'src/game/sead/framework.h',
@@ -80,6 +84,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/sound/sound_system.h', 'tests/objects/sound_image.h',
                          'tests/objects/startup_sound.py']
 
+EXIT_NOT_PORTED = 90         # albw::notPorted's
 EXIT_ORIGINAL_FAULTS = 91   # albw::originalFaults' exit code (src/game/common/not_ported.h)
 MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not taken
 DEVICE, DEVICE_SIZE = 0x14000000, 0x3850000     # the device memory main sizes (os_memory.cpp's figures)
@@ -101,7 +106,9 @@ THREAD_MGR, RANDOM, RESOURCE_MGR, FILE_DEVICE_MGR, FRAMEWORK = 0x00715430, 0x007
 GX_ALLOCATOR, RESOURCE_ROOT, SINGLETON_B0, SINGLETON_88 = 0x0070BB50, 0x00712538, 0x007125B0, 0x00712588
 SINGLETON_WORD = 0x00712468 + 8                   # main's copy of the second singleton
 GX_STATE, DISPLAY = 0x00715918, 0x0079CAB8        # the SDK's graphics state (+1 the VRAM flag) and display state
-GFX_MEMORY = 0x00322CF4                           # the framework's slot +0x98: skipped
+GFX_MEMORY = 0x00322CF4                           # the framework's slot +0x98: the GPU's memory manager
+MGR = 0x0079CAB8                                   # the GPU manager's object (+0x10: started, +0x11: busy)
+SIZES = arm_original.HEAP + 0x500                  # the two screens' sizes, for 'gfx'
 SOUND = startup_sound.SOUND                       # the sound system's start
 SOUND_PTR = 0x00711F50                            # its instance and disposer
 IDENTITY = 0x007A96F0                             # the 3x4 identity the static initializer 0x005A8630 writes
@@ -195,17 +202,24 @@ class _Original:
         from unicorn import arm_const as A
         self.o, self.uc, self.A, self.code = o, o.uc, A, code
         self.calls, self.queues, self.skipped = [], {}, []
+        self.gsp_ok = True
+        self.sizes = [400.0, 240.0, 320.0, 240.0]
         self.answers = {}
         self.tick = 0
         handlers = {0x0010DA24: self.on_tick, 0x0010EAE8: self.on_thread_id, 0x0010F228: self.on_priority,
                     0x001103B0: self.on_queue, 0x00108010: self.on_fs_init, 0x0010D0F4: self.on_rom_size,
-                    0x0010D150: self.on_mount, GFX_MEMORY: self.on_gfx_memory, 0x001022A0: self.on_using,
-                    0x00101DC4: self.on_control_memory, 0x0010A98C: self.on_panic, THREAD_CREATE: self.on_thread_create, LOCK: None, UNLOCK: None}
+                    0x0010D150: self.on_mount, 0x001022A0: self.on_using,
+                    0x00101DC4: self.on_control_memory, 0x0010A98C: self.on_panic, THREAD_CREATE: self.on_thread_create, LOCK: None, UNLOCK: None,
+                    0x003E31E4: self.on_gsp_zero, 0x003E3B9C: self.on_gsp_one, 0x003E3C74: self.on_gsp_zero,
+                    0x003E3C28: self.on_gsp_nop, 0x003E3B68: self.on_gsp_nop, 0x006019B4: self.on_gsp_nop,
+                    0x003E336C: self.on_gsp_wait, 0x003E3F00: self.on_gsp_lock, 0x003E3F10: self.on_gsp_unlock,
+                    0x0060226C: self.on_gsp_send, 0x004995A4: self.on_unported, 0x00499590: self.on_unported}
         self.patched = {a: o.read(a, 4) for a in handlers}
         for a in handlers:
             o.write(a, struct.pack('<I', BX_LR))
         self.hooks = [self.uc.hook_add(UC_HOOK_CODE, self._wrap(h), None, a, a) for a, h in handlers.items() if h]
         self.hooks.append(self.uc.hook_add(UC_HOOK_INTR, self.on_interrupt))
+        self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._wrap(self.on_clear), None, 0x00110490, 0x00110490))
         self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._wrap(self.on_task_first), None, TASK_FIRST, TASK_FIRST))
         self.fw3ds, self.bl, self.created = 0, '', 0
         self.mapped = []
@@ -214,6 +228,10 @@ class _Original:
         self.saved = o.read(arm_original.DATA, arm_original.up(arm_original.DATA_SIZE) + arm_original.up(arm_original.BSS_SIZE))
         self.zeros = bytes(DEVICE_SIZE)
         self.sound = startup_sound.SoundStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE)
+        self.gfx = startup_gfx.GfxStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE, lambda text: self.calls.append(text),
+                                        startup_sound.heaps)
+        self.gfx.screens = self.screens
+        self.gpu = gpumem_run._Original(o)
         self.uc.ctl_flush_tb()
 
     def map(self, at, size):   # the pages not mapped yet (an earlier test in this process may have mapped some)
@@ -231,6 +249,7 @@ class _Original:
             page = end
 
     def close(self):
+        self.gfx.close()
         self.sound.close()
         for h in self.hooks:
             self.uc.hook_del(h)
@@ -309,6 +328,36 @@ class _Original:
         self.skipped.append('gfx%x,%x,%g,%g,%g,%g,%x' % (self.reg(0), self.reg(1), f(self.reg(2)), f(self.reg(2) + 4),
                                                          f(self.reg(3)), f(self.reg(3) + 4), self.stack(0)))
 
+    # The GPU service and the register layer, which ours has as the GpuDriver (docs/fixes.md): they answer as a working GPU
+    # would and the ones that ours calls once are logged as the CLI's driver logs them.
+    def on_clear(self):   # the memory clear (0x00110490): on the 3DS an address below the data is the code (read-only) or unmapped
+        if self.reg(0) < 0x00710000:
+            raise Fault('fault@1104a8')
+
+    def on_unported(self):   # the unused memory hooks' own code (0x004995A4, 0x00499590): ours stops there
+        raise Fault('unported@%x' % self.uc.reg_read(self.A.UC_ARM_REG_PC))
+
+    def on_gsp_zero(self):
+        self.ret(0)
+
+    def on_gsp_one(self):   # the GPU service starts, unless the case says it does not
+        self.ret(1 if self.gsp_ok else 0)
+
+    def on_gsp_nop(self):
+        pass
+
+    def on_gsp_wait(self):   # until the lists are processed: the busy byte cleared
+        self.o.write(MGR + 0x11, b'\0')
+
+    def on_gsp_lock(self):
+        self.calls.append('K')
+
+    def on_gsp_unlock(self):
+        self.calls.append('U')
+
+    def on_gsp_send(self):
+        self.calls.append('S')
+
     def on_using(self):
         self.ret(USING_BEFORE_DEVICE + self.u32(DEVICE_PTR + 4))
 
@@ -367,6 +416,9 @@ class _Original:
         o.write(0x00725974, struct.pack('<4I', 0x006F5988, 0x005CB814, 0x006F599C, 0x006A8B52))
         o.write(IDENTITY, struct.pack('<12f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0))
         self.sound.abandon()
+        self.gfx.abandon()
+        self.gsp_ok = True
+        self.sizes = [400.0, 240.0, 320.0, 240.0]
         self.answers = answers
         self.calls, self.queues, self.skipped, self.tick = [], {}, [], 0
         self.created, self.bl = 0, ''
@@ -498,6 +550,38 @@ class _Original:
                 answer += ',%x' % got
                 self.call(0x0010983C, [mgr, prev])
             return answer, [self.root()], False
+        if kind == 'noalloc':   # the framework's creation argument without the graphics allocator
+            self.put(self.u32(FRAMEWORK) + 0x8C, 0)
+            return '-', [], False
+        if kind == 'gsize':   # the two screens' sizes for the next 'gfx' runs: width and height of each
+            self.sizes = [float(int(x)) for x in rest.split()]
+            return '-', [], False
+        if kind == 'vflag':   # the VRAM flag (0x00715919) set
+            self.o.write(GX_STATE + 1, b'\1')
+            return '-', [], False
+        if kind == 'gsp':   # whether the GPU service starts
+            self.gsp_ok = int(rest, 16) != 0
+            return '-', [], False
+        if kind in ('gfx', 'gfxagain'):   # ('gfxagain': the manager still started) a heap of n bytes for "GraphicSystem", and the framework's slot +0x98 run anew
+            n = int(rest, 16)
+            heap = self.call(0x0010B954, [n, NAME, self.root(), 1, 0])
+            answer = '%x' % (self.u32(heap + 0x1C) if heap else 0)
+            if heap:
+                mgr, g, fw = self.u32(HEAP_MGR_PTR), self.u32(GX_ALLOCATOR), self.u32(FRAMEWORK)
+                prev = self.call(0x0010983C, [mgr, heap])
+                self.put(g + 0x28, heap)
+                if kind == 'gfx':
+                    self.o.write(MGR + 0x10, b'\0')
+                self.o.write(SIZES, struct.pack('<4f', *self.sizes))
+                try:
+                    self.call(GFX_MEMORY, [fw, heap, SIZES, SIZES + 8])
+                except Fault:
+                    self.gfx.abandon()
+                    raise
+                self.gfx.finish()
+                self.put(g + 0x28, 0)
+                self.call(0x0010983C, [mgr, prev])
+            return answer, [self.root()], True
         if kind == 'a2':   # the run's second argument, on main's stack: the Prepare Thread's stack size and priority
             sp = self.uc.reg_read(self.A.UC_ARM_REG_SP)
             a, _, b = rest.partition(' ')
@@ -709,7 +793,8 @@ class _Original:
         out += self.screens(fw + 0xD4)
         tail = [u(fw + 0x11C), u(fw + 0x120), u(fw + 0x124), u(fw + 0x148), u(fw + 0x14C), self.u64(fw + 0x150),
                 b(fw + 0x158), u(FRAMEWORK), u(fw + 0x168)] + [u(fw + 0x16C + 4 * i) for i in range(6)] + \
-               [b(fw + 0x188), b(fw + 0x189), b(fw + 0x18A), b(fw + 0x18B), u(fw + 0x18C), b(fw + 0x190)]
+               [b(fw + 0x188), b(fw + 0x189), b(fw + 0x18A), b(fw + 0x18B), u(fw + 0x18C), b(fw + 0x190)] + \
+               [u(fw + 0x128 + 4 * i) for i in range(8)] + [u(fw + 0x15C + 4 * i) for i in range(3)] + [u(fw + 0x184)]
         return out + ':' + ','.join('%x' % v for v in tail)
 
     def region(self, r):
@@ -781,7 +866,8 @@ class _Original:
         return out + ',%x' % u(SINGLETON_WORD)
 
     def display(self):
-        return 'X%x,%x,%x' % (self.u32(DISPLAY + 8), self.u32(DISPLAY + 0x164), self.u8(GX_STATE + 1))
+        return 'X%x,%x,%x,%x,%x,%x' % (self.u32(DISPLAY + 8), self.u32(DISPLAY + 0x164), self.u8(GX_STATE + 1),
+                                       self.u32(DISPLAY), self.u32(DISPLAY + 4), self.u32(DISPLAY + 0xC))
 
     def state(self, heaps, with_framework):
         lines = []
@@ -796,8 +882,8 @@ class _Original:
         self.bl = ''
         parts = lines + [g, self.threads(), self.random(), self.resources(), self.devices(),
                          self.framework(u(FRAMEWORK) if with_framework else 0), self.allocator(),
-                         self.resource_root(), self.singletons(), self.display(),
-                         'S' + (self.sound.take() or '-'), 'C' + ';'.join(self.calls)]
+                         self.resource_root(), self.singletons(), self.display(), 'Y' + self.gpu.state(False),
+                         'S' + (self.sound.take() or '-'), 'G' + (self.gfx.take() or '-'), 'C' + ';'.join(self.calls)]
         self.calls = []
         return ' | '.join(parts) + (' |' + extra[0] if extra else '')
 
@@ -829,11 +915,51 @@ def sound_short_sizes(answers):
     return [end - 4 for end in ends] + [ends[-1]]
 
 
+def gfx_short_sizes(answers, ops=()):
+    """The heap sizes for 'gfx n' one word short of each main-memory block the framework's slot +0x98 asks the graphics
+    allocator for (0x001B7C24), the ones freed again included, read from the original's own run in a heap big enough
+    (after `ops`): each block's end less the heap's start, less 4; then the size that holds them all."""
+    from unicorn import UC_HOOK_CODE
+    o = arm_original.original()
+    orig = _Original(o, arm_original.code_bin_path().read_bytes())
+    ends, hooks = [], []
+    try:
+        orig.fresh(answers)
+        orig.op('main')
+        for op in ops:
+            orig.op(op)
+
+        def on_alloc(uc, pc, size, user):
+            if pc == 0x001B7C24:
+                if orig.reg(1) != 0x10000:
+                    return
+                asked = orig.stack(0)
+            else:   # the heap's own allocations (0x0010CEE0, 0x0010CF28): size, heap, alignment
+                asked = orig.reg(0)
+            back = uc.reg_read(orig.A.UC_ARM_REG_LR)
+            def on_back(uc2, pc2, size2, user2):
+                if orig.reg(0):
+                    ends.append((orig.reg(0), asked))
+                uc2.hook_del(once[0])
+            once = [uc.hook_add(UC_HOOK_CODE, on_back, None, back, back)]
+        hooks += [o.uc.hook_add(UC_HOOK_CODE, on_alloc, None, a, a) for a in (0x001B7C24, 0x0010CEE0, 0x0010CF28)]
+        answer, _, _ = orig.op('gfx 400000')
+        start = int(answer.split(',')[0], 16)
+    finally:
+        for h in hooks:
+            o.uc.hook_del(h)
+        orig.close()
+    low = sorted({at + size - start for at, size in ends})
+    return [end - 4 for end in low] + [low[-1]]
+
+
 def _sound_part(line):
-    """A state line without its sound part ('S...', before the calls), and that part without its 'S'."""
+    """A state line without its sound part ('S...', before the graphics part and the calls), and that part without its
+    'S'; and the graphics part ('G...') apart, without its 'G'."""
     head, sep, calls = line.rpartition(' | C')
+    head, _, gfx = head.rpartition(' | G')
     rest, _, sound = head.rpartition(' | S')
-    return rest + sep + calls, sound
+    return rest + sep + calls, sound, gfx
 
 
 def header(answers):
@@ -879,10 +1005,6 @@ def run(c, name, cases, waive=(), functions=None):
                     fault = str(e)
                     break
                 lines.append(answer + ' | ' + orig.state(heaps, fw))
-            if done[0] == 'main' and not (fault and len(done) == 1):
-                c.check(len(orig.skipped) == 1 and orig.skipped[0].startswith('gfx') and
-                        orig.skipped[0].endswith(',400,240,320,240,0'),
-                        '%s: the skipped call: %s' % (name, orig.skipped))
             want.append((answers, done, lines, fault))
     finally:
         for h in cover:
@@ -899,8 +1021,10 @@ def run(c, name, cases, waive=(), functions=None):
             g, _, g_blocks = g.partition(' | BL ')
             if w_blocks or g_blocks:
                 block_compare.compare(c, '%s: op %d %r: the blocks' % (what, j, done[j]), w_blocks, g_blocks)
-            w, ws = _sound_part(w)
-            g, gs = _sound_part(g)
+            w, ws, wg = _sound_part(w)
+            g, gs, gg = _sound_part(g)
+            if wg != '-' or gg != '-':
+                block_compare.compare(c, '%s: op %d %r, the GPU start' % (what, j, done[j]), wg, gg)
             if (ws == '-') != (gs == '-'):
                 c.check(False, '%s: op %d %r: the sound start ran on %s side only' % (what, j, done[j],
                                                                                      'the original\'s' if gs == '-'
@@ -915,7 +1039,11 @@ def run(c, name, cases, waive=(), functions=None):
                 break
         else:
             c.check(len(got) >= len(lines), '%s: ours answered %d of %d' % (what, len(got), len(lines)))
-        if fault:
+        if fault and fault.startswith('unported@'):   # a function ours does not have yet: it stops naming it
+            ok = r.returncode == EXIT_NOT_PORTED and ('function at 0x%08X is not ported' % int(fault[9:], 16)) in r.stderr
+            c.check(ok, '%s: the original reached an unported function (%s); ours: exit %d, %s'
+                    % (what, fault, r.returncode, r.stderr.strip()[-300:]))
+        elif fault:
             ok = r.returncode == EXIT_ORIGINAL_FAULTS and fault.startswith('fault@') and \
                 ('the original faults at 0x%08X' % int(fault[6:], 16)) in r.stderr
             c.check(ok, '%s: the original stopped (%s); ours: exit %d, %s' % (what, fault, r.returncode,

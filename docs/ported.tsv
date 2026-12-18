@@ -2741,3 +2741,23 @@ address	status	ported_where	reaching_tests	story	note
 0010D3B0	full	src/game/sound/sound_parts.h albw::sound::Part10D3B0	startup_chain	ALBW-125	decompiled by hand onto a native class; against the original in Unicorn: the sound system's start in main and in a heap one word short of each of its 287 blocks, every block and byte compared
 0010DEB0	replacement	src/game/sead/critical_section.h sead::CriticalSection (a std::recursive_mutex)	startup_chain	ALBW-125	the nn::os critical section (0x0010818C) is the host's mutex; the test writes the words it leaves
 0010DECC	full	src/game/sound/sound_parts.h albw::sound::Part10CAAC (its base)	startup_chain	ALBW-125	decompiled by hand onto a native class; against the original in Unicorn: the sound system's start in main and in a heap one word short of each of its 287 blocks, every block and byte compared
+001139F8	full	src/game/sdk/gx.cpp nn::gx::virtualToPhysical	startup_gfx	ALBW-123	0x001139F8 is a move of a register to itself that falls into 0x001139FC; the conversion is one function
+001139FC	full	src/game/sdk/gx.cpp nn::gx::virtualToPhysical	startup_gfx	ALBW-123	only the two screens' VRAM buffer addresses are converted in the start-up; the main-memory and out-of-range branches are ported, not run
+001B79E8	full	src/game/graphics/gx_allocator.cpp GxAllocator::free	startup_gfx	ALBW-123	main memory goes back to its heap; any other address is not freed (FIX (A), the 3DS has no host block to give back)
+001B7C24	full	src/game/graphics/gx_allocator.cpp GxAllocator::allocate	startup_gfx	ALBW-123	alignment by kind; main memory from the allocator's heap (or the current one), VRAM from the area's cursor
+00322CF4	full	src/game/app/app_framework.cpp AppFramework::initGraphics	startup_gfx,startup_chain	ALBW-123	slot +0x98 of the framework: the manager's start, the blocks and buffers, the screens, their targets and the display state; the fallback hooks object's allocate and free (0x004995A4, 0x00499590) stop the program
+004963EC	full	src/game/graphics/display.cpp setUpScreenBuffers	startup_gfx	ALBW-123	the framework passes colour and depth formats 3 only; the other formats are ported, not run
+00490304	full	src/game/graphics/display.cpp ScreenTarget::ScreenTarget	startup_gfx	ALBW-123	
+00491260	full	src/game/graphics/display.cpp RenderStateObject::RenderStateObject	startup_gfx	ALBW-123	
+003CBB00	full	src/game/graphics/display.cpp StateBlock::StateBlock	startup_gfx	ALBW-123	
+0048B040	full	src/game/graphics/display.cpp DisplayState::DisplayState	startup_gfx	ALBW-123	its destructor (0x0049F410) stops the program: not ported
+00499738	full	src/game/graphics/display.cpp FallbackHooks::FallbackHooks	startup_gfx	ALBW-123	the object that gives the memory hooks when the creation argument has no allocator; its allocate and free stop the program
+0049F3DC	full	src/game/graphics/display.cpp Guarded::Guarded	startup_gfx	ALBW-123	
+0049F2C4	full	src/game/graphics/display.cpp Guarded::updateRenderState	startup_gfx	ALBW-123	no case sets the override hook or enters the guard twice: those branches are ported, not run
+0057D740	full	src/game/graphics/display.cpp selectTarget	startup_gfx	ALBW-123	
+0057E870	full	src/game/graphics/display.cpp ScreenTarget::apply	startup_gfx	ALBW-123	the command-stream writer 0x00561B30 inside it goes to GpuDriver::applyScreen (FIX (A)); the cache hit (the same setup as the last screen) is ported, not run
+0057EAC0	partial	src/game/graphics/display.cpp Guarded::updateRenderState (the render-state part)	startup_gfx	ALBW-123	only the part the display state's update runs; its command-stream writer 0x00561C34 goes to GpuDriver::applyRenderState (FIX (A))
+00561B30	full	src/game/graphics/display.cpp writeScreenCommands	startup_gfx	ALBW-123	the game's own 0x80-byte word buffers; the cursor of the manager's list is not advanced for the driver's copy (FIX (A))
+00600660	full	src/game/graphics/display.cpp bankStart	startup_gfx	ALBW-123	used by the fallback hooks only
+004966A4	full	src/game/graphics/gpu_start.cpp startManagerWith	startup_gfx	ALBW-123	
+006006B0	partial	src/game/graphics/gpu_start.cpp startManager	startup_gfx	ALBW-123	the bookkeeping and allocation half; the GPU service and register-write blocks (0x00600944 to 0x00600F7C) and the driver's objects (0x00592D0C, 0x005FEB58, 0x00591B0C, 0x005FE8B4, 0x00592430, 0x00602598, 0x006024D0 contents) are GpuDriver's (FIX (A)); a time limit for the wait stops the program at 0x00115F28

@@ -27,6 +27,21 @@ protected:
     ~MemoryHooks() = default;
 };
 
+// A function the block's processing calls with the block's id (0x0049AD24 is the only one the game sets).
+using BlockCallback = void (*)(uint32_t);
+
+}  // namespace gpu
+}  // namespace albw
+
+namespace sead {
+struct ScreenSetup;
+}
+namespace albw {
+namespace display {
+struct RenderStateObject;
+}
+namespace gpu {
+
 // What the GPU service answers or does for the manager (the renderer's side, FIX (A) in docs/fixes.md).
 class GpuDriver {
 public:
@@ -36,8 +51,28 @@ public:
     virtual void lockQueue() = 0;     // 0x003E3F00: the GSP request queue's mutex
     virtual void unlockQueue() = 0;   // 0x003E3F10
 
+    // What the manager's start (0x006006B0, startManager) asks of the GPU service and the register layer. The defaults
+    // answer as a working GPU would; the renderer replaces them.
+    virtual bool startGsp() { return true; }                    // 0x003E31E4 and 0x003E3B9C: the service is up
+    virtual uint32_t gspHandle() { return 0; }                  // 0x003E3C74: kept at the manager's +0x14
+    virtual void registerInterrupt(uint32_t index) { (void)index; }   // 0x003E3C28: the seven handlers 0x0060213C ...
+    virtual void programDisplay() {}                            // 0x003E3B68 and 0x006019B4: the LCDs' registers
+    virtual void waitForGpu() { State_clearBusy(); }            // 0x003E336C: until the lists are processed
+    // The contents of the objects the start makes (their sizes and the allocations are the game's, in startManager).
+    virtual int32_t initShaderObject(uint32_t address) { (void)address; return 0; }       // 0x00592D0C
+    virtual int32_t initRegisterShadow(uint32_t address) { (void)address; return 0; }     // 0x00591B0C
+    virtual void initShaderState() {}                                                     // 0x005FEA68
+    virtual void writeStartupState(uint32_t scratchAddress) { (void)scratchAddress; }     // 0x00592354 and 0x00592430
+    virtual void initObject(uint32_t kind, uint32_t address) { (void)kind; (void)address; }   // 0x00602598 ...
+    // The commands the game writes for a screen's buffers (0x0057E870, through 0x00561B30 into the command space) and for
+    // the default render state (0x0057EAC0, through 0x00561C34). Their contents are the renderer's; the command space is
+    // not advanced (FIX (A), docs/fixes.md).
+    virtual void applyScreen(const sead::ScreenSetup& screen) { (void)screen; }
+    virtual void applyRenderState(const display::RenderStateObject& state) { (void)state; }
+
 protected:
     ~GpuDriver() = default;
+    static void State_clearBusy();
 };
 
 // A 28-byte record of a block's list (type byte, flag byte at +1, address +4, size +8, flags +0xC), kept in the block's own
@@ -62,7 +97,7 @@ struct BlockNode {
     uint32_t mode = 0x300;           // +0x2C
     uint32_t m30 = 0;                // +0x30: a 3DS address in the command space
     uint32_t m34 = 0;                // +0x34: likewise; the packet 0x00602214 closes
-    uint32_t m38 = 0;                // +0x38
+    BlockCallback m38 = nullptr;     // +0x38: set by 0x00601450 (a function the block's processing calls)
     uint8_t m3C = 0;                 // +0x3C
     uint8_t m3D = 0;                 // +0x3D
     BlockNode* next = nullptr;       // +0x40
@@ -116,8 +151,15 @@ public:
     uint32_t shaderFlags = 0;        // the first word of the object at 0x007157A4
 
     // the manager, 0x0079CAB8
+    uint8_t started = 0;             // +0x10: set once the start (0x006006B0) has run
     uint8_t m11 = 0;                 // +0x11
     uint8_t m12 = 0;                 // +0x12
+    uint32_t gspHandle = 0;          // +0x14
+    uint8_t m18 = 0;                 // +0x18
+    void (*timeoutCallback)() = nullptr;   // +0x170
+    uint64_t timeoutTicks = 0;       // +0x178
+    uint32_t driverBlock = 0;        // 0x00714830: the 3DS address of the 0x30FC bytes the driver's objects are in
+    uint32_t usedAtStart = 0;        // 0x00714834
     BlockNode* blocks[32] = {};      // +0x1C
     BlockNode* current = nullptr;    // +0x9C
     BlockNode* listBlock = nullptr;  // +0xA0
@@ -131,7 +173,8 @@ void makeBlocks(int32_t n, uint32_t* ids);                  // 0x00600148
 void makeBuffers(int32_t n, uint32_t* ids);                 // 0x0060027C
 void selectBlock(uint32_t id);                              // 0x005FF418: finds or makes it, and makes it current
 void selectBuffer(uint32_t id);                             // 0x005FF5DC
-void buildBlock(uint32_t commandBytes, uint32_t records);   // 0x005FF850
+// 0x005FF850 (0x006006B0 has the same code inline, where the memory missing faults in 0x00110490: `faultPc`)
+void buildBlock(uint32_t commandBytes, uint32_t records, uint32_t faultPc = 0x001104A8);
 void release(int32_t n, const uint32_t* ids);               // 0x005FF9AC
 void typedBuffer(uint32_t type, uint32_t count1, uint32_t count2, uint32_t memoryType);   // 0x005FFAF0
 void setRecordFlag(int32_t index);                          // 0x005FFBDC (-1: the block's byte at +0x3C)
@@ -139,13 +182,18 @@ ListNode* makeListNode();                                   // 0x005FEEAC
 uint32_t takeOneShot();                                     // 0x005FEF14
 void selectActive(uint32_t code);                           // 0x005FEF2C: 0x400, 0x401 and 0x410 pick an index
 void advanceCursor(uint32_t bytes);                         // 0x00601378
-void setBlockWord38(uint32_t value);                        // 0x00601450
+void setBlockWord38(BlockCallback value);                   // 0x00601450
 int32_t startRecordList(ListHead* head);                    // 0x00590520: 0, or -1 with no room for a node
 void clearListEntries(uint32_t key);                        // 0x00106030
 uint32_t makeBlock(uint32_t commandBytes, uint32_t records);   // 0x00496204: the new block's id, made current and built
 void appendRecord();                                        // 0x00601468
 void closeRecord(BlockNode* block, uint32_t record);        // 0x00602214
 void query(uint32_t code, uint32_t* out);                   // 0x006003D8
+// 0x00600F80 to 0x0060102C, in the manager's start: the next record of the current block made a type-3 record over a
+// buffer of 0x8010 bytes the hook gives (`bufferAddress`, as the hook gave it). False when there was none.
+bool startDisplayRecord(uint32_t* bufferAddress);
+// 0x006012D0 to 0x006012F8, the start's last use of the list block: its record before the next marked.
+void markListBlockRecord();
 
 }  // namespace gpu
 }  // namespace albw

@@ -32,9 +32,10 @@ import native  # noqa: E402
 import objects_run  # noqa: E402
 
 ROOT = native.ROOT
-CLI_SOURCES = ['tests/objects/gpumem_cli.cpp', 'src/game/graphics/gpu_memory.cpp', 'src/game/common/not_ported.cpp']
+CLI_SOURCES = ['tests/objects/gpumem_cli.cpp', 'src/game/graphics/gpu_memory.cpp', 'src/game/sdk/gx.cpp',
+               'src/game/common/not_ported.cpp']
 SOURCES = CLI_SOURCES + ['tests/objects/gpumem_run.py', 'tests/native/quiet_faults.h', 'src/game/graphics/gpu_memory.h',
-                         'src/game/common/not_ported.h']
+                         'tests/objects/gpumem_state.h', 'src/game/sdk/gx.h', 'src/game/common/not_ported.h']
 
 MGR = 0x0079CAB8
 HOOKS = 0x00714820           # allocate, free, the next block id (+8), the next buffer id (+0xC)
@@ -251,7 +252,7 @@ class _Original:
                 self.put(HEAD + 8, n)
         return ans
 
-    def state(self):
+    def state(self, memory=True):
         u = self.u32
         cur = u(MGR + 0x9C)
         lb = u(MGR + 0xA0)
@@ -267,9 +268,9 @@ class _Original:
                 f = [u(n + k) for k in range(0, 0x40, 4)]
                 bytes_ = self.o.read(n + 0x3C, 2)
                 base, size, cap = f[1], f[2], f[7]
-                mem = self.o.read(base, size + 28 * cap).hex() if base else ''
+                mem = self.o.read(base, size + 28 * cap).hex() if base and memory else ''
                 o.append('B%x@%x:%x,%x,%x,%x,%x,%x,%x,%x,%x,%x,%x,%x,%x,%x,%x,%x,%s' % (
-                    f[0], n, f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], f[12], f[13], f[14],
+                    f[0], n, f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], f[12], f[13], int(f[14] != 0),
                     bytes_[0], bytes_[1], mem))
                 n = u(n + 0x40)
         for i in range(32):

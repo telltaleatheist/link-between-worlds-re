@@ -119,6 +119,61 @@ GxAllocator::~GxAllocator() {
     notPorted(0x001B7D38);
 }
 
+// The signed rounding up the VRAM code repeats inline (0x001B7CF8, 0x001B7D14): (v + a - 1) / a * a for v >= 0 and
+// (v - a + 1) / a * a below, as signed 32-bit numbers.
+static uint32_t alignSigned(uint32_t v, uint32_t a) {
+    const int32_t s = int32_t(v);
+    const int32_t d = int32_t(a);
+    const int32_t q = s >= 0 ? int32_t(v + a - 1) / d : int32_t(v - a + 1) / d;
+    return uint32_t(q) * a;
+}
+
+// 0x001B7C24
+uint32_t GxAllocator::allocate(uint32_t type, uint32_t kind, uint32_t id, uint32_t size) {
+    (void)id;
+    uint32_t alignment = 0x80;
+    switch (kind - 0x100) {
+    case 0: alignment = 4; break;
+    case 2: alignment = 0x20; break;
+    case 3: alignment = 0xC0; break;
+    case 4: case 5: alignment = 0x10; break;
+    default: break;
+    }
+    if (type == nn::gx::kAreaFcram) {
+        if (int32_t(size) <= 0)
+            return 0;
+        sead::Heap* heap = fcramHeap ? fcramHeap : sead::HeapMgr::getCurrentHeap();
+        void* block = sead::allocFromHeap(size, heap, int32_t(alignment), size);
+        if (!block)
+            return 0;
+        const uint32_t address = sead::Heap::address3ds(block);
+        mainBlocks_[address] = block;
+        return address;
+    }
+    VramRegion* region = type == kAreaVramA ? currentA : type == kAreaVramB ? currentB : nullptr;
+    if (!region)
+        return 0;
+    const uint32_t aligned = alignSigned(region->cursor, alignment);
+    region->cursor = aligned + size;
+    return aligned;
+}
+
+// 0x001B79E8
+void GxAllocator::free(uint32_t type, uint32_t kind, uint32_t id, uint32_t address) {
+    (void)kind;
+    (void)id;
+    if (type != nn::gx::kAreaFcram || address == 0)
+        return;
+    auto it = mainBlocks_.find(address);
+    if (it == mainBlocks_.end())
+        return;
+    void* block = it->second;
+    mainBlocks_.erase(it);
+    sead::Heap* heap = sead::HeapMgr::findContainHeap(address);
+    if (heap)
+        heap->free(block);
+}
+
 // 0x0010A714
 VramSlot::VramSlot() {
     a = newEmptyRegion();

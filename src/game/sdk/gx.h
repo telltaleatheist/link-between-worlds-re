@@ -28,8 +28,16 @@ uint32_t vramAreaSize(uint32_t area);
 // does nothing with it.
 uint32_t vramAreaEnd(uint32_t area);
 
+// 0x001139F8 (which falls into 0x001139FC): a virtual address's physical one: main memory from 0x14000000 for 0x08000000
+// bytes is 0x0C000000 higher, the VRAM from 0x1F000000 for 0x00600000 bytes (and the address just past it) 0x07000000
+// lower; any other address gives 0.
+uint32_t virtualToPhysical(uint32_t address);
+
 // What 0x001060C0 sets in the SDK's display state (0x0079CAB8, 0x168 bytes; the rest is the GPU's).
 struct DisplayState {
+    uint32_t m00 = 0;        // +0x00: 240 once the GPU manager is started (0x006006B0), as are +0x04 and +0x0C
+    uint32_t m04 = 0;        // +0x04
+    uint32_t m0C = 0;        // +0x0C: 320
     uint32_t topWidth = 0;   // +0x08: the top screen's columns
     uint32_t mode = 0;       // +0x164
 };

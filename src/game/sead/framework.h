@@ -11,6 +11,9 @@
 
 namespace albw {
 class GxAllocator;
+namespace display {
+class ScreenTarget;
+}
 }
 
 namespace sead {
@@ -135,8 +138,8 @@ public:
     uint64_t tickB8;            // +0xB8: the same, read again
     uint32_t mC0 = 0;           // +0xC0
     ScreenSetup screens;        // +0xD4
-    uint32_t m11C = 0;          // +0x11C
-    uint32_t m120 = 0;          // +0x120
+    albw::display::ScreenTarget* m11C = nullptr;   // +0x11C: the top screen's target (slot +0x98)
+    albw::display::ScreenTarget* m120 = nullptr;   // +0x120: the bottom's
     uint32_t m124 = 0;          // +0x124
 };
 

@@ -7,6 +7,9 @@
 
 #include <cstdint>
 
+#include <map>
+
+#include "game/graphics/gpu_memory.h"
 #include "game/sead/singleton.h"
 
 namespace sead {
@@ -30,7 +33,7 @@ struct VramRegion {
 // (v - 127) / 128 * 128 below, divided as signed 32-bit numbers (the runtime's division, 0x001104E4).
 uint32_t vramAlign128(uint32_t v);
 
-class GxAllocator {
+class GxAllocator : public gpu::MemoryHooks {
 public:
     static constexpr uint32_t k3dsSize = 0x2C;
 
@@ -49,7 +52,16 @@ public:
     GxAllocator(const GxAllocator&) = delete;
     GxAllocator& operator=(const GxAllocator&) = delete;
 
-    // The vtable's slots +0x08 (0x001B7C24, allocate) and +0x0C (0x001B79E8, free) are the GPU layer's, ported with it.
+    // The vtable's slots +0x08 and +0x0C: what the GPU manager's memory hooks (0x0049663C, 0x00496074) call. `kind`
+    // picks the alignment (0x100: 4, 0x102: 0x20, 0x103: 0xC0, 0x104 and 0x105: 0x10, any other 0x80); `type` the memory:
+    // main memory (0x10000) from the framework's heap (+0x28) or the current one, or a VRAM bank (0x20000, 0x30000) from
+    // its current region's cursor; 0 for anything else.
+    bool hasAllocate() const override { return true; }
+    bool hasFree() const override { return true; }
+    uint32_t allocate(uint32_t type, uint32_t kind, uint32_t id, uint32_t size) override;   // 0x001B7C24
+    // Main memory back to its heap (0x001B79E8, 0x0058FA08); anything else is not freed. FIX (A): only an address this
+    // allocator gave is known to the port, any other is left alone (docs/fixes.md).
+    void free(uint32_t type, uint32_t kind, uint32_t id, uint32_t address) override;
 
     uint8_t m04 = 0;                                          // +0x04
     sead::SingletonDisposer<GxAllocator> singletonDisposer;   // +0x08
@@ -60,6 +72,9 @@ public:
     // +0x28: main memory's, set by main around the GPU's start. 0x00103D30 leaves it as the heap's memory was; main
     // writes it before anything reads it.
     sead::Heap* fcramHeap = nullptr;
+
+private:
+    std::map<uint32_t, void*> mainBlocks_;   // the 3DS address of each main-memory block given, and the block
 };
 
 // One of VramSlots' seven slots (0x10 bytes; 0x0010A714): two empty regions made in the current heap.

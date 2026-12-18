@@ -14,8 +14,10 @@ class AppFramework : public sead::Framework105C64 {
 public:
     static constexpr uint32_t k3dsSize = 0x198;
 
-    struct Pair16C {        // 12 bytes zeroed by 0x00103D1C
-        uint32_t words[3] = {0, 0, 0};
+    struct Pair16C {        // 12 bytes zeroed by 0x00103D1C: a count of words written, a capacity, and the buffer
+        uint32_t m00 = 0;
+        uint32_t m04 = 0;
+        uint32_t* buffer = nullptr;
     };
 
     explicit AppFramework(const CreateArg& arg);   // 0x00102070
@@ -23,6 +25,19 @@ public:
     // 0x00103198: the top screen's display mode, 0x702 when asked with true, else 0x700 (it reads nothing of the
     // framework it is given).
     static void selectDisplayMode(bool second);
+
+    // Slot +0x98 (0x00322CF4), as main calls it: the GPU's memory manager started with the allocator in the creation
+    // argument (or, with none, one made in a heap of its own that stops the program when asked for memory), the blocks
+    // and typed buffers the game keeps, the screen buffers, the two screen targets (+0x11C, +0x120), the display state
+    // at 0x00715160 and the words that set each target's buffers. `heap` is where the objects are made; `top` and
+    // `bottom` the two screens' sizes (400 by 240, 320 by 240) as pairs.
+    void initGraphics(sead::Heap* heap, const float top[2], const float bottom[2]);
+
+    uint32_t blocks128[2] = {0, 0};     // +0x128: the ids of the two big blocks
+    uint32_t buffers130[3] = {0, 0, 0}; // +0x130
+    uint32_t buffers13C[3] = {0, 0, 0}; // +0x13C
+    uint32_t buffers15C[3] = {0, 0, 0}; // +0x15C
+    uint32_t block184 = 0;              // +0x184
 
     int32_t m168 = 7;           // +0x168
     Pair16C m16C[2];            // +0x16C (made by the vector constructor 0x00100118)
@@ -47,8 +62,7 @@ struct StartUp {
 // sized, sead's start-up run, "RootHeapMemory" and "Framework" made, the graphics allocator made with "Framework"
 // current, the framework made in "Framework", which is then shrunk to it; "GraphicSystem" made, the top screen's
 // display mode set; with the first root heap current, the resource root, the two small singletons and the sound system
-// (0x00103230) made. One call is not ported and is skipped: the framework's slot +0x98 (0x00322CF4, the GPU's memory
-// manager).
+// (0x00103230) made. The framework's slot +0x98 (0x00322CF4, the GPU's memory manager) runs after "GraphicSystem".
 StartUp runStartUp();
 
 // 0x00101288: the framework's run (slot +0x10, 0x004A12E0) given the first root heap, the run's arguments and the

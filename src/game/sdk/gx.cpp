@@ -4,6 +4,14 @@
 namespace nn {
 namespace gx {
 
+uint32_t virtualToPhysical(uint32_t address) {   // 0x001139F8, 0x001139FC
+    if (address - 0x14000000u < 0x08000000u)
+        return address + 0x0C000000u;
+    if (address - 0x1F000000u < 0x00600000u || address == 0x1F600000u)
+        return address - 0x07000000u;
+    return 0;
+}
+
 int8_t sVramFlag = 0;
 DisplayState sDisplay;
 

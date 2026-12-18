@@ -17,6 +17,9 @@
 #include "game/app/app_framework.h"
 #include "game/app/main_singletons.h"
 #include "game/app/resource_root.h"
+#include "game/graphics/display.h"
+#include "game/graphics/gpu_memory.h"
+#include "game/graphics/gpu_start.h"
 #include "game/graphics/gx_allocator.h"
 #include "game/sdk/ctr_host.h"
 #include "game/sdk/gx.h"
@@ -29,6 +32,8 @@
 #include "game/sead/task_mgr.h"
 #include "game/sead/thread.h"
 #include "game/sound/sound_system.h"
+#include "gfx_image.h"
+#include "gpumem_state.h"
 #include "sound_image.h"
 #include "tasks_image.h"
 
@@ -43,6 +48,8 @@ constexpr uint32_t kDeviceSize = 0x3850000;     // startup_run.py's DEVICE_SIZE
 constexpr uint32_t kArenaStart = 0x14100000;    // startup_run.py's ARENA_START
 int32_t gPriority = 0x30;
 bool gSoundRan = false;   // the sound system's start ran in this operation
+float gSizes[4] = {400.0f, 240.0f, 320.0f, 240.0f};
+bool gGfxRan = false;     // the framework's slot +0x98 ran in this operation
 uint32_t gThreadId = 0x20;
 uint32_t gRomSize = 0x1000;
 uint64_t gTick = 0;
@@ -226,6 +233,29 @@ std::string screens(const sead::ScreenSetup& s, uint32_t at) {
            hex(s.m38) + "," + self(s.m3C) + "," + hex(uint32_t(s.m40)) + "," + hex(uint32_t(s.m44));
 }
 
+// What the GPU service and the register layer would do (startup_run.py's stand-ins log the same calls)
+class TestDriver final : public albw::gpu::GpuDriver {
+public:
+    bool gspOk = true;
+    bool startGsp() override { return gspOk; }
+    void sendRecords() override { gCalls.push_back("S"); }
+    uint32_t readRegister(uint32_t reg) override {
+        gCalls.push_back("R" + hex(reg));
+        return 0;
+    }
+    void flush(uint32_t address, uint32_t size) override { gCalls.push_back("G" + hex(address) + "," + hex(size)); }
+    void lockQueue() override { gCalls.push_back("K"); }
+    void unlockQueue() override { gCalls.push_back("U"); }
+    void applyScreen(const sead::ScreenSetup& screen) override { gCalls.push_back("A" + screens(screen, 0)); }
+    void applyRenderState(const albw::display::RenderStateObject& r) override {
+        objtest::BlockImage image;
+        objtest::gfx_image::renderState(image, r);
+        std::ostringstream line;
+        image.print(line);
+        gCalls.push_back("P" + line.str());
+    }
+} gDriver;
+
 std::string framework(const albw::AppFramework* fw) {
     if (!fw)
         return "W-";
@@ -249,13 +279,22 @@ std::string framework(const albw::AppFramework* fw) {
            f(a.m24) + "," + f(a.m28) + "," + f(a.m2C) + "," + f(a.m30) + "," + hex(a.m34) + "," + hex(a.m38) + "," +
            hex(addr(a.allocator)) + "," + hex(a.m40) + "," + hex(a.m44) + "," + hex(a.m48) + "," + hex(a.m4C);
     out += ":" + hex(fw->mA0) + "," + hex(fw->mA8) + "," + hex(fw->mAC) + "," + hex(fw->tickB0) + "," +
-           hex(fw->tickB8) + "," + hex(fw->mC0) + ":" + screens(fw->screens, at + 0xD4) + ":" + hex(fw->m11C) + "," +
-           hex(fw->m120) + "," + hex(fw->m124) + "," + hex(fw->m148) + "," + hex(fw->m14C) + "," + hex(fw->tick150) +
+           hex(fw->tickB8) + "," + hex(fw->mC0) + ":" + screens(fw->screens, at + 0xD4) + ":" + hex(addr(fw->m11C)) + "," +
+           hex(addr(fw->m120)) + "," + hex(fw->m124) + "," + hex(fw->m148) + "," + hex(fw->m14C) + "," + hex(fw->tick150) +
            "," + hex(fw->m158) + "," + hex(addr(sead::Framework1097FC::instance())) + "," + hex(uint32_t(fw->m168));
     for (const auto& p : fw->m16C)
-        out += "," + hex(p.words[0]) + "," + hex(p.words[1]) + "," + hex(p.words[2]);
+        out += "," + hex(p.m00) + "," + hex(p.m04) + "," + hex(addr(p.buffer));
     out += "," + hex(fw->m188) + "," + hex(fw->m189) + "," + hex(fw->m18A) + "," + hex(fw->m18B) + "," +
            hex(fw->m18C) + "," + hex(fw->m190);
+    for (uint32_t w : fw->blocks128)
+        out += "," + hex(w);
+    for (uint32_t w : fw->buffers130)
+        out += "," + hex(w);
+    for (uint32_t w : fw->buffers13C)
+        out += "," + hex(w);
+    for (uint32_t w : fw->buffers15C)
+        out += "," + hex(w);
+    out += "," + hex(fw->block184);
     return out;
 }
 
@@ -358,7 +397,8 @@ std::string singletons() {
 
 std::string display() {
     return "X" + hex(nn::gx::sDisplay.topWidth) + "," + hex(nn::gx::sDisplay.mode) + "," +
-           hex(uint32_t(uint8_t(nn::gx::sVramFlag)));
+           hex(uint32_t(uint8_t(nn::gx::sVramFlag))) + "," + hex(nn::gx::sDisplay.m00) + "," + hex(nn::gx::sDisplay.m04) +
+           "," + hex(nn::gx::sDisplay.m0C);
 }
 
 std::string state(const std::vector<const Heap*>& heaps, const albw::AppFramework* fw) {
@@ -376,6 +416,7 @@ std::string state(const std::vector<const Heap*>& heaps, const albw::AppFramewor
            hex(nn::os::GetDeviceMemorySize());
     out += " | " + threads() + " | " + random() + " | " + resources() + " | " + devices() + " | " + framework(fw);
     out += " | " + allocator() + " | " + resourceRoot() + " | " + singletons() + " | " + display();
+    out += " | Y" + gpumem_state::state(false);
     // What the sound system's start made, when it ran in this operation (tests/objects/sound_image.h)
     out += " | S";
     if (gSoundRan) {
@@ -385,6 +426,18 @@ std::string state(const std::vector<const Heap*>& heaps, const albw::AppFramewor
         image.print(line);
         out += line.str();
         gSoundRan = false;
+    } else {
+        out += "-";
+    }
+    // What the framework's slot +0x98 made, when it ran in this operation (tests/objects/gfx_image.h)
+    out += " | G";
+    if (gGfxRan && fw) {
+        objtest::BlockImage image;
+        objtest::gfx_image::write(image, *fw);
+        std::ostringstream line;
+        image.print(line);
+        out += line.str();
+        gGfxRan = false;
     } else {
         out += "-";
     }
@@ -495,6 +548,8 @@ int main() {
             heaps.push_back(root());
         } else if (op == "main") {
             gSoundRan = true;
+            gGfxRan = true;
+            albw::gpu::State::instance().driver = &gDriver;
             made = albw::runStartUp();
             fw = made.framework;
             // What main hands the run: the framework, the first root heap and its two arguments, as startup_run.py
@@ -514,6 +569,32 @@ int main() {
                       "," + hex(uint32_t(made.runArg2.m04));
             for (int32_t i = 0; i < HeapMgr::sRootHeaps.count; ++i)
                 heaps.push_back(HeapMgr::sRootHeaps.items[i]);
+        } else if (op == "gsize") {   // the two screens' sizes for the next "gfx" runs
+            std::istringstream in(text.substr(5));
+            for (int i = 0; i < 4; ++i) {
+                int v = 0;
+                in >> v;
+                gSizes[i] = float(v);
+            }
+        } else if (op == "vflag") {   // the VRAM flag set
+            nn::gx::sVramFlag = 1;
+        } else if (op == "noalloc") {   // the framework's creation argument without the graphics allocator
+            fw->createArg.allocator = nullptr;
+        } else if (op == "gsp") {   // whether the GPU service starts
+            gDriver.gspOk = n != 0;
+        } else if (op == "gfx" || op == "gfxagain") {   // a heap of n bytes for "GraphicSystem", and the framework's slot +0x98 run anew
+            Heap* heap = ExpHeap::create(uint32_t(n), "TestHeap", root(), 1, false);
+            answer = hex(heap ? heap->start : 0);
+            if (heap) {
+                sead::ScopedCurrentHeapSetter current(heap);
+                albw::GxAllocator::sInstance->fcramHeap = heap;
+                if (op == "gfx")
+                    albw::gpu::State::instance().started = 0;
+                gGfxRan = true;
+                fw->initGraphics(heap, gSizes, gSizes + 2);
+                albw::GxAllocator::sInstance->fcramHeap = nullptr;
+            }
+            heaps.push_back(root());
         } else if (op == "a2") {   // the run's second argument set: stack size and priority
             made.runArg2.m00 = uint32_t(n);
             made.runArg2.m04 = int32_t(m);
@@ -601,7 +682,7 @@ int main() {
             }
             heaps.push_back(root());
         }
-        std::cout << answer << " | " << state(heaps, op == "main" || op == "run" ? fw : nullptr)
+        std::cout << answer << " | " << state(heaps, op == "main" || op == "run" || op == "gfx" || op == "gfxagain" ? fw : nullptr)
                   << (blocks.empty() ? "" : " | BL " + blocks) << "\n" << std::flush;
     }
     return 0;

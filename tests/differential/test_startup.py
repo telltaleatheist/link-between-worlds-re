@@ -94,6 +94,34 @@ def tasks(c):
     startup_run.run(c, 'startup_tasks', cases, waive=TASK_WAIVE, functions=startup_run.TASK_FUNCTIONS)
 
 
+@test('startup_gfx', sources=startup_run.SOURCES + ME)
+def gfx(c):
+    """The framework's slot +0x98 (0x00322CF4), run by main and run anew in heaps of each size around what it allocates: the
+    GPU manager's start (0x004966A4, 0x006006B0: the memory hooks' calls, the driver's objects' allocations and failures),
+    the block and typed-buffer ids (the bookkeeping of ALBW-122), the screen's buffers (0x004963EC), its two targets
+    (0x00490304, 0x0057D740, 0x0057E870), the display state (0x0048B040, 0x0049F3DC, 0x0049F2C4, 0x00491260, 0x0057EAC0)
+    and the words that set each target's buffers (0x00561B30); with the service not starting, and with no allocator in the
+    creation argument (0x00499738). The heap tree, every block of the slot's own objects and the whole GPU bookkeeping
+    (without the command space's contents, the driver's) are compared."""
+    cases = [(NORMAL, []), (NORMAL, ['gfx 400000']), (NORMAL, ['gsp 0', 'gfx 400000']),
+             (NORMAL, ['noalloc', 'gfx 400000']), (NORMAL, ['vflag', 'gfx 400000']), (NORMAL, ['gfxagain 400000']),
+             (NORMAL, ['vflag', 'noalloc', 'gfx 400000']),
+             (NORMAL, ['gsize 320 300 400 240', 'gfx 400000']), (NORMAL, ['gsize 400 200 300 300', 'gfx 400000']),
+             (NORMAL, ['gsize 320 240 320 240', 'gfx 400000'])]
+    sizes = startup_run.gfx_short_sizes(NORMAL)
+    cases += [(NORMAL, ['gfx %x' % n]) for n in sizes]
+    cases += [(NORMAL, ['gsp 0', 'gfx %x' % n]) for n in sizes[-6:]]
+    cases += [(NORMAL, ['noalloc', 'gfx %x' % n]) for n in range(0x20, 0x80, 4)]
+    startup_run.run(c, 'startup_gfx', cases, waive=GFX_WAIVE, functions=GFX_FUNCTIONS)
+
+
+# What the slot's port covers: the whole of each function ported, and of 0x006006B0 its parts before and after the
+# driver's register writes (docs/gfx-memory.md).
+GFX_FUNCTIONS = [(0x00322CF4, 0x003230E4 - 0x00322CF4), (0x0032312C, 0x00323158 - 0x0032312C), (0x004966A4, 48), (0x00499738, 104), (0x004963EC, 232), (0x00490304, 252),
+                 (0x0057D740, 40), (0x0057E870, 372), (0x00561B30, 260), (0x003CBB00, 284), (0x00491260, 216),
+                 (0x0048B040, 96), (0x0049F3DC, 52), (0x0049F2C4, 256), (0x0057EAC0, 60), (0x001139F8, 60),
+                 (0x00600660, 80), (0x006006B0, 0x00600970 - 0x006006B0), (0x00600F7C, 0x00601054 - 0x00600F7C),
+                 (0x006011D8, 0x00601354 - 0x006011D8)]
 # Instructions no case can reach, each with its reason.
 FAULTS = 'taken only after the original has faulted on running out of memory (the fault cases end there)'
 ROOTS = 'HeapMgr::initialize always leaves the root heap array holding one, which main adds to (of 4)'
@@ -171,6 +199,63 @@ WAIVE = (_w(ROOTS, (0x00100FE0, 'held'), (0x00100FE4, 'held'), (0x00101000, 'fai
               *[(a, 'run') for a in range(0x0010A614, 0x0010A634, 4)])
          + _w(CARVED_B, (0x0010A6CC, 'held'), (0x0010A6D0, 'held'), (0x0010A6FC, 'failed'), (0x0010A700, 'failed'))
          + _w(EXCLUSIVE, (0x00104190, 'held')))
+
+
+GFX_VRAM_ONLY = 'the only addresses converted are the two screens\' VRAM buffers (0x1F000000 and up): no case gives main memory or a bad one'
+GFX_FALLBACK = 'the fallback hooks object (0x00499738) is made in a heap just made for it, with room; its first allocation stops the run'
+GFX_FIXED_SIZES = 'the two screens are always 400x240 and 320x240 wide by the framework (the "gsize" op moves them, not past these compares)'
+GFX_LOOP = 'the loop over the two screens: its index is below 2 whenever the compiler\'s conditional instruction is reached'
+GFX_WORDS = 'the 0x80-byte word buffers always take the 7 words and the cap is never below them'
+GFX_CORNERS = 'a screen\'s corners come in order from the framework (low before high), so the swap never happens'
+GFX_FORMATS = 'the framework asks for colour format 3 and depth format 3 only (0x004963EC\'s arguments)'
+GFX_OVERRIDE = 'no case sets the guard\'s override hook (+0x34)'
+GFX_NESTING = 'no case enters the guard while it is entered already (count above 0)'
+GFX_FLAGS = 'the framework always writes the commands with the flags 7 and true, on a target with the same byte at +4'
+GFX_CACHE = 'the cache of the last screen never equals the next target\'s setup: the two targets differ in their first field'
+GFX_AREA = 'the bank start is asked for the two VRAM areas only'
+GFX_HOOKS_GIVEN = '0x004966A4 always passes a hooks object with both calls; only the one the framework gives is used'
+GFX_DRIVER_OK = 'the driver\'s start-up calls answer success (the stand-ins and the host never fail them)'
+GFX_NEW_BLOCK = 'the manager is cleared first, so the block just selected has no memory yet and no list before it'
+GFX_CURRENT = 'the current block was selected a few lines earlier: never null here'
+GFX_ALIGNED = 'the 0x8010 buffer lands 16-aligned in every heap tried (the sizes before it are multiples of 16 here)'
+GFX_BUSY = 'the wait loop leaves the busy flag clear; the stand-in\'s answer takes the queue empty'
+GFX_TIMEOUT = 'no case sets a time limit for the wait (the ticks at +0x178): ours stops at 0x00115F28, not ported'
+GFX_LOCK = 'the list block\'s own lock object (+0xA0) exists whenever the manager does'
+GFX_MODE = 'the block\'s mode is 0x300 and its record index is below the count, set a few lines earlier'
+
+GFX_WAIVE = (_w(GFX_VRAM_ONLY, (0x00113A08, 'held'), (0x00113A0C, 'held'), (0x00113A18, 'failed'), *[(a, 'run') for a in range(0x00113A1C, 0x00113A28, 4)])
+             + _w(GFX_FALLBACK, (0x00322D84, 'failed'), (0x00322D88, 'failed'), (0x00322D98, 'run'))
+             + _w(GFX_FIXED_SIZES, (0x00322F48, 'held'), (0x00322F54, 'held'))
+             + _w(GFX_LOOP, (0x00323054, 'failed'), (0x0032305C, 'failed'))
+             + _w(GFX_WORDS, (0x003230CC, 'failed'), (0x00323148, 'failed'))
+             + _w(GFX_CORNERS, (0x00490340, 'failed'), (0x00490344, 'failed'), (0x00490348, 'held'),
+                  (0x0049034C, 'held'), (0x00490354, 'failed'), (0x00490358, 'failed'), (0x0049035C, 'held'),
+                  (0x00490360, 'held'))
+             + _w(GFX_FORMATS, (0x00496418, 'held'), (0x00496420, 'failed'), (0x00496424, 'held'),
+                  (0x00496428, 'failed'), (0x0049642C, 'failed'), (0x00496430, 'run'), (0x00496478, 'held'),
+                  (0x0049647C, 'held'), (0x00496484, 'failed'), (0x00496488, 'held'))
+             + _w(GFX_OVERRIDE, (0x0049F2DC, 'failed'), *[(a, 'run') for a in range(0x0049F2E0, 0x0049F2EC, 4)],
+                  (0x0049F368, 'failed'), *[(a, 'run') for a in range(0x0049F36C, 0x0049F37C, 4)])
+             + _w(GFX_NESTING, (0x0049F304, 'failed'), *[(a, 'run') for a in range(0x0049F308, 0x0049F318, 4)],
+                  (0x0049F394, 'held'))
+             + _w(GFX_FLAGS, (0x00561B4C, 'held'), (0x00561B5C, 'held'), (0x00561B70, 'held'), (0x00561B74, 'failed'),
+                  (0x00561BA0, 'held'))
+             + _w(GFX_CACHE, (0x0057E888, 'failed'), *[(a, 'run') for a in range(0x0057E88C, 0x0057E92C, 4)])
+             + _w(GFX_AREA, (0x00600670, 'held'), (0x00600674, 'held'))
+             + _w(GFX_HOOKS_GIVEN, (0x006006C4, 'failed'), (0x006006CC, 'held'))
+             + _w(GFX_DRIVER_OK, (0x0060077C, 'held'), (0x006007B8, 'held'), (0x006007CC, 'held'), (0x006008B4, 'held'),
+                  (0x006008C8, 'held'))
+             + _w(GFX_NEW_BLOCK, (0x006007F8, 'held'), (0x00600804, 'held'), (0x00600808, 'held'), (0x0060080C, 'failed'),
+                  *[(a, 'run') for a in range(0x00600810, 0x00600820, 4)], (0x00600828, 'held'), (0x0060082C, 'held'))
+             + _w(GFX_CURRENT, (0x006008A4, 'failed'), (0x00601040, 'held'))
+             + _w(GFX_HOOKS_GIVEN, (0x00600FC8, 'held'))
+             + _w(GFX_ALIGNED, (0x00600FF0, 'failed'), *[(a, 'run') for a in range(0x00600FF4, 0x00601004, 4)])
+             + _w(GFX_BUSY, (0x0060104C, 'failed'), (0x00601050, 'run'), (0x006012D8, 'failed'), (0x006012DC, 'failed'),
+                  *[(a, 'run') for a in range(0x006012E0, 0x006012FC, 4)])
+             + _w(GFX_MODE, (0x00601200, 'held'), (0x00601210, 'held'))
+             + _w(GFX_TIMEOUT, (0x00601244, 'failed'), *[(a, 'run') for a in range(0x00601248, 0x00601254, 4)],
+                  (0x0060126C, 'failed'), *[(a, 'run') for a in range(0x00601270, 0x0060129C, 4)])
+             + _w(GFX_LOCK, (0x006012C8, 'held')))
 
 
 def _new_array(at):   # an inlined insert's move of the pointers already there: its test and the call

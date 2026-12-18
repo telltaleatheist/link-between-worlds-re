@@ -171,6 +171,21 @@ answer, every hook and driver call, and every byte of the state compared after e
 0x006006B0, which goes with the manager's start (slot +0x98, 0x00322CF4). Not in any story's list: 0x005FF6E4 (query 0x402, read
 by the door in ALBW-117).
 
+## Ported (ALBW-123)
+
+The sead objects around the manager and the framework's slot +0x98 (0x00322CF4) are native: the manager's start
+(`src/game/graphics/gpu_start.cpp`, 0x004966A4 and the bookkeeping half of 0x006006B0), the screens' buffers (0x004963EC), the
+screen targets (0x00490304, 0x0057D740, 0x0057E870), the state objects (0x003CBB00, 0x00491260), the guard and the display state
+(0x0049F3DC, 0x0049F2C4, 0x0048B040), the fallback hooks object (0x00499738), the VRAM conversion (0x001139F8) and the graphics
+allocator's allocate and free (0x001B7C24, 0x001B79E8) in `src/game/graphics/display.cpp`, `gx_allocator.cpp`, `app_framework.cpp`.
+The 0x00715160 object is the display state (0x0048B040), made in the slot at 0x00323038 in the framework's current heap. The real
+hooks object is the graphics allocator; the fallback (0x004995A4, 0x00499590, 0x0058FA5C) is used only when the creation argument has
+none, and its allocate and free stop the program. The register-writing blocks of 0x006006B0 and the command writers 0x00561B30
+and 0x00561C34 go to `GpuDriver` (fixes.md). Tested in `startup_gfx` (and `startup_chain`) against the original: the run in the
+start-up and anew in heaps one word short of each block it asks for, with the GPU service not starting, with no allocator in the
+creation argument, with the VRAM flag set and with other screen sizes; the heap tree, the objects and the manager's state compared.
+The staging buffer's size (0x4000) is not told apart by any case: it is freed before anything else is placed.
+
 ## Open items
 
 - The "register write" and "register read" names are for the argument patterns (address, buffer, size) of the two bodies; the

@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "game/common/not_ported.h"
+#include "game/sdk/gx.h"
 
 namespace albw {
 namespace gpu {
@@ -85,7 +86,7 @@ void makeBlocks(int32_t n, uint32_t* ids) {
     State& s = st();
     for (int32_t i = 0; i < n; ++i) {
         BlockNode* node = new BlockNode();
-        node->address3ds = nodeMemory(kBlockNodeBytes, 0x0060019C);
+        node->address3ds = nodeMemory(kBlockNodeBytes, 0x001104A8);
         uint32_t id = s.nextBlockId;
         for (;; ++id) {
             BlockNode** slot = &s.blocks[id & 31];
@@ -199,7 +200,7 @@ void selectBlock(uint32_t id) {
         node = node->next;
     if (!node && id != 0) {
         node = new BlockNode();
-        node->address3ds = nodeMemory(kBlockNodeBytes, 0x005FF498);
+        node->address3ds = nodeMemory(kBlockNodeBytes, 0x001104A8);
         node->id = id;
         BlockNode* head = *slot;
         if (!head) {
@@ -274,7 +275,7 @@ void selectBuffer(uint32_t id) {
 }
 
 // 0x005FF850
-void buildBlock(uint32_t a, uint32_t b) {
+void buildBlock(uint32_t a, uint32_t b, uint32_t faultPc) {
     State& s = st();
     BlockNode* blk = s.current;
     if (!blk)
@@ -295,7 +296,7 @@ void buildBlock(uint32_t a, uint32_t b) {
     blk->recordsAddress = base + a;
     blk->recordCapacity = b;
     if (base == 0 && b != 0)
-        originalFaults(0x005FF900, "no memory for the block: the original clears its records through a null pointer");
+        originalFaults(faultPc, "no memory for the block: the original clears its records through a null pointer");
     if (base == 0)
         blk->memory.clear();   // nothing there: the block's memory is the hook's, and none was given
     else
@@ -430,7 +431,7 @@ void selectActive(uint32_t code) {
 void advanceCursor(uint32_t bytes) { st().cursor += bytes; }
 
 // 0x00601450
-void setBlockWord38(uint32_t value) {
+void setBlockWord38(BlockCallback value) {
     if (BlockNode* b = st().current)
         b->m38 = value;
 }
@@ -622,6 +623,47 @@ void query(uint32_t code, uint32_t* out) {
         out[0] = s.driver ? s.driver->readRegister(0x00400058) : 0;
         break;
     }
+}
+
+void GpuDriver::State_clearBusy() { State::instance().m11 = 0; }
+
+bool startDisplayRecord(uint32_t* bufferAddress) {
+    State& s = st();
+    BlockNode* sl = mustHaveBlock(0x00600F88);
+    uint32_t rec = recordOffset(*sl, sl->recordCount, 0x00600F98);
+    sl->memory[rec] = 3;
+    putWord(sl->memory, rec + 0x14, (getWord(sl->memory, rec + 0x14) & ~7u) | 4);
+    putWord(sl->memory, rec + 4, nn::gx::vramAreaEnd(nn::gx::kAreaVramB) - 0x7FFF);
+    if (!(s.hooks && s.hooks->hasAllocate()))
+        return false;
+    uint32_t r8 = s.hooks->allocate(kNodeType, kNodeKind, 0, 0x8010);
+    if (!r8)
+        return false;
+    *bufferAddress = r8;
+    putWord(sl->memory, rec + 8, r8);
+    if (r8 & 0xF)
+        putWord(sl->memory, rec + 8, r8 + (0x10 - (r8 & 0xF)));
+    for (uint32_t k = 0; k < 4; ++k) {
+        uint16_t h = 0x80;
+        std::memcpy(sl->memory.data() + rec + 0xC + 2 * k, &h, 2);
+    }
+    uint32_t flags = getWord(sl->memory, rec + 0x14);
+    flags &= ~0xC00u;
+    flags &= ~0x3F8u;
+    flags |= 0x20;
+    putWord(sl->memory, rec + 0x14, flags);
+    sl->recordCount += 1;
+    return true;
+}
+
+void markListBlockRecord() {
+    State& s = st();
+    BlockNode* b = s.listBlock;
+    if (!b)
+        return;
+    uint32_t off = blockOffset(*b, b->recordsAddress + kRecordBytes * (b->m24 - 1) + 2, 1, 0x006012F4);
+    b->memory[off] = 1;
+    s.m18 = 1;
 }
 
 }  // namespace gpu

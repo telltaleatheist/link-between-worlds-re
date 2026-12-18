@@ -2,6 +2,8 @@
 #include "game/app/app_framework.h"
 
 #include "game/app/resource_root.h"
+#include "game/graphics/display.h"
+#include "game/graphics/gpu_start.h"
 #include "game/common/not_ported.h"
 #include "game/graphics/gx_allocator.h"
 #include "game/sdk/gx.h"
@@ -23,6 +25,91 @@ AppFramework::AppFramework(const CreateArg& arg) : sead::Framework105C64(arg) {}
 
 AppFramework::~AppFramework() {
     notPorted(0x0054D2A8);
+}
+
+// 0x00322CF4
+void AppFramework::initGraphics(sead::Heap* heap, const float top[2], const float bottom[2]) {
+    using namespace display;
+    if (createArg.allocator) {
+        createArg.allocator->m04 = 1;
+        gpu::startManagerWith(createArg.allocator);
+        createArg.allocator->m04 = 0;
+    } else {
+        // No allocator in the creation argument: a heap of its own (its size at +0x90) and an object over it that gives
+        // the hooks. Its allocate and free are not ported (0x004995A4, 0x00499590).
+        sead::ExpHeap* own = sead::ExpHeap::create(createArg.m40, "sead::DefaultGfxMemoryMgrCtr", heap, 1, false);
+        FallbackHooks* hooks = game_new_in<FallbackHooks>(own, 4, own);
+        if (!hooks)
+            originalFaults(0x00322D90, "no room for the hooks object: the original writes through a null pointer");
+        hooks->m04 = 1;
+        gpu::startManagerWith(hooks);
+        hooks->m04 = 0;
+    }
+    block184 = gpu::makeBlock(0x80, 8);
+    for (int i = 0; i < 2; ++i)
+        blocks128[i] = gpu::makeBlock(createArg.m34, createArg.m38);
+    for (int i = 0; i < 2; ++i) {
+        gpu::selectBlock(blocks128[i]);
+        gpu::setBlockWord38(&blockCallback);
+        gpu::setRecordFlag(-1);
+    }
+    gpu::selectBlock(blocks128[0]);
+    static const uint32_t kTypesA[3] = {0x20000, 0x30000, 0x20000};   // 0x006A4524 and 0x006A4530
+    static const uint32_t kTypesB[3] = {0x30000, 0x30000, 0x30000};   // 0x006A453C
+    struct Group {
+        uint32_t* ids;
+        uint32_t select;
+        uint32_t count1, count2;
+        const uint32_t* types;
+    };
+    const Group groups[3] = {{buffers130, 0x400, uint32_t(createArg.m00), uint32_t(createArg.m04), kTypesA},
+                             {buffers15C, 0x410, uint32_t(createArg.m00), uint32_t(createArg.m04), kTypesA},
+                             {buffers13C, 0x401, uint32_t(createArg.m08), uint32_t(createArg.m0C), kTypesB}};
+    for (const Group& g : groups) {
+        gpu::makeBuffers(3, g.ids);
+        gpu::selectActive(g.select);
+        for (uint32_t i = 0; i < 3; ++i) {
+            gpu::selectBuffer(g.ids[i]);
+            gpu::typedBuffer(createArg.m44, g.count1, g.count2, g.types[i]);
+        }
+    }
+    const int32_t w = int32_t(createArg.m00) > int32_t(createArg.m08) ? int32_t(createArg.m00) : int32_t(createArg.m08);
+    const int32_t h = int32_t(createArg.m04) > int32_t(createArg.m0C) ? int32_t(createArg.m04) : int32_t(createArg.m0C);
+    setUpScreenBuffers(screens, w, h, 0x20000, 3, 0x30000, 3);
+    m11C = game_new_in<ScreenTarget>(heap, 4, float(int32_t(createArg.m10)), float(int32_t(createArg.m14)), 240.0f,
+                                     400.0f, top, screens);
+    m120 = game_new_in<ScreenTarget>(heap, 4, float(int32_t(createArg.m18)), float(int32_t(createArg.m1C)), 240.0f,
+                                     320.0f, bottom, screens);
+    selectTarget(m11C);
+    DisplayState* state = nullptr;
+    if (void* block = sead::allocFromHeap(DisplayState::k3dsSize, heap, 4, sizeof(DisplayState)))
+        state = new (block) DisplayState(sead::Heap::address3ds(block));
+    DisplayState::sInstance = state;
+    if (!state)
+        originalFaults(0x0049F2CC, "no room for the display state: the original reads it through a null pointer");
+    state->updateRenderState();
+    for (int i = 0; i < 2; ++i) {
+        uint32_t* words = static_cast<uint32_t*>(sead::allocFromHeap(0x80, heap, 4, 0x80));
+        if (words) {
+            m16C[i].buffer = words;
+            m16C[i].m04 = 0x20;
+            m16C[i].m00 = 0;
+        }
+    }
+    Pair16C* const pairs[2] = {&m16C[0], &m16C[1]};
+    ScreenTarget* const targets[2] = {m11C, m120};
+    for (int i = 0; i < 2; ++i) {
+        // 0x00561B30 for each target's copy of the setup, for all its buffers and the four words before; the count of
+        // words written is kept when the buffer holds it.
+        if (!pairs[i]->buffer)
+            originalFaults(0x00561B50, "no buffer: the original writes through a null pointer");
+        if (!targets[i])
+            originalFaults(0x00561B60, "no screen target: the original reads its setup through a null pointer");
+        uint32_t* end = writeScreenCommands(targets[i]->setup, pairs[i]->buffer, 7, true);
+        const uint32_t n = uint32_t(end - pairs[i]->buffer);
+        if (pairs[i]->m04 >= n)
+            pairs[i]->m00 = n;
+    }
 }
 
 // 0x00100F68 main, to the framework's run at 0x00101288
@@ -63,8 +150,11 @@ StartUp runStartUp() {
 
     made.graphicSystemHeap = sead::ExpHeap::create(0, "GraphicSystem", root, 1, false);
     GxAllocator::sInstance->fcramHeap = made.graphicSystemHeap;
-    // Here main calls the framework's slot +0x98 (0x00322CF4) with "GraphicSystem" and the two screens' sizes (400 by
-    // 240, 320 by 240): the GPU's memory manager, not ported, skipped (docs/native-objects.md, "The start-up").
+    {
+        const float top[2] = {400.0f, 240.0f};      // the two screens' sizes main hands the slot (0x00101188 to 0x00101198)
+        const float bottom[2] = {320.0f, 240.0f};
+        made.framework->initGraphics(made.graphicSystemHeap, top, bottom);
+    }
     AppFramework::selectDisplayMode(false);
     if (!made.graphicSystemHeap)
         originalFaults(0x001011BC, "no room for the GraphicSystem heap: it is shrunk through a null pointer");
