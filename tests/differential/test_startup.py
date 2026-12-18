@@ -864,3 +864,36 @@ def audio_prepare(c):
                        'afade 3f800000 0 10 10 1 0', 'afade 3f800000 0 10 10 2 1', 'afade 3f800000 0 10 8 0 1',
                        'afade 3f800000 0 10 8 1 0'])]
     startup_run.run(c, 'startup_audio_prepare', cases, waive=AUDIO_WAIVE, functions=AUDIO_FUNCTIONS)
+
+
+# The input task's making and prepare, ported (docs/input.md); nn::hid's calls are hooked.
+INPUT_FUNCTIONS = [(0x006887A8, 0x38), (0x0048D41C, 0x50), (0x0048D484, 0x28), (0x0048D1EC, 0x20),
+                   (0x0048D288, 0x184), (0x0048BEE8, 0xCC), (0x0048D77C, 0x28), (0x00489C30, 0x6C),
+                   (0x0048F99C, 0xE0), (0x004983C0, 0x44)]
+# What no case reaches, and why. Callers were found by a scan of code.bin for branches and words naming each function:
+# the factory 0x006887A8 is named only by the request 0x0048E718 (word at 0x0048E7CC), which leaves the task's word null;
+# 0x0048D288 is reached only through the task's vtable; 0x0048BEE8, 0x0048D77C, 0x004983C0 only by the prepare.
+INPUT_WAIVE = (
+    _w(AUDIO_GUARD, (0x0048D2B0, 'held')) +
+    # A parameter (the type 0x00727604): the only request leaves the word null.
+    [(0x0048D2D0, 'failed'), (0x0048D2F4, 'failed')] + _runs(0x0048D2D4, 0x0048D2E8) + _runs(0x0048D2F8, 0x0048D328) +
+    # The array of one controller is the prepare's first block: with no room for it there is none for the device, whose
+    # node is then put in the list at address 4 (0x0010F1E4) before the array is used.
+    [(0x0048D3B4, 'held')] +
+    # 0x0048BEE8's tests of its readers' places (+0x14, +0x54, +0x64 of the device): never null.
+    [(0x0048BF4C, 'held'), (0x0048BF50, 'held'), (0x0048BF6C, 'held'), (0x0048BF8C, 'held'), (0x0048BF94, 'held')] +
+    # 0x0048F99C's cap of the pad bits at 32: both its callers (0x00489C50, 0x00498258) pass 28.
+    [(0x0048FA2C, 'held'), (0x0048FA48, 'held')])
+
+
+@test('startup_input_prepare', sources=startup_run.SOURCES + ME)
+def input_prepare(c):
+    """The input task as the root task's request makes it (0x0048E718: the factory 0x006887A8 with a null word, the
+    constructor 0x0048D41C, the callback 0x0048D1EC) and its prepare (0x0048D288) after main, with nn::hid's calls hooked
+    and compared in order (tests/objects/startup_inputprep.py): the CTR device (0x0048BEE8), the CTR controller
+    (0x0048D77C over 0x00489C30 and 0x0048F99C) and its accelerometer addon (0x004983C0), every block made compared byte
+    for byte, in heaps of every size around what they need; and the task's destructor (0x0048D484)."""
+    cases = [(NORMAL, ['iprep 20000']), (NORMAL, ['iprep 20000', 'idel']),
+             (NORMAL, ['iprep 20000', 'iprep 20000', 'idel', 'idel'])]
+    cases += [(NORMAL, ['iprep %x' % n]) for n in range(0x100, 0x1C00, 0x40)]
+    startup_run.run(c, 'startup_input_prepare', cases, waive=INPUT_WAIVE, functions=INPUT_FUNCTIONS)

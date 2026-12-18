@@ -538,6 +538,15 @@ void writeTask(BlockImage& img, const sead::AudioTask& t) {
     }
 }
 
+BlockImage::Writer writeTask(BlockImage& img, const sead::ControllerMgr& t) {
+    const Writer w = img.block(&t);
+    const uint32_t me = w.address();
+    writeTaskBase(img, w, t, 0x006F5360, 0x0048D46C);
+    writeSceneNode(w.sub(0x6C), t.node, 0x0048D46C, 0x006F7800, me, 0x58);
+    w.u8(0xBC, t.isInstance);
+    return w;
+}
+
 void writeTask(BlockImage& img, const sead::TaskRender& t) {
     const Writer w = img.block(&t);
     const uint32_t me = w.address();

@@ -29,6 +29,8 @@
 #include "game/sdk/os_memory.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/file_device.h"
+#include "game/sdk/input_library.h"
+#include "game/sead/controller_mgr.h"
 #include "game/sead/heap.h"
 #include "game/sead/random.h"
 #include "game/sead/resource_mgr.h"
@@ -41,6 +43,7 @@
 #include "gpumem_state.h"
 #include "sound_image.h"
 #include "audioprep_image.h"
+#include "inputprep_image.h"
 #include "soundprep_image.h"
 #include "tasks_image.h"
 
@@ -92,6 +95,25 @@ Heap* gAudioHeap = nullptr;   // the heap 'aprep' made
 std::vector<std::string> gCalls;
 std::string hex(uint64_t v);
 uint32_t addr(const void* block);
+// nn::hid as 'iprep' answers it: each call logged as startup_inputprep.py logs the original's (tests/objects/startup_inputprep.py).
+struct TestInput final : albw::InputLibrary {
+    int touchDevice = 0;   // what the touch panel's device is: 0x0079D0A0 on the 3DS
+    void initialize() override { gCalls.push_back("hi:"); }
+    albw::PadReader* makePadReader() override {
+        gCalls.push_back("pr:");
+        return reinterpret_cast<albw::PadReader*>(this);
+    }
+    const void* touchPanelDevice() override {
+        gCalls.push_back("td:");
+        return &touchDevice;
+    }
+    albw::AccelerometerReader* makeAccelerometerReader() override {
+        gCalls.push_back("ac:");
+        return reinterpret_cast<albw::AccelerometerReader*>(this);
+    }
+} gInput;
+sead::ControllerMgr* gInputTask = nullptr;   // the task 'iprep' made
+
 std::string words(const albw::sound::SystemParams& q) {
     uint32_t bytes = uint32_t(q.m1C) | uint32_t(q.m1D) << 8 | uint32_t(q.m1E) << 16 | uint32_t(q.m1F) << 24;
     std::string out;
@@ -951,6 +973,39 @@ int main() {
                 blocks = printed.str();
             }
             heaps.push_back(root());
+        } else if (op == "iprep") {   // a heap of n bytes in the first root heap, current meanwhile: the input task
+            // made in it by its factory, the request's callback, and its prepare (tests/objects/startup_inputprep.py)
+            Heap* heap = ExpHeap::create(uint32_t(n), "TestHeap", root(), 1, false);
+            answer = hex(heap ? heap->start : 0);
+            if (heap) {
+                albw::setInputLibrary(&gInput);
+                sead::ScopedCurrentHeapSetter current(heap);
+                sead::TaskBase::MakeArg make;
+                make.heaps[0] = heap;
+                sead::TaskFactoryArg arg{&make, nullptr, nullptr};
+                gInputTask = static_cast<sead::ControllerMgr*>(sead::createControllerMgr(&arg));
+                answer += "," + hex(addr(gInputTask));
+                if (gInputTask) {
+                    sead::ControllerMgr::makeInstance(gInputTask);
+                    gInputTask->prepare();
+                    objtest::BlockImage image;
+                    objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice);
+                    std::ostringstream printed;
+                    image.print(printed);
+                    blocks = printed.str();
+                }
+            }
+            heaps.push_back(root());
+        } else if (op == "idel") {   // the last input task destroyed (slot 0, its block not freed): the instance word
+            if (gInputTask)
+                gInputTask->~ControllerMgr();
+            objtest::BlockImage image;
+            image.at(objtest::inputprep_image::kInstance)
+                .u32(0, sead::ControllerMgr::sInstance ? addr(sead::ControllerMgr::sInstance) : 0);
+            std::ostringstream printed;
+            image.print(printed);
+            blocks = printed.str();
+            gInputTask = nullptr;
         } else if (op == "afade" || op == "aslot" || op == "adel" || op == "aheap") {
             std::stringstream again(text);
             std::string skip;

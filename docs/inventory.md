@@ -71,7 +71,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **2857 functions, 120.48 KB of 5704 KB (2.11%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **2867 functions, 121.47 KB of 5704 KB (2.13%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`, counted apart and never as ported. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -97,6 +97,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-139 | 12 | 3.33 |
 | ALBW-140 | 6 | 3.42 |
 | ALBW-145 | 30 | 4.30 |
+| ALBW-147 | 10 | 0.99 |
 | ALBW-23 | 1 | 0.09 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
@@ -151,6 +152,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0058FA5C` | src/game/sead/heap.cpp sead::freeBlock | checked with a block in a heap; null and a block no heap holds are not run |
 | `00493800` | src/game/sound/sound_effects.cpp albw::sound::makeEffect | kinds 0, 5, 6 and 7 or more (kind 0 goes where 7 and up go); kinds 1 to 4, the processor-side effects, stop as not ported: no call reaches them (its two calls, in 0x0025B1B4, ask for 5 and 6) |
 | `0049D4A8` | src/game/sead/task_mgr.cpp sead::TaskMgr::createTask | the linked group (0x0049D604 to 0x0049D744) stops: nothing in the start-up makes a linked task |
+| `0048D288` | src/game/sead/controller_mgr.cpp sead::ControllerMgr::prepare | the default path checked; the Parameter path (no caller gives one) is not run |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** none is marked yet. Our mixer replaces the sound chip's work and the platform layer the SDK services (`docs/platform-replacements.md`), but no row has been tied to an address of ours; a row set to `replacement` in `docs/ported.tsv` is reported apart by `tools/port_progress.py` once one is.
 

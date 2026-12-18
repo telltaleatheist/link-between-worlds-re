@@ -2908,3 +2908,14 @@ address	status	ported_where	reaching_tests	story	note
 004A081C	full	src/game/sound/audio_mgr.cpp albw::sound::AudioMgr::prepareTask	startup_audio_prepare	ALBW-145	
 0057E050	full	src/game/sound/audio_mgr.cpp albw::sound::AudioMgr::anyMemberSlot2C	startup_audio_prepare	ALBW-145	
 0057EE84	full	src/game/sound/sound_parts.cpp albw::sound::Part493EAC::slot14	startup_audio_prepare	ALBW-145	never called; preserved
+00489C30	full	src/game/sead/controller_mgr.cpp sead::Controller::Controller	startup_input_prepare	ALBW-147	
+0048BEE8	full	src/game/sead/controller_mgr.cpp sead::CtrDevice::CtrDevice	startup_input_prepare	ALBW-147	nn::hid's start and readers on InputLibrary
+0048D1EC	full	src/game/sead/controller_mgr.cpp sead::ControllerMgr::makeInstance	startup_input_prepare	ALBW-147	
+0048D288	partial	src/game/sead/controller_mgr.cpp sead::ControllerMgr::prepare	startup_input_prepare	ALBW-147	the default path checked; the Parameter path (no caller gives one) is not run
+0048D41C	full	src/game/sead/controller_mgr.cpp sead::ControllerMgr::ControllerMgr	startup_input_prepare	ALBW-147	
+0048D484	full	src/game/sead/controller_mgr.cpp sead::ControllerMgr::~ControllerMgr	startup_input_prepare	ALBW-147	
+0048D77C	full	src/game/sead/controller_mgr.cpp sead::CtrController::CtrController	startup_input_prepare	ALBW-147	
+0048F99C	full	src/game/sead/controller_mgr.cpp sead::ControllerBase::ControllerBase	startup_input_prepare	ALBW-147	the cap at 32 pad bits is not run: both callers pass 28
+004983C0	full	src/game/sead/controller_mgr.h sead::AccelerometerAddon::AccelerometerAddon	startup_input_prepare	ALBW-147	
+005EDD90	full	src/game/sead/controller_mgr.cpp kInvalidPointer, kInvalidPointerS32	startup_input_prepare	ALBW-147	the static initializer, as the constants it stores; checked through the controller it fills
+006887A8	full	src/game/sead/controller_mgr.cpp sead::createControllerMgr	startup_input_prepare	ALBW-147	
