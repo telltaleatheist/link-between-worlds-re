@@ -71,7 +71,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **3366 functions, 231.59 KB of 5704 KB (4.06%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **3370 functions, 232.59 KB of 5704 KB (4.08%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`, counted apart and never as ported. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -126,6 +126,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-180 | 26 | 3.15 |
 | ALBW-181 | 25 | 2.47 |
 | ALBW-186 | 32 | 4.94 |
+| ALBW-187 | 4 | 1.00 |
 | ALBW-23 | 1 | 0.09 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
@@ -195,6 +196,8 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00490BD8` | src/game/sead/method_tree.cpp sead::MethodTreeNode::callRec | missing: never run in the test (nothing puts a child under the task manager's node; the trees' own nodes are called from the frame, not ported) |
 | `00114D80` | src/crt/arm_mathf.h albw_crt::mathf_detail::remainderBits | the C library's case table, for the remainder's word 0x3EFFFFED only (actions 5, 6 and 7); the paths for other words are not ported |
 | `00132A20` | src/game/graphics/render_singleton.cpp RenderSingleton::RenderSingleton, RenderSingleton::tail | all but the end: the type check of the engine singleton's +0x1C object (0x001333C8, its type 0x00726A44) and the delegate given to it stop as not ported |
+| `00233F4C` | src/game/graphics/render_mgr.cpp albw::display::BchResource::create_, place_ | the walk of the file's models from 0x0023437C (900 of its 1972 bytes) is not ported: the program stops there |
+| `003FCCF8` | src/game/graphics/bch_file.cpp albw::display::setUpBch, prepareBch | the shader set-up 0x003FC8DC is not ported, and so neither is the header's bit 1 set after it (0x003FCE40) |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** none is marked yet. Our mixer replaces the sound chip's work and the platform layer the SDK services (`docs/platform-replacements.md`), but no row has been tied to an address of ours; a row set to `replacement` in `docs/ported.tsv` is reported apart by `tools/port_progress.py` once one is.
 

@@ -59,6 +59,10 @@ public:
     // The 3DS address the original would have given a block (the allocator's own bookkeeping, the tests and logs).
     static uint32_t address3ds(const void* block);
     static Heap* owner(const void* block);
+    // The 3DS address of any host address inside a live block of a heap the heap manager holds (a member, a file's
+    // part inside an archive), 0 for anything else. Walks every block: for loaders, not for every frame.
+    static uint32_t address3dsOf(const void* p);
+    uint32_t address3dsInside(const void* p);   // the same over this heap and the heaps under it
     // Every block not given back, newest first (for the tests and for logs).
     void forEachBlock(void (*fn)(void* block, void* context), void* context) const;
 

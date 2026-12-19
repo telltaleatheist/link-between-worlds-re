@@ -20,8 +20,8 @@ on the way. The binary has no type names here; the names in the code are ours.
    (`0x0049A778`, ported: "The factory loader"), which makes the .bch resource and asks the 'any' device to read the
    file (`0x0048C5C0`, docs/file-devices.md). The shader is not a loose file in the dump: it is in the region's
    boot archive, `RegionBoot.szs`, which the start-up mounts as boot record 0 (docs/file-devices.md, "The boot
-   archives"). With that record made, the file is found and read, and both sides stop at the .bch resource's
-   set-up (`0x00233F4C`, not ported). With no archive mounted the load gives null, and the original faults reading
+   archives"). With that record made, the file is found, read, placed and prepared (docs/bch.md), and both sides
+   stop at its shader set-up (`0x003FC8DC`, not ported). With no archive mounted the load gives null, and the original faults reading
    the shader's +0xC4 (`0x00505130`); ours stops there with that address (FIX (A)). The rest of
    `0x00505094` (the shader's uniform records, the lookup table's load) is not ported. What comes after is written
    but not reached:

@@ -11,6 +11,7 @@
 #include <sstream>
 #include <vector>
 
+#include "bch_image.h"
 #include "block_image.h"
 #include "game/app/resource_root.h"
 #include "game/graphics/render_mgr.h"
@@ -162,6 +163,8 @@ uint8_t* gBuffer = nullptr;   // what the test's devices' read gives back
 char gRead = 'n';
 std::map<const void*, std::string> gMade;   // the resources the loader made, by their first sight
 sead::LoadedResource* gLast = nullptr;
+uint8_t* gBchFile = nullptr;   // the file the .bch operations prepare (bfile)
+uint32_t gBchSize = 0;
 
 sead::ResourceFactory* factoryOf(char kind) {
     static sead::ResourceFactory* const factories[4] = {
@@ -298,13 +301,28 @@ void writeResource(BlockImage& image, const sead::LoadedResource* r, bool copied
         x.u32(4, d.disposerHeap ? d.disposerHeap->objectAddress3ds : 0);
         x.u32(8, disposerNode(d.listNode.prev, d));
         x.u32(0xC, disposerNode(d.listNode.next, d));
-        w.u32(0xC4, bch->mC4);
-        for (uint32_t i = 0; i < 7; ++i)
+        w.ptr(0xC4, bch->h3d);
+        for (uint32_t i = 0; i < 6; ++i)
             w.u32(0xC8 + 4 * i, bch->mC8[i]);
-        for (uint32_t i = 0; i < 3; ++i)
-            w.u32(0x104 + 4 * i, bch->m104[i]);
-        w.u8(0x11C, bch->m11C);
+        w.u32(0xE0, bch->mE0);
+        if (bch->sectionsSet) {
+            for (uint32_t i = 0; i < 8; ++i)
+                w.u32(0xE4 + 4 * i, bch->sections[i].address3ds);
+            w.u32(0x110, bch->dataRead.address3ds);
+            w.u32(0x114, bch->dataExtRead.address3ds);
+            w.u32(0x118, bch->commandsRead.address3ds);
+        }
+        w.u32(0x104, bch->sections[albw::display::kBchCommandsRead].address3ds);
+        w.u32(0x108, bch->sections[albw::display::kBchBlockBHeap].address3ds);
+        w.u32(0x10C, bch->m10C);
+        w.u8(0x11C, bch->moved);
         w.u8(0x11D, bch->m11D);
+        if (bch->h3d) {
+            const BlockImage::Writer h = image.block(bch->h3d);
+            for (uint32_t off = 0x20; off <= 0x30; off += 4)
+                h.u32(off, 0);
+        }
+        writeBchPrepared(image, *bch, bch->data);
     }
     if (ctpk)
         for (uint32_t i = 0; i < 4; ++i)
@@ -543,7 +561,7 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
                                        "lload", "lfind", "ldev", "lbuf", "lread", "lmount", "ldefault", "fload",
                                        "lnew", "ldel", "lidx", "ldrive", "lnodrive", "lfill",
                                        "lfrom", "cex", "cfind", "cavail", "cperm", "copen", "chd", "csize", "cread", "ctry",
-                                       "cclose", "cdrop", "cload", "rq"};
+                                       "cclose", "cdrop", "cload", "rq", "bfile", "bflag", "bpoke", "bcreate", "bsetup"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -736,6 +754,47 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
             gLast = got;
         answer = answerLine(resLabel(got), got);
         blocks = madeBlocks(got, false);
+        return true;
+    }
+    // A .bch file prepared in two steps, each compared where the original calls on (bch_image.h): `bfile` takes the
+    // last resource's bytes as the file, `bflag` sets what the last load was given (0x0070BC20, 0x0070BC21),
+    // `bpoke` changes a byte of the file, `bcreate` runs the last resource's create_ up to 0x003FCCF8, `bsetup` that up to 0x003FC8DC ("s" once there).
+    if (op == "bfile") {
+        gBchFile = gLast ? gLast->data : nullptr;
+        gBchSize = gLast ? gLast->dataSize : 0;
+        return true;
+    }
+    if (op == "bpoke") {   // a byte of the file changed (an edge the dump's files do not reach)
+        gBchFile[x(0)] = uint8_t(x(1));
+        return true;
+    }
+    if (op == "bflag") {
+        albw::display::gLoadFlag = uint8_t(x(0));
+        albw::display::gLoadByte37 = uint8_t(x(1));
+        return true;
+    }
+    if (op == "bcreate" || op == "bsetup") {
+        auto* bch = dynamic_cast<albw::display::BchResource*>(gLast);
+        if (!bch || !gBchFile) {
+            std::fprintf(stderr, "resload: %s without a .bch resource and a file\n", op.c_str());
+            std::exit(2);
+        }
+        if (op == "bcreate") {
+            bch->place_(gBchFile, gBchSize, words.size() > 0 && words[0] == "0" ? nullptr : root->slots[0].heap);
+        } else {
+            albw::display::BchCursors cursors;
+            const int32_t e = albw::display::prepareBch(bch->h3d, gBchFile, gBchSize, bch->sections, cursors);
+            answer = e < 0 ? hex(uint32_t(e)) : "s";
+        }
+        BlockImage image;
+        listBchBlocks(image, *bch, gBchFile);
+        if (op == "bcreate")
+            writeBchPlaced(image, *bch);
+        else
+            writeBchPrepared(image, *bch, gBchFile);
+        std::ostringstream out;
+        image.print(out);
+        blocks = out.str();
         return true;
     }
     if (op == "ldel") {

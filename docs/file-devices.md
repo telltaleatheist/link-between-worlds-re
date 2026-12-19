@@ -96,8 +96,8 @@ that the render manager loads first (docs/render-task.md). The chain, all in `sr
    (`0x00489CB0`), the handle's read (`0x0048A1AC`), the device's destructor (`0x0048A134`, which unmounts through
    `0x0048E620`), and the main device's slots, which forward to its "ctr" device.
 
-What stops the start-up now is the .bch resource's set-up (`0x00233F4C`, not ported), after the shader's bytes are
-found in the region's archive and read. Two original faults are kept as guarded stops (`albw::originalFaults`): an
+What stops the start-up now is the default shader's set-up (`0x003FC8DC`, not ported), after the shader's bytes
+are found in the region's archive, read, placed and prepared (docs/bch.md). Two original faults are kept as guarded stops (`albw::originalFaults`): an
 archive with no SFAT or no entries asked for a name, and a name offset or run that leaves the archive
 (docs/fixes.md).
 
@@ -109,7 +109,7 @@ tests/objects/archive_ops.cpp) makes boot records from real archives of the play
 device's answers byte for byte; it builds SARC archives and Yaz0 streams by hand for the header checks, the hash
 runs and the stream decoder's every state, cut into pieces at every point. `startup_boot` makes records 2 and 4
 through the whole load, and `startup_render_setup` makes record 0 and runs the render task's prepare up to
-`0x00233F4C`. What no case reaches is listed in each test's waivers with its reason.
+`0x003FC8DC`. What no case reaches is listed in each test's waivers with its reason.
 
 ## The RomFS on a PC
 

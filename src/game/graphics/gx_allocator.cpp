@@ -3,6 +3,7 @@
 
 #include <new>
 
+#include "crt/arm_int.h"
 #include "game/common/not_ported.h"
 #include "game/sdk/gx.h"
 #include "game/sead/heap.h"
@@ -79,7 +80,38 @@ int32_t restOf(VramRegion* r) {
     return int32_t(aligned < end ? end - aligned : 0);
 }
 
+// The room a region has from its cursor rounded up to `alignment`: (c + a - 1) / a * a for a cursor of 0 or more,
+// (c - a + 1) / a * a below, divided as signed 32-bit numbers (0x001104E4); 0 when the rounded cursor is at or past the
+// region's end.
+uint32_t roomOf(const VramRegion* r, int32_t alignment, uint32_t faultAt) {
+    if (!r)
+        originalFaults(faultAt, "no current VRAM region: its cursor is read through null");
+    const int32_t c = int32_t(r->cursor);
+    const uint32_t a = uint32_t(alignment);
+    const int32_t n = int32_t(c >= 0 ? r->cursor + a - 1u : r->cursor - a + 1u);
+    const uint32_t rounded = uint32_t(albw_s32_divmod(n, alignment).quotient) * a;
+    const uint32_t end = r->base + r->size;
+    return rounded < end ? end - rounded : 0;
+}
+
 }  // namespace
+
+// 0x00529744
+bool GxAllocator::hasVramRoom(uint32_t size, int32_t alignment) const {
+    const uint32_t roomA = roomOf(currentA, alignment, 0x0052975C);
+    const uint32_t roomB = roomOf(currentB, alignment, 0x005297A4);
+    return roomA >= size || roomB >= size;
+}
+
+// 0x00529808
+bool GxAllocator::hasVramRoomA(uint32_t size, int32_t alignment) const {
+    return roomOf(currentA, alignment, 0x00529818) >= size;
+}
+
+// 0x00529874
+bool GxAllocator::hasVramRoomB(uint32_t size, int32_t alignment) const {
+    return roomOf(currentB, alignment, 0x00529884) >= size;
+}
 
 uint32_t vramAlign128(uint32_t v) {
     const int32_t s = int32_t(v);

@@ -854,8 +854,11 @@ code.bin (docs/arm-arithmetic.md). What else in src/ was checked (ALBW-151):
 
 The game's own file loaders are never ported as they are. Our native readers read each format into native structs:
 
-- **BCH** writes 32-bit addresses into the loaded file in place (`docs/64bit-evidence.md`, section 4). Ours
-  (`src/platform/assets/bch*.cpp`) reads it by offset into native structs.
+- **BCH** writes 32-bit addresses into the loaded file in place (`docs/64bit-evidence.md`, section 4). The
+  renderer's reader (`src/platform/assets/bch*.cpp`) reads it by offset into native structs. The game's own loader
+  (`0x00233F4C`, ported in part) leaves the file as read and keeps each relocated word as a record of the part and
+  offset it names (`BchRelocation`, docs/bch.md, "In native objects"); the code after it reads pointers through
+  those records, and the tests write the original's words from them (tests/objects/bch_image.h).
 - **The other formats we read:** BYAML, CTPK, FFNT, FLYT and its animations, FLIM, MSBT, MSBP, the regions and stages
   files, and the sound archives and banks. Each has a native reader in `src/platform/assets` or `src/platform/audio`.
 - **What the original's loaders do:** SARC keeps offsets, and FLIM and FFNT are read by offset. Whether the original's
@@ -1079,8 +1082,9 @@ Every factory's slot +0x10 is the same function, `0x0049A778` (`ResourceFactory:
 3. **Without bytes**, the resource is deleted (slot +0x0C) and the load gives null.
 4. **With bytes**, the resource takes them (+0x14), the size read (+0x18), the read's word at +0x20 (+0x1C) and
    whether the bytes go back to their heap with it (bit 0 of +0x20); then its slot +0x18 builds it from the bytes, in
-   the argument's heap. The named and bare resources' slot +0x18 does nothing; the .bch and .ctpk resources' are their
-   parsers (`0x00233F4C`, `0x0023480C`), not ported (ALBW-171): the program stops there. A resource that has bytes
+   the argument's heap. The named and bare resources' slot +0x18 does nothing; the .bch resource's places and
+   prepares the file (`0x00233F4C`, docs/bch.md) and stops at its shader set-up; the .ctpk resource's parser
+   (`0x0023480C`) is not ported: the program stops there. A resource that has bytes
    already is given back as it is; none does, since every slot +0x1C makes one without.
 
 A resource's delete (`0x0048FB80` for the base, the same code at `0x0058FA4C` and `0x00234A44`; `0x002347C8` for a

@@ -8,6 +8,8 @@
 #include "game/common/not_ported.h"
 #include "game/graphics/display.h"
 #include "game/graphics/gpu_memory.h"
+#include "game/graphics/gx_allocator.h"
+#include "game/sdk/gx.h"
 #include "game/sead/heap.h"
 
 namespace albw {
@@ -43,7 +45,137 @@ BchResource::~BchResource() {
         notPorted(0x003FD0C8);
 }
 
-void BchResource::create_(uint8_t*, uint32_t, sead::Heap*) { notPorted(0x00233F4C); }
+namespace {
+
+uint32_t le32(const uint8_t* p) {
+    return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
+}
+
+BchPlace hostPlace(uint8_t* p) {
+    BchPlace place;
+    place.host = p;
+    place.address3ds = p ? sead::Heap::address3dsOf(p) : 0;
+    return place;
+}
+
+BchPlace vramPlace(uint32_t address) {
+    BchPlace place;
+    place.address3ds = address;
+    return place;
+}
+
+// A block of `size` bytes from the heap's slot +0x18 (sead::Heap::tryAlloc), unset when there is none.
+BchPlace heapBlock(sead::Heap* heap, uint32_t size, int32_t alignment) {
+    return hostPlace(static_cast<uint8_t*>(heap->tryAlloc(size, alignment, size)));
+}
+
+}  // namespace
+
+// 0x00233F4C. The original reads the header's words with the file's offsets (+0x08 to +0x1C) and sizes (+0x20 to
+// +0x3C) at once; a file shorter than that is read past (FIX (A), docs/fixes.md).
+void BchResource::create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
+    place_(bytes, size, heap);
+    setUpBch(h3d, bytes, size, sections);
+    notPorted(0x0023437C);   // the walk of the file's models (0x003FC460 for each), then the models' objects
+}
+
+void BchResource::place_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
+    m11D = gLoadByte37;
+    void* block = sead::allocFromHeap(H3dResource::k3dsSize, heap, 4, sizeof(H3dResource));
+    h3d = block ? new (block) H3dResource() : nullptr;
+    mE0 = 0;
+    if (size < 0x40)
+        originalFaults(0x00233FBC, "a .bch file shorter than its header's offsets and sizes: read past its end");
+    const uint32_t bytes3ds = sead::Heap::address3dsOf(bytes);
+    for (uint32_t i = 0; i < 6; ++i) {
+        sections[i] = BchPlace();
+        if (le32(bytes + 0x20 + 4 * i)) {
+            const uint32_t offset = le32(bytes + 8 + 4 * i);
+            sections[i].host = bytes + offset;
+            sections[i].address3ds = bytes3ds + offset;
+        }
+    }
+    sections[kBchBlockA] = BchPlace();
+    sections[kBchBlockB] = BchPlace();
+    sectionsSet = true;
+    GxAllocator* const gx = GxAllocator::sInstance;   // 0x0070BB50
+    dataRead = dataExtRead = commandsRead = BchPlace();
+    moved = 0;
+    if (!heap)
+        originalFaults(0x0023400C, "no heap for the load: its vtable is read through null");
+    auto roomInEither = [gx](uint32_t n, int32_t alignment) {
+        if (!gx)
+            originalFaults(0x00529754, "no graphics allocator: its regions are read through null");
+        return gx->hasVramRoom(n, alignment);
+    };
+    sections[kBchBlockA] = heapBlock(heap, le32(bytes + 0x38), 4);
+    const uint32_t blockBSize = le32(bytes + 0x3C);
+    sections[kBchBlockBHeap] = heapBlock(heap, blockBSize, 0x10);
+    if (gLoadFlag && blockBSize && roomInEither(blockBSize, 0x10)) {
+        sections[kBchBlockB] = vramPlace(gx->allocateVram(blockBSize, 0x10, 2));
+        if (sections[kBchBlockBHeap].isSet() && sections[kBchBlockB].isSet())
+            moved = 1;
+    } else {
+        sections[kBchBlockB] = sections[kBchBlockBHeap];
+        sections[kBchBlockBHeap] = BchPlace();
+    }
+    if (gLoadFlag) {
+        const uint32_t commandsSize = le32(bytes + 0x28);
+        if (commandsSize && roomInEither(commandsSize, 0x10)) {
+            sections[kBchCommandsRead] = sections[kBchCommands];
+            commandsRead = sections[kBchCommands];
+            sections[kBchCommands] = vramPlace(gx->allocateVram(commandsSize, 0x10, 2));
+            if (sections[kBchCommandsRead].isSet() && sections[kBchCommands].isSet())
+                moved = 1;
+        }
+    }
+    if (gLoadFlag) {
+        // The data goes to VRAM when there is room; its extension then to the other bank if it can, else the same.
+        const uint32_t dataSize = le32(bytes + 0x2C);
+        bool dataMoved = false;
+        bool dataInA = false;
+        if (dataSize && sections[kBchData].isSet() && roomInEither(dataSize, 0x80)) {
+            dataRead = sections[kBchData];
+            sections[kBchData] = vramPlace(gx->allocateVram(dataSize, 0x80, 2));
+            if (sections[kBchData].isSet()) {
+                dataMoved = true;
+                static const uint32_t bankAStart = bankStart(0x20000);              // 0x00725F10
+                static const uint32_t bankAEnd = nn::gx::vramAreaEnd(0x20000);       // 0x00725F08
+                const uint32_t at = sections[kBchData].address3ds;
+                dataInA = bankAStart <= at && at <= bankAEnd;
+                moved = 1;
+            }
+        }
+        const uint32_t extSize = le32(bytes + 0x30);
+        if (extSize) {
+            bool room = false;
+            bool toA = false;
+            bool either = false;
+            if (dataMoved) {
+                if (dataInA) {
+                    room = gx->hasVramRoomB(extSize, 0x80);
+                    if (!room && gx->hasVramRoomA(extSize, 0x80))
+                        room = toA = true;
+                } else if (gx->hasVramRoomA(extSize, 0x80)) {
+                    room = toA = true;
+                } else {
+                    room = gx->hasVramRoomB(extSize, 0x80);
+                }
+            } else {
+                room = roomInEither(extSize, 0x80);
+                either = true;
+            }
+            if (sections[kBchDataExt].isSet() && room) {
+                dataExtRead = sections[kBchDataExt];
+                const uint32_t at = either ? gx->allocateVram(extSize, 0x80, 2)
+                                           : gx->allocate(toA ? 0x20000 : 0x30000, 0x101, 0, extSize);
+                sections[kBchDataExt] = vramPlace(at);
+                if (at)
+                    moved = 1;
+            }
+        }
+    }
+}
 void CtpkResource::create_(uint8_t*, uint32_t, sead::Heap*) { notPorted(0x0023480C); }
 
 // 0x006893EC
@@ -206,11 +338,6 @@ UniformRecord* RenderMgr::makeUniformRecord(uint32_t index, const ShaderUniform*
     return r;
 }
 
-namespace {
-
-uint32_t le32(const uint8_t* p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24; }
-
-}  // namespace
 
 // 0x005616A0
 bool findUniform(const ShaderSymbols& symbols, UniformSlot& slot, const char* name) {

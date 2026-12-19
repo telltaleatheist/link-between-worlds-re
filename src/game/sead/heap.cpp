@@ -14,6 +14,7 @@ struct alignas(std::max_align_t) Heap::Block {
     Block* next;
     uint32_t address;   // the 3DS address the original would have given the block
     void* record;       // the allocator's record of the block (its header on the 3DS)
+    std::size_t hostSize;   // the host bytes after this record
 };
 
 Heap::Block* Heap::blockOf(const void* p) {
@@ -61,6 +62,7 @@ void* Heap::tryAlloc(uint32_t allocSize, int32_t alignment, std::size_t host_siz
     b->owner = this;
     b->address = address;
     b->record = record;
+    b->hostSize = host_size;
     std::lock_guard<std::mutex> lock(hostLock_);
     b->prev = nullptr;
     b->next = blocks_;
@@ -186,6 +188,32 @@ uint32_t Heap::address3ds(const void* block) {
 
 Heap* Heap::owner(const void* block) {
     return blockOf(block)->owner;
+}
+
+uint32_t Heap::address3dsInside(const void* p) {
+    const uintptr_t at = reinterpret_cast<uintptr_t>(p);
+    {
+        std::lock_guard<std::mutex> lock(hostLock_);
+        for (const Block* b = blocks_; b; b = b->next) {
+            const uintptr_t start = reinterpret_cast<uintptr_t>(b + 1);
+            if (at == start || (at > start && at - start < b->hostSize))   // a block of 0 bytes has its start
+                return b->address + uint32_t(at - start);
+        }
+    }
+    for (ListNode* node = children.front(); node != children.end(); node = node->next)
+        if (const uint32_t a = static_cast<TListNode<Heap>*>(node)->data->address3dsInside(p))
+            return a;
+    return 0;
+}
+
+uint32_t Heap::address3dsOf(const void* p) {
+    if (!p || !HeapMgr::sInstance)
+        return 0;
+    for (const HeapArray* list : {&HeapMgr::sRootHeaps, &HeapMgr::sIndependentHeaps})
+        for (int32_t i = 0; i < list->count; ++i)
+            if (const uint32_t a = list->items[i]->address3dsInside(p))
+                return a;
+    return 0;
 }
 
 void Heap::forEachBlock(void (*fn)(void* block, void* context), void* context) const {

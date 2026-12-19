@@ -13402,7 +13402,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FC784	344	unmatched		unknown	no evidence				
 003FC8DC	1052	unmatched		graphics-code	string: TexTran (4)				
 003FCCF8	356	unmatched		enemies	callers: all 2 callers are enemies				
-003FCE5C	612	unmatched		unknown	no evidence				
+003FCE5C	612	unmatched		unknown	no evidence	src/game/graphics/bch_file.cpp albw::display::relocateBch	startup_bch_file,startup_render_setup,startup_file_devices		
 003FD0C0	8	honest	src/work5/templater/gen/func_003FD0C0.cpp	unknown	no evidence				layout
 003FD0C8	292	unmatched		unknown	no evidence				
 003FD1EC	376	unmatched		unknown	no evidence				
@@ -18891,9 +18891,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00529398	340	honest	src/work7/ds7/chain4base.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				layout
 005294EC	340	honest	src/work7/ds7/chain4base.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				layout
 00529640	260	honest	src/work7/ds7/chain3base.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				layout
-00529744	196	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				
-00529808	108	honest	src/work8/sol1/00529808.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				layout
-00529874	108	honest	src/work8/sol2/variants/00529874_0.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				layout
+00529744	196	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/graphics/gx_allocator.cpp albw::GxAllocator::hasVramRoom	startup_bch_file		
+00529808	108	honest	src/work8/sol1/00529808.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/graphics/gx_allocator.cpp albw::GxAllocator::hasVramRoomA	startup_bch_file		layout
+00529874	108	honest	src/work8/sol2/variants/00529874_0.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/graphics/gx_allocator.cpp albw::GxAllocator::hasVramRoomB	startup_bch_file		layout
 005298E0	260	honest	src/work7/ds7/chain3base.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				layout
 005299E4	228	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				
 00529AC8	340	honest	src/work7/ds7/chain4base.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				layout

@@ -73,6 +73,11 @@ public:
     // bank B (1 first) or of the one with more room (any other); main memory as allocate's when neither has room, 0
     // for a size of 0 or less. The answer is a 3DS address.
     uint32_t allocateVram(uint32_t size, uint32_t alignment, uint32_t prefer);
+    // Whether `size` bytes fit in the current region of either bank (0x00529744), of bank A (0x00529808) or of bank B
+    // (0x00529874), from its cursor rounded up to `alignment` as the original rounds (signed).
+    bool hasVramRoom(uint32_t size, int32_t alignment) const;
+    bool hasVramRoomA(uint32_t size, int32_t alignment) const;
+    bool hasVramRoomB(uint32_t size, int32_t alignment) const;
 
 private:
     uint32_t allocateMemory(uint32_t type, uint32_t kind, uint32_t size);

@@ -3499,3 +3499,9 @@ address	status	ported_where	reaching_tests	story	note
 0057E9E4	full	src/game/sead/file_device.cpp sead::MainFileDevice::isMatchDevice_	startup_archive,startup_boot,startup_file_devices	ALBW-186	
 0057EF6C	full	src/game/sead/archive_res.h sead::ArchiveFileDevice::isAvailable_	startup_archive,startup_boot	ALBW-186	
 006894D0	full	src/game/app/resource_root.cpp sead::ArchiveResourceFactory::newResource_	startup_archive,startup_boot	ALBW-186	
+00233F4C	partial	src/game/graphics/render_mgr.cpp albw::display::BchResource::create_, place_	startup_bch_file,startup_render_setup,startup_file_devices	ALBW-187	up to the walk of the models at 0x0023437C (1072 of 1972 bytes); the rest is not ported
+003FCCF8	partial	src/game/graphics/bch_file.cpp albw::display::setUpBch, prepareBch	startup_bch_file,startup_render_setup,startup_file_devices	ALBW-187	up to the shader set-up 0x003FC8DC; the header's bit 1 set after it (0x003FCE40) is not ported
+003FCE5C	full	src/game/graphics/bch_file.cpp albw::display::relocateBch	startup_bch_file,startup_render_setup,startup_file_devices	ALBW-187	the relocation kept as records in native objects (docs/bch.md); the words compared through tests/objects/bch_image.h
+00529744	full	src/game/graphics/gx_allocator.cpp albw::GxAllocator::hasVramRoom	startup_bch_file	ALBW-187	
+00529808	full	src/game/graphics/gx_allocator.cpp albw::GxAllocator::hasVramRoomA	startup_bch_file	ALBW-187	
+00529874	full	src/game/graphics/gx_allocator.cpp albw::GxAllocator::hasVramRoomB	startup_bch_file	ALBW-187	

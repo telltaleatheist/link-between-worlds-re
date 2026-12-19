@@ -74,7 +74,8 @@ import startup_sound
 
 OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lrec', 'lzdev', 'lany', 'lload', 'lfind', 'ldev', 'lbuf',
        'lread', 'lmount', 'ldefault', 'fload', 'lnew', 'ldel', 'lidx', 'ldrive', 'lnodrive', 'lfill', 'lfrom',
-       'cex', 'cfind', 'cavail', 'cperm', 'copen', 'chd', 'csize', 'cread', 'ctry', 'cclose', 'cdrop', 'cload', 'rq')
+       'cex', 'cfind', 'cavail', 'cperm', 'copen', 'chd', 'csize', 'cread', 'ctry', 'cclose', 'cdrop', 'cload', 'rq', 'bfile', 'bflag', 'bpoke',
+       'bcreate', 'bsetup')
 ROOT_PTR = 0x00712538
 LOAD, FIND, FIND_DEVICE = 0x001E1EDC, 0x001E1064, 0x001E2444
 THREAD_MGR = 0x00715430
@@ -117,6 +118,7 @@ class ResLoad:
         self.close()
         self.kinds, self.modes, self.result, self.log = {}, {}, 0, []
         self.made, self.last, self.buf, self.read, self.mounted, self.copied = {}, 0, 0, 'n', 0, set()
+        self.bch_file = (0, 0)
 
     def close(self):
         for h in self.hooks:
@@ -410,6 +412,37 @@ class ResLoad:
             if got:
                 self.last = got
             return self._answer(self._res(got), got), [], False
+        if kind == 'bfile':   # the last resource's bytes as the file the .bch operations prepare
+            self.bch_file = (o.u32(self.last + 0x14), o.u32(self.last + 0x18)) if self.last else (0, 0)
+            return '-', [], False
+        if kind == 'bpoke':   # a byte of the file changed
+            o.o.write(self.bch_file[0] + int(words[0], 16), bytes([int(words[1], 16)]))
+            return '-', [], False
+        if kind == 'bflag':   # what the last load was given (0x0070BC20, 0x0070BC21)
+            o.o.write(0x0070BC20, bytes([int(words[0], 16), int(words[1], 16)]))
+            return '-', [], False
+        if kind in ('bcreate', 'bsetup'):
+            bch, (file, size) = self.last, self.bch_file
+            fixed = lambda: {bch, file, o.u32(bch + 0xC4), o.u32(bch + 0xE4 + 0x18), o.u32(bch + 0xE4 + 0x1C),
+                             o.u32(bch + 0x108)} - {0}
+            before = self._used()
+            self.watch.clear()
+            self.watch.start()
+            self.orig.rom.watch = self.watch
+            try:
+                if kind == 'bcreate':   # create_, up to its call of 0x003FCCF8
+                    heap = 0 if words and words[0] == '0' else o.u32(root + SLOTS)
+                    o.call_until(0x00233F4C, 0x003FCCF8, [bch, file, size, heap])
+                    answer = '-'
+                else:                   # 0x003FCCF8, up to its call of the shader set-up
+                    reached, r0 = o.call_until(0x003FCCF8, 0x003FC8DC, [o.u32(bch + 0xC4), file, bch + 0xE4])
+                    answer = 's' if reached else '%x' % r0
+            finally:
+                self.watch.stop()
+                self.orig.rom.watch = None
+            pieces = [b for b in self._used() if b[0] in fixed() or b not in before]
+            o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
+            return answer, [], False
         if kind == 'ldel':
             p = self.last
             self.last = 0

@@ -2467,11 +2467,11 @@ def render_setup(c):
     # The prepare's first load asks for the default shader, which the dump has only inside US/RegionBoot.szs: with no
     # boot record the load gives nothing, and the original faults reading it (0x00505130); with the region's record
     # made as the start-up makes it (0x004ECBF4: the engine singleton, the console's settings, record 0), the file is
-    # found in the record's archive and read, and both sides stop at the .bch resource's set-up (0x00233F4C, not
-    # ported).
+    # found in the record's archive and read, and both sides place and prepare the .bch file up to its shader set-up
+    # (0x003FC8DC, not ported).
     region = ['bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
     cases = [(NORMAL, base + ['rprep'], 'fault@505130'), (NORMAL, ['run', 'rtask 80000 0', 'rprep']),
-             (NORMAL, base + region + ['rprep'], 'notported@233f4c')]
+             (NORMAL, base + region + ['rprep'], 'notported@3fc8dc')]
     cases += [(NORMAL, base + ['rfill %x' % k, 'rprep']) for k in range(0, 0xC00, 0x40)]
     cases += [(NORMAL, base + ['rmk', 'rmk', 'rvp 6 1', 'rvp 9 0', 'rvp 6 0', 'rvp 9 1'])]
     cases += [(NORMAL, base + ['rpos %x' % p, 'rmk', 'rvp 6 0', 'rvp 9 1']) for p in range(0, 9)]

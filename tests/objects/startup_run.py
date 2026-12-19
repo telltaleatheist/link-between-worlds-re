@@ -86,7 +86,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
         'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sead/controller_wrapper.cpp', 'src/game/sdk/input_library.cpp', 'src/game/sdk/system_settings.cpp', 'src/game/sdk/game_coin_library.cpp', 'src/game/sdk/save_fs.cpp',
         'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp', 'src/game/graphics/viewport.cpp',
-        'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp',
+        'src/game/graphics/bch_file.cpp', 'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp',
         'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.cpp', 'src/game/crt/float_to_s64.cpp',
         'src/game/effect/effect_renderer.cpp', 'src/game/sdk/gr_vertex.cpp',
         'src/game/effect/effect_holder.cpp', 'src/game/sdk/rom_fs.cpp']
@@ -100,7 +100,7 @@ ROM_HEADERS = ['src/platform/fs/rom_host.h', 'src/platform/fs/romfs.h', 'extern/
 CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp', 'tests/objects/boot_ops.cpp',
                'tests/objects/render_ops.cpp', 'tests/objects/effect_ops.cpp',
                'tests/objects/resload_ops.cpp', 'tests/objects/archive_ops.cpp'] + GAME
-SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'src/game/sead/delegate.h',
+SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'tests/objects/bch_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
                          'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/game_threads.h', 'src/game/app/save_data.h', 'src/game/common/crc_table.h', 'src/game/app/main_singletons.h',
                          'src/game/app/resource_root.h', 'src/game/common/not_ported.h', 'src/game/common/object_00709df8.h',
@@ -124,7 +124,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/sead/task_scene.h', 'src/game/sead/controller_mgr.h', 'src/game/sead/controller_wrapper.h', 'src/game/sdk/input_library.h', 'src/game/sdk/system_settings.h', 'src/game/sdk/game_coin_library.h', 'src/game/sdk/save_fs.h',
                          'src/game/sead/mathf.h', 'src/game/common/game_tables.h', 'src/platform/system/float_mode.h', 'tests/objects/game_tables_env.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h',
                          'tests/objects/startup_inputprep.py', 'tests/objects/inputprep_image.h',
-                         'src/game/graphics/viewport.h', 'src/game/graphics/render_mgr.h', 'src/game/graphics/holder_2330f8.h',
+                         'src/game/graphics/viewport.h', 'src/game/graphics/bch_file.h', 'src/game/graphics/render_mgr.h', 'src/game/graphics/holder_2330f8.h',
                          'src/game/engine/viewport_math.h', 'tests/objects/startup_render.py', 'tests/objects/render_image.h', 'tests/objects/render_ops.h',
                          'src/game/effect/effect_heap.h', 'src/game/effect/effect_system.h', 'src/game/effect/effect_tables.h',
                          'src/game/crt/float_to_s64.h', 'src/crt/game_sine.h', 'tests/objects/startup_effect.py',
@@ -175,7 +175,8 @@ NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
               0x0048FDA4,   # the render task's slot +0x44 (task_scene.cpp)
               0x0057DE24, 0x0057DDE0, 0x0048C5EC, 0x0048A07C, 0x0048C630,   # the 'any' device's slots +0x20, +0x24,
               0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
-              0x00233F4C, 0x0023480C,   # the .bch and .ctpk resources' slot +0x18, their parsers (render_mgr.cpp)
+              0x003FC8DC, 0x0023437C,   # the .bch file's shader set-up and the walk of its models (bch_file.cpp, render_mgr.cpp)
+              0x0023480C,               # the .ctpk resource's slot +0x18, its parser (render_mgr.cpp)
               0x003FD0C8,   # what a .bch resource's delete calls when its +0x11D is set (render_mgr.cpp)
               0x004ECA48, 0x004ECA20, 0x004EC9F8,   # the root task's prepare, enter and slot +0x58 (task_scene.cpp)
               0x0049B968, 0x0049B9D0, 0x0049B800, 0x0049B88C, 0x0049B918, 0x0049B920,   # its base's slots (task_scene.cpp)
@@ -324,6 +325,7 @@ class _Original:
         self.kernel = ctr_kernel.Kernel(self.uc, TLS)
         self.run_watch, self.run_pieces, self.extra_tasks, self.make = None, [], [], None
         self.nostop = False
+        self.until = set()
         self.fw3ds, self.bl, self.created = 0, '', 0
         self.mapped = []
         for at, size in ((DEVICE, DEVICE_SIZE), (ROOT_MEMORY, ROOT_MEMORY_SIZE), (SHARED_PAGE, 0x1000)):
@@ -441,6 +443,8 @@ class _Original:
         self.kernel.thread_exit()
 
     def _not_ported(self, uc, pc, size, user):
+        if pc in self.until:   # the test's call ends here (call_until())
+            return
         if self.nostop and pc in startup_make.TASK_SLOTS:   # patched to return at once (make_op)
             return
         raise Fault('notported@%x' % pc)
@@ -631,6 +635,25 @@ class _Original:
         pc = uc.reg_read(A.UC_ARM_REG_PC)
         if pc != STOP:
             raise Fault('stopped@%x' % pc)
+
+    def call_until(self, addr, stop, ints):
+        """A call of `addr` that ends on reaching `stop` (the pc goes to the return sentinel there, the frames left
+        as they are): whether it got there, and r0."""
+        from unicorn import UC_HOOK_CODE
+        reached = []
+
+        def at_stop(uc, pc, size, user):
+            reached.append(pc)
+            uc.reg_write(self.A.UC_ARM_REG_PC, arm_original.RETURN)
+
+        h = self.uc.hook_add(UC_HOOK_CODE, at_stop, None, stop, stop)
+        self.until.add(stop)
+        try:
+            r0 = self.call(addr, ints)
+        finally:
+            self.until.discard(stop)
+            self.uc.hook_del(h)
+        return bool(reached), r0
 
     def call(self, addr, ints, floats=(), budget=2_000_000):
         if self.kernel.current is not self.kernel.main:

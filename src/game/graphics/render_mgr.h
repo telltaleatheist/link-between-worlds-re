@@ -6,6 +6,7 @@
 
 #include <cstdint>
 
+#include "game/graphics/bch_file.h"
 #include "game/sead/critical_section.h"
 #include "game/sead/resource_mgr.h"
 #include "game/sead/singleton.h"
@@ -18,21 +19,31 @@ namespace albw {
 namespace display {
 
 // A .bch resource (vtable 0x006D3BC8, 0x120 bytes): a named resource, then a disposer at +0xB4 (vtable 0x006D3BF4)
-// that joins the current heap, then words its parser fills. What 0x00504D48 casts to. Its parser, slot +0x18, is not
-// ported, so the members past the disposer are named by offset.
+// that joins the current heap, then the file as its loader prepared it (docs/bch.md). What 0x00504D48 casts to.
 class BchResource : public sead::NamedResource, public sead::IDisposer {
 public:
     static constexpr uint32_t k3dsSize = 0x120;
     static constexpr uint32_t kDisposerAt = 0xB4;
     explicit BchResource(uint32_t address3ds);   // 0x00234700
     ~BchResource() override;
-    void create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) override;   // 0x00233F4C: not ported
+    // 0x00233F4C: the file's parts placed (the commands, data and block B moved to VRAM when the last load allowed it
+    // and there is room) and the file prepared (0x003FCCF8). Its walk of the file's models from 0x0023437C on is not
+    // ported: the program stops there.
+    void create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) override;
+    // 0x00233F4C up to its call of 0x003FCCF8: the parts placed.
+    void place_(uint8_t* bytes, uint32_t size, sead::Heap* heap);
 
-    uint32_t mC4 = 0;           // +0xC4: what 0x003FD0C8 is given when +0x11D is set
-    uint32_t mC8[7] = {};       // +0xC8 to +0xE0
-    uint32_t m104[3] = {};      // +0x104 to +0x10C
-    uint8_t m11C = 0;           // +0x11C
-    uint8_t m11D = 0;           // +0x11D
+    H3dResource* h3d = nullptr;            // +0xC4: made by create_ in the load's heap
+    uint32_t mC8[6] = {};                  // +0xC8 to +0xDC: two pointer arrays, filled by the walk of the models
+    uint32_t mE0 = 0;                      // +0xE0
+    bool sectionsSet = false;              // ours: whether create_ set +0xE4 to +0x100
+    BchPlace sections[kBchSectionCount];   // +0xE4 to +0x108 (+0x104 and +0x108 cleared by the constructor)
+    uint32_t m10C = 0;                     // +0x10C
+    BchPlace dataRead;                     // +0x110: the data as read, when it moved to VRAM
+    BchPlace dataExtRead;                  // +0x114: the data's extension as read, when it moved
+    BchPlace commandsRead;                 // +0x118: the commands as read, when they moved
+    uint8_t moved = 0;                     // +0x11C: 1 once a part moved to VRAM
+    uint8_t m11D = 0;                      // +0x11D: the last load's +0x37 (0x0070BC21)
 };
 
 // A .ctpk resource (vtable 0x006D3C04, 0xC4 bytes): a named resource and four words.
