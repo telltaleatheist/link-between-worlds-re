@@ -44,12 +44,6 @@ Object00706E20& world(uint32_t at) {
     return *Object00706E20::sInstance;
 }
 
-// 0x0048BD2C: the sound the handle holds given `volume` over `frames`; nothing when it holds none.
-void setHandleVolume(SoundHandle& handle, float volume, int32_t frames) {
-    if (handle.sound)
-        soundLibrary().setVolume(*handle.sound, volume, frames);
-}
-
 // 0x0048BCF4: the sound the handle holds let go of its pause over `frames`; nothing when it holds none.
 void resumeHandle(SoundHandle& handle, int32_t frames) {
     if (handle.sound)
@@ -201,20 +195,20 @@ void MusicMachine3::execute0025862C() {
     if (m3C == 0) {
         const int32_t bits = link1CBits(0x002586A0);
         if (bits > 0x41900000) {
-            setHandleVolume(handle, 0.0f, 0);
+            setVolumeThrough(handle, 0.0f, 0);
         } else if (bits > 0x41000000) {
             const float over = albw_f32_from_bits(uint32_t(bits)) - 8.0f;
             const float drop = over * albw_f32_from_bits(0x3DCCCCCDu);   // 0.1 (vmls: the product rounded first)
-            setHandleVolume(handle, 1.0f - drop, 0);
+            setVolumeThrough(handle, 1.0f - drop, 0);
         } else {
-            setHandleVolume(handle, 1.0f, 0);
+            setVolumeThrough(handle, 1.0f, 0);
         }
         if (!system(0x00540448).heldMusicPlays(musicName(14)))
             return;
     } else if (m3C == 1) {
         if (system(0x00540448).heldMusicPlays(musicName(14)))
             return;
-        setHandleVolume(handle, 1.0f, 60);
+        setVolumeThrough(handle, 1.0f, 60);
     } else {
         return;
     }

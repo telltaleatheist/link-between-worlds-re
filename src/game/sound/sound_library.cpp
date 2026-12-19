@@ -66,6 +66,11 @@ SoundLibrary* gLibrary = &gNoLibrary;
 
 SoundLibrary& soundLibrary() { return *gLibrary; }
 
+void setVolumeThrough(SoundHandle& handle, float volume, int32_t frames) {
+    if (handle.sound)
+        gLibrary->setVolume(*handle.sound, volume, frames);
+}
+
 void setSoundLibrary(SoundLibrary* library) { gLibrary = library ? library : &gNoLibrary; }
 
 }  // namespace sound

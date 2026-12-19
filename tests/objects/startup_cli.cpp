@@ -193,7 +193,7 @@ namespace {
 // startup_soundcmd.py's made-up sounds and ring entries. A sound is its id; an entry's address and its handle's are
 // the original's side's (ENTRIES, ENTRY_HANDLES there).
 constexpr uint32_t kSoundCmdAt = 0x20000000 + 0x6C000;
-constexpr uint32_t kEntries = kSoundCmdAt, kEntrySize = 0x110, kEntryHandles = kSoundCmdAt + 0x480;
+constexpr uint32_t kEntries = kSoundCmdAt, kEntrySize = 0x120, kEntryHandles = kSoundCmdAt + 0x480;
 constexpr uint32_t kSave = kSoundCmdAt + 0x1680;   // the object at 0x0070B728 on the original's side (SAVE there)
 albw::sound::RingEntry gEntries[4];
 albw::sound::SoundHandle gEntryHandles[4];
@@ -547,6 +547,22 @@ std::string soundCmdAfter() {
     for (int32_t i : {4, 8, 9, 10})
         if (i < volumes.ptrNum)
             ramp(volumes.at(i), sead::Heap::address3ds(volumes.work) + uint32_t(i) * albw::sound::Ramp::k3dsSize);
+    if (m2->ramps.ptrNum > 2)
+        ramp(m2->ramps.at(2), sead::Heap::address3ds(m2->ramps.work) + 2 * albw::sound::Ramp::k3dsSize);
+    const uint32_t pa = addr(sys->pool38);
+    ramp(&sys->pool38->ramp5C, pa + 0x5C);
+    ramp(&sys->pool38->ramp74, pa + 0x74);
+    image.at(pa + 0x8C).f32(0, sys->pool38->m8C);
+    image.at(pa + 0x8C).f32(4, sys->pool38->m90);
+    const albw::sound::Part109D78* part18 = sys->part34->part18;
+    const uint32_t qa = addr(part18);
+    ramp(&part18->ramp, qa + 0x28);
+    image.at(qa + 0x40).f32(0, part18->m40);
+    image.at(qa + 0x40).f32(4, part18->m44);
+    for (uint32_t e = 0; e < gEntryCount; ++e) {
+        image.at(kEntries + kEntrySize * e + 0x100).f32(0, gEntries[e].m100);
+        image.at(kEntries + kEntrySize * e + 0x100).f32(4, gEntries[e].m104);
+    }
     const albw::sound::MusicMachine1* m1 = sys->machine1;
     for (uint32_t i = 0; i < 3; ++i)
         image.at(addr(m1) + 0x58).u32(4 * i, m1->m58[i]);
@@ -599,6 +615,9 @@ std::string musicName(const std::string& spec) {
             ++i;
         } else if (spec[i] == '!') {
             out += albw::gameTables().machine2Text;
+        } else if (spec[i] == '%' && i + 1 < spec.size()) {
+            out += albw::gameTables().machine1Texts[std::strtoul(spec.substr(i + 1, 1).c_str(), nullptr, 16)];
+            ++i;
         } else {
             out += spec[i];
         }
@@ -1398,6 +1417,7 @@ int main() {
             std::memcpy(&part.m04, &bits, 4);
             link.m28 = n == 2 ? &part : nullptr;
             link.m10 = nullptr;
+            link.m14 = nullptr;
             link.m1C = nullptr;
             link.m2C = nullptr;
             albw::Object0070FB60::sInstance = n ? &link : nullptr;
@@ -1557,8 +1577,81 @@ int main() {
             }
         } else if (op == "spos") {   // where the stream plays
             gLibrary.position = int32_t(uint32_t(n));
-        } else if (op == "sm1w") {   // the first machine's word at n (+0x3C)
-            albw::sound::SoundSystem::sInstance->machine1->m3C = uint32_t(m);
+        } else if (op == "sm1w") {   // the first machine's word at n (+0x3C, +0x44 to +0x50, +0xD8's bytes)
+            albw::sound::MusicMachine1* m1 = albw::sound::SoundSystem::sInstance->machine1;
+            if (n == 0x3C) {
+                m1->m3C = uint32_t(m);
+            } else if (n >= 0x44 && n <= 0x50) {
+                m1->m44[(n - 0x44) / 4] = int32_t(uint32_t(m));
+            } else if (n == 0xD8) {
+                m1->mD8 = uint8_t(m);
+                m1->mD9 = uint8_t(m >> 8);
+                m1->mDA = uint8_t(m >> 16);
+                m1->mDB = uint8_t(m >> 24);
+            } else {
+                std::fprintf(stderr, "startup_cli: sm1w: no word at 0x%lx\n", n);
+                return 2;
+            }
+        } else if (op == "sm1x") {   // the first machine's dungeon handler at n
+            albw::sound::MusicMachine1* m1 = albw::sound::SoundSystem::sInstance->machine1;
+            switch (uint32_t(n)) {
+            case 0x00259D28: m1->execute00259D28(); break;
+            case 0x0025A258: m1->execute0025A258(); break;
+            case 0x00259E44: m1->execute00259E44(); break;
+            case 0x0025A668: m1->execute0025A668(); break;
+            case 0x0025A4B0: m1->execute0025A4B0(); break;
+            default:
+                std::fprintf(stderr, "startup_cli: sm1x: not one of the first machine's dungeon handlers\n");
+                return 2;
+            }
+            blocks = soundCmdAfter();
+        } else if (op == "slink14") {   // Link's +0x14 with +0x42 n, or none (ffffffff)
+            static albw::Object0070FB60::Part14 part14;
+            part14.m42 = int16_t(uint16_t(n));
+            albw::Object0070FB60::sInstance->m14 = uint32_t(n) == 0xFFFFFFFFu ? nullptr : &part14;
+        } else if (op == "smap1") {   // the object at 0x0070C8E0 with every flag clear: no +0x40 (0), one (1), with +0x10 (2)
+            static albw::Object0070C8E0 map1;
+            static albw::Object0070C8E0::Part40 part40;
+            static albw::Object0070C8E0::Part40::Part10 part40_10;
+            map1 = albw::Object0070C8E0();
+            part40 = albw::Object0070C8E0::Part40();
+            part40_10 = albw::Object0070C8E0::Part40::Part10();
+            map1.m40 = n ? &part40 : nullptr;
+            part40.m10 = n == 2 ? &part40_10 : nullptr;
+            static albw::MapRow rows1[8];
+            for (albw::MapRow& row : rows1)
+                row = albw::MapRow();
+            std::stringstream again(text);
+            std::string skip;
+            unsigned long p = 0, kind = 0, first = 0, count = 0, g = 0;
+            if (again >> skip >> std::hex >> p >> kind >> first >> count) {
+                for (uint32_t i = 0; i < 8 && again >> g; ++i)
+                    rows1[i].group = uint32_t(g);
+                albw::MapKind& rowsOf = map1.kinds[kind < 0x40 ? kind : 2];
+                rowsOf.m00 = int32_t(uint32_t(first));
+                rowsOf.count = uint32_t(count);
+                rowsOf.rows = rows1;
+            }
+            albw::Object0070C8E0::sInstance = uint32_t(n) == 0xFFFFFFFFu ? nullptr : &map1;
+        } else if (op == "smapb") {   // flag m of the set n
+            albw::Object0070C8E0* map1 = albw::Object0070C8E0::sInstance;
+            uint32_t* set = n == 0 ? map1->m76A4 : n == 1 ? map1->m40->m10->m1C
+                                                 : n == 2 ? map1->m40->bits11C + 8 : map1->m40->bits11C;
+            set[uint32_t(m) >> 5] |= 1u << (uint32_t(m) & 31);
+        } else if (op == "sflagof") {   // 0x005822A0 with the flag n and the bank m
+            answer = hex(albw::Object0070C8E0::sInstance->flagOf(uint32_t(n), uint32_t(m)) ? 1 : 0);
+        } else if (op == "srec") {   // the first machine's record given ring entry n, or none
+            albw::sound::SoundSystem::sInstance->machine1->part78.entry =
+                uint32_t(n) == 0xFFFFFFFFu ? nullptr : &gEntries[n];
+        } else if (op == "sentv") {   // ring entry n's +0x100 (bits m), +0x108 k and +0x110
+            std::stringstream again(text);
+            std::string skip;
+            unsigned long e = 0, v = 0, a = 0, b = 0;
+            again >> skip >> std::hex >> e >> v >> a >> b;
+            const uint32_t bits = uint32_t(v);
+            std::memcpy(&gEntries[e].m100, &bits, 4);
+            gEntries[e].m108 = uint8_t(a);
+            gEntries[e].m110 = uint8_t(b);
         } else if (op == "sp24") {   // the archive player's byte +0x148
             albw::sound::SoundSystem::sInstance->part24->m148 = uint8_t(n);
         } else if (op == "ssysw") {   // the sound system's word at n (+0x68)

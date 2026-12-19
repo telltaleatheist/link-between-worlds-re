@@ -1597,7 +1597,8 @@ SCMD_ROOTS = [(0x0032178C, 0x24), (0x003217B0, 0x50), (0x00321738, 0x54), (0x003
               (0x004EB908, 104), (0x004EC66C, 36), (0x00296D28, 72), (0x00540448, 8), (0x00540450, 56),
               (0x00588090, 24), (0x005883E8, 16), (0x0025A64C, 8), (0x00296B84, 8), (0x00296B8C, 68),
               (0x0031D8C4, 8), (0x0031D8CC, 332), (0x005841A8, 48), (0x0052FCA4, 112), (0x0037C550, 36),
-              (0x00588BE4, 12), (0x00584B1C, 120), (0x0048BD2C, 20), (0x0048BCF4, 28)]
+              (0x00588BE4, 12), (0x00584B1C, 120), (0x0048BD2C, 20), (0x0048BCF4, 28),
+              (0x00259D28, 0x11C), (0x0025A258, 0x11C), (0x00259E44, 0x414), (0x0025A668, 0x210), (0x0025A4B0, 0xBC), (0x005380E0, 0xBC), (0x005381B4, 0xC0), (0x00539024, 0x168), (0x004EC988, 0x6C), (0x0025BAAC, 0x38), (0x0025BAE4, 0x178), (0x00556E7C, 0x18), (0x001E0634, 0x78), (0x0025B838, 0x14), (0x00539200, 0x10), (0x005822A0, 0x88), (0x0052A07C, 0x24), (0x00294F4C, 0x8), (0x00294F54, 0x18), (0x00297448, 0x8), (0x00297450, 0x24), (0x00297474, 0x8), (0x0029747C, 0x24), (0x004EC074, 0x8), (0x00256870, 0x8), (0x00256878, 0x30), (0x00540848, 0x8), (0x00540850, 0x130), (0x0010C7F8, 0x6C)]
 
 
 def _before_stops(code, start, size):
@@ -2042,6 +2043,109 @@ def sound_commands(c):
               one(*h, 'ssave 1', 'sworld 0', 'sactor 0 ka 0 2 0', 'sactor 0 kb 0 0 0', 'sm3x 0 257a68'),
               one(*h, 'ssave 1', 'sm3 0 60 2', *bw, 'sm3x 0 257a68'),
               one(*h, 'ssave 0', 'sm3 0 60 2', *bw, 'sm3x 0 257a68'), one(*h, 'ssave 0', *bw, 'sm3x 0 257a68')]
+    # The first machine's dungeon handlers (docs/sound.md, "The first machine's dungeon handlers"), on the sound system's
+    # first machine. +0xD8's word puts +0xD9 and +0xDA (0x100, 0x10000). The texts ('%n') and field names ('&nn') are
+    # read from the player's code.bin.
+    d1 = [p5, 'slink 1 0', 'slink14 0', 'sscene 0 0 0']
+    east, wind, hera, castle, hyrule = 'sm1x 259d28', 'sm1x 25a258', 'sm1x 259e44', 'sm1x 25a668', 'sm1x 25a4b0'
+    # DungeonEast and DungeonWind: nothing; +0xD9 with no Link, Link's +0x14 at 0x62, the sound lacking, the ring's
+    # player test (3, 5 to 7 with +0x85 and without, 2, 8), an entry of the list that is the sound (0x001E0090) or
+    # not (0x002DEB34), both stops; +0xDA with +0xD9 and without, the volumes by room kind and the machine's +0x3C
+    cases += [one(*d1, 'sm1w d8 0', east), one(*d1, 'slink 0 0', 'sm1w d8 100', east),
+              one(*d1, 'slink14 62', 'sm1w d8 100', wind), one(*d1, 'sid %0 ffffffff', 'sm1w d8 100', east),
+              one(*d1, 'slink14 ffffffff', 'sm1w d8 100', east)]
+    for player, ring in (('4000003', '0 0'), ('4000005', '0 1'), ('4000006', '0 0'), ('4000007', '0 1'),
+                         ('4000002', '0 1'), ('4000008', '0 1'), ('4000004', '0 1')):
+        cases.append(one(*d1, 'sinfo %s 0' % player, 'sring %s' % ring, 'sm1w d8 100', east))
+    cases += [one(*d1, 'sringl 1 5 0 0 0', 'sm1w d8 100', wind), one(*d1, 'sringl 1 6 0 0 0', 'sm1w d8 100', wind),
+              one(*d1, 'sm1w d8 10000', east, east), one(*d1, 'sid %0 ffffffff', 'sm1w d8 10100', east),
+              one(*d1, 'sid %1 ffffffff', 'sm1w d8 10100', wind),
+              one(*d1, 'sringl 1 6 0 0 0', 'sringl 1 5 0 0 0', 'sm1w d8 100', east)]
+    for kind in (0, 1, 2, 3, 4, 5, 6, 8, 9, 0x10, 0x15, 0x16, 0x17, 0x18, 0x1A, 0x1B, 0x7F, 0xFF):
+        cases.append(one(*d1[:3], 'sscene %x 0 0' % kind, 'sm1w 3c 30', 'sm1w d8 10000', east))
+    for state in (0, 2, 3, 7, 8, 9, 0xA, 0xB, 0x16, 0x17, 0x18, 0x21, 0x22):
+        cases.append(one(*d1[:3], 'sscene 30 0 0', 'sm1w 3c %x' % state, 'sm1w d8 10000', wind))
+    cases.append(one(p5, 'slink 1 0', 'sm1w d8 10000', 'sscene ffffffff', east))
+    # The record's volume (an entry set by hand: the start itself always stops or finds none): +0x4C at the clamps
+    # and between, the entry's +0x100 below the volume with +0x108 clear and set, +0x110 set, a NaN +0x100, no
+    # handle's sound; DungeonCastle and DungeonHera with the music busy or not, of kind 0x10 or not
+    rec = [*d1, 'sid %2 ffffffff', 'sid %3 ffffffff', 'sringl 1 5 0 0 0', 'srec 0']
+    for v, extra in (('-14', []), ('0', []), ('5', []), ('a', []), ('14', []),
+                     ('5', ['sentv 0 3f800000 0 0']), ('5', ['sentv 0 3f800000 1 1']), ('5', ['sentv 0 0 0 1']),
+                     ('5', ['sentv 0 7fc00000 0 0'])):
+        cases.append(one(*rec, *extra, 'sm1w 4c %s' % v, 'sm1w d8 100', castle))
+    cases += [one(*d1, 'sid %2 ffffffff', 'sringl 0 5 0 0 0', 'srec 0', 'sm1w d8 100', castle),
+              one(*d1, 'sid %2 ffffffff', 'sringl 0 5 0 0 0', 'sentv 0 3f800000 0 0', 'srec 0', 'sm1w d8 100', castle),
+              one(*d1, 'slab x', 'bsing 4000', 'sid %3 ffffffff', 'sm1w d8 100', hera),
+              one(*d1, 'sid %2 ffffffff', 'sm1w d8 100', 'sm1w 4c 3', castle),
+              one(*rec, 'smove 0 0', 'sm3h 0 5', 'sm1w 4c 3', 'sm1w d8 100', castle),
+              one(*rec, 'smove 0 0', 'sm3h 0 5', 'sm1w 4c 3', 'sm1w d8 0', castle),
+              one(*rec, 'smove 0 0', 'sm3h 0 5', 'sm1w d8 10100', castle),
+              one(*rec, 'smove 0 0', 'sm3h 0 5', 'sm1w d8 10000', castle),
+              one(*rec, 'sm1w d8 10000', 'sscene 15 0 0', 'sm1w 3c 16', castle)]
+    # DungeonHera: the field's 16th name playing (no record) or not; the music busy, of kind 0x10 or not; no save,
+    # the save's flag 0x172; the map's flag 0x17 (bank 1) set: +0xDA clear (it ends), the dungeon's name (+0xD9)
+    # or the room's music playing or not; clear: +0x4C past +0x50 from 13 or not
+    hr = [*rec, 'slab x', 'bsing 4000', 'ssave 0', 'smap1 2 8 10 8 0 0 0 0 0 0 0 0', 'sscene 8 0 0']
+    cases += [one(*hr, 'sid &0f 7', 'smove 0 0', 'sm3h 0 7', 'sm1w d8 100', hera),
+              one(*hr, 'sm1w 4c 5', 'sm1w d8 100', hera),
+              one(*hr, 'smove 0 0', 'sm3h 0 6', 'sm1w 4c 5', 'sm1w d8 100', hera),
+              one(*hr, 'smove 0 0', 'sm3h 0 6', 'sm3 0 38 10', 'sm1w 4c 5', 'sm1w d8 100', hera),
+              one(*hr, 'smove 0 0', 'sm3h 0 6', 'sm1w 4c 5', 'sm1w d8 0', hera),
+              one(*hr, 'smove 0 0', 'sm3h 0 6', 'sm1w d8 0', hera),
+              one(*hr, 'ssave ffffffff', 'sm1w d8 10100', hera),
+              one(*hr, 'sflag 172 1', 'sm1w d8 10100', hera),
+              one(*hr, 'smap1 ffffffff', 'sm1w d8 10100', hera),
+              one(*hr, 'smap1 1', 'sm1w d8 10100', hera),
+              one(*hr, 'smapb 1 17', 'sm1w d8 100', hera),
+              one(*hr, 'smapb 1 16', 'sm1w 4c d', 'sm1w d8 10100', hera),
+              one(*hr, 'smapb 1 17', 'sm1w d8 10100', hera),
+              one(*hr, 'smapb 1 17', 'sid &0f 7', 'smove 0 0', 'sm3h 0 7', 'sm1w d8 10100', hera),
+              one(*hr, 'smapb 1 17', 'sm1w d8 10000', hera),
+              one(*hr, 'smapb 1 17', 'sid x 7', 'smove 0 0', 'sm3h 0 7', 'sm1w d8 10000', hera),
+              one(*hr, 'smapb 1 17', 'smove 0 0', 'sm3h 0 5', 'sm1w d8 10000', hera),
+              one(*hr, 'sm1w 4c d', 'sm1w 50 c', 'sm1w d8 10000', hera),
+              one(*hr, 'sm1w 4c d', 'sm1w 50 d', 'sm1w d8 10000', hera),
+              one(*hr, 'sm1w 4c c', 'sm1w 50 0', 'sm1w d8 10000', hera),
+              one(*hr, 'sm1w 4c 7fffffff', 'sm1w 50 80000000', 'sm1w d8 10000', hera),
+              one(*hr, 'sm1w 4c d', 'sm1w d8 0', hera)]
+    # The dungeon's name by the room's kind (through DungeonHera's flag-clear path): each target of the jump table,
+    # kind 21 with the save's flag 0x2D2 set or clear, kind -1 (none) and 22 and up
+    for kind, extra in ((0, []), (1, []), (9, []), (0xC, []), (0x15, []), (0x15, ['sflag 2d2 1']), (0x16, []),
+                        (0x7F, []), (0xFF, [])):
+        cases.append(one(*hr, 'sscene %x 0 0' % kind, *extra, 'sm1w 4c d', 'sm1w d8 0', hera))
+    # CastleHyrule: +0x44 at +0x48; not 3 (+0x58 cleared); 3 with the field's tenth name lacking, playing unheld in
+    # the first list, waiting in the third or second (held or not), or not; Link's value at and past 4.0, negative,
+    # no Link, no +0x1C
+    cy = [*d1, 'sbit ffffffff', 'sm1w 44 3']
+    cases += [one(*d1, 'sbit ffffffff', 'sm1w 44 3', 'sm1w 48 3', hyrule), one(*d1, 'sbit ffffffff', 'sm1w 44 2', hyrule),
+              one(*cy, 'sid &09 ffffffff', hyrule), one(*cy, hyrule),
+              one(*cy, 'smove 0 0', 'sm3h 0 5', 'slinkh 40800001', hyrule),
+              one(*cy, 'smove 0 0', 'sm3h 0 5', 'slinkh 40800000', hyrule),
+              one(*cy, 'smove 0 0', 'sm3h 0 5', 'slinkh c0800000', hyrule),
+              one(*cy, 'smove 0 0', 'sm3h 0 5', 'sm3 0 6a 1', 'slinkh 40800001', hyrule),
+              one(*cy, 'smove 0 0', 'sm3h 0 5', 'slink 0 0', hyrule),
+              one(*cy, 'smove 0 0', 'sm3h 0 5', hyrule)]
+    for l in (1, 2):
+        cases += [one(*cy, 'smove 0 %d' % l, 'sm3h 0 5', 'sm3 0 44 1', 'slinkh 40800001', hyrule),
+                  one(*cy, 'smove 0 %d' % l, 'sm3h 0 5', 'sm3 0 44 1', 'sm3 0 6a 1', 'slinkh 40800001', hyrule),
+                  one(*cy, 'smove 0 %d' % l, 'sm3h 0 5', 'slinkh 40800001', hyrule),
+                  one(*cy, 'smove 0 %d' % l, 'sm3h 0 6', 'sm3 0 44 1', 'slinkh 40800001', hyrule),
+                  one(*cy, 'smove 0 %d' % l, 'sm3h 0 6', 'sm3 0 44 1', 'smove 1 %d' % l, 'sm3h 1 5', 'sm3 1 44 1',
+                      'slinkh 40800001', hyrule)]
+    # 0x005822A0 alone: each bank with its flag set and clear, the id 0, bank 5, banks 1 to 3 with no +0x40 and bank
+    # 1 with no +0x40's +0x10, bank 4 with the save's flag and with no save
+    fl = [p5, 'ssave 0', 'smap1 2']
+    for bank in (0, 1, 2, 3):
+        top = '3f' if bank == 0 else 'ff'   # each set's last flag (bank 0 holds 64)
+        cases += [one(*fl, 'smapb %d 21' % bank, 'sflagof 21 %d' % bank, 'sflagof 20 %d' % bank, 'sflagof %s %d' % (top, bank))]
+    cases += [one(*fl, 'smapb 0 0', 'sflagof 0 0', 'sflagof 1 5', 'sflagof 1 ffffffff'),
+              one(*fl, 'sflag 172 1', 'sflagof 10172 4', 'sflagof 171 4'), one(p5, 'smap1 2', 'sflagof 172 4'),
+              one(p5, 'smap1 0', 'sflagof 1 1'), one(p5, 'smap1 0', 'sflagof 1 2'), one(p5, 'smap1 0', 'sflagof 1 3'),
+              one(p5, 'smap1 1', 'sflagof 1 1'),
+              # past a set into the next of the run: bank 3 into +0x13C and +0x15C, bank 2 into +0x15C, bank 0's last
+              one(*fl, 'smapb 2 2c', 'smapb 2 17f', 'smapb 0 3f', 'sflagof 12c 3', 'sflagof 12b 3', 'sflagof 27f 3',
+                  'sflagof 17f 2', 'sflagof 17e 2', 'sflagof 3f 0', 'sflagof 3e 0')]
     startup_run.run(c, 'startup_sound_commands', cases, waive=SCMD_WAIVE, functions=_scmd_functions())
 
 
@@ -2122,7 +2226,19 @@ SCMD_MACHINE3 = [(0x00257AE0, 'held'), (0x00257AF0, 'held'), (0x00257B10, 'held'
 SCMD_MASK = [(0x00296E08, 'failed'), (0x00296F2C, 'failed'), (0x00297044, 'failed'), (0x00297090, 'failed')] + \
     [(pc, 'run') for pc in list(range(0x00296E0C, 0x00296E1C, 4)) + list(range(0x00296F30, 0x00296F40, 4)) +
      list(range(0x00297048, 0x00297058, 4)) + [0x00297094]]
-SCMD_WAIVE = SCMD_MASK + SCMD_MACHINE3 + SCMD_MACHINE2 + SCMD_EMPTY + SCMD_THREE + SCMD_RING + SCMD_EMPTY2 + SCMD_STOPPERS + SCMD_HELD + \
+# The first machine's dungeon handlers. 0x0025BAE4 gives an entry only after 0x001E0090 or 0x002DEB34, which stop
+# (not ported; ALBW-182 ports them), so 0x004EC988 never goes on to take one; nor does it find an entry at address 0.
+# The callers of 0x00539024 pass a string; of 0x001E0634, frames of 0 (never below); of 0x0025B838, a record they
+# have tested for an entry (0x00539200). The second machine always has four ramps (0x00107018), so 0x00294F54's
+# third is always there; 0x00256878's callers pass 60 frames. 0x0010C7F8's ramps here have no delegate: its call of
+# one, in 0 frames, is covered by startup_sound_prepare. A list whose count is above 0 is never empty (as
+# SCMD_EMPTY).
+SCMD_MACHINE1 = [(0x0053902C, 'held'), (0x004EC9C8, 'held'), (0x004EC9CC, 'failed'), (0x0025BB54, 'held'),
+                 (0x0025BB78, 'held'), (0x001E0690, 'held'), (0x0025B840, 'held'), (0x0025B848, 'run'),
+                 (0x00294F5C, 'failed'), (0x00294F60, 'failed'), (0x00294F64, 'held'), (0x0025689C, 'held'),
+                 (0x005408A8, 'held'), (0x0054091C, 'held'), (0x0010C84C, 'failed')] + \
+    [(a, 'run') for a in range(0x004EC9D0, 0x004EC9EC, 4)] + [(a, 'run') for a in range(0x0010C850, 0x0010C860, 4)]
+SCMD_WAIVE = SCMD_MACHINE1 + SCMD_MASK + SCMD_MACHINE3 + SCMD_MACHINE2 + SCMD_EMPTY + SCMD_THREE + SCMD_RING + SCMD_EMPTY2 + SCMD_STOPPERS + SCMD_HELD + \
     SCMD_TEXT + SCMD_NODES + SCMD_PLAY + SCMD_HELD2 + SCMD_EMPTY3 + SCMD_STATE + \
     SCMD_NODES3 + SCMD_FLAG
 

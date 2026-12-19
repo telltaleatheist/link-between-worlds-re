@@ -407,7 +407,7 @@ inline void machine1(BlockImage& img, const MusicMachine1& m) {
     W p = w.sub(0x78);
     const Part10A464& q = m.part78;
     disposer(p, 0x006D68BC, q);
-    p.u32(0x10, q.m10);
+    p.ptr(0x10, q.entry);
     p.u32(0x14, q.m14);
     p.u32(0x2C, q.m2C);
     p.u32(0x30, q.m30);

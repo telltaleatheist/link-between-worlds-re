@@ -205,11 +205,6 @@ void MusicMachine1::startEffects() {
 void MusicMachine1::execute0025B618() {}   // 0x0025B618: does nothing
 void MusicMachine1::execute00259350() {}   // 0x00259350: does nothing
 void MusicMachine1::execute0025B614() {}   // 0x0025B614: does nothing
-void MusicMachine1::execute00259D28() { notPorted(0x00259D28); }
-void MusicMachine1::execute0025A258() { notPorted(0x0025A258); }
-void MusicMachine1::execute00259E44() { notPorted(0x00259E44); }
-void MusicMachine1::execute0025A668() { notPorted(0x0025A668); }
-void MusicMachine1::execute0025A4B0() { notPorted(0x0025A4B0); }
 void MusicMachine1::execute0025A878() { notPorted(0x0025A878); }
 void MusicMachine1::execute0025AC00() { notPorted(0x0025AC00); }
 void MusicMachine1::execute0025A374() { notPorted(0x0025A374); }

@@ -1168,6 +1168,81 @@ instruction. So is a credits step below 0 (the original reads the stack below th
 The actor kinds and the credits' points are read from the player's code.bin on both sides. The words compared now
 also take in the credits object's state.
 
+### The first machine's dungeon handlers, ported (ALBW-179)
+
+In `src/game/sound/music_machine1_dungeons.cpp`, tested against the original's code. They are the per-frame handlers of
+the first machine's states DungeonEast, DungeonWind, DungeonHera, DungeonCastle and CastleHyrule. The texts they use
+are read from the player's code.bin: four sounds in the handlers' own code, two names at `0x006A44A8` and
+`0x006A44B8`, and the field table at `0x007121C0`.
+
+**The three volumes.** With +0xDA set, each dungeon handler sets three volumes over 60 frames:
+- the singleton's +0x38's first ramp (+0x5C, its value kept at +0x8C);
+- +0x34's +0x18's ramp (+0x28, its value at +0x40, and at +0x44 too with no frames);
+- +0x38's second ramp (+0x74, at +0x90).
+
+With +0xD9 set the three are the handler's own: 0, 0 and none for East and Wind (which set only two), -0.2, 0.4 and
+0.3 for Hera, -0.05, 0.2 and 0.1 for Castle. Without +0xD9 the first two come from the room and the machine's state
+(`0x005380E0`, `0x005381B4`) and the third is 0:
+- `0x005380E0` gives 1.0, or -0.05 for room kind 21 and kinds 2 and 3, or -0.1 for kinds 4, 5, 9 to 20, 22 to 26.
+- `0x005381B4` gives 0, or 0.2 for kind 21, 0.04 for kinds 2 and 3, 0.4 for the others above.
+- Then, in both, the machine's +0x3C overrides: 2, 7, 8, 9, 10, 23 and 33 give the second value (-0.1, 0.4), 22 the
+  third (-0.05, 0.04).
+
+The music's own volume is the second machine's third ramp (`0x00294F4C`).
+
+**The record.** With +0xD9, East, Wind and Castle start their sound on the machine's record (+0x78), and Hera does
+too when the field's 16th name is not playing. The start (`0x004EC988`) does nothing with no Link object or when
+Link's +0x14's +0x42 is 0x62. Otherwise it asks the ring (`0x0025BAAC`, `0x0025BAE4`). The ring refuses unless its
++0x84 is set, or the sound's player is 3, or 5 to 7 with +0x85 set. It then restarts the list's entry that is the
+sound (`0x001E0090`) or takes a free one (`0x002DEB34`). Neither is ported: both stop, and the record's taking of
+the entry after them (`0x0025B6A8`, `0x0025B74C`) waits with them.
+
+When the record has an entry, Castle and Hera set its volume (`0x0025B838`, `0x001E0634`): 0.5 + 0.08 (Hera 0.05)
+per +0x4C, held to 0.5 to 1.0, the product rounded first. The music is then held at 1.0 less 0.7 of it while +0x4C
+differs from +0x50 or +0xDA is set and the music is busy; Hera skips this while a music of kind 0x10 plays. The
+entry's `0x001E0634`:
+- With +0x108 clear, nothing happens when +0x100 is below the volume.
+- With +0x110 clear, +0x100 and +0x104 become the volume; with it set, +0x104 is +0x100 times it.
+- Then the entry's sound, if its handle holds one, is given +0x104.
+
+**Hera's music.** Without the save's flag 0x172, Hera reads a flag of the map object (`0x005822A0`, bank 1, flag
+0x17, below).
+- Set, with +0xDA: it plays the dungeon's name (`0x00539024`, with +0xD9) or the room's music (`0x005382AC`) when
+  that is not playing (stopping the music over 30 frames, then `0x00259354` over 60), and sets the music's volume.
+- Clear: once +0x4C is past +0x50 and at least 13, it stops the music and plays the dungeon's name (`0x00297138`).
+
+`0x00539024` picks the name by the room's kind through a jump table: the field table's 16th, 18th (kind 1, 13 to 17,
+19, 20), 19th or 20th (kind 21, by the save's flag 0x2D2), or the two texts (kinds 9 and 12). Kind -1 gives none.
+
+**CastleHyrule** (`0x0025A4B0`) acts when +0x44 differs from +0x48:
+- Not at 3: +0x58 to +0x63 are cleared.
+- At 3: flag 0 of +0x58 is set (`0x00259CC4`) once the field's tenth name is on its way (`0x00540848`) and Link's
+  +0x1C value is above 4.0 (its bits as a signed word).
+
+"On its way" means one of:
+- a machine of the second's first list, not held, plays it;
+- one of its third or second list, not held, plays it and waits to start.
+
+**The map object's flags** (`0x005822A0`) come in five banks:
+- 0, its own bits at +0x76A4;
+- 1 to 3, the bits of its +0x40 object (+0x10's +0x1C, +0x13C, +0x11C);
+- 4, the save's flags (by the id's low halfword; none with no save).
+
+The id 0 and any other bank give false. The original reads a flag's word anywhere past the set. Bank 0 holds 64
+flags. Banks 3 and 2 hold 256 each, in one run with a third set of 128 at +0x15C, and a flag past bank 3's set reads
+on into bank 2's and the third, as in the original. Bank 1 is modeled as 256 flags, but its real size is not checked.
+Past these the port stops (FIX (A); docs/fixes.md has the evidence).
+
+**Tests.** startup_sound_commands calls each handler alone (`sm1x`) over drawn states:
+- the record's start up to each stop, refused or finding no sound;
+- an entry set by hand for the volumes;
+- the room kinds and states of both volume functions;
+- the map's banks (`smap1`, `smapb`, `sflagof`);
+- the music playing, busy, held, waiting;
+- Link's values.
+
+The waivers say what no caller reaches. Among them is the record's taking of an entry, which waits for ALBW-182.
+
 ## The library on the PC (ALBW-146)
 
 `src/platform/audio/game_sound_library.h`, `albw_audio::GameSoundLibrary`, answers every `SoundLibrary` call. The program

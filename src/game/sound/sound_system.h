@@ -93,6 +93,21 @@ public:
     // 0x004EC66C: the archive's item `name` played by the second machine (0x00296D28: playNamed), then the first
     // machine's playByName (empty).
     void playMusicNamed(const sead::SafeString& name);
+    // 0x004EC988: the ring's sound `name` started (Ring106FC4::startByIdNamed) and given to `record`, unless there
+    // is no Link object or Link's +0x14's +0x42 is 0x62; nothing more with no record.
+    // `system` is the singleton's pointer as the caller read it (null faults only past the Link test).
+    static void startRecordNamed(SoundSystem* system, const sead::SafeString& name, Part10A464* record);
+    // 0x00294F4C (falling into 0x00294F54): the second machine's third ramp set; with fewer than three, a fault.
+    void setMusic2Ramp3(float to, int32_t frames);
+    // 0x00297448 and 0x00297474 (falling into 0x00297450 and 0x0029747C): +0x38's ramp +0x5C (+0x74) set and its
+    // +0x8C (+0x90) given the value.
+    void setPoolRamp5C(float to, int32_t frames);
+    void setPoolRamp74(float to, int32_t frames);
+    // 0x004EC074 (a jump to 0x00256870, falling into 0x00256878): +0x34's +0x18's ramp set and its +0x40 given the
+    // value, its +0x44 too with no frames.
+    void setPart34Ramp(float to, int32_t frames);
+    // 0x00540848 (falling into 0x00540850): the second machine's pending.
+    bool musicPending(const sead::SafeString& name);
     // 0x00540980 (falling into 0x00540988): the second machine's busy.
     bool musicBusy();
     // 0x00296784 (falling into 0x0029678C): the second machine's markPlaying.

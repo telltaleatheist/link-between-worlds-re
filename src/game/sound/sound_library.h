@@ -223,6 +223,9 @@ public:
 // The library the game's code calls, set by the platform layer (or a test). With none set, a call stops the program as
 // not ported.
 SoundLibrary& soundLibrary();
+// 0x0048BD2C (nw::snd's SoundHandle::SetVolume by its shape: not checked): the sound the handle holds given `volume`
+// over `frames` (0x0040E1BC); nothing when it holds none.
+void setVolumeThrough(SoundHandle& handle, float volume, int32_t frames);
 void setSoundLibrary(SoundLibrary* library);
 
 }  // namespace sound

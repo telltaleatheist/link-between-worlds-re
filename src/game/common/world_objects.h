@@ -52,7 +52,27 @@ struct MapKind {
 
 // The object at 0x0070C8E0, which keeps Mapdata.byaml's rows by their kind (read in by 0x004AB7F0).
 struct Object0070C8E0 {
-    MapKind kinds[0x40];   // +0x44
+    // The object at its +0x40 (what it is has not been traced): its flag bits.
+    struct Part40 {
+        struct Part10 {
+            uint32_t m1C[8] = {};   // +0x1C: flag bits (0x0052A07C), modeled as 256; the real size is not checked
+        };
+        Part10* m10 = nullptr;      // +0x10
+        // +0x11C to +0x16C: three flag sets in one run, cleared together by 0x001BC1BC (0x001BC220 to 0x001BC26C):
+        // words 0 to 7 the set at +0x11C (0x0052A05C; 0x20 bytes, the length 0x001BBF84 copies to the save), 8 to 15
+        // the one at +0x13C (0x0052A1B4; up to the next), 16 to 19 the one at +0x15C (0x0052A01C; 0x10 bytes, copied
+        // by 0x001BC070). A read past one set reads the next, as the original's does.
+        uint32_t bits11C[20] = {};
+    };
+
+    // 0x005822A0: flag `id` of the set `bank`: 0 its own (+0x76A4), 1 to 3 +0x40's (+0x10's +0x1C, +0x13C, +0x11C),
+    // 4 the save's (0x0070B728's flag, the id's low halfword; false with no save). False for the id 0 or another
+    // bank. A flag past its set reads the next set of the run, up to +0x40's +0x16C (docs/fixes.md).
+    bool flagOf(uint32_t id, uint32_t bank) const;
+
+    Part40* m40 = nullptr;     // +0x40
+    MapKind kinds[0x40];       // +0x44
+    uint32_t m76A4[2] = {};    // +0x76A4: 64 flag bits (both words cleared at 0x004ABB04; +0x76AC is a list)
 
     // 0x00582260: the row `number` of the kind `kind`. A kind of 0x40 or more (unsigned) is read as 2, and a number
     // below 0 or not below the kind's +0x00 as 0; the first row when the number is not below the count. Null when
@@ -87,6 +107,9 @@ struct Object0070FB60 {
         Part40C part40C;   // +0x40C
         uint8_t m598 = 0;  // +0x598
     };
+    struct Part14 {
+        int16_t m42 = 0;    // +0x42
+    };
     struct Part1C {
         float m04 = 0.0f;   // +0x04
     };
@@ -97,6 +120,7 @@ struct Object0070FB60 {
         uint32_t m00 = 0;   // +0x00
     };
     Part10* m10 = nullptr;   // +0x10
+    Part14* m14 = nullptr;   // +0x14
     Part1C* m1C = nullptr;   // +0x1C
     Part28* m28 = nullptr;   // +0x28
     Part2C* m2C = nullptr;   // +0x2C
@@ -107,6 +131,9 @@ struct Object0070FB60 {
     // 0x005568B0: +0x10's byte +0x598 (what it is in play is not traced: the second music machine's PlayerDownResurge
     // waits for it).
     uint8_t part10Byte598() const;
+
+    // 0x00556E7C: whether +0x14's +0x42 (a signed halfword) is `value`.
+    bool part14Is(int32_t value) const;
 
     // 0x00556E64: whether +0x28's +0x04 is not exactly 1.0 (its bits compared).
     bool part28Not1() const;

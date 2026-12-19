@@ -95,11 +95,22 @@ of startup_run.py, after main has made the sound system:
   'scred s f'      the scene (made by 'sscene') given a +0x14 whose +0xF4 is an object in state s (of 8, no handlers)
                    with +0x169 f; its state is among the words; 'scred ffffffff': no +0x14
   'spos p'         where the stream plays (0x0056A1C0's answer, logged as 'po:<id>')
-  'sm1w off v'     the first machine's word at off set to v
+  'sm1w off v'     the first machine's word at off set to v (+0x3C, +0x44 to +0x50, or +0xD8's four bytes)
   'sp24 v'         the archive player's (the sound system's +0x24) byte +0x148 set to v
   'ssysw off v'    the sound system's word at off set to v
   'sm3x k a'       third machine k's handler at a (one of M3_FUNCTIONS) called; the words and the calls
   'sm3l k p c'     third machine k's 0x002589F8 with the position p and c; the words and the calls
+  'sm1x a'         the first machine's dungeon handler at a (one of M1_FUNCTIONS) called; the words and the calls
+  'slink14 v'      Link's object (made by 'slink') given a +0x14 whose halfword +0x42 is v ('slink14 ffffffff': none)
+  'smap1 p [k f c g...]'
+                   the object at 0x0070C8E0 made with every flag clear: with no +0x40 (p 0), a +0x40 with no +0x10 (1)
+                   or with one (2), and kind k's +0x00 f, count c and rows by group as 'smap' gives them; 'smap1
+                   ffffffff': none
+  'smapb b i'      flag i of the set b set: 0 the object's +0x76A4, 1 +0x40's +0x10's +0x1C, 2 +0x40's +0x13C, 3 its
+                   +0x11C
+  'sflagof i b'    0x005822A0 on the object with the flag i and the bank b: its answer
+  'srec n'         the first machine's record (+0x78) given ring entry n as its +0x10 ('srec ffffffff': none)
+  'sentv n v a b'  ring entry n's float +0x100 given the bits v, its bytes +0x108 a and +0x110 b
 
 The static initializers 0x005E3428 (the names of rows 1 to 7 at 0x007120E4 and the name at 0x00711FB0) and 0x005C1AE4
 (the room music's table entries the file leaves null) run before the first command, as it runs before main on the 3DS. The functions the commands reach that are not ported stop the
@@ -125,6 +136,8 @@ SCENE_PTR = 0x00709DF8
 MUSIC_NAMES = 0x00711EB0
 FIELD_NAMES = 0x007121C0
 ROOM_TEXTS = [0x005385F4, 0x0053860C, 0x00538940, 0x0053894C, 0x00538960, 0x00538EF8]
+# The first machine's texts: the sounds of DungeonEast, DungeonWind, DungeonCastle and DungeonHera, and 0x00539024's two
+M1_TEXTS = [0x00259E18, 0x0025A348, 0x0025A840, 0x0025A1C8, 0x006A44A8, 0x006A44B8]
 MACHINE2_NAMES, MACHINE2_TEXT = 0x00711E68, 0x00295B54
 M2_FUNCTIONS = (0x00295ABC, 0x00296434, 0x002960B4, 0x0029699C, 0x002968E0, 0x00296844, 0x00540988)
 SOUND_PLAYS = 0x0058791C
@@ -133,16 +146,16 @@ ENGINE_PTR = 0x00712468
 DISPATCH = 0x0032178C
 STATIC_INIT = 0x005E3428
 STATIC_INIT_ROOM = 0x005C1AE4   # the room music's table entries the file leaves null
-STOPS = [0x002DEB34, 0x002DF174, 0x001507D8]
+STOPS = [0x002DEB34, 0x002DF174, 0x001507D8, 0x001E0090]
 OPS = ('scmd', 'smove', 'sm3', 'sm3h', 'sm3s', 'sring', 'sringl', 'sinfo', 'sid', 'slab', 'ssnd', 'sscene', 'seng',
        'ssys', 'sm2p', 'snode', 'sm2q', 'sm2i', 'sm2x', 'sm3n', 'sm3w', 'sm3c', 'sm3e', 'sbit', 'sdemo', 'ssave',
        'srace', 'slink', 'sstream', 'sm3st', 'sm2w', 'smap', 'sflag', 'spool', 'slinkk', 'sroomm', 'sdark', 'sm2h',
        'sm2s', 'slinkd', 'sm2st', 'sworld', 'sactor', 'ssavev', 'slinkh', 'slinkc', 'scred', 'spos', 'sm1w', 'sp24',
-       'ssysw', 'sm3x', 'sm3l')
+       'ssysw', 'sm3x', 'sm3l', 'sm1x', 'slink14', 'smap1', 'smapb', 'sflagof', 'srec', 'sentv')
 INFO, USER_PARAM = 0x00569710, 0x00569884   # the archive's sound info and user parameter (startup_soundprep's ARCHIVE)
 START, STOP, ATTACH, TRACKS, DETACH, LABEL = 0x004090E0, 0x001110BC, 0x00409BC8, 0x0040ECC8, 0x00409B8C, 0x0056CAD4
 AT = arm_original.HEAP + 0x6C000        # apart from the other modules' areas (their AT)
-ENTRIES, ENTRY_SIZE, MAX_ENTRIES = AT, 0x110, 4
+ENTRIES, ENTRY_SIZE, MAX_ENTRIES = AT, 0x120, 4   # an entry is read to +0x110 (0x001E0634)
 ENTRY_HANDLES = AT + 0x480
 VTABLE = AT + 0x4C0
 LABEL_TEXT = AT + 0x500
@@ -163,6 +176,12 @@ PLAY, PLAY_ID, STOP_ID, START_NOW, START_WAIT, CHOOSE, SET_E4_M3, SET_BIT = 0x00
 NAME_STRING = AT + 0x5C0                  # a sead::SafeString for 'sm2p': its vtable and the name
 PLAY_BY_NAME, SAFE_STRING_VTABLE, NAME_00711FB0 = 0x00297140, 0x006F5988, 0x00711FB0
 SLOT_V14 = 9                            # the stub for the sounds' virtual +0x14 (arm_original's stub slots)
+# The first machine's dungeon handlers' objects: the map object 'smap1' makes (0x76C4 bytes), its +0x40 and that one's
+# +0x10, and Link's +0x14 ('slink14')
+M1F = arm_original.HEAP + 0x80000
+MAP1_40, MAP1_40_10, LINK_14 = M1F + 0x7800, M1F + 0x7980, M1F + 0x79C0
+M1_FUNCTIONS = (0x00259D28, 0x0025A258, 0x00259E44, 0x0025A668, 0x0025A4B0)
+FLAG_OF = 0x005822A0
 # The third machine's handlers' objects, apart from startup_effect's area (HEAP + 0x70000)
 M3F = arm_original.HEAP + 0x78000
 WORLD = M3F - 0x3DBBC                         # the object at 0x00706E20: only +0x3DBBC to +0x3DBCB are written
@@ -421,7 +440,8 @@ class SoundCommands:
     def name(self, spec):
         """`spec` with each '@n' replaced by the n'th music name of the table at 0x00711EB0, each '&nn' by the nn'th of
         the field table at 0x007121C0, each '$n' by the n'th of the texts in 0x005382AC's code (ROOM_TEXTS), each '#n'
-        by the n'th of the second machine's names (MACHINE2_NAMES) and each '!' by the text at MACHINE2_TEXT."""
+        by the n'th of the second machine's names (MACHINE2_NAMES), each '!' by the text at MACHINE2_TEXT and each '%n'
+        by the n'th of the first machine's texts (M1_TEXTS)."""
         o = self.orig
         out, i = '', 0
         while i < len(spec):
@@ -440,6 +460,9 @@ class SoundCommands:
             elif spec[i] == '!':
                 out += o.cstr(MACHINE2_TEXT)
                 i += 1
+            elif spec[i] == '%':
+                out += o.cstr(M1_TEXTS[int(spec[i + 1], 16)])
+                i += 2
             else:
                 out += spec[i]
                 i += 1
@@ -467,6 +490,14 @@ class SoundCommands:
             pieces.append((o.u32(o.u32(m2 + 0x180) + 4) + 4, 0x10))   # its second ramp
         if o.u32(SCENE_PTR) and o.u32(SCENE + 0x14):
             pieces.append((CRED_X + 0x10, 6))   # the credits' state
+        if o.u32(m2 + 0x178) > 2:
+            pieces.append((o.u32(o.u32(m2 + 0x180) + 8) + 4, 0x10))   # its third ramp
+        pool = o.u32(s + 0x38)
+        pieces += [(pool + 0x60, 0x10), (pool + 0x78, 0x10), (pool + 0x8C, 8)]   # +0x38's two ramps and values
+        part18 = o.u32(o.u32(s + 0x34) + 0x18)
+        pieces += [(part18 + 0x2C, 0x10), (part18 + 0x40, 8)]                 # +0x34's +0x18's ramp and values
+        for e in range(self.entries):
+            pieces.append((ENTRIES + ENTRY_SIZE * e + 0x100, 8))
         part24 = o.u32(s + 0x24)
         for i in (4, 8, 9, 10):   # the sound players' volume ramps that 0x004EB970 and 0x004EBFFC set
             if i < o.u32(part24 + 0x16C):
@@ -800,6 +831,54 @@ class SoundCommands:
             return '-', [], False
         if kind == 'sm1w':
             o.put(o.u32(s + 0x50) + words[0], words[1])
+            return '-', [], False
+        if kind == 'sm1x':
+            if words[0] not in M1_FUNCTIONS:
+                raise RuntimeError('startup_soundcmd: 0x%08X is not one of the first machine\'s dungeon handlers' % words[0])
+            self._library_all()
+            o.call(words[0], [o.u32(s + 0x50)])
+            self.after()
+            return '-', [], False
+        if kind == 'slink14':
+            o.o.write(LINK_14, bytes(0x44))
+            o.o.write(LINK_14 + 0x42, struct.pack('<H', words[0] & 0xFFFF))
+            o.put(LINK + 0x14, 0 if words[0] == 0xFFFFFFFF else LINK_14)
+            return '-', [], False
+        if kind == 'smap1':
+            if words[0] == 0xFFFFFFFF:
+                o.put(MAP_PTR, 0)
+                return '-', [], False
+            o.o.write(M1F, bytes(0x76C4))
+            o.o.write(MAP1_40, bytes(0x16C))
+            o.o.write(MAP1_40_10, bytes(0x3C))
+            o.put(M1F + 0x40, MAP1_40 if words[0] else 0)
+            o.put(MAP1_40 + 0x10, MAP1_40_10 if words[0] == 2 else 0)
+            if len(words) > 1:   # kind k's +0x00, count and rows, as 'smap' gives them
+                k = M1F + 0x44 + 0x16C * (words[1] if words[1] < 0x40 else 2)
+                o.put(k, words[2])
+                o.put(k + 0xE8, words[3])
+                o.put(k + 0xEC, ROWS)
+                o.o.write(ROWS, bytes(0x100))
+                for i, g in enumerate(words[4:]):
+                    o.o.write(ROWS + 0x20 * i, struct.pack('<I', g) + bytes(0x1C))
+            o.put(MAP_PTR, M1F)
+            return '-', [], False
+        if kind == 'smapb':
+            bank, ident = words
+            base = {0: M1F + 0x76A4, 1: MAP1_40_10 + 0x1C, 2: MAP1_40 + 0x13C, 3: MAP1_40 + 0x11C}[bank]
+            at = base + 4 * (ident >> 5)
+            o.put(at, o.u32(at) | 1 << (ident & 31))
+            return '-', [], False
+        if kind == 'sflagof':
+            return '%x' % (o.call(FLAG_OF, [o.u32(MAP_PTR), words[0], words[1]]) & 0xFF), [], False
+        if kind == 'srec':
+            o.put(o.u32(s + 0x50) + 0x78 + 0x10, 0 if words[0] == 0xFFFFFFFF else ENTRIES + ENTRY_SIZE * words[0])
+            return '-', [], False
+        if kind == 'sentv':
+            at = ENTRIES + ENTRY_SIZE * words[0]
+            o.put(at + 0x100, words[1])
+            o.o.write(at + 0x108, bytes([words[2] & 0xFF]))
+            o.o.write(at + 0x110, bytes([words[3] & 0xFF]))
             return '-', [], False
         if kind == 'sp24':
             o.o.write(o.u32(s + 0x24) + 0x148, bytes([words[0] & 0xFF]))

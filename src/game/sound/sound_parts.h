@@ -687,6 +687,10 @@ struct RingEntry {
     // 0x00110DB8: +0x109 cleared, +0xF8 0 and +0xF4 0x00FFFFFF, then its handle's sound stopped over `frames`
     // (0x00110DDC).
     void stop(int32_t frames);
+    // 0x001E0634: the volume `volume` (+0x104) given to its sound over `frames` (below 0 taken as 0), when its handle
+    // holds one. With +0x108 clear, nothing when +0x100 is below `volume`; with +0x110 clear, +0x100 becomes `volume`,
+    // otherwise +0x104 is +0x100 times it.
+    void setVolume(float volume, int32_t frames);
 
     sead::ListNode node;            // +0x00: its place in the ring's list
     SoundHandle* handle = nullptr;  // +0x24
@@ -694,7 +698,11 @@ struct RingEntry {
     uint32_t mE4 = 0;               // +0xE4
     uint32_t mF4 = 0;               // +0xF4
     uint32_t mF8 = 0;               // +0xF8
+    float m100 = 0.0f;              // +0x100
+    float m104 = 0.0f;              // +0x104
+    uint8_t m108 = 0;               // +0x108
     uint8_t m109 = 0;               // +0x109
+    uint8_t m110 = 0;               // +0x110
 };
 
 // 0x00110DDC (nw::snd's SoundHandle::Stop): the sound the handle holds stopped over `frames`; nothing when it holds
@@ -713,6 +721,13 @@ public:
     // its bit 2, not while the sound system's pool has the sound); ported up to the call its bit 3 leads to
     // (0x002DF174).
     bool mayStart(uint32_t id);
+    // 0x0025BAAC: the sound `name` started (startById) once the archive's id is known (0x00587FCC); null when the
+    // archive has no such sound.
+    static RingEntry* startByIdNamed(Ring106FC4* ring, const sead::SafeString& name);
+    // 0x0025BAE4, up to the entry's start: null unless +0x84 is set or the sound's player (0x005883B0) is 3, or 5 to
+    // 7 with +0x85 set; then the list's entry that is the sound restarted (0x001E0090), or a free one taken
+    // (0x002DEB34); neither is ported (both stop the program).
+    RingEntry* startById(uint32_t id);
     // 0x0025BCAC: the sounds of the list that are the archive's item `name` stopped (stopById); nothing when the
     // archive has no such item. `ring` is the singleton's +0x40, read only once the id is known.
     static void stopByName(Ring106FC4* ring, const sead::SafeString& name, int32_t frames);
@@ -745,7 +760,16 @@ public:
     explicit Part10A464(uint32_t address3ds);
     ~Part10A464() override;
 
-    uint32_t m10 = 0;      // +0x10
+    // 0x00539200: whether it has an entry (+0x10).
+    bool started() const { return entry != nullptr; }
+    // 0x0025B838: its entry given the volume (RingEntry::setVolume); nothing with none.
+    void setVolume(float volume, int32_t frames);
+    // 0x0025B6A8 and 0x0025B74C: the entry taken, then its sound sent the command 0x0B. Not ported (both stop): they
+    // run only after a start, which stops before them.
+    void take(RingEntry* e);
+    void command0B(int8_t value);
+
+    RingEntry* entry = nullptr;   // +0x10
     uint32_t m14 = 0;      // +0x14
     uint32_t m2C = 0;      // +0x2C
     uint32_t m30 = 0;      // +0x30

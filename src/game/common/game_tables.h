@@ -55,6 +55,10 @@ struct GameTables {
     char roomDungeonNames[12][64];
     char darkFieldNames[3][64];
     char roomTexts[6][64];
+    // The first music machine's six texts: the sounds DungeonEast, DungeonWind, DungeonCastle and DungeonHera start
+    // (in their code at 0x00259E18, 0x0025A348, 0x0025A840 and 0x0025A1C8) and the two names 0x00539024 gives
+    // kinds 9 and 12 (0x006A44A8, 0x006A44B8).
+    char machine1Texts[6][64];
     // The bit of each event flag id (0x00120B44's table at 0x0069BC52, the ids 0 to 0x406, whose bits run 0 to 1,016;
     // the halfword after them is not a bit of the 1,024-bit array).
     uint16_t flagBits[0x407];

@@ -197,6 +197,10 @@ public:
     MusicMachine3* findPlaying(uint32_t id);
     // 0x005405D4: the machine of the second list that plays `id` or waits to (+0x40), or null.
     MusicMachine3* findPlayingOrNext(uint32_t id);
+    // 0x00540850: whether the music `name` is on its way: a machine of the first list not held plays the archive's
+    // item (anyUnheldPlays, once the id is known), or one of the third or second list not held plays it
+    // (MusicMachine3::playsName) and waits to start.
+    bool pending(const sead::SafeString& name);
     // 0x00540A78: whether a machine of the first list plays the archive's item `name` (playsName).
     bool playsName(const sead::SafeString& name);
     // 0x0054030C: whether a machine of the first list is not held (its +0x6A clear).
@@ -283,13 +287,37 @@ public:
     // +0x58 after copying +0x5C over it: +0x5C itself is never changed (docs/sound.md, "The music's states").
     void setBit(int32_t bit);
 
+    // 0x005380E0 and 0x005381B4: the two volumes (each a float) the dungeon handlers give the singleton's +0x38's
+    // first ramp and +0x34's, by the room's kind and this machine's +0x3C (docs/sound.md, "The first machine's
+    // dungeon handlers").
+    float volume005380E0() const;
+    float volume005381B4() const;
+    // 0x00539024: the dungeon's name by the room's kind put in `out` (from the field table at 0x007121C0 or two texts
+    // of the code), with the save's flag 0x2D2 for kind 21; false for no `out` or a room of kind -1. The machine
+    // itself is never read.
+    static bool dungeonName(sead::BufferedSafeString* out);
+
     void execute0025B618();
     void execute00259350();
     void execute0025B614();
+    // 0x00259D28 (DungeonEast) and 0x0025A258 (DungeonWind), the same code with each its own sound: with +0xD9, the
+    // sound started on the record (+0x78); with +0xDA, the volumes set over 60 frames (+0xD9: the music 0.6 and the
+    // other two 0; without: the music 1.0 and the two by the room).
     void execute00259D28();
     void execute0025A258();
+    // 0x00259E44 (DungeonHera): DungeonCastle's start and the music's volume (its own sound, the record's volume
+    // 0.5 + 0.05 per +0x4C, the music's held under it while +0x4C differs from +0x50 or +0xDA is set, with no music
+    // of kind 0x10), then, without the save's flag 0x172, the music changed by a flag of the map's (0x005822A0, bank
+    // 1, flag 0x17): set, the dungeon's name (+0xD9) or the room's music played when not playing; clear, the
+    // dungeon's name played once +0x4C passes +0x50 from 13 up; then the volumes as DungeonCastle sets them.
     void execute00259E44();
+    // 0x0025A668 (DungeonCastle): with +0xD9 its sound started on the record, and the record's volume set to 0.5 +
+    // 0.08 per +0x4C (held to 0.5 to 1), the music's lowered by 0.7 of it; then, while +0x4C differs from +0x50 or
+    // +0xDA is set and the music is busy, the music's volume set; with +0xDA, the other two.
     void execute0025A668();
+    // 0x0025A4B0 (CastleHyrule): with +0x44 not +0x48: at 3, flag 0 of +0x58 set (setBit) when the field's tenth name
+    // waits to play and Link's +0x1C value is above 4.0 (its bits as a signed word); otherwise +0x58 to +0x63
+    // cleared.
     void execute0025A4B0();
     void execute0025A878();
     void execute0025AC00();

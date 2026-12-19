@@ -134,6 +134,10 @@ bool loadRoomMusicNames(const uint8_t* code, std::size_t size) {
     for (uint32_t i = 0; i < 6; ++i)
         if (!text(code, size, kTexts[i], gTables.roomTexts[i]))
             return false;
+    static const uint32_t kMachine1Texts[6] = {0x00259E18, 0x0025A348, 0x0025A840, 0x0025A1C8, 0x006A44A8, 0x006A44B8};
+    for (uint32_t i = 0; i < 6; ++i)
+        if (!text(code, size, kMachine1Texts[i], gTables.machine1Texts[i]))
+            return false;
     return true;
 }
 

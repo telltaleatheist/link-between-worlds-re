@@ -117,6 +117,50 @@ uint8_t Object0070FB60::part10Byte598() const {
 }
 
 // 0x00556E64
+// 0x00556E7C
+bool Object0070FB60::part14Is(int32_t value) const {
+    if (!m14)
+        originalFaults(0x00556E80, "no part at Link's +0x14");
+    return m14->m42 == value;
+}
+
+namespace {
+
+// Bit `id` (word id >> 5, bit id & 31) of the words from `first` of `run`, read at `at`. The original reads any word
+// past them; past the run (the object's own data, whose bits are not the port's) the port stops (FIX (A),
+// docs/fixes.md).
+template <size_t N>
+bool flagBit(const uint32_t (&run)[N], uint32_t first, uint32_t id, uint32_t at) {
+    if ((id >> 5) >= N - first)
+        originalFaults(at, "a flag past the object's flag sets");
+    return (run[first + (id >> 5)] >> (id & 31) & 1) != 0;
+}
+
+}  // namespace
+
+// 0x005822A0, with 0x0052A07C (bank 1), 0x0052A1B4 (bank 2) and 0x0052A05C (bank 3).
+bool Object0070C8E0::flagOf(uint32_t id, uint32_t bank) const {
+    if (id == 0 || bank >= 5)
+        return false;
+    if (bank == 0)
+        return flagBit(m76A4, 0, id, 0x005822D4);
+    if (bank == 4) {
+        const Object0070B728* save = Object0070B728::sInstance;
+        return save && save->flag(id & 0xFFFF);
+    }
+    if (!m40)
+        originalFaults(bank == 1 ? 0x0052A07C : bank == 2 ? 0x0052A1BC : 0x0052A064, "no part at +0x40");
+    if (bank == 2)
+        return flagBit(m40->bits11C, 8, id, 0x0052A1BC);
+    if (bank == 3)
+        return flagBit(m40->bits11C, 0, id, 0x0052A064);
+    if (!m40->m10)
+        originalFaults(0x0052A088, "no part at +0x40's +0x10");
+    if ((id >> 5) >= 8)   // FIX (A): +0x10's set is modeled as 256 bits; its real size is not checked
+        originalFaults(0x0052A088, "a flag past the 256 bits modeled for +0x40's +0x10 (its size is not checked)");
+    return flagBit(m40->m10->m1C, 0, id, 0x0052A088);
+}
+
 bool Object0070FB60::part28Not1() const {
     if (!m28)
         originalFaults(0x00556E68, "no part at +0x28");
