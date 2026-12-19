@@ -76,7 +76,17 @@ BchPlace heapBlock(sead::Heap* heap, uint32_t size, int32_t alignment) {
 void BchResource::create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
     place_(bytes, size, heap);
     setUpBch(h3d, bytes, size, sections);
-    notPorted(0x0023437C);   // the walk of the file's models (0x003FC460 for each), then the models' objects
+    // 0x0023437C: each of the contents' models (their number at +4) is made by 0x003FC460; then the rest.
+    if (!h3d)
+        originalFaults(0x00234438, "no prepared file: its contents are read through null");
+    const uint8_t* const contents = h3d->contents.host;
+    if (!contents)
+        originalFaults(0x0023443C, "a file whose prepare failed: its model count is read through null contents");
+    if (le32(h3d->header + 0x20) < 6)   // FIX (A): contents too short to hold the count (docs/fixes.md)
+        originalFaults(0x0023443C, "a file whose contents end before their model count: read past them");
+    if ((contents[4] | contents[5] << 8) != 0)
+        notPorted(0x003FC460);   // a model made from the file
+    notPorted(0x00234448);       // the rest of create_: the moved parts' uploads and the file's objects
 }
 
 void BchResource::place_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
@@ -316,7 +326,7 @@ sead::LoadedResource* RenderMgr::load(RenderMgr* mgr, const LoadArg& a) {
 }
 
 // 0x0050525C
-UniformRecord* RenderMgr::makeUniformRecord(uint32_t index, const ShaderUniform* uniform, sead::Heap* heap) {
+UniformRecord* RenderMgr::makeUniformRecord(uint32_t index, const BchShaderSetUp* uniform, sead::Heap* heap) {
     static const char* const kNames[8] = {"WrldMtx", "NormMtx", "UnivReg", "HslGCol",
                                           "HslSCol", "HslSDir", "MatAmbi", "MatDiff"};   // 0x005053E0 ...
     void* block = sead::allocFromHeap(UniformRecord::k3dsSize, heap, 4, sizeof(UniformRecord));
@@ -327,22 +337,30 @@ UniformRecord* RenderMgr::makeUniformRecord(uint32_t index, const ShaderUniform*
     r->uniform = uniform;
     if (!uniform)
         originalFaults(0x00505340, "a uniform record for no uniform: its symbols are read through null");
-    if (!uniform->symbols)
-        originalFaults(0x005616B4, "a uniform with no symbols: its table number is read through null");
+    if (!uniform->object)
+        originalFaults(0x005616B4, "a shader record with no object: its shader's number is read through null");
     for (int i = 0; i < 8; ++i)
-        findUniform(*uniform->symbols, r->slots[i], kNames[i]);
+        findUniform(uniform->object->shader, r->slots[i], kNames[i]);
     UniformRecord** at = uniformCount > index ? uniforms + index : uniforms;
     if (!at)
         originalFaults(0x005053D4, "no uniform table: a record is stored through null");
+    // FIX (A): a table of no entries has no entry 0; the original stores the record past it, into whatever its heap
+    // holds there (docs/fixes.md).
+    if (uniformCount == 0)
+        originalFaults(0x005053D4, "a uniform record stored in a table of no entries: past its end");
     *at = r;
     return r;
 }
 
 
 // 0x005616A0
-bool findUniform(const ShaderSymbols& symbols, UniformSlot& slot, const char* name) {
-    const int32_t which = slot.table == 1 ? symbols.table[1] : symbols.table[0];
-    const uint8_t* table = symbols.tables[which];
+bool findUniform(const nn::gr::Shader& shader, UniformSlot& slot, const char* name) {
+    const int32_t which = slot.table == 1 ? shader.geometryIndex : shader.vertexIndex;
+    // FIX (A): a shader the binary doesn't have is read from the object's slots past its shaders (never written; null
+    // in a fresh block, read through at 0x005616C0) or its other fields, which ours keeps elsewhere (docs/fixes.md).
+    if (which < 0 || which >= shader.count)
+        originalFaults(0x005616C0, "a uniform looked for in a shader the binary doesn't have");
+    const uint8_t* table = shader.dvle[which];
     const uint8_t* names = table + le32(table + 0x38);
     const uint8_t* entries = table + le32(table + 0x30);
     const uint32_t length = uint32_t(std::strlen(name));   // 0x00103CBC

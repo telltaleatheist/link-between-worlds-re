@@ -6,7 +6,10 @@
 #define ALBW_GAME_GRAPHICS_BCH_FILE_H
 
 #include <cstdint>
+#include <deque>
 #include <vector>
+
+#include "game/sdk/gr_shader.h"
 
 namespace albw {
 namespace display {
@@ -62,6 +65,38 @@ struct BchCursors {
     uint32_t bSize = 0;
 };
 
+// One of a uniform record's eight slots, and of a shader object's seven (8 bytes; 0x003CBE60 makes one): which shader
+// table and what kind of register it wants, the register range found (as the PICA200's numbers less the kind's base)
+// and the symbol's name.
+struct UniformSlot {
+    uint8_t table = 0;            // +0x00
+    uint8_t kind = 2;             // +0x01: 1 boolean, 2 float vector, 3 integer, 4 the last band
+    uint8_t first = 0xFF;         // +0x02
+    uint8_t last = 0xFF;          // +0x03
+    const char* name = nullptr;   // +0x04
+};
+
+// The object 0x003FC8DC makes for a shader record (0x104 bytes in block A on the 3DS): the SDK's shader set up from
+// the record's binary, and the slots of the uniforms TexMtx0, TexMtx1, TexMtx2, TexTran, TexcMap, MatAmbi and MatDiff.
+struct BchShaderObject {
+    static constexpr uint32_t k3dsSize = 0x104;
+    nn::gr::Shader shader;   // +0x00
+    UniformSlot slots[7];    // +0xCC
+};
+
+// What 0x003FC8DC writes into one of the contents' shader records (+0x08 to +0x1C and +0x24), kept beside the file
+// (#847): the object it made for the record in block A, and the three command lists it wrote into block B's host
+// block (the heap's while block B is in VRAM), each as an offset there and a length in words: the full commands,
+// the constants and outputs, and those after the mode.
+struct BchShaderSetUp {
+    BchRef record;                        // where the record is
+    BchShaderObject* object = nullptr;    // +0x24
+    uint32_t objectAt = 0;                // ours: the object's offset in block A, where the original builds it
+    const uint8_t* binary = nullptr;      // ours: the record's shader binary (+0x00), whose words the object names
+    uint32_t start[3] = {};               // +0x08, +0x10, +0x18
+    uint32_t words[3] = {};               // +0x0C, +0x14, +0x1C
+};
+
 // The prepared file (0x34 bytes at BchResource +0xC4 on the 3DS, made in the load's heap; +0x20 to +0x30 cleared
 // there, the rest set by 0x003FCCF8 once the header passes its checks).
 struct H3dResource {
@@ -75,6 +110,10 @@ struct H3dResource {
     // The places 0x003FCE5C added to its list in block A (types 5 to 8 and 10 to 13 while the header's bit 2 is
     // clear), one word each from block A's start, in order.
     std::vector<BchRef> appended;
+    std::vector<BchShaderSetUp> shaders;    // the shader records 0x003FC8DC set up, in the contents' order
+    // The objects themselves: a native object holds host pointers and does not fit the original's 0x104 bytes, so
+    // each is kept here and its place in block A is a number (#847).
+    std::deque<BchShaderObject> objects;
 };
 
 // 0x003FCE5C's answer: the list's start (block A) and its error bits.
@@ -91,6 +130,10 @@ BchRelocateResult relocateBch(std::vector<BchRelocation>& relocations, std::vect
 
 // 0x003FCCF8 up to the shader set-up: the checks and the relocation, the error bits (negative when it stopped there).
 int32_t prepareBch(H3dResource* h3d, uint8_t* file, uint32_t fileSize, const BchPlace* sections, BchCursors& cursors);
+
+// 0x003FC8DC: an object and its command lists for each of the contents' shader records (+0x18, +0x1C), the objects
+// and their work buffers in block A and the commands in block B, from the cursors on.
+void setUpShaders(H3dResource& h3d, BchCursors& cursors);
 
 // 0x003FCCF8: the header's checks (0x80000020 for a part not aligned as the GPU needs, 0x80000040 for no "BCH",
 // 0x80000002 and 0x80000004 for a version other than 0x21, 0x80000008 for a file already prepared), then the

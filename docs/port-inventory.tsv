@@ -12457,14 +12457,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003C9E74	24	honest	src/work7/ds7/hid/auto_003c9e74_0.cpp	sdk/system	sandwich: 3 unlabelled between 003C9DCC and 003CA380	src/work7/ds7/hid/auto_003c9e74_0.cpp (upstream source, built natively)	upstream_sdk_system_1		free
 003C9E8C	1232	unmatched		sdk/system	sandwich: 3 unlabelled between 003C9DCC and 003CA380				
 003CA35C	36	honest	src/work7/gpt18/func_003CA35C.cpp	sdk/system	sandwich: 3 unlabelled between 003C9DCC and 003CA380				free
-003CA380	468	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_shader.cpp nn::gr::Shader::setUp	gr_shader_setup		
-003CA554	520	unmatched		sdk/system	sandwich: 3 unlabelled between 003CA380 and 003CB2E0	src/game/sdk/gr_shader.cpp nn::gr::Shader::layOut	gr_shader_setup		
-003CA75C	2520	unmatched		sdk/system	sandwich: 3 unlabelled between 003CA380 and 003CB2E0	src/game/sdk/gr_shader.cpp nn::gr::Shader::writeOutputs	gr_shader_setup		
-003CB134	428	unmatched		sdk/system	sandwich: 3 unlabelled between 003CA380 and 003CB2E0	src/game/sdk/gr_shader.cpp nn::gr::Shader::writeOffsets	gr_shader_setup		
+003CA380	468	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_shader.cpp nn::gr::Shader::setUp	gr_shader_setup,startup_bch_file,startup_render_setup		
+003CA554	520	unmatched		sdk/system	sandwich: 3 unlabelled between 003CA380 and 003CB2E0	src/game/sdk/gr_shader.cpp nn::gr::Shader::layOut	gr_shader_setup,startup_bch_file,startup_render_setup		
+003CA75C	2520	unmatched		sdk/system	sandwich: 3 unlabelled between 003CA380 and 003CB2E0	src/game/sdk/gr_shader.cpp nn::gr::Shader::writeOutputs	gr_shader_setup,startup_bch_file,startup_render_setup		
+003CB134	428	unmatched		sdk/system	sandwich: 3 unlabelled between 003CA380 and 003CB2E0	src/game/sdk/gr_shader.cpp nn::gr::Shader::writeOffsets	gr_shader_setup,startup_bch_file,startup_render_setup		
 003CB2E0	12	honest	src/work5/templater/gen/func_003CB2E0.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free
-003CB2EC	240	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
-003CB3DC	380	unmatched		sdk/system	sandwich: 1 unlabelled between 003CB2EC and 003CB558	src/game/sdk/gr_shader.cpp nn::gr::Shader::writeConstants	gr_shader_setup		
-003CB558	48	honest	src/work7/gpt18/func_003CB558.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free
+003CB2EC	240	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_shader.cpp writeModeCommands	startup_bch_file,startup_render_setup		
+003CB3DC	380	unmatched		sdk/system	sandwich: 1 unlabelled between 003CB2EC and 003CB558	src/game/sdk/gr_shader.cpp nn::gr::Shader::writeConstants	gr_shader_setup,startup_bch_file,startup_render_setup		
+003CB558	48	honest	src/work7/gpt18/func_003CB558.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_shader.h nn::gr::Shader::Shader (the defaults)	startup_bch_file,startup_render_setup		free
 003CB588	104	honest	src/work8/H2/func_003CB588.cpp	sdk/system	sandwich: 2 unlabelled between 003CB558 and 003CBA0C				free
 003CB5F0	1052	unmatched		sdk/system	sandwich: 2 unlabelled between 003CB558 and 003CBA0C				
 003CBA0C	56	honest	src/work7/gpt26/func_003CBA0C.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free
@@ -12476,10 +12476,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CBCDC	256	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
 003CBDDC	68	honest	src/work7/ds4/f_3CBDDC.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work7/ds4/f_3CBDDC.cpp (upstream source, built natively)	upstream_sdk_system_1		free
 003CBE20	64	honest	src/work7/ds7/hid/fl_3cbe20.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work7/ds7/hid/fl_3cbe20.cpp (upstream source, built natively)	upstream_sdk_system_1		free
-003CBE60	36	unmatched		sdk/system	sandwich: 1 unlabelled between 003CBE20 and 003CBE84				
+003CBE60	36	unmatched		sdk/system	sandwich: 1 unlabelled between 003CBE20 and 003CBE84	src/game/graphics/bch_file.h albw::display::UniformSlot (the defaults)	startup_bch_file,startup_render_setup		
 003CBE84	192	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
 003CBF44	236	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
-003CC030	36	honest	src/work7/gpt18/func_003CC030.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/viewport.cpp albw::display::endCommands	startup_render_setup		free
+003CC030	36	honest	src/work7/gpt18/func_003CC030.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/viewport.cpp albw::display::endCommands	startup_render_setup,startup_bch_file		free
 003CC054	60	honest	src/work8/lead/matched_1020/003CC054_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'				layout
 003CC090	148	honest	src/work8/lead/matched_1020/003CC090_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'				casts
 003CC124	28	honest	src/work7/gpt18/func_003CC124.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work7/gpt18/func_003CC124.cpp (upstream source, built natively)	upstream_sdk_system_1		free
@@ -13400,8 +13400,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FC354	268	unmatched		unknown	no evidence				
 003FC460	804	unmatched		enemies	callers: all 2 callers are enemies				
 003FC784	344	unmatched		unknown	no evidence				
-003FC8DC	1052	unmatched		graphics-code	string: TexTran (4)				
-003FCCF8	356	unmatched		enemies	callers: all 2 callers are enemies				
+003FC8DC	1052	unmatched		graphics-code	string: TexTran (4)	src/game/graphics/bch_file.cpp albw::display::setUpShaders	startup_bch_file,startup_render_setup		
+003FCCF8	356	unmatched		enemies	callers: all 2 callers are enemies	src/game/graphics/bch_file.cpp albw::display::setUpBch, prepareBch	startup_bch_file,startup_render_setup,startup_file_devices		
 003FCE5C	612	unmatched		unknown	no evidence	src/game/graphics/bch_file.cpp albw::display::relocateBch	startup_bch_file,startup_render_setup,startup_file_devices		
 003FD0C0	8	honest	src/work5/templater/gen/func_003FD0C0.cpp	unknown	no evidence				layout
 003FD0C8	292	unmatched		unknown	no evidence				
@@ -20306,11 +20306,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00561334	32	honest	src/work7/gpt29/func_00561334.cpp	unknown	no evidence				free
 00561354	40	honest	src/work7/gpt21/func_00561354.cpp	unknown	no evidence				free
 0056137C	88	honest	src/work8/lead/matched_1020/0056137C_replace_pragma1126.c	unknown	no evidence	src/game/sdk/rom_fs.cpp albw::romStreamSize	startup_file_devices,startup_resource_load,startup_render_setup		casts
-005613D4	556	unmatched		unknown	no evidence				
-00561600	160	unmatched		unknown	no evidence				
-005616A0	360	unmatched		graphics-code	callers: all 2 callers are graphics-code	src/game/graphics/render_mgr.cpp albw::display::findUniform	startup_render_setup		
-00561808	348	unmatched		unknown	no evidence				
-00561964	460	unmatched		unknown	no evidence				
+005613D4	556	unmatched		unknown	no evidence	src/game/sdk/gr_shader.cpp nn::gr::Shader::writeFullCommands	startup_bch_file,startup_render_setup		
+00561600	160	unmatched		unknown	no evidence	src/game/sdk/gr_shader.cpp writeLoad	startup_bch_file,startup_render_setup		
+005616A0	360	unmatched		graphics-code	callers: all 2 callers are graphics-code	src/game/graphics/render_mgr.cpp albw::display::findUniform	startup_render_setup,startup_bch_file		
+00561808	348	unmatched		unknown	no evidence	src/game/sdk/gr_shader.cpp nn::gr::Shader::writeShaderCommands	startup_bch_file,startup_render_setup		
+00561964	460	unmatched		unknown	no evidence	src/game/sdk/gr_shader.cpp nn::gr::Shader::workBytes (falls into 0x005619AC)	startup_bch_file,startup_render_setup		
 00561B30	260	unmatched		unknown	no evidence	src/game/graphics/display.cpp writeScreenCommands	startup_gfx		
 00561C34	500	unmatched		unknown	no evidence				
 00561E28	140	unmatched		unknown	no evidence				

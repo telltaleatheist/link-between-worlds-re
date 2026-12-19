@@ -13,19 +13,142 @@ out of the comparison.
 """
 
 
+class WrittenSet:
+    """A set of byte addresses, with a bit per byte for the watched ranges (each bitmap made at its first write) and a
+    plain set for any other address. A Python set holds an int per byte, so a call that writes megabytes (an archive
+    decompressed into the heap) made it grow by gigabytes (#893). The set operations the tests use: in, add, discard,
+    update, difference_update, |=, iteration, len."""
+
+    def __init__(self, ranges):
+        self.ranges = [(a, n) for a, n in ranges]
+        self.maps = [None] * len(self.ranges)
+        self.extra = set()
+
+    def _where(self, a):
+        for k, (at, n) in enumerate(self.ranges):
+            if at <= a < at + n:
+                return k, a - at
+        return -1, 0
+
+    def _span(self, start, stop, on):
+        """Bits start..stop-1 set (on) or cleared, range by range; addresses outside them go to the plain set."""
+        a = start
+        while a < stop:
+            k, off = self._where(a)
+            if k < 0:
+                (self.extra.add if on else self.extra.discard)(a)
+                a += 1
+                continue
+            at, n = self.ranges[k]
+            end = min(stop, at + n) - at
+            m = self.maps[k]
+            if m is None:
+                if not on:
+                    a = at + end
+                    continue
+                m = self.maps[k] = bytearray((n + 7) // 8)
+            i = off
+            while i < end and i & 7:
+                m[i >> 3] = m[i >> 3] | (1 << (i & 7)) if on else m[i >> 3] & ~(1 << (i & 7))
+                i += 1
+            full = (end - i) >> 3
+            if full:
+                m[i >> 3:(i >> 3) + full] = (b'\xff' if on else b'\0') * full
+                i += full << 3
+            while i < end:
+                m[i >> 3] = m[i >> 3] | (1 << (i & 7)) if on else m[i >> 3] & ~(1 << (i & 7))
+                i += 1
+            a = at + end
+
+    def _each(self, it, on):
+        if isinstance(it, range) and it.step == 1:
+            self._span(it.start, it.stop, on)
+        else:
+            for a in it:
+                self._span(a, a + 1, on)
+
+    def mark(self, k, a, size):
+        """A write of `size` bytes at `a` in range k (the write hook's fast path)."""
+        at, n = self.ranges[k]
+        off = a - at
+        if off < 0 or off + size > n:
+            self._span(a, a + size, True)
+            return
+        m = self.maps[k]
+        if m is None:
+            m = self.maps[k] = bytearray((n + 7) // 8)
+        for i in range(off, off + size):
+            m[i >> 3] |= 1 << (i & 7)
+
+    def add(self, a):
+        self._span(a, a + 1, True)
+
+    def discard(self, a):
+        self._span(a, a + 1, False)
+
+    def update(self, it):
+        self._each(it, True)
+
+    def difference_update(self, it):
+        self._each(it, False)
+
+    def __ior__(self, other):
+        if isinstance(other, WrittenSet) and other.ranges == self.ranges:
+            for k, m in enumerate(other.maps):
+                if m is not None:
+                    if self.maps[k] is None:
+                        self.maps[k] = bytearray(m)
+                    else:
+                        both = int.from_bytes(self.maps[k], 'little') | int.from_bytes(m, 'little')
+                        self.maps[k] = bytearray(both.to_bytes(len(m), 'little'))
+            self.extra |= other.extra
+        else:
+            self._each(other, True)
+        return self
+
+    def __contains__(self, a):
+        k, off = self._where(a)
+        if k < 0:
+            return a in self.extra
+        m = self.maps[k]
+        return m is not None and bool(m[off >> 3] >> (off & 7) & 1)
+
+    def __iter__(self):
+        for k, m in enumerate(self.maps):
+            if m is None:
+                continue
+            at = self.ranges[k][0]
+            chunk = 4096
+            for c in range(0, len(m), chunk):
+                piece = m[c:c + chunk]
+                if not any(piece):
+                    continue
+                for j, byte in enumerate(piece):
+                    if byte:
+                        for b in range(8):
+                            if byte >> b & 1:
+                                yield at + ((c + j) << 3) + b
+        yield from sorted(self.extra)
+
+    def __len__(self):
+        return sum(bin(int.from_bytes(m, 'little')).count('1') for m in self.maps if m is not None) + len(self.extra)
+
+
 class BlockWatch:
     """The bytes the original writes inside the ranges, between start() and stop()."""
 
     def __init__(self, uc, ranges):
-        self.uc, self.ranges, self.hooks, self.written = uc, list(ranges), [], set()
+        self.uc, self.ranges, self.hooks = uc, list(ranges), []
+        self.written = WrittenSet(self.ranges)
 
     def start(self):
         from unicorn import UC_HOOK_MEM_WRITE
 
-        def on_write(uc, access, address, size, value, user):
-            self.written.update(range(address, address + size))
+        def on_write(uc, access, address, size, value, k):
+            self.written.mark(k, address, size)
 
-        self.hooks = [self.uc.hook_add(UC_HOOK_MEM_WRITE, on_write, None, a, a + n - 1) for a, n in self.ranges]
+        self.hooks = [self.uc.hook_add(UC_HOOK_MEM_WRITE, on_write, k, a, a + n - 1)
+                      for k, (a, n) in enumerate(self.ranges)]
 
     def stop(self):
         for h in self.hooks:
@@ -33,7 +156,7 @@ class BlockWatch:
         self.hooks = []
 
     def clear(self):
-        self.written = set()
+        self.written = WrittenSet(self.ranges)
 
 
 def used_blocks(read_u32, heap):

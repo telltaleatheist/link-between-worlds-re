@@ -13,15 +13,15 @@ namespace gr {
 struct Shader {
     static constexpr uint32_t kMaxShaders = 32;   // the DVLE pointers' room, +0x10 to +0x8C
     int32_t vertexIndex = 0;                  // +0x00
-    int32_t geometryIndex = 0;                // +0x04: -1 for none
+    int32_t geometryIndex = -1;               // +0x04: -1 for none
     uint32_t m8 = 0;                          // +0x08: the command offsets of the two shaders chosen, added
     uint8_t count = 0;                        // +0x0C: the binary's DVLEs
     const uint8_t* dvle[kMaxShaders] = {};    // +0x10
-    const uint8_t* code = nullptr;            // +0x90: the DVLP's code
+    const uint8_t* code = nullptr;            // +0x90: the DVLP's code (ours: null when it starts past the binary)
     uint32_t codeWords = 0;                   // +0x94
     uint32_t* descriptors = nullptr;          // +0x98: the operand descriptors' first words, in the work buffer
     uint32_t descriptorCount = 0;             // +0x9C
-    uint8_t mA0 = 0;                          // +0xA0: 3 once a geometry shader is chosen
+    uint8_t mA0 = 3;                          // +0xA0: 3 once a geometry shader is chosen
     uint32_t boolMask[2] = {};                // +0xA4, +0xA8: the vertex and geometry shaders' bool uniforms
     uint32_t* outputCommands = nullptr;       // +0xAC: each vertex/geometry pair's output commands
     uint32_t* pairWords = nullptr;            // +0xB0: their lengths in words
@@ -35,6 +35,23 @@ struct Shader {
     // writing what follows (FIX (A)).
     const uint8_t* binaryEnd = nullptr;
     uint32_t* workEnd = nullptr;
+    uint32_t codeOffset = 0;   // ours: +0x90 as an offset from the binary's start (the 3DS word less the binary's)
+    uint32_t codeRoom = 0;     // ours: the binary's bytes from the code on
+
+    // 0x003CB558: the members above given their first values (the pointers are left for setUp).
+    Shader() = default;
+
+    // 0x00561964 (which falls into 0x005619AC): the binary's number of shaders, their places and its number of
+    // operand descriptors read into the object, and the work buffer's size in bytes that setUp lays out for them.
+    uint32_t workBytes(const uint8_t* binary, size_t binarySize);
+    // 0x005613D4: the commands that load the chosen shaders whole (their mode, code, descriptors, constants and
+    // outputs) from `out` on; the end.
+    uint32_t* writeFullCommands(uint32_t* out) const;
+    // 0x00561808: the chosen shaders' constants and outputs from `out` on, after their mode when `withMode`; the end.
+    uint32_t* writeShaderCommands(uint32_t* out, bool withMode) const;
+    // Ours: how many words those two write, so the caller can check its room first.
+    uint64_t fullCommandWords() const;
+    uint64_t shaderCommandWords(bool withMode) const;
 
     // 0x003CA380: the binary read, the vertex shader and geometry shader (-1 for none) chosen, every command
     // written into `work` (`workWords` long: the caller's size, from 0x00561964).

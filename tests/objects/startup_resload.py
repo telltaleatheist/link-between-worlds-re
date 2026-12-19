@@ -27,7 +27,7 @@ with a hook that answers and logs, and resload_ops.cpp has the same objects on o
   'ldefault d'      the file-device manager's default device: 'v<i>', 'main' or '0'
   'fload k path dev h h2 al lal buf'   the factory loader on a factory of kind k ('n' the load's own, 'b' .bch, 'c' .ctpk,
                     'd' the manager's default), its argument's device ('0' none: the file-device manager's, 'any',
-                    'z', 'd<r>', 'v<i>'), heaps ('r' or '0'), alignment, read alignment and buffer ('b' the block, '0');
+                    'z', 'd<r>', 'v<i>', 'a<r>' boot record r's archive), heaps ('r' or '0'), alignment, read alignment and buffer ('b' the block, '0');
                     a ninth word the buffer's size (0x66 without)
   'lnew k h al [c]' the slot +0x1C of a factory of kind k, in heap h at alignment al; with c, slot 0's heap made the
                     current heap meanwhile (0x0010983C)
@@ -383,6 +383,9 @@ class ResLoad:
                 device = devices[dev]
             elif dev[0] == 'v':
                 device = MDEV + int(dev[1:]) * MDEV_SIZE
+            elif dev[0] == 'a':   # boot record r's archive device (+0xE4), the record made by 'brec'
+                rec = o.u32(root + RECORDS + 4 * int(dev[1:]))
+                device = rec + 0xE4 if rec else 0
             else:
                 device = REC + int(dev[1:]) * REC_SIZE + DEVICE_AT
             heap = {'r': o.u32(root + SLOTS), '0': 0}
@@ -434,9 +437,8 @@ class ResLoad:
                     heap = 0 if words and words[0] == '0' else o.u32(root + SLOTS)
                     o.call_until(0x00233F4C, 0x003FCCF8, [bch, file, size, heap])
                     answer = '-'
-                else:                   # 0x003FCCF8, up to its call of the shader set-up
-                    reached, r0 = o.call_until(0x003FCCF8, 0x003FC8DC, [o.u32(bch + 0xC4), file, bch + 0xE4])
-                    answer = 's' if reached else '%x' % r0
+                else:                   # 0x003FCCF8 (the shader set-up 0x003FC8DC with it)
+                    answer = '%x' % o.call(0x003FCCF8, [o.u32(bch + 0xC4), file, bch + 0xE4])
             finally:
                 self.watch.stop()
                 self.orig.rom.watch = None

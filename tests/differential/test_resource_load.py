@@ -247,9 +247,10 @@ DEV_CASES = [
      ld(q='n', fac='0', path=BYAML, size='0'), ld(q='n', fac='0', path=BYAML, size='bb')],
 ]
 DEV_STOPS = [
-    # a .bch and a .ctpk from the dump through the 'any' device: read whole; the .bch is placed and prepared up to its
-    # shader set-up (0x003FC8DC, not ported), the .ctpk's parser (not ported) stops at once
-    (['run', 'fload b %s any r r 20 0 0 0' % BCH], 'notported@3fc8dc'),
+    # a .bch and a .ctpk from the dump through the 'any' device: read whole; the .bch is placed, prepared and set up
+    # (it has no shader records) and has no models, so create_ goes on past them (0x00234448, not ported); the .ctpk's
+    # parser (not ported) stops at once
+    (['run', 'fload b %s any r r 20 0 0 0' % BCH], 'notported@234448'),
     (['run', 'fload c %s any r r 20 0 0 0' % CTPK], 'notported@23480c'),
     # a read through the main device, whose open, size, read and close ask its "ctr" device
     (['run', 'cload %s main 0 0 r 20 0' % BYAML], None),

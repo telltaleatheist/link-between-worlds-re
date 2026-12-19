@@ -2719,11 +2719,11 @@ def render_setup(c):
     # The prepare's first load asks for the default shader, which the dump has only inside US/RegionBoot.szs: with no
     # boot record the load gives nothing, and the original faults reading it (0x00505130); with the region's record
     # made as the start-up makes it (0x004ECBF4: the engine singleton, the console's settings, record 0), the file is
-    # found in the record's archive and read, and both sides place and prepare the .bch file up to its shader set-up
-    # (0x003FC8DC, not ported).
+    # found in the record's archive and read, and both sides place, prepare and set up the .bch file's 60 shaders; it
+    # has no models, so create_ goes on past them (0x00234448, not ported).
     region = ['bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
     cases = [(NORMAL, base + ['rprep'], 'fault@505130'), (NORMAL, ['run', 'rtask 80000 0', 'rprep']),
-             (NORMAL, base + region + ['rprep'], 'notported@3fc8dc')]
+             (NORMAL, base + region + ['rprep'], 'notported@234448')]
     cases += [(NORMAL, base + ['rfill %x' % k, 'rprep']) for k in range(0, 0xC00, 0x40)]
     cases += [(NORMAL, base + ['rmk', 'rmk', 'rvp 6 1', 'rvp 9 0', 'rvp 6 0', 'rvp 9 1'])]
     cases += [(NORMAL, base + ['rpos %x' % p, 'rmk', 'rvp 6 0', 'rvp 9 1']) for p in range(0, 9)]
@@ -2752,7 +2752,7 @@ def render_setup(c):
            'HslSDir=870087 MatAmbix=10 MatAmbi=78 MatDiff.y=6f'
     cases += [(NORMAL, base + ['rmk', 'rtab %x' % n, syms, 'rsym 1 WrldMtx=10 MatDiff=80', 'runi 0', 'runi 2',
                                'runi 9'])
-              for n in (0, 3, 10)]
+              for n in (3, 10)]   # a table of 0 entries: past it ours stops (FIX (A)), the original writes on
     cases += [(NORMAL, base + ['rmk', 'rtab 3', syms, 'rsym 1', 'rfill %x' % k, 'runi 0']) for k in (0, 0x40, 0x60)]
     cases += [(NORMAL, base + ['rmk', 'rfill 60', 'rtab 20', syms, 'runi 0'])]
     cases += [(NORMAL, base + ['rmk', 'rtab 3', syms, 'rsym 1 WrldMtx=10'] +

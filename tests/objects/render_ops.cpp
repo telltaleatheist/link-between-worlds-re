@@ -43,9 +43,8 @@ uint32_t addr(const void* p) { return p ? sead::Heap::address3ds(p) : 0; }
 sead::Heap* gHeap = nullptr;                 // the heap 'rtask' made
 sead::TaskRender* gTask = nullptr;
 std::vector<uint8_t> gTables[2];
-const uint8_t* gTablePtrs[2] = {nullptr, nullptr};
-ShaderSymbols gSymbols{{0, 1}, gTablePtrs};
-ShaderUniform gUniform{&gSymbols};
+BchShaderObject gObject;   // the made-up shader: its vertex shader's table and its geometry shader's ('rsym')
+BchShaderSetUp gUniform;   // the record holding it
 
 std::string print(BlockImage& image) {
     std::ostringstream out;
@@ -341,8 +340,13 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         for (std::vector<uint8_t>& other : gTables)   // a table not written is zeros, as the original's memory there
             if (other.empty())
                 other.assign(kNamesAt + 1, 0);
-        gTablePtrs[0] = gTables[0].empty() ? nullptr : gTables[0].data();
-        gTablePtrs[1] = gTables[1].empty() ? nullptr : gTables[1].data();
+        nn::gr::Shader& shader = gObject.shader;
+        shader.vertexIndex = 0;
+        shader.geometryIndex = 1;
+        shader.count = 2;
+        shader.dvle[0] = gTables[0].empty() ? nullptr : gTables[0].data();
+        shader.dvle[1] = gTables[1].empty() ? nullptr : gTables[1].data();
+        gUniform.object = &gObject;
         return true;
     }
     if (op == "runi") {
@@ -368,7 +372,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         slot.table = uint8_t(x(0));
         slot.kind = uint8_t(x(1));
         const std::string name = words.size() > 2 ? words[2] : "";
-        const bool got = findUniform(gSymbols, slot, name.c_str());
+        const bool got = findUniform(gObject.shader, slot, name.c_str());
         const uint32_t at = nameAt(slot.name);
         const uint32_t table = kTables3ds[slot.table == 1 ? 1 : 0];
         answer = hex(got ? 1 : 0) + "," + hex(slot.first) + "," + hex(slot.last) + "," +

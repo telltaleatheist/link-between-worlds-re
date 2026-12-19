@@ -63,7 +63,7 @@ int main() {
         object[0x0C] = s.count;
         for (uint32_t i = 0; i < s.count; ++i)
             put32(object, 0x10 + 4 * i, from(s.dvle[i], binary.data()));
-        put32(object, 0x90, from(s.code, binary.data()));
+        put32(object, 0x90, s.codeOffset);
         put32(object, 0x94, s.codeWords);
         put32(object, 0x98, from(s.descriptors, work.data()));
         put32(object, 0x9C, s.descriptorCount);

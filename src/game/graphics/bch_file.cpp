@@ -1,7 +1,11 @@
 // A .bch file's header and relocation, decompiled by hand into native objects (docs/bch.md).
 #include "game/graphics/bch_file.h"
 
+#include <cstring>
+
 #include "game/common/not_ported.h"
+#include "game/graphics/render_mgr.h"
+#include "game/graphics/viewport.h"
 
 namespace albw {
 namespace display {
@@ -131,13 +135,146 @@ int32_t prepareBch(H3dResource* h3d, uint8_t* file, uint32_t fileSize, const Bch
     return int32_t(error);
 }
 
+namespace {
+
+// A relocated pointer word of the file (the word at `at`, as 0x003FCE5C left it): where it points (a part and an
+// offset, the commands as read for type 3 once they moved), the host bytes there and how many bytes of the part
+// follow them. FIX (A): a word the relocation didn't make an address in main memory (not in the table, a GPU form, a
+// part in VRAM, past its part) is used by the original as an address the PC has nothing of (docs/fixes.md).
+struct BchTarget {
+    BchRef ref;
+    const uint8_t* host = nullptr;
+    uint32_t room = 0;
+};
+BchTarget follow(const H3dResource& h, BchRef at, uint32_t faultAt) {
+    const BchRelocation* found = nullptr;
+    for (const BchRelocation& r : h.relocations)   // a word the table names twice keeps its last
+        if (r.at.section == at.section && r.at.offset == at.offset)
+            found = &r;
+    if (!found || !(found->type <= 4 || found->type == 9))
+        originalFaults(faultAt, "a pointer of the file the relocation didn't make an address");
+    BchTarget t;
+    t.ref = found->to;
+    uint8_t section = found->to.section;
+    if (found->type == 3 && h.sections[kBchCommandsRead].isSet())
+        section = kBchCommandsRead;
+    const BchPlace& place = h.sections[section];
+    const uint32_t size = le32(h.header + 0x20 + 4 * (section == kBchCommandsRead ? kBchCommands : section));
+    if (!place.host || found->to.offset > size)
+        originalFaults(faultAt, "a pointer of the file to a part the PC doesn't hold");
+    t.host = place.host + found->to.offset;
+    t.room = size - found->to.offset;
+    return t;
+}
+
+const char* const kSlotNames[7] = {"TexMtx0", "TexMtx1", "TexMtx2", "TexTran",   // 0x003FCCC0
+                                   "TexcMap", "MatAmbi", "MatDiff"};
+
+// The zero words 0x003FC8DC puts after a list so that, with 0x003CC030's two, its length is a multiple of 16 bytes.
+uint32_t* padCommands(uint32_t* out, uint32_t* start) {
+    const uint32_t bytes = (uint32_t(out - start) * 4 & ~3u) + 8;
+    if (bytes & 0xF)
+        for (uint32_t k = 4 - ((bytes >> 2) & 3); k; --k)
+            *out++ = 0;
+    return out;
+}
+
+}  // namespace
+
+// 0x003FC8DC. For each record (0x28 bytes read: +0 its binary, +4 the binary's size, 0 for none, +0x20 and +0x22 the
+// vertex and geometry shader), in block A from its cursor (each aligned to 4) the object and setUp's work buffer, the
+// object set up and its uniforms found; in block B from its cursor the three lists, each padded and ended by
+// 0x003CC030. The record takes the lists and the object; the lists' addresses are moved from block B's heap block
+// to block B when it is in VRAM. Block B's cursor is left after the last list.
+void setUpShaders(H3dResource& h3d, BchCursors& cursors) {
+    const BchPlace& contents = h3d.contents;
+    if (!contents.host)
+        originalFaults(0x003FC8F0, "no contents: its shader list is read through null");
+    const uint32_t contentsSize = le32(h3d.header + 0x20);
+    if (contentsSize < 0x1E)
+        originalFaults(0x003FC8F4, "contents ending before their shader list: read past them");
+    const uint32_t count = le16(contents.host + 0x1C);
+    if (count == 0)
+        return;
+    const BchTarget list = follow(h3d, {kBchContents, 0x18}, 0x003FC8F0);
+    if (uint64_t(count) * 4 > list.room)
+        originalFaults(0x003FC908, "a shader list past the end of its part");
+    for (uint32_t k = 0; k < count; ++k) {
+        const BchTarget rec = follow(h3d, {list.ref.section, list.ref.offset + 4 * k}, 0x003FC908);
+        if (rec.room < 0x28)
+            originalFaults(0x003FC90C, "a shader record past the end of its part");
+        if (le32(rec.host + 4) == 0)
+            continue;
+        // FIX (A): block A's and block B's room are the header's +0x38 and +0x3C; past them the original writes
+        // into whatever follows them in its heap (docs/fixes.md).
+        if (!cursors.a.host)
+            originalFaults(0x00561978, "no block A: the shader object is written through null");
+        const uint32_t objectAt = ((cursors.a.address3ds + cursors.aUsed + 3) & ~3u) - cursors.a.address3ds;
+        if (uint64_t(objectAt) + BchShaderObject::k3dsSize > cursors.aSize)
+            originalFaults(0x003FC938, "no room in block A for a shader object");
+        cursors.aUsed = objectAt + BchShaderObject::k3dsSize;
+        h3d.objects.emplace_back();   // 0x003CB558, 0x003CBE60 for the first three slots, the last four as made
+        BchShaderObject& object = h3d.objects.back();
+        nn::gr::Shader& shader = object.shader;
+
+        const BchTarget binary = follow(h3d, {rec.ref.section, rec.ref.offset}, 0x003FC9B8);
+        const uint32_t bytes = shader.workBytes(binary.host, binary.room);
+        const uint32_t workAt = ((cursors.a.address3ds + cursors.aUsed + 3) & ~3u) - cursors.a.address3ds;
+        if (bytes == 0)
+            originalFaults(0x003FC9E4, "a shader with no work buffer: setUp writes through null");
+        if (uint64_t(workAt) + bytes > cursors.aSize)
+            originalFaults(0x003FC9E0, "no room in block A for a shader's work buffer");
+        cursors.aUsed = workAt + bytes;
+        const int32_t vertex = int16_t(le16(rec.host + 0x20));
+        const int32_t geometry = int16_t(le16(rec.host + 0x22));
+        // Aligned to 4: workAt is rounded to 4 on the 3DS address, which is a multiple of 4 here (prepareBch fails
+        // on an unaligned block A, 0x003FCD38), and a host block starts max_align_t-aligned (sead::Heap::tryAlloc).
+        shader.setUp(binary.host, binary.room, vertex, geometry,
+                     reinterpret_cast<uint32_t*>(cursors.a.host + workAt), (cursors.aSize - workAt) / 4);
+        if (geometry != -1)
+            shader.mA0 = 3;
+        for (int i = 0; i < 7; ++i)
+            findUniform(shader, object.slots[i], kSlotNames[i]);   // 0x005616A0 (a vertex shader it lacks stops there)
+        // FIX (A): a geometry shader the binary doesn't have: the lists read its constants' length and commands from
+        // past the tables' written entries and copy that many words (docs/fixes.md).
+        if (geometry < -1 || geometry >= shader.count)
+            originalFaults(0x00561468, "a shader record naming a geometry shader its binary doesn't have");
+
+        if (!cursors.b.host)
+            originalFaults(0x005613F0, "no block B: the shader's commands are written through null");
+        BchShaderSetUp setUp;
+        setUp.record = rec.ref;
+        setUp.object = &object;
+        setUp.objectAt = objectAt;
+        setUp.binary = binary.host;
+        for (int list = 0; list < 3; ++list) {
+            const uint64_t body = list == 0 ? shader.fullCommandWords() : shader.shaderCommandWords(list == 2);
+            const uint64_t padded = ((body * 4 + 8) & 0xF) ? 4 - (((body * 4 + 8) >> 2) & 3) : 0;
+            const uint64_t words = body + padded + 2;   // the padding and 0x003CC030's two
+            if (cursors.bUsed + 4 * words > cursors.bSize)
+                originalFaults(0x005613F0, "no room in block B for a shader's commands");
+            // Aligned to 4: bUsed starts at 0 and grows only by whole words, and a host block starts
+            // max_align_t-aligned (sead::Heap::tryAlloc).
+            uint32_t* const start = reinterpret_cast<uint32_t*>(cursors.b.host + cursors.bUsed);
+            uint32_t* end = list == 0 ? shader.writeFullCommands(start) : shader.writeShaderCommands(start, list == 2);
+            end = endCommands(padCommands(end, start), true);   // 0x003CC030
+            setUp.start[list] = cursors.bUsed;
+            setUp.words[list] = uint32_t(end - start);
+            cursors.bUsed += 4 * setUp.words[list];
+        }
+        h3d.shaders.push_back(setUp);
+    }
+}
+
 // 0x003FCCF8
 int32_t setUpBch(H3dResource* h3d, uint8_t* file, uint32_t fileSize, const BchPlace* s) {
     BchCursors cursors;
     const int32_t error = prepareBch(h3d, file, fileSize, s, cursors);
     if (error < 0)
         return error;
-    notPorted(0x003FC8DC);   // the shader set-up (h3d, the cursors, block B), then the header's bit 1 is set
+    setUpShaders(*h3d, cursors);
+    file[0x40] |= 2;   // the file is prepared
+    return error;
 }
 
 }  // namespace display

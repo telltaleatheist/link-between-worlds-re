@@ -1,6 +1,8 @@
 // The SDK's shader set-up, decompiled by hand (docs/shader.md, "The SDK's shader set-up").
 #include "game/sdk/gr_shader.h"
 
+#include <cstring>
+
 #include "game/common/not_ported.h"
 
 namespace nn {
@@ -396,7 +398,10 @@ void Shader::setUp(const uint8_t* binary, size_t binarySize, int32_t vertex, int
         if (le32(p) > binarySize || binarySize - le32(p) < 0x40)
             albw::originalFaults(0x003CA3B4, "a shader past the end of its binary");
     }
-    code = p + le32(p + 8);
+    codeOffset = uint32_t(p - binary) + le32(p + 8);
+    const uint64_t codeAt = uint64_t(p - binary) + le32(p + 8);
+    code = codeAt <= binarySize ? binary + codeAt : nullptr;
+    codeRoom = code ? uint32_t(binarySize - codeAt) : 0;
     codeWords = le32(p + 0xC);
     descriptorCount = le32(p + 0x14);
     const uint8_t* desc = p + le32(p + 0x10);
@@ -410,6 +415,13 @@ void Shader::setUp(const uint8_t* binary, size_t binarySize, int32_t vertex, int
     writeOffsets();
     vertexIndex = vertex;
     geometryIndex = geometry;
+    // FIX (A): an index past the work buffer reads the pair index's entry from what follows it (docs/fixes.md); one
+    // inside it reads the tables after the index there, as the original does.
+    const uint64_t indexRoom = uint64_t(workEnd - pairIndex);
+    if (uint32_t(vertex + 1) >= indexRoom)
+        albw::originalFaults(0x003CA458, "a vertex shader index past the work buffer");
+    if (uint32_t(geometry + 1) >= indexRoom)
+        albw::originalFaults(0x003CA45C, "a geometry shader index past the work buffer");
     m8 = pairIndex[uint32_t(vertex + 1)] + pairIndex[uint32_t(geometry + 1)];
     if (geometry >= 0)
         mA0 = 3;
@@ -440,6 +452,208 @@ void Shader::setUp(const uint8_t* binary, size_t binarySize, int32_t vertex, int
     geometryIndex = geometry;
     if (geometry < 0)
         mA0 = saved;
+}
+
+// 0x00561964. The shaders and the descriptors' count are read as setUp reads them; the size is setUp's layout
+// (0x003CA554) in bytes: a pair takes 0x98 bytes with no geometry shader, else 0xC0, or 0xC8 when the geometry
+// shader's +0x14 is 1. Unlike setUp's byte counter, this counts every pair.
+uint32_t Shader::workBytes(const uint8_t* binary, size_t binarySize) {
+    binaryEnd = binary + binarySize;
+    if (binarySize < 8)
+        albw::originalFaults(0x00561968, "a shader binary shorter than its header");
+    count = uint8_t(le32(binary + 4));
+    // FIX (A): the object's room for 32 shaders, as in setUp (docs/fixes.md).
+    if (count > kMaxShaders)
+        albw::originalFaults(0x00561994, "a shader binary with more than 32 shaders");
+    if (uint64_t(8) + 4 * uint64_t(count) + 0x18 > binarySize)
+        albw::originalFaults(0x00561980, "a shader binary's offsets past its end");
+    const uint8_t* p = binary + 8;
+    for (uint32_t i = 0; i < count; ++i, p += 4) {
+        if (le32(p) > binarySize || binarySize - le32(p) < 0x40)
+            albw::originalFaults(0x00561980, "a shader past the end of its binary");
+        dvle[i] = binary + le32(p);
+    }
+    descriptorCount = le32(p + 0x14);
+
+    // 0x005619AC
+    uint32_t constants = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t rows;
+        const uint8_t* t = table(dvle[i], 0x18, 0x14, binaryEnd, rows, 0x005619F8);
+        for (uint32_t r = 0; r < rows; ++r) {
+            const uint16_t kind = le16(t + 0x14 * r);
+            constants += kind == 1 ? 2 : kind == 2 ? 6 : 0;
+        }
+    }
+    uint32_t geometry = 0;
+    for (uint32_t i = 0; i < count; ++i)
+        geometry += dvle[i][6];
+    const uint32_t pairs = (count - geometry) * (geometry + 1);
+    uint32_t bytes = 4 * descriptorCount + 4 * count + 4 * constants + 4 * pairs;
+    for (uint32_t v = 0; v < count; ++v) {
+        if (dvle[v][6] != 0)
+            continue;
+        bytes += 0x98;
+        for (uint32_t g = 0; g < count; ++g)
+            if (dvle[g][6] != 0)
+                bytes += dvle[g][0x14] == 1 ? 0xC8 : 0xC0;
+    }
+    return bytes + 4 * count + 4 * count + 4 + 4 * pairs;
+}
+
+namespace {
+
+// 0x003CB2EC: the shader mode's commands (82 words): with a geometry shader 0x300, else the mode byte times 0x100,
+// to 0x25E; register 0x251; two bursts of padding to 0x200 and the geometry flag (2) to 0x229 between them; the
+// flag itself to 0x244.
+uint32_t* writeModeCommands(uint32_t* out, bool geometry, uint8_t mode) {
+    constexpr uint32_t kPad = 0xEAD0FEAD;
+    *out++ = geometry ? 0x300 : uint32_t(mode) << 8;
+    *out++ = 0x0002025E;
+    *out++ = 0;
+    *out++ = 0x00900251;
+    for (int i = 0; i < 10; ++i)
+        *out++ = kPad;
+    *out++ = 0;
+    *out++ = 0x01D00200;
+    for (int i = 0; i < 30; ++i)
+        *out++ = kPad;
+    *out++ = geometry ? 2 : 0;
+    *out++ = 0x00010229;
+    *out++ = 0;
+    *out++ = 0x01D00200;
+    for (int i = 0; i < 30; ++i)
+        *out++ = kPad;
+    *out++ = geometry ? 1 : 0;
+    *out++ = 0x00010244;
+    return out;
+}
+
+// 0x00561600: `words` words from `from` loaded to the register `reg`, 0x80 a command: the first word, the header
+// (the count less one from bit 20, the register), the rest, and a padding word when the count is even.
+uint32_t* writeLoad(uint32_t* out, uint32_t reg, const uint8_t* from, uint32_t words) {
+    for (;;) {
+        if (words > 0x80) {
+            std::memcpy(out, from, 4);
+            out[1] = reg | 0x07FF0000;
+            std::memcpy(out + 2, from + 4, 0x1FC);
+            out[0x81] = 0xEAD0FEAD;
+            out += 0x82;
+            from += 0x200;
+            words -= 0x80;
+            continue;
+        }
+        // FIX (A): nothing to load copies 0xFFFFFFFC bytes (4 times the count less 4, 0x00561650) and the console
+        // faults (docs/fixes.md).
+        if (words == 0)
+            albw::originalFaults(0x00561650, "a shader load of no words: 0xFFFFFFFC bytes copied");
+        std::memcpy(out, from, 4);
+        out[1] = ((words - 1) << 20) | reg | 0xF0000;
+        std::memcpy(out + 2, from + 4, 4 * (words - 1));
+        out += 1 + words;
+        if (!(words & 1))
+            *out++ = 0xEAD0FEAD;
+        return out;
+    }
+}
+
+}  // namespace
+
+namespace {
+
+// The words 0x00561600 writes for `n` words: 0x82 for each 0x80 but the last, then the rest, its header and a padding
+// word when the rest is even.
+uint64_t loadWords(uint32_t n) {
+    const uint64_t chunks = n > 0x80 ? (uint64_t(n) - 1) / 0x80 : 0;
+    const uint64_t rest = n - 0x80 * chunks;
+    return 0x82 * chunks + 1 + rest + (rest % 2 == 0 ? 1 : 0);
+}
+
+}  // namespace
+
+uint64_t Shader::shaderCommandWords(bool withMode) const {
+    uint64_t n = withMode ? 82 : 0;
+    if (geometryIndex >= 0)
+        n += constantWords[geometryIndex] + 2;
+    return n + constantWords[vertexIndex] + 2 + 4 + pairWords[m8];
+}
+
+uint64_t Shader::fullCommandWords() const {
+    uint64_t n = 82 + 2 + loadWords(codeWords < 0x200 ? codeWords : 0x200) + 4 + loadWords(descriptorCount);
+    if (geometryIndex >= 0)
+        n += 2 + loadWords(codeWords) + 4 + loadWords(descriptorCount) + constantWords[geometryIndex] + 2;
+    return n + constantWords[vertexIndex] + 2 + 4 + pairWords[m8];
+}
+
+// 0x005613D4. With a geometry shader its code (to 0x29C), descriptors (0x2A6), constants and bool uniforms (0x280)
+// first; then the vertex shader's: code (0x2CC, 0x200 words at most), descriptors (0x2D6), constants and bools
+// (0x2B0); then both stages' 0x229 and 0x253 bit (0x100 once a geometry shader is chosen) and the pair's outputs.
+uint32_t* Shader::writeFullCommands(uint32_t* out) const {
+    out = writeModeCommands(out, geometryIndex >= 0, mA0);
+    const uint8_t* const desc = reinterpret_cast<const uint8_t*>(descriptors);
+    if (geometryIndex >= 0) {
+        *out++ = 0;
+        *out++ = 0x000F029B;
+        if (uint64_t(codeWords) * 4 > codeRoom)   // FIX (A): code past the binary's end (docs/fixes.md)
+            albw::originalFaults(0x00561618, "shader code past the end of its binary");
+        out = writeLoad(out, 0x29C, code, codeWords);
+        *out++ = 1;
+        *out++ = 0x000F028F;
+        *out++ = 0;
+        *out++ = 0x000F02A5;
+        out = writeLoad(out, 0x2A6, desc, descriptorCount);
+        const uint32_t g = uint32_t(geometryIndex);
+        std::memcpy(out, constantCommands + constantOffsets[g], 4 * constantWords[g]);
+        out += constantWords[g];
+        *out++ = boolMask[1] | 0x7FFF0000;
+        *out++ = 0x000F0280;
+    }
+    *out++ = 0;
+    *out++ = 0x000F02CB;
+    const uint32_t vertexCode = codeWords < 0x200 ? codeWords : 0x200;
+    if (uint64_t(vertexCode) * 4 > codeRoom)   // FIX (A): code past the binary's end (docs/fixes.md)
+        albw::originalFaults(0x00561618, "shader code past the end of its binary");
+    out = writeLoad(out, 0x2CC, code, vertexCode);
+    *out++ = 1;
+    *out++ = 0x000F02BF;
+    *out++ = 0;
+    *out++ = 0x000F02D5;
+    out = writeLoad(out, 0x2D6, desc, descriptorCount);
+    const uint32_t v = uint32_t(vertexIndex);
+    std::memcpy(out, constantCommands + constantOffsets[v], 4 * constantWords[v]);
+    out += constantWords[v];
+    *out++ = boolMask[0] | 0x7FFF0000;
+    *out++ = 0x000F02B0;
+    *out++ = mA0 == 3 ? 0x100 : 0;
+    *out++ = 0x00020229;
+    *out++ = mA0 == 3 ? 0x100 : 0;
+    *out++ = 0x00020253;
+    std::memcpy(out, outputCommands + pairOffsets[m8], 4 * pairWords[m8]);
+    return out + pairWords[m8];
+}
+
+// 0x00561808: as 0x005613D4 without the code and descriptors.
+uint32_t* Shader::writeShaderCommands(uint32_t* out, bool withMode) const {
+    if (withMode)
+        out = writeModeCommands(out, geometryIndex >= 0, mA0);
+    if (geometryIndex >= 0) {
+        const uint32_t g = uint32_t(geometryIndex);
+        std::memcpy(out, constantCommands + constantOffsets[g], 4 * constantWords[g]);
+        out += constantWords[g];
+        *out++ = boolMask[1] | 0x7FFF0000;
+        *out++ = 0x000F0280;
+    }
+    const uint32_t v = uint32_t(vertexIndex);
+    std::memcpy(out, constantCommands + constantOffsets[v], 4 * constantWords[v]);
+    out += constantWords[v];
+    *out++ = boolMask[0] | 0x7FFF0000;
+    *out++ = 0x000F02B0;
+    *out++ = mA0 == 3 ? 0x100 : 0;
+    *out++ = 0x00020229;
+    *out++ = mA0 == 3 ? 0x100 : 0;
+    *out++ = 0x00020253;
+    std::memcpy(out, outputCommands + pairOffsets[m8], 4 * pairWords[m8]);
+    return out + pairWords[m8];
 }
 
 }  // namespace gr

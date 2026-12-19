@@ -129,7 +129,12 @@ loose ones, the 15 in its default .bch, and `World/Shader/primitive_renderer_ctr
 at most 4 shaders.
 
 Where the original would read or write past what it was given, ours stops (FIX (A), docs/fixes.md): more than 32
-shaders, a table past the binary's end, more than 64 outputs, more than 256 pairs.
+shaders, a table past the binary's end, more than 64 outputs, more than 256 pairs, a shader number whose pair index
+entry is past the work buffer.
+
+The object's command lists (`0x005613D4` with everything, `0x00561808` without the code and descriptors, the mode
+block `0x003CB2EC` and the load writer `0x00561600`) and the work size (`0x00561964`) are its other methods, used by
+the .bch loader's shader set-up: docs/bch.md, "The shaders".
 
 `gr_shader_setup` (tests/differential/test_gr_shader.py) runs `0x003CA380` on those binaries, read from the player's
 dump at run time, and on binaries made from them in memory (their shaders listed again in other numbers and orders,

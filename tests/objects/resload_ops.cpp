@@ -728,7 +728,10 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
                 arg.device = &gZ;
             else if (dev[0] == 'v')
                 arg.device = &gMounted[std::stoi(dev.substr(1))];
-            else
+            else if (dev[0] == 'a') {   // boot record r's archive device, the record made by 'brec'
+                albw::ArchiveRecord* rec = root->records[std::stoi(dev.substr(1))];
+                arg.device = rec ? &rec->archiveDevice : nullptr;
+            } else
                 arg.device = &gRecordDevices[std::stoi(dev.substr(1))];
             arg.heap = words[3] == "r" ? root->slots[0].heap : nullptr;
             arg.heap2 = words[4] == "r" ? root->slots[0].heap : nullptr;
@@ -758,7 +761,7 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
     }
     // A .bch file prepared in two steps, each compared where the original calls on (bch_image.h): `bfile` takes the
     // last resource's bytes as the file, `bflag` sets what the last load was given (0x0070BC20, 0x0070BC21),
-    // `bpoke` changes a byte of the file, `bcreate` runs the last resource's create_ up to 0x003FCCF8, `bsetup` that up to 0x003FC8DC ("s" once there).
+    // `bpoke` changes a byte of the file, `bcreate` runs the last resource's create_ up to 0x003FCCF8, `bsetup` all of that (its error bits).
     if (op == "bfile") {
         gBchFile = gLast ? gLast->data : nullptr;
         gBchSize = gLast ? gLast->dataSize : 0;
@@ -782,16 +785,16 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
         if (op == "bcreate") {
             bch->place_(gBchFile, gBchSize, words.size() > 0 && words[0] == "0" ? nullptr : root->slots[0].heap);
         } else {
-            albw::display::BchCursors cursors;
-            const int32_t e = albw::display::prepareBch(bch->h3d, gBchFile, gBchSize, bch->sections, cursors);
-            answer = e < 0 ? hex(uint32_t(e)) : "s";
+            answer = hex(uint32_t(albw::display::setUpBch(bch->h3d, gBchFile, gBchSize, bch->sections)));
         }
         BlockImage image;
         listBchBlocks(image, *bch, gBchFile);
         if (op == "bcreate")
             writeBchPlaced(image, *bch);
-        else
+        else {
             writeBchPrepared(image, *bch, gBchFile);
+            writeBchSetUp(image, *bch, gBchFile);
+        }
         std::ostringstream out;
         image.print(out);
         blocks = out.str();

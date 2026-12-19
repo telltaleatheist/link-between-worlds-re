@@ -2,7 +2,8 @@
 // the file's bytes as read and a list of what each relocated word names; the original rewrites those words in place.
 // This writes, from our objects, the words the original would have written: each relocated word into the file's block,
 // the prepared file's object (0x34 bytes) and block A's list, all as 3DS numbers, so the blocks compare byte for byte.
-// The later stories extend it with what the shader set-up, the textures and the models write.
+// The shader set-up's objects, work buffers, command lists and record words are written as well (writeBchSetUp); the
+// later stories extend it with what the textures and the models write.
 #ifndef ALBW_TESTS_OBJECTS_BCH_IMAGE_H
 #define ALBW_TESTS_OBJECTS_BCH_IMAGE_H
 
@@ -116,6 +117,99 @@ inline void writeBchPrepared(BlockImage& image, const albw::display::BchResource
         for (size_t i = 0; i < h->appended.size(); ++i)
             a.u32(uint32_t(4 * i), bchAddress(s, h->appended[i], 0));
     }
+}
+
+// The words setUp (0x003CA380) writes into its work buffer, each from ours: the descriptors, the constants' lengths
+// and commands, the pairs' lengths (counted in a byte), each pair's commands in setUp's order, and the offset tables.
+inline void writeShaderWork(BlockImage& image, const nn::gr::Shader& sh) {
+    auto words = [&](const uint32_t* from, uint64_t n) {
+        if (n)
+            BlockImage::Writer(&image, sead::Heap::address3dsOf(from)).bytes(0, from, uint32_t(4 * n));
+    };
+    const uint32_t count = sh.count;
+    words(sh.descriptors, sh.descriptorCount);
+    words(sh.constantWords, count);
+    words(sh.constantCommands, uint64_t(sh.pairWords - sh.constantCommands));
+    const uint32_t pairs = (count - sh.geometryCount) * (sh.geometryCount + 1);
+    words(sh.pairWords, pairs < 0x100 ? pairs : 0x100);
+    uint64_t at = 0;
+    uint8_t pair = 0;
+    for (uint32_t v = 0; v < count; ++v) {
+        if (sh.dvle[v][6] != 0)
+            continue;
+        words(sh.outputCommands + at, 0x26);
+        at += sh.pairWords[pair++];
+        for (uint32_t g = 0; g < count; ++g) {
+            if (sh.dvle[g][6] == 0)
+                continue;
+            words(sh.outputCommands + at, sh.dvle[g][0x14] == 1 && sh.dvle[g][0x16] != 0 ? 0x32 : 0x30);
+            at += sh.pairWords[pair++];
+        }
+    }
+    words(sh.constantOffsets, count ? count : 1);
+    words(sh.pairIndex, count + 1);
+    words(sh.pairOffsets, pairs ? pairs : 1);
+}
+
+// What 0x003FC8DC writes for one shader record: the object in block A, the work buffer, the three lists in block B
+// and the record's words in the file (the lists' addresses moved to block B in VRAM as the original moves them).
+inline void writeBchShader(BlockImage& image, const albw::display::BchResource& bch,
+                           const albw::display::BchShaderSetUp& r) {
+    using namespace albw::display;
+    const BchPlace* s = bch.sections;
+    const BchShaderObject& o = *r.object;
+    const nn::gr::Shader& sh = o.shader;
+    const uint32_t binary3ds = sead::Heap::address3dsOf(r.binary);
+    const BlockImage::Writer w(&image, s[kBchBlockA].address3ds + r.objectAt);
+    w.u32(0x00, uint32_t(sh.vertexIndex));
+    w.u32(0x04, uint32_t(sh.geometryIndex));
+    w.u32(0x08, sh.m8);
+    w.u8(0x0C, sh.count);
+    for (uint32_t i = 0; i < sh.count; ++i)
+        w.u32(0x10 + 4 * i, binary3ds + uint32_t(sh.dvle[i] - r.binary));
+    w.u32(0x90, binary3ds + sh.codeOffset);
+    w.u32(0x94, sh.codeWords);
+    w.u32(0x98, sead::Heap::address3dsOf(sh.descriptors));
+    w.u32(0x9C, sh.descriptorCount);
+    w.u8(0xA0, sh.mA0);
+    w.u32(0xA4, sh.boolMask[0]);
+    w.u32(0xA8, sh.boolMask[1]);
+    const uint32_t* const tables[] = {sh.outputCommands, sh.pairWords,       sh.constantCommands, sh.constantWords,
+                                      nullptr,           sh.constantOffsets, sh.pairIndex,        sh.pairOffsets};
+    for (uint32_t i = 0; i < 8; ++i)
+        w.u32(0xAC + 4 * i, tables[i] ? sead::Heap::address3dsOf(tables[i]) : sh.geometryCount);
+    for (uint32_t i = 0; i < 7; ++i) {
+        const UniformSlot& slot = o.slots[i];
+        w.u8(0xCC + 8 * i, slot.table);
+        w.u8(0xCD + 8 * i, slot.kind);
+        w.u8(0xCE + 8 * i, slot.first);
+        w.u8(0xCF + 8 * i, slot.last);
+        w.u32(0xD0 + 8 * i, slot.name ? sead::Heap::address3dsOf(slot.name) : 0);
+    }
+    writeShaderWork(image, sh);
+
+    const BchPlace& b = s[kBchBlockBHeap].isSet() ? s[kBchBlockBHeap] : s[kBchBlockB];
+    const BlockImage::Writer rec(&image, s[r.record.section].address3ds + r.record.offset);
+    for (int list = 0; list < 3; ++list) {
+        BlockImage::Writer(&image, b.address3ds + r.start[list]).bytes(0, b.host + r.start[list], 4 * r.words[list]);
+        uint32_t start = b.address3ds + r.start[list];
+        if (s[kBchBlockBHeap].address3ds && s[kBchBlockB].address3ds)   // 0x003FCC44
+            start = ((start - s[kBchBlockBHeap].address3ds) & ~3u) + s[kBchBlockB].address3ds;
+        rec.u32(8 + 8 * list, start);
+        rec.u32(12 + 8 * list, r.words[list]);
+    }
+    rec.u32(0x24, s[kBchBlockA].address3ds + r.objectAt);
+}
+
+// What 0x003FCCF8 writes after the relocation, once it passed: each shader record's set-up and the header's bit 1.
+inline void writeBchSetUp(BlockImage& image, const albw::display::BchResource& bch, const uint8_t* file) {
+    const albw::display::H3dResource* h = bch.h3d;
+    if (!h || !h->filled)
+        return;
+    for (const albw::display::BchShaderSetUp& r : h->shaders)
+        writeBchShader(image, bch, r);
+    if (file)
+        BlockImage::Writer(&image, sead::Heap::address3dsOf(file)).u8(0x40, file[0x40]);
 }
 
 }  // namespace objtest

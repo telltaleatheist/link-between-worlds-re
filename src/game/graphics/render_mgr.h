@@ -100,39 +100,21 @@ struct CommandList {
     uint32_t m40 = 0;              // +0x40
 };
 
-// A shader's table of symbols, as its .bch file holds it: from the table's start, +0x30 the offset of its entries
-// (8 bytes each: a name's offset and a word), +0x34 how many, +0x38 the offset of the names.
-// What 0x005616A0 is given: two numbers picking a table (+0x00 for slot kind 0, +0x04 for kind 1) and the tables (+0x10).
-struct ShaderSymbols {
-    int32_t table[2];             // +0x00
-    const uint8_t* const* tables;   // +0x10: the array there
-};
-// A uniform of the default shader: what 0x0050525C reads of it.
-struct ShaderUniform {
-    const ShaderSymbols* symbols;   // +0x24
-};
-
-// One of a uniform record's eight slots (8 bytes): which table and what kind of register it wants, the register range
-// found (as the PICA200's numbers less the kind's base) and the symbol's name.
-struct UniformSlot {
-    uint8_t table = 0;            // +0x00
-    uint8_t kind = 2;             // +0x01: 1 boolean, 2 float vector, 3 integer, 4 the last band
-    uint8_t first = 0xFF;         // +0x02
-    uint8_t last = 0xFF;          // +0x03
-    const char* name = nullptr;   // +0x04
-};
 // 0x0050525C's record (0x48 bytes): a uniform's number, the uniform, and its slots for WrldMtx, NormMtx, UnivReg,
 // HslGCol, HslSCol, HslSDir, MatAmbi and MatDiff.
 struct UniformRecord {
     static constexpr uint32_t k3dsSize = 0x48;
     uint8_t index = 0;                        // +0x00
-    const ShaderUniform* uniform = nullptr;   // +0x04
+    const BchShaderSetUp* uniform = nullptr;   // +0x04: the shader record
     UniformSlot slots[8];                     // +0x08
 };
 
-// 0x005616A0: the symbol named `name` (up to its end or a '.') looked for in the table the slot names; when found, its
-// name and register range are put in the slot, and the answer is whether the range is of the slot's kind.
-bool findUniform(const ShaderSymbols& symbols, UniformSlot& slot, const char* name);
+// 0x005616A0: the symbol named `name` (up to its end or a '.') looked for in the symbol table of the shader the slot
+// names (its table byte 1: the geometry shader, else the vertex shader). A shader (DVLE) holds the table: +0x30 the
+// offset of its entries (8 bytes each: a name's offset and a word), +0x34 how many, +0x38 the offset of the names.
+// When found, its name and register range are put in the slot, and the answer is whether the range is of the slot's
+// kind.
+bool findUniform(const nn::gr::Shader& shader, UniformSlot& slot, const char* name);
 
 class RenderMgr {
 public:
@@ -155,7 +137,7 @@ public:
     static sead::LoadedResource* load(RenderMgr* mgr, const LoadArg& arg);
     // 0x0050525C: a record for uniform `index`, made in `heap` (the current heap when null) and kept in the table at
     // that index (at 0 when the index is past the table's end).
-    UniformRecord* makeUniformRecord(uint32_t index, const ShaderUniform* uniform, sead::Heap* heap);
+    UniformRecord* makeUniformRecord(uint32_t index, const BchShaderSetUp* uniform, sead::Heap* heap);
 
     // 0x00504ED0: `size` bytes copied from `src` (`src3ds` its 3DS address) into VRAM at `dst`, when `dst` is in VRAM
     // and there are bytes: a copy of them in a block of the current heap when they are outside the 3DS's device
