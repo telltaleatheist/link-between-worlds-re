@@ -3084,7 +3084,7 @@ address	status	ported_where	reaching_tests	story	note
 00588174	full	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::soundUserParam	startup_sound_commands	ALBW-146	decompiled by hand from the machine code; against the original in Unicorn after main (startup_sound_commands): the archive's answer hooked alike on both sides and compared with its arguments; no archive (the original reads through null)
 00569710	replacement	src/game/sound/sound_library.h SoundLibrary::soundPlayerId; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::soundPlayerId	gamesound_info,startup_sound_commands	ALBW-146	nw::snd's sound info read (0x0056CC94; its +4 the player): answered from the player's archive (FIX (A)); against the original's read in Unicorn on the archive's info block for every sound and ids that are not sounds
 00569884	replacement	src/game/sound/sound_library.h SoundLibrary::soundUserParam; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::soundUserParam	gamesound_info,startup_sound_commands	ALBW-146	nw::snd's sound user parameter (0x0056CDA0 into 0x0056B904 and 0x0056D40C): answered from the player's archive (FIX (A)); against the original's read in Unicorn for every sound and ids that are not sounds
-0014BDE0	partial	src/game/sead/task_scene.cpp sead::TaskRender::prepare	startup_render_setup	ALBW-154	up to the render manager's first load (0x00505094 stops at 0x001E1EDC); the second singleton, its reset and the stop at 0x0012F77C after it are written but not reached; only the stop is compared, in heaps with every amount of room
+0014BDE0	partial	src/game/sead/task_scene.cpp sead::TaskRender::prepare	startup_render_setup	ALBW-154	up to the 'any' device's read in the render manager's first load (0x0048C5C0, not ported); what follows (the second singleton and its reset, the render singleton, the effect holder and its set-up, to the stop at 0x00272570) is written but not reached; only the stop is compared, in heaps with every amount of room
 00504C5C	full	src/game/graphics/render_mgr.cpp albw::display::RenderMgr::createInstance	startup_render_setup	ALBW-154	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_render_setup): the blocks made, the instance words and the resource manager's factory list; made twice; no room
 0050547C	full	src/game/graphics/render_mgr.cpp albw::display::RenderMgr::RenderMgr	startup_render_setup	ALBW-154	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_render_setup): the two factories registered, the command buffer and records in heaps short of each
 005FF938	full	src/game/graphics/render_mgr.cpp albw::display::CommandList::init	startup_render_setup	ALBW-154	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_render_setup); a null list is not reached from the ported caller
@@ -3182,3 +3182,44 @@ address	status	ported_where	reaching_tests	story	note
 0058FA4C	full	src/game/sead/resource_mgr.cpp sead::LoadedResource::destroy	startup_resource_load	ALBW-169	a named resource's slot +0x0C, the base's code
 00234A44	full	src/game/sead/resource_mgr.cpp sead::LoadedResource::destroy	startup_resource_load	ALBW-169	a .ctpk resource's slot +0x0C, the base's code
 002347C8	full	src/game/graphics/render_mgr.cpp albw::display::BchResource::~BchResource, sead::LoadedResource::destroy	startup_resource_load	ALBW-169	with +0x11D set (only the parser sets it) 0x003FD0C8, not ported
+0010E3C4	full	src/game/common/mem_copy.cpp albw::mem_cpy	mem_cpy,startup_render_singleton	ALBW-155	memcpy: its own block order (the byte, halfword and word cases, then 0x0010E524 on)
+0010E524	full	src/game/common/mem_copy.cpp albw::mem_cpy	mem_cpy	ALBW-155	memcpy's unaligned part; the bytes of the first word before the destination are left alone (FIX (A))
+0010E5D0	full	src/game/common/mem_copy.cpp albw::mem_cpy	mem_cpy	ALBW-155	memcpy's word loop
+0010E66C	full	src/game/common/mem_copy.cpp albw::mem_cpy	mem_cpy	ALBW-155	memcpy's shifted word loop
+002E38E0	full	src/game/effect/effect_holder.cpp EffectHolder::createInstance	startup_effect_holder	ALBW-155	
+002E2F78	full	src/game/effect/effect_holder.cpp EffectHolder::setUp	startup_effect_holder	ALBW-155	its last call, 0x002E32DC, is not ported (stops)
+001DB504	full	src/game/effect/effect_system.h EffectHeap::EffectHeap	startup_effect_holder	ALBW-155	
+0058FAAC	full	src/game/sead/heap.cpp sead::tryAllocFromCurrentHeap	startup_effect_holder,startup_render_singleton	ALBW-155	
+0012F77C	full	src/game/graphics/render_singleton.cpp RenderSingleton::createInstance	startup_render_singleton	ALBW-155	
+00132A20	partial	src/game/graphics/render_singleton.cpp RenderSingleton::RenderSingleton, RenderSingleton::tail	startup_render_singleton	ALBW-155	all but the end: the type check of the engine singleton's +0x1C object (0x001333C8, its type 0x00726A44) and the delegate given to it stop as not ported
+00133410	full	src/game/graphics/render_singleton.cpp RenderSingleton::destroy	-	ALBW-155	never called; preserved
+0025EDD0	full	src/game/graphics/render_singleton.cpp CullingThread::CullingThread	startup_render_singleton	ALBW-155	
+0025ED4C	full	src/game/graphics/render_singleton.cpp CullingThread::calc	startup_render_singleton	ALBW-155	with +0x8C set, 0x00232F40 is not ported (stops)
+002FEA9C	full	src/game/graphics/render_singleton.cpp GpuMemoryObject::GpuMemoryObject	startup_render_singleton	ALBW-155	
+002FE7B4	full	src/game/graphics/render_singleton.cpp GpuMemoryObject::build	startup_render_singleton	ALBW-155	
+0026ED38	full	src/game/graphics/render_cameras.cpp CameraSet::CameraSet	startup_render_singleton	ALBW-155	
+00388254	full	src/game/graphics/render_cameras.cpp StereoCameraSet::StereoCameraSet	startup_render_singleton	ALBW-155	
+004956E0	full	src/game/graphics/render_cameras.cpp StereoCameraSet::StereoCameraSet (its projection and camera pairs)	startup_render_singleton	ALBW-155	
+00494058	full	src/game/graphics/render_cameras.cpp DirectProjection::DirectProjection	startup_render_singleton	ALBW-155	
+00498624	full	src/game/graphics/render_cameras.cpp PerspectiveProjection::PerspectiveProjection	startup_render_singleton	ALBW-155	
+00494EC0	full	src/game/graphics/render_cameras.cpp FrustumProjection::FrustumProjection	startup_render_singleton	ALBW-155	
+004928E8	full	src/game/graphics/render_cameras.cpp OrthoProjection::OrthoProjection	startup_render_singleton	ALBW-155	
+003E22CC	full	src/game/graphics/render_cameras.cpp StereoParams::StereoParams	startup_render_singleton	ALBW-155	
+003E22D4	full	src/game/graphics/render_cameras.cpp stereoCameraBlock, StereoParams::StereoParams	startup_render_singleton	ALBW-155	nn::cfg's read is the platform layer's (FIX (A)); a failed read's panic is an error path
+0057DAC0	full	src/game/graphics/render_cameras.cpp LookAtCamera::updateMatrix	render_camera_matrix,startup_render_singleton	ALBW-155	
+003CCFF4	full	src/game/graphics/state_commands.cpp fixedCommands	startup_render_singleton	ALBW-155	
+003CD000	full	src/game/graphics/state_commands.cpp fixedCommands	render_pica_commands,startup_render_singleton	ALBW-155	
+00561EB4	full	src/game/graphics/state_commands.cpp blendCommands	render_pica_commands,startup_render_singleton	ALBW-155	
+00562280	full	src/game/graphics/state_commands.cpp writeMaskCommands	render_pica_commands,startup_render_singleton	ALBW-155	
+00562488	full	src/game/graphics/state_commands.cpp depthCommands	render_pica_commands,startup_render_singleton	ALBW-155	
+0010140C	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	nn::cfg's Initialize: the service session (FIX (A)) (docs/fixes.md)
+00104368	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	nn::cfg's session open (docs/fixes.md)
+00104800	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	the service manager's connection (docs/fixes.md)
+0010293C	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	the port connection (docs/fixes.md)
+0010489C	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	the service manager's request (docs/fixes.md)
+00106358	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	svc 0x2D (docs/fixes.md)
+00104868	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	the session's request (docs/fixes.md)
+00108878	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	the service manager's get-service request (docs/fixes.md)
+00108630	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	nn::cfg's read of a block (0x50005, the stereo camera settings), falling into 0x00108634 (docs/fixes.md)
+00108634	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	its IPC request (docs/fixes.md)
+001024E0	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	nn::cfg's Finalize (docs/fixes.md)

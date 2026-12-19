@@ -4,7 +4,9 @@
 #include <new>
 
 #include "game/common/not_ported.h"
+#include "game/effect/effect_holder.h"
 #include "game/graphics/holder_2330f8.h"
+#include "game/graphics/render_singleton.h"
 #include "game/graphics/render_mgr.h"
 #include "game/graphics/viewport.h"
 #include "game/sead/framework.h"
@@ -171,7 +173,13 @@ void TaskRender::prepare() {
     if (!holder)
         albw::originalFaults(0x00232CF0, "no holder: its first half is written through null");
     holder->reset(HeapMgr::sRootHeaps.count > 1 ? made.heaps[1] : made.heaps[0]);
-    albw::notPorted(0x0012F77C);
+    RenderSingleton::createInstance(nullptr);
+    albw::effect::EffectHolder::createInstance(nullptr);   // 0x002E38E0
+    albw::effect::EffectHolder* effects = albw::effect::EffectHolder::sInstance;   // 0x0070A518
+    if (!effects)
+        albw::originalFaults(0x002E3014, "no effect holder: its heap is stored through null");
+    effects->setUp(made.heaps[0]);
+    albw::notPorted(0x00272570);
 }
 void TaskRender::enter() { albw::notPorted(0x0014B768); }
 void TaskRender::attachCalc() { albw::notPorted(0x0048FC48); }

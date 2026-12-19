@@ -348,14 +348,12 @@ static int threadKind(const albw::GameThread& t) {
     return dynamic_cast<const albw::GameCoinThread*>(&t) ? 2 : 1;
 }
 
-void writeGameThread(BlockImage& img, const albw::GameThread& t) {
-    const int kind = threadKind(t);
-    const uint32_t vtable = kind == 0 ? 0x006E8FB0 : kind == 2 ? 0x006E30F8 : 0x006D6928;
+void writeThreadBase(BlockImage& img, const sead::Thread& t, uint32_t vtable, uint32_t vtable18) {
     const Writer w = img.block(&t);
     writeDisposer(w, t, vtable);
     w.u32(0x10, 0x006F5988);
     w.u32(0x14, literal(t.name.cstr()));
-    w.u32(0x18, vtable + 0x54);
+    w.u32(0x18, vtable18);
     writeMessageQueue(img, w.sub(0x1C), t.messageQueue);
     w.u32(0x54, t.stackSize);
     w.u32(0x58, threadNodeAddr(t.listNode.prev));
@@ -371,6 +369,18 @@ void writeGameThread(BlockImage& img, const albw::GameThread& t) {
     w.u32(0x80, t.stack3ds);
     w.u32(0x84, uint32_t(t.priority));
     w.u32(0x88, uint32_t(t.m88));
+    if (t.osObject) {   // given back by the destructor
+        const Writer o = img.block(t.osObject);
+        o.u32(0, t.osObject->handle);
+        o.u8(4, t.osObject->made);
+    }
+}
+
+void writeGameThread(BlockImage& img, const albw::GameThread& t) {
+    const int kind = threadKind(t);
+    const uint32_t vtable = kind == 0 ? 0x006E8FB0 : kind == 2 ? 0x006E30F8 : 0x006D6928;
+    writeThreadBase(img, t, vtable, vtable + 0x54);
+    const Writer w = img.block(&t);
     w.u8(0x8C, t.started);
     w.u8(0x8D, t.quitAsked);
     w.u8(0x8E, t.waiting);
@@ -430,11 +440,6 @@ void writeGameThread(BlockImage& img, const albw::GameThread& t) {
         w.u8(0xB1, c->spendAsked);
         w.u16(0xB2, c->count);
         w.u16(0xB4, c->amount);
-    }
-    if (t.osObject) {   // given back by the destructor
-        const Writer o = img.block(t.osObject);
-        o.u32(0, t.osObject->handle);
-        o.u8(4, t.osObject->made);
     }
 }
 

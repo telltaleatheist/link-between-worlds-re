@@ -42,6 +42,9 @@ static void test_console_defaults() {
     for (size_t i = 0; i < address.size(); ++i)
         zero = zero && (i == 3 ? address[i] == 49 : address[i] == 0);
     CHECK(zero, "the address holds the country at +3 and zeros everywhere else");
+    float stereo[8];
+    s.stereoCamera(reinterpret_cast<uint8_t*>(stereo));
+    CHECK(stereo[0] == 62.0f && stereo[4] == 10.0f && stereo[7] == 21.57f, "the stereo camera settings' defaults");
 }
 
 static void test_console_config() {
@@ -71,6 +74,12 @@ static void test_console_config() {
     CHECK(c.region == 1 && c.country == 49 && c.state == 0 && pr.size() == 3, "values out of range keep the defaults");
     c = parse_console_config("[console]\neula_accepted = 1\nuser_name = 5\n", &pr);
     CHECK(c.eula_accepted && c.user_name == "Link" && pr.size() == 2, "values of the wrong kind keep the defaults");
+    c = parse_console_config("[console]\nstereo_camera = \"1 2 3 4 5.5 6 7 -8e1\"\n", &pr);
+    CHECK(pr.empty() && c.stereo_camera[4] == 5.5f && c.stereo_camera[7] == -80.0f, "eight numbers are read");
+    for (const char* bad : {"\"1 2 3\"", "\"1 2 3 4 5 6 7 8 9\"", "\"1 2 x 4 5 6 7 8\"", "5"}) {
+        c = parse_console_config(std::string("[console]\nstereo_camera = ") + bad + "\n", &pr);
+        CHECK(pr.size() == 1 && c.stereo_camera[4] == 10.0f, "anything but eight numbers keeps the defaults");
+    }
     c = parse_console_config("[console]\nnickname = \"x\"\n[clock]\nstall_cap_ms = 100\n", &pr);
     CHECK(pr.size() == 1 && pr[0].find("console.nickname") == 0,
           "an unknown key is ignored and reported; other tables are left alone");
@@ -80,7 +89,8 @@ static void test_console_config() {
     ConsoleSettingsConfig d;
     CHECK(pr.empty() && c.language == d.language && c.user_name == d.user_name && c.region == d.region &&
               c.country == d.country && c.state == d.state && c.eula_accepted == d.eula_accepted &&
-              c.parental_restriction == d.parental_restriction,
+              c.parental_restriction == d.parental_restriction &&
+              memcmp(c.stereo_camera, d.stereo_camera, sizeof d.stereo_camera) == 0,
           "the commented default section reads back as the defaults");
     CHECK(sec.find("[console]") != std::string::npos && sec.find('#') == 0, "and it starts with a comment");
 }

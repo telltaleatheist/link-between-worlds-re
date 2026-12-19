@@ -17,6 +17,7 @@ public:
     bool eulaAgreed() override { notPorted(0x003D2410); }
     bool restrictionBit5() override { notPorted(0x003D252C); }
     void userName(uint8_t*) override { notPorted(0x003D23D8); }
+    void stereoCamera(uint8_t*) override { notPorted(0x00108630); }
 };
 
 NoSettings gNoSettings;

@@ -281,6 +281,14 @@ void* allocFromCurrentHeap(uint32_t size, std::size_t host_size) {
     return heap->tryAlloc(size, 4, host_size);
 }
 
+// 0x0058FAAC
+void* tryAllocFromCurrentHeap(uint32_t size, int32_t alignment, std::size_t host_size) {
+    Heap* heap = HeapMgr::getCurrentHeap();
+    if (!heap)
+        return nullptr;
+    return heap->tryAlloc(size, alignment, host_size);
+}
+
 // 0x0010CF28 and 0x0010CEE0
 void* allocFromHeap(uint32_t size, Heap* heap, int32_t alignment, std::size_t host_size) {
     if (!heap) {

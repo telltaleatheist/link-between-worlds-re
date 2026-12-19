@@ -6,10 +6,30 @@ makes: 0x002E2F78 builds a configuration on its stack and makes the system with 
 `tests/objects/effect_ops.cpp`), and the per-frame work's are `effect_curve` and the three `effect_frame_*`
 (`tests/differential/test_effect_frame.py`, `tests/assets/effect_frame_cli.cpp`).
 
-**A reading, not proven:** the layout (emitter sets, emitters, particles, a renderer object shared by every system, a
-heap passed in as an object with allocate and free slots, a xorshift table of random vectors made at start) looks like
-Nintendo Ware's effect library for the 3DS (the "nw::eft" System). Nothing in the binary names it: no strings or
-symbols were found for it. The names in our code are ours.
+**The library:** the layout (emitter sets, emitters, particles, a renderer object shared by every system, a heap
+passed in as an object with allocate and free slots, a xorshift table of random vectors made at start) is Nintendo
+Ware's effect library for the 3DS. The binary names it once: the system's heap is made with the name
+"nw::eft::System" (the text at `0x002E32B0`, used by `0x002E2F78`). No other strings or symbols name its parts, so
+the names in our code are ours.
+
+## The holder (0x002E38E0, 0xF4 bytes, at 0x0070A518)
+
+src/game/effect/effect_holder.h. The render task's prepare makes it right after the render singleton (docs/render-task.md):
+a singleton with sead's disposer (vtable `0x006EF780`) in the current heap, whose set-up (`0x002E2F78`) is given the
+task's first heap:
+
+1. An expanding heap of 0xA0000 bytes named "nw::eft::System" is made in the given heap (`0x0010B954`). The current
+   heap's free size is asked for and not used.
+2. The configuration (below) is built on the stack with the holder's effect heap (+0x1C, over the new heap), and the
+   system is made in the new heap with it (`0x003F8600`). Its word 0 is set to `0x002E361C` (`0x003F8500`): a
+   function, so ours is a native function pointer (decision #865), not ported yet (it stops the program).
+3. With the given heap current, two blocks of 512 KB (alignment 0x10, `0x0058FAAC`); the twelve slots' flags set.
+4. Two more effect heaps (`0x001DB504`, with the C library's array header), and four pools of 8-byte entries
+   (`0x002E3DD8`; 0x90 entries, then 0x20 each), which the twelve slots share by a table (`0x00694FC0`).
+5. `0x002E32DC`, not ported: the program stops there.
+
+startup_effect_holder compares each block byte for byte, in heaps with and without room for each, and with no heap
+given.
 
 ## The effect heap (vtable 0x006D1A70)
 
@@ -62,7 +82,8 @@ any object with them would do. In the game it sits at +0x1C of the object 0x002E
     ported (ALBW-165) and stops the program; the test stands in for it on both sides and logs its four arguments.
 
 0x003F8500 sets one of the eight words at +0x4C0; its index is a signed 64-bit number and only "below 8" is checked.
-0x002E2F78 sets word 0 to 0x002E361C.
+0x002E2F78 sets word 0 to the function 0x002E361C. The words are functions: ours are native function pointers
+(`EffectSystem::SlotHandler`), and 0x002E361C is `holderSlotHandler`, not ported yet (it stops the program).
 
 ## The shared tables
 

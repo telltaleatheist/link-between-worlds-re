@@ -81,6 +81,7 @@ what a US console gives this US copy, so nothing here needs setting.
 | `[console]` | `state` | the console's state or province code, 0 to 255 | 0 |
 | `[console]` | `eula_accepted` | whether the console's user agreement was accepted | `true` |
 | `[console]` | `parental_restriction` | bit 5 of the console's parental restrictions | `false` |
+| `[console]` | `stereo_camera` | the console's stereo camera settings (nn::cfg block 0x50005): eight numbers in one quoted string, separated by spaces. Anything else keeps the default and is reported. The stereo cameras' set-up uses the fifth; what reads the others (four more places in the code) is not checked yet. The one-screen port draws no stereo. The default is the values commonly quoted for the block, not checked against a console | `"62.0 289.0 76.80 46.08 10.0 5.0 55.58 21.57"` |
 
 `console_default_settings_section()` gives its commented section. The same rules: an unknown key is reported and
 ignored, a bad value keeps the default.

@@ -21,7 +21,9 @@ on the way. The binary has no type names here; the names in the code are ours.
    file. That read (`0x0048C5C0`) is not ported (ALBW-172): the program stops there. What comes after is written but
    not reached:
 5. The second singleton is made (`0x002330F8`) and reset (`0x00232CA8`) with the task's second heap (its first when
-   there is one root heap), then the third singleton (`0x0012F77C`, not ported).
+   there is one root heap), then the third singleton (`0x0012F77C`, below), then the effect system's holder
+   (`0x002E38E0`) and its set-up (`0x002E2F78`, docs/effects.md, "The holder"). The next call, `0x00272570`, is not
+   ported.
 
 ## The render manager (`0x00504C5C`, 0x118 bytes, at `0x0070BC28`)
 
@@ -102,6 +104,43 @@ The slots' constructor (`0x00421450`) is empty, and most of each entry is left a
 `0x00232CA8` empties both arrays of both halves and sets the bytes before each count to 1 and 0, with the given heap
 current meanwhile.
 
+## The render singleton (`0x0012F77C`, 0x2C34 bytes, at `0x0070B960`)
+
+src/game/graphics/render_singleton.h, render_cameras.h, state_commands.h. Made once, in the current heap, with sead's
+disposer at +4 (vtable `0x006EF5A8`). What it is for is not known yet; it is the renderer's largest object so far.
+Its constructor (`0x00132A20`), in order:
+
+1. Three pools: one of 0x200 slots of 8 bytes, linked free in order (+0x5C), and two of 0x200 pointers (+0x1870,
+   +0x207C), each a sead array (`0x0010B3EC`). Six lists, a delegate to its own `0x0012FDB4` (+0x30), two
+   projections (a frustum `0x00494EC0` and an orthographic one `0x004928E8`) and constants.
+2. **The "Culling" thread** (`0x0025EDD0`, 0x90 bytes): priority 0x10, a 0x1000-byte stack, a queue of 0x20
+   messages it takes without waiting, on the second processor. Each pass of its loop (`0x0025ED4C`) runs the second
+   singleton's culling (`0x00232F40`, not ported) when its byte +0x8C is set, then sleeps a millisecond of the system
+   tick (kept at `0x0070B938` the first time, behind the guard `0x0070B934`). Its priority 0x10 is kernel priority
+   0x30, the main thread's, so it only runs when main waits.
+3. Two locks, after the thread (their place in the heap's list of disposers depends on it).
+4. Three times: a stereo camera set (`0x00388254`, 0x80C bytes) and a camera set (`0x0026ED38`, 0x528 bytes). A
+   camera set holds a look-at camera (eye (0, 0, 10), target 0, up (0, 1, 0); its matrix `0x0057DAC0`), a perspective
+   projection (`0x00498624`: near 1, far 10000, a 45-degree field of view, aspect 4:3), a direct camera
+   (`0x0057D9FC`) and a direct projection (`0x00494058`, the identity). A stereo set adds two more direct projections
+   and cameras (`0x004956E0`) and its parameters (`0x003E22D4`): zeros except the fifth float of the console's stereo
+   camera settings, read once through nn::cfg (the platform layer's, FIX (A)).
+5. Three GPU memory objects (`0x002FEA9C`, 0x48 bytes), each built (`0x002FE7B4`) under the display state's lock
+   with two blocks of the GPU memory (docs/gfx-memory.md): 0x57000, 0x10000 and 0x8000 bytes, 0x20 records each. With
+   no room for the object the original builds it all the same, through null.
+6. Four command lists (state_commands.h). Two are built on the stack and uploaded to VRAM together
+   (`0x001B79FC` with region 2, then `0x00504ED0`): the fixed commands (`0x003CD000`: 82 words) and a header of
+   twelve entries. Two are built from state blocks of its own and copied to the current heap (`0x0058FAAC`, alignment
+   0x10, then memcpy `0x0010E3C4`): a blend block's blend and depth commands (`0x00561EB4`, `0x00562488`), and a
+   block with depth writes and no color writes (`0x00562488` with the write mask `0x00562280`). Each list is padded
+   to 16 bytes and ended (`0x003CC030`).
+7. The thread is started and its +0x8C cleared. Last, the delegate is given to the object the engine singleton keeps
+   at +0x1C, once that object is checked against a type (`0x00726A44`): no engine singleton or a null +0x1C faults,
+   and the check itself (`0x001333C8`) is not ported.
+
+The upload's source is the original's stack (outside device memory), so the upload copies it into a block of its own
+first; ours gives the upload the address `0x0FFFF000` for its lists so the same copy happens.
+
 ## The tests
 
 startup_render_setup (tests/differential/test_startup.py, tests/objects/startup_render.py) runs both sides after main
@@ -110,6 +149,13 @@ its blocks need (only the stop is compared, since it stops in the load), and eac
 makes compared byte for byte: the manager, the viewports at every posture and for odd targets (huge, negative and
 fractional sizes), the VRAM allocation with full and negative cursors, the second singleton and its reset, and uniform
 records over a made-up symbol table. The GPU's part of the upload is skipped on the original's side and logged on both.
+
+startup_render_singleton runs the third singleton the same way: every block it makes compared byte for byte (the
+Culling thread's stack aside), its globals, the thread list and the VRAM cursors, the GPU memory through the state
+line; a second call; other stereo settings; no render manager and no graphics heap; the constructor's end with no
+engine singleton and with +0x1C null or not; the Culling thread run twice and with +0x8C set; and heaps short of each
+of its 28 blocks. render_pica_commands and render_camera_matrix run the command builders and the two cameras'
+matrices as leaf functions on random inputs (tests/differential/test_render_commands.py).
 
 ## What was found
 

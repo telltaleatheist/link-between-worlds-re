@@ -1,5 +1,6 @@
 #include "console_settings.h"
 
+#include <cstdlib>
 #include <cstring>
 
 namespace albw_system {
@@ -102,6 +103,27 @@ ConsoleSettingsConfig console_config_from_doc(const albw_input::TomlDoc& doc, st
                 if (cut)
                     problems.push_back("console.user_name: longer than 10 characters; the rest is left out");
             }
+        } else if (kv.first == "console.stereo_camera") {
+            float f[8];
+            int n = 0;
+            if (v.type == albw_input::TomlValue::kString) {
+                const char* p = v.str.c_str();
+                char* end = nullptr;
+                for (; n < 8; ++n) {
+                    f[n] = std::strtof(p, &end);
+                    if (end == p)
+                        break;
+                    p = end;
+                }
+                while (*p == ' ')
+                    ++p;
+                if (*p)
+                    n = 0;
+            }
+            if (n == 8)
+                std::memcpy(c.stereo_camera, f, sizeof f);
+            else
+                problems.push_back("console.stereo_camera: expected eight numbers in quotes; kept the defaults");
         } else {
             problems.push_back(kv.first + ": unknown key, ignored");
         }
@@ -138,7 +160,9 @@ std::string console_default_settings_section() {
            "# Whether the console's user agreement was accepted.\n"
            "eula_accepted = " + (d.eula_accepted ? "true" : "false") + "\n"
            "# One of the console's parental restrictions (bit 5 of them).\n"
-           "parental_restriction = " + (d.parental_restriction ? "true" : "false") + "\n";
+           "parental_restriction = " + (d.parental_restriction ? "true" : "false") + "\n" +
+           "# The console's stereo camera settings (eight numbers), read only for the 3D effect.\n"
+           "stereo_camera = \"62.0 289.0 76.80 46.08 10.0 5.0 55.58 21.57\"\n";
 }
 
 uint8_t ConsoleSettings::region() { return static_cast<uint8_t>(cfg_.region); }
@@ -166,5 +190,7 @@ void ConsoleSettings::userName(uint8_t* out) {
         out[2 * i + 1] = static_cast<uint8_t>(units[i] >> 8);
     }
 }
+
+void ConsoleSettings::stereoCamera(uint8_t* out) { std::memcpy(out, cfg_.stereo_camera, kStereoCameraSize); }
 
 }  // namespace albw_system

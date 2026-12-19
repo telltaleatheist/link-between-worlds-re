@@ -19,6 +19,8 @@
 #include "game/app/main_singletons.h"
 #include "game/app/save_data.h"
 #include "game/sdk/ctr_host.h"
+#include "game/sead/framework.h"
+#include "game/sead/task_mgr.h"
 #include "game/sdk/game_coin_library.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/file_device.h"
@@ -76,6 +78,11 @@ public:
         log("cu", 0);
         for (uint32_t i = 0; i < kUserNameSize; ++i)
             out[i] = uint8_t(3 * v[5] + i);
+    }
+    void stereoCamera(uint8_t* out) override {
+        log("cs", 0);
+        for (uint32_t i = 0; i < kStereoCameraSize; ++i)
+            out[i] = uint8_t(5 * v[5] + i);
     }
 
 private:
@@ -138,9 +145,11 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
     BlockImage image;
     bool image_used = false;
     if (op == "bsing") {   // a heap of n bytes, current meanwhile, and the singleton made in it (0x0014A834 given 0)
-        unsigned long n = 0;
-        words >> std::hex >> n;
-        gHeap = sead::ExpHeap::create(uint32_t(n), "TestHeap", root, 1, false);
+        unsigned long n = 0, inTasks = 0;
+        words >> std::hex >> n >> inTasks;
+        sead::Framework1097FC* fw = sead::Framework1097FC::instance();
+        sead::Heap* parent = inTasks && fw && fw->taskMgr ? fw->taskMgr->heaps[0] : root;
+        gHeap = sead::ExpHeap::create(uint32_t(n), "TestHeap", parent, 1, false);
         answer = hex(gHeap ? gHeap->start : 0);
         if (gHeap) {
             albw::EngineSingleton::sInstance = nullptr;

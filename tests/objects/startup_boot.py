@@ -1,7 +1,7 @@
 """The engine singleton (0x0014A834, src/game/app/engine_singleton.h) and the boot records the resource root makes
 (0x001E06D0, src/game/app/resource_root.h) on the original's side of startup_run.py, after main:
 
-  'bsing n'      a heap of n bytes in the first root heap, current meanwhile, and the singleton made in it (0x0014A834
+  'bsing n [t]'  a heap of n bytes in the first root heap (with t 1 the task manager's first heap), current meanwhile, and the singleton made in it (0x0014A834
                  given 0, as its one caller does), the instance words cleared first; the blocks it made and the words it
                  wrote in the globals (the instance, the list the listeners join) are compared
   'bdel'         the singleton's destructor (0x0014A898) run on the instance
@@ -66,6 +66,7 @@ import save_fs_script
 import startup_sound
 
 ENGINE, LISTENERS, ROOT_PTR = 0x00712468, 0x0079DB94, 0x00712538
+FRAMEWORK = 0x00714FA8   # the framework (its task manager at +0x1C)
 SAVE, CRC_TABLE, CRC_READY, RANDOM = 0x00711DE8, 0x0079D790, 0x00714E80, 0x00715388
 SAVE_MAKE, RANDOM_INIT = 0x004C3914, 0x0049BB88
 READ_SETTINGS, PREPARE, WAKE_ALL = 0x00297AD8, 0x0014A6A4, 0x001E2720
@@ -216,9 +217,12 @@ class Boot:
             return '-', [o.root()], False
         if kind == 'bsing':
             n = int(words[0], 16)
+            # with a second word of 1, in the task manager's first heap (the first root heap is full after the run)
+            parent = (o.u32(o.u32(o.u32(FRAMEWORK) + 0x1C) + 0x74) if len(words) > 1 and int(words[1], 16)
+                      and o.u32(FRAMEWORK) else o.root())
             if not o.u32(LISTENERS):   # the list's head as its static initializer leaves it (0x005E4AB0)
                 o.o.write(LISTENERS, struct.pack('<3I', LISTENERS, LISTENERS, 0))
-            heap = o.call(0x0010B954, [n, self.name, o.root(), 1, 0])
+            heap = o.call(0x0010B954, [n, self.name, parent, 1, 0])
             answer = '%x' % (o.u32(heap + 0x1C) if heap else 0)
             if heap:
                 self.heap = heap

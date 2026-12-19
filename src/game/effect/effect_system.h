@@ -173,9 +173,12 @@ public:
     EffectSystem(const EffectConfig& config);
     // 0x003F6FF4
     void setUp(EffectHeap* heap, const EffectConfig& config);
-    // 0x003F8500: the word for `index` of the eight at +0x4C0 (an index of 8 or more, as a signed 64-bit number, is
-    // ignored).
-    void setSlotWord(int64_t index, uint32_t value);
+    // What the eight words at +0x4C0 hold: functions (the game's only one is 0x002E361C). What calls them is not
+    // ported, so their arguments are not known yet.
+    using SlotHandler = void (*)();
+    // 0x003F8500: the function for `index` of the eight at +0x4C0 (an index of 8 or more, as a signed 64-bit number,
+    // is ignored).
+    void setSlotWord(int64_t index, SlotHandler handler);
 
     uint8_t ready = 0;                   // +0x004
     EffectHeap* heap = nullptr;          // +0x008
@@ -206,7 +209,7 @@ public:
     uint32_t m47C = 0, m480 = 0, m490 = 0;
     Callback24* callbacks[3] = {};       // +0x494 and +0x4A8
     int32_t m4B8 = -1, m4BC = -1;        // +0x4B8
-    uint32_t slotWords[8] = {};          // +0x4C0
+    SlotHandler slotWords[8] = {};       // +0x4C0
     uint32_t m4E4 = 0, m4E8 = 0, m4EC = 0, m4F0 = 0;   // +0x4E4
 };
 

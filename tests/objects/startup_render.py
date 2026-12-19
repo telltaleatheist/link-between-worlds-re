@@ -28,6 +28,18 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
   'rsym i [name=word]...'  the shader's symbol table i (0 or 1) written with those entries
   'runi i'           0x0050525C on the manager for uniform number i: the blocks made and the table
   'rfind t k name'   0x005616A0 for a slot of table t and kind k: its answer, the slot's bytes and its name's offset
+  'rcfg f'           nn::cfg answering the stereo camera settings' read (0x00108630, between 0x0010140C and 0x001024E0,
+                     each returning at once) with the bytes f + i, logged 'cs:'
+  'rm1c v'           the engine singleton's word at +0x1C set to v
+  'rcull v'          the Culling thread's byte at +0x8C set to v (its calc then calls 0x00232F40, not ported)
+  'rsleep n'         the main thread sleeps n nanoseconds (0x00106394), so the Culling thread runs: the singleton's
+                     globals it wrote meanwhile (its wait, the first time) are compared
+  'rsing t'          the third singleton made (0x0012F77C with no heap) with the task's heap current: every block made
+                     but the Culling thread's stack (its thread runs on its own), its two words (0x0070B960), the Culling
+                     thread's wait (0x0070B934), the stereo settings' flag and block (0x00714A68, 0x0079D13C), the thread
+                     manager's list and the VRAM cursors. With t 0 the constructor's last part (0x00133378 on, the
+                     delegate given to the engine singleton's +0x1C) is stood in for and logged 'T<singleton>'; with t 1
+                     it runs, and its type check (0x001333C8) stops as not ported
 
 0x00504ED0's part that runs the GPU (0x00504F4C to 0x00505058) is the renderer's on our side: the original's is
 skipped and logged as 'V<dst>,<size>,<the bytes>'.
@@ -40,7 +52,13 @@ import startup_scene
 import startup_sound
 
 OPS = ('rtask', 'rprep', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
-       'rsym', 'runi', 'rfind', 'rfill', 'rgx')
+       'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep')
+SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
+TAIL, TAIL_END, TYPE_CHECK = 0x00133378, 0x001333EC, 0x001333C8
+CFG_INIT, CFG_READ, CFG_END = 0x0010140C, 0x00108630, 0x001024E0
+ENGINE, THREAD_MGR = 0x00712468, 0x00715430
+SINGLETON_GLOBALS = [(0x0070B934, 0xC), (0x0070B960, 8), (0x00714A68, 1), (0x0079D13C, 0x20)]
+BX_LR = 0xE12FFF1E
 FACTORY, PREPARE = 0x0068821C, 0x0014BDE0
 RENDER_MGR, HOLDER = 0x0070BC28, 0x0070B928
 MAKE_MGR, MAKE_HOLDER, RESET_HOLDER = 0x00504C5C, 0x002330F8, 0x00232CA8
@@ -51,7 +69,7 @@ RECORD, FIND = 0x0050525C, 0x005616A0
 POSTURE = 0x00715164
 SCRATCH, SCRATCH_SIZE = 0x0074F838, 0x100
 UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
-STOPS = [0x0012F77C]
+STOPS = [TYPE_CHECK, 0x00232F40]
 FRAMEWORK, GX_ALLOCATOR, RESOURCE_MGR = 0x00714FA8, 0x0070BB50, 0x007153D0
 AT = arm_original.HEAP + 0x6E000   # the made-up shader: its symbols, a uniform, two tables and a slot
 SYMS, UNIFORM, SLOT = AT, AT + 0x80, AT + 0xC0
@@ -63,18 +81,24 @@ PARAM = 0x1234
 class RenderOps:
     def __init__(self, orig, name, heap_mgr_ptr, device, device_size, roots, fault):
         self.orig, self.name, self.hm, self.roots, self.fault = orig, name, heap_mgr_ptr, roots, fault
-        self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (SCRATCH, SCRATCH_SIZE)])
+        self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (SCRATCH, SCRATCH_SIZE)] +
+                                              SINGLETON_GLOBALS)
         self.hooks = []
         self.reset()
 
     def reset(self):
         self.close()
         self.task, self.heap, self.holder = 0, 0, []
+        self.stereo, self.tail = 0, 1
 
     def close(self):
         for h in self.hooks:
             self.orig.uc.hook_del(h)
-        self.hooks = []
+        for a, v in getattr(self, 'patched', {}).items():
+            self.orig.o.write(a, v)
+        if getattr(self, 'patched', {}):
+            self.orig.uc.ctl_flush_tb()
+        self.hooks, self.patched = [], {}
 
     def _install(self):
         from unicorn import UC_HOOK_CODE
@@ -93,8 +117,26 @@ class RenderOps:
             o.calls.append('V%x,%x,%s' % (dst, n, o.o.read(src, n).hex()))
             uc.reg_write(A.UC_ARM_REG_PC, UPLOAD_END)
 
+        def tail(uc, pc, size, user):
+            if not self.tail:
+                o.calls.append('T%x' % uc.reg_read(o.A.UC_ARM_REG_R5))
+                uc.reg_write(o.A.UC_ARM_REG_PC, TAIL_END)
+
+        def cfg(uc, pc, size, user):
+            if pc == CFG_READ:
+                o.calls.append('cs:')
+                out = o.reg(0)
+                o.o.write(out, bytes((self.stereo + i) & 0xFF for i in range(0x20)))
+                self.watch.written.update(range(out, out + 0x20))
+            o.ret(0)
+
         for a in STOPS:
             self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, stop(a), None, a, a))
+        self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, tail, None, TAIL, TAIL))
+        for a in (CFG_INIT, CFG_READ, CFG_END):
+            self.patched[a] = o.o.read(a, 4)
+            o.o.write(a, struct.pack('<I', BX_LR))
+            self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, cfg, None, a, a))
         self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, upload, None, UPLOAD_GPU, UPLOAD_GPU))
         o.uc.ctl_flush_tb()
 
@@ -228,6 +270,55 @@ class RenderOps:
             self.holder = made
             o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made),
                                         self._whole([(HOLDER, 8)])) if x)
+            return '%x' % got, [], False
+        if kind == 'rcfg':
+            self.stereo = int(words[0], 16)
+            return '-', [], False
+        if kind == 'rm1c':
+            e = o.u32(ENGINE)
+            if e:
+                o.put(e + 0x1C, int(words[0], 16))
+            return '-', [], False
+        if kind == 'rcull':
+            s = o.u32(SINGLETON)
+            if s and o.u32(s + 0x28EC):
+                o.o.write(o.u32(s + 0x28EC) + 0x8C, bytes([int(words[0], 16) & 0xFF]))
+            return '-', [], False
+        if kind == 'rsleep':
+            n = int(words[0], 16)
+            self.watch.clear()
+            self.watch.start()
+            try:
+                o.call(0x00106394, [n & 0xFFFFFFFF, n >> 32])
+            finally:
+                self.watch.stop()
+            pieces = [(a, k) for a, k in SINGLETON_GLOBALS if any(a + i in self.watch.written for i in range(k))]
+            o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
+            return '-', [], False
+        if kind == 'rsing':
+            self.tail = int(words[0], 16) if words else 0
+            had = o.u32(SINGLETON)
+            tm = o.u32(THREAD_MGR)
+            old_last = o.u32(tm + 0x14)
+            logged = len(o.calls)
+            got, made = self._in_heap(lambda: o.call(MAKE_SINGLETON, [0]))
+            # the GPU memory blocks' nodes and memory, from the graphics allocator, are the state line's
+            gpu = {int(c.split('=')[1], 16) for c in o.calls[logged:] if c.startswith('a') and '=' in c}
+            pieces = [b for b in made if b[0] not in gpu]
+            s = o.u32(SINGLETON)
+            if s and not had:
+                t = o.u32(s + 0x28EC)
+                if t:   # its stack is its own thread's
+                    pieces = [b for b in pieces if b[0] != o.u32(t + 0x80)]
+                pieces += [(tm + 0x14, 0xC)]   # the thread manager's list, which the Culling thread joined
+                if old_last != tm + 0x14:
+                    pieces.append((old_last + 4, 4))
+            else:
+                pieces = []
+            # the globals a case wrote (the Culling thread's wait once its calc has run, the stereo settings once read)
+            pieces += [(a, n) for a, n in SINGLETON_GLOBALS if any(a + i in self.watch.written for i in range(n))]
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
+                                        self._whole(self._cursors())) if x)
             return '%x' % got, [], False
         if kind == 'rreset':
             heap = self.heap if int(words[0], 16) else 0

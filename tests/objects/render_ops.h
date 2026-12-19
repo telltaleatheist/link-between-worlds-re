@@ -11,9 +11,9 @@
 namespace objtest {
 
 // Runs the operation `text` when it is one of startup_render.py's: returns true, with its answer, the blocks line and
-// the heaps whose trees the state lists. `fw` is the framework main made.
-bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::string& answer, std::string& blocks,
-              std::vector<const sead::Heap*>& heaps);
+// the heaps whose trees the state lists. `fw` is the framework main made; `calls` the call log.
+bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<std::string>& calls, std::string& answer,
+              std::string& blocks, std::vector<const sead::Heap*>& heaps);
 
 }  // namespace objtest
 

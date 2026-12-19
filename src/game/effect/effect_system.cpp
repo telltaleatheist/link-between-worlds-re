@@ -59,11 +59,11 @@ EffectSystem::EffectSystem(const EffectConfig& config) {
 }
 
 // 0x003F8500
-void EffectSystem::setSlotWord(int64_t index, uint32_t value) {
+void EffectSystem::setSlotWord(int64_t index, SlotHandler handler) {
     // FIX (A): the original's compare is signed, so a negative index writes before the eight words, into the rest of
     // the object; ours ignores it. Its only caller (0x002E2F78) gives 0.
     if (index >= 0 && index < 8)
-        slotWords[index] = value;
+        slotWords[index] = handler;
 }
 
 // 0x003F6FF4
@@ -166,7 +166,7 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
     }
 
     for (auto& w : slotWords)
-        w = 0;
+        w = nullptr;
     m4E4 = config.b1C;
     m4E8 = config.b1D;
     m4EC = config.b1E;

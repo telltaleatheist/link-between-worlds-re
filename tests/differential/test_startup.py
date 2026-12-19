@@ -1792,6 +1792,63 @@ def render_setup(c):
     startup_run.run(c, 'startup_render_setup', cases, waive=RENDER_WAIVE, functions=RENDER_FUNCTIONS)
 
 
+
+# The render task's third singleton (docs/render-task.md, "The render singleton").
+SINGLETON_FUNCTIONS = [(0x0012F77C, 100), (0x00132A20, 2544), (0x0025EDD0, 108), (0x0025ED4C, 120), (0x002FEA9C, 92),
+                       (0x002FE7B4, 172), (0x0026ED38, 336), (0x00388254, 92), (0x004956E0, 116), (0x00494058, 120),
+                       (0x00498624, 176), (0x00494EC0, 144), (0x004928E8, 144), (0x003E22CC, 8), (0x003E22D4, 192),
+                       (0x003CCFF4, 12)]
+SINGLETON_FIXED = ('the four command lists are built from constants (the fixed commands, the header, two state blocks the '
+                   'constructor fills itself), so each list has one length and its padding one path')
+SINGLETON_WAIVE = (
+    _w('a block\'s address plus 4 (the disposer) or plus 0x14 (the pool\'s slots) is never 0',
+       (0x0012F7AC, 'held'), (0x00132AA4, 'held')) +
+    _w('with no room for the singleton its disposer is made at address 4, which faults first (the rfill 0 case)',
+       (0x0012F7CC, 'failed'), (0x0012F7D0, 'held'), (0x0012F7D4, 'failed')) +
+    _w('the two loops index their three slots by their own count, always below 3',
+       (0x00132E54, 'failed'), (0x00132E7C, 'failed'), (0x00132EB4, 'failed'), (0x00132EC4, 'failed')) +
+    _w(SINGLETON_FIXED, (0x00132EFC, 'failed'), (0x00132FCC, 'failed'), (0x001330AC, 'held'), (0x001330B0, 'held'),
+       (0x001330D0, 'failed'), (0x001330D4, 'held'), (0x001330D8, 'failed'), (0x0013316C, 'held'), (0x00133180, 'held'),
+       (0x0013318C, 'held'), (0x00133194, 'held'), (0x001331A4, 'held'), (0x001331BC, 'held'), (0x001331D0, 'held'),
+       (0x001331DC, 'held'), (0x001331E4, 'held'), (0x001331F4, 'held'), (0x0013327C, 'held'), (0x00133290, 'held'),
+       (0x0013329C, 'held'), (0x001332A4, 'held'), (0x001332B4, 'held'), (0x001332CC, 'held'), (0x001332E0, 'held'),
+       (0x001332EC, 'held'), (0x001332F4, 'held'), (0x00133304, 'held')) +
+    _runs(0x00132F00, 0x00132F38) + _runs(0x00132FD0, 0x00132FEC) + _runs(0x0013304C, 0x00133068) +
+    # The tail's type object (0x00726A44, the guard 0x00726A40): made the first time a case gets past the engine
+    # singleton's +0x1C, where ours stops (0x001333C8, not ported), so never found made; the guard's acquire.
+    _w('the type object is made once, and the run stops past it at 0x001333C8 (not ported)', (0x00133390, 'held')) +
+    _w(BOOT_GUARD, (0x001333A4, 'held'), (0x0025ED7C, 'held')) +
+    _runs(0x001333CC, 0x001333DC) +
+    _w('nn::cfg\'s read of the stereo camera block is our console settings, which cannot fail: the panic on a '
+       'failure (0x0010C1B8) is an error path', (0x003E2304, 'held')))
+
+
+@test('startup_render_singleton', sources=startup_run.SOURCES + ME)
+def render_singleton(c):
+    """The render task's third singleton (0x0012F77C, its constructor 0x00132A20) and everything it makes, compared byte
+    for byte after main and the run (tests/objects/startup_render.py): the Culling thread (0x0025EDD0, its calc
+    0x0025ED4C run once by its own thread), the camera sets (0x00388254 and 0x0026ED38 with their projections and
+    cameras, the console's stereo settings through 0x003E22D4), the GPU memory objects (0x002FEA9C, 0x002FE7B4), the four
+    command lists (two uploaded to VRAM, two copied to the heap), and the constructor's last part with and without an
+    engine singleton; in heaps with every amount of room its blocks need."""
+    base = ['run', 'rtask 200000', 'rgx 1', 'rmk', 'rcfg 40']
+    engine = ['run', 'rtask 200000', 'bsing 20000 1', 'rgx 1', 'rmk', 'rcfg 40']
+    cases = [(NORMAL, base + ['rsing 0']), (NORMAL, base + ['rsing 0', 'rsing 0']),
+             (NORMAL, base + ['rcfg c3', 'rsing 0']), (NORMAL, ['run', 'rtask 200000', 'rmk', 'rcfg 40', 'rsing 0']),
+             (NORMAL, ['run', 'rtask 200000', 'rgx 1', 'rcfg 40', 'rsing 0']),
+             (NORMAL, base + ['rsing 1']), (NORMAL, engine + ['rm1c 0', 'rsing 1']),
+             (NORMAL, engine + ['rm1c 1234', 'rsing 1']),
+             # main sleeps 2 ms: the Culling thread (as high as main) runs its calc twice, the first time keeping its wait
+             (NORMAL, base + ['rsing 0', 'rsleep 1e8480', 'rsleep 1e8480']),
+             (NORMAL, base + ['rsing 0', 'rcull 1', 'rsleep 1e8480'])]
+    # The room each block needs, from the singleton's own (0x2C44) to the last command list's (0xE5F10): a case with
+    # each just short, and one with nothing left.
+    need = [0x2C44, 0x2CE4, 0x2D74, 0x3D84, 0x3D9C, 0x45B8, 0x4AF0, 0x530C, 0x5844, 0x6060, 0x6598, 0x65F0, 0x6644,
+            0x5D9E0, 0x5DA34, 0xB4DD0, 0xB4E28, 0xB4E7C, 0xC5210, 0xC5264, 0xD5600, 0xD5658, 0xD56AC, 0xDDA40,
+            0xDDA94, 0xE5E30, 0xE5EB0, 0xE5F10]
+    cases += [(NORMAL, base + ['rfill %x' % k, 'rsing 0']) for k in [0] + [n - 4 for n in need]]
+    startup_run.run(c, 'startup_render_singleton', cases, waive=SINGLETON_WAIVE, functions=SINGLETON_FUNCTIONS)
+
 # The effect system's set-up (docs/effects.md).
 EFFECT_FUNCTIONS = [(0x003F8600, 96), (0x003F8500, 24), (0x003F6FF4, 1984), (0x003E70C8, 452), (0x003ECB98, 208),
                     (0x003F3600, 104), (0x001DB4F4, 16), (0x001DB4E4, 16), (0x003E7050, 120), (0x005648E4, 8)]
@@ -1823,3 +1880,38 @@ def effect_setup(c):
               for r in ((1, 1, 1), (1, 0, 1), (0, 1, 1), (0, 0, 1), (1, 1, 0))]
     cases += [(NORMAL, ['run', 'eheap 40000', 'esine'])]
     startup_run.run(c, 'startup_effect_setup', cases, waive=EFFECT_WAIVE, functions=EFFECT_FUNCTIONS)
+
+
+# The holder the render task's set-up makes for the effect system (docs/effects.md, "The holder").
+HOLDER_FUNCTIONS = [(0x002E38E0, 160), (0x002E2F78, 824), (0x0058FAAC, 60)]   # each up to its literals
+HOLDER_WAIVE = (
+    # The configuration's four counts are rounded up to a power of two by one loop each, on constants (0x80, 0x100,
+    # 0x80, 6): each takes one way only.
+    [(a, 'failed') for a in (0x002E303C, 0x002E3048, 0x002E304C, 0x002E307C, 0x002E3088, 0x002E308C, 0x002E30B8,
+                             0x002E30C4, 0x002E30C8, 0x002E30FC)] +
+    [(a, 'run') for a in (0x002E3050, 0x002E3054, 0x002E3058, 0x002E3090, 0x002E3094, 0x002E3098, 0x002E30CC,
+                          0x002E30D0, 0x002E30D4)] +
+    [(0x002E3108, 'held'), (0x002E310C, 'held')] +
+    # Index checks on loop counters and the table at 0x00694FC0 (every entry below 4), the array constructor's answer
+    # (never null) and the pools' counts (0x90 and 0x20, never 0 or less): they cannot go the other way.
+    [(a, 'failed') for a in (0x002E319C, 0x002E3204, 0x002E3208, 0x002E3214, 0x002E321C, 0x002E327C, 0x002E3288,
+                             0x002E3290)] +
+    [(0x002E3244, 'held')] +
+    # 0x0058FAAC with no current heap: 0x002E2F78 reads the current heap through its vtable first, so it never gets
+    # there without one.
+    [(0x0058FAC8, 'held'), (0x0058FAE4, 'run')])
+
+
+@test('startup_effect_holder', sources=startup_run.SOURCES + ME)
+def effect_holder(c):
+    """The effect system's holder (0x002E38E0) and its set-up (0x002E2F78: its 0xA0000-byte heap, the system with the
+    game's configuration, the two 512 KB blocks 0x0058FAAC takes from the current heap, the two effect heaps and the
+    four pools), each block compared byte for byte after main and the run (tests/objects/startup_effect.py); in heaps
+    with and without room for each, and with no parent heap. 0x002E32DC, where the port stops, is skipped on both
+    sides."""
+    cases = [(NORMAL, ['run', 'eheap 200000', 'ehold', 'ehold', 'emake 1 1'])]
+    cases += [(NORMAL, ['run', 'eheap 200000', 'ehold', 'emake %x %x' % pc]) for pc in ((0, 1), (1, 0), (0, 0))]
+    cases += [(NORMAL, ['run', 'eheap 200000', 'efill %x' % k, 'ehold']) for k in (0, 0xF0, 0x100, 0x200)]
+    cases += [(NORMAL, ['run', 'eheap 200000', 'ehold', 'efill %x' % k, 'emake 1 1'])
+              for k in (0, 0x9FF00, 0xA0000, 0xA0010, 0xA0020, 0xA0030, 0xA0100, 0x120200, 0x1A0300, 0x1A0800)]
+    startup_run.run(c, 'startup_effect_holder', cases, waive=HOLDER_WAIVE, functions=HOLDER_FUNCTIONS)

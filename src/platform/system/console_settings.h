@@ -20,6 +20,9 @@ struct ConsoleSettingsConfig {
     bool eula_accepted = true;       // key eula_accepted
     bool parental_restriction = false;   // key parental_restriction: bit 5 of the parental controls' restrictions
     std::string user_name = "Link";  // key user_name: up to 10 characters
+    // key stereo_camera: config block 0x50005's eight floats, as text. The defaults are the values commonly quoted for
+    // it (3dbrew); they are not checked against a console. Only the stereo 3D camera reads them.
+    float stereo_camera[8] = {62.0f, 289.0f, 76.80f, 46.08f, 10.0f, 5.0f, 55.58f, 21.57f};
 };
 
 constexpr int kUserNameChars = 10;   // the console's limit; the game reads 0x18 bytes (12 UTF-16 units)
@@ -48,6 +51,8 @@ public:
     bool restrictionBit5() override;
     // The name in UTF-16 (little-endian), the rest of the 0x18 bytes zero.
     void userName(uint8_t* out) override;
+    // The eight floats of the key stereo_camera, little-endian.
+    void stereoCamera(uint8_t* out) override;
 
 private:
     ConsoleSettingsConfig cfg_;

@@ -204,6 +204,10 @@ void* allocFromCurrentHeap(uint32_t size, std::size_t host_size);
 // `heap`, or the current heap when that is null; null when there is no heap or it is full.
 void* allocFromHeap(uint32_t size, Heap* heap, int32_t alignment, std::size_t host_size);
 
+// 0x0058FAAC: `size` bytes at `alignment` from the current heap (its slot +0x18), or null when there is no current heap
+// or it is full.
+void* tryAllocFromCurrentHeap(uint32_t size, int32_t alignment, std::size_t host_size);
+
 // 0x0058FA5C (and its twin 0x0058FA08), sead's delete: a null pointer is left alone; any other goes back to the heap
 // that holds it (none: nothing).
 void freeBlock(void* block);

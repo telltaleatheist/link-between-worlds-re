@@ -6,10 +6,14 @@
 #include <sstream>
 #include <vector>
 
+#include "game/app/engine_singleton.h"
 #include "game/graphics/display.h"
 #include "game/graphics/gx_allocator.h"
 #include "game/graphics/holder_2330f8.h"
 #include "game/graphics/render_mgr.h"
+#include "game/graphics/render_singleton.h"
+#include "game/sdk/ctr_host.h"
+#include "game/sdk/system_settings.h"
 #include "game/graphics/viewport.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/method_tree.h"
@@ -59,6 +63,29 @@ uint32_t nameAt(const char* name) {
     return 0;
 }
 
+std::vector<std::string>* gCalls = nullptr;
+
+// nn::cfg's stereo camera read answered as 'rcfg' sets: the bytes (f + i), logged with startup_render.py's tag.
+class StereoSettings final : public albw::SystemSettings {
+public:
+    uint32_t first = 0;
+    uint8_t region() override { return 0; }
+    uint8_t language() override { return 0; }
+    uint8_t country() override { return 0; }
+    void simpleAddress(uint8_t*) override {}
+    bool eulaAgreed() override { return false; }
+    bool restrictionBit5() override { return false; }
+    void userName(uint8_t*) override {}
+    void stereoCamera(uint8_t* out) override {
+        gCalls->push_back("cs:");
+        for (uint32_t i = 0; i < kStereoCameraSize; ++i)
+            out[i] = uint8_t(first + i);
+    }
+};
+StereoSettings gStereo;
+
+void tailLogged(RenderSingleton* s) { gCalls->push_back("T" + hex(addr(s))); }
+
 void putLe(std::vector<uint8_t>& v, uint32_t at, uint32_t w) {
     for (int i = 0; i < 4; ++i)
         v[at + uint32_t(i)] = uint8_t(w >> (8 * i));
@@ -66,15 +93,17 @@ void putLe(std::vector<uint8_t>& v, uint32_t at, uint32_t w) {
 
 }  // namespace
 
-bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::string& answer, std::string& blocks,
-              std::vector<const sead::Heap*>& heaps) {
+bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<std::string>& calls, std::string& answer,
+              std::string& blocks, std::vector<const sead::Heap*>& heaps) {
+    gCalls = &calls;
     std::stringstream in(text);
     std::string op;
     in >> op;
     if (op.size() < 2 || op[0] != 'r')
         return false;
     static const char* const kOps[] = {"rtask", "rprep", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
-                                       "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx"};
+                                       "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
+                                       "rsing", "rcfg", "rm1c", "rcull", "rsleep"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -217,6 +246,51 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::string& 
         if (Holder2330F8::sInstance && !had)
             render_image::holder(image, *Holder2330F8::sInstance, false);
         render_image::holderWords(image);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rcfg") {
+        gStereo.first = x(0);
+        albw::setSystemSettings(&gStereo);
+        return true;
+    }
+    if (op == "rm1c") {
+        if (albw::EngineSingleton::sInstance)
+            albw::EngineSingleton::sInstance->m1C = x(0);
+        return true;
+    }
+    if (op == "rcull") {
+        if (RenderSingleton::sInstance && RenderSingleton::sInstance->culling)
+            RenderSingleton::sInstance->culling->m8C = uint8_t(x(0));
+        return true;
+    }
+    if (op == "rsleep") {
+        const bool waited = albw::display::gCullingWaitGuard != 0;
+        nn::os::SleepThread(int64_t(std::stoull(words.at(0), nullptr, 16)));
+        BlockImage image;
+        render_image::renderSingletonGlobals(image, false, !waited && albw::display::gCullingWaitGuard != 0, false);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rsing") {
+        if (!x(0))
+            RenderSingleton::sTail = tailLogged;
+        const bool had = RenderSingleton::sInstance != nullptr;
+        const bool waited = albw::display::gCullingWaitGuard != 0, read = albw::display::stereoCameraBlockRead();
+        const sead::ListNode* oldLast = sead::ThreadMgr::sInstance->threads.startEnd.prev;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            answer = hex(addr(RenderSingleton::createInstance(nullptr)));
+        }
+        BlockImage image;
+        if (RenderSingleton::sInstance && !had) {
+            render_image::renderSingleton(image, *RenderSingleton::sInstance);
+            writeThreadList(image, oldLast);
+        }
+        render_image::renderSingletonGlobals(image, RenderSingleton::sInstance && !had,
+                                             !waited && albw::display::gCullingWaitGuard != 0,
+                                             !read && albw::display::stereoCameraBlockRead());
+        render_image::cursors(image);
         blocks = print(image);
         return true;
     }

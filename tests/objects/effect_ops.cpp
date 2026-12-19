@@ -1,16 +1,19 @@
 // Our side of startup_effect.py's operations (the effect system and its per-frame work), run from startup_cli.cpp.
 #include "effect_ops.h"
 
+#include <cstddef>
 #include <cstdio>
 #include <new>
 #include <sstream>
 
 #include "block_image.h"
 #include "game/effect/effect_heap.h"
+#include "game/effect/effect_holder.h"
 #include "game/effect/effect_system.h"
 #include "game/effect/effect_tables.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/task_mgr.h"
+#include "sound_image.h"
 
 namespace objtest {
 
@@ -41,7 +44,13 @@ std::string print(BlockImage& image) {
     return out.str();
 }
 
-uint32_t adapter3ds(const EffectHeap* h) { return h == &gAdapter ? kAdapter3ds : 0; }
+// The effect heap's 3DS address: the test's own, or the holder's at its +0x1C.
+uint32_t adapter3ds(const EffectHeap* h) {
+    if (h == &gAdapter)
+        return kAdapter3ds;
+    const EffectHolder* holder = EffectHolder::sInstance;
+    return holder && h == &holder->heap ? addr(holder) + 0x1C : 0;
+}
 
 // The 0x60 bytes of a record; the bytes 0x003F35A8 leaves are what the original's stack held, which the test clears.
 void record(const BlockImage::Writer& w, const Record60& r) {
@@ -122,6 +131,39 @@ void renderer(BlockImage& image, const EffectRenderer& r) {
     rendererHalf(w.sub(0x988), r.second);
 }
 
+// The slot words' functions and the 3DS addresses the original's side gives them: the holder's (0x002E361C), and
+// stand-ins the 'eword' op sets for any other address it is given.
+template <int K>
+void standIn() {}
+constexpr int kStandIns = 8;
+const EffectSystem::SlotHandler kStandIn[kStandIns] = {standIn<0>, standIn<1>, standIn<2>, standIn<3>,
+                                                       standIn<4>, standIn<5>, standIn<6>, standIn<7>};
+uint32_t gStandInAddress[kStandIns] = {};
+
+EffectSystem::SlotHandler handlerFor(uint32_t address) {
+    if (address == 0)
+        return nullptr;
+    if (address == 0x002E361C)
+        return holderSlotHandler;
+    for (int i = 0; i < kStandIns; ++i)
+        if (gStandInAddress[i] == address || gStandInAddress[i] == 0) {
+            gStandInAddress[i] = address;
+            return kStandIn[i];
+        }
+    return nullptr;
+}
+
+uint32_t handlerAddress(EffectSystem::SlotHandler h) {
+    if (!h)
+        return 0;
+    if (h == holderSlotHandler)
+        return 0x002E361C;
+    for (int i = 0; i < kStandIns; ++i)
+        if (h == kStandIn[i])
+            return gStandInAddress[i];
+    return 0xFFFFFFFF;
+}
+
 void writeSystem(BlockImage& image, const EffectSystem& s, bool rendererMade) {
     const BlockImage::Writer w = image.block(&s);
     w.u32(0, 0x006EFE74);
@@ -170,7 +212,7 @@ void writeSystem(BlockImage& image, const EffectSystem& s, bool rendererMade) {
     w.u32(0x4B8, uint32_t(s.m4B8));
     w.u32(0x4BC, uint32_t(s.m4BC));
     for (uint32_t i = 0; i < 8; ++i)
-        w.u32(0x4C0 + 4 * i, s.slotWords[i]);
+        w.u32(0x4C0 + 4 * i, handlerAddress(s.slotWords[i]));
     w.u32(0x4E4, s.m4E4);
     w.u32(0x4E8, s.m4E8);
     w.u32(0x4EC, s.m4EC);
@@ -288,6 +330,44 @@ void rendererSetUpLogged(EffectRenderer* r, EffectHeap* heap, uint32_t word, uin
     gCalls->push_back("R" + hex(addr(r)) + "," + hex(adapter3ds(heap)) + "," + hex(word) + "," + hex(flag));
 }
 
+void holderStartLogged(EffectHolder* h) { gCalls->push_back("S" + hex(addr(h))); }
+
+// The holder's bytes: those 0x002E38E0 writes, and with `setUp` those 0x002E2F78 adds (the slots' bytes +5 to +7
+// are never written).
+void writeHolder(BlockImage& image, const EffectHolder& h, bool setUp) {
+    const BlockImage::Writer w = image.block(&h);
+    sound_image::disposer(w, 0x006EF780, h.singletonDisposer);
+    w.u32(0x10, addr(h.system));
+    w.u32(0x14, h.m14);
+    w.u32(0x18, h.m18);
+    w.u32(0x1C, 0x006D1A70);
+    w.u32(0x20, addr(h.heap.heap));
+    w.u32(0x24, 0x006D1A70);
+    w.u32(0x28, addr(h.heap2.heap));
+    w.u32(0x2C, h.heapCount);
+    w.u32(0x30, h.heaps ? addr(reinterpret_cast<const uint8_t*>(h.heaps) - offsetof(EffectHeapPair, heaps)) + 8u : 0);
+    w.u8(0xA0, h.bA0);
+    w.u8(0xA1, h.bA1);
+    for (uint32_t i = 0; i < 4; ++i) {
+        const EffectPool& p = h.pools[i];
+        const BlockImage::Writer x = w.sub(0xA4 + 0x14 * i);
+        x.u32(0, p.m00);
+        x.u32(4, p.count);
+        x.u32(8, addr(p.entries));
+        x.u32(0xC, p.m0C);
+        x.u32(0x10, p.m10);
+    }
+    if (!setUp)
+        return;
+    for (uint32_t i = 0; i < 12; ++i) {
+        w.u32(0x34 + 8 * i, w.address() + 0xA4 + 0x14 * uint32_t(h.uses[i].pool - h.pools));
+        w.u8(0x38 + 8 * i, h.uses[i].flag);
+    }
+    w.u32(0x94, addr(h.blocks[0]));
+    w.u32(0x98, addr(h.blocks[1]));
+    w.u32(0x9C, h.m9C);
+}
+
 }  // namespace
 
 bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<std::string>& calls,
@@ -295,7 +375,7 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     std::stringstream in(text);
     std::string op;
     in >> op;
-    static const char* const kOps[] = {"eheap", "efill", "ecfg", "esys", "eword", "erec", "esine"};
+    static const char* const kOps[] = {"eheap", "efill", "ecfg", "esys", "eword", "erec", "esine", "ehold", "emake"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -352,11 +432,11 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         return true;
     }
     if (op == "eword") {
-        gSystem->setSlotWord(int64_t(uint64_t(x(1)) << 32 | x(0)), x(2));
+        gSystem->setSlotWord(int64_t(uint64_t(x(1)) << 32 | x(0)), handlerFor(x(2)));
         BlockImage image;
         const BlockImage::Writer w = image.at(addr(gSystem) + 0x4C0);
         for (uint32_t i = 0; i < 8; ++i)
-            w.u32(4 * i, gSystem->slotWords[i]);
+            w.u32(4 * i, handlerAddress(gSystem->slotWords[i]));
         blocks = print(image);
         return true;
     }
@@ -380,6 +460,55 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         record(image.block(r), *r);
         blocks = print(image);
         heaps.push_back(gHeap);
+        return true;
+    }
+    if (op == "ehold") {   // 0x002E38E0 in the test heap
+        const bool had = EffectHolder::sInstance != nullptr;
+        EffectHolder* h = EffectHolder::createInstance(gHeap);
+        answer = hex(addr(h));
+        BlockImage image;
+        if (h && !had)
+            writeHolder(image, *h, false);
+        const BlockImage::Writer g = image.at(0x0070A518);
+        g.u32(0, addr(EffectHolder::sInstance));
+        g.u32(4, addr(EffectHolder::sSingletonDisposer_));
+        blocks = print(image);
+        heaps.push_back(gHeap);
+        return true;
+    }
+    if (op == "emake") {   // 0x002E2F78 on the holder, its parent the test heap (or none)
+        EffectHolder* h = EffectHolder::sInstance;
+        EffectHolder::sStart = holderStartLogged;
+        const bool had = gRenderer != nullptr;
+        sead::Heap* prev = x(1) ? sead::HeapMgr::setCurrentHeap_(gHeap) : nullptr;
+        h->setUp(x(0) ? gHeap : nullptr);
+        if (x(1))
+            sead::HeapMgr::setCurrentHeap_(prev);
+        BlockImage image;
+        writeHolder(image, *h, true);
+        if (h->system)
+            writeSystem(image, *h->system, !had);
+        if (h->heaps) {
+            const BlockImage::Writer t = image.block(reinterpret_cast<const uint8_t*>(h->heaps) -
+                                                     offsetof(EffectHeapPair, heaps));
+            t.u32(0, 8);
+            t.u32(4, 2);
+            for (uint32_t i = 0; i < 2; ++i) {
+                t.u32(8 + 8 * i, 0x006D1A70);
+                t.u32(12 + 8 * i, addr(h->heaps[i].heap));
+            }
+        }
+        for (const EffectPool& p : h->pools)
+            if (p.entries)
+                image.block(p.entries);
+        for (void* b : h->blocks)
+            if (b)
+                image.block(b);
+        globals(image);
+        blocks = print(image);
+        heaps.push_back(gHeap);
+        if (h->heap.heap)
+            heaps.push_back(h->heap.heap);
         return true;
     }
     if (op == "esine") {   // the table at 0x006BE07C, computed, against the game's own

@@ -41,6 +41,8 @@
 #include "../../src/game/effect/effect_frame.h"
 #include "../../src/game/engine/vec_leaves.h"
 #include "../../src/game/globals/globals.h"
+#include "../../src/game/graphics/render_cameras.h"
+#include "../../src/game/graphics/state_commands.h"
 
 using namespace albw;
 
@@ -71,6 +73,47 @@ struct Region {
     void in() const { for (const Piece& p : pieces) memcpy(p.at, buf + p.offset, p.size); }
     void out() const { for (const Piece& p : pieces) memcpy(buf + p.offset, p.at, p.size); }
 };
+
+// Two state blocks laid out as the original's at the test heap (0x20000000, the first buffer's place) and +0x80: the
+// fields the command builders read, each pointer turned into the block it names.
+constexpr uint32_t kLeafHeap = 0x20000000;
+static void stateBlocks(const std::vector<uint8_t>& b, albw::display::StateBlock blocks[2]) {
+    auto block = [&](uint32_t at) -> albw::display::StateBlock* {
+        uint32_t w;
+        memcpy(&w, &b[at], 4);
+        return w == kLeafHeap ? &blocks[0] : w == kLeafHeap + 0x80 ? &blocks[1] : nullptr;
+    };
+    for (int k = 0; k < 2; ++k) {
+        albw::display::StateBlock& s = blocks[k];
+        const uint32_t o = 0x80u * uint32_t(k);
+        uint8_t* first[11] = {&s.m00, &s.m01, &s.m02, &s.m03, &s.m04, &s.m05, &s.m06, &s.m07, &s.m08, &s.m09, &s.m0A};
+        for (int j = 0; j < 11; ++j)
+            *first[j] = b[o + uint32_t(j)];
+        s.m10 = b[o + 0x10];
+        s.m11 = b[o + 0x11];
+        s.m18 = b[o + 0x18];
+        s.m38 = b[o + 0x38];
+        s.m39 = b[o + 0x39];
+        s.m50 = b[o + 0x50];
+        s.m54 = b[o + 0x54];
+        s.m55 = b[o + 0x55];
+        s.m56 = b[o + 0x56];
+        s.m0C = block(o + 0x0C);
+        s.m58 = block(o + 0x58);
+        s.m7C = block(o + 0x7C);
+    }
+}
+
+// A command builder's words written over the output buffer, and its end as an offset in bytes.
+template <class F>
+static void commands(Call& c, std::vector<uint8_t>& out, F build) {
+    std::vector<uint32_t> words(out.size() / 4 + 64);
+    const uint32_t* end = build(words.data());
+    const size_t n = size_t(end - words.data()) * 4;
+    if (n > out.size()) { fprintf(stderr, "commands past the buffer\n"); exit(3); }
+    memcpy(out.data(), words.data(), n);
+    c.r[0] = uint32_t(n);
+}
 
 static std::map<std::string, std::function<void(Call&)>> table() {
     std::map<std::string, std::function<void(Call&)>> t;
@@ -282,6 +325,43 @@ static std::map<std::string, std::function<void(Call&)>> table() {
     t["color_pack_rgb_alpha"] = [](Call& c) { c.r[0] = color_pack_rgb_alpha(c.P(0), c.i[1]); };
     t["mem_clear"] = [](Call& c) { mem_clear(c.PB(0), c.i[1]); };
     t["mem_copy"] = [](Call& c) { mem_copy(c.PB(0), c.PB(1), c.i[2]); };
+    t["mem_cpy"] = [](Call& c) { mem_cpy(c.PB(0), c.PB(1), c.i[2]); };
+    // the GPU command builders: the blocks in buffer 0 (at the test heap), the output in buffer 1, r0 the end's offset
+    t["pica_fixed"] = [](Call& c) {
+        commands(c, c.b[0], [&](uint32_t* out) { return albw::display::fixedCommands(out, c.i[1], c.i[2]); });
+    };
+    t["pica_blend"] = [](Call& c) {
+        albw::display::StateBlock s[2];
+        stateBlocks(c.b[0], s);
+        const uint32_t at = (c.i[0] - 0x100) >> 12;
+        commands(c, c.b[1], [&](uint32_t* out) { return albw::display::blendCommands(s[at / 0x80], out, c.i[2] != 0); });
+    };
+    t["pica_mask"] = [](Call& c) {   // r0 points at a block's +0x7C, the pointer to the block it reads
+        albw::display::StateBlock s[2];
+        stateBlocks(c.b[0], s);
+        const uint32_t at = (c.i[0] - 0x100) >> 12;
+        commands(c, c.b[1], [&](uint32_t* out) { return albw::display::writeMaskCommands(*s[at / 0x80].m7C, out, c.i[2] != 0); });
+    };
+    t["pica_depth"] = [](Call& c) {   // r0 points at a block's +0x54
+        albw::display::StateBlock s[2];
+        stateBlocks(c.b[0], s);
+        const uint32_t at = (c.i[0] - 0x100) >> 12;
+        commands(c, c.b[1], [&](uint32_t* out) { return albw::display::depthCommands(s[at / 0x80], out, c.i[2] != 0); });
+    };
+    // the cameras' slot +0x10: the camera's bytes in buffer 0 (eye, target and up at +0x34, +0x40, +0x4C; the direct
+    // one's matrix at +0x34), the matrix written in buffer 1
+    t["look_at_matrix"] = [](Call& c) {
+        albw::display::LookAtCamera cam;
+        memcpy(cam.eye, &c.b[0][0x34], 12);
+        memcpy(cam.target, &c.b[0][0x40], 12);
+        memcpy(cam.up, &c.b[0][0x4C], 12);
+        cam.updateMatrix(c.P(1));
+    };
+    t["direct_camera_matrix"] = [](Call& c) {
+        albw::display::DirectCamera cam;
+        memcpy(cam.matrix, &c.b[0][0x34], 48);
+        cam.updateMatrix(c.P(1));
+    };
     t["mtx34_copy"] = [](Call& c) { mtx34_copy(c.P(0), c.P(1)); };
     t["lz_decompress"] = [](Call& c) { c.r[0] = lz_decompress(c.PB(0), c.PB(1)); };
     t["fill_words"] = [](Call& c) { fill_words(c.PW(0), c.PW(1), c.i[2]); };

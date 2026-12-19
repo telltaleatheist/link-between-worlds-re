@@ -10,10 +10,12 @@
 #include "boot_image.h"
 #include "game/graphics/gx_allocator.h"
 #include "game/graphics/holder_2330f8.h"
+#include "game/graphics/render_singleton.h"
 #include "game/graphics/render_mgr.h"
 #include "game/graphics/viewport.h"
 #include "game/sead/resource_mgr.h"
 #include "sound_image.h"
+#include "tasks_image.h"
 
 namespace objtest {
 namespace render_image {
@@ -199,6 +201,239 @@ inline void holderWords(BlockImage& img) {
     W w = img.at(kHolder);
     w.u32(0, Holder2330F8::sInstance ? a3(Holder2330F8::sInstance) : 0);
     w.u32(4, Holder2330F8::sSingletonDisposer_ ? Holder2330F8::sSingletonDisposer_->objectAddress3ds : 0);
+}
+
+inline uint32_t addrOf(const void* p) { return p ? a3(p) : 0; }
+
+// The projections and cameras (render_cameras.h): the bytes their constructors write.
+inline void projection(W w, uint32_t vtable, const Projection& p) {
+    w.u32(0, vtable);
+    w.u8(4, p.dirty);
+    w.u8(5, p.m05);
+    w.u8(0x88, p.posture);
+    w.f32(0x8C, p.zScale);
+    w.f32(0x90, p.zOffset);
+}
+
+inline void perspective(W w, const PerspectiveProjection& p) {
+    projection(w, 0x006F6FFC, p);
+    const float f[9] = {p.nearZ, p.farZ, p.fovy, p.sinHalf, p.cosHalf, p.tanHalf, p.aspect, p.offset[0], p.offset[1]};
+    for (uint32_t i = 0; i < 9; ++i)
+        w.f32(0x94 + 4 * i, f[i]);
+}
+
+inline void sixSides(W w, uint32_t vtable, const Projection& p, const float (&f)[6]) {
+    projection(w, vtable, p);
+    for (uint32_t i = 0; i < 6; ++i)
+        w.f32(0x94 + 4 * i, f[i]);
+}
+
+inline void directProjection(W w, const DirectProjection& p) {
+    projection(w, 0x006F67AC, p);
+    for (uint32_t i = 0; i < 16; ++i)
+        w.f32(0x94 + 4 * i, p.matrix[i]);
+}
+
+inline void camera(W w, uint32_t vtable, const Camera& c) {
+    w.u32(0, vtable);
+    for (uint32_t i = 0; i < 12; ++i)
+        w.f32(4 + 4 * i, c.view[i]);
+}
+
+inline void cameraSet(BlockImage& img, uint32_t vtable, const CameraSet& s) {
+    W w = img.block(&s);
+    sound_image::disposer(w, vtable, s.disposer);
+    camera(w.sub(0x10), 0x006F5108, s.lookAt);
+    const float* v[3] = {s.lookAt.eye, s.lookAt.target, s.lookAt.up};
+    for (uint32_t k = 0; k < 3; ++k)
+        for (uint32_t i = 0; i < 3; ++i)
+            w.f32(0x44 + 12 * k + 4 * i, v[k][i]);
+    perspective(w.sub(0x68), s.perspective);
+    camera(w.sub(0x190), 0x006F50DC, s.direct);
+    for (uint32_t i = 0; i < 12; ++i)
+        w.f32(0x1C4 + 4 * i, s.direct.matrix[i]);
+    directProjection(w.sub(0x1F4), s.directProjection);
+    w.u32(0x2C8, s.m2C8);
+    for (uint32_t i = 0; i < 5; ++i)
+        w.u8(0x2CC + i, s.m2CC[i]);
+    w.bytes(0x2D4, s.cleared, sizeof s.cleared);
+    for (uint32_t i = 0; i < 11; ++i)
+        w.u32(0x4E4 + 4 * i, s.m4E4[i]);
+    w.u32(0x510, uint32_t(s.m510));
+    for (uint32_t i = 0; i < 4; ++i)
+        w.u32(0x514 + 4 * i, s.m514[i]);
+    w.u8(0x524, s.m524);
+}
+
+inline void stereoCameraSet(BlockImage& img, const StereoCameraSet& s) {
+    cameraSet(img, 0x006E632C, s);
+    W w = img.block(&s);
+    for (uint32_t k = 0; k < 2; ++k) {
+        directProjection(w.sub(0x528 + 0xD4 * k), s.projections[k]);
+        W c = w.sub(0x6D0 + 0x64 * k);
+        camera(c, 0x006F50DC, s.cameras[k]);
+        for (uint32_t i = 0; i < 12; ++i)
+            c.f32(0x34 + 4 * i, s.cameras[k].matrix[i]);
+    }
+    for (uint32_t i = 0; i < 24; ++i)
+        w.f32(0x798 + 4 * i, s.stereo.values[i]);
+    w.f32(0x7F8, s.m7F8);
+    w.f32(0x7FC, s.m7FC);
+    w.u8(0x800, s.m800);
+    w.f32(0x804, s.m804);
+    w.f32(0x808, s.m808);
+}
+
+inline void gpuMemoryObject(BlockImage& img, const GpuMemoryObject& g) {
+    W w = img.block(&g);
+    sound_image::disposer(w, 0x006DE848, g.disposer);
+    for (uint32_t i = 0; i < 5; ++i)
+        w.u32(0x10 + 4 * i, g.m10[i]);
+    w.u32(0x24, g.m24);
+    w.u32(0x28, g.blocks[0]);
+    w.u32(0x2C, g.blocks[1]);
+    w.u32(0x30, g.m30[0]);
+    w.u32(0x34, g.m30[1]);
+    w.u32(0x38, g.queried[0]);
+    w.u32(0x3C, g.queried[1]);
+    w.u32(0x40, g.m40);
+    w.u8(0x44, g.m44);
+    w.u8(0x45, g.m45);
+    w.u8(0x46, g.m46);
+    w.u8(0x47, g.m47);
+}
+
+inline void heapCommands(BlockImage& img, W w, const HeapCommands& c) {
+    w.u32(0, addrOf(c.block));
+    w.u32(4, c.words);
+    if (c.block) {
+        W b = img.block(c.block);
+        for (uint32_t i = 0; i < c.words; ++i)
+            b.u32(4 * i, c.block[i]);
+    }
+}
+
+const sound_image::PmfName<void (RenderSingleton::*)()> kRenderSingletonMethods[] = {{&RenderSingleton::onDelegate, 0x0012FDB4}};
+
+// The third singleton and everything its constructor makes: the camera sets, the GPU memory objects, the Culling
+// thread (not its stack) and the two command lists in the heap.
+inline void renderSingleton(BlockImage& img, const RenderSingleton& s) {
+    W w = img.block(&s);
+    const uint32_t at = w.address();
+    w.u32(0, 0x006C63F4);
+    sound_image::disposer(w.sub(4), 0x006EF5A8, s.singletonDisposer);
+    w.u32(0x14, s.m14);
+    w.u16(0x18, s.m18);
+    w.u16(0x1A, s.m1A);
+    sound_image::delegate(img, w.sub(0x30), 0x006F7AAC, s.delegate, kRenderSingletonMethods);
+    for (uint32_t i = 0; i < 3; ++i)
+        w.u32(0x40 + 4 * i, addrOf(s.gpuMemory[i]));
+    w.u32(0x4C, s.m4C);
+    sound_image::listImpl(img, w, 0x50, s.list50);
+    // the first pool: its array over its pointers, its free list through its slots
+    const SlotPool& a = s.poolA;
+    auto slotAt = [&](const PoolSlot* p) { return p ? at + 0x5C + 0x14 + 8 * uint32_t(p - a.slots) : 0; };
+    w.u32(0x5C, uint32_t(a.array.ptrNum));
+    w.u32(0x60, uint32_t(a.array.ptrNumMax));
+    w.u32(0x64, a.array.ptrs ? at + 0x5C + 0x1014 : 0);
+    w.u32(0x68, slotAt(a.freeHead));
+    w.u32(0x6C, slotAt(a.work));
+    for (uint32_t i = 0; i < 0x200; ++i)
+        w.u32(0x70 + 8 * i, slotAt(a.slots[i].next));
+    const PointerPool* pools[2] = {&s.poolB, &s.poolC};
+    const uint32_t poolAt[2] = {0x1870, 0x207C};
+    for (int k = 0; k < 2; ++k) {
+        w.u32(poolAt[k], uint32_t(pools[k]->array.ptrNum));
+        w.u32(poolAt[k] + 4, uint32_t(pools[k]->array.ptrNumMax));
+        w.u32(poolAt[k] + 8, pools[k]->array.ptrs ? at + poolAt[k] + 0xC : 0);
+    }
+    w.u32(0x2888, s.m2888);
+    for (uint32_t i = 0; i < 5; ++i)
+        sound_image::listImpl(img, w, 0x288C + 0xC * i, s.lists[i]);
+    w.u32(0x28C8, s.m28C8);
+    w.u32(0x28CC, s.m28CC);
+    for (uint32_t i = 0; i < 3; ++i) {
+        w.u32(0x28D0 + 4 * i, addrOf(s.stereoSets[i]));
+        w.u32(0x28DC + 4 * i, addrOf(s.cameraSets[i]));
+    }
+    w.u32(0x28E8, s.m28E8);
+    w.u32(0x28EC, addrOf(s.culling));
+    w.u8(0x2968, s.m2968);
+    w.u8(0x2969, s.m2969);
+    w.u8(0x29E4, s.m29E4);
+    w.u8(0x29E5, s.m29E5);
+    for (uint32_t i = 0; i < 3; ++i) {
+        w.f32(0x29E8 + 4 * i, s.m29E8[i]);
+        w.f32(0x2B68 + 4 * i, s.m2B68[i]);
+        w.f32(0x2B74 + 4 * i, s.m2B74[i]);
+    }
+    w.f32(0x29F4, s.m29F4);
+    w.u32(0x29F8, s.m29F8);
+    w.u32(0x29FC, s.m29FC);
+    const FrustumProjection& f = s.frustum;
+    sixSides(w.sub(0x2A00), 0x006F69D8, f, {f.nearZ, f.farZ, f.top, f.bottom, f.left, f.right});
+    const OrthoProjection& o = s.ortho;
+    sixSides(w.sub(0x2AAC), 0x006F5CBC, o, {o.nearZ, o.farZ, o.top, o.bottom, o.left, o.right});
+    for (uint32_t i = 0; i < 4; ++i) {
+        w.u8(0x2B58 + i, s.m2B58[i]);
+        w.u8(0x2B60 + i, s.m2B60[i]);
+    }
+    w.u32(0x2B5C, s.m2B5C);
+    w.u32(0x2B64, s.m2B64);
+    w.u32(0x2B80, s.m2B80);
+    for (uint32_t i = 0; i < 9; ++i)
+        w.f32(0x2B84 + 4 * i, s.m2B84[i]);
+    w.u32(0x2BA8, s.m2BA8);
+    sound_image::criticalSection(w.sub(0x2BAC), *s.lockA);
+    sound_image::criticalSection(w.sub(0x2BC8), *s.lockB);
+    w.u32(0x2BE4, s.m2BE4);
+    heapCommands(img, w.sub(0x2BE8), s.depthList);
+    heapCommands(img, w.sub(0x2BF0), s.maskList);
+    w.u32(0x2BF8, s.depthListAt6 ? addrOf(s.depthList.block) + 4 * uint32_t(s.depthListAt6 - s.depthList.block) : 0);
+    w.u32(0x2BFC, s.fixedListVram);
+    w.u32(0x2C00, s.fixedListWords);
+    w.u32(0x2C04, s.stateListVram);
+    w.u32(0x2C08, s.stateListWords);
+    w.f32(0x2C10, s.m2C10);
+    w.f32(0x2C14, s.m2C14);
+    for (uint32_t i = 0; i < 8; ++i)
+        w.u8(0x2C18 + i, s.m2C18[i]);
+    const uint32_t tailWords[5] = {s.m2C20, s.m2C24, s.m2C28, s.m2C2C, s.m2C30};
+    for (uint32_t i = 0; i < 5; ++i)
+        w.u32(0x2C20 + 4 * i, tailWords[i]);
+    for (const StereoCameraSet* c : s.stereoSets)
+        if (c)
+            stereoCameraSet(img, *c);
+    for (const CameraSet* c : s.cameraSets)
+        if (c)
+            cameraSet(img, 0x006D7880, *c);
+    for (const GpuMemoryObject* g : s.gpuMemory)
+        if (g)
+            gpuMemoryObject(img, *g);
+    if (s.culling) {
+        writeThreadBase(img, *s.culling, 0x006D6C08, 0x006D6C08 + 0x4C);
+        img.block(s.culling).u8(0x8C, s.culling->m8C);
+    }
+}
+
+// The globals the singleton's making writes, those an operation wrote: its two words (`made`), the Culling thread's wait
+// (`waited`: its calc ran the first time) and the console's stereo camera settings (`read`: read the first time).
+inline void renderSingletonGlobals(BlockImage& img, bool made, bool waited, bool read) {
+    if (made) {
+        W w = img.at(0x0070B960);
+        w.u32(0, addrOf(RenderSingleton::sInstance));
+        w.u32(4, RenderSingleton::sSingletonDisposer_ ? RenderSingleton::sSingletonDisposer_->objectAddress3ds : 0);
+    }
+    if (waited) {
+        W g = img.at(0x0070B934);
+        g.u32(0, gCullingWaitGuard);
+        g.u32(4, uint32_t(gCullingWait));
+        g.u32(8, uint32_t(uint64_t(gCullingWait) >> 32));
+    }
+    if (read) {
+        img.at(0x00714A68).u8(0, 1);
+        img.at(0x0079D13C).bytes(0, stereoCameraBlock(), 0x20);
+    }
 }
 
 // A uniform record: its slots' names are given as 3DS addresses by `nameAt`.

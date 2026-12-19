@@ -16,6 +16,15 @@ void mem_clr(void* dst, uint32_t count);
 // for what is left (each read before it is written). `dst` and `src` are word aligned. A copy whose ranges overlap gives what that order gives.
 void mem_copy(void* dst, const void* src, uint32_t count);
 
+// 0x0010E3C4 (with 0x0010E524, 0x0010E5D0 and 0x0010E66C), the C library's memcpy: `count` bytes from any address to any
+// address, forward. Eight bytes or fewer are copied by size (a word, a halfword, a byte, with loads and stores
+// interleaved as the original has them); more first bring `src` to a word boundary a byte and a halfword at a time, then
+// copy words in blocks of 32 bytes read whole before they are written. A `dst` that is then not word aligned is
+// written in whole words from the word boundary below it: the bytes before `dst` in that first word are read at the
+// start and written back as they were, and each source word is shifted into place. A copy whose ranges overlap gives
+// what that order gives (docs/arm-arithmetic.md has no rule for it: this is the only reference).
+void mem_cpy(void* dst, const void* src, uint32_t count);
+
 }  // namespace albw
 
 #endif

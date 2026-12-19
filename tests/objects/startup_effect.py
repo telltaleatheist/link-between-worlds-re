@@ -13,9 +13,16 @@
                      (0x40 bytes each through the effect heap's slot +8, 0x001DB4F4) where b0 and b1 say, its words set,
                      the effect heap given where h says; then released (0x003F3600): the heap's free size and the record
   'esine'            the table at 0x006BE07C (257 rows of four floats), as the game has it
+  'ehold'            the holder (0x002E38E0) made in the heap: the block made and its two words (0x0070A518)
+  'emake p c'        its set-up (0x002E2F78), its parent the heap (p 1) or none (p 0), with the heap current (c 1) or
+                     the current heap as the run left it (c 0: none, so its free size is read through null): every
+                     block made (the new heap's own block left out: the heap's tree is compared), the holder (every
+                     byte written since 'ehold') and the effect globals. 0x002E32DC, where the port stops, is logged
+                     as 'S<holder>' and skipped
 
-Before 'esys' the stack below the call is cleared: the original copies 0x60 bytes of a stack object of which 0x003F35A8
-sets only some (docs/effects.md), and ours has zeros there.
+Before 'esys' the stack below the call is cleared, and at each call of 0x003F35A8 its object (on the stack, r0): the
+original copies 0x60 bytes of a stack object of which 0x003F35A8 sets only some (docs/effects.md), and ours has zeros
+there.
 """
 import struct
 
@@ -23,7 +30,7 @@ import arm_original
 import block_compare
 import startup_sound
 
-OPS = ('eheap', 'efill', 'ecfg', 'esys', 'eword', 'erec', 'esine')
+OPS = ('eheap', 'efill', 'ecfg', 'esys', 'eword', 'erec', 'esine', 'ehold', 'emake')
 AT = arm_original.HEAP + 0x70000
 ADAPTER, CFG = AT, AT + 0x20
 ADAPTER_VT, CFG_VT, SYSTEM_VT = 0x006D1A70, 0x006EFE5C, 0x006EFE74
@@ -32,6 +39,8 @@ ALLOC = 0x001DB4F4
 NEW_IN, ROOM = 0x0010CEE0, 0x0058035C
 SINE, SINE_SIZE = 0x006BE07C, 257 * 16
 GLOBALS = [(0x00716270, 4), (0x00716288, 4), (0x007162C0, 4), (0x00716454, 8)]
+HOLDER, MAKE_HOLDER, SET_UP_HOLDER, HOLDER_START = 0x0070A518, 0x002E38E0, 0x002E2F78, 0x002E32DC
+MAKE_RECORD = 0x003F35A8
 FRAMEWORK = 0x00714FA8
 
 
@@ -44,7 +53,7 @@ class EffectOps:
 
     def reset(self):
         self.close()
-        self.heap, self.system = 0, 0
+        self.heap, self.system, self.holder = 0, 0, 0
 
     def close(self):
         for h in self.hooks:
@@ -61,7 +70,17 @@ class EffectOps:
             o.calls.append('R%x,%x,%x,%x' % (r[0], r[1], r[2], r[3]))
             uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
 
+        def start(uc, pc, size, user):
+            A = o.A
+            o.calls.append('S%x' % uc.reg_read(A.UC_ARM_REG_R0))
+            uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
+
         self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, renderer, None, RENDERER_SETUP, RENDERER_SETUP))
+        def record(uc, pc, size, user):   # the stack object the emitter slots' records copy: cleared, as ours is 0
+            o.o.write(uc.reg_read(o.A.UC_ARM_REG_R0), bytes(0x60))
+
+        self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, start, None, HOLDER_START, HOLDER_START))
+        self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, record, None, MAKE_RECORD, MAKE_RECORD))
         o.uc.ctl_flush_tb()
 
     def _tm(self):
@@ -130,6 +149,36 @@ class EffectOps:
             free = o.call(o.u32(o.u32(self.heap) + 0x38), [self.heap])
             o.bl = self._whole([(rec, 0x60)])
             return '%x' % free, [self.heap], False
+        if kind == 'ehold':
+            before = self._used()
+            if not o.u32(HOLDER):   # the holder's bytes stay marked until 'emake' compares them
+                self.watch.clear()
+            self.watch.start()
+            try:
+                o.call(MAKE_HOLDER, [self.heap])
+            finally:
+                self.watch.stop()
+            self.holder = o.u32(HOLDER)
+            made = sorted(self._used() - before)
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made),
+                                        self._whole([(HOLDER, 8)])) if x)
+            return '%x' % self.holder, [self.heap], False
+        if kind == 'emake':
+            before = self._used()
+            mgr = o.u32(self.hm)
+            prev = o.call(0x0010983C, [mgr, self.heap]) if words[1] else 0
+            self.watch.start()
+            try:
+                o.call(SET_UP_HOLDER, [self.holder, self.heap if words[0] else 0, 0])
+            finally:
+                self.watch.stop()
+                if words[1]:
+                    o.call(0x0010983C, [mgr, prev])
+            own = o.u32(self.holder + 0x20)
+            made = [(at, n) for at, n in sorted(self._used() - before) if not at <= own < at + n]
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made + [(self.holder, 0xF4)]),
+                                        self._whole(GLOBALS)) if x)
+            return '-', [self.heap] + ([own] if own else []), False
         if kind == 'esine':
             o.bl = self._whole([(SINE, SINE_SIZE)])
             return '-', [], False

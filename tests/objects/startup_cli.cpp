@@ -787,7 +787,7 @@ int main() {
         std::vector<const Heap*> heaps;
         if (objtest::bootOp(text, root(), gCalls, answer, blocks, heaps)) {
             // the engine singleton and the boot records (tests/objects/startup_boot.py)
-        } else if (objtest::renderOp(text, fw, answer, blocks, heaps)) {
+        } else if (objtest::renderOp(text, fw, gCalls, answer, blocks, heaps)) {
             // the render task's prepare (tests/objects/startup_render.py)
         } else if (objtest::effectOp(text, fw, gCalls, answer, blocks, heaps)) {
             // the effect system (tests/objects/startup_effect.py)

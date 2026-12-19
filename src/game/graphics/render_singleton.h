@@ -1,0 +1,188 @@
+// The render task's third singleton (0x0012F77C, at 0x0070B960, 0x2C34 bytes), which the task's prepare makes after the
+// second (docs/render-task.md, "The render singleton"): three pools, six lists, the "Culling" thread, two projections,
+// three stereo camera sets and three camera sets, three GPU memory objects, and four command lists (two uploaded to
+// VRAM, two copied to the current heap). The binary has no type names: these names are ours.
+#ifndef ALBW_GAME_GRAPHICS_RENDER_SINGLETON_H
+#define ALBW_GAME_GRAPHICS_RENDER_SINGLETON_H
+
+#include <cstdint>
+#include <new>
+#include <utility>
+
+#include "game/graphics/render_cameras.h"
+#include "game/sead/critical_section.h"
+#include "game/sead/delegate.h"
+#include "game/sead/list.h"
+#include "game/sead/ptr_array.h"
+#include "game/sead/singleton.h"
+#include "game/sead/thread.h"
+
+namespace sead {
+class Heap;
+}
+
+namespace albw {
+namespace display {
+
+// A member made later than the members around it, where the original's constructor makes it (its place in its heap's
+// list of disposers depends on the order). Never destroyed: the objects holding these are never destroyed here.
+template <class T>
+class MadeLater {
+public:
+    template <class... Args>
+    void make(Args&&... args) {
+        new (static_cast<void*>(bytes_)) T(std::forward<Args>(args)...);
+    }
+    T& operator*() { return *reinterpret_cast<T*>(bytes_); }
+    const T& operator*() const { return *reinterpret_cast<const T*>(bytes_); }
+    T* operator->() { return reinterpret_cast<T*>(bytes_); }
+    const T* operator->() const { return reinterpret_cast<const T*>(bytes_); }
+
+private:
+    alignas(T) unsigned char bytes_[sizeof(T)];
+};
+
+// The "Culling" thread (0x0025EDD0, vtable 0x006D6C08, 0x90 bytes): priority 0x10, a stack of 0x1000 bytes, a queue
+// of 0x20 messages it takes without waiting, on processor 1.
+class CullingThread : public sead::Thread {
+public:
+    static constexpr uint32_t k3dsSize = 0x90;
+    explicit CullingThread(uint32_t address3ds);
+    // Slot +0x3C (0x0025ED4C): with +0x8C set, the second singleton's culling (0x00232F40, not ported); then a sleep
+    // of a millisecond of the system tick.
+    void calc(sead::MessageQueue::Element message) override;
+    uint8_t m8C = 0;   // +0x8C
+};
+
+// The millisecond the Culling thread sleeps, in ticks, kept the first time its calc runs (a function's static: its
+// guard word 0x0070B934, the value 0x0070B938).
+extern uint32_t gCullingWaitGuard;   // 0x0070B934
+extern int64_t gCullingWait;         // 0x0070B938
+
+// 0x002FEA9C (vtable 0x006DE848, 0x48 bytes, a disposer at +0 in the current heap): two GPU memory blocks.
+struct GpuMemoryObject {
+    static constexpr uint32_t k3dsSize = 0x48;
+    explicit GpuMemoryObject(uint32_t address3ds);
+    // 0x002FE7B4: under the display state's lock, two blocks made and built with `size` and `records`, their answers
+    // to the query 0x206 kept in `self` (which may be null: the constructor's caller builds what it was given), and the
+    // block that was current made current again.
+    static void build(GpuMemoryObject* self, uint32_t size, uint32_t records);
+    sead::IDisposer disposer;   // +0x00
+    uint32_t m10[5] = {};       // +0x10 (0x003CC124 with 0)
+    uint32_t m24 = 0;           // +0x24
+    uint32_t blocks[2] = {};    // +0x28
+    uint32_t m30[2] = {};       // +0x30
+    uint32_t queried[2] = {};   // +0x38
+    uint32_t m40 = 0;           // +0x40
+    uint8_t m44 = 0, m45 = 0, m46 = 0, m47 = 0;   // +0x44
+};
+
+// An 8-byte slot of the first pool: a free one holds the next free one.
+union PoolSlot {
+    PoolSlot* next;
+    uint32_t words[2];
+};
+
+// The first pool (+0x5C, 0x1014 bytes): sead's fixed array of objects, 0x200 slots of 8 bytes (+0x14) and their
+// pointers (+0x1014), the free slots linked in order.
+struct SlotPool {
+    sead::PtrArrayImpl array;   // +0x00
+    PoolSlot* freeHead;         // +0x0C
+    PoolSlot* work;             // +0x10
+    PoolSlot slots[0x200];      // +0x14
+    void* pointers[0x200];      // +0x1014
+};
+
+// The other two (+0x1870, +0x207C, 0x80C bytes each): sead's fixed array of 0x200 pointers.
+struct PointerPool {
+    sead::PtrArrayImpl array;   // +0x00
+    void* pointers[0x200];      // +0x0C
+};
+
+// A command list copied to the current heap: the block and its words.
+struct HeapCommands {
+    uint32_t* block = nullptr;
+    uint32_t words = 0;
+};
+
+class RenderSingleton {
+public:
+    static constexpr uint32_t k3dsSize = 0x2C34;
+
+    static RenderSingleton* sInstance;                                       // 0x0070B960
+    static sead::SingletonDisposer<RenderSingleton>* sSingletonDisposer_;   // 0x0070B964
+    // 0x0012F77C: made once in `heap` (the current heap when null).
+    static RenderSingleton* createInstance(sead::Heap* heap);
+    // What the singleton disposer's destructor does past its check (0x001304A0). Not ported, stops the program.
+    static void deleteSingleton_();
+    // 0x00133410 (slot +0x00): the Culling thread told to quit and waited for (its slot +0x20), then the two locks
+    // and the projections taken down. Never called; preserved.
+    static void destroy(RenderSingleton* self);
+
+    // 0x00132A20
+    RenderSingleton(sead::Heap* disposerHeap, uint32_t address3ds);
+
+    // 0x0012FDB4, the method of the delegate at +0x30: the singleton at 0x0070BB18's 0x0016BC34 (not ported), when
+    // there is one.
+    void onDelegate();
+
+    // The constructor's last part (0x00133378 on): the delegate given to the object the engine singleton keeps at
+    // +0x1C, once its type is checked. The tests stand in for it.
+    static void (*sTail)(RenderSingleton* self);
+    static void tail(RenderSingleton* self);
+
+    // +0x00: the vtable 0x006C63F4
+    sead::SingletonDisposer<RenderSingleton> singletonDisposer;   // +0x04 (vtable 0x006EF5A8)
+    uint32_t m14 = 0;                                            // +0x14
+    uint16_t m18 = 0xFFFF;                                       // +0x18
+    uint16_t m1A = 0xFFFF;                                       // +0x1A
+    sead::Delegate<RenderSingleton> delegate;                    // +0x30 (vtable 0x006F7AAC)
+    GpuMemoryObject* gpuMemory[3] = {};                          // +0x40
+    uint32_t m4C = 0;                                            // +0x4C
+    sead::ListImpl list50;                                       // +0x50
+    SlotPool poolA;                                              // +0x5C
+    PointerPool poolB;                                           // +0x1870
+    PointerPool poolC;                                           // +0x207C
+    uint32_t m2888 = 0;                                          // +0x2888
+    sead::ListImpl lists[5];                                     // +0x288C, 0xC apart
+    uint32_t m28C8 = 0;                                          // +0x28C8
+    uint32_t m28CC = 0;                                          // +0x28CC
+    StereoCameraSet* stereoSets[3] = {};                         // +0x28D0
+    CameraSet* cameraSets[3] = {};                               // +0x28DC
+    uint32_t m28E8 = 0;                                          // +0x28E8
+    CullingThread* culling = nullptr;                            // +0x28EC
+    // +0x2908 and +0x2984: six slots of 0x10 bytes each, which their constructor (0x00421450, empty) leaves as the
+    // heap's memory was
+    uint8_t m2968 = 0, m2969 = 0;                                // +0x2968
+    uint8_t m29E4 = 0, m29E5 = 0;                                // +0x29E4
+    float m29E8[3] = {0.0f, 0.0f, 0.0f};                         // +0x29E8: sead's Vector3f::zero (0x007A9260)
+    float m29F4 = 2.0f;                                          // +0x29F4
+    uint32_t m29F8 = 0, m29FC = 0;                               // +0x29F8
+    FrustumProjection frustum;                                   // +0x2A00
+    OrthoProjection ortho;                                       // +0x2AAC
+    uint8_t m2B58[4] = {0, 2, 0x5A, 0x5C};                       // +0x2B58
+    uint32_t m2B5C = 0;                                          // +0x2B5C
+    uint8_t m2B60[4] = {0, 2, 0x56, 0x59};                       // +0x2B60
+    uint32_t m2B64 = 0;                                          // +0x2B64
+    float m2B68[3] = {1.0f, 0.0f, 0.0f};                         // +0x2B68: sead's Vector3f::ex (0x007A9230)
+    float m2B74[3] = {0.0f, 0.0f, 1.0f};                         // +0x2B74: sead's Vector3f::ez (0x007A9248)
+    uint32_t m2B80 = 0;                                          // +0x2B80
+    float m2B84[9];                                              // +0x2B84: the identity's rotation (0x001151D8)
+    uint32_t m2BA8 = 0;                                          // +0x2BA8
+    MadeLater<sead::CriticalSection> lockA;                      // +0x2BAC (0x0010B830)
+    MadeLater<sead::CriticalSection> lockB;                      // +0x2BC8
+    uint32_t m2BE4 = 0;                                          // +0x2BE4
+    HeapCommands depthList;                                      // +0x2BE8: the blend and depth commands
+    HeapCommands maskList;                                       // +0x2BF0: the depth and write mask commands
+    const uint32_t* depthListAt6 = nullptr;                      // +0x2BF8: the first list's seventh word
+    uint32_t fixedListVram = 0, fixedListWords = 0;              // +0x2BFC
+    uint32_t stateListVram = 0, stateListWords = 0;              // +0x2C04
+    float m2C10 = 0.1f, m2C14 = 1000.0f;                         // +0x2C10
+    uint8_t m2C18[8] = {0, 0, 1, 1, 0, 0, 0, 0};                 // +0x2C18
+    uint32_t m2C20 = 0, m2C24 = 0, m2C28 = 0, m2C2C = 0, m2C30 = 0;   // +0x2C20
+};
+
+}  // namespace display
+}  // namespace albw
+
+#endif

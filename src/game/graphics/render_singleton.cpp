@@ -1,0 +1,284 @@
+// The render task's third singleton (render_singleton.h), decompiled by hand.
+#include "game/graphics/render_singleton.h"
+
+#include <cstring>
+
+#include "game/app/engine_singleton.h"
+#include "game/common/mem_copy.h"
+#include "game/common/not_ported.h"
+#include "game/engine/mtx_math.h"
+#include "game/graphics/display.h"
+#include "game/graphics/gpu_memory.h"
+#include "game/graphics/gx_allocator.h"
+#include "game/graphics/render_mgr.h"
+#include "game/graphics/state_commands.h"
+#include "game/graphics/viewport.h"
+#include "game/sdk/ctr_host.h"
+#include "game/sead/heap.h"
+
+namespace albw {
+namespace display {
+
+uint32_t gCullingWaitGuard = 0;
+int64_t gCullingWait = 0;
+
+RenderSingleton* RenderSingleton::sInstance;
+sead::SingletonDisposer<RenderSingleton>* RenderSingleton::sSingletonDisposer_;
+void (*RenderSingleton::sTail)(RenderSingleton*) = &RenderSingleton::tail;
+
+namespace {
+
+// 0x007A96F0, the 3x4 identity.
+constexpr float kIdentity34[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+
+// The GPU memory objects' sizes and record counts (0x0069C64C).
+constexpr uint32_t kGpuMemory[3][2] = {{0x57000, 0x20}, {0x10000, 0x20}, {0x8000, 0x20}};
+
+// Where the original builds its command lists: its stack, outside the FCRAM, so the upload copies them first.
+constexpr uint32_t kStackLists3ds = 0x0FFFF000;
+
+// `new T` from the current heap (0x0010BAB4), made with its own 3DS address; null with no room.
+template <class T>
+T* makeInCurrentHeap() {
+    void* block = sead::allocFromCurrentHeap(T::k3dsSize, sizeof(T));
+    return block ? new (block) T(sead::Heap::address3ds(block)) : nullptr;
+}
+
+// The constructor's padding of a list from `start`: zero words to a multiple of 16 bytes, counted from the list's
+// length plus `extra` bytes.
+uint32_t* padList(const uint32_t* start, uint32_t* end, uint32_t extra) {
+    const uint32_t bytes = (uint32_t(end - start) * 4u & ~3u) + extra;
+    if ((bytes & 0xF) == 0)
+        return end;
+    const uint32_t n = 4 - ((bytes << 28) >> 30);
+    for (uint32_t i = 0; i < n; ++i)
+        *end++ = 0;
+    return end;
+}
+
+// The ending of the two lists copied to the heap: padded to 16 bytes, padded again so the two end words finish a
+// 16-byte line, and ended; the list's words.
+uint32_t finishHeapList(uint32_t* start, uint32_t* end) {
+    end = padList(start, end, 0);
+    end = padList(start, end, 8);
+    end = endCommands(end, true);   // 0x003CC030
+    return uint32_t(end - start);
+}
+
+// A finished list copied to a block of the current heap (0x0058FAAC, aligned to 0x10) by 0x0010E3C4.
+HeapCommands copyToHeap(const uint32_t* list, uint32_t words) {
+    HeapCommands c;
+    c.block = static_cast<uint32_t*>(sead::tryAllocFromCurrentHeap(words * 4, 0x10, words * 4));
+    if (!c.block)
+        originalFaults(0x0010E4D8, "no room for a command list: it is copied to null");
+    mem_cpy(c.block, list, words * 4);
+    c.words = words;
+    return c;
+}
+
+}  // namespace
+
+// 0x0025EDD0
+CullingThread::CullingThread(uint32_t address3ds)
+    : sead::Thread("Culling", nullptr, [] {
+          sead::Thread::Params p;
+          p.priority = 0x10;
+          p.flag6C = 1;
+          p.value70 = 0x7FFFFFFF;
+          p.stackSize = 0x1000;
+          p.queueSize = 0x20;
+          return p;
+      }(), address3ds) {
+    setIdealProcessor(1);   // 0x0049BE9C
+}
+
+// 0x0025ED4C
+void CullingThread::calc(sead::MessageQueue::Element) {
+    if (m8C)
+        notPorted(0x00232F40);   // on the second singleton (0x0070B928)
+    if (!(gCullingWaitGuard & 1) && gCullingWaitGuard == 0) {   // 0x00100174: the guard taken
+        gCullingWaitGuard = 1;
+        gCullingWait = nn::os::kTicksPerSecond / 1000;   // 0x0011624C
+    }
+    sleep(gCullingWait);   // 0x0049BCF4
+}
+
+// 0x002FEA9C
+GpuMemoryObject::GpuMemoryObject(uint32_t address3ds)
+    : disposer(nullptr, sead::IDisposer::HeapNullOption::CurrentHeap, address3ds) {}
+
+// 0x002FE7B4
+void GpuMemoryObject::build(GpuMemoryObject* self, uint32_t size, uint32_t records) {
+    DisplayState* state = DisplayState::sInstance;   // 0x00715160
+    if (!state)
+        originalFaults(0x0010C0CC, "no display state: its lock is taken through null");
+    state->acquire();   // 0x0010E0E0
+    uint32_t saved = 0;
+    gpu::query(0x207, &saved);
+    uint32_t ids[2];
+    for (int i = 0; i < 2; ++i) {
+        gpu::makeBlocks(1, &ids[i]);
+        gpu::selectBlock(ids[i]);
+        gpu::buildBlock(size, records);
+        uint32_t answer = 0;
+        gpu::query(0x206, &answer);
+        if (!self)
+            originalFaults(0x0060052C, "no room for a GPU memory object: the block's query is answered through null");
+        self->queried[i] = answer;
+    }
+    gpu::selectBlock(saved);
+    state->release();   // 0x0010E15C
+    self->blocks[0] = ids[0];
+    self->blocks[1] = ids[1];
+    self->m45 = 1;
+    self->m44 = 0;
+}
+
+// 0x0012F77C
+RenderSingleton* RenderSingleton::createInstance(sead::Heap* heap) {
+    if (!sInstance) {
+        void* block = sead::allocFromHeap(k3dsSize, heap, 4, sizeof(RenderSingleton));   // 0x0010CEE0
+        if (!block)
+            originalFaults(0x0010DA88, "no room for the render singleton: its disposer is made at 4");
+        RenderSingleton* s = new (block) RenderSingleton(heap, sead::Heap::address3ds(block));
+        sSingletonDisposer_ = &s->singletonDisposer;
+        sInstance = s;
+    }
+    return sInstance;
+}
+
+// 0x001304A0, the disposer's slot 0 (vtable 0x006EF5A8), past its check.
+void RenderSingleton::deleteSingleton_() { notPorted(0x001304A0); }
+
+// 0x00133410
+void RenderSingleton::destroy(RenderSingleton* self) {
+    self->culling->quitAndWaitDoneThroughSlot24(false);   // slot +0x20
+    self->lockB->~CriticalSection();   // 0x0049116C
+    self->lockA->~CriticalSection();
+}
+
+RenderSingleton::RenderSingleton(sead::Heap* disposerHeap, uint32_t address3ds)
+    : singletonDisposer(disposerHeap, address3ds + 4), delegate(this, &RenderSingleton::onDelegate) {
+    // The first pool: each slot linked to the next, then the array over its pointers (0x0010B3EC).
+    poolA.array.ptrNum = 0;
+    poolA.array.ptrNumMax = 0;
+    poolA.array.ptrs = nullptr;
+    for (int i = 0; i < 0x1FF; ++i)
+        poolA.slots[i].next = &poolA.slots[i + 1];
+    poolA.slots[0x1FF].next = nullptr;
+    poolA.freeHead = &poolA.slots[0];
+    poolA.work = &poolA.slots[0];
+    poolA.array.setBuffer(0x200, poolA.pointers);
+    for (PointerPool* p : {&poolB, &poolC}) {
+        p->array.ptrNum = 0;
+        p->array.ptrNumMax = 0;
+        p->array.ptrs = nullptr;
+        p->array.setBuffer(0x200, p->pointers);
+    }
+    culling = makeInCurrentHeap<CullingThread>();
+    mtx33_from_mtx34(m2B84, kIdentity34);
+    lockA.make(address3ds + 0x2BAC);
+    lockB.make(address3ds + 0x2BC8);
+
+    for (int i = 0; i < 3; ++i) {
+        stereoSets[i] = makeInCurrentHeap<StereoCameraSet>();   // 0x00388254
+        cameraSets[i] = makeInCurrentHeap<CameraSet>();         // 0x0026ED38
+    }
+    for (int i = 0; i < 3; ++i) {
+        gpuMemory[i] = makeInCurrentHeap<GpuMemoryObject>();   // null with no room: built all the same
+        GpuMemoryObject::build(gpuMemory[i], kGpuMemory[i][0], kGpuMemory[i][1]);
+    }
+
+    // The fixed commands and the eight-word header with twelve entries, uploaded to VRAM together.
+    uint32_t lists[0x100];
+    uint32_t* end = fixedCommands(lists, 0, 3);   // 0x003CCFF4
+    end = padList(lists, end, 8);
+    end = endCommands(end, true);
+    const uint32_t fixedWords = uint32_t(end - lists);
+    uint32_t* const state = end;
+    state[0] = 0;
+    state[1] = 0x000F0201;
+    state[2] = 0;
+    state[3] = 0x000F0202;
+    mem_clear(&state[4], 0x98);   // 0x00110490
+    state[5] = 0x823F0203;
+    uint32_t* entry = &state[4 + 0x98 / 4];
+    for (uint32_t i = 0; i < 12; ++i) {
+        entry[0] = i;
+        entry[1] = 0x803F0232;
+        entry[2] = entry[3] = entry[4] = entry[5] = 0;
+        entry += 6;
+    }
+    end = padList(state, entry, 8);
+    end = endCommands(end, true);
+    const uint32_t stateWords = uint32_t(end - state);
+    const uint32_t bytes = fixedWords * 4 + stateWords * 4;
+    GxAllocator* gx = GxAllocator::sInstance;   // 0x0070BB50
+    if (!gx)
+        originalFaults(0x001B7A10, "no graphics allocator: its VRAM is asked for through null");
+    const uint32_t vram = gx->allocateVram(bytes, 0x10, 2);   // 0x001B79FC
+    uint32_t next = 0;
+    if (fixedWords) {
+        fixedListVram = (vram + 15) & ~15u;
+        next = fixedListVram + fixedWords * 4;
+    } else {
+        fixedListVram = 0;
+    }
+    fixedListWords = fixedWords;
+    stateListVram = stateWords ? (next + 15) & ~15u : 0;
+    stateListWords = stateWords;
+    RenderMgr::uploadToVram(lists, kStackLists3ds, vram, bytes);   // 0x00504ED0
+
+    // The blend and depth commands of a state block of the blend's own, copied to the heap.
+    StateBlock blend;   // 0x003CBB00
+    blend.m00 = 1;
+    blend.m01 = 0;
+    blend.m02 = 0;
+    blend.m03 = 0xC;
+    blend.m05 = 0xD;
+    blend.m04 = 0;
+    blend.m06 = 0;
+    blend.m54 = 1;
+    blend.m55 = 0;
+    blend.m56 = 2;
+    end = blendCommands(blend, lists, false);   // 0x00561EB4
+    end = depthCommands(blend, end, true);      // 0x00562488
+    depthList = copyToHeap(lists, finishHeapList(lists, end));
+    depthListAt6 = depthList.block + 6;
+
+    // The depth and write mask commands of a block with depth writes and no color writes.
+    StateBlock mask;
+    mask.m54 = 1;
+    mask.m55 = 1;
+    mask.m56 = 4;
+    mask.m50 = 0;
+    end = depthCommands(mask, lists, true);
+    maskList = copyToHeap(lists, finishHeapList(lists, end));
+    m2C20 = 0;
+    m2C24 = 0;
+
+    if (!culling)
+        originalFaults(0x00133364, "no Culling thread: its vtable is read through null");
+    culling->start();   // slot +0x14
+    culling->m8C = 0;
+    sTail(this);
+}
+
+// 0x00133378
+void RenderSingleton::tail(RenderSingleton* self) {
+    (void)self;
+    EngineSingleton* engine = EngineSingleton::sInstance;   // 0x00712468
+    if (!engine)
+        originalFaults(0x00133380, "no engine singleton: its word at +0x1C is read through null");
+    if (engine->m1C == 0)
+        originalFaults(0x001333E8, "the engine singleton's +0x1C is null: the delegate is stored through it");
+    // The object at +0x1C is checked against a type (its slot +0x00, the static type 0x00726A44 made once behind the
+    // guard 0x00726A40), then given the delegate at +0x30 at its +0x18C.
+    notPorted(0x001333C8);
+}
+
+// 0x0012FDB4
+void RenderSingleton::onDelegate() { notPorted(0x0012FDB4); }
+
+}  // namespace display
+}  // namespace albw

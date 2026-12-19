@@ -82,8 +82,9 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
         'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sead/controller_wrapper.cpp', 'src/game/sdk/input_library.cpp', 'src/game/sdk/system_settings.cpp', 'src/game/sdk/game_coin_library.cpp', 'src/game/sdk/save_fs.cpp',
         'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp', 'src/game/graphics/viewport.cpp',
-        'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/engine/viewport_math.cpp',
-        'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.cpp', 'src/game/crt/float_to_s64.cpp']
+        'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp',
+        'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.cpp', 'src/game/crt/float_to_s64.cpp',
+        'src/game/effect/effect_holder.cpp']
 CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp', 'tests/objects/boot_ops.cpp',
                'tests/objects/render_ops.cpp', 'tests/objects/effect_ops.cpp',
                'tests/objects/resload_ops.cpp'] + GAME
@@ -145,6 +146,8 @@ SIZES = arm_original.HEAP + 0x500                  # the two screens' sizes, for
 SOUND = startup_sound.SOUND                       # the sound system's start
 SOUND_PTR = 0x00711F50                            # its instance and disposer
 IDENTITY = 0x007A96F0                             # the 3x4 identity the static initializer 0x005A8630 writes
+IDENTITY44 = 0x007A9860                           # and the 4x4 identity
+VECTORS3 = 0x007A9230                             # sead's Vector3f ex, ey, ez and zero, 12 bytes apart
 TASK_ROOT = 0x00103C10
 # The operations after the run that drive the Prepare Thread and the first task (thread_op).
 THREAD_OPS = ('send', 'quit', 'wait', 'qw', 'qw20', 'state', 'tbyte', 'treq', 'tentry', 'task', 'ins', 'lock', 'unlock',
@@ -174,11 +177,11 @@ LITERALS = ['sead::RootCalc', 'sead::SysCalc', 'sead::AppCalc', 'sead::TopRootDr
             'sead::TopAppDraw', 'sead::TopAppDrawFinal', 'sead::BtmRootDraw', 'sead::BtmSysDraw', 'sead::BtmAppDraw',
             'sead::BtmAppDrawFinal', 'sead::RightRootDraw', 'sead::RightSysDraw', 'sead::RightAppDraw',
             'sead::RightAppDrawFinal', 'Prepare Thread', 'NullFader', 'NullFaderTask', 'calcCore_', 'BackgroundLoad',
-            'Save', 'GameCoin']
+            'Save', 'GameCoin', 'Culling']
 # Texts that follow code without a zero byte before them, and the game threads' names (in their makers' literal pools;
 # "Save" is also elsewhere).
 TEXT_AT_CODE = {'NullFaderTask': 0x0048E904, 'calcCore_': 0x0048E38C, 'BackgroundLoad': 0x003AE98C, 'Save': 0x0025D4E4,
-                'GameCoin': 0x0034B328}
+                'GameCoin': 0x0034B328, 'Culling': 0x0025EE3C}
 # A 0x80-byte create argument copied from main's stack keeps what the stack held in its padding (the bytes after the
 # first, those after each entry's three, the three after +0x78): the test leaves them out.
 ARG_RESIDUE = [1, 2, 3] + [8 + 0x14 * e + 0x13 for e in range(4)] + [0x79, 0x7A, 0x7B]
@@ -553,6 +556,9 @@ class _Original:
         o.write(0x00715368, struct.pack('<4I', 0xFFFFFFFF, 0xFFFFFFFF, 0, 0))
         o.write(0x00725974, struct.pack('<4I', 0x006F5988, 0x005CB814, 0x006F599C, 0x006A8B52))
         o.write(IDENTITY, struct.pack('<12f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0))
+        # 0x005A8780: sead's 4x4 identity; 0x005A8D70 to 0x005A8DA4: its vectors zero, ex, ey and ez
+        o.write(IDENTITY44, struct.pack('<16f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1))
+        o.write(VECTORS3, struct.pack('<12f', 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0))
         self.sound.abandon()
         self.gfx.abandon()
         self.render.reset()
