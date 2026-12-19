@@ -35,6 +35,10 @@ struct GameTables {
     char musicNames[15][64];
     // The music name in 0x00257528's own code (its literal at 0x00257918).
     char musicName00257918[64];
+    // The second music machine's names: the 13 at 0x00711E68 (its static initializer 0x005CA1C4 sets only the words
+    // after them), and the text in 0x00295ABC's own code (its literal at 0x00295B54).
+    char machine2Names[13][64];
+    char machine2Text[64];
     // The room music's names (docs/sound.md, "Room music"): the field table's 27 at 0x007121C0, the group table's 37
     // at 0x007122D4 and the dungeon table's 12 at 0x00712390, with the entries the file leaves null filled as the
     // static initializer 0x005C1AE4 fills them; the dark field's three at the words 0x00711F58 to 0x00711F60; and the

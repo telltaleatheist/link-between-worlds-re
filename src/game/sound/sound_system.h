@@ -71,6 +71,26 @@ public:
     bool musicPlays(const sead::SafeString& name);
     // 0x005471AC (falling into 0x005471B4): the pool at +0x3C's anyLabelHas.
     bool soundLabelHas(const sead::SafeString& name);
+    // 0x00547224 (falling into 0x0054722C): the pool at +0x3C's anyIsSound.
+    bool poolHasSound(uint32_t id);
+    // 0x0058791C: whether the pool at +0x3C has the sound the archive names `name` (false when it has no such item).
+    bool soundPlays(const sead::SafeString& name);
+    // 0x00540980 (falling into 0x00540988): the second machine's busy.
+    bool musicBusy();
+    // 0x00296784 (falling into 0x0029678C): the second machine's markPlaying.
+    void markPlaying(const sead::SafeString& name);
+    // 0x002973C4 (falling into 0x002973CC): the second machine's runCall.
+    void runMusicCall(int32_t index);
+    // 0x002944C4 (falling into 0x002944CC): the second machine's playHeld.
+    void playMusicHeld(const sead::SafeString& name);
+    // 0x00259354: the second machine plays `name` (its play, with `frames` and no marks), then the first machine is
+    // told of it (0x00259384, nothing).
+    void playMusicFor(const sead::SafeString& name, int32_t frames);
+    // 0x004EB970 and 0x004EBFFC: the volume ramps of the sound players 4, 8, 9 and 10 (0x04000004 to 0x0400000A of
+    // +0x24) set to 1.0 over `frames` (converted as the VFP converts a float to an unsigned word), or to `value` over
+    // `frames`.
+    void raisePlayerVolumes(float frames);
+    void setPlayerVolumes(uint32_t frames, float value);
     // 0x0058843C: the dark field's rule of the room music: with the save's flags there, none of the three dark field
     // names playing and `room` of kind 1, whether its number and +0x08 are one of the places listed, each with its
     // flag clear (docs/sound.md, "Room music").

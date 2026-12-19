@@ -90,6 +90,13 @@ int32_t Object0070FB60::part10Kind() const {
     }
 }
 
+// 0x005568B0
+uint8_t Object0070FB60::part10Byte598() const {
+    if (!m10)
+        originalFaults(0x005568B4, "no part at +0x10");
+    return m10->m598;
+}
+
 // 0x00556E64
 bool Object0070FB60::part28Not1() const {
     if (!m28)

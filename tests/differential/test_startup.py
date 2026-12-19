@@ -1587,7 +1587,11 @@ SCMD_ROOTS = [(0x0032178C, 0x24), (0x003217B0, 0x50), (0x00321738, 0x54), (0x003
               (0x00293DC0, 368), (0x00258CA8, 36), (0x00295E40, 344), (0x00537D70, 68), (0x00523958, 132),
               (0x00257528, 1296), (0x00258CF4, 384), (0x00258ED4, 80), (0x00295D34, 268), (0x00540288, 124),
               (0x00540488, 124), (0x00556E64, 24), (0x00259CBC, 8), (0x00293CF0, 32), (0x00293DA0, 32),
-              (0x004CDF40, 72), (0x00540368, 8), (0x00540370, 92), (0x00120B44, 20), (0x00539000, 12)]
+              (0x004CDF40, 72), (0x00540368, 8), (0x00540370, 92), (0x00120B44, 20), (0x00539000, 12),
+              (0x00540980, 228), (0x00296784, 192), (0x002973C4, 36), (0x002944C4, 72), (0x00295ABC, 148),
+              (0x00296434, 96), (0x002960B4, 172), (0x002968E0, 172), (0x00296844, 148), (0x0029699C, 148),
+              (0x0058791C, 84), (0x00294D18, 176), (0x005568B0, 12), (0x004EB970, 112), (0x004EBFFC, 104),
+              (0x00320E80, 60), (0x00257A40, 40), (0x00547224, 120), (0x00259354, 52), (0x0048BCBC, 28)]
 
 
 def _before_stops(code, start, size):
@@ -1644,8 +1648,10 @@ def sound_commands(c):
     name (0x00297140) through its lists, and the third machine's start (0x00258F5C, also called alone) with the music's
     kinds by label (0x0025716C); the second machine's play (0x00294404), play by id (0x00293DC0) and stop by id
     (0x00295D34), the third machine's start now (0x00258CF4), start or wait (0x00258520), choice of state (0x00257528)
-    and the states' starts, each also called alone; nw::snd's sound calls answered by made-up sounds on both sides. The
-    words the commands may change, the handles and the second machine's nodes are compared after each."""
+    and the states' starts, each also called alone; the second machine's states' handlers, its four calls, busy, the
+    mark, the play held and the players' volumes (commands 2, 10, 12 and 13, and alone); nw::snd's sound calls answered
+    by made-up sounds on both sides. The words the commands may change, the handles, the second machine's nodes,
+    state and ramps and the players' volume ramps are compared after each."""
     one = lambda *ops: (NORMAL, list(ops))
     cases = [one('scmd 11 0', 'scmd 12 5', 'scmd ffffffff 0'),
              one('scmd 0 47', 'scmd 0 ffffffff', 'scmd 1 47', 'scmd 1 ffffffff', 'scmd 2 d', 'scmd 2 ffffffff',
@@ -1680,12 +1686,12 @@ def sound_commands(c):
              one(POPEN % 0x01000005, 'sring 1', 'sinfo 4000004 8', 'scmd 0 0'),   # +0x84 set: the player not asked
              one('popen 1 0 5 0 0 0 0 0', 'scmd 0 5'),                 # no archive: the lookup reads through null
              one(POPEN % 5, 'scmd 1 46'), one(POPEN % 5, 'scmd 1 0'),
-             one('scmd 2 0'), one('scmd 2 5'), one('scmd 2 c'),
+             one('scmd 2 0'), one(POPEN % 5, 'scmd 2 5'), one(POPEN % 5, 'scmd 2 c'),
              one('scmd 4 0'), one(POPEN % 5, 'scmd 4 7'),
              one('scmd 7 0'), one(POPEN % 5, 'scmd 7 4'), one(POPEN % 5, 'scmd 7 c'),        # (7, 4)
              one('scmd 8 ffffffff'), one('scmd 8 3'), one('scmd 9 0'),
-             one('scmd a 0'), one('scmd a 4'), one('scmd a 1'),        # (10, 4)
-             one('scmd c 0'), one('scmd d 0'), one(POPEN % 5, 'scmd e 0'),
+             one('scmd a 0'), one(POPEN % 5, 'scmd a 4'), one(POPEN % 5, 'scmd a 1'),        # (10, 4)
+             one('scmd c 0'), one(POPEN % 5, 'scmd d 0'), one(POPEN % 5, 'scmd e 0'),
              one('scmd 5 ffffffff', 'scmd 5 3', 'scmd 5 0', 'scmd 6 ffffffff', 'scmd 6 7fffffff', 'scmd 6 0',
                  'scmd 6 1', 'scmd 5 1', 'scmd f 0', 'scmd 10 0', 'scmd 10 5', 'scmd f 1'),
              # The marking: machines in each of the first three lists, one left in the fourth
@@ -1862,6 +1868,57 @@ def sound_commands(c):
     # The first machine's setBit (0x00259CC4, set_flag_of_96): a bit of the first word, then of the second (the
     # first word overwritten); -1 and 0x40; 0x3F and a negative
     cases += [one('sbit 3', 'sbit 21'), one('sbit ffffffff', 'sbit 40'), one('sbit 3f', 'sbit 80000000')]
+    # The second machine's part (docs/sound.md, "The second machine's handlers"): command 12's four calls and the
+    # indexes past them; command 10's mark over the first three lists; command 13's play held; command 2 past whether
+    # the name plays: busy or not (the first list, the second and third lists' waiting machines, held or not), the stop
+    # and the play; the states' handlers and the calls alone; 0x0058791C; and command 0's pool test (the user
+    # parameter's bit 2). 'popen c' and the prepare give the sound players 4, 8, 9 and 10 their volume ramps.
+    vol = ['popen c 1 5 0 0 0 0 0', 'pprep 100000', 'ssnd 0 0 1']
+    m0 = ['smove 0 0', 'sm3h 0 5']
+    cases += [one(*vol, *m0, 'scmd c 0', 'scmd c 1', 'scmd c 2', 'scmd c 3', 'scmd c 4', 'scmd c ffffffff'),
+              one(*vol, 'smove 1 0', 'sm3h 1 7', *m0, 'scmd c 0', 'scmd c 1', 'scmd c 2', 'scmd c 3'),
+              one(*vol, 'sid #2 7', 'sid #6 7', 'sid #7 7', *m0, 'scmd c 0', 'scmd c 1', 'scmd c 2', 'scmd c 3'),
+              one(p5, 'scmd c 0', 'scmd c 1', 'scmd c 2', 'scmd c 3'),
+              one(p5, 'smove 0 0', 'sm3h 0 5', 'smove 1 1', 'sm3h 1 5', 'smove 2 2', 'sm3h 2 5', 'smove 3 2',
+                  'sm3h 3 7', 'smove 4 3', 'sm3h 4 5', 'scmd a 1', 'scmd a 5'),
+              one(POPEN % 0xFFFFFFFF, 'smove 0 0', 'sm3h 0 5', 'scmd a 1'),
+              one(*vol, 'slab x', 'bsing 4000', 'sscene 0', 'smove 0 0', 'sm3h 0 5', 'smove 1 0', 'sm3 1 6a 1', 'sm3h 1 5', 'smove 2 0',
+                  'smove 3 0', 'sm3h 3 6', 'sm3 3 64 0', 'scmd d 0', 'scmd d 0'),
+              one(*vol, 'slab x', 'bsing 4000', 'sscene 0', 'smove 0 0', 'sm3h 0 5', 'sm3 0 66 1', 'scmd d 0'), one(*vol, 'slab x', 'bsing 4000', 'sscene 0', 'scmd d 0'),
+              one(p5, 'sm2w 1a4 0', 'smove 0 0', 'sm3h 0 5', 'scmd d 0'),
+              one(POPEN % 0xFFFFFFFF, 'scmd d 0'),
+              one(p5, *[op for a in range(1, 13) for op in ('scmd 2 %x' % a,)]),
+              one(p5, 'smove 0 0', 'sm3h 0 9', *['scmd 2 %x' % a for a in range(1, 13)]),
+              one(p5, 'smove 0 0', 'sm3 0 6a 1', 'sm3h 0 9', 'smove 1 2', 'sm3 1 40 5', 'sm3 1 44 3', 'sm2h 540988',
+                  'sm3 1 6a 1', 'sm2h 540988', 'smove 2 1', 'sm3 2 40 5', 'sm3 2 44 3', 'sm2h 540988',
+                  'sm3 2 44 0', 'sm2h 540988', 'sm3 2 64 1', 'sm3 2 44 3', 'sm2h 540988', 'scmd 2 1'),
+              one(p5, 'smove 0 1', 'sm3 0 40 5', 'sm3 0 44 3', 'scmd 2 3', 'smove 1 2', 'sm3h 1 6', 'sm3 1 44 2',
+                  'sm2h 540988', 'sm3 1 6a 1', 'sm2h 540988', 'sm3 0 6a 1', 'sm2h 540988'),
+              one(p5, 'smove 0 2', 'smove 3 2', 'smove 1 1', 'sm3 1 6a 1', 'sm3h 1 6', 'sm3 1 44 3', 'smove 2 1', 'sm2h 540988',
+                  'scmd 2 4'),
+              one(p5, 'scmd 2 0'), one(p5, 'smove 0 0', 'sm3h 0 9', *_room(7, 0), 'scmd 2 0')]
+    # the states' handlers: PlayerDown with +0x1A5 clear or set, the sound in the pool or not, the archive lacking it;
+    # PlayerDownResurge with Link's byte clear or set, with and without the players' ramps
+    cases += [one(*vol, 'slab x', 'bsing 4000', 'sscene 0', 'sm2st 1', 'sm2h 295abc', 'sm2w 1a5 1', 'sm2h 295abc', 'sm2h 295abc'),
+              one(*vol, 'sm2st 1', 'sm2w 1a5 1', 'sid ! 9', 'spool 1 9 0 0', 'sm2h 295abc', 'sm2s !', 'sm2s #8'),
+              one(p5, 'sm2st 1', 'sm2w 1a5 1', 'sid ! 9', 'spool 0 0 9 1', 'sm2h 295abc'),
+              one(p5, 'sm2st 1', 'sm2w 1a5 1', 'sid ! 9', 'spool 0 0 9 0', 'spool 1 8 0 0', 'sm2h 295abc'),
+              one(p5, 'slab x', 'bsing 4000', 'sscene 0', 'sm2st 1', 'sm2w 1a5 1', 'sid ! ffffffff', 'spool 1 5 0 0', 'sm2h 295abc', 'sm2s !'),
+              one(p5, 'slab x', 'bsing 4000', 'sscene 0', 'sm2st 1', 'sm2w 1a5 1', 'sid ! 9', 'spool 0 0 8 1', 'sm2h 295abc'),
+              one(*vol, 'sm2st 2', 'slink 1 0', 'slinkd 0', 'sm2h 296434', 'slinkd 1', 'sm2h 296434', 'sm2h 296434'),
+              one('popen 5 1 5 0 0 0 0 0', 'pprep 100000', 'sm2st 2', 'slink 1 0', 'slinkd 80', 'sm2h 296434'),
+              one(p5, 'sm2st 2', 'slink 1 0', 'slinkd 1', 'sm2h 296434'),
+              one(p5, 'slink 1 0', 'sm2h 296434'), one(p5, 'slink 0 0', 'sm2h 296434')]
+    # the calls alone, each with the name first, second or nowhere in the first list
+    calls = ['sm2h 2960b4', 'sm2h 29699c', 'sm2h 2968e0', 'sm2h 296844']
+    cases += [one(*vol, *m0, *calls), one(*vol, 'smove 1 0', 'sm3h 1 6', *m0, 'sid #2 5', 'sid #6 6', *calls),
+              one(p5, 'sid #2 7', 'sid #6 7', 'sid #7 7', *m0, *calls), one(p5, *calls)]
+    # command 0 with the user parameter's bit 2: the pool holding the sound (in use by its handle or +0x109, by +0xE0)
+    # or not
+    cases += [one(p5, 'sinfo 4000003 4', 'spool 1 5 0 0', 'scmd 0 3'),
+              one(p5, 'sinfo 4000003 4', 'spool 0 0 5 1', 'scmd 0 3'),
+              one(p5, 'sinfo 4000003 4', 'spool 0 0 5 0', 'spool 1 6 0 0', 'scmd 0 3'),
+              one(p5, 'sinfo 4000003 4', 'scmd 0 3'), one(p5, 'sinfo 4000003 c', 'scmd 0 3')]
     # The room's music (0x0053900C, 0x00539000): command 8 played through (the name found) or not, and row 0 of
     # commands 2, 4, 7 and 10; command 2's name playing (it ends) or not (on to 0x00540980)
     demo = _room(8, 0) + ['slab x']
@@ -1934,7 +1991,19 @@ SCMD_NODES3 = [(0x00293CFC, 'failed'), (0x00293D00, 'failed'), (0x00293D04, 'hel
                (0x00293DB0, 'failed'), (0x00293DB4, 'held')]
 # 0x004CDF40's one ported caller sets flag 0xA6 (bit 0xC2, never 0) on.
 SCMD_FLAG = [(0x004CDF58, 'held'), (0x004CDF78, 'held'), (0x004CDF7C, 'failed')]
-SCMD_WAIVE = SCMD_EMPTY + SCMD_THREE + SCMD_CALLER + SCMD_RING + SCMD_EMPTY2 + SCMD_STOPPERS + SCMD_HELD + \
+# The second machine's part. Every row of 0x007120E4 has a +4 of 0 or more (read from the player's code.bin), so
+# command 2's test of it never fails; a list whose count is above 0 while empty (as SCMD_EMPTY); 0x0029678C's index
+# test against the five lists (it runs over the first three); the second machine keeps four ramps, so 0x00296434's
+# test for a second never fails; 0x00294D18 tests +0x1A4 again with nothing between that changes it; 0x00320E80's
+# callers pass the players 4, 8, 9 and 10 (never below 0x04000000), and the prepare makes a volume ramp for every
+# sound player, so its test of the index against them never fails.
+SCMD_MACHINE2 = [(0x003218B4, 'failed'), (0x003218B8, 'failed'), (0x005409C0, 'held'), (0x00540A1C, 'held'),
+                 (0x002967F4, 'held'), (0x002960E4, 'held'), (0x00296910, 'held'), (0x00296878, 'held'),
+                 (0x002969D0, 'held'), (0x00294D58, 'held'), (0x0054725C, 'held'), (0x002967B8, 'failed'),
+                 (0x002967D0, 'failed'), (0x002967E0, 'failed'), (0x00296460, 'failed'), (0x00296464, 'failed'),
+                 (0x00296468, 'held'), (0x00294DA8, 'failed'), (0x00320E84, 'held'), (0x00320EA4, 'failed'),
+                 (0x00320EA8, 'held'), (0x00320EAC, 'failed')]
+SCMD_WAIVE = SCMD_MACHINE2 + SCMD_EMPTY + SCMD_THREE + SCMD_CALLER + SCMD_RING + SCMD_EMPTY2 + SCMD_STOPPERS + SCMD_HELD + \
     SCMD_TEXT + SCMD_NODES + SCMD_AFTER + SCMD_LISTS + SCMD_PLAY + SCMD_HELD2 + SCMD_EMPTY3 + SCMD_STATE + \
     SCMD_NODES3 + SCMD_FLAG
 

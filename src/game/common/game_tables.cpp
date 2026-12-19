@@ -17,6 +17,8 @@ constexpr uint32_t kSoundRows = 0x007120E4;
 constexpr uint32_t kSoundRowNames = 0x00711F90;
 constexpr uint32_t kMusicNames = 0x00711EB0;
 constexpr uint32_t kMusicName00257918 = 0x00257918;
+constexpr uint32_t kMachine2Names = 0x00711E68;
+constexpr uint32_t kMachine2Text = 0x00295B54;
 constexpr uint32_t kRoomFieldNames = 0x007121C0;
 constexpr uint32_t kRoomGroupNames = 0x007122D4;
 constexpr uint32_t kRoomDungeonNames = 0x00712390;
@@ -64,6 +66,11 @@ bool loadSoundNames(const uint8_t* code, std::size_t size) {
         if (!text(code, size, word(code, kMusicNames + 4 * i), gTables.musicNames[i]))
             return false;
     if (!text(code, size, kMusicName00257918, gTables.musicName00257918))
+        return false;
+    for (uint32_t i = 0; i < 13; ++i)
+        if (!text(code, size, word(code, kMachine2Names + 4 * i), gTables.machine2Names[i]))
+            return false;
+    if (!text(code, size, kMachine2Text, gTables.machine2Text))
         return false;
     return text(code, size, word(code, kSoundRowNames + 0x1C), gTables.soundName00711FB0);
 }

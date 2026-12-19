@@ -756,20 +756,20 @@ function it calls that is not ported; there ours stops the program naming it, as
 
 | Index | Command | What it does before its stop | Stops at (system) |
 |---|---|---|---|
-| 0 | `0x003217B0` | an argument below 0x47: the name at that index of `0x00711FC8`, its id from the archive (`0x00587FCC`: the archive player's data manager, `SoundLibrary::hasArchive` and `itemId`); an id of 0xFFFFFFFF ends it; then the ring (+0x40) checks whether it may start (`0x0025B970`, below) | `0x002DEB34` when it may (the ring's next free slot); in the check, `0x00547224` or `0x002DF174` by the sound's user parameter |
+| 0 | `0x003217B0` | an argument below 0x47: the name at that index of `0x00711FC8`, its id from the archive (`0x00587FCC`: the archive player's data manager, `SoundLibrary::hasArchive` and `itemId`); an id of 0xFFFFFFFF ends it; then the ring (+0x40) checks whether it may start (`0x0025B970`, below) | `0x002DEB34` when it may (the ring's next free slot); in the check, `0x002DF174` by the sound's user parameter (its bit 2 asks the sound system's pool, `0x00547224`, ALBW-181) |
 | 1 | `0x00321738` | an argument below 0x47: the ring's sounds of that name stopped (`0x0025BCAC`, below, ALBW-163) | none |
-| 2 | `0x0032181C` | an argument up to 12; 0 asks the first music machine for its name, the others copy row n's name of `0x007120E4` into a 64-character string | `0x00539000` for 0 (the first music machine), `0x00540A70` (the music: whether it is playing) |
+| 2 | `0x0032181C` | an argument up to 12; 0 asks the first music machine for the room's music (`0x00539000`, ALBW-126), the others copy row n's name of `0x007120E4` into a 64-character string; nothing when the name plays already (`0x00540A70`); otherwise, when the second machine is busy (`0x00540980`, below) and the row's +4 is 0 or more, the music stopped as command 3 stops it with that many frames, then the name played over the row's +8 frames (`0x00259354`: the second machine's play with no marks, then the first machine's `0x00259384`, nothing) | none |
 | 3 | `0x00321800` | an argument of 0 or more: `0x00297298`, the second music machine's stop of its third machines (`0x00296D70`, all of them, any music, the held ones kept, over the argument's frames; below, ALBW-177) | none |
-| 4 | `0x0032140C` | as 2; then the second music machine's play by name (`0x00297138`, the same code as `0x004EA120`) | `0x00539000` for 0 |
+| 4 | `0x0032140C` | as 2; then the second music machine's play by name (`0x00297138`, the same code as `0x004EA120`) | none |
 | 5 | `0x00321610` | an argument of 0 or more: the sound system's +0x74 set to 1 above 0, else 0 | none |
 | 6 | `0x0032153C` | the same for +0x76 | none |
-| 7 | `0x00321690` | as 2; then `0x004EBB28` with the row's third word: the second music machine's play (`0x00294404`, below, ALBW-177) | `0x00539000` for 0 |
-| 8 | `0x00321634` | (an argument below 0 taken as 0) `0x004EC4FC`: a 64-character string made (`0x00689024`) | `0x0053900C` (the first music machine: the room's music) |
+| 7 | `0x00321690` | as 2; then `0x004EBB28` with the row's third word: the second music machine's play (`0x00294404`, below, ALBW-177) | none |
+| 8 | `0x00321634` | (an argument below 0 taken as 0) `0x004EC4FC`: a 64-character string made (`0x00689024`) | none |
 | 9 | `0x00321560` | `0x004EB4A4`: with the sound system's +0x7B clear, +0x7F set; otherwise the music stopped as command 3 stops it (`0x002972A0` with 0) | as 3 |
-| 10 | `0x00321570` | as 2 | `0x00539000`, `0x00296784` (the second music machine) |
+| 10 | `0x00321570` | as 2; then the third machines of the second machine's first three lists that play the name marked (+0x38 gets 0x100; `0x00296784`, below) | none |
 | 11 | `0x00321650` | `0x00296A38`: every third machine in the second machine's first three lists marked (+0x38 gets 0x200, +0x6C 1) | none |
-| 12 | `0x003213FC` | | `0x002973C4` (the second music machine) |
-| 13 | `0x003214AC` | an argument of 0 | `0x002944C4` (the second music machine, with the name at `0x00711FB0`) |
+| 12 | `0x003213FC` | the second machine's call of that index (`0x002973C4`, below): its delegates 0 to 3; nothing for another | none |
+| 13 | `0x003214AC` | an argument of 0: the second machine's play held (`0x002944C4`, below) with the name at `0x00711FB0` | none |
 | 14 | `0x003214F4` | an argument of 0: `0x004EA120`, the second music machine's play by name (`0x00297140`, below) with the same name | none |
 | 15 | `0x00321678` | the sound system's +0x80 cleared | none |
 | 16 | `0x00321660` | and set | none |
@@ -1032,6 +1032,62 @@ telepathy label in pool entries in use or not, cut at 63 characters; the dark fi
 flags set and clear; a name the archive lacks; the Mapdata lookup at its edges; no string; and the stops. The answer,
 the name and the sound commands' words are compared after each, and every branch of the functions is covered (the
 waivers name what no input reaches). startup_sound_commands runs commands 8 and row 0 through.
+
+### The second machine's handlers, ported (ALBW-181)
+
+In `src/game/sound/music_machine2.cpp`, tested against the original's code. The names are the table at `0x00711E68`
+(13, read from the player's code.bin; its static initializer `0x005CA1C4` sets only the words after it) and the text in
+`0x00295ABC`'s code (`0x00295B54`).
+
+**The states** (the second machine's handler table at `0x006A36D0`):
+- PlayerDown (`0x00295ABC`): nothing while +0x1A5 is clear. Once it is set, it waits until the sound system's pool no
+  longer has the sound the text names (`0x0058791C`: the archive's id, then `0x0054722C` over the pool's second list,
+  each entry by `0x0052EF04`; a name the archive lacks counts as gone). Then it plays name 8 (`0x00294404`: the start waits 30
+  frames, no marks), goes back to Normal and clears +0x1A5.
+- PlayerDownResurge (`0x00296434`): waits for Link's object's +0x10 byte +0x598 (`0x005568B0`; what it is in play is
+  not traced). Then the second ramp (+0x178's) is set to 1.0 over 60 frames, the state goes back to Normal, and the
+  sound players 4, 8, 9 and 10 have their volume ramps raised to 1.0 over 60 frames (`0x004EB970`, the frames converted
+  from the float 60.0).
+
+What sets +0x1A5, or changes the state to either one, is not ported (callers not traced in this story).
+
+**The calls** (the delegates at +0xE8, from the table at `0x006A36F8`; command 12 picks one by its argument through
+`0x002973C4`/`0x002973CC`, nothing for 4 or more). Each takes the first machine of the first list that plays a name of
+the table (`0x00537DB4`):
+- 0 (`0x002960B4`, name 2) and 2 (`0x002968E0`, name 7): its track 1 lowered to 0.0 and track 2 raised to 1.0
+  (`0x00258038`), over 30 frames (120 for call 2).
+- 1 (`0x0029699C`, name 6) and 3 (`0x00296844`, name 7): one added to its +0x3C.
+
+**Busy** (`0x00540980`/`0x00540988`, command 2): a machine of the first list not held, or one of the third or second
+list that is not held and waits to start (`0x00537D70`).
+
+**The mark** (`0x00296784`/`0x0029678C`, command 10): every machine of the first three lists that plays the name's id
+(`0x00537E04`) gets +0x38's 0x100; nothing when the archive lacks the name.
+
+**The play held** (`0x002944C4`/`0x002944CC`, command 13): a name the archive lacks sets +0x128's 0x10. Otherwise
+`0x00294D18`, while +0x1A4 is set, does four things:
+1. Pauses every machine of the first list that is not held, over 10 frames (`0x00257A40`: once, marked at +0x66;
+   nothing is paused for a handle with no sound).
+2. Sets +0x128's 0x10.
+3. Plays the id held (`0x00293DC0`).
+4. Sets the four players' volume ramps to 0.0 over 10 frames (`0x004EBFFC`).
+
+**The players' volumes** (`0x00320E80`, on the sound system's +0x24). For a player id from 0x04000000 up to +0x1C's
+count, it sets that player's ramp from the array at +0x16C over the frames. Any other id does nothing.
+
+**The pool test in the ring's check** (`0x0025B970`): with the user parameter's bit 2, the start is refused while the
+pool has the sound (`0x00547224`); otherwise it goes on to bit 3's call.
+
+**Tests.** startup_sound_commands runs:
+- commands 2, 10, 12 and 13 through, with the machines in each list, held or not, waiting or not, and the names
+  playing or not;
+- the states' handlers and the calls alone, with +0x1A5 clear and set, the pool holding the sound or not and the
+  archive lacking it, and Link's byte clear and set;
+- the players' ramps with 5 and 12 sound players;
+- command 0's pool test.
+
+It compares the second machine's state, +0x1A4 and +0x1A5, its second ramp and the four players' volume ramps, along
+with the words it already compared.
 
 ## The library on the PC (ALBW-146)
 

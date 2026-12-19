@@ -151,12 +151,6 @@ MusicMachine2::MusicMachine2() : root(1.0f, 0) {
 }
 
 void MusicMachine2::execute00293F30() {}   // 0x00293F30: does nothing
-void MusicMachine2::execute00295ABC() { notPorted(0x00295ABC); }
-void MusicMachine2::execute00296434() { notPorted(0x00296434); }
-void MusicMachine2::call002960B4() { notPorted(0x002960B4); }
-void MusicMachine2::call0029699C() { notPorted(0x0029699C); }
-void MusicMachine2::call002968E0() { notPorted(0x002968E0); }
-void MusicMachine2::call00296844() { notPorted(0x00296844); }
 
 // 0x00106714
 MusicMachine1::MusicMachine1(uint32_t address3ds) : part78(address3ds + 0x78) {

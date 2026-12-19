@@ -494,6 +494,23 @@ std::string soundCmdAfter() {
     }
     image.at(addr(m2) + 0x128).u32(0, m2->m128);
     image.at(addr(m2) + 0x1A8).u32(0, m2->m1A8);
+    image.at(addr(m2) + 0xC4).u32(0, m2->state.count);
+    image.at(addr(m2) + 0xC4).u8(4, uint8_t(m2->state.current));
+    image.at(addr(m2) + 0xC4).u8(5, uint8_t(m2->state.previous));
+    image.at(addr(m2) + 0x1A4).u8(0, m2->m1A4);
+    image.at(addr(m2) + 0x1A4).u8(1, m2->m1A5);
+    auto ramp = [&image](const albw::sound::Ramp* r, uint32_t at) {
+        image.at(at + 4).f32(0, r->value);
+        image.at(at + 4).f32(4, r->target);
+        image.at(at + 4).f32(8, r->step);
+        image.at(at + 4).u32(0xC, r->frames);
+    };
+    if (m2->ramps.ptrNum > 1)
+        ramp(m2->ramps.at(1), sead::Heap::address3ds(m2->ramps.work) + albw::sound::Ramp::k3dsSize);
+    const auto& volumes = sys->part24->volumes;
+    for (int32_t i : {4, 8, 9, 10})
+        if (i < volumes.ptrNum)
+            ramp(volumes.at(i), sead::Heap::address3ds(volumes.work) + uint32_t(i) * albw::sound::Ramp::k3dsSize);
     const albw::sound::MusicMachine1* m1 = sys->machine1;
     for (uint32_t i = 0; i < 3; ++i)
         image.at(addr(m1) + 0x58).u32(4 * i, m1->m58[i]);
@@ -536,6 +553,11 @@ std::string musicName(const std::string& spec) {
         } else if (spec[i] == '$' && i + 1 < spec.size()) {
             out += albw::gameTables().roomTexts[std::strtoul(spec.substr(i + 1, 1).c_str(), nullptr, 16)];
             ++i;
+        } else if (spec[i] == '#' && i + 1 < spec.size()) {
+            out += albw::gameTables().machine2Names[std::strtoul(spec.substr(i + 1, 1).c_str(), nullptr, 16)];
+            ++i;
+        } else if (spec[i] == '!') {
+            out += albw::gameTables().machine2Text;
         } else {
             out += spec[i];
         }
@@ -1300,6 +1322,8 @@ int main() {
             albw::sound::MusicMachine2* m2 = albw::sound::SoundSystem::sInstance->machine2;
             if (n == 0x1A4)
                 m2->m1A4 = uint8_t(m);
+            else if (n == 0x1A5)
+                m2->m1A5 = uint8_t(m);
             else if (n == 0x128)
                 m2->m128 = uint32_t(m);
             else
@@ -1401,6 +1425,31 @@ int main() {
                                        : albw::sound::MusicMachine1::roomMusic(buffered, int32_t(uint32_t(n)));
             answer = hex(chosen ? 1 : 0) + ":" + name.cstr();
             blocks = soundCmdAfter();
+        } else if (op == "sm2h") {   // the second machine's function at n called alone
+            albw::sound::MusicMachine2* m2 = albw::sound::SoundSystem::sInstance->machine2;
+            answer = "-";
+            switch (uint32_t(n)) {
+            case 0x00295ABC: m2->execute00295ABC(); break;
+            case 0x00296434: m2->execute00296434(); break;
+            case 0x002960B4: m2->call002960B4(); break;
+            case 0x0029699C: m2->call0029699C(); break;
+            case 0x002968E0: m2->call002968E0(); break;
+            case 0x00296844: m2->call00296844(); break;
+            case 0x00540988: answer = hex(m2->busy() ? 1 : 0); break;
+            default:
+                std::fprintf(stderr, "startup_cli: sm2h: not one of the second machine's functions\n");
+                return 2;
+            }
+            blocks = soundCmdAfter();
+        } else if (op == "sm2st") {   // the second machine's state changed to n
+            albw::sound::SoundSystem::sInstance->machine2->state.changeState(int32_t(uint32_t(n)));
+            blocks = soundCmdAfter();
+        } else if (op == "sm2s") {   // 0x0058791C with the name
+            answer = hex(albw::sound::SoundSystem::sInstance->soundPlays(sead::SafeString(musicName(word).c_str())) ? 1 : 0);
+        } else if (op == "slinkd") {   // Link's +0x10 with its byte +0x598 n
+            static albw::Object0070FB60::Part10 part10;
+            part10.m598 = uint8_t(n);
+            albw::Object0070FB60::sInstance->m10 = &part10;
         } else if (op == "sdark") {   // the dark field's rule for the room of 'sscene'
             answer = hex(albw::sound::SoundSystem::sInstance->darkFieldRoom(albw::Object00709DF8::sInstance->room) ? 1 : 0);
         } else if (op == "seng") {   // the engine singleton's byte +0x25

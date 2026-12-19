@@ -71,6 +71,7 @@ struct Object0070FB60 {
             int32_t m28 = 0;   // +0x28
         };
         Part40C part40C;   // +0x40C
+        uint8_t m598 = 0;  // +0x598
     };
     struct Part28 {
         float m04 = 1.0f;   // +0x04
@@ -80,6 +81,10 @@ struct Object0070FB60 {
 
     // 0x00537B38 (falling into 0x00537B48): +0x10's +0x40C's +0x28 as a kind: 2 to 5 give 0 to 3, any other 4.
     int32_t part10Kind() const;
+
+    // 0x005568B0: +0x10's byte +0x598 (what it is in play is not traced: the second music machine's PlayerDownResurge
+    // waits for it).
+    uint8_t part10Byte598() const;
 
     // 0x00556E64: whether +0x28's +0x04 is not exactly 1.0 (its bits compared).
     bool part28Not1() const;

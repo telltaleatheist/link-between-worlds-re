@@ -217,6 +217,9 @@ public:
     // 0x0052EF94: whether it is in use (+0x109 set, or its handle holding a sound) and the archive's label for its
     // +0xE0, cut to 63 characters, has `name` in it (sead's include); false with no label.
     bool labelHas(const sead::SafeString& name) const;
+    // 0x0052EF04 (the same code as RingEntry::isSound): whether it is the sound `id`: in use (+0x109 set, or its handle
+    // holding a sound), and `id` is either its handle's sound's (+0xE0 when the handle holds none) or its +0xE4.
+    bool isSound(uint32_t id) const;
     // The entry a node of Pool107AF8's lists belongs to (their offset, 8, is the node's place).
     static Entry109A64* entryOf(sead::ListNode* n) { return static_cast<sead::TListNode<Entry109A64>*>(n)->data; }
 
@@ -269,6 +272,9 @@ public:
 
     // 0x005471B4: whether an entry of the second list has `name` in its label (labelHas).
     bool anyLabelHas(const sead::SafeString& name);
+    // 0x0054722C (through 0x00547224 on the sound system): whether an entry of the second list is the sound `id`
+    // (isSound).
+    bool anyIsSound(uint32_t id);
 
     sead::ObjArray<Entry109A64> entries;   // +0x00
     sead::OffsetList list14;               // +0x14
@@ -473,6 +479,10 @@ public:
 
     // 0x00320F90: a volume ramp for each sound player, each calling the player's volume through a delegate.
     void buildPlayerVolumes();
+    // 0x00320E80: the volume ramp of the sound player `id` (0x04000000 and up, below +0x1C's count of them) set to
+    // `value` over `frames`; nothing for another id. A player past `volumes` has no ramp, and the original sets one
+    // through null there.
+    void setPlayerVolume(uint32_t id, uint32_t frames, float value);
 
     sead::ObjArray<Ramp> volumes;                                     // +0x16C
     sead::ObjArray<PlayerVolume> playerVolumes;                       // +0x180
@@ -699,8 +709,9 @@ public:
     // such sound or the start is refused. Ported up to the ring's check (0x0025B970).
     // `ring` is the singleton's +0x40, read only once the id is known.
     static uint32_t startByName(Ring106FC4* ring, const sead::SafeString& name);
-    // 0x0025B970: whether the sound `id` may start, by its player and its user parameter (the archive's answers); ported
-    // up to the calls the parameter's bits 2 and 3 lead to (0x00547224, 0x002DF174).
+    // 0x0025B970: whether the sound `id` may start, by its player and its user parameter (the archive's answers; with
+    // its bit 2, not while the sound system's pool has the sound); ported up to the call its bit 3 leads to
+    // (0x002DF174).
     bool mayStart(uint32_t id);
     // 0x0025BCAC: the sounds of the list that are the archive's item `name` stopped (stopById); nothing when the
     // archive has no such item. `ring` is the singleton's +0x40, read only once the id is known.

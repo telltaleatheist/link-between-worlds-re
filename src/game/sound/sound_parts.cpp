@@ -387,6 +387,16 @@ void Part107C90::buildPlayerVolumes() {
     }
 }
 
+// 0x00320E80
+void Part107C90::setPlayerVolume(uint32_t id, uint32_t frames, float value) {
+    if (id < 0x04000000u || uint32_t(playerCount + 0x04000000u) <= id)
+        return;
+    Ramp* ramp = atOrNull(volumes, id - 0x04000000u);
+    if (!ramp)
+        originalFaults(0x0010C7F8, "a sound player with no volume ramp");
+    ramp->set(value, frames);
+}
+
 // 0x0048CD0C
 bool Part1095EC::appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* heap) {
     if (!holder->heap)

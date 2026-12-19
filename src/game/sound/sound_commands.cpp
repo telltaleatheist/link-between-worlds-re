@@ -279,7 +279,8 @@ bool Ring106FC4::mayStart(uint32_t id) {
     }
     const uint32_t param = system->soundUserParam(id);
     if (param & 4) {
-        notPorted(0x00547224);   // the singleton asked about the sound (its answer refuses the start when not 0)
+        if (system->poolHasSound(id))
+            return false;
     } else if ((param & 1) && id != 0xFFFFFFFFu && list58.count != 0) {
         for (sead::ListNode* n = list58.startEnd.next; n != &list58.startEnd; n = n->next)
             if (entryOf(n)->isSound(id))
@@ -339,6 +340,34 @@ bool RingEntry::isSound(uint32_t id) const {
     else if (!handle)
         originalFaults(0x0057D86C, "an entry with no handle");
     return own == id || mE4 == id;
+}
+
+// 0x0052EF04, for the pool's entries.
+bool Entry109A64::isSound(uint32_t id) const {
+    bool inUse = m108[1] != 0;   // +0x109
+    if (!inUse) {
+        if (!handle)
+            originalFaults(0x0057D86C, "an entry with no handle");
+        inUse = handle->attached();
+    }
+    if (!inUse)
+        return false;
+    uint32_t own = uint32_t(mE0);
+    if (handle && handle->attached())
+        own = soundLibrary().soundId(*handle->sound);
+    else if (!handle)
+        originalFaults(0x0057D86C, "an entry with no handle");
+    return own == id || uint32_t(mE4) == id;
+}
+
+// 0x0054722C
+bool Pool107AF8::anyIsSound(uint32_t id) {
+    if (list24.count == 0)
+        return false;
+    for (sead::ListNode* n = list24.startEnd.next; n != &list24.startEnd; n = n->next)
+        if (Entry109A64::entryOf(n)->isSound(id))
+            return true;
+    return false;
 }
 
 // 0x00110DB8, falling into 0x00110DDC.
@@ -1021,9 +1050,13 @@ void Commands107D38::command0032181C(int32_t arg) {
     sead::FixedSafeString<64> name;
     if (!roomOrRowName(name, arg))
         return;
-    if (system(0x00540A70).musicPlays(sead::SafeString(name.cstr())))
+    const sead::SafeString music(name.cstr());
+    if (system(0x00540A70).musicPlays(music))
         return;
-    notPorted(0x00540980);   // whether the second machine is busy; then 0x00297298 and 0x00259354 with the row
+    const SoundCommandRow& row = gameTables().soundRows[arg];
+    if (system(0x00540980).musicBusy() && row.m04 >= 0)
+        system(0x00297298).stopMusic(row.m04);
+    system(0x00259364).playMusicFor(music, row.m08);
 }
 
 // 0x00321800
@@ -1082,20 +1115,20 @@ void Commands107D38::command00321570(int32_t arg) {
     sead::FixedSafeString<64> name;
     if (!roomOrRowName(name, arg))
         return;
-    notPorted(0x00296784);
+    system(0x00296784).markPlaying(sead::SafeString(name.cstr()));
 }
 
 // 0x00321650
 void Commands107D38::command00321650(int32_t) { system(0x00296A38).markMachines(); }
 
 // 0x003213FC
-void Commands107D38::command003213FC(int32_t) { notPorted(0x002973C4); }
+void Commands107D38::command003213FC(int32_t arg) { system(0x002973C4).runMusicCall(arg); }
 
 // 0x003214AC
 void Commands107D38::command003214AC(int32_t arg) {
     if (arg != 0)
         return;
-    notPorted(0x002944C4);   // with the name at 0x00711FB0
+    system(0x002944C4).playMusicHeld(sead::SafeString(gameTables().soundName00711FB0));
 }
 
 // 0x003214F4

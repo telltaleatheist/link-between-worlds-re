@@ -53,6 +53,9 @@ public:
     // set, `frames` (at least 1) is kept at +0x44; otherwise `frames` above 0 is kept there, and with 0 or less the
     // sound it has set up is started (the library's startPrepared) and its state chosen.
     void startOrWait(int32_t frames);
+    // 0x00257A40: unless paused already (+0x66), the sound its handle holds paused over `frames` (none: nothing) and
+    // +0x66 set.
+    void pauseFor(int32_t frames);
     // 0x00257528: once a sound is started: +0x64 marks whether it started, the words +0x40 to +0x5C are reset, the
     // stream's loop read (+0x6B, +0x62, +0x50), and, unless held (+0x6A), a state chosen from the music's name, the
     // room and the engine (docs/sound.md, "The music's states"); then the sound paused once (+0x65) when a machine of
@@ -112,13 +115,38 @@ public:
     static constexpr uint8_t kStateCount = 3;
     MusicMachine2();
 
+    // 0x00293F30 (Normal): nothing.
     void execute00293F30();
+    // 0x00295ABC (PlayerDown): once +0x1A5 is set and the sound named by the text in its code (read from the player's
+    // code.bin) is not in the sound system's pool, the name 8 of 0x00711E68 played (play, 30 frames, no marks), the
+    // state changed to Normal and +0x1A5 cleared.
     void execute00295ABC();
+    // 0x00296434 (PlayerDownResurge): once Link's object answers part10Byte598, the second ramp (+0x178's) set to 1.0
+    // over 60 frames, the state changed to Normal and the sound players' volumes raised over 60 frames.
     void execute00296434();
+    // 0x002960B4 and 0x002968E0 (the delegates 0 and 2): the first machine of the first list that plays the name 2
+    // (7 for 0x002968E0) of 0x00711E68 gets its track 1 lowered to 0.0 and its track 2 raised to 1.0, over 30 frames
+    // (120).
     void call002960B4();
-    void call0029699C();
     void call002968E0();
+    // 0x0029699C and 0x00296844 (the delegates 1 and 3): the first machine of the first list that plays the name 6
+    // (7 for 0x00296844) of 0x00711E68 gets one added to its +0x3C.
+    void call0029699C();
     void call00296844();
+    // 0x00540988: whether the music is busy: a machine of the first list not held (anyUnheld), or one of the third or
+    // second list not held and waiting to start (MusicMachine3::waiting).
+    bool busy();
+    // 0x0029678C: every machine of the first three lists that plays the archive's item `name` marked (+0x38's 0x100);
+    // nothing when the archive has no such item.
+    void markPlaying(const sead::SafeString& name);
+    // 0x002973CC: the delegate `index` (0 to 3) called; nothing for another index.
+    void runCall(int32_t index);
+    // 0x002944CC: the archive's item `name` played held (playIdHeld); no such item sets +0x128's 0x10.
+    void playHeld(const sead::SafeString& name);
+    // 0x00294D18: while +0x1A4 is set, the machines of the first list not held paused over 10 frames (pauseFor),
+    // +0x128's 0x10 set, the sound `id` played held (playId), and the sound players' volumes set to 0.0 over 10
+    // frames.
+    void playIdHeld(uint32_t id);
     // 0x00296A40: every third machine in the first three lists marked (+0x38 |= 0x200, +0x6C = 1).
     void markListed();
     // 0x00296D70: the third machines that play `which` (any for -1) and that `mask` picks by their kinds (+0x38; all
