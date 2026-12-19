@@ -27,7 +27,8 @@ with a hook that answers and logs, and resload_ops.cpp has the same objects on o
   'ldefault d'      the file-device manager's default device: 'v<i>', 'main' or '0'
   'fload k path dev h h2 al lal buf'   the factory loader on a factory of kind k ('n' the load's own, 'b' .bch, 'c' .ctpk,
                     'd' the manager's default), its argument's device ('0' none: the file-device manager's, 'any',
-                    'z', 'd<r>', 'v<i>'), heaps ('r' or '0'), alignment, read alignment and buffer ('b' the block, '0')
+                    'z', 'd<r>', 'v<i>'), heaps ('r' or '0'), alignment, read alignment and buffer ('b' the block, '0');
+                    a ninth word the buffer's size (0x66 without)
   'lnew k h al [c]' the slot +0x1C of a factory of kind k, in heap h at alignment al; with c, slot 0's heap made the
                     current heap meanwhile (0x0010983C)
   'ldel'            the last resource made deleted (its slot +0x0C)
@@ -35,12 +36,36 @@ with a hook that answers and logs, and resload_ops.cpp has the same objects on o
   'lidx hay needle' 0x006919D8 ('=': the needle is the haystack's own text); 'ldrive path' 0x0049B1BC; 'lnodrive path' 0x0049B2D0, into a string of 32 or 256 bytes
                     filled with 'Q' first: the answer and every byte of the string
   'lfind name s'    0x001E1064 for `name` in slot s
+The file devices over the dump's RomFS (nn::fs answered by startup_romfs.py), on the resource root's 'any' device and
+the "ctr" device it holds ('any', 'ctr'; 'main' the file-device manager's main device), with a file handle (HANDLE)
+and a read buffer (RBUF, 0x8000 bytes filled with 0xEE first) of the test's own:
+  'cex path dev'    0x00489CE0 on dev: what it returns and the byte it answers (0x55 when it writes none)
+  'cfind path'      0x0057DE78 on the 'any' device: the device found
+  'cavail dev'      0x0057D224 on dev
+  'cperm dev p'     dev's access byte (+0x4C) set to p
+  'copen path mode' the "ctr" device's slot +0x2C into a fresh handle, which then holds the device it gives and the
+                    "ctr" device (+0x10, +0x14, as 0x00489D04 sets them): the device, sead's mode kept (+0x34) and
+                    whether a file is open
+  'chd dev'         the handle's device (+0x10) set to dev ('0' none)
+  'csize'           the "ctr" device's slot +0x48 on the handle: what it returns and the size (aaaaaaaa unwritten)
+  'cread n o'       its slot +0x34 for n bytes into RBUF, with a place for the count (o 1) or none (o 0): what it
+                    returns, the count and the CRC-32 of RBUF's first n bytes
+  'ctry n div f'    0x00489F74 with the handle's piece size div: f '-' or letters, 'o' no place for the count, 'b'
+                    no buffer, 'h' no handle; answered as 'cread'
+  'cclose'          its slot +0x30 on the handle
+  'cdrop'           the handle's destructor (0x0048A218): its two devices after
+  'cload path dev buf size h al div'   0x00489F08 on dev with a read's argument: the path, the buffer ('b' the
+                    block 'lbuf' made, '0' none) and its size, the heap ('r' slot 0's, '0'), the alignment and the
+                    piece size: the bytes ('n' a block it made, 'b', '0'), the words it gives back and the CRC-32 of
+                    the bytes read; dev '!<dev>' calls the device's slot +0x28 itself, past 0x00489F08's checks
+  'rq tag v...'     answers queued for the RomFS's calls (startup_romfs.py)
   'ldev name i'     0x001E2444 for `name` and record i
 
 Each answers with what was returned and what the stand-ins were asked (the factory: the argument's texts, words and
 heaps as labels, the current heap and the root's lock count; a device: its label and the path), then every slot's
 count, room and entries. Resources the loader makes are named r0, r1, ... in the order they are first seen, with their
 words; every block an operation makes is compared byte for byte (block_compare.py)."""
+import binascii
 import struct
 
 import arm_original
@@ -48,7 +73,8 @@ import block_compare
 import startup_sound
 
 OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lrec', 'lzdev', 'lany', 'lload', 'lfind', 'ldev', 'lbuf',
-       'lread', 'lmount', 'ldefault', 'fload', 'lnew', 'ldel', 'lidx', 'ldrive', 'lnodrive', 'lfill', 'lfrom')
+       'lread', 'lmount', 'ldefault', 'fload', 'lnew', 'ldel', 'lidx', 'ldrive', 'lnodrive', 'lfill', 'lfrom',
+       'cex', 'cfind', 'cavail', 'cperm', 'copen', 'chd', 'csize', 'cread', 'ctry', 'cclose', 'cdrop', 'cload', 'rq')
 ROOT_PTR = 0x00712538
 LOAD, FIND, FIND_DEVICE = 0x001E1EDC, 0x001E1064, 0x001E2444
 THREAD_MGR = 0x00715430
@@ -71,7 +97,12 @@ MDEV, MDEV_SIZE, NMDEV = L + 0x3400, 0x80, 4
 FACTORIES = L + 0x3800   # a word each: the factory's vtable
 OUT = L + 0x3900         # the helpers' string: its three words, then its characters
 ARG, PATH, ARCH, NAME = L + 0x4000, L + 0x4100, L + 0x4200, L + 0x4300
-AREA = 0x5000
+HANDLE, LARG, WORDS = L + 0x4400, L + 0x4500, L + 0x4600
+RBUF, RBUF_SIZE = L + 0x8000, 0x8000
+AREA = 0x10000
+HANDLE_VT = 0x006F4EA8
+IS_EXIST, FIND_SUB, AVAILABLE, TRY_READ, HANDLE_DTOR, TRY_LOAD = (0x00489CE0, 0x0057DE78, 0x0057D224, 0x00489F74,
+                                                               0x0048A218, 0x00489F08)
 MODES = 'xafp'
 
 
@@ -191,10 +222,12 @@ class ResLoad:
         before = self._used()
         self.watch.clear()
         self.watch.start()
+        self.orig.rom.watch = self.watch
         try:
             got = fn()
         finally:
             self.watch.stop()
+            self.orig.rom.watch = None
         self.orig.bl = block_compare.blocks_line(self.orig.o, self.watch, sorted(self._used() - before))
         return got
 
@@ -219,6 +252,9 @@ class ResLoad:
             return 'any'
         if d == ZDEV:
             return 'z'
+        anyd = self.orig.u32(self._root() + ANY)
+        if anyd and self.orig.u32(anyd + 0x50) and d == self.orig.u32(self.orig.u32(anyd + 0x58)):
+            return 'ctr'
         if MDEV <= d < MDEV + NMDEV * MDEV_SIZE and (d - MDEV) % MDEV_SIZE == 0:
             return 'v%d' % ((d - MDEV) // MDEV_SIZE)
         if d == self.orig.u32(self.orig.u32(FDM) + 0x20):
@@ -350,8 +386,9 @@ class ResLoad:
             heap = {'r': o.u32(root + SLOTS), '0': 0}
             self._string(ARG + 0x2C, 'World', ARCH)   # first: a long path runs on over it
             self._string(ARG, path if path != '-' else '', PATH)
+            size = int(words[8], 16) if len(words) > 8 else 0x66
             o.o.write(ARG + 8, struct.pack('<9I', heap[h], heap[h2], int(al, 16), int(lal, 16),
-                                           self.buf if buf == 'b' else 0, 0x66, 0, device, 0x77))
+                                           self.buf if buf == 'b' else 0, size, 0, device, 0x77))
             o.o.write(ARG + 0x34, bytes([7, 4, 0, 0, 0]))
             self.log = []
             fac = FACTORIES + 4 * 'nbcd'.index(k)
@@ -398,6 +435,11 @@ class ResLoad:
             o.o.write(OUT + 0xC, b'Q' * (n - 1) + b'\0')
             got = o.call(GET_DRIVE if kind == 'ldrive' else REMOVE_DRIVE, [OUT, ARG])
             return '%x|%s' % (got if kind == 'ldrive' else 0, o.o.read(OUT + 0xC, n).hex()), [], False
+        if kind == 'rq':
+            o.rom.op(words)
+            return '-', [], False
+        if kind[0] == 'c' and kind in OPS:
+            return self._device_op(kind, words)
         if kind == 'lload':
             q, fac, dev, h, h2 = words[:5]
             b34, b35, b37, b38 = (int(w, 16) & 0xFF for w in words[5:9])
@@ -409,7 +451,8 @@ class ResLoad:
             heap = {'r': o.u32(root + SLOTS), '0': 0}
             self._string(ARG, path, PATH)
             self._string(ARG + 0x2C, arch, ARCH)
-            o.o.write(ARG + 8, struct.pack('<9I', heap[h], heap[h2], 0x20, 0x80, 0x55, 0x66,
+            buf, size = (0, int(words[11], 16)) if len(words) > 11 else (0x55, 0x66)
+            o.o.write(ARG + 8, struct.pack('<9I', heap[h], heap[h2], 0x20, 0x80, buf, size,
                                            FACTORY if fac == 's' else 0, device, 0x77))
             o.o.write(ARG + 0x34, bytes([b34, b35, 0xF, b37, b38]))
             self.log = []
@@ -424,4 +467,78 @@ class ResLoad:
             self.log = []
             got = o.call(FIND_DEVICE, [root, ARG, int(words[1], 16)])
             return self._answer(self._device(got)), [], False
+        return '-', [], False
+
+    def _dev(self, name):
+        o = self.orig
+        anyd = o.u32(self._root() + ANY)
+        return {'any': anyd, 'ctr': o.u32(o.u32(anyd + 0x58)) if anyd else 0, 'main': o.u32(o.u32(FDM) + 0x20),
+                '0': 0}[name]
+
+    def _read_answer(self, got, n):
+        o = self.orig
+        crc = binascii.crc32(o.o.read(RBUF, n)) if 0 < n <= RBUF_SIZE else 0
+        return '%x|%x|%08x' % (got, o.u32(WORDS), crc)
+
+    def _device_op(self, kind, words):
+        o = self.orig
+        ctr = self._dev('ctr')
+        if kind == 'cex':
+            self._string(ARG, words[0] if words[0] != '-' else '', PATH)
+            o.o.write(WORDS, b'\x55')
+            got = o.call(IS_EXIST, [self._dev(words[1]), WORDS, ARG])
+            return '%x|%02x' % (got, o.o.read(WORDS, 1)[0]), [], False
+        if kind == 'cfind':
+            self._string(ARG, words[0] if words[0] != '-' else '', PATH)
+            return self._device(o.call(FIND_SUB, [self._dev('any'), ARG])), [], False
+        if kind == 'cavail':
+            return '%x' % o.call(AVAILABLE, [self._dev(words[0])]), [], False
+        if kind == 'cperm':
+            o.o.write(self._dev(words[0]) + 0x4C, bytes([int(words[1], 16)]))
+            return '-', [], False
+        if kind == 'copen':
+            self._string(ARG, words[0] if words[0] != '-' else '', PATH)
+            o.o.write(HANDLE, bytes(0x40))
+            o.put(HANDLE, HANDLE_VT)
+            got = o.call(o.u32(o.u32(ctr) + 0x2C), [ctr, HANDLE, ARG, int(words[1], 16)])
+            o.put(HANDLE + 0x10, got)
+            o.put(HANDLE + 0x14, ctr)
+            return '%s|%x|%d' % (self._device(got), o.u8(HANDLE + 0x34), 1 if o.u32(HANDLE + 0x20) else 0), [], False
+        if kind == 'chd':
+            o.put(HANDLE + 0x10, self._dev(words[0]))
+            return '-', [], False
+        if kind == 'csize':
+            o.put(WORDS, 0xAAAAAAAA)
+            got = o.call(o.u32(o.u32(ctr) + 0x48), [ctr, WORDS, HANDLE])
+            return '%x|%x' % (got, o.u32(WORDS)), [], False
+        if kind in ('cread', 'ctry'):
+            n = int(words[0], 16)
+            o.o.write(RBUF, b'\xEE' * RBUF_SIZE)
+            o.put(WORDS, 0xAAAAAAAA)
+            if kind == 'cread':
+                got = o.call(o.u32(o.u32(ctr) + 0x34), [ctr, WORDS if words[1] == '1' else 0, HANDLE, RBUF, n])
+            else:
+                o.put(HANDLE + 0x38, int(words[1], 16))
+                f = words[2]
+                got = o.call(TRY_READ, [ctr, 0 if 'o' in f else WORDS, 0 if 'h' in f else HANDLE,
+                                        0 if 'b' in f else RBUF, n])
+            return self._read_answer(got, n), [], False
+        if kind == 'cclose':
+            return '%x' % o.call(o.u32(o.u32(ctr) + 0x30), [ctr, HANDLE]), [], False
+        if kind == 'cdrop':
+            o.call(HANDLE_DTOR, [HANDLE])
+            return '%s|%s' % (self._device(o.u32(HANDLE + 0x10)), self._device(o.u32(HANDLE + 0x14))), [], False
+        if kind == 'cload':
+            path, dev, buf, size, h, al, div = words[:7]
+            self._string(LARG, path if path != '-' else '', PATH)
+            heap = o.u32(self._root() + SLOTS) if h == 'r' else 0
+            o.o.write(LARG + 8, struct.pack('<8I', self.buf if buf == 'b' else 0, int(size, 16), heap, int(al, 16),
+                                            int(div, 16), 0xAAAAAAAA, 0xAAAAAAAA, 0xBB))
+            d = self._dev(dev.lstrip('!'))
+            fn = o.u32(o.u32(d) + 0x28) if dev[0] == '!' else TRY_LOAD
+            got = self._watched(lambda: o.call(fn, [d, LARG]))
+            read, roundup, unload = struct.unpack('<2IB', o.o.read(LARG + 0x1C, 9))
+            crc = binascii.crc32(o.o.read(got, read)) if got and read <= 0x400000 else 0
+            label = '0' if not got else 'b' if got == self.buf else 'n'
+            return '%s|%x|%x|%02x|%08x' % (label, read, roundup, unload, crc), [], False
         return '-', [], False

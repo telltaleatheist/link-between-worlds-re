@@ -1718,10 +1718,11 @@ RENDER_WAIVE = (
     _runs(0x0014C0CC, 0x0014C0D8) + _runs(0x0014C0F4, 0x0014C100) + _runs(0x005055F4, 0x00505600) +
     _runs(0x005053E0, 0x0050541C) + _runs(0x004A05B8, 0x004A05C8) + _runs(0x00580B0C, 0x00580B1C) +
     _runs(0x00580C80, 0x00580C84) + _runs(0x0057F3F8, 0x0057F414) +
-    # After a device's read (not ported) under the resource root's load and the factory loader: every case stops
-    # there.
-    _runs(0x0014BEB8, 0x0014C0AC) + _runs(0x0050512C, 0x00505258) + _runs(0x00504E3C, 0x00504EAC) +
-    _runs(0x00504EC0, 0x00504EC0) +
+    # After the default shader's load, which finds nothing (above, render_setup): every case faults at 0x00505130.
+    # Its .bch check (0x00504E48) never has a resource to check, and runs once a case, with the type record's guard
+    # (0x00100174) not yet set.
+    _runs(0x0014BEB8, 0x0014C0AC) + _runs(0x00505134, 0x00505258) + _runs(0x00504E88, 0x00504E9C) +
+    [(0x00504E54, 'held'), (0x00504E64, 'held'), (0x00504E84, 'failed')] + _runs(0x00504EC0, 0x00504EC0) +
     # The render manager's command list (+0xB8), the only one the ported callers give, is never null; its records,
     # when there is no buffer, are made before it is cleared (with neither, 0x005FF938 faults first).
     [(0x005FF950, 'held'), (0x005FF7F8, 'held'), (0x005FF810, 'held')] + _runs(0x005FF9A8, 0x005FF9A8) +
@@ -1752,7 +1753,9 @@ def render_setup(c):
     VRAM allocation (0x001B79FC), the second singleton (0x002330F8) and its reset (0x00232CA8), and a uniform record
     (0x0050525C over 0x005616A0) for a made-up shader; in heaps with every amount of room the prepare's blocks need."""
     base = ['run', 'rtask 80000']
-    cases = [(NORMAL, base + ['rprep']), (NORMAL, ['run', 'rtask 80000 0', 'rprep'])]
+    # The prepare's first load asks the 'any' device for the default shader, which the dump has only inside an
+    # archive this test does not mount: the load gives nothing, and the original faults reading it (0x00505130).
+    cases = [(NORMAL, base + ['rprep'], 'fault@505130'), (NORMAL, ['run', 'rtask 80000 0', 'rprep'])]
     cases += [(NORMAL, base + ['rfill %x' % k, 'rprep']) for k in range(0, 0xC00, 0x40)]
     cases += [(NORMAL, base + ['rmk', 'rmk', 'rvp 6 1', 'rvp 9 0', 'rvp 6 0', 'rvp 9 1'])]
     cases += [(NORMAL, base + ['rpos %x' % p, 'rmk', 'rvp 6 0', 'rvp 9 1']) for p in range(0, 9)]

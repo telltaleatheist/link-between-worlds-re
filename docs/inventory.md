@@ -71,7 +71,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **3162 functions, 199.90 KB of 5704 KB (3.50%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **3182 functions, 202.73 KB of 5704 KB (3.55%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`, counted apart and never as ported. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -115,6 +115,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-168 | 4 | 0.44 |
 | ALBW-169 | 19 | 3.03 |
 | ALBW-170 | 7 | 7.84 |
+| ALBW-172 | 20 | 2.83 |
 | ALBW-173 | 6 | 5.87 |
 | ALBW-174 | 5 | 5.59 |
 | ALBW-175 | 5 | 5.24 |
@@ -181,12 +182,12 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00296D70` | src/game/sound/sound_commands.cpp MusicMachine2::stopMachines | up to its first call not ported (0x00537E04, 0x00258CA8, 0x00537D70); what follows a machine's stop is not |
 | `0025BDA4` | src/game/sound/sound_commands.cpp Ring106FC4::startByName | up to the ring's check (0x0025B970), which always stops |
 | `0025B970` | src/game/sound/sound_commands.cpp Ring106FC4::mayStart | its first test on ALBW-133, the rest on ALBW-146; decompiled by hand from the machine code; against the original in Unicorn after main: the player test with +0x84 clear (each player id on each side of the jump table, +0x85 both ways, none), the user parameter's bits 0 to 3 alone and together, the ring's list empty and not; it stops at the four calls the bits lead to (0x00547224, 0x0052EF04, 0x002DF174, 0x0025BCE8), not ported; the id test and the walk's end are waived in the test with the reasons |
-| `0014BDE0` | src/game/sead/task_scene.cpp sead::TaskRender::prepare | up to the 'any' device's read in the render manager's first load (0x0048C5C0, not ported); what follows (the second singleton and its reset, the render singleton, the effect holder and its set-up, to the stop at 0x00272570) is written but not reached; only the stop is compared, in heaps with every amount of room |
-| `00505094` | src/game/graphics/render_mgr.cpp albw::display::RenderMgr::loadDefaults | up to its first load (0x00504D48 stops at 0x001E1EDC); the second load and the uniform table are not reached |
+| `0014BDE0` | src/game/sead/task_scene.cpp sead::TaskRender::prepare | up to the render manager's first load, which finds no default shader in the dump without its archive, and the original's fault reading it (0x00505130); what follows (the second singleton and its reset, the render singleton, the effect holder and its set-up, to the stop at 0x00272570) is written but not reached; only the stop is compared, in heaps with every amount of room |
+| `00505094` | src/game/graphics/render_mgr.cpp albw::display::RenderMgr::loadDefaults | up to its first load and the fault reading a shader it did not get (0x00505130); the uniform table and the second load are not ported |
 | `0049D1EC` | src/game/sead/task_mgr.cpp sead::TaskMgr::beforeCalc | missing: the holders waiting on a request (0x0049D304 to 0x0049D3A8), which nothing in the start-up adds; ours stops there. The frame's two words: FIX (A) |
 | `00490BD8` | src/game/sead/method_tree.cpp sead::MethodTreeNode::callRec | missing: never run in the test (nothing puts a child under the task manager's node; the trees' own nodes are called from the frame, not ported) |
 | `00114D80` | src/crt/arm_mathf.h albw_crt::mathf_detail::remainderBits | the C library's case table, for the remainder's word 0x3EFFFFED only (actions 5, 6 and 7); the paths for other words are not ported |
-| `00132A20` | src/game/graphics/render_singleton.cpp RenderSingleton::RenderSingleton, RenderSingleton::tail | the end: the type check of the engine singleton's +0x1C object (0x001333C8, its type 0x00726A44) and the delegate given to it |
+| `00132A20` | src/game/graphics/render_singleton.cpp RenderSingleton::RenderSingleton, RenderSingleton::tail | all but the end: the type check of the engine singleton's +0x1C object (0x001333C8, its type 0x00726A44) and the delegate given to it stop as not ported |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** none is marked yet. Our mixer replaces the sound chip's work and the platform layer the SDK services (`docs/platform-replacements.md`), but no row has been tied to an address of ours; a row set to `replacement` in `docs/ported.tsv` is reported apart by `tools/port_progress.py` once one is.
 

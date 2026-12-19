@@ -16,7 +16,10 @@
 #include "game/graphics/render_mgr.h"
 #include "game/sead/file_device.h"
 #include "game/sead/heap.h"
+#include "game/common/not_ported.h"
 #include "game/sead/resource_mgr.h"
+#include "game/sdk/rom_fs.h"
+#include "platform/fs/rom_host.h"
 
 namespace objtest {
 
@@ -43,8 +46,111 @@ public:
     TestDevice() : FileDevice(sead::SafeString(""), 0) {}
     uint32_t doIsExistFile_(int8_t* isExist, const sead::SafeString& path) override;
     uint8_t* doLoad_(LoadArg& arg) override;
+    // The original's test device has nothing in these slots: no operation reaches them.
+    bool isAvailable_() override { albw::notPorted(0); }
+    sead::FileDevice* doOpen_(sead::FileHandle*, const sead::SafeString&, int32_t) override { albw::notPorted(0); }
+    bool doClose_(sead::FileHandle*) override { albw::notPorted(0); }
+    bool doRead_(uint32_t*, sead::FileHandle*, uint8_t*, uint32_t) override { albw::notPorted(0); }
+    bool doGetFileSize_(uint32_t*, sead::FileHandle*) override { albw::notPorted(0); }
     char mode = 'a';
 };
+
+// The dump's RomFS, each call logged and the queued answers given first (startup_romfs.py).
+std::string unitsText(const char16_t* path) {
+    std::string out;
+    for (int i = 0; path[i] && i < 0x200; ++i) {
+        const char16_t u = path[i];
+        if (u < 0x80) {
+            out += char(u);
+        } else {
+            char b[8];
+            std::snprintf(b, sizeof b, "\\u%04x", unsigned(u));
+            out += b;
+        }
+    }
+    return out;
+}
+
+class LoggedRom final : public albw::RomFileSystem {
+public:
+    albw_fs::RomHost host;
+    std::vector<std::string>* calls = nullptr;
+    std::map<char, std::vector<uint64_t>> queue;
+
+    bool take(char tag, uint64_t* v) {
+        auto it = queue.find(tag);
+        if (it == queue.end() || it->second.empty())
+            return false;
+        *v = it->second.front();
+        it->second.erase(it->second.begin());
+        return true;
+    }
+    uint32_t openDirectory(uint32_t* handle, const char16_t* path) override {
+        uint64_t q;
+        const uint32_t got = take('d', &q) ? uint32_t(q) : host.openDirectory(handle, path);
+        calls->push_back("Rd:" + unitsText(path) + "=" + hex(got));
+        return got;
+    }
+    void closeDirectory(uint32_t handle) override {
+        calls->push_back(std::string("Rc:") + (handle ? "1" : "0"));
+        host.closeDirectory(handle);
+    }
+    uint32_t openFile(uint32_t* handle, const char16_t* path, uint32_t mode) override {
+        uint64_t q;
+        const uint32_t got = take('o', &q) ? uint32_t(q) : host.openFile(handle, path, mode);
+        calls->push_back("Ro:" + unitsText(path) + "," + hex(mode) + "=" + hex(got));
+        return got;
+    }
+    uint32_t read(albw::FsFile* file, int32_t* done, void* data, uint32_t size) override {
+        const int64_t position = file->position;
+        uint64_t q, cap;
+        const bool failing = take('R', &q) && q != 0;
+        const bool capped = take('r', &cap);
+        uint32_t got;
+        int32_t count = 0;
+        if (failing) {
+            got = uint32_t(q);
+        } else {
+            got = host.read(file, &count, data, capped && cap < size ? uint32_t(cap) : size);
+            if (!albw::fs_result::failed(got))
+                *done = count;
+            else
+                count = 0;
+        }
+        calls->push_back("Rr:" + hex(size) + "@" + hex(uint64_t(position)) + "=" + hex(got) + "," + hex(uint32_t(count)));
+        return got;
+    }
+    uint32_t getSize(uint32_t handle, int64_t* size) override {
+        uint64_t q, forced;
+        const bool failing = take('S', &q) && q != 0;
+        const bool sized = take('s', &forced);
+        uint32_t got;
+        std::string value = "-";
+        if (failing) {
+            got = uint32_t(q);
+        } else {
+            got = host.getSize(handle, size);
+            if (!albw::fs_result::failed(got)) {
+                if (sized)
+                    *size = int64_t(forced);
+                value = hex(uint64_t(*size));
+            }
+        }
+        calls->push_back("Rs:=" + hex(got) + "," + value);
+        return got;
+    }
+    uint32_t flush(albw::FsFile* file) override {
+        const uint32_t got = host.flush(file);
+        calls->push_back("Rf:=" + hex(got));
+        return got;
+    }
+    void close(uint32_t handle) override {
+        calls->push_back("Rx:");
+        host.close(handle);
+    }
+};
+
+LoggedRom gRom;
 
 TestDevice gRecordDevices[7];
 TestDevice gZ;
@@ -89,7 +195,12 @@ bool isTestResource(const void* p) {
 std::string bufLabel(const void* p) {
     if (!p)
         return "0";
-    return p == gBuffer ? "b" : hex(uint64_t(reinterpret_cast<uintptr_t>(p)));
+    if (p == gBuffer)
+        return "b";
+    const uintptr_t raw = reinterpret_cast<uintptr_t>(p);
+    if (raw < 0x10000)   // the test's own numbers given as buffers (0x55)
+        return hex(uint64_t(raw));
+    return hex(sead::Heap::address3ds(p));   // a block a read made: the original's address
 }
 
 std::string heapLabel(const sead::Heap* h) {
@@ -109,6 +220,9 @@ std::string deviceLabel(const sead::FileDevice* d) {
         return "any";
     if (d == &gZ)
         return "z";
+    const sead::AnyFileDevice* any = ResourceRoot::sInstance->anyDevice;
+    if (any && any->devices.size() && d == any->devices.at(0))
+        return "ctr";
     for (int i = 0; i < gMountedCount; ++i)
         if (d == &gMounted[i])
             return "v" + std::to_string(i);
@@ -128,7 +242,7 @@ uint32_t TestDevice::doIsExistFile_(int8_t* isExist, const sead::SafeString& pat
 
 uint8_t* TestDevice::doLoad_(LoadArg& a) {
     gLog.push_back("R" + deviceLabel(this) + ":" + a.path.cstr() + "|" + bufLabel(a.buffer) + "|" +
-                   hex(a.bufferSize) + "|" + heapLabel(a.heap) + "|" + hex(uint32_t(a.alignment)) + "|" + hex(a.m18));
+                   hex(a.bufferSize) + "|" + heapLabel(a.heap) + "|" + hex(uint32_t(a.alignment)) + "|" + hex(a.divSize));
     if (gRead == 'n')
         return nullptr;
     a.readSize = 0x40;
@@ -198,12 +312,150 @@ void writeResource(BlockImage& image, const sead::LoadedResource* r, bool copied
             w.u32(0xB4 + 4 * i, ctpk->mB4[i]);
 }
 
+// The file devices' operations (startup_resload.py's 'c' operations).
+uint32_t crc32Of(const uint8_t* p, size_t n) {
+    uint32_t c = 0xFFFFFFFF;
+    for (size_t i = 0; i < n; ++i) {
+        c ^= p[i];
+        for (int k = 0; k < 8; ++k)
+            c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1)));
+    }
+    return ~c;
+}
+
+std::string hex8(uint32_t v) {
+    char b[16];
+    std::snprintf(b, sizeof b, "%08x", v);
+    return b;
+}
+
+sead::FileDevice* namedDevice(const std::string& name) {
+    sead::AnyFileDevice* any = ResourceRoot::sInstance->anyDevice;
+    if (name == "any")
+        return any;
+    if (name == "ctr")
+        return any && any->devices.size() ? any->devices.at(0) : nullptr;
+    if (name == "main")
+        return sead::FileDeviceMgr::sInstance->mainDevice;
+    return nullptr;
+}
+
+constexpr uint32_t kReadBufferSize = 0x8000;   // startup_resload.py's RBUF
+alignas(sead::FileHandle) unsigned char gHandleStore[sizeof(sead::FileHandle)];
+sead::FileHandle* gHandle = nullptr;
+uint8_t gReadBuffer[kReadBufferSize];
+
+bool deviceOp(const std::string& op, const std::vector<std::string>& words, std::string& answer, std::string& blocks) {
+    static std::string path;
+    auto x = [&](size_t i) { return i < words.size() ? uint32_t(std::stoul(words[i], nullptr, 16)) : 0u; };
+    auto* ctr = static_cast<sead::CtrFileDevice*>(namedDevice("ctr"));
+    if (!words.empty())
+        path = words[0] == "-" ? "" : words[0];
+    if (op == "cex") {
+        int8_t isExist = 0x55;
+        const uint32_t got = namedDevice(words[1])->tryIsExistFile(&isExist, sead::SafeString(path.c_str()));
+        char b[8];
+        std::snprintf(b, sizeof b, "%02x", uint8_t(isExist));
+        answer = hex(got) + "|" + b;
+        return true;
+    }
+    if (op == "cfind") {
+        auto* any = static_cast<sead::AnyFileDevice*>(namedDevice("any"));
+        answer = deviceLabel(any->findDevice(sead::SafeString(path.c_str())));
+        return true;
+    }
+    if (op == "cavail") {
+        answer = hex(namedDevice(words[0])->isAvailable() ? 1 : 0);
+        return true;
+    }
+    if (op == "cperm") {
+        namedDevice(words[0])->permission = uint8_t(x(1));
+        return true;
+    }
+    if (op == "copen") {
+        gHandle = new (gHandleStore) sead::FileHandle();   // a fresh one; the last is dropped as the test drops it
+        sead::FileDevice* got = ctr->doOpen_(gHandle, sead::SafeString(path.c_str()), int32_t(x(1)));
+        gHandle->device = got;
+        gHandle->originalDevice = ctr;
+        const sead::CtrFileDevice::Stream& s = sead::CtrFileDevice::stream(gHandle);
+        answer = deviceLabel(got) + "|" + hex(s.mode) + "|" + (s.file.handle ? "1" : "0");
+        return true;
+    }
+    if (op == "chd") {
+        gHandle->device = namedDevice(words[0]);
+        return true;
+    }
+    if (op == "csize") {
+        uint32_t size = 0xAAAAAAAA;
+        const bool got = ctr->doGetFileSize_(&size, gHandle);
+        answer = hex(got ? 1 : 0) + "|" + hex(size);
+        return true;
+    }
+    if (op == "cread" || op == "ctry") {
+        const uint32_t n = x(0);
+        std::memset(gReadBuffer, 0xEE, kReadBufferSize);
+        uint32_t count = 0xAAAAAAAA;
+        bool got;
+        if (op == "cread") {
+            got = ctr->doRead_(words[1] == "1" ? &count : nullptr, gHandle, gReadBuffer, n);
+        } else {
+            gHandle->divSize = x(1);
+            const std::string f = words[2];
+            got = ctr->tryRead(f.find('o') != std::string::npos ? nullptr : &count,
+                               f.find('h') != std::string::npos ? nullptr : gHandle,
+                               f.find('b') != std::string::npos ? nullptr : gReadBuffer, n);
+        }
+        answer = hex(got ? 1 : 0) + "|" + hex(count) + "|" +
+                 hex8(n > 0 && n <= kReadBufferSize ? crc32Of(gReadBuffer, n) : 0);
+        return true;
+    }
+    if (op == "cclose") {
+        answer = hex(ctr->doClose_(gHandle) ? 1 : 0);
+        return true;
+    }
+    if (op == "cdrop") {
+        gHandle->FileHandle::~FileHandle();   // not through the vtable: called again, as the test calls 0x0048A218
+        answer = deviceLabel(gHandle->device) + "|" + deviceLabel(gHandle->originalDevice);
+        return true;
+    }
+    if (op == "cload") {
+        sead::FileDevice::LoadArg arg;
+        arg.path = sead::SafeString(path.c_str());
+        arg.buffer = words[2] == "b" ? gBuffer : nullptr;
+        arg.bufferSize = x(3);
+        arg.heap = words[4] == "r" ? ResourceRoot::sInstance->slots[0].heap : nullptr;
+        arg.alignment = int32_t(x(5));
+        arg.divSize = x(6);
+        arg.readSize = 0xAAAAAAAA;
+        arg.roundupSize = 0xAAAAAAAA;
+        arg.needUnload = int8_t(0xBB);
+        sead::FileDevice* device = namedDevice(words[1][0] == '!' ? words[1].substr(1) : words[1]);
+        uint8_t* got = words[1][0] == '!' ? device->doLoad_(arg) : device->tryLoad(arg);
+        const std::string label = !got ? "0" : got == gBuffer ? "b" : "n";
+        char b[8];
+        std::snprintf(b, sizeof b, "%02x", uint8_t(arg.needUnload));
+        answer = label + "|" + hex(arg.readSize) + "|" + hex(arg.roundupSize) + "|" + b + "|" +
+                 hex8(got ? crc32Of(got, arg.readSize) : 0);
+        if (got && got != gBuffer) {
+            BlockImage image;
+            image.block(got).bytes(0, got, arg.readSize);
+            std::ostringstream out;
+            image.print(out);
+            blocks = out.str();
+        }
+        return true;
+    }
+    return false;
+}
+
 // The blocks line for a resource made by this operation (none: empty).
 std::string madeBlocks(const sead::LoadedResource* r, bool copied) {
     if (!r)
         return "";
     BlockImage image;
-    if (r->data)
+    if (r->data && r->data != gBuffer && reinterpret_cast<uintptr_t>(r->data) >= 0x10000)   // a block a read made
+        image.block(r->data).bytes(0, r->data, r->dataSize);
+    else if (r->data)
         image.name(r->data, sead::Heap::address3ds(r->data));
     writeResource(image, r, copied);
     std::ostringstream out;
@@ -236,7 +488,7 @@ public:
         const std::string factory = this == a.factory ? "s" : (a.factory ? "l" : "?");
         gLog.push_back("F:" + std::string(a.path.cstr()) + "|" + heapLabel(a.heap) + "|" + heapLabel(a.heap2) + "|" +
                        hex(uint32_t(a.alignment)) + "|" + hex(uint32_t(a.loadAlignment)) + "|" + hex(uint32_t(reinterpret_cast<uintptr_t>(a.loadBuffer))) + "|" + hex(a.loadBufferSize) + "|" +
-                       factory + "|" + deviceLabel(a.device) + "|" + hex(a.m28) + "|" + a.archiveName.cstr() + "|" +
+                       factory + "|" + deviceLabel(a.device) + "|" + hex(a.divSize) + "|" + a.archiveName.cstr() + "|" +
                        bytes + "|" + heapLabel(sead::HeapMgr::getCurrentHeap()) + "|" +
                        hex(uint32_t(ResourceRoot::sInstance->cs.cs.count)));
         return gResult;
@@ -291,7 +543,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
     static const char* const kOps[] = {"lres", "lslot", "lcnt", "lmax", "lsh", "lcur", "lrec", "lzdev", "lany",
                                        "lload", "lfind", "ldev", "lbuf", "lread", "lmount", "ldefault", "fload",
                                        "lnew", "ldel", "lidx", "ldrive", "lnodrive", "lfill",
-                                       "lfrom"};
+                                       "lfrom", "cex", "cfind", "cavail", "cperm", "copen", "chd", "csize", "cread", "ctry",
+                                       "cclose", "cdrop", "cload", "rq"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -305,6 +558,13 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
     ResourceRoot* root = ResourceRoot::sInstance;
     answer = "-";
     static std::string texts[3];   // the path, the archive name and a looked-for name
+    if (op == "rq") {
+        for (size_t j = 1; j < words.size(); ++j)
+            gRom.queue[words[0][0]].push_back(std::stoull(words[j], nullptr, 16));
+        return true;
+    }
+    if (op[0] == 'c')
+        return deviceOp(op, words, answer, blocks);
 
     if (op == "lres") {
         const int i = std::stoi(words[0]);
@@ -373,8 +633,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
         arg.heap2 = words[4] == "r" ? root->slots[0].heap : nullptr;
         arg.alignment = 0x20;
         arg.loadAlignment = 0x80;
-        arg.loadBuffer = reinterpret_cast<uint8_t*>(uintptr_t(0x55));
-        arg.loadBufferSize = 0x66;
+        arg.loadBuffer = words.size() > 11 ? nullptr : reinterpret_cast<uint8_t*>(uintptr_t(0x55));
+        arg.loadBufferSize = words.size() > 11 ? x(11) : 0x66;
         arg.factory = fac == "s" ? &gFactory : nullptr;
         if (dev == "0")
             arg.device = nullptr;
@@ -384,7 +644,7 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
             arg.device = &gZ;
         else
             arg.device = &gRecordDevices[std::stoi(dev.substr(1))];
-        arg.m28 = 0x77;
+        arg.divSize = 0x77;
         arg.b34 = uint8_t(x(5));
         arg.b35 = uint8_t(x(6));
         arg.b36 = 0xF;
@@ -457,8 +717,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
             arg.alignment = int32_t(x(5));
             arg.loadAlignment = int32_t(x(6));
             arg.loadBuffer = words[7] == "b" ? gBuffer : nullptr;
-            arg.loadBufferSize = 0x66;
-            arg.m28 = 0x77;
+            arg.loadBufferSize = words.size() > 8 ? x(8) : 0x66;
+            arg.divSize = 0x77;
             arg.b34 = 7;
             arg.b35 = 4;
             gLog.clear();
@@ -538,6 +798,14 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
         return true;
     }
     return false;
+}
+
+void installTestRom(std::vector<std::string>* calls) {
+    gRom.calls = calls;
+    const char* dump = std::getenv("ALBW_DUMP");
+    std::string why;
+    if (dump && *dump && gRom.host.open(dump, &why))
+        albw::setRomFileSystem(&gRom);
 }
 
 }  // namespace objtest

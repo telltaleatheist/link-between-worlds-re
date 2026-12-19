@@ -71,7 +71,7 @@ struct ResourceLoadArg {
     uint32_t loadBufferSize = 0;            // +0x1C
     ResourceFactory* factory = nullptr;     // +0x20: the factory to use; when null the manager looks one up
     FileDevice* device = nullptr;           // +0x24: the device the resource root's load (0x001E1EDC) reads through
-    uint32_t m28 = 0;                       // +0x28: handed to the read as its +0x18
+    uint32_t divSize = 0;                   // +0x28: the read's piece size (FileDevice::LoadArg's +0x18)
     SafeString archiveName;                 // +0x2C: "World" in 0x001E06D0's
     uint8_t b34 = 7;                        // +0x34
     uint8_t b35 = 4;                        // +0x35

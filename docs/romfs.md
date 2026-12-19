@@ -1,8 +1,8 @@
 # The RomFS reader
 
 `src/platform/fs/romfs.*` serves the game's files straight from the player's own decrypted dump. Nothing is extracted: a
-read goes to the dump file, which stays open, and no game file is copied to disk. Not called by the game yet (wiring the
-`fs` boundary functions to it is the next story).
+read goes to the dump file, which stays open, and no game file is copied to disk. The game reaches it through sead's
+"ctr" file device (docs/file-devices.md, `src/platform/fs/rom_host.cpp`).
 
 The dump itself is read by the **setup kit's 3DS reader** (`rekit::ds::Dump`, `extern/re-setup-kit`, a git submodule pinned to one commit of the
 kit's main; `rekit/ds_dump.h` there says what it reads). It opens a `.3ds`/`.cci` cartridge image, a `.cia` or a bare `.cxi`, decides by the hashes in

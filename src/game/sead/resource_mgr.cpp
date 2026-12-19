@@ -85,7 +85,7 @@ LoadedResource* ResourceFactory::create_(const ResourceLoadArg& arg) {
     load.heap = arg.heap2;
     load.alignment = arg.loadAlignment != 0 ? arg.loadAlignment
                                             : (arg.alignment >= 0 ? 1 : -1) * resource->loadAlignment();
-    load.m18 = arg.m28;
+    load.divSize = arg.divSize;
     uint8_t* bytes = arg.device ? arg.device->tryLoad(load) : FileDeviceMgr::tryLoad(FileDeviceMgr::sInstance, load);
     if (!bytes) {
         resource->destroy();

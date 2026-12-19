@@ -480,7 +480,7 @@ std::string devices() {
     if (const sead::MainFileDevice* d = m->mainDevice) {
         out += device(d, m, addrOf(d->fileDevice), 0);
         if (const sead::CtrFileDevice* c = d->fileDevice)
-            out += device(c, m, c->m50, c->m54);
+            out += device(c, m, c->lastResult, c->m54);
     }
     return out;
 }
@@ -616,11 +616,13 @@ std::string anyDevice(const sead::AnyFileDevice* d) {
         return " a-";
     std::string out = " a" + hex(d->objectAddress3ds) + "," + hex(addrOf(d->disposerHeap)) + ",'" + d->driveName.cstr() +
                       "'," + hex(d->permission) + "," + hex(d->listNode.list ? 1 : 0) + "," +
-                      ptrArray(d->devices, nullptr, 0) + "," + hex(d->m5C);
+                      ptrArray(d->devices, nullptr, 0) + "," + hex(addrOf(d->found));
     for (int32_t i = 0; i < d->devices.size(); ++i) {
         const sead::FileDevice* c = d->devices.at(i);
+        const sead::CtrFileDevice* ctr = dynamic_cast<const sead::CtrFileDevice*>(c);   // the only kind it holds
         out += c ? " c" + hex(c->objectAddress3ds) + "," + hex(addrOf(c->disposerHeap)) + ",'" + c->driveName.cstr() +
-                       "'," + hex(c->permission) + "," + hex(c->listNode.list ? 1 : 0)
+                       "'," + hex(c->permission) + "," + hex(c->listNode.list ? 1 : 0) + "," +
+                       hex(ctr ? ctr->lastResult : 0) + "," + hex(ctr ? ctr->m54 : 0)
                  : std::string(" c0");
     }
     return out;
@@ -775,6 +777,7 @@ int main() {
     }
     albw::sdk::Host host = {tick, threadId, priority, fsInit, romSize, mountRom, startThread, threadIdOf};
     albw::sdk::installHost(host);
+    objtest::installTestRom(&gCalls);   // the dump's RomFS, as startup_romfs.py answers the original's
     albw::GxAllocator::observer = &gAllocLog;
     albw::AppFramework* fw = nullptr;
     static albw::StartUp made;   // what main made; the run's arguments stay here for it

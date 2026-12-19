@@ -1,8 +1,12 @@
-// sead's file-device manager's start-up, decompiled by hand.
+// sead's file-device manager's start-up and the devices' reads, decompiled by hand (docs/file-devices.md).
 #include "game/sead/file_device.h"
+
+#include <cstring>
+#include <new>
 
 #include "game/common/not_ported.h"
 #include "game/sdk/ctr_host.h"
+#include "game/sdk/rom_fs.h"
 #include "game/sead/heap.h"
 
 namespace sead {
@@ -113,8 +117,6 @@ uint32_t FileDevice::tryIsExistFile(int8_t* isExist, const SafeString& path) {
     return doIsExistFile_(isExist, path);
 }
 
-uint32_t FileDevice::doIsExistFile_(int8_t*, const SafeString&) { albw::notPorted(0x00499974); }
-
 // 0x00489F08
 uint8_t* FileDevice::tryLoad(LoadArg& arg) {
     if (!permission)
@@ -122,8 +124,281 @@ uint8_t* FileDevice::tryLoad(LoadArg& arg) {
     return doLoad_(arg);
 }
 
-uint8_t* FileDevice::doLoad_(LoadArg&) { albw::notPorted(0x00489D04); }
-uint8_t* AnyFileDevice::doLoad_(LoadArg&) { albw::notPorted(0x0048C5C0); }
+// 0x0010CE7C, then 0x00489D04's own stores
+FileHandle::FileHandle() : IDisposer(0u) {}
+
+// 0x0048A218 sead::FileHandle::~FileHandle
+FileHandle::~FileHandle() {
+    FileDevice* opener = originalDevice;
+    if (opener && opener->permission && opener->isMatchDevice_(this) && opener->doClose_(this)) {
+        device = nullptr;
+        originalDevice = nullptr;
+    }
+}
+
+// 0x0057D244 sead::FileDevice::isMatchDevice_
+bool FileDevice::isMatchDevice_(const FileHandle* handle) const { return handle->device == this; }
+
+// 0x0057D224 sead::FileDevice::isAvailable
+bool FileDevice::isAvailable() {
+    if (!permission)
+        return false;
+    return isAvailable_();
+}
+
+// 0x00489D04 sead::FileDevice::doLoad_
+uint8_t* FileDevice::doLoad_(LoadArg& arg) {
+    if (arg.buffer && arg.bufferSize == 0)
+        return nullptr;
+    FileHandle handle;
+    if (!permission)
+        return nullptr;
+    handle.divSize = arg.divSize;
+    handle.device = doOpen_(&handle, arg.path, 0);
+    if (!handle.device)
+        return nullptr;
+    handle.originalDevice = this;
+    uint32_t fileSize = 0;
+    if (!permission || !doGetFileSize_(&fileSize, &handle) || fileSize == 0)
+        return nullptr;
+    uint32_t bufferSize = arg.bufferSize;
+    if (bufferSize == 0)
+        bufferSize = (fileSize + 0x1F) & ~0x1Fu;
+    else if (fileSize > bufferSize)
+        return nullptr;
+    uint8_t* buffer = arg.buffer;
+    bool allocated = false;
+    if (!buffer) {
+        // At least 32 bytes either way: the size compared signed, so -0x80000000 (its own magnitude) gives 32 too.
+        const int32_t sign = arg.alignment >= 0 ? 1 : -1;
+        int32_t magnitude = int32_t(uint32_t(arg.alignment ^ (arg.alignment >> 31)) - uint32_t(arg.alignment >> 31));
+        if (magnitude <= 0x20)
+            magnitude = 0x20;
+        buffer = static_cast<uint8_t*>(allocFromHeap(bufferSize, arg.heap, int32_t(uint32_t(sign) * uint32_t(magnitude)),
+                                                     bufferSize));
+        allocated = true;
+    }
+    uint32_t readSize = 0;
+    if (!tryRead(&readSize, &handle, buffer, bufferSize) || !permission || !isMatchDevice_(&handle) ||
+        !doClose_(&handle)) {
+        if (allocated)
+            freeBlock(buffer);   // 0x0058FA08
+        return nullptr;
+    }
+    handle.device = nullptr;
+    handle.originalDevice = nullptr;
+    arg.readSize = readSize;
+    arg.roundupSize = bufferSize;
+    arg.needUnload = allocated ? 1 : 0;
+    return buffer;
+}
+
+// 0x00489F74 sead::FileDevice::tryRead
+bool FileDevice::tryRead(uint32_t* readSize, FileHandle* handle, uint8_t* buffer, uint32_t size) {
+    if (!permission || !handle || !isMatchDevice_(handle) || !buffer)
+        return false;
+    if (handle->divSize == 0)
+        return doRead_(readSize, handle, buffer, size);
+    uint32_t total = 0;
+    int32_t left = int32_t(size);
+    for (;;) {
+        int32_t piece = int32_t(handle->divSize);
+        if (piece > left)
+            piece = left;
+        uint32_t got = 0;
+        if (!doRead_(&got, handle, buffer, uint32_t(piece))) {
+            if (readSize)
+                *readSize = total;
+            return false;
+        }
+        total += got;
+        if (uint32_t(piece) > got)
+            break;
+        left -= piece;
+        buffer += got;
+        if (left == 0)
+            break;
+    }
+    if (readSize)
+        *readSize = total;
+    return true;
+}
+
+// 0x0057DE78
+FileDevice* AnyFileDevice::findDevice(const SafeString& path) {
+    for (int32_t i = 0; i < devices.ptrNum; ++i) {
+        FileDevice* device = static_cast<FileDevice*>(devices.ptrs[i]);
+        if (!device->isAvailable())
+            continue;
+        int8_t isExist = 0;
+        device->tryIsExistFile(&isExist, path);
+        if (isExist)
+            return device;
+    }
+    return nullptr;
+}
+
+// 0x0048C590
+uint32_t AnyFileDevice::doIsExistFile_(int8_t* isExist, const SafeString& path) {
+    FileDevice* device = findDevice(path);
+    found = device;
+    *isExist = device ? 1 : 0;
+    return 1;
+}
+
+// 0x0048C5C0
+uint8_t* AnyFileDevice::doLoad_(LoadArg& arg) {
+    FileDevice* device = findDevice(arg.path);
+    if (!device)
+        return nullptr;
+    found = device;
+    return device->tryLoad(arg);
+}
+
+bool AnyFileDevice::isMatchDevice_(const FileHandle*) const { albw::notPorted(0x0057DE24); }
+bool AnyFileDevice::isAvailable_() { albw::notPorted(0x0057DDE0); }
+FileDevice* AnyFileDevice::doOpen_(FileHandle*, const SafeString&, int32_t) { albw::notPorted(0x0048C5EC); }
+bool AnyFileDevice::doClose_(FileHandle*) { albw::notPorted(0x0048A07C); }
+bool AnyFileDevice::doRead_(uint32_t*, FileHandle*, uint8_t*, uint32_t) { albw::notPorted(0x0048C630); }
+bool AnyFileDevice::doGetFileSize_(uint32_t*, FileHandle*) { albw::notPorted(0x00489CA0); }
+
+bool MainFileDevice::isMatchDevice_(const FileHandle*) const { albw::notPorted(0x0057E9E4); }
+bool MainFileDevice::isAvailable_() { albw::notPorted(0x0057D21C); }
+FileDevice* MainFileDevice::doOpen_(FileHandle*, const SafeString&, int32_t) { albw::notPorted(0x00490408); }
+bool MainFileDevice::doClose_(FileHandle*) { albw::notPorted(0x00490438); }
+bool MainFileDevice::doRead_(uint32_t*, FileHandle*, uint8_t*, uint32_t) { albw::notPorted(0x00490420); }
+bool MainFileDevice::doGetFileSize_(uint32_t*, FileHandle*) { albw::notPorted(0x00490400); }
+
+namespace {
+
+using albw::FsFile;
+using albw::fs_result::failed;
+
+// 0x004994FC with the format L"%s:/%s" (0x00499B8C) over the drive and the path, as 0x00499AF0 and 0x00499B9C build
+// it: a 256-unit string, each byte one unit (the paths are ASCII), cut at 255 units when longer.
+void romPath(char16_t (&out)[256], const SafeString& path) {
+    std::size_t n = 0;
+    auto put = [&](const char* s) {
+        for (; *s && n < 255; ++s)
+            out[n++] = char16_t(static_cast<uint8_t>(*s));
+    };
+    put(CtrFileDevice::mountName());
+    put(":/");
+    put(path.cstr());
+    out[n] = 0;
+}
+
+// 0x00499AF0: the folder at the path opened (0x003C8AF8).
+uint32_t openDirectory(uint32_t* directory, const SafeString& path) {
+    char16_t text[256];
+    romPath(text, path);
+    return albw::romFileSystem().openDirectory(directory, text);
+}
+
+// 0x00499B9C: the stream's file set to nothing, then the file at the path opened (0x003C8874) with nn::fs's mode.
+uint32_t openStream(FsFile& file, const SafeString& path, uint32_t mode) {
+    char16_t text[256];
+    romPath(text, path);
+    file.size = 0;
+    file.position = 0;
+    return albw::romFileSystem().openFile(&file.handle, text, mode);
+}
+
+// The description range a folder's open is "not found" in (0x00499974).
+bool notFound(uint32_t result) {
+    const uint32_t description = albw::fs_result::description(result);
+    return albw::fs_result::module(result) == albw::fs_result::kModuleFs && description >= 100 && description <= 179;
+}
+
+}  // namespace
+
+CtrFileDevice::Stream& CtrFileDevice::stream(FileHandle* handle) {
+    static_assert(sizeof(Stream) <= sizeof(handle->handleBuffer), "the stream fits the handle's buffer");
+    return *reinterpret_cast<Stream*>(handle->handleBuffer);
+}
+
+// 0x0057FA9C: the archive's root folder opened and closed again.
+bool CtrFileDevice::isAvailable_() {
+    uint32_t directory = 0;
+    lastResult = openDirectory(&directory, SafeString(""));
+    const bool ok = !failed(lastResult);
+    albw::romFileSystem().closeDirectory(directory);   // 0x003C8AB4
+    return ok;
+}
+
+// 0x00499974: a folder at the path is not a file; otherwise the path is a file when it opens as one.
+uint32_t CtrFileDevice::doIsExistFile_(int8_t* isExist, const SafeString& path) {
+    uint32_t directory = 0;
+    lastResult = openDirectory(&directory, path);
+    if (notFound(lastResult) || !failed(lastResult)) {
+        *isExist = 0;
+        albw::romFileSystem().closeDirectory(directory);
+        return 1;
+    }
+    FsFile file;
+    lastResult = openStream(file, path, 1);
+    const bool opened = !failed(lastResult);
+    *isExist = opened ? 1 : 0;
+    albw::romStreamFinalize(file);   // 0x003C7AB0
+    albw::romFileSystem().closeDirectory(directory);
+    return opened ? 1 : 0;
+}
+
+// 0x00499C60
+FileDevice* CtrFileDevice::doOpen_(FileHandle* handle, const SafeString& path, int32_t mode) {
+    uint32_t fsMode = 1;   // read
+    if (mode == 1 || mode == 3)
+        fsMode = 6;   // write and create
+    else if (mode == 2)
+        fsMode = 3;   // read and write
+    int8_t isExist = 0;
+    if (!doIsExistFile_(&isExist, path))
+        return nullptr;
+    if (mode == 3 && isExist)
+        return nullptr;
+    Stream& s = *new (handle->handleBuffer) Stream();
+    lastResult = openStream(s.file, path, fsMode);
+    if (failed(lastResult))
+        return nullptr;
+    s.mode = uint8_t(mode);
+    return this;
+}
+
+// 0x00499DF8
+bool CtrFileDevice::doClose_(FileHandle* handle) {
+    Stream& s = stream(handle);
+    bool ok = true;
+    if (s.mode == 1 || s.mode == 2) {
+        lastResult = albw::romFileSystem().flush(&s.file);   // 0x003C8BA4
+        ok = !failed(lastResult);
+    }
+    albw::romStreamFinalize(s.file);   // its own teardown, then 0x003C7AB0's (nothing left)
+    return ok;
+}
+
+// 0x00499D80
+bool CtrFileDevice::doRead_(uint32_t* readSize, FileHandle* handle, uint8_t* buffer, uint32_t size) {
+    Stream& s = stream(handle);
+    if (s.mode == 1 || s.mode == 3)
+        return false;
+    int32_t done = 0;
+    lastResult = albw::romFileSystem().read(&s.file, &done, buffer, size);   // 0x003C9C94
+    if (done < 0)
+        return false;
+    if (readSize)
+        *readSize = uint32_t(done);
+    return !failed(lastResult);
+}
+
+// 0x0049991C
+bool CtrFileDevice::doGetFileSize_(uint32_t* size, FileHandle* handle) {
+    int64_t got = 0;
+    lastResult = albw::romStreamSize(stream(handle).file, &got);
+    if (got < 0)
+        return false;
+    *size = uint32_t(got);
+    return !failed(lastResult);
+}
 
 // 0x0057E254. The drive names are made sure of their end first (each device's twice, as the original calls it).
 FileDevice* FileDeviceMgr::findDevice(FixedSafeString<32>& drive) {
@@ -175,6 +450,5 @@ uint8_t* FileDeviceMgr::tryLoad(FileDeviceMgr* mgr, FileDevice::LoadArg& arg) {
     return bytes;
 }
 uint32_t MainFileDevice::doIsExistFile_(int8_t*, const SafeString&) { albw::notPorted(0x00489CD8); }
-uint32_t AnyFileDevice::doIsExistFile_(int8_t*, const SafeString&) { albw::notPorted(0x0048C590); }
 
 }  // namespace sead

@@ -140,7 +140,7 @@ RenderMgr::RenderMgr(sead::Heap* disposerHeap, uint32_t address3ds)
     commands.clear();
 }
 
-// 0x00505094, up to its first load, which stops at the factory loader (0x0049A778) under the resource root's load.
+// 0x00505094, up to the shader its first load gives: the rest is not ported.
 void RenderMgr::loadDefaults(RenderMgr* mgr) {
     LoadArg a;
     a.arg.path = sead::SafeString(kNoPath);
@@ -153,7 +153,10 @@ void RenderMgr::loadDefaults(RenderMgr* mgr) {
     a.arg.b38 = 0;
     a.name = sead::SafeString(kShaderPath);
     mgr->shader = load(mgr, a);
+    if (!mgr->shader)   // FIX (A): docs/fixes.md
+        originalFaults(0x00505130, "no default shader: its +0xC4 is read through null");
     (void)kLutPath;   // the second load's name
+    notPorted(0x00505094);   // the shader's uniforms (from 0x00505130) and the second load
 }
 
 // 0x00504D48: the resource root's load with the .bch factory (the factory at 0x18 with no manager), kept when it is

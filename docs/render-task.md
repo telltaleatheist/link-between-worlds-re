@@ -18,8 +18,11 @@ on the way. The binary has no type names here; the names in the code are ours.
 4. The manager loads its default shader (`0x00505094`). That load goes through the resource root's load
    (`0x001E1EDC`, ported: docs/native-objects.md, "The resource root's load") to the .bch factory's loader
    (`0x0049A778`, ported: "The factory loader"), which makes the .bch resource and asks the 'any' device to read the
-   file. That read (`0x0048C5C0`) is not ported (ALBW-172): the program stops there. What comes after is written but
-   not reached:
+   file (`0x0048C5C0`, docs/file-devices.md). The shader is not a loose file in the dump: with no archive mounted,
+   as in the tests, the load gives null, and the original faults reading the shader's +0xC4 (`0x00505130`). Ours
+   stops there with that address (FIX (A)). Where the full start-up finds it is not checked yet. The rest of
+   `0x00505094` (the shader's uniform records, the lookup table's load) is not ported. What comes after is written
+   but not reached:
 5. The second singleton is made (`0x002330F8`) and reset (`0x00232CA8`) with the task's second heap (its first when
    there is one root heap), then the third singleton (`0x0012F77C`, below), then the effect system's holder
    (`0x002E38E0`) and its set-up (`0x002E2F78`, docs/effects.md, "The holder"). The next call, `0x00272570`, is not

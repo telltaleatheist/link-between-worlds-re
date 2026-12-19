@@ -2,9 +2,10 @@
 lookup (0x001E2444), the manager's load without a buffer (0x0048BA30), a file device's check (0x00489CE0), and the
 factory loader (0x0049A778) with the four factories' slot +0x1C, the resources' deletes, a device's read
 (0x00489F08), the file-device manager's read (0x0048E4B4) and its path helpers, against the original in Unicorn after
-main and the run (tests/objects/startup_resload.py's operations). The devices' own checks and reads are not ported:
-the test's own devices stand in for them on both sides, as its factory and resources do for the root's load. Every
-block a load makes is compared byte for byte."""
+main and the run (tests/objects/startup_resload.py's operations). The archives' devices are the test's own on both
+sides, as its factory and resources are for the root's load; the 'any' device reads the player's dump
+(startup_file_devices, below, tests the file devices themselves). Every block a load makes is compared byte for
+byte."""
 import startup_run
 from check import test
 
@@ -30,8 +31,13 @@ FIND = ['lslot 0 0 1', 'lfind A 0', 'lfind B 0', 'lfind C 0', 'lfind A ffffffff'
 LOAD = 'lload %s %s %s %s %s %s %s %s %s %s'   # q fac dev h h2 b34 b35 b37 b38 path [arch]
 
 
-def ld(q='3', fac='s', dev='0', h='0', h2='0', b34='7', b35='0', b37='0', b38='0', path='Shader/x.bch', arch=None):
-    return (LOAD % (q, fac, dev, h, h2, b34, b35, b37, b38, path)) + ('' if arch is None else ' ' + arch)
+def ld(q='3', fac='s', dev='0', h='0', h2='0', b34='7', b35='0', b37='0', b38='0', path='Shader/x.bch', arch=None,
+       size=None):
+    """An 'lload'; `size` the read's buffer size with no buffer given (the archive name then 'World' when not given)."""
+    if size is not None and arch is None:
+        arch = 'World'
+    return ((LOAD % (q, fac, dev, h, h2, b34, b35, b37, b38, path)) + ('' if arch is None else ' ' + arch) +
+            ('' if size is None else ' ' + size))
 
 
 RECS = ['lrec 0 x', 'lrec 1 a', 'lrec 2 f', 'lrec 3 p']
@@ -58,8 +64,9 @@ CASES = [
                      'lmax 0 0', ld(q='0', path='None')],
     # names: long (cut to 127), empty; another archive name
     ['run'] + RES + [ld(path='L' * 200), ld(q='5', path=''), ld(q='0', path='p', arch='Archive')],
-    # the load's own factory through the 'any' device: its read (not ported) stops both
-    ['run'] + RES + [ld(fac='0')],
+    # the load's own factory through the 'any' device: a file the dump does not have, then one it has (read whole into
+    # a block the read makes, in pieces of the argument's 0x77 bytes)
+    ['run'] + RES + [ld(fac='0'), ld(fac='0', path='Byaml/Demo_course.byaml', size='0')],
     # ... through a record's archive: kept, read into a block given back with it, not read, not kept, found again
     ['run'] + RES + ['lrec 0 x', 'lbuf 40', 'lread k', ld(q='n', fac='0', b35='0', path='Real.bch'),
                      'lread u', ld(q='n', fac='0', b35='0', path='Two', b37='1'), 'lread n',
@@ -84,7 +91,7 @@ CASES = [
     ['run', 'lrec 0 x', 'lbuf 40', 'lread k', 'fload b A.bch d0 r r 20 0 0'],
     ['run', 'lrec 0 x', 'lbuf 40', 'lread k', 'fload c A.ctpk d0 r r 20 0 0'],
     # the file-device manager's read: a drive, a drive with "://", no such drive, a device that allows no access, an
-    # empty drive, the default device, none; then the main device's read (not ported) stops both
+    # empty drive, the default device, none; then the main device's open (0x00490408, not ported) stops both
     ['run', 'lmount dev 1', 'lmount dv2 0', 'lmount - 1', 'lbuf 40', 'lread k', 'fload n dev:a.bch 0 r r 20 0 0',
      'fload n dev://b 0 r r 20 0 0', 'fload n nodev:c 0 r r 20 0 0', 'fload n dv2:d 0 r r 20 0 0',
      'fload n :e 0 r r 20 0 0', 'fload n dev://' + 'L' * 300 + ' 0 r r 20 0 0', 'ldefault v0',
@@ -99,8 +106,8 @@ CASES = [
     # the device lookup: a record's archive, the 'any' device (it allows no access), past the table's start
     ['run'] + RECS + ['lrec 4 x', 'ldev A 0', 'ldev A 1', 'ldev A 2', 'ldev A 3', 'ldev A 4', 'lany 0',
                       'ldev A 5', 'ldev A ffffffff', 'ldev Long' + 'x' * 300 + ' 4'],
-    # ... and the 'any' device's own check (not ported): both stop
-    ['run', 'ldev A ffffffff'],
+    # ... and the 'any' device's own check over the dump: a file it does not have, then one it has
+    ['run', 'ldev A ffffffff', 'ldev Byaml/Demo_course.byaml ffffffff'],
 ]
 
 
@@ -163,3 +170,113 @@ WAIVE = ([(0x001E1150, 'held'), (0x001E1174, 'held')] +                         
 @test('startup_resource_load', sources=startup_run.SOURCES + ME)
 def resource_load(c):
     startup_run.run(c, 'startup_resource_load', [(NORMAL, o) for o in CASES], waive=WAIVE, functions=FUNCTIONS)
+
+
+# The file devices over the dump's RomFS (docs/file-devices.md): the 'any' device the resource root makes and the "ctr"
+# device it holds, read through nn::fs answered from ALBW_DUMP on both sides (tests/objects/startup_romfs.py).
+DEV_FUNCTIONS = [(0x0048C5C0, 44), (0x0048C590, 48), (0x0057DE78, 120), (0x0057D224, 32), (0x0057D244, 20),
+                 (0x0057FA9C, 136), (0x00489D04, 516), (0x00489F74, 264), (0x0048A218, 120), (0x00499974, 380),
+                 (0x00499AF0, 172), (0x00499B9C, 196), (0x004994FC, 76), (0x00499C60, 288), (0x0049991C, 88),
+                 (0x00499D80, 120), (0x00499DF8, 116), (0x0057E1C0, 12), (0x0056137C, 88), (0x003C7AB0, 60)]
+BYAML = 'World/Byaml/Demo_course.byaml'          # 0xBC bytes: a read rounded up to 0xC0 comes back short
+EVEN = 'World/Byaml/CrossBattle_course.byaml'    # 0xC0 bytes
+BCH = 'World/Environment/Fog/cave_LiftDark.bch'
+CTPK = 'World/Layout/Field.ctpk'
+NOT_FOUND, WRONG_KIND = 'c8804478', 'c92044fa'
+DEV_CASES = [
+    # the "ctr" device's checks: ready (its root folder opens) or not; a file, a folder, nothing, the empty path, a
+    # path past 255 units; the folder's answer at each edge of "not found" (descriptions 100 to 179 of module 0x11),
+    # another module's, a success, and a file that will not open
+    ['run', 'cavail ctr', 'rq d ' + NOT_FOUND, 'cavail ctr', 'cperm ctr 0', 'cavail ctr', 'cperm ctr 1',
+     'cex %s ctr' % BYAML, 'cex World/Byaml ctr', 'cex Nothing/here ctr', 'cex - ctr', 'cex /World//Byaml/ ctr',
+     'cex ' + 'L' * 300 + ' ctr', 'cex World/' + 'L' * 260 + ' ctr',
+     'rq d c8804464', 'cex %s ctr' % BYAML, 'rq d c88044b3', 'cex %s ctr' % BYAML, 'rq d c8804463',
+     'cex %s ctr' % BYAML, 'rq d c88044b4', 'cex %s ctr' % BYAML, 'rq d c8a00478', 'cex %s ctr' % BYAML,
+     'rq d 4478', 'cex %s ctr' % BYAML, 'rq d %s' % WRONG_KIND, 'rq o %s' % NOT_FOUND, 'cex %s ctr' % BYAML],
+    # its open in each of sead's modes, of a file and of nothing; the create mode on a file that is there; a check that
+    # fails; then size, reads (whole, past the end, nothing, no place for the count), a read that fails, a close
+    ['run', 'copen %s 0' % BYAML, 'copen Nothing 0', 'copen %s 1' % BYAML, 'copen %s 2' % BYAML,
+     'copen %s 3' % BYAML, 'copen Nothing 3', 'copen %s 4' % BYAML, 'copen World/Byaml 0',
+     'rq d %s' % WRONG_KIND, 'rq o %s' % NOT_FOUND, 'copen %s 0' % BYAML,
+     'copen %s 0' % BYAML, 'csize', 'cread 40 1', 'cread 100 1', 'cread 10 1', 'cread 0 1', 'cread 10 0',
+     'rq R %s' % NOT_FOUND, 'cread 10 1', 'rq S %s' % NOT_FOUND, 'csize', 'rq s 100000040', 'csize',
+     'rq s 8000000000000040', 'csize', 'cclose', 'cclose', 'cdrop'],
+    # files opened for writing as far as nn::fs is told (the answers queued: the check's open, then the device's,
+    # with no file given): sead's mode 1 (reads refused, a flush that fails on close), 2 (a read and a flush that
+    # fail) and 3 on a new file (reads refused, no flush); a handle let go whose close fails; the handle let go while
+    # its file is open, and after a close
+    ['run', 'rq o 0 0', 'copen %s 1' % BYAML, 'cread 10 1', 'cclose', 'rq o 0 0', 'copen %s 2' % BYAML, 'cread 10 1',
+     'cclose', 'rq o 0', 'copen Nothing 3', 'cread 10 1', 'cclose', 'rq o 0 0', 'copen %s 1' % BYAML, 'cdrop',
+     'copen %s 0' % BYAML, 'cdrop',
+     'copen %s 0' % BYAML, 'cclose', 'cdrop', 'copen %s 0' % BYAML, 'chd any', 'cdrop', 'chd ctr', 'cperm ctr 0',
+     'cdrop', 'cperm ctr 1', 'cdrop'],
+    # the device's read in pieces (0x00489F74): one piece, pieces that end short or even, a piece larger than the
+    # read, a negative piece size, a piece that fails after one that did not; no handle, no buffer, another device's
+    # handle, no access; no place for the count
+    ['run', 'copen %s 0' % EVEN, 'ctry c0 0 -', 'copen %s 0' % EVEN, 'ctry c0 40 -', 'copen %s 0' % BYAML,
+     'ctry c0 40 -', 'copen %s 0' % BYAML, 'ctry 10 40 -', 'copen %s 0' % BYAML, 'ctry 40 ffffffff -',
+     'copen %s 0' % BYAML, 'rq R 0 %s' % NOT_FOUND, 'ctry c0 40 -', 'copen %s 0' % BYAML, 'rq R 0 %s' % NOT_FOUND,
+     'ctry c0 40 o', 'copen %s 0' % BYAML, 'ctry c0 40 o', 'ctry 10 0 h', 'ctry 10 0 b', 'chd any',
+     'ctry 10 0 -', 'chd ctr', 'cperm ctr 0', 'ctry 10 0 -', 'cperm ctr 1', 'rq r 10', 'ctry c0 40 -'],
+    # the 'any' device: the device that has the file (none when it is not ready or allows no access), its check
+    ['run', 'cfind %s' % BYAML, 'cfind Nothing', 'cfind World', 'rq d ' + NOT_FOUND, 'cfind %s' % BYAML,
+     'cperm ctr 0', 'cfind %s' % BYAML, 'cex %s any' % BYAML, 'cperm ctr 1', 'cex %s any' % BYAML,
+     'cex Nothing any', 'cex %s any' % EVEN],
+    # a read through 'any' and 'ctr': into a block it makes (alignments of 0, under 32, 0x40, negative, -0x80000000;
+    # the current heap), pieces, into a buffer given (big enough, exactly, too small, of size 0), a file that is not
+    # there, no access
+    ['run', 'cload %s any 0 0 r 0 0' % BYAML, 'cload %s any 0 0 r 10 0' % EVEN, 'cload %s ctr 0 0 r 40 0' % BYAML,
+     'cload %s ctr 0 0 r ffffffc0 0' % BYAML, 'cload %s ctr 0 0 r 80000000 0' % BYAML,
+     'cload %s ctr 0 0 0 20 0' % BYAML, 'cload %s any 0 0 r 20 40' % BYAML, 'lbuf 100',
+     'cload %s any b 100 r 20 0' % BYAML, 'cload %s any b bc r 20 0' % BYAML, 'cload %s any b bb r 20 0' % BYAML,
+     'cload %s any b 0 r 20 0' % BYAML, 'cload %s any 0 0 r 20 0' % EVEN, 'cload Nothing any 0 0 r 20 0',
+     'cload Nothing ctr 0 0 r 20 0', 'cload World ctr 0 0 r 20 0', 'cperm ctr 0', 'cload %s ctr 0 0 r 20 0' % BYAML,
+     'cload %s any 0 0 r 20 0' % BYAML, 'cload %s !ctr 0 0 r 20 0' % BYAML, 'cperm ctr 1',
+     'cload %s !ctr 0 0 r 20 0' % BYAML, 'lany 0', 'cload %s any 0 0 r 20 0' % BYAML, 'lany 1'],
+    # ... the file's size 0 or failing, a read that fails or comes back short, no room for the block
+    ['run', 'rq s 0', 'cload %s ctr 0 0 r 20 0' % BYAML, 'rq S %s' % NOT_FOUND, 'cload %s ctr 0 0 r 20 0' % BYAML,
+     'rq R %s' % NOT_FOUND, 'cload %s ctr 0 0 r 20 0' % BYAML, 'rq r 10', 'cload %s ctr 0 0 r 20 0' % BYAML,
+     'rq R 0 %s' % NOT_FOUND, 'cload %s ctr 0 0 r 20 40' % BYAML, 'rq s ffffffe8', 'cload %s ctr 0 0 r 20 0' % BYAML,
+     'lbuf 100', 'rq R %s' % NOT_FOUND, 'cload %s ctr b 100 r 20 0' % BYAML, 'lfill 10', 'cload %s ctr 0 0 r 20 0' % BYAML],
+    # the factory loader and the resource root's load on real files: a named resource and the manager's default kind
+    # take the bytes; the root's load keeps one; a file the dump does not have gives nothing
+    ['run', 'fload n %s any r r 20 0 0 0' % BYAML, 'fload d %s any r 0 20 0 0 0' % EVEN, 'fload n Nothing any r r 20 0 0 0',
+     'lbuf 100', 'fload d %s any r r 20 0 b 100' % BYAML] + RES +
+    [ld(q='n', fac='0', dev='any', path=BYAML, size='0'), ld(q='n', fac='0', path=EVEN, size='0'),
+     ld(q='n', fac='0', path=BYAML, size='0'), ld(q='n', fac='0', path=BYAML, size='bb')],
+]
+DEV_STOPS = [
+    # a .bch and a .ctpk from the dump through the 'any' device: read whole, then their parsers (not ported) stop both
+    (['run', 'fload b %s any r r 20 0 0 0' % BCH], 'notported@233f4c'),
+    (['run', 'fload c %s any r r 20 0 0 0' % CTPK], 'notported@23480c'),
+    # the main device's open (not ported)
+    (['run', 'cload %s main 0 0 r 20 0' % BYAML], 'notported@490408'),
+]
+POOL = 'the words are a literal pool after the function\'s return, not code'
+OVERFLOW = ('the C library\'s wide formatting (0x001006FC) gives -1 when the text does not fit, never the buffer\'s size or '
+            'more')
+FLUSHED = ('bit 0 of a file\'s handle marks writes not yet flushed; the RomFS takes no writes (every write mode is refused, '
+           'rom_host.h), so it is never set')
+COUNT = 'a read\'s count is the bytes read, at most the size asked, and no RomFS file holds 2 GB: it is never negative'
+OWN = ('the device a "ctr" open gives is the device itself, which allows access throughout and closes a file it opened '
+       'for reading (mode 0, the only mode 0x00489D04 asks); the other devices with this read (the main device, whose '
+       'open is not ported, and the base) are not reached here')
+DEV_WAIVE = ([(a, 'run') for a in (0x00499B8C, 0x00499B90, 0x00499B94, 0x00499B98, 0x00499C50, 0x00499C54,
+                                   0x00499C58, 0x00499C5C, 0x0057FB1C, 0x0057E1C8)] +            # POOL
+             [(0x00499530, 'failed')] +                                                         # OVERFLOW
+             [(0x003C7ACC, 'held'), (0x00499E40, 'held')] +                                     # FLUSHED
+             [(0x00499DD4, 'failed')] +                                                         # COUNT
+             [(0x00489DA8, 'held'), (0x00489E60, 'held'), (0x00489E7C, 'held'), (0x00489E98, 'held'),
+              (0x00489EE8, 'run'), (0x00489EEC, 'run')])                                        # OWN
+
+
+@test('startup_file_devices', sources=startup_run.SOURCES + ME)
+def file_devices(c):
+    """The file devices over the dump's RomFS: the 'any' device's read (0x0048C5C0), check (0x0048C590) and device
+    search (0x0057DE78), the generic read (0x00489D04) with its pieces (0x00489F74) and handle (0x0048A218), and the
+    "ctr" device's check, open, size, read, close and readiness (0x00499974, 0x00499C60, 0x0049991C, 0x00499D80,
+    0x00499DF8, 0x0057FA9C) with their path (0x004994FC over 0x00499AF0, 0x00499B9C), on real files of the player's
+    dump, against the original in Unicorn after main and the run, nn::fs answered from the same dump on both sides
+    (tests/objects/startup_romfs.py; queued answers for what a real file cannot give: a size of 0, failures)."""
+    cases = [(NORMAL, o) for o in DEV_CASES] + [(NORMAL, o, stop) for o, stop in DEV_STOPS]
+    startup_run.run(c, 'startup_file_devices', cases, waive=DEV_WAIVE, functions=DEV_FUNCTIONS)

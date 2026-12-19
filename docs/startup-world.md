@@ -644,10 +644,12 @@ goes), `0x0014BDE0` was called on a zeroed task block with the maker's heaps (`+
 at `0x0048BA9C`** (`lr` = `0x001E2290`). Correction (ALBW-164): that read is the factory's vtable in the manager's
 load without a buffer (`0x0048BA30`), and the factory there is the render manager's .bch factory, so the read finds
 its vtable and the load goes on to the factory loader `0x0049A778`. Since ALBW-169 that makes the .bch resource
-and asks the 'any' device for the file, whose read (`0x0048C5C0`, ALBW-172) is where the port and
-startup_render_setup now stop. So the harness gets as far as the first
+and asks the 'any' device for the file. Since ALBW-172 that read is ported over the player's dump. The shader is
+not a loose file there, so with no archive mounted the load gives null. The original then faults at `0x00505130`,
+where the port and startup_render_setup now stop (the stop is asserted in the test). So the harness gets as far as the first
 file the render task asks for, `0x00504D48`'s resource through `0x001E1EDC`, and no further: the rest of the
-prepare is reached only with a RomFS, which the harness does not have (docs/startup-world.md, "When it runs").
+prepare is reached only with the shader's archive mounted, which the harness does not do (docs/startup-world.md,
+"When it runs").
 ALBW-154 found why `0x0016E5A0` is missing from that run: its heap had no room left for the viewports' 0x4C-byte
 blocks, so the prepare went from the render manager straight to the load. With room, both viewports are built and
 uploaded first (docs/render-task.md). A second try, from the root prepare `0x004ECA48`, stops earlier, at `0x0049D460` inside `createTask`, inside `createTask` (cause

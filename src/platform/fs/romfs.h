@@ -2,7 +2,7 @@
 // extern/re-setup-kit submodule) opens the cartridge image (.3ds / .cci), the .cia or the bare .cxi, decides by the hashes whether it is decrypted, and
 // lists the RomFS files; this class indexes those paths (exact and case-sensitive, as on the 3DS) and serves the files by path. Reads go to the dump,
 // which stays open; no game file is ever copied to disk. A directory exists when a file lies under it: the kit lists files only, so an empty directory is
-// not seen. Not called by the game yet. docs/romfs.md has the layout and the checks.
+// not seen. The game reaches it through rom_host.h. docs/romfs.md has the layout and the checks.
 #pragma once
 #include <cstdint>
 #include <map>

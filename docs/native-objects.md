@@ -1095,9 +1095,11 @@ with no ':' goes to the default device (the main device, "main"). The device is 
 that drive. The three words the device's read gives back are copied into the caller's `LoadArg`. The search
 (`0x006919D8`, `findIndex`) is the first place a text starts, as `rfind` is the last.
 
-What the reads reach is not ported (ALBW-172): the base, main and "ctr" devices' read (`0x00489D04`) and the 'any'
-device's (`0x0048C5C0`). `startup_resource_load` runs the loader with the test's own devices standing in for them
-on both sides, through the resource root's load and on its own, and compares every block it makes byte for byte.
+The devices' reads are ported since ALBW-172 (docs/file-devices.md): the base, main and "ctr" devices' read
+(`0x00489D04`) and the 'any' device's (`0x0048C5C0`), with the "ctr" device's work over the player's dump. The main
+device's open (`0x00490408`) is not ported. `startup_resource_load` runs the loader through the resource root's load
+and on its own, with the test's own archive devices and the 'any' device over the dump, and compares every block it
+makes byte for byte.
 
 ## Follow-ups
 

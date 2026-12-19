@@ -66,7 +66,7 @@ target_include_directories(text_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(text_tests PRIVATE albw_text)
 
 # The game's files from the player's dump (a RomFS reader, nothing extracted) and the per-user folders
-# (src/platform/fs; docs/romfs.md, docs/folders.md). Not called by the game yet.
+# (src/platform/fs; docs/romfs.md, docs/folders.md). The game's file devices read through rom_host (docs/file-devices.md).
 # The setup kit's 3DS reader (extern/re-setup-kit, a submodule): only the kit pieces albw_fs links are built.
 if(NOT EXISTS "${CMAKE_SOURCE_DIR}/extern/re-setup-kit/CMakeLists.txt")
   message(FATAL_ERROR "extern/re-setup-kit is empty: run git submodule update --init")
@@ -74,7 +74,7 @@ endif()
 add_subdirectory(extern/re-setup-kit EXCLUDE_FROM_ALL)
 add_library(albw_fs STATIC src/platform/fs/data_files.cpp src/platform/fs/romfs.cpp src/platform/fs/folders.cpp src/platform/fs/game_files.cpp
             src/platform/fs/yaz0.cpp src/platform/fs/sarc.cpp
-            src/platform/fs/mods_config.cpp src/platform/fs/save_store.cpp src/platform/fs/game_save_fs.cpp
+            src/platform/fs/mods_config.cpp src/platform/fs/save_store.cpp src/platform/fs/game_save_fs.cpp src/platform/fs/rom_host.cpp
             src/platform/fs/sha1.cpp src/platform/fs/code_bin.cpp)
 target_include_directories(albw_fs PUBLIC src/platform/fs)
 target_link_libraries(albw_fs PUBLIC albw_input rekit_3ds SDL3::SDL3)
@@ -199,7 +199,7 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engi
     src/game/sead/list.cpp src/game/sead/method_tree.cpp src/game/sead/ptr_array.cpp src/game/sead/random.cpp
     src/game/sead/resource_mgr.cpp src/game/sead/safe_string.cpp src/game/sead/task.cpp src/game/sead/task_mgr.cpp src/game/sead/task_scene.cpp src/game/sead/controller_mgr.cpp src/game/sead/controller_wrapper.cpp src/game/sead/mathf.cpp
     src/game/sead/thread.cpp src/game/common/state_mgr.cpp src/game/sound/music_machines.cpp
-    src/game/sound/audio_mgr.cpp src/game/sound/cpu_effects.cpp src/game/sound/sound_effects.cpp src/game/sound/sound_library.cpp src/game/sdk/input_library.cpp src/game/sdk/system_settings.cpp src/game/sdk/game_coin_library.cpp src/game/sdk/save_fs.cpp
+    src/game/sound/audio_mgr.cpp src/game/sound/cpu_effects.cpp src/game/sound/sound_effects.cpp src/game/sound/sound_library.cpp src/game/sdk/input_library.cpp src/game/sdk/system_settings.cpp src/game/sdk/game_coin_library.cpp src/game/sdk/save_fs.cpp src/game/sdk/rom_fs.cpp
     src/game/sound/sound_parts.cpp src/game/sound/sound_commands.cpp src/game/sound/sound_ranges.cpp src/game/sound/sound_system.cpp
     src/platform/ctr/ctr_host.cpp)
 target_include_directories(albw_startup PUBLIC src)

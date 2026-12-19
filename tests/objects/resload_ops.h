@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace objtest {
 
@@ -13,6 +14,10 @@ namespace objtest {
 bool resloadOp(const std::string& text, std::string& answer, std::string& blocks);
 // The original's address of a boot record the test made (startup_resload.py's REC), or 0 for anything else.
 uint32_t resloadRecordAddress(const void* record);
+// The RomFS as the game's file devices reach it (game/sdk/rom_fs.h): the dump's (ALBW_DUMP, src/platform/fs/rom_host.h)
+// when there is one, each call logged in `calls` as tests/objects/startup_romfs.py logs the original's, with the answers
+// 'rq' queues; none set without a dump.
+void installTestRom(std::vector<std::string>* calls);
 
 }  // namespace objtest
 

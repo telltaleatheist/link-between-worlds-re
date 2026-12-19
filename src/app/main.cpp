@@ -17,6 +17,7 @@
 #include "../platform/audio/game_sound_library.h"
 #include "../platform/audio/mixer/mixer.h"
 #include "../platform/fs/code_bin.h"
+#include "../platform/fs/rom_host.h"
 #include "../platform/fs/romfs.h"
 #include "../game/sead/heap.h"
 #include "../platform/clock/game_clock.h"
@@ -70,6 +71,11 @@ int main() {
     albw_fs::RomFs romfs;
     if (!dump.empty() && !romfs.open(dump))
         std::fprintf(stderr, "the dump's files: %s\n", romfs.error().c_str());
+    // The game's own file devices read the RomFS through nn::fs, answered over the same dump (rom_host.h).
+    albw_fs::RomHost romHost;
+    std::string whyRom;
+    if (!dump.empty() && romHost.open(dump, &whyRom))
+        albw::setRomFileSystem(&romHost);
     // A game path is "rom:/..." on the 3DS: the RomFS's own path after the colon.
     auto readGameFile = [&romfs](const std::string& path, std::vector<uint8_t>* out) {
         const std::string::size_type colon = path.find(':');

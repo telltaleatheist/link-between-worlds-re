@@ -186,6 +186,7 @@ class Boot:
         """Save's file calls answered by the tests' archive and logged; the fatal error stops the original's side."""
         from unicorn import UC_HOOK_CODE
         o = self.orig
+        o.rom.active = False   # the same SDK addresses: the save data's, not the RomFS's, for this case
         hook = self.fs.hooks(o, self.watch.written)
 
         def fatal(uc, pc, size, user):

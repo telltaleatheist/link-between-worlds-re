@@ -64,6 +64,7 @@ import startup_boot  # noqa: E402
 import startup_render  # noqa: E402
 import startup_effect  # noqa: E402
 import startup_resload  # noqa: E402
+import startup_romfs  # noqa: E402
 import gpumem_run  # noqa: E402
 import ctr_kernel  # noqa: E402
 
@@ -85,7 +86,14 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp',
         'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.cpp', 'src/game/crt/float_to_s64.cpp',
         'src/game/effect/effect_renderer.cpp', 'src/game/sdk/gr_vertex.cpp',
-        'src/game/effect/effect_holder.cpp']
+        'src/game/effect/effect_holder.cpp', 'src/game/sdk/rom_fs.cpp']
+# The RomFS the CLI reads (src/platform/fs/rom_host.h over romfs.h and the setup kit's 3DS reader), built apart: the kit's
+# headers are C++20.
+KIT_SOURCES = ['extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/src/hash.cpp']
+ROM_SOURCES = ['src/platform/fs/rom_host.cpp', 'src/platform/fs/romfs.cpp'] + KIT_SOURCES
+ROM_HEADERS = ['src/platform/fs/rom_host.h', 'src/platform/fs/romfs.h', 'extern/re-setup-kit/include/rekit/ds_dump.h',
+               'extern/re-setup-kit/include/rekit/hash.h', 'src/game/sdk/rom_fs.h', 'tests/objects/startup_romfs.py',
+               'tests/objects/romfs_reader.py']
 CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp', 'tests/objects/boot_ops.cpp',
                'tests/objects/render_ops.cpp', 'tests/objects/effect_ops.cpp',
                'tests/objects/resload_ops.cpp'] + GAME
@@ -116,7 +124,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/effect/effect_heap.h', 'src/game/effect/effect_system.h', 'src/game/effect/effect_tables.h',
                          'src/game/crt/float_to_s64.h', 'src/crt/game_sine.h', 'tests/objects/startup_effect.py',
                          'tests/objects/effect_ops.h',
-                         'tests/objects/startup_resload.py', 'tests/objects/resload_ops.h']
+                         'tests/objects/startup_resload.py', 'tests/objects/resload_ops.h'] + ROM_SOURCES + ROM_HEADERS
 
 EXIT_NOT_PORTED, EXIT_ORIGINAL_FAULTS, EXIT_GAME_STOPPED, EXIT_ALL_THREADS_WAIT = 90, 91, 92, 94   # not_ported.h's
 MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not taken
@@ -160,8 +168,10 @@ NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
               0x0048F20C, 0x0048ED90, 0x0048CEC0, 0x0048C7A0, 0x0048EEC0,
               0x0048FDA4,   # the render task's slot +0x44 (task_scene.cpp)
               0x0049A690,   # the resource factory's loader into a given resource (slot +0x14)
-              0x0048C590,   # the 'any' file device's check for a file, past its first test (file_device.cpp)
-              0x00489D04, 0x0048C5C0,   # the file devices' reads, slot +0x28 (file_device.cpp)
+              0x00489CD8, 0x0057E9E4, 0x0057D21C, 0x00490408, 0x00490438, 0x00490420,   # the main device's own
+              0x00490400,   # slots +0x4C, +0x20, +0x24, +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
+              0x0057DE24, 0x0057DDE0, 0x0048C5EC, 0x0048A07C, 0x0048C630,   # the 'any' device's slots +0x20, +0x24,
+              0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
               0x00233F4C, 0x0023480C,   # the .bch and .ctpk resources' slot +0x18, their parsers (render_mgr.cpp)
               0x003FD0C8,   # what a .bch resource's delete calls when its +0x11D is set (render_mgr.cpp)
               0x006894D0,   # the archive factory's slot +0x1C (resource_mgr.cpp)
@@ -252,8 +262,18 @@ def build_cli():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('startup_cli.exe' if sys.platform == 'win32' else 'startup_cli')
+        objs = []
+        for s in ROM_SOURCES:
+            obj = out / ('startup_cli_' + s.replace('/', '_').replace('.cpp', '.o'))
+            r = subprocess.run([native.compiler(), '-std=c++20', '-O2', '-c', '-I' + str(ROOT / 'src'),
+                                '-I' + str(ROOT / 'extern' / 're-setup-kit' / 'include'),
+                                '-I' + str(ROOT / 'extern' / 're-setup-kit' / 'third_party'), str(ROOT / s), '-o', str(obj)],
+                               capture_output=True, text=True)
+            if r.returncode:
+                raise RuntimeError('startup_cli\'s %s did not build:\n%s' % (s, r.stderr[-2000:]))
+            objs.append(str(obj))
         cmd = [native.compiler(), '-std=c++14', '-O2', '-Wall', '-Wextra', '-Wno-unused-parameter', '-fno-fast-math',
-               '-ffp-model=strict', '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'tests' / 'objects')] + [str(ROOT / s) for s in CLI_SOURCES] + ['-o', str(path)]
+               '-ffp-model=strict', '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'tests' / 'objects')] + [str(ROOT / s) for s in CLI_SOURCES] + objs + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError('startup_cli did not build:\n' + r.stderr[-2000:])
@@ -317,6 +337,7 @@ class _Original:
         self.boot = startup_boot.Boot(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.render = startup_render.RenderOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.effect = startup_effect.EffectOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
+        self.rom = startup_romfs.RomHooks(self, Fault)
         self.resload = startup_resload.ResLoad(self, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.gfx = startup_gfx.GfxStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE, lambda text: self.calls.append(text),
                                         startup_sound.heaps)
@@ -351,6 +372,7 @@ class _Original:
         self.render.close()
         self.effect.close()
         self.resload.close()
+        self.rom.close()
         for h in self.hooks:
             self.uc.hook_del(h)
         for a, v in self.patched.items():
@@ -568,6 +590,7 @@ class _Original:
         self.render.reset()
         self.effect.reset()
         self.resload.reset()
+        self.rom.reset()
         self.scene.reset()
         self.prep.reset()
         self.scmd.reset()
@@ -1213,8 +1236,8 @@ class _Original:
                                              self.ptr_array(d + 0x50, 0), u(d + 0x5C))
         for i in range(u(d + 0x50)):
             c = u(u(d + 0x58) + 4 * i)
-            out += " c%x,%x,'%s',%x,%x" % (c, u(c + 4), self.cstr(u(c + 0x24)), b(c + 0x4C), 1 if u(c + 0x1C) else 0) \
-                if c else ' c0'
+            out += " c%x,%x,'%s',%x,%x,%x,%x" % (c, u(c + 4), self.cstr(u(c + 0x24)), b(c + 0x4C),
+                                                 1 if u(c + 0x1C) else 0, u(c + 0x50), b(c + 0x54)) if c else ' c0'
         return out
 
     def empty_list(self, at):
@@ -1376,7 +1399,9 @@ def _same_stop(fault, code, stderr):
 
 
 def run(c, name, cases, waive=(), functions=None):
-    """cases: [(answers, ops)]. Ops after a fault are dropped. Coverage of FUNCTIONS is checked over all of them."""
+    """cases: [(answers, ops)] or [(answers, ops, stop)], `stop` where the original must stop ('notported@<hex>',
+    'fault@<hex>', or None for no stop at all). Ops after a fault are dropped. Coverage of FUNCTIONS is checked over all
+    of them."""
     from unicorn import UC_HOOK_CODE
     from unicorn import arm_const as A
     o = arm_original.original()
@@ -1403,7 +1428,8 @@ def run(c, name, cases, waive=(), functions=None):
     o.uc.ctl_flush_tb()
     want = []
     try:
-        for answers, ops in cases:
+        for case in cases:
+            answers, ops = case[0], case[1]
             orig.fresh(answers)
             lines, fault, done = [], None, []
             for op in (list(ops) if ops and ops[0].startswith('S') else ['main'] + list(ops)):
@@ -1421,6 +1447,9 @@ def run(c, name, cases, waive=(), functions=None):
         orig.close()
     exe = str(build_cli())
     for i, (answers, done, lines, fault) in enumerate(want):
+        if len(cases[i]) > 2:
+            c.check(fault == cases[i][2], '%s case %d: the original stopped at %s, not %s' % (name, i, fault,
+                                                                                            cases[i][2]))
         r = subprocess.run([exe], input=header(answers) + ''.join(op + '\n' for op in done), capture_output=True,
                            text=True, timeout=600)
         got = r.stdout.splitlines()
