@@ -22,6 +22,11 @@ ParticleSlot* emitBall(EmitterSlot* emitter);     // 0x003EAE54, shape 7: in a s
 ParticleSlot* emitCylinder(EmitterSlot* emitter); // 0x003EA164, shape 8: on a cylinder round y, outward
 ParticleSlot* emitTube(EmitterSlot* emitter);     // 0x003EB748, shape 9: in a cylinder filled from its surface in, outward
 ParticleSlot* emitRectangle(EmitterSlot* emitter);   // 0x003EA664, shape 14: on a rectangle's edges in xz, outward
+ParticleSlot* emitSpacedCircle(EmitterSlot* emitter);  // 0x003EC2CC, shape 2: evenly round an ellipse round y, outward
+ParticleSlot* emitSolid(EmitterSlot* emitter);   // 0x003EC6A4, shape 5: at a list's points (a regular solid's), outward
+ParticleSlot* emitSpread(EmitterSlot* emitter);  // 0x003ECD88, shape 6: at a list's points (spread over the sphere)
+ParticleSlot* emitBoxFaces(EmitterSlot* emitter);   // 0x003EE804, shape 10: on a box's faces, outward
+ParticleSlot* emitSpacedLine(EmitterSlot* emitter);  // 0x003EBE38, shape 13: evenly along z, all at one speed along z
 
 }  // namespace effect
 }  // namespace albw

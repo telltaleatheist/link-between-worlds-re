@@ -15,6 +15,9 @@ constexpr uint32_t kFilterSizes = 0x00716150;
 constexpr uint32_t kSoundNames = 0x00711FC8;
 constexpr uint32_t kSoundRows = 0x007120E4;
 constexpr uint32_t kSoundRowNames = 0x00711F90;
+constexpr uint32_t kEffectPointLists = 0x00716338;
+constexpr uint32_t kEffectPoints = 0x006B4D88;
+constexpr uint32_t kEnd = kEffectPointLists + sizeof(GameTables::effectPointLists) / 2 * 4;
 
 GameTables gTables;
 bool gLoaded = false;
@@ -53,10 +56,27 @@ bool loadSoundNames(const uint8_t* code, std::size_t size) {
     return text(code, size, word(code, kSoundRowNames + 0x1C), gTables.soundName00711FB0);
 }
 
+// False when a list's pointer is not at a point of the block.
+bool loadEffectPoints(const uint8_t* code) {
+    constexpr uint32_t points = sizeof(gTables.effectPoints) / sizeof(gTables.effectPoints[0]);
+    for (uint32_t i = 0; i < points; ++i)
+        for (uint32_t k = 0; k < 3; ++k) {
+            const uint32_t bits = word(code, kEffectPoints + 12 * i + 4 * k);
+            std::memcpy(&gTables.effectPoints[i][k], &bits, 4);
+        }
+    for (uint32_t i = 0; i < sizeof(gTables.effectPointLists) / 2; ++i) {
+        const uint32_t at = word(code, kEffectPointLists + 4 * i);
+        if (at < kEffectPoints || (at - kEffectPoints) % 12 != 0 || (at - kEffectPoints) / 12 >= points)
+            return false;
+        gTables.effectPointLists[i] = static_cast<uint16_t>((at - kEffectPoints) / 12);
+    }
+    return true;
+}
+
 }  // namespace
 
 bool loadGameTables(const uint8_t* code, std::size_t size) {
-    if (size < kFilterSizes - kCodeBase + sizeof(gTables.filterSizes))
+    if (size < kFilterSizes - kCodeBase + sizeof(gTables.filterSizes) || size < kEnd - kCodeBase)
         return false;
     for (uint32_t i = 0; i < 129; ++i) {
         gTables.atan[i].base = word(code, kAtanTable + 8 * i);
@@ -65,7 +85,7 @@ bool loadGameTables(const uint8_t* code, std::size_t size) {
     }
     for (uint32_t i = 0; i < 3; ++i)
         gTables.filterSizes[i] = word(code, kFilterSizes + 4 * i);
-    if (!loadSoundNames(code, size))
+    if (!loadSoundNames(code, size) || !loadEffectPoints(code))
         return false;
     gLoaded = true;
     return true;

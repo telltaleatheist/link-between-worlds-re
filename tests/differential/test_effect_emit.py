@@ -1,6 +1,7 @@
 """Differential tests of a new particle taken and started (src/game/effect/effect_emit.cpp; docs/effects.md, "A
 particle's start"): 0x003F856C, 0x003E8698, 0x003E728C, 0x003E8730 and 0x00112388 run as the original's code in Unicorn
 and as ours on the same drawn scenes, through test_effect_frame.py's scene harness, every modeled member compared."""
+import math
 import random
 import struct
 
@@ -335,10 +336,19 @@ def shape_scene(rng, shape):
     else:
         floats(scene, d, 0x274, 3, -1, 1)
     floats(scene, d, 0x280, 1, -1, 2)
+    scene.put(d, 0x268, 'I', rng.choice([0, 0, bits(rng.uniform(-40, 40)), bits(360.0), rng.choice(SHAPE_ODD)]))
+    if shape in (5, 6):
+        # A list of the table at 0x00716338 (shape 6's from its 10th), or past its 71 the two random vector tables.
+        lists = 71 if shape == 5 else 61
+        scene.put(d, 0x17E, 'B', rng.randrange(lists) if rng.random() < 0.9 else rng.choice([lists, lists + 1]))
+        # A cap's angle on its limit (0x40490E38, a little under pi, and above it none is kept out), or of cosine 1 or
+        # about 0, where points lie exactly on its edge.
+        if rng.random() < 0.3:
+            scene.put(d, 0x270, 'I', rng.choice([0x40490E38, 0x40490E39, 0, bits(math.pi / 2), bits(math.pi / 4)]))
     scene.put(d, 0x310, 'I', rng.choice([0, 0, bits(rng.uniform(-2, 2)), rng.choice(SHAPE_ODD)]))
     floats(scene, s, 0x220, 3, -2, 3)
     floats(scene, s, 0x23C, 1, -2, 3)
-    if shape in (11, 14):
+    if shape in (10, 11, 14):
         # Its x somewhere: a box or rectangle at its very middle reads what registers held (docs/fixes.md), drawn
         # only below.
         scene.put(d, 0x254, 'f', rng.choice([-1, 1]) * rng.uniform(0.5, 4))
@@ -369,6 +379,25 @@ def shape_scene(rng, shape):
         for k in range(3):
             scene.put(e, 0x1C0 + 4 * k, 'f', rng.uniform(0.1, 3))
             scene.put(s, 0x220 + 4 * k, 'f', rng.uniform(0.1, 3))
+    if shape == 10 and rng.random() < 0.1:
+        # A box of no size: every particle at the middle. One particle, no speed, the registers the original reads
+        # there (docs/fixes.md: the emitter's +0x1C8 and the set's y and z scales times the data's sizes) positive or +0.
+        scene.put(e, 0, 'i', 1)
+        scene.put(e, 0x22C, 'I', 0)
+        scene.put(e, 0x168, 'f', 1.0)
+        scene.put(rate, 0, 'f', 1.0)
+        scene.put(d, 0x254, '3I', 0, 0, 0)
+        scene.put(e, 0x1A4, 'I', 0)
+        scene.put(s, 0x23C, 'f', rng.uniform(0, 3))
+        for k in range(3):
+            scene.put(e, 0x1C0 + 4 * k, 'f', rng.uniform(0.1, 3))
+            scene.put(s, 0x220 + 4 * k, 'f', rng.uniform(0.1, 3))
+    if shape == 10 and rng.random() < 0.15:
+        # The first particle's face on a line between thirds (its first draw) or between sides (its second).
+        if rng.random() < 0.6:
+            scene.put(e, 0x88, 'I', rng.choice([0x55555554, 0x55555555, 0xAAAAAAA9, 0xAAAAAAAA]))
+        else:
+            scene.put(e, 0x88, 'I', seed_before(rng.choice([0x7FFFFFFF, 0x7FFFFFFE]), 1))
     if shape in (3, 7, 9) and rng.random() < 0.05:
         # A draw of exactly 0 (an old seed of 0) where the shape takes a square root: the radius of a disc or tube
         # filled to its middle (its second draw), or how far out in a ball (its third).
@@ -400,7 +429,10 @@ SHAPE_WAIVE = [
      [(a, 'held') for a in (0x3E85CC, 0x3E85D0, 0x3E85D4, 0x3E939C, 0x3E93A0, 0x3E93A4, 0x3E9A74, 0x3E9A78,
                             0x3E9A7C, 0x3EA0C0, 0x3EA0C4, 0x3EA0C8, 0x3EEE6C, 0x3EA450, 0x3EA454, 0x3EA458,
                             0x3EA94C, 0x3EA950, 0x3EA954, 0x3EAD80, 0x3EAD84, 0x3EAD88, 0x3EB4B8, 0x3EB4BC,
-                            0x3EB4C0, 0x3EBA8C, 0x3EBA90, 0x3EBA94)]),
+                            0x3EB4C0, 0x3EBA8C, 0x3EBA90, 0x3EBA94, 0x3EC5B8, 0x3EC5BC, 0x3ECAE8, 0x3ECAEC,
+                            0x3ECAF0, 0x3ED1D8, 0x3ED1DC, 0x3ED1E0)]
+     + [(0x3EC038, 'failed'), (0x3EEB9C, 'failed')]
+     + [(a, 'run') for a in (0x3EC03C, 0x3EC040, 0x3EC044, 0x3EC048, 0x3EEBA0, 0x3EEBA4, 0x3EEBA8, 0x3EEBAC)]),
     ('shape 0 puts its particles at the static zeros, so the push always draws its direction',
      [(0x3E8564, 'held')])]
 
@@ -416,3 +448,60 @@ def shapes(c):
         cases.append((scene, 'shape', e, 1))
     run_cases(c, 'shapes', cases, sorted(tf.SHAPE_FNS.values()) + [tf.START_SET], SHAPE_WAIVE, tables=tables,
               stand_ins=False)
+
+
+def update_shape_scene(rng):
+    """A shape's scene (shape_scene) with the emitter's frame members drawn as effect_frame_update draws them: its
+    group's list, its state, wait and frame counts, the rate's second float, the data's emission window, wait, step and
+    jitter, the emitter's two other matrices."""
+    scene, e = shape_scene(rng, rng.choice(sorted(tf.SHAPE_FNS)))
+    d, rate = DATS[0], RATES[0]
+    g = rng.randrange(4)
+    scene.put(e, 0x14, 'i', g)
+    tf.link(scene, [e], (SYS, 0x20 + 4 * g), 0xCC, 0xD0)
+    scene.put(e, 0x20, 'i', rng.choice([0, 0, 1, 7]))
+    scene.put(e, 0x4, 'i', rng.choice([0, 0, 1, 3, 10, -1]))
+    scene.put(e, 0x8, 'I', rng.getrandbits(5))
+    scene.put(e, 0x8C, 'i', rng.choice([0, 1, 2, 5, 20, -3]))
+    scene.put(e, 0x90, 'I', rng.choice([bits(rng.uniform(0, 1)), bits(1.0), 0, bits(rng.uniform(0.9, 1.2))]))
+    scene.put(e, 0xA0, 'I', rng.choice([0, bits(rng.uniform(0, 3)), bits(rng.uniform(-3, 0))]))
+    for off in (0x1CC, 0x1FC):
+        matrix(scene, e, off)
+    scene.put(rate, 4, 'I', rng.choice([bits(rng.uniform(0, 2)), bits(1.0), 0, bits(rng.uniform(-1, 3))]))
+    scene.put(d, 0x17D, 'B', rng.choice([0, 0, 1]))
+    scene.put(d, 0x183, 'B', rng.choice([0, 1]))
+    for k in range(3):
+        scene.put(d, 0x208 + 4 * k, 'f', rng.uniform(0.1, 3))
+        scene.put(d, 0x214 + 4 * k, 'f', rng.uniform(-7, 7))
+        scene.put(d, 0x220 + 4 * k, 'f', rng.uniform(-20, 20))
+    for k in range(6):
+        scene.put(d, 0x22C + 4 * k, 'f', rng.uniform(0, 2))
+    scene.put(d, 0x2B4, 'f', rng.uniform(0.2, 3))
+    lo = rng.uniform(0, 2)
+    scene.put(d, 0x2BC, 'f', lo)
+    scene.put(d, 0x2B8, 'f', lo + rng.uniform(0, 10))
+    scene.put(d, 0x2C0, 'f', rng.uniform(0, 1.5))
+    start = rng.choice([0, 0, 1, 3, -1])
+    scene.put(d, 0x2C8, 'i', start)
+    scene.put(d, 0x2CC, 'i', start + rng.choice([1, 4, 30, 1000, 0, -1]))
+    scene.put(d, 0x2D0, 'i', rng.choice([0, 0, 1, 2, 5, -1]))
+    scene.put(d, 0x2D4, 'i', rng.choice([0, 0, 1, 3, 10, -4]))
+    scene.put(d, 0x53C, 'I', rng.choice([bits(rng.uniform(0, 0.5)), bits(rng.uniform(-0.5, 0)), 0, 0x80000000]))
+    return scene, e
+
+
+@test('effect_update_shapes', sources=SRC)
+def update_shapes(c):
+    """The emitter's frame (0x003F77B4) and the emission by distance (0x003F44EC) over the game's own shapes on both
+    sides, where effect_frame_update has them stand in. Its branches are covered there and the shapes' here in
+    effect_shapes, so this one checks only that the pieces agree run together."""
+    rng = random.Random(0x3F77B5)
+    tables = random_tables(rng)
+    cases = []
+    for _ in range(1500):
+        scene, e = update_shape_scene(rng)
+        if rng.random() < 0.2:
+            cases.append((scene, 'distance', e, 1))
+        else:
+            cases.append((scene, 'update', e, rng.choice([1, 1, 2, 3])))
+    run_cases(c, 'update_shapes', cases, [], [], tables=tables, stand_ins=False)

@@ -5,9 +5,9 @@ member we model of every system, set, emitter and particle is compared byte for 
 with the calls the stand-ins logged and the errno the curves' fmodf leaves. The original must write nothing in the
 scene outside those members.
 
-The emission shapes (the table at 0x007162E8; those ported are tested in test_effect_emit.py) stand in on both sides
-here: each logs its emitter and position and takes the next (calls so far mod 3) particles of the scene's free pool
-onto the emitter's first list. The
+The emission shapes (the table at 0x007162E8; tested in test_effect_emit.py, where effect_update_shapes runs the frame
+over the real ones) stand in on both sides here: each logs its emitter and position and takes the next (calls so far
+mod 3) particles of the scene's free pool onto the emitter's first list. The
 heap object of an emitter's record logs each block given back.
 
   effect_frame_lists     releasing particles (0x003EA528, through 0x003EA524 too), unlinking sets (0x003F7BE8) and
@@ -39,7 +39,8 @@ SRC = ['tests/differential/test_effect_frame.py', 'tests/assets/effect_frame_cli
        'src/game/engine/mtx_math.cpp', 'src/game/crt/float_to_s64.h', 'src/game/crt/float_to_s64.cpp',
        'src/crt/arm_float.h', 'src/crt/arm_arith.h', 'src/crt/arm_int.h', 'src/crt/arm_mathf.h',
        'src/crt/arm_mathf_tables.h', 'src/crt/arm_mul_fz.h', 'src/crt/game_sine.h',
-       'src/platform/system/float_mode.h']
+       'src/platform/system/float_mode.h', 'src/game/common/game_tables.h', 'src/game/common/game_tables.cpp',
+       'tests/objects/game_tables_env.h']
 
 UPDATE, DISTANCE, ANIMATE, JITTER, KILL, UNLINK_SET, RELEASE, RELEASE_NOP, RECORD, CURVE, MUL = (
     0x003F77B4, 0x003F44EC, 0x003F4750, 0x0011410C, 0x003F7B0C, 0x003F7BE8, 0x003EA528, 0x003EA524, 0x003F3544,
@@ -47,12 +48,14 @@ UPDATE, DISTANCE, ANIMATE, JITTER, KILL, UNLINK_SET, RELEASE, RELEASE_NOP, RECOR
 TAKE, LINK, START, START_SIMPLE, EFFECT_RANDOM_FN = 0x003F856C, 0x003E8698, 0x003E728C, 0x003E8730, 0x00112388
 START_SET = 0x003F80EC
 SHAPE_FNS = {0: 0x003E83AC, 1: 0x003E90EC, 3: 0x003EAA88, 4: 0x003E9470, 7: 0x003EAE54, 8: 0x003EA164,
-             9: 0x003EB748, 11: 0x003E9B28, 12: 0x003EEC6C, 14: 0x003EA664}   # the ported shapes
+             9: 0x003EB748, 11: 0x003E9B28, 12: 0x003EEC6C, 14: 0x003EA664, 2: 0x003EC2CC, 5: 0x003EC6A4,
+             6: 0x003ECD88, 10: 0x003EE804, 13: 0x003EBE38}   # the shapes
 SIZES = {UPDATE: 856, DISTANCE: 404, ANIMATE: 760, JITTER: 1204, KILL: 220, UNLINK_SET: 144, RELEASE: 316,
          RELEASE_NOP: 4, RECORD: 100, CURVE: 312, MUL: 228, TAKE: 148, LINK: 152, START: 4384, START_SIMPLE: 2492,
          EFFECT_RANDOM_FN: 12, START_SET: 356, 0x003E83AC: 748, 0x003E90EC: 900, 0x003E9470: 1712,
          0x003E9B28: 1596, 0x003EEC6C: 696, 0x003EAA88: 972, 0x003EAE54: 1808, 0x003EA164: 960,
-         0x003EB748: 1048, 0x003EA664: 932}   # docs/port-inventory.tsv
+         0x003EB748: 1048, 0x003EA664: 932, 0x003EC2CC: 984, 0x003EC6A4: 1264, 0x003ECD88: 1276,
+         0x003EE804: 1128, 0x003EBE38: 712}   # docs/port-inventory.tsv
 SHAPES = 0x007162E8
 LAST_SYSTEM, ERRNO = 0x00716288, 0x007A9140
 
@@ -391,8 +394,8 @@ class Coverage:
 
 def run_cases(c, name, cases, cover_starts, waive, tables=None, stand_ins=True):
     """cases: [(scene, fn, target, times)]. Both sides run each; every difference is a failed check. tables: the two
-    tables of random vectors (bytes), for both sides. stand_ins: the original's shapes stand in (as ours do in the
-    table); off, they run as they are (the shape tests call ours directly)."""
+    tables of random vectors (bytes), for both sides. stand_ins: the shapes stand in on both sides; off, both run the
+    game's own."""
     orig = Original(cover_starts, stand_ins)
     if tables:
         orig.tables(*tables)
@@ -404,6 +407,8 @@ def run_cases(c, name, cases, cover_starts, waive, tables=None, stand_ins=True):
     lines = [s.line('release' if fn == 'release0' else fn, t, n) for s, fn, t, n in cases]
     if tables:
         lines.insert(0, 'tables %s %s' % (tables[0].hex(), tables[1].hex()))
+    if not stand_ins:
+        lines.insert(0, 'shapes')
     r = subprocess.run([str(exe())], input=''.join(l + '\n' for l in lines), capture_output=True, text=True,
                        timeout=1200)
     c.check(r.returncode == 0, '%s: effect_frame_cli stopped with %d: %s' % (name, r.returncode, r.stderr[-500:]))

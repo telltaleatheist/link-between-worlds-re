@@ -60,12 +60,6 @@ float curveValue(const EffectCurve* curve, float time) {
 
 namespace {
 
-ParticleSlot* shapeNotPorted2(EmitterSlot*) { notPorted(0x003EC2CC); }
-ParticleSlot* shapeNotPorted5(EmitterSlot*) { notPorted(0x003EC6A4); }
-ParticleSlot* shapeNotPorted6(EmitterSlot*) { notPorted(0x003ECD88); }
-ParticleSlot* shapeNotPorted10(EmitterSlot*) { notPorted(0x003EE804); }
-ParticleSlot* shapeNotPorted13(EmitterSlot*) { notPorted(0x003EBE38); }
-
 // One emission through the table at 0x007162E8. Its 16th word is -1: an index of 15 calls that address and faults.
 // FIX (A): an index past the table stops ours (the original would call whatever word it read).
 void emit(uint32_t at, int32_t shape, EmitterSlot* emitter) {
@@ -161,9 +155,8 @@ uint32_t drawSeed(EmitterSlot* e) {
 }
 
 ParticleSlot* (*gEmitShapes[kEmitShapes])(EmitterSlot*) = {
-    emitPoint,        emitCircle,       shapeNotPorted2,  emitDisc,         emitSphere,
-    shapeNotPorted5,  shapeNotPorted6,  emitBall,         emitCylinder,     emitTube,
-    shapeNotPorted10, emitBox,          emitLine,         shapeNotPorted13, emitRectangle,
+    emitPoint,  emitCircle,     emitSpacedCircle, emitDisc, emitSphere,       emitSolid,    emitSpread, emitBall,
+    emitCylinder, emitTube,     emitBoxFaces,     emitBox,  emitLine,         emitSpacedLine, emitRectangle,
 };
 
 // 0x003EA528

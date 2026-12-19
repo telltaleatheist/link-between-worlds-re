@@ -6,7 +6,8 @@
 //     function   release (a particle), unlinkset (a set, on the system at last=), kill, animate, jitter, distance,
 //                update (an emitter; kill and update on the system at last=), take (a system, arg= the kind), link,
 //                start and simple (an emitter, arg= the particle: 0x003E8698, 0x003E728C and 0x003E8730), shape (an
-//                emitter, arg= the shape: the ported shape called itself, its answer logged as "P<address>")
+//                emitter, arg= the shape: the shape called itself, its answer logged as "P<address>"; the game's
+//                tables, for shapes 5 and 6, from ALBW_CODE_BIN)
 //     object     <kind>@<address>=<offset>:<bytes in hex>/..., kind one of sys, set, emi, dat, rate, crv, off, par,
 //                pa, ps, anim, heap, hnd (an emitter's +0xD4 object: its +4 the particle kind it gives); the bytes
 //                not given are 0. The particles lie one after another in our memory as in the scene (0x158 bytes
@@ -20,10 +21,10 @@
 // ("<kind>:<marks>"). "tables <hex> <hex>" sets the two tables of 0x200 random vectors (0x00716454, 0x00716458) for
 // the lines after it. take logs the particle it returns as "P<address>".
 //
-// The shapes (gEmitShapes) are not ported: each stand-in logs "S<index>,<emitter>,<x>,<y>,<z>" (the bits of the
-// emitter's +0x30, +0x40, +0x50) and takes the next (calls so far mod 3) particles of the pool, each put at the head of
-// the emitter's first list: links, count, emitter, kind 0, no set, the emitter's data, its position the emitter's. The heap
-// object's free (slot +0xC) logs "F<block>".
+// The shapes (gEmitShapes) stand in until a line "shapes" puts the game's back for the lines after it. Each stand-in
+// logs "S<index>,<emitter>,<x>,<y>,<z>" (the bits of the emitter's +0x30, +0x40, +0x50) and takes the next (calls so far
+// mod 3) particles of the pool, each put at the head of the emitter's first list: links, count, emitter, kind 0, no set,
+// the emitter's data, its position the emitter's. The heap object's free (slot +0xC) logs "F<block>".
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -38,6 +39,7 @@
 #include "../../src/crt/arm_int.h"
 #include "../../src/crt/arm_mathf.h"
 #include "../../src/game/effect/effect_emit.h"
+#include "../objects/game_tables_env.h"
 #include "../../src/game/effect/effect_frame.h"
 #include "../../src/game/effect/effect_heap.h"
 #include "../../src/game/effect/effect_shapes.h"
@@ -346,6 +348,7 @@ template <class V> void visit(V& v, EmitterSlot& e) {
 template <class V> void visit(V& v, EmitterData& d) {
     v.u32(0x4, d.flags);
     v.u8(0x17D, d.keepsEmitting);
+    v.u8(0x17E, d.pointList);
     v.u8(0x17F, d.randomStart);
     v.u8(0x181, d.byDistance);
     v.u8(0x182, d.cap);
@@ -360,6 +363,7 @@ template <class V> void visit(V& v, EmitterData& d) {
     v.f32s(0x254, d.size, 3);
     v.s32(0x260, d.startAngle);
     v.u32(0x264, d.arc);
+    v.f32(0x268, d.spacedJitter);
     v.f32(0x26C, d.fill);
     v.f32(0x270, d.capAngle);
     v.f32s(0x274, d.axis, 3);
@@ -643,7 +647,10 @@ int main() {
     std::string why;
     if (!albw::enter_game_float_mode(&why))
         fail(why);
+    ParticleSlot* (*realShapes[kEmitShapes])(EmitterSlot*);
+    std::memcpy(realShapes, gEmitShapes, sizeof realShapes);
     installShapes<0>();
+    albw_test::loadGameTablesFromEnv();   // shapes 5 and 6's point lists; without them those shapes stop
     std::string line;
     while (std::getline(std::cin, line)) {
         std::istringstream in(line);
@@ -653,6 +660,10 @@ int main() {
             std::cout << marks<EffectSystem>(0x4F8) << ' ' << marks<SetSlot>(0x5880) << ' '
                       << marks<EmitterSlot>(0x2B0) << ' ' << marks<ParticleSlot>(0x158) << ' '
                       << marks<ParticleAlpha>(0x10) << ' ' << marks<ParticleScale>(0x18) << '\n';
+            continue;
+        }
+        if (fn == "shapes") {
+            std::memcpy(gEmitShapes, realShapes, sizeof realShapes);
             continue;
         }
         if (fn == "tables") {
@@ -780,17 +791,13 @@ int main() {
             else if (fn == "simple")
                 startSimpleParticle(static_cast<EmitterSlot*>(t), static_cast<ParticleSlot*>(gScene.at(arg).host));
             else if (fn == "shape") {
-                static ParticleSlot* (*const kShapes[])(EmitterSlot*) = {
-                    emitPoint, emitCircle, emitDisc, emitSphere, emitBall, emitCylinder, emitTube, emitBox, emitLine,
+                static ParticleSlot* (*const kShapes[kEmitShapes])(EmitterSlot*) = {
+                    emitPoint,    emitCircle, emitSpacedCircle, emitDisc, emitSphere, emitSolid,      emitSpread,
+                    emitBall,     emitCylinder, emitTube,       emitBoxFaces, emitBox, emitLine,      emitSpacedLine,
                     emitRectangle};
-                static const uint32_t kIndex[] = {0, 1, 3, 4, 7, 8, 9, 11, 12, 14};
-                const size_t n = sizeof kIndex / sizeof kIndex[0];
-                size_t i = 0;
-                while (i < n && kIndex[i] != arg)
-                    ++i;
-                if (i == n)
-                    fail("no ported shape " + hex(arg));
-                gCalls.push_back("P" + hex(addressOf(kShapes[i](static_cast<EmitterSlot*>(t)))));
+                if (arg >= uint32_t(kEmitShapes))
+                    fail("no shape " + hex(arg));
+                gCalls.push_back("P" + hex(addressOf(kShapes[arg](static_cast<EmitterSlot*>(t)))));
             }
             else
                 fail("no function " + fn);

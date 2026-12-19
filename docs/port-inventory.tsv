@@ -13238,14 +13238,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003EBB60	428	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
 003EBD0C	168	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
 003EBDB4	132	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
-003EBE38	712	unmatched		graphics-code	sandwich: 1 unlabelled between 003EBDB4 and 003EC100				
+003EBE38	712	unmatched		graphics-code	sandwich: 1 unlabelled between 003EBDB4 and 003EC100	src/game/effect/effect_shapes.cpp albw::effect::emitSpacedLine	effect_shapes,effect_update_shapes		
 003EC100	460	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
-003EC2CC	984	unmatched		graphics-code	sandwich: 3 unlabelled between 003EC100 and 003ECB98				
-003EC6A4	1264	unmatched		graphics-code	sandwich: 3 unlabelled between 003EC100 and 003ECB98				
+003EC2CC	984	unmatched		graphics-code	sandwich: 3 unlabelled between 003EC100 and 003ECB98	src/game/effect/effect_shapes.cpp albw::effect::emitSpacedCircle	effect_shapes,effect_update_shapes		
+003EC6A4	1264	unmatched		graphics-code	sandwich: 3 unlabelled between 003EC100 and 003ECB98	src/game/effect/effect_shapes.cpp albw::effect::emitSolid	effect_shapes,effect_update_shapes		
 003ECB94	4	honest	src/work7/ds7/hid_empty.cpp	graphics-code	sandwich: 3 unlabelled between 003EC100 and 003ECB98	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_graphics_code_1		free
 003ECB98	208	honest	src/work8/lead/matched_1020/003ECB98.c	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_tables.cpp albw::effect::makeWeights	startup_effect_setup		layout
 003ECC68	288	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
-003ECD88	1276	unmatched		graphics-code	sandwich: 1 unlabelled between 003ECC68 and 003ED284				
+003ECD88	1276	unmatched		graphics-code	sandwich: 1 unlabelled between 003ECC68 and 003ED284	src/game/effect/effect_shapes.cpp albw::effect::emitSpread	effect_shapes,effect_update_shapes		
 003ED284	1296	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
 003ED794	1016	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
 003EDB8C	688	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
@@ -13268,7 +13268,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003EE6E4	68	honest	src/work8/lead/matched_1020/003EE6E4_replace_pragma1126.c	unknown	no evidence				casts
 003EE728	104	unmatched		unknown	no evidence				
 003EE790	116	unmatched		unknown	no evidence				
-003EE804	1128	unmatched		unknown	no evidence				
+003EE804	1128	unmatched		unknown	no evidence	src/game/effect/effect_shapes.cpp albw::effect::emitBoxFaces	effect_shapes,effect_update_shapes		
 003EEC6C	696	unmatched		unknown	no evidence	src/game/effect/effect_shapes.cpp albw::effect::emitLine	effect_shapes		
 003EEF24	68	honest	src/work8/lead/matched_1020/003EEF24_replace_pragma1126.c	sdk/system	sdk: albw-native area 'fs'				casts
 003EEF68	32	honest	src/work7/ds5/func_003EEF68.cpp	unknown	no evidence	src/work7/ds5/func_003EEF68.cpp (upstream source, built natively)	upstream_unknown_11		free
@@ -13317,7 +13317,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F41F8	172	unmatched		unknown	no evidence				
 003F42A4	312	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::curveValue	effect_curve,effect_frame_matrices,effect_frame_update		
 003F43DC	272	unmatched		unknown	no evidence				
-003F44EC	404	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::emitOverDistance	effect_frame_update		
+003F44EC	404	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::emitOverDistance	effect_frame_update,effect_update_shapes		
 003F4680	208	honest	src/work8/lead/matched_1020/003F4680_replace_pragma1126.c	unknown	no evidence				casts
 003F4750	760	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::animateEmitter	effect_frame_matrices,effect_frame_update		
 003F4A48	748	unmatched		unknown	no evidence				
@@ -13343,7 +13343,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F6F84	56	unmatched		unknown	no evidence				
 003F6FBC	56	honest	src/work8/lead/matched_1020/003F6FBC.cpp	unknown	no evidence	src/work8/lead/matched_1020/003F6FBC.cpp (upstream source, built natively)	upstream_unknown_11		free
 003F6FF4	1984	unmatched		unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::EffectSystem::setUp	startup_effect_setup		
-003F77B4	856	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::updateEmitter	effect_frame_update		
+003F77B4	856	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::updateEmitter	effect_frame_update,effect_update_shapes		
 003F7B0C	220	honest	src/work8/opus6/003F7B0C.cpp	unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::killEmitter	effect_frame_lists,effect_frame_update		layout
 003F7BE8	144	honest	src/work8/lead/matched_1020/003F7BE8_replace_pragma1126.c	unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::unlinkSet	effect_frame_lists		casts
 003F7C78	76	unmatched		unknown	no evidence				

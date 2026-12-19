@@ -189,9 +189,8 @@ given.
 
 **The shapes.** The 15 functions in the table at 0x007162E8 (0x003E83AC, 0x003E90EC, 0x003EC2CC, 0x003EAA88,
 0x003E9470, 0x003EC6A4, 0x003ECD88, 0x003EAE54, 0x003EA164, 0x003EB748, 0x003EE804, 0x003E9B28, 0x003EEC6C,
-0x003EBE38, 0x003EA664) make the particles of one emission. They are not ported yet: `gEmitShapes` holds a stop for
-each. The table's 16th word is -1, so a shape of 15 would call address 0xFFFFFFFF. What each shape does with each
-particle it makes is ported (next section).
+0x003EBE38, 0x003EA664) make the particles of one emission (below, "The shapes"). The table's 16th word is -1, so a
+shape of 15 would call address 0xFFFFFFFF.
 
 **The tests.** `effect_frame_lists`, `effect_frame_matrices` and `effect_frame_update` write a scene of a system,
 sets, emitters, their data, curves and particles at fixed addresses into the original's memory and, as native
@@ -199,6 +198,8 @@ objects, into ours, run the function on both, and compare every member ours mode
 particle, the calls logged and the errno; the original must write nothing else in the scene. On both sides each shape
 stands in by logging its emitter and position and taking the next (calls so far mod 3) particles from a free pool onto
 the emitter's first list, and the record's heap logs each block given back. The curve alone is `effect_curve`.
+`effect_update_shapes` (in test_effect_emit.py) runs the update and the emission by distance over the game's own shapes
+on both sides, on the shapes' scenes with the frame's members drawn as `effect_frame_update` draws them.
 
 ## A particle's start
 
@@ -283,9 +284,10 @@ rings of one or two sets for a particle's own set. An emitter's +0xD4 object is 
 
 ## The shapes
 
-`src/game/effect/effect_shapes.cpp`. Ten of the 15 in the table at 0x007162E8 are ported: 0 (0x003E83AC), 1
-(0x003E90EC), 3 (0x003EAA88), 4 (0x003E9470), 7 (0x003EAE54), 8 (0x003EA164), 9 (0x003EB748), 11 (0x003E9B28), 12
-(0x003EEC6C) and 14 (0x003EA664). Each runs the same frame round its own placing:
+`src/game/effect/effect_shapes.cpp`, all 15 in the table at 0x007162E8: 0 (0x003E83AC), 1 (0x003E90EC), 2
+(0x003EC2CC), 3 (0x003EAA88), 4 (0x003E9470), 5 (0x003EC6A4), 6 (0x003ECD88), 7 (0x003EAE54), 8 (0x003EA164), 9
+(0x003EB748), 10 (0x003EE804), 11 (0x003E9B28), 12 (0x003EEC6C), 13 (0x003EBE38) and 14 (0x003EA664). Each runs the
+same frame round its own placing (5 and 6 differ in two ways, below):
 
 - **How many.** The emitter's animated +0x168 times the rate object's +0 is added to what it owes (+0x22C). On its first
   frame (+0 of 0), owing less than one (the bits compared as an integer) but something (a NaN counts) makes it one. The
@@ -332,12 +334,36 @@ rings of one or two sets for a particle's own set. An emitter's +0xD4 object is 
   middle in the horizontal plane at the speed.
 - **12, a line along z:** x and y 0; z drawn along the length (the z size), less half of the length plus +0x280's share
   of it (so centered when +0x280 is 0); the velocity (0, 0, speed).
+- **13, a line along z, evenly spaced:** as 12, but the particles are spaced evenly from one end to the other (the n-th
+  of a count at n / (count - 1) of the length, a count of one in the middle), with no draws. The share moves on only
+  for a particle taken.
+- **2, a circle round y, evenly spaced:** as 1, but the angles step evenly from the start (+0x260 as a signed number,
+  or with +0x17F the old seed of one draw, all 32 bits): the arc (+0x264) over the count less one, or with an arc of
+  0xFFFFFFFF a whole turn over the count, by the runtime's unsigned divide; one alone steps nothing. With +0x268 set,
+  each angle moves by up to that many degrees either way (a draw less a half, times +0x268, over 90, times pi). The
+  radii are the x size and the z size with the emitter's +0x1C4.
+- **10, a box's faces:** a draw's old seed in thirds (unsigned: under 0x55555555, under 0xAAAAAAAA, the rest) picks the
+  z, y or x faces, the next draw's (0x7FFFFFFF or more) the negative one, and three more give the point on it (x from
+  the first, y from the second, z from the third, each between -1 and 1; the face's own axis is the size). The
+  velocity is outward from the middle at the speed.
+- **5 and 6, the points of a list:** the table at 0x00716338 holds 71 lists of unit points, in one block from
+  0x006B4D88: lists 0 to 7 hold 2, 3, 4, 6, 8, 12, 20 and 32 points (by their angles: two opposite points, three not
+  evenly spaced, then the corners of a tetrahedron, octahedron, cube, icosahedron, dodecahedron, and those two
+  together), lists 8 to 70 hold 2 to 64 points scattered over the sphere. Shape 5 uses the list the byte +0x17E names; shape 6 the one 10 after it. Each pass takes the next point
+  of the list, as many passes as the count, so a count past the list's end goes on into the next list. With the
+  byte +0x182 set and +0x270 at most 0x40490E38 (a little under pi, as an integer), a point whose height is not above
+  the cosine of +0x270 is passed by without a particle (a cap round +y), and those kept are turned from +y onto the
+  axis +0x274 as shape 4's cap is. The position is the point times the size, the velocity the point times the speed.
+  Unlike the others, a pass that finds no particle free ends the emission. The two words after the table are the
+  pointers to the random vectors and directions (0x00716454, 0x00716458), so lists 71 and 72 are those. The lists
+  are the game's data: ours reads them from the player's code.bin (`albw::GameTables`, docs/native-objects.md).
 
 **The tests.** `effect_shapes` calls each shape on the start's scenes with a ring of particles (some in use), a +0xD4
 object, the counts owed drawn (none, fewer than none, by distance, NaN), sizes of 0, cores of 0 and 1, caps on +y,
 on -y and turned, rectangles of no size, draws of exactly 0 under a square root (seeds stepped back from 0), and
-pushes. Both starts run for real under it; the original's stack under each 0x003E728C is cleared
-as ours has it (below).
+pushes; every list of shapes 5 and 6 and the random vectors as lists, caps on their limit and points on a cap's edge,
+spacings of one and of a whole turn, and box faces on the lines between thirds and sides. Both starts run for real
+under it; the original's stack under each 0x003E728C is cleared as ours has it (below).
 
 ## Departures
 
@@ -357,12 +383,14 @@ All are FIX (A) in `docs/fixes.md`:
   particles whose list ends before the old head): the original faults.
 - A shape with no +0xD4 object, or no system at 0x00716288, and a particle's own set with no system or for an emitter
   whose group is past the 64 lists: the original faults or writes past the lists; ours stops.
-- Shape 11 with a particle at the very middle of its box (a size of 0), and shape 14 at the middle of its rectangle:
-  the original skips making the direction unit length and uses what three (two) VFP registers held (left by its
-  set-up or the last particle's start); ours uses 0.
+- Shapes 10 and 11 with a particle at the very middle of their box (a size of 0), and shape 14 at the middle of its
+  rectangle: the original skips making the direction unit length and uses what three (two) VFP registers held (left
+  by its set-up or the last particle's start); ours uses 0.
+- Shapes 5 and 6 reading past the last list's block or the random vectors, a list past the two vector pointers, or
+  the vectors before they are made: the original reads what follows (or faults through null); ours stops.
 
 ## Not ported here
 
 - What sends a GPU block's records (0x0060226C and the GSP request queue under it) and the cache flush: there is no
   GSP on a PC, and the renderer is handed the bytes and the records instead (docs/fixes.md).
-- Shapes 2, 5, 6, 10 and 13, and what calls the emitter update each frame.
+- What calls the emitter update each frame.

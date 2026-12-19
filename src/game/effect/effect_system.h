@@ -81,10 +81,12 @@ struct ColorRow {
 struct EmitterData {
     uint32_t flags;              // +0x004: 0x400 puts new particles at the end of the first list, not its head
     uint8_t keepsEmitting;       // +0x17D: 0 lets a fading emitter (set byte +0x280) go on emitting
+    uint8_t pointList;           // +0x17E: shapes 5 and 6's list of points (the table at 0x00716338, from 0 and 10)
     uint8_t byDistance;          // +0x181: emits along the path moved (0x003F44EC)
     uint8_t jitters;             // +0x183: new jitter and matrices after each emission (0x0011410C)
     uint8_t randomStart;         // +0x17F: the circle's and sphere's start angle drawn, not +0x260
-    uint8_t cap;                 // +0x182: the sphere is a cap of +0x270 round the axis +0x274, its turns drawn whole
+    uint8_t cap;                 // +0x182: the sphere is a cap of +0x270 round the axis +0x274, its turns drawn whole;
+                                 // shapes 5 and 6 keep only the points in such a cap
     uint8_t flips[3];            // +0x184: each turns a particle's angle and spin about one axis round half the time
     float scale[3];              // +0x208
     float angles[3];             // +0x214: in radians
@@ -94,10 +96,11 @@ struct EmitterData {
     float size[3];               // +0x254: the shapes' size on each axis (times the set's +0x220 and the emitter's +0x1C0)
     int32_t startAngle;          // +0x260: in 2^32ths of a turn
     uint32_t arc;                // +0x264: the share of a turn the circle and sphere cover, in 2^32ths
+    float spacedJitter;          // +0x268: shape 2's angles moved by up to this many degrees either way
     float fill;                  // +0x26C: the share of the box, from its surface in, that particles fill
     float capAngle;              // +0x270: in radians
     float axis[3];               // +0x274: the cap's axis
-    float m280;                  // +0x280: shape 12's line moved back along z by half this share of its length
+    float m280;                  // +0x280: shapes 12 and 13's line moved back along z by half this share of its length
     float distanceStep;          // +0x2B4
     float distanceMax;           // +0x2B8
     float distanceMin;           // +0x2BC
