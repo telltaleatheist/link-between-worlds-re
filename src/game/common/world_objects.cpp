@@ -1,4 +1,4 @@
-// The objects at the pointers 0x0070B728, 0x0070D858 and 0x0070FB60 (world_objects.h).
+// The objects at the pointers 0x0070B728, 0x0070C8E0, 0x0070D858 and 0x0070FB60 (world_objects.h).
 #include "game/common/world_objects.h"
 
 #include "crt/arm_float.h"
@@ -9,6 +9,7 @@
 namespace albw {
 
 Object0070B728* Object0070B728::sInstance = nullptr;
+Object0070C8E0* Object0070C8E0::sInstance = nullptr;
 Object0070D858* Object0070D858::sInstance = nullptr;
 Object0070FB60* Object0070FB60::sInstance = nullptr;
 
@@ -30,6 +31,33 @@ void Object0070B728::setFlag(uint32_t id, bool value) {
     word = value ? word | mask : word & ~mask;
 }
 
+// 0x00584B94
+bool Object0070B728::flag(uint32_t id) const {
+    const uint32_t bit = flagBit(id);
+    return (flags[bit >> 5] >> (bit & 31) & 1) != 0;
+}
+
+// 0x00582260
+const MapRow* Object0070C8E0::row(int32_t kind, int32_t number) const {
+    const MapKind& k = kinds[uint32_t(kind) < 0x40 ? kind : 2];
+    if (number < 0 || number >= k.m00)
+        number = 0;
+    if (!k.rows)   // a kind with no rows: null, which every caller reads through (FIX (A) there)
+        return nullptr;
+    return uint32_t(number) < k.count ? k.rows + number : k.rows;
+}
+
+// 0x00523718
+float Object0070D858::seconds() const {
+    uint32_t frames = 0;
+    if (m70 != 9 && m2C0 != -1) {
+        const uint32_t d = uint32_t(uint64_t(m2C0)) - m2C8;
+        if (int32_t(d) >= 0)
+            frames = d;
+    }
+    return static_cast<float>(frames) * albw_f32_from_bits(0x3C888889u);
+}
+
 // 0x00523958
 float Object0070D858::fraction() const {
     if (m70 == 9 || m2C0 == -1)
@@ -42,6 +70,24 @@ float Object0070D858::fraction() const {
     if (f > 1.0f)
         return 1.0f;
     return f;
+}
+
+// 0x00537B38, 0x00537B48
+int32_t Object0070FB60::part10Kind() const {
+    if (!m10)
+        originalFaults(0x00537B48, "no part at +0x10");
+    switch (m10->part40C.m28) {
+    case 2:
+        return 0;
+    case 3:
+        return 1;
+    case 4:
+        return 2;
+    case 5:
+        return 3;
+    default:
+        return 4;
+    }
 }
 
 // 0x00556E64

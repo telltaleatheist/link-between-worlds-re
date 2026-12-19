@@ -214,12 +214,18 @@ public:
     void handle001DF968(float value);   // not ported
     void handle001DF7F0(float value);   // not ported
 
+    // 0x0052EF94: whether it is in use (+0x109 set, or its handle holding a sound) and the archive's label for its
+    // +0xE0, cut to 63 characters, has `name` in it (sead's include); false with no label.
+    bool labelHas(const sead::SafeString& name) const;
+    // The entry a node of Pool107AF8's lists belongs to (their offset, 8, is the node's place).
+    static Entry109A64* entryOf(sead::ListNode* n) { return static_cast<sead::TListNode<Entry109A64>*>(n)->data; }
+
     uint32_t m00 = 0;                           // +0x00
     uint32_t m04 = 0;                           // +0x04
-    sead::ListNode node;                        // +0x08: its place in Pool107AF8's lists
+    sead::TListNode<Entry109A64> node{this};    // +0x08: its place in Pool107AF8's lists
     uint32_t m10[4] = {};                       // +0x10
-    // +0x20: a node whose prev is null and next is itself, as the constructor leaves it
-    sead::ListNode node20;                      // +0x20
+    SoundHandle handle20;                       // +0x20: holding no sound, as the constructor leaves it
+    SoundHandle* handle = &handle20;            // +0x24: the handle in use
     uint32_t m28 = 0;                           // +0x28
     uint32_t m2C = 0;                           // +0x2C
     uint8_t m30 = 0xFF;                         // +0x30
@@ -260,6 +266,9 @@ class Pool107AF8 {
 public:
     static constexpr uint32_t k3dsSize = 0x38;
     Pool107AF8();
+
+    // 0x005471B4: whether an entry of the second list has `name` in its label (labelHas).
+    bool anyLabelHas(const sead::SafeString& name);
 
     sead::ObjArray<Entry109A64> entries;   // +0x00
     sead::OffsetList list14;               // +0x14

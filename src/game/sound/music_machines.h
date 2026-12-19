@@ -7,6 +7,7 @@
 
 #include <cstdint>
 
+#include "game/common/object_00709df8.h"
 #include "game/common/state_mgr.h"
 #include "game/sead/delegate.h"
 #include "game/sead/list.h"
@@ -30,6 +31,8 @@ public:
 
     // 0x00537E04: whether its handle holds the sound `id`.
     bool plays(uint32_t id) const;
+    // 0x00537DB4: whether its handle holds a sound and that sound is the archive's item `name`.
+    bool playsName(const sead::SafeString& name) const;
     // 0x00257FC4: the archive's item `name` asked for next (+0x40, with `frames` at +0x48), unless it is the sound
     // playing already, when nothing is waiting (+0x40 -1).
     void playNext(const sead::SafeString& name, int32_t frames);
@@ -137,6 +140,8 @@ public:
     MusicMachine3* findPlaying(uint32_t id);
     // 0x005405D4: the machine of the second list that plays `id` or waits to (+0x40), or null.
     MusicMachine3* findPlayingOrNext(uint32_t id);
+    // 0x00540A78: whether a machine of the first list plays the archive's item `name` (playsName).
+    bool playsName(const sead::SafeString& name);
     // 0x0054030C: whether a machine of the first list is not held (its +0x6A clear).
     bool anyUnheld();
     // 0x0029740C: the second node of the tree (+0x164's) set to 1.0, over 30 frames when a machine of the first list
@@ -187,6 +192,12 @@ public:
     uint32_t m1A8 = 0;                             // +0x1A8
 };
 
+// 0x005382AC: the music of `room` (docs/sound.md, "Room music"), its name put in `out`, from the room's row of
+// Mapdata (its sound group), the event flags, the race, Link and the music playing; true when it names one the archive
+// has, false with `out` emptied otherwise. Nothing, not even `out` emptied, for no `out` or a room of kind -1. `flag`
+// lets the race's music be chosen. The original takes the first machine as well, and never reads it.
+bool chooseRoomMusic(sead::BufferedSafeString* out, const Room& room, int32_t flag);
+
 // The first machine (0xDC bytes; 0x00106714). States: Exit, Normal, Demo, DungeonEast, DungeonWind, DungeonHera,
 // DungeonCastle, CastleHyrule, WalkwayHyrule, WalkwayLowrule, ForestSword, ForestSwordEpilogue, HolyPlace,
 // ZoraSpring, WaterFallPre, WaterFall, Mountain, Volcano, UnderBridge. Every state has a per-frame handler; only
@@ -203,6 +214,9 @@ public:
     // bus when its work buffer fits.
     void startEffects();
 
+    // 0x0053900C: the music of the room the game is in (the object at 0x00709DF8's room) chosen into `out`
+    // (chooseRoomMusic, with `flag`). The machine it is called on is never read.
+    static bool roomMusic(sead::BufferedSafeString& out, int32_t flag);
     // 0x00259384: does nothing (given the name of the music the second machine was told to play).
     void playByName(const sead::SafeString& name) { (void)name; }
     // 0x00259CC4 (through 0x00259CBC on the sound system): bit `bit` of the words at +0x58 set; -1 sets all three

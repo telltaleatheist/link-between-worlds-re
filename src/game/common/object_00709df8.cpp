@@ -10,7 +10,7 @@ bool object00709DF8Is8Or26() {
     const Object00709DF8* o = Object00709DF8::sInstance;
     if (!o)
         return false;
-    return o->m18 == 8 || o->m18 == 0x26;
+    return o->room.kind == 8 || o->room.kind == 0x26;
 }
 
 }  // namespace albw

@@ -125,6 +125,28 @@ private:
     }
 };
 
+// sead::BufferedSafeString as the functions that take one see it: the characters (+0x04) and how many there are
+// (+0x08), here over a FixedSafeString's buffer.
+class BufferedSafeString {
+public:
+    template <int32_t N>
+    explicit BufferedSafeString(FixedSafeString<N>& s) : buffer(s.buffer), size(N) {}
+    const char* cstr() const { return buffer; }
+
+    // Slot +0x08 of a FixedSafeString (0x00691BD0): the last byte made a zero.
+    void assureTermination() { buffer[size - 1] = '\0'; }
+    // 0x004994B0: the text formatted from `format_` and what follows. The C runtime's vsnprintf (0x0010013C) is the
+    // host's (FIX (A)); on an error or a text that did not fit, the last byte is made a zero. The game passes names
+    // as the format, so this takes no printf attribute.
+    void format(const char* format_, ...);
+    // 0x0049940C: the same appended after the text there is (counted as SafeString::calcLength counts, after the
+    // last byte is made a zero); returns the length it makes, as the original does.
+    int32_t appendWithFormat(const char* format_, ...);
+
+    char* buffer;   // +0x04
+    int32_t size;   // +0x08
+};
+
 // 0x00691568: the index of the last place in `haystack` where `needle` starts, or -1 when there is none. An empty
 // needle is found at the end. Both strings are made sure of their end first.
 int32_t rfind(const SafeString& haystack, const SafeString& needle);

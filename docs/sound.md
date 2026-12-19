@@ -173,7 +173,7 @@ name exists and the name is thrown away when it does not. A name is passed to `0
 
 - **Group 0** (the room has none): by kind. Kinds 4, 5, 22 and 23 take the cave entry of the field table; 0 and 2 the light-field rule; 1 the dark-field rule;
   7 an entry; 8 a name made from a format and the room's number plus one (rooms 0 to 9); 9, 10, 11 and 13 to 19 an entry of the dungeon table (kind 9 asks flag
-  `0xFA` in its room 2 first); 12 the dungeon entry, or in its room 5 a field entry until flag `0x1A4` is set; 20 the last castle's name with a level appended
+  `0xFA` in its room 2 first); 12 the dungeon entry, or in its room 5 a field entry until flag `0x1A4` is set, and nothing after it is set; 20 the last castle's name with a level appended
   (`_Lv%d`, from four flags `0x2C6`, `0x2C8`, `0x2CA`, `0x2CC`); 24 to 26 an entry; 3, 6, 21 and 27 and up nothing.
 - **A group:** a few groups run conditions (the house `1`, the castle town `10`, the spring `13`, the walkway `23`, `24`, `25`, the two `28` and `29`, `30`,
   `31`, `36`, and `27`), which set a name or mark the room light, dark or the last castle's; then, if no name is chosen yet, **the group's own entry** in the
@@ -208,6 +208,9 @@ sequence runs on the sequencer); a stage not in the list, a room that chooses no
 on the terminal, and nothing else is ever played in their place. The audio now runs in every mode (it ran only on the plain pages). **Checked** by reading
 the disassembly; not run against the original's machine code (it needs the game's string, flag and sound objects), so a flag combination is as read, and the
 tests are on made-up tables, rows and sounds.
+
+**Ported** (ALBW-126, 2026-12-19): the chooser and everything it reaches run in the game code now; see "The room's music,
+ported" below. The model above is the viewer's until the viewer takes the game's choice.
 
 ## Dump counts (a local check over the player's own dump, never committed; counts only)
 
@@ -962,6 +965,73 @@ each room kind at the edges, the stream's words with either side larger and wrap
 pause done once); each state's start with its objects (the race's fraction under, at and over 0.75, 0/0, 1/0, negative
 and rounded); and setBit's quirk. Each third machine's +0x38 to +0x6C, the first machine's bits, the second machine's
 second and third nodes, +0x128, +0x1A8, the save object's flags and nw::snd's calls are compared after each.
+
+### The room's music, ported (ALBW-126)
+
+The chooser **`0x005382AC`** and every function it reaches are decompiled by hand in `src/game/sound/music_choice.cpp`
+(with `world_objects.cpp` and `safe_string.cpp`), tested against the original's code. Its callers so far are
+`0x0053900C` (the room of the object at `0x00709DF8`, its +0x18) and `0x00539000` (the same with the flag 1), from
+commands 2, 4, 7 and 10's row 0 and command 8 (`0x004EC4FC`), which now run through: command 8 plays the name with
+`0x00294404` (arg, 1, 1), and command 2 ends when the name plays already and otherwise stops at `0x00540980` (the
+second machine's, ALBW-181). The other callers (`0x00259E44`, `0x004EA08C`, `0x004EC784`, `0x00537F54`,
+`0x00538F00`) are in the later parts.
+
+**What the room is.** A kind (a signed byte), its number (a word at +0x04) and a halfword at +0x08 that only the dark
+field's rule reads (what it is in play is not traced: it picks a smaller place inside an area). The row is the
+object at **`0x0070C8E0`**'s (`0x00582260`): the kind's rows at +0x44 + kind × 0x16C (a kind of 0x40 or more is read
+as 2), the number taken as 0 when below 0 or not below the kind's +0x00, the first row when not below its count. The
+row's first word is the sound group. The row is read before the kind is tested, so kind -1 reads kind 2's.
+
+**The rule, as ported** (the summary in "Room music" holds; these are the corrections and what it did not say):
+- Kind 12's room 5 plays the field's entry 24 until flag 0x1A4 is set, and **nothing** after; kind 9's room 2 plays
+  the text at `0x0053860C` until flag 0xFA is set.
+- Kind 0 with no group plays **nothing** when flag 0xFB is set and 0x136 is not, or when flags 0x174 and 0x156 are set,
+  0x175 and 0x176 clear and no entry of the sound system's pool (+0x3C, its second list) has the telepathy name
+  (`0x005385F4`) in its label (`0x005471AC` over `0x0052EF94`: an entry in use, its +0xE0's label from the archive
+  cut to 63 characters, sead's include). Otherwise the race, or the light field's rule.
+- **The race:** with the flag (the caller's fourth argument) and the race object (`0x0070D858`) at +0x70 = 4 with its
+  time above 0 (`0x00523718`: +0x2C0's low word less +0x2C8, as frames over 60; 0 when negative as a signed word,
+  for +0x2C0 = -1 or +0x70 = 9), the field's entry 26. It is asked first for kind 2 or the groups 3 and 4, then by the
+  race mark (group 36, and kind 2 with no group), then before the light field's rule.
+- **The light field's rule:** Link's object (`0x0070FB60`) with a kind (`0x00537B38`: its +0x10's +0x40C's +0x28, 2 to
+  5 giving 0 to 3, else 4) other than 0 and 4 gives the master sword's names: entry 4 when it is playing, else 3.
+  Otherwise the intro (1) when playing; with the save object, entry 2 for flag 1 without 0xE1, the intro without
+  0xA6, else the field (0).
+- **The dark field's rule:** entry 5 while it plays; 7 while it plays or with flag 0x29E; 6 while it plays, at one of
+  the places of **`0x0058843C`**, or without flag 0x20A; else 5. "Plays" is `0x00540A70`: a machine of the second
+  machine's first list whose handle holds a sound whose id is the name's (`0x00537DB4`).
+- **`0x0058843C`**, with the save object there, none of the three dark names (the words at `0x00711F58`, the same
+  texts as the field's entries 5 to 7) playing and a room of kind 1 (read unsigned): by its number, +0x08 and a flag
+  that must be clear: 0 (0x19, 0x230), 1 (3, 0x230), 3 (3 or 7, 0x258), 0xA (3, 0x20B), 0xB (0x14, 0x20B), 0xC (4 or
+  2, 0x20C), 0xE (0, 0x20C), 0xF (0xD, 0x230), 0x12 (2, 0x20C), 0x15 (4, 0x20C), 0x1B (4, 0x280), 0x1C (5 or 3,
+  0x280), 0x1D (0x14, 0x20C), 0x1E (1, 0xA, 0xB, 0xC, 0xD or 0xF, 0x26C), 0x22 (1, 2 or 0x14, 0x280), 0x23 (2 or 4,
+  0x280), 0x24 (1 or 3, 0x26C).
+- **The groups** 24 and 25 mark the room light in kinds 0, 2, 4, 9 to 12, 0x12 and 0x16 and dark in the rest; 27 marks
+  it light unless the telepathy test above holds; 31 marks it dark with flag 0x20A; 23 marks the last castle, whose
+  name in that group is kept only at the fourth level (four flags set), emptied otherwise.
+- **The end:** an empty name is no music (false). Otherwise the archive is asked (`0x00587FCC`) and a name it lacks is
+  emptied (false).
+
+The names are the player's code.bin's, read by `albw::GameTables` (`roomFieldNames`, `roomGroupNames`,
+`roomDungeonNames`, `darkFieldNames`, `roomTexts`), with the null entries filled as the static initializer
+**`0x005C1AE4`** fills them: the group entries 3, 7, 10, 13 and 21 and the dungeon entries 3 and 11 (the viewer's
+model fills six; dungeon entry 11, the field's entry 10, is never read by the chooser). The formats go through
+`0x004994B0` and `0x0049940C` with the host's vsnprintf (docs/fixes.md); the names are passed as the format, as the
+original passes them, and none holds a '%'.
+
+**What the game state behind it is** (stand-ins until that code is ported): the save object's flags at `0x0070B728`
+(+0x48, `0x00584B94` over `0x00120B44`), the Mapdata object at `0x0070C8E0` (filled by `0x004AB7F0`, not ported), the
+room at `0x00709DF8` + 0x18, the race object at `0x0070D858` (+0x70, +0x2C0, +0x2C8), Link's object at `0x0070FB60`
+(+0x10's +0x40C's +0x28), and the sound system's pool entries (+0x3C). None of the objects is made by ported code yet:
+the game's pointers are null until their code is ported, and the program stops where the original faults.
+
+**Tests.** startup_room_music (tests/objects/startup_soundcmd.py's 'sroomm' and 'sdark') runs the choice on both sides:
+every kind with no group and every group, each over the flags it asks (all subsets of up to five, else each alone,
+all and drawn ones), with the save object or none; the race on and off; Link's kinds; music playing by its id; the
+telepathy label in pool entries in use or not, cut at 63 characters; the dark field's rule over its places with the
+flags set and clear; a name the archive lacks; the Mapdata lookup at its edges; no string; and the stops. The answer,
+the name and the sound commands' words are compared after each, and every branch of the functions is covered (the
+waivers name what no input reaches). startup_sound_commands runs commands 8 and row 0 through.
 
 ## The library on the PC (ALBW-146)
 

@@ -1,5 +1,5 @@
-// Three of the game's objects that the music code asks about, through the pointers at 0x0070B728, 0x0070D858 and
-// 0x0070FB60. What each object is has not been traced beyond the members here, the only ones ported code reads.
+// Four of the game's objects that the music code asks about, through the pointers at 0x0070B728, 0x0070C8E0,
+// 0x0070D858 and 0x0070FB60. What each object is has not been traced beyond the members here, the only ones ported code reads.
 #ifndef ALBW_GAME_COMMON_WORLD_OBJECTS_H
 #define ALBW_GAME_COMMON_WORLD_OBJECTS_H
 
@@ -18,8 +18,34 @@ struct Object0070B728 {
 
     // 0x004CDF40: the flag `id` set or cleared; nothing for an id whose bit is 0.
     void setFlag(uint32_t id, bool value);
+    // 0x00584B94: whether the flag `id` is set (the array's bit 0 for an id whose bit is 0).
+    bool flag(uint32_t id) const;
 
     static Object0070B728* sInstance;   // 0x0070B728
+};
+
+// A row of Mapdata.byaml as the object at 0x0070C8E0 keeps it (32 bytes on the 3DS; docs/sound.md, "Room music").
+struct MapRow {
+    uint32_t group = 0;   // +0x00: the sound group
+};
+
+// The rows of one room kind (0x16C bytes on the 3DS).
+struct MapKind {
+    int32_t m00 = 0;          // +0x00
+    uint32_t count = 0;       // +0xE8
+    MapRow* rows = nullptr;   // +0xEC
+};
+
+// The object at 0x0070C8E0, which keeps Mapdata.byaml's rows by their kind (read in by 0x004AB7F0).
+struct Object0070C8E0 {
+    MapKind kinds[0x40];   // +0x44
+
+    // 0x00582260: the row `number` of the kind `kind`. A kind of 0x40 or more (unsigned) is read as 2, and a number
+    // below 0 or not below the kind's +0x00 as 0; the first row when the number is not below the count. Null when
+    // the kind has no rows.
+    const MapRow* row(int32_t kind, int32_t number) const;
+
+    static Object0070C8E0* sInstance;   // 0x0070C8E0
 };
 
 // The object at 0x0070D858 (the race's, by docs/sound.md's reading of the room music: not checked).
@@ -31,16 +57,29 @@ struct Object0070D858 {
     // 0x00523958: +0x2C8 over +0x2C0 as floats, held to 0 to 1 (a NaN passed through); 0 when +0x70 is 9 or +0x2C0
     // is -1.
     float fraction() const;
+    // 0x00523718: +0x2C0's low word less +0x2C8, in seconds (frames over 60, as a float from the unsigned count);
+    // 0 when +0x70 is 9, +0x2C0 is -1 or the difference is negative as a signed word.
+    float seconds() const;
 
     static Object0070D858* sInstance;   // 0x0070D858
 };
 
 // The object at 0x0070FB60 (Link, by docs/sound.md's reading: not checked).
 struct Object0070FB60 {
+    struct Part10 {
+        struct Part40C {
+            int32_t m28 = 0;   // +0x28
+        };
+        Part40C part40C;   // +0x40C
+    };
     struct Part28 {
         float m04 = 1.0f;   // +0x04
     };
+    Part10* m10 = nullptr;   // +0x10
     Part28* m28 = nullptr;   // +0x28
+
+    // 0x00537B38 (falling into 0x00537B48): +0x10's +0x40C's +0x28 as a kind: 2 to 5 give 0 to 3, any other 4.
+    int32_t part10Kind() const;
 
     // 0x00556E64: whether +0x28's +0x04 is not exactly 1.0 (its bits compared).
     bool part28Not1() const;

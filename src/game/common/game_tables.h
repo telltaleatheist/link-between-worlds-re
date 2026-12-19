@@ -35,6 +35,15 @@ struct GameTables {
     char musicNames[15][64];
     // The music name in 0x00257528's own code (its literal at 0x00257918).
     char musicName00257918[64];
+    // The room music's names (docs/sound.md, "Room music"): the field table's 27 at 0x007121C0, the group table's 37
+    // at 0x007122D4 and the dungeon table's 12 at 0x00712390, with the entries the file leaves null filled as the
+    // static initializer 0x005C1AE4 fills them; the dark field's three at the words 0x00711F58 to 0x00711F60; and the
+    // six texts in 0x005382AC's own code (at 0x005385F4, 0x0053860C, 0x00538940, 0x0053894C, 0x00538960, 0x00538EF8).
+    char roomFieldNames[27][64];
+    char roomGroupNames[37][64];
+    char roomDungeonNames[12][64];
+    char darkFieldNames[3][64];
+    char roomTexts[6][64];
     // The bit of each event flag id (0x00120B44's table at 0x0069BC52, the ids 0 to 0x406, whose bits run 0 to 1,016;
     // the halfword after them is not a bit of the 1,024-bit array).
     uint16_t flagBits[0x407];

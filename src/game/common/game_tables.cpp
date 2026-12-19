@@ -17,6 +17,10 @@ constexpr uint32_t kSoundRows = 0x007120E4;
 constexpr uint32_t kSoundRowNames = 0x00711F90;
 constexpr uint32_t kMusicNames = 0x00711EB0;
 constexpr uint32_t kMusicName00257918 = 0x00257918;
+constexpr uint32_t kRoomFieldNames = 0x007121C0;
+constexpr uint32_t kRoomGroupNames = 0x007122D4;
+constexpr uint32_t kRoomDungeonNames = 0x00712390;
+constexpr uint32_t kDarkFieldNames = 0x00711F58;
 constexpr uint32_t kFlagBits = 0x0069BC52;
 constexpr uint32_t kEffectPointLists = 0x00716338;
 constexpr uint32_t kEffectPoints = 0x006B4D88;
@@ -64,6 +68,62 @@ bool loadSoundNames(const uint8_t* code, std::size_t size) {
     return text(code, size, word(code, kSoundRowNames + 0x1C), gTables.soundName00711FB0);
 }
 
+// A table of `count` name pointers at `address`; a null one is left empty and marked in `null`.
+template <std::size_t Count>
+bool loadNames(const uint8_t* code, std::size_t size, uint32_t address, char (&out)[Count][64], bool (&null)[Count]) {
+    for (uint32_t i = 0; i < Count; ++i) {
+        const uint32_t at = word(code, address + 4 * i);
+        null[i] = at == 0;
+        out[i][0] = '\0';
+        if (at != 0 && !text(code, size, at, out[i]))
+            return false;
+    }
+    return true;
+}
+
+// 0x005C1AE4, its part that fills the music tables' null entries from the field table (it also sets the four words
+// from 0x00712230, which no ported code reads).
+void fillRoomMusicNames(bool (&groupNull)[37], bool (&dungeonNull)[12]) {
+    static const struct {
+        bool group;
+        uint32_t at;
+        uint32_t from;
+    } kFill[] = {{true, 3, 11}, {true, 7, 12}, {true, 13, 12}, {true, 10, 8}, {true, 21, 14}, {false, 3, 9}, {false, 11, 10}};
+    for (const auto& f : kFill) {
+        char* to = f.group ? gTables.roomGroupNames[f.at] : gTables.roomDungeonNames[f.at];
+        std::memcpy(to, gTables.roomFieldNames[f.from], 64);
+        (f.group ? groupNull[f.at] : dungeonNull[f.at]) = false;
+    }
+}
+
+// False when a name is not where the US build keeps it, or an entry is null after the fill.
+bool loadRoomMusicNames(const uint8_t* code, std::size_t size) {
+    bool fieldNull[27], groupNull[37], dungeonNull[12], darkNull[3];
+    if (!loadNames(code, size, kRoomFieldNames, gTables.roomFieldNames, fieldNull) ||
+        !loadNames(code, size, kRoomGroupNames, gTables.roomGroupNames, groupNull) ||
+        !loadNames(code, size, kRoomDungeonNames, gTables.roomDungeonNames, dungeonNull) ||
+        !loadNames(code, size, kDarkFieldNames, gTables.darkFieldNames, darkNull))
+        return false;
+    for (bool b : fieldNull)
+        if (b)
+            return false;
+    fillRoomMusicNames(groupNull, dungeonNull);
+    for (bool b : groupNull)
+        if (b)
+            return false;
+    for (bool b : dungeonNull)
+        if (b)
+            return false;
+    for (bool b : darkNull)
+        if (b)
+            return false;
+    static const uint32_t kTexts[6] = {0x005385F4, 0x0053860C, 0x00538940, 0x0053894C, 0x00538960, 0x00538EF8};
+    for (uint32_t i = 0; i < 6; ++i)
+        if (!text(code, size, kTexts[i], gTables.roomTexts[i]))
+            return false;
+    return true;
+}
+
 // False when a list's pointer is not at a point of the block.
 bool loadEffectPoints(const uint8_t* code) {
     constexpr uint32_t points = sizeof(gTables.effectPoints) / sizeof(gTables.effectPoints[0]);
@@ -97,7 +157,7 @@ bool loadGameTables(const uint8_t* code, std::size_t size) {
         const uint8_t* p = code + (kFlagBits - kCodeBase + 2 * i);
         gTables.flagBits[i] = static_cast<uint16_t>(p[0] | p[1] << 8);
     }
-    if (!loadSoundNames(code, size) || !loadEffectPoints(code))
+    if (!loadSoundNames(code, size) || !loadRoomMusicNames(code, size) || !loadEffectPoints(code))
         return false;
     gLoaded = true;
     return true;

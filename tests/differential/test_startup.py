@@ -1587,7 +1587,7 @@ SCMD_ROOTS = [(0x0032178C, 0x24), (0x003217B0, 0x50), (0x00321738, 0x54), (0x003
               (0x00293DC0, 368), (0x00258CA8, 36), (0x00295E40, 344), (0x00537D70, 68), (0x00523958, 132),
               (0x00257528, 1296), (0x00258CF4, 384), (0x00258ED4, 80), (0x00295D34, 268), (0x00540288, 124),
               (0x00540488, 124), (0x00556E64, 24), (0x00259CBC, 8), (0x00293CF0, 32), (0x00293DA0, 32),
-              (0x004CDF40, 72), (0x00540368, 8), (0x00540370, 92), (0x00120B44, 20)]
+              (0x004CDF40, 72), (0x00540368, 8), (0x00540370, 92), (0x00120B44, 20), (0x00539000, 12)]
 
 
 def _before_stops(code, start, size):
@@ -1862,6 +1862,14 @@ def sound_commands(c):
     # The first machine's setBit (0x00259CC4, set_flag_of_96): a bit of the first word, then of the second (the
     # first word overwritten); -1 and 0x40; 0x3F and a negative
     cases += [one('sbit 3', 'sbit 21'), one('sbit ffffffff', 'sbit 40'), one('sbit 3f', 'sbit 80000000')]
+    # The room's music (0x0053900C, 0x00539000): command 8 played through (the name found) or not, and row 0 of
+    # commands 2, 4, 7 and 10; command 2's name playing (it ends) or not (on to 0x00540980)
+    demo = _room(8, 0) + ['slab x']
+    cases += [one(p5, *demo, 'scmd 8 3'), one(POPEN % 0xFFFFFFFF, *demo, 'scmd 8 3'),
+              one(p5, *demo, 'scmd 4 0'), one(p5, *demo, 'scmd 7 0'), one(p5, *demo, 'scmd a 0'),
+              one(p5, *demo, 'smove 0 0', 'sm3h 0 5', 'scmd 2 0', 'scmd 2 5'),
+              one(p5, *demo, 'scmd 2 0'), one(p5, *demo, 'scmd 2 5'),
+              one(POPEN % 0xFFFFFFFF, *demo, 'scmd 2 0', 'scmd 4 0', 'scmd 7 0', 'scmd a 0')]
     startup_run.run(c, 'startup_sound_commands', cases, waive=SCMD_WAIVE, functions=_scmd_functions())
 
 
@@ -1929,6 +1937,167 @@ SCMD_FLAG = [(0x004CDF58, 'held'), (0x004CDF78, 'held'), (0x004CDF7C, 'failed')]
 SCMD_WAIVE = SCMD_EMPTY + SCMD_THREE + SCMD_CALLER + SCMD_RING + SCMD_EMPTY2 + SCMD_STOPPERS + SCMD_HELD + \
     SCMD_TEXT + SCMD_NODES + SCMD_AFTER + SCMD_LISTS + SCMD_PLAY + SCMD_HELD2 + SCMD_EMPTY3 + SCMD_STATE + \
     SCMD_NODES3 + SCMD_FLAG
+
+
+# The room music's choice (docs/sound.md, "Room music"): the chooser and every function it reaches, whole.
+ROOM_FUNCTIONS = [(0x005382AC, 3156), (0x0058843C, 956), (0x0052EF94, 636), (0x005471AC, 0x78), (0x00540A70, 0x78),
+                  (0x00537DB4, 80), (0x00582260, 64), (0x004994B0, 76), (0x0049940C, 164), (0x00523718, 92),
+                  (0x00584B94, 48), (0x00537B38, 0x48), (0x0053900C, 24), (0x00539000, 12)]
+ROOM_DATA = (_runs(0x00538398, 0x00538400) + _runs(0x005385CC, 0x0053861C) + _runs(0x005386FC, 0x0053871C) +
+             _runs(0x00538940, 0x00538978) + _runs(0x00538EE0, 0x00538EFC) + _runs(0x005884F8, 0x00588534) +
+             _runs(0x005887E8, 0x005887F4) + _runs(0x0052F200, 0x0052F20C) + _runs(0x00537E00, 0x00537E00) +
+             _runs(0x00523770, 0x00523770) + _runs(0x00539020, 0x00539020))
+ROOM_WAIVE = ROOM_DATA + [
+    # A sound group of 37 or more is past the group table (FIX (A): ours stops; Mapdata's groups run 0 to 36).
+    (0x005386F4, 'failed'), (0x005386F8, 'run'),
+    # 0x0052EF94's inlined copy and search: a label or the telepathy name longer than 0x40000 characters (counted as
+    # empty), the label's copy at the name's own address, an empty name, a zero inside the compared length (the search
+    # stops short of it), and the index -1 at a match (it counts up from 0).
+    (0x0052F040, 'failed'), (0x0052F044, 'run'), (0x0052F04C, 'failed'), (0x0052F050, 'run'), (0x0052F0B8, 'failed'),
+    (0x0052F0BC, 'run'), (0x0052F0C4, 'failed'), (0x0052F0C8, 'run'), (0x0052F0F8, 'failed'), (0x0052F0FC, 'run'),
+    (0x0052F104, 'failed'), (0x0052F164, 'held'), (0x0052F16C, 'held'), (0x0052F170, 'held'), (0x0052F174, 'held'),
+    (0x0052F180, 'held'), (0x0052F190, 'held'), (0x0052F194, 'held'), (0x0052F198, 'held'), (0x0052F1A0, 'held'),
+    (0x0052F1AC, 'held'), (0x0052F1DC, 'failed'), (0x0052F1E0, 'failed'), (0x0052F1E4, 'run'),
+    # A list whose count is above 0 while empty (as SCMD_EMPTY).
+    (0x005471E4, 'held'), (0x00540AA8, 'held'),
+    # 0x00537DB4 reads the handle's sound again once it holds one: never null there.
+    (0x00537DDC, 'failed'), (0x00537DE4, 'held'),
+    # The formats: the C library's vsnprintf never fails, and no name (28 characters at most), demo name or level
+    # (the castle's name and "_Lv5") reaches 64 characters; a text longer than 0x40000 characters is never in the
+    # 64-character string.
+    (0x004994DC, 'held'), (0x004994E4, 'failed'), (0x004994E8, 'run'), (0x004994EC, 'run'), (0x004994F0, 'run'),
+    (0x00499450, 'failed'), (0x00499454, 'run'), (0x0049945C, 'failed'), (0x00499460, 'run'), (0x0049948C, 'held'),
+    (0x00499494, 'failed'), (0x00499498, 'run'), (0x0049949C, 'run'), (0x004994A0, 'run'),
+    # 0x00523718 is called only once +0x70 is 4 (0x00538668, 0x00538ADC, 0x00538B28), so never with 9.
+    (0x00523720, 'held')]
+
+
+def _room(kind, group, number=0, a=0, first=0x10, count=8):
+    """The ops that put the game in a room of `kind` (a byte) and `number`, with +0x08 `a`, whose Mapdata rows (as many
+    as `count`, the kind's +0x00 `first`) all have the sound group `group`."""
+    k = kind | 0xFFFFFF00 if kind & 0x80 else kind
+    return ['smap %x %x %x 1 %s' % (k, first, count, ' '.join(['%x' % group] * count)),
+            'sscene %x %x %x' % (kind & 0xFF, number, a)]
+
+
+def _subsets(flags, rng, extra):
+    """Every subset of `flags` when there are five or fewer, else none, each one alone, all, and `extra` drawn ones."""
+    if len(flags) <= 5:
+        return [[f for i, f in enumerate(flags) if m >> i & 1] for m in range(1 << len(flags))]
+    picks = [[], list(flags)] + [[f] for f in flags]
+    return picks + [[f for f in flags if rng.random() < 0.5] for _ in range(extra)]
+
+
+@test('startup_room_music', sources=startup_run.SOURCES + ME)
+def room_music(c):
+    """The room's music (0x0053900C over 0x005382AC, tests/objects/startup_soundcmd.py's 'sroomm') on both sides: every
+    room kind with no group, every group, each over the flags it asks (every subset of up to five, else each alone, all
+    and drawn ones), with the save object or none; the race (0x00523718) on and off; Link's kind (0x00537B38); the
+    music playing (0x00540A70, a machine of the second machine's first list holding the name's id); the telepathy
+    sound's label in the pool's entries (0x005471AC, 0x0052EF94); the dark field's rule (0x0058843C, 'sdark') over its
+    places and flags; a name the archive lacks; the Mapdata row's lookup (0x00582260) at its edges. The answer and the
+    name are compared after each, with the words the sound commands may change."""
+    import random
+    rng = random.Random(126)
+    p77 = POPEN % 0x77
+    one = lambda *ops: (NORMAL, list(ops))
+
+    room = _room
+
+    def flagged(kind, group, flags, number=0, a=0, extra=6, flag=1):
+        ops = room(kind, group, number, a)
+        for picked in _subsets(flags, rng, extra):
+            ops += ['ssave 0'] + ['sflag %x 1' % f for f in picked] + ['sroomm %x' % flag]
+        return ops
+
+    cases = []
+    # every kind with no group and no save, at each flag, with the numbers kinds 8, 9 and 12 ask about
+    kinds = list(range(0, 29)) + [0x3F, 0x40, 0x7F, 0x80, 0xFE, 0xFF]
+    ops = []
+    for kind in kinds:
+        ops += room(kind, 0) + ['sroomm 1', 'sroomm 0']
+    cases.append(one(p77, 'ssave ffffffff', *ops))
+    ops = []
+    for kind, number in ((8, 0), (8, 9), (8, 0xA), (8, 0xFFFFFFFF), (9, 2), (9, 3), (12, 5), (12, 4)):
+        ops += room(kind, 0, number) + ['sroomm 1']
+    cases.append(one(p77, 'ssave ffffffff', *ops))
+    # the kinds that ask about flags, with the save object
+    cases.append(one(p77, *flagged(0, 0, [0xFB, 0x136, 0x174, 0x156, 0x175, 0x176, 1, 0xE1, 0xA6], extra=40)))
+    cases.append(one(p77, *flagged(0, 0, [0x174, 0x156, 0x175, 0x176]), *flagged(0, 0, [0xFB, 0x136, 0x174, 0x156])))
+    cases.append(one(p77, *flagged(9, 0, [0xFA], number=2), *flagged(9, 0, [0xFA], number=3),
+                     *flagged(12, 0, [0x1A4], number=5), *flagged(12, 0, [0x1A4], number=4),
+                     *flagged(20, 0, [0x2C6, 0x2C8, 0x2CA, 0x2CC]), *flagged(1, 0, [0x29E, 0x20A]),
+                     *flagged(0x1F, 0, [1])))
+    # every group (37 and up past the table are FIX (A), not drawn), with no save and each kind group 24 and 25 mark
+    ops = []
+    for group in range(1, 37):
+        ops += room(3, group) + ['sroomm 1']
+    for kind in (0, 1, 2, 3, 4, 9, 10, 11, 12, 13, 0x12, 0x16, 0x17):
+        ops += room(kind, 0x18) + ['sroomm 0'] + room(kind, 0x19) + ['sroomm 0']
+    cases.append(one(p77, 'ssave ffffffff', *ops))
+    cases.append(one(p77, *flagged(3, 1, [0x104, 0x6E, 0xD2, 7]), *flagged(3, 10, [0x136]), *flagged(3, 13, [0x144]),
+                     *flagged(3, 0x17, [0x2C6, 0x2C8, 0x2CA, 0x2CC]), *flagged(3, 0x1C, [0x69, 0x6E]),
+                     *flagged(3, 0x1D, [0x69, 0x6E]), *flagged(3, 0x1E, [0xFB, 0x134, 0x136, 0x19A]),
+                     *flagged(3, 0x1F, [0x20A]), *flagged(3, 0x1B, [0x174, 0x156, 0x175, 0x176]),
+                     *flagged(0, 0x18, [1, 0xE1, 0xA6]), *flagged(1, 0x19, [0x29E, 0x20A])))
+    # the race: on (+0x70 4, time above 0) or not, asked for or not, by kind 2 with no group, the groups 3, 4 and 36
+    races = (['srace 4 10 0 3'], ['srace 4 3 0 3'], ['srace 4 2 0 3'], ['srace 9 10 0 3'], ['srace 3 10 0 3'],
+             ['srace ffffffff'], ['srace 4 ffffffff ffffffff 3'])
+    for kind, group in ((2, 0), (3, 3), (5, 4), (2, 7), (3, 0x24), (0, 0), (3, 0x1B)):
+        ops = room(kind, group)
+        for r in races:
+            ops += r + ['sroomm 1', 'sroomm 0']
+        cases.append(one(p77, 'ssave ffffffff', *ops))
+    # Link: none, with no +0x10, and each kind of its +0x40C's +0x28; then the master sword's names playing or not
+    ops = room(0, 0) + ['slink 0 0', 'sroomm 1', 'slink 1 0']
+    for v in (0, 1, 2, 3, 4, 5, 6, 0x80000000):
+        ops += ['slinkk %x' % v, 'sroomm 1']
+    cases.append(one(p77, 'ssave ffffffff', *ops, 'slinkk ffffffff', 'sroomm 1'))
+    # the music playing: the master sword's intro, the light field's intro, the dark field's three, each by its id
+    playing = lambda n, *ops: one(p77, 'smove 0 0', 'sm3h 0 5', 'sid &%02x 5' % n, *ops)
+    cases += [playing(4, *room(0, 0), 'slink 1 0', 'slinkk 3', 'sroomm 1', 'slinkk 2', 'sroomm 1'),
+              playing(1, *room(0, 0), 'ssave 0', 'sroomm 1', 'sflag 1 1', 'sroomm 1'),
+              playing(5, *room(1, 0), 'sroomm 1', 'ssave 0', 'sdark'),
+              playing(6, *room(1, 0), 'sroomm 1', 'ssave 0', 'sdark'),
+              playing(7, *room(1, 0), 'sroomm 1', 'ssave 0', 'sroomm 1', 'sdark'),
+              one(p77, 'smove 0 0', 'smove 1 0', 'sm3h 1 6', 'smove 2 0', 'sm3h 2 5', 'sid &01 5', *room(0, 0),
+                  'sroomm 1', 'sid &01 7', 'sroomm 1'),
+              one(p77, 'smove 0 1', 'sm3h 0 5', 'sid &05 5', *room(1, 0), 'ssave 0', 'sflag 20a 1', 'sroomm 1')]
+    # the telepathy sound: its label in an entry in use (a sound held, or +0x109), not in use, cut at 63 characters,
+    # elsewhere in the label, no label
+    tele = lambda label, *pool: one(p77, 'slab ' + label, *pool, *room(0, 0), 'ssave 0', 'sflag 174 1', 'sflag 156 1',
+                                    'sroomm 1', *room(3, 0x1B), 'sroomm 1')
+    cases += [tele('$0', 'spool 1 5 0 0'), tele('$0', 'spool 0 0 0 1'), tele('$0', 'spool 0 0 0 0'),
+              tele('x$0y', 'spool 0 0 7 0', 'spool 1 5 0 0'), tele('a' * 60 + '$0', 'spool 1 5 0 0'),
+              tele('a' * 49 + '$0', 'spool 1 5 0 0'), tele('-', 'spool 1 5 0 0'), tele('$0'), tele('x', 'spool 1 5 0 0')]
+    # the dark field's rule alone: each place's number with +0x08 at and beside its values, its flag set and clear;
+    # not kind 1; no save
+    places = {0: [0x19], 1: [3], 3: [3, 7], 0xA: [3], 0xB: [0x14], 0xC: [4, 2], 0xE: [0], 0xF: [0xD], 0x12: [2],
+              0x15: [4], 0x1B: [4], 0x1C: [5, 3], 0x1D: [0x14], 0x1E: [0xC, 1, 0xA, 0xB, 0xD, 0xF],
+              0x22: [0x14, 1, 2], 0x23: [2, 4], 0x24: [3, 1]}
+    flag_of = {0: 0x230, 1: 0x230, 3: 0x258, 0xA: 0x20B, 0xB: 0x20B, 0xC: 0x20C, 0xE: 0x20C, 0xF: 0x230, 0x12: 0x20C,
+               0x15: 0x20C, 0x1B: 0x280, 0x1C: 0x280, 0x1D: 0x20C, 0x1E: 0x26C, 0x22: 0x280, 0x23: 0x280, 0x24: 0x26C}
+    ops = ['ssave 0']
+    for n in list(range(0, 0x26)) + [0xFFFFFFFF]:
+        for a in sorted(set(places.get(n, [0]) + [9, 0xE, 0xFFFF])):
+            ops += ['sscene 1 %x %x' % (n, a), 'sdark']
+            if n in flag_of and a in places[n]:
+                ops += ['sflag %x 1' % flag_of[n], 'sdark', 'sflag %x 0' % flag_of[n]]
+    cases.append(one(p77, *room(1, 0), *ops, 'sscene 2 0 19', 'sdark', 'sscene 81 0 19', 'sdark', 'ssave ffffffff',
+                     'sscene 1 0 19', 'sdark'))
+    # the rule within the choice: a place, so the intro
+    cases.append(one(p77, *room(1, 0, 0, 0x19), 'ssave 0', 'sflag 20a 1', 'sroomm 1', 'sflag 230 1', 'sroomm 1'))
+    # a name the archive lacks; the Mapdata row's lookup: the number past +0x00 or the count, below 0, no rows, none
+    cases += [one(POPEN % 0xFFFFFFFF, *room(0x18, 0), 'sroomm 1', *room(3, 2), 'sroomm 1'),
+              one(p77, 'smap 3 2 8 1 1 2 3 4 5 6 7 8', 'sscene 3 1 0', 'sroomm 1', 'sscene 3 2 0', 'sroomm 1',
+                  'sscene 3 ffffffff 0', 'sroomm 1', 'smap 3 10 2 1 1 2', 'sscene 3 3 0', 'sroomm 1',
+                  'smap 50 10 2 1 1 3', 'sscene 50 1 0', 'sroomm 1', 'smap 3 10 0 0', 'sscene 3 0 0', 'sroomm 1'),
+              one(p77, 'smap ffffffff', 'sscene 3 0 0', 'sroomm 1'), one(p77, 'smap 3 10 8 1', 'sroomm 1'),
+              one(p77, *room(3, 2), 'sroomm 1 1', 'sroomm 0 1')]
+    # row 0's name for commands 2, 4, 7 and 10 (0x00539000): a room's music, and none
+    cases += [one(p77, *room(7, 0), 'scmd 4 0'), one(POPEN % 0xFFFFFFFF, *room(7, 0), 'scmd 4 0', 'scmd 2 0',
+                                                    'scmd 7 0', 'scmd a 0')]
+    startup_run.run(c, 'startup_room_music', cases, waive=ROOM_WAIVE, functions=ROOM_FUNCTIONS)
 
 
 # The render task's set-up, ported as far as the resource root's load (docs/render-task.md).

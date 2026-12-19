@@ -469,7 +469,7 @@ inline void entry109A64(BlockImage& img, W w, const Entry109A64& e) {
     listNode(img, w, 8, e.node);
     for (uint32_t i = 0; i < 4; ++i)
         w.u32(0x10 + 4 * i, e.m10[i]);
-    listNode(img, w, 0x20, e.node20);
+    ringAt(w, 0x20, &e.handle20, e.handle20.sound, e.handle, img);   // the handle's sound (none) and +0x24
     w.u32(0x28, e.m28);
     w.u32(0x2C, e.m2C);
     w.u8(0x30, e.m30);

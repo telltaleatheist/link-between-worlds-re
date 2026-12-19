@@ -64,6 +64,32 @@ bool include(const SafeString& str, const SafeString& needle) {
     return false;
 }
 
+// 0x004994B0
+void BufferedSafeString::format(const char* format_, ...) {
+    va_list args;
+    va_start(args, format_);
+    const int32_t written = std::vsnprintf(buffer, static_cast<std::size_t>(size), format_, args);
+    va_end(args);
+    if (written < 0 || written >= size)
+        buffer[size - 1] = '\0';
+}
+
+// 0x0049940C
+int32_t BufferedSafeString::appendWithFormat(const char* format_, ...) {
+    assureTermination();
+    const int32_t length = SafeString(buffer).calcLength();
+    const int32_t room = size - length;
+    va_list args;
+    va_start(args, format_);
+    int32_t written = std::vsnprintf(buffer + length, static_cast<std::size_t>(room), format_, args);
+    va_end(args);
+    if (written < 0 || written >= room) {
+        buffer[length + room - 1] = '\0';
+        written = room - 1;
+    }
+    return written + length;
+}
+
 namespace {
 // The part of `path` from index `at` on, or the empty string when `at` is past the end (inlined in 0x0049B570).
 SafeString tailFrom(const SafeString& path, int32_t length, int32_t at) {

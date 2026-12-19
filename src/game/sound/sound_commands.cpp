@@ -57,13 +57,24 @@ bool roomKindIn2To5Or16To17() {
     const Object00709DF8* o = Object00709DF8::sInstance;
     if (!o)
         return false;
-    return uint32_t(o->m18 - 2) <= 3 || uint32_t(o->m18 - 0x16) <= 1;
+    return uint32_t(o->room.kind - 2) <= 3 || uint32_t(o->room.kind - 0x16) <= 1;
 }
 
 // A row of 0x007120E4 put in a 64-character string as 0x004994B0 does: it formats with the row's name as the format,
 // and none of the names holds a '%' (checked in the player's code.bin), so the name is copied, cut to 63 characters.
 void rowName(sead::FixedSafeString<64>& out, uint32_t row) {
     out.copy(sead::SafeString(gameTables().soundRows[row].name));
+}
+
+// Row 0's name is the room's music (0x00539000 on the instance), and the command ends when there is none; the other
+// rows' names as rowName gives them.
+bool roomOrRowName(sead::FixedSafeString<64>& out, int32_t row) {
+    if (row != 0) {
+        rowName(out, uint32_t(row));
+        return true;
+    }
+    sead::BufferedSafeString buffered(out);
+    return system(0x00539000).roomMusic(buffered);
 }
 
 }  // namespace
@@ -577,9 +588,12 @@ void SoundSystem::playMusicRow(const sead::SafeString& name, uint32_t word) {
 // 0x004EC4FC. The first machine's playByName after the second machine's play is empty and left out by the compiler.
 void SoundSystem::playRoomMusic(int32_t arg, int32_t r2) {
     sead::FixedSafeString<64> name;   // 0x00689024
-    (void)arg;
-    (void)r2;
-    notPorted(0x0053900C);   // the room's music into `name` (with r2); when it names one, 0x00294404 with (arg, 1, 1)
+    sead::BufferedSafeString buffered(name);
+    if (!MusicMachine1::roomMusic(buffered, r2))
+        return;
+    if (!machine2)
+        originalFaults(0x00294410, "no second music machine");
+    machine2->play(sead::SafeString(name.cstr()), arg, 1, 1);
 }
 
 // 0x00259CBC
@@ -1005,10 +1019,11 @@ void Commands107D38::command0032181C(int32_t arg) {
     if (uint32_t(arg) > 12)
         return;
     sead::FixedSafeString<64> name;
-    if (arg == 0)
-        notPorted(0x00539000);   // the first machine's current name into `name` (0x0053900C)
-    rowName(name, uint32_t(arg));
-    notPorted(0x00540A70);       // whether that music is the one playing
+    if (!roomOrRowName(name, arg))
+        return;
+    if (system(0x00540A70).musicPlays(sead::SafeString(name.cstr())))
+        return;
+    notPorted(0x00540980);   // whether the second machine is busy; then 0x00297298 and 0x00259354 with the row
 }
 
 // 0x00321800
@@ -1023,9 +1038,8 @@ void Commands107D38::command0032140C(int32_t arg) {
     if (uint32_t(arg) > 12)
         return;
     sead::FixedSafeString<64> name;
-    if (arg == 0)
-        notPorted(0x00539000);
-    rowName(name, uint32_t(arg));
+    if (!roomOrRowName(name, arg))
+        return;
     system(0x00297138).playMusic(sead::SafeString(name.cstr()));
 }
 
@@ -1048,9 +1062,8 @@ void Commands107D38::command00321690(int32_t arg) {
     if (uint32_t(arg) > 12)
         return;
     sead::FixedSafeString<64> name;
-    if (arg == 0)
-        notPorted(0x00539000);
-    rowName(name, uint32_t(arg));
+    if (!roomOrRowName(name, arg))
+        return;
     system(0x004EBB38).playMusicRow(sead::SafeString(name.cstr()), uint32_t(gameTables().soundRows[arg].m08));
 }
 
@@ -1067,9 +1080,8 @@ void Commands107D38::command00321570(int32_t arg) {
     if (uint32_t(arg) > 12)
         return;
     sead::FixedSafeString<64> name;
-    if (arg == 0)
-        notPorted(0x00539000);
-    rowName(name, uint32_t(arg));
+    if (!roomOrRowName(name, arg))
+        return;
     notPorted(0x00296784);
 }
 

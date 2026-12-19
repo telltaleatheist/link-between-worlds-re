@@ -80,7 +80,6 @@ Entry109A64::Entry109A64()
                 {this, &Entry109A64::handle001DF678},
                 {this, &Entry109A64::handle001DF968},
                 {this, &Entry109A64::handle001DF7F0}} {
-    node20.next = &node20;
     ramps.allocBuffer(5);
     ramps.constructAll(5, 1.0f);
     for (int32_t i = 0; i < 5; ++i) {

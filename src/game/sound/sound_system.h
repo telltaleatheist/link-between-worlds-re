@@ -65,6 +65,16 @@ public:
     // 0x004EA120 (a jump to 0x00297140): the second machine's playByName. 0x00297138 is the same code, falling into
     // 0x00297140.
     MusicMachine3* playMusic(const sead::SafeString& name);
+    // 0x00539000 (falling into 0x0053900C with the flag 1): the first machine's roomMusic.
+    bool roomMusic(sead::BufferedSafeString& out);
+    // 0x00540A70 (falling into 0x00540A78): the second machine's playsName.
+    bool musicPlays(const sead::SafeString& name);
+    // 0x005471AC (falling into 0x005471B4): the pool at +0x3C's anyLabelHas.
+    bool soundLabelHas(const sead::SafeString& name);
+    // 0x0058843C: the dark field's rule of the room music: with the save's flags there, none of the three dark field
+    // names playing and `room` of kind 1, whether its number and +0x08 are one of the places listed, each with its
+    // flag clear (docs/sound.md, "Room music").
+    bool darkFieldRoom(const Room& room);
     // 0x00259CBC: the first music machine's setBit.
     void setMusic1Bit(int32_t bit);
     // 0x00540368: the second music machine's anyKind.

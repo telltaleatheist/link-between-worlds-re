@@ -22,8 +22,9 @@ of startup_run.py, after main has made the sound system:
                    user parameter u (0x00569884), logged as 'pi:<archive>,<id>' and 'up:<archive>,<id>'
   'sid name i'     the archive's item `name` given the id i (the rest keep the one 'popen' sets)
   'slab name'      the archive's label for any item (0x0056CAD4), '-' for none
-                   (in both names, '@n' stands for the n'th (hex) music name of the table at 0x00711EB0, read from the
-                   player's code.bin)
+                   (in both names, '@n' stands for the n'th (hex) music name of the table at 0x00711EB0, '&nn' for
+                   the nn'th of the field table at 0x007121C0 and '$n' for the n'th text of 0x005382AC's code, all read
+                   from the player's code.bin)
   'ssys off v'     the sound system's byte at off set to v
   'sm3s k id f'    the third machine's start (0x00258F5C) called on machine k with the second machine's actor
                    (+0x64), the id and the frames f; its answer, then the words and the calls as 'scmd' gives them
@@ -60,8 +61,22 @@ of startup_run.py, after main has made the sound system:
                    the stream's answers for 0x0056A1A4: whether it read its info (ok), then its +0 (l, a byte), +4, +8
                    and +0xC
 
-The static initializer 0x005E3428 (the names of rows 1 to 7 at 0x007120E4 and the name at 0x00711FB0) runs before
-the first command, as it runs before main on the 3DS. The functions the commands reach that are not ported stop the
+  'sscene k n a'   as 'sscene k', with the room's number (+0x1C) n and +0x20 the halfword a
+  'smap k n c r g..'
+                   the object at 0x0070C8E0 with the rows of kind k (as 0x00582260 reads it: 2 for 0x40 and up): its
+                   +0x00 n, its count c and, when r is 1, rows with the sound groups g (none when r is 0); 'smap k'
+                   alone: no object
+  'sflag id v'     the flag id set (1) or cleared (0) in the object at 0x0070B728 (0x004CDF40)
+  'spool h id e0 b'
+                   an entry put at the end of the second list (+0x24, offset 8) of the sound system's pool at +0x3C,
+                   with a handle that holds a new sound with the id when h is 1, +0xE0 e0 and +0x109 b
+  'slinkk s'       Link's object (made by 'slink') given a +0x10 whose +0x40C's +0x28 is s ('slinkk ffffffff': none)
+  'sroomm f [z]'   the room's music (0x0053900C) chosen with the flag f into a new FixedSafeString<64> (none when z
+                   is 1); its answer and the name, then the words and the calls
+  'sdark'          the dark field's rule (0x0058843C) for the room of 'sscene'; its answer
+
+The static initializers 0x005E3428 (the names of rows 1 to 7 at 0x007120E4 and the name at 0x00711FB0) and 0x005C1AE4
+(the room music's table entries the file leaves null) run before the first command, as it runs before main on the 3DS. The functions the commands reach that are not ported stop the
 original as they stop ours. The library's item lookup is answered as 'popen' sets it (startup_soundprep.py) and
 'sid' changes it, the sound's player and user parameter as 'sinfo' sets them.
 
@@ -81,15 +96,17 @@ import arm_original
 SOUND_PTR = 0x00711F50
 SCENE_PTR = 0x00709DF8
 MUSIC_NAMES = 0x00711EB0
+FIELD_NAMES = 0x007121C0
+ROOM_TEXTS = [0x005385F4, 0x0053860C, 0x00538940, 0x0053894C, 0x00538960, 0x00538EF8]
 MACHINE_START = 0x00258F5C
 ENGINE_PTR = 0x00712468
 DISPATCH = 0x0032178C
 STATIC_INIT = 0x005E3428
-STOPS = [0x00539000, 0x00540A70, 0x0053900C, 0x00296784, 0x002973C4, 0x002944C4, 0x002DEB34, 0x00547224,
-         0x002DF174]
+STATIC_INIT_ROOM = 0x005C1AE4   # the room music's table entries the file leaves null
+STOPS = [0x00540980, 0x00296784, 0x002973C4, 0x002944C4, 0x002DEB34, 0x00547224, 0x002DF174]
 OPS = ('scmd', 'smove', 'sm3', 'sm3h', 'sm3s', 'sring', 'sringl', 'sinfo', 'sid', 'slab', 'ssnd', 'sscene', 'seng',
        'ssys', 'sm2p', 'snode', 'sm2q', 'sm2i', 'sm2x', 'sm3n', 'sm3w', 'sm3c', 'sm3e', 'sbit', 'sdemo', 'ssave',
-       'srace', 'slink', 'sstream', 'sm3st', 'sm2w')
+       'srace', 'slink', 'sstream', 'sm3st', 'sm2w', 'smap', 'sflag', 'spool', 'slinkk', 'sroomm', 'sdark')
 INFO, USER_PARAM = 0x00569710, 0x00569884   # the archive's sound info and user parameter (startup_soundprep's ARCHIVE)
 START, STOP, ATTACH, TRACKS, DETACH, LABEL = 0x004090E0, 0x001110BC, 0x00409BC8, 0x0040ECC8, 0x00409B8C, 0x0056CAD4
 AT = arm_original.HEAP + 0x6C000        # apart from the other modules' areas (their AT)
@@ -103,6 +120,9 @@ SAVE, LINK, LINK_PART, DEMO = AT + 0x1680, AT + 0x1750, AT + 0x1780, AT + 0x1790
 NAME_TEXT, NAME2 = AT + 0x17A0, AT + 0x17F0   # 'sm2q': the name's text and a sead::SafeString over it
 RACE = AT + 0x1800                            # 0x2D0 bytes
 SAVE_PTR, RACE_PTR, LINK_PTR, DEMO_PTR = 0x0070B728, 0x0070D858, 0x0070FB60, 0x0070A210
+MAP, ROWS, BUFFER, LINK_KIND = AT + 0x1B00, AT + 0x1C00, AT + 0x1D00, AT + 0x1D60   # 'smap', 'sroomm', 'slinkk'
+POOL, POOL_HANDLES, MAX_POOL = AT + 0x1D70, AT + 0x1F90, 2   # 'spool': entries 0x110 apart, to AT + 0x1F98
+MAP_PTR, SET_FLAG, STRING64, ROOM_MUSIC, DARK_RULE = 0x0070C8E0, 0x004CDF40, 0x00689024, 0x0053900C, 0x0058843C
 START2, PREPARED, CMD0B, SET_E4, PAUSE, STREAM_INFO = 0x004090A0, 0x0040D80C, 0x0040D864, 0x0040D8C0, 0x0040DA3C, \
     0x0056A1A4
 PLAY, PLAY_ID, STOP_ID, START_NOW, START_WAIT, CHOOSE, SET_E4_M3, SET_BIT = 0x00294404, 0x00293DC0, 0x00295D34, \
@@ -128,6 +148,7 @@ class SoundCommands:
         self.stream = (0, 0, 0, 0, 0)
         self.sounds = 0
         self.entries = 0
+        self.pool = 0
 
     def close(self):
         for h in self.hooks + self.info_hooks + self.lib_hooks:
@@ -142,6 +163,7 @@ class SoundCommands:
         from unicorn import UC_HOOK_CODE
         o = self.orig
         o.call(STATIC_INIT, [])
+        o.call(STATIC_INIT_ROOM, [])
         for a in STOPS:
             self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._stop(a), None, a, a))
         self._library()
@@ -325,12 +347,19 @@ class SoundCommands:
         return 'sc:' + ' '.join(parts)
 
     def name(self, spec):
-        """`spec` with each '@n' replaced by the n'th music name of the table at 0x00711EB0."""
+        """`spec` with each '@n' replaced by the n'th music name of the table at 0x00711EB0, each '&nn' by the nn'th of
+        the field table at 0x007121C0 and each '$n' by the n'th of the texts in 0x005382AC's code (ROOM_TEXTS)."""
         o = self.orig
         out, i = '', 0
         while i < len(spec):
             if spec[i] == '@':
                 out += o.cstr(o.u32(MUSIC_NAMES + 4 * int(spec[i + 1], 16)))
+                i += 2
+            elif spec[i] == '&':
+                out += o.cstr(o.u32(FIELD_NAMES + 4 * int(spec[i + 1:i + 3], 16)))
+                i += 3
+            elif spec[i] == '$':
+                out += o.cstr(ROOM_TEXTS[int(spec[i + 1], 16)])
                 i += 2
             else:
                 out += spec[i]
@@ -460,6 +489,53 @@ class SoundCommands:
             o.put(LINK_PART + 4, v)
             o.put(LINK_PTR, LINK if p else 0)
             return '-', [], False
+        if kind == 'smap':
+            if len(words) == 1:
+                o.put(MAP_PTR, 0)
+                return '-', [], False
+            k = words[0] if words[0] < 0x40 else 2
+            o.o.write(MAP, bytes(0xF0))
+            o.put(MAP, words[1])
+            o.put(MAP + 0xE8, words[2])
+            o.put(MAP + 0xEC, ROWS if words[3] else 0)
+            o.o.write(ROWS, bytes(0x100))
+            for i, g in enumerate(words[4:]):
+                o.o.write(ROWS + 0x20 * i, struct.pack('<I', g) + bytes(0x1C))
+            o.put(MAP_PTR, (MAP - 0x44 - 0x16C * k) & 0xFFFFFFFF)
+            return '-', [], False
+        if kind == 'sflag':
+            o.call(SET_FLAG, [SAVE, words[0], words[1]])
+            return '-', [], False
+        if kind == 'spool':
+            h, ident, e0, b = (words + [0] * 4)[:4]
+            if self.pool >= MAX_POOL:
+                raise RuntimeError('startup_soundcmd: more than %d pool entries' % MAX_POOL)
+            at, handle = POOL + ENTRY_SIZE * self.pool, POOL_HANDLES + 4 * self.pool
+            self.pool += 1
+            o.o.write(at, bytes(0x10A))
+            o.put(at + 0x24, handle)
+            o.put(at + 0xE0, e0)
+            o.o.write(at + 0x109, bytes([b & 0xFF]))
+            if h:
+                self._library()
+            o.put(handle, self.new_sound(ident) if h else 0)
+            head = o.u32(s + 0x3C) + 0x24
+            o.call(0x0010F1DC, [head, at + 8])   # the list's start inserts it in front: at the end
+            o.put(head + 8, o.u32(head + 8) + 1)
+            return '-', [], False
+        if kind == 'slinkk':
+            o.put(LINK + 0x10, 0 if words[0] == 0xFFFFFFFF else LINK_KIND - 0x434)
+            o.put(LINK_KIND, words[0])
+            return '-', [], False
+        if kind == 'sroomm':
+            self._library_all()
+            o.call(STRING64, [BUFFER])
+            r0 = o.call(ROOM_MUSIC, [o.u32(s + 0x50), 0 if words[1:2] == [1] else BUFFER, words[0]])
+            self.after()
+            return '%x:%s' % (r0 & 0xFF, o.cstr(BUFFER + 0xC)), [], False
+        if kind == 'sdark':
+            self._library_all()
+            return '%x' % (o.call(DARK_RULE, [s, SCENE + 0x18]) & 0xFF), [], False
         if kind == 'sstream':
             self.stream = tuple(words[:5])
             self._library()
@@ -535,8 +611,11 @@ class SoundCommands:
             if words[0] == 0xFFFFFFFF:
                 o.put(SCENE_PTR, 0)
             else:
-                o.o.write(SCENE, bytes(0x20))
+                o.o.write(SCENE, bytes(0x24))
                 o.o.write(SCENE + 0x18, bytes([words[0] & 0xFF]))
+                if len(words) > 2:
+                    o.put(SCENE + 0x1C, words[1])
+                    o.o.write(SCENE + 0x20, struct.pack('<H', words[2] & 0xFFFF))
                 o.put(SCENE_PTR, SCENE)
             return '-', [], False
         if kind == 'seng':

@@ -530,6 +530,12 @@ std::string musicName(const std::string& spec) {
         if (spec[i] == '@' && i + 1 < spec.size()) {
             out += albw::gameTables().musicNames[std::strtoul(spec.substr(i + 1, 1).c_str(), nullptr, 16)];
             ++i;
+        } else if (spec[i] == '&' && i + 2 < spec.size()) {
+            out += albw::gameTables().roomFieldNames[std::strtoul(spec.substr(i + 1, 2).c_str(), nullptr, 16)];
+            i += 2;
+        } else if (spec[i] == '$' && i + 1 < spec.size()) {
+            out += albw::gameTables().roomTexts[std::strtoul(spec.substr(i + 1, 1).c_str(), nullptr, 16)];
+            ++i;
         } else {
             out += spec[i];
         }
@@ -1325,6 +1331,7 @@ int main() {
             const uint32_t bits = uint32_t(m);
             std::memcpy(&part.m04, &bits, 4);
             link.m28 = n == 2 ? &part : nullptr;
+            link.m10 = nullptr;
             albw::Object0070FB60::sInstance = n ? &link : nullptr;
         } else if (op == "sstream") {   // the stream's info: read or not, then its words
             std::stringstream again(text);
@@ -1347,8 +1354,55 @@ int main() {
             gLibrary.streams = uint32_t(k);
         } else if (op == "sscene") {   // the object at 0x00709DF8 with +0x18 the byte n, or none (ffffffff)
             static albw::Object00709DF8 scene;
-            scene.m18 = int8_t(uint8_t(n));
+            scene = albw::Object00709DF8();
+            scene.room.kind = int8_t(uint8_t(n));
+            scene.room.number = int32_t(uint32_t(m));   // 'sscene k n a': the number and +0x20 (0 when not given)
+            scene.room.m08 = int16_t(uint16_t(k));
             albw::Object00709DF8::sInstance = uint32_t(n) == 0xFFFFFFFFu ? nullptr : &scene;
+        } else if (op == "smap") {   // the object at 0x0070C8E0: kind n's +0x00, count and rows (when r) by group
+            static albw::Object0070C8E0 map;
+            static albw::MapRow rows[8];
+            std::stringstream again(text);
+            std::string skip;
+            unsigned long kind = 0, first = 0, count = 0, r = 0, g = 0;
+            const bool none = !(again >> skip >> std::hex >> kind >> first >> count >> r);
+            map = albw::Object0070C8E0();
+            for (albw::MapRow& row : rows)
+                row = albw::MapRow();
+            for (uint32_t i = 0; i < 8 && again >> g; ++i)
+                rows[i].group = uint32_t(g);
+            albw::MapKind& rowsOf = map.kinds[kind < 0x40 ? kind : 2];
+            rowsOf.m00 = int32_t(uint32_t(first));
+            rowsOf.count = uint32_t(count);
+            rowsOf.rows = r ? rows : nullptr;
+            albw::Object0070C8E0::sInstance = none ? nullptr : &map;
+        } else if (op == "sflag") {   // the flag n set (m 1) or cleared in the object at 0x0070B728
+            albw::Object0070B728::sInstance->setFlag(uint32_t(n), m != 0);
+        } else if (op == "spool") {   // an entry at the end of the pool's (+0x3C) second list, with a handle
+            std::stringstream again(text);
+            std::string skip;
+            unsigned long h = 0, soundId = 0, e0 = 0, b = 0;
+            again >> skip >> std::hex >> h >> soundId >> e0 >> b;
+            sead::ScopedCurrentHeapSetter current(root());   // the entry's ramps are made in the current heap
+            auto* e = new albw::sound::Entry109A64();
+            e->mE0 = int32_t(uint32_t(e0));
+            e->m108[1] = uint8_t(b);
+            e->handle20.sound = h ? gLibrary.newSound(uint32_t(soundId)) : nullptr;
+            albw::sound::SoundSystem::sInstance->pool3C->list24.pushBack(&e->node);
+        } else if (op == "slinkk") {   // Link's +0x10 with its +0x40C's +0x28 n, or none (ffffffff)
+            static albw::Object0070FB60::Part10 part10;
+            part10.part40C.m28 = int32_t(uint32_t(n));
+            albw::Object0070FB60::sInstance->m10 = uint32_t(n) == 0xFFFFFFFFu ? nullptr : &part10;
+        } else if (op == "sroomm") {   // the room's music chosen with the flag n (into no string when m is 1)
+            sead::FixedSafeString<64> name;
+            sead::BufferedSafeString buffered(name);
+            const bool chosen = m == 1 ? albw::sound::chooseRoomMusic(nullptr, albw::Object00709DF8::sInstance->room,
+                                                                      int32_t(uint32_t(n)))
+                                       : albw::sound::MusicMachine1::roomMusic(buffered, int32_t(uint32_t(n)));
+            answer = hex(chosen ? 1 : 0) + ":" + name.cstr();
+            blocks = soundCmdAfter();
+        } else if (op == "sdark") {   // the dark field's rule for the room of 'sscene'
+            answer = hex(albw::sound::SoundSystem::sInstance->darkFieldRoom(albw::Object00709DF8::sInstance->room) ? 1 : 0);
         } else if (op == "seng") {   // the engine singleton's byte +0x25
             albw::EngineSingleton::sInstance->m25 = uint8_t(n);
         } else if (op == "sinfo") {   // the archive's answers for any sound: its player id and user parameter
