@@ -3505,3 +3505,8 @@ address	status	ported_where	reaching_tests	story	note
 00529744	full	src/game/graphics/gx_allocator.cpp albw::GxAllocator::hasVramRoom	startup_bch_file	ALBW-187	
 00529808	full	src/game/graphics/gx_allocator.cpp albw::GxAllocator::hasVramRoomA	startup_bch_file	ALBW-187	
 00529874	full	src/game/graphics/gx_allocator.cpp albw::GxAllocator::hasVramRoomB	startup_bch_file	ALBW-187	
+003CA380	full	src/game/sdk/gr_shader.cpp nn::gr::Shader::setUp	gr_shader_setup	ALBW-189	
+003CA554	full	src/game/sdk/gr_shader.cpp nn::gr::Shader::layOut	gr_shader_setup	ALBW-189	
+003CA75C	full	src/game/sdk/gr_shader.cpp nn::gr::Shader::writeOutputs	gr_shader_setup	ALBW-189	
+003CB134	full	src/game/sdk/gr_shader.cpp nn::gr::Shader::writeOffsets	gr_shader_setup	ALBW-189	
+003CB3DC	full	src/game/sdk/gr_shader.cpp nn::gr::Shader::writeConstants	gr_shader_setup	ALBW-189	

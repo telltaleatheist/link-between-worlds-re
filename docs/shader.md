@@ -87,6 +87,54 @@ what the emulators we cross-checked do (they bring only inputs and constants to 
 9. **MAX and MIN with NaN and the two zeros**: the compare forms are Azahar's; the hardware's NaN behavior is not known.
 10. **DST and LIT**: not used by the game's shaders, so a wrong guess costs nothing; LIT is refused, DST follows nihstro.
 
+## The SDK's shader set-up (`0x003CA380`)
+
+The game's own side of a shader binary, before any of it reaches the renderer: the SDK's shader object (nn::gr; 0x104
+bytes made by `0x003CB558`, set up by `0x003CA380` from the .bch loader's shader step `0x003FC8DC`) reads a DVLB and
+writes, into a work buffer its caller gives, every command word the GPU would need for each vertex shader alone and
+with each geometry shader. Ours is `nn::gr::Shader` in `src/game/sdk/gr_shader.cpp`; the names are ours (the binary
+has none).
+
+| Offset | What |
+|---|---|
+| +0x00, +0x04 | the vertex shader and geometry shader chosen (-1 for none) |
+| +0x08 | where their commands start: the pair index's entries for both, added |
+| +0x0C | the number of shaders (the low byte of the DVLB's +0x04) |
+| +0x10 | the shaders (DVLEs), 32 at most |
+| +0x90, +0x94 | the DVLP's code and its length in words |
+| +0x98, +0x9C | the operand descriptors' first words (copied into the work buffer) and their number |
+| +0xA0 | 3 once a geometry shader is chosen, else left as it was |
+| +0xA4, +0xA8 | the vertex and geometry shaders' bool uniforms, a bit per register |
+| +0xAC to +0xC8 | the work buffer's tables (below), and +0xBC the number of geometry shaders |
+
+The work buffer holds, in order: the operand descriptors; each shader's constant commands' length and the commands;
+each vertex/geometry pair's output commands' length and the commands; then the offsets of each shader's constants,
+the pair index (each geometry shader numbered from 1, each vertex shader the first of its pairs) and each pair's
+offset. A pair takes 0x26 words with no geometry shader, else 0x30 (0x32 when the geometry shader's +0x14 is 1).
+
+- **Constants** (`0x003CB3DC`): a bool sets its register's bit in the shader's mask; ints become their four bytes and
+  a write to 0x2B1 (geometry 0x281) plus the register; floats a write to 0x2C0 (0x290) of the register and the four
+  24-bit values packed in three words, then 0xEAD0FEAD.
+- **Outputs** (`0x003CA75C`): the output map (registers 0x50 to 0x56, a byte per component, 0x1F for none) from the
+  last stage's outputs. With a geometry shader whose +7 is set, the outputs both stages have come first, then the
+  geometry shader's others, then the vertex shader's. Texture coordinates take two components (three for 8), a
+  quaternion's mark and the texture-use bit follow from the types. Then the stages' entry points, masks, counts and
+  the map's registers.
+
+Quirks kept: the pair lengths, the pair index and the pair counter are bytes; matching an output of the two stages
+tests the type of the vertex shader's output with the geometry shader's output's number (i), not the one it is
+compared with (j); the map registers past the used ones are written with the maps from that count on, as they are;
+the stage byte (+6) is added up as the number of geometry shaders. The dump's binaries (21 DVLBs: RegionBoot.szs's
+loose ones, the 15 in its default .bch, and `World/Shader/primitive_renderer_ctr.bsm`, the only geometry shader) use
+at most 4 shaders.
+
+Where the original would read or write past what it was given, ours stops (FIX (A), docs/fixes.md): more than 32
+shaders, a table past the binary's end, more than 64 outputs, more than 256 pairs.
+
+`gr_shader_setup` (tests/differential/test_gr_shader.py) runs `0x003CA380` on those binaries, read from the player's
+dump at run time, and on binaries made from them in memory (their shaders listed again in other numbers and orders,
+bytes of their tables changed), comparing the object and the whole work buffer, the pointers as offsets.
+
 ## A local check (not committed, counts only)
 
 Every shader in the player's own dump was read and run once on fixed inputs (a test program kept outside the repo): 66 programs

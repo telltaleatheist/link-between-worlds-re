@@ -1,0 +1,446 @@
+// The SDK's shader set-up, decompiled by hand (docs/shader.md, "The SDK's shader set-up").
+#include "game/sdk/gr_shader.h"
+
+#include "game/common/not_ported.h"
+
+namespace nn {
+namespace gr {
+
+namespace {
+
+uint32_t le32(const uint8_t* p) {
+    return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
+}
+uint16_t le16(const uint8_t* p) { return uint16_t(p[0] | p[1] << 8); }
+
+// A shift by a register as the ARM does it: by the register's low byte, 32 or more giving 0.
+uint32_t lsl(uint32_t v, uint32_t n) {
+    n &= 0xFF;
+    return n >= 32 ? 0 : v << n;
+}
+
+constexpr uint32_t kUnused = 0x1F1F1F1F;   // an output map with no component
+
+// A DVLE's table (offset and count at +off, +off+4), or a stop when it runs past the binary (FIX (A)).
+const uint8_t* table(const uint8_t* dvle, uint32_t off, uint32_t rowBytes, const uint8_t* end, uint32_t& count,
+                     uint32_t faultAt) {
+    const uint8_t* t = dvle + le32(dvle + off);
+    count = le32(dvle + off + 4);
+    if (t < dvle || uint64_t(t - dvle) + uint64_t(count) * rowBytes > uint64_t(end - dvle))
+        albw::originalFaults(faultAt, "a shader table past the end of the binary");
+    return t;
+}
+
+}  // namespace
+
+// 0x003CA554. The work buffer holds, in order: the operand descriptors, each shader's constant-command length, the
+// constant commands, each vertex/geometry pair's output-command length, the output commands, then the offset
+// tables. A constant takes 0 words (a bool), 2 (ints) or 6 (floats); a pair 0x26 words with no geometry shader,
+// else 0x30, or 0x32 for a geometry shader whose +0x14 is 1.
+void Shader::layOut(uint32_t* work) {
+    // FIX (A): each table is checked against the work buffer's size (its caller's, from 0x00561964) before it is
+    // written or read; past it the original works in whatever follows the buffer (docs/fixes.md).
+    auto fits = [&](uint64_t words) {
+        if (words > uint64_t(workEnd - work))
+            albw::originalFaults(0x003CA554, "shader tables past the end of the work buffer");
+    };
+    fits(uint64_t(descriptorCount) + count);
+    descriptors = work;
+    constantWords = work + descriptorCount;
+    uint32_t* p = constantWords + count;
+    constantCommands = p;
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t rows;
+        const uint8_t* t = table(dvle[i], 0x18, 0x14, binaryEnd, rows, 0x003CA5AC);
+        uint32_t words = 0;
+        for (uint32_t r = 0; r < rows; ++r) {
+            const uint16_t kind = le16(t + 0x14 * r);
+            words += kind == 1 ? 2 : kind == 2 ? 6 : 0;
+        }
+        constantWords[i] = words;
+        p += words;
+    }
+    geometryCount = 0;
+    for (uint32_t i = 0; i < count; ++i)
+        geometryCount += dvle[i][6];
+    pairWords = p;
+    const uint32_t pairs = (count - geometryCount) * (geometryCount + 1);
+    // The pairs are counted in a byte: past 256 their lengths are written over from the first, and the ones not
+    // written are the work buffer's own words.
+    fits(uint64_t(p - work) + pairs);
+    uint8_t n = 0;
+    for (uint32_t v = 0; v < count; ++v) {
+        if (dvle[v][6] != 0)
+            continue;
+        pairWords[n++] = 0x26;
+        for (uint32_t g = 0; g < count; ++g)
+            if (dvle[g][6] != 0)
+                pairWords[n++] = dvle[g][0x14] == 1 ? 0x32 : 0x30;
+    }
+    outputCommands = pairWords + pairs;
+    // The lengths are added up two at a time with an 8-bit count of pairs, so only the low 9 bits of the number of
+    // pairs count (one more when it is odd).
+    uint64_t q = uint64_t(outputCommands - work);
+    if (pairs != 0) {
+        uint32_t i = 0;
+        if (pairs & 1)
+            q += pairWords[i++];
+        for (uint32_t k = (pairs >> 1) & 0xFF; k != 0; --k, i += 2)
+            q += uint64_t(pairWords[i]) + pairWords[i + 1];
+    }
+    fits(q + 2 * uint64_t(count) + 1 + pairs);
+    constantOffsets = work + q;
+    pairIndex = constantOffsets + count;
+    pairOffsets = pairIndex + count + 1;
+}
+
+// 0x003CB134. The constant commands' offsets add up the lengths, two at a time (for an even count the first is
+// done alone). The pair index gives each geometry shader its number from 1 and each vertex shader the first of its pairs.
+void Shader::writeOffsets() {
+    constantOffsets[0] = 0;
+    uint32_t i = count <= 1 ? 0 : (1 & ~uint32_t(count));
+    if (i == 1)
+        constantOffsets[1] = constantWords[0];
+    for (++i; int32_t(i) < int32_t(count); i += 2) {
+        constantOffsets[i] = constantOffsets[i - 1] + constantWords[i - 1];
+        constantOffsets[i + 1] = constantOffsets[i] + constantWords[i];
+    }
+    pairIndex[0] = 0;
+    uint8_t geometry = 1, vertex = 0;
+    for (uint32_t k = 1; k < uint32_t(count) + 1; ++k) {
+        if (dvle[k - 1][6] != 0) {
+            pairIndex[k] = geometry++;
+        } else {
+            pairIndex[k] = vertex;
+            vertex = uint8_t(vertex + 1 + geometryCount);
+        }
+    }
+    const uint32_t pairs = (count - geometryCount) * (geometryCount + 1);
+    pairOffsets[0] = 0;
+    if (pairs <= 1)
+        return;
+    uint32_t j = 1 & ~pairs;
+    if (j == 1)
+        pairOffsets[1] = pairWords[0];
+    for (++j; j < pairs; j += 2) {
+        pairOffsets[j] = pairOffsets[j - 1] + pairWords[j - 1];
+        pairOffsets[j + 1] = pairOffsets[j] + pairWords[j];
+    }
+}
+
+// 0x003CB3DC. Per shader, from its constants: a bool sets its register's bit in the shader's mask (+0xA4 for vertex
+// shaders, +0xA8 for geometry shaders); ints become their four bytes and the write to register 0x2B1 (0x281) plus
+// the register; floats the register, the header of a write to 0x2C0 (0x290), the four 24-bit values in three words
+// and 0xEAD0FEAD.
+void Shader::writeConstants() {
+    uint32_t at = 0;
+    for (uint32_t v = 0; int32_t(v) < int32_t(count); ++v) {
+        const uint8_t* d = dvle[v];
+        uint32_t* out = constantCommands + at;
+        const bool geometry = d[6] != 0;
+        const uint32_t base = geometry ? 0x290 : 0x2C0;
+        const uint32_t intReg = base - 0xF;
+        uint32_t& mask = boolMask[geometry ? 1 : 0];
+        uint32_t rows;
+        const uint8_t* t = table(d, 0x18, 0x14, binaryEnd, rows, 0x003CB458);
+        const uint32_t header = base | 0x80000000u | 0x3F0000u;
+        for (uint32_t r = 0; r < rows; ++r) {
+            const uint8_t* e = t + 0x14 * r;
+            const uint16_t kind = le16(e);
+            const uint32_t reg = le16(e + 2);
+            if (kind == 0) {
+                mask |= lsl(le32(e + 4) & 1, reg);
+            } else if (kind == 1) {
+                *out++ = le32(e + 4) | le32(e + 8) << 8 | le32(e + 0xC) << 16 | le32(e + 0x10) << 24;
+                *out++ = (reg + intReg) | 0xF0000;
+            } else if (kind == 2) {
+                const uint32_t x = le32(e + 4), y = le32(e + 8), z = le32(e + 0xC), w = le32(e + 0x10);
+                *out++ = reg;
+                *out++ = header;
+                *out++ = ((z << 8) >> 24) | w << 8;
+                *out++ = ((y >> 8) & 0xFFFF) | (z << 16);
+                *out++ = (x & 0x00FFFFFF) | y << 24;
+                *out++ = 0xEAD0FEAD;
+            }
+        }
+        at += constantWords[v];
+    }
+}
+
+// 0x003CA75C. The output map (seven GPU registers 0x50 to 0x56, a byte per component, 0x1F for none) from the last
+// stage's outputs: with a geometry shader whose +7 is set, the outputs both stages share first (numbered in
+// order), then the geometry shader's others, then the vertex shader's; else the last stage's own table. Then the
+// commands: the stages' entry points, output masks and counts, the map and the clock and texture-use registers.
+void Shader::writeOutputs(uint32_t* out, uint32_t vertex, int32_t geometry) {
+    struct Entry {
+        uint16_t type, reg, mask, pad;
+    };
+    Entry e[64];   // the original's 0x200 bytes of stack (sp to sp+0x1FF; its output count follows, 0x003CA790)
+    const bool hasGeometry = geometryIndex >= 0;
+    const uint8_t* last = dvle[hasGeometry ? uint32_t(geometry) : vertex];
+    const uint8_t* vd = dvle[vertex];
+    int32_t n = 0;
+    auto add = [&](uint16_t type, uint16_t mask) {
+        if (n >= 64)
+            albw::originalFaults(0x003CA8A0, "more than 64 shader outputs: the stack table overflows");
+        e[n] = {type, uint16_t(n), mask, 0};
+        ++n;
+    };
+    auto unusable = [](uint16_t t) { return t >= 9 || t == 7; };
+    if (hasGeometry && last[7] != 0) {
+        uint32_t lc, vc;
+        const uint8_t* lo = table(last, 0x28, 8, binaryEnd, lc, 0x003CA834);
+        const uint8_t* vo = table(vd, 0x28, 8, binaryEnd, vc, 0x003CA86C);
+        uint32_t lastMatched = 0, vertexMatched = 0;
+        for (uint32_t i = 0; i < lc; ++i) {
+            if (unusable(le16(lo + 8 * i)) || vc == 0)
+                continue;
+            // The original tests the type of the vertex shader's output i, not j: kept. FIX (A): when i is past the
+            // vertex shader's table, that read stops at the binary's end.
+            if (uint64_t(vo - vd) + 8 * uint64_t(i) + 2 > uint64_t(binaryEnd - vd))
+                albw::originalFaults(0x003CA86C, "a vertex shader output read past the end of the binary");
+            for (uint32_t j = 0; j < vc; ++j) {
+                if (unusable(le16(vo + 8 * i)) || le16(lo + 8 * i) != le16(vo + 8 * j))
+                    continue;
+                vertexMatched |= lsl(1, j);
+                add(le16(lo + 8 * i), le16(lo + 8 * i + 4));
+                lastMatched |= lsl(1, i);
+            }
+        }
+        for (uint32_t i = 0; i < lc; ++i)
+            if (!(lastMatched & lsl(1, i)) && !unusable(le16(lo + 8 * i)))
+                add(le16(lo + 8 * i), le16(lo + 8 * i + 4));
+        for (uint32_t j = 0; j < vc; ++j)
+            if (!(vertexMatched & lsl(1, j)) && !unusable(le16(vo + 8 * j)))
+                add(le16(vo + 8 * j), le16(vo + 8 * j + 4));
+    } else {
+        uint32_t lc;
+        const uint8_t* lo = table(last, 0x28, 8, binaryEnd, lc, 0x003CA9D4);
+        if (lc > 64)
+            albw::originalFaults(0x003CAA00, "more than 64 shader outputs: the stack table overflows");
+        for (uint32_t i = 0; i < lc; ++i)
+            e[i] = {le16(lo + 8 * i), le16(lo + 8 * i + 2), le16(lo + 8 * i + 4), le16(lo + 8 * i + 6)};
+        n = int32_t(lc);
+    }
+
+    uint32_t maps[7];
+    uint32_t outCount = 0, outMask = 0, usesTexture = 0, flags = 0;
+    auto put = [](uint32_t& map, uint32_t comp, uint32_t v) {
+        map = (map & ~(0xFFu << (8 * comp))) | v << (8 * comp);
+    };
+    for (uint32_t r = 0; r < 7; ++r) {
+        maps[r] = kUnused;
+        for (int32_t k = 0; k < n; ++k) {
+            uint32_t c = 0;
+            for (uint32_t comp = 0; e[k].reg == r && comp < 4; ++comp) {
+                if (!(e[k].mask & (1u << comp)))
+                    continue;
+                uint32_t v = 0x1F;
+                switch (e[k].type) {
+                case 0: v = c++; if (c == 2) flags |= 1; break;
+                case 1: flags |= 0x1000000; v = 4 + c++; break;
+                case 2: flags |= 2; v = 8 + c++; break;
+                case 3: if (c < 2) v = 0xC + c++; usesTexture = 1; flags |= 0x100; break;
+                case 4: usesTexture = 1; v = 0x10; flags |= 0x10000; break;
+                case 5: if (c < 2) v = 0xE + c++; usesTexture = 1; flags |= 0x200; break;
+                case 6: if (c < 2) v = 0x16 + c++; usesTexture = 1; flags |= 0x400; break;
+                case 8: if (c < 3) v = 0x12 + c++; flags |= 0x1000000; break;
+                default: break;
+                }
+                put(maps[r], comp, v);
+            }
+        }
+        if (maps[r] != kUnused) {
+            ++outCount;
+            outMask |= 1u << r;
+        }
+    }
+
+    uint32_t* p = out;
+    if (hasGeometry) {
+        // The vertex shader's own map, of which only the registers used are counted.
+        uint32_t vc;
+        const uint8_t* vo = table(vd, 0x28, 8, binaryEnd, vc, 0x003CAC3C);
+        uint32_t vertexCount = 0, vertexMask = 0;
+        for (uint32_t r = 0; r < 16; ++r) {
+            uint32_t map = kUnused;
+            for (uint32_t k = 0; k < vc; ++k) {
+                const uint8_t* o = vo + 8 * k;
+                uint32_t c = 0;
+                for (uint32_t comp = 0; le16(o + 2) == r && comp < 4; ++comp) {
+                    if (!(le16(o + 4) & (1u << comp)))
+                        continue;
+                    uint32_t v = 0x1F;
+                    switch (le16(o)) {
+                    case 0: v = c++; break;
+                    case 1: v = 4 + c++; break;
+                    case 2: v = 8 + c++; break;
+                    case 3: if (c < 2) v = 0xC + c++; break;
+                    case 4: v = 0x10; break;
+                    case 5: if (c < 2) v = 0xE + c++; break;
+                    case 6: if (c < 2) v = 0x16 + c++; break;
+                    case 8: if (c < 3) v = 0x12 + c++; break;
+                    case 9: v = 0xFF; break;
+                    default: break;
+                    }
+                    put(map, comp, v);
+                }
+            }
+            if (map != kUnused) {
+                ++vertexCount;
+                vertexMask |= 1u << r;
+            }
+        }
+        const uint8_t* g = dvle[geometry];
+        const uint8_t mode = g[0x14];
+        const uint32_t vertexLast = vertexCount - 1;
+        *p++ = mode == 1 ? 0x80000000u : 0;
+        *p++ = 0x000A0229;
+        *p++ = 0;
+        *p++ = 0x00030253;
+        *p++ = (mode == 0 ? 0u : 0x100u) | vertexLast | 0x8000000u;
+        *p++ = 0x000B0289;
+        *p++ = le32(g + 8) | 0x7FFF0000u;
+        *p++ = 0x000F028A;
+        *p++ = outMask;
+        *p++ = 0x000F028D;
+        *p++ = le32(vd + 8) | 0x7FFF0000u;
+        *p++ = 0x000F02BA;
+        *p++ = vertexMask;
+        *p++ = 0x000F02BD;
+        *p++ = vertexLast;
+        *p++ = 0x000F0251;
+        *p++ = 0x76543210;
+        *p++ = 0x000F028B;
+        *p++ = 0xFEDCBA98;
+        *p++ = 0x000F028C;
+        uint32_t w = mode;
+        if (mode == 1) {
+            if (g[0x16] != 0) {
+                *p++ = g[0x16] - 1u;
+                *p++ = 0x00010254;
+            }
+        } else if (mode == 2) {
+            w = 0x01000002u | uint32_t(g[0x15]) << 16 | (0xFFFFF000u + (vertexCount << 12)) |
+                ((uint32_t(g[0x17]) << 8) - 0x100u);
+        }
+        *p++ = w;
+        *p++ = 0x000F0252;
+        *p++ = vertexLast;
+        *p++ = 0x000F024A;
+    } else {
+        *p++ = 0;
+        *p++ = 0x00080229;
+        *p++ = 0;
+        *p++ = 0x00010253;
+        *p++ = 0xA0000000;
+        *p++ = 0x000B0289;
+        *p++ = le32(vd + 8) | 0x7FFF0000u;
+        *p++ = 0x000F02BA;
+        *p++ = outMask;
+        *p++ = 0x000F02BD;
+        *p++ = outCount - 1;
+        *p++ = 0x000F0251;
+        *p++ = 0;
+        *p++ = 0x000F0252;
+        *p++ = outCount - 1;
+        *p++ = 0x000F024A;
+    }
+    *p++ = outCount - 1;
+    *p++ = 0x0001025E;
+    *p++ = outCount;
+    *p++ = 0x000F004F;
+    uint32_t used = 0;
+    for (uint32_t k = 0; k < 7; ++k)
+        if (maps[k] != kUnused) {
+            *p++ = maps[k];
+            *p++ = (used++ + 0x50) | 0xF0000;
+        }
+    // The registers left are given the maps from the count used on, as they are.
+    for (uint32_t k = used; k < 7; ++k) {
+        *p++ = maps[k];
+        *p++ = (k + 0x50) | 0xF0000;
+    }
+    *p++ = usesTexture;
+    *p++ = 0x000F0064;
+    *p++ = flags;
+    *p++ = 0x000F006F;
+    if (hasGeometry) {
+        *p++ = 0;
+        *p++ = 0x0008025E;
+    }
+}
+
+// 0x003CA380. The DVLB: the number of DVLEs (its low byte) at +4, their offsets from +8, then the DVLP (code offset
+// and words at +8 and +0xC, operand descriptors' offset and count at +0x10 and +0x14, from the DVLP). Every vertex
+// shader gets its output commands alone and with each geometry shader, in order. +0x04 is the geometry shader of
+// the pair being written while they are, then the one chosen; +0xA0 becomes 3 when one is chosen.
+void Shader::setUp(const uint8_t* binary, size_t binarySize, int32_t vertex, int32_t geometry, uint32_t* work,
+                   size_t workWords) {
+    binaryEnd = binary + binarySize;
+    workEnd = work + workWords;
+    if (binarySize < 8)
+        albw::originalFaults(0x003CA394, "a shader binary shorter than its header");
+    count = uint8_t(le32(binary + 4));
+    boolMask[0] = 0;
+    boolMask[1] = 0;
+    // FIX (A): the object has room for 32 shaders (+0x10 to +0x8F, stored at 0x003CA3C8); past them the original
+    // writes over its own fields from +0x90 and, past 61, beyond the object's 0x104 bytes (made at 0x003FC928).
+    if (count > kMaxShaders)
+        albw::originalFaults(0x003CA3C8, "a shader binary with more than 32 shaders");
+    const uint8_t* p = binary + 8;
+    if (uint64_t(8) + 4 * uint64_t(count) + 0x18 > binarySize)
+        albw::originalFaults(0x003CA3B4, "a shader binary's offsets past its end");
+    for (uint32_t i = 0; i < count; ++i, p += 4) {
+        dvle[i] = binary + le32(p);
+        if (le32(p) > binarySize || binarySize - le32(p) < 0x40)
+            albw::originalFaults(0x003CA3B4, "a shader past the end of its binary");
+    }
+    code = p + le32(p + 8);
+    codeWords = le32(p + 0xC);
+    descriptorCount = le32(p + 0x14);
+    const uint8_t* desc = p + le32(p + 0x10);
+    if (desc < binary || uint64_t(desc - binary) + 8 * uint64_t(descriptorCount) > binarySize)
+        albw::originalFaults(0x003CA414, "operand descriptors past the end of the binary");
+    layOut(work);
+    for (uint32_t i = 0; i < descriptorCount; ++i)
+        descriptors[i] = le32(desc + 8 * i);
+    const uint8_t saved = mA0;
+    writeConstants();
+    writeOffsets();
+    vertexIndex = vertex;
+    geometryIndex = geometry;
+    m8 = pairIndex[uint32_t(vertex + 1)] + pairIndex[uint32_t(geometry + 1)];
+    if (geometry >= 0)
+        mA0 = 3;
+    // FIX (A): each pair's commands (0x26 words alone; 0x30 with a geometry shader, two more when its +0x14 is 1 and
+    // +0x16 is not 0) are checked against the work buffer's end before they are written (docs/fixes.md).
+    auto room = [&](uint64_t at, int32_t g) {
+        const uint64_t words = g < 0 ? 0x26 : (dvle[g][0x14] == 1 && dvle[g][0x16] != 0) ? 0x32 : 0x30;
+        if (uint64_t(outputCommands - work) + at + words > workWords)
+            albw::originalFaults(0x003CA4B8, "a shader pair's commands past the end of the work buffer");
+        return outputCommands + at;
+    };
+    uint64_t at = 0;
+    uint8_t pair = 0;
+    for (uint32_t v = 0; v < count; ++v) {
+        if (dvle[v][6] != 0)
+            continue;
+        geometryIndex = -1;
+        writeOutputs(room(at, -1), v, -1);
+        at += pairWords[pair++];
+        for (uint32_t g = 0; g < count; ++g) {
+            if (dvle[g][6] == 0)
+                continue;
+            geometryIndex = int32_t(g);
+            writeOutputs(room(at, int32_t(g)), v, int32_t(g));
+            at += pairWords[pair++];
+        }
+    }
+    geometryIndex = geometry;
+    if (geometry < 0)
+        mA0 = saved;
+}
+
+}  // namespace gr
+}  // namespace nn

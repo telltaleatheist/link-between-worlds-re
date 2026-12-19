@@ -12457,13 +12457,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003C9E74	24	honest	src/work7/ds7/hid/auto_003c9e74_0.cpp	sdk/system	sandwich: 3 unlabelled between 003C9DCC and 003CA380	src/work7/ds7/hid/auto_003c9e74_0.cpp (upstream source, built natively)	upstream_sdk_system_1		free
 003C9E8C	1232	unmatched		sdk/system	sandwich: 3 unlabelled between 003C9DCC and 003CA380				
 003CA35C	36	honest	src/work7/gpt18/func_003CA35C.cpp	sdk/system	sandwich: 3 unlabelled between 003C9DCC and 003CA380				free
-003CA380	468	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
-003CA554	520	unmatched		sdk/system	sandwich: 3 unlabelled between 003CA380 and 003CB2E0				
-003CA75C	2520	unmatched		sdk/system	sandwich: 3 unlabelled between 003CA380 and 003CB2E0				
-003CB134	428	unmatched		sdk/system	sandwich: 3 unlabelled between 003CA380 and 003CB2E0				
+003CA380	468	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_shader.cpp nn::gr::Shader::setUp	gr_shader_setup		
+003CA554	520	unmatched		sdk/system	sandwich: 3 unlabelled between 003CA380 and 003CB2E0	src/game/sdk/gr_shader.cpp nn::gr::Shader::layOut	gr_shader_setup		
+003CA75C	2520	unmatched		sdk/system	sandwich: 3 unlabelled between 003CA380 and 003CB2E0	src/game/sdk/gr_shader.cpp nn::gr::Shader::writeOutputs	gr_shader_setup		
+003CB134	428	unmatched		sdk/system	sandwich: 3 unlabelled between 003CA380 and 003CB2E0	src/game/sdk/gr_shader.cpp nn::gr::Shader::writeOffsets	gr_shader_setup		
 003CB2E0	12	honest	src/work5/templater/gen/func_003CB2E0.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free
 003CB2EC	240	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
-003CB3DC	380	unmatched		sdk/system	sandwich: 1 unlabelled between 003CB2EC and 003CB558				
+003CB3DC	380	unmatched		sdk/system	sandwich: 1 unlabelled between 003CB2EC and 003CB558	src/game/sdk/gr_shader.cpp nn::gr::Shader::writeConstants	gr_shader_setup		
 003CB558	48	honest	src/work7/gpt18/func_003CB558.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free
 003CB588	104	honest	src/work8/H2/func_003CB588.cpp	sdk/system	sandwich: 2 unlabelled between 003CB558 and 003CBA0C				free
 003CB5F0	1052	unmatched		sdk/system	sandwich: 2 unlabelled between 003CB558 and 003CBA0C				

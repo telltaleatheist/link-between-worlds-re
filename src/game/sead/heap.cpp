@@ -1,6 +1,8 @@
 // The game's heaps and the current heap of each thread (docs/native-objects.md, "Memory").
 #include "game/sead/heap.h"
 
+#include <functional>
+
 #include "game/common/not_ported.h"
 #include "game/sdk/os_memory.h"
 #include "game/sead/exp_heap.h"
@@ -191,12 +193,13 @@ Heap* Heap::owner(const void* block) {
 }
 
 uint32_t Heap::address3dsInside(const void* p) {
-    const uintptr_t at = reinterpret_cast<uintptr_t>(p);
+    const char* const at = static_cast<const char*>(p);
     {
         std::lock_guard<std::mutex> lock(hostLock_);
         for (const Block* b = blocks_; b; b = b->next) {
-            const uintptr_t start = reinterpret_cast<uintptr_t>(b + 1);
-            if (at == start || (at > start && at - start < b->hostSize))   // a block of 0 bytes has its start
+            const char* const start = reinterpret_cast<const char*>(b + 1);
+            // std::less orders pointers into different blocks too; a block of 0 bytes has its start
+            if (at == start || (std::less<const char*>()(start, at) && std::less<const char*>()(at, start + b->hostSize)))
                 return b->address + uint32_t(at - start);
         }
     }
