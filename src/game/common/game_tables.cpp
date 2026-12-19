@@ -138,6 +138,11 @@ bool loadRoomMusicNames(const uint8_t* code, std::size_t size) {
     for (uint32_t i = 0; i < 6; ++i)
         if (!text(code, size, kMachine1Texts[i], gTables.machine1Texts[i]))
             return false;
+    static const uint32_t kFieldSounds[12] = {0x0025942C, 0x00259510, 0x00259834, 0x00259900, 0x00259CA0, 0x0025A44C,
+                                              0x0025A494, 0x0025A618, 0x0025AA18, 0x0025AE40, 0x0025AEC0, 0x0025AF1C};
+    for (uint32_t i = 0; i < 12; ++i)
+        if (!text(code, size, kFieldSounds[i], gTables.fieldSounds[i]))
+            return false;
     if (!text(code, size, 0x00322458, gTables.groupNameFormat) || !text(code, size, 0x00257E44, gTables.bardSongSound))
         return false;
     // The format is handed to the host's formatter: it must hold one "%s" and nothing else for it.

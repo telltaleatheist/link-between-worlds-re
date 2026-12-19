@@ -1622,7 +1622,14 @@ SCMD_ROOTS = [(0x0032178C, 0x24), (0x003217B0, 0x50), (0x00321738, 0x54), (0x003
               (0x00588194, 52), (0x00588224, 44), (0x00297674, 8), (0x0029767C, 112), (0x00297574, 8),
               (0x0029757C, 80), (0x00199C7C, 588), (0x0019AA88, 20), (0x0019A848, 404), (0x0019A2DC, 16),
               (0x0019A4C4, 16), (0x0040878C, 8), (0x00408794, 84), (0x004087E8, 8), (0x004087F0, 44),
-              (0x001DF7F0, 28)]
+              (0x001DF7F0, 28),
+              # ALBW-183: the first machine's field and special-place handlers and what they call
+              (0x00259388, 216), (0x00259460, 236), (0x00259800, 80), (0x00259850, 232), (0x00259C6C, 80),
+              (0x0025A374, 236), (0x0025A460, 80), (0x0025A56C, 224), (0x0025A878, 472), (0x0025AC00, 648),
+              (0x0025AE8C, 92), (0x0025AEE8, 92), (0x0025B61C, 20), (0x0025B680, 20), (0x0025B788, 20),
+              (0x0025B810, 20), (0x002DF0B0, 8), (0x002DF0B8, 188), (0x002DF174, 8), (0x002DF17C, 164),
+              (0x004E97BC, 64), (0x005391D8, 20), (0x00540304, 8), (0x001DF5C4, 96), (0x001DF80C, 96),
+              (0x001DFEE0, 92), (0x001E02FC, 96), (0x001DF678, 24), (0x001DF968, 28)]
 
 
 def _before_stops(code, start, size):
@@ -1697,7 +1704,7 @@ def sound_commands(c):
              one('popen 1 0 1000005 0 0 0 0 0', 'sring 0', 'scmd 0 0'),   # no archive at the player's read
              one('popen 1 0 1000005 0 0 0 0 0', 'sring 1', 'scmd 0 0'),   # and at the user parameter's
              # +0x84 clear: each player on each side of the ranges (2 and 3 go on, 4 never, 5 to 7 only with +0x85);
-             # a case ends at its first stop, so the refusals come first and one start goes on to 0x0025BDE0
+             # the refusals come first and the last goes on through the start (0x0025BDE0 on, ALBW-183)
              one(POPEN % 0x01000005, 'sring 0 0', 'sinfo ffffffff 0', 'scmd 0 0', 'sinfo 4000001 0', 'scmd 0 0',
                  'sinfo 4000004 0', 'scmd 0 0', 'sinfo 4000005 0', 'scmd 0 0', 'sinfo 4000007 0', 'scmd 0 0',
                  'sinfo 4000008 0', 'scmd 0 0', 'sinfo 0 0', 'scmd 0 0', 'sinfo 4000003 0', 'scmd 0 0'),
@@ -1705,7 +1712,7 @@ def sound_commands(c):
              one(POPEN % 0x01000005, 'sring 0 1', 'sinfo 4000004 0', 'scmd 0 0', 'sinfo 4000008 0', 'scmd 0 0',
                  'sinfo 4000005 0', 'scmd 0 0'),
              one(POPEN % 0x01000005, 'sring 0 1', 'sinfo 4000007 0', 'scmd 0 0'),
-             # the user parameter's bits, each case to its stop: 1 with the ring's list empty (on to 0x0025BDE0) and
+             # the user parameter's bits, each case through the start: 1 with the ring's list empty and
              # not, 3 (bit 1 after bit 0), 2, 4 (and all bits), 8, 9 and a (bit 3 before bit 1)
              one(POPEN % 0x01000005, 'sinfo 4000002 1', 'scmd 0 0'),
              one(POPEN % 0x01000005, 'sringl', 'sinfo 4000002 1', 'scmd 0 0'),
@@ -2267,6 +2274,79 @@ def _entry_cases(one, p5):
     cases += [one(*d1, 'ssnd 0 0 1', 'sringl 1 5 0 0 0', 'sm1w d8 100', 'sm1x 25a258'),
               one(*d1, 'ssnd 0 0 1', 'sm1w d8 100', 'sm1x 25a258'),
               one(*d1, 'ssnd 1 0 1', 'sm1w d8 100', 'sm1x 259d28')]
+    cases += _field_cases(one, p5)
+    return cases
+
+
+def _field_cases(one, p5):
+    """The first machine's field and special-place handlers (ALBW-183; docs/sound.md, "The first machine's field
+    handlers"). Their sounds ('^n') are read from the player's code.bin; every name has the id 5 ('popen')."""
+    volc, mount, holy, water, zora, forest = (
+        'sm1x 259388', 'sm1x 259460', 'sm1x 259800', 'sm1x 259850', 'sm1x 259c6c', 'sm1x 25a374')
+    under, wpre, hyr, low, epx, epn = (
+        'sm1x 25a460', 'sm1x 25a56c', 'sm1x 25a878', 'sm1x 25ac00', 'sm1x 25ae8c', 'sm1x 25aee8')
+    f1 = [p5, 'slink 1 0', 'slink14 0', 'sscene 0 0 0']
+    cases = []
+    # Volcano and Mountain by Link's +0x04 (signed bits above 20.0, at or below 0 with a NaN under it, between);
+    # no sound (no record started); no +0x1C (the original faults); Mountain's auto-stop with +0x10D and +0x109
+    for y in ('41a00001', '41a00000', '41200000', '3f800000', '0', '80000000', 'bf800000', '7fc00000', 'ffc00000',
+              '1'):
+        cases.append(one(*f1, 'slinkh %s' % y, volc))
+    cases += [one(*f1, 'sid ^0 ffffffff', volc), one(*f1, volc), one(*f1, 'sid ^1 ffffffff', mount),
+              one(*f1, 'slinkh 41a00001', mount),
+              one(*f1, 'slinkh 41200000', mount), one(*f1, 'sringl 1 5 0 0 0', 'sebyte 0 10d 1', 'slinkh 0', mount),
+              one(*f1, 'sringl 0 5 5 0 1', 'sebyte 0 10d 1', 'slinkh 0', mount),
+              one(*f1, 'sringl 1 5 0 0 1', 'sebyte 0 10d 1', 'slinkh 0', mount),
+              one(*f1, 'sringl 1 5 0 0 0', 'sebyte 0 108 1', 'sebyte 0 10d 0', 'slinkh 0', mount)]
+    # A record keeping an entry whose handle holds no sound (the record's start refused: 'ssnd 1'), as when its sound
+    # has ended: not in use, and in use (+0x109) with +0x10D
+    nos = ['ssnd 1 0 1', 'srec 0']
+    cases += [one(*f1, 'sringl 0 5 0 0 0', *nos, 'slinkh 0', mount),
+              one(*f1, 'sringl 0 5 5 0 1', 'sebyte 0 108 1', 'sebyte 0 10d 1', *nos, 'slinkh 0', mount),
+              one(*f1, 'ssave 0', 'sringl 0 5 0 0 0', *nos, 'sm1w 44 2', 'slinkh 0', 'sm1x 25a878'),
+              one(*f1, 'ssave 0', 'sringl 0 5 0 0 0', *nos, 'sm1w 44 0', 'slinkh 0', 'sm1x 25a878')]
+    # WaterFall and WaterFallPre by Link's +0x08 (unsigned bits past each bound, at it, between, a NaN either sign)
+    for z in ('c2a00001', 'c2a00000', 'c2960000', 'c28c0001', 'c28c0000', '0', '42000000', 'ffc00000', '7fc00000'):
+        cases.append(one(*f1, 'slinkh 0 0 %s' % z, water))
+    for z in ('c2600000', 'c25c0001', 'c25c0000', 'c2480000', 'c2200001', 'c2200000', '0', 'ffc00000'):
+        cases.append(one(*f1, 'slinkh 0 0 %s' % z, wpre))
+    cases += [one(*f1, 'sid ^3 ffffffff', water), one(*f1, 'sid ^7 ffffffff', wpre),
+              one(*f1, 'sringl 1 5 0 0 0', 'sebyte 0 10d 1', 'slinkh 0 0 c2960000', water)]
+    # HolyPlace, ZoraSpring and UnderBridge: started with no record; no Link
+    cases += [one(*f1, holy), one(*f1, zora), one(*f1, under), one(p5, 'slink 0 0', zora)]
+    # ForestSword: no save; +0x54 clear: started (through the ring's check), the save's +0x44, music unheld or held;
+    # +0x54 set: kept, stopped by +0x44 or unheld music (an entry not in use, another sound and the sound in the pool's
+    # list), no such sound; the ring's check: its player, bit 0 refusing, bit 1's ring stop, bit 3's pool stop (an
+    # entry of the pool alone given back) with the list empty and not
+    fs = [*f1, 'ssave 0']
+    cases += [one(p5, 'slink 1 0', 'ssave ffffffff', forest), one(*fs, forest), one(*fs, 'ssave 1', forest),
+              one(*fs, 'smove 0 0', forest), one(*fs, 'smove 0 0', 'sm3 0 6a 1', forest), one(*fs, forest, forest),
+              one(*fs, forest, 'ssave 1', forest), one(*fs, forest, 'smove 0 0', forest),
+              one(*fs, 'sm1w 54 1', 'sid ^5 ffffffff', 'ssave 1', forest),
+              one(*fs, 'sm1w 54 1', 'ssave 1', 'sringl 0 6 0 0 0', 'sringl 1 6 0 0 0', forest),
+              one(*fs, 'sinfo 4000004 0', forest), one(*fs, 'sinfo 4000003 1', 'sringl 1 5 0 0 0', forest),
+              one(*fs, 'sinfo 4000003 2', 'sringl 1 5 0 0 0', forest), one(*fs, 'sinfo 4000003 8', forest),
+              one(*fs, 'setake', 'sehold 0 5', 'sinfo 4000003 8', forest),
+              one(*fs, 'setake', 'sinfo 4000003 8', forest), one(*fs, 'ssnd 1 0 1', forest),
+              one(*fs, 'spool 1 6 0 0', 'spool 1 5 0 0', 'sinfo 4000003 8', forest),
+              one(*fs, 'sid ^5 ffffffff', forest), one(*fs, *['setake'] * 0x80, forest)]
+    # ForestSwordEpilogue: its enter's start, its exit's stop after it and alone, no such sound
+    cases += [one(*f1, epn), one(*f1, epn, epx), one(*f1, epx), one(*f1, 'sid ^a ffffffff', epx)]
+    # WalkwayHyrule and WalkwayLowrule: no save; in the state 2 and another, a new sound (at once), the same sound
+    # again with +0x44 changed (over 60 frames) and not, no sound
+    wk = [*f1, 'ssave 0']
+    cases += [one(*f1, 'ssave ffffffff', hyr), one(*f1, 'ssave ffffffff', low)]
+    for st in ('2', '0'):
+        for x in (hyr, low):
+            cases += [one(*wk, 'sm1w 44 %s' % st, 'slinkh 0', x), one(*wk, 'sm1w 44 %s' % st, 'slinkh 0', x, x),
+                      one(*wk, 'sm1w 44 %s' % st, 'sm1w 48 %s' % st, 'slinkh 0', x, x),
+                      one(*wk, 'sid ^%s ffffffff' % ('8' if x == hyr else '9'), 'sm1w 44 %s' % st, 'slinkh 0', x)]
+    # WalkwayLowrule's music ramp in the state 2 by Link's +0x00 (signed bits above 60.0, above 15.0, at or below),
+    # music held, no Link's +0x1C (the original faults) and no Link
+    lw = [*wk, 'sm1w 44 2', 'smove 0 0']
+    for x in ('42700001', '42700000', '42200000', '41700001', '41700000', '0', 'c1200000', '7fc00000'):
+        cases.append(one(*lw, 'slinkh 0 %s' % x, low))
+    cases += [one(*lw, 'sm3 0 6a 1', 'slinkh 0 0', low), one(*lw, low), one(*lw, 'slink 0 0', low)]
     return cases
 
 
@@ -2402,7 +2482,27 @@ SCMD_ENTRIES = [(0x001E00D8, 'held'), (0x001E0398, 'held'), (0x001E054C, 'failed
     _waive_runs(0x001DF6D4, 0x001DF6D8) + _waive_runs(0x001DF808, 0x001DF808) + \
     _waive_runs(0x001DF79C, 0x001DF7A0) + _waive_runs(0x00199E0C, 0x00199E18) + \
     _waive_runs(0x0019A8F8, 0x0019A90C) + _waive_runs(0x004087A0, 0x004087CC) + _waive_runs(0x005391FC, 0x005391FC)
-SCMD_WAIVE = SCMD_ENTRIES + SCMD_MACHINE1 + SCMD_MASK + SCMD_MACHINE3 + SCMD_MACHINE2 + SCMD_EMPTY + SCMD_THREE + SCMD_RING + SCMD_EMPTY2 + SCMD_STOPPERS + SCMD_HELD + \
+# The first machine's field handlers and what they reach (ALBW-183; docs/sound.md, "The first machine's field
+# handlers"):
+# - Mountain, WaterFall and WaterFallPre call the record's auto-stop (0x0025B788) only once 0x00539200 found its
+#   entry.
+# - The pool's stops: a list whose count is above 0 is never empty (as SCMD_EMPTY); 0x002DF0B8's two callers pass 120
+#   and 300 frames, 0x002DF17C's one (0x0025B970) passes 0.
+# - The entry's setters 0x001DF5C4, 0x001DF80C and 0x001E02FC: their callers pass 0 or 60 frames, and an entry always
+#   has its five ramps (0x00109A64).
+# - The ramp delegates 0x001DF678 and 0x001DF968 run only from a ramp set by a setter that found the handle holding
+#   a sound, and nothing ported lets an entry's handle go between the two (as SCMD_ENTRIES).
+# - 0x0025BDA4: a free entry is never in a list (as SCMD_ENTRIES); its begin (0x001E035C) is on the entry's own handle
+#   with +0x110 clear (a free entry is reset), so the prepare that alone can fail never runs.
+SCMD_FIELD = [(0x0025B790, 'held'), (0x002DF108, 'held'), (0x002DF1B8, 'held'), (0x002DF14C, 'failed'),
+              (0x002DF1FC, 'held'), (0x001DF5F4, 'held'), (0x001DF5FC, 'failed'), (0x001DF608, 'failed'),
+              (0x001DF60C, 'held'), (0x001DF83C, 'held'), (0x001DF844, 'failed'), (0x001DF850, 'failed'),
+              (0x001DF854, 'held'), (0x001E032C, 'held'), (0x001E0334, 'failed'), (0x001E0340, 'failed'),
+              (0x001E0344, 'held'), (0x001DF684, 'held'), (0x001DF978, 'held'), (0x0025BE00, 'failed'),
+              (0x0025BE04, 'failed'), (0x0025BE08, 'failed'), (0x0025BE50, 'held')] + \
+    _waive_runs(0x0025B798, 0x0025B798) + _waive_runs(0x001DF68C, 0x001DF68C) + _waive_runs(0x001DF980, 0x001DF980) + \
+    _waive_runs(0x0025BE0C, 0x0025BE2C) + _waive_runs(0x0025BE7C, 0x0025BE90)
+SCMD_WAIVE = SCMD_FIELD + SCMD_ENTRIES + SCMD_MACHINE1 + SCMD_MASK + SCMD_MACHINE3 + SCMD_MACHINE2 + SCMD_EMPTY + SCMD_THREE + SCMD_RING + SCMD_EMPTY2 + SCMD_STOPPERS + SCMD_HELD + \
     SCMD_TEXT + SCMD_NODES + SCMD_PLAY + SCMD_HELD2 + SCMD_EMPTY3 + SCMD_STATE + \
     SCMD_NODES3 + SCMD_FLAG
 

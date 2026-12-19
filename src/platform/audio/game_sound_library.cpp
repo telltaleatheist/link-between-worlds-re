@@ -278,6 +278,8 @@ uint8_t GameSoundLibrary::holdSound(albw::sound::Part10C428*, albw::sound::Sound
 void GameSoundLibrary::startPrepared(albw::sound::LibrarySound&) { albw::notPorted(0x0040D80C); }
 void GameSoundLibrary::setSoundD8(albw::sound::LibrarySound&, float) { albw::notPorted(0x0040D5EC); }
 void GameSoundLibrary::setSoundDC(albw::sound::LibrarySound&, uint32_t, float) { albw::notPorted(0x0040E1B0); }
+void GameSoundLibrary::setAutoStop(albw::sound::LibrarySound&, int32_t) { albw::notPorted(0x0040D9C8); }
+void GameSoundLibrary::setSoundD0(albw::sound::LibrarySound&, float) { albw::notPorted(0x0040D5E4); }
 float GameSoundLibrary::soundPart30(const albw::sound::LibrarySound&, uint32_t) { albw::notPorted(0x001E007C); }
 // The archive's second user parameter is not read from the CSAR yet (docs/sound.md, "The library on the PC").
 uint32_t GameSoundLibrary::soundUserWord(const albw::sound::Part10CAAC&, uint32_t) { albw::notPorted(0x005699DC); }

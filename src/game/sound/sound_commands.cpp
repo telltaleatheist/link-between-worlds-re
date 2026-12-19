@@ -254,19 +254,34 @@ bool MusicMachine3::waiting() const {
     return m64[0] == 0 && int32_t(m44[0]) > 0;
 }
 
-// 0x0025BDA4, up to its check (0x0025BDE0 on, the take of a free entry and the start, is not ported).
-uint32_t Ring106FC4::startByName(Ring106FC4* ring, const sead::SafeString& name) {
+// 0x0025BDA4
+Entry109A64* Ring106FC4::startByName(Ring106FC4* ring, const sead::SafeString& name) {
     const uint32_t id = SoundSystem::sInstance->itemId(name);
     if (id == 0xFFFFFFFFu)
-        return 0;
+        return nullptr;
     if (!ring)
         originalFaults(0x0025B97C, "no ring");
     if (!ring->mayStart(id))
-        return 0;
-    notPorted(0x0025BDE0);
+        return nullptr;
+    SoundSystem* system = SoundSystem::sInstance;
+    Entry109A64* e = system->takeEntry();
+    if (!e)
+        return nullptr;
+    while (e->node00.next != nullptr || e->node00.prev != nullptr) {   // still in a ring's list
+        system->giveBackEntry(e);
+        e = system->takeEntry();
+        if (!e)
+            return nullptr;
+    }
+    if (!e->begin(ring, id)) {   // 0x001E035C
+        system->giveBackEntry(e);
+        return nullptr;
+    }
+    ring->list58.pushBack(&e->node00);
+    return e;
 }
 
-// 0x0025B970, up to the calls its sound's user parameter leads to.
+// 0x0025B970
 bool Ring106FC4::mayStart(uint32_t id) {
     SoundSystem* system = SoundSystem::sInstance;
     if (m84 == 0) {
@@ -287,7 +302,7 @@ bool Ring106FC4::mayStart(uint32_t id) {
                 return false;
     }
     if (param & 8)
-        notPorted(0x002DF174);   // the singleton told of the sound
+        system->stopPoolSound(id, 0);   // 0x002DF174
     else if (param & 2)
         stopById(id, 0);
     return true;

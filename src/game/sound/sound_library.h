@@ -194,6 +194,11 @@ public:
     virtual void soundCommand0B(LibrarySound& sound, uint8_t value) = 0;
     // 0x0040E1B0: the sound's float at +0xDC + 4 * `index` set. What it is is not checked.
     virtual void setSoundDC(LibrarySound& sound, uint32_t index, float value) = 0;
+    // 0x0040D9C8: the sound's auto-stop count (+0xA0) set to `frames`, and its byte +0x96 to whether that is above 0
+    // (nw::snd's BasicSound::SetAutoStopCounter by its shape: not checked).
+    virtual void setAutoStop(LibrarySound& sound, int32_t frames) = 0;
+    // 0x0040D5E4: the sound's float +0xD0 set. What it is is not checked.
+    virtual void setSoundD0(LibrarySound& sound, float value) = 0;
     // 0x0040D5EC: the sound's float +0xD8 set. What it is is not checked.
     virtual void setSoundD8(LibrarySound& sound, float value) = 0;
     // The float at +0x30 + `offset` of the sound (nw::snd's; 0x00257A68 reads +0x38 and +0x3C). What they are is not

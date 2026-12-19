@@ -292,6 +292,14 @@ public:
     void command0B(int8_t value);
     // 0x001DF690: +0x128 set, and given to its sound (0x0040D5EC) when its handle holds one.
     void set128(float value);
+    // 0x001E02FC, 0x001DF5C4 and 0x001DF80C: +0x11C, +0x124 or +0x12C set, and its first, third or fourth ramp moved
+    // to it over `frames` (below 0 taken as 0) when its handle holds a sound.
+    void set11C(float value, int32_t frames);
+    void set124(float value, int32_t frames);
+    void set12C(float value, int32_t frames);
+    // 0x001DFEE0: with +0x10D set and `frames` above 0, its sound's auto-stop count set to `frames` (0x0040D9C8), once
+    // it is in use (+0x109) or its handle holds a sound, and when the handle holds one.
+    void setAutoStop(int32_t frames);
     // 0x001DF744: +0x130 set, and its fifth ramp moved to it over `frames` (below 0 taken as 0) when its handle holds a
     // sound.
     void set130(float value, int32_t frames);
@@ -370,6 +378,13 @@ public:
     // 0x002DEAD0 (through 0x002DEAC8): `e` reset and moved from the second list to the end of the first, when it is in
     // no list of the ring's kind (its node00 unlinked); nothing otherwise.
     void giveBack(Entry109A64* e);
+    // 0x002DF0B8 (through 0x002DF0B0 on the sound system): stopById for the archive's sound `name` (0x00587FCC);
+    // nothing when the archive has none.
+    void stopByName(const sead::SafeString& name, int32_t frames);
+    // 0x002DF17C (through 0x002DF174): over the second list, each entry's next read before the entry is looked at, an
+    // entry not in use given back, and one that is the sound `id` stopped over `frames` (Entry109A64::stop) and, with
+    // `frames` 0, given back.
+    void stopById(uint32_t id, int32_t frames);
 
     sead::ObjArray<Entry109A64> entries;   // +0x00
     sead::OffsetList list14;               // +0x14
@@ -799,13 +814,15 @@ void stopHandle(SoundHandle& handle, int32_t frames);
 class Ring106FC4 : public Part10C428 {
 public:
     static constexpr uint32_t k3dsSize = 0x88;
-    // 0x0025BDA4: the sound named `name` started (its id from the archive, 0x00587FCC); 0 when the archive has no
-    // such sound or the start is refused. Ported up to the ring's check (0x0025B970).
+    // 0x0025BDA4: the sound named `name` (its id from the archive, 0x00587FCC) begun on a free entry of the sound
+    // system's pool (0x001E035C), which then goes at the end of the ring's list; null when the archive has no such
+    // sound, the start is refused (mayStart), the pool has no free entry or the begin fails (the entry given back).
+    // An entry taken that is still in a list of the ring's kind is given back and another taken.
     // `ring` is the singleton's +0x40, read only once the id is known.
-    static uint32_t startByName(Ring106FC4* ring, const sead::SafeString& name);
+    static Entry109A64* startByName(Ring106FC4* ring, const sead::SafeString& name);
     // 0x0025B970: whether the sound `id` may start, by its player and its user parameter (the archive's answers; with
-    // its bit 2, not while the sound system's pool has the sound); ported up to the call its bit 3 leads to
-    // (0x002DF174).
+    // its bit 2, not while the sound system's pool has the sound; with bit 1, not while the ring has it). Before
+    // saying yes, bit 3 stops the sound in the pool at once (0x002DF174), else bit 1 stops it in the ring (stopById).
     bool mayStart(uint32_t id);
     // 0x0025BAAC: the sound `name` started (startById) once the archive's id is known (0x00587FCC); null when the
     // archive has no such sound.
@@ -856,6 +873,14 @@ public:
     void take(Entry109A64* e);
     // 0x0025B74C: its entry's command0B (0x001DF950); nothing with none.
     void command0B(int8_t value);
+    // 0x005391D8: whether its entry's last hold started a sound other than the one before (+0x111); false with none.
+    bool entryChanged() const;
+    // 0x0025B810, 0x0025B61C, 0x0025B680 and 0x0025B788: its entry's set11C, set124, set12C and setAutoStop; nothing
+    // with none.
+    void set11C(float value, int32_t frames);
+    void set124(float value, int32_t frames);
+    void set12C(float value, int32_t frames);
+    void setAutoStop(int32_t frames);
     // 0x0025B70C: its entry let go (0x001DFECC), +0x10 and +0x14 cleared.
     void drop();
     // 0x005391EC (through 0x001E007C): its entry's handle's sound, whose +0x30 the original hands back (null with no

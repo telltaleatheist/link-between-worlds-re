@@ -814,9 +814,12 @@ the player; -1 when the id is not one of the archive's sounds): players 2 and 3 
 it reads the sound's user parameter (`0x00588174`: `0x00569884` into `0x0056CDA0` and `0x0056B904`: optional value 31
 after the mask at +0x14 of the sound's info, -1 when absent, 0 when the id is not a sound) and acts on its bits: bit 2
 asks the singleton (`0x00547224`; not 0 refuses), else bit 0 with the ring's list not empty asks each sound in it
-(`0x0052EF04`; one that answers refuses); then bit 3 tells the singleton (`0x002DF174`), else bit 1 has the ring stop
-the sound's entries at once (`0x0025BCE8` with 0 frames, below); and it answers 1. `0x002DF174` and the rest of
-`0x0025BDA4` after the check (`0x0025BDE0` on) are where ours stops.
+(`0x0052EF04`; one that answers refuses); then bit 3 has the sound system's pool stop the sound at once (`0x002DF174`,
+ALBW-183: below, "The first machine's field handlers"), else bit 1 has the ring stop the sound's entries at once
+(`0x0025BCE8` with 0 frames, below); and it answers 1. Past the check (`0x0025BDE0` on, ALBW-183) `0x0025BDA4` takes a
+free entry of the pool (`0x002DEB34`; one still in a list is given back and the next taken), begins the sound on it
+(`0x001E035C`, on its own handle through the ring), puts it at the end of the ring's list and answers it; with no free
+entry it answers 0, and an entry whose begin failed is given back.
 Both archive reads first offer their answer to a hook object at the archive's +8 (nw::snd's parameters hook) when it is
 there and on: ours has none (whether the game sets one is not checked).
 
@@ -1245,6 +1248,46 @@ Past these the port stops (FIX (A); docs/fixes.md has the evidence).
 - Link's values.
 
 The waivers say what no caller reaches.
+
+### The first machine's field handlers, ported (ALBW-183)
+
+In `src/game/sound/music_machine1_field.cpp`, tested against the original's code. They are the per-frame handlers of
+the first machine's states Volcano, Mountain, HolyPlace, WaterFall, ZoraSpring, ForestSword, UnderBridge,
+WaterFallPre, WalkwayHyrule and WalkwayLowrule, and ForestSwordEpilogue's enter and exit. Each plays a place's
+environment sound by name: the twelve names sit in the handlers' own code and are read from the player's code.bin
+(`GameTables::fieldSounds`). The sound goes on the machine's record (+0x78) through the ring's start by id
+(`0x004EC988`, as the dungeon handlers), except ForestSword's and the epilogue's, which go through the ring's checked
+start by name (`0x004E97BC` into `0x0025BDA4`), and HolyPlace's, ZoraSpring's and UnderBridge's, which start with no
+record.
+
+- **Volcano and Mountain** set the record's volume by Link's +0x1C's +0x04 (his height, by its use here: not checked): 1.0 above 20 (a signed
+  compare of the float's bits), 0.5 at 0 or below, else 1 less (20 less it) times 0.025, each step rounded.
+- **WaterFall and WaterFallPre** set it by his +0x08 with unsigned compares of the bits, so every positive value
+  counts as above the bounds: WaterFall 1.0 below -80, 0.45 from -70 up, a line between; WaterFallPre 0.35 below
+  -55, 0 from -40 up, a line between.
+- Mountain, WaterFall and WaterFallPre also set the entry's auto-stop count to 5 frames (`0x0025B788` into
+  `0x001DFEE0`: only for an entry the hold marked, +0x10D; `0x0040D9C8` in nw::snd).
+- **The walkways** need the save object. In the machine's state 2 they set the record's volume to 1.0 and its
+  entry's +0x11C, +0x124 and +0x12C to 0; in any other state the volume to 0.5, +0x124 to -0.5 and +0x12C to 0.8.
+  They do it at once when the last hold started a new sound (+0x111, `0x005391D8`), over 60 frames when the state
+  changed, and not at all otherwise. Each of those three values moves one of the entry's ramps (the first, third and
+  fourth), whose end passes the value to the sound (`0x0040D5E4`, `0x0040E1B0`; the first ramp's `0x0048BCD8`, not
+  ported, is never reached: nothing here moves that ramp off 0). WalkwayLowrule in state 2, while a machine of the
+  second machine's first list is not held (`0x00540304`), also sets the music's third ramp at once by Link's +0x00:
+  0 above 60, 1.0 at 15 or below, (60 less it) / 45 between.
+- **ForestSword** starts its sound once (+0x54 set) while the save's +0x44 is null and no such music is unheld, and
+  stops it over 120 frames when either changes (`0x002DF0B0`: the pool's stop by name). The epilogue's exit stops its
+  sound over 300 frames.
+
+**The pool's stops** (`0x002DF0B8` by name, `0x002DF17C` by id): over the pool's list, an entry not in use is given
+back, and one that plays the sound is stopped over the frames given, and given back too when that is 0.
+
+**On the PC.** The auto-stop count and the float at +0xD0 are `SoundLibrary` calls (`setAutoStop`, `setSoundD0`),
+stops on the PC like the other sound calls.
+
+**Tests.** startup_sound_commands runs each handler (`sm1x`) over Link's place at and on each side of every bound
+(NaNs of both signs included), with the sound missing, an entry kept whose sound has ended, the save, its +0x44 and
+the music's machines drawn, each branch of the ring's check, and the pool run out.
 
 ### The sound entries, ported (ALBW-182)
 

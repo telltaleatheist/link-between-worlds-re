@@ -111,7 +111,9 @@ struct Object0070FB60 {
         int16_t m42 = 0;    // +0x42
     };
     struct Part1C {
+        float m00 = 0.0f;   // +0x00
         float m04 = 0.0f;   // +0x04
+        float m08 = 0.0f;   // +0x08
     };
     struct Part28 {
         float m04 = 1.0f;   // +0x04

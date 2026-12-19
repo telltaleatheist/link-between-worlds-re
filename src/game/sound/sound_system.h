@@ -97,6 +97,15 @@ public:
     // is no Link object or Link's +0x14's +0x42 is 0x62; nothing more with no record.
     // `system` is the singleton's pointer as the caller read it (null faults only past the Link test).
     static void startRecordNamed(SoundSystem* system, const sead::SafeString& name, Part10A464* record);
+    // 0x004E97BC: the ring's sound `name` started through its check (Ring106FC4::startByName) and given to `record`
+    // with the first machine's +0xDB (as startRecordNamed, with no Link test); nothing more with no record.
+    static void startRecordChecked(SoundSystem* system, const sead::SafeString& name, Part10A464* record);
+    // 0x002DF0B0 (falling into 0x002DF0B8): the pool at +0x3C's stopByName.
+    static void stopPoolNamed(SoundSystem* system, const sead::SafeString& name, int32_t frames);
+    // 0x002DF174 (falling into 0x002DF17C): the pool at +0x3C's stopById.
+    void stopPoolSound(uint32_t id, int32_t frames);
+    // 0x00540304 (falling into 0x0054030C): the second machine's anyUnheld.
+    static bool musicUnheld(SoundSystem* system);
     // 0x00294F4C (falling into 0x00294F54): the second machine's third ramp set; with fewer than three, a fault.
     void setMusic2Ramp3(float to, int32_t frames);
     // 0x00297448 and 0x00297474 (falling into 0x00297450 and 0x0029747C): +0x38's ramp +0x5C (+0x74) set and its

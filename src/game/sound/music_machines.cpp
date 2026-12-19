@@ -205,19 +205,7 @@ void MusicMachine1::startEffects() {
 void MusicMachine1::execute0025B618() {}   // 0x0025B618: does nothing
 void MusicMachine1::execute00259350() {}   // 0x00259350: does nothing
 void MusicMachine1::execute0025B614() {}   // 0x0025B614: does nothing
-void MusicMachine1::execute0025A878() { notPorted(0x0025A878); }
-void MusicMachine1::execute0025AC00() { notPorted(0x0025AC00); }
-void MusicMachine1::execute0025A374() { notPorted(0x0025A374); }
-void MusicMachine1::enter0025AEE8() { notPorted(0x0025AEE8); }
 void MusicMachine1::execute0025AE88() {}   // 0x0025AE88: does nothing
-void MusicMachine1::exit0025AE8C(int32_t) { notPorted(0x0025AE8C); }
-void MusicMachine1::execute00259800() { notPorted(0x00259800); }
-void MusicMachine1::execute00259C6C() { notPorted(0x00259C6C); }
-void MusicMachine1::execute0025A56C() { notPorted(0x0025A56C); }
-void MusicMachine1::execute00259850() { notPorted(0x00259850); }
-void MusicMachine1::execute00259460() { notPorted(0x00259460); }
-void MusicMachine1::execute00259388() { notPorted(0x00259388); }
-void MusicMachine1::execute0025A460() { notPorted(0x0025A460); }
 
 }  // namespace sound
 }  // namespace albw

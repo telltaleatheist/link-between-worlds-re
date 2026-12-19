@@ -271,6 +271,12 @@ struct TestLibrary final : albw::sound::SoundLibrary {
     void setSoundDC(albw::sound::LibrarySound& sound, uint32_t index, float value) override {
         gCalls.push_back("dc:" + soundText(&sound) + "," + hex(index) + "," + bitsText(value));
     }
+    void setSoundD0(albw::sound::LibrarySound& sound, float value) override {
+        gCalls.push_back("d0:" + soundText(&sound) + "," + bitsText(value));
+    }
+    void setAutoStop(albw::sound::LibrarySound& sound, int32_t frames) override {
+        gCalls.push_back("au:" + soundText(&sound) + "," + hex(uint32_t(frames)));
+    }
     float soundPart30(const albw::sound::LibrarySound& sound, uint32_t offset) override {
         const uint32_t bits = offset == 8 ? sound.p38 : sound.p3C;
         float v;
@@ -684,6 +690,14 @@ void soundEntriesAfter(objtest::BlockImage& image) {
         for (uint32_t i = 0; i < 6; ++i)
             f.f32(4 + 4 * i, e->m11C[i]);
         f.f32(0x1C, e->m134);
+        for (int32_t i = 0; i < e->ramps.ptrNum && i < 5; ++i) {   // its first five ramps
+            const albw::sound::Ramp* r = e->ramps.at(i);
+            auto rw = image.at(sead::Heap::address3ds(e->ramps.work) + uint32_t(i) * albw::sound::Ramp::k3dsSize + 4);
+            rw.f32(0, r->value);
+            rw.f32(4, r->target);
+            rw.f32(8, r->step);
+            rw.u32(0xC, r->frames);
+        }
     }
     for (sead::ListNode* n = sys->pool38->list24.startEnd.next; n != &sys->pool38->list24.startEnd; n = n->next) {
         const albw::sound::Entry109994* o = albw::sound::Entry109994::objectOf(n);
@@ -845,8 +859,9 @@ std::string soundCmdAfter() {
     image.at(qa + 0x40).f32(0, part18->m40);
     image.at(qa + 0x40).f32(4, part18->m44);
     const albw::sound::MusicMachine1* m1 = sys->machine1;
+    image.at(addr(m1) + 0x54).u32(0, m1->m54);
     for (uint32_t i = 0; i < 3; ++i)
-        image.at(addr(m1) + 0x58).u32(4 * i, m1->m58[i]);
+        image.at(addr(m1) + 0x54).u32(4 + 4 * i, m1->m58[i]);
     if (const albw::Object0070B728* save = albw::Object0070B728::sInstance)
         for (uint32_t i = 0; i < 32; ++i)
             image.at(kSave + 0x48).u32(4 * i, save->flags[i]);
@@ -899,6 +914,9 @@ std::string musicName(const std::string& spec) {
             out += albw::gameTables().machine2Text;
         } else if (spec[i] == '%' && i + 1 < spec.size()) {
             out += albw::gameTables().machine1Texts[std::strtoul(spec.substr(i + 1, 1).c_str(), nullptr, 16)];
+            ++i;
+        } else if (spec[i] == '^' && i + 1 < spec.size()) {
+            out += albw::gameTables().fieldSounds[std::strtoul(spec.substr(i + 1, 1).c_str(), nullptr, 16)];
             ++i;
         } else {
             out += spec[i];
@@ -1832,10 +1850,12 @@ int main() {
             gWorld.end = gSlots.data() + gSlots.size();
         } else if (op == "ssavev") {   // what the save object's virtual +0x2C answers
             gSaveAnswer = uint32_t(n);
-        } else if (op == "slinkh") {   // Link's +0x1C with +0x04 the float of bits n
+        } else if (op == "slinkh") {   // Link's +0x1C with +0x04 the float of bits n, +0x00 of m and +0x08 of k
             static albw::Object0070FB60::Part1C part;
-            const uint32_t bits = uint32_t(n);
-            std::memcpy(&part.m04, &bits, 4);
+            const uint32_t bits[3] = {uint32_t(m), uint32_t(n), uint32_t(k)};
+            std::memcpy(&part.m00, &bits[0], 4);
+            std::memcpy(&part.m04, &bits[1], 4);
+            std::memcpy(&part.m08, &bits[2], 4);
             albw::Object0070FB60::sInstance->m1C = &part;
         } else if (op == "slinkc") {   // Link's +0x2C with its word n
             static albw::Object0070FB60::Part2C part;
@@ -1859,12 +1879,14 @@ int main() {
             }
         } else if (op == "spos") {   // where the stream plays
             gLibrary.position = int32_t(uint32_t(n));
-        } else if (op == "sm1w") {   // the first machine's word at n (+0x3C, +0x44 to +0x50, +0xD8's bytes)
+        } else if (op == "sm1w") {   // the first machine's word at n (+0x3C, +0x44 to +0x54, +0xD8's bytes)
             albw::sound::MusicMachine1* m1 = albw::sound::SoundSystem::sInstance->machine1;
             if (n == 0x3C) {
                 m1->m3C = uint32_t(m);
             } else if (n >= 0x44 && n <= 0x50) {
                 m1->m44[(n - 0x44) / 4] = int32_t(uint32_t(m));
+            } else if (n == 0x54) {
+                m1->m54 = uint32_t(m);
             } else if (n == 0xD8) {
                 m1->mD8 = uint8_t(m);
                 m1->mD9 = uint8_t(m >> 8);
@@ -1874,9 +1896,21 @@ int main() {
                 std::fprintf(stderr, "startup_cli: sm1w: no word at 0x%lx\n", n);
                 return 2;
             }
-        } else if (op == "sm1x") {   // the first machine's dungeon handler at n
+        } else if (op == "sm1x") {   // the first machine's dungeon, field or special-place handler at n
             albw::sound::MusicMachine1* m1 = albw::sound::SoundSystem::sInstance->machine1;
             switch (uint32_t(n)) {
+            case 0x00259388: m1->execute00259388(); break;
+            case 0x00259460: m1->execute00259460(); break;
+            case 0x00259800: m1->execute00259800(); break;
+            case 0x00259850: m1->execute00259850(); break;
+            case 0x00259C6C: m1->execute00259C6C(); break;
+            case 0x0025A374: m1->execute0025A374(); break;
+            case 0x0025A460: m1->execute0025A460(); break;
+            case 0x0025A56C: m1->execute0025A56C(); break;
+            case 0x0025A878: m1->execute0025A878(); break;
+            case 0x0025AC00: m1->execute0025AC00(); break;
+            case 0x0025AE8C: m1->exit0025AE8C(0); break;
+            case 0x0025AEE8: m1->enter0025AEE8(); break;
             case 0x00259D28: m1->execute00259D28(); break;
             case 0x0025A258: m1->execute0025A258(); break;
             case 0x00259E44: m1->execute00259E44(); break;

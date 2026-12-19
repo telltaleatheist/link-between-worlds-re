@@ -59,6 +59,11 @@ struct GameTables {
     // (in their code at 0x00259E18, 0x0025A348, 0x0025A840 and 0x0025A1C8) and the two names 0x00539024 gives
     // kinds 9 and 12 (0x006A44A8, 0x006A44B8).
     char machine1Texts[6][64];
+    // The sounds the first music machine's field and special-place handlers start and stop, each from its own code:
+    // Volcano (0x0025942C), Mountain (0x00259510), HolyPlace (0x00259834), WaterFall (0x00259900), ZoraSpring
+    // (0x00259CA0), ForestSword (0x0025A44C), UnderBridge (0x0025A494), WaterFallPre (0x0025A618), WalkwayHyrule
+    // (0x0025AA18), WalkwayLowrule (0x0025AE40), ForestSwordEpilogue's exit (0x0025AEC0) and enter (0x0025AF1C).
+    char fieldSounds[12][64];
     // The format 0x003223B8 names a group's sound by (0x00322458): one "%s" (the item's label) and no other '%'.
     char groupNameFormat[64];
     // The sound BardSong starts for its two actors (0x00257E44).

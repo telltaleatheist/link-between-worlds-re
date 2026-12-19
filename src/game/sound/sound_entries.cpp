@@ -8,6 +8,7 @@
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/sead/safe_string.h"
+#include "game/sound/music_machines.h"
 #include "game/sound/sound_library.h"
 #include "game/sound/sound_system.h"
 
@@ -249,6 +250,48 @@ void Entry109A64::set130(float value, int32_t frames) {
     r->set(value, uint32_t(frames < 0 ? 0 : frames));
 }
 
+namespace {
+
+// 0x001E02FC, 0x001DF5C4 and 0x001DF80C: `slot` set, then the ramp `index` moved to it when the handle holds a sound.
+void setRamped(Entry109A64& e, float& slot, uint32_t index, float value, int32_t frames) {
+    slot = value;
+    if (!e.handle)
+        originalFaults(0x0057D86C, "an entry with no handle");
+    if (!e.handle->attached())
+        return;
+    Ramp* r = e.ramps.size() > index ? e.ramps.at(index) : nullptr;
+    if (!r)
+        originalFaults(0x0010C7F8, "an entry with too few ramps");
+    r->set(value, uint32_t(frames < 0 ? 0 : frames));
+}
+
+}  // namespace
+
+// 0x001E02FC
+void Entry109A64::set11C(float value, int32_t frames) { setRamped(*this, m11C[0], 0, value, frames); }
+
+// 0x001DF5C4
+void Entry109A64::set124(float value, int32_t frames) { setRamped(*this, m11C[2], 2, value, frames); }
+
+// 0x001DF80C
+void Entry109A64::set12C(float value, int32_t frames) { setRamped(*this, m11C[4], 3, value, frames); }
+
+// 0x001DFEE0. `frames` above 0 is a signed compare.
+void Entry109A64::setAutoStop(int32_t frames) {
+    if (m109 == 0) {
+        if (!handle)
+            originalFaults(0x0057D86C, "an entry with no handle");
+        if (!handle->attached())
+            return;
+    }
+    if (m10D == 0 || frames <= 0)
+        return;
+    if (!handle)
+        originalFaults(0x001DFF20, "an entry with no handle");
+    if (handle->sound)
+        soundLibrary().setAutoStop(*handle->sound, frames);   // 0x0040D9C8
+}
+
 // 0x001E05CC, with 0x0048BCF4.
 void Entry109A64::unpause(int32_t frames) {
     if (!handle)
@@ -287,6 +330,32 @@ void Pool107AF8::giveBack(Entry109A64* e) {
     e->reset();
     list24.erase(&e->node);
     list14.pushBack(&e->node);
+}
+
+// 0x002DF0B8
+void Pool107AF8::stopByName(const sead::SafeString& name, int32_t frames) {
+    const uint32_t id = system(0x002DF0CC).itemId(name);
+    if (id == 0xFFFFFFFFu)
+        return;
+    stopById(id, frames);
+}
+
+// 0x002DF17C
+void Pool107AF8::stopById(uint32_t id, int32_t frames) {
+    if (list24.count == 0)
+        return;
+    for (sead::ListNode* n = list24.startEnd.next; n != &list24.startEnd;) {
+        sead::ListNode* next = n->next;
+        Entry109A64* e = Entry109A64::entryOf(n);
+        if (!e->active()) {
+            giveBack(e);
+        } else if (e->isSound(id)) {
+            e->stop(frames);
+            if (frames == 0)
+                giveBack(e);
+        }
+        n = next;
+    }
 }
 
 // 0x00322274
@@ -380,6 +449,48 @@ void SoundSystem::giveBackEntry(Entry109A64* e) {
         originalFaults(0x002DEAF8, "no entry pool");
     }
     pool3C->giveBack(e);
+}
+
+// 0x002DF0B0
+void SoundSystem::stopPoolNamed(SoundSystem* system, const sead::SafeString& name, int32_t frames) {
+    if (!system)
+        originalFaults(0x002DF0B0, "no sound system");
+    Pool107AF8* pool = system->pool3C;
+    if (!pool) {   // the pool is first read once the id is known
+        if (SoundSystem::sInstance->itemId(name) == 0xFFFFFFFFu)
+            return;
+        originalFaults(0x002DF0DC, "no entry pool");
+    }
+    pool->stopByName(name, frames);
+}
+
+// 0x002DF174
+void SoundSystem::stopPoolSound(uint32_t id, int32_t frames) {
+    if (!pool3C)
+        originalFaults(0x002DF188, "no entry pool");
+    pool3C->stopById(id, frames);
+}
+
+// 0x00540304
+bool SoundSystem::musicUnheld(SoundSystem* system) {
+    if (!system)
+        originalFaults(0x00540304, "no sound system");
+    if (!system->machine2)
+        originalFaults(0x0054030C, "no second music machine");
+    return system->machine2->anyUnheld();
+}
+
+// 0x004E97BC
+void SoundSystem::startRecordChecked(SoundSystem* system, const sead::SafeString& name, Part10A464* record) {
+    if (!system)
+        originalFaults(0x004E97C4, "no sound system");
+    Entry109A64* e = Ring106FC4::startByName(system->ring40, name);
+    if (!e || !record)
+        return;
+    record->take(e);
+    if (!system->machine1)
+        originalFaults(0x004E97E8, "no first music machine");
+    record->command0B(int8_t(system->machine1->mDB));
 }
 
 // 0x00379AEC
@@ -627,6 +738,33 @@ void Part10A464::take(Entry109A64* e) {
 void Part10A464::command0B(int8_t value) {
     if (entry)
         entry->command0B(value);
+}
+
+// 0x005391D8
+bool Part10A464::entryChanged() const { return entry && entry->m111 != 0; }
+
+// 0x0025B810
+void Part10A464::set11C(float value, int32_t frames) {
+    if (entry)
+        entry->set11C(value, frames);
+}
+
+// 0x0025B61C
+void Part10A464::set124(float value, int32_t frames) {
+    if (entry)
+        entry->set124(value, frames);
+}
+
+// 0x0025B680
+void Part10A464::set12C(float value, int32_t frames) {
+    if (entry)
+        entry->set12C(value, frames);
+}
+
+// 0x0025B788
+void Part10A464::setAutoStop(int32_t frames) {
+    if (entry)
+        entry->setAutoStop(frames);
 }
 
 // 0x0025B70C

@@ -51,6 +51,8 @@ public:
     void setSoundE4(LibrarySound&, float) override { notPorted(0x0040D8C0); }
     void setSoundD8(LibrarySound&, float) override { notPorted(0x0040D5EC); }
     void setSoundDC(LibrarySound&, uint32_t, float) override { notPorted(0x0040E1B0); }
+    void setAutoStop(LibrarySound&, int32_t) override { notPorted(0x0040D9C8); }
+    void setSoundD0(LibrarySound&, float) override { notPorted(0x0040D5E4); }
     float soundPart30(const LibrarySound&, uint32_t) override { notPorted(0x001E007C); }
     void pauseSound(LibrarySound&, bool, int32_t) override { notPorted(0x0040DA3C); }
     bool readStreamInfo(const StreamSoundHandle&, StreamInfo&) override { notPorted(0x0056A1A4); }

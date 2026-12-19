@@ -99,11 +99,20 @@ void Entry109A64::handle0048BCD8(float) {
 void Entry109A64::handle001DFEB4(float) {
     notPorted(0x001DFEB4);
 }
-void Entry109A64::handle001DF678(float) {
-    notPorted(0x001DF678);
+// 0x001DF678: the third ramp's: its sound's float +0xD0 (0x0040D5E4) given the value, when its handle holds one.
+void Entry109A64::handle001DF678(float value) {
+    if (!handle)
+        originalFaults(0x001DF67C, "an entry with no handle");
+    if (handle->sound)
+        soundLibrary().setSoundD0(*handle->sound, value);
 }
-void Entry109A64::handle001DF968(float) {
-    notPorted(0x001DF968);
+// 0x001DF968: the fourth ramp's: its sound's float +0xDC (0x0040E1B0 with 0) given the value, when its handle holds
+// one.
+void Entry109A64::handle001DF968(float value) {
+    if (!handle)
+        originalFaults(0x001DF970, "an entry with no handle");
+    if (handle->sound)
+        soundLibrary().setSoundDC(*handle->sound, 0, value);
 }
 // 0x001DF7F0: the fifth ramp's: its sound's float +0xE0 (0x0040E1B0 with 1) given the value, when its handle holds
 // one.

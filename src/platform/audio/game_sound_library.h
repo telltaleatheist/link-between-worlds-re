@@ -93,6 +93,8 @@ public:
     void setSoundE4(albw::sound::LibrarySound& sound, float value) override;
     void setSoundD8(albw::sound::LibrarySound& sound, float value) override;
     void setSoundDC(albw::sound::LibrarySound& sound, uint32_t index, float value) override;
+    void setAutoStop(albw::sound::LibrarySound& sound, int32_t frames) override;
+    void setSoundD0(albw::sound::LibrarySound& sound, float value) override;
     float soundPart30(const albw::sound::LibrarySound& sound, uint32_t offset) override;
     void pauseSound(albw::sound::LibrarySound& sound, bool pause, int32_t frames) override;
     bool readStreamInfo(const albw::sound::StreamSoundHandle& handle, albw::sound::StreamInfo& info) override;
