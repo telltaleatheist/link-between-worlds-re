@@ -325,7 +325,7 @@ sead::NamedResource* ResourceRoot::load(const sead::ResourceLoadArg& arg) {
     if (copy.device != anyDevice && copy.b37 == 0) {
         locked = false;
         copy.heap2 = nullptr;
-        copy.m18 = 0;
+        copy.loadBuffer = nullptr;
     }
 
     NamedResourceFactory factory(kStackObject3ds);

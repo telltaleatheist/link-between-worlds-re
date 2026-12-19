@@ -18,12 +18,31 @@ class Heap;
 class ResourceMgr;
 class ResourceFactory;
 
-// The common base of what a factory makes: an object with more than this part, found again with dynamic_cast. The
-// original's slot 0 of the object (given a static runtime-type record, 0x007263C0) says whether it is the wanted
-// kind, as sead's DynamicCast does (not checked: the slot's body belongs to a class not ported yet).
+// sead's resource base (0x0048FB4C, vtable 0x006F57F0, 0x24 bytes): what every factory makes, found again with
+// dynamic_cast. The original's slot 0 of the object (given a static runtime-type record) says whether it is the wanted
+// kind, as sead's DynamicCast does. The factory loader (0x0049A778) fills the four words from +0x14 from the file's
+// read; their names are ours, from that use.
 class LoadedResource {
 public:
-    virtual ~LoadedResource() = default;
+    static constexpr uint32_t k3dsSize = 0x24;
+
+    LoadedResource() = default;   // 0x0048FB4C
+    // 0x0048FBB4: the file's bytes go back to the heap holding them when the read said so (bit 0 of +0x20).
+    virtual ~LoadedResource();
+    // Slot +0x0C: destroyed, then its block given back (0x0058FA5C). The base's is 0x0048FB80; a named resource's
+    // (0x0058FA4C) and a .ctpk resource's (0x00234A44) are the same code, a .bch resource's (0x002347C8) its own parts
+    // first.
+    void destroy();
+    // Slot +0x14 (0x0057E700): the alignment the file is read with when the load gives none.
+    virtual int32_t loadAlignment() const { return 4; }
+    // Slot +0x18: the resource built from the file's bytes, in `heap`. The base's (0x0048FB48) does nothing.
+    virtual void create_(uint8_t* bytes, uint32_t size, Heap* heap);
+
+    // +0x04 to +0x10: an empty list node holding the resource (+0x0C points at it); nothing ported reads it.
+    uint8_t* data = nullptr;    // +0x14: the file's bytes
+    uint32_t dataSize = 0;      // +0x18: how many were read
+    uint32_t roundupSize = 0;   // +0x1C: the read's word at +0x20
+    uint32_t flags = 0;         // +0x20: bit 0, the bytes go back to their heap with the resource
 };
 
 // The resource the resource root's load (0x001E1EDC) gives (vtable 0x006C7C18, 0xB4 bytes): sead's resource base
@@ -45,14 +64,14 @@ public:
 struct ResourceLoadArg {
     SafeString path;                        // +0x00
     Heap* heap = nullptr;                   // +0x08: the heap the resource is made in (and the current heap while loading)
-    Heap* heap2 = nullptr;                  // +0x0C: set to the same heap as +0x08 by 0x001E06D0; its use is not known
-    int32_t alignment = 0x20;               // +0x10
-    uint32_t m14 = 0;                       // +0x14
-    uint32_t m18 = 0;                       // +0x18
-    uint32_t m1C = 0;                       // +0x1C
+    Heap* heap2 = nullptr;                  // +0x0C: the heap the file is read into
+    int32_t alignment = 0x20;               // +0x10: the resource's alignment; its sign is the read's
+    int32_t loadAlignment = 0;              // +0x14: the read's alignment (0: the resource's own, slot +0x14)
+    uint8_t* loadBuffer = nullptr;          // +0x18: the buffer to read into (null: one from the read's heap)
+    uint32_t loadBufferSize = 0;            // +0x1C
     ResourceFactory* factory = nullptr;     // +0x20: the factory to use; when null the manager looks one up
     FileDevice* device = nullptr;           // +0x24: the device the resource root's load (0x001E1EDC) reads through
-    uint32_t m28 = 0;                       // +0x28
+    uint32_t m28 = 0;                       // +0x28: handed to the read as its +0x18
     SafeString archiveName;                 // +0x2C: "World" in 0x001E06D0's
     uint8_t b34 = 7;                        // +0x34
     uint8_t b35 = 4;                        // +0x35
@@ -94,20 +113,27 @@ public:
     // 0x004929B8: it leaves the manager's list when a manager exists.
     ~ResourceFactory() override;
 
-    // Slot +0x10 (0x0049A778): a resource made from the file the arguments name.
+    // Slot +0x10 (0x0049A778, the factory loader): a resource made by slot +0x1C, the file read into it through the
+    // argument's device (the file-device manager's when none is given), and the resource built from the bytes; null,
+    // and the resource destroyed, when the read gives nothing.
     virtual LoadedResource* create_(const ResourceLoadArg& arg);
     // Slot +0x14 (0x0049A690): the same, with the resource that holds the buffer to read into.
     virtual LoadedResource* createInto_(const ResourceLoadArg& arg, Resource* buffer);
+
+    // Slot +0x1C (none in the base's vtable): a new, empty resource of the factory's kind, in `heap` (the current heap
+    // when null) at `alignment`; null when the heap has no room.
+    virtual LoadedResource* newResource_(Heap* heap, int32_t alignment) = 0;
 
     TListMember<ResourceFactory> listNode;   // +0x10: its place in the manager's list of factories
     FixedSafeString<32> ext;                 // +0x20
 };
 
 // The factory 0x001E1228 builds on its stack for one load (vtable 0x006F6F0C; its destructor 0x0068950C is
-// 0x004929B8's). It makes what DirectResourceFactory's slot +0x1C would not: not ported yet.
+// 0x004929B8's). Its slot +0x1C (0x006894D0) is not ported: it stops the program.
 class ArchiveResourceFactory : public ResourceFactory {
 public:
     explicit ArchiveResourceFactory(uint32_t address3ds) : ResourceFactory(address3ds) {}
+    LoadedResource* newResource_(Heap* heap, int32_t alignment) override;
 };
 
 // The factory the resource root's load (0x001E1EDC) builds on its stack and uses when its argument names none (vtable
@@ -115,6 +141,7 @@ public:
 class NamedResourceFactory : public ResourceFactory {
 public:
     explicit NamedResourceFactory(uint32_t address3ds) : ResourceFactory(address3ds) {}
+    LoadedResource* newResource_(Heap* heap, int32_t alignment) override;   // 0x00689240
 };
 
 // sead::DirectResourceFactory<DirectResource> (vtable 0x006F6F5C, 0x4C bytes): the manager's default factory.
@@ -123,6 +150,8 @@ public:
     static constexpr uint32_t k3dsSize = 0x4C;
     explicit DirectResourceFactory(uint32_t address3ds) : ResourceFactory(address3ds) {}
     ~DirectResourceFactory() override;   // 0x00689574 (vtable slot 0): not ported, stops the program
+    // 0x00689544: a bare resource (the base, 0x24 bytes).
+    LoadedResource* newResource_(Heap* heap, int32_t alignment) override;
 };
 
 // sead::ResourceMgr (0x38 bytes; its instance at 0x007153D0, its singleton disposer at +0x00 and 0x007153D4).

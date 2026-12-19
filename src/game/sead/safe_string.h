@@ -128,10 +128,19 @@ private:
 // 0x00691568: the index of the last place in `haystack` where `needle` starts, or -1 when there is none. An empty
 // needle is found at the end. Both strings are made sure of their end first.
 int32_t rfind(const SafeString& haystack, const SafeString& needle);
+// 0x006919D8: the index of the first place in `haystack` where `needle` starts, or -1 when there is none. An empty
+// needle is found at 0.
+int32_t findIndex(const SafeString& haystack, const SafeString& needle);
 
 // 0x0049B570: the text after the last '.' of `path`, put in `out` (cut to fit), when no '/' follows that dot. Returns
 // false, and leaves `out` empty, when there is no dot or a '/' follows it.
 bool splitExtension(FixedSafeString<32>& out, const SafeString& path);
+
+// 0x0049B1BC: the text before the first ':' of `path` (a file device's drive), put in `out` (cut to fit). Returns
+// false, and leaves `out` empty, when there is no ':'.
+bool getDrive(FixedSafeString<32>& out, const SafeString& path);
+// 0x0049B2D0: `path` after its first "://", or all of it when it has none, put in `out` (cut to fit).
+void removeDrive(FixedSafeString<256>& out, const SafeString& path);
 
 }  // namespace sead
 

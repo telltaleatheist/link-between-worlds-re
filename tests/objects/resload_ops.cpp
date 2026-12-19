@@ -1,14 +1,19 @@
-// Our side of startup_resload.py's operations (the resource root's load), run from startup_cli.cpp. The test's
-// factory, resources and devices stand in for what is not ported, as the original's side's hooked stubs do.
+// Our side of startup_resload.py's operations (the resource root's load and the factory loader), run from
+// startup_cli.cpp. The test's factory, resources and devices stand in for what is not ported, as the original's
+// side's hooked stubs do.
 #include "resload_ops.h"
 
 #include <cstdio>
+#include <cstring>
+#include <map>
 #include <memory>
 #include <new>
 #include <sstream>
 #include <vector>
 
+#include "block_image.h"
 #include "game/app/resource_root.h"
+#include "game/graphics/render_mgr.h"
 #include "game/sead/file_device.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
@@ -37,11 +42,27 @@ class TestDevice : public sead::FileDevice {
 public:
     TestDevice() : FileDevice(sead::SafeString(""), 0) {}
     uint32_t doIsExistFile_(int8_t* isExist, const sead::SafeString& path) override;
+    uint8_t* doLoad_(LoadArg& arg) override;
     char mode = 'a';
 };
 
 TestDevice gRecordDevices[7];
 TestDevice gZ;
+TestDevice gMounted[4];   // startup_resload.py's MDEV
+int gMountedCount = 0;
+constexpr uint32_t kMountedAt = 0x20183400, kMountedSize = 0x80;   // arm_original.HEAP + 0x183400
+
+uint8_t* gBuffer = nullptr;   // what the test's devices' read gives back
+char gRead = 'n';
+std::map<const void*, std::string> gMade;   // the resources the loader made, by their first sight
+sead::LoadedResource* gLast = nullptr;
+
+sead::ResourceFactory* factoryOf(char kind) {
+    static sead::ResourceFactory* const factories[4] = {
+        new sead::NamedResourceFactory(0), new albw::display::BchResourceFactory(0),
+        new albw::display::CtpkResourceFactory(0), new sead::DirectResourceFactory(0)};   // never destroyed
+    return factories[std::string("nbcd").find(kind)];
+}
 alignas(albw::ArchiveRecord) unsigned char gRecordStore[7][sizeof(albw::ArchiveRecord)];
 char gRecordNames[7][0x80];
 albw::ArchiveRecord* gRecords[7];
@@ -52,7 +73,23 @@ std::string resLabel(const void* p) {
     for (int i = 0; i < 8; ++i)
         if (gRes[i] && (p == gRes[i].get() || p == dynamic_cast<sead::NamedResource*>(gRes[i].get())))
             return "q" + std::to_string(i);
-    return "?";
+    auto it = gMade.find(p);
+    if (it == gMade.end())
+        it = gMade.emplace(p, "r" + std::to_string(gMade.size())).first;
+    return it->second;
+}
+
+bool isTestResource(const void* p) {
+    for (int i = 0; i < 8; ++i)
+        if (gRes[i] && (p == gRes[i].get() || p == dynamic_cast<sead::NamedResource*>(gRes[i].get())))
+            return true;
+    return false;
+}
+
+std::string bufLabel(const void* p) {
+    if (!p)
+        return "0";
+    return p == gBuffer ? "b" : hex(uint64_t(reinterpret_cast<uintptr_t>(p)));
 }
 
 std::string heapLabel(const sead::Heap* h) {
@@ -72,6 +109,11 @@ std::string deviceLabel(const sead::FileDevice* d) {
         return "any";
     if (d == &gZ)
         return "z";
+    for (int i = 0; i < gMountedCount; ++i)
+        if (d == &gMounted[i])
+            return "v" + std::to_string(i);
+    if (sead::FileDeviceMgr::sInstance && d == sead::FileDeviceMgr::sInstance->mainDevice)
+        return "main";
     for (int r = 0; r < 7; ++r)
         if (d == &gRecordDevices[r])
             return "d" + std::to_string(r);
@@ -84,15 +126,116 @@ uint32_t TestDevice::doIsExistFile_(int8_t* isExist, const sead::SafeString& pat
     return mode == 'f' ? 0 : 1;
 }
 
+uint8_t* TestDevice::doLoad_(LoadArg& a) {
+    gLog.push_back("R" + deviceLabel(this) + ":" + a.path.cstr() + "|" + bufLabel(a.buffer) + "|" +
+                   hex(a.bufferSize) + "|" + heapLabel(a.heap) + "|" + hex(uint32_t(a.alignment)) + "|" + hex(a.m18));
+    if (gRead == 'n')
+        return nullptr;
+    a.readSize = 0x40;
+    a.roundupSize = 0x60;
+    a.needUnload = gRead == 'u' ? 1 : 0;
+    return gBuffer;
+}
+
+// A disposer's node as the original holds it: its heap's list head (+0x40 of the heap) or another disposer's node.
+uint32_t disposerNode(const sead::ListNode* n, const sead::IDisposer& d) {
+    if (!n)
+        return 0;
+    if (d.disposerHeap && n == &d.disposerHeap->disposers.startEnd)
+        return d.disposerHeap->objectAddress3ds + 0x40;
+    return static_cast<const sead::TListNode<sead::IDisposer>*>(n)->data->objectAddress3ds + 8;
+}
+
+// A resource the loader made, in the 3DS layout. `copied`: the resource root's load copied its name in.
+void writeResource(BlockImage& image, const sead::LoadedResource* r, bool copied) {
+    using albw::display::BchResource;
+    using albw::display::CtpkResource;
+    const BlockImage::Writer w = image.block(dynamic_cast<const void*>(r));
+    const auto* bch = dynamic_cast<const BchResource*>(r);
+    const auto* ctpk = dynamic_cast<const CtpkResource*>(r);
+    const auto* named = dynamic_cast<const sead::NamedResource*>(r);
+    if (ctpk) {
+        static const uint8_t kZero[CtpkResource::k3dsSize] = {};
+        w.bytes(0, kZero, CtpkResource::k3dsSize);   // 0x00110490
+    }
+    w.u32(0, bch ? 0x006D3BC8 : ctpk ? 0x006D3C04 : named ? 0x006C7C18 : 0x006F57F0);
+    w.u32(4, 0);
+    w.u32(8, 0);
+    w.u32(0xC, w.address());
+    w.u32(0x10, 0);
+    w.ptr(0x14, r->data);
+    w.u32(0x18, r->dataSize);
+    w.u32(0x1C, r->roundupSize);
+    w.u32(0x20, r->flags);
+    if (!named)
+        return;
+    w.u32(0x24, 0x006F5B80);
+    w.u32(0x28, w.address() + 0x30);
+    w.u32(0x2C, 0x80);
+    w.u8(0x30, uint8_t(named->name.buffer[0]));
+    w.u8(0x30 + 0x7F, uint8_t(named->name.buffer[0x7F]));
+    if (copied)
+        w.bytes(0x30, named->name.buffer, uint32_t(std::strlen(named->name.buffer) + 1));
+    w.u8(0xB0, named->slotIndex);
+    w.u8(0xB1, uint8_t(named->recordIndex));
+    if (bch) {
+        const sead::IDisposer& d = *bch;
+        const BlockImage::Writer x = w.sub(BchResource::kDisposerAt);
+        x.u32(0, 0x006D3BF4);
+        x.u32(4, d.disposerHeap ? d.disposerHeap->objectAddress3ds : 0);
+        x.u32(8, disposerNode(d.listNode.prev, d));
+        x.u32(0xC, disposerNode(d.listNode.next, d));
+        w.u32(0xC4, bch->mC4);
+        for (uint32_t i = 0; i < 7; ++i)
+            w.u32(0xC8 + 4 * i, bch->mC8[i]);
+        for (uint32_t i = 0; i < 3; ++i)
+            w.u32(0x104 + 4 * i, bch->m104[i]);
+        w.u8(0x11C, bch->m11C);
+        w.u8(0x11D, bch->m11D);
+    }
+    if (ctpk)
+        for (uint32_t i = 0; i < 4; ++i)
+            w.u32(0xB4 + 4 * i, ctpk->mB4[i]);
+}
+
+// The blocks line for a resource made by this operation (none: empty).
+std::string madeBlocks(const sead::LoadedResource* r, bool copied) {
+    if (!r)
+        return "";
+    BlockImage image;
+    if (r->data)
+        image.name(r->data, sead::Heap::address3ds(r->data));
+    writeResource(image, r, copied);
+    std::ostringstream out;
+    image.print(out);
+    return out.str();
+}
+
+// What the loader made: its kind, bytes and words, and (named ones) its name and bytes.
+std::string madeWords(const sead::LoadedResource* r) {
+    const bool bch = dynamic_cast<const albw::display::BchResource*>(r);
+    const bool ctpk = dynamic_cast<const albw::display::CtpkResource*>(r);
+    const auto* named = dynamic_cast<const sead::NamedResource*>(r);
+    std::string out = std::string(" M:") + (bch ? "b" : ctpk ? "c" : named ? "n" : "d") + "|" + bufLabel(r->data) +
+                      "|" + hex(r->dataSize) + "|" + hex(r->roundupSize) + "|" + hex(r->flags);
+    if (named) {
+        char b[16];
+        std::snprintf(b, sizeof b, "|%02x|%02x", named->slotIndex, uint8_t(named->recordIndex));
+        out += std::string(" N:") + named->name.cstr() + b;
+    }
+    return out;
+}
+
 class TestFactory : public sead::ResourceFactory {
 public:
     TestFactory() : ResourceFactory(0) {}
+    sead::LoadedResource* newResource_(sead::Heap*, int32_t) override { return nullptr; }
     sead::LoadedResource* create_(const sead::ResourceLoadArg& a) override {
         char bytes[16];
         std::snprintf(bytes, sizeof bytes, "%02x%02x%02x%02x%02x", a.b34, a.b35, a.b36, a.b37, a.b38);
         const std::string factory = this == a.factory ? "s" : (a.factory ? "l" : "?");
         gLog.push_back("F:" + std::string(a.path.cstr()) + "|" + heapLabel(a.heap) + "|" + heapLabel(a.heap2) + "|" +
-                       hex(uint32_t(a.alignment)) + "|" + hex(a.m14) + "|" + hex(a.m18) + "|" + hex(a.m1C) + "|" +
+                       hex(uint32_t(a.alignment)) + "|" + hex(uint32_t(a.loadAlignment)) + "|" + hex(uint32_t(reinterpret_cast<uintptr_t>(a.loadBuffer))) + "|" + hex(a.loadBufferSize) + "|" +
                        factory + "|" + deviceLabel(a.device) + "|" + hex(a.m28) + "|" + a.archiveName.cstr() + "|" +
                        bytes + "|" + heapLabel(sead::HeapMgr::getCurrentHeap()) + "|" +
                        hex(uint32_t(ResourceRoot::sInstance->cs.cs.count)));
@@ -116,15 +259,18 @@ std::string slots() {
     return out;
 }
 
-std::string answerLine(const std::string& label, const sead::NamedResource* named) {
+std::string answerLine(const std::string& label, const sead::LoadedResource* got) {
     std::string line = label;
     for (const std::string& l : gLog)
         line += " " + l;
     gLog.clear();
+    const auto* named = dynamic_cast<const sead::NamedResource*>(got);
     if (named && dynamic_cast<const TestResource*>(named)) {
         char b[16];
         std::snprintf(b, sizeof b, "|%02x|%02x", named->slotIndex, uint8_t(named->recordIndex));
         line += std::string(" N:") + named->name.cstr() + b;
+    } else if (got && !isTestResource(got)) {
+        line += madeWords(got);
     }
     return line + " " + slots();
 }
@@ -138,12 +284,14 @@ uint32_t resloadRecordAddress(const void* record) {
     return 0;
 }
 
-bool resloadOp(const std::string& text, std::string& answer) {
+bool resloadOp(const std::string& text, std::string& answer, std::string& blocks) {
     std::stringstream in(text);
     std::string op;
     in >> op;
     static const char* const kOps[] = {"lres", "lslot", "lcnt", "lmax", "lsh", "lcur", "lrec", "lzdev", "lany",
-                                       "lload", "lfind", "ldev"};
+                                       "lload", "lfind", "ldev", "lbuf", "lread", "lmount", "ldefault", "fload",
+                                       "lnew", "ldel", "lidx", "ldrive", "lnodrive", "lfill",
+                                       "lfrom"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -224,9 +372,9 @@ bool resloadOp(const std::string& text, std::string& answer) {
         arg.heap = words[3] == "r" ? root->slots[0].heap : nullptr;
         arg.heap2 = words[4] == "r" ? root->slots[0].heap : nullptr;
         arg.alignment = 0x20;
-        arg.m14 = 0x80;
-        arg.m18 = 0x55;
-        arg.m1C = 0x66;
+        arg.loadAlignment = 0x80;
+        arg.loadBuffer = reinterpret_cast<uint8_t*>(uintptr_t(0x55));
+        arg.loadBufferSize = 0x66;
         arg.factory = fac == "s" ? &gFactory : nullptr;
         if (dev == "0")
             arg.device = nullptr;
@@ -244,7 +392,136 @@ bool resloadOp(const std::string& text, std::string& answer) {
         arg.b38 = uint8_t(x(8));
         gLog.clear();
         sead::NamedResource* got = root->load(arg);
+        const bool made = got && !isTestResource(got) && !gMade.count(got);
         answer = answerLine(resLabel(got), got);
+        blocks = made ? madeBlocks(got, true) : "";
+        return true;
+    }
+    if (op == "lfill") {
+        sead::Heap* heap = root->slots[0].heap;
+        const uint32_t room = heap->getMaxAllocatableSize(4);
+        if (room > x(0))
+            sead::allocFromHeap(room - x(0), heap, 4, room - x(0));
+        answer = hex(heap->getMaxAllocatableSize(4));
+        return true;
+    }
+    if (op == "lbuf") {
+        const uint32_t n = x(0);
+        gBuffer = static_cast<uint8_t*>(sead::allocFromHeap(n, root->slots[0].heap, 4, n));
+        answer = bufLabel(gBuffer);
+        return true;
+    }
+    if (op == "lread") {
+        gRead = words[0][0];
+        return true;
+    }
+    if (op == "lmount") {
+        const int i = gMountedCount++;
+        TestDevice& d = gMounted[i];
+        d.objectAddress3ds = kMountedAt + uint32_t(i) * kMountedSize;
+        d.permission = uint8_t(x(1));
+        texts[2] = words[0] == "-" ? "" : words[0];
+        sead::FileDeviceMgr::sInstance->mount(&d, sead::SafeString(texts[2].c_str()));
+        answer = "v" + std::to_string(i);
+        return true;
+    }
+    if (op == "ldefault") {
+        sead::FileDeviceMgr* mgr = sead::FileDeviceMgr::sInstance;
+        const std::string d = words[0];
+        mgr->defaultDevice = d == "0" ? nullptr
+                             : d == "main" ? static_cast<sead::FileDevice*>(mgr->mainDevice)
+                                           : &gMounted[std::stoi(d.substr(1))];
+        return true;
+    }
+    if (op == "fload" || op == "lnew") {
+        const char kind = words[0][0];
+        sead::LoadedResource* got;
+        if (op == "fload") {
+            sead::ResourceLoadArg arg;
+            texts[0] = words[1] == "-" ? "" : words[1];
+            arg.path = sead::SafeString(texts[0].c_str());
+            arg.archiveName = sead::SafeString("World");
+            const std::string dev = words[2];
+            if (dev == "0")
+                arg.device = nullptr;
+            else if (dev == "any")
+                arg.device = root->anyDevice;
+            else if (dev == "z")
+                arg.device = &gZ;
+            else if (dev[0] == 'v')
+                arg.device = &gMounted[std::stoi(dev.substr(1))];
+            else
+                arg.device = &gRecordDevices[std::stoi(dev.substr(1))];
+            arg.heap = words[3] == "r" ? root->slots[0].heap : nullptr;
+            arg.heap2 = words[4] == "r" ? root->slots[0].heap : nullptr;
+            arg.alignment = int32_t(x(5));
+            arg.loadAlignment = int32_t(x(6));
+            arg.loadBuffer = words[7] == "b" ? gBuffer : nullptr;
+            arg.loadBufferSize = 0x66;
+            arg.m28 = 0x77;
+            arg.b34 = 7;
+            arg.b35 = 4;
+            gLog.clear();
+            got = factoryOf(kind)->create_(arg);
+        } else {
+            sead::Heap* prev = nullptr;
+            const bool current = words.size() > 3;
+            if (current)
+                prev = sead::HeapMgr::setCurrentHeap_(root->slots[0].heap);
+            got = factoryOf(kind)->newResource_(words[1] == "r" ? root->slots[0].heap : nullptr, int32_t(x(2)));
+            if (current)
+                sead::HeapMgr::setCurrentHeap_(prev);
+        }
+        if (got)
+            gLast = got;
+        answer = answerLine(resLabel(got), got);
+        blocks = madeBlocks(got, false);
+        return true;
+    }
+    if (op == "ldel") {
+        sead::LoadedResource* p = gLast;
+        gLast = nullptr;
+        if (p) {
+            gMade.erase(p);
+            p->destroy();
+        }
+        return true;
+    }
+    if (op == "lidx" || op == "ldrive" || op == "lnodrive" || op == "lfrom") {
+        texts[0] = words[0] == "-" ? "" : words[0];
+        const sead::SafeString path(texts[0].c_str());
+        if (op == "lidx") {
+            texts[2] = words[1] == "-" ? "" : words[1];
+            const sead::SafeString needle(words[1] == "=" ? texts[0].c_str() : texts[2].c_str());
+            answer = hex(uint32_t(sead::findIndex(path, needle)));
+            return true;
+        }
+        auto bytesOf = [](const char* p, int n) {
+            std::string out;
+            for (int i = 0; i < n; ++i) {
+                char b[4];
+                std::snprintf(b, sizeof b, "%02x", uint8_t(p[i]));
+                out += b;
+            }
+            return out;
+        };
+        if (op == "lfrom") {
+            sead::FixedSafeString<256> out;
+            std::memset(out.buffer, 'Q', 255);
+            sead::FileDevice* got = sead::FileDeviceMgr::findDeviceFromPath(sead::FileDeviceMgr::sInstance, path,
+                                                                             words[1] == "1" ? &out : nullptr);
+            answer = deviceLabel(got) + "|" + bytesOf(out.buffer, 256);
+        } else if (op == "ldrive") {
+            sead::FixedSafeString<32> out;
+            std::memset(out.buffer, 'Q', 31);
+            const bool got = sead::getDrive(out, path);
+            answer = hex(got ? 1 : 0) + "|" + bytesOf(out.buffer, 32);
+        } else {
+            sead::FixedSafeString<256> out;
+            std::memset(out.buffer, 'Q', 255);
+            sead::removeDrive(out, path);
+            answer = "0|" + bytesOf(out.buffer, 256);
+        }
         return true;
     }
     if (op == "lfind") {

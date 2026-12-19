@@ -3163,3 +3163,22 @@ address	status	ported_where	reaching_tests	story	note
 003EA524	full	src/game/effect/effect_frame.cpp albw::effect::releaseParticle	effect_frame_lists	ALBW-167	an empty instruction that falls into 0x003EA528; called through it in effect_frame_lists
 003EA528	full	src/game/effect/effect_frame.cpp albw::effect::releaseParticle	effect_frame_lists,effect_frame_update	ALBW-167	decompiled by hand from the machine code; against the original on made-up lists (effect_frame_lists)
 003F3544	full	src/game/effect/effect_system.cpp albw::effect::Record60::release	effect_frame_lists	ALBW-167	the same code as 0x003F3600; against the original through 0x003F7B0C (effect_frame_lists), the heap's frees logged
+0049A778	full	src/game/sead/resource_mgr.cpp sead::ResourceFactory::create_	startup_resource_load,startup_render_setup	ALBW-169	the factory loader: the resource from slot +0x1C, the read through the device or the file-device manager, the delete when nothing is read, the bytes and words kept and slot +0x18
+00489F08	full	src/game/sead/file_device.cpp sead::FileDevice::tryLoad	startup_resource_load,startup_render_setup	ALBW-169	nothing without access, otherwise the device's slot +0x28
+0048E4B4	full	src/game/sead/file_device.cpp sead::FileDeviceMgr::tryLoad	startup_resource_load	ALBW-169	the device from the path, the path without its drive, the three words copied back
+0057E2F8	full	src/game/sead/file_device.cpp sead::FileDeviceMgr::findDeviceFromPath	startup_resource_load	ALBW-169	the drive's device or the default; the path without its drive written even with no device; no manager stops (FIX (A))
+0057E254	full	src/game/sead/file_device.cpp sead::FileDeviceMgr::findDevice	startup_resource_load	ALBW-169	the first mounted device of that name
+0049B1BC	full	src/game/sead/safe_string.cpp sead::getDrive	startup_resource_load	ALBW-169	the text before the first ':'
+0049B2D0	full	src/game/sead/safe_string.cpp sead::removeDrive	startup_resource_load	ALBW-169	the text after the first "://", or all of it
+006919D8	full	src/game/sead/safe_string.cpp sead::findIndex	startup_resource_load	ALBW-169	the first place a text starts, or -1
+00689240	full	src/game/sead/resource_mgr.cpp sead::NamedResourceFactory::newResource_	startup_resource_load,startup_render_setup	ALBW-169	a named resource
+006893EC	full	src/game/graphics/render_mgr.cpp albw::display::BchResourceFactory::newResource_	startup_resource_load,startup_render_setup	ALBW-169	a .bch resource
+00689420	full	src/game/graphics/render_mgr.cpp albw::display::CtpkResourceFactory::newResource_	startup_resource_load	ALBW-169	a .ctpk resource in a cleared block
+00689544	full	src/game/sead/resource_mgr.cpp sead::DirectResourceFactory::newResource_	startup_resource_load	ALBW-169	a bare resource
+00234700	full	src/game/graphics/render_mgr.cpp albw::display::BchResource::BchResource	startup_resource_load,startup_render_setup	ALBW-169	the named resource, a disposer joining the current heap, its words cleared
+0048FB4C	full	src/game/sead/resource_mgr.h sead::LoadedResource::LoadedResource	startup_resource_load,startup_render_setup	ALBW-169	
+0048FBB4	full	src/game/sead/resource_mgr.cpp sead::LoadedResource::~LoadedResource	startup_resource_load	ALBW-169	the bytes given back when bit 0 of +0x20 says so
+0048FB80	full	src/game/sead/resource_mgr.cpp sead::LoadedResource::destroy	startup_resource_load	ALBW-169	the base's slot +0x0C
+0058FA4C	full	src/game/sead/resource_mgr.cpp sead::LoadedResource::destroy	startup_resource_load	ALBW-169	a named resource's slot +0x0C, the base's code
+00234A44	full	src/game/sead/resource_mgr.cpp sead::LoadedResource::destroy	startup_resource_load	ALBW-169	a .ctpk resource's slot +0x0C, the base's code
+002347C8	full	src/game/graphics/render_mgr.cpp albw::display::BchResource::~BchResource, sead::LoadedResource::destroy	startup_resource_load	ALBW-169	with +0x11D set (only the parser sets it) 0x003FD0C8, not ported

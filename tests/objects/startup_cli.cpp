@@ -791,7 +791,7 @@ int main() {
             // the render task's prepare (tests/objects/startup_render.py)
         } else if (objtest::effectOp(text, fw, gCalls, answer, blocks, heaps)) {
             // the effect system (tests/objects/startup_effect.py)
-        } else if (objtest::resloadOp(text, answer)) {
+        } else if (objtest::resloadOp(text, answer, blocks)) {
             // the resource root's load (tests/objects/startup_resload.py)
         } else if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes
             static sead::Arena arena;

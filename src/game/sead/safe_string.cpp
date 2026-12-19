@@ -40,6 +40,18 @@ int32_t rfind(const SafeString& haystack, const SafeString& needle) {
     return -1;
 }
 
+// 0x006919D8
+int32_t findIndex(const SafeString& haystack, const SafeString& needle) {
+    haystack.assureTermination();
+    const int32_t haystackLength = haystack.calcLength();
+    needle.assureTermination();
+    const int32_t needleLength = needle.calcLength();
+    for (int32_t i = 0; i <= haystackLength - needleLength; ++i)
+        if (startsWithAt(haystack.cstr() + i, needle.cstr(), needleLength))
+            return i;
+    return -1;
+}
+
 namespace {
 // The part of `path` from index `at` on, or the empty string when `at` is past the end (inlined in 0x0049B570).
 SafeString tailFrom(const SafeString& path, int32_t length, int32_t at) {
@@ -71,6 +83,29 @@ bool splitExtension(FixedSafeString<32>& out, const SafeString& path) {
     SafeString extension = tailFrom(path, length2, dot + 1);
     out.copy(extension);
     return true;
+}
+
+// 0x0049B1BC. The colon is the literal at 0x0049B2C8.
+bool getDrive(FixedSafeString<32>& out, const SafeString& path) {
+    out.buffer[0] = '\0';
+    const int32_t colon = findIndex(path, SafeString(":"));
+    if (colon == -1)
+        return false;
+    out.copy(path, colon);
+    return true;
+}
+
+// 0x0049B2D0. The separator is the literal at 0x0049B564. The copy into the cleared `out` is BufferedSafeString's
+// copyAt(0, ...) inlined: nothing is written for an empty text, which leaves `out` as cleared.
+void removeDrive(FixedSafeString<256>& out, const SafeString& path) {
+    out.buffer[0] = '\0';
+    const int32_t at = findIndex(path, SafeString("://"));
+    if (at == -1) {
+        out.copy(path);
+        return;
+    }
+    path.assureTermination();
+    out.copy(tailFrom(path, path.calcLength(), at + 3));
 }
 
 }  // namespace sead

@@ -55,7 +55,7 @@
   'brand a b c d'  0x0049BB88 on the global random generator with the four words; its state compared
   'brec i text'  boot record i made (0x001E06D0, on the instance the root keeps at 0x00712538) for the name `text`
 
-The factory's loader (slots +0x10 and +0x14, 0x0049A778 and 0x0049A690) is not ported: both sides stop there, and the
+The factory's loader into a given resource (slot +0x14, 0x0049A690) is not ported: both sides stop there, and the
 blocks written up to the stop are compared.
 """
 import struct

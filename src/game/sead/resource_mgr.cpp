@@ -2,6 +2,7 @@
 #include "game/sead/resource_mgr.h"
 
 #include "game/common/not_ported.h"
+#include "game/sead/file_device.h"
 #include "game/sead/heap.h"
 
 namespace sead {
@@ -15,6 +16,36 @@ SingletonDisposer<ResourceMgr>* ResourceMgr::sSingletonDisposer_;
 
 DirectResourceFactory::~DirectResourceFactory() {
     albw::notPorted(0x00689574);
+}
+
+// 0x0048FBB4
+LoadedResource::~LoadedResource() {
+    if (flags & 1)
+        freeBlock(data);   // 0x0058FA08
+}
+
+// 0x0048FB80 (and 0x0058FA4C, 0x00234A44, 0x002347C8 past their own parts, which the destructors hold)
+void LoadedResource::destroy() {
+    void* block = dynamic_cast<void*>(this);
+    this->~LoadedResource();
+    freeBlock(block);
+}
+
+// 0x0048FB48
+void LoadedResource::create_(uint8_t*, uint32_t, Heap*) {}
+
+// 0x00689240
+LoadedResource* NamedResourceFactory::newResource_(Heap* heap, int32_t alignment) {
+    return albw::game_new_in<NamedResource>(heap, alignment);
+}
+
+// 0x00689544
+LoadedResource* DirectResourceFactory::newResource_(Heap* heap, int32_t alignment) {
+    return albw::game_new_in<LoadedResource>(heap, alignment);
+}
+
+LoadedResource* ArchiveResourceFactory::newResource_(Heap*, int32_t) {
+    albw::notPorted(0x006894D0);
 }
 
 // 0x00493250: the resource's own part, then its name "szs" (the SafeString literal at 0x00493370).
@@ -41,9 +72,33 @@ ResourceFactory::~ResourceFactory() {
         ResourceMgr::sInstance->unregisterFactory(this);
 }
 
-// 0x0049A778
+// 0x0049A778. A resource that has its bytes already is given back as it is (none does: every slot +0x1C makes one
+// without).
 LoadedResource* ResourceFactory::create_(const ResourceLoadArg& arg) {
-    albw::notPorted(0x0049A778);
+    LoadedResource* resource = newResource_(arg.heap, arg.alignment);
+    if (!resource)
+        return nullptr;
+    FileDevice::LoadArg load;
+    load.path = arg.path;
+    load.buffer = arg.loadBuffer;
+    load.bufferSize = arg.loadBufferSize;
+    load.heap = arg.heap2;
+    load.alignment = arg.loadAlignment != 0 ? arg.loadAlignment
+                                            : (arg.alignment >= 0 ? 1 : -1) * resource->loadAlignment();
+    load.m18 = arg.m28;
+    uint8_t* bytes = arg.device ? arg.device->tryLoad(load) : FileDeviceMgr::tryLoad(FileDeviceMgr::sInstance, load);
+    if (!bytes) {
+        resource->destroy();
+        return nullptr;
+    }
+    if (!resource->data) {
+        resource->data = bytes;
+        resource->dataSize = load.readSize;
+        resource->roundupSize = load.roundupSize;
+        resource->flags = load.needUnload ? (resource->flags | 1u) : (resource->flags & ~1u);
+        resource->create_(bytes, load.readSize, arg.heap);
+    }
+    return resource;
 }
 
 // 0x0049A690

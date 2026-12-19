@@ -1012,7 +1012,7 @@ The root task's prepare makes the engine singleton first (`0x0014A834`, `EngineS
 
 `ResourceRoot::makeBootRecord` (`0x001E06D0`) makes one record by its number, 0 to 4: 0 and 1 look for the file in the region's and the language's folders, 2 and 4 in "Archive/", 3 in the language's folder and only when the file device says the file exists (otherwise nothing is made). Number 4 makes the archive's heap and then goes on in a sub-heap named for it. `makeRecord` (`0x001E1228`) reads the file into a buffer from the heap (the largest it can give, when that is over 0x50000 bytes) through a factory built on its stack, with the root's lock held and the current heap set; the resource manager's `load` (`0x0048BB48`) hands it to the factory's slot +0x14, and the record's name is then copied into the record (at most as many characters as it has room for).
 
-What is not ported: the factory's loader (slots +0x10 and +0x14, `0x0049A778` and `0x0049A690`, 232 and 372 bytes, which reach the archive and file code) and the file device's exists check (`0x0048C590`, 48 bytes). `ResourceFactory::create_` and `createInto_` stop there (`notPorted`), and the tests run each case up to that stop on both sides and compare the blocks written so far: the path the root hands the loader and the record's name copy are not compared until the loader is ported. Nothing in this story creates the object at `0x006F7024` or opens the sound archive.
+What is not ported: the factory's loader into a given resource (slot +0x14, `0x0049A690`, 232 bytes, which reaches the archive and file code; the loader without one, slot +0x10, `0x0049A778`, is ported since ALBW-169) and the file device's exists check (`0x0048C590`, 48 bytes). `ResourceFactory::create_` and `createInto_` stop there (`notPorted`), and the tests run each case up to that stop on both sides and compare the blocks written so far: the path the root hands the loader and the record's name copy are not compared until the loader is ported. Nothing in this story creates the object at `0x006F7024` or opens the sound archive.
 
 ## The resource root's load (ALBW-164)
 
@@ -1039,7 +1039,7 @@ base, a 128-character name at +0x24 and two bytes at +0xB0 and +0xB1) or null. I
 6. **The factory**: the argument's, or one the load builds on its stack (`NamedResourceFactory`, vtable
    `0x006F6E6C`, which makes a bare named resource). The manager's load without a buffer (`0x0048BA30`) calls its slot
    +0x10, with the argument's heap made current meanwhile. That slot is the factory loader `0x0049A778` for every
-   factory the game has, and it is not ported (ALBW-169): the program stops there.
+   factory the game has (next section).
 7. **What comes back** is kept only when it is a named resource (the original's type check, here dynamic_cast). Its
    name becomes the path as given (not the archive's path, cut to 127 characters), +0xB0 the slot and +0xB1 the
    record. It joins the slot's resources when +0x38 is 0, the record is -1 or above, the slot is below 7 (a
@@ -1052,6 +1052,50 @@ resource (`BchResource`, built on the named resource by `0x00234700`).
 
 `startup_resource_load` drives all three on both sides with the test's own factory, resources and archive devices,
 which stand in for the factory loader and the archives (tests/objects/startup_resload.py).
+
+A load given no device goes through the file-device manager, which reads a path's drive up to its first ':' but
+strips it only at "://": "dev:x" reaches the device "dev" as "dev:x", "dev://x" as "x". A path whose drive no
+device has still has its drive stripped into the manager's string, and the load gives null ("The factory loader").
+
+## The factory loader (ALBW-169)
+
+Every factory's slot +0x10 is the same function, `0x0049A778` (`ResourceFactory::create_`). It:
+
+1. **Makes an empty resource** through the factory's slot +0x1C (`newResource_`), in the argument's heap (+0x08; the
+   current heap when null) at its alignment (+0x10). Null when the heap has no room, and the load gives null.
+   - The load's own factory (`0x00689240`): a `NamedResource`, 0xB4 bytes (sead's resource base `0x0048FB4C`, a
+     128-character name, the slot byte 7 and the record byte -1).
+   - The .bch factory (`0x006893EC`): a `BchResource`, 0x120 bytes (`0x00234700`): a named resource, then a disposer
+     at +0xB4 that joins the current heap, then words its parser fills.
+   - The .ctpk factory (`0x00689420`): a `CtpkResource`, 0xC4 bytes, its block cleared first.
+   - The manager's default factory (`0x00689544`): the bare resource base, 0x24 bytes.
+2. **Reads the file** with a `FileDevice::LoadArg` built on its stack: the path, the argument's buffer and size (+0x18,
+   +0x1C), the heap to read into (the argument's second heap, +0x0C), the alignment (+0x14 when not 0; otherwise the
+   resource's own, slot +0x14, which is 4 for every resource here, negative when the resource's alignment is), and
+   +0x28. Through the argument's device (+0x24) when it has one (`0x00489F08`: nothing when the device allows no
+   access, otherwise its slot +0x28), else through the file-device manager (`0x0048E4B4`).
+3. **Without bytes**, the resource is deleted (slot +0x0C) and the load gives null.
+4. **With bytes**, the resource takes them (+0x14), the size read (+0x18), the read's word at +0x20 (+0x1C) and
+   whether the bytes go back to their heap with it (bit 0 of +0x20); then its slot +0x18 builds it from the bytes, in
+   the argument's heap. The named and bare resources' slot +0x18 does nothing; the .bch and .ctpk resources' are their
+   parsers (`0x00233F4C`, `0x0023480C`), not ported (ALBW-171): the program stops there. A resource that has bytes
+   already is given back as it is; none does, since every slot +0x1C makes one without.
+
+A resource's delete (`0x0048FB80` for the base, the same code at `0x0058FA4C` and `0x00234A44`; `0x002347C8` for a
+.bch resource, which first lets its disposer go) gives the bytes back to their heap when its bit 0 says so
+(`0x0048FBB4`), then its own block. `LoadedResource::destroy` does both through the destructors.
+
+**The file-device manager's read** (`0x0048E4B4`) finds the device from the path (`0x0057E2F8`): the text before
+the path's first ':' is a drive (`0x0049B1BC`), looked for among the mounted devices by name (`0x0057E254`); a path
+with no ':' goes to the default device (the main device, "main"). The device is given the path after its first
+"://" (`0x0049B2D0`), or the whole path when it has none, in a 256-byte string: "dev:a.bch" goes to the device
+"dev" as "dev:a.bch", and "dev://a.bch" as "a.bch". The path without its drive is written even when no device has
+that drive. The three words the device's read gives back are copied into the caller's `LoadArg`. The search
+(`0x006919D8`, `findIndex`) is the first place a text starts, as `rfind` is the last.
+
+What the reads reach is not ported (ALBW-172): the base, main and "ctr" devices' read (`0x00489D04`) and the 'any'
+device's (`0x0048C5C0`). `startup_resource_load` runs the loader with the test's own devices standing in for them
+on both sides, through the resource root's load and on its own, and compares every block it makes byte for byte.
 
 ## Follow-ups
 

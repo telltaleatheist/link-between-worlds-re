@@ -17,23 +17,48 @@ class Heap;
 namespace albw {
 namespace display {
 
-// The factory of .bch files (vtable 0x006F6EBC) and of .ctpk files (0x006F6EE4): sead's direct factory with a
-// resource of their own (slot +0x1C, 0x006893EC and 0x00689420, not ported yet).
-// A .bch resource (vtable 0x006D3BC8, 0x120 bytes): made by the factory's slot +0x1C (0x006893EC) through its
-// constructor 0x00234700, which builds the named resource first. Not ported past that: what 0x00504D48 casts to.
-class BchResource : public sead::NamedResource {};
+// A .bch resource (vtable 0x006D3BC8, 0x120 bytes): a named resource, then a disposer at +0xB4 (vtable 0x006D3BF4)
+// that joins the current heap, then words its parser fills. What 0x00504D48 casts to. Its parser, slot +0x18, is not
+// ported, so the members past the disposer are named by offset.
+class BchResource : public sead::NamedResource, public sead::IDisposer {
+public:
+    static constexpr uint32_t k3dsSize = 0x120;
+    static constexpr uint32_t kDisposerAt = 0xB4;
+    explicit BchResource(uint32_t address3ds);   // 0x00234700
+    ~BchResource() override;
+    void create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) override;   // 0x00233F4C: not ported
 
+    uint32_t mC4 = 0;           // +0xC4: what 0x003FD0C8 is given when +0x11D is set
+    uint32_t mC8[7] = {};       // +0xC8 to +0xE0
+    uint32_t m104[3] = {};      // +0x104 to +0x10C
+    uint8_t m11C = 0;           // +0x11C
+    uint8_t m11D = 0;           // +0x11D
+};
+
+// A .ctpk resource (vtable 0x006D3C04, 0xC4 bytes): a named resource and four words.
+class CtpkResource : public sead::NamedResource {
+public:
+    static constexpr uint32_t k3dsSize = 0xC4;
+    void create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) override;   // 0x0023480C: not ported
+
+    uint32_t mB4[4] = {};   // +0xB4 to +0xC0
+};
+
+// The factory of .bch files (vtable 0x006F6EBC) and of .ctpk files (0x006F6EE4): sead's direct factory with a
+// resource of their own.
 class BchResourceFactory : public sead::ResourceFactory {
 public:
     static constexpr uint32_t k3dsSize = 0x4C;
     explicit BchResourceFactory(uint32_t address3ds) : ResourceFactory(address3ds) {}
     ~BchResourceFactory() override;   // 0x0068941C: not ported, stops the program
+    sead::LoadedResource* newResource_(sead::Heap* heap, int32_t alignment) override;   // 0x006893EC
 };
 class CtpkResourceFactory : public sead::ResourceFactory {
 public:
     static constexpr uint32_t k3dsSize = 0x4C;
     explicit CtpkResourceFactory(uint32_t address3ds) : ResourceFactory(address3ds) {}
     ~CtpkResourceFactory() override;   // 0x006894CC: not ported, stops the program
+    sead::LoadedResource* newResource_(sead::Heap* heap, int32_t alignment) override;   // 0x00689420
 };
 
 // 0x44 bytes: a command list over memory its owner gives, laid out as the GPU layer's blocks are (gpu_memory.h's

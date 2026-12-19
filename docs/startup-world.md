@@ -643,8 +643,9 @@ goes), `0x0014BDE0` was called on a zeroed task block with the maker's heaps (`+
 `0x001E1EDC`, `0x001E1064`, the string and format helpers, and the heap and lock calls under them) **and then stops
 at `0x0048BA9C`** (`lr` = `0x001E2290`). Correction (ALBW-164): that read is the factory's vtable in the manager's
 load without a buffer (`0x0048BA30`), and the factory there is the render manager's .bch factory, so the read finds
-its vtable and the load goes on to the factory loader `0x0049A778`, where the port and startup_render_setup now
-stop. So the harness gets as far as the first
+its vtable and the load goes on to the factory loader `0x0049A778`. Since ALBW-169 that makes the .bch resource
+and asks the 'any' device for the file, whose read (`0x0048C5C0`, ALBW-172) is where the port and
+startup_render_setup now stop. So the harness gets as far as the first
 file the render task asks for, `0x00504D48`'s resource through `0x001E1EDC`, and no further: the rest of the
 prepare is reached only with a RomFS, which the harness does not have (docs/startup-world.md, "When it runs").
 ALBW-154 found why `0x0016E5A0` is missing from that run: its heap had no room left for the viewports' 0x4C-byte

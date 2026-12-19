@@ -19,6 +19,21 @@ class Heap;
 // sead::FileDevice (vtable 0x006F4E30): a named source of files.
 class FileDevice : public IDisposer {
 public:
+    // What a read is given and gives back (0x28 bytes on the original's stack: 0x0049A778 and 0x0048E4B4 build
+    // one). The names follow sead's LoadArg where the uses agree; the device's own read is not ported, so how it uses
+    // the words from +0x08 to +0x18 is not checked.
+    struct LoadArg {
+        SafeString path;              // +0x00
+        uint8_t* buffer = nullptr;    // +0x08: where to read to (null: a buffer from `heap`)
+        uint32_t bufferSize = 0;      // +0x0C
+        Heap* heap = nullptr;         // +0x10
+        int32_t alignment = 0;        // +0x14
+        uint32_t m18 = 0;             // +0x18
+        uint32_t readSize = 0;        // +0x1C: given back, how many bytes were read
+        uint32_t roundupSize = 0;     // +0x20: given back
+        int8_t needUnload = 0;        // +0x24: given back, whether the bytes go back to their heap with their owner
+    };
+
     // The constructor inlined in 0x0010D78C and 0x0010CAE0: the device joins no list, takes `driveName` (at most 31
     // characters) and allows access.
     FileDevice(const SafeString& driveName_, uint32_t address3ds);
@@ -29,6 +44,12 @@ public:
     // Slot +0x4C: whether the device has the file (0x00499974 for the base and the "ctr" device). Not ported: stops
     // the program.
     virtual uint32_t doIsExistFile_(int8_t* isExist, const SafeString& path);
+    // 0x00489F08: the file's bytes, read by the device's own read (slot +0x28) when the device allows access; null
+    // otherwise.
+    uint8_t* tryLoad(LoadArg& arg);
+    // Slot +0x28: the device's read (0x00489D04 for the base, the "ctr" device and the main device). Not ported: stops
+    // the program.
+    virtual uint8_t* doLoad_(LoadArg& arg);
 
     TListMember<FileDevice> listNode;   // +0x10: its place in the manager's list of mounted devices
     FixedSafeString<32> driveName;      // +0x20
@@ -70,6 +91,7 @@ public:
     // 0x00109470: false when the array is full.
     bool addDevice(FileDevice* device);
     uint32_t doIsExistFile_(int8_t* isExist, const SafeString& path) override;   // 0x0048C590: not ported
+    uint8_t* doLoad_(LoadArg& arg) override;                                      // 0x0048C5C0: not ported
 
     PtrArray<FileDevice> devices;   // +0x50
     uint32_t m5C = 0;               // +0x5C
@@ -90,6 +112,16 @@ public:
     // 0x0010D638: the device takes `name` unless it is the empty string by its characters, and goes at the end of
     // the list of mounted devices.
     void mount(FileDevice* device, const SafeString& name);
+    // 0x0048E4B4: the file's bytes, read through the device the path names (its drive, or the default device when it
+    // has none) with the path given without its drive; null when there is no such device. The three words read
+    // back come back into `arg`.
+    static uint8_t* tryLoad(FileDeviceMgr* mgr, FileDevice::LoadArg& arg);
+    // 0x0057E2F8: the device for the path's drive (the text before its first ':'), or the default device when it has
+    // none; with `noDrivePath`, the path without its drive put there (even when no device has that drive).
+    static FileDevice* findDeviceFromPath(FileDeviceMgr* mgr, const SafeString& path,
+                                          FixedSafeString<256>* noDrivePath);
+    // 0x0057E254: the first mounted device whose drive name is `drive`, or null.
+    FileDevice* findDevice(FixedSafeString<32>& drive);
 
     static FileDeviceMgr* sInstance;                                // 0x00714F90
     static SingletonDisposer<FileDeviceMgr>* sSingletonDisposer_;   // 0x00714F94

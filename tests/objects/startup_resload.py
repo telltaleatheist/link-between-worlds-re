@@ -1,8 +1,9 @@
 """The resource root's load (src/game/app/resource_root.h: 0x001E1EDC, its slot search 0x001E1064 and its device lookup
-0x001E2444, over the manager's load 0x0048BA30) on the original's side of startup_run.py, after main and the run. The
-test's own factory, resources and devices stand in for what is not ported (the factory loader 0x0049A778, the
-archive's file device): each is a `bx lr` in the test's memory with a hook that answers and logs, and resload_ops.cpp
-has the same objects on our side.
+0x001E2444, over the manager's load 0x0048BA30) and the factory loader (src/game/sead/resource_mgr.h: 0x0049A778, the
+four factories' slot +0x1C, the resources' deletes, and the file-device manager's read 0x0048E4B4 with its path
+helpers) on the original's side of startup_run.py, after main and the run. The test's own factory, resources and
+devices stand in for what is not ported (the devices' own checks and reads): each is a `bx lr` in the test's memory
+with a hook that answers and logs, and resload_ops.cpp has the same objects on our side.
 
   'lres i k name'   test resource i (0 to 7): k 1 is a named resource (the load's type check passes), k 0 another kind
   'lslot s i...'    slot s's resources set to test resources i... ('n' a null entry)
@@ -15,46 +16,76 @@ has the same objects on our side.
   'lzdev m'         the same for a device in no record ('z')
   'lany p'          the 'any' device's access byte set to p
   'lload q fac dev h h2 b34 b35 b37 b38 path arch'   0x001E1EDC: the test's factory ('s'; '0' none: the load's own,
-                    which reaches 0x0049A778) gives test resource q ('n' nothing); the argument's device ('0', 'any',
-                    'z', 'd<r>'), heaps ('r' or '0'), bytes and texts as given, its other words fixed
+                    the factory loader with a named resource) gives test resource q ('n' nothing); the argument's device
+                    ('0', 'any', 'z', 'd<r>'), heaps ('r' or '0'), bytes and texts as given, its other words fixed
+  'lfill k'         a block taken from slot 0's heap so that k bytes are left for one block (0x0058035C, alignment 4)
+  'lbuf n'          an n-byte block from slot 0's heap (0x0010CF28): the bytes the test's devices read give back
+  'lread m'         what the test's devices' read (slot +0x28) gives: 'n' nothing; 'u' or 'k' the block (0 when there is
+                    none) with 0x40 bytes read, the word 0x60, and the bytes going back with their owner ('u') or not
+  'lmount name p'   a test device ('v0', 'v1', ...) mounted in the file-device manager (0x0010D638) under `name`, its
+                    access byte p
+  'ldefault d'      the file-device manager's default device: 'v<i>', 'main' or '0'
+  'fload k path dev h h2 al lal buf'   the factory loader on a factory of kind k ('n' the load's own, 'b' .bch, 'c' .ctpk,
+                    'd' the manager's default), its argument's device ('0' none: the file-device manager's, 'any',
+                    'z', 'd<r>', 'v<i>'), heaps ('r' or '0'), alignment, read alignment and buffer ('b' the block, '0')
+  'lnew k h al [c]' the slot +0x1C of a factory of kind k, in heap h at alignment al; with c, slot 0's heap made the
+                    current heap meanwhile (0x0010983C)
+  'ldel'            the last resource made deleted (its slot +0x0C)
+  'lfrom path o'    0x0057E2F8 for `path`, with a place for the path without its drive (o 1) or none (o 0)
+  'lidx hay needle' 0x006919D8 ('=': the needle is the haystack's own text); 'ldrive path' 0x0049B1BC; 'lnodrive path' 0x0049B2D0, into a string of 32 or 256 bytes
+                    filled with 'Q' first: the answer and every byte of the string
   'lfind name s'    0x001E1064 for `name` in slot s
   'ldev name i'     0x001E2444 for `name` and record i
 
 Each answers with what was returned and what the stand-ins were asked (the factory: the argument's texts, words and
 heaps as labels, the current heap and the root's lock count; a device: its label and the path), then every slot's
-count, room and entries."""
+count, room and entries. Resources the loader makes are named r0, r1, ... in the order they are first seen, with their
+words; every block an operation makes is compared byte for byte (block_compare.py)."""
 import struct
 
 import arm_original
+import block_compare
+import startup_sound
 
-OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lrec', 'lzdev', 'lany', 'lload', 'lfind', 'ldev')
+OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lrec', 'lzdev', 'lany', 'lload', 'lfind', 'ldev', 'lbuf',
+       'lread', 'lmount', 'ldefault', 'fload', 'lnew', 'ldel', 'lidx', 'ldrive', 'lnodrive', 'lfill', 'lfrom')
 ROOT_PTR = 0x00712538
 LOAD, FIND, FIND_DEVICE = 0x001E1EDC, 0x001E1064, 0x001E2444
 THREAD_MGR = 0x00715430
-SAFE_STRING, FIXED_STRING = 0x006F5988, 0x006F5B80
+SAFE_STRING, FIXED_STRING, FIXED_32, FIXED_256 = 0x006F5988, 0x006F5B80, 0x006F5BF8, 0x006F5BD0
+LOADER, MOUNT, NEW_IN, ROOM = 0x0049A778, 0x0010D638, 0x0010CF28, 0x0058035C
+FIND_INDEX, GET_DRIVE, REMOVE_DRIVE, FROM_PATH = 0x006919D8, 0x0049B1BC, 0x0049B2D0, 0x0057E2F8
+FDM = 0x00714F90
+FACTORY_VTS = {'n': 0x006F6E6C, 'b': 0x006F6EBC, 'c': 0x006F6EE4, 'd': 0x006F6F5C}
+RES_VTS = {0x006C7C18: 'n', 0x006D3BC8: 'b', 0x006D3C04: 'c', 0x006F57F0: 'd'}
 SLOTS, SLOT_SIZE, CURRENT, CURRENT_HEAP, ANY, RECORDS = 0x10, 0x328, 0x1FA4, 0x1FA8, 0x1FD0, 0x1FD4
 LOCK_COUNT = 0x1FB4 + 0x10 + 8   # the root's lock: nn::os's critical section's count
 L = arm_original.HEAP + 0x180000   # clear of the other operations' areas
-STUB_CREATE, STUB_TYPE, STUB_EXIST = L, L + 0x10, L + 0x20
+STUB_CREATE, STUB_TYPE, STUB_EXIST, STUB_READ = L, L + 0x10, L + 0x20, L + 0x30
 FACTORY, FACTORY_VT, RES_VT, DEV_VT = L + 0x100, L + 0x180, L + 0x200, L + 0x280
 RES, RES_SIZE, NRES = L + 0x1000, 0x100, 8
 REC, REC_SIZE = L + 0x2000, 0x200
 DEVICE_AT = 0xE4
 ZDEV = L + 0x3000
+MDEV, MDEV_SIZE, NMDEV = L + 0x3400, 0x80, 4
+FACTORIES = L + 0x3800   # a word each: the factory's vtable
+OUT = L + 0x3900         # the helpers' string: its three words, then its characters
 ARG, PATH, ARCH, NAME = L + 0x4000, L + 0x4100, L + 0x4200, L + 0x4300
 AREA = 0x5000
 MODES = 'xafp'
 
 
 class ResLoad:
-    def __init__(self, orig, fault):
-        self.orig, self.fault = orig, fault
+    def __init__(self, orig, device, device_size, roots, fault):
+        self.orig, self.roots, self.fault = orig, roots, fault
+        self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size)])
         self.hooks = []
         self.reset()
 
     def reset(self):
         self.close()
         self.kinds, self.modes, self.result, self.log = {}, {}, 0, []
+        self.made, self.last, self.buf, self.read, self.mounted, self.copied = {}, 0, 0, 'n', 0, set()
 
     def close(self):
         for h in self.hooks:
@@ -66,12 +97,15 @@ class ResLoad:
         o = self.orig
         A = o.A
         o.o.write(L, bytes(AREA))
-        for at in (STUB_CREATE, STUB_TYPE, STUB_EXIST):
+        for at in (STUB_CREATE, STUB_TYPE, STUB_EXIST, STUB_READ):
             o.o.write(at, struct.pack('<I', 0xE12FFF1E))   # bx lr
         o.o.write(FACTORY, struct.pack('<I', FACTORY_VT))
         o.o.write(FACTORY_VT + 0x10, struct.pack('<I', STUB_CREATE))
         o.o.write(RES_VT, struct.pack('<I', STUB_TYPE))
         o.o.write(DEV_VT + 0x4C, struct.pack('<I', STUB_EXIST))
+        o.o.write(DEV_VT + 0x28, struct.pack('<I', STUB_READ))
+        for i, k in enumerate('nbcd'):
+            o.put(FACTORIES + 4 * i, FACTORY_VTS[k])
         o.o.write(ZDEV, struct.pack('<I', DEV_VT))
 
         def create(uc, pc, size, user):
@@ -98,7 +132,18 @@ class ResLoad:
             o.o.write(answer, bytes([1 if mode == 'x' else 0]))
             uc.reg_write(A.UC_ARM_REG_R0, 0 if mode == 'f' else 1)
 
-        for at, fn in ((STUB_CREATE, create), (STUB_TYPE, type_check), (STUB_EXIST, exist)):
+        def read(uc, pc, size, user):
+            dev, arg = uc.reg_read(A.UC_ARM_REG_R0), uc.reg_read(A.UC_ARM_REG_R1)
+            w = struct.unpack('<7I', o.o.read(arg, 0x1C))
+            self.log.append('R%s:%s|%s|%x|%s|%x|%x' % (self._device(dev), self._text(w[1]), self._buf(w[2]), w[3],
+                                                     self._heap(w[4]), w[5], w[6]))
+            got = 0
+            if self.read != 'n':
+                o.o.write(arg + 0x1C, struct.pack('<2IB', 0x40, 0x60, 1 if self.read == 'u' else 0))
+                got = self.buf
+            uc.reg_write(A.UC_ARM_REG_R0, got)
+
+        for at, fn in ((STUB_CREATE, create), (STUB_TYPE, type_check), (STUB_EXIST, exist), (STUB_READ, read)):
             self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, fn, None, at, at))
         o.uc.ctl_flush_tb()
 
@@ -120,7 +165,38 @@ class ResLoad:
             return '0'
         if RES <= p < RES + NRES * RES_SIZE and (p - RES) % RES_SIZE == 0:
             return 'q%d' % ((p - RES) // RES_SIZE)
-        return '?'
+        if p not in self.made:
+            self.made[p] = 'r%d' % len(self.made)
+        return self.made[p]
+
+    def _buf(self, p):
+        return '0' if not p else ('b' if p == self.buf else '%x' % p)
+
+    def _words(self, p):
+        """A resource the loader made: its kind, bytes, words and (named ones) name and bytes."""
+        o = self.orig
+        kind = RES_VTS.get(o.u32(p), '?')
+        data, size, roundup, flags = struct.unpack('<4I', o.o.read(p + 0x14, 16))
+        out = ' M:%s|%s|%x|%x|%x' % (kind, self._buf(data), size, roundup, flags)
+        if kind != 'd':
+            out += ' N:%s|%02x|%02x' % (self._text(p + 0x30), o.o.read(p + 0xB0, 1)[0], o.o.read(p + 0xB1, 1)[0])
+        return out
+
+    def _used(self):
+        return {b for h in startup_sound.heaps(self.orig.u32, self.roots)
+                for b in block_compare.used_blocks(self.orig.u32, h)}
+
+    def _watched(self, fn):
+        """fn() with the original's writes watched: its result, then the blocks it made as block_image.h prints them."""
+        before = self._used()
+        self.watch.clear()
+        self.watch.start()
+        try:
+            got = fn()
+        finally:
+            self.watch.stop()
+        self.orig.bl = block_compare.blocks_line(self.orig.o, self.watch, sorted(self._used() - before))
+        return got
 
     def _heap(self, h):
         if not h:
@@ -143,6 +219,10 @@ class ResLoad:
             return 'any'
         if d == ZDEV:
             return 'z'
+        if MDEV <= d < MDEV + NMDEV * MDEV_SIZE and (d - MDEV) % MDEV_SIZE == 0:
+            return 'v%d' % ((d - MDEV) // MDEV_SIZE)
+        if d == self.orig.u32(self.orig.u32(FDM) + 0x20):
+            return 'main'
         if REC <= d < REC + 7 * REC_SIZE and (d - REC - DEVICE_AT) % REC_SIZE == 0:
             return 'd%d' % ((d - REC) // REC_SIZE)
         return '?'
@@ -167,6 +247,8 @@ class ResLoad:
         named = ''
         if got and self.kinds.get(got):
             named = ' N:%s|%02x|%02x' % (self._text(got + 0x30), o.o.read(got + 0xB0, 1)[0], o.o.read(got + 0xB1, 1)[0])
+        elif got and got in self.made:
+            named = self._words(got)
         line = ' '.join([label] + self.log) + named + ' ' + self._slots()
         self.log = []
         return line
@@ -227,6 +309,95 @@ class ResLoad:
         if kind == 'lany':
             o.o.write(o.u32(root + ANY) + 0x4C, bytes([int(words[0], 16)]))
             return '-', [], False
+        if kind == 'lfill':
+            heap, k = o.u32(root + SLOTS), int(words[0], 16)
+            room = o.call(ROOM, [heap, 4])
+            if room > k:
+                o.call(NEW_IN, [room - k, heap, 4])
+            return '%x' % o.call(ROOM, [heap, 4]), [], False
+        if kind == 'lbuf':
+            self.buf = o.call(NEW_IN, [int(words[0], 16), o.u32(root + SLOTS), 4])
+            return self._buf(self.buf), [], False
+        if kind == 'lread':
+            self.read = words[0]
+            return '-', [], False
+        if kind == 'lmount':
+            i = self.mounted
+            self.mounted += 1
+            dev = MDEV + i * MDEV_SIZE
+            o.o.write(dev, bytes(MDEV_SIZE))
+            o.o.write(dev, struct.pack('<I', DEV_VT))
+            o.put(dev + 0x18, dev)
+            o.o.write(dev + 0x20, struct.pack('<3I', FIXED_32, dev + 0x2C, 0x20))
+            o.o.write(dev + 0x4C, bytes([int(words[1], 16)]))
+            self._string(ARG, words[0] if words[0] != '-' else '', NAME)
+            o.call(MOUNT, [o.u32(FDM), dev, ARG])
+            return 'v%d' % i, [], False
+        if kind == 'ldefault':
+            d = words[0]
+            mgr = o.u32(FDM)
+            o.put(mgr + 0x1C, 0 if d == '0' else (o.u32(mgr + 0x20) if d == 'main' else MDEV + int(d[1:]) * MDEV_SIZE))
+            return '-', [], False
+        if kind == 'fload':
+            k, path, dev, h, h2, al, lal, buf = words[:8]
+            devices = {'0': 0, 'any': o.u32(root + ANY), 'z': ZDEV}
+            if dev in devices:
+                device = devices[dev]
+            elif dev[0] == 'v':
+                device = MDEV + int(dev[1:]) * MDEV_SIZE
+            else:
+                device = REC + int(dev[1:]) * REC_SIZE + DEVICE_AT
+            heap = {'r': o.u32(root + SLOTS), '0': 0}
+            self._string(ARG + 0x2C, 'World', ARCH)   # first: a long path runs on over it
+            self._string(ARG, path if path != '-' else '', PATH)
+            o.o.write(ARG + 8, struct.pack('<9I', heap[h], heap[h2], int(al, 16), int(lal, 16),
+                                           self.buf if buf == 'b' else 0, 0x66, 0, device, 0x77))
+            o.o.write(ARG + 0x34, bytes([7, 4, 0, 0, 0]))
+            self.log = []
+            fac = FACTORIES + 4 * 'nbcd'.index(k)
+            got = self._watched(lambda: o.call(LOADER, [fac, ARG]))
+            if got:
+                self.last = got
+            return self._answer(self._res(got), got), [], False
+        if kind == 'lnew':
+            k, h, al = words[:3]
+            fac = FACTORIES + 4 * 'nbcd'.index(k)
+            maker = o.u32(FACTORY_VTS[k] + 0x1C)
+            heap = o.u32(root + SLOTS) if h == 'r' else 0
+            current = len(words) > 3
+            if current:
+                prev = o.call(0x0010983C, [0, o.u32(root + SLOTS)])   # the heap in r1
+            got = self._watched(lambda: o.call(maker, [fac, heap, int(al, 16)]))
+            if current:
+                o.call(0x0010983C, [0, prev])
+            if got:
+                self.last = got
+            return self._answer(self._res(got), got), [], False
+        if kind == 'ldel':
+            p = self.last
+            self.last = 0
+            if p:
+                o.call(o.u32(o.u32(p) + 0xC), [p])
+                self.made.pop(p, None)
+            return '-', [], False
+        if kind in ('lidx', 'ldrive', 'lnodrive', 'lfrom'):
+            self._string(ARG, words[0] if words[0] != '-' else '', PATH)
+            if kind == 'lidx':
+                if words[1] == '=':
+                    o.o.write(ARG + 8, struct.pack('<2I', SAFE_STRING, PATH))
+                else:
+                    self._string(ARG + 8, words[1] if words[1] != '-' else '', NAME)
+                return '%x' % o.call(FIND_INDEX, [ARG, ARG + 8]), [], False
+            if kind == 'lfrom':
+                o.o.write(OUT, struct.pack('<3I', FIXED_256, OUT + 0xC, 0x100))
+                o.o.write(OUT + 0xC, b'Q' * 0xFF + b'\0')
+                got = o.call(FROM_PATH, [o.u32(FDM), ARG, OUT if words[1] == '1' else 0])
+                return '%s|%s' % (self._device(got), o.o.read(OUT + 0xC, 0x100).hex()), [], False
+            n, vt = (0x20, FIXED_32) if kind == 'ldrive' else (0x100, FIXED_256)
+            o.o.write(OUT, struct.pack('<3I', vt, OUT + 0xC, n))
+            o.o.write(OUT + 0xC, b'Q' * (n - 1) + b'\0')
+            got = o.call(GET_DRIVE if kind == 'ldrive' else REMOVE_DRIVE, [OUT, ARG])
+            return '%x|%s' % (got if kind == 'ldrive' else 0, o.o.read(OUT + 0xC, n).hex()), [], False
         if kind == 'lload':
             q, fac, dev, h, h2 = words[:5]
             b34, b35, b37, b38 = (int(w, 16) & 0xFF for w in words[5:9])
@@ -242,7 +413,7 @@ class ResLoad:
                                            FACTORY if fac == 's' else 0, device, 0x77))
             o.o.write(ARG + 0x34, bytes([b34, b35, 0xF, b37, b38]))
             self.log = []
-            got = o.call(LOAD, [root, ARG])
+            got = self._watched(lambda: o.call(LOAD, [root, ARG]))
             return self._answer(self._res(got), got), [], False
         if kind == 'lfind':
             self._string(ARG, words[0], NAME)

@@ -155,8 +155,12 @@ TASK_ARG = arm_original.HEAP + 0x500   # 'task': the heaps {heap, 0, 0, 0, 0, 0}
 NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
               0x0048F20C, 0x0048ED90, 0x0048CEC0, 0x0048C7A0, 0x0048EEC0,
               0x0048FDA4,   # the render task's slot +0x44 (task_scene.cpp)
-              0x0049A778, 0x0049A690,   # the resource factory's loader (slots +0x10, +0x14)
+              0x0049A690,   # the resource factory's loader into a given resource (slot +0x14)
               0x0048C590,   # the 'any' file device's check for a file, past its first test (file_device.cpp)
+              0x00489D04, 0x0048C5C0,   # the file devices' reads, slot +0x28 (file_device.cpp)
+              0x00233F4C, 0x0023480C,   # the .bch and .ctpk resources' slot +0x18, their parsers (render_mgr.cpp)
+              0x003FD0C8,   # what a .bch resource's delete calls when its +0x11D is set (render_mgr.cpp)
+              0x006894D0,   # the archive factory's slot +0x1C (resource_mgr.cpp)
               0x004ECA48, 0x004ECA20, 0x004EC9F8,   # the root task's prepare, enter and slot +0x58 (task_scene.cpp)
               0x0049B968, 0x0049B9D0, 0x0049B800, 0x0049B88C, 0x0049B918, 0x0049B920,   # its base's slots (task_scene.cpp)
               0x00322460,   # the game's frame, the framework's slot +0x64 (app_framework.cpp)
@@ -309,7 +313,7 @@ class _Original:
         self.boot = startup_boot.Boot(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.render = startup_render.RenderOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.effect = startup_effect.EffectOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
-        self.resload = startup_resload.ResLoad(self, Fault)
+        self.resload = startup_resload.ResLoad(self, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.gfx = startup_gfx.GfxStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE, lambda text: self.calls.append(text),
                                         startup_sound.heaps)
         self.gfx.screens = self.screens

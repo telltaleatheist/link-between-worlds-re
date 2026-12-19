@@ -114,6 +114,66 @@ uint32_t FileDevice::tryIsExistFile(int8_t* isExist, const SafeString& path) {
 }
 
 uint32_t FileDevice::doIsExistFile_(int8_t*, const SafeString&) { albw::notPorted(0x00499974); }
+
+// 0x00489F08
+uint8_t* FileDevice::tryLoad(LoadArg& arg) {
+    if (!permission)
+        return nullptr;
+    return doLoad_(arg);
+}
+
+uint8_t* FileDevice::doLoad_(LoadArg&) { albw::notPorted(0x00489D04); }
+uint8_t* AnyFileDevice::doLoad_(LoadArg&) { albw::notPorted(0x0048C5C0); }
+
+// 0x0057E254. The drive names are made sure of their end first (each device's twice, as the original calls it).
+FileDevice* FileDeviceMgr::findDevice(FixedSafeString<32>& drive) {
+    for (const ListNode* node = devices.front(); node != devices.end(); node = node->next) {
+        FileDevice* device = static_cast<const TListNode<FileDevice>*>(node)->data;
+        device->driveName.assureTermination();
+        device->driveName.assureTermination();
+        drive.assureTermination();
+        if (SafeString(device->driveName.cstr()).isEqual(SafeString(drive.cstr())))
+            return device;
+    }
+    return nullptr;
+}
+
+// 0x0057E2F8
+FileDevice* FileDeviceMgr::findDeviceFromPath(FileDeviceMgr* mgr, const SafeString& path,
+                                              FixedSafeString<256>* noDrivePath) {
+    FixedSafeString<32> drive;
+    FileDevice* device;
+    if (getDrive(drive, path)) {
+        if (!mgr)
+            albw::originalFaults(0x0057E260, "no file-device manager: its devices are read at +0x14");
+        device = mgr->findDevice(drive);
+    } else {
+        if (!mgr)
+            albw::originalFaults(0x0057E360, "no file-device manager: its default device is read at +0x1C");
+        device = mgr->defaultDevice;
+        if (!device)
+            return nullptr;
+    }
+    if (noDrivePath)
+        removeDrive(*noDrivePath, path);
+    return device;
+}
+
+// 0x0048E4B4
+uint8_t* FileDeviceMgr::tryLoad(FileDeviceMgr* mgr, FileDevice::LoadArg& arg) {
+    FixedSafeString<256> noDrivePath;
+    FileDevice* device = findDeviceFromPath(mgr, arg.path, &noDrivePath);
+    if (!device)
+        return nullptr;
+    FileDevice::LoadArg load = arg;
+    noDrivePath.assureTermination();
+    load.path = SafeString(noDrivePath.cstr());
+    uint8_t* bytes = device->tryLoad(load);
+    arg.readSize = load.readSize;
+    arg.roundupSize = load.roundupSize;
+    arg.needUnload = load.needUnload;
+    return bytes;
+}
 uint32_t MainFileDevice::doIsExistFile_(int8_t*, const SafeString&) { albw::notPorted(0x00489CD8); }
 uint32_t AnyFileDevice::doIsExistFile_(int8_t*, const SafeString&) { albw::notPorted(0x0048C590); }
 

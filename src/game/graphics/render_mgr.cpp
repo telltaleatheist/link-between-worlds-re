@@ -33,6 +33,36 @@ const char kWorld[] = "World";                                  // 0x0069C720
 BchResourceFactory::~BchResourceFactory() { notPorted(0x0068941C); }
 CtpkResourceFactory::~CtpkResourceFactory() { notPorted(0x006894CC); }
 
+// 0x00234700
+BchResource::BchResource(uint32_t address3ds)
+    : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds + kDisposerAt) {}
+
+// 0x002347C8, its own part (sead::LoadedResource::destroy has the rest)
+BchResource::~BchResource() {
+    if (m11D)
+        notPorted(0x003FD0C8);
+}
+
+void BchResource::create_(uint8_t*, uint32_t, sead::Heap*) { notPorted(0x00233F4C); }
+void CtpkResource::create_(uint8_t*, uint32_t, sead::Heap*) { notPorted(0x0023480C); }
+
+// 0x006893EC
+sead::LoadedResource* BchResourceFactory::newResource_(sead::Heap* heap, int32_t alignment) {
+    void* block = sead::allocFromHeap(BchResource::k3dsSize, heap, alignment, sizeof(BchResource));
+    return block ? new (block) BchResource(sead::Heap::address3ds(block)) : nullptr;
+}
+
+// 0x00689420: the block cleared (0x00110490), then the resource built in it. The clear is kept: the name's buffer
+// is not value-initialized by its constructor (only its first and last bytes are set), so the rest of it is 0 as on
+// the 3DS only through the clear.
+sead::LoadedResource* CtpkResourceFactory::newResource_(sead::Heap* heap, int32_t alignment) {
+    void* block = sead::allocFromHeap(CtpkResource::k3dsSize, heap, alignment, sizeof(CtpkResource));
+    if (!block)
+        return nullptr;
+    std::memset(block, 0, sizeof(CtpkResource));
+    return new (block) CtpkResource;
+}
+
 // 0x005FF938
 void CommandList::init(uint32_t size_, void* commands_, uint32_t capacity, void* records_) {
     *this = CommandList();   // 0x00110490, the 0x44 bytes cleared
@@ -135,7 +165,7 @@ sead::LoadedResource* RenderMgr::load(RenderMgr* mgr, const LoadArg& a) {
     arg.path = a.name;
     arg.heap = a.heap;
     arg.heap2 = a.heap;
-    arg.m14 = 0x80;
+    arg.loadAlignment = 0x80;
     // With no manager the original passes 0x18 here, a factory at that address, whose vtable it reads in 0x0048BA30
     // unless the slots already hold the resource. The port stops here (FIX (A)): no caller has no manager.
     if (!mgr)

@@ -122,8 +122,8 @@ MUTANT_WAIVE = [
      'index 0x0049F920 bounds by the root-heap count (cmp at 0x0049F964), so it is never 4'),
     ('safe_string.h calcLength: i <= kMaximumLength', '<', 'no caller passes a text of 0x40000 characters: names '
      'come from file paths and "%s.szs"'),
-    ('resource_mgr.cpp load: the list28 walk', '==', 'needs a resource registered in the manager\'s list, which only '
-     'the factory loader (0x0049A778, 0x0049A690, not ported) makes'),
+    ('resource_mgr.cpp load: the list28 walk', '==', 'needs a resource registered in the manager\'s list, which '
+     'nothing ported puts there (the factory loader 0x0049A778 does not; 0x0049A690 is not ported)'),
     ('resource_root.cpp makeBootRecord: nameCapacity - 1', '+', 'a record exists only after the factory loader, which '
      'stops both sides before the name is copied'),
     ('resource_root.cpp makeRecord: room - 0x300 - 0x81', '+ 0x81', 'the buffer\'s size is read only by the load, '
@@ -1447,7 +1447,7 @@ BOOT_GAP = ('TEST GAP: reachable, but no case does it (a second, older singleton
             'the first listener registered, which nothing in this story does; a name past 0x40000 characters, which the '
             'harness cannot run)')
 BOOT_WRAP = 'the address of the member is never 0 (an object at 0xFFFFFFDC would wrap)'
-BOOT_LOADER = ('after the loader of the factory (slots +0x10 and +0x14, 0x0049A778 and 0x0049A690, not ported): both sides stop '
+BOOT_LOADER = ('after the loader of the factory into a given resource (slot +0x14, 0x0049A690, not ported): both sides stop '
                'there, so what follows it, and a resource or factory that the loader would put in a list, never runs')
 BOOT_SLOT44 = ('slot +0x44 of the render task (0x0048FDA4) is not ported: the call stops the program on both sides')
 # Reachable and not tested: the largest-buffer branch of 0x001E1228 (its one caller, 0x001E06D0, passes no heap), the
@@ -1499,9 +1499,9 @@ def boot_records(c):
     the boot records the root task registers (0x001E06D0, 0x001E1228, with the resource manager's load 0x0048BB48 and the
     helpers it reaches), on both sides (tests/objects/startup_boot.py): the singleton made in heaps of every size and
     deleted directly, through its heap and with its listeners already gone; the five records by number with names as
-    their callers give them, the root's current slot and heap, up to the factory's loader (0x0049A778, 0x0049A690, not
-    ported), where both sides stop and the blocks written so far are compared; the helpers the lookup branch reaches
-    are called alone with the kind of text it gives them (0x0049B570, 0x00691568, 0x0048B814). Every block written is
+    their callers give them, the root's current slot and heap, up to the factory's loader into the record's resource
+    (0x0049A690, not ported), where both sides stop and the blocks written so far are compared; the helpers the lookup
+    branch reaches are called alone with the kind of text it gives them (0x0049B570, 0x00691568, 0x0048B814). Every block written is
     compared byte for byte."""
     cases = ([(NORMAL, ['bsing %x' % n]) for n in (0x10,0x100,0x1100,0x1140,0x1150,0x1158,0x1160,0x1180,0x11a0,0x1200,0x1300,0x11000,0x11140,0x11160,0x11200,0x12000,0x20000)] + [
      (NORMAL, ['bsing 20000', 'bagain']),
@@ -1718,7 +1718,7 @@ RENDER_WAIVE = (
     _runs(0x0014C0CC, 0x0014C0D8) + _runs(0x0014C0F4, 0x0014C100) + _runs(0x005055F4, 0x00505600) +
     _runs(0x005053E0, 0x0050541C) + _runs(0x004A05B8, 0x004A05C8) + _runs(0x00580B0C, 0x00580B1C) +
     _runs(0x00580C80, 0x00580C84) + _runs(0x0057F3F8, 0x0057F414) +
-    # After the factory loader (0x0049A778) under the resource root's load, which is not ported: every case stops
+    # After a device's read (not ported) under the resource root's load and the factory loader: every case stops
     # there.
     _runs(0x0014BEB8, 0x0014C0AC) + _runs(0x0050512C, 0x00505258) + _runs(0x00504E3C, 0x00504EAC) +
     _runs(0x00504EC0, 0x00504EC0) +
