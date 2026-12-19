@@ -283,8 +283,9 @@ rings of one or two sets for a particle's own set. An emitter's +0xD4 object is 
 
 ## The shapes
 
-`src/game/effect/effect_shapes.cpp`. Five of the 15 in the table at 0x007162E8 are ported: 0 (0x003E83AC), 1
-(0x003E90EC), 4 (0x003E9470), 11 (0x003E9B28) and 12 (0x003EEC6C). Each runs the same frame round its own placing:
+`src/game/effect/effect_shapes.cpp`. Ten of the 15 in the table at 0x007162E8 are ported: 0 (0x003E83AC), 1
+(0x003E90EC), 3 (0x003EAA88), 4 (0x003E9470), 7 (0x003EAE54), 8 (0x003EA164), 9 (0x003EB748), 11 (0x003E9B28), 12
+(0x003EEC6C) and 14 (0x003EA664). Each runs the same frame round its own placing:
 
 - **How many.** The emitter's animated +0x168 times the rate object's +0 is added to what it owes (+0x22C). On its first
   frame (+0 of 0), owing less than one (the bits compared as an integer) but something (a NaN counts) makes it one. The
@@ -315,12 +316,27 @@ rings of one or two sets for a particle's own set. An emitter's +0xD4 object is 
   1), each axis drawn between -1 and 1; else one of three slabs between the core and the corner, chosen
   by its share of the volume, a point drawn in it, and each axis turned round on a draw under one half. Times the size;
   the velocity is outward from the middle at the speed.
+- **3, a disc or ring in xz:** at a turn drawn as for the circle, a distance out drawn so the points spread evenly over
+  the ring's area, from 1 less +0x26C (the share filled from the edge in) out to 1; times the x size and, for z, the
+  z size with the emitter's +0x1C4 (not +0x1C8). The velocity is the same point times the speed, so slower nearer
+  the middle.
+- **7, a sphere filled from its surface in:** shape 4's point, then a distance out from 1 less +0x26C to 1 (its square
+  root of a draw, so denser outward), applied to the position only; the velocity is the unit point times the speed.
+- **8, a cylinder round y:** at a turn drawn as for the circle and a height drawn between -1 and 1, times the size;
+  moving outward in the horizontal plane at the speed.
+- **9, a cylinder filled from its surface in:** as 8, with the distance out drawn as for 3 (the turn's draw, then the
+  distance's, then the height's); the velocity outward at the full speed.
+- **14, a rectangle's edges in xz:** one draw picks the x edges or the z edges, the next which of the two (each the
+  draw's old seed compared as an integer with 0x7FFFFFFF), then two more give a point along it (only the one the
+  edge needs is used); x is the x size, z the z size with the emitter's +0x1C4. The velocity is outward from the
+  middle in the horizontal plane at the speed.
 - **12, a line along z:** x and y 0; z drawn along the length (the z size), less half of the length plus +0x280's share
   of it (so centered when +0x280 is 0); the velocity (0, 0, speed).
 
 **The tests.** `effect_shapes` calls each shape on the start's scenes with a ring of particles (some in use), a +0xD4
 object, the counts owed drawn (none, fewer than none, by distance, NaN), sizes of 0, cores of 0 and 1, caps on +y,
-on -y and turned, and pushes. Both starts run for real under it; the original's stack under each 0x003E728C is cleared
+on -y and turned, rectangles of no size, draws of exactly 0 under a square root (seeds stepped back from 0), and
+pushes. Both starts run for real under it; the original's stack under each 0x003E728C is cleared
 as ours has it (below).
 
 ## Departures
@@ -341,11 +357,12 @@ All are FIX (A) in `docs/fixes.md`:
   particles whose list ends before the old head): the original faults.
 - A shape with no +0xD4 object, or no system at 0x00716288, and a particle's own set with no system or for an emitter
   whose group is past the 64 lists: the original faults or writes past the lists; ours stops.
-- Shape 11 with a particle at the very middle of its box (a size of 0): the original skips making the direction unit
-  length and uses what three VFP registers held (left by its set-up or the last particle's start); ours uses 0.
+- Shape 11 with a particle at the very middle of its box (a size of 0), and shape 14 at the middle of its rectangle:
+  the original skips making the direction unit length and uses what three (two) VFP registers held (left by its
+  set-up or the last particle's start); ours uses 0.
 
 ## Not ported here
 
 - What sends a GPU block's records (0x0060226C and the GSP request queue under it) and the cache flush: there is no
   GSP on a PC, and the renderer is handed the bytes and the records instead (docs/fixes.md).
-- Shapes 2, 3, 5 to 10, 13 and 14, and what calls the emitter update each frame.
+- Shapes 2, 5, 6, 10 and 13, and what calls the emitter update each frame.

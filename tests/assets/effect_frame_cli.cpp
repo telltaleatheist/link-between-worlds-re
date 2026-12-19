@@ -780,13 +780,15 @@ int main() {
             else if (fn == "simple")
                 startSimpleParticle(static_cast<EmitterSlot*>(t), static_cast<ParticleSlot*>(gScene.at(arg).host));
             else if (fn == "shape") {
-                static ParticleSlot* (*const kShapes[])(EmitterSlot*) = {emitPoint, emitCircle, emitSphere, emitBox,
-                                                                        emitLine};
-                static const uint32_t kIndex[] = {0, 1, 4, 11, 12};
+                static ParticleSlot* (*const kShapes[])(EmitterSlot*) = {
+                    emitPoint, emitCircle, emitDisc, emitSphere, emitBall, emitCylinder, emitTube, emitBox, emitLine,
+                    emitRectangle};
+                static const uint32_t kIndex[] = {0, 1, 3, 4, 7, 8, 9, 11, 12, 14};
+                const size_t n = sizeof kIndex / sizeof kIndex[0];
                 size_t i = 0;
-                while (i < 5 && kIndex[i] != arg)
+                while (i < n && kIndex[i] != arg)
                     ++i;
-                if (i == 5)
+                if (i == n)
                     fail("no ported shape " + hex(arg));
                 gCalls.push_back("P" + hex(addressOf(kShapes[i](static_cast<EmitterSlot*>(t)))));
             }

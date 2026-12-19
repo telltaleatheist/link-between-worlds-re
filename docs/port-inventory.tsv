@@ -13224,17 +13224,17 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E9470	1712	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/game/effect/effect_shapes.cpp albw::effect::emitSphere	effect_shapes		
 003E9B20	8	honest	src/work5/templater/gen/func_003E9B20.cpp	graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/work5/templater/gen/func_003E9B20.cpp (upstream source, built natively)	upstream_graphics_code_1		free
 003E9B28	1596	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/game/effect/effect_shapes.cpp albw::effect::emitBox	effect_shapes		
-003EA164	960	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				
+003EA164	960	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/game/effect/effect_shapes.cpp albw::effect::emitCylinder	effect_shapes		
 003EA524	4	honest	src/work8/lead/matched_1020/003EA524.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_frame.cpp albw::effect::releaseParticle	effect_frame_lists		free
 003EA528	316	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_frame.cpp albw::effect::releaseParticle	effect_frame_lists,effect_frame_update		
-003EA664	932	unmatched		graphics-code	sandwich: 1 unlabelled between 003EA528 and 003EAA08				
+003EA664	932	unmatched		graphics-code	sandwich: 1 unlabelled between 003EA528 and 003EAA08	src/game/effect/effect_shapes.cpp albw::effect::emitRectangle	effect_shapes		
 003EAA08	128	honest	src/work8/lead/matched_1020/003EAA08.c	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
-003EAA88	972	unmatched		graphics-code	sandwich: 2 unlabelled between 003EAA08 and 003EB564				
-003EAE54	1808	unmatched		graphics-code	sandwich: 2 unlabelled between 003EAA08 and 003EB564				
+003EAA88	972	unmatched		graphics-code	sandwich: 2 unlabelled between 003EAA08 and 003EB564	src/game/effect/effect_shapes.cpp albw::effect::emitDisc	effect_shapes		
+003EAE54	1808	unmatched		graphics-code	sandwich: 2 unlabelled between 003EAA08 and 003EB564	src/game/effect/effect_shapes.cpp albw::effect::emitBall	effect_shapes		
 003EB564	472	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
 003EB73C	8	honest	src/work5/templater/gen/func_003EB73C.cpp	graphics-code	sandwich: 3 unlabelled between 003EB564 and 003EBB60	src/work5/templater/gen/func_003EB73C.cpp (upstream source, built natively)	upstream_graphics_code_1		free
 003EB744	4	honest	src/work7/ds7/hid_empty.cpp	graphics-code	sandwich: 3 unlabelled between 003EB564 and 003EBB60	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_graphics_code_1		free
-003EB748	1048	unmatched		graphics-code	sandwich: 3 unlabelled between 003EB564 and 003EBB60				
+003EB748	1048	unmatched		graphics-code	sandwich: 3 unlabelled between 003EB564 and 003EBB60	src/game/effect/effect_shapes.cpp albw::effect::emitTube	effect_shapes		
 003EBB60	428	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
 003EBD0C	168	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
 003EBDB4	132	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				

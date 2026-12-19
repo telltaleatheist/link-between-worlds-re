@@ -61,15 +61,10 @@ float curveValue(const EffectCurve* curve, float time) {
 namespace {
 
 ParticleSlot* shapeNotPorted2(EmitterSlot*) { notPorted(0x003EC2CC); }
-ParticleSlot* shapeNotPorted3(EmitterSlot*) { notPorted(0x003EAA88); }
 ParticleSlot* shapeNotPorted5(EmitterSlot*) { notPorted(0x003EC6A4); }
 ParticleSlot* shapeNotPorted6(EmitterSlot*) { notPorted(0x003ECD88); }
-ParticleSlot* shapeNotPorted7(EmitterSlot*) { notPorted(0x003EAE54); }
-ParticleSlot* shapeNotPorted8(EmitterSlot*) { notPorted(0x003EA164); }
-ParticleSlot* shapeNotPorted9(EmitterSlot*) { notPorted(0x003EB748); }
 ParticleSlot* shapeNotPorted10(EmitterSlot*) { notPorted(0x003EE804); }
 ParticleSlot* shapeNotPorted13(EmitterSlot*) { notPorted(0x003EBE38); }
-ParticleSlot* shapeNotPorted14(EmitterSlot*) { notPorted(0x003EA664); }
 
 // One emission through the table at 0x007162E8. Its 16th word is -1: an index of 15 calls that address and faults.
 // FIX (A): an index past the table stops ours (the original would call whatever word it read).
@@ -166,9 +161,9 @@ uint32_t drawSeed(EmitterSlot* e) {
 }
 
 ParticleSlot* (*gEmitShapes[kEmitShapes])(EmitterSlot*) = {
-    emitPoint,        emitCircle,       shapeNotPorted2,  shapeNotPorted3,  emitSphere,
-    shapeNotPorted5,  shapeNotPorted6,  shapeNotPorted7,  shapeNotPorted8,  shapeNotPorted9,
-    shapeNotPorted10, emitBox,          emitLine,         shapeNotPorted13, shapeNotPorted14,
+    emitPoint,        emitCircle,       shapeNotPorted2,  emitDisc,         emitSphere,
+    shapeNotPorted5,  shapeNotPorted6,  emitBall,         emitCylinder,     emitTube,
+    shapeNotPorted10, emitBox,          emitLine,         shapeNotPorted13, emitRectangle,
 };
 
 // 0x003EA528

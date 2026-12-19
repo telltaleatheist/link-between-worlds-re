@@ -338,11 +338,24 @@ def shape_scene(rng, shape):
     scene.put(d, 0x310, 'I', rng.choice([0, 0, bits(rng.uniform(-2, 2)), rng.choice(SHAPE_ODD)]))
     floats(scene, s, 0x220, 3, -2, 3)
     floats(scene, s, 0x23C, 1, -2, 3)
-    if shape == 11:
-        # Its x somewhere: a box at its very middle reads what registers held (docs/fixes.md), drawn only below.
+    if shape in (11, 14):
+        # Its x somewhere: a box or rectangle at its very middle reads what registers held (docs/fixes.md), drawn
+        # only below.
         scene.put(d, 0x254, 'f', rng.choice([-1, 1]) * rng.uniform(0.5, 4))
         scene.put(s, 0x220, 'f', rng.uniform(0.2, 3))
         scene.put(e, 0x1C0, 'f', rng.choice([-1, 1]) * rng.uniform(0.2, 3))
+    if shape == 14 and rng.random() < 0.1:
+        # A rectangle of no size: one particle, no speed, the two registers the original reads there (the set's z
+        # scale times the data's z size, and the emitter's +0x1C0) positive or +0.
+        scene.put(e, 0, 'i', 1)
+        scene.put(e, 0x22C, 'I', 0)
+        scene.put(e, 0x168, 'f', 1.0)
+        scene.put(rate, 0, 'f', 1.0)
+        scene.put(d, 0x254, '3I', 0, 0, 0)
+        scene.put(e, 0x1A4, 'I', 0)
+        scene.put(s, 0x23C, 'f', rng.uniform(0, 3))
+        scene.put(s, 0x228, 'f', rng.uniform(0.1, 3))
+        scene.put(e, 0x1C0, 'f', rng.uniform(0.1, 3))
     if shape == 11 and rng.random() < 0.1:
         # A box of no size: every particle at the middle. One particle, no speed, the registers the original reads
         # there (docs/fixes.md) left by the set-up as positive numbers.
@@ -356,16 +369,38 @@ def shape_scene(rng, shape):
         for k in range(3):
             scene.put(e, 0x1C0 + 4 * k, 'f', rng.uniform(0.1, 3))
             scene.put(s, 0x220 + 4 * k, 'f', rng.uniform(0.1, 3))
+    if shape in (3, 7, 9) and rng.random() < 0.05:
+        # A draw of exactly 0 (an old seed of 0) where the shape takes a square root: the radius of a disc or tube
+        # filled to its middle (its second draw), or how far out in a ball (its third).
+        scene.put(d, 0x17F, 'B', 0)
+        scene.put(d, 0x182, 'B', 0)
+        if shape != 7:
+            scene.put(d, 0x26C, 'f', 1.0)
+        scene.put(e, 0x88, 'I', seed_before(0, 1 if shape != 7 else 2))
+    if shape == 14 and rng.random() < 0.15:
+        # The first particle's edge on the line between the halves: an old seed of 0x7FFFFFFF or one below, for the
+        # first draw (which edges) or the second (which of the two).
+        scene.put(e, 0x88, 'I', seed_before(rng.choice([0x7FFFFFFF, 0x7FFFFFFE]), rng.choice([0, 1])))
     scene.put(d, 0x250, 'i', shape)
     scene.arg = shape
     return scene, e
+
+
+def seed_before(seed, steps):
+    """The emitter seed that many steps before `seed` (the step is seed * 0x41C64E6D + 0x3039)."""
+    inverse = pow(0x41C64E6D, -1, 1 << 32)
+    for _ in range(steps):
+        seed = (seed - 0x3039) * inverse & 0xFFFFFFFF
+    return seed
 
 
 SHAPE_WAIVE = [
     ('the push\'s direction is (0, 0, 0) only when drawn and both its draws give exactly a half: the seeds s with '
      'float(s) = 2^31 are 2^31 - 64 to 2^31 + 128, and none of the 193 is followed by one of them',
      [(a, 'held') for a in (0x3E85CC, 0x3E85D0, 0x3E85D4, 0x3E939C, 0x3E93A0, 0x3E93A4, 0x3E9A74, 0x3E9A78,
-                            0x3E9A7C, 0x3EA0C0, 0x3EA0C4, 0x3EA0C8, 0x3EEE6C)]),
+                            0x3E9A7C, 0x3EA0C0, 0x3EA0C4, 0x3EA0C8, 0x3EEE6C, 0x3EA450, 0x3EA454, 0x3EA458,
+                            0x3EA94C, 0x3EA950, 0x3EA954, 0x3EAD80, 0x3EAD84, 0x3EAD88, 0x3EB4B8, 0x3EB4BC,
+                            0x3EB4C0, 0x3EBA8C, 0x3EBA90, 0x3EBA94)]),
     ('shape 0 puts its particles at the static zeros, so the push always draws its direction',
      [(0x3E8564, 'held')])]
 
@@ -375,7 +410,7 @@ def shapes(c):
     rng = random.Random(0x3E83AC)
     tables = random_tables(rng)
     cases = []
-    for _ in range(4000):
+    for _ in range(5000):
         shape = rng.choice(sorted(tf.SHAPE_FNS))
         scene, e = shape_scene(rng, shape)
         cases.append((scene, 'shape', e, 1))

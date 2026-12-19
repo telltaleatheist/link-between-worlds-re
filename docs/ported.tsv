@@ -3266,3 +3266,8 @@ address	status	ported_where	reaching_tests	story	note
 003E9470	full	src/game/effect/effect_shapes.cpp albw::effect::emitSphere	effect_shapes	ALBW-173	shape 4, decompiled by hand from the machine code; against the original on drawn scenes (effect_shapes)
 003E9B28	full	src/game/effect/effect_shapes.cpp albw::effect::emitBox	effect_shapes	ALBW-173	shape 11, decompiled by hand from the machine code; against the original on drawn scenes (effect_shapes)
 003EEC6C	full	src/game/effect/effect_shapes.cpp albw::effect::emitLine	effect_shapes	ALBW-173	shape 12, decompiled by hand from the machine code; against the original on drawn scenes (effect_shapes)
+003EAA88	full	src/game/effect/effect_shapes.cpp albw::effect::emitDisc	effect_shapes	ALBW-174	shape 3, decompiled by hand from the machine code; against the original on drawn scenes (effect_shapes)
+003EAE54	full	src/game/effect/effect_shapes.cpp albw::effect::emitBall	effect_shapes	ALBW-174	shape 7, decompiled by hand from the machine code; against the original on drawn scenes (effect_shapes)
+003EA164	full	src/game/effect/effect_shapes.cpp albw::effect::emitCylinder	effect_shapes	ALBW-174	shape 8, decompiled by hand from the machine code; against the original on drawn scenes (effect_shapes)
+003EB748	full	src/game/effect/effect_shapes.cpp albw::effect::emitTube	effect_shapes	ALBW-174	shape 9, decompiled by hand from the machine code; against the original on drawn scenes (effect_shapes)
+003EA664	full	src/game/effect/effect_shapes.cpp albw::effect::emitRectangle	effect_shapes	ALBW-174	shape 14, decompiled by hand from the machine code; against the original on drawn scenes (effect_shapes)
