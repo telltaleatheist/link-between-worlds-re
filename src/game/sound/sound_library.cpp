@@ -53,6 +53,8 @@ public:
     void attachStream(StreamSoundHandle&, const SoundHandle&) override { notPorted(0x00409BC8); }
     void setTrackVolume(LibrarySound&, uint32_t, float, int32_t) override { notPorted(0x0040ECC8); }
     void detachStream(StreamSoundHandle&) override { notPorted(0x00409B8C); }
+    void setVolume(LibrarySound&, float, int32_t) override { notPorted(0x0040E1BC); }
+    int32_t streamPosition(const LibrarySound&) override { notPorted(0x0056A1C0); }
     uint32_t sound3DWorkSize(Part10C51C&) override { notPorted(0x00408F50); }
     bool startSound3D(Part10C51C&, void*, uint32_t) override { notPorted(0x00408EC4); }
 };

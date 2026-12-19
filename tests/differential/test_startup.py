@@ -1591,7 +1591,13 @@ SCMD_ROOTS = [(0x0032178C, 0x24), (0x003217B0, 0x50), (0x00321738, 0x54), (0x003
               (0x00540980, 228), (0x00296784, 192), (0x002973C4, 36), (0x002944C4, 72), (0x00295ABC, 148),
               (0x00296434, 96), (0x002960B4, 172), (0x002968E0, 172), (0x00296844, 148), (0x0029699C, 148),
               (0x0058791C, 84), (0x00294D18, 176), (0x005568B0, 12), (0x004EB970, 112), (0x004EBFFC, 104),
-              (0x00320E80, 60), (0x00257A40, 40), (0x00547224, 120), (0x00259354, 52), (0x0048BCBC, 28)]
+              (0x00320E80, 60), (0x00257A40, 40), (0x00547224, 120), (0x00259354, 52), (0x0048BCBC, 28),
+              (0x00257A68, 1012), (0x0025808C, 320), (0x002583E4, 316), (0x0025862C, 332), (0x00258890, 264),
+              (0x00258B6C, 252), (0x002585A0, 140), (0x002587A8, 136), (0x0025915C, 88), (0x002589F8, 308),
+              (0x004EB908, 104), (0x004EC66C, 36), (0x00296D28, 72), (0x00540448, 8), (0x00540450, 56),
+              (0x00588090, 24), (0x005883E8, 16), (0x0025A64C, 8), (0x00296B84, 8), (0x00296B8C, 68),
+              (0x0031D8C4, 8), (0x0031D8CC, 332), (0x005841A8, 48), (0x0052FCA4, 112), (0x0037C550, 36),
+              (0x00588BE4, 12), (0x00584B1C, 120), (0x0048BD2C, 20), (0x0048BCF4, 28)]
 
 
 def _before_stops(code, start, size):
@@ -1927,6 +1933,115 @@ def sound_commands(c):
               one(p5, *demo, 'smove 0 0', 'sm3h 0 5', 'scmd 2 0', 'scmd 2 5'),
               one(p5, *demo, 'scmd 2 0'), one(p5, *demo, 'scmd 2 5'),
               one(POPEN % 0xFFFFFFFF, *demo, 'scmd 2 0', 'scmd 4 0', 'scmd 7 0', 'scmd a 0')]
+    # The third machine's per-frame handlers (docs/sound.md, "The third machine's handlers"), each called alone on
+    # machine 0 (1 for EventTriforce) with a stream sound in its handle. The actor kinds ('ka', 'kb', 'kz') and the
+    # credits' stream points are read from the player's code.bin; the points are passed (0x7FFFFFFF) or not (0).
+    h = [p5, 'ssnd 0 0 1', 'sm3h 0 5']
+    # Race: at 0.75 (then past step 0), below it, the race over (+0x70 9), no race object
+    cases += [one(*h, 'srace 0 64 0 4b', 'sm3x 0 25915c', 'sm3x 0 25915c'), one(*h, 'srace 0 64 0 4a', 'sm3x 0 25915c'),
+              one(*h, 'srace 9 64 0 64', 'sm3x 0 25915c'), one(*h, 'srace ffffffff', 'sm3x 0 25915c')]
+    # DungionCastle: the first machine in state 30 or not, Link's +0x1C value below 1.0 (a negative one too) or not, the
+    # room's music and the stopped name found or not
+    dc = [*h, 'slab x', 'bsing 4000', *_room(8, 0), 'slink 1 0']
+    cases += [one(*dc, 'sm1w 3c 1e', 'slinkh 3f000000', 'smove 1 0', 'sm3h 1 6', 'smove 2 0', 'sm3h 2 5', 'smove 3 1',
+                  'sm3h 3 6', 'smove 4 1', 'sm3h 4 5', 'smove 5 2', 'sm3h 5 6', 'smove 6 2', 'sm3h 6 5', 'sm3x 0 2585a0'),
+              one(*dc, 'sm1w 3c 1e', 'slinkh 3f000000', 'smove 3 1', 'sm3h 3 6', 'sm3 3 44 1', 'smove 4 1', 'sm3h 4 5',
+                  'sm3 4 44 1', 'smove 5 2', 'sm3h 5 6', 'sm3 5 44 1', 'smove 6 2', 'sm3h 6 5', 'sm3 6 44 1',
+                  'sm3x 0 2585a0'),
+              one(*dc, 'sm1w 3c 1e', 'slinkh 3f800000', 'sm3x 0 2585a0'),
+              one(*dc, 'sm1w 3c 1e', 'slinkh bf800000', 'sm3x 0 2585a0'),
+              one(*dc, 'sm1w 3c 1d', 'slinkh 3f000000', 'sm3x 0 2585a0'),
+              one(POPEN % 0xFFFFFFFF, 'ssnd 0 0 1', 'sm3h 0 5', *dc[3:], 'sm1w 3c 1e', 'slinkh 3f000000',
+                  'sm3x 0 2585a0'),
+              one(*dc, 'sm1w 3c 1e', 'sm3x 0 2585a0'), one(*h, 'slink 0 0', 'sm1w 3c 1e', 'sm3x 0 2585a0')]
+    # EventTriforce: Link's +0x1C value at and around 8.0 and 18.0, NaN and -inf; the 15th music name playing held (machine
+    # 0) or not through steps 0 to 2; no sound in the handle; a name the archive lacks; no Link, no +0x1C
+    tri = [p5, 'ssnd 0 0 1', 'slink 1 0', 'smove 1 1', 'sm3h 1 6']
+    held = ['smove 0 0', 'sm3 0 6a 1', 'sm3h 0 5']
+    cases += [one(*tri, 'slinkh %s' % v, 'sm3x 1 25862c')
+              for v in ('41a00000', '41900001', '41900000', '41400000', '41000001', '41000000', '40000000', '7fc00000',
+                        'ff800000', '80000000')]
+    cases += [one(*tri, *held, 'slinkh 41400000', 'sm3x 1 25862c', 'sm3x 1 25862c', 'sm3 0 6a 0', 'sm3x 1 25862c',
+                  'sm3x 1 25862c'),
+              one(p5, 'slink 1 0', *held, 'slinkh 40000000', 'sm3x 1 25862c'),
+              one(POPEN % 0xFFFFFFFF, *tri[1:], 'slinkh 40000000', 'sm3x 1 25862c', 'sm3 1 3c 1', 'sm3x 1 25862c'),
+              one(*tri, 'sm3x 1 25862c'), one(*tri, 'slink 0 0', 'sm3x 1 25862c')]
+    # BossMediumGanon2nd and its event: past step 1 or not; no stream; the stream before the point, at it and around
+    # the 0x442 samples after each period; a negative position and the largest; the name lacking; +0x1A4 clear
+    boss = [*h, 'slab x', 'bsing 4000', 'sscene 0', 'sm3 0 3c 1']
+    for f, ps in (('258890', ('1000', '33980', '39a63', '39e63', '39da4', '39da5', 'fffffffb', '7fffffff')),
+                  ('258b6c', ('ffffff00', '0', '2a9f', '2ee0', '2ee1', '7fffffff'))):
+        cases += [one(*boss, 'spos %s' % p, 'sm3x 0 %s' % f) for p in ps]
+        cases += [one(*boss, 'sm3 0 3c 0', 'sm3x 0 %s' % f), one(*boss, 'ssnd 0 0 0', 'sm3x 0 %s' % f, 'sm3x 0 %s' % f),
+                  one(POPEN % 0xFFFFFFFF, *boss[1:], 'ssnd 0 0 0', 'sm3x 0 %s' % f),
+                  one(*boss, 'sm2w 1a4 0', 'ssnd 0 0 0', 'sm3x 0 %s' % f)]
+    # 0x002589F8: +0x67 clear; no demo and the engine's +0x25 not 3 (back to state 0); close enough; too far ahead
+    # (counted, with and without `count`, the 15th); paused (+0x65, +0x66, the archive player's +0x148); the largest
+    # rate and frame count (the products wrap); no sound to let go; no engine
+    lp = [*h, 'bsing 4000', 'sm3 0 67 1']
+    close = ['sdemo 1', 'sm3 0 62 3c', 'ssysw 68 3c']
+    cases += [one(*h, 'sm3l 0 0 1'), one(*lp, 'seng 0', 'sm3st 0 2', 'sm3l 0 0 1'),
+              one(*lp, *close, 'sm3l 0 3d 1', 'sm3l 0 3d 1'), one(*lp, *close, 'sm3l 0 3e 1'),
+              one(*lp, *close, 'sm3l 0 3f 1', 'sm3l 0 64 0', 'sm3l 0 64 1'),
+              one(*lp, 'seng 3', 'sm3 0 62 3c', 'ssysw 68 3c', 'sm3 0 5c e', 'sm3l 0 64 1'),
+              one(*lp, 'sdemo 1', 'sm3 0 65 1', 'sm3l 0 7fffffff 1', 'sm3l 0 0 1'),
+              one(*lp, 'sdemo 1', 'sm3 0 66 1', 'sm3l 0 7fffffff 1', 'sm3l 0 0 1'),
+              one(*lp, 'sdemo 1', 'sp24 1', 'sm3l 0 7fffffff 1', 'sm3l 0 0 1'),
+              one(*lp, 'sdemo 1', 'sm3 0 62 ffff', 'ssysw 68 80000000', 'sm3 0 54 1', 'sm3l 0 80000000 1',
+                  'sm3l 0 7fffffff 1'),
+              one(p5, 'bsing 4000', 'sm3 0 67 1', 'seng 0', 'sm3l 0 0 1'), one(*h, 'sm3 0 67 1', 'sm3l 0 0 1')]
+    # DemoFrameCheck: no stream; the stream gone back past +0x58 with +0x6B set, +0x50 after +0x58, not gone back;
+    # with the loop's check
+    df = list(h)
+    cases += [one(*df, 'ssnd 0 0 0', 'sm3x 0 2587a8'),
+              one(*df, 'spos 100', 'sm3x 0 2587a8', 'sm3 0 6b 1', 'spos 80', 'sm3x 0 2587a8'),
+              one(*df, 'sm3 0 6b 1', 'sm3 0 50 200', 'sm3 0 58 100', 'spos 80', 'sm3x 0 2587a8'),
+              one(*df, 'sm3 0 6b 1', 'sm3 0 58 100', 'spos 100', 'sm3x 0 2587a8'),
+              one(*df, 'bsing 4000', 'sdemo 1', 'sm3 0 67 1', 'spos 100', 'sm3x 0 2587a8')]
+    # StaffCredit: the engine's +0x25 not 3; no scene; no +0x14; the credits in state 3 with +0x169 set past the
+    # point (moved to 4, then not again), before it, +0x169 clear, at the last point and past the twelve; no stream
+    sc = [*h, 'bsing 4000', 'sm3st 0 2']
+    cr = [*sc, 'seng 3', 'sscene 0']
+    cases += [one(*sc, 'seng 0', 'sm3x 0 2583e4'), one(*sc, 'seng 3', 'sscene ffffffff', 'sm3x 0 2583e4'),
+              one(*cr, 'sm3x 0 2583e4'),
+              one(*cr, 'scred 3 1', 'spos 7fffffff', 'sm3x 0 2583e4', 'sm3x 0 2583e4'),
+              one(*cr, 'scred 3 1', 'spos 0', 'sm3x 0 2583e4'),
+              one(*cr, 'scred 3 0', 'spos 7fffffff', 'sm3x 0 2583e4'),
+              one(*cr, 'scred 3 1', 'sm3 0 3c b', 'spos 7fffffff', 'sm3x 0 2583e4'),
+              one(*cr, 'scred 3 1', 'sm3 0 3c c', 'spos 7fffffff', 'sm3x 0 2583e4'),
+              one(*cr, 'ssnd 0 0 0', 'scred 3 1', 'sm3x 0 2583e4'), one(*h, 'sm3x 0 2583e4'),
+              one(*cr, 'scred 3 1', 'sm3 0 6b 1', 'sm3 0 58 100', 'spos 80', 'sm3x 0 2583e4'),
+              one(*cr, 'scred 3 1', 'sm3 0 6b 1', 'sm3 0 50 200', 'sm3 0 58 100', 'spos 80', 'sm3x 0 2583e4'),
+              one(*cr, 'scred 3 1', 'sm3 0 6b 1', 'sm3 0 58 100', 'spos 100', 'sm3x 0 2583e4')]
+    # EventZora: no save object; +0x44 set with +0x60's bit 1: the actor counted by +0x2E0, by Link's +0x2C or by the
+    # virtual (yes, no), another kind, a null slot, an actor passed over, no actors, Link with no +0x2C, no world;
+    # then +0x60 2; +0x44 clear with +0x60 2 (crossed back, then not again) and 1
+    zw = ['sworld 0']
+    cases += [one(*h, 'ssave ffffffff', 'sm3x 0 25808c'),
+              one(*h, 'ssave 1', *zw, 'sactor 0 kz 0 2 0', 'sm3x 0 25808c', 'sm3x 0 25808c'),
+              one(*h, 'ssave 1', *zw, 'sactor 0 5 0 2 0', 'sactor 2', 'sactor 0 kz 1 2 0', 'sm3x 0 25808c'),
+              one(*h, 'ssave 1', 'ssavev 0', *zw, 'sactor 0 kz 0 0 7', 'sm3x 0 25808c'),
+              one(*h, 'ssave 1', 'ssavev 1', *zw, 'sactor 1 kz 0 0 7', 'sm3x 0 25808c'),
+              one(*h, 'ssave 1', 'slink 1 0', 'slinkc 7', *zw, 'sactor 0 kz 0 0 7', 'sm3x 0 25808c'),
+              one(*h, 'ssave 1', 'ssavev 0', 'slink 1 0', 'slinkc 8', *zw, 'sactor 0 kz 0 0 7', 'sm3x 0 25808c'),
+              one(*h, 'ssave 1', 'slink 1 0', *zw, 'sactor 0 kz 0 0 7', 'sm3x 0 25808c'),
+              one(*h, 'ssave 1', *zw, 'sm3x 0 25808c'), one(*h, 'ssave 1', 'sworld ffffffff', 'sm3x 0 25808c'),
+              one(*h, 'ssave 1', 'sm3 0 60 2', 'sm3x 0 25808c'),
+              one(*h, 'ssave 0', 'sm3 0 60 2', 'sm3 0 6c 1', 'sm3x 0 25808c', 'sm3x 0 25808c')]
+    # BardSong: no world; one of its two actors or none; both with no save object; +0x44 set: the first counted, the
+    # second counted (of the class or not, when it is not taken as none); +0x60 2; +0x44 clear with +0x60 2 and 1.
+    # Each ends at the actor's sound (0x001507D8, not ported) once both actors are there.
+    bw = ['sworld 0', 'sactor 1 ka 0 0 0', 'sactor 1 kb 0 0 0']
+    cases += [one(*h, 'sworld ffffffff', 'sm3x 0 257a68'), one(*h, 'sworld 0', 'sactor 1 ka 0 0 0', 'sm3x 0 257a68'),
+              one(*h, 'sworld 0', 'sactor 1 kb 0 0 0', 'sm3x 0 257a68'), one(*h, 'sworld 0', 'sm3x 0 257a68'),
+              one(*h, 'ssave ffffffff', *bw, 'sm3x 0 257a68'),
+              one(*h, 'ssave 1', 'slink 0 0', 'ssavev 0', 'sworld 0', 'sactor 0 ka 0 0 0', 'sactor 1 kb 0 2 0',
+                  'sm3x 0 257a68'),
+              one(*h, 'ssave 1', 'slink 0 0', 'ssavev 0', 'sworld 0', 'sactor 0 ka 0 0 0', 'sactor 0 kb 0 2 0',
+                  'sm3x 0 257a68'),
+              one(*h, 'ssave 1', 'sworld 0', 'sactor 0 ka 0 2 0', 'sactor 0 kb 0 0 0', 'sm3x 0 257a68'),
+              one(*h, 'ssave 1', 'sm3 0 60 2', *bw, 'sm3x 0 257a68'),
+              one(*h, 'ssave 0', 'sm3 0 60 2', *bw, 'sm3x 0 257a68'), one(*h, 'ssave 0', *bw, 'sm3x 0 257a68')]
     startup_run.run(c, 'startup_sound_commands', cases, waive=SCMD_WAIVE, functions=_scmd_functions())
 
 
@@ -1935,11 +2050,6 @@ SCMD_EMPTY = [(0x00296A90, 'held'), (0x00296DD8, 'failed'), (0x00296DDC, 'failed
               (0x00296ED8, 'held'), (0x00296F90, 'held')]
 # 0x00296A40's index test against the five lists: it runs over the first three only.
 SCMD_THREE = [(0x00296A54, 'failed'), (0x00296A6C, 'failed'), (0x00296A78, 'failed')]
-# 0x00296D70's one ported caller (0x002972A0) passes `which` -1 and the mask 0x10000: the which test (0x00537E04)
-# and the mask's test of each machine are not reached, nor the end's jump for a mask with bit 4.
-SCMD_CALLER = [(0x00296D88, 'failed'), (0x00296D8C, 'held'), (0x00296DE8, 'failed'), (0x00296DEC, 'run'),
-               (0x00296DF0, 'run'), (0x00296DF4, 'run'), (0x00296E08, 'failed'), (0x00296E0C, 'run'),
-               (0x00296E10, 'run'), (0x00296E14, 'run'), (0x00296E18, 'run'), (0x00297094, 'run')]
 # 0x0025B970's walk of the ring's list: its one caller (0x0025BDA4) returns before it for the id 0xFFFFFFFF, so the id
 # test never fails; and the walk's end is reached only after 0x0052EF04 (a stop) or with a count above 0 and the list
 # empty (as SCMD_EMPTY).
@@ -1967,14 +2077,6 @@ SCMD_TEXT = [(0x002571EC, 'failed'), (0x002571F0, 'run'), (0x002571F8, 'failed')
              (0x0069182C, 'held'), (0x0069185C, 'failed'), (0x00691860, 'failed'), (0x00691864, 'run')]
 # The second machine keeps three nodes (0x00107018): 0x0029740C's test for a second one never fails.
 SCMD_NODES = [(0x0029742C, 'failed'), (0x00297434, 'failed'), (0x0029743C, 'held')]
-# 0x00296D70's test of `which` (see SCMD_CALLER).
-SCMD_AFTER = [(0x00296DF8, 'run'), (0x00296DFC, 'run'), (0x00296E00, 'run')]
-# 0x00296D70's second and third lists: the which and mask tests (as SCMD_CALLER), and the mask's bit 4 at the end.
-SCMD_LISTS = [(0x00296EF4, 'failed'), (0x00296F2C, 'failed'), (0x00296FAC, 'failed'), (0x00297044, 'failed'),
-              (0x00297090, 'failed')] + \
-    [(pc, 'run') for pc in list(range(0x00296EF8, 0x00296EFC, 4)) + list(range(0x00296F10, 0x00296F28, 4)) +
-     list(range(0x00296F30, 0x00296F40, 4)) + [0x00296FB0] + list(range(0x00297028, 0x00297040, 4)) +
-     list(range(0x00297048, 0x00297058, 4))]
 # 0x00294404 reads +0x1A4 again after the name's id; nothing between changes it.
 SCMD_PLAY = [(0x002944A8, 'held')]
 # A handle that holds a sound has one (as SCMD_HELD), in 0x00258520 and 0x00258CF4.
@@ -2003,8 +2105,25 @@ SCMD_MACHINE2 = [(0x003218B4, 'failed'), (0x003218B8, 'failed'), (0x005409C0, 'h
                  (0x002967D0, 'failed'), (0x002967E0, 'failed'), (0x00296460, 'failed'), (0x00296464, 'failed'),
                  (0x00296468, 'held'), (0x00294DA8, 'failed'), (0x00320E84, 'held'), (0x00320EA4, 'failed'),
                  (0x00320EA8, 'held'), (0x00320EAC, 'failed')]
-SCMD_WAIVE = SCMD_MACHINE2 + SCMD_EMPTY + SCMD_THREE + SCMD_CALLER + SCMD_RING + SCMD_EMPTY2 + SCMD_STOPPERS + SCMD_HELD + \
-    SCMD_TEXT + SCMD_NODES + SCMD_AFTER + SCMD_LISTS + SCMD_PLAY + SCMD_HELD2 + SCMD_EMPTY3 + SCMD_STATE + \
+# The third machine's handlers. BardSong's guarded static (0x00725B44) is set only by a run that goes on to 0x001507D8
+# (a stop), so it is never found set, and the guard's acquire (0x00100174) answers 1 with one thread; the second actor
+# is never null once found (0x0052FCA4 passes over null slots). 0x00584B1C's callers test +0x44 before it, and their
+# actors come from 0x0052FCA4, which passes over those with +0x2D7 set. 0x005841A8 starts 0x0052FCA4 at the first slot,
+# never outside the slots. 0x0031D8CC's change of state is StateMgr::changeState inlined: the credits object's
+# handlers are its class's, not ported, so its tables hold none, and nothing sets its logger (+0x10).
+SCMD_MACHINE3 = [(0x00257AE0, 'held'), (0x00257AF0, 'held'), (0x00257B10, 'held'), (0x00584B24, 'failed'),
+                 (0x00584B28, 'held'), (0x00584B40, 'failed'), (0x00584B44, 'run'), (0x00584B48, 'run'),
+                 (0x0052FCBC, 'failed'), (0x0052FCC0, 'failed'), (0x0052FCC4, 'held'), (0x0031D904, 'held'),
+                 (0x0031D910, 'failed'), (0x0031D960, 'failed'), (0x0031D9B8, 'held'), (0x0031D9C8, 'failed')] + \
+    [(a, 'run') for a in range(0x0031D914, 0x0031D940, 4)] + [(a, 'run') for a in range(0x0031D964, 0x0031D9A8, 4)] + \
+    [(a, 'run') for a in range(0x0031D9CC, 0x0031D9FC, 4)]
+# 0x00296D70's two ported callers (0x002972A0, and 0x00296B8C by name) pass the mask 0x10000: the mask's test of each
+# machine in the three lists is not reached, nor the end's jump for a mask with bit 4.
+SCMD_MASK = [(0x00296E08, 'failed'), (0x00296F2C, 'failed'), (0x00297044, 'failed'), (0x00297090, 'failed')] + \
+    [(pc, 'run') for pc in list(range(0x00296E0C, 0x00296E1C, 4)) + list(range(0x00296F30, 0x00296F40, 4)) +
+     list(range(0x00297048, 0x00297058, 4)) + [0x00297094]]
+SCMD_WAIVE = SCMD_MASK + SCMD_MACHINE3 + SCMD_MACHINE2 + SCMD_EMPTY + SCMD_THREE + SCMD_RING + SCMD_EMPTY2 + SCMD_STOPPERS + SCMD_HELD + \
+    SCMD_TEXT + SCMD_NODES + SCMD_PLAY + SCMD_HELD2 + SCMD_EMPTY3 + SCMD_STATE + \
     SCMD_NODES3 + SCMD_FLAG
 
 

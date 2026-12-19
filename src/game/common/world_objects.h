@@ -7,13 +7,27 @@
 
 namespace albw {
 
+class Actor;
+
 // 0x00120B44: the bit an event flag's id has in the flag array, through the game's table at 0x0069BC52 (read from the
 // player's code.bin; docs/saves.md, "The flag array"). Bit 0 is no flag.
 uint32_t flagBit(uint32_t id);
 
+// The object at 0x0070B728's +0x44 (what it is has not been traced).
+class Object0070B728Part44 {
+public:
+    virtual ~Object0070B728Part44() = default;
+    // The virtual +0x2C. Its class's function is not traced: it stops at the call (0x00584B8C).
+    virtual bool checkActor(const Actor& actor);
+};
+
 // The object at 0x0070B728: the live copy of the save's flag array is its +0x48 (docs/saves.md).
 struct Object0070B728 {
-    uint32_t m44 = 0;          // +0x44
+    // 0x00584B1C: false with no +0x44, no actor or an actor passed over (+0x2D7); true when the actor's +0x2E0 has
+    // bit 2 or its +0x2CC is the word Link's object's +0x2C points to; otherwise +0x44's virtual +0x2C's answer.
+    bool checkActor(const Actor* actor);
+
+    Object0070B728Part44* m44 = nullptr;   // +0x44
     uint32_t flags[32] = {};   // +0x48: 1,024 bits
 
     // 0x004CDF40: the flag `id` set or cleared; nothing for an id whose bit is 0.
@@ -73,11 +87,19 @@ struct Object0070FB60 {
         Part40C part40C;   // +0x40C
         uint8_t m598 = 0;  // +0x598
     };
+    struct Part1C {
+        float m04 = 0.0f;   // +0x04
+    };
     struct Part28 {
         float m04 = 1.0f;   // +0x04
     };
+    struct Part2C {
+        uint32_t m00 = 0;   // +0x00
+    };
     Part10* m10 = nullptr;   // +0x10
+    Part1C* m1C = nullptr;   // +0x1C
     Part28* m28 = nullptr;   // +0x28
+    Part2C* m2C = nullptr;   // +0x2C
 
     // 0x00537B38 (falling into 0x00537B48): +0x10's +0x40C's +0x28 as a kind: 2 to 5 give 0 to 3, any other 4.
     int32_t part10Kind() const;

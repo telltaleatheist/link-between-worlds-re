@@ -5,6 +5,8 @@
 
 #include <cstdint>
 
+#include "game/common/state_mgr.h"
+
 namespace albw {
 
 // A room as the room music's choice (0x005382AC) reads it: its kind, its number among those of its kind, and +0x08,
@@ -15,8 +17,27 @@ struct Room {
     int16_t m08 = 0;      // +0x08
 };
 
+// The object at +0x14's +0xF4 (0x0031D8CC asks for it while the staff credits play; what it is has not been traced).
+// Its state machine's handlers are its class's, which is not ported: whoever makes one gives its machine the tables.
+class Object00709DF8PartF4 {
+public:
+    // 0x0031D8CC: in state 3 with +0x169 set, changed to state 4 and true; otherwise false.
+    bool leaveState3();
+
+    StateMgr<Object00709DF8PartF4> state;   // +0x10
+    uint8_t m169 = 0;                       // +0x169
+};
+
+struct Object00709DF8Part14 {
+    // 0x0031D8C4 (falling into 0x0031D8CC): +0xF4's leaveState3.
+    bool leaveState3();
+
+    Object00709DF8PartF4* mF4 = nullptr;   // +0xF4
+};
+
 struct Object00709DF8 {
-    Room room;   // +0x18: the room the game is in
+    Object00709DF8Part14* m14 = nullptr;   // +0x14
+    Room room;                              // +0x18: the room the game is in
 
     static Object00709DF8* sInstance;   // 0x00709DF8
 };

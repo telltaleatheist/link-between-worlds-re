@@ -75,6 +75,24 @@ public:
     bool poolHasSound(uint32_t id);
     // 0x0058791C: whether the pool at +0x3C has the sound the archive names `name` (false when it has no such item).
     bool soundPlays(const sead::SafeString& name);
+    // 0x00540448 (falling into 0x00540450): whether a held machine of the second machine's first list plays the
+    // archive's item `name` (anyHeldPlays); false when there is no such item.
+    bool heldMusicPlays(const sead::SafeString& name);
+    // 0x00588090: whether the first music machine's +0x3C is `value`.
+    bool musicState1Is(uint32_t value);
+    // 0x005883E8: the archive player's (+0x24) byte +0x148, signed.
+    int8_t part24Byte148();
+    // 0x004EB908: the first machine asked for the music the room has (0x0053900C with `flag`), and that played by the
+    // second machine (0x00294404) over `frames`.
+    void playRoomMusicFor(int32_t frames, int32_t flag);
+    // 0x0025A64C (falling into 0x0025A654): the first music machine's +0x58, +0x5C and +0x60 cleared.
+    void clearMusic1Words();
+    // 0x00296B84 (falling into 0x00296B8C): the second machine's machines that play the archive's item `name` stopped
+    // over `frames` (stopMachines, all kinds, held ones too); nothing when there is no such item.
+    void stopMusicNamed(const sead::SafeString& name, int32_t frames);
+    // 0x004EC66C: the archive's item `name` played by the second machine (0x00296D28: playNamed), then the first
+    // machine's playByName (empty).
+    void playMusicNamed(const sead::SafeString& name);
     // 0x00540980 (falling into 0x00540988): the second machine's busy.
     bool musicBusy();
     // 0x00296784 (falling into 0x0029678C): the second machine's markPlaying.

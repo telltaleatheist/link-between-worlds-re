@@ -1,0 +1,68 @@
+// The game's actors as far as the music code asks about them, and the object at the pointer 0x00706E20 that keeps
+// them. What these objects are beyond the members here (the only ones ported code reads) has not been traced
+// (docs/sound.md, "The third machine's handlers").
+#ifndef ALBW_GAME_COMMON_ACTORS_H
+#define ALBW_GAME_COMMON_ACTORS_H
+
+#include <cstdint>
+
+namespace albw {
+
+// The object an actor's +0x2D0 points to.
+struct ActorInfo {
+    uint32_t kind = 0;   // +0x08: the actor's kind (0x00588BE4 reads it)
+};
+
+// An actor. On the 3DS its virtual slot 0 is sead's run-time type check; here that check is C++'s own (dynamic_cast).
+class Actor {
+public:
+    virtual ~Actor() = default;
+
+    // 0x00588BE4: its kind (+0x2D0's +0x08).
+    uint32_t kind() const;
+
+    uint32_t m2CC = 0;              // +0x2CC
+    ActorInfo* info = nullptr;      // +0x2D0
+    uint8_t m2D7 = 0;               // +0x2D7: set, the actor is passed over by the searches and checks
+    uint32_t m2E0 = 0;              // +0x2E0
+};
+
+// The actors of the class whose run-time type is the object at 0x006F64F4 (0x00257A68 asks for it; which class that
+// is has not been traced).
+class Actor006F64F4 : public Actor {};
+
+// What 0x0052FCA4 asks of each actor (an object whose virtual slot 0 answers for an actor).
+class ActorPredicate {
+public:
+    virtual bool test(const Actor& actor) const = 0;
+
+protected:
+    ~ActorPredicate() = default;
+};
+
+// The predicate 0x005841A8 builds (vtable 0x006E5CD0): an actor of the kind.
+class ActorKindIs final : public ActorPredicate {
+public:
+    explicit ActorKindIs(uint32_t kind_) : kind(kind_) {}
+    bool test(const Actor& actor) const override;   // 0x0037C550
+
+    uint32_t kind;   // +0x04
+};
+
+// The object at 0x00706E20 (the world's actors, by what the music code asks of it: not checked).
+struct Object00706E20 {
+    // 0x0052FCA4 on +0x3DBBC: the first slot from `from` whose actor is there, not passed over (+0x2D7) and answers
+    // `pred`; the end when none does, or when `from` is outside the actors.
+    Actor** findIf(Actor** from, const ActorPredicate& pred);
+    // 0x005841A8: the first slot whose actor is of the kind; the end when none is.
+    Actor** findKind(uint32_t kind);
+
+    Actor** begin = nullptr;   // +0x3DBC0
+    Actor** end = nullptr;     // +0x3DBC8
+
+    static Object00706E20* sInstance;   // 0x00706E20
+};
+
+}  // namespace albw
+
+#endif

@@ -981,7 +981,7 @@ void MusicMachine3::enter00257E5C() {
 // 0x0025825C (KinSta's enter): with the object at 0x0070B728 and its +0x44 not 0, +0x60 is 2 and +0x6C set.
 void MusicMachine3::enter0025825C() {
     const Object0070B728* o = Object0070B728::sInstance;
-    if (!o || o->m44 == 0)
+    if (!o || !o->m44)
         return;
     m60 = 2;
     m64[8] = 1;
@@ -990,7 +990,7 @@ void MusicMachine3::enter0025825C() {
 // 0x00258778 (EventZora's enter): the same code.
 void MusicMachine3::enter00258778() {
     const Object0070B728* o = Object0070B728::sInstance;
-    if (!o || o->m44 == 0)
+    if (!o || !o->m44)
         return;
     m60 = 2;
     m64[8] = 1;

@@ -207,6 +207,12 @@ public:
     virtual void setTrackVolume(LibrarySound& stream, uint32_t mask, float volume, int32_t frames) = 0;
     // 0x00409B8C (nw::snd's StreamSoundHandle::DetachSound): `handle` left with none.
     virtual void detachStream(StreamSoundHandle& handle) = 0;
+    // 0x0040E1BC (from 0x0048BD2C, nw::snd's SoundHandle::SetVolume by its shape: not checked): the sound's volume
+    // moved to `volume` (below 0 taken as 0) over `frames`.
+    virtual void setVolume(LibrarySound& sound, float volume, int32_t frames) = 0;
+    // 0x0056A1C0 (nw::snd's StreamSoundHandle::GetPlaySamplePosition by its shape: not checked): where the stream is
+    // playing, in samples; 0 before it has read its info (its +0x98), -1 when it cannot tell.
+    virtual int32_t streamPosition(const LibrarySound& stream) = 0;
 
     // 0x00408F50 on the 3D manager with the archive: its work memory's size.
     virtual uint32_t sound3DWorkSize(Part10C51C& manager) = 0;

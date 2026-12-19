@@ -2,6 +2,7 @@
 #include "game/common/world_objects.h"
 
 #include "crt/arm_float.h"
+#include "game/common/actors.h"
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/crt/runtime_leaves.h"
@@ -36,6 +37,24 @@ bool Object0070B728::flag(uint32_t id) const {
     const uint32_t bit = flagBit(id);
     return (flags[bit >> 5] >> (bit & 31) & 1) != 0;
 }
+
+// 0x00584B1C
+bool Object0070B728::checkActor(const Actor* actor) {
+    if (!m44 || !actor || actor->m2D7 != 0)
+        return false;
+    if (actor->m2E0 & 2)
+        return true;
+    const Object0070FB60* link = Object0070FB60::sInstance;
+    if (link) {
+        if (!link->m2C)
+            originalFaults(0x00584B70, "no part at Link's +0x2C");
+        if (link->m2C->m00 == actor->m2CC)
+            return true;
+    }
+    return m44->checkActor(*actor);
+}
+
+bool Object0070B728Part44::checkActor(const Actor&) { notPorted(0x00584B8C); }
 
 // 0x00582260
 const MapRow* Object0070C8E0::row(int32_t kind, int32_t number) const {

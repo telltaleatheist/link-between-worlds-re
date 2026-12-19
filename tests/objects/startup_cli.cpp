@@ -45,6 +45,7 @@
 #include "game/sead/thread.h"
 #include "game/sound/audio_mgr.h"
 #include "game/sound/sound_system.h"
+#include "game/common/actors.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/world_objects.h"
 #include "game/demo/demo.h"
@@ -281,6 +282,17 @@ struct TestLibrary final : albw::sound::SoundLibrary {
         gCalls.push_back("sd:" + soundText(h.sound));
         h.sound = nullptr;
     }
+    void setVolume(albw::sound::LibrarySound& sound, float volume, int32_t frames) override {
+        uint32_t bits;
+        std::memcpy(&bits, &volume, 4);
+        gCalls.push_back("vo:" + soundText(&sound) + "," + hex(bits) + "," + hex(uint32_t(frames)));
+    }
+    // 'spos' (startup_soundcmd.py)
+    int32_t position = 0;
+    int32_t streamPosition(const albw::sound::LibrarySound& stream) override {
+        gCalls.push_back("po:" + soundText(&stream));
+        return position;
+    }
     // 'sinfo' (startup_soundcmd.py): any sound's player id and user parameter
     uint32_t playerId = 0xFFFFFFFFu, userParam = 0;
     uint32_t soundPlayerId(const albw::sound::Part10CAAC&, uint32_t item) override {
@@ -369,6 +381,30 @@ struct TestLibrary final : albw::sound::SoundLibrary {
         return start3d;
     }
 } gLibrary;
+// startup_soundcmd.py's actors ('sworld', 'sactor'): slot i's actor is the original's ACTORS + i * ACTOR_SIZE.
+std::vector<std::unique_ptr<albw::Actor>> gActors;
+std::vector<albw::Actor*> gSlots;
+albw::Object00706E20 gWorld;
+uint32_t actorNumber(const albw::Actor* a) {
+    for (std::size_t i = 0; i < gActors.size(); ++i)
+        if (gActors[i].get() == a)
+            return uint32_t(i);
+    return 0xFFFFFFFFu;
+}
+// The save object's +0x44, with its virtual +0x2C answered as 'ssavev' sets it.
+uint32_t gSaveAnswer = 0;
+struct TestSave44 final : albw::Object0070B728Part44 {
+    bool checkActor(const albw::Actor& actor) override {
+        gCalls.push_back("sv:" + hex(actorNumber(&actor)));
+        return gSaveAnswer != 0;
+    }
+};
+// 'scred': the scene's +0x14 and its +0xF4, with tables of no handlers (CRED_X there).
+constexpr uint32_t kCredX = 0x20000000 + 0x78000 + 0x1B20;
+albw::Object00709DF8Part14 gCredY;
+albw::Object00709DF8PartF4 gCredX;
+albw::StateMgr<albw::Object00709DF8PartF4>::Func gCredEnter[16] = {};
+albw::StateMgr<albw::Object00709DF8PartF4>::ExitFunc gCredExit[8] = {};
 struct AllocLog : albw::GxAllocator::Observer {   // the hooks' allocate and free calls, in order, in the calls log
     void allocated(uint32_t type, uint32_t kind, uint32_t id, uint32_t size, uint32_t answer) override;
     void freed(uint32_t type, uint32_t kind, uint32_t id, uint32_t address) override;
@@ -517,6 +553,11 @@ std::string soundCmdAfter() {
     if (const albw::Object0070B728* save = albw::Object0070B728::sInstance)
         for (uint32_t i = 0; i < 32; ++i)
             image.at(kSave + 0x48).u32(4 * i, save->flags[i]);
+    if (albw::Object00709DF8::sInstance && albw::Object00709DF8::sInstance->m14) {
+        image.at(kCredX + 0x10).u32(0, gCredX.state.count);
+        image.at(kCredX + 0x10).u8(4, uint8_t(gCredX.state.current));
+        image.at(kCredX + 0x10).u8(5, uint8_t(gCredX.state.previous));
+    }
     std::string summary = "sc:h" + handles;
     for (uint32_t l = 0; l < 5; ++l) {
         summary += " L" + std::to_string(l) + "=";
@@ -1336,8 +1377,9 @@ int main() {
             albw::Demo::sInstance = n ? demo : nullptr;
         } else if (op == "ssave") {   // the object at 0x0070B728 with +0x44 n, or none (ffffffff)
             static albw::Object0070B728 save;
+            static TestSave44 part44;
             save = albw::Object0070B728();
-            save.m44 = uint32_t(n);
+            save.m44 = n != 0 ? &part44 : nullptr;
             albw::Object0070B728::sInstance = uint32_t(n) == 0xFFFFFFFFu ? nullptr : &save;
         } else if (op == "srace") {   // the object at 0x0070D858: +0x70, +0x2C0 (lo, hi) and +0x2C8, or none
             std::stringstream again(text);
@@ -1356,6 +1398,8 @@ int main() {
             std::memcpy(&part.m04, &bits, 4);
             link.m28 = n == 2 ? &part : nullptr;
             link.m10 = nullptr;
+            link.m1C = nullptr;
+            link.m2C = nullptr;
             albw::Object0070FB60::sInstance = n ? &link : nullptr;
         } else if (op == "sstream") {   // the stream's info: read or not, then its words
             std::stringstream again(text);
@@ -1452,6 +1496,94 @@ int main() {
             albw::Object0070FB60::sInstance->m10 = &part10;
         } else if (op == "sdark") {   // the dark field's rule for the room of 'sscene'
             answer = hex(albw::sound::SoundSystem::sInstance->darkFieldRoom(albw::Object00709DF8::sInstance->room) ? 1 : 0);
+        } else if (op == "sworld") {   // the object at 0x00706E20 with no actors, or none (ffffffff)
+            gActors.clear();
+            gSlots.clear();
+            gSlots.reserve(8);
+            gWorld.begin = gWorld.end = gSlots.data();
+            albw::Object00706E20::sInstance = uint32_t(n) == 0xFFFFFFFFu ? nullptr : &gWorld;
+        } else if (op == "sactor") {   // an actor in the next slot: its class, kind, +0x2D7, +0x2E0 and +0x2CC
+            std::stringstream again(text);
+            std::string skip;
+            unsigned long y = 0, kind = 0, d7 = 0, e0 = 0, cc = 0;
+            std::string kindText;
+            again >> skip >> std::hex >> y >> kindText >> d7 >> e0 >> cc;
+            const albw::GameTables& t = albw::gameTables();
+            kind = kindText == "ka" ? t.actorKind00693814 : kindText == "kb" ? t.actorKind00693810
+                 : kindText == "kz" ? t.actorKind00693700 : std::strtoul(kindText.c_str(), nullptr, 16);
+            static albw::ActorInfo infos[8];
+            if (y == 2) {
+                gActors.emplace_back();
+                gSlots.push_back(nullptr);
+            } else {
+                std::unique_ptr<albw::Actor> a(y ? new albw::Actor006F64F4() : new albw::Actor());
+                albw::ActorInfo& info = infos[gActors.size()];
+                info.kind = uint32_t(kind);
+                a->info = &info;
+                a->m2D7 = uint8_t(d7);
+                a->m2E0 = uint32_t(e0);
+                a->m2CC = uint32_t(cc);
+                gSlots.push_back(a.get());
+                gActors.push_back(std::move(a));
+            }
+            gWorld.begin = gSlots.data();
+            gWorld.end = gSlots.data() + gSlots.size();
+        } else if (op == "ssavev") {   // what the save object's virtual +0x2C answers
+            gSaveAnswer = uint32_t(n);
+        } else if (op == "slinkh") {   // Link's +0x1C with +0x04 the float of bits n
+            static albw::Object0070FB60::Part1C part;
+            const uint32_t bits = uint32_t(n);
+            std::memcpy(&part.m04, &bits, 4);
+            albw::Object0070FB60::sInstance->m1C = &part;
+        } else if (op == "slinkc") {   // Link's +0x2C with its word n
+            static albw::Object0070FB60::Part2C part;
+            part.m00 = uint32_t(n);
+            albw::Object0070FB60::sInstance->m2C = &part;
+        } else if (op == "scred") {   // the scene's +0x14: its +0xF4 in state n of 8 with +0x169 m, or none
+            if (uint32_t(n) == 0xFFFFFFFFu) {
+                albw::Object00709DF8::sInstance->m14 = nullptr;
+            } else {
+                gCredX.state.count = 0;
+                gCredX.state.previous = -1;
+                gCredX.state.owner = &gCredX;
+                gCredX.state.stateCount = 8;
+                gCredX.state.enter = gCredEnter;
+                gCredX.state.execute = gCredEnter + 8;
+                gCredX.state.exit = gCredExit;
+                gCredX.state.current = int8_t(uint8_t(n));
+                gCredX.m169 = uint8_t(m);
+                gCredY.mF4 = &gCredX;
+                albw::Object00709DF8::sInstance->m14 = &gCredY;
+            }
+        } else if (op == "spos") {   // where the stream plays
+            gLibrary.position = int32_t(uint32_t(n));
+        } else if (op == "sm1w") {   // the first machine's word at n (+0x3C)
+            albw::sound::SoundSystem::sInstance->machine1->m3C = uint32_t(m);
+        } else if (op == "sp24") {   // the archive player's byte +0x148
+            albw::sound::SoundSystem::sInstance->part24->m148 = uint8_t(n);
+        } else if (op == "ssysw") {   // the sound system's word at n (+0x68)
+            albw::sound::SoundSystem::sInstance->m58[(n - 0x58) / 4] = uint32_t(m);
+        } else if (op == "sm3x" || op == "sm3l") {   // third machine n's handler at m, or its 0x002589F8 (m, k)
+            albw::sound::MusicMachine3* x = albw::sound::SoundSystem::sInstance->machine2->machines.at(int32_t(n));
+            if (op == "sm3l") {
+                x->checkLoop(int32_t(uint32_t(m)), int32_t(uint32_t(k)));
+            } else {
+                switch (uint32_t(m)) {
+                case 0x00257A68: x->execute00257A68(); break;
+                case 0x0025808C: x->execute0025808C(); break;
+                case 0x002587A8: x->execute002587A8(); break;
+                case 0x002583E4: x->execute002583E4(); break;
+                case 0x0025915C: x->execute0025915C(); break;
+                case 0x002585A0: x->execute002585A0(); break;
+                case 0x0025862C: x->execute0025862C(); break;
+                case 0x00258890: x->execute00258890(); break;
+                case 0x00258B6C: x->execute00258B6C(); break;
+                default:
+                    std::fprintf(stderr, "startup_cli: sm3x: not one of the third machine's handlers\n");
+                    return 2;
+                }
+            }
+            blocks = soundCmdAfter();
         } else if (op == "seng") {   // the engine singleton's byte +0x25
             albw::EngineSingleton::sInstance->m25 = uint8_t(n);
         } else if (op == "sinfo") {   // the archive's answers for any sound: its player id and user parameter

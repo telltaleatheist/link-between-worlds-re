@@ -97,6 +97,8 @@ public:
     void attachStream(albw::sound::StreamSoundHandle& handle, const albw::sound::SoundHandle& from) override;
     void setTrackVolume(albw::sound::LibrarySound& stream, uint32_t mask, float volume, int32_t frames) override;
     void detachStream(albw::sound::StreamSoundHandle& handle) override;
+    void setVolume(albw::sound::LibrarySound& sound, float volume, int32_t frames) override;
+    int32_t streamPosition(const albw::sound::LibrarySound& stream) override;
     uint32_t sound3DWorkSize(albw::sound::Part10C51C& manager) override;
     bool startSound3D(albw::sound::Part10C51C& manager, void* work, uint32_t size) override;
 

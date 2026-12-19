@@ -115,16 +115,7 @@ void MusicMachine3::reset() {
 }
 
 void MusicMachine3::execute00257A3C() {}   // 0x00257A3C: does nothing
-void MusicMachine3::execute00257A68() { notPorted(0x00257A68); }
-void MusicMachine3::execute002587A8() { notPorted(0x002587A8); }
-void MusicMachine3::execute002583E4() { notPorted(0x002583E4); }
-void MusicMachine3::execute0025915C() { notPorted(0x0025915C); }
 void MusicMachine3::execute00257A38() {}   // 0x00257A38: does nothing
-void MusicMachine3::execute0025808C() { notPorted(0x0025808C); }
-void MusicMachine3::execute002585A0() { notPorted(0x002585A0); }
-void MusicMachine3::execute0025862C() { notPorted(0x0025862C); }
-void MusicMachine3::execute00258890() { notPorted(0x00258890); }
-void MusicMachine3::execute00258B6C() { notPorted(0x00258B6C); }
 
 // 0x00107018
 MusicMachine2::MusicMachine2() : root(1.0f, 0) {

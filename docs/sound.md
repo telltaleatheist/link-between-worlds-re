@@ -1089,6 +1089,85 @@ pool has the sound (`0x00547224`); otherwise it goes on to bit 3's call.
 It compares the second machine's state, +0x1A4 and +0x1A5, its second ramp and the four players' volume ramps, along
 with the words it already compared.
 
+### The third machine's handlers, ported (ALBW-180)
+
+In `src/game/sound/music_machine3_frames.cpp`, tested against the original's code. These are the per-frame handlers
+of the third machine's states (its state table, `music_machines.cpp`), each run on the machine whose state it is.
+The names are the table at `0x00711EB0` (read from the player's code.bin), by index.
+
+**Following the stream.**
+- DemoFrameCheck (`0x002587A8`): it looks at the stream its handle holds. With no stream it goes back to state 0.
+  With one, it reads where the stream plays (`0x0056A1C0`) and checks the loop (below). It goes back to state 0 when
+  the position has gone back past +0x58, provided +0x6B is set and +0x50 is not after +0x58. It then keeps the
+  position at +0x58.
+- StaffCredit (`0x002583E4`): the same, written out a second time by the compiler. It first needs the engine's +0x25
+  to be 3 and the object at `0x00709DF8` to have a +0x14; otherwise it goes back to state 0. Then, once the position
+  (+0x58) reaches the next of twelve stream points (the words at `0x006A37C0`, read from the player's code.bin;
+  +0x3C counts the points passed), it asks the credits object (+0x14's +0xF4) to move on (`0x0031D8C4`/`0x0031D8CC`).
+  That object moves from state 3 to state 4 only when its +0x169 is set, and only then does +0x3C count one more.
+  What the credits object is has not been traced: it is a stand-in whose state handlers are its own class's, not
+  ported.
+
+**The loop check** (`0x002589F8`). This only runs while +0x67 is set. Without a demo (`0x0070A210`) and with the
+engine's +0x25 not 3, it goes back to state 0. Otherwise it compares the position with where the stream should be:
+- The expected position is the sound system's frame count (+0x68) less the count kept at +0x54, times the rate +0x62,
+  over 60 (a signed division).
+- The slack is twice the rate over 60 (`(rate * 0x8889) >> 21`).
+- Ahead by more than the slack, with `count` set and nothing paused (+0x65, +0x66, the archive player's byte +0x148),
+  it counts at +0x5C and waits for the 15th time.
+- Within the slack, or at the 15th, it lets go of the sound's pause over 30 frames (`0x0048BCF4`), when nothing is
+  paused, and clears +0x67.
+
+**Link's +0x1C value** (Link's object's +0x1C, its float +0x04; what it measures is not traced). The handlers compare its
+bits as signed words, so a negative value counts as below every threshold and a NaN with a clear sign bit as above.
+- DungionCastle (`0x002585A0`): once the first machine's +0x3C is 30 (`0x00588090`) and the value is below 1.0, it
+  does three things. The room's music plays over 60 frames (`0x004EB908`: `0x0053900C` with the flag 1, then the
+  second machine's play). The first machine's +0x58 to +0x63 are cleared (`0x0025A64C`). The fourth name stops over 30
+  frames (`0x00296B84`: the second machine's stop of every machine that plays it, held ones too).
+- EventTriforce (`0x0025862C`), step 0: the music's volume follows the value. It is full up to 8.0, then 1.0 less
+  0.1 for each unit above 8 (the product rounded first), and silent above 18.0. It moves to step 1 once the 15th name
+  plays held (`0x00540448`). Step 1: once that name no longer plays held, the volume goes back to full over 60 frames
+  and the step moves on.
+
+**The actors** (the object at `0x00706E20` keeps their slots at +0x3DBC0 to +0x3DBC8). `0x005841A8` finds the first
+actor of a kind (`0x0052FCA4` with the predicate `0x0037C550` over `0x00588BE4`), passing over null slots and actors
+with +0x2D7 set. `0x00584B1C` asks the object at `0x0070B728` whether an actor counts. Its +0x44 is a pointer to
+another object (the music code only tested it against 0 before this). With no +0x44, no actor, or one passed over, it
+does not. It does when the actor's +0x2E0 has bit 2, or when its +0x2CC is the word Link's object's +0x2C points to.
+Otherwise the +0x44 object's virtual +0x2C decides; its class is not traced, so ours stops there.
+- EventZora (`0x0025808C`, the actor kind at `0x00693700`): with +0x44 set, once (+0x60 bit 1), when the actor
+  counts, track 1 is silenced and track 2 raised over 15 frames, and +0x6C is set. Then +0x60 becomes 2. With +0x44
+  clear, once (bit 2), the tracks cross back, +0x60 becomes 1 and +0x6C is cleared.
+- BardSong (`0x00257A68`, the kinds at `0x00693814` and `0x00693810`): it needs both actors. The second is kept only
+  when its class is the one sead's run-time type at `0x006F64F4` names (on the PC a `dynamic_cast` to
+  `Actor006F64F4`). With +0x44 set, once (bit 1), track 2 is silenced over 15 frames when either actor counts. With it
+  clear, once (bit 2), track 2 comes back over 60 frames. Then it gives the second actor its sound (`0x001507D8`,
+  not ported: the actors' sound start). The rest of BardSong waits for that: the two sound records it makes
+  (`0x0010A464`, `0x0025B84C`) and the stream track calls (`0x0040EBA8`, `0x0040EE34`) from what they hold.
+
+**Race** (`0x0025915C`): in step 0, once the race's fraction (`0x00523958`) reaches 0.75 (its bits as signed words),
+track 2 goes to full over 60 frames and the step moves on.
+
+**The boss** (BossMediumGanon2nd `0x00258890`, its event `0x00258B6C`). In step 1 the music waits for a point in its
+stream; then it stops over 60 (120) frames as stop (`0x00258CA8`) does, and the ninth (tenth) name is played by the
+second machine (`0x004EC66C` over `0x00296D28`: by id, when +0x1A4 is set). It plays at once when the handle holds no
+stream, or when the stream is before 0x33980 (0) samples. Otherwise it plays only within 0x442 samples after a
+multiple of 27,272 (13,636) samples from 0x32EDB (-0xAA5), the remainder taken as C's.
+
+**On the PC.** nw::snd's handle volume (`0x0048BD2C` over `0x0040E1BC`) and the stream's play position (`0x0056A1C0`)
+are `SoundLibrary` calls; on the PC each is a stop. Null reads are FIX (A) stops at the original's faulting
+instruction. So is a credits step below 0 (the original reads the stack below the copied table).
+
+**Tests.** startup_sound_commands runs each handler alone (`sm3x`) and the loop check (`sm3l`) over drawn states:
+- Link's value around each threshold, NaN and -inf;
+- the stream positions around each boundary, negative and the largest;
+- the actors counted each way, passed over, null, of the class or not;
+- the credits' states;
+- the objects missing.
+
+The actor kinds and the credits' points are read from the player's code.bin on both sides. The words compared now
+also take in the credits object's state.
+
 ## The library on the PC (ALBW-146)
 
 `src/platform/audio/game_sound_library.h`, `albw_audio::GameSoundLibrary`, answers every `SoundLibrary` call. The program

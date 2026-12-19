@@ -52,7 +52,8 @@ of startup_run.py, after main has made the sound system:
   'sm2w off v'     the second machine's byte +0x1A4 or +0x1A5 (off 1a4, 1a5) or word +0x128 or +0x1A8 set to v
   'sbit v'         the first machine's setBit (0x00259CC4) with v; the words and the calls
   'sdemo v'        the demo (0x0070A210) made (1) or none (0)
-  'ssave v'        the object at 0x0070B728 made with +0x44 v and its flags clear, or none (ffffffff)
+  'ssave v'        the object at 0x0070B728 made with its flags clear and a +0x44 (an object of its own) when v is
+                   not 0, or none (ffffffff)
   'srace k lo hi n'
                    the object at 0x0070D858 made with +0x70 the byte k, +0x2C0 the double word hi:lo and +0x2C8 n, or
                    none ('srace ffffffff')
@@ -81,6 +82,24 @@ of startup_run.py, after main has made the sound system:
   'sm2st n'        the second machine's state changed to n (0x0010BC94 on its +0xC4); the words and the calls
   'sm2s name'      the sound system's 0x0058791C with `name` (as 'sid'): its answer
   'slinkd d'       Link's object (made by 'slink') given a +0x10 whose byte +0x598 is d (its +0x40C is not set up)
+  'sworld v'       the object at 0x00706E20 made with no actors, or none (ffffffff)
+  'sactor y k d e c'
+                   an actor put in the next of its slots: of the class the type 0x006F64F4 names (y 1) or not (0),
+                   its +0x2D0's +0x08 (its kind) k, +0x2D7 d, +0x2E0 e and +0x2CC c; 'sactor 2' leaves the slot null.
+                   A kind of 'ka', 'kb' or 'kz' is the word at 0x00693814, 0x00693810 or 0x00693700 (read from the
+                   player's code.bin)
+  'ssavev v'       what the object at 0x0070B728's +0x44's virtual +0x2C answers, logged as
+                   'sv:<the actor's number>'
+  'slinkh v'       Link's object (made by 'slink') given a +0x1C whose +0x04 has the bits v
+  'slinkc w'       Link's object given a +0x2C whose word is w
+  'scred s f'      the scene (made by 'sscene') given a +0x14 whose +0xF4 is an object in state s (of 8, no handlers)
+                   with +0x169 f; its state is among the words; 'scred ffffffff': no +0x14
+  'spos p'         where the stream plays (0x0056A1C0's answer, logged as 'po:<id>')
+  'sm1w off v'     the first machine's word at off set to v
+  'sp24 v'         the archive player's (the sound system's +0x24) byte +0x148 set to v
+  'ssysw off v'    the sound system's word at off set to v
+  'sm3x k a'       third machine k's handler at a (one of M3_FUNCTIONS) called; the words and the calls
+  'sm3l k p c'     third machine k's 0x002589F8 with the position p and c; the words and the calls
 
 The static initializers 0x005E3428 (the names of rows 1 to 7 at 0x007120E4 and the name at 0x00711FB0) and 0x005C1AE4
 (the room music's table entries the file leaves null) run before the first command, as it runs before main on the 3DS. The functions the commands reach that are not ported stop the
@@ -94,7 +113,8 @@ nw::snd's sounds are the library's (src/game/sound/sound_library.h): the functio
 0x004090A0, 'sg:<id>' (0x0040D80C), 'cb:<id>,<v>' (0x0040D864), 'e4:<id>,<bits>' (0x0040D8C0), 'pz:<id>,<pause>,
 <frames>' (0x0040DA3C), 'ri:<id>' (0x0056A1A4, answered as 'sstream' sets it), 'sp:<id>,<frames>'
 (0x001110BC), 'v14:<id>' (the virtual +0x14), 'as:<id>' (0x00409BC8, - when the handle holds none), 'tv:<id>,<mask>,
-<volume>,<frames>' (0x0040ECC8), 'sd:<id>' (0x00409B8C) and 'lb:<archive>,<id>' (0x0056CAD4).
+<volume>,<frames>' (0x0040ECC8), 'sd:<id>' (0x00409B8C), 'lb:<archive>,<id>' (0x0056CAD4), 'vo:<id>,<volume>,
+<frames>' (0x0040E1BC) and 'po:<id>' (0x0056A1C0, answered as 'spos' sets it).
 """
 import struct
 
@@ -113,11 +133,12 @@ ENGINE_PTR = 0x00712468
 DISPATCH = 0x0032178C
 STATIC_INIT = 0x005E3428
 STATIC_INIT_ROOM = 0x005C1AE4   # the room music's table entries the file leaves null
-STOPS = [0x002DEB34, 0x002DF174]
+STOPS = [0x002DEB34, 0x002DF174, 0x001507D8]
 OPS = ('scmd', 'smove', 'sm3', 'sm3h', 'sm3s', 'sring', 'sringl', 'sinfo', 'sid', 'slab', 'ssnd', 'sscene', 'seng',
        'ssys', 'sm2p', 'snode', 'sm2q', 'sm2i', 'sm2x', 'sm3n', 'sm3w', 'sm3c', 'sm3e', 'sbit', 'sdemo', 'ssave',
        'srace', 'slink', 'sstream', 'sm3st', 'sm2w', 'smap', 'sflag', 'spool', 'slinkk', 'sroomm', 'sdark', 'sm2h',
-       'sm2s', 'slinkd', 'sm2st')
+       'sm2s', 'slinkd', 'sm2st', 'sworld', 'sactor', 'ssavev', 'slinkh', 'slinkc', 'scred', 'spos', 'sm1w', 'sp24',
+       'ssysw', 'sm3x', 'sm3l')
 INFO, USER_PARAM = 0x00569710, 0x00569884   # the archive's sound info and user parameter (startup_soundprep's ARCHIVE)
 START, STOP, ATTACH, TRACKS, DETACH, LABEL = 0x004090E0, 0x001110BC, 0x00409BC8, 0x0040ECC8, 0x00409B8C, 0x0056CAD4
 AT = arm_original.HEAP + 0x6C000        # apart from the other modules' areas (their AT)
@@ -142,6 +163,23 @@ PLAY, PLAY_ID, STOP_ID, START_NOW, START_WAIT, CHOOSE, SET_E4_M3, SET_BIT = 0x00
 NAME_STRING = AT + 0x5C0                  # a sead::SafeString for 'sm2p': its vtable and the name
 PLAY_BY_NAME, SAFE_STRING_VTABLE, NAME_00711FB0 = 0x00297140, 0x006F5988, 0x00711FB0
 SLOT_V14 = 9                            # the stub for the sounds' virtual +0x14 (arm_original's stub slots)
+# The third machine's handlers' objects, apart from startup_effect's area (HEAP + 0x70000)
+M3F = arm_original.HEAP + 0x78000
+WORLD = M3F - 0x3DBBC                         # the object at 0x00706E20: only +0x3DBBC to +0x3DBCB are written
+SLOTS, MAX_ACTORS = M3F + 0x20, 8             # its actors' slots
+ACTOR_VT_YES, ACTOR_VT_NO = M3F + 0x40, M3F + 0x60   # slot 0, the type check: answers 1 or 0
+SAVE_VT = M3F + 0x80                          # the save object's +0x44's vtable: +0x2C the stub SLOT_SAVE
+SAVE44 = M3F + 0xB0                           # 'ssave': the object its +0x44 points to (none for 0)
+INFOS = M3F + 0x100                           # the actors' +0x2D0 objects, 0x10 apart
+ACTORS, ACTOR_SIZE = M3F + 0x200, 0x300
+LINK_1C, LINK_2C = M3F + 0x1A00, M3F + 0x1A10   # 'slinkh', 'slinkc'
+CRED_Y, CRED_X, CRED_TABLES = M3F + 0x1A20, M3F + 0x1B20, M3F + 0x1D00   # 'scred': the scene's +0x14 and its +0xF4
+WORLD_PTR = 0x00706E20
+SLOT_YES, SLOT_NO, SLOT_SAVE = 10, 11, 12
+M3_FUNCTIONS = (0x00257A68, 0x0025808C, 0x002587A8, 0x002583E4, 0x0025915C, 0x002585A0, 0x0025862C, 0x00258890,
+                0x00258B6C)
+CHECK_LOOP, POSITION, VOLUME = 0x002589F8, 0x0056A1C0, 0x0040E1BC
+ACTOR_KINDS = {'ka': 0x00693814, 'kb': 0x00693810, 'kz': 0x00693700}   # 'sactor': the kinds the handlers look for
 BX_LR = 0xE12FFF1E
 
 
@@ -161,6 +199,9 @@ class SoundCommands:
         self.sounds = 0
         self.entries = 0
         self.pool = 0
+        self.position = 0
+        self.save_answer = 0
+        self.actors = 0
 
     def close(self):
         for h in self.hooks + self.info_hooks + self.lib_hooks:
@@ -204,13 +245,17 @@ class SoundCommands:
         for a, h in ((START, self.on_start), (STOP, self.on_stop), (ATTACH, self.on_attach), (TRACKS, self.on_tracks),
                      (DETACH, self.on_detach), (START2, self.on_start2), (PREPARED, self.on_prepared),
                      (CMD0B, self.on_cmd0b), (SET_E4, self.on_e4), (PAUSE, self.on_pause),
-                     (STREAM_INFO, self.on_stream_info)):
+                     (STREAM_INFO, self.on_stream_info), (POSITION, self.on_position), (VOLUME, self.on_volume)):
             self._patch(a, h)
         self._patch(LABEL, self.on_label, ret=False)   # left to run when there is no archive: it reads through null
         stub = o.o.stub([BX_LR], slot=SLOT_V14)
         self._patch(stub, self.on_v14, ret=False)
         o.o.write(VTABLE, bytes(0x20))
         o.put(VTABLE + 0x14, stub)
+        save = o.o.stub([BX_LR], slot=SLOT_SAVE)
+        self._patch(save, self.on_save_virtual, ret=False)
+        o.o.write(SAVE_VT, bytes(0x30))
+        o.put(SAVE_VT + 0x2C, save)
         o.uc.ctl_flush_tb()
 
     def _library(self):
@@ -294,6 +339,21 @@ class SoundCommands:
         if ok:
             o.o.write(o.reg(1), struct.pack('<bxxxIII', ((loop & 0xFF) ^ 0x80) - 0x80, a, b, c))
         o.ret(1 if ok else 0)
+
+    def on_position(self, uc, pc, size, user):   # (stream)
+        o = self.orig
+        o.calls.append('po:%s' % self.sound_id(o.reg(0)))
+        o.ret(self.position)
+
+    def on_volume(self, uc, pc, size, user):   # (sound, frames), the volume in s0
+        o = self.orig
+        volume = o.uc.reg_read(o.A.UC_ARM_REG_S0)
+        o.calls.append('vo:%s,%x,%x' % (self.sound_id(o.reg(0)), volume, o.reg(1)))
+
+    def on_save_virtual(self, uc, pc, size, user):   # (save object, actor)
+        o = self.orig
+        o.calls.append('sv:%x' % ((o.reg(1) - ACTORS) // ACTOR_SIZE))
+        o.ret(self.save_answer)
 
     def on_stop(self, uc, pc, size, user):   # (sound, frames)
         o = self.orig
@@ -405,6 +465,8 @@ class SoundCommands:
         pieces += [(m2 + 0xC4, 6), (m2 + 0x1A4, 2)]   # its state, +0x1A4 and +0x1A5
         if o.u32(m2 + 0x178) > 1:
             pieces.append((o.u32(o.u32(m2 + 0x180) + 4) + 4, 0x10))   # its second ramp
+        if o.u32(SCENE_PTR) and o.u32(SCENE + 0x14):
+            pieces.append((CRED_X + 0x10, 6))   # the credits' state
         part24 = o.u32(s + 0x24)
         for i in (4, 8, 9, 10):   # the sound players' volume ramps that 0x004EB970 and 0x004EBFFC set
             if i < o.u32(part24 + 0x16C):
@@ -438,6 +500,28 @@ class SoundCommands:
             o.o.write(NAME2, struct.pack('<II', SAFE_STRING_VTABLE, NAME_TEXT))
             f, a, b = [int(w, 16) for w in args[1:4]]
             return self.answer_machine(o.call(PLAY, [m2, NAME2, f, a, b])), [], False
+        if kind == 'sactor':
+            vals = [o.u32(ACTOR_KINDS[w]) if w in ACTOR_KINDS else int(w, 16) for w in args]
+            y, kind_, d7, e0, cc = (vals + [0] * 5)[:5]
+            if self.actors >= MAX_ACTORS:
+                raise RuntimeError('startup_soundcmd: more than %d actors' % MAX_ACTORS)
+            i = self.actors
+            self.actors += 1
+            if y == 2:
+                o.put(SLOTS + 4 * i, 0)
+            else:
+                at = ACTORS + ACTOR_SIZE * i
+                o.o.write(at, bytes(ACTOR_SIZE))
+                o.put(at, ACTOR_VT_YES if y else ACTOR_VT_NO)
+                o.o.write(INFOS + 0x10 * i, bytes(0x10))
+                o.put(INFOS + 0x10 * i + 8, kind_)
+                o.put(at + 0x2D0, INFOS + 0x10 * i)
+                o.o.write(at + 0x2D7, bytes([d7 & 0xFF]))
+                o.put(at + 0x2E0, e0)
+                o.put(at + 0x2CC, cc)
+                o.put(SLOTS + 4 * i, at)
+            o.put(WORLD + 0x3DBC8, SLOTS + 4 * self.actors)
+            return '-', [], False
         words = [int(w, 16) for w in args]
         if kind == 'scmd':
             if not self.hooks:
@@ -500,7 +584,8 @@ class SoundCommands:
                 o.put(SAVE_PTR, 0)
             else:
                 o.o.write(SAVE, bytes(0xC8))
-                o.put(SAVE + 0x44, words[0])
+                o.put(SAVE44, SAVE_VT)
+                o.put(SAVE + 0x44, SAVE44 if words[0] else 0)
                 o.put(SAVE_PTR, SAVE)
             return '-', [], False
         if kind == 'srace':
@@ -666,6 +751,72 @@ class SoundCommands:
                     o.put(SCENE + 0x1C, words[1])
                     o.o.write(SCENE + 0x20, struct.pack('<H', words[2] & 0xFFFF))
                 o.put(SCENE_PTR, SCENE)
+            return '-', [], False
+        if kind == 'sworld':
+            if words[0] == 0xFFFFFFFF:
+                o.put(WORLD_PTR, 0)
+                return '-', [], False
+            o.o.write(ACTOR_VT_YES, bytes(0x20))
+            o.o.write(ACTOR_VT_NO, bytes(0x20))
+            o.put(ACTOR_VT_YES, o.o.stub([0xE3A00001, BX_LR], slot=SLOT_YES))   # mov r0, #1
+            o.put(ACTOR_VT_NO, o.o.stub([0xE3A00000, BX_LR], slot=SLOT_NO))     # mov r0, #0
+            self.actors = 0
+            o.o.write(M3F, bytes(0x10))
+            o.put(WORLD + 0x3DBC0, SLOTS)
+            o.put(WORLD + 0x3DBC8, SLOTS)
+            o.put(WORLD_PTR, WORLD)
+            return '-', [], False
+        if kind == 'ssavev':
+            self.save_answer = words[0]
+            self._library()
+            return '-', [], False
+        if kind == 'slinkh':
+            o.put(LINK + 0x1C, LINK_1C)
+            o.put(LINK_1C + 4, words[0])
+            return '-', [], False
+        if kind == 'slinkc':
+            o.put(LINK + 0x2C, LINK_2C)
+            o.put(LINK_2C, words[0])
+            return '-', [], False
+        if kind == 'scred':
+            if words[0] == 0xFFFFFFFF:
+                o.put(SCENE + 0x14, 0)
+                return '-', [], False
+            o.o.write(CRED_Y, bytes(0xF8))
+            o.put(CRED_Y + 0xF4, CRED_X)
+            o.o.write(CRED_X, bytes(0x170))
+            o.o.write(CRED_X + 0x14, bytes([words[0] & 0xFF, 0xFF, 8]))   # the state, the one before (-1), 8 states
+            o.put(CRED_X + 0x24, CRED_X)                                  # the owner
+            o.o.write(CRED_TABLES, bytes(0xC0))                           # no handlers
+            o.put(CRED_X + 0x28, CRED_TABLES)
+            o.put(CRED_X + 0x2C, CRED_TABLES + 0x40)
+            o.put(CRED_X + 0x30, CRED_TABLES + 0x80)
+            o.o.write(CRED_X + 0x169, bytes([words[1] & 0xFF]))
+            o.put(SCENE + 0x14, CRED_Y)
+            return '-', [], False
+        if kind == 'spos':
+            self.position = words[0]
+            self._library()
+            return '-', [], False
+        if kind == 'sm1w':
+            o.put(o.u32(s + 0x50) + words[0], words[1])
+            return '-', [], False
+        if kind == 'sp24':
+            o.o.write(o.u32(s + 0x24) + 0x148, bytes([words[0] & 0xFF]))
+            return '-', [], False
+        if kind == 'ssysw':
+            o.put(s + words[0], words[1])
+            return '-', [], False
+        if kind in ('sm3x', 'sm3l'):
+            self._library_all()
+            ms = self.machines()[0]
+            if kind == 'sm3x':
+                if words[1] not in M3_FUNCTIONS:
+                    raise RuntimeError('startup_soundcmd: 0x%08X is not one of the third machine\'s handlers' % words[1])
+                o.call(words[1], [ms[words[0]]])
+            else:
+                o.call(CHECK_LOOP, [ms[words[0]], words[1], words[2]])
+            self.after()
             return '-', [], False
         if kind == 'seng':
             o.o.write(o.u32(ENGINE_PTR) + 0x25, bytes([words[0] & 0xFF]))

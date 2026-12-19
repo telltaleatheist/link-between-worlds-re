@@ -290,6 +290,8 @@ void GameSoundLibrary::setTrackVolume(albw::sound::LibrarySound&, uint32_t, floa
     albw::notPorted(0x0040ECC8);
 }
 void GameSoundLibrary::detachStream(albw::sound::StreamSoundHandle&) { albw::notPorted(0x00409B8C); }
+void GameSoundLibrary::setVolume(albw::sound::LibrarySound&, float, int32_t) { albw::notPorted(0x0040E1BC); }
+int32_t GameSoundLibrary::streamPosition(const albw::sound::LibrarySound&) { albw::notPorted(0x0056A1C0); }
 
 uint32_t GameSoundLibrary::sound3DWorkSize(albw::sound::Part10C51C&) { return kWorkSize; }
 

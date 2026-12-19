@@ -82,16 +82,45 @@ public:
     void enter00258B2C();
     void enter00258C68();
     void execute00257A3C();
+    // 0x00257A68 (BardSong): with both actors of the kinds at 0x00693814 and 0x00693810 in the world (0x00706E20),
+    // the second kept only when its class is the one 0x006F64F4 names; then, with the object at 0x0070B728: with its
+    // +0x44 set, once (+0x60's bit 1) track 2 silenced over 15 frames when it counts either actor (checkActor), and
+    // +0x60 2; with it clear, once (bit 2) track 2 back to full over 60 frames and +0x60 1. Then the second actor's
+    // sound (0x001507D8, not ported).
     void execute00257A68();
+    // 0x002587A8 (DemoFrameCheck): the stream followed (back to state 0 without one or once it went back past +0x58),
+    // with the loop checked (checkLoop).
     void execute002587A8();
+    // 0x002583E4 (StaffCredit): back to state 0 unless the engine's +0x25 is 3 and the object at 0x00709DF8 has a
+    // +0x14; then the stream followed as 0x002587A8 does, and once it plays past the next of the twelve points at
+    // 0x006A37C0 (+0x3C counts them), the credits moved from state 3 to 4 (0x0031D8C4) and +0x3C one more.
     void execute002583E4();
+    // 0x0025915C (Race): in step 0, once the race's fraction (0x00523958) reaches 0.75 (its bits compared as signed
+    // words), track 2 to full over 60 frames and the next step.
     void execute0025915C();
     void execute00257A38();
+    // 0x0025808C (EventZora): with the object at 0x0070B728: with its +0x44 set, once (+0x60's bit 1) tracks 1 and 2
+    // crossed over 15 frames (1 silent, 2 full) and +0x6C set when it counts the actor of the kind at 0x00693700,
+    // and +0x60 2; with it clear, once (bit 2) the tracks crossed back, +0x60 1 and +0x6C cleared.
     void execute0025808C();
+    // 0x002585A0 (DungionCastle): once the first machine is in state 30 and Link's +0x1C value (its float +0x04) is below
+    // 1.0 (as signed words), the room's music played over 60 frames (0x004EB908), the first machine's +0x58 to +0x63
+    // cleared and the fourth music name stopped over 30 frames.
     void execute002585A0();
+    // 0x0025862C (EventTriforce): step 0 sets the music's volume by Link's +0x1C value (full up to 8.0, falling by 0.1 a
+    // unit to 18.0, silent above) and moves on once the 15th music name plays held; step 1, once it no longer does,
+    // brings the volume back to full over 60 frames and moves on.
     void execute0025862C();
+    // 0x00258890 (BossMediumGanon2nd) and 0x00258B6C (BossMediumGanon2ndEvent): in step 1, at a point of the stream
+    // (docs/sound.md, "The third machine's handlers"), the music stopped over 60 (120) frames and the ninth (tenth)
+    // music name played (0x004EC66C), and the next step.
     void execute00258890();
     void execute00258B6C();
+    // 0x002589F8: with +0x67 set, the stream's position checked against where the sound system's frame count says it
+    // should be (docs/sound.md); when it is close enough, or after 15 checks too far ahead with `count` set and
+    // nothing paused (+0x65, +0x66, the archive player's +0x148), the pause let go over 30 frames and +0x67 cleared.
+    // Back to state 0 instead of the check without a demo and with the engine's +0x25 not 3.
+    void checkLoop(int32_t position, int32_t count);
 
     sead::ListNode node;                 // +0x00: its place in the second machine's lists
     MusicMachine2* owner;                // +0x08
@@ -191,6 +220,8 @@ public:
     // 0x00540288 and 0x00540488: whether a machine of the first list that is not held (held) plays `id`.
     bool anyUnheldPlays(uint32_t id);
     bool anyHeldPlays(uint32_t id);
+    // 0x00296D28, once the archive's item is known: the sound `id` played (playId, not held) when +0x1A4 is set.
+    void playNamed(uint32_t id);
     // 0x00540370 (through 0x00540368 on the sound system): whether a machine of the first list has a bit of `mask`
     // in its kinds (+0x38).
     bool anyKind(uint32_t mask);

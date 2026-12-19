@@ -39,6 +39,13 @@ struct GameTables {
     // after them), and the text in 0x00295ABC's own code (its literal at 0x00295B54).
     char machine2Names[13][64];
     char machine2Text[64];
+    // The stream positions (in samples) at which the staff credits' music moves the credits on (0x002583E4 copies
+    // the twelve words at 0x006A37C0, +0xA0 of the data at 0x006A3720, to its stack).
+    uint32_t creditPoints[12];
+    // The actor kinds 0x00257A68 and 0x0025808C look for: the words at 0x00693814, 0x00693810 and 0x00693700.
+    uint32_t actorKind00693814;
+    uint32_t actorKind00693810;
+    uint32_t actorKind00693700;
     // The room music's names (docs/sound.md, "Room music"): the field table's 27 at 0x007121C0, the group table's 37
     // at 0x007122D4 and the dungeon table's 12 at 0x00712390, with the entries the file leaves null filled as the
     // static initializer 0x005C1AE4 fills them; the dark field's three at the words 0x00711F58 to 0x00711F60; and the
