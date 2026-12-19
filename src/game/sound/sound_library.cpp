@@ -39,10 +39,16 @@ public:
     void setUpPlayer(Part10B64C&, const PlayerSetup&) override { notPorted(0x00409DE4); }
     void makeSoundHeap(Part10B64C&, uint32_t, sead::Heap*) override { notPorted(0x00495760); }
     void stopAllSounds(SoundPlayer&, int32_t) override { notPorted(0x00407AB8); }
-    uint8_t startSound(Part10C428&, SoundHandle&, uint32_t, const SoundStartInfo*) override { notPorted(0x004090E0); }
-    // With no library no sound is started, so these two have none to ask about: they stop at the start.
+    uint8_t prepareSound(Part10C428&, SoundHandle&, uint32_t, const SoundStartInfo*) override { notPorted(0x004090E0); }
+    uint8_t startSound(Part10C428&, SoundHandle&, uint32_t, const SoundStartInfo*) override { notPorted(0x004090A0); }
+    // With no library no sound is started, so these have none to ask about: they stop at the set-up.
     uint32_t soundId(const LibrarySound&) override { notPorted(0x004090E0); }
     bool soundVirtual14(LibrarySound&) override { notPorted(0x004090E0); }
+    void startPrepared(LibrarySound&) override { notPorted(0x0040D80C); }
+    void soundCommand0B(LibrarySound&, uint8_t) override { notPorted(0x0040D864); }
+    void setSoundE4(LibrarySound&, float) override { notPorted(0x0040D8C0); }
+    void pauseSound(LibrarySound&, bool, int32_t) override { notPorted(0x0040DA3C); }
+    bool readStreamInfo(const StreamSoundHandle&, StreamInfo&) override { notPorted(0x0056A1A4); }
     void stopSound(LibrarySound&, int32_t) override { notPorted(0x001110BC); }
     void attachStream(StreamSoundHandle&, const SoundHandle&) override { notPorted(0x00409BC8); }
     void setTrackVolume(LibrarySound&, uint32_t, float, int32_t) override { notPorted(0x0040ECC8); }

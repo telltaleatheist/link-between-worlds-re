@@ -46,6 +46,27 @@ public:
     // 0x00258038: the tracks of `mask` of the stream the handle holds moved to `volume` over `frames`; nothing when
     // it holds no stream.
     void setTrackVolume(uint32_t mask, float volume, int32_t frames);
+    // 0x00258520: after a play by name (0x00294404). Nothing once it is marked started (+0x64). With +0x68 or +0x69
+    // set, `frames` (at least 1) is kept at +0x44; otherwise `frames` above 0 is kept there, and with 0 or less the
+    // sound it has set up is started (the library's startPrepared) and its state chosen.
+    void startOrWait(int32_t frames);
+    // 0x00257528: once a sound is started: +0x64 marks whether it started, the words +0x40 to +0x5C are reset, the
+    // stream's loop read (+0x6B, +0x62, +0x50), and, unless held (+0x6A), a state chosen from the music's name, the
+    // room and the engine (docs/sound.md, "The music's states"); then the sound paused once (+0x65) when a machine of
+    // the second's first list is a battle room's.
+    void chooseState(uint32_t id);
+    // 0x00258CF4: the sound `id` started on `actor` at once (with the frames of +0x48, when above 0, in a start
+    // info), then its kind and state; or, when it plays already, started from where it was set up and its state
+    // chosen. Answers +0x64 (whether it started), or 0 for no id or a start already marked with a sound held.
+    int8_t startNow(Part10C428& actor, uint32_t id);
+    // 0x00258ED4: nothing when held (+0x6A); otherwise the library's command 0x0B (with 0) sent for the sound it
+    // holds, then the sound's +0xE4 set to `value`.
+    void setSoundE4(float value);
+    // 0x00258CA8: its sound stopped over `frames` (0x00110DDC), +0x40 -1 and +0x64 cleared.
+    void stop(int32_t frames);
+    // 0x00537D70: whether it waits to start: it holds a sound or has one asked for next (+0x40), is not marked
+    // started (+0x64), and has frames to wait (+0x44 above 0).
+    bool waiting() const;
 
     void enter00258998();
     void enter00258830();
@@ -97,10 +118,16 @@ public:
     void call00296844();
     // 0x00296A40: every third machine in the first three lists marked (+0x38 |= 0x200, +0x6C = 1).
     void markListed();
-    // 0x00296D70: the third machines in the first three lists that `mask` picks (all with its bit 0x10000; those with
-    // a held +0x6A kept when `keepHeld`) stopped; `which` -1 for any. Ported up to the first machine it stops: the
-    // calls there are not ported, and the program stops. Returns whether one was stopped.
-    bool stopMachines(uint32_t mask, int32_t which, int32_t arg, int32_t keepHeld);
+    // 0x00296D70: the third machines that play `which` (any for -1) and that `mask` picks by their kinds (+0x38; all
+    // with its bit 0x10000), those held (+0x6A) kept when `keepHeld`, stopped: of the first list over `frames`, moved
+    // to the fourth list (or, with no frames, reset and freed); of the second and third lists only those waiting to
+    // start (waiting), at once, reset and freed. When a battle room's music (+0x38's bit 4) was among them and `mask`
+    // has no bit 4, the machines of the second and third lists of the battle room's end (bit 8) are freed too
+    // (freeKinds), +0x1A8 cleared and +0x128's bits 0x60. Returns whether one was stopped.
+    bool stopMachines(uint32_t mask, int32_t which, int32_t frames, int32_t keepHeld);
+    // 0x00295E40: the machines of the second and third lists with a bit of `mask` in their kinds stopped at once,
+    // reset and freed.
+    void freeKinds(uint32_t mask);
     // 0x00297140: the music named `name` played by a third machine: the one in the third list playing it already, or
     // the one in the second list playing it or about to; else the first free one (the fifth list) told to play it
     // and moved to the second list. Null when none is free. A free machine whose start fails stays free and is
@@ -115,6 +142,29 @@ public:
     // 0x0029740C: the second node of the tree (+0x164's) set to 1.0, over 30 frames when a machine of the first list
     // is not held and at once otherwise.
     void raiseNode();
+    // 0x00294404: the music `name` played. With any of `frames`, `mark68` and `mark69` nonzero, through playByName,
+    // the machine's +0x68 and +0x69 marked as asked (when it is not marked started), then its startOrWait(frames);
+    // with all three 0, the archive's item of that name played by id (playId), when the machine's +0x1A4 is set.
+    MusicMachine3* play(const sead::SafeString& name, int32_t frames, int32_t mark68, int32_t mark69);
+    // 0x00293DC0: the sound `id` played by a machine that is then kept in the first list: held (+0x6A) when `hold`.
+    // Not held, nothing when a machine of the first list that is not held plays it already; held, the held ones that
+    // play it are stopped over 10 frames first. The machine is the third list's that plays it, else the second's that
+    // plays or waits for it, else the first free one; started (startNow), it goes to the first list; not, it is reset
+    // and freed. Null when none is played.
+    MusicMachine3* playId(uint32_t id, int32_t hold);
+    // 0x00295D34: the machines of the first list that play `id` (any, for -1), only the held ones when `heldOnly`,
+    // stopped over `frames` and moved: to the fourth list with frames, else reset to the free list.
+    void stopPlaying(uint32_t id, int32_t frames, int32_t heldOnly);
+    // 0x00540288 and 0x00540488: whether a machine of the first list that is not held (held) plays `id`.
+    bool anyUnheldPlays(uint32_t id);
+    bool anyHeldPlays(uint32_t id);
+    // 0x00540370 (through 0x00540368 on the sound system): whether a machine of the first list has a bit of `mask`
+    // in its kinds (+0x38).
+    bool anyKind(uint32_t mask);
+    // 0x00293CF0 and 0x00293DA0: the third node of the tree set to 1.0 or 0.4 over `frames`. With fewer than three
+    // nodes the original sets a ramp through null.
+    void raiseThirdNode(uint32_t frames);
+    void lowerThirdNode(uint32_t frames);
 
     sead::ObjArray<MusicMachine3> machines;        // +0x000
     sead::OffsetList lists[5];                     // +0x014 (their offsets 0)
@@ -155,6 +205,10 @@ public:
 
     // 0x00259384: does nothing (given the name of the music the second machine was told to play).
     void playByName(const sead::SafeString& name) { (void)name; }
+    // 0x00259CC4 (through 0x00259CBC on the sound system): bit `bit` of the words at +0x58 set; -1 sets all three
+    // words to -1, and a bit of 0x40 or more (unsigned) does nothing. A bit from 0x20 to 0x3F sets bit `bit` - 0x20 of
+    // +0x58 after copying +0x5C over it: +0x5C itself is never changed (docs/sound.md, "The music's states").
+    void setBit(int32_t bit);
 
     void execute0025B618();
     void execute00259350();

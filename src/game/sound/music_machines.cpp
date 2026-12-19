@@ -114,13 +114,6 @@ void MusicMachine3::reset() {
     state.changeState(0);
 }
 
-void MusicMachine3::enter00258998() { notPorted(0x00258998); }
-void MusicMachine3::enter00258830() { notPorted(0x00258830); }
-void MusicMachine3::enter00257E5C() { notPorted(0x00257E5C); }
-void MusicMachine3::enter0025825C() { notPorted(0x0025825C); }
-void MusicMachine3::enter00258778() { notPorted(0x00258778); }
-void MusicMachine3::enter00258B2C() { notPorted(0x00258B2C); }
-void MusicMachine3::enter00258C68() { notPorted(0x00258C68); }
 void MusicMachine3::execute00257A3C() {}   // 0x00257A3C: does nothing
 void MusicMachine3::execute00257A68() { notPorted(0x00257A68); }
 void MusicMachine3::execute002587A8() { notPorted(0x002587A8); }

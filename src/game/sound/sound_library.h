@@ -60,8 +60,9 @@ struct StreamSoundHandle {
     LibrarySound* sound = nullptr;   // +0x00
 };
 
-// nw::snd's SoundStartable::StartInfo as 0x00258F5C fills it on its stack (0x4C bytes kept for it). What each member
-// means is nw::snd's and not checked; the members it leaves as the stack had them are 0 here.
+// nw::snd's SoundStartable::StartInfo as 0x00258F5C and 0x00258CF4 fill it on their stacks (0x4C and 0x48 bytes kept
+// for it). What each member means is nw::snd's and not checked; the members they leave as the stack had them are 0
+// here.
 struct SoundStartInfo {
     uint32_t m00 = 0;      // +0x00
     uint8_t m04 = 0;       // +0x04
@@ -83,6 +84,17 @@ struct SoundStartInfo {
 };
 
 // What nw::snd's archive player is set up with (0x00409DE4's second argument, 0x24 bytes on the 3DS), built by 0x0048EBE8.
+// What 0x0056A1A4 reads about a stream (nw::snd's StreamSoundDataInfo, as far as the game reads it: a byte and three
+// words). The game takes +0x00 for whether the stream loops and works out a point ten times +0x04 before +0x0C, no
+// earlier than +0x08 (0x00257528): so +0x04 the sample rate, +0x08 and +0x0C the loop's start and end. Not checked
+// against nw::snd.
+struct StreamInfo {
+    int8_t loop = 0;       // +0x00
+    uint32_t m04 = 0;      // +0x04
+    uint32_t m08 = 0;      // +0x08
+    uint32_t m0C = 0;      // +0x0C
+};
+
 struct PlayerSetup {
     bool archive;          // +0x00: the open archive (0x0057F260's answer), or none
     Part10CAAC* data;      // +0x04: the archive player's data manager
@@ -160,9 +172,26 @@ public:
     // 0x00407AB8 on the sound player: its sounds stopped with `frames` of fade.
     virtual void stopAllSounds(SoundPlayer& player, int32_t frames) = 0;
 
-    // 0x004090E0 (nw::snd's SoundStartable::StartSound, through the actor's virtual +8): the archive's sound `id`
-    // started on `actor` and attached to `handle`, with `info` or none. 0 when it started; otherwise nw::snd's reason.
+    // 0x004090E0 (the actor's virtual +8): the archive's sound `id` set up on `actor` and attached to `handle`, with
+    // `info` or none. 0 when it was; otherwise nw::snd's reason. startSound is the same call followed by
+    // startPrepared, so this is taken to be nw::snd's SoundStartable::PrepareSound (the name is not checked).
+    virtual uint8_t prepareSound(Part10C428& actor, SoundHandle& handle, uint32_t id, const SoundStartInfo* info) = 0;
+    // 0x004090A0 (nw::snd's SoundStartable::StartSound by the same reading): prepareSound, then, when it succeeded and
+    // `handle` holds a sound, startPrepared on it. The same answer.
     virtual uint8_t startSound(Part10C428& actor, SoundHandle& handle, uint32_t id, const SoundStartInfo* info) = 0;
+    // 0x0040D80C: the sound's byte +0x94 set (nw::snd's BasicSound::StartPrepared by the reading above: not checked).
+    virtual void startPrepared(LibrarySound& sound) = 0;
+    // 0x0040D864: a command of kind 0x0B queued to nw::snd's sound thread for the sound (the sound's virtual +0x20's
+    // answer and `value` in it). What it does is not checked.
+    virtual void soundCommand0B(LibrarySound& sound, uint8_t value) = 0;
+    // 0x0040D8C0: the sound's float +0xE4 set. What it is is not checked.
+    virtual void setSoundE4(LibrarySound& sound, float value) = 0;
+    // 0x0040DA3C (from 0x0048BCBC, nw::snd's SoundHandle::Pause by its shape: not checked): the sound paused when
+    // `pause`, over `frames`.
+    virtual void pauseSound(LibrarySound& sound, bool pause, int32_t frames) = 0;
+    // 0x0056A1A4 (nw::snd's StreamSoundHandle::ReadStreamSoundDataInfo by its shape: not checked): what the stream
+    // says about itself, once it has read it (its +0x98); false when it has not.
+    virtual bool readStreamInfo(const StreamSoundHandle& handle, StreamInfo& info) = 0;
     // The sound's id (nw::snd's BasicSound +0xAC): the archive's item it was started from.
     virtual uint32_t soundId(const LibrarySound& sound) = 0;
     // The sound's virtual at +0x14, which 0x00258F5C asks before it starts another sound on the same handle: the

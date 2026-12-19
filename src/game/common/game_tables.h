@@ -33,6 +33,11 @@ struct GameTables {
     char soundName00711FB0[64];
     // The music names the third music machine knows (docs/sound.md, "The music's kinds"): the 15 at 0x00711EB0.
     char musicNames[15][64];
+    // The music name in 0x00257528's own code (its literal at 0x00257918).
+    char musicName00257918[64];
+    // The bit of each event flag id (0x00120B44's table at 0x0069BC52, the ids 0 to 0x406, whose bits run 0 to 1,016;
+    // the halfword after them is not a bit of the 1,024-bit array).
+    uint16_t flagBits[0x407];
     // The effect library's unit point lists (docs/effects.md, "The shapes"): the 71 pointers at 0x00716338, each kept as
     // the index of its list's first point in the one block of 2163 points (x, y, z) from 0x006B4D88 to 0x006BB310.
     uint16_t effectPointLists[71];

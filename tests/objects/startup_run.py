@@ -80,6 +80,8 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sead/task.cpp', 'src/game/sead/task_mgr.cpp', 'src/game/sead/task_scene.cpp',
         'src/game/sead/thread.cpp',
         'src/game/common/state_mgr.cpp', 'src/game/sound/music_machines.cpp', 'src/game/sound/sound_parts.cpp', 'src/game/sound/sound_commands.cpp', 'src/game/common/object_00709df8.cpp',
+        'src/game/common/world_objects.cpp', 'src/game/demo/demo.cpp', 'src/game/crt/runtime_leaves.cpp',
+        'src/game/common/bit_flags.cpp', 'src/game/globals/globals.cpp',
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
         'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sead/controller_wrapper.cpp', 'src/game/sdk/input_library.cpp', 'src/game/sdk/system_settings.cpp', 'src/game/sdk/game_coin_library.cpp', 'src/game/sdk/save_fs.cpp',
         'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp', 'src/game/graphics/viewport.cpp',
@@ -101,6 +103,8 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
                          'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/game_threads.h', 'src/game/app/save_data.h', 'src/game/common/crc_table.h', 'src/game/app/main_singletons.h',
                          'src/game/app/resource_root.h', 'src/game/common/not_ported.h', 'src/game/common/object_00709df8.h',
+                         'src/game/common/world_objects.h', 'src/game/demo/demo.h', 'src/game/crt/runtime_leaves.h',
+                         'src/game/common/bit_flags.h', 'src/game/globals/globals.h',
                          'src/game/graphics/display.h', 'src/game/graphics/gpu_memory.h', 'src/game/graphics/gpu_start.h',
                          'src/game/graphics/gx_allocator.h', 'src/game/sdk/ctr_host.h', 'src/game/sdk/gx.h', 'src/game/sdk/gr_vertex.h',
                          'src/game/sdk/os_memory.h', 'src/game/sdk/kernel.h', 'src/game/sdk/os_sync.h', 'tests/objects/ctr_kernel.py', 'src/game/sead/critical_section.h', 'src/game/sead/disposer.h',
@@ -625,11 +629,11 @@ class _Original:
         if pc != STOP:
             raise Fault('stopped@%x' % pc)
 
-    def call(self, addr, ints):
+    def call(self, addr, ints, floats=()):
         if self.kernel.current is not self.kernel.main:
             raise Fault('a call made while the main thread does not hold the core')
         try:
-            return self.o.call(addr, ints, max_instructions=2_000_000)[0]
+            return self.o.call(addr, ints, floats, max_instructions=2_000_000)[0]
         except RuntimeError as e:
             raise Fault('fault@%x' % self.uc.reg_read(self.A.UC_ARM_REG_PC)) from e
 

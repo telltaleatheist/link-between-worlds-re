@@ -82,8 +82,15 @@ public:
     void setUpPlayer(albw::sound::Part10B64C& player, const albw::sound::PlayerSetup& setup) override;
     void makeSoundHeap(albw::sound::Part10B64C& player, uint32_t size, sead::Heap* heap) override;
     void stopAllSounds(albw::sound::SoundPlayer& player, int32_t frames) override;
+    uint8_t prepareSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
+                         const albw::sound::SoundStartInfo* info) override;
     uint8_t startSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
                        const albw::sound::SoundStartInfo* info) override;
+    void startPrepared(albw::sound::LibrarySound& sound) override;
+    void soundCommand0B(albw::sound::LibrarySound& sound, uint8_t value) override;
+    void setSoundE4(albw::sound::LibrarySound& sound, float value) override;
+    void pauseSound(albw::sound::LibrarySound& sound, bool pause, int32_t frames) override;
+    bool readStreamInfo(const albw::sound::StreamSoundHandle& handle, albw::sound::StreamInfo& info) override;
     uint32_t soundId(const albw::sound::LibrarySound& sound) override;
     bool soundVirtual14(albw::sound::LibrarySound& sound) override;
     void stopSound(albw::sound::LibrarySound& sound, int32_t frames) override;

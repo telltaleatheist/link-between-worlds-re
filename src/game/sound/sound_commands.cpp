@@ -1,10 +1,16 @@
 // The sound commands the event scripts run (docs/sound.md, "The sound commands"), decompiled by hand: the dispatcher,
 // the seventeen commands and the helpers they reach, each up to the first function not ported yet, where the program
 // stops naming it.
+#include <cstring>
+
+#include "crt/arm_float.h"
 #include "game/app/engine_singleton.h"
+#include "game/common/bit_flags.h"
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
+#include "game/common/world_objects.h"
+#include "game/demo/demo.h"
 #include "game/sead/safe_string.h"
 #include "game/sound/music_machines.h"
 #include "game/sound/sound_library.h"
@@ -24,6 +30,35 @@ SoundSystem& system(uint32_t at) {
 
 // A third machine from its node (its first member).
 MusicMachine3* machineOf(sead::ListNode* node) { return reinterpret_cast<MusicMachine3*>(node); }
+
+// The start info 0x00258F5C and 0x00258CF4 fill for `frames` above 0, the same members with the same values.
+SoundStartInfo musicStartInfo(int32_t frames) {
+    SoundStartInfo info;
+    info.m00 = 1;
+    info.m04 = 2;
+    info.m08 = frames;
+    info.m20 = -1;
+    info.m24 = -1;
+    info.m28 = -1;
+    info.m2C = -1;
+    info.m3D = 0xFF;
+    return info;
+}
+
+// The archive's item of that name (0x00587FCC on the sound system at 0x00711F50).
+uint32_t itemIdOf(const char* name) {
+    if (!SoundSystem::sInstance)
+        originalFaults(0x00587FE8, "no sound system");
+    return SoundSystem::sInstance->itemId(sead::SafeString(name));
+}
+
+// The room kinds 0x00257528 asks for: 2 to 5, 0x16 and 0x17, of the object at 0x00709DF8 (false with none).
+bool roomKindIn2To5Or16To17() {
+    const Object00709DF8* o = Object00709DF8::sInstance;
+    if (!o)
+        return false;
+    return uint32_t(o->m18 - 2) <= 3 || uint32_t(o->m18 - 0x16) <= 1;
+}
 
 // A row of 0x007120E4 put in a 64-character string as 0x004994B0 does: it formats with the row's name as the format,
 // and none of the names holds a '%' (checked in the player's code.bin), so the name is copied, cut to 63 characters.
@@ -127,30 +162,85 @@ void MusicMachine2::markListed() {
 }
 
 // 0x00296D70, up to its first stop.
-bool MusicMachine2::stopMachines(uint32_t mask, int32_t which, int32_t arg, int32_t keepHeld) {
-    (void)arg;   // passed on at the stops (0x00258CA8)
+bool MusicMachine2::stopMachines(uint32_t mask, int32_t which, int32_t frames, int32_t keepHeld) {
     const bool any = which == -1;
     const bool all = (mask & 0x10000) != 0;
+    bool stopped = false;
+    bool battle = false;   // a battle room's music (+0x38's bit 4) among those stopped
+    const auto picked = [&](MusicMachine3* m) {
+        if (!any && !m->plays(uint32_t(which)))
+            return false;
+        if (!all && (m->m38 & mask) == 0)
+            return false;
+        return m->m64[6] == 0 || keepHeld == 0;   // +0x6A: a held one is kept when `keepHeld`
+    };
     if (lists[0].count != 0) {
         for (sead::ListNode* n = lists[0].startEnd.next; n != &lists[0].startEnd;) {
-            sead::ListNode* next = n->next;
             MusicMachine3* m = machineOf(n);
-            if (!any && !m->plays(uint32_t(which))) {
-                n = next;
+            n = n->next;
+            if (!picked(m))
                 continue;
+            if ((m->m38 & 4) != 0)
+                battle = true;
+            m->stop(frames);
+            lists[0].erase(&m->node);
+            if (frames != 0) {
+                lists[3].pushBack(&m->node);
+            } else {
+                m->reset();
+                lists[4].pushBack(&m->node);
             }
-            if (all || (m->m38 & mask) != 0) {
-                const bool held = m->m64[6] != 0;   // +0x6A
-                if (!held || keepHeld == 0)
-                    notPorted(0x00258CA8);   // the machine stopped, then moved to the free lists
-            }
-            n = next;
+            stopped = true;
         }
     }
-    for (uint32_t i = 1; i < 3; ++i)
-        if (lists[i].count != 0 && lists[i].startEnd.next != &lists[i].startEnd)
-            notPorted(0x00537D70);   // whether the machine is playing
-    return false;
+    for (uint32_t i = 1; i < 3; ++i) {
+        if (lists[i].count == 0)
+            continue;
+        for (sead::ListNode* n = lists[i].startEnd.next; n != &lists[i].startEnd;) {
+            MusicMachine3* m = machineOf(n);
+            n = n->next;
+            if (!m->waiting() || !picked(m))
+                continue;
+            if ((m->m38 & 4) != 0)
+                battle = true;
+            m->stop(0);
+            m->reset();
+            lists[i].erase(&m->node);
+            lists[4].pushBack(&m->node);
+            stopped = true;
+        }
+    }
+    if (battle && (mask & 4) == 0) {
+        freeKinds(8);
+        m1A8 = 0;
+        m128 &= ~0x60u;
+    }
+    return stopped;
+}
+
+// 0x00295E40
+void MusicMachine2::freeKinds(uint32_t mask) {
+    for (uint32_t i = 1; i < 3; ++i) {
+        if (lists[i].count == 0)
+            continue;
+        for (sead::ListNode* n = lists[i].startEnd.next; n != &lists[i].startEnd;) {
+            MusicMachine3* m = machineOf(n);
+            n = n->next;
+            if ((m->m38 & mask) == 0)
+                continue;
+            m->stop(0);
+            m->reset();
+            lists[i].erase(&m->node);
+            lists[4].pushBack(&m->node);
+        }
+    }
+}
+
+// 0x00537D70
+bool MusicMachine3::waiting() const {
+    if (!handle.attached() && m40 == -1)
+        return false;
+    return m64[0] == 0 && int32_t(m44[0]) > 0;
 }
 
 // 0x0025BDA4, up to its check.
@@ -305,19 +395,11 @@ bool MusicMachine3::start(Part10C428& actor, uint32_t id, int32_t frames) {
         m64[0] = 0;
     }
     if (frames > 0) {
-        SoundStartInfo info;
-        info.m00 = 1;
-        info.m04 = 2;
-        info.m08 = frames;
-        info.m20 = -1;
-        info.m24 = -1;
-        info.m28 = -1;
-        info.m2C = -1;
-        info.m3D = 0xFF;
+        const SoundStartInfo info = musicStartInfo(frames);
         m44[1] = uint32_t(frames);   // +0x48
-        startResult = library.startSound(actor, handle, id, &info);
+        startResult = library.prepareSound(actor, handle, id, &info);
     } else {
-        startResult = library.startSound(actor, handle, id, nullptr);
+        startResult = library.prepareSound(actor, handle, id, nullptr);
     }
     if (startResult == 0)
         classify(id);
@@ -485,9 +567,11 @@ const char* SoundSystem::itemLabel(uint32_t id) {
 
 // 0x004EBB28
 void SoundSystem::playMusicRow(const sead::SafeString& name, uint32_t word) {
-    (void)word;
-    notPorted(0x00294404);   // the second machine's play of `name` with (word, 1, 1)
-    machine1->playByName(name);
+    if (!machine2)
+        originalFaults(0x00294410, "no second music machine");
+    machine2->play(name, int32_t(word), 1, 1);
+    if (machine1)   // 0x00259384 does nothing, and does not read the machine
+        machine1->playByName(name);
 }
 
 // 0x004EC4FC. The first machine's playByName after the second machine's play is empty and left out by the compiler.
@@ -496,6 +580,392 @@ void SoundSystem::playRoomMusic(int32_t arg, int32_t r2) {
     (void)arg;
     (void)r2;
     notPorted(0x0053900C);   // the room's music into `name` (with r2); when it names one, 0x00294404 with (arg, 1, 1)
+}
+
+// 0x00259CBC
+void SoundSystem::setMusic1Bit(int32_t bit) {
+    if (!machine1) {
+        if (bit == -1)
+            originalFaults(0x00259CF0, "no first music machine");
+        if (uint32_t(bit) < 0x40)
+            originalFaults(bit < 0x20 ? 0x00259D14 : 0x00259D08, "no first music machine");
+        return;
+    }
+    machine1->setBit(bit);
+}
+
+// 0x00540368
+bool SoundSystem::anyMusicKind(uint32_t mask) {
+    if (!machine2)
+        originalFaults(0x00540370, "no second music machine");
+    return machine2->anyKind(mask);
+}
+
+// 0x00259CC4 (set_flag_of_96, over the three words at +0x58).
+void MusicMachine1::setBit(int32_t bit) {
+    uint8_t view[0x64];
+    std::memcpy(view + 0x58, m58, sizeof m58);
+    set_flag_of_96(view, bit);
+    std::memcpy(m58, view + 0x58, sizeof m58);
+}
+
+// 0x00294404
+MusicMachine3* MusicMachine2::play(const sead::SafeString& name, int32_t frames, int32_t mark68, int32_t mark69) {
+    if (m1A4 == 0)
+        return nullptr;
+    if ((frames | mark68 | mark69) != 0) {
+        MusicMachine3* m = playByName(name);
+        if (!m)
+            return nullptr;
+        if (mark68 != 0 && m->m64[0] == 0)
+            m->m64[4] = 1;   // +0x68
+        if (mark69 != 0 && m->m64[0] == 0)
+            m->m64[5] = 1;   // +0x69
+        m->startOrWait(frames);
+        return m;
+    }
+    const uint32_t id = itemIdOf(name.cstr());
+    if (id == 0xFFFFFFFFu || m1A4 == 0)
+        return nullptr;
+    return playId(id, 0);
+}
+
+// 0x00293DC0
+MusicMachine3* MusicMachine2::playId(uint32_t id, int32_t hold) {
+    if (hold == 0) {
+        if (anyUnheldPlays(id))
+            return nullptr;
+    } else if (anyHeldPlays(id)) {
+        stopPlaying(id, 10, 1);
+    }
+    sead::OffsetList* from = &lists[2];
+    MusicMachine3* m = findPlaying(id);
+    if (!m) {
+        from = &lists[1];
+        m = findPlayingOrNext(id);
+    }
+    if (!m) {
+        from = &lists[4];
+        if (from->count == 0 || !from->startEnd.next)
+            return nullptr;
+        m = machineOf(from->startEnd.next);
+    }
+    from->erase(&m->node);
+    if (hold != 0)
+        m->m64[6] = 1;   // +0x6A
+    if (m->startNow(part64, id) == 0) {
+        m->reset();
+        lists[4].pushBack(&m->node);
+        return nullptr;
+    }
+    lists[0].pushBack(&m->node);
+    const Object0070FB60* link = Object0070FB60::sInstance;
+    if (link && link->part28Not1())
+        m->setSoundE4(0.25f);
+    return m;
+}
+
+// 0x00295D34. Each machine's next is read before the machine is looked at.
+void MusicMachine2::stopPlaying(uint32_t id, int32_t frames, int32_t heldOnly) {
+    const bool any = id == 0xFFFFFFFFu;
+    if (lists[0].count == 0)
+        return;
+    for (sead::ListNode* n = lists[0].startEnd.next; n != &lists[0].startEnd;) {
+        sead::ListNode* next = n->next;
+        MusicMachine3* m = machineOf(n);
+        n = next;
+        if (!any && !m->plays(id))
+            continue;
+        if (m->m64[6] == 0 && heldOnly != 0)
+            continue;
+        m->stop(frames);
+        lists[0].erase(&m->node);
+        if (frames != 0) {
+            lists[3].pushBack(&m->node);
+        } else {
+            m->reset();
+            lists[4].pushBack(&m->node);
+        }
+    }
+}
+
+// 0x00540288
+bool MusicMachine2::anyUnheldPlays(uint32_t id) {
+    if (lists[0].count == 0)
+        return false;
+    for (sead::ListNode* n = lists[0].startEnd.next; n != &lists[0].startEnd; n = n->next)
+        if (machineOf(n)->m64[6] == 0 && machineOf(n)->plays(id))
+            return true;
+    return false;
+}
+
+// 0x00540488
+bool MusicMachine2::anyHeldPlays(uint32_t id) {
+    if (lists[0].count == 0)
+        return false;
+    for (sead::ListNode* n = lists[0].startEnd.next; n != &lists[0].startEnd; n = n->next)
+        if (machineOf(n)->m64[6] != 0 && machineOf(n)->plays(id))
+            return true;
+    return false;
+}
+
+// 0x00540370
+bool MusicMachine2::anyKind(uint32_t mask) {
+    if (lists[0].count == 0)
+        return false;
+    for (sead::ListNode* n = lists[0].startEnd.next; n != &lists[0].startEnd; n = n->next)
+        if ((machineOf(n)->m38 & mask) != 0)
+            return true;
+    return false;
+}
+
+// 0x00293CF0
+void MusicMachine2::raiseThirdNode(uint32_t frames) {
+    if (uint32_t(nodes.ptrNum) <= 2)
+        originalFaults(0x0010C7F8, "no third node");
+    nodes.at(2)->set(1.0f, frames);
+}
+
+// 0x00293DA0. 0.4 is the float 0x3ECCCCCD.
+void MusicMachine2::lowerThirdNode(uint32_t frames) {
+    if (uint32_t(nodes.ptrNum) <= 2)
+        originalFaults(0x0010C7F8, "no third node");
+    nodes.at(2)->set(0.4f, frames);
+}
+
+// 0x00258520
+void MusicMachine3::startOrWait(int32_t frames) {
+    if (m64[0] != 0)
+        return;
+    if (m64[4] != 0 || m64[5] != 0) {   // +0x68, +0x69
+        m44[0] = uint32_t(frames > 0 ? frames : 1);
+        return;
+    }
+    if (frames > 0) {
+        m44[0] = uint32_t(frames);
+        return;
+    }
+    if (!handle.attached())
+        return;
+    SoundLibrary& library = soundLibrary();
+    library.startPrepared(*handle.sound);   // 0x0040D80C
+    chooseState(library.soundId(*handle.sound));
+}
+
+// 0x00258CF4
+int8_t MusicMachine3::startNow(Part10C428& actor, uint32_t id) {
+    if (id == 0xFFFFFFFFu)
+        return 0;
+    SoundLibrary& library = soundLibrary();
+    m40 = -1;
+    m44[0] = 0;   // +0x44
+    if (m64[0] != 0) {
+        if (handle.attached())
+            return 0;
+        m64[0] = 0;
+    }
+    if (handle.attached() && library.soundId(*handle.sound) == id) {
+        library.startPrepared(*handle.sound);   // 0x0040D80C
+        chooseState(library.soundId(*handle.sound));
+        return int8_t(m64[0]);
+    }
+    if (int32_t(m44[1]) > 0) {   // +0x48
+        const SoundStartInfo info = musicStartInfo(int32_t(m44[1]));
+        startResult = library.startSound(actor, handle, id, &info);
+    } else {
+        startResult = library.startSound(actor, handle, id, nullptr);
+    }
+    if (startResult == 0) {
+        classify(id);
+        chooseState(id);
+    }
+    return int8_t(m64[0]);
+}
+
+// 0x00257528 (docs/sound.md, "The music's states"). The names are those of the table at 0x00711EB0 (by index) and the
+// one in this function's code (GameTables::musicName00257918).
+void MusicMachine3::chooseState(uint32_t id) {
+    SoundLibrary& library = soundLibrary();
+    m64[0] = startResult == 0 ? 1 : 0;
+    m44[0] = 0;   // +0x44
+    m40 = -1;
+    m44[1] = 0;   // +0x48
+    m44[3] = 0;   // +0x50
+    m44[4] = 0;   // +0x54
+    m44[5] = 0;   // +0x58
+    m44[6] = 0;   // +0x5C
+    StreamSoundHandle stream;
+    library.attachStream(stream, handle);   // 0x00409BC8
+    bool read = false;
+    if (stream.sound) {
+        StreamInfo info;
+        read = library.readStreamInfo(stream, info);   // 0x0056A1A4
+        if (read) {
+            m64[7] = uint8_t(info.loop);   // +0x6B
+            m62 = uint16_t(info.m04);
+            if (info.loop != 0) {
+                const uint32_t near = info.m0C - 10u * m62;
+                m44[3] = info.m08 > near ? info.m08 : near;   // +0x50
+            }
+        }
+    }
+    if (m64[6] == 0) {   // +0x6A
+        SoundSystem* sys = SoundSystem::sInstance;
+        const EngineSingleton* engine = EngineSingleton::sInstance;
+        if (!engine)
+            originalFaults(0x002575F4, "no engine singleton");
+        const auto& names = gameTables().musicNames;
+        const auto is = [&](const char* name) { return itemIdOf(name) == id; };
+        if (engine->m25 == 3) {
+            state.changeState(3);
+            m64[8] = 1;   // +0x6C
+        } else if (object00709DF8Is8Or26()) {
+            if (read) {
+                state.changeState(2);
+                m64[8] = 1;
+                if (is(gameTables().musicName00257918)) {
+                    if (!sys)
+                        originalFaults(0x00259CBC, "no sound system");
+                    sys->setMusic1Bit(8);
+                }
+            }
+        } else if (is(names[6])) {
+            state.changeState(5);
+        } else if (is(names[10])) {
+            state.changeState(6);
+        } else if (is(names[3])) {
+            state.changeState(7);
+        } else if (is(names[11])) {
+            state.changeState(8);
+        } else if (is(names[12])) {
+            if (!sys)
+                originalFaults(0x00259CBC, "no sound system");
+            sys->setMusic1Bit(0x10);
+        } else if (is(names[13])) {
+            if (roomKindIn2To5Or16To17() && (m38 & 0x100) == 0)
+                owner->lowerThirdNode(0);
+            state.changeState(4);
+        } else if ((m38 & 0x40) != 0) {
+            state.changeState(1);
+            owner->raiseThirdNode(0);
+        } else if (is(names[7])) {
+            state.changeState(9);
+        } else if (is(names[8])) {
+            state.changeState(10);
+        } else if (is(names[1])) {
+            if (Object0070B728::sInstance)
+                Object0070B728::sInstance->setFlag(0xA6, true);
+        } else if (roomKindIn2To5Or16To17()) {
+            if ((m38 & 3) != 0 && (m38 & 0x100) == 0)
+                owner->lowerThirdNode(0);
+            else
+                owner->raiseThirdNode(0);
+        }
+        if (!sys)
+            originalFaults(0x00540368, "no sound system");
+        if (m64[6] == 0 && sys->anyMusicKind(0xC) && m64[1] == 0) {
+            if (handle.sound)
+                library.pauseSound(*handle.sound, true, 0);   // 0x0048BCBC, 0x0040DA3C
+            m64[1] = 1;   // +0x65
+        }
+    }
+    library.detachStream(stream);   // 0x00409B8C
+}
+
+// 0x00258ED4
+void MusicMachine3::setSoundE4(float value) {
+    if (m64[6] != 0)
+        return;
+    SoundLibrary& library = soundLibrary();
+    if (handle.sound)
+        library.soundCommand0B(*handle.sound, 0);   // 0x0040D864
+    if (handle.sound)
+        library.setSoundE4(*handle.sound, value);   // 0x0040D8C0
+}
+
+// 0x00258CA8
+void MusicMachine3::stop(int32_t frames) {
+    stopHandle(handle, frames);
+    m40 = -1;
+    m64[0] = 0;
+}
+
+// 0x00258998 (DemoFrameCheck's enter): with a demo (0x0070A210) or the engine's +0x25 at 3, the sound system's +0x68
+// kept at +0x54 and +0x5C cleared; otherwise back to state 0.
+void MusicMachine3::enter00258998() {
+    if (!Demo::sInstance) {
+        if (!EngineSingleton::sInstance)
+            originalFaults(0x002589B0, "no engine singleton");
+        if (EngineSingleton::sInstance->m25 != 3) {
+            state.changeState(0);
+            return;
+        }
+    }
+    if (!SoundSystem::sInstance)
+        originalFaults(0x002589C8, "no sound system");
+    m44[4] = SoundSystem::sInstance->m58[4];   // +0x54 = the system's +0x68
+    m44[6] = 0;                                // +0x5C
+}
+
+// 0x00258830 (StaffCredit's enter): the same code.
+void MusicMachine3::enter00258830() {
+    if (!Demo::sInstance) {
+        if (!EngineSingleton::sInstance)
+            originalFaults(0x00258848, "no engine singleton");
+        if (EngineSingleton::sInstance->m25 != 3) {
+            state.changeState(0);
+            return;
+        }
+    }
+    if (!SoundSystem::sInstance)
+        originalFaults(0x00258860, "no sound system");
+    m44[4] = SoundSystem::sInstance->m58[4];
+    m44[6] = 0;
+}
+
+// 0x00257E5C (Race's enter): with the object at 0x0070D858, when its fraction's bits compare at or above 0.75's
+// (0x3F400000, as signed words), +0x60 is 3 and +0x3C counts one more.
+void MusicMachine3::enter00257E5C() {
+    const Object0070D858* race = Object0070D858::sInstance;
+    if (!race)
+        return;
+    if (int32_t(albw_f32_bits(race->fraction())) < 0x3F400000)
+        return;
+    m60 = 3;
+    m3C += 1;
+}
+
+// 0x0025825C (KinSta's enter): with the object at 0x0070B728 and its +0x44 not 0, +0x60 is 2 and +0x6C set.
+void MusicMachine3::enter0025825C() {
+    const Object0070B728* o = Object0070B728::sInstance;
+    if (!o || o->m44 == 0)
+        return;
+    m60 = 2;
+    m64[8] = 1;
+}
+
+// 0x00258778 (EventZora's enter): the same code.
+void MusicMachine3::enter00258778() {
+    const Object0070B728* o = Object0070B728::sInstance;
+    if (!o || o->m44 == 0)
+        return;
+    m60 = 2;
+    m64[8] = 1;
+}
+
+// 0x00258B2C (BossMediumGanon2nd's enter): the second machine plays the ninth name of 0x00711EB0 (through 0x00297138,
+// the same code as 0x004EA120).
+void MusicMachine3::enter00258B2C() {
+    if (!SoundSystem::sInstance)
+        originalFaults(0x00297138, "no sound system");
+    SoundSystem::sInstance->playMusic(sead::SafeString(gameTables().musicNames[8]));
+}
+
+// 0x00258C68 (BossMediumGanon2ndEvent's enter): the same with the tenth name.
+void MusicMachine3::enter00258C68() {
+    if (!SoundSystem::sInstance)
+        originalFaults(0x00297138, "no sound system");
+    SoundSystem::sInstance->playMusic(sead::SafeString(gameTables().musicNames[9]));
 }
 
 // 0x004EB4A4
@@ -556,7 +1026,7 @@ void Commands107D38::command0032140C(int32_t arg) {
     if (arg == 0)
         notPorted(0x00539000);
     rowName(name, uint32_t(arg));
-    notPorted(0x00297138);
+    system(0x00297138).playMusic(sead::SafeString(name.cstr()));
 }
 
 // 0x00321610

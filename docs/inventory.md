@@ -71,7 +71,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **3207 functions, 206.18 KB of 5704 KB (3.61%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **3238 functions, 211.40 KB of 5704 KB (3.71%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`, counted apart and never as ported. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -120,6 +120,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-173 | 6 | 5.87 |
 | ALBW-174 | 5 | 5.59 |
 | ALBW-175 | 5 | 5.24 |
+| ALBW-177 | 31 | 5.21 |
 | ALBW-23 | 1 | 0.09 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
@@ -155,7 +156,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0010BB50` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only from no state to state 0 without handlers: the exit and enter calls and the timeline (0x0010BEB4, not ported) run once the handlers are ported |
 | `0010BC94` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only from no state to state 0 without handlers: the exit and enter calls and the timeline (0x0010BEB4, not ported) run once the handlers are ported |
 | `0010C7F8` | src/game/sound/sound_parts.cpp albw::sound::Ramp::set | ported whole; checked setting a ramp made at 1.0 to 0.0 in 0 frames with no callback (startup_chain), and with its delegate in 0 frames (startup_sound_prepare); the equal-value and frames paths run once the sound code that calls them is ported |
-| `0010CF7C` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only from no state or state 0 to state 0 without handlers: the exit and enter calls and the timeline (0x0010BEB4, not ported) run once the handlers are ported |
+| `0010CF7C` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked from no state or state 0 to state 0 without handlers, and between the third machine's states with their start handlers (startup_sound_commands); the timeline (0x0010BEB4, not ported) runs only once one is set, which nothing ported sets |
 | `0057EAC0` | src/game/graphics/display.cpp Guarded::updateRenderState (the render-state part) | only the part the display state's update runs; its command-stream writer 0x00561C34 goes to GpuDriver::applyRenderState (FIX (A)) |
 | `006006B0` | src/game/graphics/gpu_start.cpp startManager | the bookkeeping and allocation half; the GPU service and register-write blocks (0x00600944 to 0x00600F7C) and the driver's objects (0x00592D0C, 0x005FEB58, 0x00591B0C, 0x005FE8B4, 0x00592430, 0x00602598, 0x006024D0 contents) are GpuDriver's (FIX (A)); a time limit for the wait stops the program at 0x00115F28 |
 | `0049E3C8` | src/game/sead/task_mgr.cpp sead::TaskMgr::prepareThreadMain | every path checked but one: the pool holds one request here, so the walk past a first request that is not the task's is not run |
@@ -180,10 +181,8 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `003AE744` | src/game/app/game_threads.cpp albw::BackgroundLoadThread::work | decompiled by hand from the machine code; against the original in Unicorn: the engine's prepare run on both sides after the input task, the root task and the singletons, every byte written compared, then the threads woken, resumed, told to quit and sent messages, compared again; a load request (0x003AE758 on) is not ported |
 | `0058FA08` | src/game/sead/heap.cpp sead::freeBlock | the twin of 0x0058FA5C (the same code); through the destructors, the stack and the queue buffer given back |
 | `0032181C` | src/game/sound/sound_commands.cpp Commands107D38::command0032181C | up to its first call not ported (0x00539000 for 0, 0x00540A70 otherwise); the rest after those is not |
-| `00296D70` | src/game/sound/sound_commands.cpp MusicMachine2::stopMachines | up to its first call not ported (0x00258CA8, 0x00537D70); whether a machine plays (0x00537E04) on ALBW-163; what follows a machine's stop is not |
 | `0025BDA4` | src/game/sound/sound_commands.cpp Ring106FC4::startByName | up to the ring's check (0x0025B970), which always stops |
 | `0025B970` | src/game/sound/sound_commands.cpp Ring106FC4::mayStart | its first test on ALBW-133, the rest on ALBW-146; decompiled by hand from the machine code; against the original in Unicorn after main: the player test with +0x84 clear (each player id on each side of the jump table, +0x85 both ways, none), the user parameter's bits 0 to 3 alone and together, the ring's list empty and not; bit 0's walk (0x0052EF04) and bit 1's stop (0x0025BCE8) on ALBW-163; it stops at 0x00547224 and 0x002DF174, not ported; the id test and the walk's end are waived in the test with the reasons |
-| `004EBB28` | src/game/sound/sound_commands.cpp SoundSystem::playMusicRow | stops at its first call, the second music machine's play 0x00294404 (not ported); the first machine's 0x00259384 after it does nothing |
 | `004EC4FC` | src/game/sound/sound_commands.cpp SoundSystem::playRoomMusic | the string made; stops at the first machine's room music 0x0053900C (not ported) |
 | `0014BDE0` | src/game/sead/task_scene.cpp sead::TaskRender::prepare | up to the render manager's first load, which finds no default shader in the dump without its archive, and the original's fault reading it (0x00505130); what follows (the second singleton and its reset, the render singleton, the effect holder and its set-up, to the stop at 0x00272570) is written but not reached; only the stop is compared, in heaps with every amount of room |
 | `00505094` | src/game/graphics/render_mgr.cpp albw::display::RenderMgr::loadDefaults | up to its first load and the fault reading a shader it did not get (0x00505130); the uniform table and the second load are not ported |

@@ -62,8 +62,13 @@ public:
     void playRoomMusic(int32_t arg, int32_t r2);
     // 0x004EB4A4: with +0x7B clear, +0x7F set; otherwise the music stopped (0x002972A0) at once.
     void stopMusicNow();
-    // 0x004EA120 (a jump to 0x00297140): the second machine's playByName.
+    // 0x004EA120 (a jump to 0x00297140): the second machine's playByName. 0x00297138 is the same code, falling into
+    // 0x00297140.
     MusicMachine3* playMusic(const sead::SafeString& name);
+    // 0x00259CBC: the first music machine's setBit.
+    void setMusic1Bit(int32_t bit);
+    // 0x00540368: the second music machine's anyKind.
+    bool anyMusicKind(uint32_t mask);
     // 0x0048CD04: Part1095EC::appendEffect on +0x30.
     bool appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* heap);
 

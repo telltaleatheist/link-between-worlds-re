@@ -261,12 +261,23 @@ void GameSoundLibrary::makeSoundHeap(albw::sound::Part10B64C& player, uint32_t s
 // No sound of the game's plays through this library yet (the players' sounds are not ported), so there is none to stop.
 void GameSoundLibrary::stopAllSounds(albw::sound::SoundPlayer&, int32_t) {}
 
-// Starting one of the game's sounds through an actor is not wired to the sound player yet (docs/sound.md, "The library
+// Setting up or starting one of the game's sounds through an actor is not wired to the sound player yet (docs/sound.md, "The library
 // on the PC"): the program stops there. With no sound started, the calls that ask about a sound or its handle have none
 // to ask about, and an item's label is asked for only once a start has succeeded; they stop the same way.
+uint8_t GameSoundLibrary::prepareSound(albw::sound::Part10C428&, albw::sound::SoundHandle&, uint32_t,
+                                       const albw::sound::SoundStartInfo*) {
+    albw::notPorted(0x004090E0);
+}
 uint8_t GameSoundLibrary::startSound(albw::sound::Part10C428&, albw::sound::SoundHandle&, uint32_t,
                                      const albw::sound::SoundStartInfo*) {
-    albw::notPorted(0x004090E0);
+    albw::notPorted(0x004090A0);
+}
+void GameSoundLibrary::startPrepared(albw::sound::LibrarySound&) { albw::notPorted(0x0040D80C); }
+void GameSoundLibrary::soundCommand0B(albw::sound::LibrarySound&, uint8_t) { albw::notPorted(0x0040D864); }
+void GameSoundLibrary::setSoundE4(albw::sound::LibrarySound&, float) { albw::notPorted(0x0040D8C0); }
+void GameSoundLibrary::pauseSound(albw::sound::LibrarySound&, bool, int32_t) { albw::notPorted(0x0040DA3C); }
+bool GameSoundLibrary::readStreamInfo(const albw::sound::StreamSoundHandle&, albw::sound::StreamInfo&) {
+    albw::notPorted(0x0056A1A4);
 }
 const char* GameSoundLibrary::itemLabel(const albw::sound::Part10CAAC&, uint32_t) { albw::notPorted(0x0056CAD4); }
 uint32_t GameSoundLibrary::soundId(const albw::sound::LibrarySound&) { albw::notPorted(0x004090E0); }

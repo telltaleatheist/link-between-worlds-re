@@ -756,11 +756,11 @@ function it calls that is not ported; there ours stops the program naming it, as
 | 0 | `0x003217B0` | an argument below 0x47: the name at that index of `0x00711FC8`, its id from the archive (`0x00587FCC`: the archive player's data manager, `SoundLibrary::hasArchive` and `itemId`); an id of 0xFFFFFFFF ends it; then the ring (+0x40) checks whether it may start (`0x0025B970`, below) | `0x002DEB34` when it may (the ring's next free slot); in the check, `0x00547224` or `0x002DF174` by the sound's user parameter |
 | 1 | `0x00321738` | an argument below 0x47: the ring's sounds of that name stopped (`0x0025BCAC`, below, ALBW-163) | none |
 | 2 | `0x0032181C` | an argument up to 12; 0 asks the first music machine for its name, the others copy row n's name of `0x007120E4` into a 64-character string | `0x00539000` for 0 (the first music machine), `0x00540A70` (the music: whether it is playing) |
-| 3 | `0x00321800` | an argument of 0 or more: `0x00297298`, the second music machine's stop of its third machines (`0x00296D70`, all of them, any music, the held ones kept): for each machine in the first list, a held one (+0x6A) is passed over; a machine in the second or third list is asked whether it plays | `0x00258CA8` (a third music machine's stop), `0x00537D70` (whether it plays) |
-| 4 | `0x0032140C` | as 2 | `0x00539000`, `0x00297138` (the second music machine) |
+| 3 | `0x00321800` | an argument of 0 or more: `0x00297298`, the second music machine's stop of its third machines (`0x00296D70`, all of them, any music, the held ones kept, over the argument's frames; below, ALBW-177) | none |
+| 4 | `0x0032140C` | as 2; then the second music machine's play by name (`0x00297138`, the same code as `0x004EA120`) | `0x00539000` for 0 |
 | 5 | `0x00321610` | an argument of 0 or more: the sound system's +0x74 set to 1 above 0, else 0 | none |
 | 6 | `0x0032153C` | the same for +0x76 | none |
-| 7 | `0x00321690` | as 2; then `0x004EBB28` with the row's third word (ALBW-163) | `0x00539000`, `0x00294404` (the second music machine's play) |
+| 7 | `0x00321690` | as 2; then `0x004EBB28` with the row's third word: the second music machine's play (`0x00294404`, below, ALBW-177) | `0x00539000` for 0 |
 | 8 | `0x00321634` | (an argument below 0 taken as 0) `0x004EC4FC`: a 64-character string made (`0x00689024`) | `0x0053900C` (the first music machine: the room's music) |
 | 9 | `0x00321560` | `0x004EB4A4`: with the sound system's +0x7B clear, +0x7F set; otherwise the music stopped as command 3 stops it (`0x002972A0` with 0) | as 3 |
 | 10 | `0x00321570` | as 2 | `0x00539000`, `0x00296784` (the second music machine) |
@@ -843,7 +843,7 @@ twice. With an id: the first machine of the third list (+0x34) whose handle hold
 cleared and the start runs with the id: +0x40 becomes -1; a start held back by +0x64 waits while the handle holds a
 sound (and +0x64 is cleared when it holds none); the sound playing already is not started again. A sound the handle
 still holds is stopped at once when its virtual at +0x14 answers true (**what that virtual is in nw::snd is not
-checked**). Then nw::snd's SoundStartable::StartSound (`0x004090E0`, the actor's virtual +8) starts the sound on the
+checked**). Then nw::snd's `0x004090E0` (the actor's virtual +8; `prepareSound` in ours) starts the sound on the
 second machine's actor (+0x64) into the handle (+0x0C), with a start info on the stack when the frames are above 0
 (its words 1, 2, the frames, then -1 four times and 0xFF among zeros; what they mean is nw::snd's, not checked; +0x48
 keeps the frames) or none. Its answer goes to +0x10; 0 is a start, and then the music's kinds are set.
@@ -862,17 +862,17 @@ each: nw::snd's StreamSoundHandle made from the handle, `0x00409BC8`, its SetTra
 a stream, then `0x00409B8C`), and +0x60 back to 1. With +0x60 at 1 when the start comes (as the reset `0x00109DE4` and
 each kinds' pass leave it; whether the third machine's states change it is not checked), a bard's music plays its first two tracks and any other its first track only. What the bits of +0x38 do later is the third machine's states' (ALBW-126).
 
-**The other roots.** `0x004EBB28` (command 7) is the second machine's play `0x00294404` with the row's third word, then
-the first machine's `0x00259384`, which does nothing. `0x004EC4FC` (command 8) asks the first machine for the room's
-music (`0x0053900C`) into a 64-character string and, when it names one, has the second machine play it (`0x00294404`);
-the first machine's empty call after it is left out of the code. `0x00294404` and the room's music are later stories;
-ours stops at them.
+**The other roots.** `0x004EBB28` (command 7) is the second machine's play `0x00294404` with the row's third word and
+both marks, then the first machine's `0x00259384`, which does nothing. `0x004EC4FC` (command 8) asks the first machine
+for the room's music (`0x0053900C`) into a 64-character string and, when it names one, has the second machine play it
+(`0x00294404`); the first machine's empty call after it is left out of the code. The room's music is a later story
+(ALBW-126); ours stops at it.
 
 **The library's side.** A sound is nw::snd's (a BasicSound; its id at +0xAC). The game holds sounds through handles
 (4 bytes: the sound, or none) and asks the library about them; in ours `SoundLibrary` (`src/game/sound/sound_library.h`)
-has a call for each: `startSound`, `soundId`, `soundVirtual14`, `stopSound` (0x001110BC, nw::snd's BasicSound::Stop),
-`attachStream`, `setTrackVolume`, `detachStream` and `itemLabel`, with the handles as native structs over an opaque
-sound. On the PC, starting the game's sounds is not wired to our sound player yet: the start stops the program as not
+has a call for each: `prepareSound`, `soundId`, `soundVirtual14`, `stopSound` (0x001110BC, nw::snd's BasicSound::Stop),
+`attachStream`, `setTrackVolume`, `detachStream` and `itemLabel` (and those of ALBW-177, below), with the handles as
+native structs over an opaque sound. On the PC, starting the game's sounds is not wired to our sound player yet: the start stops the program as not
 ported, and so the calls about a sound never see one (the table below).
 
 **Tests.** startup_sound_commands answers the library on both sides with made-up sounds (an id each; tests/objects/
@@ -883,6 +883,85 @@ target, frames above, at and below 0 and a refused start, and the music's kinds 
 read from the player's code.bin), a label of 63, 64 and 70 characters, each room kind and the engine's byte, the user
 parameter's bits and streams or not. The handles, the lists, the second node's ramp and the words each changes are
 compared after each.
+
+### The second machine's play and the music's states, ported (ALBW-177)
+
+**The play** (`0x00294404`, from commands 7 and 8). Nothing while the second machine's +0x1A4 is clear. With frames or
+either mark (commands 7 and 8 pass both), the machine comes from the play by name (`0x00297140`, above); unless it
+has started (+0x64), the marks set +0x68 and +0x69, and then it starts or waits (`0x00258520`): a started one does
+nothing; a marked one waits the frames (+0x44; at least 1); frames above 0 are waited; otherwise a sound the handle
+holds is started (`0x0040D80C`, nw::snd's StartPrepared by the reading below) and its state chosen. With none of the
+three, the name's id (no such name: none) is played by id.
+
+**The play by id** (`0x00293DC0`). Without the hold, nothing when a machine of the first list that is not held plays it
+(`0x00540288`); with it, the held ones that play it are stopped over 10 frames first (`0x00295D34`, below). The machine
+is the third list's playing it, the second list's playing or about to (as the play by name finds them), or the first
+free one (none: no play). It leaves its list; the hold sets +0x6A. Then it starts now (`0x00258CF4`): started, it goes
+to the end of the first list and, when Link's object (`0x0070FB60`, by its use here: not checked) has a +0x28 whose
++0x04 is not exactly 1.0 (`0x00556E64`), the machine's sound gets nw::snd's command 0x0B and its +0xE4 set to 0.25
+(`0x00258ED4`, not for a held machine; what either does is not checked); not started, it is reset and freed.
+
+**The start now** (`0x00258CF4`). No id: no start. +0x40 becomes -1 and +0x44 0; a machine marked started waits while
+its handle holds a sound (and is unmarked when it holds none); the sound playing already is started (`0x0040D80C`) and
+its state chosen; otherwise nw::snd's `0x004090A0` (`startSound` in ours: `0x004090E0`, then `0x0040D80C` on success)
+starts it, with the same start info as `0x00258F5C` when +0x48 is above 0, and its answer goes to +0x10; 0 is a start,
+and then the music's kinds are set (`0x0025716C`) and its state chosen. The answer is +0x64.
+
+**The music's states** (`0x00257528`). The machine is marked started when +0x10 is 0; +0x44, +0x48 and +0x50 to +0x5C
+are cleared and +0x40 is -1. When the handle holds a stream that has read its info (`0x0056A1A4`, nw::snd's
+ReadStreamSoundDataInfo by its shape: not checked), +0x6B takes its first byte (a loop flag, by its use) and +0x62 its
+second word; with the loop, +0x50 is the fourth word less ten times +0x62, or the third word when that is larger
+(compared unsigned; the subtraction wraps). Then, unless held, the state (the third machine's table at `0x006A3720`) is
+chosen by the first of these that holds, the names being the table at `0x00711EB0`'s by index (read from the player's
+code.bin) and one in the code (`0x00257918`):
+
+| When | State, and what else |
+|---|---|
+| the engine singleton's +0x25 is 3 | 3 (StaffCredit), +0x6C set |
+| the room's kind is 8 or 0x26 | with the stream's info read: 2 (DemoFrameCheck), +0x6C set, and for the code's name the first machine's bit 8; without it, nothing |
+| names 6, 10, 3, 11 | 5 (KinSta), 6 (EventZora), 7 (DungionCastle), 8 (EventTriforce) |
+| name 12 | no state; the first machine's bit 0x10 |
+| name 13 | in a room of kind 2 to 5, 0x16 or 0x17 with +0x38's 0x100 clear, the second machine's third node lowered to 0.4 at once (`0x00293DA0`); then 4 (Race) |
+| +0x38's 0x40 (a bard's music) | 1 (BardSong), and the third node raised to 1.0 at once (`0x00293CF0`) |
+| names 7, 8 | 9 (BossMediumGanon2nd), 10 (BossMediumGanon2ndEvent) |
+| name 1 | no state; event flag 0xA6 set in the save object (`0x0070B728`'s flags, `0x004CDF40` over `0x00120B44`'s table at `0x0069BC52`), when there is one |
+| otherwise, in a room of those kinds | the third node lowered when +0x38 has 1 or 2 and not 0x100; otherwise raised |
+
+Then, still unless held, when a machine of the first list has kind 4 or 8 (`0x00540368`) and +0x65 is clear, the
+sound is paused (`0x0048BCBC` over `0x0040DA3C`, nw::snd's Pause by its shape: not checked) and +0x65 set. The first
+machine's bits are `set_flag_of_96` (`0x00259CC4`, docs/discoveries.md). The states' starts: DemoFrameCheck and
+StaffCredit (`0x00258998`, `0x00258830`, the same code) keep the sound system's +0x68 at +0x54 and clear +0x5C with a
+demo (`0x0070A210`) or the engine's +0x25 at 3, and otherwise go back to state 0; Race (`0x00257E5C`) adds one to +0x3C
+and sets +0x60 to 3 when the race object's (`0x0070D858`) fraction, +0x2C8 over +0x2C0 held to 0 to 1 (`0x00523958`; 0
+when its +0x70 is 9 or +0x2C0 is -1, and a NaN passed through), has bits at or above 0.75's compared as signed words
+(so a negative NaN is below); KinSta and EventZora (`0x0025825C`, `0x00258778`) set +0x60 to 2 and +0x6C when the save
+object's +0x44 is not 0; the two Ganon states (`0x00258B2C`, `0x00258C68`) have the second machine play the table's
+names 8 and 9 by name. What each state does every frame is ALBW-126's.
+
+**The stops** (`0x00296D70`, command 3; `0x00295D34`). A third machine's stop (`0x00258CA8`) stops its sound over the
+frames and clears +0x40 (-1) and +0x64. The music stop takes the first list's machines that play `which` (-1: any)
+and whose kinds the mask picks (0x10000: all), the held ones kept when asked: each is stopped over the frames and moved
+to the fourth list, or reset and freed with no frames. Of the second and third lists only machines waiting to start
+(`0x00537D70`: a sound held or one asked for next, not started, frames to wait) are taken, stopped at once, reset and
+freed. When a battle room's music (+0x38's 4) was among them and the mask lacks 4, the second and third lists' machines
+of kind 8 (the battle room's end) are freed the same way (`0x00295E40`), +0x1A8 cleared and +0x128's 0x60 bits. The
+stop by id (`0x00295D34`) takes the first list's machines that play the id (-1: any), only the held ones when its
+fourth argument is set (as the play by id's hold sets it), and moves them as the music stop does.
+
+**The library's side.** Seven more calls, each a replacement of nw::snd's code: `startSound` (`0x004090A0`),
+`startPrepared` (`0x0040D80C`, the sound's +0x94 set), `soundCommand0B` (`0x0040D864`), `setSoundE4` (`0x0040D8C0`),
+`pauseSound` (`0x0040DA3C`, through `0x0048BCBC`), `readStreamInfo` (`0x0056A1A4`) and `prepareSound` (the former
+`startSound`, `0x004090E0`). On the PC each stops as not ported, like the others about a sound (the table below).
+
+**Tests.** startup_sound_commands now runs commands 4 and 7 through; the music stop's second and third lists with
+machines waiting or not, held, and a battle room's music freeing the battle ends; and calls alone, each with its
+state and answer compared: the play with +0x1A4 clear, frames, each mark, no such name and none of the three; the play
+by id held and not, from each list, with none free, refused, and Link's object in each form; the stop by id; the start
+now and the start or wait in each case; the choice of state for every row above (each name by its own id among others',
+each room kind at the edges, the stream's words with either side larger and wrapping, the save object or none, the
+pause done once); each state's start with its objects (the race's fraction under, at and over 0.75, 0/0, 1/0, negative
+and rounded); and setBit's quirk. Each third machine's +0x38 to +0x6C, the first machine's bits, the second machine's
+second and third nodes, +0x128, +0x1A8, the save object's flags and nw::snd's calls are compared after each.
 
 ## The library on the PC (ALBW-146)
 
@@ -896,8 +975,8 @@ sound start-up is ALBW-117's.
 |---|---|---|
 | the open (`0x004959A8` kind 1, `0x00495834` kind 3, by the holder's path) | the dump's file at the path after `rom:`, read with our reader; a path not in the dump, or bytes that are not an archive, leave none open | gamesound_open |
 | the open from memory (`0x00495B14`, kind 2) | stops as not ported (the game opens by path) | gamesound_kind2 |
-| a sound started on an actor (`0x004090E0`), and an item's label (`0x0056CAD4`), asked for only once a start succeeded | stops as not ported: playing the game's sounds through our sound player is a later story | not run (a stop) |
-| a sound's id, its virtual +0x14, its stop (`0x001110BC`), a stream handle made from it (`0x00409BC8`), its tracks' volume (`0x0040ECC8`), the stream handle let go (`0x00409B8C`) | stop as not ported; with no start there is never a sound to ask about | not run (a stop) |
+| a sound started on an actor (`0x004090E0`, `0x004090A0`), and an item's label (`0x0056CAD4`), asked for only once a start succeeded | stops as not ported: playing the game's sounds through our sound player is a later story (ALBW-178) | not run (a stop) |
+| a sound's id, its virtual +0x14, its stop (`0x001110BC`), a stream handle made from it (`0x00409BC8`), its tracks' volume (`0x0040ECC8`), the stream handle let go (`0x00409B8C`), its start of a prepared sound (`0x0040D80C`), command 0x0B (`0x0040D864`), its +0xE4 (`0x0040D8C0`), its pause (`0x0040DA3C`), a stream's info (`0x0056A1A4`) | stop as not ported; with no start there is never a sound to ask about | not run (a stop) |
 | whether there is an archive (`0x0057F260`), whether it is available (`0x00569658`) | whether one is open | gamesound_open |
 | an item's id by name (`0x0056D3E4`) | the reader's `find` | sound_archive_ids (every name, against the original), gamesound_open |
 | a sound's player and user parameter (`0x005883B0`, `0x00588174`) | the sound's info: its player id, its optional value 31; -1 and 0 as the original for ids that are not sounds | gamesound_info (every sound and ids beside them, against the original's reads in Unicorn) |
