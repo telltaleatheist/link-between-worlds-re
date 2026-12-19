@@ -33,6 +33,7 @@ ROOT = native.ROOT
 SRC = ['tests/differential/test_effect_frame.py', 'tests/assets/effect_frame_cli.cpp', 'tests/objects/block_image.h',
        'tests/objects/block_compare.py', 'src/game/effect/effect_frame.h', 'src/game/effect/effect_frame.cpp',
        'src/game/effect/effect_system.h', 'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.h',
+       'src/game/sdk/gr_vertex.h',
        'src/game/effect/effect_tables.cpp', 'src/game/effect/effect_heap.h', 'src/game/engine/mtx_math.h',
        'src/game/engine/mtx_math.cpp', 'src/game/crt/float_to_s64.h', 'src/game/crt/float_to_s64.cpp',
        'src/crt/arm_float.h', 'src/crt/arm_arith.h', 'src/crt/arm_int.h', 'src/crt/arm_mathf.h',

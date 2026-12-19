@@ -1,12 +1,17 @@
 // The effect system the render task's set-up makes (0x003F8600, 0x4F8 bytes, vtable 0x006EFE74) and the renderer object
-// its set-up makes once (0x1118 bytes, at 0x00716270). docs/effects.md has what is known; the reading that this is
-// Nintendo Ware's effect library is not proven, and the names here are ours.
+// its set-up makes once (0x1118 bytes, at 0x00716270). docs/effects.md has what is known (the binary names the
+// library once, as nw::eft::System); the names here are ours.
 #ifndef ALBW_GAME_EFFECT_EFFECT_SYSTEM_H
 #define ALBW_GAME_EFFECT_EFFECT_SYSTEM_H
 
 #include <cstdint>
 
+#include "game/sdk/gr_vertex.h"
+
 namespace albw {
+namespace gpu {
+struct BlockNode;
+}
 namespace effect {
 
 class EffectHeap;
@@ -25,7 +30,7 @@ struct EffectConfig {
     uint8_t b1C = 0;               // +0x1C
     uint8_t b1D = 0;               // +0x1D
     uint8_t b1E = 0;               // +0x1E
-    uint32_t m20 = 0;              // +0x20
+    gpu::BlockNode* m20 = nullptr;   // +0x20: the GPU block the renderer's tables are copied in, or the current one
 };
 
 // 0x003E7050 (0x288 bytes): the system at +0, words and floats; the rest is left as the heap's memory was.
@@ -210,50 +215,61 @@ public:
     Callback24* callbacks[3] = {};       // +0x494 and +0x4A8
     int32_t m4B8 = -1, m4BC = -1;        // +0x4B8
     SlotHandler slotWords[8] = {};       // +0x4C0
-    uint32_t m4E4 = 0, m4E8 = 0, m4EC = 0, m4F0 = 0;   // +0x4E4
+    uint32_t m4E4 = 0, m4E8 = 0, m4EC = 0;   // +0x4E4
+    gpu::BlockNode* m4F0 = nullptr;          // +0x4F0
 };
 
-// The renderer object (0x1118 bytes) made the first time a system is set up with a heap: what the set-up writes in it.
-struct RendererSlot70 {   // 0x003CD328, then 0x003CD2EC
-    uint32_t m00 = 0;
-    uint8_t b[12] = {};
-    uint32_t a[12] = {};
-    int32_t c[12] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+// The words of a command list the renderer keeps (12 bytes, 0x003F8660): the list, its words and the heap it is in.
+struct CommandCopy {
+    // The `count` words at `words` copied in: the block made again in `heap` when the count or the heap differs (none
+    // for 0 words), then copied to when there is one (0x0010E3C4).
+    void assign(EffectHeap* heap, const uint32_t* words, uint32_t count);
+    uint32_t* list = nullptr;     // +0x00
+    uint32_t count = 0;           // +0x04
+    EffectHeap* heap = nullptr;   // +0x08
 };
-struct RendererSlot14 {   // 0x003CD2E0, then the set-up's loop
-    uint8_t b0 = 0;
-    float f[4] = {};
+
+// What one of the renderer's draws reads (12 bytes): its indices' physical address, their count and a flag.
+struct IndexDraw {
+    uint32_t physical = 0;   // +0x0
+    uint32_t count = 0;      // +0x4
+    uint8_t flag = 0;        // +0x8
 };
-struct RendererHalf {     // at +0x1B4 and +0x988
-    uint32_t m000 = 0;
-    uint8_t cleared[0x150] = {};    // +0x004
-    uint8_t bytes[12] = {};         // +0x154
-    RendererSlot70 slots70[12];     // +0x160
-    RendererSlot14 slots14[12];     // +0x6A0
-};
+
+// The renderer object (0x1118 bytes) made the first time a system is set up with a heap (docs/effects.md, "The
+// renderer").
 struct EffectRenderer {
     static constexpr uint32_t k3dsSize = 0x1118;
-    uint32_t m000 = 0;
-    uint8_t b004 = 0;
-    uint32_t m008 = 0, m00C = 0;
-    uint32_t triples[3][3] = {};          // +0x010 (0x003F8660 each)
-    uint32_t list[30][3] = {};            // +0x034
-    struct Mark { uint8_t a = 0, b = 1, c = 0xFF, d = 0xFF; uint32_t w = 0; } marks[3];   // +0x19C
-    RendererHalf first;                   // +0x1B4
-    uint32_t m944 = 0, m948 = 0;
-    uint8_t b94C = 0;
-    uint32_t m950 = 0, m954 = 0;
-    uint32_t triples2[3][3] = {};         // +0x958
-    uint32_t m97C = 0, m980 = 0;
-    uint8_t b984 = 0;
-    RendererHalf second;                  // +0x988
+    // 0x003F3854 with the system's +0x4F0 and the byte of its +0x4EC: once, its quads' vertices and indices made in
+    // `heap`, placed for the GPU (placeTables), their attributes and the lists of their commands; false when there was
+    // no room for one of them (what was made stays).
+    bool setUp(EffectHeap* heap, gpu::BlockNode* block, uint8_t area);
+    // 0x003F3668: the two tables, flushed from the cache, copied to VRAM bank A (`area` 1) or B (2) through `block`'s
+    // records (the current block's with none), or read where they are (any other area); false with no VRAM.
+    bool placeTables(gpu::BlockNode* block, uint8_t area);
+
+    EffectHeap* heap = nullptr;                   // +0x000
+    uint8_t ready = 0;                            // +0x004
+    uint8_t* vertices = nullptr;                  // +0x008: 0x2B0 bytes from the heap
+    uint32_t verticesGpu = 0;                     // +0x00C: where the GPU reads them (a 3DS address)
+    CommandCopy lists[3];                         // +0x010: the first attributes' state, then two fixed lists
+    uint32_t list[30][3] = {};                    // +0x034
+    nn::gr::AttributeSymbol marks[3];             // +0x19C
+    nn::gr::Vertex first;                         // +0x1B4
+    IndexDraw quads;                              // +0x944: two triangles a quad, at the vertices' +0x280
+    uint8_t* indices = nullptr;                   // +0x950: 0x24 bytes from the heap
+    uint32_t indicesGpu = 0;                      // +0x954
+    CommandCopy lists2[3];                        // +0x958: the second attributes' state, then two fixed lists
+    IndexDraw sequence;                           // +0x97C: the indices 0 to 17, at the second table's +0x12
+    nn::gr::Vertex second;                        // +0x988
 };
+
+// 0x003F9A00: VRAM at `address` given back through the free hook (0x00714824) with `kind`, when it is in bank A or B
+// and the GPU manager is started.
+void releaseVram(uint32_t address, uint32_t kind);
+
 extern EffectRenderer* gRenderer;         // 0x00716270
 extern EffectSystem* gLastSystem;         // 0x00716288: the system whose callbacks were made last
-
-// The renderer's own set-up (0x003F3854), called at the end of every system's: not ported, stops the program. Tests set
-// it to stand in for the call; it is given the renderer, the heap, the word +0x4F0 and the byte +0x4EC.
-extern void (*gRendererSetUp)(EffectRenderer* renderer, EffectHeap* heap, uint32_t word, uint8_t flag);
 
 }  // namespace effect
 }  // namespace albw

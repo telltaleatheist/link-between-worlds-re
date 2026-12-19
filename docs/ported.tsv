@@ -3223,3 +3223,33 @@ address	status	ported_where	reaching_tests	story	note
 00108630	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	nn::cfg's read of a block (0x50005, the stereo camera settings), falling into 0x00108634 (docs/fixes.md)
 00108634	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	its IPC request (docs/fixes.md)
 001024E0	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	nn::cfg's Finalize (docs/fixes.md)
+003F3854	full	src/game/effect/effect_renderer.cpp EffectRenderer::setUp	startup_effect_setup	ALBW-165	the renderer's set-up: its tables, their place, three attributes and six lists; the lists' second filling and the constants are unreachable from its only caller (waived with reasons)
+003F3668	full	src/game/effect/effect_renderer.cpp EffectRenderer::placeTables	startup_effect_setup	ALBW-165	the tables flushed (FIX (A)) and copied to VRAM bank A or B through a copy record, or read where they are; with no allocate hook the original calls address 0 and ours stops
+003F9A00	full	src/game/effect/effect_renderer.cpp releaseVram	startup_effect_setup	ALBW-165	run directly by the test on each bank's edges ('evram'): its other callers are not ported
+005FF314	full	src/game/graphics/gpu_memory.cpp appendCopy	startup_effect_setup	ALBW-165	the sending (0x0060226C) and the queue lock go through the GpuDriver stand-in (FIX (A))
+005FF398	full	src/game/graphics/gpu_memory.cpp appendCopyTo	startup_effect_setup	ALBW-165	as 0x005FF314, into the given block
+00600614	full	src/game/graphics/gpu_memory.cpp started	startup_effect_setup	ALBW-165	
+00112D70	full	src/game/sdk/gr_vertex.cpp nn::gr::Vertex::enableArray	gr_vertex_attributes,startup_effect_setup	ALBW-165	with every load array taken the original writes through null and ours stops (FIX (A))
+001138EC	full	src/game/sdk/gr_vertex.cpp nn::gr::Vertex::disable	gr_vertex_attributes,startup_effect_setup	ALBW-165	a register past the twelve with its flag set stops ours where the original reads past the object (FIX (A))
+0060226C	replacement	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup	ALBW-165	the finished records sent to the GSP by type (FIX (A)): there is no GSP; the renderer reads the records (docs/fixes.md)
+00601920	replacement	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup	ALBW-165	a type 0 record's request (0x003E32EC)
+00601954	replacement	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup	ALBW-165	a type 3 record's request (0x003E3AFC)
+00601974	replacement	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup	ALBW-165	a type 2 record's request (0x003E356C)
+00601994	replacement	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup	ALBW-165	a type 4 record's request (0x003E36E0)
+003E32EC	replacement	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup	ALBW-165	the GSP request queue's builder for a copy (docs/gfx-memory.md)
+003E33E0	replacement	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup	ALBW-165	the GSP request queue's ring (docs/gfx-memory.md)
+003E356C	replacement	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup	ALBW-165	the GSP request queue's builder for type 2
+003E3610	replacement	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup	ALBW-165	the entry 4 bytes before 0x003E3614
+003E3614	replacement	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup	ALBW-165	a type 1 record's request (through 0x003E33E0)
+003E36E0	replacement	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup	ALBW-165	the GSP request queue's builder for type 4
+003E3AFC	replacement	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup	ALBW-165	the GSP request queue's builder for type 3
+003E3DD8	replacement	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup	ALBW-165	the GSP service call the ring makes (header 0x000C0000)
+003E35DC	replacement	src/game/graphics/gpu_memory.h GpuDriver::flushDataCache	startup_effect_setup	ALBW-165	the GSP's FlushDataCache: the bytes handed to the renderer (FIX (A), docs/fixes.md)
+003E35E0	replacement	src/game/graphics/gpu_memory.h GpuDriver::flushDataCache	startup_effect_setup	ALBW-165	FlushDataCache past its entry
+003E3D74	replacement	src/game/graphics/gpu_memory.h GpuDriver::flushDataCache	startup_effect_setup	ALBW-165	FlushDataCache's service call (header 0x00080082)
+0010AF08	replacement	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup	ALBW-165	the SDK graphics state's +0x1C, which the request builders read
+0010AF18	replacement	src/game/graphics/gpu_memory.h GpuDriver::flushDataCache	startup_effect_setup	ALBW-165	the process handle FlushDataCache is given
+003E3F00	replacement	src/game/graphics/gpu_memory.h GpuDriver::lockQueue, GpuDriver::unlockQueue	startup_effect_setup	ALBW-165	the GSP request queue's lock
+003E3F04	replacement	src/game/graphics/gpu_memory.h GpuDriver::lockQueue, GpuDriver::unlockQueue	startup_effect_setup	ALBW-165	the lock past its entry (0x0010C0C0)
+003E3F10	replacement	src/game/graphics/gpu_memory.h GpuDriver::lockQueue, GpuDriver::unlockQueue	startup_effect_setup	ALBW-165	the GSP request queue's unlock
+003E3F14	replacement	src/game/graphics/gpu_memory.h GpuDriver::lockQueue, GpuDriver::unlockQueue	startup_effect_setup	ALBW-165	the unlock past its entry (0x0010C160)

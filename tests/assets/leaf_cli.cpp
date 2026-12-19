@@ -43,6 +43,7 @@
 #include "../../src/game/globals/globals.h"
 #include "../../src/game/graphics/render_cameras.h"
 #include "../../src/game/graphics/state_commands.h"
+#include "../../src/game/sdk/gr_vertex.h"
 
 using namespace albw;
 
@@ -365,6 +366,21 @@ static std::map<std::string, std::function<void(Call&)>> table() {
     t["mtx34_copy"] = [](Call& c) { mtx34_copy(c.P(0), c.P(1)); };
     t["lz_decompress"] = [](Call& c) { c.r[0] = lz_decompress(c.PB(0), c.PB(1)); };
     t["fill_words"] = [](Call& c) { fill_words(c.PW(0), c.PW(1), c.i[2]); };
+    // the SDK's vertex attribute object in buffer 0 (its layout is the original's), the symbol in buffer 1
+    t["gr_enable_array"] = [](Call& c) {
+        nn::gr::Vertex v;
+        nn::gr::AttributeSymbol symbol;
+        std::memcpy(&v, c.p(0), sizeof v);
+        std::memcpy(&symbol, c.p(1), sizeof symbol);
+        v.enableArray(symbol, c.i[2], c.i[3]);
+        std::memcpy(c.p(0), &v, sizeof v);
+    };
+    t["gr_disable"] = [](Call& c) {
+        nn::gr::Vertex v;
+        std::memcpy(&v, c.p(0), sizeof v);
+        v.disable(uint8_t(c.i[1]));
+        std::memcpy(c.p(0), &v, sizeof v);
+    };
     t["game_sin_cos"] = [](Call& c) { albw_crt::game_sin_cos(c.F(0), c.P(0), c.P(1)); };
     return t;
 }

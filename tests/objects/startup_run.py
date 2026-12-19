@@ -84,6 +84,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp', 'src/game/graphics/viewport.cpp',
         'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp',
         'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.cpp', 'src/game/crt/float_to_s64.cpp',
+        'src/game/effect/effect_renderer.cpp', 'src/game/sdk/gr_vertex.cpp',
         'src/game/effect/effect_holder.cpp']
 CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp', 'tests/objects/boot_ops.cpp',
                'tests/objects/render_ops.cpp', 'tests/objects/effect_ops.cpp',
@@ -93,7 +94,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/game_threads.h', 'src/game/app/save_data.h', 'src/game/common/crc_table.h', 'src/game/app/main_singletons.h',
                          'src/game/app/resource_root.h', 'src/game/common/not_ported.h',
                          'src/game/graphics/display.h', 'src/game/graphics/gpu_memory.h', 'src/game/graphics/gpu_start.h',
-                         'src/game/graphics/gx_allocator.h', 'src/game/sdk/ctr_host.h', 'src/game/sdk/gx.h',
+                         'src/game/graphics/gx_allocator.h', 'src/game/sdk/ctr_host.h', 'src/game/sdk/gx.h', 'src/game/sdk/gr_vertex.h',
                          'src/game/sdk/os_memory.h', 'src/game/sdk/kernel.h', 'src/game/sdk/os_sync.h', 'tests/objects/ctr_kernel.py', 'src/game/sead/critical_section.h', 'src/game/sead/disposer.h',
                          'src/game/sead/exp_heap.h', 'src/game/sead/file_device.h', 'src/game/sead/framework.h',
                          'src/game/sead/heap.h', 'src/game/sead/list.h', 'src/game/sead/ptr_array.h',
@@ -283,7 +284,7 @@ class _Original:
                     0x003E31E4: self.on_gsp_zero, 0x003E3B9C: self.on_gsp_one, 0x003E3C74: self.on_gsp_zero,
                     0x003E3C28: self.on_gsp_nop, 0x003E3B68: self.on_gsp_nop, 0x006019B4: self.on_gsp_nop,
                     0x003E336C: self.on_gsp_wait, 0x003E3F00: self.on_gsp_lock, 0x003E3F10: self.on_gsp_unlock,
-                    0x0060226C: self.on_gsp_send, 0x004995A4: self.on_unported, 0x00499590: self.on_unported}
+                    0x0060226C: self.on_gsp_send, 0x003E35DC: self.on_gsp_flush_cache, 0x004995A4: self.on_unported, 0x00499590: self.on_unported}
         self.patched = {a: o.read(a, 4) for a in handlers}
         for a in handlers:
             o.write(a, struct.pack('<I', BX_LR))
@@ -487,6 +488,9 @@ class _Original:
 
     def on_gsp_send(self):
         self.calls.append('S')
+
+    def on_gsp_flush_cache(self):   # 0x003E35DC (the GSP's FlushDataCache): the address and size
+        self.calls.append('Q%x,%x' % (self.reg(0), self.reg(1)))
 
     def on_using(self):
         self.ret(USING_BEFORE_DEVICE + self.u32(DEVICE_PTR + 4))

@@ -216,8 +216,8 @@ DisplayState::DisplayState(uint32_t address3ds) : Guarded(address3ds) {}
 
 DisplayState::~DisplayState() { notPorted(0x0049F410); }
 
-// 0x00600660: a VRAM bank's first address, 0 for any other area.
-static uint32_t bankStart(uint32_t area) {
+// 0x00600660
+uint32_t bankStart(uint32_t area) {
     if (area == nn::gx::kAreaVramA)
         return nn::gx::vramFlag() ? 0x1F180000u : 0x1F000000u;
     if (area == nn::gx::kAreaVramB)

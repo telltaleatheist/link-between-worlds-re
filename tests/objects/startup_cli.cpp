@@ -511,6 +511,9 @@ public:
     void flush(uint32_t address, uint32_t size) override { gCalls.push_back("G" + hex(address) + "," + hex(size)); }
     void lockQueue() override { gCalls.push_back("K"); }
     void unlockQueue() override { gCalls.push_back("U"); }
+    void flushDataCache(const void*, uint32_t address, uint32_t size) override {
+        gCalls.push_back("Q" + hex(address) + "," + hex(size));
+    }
     void applyScreen(const sead::ScreenSetup& screen) override { gCalls.push_back("A" + screens(screen, 0)); }
     void uploadToVram(const void* src, uint32_t dst, uint32_t size) override {
         std::string bytes;

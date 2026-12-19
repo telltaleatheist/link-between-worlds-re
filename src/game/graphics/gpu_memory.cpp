@@ -535,6 +535,46 @@ void appendRecord() {
         s.driver->unlockQueue();   // 0x003E3F10
 }
 
+namespace {
+
+// 0x005FF314 and 0x005FF398 past their block.
+void appendCopyRecord(BlockNode* blk, uint32_t src, uint32_t dst, uint32_t size, uint32_t pc) {
+    State& s = st();
+    const uint32_t rec = recordOffset(*blk, blk->recordCount, pc);
+    blk->memory[rec] = 0;
+    putWord(blk->memory, rec + 4, src);
+    putWord(blk->memory, rec + 8, dst);
+    putWord(blk->memory, rec + 0xC, size);
+    putWord(blk->memory, rec + 0x10, getWord(blk->memory, rec + 0x10) | 1);
+    if (s.driver)
+        s.driver->lockQueue();   // 0x003E3F00
+    blk->recordCount += 1;
+    if (s.listBlock == blk && s.m12 != 0 && s.m11 == 0) {
+        s.m11 = 1;
+        if (s.driver)
+            s.driver->sendRecords();   // 0x0060226C
+    }
+    if (s.driver)
+        s.driver->unlockQueue();   // 0x003E3F10
+}
+
+}  // namespace
+
+// 0x005FF314
+void appendCopy(uint32_t src, uint32_t dst, uint32_t size) {
+    appendCopyRecord(mustHaveBlock(0x005FF324), src, dst, size, 0x005FF338);
+}
+
+// 0x005FF398
+void appendCopyTo(BlockNode* block, uint32_t src, uint32_t dst, uint32_t size) {
+    if (!block)
+        originalFaults(0x005FF39C, "no block: its record count is read through null");
+    appendCopyRecord(block, src, dst, size, 0x005FF3B0);
+}
+
+// 0x00600614
+bool started() { return st().started != 0; }
+
 // 0x00602214
 void closeRecord(BlockNode* blk, uint32_t record) {
     uint32_t rec = recordOffset(*blk, record, 0x00602240);

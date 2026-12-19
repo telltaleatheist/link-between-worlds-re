@@ -77,13 +77,47 @@ any object with them would do. In the game it sits at +0x1C of the object 0x002E
 9. The emitter set slots (0x5880 bytes each, +0x33C): four words of each cleared.
 10. The eight words at +0x4C0 cleared, and the configuration's flags and word copied.
 11. The renderer, the first time a system is set up: 0x1118 bytes at alignment 4, kept at 0x00716270 and shared by
-    every system after. What the set-up writes in it is in `EffectRenderer` (`effect_system.h`). Then the renderer's
-    own set-up, 0x003F3854, is called with the renderer, the heap, +0x4F0 and the byte of +0x4EC. That one is not
-    ported (ALBW-165) and stops the program; the test stands in for it on both sides and logs its four arguments.
+    every system after. Then the renderer's own set-up, 0x003F3854 ("The renderer" below), is called with the
+    renderer, the heap, +0x4F0 (a GPU block, or none) and the byte of +0x4EC (where its tables go); its answer is not
+    read. The holder's set-up gives no block and 1 (VRAM bank A).
 
 0x003F8500 sets one of the eight words at +0x4C0; its index is a signed 64-bit number and only "below 8" is checked.
 0x002E2F78 sets word 0 to the function 0x002E361C. The words are functions: ours are native function pointers
 (`EffectSystem::SlotHandler`), and 0x002E361C is `holderSlotHandler`, not ported yet (it stops the program).
+
+## The renderer (0x1118 bytes, at 0x00716270)
+
+Its set-up, 0x003F3854, runs once: from its first success on it does nothing (+4 set). It keeps the effect heap at +0
+and, from it (alignment 0x80):
+
+1. **The vertices** (+8, 0x2B0 bytes): eight quads one behind the other, 10 units apart (z = 0, 10, ... 70), each a
+   square of side 1 centred on its axis (corners at -0.5 and 0.5), from +0x180 their texture corners ((0,0), (1,0),
+   (0,1), (1,1) each), and from +0x280 the six indices of each quad's two triangles (4i, 4i+2, 4i+1, 4i+1, 4i+2, 4i+3).
+   With no room it gives up.
+2. **The indices** (+0x950, 0x24 bytes): 0, 4, 8 ... 68, then 0 to 17. With no room the vertices are freed and it gives
+   up.
+3. **Their place** (0x003F3668): both tables are flushed from the CPU's cache (0x003E35DC, the GSP's FlushDataCache),
+   then, for the byte 1 or 2, copied to VRAM bank A or B: VRAM from the memory hooks (0x00714820, kind 0x102) and a
+   copy record (type 0: source, destination, size) put in the given GPU block's list (0x005FF398) or the current
+   one's (0x005FF314), which sends the records when that block is the one being sent and the sender is idle. For any
+   other byte the tables are read where they are. Their places are kept at +0xC and +0x954. With no VRAM for the
+   vertices it gives up; with none for the indices it gives the vertices' VRAM back first (0x003F9A00), which the
+   game's graphics allocator never lets happen (its VRAM cursor has no limit). Giving up here leaves both tables in the
+   heap: a later set-up makes new ones and the old stay allocated.
+4. **Three attributes** in the SDK's vertex attribute objects at +0x1B4 and +0x988 (0x00112D70, `nn::gr::Vertex` in
+   `src/game/sdk/gr_vertex.h`): registers 0 (type 0xB, 12 bytes) and 1 (type 7, 8 bytes) of the first, register 0
+   (type 1, 1 byte) of the second, each a load array at 0x100.
+5. **Six command lists**, copied from its stack to blocks of the heap (+0x10, +0x1C, +0x28, +0x958, +0x964, +0x970:
+   list, words, heap): two fixed lists of 18 words for each index table (their physical address from VRAM bank A's
+   start, their count: +0x944 holds 0x30 for the quads' indices, +0x97C 0x12 for the second table's), and for each
+   attribute object its state: the blend and mask commands of a default state block (0x00561EB4, 0x00562280), then for
+   each of the twelve registers its array's or its constant's words. A list's block is made again only when its count
+   or heap changes; with no room it is left without one.
+
+The SDK's attribute object keeps its twelve enabled flags at +0x154; 0x00112D70 and 0x001138EC read and write the flag
+of the register a symbol names as the byte at +0x154 plus the register, so a register past the twelve sets a byte in
+the load arrays. Ours does the same through the object's bytes (its layout is the original's); a register past the
+twelve with that byte set stops ours, where the original reads the constant past the object (FIX (A)).
 
 ## The shared tables
 
@@ -181,5 +215,6 @@ All are FIX (A) in `docs/fixes.md`:
 
 ## Not ported here
 
-- The renderer's set-up, 0x003F3854 (ALBW-165).
+- What sends a GPU block's records (0x0060226C and the GSP request queue under it) and the cache flush: there is no
+  GSP on a PC, and the renderer is handed the bytes and the records instead (docs/fixes.md).
 - The 15 emission shapes (ALBW-170), and what calls the emitter update each frame.

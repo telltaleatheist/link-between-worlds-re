@@ -169,6 +169,9 @@ public:
     uint32_t m1C = 0, m20 = 0;   // +0x1C, +0x20
 };
 
+// 0x00600660: a VRAM bank's first address (as its start-up placed it), 0 for any other area.
+uint32_t bankStart(uint32_t area);
+
 // 0x0049AD24: the block callback the game sets: the framework's slot +0x8C, not ported.
 void blockCallback(uint32_t blockId);
 

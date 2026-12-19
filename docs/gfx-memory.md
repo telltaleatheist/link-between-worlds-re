@@ -41,7 +41,10 @@ same numbers, with no pointers into a 3DS address space.
   tracks a low-water value at 0x00714828, and clears the current block if it was that one.
 - **The record list.** Each manager owns a 0x10000 command block and a list of up to 16 records of 28 bytes (type byte,
   address, size, flags). 0x00601468 appends a record and writes three marker packets at the cursor; 0x00602214 closes a
-  record; 0x0060226C walks the finished records and sends each to a GSP wrapper by type.
+  record; 0x0060226C walks the finished records and sends each to a GSP wrapper by type. 0x005FF314 (the current
+  block) and 0x005FF398 (a given one) append a copy record (type 0: source, destination and size at +4, +8, +0xC, bit 0
+  of +0x10 set) and send the records as 0x00601468 does; the effect renderer copies its tables to VRAM that way
+  (docs/effects.md, "The renderer").
 - **Read-back** (the queries game code actually makes are in "Who calls the manager" below). 0x006003D8 answers fifteen queries (cases 0x200 to 0x20E): the mode, block base, size, cursor, used
   count, record count, next record, a record's type, and two record fields. 0x0057EAC0 uses it (query 0x208) to take 0x208
   bytes of command space, have 0x00561C34 write a block into them, and give back the unused tail through 0x00601378.

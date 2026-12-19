@@ -69,6 +69,13 @@ public:
     // not advanced (FIX (A), docs/fixes.md).
     virtual void applyScreen(const sead::ScreenSetup& screen) { (void)screen; }
     virtual void applyRenderState(const display::RenderStateObject& state) { (void)state; }
+    // `size` bytes at `data` (the 3DS address `address`) flushed from the CPU's cache for the GPU to read (0x003E35DC,
+    // the GSP's FlushDataCache): the renderer gets the bytes a copy record names (FIX (A), docs/fixes.md).
+    virtual void flushDataCache(const void* data, uint32_t address, uint32_t size) {
+        (void)data;
+        (void)address;
+        (void)size;
+    }
     // `size` bytes for VRAM at the 3DS address `dst`: what 0x00504ED0 has the GPU copy there (FIX (A), docs/fixes.md).
     virtual void uploadToVram(const void* src, uint32_t dst, uint32_t size) { (void)src; (void)dst; (void)size; }
 
@@ -193,6 +200,11 @@ int32_t startRecordList(ListHead* head);                    // 0x00590520: 0, or
 void clearListEntries(uint32_t key);                        // 0x00106030
 uint32_t makeBlock(uint32_t commandBytes, uint32_t records);   // 0x00496204: the new block's id, made current and built
 void appendRecord();                                        // 0x00601468
+// 0x005FF314 and 0x005FF398: a copy of `size` bytes from `src` to `dst` (3DS addresses) put in the current block's
+// next record (type 0), or in `block`'s, and the records sent when that block is the one being sent.
+void appendCopy(uint32_t src, uint32_t dst, uint32_t size);
+void appendCopyTo(BlockNode* block, uint32_t src, uint32_t dst, uint32_t size);
+bool started();                                             // 0x00600614: the manager's +0x10
 void closeRecord(BlockNode* block, uint32_t record);        // 0x00602214
 void query(uint32_t code, uint32_t* out);                   // 0x006003D8
 // 0x006020AC (screen 0, the top) and 0x006020F0 (1): a screen's vblank counted, its callback told first.

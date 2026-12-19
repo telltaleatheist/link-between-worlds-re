@@ -11,6 +11,7 @@
 #include "game/effect/effect_holder.h"
 #include "game/effect/effect_system.h"
 #include "game/effect/effect_tables.h"
+#include "game/graphics/gpu_memory.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/task_mgr.h"
 #include "sound_image.h"
@@ -75,60 +76,73 @@ void record(const BlockImage::Writer& w, const Record60& r) {
     w.u32(0x4C, r.m4C);
 }
 
-void rendererHalf(const BlockImage::Writer& w, const RendererHalf& h) {
-    w.u32(0, h.m000);
-    w.bytes(4, h.cleared, sizeof h.cleared);
+void vertexObject(const BlockImage::Writer& w, const nn::gr::Vertex& v) {
+    w.u32(0, v.m000);
+    w.bytes(4, v.cleared, sizeof v.cleared);
     for (uint32_t i = 0; i < 12; ++i) {
-        w.u8(0x154 + i, h.bytes[i]);
-        const RendererSlot70& s = h.slots70[i];
+        w.u8(0x154 + i, v.enabled[i]);
+        const nn::gr::LoadArray& a = v.arrays[i];
         const BlockImage::Writer t = w.sub(0x160 + 0x70 * i);
-        t.u32(0, s.m00);
+        t.u32(0, a.address);
         for (uint32_t k = 0; k < 12; ++k) {
-            t.u8(4 + k, s.b[k]);
-            t.u32(0x10 + 4 * k, s.a[k]);
-            t.u32(0x40 + 4 * k, uint32_t(s.c[k]));
+            t.u8(4 + k, a.types[k]);
+            t.u32(0x10 + 4 * k, a.bytes[k]);
+            t.u32(0x40 + 4 * k, uint32_t(a.regs[k]));
         }
-        const RendererSlot14& f = h.slots14[i];
+        const nn::gr::ConstAttribute& f = v.consts[i];
         const BlockImage::Writer u = w.sub(0x6A0 + 0x14 * i);
-        u.u8(0, f.b0);
+        u.u8(0, f.set);
         for (uint32_t k = 0; k < 4; ++k)
-            u.f32(4 + 4 * k, f.f[k]);
+            u.f32(4 + 4 * k, f.values[k]);
     }
 }
 
-void triples(const BlockImage::Writer& w, const uint32_t (*t)[3], uint32_t n) {
-    for (uint32_t i = 0; i < n; ++i)
-        for (uint32_t k = 0; k < 3; ++k)
-            w.u32(12 * i + 4 * k, t[i][k]);
+// A list the renderer keeps, and its block when it has one.
+void commandCopy(BlockImage& image, const BlockImage::Writer& w, const CommandCopy& c) {
+    w.u32(0, addr(c.list));
+    w.u32(4, c.count);
+    w.u32(8, adapter3ds(c.heap));
+    if (c.list)
+        image.block(c.list).bytes(0, c.list, c.count * 4);
+}
+
+void indexDraw(const BlockImage::Writer& w, const IndexDraw& d) {
+    w.u32(0, d.physical);
+    w.u32(4, d.count);
+    w.u8(8, d.flag);
 }
 
 void renderer(BlockImage& image, const EffectRenderer& r) {
     const BlockImage::Writer w = image.block(&r);
-    w.u32(0, r.m000);
-    w.u8(4, r.b004);
-    w.u32(8, r.m008);
-    w.u32(0xC, r.m00C);
-    triples(w.sub(0x10), r.triples, 3);
-    triples(w.sub(0x34), r.list, 30);
+    w.u32(0, adapter3ds(r.heap));
+    w.u8(4, r.ready);
+    w.u32(8, addr(r.vertices));
+    w.u32(0xC, r.verticesGpu);
+    for (uint32_t i = 0; i < 3; ++i)
+        commandCopy(image, w.sub(0x10 + 12 * i), r.lists[i]);
+    for (uint32_t i = 0; i < 30; ++i)
+        for (uint32_t k = 0; k < 3; ++k)
+            w.u32(0x34 + 12 * i + 4 * k, r.list[i][k]);
     for (uint32_t i = 0; i < 3; ++i) {
         const BlockImage::Writer m = w.sub(0x19C + 8 * i);
-        m.u8(0, r.marks[i].a);
-        m.u8(1, r.marks[i].b);
-        m.u8(2, r.marks[i].c);
-        m.u8(3, r.marks[i].d);
-        m.u32(4, r.marks[i].w);
+        m.u8(0, r.marks[i].m0);
+        m.u8(1, r.marks[i].m1);
+        m.u8(2, r.marks[i].reg);
+        m.u8(3, r.marks[i].m3);
+        m.u32(4, r.marks[i].m4);
     }
-    rendererHalf(w.sub(0x1B4), r.first);
-    w.u32(0x944, r.m944);
-    w.u32(0x948, r.m948);
-    w.u8(0x94C, r.b94C);
-    w.u32(0x950, r.m950);
-    w.u32(0x954, r.m954);
-    triples(w.sub(0x958), r.triples2, 3);
-    w.u32(0x97C, r.m97C);
-    w.u32(0x980, r.m980);
-    w.u8(0x984, r.b984);
-    rendererHalf(w.sub(0x988), r.second);
+    vertexObject(w.sub(0x1B4), r.first);
+    indexDraw(w.sub(0x944), r.quads);
+    w.u32(0x950, addr(r.indices));
+    w.u32(0x954, r.indicesGpu);
+    for (uint32_t i = 0; i < 3; ++i)
+        commandCopy(image, w.sub(0x958 + 12 * i), r.lists2[i]);
+    indexDraw(w.sub(0x97C), r.sequence);
+    vertexObject(w.sub(0x988), r.second);
+    if (r.vertices)
+        image.block(r.vertices).bytes(0, r.vertices, 0x2B0);
+    if (r.indices)
+        image.block(r.indices).bytes(0, r.indices, 0x24);
 }
 
 // The slot words' functions and the 3DS addresses the original's side gives them: the holder's (0x002E361C), and
@@ -164,7 +178,7 @@ uint32_t handlerAddress(EffectSystem::SlotHandler h) {
     return 0xFFFFFFFF;
 }
 
-void writeSystem(BlockImage& image, const EffectSystem& s, bool rendererMade) {
+void writeSystem(BlockImage& image, const EffectSystem& s) {
     const BlockImage::Writer w = image.block(&s);
     w.u32(0, 0x006EFE74);
     w.u8(4, s.ready);
@@ -216,7 +230,7 @@ void writeSystem(BlockImage& image, const EffectSystem& s, bool rendererMade) {
     w.u32(0x4E4, s.m4E4);
     w.u32(0x4E8, s.m4E8);
     w.u32(0x4EC, s.m4EC);
-    w.u32(0x4F0, s.m4F0);
+    w.u32(0x4F0, s.m4F0 ? s.m4F0->address3ds : 0);
 
     if (s.table) {
         const BlockImage::Writer t = image.block(s.table);
@@ -313,7 +327,7 @@ void writeSystem(BlockImage& image, const EffectSystem& s, bool rendererMade) {
         for (uint32_t i = 0; i < kWeights; ++i)
             t.f32(4 * i, gWeights[i]);
     }
-    if (rendererMade && gRenderer)
+    if (gRenderer)   // the original's side keeps the marks of every byte written to it since it was made
         renderer(image, *gRenderer);
 }
 
@@ -324,10 +338,6 @@ void globals(BlockImage& image) {
     const BlockImage::Writer v = image.at(0x00716454);
     v.u32(0, addr(gRandomVectors));
     v.u32(4, addr(gRandomDirections));
-}
-
-void rendererSetUpLogged(EffectRenderer* r, EffectHeap* heap, uint32_t word, uint8_t flag) {
-    gCalls->push_back("R" + hex(addr(r)) + "," + hex(adapter3ds(heap)) + "," + hex(word) + "," + hex(flag));
 }
 
 void holderStartLogged(EffectHolder* h) { gCalls->push_back("S" + hex(addr(h))); }
@@ -375,7 +385,7 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     std::stringstream in(text);
     std::string op;
     in >> op;
-    static const char* const kOps[] = {"eheap", "efill", "ecfg", "esys", "eword", "erec", "esine", "ehold", "emake"};
+    static const char* const kOps[] = {"eheap", "efill", "ecfg", "esys", "eword", "erec", "esine", "ehold", "emake", "egpu", "evram"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -387,7 +397,6 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     auto x = [&](size_t i) { return i < words.size() ? uint32_t(std::stoul(words[i], nullptr, 16)) : 0u; };
     sead::TaskMgr* tm = fw ? fw->taskMgr : nullptr;
     gCalls = &calls;
-    gRendererSetUp = rendererSetUpLogged;
     answer = "-";
 
     if (op == "eheap") {
@@ -396,6 +405,19 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         gHeap = heap;
         gAdapter.heap = words.size() < 2 || x(1) ? heap : nullptr;
         heaps.push_back(tm->heaps[0]);
+        return true;
+    }
+    if (op == "egpu") {   // the GPU manager's bytes +0x10 to +0x12, and its current block made the one it sends
+        albw::gpu::State& g = albw::gpu::State::instance();
+        g.started = uint8_t(x(0));
+        g.m11 = uint8_t(x(1));
+        g.m12 = uint8_t(x(2));
+        if (x(3))
+            g.listBlock = g.current;
+        return true;
+    }
+    if (op == "evram") {
+        releaseVram(x(0), x(1));
         return true;
     }
     if (op == "efill") {
@@ -414,18 +436,18 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         gConfig.b1C = uint8_t(x(5));
         gConfig.b1D = uint8_t(x(6));
         gConfig.b1E = uint8_t(x(7));
-        gConfig.m20 = x(8);
+        // n: the first block in the GPU manager's table slot n (block n after the run), 0 none
+        gConfig.m20 = x(8) ? albw::gpu::State::instance().blocks[x(8) & 31] : nullptr;
         gConfig.heap_ = words.size() < 10 || x(9) ? &gAdapter : nullptr;
         return true;
     }
     if (op == "esys") {
-        const bool had = gRenderer != nullptr;
         void* block = sead::allocFromHeap(EffectSystem::k3dsSize, gHeap, 4, sizeof(EffectSystem));
         gSystem = block ? new (block) EffectSystem(gConfig) : nullptr;
         answer = hex(addr(gSystem));
         BlockImage image;
         if (gSystem)
-            writeSystem(image, *gSystem, !had);
+            writeSystem(image, *gSystem);
         globals(image);
         blocks = print(image);
         heaps.push_back(gHeap);
@@ -479,7 +501,6 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     if (op == "emake") {   // 0x002E2F78 on the holder, its parent the test heap (or none)
         EffectHolder* h = EffectHolder::sInstance;
         EffectHolder::sStart = holderStartLogged;
-        const bool had = gRenderer != nullptr;
         sead::Heap* prev = x(1) ? sead::HeapMgr::setCurrentHeap_(gHeap) : nullptr;
         h->setUp(x(0) ? gHeap : nullptr);
         if (x(1))
@@ -487,7 +508,7 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         BlockImage image;
         writeHolder(image, *h, true);
         if (h->system)
-            writeSystem(image, *h->system, !had);
+            writeSystem(image, *h->system);
         if (h->heaps) {
             const BlockImage::Writer t = image.block(reinterpret_cast<const uint8_t*>(h->heaps) -
                                                      offsetof(EffectHeapPair, heaps));

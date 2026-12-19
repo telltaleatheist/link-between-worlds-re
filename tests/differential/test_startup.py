@@ -1851,24 +1851,59 @@ def render_singleton(c):
 
 # The effect system's set-up (docs/effects.md).
 EFFECT_FUNCTIONS = [(0x003F8600, 96), (0x003F8500, 24), (0x003F6FF4, 1984), (0x003E70C8, 452), (0x003ECB98, 208),
-                    (0x003F3600, 104), (0x001DB4F4, 16), (0x001DB4E4, 16), (0x003E7050, 120), (0x005648E4, 8)]
+                    (0x003F3600, 104), (0x001DB4F4, 16), (0x001DB4E4, 16), (0x003E7050, 120), (0x005648E4, 8),
+                    (0x003F3854, 2412), (0x003F3668, 488), (0x003F9A00, 164), (0x005FF314, 128), (0x005FF398, 124),
+                    (0x00600614, 12)]
 EFFECT_WAIVE = (
     # 0x003F8600 sets up only with the configuration's heap, which it checks is there: the set-up's own test of it
     # never finds it missing.
-    [(0x003F7520, 'held')])
+    [(0x003F7520, 'held')] +
+    # The renderer's set-up (0x003F3854) gets to its six lists only on its first success, and never runs again after
+    # it: each list is still empty then, with no heap (none to free, never the same heap or count), and its count is
+    # never 0 (18 words, or the state's, which always begin with the blend and mask commands).
+    [(a, 'run') for a in (0x003F3C1C, 0x003F3C20, 0x003F3C24, 0x003F3C28, 0x003F3CC8, 0x003F3CCC, 0x003F3CD0,
+                        0x003F3CD4, 0x003F3DDC, 0x003F3DE0, 0x003F3DE4, 0x003F3DE8, 0x003F3E60, 0x003F3E64,
+                        0x003F3E68, 0x003F3E6C, 0x003F3FF0, 0x003F3FF4, 0x003F3FF8, 0x003F3FFC, 0x003F4150,
+                        0x003F4154, 0x003F4158, 0x003F415C)] +
+    [(a, 'held') for a in (0x003F3C0C, 0x003F3CB8, 0x003F3DCC, 0x003F3E50, 0x003F3FE0, 0x003F4004, 0x003F4140,
+                        0x003F4164)] +
+    [(a, 'failed') for a in (0x003F3BF8, 0x003F3C04, 0x003F3C08, 0x003F3C18, 0x003F3C7C, 0x003F3C80, 0x003F3CA4,
+                        0x003F3CB0, 0x003F3CB4, 0x003F3CC4, 0x003F3D04, 0x003F3D08, 0x003F3DB8, 0x003F3DC4,
+                        0x003F3DC8, 0x003F3DD8, 0x003F3E1C, 0x003F3E20, 0x003F3E3C, 0x003F3E48, 0x003F3E4C,
+                        0x003F3E5C, 0x003F3EA0, 0x003F3EA4, 0x003F3FCC, 0x003F3FD8, 0x003F3FDC, 0x003F3FEC,
+                        0x003F4038, 0x003F403C, 0x003F412C, 0x003F4138, 0x003F413C, 0x003F414C, 0x003F4194, 0x003F4198)] +
+    # With no room for the indices the vertices are freed: they were made just before, so they are always there.
+    [(a, 'held') for a in (0x003F3F3C,)] +
+    # The renderer's two attribute objects are made with no constant set, and its set-up sets none.
+    [(a, 'run') for a in (0x003F3F94, 0x003F3F98, 0x003F3F9C, 0x003F3FA0, 0x003F3FA4, 0x003F40F4, 0x003F40F8,
+                        0x003F40FC, 0x003F4100, 0x003F4104)] +
+    [(a, 'failed') for a in (0x003F3F90, 0x003F40F0)] +
+    # 0x003F3668's only caller reaches it with neither table in VRAM: a failed placement leaves none, and a successful
+    # one is the set-up's last.
+    [(a, 'run') for a in (0x003F3690, 0x003F3694, 0x003F3698, 0x003F36B0, 0x003F36B4, 0x003F36B8)] +
+    [(a, 'failed') for a in (0x003F368C, 0x003F36AC)] +
+    # The second table's place is never 0 when the first's was not: read where it is, it is the heap's block, and the
+    # graphics allocator (0x001B7C24) hands out VRAM from a cursor with no limit, so after the first table's 0x2B0
+    # bytes from a multiple of 0x20 it never rounds to 0.
+    [(a, 'run') for a in (0x003F37A8, 0x003F37AC, 0x003F37B0, 0x003F37B4, 0x003F37B8, 0x003F37BC)] +
+    [(a, 'failed') for a in (0x003F379C, 0x003F37A4)] +
+    # The free hook (0x00714824) is always set: the start-up's hooks (0x004966A4) have both.
+    [(a, 'held') for a in (0x003F9A84,)])
 
 
 @test('startup_effect_setup', sources=startup_run.SOURCES + ME)
 def effect_setup(c):
     """The effect system the render task's set-up makes (0x003F8600 over 0x003F6FF4, with the random vectors 0x003E70C8,
-    the weights 0x003ECB98 and the renderer's block), each block compared byte for byte after main and the run
-    (tests/objects/startup_effect.py), in heaps with every amount of room it needs; the slot word (0x003F8500), an
-    emitter slot's record released (0x003F3600 through the effect heap's slots 0x001DB4F4 and 0x001DB4E4), and the sine
-    table at 0x006BE07C, computed, against the game's own."""
-    small = 'ecfg 2 2 3 4 1 0 1 1 9'
+    the weights 0x003ECB98 and the renderer, set up by 0x003F3854), each block compared byte for byte after main and
+    the run (tests/objects/startup_effect.py), in heaps with every amount of room it needs, with the renderer's tables
+    in VRAM bank A or B (through the current GPU block or another, sent or not) or where they are, and with no VRAM;
+    the GPU manager's records and the calls its driver gets; the VRAM release (0x003F9A00) on each bank's edges; the
+    slot word (0x003F8500), an emitter slot's record released (0x003F3600 through the effect heap's slots 0x001DB4F4
+    and 0x001DB4E4), and the sine table at 0x006BE07C, computed, against the game's own."""
+    small = 'ecfg 2 2 3 4 1 0 1 1 0'
     cases = [(NORMAL, ['run', 'eheap 100000', 'ecfg 80 100 80 2 8 0 0 1 0', 'esys', 'eword 0 0 2e361c'])]
     cases += [(NORMAL, ['run', 'eheap 40000', cfg, 'esys']) for cfg in
-              (small, 'ecfg 0 0 0 0 0 1 1 0 12345678', 'ecfg 1 1 1 0 1 ff 0 ff ffffffff', 'ecfg 3 5 2 7 3 0 0 0 0',
+              (small, 'ecfg 0 0 0 0 0 1 1 0 1', 'ecfg 1 1 1 0 1 ff 0 ff 2', 'ecfg 3 5 2 7 3 0 0 0 0',
                'ecfg 1 1 1 1 1 0 0 0 0 0')]
     cases += [(NORMAL, ['run', 'eheap 40000', small, 'esys', 'ecfg 1 2 1 1 1 0 0 0 5', 'esys'])]
     cases += [(NORMAL, ['run', 'eheap 40000 0', small, 'esys'])]
@@ -1879,6 +1914,22 @@ def effect_setup(c):
     cases += [(NORMAL, ['run', 'eheap 40000', 'erec %x %x %x' % r])
               for r in ((1, 1, 1), (1, 0, 1), (0, 1, 1), (0, 0, 1), (1, 1, 0))]
     cases += [(NORMAL, ['run', 'eheap 40000', 'esine'])]
+    # The renderer's set-up: VRAM bank B; the copies put in a block of the GPU manager's table rather than the current
+    # one; the current block the one being sent, or not (busy, or not sending); no VRAM, then a second set-up with it
+    cases += [(NORMAL, ['run', 'eheap 40000', cfg, 'esys']) for cfg in
+              ('ecfg 2 2 3 4 1 0 1 2 0', 'ecfg 2 2 3 4 1 0 1 1 1', 'ecfg 2 2 3 4 1 0 1 2 3')]
+    cases += [(NORMAL, ['run', 'eheap 40000', 'egpu 1 %x %x 1' % g, cfg, 'esys'])
+              for g in ((0, 1), (1, 1), (0, 0)) for cfg in (small, 'ecfg 2 2 3 4 1 0 1 1 2')]
+    cases += [(NORMAL, ['run', 'eheap 40000', 'rcur 0 0', cfg, 'esys', 'rcur 1f100000 1f400000', 'esys'])
+              for cfg in (small, 'ecfg 2 2 3 4 1 0 1 2 0')]
+    # With room for the system and its renderer's blocks up to each in turn: the heap's free space ends where the
+    # first case's does (0x78 past a multiple of 0x80), so each step of 0x80 adds one 0x80-aligned block.
+    cases += [(NORMAL, ['run', 'eheap 40000', small, 'efill %x' % k, 'esys']) for k in range(0xA478, 0xBE78, 0x80)]
+    # The VRAM release (0x003F9A00) on each edge of the two banks, and with the manager not started
+    cases += [(NORMAL, ['run'] + ['evram %x %x' % (a, k) for a in
+                                 (0x1EFFFFFF, 0x1F000000, 0x1F2FFFFE, 0x1F2FFFFF, 0x1F300000, 0x1F5FFFFE, 0x1F5FFFFF,
+                                  0x14000000) for k in (0x102, 0x105)])]
+    cases += [(NORMAL, ['run', 'egpu 0 0 0 0', 'evram 1f000100 102'])]
     startup_run.run(c, 'startup_effect_setup', cases, waive=EFFECT_WAIVE, functions=EFFECT_FUNCTIONS)
 
 

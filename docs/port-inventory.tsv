@@ -575,7 +575,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001124C8	2148	unmatched		unknown	no evidence				
 00112D2C	64	honest	src/work8/lead/matched_1020/00112D2C.c	unknown	no evidence				layout
 00112D6C	4	honest	src/work8/audit_reloc/fix/src/00112D6C.cpp	unknown	no evidence				free
-00112D70	304	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
+00112D70	304	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_vertex.cpp nn::gr::Vertex::enableArray	gr_vertex_attributes,startup_effect_setup		
 00112EA0	152	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
 00112F38	48	honest	src/work7/gpt15/variants/00112F38/v0.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				layout
 00112F68	12	honest	src/work7/gpt15/func_00112F68.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				free*: wraps
@@ -588,7 +588,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001132E8	160	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
 00113388	1324	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
 001138B4	56	unmatched		sdk/system	sandwich: 2 unlabelled between 00113388 and 001139F8				
-001138EC	268	honest	src/work8/lead/matched_1020/001138EC_replace_rauto_1211.c	sdk/system	sandwich: 2 unlabelled between 00113388 and 001139F8				casts
+001138EC	268	honest	src/work8/lead/matched_1020/001138EC_replace_rauto_1211.c	sdk/system	sandwich: 2 unlabelled between 00113388 and 001139F8	src/game/sdk/gr_vertex.cpp nn::gr::Vertex::disable	gr_vertex_attributes,startup_effect_setup		casts
 001139F8	4	honest	src/work8/lead/matched_1020/001139F8.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gx.cpp nn::gx::virtualToPhysical	startup_gfx		free
 001139FC	56	honest	src/work7/gpt15/variants/001139FC/v0.cpp	sdk/system	sandwich: 3 unlabelled between 001139F8 and 0011410C	src/game/sdk/gx.cpp nn::gx::virtualToPhysical	startup_gfx		free
 00113A34	1272	unmatched		sdk/system	sandwich: 3 unlabelled between 001139F8 and 0011410C				
@@ -13310,8 +13310,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F3544	100	honest	src/work7/ds5/func_003F3544.cpp	unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::Record60::release	effect_frame_lists		layout
 003F35A8	88	honest	src/work7/ds5/f_003F35A8.cpp	unknown	no evidence	src/work7/ds5/f_003F35A8.cpp (upstream source, built natively)	upstream_unknown_11		free
 003F3600	104	honest	src/work8/opus_tp2/func_003F3600.cpp	unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::Record60::release	startup_effect_setup		layout
-003F3668	492	unmatched		unknown	no evidence				
-003F3854	2420	unmatched		unknown	no evidence				
+003F3668	492	unmatched		unknown	no evidence	src/game/effect/effect_renderer.cpp EffectRenderer::placeTables	startup_effect_setup		
+003F3854	2420	unmatched		unknown	no evidence	src/game/effect/effect_renderer.cpp EffectRenderer::setUp	startup_effect_setup		
 003F41C8	24	honest	src/work7/gpt19/func_003F41C8.cpp	unknown	no evidence				free
 003F41E0	24	honest	src/work7/ds7/hid/auto_0041359c_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_0041359c_0.cpp (upstream source, built natively)	upstream_unknown_11		free
 003F41F8	172	unmatched		unknown	no evidence				
@@ -13363,7 +13363,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F8674	3780	unmatched		unknown	no evidence				
 003F9538	1152	unmatched		unknown	no evidence				
 003F99B8	72	honest	src/work8/lead/matched_1020/003F99B8.cpp	unknown	no evidence				layout
-003F9A00	164	honest	src/work8/lead/matched_1020/003F9A00_replace_pragma1126.c	unknown	no evidence				layout
+003F9A00	164	honest	src/work8/lead/matched_1020/003F9A00_replace_pragma1126.c	unknown	no evidence	src/game/effect/effect_renderer.cpp releaseVram	startup_effect_setup		layout
 003F9AA4	204	unmatched		unknown	no evidence				
 003F9B70	1212	unmatched		unknown	no evidence				
 003FA02C	132	unmatched		unknown	no evidence				
@@ -22894,8 +22894,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005FF104	420	unmatched		unknown	no evidence				
 005FF2A8	32	honest	src/work8/game_re2/families/src/rm/005FF2A8_from_00601934.cpp	unknown	no evidence				free
 005FF2C8	76	honest	src/work8/lead/matched_1020/005FF2C8_replace_pragma1126.c	unknown	no evidence				layout
-005FF314	132	honest	src/work8/lead/matched_1020/005FF314_replace_arity2.c	unknown	no evidence				layout
-005FF398	128	unmatched		unknown	no evidence				
+005FF314	132	honest	src/work8/lead/matched_1020/005FF314_replace_arity2.c	unknown	no evidence	src/game/graphics/gpu_memory.cpp appendCopy	startup_effect_setup		layout
+005FF398	128	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp appendCopyTo	startup_effect_setup		
 005FF418	360	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp selectBlock	gpu_memory_blocks		
 005FF580	92	honest	src/work8/sol2/session3/005FF580.cpp	engine	vtable: 4 labelled in its table(s) agree				layout
 005FF5DC	264	honest	src/work8/opus4/005FF5DC.cpp	unknown	no evidence	src/game/graphics/gpu_memory.cpp selectBuffer	gpu_memory_buffers		layout
@@ -22916,7 +22916,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 006003D8	472	honest	src/work8/lead/matched_1020/006003D8_replace_flags_1128.c	unknown	no evidence	src/game/graphics/gpu_memory.cpp query	gpu_memory_records		layout
 006005B0	12	honest	src/work7/gpt21/func_006005B0.cpp	unknown	no evidence	src/work7/gpt21/func_006005B0.cpp (upstream source, built natively)	upstream_unknown_18		free
 006005BC	88	honest	src/work8/H6/func_006005BC.cpp	unknown	no evidence				layout
-00600614	16	honest	src/work5/templater/gen/func_00600614.cpp	unknown	no evidence				free
+00600614	16	honest	src/work5/templater/gen/func_00600614.cpp	unknown	no evidence	src/game/graphics/gpu_memory.cpp started	startup_effect_setup		free
 00600624	16	honest	src/work5/templater/gen/func_00600624.cpp	unknown	no evidence				free
 00600634	44	honest	src/work7/gpt21/func_00600634.cpp	unknown	no evidence				free
 00600660	80	honest	src/work8/H9/func_00600660.cpp	unknown	no evidence	src/game/graphics/display.cpp bankStart	startup_gfx		free

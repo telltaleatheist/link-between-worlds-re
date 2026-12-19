@@ -17,8 +17,6 @@ EffectSystem* gLastSystem = nullptr;
 
 namespace {
 
-void rendererSetUpNotPorted(EffectRenderer*, EffectHeap*, uint32_t, uint8_t) { notPorted(0x003F3854); }
-
 // The heap's slot +8 for an array of `count` elements of `size3ds` bytes on the 3DS, each built in place. The 3DS size
 // is the 32-bit product, as the original multiplies.
 template <class T>
@@ -33,8 +31,6 @@ T* allocArray(EffectHeap* heap, uint32_t count, uint32_t size3ds) {
 }
 
 }  // namespace
-
-void (*gRendererSetUp)(EffectRenderer*, EffectHeap*, uint32_t, uint8_t) = rendererSetUpNotPorted;
 
 // 0x003F3600
 void Record60::release() {
@@ -176,7 +172,9 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
         void* r = heap->alloc(EffectRenderer::k3dsSize, 4, sizeof(EffectRenderer));
         gRenderer = r ? new (r) EffectRenderer : nullptr;
     }
-    gRendererSetUp(gRenderer, heap, m4F0, uint8_t(m4EC));
+    if (!gRenderer)
+        originalFaults(0x003F3868, "no renderer: its set-up reads its flag through null");
+    gRenderer->setUp(heap, m4F0, uint8_t(m4EC));   // 0x003F3854
     ready = 1;
 }
 

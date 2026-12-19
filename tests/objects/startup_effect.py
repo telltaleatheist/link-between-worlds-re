@@ -4,15 +4,19 @@
                      at AT; with s 0 the effect heap has no sead heap
   'efill k'          a block taken from that heap so that k bytes are left for one block (0x0058035C, alignment 4)
   'ecfg e p c w s b1c b1d b1e m20 [h]'   the set-up's configuration (vtable 0x006EFE5C) at CFG, as 0x002E2F78 builds
-                     it on its stack; with h 0 it gives no heap
+                     it on its stack; m20 n the first block in the GPU manager's table slot n (+0x1C + 4n), 0 none;
+                     with h 0 it gives no heap
   'esys'             a 0x4F8-byte block from the heap (0x0010CEE0, alignment 4) and the system made in it (0x003F8600):
-                     the blocks made and the effect globals. The renderer's set-up (0x003F3854) is not ported: both
-                     sides log its arguments as 'R<renderer>,<heap>,<word>,<flag>' and go on.
+                     the blocks made (with the renderer's set-up, 0x003F3854: the renderer and the blocks it points
+                     at, every byte written since they were made) and the effect globals
   'eword lo hi v'    0x003F8500 on that system with the 64-bit index hi:lo and the word v: its eight words
   'erec b0 b1 h'     a 0x60-byte record (an emitter slot's, 0x003F35A8's layout) from the heap, its two buffers made
                      (0x40 bytes each through the effect heap's slot +8, 0x001DB4F4) where b0 and b1 say, its words set,
                      the effect heap given where h says; then released (0x003F3600): the heap's free size and the record
   'esine'            the table at 0x006BE07C (257 rows of four floats), as the game has it
+  'egpu s b c l'     the GPU manager's bytes +0x10 (started), +0x11 (sending) and +0x12 set, and with l 1 its current
+                     block (+0x9C) made the one it sends (+0xA0)
+  'evram a k'        0x003F9A00 for the address a and kind k: VRAM given back through the free hook
   'ehold'            the holder (0x002E38E0) made in the heap: the block made and its two words (0x0070A518)
   'emake p c'        its set-up (0x002E2F78), its parent the heap (p 1) or none (p 0), with the heap current (c 1) or
                      the current heap as the run left it (c 0: none, so its free size is read through null): every
@@ -30,11 +34,14 @@ import arm_original
 import block_compare
 import startup_sound
 
-OPS = ('eheap', 'efill', 'ecfg', 'esys', 'eword', 'erec', 'esine', 'ehold', 'emake')
+OPS = ('eheap', 'efill', 'ecfg', 'esys', 'eword', 'erec', 'esine', 'ehold', 'emake', 'egpu', 'evram')
 AT = arm_original.HEAP + 0x70000
 ADAPTER, CFG = AT, AT + 0x20
 ADAPTER_VT, CFG_VT, SYSTEM_VT = 0x006D1A70, 0x006EFE5C, 0x006EFE74
-MAKE, SET_WORD, RELEASE, RENDERER_SETUP = 0x003F8600, 0x003F8500, 0x003F3600, 0x003F3854
+MAKE, SET_WORD, RELEASE = 0x003F8600, 0x003F8500, 0x003F3600
+RENDERER, RENDERER_SIZE = 0x00716270, 0x1118
+GPU_MGR = 0x0079CAB8
+RELEASE_VRAM = 0x003F9A00
 ALLOC = 0x001DB4F4
 NEW_IN, ROOM = 0x0010CEE0, 0x0058035C
 SINE, SINE_SIZE = 0x006BE07C, 257 * 16
@@ -64,18 +71,11 @@ class EffectOps:
         from unicorn import UC_HOOK_CODE
         o = self.orig
 
-        def renderer(uc, pc, size, user):
-            A = o.A
-            r = [uc.reg_read(A.UC_ARM_REG_R0 + i) for i in range(4)]
-            o.calls.append('R%x,%x,%x,%x' % (r[0], r[1], r[2], r[3]))
-            uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
-
         def start(uc, pc, size, user):
             A = o.A
             o.calls.append('S%x' % uc.reg_read(A.UC_ARM_REG_R0))
             uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
 
-        self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, renderer, None, RENDERER_SETUP, RENDERER_SETUP))
         def record(uc, pc, size, user):   # the stack object the emitter slots' records copy: cleared, as ours is 0
             o.o.write(uc.reg_read(o.A.UC_ARM_REG_R0), bytes(0x60))
 
@@ -89,6 +89,21 @@ class EffectOps:
     def _used(self):
         return {b for h in startup_sound.heaps(self.orig.u32, self.roots)
                 for b in block_compare.used_blocks(self.orig.u32, h)}
+
+    def _renderer_pieces(self):
+        """The renderer (0x00716270) and the blocks it points at: its tables and its lists."""
+        o = self.orig
+        r = o.u32(RENDERER)
+        if not r:
+            return []
+        pieces = [(r, RENDERER_SIZE)]
+        for off, n in ((8, 0x2B0), (0x950, 0x24)):
+            if o.u32(r + off):
+                pieces.append((o.u32(r + off), n))
+        for off in (0x10, 0x1C, 0x28, 0x958, 0x964, 0x970):
+            if o.u32(r + off) and o.u32(r + off + 4):
+                pieces.append((o.u32(r + off), 4 * o.u32(r + off + 4)))
+        return pieces
 
     def _whole(self, pieces):
         o = self.orig
@@ -113,12 +128,17 @@ class EffectOps:
             return '%x' % o.call(ROOM, [self.heap, 4]), [], False
         if kind == 'ecfg':
             e, p, c, w, s, b1, b2, b3, m20 = words[:9]
+            m20 = o.u32(GPU_MGR + 0x1C + 4 * (m20 & 31)) if m20 else 0
             heap = ADAPTER if len(words) < 10 or words[9] else 0
             o.o.write(CFG, struct.pack('<7I3BxI', CFG_VT, heap, e, p, c, w, s, b1, b2, b3, m20))
             return '-', [], False
         if kind == 'esys':
             before = self._used()
+            # The renderer and its blocks: their marks kept from when they were made, as ours writes all of them
+            kept_pieces = self._renderer_pieces()
+            kept = {a for a in self.watch.written if any(at <= a < at + n for at, n in kept_pieces)}
             self.watch.clear()
+            self.watch.written |= kept
             self.watch.start()
             try:
                 block = o.call(NEW_IN, [0x4F8, self.heap, 4])
@@ -128,7 +148,7 @@ class EffectOps:
             finally:
                 self.watch.stop()
             self.system = block
-            made = sorted(self._used() - before)
+            made = sorted(set(self._used() - before) | set(self._renderer_pieces()))
             o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made), self._whole(GLOBALS)) if x)
             return '%x' % block, [self.heap], False
         if kind == 'eword':
@@ -179,6 +199,14 @@ class EffectOps:
             o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made + [(self.holder, 0xF4)]),
                                         self._whole(GLOBALS)) if x)
             return '-', [self.heap] + ([own] if own else []), False
+        if kind == 'egpu':
+            o.o.write(GPU_MGR + 0x10, bytes(w & 0xFF for w in words[:3]))
+            if words[3]:
+                o.put(GPU_MGR + 0xA0, o.u32(GPU_MGR + 0x9C))
+            return '-', [], False
+        if kind == 'evram':
+            o.call(RELEASE_VRAM, words[:2])
+            return '-', [], False
         if kind == 'esine':
             o.bl = self._whole([(SINE, SINE_SIZE)])
             return '-', [], False
