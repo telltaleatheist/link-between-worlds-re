@@ -170,7 +170,6 @@ sead::ResourceFactory* factoryOf(char kind) {
     return factories[std::string("nbcd").find(kind)];
 }
 alignas(albw::ArchiveRecord) unsigned char gRecordStore[7][sizeof(albw::ArchiveRecord)];
-char gRecordNames[7][0x80];
 albw::ArchiveRecord* gRecords[7];
 
 std::string resLabel(const void* p) {
@@ -604,7 +603,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
             root->records[r] = nullptr;
         } else {
             if (!gRecords[r])
-                gRecords[r] = new (gRecordStore[r]) albw::ArchiveRecord(0, gRecordNames[r], 0x80);
+                gRecords[r] = new (gRecordStore[r])
+                    albw::ArchiveRecord(nullptr, sead::IDisposer::HeapNullOption::NoHeap, 0);
             gRecords[r]->device = &gRecordDevices[r];
             gRecordDevices[r].mode = words[1][0];
             gRecordDevices[r].permission = words[1] == "p" ? 0 : 1;

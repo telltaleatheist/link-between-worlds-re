@@ -59,6 +59,7 @@
 #include "effect_ops.h"
 #include "render_ops.h"
 #include "resload_ops.h"
+#include "archive_ops.h"
 #include "soundprep_image.h"
 #include "tasks_image.h"
 
@@ -759,7 +760,7 @@ std::string resources() {
         return out;
     out += "," + hex(addrOf(m->singletonDisposer.disposerHeap)) + "," + hex(uint32_t(m->factories.count)) + "," +
            addressList<sead::ResourceFactory>(m->factories) + "," + hex(uint32_t(m->list1C.count)) + "," +
-           hex(uint32_t(m->list28.count)) + "," + hex(addrOf(m->defaultFactory));
+           hex(uint32_t(m->decompressors.count)) + "," + hex(addrOf(m->defaultFactory));
     for (const sead::ListNode* n = m->factories.front(); n != m->factories.end(); n = n->next) {
         const auto* node = static_cast<const sead::TListMember<sead::ResourceFactory>*>(n);
         const sead::ResourceFactory* f = node->data;
@@ -1106,6 +1107,8 @@ int main() {
             // the effect system (tests/objects/startup_effect.py)
         } else if (objtest::resloadOp(text, answer, blocks)) {
             // the resource root's load (tests/objects/startup_resload.py)
+        } else if (objtest::archiveOp(text, root(), answer, heaps)) {
+            // the boot records' archives (tests/objects/startup_archive.py)
         } else if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes
             static sead::Arena arena;
             nn::os::SetDeviceMemorySize(kDeviceSize);

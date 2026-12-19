@@ -6,6 +6,7 @@
 
 #include <cstdint>
 
+#include "game/sead/archive_res.h"
 #include "game/sead/critical_section.h"
 #include "game/sead/disposer.h"
 #include "game/sead/ptr_array.h"
@@ -36,21 +37,28 @@ struct ResourceSlot {
     void* buffer[kMaxResources] = {};    // +0x18
 };
 
-// What a boot archive is loaded as (made by a resource factory's create, not ported yet): a disposer with the loaded
-// resource's part after it (+0x10), a name kept in a string at +0x54 and the two bytes the root writes. Only what
-// the root's 0x001E06D0 touches is here.
-class ArchiveRecord : public sead::IDisposer, public sead::LoadedResource {
+// A boot archive's record (0x138 bytes, made by the archive factory's slot +0x1C, 0x006894D0, constructor
+// 0x0025C060): a disposer, the archive (sead's SHARC resource, +0x10), its name, the two bytes the root writes and the
+// "arc" device over the archive (+0xE4). docs/file-devices.md, "The boot archives".
+class ArchiveRecord : public sead::IDisposer, public sead::SharcArchiveRes {
 public:
-    ArchiveRecord(uint32_t address3ds, char* nameBuffer_, int32_t nameCapacity_)
-        : IDisposer(address3ds), nameBuffer(nameBuffer_), nameCapacity(nameCapacity_) {}
+    static constexpr uint32_t k3dsSize = 0x138;
+    static constexpr uint32_t kDeviceOffset = 0xE4;
 
-    char* nameBuffer;        // +0x58: the text of the name string at +0x54
-    int32_t nameCapacity;    // +0x5C: its room, the last byte for the end
-    uint8_t slotIndex = 0;   // +0xE0: the root's slot in use when the record was made
-    uint8_t index = 0;       // +0xE1: which boot record it is
-    // +0xE4: the archive's file device. The original keeps it inside the record; the root's load compares its
-    // address and asks it for files. Set by whoever makes the record (the archive factory's 0x006894D0, not ported).
-    sead::FileDevice* device = nullptr;
+    // 0x0025C060: the factory's record's disposer joins the current heap (`heap` null, option CurrentHeap).
+    ArchiveRecord(sead::Heap* heap, sead::IDisposer::HeapNullOption option, uint32_t address3ds);
+    // 0x0025C204 (and 0x0058E5A8, its entry through the archive's vtable): the root's table forgets the record when
+    // it holds it, then the device, the archive and the disposer go.
+    ~ArchiveRecord() override;
+
+    sead::FixedSafeString<128> name;   // +0x54
+    uint8_t slotIndex = 7;             // +0xE0: the root's slot in use when the record was made
+    int8_t index = -1;                 // +0xE1: which boot record it is
+    sead::ArchiveFileDevice archiveDevice;   // +0xE4
+    // The device the root's load reads the record's archive through and compares a given device with: the original's
+    // +0xE4, archiveDevice. Kept apart so the tests of the root's load can give a record a device of their own
+    // (tests/objects/resload_ops.cpp).
+    sead::FileDevice* device = &archiveDevice;
 };
 
 class ResourceRoot {

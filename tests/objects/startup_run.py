@@ -64,6 +64,7 @@ import startup_boot  # noqa: E402
 import startup_render  # noqa: E402
 import startup_effect  # noqa: E402
 import startup_resload  # noqa: E402
+import startup_archive  # noqa: E402
 import startup_romfs  # noqa: E402
 import gpumem_run  # noqa: E402
 import ctr_kernel  # noqa: E402
@@ -76,7 +77,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sdk/gx.cpp', 'src/game/sdk/os_memory.cpp', 'src/game/sead/disposer.cpp', 'src/game/sead/exp_heap.cpp',
         'src/game/sead/file_device.cpp', 'src/game/sead/framework.cpp', 'src/game/sead/heap.cpp',
         'src/game/sead/list.cpp', 'src/game/sead/method_tree.cpp', 'src/game/sead/ptr_array.cpp',
-        'src/game/sead/random.cpp', 'src/game/sead/resource_mgr.cpp', 'src/game/sead/safe_string.cpp',
+        'src/game/sead/random.cpp', 'src/game/sead/resource_mgr.cpp', 'src/game/sead/archive_res.cpp', 'src/game/sead/szs_decompressor.cpp', 'src/game/common/lz_leaves.cpp', 'src/game/sead/safe_string.cpp',
         'src/game/sead/task.cpp', 'src/game/sead/task_mgr.cpp', 'src/game/sead/task_scene.cpp',
         'src/game/sead/thread.cpp',
         'src/game/common/state_mgr.cpp', 'src/game/sound/music_machines.cpp', 'src/game/sound/sound_parts.cpp', 'src/game/sound/sound_commands.cpp', 'src/game/sound/music_choice.cpp', 'src/game/sound/music_machine2.cpp', 'src/game/sound/music_machine3_frames.cpp', 'src/game/sound/music_machine1_dungeons.cpp', 'src/game/common/actors.cpp', 'src/game/common/object_00709df8.cpp',
@@ -98,7 +99,7 @@ ROM_HEADERS = ['src/platform/fs/rom_host.h', 'src/platform/fs/romfs.h', 'extern/
                'tests/objects/romfs_reader.py']
 CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp', 'tests/objects/boot_ops.cpp',
                'tests/objects/render_ops.cpp', 'tests/objects/effect_ops.cpp',
-               'tests/objects/resload_ops.cpp'] + GAME
+               'tests/objects/resload_ops.cpp', 'tests/objects/archive_ops.cpp'] + GAME
 SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
                          'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/game_threads.h', 'src/game/app/save_data.h', 'src/game/common/crc_table.h', 'src/game/app/main_singletons.h',
@@ -128,7 +129,8 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/effect/effect_heap.h', 'src/game/effect/effect_system.h', 'src/game/effect/effect_tables.h',
                          'src/game/crt/float_to_s64.h', 'src/crt/game_sine.h', 'tests/objects/startup_effect.py',
                          'tests/objects/effect_ops.h',
-                         'tests/objects/startup_resload.py', 'tests/objects/resload_ops.h'] + ROM_SOURCES + ROM_HEADERS
+                         'tests/objects/startup_resload.py', 'tests/objects/resload_ops.h',
+                         'tests/objects/startup_archive.py', 'tests/objects/archive_ops.h'] + ROM_SOURCES + ROM_HEADERS
 
 EXIT_NOT_PORTED, EXIT_ORIGINAL_FAULTS, EXIT_GAME_STOPPED, EXIT_ALL_THREADS_WAIT = 90, 91, 92, 94   # not_ported.h's
 MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not taken
@@ -171,18 +173,15 @@ TASK_ARG = arm_original.HEAP + 0x500   # 'task': the heaps {heap, 0, 0, 0, 0, 0}
 NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
               0x0048F20C, 0x0048ED90, 0x0048CEC0, 0x0048C7A0, 0x0048EEC0,
               0x0048FDA4,   # the render task's slot +0x44 (task_scene.cpp)
-              0x0049A690,   # the resource factory's loader into a given resource (slot +0x14)
-              0x00489CD8, 0x0057E9E4, 0x0057D21C, 0x00490408, 0x00490438, 0x00490420,   # the main device's own
-              0x00490400,   # slots +0x4C, +0x20, +0x24, +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
               0x0057DE24, 0x0057DDE0, 0x0048C5EC, 0x0048A07C, 0x0048C630,   # the 'any' device's slots +0x20, +0x24,
               0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
               0x00233F4C, 0x0023480C,   # the .bch and .ctpk resources' slot +0x18, their parsers (render_mgr.cpp)
               0x003FD0C8,   # what a .bch resource's delete calls when its +0x11D is set (render_mgr.cpp)
-              0x006894D0,   # the archive factory's slot +0x1C (resource_mgr.cpp)
               0x004ECA48, 0x004ECA20, 0x004EC9F8,   # the root task's prepare, enter and slot +0x58 (task_scene.cpp)
               0x0049B968, 0x0049B9D0, 0x0049B800, 0x0049B88C, 0x0049B918, 0x0049B920,   # its base's slots (task_scene.cpp)
               0x00322460,   # the game's frame, the framework's slot +0x64 (app_framework.cpp)
               0x0049D304]   # a request's waiting holders (task_mgr.cpp)   # the audio parts' stops (audio_mgr.h)
+HOST_ENDIAN = 0x007166E0
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
 THREAD_CREATE, TASK_FIRST = 0x00104248, 0x0049E064   # nn::os's thread start; the part that makes the first task
 THREAD_HANDLE_BASE, THREAD_ID_BASE = 0xD000, 0x20    # ctr_host.h's kStandInThreadHandleBase and kStandInThreadId
@@ -343,6 +342,7 @@ class _Original:
         self.effect = startup_effect.EffectOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.rom = startup_romfs.RomHooks(self, Fault)
         self.resload = startup_resload.ResLoad(self, DEVICE, DEVICE_SIZE, ROOTS, Fault)
+        self.archive = startup_archive.Archive(self, Fault)
         self.gfx = startup_gfx.GfxStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE, lambda text: self.calls.append(text),
                                         startup_sound.heaps)
         self.gfx.screens = self.screens
@@ -589,11 +589,14 @@ class _Original:
         # 0x005A8780: sead's 4x4 identity; 0x005A8D70 to 0x005A8DA4: its vectors zero, ex, ey and ez
         o.write(IDENTITY44, struct.pack('<16f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1))
         o.write(VECTORS3, struct.pack('<12f', 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0))
+        # 0x007166E0: sead's host byte order, little (1), as the C library's start-up sets it (the tests do not run that).
+        o.write(HOST_ENDIAN, b'\x01')
         self.sound.abandon()
         self.gfx.abandon()
         self.render.reset()
         self.effect.reset()
         self.resload.reset()
+        self.archive.reset()
         self.rom.reset()
         self.scene.reset()
         self.prep.reset()
@@ -629,11 +632,11 @@ class _Original:
         if pc != STOP:
             raise Fault('stopped@%x' % pc)
 
-    def call(self, addr, ints, floats=()):
+    def call(self, addr, ints, floats=(), budget=2_000_000):
         if self.kernel.current is not self.kernel.main:
             raise Fault('a call made while the main thread does not hold the core')
         try:
-            return self.o.call(addr, ints, floats, max_instructions=2_000_000)[0]
+            return self.o.call(addr, ints, floats, max_instructions=budget)[0]
         except RuntimeError as e:
             raise Fault('fault@%x' % self.uc.reg_read(self.A.UC_ARM_REG_PC)) from e
 
@@ -935,6 +938,8 @@ class _Original:
             return self.effect.op(kind, rest)
         if kind in startup_resload.OPS:   # startup_resload.py
             return self.resload.op(kind, rest)
+        if kind in startup_archive.OPS:   # startup_archive.py
+            return self.archive.op(kind, rest)
         if kind in startup_soundcmd.OPS:   # startup_soundcmd.py
             return self.scmd.op(kind, rest)
         if kind in ('aopen', 'aset', 'aprep', 'afade', 'aslot', 'adel', 'aheap'):   # startup_audioprep.py

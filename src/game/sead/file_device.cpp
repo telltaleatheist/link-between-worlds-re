@@ -124,8 +124,51 @@ uint8_t* FileDevice::tryLoad(LoadArg& arg) {
     return doLoad_(arg);
 }
 
+// 0x0048A134
+FileDevice::~FileDevice() {
+    if (FileDeviceMgr::sInstance)
+        FileDeviceMgr::sInstance->unmount(this);
+}
+
+// 0x00489F28
+FileDevice* FileDevice::tryOpen(FileHandle* handle, const SafeString& path, int32_t mode, uint32_t divSize) {
+    if (!permission || !handle)
+        return nullptr;
+    handle->divSize = divSize;
+    FileDevice* device = doOpen_(handle, path, mode);
+    handle->device = device;
+    if (device)
+        handle->originalDevice = this;
+    return device;
+}
+
+// 0x0048A08C
+bool FileDevice::tryClose(FileHandle* handle) {
+    if (!permission || !handle || !isMatchDevice_(handle) || !doClose_(handle))
+        return false;
+    handle->device = nullptr;
+    handle->originalDevice = nullptr;
+    return true;
+}
+
+// 0x00489CB0
+bool FileDevice::tryGetFileSize(uint32_t* size, FileHandle* handle) {
+    if (!permission || !handle || !size)
+        return false;
+    return doGetFileSize_(size, handle);
+}
+
 // 0x0010CE7C, then 0x00489D04's own stores
 FileHandle::FileHandle() : IDisposer(0u) {}
+
+// 0x0048A1AC
+uint32_t FileHandle::read(uint8_t* buffer, uint32_t size) {
+    if (!device)
+        return 0;
+    uint32_t readSize = 0;
+    device->tryRead(&readSize, this, buffer, size);
+    return readSize;
+}
 
 // 0x0048A218 sead::FileHandle::~FileHandle
 FileHandle::~FileHandle() {
@@ -262,12 +305,40 @@ bool AnyFileDevice::doClose_(FileHandle*) { albw::notPorted(0x0048A07C); }
 bool AnyFileDevice::doRead_(uint32_t*, FileHandle*, uint8_t*, uint32_t) { albw::notPorted(0x0048C630); }
 bool AnyFileDevice::doGetFileSize_(uint32_t*, FileHandle*) { albw::notPorted(0x00489CA0); }
 
-bool MainFileDevice::isMatchDevice_(const FileHandle*) const { albw::notPorted(0x0057E9E4); }
-bool MainFileDevice::isAvailable_() { albw::notPorted(0x0057D21C); }
-FileDevice* MainFileDevice::doOpen_(FileHandle*, const SafeString&, int32_t) { albw::notPorted(0x00490408); }
-bool MainFileDevice::doClose_(FileHandle*) { albw::notPorted(0x00490438); }
-bool MainFileDevice::doRead_(uint32_t*, FileHandle*, uint8_t*, uint32_t) { albw::notPorted(0x00490420); }
-bool MainFileDevice::doGetFileSize_(uint32_t*, FileHandle*) { albw::notPorted(0x00490400); }
+// The main device's slots ask its "ctr" device. The original reads that device's access byte or vtable through null
+// when it has none: `inner` stops there with the address.
+namespace {
+CtrFileDevice& inner(const MainFileDevice* main, uint32_t faultAt) {
+    if (!main->fileDevice)
+        albw::originalFaults(faultAt, "no device inside the main device: it is read through null");
+    return *main->fileDevice;
+}
+}  // namespace
+
+// 0x0057E9E4
+bool MainFileDevice::isMatchDevice_(const FileHandle* handle) const {
+    return inner(this, 0x0057E9E8).isMatchDevice_(handle);
+}
+// 0x0057D21C, which runs on into 0x0057D224
+bool MainFileDevice::isAvailable_() { return inner(this, 0x0057D224).isAvailable(); }
+// 0x00490408
+FileDevice* MainFileDevice::doOpen_(FileHandle* handle, const SafeString& path, int32_t mode) {
+    return inner(this, 0x00489F34).tryOpen(handle, path, mode, handle->divSize);
+}
+// 0x00490438
+bool MainFileDevice::doClose_(FileHandle* handle) { return inner(this, 0x0048A094).tryClose(handle); }
+// 0x00490420
+bool MainFileDevice::doRead_(uint32_t* readSize, FileHandle* handle, uint8_t* buffer, uint32_t size) {
+    return inner(this, 0x00489F88).tryRead(readSize, handle, buffer, size);
+}
+// 0x00490400
+bool MainFileDevice::doGetFileSize_(uint32_t* size, FileHandle* handle) {
+    return inner(this, 0x00489CB0).tryGetFileSize(size, handle);
+}
+// 0x00489CD8, which runs on into 0x00489CE0
+uint32_t MainFileDevice::doIsExistFile_(int8_t* isExist, const SafeString& path) {
+    return inner(this, 0x00489CE0).tryIsExistFile(isExist, path);
+}
 
 namespace {
 
@@ -449,6 +520,29 @@ uint8_t* FileDeviceMgr::tryLoad(FileDeviceMgr* mgr, FileDevice::LoadArg& arg) {
     arg.needUnload = load.needUnload;
     return bytes;
 }
-uint32_t MainFileDevice::doIsExistFile_(int8_t*, const SafeString&) { albw::notPorted(0x00489CD8); }
+
+// 0x0048E59C
+FileDevice* FileDeviceMgr::tryOpen(FileDeviceMgr* mgr, FileHandle* handle, const SafeString& path, int32_t mode,
+                                   uint32_t divSize) {
+    FixedSafeString<256> noDrivePath;
+    FileDevice* device = findDeviceFromPath(mgr, path, &noDrivePath);
+    if (!device)
+        return nullptr;
+    noDrivePath.assureTermination();
+    return device->tryOpen(handle, SafeString(noDrivePath.cstr()), mode, divSize);
+}
+
+// 0x0048E620
+void FileDeviceMgr::unmount(FileDevice* device) {
+    if (!device)
+        albw::originalFaults(0x0048E638, "no device: its list node's list is read through null");
+    if (device->listNode.list) {
+        device->listNode.list = nullptr;
+        device->listNode.erase_();
+        --devices.count;
+    }
+    if (defaultDevice == device)
+        defaultDevice = nullptr;
+}
 
 }  // namespace sead

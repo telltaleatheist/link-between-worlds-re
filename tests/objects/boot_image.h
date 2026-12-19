@@ -147,8 +147,8 @@ inline void systemSettings(BlockImage& img, const albw::EngineSingleton& e) {
 
 // What 0x001E06D0 writes into the record: its name (as far as it was copied) and the two bytes after the table.
 inline void record(BlockImage& img, const albw::ArchiveRecord& r) {
-    W name = img.block(r.nameBuffer);
-    name.bytes(0, r.nameBuffer, uint32_t(std::strlen(r.nameBuffer) + 1));
+    W name = img.at(a3(&r) + 0x60);
+    name.bytes(0, r.name.cstr(), uint32_t(std::strlen(r.name.cstr()) + 1));
     W w = img.at(a3(&r) + 0xE0);
     w.u8(0, r.slotIndex);
     w.u8(1, r.index);

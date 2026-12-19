@@ -27,6 +27,10 @@ public:
     FileHandle();             // 0x0010CE7C, then the vtable, the two devices and the read's piece size cleared
     ~FileHandle() override;   // 0x0048A218: a file still open is closed by the device that opened it
 
+    // 0x0048A1AC: up to `size` bytes read from the file into `buffer` (FileDevice::tryRead on the handle's device);
+    // how many, 0 when the handle has no device.
+    uint32_t read(uint8_t* buffer, uint32_t size);
+
     FileDevice* device = nullptr;           // +0x10: the device whose file it is
     FileDevice* originalDevice = nullptr;   // +0x14: the device asked to open it
     alignas(8) uint8_t handleBuffer[0x20] = {};   // +0x18: the device's own (CtrFileDevice: its stream)
@@ -57,8 +61,20 @@ public:
     // 0x00489CE0: whether the file is there, through the device's own check (slot +0x4C), when the device allows
     // access and there is a place for the answer; 0 otherwise.
     uint32_t tryIsExistFile(int8_t* isExist, const SafeString& path);
+    // 0x0048A134: the device leaves the manager's list when there is a manager.
+    ~FileDevice() override;
+
     // Slot +0x4C: whether the device has the file (into `isExist`); 0 when it could not tell.
     virtual uint32_t doIsExistFile_(int8_t* isExist, const SafeString& path) = 0;
+    // 0x00489F28: the file opened into `handle` (slot +0x2C) with `mode`, reads in pieces of `divSize`, when the
+    // device allows access; the device whose file it is (the handle's +0x10, and this device its +0x14) or null.
+    FileDevice* tryOpen(FileHandle* handle, const SafeString& path, int32_t mode, uint32_t divSize);
+    // 0x0048A08C: the handle's file closed (slot +0x30) when the device allows access and the file is its own, the
+    // handle's devices then cleared; false otherwise.
+    bool tryClose(FileHandle* handle);
+    // 0x00489CB0: the open file's size (slot +0x48) when the device allows access and both are given; false
+    // otherwise.
+    bool tryGetFileSize(uint32_t* size, FileHandle* handle);
     // 0x00489F08: the file's bytes, read by the device's own read (slot +0x28) when the device allows access; null
     // otherwise.
     uint8_t* tryLoad(LoadArg& arg);
@@ -128,7 +144,9 @@ public:
     MainFileDevice(Heap* heap, uint32_t address3ds);   // 0x0010D78C
     ~MainFileDevice() override;   // 0x0049048C (vtable slot 0): not ported, stops the program
 
-    // Its own slots, not ported: each stops the program.
+    // Its slots ask the "ctr" device inside it: whether the file is there (0x00489CE0), whether the handle is its
+    // own, whether it is available (0x0057D224), and the open (0x00489F28, with the handle's piece size), read
+    // (0x00489F74), close (0x0048A08C) and size (0x00489CB0).
     uint32_t doIsExistFile_(int8_t* isExist, const SafeString& path) override;   // 0x00489CD8
     bool isMatchDevice_(const FileHandle* handle) const override;                 // 0x0057E9E4
     bool isAvailable_() override;                                                 // 0x0057D21C
@@ -187,6 +205,13 @@ public:
     // has none) with the path given without its drive; null when there is no such device. The three words read
     // back come back into `arg`.
     static uint8_t* tryLoad(FileDeviceMgr* mgr, FileDevice::LoadArg& arg);
+    // 0x0048E59C: the file opened through the device the path names (as tryLoad finds it) with the path given
+    // without its drive; null when there is no such device or the open fails.
+    static FileDevice* tryOpen(FileDeviceMgr* mgr, FileHandle* handle, const SafeString& path, int32_t mode,
+                               uint32_t divSize);
+    // 0x0048E620: the device taken out of the list of mounted devices (when it is in one), and no longer the
+    // default device.
+    void unmount(FileDevice* device);
     // 0x0057E2F8: the device for the path's drive (the text before its first ':'), or the default device when it has
     // none; with `noDrivePath`, the path without its drive put there (even when no device has that drive).
     static FileDevice* findDeviceFromPath(FileDeviceMgr* mgr, const SafeString& path,

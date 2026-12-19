@@ -1014,7 +1014,7 @@ The root task's prepare makes the engine singleton first (`0x0014A834`, `EngineS
 
 `ResourceRoot::makeBootRecord` (`0x001E06D0`) makes one record by its number, 0 to 4: 0 and 1 look for the file in the region's and the language's folders, 2 and 4 in "Archive/", 3 in the language's folder and only when the file device says the file exists (otherwise nothing is made). Number 4 makes the archive's heap and then goes on in a sub-heap named for it. `makeRecord` (`0x001E1228`) reads the file into a buffer from the heap (the largest it can give, when that is over 0x50000 bytes) through a factory built on its stack, with the root's lock held and the current heap set; the resource manager's `load` (`0x0048BB48`) hands it to the factory's slot +0x14, and the record's name is then copied into the record (at most as many characters as it has room for).
 
-What is not ported: the factory's loader into a given resource (slot +0x14, `0x0049A690`, 232 bytes, which reaches the archive and file code; the loader without one, slot +0x10, `0x0049A778`, is ported since ALBW-169) and the file device's exists check (`0x0048C590`, 48 bytes). `ResourceFactory::create_` and `createInto_` stop there (`notPorted`), and the tests run each case up to that stop on both sides and compare the blocks written so far: the path the root hands the loader and the record's name copy are not compared until the loader is ported. Nothing in this story creates the object at `0x006F7024` or opens the sound archive.
+The factory's loader into a given resource (slot +0x14, `0x0049A690`) and the archive, decompressor and "arc" device it reaches are ported since ALBW-186 (docs/file-devices.md, "The boot archives"); `startup_boot` runs records 2 and 4 through the whole load and `startup_archive` compares the records made. Nothing in this story creates the object at `0x006F7024` or opens the sound archive.
 
 ## The resource root's load (ALBW-164)
 
@@ -1097,7 +1097,7 @@ that drive. The three words the device's read gives back are copied into the cal
 
 The devices' reads are ported since ALBW-172 (docs/file-devices.md): the base, main and "ctr" devices' read
 (`0x00489D04`) and the 'any' device's (`0x0048C5C0`), with the "ctr" device's work over the player's dump. The main
-device's open (`0x00490408`) is not ported. `startup_resource_load` runs the loader through the resource root's load
+device's slots forward to its "ctr" device since ALBW-186. `startup_resource_load` runs the loader through the resource root's load
 and on its own, with the test's own archive devices and the 'any' device over the dump, and compares every block it
 makes byte for byte.
 

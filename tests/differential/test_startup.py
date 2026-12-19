@@ -122,14 +122,15 @@ MUTANT_WAIVE = [
      'index 0x0049F920 bounds by the root-heap count (cmp at 0x0049F964), so it is never 4'),
     ('safe_string.h calcLength: i <= kMaximumLength', '<', 'no caller passes a text of 0x40000 characters: names '
      'come from file paths and "%s.szs"'),
-    ('resource_mgr.cpp load: the list28 walk', '==', 'needs a resource registered in the manager\'s list, which '
-     'nothing ported puts there (the factory loader 0x0049A778 does not; 0x0049A690 is not ported)'),
-    ('resource_root.cpp makeBootRecord: nameCapacity - 1', '+', 'a record exists only after the factory loader, which '
-     'stops both sides before the name is copied'),
-    ('resource_root.cpp makeRecord: room - 0x300 - 0x81', '+ 0x81', 'the buffer\'s size is read only by the load, '
-     'which stops both sides at the factory loader before the buffer is used or freed'),
-    ('resource_mgr.cpp DirectResource: (size + 0x1F)', '-', 'only a null buffer rounds the size, and the size is '
-     'read only by the factory loader, where both sides stop'),
+    ('resource_mgr.cpp load: the decompressors walk (was list28)', '==', 'needs a decompressor registered in the '
+     'manager\'s list, which nothing ported puts there'),
+    ('safe_string.h FixedSafeString::copy, as makeBootRecord\'s name copy (was nameCapacity - 1)', '+', 'a record is '
+     'made only from a file in the dump, whose name is far below the string\'s room'),
+    ('resource_root.cpp makeRecord: room - 0x300 - 0x81', '+ 0x81', 'only the largest-buffer branch reads it, which '
+     'its one caller (0x001E06D0, passing no heap) never takes'),
+    ('resource_mgr.cpp SZSDecompressor (was DirectResource): (size + 0x1F)', '-', 'only a null buffer rounds the '
+     'size, and with none the decompressor\'s own work buffer of that size is never had (test_boot_archive.py, '
+     'OWN_WORK)'),
     ('delegate.h invoke: object && method', '||', 'differs only with one of the two null; every delegate made by the '
      'code ported so far has both or neither (the null table entries 0x0010D0C0, 0x0010BE44, 0x0010BE70 have neither); '
      'code not ported yet not checked'),
@@ -1447,14 +1448,16 @@ BOOT_GAP = ('TEST GAP: reachable, but no case does it (a second, older singleton
             'the first listener registered, which nothing in this story does; a name past 0x40000 characters, which the '
             'harness cannot run)')
 BOOT_WRAP = 'the address of the member is never 0 (an object at 0xFFFFFFDC would wrap)'
-BOOT_LOADER = ('after the loader of the factory into a given resource (slot +0x14, 0x0049A690, not ported): both sides stop '
-               'there, so what follows it, and a resource or factory that the loader would put in a list, never runs')
+BOOT_NAME = ('a record is made only from a file in the player\'s dump, whose name (without "Archive/" or the region\'s '
+             'folder) is far shorter than the string\'s 127 characters')
+BOOT_RECORD_KIND = 'the archive factory (the only one 0x001E1228 gives) always makes a record: the type check passes'
+BOOT_UNLISTED = ('the decompressor on 0x001E1228\'s stack is never in the manager\'s list (nothing ported registers '
+                 'one), so its destructor finds no list to leave')
 BOOT_SLOT44 = ('slot +0x44 of the render task (0x0048FDA4) is not ported: the call stops the program on both sides')
 # Reachable and not tested: the largest-buffer branch of 0x001E1228 (its one caller, 0x001E06D0, passes no heap), the
 # default of 0x0048B814 when nothing matches (the default is the first factory, so a wrong answer is the same), the
-# store of 0x0014A9B4 (read by nothing here), the paths and arguments the boot record hands the loader (the loader is
-# not ported, so a wrong path such as "Archives/" is not seen), the record's name copy and its two bytes (after
-# the loader), and 0x0048BAB8 with a resource in a list (only the loader puts one there).
+# store of 0x0014A9B4 (read by nothing here), and 0x0048BAB8 with a decompressor in a list (nothing ported puts one
+# there). The record's archive, its name and its two bytes are compared by startup_archive (test_boot_archive.py).
 BOOT_WAIVE = (
     _w(BOOT_GAP, (0x0014A8B4, 'held'), (0x0014A92C, 'failed'), *_runs(0x0014A930, 0x0014A954), (0x00688950, 'held'),
        (0x00688A18, 'failed'), *_runs(0x00688A1C, 0x00688A44), (0x001E09A8, 'failed'), (0x001E09B4, 'failed'),
@@ -1485,9 +1488,9 @@ BOOT_WAIVE = (
     _w(BOOT_NO_BUFFER, (0x0048BB94, 'held'), *_runs(0x0048BBA0, 0x0048BC44), (0x0048BC54, 'failed'),
        *_runs(0x0048BC58, 0x0048BC74), (0x0048BC80, 'held'), *_runs(0x0048BC94, 0x0048BCAC)) +
     _w(BOOT_VTABLE, *_runs(0x0048BFBC, 0x0048BFE8), *_runs(0x0049338C, 0x004933B8), (0x0068950C, 'run')) +
-    _w(BOOT_LOADER, *_runs(0x001E0964, 0x001E0AA8), *_runs(0x001E0AE4, 0x001E0AE8), *_runs(0x001E13F4, 0x001E14BC),
-       (0x0048B9B0, 'held'), (0x0048BAC4, 'held'), (0x0048BAC8, 'failed'), *_runs(0x0048BAD0, 0x0048BAF0),
-       *_runs(0x004929B8, 0x004929E4)) +
+    _w(BOOT_NAME, (0x001E09CC, 'held')) +
+    _w(BOOT_RECORD_KIND, (0x001E1450, 'failed'), (0x001E1454, 'failed')) +
+    _w(BOOT_UNLISTED, (0x0048BAD4, 'failed'), *_runs(0x0048BAD8, 0x0048BAEC)) +
     _w(BOOT_SLOT44, *_runs(0x0049F784, 0x0049F78C)) +
     _w(BOOT_DELEGATE, (0x0068B38C, 'held'), (0x0068B398, 'failed'), *_runs(0x0068B39C, 0x0068B3AC),
        (0x0068B3BC, 'failed'), *_runs(0x0068B3C0, 0x0068B3C4), *_runs(0x0068B3D0, 0x0068B3D4)))
@@ -1499,8 +1502,9 @@ def boot_records(c):
     the boot records the root task registers (0x001E06D0, 0x001E1228, with the resource manager's load 0x0048BB48 and the
     helpers it reaches), on both sides (tests/objects/startup_boot.py): the singleton made in heaps of every size and
     deleted directly, through its heap and with its listeners already gone; the five records by number with names as
-    their callers give them, the root's current slot and heap, up to the factory's loader into the record's resource
-    (0x0049A690, not ported), where both sides stop and the blocks written so far are compared; the helpers the lookup
+    their callers give them, the root's current slot and heap, through the factory's loader into the record's resource
+    (0x0049A690) and the archive it reads from the player's dump (test_boot_archive.py compares the archive itself),
+    with record 4's sub-heap after it; the helpers the lookup
     branch reaches are called alone with the kind of text it gives them (0x0049B570, 0x00691568, 0x0048B814). Every block written is
     compared byte for byte."""
     cases = ([(NORMAL, ['bsing %x' % n]) for n in (0x10,0x100,0x1100,0x1140,0x1150,0x1158,0x1160,0x1180,0x11a0,0x1200,0x1300,0x11000,0x11140,0x11160,0x11200,0x12000,0x20000)] + [
@@ -1548,6 +1552,14 @@ def boot_records(c):
      (NORMAL, ['bsing 20000', 'bcur 0', 'bmake Archive/X.szs']),
      (NORMAL, ['bsing 20000', 'bmake Archive/X.szs']),
      (NORMAL, ['bsing 20000', 'bmake Archive/X.szs']),
+     (NORMAL, ['bsing 20000', 'bmake Archive/X.szs', 'bmake Archive/X.szs']),
+     # Archives from the player's dump: one read whole, then one unpacked in two pieces (0x5049F bytes packed).
+     (NORMAL, ['bsing 20000', 'brec 2 Demo10.szs']),
+     (NORMAL, ['bsing 20000', 'brec 2 Demo10.szs', 'brec 2 CaveDark4.szs']),
+     (NORMAL, ['bsing 20000', 'brec 2 IndoorDark15.szs']),
+     # number 4 makes its own heap: the root goes on in a new one after the record
+     (NORMAL, ['bsing 20000', 'brec 4 Demo10.szs']),
+     (NORMAL, ['bsing 20000', 'bslot 9', 'brec 4 Demo10.szs']),
      (NORMAL, ['bfind ', 'bfind szs', 'bfind sarc', 'bfind x']),
      (NORMAL, ['bunreg 0']),
      # The lookup with no factory left (the default one gone, as its destructor 0x004929B8 takes it out): the loop's
@@ -2452,9 +2464,14 @@ def render_setup(c):
     VRAM allocation (0x001B79FC), the second singleton (0x002330F8) and its reset (0x00232CA8), and a uniform record
     (0x0050525C over 0x005616A0) for a made-up shader; in heaps with every amount of room the prepare's blocks need."""
     base = ['run', 'rtask 80000']
-    # The prepare's first load asks the 'any' device for the default shader, which the dump has only inside an
-    # archive this test does not mount: the load gives nothing, and the original faults reading it (0x00505130).
-    cases = [(NORMAL, base + ['rprep'], 'fault@505130'), (NORMAL, ['run', 'rtask 80000 0', 'rprep'])]
+    # The prepare's first load asks for the default shader, which the dump has only inside US/RegionBoot.szs: with no
+    # boot record the load gives nothing, and the original faults reading it (0x00505130); with the region's record
+    # made as the start-up makes it (0x004ECBF4: the engine singleton, the console's settings, record 0), the file is
+    # found in the record's archive and read, and both sides stop at the .bch resource's set-up (0x00233F4C, not
+    # ported).
+    region = ['bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
+    cases = [(NORMAL, base + ['rprep'], 'fault@505130'), (NORMAL, ['run', 'rtask 80000 0', 'rprep']),
+             (NORMAL, base + region + ['rprep'], 'notported@233f4c')]
     cases += [(NORMAL, base + ['rfill %x' % k, 'rprep']) for k in range(0, 0xC00, 0x40)]
     cases += [(NORMAL, base + ['rmk', 'rmk', 'rvp 6 1', 'rvp 9 0', 'rvp 6 0', 'rvp 9 1'])]
     cases += [(NORMAL, base + ['rpos %x' % p, 'rmk', 'rvp 6 0', 'rvp 9 1']) for p in range(0, 9)]

@@ -57,6 +57,37 @@ void ResourceRoot::deleteSingleton_() {
     notPorted(0x001E1858);
 }
 
+// 0x0025C060
+ArchiveRecord::ArchiveRecord(sead::Heap* heap, sead::IDisposer::HeapNullOption option, uint32_t address3ds)
+    : IDisposer(heap, option, address3ds), archiveDevice(this, address3ds + kDeviceOffset) {}
+
+// 0x0025C204
+ArchiveRecord::~ArchiveRecord() {
+    if (index >= 0) {
+        if (!ResourceRoot::sInstance)
+            originalFaults(0x0025C238, "no resource root: its boot records are read through null");
+        if (ResourceRoot::sInstance->record(index, 0x0025C238) == this)
+            ResourceRoot::sInstance->records[index] = nullptr;
+    }
+}
+
+}  // namespace albw
+
+namespace sead {
+
+// 0x006894D0: a boot archive's record, from `heap` (the current heap when null) at `alignment`; null when there is no
+// room.
+LoadedResource* ArchiveResourceFactory::newResource_(Heap* heap, int32_t alignment) {
+    void* block = allocFromHeap(albw::ArchiveRecord::k3dsSize, heap, alignment, sizeof(albw::ArchiveRecord));
+    if (!block)
+        return nullptr;
+    return new (block) albw::ArchiveRecord(nullptr, IDisposer::HeapNullOption::CurrentHeap, Heap::address3ds(block));
+}
+
+}  // namespace sead
+
+namespace albw {
+
 // 0x00103E9C: the slots and the lock, then the "ctr" device inside the "any" device, the VRAM slots and "Res:Root"
 // (in the current heap, from its start), which becomes slot 0's heap.
 ResourceRoot::ResourceRoot(sead::Heap* disposerHeap, uint32_t address3ds)
@@ -137,17 +168,10 @@ void ResourceRoot::makeBootRecord(int32_t index, const sead::SafeString& name) {
     if (!record)
         originalFaults(0x001E0974, "no record was made: its name string is read at +0x58");
     name.assureTermination();
-    // The inlined copy of the name into the record's string: at most nameCapacity - 1 characters.
-    int32_t length = name.calcLength();
-    if (record->nameCapacity <= length)
-        length = record->nameCapacity - 1;
-    if (length < 0)
-        originalFaults(0x0010E4CC, "a negative length is copied into the record's name: the memory copy faults");
-    name.assureTermination();
-    std::memcpy(record->nameBuffer, name.cstr(), static_cast<std::size_t>(length));   // 0x0010E3C4
-    record->nameBuffer[length] = '\0';
+    // The inlined copy of the name into the record's string: at most 127 characters.
+    record->name.copy(name);
     record->slotIndex = static_cast<uint8_t>(current);
-    record->index = static_cast<uint8_t>(index);
+    record->index = static_cast<int8_t>(index);
     if (static_cast<uint32_t>(index) < 7)
         records[index] = record;
     if (currentHeap == recordHeap)
@@ -177,14 +201,14 @@ ArchiveRecord* ResourceRoot::makeRecord(const sead::ResourceLoadArg& arg, sead::
     } else {
         buffer = allocFromHeap(0x50000, copy.heap, -0x80, 0x50000);
     }
-    DirectResource resource(kStackObject3ds, size, buffer);
+    SZSDecompressor decompressor(kStackObject3ds, size, buffer);
     ArchiveResourceFactory factory(kStackObject3ds);
     copy.factory = &factory;
     cs.lock();
     Heap* previous = nullptr;
     if (copy.heap)
         previous = HeapMgr::setCurrentHeap_(copy.heap);
-    LoadedResource* loaded = ResourceMgr::load(ResourceMgr::sInstance, copy, SafeString(kSharc), &resource);
+    LoadedResource* loaded = ResourceMgr::load(ResourceMgr::sInstance, copy, SafeString(kSharc), &decompressor);
     ArchiveRecord* record = loaded ? dynamic_cast<ArchiveRecord*>(loaded) : nullptr;
     freeBlock(buffer);
     if (copy.heap)

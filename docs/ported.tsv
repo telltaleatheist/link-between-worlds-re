@@ -3467,3 +3467,35 @@ address	status	ported_where	reaching_tests	story	note
 00540848	full	src/game/sound/music_machine1_dungeons.cpp SoundSystem::musicPending	startup_sound_commands	ALBW-179	decompiled by hand from the machine code; against the original in Unicorn after main: CastleHyrule
 00540850	full	src/game/sound/music_machine1_dungeons.cpp MusicMachine2::pending	startup_sound_commands	ALBW-179	decompiled by hand from the machine code; against the original in Unicorn after main: the name lacking, playing unheld in the first list, held, waiting in the third and second lists, past a first machine that does not play it
 0025BAE4	partial	src/game/sound/music_machine1_dungeons.cpp Ring106FC4::startById	startup_sound_commands	ALBW-179	decompiled by hand from the machine code; against the original in Unicorn after main: the player test (3, 5 to 7 with +0x85 and without, others), +0x84 set, the list's walk; ported up to the entry's restart (0x001E0090) and a free entry (0x002DEB34), both not ported (ALBW-182)
+0025C060	full	src/game/app/resource_root.cpp ArchiveRecord::ArchiveRecord	startup_archive,startup_boot	ALBW-186	
+0025C204	full	src/game/app/resource_root.cpp ArchiveRecord::~ArchiveRecord	startup_archive,startup_boot	ALBW-186	
+00489A6C	full	src/game/sead/archive_res.cpp sead::ArchiveRes::create_	startup_archive,startup_boot	ALBW-186	
+00489CB0	full	src/game/sead/file_device.cpp sead::FileDevice::tryGetFileSize	startup_archive,startup_boot	ALBW-186	
+00489CD8	full	src/game/sead/file_device.cpp sead::MainFileDevice::doIsExistFile_	startup_archive,startup_boot,startup_file_devices	ALBW-186	
+00489F28	full	src/game/sead/file_device.cpp sead::FileDevice::tryOpen	startup_archive,startup_boot	ALBW-186	
+0048A08C	full	src/game/sead/file_device.cpp sead::FileDevice::tryClose	startup_archive,startup_boot	ALBW-186	
+0048A134	full	src/game/sead/file_device.cpp sead::FileDevice::~FileDevice	startup_archive,startup_boot	ALBW-186	
+0048A1AC	full	src/game/sead/file_device.cpp sead::FileHandle::read	startup_archive,startup_boot	ALBW-186	
+0048E59C	full	src/game/sead/file_device.cpp sead::FileDeviceMgr::tryOpen	startup_archive,startup_boot	ALBW-186	
+0048E620	full	src/game/sead/file_device.cpp sead::FileDeviceMgr::unmount	startup_archive,startup_boot	ALBW-186	
+00490400	full	src/game/sead/file_device.cpp sead::MainFileDevice::doGetFileSize_	startup_archive,startup_boot,startup_file_devices	ALBW-186	
+00490408	full	src/game/sead/file_device.cpp sead::MainFileDevice::doOpen_	startup_archive,startup_boot,startup_file_devices	ALBW-186	
+00490420	full	src/game/sead/file_device.cpp sead::MainFileDevice::doRead_	startup_archive,startup_boot,startup_file_devices	ALBW-186	
+00490438	full	src/game/sead/file_device.cpp sead::MainFileDevice::doClose_	startup_archive,startup_boot,startup_file_devices	ALBW-186	
+004929F0	full	src/game/sead/szs_decompressor.cpp sead::SZSDecompressor::streamDecomp	startup_archive,startup_boot	ALBW-186	
+00492D98	full	src/game/sead/szs_decompressor.cpp sead::SZSDecompressor::tryDecompFromDevice	startup_archive,startup_boot	ALBW-186	
+004933C4	full	src/game/sead/archive_res.cpp sead::ArchiveRes::getFileImpl	startup_archive,startup_boot	ALBW-186	
+00493408	full	src/game/sead/archive_res.cpp sead::SharcArchiveRes::prepareArchive_	startup_archive,startup_boot	ALBW-186	
+00493584	full	src/game/sead/archive_res.cpp sead::SharcArchiveRes::getFileFastImpl	startup_archive,startup_boot	ALBW-186	
+004935EC	full	src/game/sead/archive_res.cpp sead::SharcArchiveRes::convertPathToEntryID	startup_archive,startup_boot	ALBW-186	
+004942DC	full	src/game/sead/archive_res.cpp sead::ArchiveFileDevice::doGetFileSize_	startup_archive,startup_boot	ALBW-186	
+00494310	full	src/game/sead/archive_res.cpp sead::ArchiveFileDevice::doIsExistFile_	startup_archive,startup_boot	ALBW-186	
+00494374	full	src/game/sead/archive_res.cpp sead::ArchiveFileDevice::doLoad_	startup_archive,startup_boot	ALBW-186	
+004943FC	full	src/game/sead/archive_res.cpp sead::ArchiveFileDevice::doOpen_	startup_archive,startup_boot	ALBW-186	
+0049448C	full	src/game/sead/archive_res.cpp sead::ArchiveFileDevice::doRead_	startup_archive,startup_boot	ALBW-186	
+004944E8	full	src/game/sead/archive_res.h sead::ArchiveFileDevice::doClose_	startup_archive,startup_boot	ALBW-186	
+0049A690	full	src/game/sead/resource_mgr.cpp sead::ResourceFactory::createInto_	startup_archive,startup_boot,startup_render_setup	ALBW-186	
+0057D21C	full	src/game/sead/file_device.cpp sead::MainFileDevice::isAvailable_	startup_archive,startup_boot,startup_file_devices	ALBW-186	
+0057E9E4	full	src/game/sead/file_device.cpp sead::MainFileDevice::isMatchDevice_	startup_archive,startup_boot,startup_file_devices	ALBW-186	
+0057EF6C	full	src/game/sead/archive_res.h sead::ArchiveFileDevice::isAvailable_	startup_archive,startup_boot	ALBW-186	
+006894D0	full	src/game/app/resource_root.cpp sead::ArchiveResourceFactory::newResource_	startup_archive,startup_boot	ALBW-186	

@@ -15,7 +15,8 @@ nn::fs.
 - **Its check** (`0x0048C590`, slot +0x4C) answers "there" when the search finds a device.
 - **Its read** (`0x0048C5C0`, slot +0x28) gives the file to the device the search found, through that device's
   slot +0x28. It gives null when none has the file.
-- Its other slots (open, close, read, size, +0x2C to +0x48) are not ported. Nothing reached so far calls them.
+- Its other slots (open, close, read, size, +0x2C to +0x48) are not ported. Nothing reached so far calls them. The
+  main device's slots are ported ("The boot archives" below): each asks its "ctr" device.
 
 ## A device's read (`0x00489D04`, the base's slot +0x28)
 
@@ -56,6 +57,59 @@ units). The C library's wide formatting builds it (`0x004994FC`, `L"%s:/%s"`).
   is kept at +0x50. The count is given back only when the read did not fail.
 - **Close** (`0x00499DF8`): modes 1 and 2 flush first, and a flush that fails makes the close fail. Then the file
   is closed.
+
+## The boot archives (ALBW-186)
+
+The start-up's boot records (`ResourceRoot::makeBootRecord`, `0x001E06D0`, docs/native-objects.md) are SARC archives
+packed with Yaz0: the region's `RegionBoot.szs` (record 0) holds the default shader, `Shader/nwh3d_DefaultShader.bch`,
+that the render manager loads first (docs/render-task.md). The chain, all in `src/game/sead/archive_res.*`,
+`src/game/sead/szs_decompressor.cpp` and `src/game/app/resource_root.*`:
+
+1. **The record's factory** (`0x006894D0`, slot +0x1C of the archive factory) makes the record: 0x138 bytes from
+   the given heap (the current heap when none), built by `0x0025C060`. The record is a disposer, then sead's
+   `SharcArchiveRes` (+0x10), its name (`FixedSafeString<128>` at +0x60), its slot byte (+0xE0, 7) and number
+   (+0xE1, -1), and an **"arc" device** over the archive (+0xE4, its pointer at +0x134). Its destructor
+   (`0x0025C204`) clears the root's table entry for its number when that entry is still this record.
+2. **The loader** (`0x0049A690`, the factory's slot +0x14) is the plain loader (`0x0049A778`) with the file read
+   and unpacked by the decompressor instead of the device's read. A resource that has its bytes already (+0x14) is
+   left alone.
+3. **The SZS decompressor** (`0x00492D98`) opens the file read-only through the argument's device (the
+   file-device manager's when none, `0x0048E59C`) and reads its first work buffer (0x50000 bytes, the root's). A
+   file that fits is unpacked at once (`0x00115E38`, the Yaz0 leaf); a larger one piece by piece through the
+   stream decoder (`0x004929F0`) as the work buffer is read again. The output is the argument's buffer or a block
+   of the unpacked size rounded up to 32 from the argument's second heap (the current heap when none), aligned as
+   the argument says, else as the header's third word, else as the resource's kind (0x80 for an archive), at least
+   32. The file is closed through the device that opened it.
+4. **The stream decoder** (`0x004929F0`) keeps every half-read item in its context between pieces: the 16-byte
+   header ("Yaz0", the size big-endian), then groups of eight items under a flag byte. A copy longer than what is
+   left fails (-2), or with a forced size is cut to the low 16 bits of what is left; a copy always copies at least
+   one byte. Done with more than 0x20 bytes left over is an error (-1).
+5. **The archive** (`0x00489A6C`, `prepareArchive_` `0x00493408`): "SARC", header size 0x14, byte-order mark
+   0xFEFF, "SFAT" of size 0x0C with at most 0x3FFF entries (hash key at +0x08), "SFNT" of size 8. A name is found
+   (`0x004935EC`) by a binary search of the entries' hashes (each character signed, plus the hash times the key);
+   names that share a hash are numbered in the attribute's top byte, and the run of them is searched by comparing
+   the name at the attribute's low 24 bits (in words). `getFileFastImpl` (`0x00493584`) and `getFileImpl`
+   (`0x004933C4`) give an entry's bytes and length.
+6. **The "arc" device** (vtable slots `0x00494374` load, `0x004943FC` open, `0x0049448C` read, `0x004942DC` size,
+   `0x00494310` has the file; close always succeeds) reads straight out of the archive's bytes. The base helpers it
+   reaches are ported with it: `FileDevice::tryOpen` (`0x00489F28`), `tryClose` (`0x0048A08C`), `tryGetFileSize`
+   (`0x00489CB0`), the handle's read (`0x0048A1AC`), the device's destructor (`0x0048A134`, which unmounts through
+   `0x0048E620`), and the main device's slots, which forward to its "ctr" device.
+
+What stops the start-up now is the .bch resource's set-up (`0x00233F4C`, not ported), after the shader's bytes are
+found in the region's archive and read. Two original faults are kept as guarded stops (`albw::originalFaults`): an
+archive with no SFAT or no entries asked for a name, and a name offset or run that leaves the archive
+(docs/fixes.md).
+
+### Tests
+
+`startup_archive` (tests/differential/test_boot_archive.py, ops in tests/objects/startup_archive.py and
+tests/objects/archive_ops.cpp) makes boot records from real archives of the player's dump (`Demo10.szs`,
+`CaveDark4.szs`, `IndoorDark15.szs`, which streams in two reads) and compares the record, its archive and its
+device's answers byte for byte; it builds SARC archives and Yaz0 streams by hand for the header checks, the hash
+runs and the stream decoder's every state, cut into pieces at every point. `startup_boot` makes records 2 and 4
+through the whole load, and `startup_render_setup` makes record 0 and runs the render task's prepare up to
+`0x00233F4C`. What no case reaches is listed in each test's waivers with its reason.
 
 ## The RomFS on a PC
 

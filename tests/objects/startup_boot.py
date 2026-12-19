@@ -55,10 +55,12 @@
   'brand a b c d'  0x0049BB88 on the global random generator with the four words; its state compared
   'brec i text'  boot record i made (0x001E06D0, on the instance the root keeps at 0x00712538) for the name `text`
 
-The factory's loader into a given resource (slot +0x14, 0x0049A690) is not ported: both sides stop there, and the
-blocks written up to the stop are compared.
+A record's archive is read from the player's dump (startup_romfs.py) and unpacked by the SZS decompressor; the root's
+words and its table of records are compared (the archive's own tables: startup_archive).
 """
 import struct
+
+BIG_LOAD = 200_000_000   # instructions for a record's load: unpacking takes some 13 a byte (RegionBoot.szs: 7.5 MB)
 
 import arm_original
 import block_compare
@@ -512,7 +514,7 @@ class Boot:
             self.watch.clear()
             self.watch.start()
             try:
-                o.call(MAKE_RECORD, [o.u32(ROOT_PTR), index, NAME_ARG])
+                o.call(MAKE_RECORD, [o.u32(ROOT_PTR), index, NAME_ARG], budget=BIG_LOAD)
             finally:
                 self.watch.stop()
             return '-', [o.root()], False

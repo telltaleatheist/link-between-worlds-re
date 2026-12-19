@@ -80,30 +80,61 @@ struct ResourceLoadArg {
     uint8_t b38 = 0;                        // +0x38
 };
 
-// A resource the manager keeps in its list at +0x28 (vtable 0x006F50C8, 0x4C bytes up to its last member): a node and
-// a name of 31 characters at most, which the manager matches against a path's extension. The names Resource and
-// DirectResource follow sead's; the binary has no type names.
-class Resource : public IDisposer {
+// sead::Decompressor (vtable 0x006F50C8, 0x4C bytes up to its last member): what a file the manager loads goes through
+// when it is packed. The manager keeps one in its list at +0x28, by the extension it unpacks (a name of 31 characters
+// at most, matched against a path's extension). The names Decompressor and SZSDecompressor follow sead's, after what
+// they do (docs/file-devices.md, "The boot archives"); the binary has no type names.
+class Decompressor : public IDisposer {
 public:
-    explicit Resource(uint32_t address3ds) : IDisposer(address3ds), listNode(this) {}
+    explicit Decompressor(uint32_t address3ds) : IDisposer(address3ds), listNode(this) {}
     // 0x0048BFBC: it leaves the manager's list when a manager exists.
-    ~Resource() override;
+    ~Decompressor() override;
 
-    TListMember<Resource> listNode;   // +0x10: its place in the manager's list at +0x28
-    FixedSafeString<32> ext;          // +0x20
+    // Slot +0x08 (none in the base's vtable): the file at the argument's path, read through the argument's device
+    // (the file-device manager's when none is given) and unpacked into a buffer, which is given back; null when the
+    // file cannot be read or unpacked. `size` gets the unpacked size, `allocSize` the buffer's, `needDelete` whether
+    // the buffer is the read's own (each only when given).
+    virtual uint8_t* tryDecompFromDevice(const ResourceLoadArg& arg, LoadedResource* resource, uint32_t* size,
+                                         uint32_t* allocSize, bool* needDelete) = 0;
+
+    TListMember<Decompressor> listNode;   // +0x10: its place in the manager's list at +0x28
+    FixedSafeString<32> ext;              // +0x20
 };
 
-// vtable 0x006F6704, 0x54 bytes: a resource holding the buffer a file is read into. The destructor (0x0049338C) is
-// the base's.
-class DirectResource : public Resource {
+// sead::SZSDecompressor (vtable 0x006F6704, 0x54 bytes): unpacks Yaz0 (".szs") files, reading them through a work
+// buffer. The destructor (0x0049338C) is the base's.
+class SZSDecompressor : public Decompressor {
 public:
     static constexpr uint32_t k3dsSize = 0x54;
-    // 0x00493250: named "szs". With a buffer the size is as given; without one it is rounded up to 32 and the buffer
-    // is empty.
-    DirectResource(uint32_t address3ds, uint32_t size_, void* buffer_);
+    // 0x00493250: named "szs". With a work buffer the size is as given; without one it is rounded up to 32 and a
+    // buffer of that size is taken for each file.
+    SZSDecompressor(uint32_t address3ds, uint32_t workSize_, void* workBuffer_);
 
-    uint32_t size;   // +0x4C
-    void* buffer;    // +0x50
+    // 0x00492D98 (docs/file-devices.md, "The SZS decompressor").
+    uint8_t* tryDecompFromDevice(const ResourceLoadArg& arg, LoadedResource* resource, uint32_t* size,
+                                 uint32_t* allocSize, bool* needDelete) override;
+
+    // The state of an unpacking that goes on as the file comes in pieces (0x14 bytes on the original's stack).
+    struct StreamContext {
+        uint8_t* dest = nullptr;      // +0x00: where the next byte goes
+        int32_t destCount = 0;        // +0x04: the unpacked size (while the header is read), then what is left of it
+        int32_t forceDestCount = 0;   // +0x08: at most this many bytes unpacked (0: as many as the header says)
+        uint8_t flagMask = 0;         // +0x0C: the bit of `flags` the next item reads (0: read a new flag byte)
+        uint8_t flags = 0;            // +0x0D: the current group's flag byte
+        uint8_t packHigh = 0;         // +0x0E: a copy's first byte, kept while its second is still to come
+        uint8_t step = 0;             // +0x0F: 0 an item, 1 a copy's second byte, 2 a long copy's length byte
+        uint16_t distance = 0;        // +0x10: the current copy's distance back
+        uint8_t headerSize = 0x10;    // +0x12: how many of the header's 16 bytes are still to come
+        // FIX (A): where the unpacking began, so a copy from before it reads zeros (docs/fixes.md); not the original's.
+        const uint8_t* destStart = nullptr;
+    };
+    // 0x004929F0: `size` more bytes of the packed file unpacked. What is left of the unpacked size (0 when done),
+    // -1 when the header is not Yaz0's or the input goes on past the end, -2 when a copy runs past the end with no
+    // forced size.
+    static int32_t streamDecomp(StreamContext& context, const uint8_t* src, uint32_t size);
+
+    uint32_t workSize;   // +0x4C
+    void* workBuffer;    // +0x50
 };
 
 // sead::ResourceFactory (vtable 0x006F5CE4): makes resources for files with its extension.
@@ -117,8 +148,8 @@ public:
     // argument's device (the file-device manager's when none is given), and the resource built from the bytes; null,
     // and the resource destroyed, when the read gives nothing.
     virtual LoadedResource* create_(const ResourceLoadArg& arg);
-    // Slot +0x14 (0x0049A690): the same, with the resource that holds the buffer to read into.
-    virtual LoadedResource* createInto_(const ResourceLoadArg& arg, Resource* buffer);
+    // Slot +0x14 (0x0049A690): the same, with the file read and unpacked by `decompressor`.
+    virtual LoadedResource* createInto_(const ResourceLoadArg& arg, Decompressor* decompressor);
 
     // Slot +0x1C (none in the base's vtable): a new, empty resource of the factory's kind, in `heap` (the current heap
     // when null) at `alignment`; null when the heap has no room.
@@ -129,7 +160,8 @@ public:
 };
 
 // The factory 0x001E1228 builds on its stack for one load (vtable 0x006F6F0C; its destructor 0x0068950C is
-// 0x004929B8's). Its slot +0x1C (0x006894D0) is not ported: it stops the program.
+// 0x004929B8's): its slot +0x1C (0x006894D0) makes a boot archive's record (game/app/resource_root.h). The record's
+// class is the game's, so the slot is defined there.
 class ArchiveResourceFactory : public ResourceFactory {
 public:
     explicit ArchiveResourceFactory(uint32_t address3ds) : ResourceFactory(address3ds) {}
@@ -171,14 +203,15 @@ public:
     void processList1C();
     // 0x0048B814: the factory registered for `ext`, or the default factory when none is.
     ResourceFactory* findFactory(const SafeString& ext);
-    // 0x0048B994 and 0x0048BAB8: the factory (or the resource) leaves its list, and the list's count at +0x18 (or
+    // 0x0048B994 and 0x0048BAB8: the factory (or the decompressor) leaves its list, and the list's count at +0x18 (or
     // +0x30) goes down, when it is in a list.
     void unregisterFactory(ResourceFactory* factory);
-    void unregisterResource(Resource* resource);
-    // 0x0048BB48: what the factory for the file makes. With no resource given, the file's extension picks one from
+    void unregisterDecompressor(Decompressor* decompressor);
+    // 0x0048BB48: what the factory for the file makes. With no decompressor given, the file's extension picks one from
     // the list at +0x28; the factory is the argument's, or the one registered for `ext`. `mgr` may be null only when
     // nothing reads it.
-    static LoadedResource* load(ResourceMgr* mgr, const ResourceLoadArg& arg, const SafeString& ext, Resource* buffer);
+    static LoadedResource* load(ResourceMgr* mgr, const ResourceLoadArg& arg, const SafeString& ext,
+                                Decompressor* decompressor);
     // 0x0048BA30: what the argument's factory makes from the file, or, with none given, the factory registered for
     // the path's extension (the default factory when the path has none). `mgr` may be null only with a factory given.
     static LoadedResource* loadNoBuffer(ResourceMgr* mgr, const ResourceLoadArg& arg);
@@ -190,7 +223,7 @@ public:
     SingletonDisposer<ResourceMgr> singletonDisposer;   // +0x00
     ListImpl factories;                                 // +0x10
     ListImpl list1C;                                    // +0x1C: empty at start-up; not named (not checked)
-    ListImpl list28;                                    // +0x28: empty at start-up; not named (not checked)
+    ListImpl decompressors;                             // +0x28: the decompressors, by extension (empty at start-up)
     DirectResourceFactory* defaultFactory = nullptr;    // +0x34
 
 private:

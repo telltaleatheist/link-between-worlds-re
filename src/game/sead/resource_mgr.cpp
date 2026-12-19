@@ -44,26 +44,23 @@ LoadedResource* DirectResourceFactory::newResource_(Heap* heap, int32_t alignmen
     return albw::game_new_in<LoadedResource>(heap, alignment);
 }
 
-LoadedResource* ArchiveResourceFactory::newResource_(Heap*, int32_t) {
-    albw::notPorted(0x006894D0);
-}
-
-// 0x00493250: the resource's own part, then its name "szs" (the SafeString literal at 0x00493370).
-DirectResource::DirectResource(uint32_t address3ds, uint32_t size_, void* buffer_) : Resource(address3ds) {
+// 0x00493250: the decompressor's own part, then its name "szs" (the SafeString literal at 0x00493370).
+SZSDecompressor::SZSDecompressor(uint32_t address3ds, uint32_t workSize_, void* workBuffer_)
+    : Decompressor(address3ds) {
     ext.copy(SafeString("szs"));
-    if (buffer_) {
-        size = size_;
-        buffer = buffer_;
+    if (workBuffer_) {
+        workSize = workSize_;
+        workBuffer = workBuffer_;
     } else {
-        size = (size_ + 0x1F) & ~0x1Fu;
-        buffer = nullptr;
+        workSize = (workSize_ + 0x1F) & ~0x1Fu;
+        workBuffer = nullptr;
     }
 }
 
 // 0x0048BFBC
-Resource::~Resource() {
+Decompressor::~Decompressor() {
     if (ResourceMgr::sInstance)
-        ResourceMgr::sInstance->unregisterResource(this);
+        ResourceMgr::sInstance->unregisterDecompressor(this);
 }
 
 // 0x004929B8
@@ -101,9 +98,28 @@ LoadedResource* ResourceFactory::create_(const ResourceLoadArg& arg) {
     return resource;
 }
 
-// 0x0049A690
-LoadedResource* ResourceFactory::createInto_(const ResourceLoadArg& arg, Resource* into) {
-    albw::notPorted(0x0049A690);
+// 0x0049A690. As 0x0049A778, but the bytes come unpacked from the decompressor; a resource that has its bytes already
+// is given back as it is, and the unpacked buffer is left where it is.
+LoadedResource* ResourceFactory::createInto_(const ResourceLoadArg& arg, Decompressor* decompressor) {
+    LoadedResource* resource = newResource_(arg.heap, arg.alignment);
+    if (!resource)
+        return nullptr;
+    uint32_t size = 0;
+    uint32_t allocSize = 0;
+    bool needDelete = false;
+    uint8_t* bytes = decompressor->tryDecompFromDevice(arg, resource, &size, &allocSize, &needDelete);
+    if (!bytes) {
+        resource->destroy();
+        return nullptr;
+    }
+    if (!resource->data) {
+        resource->data = bytes;
+        resource->dataSize = size;
+        resource->roundupSize = allocSize;
+        resource->flags = needDelete ? (resource->flags | 1u) : (resource->flags & ~1u);
+        resource->create_(bytes, size, arg.heap);
+    }
+    return resource;
 }
 
 ResourceMgr* ResourceMgr::instance() { return sInstance; }
@@ -191,31 +207,31 @@ void ResourceMgr::unregisterFactory(ResourceFactory* factory) {
 }
 
 // 0x0048BAB8
-void ResourceMgr::unregisterResource(Resource* resource) {
-    if (!resource)
-        albw::originalFaults(0x0048BACC, "a null resource: its list is read at +0x1C");
-    if (resource->listNode.list) {
-        resource->listNode.list = nullptr;
-        resource->listNode.erase_();
-        --list28.count;
+void ResourceMgr::unregisterDecompressor(Decompressor* decompressor) {
+    if (!decompressor)
+        albw::originalFaults(0x0048BACC, "a null decompressor: its list is read at +0x1C");
+    if (decompressor->listNode.list) {
+        decompressor->listNode.list = nullptr;
+        decompressor->listNode.erase_();
+        --decompressors.count;
     }
 }
 
 // 0x0048BB48
 LoadedResource* ResourceMgr::load(ResourceMgr* mgr, const ResourceLoadArg& arg, const SafeString& ext,
-                                  Resource* buffer) {
+                                  Decompressor* decompressor) {
     FixedSafeString<32> extension;
     const char* key;
-    if (buffer) {
+    if (decompressor) {
         key = ext.cstr();
     } else {
         if (!splitExtension(extension, arg.path))
             return nullptr;
         if (!mgr)
             albw::originalFaults(0x0048BBB0, "no resource manager: its list at +0x28 is read");
-        Resource* found = nullptr;
-        for (const ListNode* node = mgr->list28.front(); node != mgr->list28.end(); node = node->next) {
-            Resource* candidate = static_cast<const TListNode<Resource>*>(node)->data;
+        Decompressor* found = nullptr;
+        for (const ListNode* node = mgr->decompressors.front(); node != mgr->decompressors.end(); node = node->next) {
+            Decompressor* candidate = static_cast<const TListNode<Decompressor>*>(node)->data;
             candidate->ext.assureTermination();
             candidate->ext.assureTermination();
             extension.assureTermination();
@@ -225,7 +241,7 @@ LoadedResource* ResourceMgr::load(ResourceMgr* mgr, const ResourceLoadArg& arg, 
             }
         }
         if (found) {
-            buffer = found;
+            decompressor = found;
             key = ext.cstr();
         } else {
             key = extension.cstr();
@@ -239,7 +255,7 @@ LoadedResource* ResourceMgr::load(ResourceMgr* mgr, const ResourceLoadArg& arg, 
     }
     if (!factory)
         albw::originalFaults(0x0048BC78, "no factory: its vtable is read");
-    return buffer ? factory->createInto_(arg, buffer) : factory->create_(arg);
+    return decompressor ? factory->createInto_(arg, decompressor) : factory->create_(arg);
 }
 
 // 0x0048BA30

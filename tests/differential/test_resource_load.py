@@ -91,7 +91,7 @@ CASES = [
     ['run', 'lrec 0 x', 'lbuf 40', 'lread k', 'fload b A.bch d0 r r 20 0 0'],
     ['run', 'lrec 0 x', 'lbuf 40', 'lread k', 'fload c A.ctpk d0 r r 20 0 0'],
     # the file-device manager's read: a drive, a drive with "://", no such drive, a device that allows no access, an
-    # empty drive, the default device, none; then the main device's open (0x00490408, not ported) stops both
+    # empty drive, the default device, none; then the main device, whose open asks its "ctr" device (no such file)
     ['run', 'lmount dev 1', 'lmount dv2 0', 'lmount - 1', 'lbuf 40', 'lread k', 'fload n dev:a.bch 0 r r 20 0 0',
      'fload n dev://b 0 r r 20 0 0', 'fload n nodev:c 0 r r 20 0 0', 'fload n dv2:d 0 r r 20 0 0',
      'fload n :e 0 r r 20 0 0', 'fload n dev://' + 'L' * 300 + ' 0 r r 20 0 0', 'ldefault v0',
@@ -249,8 +249,8 @@ DEV_STOPS = [
     # a .bch and a .ctpk from the dump through the 'any' device: read whole, then their parsers (not ported) stop both
     (['run', 'fload b %s any r r 20 0 0 0' % BCH], 'notported@233f4c'),
     (['run', 'fload c %s any r r 20 0 0 0' % CTPK], 'notported@23480c'),
-    # the main device's open (not ported)
-    (['run', 'cload %s main 0 0 r 20 0' % BYAML], 'notported@490408'),
+    # a read through the main device, whose open, size, read and close ask its "ctr" device
+    (['run', 'cload %s main 0 0 r 20 0' % BYAML], None),
 ]
 POOL = 'the words are a literal pool after the function\'s return, not code'
 OVERFLOW = ('the C library\'s wide formatting (0x001006FC) gives -1 when the text does not fit, never the buffer\'s size or '
@@ -259,8 +259,8 @@ FLUSHED = ('bit 0 of a file\'s handle marks writes not yet flushed; the RomFS ta
            'rom_host.h), so it is never set')
 COUNT = 'a read\'s count is the bytes read, at most the size asked, and no RomFS file holds 2 GB: it is never negative'
 OWN = ('the device a "ctr" open gives is the device itself, which allows access throughout and closes a file it opened '
-       'for reading (mode 0, the only mode 0x00489D04 asks); the other devices with this read (the main device, whose '
-       'open is not ported, and the base) are not reached here')
+       'for reading (mode 0, the only mode 0x00489D04 asks); the main device\'s open gives its "ctr" device, which its '
+       'match and close ask, so they succeed the same way; the base\'s own read is not reached here')
 DEV_WAIVE = ([(a, 'run') for a in (0x00499B8C, 0x00499B90, 0x00499B94, 0x00499B98, 0x00499C50, 0x00499C54,
                                    0x00499C58, 0x00499C5C, 0x0057FB1C, 0x0057E1C8)] +            # POOL
              [(0x00499530, 'failed')] +                                                         # OVERFLOW

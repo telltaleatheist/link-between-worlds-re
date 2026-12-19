@@ -466,7 +466,7 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
         words >> std::hex >> z;
         sead::ResourceMgr* mgr = sead::ResourceMgr::sInstance;
         if (z == 2)
-            mgr->unregisterResource(nullptr);
+            mgr->unregisterDecompressor(nullptr);
         else
             mgr->unregisterFactory(
                 z ? nullptr : static_cast<sead::TListNode<sead::ResourceFactory>*>(mgr->factories.front())->data);
