@@ -252,8 +252,14 @@ number times 2^-32, so in [0, 1] (the largest round up to 1):
     old value, so between base - range and base + range.
 14. Its texture cells (+0x74 and +0x90): with more than one cell (+0x33D, +0x3B5), one drawn among them, its column
     and row (the runtime's divide 0x001104E4 by the cells across, +0x33B, +0x3B3) times the cell's size.
-15. With the data's +0x328 of 5, an emitter set of its own (0x003F80EC, on the system at 0x00716288; not ported yet).
+15. With the data's +0x328 of 5, an emitter set of its own (+0x148; 0x003F80EC, on the system at 0x00716288, below).
 16. Its emitter (+0x144), +0x154 = 1000000.0, +0xA8 and +0xAC = 1.0, and the link.
+
+**A particle's own set (0x003F80EC).** The system's sets are a ring too (+0x33C, stride 0x5880, its last index +0x45C
+as a mask): from the cursor (+0x444) on, at most +0x450 are tried, and the first whose +0x5814 is 0 is taken (none
+gives null). It goes at the head of the list of the emitter's group (+0x340 + 4 x the group), and holds the particle at
++0, the emitter's data at +0x5814 (which marks it in use) and its group at +0x5810; +4, +8, +0x580C and +0x5818 are 0,
+and +0x4C to +0x54 a function's static zeros (0x007AF274, guard 0x007270EC, shared with shape 0).
 
 **The simple start (0x003E8730)** sets the kind to 3 and has no random position, no cone and no motion of the
 emitter's: its speed is the data's +0x2DC times the set's +0x240, its own velocity is added to itself at the data's
@@ -262,13 +268,60 @@ it draws five numbers (+0x7C to +0x88 and +0x70) and its cell is the data's (+0x
 
 **The effect library's generator (0x007A3548)** is a sead::Random (xorshift128) of its own, which 0x00112388
 returns. Its static initializer (0x005A819C) sets it to 1, 0x6C078967, 0x714ACB41, 0x48077044. The other callers of
-0x00112388 (0x00111F60, 0x001124F0, 0x003F614C) only draw from it; one more reference to its address, in 0x00101538,
-was not read in full.
+0x00112388 (0x00111F60, 0x001124F0, 0x003F614C) only draw from it. One more reference to its address, in 0x00101538,
+passes it to nn::os's thread start (0x00104248) as the first argument on the stack, beside the entry 0x001023E4: by its
+place among the arguments it is the new thread's stack top, which a descending stack writes below, not at. That role
+is read from the argument's position, not traced through 0x00104248, so whether anything reseeds the generator stays
+open.
 
 **The tests.** `effect_particle_take`, `effect_particle_link` and `effect_particle_start` use the frame tests' scenes,
 with the particles in a row as the ring needs, the alpha and scale blocks, an animation block, both tables of random
 vectors (drawn, odd values included) and the effect generator's state. `effect_particle_start` draws singular scaled
-matrices, cones straight up and down, lives of 1 and of for ever, cells of 0 across, and NaN and infinite values.
+matrices, cones straight up and down, lives of 1 and of for ever, cells of 0 across, and NaN and infinite values, and
+rings of one or two sets for a particle's own set. An emitter's +0xD4 object is a table whose +0xC answers the object's
++4 on the original's side (a native class on ours).
+
+## The shapes
+
+`src/game/effect/effect_shapes.cpp`. Five of the 15 in the table at 0x007162E8 are ported: 0 (0x003E83AC), 1
+(0x003E90EC), 4 (0x003E9470), 11 (0x003E9B28) and 12 (0x003EEC6C). Each runs the same frame round its own placing:
+
+- **How many.** The emitter's animated +0x168 times the rate object's +0 is added to what it owes (+0x22C). On its first
+  frame (+0 of 0), owing less than one (the bits compared as an integer) but something (a NaN counts) makes it one. The
+  count is that cut to a whole number, or 1 by distance (the data's +0x181), and it is taken off what is owed, so a
+  count by distance can leave a debt. None: the shape answers null and leaves the emitter's flags alone.
+- **Each one.** The particle's kind is what the virtual function at +0xC of the emitter's +0xD4 object answers; a
+  particle is taken (0x003F856C) or, with none free, that one is skipped. It gets the data (+0x138) and no set (+0x148),
+  is placed, pushed and started (above). The shape answers the first taken.
+- **The push** (the data's +0x310, nonzero): along the particle's position in the horizontal plane, or, when that is
+  2^-126 squared or less (bits compared as an integer), along x and z each drawn between -1 and 1; made unit length
+  (0 when it has none), times +0x310, added to the velocity.
+- **The end.** The emitter's flag 8 is set (+8).
+
+"Size" below is the data's +0x254 (x, y, z) times the set's +0x220 times the emitter's animated +0x1C0 (each axis);
+"speed" is the emitter's animated +0x1A4 times the set's +0x23C. An angle in 2^32ths of a turn becomes radians times
+2 pi / 2^32 (0x30C90FDB).
+
+- **0, a point:** at the emitter (a function's static zeros), moving along the next of the 0x200 random directions
+  (0x00716458, the emitter's +0x86 counted on) at the speed.
+- **1, a circle round y:** at an angle from the start (+0x260, or drawn in a full turn when the byte +0x17F is set) over
+  a drawn share of the arc (+0x264), on the ellipse of the x and z sizes, moving outward at the speed (no y).
+- **4, a sphere:** a point drawn on the unit sphere: its turn as for the circle, its height drawn between -1 and 1. With
+  the byte +0x182 set it is a cap instead: the turn drawn in a full turn, the height between the cosine of +0x270 and 1,
+  then turned from +y onto the axis +0x274 (as the start's cone is) unless the axis is exactly (0, 1, 0). The position
+  is that point times the size, the velocity that point times the speed.
+- **11, a box less a core:** +0x26C is the share of the box, from its surface in, that particles fill, so the empty
+  core is 1 less it (a core of the whole box, a fill of 0, is taken as 0.999: a thin shell). With no core (a fill of
+  1), each axis drawn between -1 and 1; else one of three slabs between the core and the corner, chosen
+  by its share of the volume, a point drawn in it, and each axis turned round on a draw under one half. Times the size;
+  the velocity is outward from the middle at the speed.
+- **12, a line along z:** x and y 0; z drawn along the length (the z size), less half of the length plus +0x280's share
+  of it (so centered when +0x280 is 0); the velocity (0, 0, speed).
+
+**The tests.** `effect_shapes` calls each shape on the start's scenes with a ring of particles (some in use), a +0xD4
+object, the counts owed drawn (none, fewer than none, by distance, NaN), sizes of 0, cores of 0 and 1, caps on +y,
+on -y and turned, and pushes. Both starts run for real under it; the original's stack under each 0x003E728C is cleared
+as ours has it (below).
 
 ## Departures
 
@@ -286,9 +339,13 @@ All are FIX (A) in `docs/fixes.md`:
   lists, more than 25 curves, or a curve target past the 25 animated floats. The original reads or writes whatever
   follows. So does a write through null (an emitter or set not at its list's head with nothing before it, or new
   particles whose list ends before the old head): the original faults.
+- A shape with no +0xD4 object, or no system at 0x00716288, and a particle's own set with no system or for an emitter
+  whose group is past the 64 lists: the original faults or writes past the lists; ours stops.
+- Shape 11 with a particle at the very middle of its box (a size of 0): the original skips making the direction unit
+  length and uses what three VFP registers held (left by its set-up or the last particle's start); ours uses 0.
 
 ## Not ported here
 
 - What sends a GPU block's records (0x0060226C and the GSP request queue under it) and the cache flush: there is no
   GSP on a PC, and the renderer is handed the bytes and the records instead (docs/fixes.md).
-- The 15 emission shapes, the set a particle starts (0x003F80EC), and what calls the emitter update each frame.
+- Shapes 2, 3, 5 to 10, 13 and 14, and what calls the emitter update each frame.

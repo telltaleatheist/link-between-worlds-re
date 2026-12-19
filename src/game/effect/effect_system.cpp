@@ -118,7 +118,7 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
     for (int32_t i = 0; i < emitterMax; ++i) {
         if (!emitters)
             originalFaults(0x003F7224, "no room for the emitter slots: they are written through null");
-        emitters[i].mD4 = 0;
+        emitters[i].handler = nullptr;
         Record60 made;   // 0x003F35A8, on the stack, then copied (0x00110D44) and released (0x003F3600)
         emitters[i].record = made;
         made.release();
@@ -157,7 +157,7 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
             originalFaults(0x003F74A8, "no room for the emitter set slots: they are written through null");
         sets[i].liveEmitters = 0;
         sets[i].m08 = 0;
-        sets[i].m5814 = 0;
+        sets[i].data = nullptr;
         sets[i].m587C = 0;
     }
 

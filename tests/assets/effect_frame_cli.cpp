@@ -5,10 +5,12 @@
 //   <function> <address> <object>... [last=<address>] [pool=<address>,...]
 //     function   release (a particle), unlinkset (a set, on the system at last=), kill, animate, jitter, distance,
 //                update (an emitter; kill and update on the system at last=), take (a system, arg= the kind), link,
-//                start and simple (an emitter, arg= the particle: 0x003E8698, 0x003E728C and 0x003E8730)
+//                start and simple (an emitter, arg= the particle: 0x003E8698, 0x003E728C and 0x003E8730), shape (an
+//                emitter, arg= the shape: the ported shape called itself, its answer logged as "P<address>")
 //     object     <kind>@<address>=<offset>:<bytes in hex>/..., kind one of sys, set, emi, dat, rate, crv, off, par,
-//                pa, ps, anim, heap; the bytes not given are 0. The particles lie one after another in our memory as
-//                in the scene (0x158 bytes apart), so a system's +0x32C can index them.
+//                pa, ps, anim, heap, hnd (an emitter's +0xD4 object: its +4 the particle kind it gives); the bytes
+//                not given are 0. The particles lie one after another in our memory as in the scene (0x158 bytes
+//                apart), and the sets likewise (0x5880 apart), so a system's +0x32C and +0x33C can index them.
 //     last=      the system at 0x00716288
 //     pool=      the free particles the shape stand-ins take, in order
 //     times=     the function run up to this many times, stopping once the emitter is stopped (+0x20 is -1)
@@ -38,6 +40,7 @@
 #include "../../src/game/effect/effect_emit.h"
 #include "../../src/game/effect/effect_frame.h"
 #include "../../src/game/effect/effect_heap.h"
+#include "../../src/game/effect/effect_shapes.h"
 #include "../../src/game/effect/effect_system.h"
 #include "../../src/game/effect/effect_tables.h"
 #include "../../src/platform/system/float_mode.h"
@@ -51,6 +54,11 @@ namespace {
 struct LoggingHeap : EffectHeap {
     LoggingHeap() : EffectHeap(nullptr) {}
     void free(void* block) override;
+};
+
+struct TestHandler : EmitterHandler {
+    int32_t kind = 0;   // +4
+    int32_t particleKind() override { return kind; }
 };
 
 struct Object {
@@ -68,6 +76,8 @@ int gShapeCalls = 0;
 uint32_t gLast = 0;
 ParticleSlot gParticles[64];   // the scene's particles, in address order from the lowest
 uint32_t gFirstParticle = 0;
+SetSlot gSets[4];              // the scene's sets, likewise
+uint32_t gFirstSet = 0;
 std::vector<Vec3> gVectors(kRandomVectors), gDirections(kRandomVectors);
 
 std::string hex(uint32_t v) {
@@ -104,6 +114,7 @@ template <> const char* kindOf<EffectHeap>() { return "heap"; }
 template <> const char* kindOf<ParticleAlpha>() { return "pa"; }
 template <> const char* kindOf<ParticleScale>() { return "ps"; }
 template <> const char* kindOf<EffectAnimation>() { return "anim"; }
+template <> const char* kindOf<EmitterHandler>() { return "hnd"; }
 
 // A pointer to one of the matrices an emitter or a particle holds (an emitter's +0x24 or +0x54, a particle's +0xD0 or
 // +0x100), as the 3DS address and as ours.
@@ -184,6 +195,19 @@ struct Loader {
                  kindOf<typename std::remove_const<T>::type>() + " in the scene");
         p = static_cast<T*>(it->second.host);
     }
+    // A set's +0: its system, or the particle it was started for.
+    void owner(uint32_t off, SetSlot& s) {
+        const uint32_t a = word(off);
+        auto it = gScene.find(a);
+        if (!a)
+            s.system = nullptr;
+        else if (it != gScene.end() && it->second.kind == "sys")
+            s.system = static_cast<EffectSystem*>(it->second.host);
+        else if (it != gScene.end() && it->second.kind == "par")
+            s.particle = static_cast<ParticleSlot*>(it->second.host);
+        else
+            fail("a set's owner is no system or particle in the scene");
+    }
     void offsets(uint32_t off, const float (*&p)[3]) {
         const uint32_t a = word(off);
         auto it = gScene.find(a);
@@ -217,6 +241,11 @@ struct Writer {
     void raw(uint32_t off, void*& p) { w.u32(off, uint32_t(reinterpret_cast<uintptr_t>(p))); }
     template <class T> void ptr(uint32_t off, T*& p) { w.u32(off, addressOf(p)); }
     void offsets(uint32_t off, const float (*&p)[3]) { w.u32(off, addressOf(p)); }
+    void owner(uint32_t off, SetSlot& s) {
+        const void* host;
+        std::memcpy(&host, &s.system, sizeof host);   // the union's word, whichever it holds
+        w.u32(off, addressOf(host));
+    }
 };
 
 template <class V> void visit(V& v, EffectSystem& s) {
@@ -227,6 +256,10 @@ template <class V> void visit(V& v, EffectSystem& s) {
     v.s32(0x328, s.emitterCount);
     v.ptr(0x32C, s.particles);
     v.u32(0x330, s.m330);
+    v.ptr(0x33C, s.sets);
+    v.u32(0x444, s.m444);
+    v.s32(0x450, s.setMax);
+    v.u32(0x45C, s.setLast);
     v.s32(0x44C, s.particleMax);
     v.u32(0x458, s.particleLast);
     v.s32(0x474, s.m474);
@@ -234,11 +267,15 @@ template <class V> void visit(V& v, EffectSystem& s) {
 }
 
 template <class V> void visit(V& v, SetSlot& s) {
-    v.ptr(0x0, s.system);
+    v.owner(0x0, s);
     v.s32(0x4, s.liveEmitters);
+    v.u32(0x8, s.m08);
+    v.f32s(0x4C, s.m4C, 3);
     v.f32s(0x19C, s.matrixScaled, 12);
     v.f32s(0x1CC, s.matrix, 12);
     v.f32s(0x210, s.particleScale, 2);
+    v.f32s(0x220, s.shapeScale, 3);
+    v.f32(0x23C, s.shapeSpeed);
     v.f32(0x240, s.speedScale);
     v.f32(0x244, s.speedRandomScale);
     v.f32s(0x248, s.velocity, 3);
@@ -249,8 +286,10 @@ template <class V> void visit(V& v, SetSlot& s) {
     v.offsets(0x274, s.offsets);
     v.u8(0x280, s.fades);
     v.u8(0x281, s.hasDirection);
+    v.u32(0x580C, s.m580C);
     v.s32(0x5810, s.group);
-    v.u32(0x5814, s.m5814);
+    v.ptr(0x5814, s.data);
+    v.u32(0x5818, s.m5818);
     v.ptr(0x5870, s.prev);
     v.ptr(0x5874, s.next);
 }
@@ -278,7 +317,7 @@ template <class V> void visit(V& v, EmitterSlot& e) {
     v.u32(0xC8, e.ownMatrices);
     v.ptr(0xCC, e.prev);
     v.ptr(0xD0, e.next);
-    v.u32(0xD4, e.mD4);
+    v.ptr(0xD4, e.handler);
     v.ptr(0xD8, e.data);
     v.ptr(0xDC, e.headA);
     v.ptr(0xE0, e.headB);
@@ -291,6 +330,7 @@ template <class V> void visit(V& v, EmitterSlot& e) {
     v.f32s(0x168, e.animated, EmitterSlot::kAnimated);
     v.f32s(0x1CC, e.local, 12);
     v.f32s(0x1FC, e.localScaled, 12);
+    v.f32(0x22C, e.emitted);
     Record60& r = e.record;
     v.raw(0x23C, r.buffers[0]);
     v.raw(0x240, r.buffers[1]);
@@ -306,7 +346,9 @@ template <class V> void visit(V& v, EmitterSlot& e) {
 template <class V> void visit(V& v, EmitterData& d) {
     v.u32(0x4, d.flags);
     v.u8(0x17D, d.keepsEmitting);
+    v.u8(0x17F, d.randomStart);
     v.u8(0x181, d.byDistance);
+    v.u8(0x182, d.cap);
     v.u8(0x183, d.jitters);
     for (uint32_t k = 0; k < 3; ++k)
         v.u8(0x184 + k, d.flips[k]);
@@ -315,6 +357,13 @@ template <class V> void visit(V& v, EmitterData& d) {
     v.f32s(0x220, d.translation, 3);
     v.f32s(0x22C, d.jitterRange, 6);
     v.s32(0x250, d.shape);
+    v.f32s(0x254, d.size, 3);
+    v.s32(0x260, d.startAngle);
+    v.u32(0x264, d.arc);
+    v.f32(0x26C, d.fill);
+    v.f32(0x270, d.capAngle);
+    v.f32s(0x274, d.axis, 3);
+    v.f32(0x280, d.m280);
     v.f32(0x2B4, d.distanceStep);
     v.f32(0x2B8, d.distanceMax);
     v.f32(0x2BC, d.distanceMin);
@@ -329,6 +378,7 @@ template <class V> void visit(V& v, EmitterData& d) {
     v.f32(0x2F0, d.coneAngle);
     v.f32s(0x2F4, d.randomVelocity, 3);
     v.f32(0x314, d.randomOffset);
+    v.f32(0x310, d.push);
     v.f32(0x318, d.inherit);
     v.s32(0x31C, d.m31C);
     v.s32(0x320, d.lifeRange);
@@ -377,6 +427,7 @@ template <class V> void visit(V& v, EmitterData& d) {
 }
 
 template <class V> void visit(V& v, EmitterRate& r) {
+    v.f32(0x0, r.m00);
     v.f32(0x4, r.rate);
     v.f32(0x8, r.life);
 }
@@ -432,7 +483,7 @@ template <class V> void visit(V& v, ParticleSlot& p) {
 }
 
 // The shape stand-ins.
-template <int I> void shape(EmitterSlot* e) {
+template <int I> ParticleSlot* shape(EmitterSlot* e) {
     gCalls.push_back("S" + hex(I) + "," + hex(addressOf(e)) + "," + hex(albw_f32_bits(e->world[3])) + "," +
                      hex(albw_f32_bits(e->world[7])) + "," + hex(albw_f32_bits(e->world[11])));
     const int n = gShapeCalls++ % 3;
@@ -454,6 +505,7 @@ template <int I> void shape(EmitterSlot* e) {
         p->position[1] = e->world[7];
         p->position[2] = e->world[11];
     }
+    return nullptr;
 }
 template <int I> void installShapes() {
     gEmitShapes[I] = shape<I>;
@@ -465,7 +517,8 @@ template <> void installShapes<kEmitShapes>() {}
 size_t sizeOf(const std::string& k) {
     static const std::map<std::string, size_t> kSizes = {{"sys", 0x4F8}, {"set", 0x5880}, {"emi", 0x2B0},
                                                         {"dat", 0x540}, {"rate", 0xC},   {"par", 0x158},
-                                                        {"pa", 0x10},   {"ps", 0x18},    {"heap", 4}};
+                                                        {"pa", 0x10},   {"ps", 0x18},    {"heap", 4},
+                                                        {"hnd", 8}};
     auto it = kSizes.find(k);
     return it == kSizes.end() ? 0 : it->second;
 }
@@ -474,8 +527,15 @@ void* make(Object& o) {
     const std::string& k = o.kind;
     if (k == "sys")
         return new EffectSystem(EffectConfig());
-    if (k == "set")
-        return new SetSlot;
+    if (k == "set") {
+        if (o.at < gFirstSet || (o.at - gFirstSet) % 0x5880 || (o.at - gFirstSet) / 0x5880 >= 4)
+            fail("a set out of line with the others: " + hex(o.at));
+        SetSlot* s = &gSets[(o.at - gFirstSet) / 0x5880];
+        *s = SetSlot();
+        return s;
+    }
+    if (k == "hnd")
+        return static_cast<EmitterHandler*>(new TestHandler);
     if (k == "emi")
         return new EmitterSlot;
     if (k == "dat")
@@ -527,6 +587,8 @@ void loadScene() {
             load<ParticleAlpha>(o);
         else if (o.kind == "ps")
             load<ParticleScale>(o);
+        else if (o.kind == "hnd")
+            static_cast<TestHandler*>(static_cast<EmitterHandler*>(o.host))->kind = int32_t(Loader{o}.word(4));
     }
 }
 
@@ -560,7 +622,7 @@ std::string image() {
 template <class T> std::string marks(uint32_t size) {
     Object o{kindOf<T>(), 0x10000, std::vector<uint8_t>(size), nullptr};
     gScene.clear();
-    gFirstParticle = 0x10000;
+    gFirstParticle = gFirstSet = 0x10000;
     T* t = static_cast<T*>(make(o));
     o.host = t;
     gScene[o.at] = o;
@@ -675,9 +737,13 @@ int main() {
             objects.push_back(o);
         }
         gFirstParticle = 0xFFFFFFFFu;
-        for (const Object& o : objects)
+        gFirstSet = 0xFFFFFFFFu;
+        for (const Object& o : objects) {
             if (o.kind == "par" && o.at < gFirstParticle)
                 gFirstParticle = o.at;
+            if (o.kind == "set" && o.at < gFirstSet)
+                gFirstSet = o.at;
+        }
         for (Object& o : objects) {
             gScene[o.at] = o;
             gScene[o.at].host = make(gScene[o.at]);
@@ -713,6 +779,17 @@ int main() {
                 startParticle(static_cast<EmitterSlot*>(t), static_cast<ParticleSlot*>(gScene.at(arg).host));
             else if (fn == "simple")
                 startSimpleParticle(static_cast<EmitterSlot*>(t), static_cast<ParticleSlot*>(gScene.at(arg).host));
+            else if (fn == "shape") {
+                static ParticleSlot* (*const kShapes[])(EmitterSlot*) = {emitPoint, emitCircle, emitSphere, emitBox,
+                                                                        emitLine};
+                static const uint32_t kIndex[] = {0, 1, 4, 11, 12};
+                size_t i = 0;
+                while (i < 5 && kIndex[i] != arg)
+                    ++i;
+                if (i == 5)
+                    fail("no ported shape " + hex(arg));
+                gCalls.push_back("P" + hex(addressOf(kShapes[i](static_cast<EmitterSlot*>(t)))));
+            }
             else
                 fail("no function " + fn);
         }

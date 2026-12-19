@@ -13217,13 +13217,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E7050	120	unmatched		graphics-code	sandwich: 1 unlabelled between 003E6F60 and 003E70C8	src/game/effect/effect_system.h albw::effect::Slot288	startup_effect_setup		
 003E70C8	452	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_tables.cpp albw::effect::makeRandomVectors	startup_effect_setup		
 003E728C	4384	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/game/effect/effect_emit.cpp albw::effect::startParticle	effect_particle_start		
-003E83AC	748	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				
+003E83AC	748	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/game/effect/effect_shapes.cpp albw::effect::emitPoint	effect_shapes		
 003E8698	152	honest	src/work8/lead/matched_1020/003E8698_replace_pragma1126.c	graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/game/effect/effect_emit.cpp albw::effect::linkParticle	effect_particle_link,effect_particle_start		casts
 003E8730	2492	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/game/effect/effect_emit.cpp albw::effect::startSimpleParticle	effect_particle_start		
-003E90EC	900	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				
-003E9470	1712	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				
+003E90EC	900	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/game/effect/effect_shapes.cpp albw::effect::emitCircle	effect_shapes		
+003E9470	1712	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/game/effect/effect_shapes.cpp albw::effect::emitSphere	effect_shapes		
 003E9B20	8	honest	src/work5/templater/gen/func_003E9B20.cpp	graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/work5/templater/gen/func_003E9B20.cpp (upstream source, built natively)	upstream_graphics_code_1		free
-003E9B28	1596	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				
+003E9B28	1596	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/game/effect/effect_shapes.cpp albw::effect::emitBox	effect_shapes		
 003EA164	960	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				
 003EA524	4	honest	src/work8/lead/matched_1020/003EA524.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_frame.cpp albw::effect::releaseParticle	effect_frame_lists		free
 003EA528	316	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_frame.cpp albw::effect::releaseParticle	effect_frame_lists,effect_frame_update		
@@ -13269,7 +13269,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003EE728	104	unmatched		unknown	no evidence				
 003EE790	116	unmatched		unknown	no evidence				
 003EE804	1128	unmatched		unknown	no evidence				
-003EEC6C	696	unmatched		unknown	no evidence				
+003EEC6C	696	unmatched		unknown	no evidence	src/game/effect/effect_shapes.cpp albw::effect::emitLine	effect_shapes		
 003EEF24	68	honest	src/work8/lead/matched_1020/003EEF24_replace_pragma1126.c	sdk/system	sdk: albw-native area 'fs'				casts
 003EEF68	32	honest	src/work7/ds5/func_003EEF68.cpp	unknown	no evidence	src/work7/ds5/func_003EEF68.cpp (upstream source, built natively)	upstream_unknown_11		free
 003EEF88	160	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
@@ -13352,7 +13352,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F7D78	552	unmatched		unknown	no evidence				
 003F7FA0	16	honest	src/work7/gpt19/func_003F7FA0.cpp	unknown	no evidence				layout
 003F7FB0	316	honest	src/work8/lead/matched_1020/003F7FB0.cpp	unknown	no evidence				layout
-003F80EC	356	unmatched		unknown	no evidence				
+003F80EC	356	unmatched		unknown	no evidence	src/game/effect/effect_emit.cpp albw::effect::startParticleSet	effect_particle_start,effect_shapes		
 003F8250	544	unmatched		unknown	no evidence				
 003F8470	144	unmatched		unknown	no evidence				
 003F8500	24	honest	src/work7/gpt19/func_003F8500.cpp	unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::EffectSystem::setSlotWord	startup_effect_setup		free

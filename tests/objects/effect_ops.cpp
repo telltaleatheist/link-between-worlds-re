@@ -262,7 +262,7 @@ void writeSystem(BlockImage& image, const EffectSystem& s) {
         const BlockImage::Writer t = image.block(s.emitters);
         for (int32_t i = 0; i < s.emitterMax; ++i) {
             const BlockImage::Writer x = t.sub(0x2B0 * uint32_t(i));
-            x.u32(0xD4, s.emitters[i].mD4);
+            x.u32(0xD4, s.emitters[i].handler ? 1u : 0u);
             record(x.sub(0x23C), s.emitters[i].record);
         }
     }
@@ -304,7 +304,7 @@ void writeSystem(BlockImage& image, const EffectSystem& s) {
             const BlockImage::Writer x = t.sub(0x5880 * uint32_t(i));
             x.u32(4, uint32_t(s.sets[i].liveEmitters));
             x.u32(8, s.sets[i].m08);
-            x.u32(0x5814, s.sets[i].m5814);
+            x.u32(0x5814, addr(s.sets[i].data));
             x.u32(0x587C, s.sets[i].m587C);
         }
     }

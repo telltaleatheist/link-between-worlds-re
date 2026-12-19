@@ -5,8 +5,9 @@ member we model of every system, set, emitter and particle is compared byte for 
 with the calls the stand-ins logged and the errno the curves' fmodf leaves. The original must write nothing in the
 scene outside those members.
 
-The emission shapes (the table at 0x007162E8) are not ported: on both sides each stands in by logging its emitter and
-position and taking the next (calls so far mod 3) particles of the scene's free pool onto the emitter's first list. The
+The emission shapes (the table at 0x007162E8; those ported are tested in test_effect_emit.py) stand in on both sides
+here: each logs its emitter and position and takes the next (calls so far mod 3) particles of the scene's free pool
+onto the emitter's first list. The
 heap object of an emitter's record logs each block given back.
 
   effect_frame_lists     releasing particles (0x003EA528, through 0x003EA524 too), unlinking sets (0x003F7BE8) and
@@ -44,9 +45,12 @@ UPDATE, DISTANCE, ANIMATE, JITTER, KILL, UNLINK_SET, RELEASE, RELEASE_NOP, RECOR
     0x003F77B4, 0x003F44EC, 0x003F4750, 0x0011410C, 0x003F7B0C, 0x003F7BE8, 0x003EA528, 0x003EA524, 0x003F3544,
     0x003F42A4, 0x00114E74)
 TAKE, LINK, START, START_SIMPLE, EFFECT_RANDOM_FN = 0x003F856C, 0x003E8698, 0x003E728C, 0x003E8730, 0x00112388
+START_SET = 0x003F80EC
+SHAPE_FNS = {0: 0x003E83AC, 1: 0x003E90EC, 4: 0x003E9470, 11: 0x003E9B28, 12: 0x003EEC6C}   # the ported shapes
 SIZES = {UPDATE: 856, DISTANCE: 404, ANIMATE: 760, JITTER: 1204, KILL: 220, UNLINK_SET: 144, RELEASE: 316,
          RELEASE_NOP: 4, RECORD: 100, CURVE: 312, MUL: 228, TAKE: 148, LINK: 152, START: 4384, START_SIMPLE: 2492,
-         EFFECT_RANDOM_FN: 12}   # docs/port-inventory.tsv
+         EFFECT_RANDOM_FN: 12, START_SET: 356, 0x003E83AC: 748, 0x003E90EC: 900, 0x003E9470: 1712,
+         0x003E9B28: 1596, 0x003EEC6C: 696}   # docs/port-inventory.tsv
 SHAPES = 0x007162E8
 LAST_SYSTEM, ERRNO = 0x00716288, 0x007A9140
 
@@ -64,13 +68,16 @@ ALPHAS = [BASE + 0x1E100 + 0x10 * i for i in range(24)]
 SCALES = [BASE + 0x1E300 + 0x18 * i for i in range(24)]
 ANIMS = BASE + 0x1E600           # 0x200 bytes
 HEAP_OBJ, HEAP_VT = BASE + 0x1F000, BASE + 0x1F010
+HND_VT = BASE + 0x1F020          # an emitter's +0xD4 object's virtual table: +0xC answers the object's +4
+HNDS = [BASE + 0x1F040 + 8 * i for i in range(4)]
 TABLES = BASE + SPAN             # the two tables of random vectors, 0x1800 bytes each (not watched: only read)
 KIND_SIZE = {'sys': 0x4F8, 'set': 0x5880, 'emi': 0x2B0, 'dat': 0x540, 'rate': 0xC, 'par': 0x158, 'pa': 0x10,
-             'ps': 0x18, 'heap': 4}
+             'ps': 0x18, 'heap': 4, 'hnd': 8}
 PRINTED = ('sys', 'set', 'emi', 'par', 'pa', 'ps')
 VECTORS, DIRECTIONS = 0x00716454, 0x00716458
 EFFECT_RANDOM = 0x007A3548
 ZEROS_GUARD, ZEROS = 0x007270E0, 0x007270E4
+ZEROS3_GUARD, ZEROS3 = 0x007270EC, 0x007AF274   # 0x003E83AC's and 0x003F80EC's static zeros (a Vec3)
 _exe, _layout = [], {}
 
 
@@ -120,6 +127,7 @@ class Scene:
         self.arg = None      # the particle (link, start, simple) or the kind (take)
         self.erand = None    # the effect random's four words
         self.guard = 1       # the word of the guard of the static zeros at 0x007270E4
+        self.guard3 = 1      # the word of the guard of the static zeros at 0x007AF274
 
     def add(self, kind, at, size=None):
         self.objs[at] = [kind, bytearray(size if size is not None else KIND_SIZE[kind])]
@@ -189,18 +197,23 @@ def chunks(b):
 class Original:
     """The original's side: the scene written, the function run, the scene read back."""
 
-    def __init__(self, cover_starts):
+    def __init__(self, cover_starts, stand_ins=True):
         from unicorn import UC_HOOK_CODE
         from unicorn import arm_const as A
         self.o = o = arm_original.original()
         self.A = A
         self.calls, self.pool, self.pool_next, self.shape_calls = [], [], 0, 0
         self.free_stub = o.stub([0xE12FFF1E], slot=0)   # bx lr
+        self.kind_stub = o.stub([0xE5900004, 0xE12FFF1E], slot=1)   # ldr r0, [r0, #4]; bx lr
         self.hooks = []
         shapes = struct.unpack('<15I', o.read(SHAPES, 60))
         for i, a in enumerate(shapes):
-            self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._shape(i), None, a, a))
+            if stand_ins:
+                self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._shape(i), None, a, a))
         self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._free, None, self.free_stub, self.free_stub))
+        # The stack 0x003E728C finds below it: zeros, as ours has, on every call (a shape starts several particles in a
+        # row; docs/fixes.md, the stack under 0x003E728C's inverse).
+        self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._clear_stack, None, START, START))
         self.watch = block_compare.BlockWatch(o.uc, [(BASE, SPAN)])
         self.cover = Coverage(o, cover_starts)
         o.uc.ctl_flush_tb()
@@ -221,6 +234,10 @@ class Original:
 
     def _ret(self, uc):
         uc.reg_write(self.A.UC_ARM_REG_PC, uc.reg_read(self.A.UC_ARM_REG_LR))
+
+    def _clear_stack(self, uc, pc, size, user):
+        sp = uc.reg_read(self.A.UC_ARM_REG_SP)
+        uc.mem_write(sp - 0x400, bytes(0x400))
 
     def _free(self, uc, pc, size, user):
         self.calls.append('F%x' % uc.reg_read(self.A.UC_ARM_REG_R1))
@@ -271,11 +288,14 @@ class Original:
         o.write(arm_original.STACK_TOP - 0x1000, bytes(0x1000))
         self.w32(ZEROS_GUARD, scene.guard)
         o.write(ZEROS, bytes(8))
+        self.w32(ZEROS3_GUARD, scene.guard3)
+        o.write(ZEROS3, bytes(12))
         if scene.erand is not None:
             o.write(EFFECT_RANDOM, struct.pack('<4I', *scene.erand))
         for at, (kind, b) in scene.objs.items():
             o.write(at, bytes(b))
         o.write(HEAP_VT, struct.pack('<4I', 0, 0, 0, self.free_stub))
+        o.write(HND_VT, struct.pack('<4I', 0, 0, 0, self.kind_stub))
         self.w32(LAST_SYSTEM, scene.last)
         self.w32(ERRNO, 0)
         self.calls, self.pool, self.pool_next, self.shape_calls = [], list(scene.pool), 0, 0
@@ -283,10 +303,12 @@ class Original:
                 'kill': lambda: [scene.last, target], 'animate': lambda: [0, target], 'jitter': lambda: [target],
                 'distance': lambda: [0, self.u32(target + 0xD8), target], 'update': lambda: [scene.last, target],
                 'take': lambda: [target, scene.arg], 'link': lambda: [target, scene.arg],
-                'start': lambda: [target, scene.arg], 'simple': lambda: [target, scene.arg]}
+                'start': lambda: [target, scene.arg], 'simple': lambda: [target, scene.arg],
+                'shape': lambda: [target]}
         addr = {'release': RELEASE, 'release0': RELEASE_NOP, 'unlinkset': UNLINK_SET, 'kill': KILL,
                 'animate': ANIMATE, 'jitter': JITTER, 'distance': DISTANCE, 'update': UPDATE, 'take': TAKE,
-                'link': LINK, 'start': START, 'simple': START_SIMPLE}[fn]
+                'link': LINK, 'start': START, 'simple': START_SIMPLE,
+                'shape': SHAPE_FNS.get(scene.arg)}[fn]
         self.watch.clear()
         self.watch.start()
         try:
@@ -294,7 +316,7 @@ class Original:
                 if n and self.u32(target + 0x20) == 0xFFFFFFFF:
                     break
                 r = o.call(addr, args[fn]())
-                if fn == 'take':
+                if fn in ('take', 'shape'):
                     self.calls.append('P%x' % r[0])
         finally:
             self.watch.stop()
@@ -365,10 +387,11 @@ class Coverage:
         c.check(not missing, '%s: not covered: %s' % (name, '; '.join(missing)))
 
 
-def run_cases(c, name, cases, cover_starts, waive, tables=None):
+def run_cases(c, name, cases, cover_starts, waive, tables=None, stand_ins=True):
     """cases: [(scene, fn, target, times)]. Both sides run each; every difference is a failed check. tables: the two
-    tables of random vectors (bytes), for both sides."""
-    orig = Original(cover_starts)
+    tables of random vectors (bytes), for both sides. stand_ins: the original's shapes stand in (as ours do in the
+    table); off, they run as they are (the shape tests call ours directly)."""
+    orig = Original(cover_starts, stand_ins)
     if tables:
         orig.tables(*tables)
     try:
@@ -441,7 +464,10 @@ def sets(scene, n, groups=4):
         scene.put(s, 0x5810, 'i', g)
         scene.put(s, 0, 'I', SYS)
         scene.put(s, 4, 'i', rng.choice([1, 1, 2, 3]))
-        scene.put(s, 0x5814, 'I', rng.getrandbits(32))
+        if rng.random() < 0.8:   # in use: some emitter data
+            if DATS[4] not in scene.objs:
+                scene.add('dat', DATS[4])
+            scene.put(s, 0x5814, 'I', DATS[4])
         matrix(scene, s, 0x19C)
         matrix(scene, s, 0x1CC)
         scene.put(s, 0x260, 'i', rng.choice([0, 0, 3, -2, 50]))
@@ -487,7 +513,7 @@ def emitter_base(scene, e, s, d):
     scene.put(e, 0x18, 'I', s)
     scene.put(e, 0xD8, 'I', d)
     scene.put(e, 0x20, 'i', rng.choice([0, 1, 7]))
-    scene.put(e, 0xD4, 'I', rng.getrandbits(32))
+    handler(scene, e)
     scene.put(e, 0x88, 'I', rng.getrandbits(32))
     scene.put(e, 0x8, 'I', rng.getrandbits(5))
     for off in (0x24, 0x54, 0x1CC, 0x1FC):
@@ -502,6 +528,16 @@ def emitter_base(scene, e, s, d):
         if HEAP_OBJ not in scene.objs:
             scene.add('heap', HEAP_OBJ)
             scene.put(HEAP_OBJ, 0, 'I', HEAP_VT)
+
+
+def handler(scene, e, i=0):
+    """The emitter's +0xD4 object (now and then none), giving a drawn particle kind."""
+    rng = scene.rng
+    if rng.random() < 0.1:
+        return
+    h = scene.add('hnd', HNDS[i])
+    scene.put(h, 0, '2I', HND_VT, rng.choice([0, 1, 2, 3, -1 & 0xFFFFFFFF, rng.getrandbits(32)]))
+    scene.put(e, 0xD4, 'I', h)
 
 
 def data(scene, d, shape=None):

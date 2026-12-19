@@ -9,7 +9,7 @@ import test_effect_frame as tf
 from test_effect_frame import Scene, bits, matrix, run_cases, SYS, SETS, EMIS, DATS, RATES, PARS, ALPHAS, SCALES, ANIMS
 
 SRC = tf.SRC + ['tests/differential/test_effect_emit.py', 'src/game/effect/effect_emit.h',
-                'src/game/effect/effect_emit.cpp', 'src/game/sead/random.h', 'src/game/sead/random.cpp',
+                'src/game/effect/effect_emit.cpp', 'src/game/effect/effect_shapes.h', 'src/game/effect/effect_shapes.cpp', 'src/game/sead/random.h', 'src/game/sead/random.cpp',
                 'src/game/engine/camera_math.h', 'src/game/engine/camera_math.cpp']
 
 
@@ -117,6 +117,35 @@ def animation(scene):
     return ANIMS
 
 
+def set_ring(scene, e):
+    """The system's ring of sets (SETS[:2], the emitter's own first), each free or in use, the cursor, the most tried
+    and the mask; the emitter's group and the list it heads."""
+    rng = scene.rng
+    n = rng.choice([1, 2, 2])
+    for s in SETS[:n]:
+        if s not in scene.objs:
+            scene.add('set', s)
+            scene.put(s, 0, 'I', SYS)
+        if rng.random() < 0.4:
+            if DATS[4] not in scene.objs:
+                scene.add('dat', DATS[4])
+            scene.put(s, 0x5814, 'I', DATS[4])
+        else:
+            scene.put(s, 0x5814, 'I', 0)
+        for off in (4, 8, 0x580C, 0x5818):
+            scene.put(s, off, 'I', rng.choice([0, 1, rng.getrandbits(32)]))
+        floats(scene, s, 0x4C, 3)
+    scene.put(SYS, 0x33C, 'I', SETS[0])
+    scene.put(SYS, 0x444, 'I', rng.choice([0, 1, n - 1, rng.getrandbits(32)]))
+    scene.put(SYS, 0x450, 'i', rng.choice([0, 1, 2, 3, -1, n]))
+    scene.put(SYS, 0x45C, 'I', n - 1 if rng.random() < 0.9 else 0)
+    g = rng.randrange(4)
+    scene.put(e, 0x14, 'i', g)
+    heads = [s for s in SETS[:n] if rng.random() < 0.4]
+    tf.link(scene, heads, (SYS, 0x340 + 4 * g), 0x5870, 0x5874)
+    scene.guard3 = rng.choice([1, 1, 1, 0, 2])
+
+
 def start_scene(rng, simple):
     scene = Scene(rng)
     tf.system(scene)
@@ -176,7 +205,10 @@ def start_scene(rng, simple):
     scene.put(d, 0x31C, 'i', rng.choice([0, 5, 0x7FFFFFFF]))
     if life >= 0.15:
         scene.put(d, 0x320, 'i', rng.choice([0, 3, 100, -5, rng.randint(-50, 50), -0x80000000, 0x7FFFFFFF]))
-    scene.put(d, 0x328, 'i', rng.choice([0, 1, 4, 6, -1]))   # 5 starts a set of the particle's own (not ported)
+    child = rng.choice([0, 1, 4, 5, 5, 6, -1])   # 5 starts a set of the particle's own (0x003F80EC)
+    scene.put(d, 0x328, 'i', child)
+    if child == 5:
+        set_ring(scene, e)
     scene.put(d, 0x33B, 'B', rng.choice([0, 1, 2, 4, 255]))
     scene.put(d, 0x33D, 'B', rng.choice([0, 1, 2, 7, 16, 255]))
     floats(scene, d, 0x368, 2, 0, 1)
@@ -214,10 +246,7 @@ def start_scene(rng, simple):
     return scene, e
 
 
-START_WAIVE = [('data +0x328 of 5 starts a set for the particle (0x003F80EC), not ported in this part: never drawn',
-                [(0x3E8244, 'failed'), (0x3E8248, 'run'), (0x3E82C4, 'run'), (0x3E82C8, 'run'), (0x3E82CC, 'run'),
-                 (0x3E82D0, 'run'), (0x3E82D4, 'run'), (0x3E82D8, 'run')]),
-              ('the static zeros\' second guard check: the first left the guard nonzero, so the acquire (0x00100174) '
+START_WAIVE = [('the static zeros\' second guard check: the first left the guard nonzero, so the acquire (0x00100174) '
                'answers 0 and the zeros are not set again',
                [(0x3E7B74, 'failed')] + [(a, 'run') for a in range(0x3E7B78, 0x3E7B90, 4)] +
                [(0x3E9024, 'failed')] + [(a, 'run') for a in range(0x3E9028, 0x3E903C, 4)]),
@@ -246,3 +275,109 @@ def start(c):
         scene, e = start_scene(rng, simple)
         cases.append((scene, 'simple' if simple else 'start', e, 1))
     run_cases(c, 'start', cases, [tf.START, tf.START_SIMPLE, tf.EFFECT_RANDOM_FN], START_WAIVE, tables=tables)
+
+
+SHAPE_ODD = [0x7FC00000, 0xFFC00001, 0x80000000, 0x00000000, 0x00000001, 0x807FFFFF, 0x00800000]
+
+
+def shape_scene(rng, shape):
+    """A particle start's scene (start_scene) with the system's ring of particles PARS[:n] (each with its alpha and
+    scale blocks, free or in use) and the shape's members drawn: the emissions owed, the sizes, angles and push."""
+    scene, e = start_scene(rng, True)
+    d, s, rate = DATS[0], SETS[0], RATES[0]
+    n = rng.choice([4, 8, 8, 16])
+    for i, p in enumerate(PARS[:n]):
+        if p not in scene.objs:
+            scene.add('par', p)
+            for off, objs, kind in ((0x60, ALPHAS, 'pa'), (0x6C, SCALES, 'ps')):
+                scene.add(kind, objs[i])
+                scene.put(objs[i], 0, '4I', *[rng.getrandbits(32) for _ in range(4)])
+                scene.put(p, off, 'I', objs[i])
+            floats(scene, p, 8, 3, -50, 50)
+            if rng.random() < 0.3:
+                scene.put(p, 0x138, 'I', d)
+    scene.put(SYS, 0x32C, 'I', PARS[0])
+    scene.put(SYS, 0x330, 'I', rng.choice([rng.randrange(n), rng.getrandbits(32), n - 1]))
+    scene.put(SYS, 0x44C, 'i', rng.choice([n, n, n - 1, 3, 1, 0, 2 * n]))
+    scene.put(SYS, 0x458, 'I', n - 1)
+    scene.put(SYS, 0x478, 'i', odd_int(rng, 0, 5))
+    h = scene.add('hnd', tf.HNDS[0])
+    scene.put(h, 0, '2I', tf.HND_VT, rng.choice([0, 1, 2, 3, rng.getrandbits(32)]))
+    scene.put(e, 0xD4, 'I', h)
+
+    # The emissions owed: a few, none, or fewer than none.
+    scene.put(e, 0, 'i', rng.choice([0, 0, 1, 7, -1]))
+    scene.put(e, 0x22C, 'I', rng.choice([bits(rng.uniform(-0.5, 2.5)), bits(rng.uniform(0, 1)), bits(-3.5),
+                                         rng.choice(SHAPE_ODD)]))
+    scene.put(e, 0x168, 'I', rng.choice([bits(rng.uniform(0, 2)), bits(1.0), 0, rng.choice(SHAPE_ODD)]))
+    scene.put(rate, 0, 'I', rng.choice([bits(rng.uniform(0, 1.5)), bits(1.0), 0, rng.choice(SHAPE_ODD)]))
+    scene.put(d, 0x181, 'B', rng.choice([0, 0, 0, 1]))
+    scene.put(d, 4, 'I', scene.get(d, 4) & ~0x400000 | rng.choice([0, 0x400000]))
+
+    if rng.random() < 0.1:   # no size: on the axis, so the push draws its direction
+        scene.put(d, 0x254, '3I', *[rng.choice([0, 0x80000000]) for _ in range(3)])
+    else:
+        floats(scene, d, 0x254, 3, -4, 4)
+    scene.put(d, 0x260, 'i', rng.choice([0, rng.getrandbits(32) - 0x80000000, 0x40000000, -0x80000000]))
+    scene.put(d, 0x264, 'I', rng.choice([0, 0xFFFFFFFF, rng.getrandbits(32), 0x80000000]))
+    scene.put(d, 0x17F, 'B', rng.choice([0, 1]))
+    scene.put(d, 0x182, 'B', rng.choice([0, 1]))
+    scene.put(d, 0x26C, 'I', rng.choice([0, bits(1.0), bits(0.5), bits(rng.uniform(0, 1)), bits(1e-9),
+                                         bits(rng.uniform(-0.5, 1.5)), rng.choice(SHAPE_ODD)]))
+    scene.put(d, 0x270, 'I', rng.choice([0, bits(rng.uniform(0, 3.2)), bits(3.1415927), rng.choice(SHAPE_ODD)]))
+    axis = rng.random()
+    if axis < 0.25:
+        scene.put(d, 0x274, '3f', 0.0, 1.0, 0.0)
+    elif axis < 0.35:
+        scene.put(d, 0x274, '3f', 0.0, -1.0, 0.0)
+    elif axis < 0.4:
+        scene.put(d, 0x274, '3I', 0x80000000, bits(1.0), 0)
+    else:
+        floats(scene, d, 0x274, 3, -1, 1)
+    floats(scene, d, 0x280, 1, -1, 2)
+    scene.put(d, 0x310, 'I', rng.choice([0, 0, bits(rng.uniform(-2, 2)), rng.choice(SHAPE_ODD)]))
+    floats(scene, s, 0x220, 3, -2, 3)
+    floats(scene, s, 0x23C, 1, -2, 3)
+    if shape == 11:
+        # Its x somewhere: a box at its very middle reads what registers held (docs/fixes.md), drawn only below.
+        scene.put(d, 0x254, 'f', rng.choice([-1, 1]) * rng.uniform(0.5, 4))
+        scene.put(s, 0x220, 'f', rng.uniform(0.2, 3))
+        scene.put(e, 0x1C0, 'f', rng.choice([-1, 1]) * rng.uniform(0.2, 3))
+    if shape == 11 and rng.random() < 0.1:
+        # A box of no size: every particle at the middle. One particle, no speed, the registers the original reads
+        # there (docs/fixes.md) left by the set-up as positive numbers.
+        scene.put(e, 0, 'i', 1)
+        scene.put(e, 0x22C, 'I', 0)
+        scene.put(e, 0x168, 'f', 1.0)
+        scene.put(rate, 0, 'f', 1.0)
+        scene.put(d, 0x254, '3I', 0, 0, 0)
+        scene.put(e, 0x1A4, 'I', 0)
+        scene.put(s, 0x23C, 'f', abs(rng.uniform(0, 3)))
+        for k in range(3):
+            scene.put(e, 0x1C0 + 4 * k, 'f', rng.uniform(0.1, 3))
+            scene.put(s, 0x220 + 4 * k, 'f', rng.uniform(0.1, 3))
+    scene.put(d, 0x250, 'i', shape)
+    scene.arg = shape
+    return scene, e
+
+
+SHAPE_WAIVE = [
+    ('the push\'s direction is (0, 0, 0) only when drawn and both its draws give exactly a half: the seeds s with '
+     'float(s) = 2^31 are 2^31 - 64 to 2^31 + 128, and none of the 193 is followed by one of them',
+     [(a, 'held') for a in (0x3E85CC, 0x3E85D0, 0x3E85D4, 0x3E939C, 0x3E93A0, 0x3E93A4, 0x3E9A74, 0x3E9A78,
+                            0x3E9A7C, 0x3EA0C0, 0x3EA0C4, 0x3EA0C8, 0x3EEE6C)]),
+    ('shape 0 puts its particles at the static zeros, so the push always draws its direction',
+     [(0x3E8564, 'held')])]
+
+
+@test('effect_shapes', sources=SRC)
+def shapes(c):
+    rng = random.Random(0x3E83AC)
+    tables = random_tables(rng)
+    cases = []
+    for _ in range(4000):
+        shape = rng.choice(sorted(tf.SHAPE_FNS))
+        scene, e = shape_scene(rng, shape)
+        cases.append((scene, 'shape', e, 1))
+    run_cases(c, 'shapes', cases, sorted(tf.SHAPE_FNS.values()) + [tf.START_SET], SHAPE_WAIVE, tables=tables,
+              stand_ins=False)

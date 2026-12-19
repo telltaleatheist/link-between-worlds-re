@@ -1,0 +1,271 @@
+// The emission shapes (effect_shapes.h), decompiled by hand.
+#include "game/effect/effect_shapes.h"
+
+#include <cmath>
+
+#include "crt/arm_arith.h"
+#include "crt/arm_float.h"
+#include "crt/arm_int.h"
+#include "game/common/not_ported.h"
+#include "game/effect/effect_emit.h"
+#include "game/effect/effect_frame.h"
+#include "game/effect/effect_tables.h"
+
+namespace albw {
+namespace effect {
+
+namespace {
+
+constexpr float kPi = 3.1415927410125732f;   // 0x40490FDB
+
+// A turn's 2^32ths as radians: 2 pi / 2^32 (0x30C90FDB).
+float turnsToRadians(float turns) { return turns * albw_f32_from_bits(0x30C90FDBu); }
+
+// The emissions owed this frame: the emitter's animated +0x168 times the rate object's first float added to what was
+// owed (+0x22C); an emitter on its first frame owing less than one (its bits compared as an integer) but some is owed
+// one; by distance it is always one. What is taken is taken off what was owed, after that.
+int32_t emissionCount(EmitterSlot* e) {
+    const float owed = e->animated[0] * e->rate->m00;
+    e->emitted = e->emitted + owed;
+    if (e->frame == 0 && albw_f32_bits_s(e->emitted) < 0x3F800000 && !albw_fcmp_eq(owed, 0.0f))
+        e->emitted = 1.0f;
+    int32_t count = albw_f32_to_s32(e->emitted);
+    if (e->data->byDistance)
+        count = 1;
+    e->emitted = e->emitted - float(count);
+    return count;
+}
+
+// The push outward (the data's +0x310): the particle's position in the horizontal plane, or a direction drawn in it when
+// the position is (nearly) on the axis, made unit length and added to the velocity at that strength.
+void pushOutward(EmitterSlot* e, ParticleSlot* p) {
+    const float zero = 0.0f;
+    float x = p->position[0], z = p->position[2];
+    float length = x * x;
+    length = albw_vfp_mla(length, zero, zero);
+    length = albw_vfp_mla(length, z, z);
+    if (albw_f32_bits_s(length) <= 0x00800000) {
+        x = albw_vfp_nmls(1.0f, unitOf(drawSeed(e)), 2.0f);
+        z = albw_vfp_nmls(1.0f, unitOf(drawSeed(e)), 2.0f);
+    }
+    float n = x * x;
+    n = albw_vfp_mla(n, zero, zero);
+    n = albw_vfp_mla(n, z, z);
+    float out[3] = {0.0f, 0.0f, 0.0f};
+    if (!albw_fcmp_eq(n, 0.0f)) {
+        const float inverse = 1.0f / std::sqrt(n);
+        out[0] = x * inverse;
+        out[1] = zero * inverse;
+        out[2] = z * inverse;
+    }
+    const float push = e->data->push;
+    for (int k = 0; k < 3; ++k)
+        p->velocity[k] = p->velocity[k] + out[k] * push;
+}
+
+// Every shape's loop: `count` particles taken (the kind from the emitter's +0xD4 object), each placed by `place`, pushed
+// and started; then the emitter's flag 8. `handlerRead` is the shape's read through that object (its virtual table).
+template <class Place>
+ParticleSlot* emitEach(EmitterSlot* e, int32_t count, uint32_t handlerRead, Place place) {
+    const EmitterData* d = e->data;
+    ParticleSlot* first = nullptr;
+    for (int32_t i = 0; i < count; ++i) {
+        if (!e->handler)   // FIX (A): the original reads its virtual table through null and faults
+            originalFaults(handlerRead, "an emitter with no object at +0xD4");
+        const int32_t kind = e->handler->particleKind();
+        if (!gLastSystem)   // FIX (A): 0x003F856C reads the system through null and faults
+            originalFaults(0x003F856C, "particles taken with no system at 0x00716288");
+        ParticleSlot* p = takeParticle(gLastSystem, kind);
+        if (!p)
+            continue;
+        if (!first)
+            first = p;
+        p->childSet = nullptr;
+        p->data = d;
+        place(p);
+        if (!albw_fcmp_eq(d->push, 0.0f))
+            pushOutward(e, p);
+        if (e->data->flags & 0x400000)
+            startSimpleParticle(e, p);
+        else
+            startParticle(e, p);
+    }
+    e->flags |= 8;
+    return first;
+}
+
+}  // namespace
+
+// 0x003E83AC
+ParticleSlot* emitPoint(EmitterSlot* e) {
+    const int32_t count = emissionCount(e);
+    if (count == 0)
+        return nullptr;
+    const float speed = e->animated[15] * e->set->shapeSpeed;
+    return emitEach(e, count, 0x003E8468, [&](ParticleSlot* p) {
+        static const float kZeros[3] = {0.0f, 0.0f, 0.0f};   // a function's static (guard 0x007270EC, value 0x007AF274)
+        p->position[0] = kZeros[0];
+        p->position[1] = kZeros[1];
+        p->position[2] = kZeros[2];
+        const Vec3& v = gRandomDirections[e->directionIndex & 0x1FF];
+        e->directionIndex = uint16_t(e->directionIndex + 1);
+        p->velocity[0] = v.x * speed;
+        p->velocity[1] = v.y * speed;
+        p->velocity[2] = v.z * speed;
+    });
+}
+
+// 0x003E90EC
+ParticleSlot* emitCircle(EmitterSlot* e) {
+    const int32_t count = emissionCount(e);
+    if (count == 0)
+        return nullptr;
+    const EmitterData* d = e->data;
+    const SetSlot* s = e->set;
+    const float sizeZ = d->size[2] * s->shapeScale[2];
+    const float sizeX = d->size[0] * s->shapeScale[0];
+    const float speed = e->animated[15] * s->shapeSpeed;
+    const float span = turnsToRadians(float(d->arc));
+    const float radiusX = sizeX * e->animated[22];
+    const float radiusZ = sizeZ * e->animated[23];
+    float start = turnsToRadians(float(d->startAngle));
+    if (d->randomStart)
+        start = (unitOf(drawSeed(e)) * kPi) * 2.0f;
+    return emitEach(e, count, 0x003E9234, [&](ParticleSlot* p) {
+        const SinCos t = sinCos(albw_vfp_mla(start, unitOf(drawSeed(e)), span));
+        p->position[0] = t.sin * radiusX;
+        p->position[1] = 0.0f;
+        p->position[2] = t.cos * radiusZ;
+        p->velocity[0] = t.sin * speed;
+        p->velocity[1] = 0.0f;
+        p->velocity[2] = t.cos * speed;
+    });
+}
+
+// 0x003E9470
+ParticleSlot* emitSphere(EmitterSlot* e) {
+    const int32_t count = emissionCount(e);
+    if (count == 0)
+        return nullptr;
+    const EmitterData* d = e->data;
+    const SetSlot* s = e->set;
+    const float speed = e->animated[15] * s->shapeSpeed;
+    const float radius[3] = {(d->size[0] * s->shapeScale[0]) * e->animated[22],
+                             (d->size[1] * s->shapeScale[1]) * e->animated[23],
+                             (d->size[2] * s->shapeScale[2]) * e->animated[24]};
+    float start = 0.0f, span = 0.0f;
+    if (!d->cap) {
+        span = turnsToRadians(float(d->arc));
+        start = d->randomStart ? (unitOf(drawSeed(e)) * kPi) * 2.0f : turnsToRadians(float(d->startAngle));
+    }
+    return emitEach(e, count, 0x003E95EC, [&](ParticleSlot* p) {
+        // A point on the unit sphere: its turn round y, then its height (a cap's from its edge's up to 1).
+        const SinCos t = d->cap ? sinCos((unitOf(drawSeed(e)) * kPi) * 2.0f)
+                                : sinCos(albw_vfp_mla(start, unitOf(drawSeed(e)), span));
+        float y;
+        if (d->cap) {
+            const float edge = sinCos(d->capAngle).cos;
+            y = albw_vfp_mls(1.0f, 1.0f - edge, unitOf(drawSeed(e)));
+        } else {
+            y = albw_vfp_nmls(1.0f, unitOf(drawSeed(e)), 2.0f);
+        }
+        const float rr = albw_vfp_mls(1.0f, y, y);
+        const float r = albw::arm_fcmp(rr, 0.0f).hi() ? std::sqrt(rr) : 0.0f;
+        float at[3] = {r * t.sin, y, r * t.cos};
+        if (d->cap && !(albw_fcmp_eq(d->axis[0], 0.0f) && albw_f32_bits(d->axis[1]) == 0x3F800000u &&
+                        albw_fcmp_eq(d->axis[2], 0.0f))) {
+            const float up[3] = {at[0], at[1], at[2]};
+            turnFromUp(d->axis, up, at);
+        }
+        for (int k = 0; k < 3; ++k)
+            p->position[k] = at[k] * radius[k];
+        for (int k = 0; k < 3; ++k)
+            p->velocity[k] = at[k] * speed;
+    });
+}
+
+// 0x003E9B28
+ParticleSlot* emitBox(EmitterSlot* e) {
+    const int32_t count = emissionCount(e);
+    if (count == 0)
+        return nullptr;
+    const EmitterData* d = e->data;
+    const SetSlot* s = e->set;
+    const float speed = e->animated[15] * s->shapeSpeed;
+    const float size[3] = {(d->size[0] * s->shapeScale[0]) * e->animated[22],
+                           (d->size[1] * s->shapeScale[1]) * e->animated[23],
+                           (d->size[2] * s->shapeScale[2]) * e->animated[24]};
+    return emitEach(e, count, 0x003E9C28, [&](ParticleSlot* p) {
+        float* at = p->position;
+        // The empty core's share of the box (1 less the share filled): a core of the whole box is taken as 0.999.
+        float inner = 1.0f - d->fill;
+        if (albw_f32_bits(inner) == 0x3F800000u)
+            inner = albw_f32_from_bits(0x3F7FBE77u);
+        if (albw_fcmp_eq(inner, 0.0f)) {
+            for (int k = 0; k < 3; ++k)
+                at[k] = albw_vfp_nmls(1.0f, unitOf(drawSeed(e)), 2.0f) * size[k];
+        } else {
+            // One of the three slabs between the core and the box's corner in the positive octant, chosen by its share
+            // of the volume, a point drawn in it; then each axis turned round half the time, then scaled.
+            const float rest = 1.0f - inner;
+            const float u = unitOf(drawSeed(e));
+            const float pick = (1.0f - (inner * inner) * inner) * u;
+            if (albw::arm_fcmp(rest, pick).gt()) {
+                at[0] = unitOf(drawSeed(e));
+                at[1] = albw_vfp_mla(inner, unitOf(drawSeed(e)), rest);
+                at[2] = unitOf(drawSeed(e));
+            } else if (albw::arm_fcmp(rest + rest * inner, pick).gt()) {
+                at[0] = albw_vfp_mla(inner, unitOf(drawSeed(e)), rest);
+                at[1] = unitOf(drawSeed(e)) * inner;
+                at[2] = unitOf(drawSeed(e));
+            } else {
+                at[0] = unitOf(drawSeed(e)) * inner;
+                at[1] = unitOf(drawSeed(e)) * inner;
+                at[2] = albw_vfp_mla(inner, unitOf(drawSeed(e)), rest);
+            }
+            for (int k = 0; k < 3; ++k) {
+                if (albw_f32_bits_s(unitOf(drawSeed(e))) < 0x3F000000)
+                    at[k] = -at[k];
+            }
+            at[2] = at[2] * size[2];
+            at[0] = at[0] * size[0];
+            at[1] = at[1] * size[1];
+        }
+        // Outward from the middle. FIX (A): at the very middle the original skips the division and multiplies the
+        // speed by what three VFP registers held (left by the set-up or the last particle's start); ours by 0.
+        float out[3] = {0.0f, 0.0f, 0.0f};
+        if (!(albw_fcmp_eq(at[0], 0.0f) && albw_fcmp_eq(at[1], 0.0f) && albw_fcmp_eq(at[2], 0.0f))) {
+            float n = at[0] * at[0];
+            n = albw_vfp_mla(n, at[1], at[1]);
+            n = albw_vfp_mla(n, at[2], at[2]);
+            const float inverse = 1.0f / std::sqrt(n);
+            for (int k = 0; k < 3; ++k)
+                out[k] = at[k] * inverse;
+        }
+        for (int k = 0; k < 3; ++k)
+            p->velocity[k] = out[k] * speed;
+    });
+}
+
+// 0x003EEC6C
+ParticleSlot* emitLine(EmitterSlot* e) {
+    const int32_t count = emissionCount(e);
+    if (count == 0)
+        return nullptr;
+    const EmitterData* d = e->data;
+    const SetSlot* s = e->set;
+    const float length = (d->size[2] * s->shapeScale[2]) * e->animated[22];
+    const float speed = e->animated[15] * s->shapeSpeed;
+    const float spread = d->m280 * length;
+    return emitEach(e, count, 0x003EED4C, [&](ParticleSlot* p) {
+        p->velocity[2] = speed;
+        p->position[0] = 0.0f;
+        p->position[1] = 0.0f;
+        p->velocity[0] = 0.0f;
+        p->velocity[1] = 0.0f;
+        p->position[2] = albw_vfp_mls(unitOf(drawSeed(e)) * length, length + spread, 0.5f);
+    });
+}
+
+}  // namespace effect
+}  // namespace albw

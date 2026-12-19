@@ -83,12 +83,21 @@ struct EmitterData {
     uint8_t keepsEmitting;       // +0x17D: 0 lets a fading emitter (set byte +0x280) go on emitting
     uint8_t byDistance;          // +0x181: emits along the path moved (0x003F44EC)
     uint8_t jitters;             // +0x183: new jitter and matrices after each emission (0x0011410C)
+    uint8_t randomStart;         // +0x17F: the circle's and sphere's start angle drawn, not +0x260
+    uint8_t cap;                 // +0x182: the sphere is a cap of +0x270 round the axis +0x274, its turns drawn whole
     uint8_t flips[3];            // +0x184: each turns a particle's angle and spin about one axis round half the time
     float scale[3];              // +0x208
     float angles[3];             // +0x214: in radians
     float translation[3];        // +0x220
     float jitterRange[6];        // +0x22C: angles x, y, z, then translation x, y, z
     int32_t shape;               // +0x250: the emission shape, an index into the table at 0x007162E8
+    float size[3];               // +0x254: the shapes' size on each axis (times the set's +0x220 and the emitter's +0x1C0)
+    int32_t startAngle;          // +0x260: in 2^32ths of a turn
+    uint32_t arc;                // +0x264: the share of a turn the circle and sphere cover, in 2^32ths
+    float fill;                  // +0x26C: the share of the box, from its surface in, that particles fill
+    float capAngle;              // +0x270: in radians
+    float axis[3];               // +0x274: the cap's axis
+    float m280;                  // +0x280: shape 12's line moved back along z by half this share of its length
     float distanceStep;          // +0x2B4
     float distanceMax;           // +0x2B8
     float distanceMin;           // +0x2BC
@@ -102,6 +111,7 @@ struct EmitterData {
                                  // (0: none)
     float randomVelocity[3];     // +0x2F4: each axis of a random vector (0x00716454) added to the velocity
     float randomOffset;          // +0x314: a random unit vector (0x00716458) this long added to the position
+    float push;                  // +0x310: a push outward in the horizontal plane (the shapes)
     float inherit;               // +0x318: how much of the velocity is added to itself, and of the emitter's own motion
     int32_t m31C;                // +0x31C: 0x7FFFFFFF: particles live for ever (and keeps a fading emitter alive while
                                  // the fade step is not positive)
@@ -140,9 +150,19 @@ struct EmitterData {
     float fadeStep;              // +0x53C
 };
 
+// The object at an emitter's +0xD4 (what it is: not checked). The shapes ask its virtual function at +0xC (with only the
+// object) for the kind each new particle is given (0x003F856C's second argument).
+class EmitterHandler {
+public:
+    virtual int32_t particleKind() = 0;   // the virtual at +0xC
+
+protected:
+    ~EmitterHandler() = default;
+};
+
 // The object at an emitter's +0x1C: its +4 is the emission rate.
 struct EmitterRate {
-    float m00;
+    float m00;    // +0x00: times the emitter's animated +0x168, the emissions a frame for the shapes
     float rate;   // +0x04
     float life;   // +0x08: the particles' life is scaled by it
 };
@@ -233,7 +253,7 @@ struct EmitterSlot {
     uint32_t ownMatrices;          // +0x0C8: nonzero gives each particle copies of the matrices
     EmitterSlot* prev;             // +0x0CC
     EmitterSlot* next;             // +0x0D0
-    uint32_t mD4 = 0;              // +0x0D4
+    EmitterHandler* handler = nullptr;   // +0x0D4
     const EmitterData* data;       // +0x0D8
     ParticleSlot* headA;           // +0x0DC
     ParticleSlot* headB;           // +0x0E0
@@ -245,17 +265,24 @@ struct EmitterSlot {
     float animated[kAnimated];     // +0x168: the curves' targets; scale +0x170, angles +0x17C, translation +0x188
     float local[12];               // +0x1CC: angles and translation
     float localScaled[12];         // +0x1FC: scale, angles and translation
+    float emitted;                 // +0x22C: the emissions owed, a part of one carried to the next frame
     Record60 record;               // +0x23C
 };
 
 // An emitter set's slot (0x5880 bytes). Members without an initializer are left as the heap's memory was.
 struct SetSlot {
-    class EffectSystem* system;    // +0x0000
+    union {                        // +0x0000
+        class EffectSystem* system;
+        ParticleSlot* particle;    // a set started for a particle (0x003F80EC) holds the particle here
+    };
     int32_t liveEmitters = 0;      // +0x0004
     uint32_t m08 = 0;              // +0x0008
+    float m4C[3];                  // +0x004C: 0 in a set started for a particle (a function's static zeros)
     float matrixScaled[12];        // +0x019C
     float matrix[12];              // +0x01CC
     float particleScale[2];        // +0x0210
+    float shapeScale[3];           // +0x0220: times the data's +0x254
+    float shapeSpeed;              // +0x023C: times the emitter's animated +0x1A4: the shapes' speed
     float speedScale;              // +0x0240: times the data's speed
     float speedRandomScale;        // +0x0244: times the data's random part of it
     float velocity[3];             // +0x0248: added to every particle's, through the set's matrix
@@ -266,8 +293,11 @@ struct SetSlot {
     const float (*offsets)[3];     // +0x0274: one emission per offset, each moving what it made
     uint8_t fades;                 // +0x0280: the emitters fade out instead of in
     uint8_t hasDirection;          // +0x0281: the set's direction, not the data's
+    uint32_t m580C = 0;            // +0x580C
     int32_t group;                 // +0x5810: its list among the system's 64 at +0x340
-    uint32_t m5814 = 0;            // +0x5814
+    const EmitterData* data = nullptr;   // +0x5814: nonzero while in use; a set started for a particle has its
+                                         // emitter's data
+    uint32_t m5818 = 0;            // +0x5818
     SetSlot* prev;                 // +0x5870
     SetSlot* next;                 // +0x5874
     uint32_t m587C = 0;            // +0x587C
@@ -317,7 +347,7 @@ public:
     uint8_t* particleTable18 = nullptr;  // +0x338
     SetSlot* sets = nullptr;             // +0x33C
     SetSlot* setLists[64] = {};          // +0x340: the heads of the sets' lists, by group
-    uint32_t m440 = 0, m444 = 0;         // +0x440
+    uint32_t m440 = 0, m444 = 0;         // +0x440; +0x444 is the set ring's cursor
     int32_t emitterMax = 0;              // +0x448
     int32_t particleMax = 0;             // +0x44C
     int32_t setMax = 0;                  // +0x450

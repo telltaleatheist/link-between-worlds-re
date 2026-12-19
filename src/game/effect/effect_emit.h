@@ -15,6 +15,12 @@ namespace effect {
 // +0x44C of them; it is counted (+0x478) and given `kind` (+0x14C). Null when every one tried is in use.
 ParticleSlot* takeParticle(EffectSystem* system, int32_t kind);
 
+// 0x003F80EC: the next free set of the system's ring after its cursor (+0x444, wrapping by +0x45C), trying at most
+// +0x450, put at the head of the list of the emitter's group and started for the particle: the particle at +0, the
+// emitter's data (which marks it in use) and group, its +0x4C zeros and the words +4, +8, +0x580C and +0x5818 0. Null
+// when every one tried is in use.
+SetSlot* startParticleSet(EffectSystem* system, EmitterSlot* emitter, ParticleSlot* particle);
+
 // 0x003E8698: the particle put in its emitter's first list, at its end when the data's flag 0x400 is set and at its
 // head otherwise, and counted.
 void linkParticle(EmitterSlot* emitter, ParticleSlot* particle);
@@ -23,6 +29,10 @@ void linkParticle(EmitterSlot* emitter, ParticleSlot* particle);
 // sets to 1, 0x6C078967, 0x714ACB41, 0x48077044. Its other callers (0x00111F60, 0x001124F0, 0x003F614C) only draw from
 // it (docs/effects.md).
 sead::Random& effectRandom();
+
+// The turn taking +y onto `direction` (a quaternion from their cross and dot products; when 1 plus the direction's y
+// is 2^-23 or less, its bits compared as an integer, the half turn round x) applied to `in`, into `out`.
+void turnFromUp(const float direction[3], const float in[3], float out[3]);
 
 // 0x003E8730: a simple particle started (the data's flag 0x400000): kind 3; its velocity from the direction, the speed,
 // a random vector and itself; the set's velocity; its random number from effectRandom(); its life, alpha and scale over

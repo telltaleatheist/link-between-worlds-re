@@ -196,6 +196,49 @@ const EffectCurve* EffectAnimation::after(const EffectCurve* curve) {
     return reinterpret_cast<const EffectCurve*>(reinterpret_cast<const uint8_t*>(curve) + curve->m10);
 }
 
+// The turn taking +y onto `direction` applied to `in` (0x003E728C's cone, 0x003E9470's cap: the same code in both).
+void turnFromUp(const float direction[3], const float in[3], float out[3]) {
+    // The rotation taking +y to the direction, as a quaternion: the cross product (0, 1, 0) x a and the dot
+    // product plus 1, halved; a direction (nearly) opposite +y gives the half turn round x.
+    const float zero = 0.0f, one = 1.0f;
+    const float* a = direction;
+    float cx = one * a[2];
+    float cy = zero * a[0];
+    float cz = zero * a[1];
+    float dot = zero * a[0];
+    dot = albw_vfp_mla(dot, one, a[1]);
+    cz = albw_vfp_mls(cz, one, a[0]);
+    cx = albw_vfp_mls(cx, zero, a[1]);
+    cy = albw_vfp_mls(cy, zero, a[2]);
+    dot = albw_vfp_mla(dot, zero, a[2]);
+    dot = dot + one;
+    float qx, qy, qz, qw;
+    if (albw_f32_bits_s(dot) > 0x34000000) {
+        const float root = std::sqrt(dot * 2.0f);
+        qw = root * 0.5f;
+        const float inv = one / root;
+        qx = cx * inv;
+        qy = cy * inv;
+        qz = cz * inv;
+    } else {
+        qx = one;
+        qy = zero;
+        qz = zero;
+        qw = zero;
+    }
+    float n = qx * qx;
+    n = albw_vfp_mla(n, qy, qy);
+    n = albw_vfp_mla(n, qz, qz);
+    n = albw_vfp_mla(n, qw, qw);
+    const float k = 2.0f / n;
+    const float x2 = qx * k, y2 = qy * k, z2 = qz * k;
+    const float yy = qy * y2, zz = qz * z2, yz = qy * z2, xx = qx * x2;
+    const float wy = qw * y2, wx = qw * x2, wz = qw * z2, xy = qx * y2, xz = qx * z2;
+    const float m[12] = {one - (yy + zz), xy - wz,          xz + wy,          0.0f,
+                         xy + wz,          one - (xx + zz), yz - wx,          0.0f,
+                         xz - wy,          yz + wx,          one - (xx + yy), 0.0f};    mtx34_transform_point(out, m, in);   // 0x00115074
+}
+
 // 0x003F856C
 ParticleSlot* takeParticle(EffectSystem* system, int32_t kind) {
     for (int32_t tried = 0;;) {
@@ -210,6 +253,45 @@ ParticleSlot* takeParticle(EffectSystem* system, int32_t kind) {
     ParticleSlot* p = &system->particles[system->m330];
     p->kind = kind;
     return p;
+}
+
+// 0x003F80EC
+SetSlot* startParticleSet(EffectSystem* system, EmitterSlot* e, ParticleSlot* p) {
+    if (!system)   // FIX (A): no system at 0x00716288 reads through null in the original, which faults
+        originalFaults(0x003F80FC, "a set started for a particle with no system at 0x00716288");
+    for (int32_t tried = 0;;) {
+        system->m444 = (system->m444 + 1) & system->setLast;
+        if (!system->sets[system->m444].data)
+            break;
+        ++tried;
+        if (!(system->setMax > tried))
+            return nullptr;
+    }
+    SetSlot* s = &system->sets[system->m444];
+    // FIX (A): a group past the 64 lists stops ours; the original reads and writes past them, in the system's object.
+    if (e->group < 0 || e->group >= 64)
+        originalFaults(0x003F8164, "an emitter's group past the system's 64 lists");
+    SetSlot*& head = system->setLists[e->group];
+    if (head) {
+        head->prev = s;
+        s->next = head;
+        head = s;
+        s->prev = nullptr;
+    } else {
+        head = s;
+        s->next = nullptr;
+        s->prev = nullptr;
+    }
+    static const float kZeros[3] = {0.0f, 0.0f, 0.0f};   // a function's static (guard 0x007270EC, value 0x007AF274)
+    s->m580C = 0;
+    s->m08 = 0;
+    s->particle = p;
+    s->liveEmitters = 0;
+    s->data = e->data;
+    s->group = e->group;
+    s->m5818 = 0;
+    std::memcpy(s->m4C, kZeros, sizeof kZeros);
+    return s;
 }
 
 // 0x003E8698
@@ -306,46 +388,7 @@ void startParticle(EmitterSlot* e, ParticleSlot* p) {
         const float rr = albw_vfp_mls(1.0f, y, y);
         const float r = albw::arm_fcmp(rr, 0.0f).hi() ? std::sqrt(rr) : 0.0f;
         const float local[3] = {r * turn.cos, y, r * turn.sin};
-        // The rotation taking +y to the data's direction, as a quaternion: the cross product (0, 1, 0) x a and the dot
-        // product plus 1, halved; a direction (nearly) opposite +y gives the half turn round x.
-        const float zero = 0.0f, one = 1.0f;
-        const float* a = d->direction;
-        float cx = one * a[2];
-        float cy = zero * a[0];
-        float cz = zero * a[1];
-        float dot = zero * a[0];
-        dot = albw_vfp_mla(dot, one, a[1]);
-        cz = albw_vfp_mls(cz, one, a[0]);
-        cx = albw_vfp_mls(cx, zero, a[1]);
-        cy = albw_vfp_mls(cy, zero, a[2]);
-        dot = albw_vfp_mla(dot, zero, a[2]);
-        dot = dot + one;
-        float qx, qy, qz, qw;
-        if (albw_f32_bits_s(dot) > 0x34000000) {
-            const float root = std::sqrt(dot * 2.0f);
-            qw = root * 0.5f;
-            const float inv = one / root;
-            qx = cx * inv;
-            qy = cy * inv;
-            qz = cz * inv;
-        } else {
-            qx = one;
-            qy = zero;
-            qz = zero;
-            qw = zero;
-        }
-        float n = qx * qx;
-        n = albw_vfp_mla(n, qy, qy);
-        n = albw_vfp_mla(n, qz, qz);
-        n = albw_vfp_mla(n, qw, qw);
-        const float k = 2.0f / n;
-        const float x2 = qx * k, y2 = qy * k, z2 = qz * k;
-        const float yy = qy * y2, zz = qz * z2, yz = qy * z2, xx = qx * x2;
-        const float wy = qw * y2, wx = qw * x2, wz = qw * z2, xy = qx * y2, xz = qx * z2;
-        const float m[12] = {one - (yy + zz), xy - wz,          xz + wy,          0.0f,
-                             xy + wz,          one - (xx + zz), yz - wx,          0.0f,
-                             xz - wy,          yz + wx,          one - (xx + yy), 0.0f};
-        mtx34_transform_point(&stack[8], m, local);   // 0x00115074, into the original's sp+0x28
+        turnFromUp(d->direction, local, &stack[8]);   // into the original's sp+0x28
         for (int i = 0; i < 3; ++i)
             p->velocity[i] = albw_vfp_mla(p->velocity[i], stack[8 + i], speed) * kept;
     }
@@ -380,7 +423,7 @@ void startParticle(EmitterSlot* e, ParticleSlot* p) {
     drawCell(e, d->cellCount, d->cellsAcross, d->cellSize, p->cell);
     drawCell(e, d->cellCount2, d->cellsAcross2, d->cellSize2, p->cell2);
     if (d->childKind == 5)
-        notPorted(0x003F80EC);   // an emitter set started for the particle, on gLastSystem
+        p->childSet = startParticleSet(gLastSystem, e, p);
     p->emitter = e;
     p->m154 = 1000000.0f;
     p->mA8 = 1.0f;

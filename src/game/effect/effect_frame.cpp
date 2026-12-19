@@ -1,5 +1,6 @@
 // The effect system's per-frame work (effect_frame.h), decompiled by hand.
 #include "game/effect/effect_frame.h"
+#include "game/effect/effect_shapes.h"
 
 #include <cmath>
 
@@ -59,21 +60,16 @@ float curveValue(const EffectCurve* curve, float time) {
 
 namespace {
 
-void shapeNotPorted0(EmitterSlot*) { notPorted(0x003E83AC); }
-void shapeNotPorted1(EmitterSlot*) { notPorted(0x003E90EC); }
-void shapeNotPorted2(EmitterSlot*) { notPorted(0x003EC2CC); }
-void shapeNotPorted3(EmitterSlot*) { notPorted(0x003EAA88); }
-void shapeNotPorted4(EmitterSlot*) { notPorted(0x003E9470); }
-void shapeNotPorted5(EmitterSlot*) { notPorted(0x003EC6A4); }
-void shapeNotPorted6(EmitterSlot*) { notPorted(0x003ECD88); }
-void shapeNotPorted7(EmitterSlot*) { notPorted(0x003EAE54); }
-void shapeNotPorted8(EmitterSlot*) { notPorted(0x003EA164); }
-void shapeNotPorted9(EmitterSlot*) { notPorted(0x003EB748); }
-void shapeNotPorted10(EmitterSlot*) { notPorted(0x003EE804); }
-void shapeNotPorted11(EmitterSlot*) { notPorted(0x003E9B28); }
-void shapeNotPorted12(EmitterSlot*) { notPorted(0x003EEC6C); }
-void shapeNotPorted13(EmitterSlot*) { notPorted(0x003EBE38); }
-void shapeNotPorted14(EmitterSlot*) { notPorted(0x003EA664); }
+ParticleSlot* shapeNotPorted2(EmitterSlot*) { notPorted(0x003EC2CC); }
+ParticleSlot* shapeNotPorted3(EmitterSlot*) { notPorted(0x003EAA88); }
+ParticleSlot* shapeNotPorted5(EmitterSlot*) { notPorted(0x003EC6A4); }
+ParticleSlot* shapeNotPorted6(EmitterSlot*) { notPorted(0x003ECD88); }
+ParticleSlot* shapeNotPorted7(EmitterSlot*) { notPorted(0x003EAE54); }
+ParticleSlot* shapeNotPorted8(EmitterSlot*) { notPorted(0x003EA164); }
+ParticleSlot* shapeNotPorted9(EmitterSlot*) { notPorted(0x003EB748); }
+ParticleSlot* shapeNotPorted10(EmitterSlot*) { notPorted(0x003EE804); }
+ParticleSlot* shapeNotPorted13(EmitterSlot*) { notPorted(0x003EBE38); }
+ParticleSlot* shapeNotPorted14(EmitterSlot*) { notPorted(0x003EA664); }
 
 // One emission through the table at 0x007162E8. Its 16th word is -1: an index of 15 calls that address and faults.
 // FIX (A): an index past the table stops ours (the original would call whatever word it read).
@@ -169,10 +165,10 @@ uint32_t drawSeed(EmitterSlot* e) {
     return seed;
 }
 
-void (*gEmitShapes[kEmitShapes])(EmitterSlot*) = {
-    shapeNotPorted0, shapeNotPorted1, shapeNotPorted2,  shapeNotPorted3,  shapeNotPorted4,
-    shapeNotPorted5, shapeNotPorted6, shapeNotPorted7,  shapeNotPorted8,  shapeNotPorted9,
-    shapeNotPorted10, shapeNotPorted11, shapeNotPorted12, shapeNotPorted13, shapeNotPorted14,
+ParticleSlot* (*gEmitShapes[kEmitShapes])(EmitterSlot*) = {
+    emitPoint,        emitCircle,       shapeNotPorted2,  shapeNotPorted3,  emitSphere,
+    shapeNotPorted5,  shapeNotPorted6,  shapeNotPorted7,  shapeNotPorted8,  shapeNotPorted9,
+    shapeNotPorted10, emitBox,          emitLine,         shapeNotPorted13, shapeNotPorted14,
 };
 
 // 0x003EA528
@@ -211,7 +207,7 @@ void unlinkSet(EffectSystem* system, SetSlot* set) {
     // FIX (A): a group past the 64 lists stops ours; the original reads and writes past them, in the system's object.
     if (set->group < 0 || set->group >= 64)
         originalFaults(0x003F7C10, "a set's group past the system's 64 lists");
-    set->m5814 = 0;
+    set->data = nullptr;
     SetSlot*& head = system->setLists[set->group];
     SetSlot* const next = set->next;
     if (head == set) {
@@ -234,7 +230,7 @@ void killEmitter(EffectSystem* system, EmitterSlot* e) {
     for (ParticleSlot* p = e->headB; p;)
         p = releaseParticle(p);
     e->record.release();          // 0x003F3544
-    e->mD4 = 0;
+    e->handler = nullptr;
     e->set->liveEmitters = albw_s32_sub(e->set->liveEmitters, 1);
     e->m20 = -1;
     if (e->set->liveEmitters == 0)

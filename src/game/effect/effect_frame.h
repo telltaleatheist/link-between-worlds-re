@@ -43,9 +43,10 @@ struct SinCos {
 SinCos sinCos(float angle);
 
 // The emission shapes (the table at 0x007162E8: 0x003E83AC, 0x003E90EC, ... 15 of them, then -1): each makes an
-// emitter's particles for one emission. Not ported: each entry stops the program as not ported. Tests set them.
+// emitter's particles for one emission and answers the first (effect_shapes.h). Those not ported stop the program as
+// not ported. Tests set them.
 constexpr int kEmitShapes = 15;
-extern void (*gEmitShapes[kEmitShapes])(EmitterSlot* emitter);
+extern ParticleSlot* (*gEmitShapes[kEmitShapes])(EmitterSlot* emitter);
 
 // 0x003EA528 (and 0x003EA524, an empty instruction before it): the particle taken off its emitter's list (the second
 // for kind 2, else the first) and that list's count, marked free (+0x138), and the set it started stopped
