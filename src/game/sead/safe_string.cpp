@@ -52,6 +52,18 @@ int32_t findIndex(const SafeString& haystack, const SafeString& needle) {
     return -1;
 }
 
+// 0x006916F0
+bool include(const SafeString& str, const SafeString& needle) {
+    str.assureTermination();
+    const int32_t length = str.calcLength();
+    needle.assureTermination();
+    const int32_t needleLength = needle.calcLength();
+    for (int32_t i = 0; i <= length - needleLength; ++i)
+        if (startsWithAt(str.cstr() + i, needle.cstr(), needleLength))
+            return true;
+    return false;
+}
+
 namespace {
 // The part of `path` from index `at` on, or the empty string when `at` is past the end (inlined in 0x0049B570).
 SafeString tailFrom(const SafeString& path, int32_t length, int32_t at) {

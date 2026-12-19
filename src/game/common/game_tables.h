@@ -31,6 +31,8 @@ struct GameTables {
     char soundNames[71][64];
     SoundCommandRow soundRows[13];
     char soundName00711FB0[64];
+    // The music names the third music machine knows (docs/sound.md, "The music's kinds"): the 15 at 0x00711EB0.
+    char musicNames[15][64];
     // The effect library's unit point lists (docs/effects.md, "The shapes"): the 71 pointers at 0x00716338, each kept as
     // the index of its list's first point in the one block of 2163 points (x, y, z) from 0x006B4D88 to 0x006BB310.
     uint16_t effectPointLists[71];

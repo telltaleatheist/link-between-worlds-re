@@ -131,6 +131,8 @@ int32_t rfind(const SafeString& haystack, const SafeString& needle);
 // 0x006919D8: the index of the first place in `haystack` where `needle` starts, or -1 when there is none. An empty
 // needle is found at 0.
 int32_t findIndex(const SafeString& haystack, const SafeString& needle);
+// 0x006916F0 (sead's SafeString::include): whether `needle` is somewhere in `str`, looked for as findIndex looks.
+bool include(const SafeString& str, const SafeString& needle);
 
 // 0x0049B570: the text after the last '.' of `path`, put in `out` (cut to fit), when no '/' follows that dot. Returns
 // false, and leaves `out` empty, when there is no dot or a '/' follows it.

@@ -1,6 +1,7 @@
 // What the game's sound code asks of NintendoWare's sound library (and nn::snd under it): the sound system and the archive
-// player started, the sound archive opened, an item's id by its name, a group's data loaded, the sound heap made and its
-// state saved, an effect handed to an aux bus, and the archive's sound players. On the 3DS these are the library's own
+// player started, the sound archive opened, an item's id and label, a group's data loaded, the sound heap made and its
+// state saved, an effect handed to an aux bus, the archive's sound players, and sounds started, asked about and stopped
+// through their handles. On the 3DS these are the library's own
 // objects; here the platform layer answers them (docs/sound.md, "The library's side").
 #ifndef ALBW_GAME_SOUND_SOUND_LIBRARY_H
 #define ALBW_GAME_SOUND_SOUND_LIBRARY_H
@@ -21,6 +22,7 @@ class DspDelay;
 class DspReverb;
 class Part10B64C;
 class Part10C51C;
+class Part10C428;
 class Part10CAAC;
 struct DspDelayParameter;
 struct DspReverbParameter;
@@ -38,6 +40,46 @@ public:
         volume = v;
     }
     float volume = 1.0f;   // +0x3C
+};
+
+// A sound playing (nw::snd's BasicSound and the kinds made from it): the library's own object. The game reaches it only
+// through a handle and the calls below.
+class LibrarySound;
+
+// nw::snd's SoundHandle (4 bytes on the 3DS): the sound it is attached to, or none. The library attaches it when a
+// start succeeds and detaches it when the sound ends.
+struct SoundHandle {
+    // 0x0057D86C (nw::snd's SoundHandle::IsAttachedSound): whether it holds a sound.
+    bool attached() const { return sound != nullptr; }
+
+    LibrarySound* sound = nullptr;   // +0x00
+};
+
+// nw::snd's StreamSoundHandle (4 bytes): attached to a stream sound for as long as the game uses it.
+struct StreamSoundHandle {
+    LibrarySound* sound = nullptr;   // +0x00
+};
+
+// nw::snd's SoundStartable::StartInfo as 0x00258F5C fills it on its stack (0x4C bytes kept for it). What each member
+// means is nw::snd's and not checked; the members it leaves as the stack had them are 0 here.
+struct SoundStartInfo {
+    uint32_t m00 = 0;      // +0x00
+    uint8_t m04 = 0;       // +0x04
+    int32_t m08 = 0;       // +0x08
+    uint32_t m0C[3] = {};  // +0x0C: not set
+    uint32_t m18 = 0;      // +0x18
+    uint32_t m1C = 0;      // +0x1C
+    int32_t m20 = 0;       // +0x20
+    int32_t m24 = 0;       // +0x24
+    int32_t m28 = 0;       // +0x28
+    int32_t m2C = 0;       // +0x2C
+    uint32_t m30 = 0;      // +0x30
+    uint32_t m34 = 0;      // +0x34
+    uint32_t m38 = 0;      // +0x38
+    uint8_t m3C = 0;       // +0x3C
+    uint8_t m3D = 0;       // +0x3D
+    uint32_t m40 = 0;      // +0x40: not set
+    uint32_t m44 = 0;      // +0x44
 };
 
 // What nw::snd's archive player is set up with (0x00409DE4's second argument, 0x24 bytes on the 3DS), built by 0x0048EBE8.
@@ -66,6 +108,8 @@ public:
     // 0x00569710 (from 0x005883B0) through 0x0056CC94: the player id of the archive's sound `id` (the word at +4 of its
     // info), 0xFFFFFFFF when `id` is not one of its sounds.
     virtual uint32_t soundPlayerId(const Part10CAAC& data, uint32_t id) = 0;
+    // 0x0056CAD4 (from 0x00588154): the label (name) the archive gives item `id`, null when it has none.
+    virtual const char* itemLabel(const Part10CAAC& data, uint32_t id) = 0;
     // 0x00569884 (from 0x00588174) through 0x0056CDA0: the user parameter of the archive's sound `id` (its optional
     // value 31), 0xFFFFFFFF when the sound has none, 0 when `id` is not one of its sounds.
     virtual uint32_t soundUserParam(const Part10CAAC& data, uint32_t id) = 0;
@@ -115,6 +159,25 @@ public:
     virtual void makeSoundHeap(Part10B64C& player, uint32_t size, sead::Heap* heap) = 0;
     // 0x00407AB8 on the sound player: its sounds stopped with `frames` of fade.
     virtual void stopAllSounds(SoundPlayer& player, int32_t frames) = 0;
+
+    // 0x004090E0 (nw::snd's SoundStartable::StartSound, through the actor's virtual +8): the archive's sound `id`
+    // started on `actor` and attached to `handle`, with `info` or none. 0 when it started; otherwise nw::snd's reason.
+    virtual uint8_t startSound(Part10C428& actor, SoundHandle& handle, uint32_t id, const SoundStartInfo* info) = 0;
+    // The sound's id (nw::snd's BasicSound +0xAC): the archive's item it was started from.
+    virtual uint32_t soundId(const LibrarySound& sound) = 0;
+    // The sound's virtual at +0x14, which 0x00258F5C asks before it starts another sound on the same handle: the
+    // sound is stopped at once when it answers true. What nw::snd answers there is not checked.
+    virtual bool soundVirtual14(LibrarySound& sound) = 0;
+    // 0x001110BC (nw::snd's BasicSound::Stop, from 0x00110DDC): the sound stopped, faded out over `frames`.
+    virtual void stopSound(LibrarySound& sound, int32_t frames) = 0;
+    // 0x00409BC8 (nw::snd's StreamSoundHandle from a SoundHandle): `handle` attached to the sound `from` holds when it
+    // is a stream sound; otherwise left with none.
+    virtual void attachStream(StreamSoundHandle& handle, const SoundHandle& from) = 0;
+    // 0x0040ECC8 (nw::snd's StreamSound::SetTrackVolume): the stream's tracks in `mask` moved to `volume` (below 0
+    // taken as 0) over `frames`.
+    virtual void setTrackVolume(LibrarySound& stream, uint32_t mask, float volume, int32_t frames) = 0;
+    // 0x00409B8C (nw::snd's StreamSoundHandle::DetachSound): `handle` left with none.
+    virtual void detachStream(StreamSoundHandle& handle) = 0;
 
     // 0x00408F50 on the 3D manager with the archive: its work memory's size.
     virtual uint32_t sound3DWorkSize(Part10C51C& manager) = 0;

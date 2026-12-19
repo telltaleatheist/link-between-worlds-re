@@ -15,6 +15,7 @@ constexpr uint32_t kFilterSizes = 0x00716150;
 constexpr uint32_t kSoundNames = 0x00711FC8;
 constexpr uint32_t kSoundRows = 0x007120E4;
 constexpr uint32_t kSoundRowNames = 0x00711F90;
+constexpr uint32_t kMusicNames = 0x00711EB0;
 constexpr uint32_t kEffectPointLists = 0x00716338;
 constexpr uint32_t kEffectPoints = 0x006B4D88;
 constexpr uint32_t kEnd = kEffectPointLists + sizeof(GameTables::effectPointLists) / 2 * 4;
@@ -53,6 +54,9 @@ bool loadSoundNames(const uint8_t* code, std::size_t size) {
         gTables.soundRows[i].m04 = static_cast<int32_t>(word(code, row + 4));
         gTables.soundRows[i].m08 = static_cast<int32_t>(word(code, row + 8));
     }
+    for (uint32_t i = 0; i < 15; ++i)
+        if (!text(code, size, word(code, kMusicNames + 4 * i), gTables.musicNames[i]))
+            return false;
     return text(code, size, word(code, kSoundRowNames + 0x1C), gTables.soundName00711FB0);
 }
 

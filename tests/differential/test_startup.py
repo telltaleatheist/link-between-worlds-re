@@ -1575,7 +1575,13 @@ SCMD_ROOTS = [(0x0032178C, 0x24), (0x003217B0, 0x50), (0x00321738, 0x54), (0x003
               (0x00321560, 0x10), (0x00321570, 0xA0), (0x00321650, 0x10), (0x003213FC, 0x10), (0x003214AC, 0x48),
               (0x003214F4, 0x48), (0x00321678, 0x18), (0x00321660, 0x18), (0x00296A38, 0x94), (0x00297298, 0x28),
               (0x00296D70, 0x3C8), (0x0025BDA4, 0xF4), (0x0025B970, 0x13C), (0x00587FCC, 0x38),
-              (0x005883B0, 0x38), (0x00588174, 0x20)]
+              (0x005883B0, 0x38), (0x00588174, 0x20),
+              (0x0025BCAC, 60), (0x0025BCE8, 188), (0x0052EF04, 104), (0x0052EF6C, 40), (0x00110DB8, 36),
+              (0x00110DDC, 20), (0x0057D86C, 16), (0x004EB4A4, 36), (0x004EA120, 8), (0x004EBB28, 48),
+              (0x004EC4FC, 104), (0x00689024, 72), (0x00297140, 344), (0x00540568, 108), (0x005405D4, 128),
+              (0x00537E04, 60), (0x00257FC4, 116), (0x00258E74, 96), (0x005883F8, 68), (0x00258F5C, 360),
+              (0x0025716C, 956), (0x00588154, 32), (0x006916F0, 404), (0x004B083C, 48), (0x0029740C, 60),
+              (0x0054030C, 92), (0x00258038, 84)]
 
 
 def _before_stops(code, start, size):
@@ -1628,7 +1634,10 @@ def sound_commands(c):
     ported, where both sides stop at the same one; the records seen in play, (0, 5), (7, 4) and (10, 4); the
     play-by-name path (0x0025BDA4 with the archive's lookup 0x00587FCC and the ring's check 0x0025B970); the music
     stop (0x00297298, 0x00296D70) and marking (0x00296A38) with the third machines moved between the second
-    machine's lists. The words the commands may change are compared after each."""
+    machine's lists; the ring's stop by name (0x0025BCAC, 0x0025BCE8) over its entries; the second machine's play by
+    name (0x00297140) through its lists, and the third machine's start (0x00258F5C, also called alone) with the music's
+    kinds by label (0x0025716C), nw::snd's sound calls answered by made-up sounds on both sides. The words the commands
+    may change, the handles and the second machine's second node are compared after each."""
     one = lambda *ops: (NORMAL, list(ops))
     cases = [one('scmd 11 0', 'scmd 12 5', 'scmd ffffffff 0'),
              one('scmd 0 47', 'scmd 0 ffffffff', 'scmd 1 47', 'scmd 1 ffffffff', 'scmd 2 d', 'scmd 2 ffffffff',
@@ -1662,13 +1671,13 @@ def sound_commands(c):
              one(POPEN % 0x01000005, 'sinfo 4000002 a', 'scmd 0 0'),
              one(POPEN % 0x01000005, 'sring 1', 'sinfo 4000004 8', 'scmd 0 0'),   # +0x84 set: the player not asked
              one('popen 1 0 5 0 0 0 0 0', 'scmd 0 5'),                 # no archive: the lookup reads through null
-             one('scmd 1 46'), one('scmd 1 0'),
+             one(POPEN % 5, 'scmd 1 46'), one(POPEN % 5, 'scmd 1 0'),
              one('scmd 2 0'), one('scmd 2 5'), one('scmd 2 c'),
              one('scmd 4 0'), one('scmd 4 7'),
              one('scmd 7 0'), one('scmd 7 4'), one('scmd 7 c'),        # (7, 4)
              one('scmd 8 ffffffff'), one('scmd 8 3'), one('scmd 9 0'),
              one('scmd a 0'), one('scmd a 4'), one('scmd a 1'),        # (10, 4)
-             one('scmd c 0'), one('scmd d 0'), one('scmd e 0'),
+             one('scmd c 0'), one('scmd d 0'), one(POPEN % 5, 'scmd e 0'),
              one('scmd 5 ffffffff', 'scmd 5 3', 'scmd 5 0', 'scmd 6 ffffffff', 'scmd 6 7fffffff', 'scmd 6 0',
                  'scmd 6 1', 'scmd 5 1', 'scmd f 0', 'scmd 10 0', 'scmd 10 5', 'scmd f 1'),
              # The marking: machines in each of the first three lists, one left in the fourth
@@ -1684,6 +1693,69 @@ def sound_commands(c):
              one('smove 2 2', 'scmd 3 0'),
              one('smove 2 3', 'smove 3 0', 'sm3 3 6a ff', 'scmd 3 0'),
              one('sm3 0 38 4', 'smove 0 0', 'scmd 3 0')]
+    p5 = POPEN % 5
+    # The ring's stop by name (command 1, 0x0025BCAC): no such sound, an empty list, and entries not in use (taken
+    # out), in use but another sound, the sound by its handle, by +0xE4, and by +0xE0 with +0x109 set
+    cases += [one(p5, 'scmd 1 0'), one(POPEN % 0xFFFFFFFF, 'sringl', 'scmd 1 0'),
+              one(p5, 'sringl', 'sringl 1 5', 'sringl 1 6', 'sringl 0 0 7 5 1', 'scmd 1 0'),
+              one(p5, 'sringl 0 0 5 0 1', 'sringl 0 0 6 6 1', 'sringl 1 5 0 0 1', 'scmd 1 0'),
+              # the ring's check (0x0025B970): bit 0 with the sound in the list (refused) and not; bit 1's stop
+              one(p5, 'sringl 1 6', 'sringl 1 5', 'sinfo 4000002 1', 'scmd 0 0'),
+              one(p5, 'sringl 1 6', 'sinfo 4000002 3', 'scmd 0 0'),
+              one(p5, 'sringl 1 5', 'sringl', 'sringl 1 6', 'sinfo 4000002 2', 'scmd 0 0')]
+    # The music stopped now (command 9, 0x004EB4A4) with +0x7B set
+    cases += [one('ssys 7b 1', 'scmd 9 0')]
+    # The second machine's play by name (command 14, 0x00297140): no such name; a machine of the third list playing
+    # it (after one with no sound and one with another); one of the second list playing it or about to; the first
+    # free machine told what to play next (the second list not empty, or the first and fourth both not) with no
+    # sound, the same and another; or started (the first or the fourth list empty)
+    cases += [one(POPEN % 0xFFFFFFFF, 'scmd e 0'),
+              one(p5, 'smove 0 2', 'smove 1 2', 'sm3h 1 6', 'smove 2 2', 'sm3h 2 5', 'scmd e 0'),
+              one(p5, 'smove 0 1', 'smove 1 1', 'sm3h 1 6', 'smove 2 1', 'sm3 2 40 7', 'smove 3 1', 'sm3h 3 5',
+                  'scmd e 0'),
+              one(p5, 'smove 0 1', 'sm3 0 40 5', 'scmd e 0'),
+              one(p5, 'smove 0 1', 'sm3 1 64 1', 'scmd e 0'),
+              one(p5, 'smove 0 1', 'sm3h 1 5', 'sm3 1 40 3', 'scmd e 0'),
+              one(p5, 'smove 0 1', 'sm3h 1 6', 'scmd e 0'),
+              one(p5, 'smove 0 0', 'smove 1 3', 'scmd e 0'),
+              one(p5, 'smove 0 0', 'sscene 8', 'slab x', 'scmd e 0'),
+              one(p5, 'smove 0 3', 'sscene 8', 'slab x', 'scmd e 0'),
+              one(p5, 'sscene 8', 'slab x', 'ssnd 1 0 0', 'scmd e 0')]
+    # The third machine's start (0x00258F5C) called alone: no id; a start held back (+0x64) with a sound and
+    # without; the sound playing already; another one stopped first (its +0x14 true) or not; a start info for
+    # frames above 0; refused; frames below 0
+    start = lambda *ops: one(p5, 'sscene 8', 'slab x', *ops)
+    cases += [start('sm3s 0 ffffffff 0'), start('sm3 0 64 1', 'sm3h 0 6', 'sm3s 0 5 0'),
+              start('sm3 0 64 1', 'sm3s 0 5 0'), start('sm3h 0 5', 'sm3s 0 5 0'),
+              start('sm3h 0 6', 'ssnd 0 1 0', 'sm3s 0 5 0'), start('sm3h 0 6', 'sm3s 0 5 3'),
+              start('ssnd 2 0 0', 'sm3s 0 5 0'), start('sm3s 0 5 ffffffff'), start('sm3s 0 5 7fffffff')]
+    # What the music is (0x0025716C) by its label: none; each of the names it looks for, the code's and the table's
+    # (@n: the n'th of 0x00711EB0, from the player's code.bin); the field's by the sound playing; the room's kind
+    # (0x00709DF8's +0x18) 8, 0x26 or another, or none, then the engine's +0x25; the user parameter's bits; streams
+    label = lambda text, *ops: one(p5, 'sscene 8', 'sid @5 6', 'slab ' + text, *ops, 'sm3s 0 5 0')
+    cases += [label('-'), label('x@0y'), label('@2'), label('a@4'), label('BATTLE_ROOM_FIN'), label('xBATTLE_ROOMx'),
+              label('BOSS'), label('BOSS_CLEAR'), label('BARD'), label('BARD', 'smove 1 0'),
+              label('BARD', 'smove 1 0', 'sm3 1 6a 1'), label('BARD', 'smove 1 0', 'smove 2 0', 'sm3 1 6a 1'),
+              label('BARD', 'smove 1 0', 'smove 2 0', 'sm3 1 6a 1', 'sm3 2 6a 1'),
+              label('x', 'sid @5 5'), label('x', 'sid @5 6'),
+              label('x', 'ssnd 0 0 1'), label('BARD', 'ssnd 0 0 1'),
+              label('x', 'sinfo 4000002 400000'), label('x', 'sinfo 4000002 800000'),
+              label('x', 'sinfo 4000002 c00000'), label('x', 'sscene 26'), label('x', 'sscene 3'),
+              label('x', 'sscene ffffffff'),
+              label('x', 'sscene 3', 'bsing 4000'), label('x', 'sscene 3', 'bsing 4000', 'seng 3'),
+              label('a' * 70), label('x' * 63), label('x' * 64)]
+    # the second node raised from 0: at once with no machine in the first list or only held ones, over 30 frames with
+    # one not held
+    cases += [label('BARD', 'snode 0'), label('BARD', 'smove 1 0', 'snode 0'),
+              label('BARD', 'smove 1 0', 'sm3 1 6a 1', 'snode 0')]
+    # the play by name called alone, its answer compared: no id, a machine of the third list, the first free one told
+    # what to play next, started, refused (still the answer), and none free
+    cases += [one(POPEN % 0xFFFFFFFF, 'sm2p'), one(p5, 'smove 0 2', 'sm3h 0 5', 'sm2p'),
+              one(p5, 'smove 0 1', 'sm2p'), one(p5, 'sscene 8', 'slab x', 'sm2p'),
+              one(p5, 'sscene 8', 'slab x', 'ssnd 2 0 0', 'sm2p'),
+              one(p5, *['smove %d 0' % k for k in range(8)], 'sm2p')]
+    # the play by name with no machine free, and with a machine of the third list that plays nothing
+    cases += [one(p5, *['smove %d 0' % k for k in range(8)], 'scmd e 0'), one(p5, 'smove 0 2', 'scmd e 0')]
     startup_run.run(c, 'startup_sound_commands', cases, waive=SCMD_WAIVE, functions=_scmd_functions())
 
 
@@ -1702,7 +1774,35 @@ SCMD_CALLER = [(0x00296D88, 'failed'), (0x00296D8C, 'held'), (0x00296DE8, 'faile
 # test never fails; and the walk's end is reached only after 0x0052EF04 (a stop) or with a count above 0 and the list
 # empty (as SCMD_EMPTY).
 SCMD_RING = [(0x0025BA08, 'failed'), (0x0025BA0C, 'failed'), (0x0025BA2C, 'held')]
-SCMD_WAIVE = SCMD_EMPTY + SCMD_THREE + SCMD_CALLER + SCMD_RING
+# The walks of 0x0025BCE8, 0x00540568, 0x005405D4 and 0x0054030C end at once only with a count above 0 and the list empty (as
+# SCMD_EMPTY); 0x00297140's first free machine is never at address 0.
+SCMD_EMPTY2 = [(0x0025BD2C, 'held'), (0x00540594, 'held'), (0x00540600, 'held'), (0x002971C0, 'held'),
+               (0x00540334, 'held')]
+# 0x0025BCE8's two callers (0x0025BCAC from command 1, and 0x0025B970) pass the frames 0 and an id that is not
+# 0xFFFFFFFF; 0x00297140 passes the start 0 frames (the direct calls of 0x00258F5C cover the others).
+SCMD_STOPPERS = [(0x0025BCEC, 'held'), (0x0025BD70, 'held')]
+# A handle that holds a sound (0x0057D86C) has one: the id reads' test of the sound against null never fails. And
+# 0x0025716C runs only after a start that succeeded, which leaves the handle holding the sound.
+SCMD_HELD = [(0x0052EF4C, 'failed'), (0x0052EF50, 'held'), (0x00537E28, 'failed'), (0x00537E2C, 'held'),
+             (0x00257FF8, 'failed'), (0x00258000, 'held'), (0x00258FC4, 'failed'), (0x00258FC8, 'held'),
+             (0x00257280, 'held'), (0x00257290, 'failed'), (0x00257298, 'held')]
+# The texts' lengths: a label or a name over 0x40000 characters (counted as empty) is not made up; include's
+# (0x006916F0) needles are the code's and the table's names, none empty and none at the label's address, so its
+# compare never meets a zero inside the range it looks at, and its answer's test of the index against -1 never fails.
+SCMD_TEXT = [(0x002571EC, 'failed'), (0x002571F0, 'run'), (0x002571F8, 'failed'), (0x002571FC, 'run'),
+             (0x00691730, 'failed'), (0x00691734, 'run'), (0x0069173C, 'failed'), (0x00691740, 'run'),
+             (0x00691770, 'failed'), (0x00691774, 'run'), (0x0069177C, 'failed'), (0x006917E4, 'held'),
+             (0x006917EC, 'held'), (0x006917F0, 'held'), (0x006917F4, 'held'), (0x00691800, 'held'),
+             (0x00691810, 'held'), (0x00691814, 'held'), (0x00691818, 'held'), (0x00691820, 'held'),
+             (0x0069182C, 'held'), (0x0069185C, 'failed'), (0x00691860, 'failed'), (0x00691864, 'run')]
+# The second machine keeps three nodes (0x00107018): 0x0029740C's test for a second one never fails.
+SCMD_NODES = [(0x0029742C, 'failed'), (0x00297434, 'failed'), (0x0029743C, 'held')]
+# Command 7 after 0x004EBB28, which always stops at 0x00294404 (not ported); 0x00296D70's test of `which` (see
+# SCMD_CALLER).
+SCMD_AFTER = [(0x00321704, 'run'), (0x00321708, 'run'), (0x00296DF8, 'run'), (0x00296DFC, 'run'),
+              (0x00296E00, 'run')]
+SCMD_WAIVE = SCMD_EMPTY + SCMD_THREE + SCMD_CALLER + SCMD_RING + SCMD_EMPTY2 + SCMD_STOPPERS + SCMD_HELD + \
+    SCMD_TEXT + SCMD_NODES + SCMD_AFTER
 
 
 # The render task's set-up, ported as far as the resource root's load (docs/render-task.md).

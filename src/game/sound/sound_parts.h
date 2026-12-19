@@ -657,6 +657,31 @@ public:
 // The identity matrix at 0x007A96F0 (3 rows of 4; the static initializer 0x005A8630 sets it).
 extern const float kIdentity007A96F0[12];
 
+// An entry of the ring's list (+0x58): a sound the ring keeps track of. Only the members the ring's code reads and
+// writes are here; the entry's size, what makes one and the rest of it are not traced.
+struct RingEntry {
+    // 0x0052EF6C: whether it is in use: +0x109 set, or its handle holding a sound.
+    bool active() const;
+    // 0x0052EF04: whether it is the sound `id`: in use, and `id` is either its handle's sound's (+0xE0 when the
+    // handle holds none) or its +0xE4.
+    bool isSound(uint32_t id) const;
+    // 0x00110DB8: +0x109 cleared, +0xF8 0 and +0xF4 0x00FFFFFF, then its handle's sound stopped over `frames`
+    // (0x00110DDC).
+    void stop(int32_t frames);
+
+    sead::ListNode node;            // +0x00: its place in the ring's list
+    SoundHandle* handle = nullptr;  // +0x24
+    uint32_t mE0 = 0;               // +0xE0
+    uint32_t mE4 = 0;               // +0xE4
+    uint32_t mF4 = 0;               // +0xF4
+    uint32_t mF8 = 0;               // +0xF8
+    uint8_t m109 = 0;               // +0x109
+};
+
+// 0x00110DDC (nw::snd's SoundHandle::Stop): the sound the handle holds stopped over `frames`; nothing when it holds
+// none.
+void stopHandle(SoundHandle& handle, int32_t frames);
+
 // The singleton's +0x40 (0x88 bytes; 0x00106FC4 over 0x0010C428): a ring the play-by-name calls fill.
 class Ring106FC4 : public Part10C428 {
 public:
@@ -666,8 +691,16 @@ public:
     // `ring` is the singleton's +0x40, read only once the id is known.
     static uint32_t startByName(Ring106FC4* ring, const sead::SafeString& name);
     // 0x0025B970: whether the sound `id` may start, by its player and its user parameter (the archive's answers); ported
-    // up to the calls the parameter's bits 0 to 3 lead to (0x00547224, 0x0052EF04, 0x002DF174, 0x0025BCE8).
+    // up to the calls the parameter's bits 2 and 3 lead to (0x00547224, 0x002DF174).
     bool mayStart(uint32_t id);
+    // 0x0025BCAC: the sounds of the list that are the archive's item `name` stopped (stopById); nothing when the
+    // archive has no such item. `ring` is the singleton's +0x40, read only once the id is known.
+    static void stopByName(Ring106FC4* ring, const sead::SafeString& name, int32_t frames);
+    // 0x0025BCE8: each entry of the list walked: one no longer in use is taken out; one that is the sound `id` is
+    // stopped over `frames`, and taken out too when `frames` is 0. Nothing for the id 0xFFFFFFFF.
+    void stopById(uint32_t id, int32_t frames);
+    // An entry from its node (its first member; the list's offset, +0x64, is 0 from the constructor 0x00106FC4).
+    static RingEntry* entryOf(sead::ListNode* node) { return reinterpret_cast<RingEntry*>(node); }
 
     sead::ListImpl list58;      // +0x58
     uint32_t m64 = 0;           // +0x64
@@ -709,22 +742,17 @@ public:
 };
 
 // 0x38 bytes, vtable 0x006F5784 (0x0010B7D8): a node of a tree, with a value, a byte, its parent and a list of its
-// children (their node at +0x30).
-class Node10B7D8 {
+// children (their node at +0x30). Its first members are a ramp's: 0x0029740C sets one with the ramp's 0x0010C7F8.
+class Node10B7D8 : public Ramp {
 public:
     static constexpr uint32_t k3dsSize = 0x38;
-    Node10B7D8(float v, uint8_t b) : m04(v), m08(v), m18(b) { children.offset = 0x30; }   // 0x0010B7D8
+    Node10B7D8(float v, uint8_t b) : Ramp(v), m18(b) { children.offset = 0x30; }   // 0x0010B7D8
     // 0x0010B7A4: `child` goes at the end of the children, with this as its parent.
     void addChild(Node10B7D8* child) {
         children.pushBack(&child->childNode);
         child->parent = this;
     }
 
-    float m04;                    // +0x04
-    float m08;                    // +0x08
-    float m0C = 0.0f;             // +0x0C
-    uint32_t m10 = 0;             // +0x10
-    uint32_t m14 = 0;             // +0x14
     uint8_t m18;                  // +0x18
     Node10B7D8* parent = nullptr; // +0x1C
     sead::OffsetList children;    // +0x20 (its offset 0x30)

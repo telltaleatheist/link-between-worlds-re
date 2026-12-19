@@ -11,6 +11,7 @@
 #include <cstring>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <new>
 #include <sstream>
 #include <string>
@@ -44,6 +45,8 @@
 #include "game/sead/thread.h"
 #include "game/sound/audio_mgr.h"
 #include "game/sound/sound_system.h"
+#include "game/common/object_00709df8.h"
+#include "game/app/engine_singleton.h"
 #include "gfx_image.h"
 #include "gpumem_state.h"
 #include "sound_image.h"
@@ -171,6 +174,28 @@ std::string words(const albw::sound::SystemParams& q) {
         out += (out.empty() ? "" : ",") + hex(w);
     return out;
 }
+}  // namespace
+
+namespace albw {
+namespace sound {
+class LibrarySound {
+public:
+    explicit LibrarySound(uint32_t id_) : id(id_) {}
+    uint32_t id;
+};
+}  // namespace sound
+}  // namespace albw
+
+namespace {
+// startup_soundcmd.py's made-up sounds and ring entries. A sound is its id; an entry's address and its handle's are
+// the original's side's (ENTRIES, ENTRY_HANDLES there).
+constexpr uint32_t kSoundCmdAt = 0x20000000 + 0x6C000;
+constexpr uint32_t kEntries = kSoundCmdAt, kEntrySize = 0x110, kEntryHandles = kSoundCmdAt + 0x480;
+albw::sound::RingEntry gEntries[4];
+albw::sound::SoundHandle gEntryHandles[4];
+uint32_t gEntryCount = 0;
+std::string soundText(const albw::sound::LibrarySound* s);
+uint32_t handleAddr(const albw::sound::SoundHandle* h);
 struct TestLibrary final : albw::sound::SoundLibrary {
     bool archive = false;
     uint32_t id = 0;
@@ -187,7 +212,42 @@ struct TestLibrary final : albw::sound::SoundLibrary {
     }
     uint32_t itemId(const albw::sound::Part10CAAC&, const char* name) override {
         gCalls.push_back("id:" + hex(objtest::soundprep_image::kArchive) + "," + name);
-        return id;
+        const auto own = ids.find(name);
+        return own != ids.end() ? own->second : id;
+    }
+    // 'sid', 'slab' and 'ssnd' (startup_soundcmd.py), and the sounds made up
+    std::map<std::string, uint32_t> ids;
+    bool hasLabel = false;
+    std::string label;
+    uint32_t startResult = 0, v14 = 0, streams = 0;
+    std::vector<std::unique_ptr<albw::sound::LibrarySound>> sounds;
+    albw::sound::LibrarySound* newSound(uint32_t soundId);
+    const char* itemLabel(const albw::sound::Part10CAAC&, uint32_t item) override {
+        gCalls.push_back("lb:" + hex(objtest::soundprep_image::kArchive) + "," + hex(item));
+        return hasLabel ? label.c_str() : nullptr;
+    }
+    uint8_t startSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t item,
+                       const albw::sound::SoundStartInfo* info) override;
+    uint32_t soundId(const albw::sound::LibrarySound& sound) override;
+    bool soundVirtual14(albw::sound::LibrarySound& sound) override {
+        gCalls.push_back("v14:" + soundText(&sound));
+        return v14 != 0;
+    }
+    void stopSound(albw::sound::LibrarySound& sound, int32_t frames) override {
+        gCalls.push_back("sp:" + soundText(&sound) + "," + hex(uint32_t(frames)));
+    }
+    void attachStream(albw::sound::StreamSoundHandle& h, const albw::sound::SoundHandle& from) override {
+        gCalls.push_back("as:" + soundText(from.sound));
+        h.sound = from.sound && streams ? from.sound : nullptr;
+    }
+    void setTrackVolume(albw::sound::LibrarySound& stream, uint32_t mask, float volume, int32_t frames) override {
+        uint32_t bits;
+        std::memcpy(&bits, &volume, 4);
+        gCalls.push_back("tv:" + soundText(&stream) + "," + hex(mask) + "," + hex(bits) + "," + hex(uint32_t(frames)));
+    }
+    void detachStream(albw::sound::StreamSoundHandle& h) override {
+        gCalls.push_back("sd:" + soundText(h.sound));
+        h.sound = nullptr;
     }
     // 'sinfo' (startup_soundcmd.py): any sound's player id and user parameter
     uint32_t playerId = 0xFFFFFFFFu, userParam = 0;
@@ -295,6 +355,42 @@ std::string hex(uint64_t v) {
 }
 
 uint32_t addr(const void* block) { return block ? Heap::address3ds(block) : 0; }
+albw::sound::LibrarySound* TestLibrary::newSound(uint32_t soundId) {
+    sounds.emplace_back(new albw::sound::LibrarySound(soundId));
+    return sounds.back().get();
+}
+uint32_t TestLibrary::soundId(const albw::sound::LibrarySound& sound) { return sound.id; }
+std::string soundText(const albw::sound::LibrarySound* s) { return s ? hex(s->id) : "-"; }
+// A handle's address on the original's side: a third machine's +0x0C or a ring entry's handle.
+uint32_t handleAddr(const albw::sound::SoundHandle* h) {
+    const auto& ms = albw::sound::SoundSystem::sInstance->machine2->machines;
+    for (int32_t i = 0; i < ms.ptrNum; ++i)
+        if (&ms.at(i)->handle == h)
+            return addr(ms.work) + uint32_t(i) * albw::sound::MusicMachine3::k3dsSize + 0xC;
+    for (uint32_t i = 0; i < 4; ++i)
+        if (&gEntryHandles[i] == h)
+            return kEntryHandles + 4 * i;
+    return 0;
+}
+// The start: logged with the start info's words as the original's side reads them, and a new sound in the handle when
+// it starts (none otherwise).
+uint8_t TestLibrary::startSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t item,
+                                const albw::sound::SoundStartInfo* info) {
+    albw::sound::MusicMachine2* m2 = albw::sound::SoundSystem::sInstance->machine2;
+    std::string text = "0";
+    if (info) {
+        const uint32_t w[] = {info->m00, info->m04, uint32_t(info->m08), info->m18, info->m1C, uint32_t(info->m20),
+                              uint32_t(info->m24), uint32_t(info->m28), uint32_t(info->m2C), info->m30, info->m34,
+                              info->m38, info->m3C, info->m3D, info->m44};
+        text.clear();
+        for (uint32_t v : w)
+            text += (text.empty() ? "" : ".") + hex(v);
+    }
+    gCalls.push_back("st:" + hex(&actor == &m2->part64 ? addr(m2) + 0x64 : 0) + "," + hex(handleAddr(&handle)) + "," +
+                     hex(item) + "," + text);
+    handle.sound = startResult == 0 ? newSound(item) : nullptr;
+    return uint8_t(startResult);
+}
 
 // The DSP effects handed to a bus: the effect's block and its parameters (at +0x04 of the first music machine's).
 bool TestLibrary::appendDspReverb(int32_t bus, albw::sound::DspReverb& effect, const albw::sound::DspReverbParameter* p) {
@@ -317,6 +413,81 @@ void TestLibrary::stopAllSounds(albw::sound::SoundPlayer& player, int32_t frames
 uint32_t addrOf(const IDisposer* d) { return d ? d->objectAddress3ds : 0; }
 // The heap a disposer belongs to, as the original reads it: 1 once the disposer is destroyed.
 uint32_t heapOf(const IDisposer& d) { return d.destructed() ? 1 : addrOf(d.disposerHeap); }
+
+// startup_soundcmd.py's after(): the words a command may change, as blocks, and the handles and lists in the calls.
+std::string soundCmdAfter() {
+    albw::sound::SoundSystem* sys = albw::sound::SoundSystem::sInstance;
+    objtest::BlockImage image;
+    const uint32_t sa = sead::Heap::address3ds(sys);
+    image.at(sa + 0x74).u16(0, sys->m74);
+    image.at(sa + 0x74).u16(2, sys->m76);
+    image.at(sa + 0x7F).u8(0, sys->m78[7]);
+    image.at(sa + 0x7F).u8(1, sys->m78[8]);
+    albw::sound::MusicMachine2* m2 = sys->machine2;
+    const auto& ms = m2->machines;
+    const uint32_t slots = sead::Heap::address3ds(ms.work);
+    std::string handles;
+    for (int32_t i = 0; i < ms.ptrNum; ++i) {
+        const albw::sound::MusicMachine3* x = ms.at(i);
+        const uint32_t xa = slots + uint32_t(i) * albw::sound::MusicMachine3::k3dsSize;
+        image.at(xa + 0x10).u8(0, x->startResult);
+        image.at(xa + 0x38).u32(0, x->m38);
+        image.at(xa + 0x40).u32(0, uint32_t(x->m40));
+        image.at(xa + 0x40).u32(4, x->m44[0]);
+        image.at(xa + 0x40).u32(8, x->m44[1]);
+        image.at(xa + 0x60).u16(0, x->m60);
+        image.at(xa + 0x64).u8(0, x->m64[0]);
+        image.at(xa + 0x6C).u8(0, x->m64[8]);
+        handles += (i ? "," : "") + soundText(x->handle.sound);
+    }
+    for (uint32_t e = 0; e < gEntryCount; ++e) {
+        const uint32_t ea = kEntries + kEntrySize * e;
+        image.at(ea + 0xF4).u32(0, gEntries[e].mF4);
+        image.at(ea + 0xF4).u32(4, gEntries[e].mF8);
+        image.at(ea + 0x109).u8(0, gEntries[e].m109);
+    }
+    const albw::sound::Node10B7D8* node = m2->nodes.at(1);
+    const uint32_t na = sead::Heap::address3ds(m2->nodes.work) + albw::sound::Node10B7D8::k3dsSize;
+    image.at(na + 4).f32(0, node->value);
+    image.at(na + 4).f32(4, node->target);
+    image.at(na + 4).f32(8, node->step);
+    image.at(na + 4).u32(0xC, node->frames);
+    std::string summary = "sc:h" + handles;
+    for (uint32_t l = 0; l < 5; ++l) {
+        summary += " L" + std::to_string(l) + "=";
+        bool first = true;
+        for (sead::ListNode* p = m2->lists[l].startEnd.next; p != &m2->lists[l].startEnd; p = p->next)
+            for (int32_t i = 0; i < ms.ptrNum; ++i)
+                if (&ms.at(i)->node == p) {
+                    summary += (first ? "" : ",") + hex(uint32_t(i));
+                    first = false;
+                }
+    }
+    summary += " R=";
+    sead::ListImpl& ring = sys->ring40->list58;
+    for (sead::ListNode* p = ring.startEnd.next; p != &ring.startEnd; p = p->next) {
+        const albw::sound::RingEntry* e = albw::sound::Ring106FC4::entryOf(p);
+        summary += (p == ring.startEnd.next ? "" : ",") + hex(uint32_t(e - gEntries)) + ":" +
+                   soundText(e->handle->sound);
+    }
+    gCalls.push_back(summary);
+    std::ostringstream printed;
+    image.print(printed);
+    return printed.str();
+}
+// '@n' in a name: the n'th (hex) music name of the table at 0x00711EB0.
+std::string musicName(const std::string& spec) {
+    std::string out;
+    for (std::size_t i = 0; i < spec.size(); ++i) {
+        if (spec[i] == '@' && i + 1 < spec.size()) {
+            out += albw::gameTables().musicNames[std::strtoul(spec.substr(i + 1, 1).c_str(), nullptr, 16)];
+            ++i;
+        } else {
+            out += spec[i];
+        }
+    }
+    return out;
+}
 
 // The host's answers, logged in the order the game asks.
 uint64_t tick() {
@@ -955,25 +1126,9 @@ int main() {
             }
             heaps.push_back(root());
         } else if (op == "scmd") {   // a sound command run through the dispatcher (startup_soundcmd.py), then the
-            // words the commands may change
-            albw::sound::SoundSystem* sys = albw::sound::SoundSystem::sInstance;
-            sys->runCommand(uint32_t(n), int32_t(uint32_t(m)));
-            objtest::BlockImage image;
-            const uint32_t sa = sead::Heap::address3ds(sys);
-            image.at(sa + 0x74).u16(0, sys->m74);
-            image.at(sa + 0x74).u16(2, sys->m76);
-            image.at(sa + 0x80).u8(0, sys->m78[8]);
-            const auto& ms = sys->machine2->machines;
-            const uint32_t slots = sead::Heap::address3ds(ms.work);
-            for (int32_t i = 0; i < ms.ptrNum; ++i) {
-                const albw::sound::MusicMachine3* x = ms.at(i);
-                const uint32_t xa = slots + uint32_t(i) * albw::sound::MusicMachine3::k3dsSize;
-                image.at(xa + 0x38).u32(0, x->m38);
-                image.at(xa + 0x6C).u8(0, x->m64[8]);
-            }
-            std::ostringstream printed;
-            image.print(printed);
-            blocks = printed.str();
+            // words the commands may change, and the handles and lists in the calls
+            albw::sound::SoundSystem::sInstance->runCommand(uint32_t(n), int32_t(uint32_t(m)));
+            blocks = soundCmdAfter();
         } else if (op == "smove") {   // third machine n moved to the end of the second machine's list m
             albw::sound::MusicMachine2* m2 = albw::sound::SoundSystem::sInstance->machine2;
             albw::sound::MusicMachine3* x = m2->machines.at(int32_t(n));
@@ -984,12 +1139,17 @@ int main() {
                         break;
                     }
             m2->lists[m].pushBack(&x->node);
-        } else if (op == "sm3") {   // third machine n's +0x38 (m 38) or byte +0x6A (m 6a) set to k
+        } else if (op == "sm3") {   // third machine n's +0x38 (m 38) or +0x40 (40), or its byte at m, set to k
             albw::sound::MusicMachine3* x = albw::sound::SoundSystem::sInstance->machine2->machines.at(int32_t(n));
             if (m == 0x38)
                 x->m38 = uint32_t(k);
+            else if (m == 0x40)
+                x->m40 = int32_t(uint32_t(k));
             else
                 x->m64[m - 0x64] = uint8_t(k);
+        } else if (op == "sm3h") {   // third machine n's handle given a new sound with the id m
+            albw::sound::MusicMachine3* x = albw::sound::SoundSystem::sInstance->machine2->machines.at(int32_t(n));
+            x->handle.sound = gLibrary.newSound(uint32_t(m));
         } else if (op == "sring") {   // the ring's +0x84 (and +0x85)
             albw::sound::Ring106FC4* ring = albw::sound::SoundSystem::sInstance->ring40;
             ring->m84 = uint8_t(n);
@@ -998,9 +1158,55 @@ int main() {
             unsigned long v84 = 0, v85 = 0;
             if (again >> skip >> std::hex >> v84 >> v85)
                 ring->m85 = uint8_t(v85);
-        } else if (op == "sringl") {   // a node at the end of the ring's list at +0x58
-            static sead::ListNode node;
-            albw::sound::SoundSystem::sInstance->ring40->list58.pushBack(&node);
+        } else if (op == "sringl") {   // an entry at the end of the ring's list at +0x58, with a handle
+            std::stringstream again(text);
+            std::string skip;
+            unsigned long h = 0, soundId = 0, e0 = 0, e4 = 0, b = 0;
+            again >> skip >> std::hex >> h >> soundId >> e0 >> e4 >> b;
+            albw::sound::RingEntry& e = gEntries[gEntryCount];
+            albw::sound::SoundHandle& handle = gEntryHandles[gEntryCount];
+            ++gEntryCount;
+            e.handle = &handle;
+            e.mE0 = uint32_t(e0);
+            e.mE4 = uint32_t(e4);
+            e.m109 = uint8_t(b);
+            handle.sound = h ? gLibrary.newSound(uint32_t(soundId)) : nullptr;
+            albw::sound::SoundSystem::sInstance->ring40->list58.pushBack(&e.node);
+        } else if (op == "sid") {   // the archive's item named `word` given the id m
+            gLibrary.ids[musicName(word)] = uint32_t(m);
+        } else if (op == "slab") {   // the archive's label for any item, none for '-'
+            gLibrary.hasLabel = word != "-";
+            gLibrary.label = musicName(word);
+        } else if (op == "ssys") {   // the sound system's byte at n set to m (in its +0x78 bytes)
+            albw::sound::SoundSystem::sInstance->m78[n - 0x78] = uint8_t(m);
+        } else if (op == "sm3s") {   // third machine n started with the id m and the frames k on the second's actor
+            albw::sound::MusicMachine2* m2 = albw::sound::SoundSystem::sInstance->machine2;
+            answer = hex(m2->machines.at(int32_t(n))->start(m2->part64, uint32_t(m), int32_t(uint32_t(k))) ? 1 : 0);
+            blocks = soundCmdAfter();
+        } else if (op == "sm2p") {   // the second machine's play by name with the name at 0x00711FB0: the machine's index
+            albw::sound::MusicMachine2* m2 = albw::sound::SoundSystem::sInstance->machine2;
+            const albw::sound::MusicMachine3* got =
+                m2->playByName(sead::SafeString(albw::gameTables().soundName00711FB0));
+            answer = "-";
+            for (int32_t i = 0; i < m2->machines.size(); ++i)
+                if (m2->machines.at(i) == got)
+                    answer = hex(uint32_t(i));
+            blocks = soundCmdAfter();
+        } else if (op == "snode") {   // the second machine's second node's value, as the float with bits n
+            float v;
+            const uint32_t bits = uint32_t(n);
+            std::memcpy(&v, &bits, 4);
+            albw::sound::SoundSystem::sInstance->machine2->nodes.at(1)->value = v;
+        } else if (op == "ssnd") {   // a start's result, the virtual +0x14's answer, and whether sounds are streams
+            gLibrary.startResult = uint32_t(n);
+            gLibrary.v14 = uint32_t(m);
+            gLibrary.streams = uint32_t(k);
+        } else if (op == "sscene") {   // the object at 0x00709DF8 with +0x18 the byte n, or none (ffffffff)
+            static albw::Object00709DF8 scene;
+            scene.m18 = int8_t(uint8_t(n));
+            albw::Object00709DF8::sInstance = uint32_t(n) == 0xFFFFFFFFu ? nullptr : &scene;
+        } else if (op == "seng") {   // the engine singleton's byte +0x25
+            albw::EngineSingleton::sInstance->m25 = uint8_t(n);
         } else if (op == "sinfo") {   // the archive's answers for any sound: its player id and user parameter
             gLibrary.playerId = uint32_t(n);
             gLibrary.userParam = uint32_t(m);

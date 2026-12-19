@@ -28,6 +28,25 @@ public:
     explicit MusicMachine3(MusicMachine2* owner_);
     void reset();   // 0x00109DE4
 
+    // 0x00537E04: whether its handle holds the sound `id`.
+    bool plays(uint32_t id) const;
+    // 0x00257FC4: the archive's item `name` asked for next (+0x40, with `frames` at +0x48), unless it is the sound
+    // playing already, when nothing is waiting (+0x40 -1).
+    void playNext(const sead::SafeString& name, int32_t frames);
+    // 0x00258E74: the archive's item `name` started on `actor` (start); false at once when the archive has no item
+    // of that name.
+    bool startByName(Part10C428& actor, const sead::SafeString& name, int32_t frames);
+    // 0x00258F5C: the sound `id` started on `actor` and held by the handle, with a start info when `frames` is above
+    // 0; then, once started, its kind found from its label (classify). False when not started or already playing.
+    bool start(Part10C428& actor, uint32_t id, int32_t frames);
+    // 0x0025716C: what the music `id` just started is, from its label and the archive's user parameter, as bits of
+    // +0x38 (docs/sound.md, "The music's kinds"); then its stream's tracks set: those of +0x60 to full volume, the
+    // rest to silence, and +0x60 back to 1.
+    void classify(uint32_t id);
+    // 0x00258038: the tracks of `mask` of the stream the handle holds moved to `volume` over `frames`; nothing when
+    // it holds no stream.
+    void setTrackVolume(uint32_t mask, float volume, int32_t frames);
+
     void enter00258998();
     void enter00258830();
     void enter00257E5C();
@@ -49,8 +68,8 @@ public:
 
     sead::ListNode node;                 // +0x00: its place in the second machine's lists
     MusicMachine2* owner;                // +0x08
-    uint32_t m0C = 0;                    // +0x0C
-    uint8_t m10 = 0xFF;                  // +0x10
+    SoundHandle handle;                  // +0x0C: the music it plays
+    uint8_t startResult = 0xFF;          // +0x10: the library's answer to its last start (0: started)
     StateMgr<MusicMachine3> state;       // +0x14
     uint32_t m38 = 0;                    // +0x38
     uint32_t m3C = 0;                    // +0x3C
@@ -82,6 +101,20 @@ public:
     // a held +0x6A kept when `keepHeld`) stopped; `which` -1 for any. Ported up to the first machine it stops: the
     // calls there are not ported, and the program stops. Returns whether one was stopped.
     bool stopMachines(uint32_t mask, int32_t which, int32_t arg, int32_t keepHeld);
+    // 0x00297140: the music named `name` played by a third machine: the one in the third list playing it already, or
+    // the one in the second list playing it or about to; else the first free one (the fifth list) told to play it
+    // and moved to the second list. Null when none is free. A free machine whose start fails stays free and is
+    // still answered.
+    MusicMachine3* playByName(const sead::SafeString& name);
+    // 0x00540568: the machine of the third list whose handle holds the sound `id`, or null.
+    MusicMachine3* findPlaying(uint32_t id);
+    // 0x005405D4: the machine of the second list that plays `id` or waits to (+0x40), or null.
+    MusicMachine3* findPlayingOrNext(uint32_t id);
+    // 0x0054030C: whether a machine of the first list is not held (its +0x6A clear).
+    bool anyUnheld();
+    // 0x0029740C: the second node of the tree (+0x164's) set to 1.0, over 30 frames when a machine of the first list
+    // is not held and at once otherwise.
+    void raiseNode();
 
     sead::ObjArray<MusicMachine3> machines;        // +0x000
     sead::OffsetList lists[5];                     // +0x014 (their offsets 0)
@@ -119,6 +152,9 @@ public:
     // 0x0025B1B4: the heap emptied, the reverb's and the delay's parameters set, each effect built and handed to its
     // bus when its work buffer fits.
     void startEffects();
+
+    // 0x00259384: does nothing (given the name of the music the second machine was told to play).
+    void playByName(const sead::SafeString& name) { (void)name; }
 
     void execute0025B618();
     void execute00259350();

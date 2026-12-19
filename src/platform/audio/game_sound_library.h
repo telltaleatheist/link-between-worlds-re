@@ -58,6 +58,7 @@ public:
     uint32_t itemId(const albw::sound::Part10CAAC& data, const char* name) override;
     uint32_t soundPlayerId(const albw::sound::Part10CAAC& data, uint32_t id) override;
     uint32_t soundUserParam(const albw::sound::Part10CAAC& data, uint32_t id) override;
+    const char* itemLabel(const albw::sound::Part10CAAC& data, uint32_t id) override;
     void loadData(albw::sound::Part10CAAC& data, uint32_t id) override;
     int32_t saveHeapState(albw::sound::Part10B64C& player) override;
     bool appendDspReverb(int32_t bus, albw::sound::DspReverb& effect,
@@ -81,6 +82,14 @@ public:
     void setUpPlayer(albw::sound::Part10B64C& player, const albw::sound::PlayerSetup& setup) override;
     void makeSoundHeap(albw::sound::Part10B64C& player, uint32_t size, sead::Heap* heap) override;
     void stopAllSounds(albw::sound::SoundPlayer& player, int32_t frames) override;
+    uint8_t startSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
+                       const albw::sound::SoundStartInfo* info) override;
+    uint32_t soundId(const albw::sound::LibrarySound& sound) override;
+    bool soundVirtual14(albw::sound::LibrarySound& sound) override;
+    void stopSound(albw::sound::LibrarySound& sound, int32_t frames) override;
+    void attachStream(albw::sound::StreamSoundHandle& handle, const albw::sound::SoundHandle& from) override;
+    void setTrackVolume(albw::sound::LibrarySound& stream, uint32_t mask, float volume, int32_t frames) override;
+    void detachStream(albw::sound::StreamSoundHandle& handle) override;
     uint32_t sound3DWorkSize(albw::sound::Part10C51C& manager) override;
     bool startSound3D(albw::sound::Part10C51C& manager, void* work, uint32_t size) override;
 

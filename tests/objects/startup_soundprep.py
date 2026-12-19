@@ -65,10 +65,11 @@ class SoundPrep:
         self.hooks, self.patched = [], {}
         self.answers = None
         self.players = 0
+        self.ids = {}   # names given their own id (startup_soundcmd.py's 'sid')
 
     def reset(self):
         self.close()
-        self.answers, self.players = None, 0
+        self.answers, self.players, self.ids = None, 0, {}
 
     def close(self):
         for h in self.hooks:
@@ -114,8 +115,9 @@ class SoundPrep:
         o = self.orig
         if not o.reg(0):
             return
-        o.calls.append('id:%x,%s' % (o.reg(0), o.cstr(o.reg(1))))
-        o.ret(self.answers['id'])
+        name = o.cstr(o.reg(1))
+        o.calls.append('id:%x,%s' % (o.reg(0), name))
+        o.ret(self.ids.get(name, self.answers['id']))
         o.uc.reg_write(o.A.UC_ARM_REG_PC, o.uc.reg_read(o.A.UC_ARM_REG_LR))
 
     def on_load(self):

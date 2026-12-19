@@ -237,11 +237,11 @@ inline void part10C428(BlockImage& img, W w, const Part10C428& p, uint32_t vtabl
 
 inline void node10B7D8(BlockImage& img, W w, const Node10B7D8& n) {
     w.u32(0, 0x006F5784);
-    w.f32(4, n.m04);
-    w.f32(8, n.m08);
-    w.f32(0xC, n.m0C);
-    w.u32(0x10, n.m10);
-    w.u32(0x14, n.m14);
+    w.f32(4, n.value);
+    w.f32(8, n.target);
+    w.f32(0xC, n.step);
+    w.u32(0x10, n.frames);
+    w.ptr(0x14, n.onDone);
     w.u8(0x18, n.m18);
     w.ptr(0x1C, n.parent);
     offsetList(img, w, 0x20, n.children);
@@ -251,8 +251,8 @@ inline void node10B7D8(BlockImage& img, W w, const Node10B7D8& n) {
 inline void machine3(BlockImage& img, W w, const MusicMachine3& m) {
     listNode(img, w, 0, m.node);
     w.ptr(8, m.owner);
-    w.u32(0xC, m.m0C);
-    w.u8(0x10, m.m10);
+    w.ptr(0xC, m.handle.sound);
+    w.u8(0x10, m.startResult);
     stateMgr(img, w.sub(0x14), m.state, kM3, kM3Exit);
     w.u32(0x38, m.m38);
     w.u32(0x3C, m.m3C);

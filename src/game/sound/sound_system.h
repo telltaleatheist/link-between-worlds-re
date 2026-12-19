@@ -42,6 +42,10 @@ public:
     void runCommand(uint32_t index, int32_t arg);
     // 0x00587FCC: the id of the archive's item named `name`, 0xFFFFFFFF when none.
     uint32_t itemId(const sead::SafeString& name);
+    // 0x005883F8: whether the archive has no item named `name`.
+    bool lacksItem(const sead::SafeString& name);
+    // 0x00588154: the archive's label for item `id`, null when it has none.
+    const char* itemLabel(uint32_t id);
     // 0x005883B0: the player id of the archive's sound `id`, 0xFFFFFFFF when none.
     uint32_t soundPlayerId(uint32_t id);
     // 0x00588174: the user parameter of the archive's sound `id` (0xFFFFFFFF when it has none, 0 when no such sound).
@@ -50,6 +54,16 @@ public:
     bool stopMusic(int32_t arg);
     // 0x00296A38 (falling into 0x00296A40): the second machine's markListed.
     void markMachines();
+    // 0x004EBB28: the music named `name` played by the second machine (0x00294404, with `word`), then the first
+    // machine's playByName.
+    void playMusicRow(const sead::SafeString& name, uint32_t word);
+    // 0x004EC4FC: the first machine asked for the music the room has (0x0053900C), and that played by the second
+    // machine (0x00294404) with `arg`.
+    void playRoomMusic(int32_t arg, int32_t r2);
+    // 0x004EB4A4: with +0x7B clear, +0x7F set; otherwise the music stopped (0x002972A0) at once.
+    void stopMusicNow();
+    // 0x004EA120 (a jump to 0x00297140): the second machine's playByName.
+    MusicMachine3* playMusic(const sead::SafeString& name);
     // 0x0048CD04: Part1095EC::appendEffect on +0x30.
     bool appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* heap);
 
