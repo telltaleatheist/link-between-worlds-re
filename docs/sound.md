@@ -756,7 +756,7 @@ function it calls that is not ported; there ours stops the program naming it, as
 
 | Index | Command | What it does before its stop | Stops at (system) |
 |---|---|---|---|
-| 0 | `0x003217B0` | an argument below 0x47: the name at that index of `0x00711FC8`, its id from the archive (`0x00587FCC`: the archive player's data manager, `SoundLibrary::hasArchive` and `itemId`); an id of 0xFFFFFFFF ends it; then the ring (+0x40) checks whether it may start (`0x0025B970`, below) | `0x002DEB34` when it may (the ring's next free slot); in the check, `0x002DF174` by the sound's user parameter (its bit 2 asks the sound system's pool, `0x00547224`, ALBW-181) |
+| 0 | `0x003217B0` | an argument below 0x47: the name at that index of `0x00711FC8`, its id from the archive (`0x00587FCC`: the archive player's data manager, `SoundLibrary::hasArchive` and `itemId`); an id of 0xFFFFFFFF ends it; then the ring (+0x40) checks whether it may start (`0x0025B970`, below) | `0x0025BDE0` when it may (the rest of `0x0025BDA4`: a free entry taken and begun); in the check, `0x002DF174` by the sound's user parameter (its bit 2 asks the sound system's pool, `0x00547224`, ALBW-181) |
 | 1 | `0x00321738` | an argument below 0x47: the ring's sounds of that name stopped (`0x0025BCAC`, below, ALBW-163) | none |
 | 2 | `0x0032181C` | an argument up to 12; 0 asks the first music machine for the room's music (`0x00539000`, ALBW-126), the others copy row n's name of `0x007120E4` into a 64-character string; nothing when the name plays already (`0x00540A70`); otherwise, when the second machine is busy (`0x00540980`, below) and the row's +4 is 0 or more, the music stopped as command 3 stops it with that many frames, then the name played over the row's +8 frames (`0x00259354`: the second machine's play with no marks, then the first machine's `0x00259384`, nothing) | none |
 | 3 | `0x00321800` | an argument of 0 or more: `0x00297298`, the second music machine's stop of its third machines (`0x00296D70`, all of them, any music, the held ones kept, over the argument's frames; below, ALBW-177) | none |
@@ -815,8 +815,8 @@ it reads the sound's user parameter (`0x00588174`: `0x00569884` into `0x0056CDA0
 after the mask at +0x14 of the sound's info, -1 when absent, 0 when the id is not a sound) and acts on its bits: bit 2
 asks the singleton (`0x00547224`; not 0 refuses), else bit 0 with the ring's list not empty asks each sound in it
 (`0x0052EF04`; one that answers refuses); then bit 3 tells the singleton (`0x002DF174`), else bit 1 has the ring stop
-the sound's entries at once (`0x0025BCE8` with 0 frames, below); and it answers 1. `0x00547224`, `0x002DF174` and the
-start that follows (`0x002DEB34`) are where ours stops.
+the sound's entries at once (`0x0025BCE8` with 0 frames, below); and it answers 1. `0x002DF174` and the rest of
+`0x0025BDA4` after the check (`0x0025BDE0` on) are where ours stops.
 Both archive reads first offer their answer to a hook object at the archive's +8 (nw::snd's parameters hook) when it is
 there and on: ours has none (whether the game sets one is not checked).
 
@@ -1141,9 +1141,12 @@ Otherwise the +0x44 object's virtual +0x2C decides; its class is not traced, so 
 - BardSong (`0x00257A68`, the kinds at `0x00693814` and `0x00693810`): it needs both actors. The second is kept only
   when its class is the one sead's run-time type at `0x006F64F4` names (on the PC a `dynamic_cast` to
   `Actor006F64F4`). With +0x44 set, once (bit 1), track 2 is silenced over 15 frames when either actor counts. With it
-  clear, once (bit 2), track 2 comes back over 60 frames. Then it gives the second actor its sound (`0x001507D8`,
-  not ported: the actors' sound start). The rest of BardSong waits for that: the two sound records it makes
-  (`0x0010A464`, `0x0025B84C`) and the stream track calls (`0x0040EBA8`, `0x0040EE34`) from what they hold.
+  clear, once (bit 2), track 2 comes back over 60 frames. Then it gives both actors its sound (the actors' sound
+  start `0x001507D8`, below: the second actor with the first record, then the first with the second), and for each
+  record that took an entry it sends the two floats at the entry's sound +0x38 and +0x3C to the stream's tracks
+  (`0x0040EBA8`, `0x0040EE34`; 0.0 each for a record with no entry), the second machine's handle attached around each
+  call. Then both records are dropped (`0x0025B84C`). The sound's name is read from the player's code.bin
+  (`0x00257E44`).
 
 **Race** (`0x0025915C`): in step 0, once the race's fraction (`0x00523958`) reaches 0.75 (its bits as signed words),
 track 2 goes to full over 60 frames and the step moves on.
@@ -1194,8 +1197,8 @@ The music's own volume is the second machine's third ramp (`0x00294F4C`).
 too when the field's 16th name is not playing. The start (`0x004EC988`) does nothing with no Link object or when
 Link's +0x14's +0x42 is 0x62. Otherwise it asks the ring (`0x0025BAAC`, `0x0025BAE4`). The ring refuses unless its
 +0x84 is set, or the sound's player is 3, or 5 to 7 with +0x85 set. It then restarts the list's entry that is the
-sound (`0x001E0090`) or takes a free one (`0x002DEB34`). Neither is ported: both stop, and the record's taking of
-the entry after them (`0x0025B6A8`, `0x0025B74C`) waits with them.
+sound (`0x001E0090`) or takes a free one (`0x002DEB34`), and the record takes the entry (`0x0025B6A8`,
+`0x0025B74C`); "The sound entries" below has them.
 
 When the record has an entry, Castle and Hera set its volume (`0x0025B838`, `0x001E0634`): 0.5 + 0.08 (Hera 0.05)
 per +0x4C, held to 0.5 to 1.0, the product rounded first. The music is then held at 1.0 less 0.7 of it while +0x4C
@@ -1241,7 +1244,70 @@ Past these the port stops (FIX (A); docs/fixes.md has the evidence).
 - the music playing, busy, held, waiting;
 - Link's values.
 
-The waivers say what no caller reaches. Among them is the record's taking of an entry, which waits for ALBW-182.
+The waivers say what no caller reaches.
+
+### The sound entries, ported (ALBW-182)
+
+In `src/game/sound/sound_entries.cpp`, tested against the original's code. A sound the game plays on its own (not the
+music's machines) goes through an entry: one of the 0x80 entries of the sound system's +0x3C pool (`0x00107AF8`),
+0x138 bytes each on the 3DS.
+
+**The pool.** `0x002DEB34` takes the first free entry (none when all are out); `0x002DEAC8` resets one (`0x001E01C4`)
+and gives it back. An entry still in a list (its first node linked) is not given back at all, so a free entry is
+never in a list; the takers (the ring, an object's start) still test the entry they get and try the next.
+
+**An entry's hold** (`0x001E0090`, `0x001E0628` with +0x110 set, both into `0x001E0098`). It notes whether the id
+changed (+0x111), keeps the id at +0xE0 (and +0xE4 the first time), holds the sound on the handle given (its own at +0x20
+by default) through the library (`0x00409100`), and keeps the answer at +0x30. The first time (+0x108 clear) it joins
+the sound's group: the one the +0x48 pool has for the id (`0x00379AEC`), or a new one when the sound's user parameter
+has 0x40 (marked 0x10) or 0x20 (marked 4). It answers whether the hold worked.
+
+**An entry's begin** (`0x001E035C` into `0x001E0364`) does the same for a sound that starts now. An id of -1 does
+nothing. The archive's word for the sound (`0x00588194`, the second user parameter) gives the byte kept at +0xE8 and
++0xEC, a count and a kind. A sound the system keeps (`0x00588250`) goes straight to the +0x44 list. Otherwise the
+group is found, or made by the user parameter's 0x20 (marked 4) and 0x80 (marked 8) and by the word's count (marked
+1, kept at the group's +0x2C) and kind (marked 2, at +0x2E). With no group the entry is kept by the +0x4C pool
+(`0x004EB380`) and listed; a group whose marks have 1, 2 or 8 keeps it off the list. It answers 1 unless +0x10B is set
+and the sound started.
+
+**The groups** (`0x00107E6C`, 0x20 of them). `0x003223B8` marks a group. Mark 0x10 also names it: the format at
+`0x00322458` (read from the player's code.bin) over the sound's label, whose id it keeps. A sound with no label faults
+in the original's formatter, and ours stops there. Adding an entry that is already in a group (`0x00322274`) stops it
+instead.
+
+**The sound objects** (the +0x38 pool, 0x60 of them, 0x50 bytes). An actor's object is taken with `0x00297674`
+(its +0x38 set to the actor's +0x2CC) and given back with `0x00297574`, which first stops its sounds (`0x0019A848`). An
+object's start (`0x00199C7C`) refuses when its +0x4A or +0x49 is clear or the id is -1, or when +0x4B is set and the player is not 5
+to 7. It uses the last of its entries that plays the sound, or takes a free one. It holds the sound there (kept with a
+handle given), answers the entry's +0x30 (at most 0x15) when asked, and for a new entry lists it and sets its +0x128
+and +0x130 from the object's +0x40 and +0x44, unless the user parameter has 0x40000000. The record given takes the
+entry. A failed hold gives a new entry back and drops the record.
+
+**An actor's sound** (`0x001507D8`). It takes the actor's object (+0x3F4) the first time, puts it at the actor's
+position (+0x3D0), starts the sound by name there, and on success lists a new object in the actor's +0x3F8 list and
+gives the entry to the record. A new object whose start fails is given back.
+
+**The records** (`0x0010A464`: BardSong's two, the first machine's +0x78). A record takes an entry
+(`0x0025B6A8`), dropping the one it had. With +0x14 bit 2 it passes its player (+0x20) to the entry (`0x001E0018`,
+players 2 to 10). `0x0025B70C` drops it, `0x0025B74C` passes command 0x0B to its entry's sound, and its destructor
+(`0x0025B84C`, the vtable's slot 0) drops it.
+
+**The entry's fifth ramp** (`0x001DF7F0`) sets its sound's float at +0xE0 (`0x0040E1B0`).
+
+**On the PC.** The archive's word (`0x005699DC`), the hold, the floats at +0xD8 and +0xE0, and the stream tracks are
+`SoundLibrary` calls; on the PC each is a stop, like the other sound calls (below). Null reads are FIX (A) stops at
+the original's faulting instruction.
+
+**Tests.** startup_sound_commands calls each function alone with the entry ops (`sehold`, `sebegin`, `sring1`,
+`segive`, `setake`, `sostart`, `sostop`, `soget`, `soback`, `sasnd`, `srtake`, `srdrop`, `srcmd`, `sgmark`; `sobj`,
+`srecw`, `sebyte`, `sapos` and `ssp30` set the state) over drawn states:
+- the pool, the groups and the objects run out;
+- each user parameter bit and archive word field, alone and together;
+- entries given back while listed, held twice, kept by a record;
+- the players at and past each end;
+- BardSong whole, and the dungeon handlers on to the ring's start.
+
+The pools' entries are compared by slot after each op.
 
 ## The library on the PC (ALBW-146)
 

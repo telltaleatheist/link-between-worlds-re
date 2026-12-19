@@ -254,7 +254,7 @@ bool MusicMachine3::waiting() const {
     return m64[0] == 0 && int32_t(m44[0]) > 0;
 }
 
-// 0x0025BDA4, up to its check.
+// 0x0025BDA4, up to its check (0x0025BDE0 on, the take of a free entry and the start, is not ported).
 uint32_t Ring106FC4::startByName(Ring106FC4* ring, const sead::SafeString& name) {
     const uint32_t id = SoundSystem::sInstance->itemId(name);
     if (id == 0xFFFFFFFFu)
@@ -263,7 +263,7 @@ uint32_t Ring106FC4::startByName(Ring106FC4* ring, const sead::SafeString& name)
         originalFaults(0x0025B97C, "no ring");
     if (!ring->mayStart(id))
         return 0;
-    notPorted(0x002DEB34);   // the next free slot of the ring's player
+    notPorted(0x0025BDE0);
 }
 
 // 0x0025B970, up to the calls its sound's user parameter leads to.
@@ -309,7 +309,7 @@ void Ring106FC4::stopById(uint32_t id, int32_t frames) {
         return;
     for (sead::ListNode* n = list58.startEnd.next; n != &list58.startEnd;) {
         sead::ListNode* next = n->next;
-        RingEntry* e = entryOf(n);
+        Entry109A64* e = entryOf(n);
         bool remove = !e->active();
         if (!remove && e->isSound(id)) {
             e->stop(frames);
@@ -322,7 +322,7 @@ void Ring106FC4::stopById(uint32_t id, int32_t frames) {
 }
 
 // 0x0052EF6C
-bool RingEntry::active() const {
+bool Entry109A64::active() const {
     if (m109 != 0)
         return true;
     if (!handle)
@@ -331,32 +331,12 @@ bool RingEntry::active() const {
 }
 
 // 0x0052EF04
-bool RingEntry::isSound(uint32_t id) const {
+bool Entry109A64::isSound(uint32_t id) const {
     if (!active())
         return false;
-    uint32_t own = mE0;
-    if (handle && handle->attached())
-        own = soundLibrary().soundId(*handle->sound);
-    else if (!handle)
-        originalFaults(0x0057D86C, "an entry with no handle");
-    return own == id || mE4 == id;
-}
-
-// 0x0052EF04, for the pool's entries.
-bool Entry109A64::isSound(uint32_t id) const {
-    bool inUse = m108[1] != 0;   // +0x109
-    if (!inUse) {
-        if (!handle)
-            originalFaults(0x0057D86C, "an entry with no handle");
-        inUse = handle->attached();
-    }
-    if (!inUse)
-        return false;
     uint32_t own = uint32_t(mE0);
-    if (handle && handle->attached())
+    if (handle->attached())
         own = soundLibrary().soundId(*handle->sound);
-    else if (!handle)
-        originalFaults(0x0057D86C, "an entry with no handle");
     return own == id || uint32_t(mE4) == id;
 }
 
@@ -371,7 +351,7 @@ bool Pool107AF8::anyIsSound(uint32_t id) {
 }
 
 // 0x00110DB8, falling into 0x00110DDC.
-void RingEntry::stop(int32_t frames) {
+void Entry109A64::stop(int32_t frames) {
     if (m109 != 0)
         m109 = 0;
     mF8 = 0;

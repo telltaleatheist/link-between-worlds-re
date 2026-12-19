@@ -80,7 +80,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sead/random.cpp', 'src/game/sead/resource_mgr.cpp', 'src/game/sead/archive_res.cpp', 'src/game/sead/szs_decompressor.cpp', 'src/game/common/lz_leaves.cpp', 'src/game/sead/safe_string.cpp',
         'src/game/sead/task.cpp', 'src/game/sead/task_mgr.cpp', 'src/game/sead/task_scene.cpp',
         'src/game/sead/thread.cpp',
-        'src/game/common/state_mgr.cpp', 'src/game/sound/music_machines.cpp', 'src/game/sound/sound_parts.cpp', 'src/game/sound/sound_commands.cpp', 'src/game/sound/music_choice.cpp', 'src/game/sound/music_machine2.cpp', 'src/game/sound/music_machine3_frames.cpp', 'src/game/sound/music_machine1_dungeons.cpp', 'src/game/common/actors.cpp', 'src/game/common/object_00709df8.cpp',
+        'src/game/common/state_mgr.cpp', 'src/game/sound/music_machines.cpp', 'src/game/sound/sound_parts.cpp', 'src/game/sound/sound_commands.cpp', 'src/game/sound/music_choice.cpp', 'src/game/sound/music_machine2.cpp', 'src/game/sound/music_machine3_frames.cpp', 'src/game/sound/music_machine1_dungeons.cpp', 'src/game/sound/sound_entries.cpp', 'src/game/common/actors.cpp', 'src/game/common/object_00709df8.cpp',
         'src/game/common/world_objects.cpp', 'src/game/demo/demo.cpp', 'src/game/crt/runtime_leaves.cpp',
         'src/game/common/bit_flags.cpp', 'src/game/globals/globals.cpp',
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',

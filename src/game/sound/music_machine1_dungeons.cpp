@@ -274,7 +274,7 @@ void SoundSystem::startRecordNamed(SoundSystem* system, const sead::SafeString& 
         return;
     if (!system)
         originalFaults(0x004EC9B8, "no sound system");
-    RingEntry* e = Ring106FC4::startByIdNamed(system->ring40, name);
+    Entry109A64* e = Ring106FC4::startByIdNamed(system->ring40, name);
     if (!e || !record)
         return;
     record->take(e);
@@ -350,7 +350,7 @@ bool MusicMachine2::pending(const sead::SafeString& name) {
 }
 
 // 0x0025BAAC
-RingEntry* Ring106FC4::startByIdNamed(Ring106FC4* ring, const sead::SafeString& name) {
+Entry109A64* Ring106FC4::startByIdNamed(Ring106FC4* ring, const sead::SafeString& name) {
     const uint32_t id = system(0x0025BABC).itemId(name);
     if (id == 0xFFFFFFFFu)
         return nullptr;
@@ -359,8 +359,8 @@ RingEntry* Ring106FC4::startByIdNamed(Ring106FC4* ring, const sead::SafeString& 
     return ring->startById(id);
 }
 
-// 0x0025BAE4, up to the entry's start.
-RingEntry* Ring106FC4::startById(uint32_t id) {
+// 0x0025BAE4
+Entry109A64* Ring106FC4::startById(uint32_t id) {
     if (m84 == 0) {
         const uint32_t player = system(0x005883B4).soundPlayerId(id);
         if (player != 0x04000003u) {
@@ -371,15 +371,38 @@ RingEntry* Ring106FC4::startById(uint32_t id) {
                 return nullptr;
         }
     }
+    Entry109A64* e = nullptr;
     if (list58.count != 0)
         for (sead::ListNode* n = list58.startEnd.next; n != &list58.startEnd; n = n->next)
-            if (entryOf(n)->isSound(id))
-                notPorted(0x001E0090);   // the entry restarted with the sound
-    notPorted(0x002DEB34);   // a free entry of the sound system's pool
+            if (entryOf(n)->isSound(id)) {
+                e = entryOf(n);   // the first that is
+                break;
+            }
+    bool fresh = false;
+    if (!e) {
+        e = system(0x002DEB34).takeEntry();
+        if (!e)
+            return nullptr;
+        while (e->node00.next != nullptr || e->node00.prev != nullptr) {
+            system(0x002DEAC8).giveBackEntry(e);
+            e = system(0x002DEB34).takeEntry();
+            if (!e)
+                return nullptr;
+        }
+        fresh = true;
+    }
+    if (!e->hold(this, id)) {   // 0x001E0090
+        if (fresh)
+            system(0x002DEAC8).giveBackEntry(e);
+        return nullptr;
+    }
+    if (fresh)
+        list58.pushBack(&e->node00);
+    return e;
 }
 
 // 0x001E0634. +0x100 below `volume` is an ordered compare (blo): a NaN on either side is not below.
-void RingEntry::setVolume(float volume, int32_t frames) {
+void Entry109A64::setVolume(float volume, int32_t frames) {
     if (m108 == 0 && m100 < volume)
         return;
     if (m110 == 0) {
@@ -400,9 +423,6 @@ void Part10A464::setVolume(float volume, int32_t frames) {
     if (entry)
         entry->setVolume(volume, frames);
 }
-
-void Part10A464::take(RingEntry*) { notPorted(0x0025B6A8); }
-void Part10A464::command0B(int8_t) { notPorted(0x0025B74C); }
 
 }  // namespace sound
 }  // namespace albw

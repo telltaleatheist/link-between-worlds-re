@@ -17,7 +17,11 @@
 #include "game/sound/sound_library.h"
 
 namespace albw {
+class Actor;
 namespace sound {
+
+class Entry109A64;
+class Part10A464;
 
 class AudioMgr;
 class EffectHolder;
@@ -127,6 +131,12 @@ public:
 // 0x84 bytes (vtable 0x006F0268, a second at +0x58; 0x0010C484), over Part10C428.
 class Part10C484 : public Part10C428 {
 public:
+    // 0x00408794 (nw::snd's Sound3DActor::SetPosition by its shape: not checked): +0x74 to +0x7C become the step
+    // from the last position (unless +0x80 is set), the position (+0x68 to +0x70) becomes `p`, and +0x80 is cleared.
+    void setPosition(const float (&p)[3]);
+    // 0x004087F0: the position and step set to 0, and +0x80 set.
+    void resetPosition();
+
     uint32_t m5C = 0;      // +0x5C
     uint32_t m60 = 0;      // +0x60
     uint32_t m64 = 0;      // +0x64
@@ -141,6 +151,10 @@ public:
 class Part109994 {
 public:
     static constexpr uint32_t k3dsSize = 0x88;
+    // Its virtual slots +0x18 (0x0040878C) and +0x1C (0x004087E8): its part's setPosition and resetPosition.
+    void setPosition(const float (&p)[3]) { part.setPosition(p); }
+    void resetPosition() { part.resetPosition(); }
+
     Part10C484 part;       // +0x04
 };
 
@@ -152,13 +166,29 @@ public:
     explicit Entry109994(uint32_t address3ds);
     ~Entry109994();
 
+    // 0x00199C7C: the sound `id` started for its actor (docs/sound.md, "The sound entries"): its own entry that is
+    // the sound (the last of its list), or one taken from the singleton's +0x3C, given to `record` and held through
+    // its part (0x001E0090; with `handle`, kept on it: 0x001E0628); a new entry joins its list once held. `*out`,
+    // when given, is the hold's answer, 0x15 at most. Null when it may not start (+0x4A clear, the id 0xFFFFFFFF,
+    // +0x49 clear, or with +0x4B the sound's player not 5 to 7), no entry is free, or the hold failed.
+    Entry109A64* startSound(uint32_t id, Part10A464* record, SoundHandle* handle, int32_t* out);
+    // 0x0019AA88: startSound with no handle and no answer.
+    Entry109A64* startSound(uint32_t id, Part10A464* record) { return startSound(id, record, nullptr, nullptr); }
+    // 0x0019A848: with +0x48 set, its entries unpaused (0x001E05CC with 5), then each stopped over 5 frames; with it
+    // clear, each entry whose sound's user parameter has 0x08000000, or that is in use with +0x10A set, stopped at
+    // once; either way taken off its list when stopped at once. Then +0x38, +0x3C, +0x4C and +0x4D set back.
+    void stopSounds();
+    // The object a node of its list belongs to.
+    static Entry109994* objectOf(sead::ListNode* n) { return static_cast<sead::TListNode<Entry109994>*>(n)->data; }
+
     sead::IDisposer disposer;         // +0x04
     Part109994* part = nullptr;       // +0x14: null when the heap had no room
-    sead::ListNode node;              // +0x18: its place in Pool1078C0's lists
-    uint32_t m20 = 0;                 // +0x20
-    uint32_t m24 = 0;                 // +0x24
-    sead::ListImpl list28;            // +0x28
-    uint32_t m34 = 0;                 // +0x34
+    sead::TListNode<Entry109994> node{this};   // +0x18: its place in Pool1078C0's lists
+    // +0x20: its place in its actor's list (0x001507D8 puts it there by the list's offset, the actor's +0x404, whose
+    // value is not traced; +0x20 is the node the object has free).
+    sead::TListNode<Entry109994> node20{this};
+    sead::ListImpl list28;            // +0x28: its sounds (Entry109A64's node00)
+    uint32_t m34 = 0;                 // +0x34: list28's offset
     uint32_t m38 = 0;                 // +0x38
     int32_t m3C = -1;                 // +0x3C
     float m40 = 0.0f;                 // +0x40
@@ -201,8 +231,18 @@ public:
     float m90 = 0.0f;                             // +0x90
 };
 
-// One of the 128 entries of Pool107AF8 (0x138 bytes; 0x00109A64): five ramps, each calling one of the entry's
-// handlers through a delegate when it gets to its target.
+class Part10A464;
+class Entry109994;
+
+// 0x001507D8 (a method of the actor's class, which is not traced): the archive's sound `name` started for `actor` by
+// its sound object (+0x3F4; one taken from the singleton's +0x38 and placed at the actor's +0x3D0 the first time,
+// and given back when that first start fails), and given to `record`. Whether it started.
+bool startActorSound(Actor* actor, const sead::SafeString& name, Part10A464* record);
+
+// One of the 128 entries of Pool107AF8 (0x138 bytes; 0x00109A64): a sound the game keeps track of. Its four nodes put
+// it in the lists that hold it (docs/sound.md, "The sound entries"): the ring's (+0x40's) or an actor's sound
+// object's (+0x00), the pool's own (+0x08), a group's or the pool +0x48's third list (+0x10), and the singleton's
+// +0x44 (+0x18). Five ramps, each calling one of the entry's handlers through a delegate when it gets to its target.
 class Entry109A64 {
 public:
     static constexpr uint32_t k3dsSize = 0x138;
@@ -212,27 +252,67 @@ public:
     void handle001DFEB4(float value);   // not ported
     void handle001DF678(float value);   // not ported
     void handle001DF968(float value);   // not ported
-    void handle001DF7F0(float value);   // not ported
+    void handle001DF7F0(float value);
 
     // 0x0052EF94: whether it is in use (+0x109 set, or its handle holding a sound) and the archive's label for its
     // +0xE0, cut to 63 characters, has `name` in it (sead's include); false with no label.
     bool labelHas(const sead::SafeString& name) const;
-    // 0x0052EF04 (the same code as RingEntry::isSound): whether it is the sound `id`: in use (+0x109 set, or its handle
-    // holding a sound), and `id` is either its handle's sound's (+0xE0 when the handle holds none) or its +0xE4.
+    // 0x0052EF6C: whether it is in use: +0x109 set, or its handle holding a sound.
+    bool active() const;
+    // 0x0052EF04: whether it is the sound `id`: in use, and `id` is either its handle's sound's (+0xE0 when the
+    // handle holds none) or its +0xE4.
     bool isSound(uint32_t id) const;
-    // The entry a node of Pool107AF8's lists belongs to (their offset, 8, is the node's place).
+    // 0x0052F210: its handle's sound's id; +0xE0 when the handle holds none.
+    uint32_t soundId() const;
+    // 0x00110DB8: +0x109 cleared, +0xF8 0 and +0xF4 0x00FFFFFF, then its handle's sound stopped over `frames`
+    // (0x00110DDC).
+    void stop(int32_t frames);
+    // 0x001E0634: the volume `volume` (+0x104) given to its sound over `frames` (below 0 taken as 0), when its handle
+    // holds one. With +0x108 clear, nothing when +0x100 is below `volume`; with +0x110 clear, +0x100 becomes `volume`,
+    // otherwise +0x104 is +0x100 times it.
+    void setVolume(float volume, int32_t frames);
+    // 0x001E01C4: everything set back as the pool hands it out (the five ramps to 0 at once, the record let go).
+    void reset();
+    // 0x001E0090 (falling into 0x001E0098 with its own handle +0x20): the sound `id` held on `handle` (its own when
+    // null) through `actor` (nw::snd's hold), +0x111 set when it differs from the last; the first time (+0x108
+    // clear) it joins its group (docs/sound.md). True when the hold succeeded.
+    bool hold(Part10C428* actor, uint32_t id, SoundHandle* handle = nullptr);
+    // 0x001E0628: +0x110 set, then hold.
+    bool holdKept(Part10C428* actor, uint32_t id, SoundHandle* handle);
+    // 0x001E035C (falling into 0x001E0364 with its own handle): the entry set up for the sound `id` and joined to its
+    // group, the sound prepared on `handle` through `actor` when +0x110 is set and `handle` is not its own. False
+    // for the id 0xFFFFFFFF, and when the preparing failed.
+    bool begin(Part10C428* actor, uint32_t id, SoundHandle* handle = nullptr);
+    // 0x001DFE74: the record `r` kept (+0x2C), the one kept before let go (0x0025B70C); none kept when the entry is
+    // not in use.
+    void keep(Part10A464* r);
+    // 0x001DFECC: the record let go when it is `r`.
+    void letGo(const Part10A464* r);
+    // 0x001DF950: its sound sent the command 0x0B with `value` (0x0040D864); nothing when the handle holds none.
+    void command0B(int8_t value);
+    // 0x001DF690: +0x128 set, and given to its sound (0x0040D5EC) when its handle holds one.
+    void set128(float value);
+    // 0x001DF744: +0x130 set, and its fifth ramp moved to it over `frames` (below 0 taken as 0) when its handle holds a
+    // sound.
+    void set130(float value, int32_t frames);
+    // 0x001E05CC: its sound let go of its pause over `frames` (0x0048BCF4), and +0x10C cleared.
+    void unpause(int32_t frames);
+    // 0x001E0018: the player `player` kept (+0x40) and +0x34's bit 2 set, for the players 0x04000002 to 0x0400000A.
+    void setPlayer(uint32_t player);
+    // The entry a node belongs to.
     static Entry109A64* entryOf(sead::ListNode* n) { return static_cast<sead::TListNode<Entry109A64>*>(n)->data; }
 
-    uint32_t m00 = 0;                           // +0x00
-    uint32_t m04 = 0;                           // +0x04
+    sead::TListNode<Entry109A64> node00{this};  // +0x00: in the ring's list, or an actor's sound object's
     sead::TListNode<Entry109A64> node{this};    // +0x08: its place in Pool107AF8's lists
-    uint32_t m10[4] = {};                       // +0x10
+    sead::TListNode<Entry109A64> node10{this};  // +0x10: in a group's list, or the pool +0x48's third
+    sead::TListNode<Entry109A64> node18{this};  // +0x18: in the singleton's +0x44
     SoundHandle handle20;                       // +0x20: holding no sound, as the constructor leaves it
     SoundHandle* handle = &handle20;            // +0x24: the handle in use
-    uint32_t m28 = 0;                           // +0x28
-    uint32_t m2C = 0;                           // +0x2C
-    uint8_t m30 = 0xFF;                         // +0x30
+    Entry109994* owner = nullptr;               // +0x28: the actor's sound object that started it
+    Part10A464* record = nullptr;               // +0x2C: the record keeping it
+    uint8_t m30 = 0xFF;                         // +0x30: the last hold's or preparing's answer
     uint32_t m34 = 0;                           // +0x34
+    uint32_t m40 = 0;                           // +0x40
     uint32_t m4C = 0;                           // +0x4C
     uint32_t m50 = 0;                           // +0x50
     int32_t m54 = -1;                           // +0x54
@@ -257,8 +337,17 @@ public:
     uint32_t mFC = 0;                           // +0xFC
     float m100 = 1.0f;                          // +0x100
     float m104 = 1.0f;                          // +0x104
-    uint8_t m108[10] = {};                      // +0x108
-    uint32_t m114 = 0;                          // +0x114
+    uint8_t m108 = 0;                           // +0x108: set once it has joined its group
+    uint8_t m109 = 0;                           // +0x109: in use
+    uint8_t m10A = 0;                           // +0x10A
+    uint8_t m10B = 0;                           // +0x10B: a sound prepared by begin
+    uint8_t m10C = 0;                           // +0x10C
+    uint8_t m10D = 0;                           // +0x10D
+    uint8_t m10E = 0;                           // +0x10E
+    uint8_t m10F = 0;                           // +0x10F
+    uint8_t m110 = 0;                           // +0x110
+    uint8_t m111 = 0;                           // +0x111: the last hold's sound differed from the one before
+    Part10C428* actor = nullptr;                // +0x114: the actor begin prepared through
     float m118 = 1.0f;                          // +0x118
     float m11C[6] = {};                         // +0x11C
     float m134 = 1.0f;                          // +0x134
@@ -275,6 +364,12 @@ public:
     // 0x0054722C (through 0x00547224 on the sound system): whether an entry of the second list is the sound `id`
     // (isSound).
     bool anyIsSound(uint32_t id);
+    // 0x002DEB3C (through 0x002DEB34 on the sound system): an entry moved from the first list to the end of the
+    // second and handed out; null when the first is empty.
+    Entry109A64* take();
+    // 0x002DEAD0 (through 0x002DEAC8): `e` reset and moved from the second list to the end of the first, when it is in
+    // no list of the ring's kind (its node00 unlinked); nothing otherwise.
+    void giveBack(Entry109A64* e);
 
     sead::ObjArray<Entry109A64> entries;   // +0x00
     sead::OffsetList list14;               // +0x14
@@ -288,13 +383,23 @@ public:
     static constexpr uint32_t k3dsSize = 0xAC;
     Entry10A4CC();
 
-    sead::ListNode node;      // +0x00: its place in Pool107E6C's lists
+    // 0x00322274: `e` joined to its list (by its node10), when that node is in no list; otherwise `e` stopped at once.
+    void add(Entry109A64* e);
+    // 0x003223B8: the bits `bits` set in +0x18 (0x10 clears the others first). With 0x10, while it has no +0x24, its
+    // +0x24 becomes the archive's item named by the format at 0x00322458 over the label of its +0x28; none clears
+    // +0x18.
+    void mark(uint32_t bits);
+
+    // The group a node of Pool107E6C's lists belongs to.
+    static Entry10A4CC* entryOf(sead::ListNode* n) { return static_cast<sead::TListNode<Entry10A4CC>*>(n)->data; }
+
+    sead::TListNode<Entry10A4CC> node{this};   // +0x00: its place in Pool107E6C's lists
     sead::OffsetList list08;  // +0x08 (its offset 0x10)
-    uint32_t m18 = 0;         // +0x18
+    uint32_t m18 = 0;         // +0x18: what the group is (bits 1, 2, 4, 8, 0x10)
     uint32_t m1C = 0;         // +0x1C
     uint32_t m20 = 0;         // +0x20
-    int32_t m24 = -1;         // +0x24
-    int32_t m28 = -1;         // +0x28
+    int32_t m24 = -1;         // +0x24: the archive's item for bit 0x10
+    int32_t m28 = -1;         // +0x28: the sound it is the group of
     uint16_t m2C = 0;         // +0x2C
     uint16_t m2E = 0;         // +0x2E
     Ramp ramps[5];            // +0x30
@@ -317,6 +422,16 @@ public:
     sead::OffsetList list14;               // +0x14
     sead::OffsetList list24;               // +0x24
     List10B368* list34 = nullptr;          // +0x34: null when the heap had no room
+
+    // 0x00379AF4 (through 0x00379AEC): the entry of the second list that is the group of the sound `id`; null when none.
+    Entry10A4CC* find(uint32_t id);
+    // 0x00379B54 (through 0x00379B4C): an entry moved from the first list to the end of the second, made the group
+    // of `id` with `e` added; null when the first is empty.
+    Entry10A4CC* make(uint32_t id, Entry109A64* e);
+    // 0x005704A4 (through 0x0057049C): whether an entry of +0x34's list is the sound `id`.
+    bool anyIsSound(uint32_t id);
+    // 0x00429A80 (through 0x00429A78): `e` at the end of +0x34's list.
+    void keep(Entry109A64* e);
 };
 
 // The audio manager's framework part (0x8C bytes, vtables 0x006F572C and 0x006F5778; 0x0010B6E0): the settings nw::snd's
@@ -676,35 +791,6 @@ public:
 // The identity matrix at 0x007A96F0 (3 rows of 4; the static initializer 0x005A8630 sets it).
 extern const float kIdentity007A96F0[12];
 
-// An entry of the ring's list (+0x58): a sound the ring keeps track of. Only the members the ring's code reads and
-// writes are here; the entry's size, what makes one and the rest of it are not traced.
-struct RingEntry {
-    // 0x0052EF6C: whether it is in use: +0x109 set, or its handle holding a sound.
-    bool active() const;
-    // 0x0052EF04: whether it is the sound `id`: in use, and `id` is either its handle's sound's (+0xE0 when the
-    // handle holds none) or its +0xE4.
-    bool isSound(uint32_t id) const;
-    // 0x00110DB8: +0x109 cleared, +0xF8 0 and +0xF4 0x00FFFFFF, then its handle's sound stopped over `frames`
-    // (0x00110DDC).
-    void stop(int32_t frames);
-    // 0x001E0634: the volume `volume` (+0x104) given to its sound over `frames` (below 0 taken as 0), when its handle
-    // holds one. With +0x108 clear, nothing when +0x100 is below `volume`; with +0x110 clear, +0x100 becomes `volume`,
-    // otherwise +0x104 is +0x100 times it.
-    void setVolume(float volume, int32_t frames);
-
-    sead::ListNode node;            // +0x00: its place in the ring's list
-    SoundHandle* handle = nullptr;  // +0x24
-    uint32_t mE0 = 0;               // +0xE0
-    uint32_t mE4 = 0;               // +0xE4
-    uint32_t mF4 = 0;               // +0xF4
-    uint32_t mF8 = 0;               // +0xF8
-    float m100 = 0.0f;              // +0x100
-    float m104 = 0.0f;              // +0x104
-    uint8_t m108 = 0;               // +0x108
-    uint8_t m109 = 0;               // +0x109
-    uint8_t m110 = 0;               // +0x110
-};
-
 // 0x00110DDC (nw::snd's SoundHandle::Stop): the sound the handle holds stopped over `frames`; nothing when it holds
 // none.
 void stopHandle(SoundHandle& handle, int32_t frames);
@@ -723,19 +809,20 @@ public:
     bool mayStart(uint32_t id);
     // 0x0025BAAC: the sound `name` started (startById) once the archive's id is known (0x00587FCC); null when the
     // archive has no such sound.
-    static RingEntry* startByIdNamed(Ring106FC4* ring, const sead::SafeString& name);
-    // 0x0025BAE4, up to the entry's start: null unless +0x84 is set or the sound's player (0x005883B0) is 3, or 5 to
-    // 7 with +0x85 set; then the list's entry that is the sound restarted (0x001E0090), or a free one taken
-    // (0x002DEB34); neither is ported (both stop the program).
-    RingEntry* startById(uint32_t id);
+    static Entry109A64* startByIdNamed(Ring106FC4* ring, const sead::SafeString& name);
+    // 0x0025BAE4: null unless +0x84 is set or the sound's player (0x005883B0) is 3, or 5 to 7 with +0x85 set; then
+    // the sound held (0x001E0090) through the ring by the list's first entry that is it, or by a free entry of the
+    // singleton's +0x3C (those still in a list of this kind given back first), which joins the list once held. Null
+    // when no entry is free or the hold failed.
+    Entry109A64* startById(uint32_t id);
     // 0x0025BCAC: the sounds of the list that are the archive's item `name` stopped (stopById); nothing when the
     // archive has no such item. `ring` is the singleton's +0x40, read only once the id is known.
     static void stopByName(Ring106FC4* ring, const sead::SafeString& name, int32_t frames);
     // 0x0025BCE8: each entry of the list walked: one no longer in use is taken out; one that is the sound `id` is
     // stopped over `frames`, and taken out too when `frames` is 0. Nothing for the id 0xFFFFFFFF.
     void stopById(uint32_t id, int32_t frames);
-    // An entry from its node (its first member; the list's offset, +0x64, is 0 from the constructor 0x00106FC4).
-    static RingEntry* entryOf(sead::ListNode* node) { return reinterpret_cast<RingEntry*>(node); }
+    // An entry from its node (its node00: the list's offset, +0x64, is 0 from the constructor 0x00106FC4).
+    static Entry109A64* entryOf(sead::ListNode* node) { return Entry109A64::entryOf(node); }
 
     sead::ListImpl list58;      // +0x58
     uint32_t m64 = 0;           // +0x64
@@ -762,15 +849,26 @@ public:
 
     // 0x00539200: whether it has an entry (+0x10).
     bool started() const { return entry != nullptr; }
-    // 0x0025B838: its entry given the volume (RingEntry::setVolume); nothing with none.
+    // 0x0025B838: its entry given the volume (Entry109A64::setVolume); nothing with none.
     void setVolume(float volume, int32_t frames);
-    // 0x0025B6A8 and 0x0025B74C: the entry taken, then its sound sent the command 0x0B. Not ported (both stop): they
-    // run only after a start, which stops before them.
-    void take(RingEntry* e);
+    // 0x0025B6A8: `e` taken (the entry it had let go first: 0x001DFECC), and `e` told to keep it (0x001DFE74); with
+    // +0x14's bit 2, `e` given +0x20 as its player (0x001E0018).
+    void take(Entry109A64* e);
+    // 0x0025B74C: its entry's command0B (0x001DF950); nothing with none.
     void command0B(int8_t value);
+    // 0x0025B70C: its entry let go (0x001DFECC), +0x10 and +0x14 cleared.
+    void drop();
+    // 0x005391EC (through 0x001E007C): its entry's handle's sound, whose +0x30 the original hands back (null with no
+    // sound, or no entry); what is there is nw::snd's, read through SoundLibrary::soundPart30.
+    const LibrarySound* entrySound() const;
 
-    RingEntry* entry = nullptr;   // +0x10
+    Entry109A64* entry = nullptr;   // +0x10
     uint32_t m14 = 0;      // +0x14
+    uint32_t m18 = 0;      // +0x18 to +0x28: FIX (A), left unset by the constructor (0x0010A464); 0 here (docs/fixes.md)
+    uint32_t m1C = 0;
+    uint32_t m20 = 0;      // +0x20: a player id, given to the entry with +0x14's bit 2
+    uint32_t m24 = 0;
+    uint32_t m28 = 0;
     uint32_t m2C = 0;      // +0x2C
     uint32_t m30 = 0;      // +0x30
     int32_t m34 = -1;      // +0x34

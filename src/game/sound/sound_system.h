@@ -135,6 +135,31 @@ public:
     // 0x0048CD04: Part1095EC::appendEffect on +0x30.
     bool appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* heap);
 
+    // The sound entries' calls on the singleton (docs/sound.md, "The sound entries"). Each reads its part first: a
+    // null one faults there.
+    // 0x002DEB34 and 0x002DEAC8 (falling into 0x002DEB3C and 0x002DEAD0): +0x3C's take and giveBack.
+    Entry109A64* takeEntry();
+    void giveBackEntry(Entry109A64* e);
+    // 0x00379AEC and 0x00379B4C (falling into 0x00379AF4 and 0x00379B54): +0x48's find and make.
+    Entry10A4CC* findGroup(uint32_t id);
+    Entry10A4CC* makeGroup(uint32_t id, Entry109A64* e);
+    // 0x00588250 (a jump to 0x0057049C): +0x48's anyIsSound.
+    bool keptSound(uint32_t id);
+    // 0x004EB380 (a jump to 0x00429A78): +0x48's keep.
+    void keepEntry(Entry109A64* e);
+    // 0x00297948 (falling into 0x00297950): `e` at the end of +0x44's list.
+    void listEntry(Entry109A64* e);
+    // 0x00588194: the archive's word for the sound `id` that 0x005699DC reads with 1 (soundUserWord); 0 with none.
+    uint32_t soundUserWord(uint32_t id);
+    // 0x00588224: whether the sound `id`'s user parameter (0x00569884) has a bit of `mask`.
+    bool soundUserParamHas(uint32_t id, uint32_t mask);
+    // 0x00297674 (falling into 0x0029767C): an actor's sound object taken from +0x38's first list (null when none), at
+    // the end of its second, with its +0x14's reset (0x0019A2DC) and its +0x38 the actor's +0x2CC (when there is an
+    // actor).
+    Entry109994* takeSoundObject(Actor* actor);
+    // 0x00297574 (falling into 0x0029757C): `o`'s sounds stopped (0x0019A848) and `o` moved back to +0x38's first list.
+    void giveBackSoundObject(Entry109994* o);
+
     sead::SingletonDisposer<SoundSystem> singletonDisposer;   // +0x00
     int32_t m10[4] = {-1, -1, -1, -1};                         // +0x10
     Part107CFC* part20 = nullptr;                              // +0x20

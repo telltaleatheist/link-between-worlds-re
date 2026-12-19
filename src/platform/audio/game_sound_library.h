@@ -58,6 +58,7 @@ public:
     uint32_t itemId(const albw::sound::Part10CAAC& data, const char* name) override;
     uint32_t soundPlayerId(const albw::sound::Part10CAAC& data, uint32_t id) override;
     uint32_t soundUserParam(const albw::sound::Part10CAAC& data, uint32_t id) override;
+    uint32_t soundUserWord(const albw::sound::Part10CAAC& data, uint32_t id) override;
     const char* itemLabel(const albw::sound::Part10CAAC& data, uint32_t id) override;
     void loadData(albw::sound::Part10CAAC& data, uint32_t id) override;
     int32_t saveHeapState(albw::sound::Part10B64C& player) override;
@@ -86,9 +87,13 @@ public:
                          const albw::sound::SoundStartInfo* info) override;
     uint8_t startSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
                        const albw::sound::SoundStartInfo* info) override;
+    uint8_t holdSound(albw::sound::Part10C428* actor, albw::sound::SoundHandle& handle, uint32_t id) override;
     void startPrepared(albw::sound::LibrarySound& sound) override;
     void soundCommand0B(albw::sound::LibrarySound& sound, uint8_t value) override;
     void setSoundE4(albw::sound::LibrarySound& sound, float value) override;
+    void setSoundD8(albw::sound::LibrarySound& sound, float value) override;
+    void setSoundDC(albw::sound::LibrarySound& sound, uint32_t index, float value) override;
+    float soundPart30(const albw::sound::LibrarySound& sound, uint32_t offset) override;
     void pauseSound(albw::sound::LibrarySound& sound, bool pause, int32_t frames) override;
     bool readStreamInfo(const albw::sound::StreamSoundHandle& handle, albw::sound::StreamInfo& info) override;
     uint32_t soundId(const albw::sound::LibrarySound& sound) override;
@@ -97,6 +102,8 @@ public:
     void attachStream(albw::sound::StreamSoundHandle& handle, const albw::sound::SoundHandle& from) override;
     void setTrackVolume(albw::sound::LibrarySound& stream, uint32_t mask, float volume, int32_t frames) override;
     void detachStream(albw::sound::StreamSoundHandle& handle) override;
+    void streamTrack2C(albw::sound::LibrarySound& stream, uint32_t mask, float value) override;
+    void streamTrack2D(albw::sound::LibrarySound& stream, uint32_t mask, float value) override;
     void setVolume(albw::sound::LibrarySound& sound, float volume, int32_t frames) override;
     int32_t streamPosition(const albw::sound::LibrarySound& stream) override;
     uint32_t sound3DWorkSize(albw::sound::Part10C51C& manager) override;

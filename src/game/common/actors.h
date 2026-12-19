@@ -6,7 +6,12 @@
 
 #include <cstdint>
 
+#include "game/sead/obj_array.h"
+
 namespace albw {
+namespace sound {
+class Entry109994;
+}
 
 // The object an actor's +0x2D0 points to.
 struct ActorInfo {
@@ -25,6 +30,9 @@ public:
     ActorInfo* info = nullptr;      // +0x2D0
     uint8_t m2D7 = 0;               // +0x2D7: set, the actor is passed over by the searches and checks
     uint32_t m2E0 = 0;              // +0x2E0
+    float m3D0[3] = {};             // +0x3D0: where its sounds come from (0x001507D8 gives it to a new sound object)
+    sound::Entry109994* sound3F4 = nullptr;   // +0x3F4: its sound object, once it has one (0x001507D8)
+    sead::OffsetList list3F8;       // +0x3F8: the sound objects it has made (their node20)
 };
 
 // The actors of the class whose run-time type is the object at 0x006F64F4 (0x00257A68 asks for it; which class that

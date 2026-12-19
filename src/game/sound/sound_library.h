@@ -122,6 +122,9 @@ public:
     virtual uint32_t soundPlayerId(const Part10CAAC& data, uint32_t id) = 0;
     // 0x0056CAD4 (from 0x00588154): the label (name) the archive gives item `id`, null when it has none.
     virtual const char* itemLabel(const Part10CAAC& data, uint32_t id) = 0;
+    // 0x005699DC with 1 (from 0x00588194): the archive's word for the sound `id` read there (its second user parameter by
+    // its shape: not checked); 0 when it has none.
+    virtual uint32_t soundUserWord(const Part10CAAC& data, uint32_t id) = 0;
     // 0x00569884 (from 0x00588174) through 0x0056CDA0: the user parameter of the archive's sound `id` (its optional
     // value 31), 0xFFFFFFFF when the sound has none, 0 when `id` is not one of its sounds.
     virtual uint32_t soundUserParam(const Part10CAAC& data, uint32_t id) = 0;
@@ -179,11 +182,23 @@ public:
     // 0x004090A0 (nw::snd's SoundStartable::StartSound by the same reading): prepareSound, then, when it succeeded and
     // `handle` holds a sound, startPrepared on it. The same answer.
     virtual uint8_t startSound(Part10C428& actor, SoundHandle& handle, uint32_t id, const SoundStartInfo* info) = 0;
+    // 0x00409100 (nw::snd's SoundStartable::HoldSound by its shape: not checked), with no start info: when `handle`
+    // holds the sound `id`, its auto-stop count set to 1 (0x0040D9C8); otherwise the sound prepared on `actor`
+    // (`actor`'s virtual +8, as prepareSound, with its hold flag set) and, when it was, started (0x0040D80C) and its
+    // auto-stop count set to 1. 0, or nw::snd's reason. `actor` is read only when the sound has to be prepared.
+    virtual uint8_t holdSound(Part10C428* actor, SoundHandle& handle, uint32_t id) = 0;
     // 0x0040D80C: the sound's byte +0x94 set (nw::snd's BasicSound::StartPrepared by the reading above: not checked).
     virtual void startPrepared(LibrarySound& sound) = 0;
     // 0x0040D864: a command of kind 0x0B queued to nw::snd's sound thread for the sound (the sound's virtual +0x20's
     // answer and `value` in it). What it does is not checked.
     virtual void soundCommand0B(LibrarySound& sound, uint8_t value) = 0;
+    // 0x0040E1B0: the sound's float at +0xDC + 4 * `index` set. What it is is not checked.
+    virtual void setSoundDC(LibrarySound& sound, uint32_t index, float value) = 0;
+    // 0x0040D5EC: the sound's float +0xD8 set. What it is is not checked.
+    virtual void setSoundD8(LibrarySound& sound, float value) = 0;
+    // The float at +0x30 + `offset` of the sound (nw::snd's; 0x00257A68 reads +0x38 and +0x3C). What they are is not
+    // checked.
+    virtual float soundPart30(const LibrarySound& sound, uint32_t offset) = 0;
     // 0x0040D8C0: the sound's float +0xE4 set. What it is is not checked.
     virtual void setSoundE4(LibrarySound& sound, float value) = 0;
     // 0x0040DA3C (from 0x0048BCBC, nw::snd's SoundHandle::Pause by its shape: not checked): the sound paused when
@@ -205,6 +220,10 @@ public:
     // 0x0040ECC8 (nw::snd's StreamSound::SetTrackVolume): the stream's tracks in `mask` moved to `volume` (below 0
     // taken as 0) over `frames`.
     virtual void setTrackVolume(LibrarySound& stream, uint32_t mask, float volume, int32_t frames) = 0;
+    // 0x0040EBA8 and 0x0040EE34: the commands 0x2C and 0x2D queued for the stream's tracks in `mask` with `value`
+    // (their +0x114, as setTrackVolume's). What they set is not checked.
+    virtual void streamTrack2C(LibrarySound& stream, uint32_t mask, float value) = 0;
+    virtual void streamTrack2D(LibrarySound& stream, uint32_t mask, float value) = 0;
     // 0x00409B8C (nw::snd's StreamSoundHandle::DetachSound): `handle` left with none.
     virtual void detachStream(StreamSoundHandle& handle) = 0;
     // 0x0040E1BC (from 0x0048BD2C, nw::snd's SoundHandle::SetVolume by its shape: not checked): the sound's volume

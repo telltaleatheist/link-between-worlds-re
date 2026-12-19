@@ -272,7 +272,15 @@ uint8_t GameSoundLibrary::startSound(albw::sound::Part10C428&, albw::sound::Soun
                                      const albw::sound::SoundStartInfo*) {
     albw::notPorted(0x004090A0);
 }
+uint8_t GameSoundLibrary::holdSound(albw::sound::Part10C428*, albw::sound::SoundHandle&, uint32_t) {
+    albw::notPorted(0x00409100);
+}
 void GameSoundLibrary::startPrepared(albw::sound::LibrarySound&) { albw::notPorted(0x0040D80C); }
+void GameSoundLibrary::setSoundD8(albw::sound::LibrarySound&, float) { albw::notPorted(0x0040D5EC); }
+void GameSoundLibrary::setSoundDC(albw::sound::LibrarySound&, uint32_t, float) { albw::notPorted(0x0040E1B0); }
+float GameSoundLibrary::soundPart30(const albw::sound::LibrarySound&, uint32_t) { albw::notPorted(0x001E007C); }
+// The archive's second user parameter is not read from the CSAR yet (docs/sound.md, "The library on the PC").
+uint32_t GameSoundLibrary::soundUserWord(const albw::sound::Part10CAAC&, uint32_t) { albw::notPorted(0x005699DC); }
 void GameSoundLibrary::soundCommand0B(albw::sound::LibrarySound&, uint8_t) { albw::notPorted(0x0040D864); }
 void GameSoundLibrary::setSoundE4(albw::sound::LibrarySound&, float) { albw::notPorted(0x0040D8C0); }
 void GameSoundLibrary::pauseSound(albw::sound::LibrarySound&, bool, int32_t) { albw::notPorted(0x0040DA3C); }
@@ -290,6 +298,8 @@ void GameSoundLibrary::setTrackVolume(albw::sound::LibrarySound&, uint32_t, floa
     albw::notPorted(0x0040ECC8);
 }
 void GameSoundLibrary::detachStream(albw::sound::StreamSoundHandle&) { albw::notPorted(0x00409B8C); }
+void GameSoundLibrary::streamTrack2C(albw::sound::LibrarySound&, uint32_t, float) { albw::notPorted(0x0040EBA8); }
+void GameSoundLibrary::streamTrack2D(albw::sound::LibrarySound&, uint32_t, float) { albw::notPorted(0x0040EE34); }
 void GameSoundLibrary::setVolume(albw::sound::LibrarySound&, float, int32_t) { albw::notPorted(0x0040E1BC); }
 int32_t GameSoundLibrary::streamPosition(const albw::sound::LibrarySound&) { albw::notPorted(0x0056A1C0); }
 

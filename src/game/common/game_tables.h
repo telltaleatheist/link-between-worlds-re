@@ -59,6 +59,10 @@ struct GameTables {
     // (in their code at 0x00259E18, 0x0025A348, 0x0025A840 and 0x0025A1C8) and the two names 0x00539024 gives
     // kinds 9 and 12 (0x006A44A8, 0x006A44B8).
     char machine1Texts[6][64];
+    // The format 0x003223B8 names a group's sound by (0x00322458): one "%s" (the item's label) and no other '%'.
+    char groupNameFormat[64];
+    // The sound BardSong starts for its two actors (0x00257E44).
+    char bardSongSound[64];
     // The bit of each event flag id (0x00120B44's table at 0x0069BC52, the ids 0 to 0x406, whose bits run 0 to 1,016;
     // the halfword after them is not a bit of the 1,024-bit array).
     uint16_t flagBits[0x407];

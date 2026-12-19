@@ -1610,17 +1610,31 @@ SCMD_ROOTS = [(0x0032178C, 0x24), (0x003217B0, 0x50), (0x00321738, 0x54), (0x003
               (0x00588090, 24), (0x005883E8, 16), (0x0025A64C, 8), (0x00296B84, 8), (0x00296B8C, 68),
               (0x0031D8C4, 8), (0x0031D8CC, 332), (0x005841A8, 48), (0x0052FCA4, 112), (0x0037C550, 36),
               (0x00588BE4, 12), (0x00584B1C, 120), (0x0048BD2C, 20), (0x0048BCF4, 28),
-              (0x00259D28, 0x11C), (0x0025A258, 0x11C), (0x00259E44, 0x414), (0x0025A668, 0x210), (0x0025A4B0, 0xBC), (0x005380E0, 0xBC), (0x005381B4, 0xC0), (0x00539024, 0x168), (0x004EC988, 0x6C), (0x0025BAAC, 0x38), (0x0025BAE4, 0x178), (0x00556E7C, 0x18), (0x001E0634, 0x78), (0x0025B838, 0x14), (0x00539200, 0x10), (0x005822A0, 0x88), (0x0052A07C, 0x24), (0x00294F4C, 0x8), (0x00294F54, 0x18), (0x00297448, 0x8), (0x00297450, 0x24), (0x00297474, 0x8), (0x0029747C, 0x24), (0x004EC074, 0x8), (0x00256870, 0x8), (0x00256878, 0x30), (0x00540848, 0x8), (0x00540850, 0x130), (0x0010C7F8, 0x6C)]
+              (0x00259D28, 0x11C), (0x0025A258, 0x11C), (0x00259E44, 0x414), (0x0025A668, 0x210), (0x0025A4B0, 0xBC), (0x005380E0, 0xBC), (0x005381B4, 0xC0), (0x00539024, 0x168), (0x004EC988, 0x6C), (0x0025BAAC, 0x38), (0x0025BAE4, 0x178), (0x00556E7C, 0x18), (0x001E0634, 0x78), (0x0025B838, 0x14), (0x00539200, 0x10), (0x005822A0, 0x88), (0x0052A07C, 0x24), (0x00294F4C, 0x8), (0x00294F54, 0x18), (0x00297448, 0x8), (0x00297450, 0x24), (0x00297474, 0x8), (0x0029747C, 0x24), (0x004EC074, 0x8), (0x00256870, 0x8), (0x00256878, 0x30), (0x00540848, 0x8), (0x00540850, 0x130), (0x0010C7F8, 0x6C),
+              (0x002DEB34, 8), (0x002DEB3C, 100), (0x002DEAC8, 8), (0x002DEAD0, 100), (0x001E0090, 8),
+              (0x001E0098, 272), (0x001E035C, 8), (0x001E0364, 616), (0x0025B6A8, 100), (0x0025B74C, 20),
+              (0x0025B70C, 44), (0x001507D8, 232), (0x0010A464, 104), (0x0025B84C, 64), (0x005391EC, 20),
+              (0x001E007C, 20), (0x001E01C4, 240), (0x001E0628, 12), (0x001DFE74, 64), (0x001DFECC, 20),
+              (0x001DF950, 24), (0x001DF690, 76), (0x001DF744, 96), (0x001E05CC, 28), (0x001E0018, 40),
+              (0x0052F210, 52), (0x00322274, 80), (0x003223B8, 160), (0x00379AEC, 8), (0x00379AF4, 88),
+              (0x00379B4C, 8), (0x00379B54, 112), (0x00588250, 8), (0x0057049C, 8), (0x005704A4, 104),
+              (0x004EB380, 8), (0x00429A78, 8), (0x00429A80, 36), (0x00297948, 8), (0x00297950, 36),
+              (0x00588194, 52), (0x00588224, 44), (0x00297674, 8), (0x0029767C, 112), (0x00297574, 8),
+              (0x0029757C, 80), (0x00199C7C, 588), (0x0019AA88, 20), (0x0019A848, 404), (0x0019A2DC, 16),
+              (0x0019A4C4, 16), (0x0040878C, 8), (0x00408794, 84), (0x004087E8, 8), (0x004087F0, 44),
+              (0x001DF7F0, 28)]
 
 
 def _before_stops(code, start, size):
-    """The instructions of [start, start + size) the code can reach from `start` before a call of SCMD_STOPS: the
-    ported part, one (address, 4) each. Calls of other functions return; an unconditional return, a branch out of
-    the range (a tail call) or a stop ends a path."""
+    """The instructions of [start, start + size) the code can reach from `start` before a call of SCMD_STOPS or one
+    of them itself: the ported part, one (address, 4) each. Calls of other functions return; an unconditional return,
+    a branch out of the range (a tail call) or a stop ends a path."""
     end, seen, todo = start + size, set(), [start]
     while todo:
         pc = todo.pop()
         while start <= pc < end and pc not in seen:
+            if pc != start and pc in SCMD_STOPS:
+                break
             seen.add(pc)
             w = struct.unpack_from('<I', code, pc - 0x100000)[0]
             cond = w >> 28
@@ -1683,7 +1697,7 @@ def sound_commands(c):
              one('popen 1 0 1000005 0 0 0 0 0', 'sring 0', 'scmd 0 0'),   # no archive at the player's read
              one('popen 1 0 1000005 0 0 0 0 0', 'sring 1', 'scmd 0 0'),   # and at the user parameter's
              # +0x84 clear: each player on each side of the ranges (2 and 3 go on, 4 never, 5 to 7 only with +0x85);
-             # a case ends at its first stop, so the refusals come first and one start goes on to 0x002DEB34
+             # a case ends at its first stop, so the refusals come first and one start goes on to 0x0025BDE0
              one(POPEN % 0x01000005, 'sring 0 0', 'sinfo ffffffff 0', 'scmd 0 0', 'sinfo 4000001 0', 'scmd 0 0',
                  'sinfo 4000004 0', 'scmd 0 0', 'sinfo 4000005 0', 'scmd 0 0', 'sinfo 4000007 0', 'scmd 0 0',
                  'sinfo 4000008 0', 'scmd 0 0', 'sinfo 0 0', 'scmd 0 0', 'sinfo 4000003 0', 'scmd 0 0'),
@@ -1691,7 +1705,7 @@ def sound_commands(c):
              one(POPEN % 0x01000005, 'sring 0 1', 'sinfo 4000004 0', 'scmd 0 0', 'sinfo 4000008 0', 'scmd 0 0',
                  'sinfo 4000005 0', 'scmd 0 0'),
              one(POPEN % 0x01000005, 'sring 0 1', 'sinfo 4000007 0', 'scmd 0 0'),
-             # the user parameter's bits, each case to its stop: 1 with the ring's list empty (on to 0x002DEB34) and
+             # the user parameter's bits, each case to its stop: 1 with the ring's list empty (on to 0x0025BDE0) and
              # not, 3 (bit 1 after bit 0), 2, 4 (and all bits), 8, 9 and a (bit 3 before bit 1)
              one(POPEN % 0x01000005, 'sinfo 4000002 1', 'scmd 0 0'),
              one(POPEN % 0x01000005, 'sringl', 'sinfo 4000002 1', 'scmd 0 0'),
@@ -2043,7 +2057,7 @@ def sound_commands(c):
               one(*h, 'ssave 0', 'sm3 0 60 2', 'sm3 0 6c 1', 'sm3x 0 25808c', 'sm3x 0 25808c')]
     # BardSong: no world; one of its two actors or none; both with no save object; +0x44 set: the first counted, the
     # second counted (of the class or not, when it is not taken as none); +0x60 2; +0x44 clear with +0x60 2 and 1.
-    # Each ends at the actor's sound (0x001507D8, not ported) once both actors are there.
+    # Once both actors are there it goes on through both actors' sounds (0x001507D8) and the records.
     bw = ['sworld 0', 'sactor 1 ka 0 0 0', 'sactor 1 kb 0 0 0']
     cases += [one(*h, 'sworld ffffffff', 'sm3x 0 257a68'), one(*h, 'sworld 0', 'sactor 1 ka 0 0 0', 'sm3x 0 257a68'),
               one(*h, 'sworld 0', 'sactor 1 kb 0 0 0', 'sm3x 0 257a68'), one(*h, 'sworld 0', 'sm3x 0 257a68'),
@@ -2062,7 +2076,8 @@ def sound_commands(c):
     east, wind, hera, castle, hyrule = 'sm1x 259d28', 'sm1x 25a258', 'sm1x 259e44', 'sm1x 25a668', 'sm1x 25a4b0'
     # DungeonEast and DungeonWind: nothing; +0xD9 with no Link, Link's +0x14 at 0x62, the sound lacking, the ring's
     # player test (3, 5 to 7 with +0x85 and without, 2, 8), an entry of the list that is the sound (0x001E0090) or
-    # not (0x002DEB34), both stops; +0xDA with +0xD9 and without, the volumes by room kind and the machine's +0x3C
+    # a free one (0x002DEB34), taken by the record; +0xDA with +0xD9 and without, the volumes by room kind and the
+    # machine's +0x3C
     cases += [one(*d1, 'sm1w d8 0', east), one(*d1, 'slink 0 0', 'sm1w d8 100', east),
               one(*d1, 'slink14 62', 'sm1w d8 100', wind), one(*d1, 'sid %0 ffffffff', 'sm1w d8 100', east),
               one(*d1, 'slink14 ffffffff', 'sm1w d8 100', east)]
@@ -2078,7 +2093,7 @@ def sound_commands(c):
     for state in (0, 2, 3, 7, 8, 9, 0xA, 0xB, 0x16, 0x17, 0x18, 0x21, 0x22):
         cases.append(one(*d1[:3], 'sscene 30 0 0', 'sm1w 3c %x' % state, 'sm1w d8 10000', wind))
     cases.append(one(p5, 'slink 1 0', 'sm1w d8 10000', 'sscene ffffffff', east))
-    # The record's volume (an entry set by hand: the start itself always stops or finds none): +0x4C at the clamps
+    # The record's volume (an entry set by hand, its states drawn directly): +0x4C at the clamps
     # and between, the entry's +0x100 below the volume with +0x108 clear and set, +0x110 set, a NaN +0x100, no
     # handle's sound; DungeonCastle and DungeonHera with the music busy or not, of kind 0x10 or not
     rec = [*d1, 'sid %2 ffffffff', 'sid %3 ffffffff', 'sringl 1 5 0 0 0', 'srec 0']
@@ -2158,7 +2173,101 @@ def sound_commands(c):
               # past a set into the next of the run: bank 3 into +0x13C and +0x15C, bank 2 into +0x15C, bank 0's last
               one(*fl, 'smapb 2 2c', 'smapb 2 17f', 'smapb 0 3f', 'sflagof 12c 3', 'sflagof 12b 3', 'sflagof 27f 3',
                   'sflagof 17f 2', 'sflagof 17e 2', 'sflagof 3f 0', 'sflagof 3e 0')]
+    cases += _entry_cases(one, p5)
     startup_run.run(c, 'startup_sound_commands', cases, waive=SCMD_WAIVE, functions=_scmd_functions())
+
+
+def _entry_cases(one, p5):
+    """The sound entries (docs/sound.md, "The sound entries"), each function called alone with the entry ops."""
+    s0 = [p5, 'sring 1', 'ssnd 0 0 1']
+    w0 = [*s0, 'sinfo 4000002 0 0', 'sworld 0', 'sactor 1 ka 0 0 7', 'sactor 0 kb 0 0 9', 'sid x 5']
+    o4 = ['sobj 0 4a 1', 'sobj 0 49 1']
+    cases = []
+    # The ring's start by id: an empty list (a new entry held), held again by the list's entry, another sound beside
+    # it, a hold that fails (the new entry given back), the same sound whose hold fails (the entry kept); with +0x84
+    # clear, each player, +0x85 clear and set
+    cases += [one(*s0, 'sring1 5', 'sring1 5', 'sring1 6', 'ssnd 3 0 1', 'sring1 7', 'sring1 5'),
+              one(*s0, 'sring 0 0', *[x for p in ('4000003', '4000002', '4000005', '4000004', '4000001')
+                                      for x in ('sinfo %s 0 0' % p, 'sring1 5')], 'sring 0 1', 'sinfo 4000002 0 0',
+                  'sring1 6')]
+    # The hold's groups: none, 0x40 (a group named from the label, found and not), 0x20, found by a second entry, an
+    # entry held twice, a group found by id beside another, an entry held in a group then begun (stopped). An entry is
+    # begun once after its take: begun twice it is pushed on +0x44's list while still in it, and the list loops.
+    cases += [one(*s0, 'sinfo 4000002 0 0', 'sehold 0 5', 'sehold 0 6', 'sehold 0 6'),
+              one(*s0, 'slab x', 'sid x_PLAY 9', 'sinfo 4000002 40 0', 'sehold 0 5', 'sehold 1 5', 'sgmark 0 10',
+                  'sgmark 0 4'),
+              one(*s0, 'slab x', 'sid x_PLAY ffffffff', 'sinfo 4000002 40 0', 'sehold 0 5'),
+              one(*s0, 'sinfo 4000002 20 0', 'sehold 0 5', 'sehold 1 5', 'sinfo 4000002 60 0', 'sehold 2 6'),
+              one(*s0, 'sinfo 4000002 20 0', 'sehold 0 5', 'sehold 1 6', 'sebegin 0 5', 'sebegin 2 6')]
+    # The groups run out (0x20 of them): for a hold with 0x20 and 0x40, and for a begin with each kind
+    holds = ['sehold %x %x' % (i, i + 1) for i in range(0x20)]
+    cases += [one(*s0, 'ssnd 1 0 1', 'sinfo 4000002 20 0', *holds, 'sehold 20 21', 'sinfo 4000002 40 0',
+                  'sehold 21 30'),
+              one(*s0, 'ssnd 1 0 1', 'sinfo 4000002 20 0', *holds, 'sinfo 4000002 0 7e3f00', 'sebegin 20 30',
+                  'sinfo 4000002 80 0', 'sebegin 21 31', 'sinfo 4000002 0 3f00', 'sebegin 22 32',
+                  'sinfo 4000002 20 0', 'sebegin 23 33')]
+    # Begin: no id; the archive's word (its low byte, the count and the kind) with each user parameter bit, alone and
+    # together; kept by +0x48 (then found kept); +0x10B set with the sound held and not
+    cases += [one(*s0, 'sebegin 0 ffffffff'),
+              one(*s0, 'sinfo 4000002 0 0', 'sebegin 0 5', 'sebegin 1 5', 'sebegin 2 6')]
+    for u, k in (('20', '0'), ('80', '0'), ('a0', '0'), ('0', '37'), ('0', '500'), ('20', '500'), ('0', '60000'),
+                 ('20', '60000')):
+        cases.append(one(*s0, 'sinfo 4000002 %s %s' % (u, k), 'sebegin 0 5'))
+    cases += [one(*s0, 'sinfo 4000002 0 7e3f00', 'sebegin 0 5', 'sebegin 1 5'),
+              one(*s0, 'sinfo 4000002 0 0', 'sebyte 0 10b 1', 'sebegin 0 5', 'ssnd 4 0 1', 'sebyte 1 10b 1',
+                  'sebegin 1 6'),
+              one(*s0, 'sinfo 4000002 0 0', 'sebyte 0 110 1', 'sebegin 0 5')]
+    # The record: taken, again, by another entry, dropped, its command with no entry and with one; +0x14's bit 2 with
+    # the players at and past the ends; none taken
+    cases += [one(*s0, 'sringl 1 5', 'sringl', 'srtake 0', 'srtake 0', 'srtake 1', 'srcmd 7', 'srdrop', 'srcmd 7',
+                  'srdrop'),
+              one(*s0, 'sringl 1 5 0 0 1', *[x for p in ('4000001', '4000002', '400000a', '400000b')
+                                             for x in ('srdrop', 'srecw 14 2', 'srecw 20 ' + p, 'srtake 0')]),
+              one(*s0, 'sringl 0 0 0 0 0', 'srtake 0', 'srtake ffffffff')]
+    # The entries given back: in the ring's list (left), with a record (let go), and not; the pool runs out
+    cases += [one(*s0, 'sringl 1 5', 'segive 0', 'spool 1 6', 'srtake 1', 'segive 1', 'spool 1 7', 'segive 2',
+                  'setake'),
+              one(*s0, *['setake'] * 0x81, 'sring1 5', 'sinfo 4000002 0 0', 'sworld 0', 'sactor 1 ka 0 0 0',
+                  'sasnd 0 x 1')]
+    # An actor's sound: its first (an object taken, placed, the entry held and kept by the record), again (the
+    # object kept), without a record, one whose hold fails; its first failing (the object given back); the objects
+    # run out (0x60 of them); the objects alone
+    cases += [one(*w0, 'sapos 0 3f800000 40000000 40400000', 'sasnd 0 x 1', 'sapos 0 40800000 0 bf800000',
+                  'sasnd 0 x 1', 'sid y 6', 'sasnd 0 y 0', 'sid z 7', 'ssnd 2 0 1', 'sasnd 0 z 1', 'sasnd 1 x 1'),
+              one(*w0, 'ssnd 1 0 1', 'sasnd 0 x 1', 'ssnd 0 0 1', 'sasnd 0 x 0'),
+              one(*w0, *['soget ffffffff'] * 0x60, 'soget 0', 'sasnd 0 x 1'),
+              one(*w0, 'soget 0', 'soget ffffffff', 'soback 0', 'soback 1')]
+    # An object's start: refused (+0x4A, the id, +0x49, +0x4B with each player), then with the record, a handle and
+    # the answer word (0, 3, 0x15, 0x16), a new entry's hold failing, the user parameter's 0x40000000; an entry given
+    # back while still in the ring's list, then taken by it
+    cases += [one(*w0, 'sobj 0 4a 0', 'sostart 0 5 0 0 0', 'sobj 0 4a 1', 'sostart 0 ffffffff 0 0 0', 'sobj 0 49 0',
+                  'sostart 0 5 0 0 0', 'sobj 0 49 1', 'sobj 0 4b 1', 'sostart 0 5 0 0 0', 'sinfo 4000004 0 0',
+                  'sostart 0 5 0 0 0', 'sinfo 4000008 0 0', 'sostart 0 5 0 0 0', 'sinfo 4000005 0 0',
+                  'sostart 0 5 0 0 1', 'sinfo 4000007 0 0', 'sostart 0 6 0 0 1', 'sinfo 4000006 0 0',
+                  'sostart 0 7 1 0 1'),
+              one(*w0, *o4, 'sobj 0 40 3f000000', 'sobj 0 44 3e800000', 'sostart 0 5 1 1 1', 'sostart 0 5 1 0 1',
+                  'ssnd 3 0 1', 'sostart 0 6 1 0 1', 'ssnd 15 0 1', 'sostart 0 7 0 0 1', 'ssnd 16 0 1',
+                  'sostart 0 8 0 1 1', 'ssnd 0 0 1', 'sinfo 4000002 40000000 0', 'sostart 0 9 0 0 1'),
+              one(*w0, *o4, 'sringl 1 5', 'segive 0', 'sostart 0 6 0 0 1')]
+    # Stopping an object's sounds: with +0x48 (unpaused, then stopped over 5 frames; with none), without (those whose
+    # user parameter has 0x08000000, or in use with +0x10A set, stopped at once and taken off)
+    cases += [one(*w0, 'sostart 0 5 0 0 0', 'sostart 0 6 0 0 0', 'sobj 0 48 1', 'sostop 0', 'sostop 0'),
+              one(*w0, 'sobj 0 48 1', 'sostop 0'),
+              one(*w0, 'sostart 0 5 0 0 0', 'sostart 0 6 0 0 0', 'sostart 0 7 0 0 0', 'sebyte 1 109 1',
+                  'sebyte 1 10a 1', 'sebyte 2 109 1', 'sostop 0', 'sinfo 4000002 8000000 0', 'sostop 0')]
+    # BardSong whole: both started (the floats at +0x38 and +0x3C), run twice; started with no stream to attach;
+    # both failing, with a stream and without
+    h = [p5, 'ssnd 0 0 1', 'sm3h 0 5', 'ssave 0', 'sinfo 4000002 0 0']
+    bw = ['sworld 0', 'sactor 1 ka 0 0 0', 'sactor 1 kb 0 0 0']
+    cases += [one(*h, 'ssp30 3f800000 bf000000', *bw, 'sm3x 0 257a68', 'sm3x 0 257a68'),
+              one(*h, 'ssnd 0 0 0', *bw, 'sm3x 0 257a68'), one(*h, 'ssnd 1 0 1', *bw, 'sm3x 0 257a68'),
+              one(*h, 'ssnd 1 0 0', *bw, 'sm3x 0 257a68')]
+    # The first machine's dungeon handlers on through the ring's start
+    d1 = [p5, 'slink 1 0', 'slink14 0', 'sscene 0 0 0']
+    cases += [one(*d1, 'ssnd 0 0 1', 'sringl 1 5 0 0 0', 'sm1w d8 100', 'sm1x 25a258'),
+              one(*d1, 'ssnd 0 0 1', 'sm1w d8 100', 'sm1x 25a258'),
+              one(*d1, 'ssnd 1 0 1', 'sm1w d8 100', 'sm1x 259d28')]
+    return cases
 
 
 # A list's count is never above 0 with the list empty: the lists change only through their own erase and push.
@@ -2221,8 +2330,9 @@ SCMD_MACHINE2 = [(0x003218B4, 'failed'), (0x003218B8, 'failed'), (0x005409C0, 'h
                  (0x002967D0, 'failed'), (0x002967E0, 'failed'), (0x00296460, 'failed'), (0x00296464, 'failed'),
                  (0x00296468, 'held'), (0x00294DA8, 'failed'), (0x00320E84, 'held'), (0x00320EA4, 'failed'),
                  (0x00320EA8, 'held'), (0x00320EAC, 'failed')]
-# The third machine's handlers. BardSong's guarded static (0x00725B44) is set only by a run that goes on to 0x001507D8
-# (a stop), so it is never found set, and the guard's acquire (0x00100174) answers 1 with one thread; the second actor
+# The third machine's handlers. BardSong's guarded static (0x00725B44) is never found set in these cases (what sets its
+# bit 0 is not checked: the instruction after the guard's store, 0x00257B04, is a no-op), and the guard's acquire
+# (0x00100174) answers 1 with one thread; the second actor
 # is never null once found (0x0052FCA4 passes over null slots). 0x00584B1C's callers test +0x44 before it, and their
 # actors come from 0x0052FCA4, which passes over those with +0x2D7 set. 0x005841A8 starts 0x0052FCA4 at the first slot,
 # never outside the slots. 0x0031D8CC's change of state is StateMgr::changeState inlined: the credits object's
@@ -2238,19 +2348,61 @@ SCMD_MACHINE3 = [(0x00257AE0, 'held'), (0x00257AF0, 'held'), (0x00257B10, 'held'
 SCMD_MASK = [(0x00296E08, 'failed'), (0x00296F2C, 'failed'), (0x00297044, 'failed'), (0x00297090, 'failed')] + \
     [(pc, 'run') for pc in list(range(0x00296E0C, 0x00296E1C, 4)) + list(range(0x00296F30, 0x00296F40, 4)) +
      list(range(0x00297048, 0x00297058, 4)) + [0x00297094]]
-# The first machine's dungeon handlers. 0x0025BAE4 gives an entry only after 0x001E0090 or 0x002DEB34, which stop
-# (not ported; ALBW-182 ports them), so 0x004EC988 never goes on to take one; nor does it find an entry at address 0.
+# The first machine's dungeon handlers. 0x0025BAE4 never finds an entry at address 0 in its list.
 # The callers of 0x00539024 pass a string; of 0x001E0634, frames of 0 (never below); of 0x0025B838, a record they
 # have tested for an entry (0x00539200). The second machine always has four ramps (0x00107018), so 0x00294F54's
 # third is always there; 0x00256878's callers pass 60 frames. 0x0010C7F8's ramps here have no delegate: its call of
 # one, in 0 frames, is covered by startup_sound_prepare. A list whose count is above 0 is never empty (as
 # SCMD_EMPTY).
-SCMD_MACHINE1 = [(0x0053902C, 'held'), (0x004EC9C8, 'held'), (0x004EC9CC, 'failed'), (0x0025BB54, 'held'),
+SCMD_MACHINE1 = [(0x0053902C, 'held'), (0x0025BB54, 'held'),
                  (0x0025BB78, 'held'), (0x001E0690, 'held'), (0x0025B840, 'held'), (0x0025B848, 'run'),
                  (0x00294F5C, 'failed'), (0x00294F60, 'failed'), (0x00294F64, 'held'), (0x0025689C, 'held'),
                  (0x005408A8, 'held'), (0x0054091C, 'held'), (0x0010C84C, 'failed')] + \
-    [(a, 'run') for a in range(0x004EC9D0, 0x004EC9EC, 4)] + [(a, 'run') for a in range(0x0010C850, 0x0010C860, 4)]
-SCMD_WAIVE = SCMD_MACHINE1 + SCMD_MASK + SCMD_MACHINE3 + SCMD_MACHINE2 + SCMD_EMPTY + SCMD_THREE + SCMD_RING + SCMD_EMPTY2 + SCMD_STOPPERS + SCMD_HELD + \
+    [(a, 'run') for a in range(0x0010C850, 0x0010C860, 4)]
+# The sound entries (docs/sound.md, "The sound entries"):
+# - 0x001E0098 and 0x001E0364 always get a handle: their callers (0x001E0090, 0x001E035C, 0x001E02B4) pass the entry's
+#   own (+0x20), and 0x00199C7C calls 0x001E0628 only with one; so begin's prepare for another handle never runs.
+# - A pool's or list's count is above 0 only with an entry in it (as SCMD_EMPTY): 0x002DEB3C, 0x00379B54, 0x0029767C,
+#   0x005704A4, 0x00379AF4, 0x0019A848.
+# - A free entry is never in a list: 0x002DEAD0 keeps a listed entry out of the free list, so the takers' loops
+#   (0x00199C7C, 0x0025BAE4) never meet a listed one.
+# - An entry that held its sound keeps it: nothing ported lets an entry's handle go, so 0x001DF690, 0x001DF744,
+#   0x001DF7F0, 0x0052F210 (from 0x0019A848) and 0x001E007C (from BardSong, for a record that took an entry) always
+#   find the sound. A record's entry is never another record's: only the first machine's record (+0x78) keeps
+#   entries past its caller, and BardSong's two take new ones.
+# - An entry always has its five ramps (0x00109A64): 0x001E01C4's and 0x001DF744's index tests never fail; and
+#   0x00199C7C passes 0x001DF744 the frames 0.
+# - An object always has its part (+0x14, made with it).
+# - 0x00199C7C's answer word: after the unsigned test against 0x15 the signed one never holds.
+# - A failed hold on an entry already in a list: an entry of the list that is the sound holds it already, and the
+#   library answers a hold of the sound a handle holds with 0 (0x00409100), so it never fails.
+# - 0x0019A848 passes the stop the frames 5.
+# - 0x00408794 is reached only from 0x001507D8 right after the object's take, whose reset (0x004087F0) sets +0x80;
+#   0x001507D8 tests the object it took before placing it.
+# - BardSong calls 0x005391EC only for a record 0x00539200 found an entry in.
+def _waive_runs(a, b):
+    return [(pc, 'run') for pc in range(a, b + 4, 4)]
+
+
+SCMD_ENTRIES = [(0x001E00D8, 'held'), (0x001E0398, 'held'), (0x001E054C, 'failed'), (0x002DEB60, 'held'),
+                (0x002DEB6C, 'held'), (0x00379B20, 'held'), (0x00379B80, 'failed'), (0x00379B88, 'held'),
+                (0x00379B8C, 'failed'), (0x005704CC, 'held'), (0x002976A4, 'failed'), (0x002976AC, 'held'),
+                (0x002976B0, 'failed'), (0x0019A884, 'held'), (0x0019A8DC, 'held'), (0x00199D50, 'failed'),
+                (0x00199D54, 'failed'), (0x00199D58, 'failed'), (0x0025BBB8, 'failed'), (0x0025BBBC, 'failed'),
+                (0x0025BBC0, 'failed'), (0x001DF6B0, 'held'), (0x001DF6C4, 'held'), (0x001DF768, 'held'),
+                (0x001DF800, 'held'), (0x0052F224, 'held'), (0x0052F228, 'held'), (0x0052F238, 'failed'),
+                (0x0052F23C, 'held'), (0x001E0088, 'failed'), (0x001DFE88, 'held'), (0x001E024C, 'failed'),
+                (0x001E0250, 'held'), (0x001E0254, 'failed'), (0x001DF774, 'held'), (0x001DF77C, 'failed'),
+                (0x001DF788, 'failed'), (0x001DF78C, 'held'), (0x00199DAC, 'failed'), (0x00199DB8, 'held'),
+                (0x00199DD4, 'failed'), (0x00199DDC, 'held'), (0x00199E08, 'failed'), (0x00199E9C, 'held'),
+                (0x0025BC40, 'held'), (0x0019A8F4, 'failed'), (0x0040879C, 'failed'), (0x00150834, 'held'),
+                (0x005391F4, 'held')] + \
+    _waive_runs(0x001E0550, 0x001E0568) + _waive_runs(0x002DEB98, 0x002DEB9C) + \
+    _waive_runs(0x00199D5C, 0x00199D80) + _waive_runs(0x0025BBC4, 0x0025BBE8) + \
+    _waive_runs(0x001DF6D4, 0x001DF6D8) + _waive_runs(0x001DF808, 0x001DF808) + \
+    _waive_runs(0x001DF79C, 0x001DF7A0) + _waive_runs(0x00199E0C, 0x00199E18) + \
+    _waive_runs(0x0019A8F8, 0x0019A90C) + _waive_runs(0x004087A0, 0x004087CC) + _waive_runs(0x005391FC, 0x005391FC)
+SCMD_WAIVE = SCMD_ENTRIES + SCMD_MACHINE1 + SCMD_MASK + SCMD_MACHINE3 + SCMD_MACHINE2 + SCMD_EMPTY + SCMD_THREE + SCMD_RING + SCMD_EMPTY2 + SCMD_STOPPERS + SCMD_HELD + \
     SCMD_TEXT + SCMD_NODES + SCMD_PLAY + SCMD_HELD2 + SCMD_EMPTY3 + SCMD_STATE + \
     SCMD_NODES3 + SCMD_FLAG
 

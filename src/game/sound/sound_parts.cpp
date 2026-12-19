@@ -7,6 +7,7 @@
 #include "game/common/not_ported.h"
 #include "game/sead/heap.h"
 #include "game/sound/audio_mgr.h"
+#include "game/sound/sound_library.h"
 #include "game/sound/sound_system.h"
 
 namespace albw {
@@ -104,8 +105,13 @@ void Entry109A64::handle001DF678(float) {
 void Entry109A64::handle001DF968(float) {
     notPorted(0x001DF968);
 }
-void Entry109A64::handle001DF7F0(float) {
-    notPorted(0x001DF7F0);
+// 0x001DF7F0: the fifth ramp's: its sound's float +0xE0 (0x0040E1B0 with 1) given the value, when its handle holds
+// one.
+void Entry109A64::handle001DF7F0(float value) {
+    if (!handle)
+        originalFaults(0x001DF7F8, "an entry with no handle");
+    if (handle->sound)
+        soundLibrary().setSoundDC(*handle->sound, 1, value);   // 0x0040E1B0
 }
 
 // 0x00107AF8
@@ -467,10 +473,6 @@ Part109D78::Part109D78(Part1064F8* owner_, float* at80_) : owner(owner_), at80(a
 
 // 0x0010A464
 Part10A464::Part10A464(uint32_t address3ds) : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds) {}
-
-Part10A464::~Part10A464() {
-    notPorted(0x0010A4C8);   // its destructor, by its vtable's slot 0 (0x006D68BC): not read
-}
 
 // 0x0048C6A0
 void Part1064F8::start(AudioMgr* mgr, sead::Heap* heap) {

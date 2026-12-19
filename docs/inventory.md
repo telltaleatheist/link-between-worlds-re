@@ -71,7 +71,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **3375 functions, 236.80 KB of 5704 KB (4.15%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **3429 functions, 242.36 KB of 5704 KB (4.25%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`, counted apart and never as ported. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -123,8 +123,11 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-175 | 5 | 5.24 |
 | ALBW-177 | 31 | 5.21 |
 | ALBW-179 | 27 | 3.98 |
+| ALBW-179, ALBW-182 | 2 | 0.47 |
 | ALBW-180 | 26 | 3.15 |
+| ALBW-180, ALBW-182 | 1 | 0.99 |
 | ALBW-181 | 25 | 2.47 |
+| ALBW-182 | 54 | 4.29 |
 | ALBW-186 | 32 | 4.94 |
 | ALBW-187 | 4 | 1.00 |
 | ALBW-189 | 5 | 4.21 |
@@ -187,9 +190,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `003AE744` | src/game/app/game_threads.cpp albw::BackgroundLoadThread::work | decompiled by hand from the machine code; against the original in Unicorn: the engine's prepare run on both sides after the input task, the root task and the singletons, every byte written compared, then the threads woken, resumed, told to quit and sent messages, compared again; a load request (0x003AE758 on) is not ported |
 | `0058FA08` | src/game/sead/heap.cpp sead::freeBlock | the twin of 0x0058FA5C (the same code); through the destructors, the stack and the queue buffer given back |
 | `005C1AE4` | src/game/common/game_tables.cpp fillRoomMusicNames | the music tables' null entries filled as it fills them; the four words from 0x00712230 are not (no ported code reads them) |
-| `0025BDA4` | src/game/sound/sound_commands.cpp Ring106FC4::startByName | up to the ring's check (0x0025B970), which always stops |
-| `00257A68` | src/game/sound/music_machine3_frames.cpp MusicMachine3::execute00257A68 | up to the actor's sound start (0x001507D8, not ported); the two sound records and two stream track values after it are not (ALBW-180) |
-| `0025BAE4` | src/game/sound/music_machine1_dungeons.cpp Ring106FC4::startById | up to the entry's restart (0x001E0090) and a free entry (0x002DEB34), both not ported (ALBW-179) |
+| `0025BDA4` | src/game/sound/sound_commands.cpp Ring106FC4::startByName | up to and through the ring's check (0x0025B970); past it, 0x0025BDE0 on (a free entry taken and begun) is not ported |
 | `0025B970` | src/game/sound/sound_commands.cpp Ring106FC4::mayStart | its first test on ALBW-133, the rest on ALBW-146; decompiled by hand from the machine code; against the original in Unicorn after main: the player test with +0x84 clear (each player id on each side of the jump table, +0x85 both ways, none), the user parameter's bits 0 to 3 alone and together, the ring's list empty and not; bit 0's walk (0x0052EF04) and bit 1's stop (0x0025BCE8) on ALBW-163; its bit-2 pool test (0x00547224) on ALBW-181; it stops at 0x002DF174, not ported; the id test and the walk's end are waived in the test with the reasons |
 | `0014BDE0` | src/game/sead/task_scene.cpp sead::TaskRender::prepare | up to the render manager's first load, which finds no default shader in the dump without its archive, and the original's fault reading it (0x00505130); what follows (the second singleton and its reset, the render singleton, the effect holder and its set-up, to the stop at 0x00272570) is written but not reached; only the stop is compared, in heaps with every amount of room |
 | `00505094` | src/game/graphics/render_mgr.cpp albw::display::RenderMgr::loadDefaults | up to its first load and the fault reading a shader it did not get (0x00505130); the uniform table and the second load are not ported |

@@ -71,8 +71,8 @@ void followStream(MusicMachine3& m) {
 
 }  // namespace
 
-// 0x00257A68 (BardSong), up to the actor's sound start (0x001507D8), not ported. The kinds are the words at
-// 0x00693814 and 0x00693810 (read from the player's code.bin).
+// 0x00257A68 (BardSong). The kinds are the words at 0x00693814 and 0x00693810, the sound's name the text at
+// 0x00257E44 (read from the player's code.bin).
 void MusicMachine3::execute00257A68() {
     Object00706E20& w = world(0x00257A8C);
     Actor** slotA = w.findKind(gameTables().actorKind00693814);
@@ -99,7 +99,40 @@ void MusicMachine3::execute00257A68() {
             library.detachStream(stream);
         }
     }
-    notPorted(0x001507D8);
+    Part10A464 recordB(0x00000000);   // sp
+    Part10A464 recordA(0x00000000);   // sp+0x60
+    const sead::SafeString name(gameTables().bardSongSound);
+    if (!b)
+        originalFaults(0x001507F4, "no second actor");
+    startActorSound(b, name, &recordB);
+    if (!a)
+        originalFaults(0x001507F4, "no first actor");
+    startActorSound(a, name, &recordA);
+    // Each record's sound's floats +0x38 and +0x3C (0.0 with no entry) to the stream's tracks: the second actor's
+    // to the mask 2, the first's to 1.
+    auto send = [&](const Part10A464& record, uint32_t mask, uint32_t at) {
+        SoundLibrary& library = soundLibrary();
+        float v8 = 0.0f;
+        float vC = 0.0f;
+        if (record.started()) {
+            const LibrarySound* sound = record.entrySound();
+            if (!sound)
+                originalFaults(at, "a started record whose entry holds no sound");
+            v8 = library.soundPart30(*sound, 8);
+            vC = library.soundPart30(*sound, 0xC);
+        }
+        StreamSoundHandle stream;
+        library.attachStream(stream, handle);
+        if (stream.sound)
+            library.streamTrack2C(*stream.sound, mask, v8);   // 0x0040EBA8
+        library.detachStream(stream);
+        library.attachStream(stream, handle);
+        if (stream.sound)
+            library.streamTrack2D(*stream.sound, mask, vC);   // 0x0040EE34
+        library.detachStream(stream);
+    };
+    send(recordB, 2, 0x00257C58);
+    send(recordA, 1, 0x00257D38);
 }
 
 // 0x0025808C (EventZora). The kind is the word at 0x00693700 (read from the player's code.bin).

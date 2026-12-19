@@ -432,8 +432,7 @@ inline void entry109994(BlockImage& img, W w, const Entry109994& e) {
     disposer(w.sub(4), 0x006CE0A4, e.disposer);
     w.ptr(0x14, e.part);
     listNode(img, w, 0x18, e.node);
-    w.u32(0x20, e.m20);
-    w.u32(0x24, e.m24);
+    listNode(img, w, 0x20, e.node20);
     listImpl(img, w, 0x28, e.list28);
     w.u32(0x34, e.m34);
     w.u32(0x38, e.m38);
@@ -464,14 +463,13 @@ inline void entry109994(BlockImage& img, W w, const Entry109994& e) {
 }
 
 inline void entry109A64(BlockImage& img, W w, const Entry109A64& e) {
-    w.u32(0, e.m00);
-    w.u32(4, e.m04);
+    listNode(img, w, 0, e.node00);
     listNode(img, w, 8, e.node);
-    for (uint32_t i = 0; i < 4; ++i)
-        w.u32(0x10 + 4 * i, e.m10[i]);
+    listNode(img, w, 0x10, e.node10);
+    listNode(img, w, 0x18, e.node18);
     ringAt(w, 0x20, &e.handle20, e.handle20.sound, e.handle, img);   // the handle's sound (none) and +0x24
-    w.u32(0x28, e.m28);
-    w.u32(0x2C, e.m2C);
+    w.ptr(0x28, e.owner);
+    w.ptr(0x2C, e.record);
     w.u8(0x30, e.m30);
     w.u32(0x34, e.m34);
     w.u32(0x4C, e.m4C);
@@ -499,9 +497,10 @@ inline void entry109A64(BlockImage& img, W w, const Entry109A64& e) {
     w.u32(0xFC, e.mFC);
     w.f32(0x100, e.m100);
     w.f32(0x104, e.m104);
+    const uint8_t bytes[10] = {e.m108, e.m109, e.m10A, e.m10B, e.m10C, e.m10D, e.m10E, e.m10F, e.m110, e.m111};
     for (uint32_t i = 0; i < 10; ++i)
-        w.u8(0x108 + i, e.m108[i]);
-    w.u32(0x114, e.m114);
+        w.u8(0x108 + i, bytes[i]);
+    w.ptr(0x114, e.actor);
     w.f32(0x118, e.m118);
     for (uint32_t i = 0; i < 6; ++i)
         w.f32(0x11C + 4 * i, e.m11C[i]);

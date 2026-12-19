@@ -354,7 +354,7 @@ bool SoundSystem::musicPlays(const sead::SafeString& name) {
 
 // 0x0052EF94
 bool Entry109A64::labelHas(const sead::SafeString& name) const {
-    if (m108[1] == 0) {   // +0x109
+    if (m109 == 0) {
         if (!handle)
             originalFaults(0x0057D86C, "an entry with no handle");
         if (!handle->attached())

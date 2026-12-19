@@ -15,11 +15,13 @@ of startup_run.py, after main has made the sound system:
   'sm3h k id'      third machine k's handle given a new sound with the id
   'sring v [w]'    the ring's (+0x40) byte +0x84 set to v (and +0x85 to w)
   'sringl [h id e0 e4 b]'
-                   a ring entry put at the end of the ring's list at +0x58 (offset +0x64), with a handle (+0x24) that
+                   a free entry of the pool (0x002DEB3C) put at the end of the ring's list at +0x58 (offset +0x64),
+                   with a handle (+0x24) that
                    holds a new sound with the id when h is 1 and none when 0, +0xE0 e0, +0xE4 e4 and +0x109 b (all 0
                    when not given)
-  'sinfo p u'      the archive's answers for any sound: its player id p (0x00569710; ffffffff: no such sound) and its
-                   user parameter u (0x00569884), logged as 'pi:<archive>,<id>' and 'up:<archive>,<id>'
+  'sinfo p u [k]'  the archive's answers for any sound: its player id p (0x00569710; ffffffff: no such sound), its
+                   user parameter u (0x00569884) and its word k (0x005699DC, 0 when not given), logged as
+                   'pi:<archive>,<id>', 'up:<archive>,<id>' and 'uw:<archive>,<id>'
   'sid name i'     the archive's item `name` given the id i (the rest keep the one 'popen' sets)
   'slab name'      the archive's label for any item (0x0056CAD4), '-' for none
                    (in both names, '@n' stands for the n'th (hex) music name of the table at 0x00711EB0, '&nn' for
@@ -111,6 +113,32 @@ of startup_run.py, after main has made the sound system:
   'sflagof i b'    0x005822A0 on the object with the flag i and the bank b: its answer
   'srec n'         the first machine's record (+0x78) given ring entry n as its +0x10 ('srec ffffffff': none)
   'sentv n v a b'  ring entry n's float +0x100 given the bits v, its bytes +0x108 a and +0x110 b
+The entry ops (ENTRY_OPS) work on the sound system's pools by slot: entry n is the +0x3C pool's slot n, object n the
++0x38 pool's, group n the +0x48 pool's; the record is the first machine's (+0x78). After each call they give the
+answer, then the entries and pools as entries_summary gives them ('P=' the +0x3C pool's entries in use, 'G=' the
+groups, 'K=' +0x4C's kept entries, 'Q=' +0x44's list, 'O=' the objects in use, 'A=' each actor's object and list,
+'M=' the record):
+  'ssp30 a b'      the floats a and b (bits) at +0x38 and +0x3C of the sounds' +0x30 part, as 0x001E007C reads them
+  'sapos n x y z'  actor n's position (+0x3D0) given the bits x, y, z
+  'sobj n off v'   object n's float +0x40 or +0x44, or byte off, set to v
+  'srecw off v'    the record's word at off set to v
+  'sebyte n off v' entry n's byte at off set to v
+  'sehold n id'    0x001E0090 on entry n with the ring's part and the id: its answer
+  'sebegin n id'   0x001E035C the same way
+  'sring1 id'      the ring's start by id (0x0025BAE4): the entry's slot
+  'segive n'       0x002DEAC8 on entry n
+  'setake'         0x002DEB34: the slot taken, alone
+  'sostart n id r h o'
+                   object n's start (0x00199C7C) with the id, the record when r, the first third machine's handle when
+                   h and the answer word when o: the slot and the word
+  'sostop n'       object n's stop (0x0019A848)
+  'soget a'        0x00297674 with actor a (ffffffff: none): the slot taken, alone
+  'soback n'       0x00297574 on object n
+  'sasnd a name r' actor a's sound (0x001507D8) by `name` (as 'sid'), with the record when r: its answer
+  'srtake n'       the record takes entry n (0x0025B6A8; ffffffff: none)
+  'srdrop'         the record dropped (0x0025B70C)
+  'srcmd v'        the record's command 0x0B with v (0x0025B74C)
+  'sgmark n b'     group n marked with the bits b (0x003223B8)
 
 The static initializers 0x005E3428 (the names of rows 1 to 7 at 0x007120E4 and the name at 0x00711FB0) and 0x005C1AE4
 (the room music's table entries the file leaves null) run before the first command, as it runs before main on the 3DS. The functions the commands reach that are not ported stop the
@@ -125,7 +153,9 @@ nw::snd's sounds are the library's (src/game/sound/sound_library.h): the functio
 <frames>' (0x0040DA3C), 'ri:<id>' (0x0056A1A4, answered as 'sstream' sets it), 'sp:<id>,<frames>'
 (0x001110BC), 'v14:<id>' (the virtual +0x14), 'as:<id>' (0x00409BC8, - when the handle holds none), 'tv:<id>,<mask>,
 <volume>,<frames>' (0x0040ECC8), 'sd:<id>' (0x00409B8C), 'lb:<archive>,<id>' (0x0056CAD4), 'vo:<id>,<volume>,
-<frames>' (0x0040E1BC) and 'po:<id>' (0x0056A1C0, answered as 'spos' sets it).
+<frames>' (0x0040E1BC), 'po:<id>' (0x0056A1C0, answered as 'spos' sets it), 'hd:<actor>,<handle>,<id>' (0x00409100:
+answered as 'ssnd' sets it, a new sound in the handle when it holds; a handle already holding the sound answers 0), 'd8:<id>,<bits>' (0x0040D5EC), 'dc:<id>,<index>,<bits>' (0x0040E1B0) and
+'t2c:'/'t2d:<id>,<track>,<bits>' (0x0040EBA8, 0x0040EE34).
 """
 import struct
 
@@ -146,17 +176,22 @@ ENGINE_PTR = 0x00712468
 DISPATCH = 0x0032178C
 STATIC_INIT = 0x005E3428
 STATIC_INIT_ROOM = 0x005C1AE4   # the room music's table entries the file leaves null
-STOPS = [0x002DEB34, 0x002DF174, 0x001507D8, 0x001E0090]
+STOPS = [0x002DF174, 0x0025BDE0]   # the second: 0x0025BDA4 past its check (its take of a free entry on)
 OPS = ('scmd', 'smove', 'sm3', 'sm3h', 'sm3s', 'sring', 'sringl', 'sinfo', 'sid', 'slab', 'ssnd', 'sscene', 'seng',
        'ssys', 'sm2p', 'snode', 'sm2q', 'sm2i', 'sm2x', 'sm3n', 'sm3w', 'sm3c', 'sm3e', 'sbit', 'sdemo', 'ssave',
        'srace', 'slink', 'sstream', 'sm3st', 'sm2w', 'smap', 'sflag', 'spool', 'slinkk', 'sroomm', 'sdark', 'sm2h',
        'sm2s', 'slinkd', 'sm2st', 'sworld', 'sactor', 'ssavev', 'slinkh', 'slinkc', 'scred', 'spos', 'sm1w', 'sp24',
-       'ssysw', 'sm3x', 'sm3l', 'sm1x', 'slink14', 'smap1', 'smapb', 'sflagof', 'srec', 'sentv')
+       'ssysw', 'sm3x', 'sm3l', 'sm1x', 'slink14', 'smap1', 'smapb', 'sflagof', 'srec', 'sentv', 'ssp30', 'sapos',
+       'sobj', 'srecw', 'sebyte', 'sehold', 'sebegin', 'sring1', 'segive', 'setake', 'sostart', 'sostop', 'soget',
+       'soback', 'sasnd', 'srtake', 'srdrop', 'srcmd', 'sgmark')
 INFO, USER_PARAM = 0x00569710, 0x00569884   # the archive's sound info and user parameter (startup_soundprep's ARCHIVE)
+USER_WORD = 0x005699DC                      # the archive's word for a sound (0x00588194 asks with 1)
+HOLD, SET_D8, SET_DC, TRACK2C, TRACK2D = 0x00409100, 0x0040D5EC, 0x0040E1B0, 0x0040EBA8, 0x0040EE34
 START, STOP, ATTACH, TRACKS, DETACH, LABEL = 0x004090E0, 0x001110BC, 0x00409BC8, 0x0040ECC8, 0x00409B8C, 0x0056CAD4
 AT = arm_original.HEAP + 0x6C000        # apart from the other modules' areas (their AT)
-ENTRIES, ENTRY_SIZE, MAX_ENTRIES = AT, 0x120, 4   # an entry is read to +0x110 (0x001E0634)
-ENTRY_HANDLES = AT + 0x480
+WALK_MAX = 0x100                                          # 'walk': more nodes than any pool has
+ENTRY_SIZE, GROUP_SIZE, OBJECT_SIZE = 0x138, 0x30, 0x50   # the pools' slots: +0x3C's, +0x48's and +0x38's
+OUT = AT + 0x480                                          # 'sostart': the answer word
 VTABLE = AT + 0x4C0
 LABEL_TEXT = AT + 0x500
 SCENE = AT + 0x580
@@ -166,7 +201,6 @@ NAME_TEXT, NAME2 = AT + 0x17A0, AT + 0x17F0   # 'sm2q': the name's text and a se
 RACE = AT + 0x1800                            # 0x2D0 bytes
 SAVE_PTR, RACE_PTR, LINK_PTR, DEMO_PTR = 0x0070B728, 0x0070D858, 0x0070FB60, 0x0070A210
 MAP, ROWS, BUFFER, LINK_KIND = AT + 0x1B00, AT + 0x1C00, AT + 0x1D00, AT + 0x1D60   # 'smap', 'sroomm', 'slinkk'
-POOL, POOL_HANDLES, MAX_POOL = AT + 0x1D70, AT + 0x1F90, 2   # 'spool': entries 0x110 apart, to AT + 0x1F98
 LINK_BYTE = AT + 0x1FA0                                    # 'slinkd': +0x10's byte +0x598
 MAP_PTR, SET_FLAG, STRING64, ROOM_MUSIC, DARK_RULE = 0x0070C8E0, 0x004CDF40, 0x00689024, 0x0053900C, 0x0058843C
 START2, PREPARED, CMD0B, SET_E4, PAUSE, STREAM_INFO = 0x004090A0, 0x0040D80C, 0x0040D864, 0x0040D8C0, 0x0040DA3C, \
@@ -190,7 +224,7 @@ ACTOR_VT_YES, ACTOR_VT_NO = M3F + 0x40, M3F + 0x60   # slot 0, the type check: a
 SAVE_VT = M3F + 0x80                          # the save object's +0x44's vtable: +0x2C the stub SLOT_SAVE
 SAVE44 = M3F + 0xB0                           # 'ssave': the object its +0x44 points to (none for 0)
 INFOS = M3F + 0x100                           # the actors' +0x2D0 objects, 0x10 apart
-ACTORS, ACTOR_SIZE = M3F + 0x200, 0x300
+ACTORS, ACTOR_SIZE = M3F + 0x2000, 0x410   # read to +0x407 (0x001507D8)
 LINK_1C, LINK_2C = M3F + 0x1A00, M3F + 0x1A10   # 'slinkh', 'slinkc'
 CRED_Y, CRED_X, CRED_TABLES = M3F + 0x1A20, M3F + 0x1B20, M3F + 0x1D00   # 'scred': the scene's +0x14 and its +0xF4
 WORLD_PTR = 0x00706E20
@@ -200,6 +234,13 @@ M3_FUNCTIONS = (0x00257A68, 0x0025808C, 0x002587A8, 0x002583E4, 0x0025915C, 0x00
 CHECK_LOOP, POSITION, VOLUME = 0x002589F8, 0x0056A1C0, 0x0040E1BC
 ACTOR_KINDS = {'ka': 0x00693814, 'kb': 0x00693810, 'kz': 0x00693700}   # 'sactor': the kinds the handlers look for
 BX_LR = 0xE12FFF1E
+
+ENTRY_OPS = ('ssp30', 'sapos', 'sobj', 'srecw', 'sebyte', 'sehold', 'sebegin', 'sring1', 'segive', 'setake', 'sostart',
+             'sostop', 'soget', 'soback', 'srtake', 'srdrop', 'srcmd', 'sgmark')
+ENTRY_FUNCTIONS = {'sehold': 0x001E0090, 'sebegin': 0x001E035C, 'sring1': 0x0025BAE4, 'segive': 0x002DEAC8,
+                   'setake': 0x002DEB34, 'sostart': 0x00199C7C, 'sostop': 0x0019A848, 'soget': 0x00297674,
+                   'soback': 0x00297574, 'sasnd': 0x001507D8, 'srtake': 0x0025B6A8, 'srdrop': 0x0025B70C,
+                   'srcmd': 0x0025B74C, 'sgmark': 0x003223B8}
 
 
 class SoundCommands:
@@ -211,14 +252,14 @@ class SoundCommands:
 
     def reset(self):
         self.close()
-        self.info = (0xFFFFFFFF, 0)
+        self.info = (0xFFFFFFFF, 0, 0)
         self.label = None
         self.answers = (0, 0, 0)   # the start's result, the virtual +0x14's answer, streams
         self.stream = (0, 0, 0, 0, 0)
         self.sounds = 0
-        self.entries = 0
-        self.pool = 0
+        self.p30 = (0, 0)
         self.position = 0
+        self.null_actors = set()
         self.save_answer = 0
         self.actors = 0
 
@@ -253,7 +294,7 @@ class SoundCommands:
     def _install_info(self):
         from unicorn import UC_HOOK_CODE
         o = self.orig
-        for a, h in ((INFO, self.on_info), (USER_PARAM, self.on_user_param)):
+        for a, h in ((INFO, self.on_info), (USER_PARAM, self.on_user_param), (USER_WORD, self.on_user_word)):
             self.patched[a] = o.o.read(a, 4)
             o.o.write(a, struct.pack('<I', BX_LR))
             self.info_hooks.append(o.uc.hook_add(UC_HOOK_CODE, h, None, a, a))
@@ -264,7 +305,9 @@ class SoundCommands:
         for a, h in ((START, self.on_start), (STOP, self.on_stop), (ATTACH, self.on_attach), (TRACKS, self.on_tracks),
                      (DETACH, self.on_detach), (START2, self.on_start2), (PREPARED, self.on_prepared),
                      (CMD0B, self.on_cmd0b), (SET_E4, self.on_e4), (PAUSE, self.on_pause),
-                     (STREAM_INFO, self.on_stream_info), (POSITION, self.on_position), (VOLUME, self.on_volume)):
+                     (STREAM_INFO, self.on_stream_info), (POSITION, self.on_position), (VOLUME, self.on_volume),
+                     (HOLD, self.on_hold), (SET_D8, self.on_d8), (SET_DC, self.on_dc), (TRACK2C, self.on_t2c),
+                     (TRACK2D, self.on_t2d)):
             self._patch(a, h)
         self._patch(LABEL, self.on_label, ret=False)   # left to run when there is no archive: it reads through null
         stub = o.o.stub([BX_LR], slot=SLOT_V14)
@@ -285,6 +328,74 @@ class SoundCommands:
         if not self.hooks:
             self._install()
 
+    def entry_op(self, kind, args, words):
+        """The ops on the sound entries, groups and sound objects (startup_cli.cpp's soundEntryOp)."""
+        o = self.orig
+        s = o.u32(SOUND_PTR)
+        w = (words + [0] * 6)[:max(6, len(words))]
+        rec = o.u32(s + 0x50) + 0x78
+        if kind == 'ssp30':
+            self.p30 = (w[0], w[1])
+            return '-', [], False
+        if kind == 'sapos':
+            for i in range(3):
+                o.put(ACTORS + ACTOR_SIZE * w[0] + 0x3D0 + 4 * i, w[1 + i])
+            return '-', [], False
+        if kind == 'sobj':
+            ob = self.object_at(w[0])
+            if w[1] in (0x40, 0x44):
+                o.put(ob + w[1], w[2])
+            else:
+                o.o.write(ob + w[1], bytes([w[2] & 0xFF]))
+            return '-', [], False
+        if kind == 'srecw':
+            o.put(rec + w[0], w[1])
+            return '-', [], False
+        if kind == 'sebyte':
+            o.o.write(self.entry_at(w[0]) + w[1], bytes([w[2] & 0xFF]))
+            return '-', [], False
+        self._library_all()
+        es = self.slots(self.pool3c())
+        ring, m0 = o.u32(s + 0x40), self.machines()[0][0] + 0xC
+        entry = lambda i: 0 if i == 0xFFFFFFFF else self.entry_at(i)
+        f = ENTRY_FUNCTIONS[kind]
+        answer = '-'
+        if kind in ('sehold', 'sebegin'):
+            answer = '%x' % (o.call(f, [self.entry_at(w[0]), ring, w[1]]) & 0xFF)
+        elif kind == 'sring1':
+            answer = self.slot_text(es, o.call(f, [ring, w[0]]))
+        elif kind == 'segive':
+            o.call(f, [s, self.entry_at(w[0])])
+        elif kind == 'setake':   # alone
+            return self.slot_text(es, o.call(f, [s])), [], False
+        elif kind == 'sostart':
+            o.put(OUT, 0xFFFFFFFF)
+            r0 = o.call(f, [self.object_at(w[0]), w[1], rec if w[2] else 0, m0 if w[3] else 0, OUT if w[4] else 0])
+            answer = '%s:%x' % (self.slot_text(es, r0), o.u32(OUT))
+        elif kind == 'sostop':
+            o.call(f, [self.object_at(w[0])])
+        elif kind == 'soget':   # alone
+            return self.slot_text(self.slots(o.u32(s + 0x38)),
+                                  o.call(f, [s, 0 if w[0] == 0xFFFFFFFF else ACTORS + ACTOR_SIZE * w[0]])), [], False
+        elif kind == 'soback':
+            o.call(f, [s, self.object_at(w[0])])
+        elif kind == 'sasnd':
+            i, name, r = int(args[0], 16), self.name(args[1]), int(args[2], 16)
+            o.o.write(NAME_TEXT, name.encode() + b'\0')
+            o.o.write(NAME2, struct.pack('<II', SAFE_STRING_VTABLE, NAME_TEXT))
+            answer = '%x' % (o.call(f, [ACTORS + ACTOR_SIZE * i, NAME2, rec if r else 0]) & 0xFF)
+        elif kind == 'srtake':
+            o.call(f, [rec, entry(w[0])])
+        elif kind == 'srdrop':
+            o.call(f, [rec])
+        elif kind == 'srcmd':
+            o.call(f, [rec, w[0] & 0xFF])
+        elif kind == 'sgmark':
+            pool48 = o.u32(s + 0x48)
+            o.call(f, [o.u32(o.u32(pool48 + 8) + 4 * w[0]), w[1]])
+        self.after()
+        return answer, [], False
+
     def answer_machine(self, r0):
         """A machine the second machine answers, by its index in its array ('-' for none); then the words."""
         ms = self.machines()[0]
@@ -300,6 +411,8 @@ class SoundCommands:
         self.sounds += 1
         o.o.write(at, bytes(SOUND_SIZE))
         o.put(at, VTABLE)
+        o.put(at + 0x38, self.p30[0])
+        o.put(at + 0x3C, self.p30[1])
         o.put(at + 0xAC, ident)
         return at
 
@@ -319,8 +432,45 @@ class SoundCommands:
         o.calls.append('up:%x,%x' % (o.reg(0), o.reg(1)))
         o.ret(self.info[1])
 
+    def on_user_word(self, uc, pc, size, user):   # (archive, id, index, out): the word in out, found
+        o = self.orig
+        o.calls.append('uw:%x,%x' % (o.reg(0), o.reg(1)))
+        o.put(o.reg(3), self.info[2])
+        o.ret(1)
+
+    def on_hold(self, uc, pc, size, user):   # (actor, handle, id, info): a handle holding the sound is left so
+        o = self.orig
+        actor, handle, ident = o.reg(0), o.reg(1), o.reg(2)
+        sound = o.u32(handle)
+        same = sound and o.u32(sound + 0xAC) == ident
+        if not actor and not same:
+            raise self.fault('fault@409170')   # the actor's vtable, read to prepare the sound
+        o.calls.append('hd:%x,%x,%x' % (actor, handle, ident))
+        if same:
+            return o.ret(0)
+        result = self.answers[0]
+        o.put(handle, self.new_sound(ident) if result == 0 else 0)
+        o.ret(result)
+
+    def on_d8(self, uc, pc, size, user):   # (sound), the value in s0
+        o = self.orig
+        o.calls.append('d8:%s,%x' % (self.sound_id(o.reg(0)), o.uc.reg_read(o.A.UC_ARM_REG_S0)))
+
+    def on_dc(self, uc, pc, size, user):   # (sound, index), the value in s0
+        o = self.orig
+        o.calls.append('dc:%s,%x,%x' % (self.sound_id(o.reg(0)), o.reg(1), o.uc.reg_read(o.A.UC_ARM_REG_S0)))
+
+    def on_t2c(self, uc, pc, size, user, tag='t2c'):   # (stream, mask), the value in s0
+        o = self.orig
+        o.calls.append('%s:%s,%x,%x' % (tag, self.sound_id(o.reg(0)), o.reg(1), o.uc.reg_read(o.A.UC_ARM_REG_S0)))
+
+    def on_t2d(self, uc, pc, size, user):
+        self.on_t2c(uc, pc, size, user, 't2d')
+
     def on_start(self, uc, pc, size, user, tag='st'):   # (actor, handle, id, info)
         o = self.orig
+        if not o.reg(0) and tag == 'st':
+            raise self.fault('fault@4090e8')   # the actor's vtable
         info = o.reg(3)
         text = '0'
         if info:
@@ -419,9 +569,13 @@ class SoundCommands:
         return [o.u32(o.u32(m2 + 8) + 4 * i) for i in range(o.u32(m2))], m2
 
     def walk(self, head):
+        """A list's nodes. No list here holds more than WALK_MAX: a longer walk is a list that loops (a node pushed
+        while still in it), a bug in the case, and stops the run."""
         o = self.orig
         out, n = [], o.u32(head + 4)
         while n != head:
+            if len(out) >= WALK_MAX:
+                raise RuntimeError('startup_soundcmd: the list at %x loops' % head)
             out.append(n)
             n = o.u32(n + 4)
         return out
@@ -433,9 +587,95 @@ class SoundCommands:
         for i in range(5):
             parts.append('L%d=%s' % (i, ','.join('%x' % ms.index(n) for n in self.walk(m2 + 0x14 + 0x10 * i))))
         ring = o.u32(o.u32(SOUND_PTR) + 0x40) + 0x58
-        parts.append('R=' + ','.join('%x:%s' % ((n - ENTRIES) // ENTRY_SIZE, self.sound_id(o.u32(o.u32(n + 0x24))))
+        es = self.slots(self.pool3c())
+        parts.append('R=' + ','.join('%s:%s' % (self.slot_text(es, n), self.sound_id(o.u32(o.u32(n + 0x24))))
                                      for n in self.walk(ring)))
-        return 'sc:' + ' '.join(parts)
+        return 'sc:' + ' '.join(parts) + self.entries_summary()
+
+    # --- the sound entries, groups and sound objects ---
+    def pool3c(self):
+        return self.orig.u32(self.orig.u32(SOUND_PTR) + 0x3C)
+
+    def slots(self, array):
+        """An ObjArray's objects by address: their slots (the pools make their objects in order)."""
+        o = self.orig
+        ptrs = o.u32(array + 8)
+        return {o.u32(ptrs + 4 * i): i for i in range(o.u32(array))}
+
+    @staticmethod
+    def slot_text(slots, at):
+        return '%x' % slots[at] if at in slots else '-'
+
+    def members(self, head):
+        """The objects of an offset list (its offset at +0x0C)."""
+        off = self.orig.u32(head + 0xC)
+        return [n - off for n in self.walk(head)]
+
+    def entry_at(self, i):
+        o = self.orig
+        return o.u32(o.u32(self.pool3c() + 8) + 4 * i)
+
+    def object_at(self, i):
+        o = self.orig
+        pool = o.u32(o.u32(SOUND_PTR) + 0x38)
+        return o.u32(o.u32(pool + 8) + 4 * i)
+
+    def entries_after(self):
+        """The words of the pool entries in use (the +0x3C pool's second list), and the sound objects' positions."""
+        o = self.orig
+        pieces = []
+        for e in self.members(self.pool3c() + 0x24):
+            pieces += [(e + 0x30, 1), (e + 0x34, 4), (e + 0x40, 4), (e + 0xE0, 0x32), (e + 0x118, 0x20)]
+        for ob in self.members(o.u32(o.u32(SOUND_PTR) + 0x38) + 0x24):
+            part = o.u32(ob + 0x14)
+            if part:
+                pieces.append((part + 4 + 0x68, 0x19))
+        return pieces
+
+    def entries_summary(self):
+        """The pool entries in use (slot, sound, handle, owner, record, actor), the groups, the third list of
+        +0x48, the list at +0x44, the sound objects in use, the actors' objects and the first machine's record."""
+        o = self.orig
+        s = o.u32(SOUND_PTR)
+        es, gs = self.slots(self.pool3c()), self.slots(o.u32(s + 0x48))
+        pool38 = o.u32(s + 0x38)
+        os_ = self.slots(pool38)
+        rec = o.u32(s + 0x50) + 0x78
+
+        def names(head):
+            return '.'.join(self.slot_text(es, e) for e in self.members(head))
+        out = []
+        for e in self.members(self.pool3c() + 0x24):
+            h = o.u32(e + 0x24)
+            hs = '-' if not h else 'i' if h == e + 0x20 else '%x' % h
+            owner, record = o.u32(e + 0x28), o.u32(e + 0x2C)
+            out.append('%s:%s:%s:%s:%s:%x' % (
+                self.slot_text(es, e), self.sound_id(o.u32(h) if h else 0), hs,
+                'o' + self.slot_text(os_, owner) if owner else '-',
+                '-' if not record else 'm' if record == rec else 'x', o.u32(e + 0x114)))
+        text = ' P=' + ','.join(out)
+        pool48 = o.u32(s + 0x48)
+        text += ' G=' + ','.join('%s:%x:%x:%x:%x:%x:%s' % (
+            self.slot_text(gs, g), o.u32(g + 0x18), o.u32(g + 0x24), o.u32(g + 0x28),
+            struct.unpack('<H', o.o.read(g + 0x2C, 2))[0], struct.unpack('<H', o.o.read(g + 0x2E, 2))[0],
+            names(g + 8)) for g in self.members(pool48 + 0x24))
+        list34, list44 = o.u32(pool48 + 0x34), o.u32(s + 0x44)
+        text += ' K=' + (names(list34) if list34 else '-')
+        text += ' Q=' + (names(list44) if list44 else '-')
+        text += ' O=' + ','.join('%s:%x:%x:%s:%s' % (
+            self.slot_text(os_, ob), o.u32(ob + 0x38), o.u32(ob + 0x3C),
+            '.'.join('%x' % v for v in o.o.read(ob + 0x48, 6)), names(ob + 0x28))
+            for ob in self.members(pool38 + 0x24))
+        acts = []
+        for i in range(self.actors):
+            if i in self.null_actors:
+                continue
+            at = ACTORS + ACTOR_SIZE * i
+            acts.append('%x:%s:%s' % (i, self.slot_text(os_, o.u32(at + 0x3F4)),
+                                      '.'.join(self.slot_text(os_, ob) for ob in self.members(at + 0x3F8))))
+        text += ' A=' + ','.join(acts)
+        text += ' M=%s:%x' % (self.slot_text(es, o.u32(rec + 0x10)), o.u32(rec + 0x14))
+        return text
 
     def name(self, spec):
         """`spec` with each '@n' replaced by the n'th music name of the table at 0x00711EB0, each '&nn' by the nn'th of
@@ -479,9 +719,7 @@ class SoundCommands:
         pieces += [(self.machines()[1] + 0x128, 4), (self.machines()[1] + 0x1A8, 4)]
         if o.u32(SAVE_PTR):
             pieces.append((SAVE + 0x48, 0x80))
-        for e in range(self.entries):
-            at = ENTRIES + ENTRY_SIZE * e
-            pieces += [(at + 0xF4, 8), (at + 0x109, 1)]
+        pieces += self.entries_after()
         pieces.append((o.u32(o.u32(self.machines()[1] + 0x16C) + 4) + 4, 0x10))   # the second node's ramp
         pieces.append((o.u32(o.u32(self.machines()[1] + 0x16C) + 8) + 4, 0x10))   # the third's
         m2 = self.machines()[1]
@@ -496,8 +734,6 @@ class SoundCommands:
         pieces += [(pool + 0x60, 0x10), (pool + 0x78, 0x10), (pool + 0x8C, 8)]   # +0x38's two ramps and values
         part18 = o.u32(o.u32(s + 0x34) + 0x18)
         pieces += [(part18 + 0x2C, 0x10), (part18 + 0x40, 8)]                 # +0x34's +0x18's ramp and values
-        for e in range(self.entries):
-            pieces.append((ENTRIES + ENTRY_SIZE * e + 0x100, 8))
         part24 = o.u32(s + 0x24)
         for i in (4, 8, 9, 10):   # the sound players' volume ramps that 0x004EB970 and 0x004EBFFC set
             if i < o.u32(part24 + 0x16C):
@@ -531,6 +767,8 @@ class SoundCommands:
             o.o.write(NAME2, struct.pack('<II', SAFE_STRING_VTABLE, NAME_TEXT))
             f, a, b = [int(w, 16) for w in args[1:4]]
             return self.answer_machine(o.call(PLAY, [m2, NAME2, f, a, b])), [], False
+        if kind == 'sasnd':
+            return self.entry_op(kind, args, [])
         if kind == 'sactor':
             vals = [o.u32(ACTOR_KINDS[w]) if w in ACTOR_KINDS else int(w, 16) for w in args]
             y, kind_, d7, e0, cc = (vals + [0] * 5)[:5]
@@ -540,6 +778,7 @@ class SoundCommands:
             self.actors += 1
             if y == 2:
                 o.put(SLOTS + 4 * i, 0)
+                self.null_actors.add(i)
             else:
                 at = ACTORS + ACTOR_SIZE * i
                 o.o.write(at, bytes(ACTOR_SIZE))
@@ -550,6 +789,9 @@ class SoundCommands:
                 o.o.write(at + 0x2D7, bytes([d7 & 0xFF]))
                 o.put(at + 0x2E0, e0)
                 o.put(at + 0x2CC, cc)
+                o.put(at + 0x3F8, at + 0x3F8)   # its list of sound objects: empty, by their +0x20
+                o.put(at + 0x3FC, at + 0x3F8)
+                o.put(at + 0x404, 0x20)
                 o.put(SLOTS + 4 * i, at)
             o.put(WORLD + 0x3DBC8, SLOTS + 4 * self.actors)
             return '-', [], False
@@ -656,20 +898,13 @@ class SoundCommands:
             return '-', [], False
         if kind == 'spool':
             h, ident, e0, b = (words + [0] * 4)[:4]
-            if self.pool >= MAX_POOL:
-                raise RuntimeError('startup_soundcmd: more than %d pool entries' % MAX_POOL)
-            at, handle = POOL + ENTRY_SIZE * self.pool, POOL_HANDLES + 4 * self.pool
-            self.pool += 1
-            o.o.write(at, bytes(0x10A))
-            o.put(at + 0x24, handle)
+            at = o.call(0x002DEB3C, [self.pool3c()])   # taken: at the end of the pool's second list
+            o.put(at + 0x24, at + 0x20)
             o.put(at + 0xE0, e0)
             o.o.write(at + 0x109, bytes([b & 0xFF]))
             if h:
                 self._library()
-            o.put(handle, self.new_sound(ident) if h else 0)
-            head = o.u32(s + 0x3C) + 0x24
-            o.call(0x0010F1DC, [head, at + 8])   # the list's start inserts it in front: at the end
-            o.put(head + 8, o.u32(head + 8) + 1)
+            o.put(at + 0x20, self.new_sound(ident) if h else 0)
             return '-', [], False
         if kind == 'sm2h':
             self._library_all()
@@ -747,24 +982,20 @@ class SoundCommands:
             return '-', [], False
         if kind == 'sringl':
             h, ident, e0, e4, b = (words + [0] * 5)[:5]
-            if self.entries >= MAX_ENTRIES:
-                raise RuntimeError('startup_soundcmd: more than %d ring entries' % MAX_ENTRIES)
-            at, handle = ENTRIES + ENTRY_SIZE * self.entries, ENTRY_HANDLES + 4 * self.entries
-            self.entries += 1
-            o.o.write(at, bytes(ENTRY_SIZE))
-            o.put(at + 0x24, handle)
+            at = o.call(0x002DEB3C, [self.pool3c()])
+            o.put(at + 0x24, at + 0x20)
             o.put(at + 0xE0, e0)
             o.put(at + 0xE4, e4)
             o.o.write(at + 0x109, bytes([b & 0xFF]))
             if h:
                 self._library()
-            o.put(handle, self.new_sound(ident) if h else 0)
+            o.put(at + 0x20, self.new_sound(ident) if h else 0)
             head = o.u32(s + 0x40) + 0x58
             o.call(0x0010F1DC, [head, at])   # the list's start inserts it in front: at the end
             o.put(head + 8, o.u32(head + 8) + 1)
             return '-', [], False
         if kind == 'sinfo':
-            self.info = (words[0], words[1])
+            self.info = tuple((words + [0] * 3)[:3])
             if not self.info_hooks:
                 self._install_info()
             return '-', [], False
@@ -792,6 +1023,7 @@ class SoundCommands:
             o.put(ACTOR_VT_YES, o.o.stub([0xE3A00001, BX_LR], slot=SLOT_YES))   # mov r0, #1
             o.put(ACTOR_VT_NO, o.o.stub([0xE3A00000, BX_LR], slot=SLOT_NO))     # mov r0, #0
             self.actors = 0
+            self.null_actors = set()
             o.o.write(M3F, bytes(0x10))
             o.put(WORLD + 0x3DBC0, SLOTS)
             o.put(WORLD + 0x3DBC8, SLOTS)
@@ -872,14 +1104,16 @@ class SoundCommands:
         if kind == 'sflagof':
             return '%x' % (o.call(FLAG_OF, [o.u32(MAP_PTR), words[0], words[1]]) & 0xFF), [], False
         if kind == 'srec':
-            o.put(o.u32(s + 0x50) + 0x78 + 0x10, 0 if words[0] == 0xFFFFFFFF else ENTRIES + ENTRY_SIZE * words[0])
+            o.put(o.u32(s + 0x50) + 0x78 + 0x10, 0 if words[0] == 0xFFFFFFFF else self.entry_at(words[0]))
             return '-', [], False
         if kind == 'sentv':
-            at = ENTRIES + ENTRY_SIZE * words[0]
+            at = self.entry_at(words[0])
             o.put(at + 0x100, words[1])
             o.o.write(at + 0x108, bytes([words[2] & 0xFF]))
             o.o.write(at + 0x110, bytes([words[3] & 0xFF]))
             return '-', [], False
+        if kind in ENTRY_OPS:
+            return self.entry_op(kind, args, words)
         if kind == 'sp24':
             o.o.write(o.u32(s + 0x24) + 0x148, bytes([words[0] & 0xFF]))
             return '-', [], False
