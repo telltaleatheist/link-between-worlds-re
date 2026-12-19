@@ -56,6 +56,22 @@ def shift_right(c):
     leaf_run.run(c, 0x116224, 'shift_right_s64', CRT, cases, regs=('r0', 'r1'), size=40)
 
 
+@test('leaf_s32_divmod', sources=['src/crt/arm_int.h'] + ME)
+def s32_divmod(c):
+    """The runtime's signed divide (0x001104E4): quotient and remainder, a divisor of 0 (its handler 0x00110384 returns) and
+    INT32_MIN / -1 among the edges, then every shift the routine's steps take."""
+    rng = random.Random(0x1104E4)
+    edges = INT_EDGES + [0xFFFFFFF9, 0x80000000, 0x40000000, 0x7FFFFFFE]
+    cases = [{'ints': [a, b]} for a in edges for b in edges]
+    for _ in range(1500):
+        a = rng.getrandbits(32) >> rng.randrange(32)
+        b = rng.getrandbits(32) >> rng.randrange(32)
+        cases.append({'ints': [a if rng.random() < 0.5 else (-a) & 0xFFFFFFFF, b if rng.random() < 0.5 else (-b) & 0xFFFFFFFF]})
+    # The signed path's divide by 0 (0x001106F8): it is taken when an operand is negative, and the divisor is 0, so the
+    # dividend is the negative one and the sign word 0x001106FC tests (its sign) is always negative.
+    leaf_run.run(c, 0x1104E4, 's32_divmod', [], cases, regs=('r0', 'r1'), size=556, waive=[(0x1106FC, 'failed')])
+
+
 @test('leaf_normalize_mantissa', sources=CRT + ME)
 def normalize(c):
     rng = random.Random(3)

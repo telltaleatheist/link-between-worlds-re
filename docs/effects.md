@@ -189,8 +189,9 @@ given.
 
 **The shapes.** The 15 functions in the table at 0x007162E8 (0x003E83AC, 0x003E90EC, 0x003EC2CC, 0x003EAA88,
 0x003E9470, 0x003EC6A4, 0x003ECD88, 0x003EAE54, 0x003EA164, 0x003EB748, 0x003EE804, 0x003E9B28, 0x003EEC6C,
-0x003EBE38, 0x003EA664) make the particles of one emission. They are not ported (ALBW-170): `gEmitShapes` holds a stop
-for each. The table's 16th word is -1, so a shape of 15 would call address 0xFFFFFFFF.
+0x003EBE38, 0x003EA664) make the particles of one emission. They are not ported yet: `gEmitShapes` holds a stop for
+each. The table's 16th word is -1, so a shape of 15 would call address 0xFFFFFFFF. What each shape does with each
+particle it makes is ported (next section).
 
 **The tests.** `effect_frame_lists`, `effect_frame_matrices` and `effect_frame_update` write a scene of a system,
 sets, emitters, their data, curves and particles at fixed addresses into the original's memory and, as native
@@ -198,6 +199,76 @@ objects, into ours, run the function on both, and compare every member ours mode
 particle, the calls logged and the errno; the original must write nothing else in the scene. On both sides each shape
 stands in by logging its emitter and position and taking the next (calls so far mod 3) particles from a free pool onto
 the emitter's first list, and the record's heap logs each block given back. The curve alone is `effect_curve`.
+
+## A particle's start
+
+`src/game/effect/effect_emit.cpp`. A shape takes a free particle for each one it makes, sets the particle's position
+and velocity in the emitter's own space, marks it in use (+0x138, the emitter's data) and starts it: by 0x003E8730
+when the data's flag 0x400000 is set, by 0x003E728C otherwise (shape 12, 0x003EEC6C, shows the choice).
+
+**Taking one (0x003F856C).** The system's particles are a ring (+0x32C, its last index +0x458 as a mask): from the
+cursor (+0x330) on, at most +0x44C of them are tried, the first not in use is counted (+0x478) and given the kind its
+caller passes (+0x14C; the shapes pass what the virtual function at +0xC of the emitter's +0xD4 object answers). None free
+gives null, and the cursor is left on the last one tried.
+
+**Linking it (0x003E8698).** Into the emitter's first list: at its end when the data's flag 0x400 is set, else at its
+head, and the list counted (+0xC). 0x003E728C has the same code inline.
+
+**Starting it (0x003E728C)**, in order. "A draw" is the emitter's seed stepped (above), its old value as an unsigned
+number times 2^-32, so in [0, 1] (the largest round up to 1):
+
+1. The speed kept: 1 less the data's random part (+0x2E0) times the set's +0x244 times a draw. The speed is the
+   emitter's animated +0x1A8 times the set's +0x240.
+2. The matrices: the emitter's (+0x24, +0x54), or, when the emitter's +0xC8 is set, copies of them in the particle
+   (+0xD0, +0x100); +0x130 and +0x134 point at the ones in use.
+3. With the data's +0x314 set, the position moves that far along the next of the random unit vectors (0x00716458, its
+   index the emitter's 16-bit +0x86, counted on, taken modulo 0x200).
+4. The velocity gains the direction times the speed, all of it times the speed kept. The direction is the set's
+   (+0x254) when its byte +0x281 is set; else the data's (+0x2E4) with no cone (+0x2F0 of 0); else a direction drawn in
+   the cone round the data's: its height (along +y) drawn between 1 - angle/90 and 1, its turn round y drawn in a full
+   turn (the sine table), then turned from +y onto the data's direction by the rotation between the two (a quaternion
+   from their cross and dot products; when 1 plus the direction's y is 2^-23 or less, its bits compared as an integer,
+   the half turn round x).
+5. The velocity gains the next of the random vectors (0x00716454, index +0x84) times the data's +0x2F4, axis by axis.
+6. With the data's +0x318 set, the emitter's own motion since its last frame is added at that share: where it is and
+   where it was (+0x94), both taken into the space of its scaled matrix by the inverse 0x00114F58, subtracted.
+7. The set's velocity (+0x248) through the set's matrix (+0x1CC) is added; the result is also kept at +0x14, and the
+   age (+0) is 0.
+8. Its random number (+0x150): the seed's old value, one step.
+9. Its life (+4): for ever (0x7FFFFFFF) when the data's +0x31C says so; else the emitter's animated +0x16C less the high
+   word of a step's old value times the data's +0x320, times the rate object's +8, cut to a whole number.
+10. The alpha and scale over the life (its blocks at +0x60 and +0x6C, the system's tables): the frame the fade in ends
+    and the fade out starts, as hundredths (+0x4C8, +0x4CC, +0x4D8, +0x4DC) of the life less one, each cut toward
+    0; the step per frame of each; the starting alpha (+0x5C) and scale (+0x64). The scale is the data's (+0x4E4), or
+    the emitter's animated +0x1AC when one of its curves (+0xFC) drives target 17, times the set's +0x210 and 1 less
+    the data's +0x4E0 times a draw. A life of 1 changes nothing over it: the fade in ends at -1 and the fade out
+    starts at 0x7FFFFFFF.
+11. Its angles (+0x44: the data's +0x508 and the set's +0x264, plus the data's +0x514 times a draw) and spin (+0x50:
+    +0x520 plus +0x52C times a draw); for each axis whose data byte (+0x184 to +0x186) is set, a draw over one half
+    (its bits compared as an integer with 0.5's) turns both round.
+12. Its two colors (+0xB0, +0xC0): the first of three rows of the data's (+0x430, +0x460), or, when the data's +0x428
+    or +0x42C is 1, the row its random number modulo 3 picks.
+13. Ten numbers drawn round a base (+0x7C to +0xA4): base + range - draw x range x 2^-31 with the draw the unsigned
+    old value, so between base - range and base + range.
+14. Its texture cells (+0x74 and +0x90): with more than one cell (+0x33D, +0x3B5), one drawn among them, its column
+    and row (the runtime's divide 0x001104E4 by the cells across, +0x33B, +0x3B3) times the cell's size.
+15. With the data's +0x328 of 5, an emitter set of its own (0x003F80EC, on the system at 0x00716288; not ported yet).
+16. Its emitter (+0x144), +0x154 = 1000000.0, +0xA8 and +0xAC = 1.0, and the link.
+
+**The simple start (0x003E8730)** sets the kind to 3 and has no random position, no cone and no motion of the
+emitter's: its speed is the data's +0x2DC times the set's +0x240, its own velocity is added to itself at the data's
++0x318 share, its random number comes from the effect library's generator (below), its scale is always the data's,
+it draws five numbers (+0x7C to +0x88 and +0x70) and its cell is the data's (+0x374, as bits).
+
+**The effect library's generator (0x007A3548)** is a sead::Random (xorshift128) of its own, which 0x00112388
+returns. Its static initializer (0x005A819C) sets it to 1, 0x6C078967, 0x714ACB41, 0x48077044. The other callers of
+0x00112388 (0x00111F60, 0x001124F0, 0x003F614C) only draw from it; one more reference to its address, in 0x00101538,
+was not read in full.
+
+**The tests.** `effect_particle_take`, `effect_particle_link` and `effect_particle_start` use the frame tests' scenes,
+with the particles in a row as the ring needs, the alpha and scale blocks, an animation block, both tables of random
+vectors (drawn, odd values included) and the effect generator's state. `effect_particle_start` draws singular scaled
+matrices, cones straight up and down, lives of 1 and of for ever, cells of 0 across, and NaN and infinite values.
 
 ## Departures
 
@@ -208,6 +279,9 @@ All are FIX (A) in `docs/fixes.md`:
 - 0x003F8500 with a negative index writes before the eight words in the original; ours ignores it. The only caller
   gives 0.
 - The emitter records' bytes 0x003F35A8 leaves unset: stack leftovers in the original, 0 in ours (step 5 above).
+- 0x003E728C does not read whether its inverse (0x00114F58) worked: with a scaled matrix that cannot be inverted it
+  carries on with what its stack held there, and ours with 0 (with a cone, the cone's direction in its last row, as in
+  the original).
 - In the per-frame work, an index past one of our arrays stops ours: a shape past the table, a group past the 64
   lists, more than 25 curves, or a curve target past the 25 animated floats. The original reads or writes whatever
   follows. So does a write through null (an emitter or set not at its list's head with nothing before it, or new
@@ -217,4 +291,4 @@ All are FIX (A) in `docs/fixes.md`:
 
 - What sends a GPU block's records (0x0060226C and the GSP request queue under it) and the cache flush: there is no
   GSP on a PC, and the renderer is handed the bytes and the records instead (docs/fixes.md).
-- The 15 emission shapes (ALBW-170), and what calls the emitter update each frame.
+- The 15 emission shapes, the set a particle starts (0x003F80EC), and what calls the emitter update each frame.

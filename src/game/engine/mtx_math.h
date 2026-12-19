@@ -50,6 +50,8 @@ void mtx44_multiply(float out[16], const float a[16], const float b[16]);
 void mtx33_inverse(float out[9], const float m[9]);
 void mtx33_inverse_transpose(float out[9], const float m[9]);
 void mtx34_inverse(float out[12], const float m[12]);
+// 0x00114F58: the same inverse as 0x0011558C, but a zero determinant writes nothing and answers false.
+bool mtx34_try_inverse(float out[12], const float m[12]);
 void mtx34_inverse_transpose_rotation(float out[12], const float m[12]);
 
 // 0x00491F5C: a 3x3 times a 3x4 (the 3x4's translation column carried through the product); 0x00492078: a 3x4 times a 3x3 (the left

@@ -525,7 +525,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001103B0	192	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/sdk/os_sync.cpp nn::os::BlockingQueue::Initialize	startup_prepare_thread		
 00110470	32	honest	src/work7/gpt15/variants/00110470/v1.cpp	unknown	no evidence				layout
 00110490	84	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/common/mem_copy.cpp mem_clear	mem_copy_clear		
-001104E4	556	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'				
+001104E4	556	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/crt/arm_int.h albw_s32_divmod	leaf_s32_divmod,effect_particle_start		
 00110710	48	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'				
 00110740	56	honest	src/work8/lead/matched_1020/00110740.cpp	unknown	no evidence				casts
 00110778	96	unmatched		unknown	no evidence				
@@ -569,7 +569,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00112274	224	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
 00112354	16	honest	src/work7/gpt15/refine/00112354_0.cpp	engine	sdk: albw-native area 'framework'				free
 00112364	36	honest	src/work8/lead/matched_1020/00112364_replace_pragma1126.c	engine	sdk: albw-native area 'framework'	src/game/sound/sound_parts.h albw::sound::Ring::insertAfter	startup_audio_prepare		casts
-00112388	12	honest	src/work5/templater/gen/func_00112388.cpp	unknown	no evidence				free
+00112388	12	honest	src/work5/templater/gen/func_00112388.cpp	unknown	no evidence	src/game/effect/effect_emit.cpp albw::effect::effectRandom	effect_particle_start		free
 00112394	180	unmatched		unknown	no evidence				
 00112448	128	unmatched		unknown	no evidence				
 001124C8	2148	unmatched		unknown	no evidence				
@@ -607,7 +607,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00114D80	160	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'				
 00114E20	84	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp normalize_mantissa	leaf_normalize_mantissa		
 00114E74	228	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp albw::mtx34_multiply	leaf_ptr_multiply,effect_frame_update		
-00114F58	284	unmatched		engine	sdk: albw-native area 'math'				
+00114F58	284	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_try_inverse	leaf_ptr_inverse,effect_particle_start		
 00115074	60	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_transform_point	leaf_ptr_transform		
 001150B0	8	honest	src/work5/templater/gen/func_001150B0.cpp	engine	sdk: albw-native area 'math'				free
 001150B8	20	honest	src/work8/lead/matched_1020/001150B8.cpp	engine	sdk: albw-native area 'math'	src/work8/lead/matched_1020/001150B8.cpp (upstream source, built natively)	upstream_engine_1		free
@@ -13216,10 +13216,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E6F60	240	honest	src/work8/lead/matched_1020/003E6F60_replace_pragma1126.c	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
 003E7050	120	unmatched		graphics-code	sandwich: 1 unlabelled between 003E6F60 and 003E70C8	src/game/effect/effect_system.h albw::effect::Slot288	startup_effect_setup		
 003E70C8	452	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_tables.cpp albw::effect::makeRandomVectors	startup_effect_setup		
-003E728C	4384	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				
+003E728C	4384	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/game/effect/effect_emit.cpp albw::effect::startParticle	effect_particle_start		
 003E83AC	748	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				
-003E8698	152	honest	src/work8/lead/matched_1020/003E8698_replace_pragma1126.c	graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				casts
-003E8730	2492	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				
+003E8698	152	honest	src/work8/lead/matched_1020/003E8698_replace_pragma1126.c	graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/game/effect/effect_emit.cpp albw::effect::linkParticle	effect_particle_link,effect_particle_start		casts
+003E8730	2492	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/game/effect/effect_emit.cpp albw::effect::startSimpleParticle	effect_particle_start		
 003E90EC	900	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				
 003E9470	1712	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524				
 003E9B20	8	honest	src/work5/templater/gen/func_003E9B20.cpp	graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/work5/templater/gen/func_003E9B20.cpp (upstream source, built natively)	upstream_graphics_code_1		free
@@ -13357,7 +13357,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F8470	144	unmatched		unknown	no evidence				
 003F8500	24	honest	src/work7/gpt19/func_003F8500.cpp	unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::EffectSystem::setSlotWord	startup_effect_setup		free
 003F8518	84	unmatched		unknown	no evidence				
-003F856C	148	unmatched		unknown	no evidence				
+003F856C	148	unmatched		unknown	no evidence	src/game/effect/effect_emit.cpp albw::effect::takeParticle	effect_particle_take		
 003F8600	96	honest	src/work7/ds5/func_003F8600.cpp	unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::EffectSystem::EffectSystem	startup_effect_setup		layout
 003F8660	20	honest	src/work5/templater/gen/func_003F8660.cpp	unknown	no evidence	src/work5/templater/gen/func_003F8660.cpp (upstream source, built natively)	upstream_unknown_11		free
 003F8674	3780	unmatched		unknown	no evidence				

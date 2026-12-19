@@ -75,8 +75,6 @@ void shapeNotPorted12(EmitterSlot*) { notPorted(0x003EEC6C); }
 void shapeNotPorted13(EmitterSlot*) { notPorted(0x003EBE38); }
 void shapeNotPorted14(EmitterSlot*) { notPorted(0x003EA664); }
 
-constexpr uint32_t kLcgMul = 0x41C64E6Du, kLcgAdd = 0x3039u;
-
 // One emission through the table at 0x007162E8. Its 16th word is -1: an index of 15 calls that address and faults.
 // FIX (A): an index past the table stops ours (the original would call whatever word it read).
 void emit(uint32_t at, int32_t shape, EmitterSlot* emitter) {
@@ -85,18 +83,6 @@ void emit(uint32_t at, int32_t shape, EmitterSlot* emitter) {
     gEmitShapes[shape](emitter);
 }
 
-// The sine and cosine of an angle in radians from the table at 0x006BE07C: the angle in 2^32ths of a turn (times
-// 0x4E22F983, 2^32 / 2 pi, cut to an integer by 0x00114608), the top byte the row, the low 24 bits the fraction.
-struct SinCos {
-    float sin, cos;
-};
-SinCos sinCos(float angle) {
-    const float turns = angle * albw_f32_from_bits(0x4E22F983u);
-    const uint32_t turn = uint32_t(albw::float_bits_to_s64(albw_f32_bits(turns)));
-    const SineRow& row = sineRows()[turn >> 24];
-    const float fraction = float(turn & 0x00FFFFFFu) * 5.9604644775390625e-08f;   // 2^-24
-    return {albw_vfp_mla(row.sin, row.dsin, fraction), albw_vfp_mla(row.cos, row.dcos, fraction)};
-}
 
 // The matrix builder 0x003F4750 and 0x0011410C share (the same instructions in each): localScaled from the scale,
 // the angles (x, then y, then z) and the translation, then local from the angles and the translation alone.
@@ -160,12 +146,6 @@ void keepPosition(EmitterSlot* e) {
     e->lastPosition[2] = e->world[11];
 }
 
-// The emitter's seed drawn: the old value, the seed moved on.
-uint32_t draw(EmitterSlot* e) {
-    const uint32_t seed = e->seed;
-    e->seed = seed * kLcgMul + kLcgAdd;
-    return seed;
-}
 
 // A draw as a number in [-1, 1) times a range.
 float jitterOf(uint32_t drawn, float range) {
@@ -173,6 +153,21 @@ float jitterOf(uint32_t drawn, float range) {
 }
 
 }  // namespace
+
+// 0x006BE07C's lookup (effect_frame.h)
+SinCos sinCos(float angle) {
+    const float turns = angle * albw_f32_from_bits(0x4E22F983u);
+    const uint32_t turn = uint32_t(albw::float_bits_to_s64(albw_f32_bits(turns)));
+    const SineRow& row = sineRows()[turn >> 24];
+    const float fraction = float(turn & 0x00FFFFFFu) * 5.9604644775390625e-08f;   // 2^-24
+    return {albw_vfp_mla(row.sin, row.dsin, fraction), albw_vfp_mla(row.cos, row.dcos, fraction)};
+}
+
+uint32_t drawSeed(EmitterSlot* e) {
+    const uint32_t seed = e->seed;
+    e->seed = seed * kLcgMul + kLcgAdd;
+    return seed;
+}
 
 void (*gEmitShapes[kEmitShapes])(EmitterSlot*) = {
     shapeNotPorted0, shapeNotPorted1, shapeNotPorted2,  shapeNotPorted3,  shapeNotPorted4,
@@ -205,7 +200,7 @@ ParticleSlot* releaseParticle(ParticleSlot* p) {
         else
             p->prev->next = p->next;
     }
-    p->m138 = 0;
+    p->data = nullptr;
     if (p->childSet)
         unlinkSet(p->emitter->set->system, p->childSet);
     return next;
@@ -292,13 +287,13 @@ void jitterEmitter(EmitterSlot* e) {
         e->jitter[3] = e->jitter[4] = e->jitter[5] = 0.0f;
     } else {
         for (int k = 0; k < 3; ++k)
-            e->jitter[3 + k] = jitterOf(draw(e), e->data->jitterRange[k]);
+            e->jitter[3 + k] = jitterOf(drawSeed(e), e->data->jitterRange[k]);
     }
     if (flags & 1) {
         e->jitter[6] = e->jitter[7] = e->jitter[8] = 0.0f;
     } else {
         for (int k = 0; k < 3; ++k)
-            e->jitter[6 + k] = jitterOf(draw(e), e->data->jitterRange[3 + k]);
+            e->jitter[6 + k] = jitterOf(drawSeed(e), e->data->jitterRange[3 + k]);
     }
     const EmitterData* d = e->data;
     // The scale has 0 added: a -0 becomes +0.
@@ -379,7 +374,7 @@ void updateEmitter(EffectSystem* system, EmitterSlot* e) {
         if (int32_t(albw_f32_bits(e->fade)) > 0x3F800000)   // compared as a signed integer: past 1.0, and any NaN
             e->fade = 1.0f;
     }
-    if (e->animates)
+    if (e->animation)
         animateEmitter(system, e);
     worldMatrices(e);
     if (e->frame == 0)
@@ -424,7 +419,7 @@ void updateEmitter(EffectSystem* system, EmitterSlot* e) {
                     }
                 }
                 // The next wait: base plus the high word of the old seed (unsigned) times the range (signed).
-                const uint32_t seed = draw(e);
+                const uint32_t seed = drawSeed(e);
                 const uint32_t range = uint32_t(d->waitRange);
                 uint32_t high = uint32_t((uint64_t(seed) * range) >> 32);
                 if (d->waitRange < 0)

@@ -273,9 +273,11 @@ void writeSystem(BlockImage& image, const EffectSystem& s) {
             const BlockImage::Writer x = t.sub(0x158 * uint32_t(i));
             const ParticleSlot& p = s.particles[i];
             // A table not made: the original's offset from address 0 (docs/fixes.md); ours is null.
-            x.u32(0x60, p.m60 ? t10 + uint32_t(p.m60 - s.particleTable10) : 16u * uint32_t(i));
-            x.u32(0x6C, p.m6C ? t18 + uint32_t(p.m6C - s.particleTable18) : 24u * uint32_t(i));
-            x.u32(0x138, p.m138);
+            const uint8_t* alpha = reinterpret_cast<const uint8_t*>(p.alphaTiming);
+            const uint8_t* scale = reinterpret_cast<const uint8_t*>(p.scaleTiming);
+            x.u32(0x60, alpha ? t10 + uint32_t(alpha - s.particleTable10) : 16u * uint32_t(i));
+            x.u32(0x6C, scale ? t18 + uint32_t(scale - s.particleTable18) : 24u * uint32_t(i));
+            x.u32(0x138, addr(p.data));
         }
     }
     if (s.particleTable10)

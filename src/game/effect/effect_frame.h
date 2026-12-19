@@ -29,6 +29,19 @@ struct EffectCurve {
 // reads its own header as a key, as the original does.
 float curveValue(const EffectCurve* curve, float time);
 
+// The emitter's seed (+0x88) moved on (x * 0x41C64E6D + 0x3039): the old value.
+constexpr uint32_t kLcgMul = 0x41C64E6Du, kLcgAdd = 0x3039u;
+uint32_t drawSeed(EmitterSlot* e);
+// A draw as the original turns it into a float: the unsigned value converted, times 2^-32, in [0, 1].
+inline float unitOf(uint32_t drawn) { return float(drawn) * 2.3283064365386963e-10f; }
+
+// The sine and cosine of an angle in radians from the table at 0x006BE07C: the angle in 2^32ths of a turn (times
+// 0x4E22F983, 2^32 / 2 pi, cut to an integer by 0x00114608), the top byte the row, the low 24 bits the fraction.
+struct SinCos {
+    float sin, cos;
+};
+SinCos sinCos(float angle);
+
 // The emission shapes (the table at 0x007162E8: 0x003E83AC, 0x003E90EC, ... 15 of them, then -1): each makes an
 // emitter's particles for one emission. Not ported: each entry stops the program as not ported. Tests set them.
 constexpr int kEmitShapes = 15;

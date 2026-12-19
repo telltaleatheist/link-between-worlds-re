@@ -92,10 +92,10 @@ def make_cases(rng, sizes, count, outs=1, special_gen=None, ints=None, floats=0)
     return cases + extra
 
 
-def check_ptr(c, addr, name, size, sizes, count=600, outs=1, seed=1, waive=(), **kw):
+def check_ptr(c, addr, name, size, sizes, count=600, outs=1, seed=1, waive=(), regs=(), **kw):
     rng = random.Random(seed)
     cases = make_cases(rng, sizes, count, outs=outs, **kw)
-    leaf_run.run(c, addr, name, ENG, cases, regs=(), fbuf=True, waive=waive, size=size)
+    leaf_run.run(c, addr, name, ENG, cases, regs=regs, fbuf=True, waive=waive, size=size)
 
 
 @test('leaf_ptr_fills', sources=ENG + ME)
@@ -165,6 +165,9 @@ def inverse(c):
     check_ptr(c, 0x11529C, 'mtx33_inverse', 260, [9, 9], outs=1, seed=17, count=1500, special_gen=sing9, waive=[(0x1152E4, 'failed')])
     check_ptr(c, 0x1153A0, 'mtx33_inverse_transpose', 252, [9, 9], outs=1, seed=18, count=1500, special_gen=sing9, waive=[(0x1153E8, 'failed')])
     check_ptr(c, 0x11558C, 'mtx34_inverse', 328, [12, 12], outs=1, seed=19, count=1500, special_gen=sing12, waive=[(0x1155E4, 'failed')])
+    # 0x00114F58: the same, but a zero determinant leaves the output as it was and answers 0
+    check_ptr(c, 0x114F58, 'mtx34_try_inverse', 284, [12, 12], outs=1, seed=61, count=1500, special_gen=sing12,
+              waive=[(0x114FB0, 'failed')], regs=('r0',))
     check_ptr(c, 0x1156D4, 'mtx34_inverse_transpose_rotation', 296, [12, 12], outs=1, seed=20, count=1500, special_gen=sing12, waive=[(0x11572C, 'failed')])
 
 

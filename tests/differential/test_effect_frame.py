@@ -43,8 +43,10 @@ SRC = ['tests/differential/test_effect_frame.py', 'tests/assets/effect_frame_cli
 UPDATE, DISTANCE, ANIMATE, JITTER, KILL, UNLINK_SET, RELEASE, RELEASE_NOP, RECORD, CURVE, MUL = (
     0x003F77B4, 0x003F44EC, 0x003F4750, 0x0011410C, 0x003F7B0C, 0x003F7BE8, 0x003EA528, 0x003EA524, 0x003F3544,
     0x003F42A4, 0x00114E74)
+TAKE, LINK, START, START_SIMPLE, EFFECT_RANDOM_FN = 0x003F856C, 0x003E8698, 0x003E728C, 0x003E8730, 0x00112388
 SIZES = {UPDATE: 856, DISTANCE: 404, ANIMATE: 760, JITTER: 1204, KILL: 220, UNLINK_SET: 144, RELEASE: 316,
-         RELEASE_NOP: 4, RECORD: 100, CURVE: 312, MUL: 228}   # docs/port-inventory.tsv
+         RELEASE_NOP: 4, RECORD: 100, CURVE: 312, MUL: 228, TAKE: 148, LINK: 152, START: 4384, START_SIMPLE: 2492,
+         EFFECT_RANDOM_FN: 12}   # docs/port-inventory.tsv
 SHAPES = 0x007162E8
 LAST_SYSTEM, ERRNO = 0x00716288, 0x007A9140
 
@@ -58,9 +60,17 @@ RATES = [BASE + 0x17000 + 0x10 * i for i in range(5)]
 CURVES = BASE + 0x18000          # 0x100 bytes each
 OFFS = [BASE + 0x1B000 + 0x100 * i for i in range(3)]
 PARS = [BASE + 0x1C000 + 0x158 * i for i in range(24)]
+ALPHAS = [BASE + 0x1E100 + 0x10 * i for i in range(24)]
+SCALES = [BASE + 0x1E300 + 0x18 * i for i in range(24)]
+ANIMS = BASE + 0x1E600           # 0x200 bytes
 HEAP_OBJ, HEAP_VT = BASE + 0x1F000, BASE + 0x1F010
-KIND_SIZE = {'sys': 0x4F8, 'set': 0x5880, 'emi': 0x2B0, 'dat': 0x540, 'rate': 8, 'par': 0x158, 'heap': 4}
-PRINTED = ('sys', 'set', 'emi', 'par')
+TABLES = BASE + SPAN             # the two tables of random vectors, 0x1800 bytes each (not watched: only read)
+KIND_SIZE = {'sys': 0x4F8, 'set': 0x5880, 'emi': 0x2B0, 'dat': 0x540, 'rate': 0xC, 'par': 0x158, 'pa': 0x10,
+             'ps': 0x18, 'heap': 4}
+PRINTED = ('sys', 'set', 'emi', 'par', 'pa', 'ps')
+VECTORS, DIRECTIONS = 0x00716454, 0x00716458
+EFFECT_RANDOM = 0x007A3548
+ZEROS_GUARD, ZEROS = 0x007270E0, 0x007270E4
 _exe, _layout = [], {}
 
 
@@ -107,6 +117,9 @@ class Scene:
     def __init__(self, rng):
         self.rng, self.objs, self.pool, self.last = rng, {}, [], 0
         self.next_curve = CURVES
+        self.arg = None      # the particle (link, start, simple) or the kind (take)
+        self.erand = None    # the effect random's four words
+        self.guard = 1       # the word of the guard of the static zeros at 0x007270E4
 
     def add(self, kind, at, size=None):
         self.objs[at] = [kind, bytearray(size if size is not None else KIND_SIZE[kind])]
@@ -149,6 +162,10 @@ class Scene:
             parts.append('last=%x' % self.last)
         parts.append('pool=' + ','.join('%x' % p for p in self.pool))
         parts.append('times=%d' % times)
+        if self.arg is not None:
+            parts.append('arg=%x' % (self.arg & 0xFFFFFFFF))
+        if self.erand is not None:
+            parts.append('erand=' + ','.join('%x' % w for w in self.erand))
         return ' '.join(parts)
 
 
@@ -189,6 +206,9 @@ class Original:
         o.uc.ctl_flush_tb()
 
     def close(self):
+        if getattr(self, 'old_tables', None):
+            self.w32(VECTORS, self.old_tables[0])
+            self.w32(DIRECTIONS, self.old_tables[1])
         for h in self.hooks:
             self.o.uc.hook_del(h)
         self.o.uc.ctl_flush_tb()
@@ -230,15 +250,29 @@ class Original:
                 w(p + 0x144, e)
                 w(p + 0x14C, 0)
                 w(p + 0x148, 0)
-                w(p + 0x138, 1)
+                w(p + 0x138, u(e + 0xD8))
                 for k in range(3):
                     w(p + 8 + 4 * k, u(e + 0x30 + 0x10 * k))
             self._ret(uc)
         return hook
 
+    def tables(self, vectors, directions):
+        """The two tables of random vectors (bytes) put in place, the old pointers kept for close()."""
+        self.old_tables = (self.u32(VECTORS), self.u32(DIRECTIONS))
+        self.o.write(TABLES, vectors)
+        self.o.write(TABLES + 0x1800, directions)
+        self.w32(VECTORS, TABLES)
+        self.w32(DIRECTIONS, TABLES + 0x1800)
+
     def run(self, scene, fn, target, times=1):
         o = self.o
         o.write(BASE, bytes(SPAN))
+        # The stack the function finds: zeros, as ours has (docs/fixes.md, the stack under 0x003E728C's inverse).
+        o.write(arm_original.STACK_TOP - 0x1000, bytes(0x1000))
+        self.w32(ZEROS_GUARD, scene.guard)
+        o.write(ZEROS, bytes(8))
+        if scene.erand is not None:
+            o.write(EFFECT_RANDOM, struct.pack('<4I', *scene.erand))
         for at, (kind, b) in scene.objs.items():
             o.write(at, bytes(b))
         o.write(HEAP_VT, struct.pack('<4I', 0, 0, 0, self.free_stub))
@@ -247,18 +281,25 @@ class Original:
         self.calls, self.pool, self.pool_next, self.shape_calls = [], list(scene.pool), 0, 0
         args = {'release': lambda: [target], 'release0': lambda: [target], 'unlinkset': lambda: [scene.last, target],
                 'kill': lambda: [scene.last, target], 'animate': lambda: [0, target], 'jitter': lambda: [target],
-                'distance': lambda: [0, self.u32(target + 0xD8), target], 'update': lambda: [scene.last, target]}
+                'distance': lambda: [0, self.u32(target + 0xD8), target], 'update': lambda: [scene.last, target],
+                'take': lambda: [target, scene.arg], 'link': lambda: [target, scene.arg],
+                'start': lambda: [target, scene.arg], 'simple': lambda: [target, scene.arg]}
         addr = {'release': RELEASE, 'release0': RELEASE_NOP, 'unlinkset': UNLINK_SET, 'kill': KILL,
-                'animate': ANIMATE, 'jitter': JITTER, 'distance': DISTANCE, 'update': UPDATE}[fn]
+                'animate': ANIMATE, 'jitter': JITTER, 'distance': DISTANCE, 'update': UPDATE, 'take': TAKE,
+                'link': LINK, 'start': START, 'simple': START_SIMPLE}[fn]
         self.watch.clear()
         self.watch.start()
         try:
             for n in range(times):
                 if n and self.u32(target + 0x20) == 0xFFFFFFFF:
                     break
-                o.call(addr, args[fn]())
+                r = o.call(addr, args[fn]())
+                if fn == 'take':
+                    self.calls.append('P%x' % r[0])
         finally:
             self.watch.stop()
+        if scene.erand is not None:
+            self.calls.append('R%x,%x,%x,%x' % struct.unpack('<4I', o.read(EFFECT_RANDOM, 16)))
         lay = layout()
         pieces, modeled = [], set()
         for at, (kind, b) in sorted(scene.objs.items()):
@@ -324,15 +365,20 @@ class Coverage:
         c.check(not missing, '%s: not covered: %s' % (name, '; '.join(missing)))
 
 
-def run_cases(c, name, cases, cover_starts, waive):
-    """cases: [(scene, fn, target, times)]. Both sides run each; every difference is a failed check."""
+def run_cases(c, name, cases, cover_starts, waive, tables=None):
+    """cases: [(scene, fn, target, times)]. Both sides run each; every difference is a failed check. tables: the two
+    tables of random vectors (bytes), for both sides."""
     orig = Original(cover_starts)
+    if tables:
+        orig.tables(*tables)
     try:
         theirs = [orig.run(s, fn, t, n) for s, fn, t, n in cases]
     finally:
         orig.close()
     orig.cover.check(c, name, waive)
     lines = [s.line('release' if fn == 'release0' else fn, t, n) for s, fn, t, n in cases]
+    if tables:
+        lines.insert(0, 'tables %s %s' % (tables[0].hex(), tables[1].hex()))
     r = subprocess.run([str(exe())], input=''.join(l + '\n' for l in lines), capture_output=True, text=True,
                        timeout=1200)
     c.check(r.returncode == 0, '%s: effect_frame_cli stopped with %d: %s' % (name, r.returncode, r.stderr[-500:]))
@@ -426,7 +472,7 @@ def particles(scene, e, start, kinds_b=False):
             scene.add('par', p)
             scene.put(p, 0x144, 'I', e)
             scene.put(p, 0x14C, 'i', 2 if second else rng.choice([0, 1, 3, -2]))
-            scene.put(p, 0x138, 'I', 1)
+            scene.put(p, 0x138, 'I', scene.get(e, 0xD8))
             for k in range(3):
                 scene.put(p, 8 + 4 * k, 'I', scene.f(-50, 50, 0.02))
         link(scene, items, (e, head), 0x13C, 0x140)
@@ -554,7 +600,9 @@ def anim_scene(rng):
     scene.put(e, 0, 'i', rng.choice([0, 1, 5, 30, 100, 400, -3, rng.randint(-100, 2000), 0x7FFFFFFF]))
     n = rng.choice([0, 1, 2, 4, 6])
     scene.put(e, 0x100, 'I', n)
-    scene.put(e, 0xFC, 'I', rng.choice([0, 1]))
+    if rng.random() < 0.5:   # curves run: an animation block of none of its own (only its presence is read)
+        scene.objs[ANIMS] = ['anim', bytearray(8)]
+        scene.put(e, 0xFC, 'I', ANIMS)
     for i in range(n):
         scene.put(e, 0x104 + 4 * i, 'I', scene.curve(rng.choice([2, 3, 4, 5, 6, 7, 8, 9, 10, None])))
     if rng.random() < 0.3:   # angles of every size

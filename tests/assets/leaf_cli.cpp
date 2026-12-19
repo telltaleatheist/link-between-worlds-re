@@ -21,6 +21,7 @@
 #include "../../src/game/crt/runtime_leaves.h"
 #include "../../src/game/engine/fast_math.h"
 #include "../../src/game/engine/interpolation.h"
+#include "../../src/crt/arm_int.h"
 #include "../../src/game/engine/mtx_math.h"
 #include "../../src/game/engine/vec_math.h"
 #include "../../src/game/sound/wave_sizes.h"
@@ -119,6 +120,11 @@ static void commands(Call& c, std::vector<uint8_t>& out, F build) {
 static std::map<std::string, std::function<void(Call&)>> table() {
     std::map<std::string, std::function<void(Call&)>> t;
     t["busy_wait_countdown"] = [](Call& c) { c.r[0] = (uint32_t)busy_wait_countdown((int32_t)c.i[0]); };
+    t["s32_divmod"] = [](Call& c) {
+        const albw_s32_divmod_t r = albw_s32_divmod(int32_t(c.i[0]), int32_t(c.i[1]));
+        c.r[0] = uint32_t(r.quotient);
+        c.r[1] = uint32_t(r.remainder);
+    };
     t["shift_right_s64"] = [](Call& c) { const uint64_t r = shift_right_s64(c.i[0], c.i[1], c.i[2]); c.r[0] = (uint32_t)r; c.r[1] = (uint32_t)(r >> 32); };
     t["normalize_mantissa"] = [](Call& c) { const NormalizedMantissa r = normalize_mantissa((int32_t)c.i[0], c.i[2]); c.r[0] = (uint32_t)r.exponent; c.r[1] = r.mantissa; c.r[2] = r.low; };
     t["float_bits_to_u32"] = [](Call& c) { c.r[0] = float_bits_to_u32(c.i[0]); };
@@ -268,6 +274,7 @@ static std::map<std::string, std::function<void(Call&)>> table() {
     t["mtx33_inverse"] = [](Call& c) { mtx33_inverse(c.P(0), c.P(1)); };
     t["mtx33_inverse_transpose"] = [](Call& c) { mtx33_inverse_transpose(c.P(0), c.P(1)); };
     t["mtx34_inverse"] = [](Call& c) { mtx34_inverse(c.P(0), c.P(1)); };
+    t["mtx34_try_inverse"] = [](Call& c) { c.r[0] = mtx34_try_inverse(c.P(0), c.P(1)) ? 1 : 0; };
     t["mtx34_inverse_transpose_rotation"] = [](Call& c) { mtx34_inverse_transpose_rotation(c.P(0), c.P(1)); };
     t["angle_table_pair"] = [](Call& c) { angle_table_pair(g_sincos, c.P(0), c.P(1), c.i[2]); };
     t["vec2_normalize"] = [](Call& c) { vec2_normalize(c.P(0)); };

@@ -14,4 +14,25 @@ static inline int32_t albw_s32_sub(int32_t a, int32_t b) { return albw_s32_from_
 static inline int32_t albw_s32_mul(int32_t a, int32_t b) { return albw_s32_from_u32((uint32_t)a * (uint32_t)b); }
 static inline int32_t albw_s32_neg(int32_t a) { return albw_s32_from_u32(0u - (uint32_t)a); }
 
+/* The runtime's signed divide (0x001104E4): the quotient truncated toward zero, the remainder with the dividend's sign.
+   A divisor of 0 gives the quotient 0 and the dividend as the remainder (its handler 0x00110384 returns); INT32_MIN / -1
+   gives INT32_MIN and 0. */
+typedef struct {
+    int32_t quotient, remainder;
+} albw_s32_divmod_t;
+static inline albw_s32_divmod_t albw_s32_divmod(int32_t a, int32_t b) {
+    albw_s32_divmod_t r;
+    if (b == 0) {
+        r.quotient = 0;
+        r.remainder = a;
+    } else if (b == -1) {
+        r.quotient = albw_s32_neg(a);
+        r.remainder = 0;
+    } else {
+        r.quotient = a / b;
+        r.remainder = a % b;
+    }
+    return r;
+}
+
 #endif

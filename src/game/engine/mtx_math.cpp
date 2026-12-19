@@ -289,12 +289,9 @@ static void rotation_of(const float in[12], float m[9]) {
     m[6] = in[8]; m[7] = in[9]; m[8] = in[10];
 }
 
-void mtx34_inverse(float out[12], const float in[12]) {   // 0x0011558C
-    float t[12], m[9];
-    memcpy(t, in, sizeof t);
-    rotation_of(t, m);
-    const float det = det3(m);
-    if (is_zero_bits(det)) { mtx34_identity(out); return; }
+// The inverse of a 3x4 whose rotation has the determinant `det` (not zero): the rotation's cofactors scaled, the translation
+// carried through.
+static void mtx34_inverse_of(float out[12], const float t[12], const float m[9], float det) {
     const float inv = 1.0f / det;
     float c[9], r[9];
     cofactors_a(m, c);
@@ -308,6 +305,25 @@ void mtx34_inverse(float out[12], const float in[12]) {   // 0x0011558C
         o[i * 4 + 3] = v;
     }
     memcpy(out, o, sizeof o);
+}
+
+void mtx34_inverse(float out[12], const float in[12]) {   // 0x0011558C
+    float t[12], m[9];
+    memcpy(t, in, sizeof t);
+    rotation_of(t, m);
+    const float det = det3(m);
+    if (is_zero_bits(det)) { mtx34_identity(out); return; }
+    mtx34_inverse_of(out, t, m, det);
+}
+
+bool mtx34_try_inverse(float out[12], const float in[12]) {   // 0x00114F58
+    float t[12], m[9];
+    memcpy(t, in, sizeof t);
+    rotation_of(t, m);
+    const float det = det3(m);
+    if (is_zero_bits(det)) return false;
+    mtx34_inverse_of(out, t, m, det);
+    return true;
 }
 
 void mtx34_inverse_transpose_rotation(float out[12], const float in[12]) {   // 0x001156D4

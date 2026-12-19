@@ -131,10 +131,10 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
     for (int32_t i = 0; i < particleMax; ++i) {
         if (!particles)
             originalFaults(0x003F7304, "no room for the particle slots: they are written through null");
-        particles[i].m138 = 0;
+        particles[i].data = nullptr;
         // FIX (A): with no room for a table the original stores the offset from address 0; ours stores null.
-        particles[i].m60 = particleTable10 ? particleTable10 + 16 * i : nullptr;
-        particles[i].m6C = particleTable18 ? particleTable18 + 24 * i : nullptr;
+        particles[i].alphaTiming = particleTable10 ? reinterpret_cast<ParticleAlpha*>(particleTable10 + 16 * i) : nullptr;
+        particles[i].scaleTiming = particleTable18 ? reinterpret_cast<ParticleScale*>(particleTable18 + 24 * i) : nullptr;
     }
 
     static const uint32_t kVtables[3] = {0x006EFDE4, 0x006EFE34, 0x006EFE0C};
