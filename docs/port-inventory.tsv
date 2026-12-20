@@ -22305,7 +22305,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005C7318	5232	unmatched		unknown	no evidence						
 005C8788	156	unmatched		unknown	no evidence						
 005C8824	176	honest	src/work8/fam_sti/func_005C8824.cpp	unknown	no evidence				free		
-005C88D4	6296	honest	src/work8/lead/matched_1020/005C88D4_replace_pragma1126.cpp	unknown	no evidence				layout		
+005C88D4	6296	honest	src/work8/lead/matched_1020/005C88D4_replace_pragma1126.cpp	unknown	no evidence	src/game/player/player_states.cpp albw::player::kStates, kStatics711198, kStatics7111A0, kArrowPanes	link_state_table		layout		
 005CA16C	44	honest	src/work8/lead/matched_1020/005CA16C_replace_pragma1126.cpp	unknown	no evidence				free		
 005CA198	44	honest	src/work8/lead/matched_1020/005CA198_replace_pragma1126.cpp	unknown	no evidence				free		
 005CA1C4	44	honest	src/work7/ds7/hid/sti_off38.cpp	unknown	no evidence				free		

@@ -256,11 +256,17 @@ Made by 0x002933AC (968 bytes; vtable 0x006DA494). Its fields as far as read:
 | +0x54 | an object 0x00377354 builds, with seven parts made after it |
 | +0x84, +0x7F, +0x80, +0xC5, +0xC7, +0xC9, +0xCA | bytes 0x002927A0 and 0x002908B8 read and set (not named) |
 
-**The state table** at 0x007111A8: 178 rows of 0x10 bytes, indexed by the state number. Byte 0 is the state's
-**kind** (0 to 24); the halfword at +2 a number per state (not checked what); the word at +4 flags (bits 0x100,
-0x200, 0x400, 0x800 and 0x1000 are tested in 0x002927A0 and 0x002908B8); +0xC the state's name, written at start-up
-by the static initializer 0x005C88D4 (6,296 bytes), which writes the word at +8 too. The rows' bytes are in the
-binary's data; upstream's `func_00119E0C.cpp` has the table's destructor.
+**The state table** at 0x007111A8 (ported in `src/game/player/player_states`, ALBW-223): 178 rows of 0x10 bytes,
+indexed by the state number. Byte 0 is the state's **kind** (0 to 24), byte 1 is 0 in every row; the halfword at +2
+is a number per state (112 different values; 0x002927A0 tests it for zero at the end of a frame; what it is: not
+checked); the word at +4 flags (bits 0x100, 0x200, 0x400, 0x800 and 0x1000 are tested in 0x002927A0 and 0x002908B8);
++8 the state's name, a sead::SafeString (its vtable 0x006F5988, then the text at +0xC). The kind, halfword and flags
+are in the binary's data; the names are made at start-up by the static initializer 0x005C88D4 (6,296 bytes), which
+also sets 0x00711198 to two -1 words, 0x007111A0 to two zeros and 0x0079654C to four SafeStrings naming layout panes
+("N_ArrowT_00", B, L and R); no word in the binary names those statics but the initializer and the
+arrows' destructor 0x00119DD4. The table's destructor is upstream's
+`func_00119E0C.cpp`. The test `link_state_table` compares every row and the statics with the original's after the
+initializer runs.
 
 **The kinds' table** at 0x006A33C8: 25 C++ member-function pointers (word, then adjustment), one per kind; each is a
 7-instruction function (0x006541A4 to 0x00654444) that builds that kind's action in the +0x48 buffer, given +0x4C.
@@ -318,7 +324,7 @@ back and front, likely Lorule and Hyrule: not checked; "Damege" is spelled so).
 
 ### Not checked
 
-- The halfword at +2 and the word at +8 of a state's row.
+- The halfword at +2 of a state's row.
 - What +0x18, +0x1C and +0x20 of an action are for (0x002927A0 calls +0x20 before asking for a damage state).
 - Whether anything outside 0x002927A0 and the actions asks for a state change (0x002D55D0's callers are not counted).
 - Which of the 178 states the game ever enters.

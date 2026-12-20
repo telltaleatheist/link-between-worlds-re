@@ -3800,3 +3800,4 @@ address	status	ported_where	reaching_tests	story	note
 0056CD24	replacement	src/platform/audio/csar.cpp albw_audio::Csar::players	gamesound_limit_info	ALBW-218	a player's entry (playable, heap size), against nw::snd's reader in Unicorn
 00569764	replacement	src/platform/audio/csar.cpp albw_audio::Csar::players	gamesound_limit_info	ALBW-218	a player's info through 0x0056CD24
 0056AED8	replacement	src/platform/audio/csar.cpp albw_audio::Csar::players	gamesound_limit_info	ALBW-218	a player's heap size (its option 1), against nw::snd's reader in Unicorn
+005C88D4	full	src/game/player/player_states.cpp albw::player::kStates, kStatics711198, kStatics7111A0, kArrowPanes	link_state_table	ALBW-223	the state table 0x007111A8 and the initializer's other statics, made as C++ static data
