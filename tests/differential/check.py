@@ -1,7 +1,10 @@
 """What a differential test is made of: a registry, checks that collect their failures, and the inputs they draw.
 
 A test module registers its tests with @test(name, sources=[...]) (the repo sources it reaches: the ledger's
-fingerprint covers them). run_tests.py runs them and prints `ok <name>` or `FAIL <name>`.
+fingerprint covers them, and everything they include). A build that compiles more than its tests can list by hand
+(all of src/game) registers its own list with build(file, sources), `file` being the one that holds the build's
+command: every test that lists that file reaches the build's whole list too (sources_of). run_tests.py runs them and
+prints `ok <name>` or `FAIL <name>`.
 """
 import random
 import struct
@@ -9,11 +12,30 @@ import struct
 TESTS = {}
 
 
+BUILDS = {}   # the file holding a build's command -> the repo files that build compiles
+
+
 def test(name, sources=()):
     def reg(fn):
         TESTS[name] = (fn, tuple(sources), fn.__module__)
         return fn
     return reg
+
+
+def build(holder, sources):
+    """Register what the build whose command is in `holder` compiles (repo-relative paths, the build's own list)."""
+    BUILDS[holder] = sorted(set(BUILDS.get(holder, ())) | set(sources))
+    return list(sources)
+
+
+def sources_of(name):
+    """A test's listed sources, its module, and the whole list of every build it names."""
+    fn, src, mod = TESTS[name]
+    out = set(src) | {'tests/differential/%s.py' % mod}
+    for holder, files in BUILDS.items():
+        if holder in out:
+            out |= set(files)
+    return sorted(out)
 
 
 class Checks:

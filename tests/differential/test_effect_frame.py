@@ -24,6 +24,7 @@ import sys
 
 import arm_original
 import native
+import check
 from check import test
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'objects'))
@@ -82,6 +83,9 @@ PRINTED = ('sys', 'set', 'emi', 'par', 'pa', 'ps')
 VECTORS, DIRECTIONS = 0x00716454, 0x00716458
 EFFECT_RANDOM = 0x007A3548
 ZEROS_GUARD, ZEROS = 0x007270E0, 0x007270E4
+# what effect_frame_cli compiles: this module's tests are fingerprinted over all of it (check.build)
+BUILT = check.build('tests/differential/test_effect_frame.py', ['tests/assets/effect_frame_cli.cpp'] +
+                    native.game_sources() + ['src/platform/audio/seq_math.cpp'])
 ZEROS3_GUARD, ZEROS3 = 0x007270EC, 0x007AF274   # 0x003E83AC's and 0x003F80EC's static zeros (a Vec3)
 _exe, _layout = [], {}
 
@@ -91,10 +95,8 @@ def exe():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('effect_frame_cli.exe' if sys.platform == 'win32' else 'effect_frame_cli')
-        cmd = [native.compiler(), '-std=c++17', '-O2', '-ffp-contract=off', '-fno-fast-math', '-ffp-model=strict',
-               '-Wall', '-I' + str(ROOT / 'src'), str(ROOT / 'tests/assets/effect_frame_cli.cpp')] + \
-              [str(x) for x in sorted((ROOT / 'src' / 'game').rglob('*.cpp'))] + \
-              [str(ROOT / 'src/platform/audio/seq_math.cpp'), '-o', str(path)]
+        cmd = [native.compiler(), native.std_flag(), '-O2', '-ffp-contract=off', '-fno-fast-math', '-ffp-model=strict',
+               '-Wall', '-I' + str(ROOT / 'src')] + [str(ROOT / s) for s in BUILT] + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError('effect_frame_cli did not build:\n' + r.stderr[-2000:])

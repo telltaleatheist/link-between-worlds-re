@@ -231,7 +231,7 @@ def _ours(cases):
     out = native.build_dir()
     out.mkdir(parents=True, exist_ok=True)
     exe = out / ('gr_shader_full_cli.exe' if sys.platform == 'win32' else 'gr_shader_full_cli')
-    cmd = [native.compiler(), '-std=c++17', '-O2', '-fwrapv', '-ffp-contract=off', '-Wall', '-I' + str(ROOT / 'src'),
+    cmd = [native.compiler(), native.std_flag(), '-O2', '-fwrapv', '-ffp-contract=off', '-Wall', '-I' + str(ROOT / 'src'),
            str(ROOT / 'tests/assets/gr_shader_full_cli.cpp'), str(ROOT / 'src/game/sdk/gr_shader_full.cpp'),
            str(ROOT / 'src/game/sdk/gr_shader.cpp'), str(ROOT / 'src/game/graphics/state_commands.cpp'),
            str(ROOT / 'src/game/common/not_ported.cpp'), '-o', str(exe)]

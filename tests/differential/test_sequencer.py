@@ -43,7 +43,7 @@ def exe():
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('sequencer_tests.exe' if sys.platform == 'win32' else 'sequencer_tests')
         sanitize = _sanitizers()
-        cmd = [native.compiler(), '-std=c++14', '-O1', '-Wall', '-ffp-contract=off', '-I' + str(ROOT), '-I' + str(ROOT / 'src/platform/audio')] + sanitize + \
+        cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall', '-ffp-contract=off', '-I' + str(ROOT), '-I' + str(ROOT / 'src/platform/audio')] + sanitize + \
               [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

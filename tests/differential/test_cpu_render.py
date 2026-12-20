@@ -31,7 +31,7 @@ def exe():
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('cpu_render_tests.exe' if sys.platform == 'win32' else 'cpu_render_tests')
         flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
-        cmd = [native.compiler(), '-std=c++20', '-O1', '-ffp-contract=off', '-Wall', '-D_CRT_SECURE_NO_WARNINGS', *KIT_FLAGS, '-I' + str(ROOT),
+        cmd = [native.compiler(), native.std_flag(), '-O1', '-ffp-contract=off', '-Wall', '-D_CRT_SECURE_NO_WARNINGS', *KIT_FLAGS, '-I' + str(ROOT),
                '-I' + str(ROOT / 'src/platform/gfx/combiner')] + [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + flags + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

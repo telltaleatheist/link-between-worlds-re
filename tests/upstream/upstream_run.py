@@ -234,7 +234,7 @@ def build(addrs, failed=None):
         return None, None, canon
     if len(upstream_srcs) < len(srcs):      # our definitions of the globals
         obj = out / 'globals.o'
-        p = subprocess.run([native.compiler(), *OWN_TARGET, '-std=c++14', '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', *PIC, '-c',
+        p = subprocess.run([native.compiler(), *OWN_TARGET, native.std_flag(), '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', *PIC, '-c',
                             str(ROOT / 'src/game/globals/globals.cpp'), '-o', str(obj)], capture_output=True, text=True)
         if p.returncode:
             raise RuntimeError('src/game/globals did not compile:\n' + p.stderr[-1500:])
@@ -248,7 +248,7 @@ def build(addrs, failed=None):
     p = subprocess.run([native.compiler(), '-shared', '-o', str(lib)] + objs + nodefs, capture_output=True, text=True)
     if p.returncode:
         raise RuntimeError('the library did not link:\n' + p.stderr[-2000:])
-    p = subprocess.run([native.compiler(), '-std=c++14', '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-Wall',
+    p = subprocess.run([native.compiler(), native.std_flag(), '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-Wall',
                         str(ROOT / CLI), '-o', str(cli)] + ([] if sys.platform in ('darwin', 'win32') else ['-ldl']),
                        capture_output=True, text=True)
     if p.returncode:

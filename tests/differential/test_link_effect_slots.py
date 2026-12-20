@@ -257,7 +257,7 @@ def exe():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('link_cli.exe' if sys.platform == 'win32' else 'link_cli')
-        cmd = [native.compiler(), '-std=c++17', '-O1', '-Wall', '-fwrapv', '-ffp-contract=off', '-fno-fast-math',
+        cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall', '-fwrapv', '-ffp-contract=off', '-fno-fast-math',
                '-I' + str(ROOT), '-I' + str(ROOT / 'src')] + [str(ROOT / s) for s in BUILT] + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

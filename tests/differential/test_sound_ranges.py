@@ -14,6 +14,7 @@ import sys
 
 import arm_original
 import native
+import check
 from check import SPECIAL_F32, same_float, test
 
 ROOT = native.ROOT
@@ -39,6 +40,9 @@ def _load_leaf_run():   # the coverage helpers live in tests/leaf (not a harness
 
 leaf_run = _load_leaf_run()
 _exe = []
+# what sound_ranges_cli compiles: this module's tests are fingerprinted over all of it (check.build)
+BUILT = check.build('tests/differential/test_sound_ranges.py', [CLI] + native.game_sources() +
+                    ['src/platform/audio/seq_math.cpp'])
 
 
 def exe():
@@ -46,10 +50,8 @@ def exe():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('sound_ranges_cli.exe' if sys.platform == 'win32' else 'sound_ranges_cli')
-        cmd = [native.compiler(), '-std=c++17', '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-Wall',
-               '-I' + str(ROOT / 'src'), str(ROOT / CLI)] + \
-              [str(x) for x in sorted((ROOT / 'src' / 'game').rglob('*.cpp'))] + \
-              [str(ROOT / 'src/platform/audio/seq_math.cpp'), '-o', str(path)]
+        cmd = [native.compiler(), native.std_flag(), '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-Wall',
+               '-I' + str(ROOT / 'src')] + [str(ROOT / s) for s in BUILT] + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError('sound_ranges_cli did not build:\n' + r.stderr[-2000:])

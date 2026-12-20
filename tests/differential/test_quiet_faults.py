@@ -85,7 +85,7 @@ def run(c):
         src = Path(tmp) / (NAME + '.cpp')
         exe = Path(tmp) / (NAME + ('.exe' if sys.platform == 'win32' else ''))
         src.write_text(PROBE)
-        r = subprocess.run([native.compiler(), '-std=c++14', '-O1', '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'tests' / 'native'), str(src)]
+        r = subprocess.run([native.compiler(), native.std_flag(), '-O1', '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'tests' / 'native'), str(src)]
                            + [str(ROOT / s) for s in STOPS] + ['-o', str(exe)], capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError('the probe did not build:\n' + r.stderr[-2000:])

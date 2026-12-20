@@ -24,7 +24,7 @@ def exe():
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('anim_tests.exe' if sys.platform == 'win32' else 'anim_tests')
         flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
-        cmd = [native.compiler(), '-std=c++14', '-O1', '-Wall', '-I' + str(ROOT), '-ffp-contract=off', '-I' + str(ROOT / 'src/platform/assets'), '-I' + str(ROOT / 'src/platform/gfx/texture')] + \
+        cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall', '-I' + str(ROOT), '-ffp-contract=off', '-I' + str(ROOT / 'src/platform/assets'), '-I' + str(ROOT / 'src/platform/gfx/texture')] + \
               [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + flags + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

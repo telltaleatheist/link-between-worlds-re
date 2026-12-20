@@ -30,7 +30,7 @@ def exe():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('sound_limits_cli.exe' if sys.platform == 'win32' else 'sound_limits_cli')
-        cmd = [native.compiler(), '-std=c++20', '-O1', '-Wall', '-I' + str(ROOT / 'src')] + \
+        cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall', '-I' + str(ROOT / 'src')] + \
               [str(ROOT / s) for s in BUILT] + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 import upstream_root  # noqa: E402
+import cxx_standard  # noqa: E402
 
 UP = Path(upstream_root.rel_to_repo()).as_posix()   # upstream's tree relative to the repository (extern/albw-decomp-ai)
 
@@ -39,6 +40,16 @@ def build_dir():
 
 def compiler():
     return os.environ.get('CXX', 'clang++')
+
+
+def std_flag():
+    """The C++ standard every test build uses: CMakeLists.txt's (tools/cxx_standard.py)."""
+    return '-std=c++%d' % cxx_standard.of_repo(ROOT)
+
+
+def game_sources():
+    """Every .cpp under src/game, repo-relative and sorted: what the builds of the whole game code compile."""
+    return [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / 'src' / 'game').rglob('*.cpp'))]
 
 
 def compiler_version():

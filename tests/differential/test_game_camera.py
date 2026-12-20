@@ -18,7 +18,7 @@ def exe():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('game_camera_tests.exe' if sys.platform == 'win32' else 'game_camera_tests')
-        cmd = [native.compiler(), '-std=c++17', '-O1', '-ffp-contract=off', '-Wall', '-I' + str(ROOT), '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'src/platform/gfx/combiner')] + \
+        cmd = [native.compiler(), native.std_flag(), '-O1', '-ffp-contract=off', '-Wall', '-I' + str(ROOT), '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'src/platform/gfx/combiner')] + \
               [str(ROOT / s) for s in ('src/platform/gfx/cpu_render/game_camera.cpp', 'src/game/engine/projection_math.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp', 'tests/gfx/game_camera_tests.cpp')] + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

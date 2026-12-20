@@ -14,7 +14,8 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import check_binary_paths  # noqa: E402
 
 FINDER = ['src/platform/fs/data_files.h', 'src/platform/fs/data_files.cpp', 'tests/fs/data_files_tests.cpp', 'tests/native/quiet_faults.h']
-SCAN = ['tools/check_binary_paths.py', 'src/apps/viewer/main.cpp'] + test_viewer.MODULE
+# what the scan's build compiles: the viewer's library (the game's start-up sources among them) and its main
+SCAN = ['tools/check_binary_paths.py', 'src/apps/viewer/main.cpp'] + test_viewer.MODULE + test_viewer._GAME_READ
 
 
 def _build(out_name, sources, extra):
@@ -22,7 +23,7 @@ def _build(out_name, sources, extra):
     out.mkdir(parents=True, exist_ok=True)
     path = out / out_name
     flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
-    cmd = [native.compiler(), '-std=c++20', '-O1', '-Wall'] + extra + sources + flags + ['-o', str(path)]
+    cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall'] + extra + sources + flags + ['-o', str(path)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(out_name + ' did not build:\n' + r.stderr[-1500:])

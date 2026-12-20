@@ -31,7 +31,7 @@ def exe():
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('texture_files_tests.exe' if sys.platform == 'win32' else 'texture_files_tests')
         flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
-        cmd = [native.compiler(), '-std=c++20', '-O1', '-Wall', *KIT_FLAGS, '-I' + str(ROOT)] + \
+        cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall', *KIT_FLAGS, '-I' + str(ROOT)] + \
               [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + flags + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

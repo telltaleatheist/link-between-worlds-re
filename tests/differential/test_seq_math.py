@@ -30,7 +30,7 @@ def exe():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('seq_math_cli.exe' if sys.platform == 'win32' else 'seq_math_cli')
-        cmd = [native.compiler(), '-std=c++14', '-O2', '-ffp-contract=off', '-fno-fast-math', '-Wall', str(ROOT / SRC[2]), str(ROOT / SRC[1]), '-o', str(path)]
+        cmd = [native.compiler(), native.std_flag(), '-O2', '-ffp-contract=off', '-fno-fast-math', '-Wall', str(ROOT / SRC[2]), str(ROOT / SRC[1]), '-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError('seq_math_cli did not build:\n' + r.stderr[-1500:])

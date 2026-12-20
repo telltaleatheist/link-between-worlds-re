@@ -20,11 +20,15 @@ import subprocess
 import sys
 
 import arm_original
+import check
 import native
 from check import Checks, same_float
 
 ROOT = native.ROOT
 CLI_SRC = ['tests/assets/leaf_cli.cpp', 'tests/native/quiet_faults.h', 'src/crt/arm_float.h', 'src/crt/arm_arith.h']
+# what leaf_cli compiles: every test that lists this file is fingerprinted over all of it (check.build)
+BUILT = check.build('tests/leaf/leaf_run.py',
+                    ['tests/assets/leaf_cli.cpp'] + native.game_sources() + ['src/platform/audio/seq_math.cpp'])
 _exe = []
 
 
@@ -33,8 +37,8 @@ def build_cli(extra_sources):
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('leaf_cli.exe' if sys.platform == 'win32' else 'leaf_cli')
-        cmd = [native.compiler(), '-std=c++17', '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-ffp-model=strict', '-Wno-unused-but-set-variable', '-Wall', '-I' + str(ROOT / 'src'),
-               str(ROOT / 'tests/assets/leaf_cli.cpp')] + [str(x) for x in sorted((ROOT / 'src' / 'game').rglob('*.cpp'))] + [str(ROOT / 'src/platform/audio/seq_math.cpp'), '-o', str(path)]
+        cmd = [native.compiler(), native.std_flag(), '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-ffp-model=strict', '-Wno-unused-but-set-variable', '-Wall', '-I' + str(ROOT / 'src'),
+               ] + [str(ROOT / s) for s in BUILT] + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError('leaf_cli did not build:\n' + r.stderr[-2000:])

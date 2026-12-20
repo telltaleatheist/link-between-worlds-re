@@ -7,8 +7,10 @@
 
 The differential tests (tests/differential/run_tests.py) run through it. Each test's fingerprint is the content of
 everything it reaches: the harness (tests/differential/ except the tests' own modules, tests/native/), the test's own
-module, the repo sources it lists (@test(..., sources=[...])), the host compiler's and Unicorn's versions, and the
-code.bin it runs against (its SHA-1: the original is the other side of every comparison). A change to one test's module
+module, the repo sources it lists (@test(..., sources=[...]), with the whole list of any build it names, check.build),
+every repo file those reach through a quoted #include (tools/source_closure.py), the C++ standard CMakeLists.txt sets
+(tools/cxx_standard.py: every build uses it), the host compiler's and Unicorn's versions, and the code.bin it runs
+against (its SHA-1: the original is the other side of every comparison). A change to one test's module
 or sources marks only that test "not run on this code"; a change to the harness marks them all.
 
 `run` skips each requested test (all of them, without --tests) whose last result on this fingerprint is a pass, runs
@@ -46,6 +48,9 @@ except ImportError:
     fcntl = None
 
 TOOL_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cxx_standard  # noqa: E402
+import source_closure  # noqa: E402
 RUNNER = 'tests/differential/run_tests.py'
 HARNESS_DIRS = ('tests/differential', 'tests/native')
 # Harness files that are not in any fingerprint. run_capped.py only watches a run and kills it: the runner gets the
@@ -201,17 +206,33 @@ def test_files(t):
     return [(Path(HARNESS_DIRS[0]) / t['module']).as_posix()] + [Path(f).as_posix() for f in sorted(t['sources'])]
 
 
+def standard_of(files):
+    """The C++ standard line of a fingerprint, from CMakeLists.txt as `files` has it ('none' when it sets none)."""
+    try:
+        return 'c++ standard %d\n' % cxx_standard.of_text(files.read('CMakeLists.txt'))
+    except ValueError:
+        return 'c++ standard none\n'
+
+
 def fingerprints(root, tests, files=None, leave_out=NOT_FINGERPRINTED):
     files = files or WorkTree(root)
+    cache = {}
+
+    def read(rel):
+        if rel not in cache:
+            cache[rel] = files.read(rel)
+        return cache[rel]
+
     common = hashlib.sha256()
     common.update(tool_versions(root).encode())
     common.update(('code.bin %s\n' % code_bin_sha1(root)).encode())
     common.update(harness_hash(files, {t['module'] for t in tests.values()}, leave_out).encode())
+    common.update(standard_of(files).encode())
     out = {}
     for name, t in tests.items():
         h = hashlib.sha256(common.digest())
-        for f in test_files(t):
-            data = files.read(f)
+        for f in source_closure.closure(read, test_files(t)):
+            data = read(f)
             h.update(('%s\t%s\n' % (f, sha(data) if data is not None else '<missing>')).encode())
         out[name] = h.hexdigest()[:20]
     return out
@@ -414,7 +435,7 @@ def carry(root, base, reason, repo, dry_run=False, allow=()):
     now = datetime.datetime.now().astimezone().isoformat(timespec='seconds')
     out, counts = [], collections.Counter()
     for name in sorted(tests):
-        changed = [f for f in dict.fromkeys(test_files(tests[name])) if old_tree.read(f) != new_tree.read(f)]
+        changed = [f for f in source_closure.closure(new_tree.read, test_files(tests[name])) if old_tree.read(f) != new_tree.read(f)]
         if changed:
             counts['refused'] += 1
             print('  %s: refused, changed since %s: %s' % (name, base, ', '.join(changed)))
@@ -442,7 +463,7 @@ def carry(root, base, reason, repo, dry_run=False, allow=()):
 SELF_RUNNER = r'''import json, os, sys
 from pathlib import Path
 root = Path(__file__).resolve().parents[2]
-TESTS = {'alpha': ('test_a.py', ['src/a.txt']), 'beta': ('test_b.py', ['src/b.txt'])}
+TESTS = {'alpha': ('test_a.py', ['src/a.txt']), 'beta': ('test_b.py', ['src/b.txt']), 'delta': ('test_d.py', ['src/d.cpp'])}
 if '--list' in sys.argv:
     print(json.dumps({n: {'module': m, 'sources': s} for n, (m, s) in TESTS.items()}))
     sys.exit(0)
@@ -460,6 +481,95 @@ sys.exit(1 if bad else 0)
 '''
 
 
+def includes_selftest(root, run, lines, check):
+    """ALBW-231: a test is fingerprinted over what its sources include, to the end, and over the C++ standard."""
+    r = run('run', '--tests', 'delta')
+    n = len(lines())
+    r = run('run', '--tests', 'delta')
+    check('delta passed and is not run again', r.returncode == 0 and len(lines()) == n and 'nothing run' in r.stdout,
+          r.stdout + r.stderr)
+    (root / 'src/unrelated.h').write_text('// 2\n')
+    r = run('run', '--tests', 'delta')
+    check('a header nothing of delta\'s includes reruns nothing', len(lines()) == n and 'nothing run' in r.stdout, r.stdout)
+    (root / 'src/inc/e.h').write_text('// 2\n')
+    r = run('status', '--tests', 'delta')
+    check('a change to a header only reached through another header sends delta back to "not run"',
+          'delta: not run' in r.stdout, r.stdout)
+    run('run', '--tests', 'delta')
+    (root / 'CMakeLists.txt').write_text('set(CMAKE_CXX_STANDARD 17)\n')
+    r = run('status', '--tests', 'alpha,delta')
+    check('setting the C++ standard sends every test back to "not run"',
+          'delta: not run' in r.stdout and 'alpha: not run' in r.stdout, r.stdout)
+    run('run', '--tests', 'delta')
+    (root / 'CMakeLists.txt').write_text('# the standard\nset(CMAKE_CXX_STANDARD 17)\n')
+    r = run('status', '--tests', 'delta')
+    check('a CMakeLists change that keeps the standard reruns nothing', 'delta: passed' in r.stdout, r.stdout)
+    (root / 'CMakeLists.txt').write_text('set(CMAKE_CXX_STANDARD 20)\n')
+    r = run('status', '--tests', 'delta')
+    check('a change of standard sends delta back to "not run"', 'delta: not run' in r.stdout, r.stdout)
+
+
+def guard_selftest(check):
+    """ALBW-231: a build's list reaches every test that names it (check.build), and the runner's guard fails a test
+    whose build reads a repo file its fingerprint does not cover."""
+    diff = str(TOOL_ROOT / 'tests' / 'differential')
+    sys.path.insert(0, diff)
+    try:
+        import check as registry
+        import run_tests
+        import source_closure as sc
+        saved_t, saved_b = dict(registry.TESTS), dict(registry.BUILDS)
+        try:
+            registry.BUILDS.clear()
+            registry.TESTS.clear()
+            registry.test('names_it', sources=['tests/leaf/holder.py'])(lambda c: None)
+            registry.test('does_not', sources=['src/other.cpp'])(lambda c: None)
+            registry.build('tests/leaf/holder.py', ['src/game/whole.cpp'])
+            check('a test that names a build\'s file reaches the build\'s whole list',
+                  'src/game/whole.cpp' in registry.sources_of('names_it') and
+                  'src/game/whole.cpp' not in registry.sources_of('does_not'), registry.sources_of('names_it'))
+        finally:
+            registry.TESTS.clear(), registry.TESTS.update(saved_t)
+            registry.BUILDS.clear(), registry.BUILDS.update(saved_b)
+        src = 'src/game/engine/viewport_math.cpp'
+        cmd = [run_tests.native.compiler(), '-std=c++%d' % cxx_standard.of_repo(TOOL_ROOT), '-fsyntax-only',
+               '-I' + str(TOOL_ROOT / 'src'), str(TOOL_ROOT / src)]
+
+        def strays(allowed):
+            run_tests._guard['allowed'], run_tests._guard['stray'] = set(allowed), set()
+            try:
+                run_tests._guarded_run(cmd, capture_output=True)
+            finally:
+                run_tests._guard['allowed'] = None
+            return run_tests._guard['stray']
+        covered = sc.closure(run_tests._read, [src])
+        check('the guard finds nothing stray when the fingerprint covers the build (the closure agrees with the compiler)',
+              strays(covered) == set(), strays(covered))
+        left = [f for f in covered if f.endswith('.h')][:1]
+        got = strays(set(covered) - set(left))
+        check('the guard names a header the fingerprint leaves out', bool(left) and got == set(left), (left, got))
+        got = strays(set(covered) - {src})
+        check('the guard names a compiled file the fingerprint leaves out', got == {src}, got)
+        # a harness file (the harness hash covers it for every test) is never stray, though no test lists it
+        hcmd = [run_tests.native.compiler(), '-std=c++%d' % cxx_standard.of_repo(TOOL_ROOT), '-fsyntax-only',
+                str(TOOL_ROOT / 'tests/native/harness.cpp')]
+        run_tests._guard['allowed'], run_tests._guard['stray'] = set(sc.closure(run_tests._read, ['src/crt/arm_float.h'])), set()
+        try:
+            run_tests._guarded_run(hcmd, capture_output=True)
+        finally:
+            run_tests._guard['allowed'] = None
+        check('the guard leaves out a harness file (tests/native/), which every fingerprint covers',
+              run_tests._guard['stray'] == set(), run_tests._guard['stray'])
+        check('a test module and run_capped.py are not harness to the guard',
+              not run_tests._in_harness('tests/differential/test_x.py') and
+              not run_tests._in_harness('tests/differential/run_capped.py') and
+              run_tests._in_harness('tests/differential/harness_x.cpp'), '')
+        check('the harness\'s own library (native.SOURCES) is harness to the guard',
+              all(run_tests._in_harness(f) for f, _ in run_tests.native.SOURCES), run_tests.native.SOURCES)
+    finally:
+        sys.path.remove(diff)
+
+
 def carry_selftest(tmp, check):
     """carry on a small git project: commit A, then B differing only in run_capped.py; a source changed, or another
     harness file changed, is refused."""
@@ -468,9 +578,10 @@ def carry_selftest(tmp, check):
         (root / d).mkdir(parents=True)
     here = Path(__file__).resolve()
     shutil.copy(here.parent.parent / 'tests/differential/run_capped.py', root / 'tests/differential/run_capped.py')
-    shutil.copy(here, root / 'tools/test_ledger.py')
+    for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py'):
+        shutil.copy(here.parent / helper, root / 'tools' / helper)
     (root / RUNNER).write_text(SELF_RUNNER)
-    for n in ('test_a.py', 'test_b.py'):
+    for n in ('test_a.py', 'test_b.py', 'test_d.py'):
         (root / 'tests/differential' / n).write_text('# test\n')
     (root / 'src/a.txt').write_text('1\n')
     (root / 'src/b.txt').write_text('1\n')
@@ -498,7 +609,8 @@ def carry_selftest(tmp, check):
 
     # The passes A had, as the code before ALBW-201 fingerprinted them (run_capped.py in the harness hash): alpha
     # passed, beta failed.
-    tests = {'alpha': {'module': 'test_a.py', 'sources': ['src/a.txt']}, 'beta': {'module': 'test_b.py', 'sources': ['src/b.txt']}}
+    tests = {'alpha': {'module': 'test_a.py', 'sources': ['src/a.txt']}, 'beta': {'module': 'test_b.py', 'sources': ['src/b.txt']},
+             'delta': {'module': 'test_d.py', 'sources': ['src/d.cpp']}}
     saved = os.environ.get('ALBW_CODE_BIN')
     os.environ['ALBW_CODE_BIN'] = str(fake)
     try:
@@ -581,10 +693,15 @@ def selftest():
         shutil.copy(Path(__file__).resolve().parent.parent / 'tests/differential/run_capped.py',
                     root / 'tests/differential/run_capped.py')
         (root / RUNNER).write_text(SELF_RUNNER)
-        for n in ('test_a.py', 'test_b.py'):
+        for n in ('test_a.py', 'test_b.py', 'test_d.py'):
             (root / 'tests/differential' / n).write_text('# test\n')
         (root / 'src/a.txt').write_text('1\n')
         (root / 'src/b.txt').write_text('1\n')
+        (root / 'src/inc').mkdir()
+        (root / 'src/d.cpp').write_text('#include "inc/d.h"\n')
+        (root / 'src/inc/d.h').write_text('#include "e.h"\n')
+        (root / 'src/inc/e.h').write_text('// 1\n')
+        (root / 'src/unrelated.h').write_text('// 1\n')
         (root / 'tests/native/h.cpp').write_text('// harness\n')
         fake = tmp / 'code.bin'
         fake.write_bytes(b'original')
@@ -592,7 +709,8 @@ def selftest():
         quiet = dict(capture_output=True, text=True, cwd=str(root), env=env)
         # the ledger finds the project from its own place: copy it in
         (root / 'tools').mkdir()
-        shutil.copy(Path(__file__).resolve(), root / 'tools/test_ledger.py')
+        for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py'):
+            shutil.copy(Path(__file__).resolve().parent / helper, root / 'tools' / helper)
         me = [sys.executable, str(root / 'tools/test_ledger.py')]
 
         def run(*a):
@@ -660,7 +778,9 @@ def selftest():
         r = run('status', '--tests', 'alpha,beta')
         check('status says what passed on this code and what did not', r.returncode == 0 and
               'beta: passed' in r.stdout and 'alpha: not run' in r.stdout, r.stdout)
+        includes_selftest(root, run, lines, check)
         carry_selftest(tmp, check)
+        guard_selftest(check)
         print('selftest: %d of %d passed' % (sum(checks), len(checks)))
         return 0 if all(checks) else 1
     finally:

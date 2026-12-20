@@ -61,8 +61,9 @@ It is the test program's replacement only, on only while that operation runs; th
 
 - A test's fingerprint is the content of the harness (`tests/differential/` except the tests' own modules, and
   `tests/native/`), the test's module, the repo sources it lists, the versions of Python, Unicorn and the compiler, and
-  the SHA-1 of the `code.bin` it runs against. A test that passed on its fingerprint is skipped. Change one test's
-  sources and only it reruns; change the harness and all do.
+  the SHA-1 of the `code.bin` it runs against, with what those sources reach and the C++ standard (below, "What a
+  fingerprint covers"). A test that passed on its fingerprint is skipped. Change one test's sources and only it reruns;
+  change the harness and all do.
 - A run without `--tests` (everything), `--force`, and a run the ledger estimates at 30 minutes or more each need a
   `--reason`, written on the ledger's lines.
 - Every run is capped (`--mem-gb`, default 4, and `--secs`, default 1800) by `tests/differential/run_capped.py`. The cap
@@ -98,6 +99,37 @@ It is the test program's replacement only, on only while that operation runs; th
 
 Every new test is shown to fail: break the source it compares, see the failing checks, restore from a saved copy, touch
 it, and see the ledger find the restored code's earlier pass.
+
+### What a fingerprint covers
+
+Until ALBW-231 a fingerprint covered only the files a test listed by hand, and three builds (leaf_cli,
+effect_frame_cli, sound_ranges_cli) compile every `.cpp` under `src/game`. When `src/game/player/state_machine.h`
+started needing C++17 (ALBW-224), those builds stopped compiling at C++14, and the ledger went on reporting their tests
+as passed: nothing they listed had changed. A fingerprint now covers:
+
+- **What the sources include.** The ledger follows every quoted `#include` from the test's module and sources to the
+  end (`tools/source_closure.py`): beside the including file first, then the include folders the builds use (`SEARCH`).
+- **A build's whole list.** A build that compiles more than its tests can list registers its list where its command
+  is, with `check.build(<the file holding the command>, <files>)`, and builds from that same list. Every test that lists
+  that file is fingerprinted over all of it (`check.sources_of`). The three `src/game` builds take their list from
+  `native.game_sources()`, so a new file there reaches their tests.
+- **The C++ standard.** Every build uses the standard `CMakeLists.txt` sets (`set(CMAKE_CXX_STANDARD 17)`): CMake's
+  targets directly, the test builds through `native.std_flag()` (`tools/cxx_standard.py`). The ledger puts it in every
+  fingerprint, so changing it sends every test back to "not run". Upstream's own sources (`tests/upstream/upstream_run.py`,
+  `tools/native_headers.py`) are the exception: they are written for armcc's dialect and build as GNU C++14, since
+  C++17 removed `register`, which some of them use.
+- **The guard.** While a test runs, `run_tests.py` asks the compiler (`-MM`) what each build the test starts reads.
+  The test fails if any repo file in that list is outside its fingerprint: a header in a folder `SEARCH` does not
+  name, or a source the build compiles that nobody listed. Add the file to the test's sources (or the build's
+  `check.build` list), or add the folder to `SEARCH`. A build reused from an earlier test in the same run is not asked
+  again. Harness files are never stray: the harness hash covers them for every test (`tests/native/`, and
+  `tests/differential/` but for the test modules and `run_capped.py`), and so does the harness's own library
+  (`native.SOURCES`), which whichever test first needs it builds.
+  **A known limit:** a program several tests share (the viewer's `viewer_tests`, say) is built once, by the first of
+  them to run, and only that test is checked. A file the shared build reads but the tests do not list fails that one
+  test; the others pass with the same gap. Fix it in every test that shares the build, not only the one that failed.
+
+`test_ledger.py selftest` checks each of these, with a break for each (ALBW-231).
 
 ## Input tests
 

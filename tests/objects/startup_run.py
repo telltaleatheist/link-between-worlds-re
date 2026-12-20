@@ -279,14 +279,14 @@ def build_cli():
         objs = []
         for s in ROM_SOURCES:
             obj = out / ('startup_cli_' + s.replace('/', '_').replace('.cpp', '.o'))
-            r = subprocess.run([native.compiler(), '-std=c++20', '-O2', '-c', '-I' + str(ROOT / 'src'),
+            r = subprocess.run([native.compiler(), native.std_flag(), '-O2', '-c', '-I' + str(ROOT / 'src'),
                                 '-I' + str(ROOT / 'extern' / 're-setup-kit' / 'include'),
                                 '-I' + str(ROOT / 'extern' / 're-setup-kit' / 'third_party'), str(ROOT / s), '-o', str(obj)],
                                capture_output=True, text=True)
             if r.returncode:
                 raise RuntimeError('startup_cli\'s %s did not build:\n%s' % (s, r.stderr[-2000:]))
             objs.append(str(obj))
-        cmd = [native.compiler(), '-std=c++14', '-O2', '-Wall', '-Wextra', '-Wno-unused-parameter', '-fno-fast-math',
+        cmd = [native.compiler(), native.std_flag(), '-O2', '-Wall', '-Wextra', '-Wno-unused-parameter', '-fno-fast-math',
                '-ffp-model=strict', '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'tests' / 'objects')] + [str(ROOT / s) for s in CLI_SOURCES] + objs + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

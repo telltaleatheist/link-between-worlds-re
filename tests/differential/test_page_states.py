@@ -21,7 +21,7 @@ def exe():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('page_states_tests.exe' if sys.platform == 'win32' else 'page_states_tests')
-        cmd = [native.compiler(), '-std=c++17', '-O1', '-ffp-contract=off', '-Wall', '-D_CRT_SECURE_NO_WARNINGS', '-I' + str(ROOT), '-I' + str(ROOT / 'src/platform/input')] + \
+        cmd = [native.compiler(), native.std_flag(), '-O1', '-ffp-contract=off', '-Wall', '-D_CRT_SECURE_NO_WARNINGS', '-I' + str(ROOT), '-I' + str(ROOT / 'src/platform/input')] + \
               [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

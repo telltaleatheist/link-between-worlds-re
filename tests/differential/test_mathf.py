@@ -38,7 +38,7 @@ def exe():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / 'mathf_cli'
-        cmd = [native.compiler(), '-std=c++14', '-O2', '-ffp-contract=off', '-fno-fast-math', '-Wall',
+        cmd = [native.compiler(), native.std_flag(), '-O2', '-ffp-contract=off', '-fno-fast-math', '-Wall',
                '-I' + str(ROOT / 'src' / 'crt'), str(ROOT / 'tests/assets/mathf_cli.cpp'), '-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

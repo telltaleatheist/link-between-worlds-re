@@ -41,7 +41,7 @@ def exe():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('game_sound_library_tests.exe' if sys.platform == 'win32' else 'game_sound_library_tests')
-        cmd = [native.compiler(), '-std=c++20', '-O1', '-Wall', '-Wno-unused-parameter', '-fno-fast-math',
+        cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall', '-Wno-unused-parameter', '-fno-fast-math',
                '-ffp-model=strict', '-I' + str(ROOT), '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'src/platform/audio'),
                '-I' + str(ROOT / 'tests' / 'objects'),
                '-I' + str(ROOT / 'extern' / 're-setup-kit' / 'include'),

@@ -22,7 +22,7 @@ def exe():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('texcoord_cli.exe' if sys.platform == 'win32' else 'texcoord_cli')
-        cmd = [native.compiler(), '-std=c++14', '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-ffp-model=strict', '-Wall', '-I' + str(native.ROOT / 'src'),
+        cmd = [native.compiler(), native.std_flag(), '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-ffp-model=strict', '-Wall', '-I' + str(native.ROOT / 'src'),
                str(native.ROOT / 'tests/assets/texcoord_cli.cpp'), str(native.ROOT / 'src/game/engine/texcoord_math.cpp'), '-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

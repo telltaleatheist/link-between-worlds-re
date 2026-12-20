@@ -32,7 +32,7 @@ def _game():
 
 
 GAME = _game()
-# what the room's music test reads: those sources and their headers
+# what the viewer's program reads of the game's: those sources and their headers
 _GAME_READ = GAME + [h for h in (s[:-4] + '.h' for s in GAME) if (ROOT / h).exists()] + ['CMakeLists.txt']
 
 
@@ -64,7 +64,7 @@ def exe():
         path = out / ('viewer_tests.exe' if sys.platform == 'win32' else 'viewer_tests')
         flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
         incs = ['-I' + str(ROOT), '-I' + str(ROOT / 'src')] + ['-I' + str(ROOT / d) for d in _DIRS if d.startswith('src/')]
-        cmd = [native.compiler(), '-std=c++20', '-O1', '-Wall', '-ffp-contract=off'] + KIT_FLAGS + incs + [str(ROOT / s) for s in _SOURCES] + flags + ['-o', str(path)]
+        cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall', '-ffp-contract=off'] + KIT_FLAGS + incs + [str(ROOT / s) for s in _SOURCES] + flags + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError('viewer_tests did not build:\n' + r.stderr[-2500:])
@@ -73,8 +73,8 @@ def exe():
 
 
 def _t(name):
-    # the room's music runs the game's code: its test is reached by the game's sources too
-    @test('viewer_' + name, sources=MODULE + (_GAME_READ if name == 'room_music' else []))
+    # one program for every viewer test, and it compiles the game's start-up sources (_SOURCES): each test is reached by them
+    @test('viewer_' + name, sources=MODULE + _GAME_READ)
     def _run(c, name=name):
         env = dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy', ALBW_NO_USER_FOLDERS='1')
         env.pop('ALBW_WRITE_DIR', None)

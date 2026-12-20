@@ -24,7 +24,7 @@ def exe():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / 'game_sine_cli'
-        cmd = [native.compiler(), '-std=c++14', '-O2', '-ffp-contract=off', '-fno-fast-math', '-Wall', str(ROOT / SRC[1]), '-o', str(path)]
+        cmd = [native.compiler(), native.std_flag(), '-O2', '-ffp-contract=off', '-fno-fast-math', '-Wall', str(ROOT / SRC[1]), '-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError('game_sine_cli did not build:\n' + r.stderr[-1500:])

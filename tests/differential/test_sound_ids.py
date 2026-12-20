@@ -29,7 +29,7 @@ def exe():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('csar_ids_cli.exe' if sys.platform == 'win32' else 'csar_ids_cli')
-        cmd = [native.compiler(), '-std=c++20', '-O1', '-Wall', '-I' + str(ROOT),
+        cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall', '-I' + str(ROOT),
                '-I' + str(ROOT / 'extern' / 're-setup-kit' / 'include'),
                '-I' + str(ROOT / 'extern' / 're-setup-kit' / 'third_party')] + \
               [str(ROOT / s) for s in SRC if s.endswith('.cpp')] + ['-o', str(path)]

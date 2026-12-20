@@ -115,7 +115,7 @@ def build_cli():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('heap_cli.exe' if sys.platform == 'win32' else 'heap_cli')
-        cmd = [native.compiler(), '-std=c++14', '-O2', '-Wall', '-Wextra', '-Wno-unused-parameter', '-fno-fast-math', '-ffp-model=strict',
+        cmd = [native.compiler(), native.std_flag(), '-O2', '-Wall', '-Wextra', '-Wno-unused-parameter', '-fno-fast-math', '-ffp-model=strict',
                '-I' + str(ROOT / 'src')] + [str(ROOT / s) for s in CLI_SOURCES] + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

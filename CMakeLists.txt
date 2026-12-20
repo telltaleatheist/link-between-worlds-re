@@ -3,7 +3,8 @@ project(albw_native LANGUAGES C CXX)
 
 # The native build of the game: a program (src/app) and a library built from upstream's matched sources
 # (shared/native_sources.txt, made by tools/native_sources.py). docs/build-native.md says what compiles.
-set(CMAKE_CXX_STANDARD 14)
+# The one C++ standard of every build: the test builds read it from here too (tools/cxx_standard.py).
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Game arithmetic rounds each multiply and add separately, as the 3DS's VFP does (docs/arm-arithmetic.md): no fused multiply-add, no fast math,
 # in every target.
@@ -44,7 +45,6 @@ target_link_libraries(clock_tests PRIVATE albw_clock)
 add_library(albw_system STATIC src/platform/system/console_settings.cpp src/platform/system/play_coins.cpp src/platform/system/game_coins.cpp src/platform/system/streetpass_box.cpp src/platform/system/shadow_links.cpp src/platform/system/save_progress.cpp src/game/streetpass/bounty_rule.cpp)
 target_include_directories(albw_system PUBLIC src/platform/system)
 target_link_libraries(albw_system PUBLIC albw_input albw_fs albw_text)
-set_target_properties(albw_system PROPERTIES CXX_STANDARD 17)   # save_progress.cpp uses std::clamp
 # Runtime layouts and menu focus navigation (src/platform/assets/layout, src/platform/ui; docs/touch-screen.md). Not called by the game yet.
 add_library(albw_layout STATIC src/platform/assets/layout.cpp src/platform/assets/layout_anim.cpp)
 target_include_directories(albw_layout PUBLIC src/platform/assets)
@@ -172,7 +172,6 @@ add_library(albw_scene STATIC src/platform/gfx/cpu_render/cpu_render.cpp src/pla
             src/game/engine/camera_math.cpp src/game/engine/mtx_math.cpp src/game/engine/viewport_math.cpp)
 target_include_directories(albw_scene PUBLIC src/platform/gfx/cpu_render PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(albw_scene PUBLIC albw_assets albw_lighting albw_shader albw_combiner albw_texture)
-set_target_properties(albw_scene PROPERTIES CXX_STANDARD 17)
 
 # The viewer (src/apps/viewer): the touch screen's pages and the game's music from the player's own dump, in one SDL3 window, with a headless mode
 # for tests. Build it with: cmake --build build --target albw_viewer. docs/viewer.md.
@@ -203,7 +202,6 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engi
     src/game/sound/sound_parts.cpp src/game/sound/sound_commands.cpp src/game/sound/music_choice.cpp src/game/sound/music_machine2.cpp src/game/sound/music_machine3_frames.cpp src/game/sound/music_machine1_dungeons.cpp src/game/sound/music_machine1_field.cpp src/game/sound/sound_entries.cpp src/game/common/actors.cpp src/game/common/object_00709df8.cpp src/game/common/world_objects.cpp src/game/common/byaml_iter.cpp src/game/common/bit_flags.cpp src/game/globals/globals.cpp src/game/demo/demo.cpp src/game/crt/runtime_leaves.cpp src/game/sound/sound_ranges.cpp src/game/sound/sound_system.cpp
     src/platform/ctr/ctr_host.cpp)
 target_include_directories(albw_startup PUBLIC src)
-set_target_properties(albw_startup PROPERTIES CXX_STANDARD 17)   # src/game/player/state_machine.h holds the action in a std::variant
 find_package(Threads REQUIRED)   # the game's threads (src/game/sdk/kernel.cpp)
 target_link_libraries(albw_startup PUBLIC albw_clock albw_tables Threads::Threads)
 # The game's sound library on the PC (src/platform/audio/game_sound_library.h): the game's side and the audio layer.

@@ -26,7 +26,7 @@ def exe(program):
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / (program + ('.exe' if sys.platform == 'win32' else ''))
-        cmd = [native.compiler(), '-std=c++17', '-O1', '-Wall', '-D_CRT_SECURE_NO_WARNINGS', '-I' + str(ROOT)] + \
+        cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall', '-D_CRT_SECURE_NO_WARNINGS', '-I' + str(ROOT)] + \
               [str(ROOT / s) for s in PROGRAMS[program] if s.endswith('.cpp')] + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

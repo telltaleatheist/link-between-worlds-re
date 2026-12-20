@@ -48,7 +48,7 @@ def exe():
         path = out / ('sound_tests.exe' if sys.platform == 'win32' else 'sound_tests')
         flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
         sanitize = _sanitizers()
-        cmd = [native.compiler(), '-std=c++14', '-O1', '-Wall', '-I' + str(ROOT), '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'src/platform/audio'),
+        cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall', '-I' + str(ROOT), '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'src/platform/audio'),
                '-I' + str(ROOT / 'src/platform/audio/mixer'), '-ffp-contract=off'] + sanitize + \
               [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + flags + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)

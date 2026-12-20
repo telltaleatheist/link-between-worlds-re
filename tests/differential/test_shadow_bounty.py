@@ -30,7 +30,7 @@ def _build_cli(_extra):
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('bounty_cli.exe' if sys.platform == 'win32' else 'bounty_cli')
-        cmd = [native.compiler(), '-std=c++14', '-O2', '-fwrapv', '-Wall', '-I' + str(native.ROOT / 'src'), str(native.ROOT / 'tests/assets/bounty_cli.cpp'),
+        cmd = [native.compiler(), native.std_flag(), '-O2', '-fwrapv', '-Wall', '-I' + str(native.ROOT / 'src'), str(native.ROOT / 'tests/assets/bounty_cli.cpp'),
                str(native.ROOT / 'src/game/streetpass/bounty_rule.cpp'), '-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

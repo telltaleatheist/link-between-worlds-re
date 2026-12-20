@@ -41,7 +41,7 @@ def exe():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('cpu_effects_cli.exe' if sys.platform == 'win32' else 'cpu_effects_cli')
-        cmd = [native.compiler(), '-std=c++14', '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math',
+        cmd = [native.compiler(), native.std_flag(), '-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math',
                '-ffp-model=strict', '-Wall', '-Wextra', '-I' + str(ROOT / 'src')] + [str(ROOT / s) for s in SRC] + \
               ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)

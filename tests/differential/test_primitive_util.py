@@ -130,7 +130,7 @@ def _ours(cases):
     out = native.build_dir()
     out.mkdir(parents=True, exist_ok=True)
     exe = out / ('primitive_util_cli.exe' if sys.platform == 'win32' else 'primitive_util_cli')
-    cmd = [native.compiler(), '-std=c++17', '-O2', '-fwrapv', '-ffp-contract=off', '-Wall', '-I' + str(ROOT / 'src'),
+    cmd = [native.compiler(), native.std_flag(), '-O2', '-fwrapv', '-ffp-contract=off', '-Wall', '-I' + str(ROOT / 'src'),
            str(ROOT / 'tests/assets/primitive_util_cli.cpp'), str(ROOT / 'src/game/graphics/primitive_util.cpp'),
            str(ROOT / 'src/game/common/mem_copy.cpp'), '-o', str(exe)]
     r = subprocess.run(cmd, capture_output=True, text=True)
