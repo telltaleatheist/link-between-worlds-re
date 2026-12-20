@@ -264,9 +264,15 @@ def _merge(c):
 
 # A stand-in for REA's MCP server (`rea --mcp`): the replies have REA's shapes (normalized_result; isError with REA's
 # error text), and only 0x40db4c is a function. With FAKE_REA_HOG set, it starts a child in a session of its own that
-# holds 400 MB, the way REA starts Ghidra's JVM in a process group of its own.
+# holds 400 MB, the way REA starts Ghidra's JVM in a process group of its own. With FAKE_REA_UNSET it has no Ghidra: the
+# open is refused with REA's text, and `doctor` reports the missing setting the way REA's does.
 FAKE_REA = r"""
 import json, os, subprocess, sys, time
+if 'doctor' in sys.argv:
+    print(json.dumps({'scope_checks': [{'name': 'node', 'ok': True}, {'name': 'ghidra', 'ok': False, 'detail': 'GHIDRA_INSTALL_DIR is not set',
+                      'remediation': 'Set GHIDRA_INSTALL_DIR to an extracted Ghidra 12.1.x release directory.'}],
+                      'informational_checks': [{'name': 'host', 'ok': False, 'detail': 'not about Ghidra'}]}))
+    sys.exit(1)
 if os.environ.get('FAKE_REA_HOG'):
     subprocess.Popen([sys.executable, '-c', 'b = bytearray(400 << 20)\nfor i in range(0, len(b), 4096): b[i] = 1\nimport time; time.sleep(60)'],
                      start_new_session=True)
@@ -286,7 +292,10 @@ for line in sys.stdin:
         say(m['id'], {'protocolVersion': '2025-06-18', 'capabilities': {}})
         continue
     name, args = m['params']['name'], m['params']['arguments']
-    if name == 'open_binary':
+    if name == 'open_binary' and os.environ.get('FAKE_REA_UNSET'):
+        say(m['id'], {'content': [{'type': 'text', 'text': json.dumps({'error': {'message': 'The selected analysis provider is unavailable.'}})}],
+                      'isError': True})
+    elif name == 'open_binary':
         ok(m['id'], {'path': args['path'], 'entry_point': args['entry_point']})
     elif name == 'list_segments':
         ok(m['id'], [])
@@ -380,6 +389,18 @@ def _rea_session(c):
                 os.kill(int(pid), 9)
             except (ProcessLookupError, ValueError):
                 pass
+        fake = os.path.join(tmp, 'fake_rea.py')
+        env = dict(os.environ, ALBW_REA='%s %s' % (sys.executable, fake), ALBW_CODE_BIN=os.path.join(tmp, 'code.bin'), TMPDIR=tmp,
+                   ALBW_REA_SOCKET=os.path.join(tmp, 's.sock'), FAKE_REA_LOG=os.path.join(tmp, 'seeds.seen'), FAKE_REA_UNSET='1')
+        env.pop('FAKE_REA_HOG', None)
+        serve = [sys.executable, str(ROOT / 'tools' / 'rea_session.py'), 'serve', '--idle-min', '1']
+        r = subprocess.run(serve, env=env, capture_output=True, text=True, timeout=60)
+        c.check(r.returncode == 1 and 'ghidra: GHIDRA_INSTALL_DIR is not set' in r.stderr and 'fix: Set GHIDRA_INSTALL_DIR' in r.stderr
+                and 'host' not in r.stderr, 'no Ghidra: serve names the missing setting and its fix from REA\'s doctor: %r' % r.stderr)
+        r = subprocess.run(serve, env=dict(env, ALBW_REA=os.path.join(tmp, 'no-such-rea')), capture_output=True, text=True, timeout=60)
+        left = [f for f in os.listdir(tmp) if f.startswith('albw-rea-')]
+        c.check(r.returncode == 1 and 'REA not found' in r.stderr and 'ALBW_REA' in r.stderr and not left,
+                'no REA: serve says how to point at it, and leaves no seed folder: %r %s' % (r.stderr, left))
 
 
 FALLS_SRC = ['tests/differential/test_reference_tools.py', 'tools/falls_into.py', 'tools/starts.py']

@@ -31,6 +31,12 @@ ALBW_REA="rea" python3 tools/rea_session.py serve        # REA's Ghidra settings
 python3 tools/rea_session.py decompile 004ECA48           # also: xrefs, callers, callees, stop
 ```
 
+The shell that runs `serve` needs three things, all REA's: Node 24 with `rea` on PATH (or `ALBW_REA` set to rea's full path),
+`GHIDRA_INSTALL_DIR` naming Ghidra 12.1 (Homebrew's is `$(brew --prefix)/Cellar/ghidra/<version>/libexec`) and `JAVA_HOME`
+naming a JDK 21 or newer (Homebrew's `$(brew --prefix)/opt/openjdk@21`; macOS's `/usr/bin/java` is only a stub).
+`rea doctor --provider ghidra` checks them. Without them REA answers only "the selected analysis provider is unavailable";
+`serve` then runs that doctor itself and prints the missing setting and its fix.
+
 It opens code.bin as a raw ARM image at 0x100000 (REA's `--target-format raw-binary --architecture arm --entry-point 0x100000`, the same import as the
 Ghidra export) and gives Ghidra every start of `docs/port-inventory.tsv` as a seed; without the seeds Ghidra finds about 15,500 functions, and none that
 only a table points at (0x004ECA48, the root prepare, has no caller but its vtable word). It runs under a memory cap counted over its whole process tree

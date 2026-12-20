@@ -21,6 +21,12 @@ Settings: ALBW_REA, the command that starts REA (default `rea`); ALBW_CODE_BIN; 
 listens (default: albw-rea-<uid>.sock in the temp folder). Ghidra's own settings (GHIDRA_INSTALL_DIR, JAVA_HOME,
 GHIDRA_HEADLESS_MAXMEM, REA_GHIDRA_STARTUP_TIMEOUT_MS) are REA's, passed through. Exit codes of the client: 0 answered,
 1 REA refused the question (the reason on stderr), 3 no session running.
+
+Setup, in the shell that runs serve: REA 6.7 runs on Node 24, so put that Node's bin folder on PATH (or set ALBW_REA to
+rea's full path, with that node first on PATH); GHIDRA_INSTALL_DIR names an extracted Ghidra 12.1 (Homebrew's is
+$(brew --prefix)/Cellar/ghidra/<version>/libexec); JAVA_HOME names a JDK 21 or newer (Homebrew's openjdk@21:
+$(brew --prefix)/opt/openjdk@21), since macOS's /usr/bin/java is only a stub. `rea doctor --provider ghidra` checks all
+three; when REA will not open code.bin, serve runs it and prints what it found missing.
 """
 import argparse
 import json
@@ -97,7 +103,12 @@ class Rea:
     def __init__(self, cmd, env):
         self.p = subprocess.Popen(cmd + ["--mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
         self.buf, self.nid = b"", 0
-        self.call("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "albw-ref", "version": "1"}})
+        try:
+            self.call("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "albw-ref", "version": "1"}})
+        except BaseException:
+            self.p.kill()
+            self.p.wait()
+            raise
         self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
     def _send(self, msg):
@@ -163,6 +174,19 @@ def refusal(text):
     return m[:300]
 
 
+def doctor(cmd, env):
+    """What `rea doctor --provider ghidra` finds missing, a line each with its fix; empty when it finds nothing or cannot run."""
+    try:
+        r = subprocess.run(cmd + ["doctor", "--provider", "ghidra", "--format", "json"], env=env, stdin=subprocess.DEVNULL,
+                           capture_output=True, timeout=120)
+        d = json.loads(r.stdout[:MAX_REPLY])
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return ""
+    bad = [c for c in d.get("scope_checks", []) + d.get("informational_checks", [])
+           if c.get("ok") is False and (c.get("name") == "node" or str(c.get("name", "")).startswith("ghidra"))]
+    return "".join("\n  %s: %s\n    fix: %s" % (c["name"], c.get("detail", ""), c.get("remediation", "")) for c in bad)
+
+
 def answer(rea, op, addr):
     value, why = rea.tool(OPS[op], {"procedure": addr} if op != "xrefs" else {"address": addr})
     if why:
@@ -189,8 +213,7 @@ def serve(a):
         f.write("\n".join(seed_lines(os.path.join(REPO, "docs", "port-inventory.tsv"))) + "\n")
     env = dict(os.environ, REA_GHIDRA_SEED_FILE=seeds)
     env.setdefault("REA_GHIDRA_STARTUP_TIMEOUT_MS", "1800000")
-    rea = Rea(shlex.split(os.environ.get("ALBW_REA", "rea")), env)
-    over = threading.Event()
+    cmd = shlex.split(os.environ.get("ALBW_REA", "rea"))
 
     def tidy():   # what serve made: the socket and the seed folder
         for f in (path, seeds):
@@ -198,6 +221,17 @@ def serve(a):
                 os.unlink(f)
         if os.path.isdir(work):
             os.rmdir(work)
+
+    try:
+        rea = Rea(cmd, env)
+    except FileNotFoundError:
+        tidy()
+        sys.exit("REA not found (%s): put Node 24's bin folder, where npm installed rea, on PATH, or set ALBW_REA to rea's "
+                 "full path" % cmd[0])
+    except BaseException:
+        tidy()
+        raise
+    over = threading.Event()
 
     def watch():   # the cap: polled twice a second over the whole tree; past it, everything REA started is killed
         while not over.is_set():
@@ -220,7 +254,7 @@ def serve(a):
         opened, why = rea.tool("open_binary", {"path": code_bin, "format": "raw-binary", "architecture": "arm",
                                                "entry_point": "0x%x" % BASE, "provider_id": "ghidra"})
         if why:
-            sys.exit("REA would not open code.bin: %s" % why)
+            sys.exit("REA would not open code.bin: %s%s" % (why, doctor(cmd, env)))
         # The first question waits for Ghidra's analysis; asked here, so no client waits for it.
         rea.tool("list_segments", {})
         sys.stderr.write("rea_session: ready in %.0f s, listening at %s\n" % (time.time() - t0, path))
