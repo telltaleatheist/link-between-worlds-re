@@ -1,117 +1,108 @@
+// SPDX-License-Identifier: MIT
 #include "audio_output.h"
 
-#include <SDL3/SDL.h>
+#include <algorithm>
 
 #include "../system/float_mode.h"
 
 namespace albw_audio {
 
-static size_t ms_to_samples(int ms) { return (size_t)((uint64_t)ms * kStreamRate / 1000); }
+FrameQueue AudioOutput::make_queue(const AudioConfig& c) {
+    const size_t target = (size_t)std::max(0, c.target_ms) * kStreamRate / 1000;
+    const size_t max = (size_t)std::max(0, c.max_ms) * kStreamRate / 1000;
+    return FrameQueue(target, max);
+}
 
-AudioOutput::AudioOutput(const AudioConfig& config) : config_(config) {
-    queue_.reset(new FrameQueue(ms_to_samples(config.target_ms), ms_to_samples(config.max_ms)));
+AudioOutput::AudioOutput() : AudioOutput(AudioConfig()) {}
+
+AudioOutput::AudioOutput(const AudioConfig& config) : queue_(make_queue(config)), config_(config) {
     apply_config(config);
 }
 
 AudioOutput::~AudioOutput() { close(); }
 
-static void SDLCALL device_callback(void* user, SDL_AudioStream* stream, int additional, int /*total*/) {
-    static_cast<AudioOutput*>(user)->fill_from_device(additional, stream);
-}
-
 bool AudioOutput::open() {
-    close();
+    if (stream_) return true;
     SDL_AudioSpec spec;
-    SDL_zero(spec);
     spec.format = SDL_AUDIO_S16;
     spec.channels = 2;
     spec.freq = (int)kStreamRate;
-    SDL_AudioStream* s = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, device_callback, this);
-    if (!s) {
-        error_ = std::string("no sound device: ") + SDL_GetError();
-        return false;
-    }
-    {
-        std::lock_guard<std::mutex> g(lock_);
-        stream_ = s;
-    }
-    SDL_ResumeAudioStreamDevice(s);   // streams from SDL_OpenAudioDeviceStream start paused
-    error_.clear();
+    stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, &AudioOutput::on_device, this);
+    if (!stream_) return false;
+    SDL_ResumeAudioStreamDevice(stream_);
     return true;
 }
 
 void AudioOutput::close() {
-    SDL_AudioStream* s;
-    {
-        std::lock_guard<std::mutex> g(lock_);
-        s = stream_;
-        stream_ = nullptr;
-    }
-    // Destroyed outside the lock: SDL waits for a running callback, which takes the lock.
-    if (s) SDL_DestroyAudioStream(s);
+    if (!stream_) return;
+    SDL_DestroyAudioStream(stream_);   // stops the device thread's calls before it returns
+    stream_ = nullptr;
 }
 
-int AudioOutput::frames_owed_this_step() {
-    steps_++;
-    uint64_t total = dsp_frames_total(steps_);
-    int n = (int)(total - owed_before_);
-    owed_before_ = total;
-    return n;
-}
-
-void AudioOutput::submit_frame(const int16_t* lr) {
+void AudioOutput::apply_config(const AudioConfig& c) {
     std::lock_guard<std::mutex> g(lock_);
-    if (!stream_) {
-        discarded_++;
-        return;
-    }
-    queue_->push_frame(lr);
+    if (c.target_ms != config_.target_ms || c.max_ms != config_.max_ms) queue_ = make_queue(c);
+    config_ = c;
+    queue_.set_gain_permille(std::max(0, std::min(100, c.volume)) * 10);
+    queue_.set_mute(c.mute);
 }
 
 void AudioOutput::set_volume_percent(int percent) {
     std::lock_guard<std::mutex> g(lock_);
-    queue_->set_gain_permille(percent * 10);
-}
-
-void AudioOutput::set_mute(bool mute) {
-    std::lock_guard<std::mutex> g(lock_);
-    queue_->set_mute(mute);
+    queue_.set_gain_permille(std::max(0, std::min(100, percent)) * 10);
 }
 
 int AudioOutput::volume_permille() const {
     std::lock_guard<std::mutex> g(lock_);
-    return queue_->gain_permille();
+    return queue_.gain_permille();
+}
+
+void AudioOutput::set_mute(bool mute) {
+    std::lock_guard<std::mutex> g(lock_);
+    queue_.set_mute(mute);
 }
 
 bool AudioOutput::muted() const {
     std::lock_guard<std::mutex> g(lock_);
-    return queue_->muted();
+    return queue_.muted();
+}
+
+void AudioOutput::submit_frame(const int16_t* lr) {
+    if (!stream_) {
+        discarded_++;
+        return;
+    }
+    std::lock_guard<std::mutex> g(lock_);
+    queue_.push_frame(lr);
+}
+
+int AudioOutput::frames_owed_this_step() {
+    steps_++;
+    return (int)(dsp_frames_total(steps_) - dsp_frames_total(steps_ - 1));
 }
 
 QueueStats AudioOutput::stats() const {
     std::lock_guard<std::mutex> g(lock_);
-    return queue_->stats();
+    return queue_.stats();
 }
 
 size_t AudioOutput::queued_samples() const {
     std::lock_guard<std::mutex> g(lock_);
-    return queue_->queued_samples();
+    return queue_.queued_samples();
 }
 
-void AudioOutput::fill_from_device(int additional_bytes, SDL_AudioStream* stream) {
-    // SDL's device thread runs none of the game's code (it only copies finished frames), so it keeps the host's default
-    // float mode, set here because a Linux thread inherits its creator's (docs/arm-arithmetic.md, "Our program's threads").
-    albw::enter_platform_float_mode();
-    device_flushes_ = albw::float_mode_flushes() ? 1 : 0;
-    int16_t buf[512 * 2];
-    int need = additional_bytes / 4;   // stereo pairs of 16 bits
-    std::lock_guard<std::mutex> g(lock_);
-    while (need > 0) {
-        int n = need > 512 ? 512 : need;
-        queue_->pull(buf, (size_t)n);
-        SDL_PutAudioStreamData(stream, buf, n * 4);
-        need -= n;
+void SDLCALL AudioOutput::on_device(void* user, SDL_AudioStream* stream, int additional, int) {
+    AudioOutput* self = static_cast<AudioOutput*>(user);
+    albw::enter_platform_float_mode();   // a Linux device thread may have inherited the game thread's mode
+    self->device_flushes_.store(albw::float_mode_flushes() ? 1 : 0);
+    const size_t pairs = additional > 0 ? (size_t)additional / (2 * sizeof(int16_t)) : 0;
+    if (!pairs) return;
+    self->scratch_.resize(2 * pairs);
+    {
+        std::lock_guard<std::mutex> g(self->lock_);
+        self->queue_.pull(self->scratch_.data(), pairs);
     }
+    SDL_PutAudioStreamData(stream, self->scratch_.data(), (int)(2 * pairs * sizeof(int16_t)));
 }
 
 }  // namespace albw_audio

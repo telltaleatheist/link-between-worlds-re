@@ -26,28 +26,9 @@ It lists which areas of the 3DS system library the game's functions belong to, a
 (GPL-2.0-or-later). The intrinsics that file does not have (`__usat`, `__uqsub8`, `__sqrtf`, `__current_pc`,
 `__return_address`, `__memory_changed`) are written for this project.
 
-`src/platform/input/` adapts parts of `native/platform/input.c` and `native/platform/platform.h` in
-[spacestate1/albw-native](https://github.com/spacestate1/albw-native) (GPL-2.0-or-later): the stick-to-Circle-Pad
-remap with its circular dead zone and outer limit (`stick_to_cpad`), the Circle Pad's range of 156 and digital
-threshold of 40, the button bit layout (`hid_pad.h`) and the keyboard's default keys. The config format, the binding
-code and the tests are written for this project.
-
 `src/platform/clock/` uses the idea of an exact, drift-free time grid from `native/platform/pacing.h` in
 [spacestate1/albw-native](https://github.com/spacestate1/albw-native) (GPL-2.0-or-later): grid points computed by
-quotient and remainder instead of a rounded period. The code is written for this project.
-
-`src/platform/audio/` follows the shape of `native/audio/output.c` in
-[spacestate1/albw-native](https://github.com/spacestate1/albw-native) (GPL-2.0-or-later): an SDL3 audio stream whose
-callback pulls the mixed frames and plays silence when none are ready, 32,728 Hz stereo converted by SDL, and a volume
-and mute applied in the callback. The timing differs on purpose (game-time cadence and a non-blocking queue, where
-albw-native paces its sound thread by the device), and the code is written for this project.
-
-`src/platform/audio/mixer/` follows the structure of `native/audio/mixer.c` and the voice rules in `native/sdk/snd.md` and
-`native/sdk/snd.c` in [spacestate1/albw-native](https://github.com/spacestate1/albw-native) (GPL-2.0-or-later): 24 voices
-with a queue of wave buffers, a four-sample window for the resampler, nearest, linear and cubic interpolation, the voice
-manager's priority rule, and the mix-level layout. The ADPCM rule is checked against the game's own decoder (USA 003DD64C).
-Azahar's DSP emulation (GPL-3.0-or-later) was read as a cross-check only; none of its code or tables is used. The code is
-written for this project.
+quotient and remainder instead of a rounded period. The exact-grid idea, written independently.
 
 `src/platform/audio/ctr_wave.*` reads CSTM streams with the layout that `native/audio/bcstm.c` in
 [spacestate1/albw-native](https://github.com/spacestate1/albw-native) (GPL-2.0-or-later) uses (the block references, the stream

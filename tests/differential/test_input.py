@@ -54,6 +54,6 @@ def _t(name):
     return _run
 
 
-for _n in ['bit_layout', 'keyboard_buttons_and_edges', 'keyboard_circle_pad', 'stick_scaling_and_dead_zone',
+for _n in ['bit_layout', 'cpad_directions', 'keyboard_buttons_and_edges', 'keyboard_circle_pad', 'stick_scaling_and_dead_zone',
            'gamepad_buttons_by_position', 'gamepad_circle_pad', 'hot_plug_and_several_pads', 'config', 'both_sticks', 'stick_repeat']:
     _t(_n)

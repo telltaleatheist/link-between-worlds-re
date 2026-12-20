@@ -1,19 +1,20 @@
+// SPDX-License-Identifier: MIT
 #include "adpcm.h"
 
 namespace albw_audio {
 namespace mixer {
 
-int16_t adpcm_sample(const int16_t* coefs, uint8_t header, unsigned nibble, int16_t y1, int16_t y2) {
+int16_t adpcm_sample(const int16_t coefs[16], uint8_t header, int code, int y1, int y2) {
     const int scale = header & 0xF;
-    const int pred = (header >> 4) & 7;                                    // FIX (A): see adpcm.h
-    const int32_t code = (int32_t)(nibble & 0xF) - ((nibble & 8) ? 16 : 0);  // sign-extended
-    uint32_t sum = (uint32_t)code * (1u << (11 + scale)) + 0x400u;           // 003DD6FC..003DD700
-    sum += (uint32_t)((int32_t)coefs[pred * 2] * y1);                        // 003DD6F0
-    sum += (uint32_t)((int32_t)coefs[pred * 2 + 1] * y2);                    // 003DD6F8
-    int32_t s = (int32_t)sum >> 11;                                          // 003DD708
-    if (s < -32768) s = -32768;
-    if (s > 32767) s = 32767;
-    return (int16_t)s;
+    const int pair = (header >> 4) & 7;
+    const int32_t signed_code = (code & 0xF) >= 8 ? (code & 0xF) - 16 : (code & 0xF);
+    // In unsigned arithmetic so the sum wraps as the ARM's adds do.
+    uint32_t sum = (uint32_t)signed_code << (11 + scale);
+    sum += 0x400u;
+    sum += (uint32_t)((int32_t)coefs[2 * pair] * y1);
+    sum += (uint32_t)((int32_t)coefs[2 * pair + 1] * y2);
+    const int32_t v = (int32_t)sum >> 11;
+    return (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
 }
 
 }  // namespace mixer

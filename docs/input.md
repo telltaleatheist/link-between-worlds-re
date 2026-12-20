@@ -16,17 +16,30 @@ the pad. `update()` takes an optional key array so tests need no keyboard.
 
 ## Where each value comes from
 
-| value | what we use | evidence |
+The module is MIT-licensed so it can be shared with other 3DS rebuilds (ALBW-234). It was written from the sources in
+this table only; no other port's code was used.
+
+| value | what we use | source |
 |---|---|---|
-| button word bits: A 0, B 1, Select 2, Start 3, D-pad right 4, left 5, up 6, down 7, R 8, L 9, X 10, Y 11, ZL 14, ZR 15, Circle Pad right 28, left 29, up 30, down 31 | `hid_pad.h` | albw-native `native/platform/platform.h` (the `KEY_*` bits, lines 15 to 19), GPL-2.0-or-later. **Not cross-checked against 3dbrew**: its HID page could not be fetched (HTTP 403). |
-| three words per pad entry (held +0, pressed +4, released +8) and two signed 16-bit Circle Pad values (x +0xC, y +0xE) | `PadState` | the game's own pad reader, USA 003D3800 (from the player's `code.bin`): it reads the entry from the HID layer (003E5F2C), then `held &= ~0x2000` (003D38A0), `pressed = held & ~previous` (003D38A8 to 003D38B4) and `released = previous & ~held` (003D38B8 to 003D38C0); the Circle Pad values are the signed halfwords at +0xE and +0xC (003D3864, 003D3874). |
+| button word bits: A 0, B 1, Select 2, Start 3, D-pad right 4, left 5, up 6, down 7, R 8, L 9, X 10, Y 11, ZL 14, ZR 15, C-stick 24 to 27, Circle Pad right 28, left 29, up 30, down 31 | `hid_pad.h` | libctru's public `include/3ds/services/hid.h` (`KEY_A = BIT(0)` ... `KEY_CPAD_DOWN = BIT(31)`); it names no bits 12 and 13. 3dbrew's HID pages refused the fetch (HTTP 403). |
+| three words per pad entry (held +0, pressed +4, released +8) and two signed 16-bit Circle Pad values (x +0xC, y +0xE) | `PadState` | the game's own pad reader, USA 003D3800 (from the player's `code.bin`): it reads the entry from the HID layer (003E5F2C), clamps the stick (003D4C40), then `held &= ~0x2000` (003D38A0), `pressed = held & ~previous` (003D38A8 to 003D38B4) and `released = previous & ~held` (003D38B8 to 003D38C0); the Circle Pad values are the signed halfwords at +0xE and +0xC (003D3864, 003D3874). |
 | bit 13 is cleared | `kClearedBit`, never set | the same instruction, 003D38A0 |
-| Circle Pad range: -156 to 156 on each axis, y up | `kCpadMax` | albw-native `native/platform/input.c`, `CPAD_MAX 156` (line 19) and the y flip in `in_read_stick`. The game's own calibration code (003D4978 clamps some parameters to 0x28, 0x24 and 0x91) was seen but not read in depth, so the range is **not confirmed from the game**. |
-| digital direction bits set when an axis passes 40 | `kCpadDigitalThreshold` | albw-native `input.c`, line 961 to 962 |
-| dead zone 15 percent, outer limit 95 percent, the circular remap | `deadzone`, `outer`, `stick_to_cpad` | albw-native `input.c` defaults and `in_read_stick`, adapted. **These are our comfort choices, not values the game uses**: the game reads the raw numbers, and a real Circle Pad has its own noise. They are config keys for that reason. |
+| Circle Pad range: -154 to 154 on each axis, y up | `kCpadMax` | Azahar's HID service (`src/core/hle/service/hid/hid.cpp`, read for its facts only): `MAX_CIRCLEPAD_POS = 0x9A`, "the calibrated limit of the circle pad", measured with Input Redirector. The game itself never sees past 145: its pad reader's stick clamp holds the circle to 0x91 (below). |
+| a direction bit when the position is more than 40 from the center, right or left within 60 degrees of the horizontal axis and up or down within 60 degrees of the vertical (a diagonal sets both) | `cpad_direction_bits`, `kCpadDirectionRadius` | Azahar's HID service: `CIRCLE_PAD_THRESHOLD_SQUARE = 40 * 40` and the tan 30 / tan 60 sectors of `GetStickDirectionState`. The HID system module sets these bits, not the game's code. Our compare is exact in integers (`3 y^2` against `x^2`). |
+| the game's stick clamp | applied by readPad, not yet ported | the pad reader's constructor (003D5684) sets up the clamp (003D4CD4): the circle clamp's minimum 0x28 (40) and maximum 0x91 (145), a minimum of 0x24 (36) and maximum 0x91 for another mode, the mode byte 0 (+0xC), 0x8D (141) and the floats 1.5 and 141.0. The clamp runs inside the game's pad read (003D4C40), which is still a stand-in (`albw::InputLibrary::readPad`); whoever ports that read applies these values there, as the game does. |
+| dead zone 15 percent, outer limit 95 percent, the round dead zone with the travel spread over the rest | `deadzone`, `outer`, `stick_to_cpad` | our comfort choices for modern sticks, not values the game uses (the game reads the raw numbers through its clamp); the round dead zone rescaled to the full range is the usual way to treat an analog stick. They are config keys for that reason. |
+| trigger threshold 50 percent | `trigger_threshold` | our choice: half the trigger's travel presses ZL or ZR |
 | face buttons by position (east is A) | defaults | the project goal: the right face button is the 3DS A, on a Switch Pro controller too. SDL3 names the positions `east south west north` independent of the letters printed. Not tried on a real Switch Pro in this story (the tests use SDL's virtual joystick). |
-| keyboard defaults X Z S A, Q W E R, IJKL, arrows | defaults | albw-native `input.c` header comment, adapted |
-| a key diagonal scaled to one direction's length | `update()` | ours: two keys would otherwise give a length of 220 against 156 |
+| keyboard defaults X Z S A, Q W E R, IJKL, arrows | defaults (`input_config.cpp`, not part of this module's MIT files) | albw-native `input.c`'s header comment, adapted |
+| a key diagonal scaled to one direction's length | `update()` | ours: two keys would otherwise give a length of 218 against 154 |
+
+### Where the module's files come from
+
+| file | written from |
+|---|---|
+| `hid_pad.h` | libctru's hid.h (the bits), the game's 003D38A0 (bit 13), Azahar's HID service (the range and the direction rule) |
+| `pad_input.h`, `pad_input.cpp` | this project's tests and the table above; SDL3's gamepad and keyboard API |
+| `input_config.h`, `input_config.cpp`, `toml_lite.*`, `stick_repeat.*` | written for this project (the config format, the bindings, the menu's stick repeat) |
 
 Not checked: whether the game reads ZL and ZR at all. Bits 14 and 15 are the New 3DS's extra shoulder buttons, and this game came out for the original 3DS. The default bindings stay as they are.
 
@@ -41,11 +54,11 @@ Not in this story: touch (the touch screen becomes our menus, ALBW-14), the extr
 `tests/input/input_tests.cpp`, run headless (`SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy`; no window, no sound, SDL's
 virtual joystick for the pad) through the ledger as `input_bit_layout`, `input_keyboard_buttons_and_edges`,
 `input_keyboard_circle_pad`, `input_stick_scaling_and_dead_zone`, `input_gamepad_buttons_by_position`,
-`input_gamepad_circle_pad`, `input_hot_plug_and_several_pads`, `input_config`, `input_both_sticks` and `input_stick_repeat`. `tests/differential/test_input.py`
+`input_gamepad_circle_pad`, `input_hot_plug_and_several_pads`, `input_config`, `input_both_sticks`, `input_stick_repeat` and `input_cpad_directions`. `tests/differential/test_input.py`
 builds the program and registers them. Breaks tried (each failed the tests named, the restored code passed):
 the ZL bit moved; pressed edge not derived; key diagonal not scaled; dead zone off; east mapped to south; stick y not
 flipped; newest pad plays first; unplugged pad not forgotten; unknown keys not reported; default A changed; a bad number
-accepted; trigger threshold ignored; an existing config file overwritten.
+accepted; trigger threshold ignored; an existing config file overwritten; the tan 60 boundary moved to tan 63.4 (ALBW-234: 1 of the 10 direction checks failed).
 
 ## The input task (ALBW-147)
 

@@ -1,28 +1,20 @@
-// DSP-ADPCM, the one compressed format the 3DS DSP plays. The rule is the game's own CPU-side decoder, USA 003DD64C
-// (code.bin, read in the disassembly), which the DSP's firmware matches: docs/audio.md, "ADPCM".
+// SPDX-License-Identifier: MIT
+// DSP-ADPCM, the 3DS's 4-bit sound format: frames of 8 bytes, a header byte (low nibble the scale, high nibble the
+// predictor, which picks one of eight coefficient pairs) and 14 four-bit codes, high nibble first.
 #pragma once
 #include <cstdint>
 
 namespace albw_audio {
 namespace mixer {
 
-constexpr int kAdpcmFrameBytes = 8;       // 1 header byte + 7 bytes of 14 nibbles
+constexpr int kAdpcmFrameBytes = 8;
 constexpr int kAdpcmFrameSamples = 14;
 
-// The state a wave buffer's AdpcmContext carries (USA 003DD64C reads and writes it as u16 header, s16 y1, s16 y2).
-struct AdpcmContext {
-    uint16_t pred_scale = 0;   // header byte of the frame the context was taken at
-    int16_t y1 = 0;            // the last decoded sample
-    int16_t y2 = 0;            // the one before it
-};
-
-// One sample. `coefs` is the voice's 16 coefficients (8 pairs); `header` the frame's first byte (predictor << 4 | scale);
-// `nibble` the 4-bit code, 0..15 as stored.
-//   s = ((signed_nibble << (11 + scale)) + 0x400 + c[2p] * y1 + c[2p+1] * y2) >> 11, clamped to 16 bits,
-// the sum in 32 bits with wraparound, as the original's smulbb/smlabb do (003DD6F0..003DD708).
-// FIX (A): the original indexes the pairs with the whole high nibble (0..15), reading past the 16 coefficients for 8..15; the
-// predictor is masked to 0..7, as the DSP does (Azahar's decoder masks it the same way).
-int16_t adpcm_sample(const int16_t* coefs, uint8_t header, unsigned nibble, int16_t y1, int16_t y2);
+// One sample, as the game's own decoder makes it (USA 003DD64C, 003DD6E8..003DD72C):
+// ((code << (11 + scale)) + 0x400 + c[2p] y1 + c[2p+1] y2) >> 11, the sum wrapping in 32 bits, then held to 16 bits.
+// `code` is the four-bit code as stored (8 to 15 are -8 to -1). The predictor is masked to 0..7, so a bad header cannot
+// read past the 16 coefficients (FIX (A), docs/fixes.md).
+int16_t adpcm_sample(const int16_t coefs[16], uint8_t header, int code, int y1, int y2);
 
 }  // namespace mixer
 }  // namespace albw_audio

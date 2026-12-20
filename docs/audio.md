@@ -74,56 +74,69 @@ worked out by hand from the rules below.
 
 ### Sources, and what each was used for
 
+The mixer, the ADPCM rule and the sound output are MIT-licensed so they can be shared with other 3DS rebuilds (ALBW-234),
+and were written from these sources only.
+
 | Short name | What | Used as |
 |---|---|---|
-| **game** | the game's own code in `code.bin`, read in the disassembly | evidence for the ADPCM rule (USA 003DD64C) and for what nn::snd stores for rate and pitch (003E1224, 003DE4E4) |
-| **albw-native** | `native/audio/mixer.c`, `native/sdk/snd.md`, `native/sdk/snd.c` (GPL-2.0-or-later) | the structure and the voice rules, taken and adapted, credited in `THIRD-PARTY.md` |
-| **Azahar** | the DSP high-level emulation, `src/audio_core/hle/` (GPL-3.0-or-later), read on 2026-12-16 | cross-check only; nothing copied |
+| **game** | the game's own code in `code.bin`, read in the disassembly | the voice manager's rule (003DC3A8), the mix-level layout (00414038, 004138A8), the filter signs (the coefficient tables and 003DE458), the ADPCM rule (003DD64C), what nn::snd stores for rate and pitch (003E1224, 003DE4E4) |
+| **Azahar** | the DSP high-level emulation, `src/audio_core/hle/` (GPL-3.0-or-later), read on 2026-12-16 | facts only (sizes, orders, the filter forms); nothing copied |
+| **libctru** | the public 3DS homebrew library's headers | the frame rate (`ndsp`: the SoC clock 16,756,991 Hz over 512) |
+| **ours** | choices of this mixer, where the game cannot say (the DSP is firmware) | each marked "ours" below |
 | 3dbrew | the DSP pages | **not reachable**: the page answered HTTP 403 to an automated fetch (2026-12-16), so no rule here cites it |
+
+### Where the files come from
+
+| file | written from |
+|---|---|
+| `mixer/mixer.h`, `mixer/mixer.cpp` | the rules below and the tests in `tests/audio/mixer_tests.cpp` |
+| `mixer/adpcm.h`, `mixer/adpcm.cpp` | the game's decoder, 003DD64C |
+| `mixer/effects.h`, `mixer/effects.cpp` | the game's effect parameters and Azahar's described structure (the "Effects" section) |
+| `audio_output.h`, `audio_output.cpp` | SDL3's audio stream API, `frame_queue.h`, the tests in `tests/audio/audio_tests.cpp` |
 
 ### Rules, each with its source
 
 | Rule | Value | Source |
 |---|---|---|
-| Frame | 160 stereo samples at 268,111,856 / 8192 = 32,728.498046875 Hz | albw-native audio.h; Azahar `samples_per_frame = 160`, `native_sample_rate = 32728` |
-| Voices | 24 | albw-native; Azahar `num_sources = 24` |
-| Formats | PCM8 = 0, PCM16 = 1, ADPCM = 2; mono or stereo; length counted in samples (a stereo pair is one) | albw-native snd.c 003E147C; Azahar |
-| PCM8 | signed byte, shifted left 8 | Azahar codec (`<< 8`); albw-native (`* 256`) |
+| Frame | 160 stereo samples at 16,756,991 / 512 = 268,111,856 / 8192 = 32,728.498046875 Hz | libctru `ndsp` (the rate); Azahar `samples_per_frame = 160` |
+| Voices | 24 | game: AllocVoice (003DB6DC jumps to 003DC3A8) counts the voices in use and compares with 0x18 (003DC3D8); Azahar `num_sources = 24` |
+| Formats | PCM8 = 0, PCM16 = 1, ADPCM = 2; mono or stereo; length counted in samples (a stereo pair is one) | game (SetSampleFormat 003E147C, SetChannelCount 003E145C); Azahar |
+| PCM8 | signed byte, shifted left 8 | Azahar codec (`<< 8`) |
 | ADPCM frame | 8 bytes: header, then 14 four-bit codes, high nibble first, signed | game 003DD64C; Azahar |
 | ADPCM header | low nibble = scale, high nibble = predictor (coefficient pair) | game 003DD64C (`and #0xF`, `lsr #4`) |
 | ADPCM sample | `((code << (11 + scale)) + 0x400 + c[2p]*y1 + c[2p+1]*y2) >> 11`, clamped to 16 bits, the sum wrapping in 32 bits | game 003DD6E8..003DD72C (`rsb 17-scale`, `asr`, `add #0x400`, `smulbb/smlabb`, `asr #11`, clamp); Azahar (the same rounding) |
-| ADPCM coefficients | 16 signed 16-bit numbers, 8 pairs | game (the pair pointer is `coefs + 4 * predictor`); albw-native; Azahar |
-| ADPCM state | y1, y2 carried across frames and buffers; a wave buffer's context (u16 header, s16 y1, s16 y2, the order 003DD64C writes it) restores them at the start and at every loop | game 003DD748..003DD75C; albw-native; Azahar (loads on `adpcm_dirty`) |
+| ADPCM coefficients | 16 signed 16-bit numbers, 8 pairs | game (the pair pointer is `coefs + 4 * predictor`); Azahar |
+| ADPCM state | y1, y2 carried across frames and buffers; a wave buffer's context (u16 header, s16 y1, s16 y2, the order 003DD64C writes it) restores them at the start and at every loop | game 003DD748..003DD75C; Azahar (loads on `adpcm_dirty`) |
 | ADPCM stereo | not supported (silent) | Azahar asserts mono |
-| Loop | the whole buffer repeats; no loop start field | Azahar (`RestartLoop` sets the sample to 0); albw-native |
-| Queue | buffers play in order; Wait, Play, Done reported per buffer | albw-native snd.c 003E14A0; Azahar |
-| Rate | one input sample per output sample is the base; step = rate / 32,728.498046875 x pitch | albw-native (see "Where the sources disagree") |
+| Loop | the whole buffer repeats; no loop start field | Azahar (`RestartLoop` sets the sample to 0) |
+| Queue | buffers play in order; Wait, Play, Done reported per buffer | game (AppendWaveBuffer 003E14A0 links them in order; the game polls each buffer's status byte); Azahar |
+| Rate | step = rate / 32,728.498046875 x pitch | ours (see "Where the sources disagree") |
 | Pitch | below 0 clamps to 0 | game 003DE4E4 (`vcmpe`, `vmovge`, literal 0.0) |
-| Interpolation | None: the sample at or before the position; Linear: `a + (b - a) * frac`; Polyphase: a 4-tap filter | albw-native; Azahar (None = zero-order hold, Linear = x1 + frac*(x2-x1)) |
-| Filter order | decode, interpolate, filters, gain, mix | albw-native; Azahar |
-| One-pole filter | `y = b0 x + a1 y1`, coefficients Q15 | Azahar; albw-native (cut-off formula) |
-| Biquad | `y = b0 x + b1 x1 + b2 x2 + a1 y1 + a2 y2`, coefficients Q14, the denominator terms added | Azahar; albw-native ("the SDK passes a1/a2 already negated") |
-| Mix levels | 12 floats: main, aux A, aux B, each front L, front R, rear L, rear R; default front L = front R = 1.0 | albw-native snd.c 003E0C30; Azahar `gain[3][4]` |
-| Main bus | L = volume x (frontL + rearL) x sample, R likewise | albw-native (rear folded into stereo with ratio 1) |
-| Clip | the sum times the master volume, rounded to nearest, clamped to -32768..32767 | albw-native (float, clamp); Azahar (fixed point, see below) |
-| Voice limit | the lowest priority, oldest among equals, is dropped if the new priority is not lower and it is not 0x7FFF; its drop callback runs; new priorities are 0..0x7FFF | albw-native snd.c 003DB6DC; **not checked in the disassembly**: the code at 003DB6DC in `code.bin` is a work-buffer setup function (it range-checks an address in 0x14000000..0x1C000000), so the address does not match this rule |
+| Interpolation | None: the sample at or before the position; Linear: `a + (b - a) * frac`; Polyphase: a Catmull-Rom cubic over four samples | Azahar (None = zero-order hold, Linear = x1 + frac*(x2-x1)); the cubic is ours |
+| Filter order | decode, interpolate, one-pole, biquad, volume, mix | Azahar |
+| One-pole filter | `y = b0 x + a1 y1`, coefficients Q15, the a1 term added | Azahar (the form); game: the coefficients 003DE458 makes have a1 >= 0 and b0 + a1 = 32768, a gain of 1 at DC only when a1 y1 is added |
+| Biquad | `y = b0 x + b1 x1 + b2 x2 + a1 y1 + a2 y2`, coefficients Q14, the a terms added | Azahar (the form); game: the low-pass table at 006BF08C, row 110, is (4, 8, 4, 32150, -15782). Added, the a terms give a gain of 1.0 at DC and a stable filter; subtracted, an unstable one. The biquad's enable is 003DE438 (bit 1 of +7), its coefficients 003E1634 |
+| Mix levels | 12 floats (SetMixParam 003E0C30 copies them to the voice at +0x34): main, aux A, aux B, each front L, front R, rear L, rear R; default front L = front R = 1.0 | game: the builder 00414038 writes the main send (+0x44), aux A (+0x48) and aux B (+0x4C) to groups 0, 4 and 8, each from the pan curve 004138A8 (tables at 007164DC), whose left curve falls from 1.0 at pan -1 to 0 at +1 into index 0. That pan -1 is left is NintendoWare's convention: **not checked**. Azahar `gain[3][4]` |
+| Main bus | L = volume x (frontL + rearL) x sample, R likewise | ours (the rear folded into stereo with ratio 1) |
+| Clip | the sum times the master volume, rounded to nearest, clamped to -32768..32767 | ours (float, clamp); Azahar (fixed point, see below) |
+| Voice limit | a priority of 0x8000 or more (compared unsigned) is refused. With 24 in use, the last voice of the priority list (the lowest priority, the oldest among equals) is refused if its priority is 0x7FFF or above the new one; otherwise it is freed (003DC834) and then its drop callback (+0x2C, with its argument +0x30) runs. The new voice takes the lowest free index and goes in the list before the first voice of its own or a lower priority | game 003DC3A8 (the bitmask at +0, the table at +0x15DC; the list head +4, tail +8; each voice's priority +0x20, links +0x24 and +0x28) |
 | Predictor above 7 | masked to 0..7 | Azahar masks (`>> 4 & 7`); the game's decoder does not (FIX (A), `docs/fixes.md`) |
 
 ### Where the sources disagree (both written down, and which one is followed)
 
-1. **Rate divisor.** albw-native divides by 32,728.498046875 (the exact rate); Azahar's step is 1.0 at 32,728 (`native_sample_rate`
+1. **Rate divisor.** Ours divides by 32,728.498046875 (the exact rate); Azahar's step is 1.0 at 32,728 (`native_sample_rate`
    is the integer). They differ by 15 ppm. The game's own code does not settle it: nn::snd stores the rate and the pitch for
-   the DSP (003E1224, 003DE4E4 store them at `+0x20` and `+0x1C`), and the division happens in the DSP. **Followed:** albw-native.
-   `set_step` sets the step directly, so a divisor change touches one line.
-2. **Polyphase.** albw-native stands in a cubic Hermite (exact at whole positions). Azahar uses 128-phase four-tap tables
-   whose phase 0 is {6600, 19426, 6722, 3} / 32768, which smooths even at a whole position. **Followed:** albw-native's
-   stand-in (Catmull-Rom). The real tables are hardware behavior and are not copied here. Consequence: polyphase at pitch 1.0
-   is bit-exact here and is probably not on the real DSP.
+   the DSP (003E1224, 003DE4E4 store them at `+0x20` and `+0x1C`), and the division happens in the DSP. **Followed:** the exact
+   rate, our choice. `set_step` sets the step directly, so a divisor change touches one line.
+2. **Polyphase.** Azahar uses 128-phase four-tap tables whose phase 0 is {6600, 19426, 6722, 3} / 32768, which smooths even at
+   a whole position. **Followed:** our own stand-in, a Catmull-Rom cubic (exact at whole positions). The real tables are
+   hardware behavior and are not copied here. Consequence: polyphase at pitch 1.0 is bit-exact here and is probably not on the
+   real DSP.
 3. **Arithmetic.** Azahar mixes in fixed point (Q15 gains, 32-bit accumulators, a 24-bit wrap before the 16-bit clamp) and
-   ramps a changed gain over a frame; albw-native mixes in float and clamps. **Followed:** albw-native. Differences: under one
-   sample step for ordinary levels, and a wrap instead of a clamp for sums past 24 bits.
-4. **Rear channels.** Azahar adds the rear channels to the front scaled by a configurable ratio; albw-native adds them with
-   ratio 1. **Followed:** albw-native (ratio 1).
+   ramps a changed gain over a frame. **Followed:** ours, float with one rounding and a clamp at the end (the lead's ruling,
+   2026-12-20: our audio is play-identical by effect, and a rounding difference in a sample cannot be heard). Differences:
+   under one sample step for ordinary levels, and a clamp instead of a wrap for sums past 24 bits.
+4. **Rear channels.** Azahar adds the rear channels to the front scaled by a configurable ratio. **Followed:** ours, ratio 1.
 5. **When a buffer's id changes.** Azahar's header comment says the current buffer id updates when a buffer finishes; its code
    updates it when the next one starts. **Followed:** neither is needed here: Done arrives when the playhead has passed the
    buffer's last sample, in the frame of that sample.
@@ -140,9 +153,8 @@ next. A looping buffer is never Done. Stop makes every queued buffer Done, once,
 - the exact rate divisor (1 above);
 - the DSP's integer rounding at each stage (here: float, one rounding at the end);
 - how the DSP handles a stereo PCM voice (here: the average of the pair; nw::snd only creates mono voices);
-- the one-pole filter's cut-off to coefficient mapping: the game's own (`0x3DE458`, below) now drives the voice filter; `mono_filter_for_cutoff` (albw-native's formula) is no longer used by the player;
 - an ADPCM buffer that starts in the middle of a frame (a start offset is not part of nn::snd's wave buffer; the context's `pred_scale` would matter there);
-- the gain ramp across a frame when levels change (Azahar ramps; albw-native does not; here: none);
+- the gain ramp across a frame when levels change (Azahar ramps; here: none);
 - the 64-buffer queue per voice (a limit of this mixer; the 3DS's own is not known).
 
 ### Effects: the DSP's delay and reverb, and the aux buses
@@ -198,8 +210,8 @@ level` of its sample to each bus (the second and third groups of four mix levels
 callback. Per frame: voices sum into the bus, the effect makes the wet signal, the callback (`set_aux_callback`, for game code
 that works on a bus, in place) may change it, and it is added to the main mix (front L + rear L left, front R + rear R right)
 times the return volume (`set_aux_return`; the game sets 1.0 through 003DE188). The order effect, then callback, then return is
-albw-native's (`snd.md`, "Aux buses"). Azahar's order differs in a detail (its aux return lags two frames when the CPU's
-callback is enabled); not followed.
+our choice: the game builds no CPU-side effect, so its callback list stays empty and the order cannot change what it plays.
+Azahar's order differs in a detail (its aux return lags two frames when the CPU's callback is enabled); not followed.
 
 **Cannot be settled without hardware** (listed, not guessed): the firmware's exact arithmetic (Azahar leaves out a partial
 product that the real chip also leaves out, for a negative coefficient, which shows only in a high-pass reverb; this mixer uses
@@ -219,7 +231,7 @@ Addresses are the USA binary's, from `shared/platform_replacements.tsv`. "Voice"
 
 | USA | nn::snd function | Mixer call |
 |---|---|---|
-| 003DB6DC | AllocVoice(priority, dropCb, arg) | `alloc_voice(priority, on_drop, user)` (-1 where nn::snd returns null) |
+| 003DB6DC (jumps to 003DC3A8) | AllocVoice(priority, dropCb, arg) | `alloc_voice(priority, on_drop, user)` (-1 where nn::snd returns null) |
 | 003E0AF0 | FreeVoice | `free_voice(voice)` |
 | 003E16D4 | Voice::SetState (0 play, 1 stop, 2 pause) | `set_state(voice, State)` |
 | 003E14A0 | Voice::AppendWaveBuffer | `append(voice, WaveBuffer)`; the status byte the game polls is written from the event callback (Wait, Play, Done) |
@@ -232,8 +244,8 @@ Addresses are the USA binary's, from `shared/platform_replacements.tsv`. "Voice"
 | 003E176C | SetVolume | `set_volume(voice, volume)` |
 | 003E0C30 | SetMixParam (12 floats) | `set_mix(voice, gains)` |
 | 003DE404 | SetPriority | not in the mixer yet: the wiring keeps the priority; `alloc_voice` takes it once |
-| 003E11F0, 003DE458 | mono filter enable, cut-off | `set_mono_filter(voice, enable, b0, a1)` with `mono_filter_for_cutoff` |
-| 003E1634, 003DE438 | biquad enable, coefficients | `set_biquad(voice, enable, coef)` |
+| 003E11F0, 003DE458 | mono filter enable, cut-off | `set_mono_filter(voice, enable, b0, a1)`, the coefficients 003DE458 makes |
+| 003DE438, 003E1634 | biquad enable, coefficients | `set_biquad(voice, enable, coef)` |
 | 003DD770 | SetMasterVolume | `set_master_volume(volume)` |
 | 00564678 | Voice::GetPlayPosition (outside the nn::snd range, read by the stream player) | `play_position(voice)` |
 | 003E15B0, 003E1600 | voice flag bits | recorded only; no mixer call |

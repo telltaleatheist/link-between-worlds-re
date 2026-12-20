@@ -1,12 +1,10 @@
-// Turns SDL3 gamepads and the keyboard into the 3DS pad state. Self-contained: the game's HID boundary functions
-// (docs/platform-replacements.md, the hid rows) will call update() once per refresh step.
-//
-// Usage: SDL_Init(SDL_INIT_GAMEPAD) first; call scan_connected() once, forward every SDL_EVENT_GAMEPAD_ADDED and
-// SDL_EVENT_GAMEPAD_REMOVED to handle_event(), call update() once per step. The first connected gamepad plays;
-// when it is unplugged the next one takes over. The keyboard always works.
+// SPDX-License-Identifier: MIT
+// The 3DS pad state made from SDL3 gamepads and the keyboard (docs/input.md). The first connected gamepad plays; the
+// keyboard always does. Bindings come from InputConfig (input_config.h).
 #pragma once
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <vector>
 
 #include "hid_pad.h"
@@ -14,40 +12,42 @@
 
 namespace albw_input {
 
+// A stick's position (each axis -1 to 1, y up) as the Circle Pad: a round dead zone of `deadzone_percent` of full
+// deflection reads as centered, `outer_percent` and beyond as full, and the travel between is spread over 0 to
+// kCpadMax along the stick's own direction.
+void stick_to_cpad(float fx, float fy, int deadzone_percent, int outer_percent, int* x, int* y);
+
 class PadInput {
 public:
-    explicit PadInput(const InputConfig& config = default_config());
+    PadInput();
+    explicit PadInput(const InputConfig& config);
     ~PadInput();
     PadInput(const PadInput&) = delete;
     PadInput& operator=(const PadInput&) = delete;
 
     void set_config(const InputConfig& config);
-
-    void scan_connected();                  // opens the gamepads already plugged in
-    void handle_event(const SDL_Event& e);  // hot-plug
-
-    // `keys` and `num_keys` give the keyboard state (indexed by SDL_Scancode); null reads SDL's own.
-    PadState update(const bool* keys = nullptr, int num_keys = 0);
-
+    // Opens every gamepad already connected (gamepads plugged in later arrive through handle_event).
+    void scan_connected();
+    // Gamepads added and removed.
+    void handle_event(const SDL_Event& e);
     int gamepad_count() const { return (int)pads_.size(); }
+    // The gamepad that plays: the earliest connected of those still there (0: none).
     SDL_JoystickID active_gamepad() const { return pads_.empty() ? 0 : pads_.front().id; }
+    // One step's state from the keyboard (`keys` indexed by scancode, `count` of them) and the active gamepad.
+    PadState update(const bool* keys, int count);
 
 private:
-    struct Pad { SDL_JoystickID id; SDL_Gamepad* gp; };
-    struct Resolved;                        // the config with names turned into SDL ids
+    struct Pad { SDL_JoystickID id; SDL_Gamepad* gamepad; };
     void open(SDL_JoystickID id);
     void close(SDL_JoystickID id);
+    // An action's bindings, resolved once per config: scancodes, gamepad buttons, triggers (0 left, 1 right).
+    struct Binding { std::vector<SDL_Scancode> keys; std::vector<SDL_GamepadButton> buttons; std::vector<int> triggers; };
+    bool held(const Binding& b, const bool* keys, int count, SDL_Gamepad* pad) const;
 
     InputConfig config_;
-    std::vector<Pad> pads_;                 // in connection order
-    PadState last_;
+    std::vector<Binding> actions_;   // by kActionNames' order
+    std::vector<Pad> pads_;          // in the order they connected
+    uint32_t last_held_ = 0;
 };
-
-// The raw Circle Pad value for a stick position x, y in -1..1 (y up): inner dead zone, outer saturation, direction
-// kept, scaled to -156..156. Exposed for the tests.
-void stick_to_cpad(float x, float y, int deadzone_percent, int outer_percent, int* out_x, int* out_y);
-
-// The same remap with the result scaled to -range..range (the menu's sticks use kStickMax).
-void stick_scaled(float x, float y, int deadzone_percent, int outer_percent, int range, int* out_x, int* out_y);
 
 }  // namespace albw_input

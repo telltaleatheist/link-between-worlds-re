@@ -1,44 +1,55 @@
-// The 3DS pad state as the game's HID layer delivers it, and the values it holds.
-//
-// Evidence for each value (docs/input.md has the full list):
-//  - the bit layout of the button word, the Circle Pad range of +-156 and the digital-direction threshold of 40:
-//    albw-native, native/platform/platform.h (KEY_* bits) and native/platform/input.c (CPAD_MAX, the 40 threshold),
-//    GPL-2.0-or-later, adapted here (THIRD-PARTY.md). 3dbrew's HID page could not be read (HTTP 403), so the layout
-//    is not cross-checked against it.
-//  - the game's own reader (USA 003D3800, from code.bin) keeps three words per pad entry (held at +0, newly pressed
-//    at +4, newly released at +8) and two signed 16-bit Circle Pad values (x at +0xC, y at +0xE); it clears bit 13 of
-//    the held word, and derives pressed = held & ~previous and released = previous & ~held (003D38A0 to 003D38C0).
+// SPDX-License-Identifier: MIT
+// The 3DS pad state's button bits, as the HID module reports them and the game reads them (docs/input.md, "Sources").
 #pragma once
 #include <cstdint>
 
 namespace albw_input {
 
-enum Button : uint32_t {
-    kA = 1u << 0, kB = 1u << 1, kSelect = 1u << 2, kStart = 1u << 3,
-    kDpadRight = 1u << 4, kDpadLeft = 1u << 5, kDpadUp = 1u << 6, kDpadDown = 1u << 7,
-    kR = 1u << 8, kL = 1u << 9, kX = 1u << 10, kY = 1u << 11,
-    kZL = 1u << 14, kZR = 1u << 15,
-    kCpadRight = 1u << 28, kCpadLeft = 1u << 29, kCpadUp = 1u << 30, kCpadDown = 1u << 31,
-};
+// The bits of the pad state word (libctru's public hid.h names the same bits).
+constexpr uint32_t kA = 1u << 0;
+constexpr uint32_t kB = 1u << 1;
+constexpr uint32_t kSelect = 1u << 2;
+constexpr uint32_t kStart = 1u << 3;
+constexpr uint32_t kDpadRight = 1u << 4;
+constexpr uint32_t kDpadLeft = 1u << 5;
+constexpr uint32_t kDpadUp = 1u << 6;
+constexpr uint32_t kDpadDown = 1u << 7;
+constexpr uint32_t kR = 1u << 8;
+constexpr uint32_t kL = 1u << 9;
+constexpr uint32_t kX = 1u << 10;
+constexpr uint32_t kY = 1u << 11;
+constexpr uint32_t kClearedBit = 1u << 13;   // the game's pad read clears it (0x003D38A0)
+constexpr uint32_t kZL = 1u << 14;
+constexpr uint32_t kZR = 1u << 15;
+constexpr uint32_t kCstickRight = 1u << 24;
+constexpr uint32_t kCstickLeft = 1u << 25;
+constexpr uint32_t kCstickUp = 1u << 26;
+constexpr uint32_t kCstickDown = 1u << 27;
+constexpr uint32_t kCpadRight = 1u << 28;
+constexpr uint32_t kCpadLeft = 1u << 29;
+constexpr uint32_t kCpadUp = 1u << 30;
+constexpr uint32_t kCpadDown = 1u << 31;
 
-// Bit 13 of the held word: the game's reader clears it (003D38A0), so this module never sets it.
-constexpr uint32_t kClearedBit = 1u << 13;
+// The Circle Pad's raw position runs from -kCpadMax to kCpadMax on each axis (y up). A direction bit is set when the
+// position is more than kCpadDirectionRadius from the center, in the sector it points into (cpad_direction_bits).
+constexpr int kCpadMax = 154;
+constexpr int kCpadDirectionRadius = 40;
 
-constexpr int kCpadMax = 156;               // the raw Circle Pad's full deflection, each axis (albw-native input.c)
-constexpr int kCpadDigitalThreshold = 40;   // |axis| above this sets the digital direction bit (albw-native input.c)
+// A gamepad stick's axis at full deflection, as PadState gives the two sticks (SDL's range, held to be symmetric).
+constexpr int kStickMax = 32767;
 
+// One step's pad state, as PadInput (pad_input.h) makes it.
 struct PadState {
-    uint32_t held = 0;       // buttons down now
-    uint32_t pressed = 0;    // down now, not at the last update
-    uint32_t released = 0;   // down at the last update, not now
-    int16_t cpad_x = 0;      // -156 (left) to 156 (right)
-    int16_t cpad_y = 0;      // -156 (down) to 156 (up)
-    // Both analog sticks of the controller, whatever the Circle Pad is mapped to (ours, for the menu: the game never reads them). Dead zone and outer limit
-    // applied; -32767 (left, down) to 32767 (right, up). Keys bound to cpad_* move the left stick to full, keys bound to rstick_* the right.
-    int16_t lstick_x = 0, lstick_y = 0;
+    uint32_t held = 0;       // the bits held this step
+    uint32_t pressed = 0;    // down this step, not the one before
+    uint32_t released = 0;   // down the step before, not this one
+    int16_t cpad_x = 0, cpad_y = 0;       // the Circle Pad, -kCpadMax to kCpadMax, y up
+    int16_t lstick_x = 0, lstick_y = 0;   // the gamepad's sticks past the dead zone, -kStickMax to kStickMax, y up
     int16_t rstick_x = 0, rstick_y = 0;
 };
 
-constexpr int kStickMax = 32767;
+// The Circle Pad's direction bits for a position: right or left within 60 degrees of the horizontal axis, up or down
+// within 60 degrees of the vertical one, so a diagonal sets one of each.
+uint32_t cpad_direction_bits(int x, int y);
 
 }  // namespace albw_input

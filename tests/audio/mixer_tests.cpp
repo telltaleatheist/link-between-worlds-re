@@ -427,12 +427,6 @@ static void test_filters() {
         std::vector<int> g = f.run(1);
         CHECK(g[0] == 1000 && g[1] == 1500 && g[2] == 1750, "the biquad's feedback term is added: 1000, 1500, 1750");
     }
-    int32_t b0, a1, b1, a2;
-    Mixer::mono_filter_for_cutoff(0, &b0, &a1);
-    CHECK(b0 == 32768 && a1 == 0, "a cut-off of 0 passes the signal");
-    Mixer::mono_filter_for_cutoff(1000, &b0, &a1);
-    Mixer::mono_filter_for_cutoff(8000, &b1, &a2);
-    CHECK(b0 + a1 == 32768 && b1 + a2 == 32768 && a1 > a2 && a2 > 0, "a lower cut-off puts the pole nearer 1, and the gain at DC stays 1");
 }
 
 static void test_mixer_feeds_the_output() {

@@ -1,101 +1,131 @@
+// SPDX-License-Identifier: MIT
 #include "pad_input.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <string>
 
 namespace albw_input {
+
 namespace {
 
-struct Action { const char* name; uint32_t bit; };
-// The buttons the names drive. cpad_* are handled apart: they set the Circle Pad's values, and its direction bits
-// follow from the values.
-const Action kButtons[] = {
-    {"a", kA}, {"b", kB}, {"x", kX}, {"y", kY}, {"l", kL}, {"r", kR}, {"zl", kZL}, {"zr", kZR},
-    {"start", kStart}, {"select", kSelect},
-    {"up", kDpadUp}, {"down", kDpadDown}, {"left", kDpadLeft}, {"right", kDpadRight},
-};
+// kActionNames' order (input_config.cpp): the buttons first, then the three digital sticks' directions.
+const uint32_t kButtonBits[] = {kA, kB, kX, kY, kL, kR, kZL, kZR, kStart, kSelect,
+                                kDpadUp, kDpadDown, kDpadLeft, kDpadRight};
+constexpr int kButtonActions = 14;
+constexpr int kCpadActions = 14;     // cpad_up, cpad_down, cpad_left, cpad_right
+constexpr int kRstickActions = 18;   // rstick_up, rstick_down, rstick_left, rstick_right
 
-bool gamepad_name_held(SDL_Gamepad* gp, const std::string& n, int trigger_percent) {
-    SDL_GamepadButton b = SDL_GAMEPAD_BUTTON_INVALID;
-    if (n == "east") b = SDL_GAMEPAD_BUTTON_EAST;
-    else if (n == "south") b = SDL_GAMEPAD_BUTTON_SOUTH;
-    else if (n == "west") b = SDL_GAMEPAD_BUTTON_WEST;
-    else if (n == "north") b = SDL_GAMEPAD_BUTTON_NORTH;
-    else if (n == "lefttrigger" || n == "righttrigger") {
-        int v = SDL_GetGamepadAxis(gp, n == "lefttrigger" ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
-        return v >= trigger_percent * 32767 / 100;
-    } else b = SDL_GetGamepadButtonFromString(n.c_str());
-    return b != SDL_GAMEPAD_BUTTON_INVALID && SDL_GetGamepadButton(gp, b);
+SDL_GamepadButton button_named(const std::string& n) {
+    if (n == "east") return SDL_GAMEPAD_BUTTON_EAST;
+    if (n == "south") return SDL_GAMEPAD_BUTTON_SOUTH;
+    if (n == "west") return SDL_GAMEPAD_BUTTON_WEST;
+    if (n == "north") return SDL_GAMEPAD_BUTTON_NORTH;
+    return SDL_GetGamepadButtonFromString(n.c_str());
 }
 
-bool any_gamepad_held(SDL_Gamepad* gp, const std::vector<std::string>& names, int trigger_percent) {
-    for (const std::string& n : names)
-        if (gamepad_name_held(gp, n, trigger_percent)) return true;
-    return false;
+float axis(SDL_Gamepad* pad, SDL_GamepadAxis a) {
+    const float v = (float)SDL_GetGamepadAxis(pad, a) / (float)kStickMax;
+    return std::max(-1.0f, std::min(1.0f, v));
 }
 
-bool any_key_held(const bool* keys, int num, const std::vector<std::string>& names) {
-    for (const std::string& n : names) {
-        SDL_Scancode sc = SDL_GetScancodeFromName(n.c_str());
-        if (sc != SDL_SCANCODE_UNKNOWN && sc < num && keys[sc]) return true;
+// The length 0 to 1 a stick of length `m` (0 to about 1.41) reads as, past the dead zone and up to the outer limit.
+float travel(float m, int deadzone_percent, int outer_percent) {
+    const float dz = (float)deadzone_percent / 100.0f, outer = (float)outer_percent / 100.0f;
+    if (m <= dz) return 0.0f;
+    if (m >= outer || outer <= dz) return 1.0f;
+    return (m - dz) / (outer - dz);
+}
+
+// A stick's position scaled to `full` along its own direction, after the dead zone and the outer limit.
+void scale_stick(float fx, float fy, int deadzone_percent, int outer_percent, int full, int* x, int* y) {
+    const float m = std::sqrt(fx * fx + fy * fy);
+    const float t = travel(m, deadzone_percent, outer_percent);
+    if (t == 0.0f) {
+        *x = *y = 0;
+        return;
     }
-    return false;
+    *x = (int)std::lround(fx / m * t * (float)full);
+    *y = (int)std::lround(fy / m * t * (float)full);
 }
 
-const std::vector<std::string>& names_of(const std::map<std::string, std::vector<std::string>>& m, const char* k) {
-    static const std::vector<std::string> none;
-    auto it = m.find(k);
-    return it == m.end() ? none : it->second;
+// Four digital directions (up, down, left, right) as a stick of length `full`: a diagonal keeps that length.
+bool digital_stick(const bool dir[4], int full, int* x, int* y) {
+    const int dx = (dir[3] ? 1 : 0) - (dir[2] ? 1 : 0), dy = (dir[0] ? 1 : 0) - (dir[1] ? 1 : 0);
+    if (!dx && !dy) {
+        *x = *y = 0;
+        return false;
+    }
+    const double len = (dx && dy) ? (double)full / std::sqrt(2.0) : (double)full;
+    *x = (int)std::lround(dx * len);
+    *y = (int)std::lround(dy * len);
+    return true;
 }
 
 }  // namespace
 
-// Adapted from albw-native's in_read_stick (native/platform/input.c, GPL-2.0-or-later): a circular dead zone and
-// outer limit on the stick's length, the direction kept, the result scaled to the Circle Pad's +-156.
-void stick_to_cpad(float x, float y, int deadzone_percent, int outer_percent, int* out_x, int* out_y) {
-    stick_scaled(x, y, deadzone_percent, outer_percent, kCpadMax, out_x, out_y);
+uint32_t cpad_direction_bits(int x, int y) {
+    const long long xx = (long long)x * x, yy = (long long)y * y;
+    if (xx + yy <= (long long)kCpadDirectionRadius * kCpadDirectionRadius) return 0;
+    uint32_t bits = 0;
+    if (x != 0 && yy < 3 * xx) bits |= x > 0 ? kCpadRight : kCpadLeft;    // |y / x| below tan 60
+    if (x == 0 || 3 * yy > xx) bits |= y > 0 ? kCpadUp : kCpadDown;       // |y / x| above tan 30
+    return bits;
 }
 
-void stick_scaled(float x, float y, int deadzone_percent, int outer_percent, int range, int* out_x, int* out_y) {
-    *out_x = *out_y = 0;
-    x = std::max(-1.0f, std::min(1.0f, x));
-    y = std::max(-1.0f, std::min(1.0f, y));
-    float m = std::sqrt(x * x + y * y), d = deadzone_percent / 100.0f, o = outer_percent / 100.0f;
-    if (m <= d || m <= 0) return;
-    if (o <= d) o = d + 0.01f;
-    float s = std::min(1.0f, (m - d) / (o - d));
-    s *= range / m;
-    *out_x = (int)std::lround(x * s);
-    *out_y = (int)std::lround(y * s);
+void stick_to_cpad(float fx, float fy, int deadzone_percent, int outer_percent, int* x, int* y) {
+    scale_stick(fx, fy, deadzone_percent, outer_percent, kCpadMax, x, y);
 }
 
-PadInput::PadInput(const InputConfig& config) : config_(config) {}
+PadInput::PadInput() : PadInput(default_config()) {}
+
+PadInput::PadInput(const InputConfig& config) { set_config(config); }
 
 PadInput::~PadInput() {
-    for (Pad& p : pads_) SDL_CloseGamepad(p.gp);
+    for (const Pad& p : pads_) SDL_CloseGamepad(p.gamepad);
 }
 
-void PadInput::set_config(const InputConfig& config) { config_ = config; }
+void PadInput::set_config(const InputConfig& config) {
+    config_ = config;
+    actions_.assign(kActionCount, Binding());
+    for (int i = 0; i < kActionCount; i++) {
+        Binding& b = actions_[i];
+        auto k = config.keyboard.find(kActionNames[i]);
+        if (k != config.keyboard.end())
+            for (const std::string& n : k->second) {
+                const SDL_Scancode s = SDL_GetScancodeFromName(n.c_str());
+                if (s != SDL_SCANCODE_UNKNOWN) b.keys.push_back(s);
+            }
+        auto g = config.gamepad.find(kActionNames[i]);
+        if (g != config.gamepad.end())
+            for (const std::string& n : g->second) {
+                if (n == "lefttrigger") b.triggers.push_back(0);
+                else if (n == "righttrigger") b.triggers.push_back(1);
+                else if (button_named(n) != SDL_GAMEPAD_BUTTON_INVALID) b.buttons.push_back(button_named(n));
+            }
+    }
+}
 
 void PadInput::open(SDL_JoystickID id) {
-    for (const Pad& p : pads_) if (p.id == id) return;
-    if (SDL_Gamepad* gp = SDL_OpenGamepad(id)) pads_.push_back({id, gp});
+    for (const Pad& p : pads_)
+        if (p.id == id) return;
+    if (SDL_Gamepad* g = SDL_OpenGamepad(id)) pads_.push_back({id, g});
 }
 
 void PadInput::close(SDL_JoystickID id) {
-    for (size_t i = 0; i < pads_.size(); i++) {
-        if (pads_[i].id != id) continue;
-        SDL_CloseGamepad(pads_[i].gp);
-        pads_.erase(pads_.begin() + i);
-        return;
-    }
+    for (size_t i = 0; i < pads_.size(); i++)
+        if (pads_[i].id == id) {
+            SDL_CloseGamepad(pads_[i].gamepad);
+            pads_.erase(pads_.begin() + (long)i);
+            return;
+        }
 }
 
 void PadInput::scan_connected() {
     int n = 0;
     SDL_JoystickID* ids = SDL_GetGamepads(&n);
-    if (!ids) return;
-    for (int i = 0; i < n; i++) open(ids[i]);
+    for (int i = 0; ids && i < n; i++) open(ids[i]);
     SDL_free(ids);
 }
 
@@ -104,70 +134,65 @@ void PadInput::handle_event(const SDL_Event& e) {
     else if (e.type == SDL_EVENT_GAMEPAD_REMOVED) close(e.gdevice.which);
 }
 
-PadState PadInput::update(const bool* keys, int num_keys) {
-    if (!keys) keys = SDL_GetKeyboardState(&num_keys);
-    SDL_Gamepad* gp = pads_.empty() ? nullptr : pads_.front().gp;
-
-    uint32_t held = 0;
-    for (const Action& a : kButtons) {
-        if (any_key_held(keys, num_keys, names_of(config_.keyboard, a.name)) ||
-            (gp && any_gamepad_held(gp, names_of(config_.gamepad, a.name), config_.trigger_threshold)))
-            held |= a.bit;
+bool PadInput::held(const Binding& b, const bool* keys, int count, SDL_Gamepad* pad) const {
+    for (SDL_Scancode s : b.keys)
+        if ((int)s < count && keys[s]) return true;
+    if (!pad) return false;
+    for (SDL_GamepadButton btn : b.buttons)
+        if (SDL_GetGamepadButton(pad, btn)) return true;
+    for (int t : b.triggers) {
+        const int v = SDL_GetGamepadAxis(pad, t ? SDL_GAMEPAD_AXIS_RIGHT_TRIGGER : SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+        if ((long)v * 100 >= (long)config_.trigger_threshold * kStickMax) return true;
     }
+    return false;
+}
 
-    // Circle Pad: the stick, else the digital directions (keys or buttons) at full deflection. A key or button
-    // overrides the stick on its axis. A diagonal from two keys is scaled to the same full length as one direction.
-    int cx = 0, cy = 0;
-    if (gp && config_.circle_pad != "none") {
-        bool left = config_.circle_pad == "left";
-        float sx = SDL_GetGamepadAxis(gp, left ? SDL_GAMEPAD_AXIS_LEFTX : SDL_GAMEPAD_AXIS_RIGHTX) / 32767.0f;
-        float sy = -SDL_GetGamepadAxis(gp, left ? SDL_GAMEPAD_AXIS_LEFTY : SDL_GAMEPAD_AXIS_RIGHTY) / 32767.0f;
-        stick_to_cpad(sx, sy, config_.deadzone, config_.outer, &cx, &cy);
-    }
-    auto digital = [&](const char* name) {
-        return any_key_held(keys, num_keys, names_of(config_.keyboard, name)) ||
-               (gp && any_gamepad_held(gp, names_of(config_.gamepad, name), config_.trigger_threshold));
-    };
-    int dx = (int)digital("cpad_right") - (int)digital("cpad_left");
-    int dy = (int)digital("cpad_up") - (int)digital("cpad_down");
-    if (dx || dy) {
-        float len = (dx && dy) ? 0.70710678f : 1.0f;
-        if (dx) cx = (int)std::lround(dx * kCpadMax * len);
-        if (dy) cy = (int)std::lround(dy * kCpadMax * len);
-    }
-
-    // Both sticks as the menu reads them: the pad's sticks whatever the Circle Pad is, a key bound to cpad_* (left) or rstick_* (right) overriding its axis.
-    auto sticks = [&](SDL_GamepadAxis ax, SDL_GamepadAxis ay, const char* up, const char* down, const char* left, const char* right, int* ox, int* oy) {
-        *ox = *oy = 0;
-        if (gp) stick_scaled(SDL_GetGamepadAxis(gp, ax) / 32767.0f, -SDL_GetGamepadAxis(gp, ay) / 32767.0f, config_.deadzone, config_.outer, kStickMax, ox, oy);
-        const int kx = (int)digital(right) - (int)digital(left), ky = (int)digital(up) - (int)digital(down);
-        if (kx || ky) {
-            const float len = (kx && ky) ? 0.70710678f : 1.0f;
-            if (kx) *ox = (int)std::lround(kx * kStickMax * len);
-            if (ky) *oy = (int)std::lround(ky * kStickMax * len);
-        }
-    };
-    int lx = 0, ly = 0, rx = 0, ry = 0;
-    sticks(SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, "cpad_up", "cpad_down", "cpad_left", "cpad_right", &lx, &ly);
-    sticks(SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY, "rstick_up", "rstick_down", "rstick_left", "rstick_right", &rx, &ry);
-
-    if (cx > kCpadDigitalThreshold) held |= kCpadRight;
-    if (cx < -kCpadDigitalThreshold) held |= kCpadLeft;
-    if (cy > kCpadDigitalThreshold) held |= kCpadUp;
-    if (cy < -kCpadDigitalThreshold) held |= kCpadDown;
-    held &= ~kClearedBit;
-
+PadState PadInput::update(const bool* keys, int count) {
+    SDL_Gamepad* pad = pads_.empty() ? nullptr : pads_.front().gamepad;
     PadState s;
-    s.held = held;
-    s.pressed = held & ~last_.held;
-    s.released = last_.held & ~held;
-    s.cpad_x = (int16_t)cx;
-    s.cpad_y = (int16_t)cy;
+    for (int i = 0; i < kButtonActions; i++)
+        if (held(actions_[i], keys, count, pad)) s.held |= kButtonBits[i];
+
+    bool cpad_dir[4], rstick_dir[4];
+    for (int i = 0; i < 4; i++) {
+        cpad_dir[i] = held(actions_[kCpadActions + i], keys, count, pad);
+        rstick_dir[i] = held(actions_[kRstickActions + i], keys, count, pad);
+    }
+    int lx = 0, ly = 0, rx = 0, ry = 0, cx = 0, cy = 0;
+    if (pad) {
+        scale_stick(axis(pad, SDL_GAMEPAD_AXIS_LEFTX), -axis(pad, SDL_GAMEPAD_AXIS_LEFTY), config_.deadzone,
+                    config_.outer, kStickMax, &lx, &ly);
+        scale_stick(axis(pad, SDL_GAMEPAD_AXIS_RIGHTX), -axis(pad, SDL_GAMEPAD_AXIS_RIGHTY), config_.deadzone,
+                    config_.outer, kStickMax, &rx, &ry);
+        if (config_.circle_pad == "left" || config_.circle_pad == "right") {
+            const bool left = config_.circle_pad == "left";
+            stick_to_cpad(axis(pad, left ? SDL_GAMEPAD_AXIS_LEFTX : SDL_GAMEPAD_AXIS_RIGHTX),
+                          -axis(pad, left ? SDL_GAMEPAD_AXIS_LEFTY : SDL_GAMEPAD_AXIS_RIGHTY), config_.deadzone,
+                          config_.outer, &cx, &cy);
+        }
+    }
+    // A bound key or button pushes its stick fully, over whatever the analog stick says.
+    int dx, dy;
+    if (digital_stick(cpad_dir, kStickMax, &dx, &dy)) {
+        lx = dx;
+        ly = dy;
+        digital_stick(cpad_dir, kCpadMax, &cx, &cy);
+    }
+    if (digital_stick(rstick_dir, kStickMax, &dx, &dy)) {
+        rx = dx;
+        ry = dy;
+    }
     s.lstick_x = (int16_t)lx;
     s.lstick_y = (int16_t)ly;
     s.rstick_x = (int16_t)rx;
     s.rstick_y = (int16_t)ry;
-    last_ = s;
+    s.cpad_x = (int16_t)cx;
+    s.cpad_y = (int16_t)cy;
+    s.held |= cpad_direction_bits(cx, cy);
+
+    s.pressed = s.held & ~last_held_;
+    s.released = last_held_ & ~s.held;
+    last_held_ = s.held;
     return s;
 }
 

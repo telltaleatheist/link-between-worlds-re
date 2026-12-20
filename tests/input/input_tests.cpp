@@ -75,6 +75,23 @@ static void test_bit_layout() {
     CHECK(kClearedBit == 0x2000, "bit 13 is the one the game's reader clears");
 }
 
+static void test_cpad_directions() {
+    // A direction bit needs the position more than 40 from the center (Azahar's HID service, docs/input.md).
+    CHECK(cpad_direction_bits(40, 0) == 0 && cpad_direction_bits(41, 0) == kCpadRight, "past 40 on an axis, not at it");
+    CHECK(cpad_direction_bits(28, 28) == 0, "a diagonal of length 39.6 sets nothing");
+    CHECK(cpad_direction_bits(29, 29) == (kCpadRight | kCpadUp), "a diagonal of length 41 sets both its bits");
+    // Within 30 degrees of an axis only that axis's bit; between 30 and 60, both.
+    CHECK(cpad_direction_bits(100, 50) == kCpadRight, "26.6 degrees above the axis: right only");
+    CHECK(cpad_direction_bits(100, 60) == (kCpadRight | kCpadUp), "31 degrees: right and up");
+    CHECK(cpad_direction_bits(-50, -100) == kCpadDown, "63.4 degrees below: down only");
+    CHECK(cpad_direction_bits(-60, -100) == (kCpadLeft | kCpadDown), "59 degrees: left and down");
+    CHECK(cpad_direction_bits(100, 57) == kCpadRight && cpad_direction_bits(100, 58) == (kCpadRight | kCpadUp),
+          "29.7 degrees right only, 30.1 both: the boundary is tan 30");
+    CHECK(cpad_direction_bits(-57, -100) == kCpadDown && cpad_direction_bits(-58, -100) == (kCpadLeft | kCpadDown),
+          "60.3 degrees down only, 59.9 both: the boundary is tan 60");
+    CHECK(cpad_direction_bits(0, -154) == kCpadDown && cpad_direction_bits(-154, 0) == kCpadLeft, "straight down and left");
+}
+
 static void test_keyboard_buttons_and_edges() {
     PadInput in;
     struct Case { const char* key; uint32_t bit; };
@@ -104,15 +121,15 @@ static void test_keyboard_circle_pad() {
     memset(keys, 0, sizeof keys);
     keys[SDL_SCANCODE_RIGHT] = true;
     PadState s = in.update(keys, SDL_SCANCODE_COUNT);
-    CHECK(s.cpad_x == 156 && s.cpad_y == 0 && (s.held & kCpadRight), "right arrow: full Circle Pad right");
+    CHECK(s.cpad_x == 154 && s.cpad_y == 0 && (s.held & kCpadRight), "right arrow: full Circle Pad right");
     keys[SDL_SCANCODE_UP] = true;
     s = in.update(keys, SDL_SCANCODE_COUNT);
-    CHECK(s.cpad_x == 110 && s.cpad_y == 110, "a key diagonal has the length of one direction (156 / sqrt 2)");
+    CHECK(s.cpad_x == 109 && s.cpad_y == 109, "a key diagonal has the length of one direction (154 / sqrt 2)");
     CHECK((s.held & kCpadRight) && (s.held & kCpadUp) && !(s.held & kCpadLeft), "both direction bits set");
     memset(keys, 0, sizeof keys);
     keys[SDL_SCANCODE_LEFT] = keys[SDL_SCANCODE_DOWN] = true;
     s = in.update(keys, SDL_SCANCODE_COUNT);
-    CHECK(s.cpad_x == -110 && s.cpad_y == -110 && (s.held & kCpadLeft) && (s.held & kCpadDown), "left and down");
+    CHECK(s.cpad_x == -109 && s.cpad_y == -109 && (s.held & kCpadLeft) && (s.held & kCpadDown), "left and down");
 }
 
 static void test_stick_scaling_and_dead_zone() {
@@ -124,19 +141,19 @@ static void test_stick_scaling_and_dead_zone() {
     stick_to_cpad(0.20f, 0.0f, 15, 95, &x, &y);
     CHECK(x > 0 && x < 40 && y == 0, "just outside the dead zone is a small value, not a jump");
     stick_to_cpad(1.0f, 0.0f, 15, 95, &x, &y);
-    CHECK(x == 156 && y == 0, "full right is 156");
+    CHECK(x == 154 && y == 0, "full right is 154");
     stick_to_cpad(-1.0f, 0.0f, 15, 95, &x, &y);
-    CHECK(x == -156, "full left is -156");
+    CHECK(x == -154, "full left is -154");
     stick_to_cpad(0.0f, 1.0f, 15, 95, &x, &y);
-    CHECK(x == 0 && y == 156, "full up is +156 (y up)");
+    CHECK(x == 0 && y == 154, "full up is +154 (y up)");
     stick_to_cpad(0.95f, 0.0f, 15, 95, &x, &y);
-    CHECK(x == 156, "the outer limit counts as full");
+    CHECK(x == 154, "the outer limit counts as full");
     stick_to_cpad(0.7071f, 0.7071f, 15, 95, &x, &y);
-    CHECK(x == y && x >= 105 && x <= 112, "a diagonal keeps its direction and length 156 at 70.7 percent each axis");
+    CHECK(x == y && x >= 105 && x <= 112, "a diagonal keeps its direction and length 154 at 70.7 percent each axis");
     stick_to_cpad(1.0f, 1.0f, 15, 95, &x, &y);
-    CHECK(x == y && x > 105 && x < 115, "a corner is clamped to the circle (length 156)");
+    CHECK(x == y && x > 105 && x < 115, "a corner is clamped to the circle (length 154)");
     stick_to_cpad(0.5f, 0.0f, 0, 100, &x, &y);
-    CHECK(x == 78, "no dead zone, outer 100: half travel is half of 156");
+    CHECK(x == 77, "no dead zone, outer 100: half travel is half of 154");
 }
 
 static void test_gamepad_buttons_by_position() {
@@ -192,16 +209,16 @@ static void test_gamepad_circle_pad() {
     pad.axis(SDL_GAMEPAD_AXIS_LEFTX, 32767);
     SDL_UpdateJoysticks();
     PadState s = in.update(no_keys(), SDL_SCANCODE_COUNT);
-    CHECK(s.cpad_x == 156 && s.cpad_y == 0 && (s.held & kCpadRight), "left stick full right");
+    CHECK(s.cpad_x == 154 && s.cpad_y == 0 && (s.held & kCpadRight), "left stick full right");
     pad.axis(SDL_GAMEPAD_AXIS_LEFTX, 0);
     pad.axis(SDL_GAMEPAD_AXIS_LEFTY, -32768);   // SDL: up is negative
     SDL_UpdateJoysticks();
     s = in.update(no_keys(), SDL_SCANCODE_COUNT);
-    CHECK(s.cpad_y == 156 && s.cpad_x == 0 && (s.held & kCpadUp), "left stick up gives +y");
+    CHECK(s.cpad_y == 154 && s.cpad_x == 0 && (s.held & kCpadUp), "left stick up gives +y");
     pad.axis(SDL_GAMEPAD_AXIS_LEFTY, 32767);
     SDL_UpdateJoysticks();
     s = in.update(no_keys(), SDL_SCANCODE_COUNT);
-    CHECK(s.cpad_y == -156 && (s.held & kCpadDown), "left stick down gives -y");
+    CHECK(s.cpad_y == -154 && (s.held & kCpadDown), "left stick down gives -y");
     pad.axis(SDL_GAMEPAD_AXIS_LEFTY, 0);
     pad.axis(SDL_GAMEPAD_AXIS_LEFTX, 3000);   // 9 percent: inside the dead zone
     SDL_UpdateJoysticks();
@@ -223,7 +240,7 @@ static void test_gamepad_circle_pad() {
     c.circle_pad = "right";
     in.set_config(c);
     s = in.update(no_keys(), SDL_SCANCODE_COUNT);
-    CHECK(s.cpad_x == 156, "circle_pad = right moves the Circle Pad to the right stick");
+    CHECK(s.cpad_x == 154, "circle_pad = right moves the Circle Pad to the right stick");
     c.circle_pad = "none";
     in.set_config(c);
     s = in.update(no_keys(), SDL_SCANCODE_COUNT);
@@ -282,7 +299,7 @@ static void test_both_sticks() {
     SDL_UpdateJoysticks();
     s = in.update(no_keys(), SDL_SCANCODE_COUNT);
     CHECK(s.rstick_y == kStickMax && s.rstick_x == 0, "right stick up gives +y");
-    CHECK(s.lstick_x == -kStickMax && s.cpad_x == -156, "left stick full left reads -32767 and is also the Circle Pad");
+    CHECK(s.lstick_x == -kStickMax && s.cpad_x == -154, "left stick full left reads -32767 and is also the Circle Pad");
     pad.release_all();
     pad.axis(SDL_GAMEPAD_AXIS_RIGHTX, 3000);   // 9 percent: inside the dead zone
     pad.axis(SDL_GAMEPAD_AXIS_LEFTY, 3000);
@@ -403,6 +420,7 @@ int main(int argc, char** argv) {
     struct T { const char* name; void (*fn)(); };
     const T tests[] = {
         {"bit_layout", test_bit_layout},
+        {"cpad_directions", test_cpad_directions},
         {"keyboard_buttons_and_edges", test_keyboard_buttons_and_edges},
         {"keyboard_circle_pad", test_keyboard_circle_pad},
         {"stick_scaling_and_dead_zone", test_stick_scaling_and_dead_zone},

@@ -1,5 +1,7 @@
+// SPDX-License-Identifier: MIT
 #include "mixer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -7,354 +9,491 @@ namespace albw_audio {
 namespace mixer {
 
 namespace {
-float finite_or_0(float g) { return std::isfinite(g) ? g : 0.0f; }
+
+float finite_or_zero(float v) { return std::isfinite(v) ? v : 0.0f; }
+
+int16_t to_pcm16(float v) {
+    const long r = std::lround(v);
+    return (int16_t)(r > 32767 ? 32767 : r < -32768 ? -32768 : r);
 }
+
+// One decoded sample in the voice's look-ahead, and where it came from. serial 0: silence past the queue's end.
+struct Tap {
+    float value = 0.0f;
+    uint32_t serial = 0;
+    uint32_t index = 0;   // the sample's place in its buffer
+    bool last = false;    // the last sample of a buffer that does not loop
+};
+
+}  // namespace
+
+struct Mixer::Voice {
+    struct Queued {
+        WaveBuffer buffer;
+        uint32_t serial;
+        bool played = false;
+    };
+
+    bool allocated = false;
+    int priority = 0;
+    DropCallback on_drop = nullptr;
+    void* drop_user = nullptr;
+    State state = State::Stop;
+    Format format = Format::Pcm16;
+    Interp interp = Interp::Polyphase;
+    int channels = 1;
+    int16_t coefs[16] = {};
+    int32_t rate = 0;
+    float pitch = 1.0f;
+    double step = 1.0;
+    float volume = 1.0f;
+    float gains[kMixGains] = {1.0f, 1.0f};   // front left and right of the main mix
+    bool mono_on = false;
+    float mono_b0 = 0, mono_a1 = 0, mono_y1 = 0;
+    bool biquad_on = false;
+    float bq[5] = {}, bq_x1 = 0, bq_x2 = 0, bq_y1 = 0, bq_y2 = 0;
+
+    std::deque<Queued> queue;   // front: the buffer at the playhead
+    // The decoder runs ahead of the playhead: the buffer it reads (by its place in `queue`) and the next sample there.
+    size_t dec_buffer = 0;
+    uint32_t dec_index = 0;
+    int adpcm_y1 = 0, adpcm_y2 = 0;
+    // The playhead: taps[0] is the sample under it, `frac` the way to the next; `before` the sample it left last.
+    std::deque<Tap> taps;
+    float before = 0.0f;
+    double frac = 0.0;
+
+    void reset_place() {
+        dec_buffer = 0;
+        dec_index = 0;
+        adpcm_y1 = adpcm_y2 = 0;
+        taps.clear();
+        before = 0.0f;
+        frac = 0.0;
+        mono_y1 = bq_x1 = bq_x2 = bq_y1 = bq_y2 = 0.0f;
+    }
+};
+
+struct Mixer::Bus {
+    std::unique_ptr<Effect> effect;
+    AuxCallback callback = nullptr;
+    void* user = nullptr;
+    float return_volume = 1.0f;   // the game sets 1.0 (003DE188)
+    float sum[4][kFrameSamples] = {};
+    int32_t samples[4][kFrameSamples] = {};
+};
 
 Mixer::Mixer() {
-    for (int i = 0; i < kVoices; i++) reset(v_[i]);
+    for (int i = 0; i < kVoices; i++) voices_.emplace_back(new Voice());
+    buses_[0].reset(new Bus());
+    buses_[1].reset(new Bus());
 }
 
-void Mixer::reset(Voice& v) {
-    bool al = v.allocated;
-    int pr = v.priority;
-    uint64_t sq = v.seq;
-    DropFn d = v.drop;
-    void* du = v.drop_user;
-    v = Voice();
-    v.allocated = al, v.priority = pr, v.seq = sq, v.drop = d, v.drop_user = du;
-    for (int i = 0; i < kMixGains; i++) v.mix[i] = 0.0f;
-    v.mix[0] = v.mix[1] = 1.0f;            // nn::snd's default MixParam: front left and right 1.0, the rest 0
-    std::memset(v.coefs, 0, sizeof v.coefs);
-    std::memset(v.bq, 0, sizeof v.bq);
-    v.mono_b0 = 1 << 15;
-    v.step = (double)kStreamRate / kDspRate;
-}
+Mixer::~Mixer() {}
 
-void Mixer::update_step(Voice& v) {
-    double s = (double)v.rate / kDspRate * (double)v.pitch;
-    if (s > 64.0) s = 64.0;   // rate and pitch are never negative or NaN here
-    v.step = s;
+void Mixer::set_event_callback(EventCallback fn, void* user) {
+    on_event_ = fn;
+    event_user_ = user;
 }
 
 void Mixer::report(int voice, uint32_t id, BufferStatus s) {
-    if (event_fn_) event_fn_(event_user_, voice, id, s);
+    if (on_event_) on_event_(event_user_, voice, id, s);
 }
 
-// ---- voice manager
-int Mixer::alloc_voice(int priority, DropFn on_drop, void* drop_user) {
-    if (priority < 0 || priority > kPriorityMax) return -1;
-    int pick = -1;
-    for (int i = 0; i < kVoices && pick < 0; i++)
-        if (!v_[i].allocated) pick = i;
-    if (pick < 0) {
-        int victim = 0;
-        for (int i = 1; i < kVoices; i++)
-            if (v_[i].priority < v_[victim].priority || (v_[i].priority == v_[victim].priority && v_[i].seq < v_[victim].seq))
-                victim = i;
-        if (v_[victim].priority == kPriorityMax || priority < v_[victim].priority) return -1;
-        DropFn d = v_[victim].drop;
-        void* du = v_[victim].drop_user;
-        free_voice(victim);
-        if (d) d(du, victim);
-        if (v_[victim].allocated) return -1;   // the callback took it again
-        pick = victim;
+Mixer::Voice* Mixer::voice_at(int v) { return v >= 0 && v < kVoices ? voices_[v].get() : nullptr; }
+const Mixer::Voice* Mixer::voice_at(int v) const { return v >= 0 && v < kVoices ? voices_[v].get() : nullptr; }
+
+// ---- the voice manager (USA 003DC3A8)
+
+int Mixer::alloc_voice(int priority, DropCallback on_drop, void* user) {
+    if ((uint32_t)priority > (uint32_t)kPriorityMax) return -1;   // the original's unsigned compare refuses negatives too
+    if ((int)by_priority_.size() == kVoices) {
+        const int lowest = by_priority_.back();
+        const Voice& l = *voices_[lowest];
+        if (l.priority == kPriorityMax || l.priority > priority) return -1;
+        const DropCallback cb = l.on_drop;
+        void* const cb_user = l.drop_user;
+        free_voice(lowest);
+        if (cb) cb(cb_user, lowest);
     }
-    Voice& v = v_[pick];
-    reset(v);
-    v.allocated = true;
-    v.priority = priority;
-    v.seq = ++seq_;
-    v.drop = on_drop;
-    v.drop_user = drop_user;
-    v.state = State::Pause;
-    return pick;
+    int v = 0;
+    while (v < kVoices && voices_[v]->allocated) v++;
+    if (v == kVoices) return -1;
+    voices_[v].reset(new Voice());
+    Voice& n = *voices_[v];
+    n.allocated = true;
+    n.priority = priority;
+    n.on_drop = on_drop;
+    n.drop_user = user;
+    // Ahead of the first voice of the same or a lower priority, so the last of the list is the lowest and the oldest.
+    auto at = std::find_if(by_priority_.begin(), by_priority_.end(),
+                           [&](int o) { return voices_[o]->priority <= priority; });
+    by_priority_.insert(at, v);
+    return v;
 }
 
 void Mixer::free_voice(int voice) {
-    if (!ok(voice) || !v_[voice].allocated) return;
-    flush(voice, v_[voice]);
-    v_[voice].state = State::Stop;
-    v_[voice].allocated = false;
-    v_[voice].drop = nullptr;
+    Voice* p = voice_at(voice);
+    if (!p || !p->allocated) return;
+    stop(voice);
+    p->allocated = false;
+    by_priority_.erase(std::remove(by_priority_.begin(), by_priority_.end(), voice), by_priority_.end());
 }
 
-bool Mixer::allocated(int voice) const { return ok(voice) && v_[voice].allocated; }
+bool Mixer::allocated(int voice) const {
+    const Voice* p = voice_at(voice);
+    return p && p->allocated;
+}
 
-// ---- parameters
+// ---- the voice's settings
+
+void Mixer::stop(int voice) {
+    Voice& p = *voices_[voice];
+    std::deque<Voice::Queued> q;
+    q.swap(p.queue);
+    for (const Voice::Queued& b : q) report(voice, b.buffer.id, BufferStatus::Done);
+    p.reset_place();
+    p.state = State::Stop;
+}
+
 void Mixer::set_state(int voice, State s) {
-    if (!ok(voice)) return;
-    if (s == State::Stop) flush(voice, v_[voice]);
-    v_[voice].state = s;
+    Voice* p = voice_at(voice);
+    if (!p) return;
+    if (s == State::Stop) stop(voice);
+    else p->state = s;
 }
-State Mixer::state(int voice) const { return ok(voice) ? v_[voice].state : State::Stop; }
-void Mixer::set_format(int voice, Format f) { if (ok(voice)) v_[voice].format = f; }
-void Mixer::set_channels(int voice, int n) { if (ok(voice)) v_[voice].channels = n == 2 ? 2 : 1; }
+
+State Mixer::state(int voice) const {
+    const Voice* p = voice_at(voice);
+    return p ? p->state : State::Stop;
+}
+
+void Mixer::set_format(int voice, Format f) {
+    if (Voice* p = voice_at(voice)) p->format = f;
+}
+
+void Mixer::set_channels(int voice, int n) {
+    if (Voice* p = voice_at(voice)) p->channels = n == 2 ? 2 : 1;
+}
+
+void Mixer::set_interpolation(int voice, Interp i) {
+    if (Voice* p = voice_at(voice)) p->interp = i;
+}
+
+void Mixer::set_adpcm_coefs(int voice, const int16_t coefs[16]) {
+    if (Voice* p = voice_at(voice)) std::memcpy(p->coefs, coefs, sizeof p->coefs);
+}
+
+static double clamp_step(double s) { return std::isfinite(s) && s > 0.0 ? std::min(s, kMaxStep) : 0.0; }
+
 void Mixer::set_rate(int voice, int32_t hz) {
-    if (!ok(voice)) return;
-    v_[voice].rate = hz < 0 ? 0 : hz;
-    update_step(v_[voice]);
-}
-void Mixer::set_pitch(int voice, float p) {
-    if (!ok(voice)) return;
-    v_[voice].pitch = (p >= 0.0f) ? p : 0.0f;   // 003DE4E4 clamps below 0.0; NaN counts as 0
-    update_step(v_[voice]);
-}
-void Mixer::set_step(int voice, double s) {
-    if (!ok(voice)) return;
-    if (!(s >= 0.0)) s = 0.0;
-    v_[voice].step = s > 64.0 ? 64.0 : s;
-}
-double Mixer::step(int voice) const { return ok(voice) ? v_[voice].step : 0.0; }
-void Mixer::set_interpolation(int voice, Interp i) { if (ok(voice)) v_[voice].interp = i; }
-// Non-finite levels are silenced where they are applied (mix_voice), so the setters store what they are given.
-void Mixer::set_volume(int voice, float x) { if (ok(voice)) v_[voice].volume = x; }
-void Mixer::set_mix(int voice, const float g[kMixGains]) {
-    if (!ok(voice)) return;
-    for (int i = 0; i < kMixGains; i++) v_[voice].mix[i] = g[i];
-}
-void Mixer::set_adpcm_coefs(int voice, const int16_t c[16]) { if (ok(voice)) std::memcpy(v_[voice].coefs, c, sizeof v_[voice].coefs); }
-void Mixer::set_mono_filter(int voice, bool en, int32_t b0, int32_t a1) {
-    if (!ok(voice)) return;
-    v_[voice].mono_en = en, v_[voice].mono_b0 = b0, v_[voice].mono_a1 = a1;
-}
-void Mixer::set_biquad(int voice, bool en, const int16_t c[5]) {
-    if (!ok(voice)) return;
-    v_[voice].bq_en = en;
-    if (c) std::memcpy(v_[voice].bq, c, sizeof v_[voice].bq);
-}
-void Mixer::mono_filter_for_cutoff(uint32_t hz, int32_t* b0, int32_t* a1) {
-    double w = 2.0 * 3.14159265358979323846 * (double)hz / kDspRate;
-    double c = 2.0 - std::cos(w);
-    double a = c - std::sqrt(c * c - 1.0);   // the pole
-    if (!(a >= 0.0 && a < 1.0)) a = 0.0;
-    *a1 = (int32_t)std::lrint(a * 32768.0);
-    *b0 = 32768 - *a1;
-}
-void Mixer::set_aux_return(int bus, float v) { if (bus >= 0 && bus < kAuxBuses) aux_[bus].ret = finite_or_0(v); }
-float Mixer::aux_return(int bus) const { return bus >= 0 && bus < kAuxBuses ? aux_[bus].ret : 0.0f; }
-bool Mixer::set_aux_delay(int bus, const DelayParams& p) {
-    if (bus < 0 || bus >= kAuxBuses) return false;
-    std::unique_ptr<Effect> e = make_delay(p);
-    if (!e) return false;
-    aux_[bus].fx = std::move(e);
-    return true;
-}
-bool Mixer::set_aux_reverb(int bus, const ReverbParams& p) {
-    if (bus < 0 || bus >= kAuxBuses) return false;
-    std::unique_ptr<Effect> e = make_reverb(p);
-    if (!e) return false;
-    aux_[bus].fx = std::move(e);
-    return true;
-}
-void Mixer::clear_aux_effect(int bus) { if (bus >= 0 && bus < kAuxBuses) aux_[bus].fx.reset(); }
-void Mixer::set_aux_callback(int bus, AuxFn fn, void* user) {
-    if (bus < 0 || bus >= kAuxBuses) return;
-    aux_[bus].fn = fn, aux_[bus].user = user;
-}
-bool Mixer::aux_active(int bus) const { return bus >= 0 && bus < kAuxBuses && (aux_[bus].fx || aux_[bus].fn); }
-
-void Mixer::set_master_volume(float v) { master_ = (v >= 0.0f && std::isfinite(v)) ? v : 0.0f; }
-
-// ---- queue
-bool Mixer::append(int voice, const WaveBuffer& wb) {
-    if (!ok(voice)) return false;
-    Voice& v = v_[voice];
-    if (wb.length == 0) { report(voice, wb.id, BufferStatus::Done); return true; }
-    if (v.count >= kQueueMax) { report(voice, wb.id, BufferStatus::Done); return false; }
-    v.q[(v.head + v.count) % kQueueMax] = wb;
-    v.count++;
-    report(voice, wb.id, BufferStatus::Wait);
-    return true;
+    Voice* p = voice_at(voice);
+    if (!p) return;
+    p->rate = std::max<int32_t>(0, hz);
+    p->step = clamp_step((double)p->rate / kDspRate * (double)p->pitch);
 }
 
-// Stop: everything queued or already decoded ahead of the playhead is Done; the position resets.
-void Mixer::flush(int voice, Voice& v) {
-    for (int i = 1; i < 4; i++)
-        if (v.w[i].real && v.w[i].last) report(voice, v.w[i].id, BufferStatus::Done);
-    while (v.count > 0) {
-        report(voice, v.q[v.head].id, BufferStatus::Done);
-        v.head = (v.head + 1) % kQueueMax;
-        v.count--;
+void Mixer::set_pitch(int voice, float pitch) {
+    Voice* p = voice_at(voice);
+    if (!p) return;
+    p->pitch = pitch >= 0.0f ? pitch : 0.0f;   // NaN fails the compare: 0
+    p->step = clamp_step((double)p->rate / kDspRate * (double)p->pitch);
+}
+
+void Mixer::set_step(int voice, double step) {
+    if (Voice* p = voice_at(voice)) p->step = clamp_step(step);
+}
+
+double Mixer::step(int voice) const {
+    const Voice* p = voice_at(voice);
+    return p ? p->step : 0.0;
+}
+
+void Mixer::set_volume(int voice, float volume) {
+    if (Voice* p = voice_at(voice)) p->volume = finite_or_zero(volume);
+}
+
+void Mixer::set_mix(int voice, const float gains[kMixGains]) {
+    if (Voice* p = voice_at(voice))
+        for (int k = 0; k < kMixGains; k++) p->gains[k] = finite_or_zero(gains[k]);
+}
+
+void Mixer::set_mono_filter(int voice, bool enable, int32_t b0, int32_t a1) {
+    Voice* p = voice_at(voice);
+    if (!p) return;
+    if (enable && !p->mono_on) p->mono_y1 = 0.0f;
+    p->mono_on = enable;
+    p->mono_b0 = (float)b0 / 32768.0f;
+    p->mono_a1 = (float)a1 / 32768.0f;
+}
+
+void Mixer::set_biquad(int voice, bool enable, const int16_t coefs[5]) {
+    Voice* p = voice_at(voice);
+    if (!p) return;
+    if (enable && !p->biquad_on) p->bq_x1 = p->bq_x2 = p->bq_y1 = p->bq_y2 = 0.0f;
+    p->biquad_on = enable;
+    for (int k = 0; k < 5; k++) p->bq[k] = (float)coefs[k] / 16384.0f;
+}
+
+// ---- the buffer queue
+
+bool Mixer::append(int voice, const WaveBuffer& b) {
+    Voice* p = voice_at(voice);
+    if (!p) return false;
+    if (b.length == 0) {
+        report(voice, b.id, BufferStatus::Done);
+        return true;
     }
-    v.head = 0;
-    v.started = v.fresh = false;
-    v.pos = 0;
-    v.primed = false;
-    v.frac = 0;
-    for (Slot& s : v.w) s = Slot();
-    v.mono_y = v.bx1 = v.bx2 = v.by1 = v.by2 = 0;
+    if ((int)p->queue.size() >= kQueueMax) {
+        report(voice, b.id, BufferStatus::Done);
+        return false;
+    }
+    p->queue.push_back({b, next_serial_++});
+    // Silence the decoder put past the old end is not sound: the new buffer follows the last real sample.
+    while (!p->taps.empty() && p->taps.back().serial == 0) p->taps.pop_back();
+    report(voice, b.id, BufferStatus::Wait);
+    return true;
+}
+
+bool Mixer::busy(int voice) const {
+    const Voice* p = voice_at(voice);
+    return p && !p->queue.empty();
 }
 
 uint32_t Mixer::play_position(int voice) const {
-    if (!ok(voice) || !v_[voice].w[1].real) return 0;
-    return v_[voice].w[1].index;
-}
-uint32_t Mixer::play_buffer(int voice) const {
-    if (!ok(voice) || !v_[voice].w[1].real) return 0;
-    return v_[voice].w[1].id;
-}
-bool Mixer::busy(int voice) const {
-    if (!ok(voice)) return false;
-    const Voice& v = v_[voice];
-    return v.count > 0 || v.w[1].real || v.w[2].real || v.w[3].real;
+    const Voice* p = voice_at(voice);
+    return p && !p->taps.empty() && p->taps.front().serial ? p->taps.front().index : 0;
 }
 
-// ---- decoding
-float Mixer::decode(Voice& v, const WaveBuffer& b, uint32_t pos) {
-    const int ch = v.channels;
-    switch (v.format) {
-    case Format::Pcm8: {
-        const int8_t* d = (const int8_t*)b.data + (size_t)pos * ch;
-        return ch == 2 ? (float)(d[0] + d[1]) * 128.0f : (float)d[0] * 256.0f;   // << 8, as the DSP does
-    }
-    case Format::Pcm16: {
-        const int16_t* d = (const int16_t*)b.data + (size_t)pos * ch;
-        return ch == 2 ? (float)(d[0] + d[1]) * 0.5f : (float)d[0];
-    }
-    case Format::Adpcm: {
-        if (ch != 1) return 0.0f;   // the DSP's ADPCM is mono
-        const uint8_t* fr = (const uint8_t*)b.data + (size_t)(pos / kAdpcmFrameSamples) * kAdpcmFrameBytes;
-        unsigned i = pos % kAdpcmFrameSamples;
-        unsigned byte = fr[1 + i / 2];
-        unsigned nib = (i & 1) ? (byte & 0xF) : (byte >> 4);
-        int16_t s = adpcm_sample(v.coefs, fr[0], nib, v.y1, v.y2);
-        v.y2 = v.y1;
-        v.y1 = s;
-        return (float)s;
-    }
+uint32_t Mixer::play_buffer(int voice) const {
+    const Voice* p = voice_at(voice);
+    if (!p || p->taps.empty() || !p->taps.front().serial) return 0;
+    for (const Voice::Queued& q : p->queue)
+        if (q.serial == p->taps.front().serial) return q.buffer.id;
+    return 0;
+}
+
+// ---- decoding: the decoder reads the queue in order, ahead of the playhead
+
+float Mixer::decode_one(int voice, bool* have) {
+    Voice& p = *voices_[voice];
+    *have = false;
+    while (p.dec_buffer < p.queue.size()) {
+        Voice::Queued& q = p.queue[p.dec_buffer];
+        const WaveBuffer& b = q.buffer;
+        if (p.dec_index >= b.length) {   // the end of a pass
+            if (b.loop) {
+                p.dec_index = 0;
+            } else {
+                p.dec_buffer++;
+                p.dec_index = 0;
+                continue;
+            }
+        }
+        const uint32_t i = p.dec_index;
+        if (i == 0 && p.format == Format::Adpcm && b.has_context) {
+            p.adpcm_y1 = b.context.y1;
+            p.adpcm_y2 = b.context.y2;
+        }
+        float v = 0.0f;
+        const bool stereo = p.channels == 2;
+        switch (p.format) {
+        case Format::Pcm8: {
+            const int8_t* d = static_cast<const int8_t*>(b.data);
+            v = stereo ? ((float)d[2 * i] + (float)d[2 * i + 1]) * 0.5f * 256.0f : (float)d[i] * 256.0f;
+            break;
+        }
+        case Format::Pcm16: {
+            const int16_t* d = static_cast<const int16_t*>(b.data);
+            v = stereo ? ((float)d[2 * i] + (float)d[2 * i + 1]) * 0.5f : (float)d[i];
+            break;
+        }
+        case Format::Adpcm: {
+            if (stereo) break;   // the DSP takes mono ADPCM only; the game never makes another
+            const uint8_t* frame = static_cast<const uint8_t*>(b.data) + (i / kAdpcmFrameSamples) * kAdpcmFrameBytes;
+            const uint32_t k = i % kAdpcmFrameSamples;
+            const uint8_t byte = frame[1 + k / 2];
+            const int code = (k % 2 == 0) ? byte >> 4 : byte & 0xF;
+            const int16_t s = adpcm_sample(p.coefs, frame[0], code, p.adpcm_y1, p.adpcm_y2);
+            p.adpcm_y2 = p.adpcm_y1;
+            p.adpcm_y1 = s;
+            v = (float)s;
+            break;
+        }
+        }
+        Tap t;
+        t.value = v;
+        t.serial = q.serial;
+        t.index = i;
+        t.last = !b.loop && i + 1 == b.length;
+        p.taps.push_back(t);
+        p.dec_index++;
+        if (t.last) {   // on to the next buffer at once: the playhead may take this one off the queue before the next read
+            p.dec_buffer++;
+            p.dec_index = 0;
+        }
+        *have = true;
+        return v;
     }
     return 0.0f;
 }
 
-// The next sample the voice would play, tagged with where it came from. Silent when nothing is queued.
-Mixer::Slot Mixer::fetch(int voice, Voice& v) {
-    (void)voice;
-    if (v.count == 0) return Slot();
-    const WaveBuffer& b = v.q[v.head];
-    if (!v.started) {
-        v.started = v.fresh = true;
-        v.pos = 0;
-        if (v.format == Format::Adpcm && b.has_context) v.y1 = b.context.y1, v.y2 = b.context.y2;
+// Keeps the playhead's sample and the two after it decoded (silence past the end of the queue).
+void Mixer::decode_more(int voice) {
+    Voice& p = *voices_[voice];
+    while (p.taps.size() < 3) {
+        bool have = false;
+        decode_one(voice, &have);
+        if (!have) p.taps.push_back(Tap());
     }
-    Slot s;
-    s.real = true;
-    s.id = b.id;
-    s.index = v.pos;
-    s.first = v.fresh;
-    v.fresh = false;
-    s.v = decode(v, b, v.pos);
-    v.pos++;
-    if (v.pos >= b.length) {
-        if (b.loop) {
-            v.pos = 0;
-            if (v.format == Format::Adpcm && b.has_context) v.y1 = b.context.y1, v.y2 = b.context.y2;
-        } else {
-            s.last = true;
-            v.head = (v.head + 1) % kQueueMax;
-            v.count--;
-            v.started = false;
-        }
-    }
-    return s;
 }
 
-// Moves the playhead one input sample on: the sample it leaves may finish its buffer, the one it reaches may start one.
-void Mixer::advance(int voice, Voice& v) {
-    if (v.w[1].real && v.w[1].last) report(voice, v.w[1].id, BufferStatus::Done);
-    v.w[0] = v.w[1], v.w[1] = v.w[2], v.w[2] = v.w[3];
-    v.w[3] = fetch(voice, v);
-    if (v.w[1].real && v.w[1].first) report(voice, v.w[1].id, BufferStatus::Play);
+// The playhead moves on one sample: the buffer it leaves is Done when that was its last sample, and the buffer it
+// reaches reports Play at its first.
+void Mixer::advance(int voice) {
+    Voice& p = *voices_[voice];
+    const Tap left = p.taps.front();
+    p.taps.pop_front();
+    p.before = left.value;
+    if (left.serial && left.last && !p.queue.empty() && p.queue.front().serial == left.serial) {
+        const uint32_t id = p.queue.front().buffer.id;
+        p.queue.pop_front();
+        if (p.dec_buffer > 0) p.dec_buffer--;
+        report(voice, id, BufferStatus::Done);
+    }
+    decode_more(voice);
+    const Tap& now = p.taps.front();
+    if (now.serial && !p.queue.empty() && p.queue.front().serial == now.serial && !p.queue.front().played) {
+        p.queue.front().played = true;
+        report(voice, p.queue.front().buffer.id, BufferStatus::Play);
+    }
 }
 
-void Mixer::mix_voice(int voice, Voice& v, float* ml, float* mr, float (*aux)[4][kFrameSamples]) {
-    if (!v.allocated || v.state != State::Play) return;
-    if (!v.primed) {
-        if (v.count == 0) return;
-        v.w[0] = Slot();
-        v.w[1] = fetch(voice, v);
-        v.w[2] = fetch(voice, v);
-        v.w[3] = fetch(voice, v);
-        v.frac = 0;
-        v.primed = true;
-        if (v.w[1].real && v.w[1].first) report(voice, v.w[1].id, BufferStatus::Play);
-    } else if (v.count == 0 && !v.w[1].real && !v.w[2].real && !v.w[3].real) {
-        return;   // nothing queued and the history is drained
+// The voice's next output sample: interpolated at the playhead, then the playhead moved by the step.
+float Mixer::next_sample(int voice) {
+    Voice& p = *voices_[voice];
+    decode_more(voice);
+    const Tap& now = p.taps.front();   // the first buffer, or one queued after the voice ran dry
+    if (now.serial && !p.queue.empty() && p.queue.front().serial == now.serial && !p.queue.front().played) {
+        p.queue.front().played = true;
+        report(voice, p.queue.front().buffer.id, BufferStatus::Play);
     }
-    const float vol = v.volume;
-    const float gl = finite_or_0(vol * (v.mix[0] + v.mix[2]));   // rear folds into the stereo output (docs/audio.md)
-    const float gr = finite_or_0(vol * (v.mix[1] + v.mix[3]));
-    float ag[kAuxBuses][4];
-    for (int b = 0; b < kAuxBuses; b++)
-        for (int c = 0; c < 4; c++) ag[b][c] = aux_active(b) ? finite_or_0(vol * v.mix[4 + 4 * b + c]) : 0.0f;
-    for (int i = 0; i < (int)kFrameSamples; i++) {
-        const float h0 = v.w[0].v, h1 = v.w[1].v, h2 = v.w[2].v, h3 = v.w[3].v;
-        const float f = (float)v.frac;
-        float s;
-        switch (v.interp) {
-        case Interp::None: s = h1; break;
-        case Interp::Linear: s = h1 + (h2 - h1) * f; break;
-        default: {   // Catmull-Rom through the four samples: a stand-in for the DSP's polyphase tables
-            float c1 = 0.5f * (h2 - h0);
-            float c2 = h0 - 2.5f * h1 + 2.0f * h2 - 0.5f * h3;
-            float c3 = 0.5f * (h3 - h0) + 1.5f * (h1 - h2);
-            s = ((c3 * f + c2) * f + c1) * f + h1;
-        }
-        }
-        v.frac += v.step;
-        while (v.frac >= 1.0) {
-            v.frac -= 1.0;
-            advance(voice, v);
-        }
-        if (v.mono_en) {
-            v.mono_y = ((float)v.mono_b0 * s + (float)v.mono_a1 * v.mono_y) / 32768.0f;
-            s = v.mono_y;
-        }
-        if (v.bq_en) {
-            float y = ((float)v.bq[0] * s + (float)v.bq[1] * v.bx1 + (float)v.bq[2] * v.bx2 + (float)v.bq[3] * v.by1 +
-                       (float)v.bq[4] * v.by2) / 16384.0f;
-            if (!(std::fabs(y) < 1.0e6f)) y = 0.0f, v.by1 = v.by2 = 0.0f;   // unstable: reset
-            v.bx2 = v.bx1, v.bx1 = s, v.by2 = v.by1, v.by1 = y;
-            s = y;
-        }
-        ml[i] += s * gl;
-        mr[i] += s * gr;
-        for (int b = 0; b < kAuxBuses; b++)
-            if (ag[b][0] != 0.0f || ag[b][1] != 0.0f || ag[b][2] != 0.0f || ag[b][3] != 0.0f)
-                for (int c = 0; c < 4; c++) aux[b][c][i] += s * ag[b][c];
+    const float a = p.before, b = p.taps[0].value, c = p.taps[1].value, d = p.taps[2].value;
+    const float t = (float)p.frac;
+    float v;
+    switch (p.interp) {
+    case Interp::None: v = b; break;
+    case Interp::Linear: v = b + (c - b) * t; break;
+    default:   // the Catmull-Rom cubic through the four samples around the playhead (this mixer's stand-in)
+        v = 0.5f * (2.0f * b + (c - a) * t + (2.0f * a - 5.0f * b + 4.0f * c - d) * t * t +
+                    (3.0f * (b - c) + d - a) * t * t * t);
+        break;
     }
+    p.frac += p.step;
+    while (p.frac >= 1.0) {
+        p.frac -= 1.0;
+        advance(voice);
+    }
+    return v;
 }
+
+// ---- the aux buses
+
+bool Mixer::set_aux_delay(int bus, const DelayParams& prm) {
+    if (bus != 0 && bus != 1) return false;
+    std::unique_ptr<Effect> e = make_delay(prm);
+    if (!e) return false;
+    buses_[bus]->effect = std::move(e);
+    return true;
+}
+
+bool Mixer::set_aux_reverb(int bus, const ReverbParams& prm) {
+    if (bus != 0 && bus != 1) return false;
+    std::unique_ptr<Effect> e = make_reverb(prm);
+    if (!e) return false;
+    buses_[bus]->effect = std::move(e);
+    return true;
+}
+
+void Mixer::clear_aux_effect(int bus) {
+    if (bus == 0 || bus == 1) buses_[bus]->effect.reset();
+}
+
+void Mixer::set_aux_callback(int bus, AuxCallback fn, void* user) {
+    if (bus != 0 && bus != 1) return;
+    buses_[bus]->callback = fn;
+    buses_[bus]->user = user;
+}
+
+void Mixer::set_aux_return(int bus, float volume) {
+    if (bus == 0 || bus == 1) buses_[bus]->return_volume = finite_or_zero(volume);
+}
+
+float Mixer::aux_return(int bus) const { return bus == 0 || bus == 1 ? buses_[bus]->return_volume : 0.0f; }
+
+bool Mixer::aux_active(int bus) const {
+    return (bus == 0 || bus == 1) && (buses_[bus]->effect || buses_[bus]->callback);
+}
+
+void Mixer::set_master_volume(float v) { master_ = finite_or_zero(v); }
+
+// ---- the frame
 
 void Mixer::mix_frame(int16_t* out) {
-    float ml[kFrameSamples] = {}, mr[kFrameSamples] = {};
-    float aux[kAuxBuses][4][kFrameSamples] = {};
-    for (int i = 0; i < kVoices; i++) mix_voice(i, v_[i], ml, mr, aux);
-    for (int b = 0; b < kAuxBuses; b++) {
-        if (!aux_active(b)) continue;
-        int32_t buf[4][kFrameSamples];
-        int32_t* ch[4] = {buf[0], buf[1], buf[2], buf[3]};
-        for (int c = 0; c < 4; c++)
-            for (uint32_t i = 0; i < kFrameSamples; i++) {
-                float x = aux[b][c][i];
-                buf[c][i] = !(x == x) ? 0 : x > 2.0e9f ? 2000000000 : x < -2.0e9f ? -2000000000 : (int32_t)std::lrint(x);
-            }
-        if (aux_[b].fx) aux_[b].fx->process(ch, (int)kFrameSamples);
-        if (aux_[b].fn) aux_[b].fn(aux_[b].user, b, ch, (int)kFrameSamples);
-        const float r = aux_[b].ret;
+    float left[kFrameSamples] = {}, right[kFrameSamples] = {};
+    const bool bus_on[2] = {aux_active(0), aux_active(1)};
+    for (int b = 0; b < 2; b++)
+        if (bus_on[b]) std::memset(buses_[b]->sum, 0, sizeof buses_[b]->sum);
+
+    for (int v = 0; v < kVoices; v++) {
+        Voice& p = *voices_[v];
+        if (!p.allocated || p.state != State::Play) continue;
+        const float* g = p.gains;
         for (uint32_t i = 0; i < kFrameSamples; i++) {
-            ml[i] += (float)((int64_t)buf[0][i] + buf[2][i]) * r;
-            mr[i] += (float)((int64_t)buf[1][i] + buf[3][i]) * r;
+            float s = next_sample(v);
+            if (p.mono_on) {
+                s = p.mono_b0 * s + p.mono_a1 * p.mono_y1;
+                p.mono_y1 = s;
+            }
+            if (p.biquad_on) {
+                const float y = p.bq[0] * s + p.bq[1] * p.bq_x1 + p.bq[2] * p.bq_x2 + p.bq[3] * p.bq_y1 + p.bq[4] * p.bq_y2;
+                p.bq_x2 = p.bq_x1;
+                p.bq_x1 = s;
+                p.bq_y2 = p.bq_y1;
+                p.bq_y1 = y;
+                s = y;
+            }
+            s *= p.volume;
+            // Each group of four: front left, front right, rear left, rear right (the game's 0x00414038 fills them so);
+            // the rear joins its side of the stereo output.
+            left[i] += s * (g[0] + g[2]);
+            right[i] += s * (g[1] + g[3]);
+            for (int b = 0; b < 2; b++)
+                if (bus_on[b])
+                    for (int k = 0; k < 4; k++) buses_[b]->sum[k][i] += s * g[4 + 4 * b + k];
         }
     }
-    auto clip = [&](float x) -> int16_t {
-        double y = (double)x * (double)master_;
-        if (!(y == y)) return 0;
-        if (y > 32767.0) return 32767;
-        if (y < -32768.0) return -32768;
-        return (int16_t)std::lrint(y);
-    };
+
+    // Each bus: its effect, then its callback, then back into the main mix at its return volume.
+    for (int b = 0; b < 2; b++) {
+        if (!bus_on[b]) continue;
+        Bus& bus = *buses_[b];
+        int32_t* ch[4];
+        for (int k = 0; k < 4; k++) {
+            ch[k] = bus.samples[k];
+            for (uint32_t i = 0; i < kFrameSamples; i++) ch[k][i] = (int32_t)std::lround(bus.sum[k][i]);
+        }
+        if (bus.effect) bus.effect->process(ch, (int)kFrameSamples);
+        if (bus.callback) bus.callback(bus.user, b, ch, (int)kFrameSamples);
+        for (uint32_t i = 0; i < kFrameSamples; i++) {
+            left[i] += (float)(ch[0][i] + ch[2][i]) * bus.return_volume;
+            right[i] += (float)(ch[1][i] + ch[3][i]) * bus.return_volume;
+        }
+    }
+
     for (uint32_t i = 0; i < kFrameSamples; i++) {
-        out[2 * i] = clip(ml[i]);
-        out[2 * i + 1] = clip(mr[i]);
+        out[2 * i] = to_pcm16(left[i] * master_);
+        out[2 * i + 1] = to_pcm16(right[i] * master_);
     }
     frames_++;
 }
