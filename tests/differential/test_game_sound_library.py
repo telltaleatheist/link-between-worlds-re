@@ -20,9 +20,14 @@ INFO, USER_PARAM = 0x0056CC94, 0x0056CDA0
 KIT = ['extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/src/hash.cpp']
 AUDIO = ['src/platform/audio/game_sound_library.cpp', 'src/platform/audio/csar.cpp', 'src/platform/audio/ctr_wave.cpp',
          'src/platform/audio/mixer/adpcm.cpp', 'src/platform/audio/mixer/mixer.cpp',
-         'src/platform/audio/mixer/effects.cpp', 'src/platform/fs/romfs.cpp']
+         'src/platform/audio/mixer/effects.cpp', 'src/platform/fs/romfs.cpp', 'src/platform/audio/sound_player.cpp',
+         'src/platform/audio/sequencer.cpp', 'src/platform/audio/seq_math.cpp', 'src/platform/audio/ctr_seq.cpp',
+         'src/platform/audio/ctr_bank.cpp']
 BUILT = ['tests/audio/game_sound_library_tests.cpp'] + AUDIO + KIT + startup_run.GAME
 SRC = BUILT + ['src/platform/audio/game_sound_library.h', 'src/platform/audio/csar.h', 'src/game/sound/sound_library.h',
+               'src/platform/audio/sound_player.h', 'src/platform/audio/sequencer.h', 'src/platform/audio/seq_math.h',
+               'src/platform/audio/ctr_seq.h', 'src/platform/audio/ctr_bank.h', 'src/platform/audio/ctr_wave.h',
+               'src/platform/audio/mixer/mixer.h',
                'tests/differential/test_game_sound_library.py', 'tests/objects/game_tables_env.h',
                'tests/native/quiet_faults.h']
 _exe = []
@@ -71,7 +76,8 @@ def _t(name):
     return _run
 
 
-for _n in ['gamesound_open', 'gamesound_players', 'gamesound_heap', 'gamesound_effects', 'gamesound_system']:
+for _n in ['gamesound_open', 'gamesound_players', 'gamesound_heap', 'gamesound_effects', 'gamesound_system',
+           'gamesound_play']:
     _t(_n)
 
 

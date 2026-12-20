@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "../../crt/arm_float.h"
+
 namespace albw_audio {
 
 using mixer::Format;
@@ -24,7 +26,7 @@ constexpr int kPriority = 128;   // one priority for every sound (the game's own
 // back (on_drop) and reap() treat it like any other.
 class SoundPlayer::MixerSink : public SeqSink {
 public:
-    MixerSink(SoundPlayer* sp, float scale) : sp_(sp), scale_(scale) {}
+    MixerSink(SoundPlayer* sp, float scale, SoundRef owner) : sp_(sp), scale_(scale), owner_(owner) {}
     uint32_t voice_start(uint32_t archive_item, uint32_t wave_index, int priority) override {
         if (item_type(archive_item) != kItemWaveArchive) return 0;
         CsarWaveRef r;
@@ -37,6 +39,8 @@ public:
         Playing play;
         if (sp_->build(info, v.data, v.size, 0.0f, 1.0f, 0.0f, std::max(0, std::min(priority, 0x7FFF)), &play) != PlayStatus::Ok) return 0;
         play.seq_handle = sp_->next_handle_++;
+        play.owner = owner_;
+        play.scale = scale_;
         sp_->playing_.push_back(play);
         return play.seq_handle;
     }
@@ -51,7 +55,7 @@ public:
             else gains[i % 2] = i % 2 == 0 ? gl : gr;
             sp_->mixer_->set_mix(v, gains);
             sp_->mixer_->set_pitch(v, pitch);
-            sp_->mixer_->set_volume(v, scale_);
+            sp_->mixer_->set_volume(v, scale_ * sp_->gain(owner_, 0));
         }
     }
     void voice_update_mix(uint32_t handle, float pitch, const SeqVoiceMix& m) override {
@@ -64,7 +68,7 @@ public:
             for (int k = 0; k < mixer::kMixGains; k++) gains[k] = m.gain[k];
             sp_->mixer_->set_mix(v, gains);
             sp_->mixer_->set_pitch(v, pitch);
-            sp_->mixer_->set_volume(v, scale_);
+            sp_->mixer_->set_volume(v, scale_ * sp_->gain(owner_, 0));
             sp_->mixer_->set_mono_filter(v, m.filter.mono, m.filter.mono_b0, m.filter.mono_a1);
             sp_->mixer_->set_biquad(v, m.filter.biquad, m.filter.bq);
         }
@@ -91,6 +95,7 @@ private:
     }
     SoundPlayer* sp_;
     float scale_;
+    SoundRef owner_;
 };
 
 struct SoundPlayer::SeqPlay {
@@ -100,12 +105,14 @@ struct SoundPlayer::SeqPlay {
     SeqTables tables;
     std::unique_ptr<MixerSink> sink;
     Sequencer seq;
+    SoundRef owner = 0;
 };
 
 // The game's two effects on the DSP's effect buses, with the values its start-up sets (0x25B1B4): a reverb on bus 0 (5 ms early, 1200 ms
 // fused, 15 ms pre-delay, coloration 0.5, damping 0.75, early gain 0.8, fused gain 0.9) and a delay on bus 1 (260 ms, feedback 0.6,
 // damping 0.6, surround), both returned at 1.0 (0x3DE188).
-SoundPlayer::SoundPlayer(mixer::Mixer* mixer) : mixer_(mixer) {
+SoundPlayer::SoundPlayer(mixer::Mixer* mixer, bool effects) : mixer_(mixer) {
+    if (!effects) return;
     mixer::ReverbParams r;
     r.early_ms = 5; r.fused_ms = 1200; r.predelay_ms = 15;
     r.coloration = 0.5f; r.damping = 0.75f; r.early_gain = 0.8f; r.fused_gain = 0.9f;
@@ -144,6 +151,8 @@ void SoundPlayer::stop_all() {
     seqs_.clear();
     for (Playing& p : playing_) for (int v : p.voices) mixer_->free_voice(v);
     playing_.clear();
+    for (const Sound& s : sounds_) ended_.push_back(s.ref);
+    sounds_.clear();
 }
 
 void SoundPlayer::reap() {
@@ -157,14 +166,16 @@ void SoundPlayer::reap() {
 }
 
 PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t size, float volume, float pitch, float pan, int priority, Playing* out,
-                              const CsarSound* snd) {
+                              const CsarSound* snd, uint32_t from) {
     const std::vector<CsarStreamTrack>* tracks = snd ? &snd->tracks : nullptr;
     if (!have_tables_) return PlayStatus::NoTables;
     if (info.encoding == WaveEncoding::ImaAdpcm) return PlayStatus::UnsupportedEncoding;
     auto asset = std::make_shared<Asset>();
     const bool adpcm = info.encoding == WaveEncoding::DspAdpcm;
     const bool aligned = !adpcm || info.loop_start % 14 == 0;
-    const bool pcm_path = info.loop && !aligned;
+    // A start past the first sample decodes ADPCM to PCM, so the voice starts on that sample with the decoder's history right.
+    const bool pcm_path = (info.loop && !aligned) || (adpcm && from != 0);
+    if (from >= info.sample_count && from != 0) return PlayStatus::BadFile;
     for (int c = 0; c < info.channels; c++) {
         if (pcm_path) {
             asset->pcm.emplace_back();
@@ -230,6 +241,12 @@ PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t 
     const uint32_t body = info.loop ? info.loop_start : 0;
     const uint32_t head_end = !info.loop ? end : (body == 0 ? end : body);
     for (int c = 0; c < info.channels; c++) {
+        int vt = 0;   // the stream track this channel is on (the last that names it, as voice_params takes it)
+        if (tracks)
+            for (size_t t = 0; t < tracks->size(); t++)
+                for (uint8_t ch : (*tracks)[t].channels)
+                    if (ch == c) vt = (int)t;
+        play.voice_track.push_back(vt);
         const int v = mixer_->alloc_voice(priority, &SoundPlayer::on_drop, this);
         if (v < 0) { for (int u : play.voices) mixer_->free_voice(u); return PlayStatus::NoVoice; }
         play.voices.push_back(v);
@@ -260,13 +277,15 @@ PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t 
             if (f == Format::Adpcm) return (const uint8_t*)base + (size_t)(sample / 14) * 8;
             return (const uint8_t*)base + (size_t)sample * unit;
         };
+        // The first pass: from `from` to the loop start (or the end); a start inside the loop plays from there to the end first.
+        const uint32_t first_end = from < head_end ? head_end : end;
         WaveBuffer head;
-        head.data = base;
-        head.length = head_end;
+        head.data = at(from);
+        head.length = first_end - from;
         head.loop = false;
         head.id = 1;
         if (f == Format::Adpcm) { head.has_context = true; head.context.pred_scale = a.pred_scale; head.context.y1 = a.yn1; head.context.y2 = a.yn2; }
-        if (head_end > 0 && !mixer_->append(v, head)) { for (int u : play.voices) mixer_->free_voice(u); return PlayStatus::NoVoice; }
+        if (head.length > 0 && !mixer_->append(v, head)) { for (int u : play.voices) mixer_->free_voice(u); return PlayStatus::NoVoice; }
         if (info.loop && end > body) {
             WaveBuffer lp;
             lp.data = at(body);
@@ -283,10 +302,15 @@ PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t 
     return PlayStatus::Ok;
 }
 
-PlayStatus SoundPlayer::start(const WaveInfo& info, const uint8_t* file, size_t size, uint8_t volume, float pitch, const CsarSound* snd) {
+PlayStatus SoundPlayer::start(const WaveInfo& info, const uint8_t* file, size_t size, uint8_t volume, float pitch, const CsarSound* snd, SoundRef owner,
+                              uint32_t from) {
     Playing play;
-    const PlayStatus st = build(info, file, size, (float)volume / 127.0f, pitch, 0.0f, kPriority, &play, snd);
-    if (st == PlayStatus::Ok) playing_.push_back(play);
+    const float scale = (float)volume / 127.0f;
+    const PlayStatus st = build(info, file, size, scale, pitch, 0.0f, kPriority, &play, snd, from);
+    if (st != PlayStatus::Ok) return st;
+    play.owner = owner;
+    play.scale = scale;
+    playing_.push_back(play);
     return st;
 }
 
@@ -309,7 +333,7 @@ bool SoundPlayer::set_sequence_tables_from_code(const uint8_t* code, size_t size
     return true;
 }
 
-PlayStatus SoundPlayer::start_sequence(const CsarSound& s) {
+PlayStatus SoundPlayer::start_sequence(const CsarSound& s, SoundRef owner) {
     if (!have_tables_) return PlayStatus::NoTables;
     CsarFileView v;
     if (!csar_.file_view(s.file_id, &v)) return PlayStatus::MissingFile;
@@ -325,7 +349,8 @@ PlayStatus SoundPlayer::start_sequence(const CsarSound& s) {
         sp->bank_ptrs.push_back(ok ? &sp->banks[i] : nullptr);
     }
     sp->tables = tables_;
-    sp->sink.reset(new MixerSink(this, (float)s.volume / 127.0f));
+    sp->owner = owner;
+    sp->sink.reset(new MixerSink(this, (float)s.volume / 127.0f, owner));
     Sequencer::Config c;
     c.code = sp->file.code();
     c.code_size = sp->file.code_size();
@@ -347,23 +372,182 @@ PlayStatus SoundPlayer::play_by_name(const std::string& name) {
     if (!have_) return PlayStatus::NoArchive;
     const uint32_t id = csar_.find(name);
     if (id == 0xFFFFFFFFu) return PlayStatus::UnknownName;
+    return start_id(id, StartParams(), 0);
+}
+
+PlayStatus SoundPlayer::start_id(uint32_t id, const StartParams& params, SoundRef owner) {
+    if (!have_) return PlayStatus::NoArchive;
     if (item_type(id) != kItemSound || item_index(id) >= csar_.sounds().size()) return PlayStatus::NotASound;
     const CsarSound& s = csar_.sounds()[item_index(id)];
-    if (s.kind == SoundKind::Sequence) return start_sequence(s);
+    if (s.kind == SoundKind::Sequence) return start_sequence(s, owner);
     if (s.kind == SoundKind::Stream) {
         if (s.file_id >= csar_.files().size() || csar_.files()[s.file_id].kind != CsarFile::External || !ext_) return PlayStatus::MissingFile;
         std::vector<uint8_t> bytes;
         if (!ext_(ext_user_, csar_.files()[s.file_id].path, &bytes)) return PlayStatus::MissingFile;
         WaveInfo info;
         if (cstm_read(bytes.data(), bytes.size(), &info) != WaveStatus::Ok) return PlayStatus::BadFile;
-        return start(info, bytes.data(), bytes.size(), s.volume, 1.0f, &s);
+        return start(info, bytes.data(), bytes.size(), s.volume, 1.0f, &s, owner, params.start_sample);
     }
     CsarWaveRef r;
     CsarFileView v;
     if (!csar_.resolve_wave(s, &r) || !csar_.wave_view(r, &v)) return PlayStatus::BadFile;
     WaveInfo info;
     if (cwav_read(v.data, v.size, &info) != WaveStatus::Ok) return PlayStatus::BadFile;
-    return start(info, v.data, v.size, s.volume, r.pitch);
+    return start(info, v.data, v.size, s.volume, r.pitch, nullptr, owner, params.start_sample);
+}
+
+// ---- The game's sounds (sound_player.h, "The sounds the game starts and holds") ----
+
+SoundPlayer::Sound* SoundPlayer::find_sound(SoundRef ref) {
+    for (Sound& s : sounds_) if (s.ref == ref && ref != 0) return &s;
+    return nullptr;
+}
+
+const SoundPlayer::Sound* SoundPlayer::find_sound(SoundRef ref) const {
+    for (const Sound& s : sounds_) if (s.ref == ref && ref != 0) return &s;
+    return nullptr;
+}
+
+PlayStatus SoundPlayer::start_item(uint32_t item, const StartParams& params, SoundRef* out) {
+    *out = 0;
+    if (!have_) return PlayStatus::NoArchive;
+    if (item_type(item) != kItemSound || item_index(item) >= csar_.sounds().size()) return PlayStatus::NotASound;
+    const CsarSound& cs = csar_.sounds()[item_index(item)];
+    Sound s;
+    s.ref = next_ref_++;
+    if (cs.kind == SoundKind::Stream) {
+        s.stream = true;
+        const size_t n = std::min<size_t>(cs.tracks.size(), 4);
+        s.tracks = n == 0 ? 1u : (1u << n) - 1u;   // a stream with no tracks in its entry plays as one track
+    }
+    sounds_.push_back(s);
+    const PlayStatus st = start_id(item, params, s.ref);
+    if (st != PlayStatus::Ok) {
+        sounds_.pop_back();
+        return st;
+    }
+    *out = s.ref;
+    return st;
+}
+
+bool SoundPlayer::alive(SoundRef ref) const { return find_sound(ref) != nullptr; }
+
+void SoundPlayer::stop(SoundRef ref, int32_t frames) {
+    Sound* s = find_sound(ref);
+    if (!s) return;
+    if (frames == 0) {   // 0x001110CC: no fade, the sound shut down at once
+        end_sound(ref);
+        return;
+    }
+    // 0x001110EC: the fade's frames are `frames` times where the fade is now, converted as vcvt.s32.f32 does.
+    const int32_t over = albw_f32_to_s32(s->fade.value() * float(frames));
+    s->fade.move(0.0f, over);
+    s->stopping = true;
+}
+
+void SoundPlayer::set_volume(SoundRef ref, float volume, int32_t frames) {
+    Sound* s = find_sound(ref);
+    if (!s) return;
+    if (volume < 0.0f) volume = 0.0f;   // 0x0040E1C8; a NaN is kept
+    s->volume.move(volume, frames);
+}
+
+void SoundPlayer::set_track_volume(SoundRef ref, uint32_t mask, float volume, int32_t frames) {
+    Sound* s = find_sound(ref);
+    if (!s || !s->stream) return;
+    if (volume < 0.0f) volume = 0.0f;   // 0x0040ECEC
+    const uint32_t m = mask & s->tracks;   // 0x0040ECE8: only the tracks the stream has
+    for (int t = 0; t < 4; t++)
+        if (m & (1u << t)) s->track[t].move(volume, frames);
+}
+
+float SoundPlayer::gain(SoundRef owner, int track) const {
+    const Sound* s = find_sound(owner);
+    if (!s) return 1.0f;
+    // 0x0040D698: the player's volume, then the volume ramp, then the fade, multiplied in that order (the stream's track
+    // ramp after, 0x0040EC00).
+    float g = s->player_volume;
+    g = s->volume.value() * g;
+    g = s->fade.value() * g;
+    if (s->stream && track >= 0 && track < 4) g = s->track[track].value() * g;
+    return g;
+}
+
+void SoundPlayer::apply_gain(Playing& p) {
+    for (size_t i = 0; i < p.voices.size(); i++) {
+        const int v = p.voices[i];
+        if (!mixer_->allocated(v)) continue;
+        const int track = i < p.voice_track.size() ? p.voice_track[i] : 0;
+        mixer_->set_volume(v, p.scale * gain(p.owner, track));
+    }
+}
+
+void SoundPlayer::end_sound(SoundRef ref) {
+    for (size_t i = 0; i < seqs_.size();) {
+        if (seqs_[i]->owner != ref) { i++; continue; }
+        seqs_[i]->seq.stop();
+        seqs_.erase(seqs_.begin() + (long)i);
+    }
+    for (size_t i = 0; i < playing_.size();) {
+        if (playing_[i].owner != ref) { i++; continue; }
+        for (int v : playing_[i].voices) mixer_->free_voice(v);
+        playing_.erase(playing_.begin() + (long)i);
+    }
+    for (size_t i = 0; i < sounds_.size(); i++)
+        if (sounds_[i].ref == ref) {
+            sounds_.erase(sounds_.begin() + (long)i);
+            ended_.push_back(ref);
+            return;
+        }
+}
+
+void SoundPlayer::update() {
+    std::vector<SoundRef> done;
+    for (Sound& s : sounds_) {
+        // 0x0040D8C8 (and 0x0040ED7C's tracks for a stream): each ramp one step.
+        s.fade.step();
+        s.volume.step();
+        if (s.stream)
+            for (int t = 0; t < 4; t++)
+                if (s.tracks & (1u << t)) s.track[t].step();
+    }
+    for (Playing& p : playing_)
+        if (p.owner) apply_gain(p);
+    for (const Sound& s : sounds_) {
+        // 0x0040DE90: a stop's fade that has reached its frames ends the sound.
+        if (s.stopping && s.fade.count >= s.fade.frames) { done.push_back(s.ref); continue; }
+        // A sound with nothing left playing has ended on its own.
+        bool any = false;
+        for (const Playing& p : playing_) {
+            if (p.owner != s.ref) continue;
+            for (int v : p.voices) any = any || (mixer_->allocated(v) && mixer_->busy(v));
+        }
+        for (const auto& q : seqs_) any = any || q->owner == s.ref;
+        if (!any) done.push_back(s.ref);
+    }
+    for (SoundRef r : done) end_sound(r);
+}
+
+std::vector<SoundRef> SoundPlayer::take_ended() {
+    std::vector<SoundRef> out;
+    out.swap(ended_);
+    return out;
+}
+
+float SoundPlayer::loudness(SoundRef ref) const { return find_sound(ref) ? gain(ref, -1) : 0.0f; }
+
+void SoundPlayer::set_player_volume(SoundRef ref, float volume) {
+    if (Sound* s = find_sound(ref)) s->player_volume = volume;
+}
+
+float SoundPlayer::track_volume(SoundRef ref, int track) const {
+    const Sound* s = find_sound(ref);
+    return s && track >= 0 && track < 4 ? s->track[track].value() : 0.0f;
+}
+
+uint32_t SoundPlayer::track_mask(SoundRef ref) const {
+    const Sound* s = find_sound(ref);
+    return s ? s->tracks : 0;
 }
 
 }  // namespace albw_audio

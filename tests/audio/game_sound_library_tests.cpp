@@ -8,6 +8,7 @@
 //   game_sound_library_tests info         the archive's info block body, in hex
 //   game_sound_library_tests sounds       ids from stdin (hex, one a line): "<player id> <user parameter>" for each
 //   game_sound_library_tests kind2        an open from memory, which stops the program (exit 90)
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -21,6 +22,7 @@
 #include "../../src/game/sound/sound_effects.h"
 #include "../../src/game/sound/sound_parts.h"
 #include "../../src/platform/audio/game_sound_library.h"
+#include "../../src/platform/audio/ctr_wave.h"
 #include "../../src/platform/audio/mixer/mixer.h"
 #include "../../src/platform/fs/romfs.h"
 #include "../native/quiet_faults.h"
@@ -283,6 +285,247 @@ static void test_gamesound_system() {
     CHECK(!missing.lib.startSound3D(manager, nullptr, 0), "and refused without one");
 }
 
+// The sound tables from the player's code.bin (ALBW_CODE_BIN), which every sound the player starts needs.
+static bool useTables(GameSoundLibrary& lib) {
+    const char* path = std::getenv("ALBW_CODE_BIN");
+    FILE* file = path ? std::fopen(path, "rb") : nullptr;
+    if (!file)
+        return false;
+    std::vector<uint8_t> code(8u << 20);
+    code.resize(std::fread(code.data(), 1, code.size(), file));
+    std::fclose(file);
+    return lib.setSequenceTablesFromCode(code.data(), code.size());
+}
+
+// One logic step as the program makes it (src/app/main.cpp): the library's update, then the DSP frames a 60 Hz step owes
+// at 32,728 Hz (3 or 4, counted from the steps taken). The largest sample the frames held.
+static int g_step = 0;
+static int stepPeak(GameSoundLibrary& lib) {
+    lib.update();
+    const int64_t before = int64_t(g_step) * 32728 / (60 * kFrameSamples), after = int64_t(g_step + 1) * 32728 / (60 * kFrameSamples);
+    ++g_step;
+    int peak = 0;
+    int16_t lr[2 * kFrameSamples];
+    for (int64_t i = before; i < after; ++i) {
+        lib.mixFrame(lr);
+        for (int16_t x : lr)
+            peak = std::max(peak, std::abs(int(x)));
+    }
+    return peak;
+}
+
+// A sound of the archive's of `kind`: a stream with two or three tracks (so a mask can name one it does not have) and a
+// looping file, or a wave that does not loop
+// and lasts under a second. 0xFFFFFFFF when none.
+static uint32_t pickSound(SoundKind kind) {
+    for (size_t i = 0; i < g_csar.sounds().size(); ++i) {
+        const CsarSound& s = g_csar.sounds()[i];
+        if (s.kind != kind || s.volume == 0)
+            continue;
+        if (kind == SoundKind::Stream) {
+            std::vector<uint8_t> bytes;
+            WaveInfo w;
+            if (s.tracks.size() >= 2 && s.tracks.size() <= 3 && s.file_id < g_csar.files().size() &&
+                readGameFile(std::string("rom:/World/Sound/") + g_csar.files()[s.file_id].path, &bytes) &&
+                cstm_read(bytes.data(), bytes.size(), &w) == WaveStatus::Ok && w.loop)
+                return (uint32_t(kItemSound) << 24) | uint32_t(i);
+            continue;
+        }
+        CsarWaveRef r;
+        CsarFileView v;
+        WaveInfo w;
+        if (g_csar.resolve_wave(s, &r) && g_csar.wave_view(r, &v) && cwav_read(v.data, v.size, &w) == WaveStatus::Ok &&
+            !w.loop && w.sample_rate > 0 && w.sample_count > w.sample_rate / 10 && w.sample_count < w.sample_rate &&
+            w.encoding == WaveEncoding::DspAdpcm)
+            return (uint32_t(kItemSound) << 24) | uint32_t(i);
+    }
+    return 0xFFFFFFFFu;
+}
+
+// nw::snd's start, stop, fades and stream track volumes (docs/sound.md, "The library on the PC") through the player, on
+// the dump's own sounds: the handles, the ramps' values, the frames a fade-out takes, and the mixed samples.
+static void test_gamesound_play() {
+    // nw::snd's MoveValue (0x00111EA8): a straight line, the target once the frames are reached
+    Ramp r;
+    CHECK(r.value() == 1.0f, "a ramp starts at 1");
+    r.move(0.5f, 10);
+    for (int i = 0; i < 5; ++i)
+        r.step();
+    CHECK(r.value() == (0.5f - 1.0f) * 5.0f / 10.0f + 1.0f, "halfway: origin + (target - origin) * count / frames");
+    for (int i = 0; i < 20; ++i)
+        r.step();
+    CHECK(r.count == 10 && r.value() == 0.5f, "and it stops at the target");
+
+    Opened o;
+    CHECK(useTables(o.lib), "the sound tables from code.bin");
+    snd::Part10B64C archivePlayer(0);
+    snd::PlayerSetup setup{};
+    setup.archive = true;
+    o.lib.setUpPlayer(archivePlayer, setup);
+    snd::Part10C428 actor;
+    const uint32_t stream = pickSound(SoundKind::Stream), wave = pickSound(SoundKind::Wave);
+    CHECK(stream != 0xFFFFFFFFu && wave != 0xFFFFFFFFu, "the archive has a looping stream of tracks and a short wave");
+    if (stream == 0xFFFFFFFFu || wave == 0xFFFFFFFFu)
+        return;
+    const SoundPlayer* p = o.lib.player();
+    CHECK(p != nullptr, "the archive player's sounds play through a player of our own");
+    if (!p)
+        return;
+
+    // a stream started through a handle plays, and its volume moves as the ramp does
+    snd::SoundHandle h;
+    CHECK(o.lib.startSound(actor, h, stream, nullptr) == 0 && h.attached(), "a stream starts, its handle holding it");
+    CHECK(o.lib.soundId(*h.sound) == stream && o.lib.soundsHeld() == 1 && p->sounds() == 1, "the sound's id; one held");
+    int peak = 0;
+    for (int i = 0; i < 60; ++i)
+        peak = std::max(peak, stepPeak(o.lib));
+    CHECK(peak > 64, "a second of it is heard in the mixed samples");
+    snd::LibrarySound* first = h.sound;
+    const SoundRef ref = o.lib.playerSound(*first);
+    o.lib.setVolume(*first, 0.5f, 10);
+    for (int i = 0; i < 5; ++i)
+        stepPeak(o.lib);
+    // the sound's player is the archive's first or another: its volume is 1 until the game sets it
+    CHECK(p->loudness(ref) == (0.5f - 1.0f) * 5.0f / 10.0f + 1.0f, "five frames into a ten-frame move to 0.5");
+    for (int i = 0; i < 5; ++i)
+        stepPeak(o.lib);
+    CHECK(p->loudness(ref) == 0.5f, "there after ten");
+    o.lib.setVolume(*first, -1.0f, 0);
+    stepPeak(o.lib);
+    CHECK(p->loudness(ref) == 0.0f, "below 0 is 0");
+    int quiet = 0;
+    for (int i = 0; i < 3; ++i)
+        quiet = std::max(quiet, stepPeak(o.lib));
+    CHECK(quiet == 0, "and silent in the mixed samples");
+    o.lib.setVolume(*first, 1.0f, 0);
+
+    // the stream's tracks: only those it has move, each on its own ramp
+    snd::StreamSoundHandle sh;
+    o.lib.attachStream(sh, h);
+    CHECK(sh.sound == first, "a stream handle holds the stream");
+    snd::StreamSoundHandle sh2;
+    o.lib.attachStream(sh2, h);
+    CHECK(sh2.sound == first && sh.sound == nullptr, "a second stream handle takes it: the first lets go");
+    o.lib.detachStream(sh2);
+    CHECK(sh2.sound == nullptr, "let go (0x00409B8C)");
+    o.lib.attachStream(sh, h);
+    snd::SoundHandle notStream;
+    snd::StreamSoundHandle sw;
+    CHECK(o.lib.startSound(actor, notStream, wave, nullptr) == 0, "a wave beside it");
+    o.lib.attachStream(sw, notStream);
+    CHECK(sw.sound == nullptr, "a wave is no stream: the stream handle holds none");
+    o.lib.stopSound(*notStream.sound, 0);
+    const uint32_t tracks = p->track_mask(ref);
+    const size_t n = std::min<size_t>(4, g_csar.sounds()[item_index(stream)].tracks.size());
+    CHECK(tracks == (1u << n) - 1u, "its tracks as a mask, from its entry in the archive");
+    o.lib.setTrackVolume(*sh.sound, ~tracks, 0.0f, 0);   // track 3 at least, which it does not have
+    stepPeak(o.lib);
+    bool none = true;
+    for (int t = 0; t < 4; ++t)
+        none = none && p->track_volume(ref, t) == 1.0f;
+    CHECK(none, "a mask of tracks it does not have moves none");
+    o.lib.setTrackVolume(*sh.sound, 2, 0.25f, 4);
+    for (int i = 0; i < 2; ++i)
+        stepPeak(o.lib);
+    CHECK(p->track_volume(ref, 1) == (0.25f - 1.0f) * 2.0f / 4.0f + 1.0f && p->track_volume(ref, 0) == 1.0f,
+          "track 1 halfway to 0.25, track 0 left alone");
+    o.lib.setTrackVolume(*sh.sound, tracks, 0.0f, 0);
+    stepPeak(o.lib);
+    quiet = 0;
+    for (int i = 0; i < 3; ++i)
+        quiet = std::max(quiet, stepPeak(o.lib));
+    CHECK(quiet == 0, "every track at 0: silent");
+    o.lib.setTrackVolume(*sh.sound, tracks, 1.0f, 0);
+    peak = 0;
+    for (int i = 0; i < 10; ++i)
+        peak = std::max(peak, stepPeak(o.lib));
+    CHECK(peak > 64, "back to 1: heard again");
+
+    // a stop with a fade: the sound ends on the update its fade reaches 0, and both handles let go then
+    o.lib.stopSound(*first, 30);
+    for (int i = 0; i < 29; ++i)
+        stepPeak(o.lib);
+    CHECK(h.sound == first && sh.sound == first && p->loudness(ref) > 0.0f, "held for 29 frames of a 30-frame fade");
+    stepPeak(o.lib);
+    CHECK(!h.attached() && sh.sound == nullptr && o.lib.soundsHeld() == 0 && p->sounds() == 0, "let go on the 30th");
+    CHECK(stepPeak(o.lib) == 0, "and nothing is heard after");
+
+    // a stop partway through a fade: its frames are the new frames times where the fade is (0x001110EC)
+    CHECK(o.lib.startSound(actor, h, stream, nullptr) == 0, "started again");
+    o.lib.stopSound(*h.sound, 20);
+    for (int i = 0; i < 10; ++i)
+        stepPeak(o.lib);
+    o.lib.stopSound(*h.sound, 20);   // the fade at 0.5: 10 more frames
+    for (int i = 0; i < 9; ++i)
+        stepPeak(o.lib);
+    CHECK(h.attached(), "held 9 frames into the second stop");
+    stepPeak(o.lib);
+    CHECK(!h.attached(), "and let go on the 10th");
+
+    // a stop with no fade, and a prepared sound never started, end at once
+    CHECK(o.lib.startSound(actor, h, stream, nullptr) == 0, "started a third time");
+    o.lib.stopSound(*h.sound, 0);
+    CHECK(!h.attached() && o.lib.soundsHeld() == 0 && p->sounds() == 0, "a stop with no fade lets go at once");
+    CHECK(o.lib.prepareSound(actor, h, wave, nullptr) == 0 && h.attached() && p->sounds() == 0,
+          "a prepared sound is held but not playing");
+    o.lib.stopSound(*h.sound, 30);
+    CHECK(!h.attached() && o.lib.soundsHeld() == 0, "stopped before its start: let go at once (0x001110D8)");
+
+    // a wave that does not loop ends on its own, and its handle lets go
+    CHECK(o.lib.startSound(actor, h, wave, nullptr) == 0 && h.attached(), "a short wave starts");
+    int steps = 0;
+    while (h.attached() && steps < 120) {
+        stepPeak(o.lib);
+        ++steps;
+    }
+    CHECK(!h.attached() && steps > 3 && steps < 70, "it ends by itself within its second, its handle let go");
+
+    // a held sound: kept while the game holds it each frame, ended two updates after it stops (0x0040DBD8)
+    CHECK(o.lib.holdSound(nullptr, h, stream) == 0 && h.attached(), "a hold starts the sound");
+    for (int i = 0; i < 10; ++i) {
+        stepPeak(o.lib);
+        o.lib.holdSound(nullptr, h, stream);
+    }
+    CHECK(h.attached() && o.lib.soundsHeld() == 1, "held while the game holds it, the same sound");
+    stepPeak(o.lib);
+    CHECK(h.attached(), "one update after the last hold: still there (its count run down to 0)");
+    stepPeak(o.lib);
+    CHECK(!h.attached() && o.lib.soundsHeld() == 0, "the next: let go");
+
+    // the player's sounds stopped together (0x00407AB8), through the sound player its entry names
+    CHECK(o.lib.startSound(actor, h, stream, nullptr) == 0, "started once more");
+    const uint32_t onPlayer = item_index(g_csar.sounds()[item_index(stream)].player_id);
+    CHECK(onPlayer < archivePlayer.playerCount, "on one of the archive's players");
+    if (onPlayer < archivePlayer.playerCount) {
+        archivePlayer.players[onPlayer].setVolume(0.5f);
+        stepPeak(o.lib);
+        CHECK(p->loudness(o.lib.playerSound(*h.sound)) == 0.5f, "the sound player's volume is in its loudness");
+        o.lib.stopAllSounds(archivePlayer.players[(onPlayer + 1) % archivePlayer.playerCount], 0);
+        CHECK(archivePlayer.playerCount == 1 || h.attached(), "another player's stop leaves it");
+        o.lib.stopAllSounds(archivePlayer.players[onPlayer], 0);
+        CHECK(!h.attached(), "its own player's stop ends it");
+    }
+
+    // refusals: not a sound, and no mixer to play through
+    CHECK(o.lib.startSound(actor, h, stream & 0xFFFFFF, nullptr) == 3 && !h.attached(),
+          "an id that is not a sound: 3 (0x0040B1A4)");
+    snd::Part10CAAC data;
+    snd::Archive1097A4 holder;
+    holder.path.str = kPath;
+    GameSoundLibrary silent(readGameFile, nullptr, nullptr);
+    silent.openArchive(data, 1, holder, nullptr);
+    CHECK(silent.open() && silent.player() == nullptr && silent.startSound(actor, h, stream, nullptr) == 0xB && !h.attached(),
+          "no mixer: the archive opens, a start is refused with 0xB (0x0040A9CC)");
+    // a start past the stream's end: refused by the player, so the sound ends at the next update
+    snd::SoundStartInfo past;
+    past.m00 = 1;
+    past.m04 = 2;
+    past.m08 = 0x7FFFFFFF;
+    CHECK(o.lib.startSound(actor, h, stream, &past) == 0 && h.attached(), "a start offset in samples is taken");
+    stepPeak(o.lib);
+    CHECK(!h.attached(), "past the end it plays nothing and lets go at the update");
+}
+
 static int dumpInfo() {
     auto u16 = [&](size_t at) { return uint32_t(g_bytes[at] | g_bytes[at + 1] << 8); };
     auto u32 = [&](size_t at) { return u16(at) | u16(at + 2) << 16; };
@@ -350,7 +593,7 @@ int main(int argc, char** argv) {
     static const T tests[] = {
         {"gamesound_open", test_gamesound_open},       {"gamesound_players", test_gamesound_players},
         {"gamesound_heap", test_gamesound_heap},       {"gamesound_effects", test_gamesound_effects},
-        {"gamesound_system", test_gamesound_system},
+        {"gamesound_system", test_gamesound_system},   {"gamesound_play", test_gamesound_play},
     };
     for (const T& t : tests) {
         bool want = argc < 2;

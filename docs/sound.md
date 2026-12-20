@@ -1356,8 +1356,8 @@ sound start-up is ALBW-117's.
 |---|---|---|
 | the open (`0x004959A8` kind 1, `0x00495834` kind 3, by the holder's path) | the dump's file at the path after `rom:`, read with our reader; a path not in the dump, or bytes that are not an archive, leave none open | gamesound_open |
 | the open from memory (`0x00495B14`, kind 2) | stops as not ported (the game opens by path) | gamesound_kind2 |
-| a sound started on an actor (`0x004090E0`, `0x004090A0`), and an item's label (`0x0056CAD4`), asked for only once a start succeeded | stops as not ported: playing the game's sounds through our sound player is a later story (ALBW-178) | not run (a stop) |
-| a sound's id, its virtual +0x14, its stop (`0x001110BC`), a stream handle made from it (`0x00409BC8`), its tracks' volume (`0x0040ECC8`), the stream handle let go (`0x00409B8C`), its start of a prepared sound (`0x0040D80C`), command 0x0B (`0x0040D864`), its +0xE4 (`0x0040D8C0`), its pause (`0x0040DA3C`), a stream's info (`0x0056A1A4`) | stop as not ported; with no start there is never a sound to ask about | not run (a stop) |
+| a sound prepared or started on an actor (`0x004090E0`, `0x004090A0`), held (`0x00409100`), a prepared sound's start (`0x0040D80C`), its auto-stop count (`0x0040D9C8`), its id, its virtual +0x14, its stop (`0x001110BC`), its volume (`0x0040E1BC`), a stream handle made from it and let go (`0x00409BC8`, `0x00409B8C`), its tracks' volume (`0x0040ECC8`) | played through our sound player: "The sounds played (ALBW-178)", below | gamesound_play |
+| an item's label (`0x0056CAD4`), command 0x0B (`0x0040D864`), the sound's +0xD0, +0xD8, +0xDC and +0xE4 (`0x0040D5E4`, `0x0040D5EC`, `0x0040E1B0`, `0x0040D8C0`), its pause (`0x0040DA3C`), a stream's info and position (`0x0056A1A4`, `0x0056A1C0`), a start offset of a kind other than samples | stop as not ported: what each sets in nw::snd is not read yet | not run (a stop) |
 | whether there is an archive (`0x0057F260`), whether it is available (`0x00569658`) | whether one is open | gamesound_open |
 | an item's id by name (`0x0056D3E4`) | the reader's `find` | sound_archive_ids (every name, against the original), gamesound_open |
 | a sound's player and user parameter (`0x005883B0`, `0x00588174`) | the sound's info: its player id, its optional value 31; -1 and 0 as the original for ids that are not sounds | gamesound_info (every sound and ids beside them, against the original's reads in Unicorn) |
@@ -1367,7 +1367,7 @@ sound start-up is ALBW-117's.
 | nw::snd's and nn::snd's start, master volume, output mode (`0x00408030`, `0x003DE268`, `0x003DDB5C`, `0x003DE120`, `0x004102BC`) | the start opens the audio device; the volume goes to the mixer; the mode is stereo (1) | gamesound_system, gamesound_effects |
 | every size the library asks for (`0x00408468`, `0x0040854C`, `0x0056A0D0`, `0x00569F3C`, `0x0056A0A0`, `0x00408F50`) | 0x20 bytes: ours keep their own memory (docs/fixes.md) | gamesound_system |
 | the 3D manager's start (`0x00408EC4`) | taken when an archive is open | gamesound_system |
-| a sound player's sounds stopped (`0x00407AB8`) | nothing: no sound of the game's plays through the library yet | - |
+| a sound player's sounds stopped (`0x00407AB8`) | each sound whose archive entry names that player stopped as `0x001110BC` | gamesound_play |
 
 **The sound heap's sections** (`0x0041DB40` to `0x0041DCF0`): the frame heap is made with one section (`0x0041DB84`); a
 save records the state, pushes a section and answers the count less one (`0x0041DCAC`: 1 the first time), or -1 when
@@ -1382,3 +1382,50 @@ with the audio heap in r2. The heap's constructor (`0x00494510`) takes a size of
 0x20 alignment, less 0x20 (its slot +0x3C, then `0x0010CEE0`), after the 0x30 bytes of the heap object itself
 (`0x0010CF28`). Ours does the same from the game's heap (gamesound_heap), so the audio heap is left as on the 3DS.
 
+### The sounds played (ALBW-178)
+
+The game's sounds play through our sound player (`src/platform/audio/sound_player.h`, `start_item` and the calls after
+it), which the library makes over the archive when it opens it, with the game's mixer and no effects of its own (the
+game's start-up sets them). The library keeps one record per sound the game holds, nw::snd's BasicSound as far as the
+game sees it: its item, the player's sound, the one handle and the one stream handle attached to it, and its auto-stop
+count. What nw::snd does was read from the binary where named; the rest is marked.
+
+- **Ramps.** A sound's volume, its fade and each of a stream's four track volumes are nw::snd's MoveValue<float, int>
+  (origin, target, frames, count): `0x00111EA8` reads it as the target once the count reaches the frames, else
+  origin + (target - origin) * count / frames in that order; `0x0040E1BC` and `0x0040ECC8` set one from where it is now,
+  below 0 taken as 0 (a NaN kept). `Ramp` in `sound_player.h` is that.
+- **The update** (`0x0040BE08`, SoundArchivePlayer::Update, which the game calls once a frame from `0x0048ECF4`, not
+  ported): per sound (`0x0040DB4C`), a held sound's auto-stop count runs down, and at 0 the sound shuts down at once
+  (`0x0040DBD8`, `0x0040DC2C`); then the fade, the volume and (for a stream, `0x0040ED7C`) the tracks it has each step
+  (`0x0040D8C8`); then the loudness goes to the voices; then a stopping sound whose fade count has reached its frames
+  shuts down (`0x0040DE90`). The program (`src/app/main.cpp`) makes the update once per logic step from the clock's
+  refresh hook, before the step's DSP frames are mixed; on the 3DS the game's own call comes in its frame's audio task,
+  so within a step the order against the game's other work is not the 3DS's (at most one frame apart).
+- **Loudness** (`0x0040D65C`): the sound's player's volume (its +0x3C), times the volume ramp, times the fade, in that
+  order; a stream's track ramp multiplies the voices of that track. The archive's own volume for the sound (and a stream
+  track's) is applied as before (`build` in `sound_player.cpp`). nw::snd's other factors there (+0xC4, the pause fade
+  +0x74, +0x84, +0x30, +0x58) are 1 here: the game's ported code sets none of them (the calls that would stop as not
+  ported).
+- **Stop** (`0x001110BC`): with no fade, or on a sound prepared but not started (its +0x94 and +0x95 clear), the sound
+  shuts down at once; otherwise its fade moves to 0 over the frames times where the fade is now (converted as
+  vcvt.s32.f32 converts, truncated), so a stop during a fade-out takes the rest of it at the new rate.
+- **Handles.** A shut-down sound lets go of its handle and stream handle; a prepare lets go of what the handle held
+  before (nw::snd's setup, `0x0040A818`, calls `0x00407A24` on a handle that holds a sound); a stream handle attached to a sound replaces the one before
+  (`0x00409BC8`).
+- **Prepare and start.** A prepare records the sound; the start (`0x0040D80C`) plays it. A start the player refuses (a
+  file missing, no voice, a start offset past the end) leaves the sound to shut down at the next update. A start offset
+  in samples (the start info's flag bit 0 and type 2, as `0x00258F5C` fills it, the music's resume point) starts a wave
+  or a stream that many samples in, decoding ADPCM from the start so the decoder's history is right there; a start inside
+  the loop plays to the end once, then loops. The start answer's refusals are nw::snd's setup's (`0x0040A7EC`): 3 when the
+  archive has no sound info for the id (`0x0040B1A4`, after `0x00569710` fails), and 0xB with no archive or one not
+  available (`0x0040A9CC`), which the library answers when it has no player (no mixer). The game's code tests the answer
+  against 0, and one entry keeps it capped at 0x15.
+- **Not here yet:** the actor's and players' limits on how many sounds play at once, and the sound's priority (every
+  sound plays until the mixer runs out of voices, which takes back the oldest); the pause; the sound's other parameters
+  (+0xD0, +0xD8, +0xDC, +0xE4).
+
+gamesound_play runs it on the dump's own archive: a looping stream of two or more tracks and a short wave that does not
+loop, chosen from the archive. It checks the ramps' values against the formula, the frames a fade-out takes (30 for 30,
+and 10 for a stop of 20 frames halfway through a fade), the handles letting go, a held sound ending two updates after
+its last hold, the player's volume in the loudness, a player's stop, the refusals, and the mixed samples: heard while
+playing, silent at volume 0 or with every track at 0, and silent once stopped.

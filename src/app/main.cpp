@@ -60,8 +60,8 @@ int main() {
     // The player's dump (ALBW_DUMP): the game's tables from its code.bin, its files from its RomFS.
     const char* dumpEnv = SDL_getenv("ALBW_DUMP");
     const std::string dump = dumpEnv ? dumpEnv : "";
+    std::vector<uint8_t> code;
     {
-        std::vector<uint8_t> code;
         std::string whyCode;
         if (albw_fs::load_code_bin(dump, "", &code, &whyCode) == albw_fs::CodeBinStatus::Ok)
             albw::loadGameTables(code.data(), code.size());
@@ -95,13 +95,23 @@ int main() {
             output.open();
     });
     albw::sound::setSoundLibrary(&sound);
+    // The sound tables every sound needs (envelopes, decibel gains, pan curves) come from the same code.bin.
+    if (!sound.setSequenceTablesFromCode(code.data(), code.size()))
+        std::fprintf(stderr, "sound: the sound tables could not be read from code.bin; no sound will play\n");
     albw_clock::GameClock clock(albw_clock::ClockConfig(), albw_ctr::startUpTickOrigin(SDL_GetTicksNS()));
     albw_ctr::installHost(&clock);
     // Each logic step is one 3DS refresh: both screens' vblanks counted, as the GPU's interrupts count them
-    // (0x006020AC, 0x006020F0); the main loop's door reads them (0x005FF6E4).
-    clock.set_refresh_hook([](uint64_t) {
+    // (0x006020AC, 0x006020F0); the main loop's door reads them (0x005FF6E4). The sound library's update runs once a step
+    // (the game's own call, 0x0048ECF4, is not ported), then the DSP frames the step owes are mixed and sent out.
+    clock.set_refresh_hook([&sound, &output](uint64_t) {
         albw::gpu::countVBlank(0);
         albw::gpu::countVBlank(1);
+        sound.update();
+        int16_t lr[2 * albw_audio::kFrameSamples];
+        for (int i = output.frames_owed_this_step(); i > 0; i--) {
+            sound.mixFrame(lr);
+            output.submit_frame(lr);
+        }
     });
     albw::StartUp made = albw::runStartUp();
     std::printf("main's start-up ran; the framework was %s\n", made.framework ? "made" : "not made");

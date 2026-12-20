@@ -10,6 +10,7 @@
 
 #include "csar.h"
 #include "game/sound/sound_library.h"
+#include "sound_player.h"
 
 namespace albw_audio {
 
@@ -114,6 +115,24 @@ public:
     // 0x0041E178 on the sound heap: not yet called by the game's ported code (docs/sound.md, "The sound heap's level").
     void loadHeapState(albw::sound::Part10B64C& player, int32_t level);
 
+    // The sound tables the player needs for every sound (sound_player.h): from the player's own code.bin, or given (a test).
+    // Until set, a start is refused.
+    bool setSequenceTablesFromCode(const uint8_t* code, size_t size);
+    void setSequenceTables(const SeqTables& tables);
+    // nw::snd's SoundArchivePlayer::Update (0x0040BE08), once per game frame: each held sound's auto-stop count (0x0040DBD8),
+    // then the player's update, and the handles of the sounds that ended let go. The game's own call (0x0048ECF4) is not
+    // ported: the program makes it once per logic step (src/app/main.cpp).
+    void update();
+    // One DSP frame (160 stereo samples, left and right) mixed into `lr`: the sequences advance a frame, then the mixer runs.
+    // Silence when there is no mixer.
+    void mixFrame(int16_t* lr);
+    // The player the game's sounds play through (null before the archive is open, or with no mixer): for the tests.
+    const SoundPlayer* player() const { return player_.get(); }
+    // The player's sound a held sound plays as (0 while only prepared): for the tests.
+    SoundRef playerSound(const albw::sound::LibrarySound& sound) const;
+    // The sounds the game holds now (started or prepared, not yet ended).
+    size_t soundsHeld() const { return sounds_.size(); }
+
     // What the game has made of it, for the tests and the program's report.
     bool open() const { return open_; }
     const std::string& openError() const { return error_; }
@@ -140,6 +159,16 @@ private:
     std::vector<uint32_t> refused_;
     bool systemStarted_ = false;
     int32_t outputMode_ = 0;
+    std::string soundFolder_;   // the archive's folder in the game's paths, where its streams are
+    std::unique_ptr<SoundPlayer> player_;
+    SeqTables tables_;
+    bool haveTables_ = false;
+    std::vector<std::unique_ptr<albw::sound::LibrarySound>> sounds_;
+    // The prepare 0x004090E0 makes through the actor (which the library on the PC does not read).
+    uint8_t prepare(albw::sound::SoundHandle& handle, uint32_t id, const albw::sound::SoundStartInfo* info);
+    albw::sound::LibrarySound* find(albw::sound::LibrarySound& sound);
+    void release(albw::sound::LibrarySound* sound);
+    static bool giveStream(void* user, const std::string& path, std::vector<uint8_t>* out);
 };
 
 }  // namespace albw_audio
