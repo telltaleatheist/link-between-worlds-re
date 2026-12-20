@@ -8801,10 +8801,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002D8484	7968	unmatched		player	string: SE_PL_EVENT_SWORD_UP_SAGE_PLACE (1)						
 002DA3A4	276	unmatched		player	sandwich: 2 unlabelled between 002D8484 and 002DA530						
 002DA4B8	120	honest	src/work7/ds3/func_002DA4B8.cpp	player	sandwich: 2 unlabelled between 002D8484 and 002DA530				layout		
-002DA530	792	unmatched		player	string: SE_PL_OPEN_DOOR_NG (1)						
-002DA848	1372	unmatched		player	vtable: 1 labelled in its table(s) agree						
-002DADA4	96	honest	src/work8/lead/matched_1020/002DADA4_replace_flags_1128.c	player	sandwich: 2 unlabelled between 002DA848 and 002DAE08				casts		
-002DAE04	4	honest	src/work8/audit_reloc/fix/src/002DAE04.cpp	player	sandwich: 2 unlabelled between 002DA848 and 002DAE08				free		
+002DA530	792	unmatched		player	string: SE_PL_OPEN_DOOR_NG (1)	src/game/player/action_door.cpp albw::player::DoorAction::enter	link_door_enter				
+002DA848	1372	unmatched		player	vtable: 1 labelled in its table(s) agree	src/game/player/action_door.cpp albw::player::DoorAction::frame	link_door_open,link_door_move				
+002DADA4	96	honest	src/work8/lead/matched_1020/002DADA4_replace_flags_1128.c	player	sandwich: 2 unlabelled between 002DA848 and 002DAE08	src/game/player/action_door.cpp albw::player::DoorAction::DoorAction	link_door_enter		casts		
+002DAE04	4	honest	src/work8/audit_reloc/fix/src/002DAE04.cpp	player	sandwich: 2 unlabelled between 002DA848 and 002DAE08	src/game/player/action_door.cpp albw::player::DoorAction::~DoorAction	link_door_enter		free		
 002DAE08	1496	unmatched		player	string: SE_PL_DOWN_START (1)						
 002DB3E0	1812	unmatched		player	vtable: 1 labelled in its table(s) agree						
 002DBAF4	168	unmatched		player	sandwich: 7 unlabelled between 002DB3E0 and 002DCAE4						

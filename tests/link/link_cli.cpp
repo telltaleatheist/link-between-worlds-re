@@ -828,6 +828,7 @@ public:
     }
     bool isActorType726A64(FoundActor* a) override { return word("actorType0", S{w.name(a), "@726A64"}) != 0; }
     bool isActorType726954(FoundActor* a) override { return word("actorType0", S{w.name(a), "@726954"}) != 0; }
+    bool isActorType7260C8(FoundActor* a) override { return word("actorType0", S{w.name(a), "@7260C8"}) != 0; }
     uint32_t actorAction(FoundActor* a, uint32_t* out) override {
         return uint32_t(word("actorAction", S{w.name(a), w.name(out)}));
     }
@@ -961,7 +962,8 @@ void addMachine(World& w, MachineHost& host) {
                                       LINK_FIELD(Model, "mFC", 'f', mFC)});
     w.types["Actor"] = plain<FoundActor>({LINK_FIELD(FoundActor, "m50", 'u', m50), LINK_FIELD(FoundActor, "m2CC", 'u', m2CC),
                                           LINK_FIELD(FoundActor, "m3D0", 'f', m3D0[0]), LINK_FIELD(FoundActor, "m3D4", 'f', m3D0[1]),
-                                          LINK_FIELD(FoundActor, "m3D8", 'f', m3D0[2]), LINK_FIELD(FoundActor, "m4A9", 'b', m4A9)});
+                                          LINK_FIELD(FoundActor, "m3D8", 'f', m3D0[2]), LINK_FIELD(FoundActor, "m3E8", 'u', m3E8),
+                                          LINK_FIELD(FoundActor, "m494", 'b', m494), LINK_FIELD(FoundActor, "m4A9", 'b', m4A9)});
     w.types["P610"] = plain<Player610>({LINK_FIELD(Player610, "m10", 'b', m10), LINK_FIELD(Player610, "m18", 'p', m18)});
     w.types["Rail"] = plain<Rail>({LINK_FIELD(Rail, "m20", 'u', m20), LINK_FIELD(Rail, "m28", 'p', m28)});
     w.types["RailPt"] = plain<RailPoint>({LINK_FIELD(RailPoint, "m18", 'f', m18[0]), LINK_FIELD(RailPoint, "m1C", 'f', m18[1]),
@@ -1039,6 +1041,12 @@ void addMachine(World& w, MachineHost& host) {
              KIND_FIELD(BowAction, "k5m78", 'f', m78), KIND_FIELD(BowAction, "k5m7C", 'f', m7C),
              KIND_FIELD(BowAction, "k5m80", 'f', m80), KIND_FIELD(BoomerangAction, "k10m70", 'u', m70),
              KIND_FIELD(SandRodAction, "k12m70", 'u', m70),
+             KIND_FIELD(DoorAction, "k18m70", 'u', m70), KIND_FIELD(DoorAction, "k18m74", 'b', m74),
+             KIND_FIELD(DoorAction, "k18m78", 'u', m78), KIND_FIELD(DoorAction, "k18m7C", 'f', m7C[0]),
+             KIND_FIELD(DoorAction, "k18m80", 'f', m7C[1]), KIND_FIELD(DoorAction, "k18m84", 'f', m7C[2]),
+             KIND_FIELD(DoorAction, "k18m88", 'f', m88[0]), KIND_FIELD(DoorAction, "k18m8C", 'f', m88[1]),
+             KIND_FIELD(DoorAction, "k18m90", 'f', m88[2]), KIND_FIELD(DoorAction, "k18m94", 'b', m94),
+             KIND_FIELD(DoorAction, "k18m98", 'u', m98),
              KIND_FIELD(TalkAction, "k21m70", 'p', rail), KIND_FIELD(TalkAction, "k21m74", 'u', m74),
              KIND_FIELD(TalkAction, "k21m78", 'u', m78), KIND_FIELD(TalkAction, "k21m7C", 'f', m7C[0]),
              KIND_FIELD(TalkAction, "k21m80", 'f', m7C[1]), KIND_FIELD(TalkAction, "k21m84", 'f', m7C[2]),
@@ -1129,9 +1137,10 @@ void addMachine(World& w, MachineHost& host) {
     w.commands["global"] = [&w, &host](const std::vector<std::string>& c) {
         const uint32_t at = uint32_t(std::stoul(c[1], nullptr, 16));
         // the type objects' guards (0x00725B24 for 0x00349CD0 and the Sand Rod; 0x00726A60 and 0x00726950 for
-        // 0x00348558; 0x00726E88 for the bow, 0x007279C0 for the Ice Rod), set: the
+        // 0x00348558; 0x00726E88 for the bow, 0x007279C0 for the Ice Rod, 0x007260C4 for the doors), set: the
         // objects already made
-        if (at == 0x725B24 || at == 0x726A60 || at == 0x726950 || at == 0x726E88 || at == 0x7279C0) return;
+        if (at == 0x725B24 || at == 0x726A60 || at == 0x726950 || at == 0x726E88 || at == 0x7279C0 || at == 0x7260C4)
+            return;
         void* o = w.ref(c[2]);
         if (at == 0x709DF8) albw::Object00709DF8::sInstance = static_cast<albw::Object00709DF8*>(o);
         else if (at == 0x70B728) host.o70B728 = static_cast<Object70B728*>(o);

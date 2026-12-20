@@ -765,6 +765,42 @@ out positive), so its break cannot fail.
 Two departures (docs/fixes.md): the look's place and the rail's height stay 0 where the original reads its stack's
 leftovers (the second 0x00556068 answering no; a rail with no point in room 0x10).
 
+### Doors (ALBW-245)
+
+Kind 18, in `src/game/player/action_door`: OpenDoorSuccess (0x78), OpenDoorFailure (0x79) and DoorMove (0x7A).
+Constructor 0x002DADA4, destructor 0x002DAE04 (the base's), enter 0x002DA530, frame 0x002DA848; +0x18, +0x1C and
++0x20 are the base's. Every function it calls was a host method already.
+
+**Built:** +0x78 Link's way (the Player's +0x3E8), the rest 0. **Entered:** Link's +0x3DC x and z cleared.
+- OpenDoorSuccess and OpenDoorFailure: the door's number from the request's first word (+0x70); Failure plays
+  SE_PL_OPEN_DOOR_NG first. The door, when of the type at 0x00726A64, gives Link's way (+0x78) as its own way (its
+  +0x3E8) turned half round, and the start (+0x88): its place (+0x3D0) plus 0x004D80A4's vector 0.7 along its own
+  way, the vector's y cleared.
+- DoorMove: the door by the number kept (0 when entered straight from another kind), of the same type, gives the end
+  (+0x7C): 3.0 along the turned way, y cleared; +0x94 and +0x98 cleared, +0x78 the turned way. With no door,
+  nothing.
+
+**Each frame, OpenDoorSuccess:** turn to +0x78 at 0.2. When the animation ends (0x0053EDBC): with a door of the type
+at 0x007260C8 whose kind (0x00588BE4) is 0xAE or 0xAF (the words at 0x00693318 and 0x0069331C), DoorMove once
+[0x0070B728]'s +0x44 is free, else nothing; otherwise DoorMove when the door answered 2 (+0x74) and [0x0070B728]'s
++0x44 is free; otherwise Wait or Move by the stick. Before it ends, at frame 10.0 of the animation (0x0053EE40), the
+door (of the type at 0x00726A64) is asked through its vtable +0x50: the answer's low byte is +0x74, and the Player's
++0x620 is cleared. **OpenDoorFailure:** turn at 0.2; Wait or Move when the animation ends.
+
+**DoorMove:** the door (type 0x007260C8) with its +0x494 set marks +0x94. Until then the model plays animation 0 on
+both channels. After: turn at 0.1; the place along the way, from +0x88 to +0x7C, is t = +0x98 times 0x3D888889 (a
+fifteenth, rounded), at most 1.0 as the float's bits compare; when the gap across the ground (x and z) to it is more
+than 0.1, or NaN, Link heads for it (0x004D80EC) at 0.1, else he stands. His speed (+0x38) is the way's sine and
+cosine (0x00115154) times that, its y (+0x3DC's) cleared, then 0x002D5350 (0, 7, the speed). At the place after 15
+frames, Wait or Move; else +0x98 counts on.
+
+**The tests** (test_link_action_door.py): link_door_enter, link_door_open and link_door_move, as the item kinds'
+tests. Coverage on the original's side, measured once over the three: every instruction of the three functions and
+both ways of every condition, but for the two type objects' first making (their guards set). The bits compare of t
+gives what a float compare gives for every value the multiply can make, so its break cannot fail. The places where
+the fifteenth's rounding shows were found by search: the frames 7, 3 and 14 with a door place that puts the gap on
+either side of 0.1.
+
 ### Not checked
 
 - What the kinds stand for in play beyond their states' names, which actors offer which kind, and what +0x5B0 and

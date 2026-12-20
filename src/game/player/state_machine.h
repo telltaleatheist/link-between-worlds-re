@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <variant>
 
+#include "game/player/action_door.h"
 #include "game/player/action_items.h"
 #include "game/player/action_talk.h"
 #include "game/player/action_wait.h"
@@ -73,6 +74,8 @@ struct FoundActor {
     uint32_t m50 = 0;    // +0x50
     uint32_t m2CC = 0;   // +0x2CC: its number, kept at the machine's +0x24 by kind 0's action button
     float m3D0[3] = {};  // +0x3D0: its place (kind 21 turns Link toward it)
+    uint32_t m3E8 = 0;   // +0x3E8: its way (a door's: kind 18 puts Link on its far side)
+    uint8_t m494 = 0;    // +0x494: a door's, set once it has opened (kind 18's DoorMove)
     uint8_t m4A9 = 0;    // +0x4A9: read by 0x0054A588
 };
 
@@ -167,7 +170,7 @@ using ActionSlot = std::variant<std::monostate, WaitAction, StandInAction<1>, St
                                 FireRodAction, BowAction, StandInAction<6>, StandInAction<7>,
                                 StandInAction<8>, StandInAction<9>, BoomerangAction, StandInAction<11>,
                                 SandRodAction, IceRodAction, StandInAction<14>, StandInAction<15>,
-                                StandInAction<16>, StandInAction<17>, StandInAction<18>, StandInAction<19>,
+                                StandInAction<16>, StandInAction<17>, DoorAction, StandInAction<19>,
                                 StandInAction<20>, TalkAction, StandInAction<22>, StandInAction<23>,
                                 StandInAction<24>>;
 
@@ -314,6 +317,7 @@ public:
     virtual int32_t call4A8030(void* world, const LineQuery* query, int32_t three) = 0;   // 0x004A8030
     virtual bool isActorType726A64(FoundActor* actor) = 0;   // the actor's vtable +0x00, given the object at 0x00726A64
     virtual bool isActorType726954(FoundActor* actor) = 0;   // the same, given the object at 0x00726954
+    virtual bool isActorType7260C8(FoundActor* actor) = 0;   // the same, given the object at 0x007260C8 (a door's)
     virtual uint32_t actorAction(FoundActor* actor, uint32_t* out) = 0;   // the actor's vtable +0x4C
     virtual int32_t actorCall50(FoundActor* actor, ActorArg50* arg) = 0;  // the actor's vtable +0x50
     virtual int32_t call52E620(Player* player, int32_t zero) = 0;                       // 0x0052E620

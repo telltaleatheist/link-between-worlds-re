@@ -55,7 +55,8 @@ def kinds():
 H.add_type('Model2', 0x100, {'m3C': (0x3C, 'p'), 'm50': (0x50, 'h'), 'm52': (0x52, 'h'), 'm5C': (0x5C, 'p'),
                              'mC8': (0xC8, 'b'), 'mFC': (0xFC, 'f')})
 H.add_type('Actor', 0x4AC, {'m50': (0x50, 'u'), 'm2CC': (0x2CC, 'u'), 'm3D0': (0x3D0, 'f'), 'm3D4': (0x3D4, 'f'),
-                            'm3D8': (0x3D8, 'f'), 'm4A9': (0x4A9, 'b')})   # its vtable at +0, written by c_block
+                            'm3D8': (0x3D8, 'f'), 'm3E8': (0x3E8, 'u'), 'm494': (0x494, 'b'),
+                            'm4A9': (0x4A9, 'b')})   # its vtable at +0, written by c_block
 H.add_type('P610', 0x1C, {'m10': (0x10, 'b'), 'm18': (0x18, 'p')})
 H.add_type('Rail', 0x2C, {'m20': (0x20, 'u'), 'm28': (0x28, 'p')})
 H.add_type('RailPt', 0x24, {'m18': (0x18, 'f'), 'm1C': (0x1C, 'f'), 'm20': (0x20, 'f')})
@@ -86,6 +87,10 @@ H.add_type('Busy', 0x48, {'m44': (0x44, 'p')})
 H.add_type('Obj8E0', 0x3C, {'m38': (0x38, 'p')})
 H.add_type('Obj998', 0x1C, {'m18': (0x18, 'p')})
 H.add_type('Obj998b', 0x18C, {'m188': (0x188, 'u')})
+# Kind 18's own (action_door.h's DoorAction).
+K18 = [('k18m70', (0x70, 'u')), ('k18m74', (0x74, 'b')), ('k18m78', (0x78, 'u')), ('k18m7C', (0x7C, 'f')),
+       ('k18m80', (0x80, 'f')), ('k18m84', (0x84, 'f')), ('k18m88', (0x88, 'f')), ('k18m8C', (0x8C, 'f')),
+       ('k18m90', (0x90, 'f')), ('k18m94', (0x94, 'b')), ('k18m98', (0x98, 'u'))]
 # Kind 21's own (action_talk.h's TalkAction).
 K21 = [('k21m70', (0x70, 'p')), ('k21m74', (0x74, 'u')), ('k21m78', (0x78, 'u')), ('k21m7C', (0x7C, 'f')),
        ('k21m80', (0x80, 'f')), ('k21m84', (0x84, 'f')), ('k21m88', (0x88, 'b')), ('k21m89', (0x89, 'b')),
@@ -102,12 +107,12 @@ H.add_type('Action', 0x1CC, dict([('request', (4, 'h'))] + [('p%d' % i, (8 + 4 *
     ('m80', (0x80, 'u')), ('m84', (0x84, 'u')), ('m88', (0x88, 'f')),
     ('k4m70', (0x70, 'b')), ('k4m71', (0x71, 'b')),
     ('k5m70', (0x70, 'p')), ('k5m74', (0x74, 'b')), ('k5m78', (0x78, 'f')), ('k5m7C', (0x7C, 'f')), ('k5m80', (0x80, 'f')),
-    ('k10m70', (0x70, 'u')), ('k12m70', (0x70, 'u'))] + K21))
+    ('k10m70', (0x70, 'u')), ('k12m70', (0x70, 'u'))] + K18 + K21))
 # The vtable of the kind each of those fields belongs to.
 KIND_FIELDS = dict([(f, 0x006E3098) for f in ('m70', 'm71', 'm74', 'm78', 'm7C', 'm80', 'm84', 'm88')] +
                    [(f, 0x006E49B4) for f in ('k4m70', 'k4m71')] +
                    [(f, 0x006DA434) for f in ('k5m70', 'k5m74', 'k5m78', 'k5m7C', 'k5m80')] +
-                   [('k10m70', 0x006E6D18), ('k12m70', 0x006E49E4)] + [(f, 0x006DD810) for f, _ in K21])
+                   [('k10m70', 0x006E6D18), ('k12m70', 0x006E49E4)] + [(f, 0x006DD750) for f, _ in K18] + [(f, 0x006DD810) for f, _ in K21])
 
 
 def _record(base, at):
@@ -286,6 +291,16 @@ def _place_fill(w, regs):   # what an actor's vtable +0x20 writes at r1: the cas
         w.o.write(regs[1] + 4 * i, struct.pack('<I', int(q.pop(0), 16) if q else 0))
 
 
+def _kind_name(w, a):   # a pointer into the action named by the field of the kind it holds now (as ours, bufField)
+    if 'Buf' in w.blocks:
+        base, t, _ = w.blocks['Buf']
+        if base <= a < base + H.TYPES[t][0]:
+            for f, (o, _) in H.TYPES[t][1].items():
+                if o == a - base and not w.hidden(t, base, f):
+                    return 'Buf+' + f
+    return w.name_of(a)
+
+
 def _rate_fill(w, regs):
     bits = struct.unpack('<I', struct.pack('<f', w.rates.pop(0)))[0] if w.rates else 0
     w.o.uc.reg_write(A.UC_ARM_REG_S0, bits)
@@ -406,7 +421,7 @@ STUBS.update({
                                                    ','.join('%X' % w.o.read_u32(r[2] + 4 * i) for i in range(3)),
                                                    _s(w, A.UC_ARM_REG_S0), _s(w, A.UC_ARM_REG_S1)]),
     0x00556068: H.Stub('call556068', 'p'),
-    0x0068C794: H.Stub('chaseByRate', lambda w, r: [w.name_of(r[0]), _s(w, A.UC_ARM_REG_S0), _s(w, A.UC_ARM_REG_S1),
+    0x0068C794: H.Stub('chaseByRate', lambda w, r: [_kind_name(w, r[0]), _s(w, A.UC_ARM_REG_S0), _s(w, A.UC_ARM_REG_S1),
                                                      _s(w, A.UC_ARM_REG_S2), _s(w, A.UC_ARM_REG_S3)]),
     0x004EBA34: H.Stub('playSwordPutIn', 'p'),
     0x002D57FC: H.Stub('call2D57FC', lambda w, r: [w.name_of(r[0]), '%X' % r[1], _s(w, A.UC_ARM_REG_S0)]),
@@ -432,8 +447,8 @@ for _a in (0x005462AC, 0x005462CC, 0x0054630C, 0x0054632C, 0x0054634C, 0x0054638
 
 # The kinds whose constructor, destructor and enter handler run as the original's own code: kind 0 (ALBW-226); and
 # those whose frame handler does too: kind 0 (ALBW-227).
-PORTED_KINDS = (0, 3, 4, 5, 10, 12, 13, 21)
-PORTED_FRAMES = (0, 3, 4, 5, 10, 12, 13, 21)
+PORTED_KINDS = (0, 3, 4, 5, 10, 12, 13, 18, 21)
+PORTED_FRAMES = (0, 3, 4, 5, 10, 12, 13, 18, 21)
 
 
 class MachineWorld(parts.PartsWorld):

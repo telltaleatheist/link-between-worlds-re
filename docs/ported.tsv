@@ -3991,3 +3991,7 @@ address	status	ported_where	reaching_tests	story	note
 002DDBA0	full	src/game/player/action_talk.cpp albw::player::TalkAction::putSwordAway	link_talk_frame	ALBW-244	
 002DDCE0	full	src/game/player/action_talk.cpp albw::player::TalkAction::railAnim	link_talk_flow	ALBW-244	
 001E6720	full	src/game/player/action_talk.cpp albw::player::railPlace	link_talk_enter	ALBW-244	its no answers are not compared: the caller then reads its stack's leftovers
+002DADA4	full	src/game/player/action_door.cpp albw::player::DoorAction::DoorAction	link_door_enter	ALBW-245	
+002DAE04	full	src/game/player/action_door.cpp albw::player::DoorAction::~DoorAction	link_door_enter	ALBW-245	
+002DA530	full	src/game/player/action_door.cpp albw::player::DoorAction::enter	link_door_enter	ALBW-245	
+002DA848	full	src/game/player/action_door.cpp albw::player::DoorAction::frame	link_door_open,link_door_move	ALBW-245	

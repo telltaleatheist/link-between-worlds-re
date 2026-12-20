@@ -131,7 +131,6 @@ template class StandInAction<14>;
 template class StandInAction<15>;
 template class StandInAction<16>;
 template class StandInAction<17>;
-template class StandInAction<18>;
 template class StandInAction<19>;
 template class StandInAction<20>;
 template class StandInAction<22>;
