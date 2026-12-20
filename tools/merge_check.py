@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""The lead's review checklist on one commit, in one command: run it before sending a story, and the lead runs it before merging.
+
+    python3 tools/merge_check.py <sha> [--base origin/main] [--no-ledger]
+
+Each check prints `pass`, `fail` or `look` (a person reads the lines it shows), with the lines that tripped it. The exit
+code is 1 when any check fails, else 0; `look` alone does not fail. The checks, against --base (fetch it first):
+
+  fast-forward   the commit sits on the base, and is one commit (one squashed commit per story)
+  author         author and committer are the noreply address; no AI trailer (Co-Authored-By, Claude-Session)
+  stat           git diff --stat, for the record
+  privacy        added lines with a local path (/Users/, /home/, /Volumes/, /private/tmp, /var/folders, a drive letter), an
+                 email that isn't the noreply one, or a word from MERGE_CHECK_PRIVATE_WORDS fail; TODO, WIP, "for now",
+                 "claude" and "AI" are a look
+  ported         no address twice in docs/ported.tsv
+  addresses      3DS code addresses as data in src (not in comments, notPorted(), originalFaults() or named constants): look
+  pointers       uintptr_t, and reinterpret_cast to an integer or float pointer, in src: look
+  ledger         tools/test_ledger.py status on this exact commit, in a throwaway worktree with the submodules initialized
+                 from this checkout's (no network), under a memory cap: every test passed on it, or fail with those that
+                 weren't. The worktree is removed whatever happens.
+
+The ledger check takes ALBW_TEST_LEDGER, ALBW_CODE_BIN, ALBW_DUMP and ALBW_TEST_PYTHON from the environment, as
+test_ledger does. MERGE_CHECK_PRIVATE_WORDS names a file of extra words, one a line, matched as whole words in any case (machine and
+volume names), kept
+outside the repository, since the repository is public. The per-game parts are the GAME settings below, each a flag.
+"""
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# What is ALBW's; another game gives its own with the flags of the same names.
+GAME = {
+    "noreply": "110417293+telltaleatheist@users.noreply.github.com",
+    "addr_pattern": r"0x00?[1-7][0-9A-Fa-f]{5}\b",
+    "ported": "docs/ported.tsv",
+    "code_dirs": "src/",
+    "submodules": "extern/albw-decomp-ai,extern/re-setup-kit",
+    "mem_gb": "4",
+    # The checker's own patterns name what they look for; its files are not read for privacy.
+    "privacy_skip": "tools/merge_check.py,tests/differential/test_merge_check.py",
+}
+LEDGER_ENV = ("ALBW_TEST_LEDGER", "ALBW_CODE_BIN", "ALBW_DUMP", "ALBW_TEST_PYTHON")
+
+CODE_EXT = (".c", ".cc", ".cpp", ".h", ".hh", ".hpp", ".inc", ".inl", ".mm")
+PATHS = re.compile(r"/Users/|/home/[a-z]|/Volumes/|/private/tmp|/private/var|/var/folders|(?<![\w])[A-Z]:[\\/]\w")
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+WORDS = re.compile(r"\bTODO\b|\bWIP\b|\bAI\b|(?i:\bfor now\b|claude)")
+AI_TRAILER = re.compile(r"^\s*(Co-Authored-By|Claude-Session)\s*:", re.I | re.M)
+CONSTANT = re.compile(r"^\s*(#\s*define\b|(static\s+|inline\s+)*(constexpr|const)\b[^=;(]*=|[A-Za-z_]\w*\s*=\s*0x[0-9A-Fa-f]+\s*,?\s*(//.*)?$)")
+EXEMPT_CALL = re.compile(r"\b(notPorted|originalFaults)\s*\(")
+INT_PTR_CAST = re.compile(r"reinterpret_cast\s*<\s*(const\s+|volatile\s+)*(u?int(8|16|32|64)_t|[us](8|16|32|64)|float|double|f32|f64|"
+                          r"(unsigned\s+)?(short|int|long)|uintptr_t)\s*(const\s*)?\*")
+
+
+class Git:
+    def __init__(self, repo):
+        self.repo = repo
+
+    def __call__(self, *args, check=True):
+        r = subprocess.run(["git", "-C", self.repo] + list(args), capture_output=True, text=True)
+        if check and r.returncode:
+            raise RuntimeError("git %s: %s" % (" ".join(args), r.stderr.strip()))
+        return r
+
+
+class Report:
+    def __init__(self):
+        self.results = []
+
+    def add(self, name, verdict, summary, lines=()):
+        self.results.append((name, verdict, summary, list(lines)))
+        print("%-13s %-4s %s" % (name, verdict, summary))
+        for line in lines[:60]:
+            print("    " + line)
+        if len(lines) > 60:
+            print("    ... and %d more" % (len(lines) - 60))
+
+    def failed(self):
+        return [n for n, v, _, _ in self.results if v == "fail"]
+
+
+def added_lines(git, base, sha):
+    """[(path, line number, text)] for every line the commit adds against the base."""
+    out = git("diff", "-U0", "--no-color", "--no-ext-diff", "%s..%s" % (base, sha)).stdout
+    rows, path, n = [], None, 0
+    for line in out.splitlines():
+        if line.startswith("+++ "):
+            path = line[6:] if line.startswith("+++ b/") else None
+        elif line.startswith("@@"):
+            m = re.search(r"\+(\d+)", line)
+            n = int(m.group(1)) if m else 0
+        elif line.startswith("+") and path:
+            rows.append((path, n, line[1:]))
+            n += 1
+    return rows
+
+
+def strip_comments(text, in_block):
+    """The code part of one line, and whether a /* */ comment is still open after it."""
+    out, i = [], 0
+    while i < len(text):
+        if in_block:
+            j = text.find("*/", i)
+            if j < 0:
+                return "".join(out), True
+            i, in_block = j + 2, False
+        elif text.startswith("//", i):
+            break
+        elif text.startswith("/*", i):
+            in_block, i = True, i + 2
+        elif text[i] == '"':   # a string: copied whole, so // inside it isn't a comment
+            j = i + 1
+            while j < len(text) and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i:j + 1])
+            i = j + 1
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out), in_block
+
+
+def check_history(git, rep, base, sha, game):
+    if git("merge-base", "--is-ancestor", base, sha, check=False).returncode:
+        rep.add("fast-forward", "fail", "%s is not on %s: rebase onto it" % (sha[:8], base))
+    else:
+        n = int(git("rev-list", "--count", "%s..%s" % (base, sha)).stdout)
+        rep.add("fast-forward", "pass" if n == 1 else "fail", "one commit on %s" % base if n == 1 else
+                "%d commits on %s: squash them into one" % (n, base),
+                git("log", "--format=%h %s", "%s..%s" % (base, sha)).stdout.splitlines() if n != 1 else ())
+    who = git("log", "-1", "--format=%an <%ae>%n%cn <%ce>", sha).stdout.splitlines()
+    body = git("log", "-1", "--format=%B", sha).stdout
+    bad = ["%s: %s" % (role, w) for role, w in zip(("author", "committer"), who) if "<%s>" % game["noreply"] not in w]
+    bad += ["trailer: %s" % m.group(0).strip() for m in AI_TRAILER.finditer(body)]
+    rep.add("author", "fail" if bad else "pass", "not the noreply address, or an AI trailer" if bad else "noreply author and committer, no AI trailer", bad)
+    rep.add("stat", "pass", "the change", git("diff", "--stat", "%s..%s" % (base, sha)).stdout.rstrip().splitlines())
+
+
+def check_privacy(rep, rows, game, extra_words):
+    fails, looks = [], []
+    skip = {f.strip() for f in game["privacy_skip"].split(",") if f.strip()}
+    private = re.compile(r"(?<![\w-])(%s)(?![\w-])" % "|".join(map(re.escape, extra_words)), re.I) if extra_words else None
+    for path, n, text in rows:
+        if path in skip:
+            continue
+        where = "%s:%d: %s" % (path, n, text.strip()[:160])
+        emails = [e for e in EMAIL.findall(text) if e.lower() != game["noreply"].lower()]
+        if PATHS.search(text) or emails or private and private.search(text):
+            fails.append(where)
+        elif WORDS.search(text):
+            looks.append(where)
+    if fails:
+        rep.add("privacy", "fail", "a local path, an email or a private word in an added line", fails + looks)
+    else:
+        rep.add("privacy", "look" if looks else "pass", "TODO, WIP, \"for now\", \"claude\" or \"AI\": read them" if looks else
+                "no local path, email or flagged word", looks)
+
+
+def check_ported(git, rep, sha, game):
+    r = git("show", "%s:%s" % (sha, game["ported"]), check=False)
+    if r.returncode:
+        rep.add("ported", "pass", "no %s in this commit" % game["ported"])
+        return
+    seen, dups = {}, []
+    for i, line in enumerate(r.stdout.splitlines(), 1):
+        if not line.strip() or line.startswith("#") or i == 1:
+            continue
+        a = line.split("\t")[0].strip().upper()
+        if a in seen:
+            dups.append("%s: lines %d and %d" % (a, seen[a], i))
+        else:
+            seen[a] = i
+    rep.add("ported", "fail" if dups else "pass", "addresses listed twice in %s" % game["ported"] if dups else "no address twice", dups)
+
+
+def check_code(rep, rows, game):
+    addr = re.compile(game["addr_pattern"])
+    dirs = tuple(d.strip() for d in game["code_dirs"].split(",") if d.strip())
+    addrs, ptrs, block = [], [], {}
+    for path, n, text in rows:
+        if not path.startswith(dirs) or not path.endswith(CODE_EXT):
+            continue
+        # A block comment opened on an earlier added line of the same file stays open; lines the diff doesn't show
+        # are not known, so a block comment that started before the hunk is not seen (read the look lines).
+        code, block[path] = strip_comments(text, block.get(path, False))
+        if not code.strip():
+            continue
+        where = "%s:%d: %s" % (path, n, text.strip()[:160])
+        if addr.search(code) and not EXEMPT_CALL.search(code) and not CONSTANT.search(code):
+            addrs.append(where)
+        if "uintptr_t" in code or INT_PTR_CAST.search(code):
+            ptrs.append(where)
+    rep.add("addresses", "look" if addrs else "pass", "3DS addresses used as data: each must be a named constant or "
+            "a pointer the game computes, never a literal 3DS address" if addrs else "no 3DS address as data", addrs)
+    rep.add("pointers", "look" if ptrs else "pass", "uintptr_t or a cast to an integer or float pointer: check what "
+            "it points at and its width" if ptrs else "no uintptr_t, no integer pointer cast", ptrs)
+
+
+def check_ledger(git, rep, sha, game, status_cmd=None):
+    """test_ledger status on sha in a throwaway worktree, always removed. status_cmd (for the tests) replaces the
+    status command; it gets the worktree's path."""
+    missing = [v for v in ("ALBW_TEST_LEDGER", "ALBW_CODE_BIN") if not os.environ.get(v)] if status_cmd is None else []
+    if missing:
+        rep.add("ledger", "fail", "not checked: set %s (Dispatch note #828; the code.bin the tests run against)" % ", ".join(missing))
+        return
+    tmp = tempfile.mkdtemp(prefix="merge-check-")
+    wt = os.path.join(tmp, "wt")
+    try:
+        git("worktree", "add", "--detach", "--quiet", wt, sha)
+        wgit = Git(wt)
+        for sub in (s.strip() for s in game["submodules"].split(",") if s.strip()):
+            src = os.path.join(git.repo, sub)
+            if not os.path.isdir(os.path.join(src, ".git")) and not os.path.isfile(os.path.join(src, ".git")):
+                rep.add("ledger", "fail", "not checked: %s is not initialized in this checkout, to copy from (note #895)" % sub)
+                return
+            wgit("submodule", "init", sub)
+            wgit("config", "submodule.%s.url" % sub, src)
+            wgit("-c", "protocol.file.allow=always", "submodule", "update", "--quiet", "--reference", src, sub)
+        if status_cmd is None:
+            py = os.environ.get("ALBW_TEST_PYTHON") or sys.executable
+            status_cmd = [sys.executable, os.path.join(wt, "tests", "differential", "run_capped.py"), "--mem-gb", game["mem_gb"],
+                          "--secs", "600", "--", py, os.path.join(wt, "tools", "test_ledger.py"), "status"]
+        else:
+            status_cmd = [part.replace("{wt}", wt) for part in status_cmd]
+        r = subprocess.run(status_cmd, cwd=wt, capture_output=True, text=True,
+                           env={k: v for k, v in os.environ.items() if k != "ALBW_TEST"})
+        lines = (r.stdout + r.stderr).splitlines()
+        passed = [l for l in lines if ": passed on this code" in l]
+        other = [l.strip() for l in lines if re.match(r"\s+\S+: (not run|FAILED)", l)]
+        if r.returncode or not passed and not other:
+            rep.add("ledger", "fail", "the ledger's status did not run (exit %d)" % r.returncode, [l for l in lines if l.strip()][-15:])
+        elif other:
+            rep.add("ledger", "fail", "%d of %d tests not passed on %s: run them, or give each a reason in the report"
+                    % (len(other), len(other) + len(passed), sha[:8]), other)
+        else:
+            rep.add("ledger", "pass", "all %d tests passed on %s" % (len(passed), sha[:8]))
+    finally:
+        if os.path.isdir(wt):   # only this worktree: other checkouts' worktrees are never pruned from here
+            git("worktree", "remove", "--force", wt, check=False)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def run(argv=None, repo=None, status_cmd=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("sha")
+    ap.add_argument("--base", default="origin/main", help="what the commit must fast-forward (default origin/main; fetch first)")
+    ap.add_argument("--no-ledger", action="store_true", help="skip the ledger's status (it says so)")
+    for k, v in GAME.items():
+        ap.add_argument("--" + k.replace("_", "-"), default=v, dest=k, help="per game (default %s)" % v)
+    a = ap.parse_args(argv)
+    game = {k: getattr(a, k) for k in GAME}
+    git = Git(repo or REPO)
+    try:
+        sha = git("rev-parse", "--verify", a.sha + "^{commit}").stdout.strip()
+        base = git("rev-parse", "--verify", a.base + "^{commit}").stdout.strip()
+    except RuntimeError as e:
+        print("merge_check: %s" % e, file=sys.stderr)
+        return 2
+    words = []
+    wf = os.environ.get("MERGE_CHECK_PRIVATE_WORDS")
+    if wf and os.path.isfile(wf):
+        words = [w.strip() for w in open(wf, encoding="utf-8") if w.strip() and not w.startswith("#")]
+    print("merge_check %s against %s (%s)%s" % (sha[:10], a.base, base[:10], "" if words else
+          "; no MERGE_CHECK_PRIVATE_WORDS: machine and volume names are not checked"))
+    rep = Report()
+    check_history(git, rep, base, sha, game)
+    rows = added_lines(git, base, sha)
+    check_privacy(rep, rows, game, words)
+    check_ported(git, rep, sha, game)
+    check_code(rep, rows, game)
+    if a.no_ledger:
+        rep.add("ledger", "look", "not checked (--no-ledger)")
+    else:
+        check_ledger(git, rep, sha, game, status_cmd)
+    bad = rep.failed()
+    print("merge_check: %s" % ("FAIL (%s)" % ", ".join(bad) if bad else "pass (read any look lines)"))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(run())
