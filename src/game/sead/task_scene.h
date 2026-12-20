@@ -32,6 +32,18 @@ public:
     MethodTreeNode node;   // +0x6C: its method (+0x98) is slot58Delegate
     virtual void slot58();   // slot +0x58: 0x0048D018. Not ported: stops the program.
     Delegate<Task48D088> slot58Delegate{this, &Task48D088::slot58};
+
+    // The slots the task manager calls, shared by the tasks made on this base (the vtables of ControllerMgr,
+    // 0x006F5360, and AudioTask, 0x006F7A30, hold the same functions at +0x10 to +0x18, +0x3C to +0x50).
+    void pauseCalc(bool pause) override;   // +0x10: 0x0048D01C, the node's pause flag cleared; pausing not ported
+    void pauseDraw(bool) override {}       // +0x14: 0x0048D084, bx lr
+    // +0x3C: 0x0048CF74, under the method tree manager's lock: the node under the parent task's node 1 (its slot
+    // +0x50) when +0x61 is set and there is a parent; else in the manager's tree 1 (+0x61 set) or 0 (its slot +0x10).
+    void attachCalc() override;
+    void attachDraw() override {}          // +0x40: 0x0048D000, bx lr
+    void detachCalc() override;            // +0x44: 0x00490C30. Not ported: stops the program.
+    void detachDraw() override {}          // +0x48: 0x0048D004, bx lr
+    MethodTreeNode* getMethodTreeNode(int32_t which) override;   // +0x50: 0x0048D008. Not ported: stops the program.
 };
 
 // The audio part of the game's start (vtable 0x006F7A30, 0xC4 bytes, "AudioTask"). Its instance is kept at 0x00714E58.
@@ -50,17 +62,10 @@ public:
     uint8_t isInstance = 0;       // +0xBC
     SafeString* name2 = nullptr;  // +0xC0: an empty string made in the current heap (its text is at 0x004A0924)
     void slot58() override;       // 0x004A07E0. Not ported: stops the program.
-    // The slots the task manager calls (task.h), each the original's own function, none ported yet: they stop the
-    // program with the original's address.
-    void pauseCalc(bool pause) override;   // 0x0048D01C
-    void pauseDraw(bool pause) override;   // 0x0048D084
+    // Its own slots (task.h); the rest are its base's.
     void prepare() override;               // 0x004A081C: the audio manager made and started (AudioMgr::prepareTask)
-    void enter() override;                 // 0x004A0818
-    void exit() override;                  // 0x004A07FC
-    void attachCalc() override;            // 0x0048CF74
-    void attachDraw() override;            // 0x0048D000
-    void detachCalc() override;            // 0x00490C30
-    void detachDraw() override;            // 0x0048D004
+    void enter() override {}               // 0x004A0818: bx lr
+    void exit() override;                  // 0x004A07FC. Not ported: stops the program.
 };
 
 // A task with three method tree nodes (vtable 0x006F5814, 0x15C bytes): their methods are the virtual functions at
@@ -115,6 +120,7 @@ public:
     void attachDraw() override;            // 0x0049B88C
     void detachCalc() override;            // 0x0049B918
     void detachDraw() override;            // 0x0049B920
+    MethodTreeNode* getMethodTreeNode(int32_t which) override;   // +0x50: 0x0049B928. Not ported: stops the program.
     virtual void slot58() {}               // 0x0049B960: bx lr
     virtual void slot5C() {}               // 0x0049B964: bx lr
     Delegate<Task105C7C> delegate0{this, &Task105C7C::slot58};
@@ -128,7 +134,13 @@ public:
     static constexpr uint32_t k3dsSize = 0x110;
 
     TaskRoot(const TaskFactoryArg& arg, uint32_t address3ds);   // inside 0x00103C10
-    void prepare() override;   // 0x004ECA48. Not ported: stops the program.
+    // 0x004ECA48, on the Prepare Thread: the framework's system tasks (the input task first), the AudioTask, the sound
+    // system's prepare, the engine singleton made and prepared, the two boot archives' records, TaskRender, the
+    // primitive renderer prepared from its shader, then its heaps adjusted and +0x10C cleared (docs/startup-world.md).
+    void prepare() override;
+    // The prepare's making of TaskRender (its call of createTask, 0x004ECCAC). The tests stand in for it to run the
+    // prepare past the render task, whose prepare is not ported to its end.
+    static TaskBase* (*sMakeRenderTask)(TaskMgr* mgr, const TaskCreateArg& arg);
     void enter() override;     // 0x004ECA20
     void slot58() override;    // 0x004EC9F8
     uint8_t m10C = 0;          // +0x10C

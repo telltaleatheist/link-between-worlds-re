@@ -586,7 +586,32 @@ Class (a), each read in the disassembly (the starred ones down to their calls on
 library calls and compares them in order, as startup_sound_prepare does. ALBW-143 then needs 144-A, and its
 full-prepare test needs the harness additions listed under "When it runs".
 
-## What TaskRender builds before the first frame (ALBW-148)
+## The root prepare (ALBW-143)
+
+`0x004ECA48` (`sead::TaskRoot::prepare`, src/game/sead/task_scene.cpp) is ported. In order: the framework's system
+tasks (`0x0048E670`: the input task's request `0x0048E718`, the singleton `0x0048C18C`, which runs on into
+`0x0048C19C`, and three empty slots), the AudioTask made through the task manager and the sound system's prepare, the
+engine singleton and its prepare, the two boot records ("RegionBoot.szs", "LanguageBoot.szs"), TaskRender's request
+and creation (`0x004ECCAC`), the primitive renderer (`0x00494F60`, `0x004950E8`, ALBW-141 and ALBW-142), the heaps
+adjusted (`0x0049F838`) and +0x10C cleared. The tasks it makes go under the method trees through the shared attach
+slot of `0x0048D088`'s tasks (`0x0048CF74`, shared by the vtables `0x006F5360` and `0x006F7A30`) and the managers'
+attach (`0x00499E80`, which runs on into `0x00499EF4`); only kind 0 (sysCalc) is ported, the only kind the start-up
+asks for, and each other kind, a task asking for its own place, and pausing stop with their addresses.
+
+**The test** (`startup_root_prepare`, tests/differential/test_startup.py) runs main and the run, then the Prepare
+Thread's prepare, with the libraries it calls answering as the other start-up tests have them answer (nn::hid,
+nn::cfg, the Play Coin library, the sound archive, the audio manager, the GPU). Two cases:
+
+- **The whole prepare.** It stops inside TaskRender's prepare, at `0x00505134` (docs/render-task.md), on both sides,
+  with the run's blocks and the calls compared up to there.
+- **A test-only cut.** The op `rpskip` skips the call that makes TaskRender (`0x004ECCAC`) on both sides, returning
+  none, so the rest of the prepare runs: the primitive renderer read from the player's dump, the heaps adjusted and
+  +0x10C. The next calc stops at the root task's attach (`0x0049B800`, not ported). The cut exists only in the test;
+  the program always makes TaskRender.
+
+`startup_main_loop`'s run of the whole slot +0x2C (`door`) now goes through the prepare as well, with the same
+answers, and stops at `0x00505134`.
+
 
 Written 2026-12-18. A survey, nothing ported. TaskRender (`0x004ECCAC` makes it in place; vtable slot +0x28 is its
 prepare `0x0014BDE0`) is walked here the way ALBW-134 walked the root prepare, and what

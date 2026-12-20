@@ -3,15 +3,21 @@
 
 #include <new>
 
+#include "game/app/app_framework.h"
+#include "game/app/engine_singleton.h"
+#include "game/app/main_singletons.h"
+#include "game/app/resource_root.h"
 #include "game/common/not_ported.h"
 #include "game/effect/effect_holder.h"
 #include "game/graphics/holder_2330f8.h"
+#include "game/graphics/primitive_renderer.h"
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/render_mgr.h"
 #include "game/graphics/viewport.h"
 #include "game/sead/framework.h"
 #include "game/sead/heap.h"
 #include "game/sound/audio_mgr.h"
+#include "game/sound/sound_system.h"
 #include "game/sead/task_mgr.h"
 
 namespace sead {
@@ -38,6 +44,30 @@ Task48D088::Task48D088(const TaskFactoryArg& arg, const char* name_, uint32_t ad
 }
 
 void Task48D088::slot58() { albw::notPorted(0x0048D018); }
+
+// 0x0048D01C. Pausing (0x0048D02C on) is not ported: nothing pauses a task yet.
+void Task48D088::pauseCalc(bool pause) {
+    if (pause)
+        albw::notPorted(0x0048D02C);
+    node.setPauseFlag(0);
+}
+
+// 0x0048CF74
+void Task48D088::attachCalc() {
+    MethodTreeMgr* trees = taskMgr->framework->methodTreeMgr;   // 0x00580850
+    CriticalSection& lock = trees->cs;
+    lock.lock();
+    // A task asking for its own place (+0x61 set) goes under its parent's node or the manager's appCalc (0x0048CFA4 on),
+    // not ported: the start-up's tasks all go under sysCalc
+    if (m61 != 0)
+        albw::notPorted(0x0048CFA4);
+    trees->attachMethod(0, &node);   // 0x0049F9B0
+    lock.unlock();
+}
+
+void Task48D088::detachCalc() { albw::notPorted(0x00490C30); }
+
+MethodTreeNode* Task48D088::getMethodTreeNode(int32_t) { albw::notPorted(0x0048D008); }
 
 AudioTask* AudioTask::sInstance = nullptr;
 
@@ -104,9 +134,70 @@ void Task105C7C::attachDraw() { albw::notPorted(0x0049B88C); }
 void Task105C7C::detachCalc() { albw::notPorted(0x0049B918); }
 void Task105C7C::detachDraw() { albw::notPorted(0x0049B920); }
 
+MethodTreeNode* Task105C7C::getMethodTreeNode(int32_t) { albw::notPorted(0x0049B928); }
+
 TaskRoot::TaskRoot(const TaskFactoryArg& arg, uint32_t address3ds) : Task105C7C(arg, "TaskRoot", address3ds) {}
 
-void TaskRoot::prepare() { albw::notPorted(0x004ECA48); }
+TaskBase* (*TaskRoot::sMakeRenderTask)(TaskMgr*, const TaskCreateArg&) = [](TaskMgr* mgr, const TaskCreateArg& arg) {
+    return mgr->createTask(arg);   // 0x0049D4A8
+};
+
+// 0x004ECA48
+void TaskRoot::prepare() {
+    if (!taskMgr)
+        albw::originalFaults(0x004ECA5C, "a root task with no task manager: its framework is read through null");
+    TaskMgr* const mgr = taskMgr;
+    // The framework, when sead's type check (its slot +0x00 against 0x00726A44, made once behind 0x00726A40) finds
+    // the game's; else null, whose slot +0x14 is read.
+    albw::AppFramework* const framework = dynamic_cast<albw::AppFramework*>(mgr->framework);
+    if (!framework)
+        albw::originalFaults(0x004ECADC, "the task manager's framework is not the game's: its slot +0x14 is read through null");
+    Heap* const heap = HeapMgr::getCurrentHeap();   // the heap the prepare runs in
+    framework->makeSystemTasks(this, Framework105C64::SystemTaskArg());   // slot +0x14
+
+    // The AudioTask (factory 0x006887E0, callback 0x004A07BC), its heap's size and word set by the sound system.
+    albw::ScenePartArg audio(2, createAudioTask);
+    audio.parent = this;
+    albw::sound::SoundSystem* const sound = albw::sound::SoundSystem::sInstance;
+    if (!sound)
+        albw::originalFaults(0x0058806C, "no sound system: its links are read through null");
+    sound->presetTaskArg(audio);
+    TaskCreateArg audioArg = audio;   // 0x00110D44, 0x80 bytes
+    audioArg.callback = [](TaskBase* task) { static_cast<AudioTask*>(task)->makeInstance(); };
+    taskMgr->createTask(audioArg);    // the task's type check (its slot +0x08 against 0x00727734) has no use for its answer
+    sound->prepare();
+
+    albw::EngineSingleton::createInstance(nullptr);
+    albw::EngineSingleton* const engine = albw::EngineSingleton::sInstance;
+    if (!engine)
+        albw::originalFaults(0x0014A6AC, "no room for the engine singleton: its prepare writes through null");
+    engine->prepare(this, mgr, framework);
+    albw::ResourceRoot::sInstance->makeBootRecord(0, SafeString("RegionBoot.szs"));
+    albw::ResourceRoot::sInstance->makeBootRecord(1, SafeString("LanguageBoot.szs"));
+
+    // TaskRender (factory 0x0068821C, callback 0x0014B1B0): RunArg's two words, each root heap's heap shrunk once the
+    // task is prepared, and made inside this task's first heap (its second, when there are two root heaps).
+    albw::RunArg render(2, createTaskRender);
+    const int32_t count = HeapMgr::sRootHeaps.count;
+    for (int32_t i = 0; i < count; ++i)
+        render.entries[i].adjust = 1;
+    render.entries[0].parentHeap = made.heaps[0];
+    if (static_cast<uint32_t>(HeapMgr::sRootHeaps.count) > 1)
+        render.entries[1].parentHeap = made.heaps[1];
+    else
+        render.entries[0].parentHeap = made.heaps[0];
+    TaskCreateArg renderArg = render;   // 0x00110D44
+    renderArg.callback = [](TaskBase* task) { static_cast<TaskRender*>(task)->makeInstance(); };
+    sMakeRenderTask(taskMgr, renderArg);   // its type check (slot +0x08 against 0x0072772C) has no use for its answer
+
+    PrimitiveRenderer::createInstance(nullptr);
+    PrimitiveRenderer* const primitive = PrimitiveRenderer::sInstance;
+    if (!primitive)
+        albw::originalFaults(0x00495110, "no room for the primitive renderer: its implementation is stored through null");
+    primitive->prepare(heap, SafeString("World/Shader/primitive_renderer_ctr.bsm"));
+    adjustAllHeaps();
+    m10C = 0;
+}
 void TaskRoot::enter() { albw::notPorted(0x004ECA20); }
 void TaskRoot::slot58() { albw::notPorted(0x004EC9F8); }
 
@@ -125,15 +216,8 @@ TaskRender* TaskRender::sInstance = nullptr;
 // 0x0014CEE4
 TaskRender::TaskRender(const TaskFactoryArg& arg, uint32_t address3ds) : Task49FE74(arg, "TaskRender", address3ds) {}
 
-void AudioTask::pauseCalc(bool) { albw::notPorted(0x0048D01C); }
-void AudioTask::pauseDraw(bool) { albw::notPorted(0x0048D084); }
 void AudioTask::prepare() { albw::sound::AudioMgr::prepareTask(m2C); }
-void AudioTask::enter() { albw::notPorted(0x004A0818); }
 void AudioTask::exit() { albw::notPorted(0x004A07FC); }
-void AudioTask::attachCalc() { albw::notPorted(0x0048CF74); }
-void AudioTask::attachDraw() { albw::notPorted(0x0048D000); }
-void AudioTask::detachCalc() { albw::notPorted(0x00490C30); }
-void AudioTask::detachDraw() { albw::notPorted(0x0048D004); }
 
 void TaskRender::pauseCalc(bool) { albw::notPorted(0x0048FF84); }
 void TaskRender::pauseDraw(bool) { albw::notPorted(0x0049FE00); }

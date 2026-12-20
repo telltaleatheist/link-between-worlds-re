@@ -37,10 +37,10 @@ OPS = [
     ['run', 'nsleep 3476', 'nsleep 0', 'nsleep ffffffff ffffffff', 'nsleep 3477', 'nsleep 0 1', 'sleep 1'],
     # the method trees' roots paused and not
     ['run', 'mpause 1', 'mpause 0', 'mpause 1', 'mpause 1'],
-    # beforeCalc: the root task made by the run's own factory (0x00103C10, 0x00105C7C), then left for the Prepare
-    # Thread, whose call of its prepare (0x004ECA48, not ported) stops both sides
+    # beforeCalc: the root task made by the run's own factory (0x00103C10, 0x00105C7C) and left for the Prepare Thread
+    # (its prepare, 0x004ECA48, is startup_root_prepare's)
     ['run', 'bcalc'],
-    ['run', 'bcalc', 'bcalc', 'acalc', 'sleep 1'],
+    ['run', 'bcalc', 'bcalc', 'acalc'],
     # with the test's maker: made (state 1), not yet prepared, prepared, started and given back; then an empty pool
     ['run', 'rfac', 'bcalc', 'bcalc', 'acalc', 'sleep 1', 'bcalc', 'bcalc', 'acalc'],
     # the manager's method tree node paused each way: its method, its children, both
@@ -58,8 +58,10 @@ OPS = [
                        'acalc'],
     # the wait for the first task with the test's maker, then the whole slot +0x2C to the game's frame
     ['run', 'rfac', 'wait1', 'door'],
-    # the whole slot +0x2C with the root task: both stop at its prepare
-    ['run', 'door'],
+    # the whole slot +0x2C with the root task, the libraries its prepare calls answering as in startup_root_prepare:
+    # both stop inside TaskRender's prepare (0x00505134)
+    ['run', 'ihook', 'rcfg 0', 'bcfgset 1 1 31 1 0 0', 'bcoinset 0 5 0 4', 'popen 3 1 6000001 7 1 1 0 0',
+     'aopen 1 1 1 100 80 200 300 40 180 1', 'door'],
     # the wait with +0x28 already set: one pass, the task made and not yet prepared
     ['run', 'fbyte 28 1', 'rfac', 'wait1'],
 ]

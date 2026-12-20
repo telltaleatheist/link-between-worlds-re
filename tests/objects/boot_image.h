@@ -12,6 +12,7 @@
 #include "block_image.h"
 #include "game/app/engine_singleton.h"
 #include "game/app/resource_root.h"
+#include "game/sead/heap.h"
 #include "sound_image.h"
 
 namespace objtest {
@@ -89,8 +90,8 @@ inline void engine(BlockImage& img, const albw::EngineSingleton& e) {
     sound_image::disposer(w, 0x006EF5D8, e);
     w.u32(0x10, e.m10);
     w.ptr(0x14, e.rootTask);
-    w.u32(0x18, e.m18);
-    w.u32(0x1C, e.m1C);
+    w.u32(0x18, e.m18 ? sead::Heap::address3ds(e.m18) : 0);   // a heap block's address; null has no block
+    w.u32(0x1C, e.m1C ? sead::Heap::address3ds(e.m1C) : 0);
     w.u8(0x20, e.m20);
     w.u8(0x21, e.m21);
     w.u8(0x22, e.m22);

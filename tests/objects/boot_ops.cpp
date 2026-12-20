@@ -231,6 +231,17 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             image.at(save_image::kInstance);   // nothing written
         }
         image_used = true;
+    } else if (op == "bcoinset") {   // the coin library's answers from now on
+        words >> std::hex >> gCoins.v[0] >> gCoins.v[1] >> gCoins.v[2] >> gCoins.v[3];
+        gCoins.calls = &calls;
+        albw::setGameCoinLibrary(&gCoins);
+        return true;   // no heaps listed
+    } else if (op == "bcfgset") {   // nn::cfg answering as 'bcfg' from now on, for what runs later
+        for (uint32_t& x : gSettings.v)
+            words >> std::hex >> x;
+        gSettings.calls = &calls;
+        albw::setSystemSettings(&gSettings);
+        return true;   // no heaps listed
     } else if (op == "bcfg") {   // 0x00297AD8 on the singleton's settings, nn::cfg answering as given
         for (uint32_t& x : gSettings.v)
             words >> std::hex >> x;
@@ -242,7 +253,8 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             boot_image::systemSettings(image, *e);
             image_used = true;
         }
-    } else if (op == "bprep") {   // 0x0014A6A4 on the singleton with the last task made, a and b, nn::cfg as 'bcfg'
+    } else if (op == "bprep") {   // 0x0014A6A4 on the singleton with the last task made, the task manager (a not 0)
+        // and the framework (b not 0) or null, nn::cfg as 'bcfg'
         uint32_t ab[2] = {};
         words >> std::hex >> ab[0] >> ab[1];
         for (uint32_t& x : gSettings.v)
@@ -254,14 +266,15 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             albw::setSystemSettings(&gSettings);
             {
                 sead::ScopedCurrentHeapSetter current(gRootTask->made.heaps[0]);   // as for the task's prepare
-                e->prepare(gRootTask, ab[0], ab[1]);
+                sead::Framework1097FC* fw = sead::Framework1097FC::instance();
+                e->prepare(gRootTask, ab[0] && fw ? fw->taskMgr : nullptr, ab[1] ? fw : nullptr);
             }
             albw::setSystemSettings(nullptr);
             const uint32_t at = e->objectAddress3ds;
             BlockImage::Writer w = image.at(at + 0x14);
             w.u32(0, sead::Heap::address3ds(e->rootTask));
-            w.u32(4, e->m18);
-            w.u32(8, e->m1C);
+            w.u32(4, e->m18 ? sead::Heap::address3ds(e->m18) : 0);
+            w.u32(8, e->m1C ? sead::Heap::address3ds(e->m1C) : 0);
             boot_image::systemSettings(image, *e);
             BlockImage::Writer t = image.at(at + 0x1128);
             t.u32(0, e->backgroundLoad->objectAddress3ds);

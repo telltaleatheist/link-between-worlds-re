@@ -2,6 +2,8 @@
 task's request makes it (0x0048E718: the factory 0x006887A8 with a null word, then the callback 0x0048D1EC) and
 prepared (0x0048D288):
 
+  'ihook'                  nn::hid's calls hooked as below from now on (the static initializer run first, as for
+                           'iprep'), for what runs later: the root task's prepare makes the input task itself
   'iprep n'                a heap of n bytes in the first root heap, current meanwhile: the factory run in it, the
                            callback, and the prepare; every block made is printed (bytes it wrote marked) with the
                            instance word (0x00714EE8)
@@ -144,6 +146,11 @@ class InputPrep:
 
     def op(self, kind, rest):
         o = self.orig
+        if kind == 'ihook':   # nn::hid's calls hooked from now on, for what runs later (the root task's prepare)
+            if not self.hooks:
+                self._install()
+                o.call(INITIALIZER, [])
+            return '-', [], False
         if kind == 'iprep':
             if not self.hooks:
                 self._install()

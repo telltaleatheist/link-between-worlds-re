@@ -15,6 +15,8 @@
 namespace sead {
 class Heap;
 class TaskBase;
+class TaskMgr;
+class Framework;
 }
 
 namespace albw {
@@ -98,18 +100,18 @@ public:
     // 0x0014A830: nothing.
     void nothing();
 
-    // 0x0014A6A4, as the root task's prepare calls it (0x004ECBCC): the root task and two words kept, the console's
+    // 0x0014A6A4, as the root task's prepare calls it (0x004ECBCC): the root task, its task manager and the framework kept, the console's
     // settings read, the game's input singleton made with its buffer (in the root task's second heap when there are
     // two root heaps), the three game threads made and started, then the save data made.
-    void prepare(sead::TaskBase* rootTask, uint32_t word18, uint32_t word1C);
+    void prepare(sead::TaskBase* rootTask, sead::TaskMgr* taskMgr, sead::Framework* framework);
     // 0x0014A728: the three game threads made in the root task's first heap (current meanwhile, when it has one),
     // each started and then told to wait after its work.
     void makeThreads(sead::TaskBase* rootTask);
 
     uint32_t m10 = 0;        // +0x10
     sead::TaskBase* rootTask = nullptr;   // +0x14
-    uint32_t m18 = 0;        // +0x18
-    uint32_t m1C = 0;        // +0x1C
+    sead::TaskMgr* m18 = nullptr;      // +0x18: the root task's task manager
+    sead::Framework* m1C = nullptr;    // +0x1C: the framework (the task manager's +0x20)
     uint8_t m20 = 1;         // +0x20
     uint8_t m21 = 0;         // +0x21
     uint8_t m22 = 0;         // +0x22

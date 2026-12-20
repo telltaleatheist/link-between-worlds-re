@@ -16,6 +16,7 @@
 #include "game/sdk/system_settings.h"
 #include "game/graphics/viewport.h"
 #include "game/sead/exp_heap.h"
+#include "game/sead/framework.h"
 #include "game/sead/method_tree.h"
 #include "game/sead/task_mgr.h"
 #include "game/sead/task_scene.h"
@@ -102,7 +103,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         return false;
     static const char* const kOps[] = {"rtask", "rprep", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
-                                       "rsing", "rcfg", "rm1c", "rcull", "rsleep"};
+                                       "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -253,9 +254,16 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         albw::setSystemSettings(&gStereo);
         return true;
     }
+    if (op == "rpskip") {   // a test-only cut: the render task's prepare stood in for by a log line
+        sead::TaskRoot::sMakeRenderTask = [](sead::TaskMgr*, const sead::TaskCreateArg&) -> sead::TaskBase* {
+            gCalls->push_back("RP:");
+            return nullptr;
+        };
+        return true;
+    }
     if (op == "rm1c") {
         if (albw::EngineSingleton::sInstance)
-            albw::EngineSingleton::sInstance->m1C = x(0);
+            albw::EngineSingleton::sInstance->m1C = x(0) ? sead::Framework1097FC::instance() : nullptr;
         return true;
     }
     if (op == "rcull") {

@@ -12,10 +12,14 @@
                  flag, and the global random generator's state compared
   'bsagain'      0x004C3914 again
   'bsdel'        the save data's disposer's destructor (0x004C3DC0); its two words compared
+  'bcoinset r c s t'  the Play Coin library answering as 'bcoin' from now on, for GameCoin, which the root task's
+                 prepare starts (Save's file calls are left to the RomFS's hooks: they are the same SDK calls)
+  'bcfgset r l c e p f'  nn::cfg answering as 'bcfg' from now on, for what runs later (the root task's prepare)
   'bcfg r l c e p f'  0x00297AD8 on the singleton's settings (+0x2C), nn::cfg's seven reads hooked and logged: the
                  region r, the language l, the country c, the EULA e and the restriction bit p as answers; the simple
                  address's bytes (f + i) and the user name's (3f + i); the settings' bytes compared
-  'bprep a b r l c e p f'  0x0014A6A4 on the singleton with the task 'ktask' made last, a and b, and nn::cfg answering
+  'bprep a b r l c e p f'  0x0014A6A4 on the singleton with the task 'ktask' made last, the task manager (a not 0) and
+                 the framework (b not 0) or null, and nn::cfg answering
                  as 'bcfg' (the input task made first), the task's heap current as for its prepare: the engine's words and settings, the three game threads and
                  their queues and OS objects (not their stacks: the original's runs on its own), the thread manager's
                  list, the list the first thread parks in (0x007125B0) and its lock, the CRC table and the random state
@@ -132,6 +136,7 @@ class Boot:
             o.uc.ctl_flush_tb()
         self.hooks, self.patched = [], {}
         self.coin_hooked = False
+        self.coin_only = False   # 'bcoinset': the coin library hooked without the save archive
 
     def _cfg_hooks(self):
         """nn::cfg's reads answered from self.cfg and logged, each returning at once."""
@@ -182,7 +187,6 @@ class Boot:
             o.o.write(a, struct.pack('<I', BX_LR))
             self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, hook, None, a, a))
         o.uc.ctl_flush_tb()
-        self.coin_hooked = True
 
     def _fs_hooks(self):
         """Save's file calls answered by the tests' archive and logged; the fatal error stops the original's side."""
@@ -296,6 +300,19 @@ class Boot:
                 self.watch.stop()
             o.bl = block_compare.blocks_line(o.o, self.watch, [(SAVE, 8)])
             return '-', [o.root()], False
+        if kind == 'bcoinset':   # the Play Coin library's answers from now on, for what runs later (GameCoin, which
+            # the root task's prepare starts): nothing run now. The save archive is left alone: its SDK calls are the
+            # RomFS's, which the prepare reads
+            self.coin[:] = [int(w, 16) for w in words[:4]]
+            if not self.coin_only:
+                self._coin_hooks()
+                self.coin_only = True
+            return '-', [], False
+        if kind == 'bcfgset':   # nn::cfg's answers for what runs later (the root task's prepare): nothing run now
+            self.cfg[:] = [int(w, 16) for w in words[:6]]
+            if not self.hooks:
+                self._cfg_hooks()
+            return '-', [], False
         if kind == 'bcfg':
             self.cfg[:] = [int(w, 16) for w in words[:6]]
             e = o.u32(ENGINE)
@@ -325,7 +342,8 @@ class Boot:
                 self.watch.clear()
                 self.watch.start()
                 try:
-                    o.call(PREPARE, [e, task, x[0], x[1]])
+                    fw = o.u32(FRAMEWORK)
+                    o.call(PREPARE, [e, task, o.u32(fw + 0x1C) if x[0] and fw else 0, fw if x[1] else 0])
                 finally:
                     self.watch.stop()
                     o.call(0x0010983C, [mgr, prev])
@@ -347,8 +365,10 @@ class Boot:
             if not threads[0]:
                 return '-', [], False
             if not self.coin_hooked:
-                self._coin_hooks()
+                if not self.coin_only:
+                    self._coin_hooks()
                 self._fs_hooks()
+                self.coin_hooked = True
             b0, busy = o.u32(PARKED), o.u32(BUSY)
             n = int(words[0], 16) if words else 0
             answer = '-'

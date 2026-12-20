@@ -8,6 +8,7 @@
 
 #include "game/sead/list.h"
 #include "game/sead/safe_string.h"
+#include "game/sead/singleton.h"
 
 namespace albw {
 class GxAllocator;
@@ -20,6 +21,7 @@ namespace sead {
 
 class Arena;
 class Heap;
+class TaskBase;
 class MethodTreeMgr;
 struct TaskCreateArg;
 class TaskMgr;
@@ -186,6 +188,41 @@ public:
     [[noreturn]] virtual void mainLoop();
     // Slot +0x64 (0x0049A944): the frame.
     virtual void frame();
+
+    // What the root task's prepare gives slot +0x14 (0x10 bytes on its stack, all but +0x04 zero).
+    struct SystemTaskArg {
+        uint32_t m00 = 0;   // +0x00: given to slot +0x3C
+        uint64_t m08 = 0;   // +0x08: its address given to slot +0x48
+    };
+    // Slot +0x14 (0x0048E670), from the root task's prepare: slots +0x38, +0x40, +0x44, +0x3C and +0x48 in that order,
+    // each given the root task. A call before them (to 0x001E6CE8, which returns at once) is a no-op in the binary.
+    virtual void makeSystemTasks(TaskBase* root, const SystemTaskArg& arg);
+    // Slot +0x38 (0x0048E718): the input task (sead's ControllerMgr) made under the root task by the task manager, as
+    // a scene part (0x0049F920) of the factory 0x006887A8 with the callback 0x0048D1EC. The original's type check of
+    // the task made (its slot +0x08 against 0x007275F4) has no use for its answer.
+    virtual void makeInputTask(TaskBase* root);
+    virtual void slot3C(TaskBase*, uint32_t) {}           // 0x0048E668: bx lr
+    // Slot +0x40 (0x0048C18C): the singleton at 0x00716638 made in the root task's own heap (that of its index).
+    virtual void makeSingleton00716638(TaskBase* root);
+    virtual void slot44(TaskBase*) {}                      // 0x00322940 (the game's own): bx lr
+    virtual void slot48(TaskBase*, const uint64_t*) {}     // 0x0048E7E0: bx lr
+};
+
+// A singleton that is only its disposer (0x10 bytes, vtable 0x006F5124), made by the framework's slot +0x40 for the
+// root task. Nothing else in the start-up reads it; what it is for is not known.
+class Singleton00716638 {
+public:
+    static constexpr uint32_t k3dsSize = 0x10;
+    static Singleton00716638* sInstance;                                    // 0x00716638
+    static SingletonDisposer<Singleton00716638>* sSingletonDisposer_;      // 0x0071663C
+    // 0x0048C19C: made once in `heap` (IDisposer's option 3: the current heap when null); with no room, both words null.
+    static Singleton00716638* createInstance(Heap* heap);
+    // The destructor (0x0048C1F8), not ported: nothing destroys the root task's heap yet. Stops the program.
+    static void deleteSingleton_();
+
+    Singleton00716638(Heap* disposerHeap, uint32_t address3ds) : singletonDisposer(disposerHeap, address3ds) {}
+
+    SingletonDisposer<Singleton00716638> singletonDisposer;   // +0x00
 };
 
 }  // namespace sead

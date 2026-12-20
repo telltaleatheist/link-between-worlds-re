@@ -94,6 +94,8 @@ class MethodTreeMgr {
 public:
     explicit MethodTreeMgr(uint32_t address3ds);   // 0x0048E8AC
     virtual ~MethodTreeMgr() = default;
+    // Slot +0x10: `node` put in the tree that `kind` names (sead's attachMethod).
+    virtual void attachMethod(int32_t kind, MethodTreeNode* node) = 0;
     // Slot +0x18: the roots paused or not (0x006F562C's slot is the pure-virtual call at 0x00100ABA).
     virtual void pauseAll(bool pause) = 0;
     MethodTreeMgr(const MethodTreeMgr&) = delete;
@@ -109,6 +111,10 @@ public:
 
     // Slot +0x18 (0x0049A02C): the pause flag of RootCalc, TopRootDraw and BtmRootDraw set to 3 when `pause`, else 0.
     void pauseAll(bool pause) override;
+    // Slot +0x10 (0x00499EF4): kinds 0 and 1 under SysCalc and AppCalc; 5 to 10 under the top screen's and the bottom's
+    // SysDraw, AppDraw and AppDrawFinal; 2 to 4 first under the SysDraw, AppDraw or AppDrawFinal of the screen that
+    // +0x390 (2) or +0x391 (3, 4) names (0 the top, 1 the bottom, else none); any other kind nowhere.
+    void attachMethod(int32_t kind, MethodTreeNode* node) override;
 
     MethodTreeNode rootCalc;          // +0x020 "sead::RootCalc"
     MethodTreeNode sysCalc;           // +0x070 "sead::SysCalc", under RootCalc
@@ -137,6 +143,9 @@ public:
 
     // Slot +0x18 (0x004953F8): the base's, then RightRootDraw's flag the same way.
     void pauseAll(bool pause) override;
+    // Slot +0x10 (0x00499E80): kinds 0xB to 0xD as the base's 5 to 7, 0xE to 0x10 under the right eye's SysDraw,
+    // AppDraw and AppDrawFinal; the others as the base's.
+    void attachMethod(int32_t kind, MethodTreeNode* node) override;
 
     MethodTreeNode rightRootDraw;       // +0x394 "sead::RightRootDraw"
     MethodTreeNode rightSysDraw;        // +0x3E4 "sead::RightSysDraw", under RightRootDraw (third)

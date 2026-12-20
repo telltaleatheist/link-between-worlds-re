@@ -116,6 +116,8 @@ class AudioPrep:
             0x00412E98: logged('ce', None, lambda: '%x,%x' % (r(0), r(1))),
             0x00409008: logged('3f', None, lambda: '%x' % r(0)),
         }
+        for a in list(o.prep.patched):   # one hook a call: the sound prepare's (popen), when it is in, answers it
+            handlers.pop(a, None)
         for a in handlers:
             self.patched[a] = o.o.read(a, 4)
             o.o.write(a, struct.pack('<I', BX_LR))

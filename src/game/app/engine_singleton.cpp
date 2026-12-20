@@ -95,10 +95,10 @@ EngineSingleton::EngineSingleton(sead::Heap* disposerHeap, uint32_t address3ds)
 }
 
 // 0x0014A6A4
-void EngineSingleton::prepare(sead::TaskBase* rootTask_, uint32_t word18, uint32_t word1C) {
+void EngineSingleton::prepare(sead::TaskBase* rootTask_, sead::TaskMgr* taskMgr, sead::Framework* framework) {
     rootTask = rootTask_;
-    m18 = word18;
-    m1C = word1C;
+    m18 = taskMgr;
+    m1C = framework;
     locale.readSystemSettings();
     GameInput::createInstance(nullptr);
     sead::Heap* heap = sead::HeapMgr::sRootHeaps.count > 1 ? rootTask_->made.heaps[1] : rootTask_->made.heaps[0];

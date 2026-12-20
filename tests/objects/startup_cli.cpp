@@ -2138,6 +2138,8 @@ int main() {
                 blocks = printed.str();
             }
             heaps.push_back(root());
+        } else if (op == "ihook") {   // nn::hid answered by the test's input library from now on
+            albw::setInputLibrary(&gInput);
         } else if (op == "iprep") {   // a heap of n bytes in the first root heap, current meanwhile: the input task
             // made in it by its factory, the request's callback, and its prepare (tests/objects/startup_inputprep.py)
             Heap* heap = ExpHeap::create(uint32_t(n), "TestHeap", root(), 1, false);
@@ -2499,7 +2501,7 @@ int main() {
                 heaps.push_back(HeapMgr::sRootHeaps.items[i]);
         } else if (op == "send" || op == "quit" || op == "wait" || op == "qw" || op == "qw20" || op == "state" ||
                    op == "tbyte" || op == "treq" || op == "tentry" || op == "task" || op == "ins" || op == "lock" || op == "unlock" ||
-                   op == "tryjam" || op == "trydq" || op == "tpool" || op == "sleep" || op == "bcalc" || op == "acalc" ||
+                   op == "tryjam" || op == "trydq" || op == "tpool" || op == "sleep" || op == "lsleep" || op == "bcalc" || op == "acalc" ||
                    op == "cand" || op == "wait1" || op == "door" || op == "dcb" || op == "mpause" || op == "tns" ||
                    op == "nsleep" || op == "vset" || op == "vbl" || op == "vq" || op == "rfac" ||
                    op == "fbyte" || op == "nflag") {
@@ -2601,7 +2603,7 @@ int main() {
                 answer = hex(uint32_t(albw::gpu::vblankCount(uint32_t(n))));
             else if (op == "rfac")
                 request->arg.factory = nullFaderMaker;
-            else if (op == "sleep")
+            else if (op == "sleep" || op == "lsleep")
                 nn::os::SleepThread(int64_t(n));
             else if (op == "lock")
                 tm->cs.lock();

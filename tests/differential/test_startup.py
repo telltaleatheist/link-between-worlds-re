@@ -1528,6 +1528,8 @@ def boot_records(c):
     compared byte for byte."""
     cases = ([(NORMAL, ['bsing %x' % n]) for n in (0x10,0x100,0x1100,0x1140,0x1150,0x1158,0x1160,0x1180,0x11a0,0x1200,0x1300,0x11000,0x11140,0x11160,0x11200,0x12000,0x20000)] + [
      (NORMAL, ['bsing 20000', 'bagain']),
+     # in the task manager's first heap, after main and the run (the engine's +0x18 and +0x1C still null)
+     (NORMAL, ['run', 'rtask 200000', 'bsing 20000 1']),
      (NORMAL, ['bsing 20000', 'bdel']),
      (NORMAL, ['bdel']),
      (NORMAL, ['bheap']),
@@ -3200,3 +3202,64 @@ def byaml(c):
     rows compared with their texts."""
     startup_run.run(c, 'startup_byaml', _byaml_cases(lambda *ops: (NORMAL, list(ops))), waive=BYAML_WAIVE,
                     functions=BYAML_FUNCTIONS)
+
+
+# The root task's prepare (0x004ECA48) and what it calls first: the framework's system tasks (0x0048E670, its slots
+# 0x0048E718, 0x0048C18C and 0x0048C19C), the input task and the AudioTask made through the manager, their attach and
+# pause slots (0x0048CF74, 0x0048D01C, 0x0048D008) and the method tree managers' attach (0x00499E80, 0x00499EF4,
+# 0x0049B928).
+ROOT_PREPARE_FUNCTIONS = [(0x004ECA48, 0x004ECD48 - 0x004ECA48), (0x0048E670, 168), (0x0048E718, 0x0048E7CC - 0x0048E718),
+                          (0x0048C18C, 16), (0x0048C19C, 0x0048C1F0 - 0x0048C19C),
+                          # the ported paths of the attach and pause slots and the managers' attach
+                          (0x0048CF74, 0x0048CFA4 - 0x0048CF74), (0x0048CFE4, 0x0048D000 - 0x0048CFE4),
+                          (0x0048D01C, 0x0048D02C - 0x0048D01C), (0x0048D05C, 0x0048D084 - 0x0048D05C),
+                          (0x00499E80, 0x00499E90 - 0x00499E80), (0x00499EEC, 8), (0x00499EF4, 8), (0x00499F2C, 12)]
+# What the root task's prepare needs from the libraries: nn::hid's (ihook), nn::cfg's (bcfgset), the Play Coin
+# library's (bcoinset), the sound archive's (popen) and the audio manager's (aopen) answers, and the GPU's (rcfg 0).
+ROOT_PREPARE_BASE = ['run', 'ihook', 'rcfg 0', 'bcfgset 1 1 31 1 0 0', 'bcoinset 0 5 0 4', 'popen 3 1 6000001 7 1 1 0 0',
+                     'aopen 1 1 1 100 80 200 300 40 180 1']
+ROOT_PREPARE_CASES = [
+    # The whole prepare, run by the Prepare Thread once the first task's state has it start: it stops in TaskRender's
+    # prepare at the region start-up's read (0x00505134), the next story's.
+    (ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1'], 'notported@505134'),
+    # A test-only cut: 'rpskip' skips the call that makes TaskRender (0x004ECCAC) on both sides, so the rest of the
+    # prepare runs (the primitive renderer, adjustAllHeaps and +0x10C); the next calc stops at the root task's attach
+    # (0x0049B800), not ported.
+    (ROOT_PREPARE_BASE + ['rpskip', 'bcalc', 'bcalc', 'acalc', 'lsleep 1', 'bcalc'], 'notported@49b800'),
+]
+ROOT_GUARD = ('the guarded static of a type\'s runtime check, set on its first use: each of these is the first and only '
+              'use in a run, and the guard\'s acquire always succeeds with one thread at it')
+ROOT_FRAMEWORK = 'the task manager\'s framework is always set, and always the AppFramework'
+ROOT_SOUND = 'the sound system\'s singleton is made by main before the run (0x0058806C faults when it is not)'
+ROOT_HEAPS = ('the root task has two heaps (main\'s two root heaps): its count is never 0 or 1, so every heap entry is '
+              'adjusted and entry 1 gets heap 1')
+ROOT_RENDER = ('the render task is never compared through its type check: the whole prepare stops inside making it '
+               '(0x00505134), and the test-only cut returns none')
+ROOT_NONE = ('the input task\'s request always makes its task (the heap has room), and Singleton00716638 is made once, in a '
+             'heap with room')
+ROOT_ATTACH = ('a task asking for its own place (+0x61) or with no parent, and pausing (0x0048D02C), are not ported: every '
+               'start-up task has the root as its parent and +0x61 clear, and none is paused')
+ROOT_KINDS = ('the managers\' attach is asked only for kind 0 (sysCalc); the other kinds and the right screen\'s are not '
+              'ported (each stops at its case)')
+ROOT_PREPARE_WAIVE = (_w(ROOT_GUARD, (0x004ECA68, 'held'), (0x004ECA78, 'held'), (0x004ECB5C, 'held'), (0x004ECB70, 'held'),
+                         (0x004ECCC0, 'held'), (0x004ECCD4, 'held'), (0x0048E780, 'held'), (0x0048E790, 'held'))
+                      + _w(ROOT_FRAMEWORK, (0x004ECA98, 'held'), (0x004ECAB0, 'failed'), (0x004ECAB4, 'run'))
+                      + _w(ROOT_SOUND, (0x004ECB90, 'held'))
+                      + _w(ROOT_HEAPS, (0x004ECC40, 'failed'), (0x004ECC44, 'held'), (0x004ECC74, 'failed'),
+                           (0x004ECC78, 'held'), (0x004ECC80, 'failed'))
+                      + _w(ROOT_RENDER, (0x004ECCF4, 'failed'), *[(a, 'run') for a in range(0x004ECCF8, 0x004ECD08, 4)])
+                      + _w(ROOT_NONE, (0x0048E7B0, 'held'), (0x0048C1B0, 'held'), (0x0048C1C8, 'held'))
+                      + _w(ROOT_ATTACH, (0x0048CF98, 'failed'), (0x0048CFA0, 'failed'), (0x0048D028, 'failed'))
+                      + _w(SCENE_PAUSE, (0x0048D070, 'held'))
+                      + _w(ROOT_KINDS, (0x00499E88, 'held'), (0x00499EF8, 'failed')))
+
+
+@test('startup_root_prepare', sources=startup_run.SOURCES + ME)
+def root_prepare(c):
+    """The root task's prepare (0x004ECA48) run by the Prepare Thread after main and the run, against the original:
+    the input task, the audio task and the engine made, the boot archives' records, then TaskRender's request, to the
+    stop inside its prepare; and, with the test-only cut that skips making TaskRender, the primitive renderer read from
+    the player's dump, the heaps adjusted and +0x10C. The run's blocks, the calls and the heap trees are compared after
+    every operation."""
+    startup_run.run(c, 'startup_root_prepare', [(NORMAL, ops, stop) for ops, stop in ROOT_PREPARE_CASES],
+                    waive=ROOT_PREPARE_WAIVE, functions=ROOT_PREPARE_FUNCTIONS)

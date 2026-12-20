@@ -411,7 +411,7 @@ the GPU's memory manager: docs/gfx-memory.md, ALBW-118), given the framework, "G
 - the managers' singleton disposers past their check: 0x004A1568 to 0x004A15B8, 0x0048B9D0 and 0x0048E43C;
 - the default factory's, 0x00689574;
 - the devices', 0x0049048C and 0x0048A130;
-- the framework's, 0x0054D2A8;
+- the framework's (the binary has none: its vtable's destructor slots are zero; the stop names the vtable's slot 0, 0x0054D2A8, sead's type check);
 - the callback the framework keeps at +0x48 (0x0010D3D0);
 - the graphics allocator's (0x001B7D38) and its disposer's (0x001B7BD4), the resource root's disposer's (0x001E1858), the
   singletons' disposers' (0x001E2618, 0x002DF418) and the "any" device's (0x0048C678);
@@ -538,12 +538,14 @@ inside 0x00322460, will.
 0x006ED7DC, 0x110 bytes aligned to 4) in the task's heap of the argument's index: the two-node task of 0x00105C7C
 (`sead::Task105C7C`, vtable 0x006F7488: the task (0x00109868), its method tree nodes at +0x6C and +0xBC (0x001096AC, no
 lock), each paused (flag 3), each given a delegate (vtable 0x006F7840) of the task's slot +0x58 or +0x5C and the task's
-name), then its own vtable and the byte +0x10C cleared. Its slots are not ported: the prepare (+0x28, 0x004ECA48), enter
-(+0x30, 0x004ECA20), slot +0x58 (0x004EC9F8) and the base's pause, attach and detach slots stop the program.
+name), then its own vtable and the byte +0x10C cleared. Its prepare (+0x28, 0x004ECA48) is ported (ALBW-143,
+docs/startup-world.md, "The root prepare"); its enter (+0x30, 0x004ECA20), slot +0x58 (0x004EC9F8), +0x50 (0x0049B928)
+and the base's pause, attach and detach slots stop the program.
 
 **Where the program stops.** `albw_native` runs main's start-up and the run to slot +0x2C; the wait's first pass makes
-the root task and moves it to state 1, and the main thread sleeps. The Prepare Thread then calls the root task's prepare,
-0x004ECA48, which is not ported: the program stops there (exit 90).
+the root task and moves it to state 1, and the main thread sleeps. The Prepare Thread then runs the root task's prepare,
+0x004ECA48, whose first task, the input task, asks nn::hid to start (0x00101434): the program has no input library
+yet, so it stops there (exit 90).
 
 **The test** (`startup_main_loop`, `tests/differential/test_main_loop.py`) runs the operations of
 `tests/objects/startup_run.py` after the run on both sides: the lock taken and let go (with its count), the vblank
@@ -740,7 +742,8 @@ takes the manager's lock and runs the prepare. Ours does the same in the same or
 are the 3DS's.
 
 What it reaches that is not ported yet stops with its address:
-- the task root's prepare (0x004ECA48, about 39.5 KB; surveyed in ALBW-134);
+- the parts of the task root's prepare (0x004ECA48, ALBW-143) still not ported: the stop inside TaskRender's prepare
+  (0x00505134) and what follows it (docs/render-task.md);
 - `sead::Task`'s calc attach and detach (0x0048D960, 0x0048D9C8), its pause (0x0048E0B0) and its enter (0x0048DCD0);
 - the resource manager's list walk (0x0049F6F4).
 

@@ -1,6 +1,8 @@
 // sead's method tree, decompiled by hand (method_tree.h).
 #include "game/sead/method_tree.h"
 
+#include "game/common/not_ported.h"
+
 #include <new>
 
 #include "game/sead/heap.h"
@@ -136,6 +138,33 @@ void MethodTreeNode::attachChild(MethodTreeNode* node) {
     treeNode.pushBackChild(node ? &node->treeNode : nullptr);
     if (cs)
         cs->unlock();
+}
+
+// 0x00499EF4: a node put in the tree for its kind (a jump table of 11). Only kind 0, sysCalc, is ported: the other
+// kinds stop at their case's code (the start-up's tasks all ask for 0).
+void MethodTreeMgr49A188::attachMethod(int32_t kind, MethodTreeNode* node) {
+    switch (static_cast<uint32_t>(kind)) {
+    case 0: sysCalc.attachChild(node); return;   // 0x00499F2C
+    case 1: albw::notPorted(0x00499F38);           // appCalc
+    case 2: albw::notPorted(0x00499F8C);           // the system draw's, by +0x390, at the front
+    case 3: albw::notPorted(0x00499FB8);           // the app draw's, by +0x391, at the front
+    case 4: albw::notPorted(0x00499FE4);           // the app draw final's, by +0x391, at the front
+    case 5: albw::notPorted(0x00499F44);           // 5 to 10: the top and bottom screens' draw nodes
+    case 6: albw::notPorted(0x00499F50);
+    case 7: albw::notPorted(0x00499F5C);
+    case 8: albw::notPorted(0x00499F68);
+    case 9: albw::notPorted(0x00499F74);
+    case 10: albw::notPorted(0x00499F80);
+    default: albw::notPorted(0x00499EFC);          // none
+    }
+}
+
+// 0x00499E80, which runs on into 0x00499EF4: kinds 0xB to 0x10 are the right screen's (0xB to 0xD as 5 to 7, 0xE to
+// 0x10 its own three draw nodes), not ported; any other is the base's.
+void MethodTreeMgr49546C::attachMethod(int32_t kind, MethodTreeNode* node) {
+    if (static_cast<uint32_t>(kind) - 0xB < 6)
+        albw::notPorted(0x00499E88);
+    MethodTreeMgr49A188::attachMethod(kind, node);   // 0x00499EF4, run on into
 }
 
 void MethodTreeNode::setPauseFlag(uint32_t flag) {

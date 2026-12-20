@@ -1,10 +1,14 @@
 // sead's framework: the start-up and the framework's constructors, decompiled by hand.
 #include "game/sead/framework.h"
 
+#include <new>
+
+#include "game/app/main_singletons.h"
 #include "game/common/not_ported.h"
 #include "game/graphics/display.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/sdk/ctr_host.h"
+#include "game/sead/controller_mgr.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/file_device.h"
 #include "game/sead/heap.h"
@@ -168,6 +172,45 @@ void Framework105C64::mainLoop() {
 
 // 0x0049A944
 void Framework105C64::frame() { albw::notPorted(0x0049A944); }
+
+// 0x0048E670
+void Framework105C64::makeSystemTasks(TaskBase* root, const SystemTaskArg& arg) {
+    makeInputTask(root);                   // slot +0x38
+    makeSingleton00716638(root);           // slot +0x40
+    slot44(root);                          // slot +0x44
+    slot3C(root, arg.m00);                 // slot +0x3C
+    slot48(root, &arg.m08);                // slot +0x48
+}
+
+// 0x0048E718
+void Framework105C64::makeInputTask(TaskBase* root) {
+    albw::ScenePartArg request(2, createControllerMgr);
+    request.parent = root;
+    TaskCreateArg copy = request;          // 0x00110D44, 0x80 bytes
+    copy.callback = ControllerMgr::makeInstance;
+    taskMgr->createTask(copy);
+}
+
+// 0x0048C18C, which falls into 0x0048C19C
+void Framework105C64::makeSingleton00716638(TaskBase* root) {
+    Singleton00716638::createInstance(root->made.heaps[root->made.heapIndex]);   // 0x0048C19C, run on into
+}
+
+Singleton00716638* Singleton00716638::sInstance = nullptr;
+SingletonDisposer<Singleton00716638>* Singleton00716638::sSingletonDisposer_ = nullptr;
+
+// 0x0048C19C
+Singleton00716638* Singleton00716638::createInstance(Heap* heap) {
+    if (!sInstance) {
+        void* block = allocFromHeap(k3dsSize, heap, 4, sizeof(Singleton00716638));
+        Singleton00716638* made = block ? new (block) Singleton00716638(heap, Heap::address3ds(block)) : nullptr;
+        sSingletonDisposer_ = made ? &made->singletonDisposer : nullptr;
+        sInstance = made;
+    }
+    return sInstance;
+}
+
+void Singleton00716638::deleteSingleton_() { albw::notPorted(0x0048C1F8); }
 
 
 // 0x0049AE90

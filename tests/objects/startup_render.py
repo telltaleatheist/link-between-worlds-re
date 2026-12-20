@@ -30,7 +30,10 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
   'rfind t k name'   0x005616A0 for a slot of table t and kind k: its answer, the slot's bytes and its name's offset
   'rcfg f'           nn::cfg answering the stereo camera settings' read (0x00108630, between 0x0010140C and 0x001024E0,
                      each returning at once) with the bytes f + i, logged 'cs:'
-  'rm1c v'           the engine singleton's word at +0x1C set to v
+  'rpskip'           a test-only cut: from now on the root task's prepare makes no render task (its call of createTask
+                     at 0x004ECCAC skipped, null its answer), logged 'RP:', so it runs past the render task's prepare,
+                     which is not ported to its end (startup_prepare_thread; docs/startup-world.md)
+  'rm1c v'           the engine singleton's word at +0x1C set to the framework (v not 0) or null
   'rcull v'          the Culling thread's byte at +0x8C set to v (its calc then calls 0x00232F40, not ported)
   'rsleep n'         the main thread sleeps n nanoseconds (0x00106394), so the Culling thread runs: the singleton's
                      globals it wrote meanwhile (its wait, the first time) are compared
@@ -52,7 +55,7 @@ import startup_scene
 import startup_sound
 
 OPS = ('rtask', 'rprep', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
-       'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep')
+       'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip')
 SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
 TAIL, TAIL_END, TYPE_CHECK = 0x00133378, 0x001333EC, 0x001333C8
 CFG_INIT, CFG_READ, CFG_END = 0x0010140C, 0x00108630, 0x001024E0
@@ -60,6 +63,7 @@ ENGINE, THREAD_MGR = 0x00712468, 0x00715430
 SINGLETON_GLOBALS = [(0x0070B934, 0xC), (0x0070B960, 8), (0x00714A68, 1), (0x0079D13C, 0x20)]
 BX_LR = 0xE12FFF1E
 FACTORY, PREPARE = 0x0068821C, 0x0014BDE0
+MAKE_RENDER_TASK = 0x004ECCAC   # the root task's prepare's call of createTask for the render task
 RENDER_MGR, HOLDER = 0x0070BC28, 0x0070B928
 MAKE_MGR, MAKE_HOLDER, RESET_HOLDER = 0x00504C5C, 0x002330F8, 0x00232CA8
 VIEWPORT, NEW, NEW_IN = 0x0016E5A0, 0x0010BAB4, 0x0010CEE0
@@ -274,10 +278,19 @@ class RenderOps:
         if kind == 'rcfg':
             self.stereo = int(words[0], 16)
             return '-', [], False
+        if kind == 'rpskip':
+            from unicorn import UC_HOOK_CODE
+
+            def skip(uc, pc, size, user):
+                o.calls.append('RP:')
+                uc.reg_write(o.A.UC_ARM_REG_R0, 0)
+                uc.reg_write(o.A.UC_ARM_REG_PC, MAKE_RENDER_TASK + 4)
+            self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, skip, None, MAKE_RENDER_TASK, MAKE_RENDER_TASK))
+            return '-', [], False
         if kind == 'rm1c':
             e = o.u32(ENGINE)
             if e:
-                o.put(e + 0x1C, int(words[0], 16))
+                o.put(e + 0x1C, o.u32(FRAMEWORK) if int(words[0], 16) else 0)
             return '-', [], False
         if kind == 'rcull':
             s = o.u32(SINGLETON)

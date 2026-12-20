@@ -176,8 +176,9 @@ VECTORS3 = 0x007A9230                             # sead's Vector3f ex, ey, ez a
 TASK_ROOT = 0x00103C10
 # The operations after the run that drive the Prepare Thread and the first task (thread_op).
 THREAD_OPS = ('send', 'quit', 'wait', 'qw', 'qw20', 'state', 'tbyte', 'treq', 'tentry', 'task', 'ins', 'lock', 'unlock',
-              'tryjam', 'trydq', 'tpool', 'sleep', 'bcalc', 'acalc', 'cand', 'wait1', 'door', 'dcb', 'mpause', 'tns',
+              'tryjam', 'trydq', 'tpool', 'sleep', 'lsleep', 'bcalc', 'acalc', 'cand', 'wait1', 'door', 'dcb', 'mpause', 'tns',
               'nsleep', 'vset', 'vbl', 'vq', 'rfac', 'fbyte', 'nflag')
+LONG_RUN = 2_000_000_000
 TASK_ARG = arm_original.HEAP + 0x500   # 'task': the heaps {heap, 0, 0, 0, 0, 0} and the argument {heaps, manager, 0}
 # Functions ours stops at as not ported (notPorted), which an operation can reach: the original stops there too.
 NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
@@ -188,7 +189,7 @@ NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
               0x00505134,   # the render manager's default shader's uniforms, past its load (render_mgr.cpp)
               0x0023480C,               # the .ctpk resource's slot +0x18, its parser (render_mgr.cpp)
               0x003FD0C8,   # what a .bch resource's delete calls when its +0x11D is set (render_mgr.cpp)
-              0x004ECA48, 0x004ECA20, 0x004EC9F8,   # the root task's prepare, enter and slot +0x58 (task_scene.cpp)
+              0x004ECA20, 0x004EC9F8,   # the root task's enter and slot +0x58 (task_scene.cpp)
               0x0049B968, 0x0049B9D0, 0x0049B800, 0x0049B88C, 0x0049B918, 0x0049B920,   # its base's slots (task_scene.cpp)
               0x00322460,   # the game's frame, the framework's slot +0x64 (app_framework.cpp)
               0x0049D304]   # a request's waiting holders (task_mgr.cpp)   # the audio parts' stops (audio_mgr.h)
@@ -822,6 +823,9 @@ class _Original:
             self.put(self.u32(tm + 0x8C) + 8, args[0])
         elif kind == 'sleep':    # the main thread sleeps n nanoseconds (0x00106394, svc 0x0A; 0 a yield)
             self.call(0x00106394, [args[0] & 0xFFFFFFFF, args[0] >> 32])
+        elif kind == 'lsleep':   # the same with room for a long run on the other threads (the root task's prepare
+            # unpacks the boot archives: some 13 instructions a byte)
+            self.call(0x00106394, [args[0] & 0xFFFFFFFF, args[0] >> 32], budget=LONG_RUN)
         elif kind == 'lock':     # the manager's lock taken by the main thread, and kept
             self.call(0x0010C0B8, [tm + 4])
         elif kind == 'unlock':
@@ -876,7 +880,7 @@ class _Original:
             # FRAME: a task beforeCalc makes copies words 2 and 3 of its heaps from 0x0049D1EC's frame, never written
             # there (docs/fixes.md, 0x0049D4A8): the stack is zeroed first, as ours are zero.
             self.o.write(arm_original.STACK_TOP - 0x600, bytes(0x500))
-            self.call(0x00496678, [self.u32(FRAMEWORK)])
+            self.call(0x00496678, [self.u32(FRAMEWORK)], budget=LONG_RUN)   # the root task's prepare runs in it
         elif kind == 'dcb':      # the framework's callback (0x0010D3D0) given a flag: the display state's lock
             self.call(0x0010D3D0, [args[0]])
             ds = self.u32(0x00715160)   # the lock's count, and whether it has an owner
@@ -985,10 +989,10 @@ class _Original:
             return self.scmd.op(kind, rest)
         if kind in ('aopen', 'aset', 'aprep', 'afade', 'aslot', 'adel', 'aheap', 'abus'):   # startup_audioprep.py
             return self.aprep.op(kind, rest)
-        if kind in ('iprep', 'idel', 'icalc', 'istick', 'ibound', 'irep', 'iatan', 'ymake', 'ybuf', 'yen', 'yreg',
+        if kind in ('ihook', 'iprep', 'idel', 'icalc', 'istick', 'ibound', 'irep', 'iatan', 'ymake', 'ybuf', 'yen', 'yreg',
                     'ydel', 'ysize'):   # startup_inputprep.py
             return self.iprep.op(kind, rest)
-        if kind in ('bsing', 'bdel', 'bheap', 'bsave', 'bsagain', 'bsdel', 'brand', 'bcfg', 'bprep', 'bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree', 'bsv', 'bsfill', 'bsput', 'bfs', 'bfpoke', 'bfcrc', 'bftrunc', 'bev', 'binv', 'bfake', 'brec', 'bagain', 'bcur', 'bany0', 'bmake', 'bnomgr', 'bperm0', 'bsplit', 'bfind', 'bunreg', 'blis', 'brecf', 'brfind', 'bslot'):   # startup_boot.py
+        if kind in ('bsing', 'bdel', 'bheap', 'bsave', 'bsagain', 'bsdel', 'brand', 'bcfg', 'bcfgset', 'bcoinset', 'bprep', 'bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree', 'bsv', 'bsfill', 'bsput', 'bfs', 'bfpoke', 'bfcrc', 'bftrunc', 'bev', 'binv', 'bfake', 'brec', 'bagain', 'bcur', 'bany0', 'bmake', 'bnomgr', 'bperm0', 'bsplit', 'bfind', 'bunreg', 'blis', 'brecf', 'brfind', 'bslot'):   # startup_boot.py
             return self.boot.op(kind, rest)
         if kind == 'noalloc':   # the framework's creation argument without the graphics allocator
             self.put(self.u32(FRAMEWORK) + 0x8C, 0)

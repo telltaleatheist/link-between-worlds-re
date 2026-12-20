@@ -99,6 +99,8 @@ public:
     virtual void attachDraw();            // +0x40
     virtual void detachCalc();            // +0x44: when the task dies (state 6)
     virtual void detachDraw();            // +0x48
+    // +0x50: the task's method tree node for `which` (sead's getMethodTreeNode), pure in sead's TaskBase.
+    virtual MethodTreeNode* getMethodTreeNode(int32_t which);
     // 0x0049F9C8: the task's heap in root heap `index` (the first when there are fewer root heaps), when it has one
     // and it is not adjusted yet: marked, given a block of `size` bytes first when `size` is not 0, adjusted, and the
     // block freed.

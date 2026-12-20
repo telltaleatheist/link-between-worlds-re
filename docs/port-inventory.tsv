@@ -16060,8 +16060,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048C0EC	48	honest	src/work7/gpt19/func_0048C0EC.cpp	unknown	no evidence	src/game/sead/thread.cpp sead::Thread::sendMessage	startup_prepare_thread		free*: an integer passed as a pointer		0048C11C
 0048C11C	40	honest	src/work7/gpt19/func_0048C11C.cpp	unknown	no evidence	src/game/sead/thread.cpp sead::MessageQueue::push	startup_prepare_thread		free		
 0048C144	72	honest	src/work8/lead/matched_1020/0048C144.cpp	unknown	no evidence	src/game/sead/thread.cpp sead::MessageQueue::~MessageQueue	startup_engine_prepare		layout		
-0048C18C	16	honest	src/work7/gpt19/func_0048C18C.cpp	unknown	no evidence				layout		0048C19C
-0048C19C	92	honest	src/work8/opus_tp2/func_0048C19C.cpp	unknown	no evidence				layout		
+0048C18C	16	honest	src/work7/gpt19/func_0048C18C.cpp	unknown	no evidence	src/game/sead/framework.cpp sead::Framework105C64::makeSingleton00716638	startup_root_prepare		layout		0048C19C
+0048C19C	92	honest	src/work8/opus_tp2/func_0048C19C.cpp	unknown	no evidence	src/game/sead/framework.cpp sead::Singleton00716638::createInstance	startup_root_prepare		layout		
 0048C1F8	52	honest	src/work7/gpt27/func_0048C1F8.cpp	unknown	no evidence				layout		
 0048C22C	44	honest	src/work8/lead/matched_1020/0048C22C_replace_pragma1126.c	unknown	no evidence				casts		
 0048C258	200	honest	src/work8/lead/matched_1020/0048C258_replace_prov1.cpp	unknown	no evidence				layout		
@@ -16142,8 +16142,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048E620	72	honest	src/work7/ds6/func_0048E620.cpp	unknown	no evidence	src/game/sead/file_device.cpp sead::FileDeviceMgr::unmount	startup_archive,startup_boot		layout		
 0048E668	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free		
 0048E66C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free		
-0048E670	168	honest	src/work8/lead/matched_1020/0048E670.cpp	unknown	no evidence				layout		
-0048E718	200	honest	src/work8/lead/matched_1020/0048E718.cpp	unknown	no evidence				layout		
+0048E670	168	honest	src/work8/lead/matched_1020/0048E670.cpp	unknown	no evidence	src/game/sead/framework.cpp sead::Framework105C64::makeSystemTasks	startup_root_prepare		layout		
+0048E718	200	honest	src/work8/lead/matched_1020/0048E718.cpp	unknown	no evidence	src/game/sead/framework.cpp sead::Framework105C64::makeInputTask	startup_root_prepare		layout		
 0048E7E0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free		
 0048E7E4	200	unmatched		unknown	no evidence	src/game/sead/framework.cpp sead::Framework105C64::waitForFirstTask	startup_main_loop				
 0048E8AC	28	honest	src/work7/gpt20/func_0048E8AC.cpp	unknown	no evidence	src/game/sead/method_tree.cpp sead::MethodTreeMgr::MethodTreeMgr	startup_tasks		layout		
@@ -17779,7 +17779,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EC9F4	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
 004EC9F8	40	honest	src/work7/gpt28/func_004EC9F8.cpp	unknown	no evidence				layout		
 004ECA20	40	honest	src/work7/gpt20/func_004ECA20.cpp	unknown	no evidence				layout		
-004ECA48	924	unmatched		unknown	no evidence						
+004ECA48	924	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRoot::prepare	startup_root_prepare				
 004ECDE4	4	honest	src/work8/lead/matched_1020/004ECDE4.cpp	unknown	no evidence				free		
 004ECDE8	172	unmatched		unknown	no evidence						
 004ECE94	24	honest	src/work8/lead/matched_1020/004ECE94.cpp	unknown	no evidence				free		004ECEAC

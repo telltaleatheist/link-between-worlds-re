@@ -21,7 +21,9 @@ public:
     };
 
     explicit AppFramework(const CreateArg& arg);   // 0x00102070
-    ~AppFramework() override;   // 0x0054D2A8 (vtable slot 0): not ported, stops the program
+    // The vtable's destructor slots (+0x08, +0x0C) are zero: the binary has no destructor. Ours stops the program,
+    // named by the vtable's slot 0 (0x0054D2A8, sead's type check, which answers true for 0x00726A44 and its bases).
+    ~AppFramework() override;
     // Slot +0x64, the game's frame (0x00322460; the base's 0x0049A944 is not in this vtable): not ported.
     void frame() override;
     // 0x00103198: the top screen's display mode, 0x702 when asked with true, else 0x700 (it reads nothing of the

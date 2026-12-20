@@ -7,6 +7,7 @@
 #include "game/app/game_threads.h"
 #include "game/app/main_singletons.h"
 #include "game/sdk/kernel.h"
+#include "game/sead/controller_mgr.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/task_mgr.h"
 #include "game/sead/task_scene.h"
@@ -595,6 +596,12 @@ void writeRun(BlockImage& img, const sead::Framework105C64& fw) {
     const sead::MethodTreeMgr49546C* mtm = static_cast<const sead::MethodTreeMgr49546C*>(fw.methodTreeMgr);
     const sead::TaskMgr* tm = fw.taskMgr;
     writeMethodTreeMgr(img, *mtm);
+    // The tasks the root task's prepare makes (the input task and the AudioTask), which the manager's lists may point
+    // at: named only (their own tests compare their blocks).
+    for (const sead::TaskBase* t : {static_cast<const sead::TaskBase*>(sead::ControllerMgr::sInstance),
+                                    static_cast<const sead::TaskBase*>(sead::AudioTask::sInstance)})
+        if (t)
+            img.name(&t->mgrNode, sead::Heap::address3ds(t) + 0x34);
 
     // The framework's three words.
     {
@@ -648,8 +655,8 @@ void writeRun(BlockImage& img, const sead::Framework105C64& fw) {
         writeMessageQueue(img, w.sub(0x1C), t->messageQueue);
         w.u32(0x54, t->stackSize);
         const uint32_t head = blockAddr(sead::ThreadMgr::sInstance) + 0x14;
-        w.u32(0x58, head);
-        w.u32(0x5C, head);
+        w.u32(0x58, threadNodeAddr(t->listNode.prev));   // the head, or the threads made after it (the game's three)
+        w.u32(0x5C, threadNodeAddr(t->listNode.next));
         w.u32(0x60, w.address());
         w.u32(0x64, head);
         w.u32(0x68, 0);
@@ -670,8 +677,8 @@ void writeRun(BlockImage& img, const sead::Framework105C64& fw) {
         o.u8(4, t->osObject->made);
         // The thread manager's list of threads: its head's two links and count.
         const Writer l = img.at(head);
-        l.u32(0, w.address() + 0x58);
-        l.u32(4, w.address() + 0x58);
+        l.u32(0, threadNodeAddr(sead::ThreadMgr::sInstance->threads.startEnd.prev));
+        l.u32(4, threadNodeAddr(sead::ThreadMgr::sInstance->threads.startEnd.next));
         l.u32(8, uint32_t(sead::ThreadMgr::sInstance->threads.count));
     }
 

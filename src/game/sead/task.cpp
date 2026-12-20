@@ -46,6 +46,7 @@ void TaskBase::attachCalc() { pureVirtual("+0x3C"); }
 void TaskBase::attachDraw() { pureVirtual("+0x40"); }
 void TaskBase::detachCalc() { pureVirtual("+0x44"); }
 void TaskBase::detachDraw() { pureVirtual("+0x48"); }
+MethodTreeNode* TaskBase::getMethodTreeNode(int32_t) { pureVirtual("+0x50"); }
 
 // 0x0049F7D4
 void TaskBase::enterCommon() {
