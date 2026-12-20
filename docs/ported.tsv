@@ -3982,3 +3982,12 @@ address	status	ported_where	reaching_tests	story	note
 0056CD54	replacement	src/platform/audio/csar.cpp albw_audio::Csar (has_3d, d3_*)	gamesound_3d_info	ALBW-238	the 10 bytes copied, against the original in Unicorn on every sound of the player's archive
 0056B970	replacement	src/platform/audio/csar.cpp albw_audio::Csar (optional value 8)	gamesound_3d_info	ALBW-238	where the 3D information is, against the original in Unicorn on every sound
 0040D5F4	replacement	src/game/sound/sound_library.h SoundLibrary::soundCommand0A; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::soundCommand0A	sound_3d_start	ALBW-238	command 0x0A's byte kept on the sound (the pan curve by its place, not checked); the player does not use it
+002DE8E4	full	src/game/player/action_talk.cpp albw::player::TalkAction::TalkAction	link_talk_enter	ALBW-244	
+002DE970	full	src/game/player/action_talk.cpp albw::player::TalkAction::~TalkAction	link_talk_enter	ALBW-244	
+002DD5B0	full	src/game/player/action_talk.cpp albw::player::TalkAction::enter	link_talk_enter	ALBW-244	the rail's height stays 0 where 0x001E6720 finds no point (FIX (A), docs/fixes.md)
+002DDEFC	full	src/game/player/action_talk.cpp albw::player::TalkAction::frame	link_talk_frame,link_talk_flow	ALBW-244	
+002DD4B0	full	src/game/player/action_talk.cpp albw::player::TalkAction::playAnim	link_talk_enter,link_talk_flow	ALBW-244	
+002DD8F8	full	src/game/player/action_talk.cpp albw::player::TalkAction::lookAtTarget	link_talk_frame,link_talk_flow	ALBW-244	the place stays 0 where the second 0x00556068 answers no (FIX (A), docs/fixes.md)
+002DDBA0	full	src/game/player/action_talk.cpp albw::player::TalkAction::putSwordAway	link_talk_frame	ALBW-244	
+002DDCE0	full	src/game/player/action_talk.cpp albw::player::TalkAction::railAnim	link_talk_flow	ALBW-244	
+001E6720	full	src/game/player/action_talk.cpp albw::player::railPlace	link_talk_enter	ALBW-244	its no answers are not compared: the caller then reads its stack's leftovers

@@ -11,6 +11,11 @@ namespace sead {
 // Every caller is an inlined atan2 that divides the smaller side by the larger.
 uint32_t atanIdx(float t);
 
+// The angle of (a, b) as the game's code inlines it around atanIdx (0x003B5BC4 to 0x003B5CE0, 0x002DD998 to
+// 0x002DDAB0): 0 along a, a quarter turn along b, 0 for (0, 0). Each compare takes a NaN as "less" (and as "higher"
+// in the last), as the VFP's flags do. Which sead function it is: not checked.
+uint32_t angleIdx(float a, float b);
+
 }  // namespace sead
 
 #endif

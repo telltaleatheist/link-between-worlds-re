@@ -17,6 +17,7 @@
 #include <variant>
 
 #include "game/player/action_items.h"
+#include "game/player/action_talk.h"
 #include "game/player/action_wait.h"
 #include "game/player/effect_slots.h"
 #include "game/player/state_action.h"
@@ -71,6 +72,7 @@ struct HitReceiver {
 struct FoundActor {
     uint32_t m50 = 0;    // +0x50
     uint32_t m2CC = 0;   // +0x2CC: its number, kept at the machine's +0x24 by kind 0's action button
+    float m3D0[3] = {};  // +0x3D0: its place (kind 21 turns Link toward it)
     uint8_t m4A9 = 0;    // +0x4A9: read by 0x0054A588
 };
 
@@ -166,7 +168,7 @@ using ActionSlot = std::variant<std::monostate, WaitAction, StandInAction<1>, St
                                 StandInAction<8>, StandInAction<9>, BoomerangAction, StandInAction<11>,
                                 SandRodAction, IceRodAction, StandInAction<14>, StandInAction<15>,
                                 StandInAction<16>, StandInAction<17>, StandInAction<18>, StandInAction<19>,
-                                StandInAction<20>, StandInAction<21>, StandInAction<22>, StandInAction<23>,
+                                StandInAction<20>, TalkAction, StandInAction<22>, StandInAction<23>,
                                 StandInAction<24>>;
 
 // The calls out of the machine, each the original's function at its address.
@@ -344,6 +346,21 @@ public:
     // 0x004C4AF4 on the game object [0x00706E20]: the actor made
     virtual FoundActor* spawnActor(ActorSpawn* spawn, int32_t zero) = 0;
     virtual void call51E5F8(float* out, const float* way, float a, float b) = 0;       // 0x0051E5F8 on [0x0070B960]
+    // Kind 21 (action_talk).
+    virtual bool mapFlag(uint32_t id, uint32_t bank) = 0;   // 0x005822A0 on [0x0070C8E0] (world_objects.h's flagOf)
+    // 0x0028C920: the model's look (upstream's matched source: +0xCA `on`, +0xD0 `at`, +0x11C and +0x120 the rates)
+    virtual void setLookAt(Model* model, bool on, const float* at, float a, float b) = 0;
+    virtual int32_t call556068(FoundActor* actor) = 0;                                  // 0x00556068
+    virtual void actorPlace20(FoundActor* actor, float* out) = 0;                       // the actor's vtable +0x20
+    // 0x0068C794: `value` toward `target` by `rate` of the gap, the step held between `minStep` and `maxStep`
+    // (upstream's matched source)
+    virtual void chaseByRate(float* value, float target, float rate, float minStep, float maxStep) = 0;
+    virtual void playSwordPutIn(SoundObject711F50* sound) = 0;   // 0x004EBA34 (its sound, SE_PL_SWORD_PUT_IN)
+    virtual void call2D57FC(StateAction* action, int32_t anim, float f) = 0;            // 0x002D57FC
+    virtual void call1E6778(PlayerRail* rail, Player* player, uint8_t a, int8_t b, int32_t zero, float f) = 0;   // 0x001E6778
+    // 0x001E5FC4: Link moved along the rail
+    virtual int32_t call1E5FC4(PlayerRail* rail, float* position, uint32_t* angle, int32_t zero, int32_t zero2,
+                               float speed) = 0;
 };
 
 // The Player's +0x614 (0x17C bytes on the 3DS).

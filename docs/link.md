@@ -700,6 +700,71 @@ as made, their guards set, as in kind 0's tests; [0x00711088] and sead's Vector3
 initializers leave them. Coverage on the original's side, measured once over the six tests: every instruction of the
 24 functions and both ways of every condition, but for the six type objects' first making (their guards set).
 
+### Talking, reading and following a path (ALBW-244)
+
+Kind 21, in `src/game/player/action_talk`: Talk (0x91), Read, Look, Check, Touch (0x95), AnmFromFlow (0x96) and
+FlowRailMove (0x97). Constructor 0x002DE8E4, destructor 0x002DE970, enter 0x002DD5B0, frame 0x002DDEFC; +0x18, +0x1C
+and +0x20 are the base's. Its vtable +0x00 (0x005470F8, a type check, as each kind has its own) is not ported, as for
+the other kinds.
+
+**Built:** +0x70 the Player's rail (+0x6E4), +0x8B 1, +0x8C to +0x90 and +0x9C -1, the rest 0. **Left:** the model's
+look let go (0x0028C920 with 0 and sead's Vector3f::zero, rates 0.1 and 0.5), the machine's +0xC7 set, the Player's
++0x6C6 cleared.
+
+**Entered:** Link's +0x3DC x and z cleared and +0x78 cleared. 0x001DC3C4 (a zero vector, 1) follows unless map flag
+0x8A (bank 3, 0x005822A0) is set and 0x8B is not.
+- Talk to Touch, unless from another state of kind 21: +0x89 whether from kind 0x13; +0x74 the actor's number (the
+  request's first word); +0x8B 1 unless the machine's +0xCB was set (it is cleared); the actor, when of the type at
+  0x00726A64, gives the way (0x004D80EC from Link to its +0x3D0) plus an eighth, cut to eighths, at +0x58.
+- AnmFromFlow: its two animations from the request's halfwords at +8 and +0xA (+0x8C, +0x8E); the first played
+  (0x002DD4B0); +0x90 the state before (-1 from itself); the machine's +0xCC cleared.
+- FlowRailMove: speed 0, the look let go, 0x001E6778 with the rail, the Player and the request's bytes +0xC and +0xD
+  (signed). In room 0x10 the Player's +0x6C6 and +0xA8 are set and +0xA4 is the height of the rail's first point
+  (0x001E6720). +0x90: unchanged from itself, the state before from kind 21, 0x91 from 0x58 (with +0x74 the request's
+  first word and +0x8B 1), else 0. +0x98 1 (run) from AnmFromFlow with either animation 10, or with the machine's +0xCC
+  set (cleared); 2 with the request's float at +0x10 above 0 (kept at +0xA0). +0x8C, +0x8E, +0x9C -1.
+
+**0x002DD4B0** plays an animation on both channels (blended over 6 frames, 0 while 0xAC plays) and sets the model's
+mode (0x0028C8EC): 0 for 0x9F, 1 for 0x96 and 0xA0, 2 for 0xA7 and 0xAC, 7 for 0x9E, 8 for 0xA1 and 0xA2, 9 for 0xAD
+and 0xAE, none for others.
+
+**Each frame, Talk to Touch:** but Touch, the sword put away (0x002DDBA0); Talk with 0x63 playing calls 0x0028D7A4 with 0.6 on the first channel;
+turn to +0x58 at 0.1; but Touch, the look (0x002DD8F8). With +0x88 set (written outside this kind: where, not
+checked) back to Wait or Move (Talk lets the look go first). Else Talk with no actor or from kind 0x13 waits; on frame
+10 the actor, when of its type, is asked through its vtable +0x50: yes clears the Player's +0x620 and the state goes
+on, no (or no actor) goes back to Wait or Move.
+
+**AnmFromFlow:** Link's +0x3DC cleared; +0x88 ends it; turn at 0.15, the look; when the animation ends, the first goes
+to the second, the second to the state at +0x90, or with none, the machine's animation.
+
+**FlowRailMove:** 0x001E5FC4 moves Link along the rail at +0x94 and answers a step. In room 0x10 his height is drawn a
+tenth of the way to +0xA4 each frame. The animation: with +0x9C negative by the speed (0x002DDCE0: standing at 0; else
+walking (7) with +0x98 0 or running (10) with 1, at the speed times 16 times 2.7 (0x402CCCCC, a hair under) or 2.1, at
+least 1.0; else 0x002D5350); else +0x8C then +0x8E as AnmFromFlow does. With the Player's +0x620 set, 0x59 plays on
+the first channel. Then the look, and the speed chased (0x0068C794) to 0.02 (0.018 on step 3) walking, 0.06 running,
+or +0xA0. Step 4 is the rail's end: speed 0, the Player's +0x6C6 cleared, the state at +0x90.
+
+**The sword** (0x002DDBA0, with +0x8B set): the machine's +0xC7 cleared; with 0x88 playing, when it ends +0xC7 is set
+and the machine's animation plays, else its end at 0 or more sets the machine's +0x84 to -1; otherwise with +0x84 0,
+0x88 plays with SE_PL_SWORD_PUT_IN (0x004EBA34), with +0x84 another value it becomes -1 and the machine's animation
+plays.
+
+**The look** (0x002DD8F8): with the actor at the Player's +0x610's +0x18 (not null, not the object itself) and
+0x00556068 yes, its place (its vtable +0x20) is looked at (0x0028C920 with 1), +0x78 counts the frames it stays put,
+and with the object's +0x10 set Link's way (+0x58) is the angle to it (`sead::angleIdx`, the atan2 the code inlines).
+With none, the look is let go unless the Player's +0x6BF is set.
+
+**The tests** (test_link_action_talk.py): link_talk_enter, link_talk_frame and link_talk_flow, as the item kinds'
+tests. Coverage on the original's side, measured once over the three: every instruction of the 9 functions and both
+ways of every condition, but for the type object's first making (its guard set), the enter's exit for a state outside
+0x91 to 0x97 (only kind 21's states reach it), and the look's second 0x00556068 answering no (below). Where 0x001E6720
+answers no, the original's height is its stack's leftovers, so those cases write over +0xA4 before the dump. The
+running rate's compare as a word gives what a float compare gives for every value the multiply can make (a NaN comes
+out positive), so its break cannot fail.
+
+Two departures (docs/fixes.md): the look's place and the rail's height stay 0 where the original reads its stack's
+leftovers (the second 0x00556068 answering no; a rail with no point in room 0x10).
+
 ### Not checked
 
 - What the kinds stand for in play beyond their states' names, which actors offer which kind, and what +0x5B0 and

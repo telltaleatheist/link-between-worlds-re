@@ -429,23 +429,6 @@ namespace {
 bool lessOrNaN(float a, float b) { return !(a >= b); }
 bool greaterOrNaN(float a, float b) { return !(a <= b); }
 
-// 0x003B5BC4 to 0x003B5CE0: the angle of (y, z), sead's atan2 inlined (a full turn is 2^32), 0 for (0, 0).
-uint32_t lampAngle(float a, float b) {
-    if (a == 0.0f && b == 0.0f)
-        return 0;
-    if (!lessOrNaN(a, 0.0f)) {
-        if (!lessOrNaN(b, 0.0f))
-            return lessOrNaN(a, b) ? 0x40000000u - sead::atanIdx(a / b) : sead::atanIdx(b / a);
-        const float nb = -b;
-        return lessOrNaN(a, nb) ? 0xC0000000u + sead::atanIdx(a / nb) : 0u - sead::atanIdx(nb / a);
-    }
-    if (!lessOrNaN(b, 0.0f)) {
-        const float na = -a;
-        return lessOrNaN(na, b) ? 0x40000000u + sead::atanIdx(na / b) : 0x80000000u - sead::atanIdx(b / na);
-    }
-    return greaterOrNaN(a, b) ? 0xC0000000u - sead::atanIdx(a / b) : 0x80000000u + sead::atanIdx(b / a);
-}
-
 // A vector's length as the VFP takes it: each square rounded, then added.
 float length3(const float v[3]) {
     float s = v[0] * v[0];
@@ -490,7 +473,7 @@ void EffectSlotLamp::update(EffectSlotHost& host, Player& player) {
             if (!greaterOrNaN(-0.01f, change) && !lessOrNaN(0.01f, change))
                 v[1] = v[1] * 5.0f;
         }
-        const int32_t target = int32_t(lampAngle(v[1] + 0.2f, v[2]));
+        const int32_t target = int32_t(sead::angleIdx(v[1] + 0.2f, v[2]));   // inlined at 0x003B5BC4 to 0x003B5CE0
         angle_chase(angle, &target, 0.1f, 0.85f);
     }
     prev[0] = player.m3DC[0];

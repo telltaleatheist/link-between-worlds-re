@@ -5021,7 +5021,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E64E4	412	unmatched		enemies	sandwich: 10 unlabelled between 001E5EDC and 001E68EC						
 001E6680	88	honest	src/work4/agent5/b6/func_001E6680.cpp	enemies	sandwich: 10 unlabelled between 001E5EDC and 001E68EC				layout		
 001E66D8	72	honest	src/work4/agent5/b6/func_001E66D8.cpp	enemies	sandwich: 10 unlabelled between 001E5EDC and 001E68EC				layout		
-001E6720	88	honest	src/work4/agent5/b6/func_001E6720.cpp	enemies	sandwich: 10 unlabelled between 001E5EDC and 001E68EC				layout		
+001E6720	88	honest	src/work4/agent5/b6/func_001E6720.cpp	enemies	sandwich: 10 unlabelled between 001E5EDC and 001E68EC	src/game/player/action_talk.cpp albw::player::railPlace	link_talk_enter		layout		
 001E6778	244	unmatched		enemies	sandwich: 10 unlabelled between 001E5EDC and 001E68EC						
 001E686C	44	honest	src/work4/agent5/b6/func_001E686C.cpp	enemies	sandwich: 10 unlabelled between 001E5EDC and 001E68EC				layout		
 001E6898	84	unmatched		enemies	sandwich: 10 unlabelled between 001E5EDC and 001E68EC						
@@ -8818,17 +8818,17 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002DCC3C	2092	unmatched		player	string: SE_PL_SWIM_WAVE (1)						
 002DD468	44	honest	src/work7/gpt17/func_002DD468.cpp	unknown	no evidence				layout		
 002DD494	28	honest	src/work7/gpt17/func_002DD494.cpp	unknown	no evidence				layout		
-002DD4B0	256	unmatched		unknown	no evidence						
-002DD5B0	836	unmatched		unknown	no evidence						
+002DD4B0	256	unmatched		unknown	no evidence	src/game/player/action_talk.cpp albw::player::TalkAction::playAnim	link_talk_enter,link_talk_flow				
+002DD5B0	836	unmatched		unknown	no evidence	src/game/player/action_talk.cpp albw::player::TalkAction::enter	link_talk_enter				
 002DD8F4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free		
-002DD8F8	668	unmatched		unknown	no evidence						
+002DD8F8	668	unmatched		unknown	no evidence	src/game/player/action_talk.cpp albw::player::TalkAction::lookAtTarget	link_talk_frame,link_talk_flow				
 002DDB94	12	honest	src/work5/templater/gen/func_002DDB94.cpp	unknown	no evidence	src/work5/templater/gen/func_002DDB94.cpp (upstream source, built natively)	upstream_player_2		free		
-002DDBA0	320	unmatched		unknown	no evidence						
-002DDCE0	520	unmatched		unknown	no evidence						
+002DDBA0	320	unmatched		unknown	no evidence	src/game/player/action_talk.cpp albw::player::TalkAction::putSwordAway	link_talk_frame				
+002DDCE0	520	unmatched		unknown	no evidence	src/game/player/action_talk.cpp albw::player::TalkAction::railAnim	link_talk_flow				
 002DDEE8	20	honest	src/work7/gpt17/func_002DDEE8.cpp	unknown	no evidence	src/work7/gpt17/func_002DDEE8.cpp (upstream source, built natively)	upstream_player_2		free		
-002DDEFC	2536	unmatched		unknown	no evidence						
-002DE8E4	140	unmatched		unknown	no evidence						
-002DE970	92	honest	src/work8/lead/matched_1020/002DE970_replace_pragma1126.c	unknown	no evidence				casts		
+002DDEFC	2536	unmatched		unknown	no evidence	src/game/player/action_talk.cpp albw::player::TalkAction::frame	link_talk_frame,link_talk_flow				
+002DE8E4	140	unmatched		unknown	no evidence	src/game/player/action_talk.cpp albw::player::TalkAction::TalkAction	link_talk_enter				
+002DE970	92	honest	src/work8/lead/matched_1020/002DE970_replace_pragma1126.c	unknown	no evidence	src/game/player/action_talk.cpp albw::player::TalkAction::~TalkAction	link_talk_enter		casts		
 002DE9CC	96	hack	src/work8/sol1/002DE9CC.cpp	unknown	no evidence				casts		
 002DEA2C	156	honest	src/work8/lead/matched_1020/002DEA2C.cpp	unknown	no evidence				layout		
 002DEAC8	8	honest	src/work5/templater/gen/func_002DEAC8.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp SoundSystem::giveBackEntry	startup_sound_commands		layout		002DEAD0

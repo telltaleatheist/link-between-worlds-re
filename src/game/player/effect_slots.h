@@ -182,6 +182,27 @@ struct ActorProfile {
     uint32_t m1EC = 0;   // +0x1EC
 };
 
+// The Player's +0x610: what Link looks at (kind 21's 0x002DD8F8).
+struct Player610 {
+    uint8_t m10 = 0;               // +0x10: nonzero, Link's way turns to face it
+    FoundActor* m18 = nullptr;     // +0x18: the actor looked at; none when null or this object itself
+};
+
+// A point of a rail (kind 21's 0x001E6720 reads its place).
+struct RailPoint {
+    float m18[3] = {};             // +0x18
+};
+// A rail: its points and their count.
+struct Rail {
+    uint32_t m20 = 0;              // +0x20: how many points (none: 0)
+    RailPoint** m28 = nullptr;     // +0x28: the points
+};
+// The Player's +0x6E4: the rail Link follows (kind 21's FlowRailMove).
+struct PlayerRail {
+    Rail* m00 = nullptr;           // +0x00
+    int8_t m20 = 0;                // +0x20: negative, no point
+};
+
 // The Player (0x728 bytes, made by 0x0060456C), the fields the slots read.
 struct Player {
     uint32_t m2CC = 0;            // +0x2CC
@@ -209,6 +230,7 @@ struct Player {
     Model* model = nullptr;       // +0x600
     Player604* m604 = nullptr;    // +0x604
     HitReceiver* m608 = nullptr;  // +0x608
+    Player610* m610 = nullptr;    // +0x610
     Player614* m614 = nullptr;    // +0x614
     uint32_t m620 = 0;            // +0x620: an actor's number
     uint32_t m624 = 0;            // +0x624: another actor's number (the Sand Rod's sand)
@@ -222,8 +244,10 @@ struct Player {
     int8_t m6B1 = 0;              // +0x6B1
     uint8_t m6B3 = 0;             // +0x6B3
     uint8_t m6BD = 0;             // +0x6BD
+    uint8_t m6BF = 0;             // +0x6BF: set, kind 21 leaves Link's look as it is when he has nothing to look at
     uint8_t m6C1 = 0;             // +0x6C1
     uint8_t m6C6 = 0;             // +0x6C6
+    PlayerRail m6E4;              // +0x6E4
 };
 
 // The calls out of the slots, each the original's function at its address.

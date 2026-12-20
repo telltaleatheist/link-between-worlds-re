@@ -237,8 +237,10 @@ void addSlots(World& w, SlotHost& host) {
                                        LINK_FIELD(Player, "m69B", 'b', m69B), LINK_FIELD(Player, "m6A5", 'b', m6A5),
                                        LINK_FIELD(Player, "m6A7", 'b', m6A7), LINK_FIELD(Player, "m6B1", 'b', m6B1),
                                        LINK_FIELD(Player, "m6B3", 'b', m6B3),
-                                       LINK_FIELD(Player, "m6BD", 'b', m6BD), LINK_FIELD(Player, "m6C1", 'b', m6C1),
-                                       LINK_FIELD(Player, "m6C6", 'b', m6C6)});
+                                       LINK_FIELD(Player, "m6BD", 'b', m6BD), LINK_FIELD(Player, "m6BF", 'b', m6BF),
+                                       LINK_FIELD(Player, "m6C1", 'b', m6C1), LINK_FIELD(Player, "m6C6", 'b', m6C6),
+                                       LINK_FIELD(Player, "m610", 'p', m610), LINK_FIELD(Player, "m6E4", 'p', m6E4.m00),
+                                       LINK_FIELD(Player, "m704", 'b', m6E4.m20)});
     w.types["PlayerState"] = plain<PlayerState>({LINK_FIELD(PlayerState, "m28", 'u', m28), LINK_FIELD(PlayerState, "m2C", 'u', m2C)});
     w.types["Player614"] = plain<Player614>({LINK_FIELD(Player614, "m42", 'h', m42), LINK_FIELD(Player614, "m9C", 'u', m9C)});
     w.types["Profile"] = plain<ActorProfile>({LINK_FIELD(ActorProfile, "m1EC", 'u', m1EC)});
@@ -893,6 +895,43 @@ public:
     void call51E5F8(float*, const float* way, float a, float b) override {
         w.tag("call51E5F8", S{bits(way[0]), bits(way[1]), bits(way[2]), bits(a), bits(b)});
     }
+    // Kind 21 (ALBW-244).
+    bool mapFlag(uint32_t id, uint32_t bank) override { return word("mapFlag", S{World::hex(id), World::hex(bank)}) != 0; }
+    void setLookAt(Model* m, bool on, const float* at, float a, float b) override {
+        w.tag("setLookAt", S{w.name(m), on ? "1" : "0", vec(at), bits(a), bits(b)});
+    }
+    int32_t call556068(FoundActor* a) override { return word("call556068", S{w.name(a)}); }
+    void actorPlace20(FoundActor* a, float* out) override {
+        w.tag("actorPlace20", S{w.name(a), "L"});
+        for (int i = 0; i < 3; ++i) {
+            const uint32_t v = w.retWord("place");
+            std::memcpy(&out[i], &v, 4);
+        }
+    }
+    // A pointer into the action, named by its field (the action lies inside the machine's block, which w.name finds
+    // first).
+    std::string bufField(const void* p) const {
+        for (const link_harness::Block& b : w.blocks)
+            if (b.name == "Buf")
+                for (const link_harness::Field& f : w.types.at(b.type).fields)
+                    if (f.at(b.base) == p) return "Buf+" + f.name;
+        return w.name(p);
+    }
+    void chaseByRate(float* value, float target, float rate, float minStep, float maxStep) override {
+        w.tag("chaseByRate", S{bufField(value), bits(target), bits(rate), bits(minStep), bits(maxStep)});
+    }
+    void playSwordPutIn(SoundObject711F50* s) override { w.tag("playSwordPutIn", S{w.name(s)}); }
+    void call2D57FC(StateAction* a, int32_t anim, float f) override {
+        w.tag("call2D57FC", S{actionName(a), World::hex(uint32_t(anim)), bits(f)});
+    }
+    void call1E6778(PlayerRail* r, Player* p, uint8_t a, int8_t b, int32_t zero, float f) override {
+        w.tag("call1E6778", S{w.name(r), w.name(p), World::hex(a), World::hex(uint32_t(int32_t(b))),
+                              World::hex(uint32_t(zero)), bits(f)});
+    }
+    int32_t call1E5FC4(PlayerRail* r, float* position, uint32_t* angle, int32_t a, int32_t b, float speed) override {
+        return word("call1E5FC4", S{w.name(r), w.name(position), w.name(angle), World::hex(uint32_t(a)),
+                                    World::hex(uint32_t(b)), bits(speed)});
+    }
     void framed(uint32_t handler, int16_t state, uint32_t flag) override {
         w.tag("frame", S{World::hex(handler), World::hex(uint16_t(state)), World::hex(flag)});
     }
@@ -921,7 +960,12 @@ void addMachine(World& w, MachineHost& host) {
                                       LINK_FIELD(Model, "m5C", 'p', m5C.owner), LINK_FIELD(Model, "mC8", 'b', mC8),
                                       LINK_FIELD(Model, "mFC", 'f', mFC)});
     w.types["Actor"] = plain<FoundActor>({LINK_FIELD(FoundActor, "m50", 'u', m50), LINK_FIELD(FoundActor, "m2CC", 'u', m2CC),
-                                          LINK_FIELD(FoundActor, "m4A9", 'b', m4A9)});
+                                          LINK_FIELD(FoundActor, "m3D0", 'f', m3D0[0]), LINK_FIELD(FoundActor, "m3D4", 'f', m3D0[1]),
+                                          LINK_FIELD(FoundActor, "m3D8", 'f', m3D0[2]), LINK_FIELD(FoundActor, "m4A9", 'b', m4A9)});
+    w.types["P610"] = plain<Player610>({LINK_FIELD(Player610, "m10", 'b', m10), LINK_FIELD(Player610, "m18", 'p', m18)});
+    w.types["Rail"] = plain<Rail>({LINK_FIELD(Rail, "m20", 'u', m20), LINK_FIELD(Rail, "m28", 'p', m28)});
+    w.types["RailPt"] = plain<RailPoint>({LINK_FIELD(RailPoint, "m18", 'f', m18[0]), LINK_FIELD(RailPoint, "m1C", 'f', m18[1]),
+                                          LINK_FIELD(RailPoint, "m20", 'f', m18[2])});
     w.types["P604"] = plain<Player604>({LINK_FIELD(Player604, "m168", 'b', m168), LINK_FIELD(Player604, "m16B", 'b', m16B),
                                         LINK_FIELD(Player604, "m324", 'b', m324), LINK_FIELD(Player604, "m170", 'f', m170[0]),
                                         LINK_FIELD(Player604, "m174", 'f', m170[1]), LINK_FIELD(Player604, "m178", 'f', m170[2]),
@@ -994,7 +1038,17 @@ void addMachine(World& w, MachineHost& host) {
              KIND_FIELD(BowAction, "k5m70", 'p', m70), KIND_FIELD(BowAction, "k5m74", 'b', m74),
              KIND_FIELD(BowAction, "k5m78", 'f', m78), KIND_FIELD(BowAction, "k5m7C", 'f', m7C),
              KIND_FIELD(BowAction, "k5m80", 'f', m80), KIND_FIELD(BoomerangAction, "k10m70", 'u', m70),
-             KIND_FIELD(SandRodAction, "k12m70", 'u', m70)})
+             KIND_FIELD(SandRodAction, "k12m70", 'u', m70),
+             KIND_FIELD(TalkAction, "k21m70", 'p', rail), KIND_FIELD(TalkAction, "k21m74", 'u', m74),
+             KIND_FIELD(TalkAction, "k21m78", 'u', m78), KIND_FIELD(TalkAction, "k21m7C", 'f', m7C[0]),
+             KIND_FIELD(TalkAction, "k21m80", 'f', m7C[1]), KIND_FIELD(TalkAction, "k21m84", 'f', m7C[2]),
+             KIND_FIELD(TalkAction, "k21m88", 'b', m88), KIND_FIELD(TalkAction, "k21m89", 'b', m89),
+             KIND_FIELD(TalkAction, "k21m8A", 'b', m8A), KIND_FIELD(TalkAction, "k21m8B", 'b', m8B),
+             KIND_FIELD(TalkAction, "k21m8C", 'h', m8C), KIND_FIELD(TalkAction, "k21m8E", 'h', m8E),
+             KIND_FIELD(TalkAction, "k21m90", 'h', m90), KIND_FIELD(TalkAction, "k21m94", 'f', m94),
+             KIND_FIELD(TalkAction, "k21m98", 'b', m98), KIND_FIELD(TalkAction, "k21m9C", 'u', m9C),
+             KIND_FIELD(TalkAction, "k21mA0", 'f', mA0), KIND_FIELD(TalkAction, "k21mA4", 'f', mA4),
+             KIND_FIELD(TalkAction, "k21mA8", 'b', mA8)})
         a.push_back(f);
     link_harness::Type at;
     at.size = sizeof(WaitAction);

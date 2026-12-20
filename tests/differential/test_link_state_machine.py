@@ -54,7 +54,11 @@ def kinds():
 
 H.add_type('Model2', 0x100, {'m3C': (0x3C, 'p'), 'm50': (0x50, 'h'), 'm52': (0x52, 'h'), 'm5C': (0x5C, 'p'),
                              'mC8': (0xC8, 'b'), 'mFC': (0xFC, 'f')})
-H.add_type('Actor', 0x4AC, {'m50': (0x50, 'u'), 'm2CC': (0x2CC, 'u'), 'm4A9': (0x4A9, 'b')})   # its vtable at +0, written by c_block
+H.add_type('Actor', 0x4AC, {'m50': (0x50, 'u'), 'm2CC': (0x2CC, 'u'), 'm3D0': (0x3D0, 'f'), 'm3D4': (0x3D4, 'f'),
+                            'm3D8': (0x3D8, 'f'), 'm4A9': (0x4A9, 'b')})   # its vtable at +0, written by c_block
+H.add_type('P610', 0x1C, {'m10': (0x10, 'b'), 'm18': (0x18, 'p')})
+H.add_type('Rail', 0x2C, {'m20': (0x20, 'u'), 'm28': (0x28, 'p')})
+H.add_type('RailPt', 0x24, {'m18': (0x18, 'f'), 'm1C': (0x1C, 'f'), 'm20': (0x20, 'f')})
 H.add_type('P604', 0x530, {'m168': (0x168, 'b'), 'm16B': (0x16B, 'b'), 'm324': (0x324, 'b'), 'm170': (0x170, 'f'), 'm174': (0x174, 'f'), 'm178': (0x178, 'f'),
                            'm328': (0x328, 'u'), 'm33C': (0x33C, 'b'), 'm4B8': (0x4B8, 'b'),
                            'm4F4': (0x4F4, 'f'), 'm4F8': (0x4F8, 'u'), 'm510': (0x510, 'f'), 'm514': (0x514, 'f'),
@@ -82,6 +86,12 @@ H.add_type('Busy', 0x48, {'m44': (0x44, 'p')})
 H.add_type('Obj8E0', 0x3C, {'m38': (0x38, 'p')})
 H.add_type('Obj998', 0x1C, {'m18': (0x18, 'p')})
 H.add_type('Obj998b', 0x18C, {'m188': (0x188, 'u')})
+# Kind 21's own (action_talk.h's TalkAction).
+K21 = [('k21m70', (0x70, 'p')), ('k21m74', (0x74, 'u')), ('k21m78', (0x78, 'u')), ('k21m7C', (0x7C, 'f')),
+       ('k21m80', (0x80, 'f')), ('k21m84', (0x84, 'f')), ('k21m88', (0x88, 'b')), ('k21m89', (0x89, 'b')),
+       ('k21m8A', (0x8A, 'b')), ('k21m8B', (0x8B, 'b')), ('k21m8C', (0x8C, 'h')), ('k21m8E', (0x8E, 'h')),
+       ('k21m90', (0x90, 'h')), ('k21m94', (0x94, 'f')), ('k21m98', (0x98, 'b')), ('k21m9C', (0x9C, 'u')),
+       ('k21mA0', (0xA0, 'f')), ('k21mA4', (0xA4, 'f')), ('k21mA8', (0xA8, 'b'))]
 H.add_type('Action', 0x1CC, dict([('request', (4, 'h'))] + [('p%d' % i, (8 + 4 * i, 'u')) for i in range(8)] + [
     ('player', (0x28, 'p')), ('machine', (0x2C, 'p')), ('position', (0x30, 'p')), ('m34', (0x34, 'p')),
     ('m38', (0x38, 'p')), ('angle', (0x3C, 'p')), ('m40', (0x40, 'p')), ('m44', (0x44, 'p')), ('m48', (0x48, 'p')),
@@ -92,12 +102,12 @@ H.add_type('Action', 0x1CC, dict([('request', (4, 'h'))] + [('p%d' % i, (8 + 4 *
     ('m80', (0x80, 'u')), ('m84', (0x84, 'u')), ('m88', (0x88, 'f')),
     ('k4m70', (0x70, 'b')), ('k4m71', (0x71, 'b')),
     ('k5m70', (0x70, 'p')), ('k5m74', (0x74, 'b')), ('k5m78', (0x78, 'f')), ('k5m7C', (0x7C, 'f')), ('k5m80', (0x80, 'f')),
-    ('k10m70', (0x70, 'u')), ('k12m70', (0x70, 'u'))]))
+    ('k10m70', (0x70, 'u')), ('k12m70', (0x70, 'u'))] + K21))
 # The vtable of the kind each of those fields belongs to.
 KIND_FIELDS = dict([(f, 0x006E3098) for f in ('m70', 'm71', 'm74', 'm78', 'm7C', 'm80', 'm84', 'm88')] +
                    [(f, 0x006E49B4) for f in ('k4m70', 'k4m71')] +
                    [(f, 0x006DA434) for f in ('k5m70', 'k5m74', 'k5m78', 'k5m7C', 'k5m80')] +
-                   [('k10m70', 0x006E6D18), ('k12m70', 0x006E49E4)])
+                   [('k10m70', 0x006E6D18), ('k12m70', 0x006E49E4)] + [(f, 0x006DD810) for f, _ in K21])
 
 
 def _record(base, at):
@@ -270,6 +280,12 @@ def _spawn_args(w, at):
     return out
 
 
+def _place_fill(w, regs):   # what an actor's vtable +0x20 writes at r1: the case's `ret place`, three words
+    q = w.rets.get('place', [])
+    for i in range(3):
+        w.o.write(regs[1] + 4 * i, struct.pack('<I', int(q.pop(0), 16) if q else 0))
+
+
 def _rate_fill(w, regs):
     bits = struct.unpack('<I', struct.pack('<f', w.rates.pop(0)))[0] if w.rates else 0
     w.o.uc.reg_write(A.UC_ARM_REG_S0, bits)
@@ -384,6 +400,22 @@ STUBS.update({
     0x0053ED3C: H.Stub('call53ED3C', 'p'),
     0x0019B04C: H.Stub('actorProfile', 'i'),
     0x004C4AF4: H.Stub('spawnActor', lambda w, r: _spawn_args(w, r[1]) + ['%X' % r[2]]),
+    # kind 21 (ALBW-244)
+    0x005822A0: H.Stub('mapFlag', lambda w, r: ['%X' % r[1], '%X' % r[2]]),
+    0x0028C920: H.Stub('setLookAt', lambda w, r: [w.name_of(r[0]), '%X' % (r[1] & 0xFF),
+                                                   ','.join('%X' % w.o.read_u32(r[2] + 4 * i) for i in range(3)),
+                                                   _s(w, A.UC_ARM_REG_S0), _s(w, A.UC_ARM_REG_S1)]),
+    0x00556068: H.Stub('call556068', 'p'),
+    0x0068C794: H.Stub('chaseByRate', lambda w, r: [w.name_of(r[0]), _s(w, A.UC_ARM_REG_S0), _s(w, A.UC_ARM_REG_S1),
+                                                     _s(w, A.UC_ARM_REG_S2), _s(w, A.UC_ARM_REG_S3)]),
+    0x004EBA34: H.Stub('playSwordPutIn', 'p'),
+    0x002D57FC: H.Stub('call2D57FC', lambda w, r: [w.name_of(r[0]), '%X' % r[1], _s(w, A.UC_ARM_REG_S0)]),
+    0x001E6778: H.Stub('call1E6778', lambda w, r: [w.name_of(r[0]), w.name_of(r[1]), '%X' % r[2], '%X' % r[3],
+                                                    '%X' % w.o.read_u32(w.o.uc.reg_read(A.UC_ARM_REG_SP)),
+                                                    _s(w, A.UC_ARM_REG_S0)]),
+    0x001E5FC4: H.Stub('call1E5FC4', lambda w, r: [w.name_of(r[0]), w.name_of(r[1]), w.name_of(r[2]), '%X' % r[3],
+                                                    '%X' % w.o.read_u32(w.o.uc.reg_read(A.UC_ARM_REG_SP)),
+                                                    _s(w, A.UC_ARM_REG_S0)]),
     0x0051E5F8: H.Stub('call51E5F8', lambda w, r: ['%X' % w.o.read_u32(r[2] + 4 * i) for i in range(3)] +
                        [_s(w, A.UC_ARM_REG_S0), _s(w, A.UC_ARM_REG_S1)]),
 })
@@ -400,8 +432,8 @@ for _a in (0x005462AC, 0x005462CC, 0x0054630C, 0x0054632C, 0x0054634C, 0x0054638
 
 # The kinds whose constructor, destructor and enter handler run as the original's own code: kind 0 (ALBW-226); and
 # those whose frame handler does too: kind 0 (ALBW-227).
-PORTED_KINDS = (0, 3, 4, 5, 10, 12, 13)
-PORTED_FRAMES = (0, 3, 4, 5, 10, 12, 13)
+PORTED_KINDS = (0, 3, 4, 5, 10, 12, 13, 21)
+PORTED_FRAMES = (0, 3, 4, 5, 10, 12, 13, 21)
 
 
 class MachineWorld(parts.PartsWorld):
@@ -424,6 +456,8 @@ class MachineWorld(parts.PartsWorld):
         self.is_type = arm_original.original().stub([0xE12FFF1E], slot=13)
         self.action_fn = arm_original.original().stub([0xE12FFF1E], slot=14)
         self.call50_fn = arm_original.original().stub([0xE12FFF1E], slot=15)
+        self.place_fn = arm_original.original().stub([0xE12FFF1E], slot=16)
+        stubs[self.place_fn] = H.Stub('actorPlace20', 'pl', fill=_place_fill)
         stubs[self.is_rate] = H.Stub('actorType0', 'pp')
         stubs[self.action_fn] = H.Stub('actorAction', 'pp')
         stubs[self.call50_fn] = H.Stub('actor50', lambda w, r: [w.name_of(r[0])] + ['%X' % w.o.read_u32(r[1] + o) for o in (0, 4, 0x14)])
@@ -453,9 +487,10 @@ class MachineWorld(parts.PartsWorld):
 
     def c_block(self, name, t, n='1'):
         super().c_block(name, t, n)
-        if t == 'Actor':   # its vtable: +0x00 and +0x08 type checks, +0x4C and +0x50 the action button's, +0x60 the rate
+        if t == 'Actor':   # its vtable: +0x00 and +0x08 type checks, +0x20 its place, +0x4C and +0x50 the action button's, +0x60 the rate
             vt = self.o.alloc(0x64, 8)
-            self.o.write(vt, struct.pack('<III', self.is_rate, 0, self.is_type) + bytes(0x40) +
+            self.o.write(vt, struct.pack('<III', self.is_rate, 0, self.is_type) + bytes(0x14) +
+                         struct.pack('<I', self.place_fn) + bytes(0x28) +
                          struct.pack('<II', self.action_fn, self.call50_fn) + bytes(0xC) + struct.pack('<I', self.rate_fn))
             for i in range(int(n)):
                 self.o.write(self.blocks[name][0] + i * H.TYPES[t][0], struct.pack('<I', vt))
@@ -744,7 +779,7 @@ def machine_update(c):
         ('a fall in 0x29', go('29') + 'set Gnd m4B8 1'),
         ('a fall in 0x7B', go('7B') + 'set Gnd m4B8 1'),
         ('a fall in 0x5D', go('5D') + 'set Gnd m4B8 1'),
-        ('a fall in kind 0x15', go('91') + 'set Gnd m4B8 1'),
+        ('a fall in kind 0x15', go('91') + 'block Look P610\nset Player m610 @Look\nset Gnd m4B8 1'),
         ('dying', 'ret call52E8A0 0 1\nset Busy m44 @Mem.2\nret call552FC0 0 1'),
         ('dying, +0xBD', 'ret call52E8A0 0 1\nret call584A38 1'),
         ('dying, +0x6C1', 'ret call52E8A0 0 1\nset Busy m44 @Mem.2\nret call552FC0 0 1\nset Player m6C1 1'),
