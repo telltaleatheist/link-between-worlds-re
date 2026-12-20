@@ -862,6 +862,26 @@ static int answerSounds() {
     return 0;
 }
 
+// Each id from stdin: whether sound3DInfo found 3D information, the four values (the float as its bits), and
+// soundUserParamOf's answer.
+static int answer3DInfo() {
+    Opened o;
+    if (!o.lib.open())
+        return 1;
+    snd::Part10B64C player(0);
+    std::string line;
+    while (std::getline(std::cin, line)) {
+        const uint32_t id = uint32_t(std::strtoul(line.c_str(), nullptr, 16));
+        snd::Sound3DInfo i;
+        const bool found = o.lib.sound3DInfo(player, id, &i);
+        uint32_t ratio;
+        std::memcpy(&ratio, &i.ratio, 4);
+        std::printf("%x %x %x %x %x %x\n", found ? 1u : 0u, i.flags, ratio, unsigned(i.curve), unsigned(i.m09),
+                    o.lib.soundUserParamOf(player, id));
+    }
+    return 0;
+}
+
 // A prepare through the start info: sound player `player`, priority `priority`, actor player `actorPlayer`.
 static uint8_t prepareOn(GameSoundLibrary& lib, snd::Part10C428& actor, snd::SoundHandle& h, uint32_t id,
                          uint32_t player, uint32_t priority, uint32_t actorPlayer) {
@@ -1009,6 +1029,8 @@ int main(int argc, char** argv) {
         return answerSounds();
     if (argc > 1 && !std::strcmp(argv[1], "limitinfo"))
         return answerLimitInfo();
+    if (argc > 1 && !std::strcmp(argv[1], "3dinfo"))
+        return answer3DInfo();
     if (argc > 1 && !std::strcmp(argv[1], "kind2")) {
         snd::Part10CAAC data;
         snd::Archive1097A4 holder;

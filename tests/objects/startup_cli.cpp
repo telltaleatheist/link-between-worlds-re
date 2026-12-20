@@ -301,6 +301,15 @@ struct TestLibrary final : albw::sound::SoundLibrary {
     }
     uint32_t p30[2] = {0, 0};   // 'ssp30'
     void startPrepared(albw::sound::LibrarySound& sound) override { gCalls.push_back("sg:" + soundText(&sound)); }
+    void soundCommand0A(albw::sound::LibrarySound&, uint8_t) override { albw::notPorted(0x0040D5F4); }
+    uint8_t setupSound(albw::sound::Part10C428&, albw::sound::SoundHandle&, uint32_t, const albw::sound::AmbientInfo*,
+                       bool, const albw::sound::SoundStartInfo*) override {
+        albw::notPorted(0x0040A7EC);
+    }
+    bool sound3DInfo(albw::sound::Part10B64C&, uint32_t, albw::sound::Sound3DInfo*) override {
+        albw::notPorted(0x005697E0);
+    }
+    uint32_t soundUserParamOf(albw::sound::Part10B64C&, uint32_t) override { albw::notPorted(0x00569884); }
     void soundCommand0B(albw::sound::LibrarySound& sound, uint8_t value) override {
         gCalls.push_back("cb:" + soundText(&sound) + "," + hex(value));
     }

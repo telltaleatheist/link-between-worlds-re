@@ -100,6 +100,19 @@ public:
     void setActorPlayerLimit(albw::sound::Part10D3B0& player, int32_t limit) override;
     void startPrepared(albw::sound::LibrarySound& sound) override;
     void soundCommand0B(albw::sound::LibrarySound& sound, uint8_t value) override;
+    void soundCommand0A(albw::sound::LibrarySound& sound, uint8_t value) override;
+    uint8_t setupSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
+                       const albw::sound::AmbientInfo* ambient, bool hold,
+                       const albw::sound::SoundStartInfo* info) override;
+    bool sound3DInfo(albw::sound::Part10B64C& player, uint32_t id, albw::sound::Sound3DInfo* out) override;
+    uint32_t soundUserParamOf(albw::sound::Part10B64C& player, uint32_t id) override;
+    // The start's priority (docs/sound.md, "A 3D sound's start priority"): `base` one less for a hold, the ambient
+    // information's priority for `id` added (0 with none), held to 0..127. The base after the hold and the ambient
+    // priority are handed back as the sound keeps them (+0x99, +0x50).
+    static int32_t startPriority(int32_t base, bool hold, const albw::sound::AmbientInfo* ambient, uint32_t id,
+                                 int32_t* heldBase, int32_t* ambientOut);
+    // The command 0x0A byte the sound was last given (for the tests).
+    uint8_t soundCommand0AByte(const albw::sound::LibrarySound& sound) const;
     void setSoundE4(albw::sound::LibrarySound& sound, float value) override;
     void setSoundD8(albw::sound::LibrarySound& sound, float value) override;
     void setSoundDC(albw::sound::LibrarySound& sound, uint32_t index, float value) override;

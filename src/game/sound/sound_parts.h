@@ -98,9 +98,57 @@ struct Ring {
     Ring* next;   // +0x04
 };
 
-// Four angles (0x14 bytes, vtable 0x006F02C0; 0x0010C4E4): pi/4, pi/6, 2pi/3 and 0.
+class Part10C51C;
+class Part10C484;
+
+// A 3D sound's parameters as the 3D actor's start fills them on its stack (0x2C bytes, the size at 0x006A8A68;
+// 0x004088D0 makes them), its ambient argument (docs/sound.md, "A 3D sound's start priority").
+struct Sound3DParam {
+    static constexpr uint32_t k3dsSize = 0x2C;
+    float position[3] = {};   // +0x00: the actor's +0x68
+    float step[3] = {};       // +0x0C: the actor's +0x74
+    uint32_t flags = 0;       // +0x18: the sound's 3D information's flags
+    uint32_t m1C = 0;         // +0x1C: the actor's +0x64
+    uint32_t userParam = 0;   // +0x20: the sound's user parameter
+    float ratio = 0.5f;       // +0x24
+    uint8_t curve = 1;        // +0x28
+    uint8_t m29 = 0;          // +0x29
+};
+
+// What a 3D engine fills for a sound (0x28 bytes; 0x00408BD8 starts it so on its stack). Only the priority (+0x20)
+// is read back at a start.
+struct AmbientParam {
+    float m00 = 1.0f;          // +0x00
+    float m04 = 1.0f;          // +0x04
+    float m08[5] = {};         // +0x08
+    int32_t m1C = 0;           // +0x1C
+    int32_t priority = 0;      // +0x20
+    int32_t m24 = 0;           // +0x24
+};
+
+// nw::snd's ambient information for a start (0x14 bytes, on the 3D actor's start's stack): the manager whose slot
+// +0x0C gives the priority, the actor (its second part, +0x58), the manager's second part (+0x04, or none) that holds
+// the argument for the sound's updates, the argument and its size.
+struct AmbientInfo {
+    Part10C51C* manager = nullptr;      // +0x00
+    Part10C484* actor = nullptr;        // +0x04: the actor's +0x58
+    Part10C51C* allocator = nullptr;    // +0x08: the manager's +0x04, null with no manager
+    const Sound3DParam* arg = nullptr;  // +0x0C
+    uint32_t argSize = 0;               // +0x10
+    // 0x0040D9A0: the manager's priority for the sound `id` (its slot +0x0C, 0x00408F94), 0 with no manager.
+    int32_t requiredPriority(uint32_t id) const;
+};
+
+// Four angles (0x14 bytes, vtable 0x006F02C0; 0x0010C4E4): pi/4, pi/6, 2pi/3 and 0. nw::snd's 3D engine by its
+// vtable's place (the 3D manager's +0x18 calls its slots): its slot +0x0C gives a sound's start priority.
 struct Angles10C4E4 {
     Angles10C4E4();
+    // Slot +0x0C, 0x00408BD8: a sound's start priority. An AmbientParam made as above, the flags 0x1000000 (with
+    // 0x1000002 when `arg`'s flags have bit 1), slot +0x10 called, and the AmbientParam's priority given back.
+    int32_t ambientPriority(const Part10C51C& manager, const Sound3DParam& arg, uint32_t id);
+    // Slot +0x10, 0x00408C50 here: the sound's AmbientParam filled for the flags. Not ported (ALBW-239).
+    virtual void updateAmbientParam(const Part10C51C& manager, const Sound3DParam& arg, uint32_t id, uint32_t flags,
+                                    AmbientParam& out);
     float a04;   // +0x04
     float a08;   // +0x08
     float a0C;   // +0x0C
@@ -123,6 +171,13 @@ struct Part10D3B0 {
 class Part10C428 {
 public:
     static constexpr uint32_t k3dsSize = 0x58;
+    // Slot +0x10, 0x004078FC: the set-up of the sound `id` on `library` (0x0040A7EC) with no ambient information; 0x10
+    // when the actor is not set up. Reached through slot +0x08 (0x0040793C), which the library's prepare stands for.
+    virtual uint8_t setupSound(SoundLibrary& library, SoundHandle& handle, uint32_t id, const SoundStartInfo* info,
+                               bool hold);
+    // Slot +0x14, 0x00407970: the same with `ambient`.
+    uint8_t setupSoundAmbient(SoundLibrary& library, SoundHandle& handle, uint32_t id, const SoundStartInfo* info,
+                              const AmbientInfo* ambient, bool hold);
     // 0x0040789C (nw::snd's SoundActor::Initialize by its shape: not checked): once, the archive player kept and the
     // actor players' limits set, the first's to 0x7FFFFFFF and the others' to 1 (0x00412868 each).
     void initialize(Part10B64C* archive);
@@ -147,6 +202,12 @@ public:
     // 0x004085E8 (nw::snd's Sound3DActor::Initialize by its shape: not checked): once (+0x81), set up as an actor with
     // `player` (0x0040789C), with the 3D manager `manager` (+0x5C) and the player again (+0x60), +0x82 cleared.
     void setUp3D(Part10B64C* player, Part10C51C* manager);
+    // Slot +0x10, 0x00408628 (docs/sound.md, "A 3D sound's start priority"): 0x10 unless set up as a 3D actor (+0x81).
+    // The sound's 3D parameters from the actor and, with an archive player, from the sound's 3D information and user
+    // parameter; the set-up with the manager's ambient information (0x00407970); and, when the handle then holds a
+    // sound, command 0x0A with 3 for it (0x0040D5F4).
+    uint8_t setupSound(SoundLibrary& library, SoundHandle& handle, uint32_t id, const SoundStartInfo* info,
+                       bool hold) override;
 
     Part10C51C* manager = nullptr;   // +0x5C: the 3D manager
     Part10B64C* player = nullptr;    // +0x60: the archive player (its +0x04, as at +0x04)
@@ -758,7 +819,7 @@ public:
     uint32_t m08 = 0;                           // +0x08
     uint32_t listenerCount = 0;                 // +0x0C
     Ring listeners;                             // +0x10: the Params10C5EC joined by 0x0048C6A0 (their +0x64)
-    Angles10C4E4* angles = &gAngles0079D15C;    // +0x18
+    Angles10C4E4* angles = &gAngles0079D15C;    // +0x18: the 3D engine
     uint32_t m1C = 0x20;                        // +0x1C
     float m20 = 0.9f;                           // +0x20
     float m24 = 0.0f;                           // +0x24
@@ -767,6 +828,9 @@ public:
     uint32_t m30 = 0;                           // +0x30
     uint32_t m34 = 0;                           // +0x34
     uint8_t m38 = 0;                            // +0x38
+
+    // Slot +0x0C, 0x00408F94: the engine's start priority for the sound (its slot +0x0C), 0 with no engine.
+    int32_t ambientPriority(const Sound3DParam& arg, uint32_t id) const;
 };
 
 // 0x6C bytes of floats (0x0010C5EC).
@@ -798,6 +862,10 @@ class Part109D78 : public Angles10C4E4 {
 public:
     static constexpr uint32_t k3dsSize = 0x4C;
     Part109D78(Part1064F8* owner_, float* at80_);
+    // Slot +0x10, 0x002569FC: the game's own 3D update of a sound's AmbientParam (its volume, pan and priority by the
+    // listener). Not ported (ALBW-239).
+    void updateAmbientParam(const Part10C51C& manager, const Sound3DParam& arg, uint32_t id, uint32_t flags,
+                            AmbientParam& out) override;
 
     Part1064F8* owner;        // +0x14
     float* at80;              // +0x18: the owner's +0x80

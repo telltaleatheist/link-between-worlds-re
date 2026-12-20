@@ -1550,7 +1550,7 @@ lists; the start's order is in `GameSoundLibrary::prepare`.
 - **What a full player's lowest is.** The original takes the first link of its list by priority less 0x104 with no
   check that the list is empty (`0x00407C28`, `0x00407B88`, `0x00407CA4`); the list and the count grow and shrink
   together, so a full player always has one. FIX (A): ours stops there (docs/fixes.md).
-- **Not ported:** the ambient priority of a 3D sound (`0x0040D9A0`, through the 3D actor's start `0x00408628`), a
+- **The ambient priority** of a 3D sound: "A 3D sound's start priority" below (ALBW-238). **Not ported:** a
   player heap (`0x0040A248`; the dump's players have none). The callers of the actor's set-up (`0x00296AF0` on
   MusicMachine2, `0x0025BC5C` on the ring) are ported (ALBW-222, "The sound system's actors set up").
 
@@ -1559,6 +1559,64 @@ player's functions as the original in Unicorn on their own linked lists, and our
 down and every list compared after each. gamesound_limit_info reads each sound's priority and actor player, each player's
 entry and the archive player info with nw::snd's own readers against ours; gamesound_limits checks the start's answers
 and who gives way on the dump's players.
+
+### A 3D sound's start priority (ALBW-238)
+
+A sound started through a 3D actor (a torch, a waterfall: any `Part10C484`) gets a priority part from the 3D engine,
+added to its own before the limits compare them. Read from the machine code:
+
+- **Which start.** The actor's slot +0x08 (`0x0040793C`, which the library's prepare stands for) calls its slot +0x10
+  with the hold flag. A plain actor's (vtable `0x006F0248`) is `0x004078FC`, a 3D actor's (`0x006F0268`) is
+  `0x00408628`. Slot +0x14 of both is `0x00407970`: `0x004078FC` with ambient information. Both answer 0x10 when the
+  actor is not set up (+0x54) and otherwise go to nw::snd's set-up (`0x0040A7EC`).
+- **The 3D start** (`0x00408628`): 0x10 unless set up as a 3D actor (+0x81). It fills the sound's 3D parameters on its
+  stack (0x2C bytes, the size at `0x006A8A68`; `0x004088D0` sets +0x18 to +0x29: 0, 0, 0, 0.5, 1, 0): the actor's position
+  (+0x68) and step (+0x74), its +0x64; and, with an archive player (+0x60), the sound's 3D information (`0x005697E0`: the
+  flags into +0x18, the ratio into +0x24, the curve byte as 2 when it is 2 and as 1 otherwise into +0x28, the last byte
+  into +0x29) and its user parameter (`0x00569884`, read whether or not the sound has 3D information). The ambient
+  information is the 3D manager (+0x5C), the actor's second part (+0x58), the manager's second part (+0x04, or none), the
+  parameters and their size. After the set-up (`0x00407970`), when the handle holds a sound, it sends command 0x0A with 3
+  (`0x0040D5F4`). The check is the handle's, not the answer's: a start refused because the actor was not set up still
+  sends it to the sound the handle already held.
+- **The ambient priority** (`0x0040D9A0`, from the set-up at `0x0040A8F8`): the manager's slot +0x0C (`0x00408F94`) on the
+  parameters and the sound's id, 0 with no manager. The manager asks its 3D engine (+0x18), 0 with none; the engine's slot
+  +0x0C (`0x00408BD8`, in both engines' vtables) makes an ambient block (volume and pitch 1.0, the rest 0), calls its slot
+  +0x10 with the flags 0x1000000, or 0x1000002 when the parameters' flags have bit 1, and answers the block's +0x20. The
+  set-up adds it to the start's priority (after the hold's -1) and compares `usat #7` of the sum ("Priority and the
+  limits").
+- **The engine.** The game's listener sets its manager's engine to its own (`Part109D78`, sound_system.cpp), whose slot
+  +0x10 is the game's 3D update `0x002569FC` (1,760 bytes: the listener's distance, the volume, pan and priority). That is
+  not ported (ALBW-239), so a 3D start in the game stops there. nw::snd's own engine's slot +0x10 (`0x00408C50`) is reached
+  only through the static engine every manager starts with, and is not ported either.
+- **Command 0x0A.** The start sends the sound info's byte after the pan mode (`0x00412C0C` at `0x0040B1EC`) through
+  `0x0040D5F4` at `0x0040B1F8`, so the byte is taken to be the pan curve (not checked). The library keeps the 3D start's
+  3; the player does not use a sound's pan curve, and the start's own pan mode and curve are not carried.
+- **Not ported here:** the set-up's copy of the parameters for the sound's 3D updates (`0x0040D818`: the manager's second
+  part's slot +0x08, `0x0058E99C`, gives the memory; the information is kept at the sound's +0x1C to +0x2C). It cannot
+  change the start's answer. It belongs with the 3D update (ALBW-239).
+- **In the archive:** every one of the 2,189 sounds has 3D information (optional value 8): 1,602 with flags other than 0,
+  1,055 of them with bit 1 set; 2,158 with curve 1 and 31 with curve 2; the last byte 0 in all.
+
+sound_3d_start (test_sound_3d.py) runs the 3D start in Unicorn and ours on 82 cases. The engine's slot +0x10 is a
+stand-in on both sides that answers the case's priority, because the game's is not ported. On the original's side, the
+archive's reads and command 0x0A are answered at their entries, and the set-up's frame is laid out so its own code runs
+the priority (`0x0040A8D4` to `0x0040A908`). Each line compares:
+- the answer;
+- the ambient information and the parameters' 42 bytes;
+- what the engine was given and the block it started from;
+- the held base, the ambient part and the clamped priority;
+- the command.
+
+The cases cover:
+- the actor not set up, either way;
+- the clamp at 0 and at 127, a wrapped sum, and a hold from 0;
+- both flag values and the curve mapping;
+- no 3D information, no archive player, no manager, no engine;
+- a sound attached or held before;
+- 60 random cases.
+
+gamesound_3d_info (test_game_sound_library.py) checks our reader against nw::snd's copy (`0x0056CD54`) in Unicorn, on
+every sound in the archive and on ids that are not sounds.
 
 ### When a stream's details are there (ALBW-219)
 
@@ -1602,7 +1660,7 @@ last instruction runs on into `0x00296AF0`):
 With no archive player, the ring's lookup of its sound reads through null first (`0x00587FF0`), so the two players'
 reads through it are never reached that way. The first scene (`0x0014ADB4`) needs the screen faders TaskRender's prepare
 makes, and is not ported: it stops the program. The 3D actor's start (`0x00408628`) and the ambient priority
-(`0x0040D9A0`) are not reached from here and stay not ported.
+(`0x0040D9A0`) are not reached from here; they are ported in "A 3D sound's start priority" (ALBW-238).
 
 startup_root_enter (test_startup.py) runs the enter after the run and the root prepare (cut at TaskRender), with its
 first call answered on both sides and logged, and the actors' set-up alone after the sound and audio prepares, twice,

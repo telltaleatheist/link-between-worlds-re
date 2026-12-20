@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "../../crt/arm_arith.h"
+#include "game/common/not_ported.h"
 
 namespace sead {
 class Heap;
@@ -24,6 +25,7 @@ class Part10B64C;
 class Part10C51C;
 class Part10C428;
 struct Part10D3B0;
+struct AmbientInfo;
 class Part10CAAC;
 struct DspDelayParameter;
 struct DspReverbParameter;
@@ -84,6 +86,17 @@ struct SoundStartInfo {
     uint8_t m3D = 0;       // +0x3D
     uint32_t m40 = 0;      // +0x40: not set
     uint32_t m44 = 0;      // +0x44
+};
+
+// A sound's 3D information in the archive (its optional value 8, 10 bytes; 0x0056B970 finds it, 0x0056CD54 copies it).
+// What the 3D actor's start (0x00408628) does with each: the flags word and the ratio into the 3D parameters' +0x18
+// and +0x24, the curve byte as 1 or 2 (any other as 1) into +0x28, the last byte into +0x29. Their meanings are
+// nw::snd's and not checked.
+struct Sound3DInfo {
+    uint32_t flags = 0;     // +0x00
+    float ratio = 0.0f;     // +0x04
+    uint8_t curve = 0;      // +0x08
+    uint8_t m09 = 0;        // +0x09
 };
 
 // What nw::snd's archive player is set up with (0x00409DE4's second argument, 0x24 bytes on the 3DS), built by 0x0048EBE8.
@@ -213,6 +226,21 @@ public:
     // 0x0040D864: a command of kind 0x0B queued to nw::snd's sound thread for the sound (the sound's virtual +0x20's
     // answer and `value` in it). What it does is not checked.
     virtual void soundCommand0B(LibrarySound& sound, uint8_t value) = 0;
+    // 0x0040D5F4: a command of kind 0x0A queued to nw::snd's sound thread for the sound, with `value`. The start sends
+    // the sound info's byte after the one 0x00412C0C takes (0x0040B1F0), and the 3D actor's start sends 3 after it;
+    // by that place it is the pan curve, which is not checked.
+    virtual void soundCommand0A(LibrarySound& sound, uint8_t value) = 0;
+    // 0x0040A7EC: nw::snd's set-up of the archive's sound `id` through `actor` (docs/sound.md, "Priority and the
+    // limits"), with the ambient information of a 3D start or none, and the hold flag. 0 or nw::snd's reason.
+    virtual uint8_t setupSound(Part10C428& actor, SoundHandle& handle, uint32_t id, const AmbientInfo* ambient,
+                               bool hold, const SoundStartInfo* info) = 0;
+    // 0x005697E0 on the archive the archive player holds (`player`'s +0x04's +0x04): the sound `id`'s 3D information,
+    // false when it has none or `id` is not one of its sounds. With the archive's +0x08 object set and enabled, the
+    // original then passes the information to that object's slot +0x2C as well; nothing here has one (not checked
+    // that the game never sets it).
+    virtual bool sound3DInfo(Part10B64C& player, uint32_t id, Sound3DInfo* out) = 0;
+    // 0x00569884 on the same archive: soundUserParam's answer for `id`.
+    virtual uint32_t soundUserParamOf(Part10B64C& player, uint32_t id) = 0;
     // 0x0040E1B0: the sound's float at +0xDC + 4 * `index` set. What it is is not checked.
     virtual void setSoundDC(LibrarySound& sound, uint32_t index, float value) = 0;
     // 0x0040D9C8: the sound's auto-stop count (+0xA0) set to `frames`, and its byte +0x96 to whether that is above 0
@@ -265,6 +293,81 @@ public:
     virtual bool startSound3D(Part10C51C& manager, void* work, uint32_t size) = 0;
     // 0x00409008: the 3D manager finished.
     virtual void finishSound3D(Part10C51C& manager) = 0;
+};
+
+// The library when none is set: each call stops the program at the library function it stands for. Tests derive
+// from it and answer only what they reach.
+class NotPortedLibrary : public SoundLibrary {
+public:
+    bool hasArchive(const Part10CAAC&) override { notPorted(0x0057F260); }
+    uint32_t itemId(const Part10CAAC&, const char*) override { notPorted(0x0056D3E4); }
+    uint32_t soundPlayerId(const Part10CAAC&, uint32_t) override { notPorted(0x00569710); }
+    const char* itemLabel(const Part10CAAC&, uint32_t) override { notPorted(0x0056CAD4); }
+    uint32_t soundUserParam(const Part10CAAC&, uint32_t) override { notPorted(0x00569884); }
+    uint32_t soundUserWord(const Part10CAAC&, uint32_t) override { notPorted(0x005699DC); }
+    void loadData(Part10CAAC&, uint32_t) override { notPorted(0x00495BD0); }
+    int32_t saveHeapState(Part10B64C&) override { notPorted(0x0041E1C4); }
+    bool appendDspReverb(int32_t, DspReverb&, const DspReverbParameter*) override { notPorted(0x004082C8); }
+    bool appendDspDelay(int32_t, DspDelay&, const DspDelayParameter*) override { notPorted(0x00408254); }
+    void openArchive(Part10CAAC&, uint8_t kind, const Archive1097A4&, sead::Heap*) override {
+        notPorted(kind == 1 ? 0x004959A8 : kind == 2 ? 0x00495B14 : 0x00495834);
+    }
+    bool archiveAvailable(const Part10CAAC&) override { notPorted(0x00569658); }
+    uint32_t systemWorkSize(const SystemParams&) override { notPorted(0x00408468); }
+    void startSystem(const SystemParams&, void*, uint32_t) override { notPorted(0x00408030); }
+    uint32_t userWorkSize(const SystemParams&) override { notPorted(0x0040854C); }
+    void setUserWork(const SystemParams&, void*, uint32_t) override { notPorted(0x004084F8); }
+    void startSnd() override { notPorted(0x003DE268); }
+    void setMasterVolume(float) override { notPorted(0x003DDB5C); }
+    void snd003DE2D0(int32_t) override { notPorted(0x003DE2D0); }
+    int32_t sndOutputMode() override { notPorted(0x003DE120); }
+    void setOutputMode(int32_t) override { notPorted(0x004102BC); }
+    uint32_t playerMemSize(Part10B64C&, bool) override { notPorted(0x0056A0D0); }
+    uint32_t streamBufferSize(Part10B64C&, bool, uint32_t) override { notPorted(0x00569F3C); }
+    uint32_t userAreaSize(Part10B64C&, bool, uint32_t) override { notPorted(0x0056A0A0); }
+    void setUpPlayer(Part10B64C&, const PlayerSetup&) override { notPorted(0x00409DE4); }
+    void makeSoundHeap(Part10B64C&, uint32_t, sead::Heap*) override { notPorted(0x00495760); }
+    void stopAllSounds(SoundPlayer&, int32_t) override { notPorted(0x00407AB8); }
+    bool playerAvailable(Part10B64C&) override { notPorted(0x00569F1C); }
+    void finishPlayer(Part10B64C&) override { notPorted(0x0040C0CC); }
+    void releaseSoundHeap(Part10B64C&) override { notPorted(0x004945B0); }
+    void finishSystem() override { notPorted(0x0040855C); }
+    void finishSnd() override { notPorted(0x003D2F98); }
+    void clearEffect(int32_t, int32_t) override { notPorted(0x00412E98); }
+    void setActorPlayerLimit(Part10D3B0&, int32_t) override { notPorted(0x00412868); }
+    uint8_t prepareSound(Part10C428&, SoundHandle&, uint32_t, const SoundStartInfo*) override { notPorted(0x004090E0); }
+    uint8_t startSound(Part10C428&, SoundHandle&, uint32_t, const SoundStartInfo*) override { notPorted(0x004090A0); }
+    uint8_t holdSound(Part10C428*, SoundHandle&, uint32_t) override { notPorted(0x00409100); }
+    // With no library no sound is started, so these have none to ask about: they stop at the set-up.
+    uint32_t soundId(const LibrarySound&) override { notPorted(0x004090E0); }
+    bool soundVirtual14(LibrarySound&) override { notPorted(0x004090E0); }
+    void startPrepared(LibrarySound&) override { notPorted(0x0040D80C); }
+    void soundCommand0B(LibrarySound&, uint8_t) override { notPorted(0x0040D864); }
+    void soundCommand0A(LibrarySound&, uint8_t) override { notPorted(0x0040D5F4); }
+    uint8_t setupSound(Part10C428&, SoundHandle&, uint32_t, const AmbientInfo*, bool, const SoundStartInfo*) override {
+        notPorted(0x0040A7EC);
+    }
+    bool sound3DInfo(Part10B64C&, uint32_t, Sound3DInfo*) override { notPorted(0x005697E0); }
+    uint32_t soundUserParamOf(Part10B64C&, uint32_t) override { notPorted(0x00569884); }
+    void setSoundE4(LibrarySound&, float) override { notPorted(0x0040D8C0); }
+    void setSoundD8(LibrarySound&, float) override { notPorted(0x0040D5EC); }
+    void setSoundDC(LibrarySound&, uint32_t, float) override { notPorted(0x0040E1B0); }
+    void setAutoStop(LibrarySound&, int32_t) override { notPorted(0x0040D9C8); }
+    void setSoundD0(LibrarySound&, float) override { notPorted(0x0040D5E4); }
+    float soundPart30(const LibrarySound&, uint32_t) override { notPorted(0x001E007C); }
+    void pauseSound(LibrarySound&, bool, int32_t) override { notPorted(0x0040DA3C); }
+    bool readStreamInfo(const StreamSoundHandle&, StreamInfo&) override { notPorted(0x0056A1A4); }
+    void stopSound(LibrarySound&, int32_t) override { notPorted(0x001110BC); }
+    void attachStream(StreamSoundHandle&, const SoundHandle&) override { notPorted(0x00409BC8); }
+    void setTrackVolume(LibrarySound&, uint32_t, float, int32_t) override { notPorted(0x0040ECC8); }
+    void detachStream(StreamSoundHandle&) override { notPorted(0x00409B8C); }
+    void streamTrack2C(LibrarySound&, uint32_t, float) override { notPorted(0x0040EBA8); }
+    void streamTrack2D(LibrarySound&, uint32_t, float) override { notPorted(0x0040EE34); }
+    void setVolume(LibrarySound&, float, int32_t) override { notPorted(0x0040E1BC); }
+    int32_t streamPosition(const LibrarySound&) override { notPorted(0x0056A1C0); }
+    uint32_t sound3DWorkSize(Part10C51C&) override { notPorted(0x00408F50); }
+    bool startSound3D(Part10C51C&, void*, uint32_t) override { notPorted(0x00408EC4); }
+    void finishSound3D(Part10C51C&) override { notPorted(0x00409008); }
 };
 
 // The library the game's code calls, set by the platform layer (or a test). With none set, a call stops the program as

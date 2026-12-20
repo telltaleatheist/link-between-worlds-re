@@ -47,6 +47,12 @@ struct CsarSound {
     // Optional value 2: its low byte the player priority (0x0056B9D0; 0x40 without it), its second the actor player
     // (0x0056B998; 0 without it).
     uint8_t player_priority = 0x40, actor_player = 0;
+    // Optional value 8: where the sound's 3D information is, from the start of its info (0x0056B970), and the 10
+    // bytes there (0x0056CD54): a flags word, a float, two bytes.
+    bool has_3d = false;
+    uint32_t d3_flags = 0;
+    float d3_ratio = 0.0f;
+    uint8_t d3_curve = 0, d3_m09 = 0;
     uint32_t detail = 0;         // Wave: the index of the entry in the CWSD file; Stream: 0 (not decoded)
     // Sequence sounds (docs/sequencer.md): where the sequence starts in its CSEQ's data, the tracks it may open (a bit per track),
     // its priority, the release flag, and the banks (item ids) its instruments come from.

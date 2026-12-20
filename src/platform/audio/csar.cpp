@@ -211,6 +211,16 @@ CsarStatus Csar::parse(const uint8_t* data, size_t size) {
         }
         s.has_user_param = s.flags >> 31 & 1;
         s.track_byte = uint8_t(v11 & 1);   // 0x0056B928
+        if (s.flags >> 8 & 1) {
+            uint32_t off = 0;
+            if (!option(8, &off) || !b.has(p + off, 10)) { clear(); return CsarStatus::BadInfo; }
+            s.has_3d = true;
+            s.d3_flags = b.u32(p + off);
+            const uint32_t ratio = b.u32(p + off + 4);
+            std::memcpy(&s.d3_ratio, &ratio, 4);
+            s.d3_curve = data[p + off + 8];
+            s.d3_m09 = data[p + off + 9];
+        }
         const uint16_t dt = b.u16(p + 0xC);
         if (dt < 0x2201 || dt > 0x2203) { clear(); return CsarStatus::BadInfo; }
         s.kind = (SoundKind)(dt - 0x2200);

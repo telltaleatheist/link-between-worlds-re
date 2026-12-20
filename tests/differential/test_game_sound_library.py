@@ -198,3 +198,58 @@ def limit_info(c):
     c.check(not wrong, '%d differ: %s' % (len(wrong), '; '.join(wrong[:10])))
     c.check(len(priorities) > 1, 'the sounds have %d priorities: %s' % (len(priorities), sorted(priorities)[:12]))
     c.check(len(actors) > 0, 'the sounds use actor players %s' % sorted(actors))
+
+
+D3_INFO = 0x0056CD54
+
+
+@test('gamesound_3d_info', sources=SRC)
+def d3_info(c):
+    """A sound's 3D information (docs/sound.md, "A 3D sound's start priority"), as nw::snd copies it in Unicorn
+    (0x0056CD54: the entry 0x0056AF9C finds, its optional value 8 through 0x0056B970, 10 bytes) on the archive's info
+    block, against our sound3DInfo, and soundUserParamOf against 0x0056CDA0, for every sound and for ids that are not
+    sounds."""
+    env = _env(c)
+    if env is None:
+        return
+    r = subprocess.run([str(exe()), 'info'], capture_output=True, text=True, env=env, timeout=600)
+    if r.returncode:
+        c.check(False, 'the info block: exit %d, %s' % (r.returncode, r.stdout[-200:]))
+        return
+    body = bytes.fromhex(r.stdout.strip())
+    table = struct.unpack_from('<I', body, 4)[0]
+    count = struct.unpack_from('<I', body, table)[0]
+    ids = [0x01000000 + i for i in range(count)] + \
+        [0x01000000 + count, 0x01FFFFFF, 0x02000000, 0x04000000, 0, 0xFFFFFFFF]
+    r = subprocess.run([str(exe()), '3dinfo'], input=''.join('%x\n' % i for i in ids), capture_output=True, text=True,
+                       env=env, timeout=600)
+    if r.returncode:
+        c.check(False, 'our answers: exit %d, %s' % (r.returncode, r.stderr[-200:]))
+        return
+    ours = [tuple(int(x, 16) for x in l.split()) for l in r.stdout.splitlines()]
+    c.check(len(ours) == len(ids), 'ours answered %d of %d ids' % (len(ours), len(ids)))
+    o = arm_original.original()
+    heap = arm_original.HEAP
+    at, reader, out = heap + 0x1000, heap + 0x100, heap + 0x200
+    o.write(at, body)
+    o.write(reader + 0x3C, struct.pack('<I', at))
+    wrong, found_n, curves, flags = [], 0, set(), set()
+    for i, mine in zip(ids, ours):
+        o.write(out, bytes(12))
+        found = o.call(D3_INFO, [reader, i, out])[0]
+        fl, ratio = struct.unpack('<II', o.read(out, 8))
+        curve, m09 = o.read(out + 8, 2)
+        user = o.call(USER_PARAM, [reader, i])[0]
+        if found:
+            found_n += 1
+            curves.add(curve)
+            flags.add(fl)
+            got = (1, fl, ratio, curve, m09, user)
+        else:
+            got = (0,) + mine[1:5] + (user,)   # nothing copied: ours leaves its defaults, which nothing reads
+        if got != mine:
+            wrong.append('%08x: original %s, ours %s' % (i, ' '.join('%x' % v for v in got),
+                                                          ' '.join('%x' % v for v in mine)))
+    c.check(not wrong, '%d of %d ids differ: %s' % (len(wrong), len(ids), '; '.join(wrong[:10])))
+    c.check(found_n > 0, '%d sounds have 3D information (curves %s, flags %s)'
+            % (found_n, sorted(curves), sorted('%x' % f for f in flags)[:8]))

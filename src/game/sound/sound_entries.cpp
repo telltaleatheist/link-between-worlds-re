@@ -653,6 +653,55 @@ void Part10C484::resetPosition() {
         f = 0.0f;
 }
 
+// 0x004078FC
+uint8_t Part10C428::setupSound(SoundLibrary& library, SoundHandle& handle, uint32_t id, const SoundStartInfo* info,
+                               bool hold) {
+    if (m54 == 0)
+        return 0x10;
+    return library.setupSound(*this, handle, id, nullptr, hold, info);   // 0x0040A7EC
+}
+
+// 0x00407970
+uint8_t Part10C428::setupSoundAmbient(SoundLibrary& library, SoundHandle& handle, uint32_t id,
+                                      const SoundStartInfo* info, const AmbientInfo* ambient, bool hold) {
+    if (m54 == 0)
+        return 0x10;
+    return library.setupSound(*this, handle, id, ambient, hold, info);   // 0x0040A7EC
+}
+
+// 0x00408628
+uint8_t Part10C484::setupSound(SoundLibrary& library, SoundHandle& handle, uint32_t id, const SoundStartInfo* info,
+                               bool hold) {
+    if (m81 == 0)
+        return 0x10;
+    Sound3DParam arg;   // 0x004088D0
+    for (int i = 0; i < 3; ++i) {
+        arg.position[i] = m68[i];
+        arg.step[i] = m68[3 + i];
+    }
+    arg.m1C = m64;
+    if (player) {
+        Sound3DInfo i;
+        if (library.sound3DInfo(*player, id, &i)) {   // 0x005697E0
+            arg.flags = i.flags;
+            arg.ratio = i.ratio;
+            arg.m29 = i.m09;
+            arg.curve = i.curve == 2 ? 2 : 1;
+        }
+        arg.userParam = library.soundUserParamOf(*player, id);   // 0x00569884
+    }
+    AmbientInfo ambient;
+    ambient.manager = manager;
+    ambient.actor = this;
+    ambient.allocator = manager;   // its +0x04, or null with no manager
+    ambient.arg = &arg;
+    ambient.argSize = Sound3DParam::k3dsSize;
+    const uint8_t r = setupSoundAmbient(library, handle, id, info, &ambient, hold);   // 0x00407970
+    if (handle.sound)
+        library.soundCommand0A(*handle.sound, 3);   // 0x0040D5F4
+    return r;
+}
+
 // 0x00199C7C
 Entry109A64* Entry109994::startSound(uint32_t id, Part10A464* record, SoundHandle* on, int32_t* out) {
     m4C = 1;

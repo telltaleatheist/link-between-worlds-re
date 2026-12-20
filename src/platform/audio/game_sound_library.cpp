@@ -34,6 +34,9 @@ public:
     // counted (sound_limits.h): its sound player (+0x10), its actor player (+0x18) and its pool.
     uint8_t basePriority = 0;
     int32_t ambientPriority = 0;
+    // Command 0x0A's byte (0x0040D5F4: the pan curve by its place in the start, not checked). Kept; the player does not
+    // use it (docs/sound.md, "A 3D sound's start priority").
+    uint8_t command0A = 0;
     albw_audio::PlayerSlots<LibrarySound>* player = nullptr;
     Part10D3B0* actorPlayer = nullptr;
     int pool = -1;
@@ -62,7 +65,6 @@ constexpr uint8_t kStartInvalidSoundId = 3;
 constexpr uint8_t kStartNotAvailable = 0xB;
 constexpr uint8_t kStartPoolFull = 0xD;
 constexpr uint8_t kStartBadActorPlayer = 0xE;
-constexpr uint8_t kStartActorNotSetUp = 0x10;
 constexpr uint8_t kStartNotTaken = 0xFF;
 
 // --- the sound heap ---
@@ -475,13 +477,31 @@ uint8_t GameSoundLibrary::prepareSound(albw::sound::Part10C428& actor, albw::sou
     return prepare(actor, handle, id, info, false);
 }
 
-// The actor's start (0x004078FC) and nw::snd's set-up (0x0040A7EC) as far as the limits go (docs/sound.md, "Priority and
-// the limits"): the priority, then the sound player's room, the actor player's, the pool's, and the sound added to the
-// sound player and actor player. Through a plain actor the ambient priority is 0 (0x0040A8E8: no ambient given).
+// 0x0040A8D4 to 0x0040A908, in 0x0040A7EC
+int32_t GameSoundLibrary::startPriority(int32_t base, bool hold, const albw::sound::AmbientInfo* ambientInfo,
+                                        uint32_t id, int32_t* heldBase, int32_t* ambient) {
+    if (hold)
+        base = addPriorities(base, -1);
+    *heldBase = base;
+    *ambient = ambientInfo ? ambientInfo->requiredPriority(id) : 0;   // 0x0040D9A0
+    return clampPriority(addPriorities(base, *ambient));
+}
+
+// The actor's slot +0x08 (0x0040793C): its own start, slot +0x10 (a plain actor's 0x004078FC, a 3D actor's 0x00408628),
+// which comes back to setupSound.
 uint8_t GameSoundLibrary::prepare(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
                                   const albw::sound::SoundStartInfo* info, bool hold) {
-    if (actor.m54 == 0)
-        return kStartActorNotSetUp;
+    return actor.setupSound(*this, handle, id, info, hold);
+}
+
+// nw::snd's set-up (0x0040A7EC) as far as the limits go (docs/sound.md, "Priority and the limits"): the priority, then
+// the sound player's room, the actor player's, the pool's, and the sound added to the sound player and actor player. The
+// ambient priority is the ambient information's (0x0040A8E8 to 0x0040A8FC, 0x0040D9A0), 0 with none (a plain actor).
+// What the original does more with the ambient information (0x0040D818: its argument copied for the sound's 3D updates)
+// is not ported (ALBW-239).
+uint8_t GameSoundLibrary::setupSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
+                                     const albw::sound::AmbientInfo* ambientInfo, bool hold,
+                                     const albw::sound::SoundStartInfo* info) {
     if (!actor.archive)
         albw::originalFaults(0x0040A7FC, "a start through an actor set up with no archive player");
     if (handle.sound) {
@@ -507,10 +527,8 @@ uint8_t GameSoundLibrary::prepare(albw::sound::Part10C428& actor, albw::sound::S
         if (info->m00 & 8)
             actorPlayer = info->m0C[2];
     }
-    if (hold)
-        base = addPriorities(base, -1);
-    const int32_t ambient = 0;
-    const int32_t priority = clampPriority(addPriorities(base, ambient));
+    int32_t ambient = 0;
+    const int32_t priority = startPriority(base, hold, ambientInfo, id, &base, &ambient);
     if (actorPlayer >= 4)
         return kStartBadActorPlayer;
     albw::sound::Part10D3B0& onActor = actor.parts[actorPlayer];
@@ -665,6 +683,37 @@ uint32_t GameSoundLibrary::soundUserWord(const albw::sound::Part10CAAC&, uint32_
 }
 
 // 0x0040D864: the byte the sound player keeps (+0x2E) and a sequence's tracks take as they are opened.
+// 0x0040D5F4
+void GameSoundLibrary::soundCommand0A(albw::sound::LibrarySound& sound, uint8_t value) {
+    if (albw::sound::LibrarySound* s = find(sound))
+        s->command0A = value;
+}
+
+uint8_t GameSoundLibrary::soundCommand0AByte(const albw::sound::LibrarySound& sound) const {
+    const albw::sound::LibrarySound* s = find(sound);
+    return s ? s->command0A : 0;
+}
+
+// 0x005697E0
+bool GameSoundLibrary::sound3DInfo(albw::sound::Part10B64C&, uint32_t id, albw::sound::Sound3DInfo* out) {
+    const CsarSound* s = soundOf(csar_, id);
+    if (!s || !s->has_3d)
+        return false;
+    out->flags = s->d3_flags;
+    out->ratio = s->d3_ratio;
+    out->curve = s->d3_curve;
+    out->m09 = s->d3_m09;
+    return true;
+}
+
+// 0x00569884 on the archive player's archive
+uint32_t GameSoundLibrary::soundUserParamOf(albw::sound::Part10B64C&, uint32_t id) {
+    const CsarSound* s = soundOf(csar_, id);
+    if (!s)
+        return 0;
+    return s->has_user_param ? s->user_param : 0xFFFFFFFFu;
+}
+
 void GameSoundLibrary::soundCommand0B(albw::sound::LibrarySound& sound, uint8_t value) {
     if (albw::sound::LibrarySound* s = find(sound)) {
         s->own.track_byte = value;

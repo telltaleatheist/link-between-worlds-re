@@ -36,6 +36,35 @@ Angles10C4E4::Angles10C4E4() : a04(0.785398185f), a08(0.523598790f), a0C(2.09439
 
 Angles10C4E4 gAngles0079D15C;
 
+// 0x00408BD8
+int32_t Angles10C4E4::ambientPriority(const Part10C51C& manager, const Sound3DParam& arg, uint32_t id) {
+    AmbientParam out;
+    uint32_t flags = 0x1000000u;
+    if (arg.flags & 2)
+        flags |= flags >> 23;
+    updateAmbientParam(manager, arg, id, flags, out);   // slot +0x10
+    return out.priority;
+}
+
+// 0x00408C50
+void Angles10C4E4::updateAmbientParam(const Part10C51C&, const Sound3DParam&, uint32_t, uint32_t, AmbientParam&) {
+    notPorted(0x00408C50);
+}
+
+// 0x00408F94
+int32_t Part10C51C::ambientPriority(const Sound3DParam& arg, uint32_t id) const {
+    if (!angles)
+        return 0;
+    return angles->ambientPriority(*this, arg, id);   // the engine's slot +0x0C
+}
+
+// 0x0040D9A0
+int32_t AmbientInfo::requiredPriority(uint32_t id) const {
+    if (!manager)
+        return 0;
+    return manager->ambientPriority(*arg, id);   // the manager's slot +0x0C
+}
+
 // The 3x4 identity the static initializer 0x005A8630 stores at 0x007A96F0 (0x005A8708 to 0x005A8738: 1.0f and 0.0f).
 const float kIdentity007A96F0[12] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
 
@@ -566,6 +595,11 @@ Part1064F8::Part1064F8() : matrix{}, m5C{} {
 
 // 0x00109D78
 Part109D78::Part109D78(Part1064F8* owner_, float* at80_) : owner(owner_), at80(at80_), ramp(1.0f) {}
+
+// 0x002569FC
+void Part109D78::updateAmbientParam(const Part10C51C&, const Sound3DParam&, uint32_t, uint32_t, AmbientParam&) {
+    notPorted(0x002569FC);
+}
 
 // 0x0010A464
 Part10A464::Part10A464(uint32_t address3ds) : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds) {}
