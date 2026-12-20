@@ -3837,6 +3837,10 @@ address	status	ported_where	reaching_tests	story	note
 00362834	full	src/game/player/state_machine.cpp albw::player::StateMachine::resetM20	link_machine_update	ALBW-225	
 0034AF60	full	src/game/player/action_wait.cpp albw::player::WaitAction::WaitAction	link_wait_enter, link_wait_jump, link_machine_build	ALBW-226	
 0034AFB4	full	src/game/player/action_wait.cpp albw::player::WaitAction::~WaitAction	link_wait_jump, link_wait_enter	ALBW-226	
-00347FE8	full	src/game/player/action_wait.cpp albw::player::WaitAction::enter	link_wait_enter, link_wait_jump	ALBW-226	
+00347FE8	full	src/game/player/action_wait.cpp albw::player::WaitAction::enter	link_wait_enter, link_wait_jump, link_wait_jump_sound	ALBW-226	
 0034914C	full	src/game/player/action_wait.cpp albw::player::WaitAction::slot18	link_wait_act18	ALBW-226	
 005468EC	full	src/game/player/action_wait.cpp albw::player::canLeap	link_wait_jump	ALBW-226	
+00349214	full	src/game/player/action_wait.cpp albw::player::WaitAction::frame, WaitAction::items	link_wait_frame_early, link_wait_frame_items, link_wait_frame_buttons, link_wait_frame_states, link_machine_update, link_machine_hits	ALBW-227	0x00348558 a stand-in (ALBW-229); 0x003408A4 written in place at the end
+00349190	full	src/game/player/action_wait.cpp albw::player::WaitAction::requestJump	link_wait_frame_states	ALBW-227	
+002D5ADC	full	src/game/player/action_wait.cpp albw::player::steer	link_wait_frame_states	ALBW-227	in the action base's address range; only kind 0's frame calls it
+004EAA98	full	src/game/player/action_wait.cpp albw::player::jumpSound	link_wait_jump_sound, link_wait_jump	ALBW-227	

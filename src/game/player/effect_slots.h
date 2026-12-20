@@ -141,6 +141,7 @@ struct AnimChannel {
 struct Model {
     AnimChannel m3C;   // +0x3C
     AnimChannel m5C;   // +0x5C
+    uint8_t mC8 = 0;   // +0xC8: kind 0 sets it when a landing finds the ground gone
     float mFC = 0;     // +0xFC: the state machine sets it to 1.0 with each hit it turns into a damage state
 };
 
@@ -151,6 +152,10 @@ struct Player604 {
     uint32_t m328 = 0;         // +0x328: flags (0x80: with +0x33C, Link is in deep water)
     uint8_t m33C = 0;          // +0x33C
     uint8_t m4B8 = 0;          // +0x4B8: nonzero, Link falls (state 0x11)
+    float m4F4 = 0;            // +0x4F4: with +0x4F8, set by 0x003408A4 at the end of kind 0's frame
+    uint32_t m4F8 = 0;         // +0x4F8
+    float m510[3] = {};        // +0x510: a push kind 0's KokkoJump sets
+    uint8_t m528 = 0;          // +0x528
     uint8_t m52B = 0;          // +0x52B: kind 0 sets it when Link jumps (0x00347FE8) and clears it when he leaves
 };
 
@@ -179,19 +184,26 @@ struct Player {
     float m3D0[3] = {};           // +0x3D0: Link's position (each state action keeps a pointer to it)
     float m3DC[3] = {};           // +0x3DC: a vector (the lamp's slot compares its length with the last frame's)
     uint32_t m3E8 = 0;            // +0x3E8: an angle
+    uint8_t m40C[4] = {};         // +0x40C: what 0x00537C14 is given for a bottle's contents
     uint32_t m434 = 0;            // +0x434
+    uint32_t m438 = 0;            // +0x438
+    uint32_t m4B4 = 0;            // +0x4B4
     uint8_t m598 = 0;             // +0x598: zero, a hit is not taken
-    uint8_t m59C[0x10] = {};      // +0x59C: each state action keeps a pointer to it
+    float m59C[4] = {};           // +0x59C: a speed (each state action keeps a pointer to it)
     uint8_t m5AC[4] = {};         // +0x5AC: each state action keeps a pointer to it
     uint32_t m5B0 = 0;            // +0x5B0: a float, compared with 1.0 as a word
+    void* m5F8 = nullptr;         // +0x5F8: what kind 0's item checks are given
     PlayerPart5FC* m5FC = nullptr;   // +0x5FC
     Model* model = nullptr;       // +0x600
     Player604* m604 = nullptr;    // +0x604
     void* m608 = nullptr;         // +0x608
     Player614* m614 = nullptr;    // +0x614
-    uint32_t m620 = 0;            // +0x620
+    uint32_t m620 = 0;            // +0x620: an actor's number
+    uint32_t m624 = 0;            // +0x624: another actor's number
     uint8_t m69B = 0;             // +0x69B
+    int8_t m6A5 = 0;              // +0x6A5
     uint8_t m6A7 = 0;             // +0x6A7
+    int8_t m6B1 = 0;              // +0x6B1
     uint8_t m6B3 = 0;             // +0x6B3
     uint8_t m6BD = 0;             // +0x6BD
     uint8_t m6C1 = 0;             // +0x6C1

@@ -67,7 +67,7 @@ public:
     StateMachine* machine;     // +0x2C
     float* position;           // +0x30: the Player's +0x3D0
     float* m34;                // +0x34: the Player's +0x3DC
-    uint8_t* m38;              // +0x38: the Player's +0x59C
+    float* m38;                // +0x38: the Player's +0x59C
     uint32_t* angle;           // +0x3C: the Player's +0x3E8
     uint8_t* m40;              // +0x40: the Player's +0x5AC
     uint32_t* m44;             // +0x44: the Player's +0x620
@@ -77,7 +77,7 @@ public:
     void* m54;                 // +0x54: the Player's +0x608
     uint32_t m58;              // +0x58: the Player's +0x3E8 as it was
     uint32_t m5C;              // +0x5C: the same
-    uint32_t m60 = 0;          // +0x60: the word at 0x002D5D30
+    float m60 = 0.0f;          // +0x60: the word at 0x002D5D30 (0); 0x002D5ADC adds to it
 };
 
 // 0x002D55D0: asks the action for `state`. A number from 0xFFFFFFFE up asks nothing and answers null; any other is
@@ -96,6 +96,8 @@ public:
     virtual void entered(uint32_t handler, const StateChange& change) = 0;
     virtual void framed(uint32_t handler, int16_t state, uint32_t flag) = 0;
     virtual void hit(uint32_t handler) = 0;
+    // A helper of a kind that is not ported, reached from a ported handler: what it answers.
+    virtual int32_t helper(uint32_t address) = 0;
 };
 extern StandInLog* g_standInLog;
 

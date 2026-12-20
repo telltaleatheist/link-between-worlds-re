@@ -12,7 +12,7 @@ action base (0x002D5C70) and sets the kind's vtable (the kind's own fields are i
 their destructors (vtable +0x08) and enter handlers (+0x10) are stubs that print `T leave <address>` and `T enter
 <address> <the change>`. Ours prints the same from its stand-in kinds, so the order of leave, build and enter is the
 original's own. The ported kinds (PORTED_KINDS: kind 0, test_link_action_wait.py) run as the original's own code
-instead, with their frame handlers still stubs."""
+instead, and kind 0's frame handler too (PORTED_FRAMES)."""
 import struct
 
 from unicorn import UC_HOOK_CODE
@@ -52,11 +52,16 @@ def kinds():
     return out
 
 
-H.add_type('Model2', 0x100, {'m3C': (0x3C, 'p'), 'm50': (0x50, 'h'), 'm52': (0x52, 'h'), 'm5C': (0x5C, 'p'), 'mFC': (0xFC, 'f')})
+H.add_type('Model2', 0x100, {'m3C': (0x3C, 'p'), 'm50': (0x50, 'h'), 'm52': (0x52, 'h'), 'm5C': (0x5C, 'p'),
+                             'mC8': (0xC8, 'b'), 'mFC': (0xFC, 'f')})
 H.add_type('Actor', 0x60, {'m50': (0x50, 'u')})   # its vtable at +0, written by c_block
 H.add_type('P604', 0x530, {'m16B': (0x16B, 'b'), 'm170': (0x170, 'f'), 'm174': (0x174, 'f'), 'm178': (0x178, 'f'),
                            'm328': (0x328, 'u'), 'm33C': (0x33C, 'b'), 'm4B8': (0x4B8, 'b'),
-                           'm52B': (0x52B, 'b')})
+                           'm4F4': (0x4F4, 'f'), 'm4F8': (0x4F8, 'u'), 'm510': (0x510, 'f'), 'm514': (0x514, 'f'),
+                           'm518': (0x518, 'f'), 'm528': (0x528, 'b'), 'm52B': (0x52B, 'b')})
+H.add_type('Sound', 0x60, {'m58': (0x58, 'p')})
+H.add_type('Item', 8, {'m7': (7, 'b')})
+H.add_type('Obj70BB18', 0xFAC, {'mFAA': (0xFAA, 'b')})
 H.add_type('Game', 0x3DBCC, {'m3DBC0': (0x3DBC0, 'p'), 'm3DBC8': (0x3DBC8, 'p')})
 H.add_type('Hit', 0x18, {'m0': (0, 'b'), 'm1': (1, 'b'), 'kind': (2, 'b'), 'm3': (3, 'b'), 'm10': (0x10, 'h'),
                          'm14': (0x14, 'f')})
@@ -75,7 +80,7 @@ H.add_type('Action', 0x1CC, dict([('request', (4, 'h'))] + [('p%d' % i, (8 + 4 *
     ('player', (0x28, 'p')), ('machine', (0x2C, 'p')), ('position', (0x30, 'p')), ('m34', (0x34, 'p')),
     ('m38', (0x38, 'p')), ('angle', (0x3C, 'p')), ('m40', (0x40, 'p')), ('m44', (0x44, 'p')), ('m48', (0x48, 'p')),
     ('model', (0x4C, 'p')), ('m50', (0x50, 'p')), ('m54', (0x54, 'p')), ('m58', (0x58, 'u')), ('m5C', (0x5C, 'u')),
-    ('m60', (0x60, 'u')),
+    ('m60', (0x60, 'f')),
     # kind 0's own (after a change to another kind, what kind 0 left in the buffer)
     ('m70', (0x70, 'b')), ('m71', (0x71, 'b')), ('m74', (0x74, 'b')), ('m78', (0x78, 'u')), ('m7C', (0x7C, 'u')),
     ('m80', (0x80, 'u')), ('m84', (0x84, 'u')), ('m88', (0x88, 'f'))]))
@@ -186,6 +191,19 @@ def _frame_fill(w, regs):   # 0x0053EDAC answers a float: the case's `ret animFr
     w.o.uc.reg_write(A.UC_ARM_REG_S0, int(q.pop(0), 16) if q else 0)
 
 
+def _turn_fill(w, regs):   # the case's `ret turn`, when it has one, written at the angle 0x005466E8 is given
+    q = w.rets.get('turn', [])
+    if q:
+        w.o.write(regs[1], struct.pack('<I', int(q.pop(0), 16)))
+
+
+def _float_fill(key):   # a float answered in s0: the case's `ret KEY`
+    def fill(w, regs):
+        q = w.rets.get(key, [])
+        w.o.uc.reg_write(A.UC_ARM_REG_S0, int(q.pop(0), 16) if q else 0)
+    return fill
+
+
 def _rate_fill(w, regs):
     bits = struct.unpack('<I', struct.pack('<f', w.rates.pop(0)))[0] if w.rates else 0
     w.o.uc.reg_write(A.UC_ARM_REG_S0, bits)
@@ -233,19 +251,62 @@ STUBS.update({
     0x00377308: H.Stub('call377308', 'pi'),
     # kind 0 (ALBW-226)
     0x005841A8: H.Stub('call5841A8', lambda w, r: ['%X' % r[1], w.name_of(r[2])]),
-    0x004EAA98: H.Stub('call4EAA98', 'p'),
     0x004EA104: H.Stub('call4EA104', 'psi'),
     0x00377220: H.Stub('call377220', lambda w, r: ['%X' % r[1], _s(w, A.UC_ARM_REG_S0), '%X' % r[2], '%X' % r[3]]),
     0x005465D0: H.Stub('call5465D0', _leap_args, fill=_leap_fill),
     0x0053EDAC: H.Stub('call53EDAC', 'p', fill=_frame_fill),
     0x0028D700: H.Stub('call28D700', lambda w, r: [w.name_of(r[0]), _s(w, A.UC_ARM_REG_S0), _s(w, A.UC_ARM_REG_S1)]),
     0x0029218C: H.Stub('call29218C', 'piiii'),
+    # kind 0's frame (ALBW-227)
+    0x00348558: H.Stub('helper', lambda w, r: ['348558']),
+    0x0054CCD0: H.Stub('in54CCD0', 'pi'),
+    0x0054C998: H.Stub('call54C998', 'pi'),
+    0x001DDAF0: H.Stub('item', 'pi'),
+    0x001DD3A0: H.Stub('call1DD3A0', 'p'),
+    0x0052E2B8: H.Stub('call52E2B8', 'p'),
+    0x00537C14: H.Stub('call537C14', 'pi'),
+    0x00587F74: H.Stub('call587F74', 'psi'),
+    0x00519D38: H.Stub('call519D38', 'p'),
+    0x004E9BEC: H.Stub('call4E9BEC', 'psi'),
+    0x002DF0B0: H.Stub('call2DF0B0', 'psi'),
+    0x004EB418: H.Stub('call4EB418', 'pii'),
+    0x004EB5E8: H.Stub('call4EB5E8', 'p'),
+    0x004A1B9C: H.Stub('call4A1B9C', 'lin'),
+    0x0014E500: H.Stub('call14E500', 'psi'),
+    0x00688F58: H.Stub('call688F58', 'ls'),
+    0x004EBC10: H.Stub('call4EBC10', 'pl'),
+    0x00150A84: H.Stub('call150A84', 'pli'),
+    0x005466E8: H.Stub('call5466E8', lambda w, r: [w.name_of(r[0]), '%X' % w.o.read_u32(r[1]), '%X' % r[2]],
+                       fill=_turn_fill),
+    0x0053F5E0: H.Stub('call53F5E0', 'p'),
+    0x0054000C: H.Stub('call54000C', 'p'),
+    0x0053F958: H.Stub('call53F958', 'p'),
+    0x002919DC: H.Stub('call2919DC', 'p'),
+    0x00588BE4: H.Stub('call588BE4', 'p'),
+    0x002D55E8: H.Stub('call2D55E8', 'p'),
+    0x002D5AB0: H.Stub('call2D5AB0', 'p'),
+    0x002D5A38: H.Stub('call2D5A38', 'p'),
+    0x002D5350: H.Stub('call2D5350', lambda w, r: [w.name_of(r[0]), '%X' % r[1], '%X' % r[2], _s(w, A.UC_ARM_REG_S0)]),
+    0x001DCD60: H.Stub('call1DCD60', lambda w, r: [w.name_of(r[0]), w.name_of(r[1]), _s(w, A.UC_ARM_REG_S0)]),
+    0x001DC3C4: H.Stub('call1DC3C4', 'pli'),
+    0x0053EE30: H.Stub('call53EE30', 'p', fill=_float_fill('animEnd')),
+    0x0028D7A4: H.Stub('call28D7A4', lambda w, r: [w.name_of(r[0]), _s(w, A.UC_ARM_REG_S0)]),
+    0x002900EC: H.Stub('call2900EC', 'pi', fill=_float_fill('speed')),
 })
+# the +0x5FC part's checks that take only the part, and the checks of the Player's +0x5F8, each by its address
+for _a in (0x0054C984, 0x0054C9CC, 0x0054C9F0, 0x0054CA0C, 0x0054CA88, 0x0054CB5C, 0x0054CB88, 0x0054CC00,
+           0x0054CC78, 0x0054CCA4, 0x0054CD04, 0x0054CD30, 0x0054CD5C, 0x0054CE38, 0x0054CE94, 0x0054CF70,
+           0x0054CF9C, 0x0054CFC8, 0x0054D020, 0x0054D108, 0x0054D11C):
+    STUBS[_a] = H.Stub('in%X' % _a, 'p')
+for _a in (0x005462AC, 0x005462CC, 0x0054630C, 0x0054632C, 0x0054634C, 0x0054638C, 0x005463AC, 0x005463CC,
+           0x005463EC, 0x0054640C):
+    STUBS[_a] = H.Stub('chk%X' % _a, 'p')
 
 
-# The kinds whose constructor, destructor and enter handler run as the original's own code (their frame handlers
-# stay stubs): kind 0 (ALBW-226).
+# The kinds whose constructor, destructor and enter handler run as the original's own code: kind 0 (ALBW-226); and
+# those whose frame handler does too: kind 0 (ALBW-227).
 PORTED_KINDS = (0,)
+PORTED_FRAMES = (0,)
 
 
 class MachineWorld(parts.PartsWorld):
@@ -257,7 +318,8 @@ class MachineWorld(parts.PartsWorld):
                 stubs[dtor] = H.Stub('leave', lambda w, r, a=dtor: ['%X' % a])
                 stubs[enter] = H.Stub('enter', _enter_args(enter))
             frame = arm_original.original().read_u32(vt + 0x14)
-            stubs[frame] = H.Stub('frame', _frame_args(frame))
+            if k not in PORTED_FRAMES:
+                stubs[frame] = H.Stub('frame', _frame_args(frame))
             hit = arm_original.original().read_u32(vt + 0x20)
             if hit != 0x002D5AD8:   # the base's, which does nothing, runs as it is
                 stubs[hit] = H.Stub('hit', lambda w, r, a=hit: ['%X' % a])
@@ -265,7 +327,7 @@ class MachineWorld(parts.PartsWorld):
         self.is_rate = arm_original.original().stub([0xE12FFF1E], slot=10)
         self.rate_fn = arm_original.original().stub([0xE12FFF1E], slot=11)
         self.is_type = arm_original.original().stub([0xE12FFF1E], slot=13)
-        stubs[self.is_rate] = H.Stub('isRateActor', 'p')
+        stubs[self.is_rate] = H.Stub('actorType0', 'p')
         stubs[self.is_type] = H.Stub('isType', _type_args)
         stubs[self.rate_fn] = H.Stub('actorRate', 'p', fill=_rate_fill)
         self.rates = []
@@ -329,6 +391,12 @@ class MachineWorld(parts.PartsWorld):
         buf = self.word(self.blocks[name][0] + 0x48)
         self.o.call(self.o.read_u32(self.word(buf) + 0x18), [buf])
 
+    def c_frame(self, name, state, flag):   # the action's vtable +0x14
+        buf = self.word(self.blocks[name][0] + 0x48)
+        s = int(state, 16) & 0xFFFF   # as the machine passes it: a halfword, sign-extended
+        s = (s - 0x10000 if s & 0x8000 else s) & 0xFFFFFFFF
+        self.o.call(self.o.read_u32(self.word(buf) + 0x14), [buf, s, int(flag, 16)])
+
     def c_rate(self, value):
         self.rates.append(float(value[2:]))
 
@@ -358,7 +426,7 @@ block Mdl Model2
 block Gnd P604
 block P608 Word
 block Game Game
-block Snd Raw
+block Snd Sound
 global 706E20 @Game
 global 711F50 @Snd
 set Player model @Mdl
@@ -452,8 +520,8 @@ def machine_anims(c):
         ('Move, slow', 'set Sword m24 f:0.1', '1'),
         ('Move, NaN rate', 'set Sword m24 f:nan', '1'),
         ('Move, -NaN rate', 'set Sword m24 f:-nan', '1'),
-        ('Move, an actor', 'set Player m620 1\nblock Act Actor\nret actorById @Act\nret isRateActor 1\nrate f:0.1', '1'),
-        ('Move, not that actor', 'set Player m620 1\nblock Act Actor\nret actorById @Act\nret isRateActor 0', '1'),
+        ('Move, an actor', 'set Player m620 1\nblock Act Actor\nret actorById @Act\nret actorType0 1\nrate f:0.1', '1'),
+        ('Move, not that actor', 'set Player m620 1\nblock Act Actor\nret actorById @Act\nret actorType0 0', '1'),
         ('Move, no actor', 'set Player m620 1', '1'),
     ]
     for state in ['5', '17', '4B', '51', '84', '2C']:

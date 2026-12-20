@@ -8784,7 +8784,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002D5A38	120	unmatched		player	sandwich: 2 unlabelled between 002D5A34 and 002D5AD8						
 002D5AB0	40	honest	src/work7/gpt17/func_002D5AB0.cpp	player	sandwich: 2 unlabelled between 002D5A34 and 002D5AD8				layout		
 002D5AD8	4	honest	src/work7/ds7/hid_empty.cpp	player	vtable: 61 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free		
-002D5ADC	404	unmatched		player	sandwich: 4 unlabelled between 002D5AD8 and 002D5D40						
+002D5ADC	404	unmatched		player	sandwich: 4 unlabelled between 002D5AD8 and 002D5D40	src/game/player/action_wait.cpp albw::player::steer	link_wait_frame_states				
 002D5C70	200	unmatched		unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateAction::StateAction	link_machine_build, link_machine_change				
 002D5D38	4	honest	src/work8/lead/matched_1020/002D5D38.cpp	player	sandwich: 4 unlabelled between 002D5AD8 and 002D5D40	src/work8/lead/matched_1020/002D5D38.cpp (upstream source, built natively)	upstream_player_2		free		
 002D5D3C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_7		free		
@@ -10323,11 +10323,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00347D08	512	unmatched		player	vtable: 4 labelled in its table(s) agree						
 00347F08	32	honest	src/work7/gpt26/func_00347F08.cpp	player	sandwich: 2 unlabelled between 00347D08 and 00347FE8				layout		
 00347F28	192	no_source		player	sandwich: 2 unlabelled between 00347D08 and 00347FE8						
-00347FE8	1392	unmatched		player	vtable: 3 labelled in its table(s) agree	src/game/player/action_wait.cpp albw::player::WaitAction::enter	link_wait_enter, link_wait_jump				
+00347FE8	1392	unmatched		player	vtable: 3 labelled in its table(s) agree	src/game/player/action_wait.cpp albw::player::WaitAction::enter	link_wait_enter, link_wait_jump, link_wait_jump_sound				
 00348558	3060	unmatched		player	string: SE_PL_OPEN_DOOR_NG_HOUSE (1)						
 0034914C	68	honest	src/work7/ds4/f_34914C.cpp	player	vtable: 4 labelled in its table(s) agree	src/game/player/action_wait.cpp albw::player::WaitAction::slot18	link_wait_act18		layout		
-00349190	132	honest	src/work7/ds4/f_349190.cpp	player	sandwich: 1 unlabelled between 0034914C and 00349214				layout		
-00349214	7500	unmatched		player	string: SE_PL_Glasses_OFF (3)						
+00349190	132	honest	src/work7/ds4/f_349190.cpp	player	sandwich: 1 unlabelled between 0034914C and 00349214	src/game/player/action_wait.cpp albw::player::WaitAction::requestJump	link_wait_frame_states		layout		
+00349214	7500	unmatched		player	string: SE_PL_Glasses_OFF (3)	src/game/player/action_wait.cpp albw::player::WaitAction::frame, WaitAction::items	link_wait_frame_early, link_wait_frame_items, link_wait_frame_buttons, link_wait_frame_states, link_machine_update, link_machine_hits				
 0034AF60	84	honest	src/work8/lead/matched_1020/0034AF60.cpp	player	sandwich: 2 unlabelled between 00349214 and 0034AFD0	src/game/player/action_wait.cpp albw::player::WaitAction::WaitAction	link_wait_enter, link_wait_jump, link_machine_build		layout		
 0034AFB4	28	honest	src/work7/gpt18/func_0034AFB4.cpp	player	sandwich: 2 unlabelled between 00349214 and 0034AFD0	src/game/player/action_wait.cpp albw::player::WaitAction::~WaitAction	link_wait_jump, link_wait_enter		layout		
 0034AFD0	4	honest	src/work7/ds7/hid_empty.cpp	player	vtable: 3 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free		
@@ -17713,7 +17713,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EAA68	12	honest	src/work7/gpt20/func_004EAA68.cpp	unknown	no evidence				free		
 004EAA74	24	honest	src/work7/gpt20/func_004EAA74.cpp	unknown	no evidence				free		
 004EAA8C	12	honest	src/work7/gpt20/func_004EAA8C.cpp	unknown	no evidence				free		
-004EAA98	160	unmatched		player	string: SE_PL_JUMP_COMMON (2)						
+004EAA98	160	unmatched		player	string: SE_PL_JUMP_COMMON (2)	src/game/player/action_wait.cpp albw::player::jumpSound	link_wait_jump_sound, link_wait_jump				
 004EAB38	128	honest	src/work8/lead/matched_1020/004EAB38.cpp	unknown	no evidence				layout		
 004EABB8	104	honest	src/work7/ds6/func_004EABB8.cpp	unknown	no evidence				layout		
 004EAC20	52	honest	src/work7/gpt28/func_004EAC20.cpp	unknown	no evidence				layout		

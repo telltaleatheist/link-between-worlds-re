@@ -442,14 +442,116 @@ The eighth for the speed is taken again from +0x80 after the calls (0x005465D0 i
 0x11 (the word at 0x006930A4) from its +0x3DBC0, that is, answers other than its +0x3DBC8, the speeds are 0.08 and 0.3
 whatever came before. The Player's +0x3DC gets the sine table's two values for the way (0x006C3AB8, as
 angle_table_pair) times the sideways speed, with the up speed between them; +0x604 +0x52B is set; 0x004EAA98 runs on
-[0x00711F50] (its only caller; a sound, by the string "SE_PL_JUMP_COMMON" beside it: not checked further).
+[0x00711F50] (its only caller; ported with the frame, below).
 
 **+0x18** (0x0034914C): when +0x74 is set, 0x0029218C(the machine, +0x78, +0x7C, 0, 0), then +0x74 = 0, +0x78 = -1,
 +0x7C = 0. Who calls an action's +0x18: not checked.
 
-Left for the next stories: the frame handler 0x00349214 (7,500 bytes) and 0x00349190 (132, upstream honest: the
-Jump or KokkoJump request, which nothing in the enter calls); 0x004EAA98 (160, the jump's sound); 0x005465D0,
-0x00377220, 0x0029218C, 0x0028D700 and 0x0053EDAC, outside the kind.
+Outside the kind and not ported: 0x005465D0, 0x00377220, 0x0029218C, 0x0028D700 and 0x0053EDAC.
+
+### Kind 0's frame (ALBW-227)
+
+The frame handler 0x00349214 (7,500 bytes) is given the state and a flag (the machine's 0x002927A0 passes its own).
+With it come the three functions only it calls: 0x00349190 (the jump's request), 0x002D5ADC (walking; it sits among
+the action base's functions, but its only callers are 0x0034A658 and 0x0034ADCC here) and 0x004EAA98 (the jump's
+sound, from the enter handler). 0x00348558 (3,060 bytes) is a stand-in, ALBW-229's: in the game it stops the program
+at its address; the tests stub it on the original's side and ours answers the same through the stand-in log
+(`helper`). The end's 0x003408A4 (16 bytes, kind 0's frame its only caller) is written in place: the Player's +0x604
++0x4F8 and +0x4F4 set.
+
+**The start.** `ok` is the flag clear and 0x0052E8A0 (the Player) zero. In states 0, 1, 9 and 10 (as unsigned), with
+`ok`, and the machine's state (+0x42) not 4 or 5:
+- with the machine's +0x7C set and 0x0054C9F0 (the +0x5FC part) nonzero, 0x0054D108 with the Player's +0x6B1 (signed)
+  at most -1, or 0x0054D11C with +0x6A5 the same; when neither, "SE_S_NG" (0x00587F74 on [0x00711F50]); the frame
+  ends either way;
+- otherwise the items and buttons below, which may end the frame.
+
+Then 0x002D55E8 nonzero ends it; the Player's +0x620 set copies +0x5C to +0x58; then the state's step, then the end.
+
+**The items.** 0x001DDAF0 answers each item the Player has (null when none), asked in the order 0, 2, 8, 7, 9, 3, 4,
+6, 10, 11, 12, 13, 14, 16, 17, 5, then the bottles 0x12 to 0x16. With the Player's +0x620 clear, each item's +0x07
+(usable) is set, or its "no" kept, when the Player's +0x5B0 is 1.0 (a float, compared as a word, read again for each):
+
+| Item | State its button asks | Usable when | Else "no" |
+|---|---|---|---|
+| 0 | 0x005466E8's answer (its way at +0x00, +0xC9 cleared) | always | |
+| 2 | 0xA4 BombSet | 0x00552FC0, then 0x005462AC on the Player's +0x5F8 | yes |
+| 8 | 0x33 FireShotWait | 0x00552FC0, 0x0054634C | yes, and 0x00519D38 on [0x007142C8] |
+| 7 | 0x53 SandRodWait | 0x00552FC0, 0x005463AC | yes, and 0x00519D38 |
+| 9 | 0x56 IceRodWait | 0x00552FC0, 0x0054638C | yes, and 0x00519D38 |
+| 3 | 0x4B BoomerangShot | 0x00552FC0, 0x005463EC and 0x001DD3A0 zero | yes, and 0x00519D38 |
+| 4 | 0x35 BowWait | 0x0054630C | yes |
+| 5 | 0xAB BowLightWait | +0x5B0 **not** 1.0, and 0x0054640C | yes (also whenever +0x5B0 is 1.0) |
+| 11 | 0x4C HookShotWait | 0x005463CC | yes, and 0x00519D38 |
+| 6 | 0x37 HammerWait | 0x005462CC | yes, and 0x00519D38 |
+| 10 | 0x3B TornadeAttack | 0x0054632C | yes, and 0x00519D38 |
+| 12, 13 | 0x9C Ignite, 0x9D Insectnet | always | |
+| 14 | 0xA5 WearHintGlasses | always | |
+| 16 | 0xA6 UseFruitDoron | 0x0052E2B8 | yes |
+| 17 | 0xA7 UseFruitDahlian | always | |
+
+A bottle, by what it holds (0x00537C14 on the Player's +0x40C with its number): 0 or 0xE "no"; in rooms 7 and 0x25
+([0x00709DF8]'s +0x18, signed) 0xB "no" and 0xD needing 0x00552FC0; elsewhere 0xB and 0xD needing it; anything else
+usable. The "no"s only take effect when the item's button is pressed. The checks before the buttons: 0x00348558
+nonzero ends the frame; 0x0054C984 with +0x5B0 1.0 (read through +0x40), the Player's +0x4B4 set and the machine's
++0x7C clear asks 0x44 DashWait ("no" with +0x620 set); item 0 usable asks 0x005466E8's state; 0x0054CA0C with the
+Player's +0x438 set plays "no" with +0x620 set (ending the frame when 0x00587F74 answers nonzero, else on to the
+state's step) or goes to the buttons; else 0x0054C9CC, 0x0053F5E0 not 3, 0x0054000C or 0x0053F958, and 0x00552FC0
+clear +0xC9, run 0x002919DC and ask 0x31 ShieldUp.
+
+The buttons, in order: 0x0054CD04 (2), 0x0054CD30 (8), 0x0054CC78 (7), 0x0054CC00 (9), 0x0054CE94 (3), 0x0054CA88
+(4), 0x0054CF70 (5), 0x0054CB88 (6), 0x0054CCA4 (10), 0x0054CE38 (11), 0x0054CFC8 (12), 0x0054CF9C (13), 0x0054D020
+(14: with the machine's +0xC0 set, signed, and +0x5B0 1.0 it clears +0xC0 and plays "SE_PL_Glasses_OFF" instead),
+0x0054CCD0 for each bottle (BottleDrink 0x9E for 0 to 4, 8 and 0xC; 0x9F BottleBeeRelease for 5; 0xA0 BottleRelease
+for 6 and 7; 0xA8 EatApple for 9 and 0xA; 0xB and 0xD 0x9E in rooms 7 and 0x25, else 0xA9 WaitBottleMessage; the
+bottle's number at +0x00), 0x0054CB5C (16), 0x0054CD5C (17). A request for a constant state never answers null, so
+the original's checks of that answer (after 0x44, 0xA4 and the bottles) are never true; a bottle holding 0 whose
+request answered null would go on to the next bottle, any other ends the frame.
+
+The Sand Rod (0x0054CC78) looks up the actor at the Player's +0x624 (0x0052FBA0) and asks its vtable +0x00 about the
+type object at 0x00725B28 (made once, guarded by 0x00725B24), as if to ask 0x55 SandRodDestroy for it; but the test
+that would is of a constant 0 (0x00349D38), so it always asks 0x53.
+
+**Each state's step** (the stick's strength is the +0x5FC part's +0x24, "moving" when above 0, NaN not):
+
+| State | Step |
+|---|---|
+| 0 Wait | +0x80 = the way; 0x002D5AB0; the way turned half toward +0x5C's nearest eighth (0x0051D2CC); 0x001DCD60 (0.8) nonzero: 0x00349190; else unless 0x002D5A38, moving and the machine's +0xCF clear: Move |
+| 1 Move | +0x80, 0x002D5AB0; moving: 0x001DCD60 to 0x00349190, 0x002D5A38, then 0x002D5ADC (1.0) and 0x002D5350 with 1 when +0xC5 is set or the +0x3C channel is on 0x13 (+0x52 with 0x0053EDBC zero, or +0x50), else 0; stopped: the same two checks, then on ice (the Player's +0x604 +0x328 bit 2 and +0x33C 9) with the speed's length at least 0.07 (a signed word) IceStagger, else Wait |
+| 2 Jump | the way turned 0.1 toward +0x80; the model's +0xFC by height (below) unless +0x620; landed (0x00552FC0) after 15 frames: +0x52B cleared, Landing |
+| 3 KokkoJump | the +0x5FC part's input word bit 0: 0x004EB418, 0x001DC3C4 with a zero vector, Landing, +0x52B cleared. Else the way turned half to the stick's (0x0054C998); the Player's +0x604 +0x510 gets the way's sine and cosine times (0.0005 x strength + 0.002), +0x528 set; +0xFC by height; the speed's y below 0 grows by 0.024; landed: Landing |
+| 4, 5 HammerJump(Big) | the way turned 0.1 toward +0x58, +0x5C = the way; landed after 5 frames: HammerJumpBigLanding from 5, Landing from 4 |
+| 6 HammerJumpBigLanding | 0x002D5AB0; +0x71 set when the speed's y is above -0.25 (unsigned word); not on the ground: the model's +0xC8 set. Else, the +0x5C channel's end (0x0053EE30) below 3.0 (signed word): 0x004EB5E8 unless +0x70; else moving: Move, or 0x0053EDBC: Wait; then +0x70 set when 0x00552FC0 again |
+| 7 Landing | as 6, and not on the ground also sets [0x0070BB18]'s +0xFAA; on the ground, first time: 0x004EB5E8 and, with the Player's +0x344, 0x004A1B9C with "Land"; +0x70 set always |
+| 8 Flutter | on the ground: Wait, 0x004EB5E8, "SE_PL_FALL" and "SE_PL_FALL_UNDER" stopped (0x002DF0B0). Else frames below 5: the speed's y 0, +0x88 = the height; frame 5: y 0.4; more than 0.25 below +0x88: "SE_PL_FALL_UNDER", Wait; frame 1: the animation 0x42 (1, blended, 6) and "SE_PL_FALL"; +0xFC = 1 + 0x3F333334 x drop / 5, unclamped; 0x0028D7A4 on the channels with 1.0 and 6.0; the speed's x and z times 0.9 |
+| 9 DashStagger | 0x002D5ADC (0.8); the +0x3C channel done (0x0053EDBC): Move when moving, else Wait |
+| 10 IceStagger | moving: Move; off ice: Wait; on ice, the channel not done: "SE_PL_SLIDE" (0x004E9BEC); done: Move or Wait |
+
+The jumps' +0xFC is 1 + 0.75 x (height - +0x88 - 0) / 5, at least 1.0 as a signed word (a real division by 5).
+
+**The end**, reached after the state's step only: with `ok` and 0x00552FC0, the Player's +0x604 +0x4F8 = 0x0054C998
+(the stick's way) and +0x4F4 = the stick's strength (0x003408A4).
+
+**0x00349190**: with the Player's +0x620 set and its actor found (0x0052FBA0), 0x00588BE4 answering 0x71 or 0x72
+asks KokkoJump; else Jump.
+
+**0x002D5ADC (walking, given a scale)**: +0x5C = 0x0054C998 (the stick's way). With the Player's +0x5B0 not 1.0, the
+way is taken at once; else turned toward it by 0.09 on ice, 0.25 elsewhere. The speed is 0x002900EC's (given the
+machine and that "not 1.0") plus +0x60, which grows by 0.0004 a frame to 0.0185 while the speed is above 0.0931
+(signed words) and is 0 otherwise, times the scale. Not 1.0: a speed above 0 goes into the Player's +0x59C as it is,
+with +0x5AC 0, when the +0x5FC part's +0x28 is above 0, or negated with +0x5AC 1 when below (NaN: neither). 1.0: +0x59C
+and +0x5A4 get the speed times the way's sine and cosine. It answers the speed.
+
+**0x004EAA98**: with the sound object's +0x58 set, "SE_PL_JUMP_COMMON" on it (0x0014E500), then "SE_PL_JUMP" made into
+0x00688F58's 0x50-byte block, played on the object (0x004EBC10) and on +0x58 (0x00150A84), +0x58 read again before
+each.
+
+Tests: link_wait_frame_early, _items, _buttons, _states and link_wait_jump_sound. Branch coverage on the original's
+side over the four functions, measured once: 424 of the 442 directions of the conditional branches and conditional
+calls (95.9%), and all 17 jump-table targets. The 18 not reached: a constant state's request answering null (11:
+0x44's, 0xA4's and nine of the bottles'), the type object's guard (3), the constant 0 before SandRodDestroy (1),
+IceStagger's second look at the stick (1: moving already left at the start) and 0x004EAA98's second and third looks
+at +0x58 (2). (Two words in the literal pool decode as branches and are not counted.)
 
 ### Not checked
 

@@ -59,6 +59,26 @@ struct ActorListEnds {
     const void* end = nullptr;     // +0x3DBC8
 };
 
+// What 0x001DDAF0 answers for an item (the Player's, by number), the byte kind 0's frame reads and writes.
+struct PlayerItem {
+    uint8_t m7 = 0;   // +0x07: usable this frame
+};
+
+// The sound object at [0x00711F50], what 0x004EAA98 reads.
+struct SoundObject711F50 {
+    void* m58 = nullptr;   // +0x58
+};
+
+// What 0x00688F58 builds on 0x004EAA98's stack (0x50 bytes) from a sound's name; only the sound calls read it.
+struct SoundArgs688F58 {
+    uint8_t bytes[0x50] = {};
+};
+
+// The object at [0x0070BB18], the byte kind 0's Landing sets.
+struct Object70BB18 {
+    uint8_t mFAA = 0;   // +0xFAA
+};
+
 // What 0x00377220 builds on its caller's stack (0x34 bytes) for 0x005465D0; only those two read it.
 struct Probe377220 {
     uint8_t bytes[0x34] = {};
@@ -144,14 +164,57 @@ public:
     virtual const SinCosTable& sinCos() = 0;                                            // 0x006C3AB8
     virtual ActorListEnds* actorListEnds() = 0;                                         // [0x00706E20]+0x3DBC0
     virtual const void* call5841A8(uint32_t kind, const void* from) = 0;                // 0x005841A8 on [0x00706E20]
-    virtual void* object711F50() = 0;                                                   // [0x00711F50]
-    virtual void call4EAA98(void* sound) = 0;                                           // 0x004EAA98
+    virtual SoundObject711F50* object711F50() = 0;                                      // [0x00711F50]
     virtual void call4EA104(void* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x004EA104
     virtual void call377220(Probe377220* out, uint32_t m2CC, float f, int32_t one, int32_t one2) = 0;   // 0x00377220
     virtual int32_t call5465D0(StateAction* action, Probe377220* probe, uint32_t* angle, float a, float b) = 0;   // 0x005465D0
     virtual float call53EDAC(AnimChannel* channel) = 0;                                 // 0x0053EDAC
     virtual void call28D700(AnimChannel* channel, float a, float b) = 0;                // 0x0028D700
     virtual void call29218C(StateMachine* machine, int32_t a, uint32_t b, int32_t zero, int32_t zero2) = 0;   // 0x0029218C
+    // Kind 0's frame.
+    // The +0x5FC part's checks that take only the part: 0x0054C984, 0x0054C9CC, 0x0054C9F0, 0x0054CA0C, 0x0054CA88,
+    // 0x0054CB5C, 0x0054CB88, 0x0054CC00, 0x0054CC78, 0x0054CCA4, 0x0054CD04, 0x0054CD30, 0x0054CD5C, 0x0054CE38,
+    // 0x0054CE94, 0x0054CF70, 0x0054CF9C, 0x0054CFC8, 0x0054D020, 0x0054D108 and 0x0054D11C, by address.
+    virtual int32_t input(uint32_t function, PlayerPart5FC* part) = 0;
+    virtual int32_t call54CCD0(PlayerPart5FC* part, int32_t bottle) = 0;                // 0x0054CCD0
+    virtual uint32_t call54C998(PlayerPart5FC* part, uint32_t angle) = 0;              // 0x0054C998
+    virtual uint32_t inputWord(void* input) = 0;   // the word at the +0x5FC part's +0x14 object's +0x00
+    virtual PlayerItem* item(Player* player, int32_t number) = 0;                       // 0x001DDAF0
+    // The checks of the Player's +0x5F8 for an item: 0x005462AC, 0x005462CC, 0x0054630C, 0x0054632C, 0x0054634C,
+    // 0x0054638C, 0x005463AC, 0x005463CC, 0x005463EC and 0x0054640C, by address.
+    virtual int32_t itemCheck(uint32_t function, void* m5F8) = 0;
+    virtual int32_t call1DD3A0(Player* player) = 0;                                     // 0x001DD3A0
+    virtual int32_t call52E2B8(Player* player) = 0;                                     // 0x0052E2B8
+    virtual int32_t call537C14(Player* player, int32_t number) = 0;    // 0x00537C14 on the Player's +0x40C
+    virtual int32_t call587F74(void* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x00587F74
+    virtual void* object7142C8() = 0;                                                   // [0x007142C8]
+    virtual void call519D38(void* object) = 0;                                          // 0x00519D38
+    virtual void call4E9BEC(void* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x004E9BEC
+    virtual void call2DF0B0(void* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x002DF0B0
+    virtual void call4EB418(void* sound, int32_t zero, int32_t one) = 0;               // 0x004EB418
+    virtual void call4EB5E8(void* sound) = 0;                                           // 0x004EB5E8
+    virtual void call4A1B9C(uint32_t m344, const char* text) = 0;   // 0x004A1B9C (its first argument, on the stack)
+    virtual void call14E500(void* m58, const sead::SafeString& name, int32_t zero) = 0;   // 0x0014E500
+    virtual void call688F58(SoundArgs688F58* out, const sead::SafeString& name) = 0;    // 0x00688F58
+    virtual void call4EBC10(void* sound, SoundArgs688F58* args) = 0;                    // 0x004EBC10
+    virtual void call150A84(void* m58, SoundArgs688F58* args, int32_t zero) = 0;        // 0x00150A84
+    virtual uint32_t call5466E8(StateAction* action, uint32_t* angle, uint32_t from) = 0;   // 0x005466E8
+    virtual int32_t call53F5E0(StateMachine* machine) = 0;                              // 0x0053F5E0
+    virtual int32_t call54000C(StateMachine* machine) = 0;                              // 0x0054000C
+    virtual int32_t call53F958(StateMachine* machine) = 0;                              // 0x0053F958
+    virtual void call2919DC(StateMachine* machine) = 0;                                 // 0x002919DC
+    virtual uint32_t call588BE4(FoundActor* actor) = 0;                                 // 0x00588BE4
+    virtual bool isActorType725B28(FoundActor* actor) = 0;   // the actor's vtable +0x00, given the object at 0x00725B28
+    virtual int32_t call2D55E8(StateAction* action) = 0;                                // 0x002D55E8
+    virtual void call2D5AB0(StateAction* action) = 0;                                   // 0x002D5AB0
+    virtual int32_t call2D5A38(StateAction* action) = 0;                                // 0x002D5A38
+    virtual void call2D5350(StateAction* action, int32_t flag, int32_t seven, float speed) = 0;   // 0x002D5350
+    virtual int32_t call1DCD60(Player* player, uint32_t* angle, float f) = 0;           // 0x001DCD60
+    virtual void call1DC3C4(Player* player, const float* v, int32_t zero) = 0;          // 0x001DC3C4
+    virtual float call53EE30(AnimChannel* channel) = 0;                                 // 0x0053EE30
+    virtual void call28D7A4(AnimChannel* channel, float f) = 0;                         // 0x0028D7A4
+    virtual float call2900EC(StateMachine* machine, int32_t flag) = 0;                  // 0x002900EC
+    virtual Object70BB18* object70BB18() = 0;                                           // [0x0070BB18]
 };
 
 // The Player's +0x614 (0x17C bytes on the 3DS).
