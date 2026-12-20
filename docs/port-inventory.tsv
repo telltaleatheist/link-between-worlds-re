@@ -8708,14 +8708,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002D41B0	36	honest	src/work7/gpt25/best/func_002D41B0.cpp	player	callers: all 2 callers are player				layout
 002D41D4	60	honest	src/work8/sol1/002D41D4.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				layout
 002D4210	140	unmatched		player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				
-002D429C	76	honest	src/work7/ds3/func_002D429C.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				layout
-002D42E8	84	honest	src/work7/ds3/func_002D42E8.cpp	unknown	no evidence				layout
-002D433C	76	honest	src/work8/lead/matched_1020/002D433C_replace_pragma1126.c	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				layout
+002D429C	76	honest	src/work7/ds3/func_002D429C.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/game/player/effect_slots.cpp albw::player::EffectSlot::setValue	link_slots_joint,link_slots_levels,link_slots_arrow,link_slots_anim,link_slots_hook,link_slots_two_sets		layout
+002D42E8	84	honest	src/work7/ds3/func_002D42E8.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot::keepWords	link_slots_joint,link_slots_levels,link_slots_arrow,link_slots_anim,link_slots_hook,link_slots_two_sets		layout
+002D433C	76	honest	src/work8/lead/matched_1020/002D433C_replace_pragma1126.c	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/game/player/effect_slots.cpp albw::player::EffectSlot::restoreWord	link_slots_joint,link_slots_levels,link_slots_arrow,link_slots_anim,link_slots_hook,link_slots_two_sets		layout
 002D4388	4	honest	src/work7/ds7/hid_empty.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free
 002D438C	4	honest	src/work7/ds7/hid_empty.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free
 002D4390	12	honest	src/work5/templater/gen/func_002D4390.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/work5/templater/gen/func_002D4390.cpp (upstream source, built natively)	upstream_player_2		free
 002D439C	44	honest	src/work7/gpt25/best/func_002D439C.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				layout
-002D43C8	60	honest	src/work7/ds3/func_002D43C8.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				layout
+002D43C8	60	honest	src/work7/ds3/func_002D43C8.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/game/player/effect_slots.cpp albw::player::EffectSlot::EffectSlot	link_slots_joint,link_slots_levels,link_slots_arrow,link_slots_anim,link_slots_hook,link_slots_two_sets		layout
 002D4404	48	honest	src/work7/gpt25/best/func_002D4404.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				free
 002D4434	44	honest	src/work7/gpt17/func_002D4434.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				layout
 002D4460	252	honest	src/work8/lead/matched_1020/002D4460_replace_pragma1126.c	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				casts
@@ -10647,8 +10647,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00363850	56	honest	src/work8/nm2/v_m1.cpp	player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C				layout
 00363888	124	unmatched		player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C				
 00363904	116	honest	src/work8/lead/matched_1020/00363904.cpp	player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C				layout
-00363978	88	honest	src/work7/ds4/f_363978.cpp	player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C				layout
-003639D0	60	honest	src/work7/gpt18/func_003639D0.cpp	player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C				layout
+00363978	88	honest	src/work7/ds4/f_363978.cpp	player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::create	link_slots_joint		layout
+003639D0	60	honest	src/work7/gpt18/func_003639D0.cpp	player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::update	link_slots_joint		layout
 00363A0C	3512	unmatched		player	string: SE_PL_DAMAGE_ICE (8)				
 003647C4	160	honest	src/work7/ds4/f_3647C4.cpp	player	vtable: 4 labelled in its table(s) agree				casts
 00364864	36	honest	src/work7/gpt18/func_00364864.cpp	player	sandwich: 1 unlabelled between 003647C4 and 00364888				layout
@@ -11289,12 +11289,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0038AF5C	36	honest	src/work7/gpt26/func_0038AF5C.cpp	unknown	no evidence	src/work7/gpt26/func_0038AF5C.cpp (upstream source, built natively)	upstream_unknown_10		free
 0038AF80	108	honest	src/work8/lead/matched_1020/0038AF80_replace_pragma1126.c	unknown	no evidence				casts
 0038AFEC	228	unmatched		unknown	no evidence				
-0038B0D0	140	honest	src/work8/lead/matched_1020/0038B0D0_replace_prov1.cpp	unknown	no evidence				layout
-0038B15C	168	unmatched		unknown	no evidence				
+0038B0D0	140	honest	src/work8/lead/matched_1020/0038B0D0_replace_prov1.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E6CA0::create	link_slots_arrow		layout
+0038B15C	168	unmatched		unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E6CA0::update	link_slots_arrow		
 0038B204	88	honest	src/work7/ds4/f_38B204.cpp	unknown	no evidence				layout
 0038B25C	60	honest	src/work7/gpt18/func_0038B25C.cpp	unknown	no evidence				layout
-0038B298	236	honest	src/work8/lead/matched_1020/0038B298.cpp	unknown	no evidence				layout
-0038B384	160	honest	src/work8/lead/matched_1020/0038B384_replace_pragma1126.c	unknown	no evidence				casts
+0038B298	236	honest	src/work8/lead/matched_1020/0038B298.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E6CF0::create	link_slots_levels		layout
+0038B384	160	honest	src/work8/lead/matched_1020/0038B384_replace_pragma1126.c	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E6CF0::update	link_slots_levels		casts
 0038B424	156	no_source		player	string: SE_PL_Boomerang_SHOT (1)				
 0038B4C0	392	unmatched		player	vtable: 4 labelled in its table(s) agree				
 0038B648	36	honest	src/work7/gpt18/func_0038B648.cpp	player	sandwich: 2 unlabelled between 0038B4C0 and 0038B670				layout
@@ -11596,12 +11596,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0039F870	208	honest	src/work8/lead/matched_1020/0039F870.cpp	unknown	no evidence				layout
 0039F940	88	honest	src/work7/ds4/f_39F940.cpp	unknown	no evidence				layout
 0039F998	60	honest	src/work7/gpt18/func_0039F998.cpp	unknown	no evidence				layout
-0039F9D4	104	honest	src/work8/game_re2/float/barrier/pass/dehacked/0039F9D4.cpp	unknown	no evidence				layout
-0039FA3C	60	honest	src/work7/gpt18/func_0039FA3C.cpp	unknown	no evidence				layout
-0039FA78	88	honest	src/work7/ds4/f_39FA78.cpp	unknown	no evidence				layout
-0039FAD0	60	honest	src/work7/gpt26/func_0039FAD0.cpp	unknown	no evidence				layout
-0039FB0C	136	honest	src/work8/nm3/v_39fb.cpp	unknown	no evidence				layout
-0039FB94	188	unmatched		unknown	no evidence				
+0039F9D4	104	honest	src/work8/game_re2/float/barrier/pass/dehacked/0039F9D4.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::create	link_slots_joint		layout
+0039FA3C	60	honest	src/work7/gpt18/func_0039FA3C.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::update	link_slots_joint		layout
+0039FA78	88	honest	src/work7/ds4/f_39FA78.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::create	link_slots_joint		layout
+0039FAD0	60	honest	src/work7/gpt26/func_0039FAD0.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::update	link_slots_joint		layout
+0039FB0C	136	honest	src/work8/nm3/v_39fb.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E7FE8::create	link_slots_two_sets		layout
+0039FB94	188	unmatched		unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E7FE8::update	link_slots_two_sets		
 0039FC50	452	unmatched		unknown	no evidence				
 0039FE14	260	unmatched		unknown	no evidence				
 0039FF18	96	unmatched		unknown	no evidence				
@@ -11716,14 +11716,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003A55DC	12	honest	src/work8/audit_reloc/fix/src/003A55DC.cpp	unknown	no evidence				free
 003A55E8	192	unmatched		unknown	no evidence				
 003A56A8	744	unmatched		unknown	no evidence				
-003A5990	88	honest	src/work7/ds4/f_3A5990.cpp	unknown	no evidence				layout
-003A59E8	60	honest	src/work7/gpt18/func_003A59E8.cpp	unknown	no evidence				layout
+003A5990	88	honest	src/work7/ds4/f_3A5990.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::create	link_slots_joint		layout
+003A59E8	60	honest	src/work7/gpt18/func_003A59E8.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::update	link_slots_joint		layout
 003A5A24	88	honest	src/work7/ds4/f_3A5A24.cpp	unknown	no evidence				layout
 003A5A7C	60	honest	src/work7/gpt18/func_003A5A7C.cpp	unknown	no evidence				layout
-003A5AB8	88	honest	src/work7/ds4/f_3A5AB8.cpp	unknown	no evidence				layout
-003A5B10	60	honest	src/work7/gpt18/func_003A5B10.cpp	unknown	no evidence				layout
-003A5B4C	260	honest	src/work8/lead/matched_1020/003A5B4C_replace_tools3c_1127.cpp	unknown	no evidence				layout
-003A5C50	116	honest	src/work7/ds4/f_3A5C50.cpp	unknown	no evidence				layout
+003A5AB8	88	honest	src/work7/ds4/f_3A5AB8.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::create	link_slots_joint		layout
+003A5B10	60	honest	src/work7/gpt18/func_003A5B10.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::update	link_slots_joint		layout
+003A5B4C	260	honest	src/work8/lead/matched_1020/003A5B4C_replace_tools3c_1127.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E893C::create	link_slots_anim		layout
+003A5C50	116	honest	src/work7/ds4/f_3A5C50.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E893C::update	link_slots_anim		layout
 003A5CC4	56	honest	src/work7/gpt18/func_003A5CC4.cpp	unknown	no evidence				layout
 003A5CFC	424	unmatched		unknown	no evidence				
 003A5EA4	6024	unmatched		player	string: SE_PL_FALL_FLOOR (1)				
@@ -11826,9 +11826,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003AE520	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free
 003AE524	92	unmatched		unknown	no evidence				
 003AE580	16	honest	src/work7/gpt18/func_003AE580.cpp	unknown	no evidence				layout
-003AE590	148	honest	src/work8/lead/matched_1020/003AE590_replace_prov1.cpp	unknown	no evidence				layout
+003AE590	148	honest	src/work8/lead/matched_1020/003AE590_replace_prov1.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E8F7C::create	link_slots_hook		layout
 003AE624	16	honest	src/work7/gpt18/func_003AE624.cpp	unknown	no evidence				layout
-003AE634	60	honest	src/work7/gpt18/func_003AE634.cpp	unknown	no evidence				layout
+003AE634	60	honest	src/work7/gpt18/func_003AE634.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E8F7C::update	link_slots_hook		layout
 003AE670	212	honest	src/work8/lead/matched_1020/003AE670.cpp	unknown	no evidence				layout
 003AE744	128	unmatched		unknown	no evidence				
 003AE7C4	48	honest	src/work7/gpt18/func_003AE7C4.cpp	unknown	no evidence				free
@@ -11999,8 +11999,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003B4FA4	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free
 003B4FA8	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free
 003B4FAC	1332	unmatched		unknown	no evidence				
-003B54E0	424	unmatched		unknown	no evidence				
-003B5688	116	honest	src/work7/ds4/f_3B5688.cpp	unknown	no evidence				layout
+003B54E0	424	unmatched		unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E9904::create	link_slots_anim		
+003B5688	116	honest	src/work7/ds4/f_3B5688.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E9904::update	link_slots_anim		layout
 003B56FC	88	honest	src/work7/ds4/f_3B56FC.cpp	unknown	no evidence				layout
 003B5754	60	honest	src/work7/gpt18/func_003B5754.cpp	unknown	no evidence				layout
 003B5790	176	unmatched		unknown	no evidence				
@@ -17387,7 +17387,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004D891C	156	unmatched		enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310				
 004D89B8	208	unmatched		enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310				
 004D8A88	100	honest	src/work8/perm_server/004D8A88_match_dh.cpp	enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310				free
-004D8AEC	128	honest	src/work8/lead/matched_1020/004D8AEC_replace_pragma1126.c	unknown	no evidence				casts
+004D8AEC	128	honest	src/work8/lead/matched_1020/004D8AEC_replace_pragma1126.c	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::mtx34_rotate_y_at	link_slots_arrow		casts
 004D8B6C	248	unmatched		enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310				
 004D8C64	4	honest	src/work7/ds7/hid_empty.cpp	enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_enemies_6		free
 004D8C68	4	honest	src/work7/ds7/hid_empty.cpp	enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_enemies_6		free
@@ -19548,7 +19548,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005463CC	32	honest	src/work7/gpt21/func_005463CC.cpp	unknown	no evidence				free
 005463EC	32	honest	src/work7/gpt21/func_005463EC.cpp	unknown	no evidence				free
 0054640C	32	honest	src/work7/gpt21/func_0054640C.cpp	unknown	no evidence				free
-0054642C	92	honest	src/work8/lead/matched_1020/0054642C.cpp	unknown	no evidence				free
+0054642C	92	honest	src/work8/lead/matched_1020/0054642C.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot::isType	link_slots_joint,link_slots_levels,link_slots_arrow,link_slots_anim,link_slots_hook,link_slots_two_sets		free
 00546488	12	honest	src/work5/templater/gen/func_00546488.cpp	unknown	no evidence				layout
 00546494	72	honest	src/work8/lead/matched_1020/00546494_replace_pragma1126.c	unknown	no evidence				layout
 005464DC	244	unmatched		unknown	no evidence				
@@ -20010,7 +20010,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00556E7C	24	honest	src/work7/gpt21/func_00556E7C.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::part14Is	startup_sound_commands		layout
 00556E94	12	honest	src/work5/templater/gen/func_00556E94.cpp	unknown	no evidence				layout
 00556EA0	56	honest	src/work7/gpt29/func_00556EA0.cpp	unknown	no evidence				layout
-00556ED8	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
+00556ED8	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::isType	link_slots_joint		layout
 00556F8C	24	honest	src/work5/templater/gen/func_00556F8C.cpp	unknown	no evidence				layout
 00556FA4	432	honest	src/work8/lead/matched_1020/00556FA4_replace_drafter_1211.cpp	player	vtable: 5 labelled in its table(s) agree				layout
 00557154	180	honest	src/work7/ds7/chain2base.cpp	player	sandwich: 1 unlabelled between 00556FA4 and 00557208				layout
@@ -20122,9 +20122,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0055B29C	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
 0055B350	328	honest	src/work8/lead/matched_1020/0055B350.cpp	unknown	no evidence				free
 0055B498	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
-0055B54C	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
+0055B54C	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E6CA0::isType	link_slots_arrow		layout
 0055B600	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
-0055B6B4	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
+0055B6B4	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E6CF0::isType	link_slots_levels		layout
 0055B768	4	honest	src/work8/lead/matched_1020/0055B768_replace_arity2.cpp	player	vtable: 5 labelled in its table(s) agree				free
 0055B76C	40	honest	src/work7/gpt29/func_0055B76C.cpp	player	sandwich: 2 unlabelled between 0055B768 and 0055B848				layout
 0055B794	180	honest	src/work7/ds7/chain2base.cpp	player	sandwich: 2 unlabelled between 0055B768 and 0055B848				layout
@@ -20164,9 +20164,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0055D090	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout
 0055D194	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
 0055D248	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
-0055D2FC	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
-0055D3B0	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
-0055D464	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
+0055D2FC	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::isType	link_slots_joint		layout
+0055D3B0	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::isType	link_slots_joint		layout
+0055D464	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E7FE8::isType	link_slots_two_sets		layout
 0055D518	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
 0055D5CC	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
 0055D680	60	honest	src/work8/nm3/v_55d3.cpp	unknown	no evidence				free
@@ -20195,10 +20195,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0055E154	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
 0055E208	184	hack	src/work7/ds7/chain2call.cpp	unknown	no evidence				
 0055E2C0	184	hack	src/work7/ds7/chain2call.cpp	unknown	no evidence				
-0055E378	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
+0055E378	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::isType	link_slots_joint		layout
 0055E42C	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
-0055E4E0	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
-0055E594	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
+0055E4E0	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::isType	link_slots_joint		layout
+0055E594	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E893C::isType	link_slots_anim		layout
 0055E648	124	honest	src/work8/lead/matched_1020/0055E648_replace_arity2.c	player	vtable: 5 labelled in its table(s) agree				casts
 0055E6C4	180	honest	src/work7/ds7/chain2base.cpp	player	sandwich: 9 unlabelled between 0055E648 and 0055ECB8				layout
 0055E778	260	honest	src/work7/ds7/chain3base.cpp	player	sandwich: 9 unlabelled between 0055E648 and 0055ECB8				layout
@@ -20215,7 +20215,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0055EDD8	96	honest	src/work8/lead/matched_1020/0055EDD8_replace_gnu_p5_rtti_rest.cpp	player	sandwich: 12 unlabelled between 0055ECB8 and 0055F3C4				layout
 0055EE38	260	honest	src/work7/ds7/chain3base.cpp	player	sandwich: 12 unlabelled between 0055ECB8 and 0055F3C4				layout
 0055EF3C	260	honest	src/work7/ds7/chain3base.cpp	player	sandwich: 12 unlabelled between 0055ECB8 and 0055F3C4				layout
-0055F040	180	honest	src/work7/ds7/chain2base.cpp	player	sandwich: 12 unlabelled between 0055ECB8 and 0055F3C4				layout
+0055F040	180	honest	src/work7/ds7/chain2base.cpp	player	sandwich: 12 unlabelled between 0055ECB8 and 0055F3C4	src/game/player/effect_slots.cpp albw::player::EffectSlot6E8F7C::isType	link_slots_hook		layout
 0055F0F4	180	honest	src/work7/ds7/chain2base.cpp	player	sandwich: 12 unlabelled between 0055ECB8 and 0055F3C4				layout
 0055F1A8	20	honest	src/work5/templater/gen/func_0055F1A8.cpp	player	sandwich: 12 unlabelled between 0055ECB8 and 0055F3C4	src/work5/templater/gen/func_0055F1A8.cpp (upstream source, built natively)	upstream_player_5		free
 0055F1BC	260	honest	src/work7/ds7/chain3base.cpp	player	sandwich: 12 unlabelled between 0055ECB8 and 0055F3C4				layout
@@ -20231,7 +20231,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0055F4C4	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout
 0055F618	96	honest	src/work8/lead/matched_1020/0055F618_replace_gnu_p5_rtti_rest.cpp	unknown	no evidence				layout
 0055F678	96	honest	src/work8/lead/matched_1020/0055F678_replace_gnu_p5_rtti_rest.cpp	unknown	no evidence				layout
-0055F6D8	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
+0055F6D8	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E9904::isType	link_slots_anim		layout
 0055F78C	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
 0055F840	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout
 0055F8F4	20	honest	src/work5/templater/gen/func_0055F8F4.cpp	game-ui	vtable: 14 labelled in its table(s) agree	src/work5/templater/gen/func_0055F8F4.cpp (upstream source, built natively)	upstream_game_ui_3		free
