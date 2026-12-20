@@ -34,6 +34,18 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
   'rpskip'           a test-only cut: from now on the root task's prepare makes no render task (its call of createTask
                      at 0x004ECCAC skipped, null its answer), logged 'RP:', so it runs past the render task's prepare,
                      which is not ported to its end (startup_prepare_thread; docs/startup-world.md)
+  'rasset c'         the asset singleton made in the task's heap (0x00272570; c 1: its instance pointers cleared
+                     first, so the filter's holder is there already): its address; then the singleton, its
+                     environments, the post-effect filter's holder, the filter and its task, and the two singletons'
+                     globals, byte for byte
+  'rdata <hex>'      the bytes in a block of the task's heap, made the singleton's SceneEnv.byaml (its resource's +0x14)
+  'renv k name'      0x002715F8 (the singleton, k, the name): the singleton and its environments, every byte written
+  'rsw k name'       since 'rasset' marked; 'rsw' is the same for 0x00271968
+  'rcut_glassfilter'  a test-only cut, named so it cannot be missed: from now on the post-effect filter's set-up
+                     (0x0016CF38, ALBW-255) returns at once on both sides, logged 'GF:' with the filter's address; the
+                     filter's model is then never made, so the heap differs from the game's past it
+  'rcut_colorset'     the same for an environment's color set (0x001B8114, ALBW-256), logged 'CS:' with the environment's
+                     address; the color set's frame heap and file are then never made
   'rm1c v'           the engine singleton's word at +0x1C set to the framework (v not 0) or null
   'rcull v'          the Culling thread's byte at +0x8C set to v (its calc then calls 0x00232F40, not ported)
   'rsleep n'         the main thread sleeps n nanoseconds (0x00106394), so the Culling thread runs: the singleton's
@@ -56,7 +68,8 @@ import startup_scene
 import startup_sound
 
 OPS = ('rtask', 'rprep', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
-       'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip')
+       'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rcut_glassfilter',
+       'rcut_colorset')
 SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
 TAIL, TAIL_END = 0x00133378, 0x001333EC
 CFG_INIT, CFG_READ, CFG_END = 0x0010140C, 0x00108630, 0x001024E0
@@ -75,7 +88,17 @@ RECORD, FIND = 0x0050525C, 0x005616A0
 POSTURE = 0x00715164
 SCRATCH, SCRATCH_SIZE = 0x0074F838, 0x100
 UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
-STOPS = [0x00272570, 0x00232F40]   # 0x00272570: the asset singleton, past the effect holder (task_scene.cpp)
+# Not ported: the post-effect filter's set-up and the color set's load (each answered by a cut), the scene environments'
+# own slots and the two singletons' disposers, the call after the asset singleton (task_scene.cpp), the culling.
+STOPS = [0x0016CF38, 0x001B8114, 0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B550,
+         0x00232F40]
+# The test-only cuts (docs/startup-world.md, "The cuts"): each named function returns at once on both sides, logged
+# with its first argument.
+CUTS = {'rcut_glassfilter': (0x0016CF38, 'GF:'), 'rcut_colorset': (0x001B8114, 'CS:')}
+ASSET, MAKE_ASSET, PE_HOLDER = 0x0070BC60, 0x00272570, 0x0070BB80
+ASSET_ENVS = [(0x10, 0x588), (0x14, 0x588), (0x18, 0x5D4)]
+READ_ENV, READ_SWITCHES = 0x002715F8, 0x00271968
+ENV_NAME = arm_original.HEAP + 0x6E000 + 0x1C00   # a SafeString and its text, for 'renv' and 'rsw'
 FRAMEWORK, GX_ALLOCATOR, RESOURCE_MGR = 0x00714FA8, 0x0070BB50, 0x007153D0
 AT = arm_original.HEAP + 0x6E000   # the made-up shader: its symbols, a uniform, two tables and a slot
 SYMS, UNIFORM, SLOT = AT, AT + 0x80, AT + 0xC0
@@ -88,7 +111,7 @@ class RenderOps:
     def __init__(self, orig, name, heap_mgr_ptr, device, device_size, roots, fault):
         self.orig, self.name, self.hm, self.roots, self.fault = orig, name, heap_mgr_ptr, roots, fault
         self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (SCRATCH, SCRATCH_SIZE)] +
-                                              SINGLETON_GLOBALS)
+                                              SINGLETON_GLOBALS + [(ASSET, 8), (PE_HOLDER, 8)])
         self.hooks = []
         self.reset()
 
@@ -96,6 +119,7 @@ class RenderOps:
         self.close()
         self.task, self.heap, self.holder = 0, 0, []
         self.stereo, self.tail = 0, 1
+        self.cuts = {}
 
     def close(self):
         for h in self.hooks:
@@ -112,6 +136,10 @@ class RenderOps:
 
         def stop(at):
             def hook(uc, pc, size, user):
+                if at in self.cuts:
+                    o.calls.append('%s%x' % (self.cuts[at], uc.reg_read(o.A.UC_ARM_REG_R0)))
+                    uc.reg_write(o.A.UC_ARM_REG_PC, uc.reg_read(o.A.UC_ARM_REG_LR))
+                    return
                 raise self.fault('notported@%x' % at)
             return hook
 
@@ -281,6 +309,10 @@ class RenderOps:
         if kind == 'rcfg':
             self.stereo = int(words[0], 16)
             return '-', [], False
+        if kind in CUTS:
+            at, tag = CUTS[kind]
+            self.cuts[at] = tag
+            return '-', [], False
         if kind == 'rpskip':
             from unicorn import UC_HOOK_CODE
 
@@ -339,6 +371,47 @@ class RenderOps:
             o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
                                         self._whole(self._cursors())) if x)
             return '%x' % got, [], False
+        if kind == 'rasset':
+            if words and int(words[0], 16):
+                o.o.write(ASSET, bytes(8))
+            had, had_holder = o.u32(ASSET), o.u32(PE_HOLDER)
+            got, made = self._in_heap(lambda: o.call(MAKE_ASSET, [0], budget=PREPARE_BUDGET))
+            pieces = []
+            s, h = o.u32(ASSET), o.u32(PE_HOLDER)
+            if s and not had:
+                pieces.append((s, 0x7CDC))
+                pieces += [(o.u32(s + k), n) for k, n in ASSET_ENVS if o.u32(s + k)]
+            if h and not had_holder:
+                pieces.append((h, 0x60))
+                f = o.u32(h + 0x10)
+                if f:
+                    pieces.append((f, 0x38))
+                    if o.u32(f + 8):
+                        pieces.append((o.u32(f + 8), 0x58))
+            # the holder is asked for (0x002701E0) only once the singleton's block is had
+            pieces += [(a, 8) for a, made in ((ASSET, not had), (PE_HOLDER, not had and not had_holder and s)) if made]
+            o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
+            return '%x' % got, [], False
+        if kind == 'rdata':
+            s = o.u32(ASSET)
+            blob = bytes.fromhex(words[0])
+            at = o.call(NEW_IN, [len(blob), self.heap, 4]) if s else 0
+            if at:
+                o.o.write(at, blob)
+                o.put(o.u32(s + 0x7CA8) + 0x14, at)
+            return '%x' % at, [], False
+        if kind in ('renv', 'rsw'):
+            s = o.u32(ASSET)
+            text = words[1].encode() if len(words) > 1 else b''
+            o.o.write(ENV_NAME, struct.pack('<II', 0x006F5988, ENV_NAME + 8) + text + b'\0')
+            self.watch.start()   # not cleared: the marks are every byte written since 'rasset'
+            try:
+                o.call(READ_ENV if kind == 'renv' else READ_SWITCHES, [s, int(words[0], 16), ENV_NAME])
+            finally:
+                self.watch.stop()
+            pieces = [(s, 0x7CDC)] + [(o.u32(s + k), n) for k, n in ASSET_ENVS if o.u32(s + k)]
+            o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
+            return '-', [], False
         if kind == 'rreset':
             heap = self.heap if int(words[0], 16) else 0
             self.watch.start()

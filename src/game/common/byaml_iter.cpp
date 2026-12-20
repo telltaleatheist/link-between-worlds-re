@@ -257,4 +257,40 @@ bool ByamlIter::tryGetStringByIndex(const char** out, int32_t index) const {
     return true;
 }
 
+// 0x00560E74
+bool ByamlIter::tryGetIntByKey(int32_t* out, const char* key) const {
+    ByamlData d;
+    if (!getByKey(&d, key) || d.type != 0xD1)
+        return false;
+    *out = int32_t(d.value);
+    return true;
+}
+
+// 0x00561060
+bool ByamlIter::tryGetBoolByIndex(bool* out, int32_t index) const {
+    ByamlData d;
+    if (!getByIndex(&d, index) || d.type != 0xD0)
+        return false;
+    *out = d.value != 0;
+    return true;
+}
+
+// 0x00561114
+bool ByamlIter::tryGetStringByKey(const char** out, const char* key) const {
+    ByamlData d;
+    if (!getByKey(&d, key) || d.type != 0xA0)
+        return false;
+    *out = stringAt(add(data, word(data + 8)), d.value);
+    return true;
+}
+
+// 0x00561184
+bool ByamlIter::tryGetFloatByIndex(float* out, int32_t index) const {
+    ByamlData d;
+    if (!getByIndex(&d, index) || d.type != 0xD2)
+        return false;
+    std::memcpy(out, &d.value, 4);
+    return true;
+}
+
 }  // namespace albw

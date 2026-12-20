@@ -2709,8 +2709,9 @@ RENDER_WAIVE = (
     # not for the table's few words (0x0050515C, 0x00505160). Every case's run makes two root heaps (0x0014BED0).
     [(0x00505148, 'held'), (0x0050516C, 'held'), (0x0050515C, 'failed'), (0x00505160, 'failed'),
      (0x0014BED0, 'failed'), (0x0014BED4, 'held')] +
-    # Past the asset singleton (0x00272570), where both sides stop.
-    _runs(0x0014BF20, 0x0014C0AC) +
+    # Past 0x0016B550 (not ported), where both sides stop once the asset singleton's two cuts answer what it calls
+    # that is not ported (startup_asset_singleton).
+    _runs(0x0014BF2C, 0x0014C0AC) +
     [(0x00504E54, 'held'), (0x00504E64, 'held'), (0x00504E9C, 'failed')] + _runs(0x00504EC0, 0x00504EC0) +
     # The render manager's command list (+0xB8), the only one the ported callers give, is never null; its records,
     # when there is no buffer, are made before it is cleared (with neither, 0x005FF938 faults first).
@@ -2733,6 +2734,100 @@ def _fl(*xs):
     return ' '.join('%x' % _f(x) for x in xs)
 
 
+# The room left in the task's heap: none, the singleton's alone, each environment, the holder, the filter and its
+# task, the "PEFilter" heap and the SceneEnv.byaml's load in turn.
+ASSET_ROOM = [0, 0x7CE0, 0x8280, 0x8820, 0x8E00, 0x8E80, 0x8EC0, 0x8F20, 0x18000, 0x27000, 0x2A000, 0x30000, 0x31000]
+byaml_file = _load('byaml_file')
+_R = byaml_file.Raw
+# Texts at least as long as any the real file put in each field, so each field's marked bytes are the latest text's
+_T = ['made_up_character_zero.bch', 'made_up_character_one.bch', 'made_up_character_two.bch',
+      'made_up_background_zero.bch', 'made_up_background_one.bch', 'made_up_background_two.bch', 'made_up_fog_zero',
+      'made_up_fog_one', 'made_up_color_set.byaml', 'made_up_post_effect']
+_FULL = {'cmn': 0, 'sw': [7, 3, 4, True], 'ch0': _T[0], 'ch1': _T[1], 'ch2': _T[2], 'bg0': _T[3], 'bg1': _T[4],
+         'bg2': _T[5], 'fog0': _T[6], 'fog1': _T[7], 'clr': _T[8], 'amb': [0.5, 2.0, -1.0], 'isfixed_ch': [1.0, 2.0, 3.0],
+         'isfixed': [4.0, 5.0, 6.0], 'follow': 1, 'pe': _T[9], 'peclr': [0.1, 0.2, 0.3, 0.4], 'eft': [1.0, 0.5, 1.0]}
+# Parts missing, the other ways of each key, and values of the wrong type
+_SPARSE = {'cmn': 0, 'sw': [-5], 'ch2': None, 'amb': [0.25], 'no_pe': 1, 'eft': [1.0, 2.0, 0.0], 'isfixed': [], 'peclr': []}
+_HIGH = {'crs': 0, 'sw': [-1, 0x12345, -2, False], 'amb': [float('nan'), 1.0, 0.0], 'eft': [0.0, 0.0, -0.0]}
+_WRONG = {'cmn': 0, 'sw': ['made_up_character_zero.bch', 1.0, None, 1], 'ch0': 5, 'bg0': 1.5, 'fog0': True,
+          'clr': 3, 'amb': 'made_up_fog_one', 'isfixed_ch': 7, 'follow': 1.0, 'pe': 9, 'no_pe': 'made_up_fog_one',
+          'peclr': [1, 'made_up_fog_one', None, True], 'eft': {'cmn': 1.0}}
+_KINDS = {'Common': [{'crs': 0, 'ch0': _T[1], 'amb': [-1.0, 0.5, 2.0]}, {'fog1': 0, 'stg': 1, 'fog0': _T[6]},
+                     {'obj': 0, 'fog0': _T[6], 'ch0': _T[2], 'amb': [2.0, -1.0, 0.5]}, 5],
+          'Common_K': [{'fog1': 0, 'bg2': 'made_up_background_with_a_name_longer_than_sixty_three_characters.bch',
+                        'ch1': 'made_up_character_with_a_name_longer_than_sixty_three_characters.bch',
+                        'fog0': 'made_up_fog_with_a_name_longer_than_sixty_three_characters_of_text'}]}
+
+
+def _env_file(*entries, name='Common'):
+    return 'rdata ' + byaml_file.build({name: list(entries)}).hex()
+
+
+_IN_BLOCK = 'an address inside a block is never 0'
+_LOOP = 'the index of an unrolled loop over the fields is always below their count'
+_COLORS = 'the color block\'s four counts are the constant table\'s (0x0069C634: 26, 5, 2, 5)'
+_LENGTH = 'a text in the file is never 256 KB long (the copy\'s length count stops there)'
+ASSET_WAIVE = (
+    _w(_IN_BLOCK, (0x00273914, 'failed'), (0x00273948, 'failed'), (0x002739A8, 'failed'), (0x0016DA20, 'held'),
+       (0x00300C50, 'failed')) +
+    _w(_COLORS, (0x0016A8A4, 'held'), (0x0016A8A8, 'held'), (0x0016A8C4, 'held'), (0x0016A8D8, 'held'),
+       (0x0016A8E0, 'failed'), (0x0016A8E4, 'failed'), (0x0016A670, 'held'), (0x0016A69C, 'failed'),
+       (0x0016A6A0, 'held'), (0x0016A6A4, 'failed'), (0x0016A6D0, 'held'), (0x0016A6F8, 'failed'),
+       (0x0016A6FC, 'held'), (0x0016A700, 'failed'), (0x0016A72C, 'held'), (0x0016A754, 'failed'),
+       (0x0016A758, 'held'), (0x0016A75C, 'failed'), (0x0016A784, 'held'), (0x0016A7AC, 'failed'),
+       (0x0016A7B0, 'held'), (0x0016A7B4, 'failed')) +
+    _w(_LOOP, (0x001B8B7C, 'held'), (0x001B8BAC, 'held'), (0x001B8BDC, 'held'), (0x001B8414, 'held'),
+       (0x001B8500, 'held'), (0x001B85F4, 'held'), (0x001B8854, 'failed'), (0x001B885C, 'failed'),
+       (0x001B8870, 'failed'), (0x001B8878, 'failed'), (0x001B8890, 'failed'), (0x001B8898, 'failed')) +
+    _w(_LENGTH, (0x001B8460, 'failed'), (0x001B846C, 'failed'), (0x001B854C, 'failed'), (0x001B8558, 'failed'),
+       (0x001B8640, 'failed'), (0x001B864C, 'failed')) + _runs(0x001B8464, 0x001B8464) +
+    _runs(0x001B8470, 0x001B8470) + _runs(0x001B8550, 0x001B8550) + _runs(0x001B855C, 0x001B855C) +
+    _runs(0x001B8644, 0x001B8644) + _runs(0x001B8650, 0x001B8650) +
+    # The second pool's environments: past the first match, the fill calls their reset (0x00300780), not ported
+    # (ALBW-256): no case gets further, and the pool is never full.
+    [(0x00271A38, 'held'), (0x00271A3C, 'held')] + _runs(0x00271A68, 0x00271AA4))
+ASSET_FUNCTIONS = [(0x00272570, 104), (0x002738F4, 432), (0x0016A878, 152), (0x0016A65C, 384), (0x001B8C78, 332),
+                   (0x002701E0, 288), (0x0016D9C0, 256), (0x0027139C, 248), (0x002715F8, 276), (0x00271968, 336),
+                   (0x00300BE4, 136), (0x001B8B1C, 348), (0x001B8290, 2188), (0x00560E74, 60), (0x00561060, 72), (0x00561114, 112), (0x00561184, 60)]
+
+
+@test('startup_asset_singleton', sources=startup_run.SOURCES + ME)
+def asset_singleton(c):
+    """The asset singleton (0x00272570, its constructor 0x002738F4) made in the render task's heap, after the start-up
+    and the region's boot record, and compared byte for byte (tests/objects/startup_render.py, 'rasset'): the
+    singleton with its color block (0x0016A878, 0x0016A65C) and twenty switch environments (0x00300BE4), its three
+    scene environments (0x001B8C78), the post-effect filter's holder (0x002701E0) with the filter and its task
+    (0x0016D9C0) and the "PEFilter" heap, World's Byaml/SceneEnv.byaml loaded (0x0027139C) and its "Common" entry read
+    (0x002715F8, the reset 0x001B8B1C and the reader 0x001B8290 with the iterator's lookups); "Common_SW" is not in
+    the player's file (0x00271968). The filter's set-up (0x0016CF38) and the color set (0x001B8114) are not ported:
+    each stops both sides until its test-only cut answers it (docs/startup-world.md, "The cuts")."""
+    base = ['run', 'rtask 200000', 'bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
+    cuts = ['rcut_glassfilter', 'rcut_colorset']
+    cases = [(NORMAL, base + ['rasset'], 'notported@16cf38'),
+             (NORMAL, base + cuts[:1] + ['rasset'], 'notported@1b8114'),
+             (NORMAL, base + cuts + ['rasset', 'rasset'])]
+    cases += [(NORMAL, base + cuts + ['rfill %x' % k, 'rasset']) for k in ASSET_ROOM]
+    # Made-up files read into the first environment (0x002715F8), each entry's keys by the reader (0x001B8290): every
+    # key, keys missing or of the wrong type, a kind of 3 (no fog), kinds below 0 (a key before the kinds' keys, then
+    # the reader's search for the kind), a list or a name the file lacks, entries that are not hashes
+    made = base + cuts + ['rasset']
+    cases += [(NORMAL, made + [_env_file({'crs': 0}, _FULL, name='Common_A'), 'renv 0 Common_A']),
+              (NORMAL, made + [_env_file(_SPARSE, name='Common_B'), 'renv 0 Common_B', _env_file(_HIGH, name='Common_C'),
+                               'renv 1 Common_C']),
+              (NORMAL, made + [_env_file(_WRONG, name='Common_D'), 'renv 0 Common_D', 'renv 4 Common_D']),
+              (NORMAL, made + ['rasset 1']),
+              (NORMAL, made + ['rdata ' + byaml_file.build(_KINDS).hex(), 'renv 3 Common', 'renv ffffffff Common',
+                               'renv 1 Common', 'renv 0 Missing', 'renv ffffffff Common_K']),
+              (NORMAL, made + ['rdata ' + byaml_file.build({'Common': {'cmn': 0}}).hex(), 'renv 0 Common']),
+              (NORMAL, made + ['rdata ' + byaml_file.build(['x']).hex(), 'renv 0 Common']),
+              (NORMAL, made + [_env_file(_FULL), 'renv 2 Common'], 'notported@387e0c'),
+              # 0x00271968: no list, entries without the kind's key, then one with it (its reset is not ported)
+              (NORMAL, made + ['rsw 0 Common_SW', _env_file({'crs': 0}, 5, name='Common_SW'), 'rsw 0 Common_SW',
+                               'rsw 1 Common_SW', 'rsw fffffff6 Common_SW']),
+              (NORMAL, made + [_env_file({'cmn': 0}, name='Common_SW'), 'rsw 0 Common_SW'], 'notported@300780')]
+    startup_run.run(c, 'startup_asset_singleton', cases, waive=ASSET_WAIVE, functions=ASSET_FUNCTIONS)
+
+
 @test('startup_render_setup', sources=startup_run.SOURCES + ME)
 def render_setup(c):
     """The render task's prepare (0x0014BDE0) to the resource root's load, and what it makes on the way, each compared
@@ -2748,12 +2843,17 @@ def render_setup(c):
     # found in the record's archive and read, and both sides place, prepare and set up the .bch file's 60 shaders; it
     # has no models or animations, so create_ runs to its end. With no framework in the engine singleton's +0x1C, the
     # render singleton's constructor reads through null (0x001333E8); with it, the prepare runs through the effect
-    # holder's start, JackAll.ptcl's set-up included (0x002E32DC), and both sides stop at the asset singleton
-    # (0x00272570).
+    # holder's start, JackAll.ptcl's set-up included (0x002E32DC), and the asset singleton (0x00272570), where both sides
+    # stop at the post-effect filter's set-up (0x0016CF38); with its test-only cut, at the color set (0x001B8114); with
+    # both cuts, after the singleton, at 0x0016B550.
     region = ['bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
     cases = [(NORMAL, base + ['rprep'], 'fault@505130'), (NORMAL, ['run', 'rtask 80000 0', 'rprep']),
              (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 0', 'rprep'], 'fault@1333e8'),
-             (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 1', 'rprep'], 'notported@272570')]
+             (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 1', 'rprep'], 'notported@16cf38'),
+             (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 1', 'rcut_glassfilter', 'rprep'],
+              'notported@1b8114'),
+             (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 1', 'rcut_glassfilter', 'rcut_colorset',
+                                                          'rprep'], 'notported@16b550')]
     cases += [(NORMAL, base + ['rfill %x' % k, 'rprep']) for k in range(0, 0xC00, 0x40)]
     cases += [(NORMAL, base + ['rmk', 'rmk', 'rvp 6 1', 'rvp 9 0', 'rvp 6 0', 'rvp 9 1'])]
     cases += [(NORMAL, base + ['rpos %x' % p, 'rmk', 'rvp 6 0', 'rvp 9 1']) for p in range(0, 9)]
@@ -3354,8 +3454,8 @@ ROOT_PREPARE_BASE = ['run', 'ihook', 'rcfg 0', 'bcfgset 1 1 31 1 0 0', 'bcoinset
                      'aopen 1 1 1 100 80 200 300 40 180 1']
 ROOT_PREPARE_CASES = [
     # The whole prepare, run by the Prepare Thread once the first task's state has it start: it stops in TaskRender's
-    # prepare at the asset singleton (0x00272570, not ported).
-    (ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1'], 'notported@272570'),
+    # prepare, in the asset singleton (0x00272570), at the post-effect filter's set-up (0x0016CF38, not ported).
+    (ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1'], 'notported@16cf38'),
     # A test-only cut: 'rpskip' skips the call that makes TaskRender (0x004ECCAC) on both sides, so the rest of the
     # prepare runs (the primitive renderer, adjustAllHeaps and +0x10C); the next calc stops at the root task's attach
     # (0x0049B800), not ported.
@@ -3368,7 +3468,7 @@ ROOT_SOUND = 'the sound system\'s singleton is made by main before the run (0x00
 ROOT_HEAPS = ('the root task has two heaps (main\'s two root heaps): its count is never 0 or 1, so every heap entry is '
               'adjusted and entry 1 gets heap 1')
 ROOT_RENDER = ('the render task is never compared through its type check: the whole prepare stops inside making it '
-               '(0x00272570), and the test-only cut returns none')
+               '(at 0x0016CF38), and the test-only cut returns none')
 ROOT_NONE = ('the input task\'s request always makes its task (the heap has room), and Singleton00716638 is made once, in a '
              'heap with room')
 ROOT_ATTACH = ('a task asking for its own place (+0x61) or with no parent, and pausing (0x0048D02C), are not ported: every '

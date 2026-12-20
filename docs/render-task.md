@@ -27,7 +27,7 @@ on the way. The binary has no type names here; the names in the code are ours.
 5. The second singleton is made (`0x002330F8`) and reset (`0x00232CA8`) with the task's second heap (its first when
    there is one root heap), then the third singleton (`0x0012F77C`, below), then the effect system's holder
    (`0x002E38E0`), its set-up (`0x002E2F78`, docs/effects.md, "The holder") and its start (`0x002E32DC`, the effect
-   file). The next call, the asset singleton (`0x00272570`), is not ported.
+   file), then the asset singleton (`0x00272570`, below). The next call (`0x0016B550`) is not ported.
 
 ## The render manager (`0x00504C5C`, 0x118 bytes, at `0x0070BC28`)
 
@@ -145,6 +145,74 @@ Its constructor (`0x00132A20`), in order:
 The upload's source is the original's stack (outside device memory), so the upload copies it into a block of its own
 first; ours gives the upload the address `0x0FFFF000` for its lists so the same copy happens.
 
+## The asset singleton (`0x00272570`, 0x7CDC bytes, at `0x0070BC60`)
+
+src/game/graphics/asset_singleton.h and scene_env.h. The binary has no type names; ours are named for what they hold.
+A singleton with sead's disposer (vtable `0x006EF6BC`), made in the current heap. Its constructor (`0x002738F4`):
+
+1. Two pools of ten 0x620-byte switch environments (`0x00300BE4`, through the array constructor `0x00100118`), at
+   +0x28 and +0x3D80, each with its count, room (10) and pointer before it (+0x1C, +0x3D74). The first pool is not
+   used by anything ported; the second is the one the "_SW" lists fill.
+2. A color block at +0x7AC0 (`0x0016A878`, 0xB8 bytes): four lists of 26, 5, 2 and 5 colors (the table at
+   `0x0069C634`), filled by `0x0016A65C` with black, 0xFF808080, 0xFFB39999 and black (the constants `0x808080FF` and
+   `0x9999B3FF` with their bytes turned around). The words after it: +0x7CA8 0, +0x7CAC -1, +0x7CB4 1, a third
+   count, room 10 and pointer at +0x7CB8, +0x7CD8 0.
+3. Three scene environments from the current heap: two of 0x588 bytes (`0x001B8C78`, vtable `0x006CEF1C`) and one
+   of 0x5D4 with a name of its own at +0x588 (vtable `0x006E6300`), at +0x10, +0x14 and +0x18. A block that could not
+   be had leaves the word 0.
+4. The post-effect filter's holder (`0x002701E0`, below), then the environments' file (`0x0027139C`).
+
+### The scene environments (`0x001B8C78`, 0x588 bytes)
+
+An environment holds the names of a scene's model files and its lighting, as one entry of World/Byaml/SceneEnv.byaml
+gives them. Its fields are sead's FixedSafeString<64> (vtable `0x006F5C98`) for its name (+0x04), three character
+models "ch0" to "ch2" (+0x50), three backgrounds "bg0" to "bg2" (+0x134), two fogs (+0x218), its color set "clr"
+(+0x2B0) and post effect "pe" (+0x2FC); four floats of post-effect color "peclr" (+0x348, black at first), the
+ambient light "amb" (+0x358), two fixed points "isfixed_ch" and "isfixed" (+0x368), a color block (+0x380), three
+floats of "eft" (+0x568), and bytes: "sw"'s three ints and bool (+0x574 to +0x579), the post effect's flags (+0x57A:
+1 "no_pe", 2 "peclr"), the fixed points' flags (+0x57B), a "changed" byte set by every key the reader takes (+0x57D),
+"follow" (+0x580) and the kind (+0x581): 0 "cmn", 1 "crs", 2 "stg", 3 "obj".
+
+The constructor writes the strings' vtables and ends, the colors, +0x57A, +0x57B and +0x57E (1). The rest is the heap's
+memory until the reset (slot +0x00, `0x001B8B1C`) clears it. The reader (slot +0x04, `0x001B8290`) takes one entry:
+
+- with a kind below 0, it first looks for one of the kinds' keys and takes the first it finds;
+- "sw": its first int held to -1..5, the next two ints, then a bool; a part missing or of another type is skipped.
+- the strings: each copied (at most 63 characters, sead's copy inlined), the fogs only when the kind is not 3 (obj);
+- "clr": copied, then the color set it names is read (`0x001B8114`, not ported: ALBW-256);
+- "amb": three floats, each held to 0..1 (a NaN is kept: the compares are false for it), the fourth part 1. A part
+  the list lacks takes the last word the reader put in that stack slot: the first part takes the address of the
+  "sw" list when there was one, else 0; each later part takes the part before it.
+- "isfixed_ch" and "isfixed": a flag bit each and three floats; then "follow".
+- "pe" (its flag cleared and its text emptied first), else "no_pe" (flag 1); "peclr" (flag 2, four floats);
+- "eft": three floats, kept only when the third is not 0 (else all three stay 0).
+
+The other two kinds (the named one's slots `0x00387E0C` and `0x00387D10`, the switch one's `0x00300780` and
+`0x0030059C`) are not ported: nothing at the start-up reaches them. ALBW-256 is to find where the game does.
+
+### The environments' file (`0x0027139C`)
+
+"Byaml/SceneEnv.byaml" is loaded from the archive "World" through the resource root (alignment 0x20) into +0x7CA8.
+Then `0x002715F8` reads its "Common" list into environment 0: the environment (the kind's place, below 3, else the
+first) is given the kind, reset and named, and the list's first entry that has the kind's key as an int is read into
+it. `0x00271968` does the same for "Common_SW", into the second pool: every matching entry takes the next
+environment, which is reset, given the kind and name and its place (+0x582), and read. The player's file has one
+"Common" entry (kind "cmn": its models, the color set "cs_common.byaml", an ambient light and "eft") and no
+"Common_SW", so the second pool stays empty.
+
+The kind's key is taken from the SafeStrings `0x005C4138` makes at `0x0074F73C`: the kinds' four keys are the last
+of fourteen, so a kind from -10 to -1 takes one of the keys before them ("fog1" for -1). Past them the original reads
+the words that follow; ours stops (FIX (A), docs/fixes.md). Every caller passes kind 0.
+
+### The post-effect filter (`0x002701E0`, 0x60 bytes, at `0x0070BB80`)
+
+A singleton (disposer vtable `0x006EF6AC`) holding a 0x38-byte filter (`0x0016D9C0`) at +0x10 and the 0x1E000-byte
+heap "PEFilter" (`0x0010B954`) at +0x58. The filter makes a 0x58-byte task of its own (cleared, a disposer, a delegate
+at +0x24 for its slot +0x08, six 5-byte entries at +0x39), and sets 1.0 at +0x20 and sead's zero vector at +0x28. The
+holder then sets up the filter's model "Environment/GlassFilter.bch" (`0x0016CF38`, not ported: ALBW-255) and gives
+it the color 0xFF, 0xFF, 0x48, 0xFF (the bytes at `0x0070BB88`, which the static initializer `0x005AB0E0` writes,
+turned around). With no room for the filter the original faults storing that color (`0x00270290`).
+
 ## The primitive renderer (`0x00494F60`, 0x54 bytes, at `0x00715190`)
 
 sead's PrimitiveRenderer, made by the root task's prepare (`0x004ECA48`, at `0x004ECD0C`), not by the render task;
@@ -225,6 +293,13 @@ line; a second call; other stereo settings; no render manager and no graphics he
 engine singleton and with +0x1C null or not; the Culling thread run twice and with +0x8C set; and heaps short of each
 of its 28 blocks. render_pica_commands and render_camera_matrix run the command builders and the two cameras'
 matrices as leaf functions on random inputs (tests/differential/test_render_commands.py).
+
+startup_asset_singleton runs the asset singleton the same way: every block it makes and both singletons' globals
+compared byte for byte (the singleton, its environments, the holder, the filter and its task), in heaps short of each
+of its blocks, made again with the holder already there; then made-up SceneEnv.byaml files
+(tests/objects/byaml_file.py) read into it: every key, keys missing or of another type, NaN and out-of-range parts,
+texts longer than 63 characters, the kinds 3, 4 and below 0, lists and names the file lacks, and the "_SW" fill up to
+its first match. Both cuts (docs/startup-world.md, "The cuts") are on in every case that gets past them.
 
 ## What was found
 

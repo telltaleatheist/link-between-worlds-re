@@ -1,0 +1,120 @@
+// The asset singleton the render task's prepare makes after the effect holder (0x00272570, 0x7CDC bytes, at
+// 0x0070BC60), and the post-effect filter's holder it makes (0x002701E0, 0x60 bytes, at 0x0070BB80): the scene
+// environments read from World/Byaml/SceneEnv.byaml, a block of colors, and the "PEFilter" heap
+// (docs/render-task.md, "The asset singleton"). The binary has no type names: these names are ours.
+#ifndef ALBW_GAME_GRAPHICS_ASSET_SINGLETON_H
+#define ALBW_GAME_GRAPHICS_ASSET_SINGLETON_H
+
+#include <cstdint>
+
+#include "game/graphics/holder_2330f8.h"
+#include "game/graphics/scene_env.h"
+#include "game/sead/disposer.h"
+#include "game/sead/singleton.h"
+
+namespace sead {
+class Heap;
+class NamedResource;
+class SafeString;
+}  // namespace sead
+
+namespace albw {
+namespace display {
+
+// The 0x58-byte object the filter makes (0x0016D9C0): cleared, a disposer in the heap holding it, its own address at
+// +0x18, a delegate at +0x24 of its slot +0x08 (0x0038789C) kept at +0x20, and six 5-byte entries (-1 and 0) at +0x39.
+// Vtable 0x006E62C8 (over 0x006E83AC).
+struct FilterTask : sead::IDisposer {
+    static constexpr uint32_t k3dsSize = 0x58;
+    explicit FilterTask(uint32_t address3ds_) : sead::IDisposer(address3ds_), address3ds(address3ds_) {}
+    uint32_t address3ds;
+};
+
+// The post-effect filter (0x0016D9C0, 0x38 bytes): its task at +0x08, a color at +0x14 (0xFF, 0xFF, 0x48, 0xFF once
+// its holder sets it), 1.0 at +0x20 and sead's Vector3f::zero at +0x28.
+struct PostEffectFilter {
+    static constexpr uint32_t k3dsSize = 0x38;
+    // 0x0016D9C0: its task from the current heap (none when there is no room).
+    explicit PostEffectFilter(uint32_t address3ds_);
+    uint32_t address3ds;
+    FilterTask* task = nullptr;                 // +0x08
+    int32_t m10 = -1;                           // +0x10
+    uint8_t color[4] = {0xFF, 0xFF, 0xFF, 0xFF};   // +0x14
+    float m20 = 1.0f;                           // +0x20
+    float m28[3] = {0.0f, 0.0f, 0.0f};          // +0x28
+};
+
+// The filter's holder (0x002701E0, 0x60 bytes, its disposer's vtable 0x006EF6AC).
+class PostEffectHolder {
+public:
+    static constexpr uint32_t k3dsSize = 0x60;
+    static PostEffectHolder* sInstance;                                   // 0x0070BB80
+    static sead::SingletonDisposer<PostEffectHolder>* sSingletonDisposer_;   // 0x0070BB84
+    // 0x002701E0: made once in `heap` (the current heap when null): the filter, its model file
+    // "Environment/GlassFilter.bch" set up (0x0016CF38), and the 0x1E000-byte "PEFilter" heap.
+    static PostEffectHolder* createInstance(sead::Heap* heap);
+    static void deleteSingleton_();
+
+    // 0x0016CF38: the filter's model loaded from `path` and set up (not ported: ALBW-255, it needs the model
+    // instances of ALBW-237). The start-up's tests answer it with a cut (docs/startup-world.md).
+    static void (*sSetUpFilter)(PostEffectFilter* filter, const sead::SafeString& path, sead::Heap* heap);
+
+    PostEffectHolder(sead::Heap* heap, uint32_t address3ds);
+    sead::SingletonDisposer<PostEffectHolder> singletonDisposer;   // +0x00
+    PostEffectFilter* filter = nullptr;   // +0x10
+    uint32_t m14 = 0;                     // +0x14
+    uint32_t m18 = 0;                     // +0x18
+    uint32_t m1C = 0;                     // +0x1C
+    uint32_t m20 = 0;                     // +0x20
+    sead::Heap* heap = nullptr;           // +0x58: "PEFilter"
+    uint8_t m5C = 0;                      // +0x5C
+    uint8_t m5D = 0;                      // +0x5D
+};
+
+// The asset singleton (its disposer's vtable 0x006EF6BC).
+class AssetSingleton {
+public:
+    static constexpr uint32_t k3dsSize = 0x7CDC;
+    static AssetSingleton* sInstance;                                   // 0x0070BC60
+    static sead::SingletonDisposer<AssetSingleton>* sSingletonDisposer_;   // 0x0070BC64
+    // 0x00272570: made once in `heap` (the current heap when null) and started (0x002738F4).
+    static AssetSingleton* createInstance(sead::Heap* heap);
+    static void deleteSingleton_();
+
+    // 0x002738F4: the pools and environments made, the filter's holder made (0x002701E0), the environments read
+    // (0x0027139C).
+    AssetSingleton(sead::Heap* heap, uint32_t address3ds);
+
+    // 0x0027139C: World's Byaml/SceneEnv.byaml loaded, then its "Common" entry read into the first environment and
+    // its "Common_SW" entries into the second pool.
+    void loadEnvironments();
+    // 0x002715F8: environment `kind` (0 to 2, else the first) reset, named `name` and given the first entry of the
+    // file's `name` list that has kind's key.
+    void readEnvironment(int32_t kind, const sead::SafeString& name);
+    // 0x00271968: each entry of the file's `name` list that has kind's key read into the next environment of the
+    // second pool, numbered by its place there.
+    void readSwitchEnvironments(int32_t kind, const sead::SafeString& name);
+
+    uint32_t address3ds;
+    sead::SingletonDisposer<AssetSingleton> singletonDisposer;   // +0x0000
+    SceneEnv* environments[3] = {};                              // +0x0010: 0x588, 0x588 and 0x5D4 bytes
+    int32_t poolCount = 0;                                       // +0x001C (+0x24 points at +0x28)
+    int32_t poolCapacity = 10;                                   // +0x0020
+    AddressedArray<SwitchSceneEnv, 10, 0x620> pool;              // +0x0028
+    uint32_t m3D68[3] = {};                                      // +0x3D68
+    int32_t switchCount = 0;                                     // +0x3D74 (+0x3D7C points at +0x3D80)
+    int32_t switchCapacity = 10;                                 // +0x3D78
+    AddressedArray<SwitchSceneEnv, 10, 0x620> switches;          // +0x3D80
+    EnvColors colors;                                            // +0x7AC0
+    sead::NamedResource* sceneEnv = nullptr;                     // +0x7CA8: SceneEnv.byaml
+    int32_t m7CAC = -1;                                          // +0x7CAC
+    int32_t m7CB4 = 1;                                           // +0x7CB4
+    int32_t m7CB8 = 0;                                           // +0x7CB8 (+0x7CC0 points at +0x7CC4)
+    int32_t m7CBC = 10;                                          // +0x7CBC
+    uint32_t m7CD8 = 0;                                          // +0x7CD8
+};
+
+}  // namespace display
+}  // namespace albw
+
+#endif

@@ -8,6 +8,8 @@
 
 #include "game/app/app_framework.h"
 #include "game/app/engine_singleton.h"
+#include "asset_image.h"
+#include "game/graphics/asset_singleton.h"
 #include "game/graphics/display.h"
 #include "game/graphics/gx_allocator.h"
 #include "game/graphics/holder_2330f8.h"
@@ -104,7 +106,9 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         return false;
     static const char* const kOps[] = {"rtask", "rprep", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
-                                       "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip"};
+                                       "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw",
+                                       "rcut_glassfilter",
+                                       "rcut_colorset"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -255,6 +259,18 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         albw::setSystemSettings(&gStereo);
         return true;
     }
+    // The test-only cuts (docs/startup-world.md, "The cuts"): a function not ported yet answered at once.
+    if (op == "rcut_glassfilter") {
+        albw::display::PostEffectHolder::sSetUpFilter = [](albw::display::PostEffectFilter* f, const sead::SafeString&,
+                                                           sead::Heap*) { gCalls->push_back("GF:" + hex(f ? f->address3ds : 0)); };
+        return true;
+    }
+    if (op == "rcut_colorset") {
+        albw::display::SceneEnv::sLoadColorSet = [](albw::display::SceneEnv* e) {
+            gCalls->push_back("CS:" + hex(e->address3ds));
+        };
+        return true;
+    }
     if (op == "rpskip") {   // a test-only cut: the render task's prepare stood in for by a log line
         sead::TaskRoot::sMakeRenderTask = [](sead::TaskMgr*, const sead::TaskCreateArg&) -> sead::TaskBase* {
             gCalls->push_back("RP:");
@@ -305,6 +321,56 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                 image.at(addr(f) + 0x18C).u32(0, s && f->m18C == &s->delegate ? addr(s) + 0x30 : addr(f->m18C));
             }
         render_image::cursors(image);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rasset") {   // the asset singleton made in the task's heap (0x00272570)
+        using albw::display::AssetSingleton;
+        using albw::display::PostEffectHolder;
+        if (x(0)) {   // its instance pointers cleared first: made anew, with the filter's holder already there
+            AssetSingleton::sInstance = nullptr;
+            AssetSingleton::sSingletonDisposer_ = nullptr;
+        }
+        const bool had = AssetSingleton::sInstance != nullptr, hadHolder = PostEffectHolder::sInstance != nullptr;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            AssetSingleton* const s = AssetSingleton::createInstance(nullptr);
+            answer = hex(s ? s->address3ds : 0);
+        }
+        BlockImage image;
+        if (AssetSingleton::sInstance && !had)
+            asset_image::assetSingleton(image, *AssetSingleton::sInstance);
+        if (PostEffectHolder::sInstance && !hadHolder)
+            asset_image::holder(image, *PostEffectHolder::sInstance);
+        // the holder is asked for (0x002701E0) only once the singleton's block is had
+        asset_image::globals(image, !had, !had && !hadHolder && AssetSingleton::sInstance);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rdata") {   // a made-up SceneEnv.byaml for the singleton
+        using albw::display::AssetSingleton;
+        AssetSingleton* const s = AssetSingleton::sInstance;
+        std::string bytes = words.empty() ? std::string() : words[0];
+        const uint32_t n = uint32_t(bytes.size() / 2);
+        uint8_t* at = s ? static_cast<uint8_t*>(sead::allocFromHeap(n, gHeap, 4, n)) : nullptr;
+        if (at) {
+            for (uint32_t i = 0; i < n; ++i)
+                at[i] = uint8_t(std::stoul(bytes.substr(2 * i, 2), nullptr, 16));
+            s->sceneEnv->data = at;
+        }
+        answer = hex(at ? sead::Heap::address3ds(at) : 0);
+        return true;
+    }
+    if (op == "renv" || op == "rsw") {   // 0x002715F8 or 0x00271968 on the singleton
+        using albw::display::AssetSingleton;
+        AssetSingleton* const s = AssetSingleton::sInstance;
+        const sead::SafeString name(words.size() > 1 ? words[1].c_str() : "");
+        if (op == "renv")
+            s->readEnvironment(int32_t(x(0)), name);
+        else
+            s->readSwitchEnvironments(int32_t(x(0)), name);
+        BlockImage image;
+        asset_image::assetSingleton(image, *s);
         blocks = print(image);
         return true;
     }
