@@ -1,0 +1,49 @@
+// The game's reader of BYAML files (docs/assets.md, "The game's own reader"): an iterator over a file's bytes in
+// memory, as the game reads World/Byaml/Mapdata.byaml with it (0x004AB7F0). Its names follow what each function does;
+// the binary has none.
+#pragma once
+#include <cstdint>
+
+namespace albw {
+
+// One node's entry as the reader hands it out (8 bytes on the 3DS): its word and its type byte (0xA0 a string's index,
+// 0xC0 an array, 0xC1 a hash, 0xD1 an int, 0xFF null; docs/assets.md, "The game's own reader").
+struct ByamlData {
+    uint32_t value = 0;   // +0x00
+    uint8_t type = 0;     // +0x04
+};
+
+class ByamlIter {
+public:
+    // 0x003C7A70: no file, no node.
+    ByamlIter() = default;
+    ByamlIter(const uint8_t* data_, const uint8_t* root_) : data(data_), root(root_) {}
+    // 0x003C7A20: over the file at `file`, its node the root; nothing when the file is null or its header is not one
+    // the reader takes (0x0032465C).
+    explicit ByamlIter(const uint8_t* file);
+
+    // 0x0032465C: the magic "YB", version 1, and the two string tables and the root in order.
+    static bool isValidHeader(const uint8_t* file);
+    // 0x0032473C: a string table (type 0xC2) whose strings follow its offsets in order, each ended by a zero, sorted.
+    static bool isValidStringTable(const uint8_t* table);
+
+    // 0x0056128C: an array's or a hash's entries; 0 for any other node.
+    int32_t getSize() const;
+    // 0x005611C0: entry `index` of an array or a hash.
+    bool getByIndex(ByamlData* out, int32_t index) const;
+    // 0x00560FDC: the hash's entry under `key`.
+    bool getByKey(ByamlData* out, const char* key) const;
+    // 0x00560EF8 and 0x005610A8: the iterator over the entry under `key` or at `index` (an array, a hash, or null:
+    // the file with no node); false and nothing for any other.
+    bool tryGetIterByKey(ByamlIter* out, const char* key) const;
+    bool tryGetIterByIndex(ByamlIter* out, int32_t index) const;
+    // 0x00560FA0: entry `index` when it is an int.
+    bool tryGetIntByIndex(int32_t* out, int32_t index) const;
+    // 0x0056122C: entry `index` when it is a string, from the file's string table.
+    bool tryGetStringByIndex(const char** out, int32_t index) const;
+
+    const uint8_t* data = nullptr;   // +0x00: the file
+    const uint8_t* root = nullptr;   // +0x04: the node
+};
+
+}  // namespace albw

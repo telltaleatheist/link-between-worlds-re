@@ -1,0 +1,19 @@
+// Our side of startup_byaml.py's operations (the game's BYAML reader and Mapdata's read), run from startup_cli.cpp.
+#ifndef ALBW_TESTS_OBJECTS_BYAML_OPS_H
+#define ALBW_TESTS_OBJECTS_BYAML_OPS_H
+
+#include <string>
+
+namespace sead {
+class Heap;
+}
+
+namespace objtest {
+
+// Runs the operation `text` when it is one of startup_byaml.py's: returns true, with its answer. `root` is the first
+// root heap, current while Mapdata is read.
+bool byamlOp(const std::string& text, std::string& answer, sead::Heap* root);
+
+}  // namespace objtest
+
+#endif

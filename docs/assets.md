@@ -132,6 +132,29 @@ rule. Break results: every rule has a break that is caught, except four checks t
 "run past the end" refusal before reads that would refuse anyway). The game's own parser (its address) was **not** looked up:
 the layout is from the public format description and the dump itself, so it is "not checked against the game's parser".
 
+### The game's own reader
+
+The game reads BYAML with an iterator over the file's bytes (`src/game/common/byaml_iter.h`, ALBW-184, decompiled by hand):
+`0x003C7A20` makes it over a file, after `0x0032465C` checks the header (the magic `YB` as a half `0x4259`, version 1 only)
+and `0x0032473C` each string table (type `0xC2`, a count above 0, each string ended by a zero, the offsets rising, the first
+string right after the offsets, the strings sorted by `strcmp`); a file with no root is taken only when it has no tables.
+A hash's key is found by a binary search of the key table (`0x00560DF0`), then of the hash's entries by key index
+(`0x00560CC8`); an array's entry is its type byte and its word (`0x00560D98`). Quirks kept: the key table is read at the
+header's `+0x04` even when that is 0 (the header itself then), a hash's entry by index past its count is read where it
+points (`0x00560D54`), and offsets wrap as 32-bit addresses. The game's reader takes version 1 only, which settles what
+the dump has (all 1,015 files are version 1).
+
+**Mapdata.** `0x004AB7F0` reads `World/Byaml/Mapdata.byaml` through the resource root (archive `World`) into the object at
+`0x0070C8E0`: its `numeric` list gives each kind's count of rows (`0x001BAC90` makes them in the current heap, 0x20 bytes
+each), then each row of `scene` (name, description, kind, number, author, group) fills its kind's row of that number (row 0
+when the number is past the count). A row that cannot be read ends the reading. The ways a file without these lists would
+go fault on the original and stop ours (docs/fixes.md); the cartridge's file never takes them.
+
+**Tests.** startup_byaml runs both sides on files made up in the test (each header and string-table check failing at
+each place, each call on each kind of node and at each edge of an index, binary searches over drawn hashes) and on the
+real Mapdata read from the dump, every kind's rows and texts compared; every branch is covered but the waived ones
+(the file-shape ways the fixed file never takes, and loop and null branches no input reaches).
+
 The survey (local, never committed; counts only):
 
 - **The scene list.** `World/Byaml/Mapdata.byaml` (named in code.bin at `004ABA70`) holds a list of 502 scene names with a
@@ -176,5 +199,4 @@ could also reach them.
 - Whether the game's own SARC lookup treats a name's bytes as signed (the survey's names are all ASCII): not checked in
   the disassembly.
 - The `darc` archive (`.bcma`, 1 file) is not read; a later story. The `CSAR` sound archive and the `CSTM` streams are read: `docs/sound.md`.
-- Whether the game reads `Mapdata.byaml`'s scene list as the only way to open a stage: not checked (only the data was read).
-- The game's own BYAML parser (to settle the version 2 to 4 types): not checked.
+- Whether the game reads `Mapdata.byaml`'s scene list as the only way to open a stage: not checked (its read is ported, its callers are not).

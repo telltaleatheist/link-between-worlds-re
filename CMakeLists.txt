@@ -176,9 +176,9 @@ set_target_properties(albw_scene PROPERTIES CXX_STANDARD 17)
 
 # The viewer (src/apps/viewer): the touch screen's pages and the game's music from the player's own dump, in one SDL3 window, with a headless mode
 # for tests. Build it with: cmake --build build --target albw_viewer. docs/viewer.md.
-add_library(albw_viewer_core STATIC src/apps/viewer/viewer.cpp src/apps/viewer/viewer_app.cpp src/apps/viewer/scene_load.cpp src/apps/viewer/map_load.cpp src/apps/viewer/room_music.cpp)
+add_library(albw_viewer_core STATIC src/apps/viewer/viewer.cpp src/apps/viewer/viewer_app.cpp src/apps/viewer/scene_load.cpp src/apps/viewer/map_load.cpp src/apps/viewer/game_side.cpp)
 target_include_directories(albw_viewer_core PUBLIC src/apps/viewer)
-target_link_libraries(albw_viewer_core PUBLIC albw_ui albw_scene albw_assets albw_fs albw_audio albw_clock albw_input albw_settings albw_text SDL3::SDL3)
+target_link_libraries(albw_viewer_core PUBLIC albw_game_audio albw_ui albw_scene albw_assets albw_fs albw_audio albw_clock albw_input albw_settings albw_text SDL3::SDL3)
 add_executable(albw_viewer EXCLUDE_FROM_ALL src/apps/viewer/main.cpp)
 target_link_libraries(albw_viewer PRIVATE albw_viewer_core)
 add_executable(viewer_tests EXCLUDE_FROM_ALL tests/viewer/viewer_tests.cpp tests/viewer/dump_maker.cpp tests/viewer/sound_maker.cpp tests/viewer/msbt_maker.cpp tests/viewer/byaml_maker.cpp tests/viewer/model_maker.cpp)
@@ -200,7 +200,7 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engi
     src/game/sead/resource_mgr.cpp src/game/sead/archive_res.cpp src/game/sead/szs_decompressor.cpp src/game/common/lz_leaves.cpp src/game/sead/safe_string.cpp src/game/sead/task.cpp src/game/sead/task_mgr.cpp src/game/sead/task_scene.cpp src/game/sead/controller_mgr.cpp src/game/sead/controller_wrapper.cpp src/game/sead/mathf.cpp
     src/game/sead/thread.cpp src/game/common/state_mgr.cpp src/game/sound/music_machines.cpp
     src/game/sound/audio_mgr.cpp src/game/sound/cpu_effects.cpp src/game/sound/sound_effects.cpp src/game/sound/sound_library.cpp src/game/sdk/input_library.cpp src/game/sdk/system_settings.cpp src/game/sdk/game_coin_library.cpp src/game/sdk/save_fs.cpp src/game/sdk/rom_fs.cpp
-    src/game/sound/sound_parts.cpp src/game/sound/sound_commands.cpp src/game/sound/music_choice.cpp src/game/sound/music_machine2.cpp src/game/sound/music_machine3_frames.cpp src/game/sound/music_machine1_dungeons.cpp src/game/sound/music_machine1_field.cpp src/game/sound/sound_entries.cpp src/game/common/actors.cpp src/game/common/object_00709df8.cpp src/game/common/world_objects.cpp src/game/common/bit_flags.cpp src/game/globals/globals.cpp src/game/demo/demo.cpp src/game/crt/runtime_leaves.cpp src/game/sound/sound_ranges.cpp src/game/sound/sound_system.cpp
+    src/game/sound/sound_parts.cpp src/game/sound/sound_commands.cpp src/game/sound/music_choice.cpp src/game/sound/music_machine2.cpp src/game/sound/music_machine3_frames.cpp src/game/sound/music_machine1_dungeons.cpp src/game/sound/music_machine1_field.cpp src/game/sound/sound_entries.cpp src/game/common/actors.cpp src/game/common/object_00709df8.cpp src/game/common/world_objects.cpp src/game/common/byaml_iter.cpp src/game/common/bit_flags.cpp src/game/globals/globals.cpp src/game/demo/demo.cpp src/game/crt/runtime_leaves.cpp src/game/sound/sound_ranges.cpp src/game/sound/sound_system.cpp
     src/platform/ctr/ctr_host.cpp)
 target_include_directories(albw_startup PUBLIC src)
 find_package(Threads REQUIRED)   # the game's threads (src/game/sdk/kernel.cpp)

@@ -195,20 +195,7 @@ static bool open_viewer(Viewer* v, const Args& a, const Config& c, const albw_fs
         if (!hd) { *why = "hud.toml was not found or could not be read (docs/viewer.md says where the program looks for its data)."; return false; }
         v->set_hud(std::string((const char*)hd, hn));
         SDL_free(hd);
-        if (!a.scene.empty()) {
-            std::string cond_file;
-            size_t cn = 0;
-            void* cd = albw_fs::find_program_data_file("room_music.toml", &cond_file) ? SDL_LoadFile(cond_file.c_str(), &cn) : nullptr;
-            if (cd) {
-                std::set<int> flags;
-                std::vector<std::string> errs;
-                albw_viewer::parse_room_music_conditions(std::string((const char*)cd, cn), &flags, &errs);
-                SDL_free(cd);
-                for (const std::string& e : errs) fprintf(stderr, "room_music.toml: %s\n", e.c_str());
-                v->set_music_flags(flags);
-            }
-            v->set_scene(a.scene, a.scene_room);
-        }
+        if (!a.scene.empty()) v->set_scene(a.scene, a.scene_room);
     }
     std::string menu_file;
     const bool have_menu_file = albw_fs::find_program_data_file("menu.toml", &menu_file);
@@ -246,10 +233,10 @@ int run_headless(const Args& a, HeadlessResult* r, std::string* why) {
     v.apply_audio_config(cfg.audio);
     if (a.music_counts) {
         Viewer::RoomMusicCounts c;
-        if (!v.room_music_counts(&c)) { *why = "The room music counts could not be made (the sound archive, code.bin's tables or Mapdata.byaml is missing)."; r->notes = v.notes(); return 3; }
+        if (!v.room_music_counts(&c)) { *why = "The room music counts could not be made (the sound archive, code.bin's tables or the game's side is missing)."; r->notes = v.notes(); return 3; }
         r->have_music_counts = true;
-        const int vals[7] = {c.scenes, c.found, c.with_conditions, c.not_found, c.no_choice, c.null_entry, c.not_in_archive};
-        for (int i = 0; i < 7; i++) r->music_counts[i] = vals[i];
+        const int vals[3] = {c.scenes, c.found, c.no_choice};
+        for (int i = 0; i < 3; i++) r->music_counts[i] = vals[i];
         r->notes = v.notes();
         return 0;
     }
@@ -345,8 +332,7 @@ int run_viewer(int argc, const char* const* argv) {
             for (const std::string& n : r.notes) printf("note: %s\n", n.c_str());
             for (const std::string& l : r.page_lines) printf("%s\n", l.c_str());
             if (r.have_music_counts)
-                printf("room music: scenes=%d found=%d with_conditions=%d not_found=%d (no_choice=%d null_entry=%d not_in_archive=%d)\n", r.music_counts[0],
-                       r.music_counts[1], r.music_counts[2], r.music_counts[3], r.music_counts[4], r.music_counts[5], r.music_counts[6]);
+                printf("room music: scenes=%d found=%d no_choice=%d\n", r.music_counts[0], r.music_counts[1], r.music_counts[2]);
             else if (!a.scene.empty())
                 printf("room music: %s\n", r.room_music.empty() ? "none" : r.room_music.c_str());
             if (a.all_pages)

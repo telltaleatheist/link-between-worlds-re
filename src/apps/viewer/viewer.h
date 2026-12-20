@@ -30,7 +30,8 @@
 #include "stick_repeat.h"
 #include "page_targets.h"
 #include "romfs.h"
-#include "room_music.h"
+#include "game_side.h"
+#include "game/common/world_objects.h"
 #include "../../platform/assets/message_project.h"
 #include "scene_load.h"
 #include "sound_player.h"
@@ -149,14 +150,12 @@ public:
     size_t voices_playing() const { return player_ ? player_->playing() + player_->sequences_playing() : 0; }
     uint64_t audio_frames() const { return audio_frames_; }
     int audio_peak() const { return audio_peak_; }
-    // Room music (docs/sound.md): --scene starts the sound the game's code chooses for the stage. The event flags that count as set come from
-    // shared/room_music.toml (none by default: the first visit). `room_music()` is the name that was started ("" when nothing was).
-    void set_music_flags(const std::set<int>& flags) { music_flags_ = flags; }
-    void use_room_music_tables(const RoomMusicTables& t) { room_tables_ = t; have_room_tables_ = true; }
+    // Room music (docs/viewer.md, "The room's music"): --scene starts the sound the game's own code chooses for the stage (game_side.h), with a
+    // new file's flags. `room_music()` is the name that was started ("" when nothing was).
     const std::string& room_music() const { return room_music_name_; }
-    // What the choice gives over every scene of Mapdata.byaml that has an archive in the dump, with the default flags: a count of each outcome
-    // (docs/sound.md). False when the list cannot be read.
-    struct RoomMusicCounts { int scenes = 0, found = 0, with_conditions = 0, not_found = 0, no_choice = 0, null_entry = 0, not_in_archive = 0; };
+    // What the game's choice gives over every row of its Mapdata object whose stage has an archive in the dump: how many choose a name and how
+    // many none. False when the game's side cannot run.
+    struct RoomMusicCounts { int scenes = 0, found = 0, no_choice = 0; };
     bool room_music_counts(RoomMusicCounts* out);
     albw_audio::AudioOutput& audio() { return audio_; }
     void apply_audio_config(const albw_audio::AudioConfig& c) { audio_.apply_config(c); }
@@ -173,7 +172,6 @@ private:
     void load_music(const std::string& code_bin);
     void start_room_music(const std::string& stage);
     void run_audio_step();
-    bool mapdata_rows(std::vector<SceneRow>* rows, std::string* why);
     void load_page();
     void refresh_targets();
     void render_base();
@@ -266,9 +264,6 @@ private:
     std::vector<std::string> streams_, seqs_;
     int stream_next_ = 0, seq_next_ = 0;
     std::string music_name_, notice_;
-    RoomMusicTables room_tables_;
-    bool have_room_tables_ = false;
-    std::set<int> music_flags_;
     std::string room_music_name_;
     uint64_t audio_frames_ = 0, steps_ = 0;
     int audio_peak_ = 0;

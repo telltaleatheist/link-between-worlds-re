@@ -1,11 +1,17 @@
 // The objects at the pointers 0x0070B728, 0x0070C8E0, 0x0070D858 and 0x0070FB60 (world_objects.h).
 #include "game/common/world_objects.h"
 
+#include <new>
+
 #include "crt/arm_float.h"
+#include "game/app/resource_root.h"
+#include "game/common/byaml_iter.h"
 #include "game/common/actors.h"
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/crt/runtime_leaves.h"
+#include "game/sead/heap.h"
+#include "game/sead/resource_mgr.h"
 
 namespace albw {
 
@@ -64,6 +70,83 @@ const MapRow* Object0070C8E0::row(int32_t kind, int32_t number) const {
     if (!k.rows)   // a kind with no rows: null, which every caller reads through (FIX (A) there)
         return nullptr;
     return uint32_t(number) < k.count ? k.rows + number : k.rows;
+}
+
+// 0x001BAC90
+void MapKind::allocate(int32_t rows_) {
+    if (rows_ > 0) {
+        const uint32_t n = uint32_t(rows_);
+        void* block = sead::allocFromHeap(8u + n * MapRow::k3dsSize, nullptr, 4, n * sizeof(MapRow));   // 0x0010CEE0
+        if (block) {
+            MapRow* made = static_cast<MapRow*>(block);
+            for (uint32_t i = 0; i < n; ++i)   // the array constructor 0x00100118 with 0x001BAABC
+                new (&made[i]) MapRow();
+            rows = made;
+            count = n;
+        }
+    }
+    m00 = rows_;
+}
+
+// 0x004AB7F0
+void Object0070C8E0::readMapdata() {
+    sead::ResourceLoadArg arg;   // built on the stack from 0x004AB7F8 to 0x004AB86C
+    arg.path = sead::SafeString("Byaml/Mapdata.byaml");   // the text at 0x004ABA70
+    arg.archiveName = sead::SafeString("World");          // 0x0069E0F8
+    arg.b34 = 7;
+    arg.b35 = 0;
+    arg.b38 = 1;
+    if (!ResourceRoot::sInstance)   // FIX (A): the original calls the load on a null root
+        originalFaults(0x004AB874, "no resource root at 0x00712538");
+    const sead::NamedResource* file = ResourceRoot::sInstance->load(arg);
+    if (!file)   // FIX (A): the original reads the file's bytes through null
+        originalFaults(0x004AB878, "Mapdata.byaml not loaded");
+    const ByamlIter top(file->data);
+
+    ByamlIter list;   // 0x003C7A70
+    if (top.tryGetIterByKey(&list, "numeric")) {   // 0x004ABA88
+        const int32_t kindCount = list.getSize();
+        for (int32_t i = 0; i < kindCount; ++i) {
+            int32_t rows_ = 0;
+            if (!list.tryGetIntByIndex(&rows_, i))
+                continue;
+            if (i >= 0x40)   // FIX (A): the original writes past the kinds into the rest of the object
+                originalFaults(0x004AB8EC, "a Mapdata kind past the object's 64");
+            kinds[i].allocate(rows_);
+        }
+    }
+    if (!top.tryGetIterByKey(&list, "scene"))   // 0x004ABA90
+        return;
+    const int32_t sceneCount = list.getSize();
+    ByamlIter entry;   // 0x003C7A70
+    for (int32_t i = 0; i < sceneCount; ++i) {
+        if (!list.tryGetIterByIndex(&entry, i))
+            return;
+        sead::SafeString name, description, author;
+        const char* text = nullptr;
+        if (entry.tryGetStringByIndex(&text, 0))
+            name = sead::SafeString(text);
+        text = nullptr;
+        if (entry.tryGetStringByIndex(&text, 1))
+            description = sead::SafeString(text);
+        text = nullptr;
+        if (entry.tryGetStringByIndex(&text, 4))
+            author = sead::SafeString(text);
+        int32_t kind = 0, number = 0, group = 0;
+        entry.tryGetIntByIndex(&kind, 2);
+        entry.tryGetIntByIndex(&number, 3);
+        entry.tryGetIntByIndex(&group, 5);
+        if (uint32_t(kind) >= 0x40)   // FIX (A): the original reads a kind past the object's 64
+            originalFaults(0x004ABA20, "a Mapdata row's kind past the object's 64");
+        MapKind& k = kinds[kind];
+        if (!k.rows)   // FIX (A): the original writes the row through null (or near it)
+            originalFaults(0x004ABA3C, "a Mapdata row whose kind has no rows");
+        MapRow& to = k.count > uint32_t(number) ? k.rows[number] : k.rows[0];
+        to.group = uint32_t(group);
+        to.name = name;
+        to.description = description;
+        to.author = author;
+    }
 }
 
 // 0x00523718

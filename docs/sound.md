@@ -187,30 +187,21 @@ table of 12 at `0x00712390`, the group table of 37 at `0x007122D4`, and six lite
 `%d`, `0x0053894C`, `0x00538960`, `0x00538EF8` the level format). The file leaves five group entries and dungeon entry 3 null; the start-up code at
 **`0x005C1AE4`** fills them from the field table (so a null left over is not a guess we fill in: the viewer says so and plays nothing).
 
-**The flags.** The rule asks `0x00584B94` about 25 flags; `shared/room_music.toml` names each with an address of one place it asks. **What each flag means in
-play is not traced.** The viewer takes none as set (the first visit) unless that file says `viewer_value = true`. Which sounds are playing is also an input to
-the rule (the intro and the final names, the telepathy sound); a room that just opened has none playing.
-
-**Not modeled** (the code is read; the inputs are the viewer's defaults): the master sword's variant of the light field (`0x00538B78` to `0x00538BB4`: it reads Link's
-state at `[0x0070FB60]` through `0x00537B38`, and is skipped when there is no Link or no sword); the race object at `[0x0070D858]` (a stack of conditions at
-`0x00538660`, `0x00538AD8` and `0x00538B14` that choose the race name only when that object is in state 4); the result of `0x0058843C` in the dark field's
-rule (956 bytes, not traced: taken as false); what the callers do with an empty answer (whether the music keeps playing or stops) and where the running
-game's kind and number come from (`[0x00709DF8] + 0x18`).
+**The flags.** The rule asks `0x00584B94` about 25 flags. **What each flag means in play is not traced.** The viewer asks with a new file's flags, all clear
+(docs/viewer.md). Which sounds are playing is also an input to the rule (the intro and the final names, the telepathy sound); a room that just opened has none
+playing.
 
 **Counts** (the player's own dump, 2026-12-16, with `--music-counts`; counts only): of the **292** scenes of the list that have an archive, with no flag set and
 nothing playing, **267** choose a name and every one of those names is in `Jack.bcsar` (none missing), **25** choose nothing (13 of kinds 3 and 21 with no group, and
-12 whose group has no name or whose conditions are not met), and **84** ask about at least one flag on the way. The other 210 rows have no archive.
+12 whose group has no name or whose conditions are not met), and **84** ask about at least one flag on the way. The other 210 rows have no archive. These
+counts were made with the viewer's own model of the rule, since retired; the game's own choice (ALBW-184, 2026-12-19) gives the same 292, 267 and 25.
 
-The viewer's chooser (`src/apps/viewer/room_music.cpp`) is a model for the viewer, read from the disassembly and not tested against the original; the real `0x005382AC` gets ported and tested with the game code, and this model's result is then the check on it.
+**In the viewer.** `--scene <stage>` runs the game's own choice (below) over the game's own Mapdata object and starts the name with
+`SoundPlayer::play_by_name`; docs/viewer.md, "The room's music", says how the game's side is stood up.
 
-**In the viewer.** `--scene <stage>` looks the stage up in the list, runs the rule and starts the name with `SoundPlayer::play_by_name` (a stream loops, a
-sequence runs on the sequencer); a stage not in the list, a room that chooses nothing, a null entry and a name the archive lacks each play nothing and say so
-on the terminal, and nothing else is ever played in their place. The audio now runs in every mode (it ran only on the plain pages). **Checked** by reading
-the disassembly; not run against the original's machine code (it needs the game's string, flag and sound objects), so a flag combination is as read, and the
-tests are on made-up tables, rows and sounds.
-
-**Ported** (ALBW-126, 2026-12-19): the chooser and everything it reaches run in the game code now; see "The room's music,
-ported" below. The model above is the viewer's until the viewer takes the game's choice.
+**Ported** (ALBW-126, 2026-12-19): the chooser and everything it reaches run in the game code; see "The room's music,
+ported" below. The viewer's model of it (`src/apps/viewer/room_music.cpp`, with `shared/room_music.toml`'s flags) is
+gone since ALBW-184: the viewer asks the game's choice.
 
 ## Dump counts (a local check over the player's own dump, never committed; counts only)
 
@@ -432,10 +423,7 @@ A few facts that bear on the port, each marked as read:
   (a separate instance, seeded once from the system tick), the name lookup makes its own tick-seeded generator on its stack, and
   none of them touches the global generator at `0x00715388` (docs/native-objects.md), so the sound's draws do not move the
   game's random numbers that the glitch catalog depends on (docs/glitches.md, R-items).
-- **What a handler gives back** is a sound name, passed on to the player. Porting the handlers replaces
-  `shared/room_music.toml` for the rooms (the flag table and the viewer's model in `src/apps/viewer/room_music.cpp`), once
-  the handler's inputs (the game object, the flags, the playing names) come from the ported game; until then the model stays
-  as the check on the port.
+- **What a handler gives back** is a sound name, passed on to the player.
 - **No stream or file is opened by anything in this walk**, and ALBW-124 did not find the opener either (what was searched is
   under "The loose ends").
 
@@ -1017,16 +1005,20 @@ row's first word is the sound group. The row is read before the kind is tested, 
 
 The names are the player's code.bin's, read by `albw::GameTables` (`roomFieldNames`, `roomGroupNames`,
 `roomDungeonNames`, `darkFieldNames`, `roomTexts`), with the null entries filled as the static initializer
-**`0x005C1AE4`** fills them: the group entries 3, 7, 10, 13 and 21 and the dungeon entries 3 and 11 (the viewer's
-model fills six; dungeon entry 11, the field's entry 10, is never read by the chooser). The formats go through
+**`0x005C1AE4`** fills them: the group entries 3, 7, 10, 13 and 21 and the dungeon entries 3 and 11 (dungeon entry 11,
+the field's entry 10, is never read by the chooser). The formats go through
 `0x004994B0` and `0x0049940C` with the host's vsnprintf (docs/fixes.md); the names are passed as the format, as the
 original passes them, and none holds a '%'.
 
 **What the game state behind it is** (stand-ins until that code is ported): the save object's flags at `0x0070B728`
-(+0x48, `0x00584B94` over `0x00120B44`), the Mapdata object at `0x0070C8E0` (filled by `0x004AB7F0`, not ported), the
+(+0x48, `0x00584B94` over `0x00120B44`), the Mapdata object at `0x0070C8E0` (filled by `0x004AB7F0`, ported: docs/assets.md), the
 room at `0x00709DF8` + 0x18, the race object at `0x0070D858` (+0x70, +0x2C0, +0x2C8), Link's object at `0x0070FB60`
 (+0x10's +0x40C's +0x28), and the sound system's pool entries (+0x3C). None of the objects is made by ported code yet:
 the game's pointers are null until their code is ported, and the program stops where the original faults.
+
+**Link and the race object may be null.** Every read of them in the choice is behind a null test of its own: Link's
+object at `0x00538B70` (then `0x00537B38` on it), the race object at `0x00538660`, `0x00538AD4` and `0x00538B1C`. No
+path reads either without one, so the viewer, which has neither (docs/viewer.md, "The room's music"), takes no stop.
 
 **Tests.** startup_room_music (tests/objects/startup_soundcmd.py's 'sroomm' and 'sdark') runs the choice on both sides:
 every kind with no group and every group, each over the flags it asks (all subsets of up to five, else each alone,

@@ -14,12 +14,26 @@ ROOT = native.ROOT
 _DIRS = ['src/apps/viewer', 'src/platform/assets', 'src/platform/audio', 'src/platform/audio/mixer', 'src/platform/clock', 'src/platform/fs',
          'src/platform/gfx/combiner', 'src/platform/gfx/cpu_render', 'src/platform/gfx/lighting', 'src/platform/gfx/shader', 'src/platform/gfx/texture', 'src/platform/input', 'src/platform/settings', 'src/platform/system',
          'src/platform/text', 'src/platform/ui', 'src/game/streetpass', 'tests/viewer']
-# the program's own main; the game's sound library, which the game program builds over the game's code (albw_native)
-_SKIP = {'src/apps/viewer/main.cpp', 'src/platform/audio/game_sound_library.h', 'src/platform/audio/game_sound_library.cpp'}
+# the program's own main
+_SKIP = {'src/apps/viewer/main.cpp'}
 _ENGINE = ['src/game/engine/texcoord_math', 'src/game/engine/projection_math', 'src/game/engine/camera_math', 'src/game/engine/mtx_math', 'src/game/engine/viewport_math']
 _EXTRA = ['tests/fs/image_builder.h', 'tests/native/quiet_faults.h', 'tests/audio/sound_tests.cpp', 'tests/assets/message_tests.cpp', 'tests/assets/byaml_tests.cpp', 'tests/assets/model_tests.cpp',
           'src/crt/game_sine.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h', 'src/crt/arm_mul_fz.h',
           'src/game/common/game_tables.h', 'src/game/common/game_tables.cpp', 'src/game/common/not_ported.h', 'src/game/common/not_ported.cpp', 'tests/objects/game_tables_env.h'] + [e + ext for e in _ENGINE for ext in ('.h', '.cpp')]
+
+
+def _game():
+    """The game's own code the viewer runs for the room's music (src/apps/viewer/game_side.h): the start-up library's
+    sources, as CMakeLists.txt lists them for albw_startup."""
+    text = (ROOT / 'CMakeLists.txt').read_text()
+    start = text.index('add_library(albw_startup STATIC')
+    block = text[start:text.index(')', start)]
+    return [w for w in block.split()[2:] if w.endswith('.cpp')]
+
+
+GAME = _game()
+# what the room's music test reads: those sources and their headers
+_GAME_READ = GAME + [h for h in (s[:-4] + '.h' for s in GAME) if (ROOT / h).exists()] + ['CMakeLists.txt']
 
 
 def _files():
@@ -39,6 +53,7 @@ KIT_FLAGS = ['-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'include'), '-
 MODULE = _files() + KIT_SOURCES
 # the library's sources: every .cpp of the modules (the other tests' files in the folders are not built; viewer_tests' own three are)
 _SOURCES = [s for s in MODULE if s.endswith('.cpp') and not s.startswith('tests/audio/') and not s.startswith('tests/assets/') and not s.startswith('src/platform/gfx/texture/texture_')]
+_SOURCES += [s for s in GAME if s not in _SOURCES]
 _exe = []
 
 
@@ -58,7 +73,8 @@ def exe():
 
 
 def _t(name):
-    @test('viewer_' + name, sources=MODULE)
+    # the room's music runs the game's code: its test is reached by the game's sources too
+    @test('viewer_' + name, sources=MODULE + (_GAME_READ if name == 'room_music' else []))
     def _run(c, name=name):
         env = dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy', ALBW_NO_USER_FOLDERS='1')
         env.pop('ALBW_WRITE_DIR', None)
@@ -73,5 +89,5 @@ def _t(name):
     return _run
 
 
-for _n in ['pages', 'focus', 'refusals', 'music', 'headless', 'args', 'text', 'menu', 'sticks', 'hud', 'scene_choose', 'scene_cache', 'scene_geometry', 'scene_fallback', 'scene_loader', 'scene_viewer', 'map_model', 'map_loader', 'map_viewer', 'dump_only', 'room_music_tables', 'room_music_choose', 'room_music_rows', 'room_music_viewer']:
+for _n in ['pages', 'focus', 'refusals', 'music', 'headless', 'args', 'text', 'menu', 'sticks', 'hud', 'scene_choose', 'scene_cache', 'scene_geometry', 'scene_fallback', 'scene_loader', 'scene_viewer', 'map_model', 'map_loader', 'map_viewer', 'dump_only', 'room_music']:
     _t(_n)

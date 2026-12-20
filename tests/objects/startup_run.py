@@ -67,6 +67,7 @@ import startup_resload  # noqa: E402
 import startup_archive  # noqa: E402
 import startup_prim  # noqa: E402
 import startup_romfs  # noqa: E402
+import startup_byaml  # noqa: E402
 import gpumem_run  # noqa: E402
 import ctr_kernel  # noqa: E402
 
@@ -82,7 +83,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sead/task.cpp', 'src/game/sead/task_mgr.cpp', 'src/game/sead/task_scene.cpp',
         'src/game/sead/thread.cpp',
         'src/game/common/state_mgr.cpp', 'src/game/sound/music_machines.cpp', 'src/game/sound/sound_parts.cpp', 'src/game/sound/sound_commands.cpp', 'src/game/sound/music_choice.cpp', 'src/game/sound/music_machine2.cpp', 'src/game/sound/music_machine3_frames.cpp', 'src/game/sound/music_machine1_dungeons.cpp', 'src/game/sound/music_machine1_field.cpp', 'src/game/sound/sound_entries.cpp', 'src/game/common/actors.cpp', 'src/game/common/object_00709df8.cpp',
-        'src/game/common/world_objects.cpp', 'src/game/demo/demo.cpp', 'src/game/crt/runtime_leaves.cpp',
+        'src/game/common/world_objects.cpp', 'src/game/common/byaml_iter.cpp', 'src/game/demo/demo.cpp', 'src/game/crt/runtime_leaves.cpp',
         'src/game/common/bit_flags.cpp', 'src/game/globals/globals.cpp',
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
         'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sead/controller_wrapper.cpp', 'src/game/sdk/input_library.cpp', 'src/game/sdk/system_settings.cpp', 'src/game/sdk/game_coin_library.cpp', 'src/game/sdk/save_fs.cpp',
@@ -101,7 +102,8 @@ ROM_HEADERS = ['src/platform/fs/rom_host.h', 'src/platform/fs/romfs.h', 'extern/
                'tests/objects/romfs_reader.py']
 CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp', 'tests/objects/boot_ops.cpp',
                'tests/objects/render_ops.cpp', 'tests/objects/effect_ops.cpp',
-               'tests/objects/resload_ops.cpp', 'tests/objects/archive_ops.cpp', 'tests/objects/prim_ops.cpp'] + GAME
+               'tests/objects/resload_ops.cpp', 'tests/objects/archive_ops.cpp', 'tests/objects/prim_ops.cpp',
+               'tests/objects/byaml_ops.cpp'] + GAME
 SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'tests/objects/bch_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
                          'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/game_threads.h', 'src/game/app/save_data.h', 'src/game/common/crc_table.h', 'src/game/app/main_singletons.h',
@@ -135,7 +137,8 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/startup_archive.py', 'tests/objects/archive_ops.h',
                          'tests/objects/startup_prim.py', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
                          'src/game/graphics/primitive_renderer.h', 'src/game/sdk/gr_shader_full.h',
-                         'src/game/sdk/gr_render_parts.h'] + ROM_SOURCES + ROM_HEADERS
+                         'src/game/sdk/gr_render_parts.h',
+                         'tests/objects/startup_byaml.py', 'tests/objects/byaml_ops.h', 'src/game/common/byaml_iter.h'] + ROM_SOURCES + ROM_HEADERS
 
 EXIT_NOT_PORTED, EXIT_ORIGINAL_FAULTS, EXIT_GAME_STOPPED, EXIT_ALL_THREADS_WAIT = 90, 91, 92, 94   # not_ported.h's
 MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not taken
@@ -351,6 +354,7 @@ class _Original:
         self.resload = startup_resload.ResLoad(self, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.archive = startup_archive.Archive(self, Fault)
         self.prim = startup_prim.PrimOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
+        self.byaml = startup_byaml.ByamlOps(self, HEAP_MGR_PTR)
         self.gfx = startup_gfx.GfxStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE, lambda text: self.calls.append(text),
                                         startup_sound.heaps)
         self.gfx.screens = self.screens
@@ -969,6 +973,8 @@ class _Original:
             return self.effect.op(kind, rest)
         if kind in startup_resload.OPS:   # startup_resload.py
             return self.resload.op(kind, rest)
+        if kind in startup_byaml.OPS:   # startup_byaml.py
+            return self.byaml.op(kind, rest)
         if kind in startup_archive.OPS:   # startup_archive.py
             return self.archive.op(kind, rest)
         if kind in startup_prim.OPS:   # startup_prim.py

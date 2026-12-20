@@ -2937,3 +2937,245 @@ def effect_holder(c):
     cases += [(NORMAL, ['run', 'eheap 200000', 'ehold', 'efill %x' % k, 'emake 1 1'])
               for k in (0, 0x9FF00, 0xA0000, 0xA0010, 0xA0020, 0xA0030, 0xA0100, 0x120200, 0x1A0300, 0x1A0800)]
     startup_run.run(c, 'startup_effect_holder', cases, waive=HOLDER_WAIVE, functions=HOLDER_FUNCTIONS)
+
+
+# The game's BYAML reader and Mapdata's read (src/game/common/byaml_iter.h, world_objects.h; docs/assets.md, "The game's own reader", "The game's
+# own reader"): every function 0x004AB7F0 reaches, whole.
+BYAML_FUNCTIONS = [(0x004AB7F0, 0x274), (0x001BAC90, 0x64), (0x0032465C, 0xE0), (0x0032473C, 0x180),
+                   (0x003C7A20, 0x50), (0x00560CC8, 0x8C), (0x00560D54, 0x44), (0x00560D98, 0x58), (0x00560DF0, 0x6C),
+                   (0x00560E5C, 0x18), (0x00560EF8, 0x6C), (0x00560FA0, 0x3C), (0x00560FDC, 0x84), (0x005610A8, 0x6C),
+                   (0x005611C0, 0x6C), (0x0056122C, 0x60), (0x0056128C, 0x2C)]
+# Mapdata.byaml is the cartridge's own file, read whole from the player's dump: its "numeric" and "scene" lists are
+# there, every entry of "numeric" is an int, every row of "scene" an array of six whose texts and ints are where the
+# read asks, every kind below 64 and every row's kind given rows, every number below its kind's count. So the read's
+# ways for a file without them never run (its FIX (A) stops among them). The start-up's first root heap has room for
+# every kind's rows (0x001BAC90).
+BYAML_WAIVE = [(0x004AB8A0, 'held'), (0x004AB8B4, 'held'), (0x004AB8D4, 'held'), (0x004AB914, 'held'),
+               (0x004AB934, 'held'), (0x004AB950, 'held'), (0x004AB984, 'failed'), (0x004AB990, 'failed'),
+               (0x004AB9A4, 'failed'), (0x004AB9B0, 'failed'), (0x004AB9C4, 'failed'), (0x004AB9D0, 'failed'),
+               (0x004ABA28, 'failed'), (0x004ABA2C, 'failed'), (0x004ABA30, 'held'), (0x001BACBC, 'held'),
+               (0x001BACE4, 'failed'), (0x001BACE8, 'failed'),
+               # The string table's check runs its loops in pairs after one lone step for an odd count: the lone
+               # steps' loops (0x0032479C, 0x00324814) never go round again, and the count was found above 0 before
+               # 0x003247E4.
+               (0x0032479C, 'held'), (0x003247E4, 'held'), (0x003247E8, 'held'), (0x00324814, 'held'),
+               # A hash's entry is looked up only on a node found to be a hash, so never on null (0x00560CD4,
+               # 0x00560D5C), and an entry's address is never 0 (0x00560D30).
+               (0x00560CD4, 'held'), (0x00560D5C, 'held'), (0x00560D30, 'held')]
+
+
+class _Byaml:
+    """A BYAML file made up in the test (docs/assets.md, "The game's own reader"): a hash is a dict (its keys in the key table), an array a list,
+    an int an int, a string a str (in the string table), None the null node; or a node given as ('raw', bytes)."""
+
+    def __init__(self, root, keys=None, strings=None):
+        self.keys = sorted(keys if keys is not None else self._names(root, True))
+        self.strings = sorted(strings if strings is not None else self._names(root, False))
+        self.root = root
+
+    @staticmethod
+    def _names(v, keys):
+        out = set()
+        if isinstance(v, dict):
+            for k, x in v.items():
+                if keys:
+                    out.add(k)
+                out |= _Byaml._names(x, keys)
+        elif isinstance(v, list):
+            for x in v:
+                out |= _Byaml._names(x, keys)
+        elif isinstance(v, str) and not keys:
+            out.add(v)
+        return out
+
+    @staticmethod
+    def table(names):
+        """A string table (0xC2): its count, the n + 1 offsets, the strings each ended by a zero; padded to a word."""
+        n = len(names)
+        head = 4 + 4 * (n + 1)
+        offs, body = [], b''
+        for s in names:
+            offs.append(head + len(body))
+            body += s.encode('latin-1') + b'\0'
+        offs.append(head + len(body))
+        out = struct.pack('<I', 0xC2 | n << 8) + struct.pack('<%dI' % (n + 1), *offs) + body
+        return out + bytes(-len(out) % 4)
+
+    def _node(self, v, at, out):
+        """Writes v's container at `at` (appending to out) and gives its (type, word)."""
+        if isinstance(v, tuple) and v[0] == 'raw':
+            out += v[1] + bytes(-len(v[1]) % 4)
+            return 0xC0 if v[1][:1] == b'\xc0' else 0xC1, at
+        if isinstance(v, bool) or v is None:
+            return 0xFF, 0
+        if isinstance(v, int):
+            return 0xD1, v & 0xFFFFFFFF
+        if isinstance(v, str):
+            return 0xA0, self.strings.index(v)
+        items = list(v.items()) if isinstance(v, dict) else list(v)
+        n = len(items)
+        if isinstance(v, dict):
+            size = 4 + 8 * n
+            here = bytearray(size)
+            struct.pack_into('<I', here, 0, 0xC1 | n << 8)
+        else:
+            types = (n + 3) & ~3
+            size = 4 + types + 4 * n
+            here = bytearray(size)
+            struct.pack_into('<I', here, 0, 0xC0 | n << 8)
+        start = len(out)
+        out += here
+        ordered = sorted(items, key=lambda kv: self.keys.index(kv[0])) if isinstance(v, dict) else items
+        for i, item in enumerate(ordered):
+            x = item[1] if isinstance(v, dict) else item
+            t, w = self._node(x, at - start + len(out), out)
+            if isinstance(v, dict):
+                struct.pack_into('<II', out, start + 4 + 8 * i, self.keys.index(item[0]) | t << 24, w)
+            else:
+                out[start + 4 + i] = t
+                struct.pack_into('<I', out, start + 4 + ((n + 3) & ~3) + 4 * i, w)
+        return (0xC1 if isinstance(v, dict) else 0xC0), at
+
+    def bytes(self, magic=0x4259, version=1, no_keys=False, no_strings=False, no_root=False):
+        head = 0x10
+        keys = b'' if no_keys or not self.keys else self.table(self.keys)
+        strings = b'' if no_strings or not self.strings else self.table(self.strings)
+        ko = head if keys else 0
+        so = head + len(keys) if strings else 0
+        ro = head + len(keys) + len(strings)
+        body = bytearray()
+        self._node(self.root, ro, body)
+        return struct.pack('<HHIII', magic, version, ko, so, 0 if no_root else ro) + keys + strings + bytes(body)
+
+
+def _byaml_cases(one):
+    """The cases of startup_byaml: drawn files through each function of the reader, then Mapdata's read."""
+    import random
+    rng = random.Random(184)
+    cases = []
+    put = lambda data: 'mbuf ' + data.hex()
+
+    # the header: the magic, the version, each table bad or missing, the root missing, the tables' ends against the
+    # next part
+    good = _Byaml({'a': 1, 'b': [2, 'x'], 'c': {'a': 'y'}})
+    g = good.bytes()
+    ops = [put(g), 'mhdr 0', put(good.bytes(magic=0x4258)), 'mhdr 0', put(good.bytes(version=2)), 'mhdr 0',
+           put(good.bytes(no_root=True)), 'mhdr 0', put(_Byaml(1).bytes(no_root=True)), 'mhdr 0',
+           put(_Byaml(1, keys=[], strings=[]).bytes()), 'mhdr 0', put(_Byaml({'a': 1}).bytes()), 'mhdr 0',
+           put(_Byaml(['x']).bytes()), 'mhdr 0']
+    bad = bytearray(g)
+    bad[0x10] = 0xC3   # the key table's type
+    ops += [put(bytes(bad)), 'mhdr 0']
+    ko, so, ro = struct.unpack_from('<III', g, 4)
+    bad = bytearray(g)
+    bad[so] = 0xC3   # the string table's type
+    ops += [put(bytes(bad)), 'mhdr 0']
+    for k, s, r in ((ko, ko, ro), (ko, so, so), (ko, so, ko + 8), (0, so, so + 4), (0, ro, so + 8), (ko, 0, ko + 8),
+                    (ko, 0, ro), (ko, so, ro + 0x100), (0, so, 4), (ko, so, 0x10)):
+        bad = bytearray(g)
+        struct.pack_into('<III', bad, 4, k, s, r)
+        ops += [put(bytes(bad)), 'mhdr 0']
+    cases.append(one(*ops))
+
+    # string tables: each check failing at each place, with odd and even counts, equal and unsorted names
+    ops = []
+    for names in (['a'], ['a', 'b'], ['a', 'b', 'c'], ['a', 'b', 'c', 'd'], ['ab', 'ab', 'ac'], ['b', 'a'],
+                  ['a', 'c', 'b'], ['a', 'b', 'd', 'c'], ['abc', 'abd', 'abd', 'b', 'c']):
+        t = _Byaml.table(names)
+        ops += [put(t), 'mstab 0']
+        n = len(names)
+        for i in range(1, n + 1):   # the zero ending string i - 1
+            off = struct.unpack_from('<I', t, 4 * i + 4)[0]
+            b = bytearray(t)
+            b[off - 1] = 0x41
+            ops += [put(bytes(b)), 'mstab 0']
+        for i in range(n):   # offset i not below the next
+            b = bytearray(t)
+            nxt = struct.unpack_from('<I', t, 4 * i + 8)[0]
+            struct.pack_into('<I', b, 4 * i + 4, nxt)
+            ops += [put(bytes(b)), 'mstab 0']
+        b = bytearray(t)
+        struct.pack_into('<I', b, 4, struct.unpack_from('<I', t, 4)[0] - 1)   # the first string not after the offsets
+        b[struct.unpack_from('<I', t, 4)[0] - 2] = 0
+        ops += [put(bytes(b)), 'mstab 0']
+    ops += [put(struct.pack('<I', 0xC2)), 'mstab 0', put(struct.pack('<I', 0xC1 | 1 << 8)), 'mstab 0']
+    cases.append(one(*ops))
+
+    # the iterator: made over null, a bad header, a file with no root; each call on each kind of node
+    data = {'arr': [1, 'two', None, [3], {'k': 4}, 5], 'hash': {'a': 1, 'b': 'bee', 'c': None, 'd': [7], 'e': {'f': 8}},
+            'int': 9, 'str': 'nine', 'nul': None, 'empty': [], 'ehash': {}}
+    for k in range(1, 12):
+        data['k%02d' % k] = k
+    f = _Byaml(data)
+    fb = f.bytes()
+    ro = struct.unpack_from('<I', fb, 0xC)[0]
+    ops = [put(fb), 'minit 0', 'minit n', put(fb[:2] + b'\x02\x00' + fb[4:]), 'minit 0',
+           put(_Byaml(1, keys=[], strings=[]).bytes(no_root=True)), 'minit 0', put(fb)]
+    top = 'mit 0 %x ' % ro
+
+    def nodes():
+        """The nodes of f: each list's and hash's offset (found through the file the way the reader goes)."""
+        out = {}
+
+        def walk(v, at):
+            out[id(v)] = at
+            if isinstance(v, dict):
+                items = sorted(v.items(), key=lambda kv: f.keys.index(kv[0]))
+                for i, (key, x) in enumerate(items):
+                    t, w = struct.unpack_from('<II', fb, at + 4 + 8 * i)
+                    if isinstance(x, (dict, list)):
+                        walk(x, w)
+            elif isinstance(v, list):
+                n = len(v)
+                for i, x in enumerate(v):
+                    w = struct.unpack_from('<I', fb, at + 4 + ((n + 3) & ~3) + 4 * i)[0]
+                    if isinstance(x, (dict, list)):
+                        walk(x, w)
+        walk(data, ro)
+        return out
+    at = nodes()
+    arr, hsh = at[id(data['arr'])], at[id(data['hash'])]
+    names = sorted(f.keys) + ['', 'zz', 'a0', 'k055', '0']
+    for root in ('n', '%x' % ro, '%x' % arr, '%x' % hsh, '%x' % at[id(data['empty'])], '%x' % at[id(data['ehash'])],
+                 '4'):
+        base = 'mit 0 %s ' % root
+        ops += [base + 'size']
+        for i in (0, 1, 2, 3, 4, 5, 6, 0xFFFFFFFF, 0x20):
+            ops += [base + 'idx %x' % i, base + 'iidx %x' % i, base + 'int %x' % i, base + 'str %x' % i]
+        for k in names:
+            ops += [base + 'key %s' % (k or '-'), base + 'ikey %s' % (k or '-')]
+    ops += ['mit n n size', 'mit n %x idx 0' % arr]
+    # a hash whose key table is empty, and the file with no key table (its +0x04 0: the header read as the table)
+    e = _Byaml({'a': 1}, keys=['a'])
+    eb = bytearray(e.bytes())
+    ops += [put(bytes(eb)), 'mit 0 %x key a' % struct.unpack_from('<I', eb, 0xC)[0]]
+    struct.pack_into('<I', eb, 0x10, 0xC2)   # the key table's count 0
+    ops += [put(bytes(eb)), 'mit 0 %x key a' % struct.unpack_from('<I', eb, 0xC)[0]]
+    struct.pack_into('<I', eb, 4, 0)
+    ops += [put(bytes(eb)), 'mit 0 %x key a' % struct.unpack_from('<I', eb, 0xC)[0]]
+    cases.append(one(*ops))
+
+    # binary searches over drawn hashes: keys found and not, from either side
+    for _ in range(4):
+        n = rng.randrange(1, 40)
+        keys = sorted({''.join(rng.choice('abcdefgh') for _ in range(rng.randrange(1, 4))) for _ in range(n)})
+        d = {k: rng.randrange(0, 1000) for k in keys}
+        b = _Byaml(d).bytes()
+        r = 'mit 0 %x ' % struct.unpack_from('<I', b, 0xC)[0]
+        probe = keys + [''.join(rng.choice('abcdefghi') for _ in range(rng.randrange(1, 4))) for _ in range(20)]
+        cases.append(one(put(b), *[r + 'key ' + k for k in probe]))
+
+    # Mapdata, read from the dump
+    cases.append(one('mread'))
+    return cases
+
+
+@test('startup_byaml', sources=startup_run.SOURCES + ME)
+def byaml(c):
+    """The game's BYAML reader (src/game/common/byaml_iter.h; tests/objects/startup_byaml.py) on both sides: the header
+    and string-table checks on files made up to fail each check at each place, the iterator made over null, a bad
+    header and a file with no root, each call on each kind of node and at each edge of an index, binary searches over
+    drawn hashes; then Mapdata.byaml read from the player's dump through the resource root (0x004AB7F0) and every kind's
+    rows compared with their texts."""
+    startup_run.run(c, 'startup_byaml', _byaml_cases(lambda *ops: (NORMAL, list(ops))), waive=BYAML_WAIVE,
+                    functions=BYAML_FUNCTIONS)

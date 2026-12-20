@@ -60,6 +60,7 @@
 #include "render_ops.h"
 #include "prim_ops.h"
 #include "resload_ops.h"
+#include "byaml_ops.h"
 #include "archive_ops.h"
 #include "soundprep_image.h"
 #include "tasks_image.h"
@@ -1409,6 +1410,10 @@ int main() {
             // the primitive renderer (tests/objects/startup_prim.py)
         } else if (objtest::resloadOp(text, answer, blocks)) {
             // the resource root's load (tests/objects/startup_resload.py)
+        } else if (objtest::byamlOp(text, answer, root())) {
+            // the game's BYAML reader and Mapdata's read (tests/objects/startup_byaml.py)
+            if (op == "mread")
+                heaps.push_back(root());
         } else if (objtest::archiveOp(text, root(), answer, heaps)) {
             // the boot records' archives (tests/objects/startup_archive.py)
         } else if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes

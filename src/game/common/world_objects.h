@@ -5,6 +5,8 @@
 
 #include <cstdint>
 
+#include "game/sead/safe_string.h"
+
 namespace albw {
 
 class Actor;
@@ -38,14 +40,25 @@ struct Object0070B728 {
     static Object0070B728* sInstance;   // 0x0070B728
 };
 
-// A row of Mapdata.byaml as the object at 0x0070C8E0 keeps it (32 bytes on the 3DS; docs/sound.md, "Room music").
+// A row of Mapdata.byaml as the object at 0x0070C8E0 keeps it (32 bytes on the 3DS; docs/sound.md, "Room music"), as
+// 0x001BAABC makes it: no group, the three texts empty. The texts point into the file's bytes, which the resource root
+// keeps.
 struct MapRow {
-    uint32_t group = 0;   // +0x00: the sound group
+    static constexpr uint32_t k3dsSize = 0x20;
+    uint32_t group = 0;              // +0x00: the sound group
+    sead::SafeString name;           // +0x04 (its text at +0x08)
+    sead::SafeString description;    // +0x0C
+    sead::SafeString author;         // +0x14
+    uint32_t m1C = 0;                // +0x1C
 };
 
 // The rows of one room kind (0x16C bytes on the 3DS).
 struct MapKind {
-    int32_t m00 = 0;          // +0x00
+    // 0x001BAC90: `rows` rows made in the current heap (new[], its cookie the size 0x20 and the count) when it is above
+    // 0 and the heap has room; +0x00 is set to `rows` either way.
+    void allocate(int32_t rows);
+
+    int32_t m00 = 0;          // +0x00: the count asked for
     uint32_t count = 0;       // +0xE8
     MapRow* rows = nullptr;   // +0xEC
 };
@@ -78,6 +91,11 @@ struct Object0070C8E0 {
     // below 0 or not below the kind's +0x00 as 0; the first row when the number is not below the count. Null when
     // the kind has no rows.
     const MapRow* row(int32_t kind, int32_t number) const;
+    // 0x004AB7F0: World/Byaml/Mapdata.byaml loaded through the resource root (0x001E1EDC) and read: its "numeric" list
+    // gives each kind its count of rows (kind i the list's entry i), then each row of its "scene" list goes into its
+    // kind's row of its number (the first row when the number is not below the count). A row the reader cannot get
+    // ends the reading. docs/sound.md, "Room music".
+    void readMapdata();
 
     static Object0070C8E0* sInstance;   // 0x0070C8E0
 };

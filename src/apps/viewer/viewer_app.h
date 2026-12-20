@@ -32,8 +32,8 @@ struct HeadlessResult {
     unsigned long long steps = 0;
     int page = 0, pages = 0, focus = -1;
     std::string page_name, focus_name, shown_name, music, room_music;   // room_music: what --scene's room started ("" none)
-    bool have_music_counts = false;       // --music-counts: scenes, found, with_conditions, not_found, no_choice, null_entry, not_in_archive
-    int music_counts[7] = {0, 0, 0, 0, 0, 0, 0};
+    bool have_music_counts = false;       // --music-counts: scenes, found, no_choice
+    int music_counts[3] = {0, 0, 0};
     unsigned long long audio_frames = 0;
     int audio_peak = 0;
     int pictures = 0;

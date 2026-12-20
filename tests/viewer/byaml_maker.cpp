@@ -45,17 +45,3 @@ Blob make_map_course() {
 Blob make_map_stage_a() { return stage_of({maiamai_at(2, 1, 2), placed("somewhere", 1, 0, 50, 50), maiamai_at(3, 3, -4)}); }
 Blob make_map_stage_b() { return stage_of({maiamai_at(1, 4, 6)}); }
 
-static ByamlNode scene_row(const char* name, int kind, int sub, int group) {
-    return A({S(name), S("made up"), I(kind), I(sub), S("nobody"), I(group)});
-}
-
-Blob make_mapdata() {
-    return build(H({{"numeric", A({I(1), I(1)})},
-                    {"scene", A({scene_row("RoomA", 0, 0, 4), scene_row("RoomB", 2, 0, 1), scene_row("RoomC", 3, 0, 0), scene_row("RoomD", 7, 0, 0),
-                                 scene_row("RoomE", 0, 1, 5), scene_row("RoomGone", 0, 2, 4), A({S("Short"), S("row"), I(1)}),
-                                 A({S("Long"), S("row"), I(0), I(0), S("n"), I(0), I(9)}), A({S("Odd"), S("row"), I(0), I(0), S("n"), S("x")})})}}));
-}
-
-Blob make_mapdata_without_scenes() {
-    return build(H({{"numeric", A({I(1)})}}));
-}

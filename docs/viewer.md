@@ -94,8 +94,8 @@ the loudest sample. The script is one press a line, `<frame> <button>`, the butt
 
 ## Tests
 
-`tests/viewer/viewer_tests.cpp`, through the ledger as `viewer_pages`, `_focus`, `_refusals`, `_music`, `_headless`, `_args`, `_text` and `_room_music_tables`, `_room_music_choose`, `_room_music_rows`, `_room_music_viewer` (the room music, on made-up code tables, rows and sounds) (labels, parts, markers and the language fallback, on a made-up message file and map) (and `datapath_finder`, `datapath_binary_clean` for the data-file lookup). Every dump is made up
-in the test (`tests/viewer/maker.h`: a made-up RomFS with one page archive of one layout, and a sound archive with one stream, one wave and one
+`tests/viewer/viewer_tests.cpp`, through the ledger as `viewer_pages`, `_focus`, `_refusals`, `_music`, `_headless`, `_args`, `_text` and `_room_music` (the room's music over the player's own dump: ALBW_DUMP and ALBW_CODE_BIN) (labels, parts, markers and the language fallback, on a made-up message file and map) (and `datapath_finder`, `datapath_binary_clean` for the data-file lookup). Every dump is made up
+in the test but the room music's (`tests/viewer/maker.h`: a made-up RomFS with one page archive of one layout, and a sound archive with one stream, one wave and one
 sequence, built by the sound tests' own builders), so no game byte is in the repo. They check the page order and wrapping, the highlight and the
 d-pad, the name overlay, the refusals (missing, damaged and wrong dumps, a damaged layout skipped), the music (refused without sound tables, a
 stream heard, the audio cadence), and the headless run end to end (frame and step counts, scripted input, pictures written).
@@ -115,7 +115,24 @@ The pad changes the HUD's values so every state can be seen (with `--menu`, thes
 stage's static models and Link, through the game's camera, drawn once and kept. A room that cannot be drawn falls back to the stand-in color with a
 note on the terminal. `docs/scene.md` says how a room is chosen, what is left out and what is a stand-in.
 
-The room also **plays its music**: the viewer looks the stage up in `Mapdata.byaml`, runs the game's choice (docs/sound.md, "Room music") with the event flags
-of `shared/room_music.toml` (all off: the first visit) and starts the sound through the sound player. A room that chooses nothing, a stage that is not in the
-list or a name the sound archive lacks plays nothing and says so on the terminal. The headless summary adds a line, `room music: <name>` or `none`.
-`--music-counts` (developers) prints, instead, how many scenes of the dump choose a name, ask about flags or choose nothing.
+### The room's music
+
+The room also **plays its music**, the name the game's own code chooses for it (`0x005382AC`, docs/sound.md, "The room's music, ported"), started
+through the sound player. A room the game chooses nothing for, or a stage that is not in the game's Mapdata, plays nothing and says so on the terminal. The
+headless summary adds a line, `room music: <name>` or `none`. `--music-counts` (developers) prints, instead, how many scenes of the dump that have an
+archive choose a name and how many choose none.
+
+The choice is asked of the game's own objects, stood up once per run over the player's dump (`src/apps/viewer/game_side.h`):
+
+- main's start-up as the game program runs it (`albw::runStartUp`, `0x00100F68` to the framework's run): the heaps, the resource root, the sound system;
+- the audio task's prepare (`0x004A081C`), which opens the sound archive, in a 6 MB task heap (`0x600000`, from `0x00588054`) made as the task manager
+  makes one (`0x0049CEC8`) in the first root heap; its parameter the sound system's links, as the root task presets it;
+- `Mapdata.byaml` read into the Mapdata object at `0x0070C8E0` by the game's own reader (`0x004AB7F0`, docs/assets.md, "The game's own reader");
+- the save object at `0x0070B728` with **a new file's flags: all clear.** A new game clears the slot's flags (`SaveSlot::newGame` `0x001DF478`, at
+  `0x001DF564`), the save object is made with its flags cleared (`0x004CD6EC`, at `0x004CD780`) and the load copies the slot's into it (`0x004C3A70`,
+  at `0x004C3AC8`), so a fresh file has none set;
+- no Link and no race object: the choice tests both for null before every read of them and takes the ways with none (docs/sound.md, "The room's music,
+  ported").
+
+The game's side does not play: the viewer's own player does. The sound library tests (`tests/audio/game_sound_library_tests.cpp`) stand up only main's
+start-up on the SDK's stand-ins and open the library themselves, so they keep their own two lines rather than this helper.

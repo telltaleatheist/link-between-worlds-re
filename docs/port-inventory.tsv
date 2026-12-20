@@ -4249,9 +4249,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001BAA0C	44	honest	src/work7/gpt17/func_00273CC8.cpp	unknown	no evidence				layout
 001BAA38	88	unmatched		unknown	no evidence				
 001BAA90	44	honest	src/work7/gpt17/func_00273CC8.cpp	unknown	no evidence				layout
-001BAABC	56	honest	src/work8/lead/matched_1020/001BAABC.cpp	unknown	no evidence				layout
+001BAABC	56	honest	src/work8/lead/matched_1020/001BAABC.cpp	unknown	no evidence	src/game/common/world_objects.h albw::MapRow (its constructor)	startup_byaml; viewer_room_music		layout
 001BAAF4	412	unmatched		unknown	no evidence				
-001BAC90	104	unmatched		unknown	no evidence				
+001BAC90	104	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::MapKind::allocate	startup_byaml; viewer_room_music		
 001BACF8	8	honest	src/work8/nm1/fh_001BACF8.cpp	unknown	no evidence				layout
 001BAD00	76	unmatched		unknown	no evidence				
 001BAD4C	2520	unmatched		unknown	no evidence				
@@ -9797,8 +9797,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003242F8	176	unmatched		enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C				
 003243A8	616	unmatched		enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C				
 00324610	76	unmatched		enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C				
-0032465C	224	unmatched		enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C				
-0032473C	384	unmatched		enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C				
+0032465C	224	unmatched		enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C	src/game/common/byaml_iter.cpp albw::ByamlIter::isValidHeader	startup_byaml		
+0032473C	384	unmatched		enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C	src/game/common/byaml_iter.cpp albw::ByamlIter::isValidStringTable	startup_byaml		
 003248BC	52	hack	src/work8/permuter_match/003248BC.cpp	enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C				
 003248F0	8	honest	src/work5/templater/gen/func_003248F0.cpp	enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C				layout
 003248F8	68	unmatched		enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C				
@@ -12357,7 +12357,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003C50D0	1332	unmatched		enemies	string: EnemyShadowLinkStateBoomerang (1)				
 003C5604	9148	unmatched		unknown	no evidence			2276	
 003C79C0	96	honest	src/work7/ds4/f_3C79C0.cpp	sdk/system	sdk: albw-native area 'fs'				layout
-003C7A20	80	honest	src/work7/ds4/f_3C7A20.cpp	engine	sdk: albw-native area 'framework'				layout
+003C7A20	80	honest	src/work7/ds4/f_3C7A20.cpp	engine	sdk: albw-native area 'framework'	src/game/common/byaml_iter.cpp albw::ByamlIter::ByamlIter(file)	startup_byaml		layout
 003C7A70	16	honest	src/work7/ds7/hid_st00.cpp	engine	sdk: albw-native area 'framework'	src/work7/ds7/hid_st00.cpp (upstream source, built natively)	upstream_engine_1		free
 003C7A80	24	honest	src/work7/gpt18/func_003C7A80_nw.cpp	unknown	no evidence				free
 003C7A98	24	honest	src/work7/gpt18/func_003C7A98_nw.cpp	unknown	no evidence				free
@@ -16778,7 +16778,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004AB5F8	176	honest	src/work8/lead/matched_1020/004AB5F8_replace_pragma1126.c	unknown	no evidence				casts
 004AB6A8	96	unmatched		unknown	no evidence				
 004AB708	232	unmatched		unknown	no evidence				
-004AB7F0	680	unmatched		unknown	no evidence				
+004AB7F0	680	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::readMapdata	startup_byaml; viewer_room_music		
 004ABA98	1384	unmatched		world	callers: all 2 callers are world				
 004AC000	2028	unmatched		unknown	no evidence				
 004AC7EC	104	honest	src/work8/audit_reloc/fix/src/004AC7EC.cpp	unknown	no evidence				layout
@@ -20282,24 +20282,24 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00560AB8	456	unmatched		player	sandwich: 4 unlabelled between 00560900 and 00560CB4				
 00560C80	52	honest	src/work7/gpt29/func_00560C80.cpp	player	sandwich: 4 unlabelled between 00560900 and 00560CB4				layout
 00560CB4	20	honest	src/work5/templater/gen/func_00560CB4.cpp	player	vtable: 59 labelled in its table(s) agree	src/work5/templater/gen/func_00560CB4.cpp (upstream source, built natively)	upstream_player_5		free
-00560CC8	140	unmatched		unknown	no evidence				
-00560D54	68	honest	src/work8/lead/matched_1020/00560D54_replace_pragma1126.c	unknown	no evidence				casts
-00560D98	88	honest	src/work8/H10/func_00560D98.cpp	unknown	no evidence				layout
-00560DF0	108	honest	src/work8/H3/func_00560DF0.cpp	unknown	no evidence				layout
-00560E5C	24	no_source		unknown	no evidence				
+00560CC8	140	unmatched		unknown	no evidence	src/game/common/byaml_iter.cpp hashFind	startup_byaml		
+00560D54	68	honest	src/work8/lead/matched_1020/00560D54_replace_pragma1126.c	unknown	no evidence	src/game/common/byaml_iter.cpp hashEntry	startup_byaml		casts
+00560D98	88	honest	src/work8/H10/func_00560D98.cpp	unknown	no evidence	src/game/common/byaml_iter.cpp arrayEntry	startup_byaml		layout
+00560DF0	108	honest	src/work8/H3/func_00560DF0.cpp	unknown	no evidence	src/game/common/byaml_iter.cpp keyIndex	startup_byaml		layout
+00560E5C	24	no_source		unknown	no evidence	src/game/common/byaml_iter.cpp stringAt	startup_byaml		
 00560E74	60	honest	src/work7/ds7/probe_batch5.cpp	unknown	no evidence				free
 00560EB0	72	honest	src/work8/H8/func_00560EB0.cpp	unknown	no evidence				free
-00560EF8	108	hack	src/work8/perm_server/00560EF8_match.cpp	unknown	no evidence				free
+00560EF8	108	hack	src/work8/perm_server/00560EF8_match.cpp	unknown	no evidence	src/game/common/byaml_iter.cpp albw::ByamlIter::tryGetIterByKey	startup_byaml		free
 00560F64	60	honest	src/work7/ds7/probe_batch5.cpp	unknown	no evidence				free
-00560FA0	60	honest	src/work8/audit_reloc/fix/src/00560FA0.cpp	unknown	no evidence				free
-00560FDC	132	unmatched		unknown	no evidence				
+00560FA0	60	honest	src/work8/audit_reloc/fix/src/00560FA0.cpp	unknown	no evidence	src/game/common/byaml_iter.cpp albw::ByamlIter::tryGetIntByIndex	startup_byaml		free
+00560FDC	132	unmatched		unknown	no evidence	src/game/common/byaml_iter.cpp albw::ByamlIter::getByKey	startup_byaml		
 00561060	72	honest	src/work8/H5/func_00561060.cpp	unknown	no evidence				free
-005610A8	108	hack	src/work8/perm_server/005610A8_match.cpp	unknown	no evidence				free
+005610A8	108	hack	src/work8/perm_server/005610A8_match.cpp	unknown	no evidence	src/game/common/byaml_iter.cpp albw::ByamlIter::tryGetIterByIndex	startup_byaml		free
 00561114	112	unmatched		unknown	no evidence				
 00561184	60	honest	src/work8/audit_reloc/fix/src/00561184.cpp	unknown	no evidence				free
-005611C0	108	unmatched		unknown	no evidence				
-0056122C	96	unmatched		unknown	no evidence				
-0056128C	44	honest	src/work7/gpt29/func_0056128C.cpp	unknown	no evidence				layout
+005611C0	108	unmatched		unknown	no evidence	src/game/common/byaml_iter.cpp albw::ByamlIter::getByIndex	startup_byaml		
+0056122C	96	unmatched		unknown	no evidence	src/game/common/byaml_iter.cpp albw::ByamlIter::tryGetStringByIndex	startup_byaml		
+0056128C	44	honest	src/work7/gpt29/func_0056128C.cpp	unknown	no evidence	src/game/common/byaml_iter.cpp albw::ByamlIter::getSize	startup_byaml		layout
 005612B8	44	honest	src/work7/gpt21/func_005612B8.cpp	unknown	no evidence				free
 005612E4	40	honest	src/work8/lead/matched_1020/005612E4_replace_missing_1211.c	unknown	no evidence	src/work8/lead/matched_1020/005612E4_replace_missing_1211.c (upstream source, built natively)	upstream_unknown_16		free
 0056130C	40	honest	src/work7/gpt21/func_0056130C.cpp	unknown	no evidence				layout
