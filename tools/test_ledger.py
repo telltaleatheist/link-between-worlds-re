@@ -27,6 +27,7 @@ the repo's own file is meant (a private ledger makes every test look unrun, and 
 Adapted from the MechCommander rebuild's ledger (the same rules; Python tests instead of a Ninja build).
 """
 import argparse
+import collections
 import datetime
 import hashlib
 import json
@@ -47,6 +48,12 @@ except ImportError:
 TOOL_ROOT = Path(__file__).resolve().parent.parent
 RUNNER = 'tests/differential/run_tests.py'
 HARNESS_DIRS = ('tests/differential', 'tests/native')
+# Harness files that are not in any fingerprint. run_capped.py only watches a run and kills it: the runner gets the
+# ledger's output, environment, folder and arguments unchanged, and run_capped prints nothing but `run_capped:` lines,
+# which RESULT_LINE never reads. So a change to it can make a run fail (killed, or a non-zero exit) but never make a
+# failing test read `ok`; it does not reach what a test checks, and changing it does not send every test back to
+# "not run". A change that breaks those conditions (filtering the output, setting the environment) puts it back here.
+NOT_FINGERPRINTED = {'tests/differential/run_capped.py'}
 RESULT_LINE = re.compile(r'^(ok|FAIL)\s+(\S+)\s*$')
 LONG_RUN_SECS = 30 * 60
 
@@ -96,29 +103,116 @@ def code_bin_sha1(root):
     return hashlib.sha1(p.read_bytes()).hexdigest()
 
 
-def harness_hash(root, test_modules):
-    """The shared part: every file of the harness folders except the tests' own modules, the ledger left out."""
+class WorkTree:
+    """The files a fingerprint reads, from the checkout as it is."""
+
+    def __init__(self, root):
+        self.root = root
+
+    def harness(self):
+        """{path: bytes} of every file in the harness folders (no __pycache__, no dot files)."""
+        out = {}
+        for d in HARNESS_DIRS:
+            for p in (self.root / d).rglob('*'):
+                if p.is_file() and '__pycache__' not in p.parts and not p.name.startswith('.'):
+                    out[p.relative_to(self.root).as_posix()] = p.read_bytes()
+        return out
+
+    def read(self, rel):
+        p = self.root / rel
+        return p.read_bytes() if p.is_file() else None
+
+    def close(self):
+        pass
+
+
+class CommitTree:
+    """The same files as a commit has them, read through git; a path inside a submodule is read from the submodule's
+    own repository at the commit the superproject pins (None when that commit or file is not there). Reads go
+    through one `git cat-file --batch` per repository and are kept by path, since tests share most of their sources."""
+
+    def __init__(self, root, commit):
+        self.root, self.commit = root, commit
+        mods = subprocess.run(['git', '-C', str(root), 'config', '--blob', '%s:.gitmodules' % commit, '--get-regexp', r'\.path$'],
+                              capture_output=True, text=True).stdout
+        self.pins = {}
+        for line in mods.splitlines():
+            if ' ' in line:
+                sub = line.split(None, 1)[1].strip()
+                self.pins[sub] = subprocess.run(['git', '-C', str(root), 'rev-parse', '%s:%s' % (commit, sub)],
+                                                capture_output=True, text=True).stdout.strip()
+        self.cats, self.cache = {}, {}
+
+    def _blob(self, repo, spec):
+        cat = self.cats.get(repo)
+        if cat is None:
+            cat = self.cats[repo] = subprocess.Popen(['git', '-C', str(repo), 'cat-file', '--batch'],
+                                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        cat.stdin.write(spec.encode() + b'\n')
+        cat.stdin.flush()
+        head = cat.stdout.readline().split()
+        if len(head) != 3 or head[1] != b'blob':
+            return None
+        data = cat.stdout.read(int(head[2]))
+        cat.stdout.read(1)
+        return data
+
+    def close(self):
+        for cat in self.cats.values():
+            cat.stdin.close()
+            cat.wait()
+        self.cats = {}
+
+    def harness(self):
+        out = {}
+        names = subprocess.run(['git', '-C', str(self.root), 'ls-tree', '-r', '--name-only', self.commit, '--', *HARNESS_DIRS],
+                               capture_output=True, text=True).stdout.splitlines()
+        for rel in names:
+            if '__pycache__' not in rel.split('/') and not rel.rsplit('/', 1)[-1].startswith('.'):
+                out[rel] = self.read(rel)
+        return out
+
+    def read(self, rel):
+        if rel not in self.cache:
+            sub = next((m for m in self.pins if rel.startswith(m + '/')), None)
+            if sub is None:
+                self.cache[rel] = self._blob(self.root, '%s:%s' % (self.commit, rel))
+            else:
+                pinned = self.pins[sub]
+                self.cache[rel] = self._blob(self.root / sub, '%s:%s' % (pinned, rel[len(sub) + 1:])) if pinned else None
+        return self.cache[rel]
+
+
+def harness_hash(files, test_modules, leave_out=NOT_FINGERPRINTED):
+    """The shared part: every file of the harness folders except the tests' own modules and leave_out (by default
+    NOT_FINGERPRINTED), the ledger left out."""
     h = hashlib.sha256()
-    for d in HARNESS_DIRS:
-        base = root / d
-        for f in sorted(p for p in base.rglob('*') if p.is_file() and '__pycache__' not in p.parts
-                        and p.name not in test_modules and not p.name.startswith('.')):
-            h.update(('%s\t%s\n' % (f.relative_to(root).as_posix(), sha(f.read_bytes()))).encode())
+    # The order the hash has always used: folder by folder in HARNESS_DIRS order, then as paths (not as strings).
+    def order(item):
+        rel = item[0]
+        return (next((i for i, d in enumerate(HARNESS_DIRS) if rel.startswith(d + '/')), len(HARNESS_DIRS)), Path(rel))
+    for rel, data in sorted(files.harness().items(), key=order):
+        if rel.rsplit('/', 1)[-1] not in test_modules and rel not in leave_out:
+            h.update(('%s\t%s\n' % (rel, sha(data))).encode())
     return h.hexdigest()
 
 
-def fingerprints(root, tests):
+def test_files(t):
+    return [(Path(HARNESS_DIRS[0]) / t['module']).as_posix()] + [Path(f).as_posix() for f in sorted(t['sources'])]
+
+
+def fingerprints(root, tests, files=None, leave_out=NOT_FINGERPRINTED):
+    files = files or WorkTree(root)
     common = hashlib.sha256()
     common.update(tool_versions(root).encode())
     common.update(('code.bin %s\n' % code_bin_sha1(root)).encode())
-    common.update(harness_hash(root, {t['module'] for t in tests.values()}).encode())
+    common.update(harness_hash(files, {t['module'] for t in tests.values()}, leave_out).encode())
     out = {}
     for name, t in tests.items():
         h = hashlib.sha256(common.digest())
-        files = [Path(HARNESS_DIRS[0]) / t['module']] + [Path(s) for s in sorted(t['sources'])]
-        for f in files:
-            p = root / f
-            h.update(('%s\t%s\n' % (f.as_posix(), sha(p.read_bytes()) if p.is_file() else '<missing>')).encode())
+        for f in test_files(t):
+            data = files.read(f)
+            h.update(('%s\t%s\n' % (f, sha(data) if data is not None else '<missing>')).encode())
         out[name] = h.hexdigest()[:20]
     return out
 
@@ -197,7 +291,8 @@ def cmd_status(args, root):
     for t in requested:
         r = last_results(rows, t, fps[t])
         if r and r['result'] == 'ok':
-            print('  %s: passed on this code %s (fingerprint %s)' % (t, r['time'], fps[t]))
+            print('  %s: passed on this code %s (fingerprint %s)%s' % (t, r['time'], fps[t],
+                  ' (carried from %s)' % r.get('from', '?') if r.get('carried') else ''))
         elif r:
             print('  %s: FAILED on this code %s' % (t, r['time']))
         else:
@@ -287,6 +382,56 @@ def cmd_run(args, root):
     return 1 if failed or missing or code else 0
 
 
+# carry: the one-time move of passes across ALBW-201, when run_capped.py left the fingerprints. Leaving it out
+# changed the harness hash, so every fingerprint changed while nothing a test checks did. This is not a way to skip
+# reruns: it refuses unless the ONLY difference in the harness between the two commits is run_capped.py (the file
+# NOT_FINGERPRINTED names), and per test unless its module and every source read the same at both. Tool versions and
+# code.bin are the machine's now on both sides, so a pass recorded under others is simply not found. Only a pass is
+# carried (never a FAIL, never a test with no result), each carried row is marked `carried` with --reason and the
+# commit it came from, and status shows it as carried.
+def carry(root, base, reason, repo, dry_run=False):
+    if not reason:
+        die('carry needs --reason (it goes on every carried row)')
+    old_tree, new_tree = CommitTree(root, base), WorkTree(root)
+    tests = list_tests(root)
+    modules = {t['module'] for t in tests.values()}
+    old_h = {k: v for k, v in old_tree.harness().items() if k.rsplit('/', 1)[-1] not in modules}
+    new_h = {k: v for k, v in new_tree.harness().items() if k.rsplit('/', 1)[-1] not in modules}
+    differ = sorted(k for k in set(old_h) | set(new_h) if old_h.get(k) != new_h.get(k))
+    if differ != sorted(NOT_FINGERPRINTED):
+        die('carry refused: the harness must differ from %s only in %s, and it differs in: %s'
+            % (base, ', '.join(sorted(NOT_FINGERPRINTED)), ', '.join(differ) or 'nothing'))
+    old_fps = fingerprints(root, tests, old_tree, leave_out=set())
+    new_fps = fingerprints(root, tests)
+    rows = read_ledger(ledger_path(root))
+    commit = git(root, 'rev-parse', '--short=12', 'HEAD')
+    now = datetime.datetime.now().astimezone().isoformat(timespec='seconds')
+    out, counts = [], collections.Counter()
+    for name in sorted(tests):
+        changed = [f for f in dict.fromkeys(test_files(tests[name])) if old_tree.read(f) != new_tree.read(f)]
+        if changed:
+            counts['refused'] += 1
+            print('  %s: refused, changed since %s: %s' % (name, base, ', '.join(changed)))
+            continue
+        if (last_results(rows, name, new_fps[name]) or {}).get('result') == 'ok':
+            counts['already passed'] += 1
+            continue
+        r = last_results(rows, name, old_fps[name])
+        if not r or r.get('result') != 'ok':
+            counts['no pass to carry'] += 1
+            print('  %s: not carried: %s on %s' % (name, 'FAILED' if r else 'no result', base))
+            continue
+        out.append({'test': name, 'repo': repo, 'fingerprint': new_fps[name], 'result': 'ok', 'time': now, 'commit': commit,
+                    'carried': True, 'from': base, 'from_fingerprint': old_fps[name], 'reason': reason})
+        counts['carried'] += 1
+    old_tree.close()
+    if not dry_run:
+        append_ledger(ledger_path(root), out)
+    print('test_ledger: carry from %s%s: %s' % (base, ' (dry run: nothing written)' if dry_run else '',
+                                               ', '.join('%d %s' % (n, k) for k, n in sorted(counts.items()))))
+    return 0
+
+
 # The self-test: a small project with the same layout, two tests, a runner that prints the same lines.
 SELF_RUNNER = r'''import json, os, sys
 from pathlib import Path
@@ -305,6 +450,89 @@ for n, (m, s) in sorted(TESTS.items()):
     bad += not ok
 sys.exit(1 if bad else 0)
 '''
+
+
+def carry_selftest(tmp, check):
+    """carry on a small git project: commit A, then B differing only in run_capped.py; a source changed, or another
+    harness file changed, is refused."""
+    root = tmp / 'proj2'
+    for d in ('tests/differential', 'tests/native', 'src', 'tools'):
+        (root / d).mkdir(parents=True)
+    here = Path(__file__).resolve()
+    shutil.copy(here.parent.parent / 'tests/differential/run_capped.py', root / 'tests/differential/run_capped.py')
+    shutil.copy(here, root / 'tools/test_ledger.py')
+    (root / RUNNER).write_text(SELF_RUNNER)
+    for n in ('test_a.py', 'test_b.py'):
+        (root / 'tests/differential' / n).write_text('# test\n')
+    (root / 'src/a.txt').write_text('1\n')
+    (root / 'src/b.txt').write_text('1\n')
+    (root / 'tests/native/h.cpp').write_text('// harness\n')
+    fake = tmp / 'code2.bin'
+    fake.write_bytes(b'original')
+    ledger = tmp / 'ledger2.jsonl'
+    env = dict(os.environ, ALBW_TEST_LEDGER=str(ledger), ALBW_CODE_BIN=str(fake), GIT_CONFIG_GLOBAL=os.devnull,
+               GIT_AUTHOR_NAME='t', GIT_AUTHOR_EMAIL='t@t', GIT_COMMITTER_NAME='t', GIT_COMMITTER_EMAIL='t@t')
+
+    def g(*a):
+        return subprocess.run(['git', '-C', str(root), *a], capture_output=True, text=True, env=env).stdout.strip()
+
+    def commit(msg):
+        g('add', '-A')
+        g('commit', '-q', '-m', msg)
+        return g('rev-parse', 'HEAD')
+
+    g('init', '-q')
+    a = commit('A')
+    me = [sys.executable, str(root / 'tools/test_ledger.py')]
+
+    def run(*args):
+        return subprocess.run(me + list(args), capture_output=True, text=True, cwd=str(root), env=env)
+
+    # The passes A had, as the code before ALBW-201 fingerprinted them (run_capped.py in the harness hash): alpha
+    # passed, beta failed.
+    tests = {'alpha': {'module': 'test_a.py', 'sources': ['src/a.txt']}, 'beta': {'module': 'test_b.py', 'sources': ['src/b.txt']}}
+    saved = os.environ.get('ALBW_CODE_BIN')
+    os.environ['ALBW_CODE_BIN'] = str(fake)
+    try:
+        old = fingerprints(root, tests, leave_out=set())
+    finally:
+        if saved is None:
+            del os.environ['ALBW_CODE_BIN']
+        else:
+            os.environ['ALBW_CODE_BIN'] = saved
+    append_ledger(ledger, [{'test': 'alpha', 'repo': 'proj2', 'fingerprint': old['alpha'], 'result': 'ok', 'time': 'x', 'commit': a},
+                           {'test': 'beta', 'repo': 'proj2', 'fingerprint': old['beta'], 'result': 'FAIL', 'time': 'x', 'commit': a}])
+    with open(root / 'tests/differential/run_capped.py', 'a') as f:
+        f.write('# changed\n')
+    commit('B: run_capped only')
+    r = run('carry', '--from', a)
+    check('carry needs a --reason', r.returncode == 2 and '--reason' in r.stderr, r.stderr)
+    r = run('carry', '--from', a, '--reason', 'selftest', '--dry-run')
+    check('a dry run writes nothing', r.returncode == 0 and 'dry run' in r.stdout and '"carried"' not in ledger.read_text(), r.stdout)
+    r = run('carry', '--from', a, '--reason', 'selftest')
+    rows = [json.loads(l) for l in ledger.read_text().splitlines()]
+    carried = [x for x in rows if x.get('carried')]
+    check('carry moves a pass across a run_capped.py change, marked carried with its reason and commit',
+          r.returncode == 0 and len(carried) == 1 and carried[0]['test'] == 'alpha' and carried[0]['from'] == a
+          and carried[0]['reason'] == 'selftest' and carried[0]['result'] == 'ok', r.stdout + r.stderr)
+    check('carry never carries a FAIL', 'beta: not carried: FAILED' in r.stdout and not any(x['test'] == 'beta' for x in carried), r.stdout)
+    r = run('status')
+    check('status shows a carried pass as carried', 'alpha: passed on this code' in r.stdout and '(carried from %s)' % a in r.stdout, r.stdout)
+    r = run('carry', '--from', a, '--reason', 'selftest again')
+    check('a test already passed is not carried twice', len([l for l in ledger.read_text().splitlines() if '"carried"' in l]) == 1, r.stdout)
+    ledger.write_text('')
+    r = run('carry', '--from', a, '--reason', 'selftest')
+    check('a test with no result is not carried', 'alpha: not carried: no result' in r.stdout and not ledger.read_text().strip(), r.stdout)
+    append_ledger(ledger, [{'test': 'alpha', 'repo': 'proj2', 'fingerprint': old['alpha'], 'result': 'ok', 'time': 'x', 'commit': a}])
+    (root / 'src/a.txt').write_text('2\n')
+    commit('C: a source')
+    r = run('carry', '--from', a, '--reason', 'selftest')
+    check('a test whose source changed is refused, by name', 'alpha: refused, changed since' in r.stdout and 'src/a.txt' in r.stdout
+          and '"carried"' not in ledger.read_text(), r.stdout + r.stderr)
+    (root / 'tests/native/h.cpp').write_text('// harness 2\n')
+    commit('D: another harness file')
+    r = run('carry', '--from', a, '--reason', 'selftest')
+    check('carry refuses outright when another harness file changed', r.returncode == 2 and 'tests/native/h.cpp' in r.stderr, r.stderr)
 
 
 def selftest():
@@ -360,6 +588,11 @@ def selftest():
         r = run('run', '--tests', 'alpha,beta')
         check('the same code is not run again', r.returncode == 0 and len(lines()) == 2 and 'nothing run' in r.stdout,
               r.stdout)
+        with open(root / 'tests/differential/run_capped.py', 'a') as f:
+            f.write('# a change to the cap wrapper\n')
+        r = run('run', '--tests', 'alpha,beta')
+        check('a change to run_capped.py reruns nothing (it only watches and kills)',
+              r.returncode == 0 and len(lines()) == 2 and 'nothing run' in r.stdout, r.stdout)
         (root / 'src/b.txt').write_text('2\n')
         r = run('run', '--tests', 'alpha,beta')
         check('a changed source reruns only the test that reaches it',
@@ -396,6 +629,7 @@ def selftest():
         r = run('status', '--tests', 'alpha,beta')
         check('status says what passed on this code and what did not', r.returncode == 0 and
               'beta: passed' in r.stdout and 'alpha: not run' in r.stdout, r.stdout)
+        carry_selftest(tmp, check)
         print('selftest: %d of %d passed' % (sum(checks), len(checks)))
         return 0 if all(checks) else 1
     finally:
@@ -417,10 +651,19 @@ def main():
                            help='use the repo\'s own ledger when ALBW_TEST_LEDGER is not set (otherwise the run is refused)')
             p.add_argument('--mem-gb', type=float, default=4)
             p.add_argument('--secs', type=float, default=1800)
+    p = sub.add_parser('carry', help='one time, for ALBW-201: carry passes across run_capped.py leaving the fingerprints')
+    p.add_argument('--from', dest='base', required=True, help='the commit whose passes are carried (main before ALBW-201)')
+    p.add_argument('--reason', help='written on every carried row (required)')
+    p.add_argument('--repo', help='the repo name for the ledger (default: the checkout\'s folder)')
+    p.add_argument('--dry-run', action='store_true', help='say what would be carried, write nothing')
     sub.add_parser('selftest')
     args = ap.parse_args()
     if args.cmd == 'selftest':
         return selftest()
+    if args.cmd == 'carry':
+        announce(TOOL_ROOT)
+        base = git(TOOL_ROOT, 'rev-parse', '--verify', args.base + '^{commit}') or die('not a commit: %s' % args.base)
+        return carry(TOOL_ROOT, base, (args.reason or '').strip(), repo_name(TOOL_ROOT, args.repo), args.dry_run)
     return cmd_run(args, TOOL_ROOT) if args.cmd == 'run' else cmd_status(args, TOOL_ROOT)
 
 

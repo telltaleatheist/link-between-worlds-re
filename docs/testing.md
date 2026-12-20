@@ -65,7 +65,11 @@ It is the test program's replacement only, on only while that operation runs; th
   sources and only it reruns; change the harness and all do.
 - A run without `--tests` (everything), `--force`, and a run the ledger estimates at 30 minutes or more each need a
   `--reason`, written on the ledger's lines.
-- Every run is capped (`--mem-gb`, default 4, and `--secs`, default 1800) by `tests/differential/run_capped.py`.
+- Every run is capped (`--mem-gb`, default 4, and `--secs`, default 1800) by `tests/differential/run_capped.py`. The cap
+  counts the run's whole family: its process group, every descendant (a process that starts a session of its own, as
+  REA does with Ghidra's JVM, included) and anything it left behind that is still the same process, and kills all of it
+  past a limit or when the run ends. It only watches and kills, so the ledger leaves it out of the fingerprints
+  (`NOT_FINGERPRINTED` in `tools/test_ledger.py` says why): a change to it reruns its own test, not every test.
 - The ledger is `$ALBW_TEST_LEDGER` (one file shared by all checkouts on a machine), else `build/test-ledger.jsonl`. Every
   `run` and `status` prints `ledger: <path>` on its first line. `run` is refused without `ALBW_TEST_LEDGER` unless
   `--local-ledger` is given (for a throwaway checkout), because a private ledger makes tests that already passed look unrun;
@@ -82,6 +86,8 @@ It is the test program's replacement only, on only while that operation runs; th
   sending and puts its last line in the report; the lead runs it before merging. `fail` stops the merge, `look` lines
   are read. It needs the same environment as `status`, plus `MERGE_CHECK_PRIVATE_WORDS`: a file outside the repository
   with the machine and volume names to refuse, one a line. Its per-game settings are flags, for another game's repository.
+  The ledger check copies the submodules from the checkout it runs in, so run it where `git submodule status` shows them
+  initialized (the main checkout, or a worktree set up as note #895 says); elsewhere it fails with "not initialized".
 
 Every new test is shown to fail: break the source it compares, see the failing checks, restore from a saved copy, touch
 it, and see the ledger find the restored code's earlier pass.
