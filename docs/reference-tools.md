@@ -13,6 +13,7 @@ python3 tools/ref.py 00394E74 --source   # + upstream's source text
 python3 tools/ref.py 00394E74 --disasm   # + the machine code (reads code.bin, prints to the screen)
 python3 tools/ref.py 00394E74 --decompile   # + REA's decompile (needs a running REA session, below)
 python3 tools/ref.py 00394E74 --xrefs       # + every reference to it in REA's analysis
+python3 tools/ref.py 00394E74 --footprint   # + everything it reads, writes, calls and returns (our REA build, below)
 python3 tools/ref.py 00394E74 --json     # for other tools
 ```
 
@@ -28,8 +29,27 @@ question takes under a second:
 
 ```
 python3 tools/rea_session.py serve                       # its settings from tools/rea.local.toml
-python3 tools/rea_session.py decompile 004ECA48           # also: xrefs, callers, callees, stop
+python3 tools/rea_session.py decompile 004ECA48           # also: xrefs, callers, callees, footprint, stop
 ```
+
+**The footprint** (`--footprint`) is what a function needs set up before it runs alone in a test: the memory it reads
+and writes, by parameter path (`param_1+0x18`), stack slot (`stack-0x34`) or global, with the width, the values written
+and the instructions; the data references; the calls, with the argument registers' values at each; the values returned;
+the branches the decompiler proved dead (`dead`, with the branch never taken); and the branch conditions. Its first line
+is the count of instructions with a memory operand or a call whose accesses are NOT in it, then a summary; those
+instructions follow (`missing:`), to read in `--disasm`. `0` means every such instruction is accounted for, but
+aliasing and the callees' own effects never are. `--json` gives the whole of it.
+
+**Our REA build.** The footprint is in our build of REA, not in npm's: the local branch `albw/integration` of a REA checkout,
+installed in a prefix of its own beside npm's 7.2.0, with `rea` in `tools/rea.local.toml` pointing at its `bin/rea`.
+When the branch moves, rebuild it, then restart the session (`rea_session.py stop`, then `serve`):
+
+```
+(cd <rea checkout> && git switch albw/integration && npm ci && npm pack --pack-destination "$TMPDIR") && npm install -g --prefix <prefix> "$TMPDIR"/rea-agents-*.tgz && rm "$TMPDIR"/rea-agents-*.tgz
+```
+
+`npm pack` builds REA first. The branch is upstream's main from after the 7.2.0 release, which still says 7.1.0: the
+release's version bump and its release-tool fix are on the release tag alone, so `rea --version` prints 7.1.0.
 
 `serve` needs REA 7.2 (npm's `rea-agents`) on Node 24.22.1 or newer, Ghidra 12.2 (the official zip has no macOS
 decompiler: REA's installation guide builds it from the zip's source), a JDK 25 (macOS's `/usr/bin/java` is only a

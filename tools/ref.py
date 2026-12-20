@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """The dossier: everything we know about one function, in one place (docs/reference-tools.md).
 
-    python3 tools/ref.py 00394E74 [--json] [--source] [--disasm] [--decompile] [--xrefs]
+    python3 tools/ref.py 00394E74 [--json] [--source] [--disasm] [--decompile] [--xrefs] [--footprint]
 
 Read-only. It joins the tables of this repository (docs/port-inventory.tsv, docs/ported.tsv, shared/*.tsv), upstream's tree (extern/albw-decomp-ai,
 tools/upstream_root.py) and the Ghidra export's call graph (analysis-output/edges.txt, ALBW_ANALYSIS names its folder). It gathers and shows
 evidence and never writes code for the game (#837). Addresses and file names only: no game bytes are kept; --disasm reads the player's own code.bin
 (ALBW_CODE_BIN) at the moment it is asked and prints to the screen.
 
-The decompile and --xrefs come from REA's session (tools/rea_session.py serve, started once) when one is running. ALBW_REF_DECOMPILE, a command
+The decompile, --xrefs and --footprint come from REA's session (tools/rea_session.py serve, started once) when one is running. ALBW_REF_DECOMPILE, a command
 with {addr} in it, names another back end for the decompile instead. With neither, the dossier says so and --disasm is the fallback.
 """
 import argparse
@@ -309,7 +309,55 @@ def xrefs(addr):
     return (None if text is None else [a[2:].upper().rjust(8, "0") for a in text.split()]), how
 
 
-def render(d, show_source=False, disasm_text=None, decomp=None, refs=None):
+def footprint(addr):
+    """REA's footprint of the function (everything it reads, writes, calls and returns, coverage first), as (dict, how)."""
+    text, how = from_rea("footprint", addr)
+    return (None if text is None else json.loads(text)), how
+
+
+def _sites(row):
+    more = row["site_count"] - len(row["sites"])
+    return ", ".join(row["sites"]) + (" +%d" % more if more > 0 else "")
+
+
+def render_footprint(fp, how):
+    """The footprint as text: the count of instructions whose accesses it misses first, then what it found, then what it cannot say.
+    Ghidra's type names come as paths ('/int *'); the leading slash goes."""
+    if fp is None:
+        return ["-- footprint: %s --" % how]
+    cov = fp["coverage"]
+    L = ["-- footprint (%s): %d instructions' accesses NOT in it --" % (how, cov["uncovered_instruction_count"]), cov["summary"]]
+    L += ["  missing: %s  %s" % (u["address"], u["instruction"]) for u in cov["uncovered_instructions"]]
+    if cov["uncovered_omitted"]:
+        L.append("  missing: %d more" % cov["uncovered_omitted"])
+    L += ["param %d %s %s" % (p["ordinal"], p["data_type"].lstrip("/"), p["name"]) for p in fp["parameters"]]
+    for a in fp["accesses"]:
+        values = " <- %s" % ", ".join(a["values"]) if a["values"] else ""
+        L.append("%-10s %-28s %s bytes%s  (%s; at %s)" % (a["access"], a["address"], a["width"] if a["width"] is not None else "?",
+                                                         values, a["source"], _sites(a)))
+    for r in fp["data_references"]:
+        L.append("data %-10s %s%s%s  (at %s)" % (r["access"], r["address"], " " + r["name"] if r["name"] else "",
+                                                  " -> " + ", ".join(r["pointer_to"]) if r["pointer_to"] else "", _sites(r)))
+    for k in fp["calls"]:
+        L.append("call %-8s %s%s  (%s; at %s)" % (k["kind"], k["target"], " " + k["name"] if k["name"] else "", k["source"], _sites(k)))
+    for k in fp["call_arguments"]:
+        L.append("  args at %s: %s" % (k["site"], ", ".join("%s=%s" % (a["register"], a["value"]) for a in k["arguments"])))
+    if fp["call_arguments_omitted"]:
+        L.append("  args: %d more call sites" % fp["call_arguments_omitted"])
+    for r in fp["returns"]:
+        L.append("return at %s: %s=%s" % (r["site"], r["register"], r["value"]))
+    for b in fp["dead_branches"]:
+        into = "; ".join("%s %s (%s)" % (e["site"], e["instruction"] or "?", e["edge"]) for e in b["entered_from"])
+        L.append("dead %s..%s (%d instructions), never entered from: %s" % (b["start"], b["end"] or "?", b["instruction_count"], into or "removed blocks only"))
+    if fp["dead_branches_omitted"]:
+        L.append("dead: %d more blocks" % fp["dead_branches_omitted"])
+    L += ["branch at %s: %s" % (b["site"], b["condition"]) for b in fp["branches"]]
+    L += ["string %s %r  (at %s)" % (t["address"], t["value"], _sites(t)) for t in fp["strings"]]
+    L += ["unknown: " + u for u in cov["unknowns"]]
+    return L
+
+
+def render(d, show_source=False, disasm_text=None, decomp=None, refs=None, foot=None):
     L = []
     inv = d["inventory"]
     L.append("== %s ==" % d["address"])
@@ -352,6 +400,8 @@ def render(d, show_source=False, disasm_text=None, decomp=None, refs=None):
         L.append("references to it: %s" % refs[1])
     elif refs is not None:
         L.append("references to it (%d, %s): %s" % (len(refs[0]), refs[1], ", ".join(refs[0]) or "none"))
+    if foot is not None:
+        L += render_footprint(*foot)
     if decomp is not None:
         L.append("-- decompile (%s) --" % decomp[1])
         if decomp[0]:
@@ -373,6 +423,7 @@ def main(argv=None):
     ap.add_argument("--disasm", action="store_true", help="include the machine code (reads code.bin)")
     ap.add_argument("--decompile", action="store_true", help="include the decompile (REA's session, or ALBW_REF_DECOMPILE)")
     ap.add_argument("--xrefs", action="store_true", help="include every reference to it in REA's analysis (REA's session)")
+    ap.add_argument("--footprint", action="store_true", help="include what it reads, writes, calls and returns (REA's session, our REA build)")
     a = ap.parse_args(argv)
     data = Data()
     d = dossier(data, a.address, with_source=a.source)
@@ -382,6 +433,7 @@ def main(argv=None):
         disasm_text = disassemble(data, d["address"], size) or "(no machine code: code.bin or capstone is missing)"
     decomp = decompile(d["address"]) if a.decompile else None
     refs = xrefs(d["address"]) if a.xrefs else None
+    foot = footprint(d["address"]) if a.footprint else None
     if a.json:
         if disasm_text is not None:
             d["disasm"] = disasm_text
@@ -389,9 +441,11 @@ def main(argv=None):
             d["decompile"] = {"text": decomp[0], "how": decomp[1]}
         if refs is not None:
             d["xrefs"] = {"addresses": refs[0], "how": refs[1]}
+        if foot is not None:
+            d["footprint"] = {"footprint": foot[0], "how": foot[1]}
         print(json.dumps(d, indent=1))
     else:
-        print(render(d, a.source, disasm_text, decomp, refs))
+        print(render(d, a.source, disasm_text, decomp, refs, foot))
     return 0
 
 

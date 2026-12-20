@@ -271,7 +271,8 @@ def _merge(c):
 
 
 # A stand-in for REA's MCP server (`rea --mcp`): the replies have REA's shapes (normalized_result; isError with REA's
-# error text), and only 0x40db4c is a function. With FAKE_REA_HOG set, it starts a child in a session of its own that
+# error text), and only 0x40db4c is a function. Its
+# footprint is FOOTPRINT, given only for the evidence its analyze_function kept. With FAKE_REA_HOG set, it starts a child in a session of its own that
 # holds 400 MB, the way REA starts Ghidra's JVM in a process group of its own. With FAKE_REA_UNSET it has no Ghidra: the
 # open is refused with REA's text, and `doctor` reports the missing setting the way REA's does.
 FAKE_REA = r"""
@@ -307,20 +308,51 @@ for line in sys.stdin:
         ok(m['id'], {'path': args['path'], 'entry_point': args['entry_point']})
     elif name == 'list_segments':
         ok(m['id'], [])
+    elif name == 'inspect_analysis_view':
+        if args['source'] == {'kind': 'retained-evidence', 'evidence_id': 'ev_40db4c'} and args['view'] == {'kind': 'native', 'facet': 'footprint', 'offset': 0, 'limit': 1}:
+            ok(m['id'], {'item': FOOTPRINT})
+        else:
+            refuse(m['id'], 'no such view: %r' % args)
     elif name == 'xrefs' and args.get('detail') != 'complete':
         refuse(m['id'], 'xrefs asked without detail=complete')
     elif args.get('procedure', args.get('address')) != '0x40db4c':
         refuse(m['id'], 'File offset %s maps to analysis address 0x5eca48, but no procedure starts at or contains that address' % args.get('procedure'))
     elif name == 'procedure_pseudo_code':
         ok(m['id'], 'void FUN_0040db4c(int *param_1)\n{\n}\n')
+    elif name == 'analyze_function':
+        ok(m['id'], {'parent_evidence_id': 'ev_40db4c'})
     else:
         ok(m['id'], ['0x407db8', '0x6ed804'])
 """
 
 
+def sites(*s):
+    return {'sites': list(s), 'site_count': len(s)}
+
+
+# A footprint with REA's fields (tools/rea_session.py footprint), one row of each kind.
+FOOTPRINT = {
+    'coverage': {'uncovered_instruction_count': 1, 'summary': '3 of 5 instructions with a memory operand or call have no decompiler p-code; ...',
+                 'candidate_instructions': 5, 'examined_instructions': 9, 'decompiler_dropped_count': 3, 'dead_instructions': 1,
+                 'recovered_from_instructions': 1, 'uncovered_instructions': [{'address': '0x40db60', 'instruction': 'ldr r0, [r4,r5]'}],
+                 'uncovered_omitted': 0, 'unknowns': ['Memory aliasing is not resolved.']},
+    'parameters': [{'ordinal': 0, 'name': 'param_1', 'data_type': '/int *'}],
+    'accesses': [{'address': 'param_1+0x18', 'root': 'param_1', 'width': 4, 'access': 'read', 'source': 'decompiler', 'values': [], **sites('0x40db50')},
+                 {'address': 'stack-0x34', 'root': 'stack', 'width': 4, 'access': 'write', 'source': 'instruction', 'values': ['stack-0x30'], **sites('0x40db54')}],
+    'data_references': [{'address': '0x40dc00', 'name': None, 'access': 'read', 'pointer_to': ['0x70b728'], **sites('0x40db58')}],
+    'calls': [{'target': '0x4e2880', 'kind': 'direct', 'name': 'FUN_004e2880', 'source': 'decompiler', **sites('0x40db5c')}],
+    'call_arguments': [{'site': '0x40db5c', 'arguments': [{'register': 'r0', 'value': 'param_1'}]}], 'call_arguments_omitted': 0,
+    'returns': [{'site': '0x40db68', 'register': 'r0', 'value': '[stack-0x10]'}],
+    'dead_branches': [{'start': '0x40db6c', 'end': '0x40db74', 'instruction_count': 3,
+                       'entered_from': [{'site': '0x40db58', 'instruction': 'bne 0x0040db6c', 'edge': 'branch'}]}], 'dead_branches_omitted': 0,
+    'branches': [{'site': '0x40db58', 'condition': '[param_1+0x18] != 0x0'}],
+    'strings': [],
+}
+
+
 def start_session(tmp, mem_gb='5', hog=False):
     fake = os.path.join(tmp, 'fake_rea.py')
-    open(fake, 'w').write(FAKE_REA)
+    open(fake, 'w').write('FOOTPRINT = %r\n' % FOOTPRINT + FAKE_REA)
     code = os.path.join(tmp, 'code.bin')
     open(code, 'wb').write(bytes(16))
     conf = os.path.join(tmp, 'rea.toml')   # REA and code.bin from the settings file alone, nothing in the environment
@@ -389,6 +421,19 @@ def _rea_session(c):
                 c.check(text == ['00407DB8', '006ED804'] and 'REA' in how, 'ref.py --xrefs reads the session: %s' % text)
                 text, how = ref.decompile('0040DB4C') if 'ALBW_REF_DECOMPILE' not in os.environ else (None, '')
                 c.check(text is not None and 'FUN_0040db4c' in text, 'ref.py --decompile reads the session')
+                fp, how = ref.footprint('0040DB4C')
+                c.check(fp == FOOTPRINT and 'REA' in how, 'ref.py --footprint reads the footprint view of analyze_function\'s evidence: %s %s' % (how, fp))
+                lines = ref.render_footprint(fp, how)
+                c.check(lines[0].startswith('-- footprint (REA') and lines[0].endswith(": 1 instructions' accesses NOT in it --")
+                        and lines[1] == FOOTPRINT['coverage']['summary'], 'the coverage count comes first, then its summary: %s' % lines[:2])
+                want = ['  missing: 0x40db60  ldr r0, [r4,r5]', 'write      stack-0x34                   4 bytes <- stack-0x30  (instruction; at 0x40db54)',
+                        'call direct   0x4e2880 FUN_004e2880  (decompiler; at 0x40db5c)', '  args at 0x40db5c: r0=param_1', 'return at 0x40db68: r0=[stack-0x10]',
+                        'dead 0x40db6c..0x40db74 (3 instructions), never entered from: 0x40db58 bne 0x0040db6c (branch)', 'param 0 int * param_1']
+                c.check(all(w in lines for w in want), 'each section in a line: %s' % [w for w in want if w not in lines])
+                c.check(lines[-1] == 'unknown: Memory aliasing is not resolved.', 'what it cannot say comes last, after the rows: %s' % lines[-1])
+                fp, how = ref.footprint('004ECA48')
+                c.check(fp is None and ref.render_footprint(fp, how) == ['-- footprint: REA: %s --' % how[5:]] and 'no function at this address' in how,
+                        'no function there: the footprint says why: %s' % how)
             finally:
                 del os.environ['ALBW_REA_SOCKET']
             r = subprocess.run(cli + ['stop'], env=env, capture_output=True, text=True, timeout=60)
@@ -431,6 +476,12 @@ def _rea_session(c):
         r = subprocess.run(serve, env=env, capture_output=True, text=True, timeout=60)
         c.check(r.returncode == 1 and 'ghidra: GHIDRA_INSTALL_DIR is not set' in r.stderr and 'fix: Set GHIDRA_INSTALL_DIR' in r.stderr
                 and 'host' not in r.stderr, 'no Ghidra: serve names the missing setting and its fix from REA\'s doctor: %r' % r.stderr)
+        # a socket path of 104 bytes is refused before REA starts; one of 103 goes on, here to the REA that isn't there
+        for n, want in ((104, 'must be under 104'), (103, 'REA not found')):
+            long = os.path.join(tmp, 's' * (n - len(os.fsencode(tmp)) - 1))
+            r = subprocess.run(serve, env=dict(env, ALBW_REA=os.path.join(tmp, 'no-such-rea'), ALBW_REA_SOCKET=long), capture_output=True,
+                               text=True, timeout=60)
+            c.check(len(os.fsencode(long)) == n and r.returncode == 1 and want in r.stderr, 'a socket path of %d bytes: %r' % (n, r.stderr))
         r = subprocess.run(serve, env=dict(env, ALBW_REA=os.path.join(tmp, 'no-such-rea')), capture_output=True, text=True, timeout=60)
         left = [f for f in os.listdir(tmp) if f.startswith('albw-rea-')]
         c.check(r.returncode == 1 and 'REA not found' in r.stderr and 'ALBW_REA' in r.stderr and not left,

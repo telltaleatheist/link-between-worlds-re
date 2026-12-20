@@ -2,8 +2,10 @@
 # its worktrees read that one too. Absolute paths; an environment variable already set wins over its key here.
 # Only `key = "value"` lines and # comments: rea_session.py reads this much of TOML itself, on any Python 3.
 
-# REA 7.2 (npm's rea-agents), e.g. installed with `npm install -g --prefix <dir> rea-agents@7.2.0`   (ALBW_REA)
-rea = "/path/to/rea-7.2.0/bin/rea"
+# REA: our own build, which ref.py --footprint needs, installed in a prefix of its own (docs/reference-tools.md, "Our REA
+# build", names its branch and has the rebuild line).
+# npm's rea-agents 7.2.0 (`npm install -g --prefix <dir> rea-agents@7.2.0`) does all but --footprint.   (ALBW_REA)
+rea = "/path/to/rea-albw/bin/rea"
 # the bin folder of a Node 24.22.1 or newer, put first on REA's PATH   (ALBW_REA_NODE_BIN)
 node_bin = "/path/to/node-v24/bin"
 # Ghidra 12.2 with its macOS decompiler built (REA's installation guide)   (GHIDRA_INSTALL_DIR)

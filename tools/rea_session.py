@@ -5,6 +5,7 @@
     python3 tools/rea_session.py decompile 0040DB4C                   # the pseudocode, on stdout
     python3 tools/rea_session.py xrefs 0040DB4C                       # the addresses that refer to it, one a line
     python3 tools/rea_session.py callers|callees 0040DB4C
+    python3 tools/rea_session.py footprint 0040DB4C                   # what it reads, writes, calls and returns, as JSON
     python3 tools/rea_session.py stop
 
 REA (rea.tools, a separate install) opens code.bin as a raw ARM image at 0x100000, the way analysis-output's Ghidra import
@@ -18,7 +19,7 @@ The server runs under a memory cap counted over its whole process tree (REA star
 own, which `ps -g` does not see), and stops by itself after --idle-min minutes without a question.
 
 Settings: ALBW_REA, the command that starts REA (default `rea`); ALBW_CODE_BIN; ALBW_REA_SOCKET, where the session
-listens (default: albw-rea-<uid>.sock in the temp folder). Ghidra's own settings (GHIDRA_INSTALL_DIR, JAVA_HOME,
+listens (default: albw-rea-<uid>.sock in the temp folder; under 104 bytes). Ghidra's own settings (GHIDRA_INSTALL_DIR, JAVA_HOME,
 GHIDRA_HEADLESS_MAXMEM, REA_GHIDRA_STARTUP_TIMEOUT_MS) are REA's, passed through. Exit codes of the client: 0 answered,
 1 REA refused the question (the reason on stderr), 3 no session running.
 
@@ -49,7 +50,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = 0x100000
 MAX_REPLY = 64 << 20   # one REA reply or one client reply; larger is refused rather than buffered without end
 MAX_REQUEST = 4096
-OPS = {"decompile": "procedure_pseudo_code", "callers": "procedure_callers", "callees": "procedure_callees", "xrefs": "xrefs"}
+SOCKET_PATH_LIMIT = 104   # macOS's sockaddr_un holds 104 bytes with the ending 0 (Linux's 108): one limit on every host
+OPS = {"decompile": "procedure_pseudo_code", "callers": "procedure_callers", "callees": "procedure_callees", "xrefs": "xrefs",
+       "footprint": "analyze_function"}
 
 
 CONFIG_KEYS = {"rea": "ALBW_REA", "code_bin": "ALBW_CODE_BIN", "ghidra_install_dir": "GHIDRA_INSTALL_DIR",
@@ -252,7 +255,23 @@ def doctor(cmd, env):
     return "".join("\n  %s: %s\n    fix: %s" % (c["name"], c.get("detail", ""), c.get("remediation", "")) for c in bad)
 
 
+def footprint(rea, addr):
+    """REA's footprint view of the function (our REA build, tools/rea.example.toml): analyze_function keeps its dossier as
+    evidence, and the view reads that evidence back as one item, its coverage first."""
+    dossier, why = rea.tool("analyze_function", {"procedure": addr})
+    if why:
+        return {"ok": False, "error": why}
+    view, why = rea.tool("inspect_analysis_view", {
+        "source": {"kind": "retained-evidence", "evidence_id": (dossier or {}).get("parent_evidence_id", "")},
+        "view": {"kind": "native", "facet": "footprint", "offset": 0, "limit": 1}})
+    if why:
+        return {"ok": False, "error": why if "footprint" not in why else "%s (the footprint needs our REA build: rea in tools/rea.local.toml)" % why}
+    return {"ok": True, "text": json.dumps((view or {}).get("item")) + "\n"}
+
+
 def answer(rea, op, addr):
+    if op == "footprint":
+        return footprint(rea, addr)
     value, why = rea.tool(OPS[op], {"procedure": addr} if op != "xrefs" else {"address": addr, "detail": "complete"})
     if why:
         return {"ok": False, "error": why}
@@ -267,6 +286,9 @@ def serve(a):
     if not os.path.isfile(code_bin):
         sys.exit("no code.bin at %s: set code_bin in tools/rea.local.toml, or ALBW_CODE_BIN" % code_bin)
     path = socket_path()
+    if len(os.fsencode(path)) >= SOCKET_PATH_LIMIT:   # before REA starts: bind would refuse it after the whole analysis
+        sys.exit("the session's socket path is %d bytes long, and a socket's must be under %d: set ALBW_REA_SOCKET to a "
+                 "shorter one (%s)" % (len(os.fsencode(path)), SOCKET_PATH_LIMIT, path))
     if os.path.exists(path):
         try:
             client({"op": "ping"}, quiet=True)
