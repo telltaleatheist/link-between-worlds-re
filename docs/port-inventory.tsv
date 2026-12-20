@@ -566,7 +566,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00111EF0	44	honest	src/work8/lead/matched_1020/00111EF0_replace_pragma1126.c	engine	sdk: albw-native area 'framework'				casts
 00111F1C	816	unmatched		unknown	no evidence				
 0011224C	40	honest	src/work7/gpt23/func_0011224C.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
-00112274	224	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
+00112274	224	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/platform/audio/sound_limits.h albw_audio::insertByPriority	sound_limits_player,sound_limits_drawn		
 00112354	16	honest	src/work7/gpt15/refine/00112354_0.cpp	engine	sdk: albw-native area 'framework'				free
 00112364	36	honest	src/work8/lead/matched_1020/00112364_replace_pragma1126.c	engine	sdk: albw-native area 'framework'	src/game/sound/sound_parts.h albw::sound::Ring::insertAfter	startup_audio_prepare		casts
 00112388	12	honest	src/work5/templater/gen/func_00112388.cpp	unknown	no evidence	src/game/effect/effect_emit.cpp albw::effect::effectRandom	effect_particle_start		free
@@ -13570,8 +13570,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00407538	592	unmatched		unknown	no evidence				
 00407788	92	honest	src/work8/lead/matched_1020/00407788.c	unknown	no evidence	src/work8/lead/matched_1020/00407788.c (upstream source, built natively)	upstream_unknown_11		free
 004077E4	156	honest	src/work8/lead/matched_1020/004077E4_replace_drafter_1211.cpp	unknown	no evidence				free
-00407880	28	honest	src/work7/ds5/func_00407880.cpp	unknown	no evidence				layout
-0040789C	96	honest	src/work8/lead/matched_1020/0040789C_replace_pragma1126.c	unknown	no evidence				casts
+00407880	28	honest	src/work7/ds5/func_00407880.cpp	unknown	no evidence	src/game/sound/sound_system.cpp SoundSystem::setUpActor	gamesound_limits		layout
+0040789C	96	honest	src/work8/lead/matched_1020/0040789C_replace_pragma1126.c	unknown	no evidence	src/game/sound/sound_entries.cpp Part10C428::initialize	gamesound_limits		casts
 004078FC	64	honest	src/work7/ds5/func_004078FC.cpp	unknown	no evidence				layout
 0040793C	52	honest	src/work7/gpt19/func_0040793C.cpp	unknown	no evidence				layout
 00407970	68	honest	src/work8/lead/matched_1020/00407970_replace_prov1.cpp	unknown	no evidence				layout
@@ -13583,9 +13583,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00407AB8	60	honest	src/work8/lead/matched_1020/00407AB8.cpp	unknown	no evidence				layout
 00407AF4	68	honest	src/work8/lead/matched_1020/00407AF4.cpp	unknown	no evidence				layout
 00407B38	12	honest	src/work7/gpt19/func_00407B38.cpp	unknown	no evidence	src/work7/gpt19/func_00407B38.cpp (upstream source, built natively)	upstream_unknown_11		free
-00407B44	192	unmatched		unknown	no evidence				
-00407C04	104	unmatched		unknown	no evidence				
-00407C6C	76	honest	src/work8/lead/matched_1020/00407C6C.c	unknown	no evidence				layout
+00407B44	192	unmatched		unknown	no evidence	src/platform/audio/sound_limits.h albw_audio::playerAdd	sound_limits_player,sound_limits_drawn,gamesound_limits		
+00407C04	104	unmatched		unknown	no evidence	src/platform/audio/sound_limits.h albw_audio::playerCanPlay	sound_limits_player,sound_limits_drawn,gamesound_limits		
+00407C6C	76	honest	src/work8/lead/matched_1020/00407C6C.c	unknown	no evidence	src/platform/audio/sound_limits.h albw_audio::setPlayable	sound_limits_player,sound_limits_drawn,gamesound_limits		layout
 00407CB8	52	honest	src/work7/gpt19/func_00407CB8.cpp	unknown	no evidence				free
 00407CEC	44	honest	src/work7/gpt19/func_00407CEC.cpp	unknown	no evidence				layout
 00407D18	52	honest	src/work7/gpt27/func_00407D18.cpp	unknown	no evidence				layout
@@ -13853,10 +13853,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00412728	20	honest	src/work5/agent6/func_001DB504.cpp	unknown	no evidence				layout
 0041273C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_11		free
 00412740	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_11		free
-00412744	208	unmatched		unknown	no evidence				
-00412814	84	honest	src/work7/ds5/f_00412814.cpp	unknown	no evidence				free
-00412868	112	unmatched		unknown	no evidence				
-004128D8	76	unmatched		unknown	no evidence				
+00412744	208	unmatched		unknown	no evidence	src/platform/audio/sound_limits.h albw_audio::actorAdd	sound_limits_actor,sound_limits_drawn,gamesound_limits		
+00412814	84	honest	src/work7/ds5/f_00412814.cpp	unknown	no evidence	src/platform/audio/sound_limits.h albw_audio::actorCanPlay	sound_limits_actor,sound_limits_drawn,gamesound_limits		free
+00412868	112	unmatched		unknown	no evidence	src/platform/audio/sound_limits.h albw_audio::actorSetLimit; src/platform/audio/game_sound_library.cpp GameSoundLibrary::setActorPlayerLimit	sound_limits_actor,sound_limits_drawn,gamesound_limits		
+004128D8	76	unmatched		unknown	no evidence	src/platform/audio/sound_limits.h albw_audio::actorLowest	sound_limits_actor,sound_limits_drawn		
 00412924	88	unmatched		unknown	no evidence				
 0041297C	100	honest	src/work8/lead/matched_1020/0041297C.c	unknown	no evidence				layout
 004129E0	92	honest	src/work7/ds5/f_004129E0.cpp	unknown	no evidence				layout

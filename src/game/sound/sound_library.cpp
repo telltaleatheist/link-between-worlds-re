@@ -46,6 +46,7 @@ public:
     void finishSystem() override { notPorted(0x0040855C); }
     void finishSnd() override { notPorted(0x003D2F98); }
     void clearEffect(int32_t, int32_t) override { notPorted(0x00412E98); }
+    void setActorPlayerLimit(Part10D3B0&, int32_t) override { notPorted(0x00412868); }
     uint8_t prepareSound(Part10C428&, SoundHandle&, uint32_t, const SoundStartInfo*) override { notPorted(0x004090E0); }
     uint8_t startSound(Part10C428&, SoundHandle&, uint32_t, const SoundStartInfo*) override { notPorted(0x004090A0); }
     uint8_t holdSound(Part10C428*, SoundHandle&, uint32_t) override { notPorted(0x00409100); }

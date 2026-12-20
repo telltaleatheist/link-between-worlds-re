@@ -26,7 +26,8 @@ AUDIO = ['src/platform/audio/game_sound_library.cpp', 'src/platform/audio/csar.c
          'src/platform/audio/sequencer.cpp', 'src/platform/audio/seq_math.cpp', 'src/platform/audio/ctr_seq.cpp',
          'src/platform/audio/ctr_bank.cpp']
 BUILT = ['tests/audio/game_sound_library_tests.cpp'] + AUDIO + KIT + startup_run.GAME
-SRC = BUILT + ['src/platform/audio/game_sound_library.h', 'src/platform/audio/csar.h', 'src/game/sound/sound_library.h',
+SRC = BUILT + ['src/platform/audio/game_sound_library.h', 'src/platform/audio/sound_limits.h', 'src/platform/audio/csar.h',
+               'src/game/sound/sound_library.h',
                'src/platform/audio/sound_player.h', 'src/platform/audio/sequencer.h', 'src/platform/audio/seq_math.h',
                'src/platform/audio/ctr_seq.h', 'src/platform/audio/ctr_bank.h', 'src/platform/audio/ctr_wave.h',
                'src/platform/audio/mixer/mixer.h',
@@ -79,7 +80,7 @@ def _t(name):
 
 
 for _n in ['gamesound_open', 'gamesound_players', 'gamesound_heap', 'gamesound_effects', 'gamesound_system',
-           'gamesound_play', 'gamesound_finish', 'gamesound_handle']:
+           'gamesound_play', 'gamesound_finish', 'gamesound_handle', 'gamesound_limits']:
     _t(_n)
 
 
@@ -143,3 +144,57 @@ def info(c):
     c.check(users > 0, '%d sounds have a user parameter (so the read past the mask is reached)' % users)
     c.check(words > 0, '%d sounds have a second user parameter' % words)
     c.check(bytes11 > 0, '%d sounds have the optional value 0x11 set' % bytes11)
+
+
+PLAYER_ENTRY, PLAYER_INFO = 0x0056CD24, 0x0056D38C
+
+
+@test('gamesound_limit_info', sources=SRC)
+def limit_info(c):
+    """What the limits read from the archive (docs/sound.md, "Priority and the limits"), as nw::snd reads it in Unicorn
+    on the archive's info block against our reader: each sound's priority and actor player (0x0056CC94's +0xC and +8,
+    through 0x0056B9D0 and 0x0056B998), each player's playable count and heap size (0x0056CD24), and the archive player
+    info's seven halfwords (0x0056D38C)."""
+    env = _env(c)
+    if env is None:
+        return
+    r = subprocess.run([str(exe()), 'info'], capture_output=True, text=True, env=env, timeout=600)
+    r2 = subprocess.run([str(exe()), 'limitinfo'], capture_output=True, text=True, env=env, timeout=600)
+    if r.returncode or r2.returncode:
+        c.check(False, 'the info block or our reads: exit %d, %d' % (r.returncode, r2.returncode))
+        return
+    body = bytes.fromhex(r.stdout.strip())
+    ours = [l.split() for l in r2.stdout.splitlines()]
+    o = arm_original.original()
+    heap = arm_original.HEAP
+    at, reader, out = heap + 0x1000, heap + 0x100, heap + 0x200
+    o.write(at, body)
+    o.write(reader + 0x3C, struct.pack('<I', at))
+    wrong, priorities, actors = [], set(), set()
+    sounds = [l for l in ours if l[0] == 'S']
+    players = [l for l in ours if l[0] == 'P']
+    infos = [l for l in ours if l[0] == 'I']
+    c.check(len(sounds) > 0 and len(players) > 0 and len(infos) == 1,
+            'ours: %d sounds, %d players, %d infos' % (len(sounds), len(players), len(infos)))
+    for _, i, prio, actor in sounds:
+        o.write(out, bytes(0x18))
+        found = o.call(INFO, [reader, 0x01000000 + int(i, 16), out])[0]
+        got = (struct.unpack('<I', o.read(out + 0xC, 4))[0], struct.unpack('<I', o.read(out + 8, 4))[0])
+        priorities.add(got[0])
+        actors.add(got[1])
+        if not found or got != (int(prio, 16), int(actor, 16)):
+            wrong.append('sound %s: original %s, ours %s %s' % (i, got, prio, actor))
+    for _, i, playable, heap_size in players:
+        o.write(out, bytes(8))
+        found = o.call(PLAYER_ENTRY, [reader, 0x04000000 + int(i, 16), out])[0]
+        got = struct.unpack('<II', o.read(out, 8))
+        if not found or got != (int(playable, 16), int(heap_size, 16)):
+            wrong.append('player %s: original %s, ours %s %s' % (i, got, playable, heap_size))
+    o.write(out, bytes(0x1C))
+    found = o.call(PLAYER_INFO, [reader, out])[0]
+    got = struct.unpack('<7I', o.read(out, 0x1C))
+    if not found or list(got) != [int(v, 16) for v in infos[0][1:]]:
+        wrong.append('archive player info: original %s, ours %s' % (got, infos[0][1:]))
+    c.check(not wrong, '%d differ: %s' % (len(wrong), '; '.join(wrong[:10])))
+    c.check(len(priorities) > 1, 'the sounds have %d priorities: %s' % (len(priorities), sorted(priorities)[:12]))
+    c.check(len(actors) > 0, 'the sounds use actor players %s' % sorted(actors))

@@ -342,6 +342,13 @@ static uint32_t pickSound(SoundKind kind) {
     return 0xFFFFFFFFu;
 }
 
+// An actor set up as the game sets up its own (0x00407880 into 0x0040789C), asking `lib` for its actor players' limits.
+static void setUpActor(snd::Part10C428& actor, GameSoundLibrary& lib, snd::Part10B64C& archivePlayer) {
+    snd::setSoundLibrary(&lib);
+    actor.initialize(&archivePlayer);
+    snd::setSoundLibrary(nullptr);
+}
+
 // nw::snd's start, stop, fades and stream track volumes (docs/sound.md, "The library on the PC") through the player, on
 // the dump's own sounds: the handles, the ramps' values, the frames a fade-out takes, and the mixed samples.
 // The teardown's calls: the archive player's stop (0x0048ED90) and the bus part's (0x0048CEC0, through 0x0048F094).
@@ -357,6 +364,7 @@ static void test_gamesound_finish() {
     o.lib.setUpPlayer(archivePlayer, setup);
     CHECK(o.lib.playerAvailable(archivePlayer), "set up with the archive: available");
     snd::Part10C428 actor;
+    setUpActor(actor, o.lib, archivePlayer);
     const uint32_t wave = pickSound(SoundKind::Wave), stream = pickSound(SoundKind::Stream);
     CHECK(wave != 0xFFFFFFFFu && stream != 0xFFFFFFFFu, "the archive has a short wave and a looping stream");
     if (wave == 0xFFFFFFFFu || stream == 0xFFFFFFFFu)
@@ -432,6 +440,7 @@ static void test_gamesound_play() {
     setup.archive = true;
     o.lib.setUpPlayer(archivePlayer, setup);
     snd::Part10C428 actor;
+    setUpActor(actor, o.lib, archivePlayer);
     const uint32_t stream = pickSound(SoundKind::Stream), wave = pickSound(SoundKind::Wave);
     CHECK(stream != 0xFFFFFFFFu && wave != 0xFFFFFFFFu, "the archive has a looping stream of tracks and a short wave");
     if (stream == 0xFFFFFFFFu || wave == 0xFFFFFFFFu)
@@ -550,10 +559,10 @@ static void test_gamesound_play() {
     CHECK(!h.attached() && steps > 3 && steps < 70, "it ends by itself within its second, its handle let go");
 
     // a held sound: kept while the game holds it each frame, ended two updates after it stops (0x0040DBD8)
-    CHECK(o.lib.holdSound(nullptr, h, stream) == 0 && h.attached(), "a hold starts the sound");
+    CHECK(o.lib.holdSound(&actor, h, stream) == 0 && h.attached(), "a hold starts the sound");
     for (int i = 0; i < 10; ++i) {
         stepPeak(o.lib);
-        o.lib.holdSound(nullptr, h, stream);
+        o.lib.holdSound(&actor, h, stream);
     }
     CHECK(h.attached() && o.lib.soundsHeld() == 1, "held while the game holds it, the same sound");
     stepPeak(o.lib);
@@ -628,6 +637,7 @@ static void test_gamesound_handle() {
     setup.archive = true;
     o.lib.setUpPlayer(archivePlayer, setup);
     snd::Part10C428 actor;
+    setUpActor(actor, o.lib, archivePlayer);
     const uint32_t stream = pickSound(SoundKind::Stream);
     CHECK(stream != 0xFFFFFFFFu, "the archive has a looping stream of tracks");
     const SoundPlayer* p = o.lib.player();
@@ -708,9 +718,9 @@ static void test_gamesound_handle() {
     CHECK(!h.attached(), "resumed: the fade runs its 4 frames and the sound ends");
 
     // a held sound's count runs out while paused, but it ends only once it plays again (0x0040DC1C)
-    CHECK(o.lib.holdSound(nullptr, h, stream) == 0 && h.attached(), "a hold starts it");
+    CHECK(o.lib.holdSound(&actor, h, stream) == 0 && h.attached(), "a hold starts it");
     stepPeak(o.lib);
-    o.lib.holdSound(nullptr, h, stream);
+    o.lib.holdSound(&actor, h, stream);
     o.lib.pauseSound(*h.sound, true, 1);
     for (int i = 0; i < 6; ++i)
         stepPeak(o.lib);
@@ -839,6 +849,128 @@ static int answerSounds() {
     return 0;
 }
 
+// A prepare through the start info: sound player `player`, priority `priority`, actor player `actorPlayer`.
+static uint8_t prepareOn(GameSoundLibrary& lib, snd::Part10C428& actor, snd::SoundHandle& h, uint32_t id,
+                         uint32_t player, uint32_t priority, uint32_t actorPlayer) {
+    snd::SoundStartInfo info;
+    info.m00 = 2 | 4 | 8;
+    info.m0C[0] = player;
+    info.m0C[1] = priority;
+    info.m0C[2] = actorPlayer;
+    return lib.prepareSound(actor, h, id, &info);
+}
+
+// The start's answers and who gives way (docs/sound.md, "Priority and the limits"), on the dump's own players: the
+// actor's set-up (0x00407880 into 0x0040789C), an actor not set up (0x10), an actor player past the four (0xE), a full
+// sound player (1, or the lowest giving way), a full actor player, a full pool (0xD, or the lowest stopped), a priority
+// past a byte that the check and the add read differently (0xFF), and a held sound of priority 0.
+static void test_gamesound_limits() {
+    Opened o;
+    CHECK(useTables(o.lib), "the sound tables from code.bin");
+    snd::Part10B64C archivePlayer(0);
+    snd::PlayerSetup setup{};
+    setup.archive = true;
+    o.lib.setUpPlayer(archivePlayer, setup);
+    const uint32_t wave = pickSound(SoundKind::Wave), stream = pickSound(SoundKind::Stream);
+    CHECK(wave != 0xFFFFFFFFu && stream != 0xFFFFFFFFu, "the archive has a short wave and a looping stream");
+    CHECK(o.lib.playerSlots(6) && o.lib.playerSlots(6)->playable == 1 && o.lib.playerSlots(11) &&
+              o.lib.playerSlots(11)->playable == 16 && !o.lib.playerSlots(12),
+          "the dump's players: player 6 plays one sound, player 11 sixteen, and there are twelve");
+    CHECK(o.lib.pool(SoundKind::Sequence).size == 48 && o.lib.pool(SoundKind::Stream).size == 4 &&
+              o.lib.pool(SoundKind::Wave).size == 32,
+          "the pools: 48 sequences, 4 streams, 32 waves");
+    if (wave == 0xFFFFFFFFu || stream == 0xFFFFFFFFu || !o.lib.playerSlots(11))
+        return;
+
+    snd::Part10C428 bare;
+    snd::SoundHandle h0;
+    CHECK(o.lib.prepareSound(bare, h0, wave, nullptr) == 0x10 && !h0.attached(), "through an actor not set up: 0x10");
+    snd::Part10C428 actor;
+    setUpActor(actor, o.lib, archivePlayer);
+    CHECK(actor.m54 == 1 && actor.m55 == 0 && actor.archive == &archivePlayer && actor.parts[0].m0C == 0x7FFFFFFFu &&
+              actor.parts[1].m0C == 1 && actor.parts[2].m0C == 1 && actor.parts[3].m0C == 1,
+          "the actor set up: its archive player, actor player 0 with no limit to speak of, 1 to 3 with one sound");
+    snd::Part10C428 again;
+    setUpActor(again, o.lib, archivePlayer);
+    again.parts[1].m0C = 5;
+    setUpActor(again, o.lib, archivePlayer);
+    CHECK(again.parts[1].m0C == 5, "set up twice: the second does nothing");
+    // a sound of priority 0 held: one less, stored as a byte, is 255, so it sits at 127 (docs/discoveries.md)
+    uint32_t zero = 0xFFFFFFFFu;
+    for (size_t i = 0; i < g_csar.sounds().size() && zero == 0xFFFFFFFFu; ++i)
+        if (g_csar.sounds()[i].player_priority == 0 && g_csar.sounds()[i].actor_player == 0)
+            zero = (uint32_t(kItemSound) << 24) | uint32_t(i);
+    snd::SoundHandle z, y;
+    CHECK(zero != 0xFFFFFFFFu, "the archive has a sound of priority 0");
+    if (zero != 0xFFFFFFFFu) {
+        CHECK(o.lib.prepareSound(actor, y, zero, nullptr) == 0 && o.lib.heldPriority(y) == 0, "started: priority 0");
+        CHECK(o.lib.holdSound(&actor, z, zero) == 0 && o.lib.heldPriority(z) == 127, "held: priority 127");
+        o.lib.setActorPlayerLimit(actor.parts[0], 0);
+        o.lib.setActorPlayerLimit(actor.parts[0], 0x7FFFFFFF);
+        CHECK(!y.attached() && !z.attached() && o.lib.soundsHeld() == 0, "both let go with actor player 0's limit cut");
+    }
+    CHECK(prepareOn(o.lib, actor, h0, wave, 11, 64, 0) == 0 && h0.attached(), "a start");
+    CHECK(o.lib.prepareSound(bare, h0, wave, nullptr) == 0x10 && h0.attached(),
+          "through an actor not set up the handle keeps its sound");
+    snd::SoundHandle h1;
+    CHECK(prepareOn(o.lib, actor, h1, wave, 11, 64, 4) == 0xE && !h1.attached(), "actor player 4: 0xE");
+
+    // the sound player that plays one sound: a lower one refused, an equal one takes its place
+    snd::SoundHandle a, b, c;
+    CHECK(prepareOn(o.lib, actor, a, wave, 6, 64, 0) == 0, "player 6's sound");
+    CHECK(prepareOn(o.lib, actor, b, wave, 6, 63, 0) == 1 && a.attached() && !b.attached(), "a lower one: 1");
+    CHECK(prepareOn(o.lib, actor, c, wave, 6, 64, 0) == 0 && !a.attached() && c.attached(),
+          "an equal one: the first gives way");
+    CHECK(o.lib.playerSlots(6)->sounds.size() == 1, "player 6 holds one");
+    // a priority past a byte: the check reads 127, the sound keeps 0x3F, the add refuses it
+    const size_t held = o.lib.soundsHeld();
+    snd::SoundHandle d;
+    CHECK(prepareOn(o.lib, actor, d, wave, 6, 0x13F, 0) == 0xFF && !d.attached() && c.attached() &&
+              o.lib.soundsHeld() == held,
+          "priority 0x13F against 64: 0xFF, and the sound let go");
+
+    // actor player 1 holds one sound
+    snd::SoundHandle e, f, g;
+    CHECK(prepareOn(o.lib, actor, e, wave, 11, 50, 1) == 0 && actor.parts[1].m00 == 1, "actor player 1's sound");
+    CHECK(prepareOn(o.lib, actor, f, wave, 11, 49, 1) == 1 && e.attached(), "a lower one: 1");
+    CHECK(prepareOn(o.lib, actor, g, wave, 11, 50, 1) == 0 && !e.attached() && g.attached() &&
+              actor.parts[1].m00 == 1,
+          "an equal one: the first gives way");
+    o.lib.setActorPlayerLimit(actor.parts[1], 0);
+    CHECK(!g.attached() && actor.parts[1].m00 == 0, "its limit cut to 0: its sound shut down");
+    o.lib.setActorPlayerLimit(actor.parts[1], 1);
+
+    // the stream pool of four
+    snd::SoundHandle s[6];
+    bool all = true;
+    for (int i = 0; i < 4; ++i)
+        all = all && prepareOn(o.lib, actor, s[i], stream, 11, 64, 0) == 0;
+    CHECK(all && o.lib.pool(SoundKind::Stream).byPriority.size() == 4, "four streams");
+    CHECK(prepareOn(o.lib, actor, s[4], stream, 11, 63, 0) == 0xD && !s[4].attached(), "a fifth, lower: 0xD");
+    CHECK(prepareOn(o.lib, actor, s[5], stream, 11, 64, 0) == 0 && !s[0].attached() && s[1].attached() &&
+              s[5].attached() && o.lib.pool(SoundKind::Stream).byPriority.size() == 4,
+          "a fifth, equal: the first stopped");
+
+}
+
+// What the limits read from the archive (docs/sound.md, "Priority and the limits"), for gamesound_limit_info: each sound's
+// priority and actor player ("S"), each player's playable count and heap size ("P"), the archive player info ("I").
+static int answerLimitInfo() {
+    for (size_t i = 0; i < g_csar.sounds().size(); ++i)
+        std::printf("S %zx %x %x\n", i, unsigned(g_csar.sounds()[i].player_priority),
+                    unsigned(g_csar.sounds()[i].actor_player));
+    for (size_t i = 0; i < g_csar.players().size(); ++i)
+        std::printf("P %zx %x %x\n", i, g_csar.players()[i].playable, g_csar.players()[i].heap_size);
+    const CsarPlayerInfo* info = g_csar.player_info();
+    if (!info)
+        return 1;
+    std::printf("I");
+    for (uint16_t v : info->values)
+        std::printf(" %x", unsigned(v));
+    std::printf("\n");
+    return 0;
+}
+
 int main(int argc, char** argv) {
     albw_test::installQuietFaults();
     const char* dump = std::getenv("ALBW_DUMP");
@@ -862,6 +994,8 @@ int main(int argc, char** argv) {
         return dumpInfo();
     if (argc > 1 && !std::strcmp(argv[1], "sounds"))
         return answerSounds();
+    if (argc > 1 && !std::strcmp(argv[1], "limitinfo"))
+        return answerLimitInfo();
     if (argc > 1 && !std::strcmp(argv[1], "kind2")) {
         snd::Part10CAAC data;
         snd::Archive1097A4 holder;
@@ -878,6 +1012,7 @@ int main(int argc, char** argv) {
         {"gamesound_heap", test_gamesound_heap},       {"gamesound_effects", test_gamesound_effects},
         {"gamesound_system", test_gamesound_system},   {"gamesound_play", test_gamesound_play},
         {"gamesound_finish", test_gamesound_finish},      {"gamesound_handle", test_gamesound_handle},
+        {"gamesound_limits", test_gamesound_limits},
     };
     for (const T& t : tests) {
         bool want = argc < 2;

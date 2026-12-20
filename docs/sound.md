@@ -133,8 +133,9 @@ here says when, so a stream plays at the volumes of its entry.
 - **Priority, 3D parameters, the stream detail, the player's limits.** The sound entry's bytes `+9` to `+0xB` are zero in all
   2,189 entries, so the sound entry holds no priority there, and the words from `+0x1C` on (a wave sound's own detail) are not
   decoded; a stream's detail is read for its tracks (the section on stream tracks below), the rest of it is not. The player gives every wave and stream sound one priority; a sequence
-  sound's priority, tracks, start and banks are read (`docs/sequencer.md`). The game's own code was not read to find where it
-  takes these from.
+  sound's priority, tracks, start and banks are read (`docs/sequencer.md`). The priority nw::snd compares to decide which
+  sound gives way, and the players' limits, are read from the sound info and the player table (the section on priority and
+  the limits, below).
 - **Pan and pitch.** Read from the wave sound entry by their position and values (1.0 and 0x40 in most of the few entries looked at; one has a pitch of 1.6), not checked against the game. The player applies pitch; it does not apply the entry's pan byte. A mono wave or stream sits at the middle of the game's pan curve (0.7071 each side, `0x4138A8`, `0x414038`) and the two channels of a stereo one each go to their own side at full level; the game's wave-sound update (`0x41A728`) forms its pan as the note's plus the player's plus a byte over 63 (read, not applied here: the entry's own byte is not used). A stream's channels are routed by its tracks (the section on stream tracks below); a stream whose entry has none, with more than two channels, alternates its channels left and right at full level.
 - **Sequences and banks:** their layouts, commands and the sequencer are in `docs/sequencer.md`, with what is not checked there. A sequence sound's own fields (+0x1C on) are read from the values in the dump, not from the game's loader.
 - **The `0x220B` settings, the `SEEK` and `REGN` contents, the patricia tree's bit tests.**
@@ -1440,9 +1441,8 @@ count. What nw::snd does was read from the binary where named; the rest is marke
   archive has no sound info for the id (`0x0040B1A4`, after `0x00569710` fails), and 0xB with no archive or one not
   available (`0x0040A9CC`), which the library answers when it has no player (no mixer). The game's code tests the answer
   against 0, and one entry keeps it capped at 0x15.
-- **Not here yet:** the actor's and players' limits on how many sounds play at once, and the sound's priority (every
-  sound plays until the mixer runs out of voices, which takes back the oldest). The pause and the sound's other
-  parameters are below (ALBW-196).
+- **How many play at once** and which gives way: the section on priority and the limits, below (ALBW-218). The pause
+  and the sound's other parameters are below (ALBW-196).
 
 gamesound_play runs it on the dump's own archive: a looping stream of two or more tracks and a short wave that does not
 loop, chosen from the archive. It checks the ramps' values against the formula, the frames a fade-out takes (30 for 30,
@@ -1506,3 +1506,56 @@ reaching the started one, a main send taken down by 1 silencing the main bus and
 quieter, the ambient values, the track pans by mask (heard on the left and right), the stream's details against its
 file, its position a second and a half in after a start a second in, and the labels. gamesound_info checks the user
 word and the byte for command 0x0B against the original's readers in Unicorn on every sound.
+
+### Priority and the limits (ALBW-218)
+
+When too many sounds would play at once, nw::snd lets the one of lowest priority give way, or refuses the new one. Three
+limits apply to every start, each with its own rule for equal priorities. Ours is `sound_limits.h`, over the library's own
+lists; the start's order is in `GameSoundLibrary::prepare`.
+
+- **The priority.** The sound info's option 2 (`0x0056B9D0` on the entry `0x0056AF9C` finds): its low byte is the
+  priority (0x40 without it) and its next byte the actor player (0 without it). The start info's flag 4 gives a priority
+  of its own (its +0x10), flag 8 an actor player (+0x14), flag 2 a sound player (+0xC). A hold (`0x00409100`) starts
+  the sound one lower. The start adds the ambient priority (3D sounds only, `0x0040D9A0`; 0 through a plain actor) and
+  compares `usat #7` of the sum, 0 to 127. The sound keeps the start's priority as a byte (+0x99) and the ambient one
+  as a word (+0x50, both by `0x0040D650`), and every later comparison takes `usat #7` of their sum. So a priority the
+  start gives past 255, or a held sound of priority 0 (one less is 255 as a byte), compares one way at the start and
+  another after (docs/discoveries.md): the archive has four sounds of priority 0, all on actor player 0.
+- **The order of the start** (`0x0040A7EC`): no archive, 0xB; the handle lets go of its old sound; no sound info, 3; an
+  actor player of 4 or more, 0xE; the sound player has no room (`0x00407C04`) or the actor player has none
+  (`0x00412814`), 1; the pool of the sound's kind has none to give, 0xD; the sound player or the actor player will not
+  take it after all (`0x00407B44`, `0x00412744`, possible only when the two priorities differ as above), 0xFF, and the
+  sound is let go. Through an actor not set up the actor's own start (`0x004078FC`) answers 0x10 before any of this,
+  the handle keeping its sound.
+- **The sound player** (0x5C bytes at the archive player's +0x1C, one per entry of the player table, constructor
+  `0x00407FA4`). Its playable count (+0x30) is the entry's (`0x0040A180` through `0x00407C6C`, held to 0 and to +0x34,
+  0x7FFFFFFF): in the dump 3, 2, 2, 6, 6, 5, 1, 1, 7, 7, 2 and 16 for the twelve players, none with a heap of its own.
+  Full, it lets its lowest give way to a sound of the same or higher priority, else refuses; it keeps its sounds in
+  order of priority, a new one after those of its own priority (`0x00112274`). Lowering the count shuts down the lowest
+  until it fits. With its byte +0x58 set, an equal priority would stay and a new one go before its equals; nothing sets
+  it (checked: nw::snd sets +0x58 only in the constructor, a byte store of 0, and none of the player's methods, the
+  callers of the player getter `0x00409F74` (`0x0048EAC0`, `0x0048ED44`, `0x0048ED90`, `0x0048EE5C`, `0x004E9A68`,
+  `0x00588258`, `0x00588A64`), `0x0040BE08` and `0x0040C0CC` stores there; not checked: what the game does with the
+  player pointers `0x00588258` hands to MusicMachine2's +0xC0, whose user `0x00296AF0` has no store, and `0x00588A64`
+  hands to `0x00320F90`, which keeps it in a list not followed). Both ways are ported, with the byte at 0.
+- **The actor player** (the actor's four 0x10-byte parts at +8). The actor's set-up (`0x00407880`, whose last
+  instruction runs on into `0x0040789C`, so a search for the init's callers misses it) sets actor player 0's limit to
+  0x7FFFFFFF and 1 to 3 to one sound each (`0x00412868`), once. Full, the first of its lowest (`0x004128D8`, from 0x80
+  down, strictly lower) gives way to one of the same or higher priority. Lowering the limit shuts down the lowest until
+  it fits; below the sounds it holds, the original shuts down through null and faults (`0x004128C0`), as ours stops.
+- **The pools** (the archive player's +0x20 sequences, +0x6C waves, +0xB8 streams; `0x0040C38C` sizes them from the
+  archive player info, type 0x220B, its halfwords 0, 5 and 2: 48, 32 and 4 in the dump). Empty of free sounds, the
+  lowest in use is stopped at once (`0x001110BC` with 0 frames) when its priority is the same or lower, else 0xD. A sound
+  in use goes after those of its own priority.
+- **What a full player's lowest is.** The original takes the first link of its list by priority less 0x104 with no
+  check that the list is empty (`0x00407C28`, `0x00407B88`, `0x00407CA4`); the list and the count grow and shrink
+  together, so a full player always has one. FIX (A): ours stops there (docs/fixes.md).
+- **Not ported:** the ambient priority of a 3D sound (`0x0040D9A0`, through the 3D actor's start `0x00408628`), a
+  player heap (`0x0040A248`; the dump's players have none), and the callers of the actor's set-up (`0x00296AF0` on
+  MusicMachine2, `0x0025BC5C`), a story of their own.
+
+sound_limits_player, sound_limits_actor and sound_limits_drawn (test_sound_limits.py) run the sound player's and actor
+player's functions as the original in Unicorn on their own linked lists, and ours on the same moves, the sounds shut
+down and every list compared after each. gamesound_limit_info reads each sound's priority and actor player, each player's
+entry and the archive player info with nw::snd's own readers against ours; gamesound_limits checks the start's answers
+and who gives way on the dump's players.

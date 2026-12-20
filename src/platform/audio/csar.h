@@ -44,6 +44,9 @@ struct CsarSound {
     uint32_t user_param = 0;
     // Optional value 30, the second user parameter (0x005699DC with 1 reads bit 0x1E, by the table at 0x006BB3D8), 0 without it.
     uint32_t user_word = 0;
+    // Optional value 2: its low byte the player priority (0x0056B9D0; 0x40 without it), its second the actor player
+    // (0x0056B998; 0 without it).
+    uint8_t player_priority = 0x40, actor_player = 0;
     uint32_t detail = 0;         // Wave: the index of the entry in the CWSD file; Stream: 0 (not decoded)
     // Sequence sounds (docs/sequencer.md): where the sequence starts in its CSEQ's data, the tracks it may open (a bit per track),
     // its priority, the release flag, and the banks (item ids) its instruments come from.
@@ -64,7 +67,24 @@ struct CsarFile {
     std::string path;                // External: the path under the sound folder
 };
 
-struct CsarItem { uint32_t file_id = 0xFFFFFFFFu; };   // banks, wave archives and groups: the file holding them
+struct CsarItem { uint32_t file_id = 0xFFFFFFFFu; };
+
+// A sound player's entry (type 0x2209), as nw::snd reads it for the archive player's setup (0x0040A180): how many sounds it
+// may play at once (+0, 0x0056CD24) and its player heap's size (the flags word at +4's optional value 1, 0x0056AED8; 0 when
+// it has none).
+struct CsarPlayer {
+    uint32_t playable = 0;
+    uint32_t heap_size = 0;
+};
+
+// The archive player's info (type 0x220B, the info block's eighth reference; 0x0056D38C reads its seven halfwords). Three
+// are known by their use (0x0040C38C): how many sequence, stream and wave sounds the archive player keeps.
+struct CsarPlayerInfo {
+    uint16_t values[7] = {};
+    uint16_t sequence_sounds() const { return values[0]; }   // +0x0
+    uint16_t stream_sounds() const { return values[2]; }     // +0x4
+    uint16_t wave_sounds() const { return values[5]; }       // +0xA
+};   // banks, wave archives and groups: the file holding them
 
 struct CsarFileView { const uint8_t* data = nullptr; size_t size = 0; };
 
@@ -87,7 +107,10 @@ public:
     const std::vector<CsarItem>& banks() const { return banks_; }
     const std::vector<CsarItem>& wave_archives() const { return wave_archives_; }
     const std::vector<CsarItem>& groups() const { return groups_; }
-    size_t player_count() const { return player_count_; }
+    size_t player_count() const { return players_.size(); }
+    const std::vector<CsarPlayer>& players() const { return players_; }
+    // The archive player's info, when the info block has it.
+    const CsarPlayerInfo* player_info() const { return have_player_info_ ? &player_info_ : nullptr; }
     const std::vector<CsarFile>& files() const { return files_; }
     size_t string_count() const { return strings_; }
     size_t group_files_found() const { return group_files_; }   // files located inside groups
@@ -113,7 +136,10 @@ private:
     size_t n_ = 0;
     std::vector<CsarSound> sounds_;
     std::vector<CsarItem> sound_groups_, banks_, wave_archives_, groups_;
-    size_t player_count_ = 0, strings_ = 0, group_files_ = 0;
+    size_t strings_ = 0, group_files_ = 0;
+    std::vector<CsarPlayer> players_;
+    CsarPlayerInfo player_info_;
+    bool have_player_info_ = false;
     std::vector<CsarFile> files_;
     std::map<std::string, uint32_t> names_;
     std::map<uint32_t, std::string> labels_;

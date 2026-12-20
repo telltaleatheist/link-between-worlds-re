@@ -585,6 +585,17 @@ void SoundSystem::giveBackSoundObject(Entry109994* o) {
 
 // --- the actors' sound objects ---
 
+// 0x0040789C. Players 1 to 3 get a limit of 1, player 0 none to speak of (0x7FFFFFFF).
+void Part10C428::initialize(Part10B64C* player) {
+    if (m54 != 0)
+        return;
+    archive = player;
+    for (uint32_t i = 0; i < 4; ++i)
+        soundLibrary().setActorPlayerLimit(parts[i], i == 0 ? 0x7FFFFFFF : 1);   // 0x00412868
+    m54 = 1;
+    m55 = 0;
+}
+
 // 0x00408794 (also ported over raw bytes as move_to_position, game/engine/vec_leaves.cpp)
 void Part10C484::setPosition(const float (&p)[3]) {
     if (m80 == 0) {

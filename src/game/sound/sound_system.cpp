@@ -86,6 +86,12 @@ SoundSystem::SoundSystem(sead::Heap* disposerHeap, uint32_t address3ds)
     g00714CB8 = 14;
 }
 
+// 0x00407880. The original has no call to the init: its last instruction runs on into 0x0040789C, so a search for
+// the init's callers misses this way in. The call here stands for that.
+void SoundSystem::setUpActor(Part10C428& actor) const {
+    actor.initialize(part24);
+}
+
 // 0x00588A64 over 0x00409F74, which keeps the index's low 24 bits (the type 4 the first adds is cleared again).
 SoundPlayer* SoundSystem::playerAt(uint32_t index) {
     Part107C90* player = sInstance->part24;

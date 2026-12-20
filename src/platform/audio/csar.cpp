@@ -70,7 +70,10 @@ void Csar::clear() {
     labels_.clear();
     sound_names_.clear();
     group_held_.clear();
-    player_count_ = strings_ = group_files_ = 0;
+    strings_ = group_files_ = 0;
+    players_.clear();
+    player_info_ = CsarPlayerInfo();
+    have_player_info_ = false;
 }
 
 CsarStatus Csar::parse(const uint8_t* data, size_t size) {
@@ -117,9 +120,15 @@ CsarStatus Csar::parse(const uint8_t* data, size_t size) {
     const uint64_t ib = (uint64_t)info.off + 8;
     uint64_t table_at[7];
     bool have[7] = {};
+    uint64_t player_info_at = 0;
     for (uint32_t k = 0; k < 8 && b.has(ib + 8 * (uint64_t)k, 8); k++) {
         const uint16_t t = b.u16(ib + 8 * (uint64_t)k);
         if (t >= 0x2100 && t <= 0x2106) { table_at[t - 0x2100] = ib + b.u32(ib + 8 * (uint64_t)k + 4); have[t - 0x2100] = true; }
+        if (t == 0x220B) player_info_at = ib + b.u32(ib + 8 * (uint64_t)k + 4);
+    }
+    if (player_info_at && b.has(player_info_at, 14)) {
+        for (int k = 0; k < 7; k++) player_info_.values[k] = (uint16_t)b.u16(player_info_at + 2 * (uint64_t)k);
+        have_player_info_ = true;
     }
     for (int k = 0; k < 7; k++) if (!have[k]) { clear(); return CsarStatus::BadInfo; }
     std::vector<uint64_t> pos;
@@ -161,7 +170,18 @@ CsarStatus Csar::parse(const uint8_t* data, size_t size) {
         return CsarStatus::BadInfo;
     }
     if (!read_table(b, table_at[2], 0x2209, &pos)) { clear(); return CsarStatus::BadInfo; }
-    player_count_ = pos.size();
+    players_.resize(pos.size());
+    for (size_t i = 0; i < pos.size(); i++) {
+        if (pos[i] == UINT64_MAX || !b.has(pos[i], 8)) { clear(); return CsarStatus::BadInfo; }
+        CsarPlayer& pl = players_[i];
+        pl.playable = b.u32(pos[i]);
+        const uint32_t flags = b.u32(pos[i] + 4);
+        if (flags >> 1 & 1) {   // optional value 1 (0x0056D40C): after the word, one word per flag set up to and with it
+            const uint64_t at = pos[i] + 4 + 4 * (uint64_t)((flags & 1) + 1);
+            if (!b.has(at, 4)) { clear(); return CsarStatus::BadInfo; }
+            pl.heap_size = b.u32(at);
+        }
+    }
 
     if (!read_table(b, table_at[0], 0x2200, &pos)) { clear(); return CsarStatus::BadInfo; }
     sounds_.resize(pos.size());
@@ -183,7 +203,12 @@ CsarStatus Csar::parse(const uint8_t* data, size_t size) {
             return true;
         };
         uint32_t v11 = 0;
-        if (!option(31, &s.user_param) || !option(30, &s.user_word) || !option(0x11, &v11)) { clear(); return CsarStatus::BadInfo; }
+        uint32_t v2 = 0x40;
+        if (!option(31, &s.user_param) || !option(30, &s.user_word) || !option(0x11, &v11) || !option(2, &v2)) { clear(); return CsarStatus::BadInfo; }
+        if (s.flags >> 2 & 1) {
+            s.player_priority = uint8_t(v2);
+            s.actor_player = uint8_t(v2 >> 8);
+        }
         s.has_user_param = s.flags >> 31 & 1;
         s.track_byte = uint8_t(v11 & 1);   // 0x0056B928
         const uint16_t dt = b.u16(p + 0xC);

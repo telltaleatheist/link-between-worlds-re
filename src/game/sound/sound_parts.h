@@ -108,24 +108,30 @@ struct Angles10C4E4 {
 // The static instance at 0x0079D15C (the static initializer 0x005EDF1C makes it), what 0x0010C51C points at first.
 extern Angles10C4E4 gAngles0079D15C;
 
-// 0x10 bytes (0x0010D3B0): a word, an empty ring, a word of 1.
+// 0x10 bytes (0x0010D3B0): one of an actor's four actor players (docs/sound.md, "Priority and the limits"): how many of
+// the actor's sounds play on it, their ring, and how many may.
 struct Part10D3B0 {
-    uint32_t m00 = 0;   // +0x00
-    Ring ring;          // +0x04
-    uint32_t m0C = 1;   // +0x0C
+    uint32_t m00 = 0;   // +0x00: the sounds on it (the library keeps the count)
+    Ring ring;          // +0x04: their ring on the 3DS; the library on the PC keeps its own list
+    uint32_t m0C = 1;   // +0x0C: how many may play at once (0x00412868 sets it)
 };
 
-// 0x58 bytes (vtable 0x006F0248; 0x0010C428).
+// 0x58 bytes (vtable 0x006F0248; 0x0010C428): a sound actor, which a sound is started through. A start through an actor
+// not set up (+0x54 clear) is refused with 0x10 (0x004078FC).
 class Part10C428 {
 public:
     static constexpr uint32_t k3dsSize = 0x58;
-    uint32_t m04 = 0;      // +0x04
-    Part10D3B0 parts[4];   // +0x08
-    float m48 = 1.0f;      // +0x48
-    float m4C = 1.0f;      // +0x4C
-    float m50 = 0.0f;      // +0x50
-    uint8_t m54 = 0;       // +0x54
-    uint8_t m55 = 1;       // +0x55
+    // 0x0040789C (nw::snd's SoundActor::Initialize by its shape: not checked): once, the archive player kept and the
+    // actor players' limits set, the first's to 0x7FFFFFFF and the others' to 1 (0x00412868 each).
+    void initialize(Part10B64C* archive);
+
+    Part10B64C* archive = nullptr;   // +0x04: nw::snd's archive player, the holder's +0x04 (held here as the holder)
+    Part10D3B0 parts[4];             // +0x08
+    float m48 = 1.0f;                // +0x48
+    float m4C = 1.0f;                // +0x4C
+    float m50 = 0.0f;                // +0x50
+    uint8_t m54 = 0;                 // +0x54: set up
+    uint8_t m55 = 1;                 // +0x55
 };
 
 // 0x84 bytes (vtable 0x006F0268, a second at +0x58; 0x0010C484), over Part10C428.

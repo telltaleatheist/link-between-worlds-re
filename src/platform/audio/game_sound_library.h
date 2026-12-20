@@ -4,12 +4,14 @@
 #pragma once
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "csar.h"
 #include "game/sound/sound_library.h"
+#include "sound_limits.h"
 #include "sound_player.h"
 
 namespace albw_audio {
@@ -95,6 +97,7 @@ public:
     uint8_t startSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
                        const albw::sound::SoundStartInfo* info) override;
     uint8_t holdSound(albw::sound::Part10C428* actor, albw::sound::SoundHandle& handle, uint32_t id) override;
+    void setActorPlayerLimit(albw::sound::Part10D3B0& player, int32_t limit) override;
     void startPrepared(albw::sound::LibrarySound& sound) override;
     void soundCommand0B(albw::sound::LibrarySound& sound, uint8_t value) override;
     void setSoundE4(albw::sound::LibrarySound& sound, float value) override;
@@ -139,6 +142,17 @@ public:
     SoundRef playerSound(const albw::sound::LibrarySound& sound) const;
     // The sounds the game holds now (started or prepared, not yet ended).
     size_t soundsHeld() const { return sounds_.size(); }
+    // Sound player `index`'s limits and sounds (null past the archive's), the pool of a kind of sound, and the sounds on
+    // an actor player: for the tests.
+    using Slots = PlayerSlots<albw::sound::LibrarySound>;
+    using Pool = SoundPool<albw::sound::LibrarySound>;
+    Slots* playerSlots(uint32_t index) { return index < slots_.size() ? &slots_[index] : nullptr; }
+    const Pool& pool(SoundKind kind) const { return pools_[poolOf(kind)]; }
+    // The priority the sound the handle holds is compared by, or -1 when it holds none.
+    int32_t heldPriority(const albw::sound::SoundHandle& handle);
+    const std::vector<albw::sound::LibrarySound*>& actorSounds(const albw::sound::Part10D3B0& player) {
+        return actorSounds_[&player];
+    }
 
     // What the game has made of it, for the tests and the program's report.
     bool open() const { return open_; }
@@ -174,8 +188,16 @@ private:
     SeqTables tables_;
     bool haveTables_ = false;
     std::vector<std::unique_ptr<albw::sound::LibrarySound>> sounds_;
-    // The prepare 0x004090E0 makes through the actor (which the library on the PC does not read).
-    uint8_t prepare(albw::sound::SoundHandle& handle, uint32_t id, const albw::sound::SoundStartInfo* info);
+    // nw::snd's sound players' limits (the archive player's +0x1C, 0x5C bytes each), its pools of sequence, wave and
+    // stream sounds (+0x20, +0x6C, +0xB8), and the sounds on each actor player (docs/sound.md, "Priority and the limits").
+    std::vector<Slots> slots_;
+    Pool pools_[3];
+    std::map<const albw::sound::Part10D3B0*, std::vector<albw::sound::LibrarySound*>> actorSounds_;
+    static int poolOf(SoundKind kind) { return kind == SoundKind::Sequence ? 0 : kind == SoundKind::Wave ? 1 : 2; }
+    // The prepare through the actor (its virtual +8, 0x0040793C, then 0x004078FC into nw::snd's set-up 0x0040A7EC);
+    // `hold` for a hold (0x00409100), whose priority is one less.
+    uint8_t prepare(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
+                    const albw::sound::SoundStartInfo* info, bool hold);
     albw::sound::LibrarySound* find(albw::sound::LibrarySound& sound);
     const albw::sound::LibrarySound* find(const albw::sound::LibrarySound& sound) const;
     void pushParams(albw::sound::LibrarySound& sound);

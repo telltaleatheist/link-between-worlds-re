@@ -23,6 +23,7 @@ class DspReverb;
 class Part10B64C;
 class Part10C51C;
 class Part10C428;
+struct Part10D3B0;
 class Part10CAAC;
 struct DspDelayParameter;
 struct DspReverbParameter;
@@ -67,7 +68,9 @@ struct SoundStartInfo {
     uint32_t m00 = 0;      // +0x00
     uint8_t m04 = 0;       // +0x04
     int32_t m08 = 0;       // +0x08
-    uint32_t m0C[3] = {};  // +0x0C: not set
+    // +0x0C the sound player's id (flag 2), +0x10 the priority (flag 4), +0x14 the actor player (flag 8), each in
+    // place of the sound info's (0x0040A894)
+    uint32_t m0C[3] = {};
     uint32_t m18 = 0;      // +0x18
     uint32_t m1C = 0;      // +0x1C
     int32_t m20 = 0;       // +0x20
@@ -190,6 +193,9 @@ public:
     // 0x00412E98: the effects on aux bus `bus` (0 is A, 1 is B) cleared over `frames`.
     virtual void clearEffect(int32_t bus, int32_t frames) = 0;
 
+    // 0x00412868: the actor player's limit (its +0x0C) set to `limit`; while it holds more sounds than that, the one of
+    // lowest priority (the first of them) shuts down.
+    virtual void setActorPlayerLimit(Part10D3B0& player, int32_t limit) = 0;
     // 0x004090E0 (the actor's virtual +8): the archive's sound `id` set up on `actor` and attached to `handle`, with
     // `info` or none. 0 when it was; otherwise nw::snd's reason. startSound is the same call followed by
     // startPrepared, so this is taken to be nw::snd's SoundStartable::PrepareSound (the name is not checked).

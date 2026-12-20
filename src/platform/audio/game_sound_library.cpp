@@ -30,6 +30,13 @@ public:
     // +0x30 to +0x54, the ambient parameters as 0x0040D440 sets them (volume and pitch 1.0, the floats after them 0.0,
     // +0x4C -1): nothing on the PC changes them (docs/sound.md, "The sound's parameters").
     uint32_t ambient[10] = {0x3F800000u, 0x3F800000u, 0, 0, 0, 0, 0, 0xFFFFFFFFu, 0, 0};
+    // Its priority (0x0040D650): the start's, stored as a byte (+0x99), and the ambient one (+0x50); and where it is
+    // counted (sound_limits.h): its sound player (+0x10), its actor player (+0x18) and its pool.
+    uint8_t basePriority = 0;
+    int32_t ambientPriority = 0;
+    albw_audio::PlayerSlots<LibrarySound>* player = nullptr;
+    Part10D3B0* actorPlayer = nullptr;
+    int pool = -1;
 };
 
 }  // namespace sound
@@ -37,11 +44,19 @@ public:
 
 namespace albw_audio {
 
-// nw::snd's start answers, as its setup (0x0040A7EC) returns them: 0 is a start; 3 when the archive has no sound info for
-// the id (0x0040B1A4, after 0x00569710 fails); 0xB with no archive, or one not available (0x0040A9CC), which is how the
-// library on the PC answers when it has no player to play through.
+// nw::snd's start answers, as its setup (0x0040A7EC) returns them: 0 is a start; 1 when the sound player or the actor
+// player has no room for it (0x0040A9E4); 3 when the archive has no sound info for the id (0x0040B1A4, after 0x00569710
+// fails); 0xB with no archive, or one not available (0x0040A9CC), which is how the library on the PC answers when it has
+// no player to play through; 0xD when its pool has none to give (0x0040AE74); 0xE for an actor player past the four
+// (0x0040A9D8); 0x10 through an actor not set up (0x004078FC); 0xFF when the sound player or actor player would not
+// take it after all (0x0040B278).
+constexpr uint8_t kStartNoRoom = 1;
 constexpr uint8_t kStartInvalidSoundId = 3;
 constexpr uint8_t kStartNotAvailable = 0xB;
+constexpr uint8_t kStartPoolFull = 0xD;
+constexpr uint8_t kStartBadActorPlayer = 0xE;
+constexpr uint8_t kStartActorNotSetUp = 0x10;
+constexpr uint8_t kStartNotTaken = 0xFF;
 
 // --- the sound heap ---
 
@@ -306,6 +321,26 @@ void GameSoundLibrary::setUpPlayer(albw::sound::Part10B64C& player, const albw::
     playerSet_ = setup.archive;
     player.playerCount = uint32_t(players_.size());
     player.players = players_.empty() ? nullptr : players_.data();
+    // 0x0040A180: each sound player made (0x00407FA4) and given its entry's playable count (0x00407C6C). A player heap
+    // is not ported (the dump's players have none).
+    slots_.assign(players_.size(), Slots());
+    for (size_t i = 0; i < slots_.size(); ++i) {
+        const CsarPlayer& entry = csar_.players()[i];
+        setPlayable(slots_[i], int32_t(entry.playable), [this](albw::sound::LibrarySound* s) { release(s); });
+        if (entry.heap_size != 0)
+            albw::notPorted(0x0040A248);
+    }
+    // 0x0040C38C: the pools, as many sounds of each kind as the archive player info says.
+    for (Pool& p : pools_)
+        p = Pool();
+    if (!players_.empty()) {
+        const CsarPlayerInfo* info = csar_.player_info();
+        if (!info)
+            albw::notPorted(0x0040C4FC);
+        pools_[poolOf(SoundKind::Sequence)].size = info->sequence_sounds();
+        pools_[poolOf(SoundKind::Wave)].size = info->wave_sounds();
+        pools_[poolOf(SoundKind::Stream)].size = info->stream_sounds();
+    }
 }
 
 // 0x00495760 and the sound heap's constructor 0x00494510: the heap object (0x30 bytes, aligned to 0x20) and then its
@@ -338,6 +373,9 @@ void GameSoundLibrary::finishPlayer(albw::sound::Part10B64C& player) {
     for (albw::sound::SoundPlayer& p : players_)
         stopAllSounds(p, 0);
     players_.clear();
+    slots_.clear();
+    for (Pool& p : pools_)
+        p = Pool();
     player.playerCount = 0;
     player.players = nullptr;
 }
@@ -388,8 +426,27 @@ albw::sound::LibrarySound* GameSoundLibrary::find(albw::sound::LibrarySound& sou
     return nullptr;
 }
 
-// The sound gone: its handles let go of it (nw::snd detaches them when a sound shuts down), then it is freed.
+// The sound gone: off its sound player, actor player and pool (sound_limits.h), its handles let go of it (nw::snd
+// detaches them when a sound shuts down), then it is freed.
 void GameSoundLibrary::release(albw::sound::LibrarySound* sound) {
+    auto drop = [sound](std::vector<albw::sound::LibrarySound*>& v) {
+        for (size_t i = 0; i < v.size(); ++i)
+            if (v[i] == sound) {
+                v.erase(v.begin() + long(i));
+                return;
+            }
+    };
+    if (sound->player) {
+        drop(sound->player->sounds);
+        drop(sound->player->byPriority);
+    }
+    if (sound->actorPlayer) {
+        std::vector<albw::sound::LibrarySound*>& list = actorSounds_[sound->actorPlayer];
+        drop(list);
+        sound->actorPlayer->m00 = uint32_t(list.size());
+    }
+    if (sound->pool >= 0)
+        drop(pools_[sound->pool].byPriority);
     if (sound->handle && sound->handle->sound == sound)
         sound->handle->sound = nullptr;
     if (sound->stream_handle && sound->stream_handle->sound == sound)
@@ -406,13 +463,20 @@ void GameSoundLibrary::release(albw::sound::LibrarySound* sound) {
 // 0x004090E0 through the actor (nw::snd's SoundStartable::PrepareSound by its shape): the handle lets go of any sound it
 // held first (0x0040A818, 0x00407A24), then holds the new one, prepared but silent until startPrepared. A start offset in samples (the start
 // info's flag bit 0 with type 2, as 0x00258F5C fills it) is kept for the start; any other kind of offset is not ported.
-// Refused with no archive player (no mixer) or an item that is not a sound.
-uint8_t GameSoundLibrary::prepareSound(albw::sound::Part10C428&, albw::sound::SoundHandle& handle, uint32_t id,
+uint8_t GameSoundLibrary::prepareSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
                                        const albw::sound::SoundStartInfo* info) {
-    return prepare(handle, id, info);
+    return prepare(actor, handle, id, info, false);
 }
 
-uint8_t GameSoundLibrary::prepare(albw::sound::SoundHandle& handle, uint32_t id, const albw::sound::SoundStartInfo* info) {
+// The actor's start (0x004078FC) and nw::snd's set-up (0x0040A7EC) as far as the limits go (docs/sound.md, "Priority and
+// the limits"): the priority, then the sound player's room, the actor player's, the pool's, and the sound added to the
+// sound player and actor player. Through a plain actor the ambient priority is 0 (0x0040A8E8: no ambient given).
+uint8_t GameSoundLibrary::prepare(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
+                                  const albw::sound::SoundStartInfo* info, bool hold) {
+    if (actor.m54 == 0)
+        return kStartActorNotSetUp;
+    if (!actor.archive)
+        albw::originalFaults(0x0040A7FC, "a start through an actor set up with no archive player");
     if (handle.sound) {
         if (albw::sound::LibrarySound* old = find(*handle.sound))
             old->handle = nullptr;
@@ -422,17 +486,64 @@ uint8_t GameSoundLibrary::prepare(albw::sound::SoundHandle& handle, uint32_t id,
         return kStartNotAvailable;
     if (item_type(id) != kItemSound || item_index(id) >= csar_.sounds().size())
         return kStartInvalidSoundId;
-    std::unique_ptr<albw::sound::LibrarySound> s(new albw::sound::LibrarySound());
+    const CsarSound& entry = csar_.sounds()[item_index(id)];
+
+    // 0x0040A844 to 0x0040A908: the sound's player, actor player and priority, or the start info's (flags 2, 8, 4).
+    uint32_t playerId = entry.player_id;
+    uint32_t actorPlayer = entry.actor_player;
+    int32_t base = entry.player_priority;
+    if (info) {
+        if (info->m00 & 2)
+            playerId = info->m0C[0];
+        if (info->m00 & 4)
+            base = int32_t(info->m0C[1]);
+        if (info->m00 & 8)
+            actorPlayer = info->m0C[2];
+    }
+    if (hold)
+        base = addPriorities(base, -1);
+    const int32_t ambient = 0;
+    const int32_t priority = clampPriority(addPriorities(base, ambient));
+    if (actorPlayer >= 4)
+        return kStartBadActorPlayer;
+    albw::sound::Part10D3B0& onActor = actor.parts[actorPlayer];
+    std::vector<albw::sound::LibrarySound*>& actorList = actorSounds_[&onActor];
+    const uint32_t playerIndex = playerId & 0x00FFFFFFu;
+    if (playerIndex >= slots_.size())   // FIX (A): the original reads a sound player past the archive's
+        albw::originalFaults(0x00407C04, "a sound player past the archive's");
+    Slots& slots = slots_[playerIndex];
+    auto shut = [this](albw::sound::LibrarySound* s) { release(s); };
+    if (!playerCanPlay(slots, priority) || !actorCanPlay(onActor, actorList, priority))
+        return kStartNoRoom;
+
+    // 0x0040A9EC on: a sound of its kind from the pool, its priority set (0x0040D650), then on the sound player.
+    Pool& pool = pools_[poolOf(entry.kind)];
+    if (!poolMakeRoom(pool, priority, [this](albw::sound::LibrarySound* s) { stopSound(*s, 0); }))
+        return kStartPoolFull;
+    std::unique_ptr<albw::sound::LibrarySound> made(new albw::sound::LibrarySound());
+    albw::sound::LibrarySound* s = made.get();
+    sounds_.push_back(std::move(made));
     s->id = id;
-    s->stream = csar_.sounds()[item_index(id)].kind == SoundKind::Stream;
+    s->stream = entry.kind == SoundKind::Stream;
+    s->basePriority = uint8_t(base);
+    s->ambientPriority = ambient;
+    s->pool = poolOf(entry.kind);
+    poolInsert(pool, s, priority);
+    if (!playerAdd(slots, s, shut)) {   // 0x0040AD8C
+        release(s);
+        return kStartNotTaken;
+    }
     if (info && (info->m00 & 1)) {
         if (info->m04 != 2)
             albw::notPorted(0x004090E0);
         s->params.start_sample = uint32_t(info->m08);
     }
-    s->handle = &handle;
-    handle.sound = s.get();
-    sounds_.push_back(std::move(s));
+    if (!actorAdd(onActor, actorList, s, shut)) {   // 0x0040B20C
+        release(s);
+        return kStartNotTaken;
+    }
+    s->handle = &handle;   // 0x00407A60
+    handle.sound = s;
     return 0;
 }
 
@@ -445,19 +556,31 @@ uint8_t GameSoundLibrary::startSound(albw::sound::Part10C428& actor, albw::sound
     return r;
 }
 
-// 0x00409100: the handle's own sound when it is `id`, its auto-stop count back to 1; otherwise prepared, started and
-// counted the same way.
-uint8_t GameSoundLibrary::holdSound(albw::sound::Part10C428*, albw::sound::SoundHandle& handle, uint32_t id) {
+// 0x00409100: the handle's own sound when it is `id`, its auto-stop count back to 1; otherwise prepared through the
+// actor as a hold, started and counted the same way.
+uint8_t GameSoundLibrary::holdSound(albw::sound::Part10C428* actor, albw::sound::SoundHandle& handle, uint32_t id) {
     if (handle.sound && find(*handle.sound) && handle.sound->id == id) {
         setAutoStop(*handle.sound, 1);
         return 0;
     }
-    const uint8_t r = prepare(handle, id, nullptr);
+    if (!actor)
+        albw::originalFaults(0x00409170, "a hold through no actor");   // the actor's virtual read through null
+    const uint8_t r = prepare(*actor, handle, id, nullptr, true);
     if (r == 0 && handle.sound) {
         startPrepared(*handle.sound);
         setAutoStop(*handle.sound, 1);
     }
     return r;
+}
+
+int32_t GameSoundLibrary::heldPriority(const albw::sound::SoundHandle& handle) {
+    albw::sound::LibrarySound* s = handle.sound ? find(*handle.sound) : nullptr;
+    return s ? soundPriority(*s) : -1;
+}
+
+// 0x00412868 on the actor player.
+void GameSoundLibrary::setActorPlayerLimit(albw::sound::Part10D3B0& player, int32_t limit) {
+    actorSetLimit(player, actorSounds_[&player], limit, [this](albw::sound::LibrarySound* s) { release(s); });
 }
 
 // 0x0040D80C: the prepared sound starts playing. When the player cannot start it (a file missing, no voice left), it ends

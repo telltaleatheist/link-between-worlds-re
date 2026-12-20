@@ -221,7 +221,7 @@ void stateMgr(BlockImage& img, W w, const albw::StateMgr<T>& s, const PmfName<F>
 
 inline void part10C428(BlockImage& img, W w, const Part10C428& p, uint32_t vtable) {
     w.u32(0, vtable);
-    w.u32(4, p.m04);
+    w.ptr(4, p.archive, 1);   // the archive player's +0x04 (part10B64C names it in space 1)
     for (uint32_t i = 0; i < 4; ++i) {
         W q = w.sub(8 + 0x10 * i);
         q.u32(0, p.parts[i].m00);
@@ -670,6 +670,7 @@ inline void part10B64C(BlockImage& img, const Part10B64C& p, const Part107C90* f
     w.u32(8, p.m08);
     w.u32(0xC, p.m0C);
     w.u32(0x10, p.self10 == &p ? w.address() + 4 : 0);
+    img.name(&p, w.address() + 4, 1);   // nw::snd's archive player, what an actor set up holds
     w.u32(0x14, p.m14[0]);
     w.u32(0x18, p.m14[1]);
     w.u32(0x1C, p.playerCount);

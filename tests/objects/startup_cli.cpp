@@ -251,6 +251,8 @@ struct TestLibrary final : albw::sound::SoundLibrary {
     }
     uint8_t start(const char* tag, albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t item,
                   const albw::sound::SoundStartInfo* info);
+    // The limit kept; this stand-in holds no sounds on an actor player, so none gives way.
+    void setActorPlayerLimit(albw::sound::Part10D3B0& player, int32_t limit) override { player.m0C = uint32_t(limit); }
     uint8_t prepareSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t item,
                          const albw::sound::SoundStartInfo* info) override {
         return start("st:", actor, handle, item, info);

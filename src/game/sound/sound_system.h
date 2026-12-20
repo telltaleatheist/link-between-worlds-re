@@ -33,6 +33,9 @@ public:
     // 0x004EC564, from the root task's prepare, once: a volume ramp for each sound player, the effects started, the
     // archive's "GROUP_STATIC" loaded and the sound heap's state saved (its level in +0x10).
     void prepare();
+    // 0x00407880, falling into 0x0040789C: `actor` set up with the archive player at +0x24 (none when +0x24 is null).
+    // The only way the game's plain actors are set up (docs/sound.md, "Priority and the limits").
+    void setUpActor(Part10C428& actor) const;
     // 0x00588A64 (over 0x00409F74): the instance's archive player's sound player `index`, null past the last.
     static SoundPlayer* playerAt(uint32_t index);
     // 0x00588054, from the root task's prepare only (0x004ECB20): `arg` asked to make its heap of 6 MB in the root heap
