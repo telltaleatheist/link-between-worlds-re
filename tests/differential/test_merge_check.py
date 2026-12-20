@@ -111,10 +111,24 @@ def _each(c):
         c.check(v['addresses'] == 'look' and 'src/f.cpp:1' in out, 'a 3DS address as data is a look')
         for text, what in (('// was at 0x00412345\n', 'a comment'), ('int x; /* 0x00412345 */\n', 'a block comment'),
                            ('albw::notPorted(0x00412345);\n', 'notPorted'), ('albw::originalFaults(0x00412345, "x");\n', 'originalFaults'),
-                           ('constexpr uint32_t kRoot = 0x004ECA48;\n', 'a named constant'), ('#define ROOT 0x004ECA48\n', 'a define'),
-                           ('const char* s = "// 0x0"; int y = 0x10;\n', 'a small number'), ('  kRoot = 0x004ECA48,\n', 'an enumerator')):
+                           ('const char* s = "// 0x0"; int y = 0x10;\n', 'a small number'),
+                           ('constexpr uint32_t kSize = 0x00000100;\n', 'a named constant of a small number'),
+                           ('constexpr uint32_t kHeap = 0x00800000;\n', 'a constant just past the range'),
+                           ('constexpr uint32_t kHeap = 0x000FFFFC;\n', 'a constant just below it'),
+                           ('  kHop = 0x1E,   // 0x0040DB4C\n', 'an enumerator with an address comment')):
             c.check(check(repo, fresh({'src/g.cpp': text}), base)[1]['addresses'] == 'pass', 'no look for %s' % what)
         c.check(check(repo, fresh({'docs/h.md': 'auto* p = (Thing*)0x00712345;\n'}), base)[1]['addresses'] == 'pass', 'docs are not code')
+        # ALBW-214's shape (#865): an enum giving a game object's field 3DS vtable addresses as values
+        code, v, out = check(repo, fresh({'src/k.h': 'enum class Kind : uint32_t {\n    Vtable6E88C4 = 0x006E88C4,\n    None = 0,\n};\n'}), base)
+        c.check(v['addresses'] == 'look' and 'src/k.h:2' in out and 'a named constant set to a 3DS address' in out and 'src/k.h:3' not in out,
+                'an enumerator set to a 3DS address is a look: %s' % out[-300:])
+        for text, what in (('constexpr uint32_t kRoot = 0x004ECA48;\n', 'a constexpr'), ('#define ROOT 0x004ECA48\n', 'a define'),
+                           ('static const int kTable = 0x6C53D8;\n', 'a const of six digits'), ('constexpr uint32_t kTop = 0x007FFFFC;\n', 'the top of the range'),
+                           ('constexpr uint32_t kLow = 0x00100000;\n', 'the bottom of the range'), ('  kRoot = 0x004ECA48,\n', 'an enumerator')):
+            code, v, out = check(repo, fresh({'src/g.cpp': text}), base)
+            c.check(v['addresses'] == 'look' and 'a named constant set to a 3DS address' in out, 'a look for %s' % what)
+        code, v, out = check(repo, fresh({'src/m.cpp': 'if (kind == Kind::Addr0040DB4C) run();\n'}), base)
+        c.check(v['addresses'] == 'look' and 'a name made of a 3DS address' in out, 'a name made of an address is a look')
 
         # pointers
         c.check(check(repo, fresh({'src/i.cpp': 'uintptr_t v = 0;\n'}), base)[1]['pointers'] == 'look', 'uintptr_t is a look')

@@ -13,7 +13,9 @@ code is 1 when any check fails, else 0; `look` alone does not fail. The checks, 
                  email that isn't the noreply one, or a word from MERGE_CHECK_PRIVATE_WORDS fail; TODO, WIP, "for now",
                  "claude" and "AI" are a look
   ported         no address twice in docs/ported.tsv
-  addresses      3DS code addresses as data in src (not in comments, notPorted(), originalFaults() or named constants): look
+  addresses      3DS code addresses as data in src (not in comments, notPorted() or originalFaults()): look. A named
+                 constant, define or enumerator set to one is a look of its own kind (an enum of vtable addresses once
+                 slipped past as a "named constant": ALBW-221), and so is a name like Vtable6E88C4 or Addr0040DB4C
   pointers       uintptr_t, and reinterpret_cast to an integer or float pointer, in src: look
   ledger         tools/test_ledger.py status on this exact commit, in a throwaway worktree with the submodules initialized
                  from this checkout's (no network), under a memory cap: every test passed on it, or fail with those that
@@ -38,6 +40,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAME = {
     "noreply": "110417293+telltaleatheist@users.noreply.github.com",
     "addr_pattern": r"0x00?[1-7][0-9A-Fa-f]{5}\b",
+    "addr_range": "0x00100000-0x00800000",   # code, rodata and data: a constant set to a value in it is a look
+    "addr_name_pattern": r"\b(Vtable|Addr)_?(0x)?[0-9A-Fa-f]{6,8}\b",
     "ported": "docs/ported.tsv",
     "code_dirs": "src/",
     "submodules": "extern/albw-decomp-ai,extern/re-setup-kit",
@@ -53,6 +57,7 @@ EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 WORDS = re.compile(r"\bTODO\b|\bWIP\b|\bAI\b|(?i:\bfor now\b|claude)")
 AI_TRAILER = re.compile(r"^\s*(Co-Authored-By|Claude-Session)\s*:", re.I | re.M)
 CONSTANT = re.compile(r"^\s*(#\s*define\b|(static\s+|inline\s+)*(constexpr|const)\b[^=;(]*=|[A-Za-z_]\w*\s*=\s*0x[0-9A-Fa-f]+\s*,?\s*(//.*)?$)")
+HEX = re.compile(r"\b0x([0-9A-Fa-f]+)\b")
 EXEMPT_CALL = re.compile(r"\b(notPorted|originalFaults)\s*\(")
 INT_PTR_CAST = re.compile(r"reinterpret_cast\s*<\s*(const\s+|volatile\s+)*(u?int(8|16|32|64)_t|[us](8|16|32|64)|float|double|f32|f64|"
                           r"(unsigned\s+)?(short|int|long)|uintptr_t)\s*(const\s*)?\*")
@@ -181,6 +186,8 @@ def check_ported(git, rep, sha, game):
 
 def check_code(rep, rows, game):
     addr = re.compile(game["addr_pattern"])
+    named = re.compile(game["addr_name_pattern"])
+    lo, hi = (int(x, 16) for x in game["addr_range"].split("-"))
     dirs = tuple(d.strip() for d in game["code_dirs"].split(",") if d.strip())
     addrs, ptrs, block = [], [], {}
     for path, n, text in rows:
@@ -192,12 +199,18 @@ def check_code(rep, rows, game):
         if not code.strip():
             continue
         where = "%s:%d: %s" % (path, n, text.strip()[:160])
-        if addr.search(code) and not EXEMPT_CALL.search(code) and not CONSTANT.search(code):
+        if EXEMPT_CALL.search(code):
+            pass
+        elif CONSTANT.search(code) and any(lo <= int(h, 16) < hi for h in HEX.findall(code)):
+            addrs.append(where + "  [a named constant set to a 3DS address]")
+        elif addr.search(code) and not CONSTANT.search(code):
             addrs.append(where)
+        elif named.search(code):
+            addrs.append(where + "  [a name made of a 3DS address]")
         if "uintptr_t" in code or INT_PTR_CAST.search(code):
             ptrs.append(where)
-    rep.add("addresses", "look" if addrs else "pass", "3DS addresses used as data: each must be a named constant or "
-            "a pointer the game computes, never a literal 3DS address" if addrs else "no 3DS address as data", addrs)
+    rep.add("addresses", "look" if addrs else "pass", "3DS addresses used as data, or held by a named constant or "
+            "name: each must be a table read from the player's code.bin or a pointer the game computes, never a literal 3DS address" if addrs else "no 3DS address as data", addrs)
     rep.add("pointers", "look" if ptrs else "pass", "uintptr_t or a cast to an integer or float pointer: check what "
             "it points at and its width" if ptrs else "no uintptr_t, no integer pointer cast", ptrs)
 
