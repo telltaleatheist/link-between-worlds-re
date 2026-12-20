@@ -133,6 +133,7 @@ class PlayerPart5FC;
 // change of state starts Link's animations on them (0x0028D580). Their first word is the state machine.
 struct AnimChannel {
     StateMachine* owner = nullptr;   // +0x00
+    int16_t m14 = 0;                 // +0x14 (the +0x3C channel's is the object's +0x50; kind 0's Wait reads it)
     uint16_t m16 = 0;                // +0x16: the animation playing (the +0x3C channel's is the object's +0x52)
 };
 
@@ -150,6 +151,7 @@ struct Player604 {
     uint32_t m328 = 0;         // +0x328: flags (0x80: with +0x33C, Link is in deep water)
     uint8_t m33C = 0;          // +0x33C
     uint8_t m4B8 = 0;          // +0x4B8: nonzero, Link falls (state 0x11)
+    uint8_t m52B = 0;          // +0x52B: kind 0 sets it when Link jumps (0x00347FE8) and clears it when he leaves
 };
 
 // The Player's object at +0x40C, every slot's owner (its +0x08).
@@ -174,9 +176,7 @@ struct Player {
     uint32_t m2CC = 0;            // +0x2CC
     uint8_t m324[0x20] = {};      // +0x324: what 0x0010DBBC is given with a state's name
     uint32_t m344 = 0;            // +0x344: nonzero, each change of state hands its name to 0x0010DBBC
-    float m3D0 = 0;               // +0x3D0: a vector, Link's position (each state action keeps a pointer to it)
-    float m3D4 = 0;               // +0x3D4
-    float m3D8 = 0;               // +0x3D8
+    float m3D0[3] = {};           // +0x3D0: Link's position (each state action keeps a pointer to it)
     float m3DC[3] = {};           // +0x3DC: a vector (the lamp's slot compares its length with the last frame's)
     uint32_t m3E8 = 0;            // +0x3E8: an angle
     uint32_t m434 = 0;            // +0x434

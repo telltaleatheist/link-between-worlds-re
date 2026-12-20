@@ -216,7 +216,7 @@ void EffectSlot6E6CA0::update(EffectSlotHost& host, Player& player) {
         originalFaults(0x0038B170, "no bow set");
     const Mtx34& m = bow->set->res->matrices[emitter];
     float at[3] = {m.m[3], m.m[7], m.m[11]};
-    at[1] = player.m3D4 + 0.5f;
+    at[1] = player.m3D0[1] + 0.5f;
     Mtx34 placed;
     mtx34_rotate_y_at(host.sinCos(), &placed, player.m3E8, at);
     set->flags |= 0x40000000u;

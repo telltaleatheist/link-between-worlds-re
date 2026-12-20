@@ -10323,13 +10323,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00347D08	512	unmatched		player	vtable: 4 labelled in its table(s) agree						
 00347F08	32	honest	src/work7/gpt26/func_00347F08.cpp	player	sandwich: 2 unlabelled between 00347D08 and 00347FE8				layout		
 00347F28	192	no_source		player	sandwich: 2 unlabelled between 00347D08 and 00347FE8						
-00347FE8	1392	unmatched		player	vtable: 3 labelled in its table(s) agree						
+00347FE8	1392	unmatched		player	vtable: 3 labelled in its table(s) agree	src/game/player/action_wait.cpp albw::player::WaitAction::enter	link_wait_enter, link_wait_jump				
 00348558	3060	unmatched		player	string: SE_PL_OPEN_DOOR_NG_HOUSE (1)						
-0034914C	68	honest	src/work7/ds4/f_34914C.cpp	player	vtable: 4 labelled in its table(s) agree				layout		
+0034914C	68	honest	src/work7/ds4/f_34914C.cpp	player	vtable: 4 labelled in its table(s) agree	src/game/player/action_wait.cpp albw::player::WaitAction::slot18	link_wait_act18		layout		
 00349190	132	honest	src/work7/ds4/f_349190.cpp	player	sandwich: 1 unlabelled between 0034914C and 00349214				layout		
 00349214	7500	unmatched		player	string: SE_PL_Glasses_OFF (3)						
-0034AF60	84	honest	src/work8/lead/matched_1020/0034AF60.cpp	player	sandwich: 2 unlabelled between 00349214 and 0034AFD0				layout		
-0034AFB4	28	honest	src/work7/gpt18/func_0034AFB4.cpp	player	sandwich: 2 unlabelled between 00349214 and 0034AFD0				layout		
+0034AF60	84	honest	src/work8/lead/matched_1020/0034AF60.cpp	player	sandwich: 2 unlabelled between 00349214 and 0034AFD0	src/game/player/action_wait.cpp albw::player::WaitAction::WaitAction	link_wait_enter, link_wait_jump, link_machine_build		layout		
+0034AFB4	28	honest	src/work7/gpt18/func_0034AFB4.cpp	player	sandwich: 2 unlabelled between 00349214 and 0034AFD0	src/game/player/action_wait.cpp albw::player::WaitAction::~WaitAction	link_wait_jump, link_wait_enter		layout		
 0034AFD0	4	honest	src/work7/ds7/hid_empty.cpp	player	vtable: 3 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free		
 0034AFD4	492	unmatched		player	vtable: 4 labelled in its table(s) agree						
 0034B1C0	24	honest	src/work7/gpt18/func_0034B1C0.cpp	unknown	no evidence				free		
@@ -19612,7 +19612,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005467E4	72	honest	src/work8/lead/matched_1020/005467E4_replace_pragma1126.c	player	sandwich: 6 unlabelled between 005467C0 and 00546CC0				layout		
 0054682C	100	honest	src/work8/sol1/0054682C.cpp	player	sandwich: 6 unlabelled between 005467C0 and 00546CC0				layout		
 00546890	92	honest	src/work8/lead/matched_1020/00546890.cpp	player	sandwich: 6 unlabelled between 005467C0 and 00546CC0				free		
-005468EC	92	honest	src/work8/H10/func_005468EC.cpp	player	sandwich: 6 unlabelled between 005467C0 and 00546CC0				layout		
+005468EC	92	honest	src/work8/H10/func_005468EC.cpp	player	sandwich: 6 unlabelled between 005467C0 and 00546CC0	src/game/player/action_wait.cpp albw::player::canLeap	link_wait_jump		layout		
 00546948	180	honest	src/work7/ds7/chain2base.cpp	player	sandwich: 6 unlabelled between 005467C0 and 00546CC0				layout		
 005469FC	708	unmatched		player	sandwich: 6 unlabelled between 005467C0 and 00546CC0						
 00546CC0	60	honest	src/work7/ds7/probe_batch2.cpp	player	vtable: 5 labelled in its table(s) agree				layout		

@@ -65,7 +65,7 @@ StandInLog* g_standInLog = nullptr;
 
 // 0x002D5C70
 StateAction::StateAction(Player* player_, StateMachine* machine_)
-    : player(player_), machine(machine_), position(&player_->m3D0), m34(player_->m3DC), m38(player_->m59C),
+    : player(player_), machine(machine_), position(player_->m3D0), m34(player_->m3DC), m38(player_->m59C),
       angle(&player_->m3E8), m40(player_->m5AC), m44(&player_->m620), m48(player_->m5FC), model(player_->model),
       m50(player_->m604), m54(player_->m608), m58(player_->m3E8), m5C(player_->m3E8) {}
 
@@ -120,7 +120,6 @@ void StandInAction<Kind>::hit() {
     g_standInLog->hit(kKinds[Kind].hit);
 }
 
-template class StandInAction<0>;
 template class StandInAction<1>;
 template class StandInAction<2>;
 template class StandInAction<3>;
@@ -502,7 +501,7 @@ void StateMachine::update(HitReceiver* hits, uint32_t flag) {
 
     if (flag == 0 && check53FD30(1)) {
         int32_t found = 0;
-        if (host.call53B3E8(host.object70C8E0()->m38, &found, &player->m3D0) != 0) {
+        if (host.call53B3E8(host.object70C8E0()->m38, &found, player->m3D0) != 0) {
             m114.b[0] = 1;
             for (float& f : m114.f)
                 f = 0.0f;
@@ -550,7 +549,7 @@ void StateMachine::update(HitReceiver* hits, uint32_t flag) {
             if (current == 0x3B || current == 0x3C || current == 0x3E)
                 goto run;
             float push[3] = {hits->m354[0], 0.0f, hits->m354[2]};
-            vec3_add(&player->m3D0, &player->m3D0, push);
+            vec3_add(player->m3D0, player->m3D0, push);
             goto run;
         }
         float force;
@@ -560,7 +559,7 @@ void StateMachine::update(HitReceiver* hits, uint32_t flag) {
         case 8: force = 0.6f; break;
         default: force = 0.16f; break;   // 0, 3, 4, 6 and the rest
         }
-        uint32_t angle = host.call4D80EC(&player->m3D0, hits->m340, player->m3E8);
+        uint32_t angle = host.call4D80EC(player->m3D0, hits->m340, player->m3E8);
         if (!(albw_fcmp_eq(hits->m360[0], 0.0f) && albw_fcmp_eq(hits->m360[1], 0.0f) &&
               albw_fcmp_eq(hits->m360[2], 0.0f)))
             angle = host.call68C690(hits->m360) + 0x80000000u;

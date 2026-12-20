@@ -399,9 +399,61 @@ handlers.
 The enter and frame handlers alone come to about 101 KB. The names are the game's own ("Ura" and "Omote" are Japanese for
 back and front, likely Lorule and Hyrule: not checked; "Damege" is spelled so).
 
+### Kind 0: standing, walking and jumping (ALBW-226)
+
+Kind 0's action (vtable 0x006E3098, ported in src/game/player/action_wait) holds states 0 to 10. Its vtable: +0x00
+0x00553820 (the type check), +0x08 the destructor 0x0034AFB4, +0x10 enter 0x00347FE8, +0x14 frame 0x00349214, +0x18
+0x0034914C, +0x1C and +0x20 the base's (0x002D57F8, 0x002D5AD8), +0x24 0x0055365C.
+
+Its own fields, set by the constructor 0x0034AF60 after the base: +0x70, +0x71, +0x74 and +0x7C cleared, +0x78 -1,
++0x80 and +0x84 the Player's +0x3E8 (the way he faces), +0x88 0.0. The destructor clears the Player's +0x604 +0x52B,
+which a jump sets.
+
+The enter handler, by the state entered (it switches on the state as unsigned, so nothing else happens for any other):
+
+| State | What it does | Who asks, and what they write |
+|---|---|---|
+| 0 Wait | 0x0028C8EC(model, 4) when the model's +0x50 (signed) is 0x4F or 0x50 | |
+| 1 Move | nothing | |
+| 2 Jump, 3 KokkoJump | below | 0x00349190 asks 3 when 0x00588BE4 answers 0x71 or 0x72 (the words at 0x00693224, 0x00693228) for the actor at the Player's +0x620, else 2; 0x002D6904 (in kind 9's frame, 0x002D6348) asks 2. Neither writes anything |
+| 4 HammerJump | +0x58 = the block's +0x04; the speed from it at 0.05 sideways, 0.6 up; the sound "SE_PL_JUMP_S" (0x004EA104 on [0x00711F50]) | 0x00290784 (at 0x002907F0): +0x00 a byte (0 for 4), +0x04 a word, the way |
+| 5 HammerJumpBig | +0x58 = +0x04; the speed at 0.1 and 0.9 only when the byte at +0x00 is nonzero; 0x0028C8EC(model, 1); "SE_PL_JUMP_L" | the same asker, its byte nonzero |
+| 6 HammerJumpBigLanding | +0x70 = 0; +0x71 = the Player's +0x3E0 (the speed's y) above 0xBE800000 (-0.25) as an unsigned word | 0x00349214 (kind 0's frame, at 0x0034AA10), writing nothing |
+| 7 Landing | as 6; then, when the block's +0x01 byte is set, the +0x3C channel's frame (0x0053EDAC) given to both channels (0x0028D700, with 1.0) | 0x003A7A14 (kind 14's frame, at 0x003A7E70) writes +0x01 from its +0xBA; 0x00346E10 (kind 6's frame), 0x00349214 (kind 0's own frame, twice), 0x002D6348 (kind 9's frame) and 0x003A7A14 again (at 0x003A84B4) write nothing |
+| 8 Flutter, 9 DashStagger, 10 IceStagger | 0x0028C8EC(model, 1) | |
+
+"The block" is the request's 32 bytes (RequestParams; the action's +0x08 on). The askers were found by every `bl`
+to 0x002D55D0 with a `mov r1, #state` in the eight instructions before it (9 hits for states 2 to 7; 0x00349190's two tail calls take their number another way).
+
+**Jump and KokkoJump.** +0x88 takes the Player's height (+0x3D4). +0x80, the way, is turned to the nearest eighth of a
+turn: `((way + 2^28) >> 29) << 29`, where 2^28 is made at run time from the float 0x4D800000 by 0x00114608. Then
+0x005468EC (only kind 0's enter calls it, 7 times; it builds 0x00377220's 0x34-byte probe from the Player's +0x2CC
+with 0.2, 1, 1, then answers 0x005465D0's for the action, the way and two distances) is asked, by the eighth the way
+falls in:
+
+| Eighth | Asked (its answer kept) | Speed sideways, up |
+|---|---|---|
+| 0, 1, 7 | (1.5, 3.0) ignored; (3.5, 6.0) nonzero: 6 | 0.14, 0.4 |
+| 4 | (1.25, 3.0) ignored; (1.75, 6.0) nonzero: 6; then (3.0, 9.0) nonzero: 9 | 0.1, 0.4 |
+| 2, 3, 5, 6 | (0.5, 3.0) ignored; (2.5, 6.0) nonzero: 6 | 0.12, 0.4 |
+
+The eighth for the speed is taken again from +0x80 after the calls (0x005465D0 is given its address). An answer of 6
+(not 9) makes both speeds 1.2 times. Then, when 0x005841A8 on the game object ([0x00706E20]) finds an actor of kind
+0x11 (the word at 0x006930A4) from its +0x3DBC0, that is, answers other than its +0x3DBC8, the speeds are 0.08 and 0.3
+whatever came before. The Player's +0x3DC gets the sine table's two values for the way (0x006C3AB8, as
+angle_table_pair) times the sideways speed, with the up speed between them; +0x604 +0x52B is set; 0x004EAA98 runs on
+[0x00711F50] (its only caller; a sound, by the string "SE_PL_JUMP_COMMON" beside it: not checked further).
+
+**+0x18** (0x0034914C): when +0x74 is set, 0x0029218C(the machine, +0x78, +0x7C, 0, 0), then +0x74 = 0, +0x78 = -1,
++0x7C = 0. Who calls an action's +0x18: not checked.
+
+Left for the next stories: the frame handler 0x00349214 (7,500 bytes) and 0x00349190 (132, upstream honest: the
+Jump or KokkoJump request, which nothing in the enter calls); 0x004EAA98 (160, the jump's sound); 0x005465D0,
+0x00377220, 0x0029218C, 0x0028D700 and 0x0053EDAC, outside the kind.
+
 ### Not checked
 
 - The halfword at +2 of a state's row.
-- What +0x18, +0x1C and +0x20 of an action are for (0x002927A0 calls +0x20 before asking for a damage state).
+- What +0x1C and +0x20 of an action are for (0x002927A0 calls +0x20 before asking for a damage state), and who calls +0x18.
 - Whether anything outside 0x002927A0 and the actions asks for a state change (0x002D55D0's callers are not counted).
 - Which of the 178 states the game ever enters.

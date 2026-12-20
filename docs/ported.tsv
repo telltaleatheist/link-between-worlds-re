@@ -3835,3 +3835,8 @@ address	status	ported_where	reaching_tests	story	note
 002904F8	full	src/game/player/state_machine.cpp albw::player::StateMachine::updateCE	link_machine_ce	ALBW-225	
 0053FD30	full	src/game/player/state_machine.cpp albw::player::StateMachine::check53FD30	link_machine_check, link_machine_update	ALBW-225	
 00362834	full	src/game/player/state_machine.cpp albw::player::StateMachine::resetM20	link_machine_update	ALBW-225	
+0034AF60	full	src/game/player/action_wait.cpp albw::player::WaitAction::WaitAction	link_wait_enter, link_wait_jump, link_machine_build	ALBW-226	
+0034AFB4	full	src/game/player/action_wait.cpp albw::player::WaitAction::~WaitAction	link_wait_jump, link_wait_enter	ALBW-226	
+00347FE8	full	src/game/player/action_wait.cpp albw::player::WaitAction::enter	link_wait_enter, link_wait_jump	ALBW-226	
+0034914C	full	src/game/player/action_wait.cpp albw::player::WaitAction::slot18	link_wait_act18	ALBW-226	
+005468EC	full	src/game/player/action_wait.cpp albw::player::canLeap	link_wait_jump	ALBW-226	
