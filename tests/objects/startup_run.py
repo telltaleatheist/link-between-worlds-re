@@ -88,11 +88,11 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
         'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sead/controller_wrapper.cpp', 'src/game/sdk/input_library.cpp', 'src/game/sdk/system_settings.cpp', 'src/game/sdk/game_coin_library.cpp', 'src/game/sdk/save_fs.cpp',
         'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp', 'src/game/graphics/viewport.cpp',
-        'src/game/graphics/bch_file.cpp', 'src/game/graphics/bch_model.cpp', 'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp',
+        'src/game/graphics/bch_file.cpp', 'src/game/graphics/bch_model.cpp', 'src/game/graphics/bch_animation.cpp', 'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp',
         'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.cpp', 'src/game/crt/float_to_s64.cpp',
         'src/game/effect/effect_renderer.cpp', 'src/game/sdk/gr_vertex.cpp', 'src/game/sdk/gr_shader.cpp',
         'src/game/effect/effect_holder.cpp', 'src/game/sdk/rom_fs.cpp',
-        'src/game/sdk/gr_shader_full.cpp', 'src/game/sdk/gr_render_parts.cpp', 'src/game/sdk/gr_texture.cpp', 'src/game/sdk/h3d_model.cpp',
+        'src/game/sdk/gr_shader_full.cpp', 'src/game/sdk/gr_render_parts.cpp', 'src/game/sdk/gr_texture.cpp', 'src/game/sdk/h3d_model.cpp', 'src/game/sdk/h3d_animation.cpp',
         'src/game/graphics/primitive_renderer.cpp',
         'src/game/graphics/primitive_util.cpp']
 # The RomFS the CLI reads (src/platform/fs/rom_host.h over romfs.h and the setup kit's 3DS reader), built apart: the kit's
@@ -130,7 +130,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/sead/task_scene.h', 'src/game/sead/controller_mgr.h', 'src/game/sead/controller_wrapper.h', 'src/game/sdk/input_library.h', 'src/game/sdk/system_settings.h', 'src/game/sdk/game_coin_library.h', 'src/game/sdk/save_fs.h',
                          'src/game/sead/mathf.h', 'src/game/common/game_tables.h', 'src/platform/system/float_mode.h', 'tests/objects/game_tables_env.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h',
                          'tests/objects/startup_inputprep.py', 'tests/objects/inputprep_image.h',
-                         'src/game/graphics/viewport.h', 'src/game/graphics/bch_file.h', 'src/game/graphics/bch_model.h', 'src/game/graphics/render_mgr.h', 'src/game/graphics/holder_2330f8.h',
+                         'src/game/graphics/viewport.h', 'src/game/graphics/bch_file.h', 'src/game/graphics/bch_model.h', 'src/game/graphics/bch_animation.h', 'src/game/graphics/render_mgr.h', 'src/game/graphics/holder_2330f8.h',
                          'src/game/engine/viewport_math.h', 'tests/objects/startup_render.py', 'tests/objects/render_image.h', 'tests/objects/render_ops.h',
                          'src/game/effect/effect_heap.h', 'src/game/effect/effect_system.h', 'src/game/effect/effect_tables.h',
                          'src/game/crt/float_to_s64.h', 'src/crt/game_sine.h', 'tests/objects/startup_effect.py',
@@ -139,7 +139,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/startup_archive.py', 'tests/objects/archive_ops.h',
                          'tests/objects/startup_prim.py', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
                          'src/game/graphics/primitive_renderer.h', 'src/game/sdk/gr_shader_full.h',
-                         'src/game/sdk/gr_render_parts.h', 'src/game/sdk/gr_texture.h', 'src/game/sdk/h3d_model.h', 'src/game/graphics/primitive_util.h',
+                         'src/game/sdk/gr_render_parts.h', 'src/game/sdk/gr_texture.h', 'src/game/sdk/h3d_model.h', 'src/game/sdk/h3d_animation.h', 'src/game/graphics/primitive_util.h',
                          'tests/objects/startup_byaml.py', 'tests/objects/byaml_ops.h', 'src/game/common/byaml_iter.h'] + ROM_SOURCES + ROM_HEADERS
 
 EXIT_NOT_PORTED, EXIT_ORIGINAL_FAULTS, EXIT_GAME_STOPPED, EXIT_ALL_THREADS_WAIT = 90, 91, 92, 94   # not_ported.h's
@@ -185,7 +185,6 @@ NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
               0x0048FDA4,   # the render task's slot +0x44 (task_scene.cpp)
               0x0057DE24, 0x0057DDE0, 0x0048C5EC, 0x0048A07C, 0x0048C630,   # the 'any' device's slots +0x20, +0x24,
               0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
-              0x00133600,   # a .bch file's animation objects (render_mgr.cpp)
               0x00505134,   # the render manager's default shader's uniforms, past its load (render_mgr.cpp)
               0x0023480C,               # the .ctpk resource's slot +0x18, its parser (render_mgr.cpp)
               0x003FD0C8,   # what a .bch resource's delete calls when its +0x11D is set (render_mgr.cpp)

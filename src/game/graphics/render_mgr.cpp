@@ -1,6 +1,7 @@
 // The render task's manager (render_mgr.h), decompiled by hand.
 #include "game/graphics/render_mgr.h"
 
+#include "game/graphics/bch_animation.h"
 #include "game/graphics/bch_model.h"
 
 #include <cstring>
@@ -115,6 +116,7 @@ void BchResource::create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
         models.allocBuffer(int32_t(modelCount), heap, 4);   // 0x0010B380
     if (animationCount)
         animations.allocBuffer(int32_t(animationCount), heap, 4);
+    BchModel* first = nullptr;   // the first model's object, which each animation is bound to
     for (uint32_t i = 0; i < modelCount; ++i) {
         // FIX (A): no room for the object: the original reads the model into address 0 (docs/fixes.md).
         BchModel* const model = game_new_in<BchModel>(heap, 4);   // 0x0010CF28, 0x0016E460
@@ -124,16 +126,22 @@ void BchResource::create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
         model->load(heap, this, h3d, record);   // 0x0016DAD0
         if (models.ptrNum < models.ptrNumMax)
             models.ptrs[models.ptrNum++] = model;
+        if (!first)
+            first = model;
     }
-    if (animationCount) {
-        // the first animation's pointer: the first skeletal one's (+0x60), else the first material one's (+0x6C),
-        // else the first visibility one's (+0x78)
-        const uint32_t listAt = skeletal ? 0x60 : material ? 0x6C : 0x78;
-        bchEntryAt(*h3d, listAt, 0, listAt == 0x60 ? 0x00234608 : listAt == 0x6C ? 0x00234644 : 0x00234668);
-        void* block = sead::allocFromHeap(0x18, heap, 4, 0x18);   // 0x0010CF28
-        if (block)
-            std::memset(block, 0, 0x18);   // 0x00133984: its six words 0
-        notPorted(0x00133600);   // the animation's object read from the file
+    // 0x002345E8: each animation, from the skeletal ones' list (+0x60), then the material ones' (+0x6C), then the
+    // visibility ones' (+0x78).
+    for (uint32_t i = 0; i < animationCount; ++i) {
+        const BchRef entry = i < skeletal ? bchEntryAt(*h3d, 0x60, i, 0x00234604)
+                             : i < skeletal + material ? bchEntryAt(*h3d, 0x6C, i - skeletal, 0x00234640)
+                                                       : bchEntryAt(*h3d, 0x78, i - skeletal - material, 0x00234664);
+        BchAnimation* const animation = game_new_in<BchAnimation>(heap, 4);   // 0x0010CF28, 0x00133984
+        // FIX (A): no room for the object: the original binds the animation at address 0 (docs/fixes.md).
+        if (!animation)
+            originalFaults(0x00133628, "no room for an animation's object: its record stored at address 0");
+        animation->bind(heap, first, h3d, bchTarget(*h3d, entry, 0x0013362C).ref);   // 0x00133600
+        if (animations.ptrNum < animations.ptrNumMax)
+            animations.ptrs[animations.ptrNum++] = animation;
     }
 }
 

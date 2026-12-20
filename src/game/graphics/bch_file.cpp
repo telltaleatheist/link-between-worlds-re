@@ -419,6 +419,12 @@ bool bchIsSet(const H3dResource& h, BchRef at, uint32_t faultAt) { return isSet(
 
 BchTarget bchTarget(const H3dResource& h, BchRef at, uint32_t faultAt) { return target(h, at, faultAt); }
 
+const char* bchName(const H3dResource& h, BchRef at, uint32_t& length, uint32_t faultAt) {
+    const Name n = nameAt(h, at, faultAt);
+    length = n.length;
+    return n.text;
+}
+
 const uint8_t* bchBytes(const H3dResource& h, BchRef at, uint32_t bytes, uint32_t faultAt) {
     const uint8_t place =
         at.section == kBchCommands && h.sections[kBchCommandsRead].isSet() ? kBchCommandsRead : at.section;

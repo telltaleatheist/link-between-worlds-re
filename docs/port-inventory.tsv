@@ -2236,7 +2236,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00133410	92	honest	src/work7/ds1/func_00133410.cpp	unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::destroy	-		layout		
 0013346C	164	unmatched		unknown	no evidence						
 00133510	240	unmatched		enemies	callers: all 2 callers are enemies						
-00133600	400	unmatched		unknown	no evidence						
+00133600	400	unmatched		unknown	no evidence	src/game/graphics/bch_animation.cpp albw::display::BchAnimation::bind	startup_bch_animations,startup_bch_models,startup_bch_objects				
 00133790	224	unmatched		unknown	no evidence						
 00133870	28	honest	src/work7/gpt15/variants/00133870/v0.cpp	unknown	no evidence				layout		0013388C
 0013388C	248	unmatched		unknown	no evidence						
@@ -6041,7 +6041,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002335E0	584	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
 00233828	84	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
 0023387C	1744	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
-00233F4C	1972	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/render_mgr.cpp albw::display::BchResource::create_, place_, bindModels	startup_bch_models,startup_bch_file,startup_render_setup,startup_file_devices				
+00233F4C	1972	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/render_mgr.cpp albw::display::BchResource::create_, place_, bindModels	startup_bch_models,startup_bch_file,startup_render_setup,startup_file_devices,startup_bch_objects,startup_bch_animations				
 00234700	200	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/render_mgr.cpp albw::display::BchResource::BchResource	startup_resource_load,startup_render_setup				
 002347C8	68	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/render_mgr.cpp albw::display::BchResource::~BchResource, sead::LoadedResource::destroy	startup_resource_load				
 0023480C	568	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
@@ -13419,10 +13419,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F9AA4	204	unmatched		unknown	no evidence						
 003F9B70	1212	unmatched		unknown	no evidence						
 003FA02C	132	unmatched		unknown	no evidence						
-003FA0B0	280	honest	src/work8/auto/var/v_003FA0B0_from_003FA1C8.c	unknown	no evidence				layout		
-003FA1C8	280	honest	src/work8/opus_tp3b/func_003FA1C8.c	unknown	no evidence				layout		
-003FA2E0	276	honest	src/work8/perm_server/003FA2E0_match.c	unknown	no evidence				layout		
-003FA3F4	52	honest	src/work7/gpt27/func_003FA3F4.cpp	unknown	no evidence				layout		
+003FA0B0	280	honest	src/work8/auto/var/v_003FA0B0_from_003FA1C8.c	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dBindTargets (materials)	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
+003FA1C8	280	honest	src/work8/opus_tp3b/func_003FA1C8.c	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dBindTargets (bones)	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
+003FA2E0	276	honest	src/work8/perm_server/003FA2E0_match.c	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dBindTargets (shapes)	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
+003FA3F4	52	honest	src/work7/gpt27/func_003FA3F4.cpp	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dInitTargets	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
 003FA428	144	honest	src/work8/lead/matched_1020/003FA428_replace_pragma1126.c	unknown	no evidence				casts		
 003FA4B8	52	honest	src/work7/gpt27/func_003FA4B8.cpp	unknown	no evidence				layout		
 003FA4EC	396	unmatched		unknown	no evidence						
@@ -13433,8 +13433,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FAEF8	124	honest	src/work8/lead/matched_1020/003FAEF8.c	unknown	no evidence				layout		
 003FAF74	100	unmatched		unknown	no evidence						
 003FAFD8	172	unmatched		unknown	no evidence						
-003FB084	276	unmatched		unknown	no evidence						
-003FB198	56	honest	src/work7/gpt19/func_003FB198.cpp	unknown	no evidence				layout		
+003FB084	276	unmatched		unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dBindTextures	startup_bch_animations,startup_bch_models,startup_bch_objects				
+003FB198	56	honest	src/work7/gpt19/func_003FB198.cpp	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dInitTextures	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
 003FB1D0	816	unmatched		unknown	no evidence						
 003FB500	60	honest	src/work8/lead/matched_1020/003FB500.c	unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::take	startup_bch_objects,startup_bch_models				
 003FB53C	4	honest	src/work7/ds7/hid/_bulk_00103c0c.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_00103c0c.cpp (upstream source, built natively)	upstream_unknown_11		free		
@@ -20452,7 +20452,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005670D8	192	unmatched		unknown	no evidence						
 00567198	1008	unmatched		unknown	no evidence						
 00567588	52	honest	src/work7/gpt21/func_00567588.cpp	unknown	no evidence				free		
-005675BC	376	honest	src/work8/opus5/005675BC.cpp	unknown	no evidence				layout		
+005675BC	376	honest	src/work8/opus5/005675BC.cpp	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dMarkStates	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
 00567734	464	unmatched		unknown	no evidence						
 00567904	504	unmatched		unknown	no evidence						
 00567AFC	1076	unmatched		unknown	no evidence						

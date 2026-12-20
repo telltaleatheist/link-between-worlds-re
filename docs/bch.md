@@ -6,9 +6,9 @@ materials, sends the moved parts to VRAM, then makes an object for each model an
 `src/game/graphics/render_mgr.cpp` (`create_`, `place_`, `bindModels`) and `src/game/graphics/bch_file.cpp`
 (`prepareBch`, `setUpBch`, `relocateBch`, `setUpShaders`, `bindMaterials`, `findName`); the models' objects in
 `src/game/graphics/bch_model.cpp` (`BchModel`) over NintendoWare's h3d model state in `src/game/sdk/h3d_model.cpp`.
-The animation objects (`0x00133600`) are not ported: the program stops there, so a file with none
-(the default shader, the LUT file) is created to its end, and the start-up goes on past the default shader's load
-(it stops at `0x00505134`, in `0x00505094`: the shader's uniform records and the LUT file's load are not ported). The renderer's own reader of the format, which leaves the file untouched, is
+the animations' objects in `src/game/graphics/bch_animation.cpp` (`BchAnimation`) over NintendoWare's h3d animation
+binding in `src/game/sdk/h3d_animation.cpp`. `create_` is whole, and the start-up goes on past the default shader's
+load (it stops at `0x00505134`, in `0x00505094`: the shader's uniform records and the LUT file's load are not ported). The renderer's own reader of the format, which leaves the file untouched, is
 `src/platform/assets/bch.h` (docs/texture-files.md). This page is about the game's loader, whose state is the
 game's.
 
@@ -130,7 +130,7 @@ When the file's parts moved to VRAM, each one with a size and both places (the c
 block B) is sent there (`0x005FF314`) under the display state's lock. Then the resource gets an array for the models'
 objects (the contents' +4) and one for the animations' (+0x64, +0x70 and +0x7C added up), and makes the objects: a
 model's (0x104 bytes, `0x0016E460`, read by `0x0016DAD0`: below) and an animation's (0x18 bytes, its six words 0,
-`0x00133600`, not ported).
+`0x00133984`, bound by `0x00133600`: below).
 
 ## The models' objects (`0x0016E460`, `0x0016DAD0`)
 
@@ -162,6 +162,28 @@ into it, its blocks from the load's heap:
 The object also writes the file's h3d resource into the model's record (+0x90). Ours keeps the object's arrays in
 native types and the 3DS addresses of the work arrays beside them (#847). The h3d part (`0x0056613C` to `0x00566C0C`,
 `0x003FB500`) is NintendoWare's and has no game header (#898).
+
+## The animations' objects (`0x00133984`, `0x00133600`)
+
+Each animation's object (0x18 bytes, its six words 0 when made) is bound to the file's first model, when it has one
+(`0x00133600`). The animation's record: byte +5 its kind (0 a skeletal animation, 1 a material one, 2 a visibility
+one), +0x0C and +0x10 its tracks' list and count (each track's entry: +0 its name, +4 its kind, +6 6 for a texture
+track), +0x18 and +0x1C its textures' names and count. The object:
+
+- **+0x00 the record, +0x04 the model** (left 0 with no model).
+- **+0x08 a target for each track** (a halfword each, from the load's heap, 0xFFFF until bound): the number of the
+  bone (the model's record +0x74), material (+0x38) or shape (+0x88) the track's name names, through the record's
+  name tree (`0x003FA1C8`, `0x003FA0B0`, `0x003FA2E0`, the same code over the three offsets); 0 for a track of kind
+  0x30; 0xFFFF for a name not found. An animation of any other kind is left unbound.
+- **+0x10 a texture for each texture name** (a word each), made only for a material animation with a texture track:
+  the contents' texture of that name (`0x003FB084`, through the contents' +0x28 name tree), else 0.
+- **The model's material states marked** (`0x005675BC`) for each track bound to a material, by the track's kind:
+  0x200 for 7 to 11 and 0x400 for 1 to 11 when one of the six nibbles of the state's +0x08 is the kind less one, 0x800 for 0x12, 0x8000 for 0x0C, 0x0E and 0x10, 0x1000, 0x2000 and 0x4000 for 0x13
+  to 0x15, 0x16 to 0x18 and 0x19 to 0x1B. What reads them is not checked.
+
+The binders' answers (0x80000001 for more tracks than room, 0x80008000 for none bound, 0x4000 for a name not found)
+are dropped by `create_`. Ours keeps a texture as the contents' word it was copied from (#847). The binding
+(`0x003FA0B0` to `0x003FB1CC`, `0x005675BC`) is NintendoWare's and has no game header (#898).
 
 ## The relocation (`0x003FCE5C`)
 
@@ -239,3 +261,10 @@ of none, one, a cut-short and a misaligned command, both registers' bits, a bone
 each way and with no inverse, no box, no user data (the relocation moved onto the record's +0x68 word, which then
 names two records), a box longest in its third axis, no shapes, no bits, a material with no parameters, the render
 manager's records for each of the default shader's shaders, and the heap with no room for each block in turn.
+
+`startup_bch_animations` (the same file) runs all of `create_` over files with animations of each kind
+(BoomerangA's skeletal one, BombS's and GtEvNet's material ones, Demo7's visibility ones, and SlitChangeFirst and
+Demo050_Common with no model) and compares the animations' objects and the states they mark. Pokes give every track
+kind a material animation marks, names not found (moving a name's word, as a name's text may be shared with what it
+names), kinds 2 and 3 on a model, no tracks, no textures, kind 0x30 for bones and shapes, a texture track and none,
+and the heap with no room for the object and each array.

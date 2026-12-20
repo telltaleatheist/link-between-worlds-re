@@ -193,6 +193,7 @@ MINI = 'World/Course/dgn_MiniCommon.bch'          # 12 models, with LUTs; its sa
 SAND = 'World/Course/dgn_SandCommon.bch'          # no models
 DEMO = 'World/Demo/Demo10.bch'                    # 5 models, every texture its own, up to three a material
 RENTAL = 'World/PlayerItem/BoomerangR.bch'         # its RentalMark texture is ItemCommon's
+DEMO1 = 'World/Demo/Demo1.bch'                     # no models; 8 animations
 SLIT = 'World/Environment/SlitChangeFirst.bch'    # no models; one animation, in the first list (+0x60)
 DEMO050 = 'World/Course/Demo050_Common.bch'       # no models; one animation, in the second list (+0x6C)
 MODEL_FUNCTIONS = [(0x0023437C, 0x360), (0x003FC460, 804), (0x003FC354, 268), (0x00563710, 64), (0x00563750, 456),
@@ -293,6 +294,9 @@ MODEL_CASES = [
     # ... no room in the heap for a model's object (0x104 bytes), nor an animation's (0x18)
     ['run'] + full(BOOMERANG, *NO_PARAMS, fill=0x100),
     ['run'] + full(SLIT, fill=0x80),
+    # ... no room for the animations' array (8 of them, 4 bytes each) but room for the first object, whose animation
+    # has no tracks (its record's +0x10, at 0x14A8, made 0): the object is made and left out of the array
+    MGR + full(DEMO1, (0x14A8, 0), fill=0x98),
     MGR + full(SLIT),
     MGR + full(DEMO050),
     MGR + ['fload d %s any r r 80 80 0 0' % SLIT, 'bfile', 'lnew b r 4', 'bpoke a8 0', 'bpoke c0 1', 'bpoke 684 1e',
@@ -300,10 +304,9 @@ MODEL_CASES = [
 ]
 
 
-STOPS = ('create_ stops at the animation objects (0x00133600: not ported), so nothing after their call runs')
-ROOM = ('the models\' array asks for 4 bytes a model (0x0010B380) before the first model\'s object asks for 0x104; with no '
-        'room for the array there is none for the object, and the original faults at 0x0016DAEC before the array is '
-        'checked')
+ARRAY = ('the models\' array asks for 4 bytes a model (0x0010B380; the dump\'s files have at most 5) before the first '
+         'model\'s object asks for 0x104; with no room for the array there is none for the object, and the original '
+         'faults at 0x0016DAEC before the array is checked')
 SOURCE = ('an uploaded part\'s source is where the file read holds it (+0xEC, +0x110, +0x100): never 0 once the part '
           'has a size and a place in VRAM')
 AGAIN = 'r1 is +0xEC again, just found nonzero at 0x003FC534'
@@ -314,8 +317,7 @@ CLEAR = '0x003FC354 always asks for the clear (r2 = 1 at 0x003FC380 and 0x003FC3
 OWN = '0x00563710 passes 0 for each unit\'s own configuration (0x00563720, 0x00563730, 0x00563748)'
 UNSET = ('0x003FC460 sets the kind byte (+0x1C) of the first three units only, and 0x003CD3DC makes +0x7D, +0xA0 and '
          '+0xA1 0')
-MODEL_WAIVE = ([(a, 'run') for a in range(0x002346A4, 0x002346D4, 4)] +                               # STOPS
-               [(0x002345BC, 'held')] +                                                               # ROOM
+MODEL_WAIVE = ([(0x002345BC, 'held')] +                                                               # ARRAY
                [(0x0023448C, 'failed'), (0x002344AC, 'failed'), (0x002344EC, 'failed')] +             # SOURCE
                [(0x003FC58C, 'held')] +                                                               # AGAIN
                [(0x003FC720, 'failed'), (0x003FC724, 'failed')] +                                     # ALWAYS
@@ -368,7 +370,7 @@ BOWA_RECORDS = (words(0x1520, 0x80) + words(0x2FC, 0) + words(0x244, 0x54C, 2) +
                 words(0x5B0, 2) + words(0x5C0, 4))
 OBJECT_CASES = [
     MGR + full(BOOMERANG) + full(BOWA) + full(BOWR) + full(HOOK) + full(HEART) + full(DEMO),
-    MGR + full(ORE),   # it has animations, so the case ends at their objects (0x00133600, not ported)
+    MGR + full(ORE),   # with an animation
     MGR + placed(SAND) + ['bfall 1'] + full(MINI),   # twelve models, up to five materials each
     # the state's flags without bit 0; no materials; a list of no commands, one cut short, of one command, one whose
     # first command has a word more, the registers' bits set and cleared, no 0x104 (read to the list's end)
@@ -412,3 +414,57 @@ def bch_objects(c):
     end (docs/bch.md, "The models' objects")."""
     startup_run.run(c, 'startup_bch_objects', [(NORMAL, o) for o in OBJECT_CASES], waive=OBJECT_WAIVE,
                     functions=OBJECT_FUNCTIONS)
+
+
+BOOMA = 'World/PlayerItem/BoomerangA.bch'          # a model and a skeletal animation of one track (record 0x58C)
+BOMBS = 'World/GetItem/BombS.bch'                  # a model and a material animation
+NET = 'World/GetItem/GtEvNet.bch'                  # a model and a material animation with a texture track
+DEMO7 = 'World/Demo/Demo7.bch'                     # models and visibility animations
+RUPEE = 'World/GetItem/Rupee.bch'                  # a material animation of two tracks (entries 0x568, 0x584)
+ANIM_FUNCTIONS = [(0x00133600, 400), (0x003FA0B0, 280), (0x003FA1C8, 280), (0x003FA2E0, 276), (0x003FA3F4, 52),
+                  (0x003FB084, 276), (0x003FB198, 56), (0x005675BC, 376)]
+# GtEvNet: the material animation's record at 0x7E8 (+5 its kind, +0x10 its tracks' count, +0x1C its textures'), its
+# one track's entry at 0x814 (+4 its kind, +6 6), the textures' names' words at 0x808 and 0x80C ("Stick.0" 0x77,
+# "Stick.1" 0x7F, "mt_Stick" 0xAF from the strings). BoomerangA: its record at 0x58C, its track's entry at 0x5A8.
+# Demo7: the visibility animation's entries at 0x3AE6C and 0x3AE88 ("love_mesh" 0x7CD). Rupee: its second track's name
+# word at 0x584 ("tRupee" 0x60). A name's word is moved rather than its text, which the thing it names may share.
+ANIM_CASES = [
+    MGR + full(BOOMA) + full(BOMBS) + full(NET) + full(SLIT) + full(DEMO050),
+    MGR + full(DEMO7),
+    # every kind of track a material animation marks, and kinds it doesn't (0, 0x0D, 0x1C, 0x30: taken as 0)
+    MGR + [op for k in (7, 8, 9, 10, 11, 0xC, 0xE, 0x10, 0x12, 0x16, 0x19, 0x1A, 0x1B, 0, 0xD, 0x1C, 0x30)
+           for op in full(NET, (0x818, k))],
+    # names not found: the track's, one texture's, both; the animation of kind 2 (shapes) and 3 (none) on a model; no
+    # texture track; no tracks, no textures; kind 0x30 and no tracks for bones and for shapes
+    MGR + full(NET, (0x814, 0x77)) + full(NET, (0x808, 0xAF)) + full(NET, (0x808, 0xAF), (0x80C, 0xAF)) +
+    full(NET, (0x7ED, 2)) + full(NET, (0x7ED, 3)) + full(NET, (0x81A, 0)) + full(NET, (0x7F8, 0)) +
+    full(NET, (0x804, 0)) + full(BOOMA, (0x5AC, 0x30)) + full(BOOMA, (0x59C, 0)) + full(NET, (0x7ED, 2), (0x7F8, 0)) +
+    full(NET, (0x7ED, 2), (0x818, 0x30)) + full(RUPEE, (0x584, 0x60)),
+    # a visibility animation with a track of kind 0x30 and a name not found
+    MGR + full(DEMO7, (0x3AE70, 0x30), (0x3AE71, 0), (0x3AE88, 0xCD), (0x3AE89, 0x07)),
+]
+# ... no room in the heap for the animation's object, its targets, its textures
+ANIM_CASES += [MGR + full(NET, fill=k) for k in (0x7C8, 0x7F8, 0x808)]
+ROOMY = ('each array is made for the very count its binder reads (the record\'s +0x10 or +0x1C), so there are never '
+         'more tracks than room, nor room past them to fill')
+FRESH = '0x003FB198 zeroed every texture word just before, and 0x003FB084 runs once an object'
+BELOW = 'a kind from 1 to 11, less one, is always below 11'
+TABLE = 'the words from 0x00567610 to 0x0056767F are 0x005675BC\'s jump table, data and not code'
+ANIM_WAIVE = ([(0x00133614, 'failed')] + [(a, 'run') for a in range(0x00133618, 0x00133628, 4)] +          # HEAP
+              [(a, k) for a in (0x003FA0D4, 0x003FA0D8, 0x003FA1EC, 0x003FA1F0, 0x003FA304, 0x003FA308, 0x003FB0A8,
+                                0x003FB0AC, 0x003FA17C, 0x003FA294, 0x003FB0E8) for k in ('held',)] +
+              [(a, 'failed') for a in (0x003FA180, 0x003FA298, 0x003FA3AC, 0x003FB0EC)] +
+              [(a, 'run') for b in (0x003FA184, 0x003FA29C, 0x003FA3B0) for a in range(b, b + 0x20, 4)] +
+              [(a, 'run') for a in range(0x003FB0F0, 0x003FB10C, 4)] +                                    # ROOMY
+              [(0x003FB0C8, 'failed')] +                                                                  # FRESH
+              [(0x0056769C, 'failed'), (0x005676A0, 'held')] +                                            # BELOW
+              [(a, 'run') for a in range(0x00567610, 0x00567680, 4)])                                     # TABLE
+
+
+@test('startup_bch_animations', sources=startup_run.SOURCES + ME)
+def bch_animations(c):
+    """A .bch file's animation objects (0x00133984, bound by 0x00133600): each track's target in the first model, a
+    material animation's textures and the material states it marks, compared byte for byte at create_'s end
+    (docs/bch.md, "The animations' objects")."""
+    startup_run.run(c, 'startup_bch_animations', [(NORMAL, o) for o in ANIM_CASES], waive=ANIM_WAIVE,
+                    functions=ANIM_FUNCTIONS)

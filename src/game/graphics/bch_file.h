@@ -203,6 +203,10 @@ BchTarget bchTarget(const H3dResource& h3d, BchRef at, uint32_t faultAt);
 // (A): past its part, a fault at `faultAt`.
 const uint8_t* bchBytes(const H3dResource& h3d, BchRef at, uint32_t bytes, uint32_t faultAt);
 
+// The name the word at `at` points to (0x00103CBC, strlen, gives `length`). FIX (A): one with no end in its part is
+// read by the original on into whatever follows it, a fault at `faultAt`.
+const char* bchName(const H3dResource& h3d, BchRef at, uint32_t& length, uint32_t faultAt);
+
 // Where entry `i` of one of the contents' lists is (the list's pointer at the contents' `listAt`: +0x00 the models,
 // +0x60, +0x6C and +0x78 the animations), the list read as create_ reads it (`faultAt`).
 BchRef bchEntryAt(const H3dResource& h3d, uint32_t listAt, uint32_t i, uint32_t faultAt);

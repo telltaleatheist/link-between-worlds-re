@@ -10,6 +10,7 @@
 #include <cstdint>
 
 #include "block_image.h"
+#include "game/graphics/bch_animation.h"
 #include "game/graphics/bch_model.h"
 #include "game/graphics/display.h"
 #include "game/graphics/render_mgr.h"
@@ -405,6 +406,27 @@ inline void writeBchModelObjects(BlockImage& image, const albw::display::BchReso
             if (m.noDepthWriteCount)
                 for (uint32_t i = 0; i < m.commandListCount; ++i)
                     x.u32(4 * i, bchWordFrom(m.commandLists[i]));
+        }
+    }
+    // each animation's object (0x00133984, 0x00133600) and its two arrays
+    for (int32_t k = 0; k < bch.animations.ptrNum; ++k) {
+        const BchAnimation& a = *static_cast<const BchAnimation*>(bch.animations.ptrs[k]);
+        const BlockImage::Writer w = image.block(&a);
+        w.u32(0, a.hasRecord ? a.h3d->sections[a.record.section].address3ds + a.record.offset : 0);
+        w.u32(4, a.model ? sead::Heap::address3ds(a.model) : 0);
+        w.u32(8, a.targets.data ? sead::Heap::address3ds(a.targets.data) : 0);
+        w.u32(0xC, a.targets.size);
+        w.u32(0x10, a.textures.data ? sead::Heap::address3ds(a.textures.data) : 0);
+        w.u32(0x14, a.textures.size);
+        if (a.targets.data) {
+            const BlockImage::Writer x = image.block(a.targets.data);
+            for (uint32_t i = 0; i < a.targets.size; ++i)
+                x.u16(2 * i, a.targets.data[i]);
+        }
+        if (a.textures.data) {
+            const BlockImage::Writer x = image.block(a.textures.data);
+            for (uint32_t i = 0; i < a.textures.size; ++i)
+                x.u32(4 * i, bchWordFrom(a.textures.data[i]));
         }
     }
 }

@@ -30,8 +30,8 @@ public:
     // 0x00233F4C: the file's parts placed (the commands, data and block B moved to VRAM when the last load allowed it
     // and there is room), the file prepared (0x003FCCF8), each model's materials given their shaders, LUTs and
     // textures (0x003FC460, looking in the file, then the default shader, the LUT file and one more: bindModels),
-    // the moved parts' bytes sent to VRAM, then an object for each model and animation (0x0016E460 and 0x00133600,
-    // not ported: the program stops there).
+    // the moved parts' bytes sent to VRAM, then an object for each model (0x0016E460, 0x0016DAD0) and animation
+    // (0x00133984, bound to the first model by 0x00133600).
     void create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) override;
     // 0x0023437C to 0x00234444, create_'s walk of the models: each model's materials bound (0x003FC460) in the file
     // itself, then, while a name is still not found, the default shader's file (the render manager's +0xB0), the LUT
