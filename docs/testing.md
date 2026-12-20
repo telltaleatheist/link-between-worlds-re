@@ -153,6 +153,15 @@ as passed: nothing they listed had changed. A fingerprint now covers:
 
 - **What the sources include.** The ledger follows every quoted `#include` from the test's module and sources to the
   end (`tools/source_closure.py`): beside the including file first, then the include folders the builds use (`SEARCH`).
+- **What the Python imports.** The same closure follows every Python import (`import a`, `from a import b`, relative
+  imports, at any depth in the file, read with `ast`): beside the importing file first, then the folders the tests and
+  their helpers put on `sys.path` (`PY_SEARCH`: `tools/` and the `tests/` folders). Until ALBW-211 the leaf, objects
+  and upstream helpers imported `tools/leaf_candidates.py`, and others `tools/port_progress.py`,
+  `tools/pointer_layout.py`, `tools/game_globals.py` and the `tests/objects/` helpers, without listing them, so a
+  change to `literal_words` reran none of their 233 tests. The harness's own imports (`tools/upstream_root.py` and
+  `tools/cxx_standard.py` through `native.py`, `tools/source_closure.py` through `run_tests.py`) count for every test,
+  like the harness. A module loaded by path (`importlib.util.spec_from_file_location`) is not seen: list that file.
+  Names found in no repo folder (the standard library, `unicorn`) are not repo files.
 - **A build's whole list.** A build that compiles more than its tests can list registers its list where its command
   is, with `check.build(<the file holding the command>, <files>)`, and builds from that same list. Every test that lists
   that file is fingerprinted over all of it (`check.sources_of`). The three `src/game` builds take their list from

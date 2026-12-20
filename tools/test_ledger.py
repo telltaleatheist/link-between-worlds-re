@@ -8,7 +8,8 @@
 The differential tests (tests/differential/run_tests.py) run through it. Each test's fingerprint is the content of
 everything it reaches: the harness (tests/differential/ except the tests' own modules, tests/native/), the test's own
 module, the repo sources it lists (@test(..., sources=[...]), with the whole list of any build it names, check.build),
-every repo file those reach through a quoted #include (tools/source_closure.py), the C++ standard CMakeLists.txt sets
+every repo file those reach through a quoted #include or a Python import (tools/source_closure.py; the harness's own
+Python imports, such as tools/upstream_root.py, count for every test), the C++ standard CMakeLists.txt sets
 (tools/cxx_standard.py: every build uses it), the host compiler's and Unicorn's versions, and the code.bin it runs
 against (its SHA-1: the original is the other side of every comparison). A change to one test's module
 or sources marks only that test "not run on this code"; a change to the harness marks them all.
@@ -35,6 +36,7 @@ import argparse
 import collections
 import datetime
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -205,6 +207,20 @@ def harness_hash(files, test_modules, leave_out=NOT_FINGERPRINTED):
     return h.hexdigest()
 
 
+def harness_imports(files, test_modules):
+    """The shared part's second half: every repo file the harness's Python files import, to the end, that is not
+    itself in the harness folders (ALBW-211: tools/upstream_root.py through native.py, tools/source_closure.py
+    through run_tests.py). A change to one reaches every test, as a change to the harness does."""
+    harness = files.harness()
+    start = [rel for rel in harness if rel.endswith('.py') and rel.rsplit('/', 1)[-1] not in test_modules]
+    h = hashlib.sha256()
+    for rel in source_closure.closure(files.read, start):
+        if rel not in harness:
+            data = files.read(rel)
+            h.update(('%s\t%s\n' % (rel, sha(data) if data is not None else '<missing>')).encode())
+    return h.hexdigest()
+
+
 def test_files(t):
     return [(Path(HARNESS_DIRS[0]) / t['module']).as_posix()] + [Path(f).as_posix() for f in sorted(t['sources'])]
 
@@ -230,6 +246,7 @@ def fingerprints(root, tests, files=None, leave_out=NOT_FINGERPRINTED):
     common.update(tool_versions(root).encode())
     common.update(('code.bin %s\n' % code_bin_sha1(root)).encode())
     common.update(harness_hash(files, {t['module'] for t in tests.values()}, leave_out).encode())
+    common.update(harness_imports(files, {t['module'] for t in tests.values()}).encode())
     common.update(standard_of(files).encode())
     out = {}
     for name, t in tests.items():
@@ -434,7 +451,46 @@ def cmd_run(args, root):
 # code.bin are the machine's now on both sides, so a pass recorded under others is simply not found. Only a pass is
 # carried (never a FAIL, never a test with no result), each carried row is marked `carried` with --reason, the commit
 # it came from and the allowed files that differed, and status shows it as carried. The pass at the base is looked up
-# under the fingerprint as the ledger makes it now and as it made it before ALBW-201 (run_capped.py in the hash).
+# under the fingerprint the ledger's code at the base makes (fingerprints_at: ALBW-211 changed what a fingerprint
+# covers), and as that code made it before ALBW-201 (run_capped.py in the hash). Each test is refused if any file its
+# fingerprint covers now, newly covered ones included, reads differently at the base.
+LEDGER_CODE = ('test_ledger', 'source_closure', 'cxx_standard')   # the files that make a fingerprint
+
+
+def fingerprints_at(root, tests, old_tree):
+    """(fingerprints, legacy fingerprints or None) of `tests` at old_tree's commit, made by the ledger's code as that
+    commit had it (LEDGER_CODE). A pass recorded then was fingerprinted by those rules: a later change to what a
+    fingerprint covers (ALBW-211: Python imports) would never find it if today's code made the old fingerprints."""
+    tmp = Path(tempfile.mkdtemp(prefix='albw-ledger-at-'))
+    saved = {n: sys.modules.pop(n) for n in LEDGER_CODE if n in sys.modules}
+    path = list(sys.path)
+    try:
+        for n in LEDGER_CODE:
+            data = old_tree.read('tools/%s.py' % n)
+            if data is None:
+                die('carry refused: %s has no tools/%s.py to fingerprint its passes with' % (old_tree.commit, n))
+            (tmp / (n + '.py')).write_bytes(data)
+        sys.path.insert(0, str(tmp))
+        spec = importlib.util.spec_from_file_location('test_ledger_at_base', tmp / 'test_ledger.py')
+        then = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(then)
+        try:
+            fps = then.fingerprints(root, tests, old_tree)
+        except TypeError:
+            die('carry refused: the ledger at %s cannot fingerprint another commit' % old_tree.commit)
+        try:
+            legacy = then.fingerprints(root, tests, old_tree, leave_out=set())
+        except TypeError:   # before ALBW-201's leave_out
+            legacy = None
+        return fps, legacy
+    finally:
+        for n in LEDGER_CODE:
+            sys.modules.pop(n, None)
+        sys.modules.update(saved)
+        sys.path[:] = path
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def carry(root, base, reason, repo, dry_run=False, allow=()):
     if not reason:
         die('carry needs --reason (it goes on every carried row)')
@@ -444,12 +500,16 @@ def carry(root, base, reason, repo, dry_run=False, allow=()):
     old_h = {k: v for k, v in old_tree.harness().items() if k.rsplit('/', 1)[-1] not in modules}
     new_h = {k: v for k, v in new_tree.harness().items() if k.rsplit('/', 1)[-1] not in modules}
     differ = sorted(k for k in set(old_h) | set(new_h) if old_h.get(k) != new_h.get(k))
+    for tree, h in ((old_tree, old_h), (new_tree, new_h)):   # what the harness imports counts as the harness here too
+        for rel in source_closure.closure(tree.read, [k for k in h if k.endswith('.py')]):
+            if rel not in h and rel not in differ and old_tree.read(rel) != new_tree.read(rel):
+                differ.append(rel)
+    differ.sort()
     allowed = set(NOT_FINGERPRINTED) | {Path(a).as_posix() for a in allow}
     if not differ or not set(differ) <= allowed:
         die('carry refused: the harness must differ from %s only in %s, and it differs in: %s'
             % (base, ', '.join(sorted(allowed)), ', '.join(differ) or 'nothing'))
-    old_fps = fingerprints(root, tests, old_tree)
-    legacy_fps = fingerprints(root, tests, old_tree, leave_out=set())
+    old_fps, legacy_fps = fingerprints_at(root, tests, old_tree)
     new_fps = fingerprints(root, tests)
     rows = read_ledger(ledger_path(root))
     commit = git(root, 'rev-parse', '--short=12', 'HEAD')
@@ -464,7 +524,7 @@ def carry(root, base, reason, repo, dry_run=False, allow=()):
         if (last_results(rows, name, new_fps[name]) or {}).get('result') == 'ok':
             counts['already passed'] += 1
             continue
-        r = last_results(rows, name, old_fps[name]) or last_results(rows, name, legacy_fps[name])
+        r = last_results(rows, name, old_fps[name]) or (legacy_fps and last_results(rows, name, legacy_fps[name]))
         if not r or r.get('result') != 'ok':
             counts['no pass to carry'] += 1
             print('  %s: not carried: %s on %s' % (name, 'FAILED' if r else 'no result', base))
@@ -484,7 +544,8 @@ def carry(root, base, reason, repo, dry_run=False, allow=()):
 SELF_RUNNER = r'''import json, os, sys
 from pathlib import Path
 root = Path(__file__).resolve().parents[2]
-TESTS = {'alpha': ('test_a.py', ['src/a.txt']), 'beta': ('test_b.py', ['src/b.txt']), 'delta': ('test_d.py', ['src/d.cpp'])}
+TESTS = {'alpha': ('test_a.py', ['src/a.txt']), 'beta': ('test_b.py', ['src/b.txt']), 'delta': ('test_d.py', ['src/d.cpp']),
+         'epsilon': ('test_e.py', ['tests/leaf/e_run.py'])}
 if '--list' in sys.argv:
     print(json.dumps({n: {'module': m, 'sources': s} for n, (m, s) in TESTS.items()}))
     sys.exit(0)
@@ -528,6 +589,31 @@ def includes_selftest(root, run, lines, check):
     (root / 'CMakeLists.txt').write_text('set(CMAKE_CXX_STANDARD 20)\n')
     r = run('status', '--tests', 'delta')
     check('a change of standard sends delta back to "not run"', 'delta: not run' in r.stdout, r.stdout)
+
+
+def imports_selftest(root, run, check):
+    """ALBW-211: a test is fingerprinted over the repo Python its module and sources import, to the end, and every
+    test over what the harness's Python imports."""
+    run('run', '--tests', 'alpha,epsilon', '--reason', 'selftest: alpha has an hour recorded')
+    r = run('status', '--tests', 'alpha,epsilon')
+    check('alpha and epsilon passed', 'alpha: passed' in r.stdout and 'epsilon: passed' in r.stdout, r.stdout)
+    (root / 'tools/e_tool.py').write_text('import e_deep\n\n\ndef literal_words():\n    return 2\n')
+    r = run('status', '--tests', 'alpha,epsilon')
+    check('a change to a tool that only a listed helper imports sends that test back to "not run", and no other',
+          'epsilon: not run' in r.stdout and 'alpha: passed' in r.stdout, r.stdout)
+    run('run', '--tests', 'epsilon')
+    (root / 'tools/e_deep.py').write_text('# 2\n')
+    r = run('status', '--tests', 'alpha,epsilon')
+    check('so does one reached through that tool\'s own import', 'epsilon: not run' in r.stdout and 'alpha: passed' in r.stdout,
+          r.stdout)
+    run('run', '--tests', 'epsilon')
+    (root / 'tools/unused_tool.py').write_text('# 2\n')
+    r = run('status', '--tests', 'alpha,epsilon')
+    check('a tool nothing imports reruns nothing', 'epsilon: passed' in r.stdout and 'alpha: passed' in r.stdout, r.stdout)
+    (root / 'tools/h_tool.py').write_text('# 2\n')
+    r = run('status', '--tests', 'alpha,epsilon')
+    check('a tool the harness imports sends every test back to "not run"',
+          'epsilon: not run' in r.stdout and 'alpha: not run' in r.stdout, r.stdout)
 
 
 def guard_selftest(check):
@@ -697,6 +783,28 @@ def carry_selftest(tmp, check):
           and carried[0]['test'] == 'beta' and carried[0]['allowed'] == ['tests/native/h.cpp'], r.stdout + r.stderr)
     r = run('carry', '--from', g('rev-parse', 'HEAD'), '--reason', 'selftest', '--allow', 'tests/native/h.cpp')
     check('carry refuses when the harness did not change at all', r.returncode == 2 and 'nothing' in r.stderr, r.stderr)
+    # ALBW-211: beta passes at E; F changes what a fingerprint covers (a new rule in the ledger's own code) and one
+    # harness file. The pass at E was made by E's rules, so carry must look it up under them.
+    e = g('rev-parse', 'HEAD')
+    os.environ['ALBW_CODE_BIN'] = str(fake)
+    try:
+        at_e = fingerprints(root, tests)
+    finally:
+        if saved is None:
+            del os.environ['ALBW_CODE_BIN']
+        else:
+            os.environ['ALBW_CODE_BIN'] = saved
+    ledger.write_text('')
+    append_ledger(ledger, [{'test': 'beta', 'repo': 'proj2', 'fingerprint': at_e['beta'], 'result': 'ok', 'time': 'x', 'commit': e}])
+    code = (root / 'tools/test_ledger.py').read_text()
+    rule = "    common.update(standard_of(files).encode())\n"
+    (root / 'tools/test_ledger.py').write_text(code.replace(rule, rule + "    common.update(b'a new rule\\n')\n", 1))
+    (root / 'tests/native/h.cpp').write_text('// harness 4\n')
+    commit('F: a new fingerprint rule')
+    r = run('carry', '--from', e, '--reason', 'selftest', '--allow', 'tests/native/h.cpp')
+    carried = [json.loads(l) for l in ledger.read_text().splitlines() if '"carried"' in l]
+    check('carry finds a pass made under the base\'s fingerprint rules, after the rules changed',
+          r.returncode == 0 and len(carried) == 1 and carried[0]['test'] == 'beta', r.stdout + r.stderr)
 
 
 def submodule_selftest(tmp, check):
@@ -772,10 +880,18 @@ def selftest():
         shutil.copy(Path(__file__).resolve().parent.parent / 'tests/differential/run_capped.py',
                     root / 'tests/differential/run_capped.py')
         (root / RUNNER).write_text(SELF_RUNNER)
-        for n in ('test_a.py', 'test_b.py', 'test_d.py'):
+        for n in ('test_a.py', 'test_b.py', 'test_d.py', 'test_e.py'):
             (root / 'tests/differential' / n).write_text('# test\n')
         (root / 'src/a.txt').write_text('1\n')
         (root / 'src/b.txt').write_text('1\n')
+        (root / 'tests/leaf').mkdir()
+        (root / 'tools').mkdir()
+        (root / 'tests/leaf/e_run.py').write_text('import os\n\n\ndef words():\n    from e_tool import literal_words\n    return literal_words()\n')
+        (root / 'tools/e_tool.py').write_text('import e_deep\n\n\ndef literal_words():\n    return 1\n')
+        (root / 'tools/e_deep.py').write_text('# 1\n')
+        (root / 'tools/unused_tool.py').write_text('# 1\n')
+        (root / 'tests/differential/helper.py').write_text('import sys\nimport h_tool\n')
+        (root / 'tools/h_tool.py').write_text('# 1\n')
         (root / 'src/inc').mkdir()
         (root / 'src/d.cpp').write_text('#include "inc/d.h"\n')
         (root / 'src/inc/d.h').write_text('#include "e.h"\n')
@@ -787,7 +903,6 @@ def selftest():
         env = dict(os.environ, ALBW_TEST_LEDGER=str(tmp / 'ledger.jsonl'), ALBW_CODE_BIN=str(fake))
         quiet = dict(capture_output=True, text=True, cwd=str(root), env=env)
         # the ledger finds the project from its own place: copy it in
-        (root / 'tools').mkdir()
         for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py'):
             shutil.copy(Path(__file__).resolve().parent / helper, root / 'tools' / helper)
         me = [sys.executable, str(root / 'tools/test_ledger.py')]
@@ -858,6 +973,7 @@ def selftest():
         check('status says what passed on this code and what did not', r.returncode == 0 and
               'beta: passed' in r.stdout and 'alpha: not run' in r.stdout, r.stdout)
         includes_selftest(root, run, lines, check)
+        imports_selftest(root, run, check)
         carry_selftest(tmp, check)
         guard_selftest(check)
         submodule_selftest(tmp, check)
