@@ -3801,3 +3801,32 @@ address	status	ported_where	reaching_tests	story	note
 00569764	replacement	src/platform/audio/csar.cpp albw_audio::Csar::players	gamesound_limit_info	ALBW-218	a player's info through 0x0056CD24
 0056AED8	replacement	src/platform/audio/csar.cpp albw_audio::Csar::players	gamesound_limit_info	ALBW-218	a player's heap size (its option 1), against nw::snd's reader in Unicorn
 005C88D4	full	src/game/player/player_states.cpp albw::player::kStates, kStatics711198, kStatics7111A0, kArrowPanes	link_state_table	ALBW-223	the state table 0x007111A8 and the initializer's other statics, made as C++ static data
+002933AC	full	src/game/player/state_machine.cpp albw::player::StateMachine::StateMachine	link_machine_build	ALBW-224	the 0x1CC-byte action buffer is the variant (FIX (A)); its seven parts through StateMachineHost
+002908B8	full	src/game/player/state_machine.cpp albw::player::StateMachine::changeState	link_machine_change, link_machine_anims	ALBW-224	the actions' destructors and enter handlers are the kinds' stand-ins
+002D55D0	full	src/game/player/state_machine.cpp albw::player::requestState	link_machine_request	ALBW-224	
+002D5C70	full	src/game/player/state_machine.cpp albw::player::StateAction::StateAction	link_machine_build, link_machine_change	ALBW-224	
+006541A4	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+006541C0	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+006541DC	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+006541F8	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+00654214	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+00654230	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+0065424C	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+00654268	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+00654284	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+006542A0	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+006542BC	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+006542D8	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+006542F4	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+00654310	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+0065432C	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+00654348	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+00654364	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+00654380	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+0065439C	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+006543B8	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+006543D4	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+006543F0	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+0065440C	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+00654428	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+00654444	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant

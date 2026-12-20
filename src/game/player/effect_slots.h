@@ -126,8 +126,21 @@ struct AnimRate {
     uint8_t m58 = 0;             // +0x58
 };
 
-// A model of Link's (the Player's +0x600): the slots only hand it to the host.
-struct Model;
+class StateMachine;
+class PlayerPart5FC;
+
+// One of the two animation channels of the Player's +0x600 object (at its +0x3C and +0x5C): the state machine's
+// change of state starts Link's animations on them (0x0028D580). Their first word is the state machine.
+struct AnimChannel {
+    StateMachine* owner = nullptr;   // +0x00
+    uint16_t m16 = 0;                // +0x16: the animation playing (the +0x3C channel's is the object's +0x52)
+};
+
+// A model of Link's (the Player's +0x600). The slots only hand it to the host; the state machine reads its channels.
+struct Model {
+    AnimChannel m3C;   // +0x3C
+    AnimChannel m5C;   // +0x5C
+};
 
 // The Player's object at +0x40C, every slot's owner (its +0x08).
 struct PlayerState {
@@ -149,11 +162,23 @@ struct ActorProfile {
 // The Player (0x728 bytes, made by 0x0060456C), the fields the slots read.
 struct Player {
     uint32_t m2CC = 0;            // +0x2CC
+    uint8_t m324[0x20] = {};      // +0x324: what 0x0010DBBC is given with a state's name
+    uint32_t m344 = 0;            // +0x344: nonzero, each change of state hands its name to 0x0010DBBC
+    float m3D0 = 0;               // +0x3D0: a vector, Link's position (each state action keeps a pointer to it)
     float m3D4 = 0;               // +0x3D4
+    float m3D8 = 0;               // +0x3D8
     float m3DC[3] = {};           // +0x3DC: a vector (the lamp's slot compares its length with the last frame's)
     uint32_t m3E8 = 0;            // +0x3E8: an angle
+    uint32_t m434 = 0;            // +0x434
+    uint8_t m59C[0x10] = {};      // +0x59C: each state action keeps a pointer to it
+    uint8_t m5AC[4] = {};         // +0x5AC: each state action keeps a pointer to it
+    uint32_t m5B0 = 0;            // +0x5B0: a float, compared with 1.0 as a word
+    PlayerPart5FC* m5FC = nullptr;   // +0x5FC
     Model* model = nullptr;       // +0x600
+    void* m604 = nullptr;         // +0x604
+    void* m608 = nullptr;         // +0x608
     Player614* m614 = nullptr;    // +0x614
+    uint32_t m620 = 0;            // +0x620
 };
 
 // The calls out of the slots, each the original's function at its address.

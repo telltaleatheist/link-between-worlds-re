@@ -41,8 +41,8 @@ BUILT = ['tests/link/link_cli.cpp', 'src/game/player/effect_slots.cpp', 'src/gam
          'src/game/common/not_ported.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/vec_leaves.cpp',
          'src/game/engine/camera_math.cpp', 'src/game/engine/euler_angles.cpp', 'src/game/sead/mathf.cpp',
          'src/game/common/game_tables.cpp', 'src/game/player/player_parts.cpp', 'src/game/common/state_mgr.cpp',
-         'src/game/sead/safe_string.cpp']
-SRC = BUILT + ['tests/link/link_world.h', 'src/game/player/effect_slots.h', 'src/game/engine/mtx_math.h',
+         'src/game/sead/safe_string.cpp', 'src/game/player/state_machine.cpp', 'src/game/player/player_states.cpp']
+SRC = BUILT + ['src/game/player/state_machine.h', 'src/game/player/player_states.h', 'tests/link/link_world.h', 'src/game/player/effect_slots.h', 'src/game/engine/mtx_math.h',
                'src/game/engine/vec_math.h', 'src/game/engine/vec_leaves.h', 'src/game/engine/camera_math.h',
                'src/game/engine/euler_angles.h', 'src/game/sead/mathf.h', 'src/crt/arm_float.h',
                'src/game/common/game_tables.h', 'src/game/player/player_parts.h', 'src/game/common/state_mgr.h',

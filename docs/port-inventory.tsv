@@ -7544,7 +7544,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00290784	152	hack	src/work8/sol2/variants/00290784_0.c	player	sandwich-wide: 21 unlabelled between 002902CC and 002914A0				casts		
 0029081C	8	honest	src/work8/lead/matched_1020/0029081C.cpp	player	sandwich-wide: 21 unlabelled between 002902CC and 002914A0				layout		00290824
 00290824	148	honest	src/work8/lead/matched_1020/00290824_replace_pragma1126.c	player	sandwich-wide: 21 unlabelled between 002902CC and 002914A0				casts		
-002908B8	1520	unmatched		player	sandwich-wide: 21 unlabelled between 002902CC and 002914A0						
+002908B8	1520	unmatched		player	sandwich-wide: 21 unlabelled between 002902CC and 002914A0	src/game/player/state_machine.cpp albw::player::StateMachine::changeState	link_machine_change, link_machine_anims				
 00290EA8	1528	unmatched		player	sandwich-wide: 21 unlabelled between 002902CC and 002914A0						
 002914A0	16	honest	src/work5/templater/gen/func_002914A0.cpp	player	callers: all 3 callers are player	src/work5/templater/gen/func_002914A0.cpp (upstream source, built natively)	upstream_player_1		free		
 002914B0	104	unmatched		player	callers: all 2 callers are player						
@@ -7638,7 +7638,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00292770	48	honest	src/work7/gpt25/best/func_00292770.cpp	unknown	no evidence				layout		002927A0
 002927A0	3048	unmatched		player	callers: all 2 callers are player						
 00293388	36	honest	src/work7/gpt25/best/func_00293388.cpp	unknown	no evidence				layout		
-002933AC	968	unmatched		unknown	no evidence						
+002933AC	968	unmatched		unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::StateMachine	link_machine_build				
 00293774	56	honest	src/work7/gpt17/func_00293774.cpp	unknown	no evidence				layout		
 002937AC	24	honest	src/work7/gpt17/func_002937AC.cpp	unknown	no evidence				free		
 002937C4	120	unmatched		unknown	no evidence						
@@ -8775,7 +8775,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002D5320	48	honest	src/work7/gpt25/best/func_002D5320.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/work7/gpt25/best/func_002D5320.cpp (upstream source, built natively)	upstream_player_2		free		
 002D5350	628	unmatched		player	callers: all 8 callers are player						
 002D55C4	12	honest	src/work5/templater/gen/func_002D55C4.cpp	unknown	no evidence				layout		002D55D0
-002D55D0	24	honest	src/work7/gpt17/func_002D55D0.cpp	unknown	no evidence				free		
+002D55D0	24	honest	src/work7/gpt17/func_002D55D0.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::requestState	link_machine_request		free		
 002D55E8	192	honest	src/work8/lead/matched_1020/002D55E8_replace_fnx.cpp	player	callers: all 16 callers are player				layout		
 002D56A8	336	unmatched		player	callers: all 10 callers are player						
 002D57F8	4	honest	src/work7/ds7/hid_empty.cpp	player	vtable: 43 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free		
@@ -8785,7 +8785,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002D5AB0	40	honest	src/work7/gpt17/func_002D5AB0.cpp	player	sandwich: 2 unlabelled between 002D5A34 and 002D5AD8				layout		
 002D5AD8	4	honest	src/work7/ds7/hid_empty.cpp	player	vtable: 61 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free		
 002D5ADC	404	unmatched		player	sandwich: 4 unlabelled between 002D5AD8 and 002D5D40						
-002D5C70	200	unmatched		unknown	no evidence						
+002D5C70	200	unmatched		unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateAction::StateAction	link_machine_build, link_machine_change				
 002D5D38	4	honest	src/work8/lead/matched_1020/002D5D38.cpp	player	sandwich: 4 unlabelled between 002D5AD8 and 002D5D40	src/work8/lead/matched_1020/002D5D38.cpp (upstream source, built natively)	upstream_player_2		free		
 002D5D3C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_7		free		
 002D5D40	724	unmatched		player	vtable: 3 labelled in its table(s) agree						
@@ -24823,31 +24823,31 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00653E44	580	honest	src/work8/opus_tp3b/func_00653E44.cpp	player	sandwich: 10 unlabelled between 00653AE4 and 00654088				layout		
 00654088	64	honest	src/work7/gpt22/func_00654088.cpp	player	vtable: 90 labelled in its table(s) agree				layout		
 006540C8	220	unmatched		unknown	no evidence						
-006541A4	28	honest	src/work7/gpt22/func_006541A4.cpp	unknown	no evidence				layout		
-006541C0	28	honest	src/work7/gpt22/func_006541C0.cpp	unknown	no evidence				layout		
-006541DC	28	honest	src/work7/gpt22/func_006541DC.cpp	unknown	no evidence				layout		
-006541F8	28	honest	src/work7/gpt22/func_006541F8.cpp	unknown	no evidence				layout		
-00654214	28	honest	src/work7/gpt22/func_00654214.cpp	unknown	no evidence				layout		
-00654230	28	honest	src/work7/gpt22/func_00654230.cpp	unknown	no evidence				layout		
-0065424C	28	honest	src/work7/gpt22/func_0065424C.cpp	unknown	no evidence				layout		
-00654268	28	honest	src/work7/gpt22/func_00654268.cpp	unknown	no evidence				layout		
-00654284	28	honest	src/work7/gpt22/func_00654284.cpp	unknown	no evidence				layout		
-006542A0	28	honest	src/work7/gpt22/func_006542A0.cpp	unknown	no evidence				layout		
-006542BC	28	honest	src/work7/gpt22/func_006542BC.cpp	unknown	no evidence				layout		
-006542D8	28	honest	src/work7/gpt22/func_006542D8.cpp	unknown	no evidence				layout		
-006542F4	28	honest	src/work7/gpt22/func_006542F4.cpp	unknown	no evidence				layout		
-00654310	28	honest	src/work7/gpt22/func_00654310.cpp	unknown	no evidence				layout		
-0065432C	28	honest	src/work7/gpt22/func_0065432C.cpp	unknown	no evidence				layout		
-00654348	28	honest	src/work7/gpt22/func_00654348.cpp	unknown	no evidence				layout		
-00654364	28	honest	src/work7/gpt22/func_00654364.cpp	unknown	no evidence				layout		
-00654380	28	honest	src/work7/gpt22/func_00654380.cpp	unknown	no evidence				layout		
-0065439C	28	honest	src/work7/gpt22/func_0065439C.cpp	unknown	no evidence				layout		
-006543B8	28	honest	src/work7/gpt22/func_006543B8.cpp	unknown	no evidence				layout		
-006543D4	28	honest	src/work7/gpt22/func_006543D4.cpp	unknown	no evidence				layout		
-006543F0	28	honest	src/work7/gpt22/func_006543F0.cpp	unknown	no evidence				layout		
-0065440C	28	honest	src/work7/gpt22/func_0065440C.cpp	unknown	no evidence				layout		
-00654428	28	honest	src/work7/gpt22/func_00654428.cpp	unknown	no evidence				layout		
-00654444	28	honest	src/work7/gpt22/func_00654444.cpp	unknown	no evidence				layout		
+006541A4	28	honest	src/work7/gpt22/func_006541A4.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+006541C0	28	honest	src/work7/gpt22/func_006541C0.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+006541DC	28	honest	src/work7/gpt22/func_006541DC.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+006541F8	28	honest	src/work7/gpt22/func_006541F8.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+00654214	28	honest	src/work7/gpt22/func_00654214.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+00654230	28	honest	src/work7/gpt22/func_00654230.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+0065424C	28	honest	src/work7/gpt22/func_0065424C.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+00654268	28	honest	src/work7/gpt22/func_00654268.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+00654284	28	honest	src/work7/gpt22/func_00654284.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+006542A0	28	honest	src/work7/gpt22/func_006542A0.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+006542BC	28	honest	src/work7/gpt22/func_006542BC.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+006542D8	28	honest	src/work7/gpt22/func_006542D8.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+006542F4	28	honest	src/work7/gpt22/func_006542F4.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+00654310	28	honest	src/work7/gpt22/func_00654310.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+0065432C	28	honest	src/work7/gpt22/func_0065432C.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+00654348	28	honest	src/work7/gpt22/func_00654348.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+00654364	28	honest	src/work7/gpt22/func_00654364.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+00654380	28	honest	src/work7/gpt22/func_00654380.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+0065439C	28	honest	src/work7/gpt22/func_0065439C.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+006543B8	28	honest	src/work7/gpt22/func_006543B8.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+006543D4	28	honest	src/work7/gpt22/func_006543D4.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+006543F0	28	honest	src/work7/gpt22/func_006543F0.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+0065440C	28	honest	src/work7/gpt22/func_0065440C.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+00654428	28	honest	src/work7/gpt22/func_00654428.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
+00654444	28	honest	src/work7/gpt22/func_00654444.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change		layout		
 00654460	240	hack	src/work7/ds8/func_00654460.cpp	unknown	no evidence						
 00654550	136	honest	src/work7/gpt30/func_00654550.cpp	unknown	no evidence				layout		
 006545D8	204	unmatched		unknown	no evidence						

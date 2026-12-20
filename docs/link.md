@@ -274,16 +274,48 @@ Each action has its own vtable: +0x08 is called when it is left, +0x10 when a st
 new state numbers and the parameters), +0x14 each frame (with the state number). +0x18, +0x1C and +0x20 are empty in
 the base (0x002D5A34, 0x002D57F8, 0x002D5AD8) and some kinds override them.
 
-**A change of state** is asked for through 0x002D55D0: it writes the wanted state at the action's +4 (0xFFFFFFFE
-means none) and returns the action's +8, a parameter block the asker fills. 0x002908B8 (1,520 bytes) carries it out
-when the frame's work is done: if the new state's kind differs from the current one, the old action's +0x08 runs and
-the new kind's action is built; then +0x10 runs with the change, +0x40 takes the old state, +0x42 the new, +0x44 is
-cleared. Between states of the same kind, the action carries on (Wait to Move keeps kind 0's object).
+**A change of state** is asked for through 0x002D55D0: it writes the wanted state at the action's +4 as a halfword
+(-2 there means none; a number from 0xFFFFFFFE up asks nothing) and returns the action's +8, a parameter block of
+eight words the asker fills. 0x002908B8 (1,520 bytes) carries it out when the frame's work is done: if the new
+state's kind differs from the current one, the old action's destructor (its vtable +0x08) runs and the new kind's
+action is built; then the animations start, +0x10 runs with the change, +0x40 takes the old state, +0x42 the new,
++0x44 is cleared. Between states of the same kind, the action carries on (Wait to Move keeps kind 0's object). The
+change itself leaves the request at +4: 0x002D5320 clears it (and the parameters), called from 0x002927A0 and
+0x0028F370.
 
 **Each frame** (0x002927A0, 3,048 bytes): the checks that stop a pending state (+0x48's +4 not 0xFFFFFFFE skips to
 the change); a hit taken this frame (described at +0x340 to +0x370 of the second argument, the Player's +0x608) asks for a
 damage state, 0x0B to 0x21 by the hit's kind and direction, or 0x27; otherwise +0x44 counts up and the action's
 +0x14 runs. Then 0x002908B8, then the end-of-frame checks.
+
+### The machine as ported (ALBW-224)
+
+`src/game/player/state_machine`: the constructor (0x002933AC), the request (0x002D55D0), the action base (0x002D5C70)
+and the change (0x002908B8). The tests are `link_machine_build`, `link_machine_request`, `link_machine_change` and
+`link_machine_anims`.
+
+- **The action** is a std::variant over the 25 kinds in the machine, where the original has a pointer to a 0x1CC-byte
+  buffer (FIX (A), docs/fixes.md). A change of kind destroys the old action, then builds the new one, then enters it,
+  in the original's order; the tests trace the original's own destructors, constructors and enter handlers and compare.
+  On the original's side a kind's constructor runs as the action base and sets its vtable; its own fields belong to
+  that kind's story.
+- **Until a kind is ported** it is a stand-in: in the game, building, leaving or entering it stops the program
+  (notPorted) at that kind's constructor, destructor or enter handler. Only the tests set the log that records them.
+- **The action base** keeps the Player and the machine (+0x28, +0x2C), pointers to the Player's +0x3D0 (the position),
+  +0x3DC, +0x59C, +0x3E8 (the angle), +0x5AC and +0x620, the Player's parts at +0x5FC to +0x608, and the angle twice
+  as it was (+0x58, +0x5C).
+- **The constructor** makes seven parts (0x001663BC, named in Shift-JIS "カメライベント", camera event; then 0x002FCDA0,
+  0x00502E5C, 0x001B687C, 0x002FDFE8, 0x00230174, 0x002FCFC8), each only if its allocation succeeded, through
+  StateMachineHost; their own code is outside this story. Most of the machine's floats start at 0.0 (the word at
+  0x0029375C); +0x9C is 1.0 and +0xB4, +0xB8 are 0.5. It writes itself into the first word of both animation
+  channels of the Player's +0x600 object (+0x3C and +0x5C).
+- **What the change decides:** +0x84 by the new kind and state (flags 0x200 and 0x400, +0x7C, +0xC9, the kind 23
+  items by their first parameter, kind 24 from +0x160); the animation from the row's halfword (0x0053F7CC's when it
+  is 0, -2 for 0x12 when the +0x3C channel already plays 0x12); for Move, the walk (7) or the run (10) by the
+  sword part's +0x24 times 0.0855 (0.095 when the Player's +0x5B0 is 1.0), times an actor's rate when the Player's
+  +0x620 is set; and the blend frames (0 from kind 2 or from state 0x11, 20 from 0x84 or 0x88, 3 to state 5, 5 to
+  0x4B, 1 to 0x17 and 0x51, else 6). The run is chosen when the rate's bits, as a signed word, are above 0.065's: the
+  same as comparing the floats, except that a NaN with its sign clear counts as a run.
 
 ### The 25 kinds
 
