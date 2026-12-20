@@ -225,20 +225,47 @@ def dossier(data, addr, with_source=False):
     return out
 
 
+POOL_OFFSET = re.compile(r"\[pc(?:, #(-?(?:0x[0-9a-f]+|\d+)))?\]")
+
+
+def pool_note(insn, word_at):
+    """For a pc-relative load, the pool address it reads and the value there, as ' ; [ADDR] = VALUE'; '' otherwise.
+
+    The decompile folds these loads into the constants they hold, but devs cite a constant by its pool address (#202)."""
+    from capstone import arm
+    sizes = {arm.ARM_INS_LDR: 4, arm.ARM_INS_LDRB: 1, arm.ARM_INS_LDRSB: 1, arm.ARM_INS_LDRH: 2,
+             arm.ARM_INS_LDRSH: 2, arm.ARM_INS_LDRD: 8, arm.ARM_INS_VLDR: 4}
+    m = POOL_OFFSET.search(insn.op_str)
+    if insn.id not in sizes or m is None:
+        return ""
+    size = 8 if insn.id == arm.ARM_INS_VLDR and insn.op_str.startswith("d") else sizes[insn.id]
+    pool = ((insn.address + 8) & ~3) + (int(m.group(1), 0) if m.group(1) else 0)
+    value = word_at(pool, size)
+    return "  ; [%08X]%s" % (pool, "" if value is None else " = 0x%0*X" % (size * 2, value))
+
+
 def disassemble(data, addr, size):
-    """The function's instructions from the player's code.bin, as text; None when code.bin or capstone is missing."""
+    """The function's instructions from the player's code.bin, as text; None when code.bin or capstone is missing.
+
+    An inline literal pool shows as .byte rather than ending the listing, and each pc-relative load names its pool."""
     try:
         from capstone import CS_ARCH_ARM, CS_MODE_ARM, Cs
     except ImportError:
         return None
     if not os.path.isfile(data.code_bin):
         return None
-    off = int(addr, 16) - 0x100000
     with open(data.code_bin, "rb") as f:
-        f.seek(off)
-        code = f.read(size)
+        image = f.read()
+
+    def word_at(address, n):
+        off = address - 0x100000
+        return int.from_bytes(image[off:off + n], "little") if 0 <= off and off + n <= len(image) else None
+
+    off = int(addr, 16) - 0x100000
     md = Cs(CS_ARCH_ARM, CS_MODE_ARM)
-    return "\n".join("%08X  %-8s %s" % (i.address, i.mnemonic, i.op_str) for i in md.disasm(code, int(addr, 16)))
+    md.skipdata = True
+    return "\n".join("%08X  %-8s %s%s" % (i.address, i.mnemonic, i.op_str, pool_note(i, word_at))
+                     for i in md.disasm(image[off:off + size], int(addr, 16)))
 
 
 def from_rea(op, addr):

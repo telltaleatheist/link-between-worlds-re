@@ -102,6 +102,38 @@ def words(*w):
     return struct.pack('<%dI' % len(w), *w)
 
 
+@test('reftools_disasm_pools', sources=SRC)
+def _disasm_pools(c):
+    """Pc-relative loads name their pool and its value; an inline pool does not end the listing (hand-encoded, no game bytes)."""
+    try:
+        import capstone  # noqa: F401
+    except ImportError:
+        c.check(False, 'capstone is installed')
+        return
+    code = words(0xE59F0004,   # 00100000 ldr r0, [pc, #4]    -> 0010000C
+                 0xE51F1008,   # 00100004 ldr r1, [pc, #-8]   -> 00100004
+                 0xE1A00001,   # 00100008 mov r0, r1
+                 0x11223344,   # 0010000C pool word (does not decode)
+                 0xE1DF20B2,   # 00100010 ldrh r2, [pc, #2]   -> 0010001A
+                 0xED9F0B02,   # 00100014 vldr d0, [pc, #8]   -> 00100024
+                 0xAABBCCDD, 0, 0xFFFFFFFF, 0x05060708, 0x01020304)
+    with tempfile.TemporaryDirectory() as tmp:
+        data = make_repo(tmp)
+        open(data.code_bin, 'wb').write(code)
+        lines = ref.disassemble(data, '00100000', len(code)).splitlines()
+        c.check(lines[0].endswith('r0, [pc, #4]  ; [0010000C] = 0x11223344'), 'a forward load names its pool and value')
+        c.check(lines[1].endswith('; [00100004] = 0xE51F1008'), 'a backward offset is subtracted')
+        c.check(lines[2].endswith('mov      r0, r1'), 'other instructions are unchanged')
+        c.check(lines[3].startswith('0010000C  .byte'), 'an undecodable pool word shows as data')
+        c.check(lines[4].endswith('; [0010001A] = 0xAABB'), 'a halfword load reads two bytes')
+        c.check(lines[5].endswith('; [00100024] = 0x0102030405060708'), 'a double load reads eight bytes')
+        c.check(len(lines) == 11, 'the listing runs past the pool to the end')
+        short = ref.disassemble(data, '00100014', 4)
+        open(data.code_bin, 'wb').write(code[:0x20])
+        c.check(ref.disassemble(data, '00100014', 4).endswith('; [00100024]') and short.endswith('0x0102030405060708'),
+                'a pool past the end of code.bin gives its address without a value')
+
+
 @test('reftools_declared_fields', sources=SRC)
 def _declared(c):
     text = '''
