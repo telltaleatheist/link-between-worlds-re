@@ -25,9 +25,18 @@ struct SafeName {
     const char* text;
 };
 
+// One emitter's data in the set's data (0x154 bytes each).
+struct EmitterData {
+    uint16_t flags = 0;          // +0x00: bit 10 shows it (0x004D02E8)
+    uint8_t m02[0x22] = {};
+    uint32_t colors[2] = {};     // +0x24: colour words, alpha in the top byte (0x004CF5B0)
+    uint8_t m2C[0x128] = {};
+};
+
 // nw::eft's emitter set data the set's +0x20 points at.
 struct EmitterSetData {
-    int32_t emitters = 0;   // +0x04
+    EmitterData* list = nullptr;   // +0x00
+    int32_t emitters = 0;          // +0x04
 };
 
 // One emitter's entry in the set's resource (0x40 bytes each).
@@ -61,8 +70,18 @@ struct EmitterSet {
     EmitterCallback* callback = nullptr;   // +0x16C: the lamp's slot's emitter callback
 };
 
+// An effect resource as the slit image reads it through the table's +0x18.
+struct EffectRes {
+    uint32_t count = 0;            // +0xD4
+    const uint32_t* list = nullptr;   // +0xDC
+};
+struct EffectResHandle {
+    const EffectRes* res = nullptr;   // +0x00
+};
+
 // The effect manager's table of effect resources ([0x00711010]+0x10): one word per effect, at its offset.
 struct EffectTable {
+    const EffectResHandle* m18;   // +0x18: the slit image's (a pointer, where the others are words)
     uint32_t m1C, m20, m24, m28, m2C, m30, m34, m38, m3C, m40, m44, m48, m4C, m50, m54, m58, m5C, m60, m64, m68, m6C,
         m70, m74, m78, m7C, m80, m84, m88, m8C;
     uint32_t m408, m424, m428;   // +0x408, +0x424, +0x428
@@ -71,9 +90,16 @@ struct EffectTable {
 // What 0x002C2C9C fills on the caller's stack (0x40 bytes) and 0x002C2D00 makes an emitter set from: the fields the
 // slots set between the two.
 struct EffectCreateArg {
-    const char* m0C = nullptr;   // +0x0C
+    const char* m04 = nullptr;   // +0x04: a SafeString's text (its vtable at +0x00)
+    const char* m0C = nullptr;   // +0x0C: the same (+0x08)
+    const void* m10 = nullptr;   // +0x10: the effect, where the create info is filled by its maker
+    uint32_t m14 = 0;            // +0x14
     uint32_t m18 = 0;            // +0x18: bit 0 set by every slot
     uint8_t m1C = 0;             // +0x1C: set to 1 by every slot
+    uint8_t m1D = 0;             // +0x1D
+    uint32_t m20 = 0, m24 = 0, m28 = 0, m2C = 0, m30 = 0, m34 = 0;   // +0x20 to +0x34
+    uint8_t m38 = 0;             // +0x38
+    uint8_t m39 = 0;             // +0x39
 };
 
 // A model animation object (0xA8 bytes, made by 0x0016A2FC): the frames the boomerang's slot resets.
@@ -88,9 +114,16 @@ struct ModelAnim {
     AnimFrame* frame = nullptr;  // +0x14 (0x28 bytes each)
 };
 
-// The animation rate object 0x002C11E8 makes on the caller's stack: the lamp's slot clears its +0x54.
+// The animation rate object 0x002C11E8 makes on the caller's stack (the slit image fills one itself): the lamp's slot
+// clears its +0x54.
 struct AnimRate {
+    uint32_t m00 = 0, m04 = 0;   // +0x00, +0x04
+    uint32_t* m08 = nullptr;     // +0x08: the slit image's points at +0x0C
+    uint32_t m0C = 0;            // +0x0C
+    float m10 = 0, m14 = 0, m18 = 0, m1C = 0;   // +0x10 to +0x1C
+    uint32_t m20 = 0;            // +0x20
     uint32_t m54 = 0;            // +0x54
+    uint8_t m58 = 0;             // +0x58
 };
 
 // A model of Link's (the Player's +0x600): the slots only hand it to the host.
@@ -115,6 +148,7 @@ struct ActorProfile {
 
 // The Player (0x728 bytes, made by 0x0060456C), the fields the slots read.
 struct Player {
+    uint32_t m2CC = 0;            // +0x2CC
     float m3D4 = 0;               // +0x3D4
     float m3DC[3] = {};           // +0x3DC: a vector (the lamp's slot compares its length with the last frame's)
     uint32_t m3E8 = 0;            // +0x3E8: an angle
@@ -146,15 +180,21 @@ public:
     virtual void* actorProfile(uint32_t id) = 0;                                        // 0x0019B04C
     virtual uint32_t playerProfileId() = 0;                                             // [0x006930E0]
     virtual void* allocate(uint32_t size) = 0;                                          // 0x0010BAB4
-    virtual ModelAnim* makeModelAnim(void* memory, int32_t a, int32_t b) = 0;          // 0x0016A2FC with 0x00725974
+    // 0x0016A2FC; the slots give sead's empty string (0x00725974), the slit image its name.
+    virtual ModelAnim* makeModelAnim(void* memory, int32_t a, const SafeName& name, int32_t b) = 0;
+    virtual void bindAnimRes(ModelAnim* anim, int32_t a, uint32_t res) = 0;              // 0x0016A2A4
     virtual void bindAnim(ModelAnim* anim, int32_t a, const SafeName& name, uint32_t res) = 0;   // 0x00169688
     virtual void bindAnim2(ModelAnim* anim, int32_t a, const SafeName& name, uint32_t res) = 0;  // 0x00169608
-    virtual void setAnimRange(ModelAnim* anim, int32_t a, int32_t b, int32_t c) = 0;   // 0x0016A02C
+    virtual void setAnimRange(ModelAnim* anim, int32_t a, int32_t b, const void* c) = 0;   // 0x0016A02C
     virtual AnimRate* makeAnimRate(int32_t a, int32_t b, int32_t c) = 0;                // 0x002C11E8 on a stack object
     virtual void setAnimRate(ModelAnim* anim, AnimRate* rate) = 0;                      // 0x0016898C
     virtual void setAnimRate2(ModelAnim* anim, AnimRate* rate) = 0;                     // 0x001692F8
     virtual void setSetFlags(EmitterSet* set, int32_t a, int32_t b) = 0;                // 0x004CEA18
     virtual void call566750(void* a, EmitterSetRes* res) = 0;                           // 0x00566750
+    virtual void call4CF864(EmitterSet* set, int32_t a, int32_t b) = 0;                 // 0x004CF864
+    // The game's input singleton ([0x007124F0]): the next number of its generator (+0x660, 0x00111A64) and its +0x340.
+    virtual uint32_t inputRandomU32() = 0;
+    virtual void* inputPart340() = 0;
     virtual void stepAnim(ModelAnim* anim) = 0;                                         // 0x00169A80
     virtual void applyAnim(ModelAnim* anim, EmitterSet* set, int32_t a) = 0;            // 0x00168E9C
     virtual const SinCosTable& sinCos() = 0;                                            // 0x006C3AB8

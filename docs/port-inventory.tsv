@@ -8661,7 +8661,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002D12B0	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free
 002D12B4	68	unmatched		unknown	no evidence				
 002D12F8	80	honest	src/work8/lead/matched_1020/002D12F8_replace_pragma1126.c	unknown	no evidence				casts
-002D1348	88	hack	src/work8/dict_run1/002D1348/func_002D1348.cpp	unknown	no evidence				layout
+002D1348	88	hack	src/work8/dict_run1/002D1348/func_002D1348.cpp	unknown	no evidence	src/game/player/player_parts.cpp albw::player::PlayerPart618::PlayerPart618	link_player_parts		layout
 002D13A0	4	honest	src/work8/audit_reloc/fix/src/002D13A0.cpp	unknown	no evidence				free
 002D13A4	116	honest	src/work8/lead/matched_1020/002D13A4_replace_pragma1126.c	unknown	no evidence				casts
 002D1418	608	unmatched		unknown	no evidence				
@@ -8701,7 +8701,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002D4054	44	honest	src/work7/gpt25/best/func_002D4054.cpp	unknown	no evidence	src/work7/gpt25/best/func_002D4054.cpp (upstream source, built natively)	upstream_unknown_7		free
 002D4080	8	honest	src/work8/nm1/fh_002D4080.cpp	unknown	no evidence				layout
 002D4088	116	unmatched		unknown	no evidence				
-002D40FC	136	honest	src/work8/perm_server/002D40FC_match_dh.cpp	unknown	no evidence				casts
+002D40FC	136	honest	src/work8/perm_server/002D40FC_match_dh.cpp	unknown	no evidence	src/game/player/player_parts.cpp albw::player::PlayerPart5F8::PlayerPart5F8	link_player_parts		casts
 002D4184	4	honest	src/work8/audit_reloc/fix/src/002D4184.cpp	unknown	no evidence				free
 002D4188	12	honest	src/work5/templater/gen/func_002D4188.cpp	player	callers: all 4 callers are player				layout
 002D4194	28	honest	src/work7/gpt17/func_002D4194.cpp	unknown	no evidence				layout
@@ -8723,15 +8723,15 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002D4678	44	honest	src/work8/lead/matched_1020/002D4678.c	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/work8/lead/matched_1020/002D4678.c (upstream source, built natively)	upstream_player_2		free
 002D46A4	4	honest	src/work7/ds7/hid_empty.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free
 002D46A8	4	honest	src/work7/ds7/hid_empty.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free
-002D46AC	180	honest	src/work8/lead/matched_1020/002D46AC.c	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				layout
-002D4760	184	unmatched		player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				
+002D46AC	180	honest	src/work8/lead/matched_1020/002D46AC.c	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/game/player/player_parts.cpp albw::player::SlitImage::executeFadeIn	link_slit_image_states		layout
+002D4760	184	unmatched		player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/game/player/player_parts.cpp albw::player::SlitImage::executeFadeOut	link_slit_image_states		
 002D4818	4	honest	src/work7/ds7/hid_empty.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free
-002D481C	76	honest	src/work7/ds3/func_002D481C.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				layout
-002D4868	76	honest	src/work7/ds3/func_002D4868.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				layout
+002D481C	76	honest	src/work7/ds3/func_002D481C.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/game/player/player_parts.cpp albw::player::SlitImage::enterFadeIn	link_slit_image_states		layout
+002D4868	76	honest	src/work7/ds3/func_002D4868.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/game/player/player_parts.cpp albw::player::SlitImage::enterFadeOut	link_slit_image_states		layout
 002D48B4	456	honest	src/work8/lead/matched_1020/002D48B4.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				layout
 002D4A7C	44	honest	src/work7/gpt25/best/func_002D4A7C.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				layout
 002D4AA8	392	unmatched		player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				
-002D4C30	1772	unmatched		player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350				
+002D4C30	1772	unmatched		player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/game/player/player_parts.cpp albw::player::SlitImage::SlitImage	link_slit_image		
 002D531C	4	honest	src/work7/ds7/hid_empty.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free
 002D5320	48	honest	src/work7/gpt25/best/func_002D5320.cpp	player	sandwich-wide: 28 unlabelled between 002D41B0 and 002D5350	src/work7/gpt25/best/func_002D5320.cpp (upstream source, built natively)	upstream_player_2		free
 002D5350	628	unmatched		player	callers: all 8 callers are player				
@@ -9695,7 +9695,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0031E300	12	honest	src/work8/nm1/split_31E300.cpp	unknown	no evidence				layout
 0031E30C	24	honest	src/work8/opus_tiny/f31E30C.cpp	unknown	no evidence	src/work8/opus_tiny/f31E30C.cpp (upstream source, built natively)	upstream_unknown_8		free
 0031E324	440	unmatched		unknown	no evidence				
-0031E4DC	108	unmatched		unknown	no evidence				
+0031E4DC	108	unmatched		unknown	no evidence	src/game/player/player_parts.cpp albw::player::PlayerPart5FC::PlayerPart5FC	link_player_parts		
 0031E548	4	honest	src/work8/audit_reloc/fix/src/0031E548.cpp	unknown	no evidence				free
 0031E54C	816	unmatched		player	string: SE_PL_Sword_SWING_360 (2)				
 0031E87C	92	honest	src/work8/lead/matched_1020/0031E87C_replace_tools3d_1127.cpp	player	sandwich: 7 unlabelled between 0031E54C and 0031F000				layout
@@ -10529,7 +10529,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0035D688	12	honest	src/work5/templater/gen/func_0035D688.cpp	unknown	no evidence	src/work5/templater/gen/func_0035D688.cpp (upstream source, built natively)	upstream_unknown_9		free
 0035D694	4	honest	src/work8/lead/matched_1020/0035D694.cpp	unknown	no evidence	src/work8/lead/matched_1020/0035D694.cpp (upstream source, built natively)	upstream_unknown_9		free
 0035D698	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_9		free
-0035D69C	52	honest	src/work7/gpt18/func_0035D69C.cpp	unknown	no evidence				layout
+0035D69C	52	honest	src/work7/gpt18/func_0035D69C.cpp	unknown	no evidence	src/game/player/player_parts.cpp albw::player::PlayerPartBase::PlayerPartBase	link_player_parts		layout
 0035D6D0	44	honest	src/work7/gpt26/func_0035D6D0.cpp	unknown	no evidence				layout
 0035D6FC	12	honest	src/work8/audit_reloc/fix/src/0035D6FC.cpp	unknown	no evidence				free
 0035D708	44	unmatched		player	vtable: 48 labelled in its table(s) agree				
@@ -11316,7 +11316,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0038EFE8	140	hack	src/work8/sol1/0038EFE8.cpp	unknown	no evidence				layout
 0038F074	236	unmatched		unknown	no evidence				
 0038F160	20	honest	src/work7/gpt18/func_0038F160.cpp	unknown	no evidence				layout
-0038F174	32	honest	src/work7/gpt26/func_0038F174.cpp	unknown	no evidence				layout
+0038F174	32	honest	src/work7/gpt26/func_0038F174.cpp	unknown	no evidence	src/game/player/player_parts.cpp albw::player::PlayerPart610::PlayerPart610	link_player_parts		layout
 0038F194	64	honest	src/work7/ds4/f_38F194.cpp	unknown	no evidence				layout
 0038F1D4	272	unmatched		unknown	no evidence				
 0038F2E4	340	unmatched		unknown	no evidence				
@@ -17288,7 +17288,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004CF478	156	unmatched		unknown	no evidence				
 004CF514	8	honest	src/work5/templater/gen/func_004CF514.cpp	unknown	no evidence	src/work5/templater/gen/func_004CF514.cpp (upstream source, built natively)	upstream_unknown_14		free
 004CF51C	148	honest	src/work8/lead/matched_1020/004CF51C_replace_pragma1126.c	unknown	no evidence				layout
-004CF5B0	44	honest	src/work7/gpt28/func_004CF5B0.cpp	unknown	no evidence				layout
+004CF5B0	44	honest	src/work7/gpt28/func_004CF5B0.cpp	unknown	no evidence	src/game/player/player_parts.cpp albw::player::setEmitterAlpha	link_slit_image_states		layout
 004CF5DC	36	honest	src/work7/gpt20/func_004CF5DC.cpp	unknown	no evidence				layout
 004CF600	224	unmatched		enemies	callers: all 2 callers are enemies				
 004CF6E0	328	unmatched		unknown	no evidence				
@@ -17304,8 +17304,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004D01E0	60	unmatched		unknown	no evidence				
 004D021C	76	honest	src/work7/ds6/func_004D021C.cpp	enemies	vtable: 8 labelled in its table(s) agree				layout
 004D0268	72	honest	src/work8/perm_local/imported/func_004D0268.cpp	enemies	sandwich: 9 unlabelled between 004D021C and 004D0C60				layout
-004D02B0	56	honest	src/work7/gpt20/func_004D02B0.cpp	enemies	sandwich: 9 unlabelled between 004D021C and 004D0C60				layout
-004D02E8	84	honest	src/work8/lead/matched_1020/004D02E8.cpp	enemies	sandwich: 9 unlabelled between 004D021C and 004D0C60				layout
+004D02B0	56	honest	src/work7/gpt20/func_004D02B0.cpp	enemies	sandwich: 9 unlabelled between 004D021C and 004D0C60	src/game/player/player_parts.cpp albw::player::SlitImage::enterSleep	link_slit_image,link_slit_image_states		layout
+004D02E8	84	honest	src/work8/lead/matched_1020/004D02E8.cpp	enemies	sandwich: 9 unlabelled between 004D021C and 004D0C60	src/game/player/player_parts.cpp albw::player::setEmittersShown	link_slit_image,link_slit_image_states		layout
 004D033C	1224	unmatched		enemies	sandwich: 9 unlabelled between 004D021C and 004D0C60				
 004D0804	180	hack	src/work8/sol2/session6/004D0804.c	enemies	sandwich: 9 unlabelled between 004D021C and 004D0C60				
 004D08B8	28	honest	src/work7/gpt28/func_004D08B8.cpp	enemies	sandwich: 9 unlabelled between 004D021C and 004D0C60				free
@@ -25022,7 +25022,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00663810	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout
 00663954	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout
 00663A98	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout
-00663BDC	324	honest	src/work8/opus_fam/a1/006563C8.cpp	player	callers: all 3 callers are player				layout
+00663BDC	324	honest	src/work8/opus_fam/a1/006563C8.cpp	player	callers: all 3 callers are player	src/game/common/state_mgr.h albw::StateMgr<SlitImage>::changeState	link_slit_image,link_slit_image_states		layout
 00663D20	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout
 00663E64	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout
 00663FA8	324	honest	src/work8/opus_fam/a1/006563C8.cpp	enemies	callers: all 11 callers are enemies				layout

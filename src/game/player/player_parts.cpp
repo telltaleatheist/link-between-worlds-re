@@ -1,0 +1,194 @@
+// Small parts the Player constructor makes (player_parts.h; docs/link.md, "Link's small parts"), decompiled by hand.
+#include "game/player/player_parts.h"
+
+#include "../../crt/arm_float.h"
+#include "game/common/not_ported.h"
+
+namespace albw {
+namespace player {
+
+namespace {
+
+// The rounding up to a whole number the slit image's code inlines (0x002D4714 to 0x002D473C, and the same at 0x002D47CC
+// and 0x002D5294): the VFP's conversion (toward zero), one more when that dropped a part and the number is 0 or more.
+// NaN gives 0.
+int32_t ceilS32(float x) {
+    int32_t i = albw_f32_to_s32(x);
+    if (!(float(i) == x) && 0.0f <= x)
+        i = int32_t(uint32_t(i) + 1u);
+    return i;
+}
+
+}  // namespace
+
+// 0x004D02E8
+void setEmittersShown(EmitterSet* set, bool on) {
+    if (!set || !set->data)
+        originalFaults(0x004D02E8, "no emitter set data");
+    for (uint32_t i = 0; i < uint32_t(set->data->emitters); ++i) {
+        uint16_t& flags = set->data->list[i].flags;
+        flags = on ? uint16_t(flags | 0x400) : uint16_t(flags & ~0x400);
+    }
+}
+
+// 0x004CF5B0
+void setEmitterAlpha(EmitterSet* set, int32_t emitter, int32_t color, uint8_t alpha) {
+    if (!set || !set->data)
+        originalFaults(0x004CF5B0, "no emitter set data");
+    uint32_t& word = set->data->list[emitter].colors[color];
+    word = (word & 0x00FFFFFFu) | uint32_t(alpha) << 24;
+}
+
+// ---- the slit image ----
+
+// 0x002D4C30. The create info is filled here rather than by 0x002C2C9C, its strings empty (0x006C57E0). The animation
+// starts at a random frame up to the first frame's end, drawn from the game's input singleton's generator.
+SlitImage::SlitImage(EffectSlotHost& h, const EffectTable* table) : host(&h) {
+    const EffectResHandle* effect = table->m18;
+    if (!effect)
+        originalFaults(0x002D4C88, "no slit image effect");
+    const EffectRes* res = effect->res;
+
+    EffectCreateArg arg;
+    arg.m04 = "";
+    arg.m0C = "";
+    arg.m10 = effect;
+    arg.m18 = 1;
+    arg.m1C = 1;
+    arg.m1D = 1;
+    arg.m38 = 1;
+    arg.m39 = 0xC4;
+    set = h.createEmitterSet(&arg);
+    if (!set)
+        originalFaults(0x002D4CE4, "no slit image set");
+    set->flags |= 0x90000u;
+    set->flags |= 1u;
+    h.fadeEmitterSet(set, 0, 0);
+
+    void* memory = h.allocate(0xA8);
+    anim = memory ? h.makeModelAnim(memory, 1, SafeName{"SlitImage"}, 1) : nullptr;   // 0x002D500C
+    if (!res)
+        originalFaults(0x002D4D40, "no slit image resource");
+    h.bindAnimRes(anim, 0, res->count > 0 ? res->list[0] : 0u);
+    h.setAnimRange(anim, -1, -1, set);
+    AnimRate rate;
+    rate.m00 = 1;
+    rate.m04 = 3;
+    rate.m08 = &rate.m0C;
+    rate.m10 = 0.0f;
+    rate.m14 = 1.0f;
+    rate.m18 = -1.0f;
+    rate.m1C = 1.0f;
+    rate.m20 = 0xFFFFFFFFu;
+    rate.m54 = 10;
+    rate.m58 = 0;
+    h.setAnimRate(anim, &rate);
+
+    // The machine (its handlers at 0x006A3340): the tables and names from the current heap, then Sleep.
+    state.owner = this;
+    state.allocTables(4, nullptr, nullptr, 0x002D4E18, 0x002D4E7C);
+    state.allocNames(4);
+    state.setStateName(Sleep, sead::SafeString("cState_Sleep"), 0x002D4F00);       // 0x002D5028
+    state.enter[Sleep] = &SlitImage::enterSleep;
+    state.execute[Sleep] = &SlitImage::executeSleep;
+    state.setStateName(FadeIn, sead::SafeString("cState_FadeIn"), 0x002D4FD4);     // 0x002D5038
+    state.enter[FadeIn] = &SlitImage::enterFadeIn;
+    state.execute[FadeIn] = &SlitImage::executeFadeIn;
+    state.setStateName(Active, sead::SafeString("cState_Active"), 0x002D50E0);     // 0x002D52F4
+    state.enter[Active] = &SlitImage::enterActive;
+    state.execute[Active] = &SlitImage::executeActive;
+    state.setStateName(FadeOut, sead::SafeString("cState_FadeOut"), 0x002D51B0);   // 0x002D5304
+    state.enter[FadeOut] = &SlitImage::enterFadeOut;
+    state.execute[FadeOut] = &SlitImage::executeFadeOut;
+    state.changeState(Sleep);   // 0x00663BDC
+
+    if (!anim || !anim->frame)
+        originalFaults(anim ? 0x002D5274 : 0x002D5270, "no slit image animation frames");
+    const float end = anim->frame[0].m14;
+    const uint32_t r = h.inputRandomU32();
+    float at = float(r) * 2.3283064e-10f;   // 2^-32 (0x2F800000)
+    at = at * end;
+    const float start = float(ceilS32(at));
+    AnimFrame& first = anim->frame[0];
+    if (!(first.m08 == start)) {
+        first.m08 = start;
+        first.m26 = 1;
+    }
+}
+
+// 0x004D02B0: the set stopped (0x004CF864 with 0 and -1, 0x004CF478 with 0 and 0) and its emitters hidden.
+void SlitImage::enterSleep() {
+    host->call4CF864(set, 0, -1);
+    host->fadeEmitterSet(set, 0, 0);
+    setEmittersShown(set, false);
+}
+
+// 0x002D481C: the set started, see-through, and its emitters shown.
+void SlitImage::enterFadeIn() {
+    host->call4CF864(set, 1, -1);
+    host->fadeEmitterSet(set, 1, 0);
+    setEmitterAlpha(set, 0, 0, 0);
+    setEmittersShown(set, true);
+}
+
+// 0x002D4868: the same, opaque.
+void SlitImage::enterFadeOut() {
+    host->call4CF864(set, 1, -1);
+    host->fadeEmitterSet(set, 1, 0);
+    setEmitterAlpha(set, 0, 0, 0xFF);
+    setEmittersShown(set, true);
+}
+
+float SlitImage::fadeDone() const {
+    if (fadeFrames == 0 || frame == 0)
+        return 0.0f;
+    if (fadeFrames <= frame)
+        return 1.0f;
+    return float(frame) * fadeStep;
+}
+
+// 0x002D46AC: a frame further, or Active at the end; the first emitter's alpha the share done of 255, rounded up.
+void SlitImage::executeFadeIn() {
+    if (frame < fadeFrames)
+        ++frame;
+    else
+        state.changeState(Active);
+    setEmitterAlpha(set, 0, 0, uint8_t(ceilS32(fadeDone() * 255.0f)));
+}
+
+// 0x002D4760: a frame further, or Sleep at the end; the alpha 1 - 255 * the share done, rounded up and cut to a byte,
+// which wraps to 257 - 255 * the share for any share past 0 (docs/link.md, "The slit image").
+void SlitImage::executeFadeOut() {
+    if (frame < fadeFrames)
+        ++frame;
+    else
+        state.changeState(Sleep);
+    const float part = fadeDone() * 255.0f;
+    setEmitterAlpha(set, 0, 0, uint8_t(ceilS32(1.0f - part)));
+}
+
+// ---- the parts ----
+
+// 0x002D40FC
+PlayerPart5F8::PlayerPart5F8(uint32_t address3ds) : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds) {}
+
+// 0x0031E4DC
+PlayerPart5FC::PlayerPart5FC(EffectSlotHost& host, Player* player_, uint32_t address3ds)
+    : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds), player(player_), input(host.inputPart340()) {}
+
+// 0x002D1348
+PlayerPart618::PlayerPart618(Player614* part_, uint32_t address3ds)
+    : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds), part(part_) {}
+
+// 0x0035D69C
+PlayerPartBase::PlayerPartBase(const Player* owner) {
+    if (!owner)
+        originalFaults(0x0035D6C0, "no owner");
+    m0C = owner->m2CC;
+}
+
+// 0x0038F174
+PlayerPart610::PlayerPart610(Player* player_) : PlayerPartBase(player_), player(player_) {}
+
+}  // namespace player
+}  // namespace albw

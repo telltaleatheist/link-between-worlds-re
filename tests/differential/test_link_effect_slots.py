@@ -40,22 +40,25 @@ H = _load_harness()
 BUILT = ['tests/link/link_cli.cpp', 'src/game/player/effect_slots.cpp', 'src/game/engine/mtx_math.cpp',
          'src/game/common/not_ported.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/vec_leaves.cpp',
          'src/game/engine/camera_math.cpp', 'src/game/engine/euler_angles.cpp', 'src/game/sead/mathf.cpp',
-         'src/game/common/game_tables.cpp']
+         'src/game/common/game_tables.cpp', 'src/game/player/player_parts.cpp', 'src/game/common/state_mgr.cpp',
+         'src/game/sead/safe_string.cpp']
 SRC = BUILT + ['tests/link/link_world.h', 'src/game/player/effect_slots.h', 'src/game/engine/mtx_math.h',
                'src/game/engine/vec_math.h', 'src/game/engine/vec_leaves.h', 'src/game/engine/camera_math.h',
                'src/game/engine/euler_angles.h', 'src/game/sead/mathf.h', 'src/crt/arm_float.h',
-               'src/game/common/game_tables.h',
+               'src/game/common/game_tables.h', 'src/game/player/player_parts.h', 'src/game/common/state_mgr.h',
+               'src/game/sead/safe_string.h', 'src/game/sead/disposer.h', 'src/game/sead/heap.h',
                'tests/link/link_harness.py', 'tests/native/quiet_faults.h']
 
 H.add_type('EmitterSet', 0x170, {'data': (0x20, 'p'), 'res': (0x24, 'p'), 'alive': (0x30, 'b'), 'm50': (0x50, 'p'),
                                  'm74': (0x74, 'u'), 'm78': (0x78, 'u'), 'm7C': (0x7C, 'u'), 'mtx': (0x80, 'm'),
                                  'flags': (0x164, 'u'), 'callback': (0x16C, 'p')})
-H.add_type('EmitterSetData', 0x8, {'emitters': (4, 'u')})
+H.add_type('EmitterSetData', 0x8, {'list': (0, 'p'), 'emitters': (4, 'u')})
+H.add_type('EmitterData', 0x154, {'flags': (0, 'h'), 'c0': (0x24, 'u'), 'c1': (0x28, 'u')})
 H.add_type('EmitterSetRes', 0x18, {'entries': (0xC, 'p'), 'matrices': (0x14, 'p')})
 H.add_type('EmitterEntry', 0x40, {'flags': (0, 'u')})
 H.add_type('Part50', 0xC, {'m08': (8, 'p')})
 H.add_type('Profile', 0x1F0, {'m1EC': (0x1EC, 'u')})
-H.add_type('EffectTable', 0x430, dict([('m%X' % o, (o, 'u')) for o in range(0x1C, 0x90, 4)] +
+H.add_type('EffectTable', 0x430, dict([('m18', (0x18, 'p'))] + [('m%X' % o, (o, 'u')) for o in range(0x1C, 0x90, 4)] +
                                       [('m408', (0x408, 'u')), ('m424', (0x424, 'u')), ('m428', (0x428, 'u'))]))
 H.add_type('ModelAnim', 0xA8, {'frames': (0xC, 'u'), 'frame': (0x14, 'p')})
 H.add_type('AnimFrame', 0x28, {'m08': (8, 'f'), 'm0C': (0xC, 'f'), 'm10': (0x10, 'f'), 'm14': (0x14, 'f'),
@@ -108,9 +111,11 @@ for _v, _c in CLASSES.items():
 
 def _create_arg(w, regs):
     a = regs[0]
-    m0c = struct.unpack('<I', w.o.read(a + 0xC, 4))[0]
-    return [w.cstr(m0c) if m0c else '0', '%X' % struct.unpack('<I', w.o.read(a + 0x18, 4))[0],
-            '%X' % w.o.read(a + 0x1C, 1)[0]]
+    word = lambda o: struct.unpack('<I', w.o.read(a + o, 4))[0]
+    text = lambda o: w.cstr(word(o)) if word(o) else '0'
+    byte = lambda o: '%X' % w.o.read(a + o, 1)[0]
+    return ([text(4), text(0xC), w.name_of(word(0x10)), '%X' % word(0x14), '%X' % word(0x18), byte(0x1C), byte(0x1D)] +
+            ['%X' % word(o) for o in range(0x20, 0x38, 4)] + [byte(0x38), byte(0x39)])
 
 
 def _fill_create_arg(w, regs):
@@ -119,7 +124,19 @@ def _fill_create_arg(w, regs):
 
 
 def _rate_fill(w, regs):
+    w.o.write(regs[0], bytes(0x5C))
     w.o.write(regs[0] + 0x54, struct.pack('<I', 0xDEAD))   # so a slot's clearing it shows
+
+
+def _rate_args(w, regs):
+    r = regs[1]
+    word = lambda o: struct.unpack('<I', w.o.read(r + o, 4))[0]
+    return ([w.name_of(regs[0]), 'L', '%X' % word(0), '%X' % word(4), w.name_of(word(8))] +
+            ['%X' % word(o) for o in range(0xC, 0x24, 4)] + ['%X' % word(0x54), '%X' % w.o.read(r + 0x58, 1)[0]])
+
+
+def _disposer_fill(w, regs):
+    w.o.write(regs[0] + 4, struct.pack('<3I', regs[1], 0, 0))   # no heap manager: the heap given, in no list
 
 
 def _rate2_args(w, regs):
@@ -157,11 +174,17 @@ STUBS = {
     0x00537B48: H.Stub('stateLevel', 'p'),
     0x0019B04C: H.Stub('actorProfile', 'i'),
     0x0010BAB4: H.Stub('allocate', 'i'),
-    0x0016A2FC: H.Stub('makeModelAnim', 'pi-i'),
+    0x0016A2FC: H.Stub('makeModelAnim', 'pisi'),
+    0x0016A2A4: H.Stub('bindAnimRes', 'pii'),
+    0x004CF864: H.Stub('call4CF864', 'pii'),
+    0x0010BA78: H.Stub('heapNew', 'i'),
+    0x0010CEE0: H.Stub('heapNewIn', 'ipi'),
+    0x0010DA7C: H.Stub('disposer', 'ppi', fill=_disposer_fill, default='r0'),
+    0x00111A64: H.Stub('randomU32', 'p'),
     0x00169688: H.Stub('bindAnim', 'pisi'),
-    0x0016A02C: H.Stub('setAnimRange', 'piii'),
+    0x0016A02C: H.Stub('setAnimRange', 'piip'),
     0x002C11E8: H.Stub('makeAnimRate', 'liii', fill=_rate_fill, default='r0'),
-    0x0016898C: H.Stub('setAnimRate', 'pl'),
+    0x0016898C: H.Stub('setAnimRate', _rate_args),
     0x00169A80: H.Stub('stepAnim', 'p'),
     0x00168E9C: H.Stub('applyAnim', 'ppi'),
     0x00100174: H.Stub('guard', '', default=1, silent=True),   # __cxa_guard_acquire: the type objects made each time
@@ -185,6 +208,12 @@ class SlotWorld(H.ArmWorld):
 
     def c_block(self, name, t, n='1'):
         super().c_block(name, t, n)
+        if not getattr(self, '_empty', False):
+            # sead's cEmptyString (0x00725974) as its static initializer 0x005CB7A0 leaves it: its own empty text
+            self.o.write(0x00725974, struct.pack('<II', 0x006F5988, 0x005CB814))
+            self._empty = True
+        if name == 'Input':
+            self.o.write(0x007124F0, struct.pack('<I', self.blocks[name][0]))
         if name == 'EffectTable':
             mgr = self.o.alloc(0x20, 8)
             self.o.write(mgr, bytes(0x20))
@@ -235,9 +264,9 @@ def exe():
     return _exe[0]
 
 
-def run_case(c, label, text):
+def run_case(c, label, text, world=None):
     lines = [l.strip() for l in text.strip().splitlines()]
-    w = SlotWorld(STUBS)
+    w = (world or SlotWorld)(STUBS)
     try:
         theirs = w.run(lines)
     finally:

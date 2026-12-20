@@ -32,7 +32,7 @@ import arm_original
 # The types every Link story meets. A story adds its own with add_type().
 TYPES = {
     # The Player (0x728 bytes, made by 0x0060456C with the constructor 0x001DEA54), the fields read so far.
-    'Player': (0x728, {'m3D4': (0x3D4, 'f'), 'm3DC': (0x3DC, 'f'), 'm3E0': (0x3E0, 'f'), 'm3E4': (0x3E4, 'f'),
+    'Player': (0x728, {'m2CC': (0x2CC, 'u'), 'm3D4': (0x3D4, 'f'), 'm3DC': (0x3DC, 'f'), 'm3E0': (0x3E0, 'f'), 'm3E4': (0x3E4, 'f'),
                        'm3E8': (0x3E8, 'u'), 'model': (0x600, 'p'), 'm614': (0x614, 'p')}),
     # The Player's object at +0x40C: every effect slot's owner.
     'PlayerState': (0x40, {'m28': (0x28, 'u'), 'm2C': (0x2C, 'u')}),

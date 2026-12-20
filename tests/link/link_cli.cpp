@@ -6,6 +6,8 @@
 #include <cstring>
 #include <array>
 #include <deque>
+#include <new>
+#include <utility>
 #include <vector>
 
 #include "../native/quiet_faults.h"
@@ -13,6 +15,8 @@
 #include "game/common/game_tables.h"
 #include "../../src/game/engine/mtx_math.h"
 #include "../../src/game/player/effect_slots.h"
+#include "../../src/game/player/player_parts.h"
+#include "game/sead/heap.h"
 #include "link_world.h"
 
 using namespace albw::player;
@@ -22,6 +26,7 @@ namespace {
 
 std::vector<uint8_t> g_code;
 albw::SinCosTable g_sincos;
+World* g_world = nullptr;
 
 // A word of the original's read-only data, from code.bin (the segment starts 0x593000 into the file).
 uint32_t rodataWord(uint32_t address) {
@@ -48,7 +53,10 @@ public:
         arg->m18 = 0x10;   // the harness's fill, so the slots' or with 1 shows
     }
     EmitterSet* createEmitterSet(EffectCreateArg* arg) override {
-        w.tag("createEmitterSet", S{World::text(arg->m0C), World::hex(arg->m18), World::hex(arg->m1C)});
+        w.tag("createEmitterSet", S{World::text(arg->m04), World::text(arg->m0C), w.name(arg->m10), World::hex(arg->m14),
+                                    World::hex(arg->m18), World::hex(arg->m1C), World::hex(arg->m1D), World::hex(arg->m20),
+                                    World::hex(arg->m24), World::hex(arg->m28), World::hex(arg->m2C), World::hex(arg->m30),
+                                    World::hex(arg->m34), World::hex(arg->m38), World::hex(arg->m39)});
         return static_cast<EmitterSet*>(w.retPtr("createEmitterSet"));
     }
     const uint32_t* emitterWord(EmitterSet* set, int32_t emitter, int32_t word) override {
@@ -101,8 +109,8 @@ public:
         w.tag("allocate", S{World::hex(size)});
         return w.retPtr("allocate");
     }
-    ModelAnim* makeModelAnim(void* memory, int32_t a, int32_t b) override {
-        w.tag("makeModelAnim", S{w.name(memory), World::hex(uint32_t(a)), World::hex(uint32_t(b))});
+    ModelAnim* makeModelAnim(void* memory, int32_t a, const SafeName& name, int32_t b) override {
+        w.tag("makeModelAnim", S{w.name(memory), World::hex(uint32_t(a)), World::text(name.text), World::hex(uint32_t(b))});
         return static_cast<ModelAnim*>(w.retPtr("makeModelAnim"));
     }
     void bindAnim(ModelAnim* anim, int32_t a, const SafeName& name, uint32_t res) override {
@@ -111,15 +119,24 @@ public:
     void bindAnim2(ModelAnim* anim, int32_t a, const SafeName& name, uint32_t res) override {
         w.tag("bindAnim2", S{w.name(anim), World::hex(uint32_t(a)), World::text(name.text), World::hex(res)});
     }
-    void setAnimRange(ModelAnim* anim, int32_t a, int32_t b, int32_t c) override {
-        w.tag("setAnimRange", S{w.name(anim), World::hex(uint32_t(a)), World::hex(uint32_t(b)), World::hex(uint32_t(c))});
+    void bindAnimRes(ModelAnim* anim, int32_t a, uint32_t res) override {
+        w.tag("bindAnimRes", S{w.name(anim), World::hex(uint32_t(a)), World::hex(res)});
+    }
+    void setAnimRange(ModelAnim* anim, int32_t a, int32_t b, const void* c) override {
+        w.tag("setAnimRange", S{w.name(anim), World::hex(uint32_t(a)), World::hex(uint32_t(b)), w.name(c)});
     }
     AnimRate* makeAnimRate(int32_t a, int32_t b, int32_t c) override {
         w.tag("makeAnimRate", S{"L", World::hex(uint32_t(a)), World::hex(uint32_t(b)), World::hex(uint32_t(c))});
+        rate = AnimRate{};
         rate.m54 = 0xDEAD;   // the harness's fill, so a slot's clearing it shows
         return &rate;        // the original's answers its own object on the caller's stack
     }
-    void setAnimRate(ModelAnim* anim, AnimRate*) override { w.tag("setAnimRate", S{w.name(anim), "L"}); }
+    void setAnimRate(ModelAnim* anim, AnimRate* r) override {
+        w.tag("setAnimRate", S{w.name(anim), "L", World::hex(r->m00), World::hex(r->m04), w.name(r->m08), World::hex(r->m0C),
+                               World::hex(albw_f32_bits(r->m10)), World::hex(albw_f32_bits(r->m14)),
+                               World::hex(albw_f32_bits(r->m18)), World::hex(albw_f32_bits(r->m1C)), World::hex(r->m20),
+                               World::hex(r->m54), World::hex(r->m58)});
+    }
     void setAnimRate2(ModelAnim* anim, AnimRate* r) override {
         w.tag("setAnimRate2", S{w.name(anim), "L", World::hex(r->m54)});
     }
@@ -127,6 +144,22 @@ public:
         w.tag("setSetFlags", S{w.name(set), World::hex(uint32_t(a)), World::hex(uint32_t(b))});
     }
     void call566750(void* a, EmitterSetRes* res) override { w.tag("call566750", S{w.name(a), w.name(res)}); }
+    void call4CF864(EmitterSet* set, int32_t a, int32_t b) override {
+        w.tag("call4CF864", S{w.name(set), World::hex(uint32_t(a)), World::hex(uint32_t(b))});
+    }
+    // The case's block named Input stands for the game's input singleton.
+    uint32_t inputRandomU32() override {
+        w.tag("randomU32", S{w.name(field("Input", "random"))});
+        return w.retWord("randomU32");
+    }
+    void* inputPart340() override { return field("Input", "m340"); }
+    void* field(const std::string& block, const std::string& name) {
+        const link_harness::Block& b = w.block(block);
+        for (const link_harness::Field& f : w.types.at(b.type).fields)
+            if (f.name == name) return f.at(b.base);
+        std::fprintf(stderr, "no field %s of %s\n", name.c_str(), block.c_str());
+        std::exit(2);
+    }
     void stepAnim(ModelAnim* anim) override { w.tag("stepAnim", S{w.name(anim)}); }
     void applyAnim(ModelAnim* anim, EmitterSet* set, int32_t a) override {
         w.tag("applyAnim", S{w.name(anim), w.name(set), World::hex(uint32_t(a))});
@@ -178,7 +211,7 @@ EffectSlotJoint::Kind jointKind(const std::string& c) {
 
 void addSlots(World& w, SlotHost& host) {
     using link_harness::plain;
-    w.types["Player"] = plain<Player>({LINK_FIELD(Player, "m3D4", 'f', m3D4), LINK_FIELD(Player, "m3DC", 'f', m3DC[0]),
+    w.types["Player"] = plain<Player>({LINK_FIELD(Player, "m2CC", 'u', m2CC), LINK_FIELD(Player, "m3D4", 'f', m3D4), LINK_FIELD(Player, "m3DC", 'f', m3DC[0]),
                                        LINK_FIELD(Player, "m3E0", 'f', m3DC[1]), LINK_FIELD(Player, "m3E4", 'f', m3DC[2]),
                                        LINK_FIELD(Player, "m3E8", 'u', m3E8),
                                        LINK_FIELD(Player, "model", 'p', model), LINK_FIELD(Player, "m614", 'p', m614)});
@@ -196,10 +229,11 @@ void addSlots(World& w, SlotHost& host) {
         LINK_FIELD(EmitterSet, "m50", 'p', m50), LINK_FIELD(EmitterSet, "m74", 'u', m74), LINK_FIELD(EmitterSet, "m78", 'u', m78),
         LINK_FIELD(EmitterSet, "m7C", 'u', m7C), LINK_FIELD(EmitterSet, "mtx", 'm', mtx.m), LINK_FIELD(EmitterSet, "flags", 'u', flags),
         LINK_FIELD(EmitterSet, "callback", 'p', callback)});
-    w.types["EmitterSetData"] = plain<EmitterSetData>({LINK_FIELD(EmitterSetData, "emitters", 'u', emitters)});
+    w.types["EmitterSetData"] = plain<EmitterSetData>({LINK_FIELD(EmitterSetData, "list", 'p', list),
+                                                       LINK_FIELD(EmitterSetData, "emitters", 'u', emitters)});
     w.types["EmitterSetRes"] = plain<EmitterSetRes>({LINK_FIELD(EmitterSetRes, "entries", 'p', entries),
                                                      LINK_FIELD(EmitterSetRes, "matrices", 'p', matrices)});
-    w.types["EffectTable"] = plain<EffectTable>({
+    w.types["EffectTable"] = plain<EffectTable>({LINK_FIELD(EffectTable, "m18", 'p', m18),
         LINK_FIELD(EffectTable, "m1C", 'u', m1C), LINK_FIELD(EffectTable, "m20", 'u', m20), LINK_FIELD(EffectTable, "m24", 'u', m24),
         LINK_FIELD(EffectTable, "m28", 'u', m28), LINK_FIELD(EffectTable, "m2C", 'u', m2C), LINK_FIELD(EffectTable, "m30", 'u', m30),
         LINK_FIELD(EffectTable, "m34", 'u', m34), LINK_FIELD(EffectTable, "m38", 'u', m38), LINK_FIELD(EffectTable, "m3C", 'u', m3C),
@@ -308,7 +342,132 @@ void addSlots(World& w, SlotHost& host) {
     };
 }
 
+// ---- Link's small parts (ALBW-216) ----
+
+// What stands for the game's input singleton: its +0x340 and its generator (+0x660).
+struct InputStandIn {
+    uint32_t start = 0;   // so a pointer to +0x340 names the field, not the block
+    uint32_t m340 = 0;
+    uint32_t random[4] = {};
+};
+
+template <class T>
+link_harness::Type madeType(std::vector<link_harness::Field> fields) {
+    link_harness::Type t;
+    t.size = sizeof(T);
+    t.fields = std::move(fields);
+    return t;
+}
+
+// A handler as its address in the original, from the table at 0x006A3340.
+uint32_t handlerAddress(void (SlitImage::*f)()) {
+    if (!f) return 0;
+    static const std::pair<void (SlitImage::*)(), uint32_t> kRows[] = {
+        {&SlitImage::enterSleep, 0x004D02B0},    {&SlitImage::executeSleep, 0x002D46A4},
+        {&SlitImage::enterFadeIn, 0x002D481C},   {&SlitImage::executeFadeIn, 0x002D46AC},
+        {&SlitImage::enterActive, 0x002D4818},   {&SlitImage::executeActive, 0x002D46A8},
+        {&SlitImage::enterFadeOut, 0x002D4868},  {&SlitImage::executeFadeOut, 0x002D4760},
+    };
+    for (const auto& r : kRows)
+        if (r.first == f) return r.second;
+    return 0xFFFFFFFFu;
+}
+
+void addParts(World& w, SlotHost& host) {
+    using link_harness::plain;
+    w.types["Input"] = plain<InputStandIn>({LINK_FIELD(InputStandIn, "m340", 'u', m340),
+                                            LINK_FIELD(InputStandIn, "random", '-', random)});
+    w.types["Big"] = plain<uint8_t[0x400]>({});
+    w.types["EffectRes"] = plain<EffectRes>({LINK_FIELD(EffectRes, "count", 'u', count), LINK_FIELD(EffectRes, "list", 'p', list)});
+    w.types["EffectResHandle"] = plain<EffectResHandle>({LINK_FIELD(EffectResHandle, "res", 'p', res)});
+    w.types["EmitterData"] = plain<EmitterData>({LINK_FIELD(EmitterData, "flags", 'h', flags),
+        LINK_FIELD(EmitterData, "c0", 'u', colors[0]), LINK_FIELD(EmitterData, "c1", 'u', colors[1])});
+    w.types["SlitImage"] = madeType<SlitImage>({
+        LINK_FIELD(SlitImage, "count", 'u', state.count), LINK_FIELD(SlitImage, "current", 'b', state.current),
+        LINK_FIELD(SlitImage, "previous", 'b', state.previous), LINK_FIELD(SlitImage, "states", 'b', state.stateCount),
+        LINK_FIELD(SlitImage, "nameNum", 'u', state.nameNum), LINK_FIELD(SlitImage, "names", '-', state.names),
+        LINK_FIELD(SlitImage, "timeline", 'p', state.timeline), LINK_FIELD(SlitImage, "owner", 'p', state.owner),
+        LINK_FIELD(SlitImage, "enter", 'p', state.enter), LINK_FIELD(SlitImage, "execute", 'p', state.execute),
+        LINK_FIELD(SlitImage, "exit", 'p', state.exit), LINK_FIELD(SlitImage, "set", 'p', set),
+        LINK_FIELD(SlitImage, "anim", 'p', anim), LINK_FIELD(SlitImage, "frame", 'u', frame),
+        LINK_FIELD(SlitImage, "fadeFrames", 'u', fadeFrames), LINK_FIELD(SlitImage, "fadeStep", 'f', fadeStep),
+        LINK_FIELD(SlitImage, "m38", 'b', m38)});
+    w.types["Part5F8"] = madeType<PlayerPart5F8>({LINK_FIELD(PlayerPart5F8, "heap", 'p', disposerHeap),
+        LINK_FIELD(PlayerPart5F8, "m10", 'f', m10), LINK_FIELD(PlayerPart5F8, "m14", 'f', m14),
+        LINK_FIELD(PlayerPart5F8, "m18", 'u', m18), LINK_FIELD(PlayerPart5F8, "m1C", 'u', m1C),
+        LINK_FIELD(PlayerPart5F8, "m20", 'u', m20), LINK_FIELD(PlayerPart5F8, "m24", 'f', m24),
+        LINK_FIELD(PlayerPart5F8, "m28", 'f', m28), LINK_FIELD(PlayerPart5F8, "m30", 'f', m30[0]),
+        LINK_FIELD(PlayerPart5F8, "m34", 'f', m30[1]), LINK_FIELD(PlayerPart5F8, "m38", 'b', m38),
+        LINK_FIELD(PlayerPart5F8, "m39", 'b', m39)});
+    w.types["Part5FC"] = madeType<PlayerPart5FC>({LINK_FIELD(PlayerPart5FC, "heap", 'p', disposerHeap),
+        LINK_FIELD(PlayerPart5FC, "player", 'p', player), LINK_FIELD(PlayerPart5FC, "input", 'p', input),
+        LINK_FIELD(PlayerPart5FC, "m18", 'u', m18), LINK_FIELD(PlayerPart5FC, "m1C", 'u', m1C),
+        LINK_FIELD(PlayerPart5FC, "m20", 'u', m20), LINK_FIELD(PlayerPart5FC, "m24", 'f', m24),
+        LINK_FIELD(PlayerPart5FC, "m28", 'f', m28), LINK_FIELD(PlayerPart5FC, "m2C", 'u', m2C),
+        LINK_FIELD(PlayerPart5FC, "m30", 'f', m30), LINK_FIELD(PlayerPart5FC, "m34", 'f', m34)});
+    w.types["Part618"] = madeType<PlayerPart618>({LINK_FIELD(PlayerPart618, "heap", 'p', disposerHeap),
+        LINK_FIELD(PlayerPart618, "part", 'p', part), LINK_FIELD(PlayerPart618, "m14", 'f', m14[0]),
+        LINK_FIELD(PlayerPart618, "m18", 'f', m14[1]), LINK_FIELD(PlayerPart618, "m1C", 'f', m14[2]),
+        LINK_FIELD(PlayerPart618, "m20", 'f', m14[3]), LINK_FIELD(PlayerPart618, "m24", 'f', m14[4]),
+        LINK_FIELD(PlayerPart618, "m28", 'f', m14[5]), LINK_FIELD(PlayerPart618, "m2C", 'b', m2C),
+        LINK_FIELD(PlayerPart618, "m2D", 'b', m2D), LINK_FIELD(PlayerPart618, "m30", 'u', m30)});
+    w.types["Part610"] = madeType<PlayerPart610>({LINK_FIELD(PlayerPart610, "m04", 'u', m04),
+        LINK_FIELD(PlayerPart610, "m08", 'u', m08), LINK_FIELD(PlayerPart610, "m0C", 'u', m0C),
+        LINK_FIELD(PlayerPart610, "m10", 'b', m10), LINK_FIELD(PlayerPart610, "m14", 'u', m14),
+        LINK_FIELD(PlayerPart610, "m18", 'u', m18), LINK_FIELD(PlayerPart610, "player", 'p', player)});
+
+    // part NAME KIND [@ARG]: a part made as the Player constructor makes it (5F8; 5FC @PLAYER; 618 @PART614; 610 @PLAYER)
+    w.commands["part"] = [&w, &host](const std::vector<std::string>& a) {
+        // the block named first, so the disposer's tag can name it
+        const std::string& k = a[2];
+        void* o = ::operator new(w.types.at("Part" + k).size);
+        w.add(a[1], "Part" + k, o, 1);
+        if (k == "5F8") new (o) PlayerPart5F8(0);
+        else if (k == "5FC") new (o) PlayerPart5FC(host, static_cast<Player*>(w.ref(a[3])), 0);
+        else if (k == "618") new (o) PlayerPart618(static_cast<Player614*>(w.ref(a[3])), 0);
+        else new (o) PlayerPart610(static_cast<Player*>(w.ref(a[3])));
+    };
+    // slit NAME: the slit image, given the case's EffectTable
+    w.commands["slit"] = [&w, &host](const std::vector<std::string>& a) {
+        void* o = ::operator new(sizeof(SlitImage));
+        w.add(a[1], "SlitImage", o, 1);
+        new (o) SlitImage(host, static_cast<const EffectTable*>(w.ref("@EffectTable")));
+    };
+    // slitcall NAME change N | execute: the change of state (0x00663BDC), or the current state's per-frame handler
+    w.commands["slitcall"] = [&w](const std::vector<std::string>& a) {
+        SlitImage* s = static_cast<SlitImage*>(w.ref("@" + a[1]));
+        if (a[2] == "change") s->state.changeState(int8_t(std::stoul(a[3], nullptr, 16)));
+        else if (s->state.execute[s->state.current]) (s->*(s->state.execute[s->state.current]))();
+    };
+    // states NAME: each state's name and handlers (as their addresses)
+    w.commands["states"] = [&w](const std::vector<std::string>& a) {
+        SlitImage* s = static_cast<SlitImage*>(w.ref("@" + a[1]));
+        for (uint32_t i = 0; i < s->state.stateCount; ++i)
+            std::printf("N %u %s %X %X %X\n", i, s->state.names ? s->state.names[i].cstr() : "-",
+                        handlerAddress(s->state.enter[i]), handlerAddress(s->state.execute[i]),
+                        s->state.exit[i] ? 0xFFFFFFFFu : 0u);
+    };
+}
+
 }  // namespace
+
+// The outside calls our sead code makes, answered as stubs: the current heap's new[] (0x0010BA78) and new[] in a heap
+// (0x0010CEE0) from the case's `ret`, and a disposer joining its heap (0x0010DA7C) as a tag.
+namespace sead {
+void* allocFromCurrentHeap(uint32_t size, std::size_t) {
+    g_world->tag("heapNew", {World::hex(size)});
+    return g_world->retPtr("heapNew");
+}
+void* allocFromHeap(uint32_t size, Heap* heap, int32_t alignment, std::size_t) {
+    g_world->tag("heapNewIn", {World::hex(size), g_world->name(heap), World::hex(uint32_t(alignment))});
+    return g_world->retPtr("heapNewIn");
+}
+IDisposer::IDisposer(Heap* heap, HeapNullOption option, uint32_t address3ds_)
+    : disposerHeap(heap), listNode(this), objectAddress3ds(address3ds_), destructed_(false) {
+    g_world->tag("disposer", {g_world->name(this), g_world->name(heap), World::hex(uint32_t(option))});
+}
+IDisposer::~IDisposer() {}
+}  // namespace sead
 
 int main(int argc, char** argv) {
     albw_test::installQuietFaults();
@@ -332,7 +491,9 @@ int main(int argc, char** argv) {
     albw_float_mode_set();   // the 3DS's float mode: flush to zero, default NaN
     World w;
     SlotHost host(w);
+    g_world = &w;
     addSlots(w, host);
+    addParts(w, host);
     w.run(stdin);
     return 0;
 }

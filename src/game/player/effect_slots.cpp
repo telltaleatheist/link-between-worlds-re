@@ -235,7 +235,7 @@ namespace {
 ModelAnim* makeAnim(EffectSlotHost& host) {
     host.actorProfile(host.playerProfileId());
     void* memory = host.allocate(0xA8);
-    return memory ? host.makeModelAnim(memory, 1, 1) : nullptr;
+    return memory ? host.makeModelAnim(memory, 1, SafeName{""}, 1) : nullptr;
 }
 
 // The animation's rate: 10 (0x002C11E8 on the stack, then 0x0016898C).
@@ -265,7 +265,7 @@ void EffectSlot6E893C::create(EffectSlotHost& host) {
     const EffectTable* table = host.effectTable();
     anim = makeAnim(host);
     host.bindAnim(anim, 0, SafeName{"Tornado_Attack"}, table->m424);   // 0x003A5C3C
-    host.setAnimRange(anim, -1, -1, 0);
+    host.setAnimRange(anim, -1, -1, nullptr);
     setRate(host, anim);
     set = makeSet(host, table->m4C);
     keepWords(host);
@@ -295,7 +295,7 @@ void EffectSlot6E9904::create(EffectSlotHost& host) {
     const uint32_t res = table->m408;
     anim = makeAnim(host);
     host.bindAnim(anim, 0, SafeName{"Boomerang_Wait"}, res);   // 0x003B566C
-    host.setAnimRange(anim, -1, -1, 0);
+    host.setAnimRange(anim, -1, -1, nullptr);
     set = makeSet(host, table->m54);
     setRate(host, anim);
     if (!anim)
@@ -407,7 +407,7 @@ void EffectSlotLamp::create(EffectSlotHost& host) {
     const EffectTable* table = host.effectTable();
     anim = makeAnim(host);
     host.bindAnim(anim, 0, SafeName{"Kandelaar_Attack"}, table->m428);   // 0x003B59A8
-    host.setAnimRange(anim, -1, -1, 0);
+    host.setAnimRange(anim, -1, -1, nullptr);
     set = makeSet(host, table->m58);
     EmitterSetRes* res = set->res;
     const int32_t rot = host.emitterIndex(set, SafeName{"Rot_jnt"});   // 0x003B59C0
@@ -530,11 +530,11 @@ void EffectSlotBottle::create(EffectSlotHost& host) {
     const EffectTable* table = host.effectTable();
     const ActorProfile* profile = static_cast<const ActorProfile*>(host.actorProfile(host.playerProfileId()));
     void* memory = host.allocate(0xA8);
-    anim = memory ? host.makeModelAnim(memory, 1, 1) : nullptr;
+    anim = memory ? host.makeModelAnim(memory, 1, SafeName{""}, 1) : nullptr;
     if (!profile)
         originalFaults(0x0039F2B4, "no profile");
     host.bindAnim2(anim, 0, SafeName{"Bottle"}, profile->m1EC);   // 0x0039F3A0
-    host.setAnimRange(anim, -1, -1, 0);
+    host.setAnimRange(anim, -1, -1, nullptr);
     set = makeSet(host, table->m60);
     host.setSetFlags(set, 1, 1);
     setRate(host, anim);

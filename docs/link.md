@@ -171,3 +171,56 @@ Shadow Link's actor (EnemyShadowLink) makes an actor of profile 0x20 is also not
 The tests are `link_slots_joint`, `link_slots_levels`, `link_slots_arrow`, `link_slots_anim`, `link_slots_hook`,
 `link_slots_two_sets`, `link_slots_joint2`, `link_slots_pair`, `link_slots_fade`, `link_slots_bottle`,
 `link_slots_lamp` and `link_slots_lamp_callback`.
+
+## Link's small parts (ALBW-216)
+
+`src/game/player/player_parts.cpp`. The Player constructor makes these before the effect slots. All but the slit
+image are made only as far as their constructors; what they do is for later stories.
+
+| At | Constructor | Vtable | Size | What it holds |
+|---|---|---|---|---|
+| +0x5F8 | 0x002D40FC | 0x006DD688 | 0x3C | a disposer of the current heap (0x0010DA7C with option 3); 600.0 and 1.0 at +0x10 and +0x14, the rest cleared (+0x2C is left as the heap gave it) |
+| +0x5FC | 0x0031E4DC | 0x006E0744 | 0x38 | a disposer; the Player (+0x10) and the game's input singleton's +0x340, its third controller wrapper's +0x10 (+0x14) |
+| +0x610 | 0x0038F174 | 0x006E6DA8 | 0x20 | a base (0x0035D69C, vtable 0x006E3FAC) holding the Player's +0x2CC at +0x0C, then the Player at +0x1C |
+| +0x618 | 0x002D1348 | 0x006DD678 | 0x34 | a disposer; the Player's +0x614 object (+0x10), floats and bytes cleared |
+| +0x61C | 0x002D4C30 | none | 0x3C | the slit image, below |
+
+In the harness, a part's disposer joining its heap is a stub (`disposer`). On our side the test program stands in for
+sead's IDisposer constructor and the heap's new[] (`heapNew`, `heapNewIn`), which answer from the case.
+
+### The slit image
+
+The slit image (`SlitImage`, 0x3C bytes, no vtable) is an effect from the table's +0x18 (a pointer to the effect's
+resource, where the slots' entries are words) with a model animation named "SlitImage". It has a state machine on
+main's StateMgr (src/game/common/state_mgr.h), its handlers in the table at 0x006A3340:
+
+| State | Enter | Each frame |
+|---|---|---|
+| 0 cState_Sleep | 0x004D02B0: the set stopped (0x004CF864 with 0, -1; 0x004CF478 with 0, 0), its emitters hidden (0x004D02E8 clears bit 10 of each one's first halfword) | 0x002D46A4: nothing |
+| 1 cState_FadeIn | 0x002D481C: the set started (1, -1; 1, 0), the first emitter's alpha 0 (0x004CF5B0), its emitters shown | 0x002D46AC: a frame further (+0x2C) until the fade's length (+0x30), then Active; the alpha the share done of 255, rounded up |
+| 2 cState_Active | 0x002D4818: nothing | 0x002D46A8: nothing |
+| 3 cState_FadeOut | 0x002D4868: as FadeIn's, the alpha 255 | 0x002D4760: as FadeIn's, then Sleep; the alpha 1 - 255 * the share done |
+
+The share done is 0 before the first frame or with no length, 1 at the end, else the frames times the step at +0x34
+(1.0 from the constructor). FadeOut's alpha is the original's slip that happens to work: 1 - 255 * the share, rounded
+up and cut to a byte, wraps round to 257 - 255 * the share. So the fade runs from 249 or so down to 2 rather than 0, and
+a fade with no length shows 1 for its one frame.
+
+The constructor fills the effect's create info itself (two empty strings, the effect, bytes 1, 1, 1 and 0xC4) instead
+of calling 0x002C2C9C. It sets bits 0, 16 and 19 of the new set's flags and stops it (0x004CF478). It fills the
+animation's rate object itself rather than through 0x002C11E8, builds the machine and puts it to Sleep. Last, it starts
+the animation at a random frame: a number from the input singleton's generator ([0x007124F0]+0x660, 0x00111A64) times
+2^-32 times the first frame's end (+0x14), rounded up.
+
+**Is it the wall merge's?** Not settled. What the binary shows:
+
+- "SlitImage" is a resource of Link's own. It is listed at 0x005D648C with link, Link_anm, the swords, the shields,
+  Bottle and Bell.
+- SlitChange.bch is not the slit image's. It is loaded by another actor's class (vtable 0x006E9E90, its slot 7 at
+  0x003BB774, which also binds four animations named from the table at 0x007128C0).
+- The environment has PESlitFilter.bch and SlitChangeFirst.bch. Those go with crossing between the worlds at a
+  fissure rather than with wall merging. That's going by the names; it isn't checked.
+- What starts the fade isn't found. The only calls to the slit image's change of state (0x00663BDC) are from its own
+  handlers and its constructor, so whatever starts FadeIn changes the state another way (not checked).
+
+The tests are `link_slit_image`, `link_slit_image_states` and `link_player_parts`.
