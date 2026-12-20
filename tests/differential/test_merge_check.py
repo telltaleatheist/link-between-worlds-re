@@ -18,7 +18,7 @@ ROOT = native.ROOT
 sys.path.insert(0, str(ROOT / 'tools'))
 import merge_check  # noqa: E402
 
-SRC = ['tests/differential/test_merge_check.py', 'tools/merge_check.py']
+SRC = ['tests/differential/test_merge_check.py', 'tools/merge_check.py', 'tools/port_progress.py']
 NOREPLY = merge_check.GAME['noreply']
 PASSED = [sys.executable, '-c', "print('  t1: passed on this code 2026 (fingerprint a)'); print('  t2: passed on this code 2026 (fingerprint b)')"]
 
@@ -63,7 +63,7 @@ def _each(c):
 
         ok = fresh({'src/b.cpp': 'int b = 1;  // fine\n'})
         code, v, out = check(repo, ok, base)
-        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 8, 'a clean commit passes every check: %s' % v)
+        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 9, 'a clean commit passes every check: %s' % v)
         c.check('all 2 tests passed' in out, 'the ledger line counts the passes')
 
         # fast-forward: two commits, and a commit not on the base
@@ -105,6 +105,24 @@ def _each(c):
         sha = fresh({'docs/ported.tsv': 'address\tstatus\n00401000\tfull\n00402000\tfull\n00401000\tpartial\n'})
         code, v, out = check(repo, sha, base)
         c.check(v['ported'] == 'fail' and '00401000: lines 2 and 4' in out, 'an address twice in ported.tsv fails')
+
+        # inventory.md's headline against ported.tsv (ALBW-228): one function of 1 KB of 3 KB ported at the base
+        inv = 'address\tsize\tupstream_status\tupstream_source\tsubsystem\n00401000\t1024\t-\t-\tplayer\n00402000\t2048\t-\t-\tenemies\n'
+        head = '# Function inventory\n\n## What we have ported\n\nFrom it. %s are reproduced in full.\n'
+        good = {'docs/port-inventory.tsv': inv, 'docs/inventory.md': head % '**1 functions, 1.00 KB of 3 KB (33.33%)**'}
+        code, v, out = check(repo, fresh(good), base)
+        c.check(v['inventory'] == 'pass' and code == 0, 'a headline that matches ported.tsv passes: %s' % out[-300:])
+        two = 'address\tstatus\n00401000\tfull\n00402000\tfull\n'
+        code, v, out = check(repo, fresh(dict(good, **{'docs/ported.tsv': two})), base)
+        c.check(v['inventory'] == 'fail' and code == 1 and '(functions, KB ported, percent)' in out and '1 functions, 1.00 KB' in out
+                and '2 functions, 3.00 KB of 3 KB (100.00%)' in out and 'tools/inventory.py --analysis' in out,
+                'a ported.tsv row added without regenerating fails, naming the stale numbers and the command: %s' % out[-500:])
+        code, v, out = check(repo, fresh(dict(good, **{'docs/ported.tsv': two, 'docs/inventory.md': head % '**2 functions, 3.00 KB of 3 KB (100.00%)**'})), base)
+        c.check(v['inventory'] == 'pass', 'and passes once regenerated: %s' % out[-300:])
+        code, v, out = check(repo, fresh(dict(good, **{'docs/inventory.md': '# Function inventory\n'})), base)
+        c.check(v['inventory'] == 'fail' and 'no ported headline' in out, 'an inventory.md without the headline fails')
+        code, v, out = check(repo, fresh(dict(good, **{'docs/ported.tsv': 'address\tstatus\n00401000\tfull\n00409000\tfull\n'})), base)
+        c.check(v['inventory'] == 'fail' and '00409000' in out, 'a full row the inventory does not list fails, naming it')
 
         # addresses
         code, v, out = check(repo, fresh({'src/f.cpp': 'auto* p = (Thing*)0x00712345;\n'}), base)

@@ -10,6 +10,7 @@ table. With no option it prints KB ported and left per subsystem; `--stories` pr
 import argparse
 import collections
 import os
+import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INV = os.path.join(ROOT, "docs", "port-inventory.tsv")
@@ -18,16 +19,44 @@ PORTED = os.path.join(ROOT, "docs", "ported.tsv")
 
 def read_ported(path=PORTED):
     """address -> dict of the ported.tsv columns."""
+    return parse_ported(open(path).read()) if os.path.exists(path) else {}
+
+
+def parse_ported(text):
+    """ported.tsv's text -> address -> dict of its columns."""
     out = {}
-    if not os.path.exists(path):
-        return out
-    lines = open(path).read().splitlines()
+    lines = text.splitlines()
     cols = lines[0].split("\t")
     for l in lines[1:]:
         if l.strip():
             r = dict(zip(cols, l.split("\t") + [""] * len(cols)))
             out[r["address"]] = r
     return out
+
+
+def read_rows(text):
+    """docs/port-inventory.tsv's text -> (its header, its rows as lists of columns)."""
+    lines = text.splitlines()
+    return lines[0].split("\t"), [l.split("\t") for l in lines[1:] if l.strip()]
+
+
+def totals(sizes, ported):
+    """(functions, bytes) reproduced in full: sizes maps an address to its size in bytes. A full row at an address the
+    inventory does not have raises KeyError."""
+    full = [a for a, p in ported.items() if p["status"] == "full"]
+    return len(full), sum(sizes[a] for a in full)
+
+
+# docs/inventory.md's headline for what is ported (tools/inventory.py writes it; tools/merge_check.py reads it back)
+HEADLINE = "**%d functions, %.2f KB of %.0f KB (%.2f%%)**"
+HEADLINE_RE = re.compile(r"\*\*(\d+) functions, ([\d.]+) KB of (\d+) KB \(([\d.]+)%\)\*\*")
+
+
+def headline(sizes, ported):
+    """The headline as docs/inventory.md should have it for these sizes and ported.tsv rows."""
+    n, b = totals(sizes, ported)
+    kb, allkb = b / 1024.0, sum(sizes.values()) / 1024.0
+    return HEADLINE % (n, kb, allkb, 100 * kb / allkb)
 
 
 def fill_columns(rows, ported):
@@ -43,9 +72,7 @@ def main():
     ap.add_argument("--fill", action="store_true", help="write the two columns into docs/port-inventory.tsv")
     ap.add_argument("--stories", action="store_true", help="functions and KB per story")
     a = ap.parse_args()
-    lines = open(INV).read().splitlines()
-    head = lines[0].split("\t")
-    rows = [l.split("\t") for l in lines[1:]]
+    head, rows = read_rows(open(INV).read())
     ported = read_ported()
     missing = [x for x in ported if x not in {r[0] for r in rows}]
     if missing:

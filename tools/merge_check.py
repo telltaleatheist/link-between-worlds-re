@@ -13,6 +13,9 @@ code is 1 when any check fails, else 0; `look` alone does not fail. The checks, 
                  email that isn't the noreply one, or a word from MERGE_CHECK_PRIVATE_WORDS fail; TODO, WIP, "for now",
                  "claude" and "AI" are a look
   ported         no address twice in docs/ported.tsv
+  inventory      docs/inventory.md's ported headline (functions and KB) is what tools/port_progress.py gives from
+                 docs/ported.tsv and docs/port-inventory.tsv at the commit: a stale one fails, naming the stale number
+                 and the command that regenerates it (ALBW-228: twice the headline lagged ported.tsv)
   addresses      3DS code addresses as data in src (not in comments, notPorted() or originalFaults()): look. A named
                  constant, define or enumerator set to one is a look of its own kind (an enum of vtable addresses once
                  slipped past as a "named constant": ALBW-221), and so is a name like Vtable6E88C4 or Addr0040DB4C
@@ -35,6 +38,8 @@ import sys
 import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import port_progress  # noqa: E402   the owner of the ported totals and of the headline's form
 
 # What is ALBW's; another game gives its own with the flags of the same names.
 GAME = {
@@ -43,6 +48,9 @@ GAME = {
     "addr_range": "0x00100000-0x00800000",   # code, rodata and data: a constant set to a value in it is a look
     "addr_name_pattern": r"\b(Vtable|Addr)_?(0x)?[0-9A-Fa-f]{6,8}\b",
     "ported": "docs/ported.tsv",
+    "inventory_md": "docs/inventory.md",
+    "inventory_tsv": "docs/port-inventory.tsv",
+    "regenerate": "python3 tools/inventory.py --analysis <the Ghidra exports>",
     "code_dirs": "src/",
     "submodules": "extern/albw-decomp-ai,extern/re-setup-kit",
     "mem_gb": "4",
@@ -184,6 +192,36 @@ def check_ported(git, rep, sha, game):
     rep.add("ported", "fail" if dups else "pass", "addresses listed twice in %s" % game["ported"] if dups else "no address twice", dups)
 
 
+def check_inventory(git, rep, sha, game):
+    def show(path):
+        r = git("show", "%s:%s" % (sha, path), check=False)
+        return None if r.returncode else r.stdout
+    md, tsv, ported = show(game["inventory_md"]), show(game["inventory_tsv"]), show(game["ported"])
+    if md is None or tsv is None or ported is None:
+        rep.add("inventory", "pass", "no %s, %s or %s in this commit" % (game["inventory_md"], game["inventory_tsv"], game["ported"]))
+        return
+    rows = port_progress.parse_ported(ported)
+    sizes = {r[0]: int(r[1]) for r in port_progress.read_rows(tsv)[1]}
+    try:
+        want = port_progress.headline(sizes, rows)
+    except KeyError as e:
+        rep.add("inventory", "fail", "%s has a full row at %s, which %s does not list" % (game["ported"], e.args[0], game["inventory_tsv"]))
+        return
+    m = port_progress.HEADLINE_RE.search(md)
+    if not m:
+        rep.add("inventory", "fail", "%s has no ported headline (%s)" % (game["inventory_md"], port_progress.HEADLINE % (0, 0, 0, 0)),
+                ["regenerate it: %s" % game["regenerate"]])
+        return
+    if m.group(0) == want:
+        rep.add("inventory", "pass", "the headline matches %s: %s" % (game["ported"], want.strip("*")))
+        return
+    w = port_progress.HEADLINE_RE.match(want)
+    stale = [what for what, i in (("functions", 1), ("KB ported", 2), ("KB of code", 3), ("percent", 4)) if m.group(i) != w.group(i)]
+    rep.add("inventory", "fail", "%s's headline is stale (%s): regenerate it" % (game["inventory_md"], ", ".join(stale)),
+            ["it says   %s" % m.group(0).strip("*"), "it should %s (from %s and %s)" % (want.strip("*"), game["ported"], game["inventory_tsv"]),
+             "regenerate: %s" % game["regenerate"]])
+
+
 def check_code(rep, rows, game):
     addr = re.compile(game["addr_pattern"])
     named = re.compile(game["addr_name_pattern"])
@@ -286,6 +324,7 @@ def run(argv=None, repo=None, status_cmd=None):
     rows = added_lines(git, base, sha)
     check_privacy(rep, rows, game, words)
     check_ported(git, rep, sha, game)
+    check_inventory(git, rep, sha, game)
     check_code(rep, rows, game)
     if a.no_ledger:
         rep.add("ledger", "look", "not checked (--no-ledger)")

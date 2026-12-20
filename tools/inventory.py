@@ -380,13 +380,10 @@ def ported_section(rows):
     ported = port_progress.read_ported()
     size = {r[0]: r[1] for r in rows}
     sub = {r[0]: r[4] for r in rows}
-    full = [a for a, p in ported.items() if p["status"] == "full"]
-    kb = sum(size[a] for a in full) / 1024.0
-    allkb = sum(r[1] for r in rows) / 1024.0
     out = ["", "## What we have ported", "",
-           "From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **%d functions, %.2f KB of %.0f KB (%.2f%%)** "
+           "From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). %s "
            "are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, "
-           "ours on the same inputs). A function reproduced in part is listed below and not counted." % (len(full), kb, allkb, 100 * kb / allkb), ""]
+           "ours on the same inputs). A function reproduced in part is listed below and not counted." % port_progress.headline(size, ported), ""]
     out += ["**The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the "
             "ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and "
             "checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does "
