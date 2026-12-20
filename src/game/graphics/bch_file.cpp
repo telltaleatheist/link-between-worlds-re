@@ -6,6 +6,8 @@
 #include "game/common/not_ported.h"
 #include "game/graphics/render_mgr.h"
 #include "game/graphics/viewport.h"
+#include "game/sdk/gr_texture.h"
+#include "crt/arm_float.h"
 
 namespace albw {
 namespace display {
@@ -143,28 +145,45 @@ namespace {
 // part in VRAM, past its part) is used by the original as an address the PC has nothing of (docs/fixes.md).
 struct BchTarget {
     BchRef ref;
-    const uint8_t* host = nullptr;
+    uint8_t* host = nullptr;
     uint32_t room = 0;
+    const H3dResource* file = nullptr;   // the file the place is in
+    uint8_t place = 0;                   // where its bytes are: ref's section, or the commands as read (type 3)
 };
-BchTarget follow(const H3dResource& h, BchRef at, uint32_t faultAt) {
+
+// The place `to` in `h`'s file, its bytes held at `place` (one of the file's parts, or the commands as read).
+BchTarget placeAt(const H3dResource& h, uint8_t place, BchRef to, uint32_t faultAt) {
+    const BchPlace& p = h.sections[place];
+    if (!h.header || place > kBchCommandsRead)
+        originalFaults(faultAt, "a pointer of the file to a part the PC doesn't hold");
+    const uint32_t size = le32(h.header + 0x20 + 4 * (place == kBchCommandsRead ? kBchCommands : place));
+    if (!p.host || to.offset > size)
+        originalFaults(faultAt, "a pointer of the file to a part the PC doesn't hold");
+    BchTarget t;
+    t.ref = to;
+    t.host = p.host + to.offset;
+    t.room = size - to.offset;
+    t.file = &h;
+    t.place = place;
+    return t;
+}
+
+const BchRelocation* relocationAt(const H3dResource& h, BchRef at) {
     const BchRelocation* found = nullptr;
     for (const BchRelocation& r : h.relocations)   // a word the table names twice keeps its last
         if (r.at.section == at.section && r.at.offset == at.offset)
             found = &r;
+    return found;
+}
+
+BchTarget follow(const H3dResource& h, BchRef at, uint32_t faultAt) {
+    const BchRelocation* found = relocationAt(h, at);
     if (!found || !(found->type <= 4 || found->type == 9))
         originalFaults(faultAt, "a pointer of the file the relocation didn't make an address");
-    BchTarget t;
-    t.ref = found->to;
-    uint8_t section = found->to.section;
+    uint8_t place = found->to.section;
     if (found->type == 3 && h.sections[kBchCommandsRead].isSet())
-        section = kBchCommandsRead;
-    const BchPlace& place = h.sections[section];
-    const uint32_t size = le32(h.header + 0x20 + 4 * (section == kBchCommandsRead ? kBchCommands : section));
-    if (!place.host || found->to.offset > size)
-        originalFaults(faultAt, "a pointer of the file to a part the PC doesn't hold");
-    t.host = place.host + found->to.offset;
-    t.room = size - found->to.offset;
-    return t;
+        place = kBchCommandsRead;
+    return placeAt(h, place, found->to, faultAt);
 }
 
 const char* const kSlotNames[7] = {"TexMtx0", "TexMtx1", "TexMtx2", "TexTran",   // 0x003FCCC0
@@ -274,6 +293,314 @@ int32_t setUpBch(H3dResource* h3d, uint8_t* file, uint32_t fileSize, const BchPl
         return error;
     setUpShaders(*h3d, cursors);
     file[0x40] |= 2;   // the file is prepared
+    return error;
+}
+
+namespace {
+
+void put32(uint8_t* p, uint32_t v) {
+    for (int i = 0; i < 4; ++i)
+        p[i] = uint8_t(v >> 8 * i);
+}
+
+BchRef plus(BchRef r, uint32_t off) { return {r.section, r.offset + off}; }
+
+const BchBinding* boundAt(const H3dResource& h, BchRef at) {
+    const BchBinding* found = nullptr;
+    for (const BchBinding& b : h.bindings)
+        if (b.at.section == at.section && b.at.offset == at.offset)
+            found = &b;
+    return found;
+}
+
+// Whether the word at `at` is not 0 as the original reads it: what 0x003FC460 wrote there, else a relocated word (an
+// address: the part's address and the offset), else the file's own word. FIX (A): a word in a GPU form, or past its
+// part, is read by the original where the PC has nothing of it (docs/fixes.md).
+bool isSet(const H3dResource& h, BchRef at, uint32_t faultAt) {
+    if (const BchBinding* b = boundAt(h, at))
+        return b->file != nullptr;
+    if (const BchRelocation* r = relocationAt(h, at)) {
+        if (!(r->type <= 4 || r->type == 9))
+            originalFaults(faultAt, "a pointer of the file the relocation made a GPU form");
+        uint8_t place = r->to.section;
+        if (r->type == 3 && h.sections[kBchCommandsRead].isSet())
+            place = kBchCommandsRead;
+        return h.sections[place].address3ds + r->to.offset != 0;
+    }
+    const uint8_t place =
+        at.section == kBchCommands && h.sections[kBchCommandsRead].isSet() ? kBchCommandsRead : at.section;
+    const BchTarget w = placeAt(h, place, at, faultAt);
+    if (w.room < 4)
+        originalFaults(faultAt, "a word of the file past the end of its part");
+    return le32(w.host) != 0;
+}
+
+// Where the word at `at` points: what 0x003FC460 wrote there, else the relocated word's place (follow).
+BchTarget target(const H3dResource& h, BchRef at, uint32_t faultAt) {
+    if (const BchBinding* b = boundAt(h, at)) {
+        if (!b->file)
+            originalFaults(faultAt, "a pointer the material set-up left 0, read through");
+        return placeAt(*b->file, b->place, b->to, faultAt);
+    }
+    return follow(h, at, faultAt);
+}
+
+// The word at `word` (in `from`) stored into `h`'s word at `at`, as the original copies it: its place, or 0. FIX (A):
+// a word the relocation didn't make an address is copied by the original as a number that names nothing on the PC
+// (docs/fixes.md).
+void bindTo(H3dResource& h, BchRef at, const H3dResource& from, BchRef word, uint32_t faultAt) {
+    BchBinding b;
+    b.at = at;
+    if (const BchBinding* x = boundAt(from, word)) {
+        b.file = x->file;
+        b.to = x->to;
+        b.place = x->place;
+    } else if (isSet(from, word, faultAt)) {
+        const BchTarget t = follow(from, word, faultAt);
+        b.file = t.file;
+        b.to = t.ref;
+        b.place = t.place;
+    }
+    h.bindings.push_back(b);
+}
+
+// Entry `i` of the contents' list whose pointer is at `listAt` (in `from`) stored into `h`'s word at `at`.
+void bindEntry(H3dResource& h, BchRef at, const H3dResource& from, uint32_t listAt, uint32_t i, uint32_t faultAt) {
+    const BchTarget list = follow(from, {kBchContents, listAt}, faultAt);
+    if (uint64_t(i) * 4 + 4 > list.room)
+        originalFaults(faultAt, "a section's entry past the end of its list's part");
+    bindTo(h, at, from, plus(list.ref, 4 * i), faultAt);
+}
+
+// The name the word at `at` points to, and its length (0x00103CBC, strlen). FIX (A): one with no end in its part is
+// read by the original on into whatever follows it (docs/fixes.md).
+struct Name {
+    const char* text;
+    uint32_t length;
+    bool operator==(const Name& o) const {   // 0x0010FBAC (strcmp), of which only 0 is used
+        return length == o.length && std::memcmp(text, o.text, length) == 0;
+    }
+};
+Name nameAt(const H3dResource& h, BchRef at, uint32_t faultAt) {
+    const BchTarget t = target(h, at, faultAt);
+    const void* end = std::memchr(t.host, 0, t.room);
+    if (!end)
+        originalFaults(faultAt, "a name with no end in its part");
+    return {reinterpret_cast<const char*>(t.host), uint32_t(static_cast<const uint8_t*>(end) - t.host)};
+}
+
+// 0x003FC354: the texture units' commands (0x00563710 with its clear, padded, then 0x003CC030's two) written over the
+// material's command list (its pointer at `listAt`, its length in words after it). When the commands moved to VRAM
+// they are written where the commands were read, and the length is left as it was; else the length is set too.
+// FIX (A): a list that is not a relocated pointer into the commands (when they moved), or that runs past its part,
+// is written by the original where the PC has nothing of it (docs/fixes.md).
+void writeTextureList(H3dResource& h, BchRef listAt, const nn::gr::UnitSet& set, const BchPlace& commandsRead,
+                      const BchPlace& commands) {
+    uint32_t words[nn::gr::kTextureCommandWords + 5];
+    uint32_t* end = nn::gr::writeTextureCommands(set, words, true);   // 0x00563710
+    end = endCommands(padCommands(end, words), true);                  // 0x003CC030
+    const uint32_t n = uint32_t(end - words);
+    const bool moved = commandsRead.isSet() && commands.isSet();
+    BchTarget list;
+    if (moved) {
+        const BchRelocation* r = relocationAt(h, listAt);
+        if (!r || r->type != 2)
+            originalFaults(0x003FC378, "a material's command list not in the commands, while they are in VRAM");
+        list = placeAt(h, kBchCommandsRead, r->to, 0x003FC388);
+    } else {
+        list = target(h, listAt, 0x003FC3B4);
+    }
+    if (uint64_t(n) * 4 > list.room)
+        originalFaults(0x003FC3BC, "a material's texture commands past the end of their part");
+    for (uint32_t k = 0; k < n; ++k)
+        put32(list.host + 4 * k, words[k]);
+    if (!moved)   // the list's pointer is stored back as it was
+        put32(placeAt(h, listAt.section, listAt, 0x003FC454).host + 4, n);
+    BchTextureList written;
+    written.at = listAt;
+    written.place = list.place;
+    written.offset = list.ref.offset;
+    written.words = n;
+    written.lengthSet = !moved;
+    h.textureLists.push_back(written);
+}
+
+}  // namespace
+
+// 0x00564ABC. The tree's nodes (12 bytes: a bit's number, the left and right nodes' numbers, a name) are walked from
+// node 0's left while the bit numbers fall, by the name's bit (0 past its end); the entry is the node's number less
+// one, when the node's name is the one looked for. The bit numbers fall at each step, so the walk ends.
+uint16_t findName(const H3dResource& h, uint32_t countAt, const char* name, uint32_t length) {
+    // FIX (A): no contents, or contents ending before the section's words, are read where the PC has nothing of them
+    // (docs/fixes.md).
+    if (!h.contents.host || !h.header)
+        originalFaults(0x00564AC0, "no contents: a section's name tree is read through null");
+    if (le32(h.header + 0x20) < countAt + 8)
+        originalFaults(0x00564AC0, "contents ending before a section's name tree: read past them");
+    const BchTarget tree = follow(h, {kBchContents, countAt + 4}, 0x00564ACC);
+    auto node = [&](uint32_t k) {
+        if (uint64_t(k) * 12 + 12 > tree.room)
+            originalFaults(0x00564AE4, "a name tree's node past the end of its part");
+        return tree.host + 12 * k;
+    };
+    const uint8_t* const root = node(0);
+    uint32_t k = le16(root + 4);
+    if (le16(h.contents.host + countAt) == 0)
+        return 0xFFFF;
+    const uint8_t* p = node(k);
+    if (le32(root) > le32(p)) {
+        for (;;) {
+            const uint32_t bit = le32(p);
+            const uint32_t byte = bit >> 3;
+            const bool right = byte < length && (uint8_t(name[byte]) >> (bit & 7) & 1);
+            k = le16(p + (right ? 6 : 4));
+            const uint8_t* const next = node(k);
+            const bool falls = bit > le32(next);
+            p = next;
+            if (!falls)
+                break;
+        }
+    }
+    const BchRef word = plus(tree.ref, 12 * k + 8);
+    if (!isSet(h, word, 0x00564B48))
+        return 0xFFFF;
+    if (!(nameAt(h, word, 0x00564B50) == Name{name, length}))
+        return 0xFFFF;
+    return uint16_t(k - 1);
+}
+
+BchRef bchEntryAt(const H3dResource& h, uint32_t listAt, uint32_t i, uint32_t faultAt) {
+    const BchTarget list = follow(h, {kBchContents, listAt}, faultAt);
+    if (uint64_t(i) * 4 + 4 > list.room)
+        originalFaults(faultAt, "an entry past the end of its list's part");
+    return plus(list.ref, 4 * i);
+}
+
+// 0x003FC460. Each material (0x2C bytes) is read: +0x00 its parameters (+0x08 the shader, +0x104 its name; +0x8C to
+// +0xA0 six LUT entries, +0xD4 to +0xE8 their tables' names, +0xEC to +0x100 the entries' names), +0x04 to +0x0C its
+// three textures, +0x10 its command list and length, +0x18 its three texture mappers (0x10 bytes each), +0x1C to
+// +0x24 the textures' names. A shader, LUT table or texture is the entry of the name's number in the contents'
+// shaders (+0x18), LUTs (+0x30) or textures (+0x24); a LUT entry the first of the table's (0x10 bytes each, their
+// name at +0x0C) with the name, else 0. Each texture there is put in its unit of a set (0x003CD3DC): its format
+// (+0x18) and levels (+0x19, less one) and its mapper's bytes.
+uint32_t bindMaterials(H3dResource& h, BchRef modelAt, const H3dResource* names, const BchPlace& commandsRead,
+                       const BchPlace& commands) {
+    // FIX (A) throughout: records past their parts, and a file to look names up in that is missing, are read where
+    // the PC has nothing of them (docs/fixes.md).
+    auto lookIn = [&](uint32_t faultAt) -> const H3dResource& {
+        if (!names)
+            originalFaults(faultAt, "no file to look a material's names up in: its contents are read through null");
+        return *names;
+    };
+    uint32_t error = 0;
+    const BchTarget model = target(h, modelAt, 0x003FC478);
+    if (model.room < 0x3A)
+        originalFaults(0x003FC478, "a model past the end of its part");
+    const uint32_t count = le16(model.host + 0x38);
+    if (count == 0)
+        return 0;
+    const BchTarget materials = target(h, plus(model.ref, 0x34), 0x003FC4A8);
+    for (uint32_t m = 0; m < count; ++m) {
+        if (uint64_t(m) * 0x2C + 0x28 > materials.room)
+            originalFaults(0x003FC4A8, "a material past the end of its part");
+        const BchRef mat = plus(materials.ref, 0x2C * m);
+
+        if (isSet(h, mat, 0x003FC4AC)) {
+            const BchTarget params = target(h, mat, 0x003FC4B4);
+            if (params.room < 0x108)
+                originalFaults(0x003FC4B4, "a material's parameters past the end of their part");
+            if (!isSet(h, plus(params.ref, 8), 0x003FC4B4)) {
+                const H3dResource& in = lookIn(0x003FC4C0);
+                const Name n = nameAt(h, plus(params.ref, 0x104), 0x003FC4D0);
+                const uint16_t i = findName(in, 0x1C, n.text, n.length);
+                if (i == 0xFFFF)
+                    error |= 0x80000010;
+                else
+                    bindEntry(h, plus(params.ref, 8), in, 0x18, i, 0x003FC508);
+            }
+            for (uint32_t l = 0; l < 6; ++l) {
+                const BchRef slot = plus(params.ref, 0x8C + 4 * l);
+                const BchRef table = plus(params.ref, 0xD4 + 4 * l);
+                const BchRef sampler = plus(params.ref, 0xEC + 4 * l);
+                if (isSet(h, slot, 0x003FC518) || !isSet(h, table, 0x003FC524) || !isSet(h, sampler, 0x003FC530))
+                    continue;
+                const H3dResource& in = lookIn(0x003FC53C);
+                const Name n = nameAt(h, table, 0x003FC548);
+                const uint16_t i = findName(in, 0x34, n.text, n.length);
+                if (i == 0xFFFF) {
+                    error |= 0x80000020;
+                    continue;
+                }
+                const BchTarget list = follow(in, {kBchContents, 0x30}, 0x003FC588);
+                if (uint64_t(i) * 4 + 4 > list.room)
+                    originalFaults(0x003FC588, "a section's entry past the end of its list's part");
+                const BchTarget lut = target(in, plus(list.ref, 4 * i), 0x003FC590);
+                if (lut.room < 8)
+                    originalFaults(0x003FC590, "a LUT table past the end of its part");
+                const uint32_t entries = le32(lut.host + 4) & 0x0FFFFFFF;   // the end is its count * 16 on (wrapping)
+                BchBinding b;
+                b.at = slot;
+                if (entries) {
+                    const Name wanted = nameAt(h, sampler, 0x003FC5B0);
+                    const BchTarget first = target(in, lut.ref, 0x003FC594);
+                    for (uint32_t e = 0; e < entries; ++e) {
+                        if (uint64_t(e) * 16 + 16 > first.room)
+                            originalFaults(0x003FC5A8, "a LUT entry past the end of its part");
+                        if (nameAt(*first.file, plus(first.ref, 16 * e + 0xC), 0x003FC5B0) == wanted) {
+                            b.file = first.file;
+                            b.to = plus(first.ref, 16 * e);
+                            b.place = first.place;
+                            break;
+                        }
+                    }
+                }
+                h.bindings.push_back(b);
+            }
+        }
+
+        nn::gr::UnitSet set;   // 0x003CD3DC
+        nn::gr::Unit* const units[3] = {&set.first.unit, &set.second.unit, &set.others[0].unit};
+        uint8_t* const kinds[3] = {&set.first.kind, &set.second.kind, &set.others[0].kind};
+        uint32_t found = 0;
+        for (uint32_t i = 0; i < 3; ++i) {
+            const BchRef slot = plus(mat, 4 + 4 * i);
+            const BchRef nameWord = plus(mat, 0x1C + 4 * i);
+            if (!isSet(h, slot, 0x003FC62C) && isSet(h, nameWord, 0x003FC63C)) {
+                const H3dResource& in = lookIn(0x003FC648);
+                const Name n = nameAt(h, nameWord, 0x003FC654);
+                const uint16_t k = findName(in, 0x28, n.text, n.length);
+                if (k == 0xFFFF) {
+                    error |= 0x80000008;
+                } else {
+                    bindEntry(h, slot, in, 0x24, k, 0x003FC690);
+                    ++found;
+                }
+            }
+            if (!isSet(h, slot, 0x003FC69C))
+                continue;
+            const BchTarget tex = target(h, slot, 0x003FC6B0);
+            if (tex.room < 0x1A)
+                originalFaults(0x003FC6B0, "a texture past the end of its part");
+            const BchTarget maps = target(h, plus(mat, 0x18), 0x003FC6C0);
+            if (uint64_t(i) * 16 + 16 > maps.room)
+                originalFaults(0x003FC6C0, "a texture mapper past the end of its part");
+            const uint8_t* const map = maps.host + 16 * i;
+            nn::gr::Unit& u = *units[i];
+            u.m08 = tex.host[0x18];
+            u.m0A = map[1];
+            u.m09 = map[2];
+            u.m0B = map[3];
+            u.m0C = map[4];
+            u.m10 = albw_f32_from_bits(le32(map + 8));
+            u.m14[0] = map[5];
+            u.m14[1] = uint8_t(tex.host[0x19] - 1);
+            for (uint32_t j = 0; j < 4; ++j)
+                u.m14[2 + j] = map[0xC + j];
+            *kinds[i] = map[0];   // the original's three cases all store it
+        }
+        if (found)
+            writeTextureList(h, plus(mat, 0x10), set, commandsRead, commands);
+    }
     return error;
 }
 

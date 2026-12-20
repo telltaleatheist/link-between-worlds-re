@@ -182,6 +182,27 @@ does), the commands after each and symbol searches on the dump's shader binaries
 shaders listed again, table bytes changed, the code and descriptors given other lengths), comparing the commands, the
 searches' answers and the object's bytes.
 
+## Texture commands (`0x00563710`)
+
+A material's texture units (an `nn::gr` set, `src/game/sdk/gr_texture.cpp`) become GPU commands, each a value word
+then its header (the register in the low 16 bits, the byte mask 0xF at bits 16 to 19), written by `0x00563710`:
+
+- **0x80, the configuration** (`0x00563220`), first cleared (0x80 written 0, with two more words): bit 0 the first
+  unit on (its kind is not 5), bits 1 and 2 the second and third on, bit 10 the fourth on, bits 8 and 13 two more of
+  the units' bytes, and 0x11000.
+- **The first unit, 0x81 to 0x8E** (`0x005632B0`): the border color, the size (width at bits 16 to 31, height at 0 to
+  15), the parameters, the LOD word, the address (/ 8; a cube map's six faces at 0x85 to 0x8A, all but the first
+  keeping only the bits the GPU has), and the format at 0x8E. The parameters: the magnification filter at bit 1, bit 2
+  for the minification filters 3 to 5, bit 5 for format 0xC, the wrap modes at bits 8 and 12, bit 20 for the kinds 2
+  and 4, bit 24 for the minification filters 2 and 5, and the kind at bits 28 to 31.
+- **The second and third units, 0x91 to 0x96 and 0x99 to 0x9E** (`0x00563548`, `0x00563750`): the same without the
+  kind's bits, one address.
+
+The LOD word is 0 with the minification filters 0 and 3. Otherwise the bias is a signed 13-bit number with 8 fraction
+bits: (bias + 16) * 256 then made relative to 4096 (0 when the bias is 0, infinite or NaN; 4096, that is -16, when it
+is below -16; 4095 from 16 on), with the maximum LOD at bits 16 to 23 and the minimum at 24 to 31. The list is always
+42 words (52 with a cube map's faces) before its padding.
+
 ## A local check (not committed, counts only)
 
 Every shader in the player's own dump was read and run once on fixed inputs (a test program kept outside the repo): 66 programs

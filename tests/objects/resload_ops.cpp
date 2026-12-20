@@ -18,6 +18,7 @@
 #include "game/sead/file_device.h"
 #include "game/sead/heap.h"
 #include "game/common/not_ported.h"
+#include "game/common/world_objects.h"
 #include "game/sead/resource_mgr.h"
 #include "game/sdk/rom_fs.h"
 #include "platform/fs/rom_host.h"
@@ -302,9 +303,13 @@ void writeResource(BlockImage& image, const sead::LoadedResource* r, bool copied
         x.u32(8, disposerNode(d.listNode.prev, d));
         x.u32(0xC, disposerNode(d.listNode.next, d));
         w.ptr(0xC4, bch->h3d);
-        for (uint32_t i = 0; i < 6; ++i)
-            w.u32(0xC8 + 4 * i, bch->mC8[i]);
-        w.u32(0xE0, bch->mE0);
+        const sead::PtrArrayImpl* arrays[2] = {&bch->models, &bch->animations};
+        for (uint32_t i = 0; i < 2; ++i) {
+            w.u32(0xC8 + 12 * i, uint32_t(arrays[i]->ptrNum));
+            w.u32(0xCC + 12 * i, uint32_t(arrays[i]->ptrNumMax));
+            w.ptr(0xD0 + 12 * i, arrays[i]->ptrs);
+        }
+        w.u32(0xE0, bch->fallback ? sead::Heap::address3dsOf(dynamic_cast<const void*>(bch->fallback)) : 0);
         if (bch->sectionsSet) {
             for (uint32_t i = 0; i < 8; ++i)
                 w.u32(0xE4 + 4 * i, bch->sections[i].address3ds);
@@ -323,6 +328,9 @@ void writeResource(BlockImage& image, const sead::LoadedResource* r, bool copied
                 h.u32(off, 0);
         }
         writeBchPrepared(image, *bch, bch->data);
+        listBchBlocks(image, *bch, nullptr);
+        writeBchSetUp(image, *bch, bch->data);
+        writeBchModels(image, *bch);
     }
     if (ctpk)
         for (uint32_t i = 0; i < 4; ++i)
@@ -561,7 +569,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
                                        "lload", "lfind", "ldev", "lbuf", "lread", "lmount", "ldefault", "fload",
                                        "lnew", "ldel", "lidx", "ldrive", "lnodrive", "lfill",
                                        "lfrom", "cex", "cfind", "cavail", "cperm", "copen", "chd", "csize", "cread", "ctry",
-                                       "cclose", "cdrop", "cload", "rq", "bfile", "bflag", "bpoke", "bcreate", "bsetup"};
+                                       "cclose", "cdrop", "cload", "rq", "bfile", "bflag", "bpoke", "bcreate", "bsetup",
+                                       "bfull", "bmodels", "bmgr", "bfall", "bmap"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -774,6 +783,56 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
     if (op == "bflag") {
         albw::display::gLoadFlag = uint8_t(x(0));
         albw::display::gLoadByte37 = uint8_t(x(1));
+        return true;
+    }
+    // `bfull` runs all of the last resource's create_; `bmodels` its walk of the models alone (0x0023437C);
+    // `bmgr s|l` makes the last resource the render manager's default shader or LUT file ('bmgr s 0': none);
+    // `bfall 0|1` and `bmap 0|1|2` the resource at 0x0070BC24, and the object at 0x0070C8E0 (none, with no +0x7728,
+    // with the last resource there).
+    if (op == "bmgr") {
+        if (!albw::display::RenderMgr::sInstance) {
+            std::fprintf(stderr, "resload: bmgr without a render manager\n");
+            std::exit(2);
+        }
+        sead::LoadedResource* r = words.size() > 1 && words[1] == "0" ? nullptr : gLast;
+        (words[0] == "s" ? albw::display::RenderMgr::sInstance->shader : albw::display::RenderMgr::sInstance->lut) = r;
+        return true;
+    }
+    if (op == "bfall") {
+        albw::display::gModelFallback = x(0) ? dynamic_cast<albw::display::BchResource*>(gLast) : nullptr;
+        return true;
+    }
+    if (op == "bmap") {
+        static albw::Object0070C8E0 map;
+        map.bch7728 = x(0) == 2 ? dynamic_cast<albw::display::BchResource*>(gLast) : nullptr;
+        albw::Object0070C8E0::sInstance = x(0) ? &map : nullptr;
+        return true;
+    }
+    if (op == "bfull" || op == "bmodels") {
+        auto* bch = dynamic_cast<albw::display::BchResource*>(gLast);
+        if (!bch || !gBchFile) {
+            std::fprintf(stderr, "resload: %s without a .bch resource and a file\n", op.c_str());
+            std::exit(2);
+        }
+        if (op == "bfull")
+            bch->create_(gBchFile, gBchSize, words.size() > 0 && words[0] == "0" ? nullptr : root->slots[0].heap);
+        else
+            bch->bindModels();
+        BlockImage image;
+        listBchBlocks(image, *bch, gBchFile);
+        if (op == "bfull") {
+            writeBchPlaced(image, *bch);
+            writeBchPrepared(image, *bch, gBchFile);
+            writeBchSetUp(image, *bch, gBchFile);
+        } else {
+            if (bch->fallback)
+                BlockImage::Writer(&image, sead::Heap::address3dsOf(dynamic_cast<const void*>(bch)))
+                    .u32(0xE0, sead::Heap::address3dsOf(dynamic_cast<const void*>(bch->fallback)));
+        }
+        writeBchModels(image, *bch);
+        std::ostringstream out;
+        image.print(out);
+        blocks = out.str();
         return true;
     }
     if (op == "bcreate" || op == "bsetup") {

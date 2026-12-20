@@ -75,7 +75,7 @@ import startup_sound
 OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lrec', 'lzdev', 'lany', 'lload', 'lfind', 'ldev', 'lbuf',
        'lread', 'lmount', 'ldefault', 'fload', 'lnew', 'ldel', 'lidx', 'ldrive', 'lnodrive', 'lfill', 'lfrom',
        'cex', 'cfind', 'cavail', 'cperm', 'copen', 'chd', 'csize', 'cread', 'ctry', 'cclose', 'cdrop', 'cload', 'rq', 'bfile', 'bflag', 'bpoke',
-       'bcreate', 'bsetup')
+       'bcreate', 'bsetup', 'bfull', 'bmodels', 'bmgr', 'bfall', 'bmap')
 ROOT_PTR = 0x00712538
 LOAD, FIND, FIND_DEVICE = 0x001E1EDC, 0x001E1064, 0x001E2444
 THREAD_MGR = 0x00715430
@@ -98,6 +98,12 @@ MDEV, MDEV_SIZE, NMDEV = L + 0x3400, 0x80, 4
 FACTORIES = L + 0x3800   # a word each: the factory's vtable
 OUT = L + 0x3900         # the helpers' string: its three words, then its characters
 ARG, PATH, ARCH, NAME = L + 0x4000, L + 0x4100, L + 0x4200, L + 0x4300
+MAP, MAP_SIZE = L + 0x8000, 0x7800   # 'bmap': an object at 0x0070C8E0, as far as its +0x7728
+RENDER_MGR, MODEL_FALLBACK, MAP_PTR = 0x0070BC28, 0x0070BC24, 0x0070C8E0
+SLOT_MODELS = 13                     # the stub that enters create_'s walk of the models (arm_original's stub slots)
+# mov r4, r0; mov r5, r1; ldr pc, [pc, #-4]; then the walk's address: the resource's places in r4, the resource in r5,
+# as create_ has them there
+MODELS_STUB = [0xE1A04000, 0xE1A05001, 0xE51FF004, 0x0023437C]
 HANDLE, LARG, WORDS = L + 0x4400, L + 0x4500, L + 0x4600
 RBUF, RBUF_SIZE = L + 0x8000, 0x8000
 AREA = 0x10000
@@ -424,7 +430,21 @@ class ResLoad:
         if kind == 'bflag':   # what the last load was given (0x0070BC20, 0x0070BC21)
             o.o.write(0x0070BC20, bytes([int(words[0], 16), int(words[1], 16)]))
             return '-', [], False
-        if kind in ('bcreate', 'bsetup'):
+        if kind == 'bmgr':   # the render manager's default shader (+0xB0) or LUT file (+0xB4): the last resource
+            v = 0 if len(words) > 1 and words[1] == '0' else self.last
+            o.o.write(o.u32(RENDER_MGR) + (0xB0 if words[0] == 's' else 0xB4), struct.pack('<I', v))
+            return '-', [], False
+        if kind == 'bfall':   # the resource at 0x0070BC24
+            o.o.write(MODEL_FALLBACK, struct.pack('<I', self.last if int(words[0], 16) else 0))
+            return '-', [], False
+        if kind == 'bmap':    # the object at 0x0070C8E0: none (0), with no +0x7728 (1), with the last resource (2)
+            n = int(words[0], 16)
+            o.o.write(MAP, bytes(MAP_SIZE))
+            if n == 2:
+                o.o.write(MAP + 0x7728, struct.pack('<I', self.last))
+            o.o.write(MAP_PTR, struct.pack('<I', MAP if n else 0))
+            return '-', [], False
+        if kind in ('bcreate', 'bsetup', 'bfull', 'bmodels'):
             bch, (file, size) = self.last, self.bch_file
             fixed = lambda: {bch, file, o.u32(bch + 0xC4), o.u32(bch + 0xE4 + 0x18), o.u32(bch + 0xE4 + 0x1C),
                              o.u32(bch + 0x108)} - {0}
@@ -437,8 +457,15 @@ class ResLoad:
                     heap = 0 if words and words[0] == '0' else o.u32(root + SLOTS)
                     o.call_until(0x00233F4C, 0x003FCCF8, [bch, file, size, heap])
                     answer = '-'
-                else:                   # 0x003FCCF8 (the shader set-up 0x003FC8DC with it)
+                elif kind == 'bsetup':  # 0x003FCCF8 (the shader set-up 0x003FC8DC with it)
                     answer = '%x' % o.call(0x003FCCF8, [o.u32(bch + 0xC4), file, bch + 0xE4])
+                elif kind == 'bfull':   # all of create_
+                    heap = 0 if words and words[0] == '0' else o.u32(root + SLOTS)
+                    o.call(0x00233F4C, [bch, file, size, heap])
+                    answer = '-'
+                else:                   # create_'s walk of the models, 0x0023437C up to 0x00234448
+                    o.call_until(o.o.stub(MODELS_STUB, slot=SLOT_MODELS), 0x00234448, [bch + 0xE4, bch])
+                    answer = '-'
             finally:
                 self.watch.stop()
                 self.orig.rom.watch = None

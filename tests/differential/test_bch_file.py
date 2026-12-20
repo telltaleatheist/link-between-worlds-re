@@ -186,3 +186,146 @@ def _shader_cases():
 def bch_file(c):
     cases = _shader_cases() + CASES
     startup_run.run(c, 'startup_bch_file', [(NORMAL, o) for o in cases], waive=WAIVE, functions=FUNCTIONS)
+
+
+LUT = 'World/LUT/common_lut.bch'                   # the LUT file; only in US/RegionBoot.szs, through its record
+MINI = 'World/Course/dgn_MiniCommon.bch'          # 12 models, with LUTs; its sand textures are dgn_SandCommon's
+SAND = 'World/Course/dgn_SandCommon.bch'          # no models
+DEMO = 'World/Demo/Demo10.bch'                    # 5 models, every texture its own, up to three a material
+RENTAL = 'World/PlayerItem/BoomerangR.bch'         # its RentalMark texture is ItemCommon's
+SLIT = 'World/Environment/SlitChangeFirst.bch'    # no models; one animation, in the first list (+0x60)
+DEMO050 = 'World/Course/Demo050_Common.bch'       # no models; one animation, in the second list (+0x6C)
+MODEL_FUNCTIONS = [(0x0023437C, 0x360), (0x003FC460, 804), (0x003FC354, 268), (0x00563710, 64), (0x00563750, 456),
+                   (0x00563220, 144), (0x005632B0, 664), (0x00563548, 456), (0x00564ABC, 212)]
+
+
+def full(path, *pokes, dev='any', flag='0 0', fill=None):
+    """A file loaded whole, bytes of it changed, then its .bch resource created to the end (0x00233F4C), as the loader
+    would; with `fill`, the load's heap left with that much room first."""
+    ops = ['fload d %s %s r r 80 80 0 0' % (path, dev), 'bfile', 'lnew b r 4'] + ['bpoke %x %x' % p for p in pokes]
+    return ops + ([] if fill is None else ['lfill %x' % fill]) + ['bflag ' + flag, 'bfull']
+
+
+# the render task's manager with the default shader and the LUT file in it, as 0x00505094 loads them
+MGR = (['run'] + REGION + ['rtask 80000', 'rmk'] + full(DEFAULT, dev='a0') + ['bmgr s'] + full(LUT, dev='a0') +
+       ['bmgr l'])
+
+
+def placed(path, *pokes, flag='0 0'):
+    """A .bch file placed and prepared up to its models (bytes of it changed first), as create_ has it at 0x0023437C."""
+    ops = ['fload d %s any r r 80 80 0 0' % path, 'bfile', 'lnew b r 4'] + ['bpoke %x %x' % p for p in pokes]
+    return ops + ['bflag %s' % flag, 'bcreate', 'bsetup']
+
+
+def models(path, *pokes, flag='0 0'):
+    """A model file placed and prepared, then create_'s walk of its models (0x0023437C)."""
+    return placed(path, *pokes, flag=flag) + ['bmodels']
+
+
+def unit(at, kind=None, min=None, bias=None):
+    """Pokes for a material's texture mapper record at `at` (in the file): the unit's kind byte (+0), its
+    minification filter (+4), its LOD bias (+8, a float)."""
+    out = [] if kind is None else [(at, kind)]
+    out += [] if min is None else [(at + 4, min)]
+    if bias is not None:
+        out += [(at + 8 + i, b) for i, b in enumerate(struct.pack('<f', bias))]
+    return out
+
+
+INF, NAN = float('inf'), float('nan')
+# Demo10's mapper records (models 0 and 1): every kind of the first unit (1 and 4 a cube map, 5 off), every filter,
+# and LOD biases of 0, infinite, NaN, below -16 (-100), from -16 to 0 (-1), from 0 to 16 (1) and from 16 (100)
+DEMO_UNITS = (unit(0xB3C, kind=1, min=0) + unit(0xB4C, min=0) +
+              unit(0xC7C, kind=2, min=1, bias=INF) + unit(0xC8C, min=2, bias=-100) + unit(0xC9C, min=5, bias=INF) +
+              unit(0xDBC, kind=3, min=4, bias=1) +
+              unit(0xEFC, kind=4, min=5, bias=NAN) + unit(0xF0C, min=1, bias=100) + unit(0xF1C, min=2, bias=-100) +
+              unit(0x1658, kind=5, min=1, bias=-100) + [(0x48DC + 0x18, 0xD)] + unit(0x1668, min=4, bias=1) +
+              unit(0x18D8, min=2, bias=100) + unit(0x18E8, min=5, bias=-1) +
+              unit(0x1A18, min=1, bias=-1) + unit(0x1A28, min=1, bias=0) +
+              unit(0x1B58, min=1, bias=0) + unit(0x1B68, min=1, bias=NAN))
+# ... the third units (only model 0's materials 1 and 3 have one) twice more, with every texture's format 0xC
+# (+0x18 of the 27 records from 0x459C), then with model 0's four shaders already set (+8 of their parameters) and
+# model 4 given no materials
+DEMO_THIRD = (unit(0xC9C, min=1, bias=100) + unit(0xF1C, min=4, bias=-1) +
+              [(0x459C + 0x20 * k + 0x18, 0xC) for k in range(27)])
+DEMO_SET = (unit(0xC9C, min=1, bias=1) + unit(0xF1C, min=1, bias=0) +
+            [(a, 1) for a in (0xA34, 0xB74, 0xCB4, 0xDF4)] + [(0x38D8, 0)])
+
+# GtEvBoomerangA's material (its parameters at 0x30C): the first LUT's sampler name with no relocation (its entry
+# at 0x1050 moved to the fourth's, the word made 0); the parameters' pointer the same (0x1034 moved to the sixth
+# sampler's word); the first sampler's name changed ('X' for 'S' at 0x550)
+NO_SAMPLER = [(0x1050, 0xC0), (0x3F8, 0)]
+NO_PARAMS = [(0x1034, 0xF2), (0x29C, 0), (0x29D, 0)]
+# the LUT file with an empty table (its count at 0x1C0)
+MGR_EMPTY = ['run'] + REGION + ['rtask 80000', 'rmk'] + full(DEFAULT, dev='a0') + ['bmgr s'] + \
+    full(LUT, (0x1C0, 0), dev='a0') + ['bmgr l']
+
+MODEL_CASES = [
+    # textures of its own, shaders from the default shader file; then with the mapper records changed
+    MGR + models(DEMO) + models(DEMO, *DEMO_UNITS),
+    MGR + models(DEMO, *DEMO_THIRD) + models(DEMO, *DEMO_SET),
+    # LUTs from the LUT file, textures from the resource at 0x0070BC24
+    MGR + placed(SAND) + ['bfall 1'] + models(MINI),
+    # shaders and LUTs found by the third try; a sampler with no name, a material with no parameters, a sampler name
+    # not in the table; the table empty
+    MGR + models(BOOMERANG) + models(BOOMERANG, *NO_SAMPLER) + models(BOOMERANG, *NO_PARAMS) +
+    models(BOOMERANG, (0x550, 0x58)),
+    MGR_EMPTY + models(BOOMERANG),
+    # a texture from the map's resource (0x0070C8E0's +0x7728), with no such resource, with no map
+    MGR + placed(ITEM) + ['bmap 2'] + models(RENTAL) + ['bmap 1'] + models(RENTAL) + ['bmap 0'] + models(RENTAL),
+    # the commands moved to VRAM: their list written where the commands were read (one with a cube map's six faces)
+    MGR + models(DEMO, *unit(0xB3C, kind=1), flag='1 0'),
+    # the texture tree's root pointing at itself (left 0): no texture found
+    MGR + models(DEMO, (0x2F0, 0)),
+    # no render manager, no default shader, no LUT file (the original reads through null)
+    ['run'] + models(DEMO),
+    MGR + ['bmgr s 0'] + models(DEMO),
+    MGR + ['bmgr l 0'] + models(DEMO),
+    # create_ to its end: the models' objects (0x0016E460), moved commands uploaded first; animation objects
+    # (0x00133600) from the first list, the second, and the third (SlitChangeFirst's moved there: its +0x60 count 0,
+    # +0x7C 1, its relocation (at 0x684) and pointer word moved from +0x60 to +0x78)
+    MGR + full(DEMO),
+    MGR + full(BOOMERANG, flag='1 0'),
+    # ... the parts uploaded: none (cave_LiftDark has none), block B alone, block B too (+0x3C made 0x40), no room
+    # for the commands, the data or its extension in VRAM (each then not moved)
+    ['run'] + full(FOG, flag='1 0') + full(FOG, (0x3C, 0x40), flag='1 0') + full(ITEM, (0x3C, 0x40), flag='1 0') +
+    full(ITEM, (0x2B, 0x10), flag='1 0') + full(ITEM, (0x2F, 0x10), flag='1 0') + full(ITEM, (0x33, 0x10), flag='1 0'),
+    # ... no room in the heap for a model's object (0x104 bytes), nor an animation's (0x18)
+    ['run'] + full(BOOMERANG, *NO_PARAMS, fill=0x100),
+    ['run'] + full(SLIT, fill=0x80),
+    MGR + full(SLIT),
+    MGR + full(DEMO050),
+    MGR + ['fload d %s any r r 80 80 0 0' % SLIT, 'bfile', 'lnew b r 4', 'bpoke a8 0', 'bpoke c0 1', 'bpoke 684 1e',
+           'bpoke bc 2c', 'bpoke bd 1', 'bflag 0 0', 'bfull'],
+]
+
+
+STOPS = ('create_ stops at the model and animation objects (0x0016E460, 0x0016DAD0, 0x00133600: not ported), so '
+         'nothing after their calls runs')
+SOURCE = ('an uploaded part\'s source is where the file read holds it (+0xEC, +0x110, +0x100): never 0 once the part '
+          'has a size and a place in VRAM')
+AGAIN = 'r1 is +0xEC again, just found nonzero at 0x003FC534'
+ALWAYS = 'r4 is 0 to 2 (0x003FC72C), so the compares from 0x003FC6B4 always leave Z set'
+EVEN = ('a list is 42 or 52 words (0x00563710: 6, then 12 or 22, then 12 and 12), so the padding to 16 bytes after its '
+        '8-byte end is 0 or 2 words: never odd, never 4')
+CLEAR = '0x003FC354 always asks for the clear (r2 = 1 at 0x003FC380 and 0x003FC3EC)'
+OWN = '0x00563710 passes 0 for each unit\'s own configuration (0x00563720, 0x00563730, 0x00563748)'
+UNSET = ('0x003FC460 sets the kind byte (+0x1C) of the first three units only, and 0x003CD3DC makes +0x7D, +0xA0 and '
+         '+0xA1 0')
+MODEL_WAIVE = ([(0x00234584, 'run')] + [(a, 'run') for a in range(0x002345AC, 0x002345E8, 4)] +
+               [(a, 'run') for a in range(0x002346A4, 0x002346D4, 4)] +                               # STOPS
+               [(0x0023448C, 'failed'), (0x002344AC, 'failed'), (0x002344EC, 'failed')] +             # SOURCE
+               [(0x003FC58C, 'held')] +                                                               # AGAIN
+               [(0x003FC720, 'failed'), (0x003FC724, 'failed')] +                                     # ALWAYS
+               [(a, 'held') for a in (0x003FC3B0, 0x003FC3BC, 0x003FC3C4, 0x003FC3D4, 0x003FC418, 0x003FC424,
+                                      0x003FC42C, 0x003FC43C)] +                                      # EVEN
+               [(0x00563224, 'held')] +                                                               # CLEAR
+               [(a, 'failed') for a in (0x005632C0, 0x00563558, 0x00563760)] +
+               [(a, 'run') for b in (0x005632C4, 0x0056355C, 0x00563764) for a in range(b, b + 12, 4)] +   # OWN
+               [(0x00563280, 'held'), (0x00563288, 'held')])                                         # UNSET
+
+
+@test('startup_bch_models', sources=startup_run.SOURCES + ME)
+def bch_models(c):
+    startup_run.run(c, 'startup_bch_models', [(NORMAL, o) for o in MODEL_CASES], waive=MODEL_WAIVE,
+                    functions=MODEL_FUNCTIONS)

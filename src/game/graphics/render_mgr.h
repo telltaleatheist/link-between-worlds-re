@@ -8,6 +8,7 @@
 
 #include "game/graphics/bch_file.h"
 #include "game/sead/critical_section.h"
+#include "game/sead/ptr_array.h"
 #include "game/sead/resource_mgr.h"
 #include "game/sead/singleton.h"
 
@@ -27,15 +28,22 @@ public:
     explicit BchResource(uint32_t address3ds);   // 0x00234700
     ~BchResource() override;
     // 0x00233F4C: the file's parts placed (the commands, data and block B moved to VRAM when the last load allowed it
-    // and there is room) and the file prepared (0x003FCCF8). Its walk of the file's models from 0x0023437C on is not
-    // ported: the program stops there.
+    // and there is room), the file prepared (0x003FCCF8), each model's materials given their shaders, LUTs and
+    // textures (0x003FC460, looking in the file, then the default shader, the LUT file and one more: bindModels),
+    // the moved parts' bytes sent to VRAM, then an object for each model and animation (0x0016E460 and 0x00133600,
+    // not ported: the program stops there).
     void create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) override;
+    // 0x0023437C to 0x00234444, create_'s walk of the models: each model's materials bound (0x003FC460) in the file
+    // itself, then, while a name is still not found, the default shader's file (the render manager's +0xB0), the LUT
+    // file (+0xB4) and the resource at 0x0070BC24 (else the one at 0x0070C8E0's +0x7728), kept at +0xE0.
+    void bindModels();
     // 0x00233F4C up to its call of 0x003FCCF8: the parts placed.
     void place_(uint8_t* bytes, uint32_t size, sead::Heap* heap);
 
     H3dResource* h3d = nullptr;            // +0xC4: made by create_ in the load's heap
-    uint32_t mC8[6] = {};                  // +0xC8 to +0xDC: two pointer arrays, filled by the walk of the models
-    uint32_t mE0 = 0;                      // +0xE0
+    sead::PtrArrayImpl models = {0, 0, nullptr};       // +0xC8: an object for each model (0x0016E460)
+    sead::PtrArrayImpl animations = {0, 0, nullptr};   // +0xD4: an object for each animation (0x00133984, 0x00133600)
+    BchResource* fallback = nullptr;       // +0xE0: the last resource bindModels looked in after the LUT file
     bool sectionsSet = false;              // ours: whether create_ set +0xE4 to +0x100
     BchPlace sections[kBchSectionCount];   // +0xE4 to +0x108 (+0x104 and +0x108 cleared by the constructor)
     uint32_t m10C = 0;                     // +0x10C
@@ -168,6 +176,8 @@ struct RenderMgr::LoadArg {
 // 0x0070BC20 and 0x0070BC21: what the last load was given (its +0x4C and +0x37); 0x0070BC40: the name it is loading.
 extern uint8_t gLoadFlag;
 extern uint8_t gLoadByte37;
+// 0x0070BC24: a .bch resource the models' names are looked for in after the LUT file (what sets it is not checked).
+extern BchResource* gModelFallback;
 extern const char* gLoadingName;
 
 }  // namespace display

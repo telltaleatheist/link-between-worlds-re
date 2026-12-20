@@ -1,10 +1,13 @@
 # The game's .bch loader
 
 What the game does with a .bch file once it has read it: `BchResource::create_` (`0x00233F4C`, the .bch resource's
-slot +0x18) places the file's parts, prepares the file and sets up its shaders (`0x003FCCF8`), then walks its
-models. Ours is in `src/game/graphics/render_mgr.cpp` (`create_`, `place_`) and `src/game/graphics/bch_file.cpp`
-(`prepareBch`, `setUpBch`, `relocateBch`, `setUpShaders`). A model (`0x003FC460`) and the rest of `create_` after the
-models (from `0x00234448`) are not ported: the program stops there. The renderer's own reader of the format, which leaves the file untouched, is
+slot +0x18) places the file's parts, prepares the file and sets up its shaders (`0x003FCCF8`), binds its models'
+materials, sends the moved parts to VRAM, then makes an object for each model and animation. Ours is in
+`src/game/graphics/render_mgr.cpp` (`create_`, `place_`, `bindModels`) and `src/game/graphics/bch_file.cpp`
+(`prepareBch`, `setUpBch`, `relocateBch`, `setUpShaders`, `bindMaterials`, `findName`). The model and animation
+objects (`0x0016E460`, `0x0016DAD0`, `0x00133600`) are not ported: the program stops there, so a file with neither
+(the default shader, the LUT file) is created to its end, and the start-up goes on past the default shader's load
+(it stops at `0x00505134`, in `0x00505094`: the shader's uniform records and the LUT file's load are not ported). The renderer's own reader of the format, which leaves the file untouched, is
 `src/platform/assets/bch.h` (docs/texture-files.md). This page is about the game's loader, whose state is the
 game's.
 
@@ -85,10 +88,47 @@ last two only when its +0x16 is set too; otherwise the lists copy two words of t
 shader in the dump is a geometry shader with +0x14 of 1 (the only geometry shader is in
 `World/Shader/primitive_renderer_ctr.bsm`, not a .bch).
 
-## After the shaders (`0x0023437C`)
+## The models' materials (`0x0023437C`, `0x003FC460`)
 
-`create_` makes each model the contents list (their number at +4) through `0x003FC460`, not ported; with none it
-goes on (`0x00234448`, not ported). The default shader has none.
+`create_` binds each model of the contents' list (their number at +4) through `0x003FC460`: each of its materials
+(the model's +0x34, their number at +0x38; 0x2C bytes each) gets its shader, its LUTs and its textures by name.
+
+- **The material:** +0x00 its parameters, +0x04 to +0x0C its three textures, +0x10 its command list (and its length
+  at +0x14), +0x18 its texture mappers (16 bytes per unit), +0x1C to +0x24 its textures' names.
+- **The shader:** when the parameters' +0x08 is 0, the name at +0x104 is looked up in the contents' shaders (+0x18);
+  found, +0x08 becomes that shader, else the result gets `0x80000010`.
+- **The LUTs:** for each of six (+0x8C), when it is 0 and both its table's name (+0xD4) and its sampler's (+0xEC)
+  are set, the table is looked up in the contents' LUTs (+0x30); not found, the result gets `0x80000020`; found, its
+  entries (16 bytes, the name at +0x0C) are searched for the sampler (`strcmp`), and +0x8C becomes the entry, or 0
+  when none matches (with no error).
+- **The textures:** for each of three that is 0 with a name, the name is looked up in the contents' textures
+  (+0x24); not found, the result gets `0x80000008`. Each unit with a texture is then configured from it (its format
+  +0x18, its mipmap count +0x19) and its mapper (the kind byte, the wrap modes, the filters, the LOD bias and range,
+  the border color), in an SDK texture set (`nn::gr`, `0x003CD3DC`).
+- **The commands:** when any texture was found by this call, the set's GPU commands (docs/shader.md, "Texture
+  commands") are written over the material's command list, padded to 16 bytes and ended (`0x003CC030`); where the
+  commands moved to VRAM, the list's place in the commands as read is written, otherwise its length is set too.
+
+A name is looked up in the section's patricia tree (`0x00564ABC`: 12-byte nodes, the bit to test, the left and right
+nodes, the name); the result is the entry's number or 0xFFFF.
+
+A model's shaders are never in its own file: the first call fails, and `create_` tries again with the render
+manager's default shader (+0xB0's file), then its LUT file (+0xB4's), then a fourth file: the one at `0x0070BC24`,
+else the map object's (`0x0070C8E0`, its +0x7728), stored at the resource's +0xE0. Each call binds only what is still
+0, so the four calls together fill in what each file has. Some files' textures are in another file (dgn_MiniCommon's
+sand textures in dgn_SandCommon, BoomerangR's RentalMark in ItemCommon): the fourth file is where they come from.
+
+Ours keeps what the binding writes beside the file, as the relocation's records are (#847): each word set is a
+`BchBinding` (the word, the file and place it names), each list written a `BchTextureList`, in the order written; a
+word is read through them first, then its relocation, then the file's own bytes. The command words themselves are
+plain data, written into the file's bytes as the original writes them.
+
+## After the models (`0x00234448`)
+
+When the file's parts moved to VRAM, each one with a size and both places (the commands, the data, its extension,
+block B) is sent there (`0x005FF314`) under the display state's lock. Then the resource gets an array for the models'
+objects (the contents' +4) and one for the animations' (+0x64, +0x70 and +0x7C added up), and makes the objects: a
+model's (0x104 bytes, `0x0016E460`) and an animation's (0x18 bytes, its six words 0, `0x00133600`), not ported.
 
 ## The relocation (`0x003FCE5C`)
 
@@ -137,8 +177,8 @@ shader is read through the boot record of RegionBoot.szs (`fload` on device `a0`
 
 **The converter** (tests/objects/bch_image.h) writes our records as the original leaves memory: `bchWord` gives the
 word the original stores for a record (its address, physical forms through `nn::gx::virtualToPhysical`),
-`writeBchPlaced`, `writeBchPrepared` and `writeBchSetUp` the words of each step. The stories after this one extend it
-with what the textures and the models write.
+`writeBchPlaced`, `writeBchPrepared` and `writeBchSetUp` the words of each step, `writeBchModels` the words the
+models' binding wrote.
 
 Edges the dump's files don't reach are bytes of the loaded copy changed at run time (`bpoke`): each part off its
 alignment, the magic, the versions, the prepared bit, a type-15 word, a wrong count, bit 2 with every listed type,
@@ -147,3 +187,14 @@ VRAM, a geometry shader chosen (with +0x14 of 1 and of 0), a record with no bina
 cut to 3, 1 and 0 shaders (their program header moved up with the table), shaders with no constants or with int and
 unknown ones, no records; blocks A and B are grown in the header where the edges need more room. What no case
 reaches is listed in the test's waivers with its reason.
+
+`startup_bch_models` (the same file) runs the models' walk alone (`bmodels`: a stub enters `create_` at `0x0023437C`
+with its registers, up to `0x00234448`; ours calls `bindModels`) and all of `create_` (`bfull`), after a start-up
+with the render manager holding the default shader and the LUT file (`bmgr`); `bfall` and `bmap` set the fourth
+file. The dump's model files give one value for most of the mapper's bytes, so the rest are poked: every kind of the
+first unit (a cube map among them, whose list is padded), every filter, LOD biases of 0, infinite, NaN, below -16,
+around 0 and past 16 on each unit, format 0xC, materials with their shaders already set, a model with no materials,
+a material with no parameters or a LUT with no sampler (the relocation moved off the word), a sampler not in its
+table, an empty table (the LUT file's), a name tree whose root points at itself, and the fourth file from each
+place. `create_`'s end: the uploads (block B alone, each part with no room in VRAM), the heap with no room for a
+model's or an animation's object (`lfill`), and an animation in each list (SlitChangeFirst's moved to the third).

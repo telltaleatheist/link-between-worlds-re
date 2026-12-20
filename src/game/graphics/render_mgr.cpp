@@ -6,6 +6,7 @@
 
 #include "game/app/resource_root.h"
 #include "game/common/not_ported.h"
+#include "game/common/world_objects.h"
 #include "game/graphics/display.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/gx_allocator.h"
@@ -20,6 +21,7 @@ sead::SingletonDisposer<RenderMgr>* RenderMgr::sSingletonDisposer_;
 
 uint8_t gLoadFlag = 1;   // 0x0070BC20
 uint8_t gLoadByte37 = 0;   // 0x0070BC21
+BchResource* gModelFallback = nullptr;   // 0x0070BC24
 const char* gLoadingName = "";
 
 namespace {
@@ -50,6 +52,7 @@ namespace {
 uint32_t le32(const uint8_t* p) {
     return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
 }
+uint32_t le16(const uint8_t* p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8; }
 
 BchPlace hostPlace(uint8_t* p) {
     BchPlace place;
@@ -76,24 +79,106 @@ BchPlace heapBlock(sead::Heap* heap, uint32_t size, int32_t alignment) {
 void BchResource::create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
     place_(bytes, size, heap);
     setUpBch(h3d, bytes, size, sections);
-    // 0x0023437C: each of the contents' models (their number at +4) is made by 0x003FC460; then the rest.
-    if (!h3d)
-        originalFaults(0x00234438, "no prepared file: its contents are read through null");
+    bindModels();   // it stops unless the file was prepared, so h3d, its header and its contents are there after it
+    const uint8_t* const header = h3d->header;
+    // 0x00234448: the moved parts' bytes sent to VRAM, each that has a size and both places: the commands, the data,
+    // its extension and block B (from its heap block), under the display state's lock.
+    if (moved) {
+        DisplayState* state = DisplayState::sInstance;
+        if (!state)
+            originalFaults(0x0010E0E8, "no display state: its lock is taken through null");
+        state->acquire();   // 0x0010E0E0
+        const struct {
+            uint32_t size;
+            const BchPlace& from;
+            const BchPlace& to;
+        } parts[] = {{le32(header + 0x28), sections[kBchCommandsRead], sections[kBchCommands]},
+                     {le32(header + 0x2C), dataRead, sections[kBchData]},
+                     {le32(header + 0x30), dataExtRead, sections[kBchDataExt]},
+                     {le32(header + 0x3C), sections[kBchBlockBHeap], sections[kBchBlockB]}};
+        for (const auto& part : parts)
+            if (part.size && part.from.address3ds && part.to.address3ds)
+                gpu::appendCopy(part.from.address3ds, part.to.address3ds, part.size);   // 0x005FF314
+        state->release();   // 0x0010E15C
+    }
+    // 0x002344F8: an array for the models' objects and one for the animations' (the contents' +0x64, +0x70 and +0x7C
+    // added up), then each one's object. FIX (A): contents too short for the counts are read past (docs/fixes.md).
     const uint8_t* const contents = h3d->contents.host;
-    if (!contents)
-        originalFaults(0x0023443C, "a file whose prepare failed: its model count is read through null contents");
-    if (le32(h3d->header + 0x20) < 6)   // FIX (A): contents too short to hold the count (docs/fixes.md)
-        originalFaults(0x0023443C, "a file whose contents end before their model count: read past them");
-    if ((contents[4] | contents[5] << 8) != 0)
-        notPorted(0x003FC460);   // a model made from the file
-    notPorted(0x00234448);       // the rest of create_: the moved parts' uploads and the file's objects
+    if (le32(header + 0x20) < 0x7E)
+        originalFaults(0x00234500, "contents ending before their animations' counts: read past them");
+    const uint32_t modelCount = le16(contents + 4);
+    const uint32_t skeletal = le16(contents + 0x64), material = le16(contents + 0x70);
+    const uint32_t animationCount = skeletal + material + le16(contents + 0x7C);
+    if (modelCount)
+        models.allocBuffer(int32_t(modelCount), heap, 4);   // 0x0010B380
+    if (animationCount)
+        animations.allocBuffer(int32_t(animationCount), heap, 4);
+    if (modelCount) {
+        void* block = sead::allocFromHeap(0x104, heap, 4, 0x104);   // 0x0010CF28
+        notPorted(block ? 0x0016E460 : 0x0016DAD0);   // the model's object made, then read from the file
+    }
+    if (animationCount) {
+        // the first animation's pointer: the first skeletal one's (+0x60), else the first material one's (+0x6C),
+        // else the first visibility one's (+0x78)
+        const uint32_t listAt = skeletal ? 0x60 : material ? 0x6C : 0x78;
+        bchEntryAt(*h3d, listAt, 0, listAt == 0x60 ? 0x00234608 : listAt == 0x6C ? 0x00234644 : 0x00234668);
+        void* block = sead::allocFromHeap(0x18, heap, 4, 0x18);   // 0x0010CF28
+        if (block)
+            std::memset(block, 0, 0x18);   // 0x00133984: its six words 0
+        notPorted(0x00133600);   // the animation's object read from the file
+    }
+}
+
+// 0x0023437C. FIX (A): no render manager, or none of its files, is read through null (docs/fixes.md).
+void BchResource::bindModels() {
+    for (uint32_t i = 0;; ++i) {
+        // 0x00234434: the count read again each time
+        if (!h3d)
+            originalFaults(0x00234438, "no prepared file: its contents are read through null");
+        const uint8_t* const contents = h3d->contents.host;
+        if (!contents)
+            originalFaults(0x0023443C, "a file whose prepare failed: its model count is read through null contents");
+        if (le32(h3d->header + 0x20) < 6)   // FIX (A): contents too short to hold the count (docs/fixes.md)
+            originalFaults(0x0023443C, "a file whose contents end before their model count: read past them");
+        if (i >= le16(contents + 4))
+            return;
+        const BchRef model = bchEntryAt(*h3d, 0, i, 0x0023439C);
+        const BchPlace& read = sections[kBchCommandsRead];
+        const BchPlace& commands = sections[kBchCommands];
+        if (int32_t(bindMaterials(*h3d, model, h3d, read, commands)) >= 0)
+            continue;
+        RenderMgr* const mgr = RenderMgr::sInstance;
+        if (!mgr)
+            originalFaults(0x002343C0, "no render manager: its default shader is read through null");
+        BchResource* const shader = dynamic_cast<BchResource*>(mgr->shader);
+        if (!shader)
+            originalFaults(0x002343C4, "no default shader: its prepared file is read through null");
+        if (int32_t(bindMaterials(*h3d, model, shader->h3d, read, commands)) >= 0)
+            continue;
+        BchResource* const lut = dynamic_cast<BchResource*>(mgr->lut);
+        if (!lut)
+            originalFaults(0x002343EC, "no LUT file: its prepared file is read through null");
+        if (int32_t(bindMaterials(*h3d, model, lut->h3d, read, commands)) >= 0)
+            continue;
+        BchResource* last = gModelFallback;
+        if (!last) {
+            const Object0070C8E0* const map = Object0070C8E0::sInstance;
+            if (!map)
+                continue;
+            last = map->bch7728;
+        }
+        if (!last)
+            continue;
+        fallback = last;
+        bindMaterials(*h3d, model, last->h3d, read, commands);
+    }
 }
 
 void BchResource::place_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
     m11D = gLoadByte37;
     void* block = sead::allocFromHeap(H3dResource::k3dsSize, heap, 4, sizeof(H3dResource));
     h3d = block ? new (block) H3dResource() : nullptr;
-    mE0 = 0;
+    fallback = nullptr;
     if (size < 0x40)
         originalFaults(0x00233FBC, "a .bch file shorter than its header's offsets and sizes: read past its end");
     const uint32_t bytes3ds = sead::Heap::address3dsOf(bytes);
@@ -298,7 +383,7 @@ void RenderMgr::loadDefaults(RenderMgr* mgr) {
     if (!mgr->shader)   // FIX (A): docs/fixes.md
         originalFaults(0x00505130, "no default shader: its +0xC4 is read through null");
     (void)kLutPath;   // the second load's name
-    notPorted(0x00505094);   // the shader's uniforms (from 0x00505130) and the second load
+    notPorted(0x00505134);   // the shader's uniforms (past 0x00505130) and the second load
 }
 
 // 0x00504D48: the resource root's load with the .bch factory (the factory at 0x18 with no manager), kept when it is

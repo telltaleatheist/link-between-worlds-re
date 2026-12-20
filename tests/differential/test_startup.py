@@ -2681,11 +2681,12 @@ RENDER_WAIVE = (
     _runs(0x0014C0CC, 0x0014C0D8) + _runs(0x0014C0F4, 0x0014C100) + _runs(0x005055F4, 0x00505600) +
     _runs(0x005053E0, 0x0050541C) + _runs(0x004A05B8, 0x004A05C8) + _runs(0x00580B0C, 0x00580B1C) +
     _runs(0x00580C80, 0x00580C84) + _runs(0x0057F3F8, 0x0057F414) +
-    # After the default shader's load, which finds nothing (above, render_setup): every case faults at 0x00505130.
-    # Its .bch check (0x00504E48) never has a resource to check, and runs once a case, with the type record's guard
-    # (0x00100174) not yet set.
-    _runs(0x0014BEB8, 0x0014C0AC) + _runs(0x00505134, 0x00505258) + _runs(0x00504E88, 0x00504E9C) +
-    [(0x00504E54, 'held'), (0x00504E64, 'held'), (0x00504E84, 'failed')] + _runs(0x00504EC0, 0x00504EC0) +
+    # After the default shader's load (above, render_setup): with no boot record it finds nothing and the case faults
+    # at 0x00505130; with the region's record both sides stop past that read (0x00505134). Its .bch check (0x00504E48)
+    # runs once a case, with the type record's guard (0x00100174) not yet set, and the one resource it is given is the
+    # .bch factory's, so the type check passes.
+    _runs(0x0014BEB8, 0x0014C0AC) + _runs(0x00505134, 0x00505258) +
+    [(0x00504E54, 'held'), (0x00504E64, 'held'), (0x00504E9C, 'failed')] + _runs(0x00504EC0, 0x00504EC0) +
     # The render manager's command list (+0xB8), the only one the ported callers give, is never null; its records,
     # when there is no buffer, are made before it is cleared (with neither, 0x005FF938 faults first).
     [(0x005FF950, 'held'), (0x005FF7F8, 'held'), (0x005FF810, 'held')] + _runs(0x005FF9A8, 0x005FF9A8) +
@@ -2720,10 +2721,11 @@ def render_setup(c):
     # boot record the load gives nothing, and the original faults reading it (0x00505130); with the region's record
     # made as the start-up makes it (0x004ECBF4: the engine singleton, the console's settings, record 0), the file is
     # found in the record's archive and read, and both sides place, prepare and set up the .bch file's 60 shaders; it
-    # has no models, so create_ goes on past them (0x00234448, not ported).
+    # has no models or animations, so create_ runs to its end, and both sides stop past the read of its +0xC4
+    # (0x00505134: the uniform records and the LUT file's load are not ported).
     region = ['bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
     cases = [(NORMAL, base + ['rprep'], 'fault@505130'), (NORMAL, ['run', 'rtask 80000 0', 'rprep']),
-             (NORMAL, base + region + ['rprep'], 'notported@234448')]
+             (NORMAL, base + region + ['rprep'], 'notported@505134')]
     cases += [(NORMAL, base + ['rfill %x' % k, 'rprep']) for k in range(0, 0xC00, 0x40)]
     cases += [(NORMAL, base + ['rmk', 'rmk', 'rvp 6 1', 'rvp 9 0', 'rvp 6 0', 'rvp 9 1'])]
     cases += [(NORMAL, base + ['rpos %x' % p, 'rmk', 'rvp 6 0', 'rvp 9 1']) for p in range(0, 9)]

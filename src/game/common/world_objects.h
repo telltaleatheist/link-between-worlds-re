@@ -10,6 +10,9 @@
 namespace albw {
 
 class Actor;
+namespace display {
+class BchResource;
+}
 
 // 0x00120B44: the bit an event flag's id has in the flag array, through the game's table at 0x0069BC52 (read from the
 // player's code.bin; docs/saves.md, "The flag array"). Bit 0 is no flag.
@@ -86,6 +89,9 @@ struct Object0070C8E0 {
     Part40* m40 = nullptr;     // +0x40
     MapKind kinds[0x40];       // +0x44
     uint32_t m76A4[2] = {};    // +0x76A4: 64 flag bits (both words cleared at 0x004ABB04; +0x76AC is a list)
+    // +0x7728: a .bch resource the models' names are looked for in last, when 0x0070BC24 has none (0x00234610; what
+    // sets it is not checked)
+    display::BchResource* bch7728 = nullptr;
 
     // 0x00582260: the row `number` of the kind `kind`. A kind of 0x40 or more (unsigned) is read as 2, and a number
     // below 0 or not below the kind's +0x00 as 0; the first row when the number is not below the count. Null when

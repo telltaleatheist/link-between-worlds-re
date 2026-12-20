@@ -248,9 +248,9 @@ DEV_CASES = [
 ]
 DEV_STOPS = [
     # a .bch and a .ctpk from the dump through the 'any' device: read whole; the .bch is placed, prepared and set up
-    # (it has no shader records) and has no models, so create_ goes on past them (0x00234448, not ported); the .ctpk's
-    # parser (not ported) stops at once
-    (['run', 'fload b %s any r r 20 0 0 0' % BCH], 'notported@234448'),
+    # (it has no shader records) and has no models or animations, so create_ runs to its end; the .ctpk's parser (not
+    # ported) stops at once
+    (['run', 'fload b %s any r r 20 0 0 0' % BCH], None),
     (['run', 'fload c %s any r r 20 0 0 0' % CTPK], 'notported@23480c'),
     # a read through the main device, whose open, size, read and close ask its "ctr" device
     (['run', 'cload %s main 0 0 r 20 0' % BYAML], None),

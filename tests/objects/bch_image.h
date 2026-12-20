@@ -68,7 +68,7 @@ inline void writeBchPlaced(BlockImage& image, const albw::display::BchResource& 
     using namespace albw::display;
     const BlockImage::Writer w = image.block(dynamic_cast<const void*>(&bch));
     w.u32(0xC4, bch.h3d ? sead::Heap::address3ds(bch.h3d) : 0);
-    w.u32(0xE0, bch.mE0);
+    w.u32(0xE0, bch.fallback ? sead::Heap::address3dsOf(dynamic_cast<const void*>(bch.fallback)) : 0);
     if (bch.sectionsSet) {
         for (uint32_t i = 0; i < 8; ++i)
             w.u32(0xE4 + 4 * i, bch.sections[i].address3ds);
@@ -210,6 +210,34 @@ inline void writeBchSetUp(BlockImage& image, const albw::display::BchResource& b
         writeBchShader(image, bch, r);
     if (file)
         BlockImage::Writer(&image, sead::Heap::address3dsOf(file)).u8(0x40, file[0x40]);
+}
+
+// What 0x003FC460 writes into the file (0x0023437C's walk of the models): each word it bound, as its target's 3DS
+// address (0 for none), and each texture list 0x003FC354 wrote (its words, and the pointer and length after it when it
+// set the length).
+inline void writeBchModels(BlockImage& image, const albw::display::BchResource& bch) {
+    using namespace albw::display;
+    const H3dResource* h = bch.h3d;
+    if (!h)
+        return;
+    const BchPlace* s = bch.sections;
+    for (const BchBinding& b : h->bindings) {
+        const uint32_t to = b.file ? b.file->sections[b.place].address3ds + b.to.offset : 0;
+        BlockImage::Writer(&image, s[b.at.section].address3ds + b.at.offset).u32(0, to);
+    }
+    for (const BchTextureList& l : h->textureLists) {
+        const BchPlace& p = s[l.place];
+        BlockImage::Writer(&image, p.address3ds + l.offset).bytes(0, p.host + l.offset, 4 * l.words);
+        if (!l.lengthSet)
+            continue;
+        const BchRelocation* pointer = nullptr;
+        for (const BchRelocation& r : h->relocations)
+            if (r.at.section == l.at.section && r.at.offset == l.at.offset)
+                pointer = &r;
+        const BlockImage::Writer w(&image, s[l.at.section].address3ds + l.at.offset);
+        w.u32(0, pointer ? bchWord(s, *pointer) : 0);
+        w.u32(4, l.words);
+    }
 }
 
 }  // namespace objtest

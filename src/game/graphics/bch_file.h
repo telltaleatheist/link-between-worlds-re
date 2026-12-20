@@ -97,6 +97,30 @@ struct BchShaderSetUp {
     uint32_t words[3] = {};               // +0x0C, +0x14, +0x1C
 };
 
+struct H3dResource;
+
+// A pointer word of a model's records that 0x003FC460 wrote (a material's shader, LUT entries and textures), kept
+// beside the file as its relocated words are (#847): the word at `at` now names `to` in `file` (the file itself, or
+// one create_ looks in after it), whose bytes are at the place `place` (`to`'s section, or the commands as read for
+// type 3's when the commands moved); or, with no `file`, 0.
+struct BchBinding {
+    BchRef at;
+    const H3dResource* file = nullptr;
+    BchRef to;
+    uint8_t place = 0;
+};
+
+// Where 0x003FC354 wrote a material's texture commands over the file: the list's pointer word (`at`), the place and
+// offset written and the number of words, and whether the length after the pointer was set (with the pointer stored
+// back as it was).
+struct BchTextureList {
+    BchRef at;
+    uint8_t place = 0;
+    uint32_t offset = 0;
+    uint32_t words = 0;
+    bool lengthSet = false;
+};
+
 // The prepared file (0x34 bytes at BchResource +0xC4 on the 3DS, made in the load's heap; +0x20 to +0x30 cleared
 // there, the rest set by 0x003FCCF8 once the header passes its checks).
 struct H3dResource {
@@ -114,6 +138,8 @@ struct H3dResource {
     // The objects themselves: a native object holds host pointers and does not fit the original's 0x104 bytes, so
     // each is kept here and its place in block A is a number (#847).
     std::deque<BchShaderObject> objects;
+    std::vector<BchBinding> bindings;       // the words 0x003FC460 wrote, in its order (a word's last one holds)
+    std::vector<BchTextureList> textureLists;   // what 0x003FC354 wrote, in its order
 };
 
 // 0x003FCE5C's answer: the list's start (block A) and its error bits.
@@ -139,6 +165,23 @@ void setUpShaders(H3dResource& h3d, BchCursors& cursors);
 // 0x80000002 and 0x80000004 for a version other than 0x21, 0x80000008 for a file already prepared), then the
 // relocation and the shader set-up; the error bits, negative when it stopped.
 int32_t setUpBch(H3dResource* h3d, uint8_t* file, uint32_t fileSize, const BchPlace* sections);
+
+// 0x00564ABC: the number of the entry named `name` (`length` bytes) in one of the contents' sections of `h3d` (the
+// section's count at the contents' `countAt`, its name tree's pointer after it), or 0xFFFF.
+uint16_t findName(const H3dResource& h3d, uint32_t countAt, const char* name, uint32_t length);
+
+// 0x003FC460: the materials of the model the contents' word at `modelAt` points to (in `h3d`'s file), given what
+// their names name in `names` (the file itself, or one create_ looks in after it): each material's shader, its LUT
+// entries and its three textures, where the word is still 0; and, once it found a texture, its texture units'
+// commands written into its command list (0x003FC354; into the commands as read, `commandsRead`, when the commands
+// moved to VRAM). The error bits (bit 31 with each): 0x80000010 a shader not found, 0x80000020 a LUT table,
+// 0x80000008 a texture.
+uint32_t bindMaterials(H3dResource& h3d, BchRef modelAt, const H3dResource* names, const BchPlace& commandsRead,
+                       const BchPlace& commands);
+
+// Where entry `i` of one of the contents' lists is (the list's pointer at the contents' `listAt`: +0x00 the models,
+// +0x60, +0x6C and +0x78 the animations), the list read as create_ reads it (`faultAt`).
+BchRef bchEntryAt(const H3dResource& h3d, uint32_t listAt, uint32_t i, uint32_t faultAt);
 
 }  // namespace display
 }  // namespace albw
