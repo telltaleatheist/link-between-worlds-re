@@ -4,6 +4,7 @@ run as the original's own code and as ours through the state machine's world (te
 commands and this one:
 
     act18 NAME      the machine's action's vtable +0x18
+    interact NAME   kind 0's action button, 0x00348558, on the machine's action
 
 Each of states 0 to 10 is entered from Wait (the same kind: the action carries on) and from ShieldUp (kind 3: kind 0's
 action built anew)."""
@@ -121,7 +122,7 @@ def wait_frame_early(c):
                   'set M m7C 1\nret in54C9F0 1\nret in54D11C 1\nset Player m6A5 7F',
                   'set M m7C 1\nret in54C9F0 1\nret in54D108 1\nret in54D11C 1\nset Player m6B1 FF\nset Player m6A5 FF']:
         sm.run_case(c, setup.replace('\n', ', '), frame(setup, '9'))
-    sm.run_case(c, '0x00348558 answers', frame('ret helper 1'))
+    sm.run_case(c, '0x00348558 answers', frame('set Input m340 1\nret call552FC0 1\n' + FULL))
     sm.run_case(c, '0x002D55E8 answers', frame('ret call2D55E8 1'))
     sm.run_case(c, '+0x620, +0x58', frame('set Player m620 1\nset Buf m58 5\nset Buf m5C 9\nret call2D5A38 1'))
 
@@ -336,3 +337,152 @@ def wait_jump_sound(c):
     it, then SE_PL_JUMP made (0x00688F58) and played (0x004EBC10, 0x00150A84)."""
     sm.run_case(c, 'clear', enter('', '2'))
     sm.run_case(c, 'set', enter('block S58 Raw\nset Snd m58 @S58', '2'))
+
+
+# Kind 0's action button (0x00348558), run with `interact M` (or within the frame): the actors 0x004A8F40 finds (the
+# case's `ret hitCount`, `hitNode` and `hitId`) on the receiver at the Player's +0x608 with room for four, the world
+# [0x00709D28], the Player's +0x5F4, and the type objects at 0x00726A64 and 0x00726954 already made.
+IWORLD = FWORLD + '''block W Raw
+global 709D28 @W
+global 726A60 1
+global 726950 1
+block N HitNode 4
+block Ptrs Ptr 4
+set P608 m39C @Ptrs
+set P608 m278 2468
+block G5F4 P5F4
+set Player m5F4 @G5F4
+block Acts Actor 3
+set Act m2CC 77
+set N.0 m8 9
+set N.1 m8 A
+set M m28 33
+set M m30 30
+set M m34 34
+set M m38 38
+'''
+CAN = FULL + 'ret call552FC0 1 1 1 1\n'   # what a kind of flags 0 needs: +0x5B0 1.0, 0x00552FC0 1, +0x620 clear
+PRESS = 'set Input m340 1\n'
+
+
+def act(setup):
+    return IWORLD + setup + '\ninteract M\ndump\n'
+
+
+def found(kind, actor='@Act', node='N.0', hid='5'):   # one actor found in front, offering `kind`
+    return ('ret hitCount 1\nret hitNode @%s\nret hitId %s\nret actorById %s\nret actorType0 1\n'
+            'ret actorAction %X\n' % (node, hid, actor, kind))
+
+
+@test('link_wait_act_find', sources=SRC)
+def wait_act_find(c):
+    """0x00348558's search: 0x00361A20 (the old list let go to +0x3A0, 0x004A8F40 with the receiver's +0x374, +0x278
+    and +0xD4 and 0x2000, 0x0048C258 when more than one); each actor by 0x0052FBA0 and its type (0x00726A64), its
+    kind (vtable +0x4C, given the machine's +0x28) and 0x00553720; the line check (0x004A8030, mask 0x38, from half a
+    unit above Link to half a unit ahead) for kinds 1, 4, 5, 0xC, 0x14 and 0xB in room 0x10; the machine's +0x3C,
+    +0x20 and +0x24."""
+    sm.run_case(c, 'none', act(''))
+    sm.run_case(c, 'old list let go', act('set P608 m394 2\nset Ptrs.0 p @N.0\nset Ptrs.1 p @N.1\nset P608 m3A0 @N.3'))
+    sm.run_case(c, 'no actor', act('ret hitCount 1\nret hitNode @N.0\nret hitId 5'))
+    sm.run_case(c, 'not the type', act('ret hitCount 1\nret hitNode @N.0\nret hitId 5\nret actorById @Act\n'
+                                       'ret actorType0 0'))
+    for k in [0, 2, 3, 0x17, 0x1B]:
+        sm.run_case(c, 'kind %X' % k, act(found(k) + CAN))
+        sm.run_case(c, 'kind %X, cannot' % k, act(found(k) + FULL))
+    for k in [1, 4, 5, 0xC, 0x14]:
+        for hit in ['0', '1']:
+            sm.run_case(c, 'kind %X, line %s' % (k, hit), act(
+                found(k) + CAN + 'set Player m3D0 f:1\nset Player m3D4 f:2\nset Player m3D8 f:-3\nset Player m3E8 '
+                '40000000\nret facing 3F000000 3E800000 BF000000\nret call4A8030 %s' % hit))
+    for room in ['10', '3', '90']:
+        sm.run_case(c, 'kind B, room %s' % room, act(found(0xB) + CAN + 'set Room m18 %s' % room))
+    sm.run_case(c, 'kind B, room 10, a wall', act(found(0xB) + CAN + 'set Room m18 10\nret call4A8030 1'))
+    two = ('ret hitCount 2\nret hitNode @N.0 @N.1\nret hitId 5 6\nret actorById @Act @Acts.1\nret actorType0 1 1\n'
+           'set Acts.1 m2CC 88\n')
+    sm.run_case(c, 'two, the first taken', act(two + 'ret actorAction 2 3\n' + CAN))
+    sm.run_case(c, 'two, the first cannot', act(two + 'ret actorAction 0 3\n' + CAN))
+    sm.run_case(c, 'two, the first behind a wall', act(two + 'ret actorAction 4 3\nret call4A8030 1\n' + CAN))
+    sm.run_case(c, 'two, the first no actor', act(two.replace('@Act @Acts.1', '0 @Acts.1') + 'ret actorAction 3\n'
+                                                  + CAN))
+    sm.run_case(c, 'two, neither', act(two + 'ret actorAction 0 0\n' + CAN))
+
+
+@test('link_wait_act_can', sources=SRC)
+def wait_act_can(c):
+    """0x00553720 for each kind the switch knows, through an actor offering it: 0 never; 8 and 9 by 0x0052E620 and
+    0x0052E83C; the rest by the Player's +0x5B0 (1.0 as a word), 0x00552FC0 (1 or not) and the Player's +0x620, as
+    the words at 0x00710E10 say (7: 0x18, the rest 0)."""
+    for k in range(0x1C):
+        for full in ['', FULL]:
+            for fc in ['0', '1', '2']:
+                for carry in ['', 'set Player m620 1\n']:
+                    sm.run_case(c, 'kind %X, %s %s %s' % (k, bool(full), fc, bool(carry)), act(
+                        found(k) + full + carry + 'ret call552FC0 %s\nret call52E620 %s\nret call52E83C %s'
+                        % (fc, fc, fc)))
+
+
+@test('link_wait_act_fallback', sources=SRC)
+def wait_act_fallback(c):
+    """0x00348558 with no actor taken: Throw's kind 7 when it can be; else 8 when 0x0052E620 says so, by 0x00362104's
+    answer (the receiver's +0x384, +0x278, +0x130, its +0x5D2) and the Player's +0x5F4 +0x3B64 against the way Link
+    faces (below -0.8, compared as a word); else 9 by 0x0052E83C. With kind 0x17 taken, 8 or 9 the same way."""
+    sm.run_case(c, '7', act(FULL + 'set Player m620 1'))
+    sm.run_case(c, '9', act('ret call52E83C 1'))
+    for ahead in ['0', '1', 'FF', '2']:
+        for v, label in [('f:0 f:0 f:0', 'zero'), ('f:-1 f:5 f:0', 'behind'), ('f:-0.8 f:0 f:0', '-0.8'),
+                         ('f:0.5 f:nan f:0', 'NaN'), ('f:-1 f:inf f:0', 'inf')]:
+            x, y, z = v.split()
+            sm.run_case(c, '8, %s, %s' % (ahead, label), act(
+                'ret call52E620 1\nret m5D2 0 %s\nret facing 3F800000 0 0\nset G5F4 m3B64 %s\nset G5F4 m3B68 %s\n'
+                'set G5F4 m3B6C %s' % (ahead, x, y, z)))
+    sm.run_case(c, '8, 9', act('ret call52E620 1\nret m5D2 0 2\nret call52E83C 1'))
+    sm.run_case(c, '8, found', act('ret call52E620 1\nret m5D2 0 0\nret hitCount 0 1\nret hitNode @N.1\nret hitId 7'))
+    sm.run_case(c, '17, 8', act(found(0x17) + CAN + 'ret call52E620 1'))
+    sm.run_case(c, '17, 9', act(found(0x17) + CAN + 'ret call52E83C 1'))
+    sm.run_case(c, '17', act(found(0x17) + CAN))
+
+
+@test('link_wait_act_button', sources=SRC)
+def wait_act_button(c):
+    """0x00348558's button (bit 0 of the input word): nothing without it; with it, the state each kind asks for and
+    what goes with it (the actor's number, the machine's +0x28 to +0x3C), the doors by 0x00726954 and 0x0054A588,
+    the gauge (the +0x5F8 part's +0x10 above 0, 0x005462EC), 0x001DCE44, the sounds (0x004EBA20 setting the sound
+    object's +0x7C), the telephone kinds 0x118 and 0x119, kind 0x11's actor (vtable +0x50) and the stick; and "no"
+    when nothing was asked, nothing was taken and +0x5B0 is not 1.0."""
+    sm.run_case(c, 'not pressed', act(found(4) + CAN))
+    sm.run_case(c, '0, grab', act(PRESS + CAN))
+    sm.run_case(c, '0, no', act(PRESS))
+    sm.run_case(c, '0, 1.0', act(PRESS + FULL))
+    for k in [1, 3, 4, 5, 6, 0xA, 0xB, 0xC, 0xD, 0xE, 0xF, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B]:
+        sm.run_case(c, 'kind %X' % k, act(PRESS + found(k) + CAN))
+        sm.run_case(c, 'kind %X, not 1.0' % k, act(PRESS + found(k) + 'ret call552FC0 1').replace(
+            'ret actorAction', 'set Player m5B0 3F800001\nret actorAction'))
+    sm.run_case(c, 'kind 7', act(PRESS + found(7) + FULL + 'set Player m620 1'))
+    for r in ['0', '1']:
+        sm.run_case(c, 'kind 9, %s' % r, act(PRESS + found(9) + 'ret call52E83C 1\nret call1DCE44 %s' % r))
+        for g in ['f:600', 'f:0', 'f:-1', 'f:nan', '1', '80000001']:   # 1 and 80000001: denormals, as 0 here
+            sm.run_case(c, 'kind 8, %s, %s' % (g, r), act(
+                PRESS + found(8) + 'part Gauge 5F8 @Player\nset Player m5F8 @Gauge\nset Gauge m10 %s\nret call52E620 1\n'
+                'ret call1DCE44 %s' % (g, r)))
+        sm.run_case(c, 'kind 8, empty, grab %s' % r, act(
+            PRESS + found(8) + 'part Gauge 5F8 @Player\nset Player m5F8 @Gauge\nset Gauge m10 f:0\nret call52E620 1\n'
+            + FULL + 'ret call552FC0 %s' % r))
+    for setup in ['', 'ret actorById 0', 'ret actorType0 0',
+                  'set Acts.1 m4A9 0\nret call588BF0 1', 'set Acts.1 m4A9 0\nret call588BF0 0',
+                  'set Acts.1 m4A9 1\nret call588BF0 0', 'set Acts.1 m4A9 1\nret call588BF0 1',
+                  'set Acts.1 m4A9 2']:
+        sm.run_case(c, 'kind 2, door %s' % setup.replace('\n', ', '), act(
+            PRESS + found(2) + CAN + setup.replace('ret actorType0 0', 'ret actorById @Acts.1\nret actorType0 0')
+            if setup.startswith('ret actor') else PRESS + found(2) + CAN + 'ret actorById @Acts.1\nret actorType0 1\n' + setup))
+    for kinds in ['118', '119', '117 118', '117 119', '120 121']:
+        sm.run_case(c, 'kind 10, actor kinds %s' % kinds, act(
+            PRESS + found(0x10) + CAN + 'ret actorById @Acts.1\nret call588BE4 %s' % kinds))
+    sm.run_case(c, 'kind 10, no actor', act(PRESS + found(0x10) + CAN))
+    for setup in ['', 'ret actorById @Acts.1\nret actorType0 0',
+                  'ret actorById @Acts.1\nret actorType0 1\nret actor50 1',
+                  'ret actorById @Acts.1\nret actorType0 1',
+                  'ret actorById @Acts.1\nret actorType0 1\nset Sword m24 0',
+                  'ret actorById @Acts.1\nret actorType0 1\nset Sword m24 f:nan',
+                  'ret actorById @Acts.1\nret actorType0 1\nset Sword m24 f:-1']:
+        sm.run_case(c, 'kind 11, %s' % setup.replace('\n', ', '), act(PRESS + found(0x11) + CAN + setup))
+    sm.run_case(c, 'through the frame', IWORLD + PRESS + found(0xB) + CAN + '\nframe M 0 0\ndump\n')

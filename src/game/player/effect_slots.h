@@ -127,7 +127,10 @@ struct AnimRate {
 };
 
 class StateMachine;
+class PlayerPart5F8;
 class PlayerPart5FC;
+struct HitReceiver;
+struct Player5F4;
 
 // One of the two animation channels of the Player's +0x600 object (at its +0x3C and +0x5C): the state machine's
 // change of state starts Link's animations on them (0x0028D580). Their first word is the state machine.
@@ -192,11 +195,12 @@ struct Player {
     float m59C[4] = {};           // +0x59C: a speed (each state action keeps a pointer to it)
     uint8_t m5AC[4] = {};         // +0x5AC: each state action keeps a pointer to it
     uint32_t m5B0 = 0;            // +0x5B0: a float, compared with 1.0 as a word
-    void* m5F8 = nullptr;         // +0x5F8: what kind 0's item checks are given
+    Player5F4* m5F4 = nullptr;    // +0x5F4
+    PlayerPart5F8* m5F8 = nullptr;   // +0x5F8: what kind 0's item checks are given (its +0x10)
     PlayerPart5FC* m5FC = nullptr;   // +0x5FC
     Model* model = nullptr;       // +0x600
     Player604* m604 = nullptr;    // +0x604
-    void* m608 = nullptr;         // +0x608
+    HitReceiver* m608 = nullptr;  // +0x608
     Player614* m614 = nullptr;    // +0x614
     uint32_t m620 = 0;            // +0x620: an actor's number
     uint32_t m624 = 0;            // +0x624: another actor's number

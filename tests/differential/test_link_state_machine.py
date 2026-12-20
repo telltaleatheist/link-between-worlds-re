@@ -54,21 +54,27 @@ def kinds():
 
 H.add_type('Model2', 0x100, {'m3C': (0x3C, 'p'), 'm50': (0x50, 'h'), 'm52': (0x52, 'h'), 'm5C': (0x5C, 'p'),
                              'mC8': (0xC8, 'b'), 'mFC': (0xFC, 'f')})
-H.add_type('Actor', 0x60, {'m50': (0x50, 'u')})   # its vtable at +0, written by c_block
+H.add_type('Actor', 0x4AC, {'m50': (0x50, 'u'), 'm2CC': (0x2CC, 'u'), 'm4A9': (0x4A9, 'b')})   # its vtable at +0, written by c_block
 H.add_type('P604', 0x530, {'m16B': (0x16B, 'b'), 'm170': (0x170, 'f'), 'm174': (0x174, 'f'), 'm178': (0x178, 'f'),
                            'm328': (0x328, 'u'), 'm33C': (0x33C, 'b'), 'm4B8': (0x4B8, 'b'),
                            'm4F4': (0x4F4, 'f'), 'm4F8': (0x4F8, 'u'), 'm510': (0x510, 'f'), 'm514': (0x514, 'f'),
                            'm518': (0x518, 'f'), 'm528': (0x528, 'b'), 'm52B': (0x52B, 'b')})
-H.add_type('Sound', 0x60, {'m58': (0x58, 'p')})
+H.add_type('Sound', 0x80, {'m58': (0x58, 'p'), 'm7C': (0x7C, 'b')})
+H.add_type('HitNode', 0xC, {'m0': (0, '-'), 'm8': (8, 'u')})
+H.add_type('Ptr', 4, {'p': (0, 'p')})
+H.add_type('P5F4', 0x3B70, {'m3B64': (0x3B64, 'f'), 'm3B68': (0x3B68, 'f'), 'm3B6C': (0x3B6C, 'f')})
 H.add_type('Item', 8, {'m7': (7, 'b')})
 H.add_type('Obj70BB18', 0xFAC, {'mFAA': (0xFAA, 'b')})
 H.add_type('Game', 0x3DBCC, {'m3DBC0': (0x3DBC0, 'p'), 'm3DBC8': (0x3DBC8, 'p')})
 H.add_type('Hit', 0x18, {'m0': (0, 'b'), 'm1': (1, 'b'), 'kind': (2, 'b'), 'm3': (3, 'b'), 'm10': (0x10, 'h'),
                          'm14': (0x14, 'f')})
-H.add_type('Hits', 0x374, dict([('m%X' % (0x340 + 4 * i), (0x340 + 4 * i, 'f')) for i in range(3)] +
+H.add_type('Hits', 0x5D4, dict([('m%X' % (0x340 + 4 * i), (0x340 + 4 * i, 'f')) for i in range(3)] +
                                [('m34C', (0x34C, 'u')), ('m350', (0x350, 'p'))] +
                                [('m%X' % (0x354 + 4 * i), (0x354 + 4 * i, 'f')) for i in range(6)] +
-                               [('m370', (0x370, 'u'))]))
+                               [('m370', (0x370, 'u')), ('mD4', (0xD4, '-')), ('m130', (0x130, '-')),
+                                ('m278', (0x278, 'u')), ('m374', (0x374, '-')), ('m384', (0x384, '-')),
+                                ('m394', (0x394, 'u')), ('m39C', (0x39C, 'p')), ('m3A0', (0x3A0, 'p')),
+                                ('m5D2', (0x5D2, 'b'))]))
 H.add_type('Room', 0x20, {'m18': (0x18, 'b')})
 H.add_type('Part70', 0x84, {'m7C': (0x7C, 'b')})
 H.add_type('ObjD4', 0x30, {'m2E': (0x2E, 'h')})
@@ -96,7 +102,8 @@ def _record(base, at):
 
 H.add_type('Machine', 0x17C, dict(
     [('player', (0x10, 'p')), ('m14', (0x14, 'p')), ('model', (0x18, 'p')), ('m1C', (0x1C, 'p')), ('m20', (0x20, 'b')),
-     ('m24', (0x24, 'u')), ('m28', (0x28, 'u')), ('m2C', (0x2C, 'u')), ('m3C', (0x3C, 'u')), ('previous', (0x40, 'h')),
+     ('m24', (0x24, 'u')), ('m28', (0x28, 'u')), ('m2C', (0x2C, 'u')), ('m30', (0x30, 'u')), ('m34', (0x34, 'u')),
+     ('m38', (0x38, 'u')), ('m3C', (0x3C, 'u')), ('previous', (0x40, 'h')),
      ('current', (0x42, 'h')), ('frames', (0x44, 'u')), ('m4C', (0x4C, 'p')), ('m50', (0x50, 'p')),
      ('m54', (0x54, 'p')), ('m58', (0x58, 'p')), ('m5C', (0x5C, 'u'))] +
     [('part%d' % i, (0x60 + 4 * i, 'p')) for i in range(7)] +
@@ -204,6 +211,38 @@ def _float_fill(key):   # a float answered in s0: the case's `ret KEY`
     return fill
 
 
+def _hit_query_args(w, regs):   # 0x004A8F40's query (0x00361A20 and 0x00362104)
+    q = regs[1]
+    u = lambda o: w.o.read_u32(q + o)
+    return [w.name_of(regs[0]), '%X' % u(0), w.name_of(u(4)), '%X' % u(8), '%X' % u(0xC), '%X' % (u(0x10) & 0xFFFF),
+            '%X' % u(0x14), '%X' % u(0x18), w.name_of(u(0x1C)), '%X' % w.o.read(q + 0x20, 1)[0], '%X' % regs[2]]
+
+
+def _hit_query_fill(w, regs):   # the case's `ret hitCount` nodes (`ret hitNode`, each `ret hitId`) added to the list
+    q = regs[1]
+    m04 = w.o.read_u32(q + 4)
+    r = m04 - 0x374 if w.o.read_u32(q + 0x1C) - m04 == 0xD4 - 0x374 else m04 - 0x384
+    pop = lambda key: w.rets.get(key, []).pop(0) if w.rets.get(key) else '0'
+    for _ in range(int(pop('hitCount'), 16)):
+        node = w.addr(pop('hitNode'))
+        w.o.write(node, struct.pack('<I', int(pop('hitId'), 16)))
+        n = w.o.read_u32(r + 0x394)
+        w.o.write(w.o.read_u32(r + 0x39C) + 4 * n, struct.pack('<I', node))
+        w.o.write(r + 0x394, struct.pack('<I', n + 1))
+    if w.rets.get('m5D2'):
+        w.o.write(r + 0x5D2, bytes([int(pop('m5D2'), 16) & 0xFF]))
+
+
+def _line_query_args(w, regs):   # 0x004A8030's query (0x00348558's line check)
+    q = regs[1]
+    u = lambda o: w.o.read_u32(q + o)
+    vec = lambda a: ','.join('%X' % w.o.read_u32(a + 4 * i) for i in range(3))
+    b = w.o.read(q + 0x28, 2)
+    return [w.name_of(regs[0]), '%X' % u(0), '%X' % u(4), '%X' % u(8), '%X' % u(0xC), '%X' % (u(0x10) & 0xFFFF),
+            '%X' % u(0x14), '%X' % u(0x18), vec(u(0x1C)), vec(u(0x20)), '%X' % u(0x24), '%X' % b[0], '%X' % b[1],
+            '%X' % u(0x2C), vec(q + 0x30), '%X' % regs[2]]
+
+
 def _rate_fill(w, regs):
     bits = struct.unpack('<I', struct.pack('<f', w.rates.pop(0)))[0] if w.rates else 0
     w.o.uc.reg_write(A.UC_ARM_REG_S0, bits)
@@ -258,7 +297,6 @@ STUBS.update({
     0x0028D700: H.Stub('call28D700', lambda w, r: [w.name_of(r[0]), _s(w, A.UC_ARM_REG_S0), _s(w, A.UC_ARM_REG_S1)]),
     0x0029218C: H.Stub('call29218C', 'piiii'),
     # kind 0's frame (ALBW-227)
-    0x00348558: H.Stub('helper', lambda w, r: ['348558']),
     0x0054CCD0: H.Stub('in54CCD0', 'pi'),
     0x0054C998: H.Stub('call54C998', 'pi'),
     0x001DDAF0: H.Stub('item', 'pi'),
@@ -292,6 +330,15 @@ STUBS.update({
     0x0053EE30: H.Stub('call53EE30', 'p', fill=_float_fill('animEnd')),
     0x0028D7A4: H.Stub('call28D7A4', lambda w, r: [w.name_of(r[0]), _s(w, A.UC_ARM_REG_S0)]),
     0x002900EC: H.Stub('call2900EC', 'pi', fill=_float_fill('speed')),
+    # kind 0's action button (ALBW-229)
+    0x004A8F40: H.Stub('call4A8F40', _hit_query_args, fill=_hit_query_fill),
+    0x0048C258: H.Stub('sortHits', 'pi'),
+    0x004A8030: H.Stub('call4A8030', _line_query_args),
+    0x0052E620: H.Stub('call52E620', 'pi'),
+    0x0052E83C: H.Stub('call52E83C', 'p'),
+    0x00588BF0: H.Stub('call588BF0', 'pi'),
+    0x001DCE44: H.Stub('call1DCE44', 'pii'),
+    0x004EAF8C: H.Stub('call4EAF8C', 'psi'),
 })
 # the +0x5FC part's checks that take only the part, and the checks of the Player's +0x5F8, each by its address
 for _a in (0x0054C984, 0x0054C9CC, 0x0054C9F0, 0x0054CA0C, 0x0054CA88, 0x0054CB5C, 0x0054CB88, 0x0054CC00,
@@ -327,11 +374,17 @@ class MachineWorld(parts.PartsWorld):
         self.is_rate = arm_original.original().stub([0xE12FFF1E], slot=10)
         self.rate_fn = arm_original.original().stub([0xE12FFF1E], slot=11)
         self.is_type = arm_original.original().stub([0xE12FFF1E], slot=13)
-        stubs[self.is_rate] = H.Stub('actorType0', 'p')
+        self.action_fn = arm_original.original().stub([0xE12FFF1E], slot=14)
+        self.call50_fn = arm_original.original().stub([0xE12FFF1E], slot=15)
+        stubs[self.is_rate] = H.Stub('actorType0', 'pp')
+        stubs[self.action_fn] = H.Stub('actorAction', 'pp')
+        stubs[self.call50_fn] = H.Stub('actor50', lambda w, r: [w.name_of(r[0])] + ['%X' % w.o.read_u32(r[1] + o) for o in (0, 4, 0x14)])
         stubs[self.is_type] = H.Stub('isType', _type_args)
         stubs[self.rate_fn] = H.Stub('actorRate', 'p', fill=_rate_fill)
         self.rates = []
         super().__init__(stubs)
+        # sead's Vector3f::ey, as its static initializer leaves it (0x00348558 reads it)
+        self.o.write(0x007A923C, struct.pack('<3f', 0.0, 1.0, 0.0))
         # each kind's constructor, past its trace, runs as the action base (0x002D5C70) and then sets its own vtable:
         # its own fields are the kind's story, not the machine's
         self.finish = self.o.stub([0xE59F1004, 0xE5801000, 0xE59FF000, 0, 0], slot=12)
@@ -349,11 +402,12 @@ class MachineWorld(parts.PartsWorld):
 
     def c_block(self, name, t, n='1'):
         super().c_block(name, t, n)
-        if t == 'Actor':   # its vtable: +0x00 and +0x08 type checks, +0x60 the rate
+        if t == 'Actor':   # its vtable: +0x00 and +0x08 type checks, +0x4C and +0x50 the action button's, +0x60 the rate
             vt = self.o.alloc(0x64, 8)
-            self.o.write(vt, struct.pack('<III', self.is_rate, 0, self.is_type) + bytes(0x54) +
-                         struct.pack('<I', self.rate_fn))
-            self.o.write(self.blocks[name][0], struct.pack('<I', vt))
+            self.o.write(vt, struct.pack('<III', self.is_rate, 0, self.is_type) + bytes(0x40) +
+                         struct.pack('<II', self.action_fn, self.call50_fn) + bytes(0xC) + struct.pack('<I', self.rate_fn))
+            for i in range(int(n)):
+                self.o.write(self.blocks[name][0] + i * H.TYPES[t][0], struct.pack('<I', vt))
 
     def c_global(self, at, ref):
         self.o.write(int(at, 16), struct.pack('<I', self.addr(ref)))
@@ -386,6 +440,10 @@ class MachineWorld(parts.PartsWorld):
 
     def c_change(self, name):
         self.out.append('R %X' % self.o.call(0x002908B8, [self.blocks[name][0]])[0])
+
+    def c_interact(self, name):   # kind 0's action button, 0x00348558
+        buf = self.word(self.blocks[name][0] + 0x48)
+        self.out.append('R %X' % self.o.call(0x00348558, [buf])[0])
 
     def c_act18(self, name):   # the action's vtable +0x18
         buf = self.word(self.blocks[name][0] + 0x48)
@@ -424,7 +482,7 @@ block Input Input
 block Player Player
 block Mdl Model2
 block Gnd P604
-block P608 Word
+block P608 Hits
 block Game Game
 block Snd Sound
 global 706E20 @Game

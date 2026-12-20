@@ -10324,7 +10324,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00347F08	32	honest	src/work7/gpt26/func_00347F08.cpp	player	sandwich: 2 unlabelled between 00347D08 and 00347FE8				layout		
 00347F28	192	no_source		player	sandwich: 2 unlabelled between 00347D08 and 00347FE8						
 00347FE8	1392	unmatched		player	vtable: 3 labelled in its table(s) agree	src/game/player/action_wait.cpp albw::player::WaitAction::enter	link_wait_enter, link_wait_jump, link_wait_jump_sound				
-00348558	3060	unmatched		player	string: SE_PL_OPEN_DOOR_NG_HOUSE (1)						
+00348558	3060	unmatched		player	string: SE_PL_OPEN_DOOR_NG_HOUSE (1)	src/game/player/action_wait.cpp albw::player::WaitAction::interact	link_wait_act_find, link_wait_act_can, link_wait_act_fallback, link_wait_act_button, link_wait_frame_early				
 0034914C	68	honest	src/work7/ds4/f_34914C.cpp	player	vtable: 4 labelled in its table(s) agree	src/game/player/action_wait.cpp albw::player::WaitAction::slot18	link_wait_act18		layout		
 00349190	132	honest	src/work7/ds4/f_349190.cpp	player	sandwich: 1 unlabelled between 0034914C and 00349214	src/game/player/action_wait.cpp albw::player::WaitAction::requestJump	link_wait_frame_states		layout		
 00349214	7500	unmatched		player	string: SE_PL_Glasses_OFF (3)	src/game/player/action_wait.cpp albw::player::WaitAction::frame, WaitAction::items	link_wait_frame_early, link_wait_frame_items, link_wait_frame_buttons, link_wait_frame_states, link_machine_update, link_machine_hits				
@@ -10679,12 +10679,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003617B0	352	unmatched		player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C						
 00361910	228	unmatched		player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C						
 003619F4	44	honest	src/work7/gpt26/func_003619F4.cpp	player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C				layout		
-00361A20	228	unmatched		player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C						
+00361A20	228	unmatched		player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C	src/game/player/action_wait.cpp albw::player::findInFront	link_wait_act_find, link_wait_act_fallback				
 00361B04	232	unmatched		player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C						
 00361BEC	72	honest	src/work7/ds4/f_361BEC.cpp	player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C				layout		
 00361C34	880	unmatched		player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C						
 00361FA4	352	unmatched		player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C						
-00362104	148	unmatched		player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C						
+00362104	148	unmatched		player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C	src/game/player/action_wait.cpp albw::player::check362104	link_wait_act_fallback				
 00362198	592	honest	src/work8/lead/matched_1020/00362198.cpp	player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C				layout		
 003623E8	16	honest	src/work7/gpt18/func_003623E8.cpp	player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C	src/work7/gpt18/func_003623E8.cpp (upstream source, built natively)	upstream_player_2		free		
 003623F8	1040	unmatched		player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C						
@@ -17748,7 +17748,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EB908	104	unmatched		player	sandwich: 7 unlabelled between 004EB78C and 004EBA34	src/game/sound/music_machine3_frames.cpp SoundSystem::playRoomMusicFor	startup_sound_commands				
 004EB970	132	honest	src/work8/lead/matched_1020/004EB970_replace_pragma1126.c	player	sandwich: 7 unlabelled between 004EB78C and 004EBA34	src/game/sound/music_machine2.cpp SoundSystem::raisePlayerVolumes	startup_sound_commands		casts		
 004EB9F4	44	honest	src/work7/gpt28/func_004EB9F4.cpp	player	sandwich: 7 unlabelled between 004EB78C and 004EBA34				layout		
-004EBA20	12	honest	src/work5/templater/gen/func_004EBA20.cpp	player	sandwich: 7 unlabelled between 004EB78C and 004EBA34	src/work5/templater/gen/func_004EBA20.cpp (upstream source, built natively)	upstream_player_5		free		
+004EBA20	12	honest	src/work5/templater/gen/func_004EBA20.cpp	player	sandwich: 7 unlabelled between 004EB78C and 004EBA34	src/work5/templater/gen/func_004EBA20.cpp (upstream source, built natively); src/game/player/action_wait.cpp albw::player::setSound7C	upstream_player_5, link_wait_act_button		free		
 004EBA2C	8	honest	src/work5/templater/gen/func_004EBA2C.cpp	player	sandwich: 7 unlabelled between 004EB78C and 004EBA34				layout		
 004EBA34	100	unmatched		player	string: SE_PL_SWORD_PUT_IN (1)						
 004EBA98	144	unmatched		player	string: SE_PL_Sword_SWING (1)						
@@ -19590,7 +19590,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00546264	72	honest	src/work8/lead/matched_1020/00546264_replace_searcher.cpp	unknown	no evidence				free		
 005462AC	32	honest	src/work7/gpt21/func_005462AC.cpp	unknown	no evidence				free		
 005462CC	32	honest	src/work7/gpt21/func_005462CC.cpp	unknown	no evidence				free		
-005462EC	32	honest	src/work7/gpt21/func_005462EC.cpp	unknown	no evidence				free		
+005462EC	32	honest	src/work7/gpt21/func_005462EC.cpp	unknown	no evidence	src/game/player/action_wait.cpp albw::player::aboveZero	link_wait_act_button		free		
 0054630C	32	honest	src/work7/gpt21/func_0054630C.cpp	unknown	no evidence				free		
 0054632C	32	honest	src/work7/gpt21/func_0054632C.cpp	unknown	no evidence				free		
 0054634C	32	honest	src/work7/gpt21/func_0054634C.cpp	unknown	no evidence				free		
@@ -19714,7 +19714,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0054A09C	340	honest	src/work7/ds7/chain4base.cpp	enemies	sandwich-wide: 29 unlabelled between 00549010 and 0054A5E4				layout		
 0054A1F0	420	honest	src/work7/ds7/chain5base.cpp	enemies	sandwich-wide: 29 unlabelled between 00549010 and 0054A5E4				layout		
 0054A394	500	honest	src/work7/ds7/chain6base.cpp	enemies	sandwich-wide: 29 unlabelled between 00549010 and 0054A5E4				layout		
-0054A588	92	honest	src/work8/H9/func_0054A588.cpp	enemies	sandwich-wide: 29 unlabelled between 00549010 and 0054A5E4				free		
+0054A588	92	honest	src/work8/H9/func_0054A588.cpp	enemies	sandwich-wide: 29 unlabelled between 00549010 and 0054A5E4	src/game/player/action_wait.cpp albw::player::check54A588	link_wait_act_button		free		
 0054A5E4	96	honest	src/work8/lead/matched_1020/0054A5E4_replace_pragma1126.c	enemies	vtable: 15 labelled in its table(s) agree				casts		
 0054A644	96	honest	src/work8/lead/matched_1020/0054A644_replace_gnu_p2_00628810.cpp	unknown	no evidence				layout		
 0054A6A4	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
@@ -19942,7 +19942,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00553584	36	honest	src/work7/gpt21/func_00553584.cpp	player	vtable: 5 labelled in its table(s) agree				layout		
 005535A8	180	honest	src/work7/ds7/chain2base.cpp	player	sandwich: 1 unlabelled between 00553584 and 0055365C				layout		
 0055365C	196	honest	src/work8/lead/matched_1020/0055365C_replace_pragma1126.c	player	vtable: 5 labelled in its table(s) agree				casts		
-00553720	256	unmatched		player	sandwich: 2 unlabelled between 0055365C and 005538D4						
+00553720	256	unmatched		player	sandwich: 2 unlabelled between 0055365C and 005538D4	src/game/player/action_wait.cpp albw::player::canAct	link_wait_act_can, link_wait_act_find, link_wait_act_button				
 00553820	180	honest	src/work7/ds7/chain2base.cpp	player	sandwich: 2 unlabelled between 0055365C and 005538D4				layout		
 005538D4	72	honest	src/work8/H10/func_005538D4.cpp	player	vtable: 5 labelled in its table(s) agree				layout		
 0055391C	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		

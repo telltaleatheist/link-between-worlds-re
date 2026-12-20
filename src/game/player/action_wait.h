@@ -13,6 +13,8 @@ namespace player {
 
 class StateMachineHost;
 struct SoundObject711F50;
+struct FoundActor;
+class PlayerPart5F8;
 
 class WaitAction : public StateAction {
 public:
@@ -26,15 +28,19 @@ public:
     // 0x00347FE8 (vtable +0x10): the state entered. Jump and KokkoJump turn the jump's way to the nearest eighth and
     // pick its speed by 0x005468EC's answers; the hammer jumps go the way their asker gives.
     void enter(const StateChange& change);
-    // 0x00349214 (vtable +0x14): each frame. With `flag` clear, in Wait, Move, DashStagger or IceStagger, the items
-    // and their buttons may ask for another state first (0x00348558, a stand-in, comes between); then the state's
-    // own step: turning, walking, the jump, the landings and the falls.
+    // 0x00349214 (vtable +0x14): each frame. With `flag` clear, in Wait, Move, DashStagger or IceStagger, the items,
+    // the action button and the item buttons may ask for another state first; then the state's own step: turning,
+    // walking, the jump, the landings and the falls.
     void frame(int16_t state, uint32_t flag);
     // 0x00349190 (only the frame calls it): Jump, or KokkoJump when the actor at the Player's +0x620 is of kind 0x71
     // or 0x72 (the words at 0x00693224 and 0x00693228) by 0x00588BE4.
     void requestJump();
     // 0x0034934C to 0x0034A4E8, the frame's items and buttons: true when the frame ends there.
     bool items();
+    // 0x00348558 (only the frame calls it): the action button. What is in front of Link (0x00361A20) and what each
+    // actor offers (its vtable +0x4C) pick the machine's +0x20; the button (bit 0 of the input word) asks for its
+    // state: grabbing, lifting, throwing, doors, talking, reading, pulling, being taken along. True when asked.
+    bool interact();
     // vtable +0x20: the base's (0x002D5AD8), which does nothing.
     void hit() {}
     // 0x0034914C (vtable +0x18): when +0x74 is set, 0x0029218C on the machine with +0x78 and +0x7C, then they are
@@ -62,6 +68,22 @@ float steer(StateAction& action, float scale);
 
 // 0x004EAA98 (only kind 0's enter calls it): the jump's sounds on the sound object at [0x00711F50].
 void jumpSound(StateMachineHost& host, SoundObject711F50* sound);
+// The functions only 0x00348558 calls (docs/link.md, "The action button"); 0x00361A20 and 0x00362104 sit among the
+// +0x608 object's functions, 0x005462EC among the item checks.
+// 0x00553720: whether kind `kind` can be done now: 8 and 9 by 0x0052E620 and 0x0052E83C, the rest by the Player's
+// +0x5B0, 0x00552FC0 and the Player's +0x620 as the kind's flags say.
+bool canAct(StateAction& action, uint32_t kind);
+// 0x00361A20: the actors in front of Link, found again by 0x004A8F40 into the receiver's +0x394 (the old ones let go
+// to +0x3A0 first) and put in order when more than one; true when any.
+bool findInFront(StateMachineHost& host, HitReceiver& receiver);
+// 0x00362104: the receiver's +0x5D2 cleared, 0x004A8F40 asked with its +0x384 and +0x130, and +0x5D2 answered.
+int32_t check362104(StateMachineHost& host, HitReceiver& receiver);
+// 0x0054A588: the actor's +0x4A9 against 0x00588BF0's answer: 0 and yes, or 1 and no.
+bool check54A588(StateMachineHost& host, FoundActor* actor);
+// 0x005462EC: the +0x5F8 part's +0x10 above 0 (NaN is not).
+bool aboveZero(const PlayerPart5F8* part);
+// 0x004EBA20: the sound object's +0x7C set.
+void setSound7C(SoundObject711F50* sound);
 
 }  // namespace player
 }  // namespace albw

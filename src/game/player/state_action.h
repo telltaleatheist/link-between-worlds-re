@@ -13,6 +13,7 @@ namespace albw {
 namespace player {
 
 class StateMachine;
+struct HitReceiver;
 
 // The 32 bytes that come with a request (an action's +0x08, and the change's copy at its +0x08), in the original's byte
 // order (little-endian). They are read and written only through these, by their offset in the block (the action's
@@ -74,7 +75,7 @@ public:
     PlayerPart5FC* m48;        // +0x48: the Player's +0x5FC
     Model* model;              // +0x4C: the Player's +0x600
     Player604* m50;            // +0x50: the Player's +0x604
-    void* m54;                 // +0x54: the Player's +0x608
+    HitReceiver* m54;          // +0x54: the Player's +0x608
     uint32_t m58;              // +0x58: the Player's +0x3E8 as it was
     uint32_t m5C;              // +0x5C: the same
     float m60 = 0.0f;          // +0x60: the word at 0x002D5D30 (0); 0x002D5ADC adds to it
@@ -96,8 +97,6 @@ public:
     virtual void entered(uint32_t handler, const StateChange& change) = 0;
     virtual void framed(uint32_t handler, int16_t state, uint32_t flag) = 0;
     virtual void hit(uint32_t handler) = 0;
-    // A helper of a kind that is not ported, reached from a ported handler: what it answers.
-    virtual int32_t helper(uint32_t address) = 0;
 };
 extern StandInLog* g_standInLog;
 

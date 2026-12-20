@@ -1087,7 +1087,7 @@ address	status	ported_where	reaching_tests	story	note
 004E859C	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_5	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 004E86D0	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_5	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 004E86F8	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_5	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-004EBA20	full	src/work5/templater/gen/func_004EBA20.cpp (upstream source, built natively)	upstream_player_5	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+004EBA20	full	src/work5/templater/gen/func_004EBA20.cpp (upstream source, built natively); src/game/player/action_wait.cpp albw::player::setSound7C	upstream_player_5, link_wait_act_button	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition; setSound7C (ALBW-229) is the same store on the typed sound object, for the action button
 0050D6AC	full	src/work7/gpt20/func_0050D6AC.cpp (upstream source, built natively)	upstream_player_5	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0050DC94	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_5	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0050DD18	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_5	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -3840,7 +3840,13 @@ address	status	ported_where	reaching_tests	story	note
 00347FE8	full	src/game/player/action_wait.cpp albw::player::WaitAction::enter	link_wait_enter, link_wait_jump, link_wait_jump_sound	ALBW-226	
 0034914C	full	src/game/player/action_wait.cpp albw::player::WaitAction::slot18	link_wait_act18	ALBW-226	
 005468EC	full	src/game/player/action_wait.cpp albw::player::canLeap	link_wait_jump	ALBW-226	
-00349214	full	src/game/player/action_wait.cpp albw::player::WaitAction::frame, WaitAction::items	link_wait_frame_early, link_wait_frame_items, link_wait_frame_buttons, link_wait_frame_states, link_machine_update, link_machine_hits	ALBW-227	0x00348558 a stand-in (ALBW-229); 0x003408A4 written in place at the end
+00349214	full	src/game/player/action_wait.cpp albw::player::WaitAction::frame, WaitAction::items	link_wait_frame_early, link_wait_frame_items, link_wait_frame_buttons, link_wait_frame_states, link_machine_update, link_machine_hits	ALBW-227	0x003408A4 written in place at the end
 00349190	full	src/game/player/action_wait.cpp albw::player::WaitAction::requestJump	link_wait_frame_states	ALBW-227	
 002D5ADC	full	src/game/player/action_wait.cpp albw::player::steer	link_wait_frame_states	ALBW-227	in the action base's address range; only kind 0's frame calls it
 004EAA98	full	src/game/player/action_wait.cpp albw::player::jumpSound	link_wait_jump_sound, link_wait_jump	ALBW-227	
+00348558	full	src/game/player/action_wait.cpp albw::player::WaitAction::interact	link_wait_act_find, link_wait_act_can, link_wait_act_fallback, link_wait_act_button, link_wait_frame_early	ALBW-229	
+00361A20	full	src/game/player/action_wait.cpp albw::player::findInFront	link_wait_act_find, link_wait_act_fallback	ALBW-229	the free list through its own field (FIX (A))
+00362104	full	src/game/player/action_wait.cpp albw::player::check362104	link_wait_act_fallback	ALBW-229	
+005462EC	full	src/game/player/action_wait.cpp albw::player::aboveZero	link_wait_act_button	ALBW-229	
+0054A588	full	src/game/player/action_wait.cpp albw::player::check54A588	link_wait_act_button	ALBW-229	
+00553720	full	src/game/player/action_wait.cpp albw::player::canAct	link_wait_act_can, link_wait_act_find, link_wait_act_button	ALBW-229	a kind past the table has no flags (FIX (A))

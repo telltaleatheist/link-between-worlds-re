@@ -37,6 +37,15 @@ struct HitInfo {
     float m14 = 0;       // +0x14: the push when a shield took the hit
 };
 
+// One actor the Player's +0x608 object found in front of Link (0x00361A20).
+struct HitNode {
+    uint32_t id = 0;             // +0x00: the actor's number (0x0052FBA0)
+    uint32_t m8 = 0;             // +0x08: what kind 0's action button keeps at the machine's +0x3C
+    // +0x00 again, once the node is let go: the next one no longer in use. On the 3DS the link takes the place of the
+    // number (FIX (A): a pointer does not fit in a word here; docs/fixes.md).
+    HitNode* next = nullptr;
+};
+
 // The Player's object at +0x608, the hit Link takes this frame (+0x33C to +0x370 of it).
 struct HitReceiver {
     float m340[3] = {};          // +0x340: where the hit came from
@@ -45,11 +54,23 @@ struct HitReceiver {
     float m354[3] = {};          // +0x354: a push (a hit of kind -1)
     float m360[3] = {};          // +0x360: the hit's direction, zero when none
     uint32_t m370 = 0;           // +0x370: flags (8: a shield may take it)
+    // What 0x00361A20 and 0x00362104 give 0x004A8F40 (docs/link.md, "The action button").
+    uint8_t mD4 = 0;             // +0xD4: given at the query's +0x1C by 0x00361A20
+    uint8_t m130 = 0;            // +0x130: the same by 0x00362104
+    uint32_t m278 = 0;           // +0x278: the query's +0x0C
+    uint8_t m374 = 0;            // +0x374: the query's +0x04 by 0x00361A20
+    uint8_t m384 = 0;            // +0x384: the same by 0x00362104
+    int32_t m394 = 0;            // +0x394: how many actors 0x004A8F40 found in front of Link
+    HitNode** m39C = nullptr;    // +0x39C: them
+    HitNode* m3A0 = nullptr;     // +0x3A0: the nodes no longer in use, linked through each one's first word
+    int8_t m5D2 = 0;             // +0x5D2: what 0x00362104 answers
 };
 
 // An actor as 0x0052FBA0 finds it by its number.
 struct FoundActor {
-    uint32_t m50 = 0;   // +0x50
+    uint32_t m50 = 0;    // +0x50
+    uint32_t m2CC = 0;   // +0x2CC: its number, kept at the machine's +0x24 by kind 0's action button
+    uint8_t m4A9 = 0;    // +0x4A9: read by 0x0054A588
 };
 
 // The game object's (at [0x00706E20]) +0x3DBC0 and +0x3DBC8: where 0x005841A8 starts looking for an actor of a kind,
@@ -67,6 +88,46 @@ struct PlayerItem {
 // The sound object at [0x00711F50], what 0x004EAA98 reads.
 struct SoundObject711F50 {
     void* m58 = nullptr;   // +0x58
+    uint8_t m7C = 0;       // +0x7C: set by 0x004EBA20
+};
+
+// What 0x00348558's line check gives 0x004A8030 (a 0x3C-byte block on its stack, its first 0x2A bytes copied from
+// another block with 0x00110D44): docs/link.md, "The action button".
+struct LineQuery {
+    uint32_t m00 = 0, m04 = 0, m08 = 0, m0C = 0;   // +0x00 to +0x0C
+    uint16_t m10 = 0xFFFF;                          // +0x10 (+0x12, the word's other half, is not set)
+    uint32_t m14 = 0x38;                            // +0x14 (0xFF in the copied block, then 0x38)
+    uint32_t m18 = 0;                               // +0x18
+    const float* to = nullptr;                      // +0x1C: where the line ends
+    const float* from = nullptr;                    // +0x20: where it starts
+    float m24 = 0.0f;                               // +0x24
+    uint8_t m28 = 0, m29 = 1;                       // +0x28, +0x29
+    float m2C = 0.0f;                               // +0x2C
+    float m30[3] = {};                              // +0x30: sead's Vector3f::zero (0x007A9260)
+};
+
+// What 0x00361A20 and 0x00362104 give 0x004A8F40 (0x24 bytes on their stacks).
+struct HitQuery {
+    uint32_t m00 = 0;                               // +0x00
+    void* m04 = nullptr;                            // +0x04: the receiver's +0x374 or +0x384
+    uint32_t m08 = 0;                               // +0x08
+    uint32_t m0C = 0;                               // +0x0C: the receiver's +0x278
+    uint16_t m10 = 0xFFFF;                          // +0x10 (+0x12 is not set)
+    uint32_t m14 = 0xFF;                            // +0x14
+    uint32_t m18 = 0;                               // +0x18
+    void* m1C = nullptr;                            // +0x1C: the receiver's +0xD4 or +0x130
+    uint8_t m20 = 0;                                // +0x20
+};
+
+// What kind 0's action button gives an actor's vtable +0x50 (on its stack; the rest is not set).
+struct ActorArg50 {
+    uint32_t m00 = 0, m04 = 0;                      // +0x00, +0x04
+    int32_t m14 = -1;                               // +0x14
+};
+
+// The Player's +0x5F4 object: kind 0's action button reads a direction at its +0x3B64.
+struct Player5F4 {
+    float m3B64[3] = {};                            // +0x3B64
 };
 
 // What 0x00688F58 builds on 0x004EAA98's stack (0x50 bytes) from a sound's name; only the sound calls read it.
@@ -200,16 +261,16 @@ public:
     virtual uint32_t inputWord(void* input) = 0;   // the word at the +0x5FC part's +0x14 object's +0x00
     virtual PlayerItem* item(Player* player, int32_t number) = 0;                       // 0x001DDAF0
     // The checks of the Player's +0x5F8 for item N: ten functions with the same code (its +0x10, a float, at least 0.0).
-    virtual int32_t item10Ready(void* m5F8) = 0;                                            // 0x0054632C
-    virtual int32_t item11Ready(void* m5F8) = 0;                                            // 0x005463CC
-    virtual int32_t item2Ready(void* m5F8) = 0;                                             // 0x005462AC
-    virtual int32_t item3Ready(void* m5F8) = 0;                                             // 0x005463EC
-    virtual int32_t item4Ready(void* m5F8) = 0;                                             // 0x0054630C
-    virtual int32_t item5Ready(void* m5F8) = 0;                                             // 0x0054640C
-    virtual int32_t item6Ready(void* m5F8) = 0;                                             // 0x005462CC
-    virtual int32_t item7Ready(void* m5F8) = 0;                                             // 0x005463AC
-    virtual int32_t item8Ready(void* m5F8) = 0;                                             // 0x0054634C
-    virtual int32_t item9Ready(void* m5F8) = 0;                                             // 0x0054638C
+    virtual int32_t item10Ready(PlayerPart5F8* m5F8) = 0;                                            // 0x0054632C
+    virtual int32_t item11Ready(PlayerPart5F8* m5F8) = 0;                                            // 0x005463CC
+    virtual int32_t item2Ready(PlayerPart5F8* m5F8) = 0;                                             // 0x005462AC
+    virtual int32_t item3Ready(PlayerPart5F8* m5F8) = 0;                                             // 0x005463EC
+    virtual int32_t item4Ready(PlayerPart5F8* m5F8) = 0;                                             // 0x0054630C
+    virtual int32_t item5Ready(PlayerPart5F8* m5F8) = 0;                                             // 0x0054640C
+    virtual int32_t item6Ready(PlayerPart5F8* m5F8) = 0;                                             // 0x005462CC
+    virtual int32_t item7Ready(PlayerPart5F8* m5F8) = 0;                                             // 0x005463AC
+    virtual int32_t item8Ready(PlayerPart5F8* m5F8) = 0;                                             // 0x0054634C
+    virtual int32_t item9Ready(PlayerPart5F8* m5F8) = 0;                                             // 0x0054638C
     virtual int32_t call1DD3A0(Player* player) = 0;                                     // 0x001DD3A0
     virtual int32_t call52E2B8(Player* player) = 0;                                     // 0x0052E2B8
     virtual int32_t call537C14(Player* player, int32_t number) = 0;    // 0x00537C14 on the Player's +0x40C
@@ -242,6 +303,21 @@ public:
     virtual void call28D7A4(AnimChannel* channel, float f) = 0;                         // 0x0028D7A4
     virtual float call2900EC(StateMachine* machine, int32_t flag) = 0;                  // 0x002900EC
     virtual Object70BB18* object70BB18() = 0;                                           // [0x0070BB18]
+    // Kind 0's action button (0x00348558).
+    virtual void* object709D28() = 0;                                                   // [0x00709D28]
+    virtual void call4A8F40(void* world, const HitQuery* query, uint32_t mask) = 0;     // 0x004A8F40
+    // 0x0048C258 on the receiver's +0x394, given the comparer 0x00437950: the found actors put in order.
+    virtual void sortHits(HitReceiver* receiver) = 0;
+    virtual int32_t call4A8030(void* world, const LineQuery* query, int32_t three) = 0;   // 0x004A8030
+    virtual bool isActorType726A64(FoundActor* actor) = 0;   // the actor's vtable +0x00, given the object at 0x00726A64
+    virtual bool isActorType726954(FoundActor* actor) = 0;   // the same, given the object at 0x00726954
+    virtual uint32_t actorAction(FoundActor* actor, uint32_t* out) = 0;   // the actor's vtable +0x4C
+    virtual int32_t actorCall50(FoundActor* actor, ActorArg50* arg) = 0;  // the actor's vtable +0x50
+    virtual int32_t call52E620(Player* player, int32_t zero) = 0;                       // 0x0052E620
+    virtual int32_t call52E83C(Player* player) = 0;                                     // 0x0052E83C
+    virtual int32_t call588BF0(FoundActor* actor, int32_t zero) = 0;                    // 0x00588BF0
+    virtual int32_t call1DCE44(Player* player, int32_t zero, int32_t zero2) = 0;        // 0x001DCE44
+    virtual void call4EAF8C(void* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x004EAF8C
 };
 
 // The Player's +0x614 (0x17C bytes on the 3DS).
@@ -282,6 +358,7 @@ public:
     uint32_t m24 = 0;                // +0x24
     uint32_t m28 = 0;                // +0x28
     uint32_t m2C = 0;                // +0x2C
+    uint32_t m30 = 0, m34 = 0, m38 = 0;   // +0x30 to +0x38: given to the grabs with +0x24 and +0x3C
     int32_t m3C = -1;                // +0x3C
     int16_t previous = -1;           // +0x40: the state before
     int16_t current = 0;             // +0x42: the state now (Wait)

@@ -454,9 +454,8 @@ Outside the kind and not ported: 0x005465D0, 0x00377220, 0x0029218C, 0x0028D700 
 The frame handler 0x00349214 (7,500 bytes) is given the state and a flag (the machine's 0x002927A0 passes its own).
 With it come the three functions only it calls: 0x00349190 (the jump's request), 0x002D5ADC (walking; it sits among
 the action base's functions, but its only callers are 0x0034A658 and 0x0034ADCC here) and 0x004EAA98 (the jump's
-sound, from the enter handler). 0x00348558 (3,060 bytes) is a stand-in, ALBW-229's: in the game it stops the program
-at its address; the tests stub it on the original's side and ours answers the same through the stand-in log
-(`helper`). The end's 0x003408A4 (16 bytes, kind 0's frame its only caller) is written in place: the Player's +0x604
+sound, from the enter handler). 0x00348558 (3,060 bytes), the action button, is ALBW-229's ("The action button"
+below). The end's 0x003408A4 (16 bytes, kind 0's frame its only caller) is written in place: the Player's +0x604
 +0x4F8 and +0x4F4 set.
 
 **The start.** `ok` is the flag clear and 0x0052E8A0 (the Player) zero. In states 0, 1, 9 and 10 (as unsigned), with
@@ -558,8 +557,72 @@ calls (95.9%), and all 17 jump-table targets. The 18 not reached: a constant sta
 IceStagger's second look at the stick (1: moving already left at the start) and 0x004EAA98's second and third looks
 at +0x58 (2). (Two words in the literal pool decode as branches and are not counted.)
 
+### The action button (ALBW-229)
+
+0x00348558 (`WaitAction::interact`), called from kind 0's frame in states 0, 1, 9 and 10: a nonzero answer ends the
+frame. With it come its own callees 0x00361A20 (`findInFront`), 0x00362104 (`check362104`), 0x00553720 (`canAct`),
+0x0054A588 (`check54A588`), 0x005462EC (`aboveZero`) and 0x004EBA20 (`setSound7C`). The machine's +0x20 to +0x3C
+hold what it found: +0x20 the kind of thing Link can do (a byte), +0x24 the actor's number (its +0x2CC), +0x28 what
+the actor's vtable +0x4C wrote, +0x30 to +0x38 passed on with a grab, +0x3C the found node's +8.
+
+**What is in front of Link.** 0x00361A20 lets go of the receiver's (Player +0x608) last list, putting each node on
+the free list at +0x3A0, then asks 0x004A8F40 on the world [0x00709D28] with the receiver's +0x374, +0x278 and +0xD4
+and the mask 0x2000; with more than one found it sorts them (0x0048C258, the comparer 0x00437950). For each node in
+order: the actor by its number (0x0052FBA0), of the type at 0x00726A64; its kind is what its vtable +0x4C answers.
+The first whose kind 0x00553720 allows is taken, unless the kind is 1, 4, 5, 0xC or 0x14 (0xB only in room 0x10)
+and 0x004A8030 finds something (mask 0x38) on the line from half a unit above Link to half a unit ahead of that
+point, along the way he faces (0x004D80A4 with y zeroed).
+
+**0x00553720**, may Link do kind k: 0 never; 8 as 0x0052E620 answers, 9 as 0x0052E83C answers; the rest by the word
+at 0x00710E10 + 12k + 8 (28 rows; only kind 7's, 0x18, and kind 9's, 1, are nonzero), three checks in turn: the
+Player's +0x5B0 (bit 1: must not be 1.0; bit 2: either; neither: must be 1.0, compared as a word), 0x00552FC0 (bit
+4: must not be 1; bit 8: either; neither: must be 1), and the Player's +0x620, what he carries (bit 0x10: must be
+set; bit 0x20: either; neither: must be clear). So every kind but 7 needs +0x5B0 1.0, 0x00552FC0 1 and nothing
+carried; 7 (throw) needs something carried.
+
+**With nothing taken**: 7 when Link may throw; else 8 when 0x0052E620 allows it and 0x00362104 (the same query on
++0x384, +0x278 and +0x130, answering the receiver's +0x5D2 as a signed byte) answers 0, or answers 1 with the
+Player's +0x5F4 +0x3B64 against the way Link faces below -0.8 (compared as an unsigned word, so a negative NaN counts
+as below); else 9 as 0x0052E83C allows. A taken 0x17 becomes 8 or 9 the same way when they are allowed.
+
+**The button** (bit 0 of the input word). Without it the function answers 0 with the kinds set. With it, each kind
+asks for a state and fills its request:
+
+| Kind | State asked for | Notes |
+|---|---|---|
+| 0 | 0x6B Grab, with no actor | only when kind 4 is allowed |
+| 1, 0x18 | none | the action's +0x74 1, +0x7C the actor, +0x78 the machine's +0x28 |
+| 2 | 0x78 OpenDoorSuccess | SE_PL_OPEN_DOOR_NG_HOUSE when the actor is of the type at 0x00726954 and 0x0054A588 says so |
+| 3 | 0x79 OpenDoorFailure | |
+| 4, 5, 6, 0x14 | 0x6B Grab, 0x70 GrabHeavyWait, 0x72 LiftAndThrow, 0x6F CantGrab | the actor, +0x3C, +0x30 to +0x38 and a flag |
+| 7 | 0x6E Throw | |
+| 8 | 0x001DCE44 with the +0x5F8 part's +0x10 above 0; else SE_S_NG and kind 0's grab | |
+| 9 | 0x001DCE44 | |
+| 0xB | 0x91 Talk | SE_S_DECIDE_DO_BUTTON |
+| 0xC, 0xD, 0xE | 0x92 Read, 0x93 Look, 0x94 Check | the sound object's +0x7C set, SE_S_DECIDE_DO_BUTTON |
+| 0xF, 0x13 | 0x73 Grasp, 0x76 GraspPull | |
+| 0x10 | 0x95 Touch | SE_S_TOUCH_TELEPHONE when the actor's kind (0x00588BE4) is 0x118 or 0x119 |
+| 0x11 | 1 Move with the stick pushed, else 0 Wait | only with the actor of the type at 0x00726A64 and its vtable +0x50 answering 0 |
+| 0x12 | 0x80 Pullup | |
+| 0x15, 0x1A | 0x81 TakeAlong | |
+| 0x16 | 0x82 TakeAlongBandolero | SE_PV_CALL (0x004EAF8C) |
+| 0x17 | 0x81 TakeAlong | SE_PV_WAIT (0x004EAF8C) |
+| 0x1B | 0xAA CheckKinsta | |
+| 0xA, 0x19 | none | |
+
+A state asked for and answered ends the frame; when nothing was taken and the Player's +0x5B0 is not 1.0 the button
+plays SE_S_NG.
+
+The type objects at 0x00726A64 and 0x00726954 are made the first time through, behind their guards (0x00726A60,
+0x00726950); ours has them made already. link_wait_act_find, _can, _fallback and _button compare the original's code
+with ours by region, through `interact M`; block coverage on the original's side, measured once: 75 of the 82 blocks
+of the seven functions and all 26 jump-table targets. The 7 not reached are the two type objects' first making (3)
+and 0x00553720's paths for the flag bits 1, 2, 4 and 0x20, which no row of the table has (4).
+
 ### Not checked
 
+- What the kinds stand for in play beyond their states' names, which actors offer which kind, and what +0x5B0 and
+  0x00552FC0 stand for.
 - The halfword at +2 of a state's row.
 - What +0x1C and +0x20 of an action are for (0x002927A0 calls +0x20 before asking for a damage state), and who calls +0x18.
 - Whether anything outside 0x002927A0 and the actions asks for a state change (0x002D55D0's callers are not counted).
