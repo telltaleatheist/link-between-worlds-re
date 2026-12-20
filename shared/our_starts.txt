@@ -1,7 +1,65 @@
-# Function starts found by us, added to upstream's funcs.json by tools/inventory.py and tools/inline_data.py (upstream's
-# own extra starts, shared/extra_starts.txt, are already in funcs.json): one per line, the address in hex, then the
-# evidence. None so far.
+# Function starts found by us, added to upstream's funcs.json by tools/starts.py for every inventory tool (upstream's
+# own extra starts, shared/extra_starts.txt, are already in funcs.json): one per line, the address in hex, its kind (arm,
+# thumb, veneer or padding: tools/starts.py), then the evidence. An address upstream already lists only takes the kind.
+# docs/function-starts.md has how they were found (ALBW-213, from REA's propose-3ds-function-starts and the machine code).
 #
 # Checked 2026-12-15: the ten entries over 8 KB (001EA96C, 005D0FF8, 0063AEA8, 0064268C, 005937D8, 005E7404, 003C5604,
 # 002F6A38, 003A7A14, 0064E9F4) each follow their own control flow to the end of their range with no second function
 # inside it; what the flow does not reach is data inside the function (shared/inline_data.tsv).
+
+0010004C veneer  add ip, pc, #1; bx ip: into the Thumb code at +8
+00100070 veneer  add ip, pc, #1; bx ip: into the Thumb code at +8
+00100110 veneer  add ip, pc, #1; bx ip: into the Thumb code at +8
+001001D8 veneer  add ip, pc, #1; bx ip: into the Thumb code at +8
+0010024C veneer  add ip, pc, #1; bx ip: into the Thumb code at +8
+001002C4 veneer  add ip, pc, #1; bx ip: into the Thumb code at +8
+00100948 veneer  add ip, pc, #1; bx ip: into the Thumb code at +8
+00100AB0 veneer  add ip, pc, #1; bx ip: into the Thumb code at +8
+00100974 veneer  add ip, pc, #0xb; bx ip: into the Thumb code at 0x00100986
+00100054 thumb   after veneer 0x0010004C
+00100078 thumb   after veneer 0x00100070; Thumb BL from 0x001000F4
+001000C0 thumb   Thumb BL from 0x00100056
+00100118 thumb   after veneer 0x00100110; 769 BLX
+0010013C thumb   4 BLX
+00100174 thumb   4,275 BLX
+00100186 thumb   push {r4-r6, lr} after the return at 0x00100184
+001001E0 thumb   after veneer 0x001001D8
+00100254 thumb   after veneer 0x0010024C
+001002CC thumb   after veneer 0x001002C4
+001002FE thumb   Thumb BL from 0x00100158
+00100324 thumb   Thumb BL from 0x00100166
+00100340 thumb   push after the return at 0x0010033C
+001006E0 thumb   2 BLX
+001006FC thumb   2 BLX
+00100744 thumb   1 BLX
+00100790 thumb   11 BLX
+001007A2 thumb   11 BLX
+001007C0 thumb   11 BLX
+00100834 thumb   1 BLX
+00100858 thumb   8 BLX
+001008CC thumb   1 BLX
+001008E8 thumb   3 BLX
+00100910 thumb   6 BLX
+00100924 thumb   BLX from 0x00100010
+00100950 thumb   after veneer 0x00100948; 47 BLX
+0010097C thumb   push {r4, lr} after the veneer at 0x00100974
+00100986 thumb   veneer 0x00100974; 13 BLX
+00100994 thumb   push after the return at 0x00100990
+00100A86 thumb   4 BLX
+00100AB8 thumb   after veneer 0x00100AB0
+00300028 thumb   Thumb BL from 0x0030010C and 0x00300134
+00300054 thumb   Thumb BL from 0x0030016C
+00300076 thumb   Thumb BL from 0x001001EE
+0030008C thumb   Thumb BL from 0x00100212
+003000D0 thumb   Thumb BL from 0x001002AC and 0x00100234
+0030036C thumb   Thumb BL from 0x00300E62 and 0x00100316
+00300538 thumb   Thumb BL from 0x003003C4 and 0x00300414
+0030096C thumb   push {r4-r7, lr} after the branch at 0x0030096A
+00300E4A thumb   Thumb BL from 0x0010071A and 0x00100760
+00300E70 thumb   Thumb BL from 0x0010072E and 0x00100774
+00301084 thumb   Thumb BL from 0x001007EE
+00300548 arm     push {r4-r6, lr} after Thumb code; a table word points to it
+00300BE4 arm     push {r4, lr} after Thumb code and its pool; a pool word points to it
+00167E44 padding 0xFFFFFFFF after the return at 0x00167E40 and its pool, before an 8-aligned function; nothing loads or points to it
+0059F7E4 padding 0xFFFFFFFF after the return at 0x0059F7D8 and its pool, before an 8-aligned function; nothing loads or points to it
+005A8ACC padding 0xFFFFFFFF after the return at 0x005A8AC0 and its pool, before an 8-aligned function; nothing loads or points to it

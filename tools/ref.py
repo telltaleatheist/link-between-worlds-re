@@ -197,6 +197,15 @@ def dossier(data, addr, with_source=False):
         out["excluded_from_linking"] = dict(data.excluded[addr])
     callers, callees, data_to, _ = data.edges()
     out["callers"] = [neighbor(data, c) for c in sorted(callers.get(addr, ()))]
+    # A function that runs on into this one (the inventory's falls_into) reaches it with no call: it and its callers
+    # are callers too (docs/function-starts.md).
+    seen = {n["address"] for n in out["callers"]}
+    for a, r in sorted(data.inventory.items()):
+        if r.get("falls_into") == addr:
+            for c, how in [(a, "falls in")] + [(c, "through " + a) for c in sorted(callers.get(a, ()))]:
+                if c not in seen:
+                    seen.add(c)
+                    out["callers"].append(dict(neighbor(data, c), how=how))
     out["callees"] = [neighbor(data, c) for c in sorted(callees.get(addr, ()))]
     out["data_references_from"] = sorted(data_to.get(addr, ()))
     gl = []
@@ -323,7 +332,7 @@ def render(d, show_source=False, disasm_text=None, decomp=None, refs=None):
     if up:
         L.append("upstream source: extern/albw-decomp-ai/%s (%s)" % (up["source"], "present" if up["present"] else "NOT FOUND: run git submodule update --init"))
     for key, title in (("callers", "callers"), ("callees", "callees")):
-        L.append("%s (%d): %s" % (title, len(d[key]), "; ".join("%s %s" % (n["address"], n["status"]) for n in d[key][:30]) + (" ..." if len(d[key]) > 30 else "")))
+        L.append("%s (%d): %s" % (title, len(d[key]), "; ".join("%s %s%s" % (n["address"], n["status"], " (%s)" % n["how"] if n.get("how") else "") for n in d[key][:30]) + (" ..." if len(d[key]) > 30 else "")))
     if d["data_references_from"]:
         L.append("referenced as data from: %s" % ", ".join(d["data_references_from"][:20]))
     if d["globals"]:

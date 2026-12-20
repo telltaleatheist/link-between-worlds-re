@@ -90,6 +90,9 @@ What doesn't work:
 - **The HOME menu**: blind A and Start taps once made the system try to start the HOME menu (about 90 s in), which
   isn't installed, and the emulator hung. Drive with screenshots, not blind taps.
 - **The GPU renderer**: Vulkan has no surface offscreen and hangs. Software rendering only (`graphics_api=0`).
+- **Started from a background task** (an agent's background shell, through emu_probe's `start_emulator`), the emulator
+  hung before its debugger listened, with empty logs, three times of three (ALBW-219). Start it from a foreground
+  command, detached with `&`; it listens within seconds, and a probe can then attach (`--attach`) from the background.
 
 ## Running beside other work
 

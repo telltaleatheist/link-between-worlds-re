@@ -25,19 +25,13 @@ from capstone import arm as A
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import starts  # noqa: E402
 import upstream_root  # noqa: E402
 TEXT_BASE, TEXT_SIZE = 0x100000, 5841180
 
 
 def load_starts():
-    starts = set(json.load(open(upstream_root.up("funcs.json")))["starts"])
-    extra = os.path.join(ROOT, "shared", "our_starts.txt")
-    if os.path.exists(extra):
-        for line in open(extra):
-            line = line.split("#")[0].strip()
-            if line:
-                starts.add(int(line.split()[0], 16))
-    return sorted(starts)
+    return sorted(starts.load())
 
 
 class Text:

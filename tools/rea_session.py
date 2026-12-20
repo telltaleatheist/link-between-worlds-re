@@ -56,7 +56,7 @@ def norm(addr):
 
 
 def seed_lines(inventory):
-    """REA_GHIDRA_SEED_FILE lines, one function start per inventory row (address column only)."""
+    """REA_GHIDRA_SEED_FILE lines, one function start per ARM inventory row (Thumb and padding rows left out)."""
     out = ["# function starts from docs/port-inventory.tsv"]
     cols = None
     for line in open(inventory, encoding="utf-8"):
@@ -66,7 +66,9 @@ def seed_lines(inventory):
         if cols is None:
             cols = f
             continue
-        out.append("%s\tfunction" % norm(f[0]))
+        kind = f[cols.index("kind")] if "kind" in cols and len(f) > cols.index("kind") else ""
+        if kind in ("", "veneer"):   # a Thumb start or padding seeded as ARM would be decoded wrongly
+            out.append("%s\tfunction" % norm(f[0]))
     return out
 
 

@@ -29,6 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import port_progress  # noqa: E402
+import starts as start_list  # noqa: E402
 import upstream_root  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -83,18 +84,6 @@ def hx(a):
     return "%08X" % a
 
 
-def our_starts():
-    """Function starts of our own (shared/our_starts.txt: address, then the evidence), added to upstream's list."""
-    out = set()
-    path = os.path.join(ROOT, "shared", "our_starts.txt")
-    if os.path.exists(path):
-        for line in open(path):
-            line = line.split("#")[0].strip()
-            if line:
-                out.add(int(line.split()[0], 16))
-    return out
-
-
 def inline_data():
     """function address (8 hex digits) -> bytes of inline data inside it (shared/inline_data.tsv)."""
     out = collections.Counter()
@@ -128,8 +117,7 @@ def pointer_classes():
 
 
 def load(analysis):
-    starts = json.load(open(upstream_root.up("funcs.json")))["starts"]
-    starts = sorted(set(starts) | our_starts())
+    starts = sorted(start_list.load())
     upstream = json.load(open(upstream_root.up("functions.json")))
     strings = {}
     for line in open(os.path.join(analysis, "functions.tsv")):
@@ -311,12 +299,15 @@ def main():
     rows = [tuple(r) for r in port_progress.fill_columns([list(r) for r in rows], ported)]
     inl = inline_data()
     pcl = pointer_classes()
+    kinds = start_list.load()
+    falls = {hx(a): hx(b) for a, b in start_list.falls_into().items()}
     os.makedirs(os.path.dirname(a.out_tsv), exist_ok=True)
     with open(a.out_tsv, "w") as f:
         f.write("address\tsize\tupstream_status\tupstream_source\tsubsystem\tevidence\tported_where\treaching_tests"
-                "\tinline_data\tpointer_class\n")
+                "\tinline_data\tpointer_class\tkind\tfalls_into\n")
         for r in rows:
-            f.write("\t".join(str(x) for x in r) + "\t%s\t%s\n" % (inl.get(r[0]) or "", pcl.get(r[0], "")))
+            f.write("\t".join(str(x) for x in r) + "\t%s\t%s\t%s\t%s\n" % (
+                inl.get(r[0]) or "", pcl.get(r[0], ""), kinds.get(int(r[0], 16), ""), falls.get(r[0], "")))
     write_md(a.out_md, rows, held, inl)
     kinds = collections.Counter(r[5].split(":")[0] for r in rows)
     print("functions %d; labelled %d; unknown %d" % (len(rows), sum(1 for r in rows if r[4] != "unknown"),

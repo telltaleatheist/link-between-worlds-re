@@ -2,7 +2,8 @@
 
 Not a differential test: nothing here runs the original or reads a game file. The dossier's joins run over a made-up repository folder (tables,
 an edges file, an upstream source); the atlas's declared fields run over made-up C source text; its accessed fields run over a few ARM instruction
-words written out by hand in this file; the merge and conflict listing run over records made up for it."""
+words written out by hand in this file; the merge and conflict listing run over records made up for it; the run-on finder runs over a text segment of
+ARM words written out by hand."""
 import os
 import struct
 import subprocess
@@ -15,17 +16,19 @@ from check import test
 
 ROOT = native.ROOT
 sys.path.insert(0, str(ROOT / 'tools'))
+import falls_into  # noqa: E402
 import field_atlas  # noqa: E402
 import rea_session  # noqa: E402
 import ref  # noqa: E402
+import starts  # noqa: E402
 
 SRC = ['tests/differential/test_reference_tools.py', 'tools/ref.py', 'tools/field_atlas.py', 'tools/upstream_root.py', 'tools/rea_session.py']
 
-INVENTORY = ('address\tsize\tupstream_status\tupstream_source\tsubsystem\tevidence\tported_where\treaching_tests\tinline_data\tpointer_class\n'
-             'AAAA0000\t48\thonest\tsrc/w/a.cpp\tplayer\tstring: x\t\tt_up_1\t\tfree\n'
-             'AAAA0030\t20\tunmatched\t\tunknown\tno evidence\tsrc/game/x.cpp porter\tt_own\t\t\n'
-             'AAAA0050\t8\thonest\tsrc/w/c.cpp\tplayer\tno evidence\t\t\t\tlayout\n'
-             'AAAA0060\t8\tunmatched\t\tunknown\tno evidence\t\t\t\t\n')
+INVENTORY = ('address\tsize\tupstream_status\tupstream_source\tsubsystem\tevidence\tported_where\treaching_tests\tinline_data\tpointer_class\tkind\tfalls_into\n'
+             'AAAA0000\t48\thonest\tsrc/w/a.cpp\tplayer\tstring: x\t\tt_up_1\t\tfree\t\tAAAA0030\n'
+             'AAAA0030\t20\tunmatched\t\tunknown\tno evidence\tsrc/game/x.cpp porter\tt_own\t\t\t\t\n'
+             'AAAA0050\t8\thonest\tsrc/w/c.cpp\tplayer\tno evidence\t\t\t\tlayout\t\t\n'
+             'AAAA0060\t8\tunmatched\t\tunknown\tno evidence\t\t\t\t\tthumb\t\n')
 PORTED = ('address\tstatus\tported_where\treaching_tests\tstory\tnote\n'
           'AAAA0030\tfull\tsrc/game/x.cpp porter\tt_own,t_both\tALBW-1\tdone by hand\n')
 ARITH = ('address\tclass\tsource\tshift\tnarrow\tfcmp_const\tfcmp_const_int\tfcmp\tfdiv_const\tfdiv_recip\tfsum\tfbits\thand\tblocked_by\n'
@@ -82,6 +85,10 @@ def _dossier(c):
         c.check(p['tests'] == ['t_own', 't_both'], 'tests from the inventory and the ported table, once each: %s' % p['tests'])
         c.check(p['glitches'] == ['- the wave stops (AAAA0030)'], 'the glitch entry naming it')
         c.check(p['data_references_from'] == ['AAAA0030'], 'data references to it')
+        c.check([(n['address'], n.get('how')) for n in p['callers']] == [('AAAA0000', None), ('AAAA0050', 'through AAAA0000')],
+                'a function that falls into it is a caller once, and its callers reach it through it: %s' % p['callers'])
+        c.check('AAAA0050 honest (through AAAA0000)' in ref.render(p), 'the text says how a caller reaches it')
+        c.check(ref.dossier(data, 'AAAA0060')['inventory']['kind'] == 'thumb', 'the kind column is read')
         c.check([v['index'] for v in ref.dossier(data, 'AAAA0050')['vtable']] == [2], 'a later slot of the same table is index 2')
         q = ref.dossier(data, 'AAAA0060')
         c.check(q['vtable'][0]['table'] == '00693100' and q['vtable'][0]['table_slots'] == 1, 'a slot far from the others is its own table')
@@ -314,6 +321,9 @@ def _rea_session(c):
         inv = os.path.join(tmp, 'inv.tsv')
         open(inv, 'w').write('# a comment\naddress\tsize\n00100000\t36\n0040DB4C\t1244\n')
         c.check(rea_session.seed_lines(inv)[1:] == ['0x100000\tfunction', '0x40db4c\tfunction'], 'one function seed per inventory row')
+        open(inv, 'w').write('address\tsize\tkind\n00100110\t8\tveneer\n00100118\t36\tthumb\n00167E44\t4\tpadding\n00167E48\t696\t\n')
+        c.check(rea_session.seed_lines(inv)[1:] == ['0x100110\tfunction', '0x167e48\tfunction'],
+                'ARM rows and veneers seeded; Thumb and padding rows not: %s' % rea_session.seed_lines(inv))
     with tempfile.TemporaryDirectory(dir='/tmp') as tmp:   # short: a Unix socket path has a length limit
         p, env = start_session(tmp)
         try:
@@ -370,3 +380,36 @@ def _rea_session(c):
                 os.kill(int(pid), 9)
             except (ProcessLookupError, ValueError):
                 pass
+
+
+FALLS_SRC = ['tests/differential/test_reference_tools.py', 'tools/falls_into.py', 'tools/starts.py']
+
+
+@test('reftools_falls_into', sources=FALLS_SRC)
+def _falls_into(c):
+    T = falls_into.TEXT
+    code = bytearray(falls_into.TEXT_SIZE)
+    def put(a, *words):
+        struct.pack_into('<%dI' % len(words), code, a - T, *words)
+    NOP, BX_LR, PUSH, MOV = 0xE1A00000, 0xE12FFF1E, 0xE92D4010, 0xE1A00001   # mov r0, r0; bx lr; push {r4, lr}; mov r0, r1
+    put(T + 0x00, PUSH, MOV, NOP)               # runs on into +0x0C
+    put(T + 0x0C, BX_LR, NOP)                   # a return, then padding: not a pair
+    put(T + 0x14, 0x13A00001, NOP)              # movne r0, #1 then the nop: a conditional last op still runs on
+    put(T + 0x1C, 0xE51F0004, MOV, NOP)         # ldr r0, [pc, #-4] loads +0x20: a pool word that reads as code
+    put(T + 0x28, 0xE3A00001, 0x00000005, NOP)  # mov r0, #1 then a small number before the nop: data
+    put(T + 0x34, MOV, NOP)                     # runs on into +0x3C, but +0x3C is Thumb
+    put(T + 0x3C, 0x47704770)
+    kinds = {T: '', T + 0x0C: '', T + 0x14: '', T + 0x1C: '', T + 0x28: '', T + 0x34: '', T + 0x3C: 'thumb', T + 0x40: ''}
+    got = falls_into.find(bytes(code), kinds)
+    want = [(T, T + 0x0C), (T + 0x14, T + 0x1C)]
+    c.check(got[:2] == want, 'a run-on after code and after a conditional op: %s' % [tuple(map(hex, x)) for x in got])
+    c.check(len(got) == 2, 'not after a return and padding, a pool word, a small number, or into Thumb code: %s' % [tuple(map(hex, x)) for x in got])
+    with tempfile.TemporaryDirectory() as tmp:
+        ours = os.path.join(tmp, 'our_starts.txt')
+        open(ours, 'w').write('# a comment\n00100110 veneer add ip, pc, #1\n00100118 thumb 769 BLX\n00300548 arm a push\n'
+                              '00167E44 padding a filler word\n00400000 no kind word\n')
+        c.check(starts.our_starts(ours) == {0x100110: 'veneer', 0x100118: 'thumb', 0x300548: '', 0x167E44: 'padding', 0x400000: ''},
+                'kinds read, ARM and a missing kind as empty: %s' % starts.our_starts(ours))
+        fl = os.path.join(tmp, 'falls_into.tsv')
+        open(fl, 'w').write('# generated\nfrom\tinto\n00407880\t0040789C\n')
+        c.check(starts.falls_into(fl) == {0x407880: 0x40789C}, 'the pairs read past the comment and header')
