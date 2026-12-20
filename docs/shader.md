@@ -140,6 +140,48 @@ the .bch loader's shader set-up: docs/bch.md, "The shaders".
 dump at run time, and on binaries made from them in memory (their shaders listed again in other numbers and orders,
 bytes of their tables changed), comparing the object and the whole work buffer, the pointers as offsets.
 
+## The SDK's larger shader object (`0x003CD294`, 0x128E8 bytes)
+
+A second shader object of the SDK keeps every command inside itself instead of in a work buffer, for one vertex shader
+and at most one geometry shader at a time. The primitive renderer makes one for a moment while it prepares (docs/
+render-task.md, "The primitive renderer"). Ours is `nn::gr::FullShader` in `src/game/sdk/gr_shader_full.cpp`; the
+names are ours.
+
+| Offset | What |
+|---|---|
+| +0x00, +0x04 | the vertex shader and geometry shader chosen (-1 for none) |
+| +0x08 | the number of shaders (a byte) |
+| +0x0C | the shaders (DVLEs), 32 at most |
+| +0x8C, +0x90 | the DVLP's code and its length in words |
+| +0x94, +0x294 | the operand descriptors' first words (128 at most) and their number |
+| +0x298 | the mode byte: 3 from the constructor; the set-up writes 3 or puts back what it read |
+| +0x29C, +0x2A0 | the vertex and geometry stages' bool uniforms |
+| +0x2A4, +0x364 | the chosen pair's output commands (0x30 words of room) and their number |
+| +0x368 | each shader's constant commands, 0x24A words each |
+| +0x12868 | each shader's number of constant words |
+
+- **Set-up** (`0x003CC530`): the binary read, every shader's constants written (`0x003CD0F0`, the same commands as
+  `0x003CB3DC` writes), the pair chosen and its outputs written (`0x003CC61C`). `0x003CC61C` is the same machine code
+  as `0x003CA75C` but for where the DVLE pointers sit and its jump tables' addresses, so ours runs gr_shader.cpp's
+  port on a `Shader` carrying the fields it reads.
+- **Commands** (`0x00562B24`): the fixed part (`0x003CD000`); with a geometry shader its code (all of it), its
+  descriptors, its constants and its bool mask; then the vertex shader's code (0x200 words at most), descriptors,
+  constants and mask, the two stage switches and the outputs. Each run of words goes out through `0x00562D5C`: a
+  header word with the register and the count, at most 0x80 words a run, and 0xEAD0FEAD after an even count.
+- **Symbols** (`0x00562DFC`): a name looked up in the vertex or geometry shader's symbol table matches a symbol that
+  starts with it and then ends or goes on with a '.'; its first register byte gives the file (inputs below 0x10, float
+  uniforms to 0x6F, ints to 0x77, bools to 0x87), and the registers are kept counted from the file's start.
+
+Quirk kept: a pair of 0x32 output words runs two words past the room for 0x30, over the count (written again after it)
+and the first shader's first constant word; the commands then carry that word, as the original's do. Where the
+original would go past what it holds or copy a block of no words (its copy's size wraps), ours stops (FIX (A),
+docs/fixes.md).
+
+`gr_shader_full` (tests/differential/test_gr_shader_full.py) runs the constructor, one or two set-ups (as the renderer
+does), the commands after each and symbol searches on the dump's shader binaries and on binaries made from them (their
+shaders listed again, table bytes changed, the code and descriptors given other lengths), comparing the commands, the
+searches' answers and the object's bytes.
+
 ## A local check (not committed, counts only)
 
 Every shader in the player's own dump was read and run once on fixed inputs (a test program kept outside the repo): 66 programs

@@ -65,6 +65,7 @@ import startup_render  # noqa: E402
 import startup_effect  # noqa: E402
 import startup_resload  # noqa: E402
 import startup_archive  # noqa: E402
+import startup_prim  # noqa: E402
 import startup_romfs  # noqa: E402
 import gpumem_run  # noqa: E402
 import ctr_kernel  # noqa: E402
@@ -89,7 +90,8 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/graphics/bch_file.cpp', 'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp',
         'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.cpp', 'src/game/crt/float_to_s64.cpp',
         'src/game/effect/effect_renderer.cpp', 'src/game/sdk/gr_vertex.cpp', 'src/game/sdk/gr_shader.cpp',
-        'src/game/effect/effect_holder.cpp', 'src/game/sdk/rom_fs.cpp']
+        'src/game/effect/effect_holder.cpp', 'src/game/sdk/rom_fs.cpp',
+        'src/game/sdk/gr_shader_full.cpp', 'src/game/sdk/gr_render_parts.cpp', 'src/game/graphics/primitive_renderer.cpp']
 # The RomFS the CLI reads (src/platform/fs/rom_host.h over romfs.h and the setup kit's 3DS reader), built apart: the kit's
 # headers are C++20.
 KIT_SOURCES = ['extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/src/hash.cpp']
@@ -99,7 +101,7 @@ ROM_HEADERS = ['src/platform/fs/rom_host.h', 'src/platform/fs/romfs.h', 'extern/
                'tests/objects/romfs_reader.py']
 CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp', 'tests/objects/boot_ops.cpp',
                'tests/objects/render_ops.cpp', 'tests/objects/effect_ops.cpp',
-               'tests/objects/resload_ops.cpp', 'tests/objects/archive_ops.cpp'] + GAME
+               'tests/objects/resload_ops.cpp', 'tests/objects/archive_ops.cpp', 'tests/objects/prim_ops.cpp'] + GAME
 SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'tests/objects/bch_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
                          'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/game_threads.h', 'src/game/app/save_data.h', 'src/game/common/crc_table.h', 'src/game/app/main_singletons.h',
@@ -130,7 +132,10 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/crt/float_to_s64.h', 'src/crt/game_sine.h', 'tests/objects/startup_effect.py',
                          'tests/objects/effect_ops.h',
                          'tests/objects/startup_resload.py', 'tests/objects/resload_ops.h',
-                         'tests/objects/startup_archive.py', 'tests/objects/archive_ops.h'] + ROM_SOURCES + ROM_HEADERS
+                         'tests/objects/startup_archive.py', 'tests/objects/archive_ops.h',
+                         'tests/objects/startup_prim.py', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
+                         'src/game/graphics/primitive_renderer.h', 'src/game/sdk/gr_shader_full.h',
+                         'src/game/sdk/gr_render_parts.h'] + ROM_SOURCES + ROM_HEADERS
 
 EXIT_NOT_PORTED, EXIT_ORIGINAL_FAULTS, EXIT_GAME_STOPPED, EXIT_ALL_THREADS_WAIT = 90, 91, 92, 94   # not_ported.h's
 MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not taken
@@ -345,6 +350,7 @@ class _Original:
         self.rom = startup_romfs.RomHooks(self, Fault)
         self.resload = startup_resload.ResLoad(self, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.archive = startup_archive.Archive(self, Fault)
+        self.prim = startup_prim.PrimOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.gfx = startup_gfx.GfxStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE, lambda text: self.calls.append(text),
                                         startup_sound.heaps)
         self.gfx.screens = self.screens
@@ -378,6 +384,7 @@ class _Original:
         self.render.close()
         self.effect.close()
         self.resload.close()
+        self.prim.close()
         self.rom.close()
         for h in self.hooks:
             self.uc.hook_del(h)
@@ -601,6 +608,7 @@ class _Original:
         self.effect.reset()
         self.resload.reset()
         self.archive.reset()
+        self.prim.reset()
         self.rom.reset()
         self.scene.reset()
         self.prep.reset()
@@ -963,6 +971,8 @@ class _Original:
             return self.resload.op(kind, rest)
         if kind in startup_archive.OPS:   # startup_archive.py
             return self.archive.op(kind, rest)
+        if kind in startup_prim.OPS:   # startup_prim.py
+            return self.prim.op(kind, rest)
         if kind in startup_soundcmd.OPS:   # startup_soundcmd.py
             return self.scmd.op(kind, rest)
         if kind in ('aopen', 'aset', 'aprep', 'afade', 'aslot', 'adel', 'aheap'):   # startup_audioprep.py

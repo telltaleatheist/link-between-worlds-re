@@ -146,6 +146,32 @@ Its constructor (`0x00132A20`), in order:
 The upload's source is the original's stack (outside device memory), so the upload copies it into a block of its own
 first; ours gives the upload the address `0x0FFFF000` for its lists so the same copy happens.
 
+## The primitive renderer (`0x00494F60`, 0x54 bytes, at `0x00715190`)
+
+sead's PrimitiveRenderer, made by the root task's prepare (`0x004ECA48`, at `0x004ECD0C`), not by the render task;
+src/game/graphics/primitive_renderer.cpp. The 0x54-byte singleton holds its own disposer (+0x00, which frees the
+implementation), its singleton disposer (+0x10, made first), the implementation (+0x20) and a 3x4 identity matrix
+(+0x24). Its prepare (`0x004950E8`, at `0x004ECD2C`) makes the 0x48F4-byte implementation (sead's
+PrimitiveRendererCTR, vtable `0x006F6DBC`) and runs its slot +4 (`0x00496958`): the file
+`World/Shader/primitive_renderer_ctr.bsm` read (alignment 0x20, the heap given made current; the bytes are never given
+back), then slot 0 (`0x004970E8`) on them:
+
+1. A 0x128E8-byte shader object (docs/shader.md, "The SDK's larger shader object") is made from the heap's end.
+2. It is set up for vertex shader 0 alone; nine names are bound (wvp, user, color0, color1, uv_src, uv_size, Vertex,
+   TexCoord0, ColorRate), and its commands are written into the heap's largest block, which is then cut to them
+   (+0x04 the block, +0x08 the words).
+3. The same with geometry shader 1, and dmp_Line.width bound in it (+0x54, +0x58).
+4. The meshes (`0x00497378` to `0x004978B8`, ALBW-142; not ported: it stops there).
+5. The units' and combiners' last values, then the shader object is freed.
+
+With the game's file the two lists are cut to fixed sizes, and they stay in the heap: every later block's address
+depends on them, which is why the commands are written natively here and not behind the GPU driver. A file the dump
+lacks gives null, which the original reads as a binary and faults on (`0x003CC53C`); ours stops there.
+
+`startup_primitive_renderer` (tests/differential/test_primitive_renderer.py) runs this on both sides with the dump's
+file: the blocks made byte for byte (the lists word for word), the heaps' trees after the shader object is freed, the
+disposers' destruction, and the stops when the heap has no room.
+
 ## The tests
 
 startup_render_setup (tests/differential/test_startup.py, tests/objects/startup_render.py) runs both sides after main

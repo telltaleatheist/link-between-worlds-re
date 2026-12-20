@@ -58,6 +58,7 @@
 #include "boot_ops.h"
 #include "effect_ops.h"
 #include "render_ops.h"
+#include "prim_ops.h"
 #include "resload_ops.h"
 #include "archive_ops.h"
 #include "soundprep_image.h"
@@ -1404,6 +1405,8 @@ int main() {
             // the render task's prepare (tests/objects/startup_render.py)
         } else if (objtest::effectOp(text, fw, gCalls, answer, blocks, heaps)) {
             // the effect system (tests/objects/startup_effect.py)
+        } else if (objtest::primOp(text, fw, gCalls, answer, blocks, heaps)) {
+            // the primitive renderer (tests/objects/startup_prim.py)
         } else if (objtest::resloadOp(text, answer, blocks)) {
             // the resource root's load (tests/objects/startup_resload.py)
         } else if (objtest::archiveOp(text, root(), answer, heaps)) {

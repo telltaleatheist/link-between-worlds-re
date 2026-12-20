@@ -192,7 +192,7 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engi
     src/game/graphics/gpu_start.cpp src/game/graphics/display.cpp src/game/graphics/gx_allocator.cpp
     src/game/graphics/viewport.cpp src/game/graphics/bch_file.cpp src/game/graphics/render_mgr.cpp src/game/graphics/holder_2330f8.cpp src/game/graphics/render_singleton.cpp src/game/graphics/render_cameras.cpp src/game/graphics/state_commands.cpp src/game/engine/camera_math.cpp src/game/engine/vec_math.cpp src/game/engine/mtx_math.cpp src/game/engine/viewport_math.cpp
     src/game/effect/effect_system.cpp src/game/effect/effect_tables.cpp src/game/crt/float_to_s64.cpp
-    src/game/effect/effect_holder.cpp src/game/effect/effect_renderer.cpp src/game/sdk/gr_vertex.cpp src/game/sdk/gr_shader.cpp
+    src/game/effect/effect_holder.cpp src/game/effect/effect_renderer.cpp src/game/sdk/gr_vertex.cpp src/game/sdk/gr_shader.cpp src/game/sdk/gr_shader_full.cpp src/game/sdk/gr_render_parts.cpp src/game/graphics/primitive_renderer.cpp
     src/game/sdk/ctr_host.cpp src/game/sdk/kernel.cpp src/game/sdk/os_sync.cpp src/game/sdk/gx.cpp src/game/sdk/os_memory.cpp
     src/game/sead/disposer.cpp
     src/game/sead/exp_heap.cpp src/game/sead/file_device.cpp src/game/sead/framework.cpp src/game/sead/heap.cpp

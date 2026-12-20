@@ -12487,22 +12487,22 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CC1E4	76	honest	src/work8/lead/matched_1020/003CC1E4.c	sdk/system	sdk: albw-native area 'gsp/graphics'				free
 003CC230	88	honest	src/work8/lead/matched_1020/003CC230.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				layout
 003CC288	680	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
-003CC530	236	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
-003CC61C	2520	unmatched		sdk/system	sandwich: 1 unlabelled between 003CC530 and 003CCFF4				
+003CC530	236	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_shader_full.cpp nn::gr::FullShader::setUp	gr_shader_full,startup_primitive_renderer		
+003CC61C	2520	unmatched		sdk/system	sandwich: 1 unlabelled between 003CC530 and 003CCFF4	src/game/sdk/gr_shader_full.cpp writeOutputs over nn::gr::Shader::writeOutputs (gr_shader.cpp)	gr_shader_full,startup_primitive_renderer,gr_shader_setup		
 003CCFF4	12	honest	src/work5/templater/gen/func_003CCFF4.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/state_commands.cpp fixedCommands	startup_render_singleton		free
 003CD000	240	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/state_commands.cpp fixedCommands	render_pica_commands,startup_render_singleton		
-003CD0F0	420	unmatched		sdk/system	sandwich: 3 unlabelled between 003CD000 and 003CD2EC				
-003CD294	76	honest	src/work8/sol2/session6/003CD294.cpp	sdk/system	sandwich: 3 unlabelled between 003CD000 and 003CD2EC				free
+003CD0F0	420	unmatched		sdk/system	sandwich: 3 unlabelled between 003CD000 and 003CD2EC	src/game/sdk/gr_shader_full.cpp nn::gr::FullShader::writeConstants	gr_shader_full,startup_primitive_renderer		
+003CD294	76	honest	src/work8/sol2/session6/003CD294.cpp	sdk/system	sandwich: 3 unlabelled between 003CD000 and 003CD2EC	src/game/sdk/gr_shader_full.h nn::gr::FullShader::FullShader	gr_shader_full,startup_primitive_renderer		free
 003CD2E0	12	honest	src/work5/templater/gen/func_00323994.cpp	sdk/system	sandwich: 3 unlabelled between 003CD000 and 003CD2EC	src/work5/templater/gen/func_00323994.cpp (upstream source, built natively)	upstream_sdk_system_1		free
 003CD2EC	60	honest	src/work8/perm_local/imported/func_003CD2EC.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work8/perm_local/imported/func_003CD2EC.cpp (upstream source, built natively)	upstream_sdk_system_1		free
 003CD328	40	honest	src/work7/gpt18/func_003CD328.cpp	sdk/system	sandwich: 1 unlabelled between 003CD2EC and 003CD350	src/game/effect/effect_system.h albw::effect::RendererSlot70	startup_effect_setup		free
 003CD350	56	honest	src/work7/gpt26/func_003CD350.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free
 003CD388	84	honest	src/work8/lead/matched_1020/003CD388.c	sdk/system	sandwich: 1 unlabelled between 003CD350 and 003CD3DC	src/work8/lead/matched_1020/003CD388.c (upstream source, built natively)	upstream_sdk_system_1		free
-003CD3DC	128	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
-003CD45C	88	unmatched		sdk/system	sandwich: 1 unlabelled between 003CD3DC and 003CD4B4				
-003CD4B4	112	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
-003CD524	100	honest	src/work7/ds7/hid/vc_3cd524.cpp	sdk/system	sandwich: 1 unlabelled between 003CD4B4 and 003CD588				free
-003CD588	456	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'				
+003CD3DC	128	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_render_parts.cpp nn::gr::UnitSet::UnitSet	startup_primitive_renderer		
+003CD45C	88	unmatched		sdk/system	sandwich: 1 unlabelled between 003CD3DC and 003CD4B4	src/game/sdk/gr_render_parts.cpp nn::gr::CombinerStage::clearSettings	startup_primitive_renderer		
+003CD4B4	112	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_render_parts.cpp nn::gr::CombinerStage::defaultSettings	startup_primitive_renderer		
+003CD524	100	honest	src/work7/ds7/hid/vc_3cd524.cpp	sdk/system	sandwich: 1 unlabelled between 003CD4B4 and 003CD588	src/game/sdk/gr_render_parts.h nn::gr::CombinerStage (its constructor writes nothing)	startup_primitive_renderer		free
+003CD588	456	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_render_parts.cpp nn::gr::Combiner::Combiner	startup_primitive_renderer		
 003CD750	16	honest	src/work7/gpt18/func_003CD750.cpp	sdk/system	sandwich: 3 unlabelled between 003CD588 and 003CD794	src/work7/gpt18/func_003CD750.cpp (upstream source, built natively)	upstream_sdk_system_1		free
 003CD760	4	honest	src/work7/ds7/hid_empty.cpp	sdk/system	sandwich: 3 unlabelled between 003CD588 and 003CD794	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_sdk_system_1		free
 003CD764	48	honest	src/work8/doctor_srv/func_003CD764.cpp	sdk/system	sandwich: 3 unlabelled between 003CD588 and 003CD794	src/game/sdk/os_sync.cpp nn::os::CriticalSection::TryEnter	startup_make		free
@@ -16269,19 +16269,19 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00494EAC	20	honest	src/work7/gpt20/v494EAC_5.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
 00494EC0	144	no_source		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/render_cameras.cpp FrustumProjection::FrustumProjection	startup_render_singleton		
 00494F50	16	honest	src/work5/templater/gen/func_00494F50.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
-00494F60	156	honest	src/work8/lead/matched_1020/00494F60.cpp	engine	sdk: albw-native area 'framework'				layout
+00494F60	156	honest	src/work8/lead/matched_1020/00494F60.cpp	engine	sdk: albw-native area 'framework'	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRenderer::createInstance	startup_primitive_renderer		layout
 00494FFC	44	honest	src/work7/gpt28/func_00494FFC.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
 00495028	8	honest	src/work5/templater/gen/func_00495028.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free
-00495030	80	honest	src/work7/gpt15/variants/0012E744/v0.cpp	graphics-code	sandwich: 1 unlabelled between 00495028 and 00495080				layout
+00495030	80	honest	src/work7/gpt15/variants/0012E744/v0.cpp	graphics-code	sandwich: 1 unlabelled between 00495028 and 00495080	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRenderer::deleteSingleton_ (through SingletonDisposer)	startup_primitive_renderer		layout
 00495080	16	honest	src/work5/templater/gen/func_00495080.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
 00495090	16	honest	src/work5/templater/gen/func_00495090.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
 004950A0	36	honest	src/work7/gpt28/func_004950A0.cpp	graphics-code	sandwich: 1 unlabelled between 00495090 and 004950C4				free
 004950C4	36	honest	src/work7/gpt28/func_004950C4.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free
-004950E8	72	honest	src/work8/lead/matched_1020/004950E8_replace_pragma1126.c	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
+004950E8	72	honest	src/work8/lead/matched_1020/004950E8_replace_pragma1126.c	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRenderer::prepare	startup_primitive_renderer		layout
 00495130	192	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
 004951F0	208	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'				
 004952C0	16	honest	src/work5/templater/gen/func_004952C0.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
-004952D0	40	honest	src/work7/gpt20/func_004952D0.cpp	graphics-code	sandwich: 4 unlabelled between 004952C0 and 00495670				layout
+004952D0	40	honest	src/work7/gpt20/func_004952D0.cpp	graphics-code	sandwich: 4 unlabelled between 004952C0 and 00495670	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRenderer::Disposer::~Disposer	startup_primitive_renderer		layout
 004952F8	256	unmatched		graphics-code	sandwich: 4 unlabelled between 004952C0 and 00495670				
 004953F8	116	honest	src/work8/lead/matched_1020/004953F8_replace_prov1.cpp	graphics-code	sandwich: 4 unlabelled between 004952C0 and 00495670	src/game/sead/method_tree.cpp sead::MethodTreeMgr49546C::pauseAll	startup_main_loop		layout
 0049546C	516	honest	src/work8/lead/matched_1020/0049546C_replace_drafter_1211.cpp	graphics-code	sandwich: 4 unlabelled between 004952C0 and 00495670	src/game/sead/method_tree.cpp sead::MethodTreeMgr49546C::MethodTreeMgr49546C	startup_tasks		
@@ -16330,7 +16330,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00496734	144	honest	src/work8/lead/matched_1020/00496734_replace_audit_1210.cpp	engine	sdk: albw-native area 'framework'				layout
 004967C4	240	honest	src/work8/lead/matched_1020/004967C4_replace_audit_1210.cpp	engine	vtable: 7 labelled in its table(s) agree				layout
 004968B4	164	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
-00496958	208	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
+00496958	208	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRendererCTR::prepareImpl	startup_primitive_renderer		
 00496A28	148	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
 00496ABC	348	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
 00496C18	164	honest	src/work8/ds_srv/ds3/func_00496C18.c	engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				casts
@@ -16341,10 +16341,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00496F50	156	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
 00496FEC	252	honest	src/work8/lead/matched_1020/00496FEC.c	engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				layout
 004970E8	2084	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
-0049790C	192	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
+0049790C	192	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.h sead::PrimitiveMesh (its members' first values)	startup_primitive_renderer		
 004979CC	1008	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
 00497DBC	196	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
-00497E80	688	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
+00497E80	688	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRendererCTR::PrimitiveRendererCTR	startup_primitive_renderer		
 00498130	60	unmatched		engine	sdk: albw-native area 'framework'				
 0049816C	56	honest	src/work8/lead/matched_1020/0049816C.cpp	engine	sdk: albw-native area 'framework'				layout
 004981A4	144	unmatched		engine	sdk: albw-native area 'framework'	src/game/sead/controller_wrapper.cpp sead::ControllerWrapperBase::registerWith	startup_game_input		
@@ -20326,9 +20326,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00562930	72	unmatched		unknown	no evidence				
 00562978	272	unmatched		unknown	no evidence				
 00562A88	156	unmatched		unknown	no evidence				
-00562B24	568	unmatched		unknown	no evidence				
-00562D5C	160	unmatched		unknown	no evidence				
-00562DFC	360	unmatched		unknown	no evidence				
+00562B24	568	unmatched		unknown	no evidence	src/game/sdk/gr_shader_full.cpp nn::gr::FullShader::makeFullCommand	gr_shader_full,startup_primitive_renderer		
+00562D5C	160	unmatched		unknown	no evidence	src/game/sdk/gr_shader_full.cpp writeBlock	gr_shader_full,startup_primitive_renderer		
+00562DFC	360	unmatched		unknown	no evidence	src/game/sdk/gr_shader_full.cpp nn::gr::FullShader::searchBindSymbol	gr_shader_full,startup_primitive_renderer		
 00562F64	356	unmatched		unknown	no evidence				
 005630C8	168	unmatched		engine	callers: all 2 callers are engine				
 00563170	176	unmatched		unknown	no evidence	src/game/graphics/viewport.cpp albw::display::scissorCommands	startup_render_setup		
