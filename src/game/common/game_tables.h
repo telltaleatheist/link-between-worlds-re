@@ -39,6 +39,8 @@ struct GameTables {
     // after them), and the text in 0x00295ABC's own code (its literal at 0x00295B54).
     char machine2Names[13][64];
     char machine2Text[64];
+    // The ring's sound name, the text 0x0025BC5C's code names (its literal at 0x0025BCA4).
+    char ringSoundName[64];
     // The stream positions (in samples) at which the staff credits' music moves the credits on (0x002583E4 copies
     // the twelve words at 0x006A37C0, +0xA0 of the data at 0x006A3720, to its stack).
     uint32_t creditPoints[12];

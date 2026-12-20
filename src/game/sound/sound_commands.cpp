@@ -254,6 +254,14 @@ bool MusicMachine3::waiting() const {
     return m64[0] == 0 && int32_t(m44[0]) > 0;
 }
 
+// 0x0025BC5C
+void Ring106FC4::setUp() {
+    if (!SoundSystem::sInstance)
+        originalFaults(0x00407880, "no sound system");
+    SoundSystem::sInstance->setUpActor(*this);   // 0x00407880
+    m7C = int32_t(SoundSystem::sInstance->itemId(sead::SafeString(gameTables().ringSoundName)));   // 0x00587FCC
+}
+
 // 0x0025BDA4
 Entry109A64* Ring106FC4::startByName(Ring106FC4* ring, const sead::SafeString& name) {
     const uint32_t id = SoundSystem::sInstance->itemId(name);

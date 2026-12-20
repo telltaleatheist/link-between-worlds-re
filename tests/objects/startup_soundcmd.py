@@ -1,6 +1,13 @@
 """The sound commands (0x0032178C and the seventeen it runs; src/game/sound/sound_commands.cpp) on the original's side
 of startup_run.py, after main has made the sound system:
 
+  'ssysn off'      the sound system's pointer at off (+0x24, +0x34, +0x38, +0x40 or +0x4C) set to null
+  'saudion'        the audio manager's archive player (+0x1C) set to null
+  'senter'         after the run and the root task's prepare: the root task's enter (0x004ECA20) called, its first
+                   call (0x0014ADB4, not ported) answered at once and logged as 'fs:<engine singleton>'; then the
+                   words as 'sactors' gives them
+  'sactors'        the sound system's actors set up (0x00296ACC, which the root task's enter calls); then the words it
+                   may change, whole (actors_after)
   'scmd i a'       command i run with the argument a through the dispatcher (0x0032178C), on the sound system; then
                    the words the commands may change, whole: the singleton's +0x74, +0x76, +0x7F and +0x80, each third
                    music machine's +0x10, its state (+0x14: the frame count, the state and the one before) and
@@ -182,7 +189,12 @@ DISPATCH = 0x0032178C
 STATIC_INIT = 0x005E3428
 STATIC_INIT_ROOM = 0x005C1AE4   # the room music's table entries the file leaves null
 STOPS = []   # the commands' unported calls, stopped on the original's side as ours stop (none now)
-OPS = ('scmd', 'smove', 'sm3', 'sm3h', 'sm3s', 'sring', 'sringl', 'sinfo', 'sid', 'slab', 'ssnd', 'sscene', 'seng',
+SET_UP_ACTORS = 0x00296ACC   # the sound system's actors set up (the root task's enter calls it)
+ROOT_ENTER, FIRST_SCENE = 0x004ECA20, 0x0014ADB4   # the root task's enter, and its first call (not ported)
+FRAMEWORK_PTR = 0x00714FA8
+AUDIO_PTR = 0x007165A0   # the audio manager
+
+OPS = ('saudion', 'ssysn', 'senter', 'sactors', 'scmd', 'smove', 'sm3', 'sm3h', 'sm3s', 'sring', 'sringl', 'sinfo', 'sid', 'slab', 'ssnd', 'sscene', 'seng',
        'ssys', 'sm2p', 'snode', 'sm2q', 'sm2i', 'sm2x', 'sm3n', 'sm3w', 'sm3c', 'sm3e', 'sbit', 'sdemo', 'ssave',
        'srace', 'slink', 'sstream', 'sm3st', 'sm2w', 'smap', 'sflag', 'spool', 'slinkk', 'sroomm', 'sdark', 'sm2h',
        'sm2s', 'slinkd', 'sm2st', 'sworld', 'sactor', 'ssavev', 'slinkh', 'slinkc', 'scred', 'spos', 'sm1w', 'sp24',
@@ -729,6 +741,26 @@ class SoundCommands:
                 i += 1
         return out
 
+    def actors_after(self):
+        """What 0x00296ACC may change, whole: each actor's archive player (+0x04), its players' limits and +0x54 and
+        +0x55; of each object of the pool at +0x38 the 3D actor (its part's +0x04) and its +0x5C, +0x60, +0x81 and +0x82;
+        the ring's actor and +0x7C; the second machine's actor (+0x64), its two players and +0x194 and +0x198."""
+        o = self.orig
+        s = o.u32(SOUND_PTR)
+
+        def actor(a):
+            return [(a + 4, 4)] + [(a + 8 + 0x10 * i + 0xC, 4) for i in range(4)] + [(a + 0x54, 2)]
+        pieces = []
+        pool = o.u32(s + 0x38)
+        for i in range(o.u32(pool)):
+            a = o.u32(o.u32(o.u32(pool + 8) + 4 * i) + 0x14) + 4
+            pieces += actor(a) + [(a + 0x5C, 8), (a + 0x81, 2)]
+        ring = o.u32(s + 0x40)
+        pieces += actor(ring) + [(ring + 0x7C, 4)]
+        m2 = o.u32(s + 0x4C)
+        pieces += actor(m2 + 0x64) + [(m2 + 0xBC, 8), (m2 + 0x194, 8)]
+        o.bl = ' '.join('B%x:%s:%s' % (at, o.o.read(at, n).hex(), '1' * n) for at, n in sorted(pieces))
+
     def after(self):
         """The words a command may change, as blocks, and the handles and lists in the calls."""
         o = self.orig
@@ -815,6 +847,34 @@ class SoundCommands:
                 o.put(at + 0x404, 0x20)
                 o.put(SLOTS + 4 * i, at)
             o.put(WORLD + 0x3DBC8, SLOTS + 4 * self.actors)
+            return '-', [], False
+        if kind == 'saudion':
+            o.put(o.u32(AUDIO_PTR) + 0x1C, 0)
+            return '-', [], False
+        if kind == 'ssysn':
+            o.put(s + int(args[0], 16), 0)
+            return '-', [], False
+        if kind == 'senter':
+            if not self.hooks:
+                self._install()
+            if FIRST_SCENE not in self.patched:
+                def first_scene(uc, pc, size, user):
+                    o.calls.append('fs:%x' % o.reg(0))
+                self._patch(FIRST_SCENE, first_scene)
+                o.uc.ctl_flush_tb()
+            root = o.u32(o.u32(o.u32(FRAMEWORK_PTR) + 0x1C) + 0x28)
+            o.until.add(FIRST_SCENE)   # the not-ported stop let through: the stand-in answers it
+            try:
+                o.call(ROOT_ENTER, [root])
+            finally:
+                o.until.discard(FIRST_SCENE)
+            self.actors_after()
+            return '-', [], False
+        if kind == 'sactors':
+            if not self.hooks:
+                self._install()
+            o.call(SET_UP_ACTORS, [s])
+            self.actors_after()
             return '-', [], False
         words = [int(w, 16) for w in args]
         if kind == 'scmd':

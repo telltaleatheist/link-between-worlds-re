@@ -198,7 +198,18 @@ void TaskRoot::prepare() {
     adjustAllHeaps();
     m10C = 0;
 }
-void TaskRoot::enter() { albw::notPorted(0x004ECA20); }
+void (*TaskRoot::sStartFirstScene)(albw::EngineSingleton*) = [](albw::EngineSingleton*) {
+    albw::notPorted(0x0014ADB4);
+};
+
+// 0x004ECA20
+void TaskRoot::enter() {
+    sStartFirstScene(albw::EngineSingleton::sInstance);   // 0x0014ADB4
+    albw::sound::SoundSystem* const sound = albw::sound::SoundSystem::sInstance;
+    if (!sound)
+        albw::originalFaults(0x00296AD4, "no sound system: the original reads its +0x38 through null");
+    sound->setUpActors();   // 0x00296ACC
+}
 void TaskRoot::slot58() { albw::notPorted(0x004EC9F8); }
 
 // 0x0049FE74

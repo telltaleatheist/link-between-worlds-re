@@ -8,6 +8,7 @@
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/sead/safe_string.h"
+#include "game/sound/audio_mgr.h"
 #include "game/sound/music_machines.h"
 #include "game/sound/sound_library.h"
 #include "game/sound/sound_system.h"
@@ -594,6 +595,42 @@ void Part10C428::initialize(Part10B64C* player) {
         soundLibrary().setActorPlayerLimit(parts[i], i == 0 ? 0x7FFFFFFF : 1);   // 0x00412868
     m54 = 1;
     m55 = 0;
+}
+
+// 0x004085E8
+void Part10C484::setUp3D(Part10B64C* player_, Part10C51C* manager_) {
+    if (m81 != 0)
+        return;
+    initialize(player_);   // 0x0040789C
+    m81 = 1;
+    manager = manager_;
+    m82 = 0;
+    player = player_;
+}
+
+// 0x0049105C
+void Part109994::setUp3D(Part1064F8* listener) {
+    const AudioMgr* mgr = AudioMgr::sInstance;
+    if (!mgr)
+        originalFaults(0x00491070, "no audio manager");
+    // sead's DynamicCast of the manager's player (slot +0x00 against the type record 0x00727624) and of the listener
+    // (slot +0x04 against 0x007275E4): both fields hold those classes here, so the casts keep them and null stays null.
+    if (!listener)
+        originalFaults(0x00491134, "no listener: the original reads its +0x0C through null");
+    part.setUp3D(mgr->player, listener->part0C);
+}
+
+// 0x0019A6C8
+void Entry109994::setUp3D() { SoundSystem::setUp3D(SoundSystem::sInstance, part); }
+
+// 0x00297750
+void Pool1078C0::setUp3D() {
+    for (int32_t i = 0; i < entries.size(); ++i) {
+        Entry109994* e = entries.at(i);
+        if (!e)
+            originalFaults(0x0019A6C8, "no entry: the original reads its +0x14 through null");
+        e->setUp3D();
+    }
 }
 
 // 0x00408794 (also ported over raw bytes as move_to_position, game/engine/vec_leaves.cpp)

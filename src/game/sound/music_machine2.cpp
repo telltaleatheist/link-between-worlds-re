@@ -248,5 +248,16 @@ void SoundSystem::setPlayerVolumes(uint32_t frames, float value) {
         part24->setPlayerVolume(id, frames, value);
 }
 
+// 0x00296AF0
+void MusicMachine2::setUp() {
+    SoundSystem& sys = system(0x00407880);
+    sys.setUpActor(part64);
+    sys.setUpActor(part64);
+    player0 = sys.firstPlayer();
+    player1 = sys.secondPlayer();
+    m18C[2] = int32_t(sys.itemId(name2(11)));
+    m18C[3] = int32_t(sys.itemId(name2(12)));
+}
+
 }  // namespace sound
 }  // namespace albw

@@ -578,6 +578,7 @@ uint32_t addrOf(const IDisposer* d) { return d ? d->objectAddress3ds : 0; }
 uint32_t heapOf(const IDisposer& d) { return d.destructed() ? 1 : addrOf(d.disposerHeap); }
 
 std::string soundCmdAfter();
+std::string soundActorsAfter();
 std::string musicName(const std::string& spec);
 // The ops on the sound entries, groups and sound objects (startup_soundcmd.py): false for any other op.
 bool soundEntryOp(const std::string& op, const std::string& word, const std::string& text, std::string& answer,
@@ -807,6 +808,52 @@ std::string soundEntriesSummary() {
     return out;
 }
 // startup_soundcmd.py's after(): the words a command may change, as blocks, and the handles and lists in the calls.
+// What 0x00296ACC may change, as startup_soundcmd.py's actors_after lists it.
+std::string soundActorsAfter() {
+    namespace snd = albw::sound;
+    const snd::SoundSystem* sys = snd::SoundSystem::sInstance;
+    objtest::BlockImage image;
+    auto at = [](const void* p) { return sead::Heap::address3ds(p); };
+    auto actor = [&](uint32_t a, const snd::Part10C428& p) {
+        image.at(a + 4).u32(0, p.archive ? at(p.archive) + 4 : 0);
+        for (uint32_t i = 0; i < 4; ++i)
+            image.at(a + 8 + 0x10 * i + 0xC).u32(0, p.parts[i].m0C);
+        const objtest::BlockImage::Writer w = image.at(a + 0x54);
+        w.u8(0, p.m54);
+        w.u8(1, p.m55);
+    };
+    auto player = [&](const snd::SoundPlayer* p) {
+        return p ? objtest::soundprep_image::kPlayers + 0x5C * uint32_t(p - gPlayers.data()) : 0u;
+    };
+    const auto& objects = sys->pool38->entries;
+    for (int32_t i = 0; i < objects.size(); ++i) {
+        const snd::Part10C484& c = objects.at(i)->part->part;
+        const uint32_t a = at(objects.at(i)->part) + 4;
+        actor(a, c);
+        const objtest::BlockImage::Writer w = image.at(a + 0x5C);
+        w.u32(0, c.manager ? at(c.manager) : 0);
+        w.u32(4, c.player ? at(c.player) + 4 : 0);
+        const objtest::BlockImage::Writer b = image.at(a + 0x81);
+        b.u8(0, c.m81);
+        b.u8(1, c.m82);
+    }
+    const uint32_t ring = at(sys->ring40);
+    actor(ring, *sys->ring40);
+    image.at(ring + 0x7C).u32(0, uint32_t(sys->ring40->m7C));
+    const snd::MusicMachine2* m2 = sys->machine2;
+    const uint32_t ma = at(m2);
+    actor(ma + 0x64, m2->part64);
+    const objtest::BlockImage::Writer p = image.at(ma + 0xBC);
+    p.u32(0, player(m2->player0));
+    p.u32(4, player(m2->player1));
+    const objtest::BlockImage::Writer ids = image.at(ma + 0x194);
+    ids.u32(0, uint32_t(m2->m18C[2]));
+    ids.u32(4, uint32_t(m2->m18C[3]));
+    std::ostringstream line;
+    image.print(line);
+    return line.str();
+}
+
 std::string soundCmdAfter() {
     albw::sound::SoundSystem* sys = albw::sound::SoundSystem::sInstance;
     objtest::BlockImage image;
@@ -1589,6 +1636,17 @@ int main() {
                 answer += "," + hex(addr(albw::sound::SoundSystem::createInstance(nullptr)));
             }
             heaps.push_back(root());
+        } else if (op == "senter") {   // the root task's enter, its first call logged (startup_soundcmd.py), then the
+            // words 'sactors' gives
+            sead::TaskRoot::sStartFirstScene = [](albw::EngineSingleton* engine) {
+                gCalls.push_back("fs:" + hex(sead::Heap::address3ds(engine)));
+            };
+            gRoot->enter();
+            blocks = soundActorsAfter();
+        } else if (op == "sactors") {   // the sound system's actors set up (startup_soundcmd.py), then the words that
+            // may change
+            albw::sound::SoundSystem::sInstance->setUpActors();
+            blocks = soundActorsAfter();
         } else if (op == "scmd") {   // a sound command run through the dispatcher (startup_soundcmd.py), then the
             // words the commands may change, and the handles and lists in the calls
             albw::sound::SoundSystem::sInstance->runCommand(uint32_t(n), int32_t(uint32_t(m)));
@@ -1999,6 +2057,18 @@ int main() {
             // the sound entries, groups and sound objects (startup_soundcmd.py)
         } else if (op == "sp24") {   // the archive player's byte +0x148
             albw::sound::SoundSystem::sInstance->part24->m148 = uint8_t(n);
+        } else if (op == "saudion") {   // the audio manager's archive player set to null (startup_soundcmd.py)
+            albw::sound::AudioMgr::sInstance->player = nullptr;
+        } else if (op == "ssysn") {   // the sound system's pointer at n set to null (startup_soundcmd.py)
+            albw::sound::SoundSystem* sys = albw::sound::SoundSystem::sInstance;
+            switch (n) {
+            case 0x24: sys->part24 = nullptr; break;
+            case 0x34: sys->part34 = nullptr; break;
+            case 0x38: sys->pool38 = nullptr; break;
+            case 0x40: sys->ring40 = nullptr; break;
+            case 0x4C: sys->machine2 = nullptr; break;
+            default: return 2;
+            }
         } else if (op == "ssysw") {   // the sound system's word at n (+0x68)
             albw::sound::SoundSystem::sInstance->m58[(n - 0x58) / 4] = uint32_t(m);
         } else if (op == "sm3x" || op == "sm3l") {   // third machine n's handler at m, or its 0x002589F8 (m, k)

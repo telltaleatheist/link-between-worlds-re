@@ -26,6 +26,8 @@ class Part10A464;
 class AudioMgr;
 class EffectHolder;
 class Part10B64C;
+class Part10C51C;
+class Part1064F8;
 
 // nw::snd's SoundSystemParam as the framework part keeps it (0x24 bytes, at its +0x30): what nw::snd's sound system is
 // sized and started with. What each member means is nw::snd's business and not checked: they are named by offset.
@@ -142,9 +144,12 @@ public:
     void setPosition(const float (&p)[3]);
     // 0x004087F0: the position and step set to 0, and +0x80 set.
     void resetPosition();
+    // 0x004085E8 (nw::snd's Sound3DActor::Initialize by its shape: not checked): once (+0x81), set up as an actor with
+    // `player` (0x0040789C), with the 3D manager `manager` (+0x5C) and the player again (+0x60), +0x82 cleared.
+    void setUp3D(Part10B64C* player, Part10C51C* manager);
 
-    uint32_t m5C = 0;      // +0x5C
-    uint32_t m60 = 0;      // +0x60
+    Part10C51C* manager = nullptr;   // +0x5C: the 3D manager
+    Part10B64C* player = nullptr;    // +0x60: the archive player (its +0x04, as at +0x04)
     uint32_t m64 = 0;      // +0x64
     float m68[6] = {};     // +0x68
     uint8_t m80 = 1;       // +0x80
@@ -157,6 +162,10 @@ public:
 class Part109994 {
 public:
     static constexpr uint32_t k3dsSize = 0x88;
+    // Its virtual slot +0x10, 0x0049105C: its part set up as a 3D actor (setUp3D) with the audio manager's archive
+    // player and `listener`'s 3D manager. The original's type checks of the two (sead's) always pass here: the player
+    // is an archive player and the listener the sound system's +0x34.
+    void setUp3D(Part1064F8* listener);
     // Its virtual slots +0x18 (0x0040878C) and +0x1C (0x004087E8): its part's setPosition and resetPosition.
     void setPosition(const float (&p)[3]) { part.setPosition(p); }
     void resetPosition() { part.resetPosition(); }
@@ -178,6 +187,8 @@ public:
     // when given, is the hold's answer, 0x15 at most. Null when it may not start (+0x4A clear, the id 0xFFFFFFFF,
     // +0x49 clear, or with +0x4B the sound's player not 5 to 7), no entry is free, or the hold failed.
     Entry109A64* startSound(uint32_t id, Part10A464* record, SoundHandle* handle, int32_t* out);
+    // 0x0019A6C8: its part set up as a 3D actor through the sound system (0x00588078).
+    void setUp3D();
     // 0x0019AA88: startSound with no handle and no answer.
     Entry109A64* startSound(uint32_t id, Part10A464* record) { return startSound(id, record, nullptr, nullptr); }
     // 0x0019A848: with +0x48 set, its entries unpaused (0x001E05CC with 5), then each stopped over 5 frames; with it
@@ -223,6 +234,8 @@ class Pool1078C0 {
 public:
     static constexpr uint32_t k3dsSize = 0x94;
     Pool1078C0();
+    // 0x00297750: each entry's part set up as a 3D actor (Entry109994::setUp3D), in order.
+    void setUp3D();
 
     sead::ObjArray<Entry109994> entries;          // +0x00
     sead::OffsetList list14;                      // +0x14
@@ -572,6 +585,9 @@ public:
     uint32_t m0C = 0x006F0410;        // +0x0C: a vtable word that no later constructor replaces (a member's)
     Part10B64C* self10;               // +0x10: the object at +0x04 (this + 4)
     uint32_t m14[2] = {};             // +0x14
+    // 0x00409F74, its +0x04 given: the sound player `id` (its low 24 bits), with no check of the count.
+    SoundPlayer* playerById(uint32_t id) const;
+
     uint32_t playerCount = 0;         // +0x1C
     SoundPlayer* players = nullptr;   // +0x20
     uint32_t m24[2] = {};             // +0x24
@@ -857,6 +873,9 @@ public:
     void stopById(uint32_t id, int32_t frames);
     // An entry from its node (its node00: the list's offset, +0x64, is 0 from the constructor 0x00106FC4).
     static Entry109A64* entryOf(sead::ListNode* node) { return Entry109A64::entryOf(node); }
+    // 0x0025BC5C: set up as an actor by the sound system (0x00407880), and +0x7C given the archive's id of its sound
+    // (the text 0x0025BC5C's code names).
+    void setUp();
 
     sead::ListImpl list58;      // +0x58
     uint32_t m64 = 0;           // +0x64

@@ -92,14 +92,53 @@ void SoundSystem::setUpActor(Part10C428& actor) const {
     actor.initialize(part24);
 }
 
-// 0x00588A64 over 0x00409F74, which keeps the index's low 24 bits (the type 4 the first adds is cleared again).
+// 0x00409F74
+SoundPlayer* Part10B64C::playerById(uint32_t id) const { return players + (id & 0x00FFFFFFu); }
+
+// 0x00588A64, which goes on to 0x00409F74 with the type 4 added (cleared again there).
 SoundPlayer* SoundSystem::playerAt(uint32_t index) {
     Part107C90* player = sInstance->part24;
     if (!player)
         originalFaults(0x00588A68, "no archive player");
     if (index >= player->playerCount)
         return nullptr;
-    return player->players + ((index + 0x04000000u) & 0x00FFFFFFu);
+    return player->playerById(index + 0x04000000u);
+}
+
+// 0x00409F64, which runs on into 0x00409F74
+SoundPlayer* SoundSystem::firstPlayer() {
+    if (!part24)
+        originalFaults(0x00409F74, "no archive player: the original reads its +0x20 at 0x20");
+    return part24->playerById(0x04000000u);
+}
+
+// 0x00588258, which goes on to 0x00409F74
+SoundPlayer* SoundSystem::secondPlayer() {
+    if (!part24)
+        originalFaults(0x00409F74, "no archive player: the original reads its +0x20 at 0x20");
+    return part24->playerById(0x04000001u);
+}
+
+// 0x00588078
+void SoundSystem::setUp3D(SoundSystem* system, Part109994* part) {
+    if (!part)
+        originalFaults(0x00588080, "no part: the original reads its table through null");
+    if (!system)
+        originalFaults(0x00588088, "no sound system");
+    part->setUp3D(system->part34);
+}
+
+// 0x00296ACC, which runs on into 0x00296AF0
+void SoundSystem::setUpActors() {
+    if (!pool38)
+        originalFaults(0x00297754, "no pool: the original reads its +0x08 through null");
+    pool38->setUp3D();   // 0x00297750
+    if (!ring40)
+        originalFaults(0x004078A4, "no ring: the original reads its +0x54 through null");
+    ring40->setUp();     // 0x0025BC5C
+    if (!machine2)
+        originalFaults(0x004078A4, "no second machine: the original reads its actor's +0x54 at 0xB8");
+    machine2->setUp();   // 0x00296AF0, run on into
 }
 
 // 0x00588054

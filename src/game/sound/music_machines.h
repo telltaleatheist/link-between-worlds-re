@@ -234,11 +234,15 @@ public:
     void raiseThirdNode(uint32_t frames);
     void lowerThirdNode(uint32_t frames);
 
+    // 0x00296AF0: its actor (+0x64) set up by the sound system twice (0x00407880), its two sound players kept, and the
+    // archive's ids of its names 11 and 12 (of 0x00711E68) in +0x194 and +0x198.
+    void setUp();
+
     sead::ObjArray<MusicMachine3> machines;        // +0x000
     sead::OffsetList lists[5];                     // +0x014 (their offsets 0)
     Part10C428 part64;                             // +0x064
-    uint32_t mBC = 0;                              // +0x0BC
-    uint32_t mC0 = 0;                              // +0x0C0
+    SoundPlayer* player0 = nullptr;                // +0x0BC: the archive player's sound player 0 (0x00409F64)
+    SoundPlayer* player1 = nullptr;                // +0x0C0: its sound player 1 (0x00588258)
     StateMgr<MusicMachine2> state;                 // +0x0C4
     sead::Delegate<MusicMachine2> delegates[4];    // +0x0E8 (vtable 0x006F7710)
     uint32_t m128 = 0;                             // +0x128

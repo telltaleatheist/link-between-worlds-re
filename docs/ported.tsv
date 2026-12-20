@@ -2829,7 +2829,7 @@ address	status	ported_where	reaching_tests	story	note
 00320F90	full	src/game/sound/sound_parts.cpp albw::sound::Part107C90::buildPlayerVolumes	startup_sound_prepare	ALBW-138	the moves of existing pointers need a second run its one caller never makes (PREP_WAIVE)
 00320EBC	full	src/game/sound/sound_parts.h albw::sound::PlayerVolume::set	startup_sound_prepare	ALBW-138	the volume ramps' delegate target, with the ramp's value
 00588A64	full	src/game/sound/sound_system.cpp albw::sound::SoundSystem::playerAt	startup_sound_prepare	ALBW-138	an index past the count is never asked by its one caller
-00409F74	full	src/game/sound/sound_system.cpp albw::sound::SoundSystem::playerAt (the table index)	startup_sound_prepare	ALBW-138	
+00409F74	full	src/game/sound/sound_system.cpp albw::sound::Part10B64C::playerById (the table index)	startup_sound_prepare,startup_root_enter	ALBW-138	
 0068BB24	full	src/game/sead/delegate.h sead::Delegate1::invoke	startup_sound_prepare	ALBW-138	native pointers to members (decision #865): the virtual and null cases have no native form and are never reached here
 0025B324	full	src/game/sound/music_machines.cpp albw::sound::MusicMachine1::setUpEffects	startup_sound_prepare	ALBW-138	
 0025B1B4	full	src/game/sound/music_machines.cpp albw::sound::MusicMachine1::startEffects	startup_sound_prepare	ALBW-138	its size refusals cannot happen with its own constants (PREP_WAIVE)
@@ -3961,3 +3961,14 @@ address	status	ported_where	reaching_tests	story	note
 003C9E8C	full	src/game/sdk/gx_tiling.cpp nn::gx::tileTexture	startup_effect_resource,startup_render_setup	ALBW-236	its work buffers asked of the hooks and kept in host memory (FIX (A))
 003CA35C	full	src/game/sdk/gx_tiling.cpp nn::gx::tileTexture	startup_effect_resource,startup_render_setup	ALBW-236	inlined: its error hook (0x00725838) is never set
 001163A0	replacement	src/game/effect/effect_resource.cpp, src/game/sdk/gx_tiling.cpp (std::memcpy)	startup_effect_resource,startup_render_setup	ALBW-236	memcpy where the ranges never overlap: the same bytes whichever order
+004ECA20	full	src/game/sead/task_scene.cpp sead::TaskRoot::enter	startup_root_enter	ALBW-222	decompiled by hand from the machine code; against the original in Unicorn (startup_root_enter); its first call, 0x0014ADB4 (the first scene, which needs TaskRender's faders), is not ported and stops the program; the test answers it on both sides
+00296ACC	full	src/game/sound/sound_system.cpp albw::sound::SoundSystem::setUpActors	startup_root_enter	ALBW-222	decompiled by hand from the machine code; against the original in Unicorn (startup_root_enter); runs on into 0x00296AF0
+00296AF0	full	src/game/sound/music_machine2.cpp albw::sound::MusicMachine2::setUp	startup_root_enter	ALBW-222	decompiled by hand from the machine code; against the original in Unicorn (startup_root_enter)
+00297750	full	src/game/sound/sound_entries.cpp albw::sound::Pool1078C0::setUp3D	startup_root_enter	ALBW-222	decompiled by hand from the machine code; against the original in Unicorn (startup_root_enter)
+0019A6C8	full	src/game/sound/sound_entries.cpp albw::sound::Entry109994::setUp3D	startup_root_enter	ALBW-222	decompiled by hand from the machine code; against the original in Unicorn (startup_root_enter)
+00588078	full	src/game/sound/sound_system.cpp albw::sound::SoundSystem::setUp3D	startup_root_enter	ALBW-222	decompiled by hand from the machine code; against the original in Unicorn (startup_root_enter); its only caller is 0x0019A6C8 (no data references)
+0049105C	full	src/game/sound/sound_entries.cpp albw::sound::Part109994::setUp3D	startup_root_enter	ALBW-222	decompiled by hand from the machine code; against the original in Unicorn (startup_root_enter); its two sead DynamicCasts keep the fields as they are (their classes are the types cast to)
+004085E8	full	src/game/sound/sound_entries.cpp albw::sound::Part10C484::setUp3D	startup_root_enter	ALBW-222	decompiled by hand from the machine code; against the original in Unicorn (startup_root_enter)
+0025BC5C	full	src/game/sound/sound_commands.cpp albw::sound::Ring106FC4::setUp	startup_root_enter	ALBW-222	decompiled by hand from the machine code; against the original in Unicorn (startup_root_enter); the sound's name read from the player's code.bin (game_tables)
+00409F64	full	src/game/sound/sound_system.cpp albw::sound::SoundSystem::firstPlayer	startup_root_enter	ALBW-222	decompiled by hand from the machine code; against the original in Unicorn (startup_root_enter); runs on into 0x00409F74
+00588258	full	src/game/sound/sound_system.cpp albw::sound::SoundSystem::secondPlayer	startup_root_enter	ALBW-222	decompiled by hand from the machine code; against the original in Unicorn (startup_root_enter)

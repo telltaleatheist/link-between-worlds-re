@@ -1551,8 +1551,8 @@ lists; the start's order is in `GameSoundLibrary::prepare`.
   check that the list is empty (`0x00407C28`, `0x00407B88`, `0x00407CA4`); the list and the count grow and shrink
   together, so a full player always has one. FIX (A): ours stops there (docs/fixes.md).
 - **Not ported:** the ambient priority of a 3D sound (`0x0040D9A0`, through the 3D actor's start `0x00408628`), a
-  player heap (`0x0040A248`; the dump's players have none), and the callers of the actor's set-up (`0x00296AF0` on
-  MusicMachine2, `0x0025BC5C`), a story of their own.
+  player heap (`0x0040A248`; the dump's players have none). The callers of the actor's set-up (`0x00296AF0` on
+  MusicMachine2, `0x0025BC5C` on the ring) are ported (ALBW-222, "The sound system's actors set up").
 
 sound_limits_player, sound_limits_actor and sound_limits_drawn (test_sound_limits.py) run the sound player's and actor
 player's functions as the original in Unicorn on their own linked lists, and ours on the same moves, the sounds shut
@@ -1581,3 +1581,31 @@ missed read leaves what an earlier one stored. With an answer, and `0x004B083C` 
 - **Ours**: the library counts each sound's updates from its prepare and answers from the sixth on
   (`kStreamHeaderUpdates`, FIX (A) in docs/fixes.md). gamesound_handle checks none before the sixth and the details
   after it. Not checked: a read between the fifth and sixth update, and a real cartridge's timing.
+
+### The sound system's actors set up (ALBW-222)
+
+The root task's enter (`0x004ECA20`), the first thing it does once its prepare is done, asks for the first scene
+(`0x0014ADB4`, with the engine singleton at `0x00712468`) and then sets up the sound system's actors (`0x00296ACC`, whose
+last instruction runs on into `0x00296AF0`):
+
+- **Each sound object's 3D actor** (the pool at +0x38, always 0x60 objects): `0x00297750` takes each in turn
+  (`0x0019A6C8`, `0x00588078`, the object's part's slot +0x10, `0x0049105C`), which hands the 3D actor (`0x004085E8`) the
+  audio manager's archive player (its +0x1C, plus 4) and the 3D manager of the sound system's listener (+0x34's +0x0C).
+  The actor is set up once: the first time it runs the actor's own set-up (`0x0040789C`) and marks +0x81; again, nothing.
+  `0x0049105C` passes each through sead's DynamicCast; both are always of the types cast to.
+- **The ring** (+0x40): its actor set up (`0x00407880`) and the id of its sound, the name at `0x006A44D0` (read from the
+  player's code.bin), kept at +0x7C.
+- **The second music machine** (+0x4C): its actor (+0x64) set up twice (the second call does nothing), the archive
+  player's first two players kept at +0xBC and +0xC0 (`0x00409F64`, `0x00588258`, through `0x00409F74`), and the ids of
+  the names at +0x2C and +0x30 of the table at `0x00711E68` kept at +0x194 and +0x198.
+
+With no archive player, the ring's lookup of its sound reads through null first (`0x00587FF0`), so the two players'
+reads through it are never reached that way. The first scene (`0x0014ADB4`) needs the screen faders TaskRender's prepare
+makes, and is not ported: it stops the program. The 3D actor's start (`0x00408628`) and the ambient priority
+(`0x0040D9A0`) are not reached from here and stay not ported.
+
+startup_root_enter (test_startup.py) runs the enter after the run and the root prepare (cut at TaskRender), with its
+first call answered on both sides and logged, and the actors' set-up alone after the sound and audio prepares, twice,
+with the manager's player null, and with no audio manager, pool, ring, second machine, archive player or listener; it
+compares each actor's archive player, limits and flags, the 3D actors' managers, the ring's id and the second machine's
+players and ids after each.

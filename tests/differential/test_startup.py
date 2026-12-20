@@ -3397,3 +3397,38 @@ def root_prepare(c):
     every operation."""
     startup_run.run(c, 'startup_root_prepare', [(NORMAL, ops, stop) for ops, stop in ROOT_PREPARE_CASES],
                     waive=ROOT_PREPARE_WAIVE, functions=ROOT_PREPARE_FUNCTIONS)
+
+
+ENTER_FUNCTIONS = [(0x004ECA20, 40), (0x00296ACC, 36), (0x00296AF0, 148), (0x00297750, 48), (0x0019A6C8, 20),
+                   (0x00588078, 24), (0x0049105C, 268), (0x004085E8, 64), (0x0025BC5C, 80), (0x00409F64, 16),
+                   (0x00588258, 16), (0x00409F74, 24)]
+ACTORS_BASE = [POPEN % 0x01000005, AOPEN, 'aprep 100000 1']
+ENTER_POOL = 'the pool at the sound system\'s +0x38 is always made with 0x60 objects (0x00297750\'s loop is entered)'
+ENTER_TYPES = ('0x0049105C\'s two casts are sead\'s DynamicCast: the type records are made on the first cast (their '
+               'guards 0x00727620 and 0x007275E0, set by 0x00100174 when it answers not 0), the first already made by '
+               'earlier casts, and the 3DS\'s one thread makes each at its first ask; the objects cast are the manager\'s '
+               'archive player and the sound system\'s listener, always of the types cast to (the casts never fail)')
+ENTER_WAIVE = (_w(ENTER_POOL, (0x00297764, 'held')) +
+               _w(ENTER_TYPES, (0x00491080, 'failed'), (0x004910F0, 'held'), (0x004910C8, 'failed'),
+                  (0x00491128, 'failed'), *[(a, 'run') for a in range(0x00491084, 0x004910A8, 4)]))
+
+
+@test('startup_root_enter', sources=startup_run.SOURCES + ME)
+def root_enter(c):
+    """The root task's enter (0x004ECA20) after the run and the prepare (cut at TaskRender as startup_root_prepare
+    cuts it), its first call (0x0014ADB4, not ported) answered on both sides; and the sound system's actors set up
+    alone (0x00296ACC, 0x00296AF0) after the sound and audio prepares: each sound object's 3D actor (0x00297750,
+    0x0019A6C8, 0x00588078, 0x0049105C, 0x004085E8), set up once, the ring's actor and sound (0x0025BC5C) and the
+    second machine's actor, players (0x00409F64, 0x00588258, 0x00409F74) and sounds; with no audio manager, and with
+    no pool, ring, second machine or archive player. The words they may change are compared after each."""
+    cases = [(NORMAL, ROOT_PREPARE_BASE + ['rpskip', 'bcalc', 'bcalc', 'acalc', 'lsleep 1', 'senter']),
+             (NORMAL, ACTORS_BASE + ['sid #b 123', 'sid #c 456', 'sactors', 'sactors']),
+             (NORMAL, [POPEN % 0x01000005, 'sactors'], 'fault@491070'),             # no audio manager
+             (NORMAL, ACTORS_BASE + ['ssysn 38', 'sactors'], 'fault@297754'),     # no pool
+             (NORMAL, ACTORS_BASE + ['ssysn 40', 'sactors'], 'fault@4078a4'),     # no ring
+             (NORMAL, ACTORS_BASE + ['ssysn 4c', 'sactors'], 'fault@4078a4'),     # no second machine
+             # no archive player: the ring's lookup of its sound reads through it first
+             (NORMAL, ACTORS_BASE + ['ssysn 24', 'sactors'], 'fault@587ff0'),
+             (NORMAL, ACTORS_BASE + ['saudion', 'sactors']),                      # the manager's player null
+             (NORMAL, ACTORS_BASE + ['ssysn 34', 'sactors'], 'fault@491134')]     # no listener
+    startup_run.run(c, 'startup_root_enter', cases, waive=ENTER_WAIVE, functions=ENTER_FUNCTIONS)

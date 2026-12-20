@@ -539,8 +539,9 @@ inside 0x00322460, will.
 (`sead::Task105C7C`, vtable 0x006F7488: the task (0x00109868), its method tree nodes at +0x6C and +0xBC (0x001096AC, no
 lock), each paused (flag 3), each given a delegate (vtable 0x006F7840) of the task's slot +0x58 or +0x5C and the task's
 name), then its own vtable and the byte +0x10C cleared. Its prepare (+0x28, 0x004ECA48) is ported (ALBW-143,
-docs/startup-world.md, "The root prepare"); its enter (+0x30, 0x004ECA20), slot +0x58 (0x004EC9F8), +0x50 (0x0049B928)
-and the base's pause, attach and detach slots stop the program.
+docs/startup-world.md, "The root prepare"), and so is its enter (+0x30, 0x004ECA20, ALBW-222, docs/sound.md, "The sound
+system's actors set up"), whose first call, the first scene (0x0014ADB4), stops the program; slot +0x58 (0x004EC9F8),
++0x50 (0x0049B928) and the base's pause, attach and detach slots stop it too.
 
 **Where the program stops.** `albw_native` runs main's start-up and the run to slot +0x2C; the wait's first pass makes
 the root task and moves it to state 1, and the main thread sleeps. The Prepare Thread then runs the root task's prepare,

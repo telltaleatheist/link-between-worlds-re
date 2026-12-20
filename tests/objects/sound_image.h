@@ -271,8 +271,8 @@ inline void machine2(BlockImage& img, const MusicMachine2& m) {
     for (uint32_t i = 0; i < 5; ++i)
         offsetList(img, w, 0x14 + 0x10 * i, m.lists[i]);
     part10C428(img, w.sub(0x64), m.part64, 0x006F0248);
-    w.u32(0xBC, m.mBC);
-    w.u32(0xC0, m.mC0);
+    w.ptr(0xBC, m.player0);
+    w.ptr(0xC0, m.player1);
     stateMgr(img, w.sub(0xC4), m.state, kM2, kM2Exit);
     for (uint32_t i = 0; i < 4; ++i)
         delegate(img, w.sub(0xE8 + 0x10 * i), 0x006F7710, m.delegates[i], kM2);
@@ -451,8 +451,8 @@ inline void entry109994(BlockImage& img, W w, const Entry109994& e) {
         const Part10C484& c = p->part;
         part10C428(img, x.sub(4), c, 0x006F59F8);
         x.u32(0x5C, 0x006F5A1C);
-        x.u32(0x60, c.m5C);
-        x.u32(0x64, c.m60);
+        x.ptr(0x60, c.manager);
+        x.ptr(0x64, c.player, 1);   // the archive player's +0x04, as at the actor's +0x04
         x.u32(0x68, c.m64);
         for (uint32_t i = 0; i < 6; ++i)
             x.f32(0x6C + 4 * i, c.m68[i]);

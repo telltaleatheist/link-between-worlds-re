@@ -13,6 +13,7 @@
 #include "game/sead/task.h"
 
 namespace albw {
+class EngineSingleton;
 namespace display {
 class RenderViewport;
 }
@@ -141,7 +142,12 @@ public:
     // The prepare's making of TaskRender (its call of createTask, 0x004ECCAC). The tests stand in for it to run the
     // prepare past the render task, whose prepare is not ported to its end.
     static TaskBase* (*sMakeRenderTask)(TaskMgr* mgr, const TaskCreateArg& arg);
-    void enter() override;     // 0x004ECA20
+    // 0x004ECA20: the first scene asked for (0x0014ADB4, with the engine singleton), then the sound system's actors
+    // set up (0x00296ACC).
+    void enter() override;
+    // The enter's first call, 0x0014ADB4, which needs the faders TaskRender's prepare makes: not ported, it stops the
+    // program. The tests stand in for it to run the rest of the enter.
+    static void (*sStartFirstScene)(albw::EngineSingleton* engine);
     void slot58() override;    // 0x004EC9F8
     uint8_t m10C = 0;          // +0x10C
 };
