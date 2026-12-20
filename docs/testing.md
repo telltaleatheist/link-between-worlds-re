@@ -70,6 +70,13 @@ It is the test program's replacement only, on only while that operation runs; th
   REA does with Ghidra's JVM, included) and anything it left behind that is still the same process, and kills all of it
   past a limit or when the run ends. It only watches and kills, so the ledger leaves it out of the fingerprints
   (`NOT_FINGERPRINTED` in `tools/test_ledger.py` says why): a change to it reruns its own test, not every test.
+- **Carrying passes across a harness change.** A change to another harness file (`run_tests.py`, `check.py`, a native
+  harness) marks every test "not run". When the change cannot alter what a test computes (argument parsing, say),
+  `test_ledger.py carry --from <base> --allow <harness file> --reason "..."` moves each test's pass at the base to this
+  commit. It refuses unless the harness differs from the base only in the allowed files, and per test unless its module
+  and sources read the same; each carried row names the allowed files and the reason. Carry is a judgment on the diff:
+  only the lead runs it, after reading the change. `run_tests.py` itself refuses to run with no `ALBW_TEST` unless
+  `--all` is given (the ledger passes it for a whole run), so a mistyped flag never starts every test.
 - The ledger is `$ALBW_TEST_LEDGER` (one file shared by all checkouts on a machine), else `build/test-ledger.jsonl`. Every
   `run` and `status` prints `ledger: <path>` on its first line. `run` is refused without `ALBW_TEST_LEDGER` unless
   `--local-ledger` is given (for a throwaway checkout), because a private ledger makes tests that already passed look unrun;
