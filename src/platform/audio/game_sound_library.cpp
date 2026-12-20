@@ -37,6 +37,8 @@ public:
     albw_audio::PlayerSlots<LibrarySound>* player = nullptr;
     Part10D3B0* actorPlayer = nullptr;
     int pool = -1;
+    // The library's updates since the prepare, for the stream's header (kStreamHeaderUpdates).
+    uint32_t updates = 0;
 };
 
 }  // namespace sound
@@ -50,6 +52,11 @@ namespace albw_audio {
 // no player to play through; 0xD when its pool has none to give (0x0040AE74); 0xE for an actor player past the four
 // (0x0040A9D8); 0x10 through an actor not set up (0x004078FC); 0xFF when the sound player or actor player would not
 // take it after all (0x0040B278).
+// How many of the library's updates after its prepare a stream's details wait (docs/sound.md, "When a stream's details
+// are there"). On the 3DS, 0x0056A1A4 answers once the driver has written the sound's +0x98 (the prepare's command from
+// 0x0040D5A8) and the loading thread has read the header (the stream player's +0x51, 0x0056D5C4); the emulator saw both
+// in at the sixth update after the prepare, on two streams in two runs, and not at the fifth.
+constexpr uint32_t kStreamHeaderUpdates = 6;
 constexpr uint8_t kStartNoRoom = 1;
 constexpr uint8_t kStartInvalidSoundId = 3;
 constexpr uint8_t kStartNotAvailable = 0xB;
@@ -681,12 +688,15 @@ void GameSoundLibrary::pauseSound(albw::sound::LibrarySound& sound, bool pause, 
         player_->pause(s->ref, pause, frames);
 }
 
-// 0x0056A1A4: false with no stream held. FIX (A): there from the start, where nw::snd waits for its loading thread
-// (+0x98; docs/fixes.md).
+// 0x0056A1A4: false with no stream held, and until the sound has been through kStreamHeaderUpdates updates. FIX (A):
+// the wait is counted in updates, as the emulator measured it, where nw::snd's comes from its sound and loading threads
+// (docs/fixes.md).
 bool GameSoundLibrary::readStreamInfo(const albw::sound::StreamSoundHandle& handle, albw::sound::StreamInfo& info) {
     albw::sound::LibrarySound* s = handle.sound ? find(*handle.sound) : nullptr;
     albw_audio::StreamDetail d;
-    if (!s || !s->ref || !player_ || !player_->stream_detail(s->ref, &d))
+    if (!s || s->updates < kStreamHeaderUpdates)
+        return false;
+    if (!s->ref || !player_ || !player_->stream_detail(s->ref, &d))
         return false;
     info.loop = int8_t(d.loop ? 1 : 0);
     info.m04 = d.sample_rate;
@@ -776,6 +786,8 @@ bool GameSoundLibrary::startSound3D(albw::sound::Part10C51C&, void*, uint32_t) {
 void GameSoundLibrary::update() {
     if (!player_)
         return;
+    for (const auto& s : sounds_)
+        s->updates++;
     // 0x0040DBD8: a held sound's count runs down one a frame; at 0 the sound shuts down at once (0x0040DC2C), but not while
     // it is fading to a pause or paused (0x0040DC1C: only in the pause states 0 and 3), when the count stays at 0.
     std::vector<albw::sound::LibrarySound*> down;

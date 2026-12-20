@@ -794,6 +794,19 @@ static void test_gamesound_handle() {
     o.lib.detachStream(sh);
     o.lib.stopSound(*h.sound, 0);
 
+    // the details wait six of the library's updates after the prepare, as the 3DS's header did on the emulator
+    CHECK(o.lib.startSound(actor, h, stream, nullptr) == 0, "started again");
+    o.lib.attachStream(sh, h);
+    bool waits = true;
+    for (int i = 0; i < 6; ++i) {
+        waits = waits && !o.lib.readStreamInfo(sh, info);
+        o.lib.update();
+    }
+    CHECK(waits, "none before the sixth update");
+    CHECK(o.lib.readStreamInfo(sh, info) && info.loop == 1 && info.m04 == w.sample_rate, "after the sixth: the details");
+    o.lib.detachStream(sh);
+    o.lib.stopSound(*h.sound, 0);
+
     // 0x0056A1C0: where the stream is, in samples, from its start offset on
     snd::SoundStartInfo from;
     from.m00 = 1;

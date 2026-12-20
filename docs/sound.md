@@ -1489,8 +1489,8 @@ sound player. Each was a stop as not ported before.
   takes the value as its pan (+0x320 of the track's 0x24-byte record) or surround pan (+0x324), added to the track's
   own. A stereo track's channels sit at -1 and +1 before it, so a pan of -1 moves its right channel to the middle.
 - **What a stream says about itself** (`0x0056A1A4` through `0x0056D5AC`): its loop flag, rate, loop start and loop
-  end (taken as the CSTM's sample count). FIX (A): nw::snd answers only once its loading thread has read the stream's
-  header (+0x98); on the PC the header is read at the start, so the answer is there from the start (docs/fixes.md).
+  end (taken as the CSTM's sample count), once the stream's header is in: the section on when a stream's details are
+  there, below (ALBW-219).
 - **Where a stream is** (`0x0056A1C0`): on the PC, the first voice's buffer and its place in it: the first buffer starts
   at the start offset, the loop buffer at the loop start. -1 with nothing playing.
 - **The archive's labels and second user parameter.** `0x0056CAD4` gives the label the archive's string tree gives an
@@ -1559,3 +1559,25 @@ player's functions as the original in Unicorn on their own linked lists, and our
 down and every list compared after each. gamesound_limit_info reads each sound's priority and actor player, each player's
 entry and the archive player info with nw::snd's own readers against ours; gamesound_limits checks the start's answers
 and who gives way on the dump's players.
+
+### When a stream's details are there (ALBW-219)
+
+The music machine's choice of state (`0x00257528`) asks the stream it just started for its loop flag, rate and loop
+points (`0x0056A1A4`), and keeps them when the answer comes: the loop flag at +0x6B and the rate at +0x62 (0x8000 until a
+read), and a loop point near the end at +0x50. The frame code uses them to see the music loop back (`0x002587A8`,
+state 0) and to check the credits and demos against the music (`0x002589F8`). Nothing clears them when no answer comes, so a
+missed read leaves what an earlier one stored. With an answer, and `0x004B083C` answering 8 or 26, the choice goes to state 2; without one it stays.
+
+- **What the answer waits for** (read from the machine code): the sound's +0x98, cleared by its init (`0x0040D444`) and
+  shutdown (`0x0040E028`), is written by the sound thread through a pointer the init's command carries (kind 3 of
+  command 6, queued at `0x0040D5A8`; `0x00412C68` only adds a command to the list, which `0x00412C8C` sends once a
+  frame or when the buffer runs out). Then `0x0056D5AC` checks the stream player's +0x51 (at the sound's +0x165) under
+  a lock: set once the loading thread has read the header.
+- **How long** (measured on the emulator, docs/emulator.md, from boot to Link's house, the third music machine's
+  prepares `0x00258F5C`, starts `0x00258520` and `0x00258CF4`, and the once-a-frame sound update `0x0048ECF4`): +0x98
+  in at the second or third update after the prepare, the header at the sixth (two streams, 0x1000000 in two runs and
+  0x1000001; not at the fifth). The two delayed starts (60 and 120 frames) read the details; a start of 0x100004F 2
+  frames after its prepare found +0x98 set and the header not, and read nothing.
+- **Ours**: the library counts each sound's updates from its prepare and answers from the sixth on
+  (`kStreamHeaderUpdates`, FIX (A) in docs/fixes.md). gamesound_handle checks none before the sixth and the details
+  after it. Not checked: a read between the fifth and sixth update, and a real cartridge's timing.
