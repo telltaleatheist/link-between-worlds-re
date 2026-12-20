@@ -893,7 +893,7 @@ address	status	ported_where	reaching_tests	story	note
 002D57F8	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 002D5A34	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 002D5AD8	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-002D5D38	full	src/work8/lead/matched_1020/002D5D38.cpp (upstream source, built natively)	upstream_player_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+002D5D38	full	src/work8/lead/matched_1020/002D5D38.cpp (upstream source, built natively); src/game/player/action_items.cpp albw::player::BowAction::~BowAction	upstream_player_2, link_items_bow	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition; BowAction's destructor (ALBW-232) is the base's
 002DD8F4	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 002DDB94	full	src/work5/templater/gen/func_002DDB94.cpp (upstream source, built natively)	upstream_player_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 002DDEE8	full	src/work7/gpt17/func_002DDEE8.cpp (upstream source, built natively)	upstream_player_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -904,7 +904,7 @@ address	status	ported_where	reaching_tests	story	note
 003109A4	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00310F60	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0031EFF0	full	src/work7/gpt17/func_0031EFF0.cpp (upstream source, built natively)	upstream_player_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-0034AFD0	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+0034AFD0	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively); src/game/player/action_items.cpp albw::player::ShieldAction::enter	upstream_player_2, link_items_shield	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition; ShieldAction::enter (ALBW-232) is the same empty handler
 0035D758	full	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_player_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 003623E8	full	src/work7/gpt18/func_003623E8.cpp (upstream source, built natively)	upstream_player_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00362830	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -3850,3 +3850,30 @@ address	status	ported_where	reaching_tests	story	note
 005462EC	full	src/game/player/action_wait.cpp albw::player::aboveZero	link_wait_act_button	ALBW-229	
 0054A588	full	src/game/player/action_wait.cpp albw::player::check54A588	link_wait_act_button	ALBW-229	
 00553720	full	src/game/player/action_wait.cpp albw::player::canAct	link_wait_act_can, link_wait_act_find, link_wait_act_button	ALBW-229	a kind past the table has no flags (FIX (A))
+0034B1C0	full	src/game/player/action_items.cpp albw::player::ShieldAction::ShieldAction	link_items_shield	ALBW-232	
+0034B1D8	full	src/game/player/action_items.cpp albw::player::ShieldAction::~ShieldAction	link_items_shield	ALBW-232	the base's destructor
+0034AFD4	full	src/game/player/action_items.cpp albw::player::ShieldAction::frame	link_items_shield	ALBW-232	
+00366118	full	src/game/player/action_items.cpp albw::player::FireRodAction::FireRodAction	link_items_fire	ALBW-232	
+0036613C	full	src/game/player/action_items.cpp albw::player::FireRodAction::~FireRodAction	link_items_fire	ALBW-232	
+00365E40	full	src/game/player/action_items.cpp albw::player::FireRodAction::enter	link_items_fire	ALBW-232	
+00365EE0	full	src/game/player/action_items.cpp albw::player::FireRodAction::frame	link_items_fire	ALBW-232	
+0028E3D0	full	src/game/player/action_items.cpp albw::player::BowAction::BowAction	link_items_bow	ALBW-232	the type object at 0x00726E8C taken as made (its guard set)
+0028E084	full	src/game/player/action_items.cpp albw::player::BowAction::enter	link_items_bow	ALBW-232	[0x00711088] as its static initializer (0x005C87A0) leaves it, a constant
+0028E210	full	src/game/player/action_items.cpp albw::player::BowAction::frame	link_items_bow	ALBW-232	
+0038B648	full	src/game/player/action_items.cpp albw::player::BoomerangAction::BoomerangAction	link_items_boomerang	ALBW-232	
+0038B66C	full	src/game/player/action_items.cpp albw::player::BoomerangAction::~BoomerangAction	link_items_boomerang	ALBW-232	the base's destructor
+0038B424	full	src/game/player/action_items.cpp albw::player::BoomerangAction::enter	link_items_boomerang	ALBW-232	
+0038B4C0	full	src/game/player/action_items.cpp albw::player::BoomerangAction::frame	link_items_boomerang	ALBW-232	
+003665B4	full	src/game/player/action_items.cpp albw::player::SandRodAction::SandRodAction	link_items_sand	ALBW-232	
+003665D4	full	src/game/player/action_items.cpp albw::player::SandRodAction::~SandRodAction	link_items_sand	ALBW-232	the type object at 0x00725B28 taken as made (its guard set)
+00366158	full	src/game/player/action_items.cpp albw::player::SandRodAction::enter	link_items_sand	ALBW-232	the type object at 0x00725B28 taken as made (its guard set)
+003662C8	full	src/game/player/action_items.cpp albw::player::SandRodAction::frame	link_items_sand	ALBW-232	the type object at 0x00725B28 taken as made (its guard set)
+00347F08	full	src/game/player/action_items.cpp albw::player::IceRodAction::IceRodAction	link_items_ice	ALBW-232	
+00347F28	full	src/game/player/action_items.cpp albw::player::IceRodAction::~IceRodAction	link_items_ice	ALBW-232	the type object at 0x007279C4 taken as made (its guard set)
+00347B98	full	src/game/player/action_items.cpp albw::player::IceRodAction::enter	link_items_ice	ALBW-232	the type object at 0x007279C4 taken as made (its guard set)
+00347D08	full	src/game/player/action_items.cpp albw::player::IceRodAction::frame	link_items_ice	ALBW-232	
+001DB5B4	full	src/game/player/action_items.cpp albw::player::throwBoomerang	link_items_boomerang	ALBW-232	hand port beside upstream's matched source, through the state machine's host
+0051131C	full	src/game/player/action_items.cpp albw::player::shootIceRod	link_items_ice	ALBW-232	
+001488B8	full	src/game/player/action_items.cpp albw::player::raiseSand	link_items_sand	ALBW-232	hand port beside upstream's matched source, through the state machine's host
+002DFF7C	full	src/game/player/action_items.cpp albw::player::clearActorSpawn	link_items_boomerang, link_items_ice	ALBW-232	on the native ActorSpawn: its members, every other byte checked zero on the original's side
+0051D134	full	src/game/common/float_leaves.cpp albw::round_angle	hand_round_angle_51d134, link_items_bow	ALBW-232	hand port beside upstream's matched source; every instruction and both ways of every condition, a step that cuts to 0 included

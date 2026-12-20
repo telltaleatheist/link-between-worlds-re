@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <variant>
 
+#include "game/player/action_items.h"
 #include "game/player/action_wait.h"
 #include "game/player/effect_slots.h"
 #include "game/player/state_action.h"
@@ -160,10 +161,10 @@ struct Object708998 {   // [0x00708998]
 };
 
 // The actions, one alternative per kind (the empty one only before the machine's constructor builds the first).
-using ActionSlot = std::variant<std::monostate, WaitAction, StandInAction<1>, StandInAction<2>, StandInAction<3>,
-                                StandInAction<4>, StandInAction<5>, StandInAction<6>, StandInAction<7>,
-                                StandInAction<8>, StandInAction<9>, StandInAction<10>, StandInAction<11>,
-                                StandInAction<12>, StandInAction<13>, StandInAction<14>, StandInAction<15>,
+using ActionSlot = std::variant<std::monostate, WaitAction, StandInAction<1>, StandInAction<2>, ShieldAction,
+                                FireRodAction, BowAction, StandInAction<6>, StandInAction<7>,
+                                StandInAction<8>, StandInAction<9>, BoomerangAction, StandInAction<11>,
+                                SandRodAction, IceRodAction, StandInAction<14>, StandInAction<15>,
                                 StandInAction<16>, StandInAction<17>, StandInAction<18>, StandInAction<19>,
                                 StandInAction<20>, StandInAction<21>, StandInAction<22>, StandInAction<23>,
                                 StandInAction<24>>;
@@ -196,7 +197,8 @@ public:
     virtual Object708998* object708998() = 0;                                           // [0x00708998]
     virtual int32_t call52E8A0(Player* player) = 0;                                     // 0x0052E8A0
     virtual int32_t call52EE58(Player* player) = 0;                                     // 0x0052EE58
-    virtual int32_t call52E5E4(Player* player) = 0;                                     // 0x0052E5E4
+    // 0x0052E5E4: whether any of the three 12-byte rows at the Player's +0x694 has `item` at its +5 (a signed byte)
+    virtual int32_t call52E5E4(Player* player, int32_t item) = 0;
     virtual int32_t call584A38(Object70B728* object, void* part) = 0;                   // 0x00584A38
     virtual int32_t call552FC0(Player604* object) = 0;                                  // 0x00552FC0
     virtual int32_t call5530A4(Player604* object) = 0;                                  // 0x005530A4
@@ -318,6 +320,32 @@ public:
     virtual int32_t call588BF0(FoundActor* actor, int32_t zero) = 0;                    // 0x00588BF0
     virtual int32_t call1DCE44(Player* player, int32_t zero, int32_t zero2) = 0;        // 0x001DCE44
     virtual void call4EAF8C(void* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x004EAF8C
+    // The item kinds (action_items).
+    virtual void call2D56A8(StateAction* action, float scale) = 0;                      // 0x002D56A8
+    virtual int32_t call53EE40(AnimChannel* channel, float frame) = 0;                  // 0x0053EE40
+    // 0x0018B874: the Fire Rod's fire, from `position` along `angle`
+    virtual void call18B874(float* position, const float* v, uint32_t angle, int32_t strong, uint32_t id) = 0;
+    // 0x004E2880 on the bow's +0x24: an arrow along `angle`
+    virtual void call4E2880(FoundActor* bow, uint32_t angle, int32_t zero, int32_t zero2, int32_t minus1, float f) = 0;
+    // The item buttons' second checks: 0x0054CE64 with the item's number answers a bit that is clear in the input's
+    // +0x10C word, and [0x00712468]'s +0x23 is clear. "Up" (let go) is from how the item kinds use them: not checked.
+    virtual int32_t item4Up(PlayerPart5FC* part) = 0;                                   // 0x0054CA3C
+    virtual int32_t item7Up(PlayerPart5FC* part) = 0;                                   // 0x0054CC2C
+    virtual int32_t item8Up(PlayerPart5FC* part) = 0;                                   // 0x0054CAB4
+    virtual int32_t item9Up(PlayerPart5FC* part) = 0;                                   // 0x0054CBB4
+    virtual bool isActorType726E8C(FoundActor* actor) = 0;   // the actor's vtable +0x00, given the object at 0x00726E8C
+    virtual bool isActorType7279C4(FoundActor* actor) = 0;   // the same, given the object at 0x007279C4
+    virtual void call147DA0(FoundActor* sand) = 0;                                      // 0x00147DA0
+    virtual void call147DBC(FoundActor* sand) = 0;                                      // 0x00147DBC
+    virtual void call148354(FoundActor* sand) = 0;                                      // 0x00148354
+    virtual void call510288(FoundActor* ice) = 0;                                       // 0x00510288
+    virtual void call510388(FoundActor* ice) = 0;                                       // 0x00510388
+    virtual uint32_t call148724(int32_t zero, float* position, uint32_t angle, uint32_t id, int32_t strong) = 0;   // 0x00148724
+    virtual const Mtx34* call53ED3C(Model* model) = 0;                                  // 0x0053ED3C
+    virtual void* actorProfile(uint32_t kind) = 0;                                      // 0x0019B04C
+    // 0x004C4AF4 on the game object [0x00706E20]: the actor made
+    virtual FoundActor* spawnActor(ActorSpawn* spawn, int32_t zero) = 0;
+    virtual void call51E5F8(float* out, const float* way, float a, float b) = 0;       // 0x0051E5F8 on [0x0070B960]
 };
 
 // The Player's +0x614 (0x17C bytes on the 3DS).

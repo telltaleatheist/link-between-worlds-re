@@ -326,7 +326,8 @@ and the change (0x002908B8). The tests are `link_machine_build`, `link_machine_r
 
 1. +0x20 to +0x2C cleared and +0x3C set to -1 (0x00362834). The Player's +0x69B, +0x6A7 and +0x6B3 cleared, except in
    a state with flag 0x1000 when the flag argument and 0x0052E8A0 are both zero. +0x84 to 0xFF when +0xC7 is set and
-   +0x84 is neither 0xF nor 0xFF and 0x0052EE58 and 0x0052E5E4 say no. Without the flag, +0x80 counts down, or when it
+   +0x84 is neither 0xF nor 0xFF and 0x0052EE58 and 0x0052E5E4 say no (0x0052E5E4 is given +0x84 as a signed byte: the
+   item kinds give it their item's number, below). Without the flag, +0x80 counts down, or when it
    is zero, +0x7F. +0xCA cleared.
 2. **Burning ground** (0x0028FA44): when the Player's +0x604 says the ground burns (+0x16B), the dot product of its
    vector at +0x170 with the way Link faces (from 0x004D80A4, its y left out) picks DamageFireF (0x1F, not positive) or
@@ -619,11 +620,51 @@ with ours by region, through `interact M`; block coverage on the original's side
 of the seven functions and all 26 jump-table targets. The 7 not reached are the two type objects' first making (3)
 and 0x00553720's paths for the flag bits 1, 2, 4 and 0x20, which no row of the table has (4).
 
+### The item kinds (ALBW-232)
+
+Six kinds, each a waiting state and a shot, in `src/game/player/action_items`: the shield (kind 3), the Fire Rod (4),
+the bow (5), the boomerang (10), the Sand Rod (12) and the Ice Rod (13). Their +0x18, +0x1C and +0x20 are the base's.
+
+| Kind | Built | Entered | Each frame | Left |
+|---|---|---|---|---|
+| 3 | nothing of its own | nothing | ShieldUp: the way from the stick to its nearest eighth for frames 0 to 5, turned to at 0.2; ShieldWait (0x32) when the model's +0x3C ends; the button (0x0054C9CC) not pressed: Wait or Move; held, SE_PL_Shield_UP on frame 2. ShieldWait: the turn at 0.2, and the button | the base's |
+| 4 | +0x70, +0x71 cleared | FireShotWait: the way from the stick, SE_PL_FireRod_SET. FireShot: the gauge (the Player's +0x5F8) down 150, the machine's +0xC7 cleared | 0x0052E5E4 with 8; FireShotWait: the way to its nearest eighth at 0.5, the button let go (0x0054CAB4) kept at +0x71, FireShot from frame 5; FireShot: Move early when the second channel's frame less its end is 25.0 or less (as a word), its end, and the fire (0x0018B874) at 0x0053EE40's frame 10 | +0xC7 set |
+| 5 | +0x70 the Player's +0x644 when of the type at 0x00726E8C; +0x74 to +0x80 cleared | +0x74 cleared. BowWait: the way from the stick to its nearest of 8 (0x0051D134), SE_PL_Arrow_SET. BowShot: an arrow (0x004E2880 on the bow's +0x24), two more 10 degrees either side with the Player's +0x444 at 3, SE_PL_Arrow_SHOT, the gauge down 150 | 0x0052E5E4 with 4; BowWait: the turn at 0.2, the button let go (0x0054CA3C) at +0x74, BowShot from frame 10; BowShot: the turn at 0.15, Move early against 4.0, its end from frame 12 | the base's |
+| 10 | +0x70 the Player's +0x654 | the way from the stick at +0x58; BoomerangShot: SE_PL_Boomerang_SHOT | 0x0052E5E4 with 3; BoomerangWait: Wait unless the +0x604's +0x324 has bit 1 or 8 or its +0x168 is set, else the turn at 0.15 and BoomerangShot on the button (0x0054CE94) from frame 10; BoomerangShot: the turn at 0.2, the throw on frame 5 (0x001DB5B4) with the gauge down 75, its end | the base's |
+| 12 | +0x70 cleared | SandRodWait: the way to its nearest quarter, the sand raised (0x001488B8, 0x00148724) and its number kept at the Player's +0x624, SE_PL_SandRod_SET. SandRodShot: the sand (0x00147DBC), the gauge down 75, +0xC7 cleared | 0x0052E5E4 with 7; SandRodWait: the turn at 0.15, SandRodShot on the button let go (0x0054CC2C) from frame 10 with SE_PL_SandRod_SWING; SandRodShot: its end or Move early against 10.0; SandRodDestroy: the sand (0x00148354) on frame 15, its end | the sand let go (0x00147DA0), +0xC7 set |
+| 13 | nothing of its own | IceRodWait: the way from the stick to its nearest eighth, the shot made (0x0051131C) and its number kept at the Player's +0x628, SE_PL_IceRod_SET. IceRodShot: the shot (0x00510388), the gauge down 150 | 0x0052E5E4 with 9; IceRodWait: the turn at 0.15, IceRodShot on the button let go (0x0054CBB4) from frame 10 with SE_PL_IceRod_SWING; IceRodShot: its end or Move early against 10.0, and +0xC7 cleared | the shot let go (0x00510288), +0xC7 set |
+
+0x0052E5E4 answering no puts Link back in Wait, or Move while the stick is pushed (the +0x5FC part's +0x24 above 0; a
+NaN is not), before anything else in the frame. "Turn" is 0x0051D2CC toward +0x58 at the rate given; 0x002D56A8 (with
+1.0) follows or comes before it as each kind has it. The sand and the shots are found by number (0x0052FBA0) and used
+only when of their type (the objects at 0x00725B28 and 0x007279C4, each made once behind its guard).
+
+**The throw** (0x001DB5B4): nothing while the boomerang numbered by the Player's +0x62C is still found; with the
+Player's +0x440 at 3, nothing while three actors of kind 0x37 are found (0x005841A8, counted from the game object's
++0x3DBC0). The boomerang starts from the place in 0x0053ED3C's matrix (a joint of Link's model: which, not checked): its
+distance across the ground from Link, taken along the throw's way (0x004D80A4), 0.8 above Link's feet. Its kind is 0x35, 0x36 with the
+Player's +0x440 at 1, 0x37 at 3. **The Ice Rod's shot** (0x0051131C) starts at Link's place with its way, +0x44 1.0
+with the Player's +0x458 at 3 or more, +0x50 -1 and +0x2C0's bit 0; 0x0051E5F8 is given 0x004D80A4's vector for the way
+and 1.0, its y cleared, with 1.0 and 0.5 (what it answers is not used). Both fill the block 0x004C4AF4 makes an actor from
+(`ActorSpawn`, cleared by 0x002DFF7C: zero, the four halfwords at +0x50 -1 and the scale (1, 1, 1)), with the
+profile 0x0019B04C answers for the kind and, for the boomerang, Link's number at +0x4C.
+
+**The tests** (test_link_action_items.py): each kind entered from Wait (kind 0 left, the kind built), its frame
+handler run with `frame M STATE 0`, and left back to Wait. A dump shows each ported kind's own fields only while the
+action is of that kind (on the original's side, while the buffer holds that kind's vtable). The type objects are taken
+as made, their guards set, as in kind 0's tests; [0x00711088] and sead's Vector3f::ones are written as their static
+initializers leave them. Coverage on the original's side, measured once over the six tests: every instruction of the
+24 functions and both ways of every condition, but for the six type objects' first making (their guards set).
+
 ### Not checked
 
 - What the kinds stand for in play beyond their states' names, which actors offer which kind, and what +0x5B0 and
   0x00552FC0 stand for.
 - The halfword at +2 of a state's row.
 - What +0x1C and +0x20 of an action are for (0x002927A0 calls +0x20 before asking for a damage state), and who calls +0x18.
+- What 0x0052E5E4's rows at the Player's +0x694 hold (an item's number at +5 of each, by the code), what 0x0054CE64's
+  bits and the input's +0x10C word mean for a button (the second checks, 0x0054CA3C, 0x0054CAB4, 0x0054CBB4 and
+  0x0054CC2C, are called "let go" here and named itemNUp in the host, from how the kinds use them: not checked), and what the Player's +0x440 to +0x458 stand for (the item kinds
+  compare them with 3, and +0x440 with 1); what 0x0018B874, 0x004E2880, 0x00148724 and 0x0051E5F8 do.
 - Whether anything outside 0x002927A0 and the actions asks for a state change (0x002D55D0's callers are not counted).
 - Which of the 178 states the game ever enters.

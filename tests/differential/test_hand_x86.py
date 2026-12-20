@@ -380,6 +380,20 @@ def t_chase(c):
     run(c, 0x51D2CC, 'chase_integer', FLT, cases, 40)
 
 
+@test('hand_round_angle_51d134', sources=FLT + ME)
+def t_round_angle(c):
+    g = Gen(1312)
+    cases = []
+    ns = [8, 1, 2, 3, 4, 7, 16, 36, 360, 1000, 0, -1, -8, 0x7FFFFFFF, -0x80000000, 0x10000000]
+    for n in ns:
+        for val in (0, 1, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, 0x0FFFFFFF, 0x10000000, 0xF0000000):
+            cases.append({'ints': [0, n & 0xFFFFFFFF], 'bufs': [word(val)], 'ptr_regs': [0]})
+    for _ in range(300):
+        n = g.rng.choice(ns + [g.rng.randrange(1, 100000), g.rng.getrandbits(32)])
+        cases.append({'ints': [0, n & 0xFFFFFFFF], 'bufs': [word(g.rng.getrandbits(32))], 'ptr_regs': [0]})
+    run(c, 0x51D134, 'round_angle', FLT, cases, 84)
+
+
 @test('hand_chase_angle_5142f8', sources=FLT + ME)
 def t_chase_angle(c):
     g = Gen(1311)

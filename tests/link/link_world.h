@@ -136,6 +136,10 @@ public:
         for (const Field& f : t.fields) {
             if (f.name != field) continue;
             void* at = f.at(o);
+            if (!at) {
+                std::fprintf(stderr, "%s is not held now\n", field.c_str());
+                std::exit(2);
+            }
             if (value.compare(0, 2, "f:") == 0) {
                 const float x = std::stof(value.substr(2));
                 std::memcpy(at, &x, 4);
@@ -168,6 +172,7 @@ public:
                 for (const Field& f : t.fields) {
                     if (f.kind == '-') continue;
                     const void* at = f.at(o);
+                    if (!at) continue;   // a field the object does not hold now (another kind's)
                     std::string v;
                     uint32_t w;
                     if (f.kind == 'b') {

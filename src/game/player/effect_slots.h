@@ -131,6 +131,7 @@ class PlayerPart5F8;
 class PlayerPart5FC;
 struct HitReceiver;
 struct Player5F4;
+struct FoundActor;
 
 // One of the two animation channels of the Player's +0x600 object (at its +0x3C and +0x5C): the state machine's
 // change of state starts Link's animations on them (0x0028D580). Their first word is the state machine.
@@ -151,7 +152,9 @@ struct Model {
 // The Player's object at +0x604, the fields Link's state machine reads.
 struct Player604 {
     uint8_t m16B = 0;          // +0x16B: nonzero, Link stands where he burns (0x0028FA44)
+    uint8_t m168 = 0;          // +0x168: with +0x324's bits 1 and 8 clear and this 0, BoomerangWait ends
     float m170[3] = {};        // +0x170: a vector, compared with the way Link faces
+    uint8_t m324 = 0;          // +0x324: flags (bits 1 and 8: BoomerangWait goes on)
     uint32_t m328 = 0;         // +0x328: flags (0x80: with +0x33C, Link is in deep water)
     uint8_t m33C = 0;          // +0x33C
     uint8_t m4B8 = 0;          // +0x4B8: nonzero, Link falls (state 0x11)
@@ -190,6 +193,11 @@ struct Player {
     uint8_t m40C[4] = {};         // +0x40C: what 0x00537C14 is given for a bottle's contents
     uint32_t m434 = 0;            // +0x434
     uint32_t m438 = 0;            // +0x438
+    uint32_t m440 = 0;            // +0x440: the boomerang's actor kind (1: 0x36, 3: 0x37, else 0x35)
+    uint32_t m444 = 0;            // +0x444: 3, the bow shoots three arrows
+    uint32_t m450 = 0;            // +0x450: 3 and up, 0x00148724's last argument is 1
+    uint32_t m454 = 0;            // +0x454: 3 and up, 0x0018B874's fourth argument is 1
+    uint32_t m458 = 0;            // +0x458: 3 and up, the Ice Rod's shot's +0x44 is 1.0
     uint32_t m4B4 = 0;            // +0x4B4
     uint8_t m598 = 0;             // +0x598: zero, a hit is not taken
     float m59C[4] = {};           // +0x59C: a speed (each state action keeps a pointer to it)
@@ -203,7 +211,11 @@ struct Player {
     HitReceiver* m608 = nullptr;  // +0x608
     Player614* m614 = nullptr;    // +0x614
     uint32_t m620 = 0;            // +0x620: an actor's number
-    uint32_t m624 = 0;            // +0x624: another actor's number
+    uint32_t m624 = 0;            // +0x624: another actor's number (the Sand Rod's sand)
+    uint32_t m628 = 0;            // +0x628: the Ice Rod's shot's number
+    uint32_t m62C = 0;            // +0x62C: the boomerang's number
+    FoundActor* m644 = nullptr;   // +0x644: the bow (an actor)
+    uint32_t m654 = 0;            // +0x654
     uint8_t m69B = 0;             // +0x69B
     int8_t m6A5 = 0;              // +0x6A5
     uint8_t m6A7 = 0;             // +0x6A7

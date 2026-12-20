@@ -122,17 +122,11 @@ void StandInAction<Kind>::hit() {
 
 template class StandInAction<1>;
 template class StandInAction<2>;
-template class StandInAction<3>;
-template class StandInAction<4>;
-template class StandInAction<5>;
 template class StandInAction<6>;
 template class StandInAction<7>;
 template class StandInAction<8>;
 template class StandInAction<9>;
-template class StandInAction<10>;
 template class StandInAction<11>;
-template class StandInAction<12>;
-template class StandInAction<13>;
 template class StandInAction<14>;
 template class StandInAction<15>;
 template class StandInAction<16>;
@@ -467,7 +461,7 @@ void StateMachine::update(HitReceiver* hits, uint32_t flag) {
         player->m6B3 = 0;
     }
     if (mBC[0xC7 - 0xBC] != 0 && m84 != 0xF && host.call52EE58(player) == 0 && int8_t(m84) != -1 &&
-        host.call52E5E4(player) == 0)
+        host.call52E5E4(player, int8_t(m84)) == 0)
         m84 = 0xFF;
     if (flag == 0) {
         if (m80 != 0)

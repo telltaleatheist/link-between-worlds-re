@@ -35,11 +35,13 @@ TYPES = {
     'Player': (0x728, {'m2CC': (0x2CC, 'u'), 'm324': (0x324, '-'), 'm344': (0x344, 'u'), 'm3D0': (0x3D0, 'f'),
                        'm3D4': (0x3D4, 'f'), 'm3D8': (0x3D8, 'f'), 'm3DC': (0x3DC, 'f'), 'm3E0': (0x3E0, 'f'),
                        'm3E4': (0x3E4, 'f'), 'm3E8': (0x3E8, 'u'), 'm40C': (0x40C, '-'), 'm434': (0x434, 'u'),
-                       'm438': (0x438, 'u'), 'm4B4': (0x4B4, 'u'), 'm598': (0x598, 'b'), 'm59C': (0x59C, 'f'),
+                       'm438': (0x438, 'u'), 'm440': (0x440, 'u'), 'm444': (0x444, 'u'), 'm450': (0x450, 'u'),
+                       'm454': (0x454, 'u'), 'm458': (0x458, 'u'), 'm4B4': (0x4B4, 'u'), 'm598': (0x598, 'b'), 'm59C': (0x59C, 'f'),
                        'm5A0': (0x5A0, 'f'), 'm5A4': (0x5A4, 'f'), 'm5AC': (0x5AC, 'b'), 'm5B0': (0x5B0, 'u'),
                        'm5F4': (0x5F4, 'p'), 'm5F8': (0x5F8, 'p'), 'm5FC': (0x5FC, 'p'), 'model': (0x600, 'p'),
                        'm604': (0x604, 'p'), 'm608': (0x608, 'p'), 'm614': (0x614, 'p'), 'm620': (0x620, 'u'),
-                       'm624': (0x624, 'u'), 'm69B': (0x69B, 'b'), 'm6A5': (0x6A5, 'b'), 'm6A7': (0x6A7, 'b'),
+                       'm624': (0x624, 'u'), 'm628': (0x628, 'u'), 'm62C': (0x62C, 'u'),
+                       'm644': (0x644, 'p'), 'm654': (0x654, 'u'), 'm69B': (0x69B, 'b'), 'm6A5': (0x6A5, 'b'), 'm6A7': (0x6A7, 'b'),
                        'm6B1': (0x6B1, 'b'), 'm6B3': (0x6B3, 'b'), 'm6BD': (0x6BD, 'b'),
                        'm6C1': (0x6C1, 'b'), 'm6C6': (0x6C6, 'b')}),
     # The Player's object at +0x40C: every effect slot's owner.
@@ -187,6 +189,9 @@ class ArmWorld:
     def c_ret(self, stub, *values):
         self.rets.setdefault(stub, []).extend(values)
 
+    def hidden(self, t, at, field):   # a field this world leaves out of a dump (one another kind of object holds)
+        return False
+
     def c_dump(self):
         for name, (base, t, n) in self.blocks.items():
             size, fields = TYPES[t]
@@ -194,7 +199,7 @@ class ArmWorld:
                 head = name + ('.%d' % i if n > 1 else '')
                 for f, (off, kind) in fields.items():
                     at = base + i * size + off
-                    if kind == '-':
+                    if kind == '-' or self.hidden(t, base + i * size, f):
                         continue
                     if kind == 'b':
                         v = '%X' % self.o.read(at, 1)[0]

@@ -12,6 +12,13 @@ namespace albw {
 void lower_value_by_300(uint8_t* self);
 void lower_value_by_150(uint8_t* self);
 void lower_value_by_75(uint8_t* self);
+// Their body, on a native object's fields (the Player's +0x5F8: its +0x10 and +0x1C).
+void lower_value(float& value, uint32_t& timer, float amount);
+
+// 0x0051D134: the angle to the nearest of n equal steps of a turn (360 / n degrees, times 2^32 / 360 as 11930465.0, cut
+// to an integer by 0x00114608); a step that cuts to 0 leaves it as it was. The divide is the runtime's unsigned one
+// (0x00110710).
+void round_angle(uint32_t& angle, int32_t n);
 
 // 0x0037C320: when the byte at +0x48 is not zero, the floats at +0x40 and +0x44 are multiplied by scale, the byte at +0x49 becomes 1
 // and the byte at +0x48 becomes 2.

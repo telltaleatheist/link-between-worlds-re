@@ -9,14 +9,28 @@ namespace albw {
 
 using namespace field;
 
+void lower_value(float& value, uint32_t& timer, float amount) {
+    const float v = value;
+    timer = 60u;
+    value = albw_f32_canon(v - amount);
+}
 static void lower_value(uint8_t* self, float amount) {
-    const float v = f32(self, 0x10);
-    put_u32(self, 0x1C, 60u);
-    put_f32(self, 0x10, albw_f32_canon(v - amount));
+    float v = f32(self, 0x10);
+    uint32_t timer;
+    lower_value(v, timer, amount);
+    put_u32(self, 0x1C, timer);
+    put_f32(self, 0x10, v);
 }
 void lower_value_by_300(uint8_t* self) { lower_value(self, 300.0f); }   // 0x002D3B08, 0x002D3B94
 void lower_value_by_150(uint8_t* self) { lower_value(self, 150.0f); }   // 0x002D3B54, 0x002D3B74, 0x002D3BB4, 0x002D3BD4, 0x002D3BF4
 void lower_value_by_75(uint8_t* self) { lower_value(self, 75.0f); }   // 0x002D3C14, 0x002D3C34, 0x002D3C54
+
+void round_angle(uint32_t& angle, int32_t n) {   // 0x0051D134
+    const float step = 360.0f / float(n);
+    const uint32_t k = uint32_t(float_bits_to_s64(albw_f32_bits(step * 11930465.0f)));
+    if (k == 0) return;
+    angle = (angle + (k >> 1)) / k * k;
+}
 
 void scale_pair_when_active(uint8_t* self, float scale) {   // 0x0037C320
     if (self[0x48] == 0) return;

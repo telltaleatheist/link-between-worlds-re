@@ -216,6 +216,13 @@ static std::map<std::string, std::function<void(Call&)>> table() {
         chase_integer(v, (int32_t)c.i[1], c.F(0));
         memcpy(p, &v, 4);
     };
+    t["round_angle"] = [](Call& c) {   // 0x51D134
+        uint8_t* p = c.PB(0);
+        uint32_t v;
+        memcpy(&v, p, 4);
+        round_angle(v, (int32_t)c.i[1]);
+        memcpy(p, &v, 4);
+    };
     t["cross_product"] = [](Call& c) { cross_product(c.PB(0), c.PB(1), c.PB(2)); };
     t["normalize_vector_to"] = [](Call& c) { c.r[0] = (uint32_t)normalize_vector_to(c.PB(0), c.PB(1)); };
     t["move_to_position"] = [](Call& c) { move_to_position(c.PB(0), c.PB(1)); };
