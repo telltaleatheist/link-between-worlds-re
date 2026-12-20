@@ -702,9 +702,26 @@ and the sound archive's open (ALBW-144)". Ported in src/game/sound/audio_mgr.h a
   state 1 and +0x08 at 1, every sound player's sounds are stopped, `0x0048ED44`) and its slot +0x14 (`0x0057EE84`, with
   the members' slot +0x2C, `0x0057E050`).
 - **The manager's stop and destructor** (`0x0049E92C`, `0x0049EC8C`, `0x0049EBF8`) and its delete (`0x0049E800`, and
-  through its heap `0x0049E84C`) are ported; the parts' own stops (`0x0048F20C`, `0x0048ED90`, `0x0048CEC0`,
-  `0x0048C7A0`) and the default player's destructor (`0x0048EEC0`) are not, and stop the program. Nothing in the start-up
-  stops or deletes the manager.
+  through its heap `0x0049E84C`) are ported, and so are the parts' own stops and the default player's destructor
+  (ALBW-149). Nothing in the start-up stops or deletes the manager. In the stop's order:
+  - **The archive player** (`0x0048ED90`) does nothing unless nw::snd's archive player holds an archive that is
+    available (`0x00569F1C`). Then every sound player's sounds are stopped at once (`0x00407AB8` with 0, the loop of
+    `0x0048ED44`), the data manager's +0x228 is set to 0 (`0x004957A8` with 0 stores it and returns), the sound heap is
+    given back through its deleting destructor (`0x004945B0`: its memory, then itself), nw::snd's archive player is
+    finished twice (`0x0040C0CC`; the second finds no players), the player's memory and stream buffer are given back,
+    and the data manager lets go of what the archive's open left (`0x004957DC`: +0x220 to +0x22C, which only nw::snd's
+    opens set; the library on the PC leaves them 0).
+  - **Each member**: the bus part (`0x0048CEC0`), once started, clears each bus's effects through the framework part
+    (`0x0048F094`, bus 1 as B and any other as A, then `0x00412E98` with 0 frames) when its running list has any, and
+    empties its waiting, running and leaving lists. The 3D part (`0x0048C7A0`) finishes the 3D manager (`0x00409008`)
+    and gives its work memory back.
+  - **The framework part** (`0x0048F20C`) finishes nw::snd (`0x0040855C`) and nn::snd (its slot +0x40, `0x003D2F98` in
+    both vtables), gives the work and user work back, and clears +0x54 and +0x5D.
+  - **The default player's destructor** (`0x0048EEB0` over `0x0048EEC0`) gives back the stream buffer, the player's
+    memory and the user area, the sound heap, and the data manager (its slot +0x04, `0x00495C2C`), then its own block.
+  On the PC the library finishes nothing it does not own: the players and the sound heap's blocks are given back, the
+  bus's effect is taken off the mixer at once (nw::snd would fade it over the frames; the game passes 0), and nw::snd's
+  system, nn::snd and the 3D manager have nothing to finish.
 
 The library's calls the start makes are on SoundLibrary (docs/fixes.md). Polymorphism is native: the parts are C++
 classes (Part10B6E0 under Part107CFC, Part10B64C under Part107C90, the members under AudioMember) and the original's type
@@ -719,7 +736,10 @@ the game's way; a user area, a size beyond the need, opens from memory and the t
 the buffers and the buses, bus counts of 0, below 0 and too large, the manager's own parts beside the members, its own
 player made in no room (the open, the 3D part's start and the set-up each read through null), heaps too small for the
 manager and each part, a second prepare, the holder's own heap; then the third part's slot +0x14 and its update through
-the fade's states, and the manager deleted directly or with its heap. Every byte the prepare writes into the blocks it
+the fade's states, and the manager deleted directly or with its heap; then, once started, stopped and deleted (ALBW-149):
+the game's way, with sound players, with effects running on both buses and on a third, with no buses, the archive not
+available, each mix of work and user work, no player memory, and its own player with and without a user area or a data
+manager. gamesound_finish checks the library on the PC's side of the teardown. Every byte the prepare writes into the blocks it
 makes and into the sound system's objects is compared. Branches no case reaches are listed with their reasons in
 tests/differential/test_startup.py (AUDIO_WAIVE).
 

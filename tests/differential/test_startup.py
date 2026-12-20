@@ -798,7 +798,9 @@ AUDIO_FUNCTIONS = [(0x004A081C, 0xA0), (0x0049E74C, 0xB4), (0x0049E9DC, 0x21C), 
                    (0x0048CF5C, 0x14), (0x0048CF50, 4), (0x00493D8C, 0x120), (0x0048ED44, 0x4C), (0x0057EE84, 0x24),
                    (0x0057E050, 0x74), (0x0049E800, 0x4C), (0x0049E84C, 0x50), (0x0049EC8C, 0x94), (0x0049EBF8, 0x94),
                    (0x0049E92C, 0xB0), (0x00493EDC, 4), (0x0048CF54, 8), (0x0048EABC, 4), (0x0048F260, 0x28),
-                   (0x0057EAB8, 8)]
+                   (0x0057EAB8, 8), (0x0048F20C, 0x54), (0x0048F094, 0x1C), (0x0048ED90, 0xCC),
+                   (0x004957DC, 0x58), (0x0048EEB0, 0x10), (0x0048EEC0, 0xB8), (0x00495C2C, 0x7C), (0x0048CEC0, 0x90),
+                   (0x0048C7A0, 0x2C)]
 # What no case reaches, and why. Callers were found by a scan of code.bin for branches and words naming each function:
 # 0x0049E9DC is called only by 0x004A081C, 0x004A081C only through the AudioTask's vtable, and the preset of its word
 # (0x00588054) only by the root prepare (at 0x004ECB20), with the sound system's list object.
@@ -831,12 +833,15 @@ AUDIO_WAIVE = (
     [(0x0057EE9C, 'failed'), (0x0057E08C, 'failed')] + _runs(0x0057E090, 0x0057E094) +
     # 0x0049E800: 0x0049E74C sets the instance and its disposer together, and the disposer's destructor clears both.
     [(0x0049E830, 'held')] +
-    # The archive player's stop and destructor (0x0048ED90, 0x0048EEC0) are not ported and stop the program: once
-    # started with an archive holder or members there is a player (the open, the 3D part's start and the set-up read
-    # it), so the stop goes no further than the player's; the destructor no further than its own player's.
-    [(0x0049E960, 'failed'), (0x0049E978, 'held'), (0x0049E97C, 'held'), (0x0049E980, 'failed')] +
-    _runs(0x0049E964, 0x0049E96C) + _runs(0x0049E984, 0x0049E9B4) +
-    [(0x0049EC54, 'run'), (0x0049ECEC, 'run')])
+    # The data manager's +0x220, +0x224 and +0x22C, which its finish (0x004957DC) and destructor (0x00495C2C) let go, are
+    # set only by nw::snd's archive opens (0x004959A8, 0x00495834, 0x00495B14): the library's, hooked here.
+    [(0x004957F0, 'failed'), (0x00495808, 'failed'), (0x00495824, 'failed')] + _runs(0x004957F4, 0x004957FC) +
+    _runs(0x0049580C, 0x00495818) + _runs(0x00495828, 0x0049582C) +
+    [(0x00495C50, 'failed'), (0x00495C68, 'failed'), (0x00495C84, 'failed')] + _runs(0x00495C54, 0x00495C5C) +
+    _runs(0x00495C6C, 0x00495C78) + _runs(0x00495C88, 0x00495C8C) +
+    # The bus part is stopped only by the manager's stop (0x0049E92C), once per start of the manager, which starts it
+    # first (0x0048CB18 sets its +0x14).
+    [(0x0048CED0, 'held')])
 AOPEN = 'aopen 1 1 1 100 80 200 300 40 180 1'
 
 
@@ -891,6 +896,20 @@ def audio_prepare(c):
              (NORMAL, [AOPEN, 'aprep 400 0', 'adel 1']),
              (NORMAL, [AOPEN, big, 'aheap 0']),                          # deleted with its heap
              (NORMAL, [AOPEN, big, 'aheap 1']),
+             # The parts' stops, once started (ALBW-149)
+             (NORMAL, [AOPEN, big, 'adel 1']),                          # the game's way, stopped
+             (NORMAL, [AOPEN, 'aset p 1c 3', big, 'adel 1']),           # with sound players
+             (NORMAL, [AOPEN, big, 'abus 0 1', 'abus 1 2', 'adel 1']),  # effects running on both buses
+             (NORMAL, [AOPEN, 'aset b 10 0', big, 'adel 1']),           # no buses
+             (NORMAL, [AOPEN, 'aset b 10 3', big, 'abus 2 1', 'adel 1']),   # a third bus: cleared as bus A
+             (NORMAL, [AOPEN, 'aprep 400 0', 'adel 0']),                # its own player with no data manager
+             (NORMAL, ['aopen 1 0 1 100 80 200 300 40 180 1', big, 'adel 1']),   # not available: no player stop
+             (NORMAL, [AOPEN, 'aset f 5c 1', big, 'adel 1']),           # the user work and the work given back
+             (NORMAL, ['aopen 1 1 1 f0000000 80 200 300 40 180 1', 'aset f 5c 1', big, 'adel 1']),   # the user work alone
+             (NORMAL, ['aopen 1 1 1 f0000000 f0000000 200 300 40 f0000000 1', 'aset f 5c 1', big, 'adel 1']),   # neither
+             (NORMAL, ['aopen 1 1 1 100 80 0 300 40 180 1', big, 'adel 1']),   # no player memory
+             (NORMAL, [AOPEN, 'aset l c 0', big, 'adel 1']),            # its own player, stopped and destroyed
+             (NORMAL, [AOPEN, 'aset l c 0', 'aset h 18 41', big, 'adel 1']),   # with a user area
              # The third part: its slot +0x14, and the fade's states
              (NORMAL, [AOPEN, 'aset p 1c 3', big, 'aslot 0', 'aslot 1', 'aslot 2',
                        'afade 3f800000 0 10 10 1 1', 'afade 3f800000 0 10 8 1 1', 'afade 0 0 0 0 1 1',

@@ -191,7 +191,21 @@ void Part10B6E0::start() {
     work = sead::allocFromHeap(workSize, workHeap, 0x20, workSize);
 }
 
-void Part10B6E0::stop() { notPorted(0x0048F20C); }
+// 0x0048F20C
+void Part10B6E0::stop() {
+    SoundLibrary& library = soundLibrary();
+    library.finishSystem();   // 0x0040855C
+    library.finishSnd();      // slot +0x40
+    sead::freeBlock(work);    // 0x0058FA08, nothing for none
+    work = nullptr;
+    sead::freeBlock(userWork);
+    userWork = nullptr;
+    paramsSet = 0;
+    started = 0;
+}
+
+// 0x0048F094
+void Part10B6E0::clearEffect(int8_t busId, int32_t frames) { soundLibrary().clearEffect(busId == 1 ? 1 : 0, frames); }
 
 // 0x0048F0B0
 bool Part10B6E0::appendEffect(int8_t busId, EffectHolder* holder) {
@@ -243,9 +257,66 @@ Part10B64C::Part10B64C(uint32_t address3ds) : self10(this), cs(address3ds + 0x14
     part140 = block ? new (block) Part10CAAC() : nullptr;
 }
 
-void Part10B64C::destroy() { notPorted(0x0048EEC0); }
+// 0x0048EEB0 over 0x0048EEC0. The vtable words it sets back (+0x00, +0x04, +0x11C, and 0x0040C55C's in nw::snd's
+// archive player) have no counterpart in the native object.
+void Part10B64C::destroy() {
+    sead::freeBlock(streamBuffer);
+    streamBuffer = nullptr;
+    sead::freeBlock(playerBuffer);
+    playerBuffer = nullptr;
+    sead::freeBlock(userBuffer);
+    userBuffer = nullptr;
+    if (soundHeap) {
+        soundLibrary().releaseSoundHeap(*this);
+        soundHeap = nullptr;
+    }
+    if (part140) {
+        part140->destroy();
+        part140 = nullptr;
+    }
+    this->~Part10B64C();   // the lock (0x0049116C)
+    sead::freeBlock(this);
+}
 
-void Part10B64C::stop() { notPorted(0x0048ED90); }
+// 0x0048ED90
+void Part10B64C::stop() {
+    SoundLibrary& library = soundLibrary();
+    if (!library.playerAvailable(*this))
+        return;
+    stopAllSounds(0);   // 0x0048ED44's loop, inlined
+    if (!part140)
+        originalFaults(0x004957AC, "the archive player stopped with no sound data manager");
+    part140->m228 = 0;   // 0x004957A8 with 0: stored, nothing more
+    if (soundHeap) {
+        library.releaseSoundHeap(*this);
+        soundHeap = nullptr;
+    }
+    library.finishPlayer(*this);   // 0x0040C0CC, twice
+    library.finishPlayer(*this);
+    sead::freeBlock(playerBuffer);
+    playerBuffer = nullptr;
+    sead::freeBlock(streamBuffer);
+    streamBuffer = nullptr;
+    part140->finish();
+}
+
+// 0x004957DC. +0x220, +0x224 and +0x22C are set only by nw::snd's archive opens (0x004959A8, 0x00495834, 0x00495B14),
+// which the library answers without them (docs/sound.md, "The audio manager"): they stay 0 here.
+void Part10CAAC::finish() {
+    if (m22C)
+        notPorted(0x0040959C);
+    if (m220)
+        notPorted(0x00495814);
+    if (m224)
+        notPorted(0x00495828);
+}
+
+// 0x00495C2C
+void Part10CAAC::destroy() {
+    finish();
+    this->~Part10CAAC();
+    sead::freeBlock(this);
+}
 
 namespace {
 
@@ -349,7 +420,23 @@ void Part1095EC::start(AudioMgr* mgr_, sead::Heap* heap) {
     started = 1;
 }
 
-void Part1095EC::stop() { notPorted(0x0048CEC0); }
+// 0x0048CEC0
+void Part1095EC::stop() {
+    if (!started)
+        return;
+    for (int32_t i = 0; i < busCount; ++i) {
+        EffectBus* bus = buses[i];
+        if (bus->running.size() != 0) {
+            if (!bus->owner->framework)
+                originalFaults(0x0048CF04, "a bus's effects cleared with no framework part");
+            bus->owner->framework->clearEffect(bus->busId, 0);
+        }
+        bus->waiting.clear();
+        bus->running.clear();
+        bus->leaving.clear();
+    }
+    started = 0;
+}
 
 namespace {
 
@@ -507,7 +594,12 @@ void Part1064F8::start(AudioMgr* mgr, sead::Heap* heap) {
     part0C->listeners.insertAfter(&params->link, part0C->listenerCount);   // 0x00112364
 }
 
-void Part1064F8::stop() { notPorted(0x0048C7A0); }
+// 0x0048C7A0. part0C is never null: the sound system's start stops without it (0x001064E0).
+void Part1064F8::stop() {
+    soundLibrary().finishSound3D(*part0C);
+    sead::freeBlock(work);
+    work = nullptr;
+}
 
 Fade007A3AAC gFade007A3AAC;
 

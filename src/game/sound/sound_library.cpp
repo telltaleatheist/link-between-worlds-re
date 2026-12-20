@@ -40,6 +40,12 @@ public:
     void setUpPlayer(Part10B64C&, const PlayerSetup&) override { notPorted(0x00409DE4); }
     void makeSoundHeap(Part10B64C&, uint32_t, sead::Heap*) override { notPorted(0x00495760); }
     void stopAllSounds(SoundPlayer&, int32_t) override { notPorted(0x00407AB8); }
+    bool playerAvailable(Part10B64C&) override { notPorted(0x00569F1C); }
+    void finishPlayer(Part10B64C&) override { notPorted(0x0040C0CC); }
+    void releaseSoundHeap(Part10B64C&) override { notPorted(0x004945B0); }
+    void finishSystem() override { notPorted(0x0040855C); }
+    void finishSnd() override { notPorted(0x003D2F98); }
+    void clearEffect(int32_t, int32_t) override { notPorted(0x00412E98); }
     uint8_t prepareSound(Part10C428&, SoundHandle&, uint32_t, const SoundStartInfo*) override { notPorted(0x004090E0); }
     uint8_t startSound(Part10C428&, SoundHandle&, uint32_t, const SoundStartInfo*) override { notPorted(0x004090A0); }
     uint8_t holdSound(Part10C428*, SoundHandle&, uint32_t) override { notPorted(0x00409100); }
@@ -66,6 +72,7 @@ public:
     int32_t streamPosition(const LibrarySound&) override { notPorted(0x0056A1C0); }
     uint32_t sound3DWorkSize(Part10C51C&) override { notPorted(0x00408F50); }
     bool startSound3D(Part10C51C&, void*, uint32_t) override { notPorted(0x00408EC4); }
+    void finishSound3D(Part10C51C&) override { notPorted(0x00409008); }
 };
 
 NoLibrary gNoLibrary;

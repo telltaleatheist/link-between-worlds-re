@@ -344,6 +344,75 @@ static uint32_t pickSound(SoundKind kind) {
 
 // nw::snd's start, stop, fades and stream track volumes (docs/sound.md, "The library on the PC") through the player, on
 // the dump's own sounds: the handles, the ramps' values, the frames a fade-out takes, and the mixed samples.
+// The teardown's calls: the archive player's stop (0x0048ED90) and the bus part's (0x0048CEC0, through 0x0048F094).
+static void test_gamesound_finish() {
+    Opened o;
+    CHECK(useTables(o.lib), "the sound tables from code.bin");
+    snd::Part10B64C archivePlayer(0);
+    CHECK(!o.lib.playerAvailable(archivePlayer), "before the set-up, nw::snd's archive player holds no archive");
+    snd::PlayerSetup setup{};
+    o.lib.setUpPlayer(archivePlayer, setup);
+    CHECK(!o.lib.playerAvailable(archivePlayer), "set up with no archive: none");
+    setup.archive = true;
+    o.lib.setUpPlayer(archivePlayer, setup);
+    CHECK(o.lib.playerAvailable(archivePlayer), "set up with the archive: available");
+    snd::Part10C428 actor;
+    const uint32_t wave = pickSound(SoundKind::Wave), stream = pickSound(SoundKind::Stream);
+    CHECK(wave != 0xFFFFFFFFu && stream != 0xFFFFFFFFu, "the archive has a short wave and a looping stream");
+    if (wave == 0xFFFFFFFFu || stream == 0xFFFFFFFFu)
+        return;
+    // the stop's order: every sound player's sounds stopped at once, then nw::snd's archive player finished twice
+    snd::SoundHandle a, b;
+    CHECK(o.lib.startSound(actor, a, wave, nullptr) == 0 && o.lib.startSound(actor, b, stream, nullptr) == 0 &&
+              o.lib.soundsHeld() == 2, "two sounds playing");
+    for (uint32_t i = 0; i < archivePlayer.playerCount; ++i)
+        o.lib.stopAllSounds(archivePlayer.players[(i + 0x04000000u) & 0x00FFFFFFu], 0);
+    CHECK(!a.attached() && !b.attached() && o.lib.soundsHeld() == 0 && o.lib.player()->sounds() == 0,
+          "every player's sounds stopped at once");
+    o.lib.finishPlayer(archivePlayer);
+    CHECK(archivePlayer.playerCount == 0 && archivePlayer.players == nullptr && !o.lib.playerAvailable(archivePlayer),
+          "finished: no players and no archive");
+    o.lib.finishPlayer(archivePlayer);
+    CHECK(archivePlayer.playerCount == 0 && archivePlayer.players == nullptr, "a second finish finds nothing");
+    // what still plays when the archive player finishes is stopped by it
+    o.lib.setUpPlayer(archivePlayer, setup);
+    CHECK(o.lib.startSound(actor, a, stream, nullptr) == 0 && a.attached(), "a stream started again");
+    o.lib.finishPlayer(archivePlayer);
+    CHECK(!a.attached() && o.lib.soundsHeld() == 0 && o.lib.player()->sounds() == 0, "the finish stops it");
+
+    // the sound heap given back to the game's heap it was made in, memory and object
+    sead::Heap* root = sead::HeapMgr::sRootHeaps.items[0];
+    sead::Heap* audio = sead::ExpHeap::create(0x100000, "test sound heap", root, 1, false);
+    CHECK(audio != nullptr, "a game heap for the sound heap");
+    if (audio) {
+        const uint32_t free0 = audio->getFreeSize();
+        o.lib.makeSoundHeap(archivePlayer, 0x1000, audio);
+        CHECK(archivePlayer.soundHeap != nullptr && audio->getFreeSize() < free0 - 0x1000, "made in the game's heap");
+        o.lib.releaseSoundHeap(archivePlayer);
+        CHECK(audio->getFreeSize() == free0 && o.lib.soundHeap() == nullptr, "given back whole");
+        o.lib.makeSoundHeap(archivePlayer, 0, audio);
+        CHECK(audio->getMaxAllocatableSize(0x20) < 0x100, "a size of 0: the game's heap taken");
+        o.lib.releaseSoundHeap(archivePlayer);
+        CHECK(audio->getFreeSize() == free0, "and given back whole");
+        audio->destroy();
+    }
+
+    // a bus's effect taken off at once
+    snd::DspDelayParameter d;
+    d.delayMs = 260;
+    d.feedback = 0.6f;
+    d.damping = 0.6f;
+    d.surround = 1;
+    snd::DspDelay delay;
+    CHECK(o.lib.appendDspDelay(0, delay, &d) && o.lib.appendDspDelay(1, delay, &d), "a delay on both buses");
+    o.lib.clearEffect(1, 0);
+    CHECK(o.mix.aux_active(0) && !o.mix.aux_active(1), "bus B's cleared, bus A's kept");
+    o.lib.clearEffect(2, 0);
+    CHECK(o.mix.aux_active(0), "no bus but A and B: nothing");
+    o.lib.clearEffect(0, 0);
+    CHECK(!o.mix.aux_active(0), "bus A's cleared");
+}
+
 static void test_gamesound_play() {
     // nw::snd's MoveValue (0x00111EA8): a straight line, the target once the frames are reached
     Ramp r;
@@ -594,6 +663,7 @@ int main(int argc, char** argv) {
         {"gamesound_open", test_gamesound_open},       {"gamesound_players", test_gamesound_players},
         {"gamesound_heap", test_gamesound_heap},       {"gamesound_effects", test_gamesound_effects},
         {"gamesound_system", test_gamesound_system},   {"gamesound_play", test_gamesound_play},
+        {"gamesound_finish", test_gamesound_finish},
     };
     for (const T& t : tests) {
         bool want = argc < 2;

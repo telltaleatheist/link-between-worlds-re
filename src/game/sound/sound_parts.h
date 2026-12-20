@@ -462,8 +462,11 @@ public:
 
     // Slot +0x10: 0x0048EF78, nw::snd's sound system started with the settings (docs/sound.md, "The audio manager").
     virtual void start();
-    // Slot +0x14: 0x0048F20C. Not ported: stops the program.
+    // Slot +0x14: 0x0048F20C, nw::snd's sound system and nn::snd finished (slot +0x40, 0x003D2F98 in both vtables), the
+    // work memories given back, and the parameters and the start marked undone.
     void stop();
+    // Slot +0x28: 0x0048F094, the effects on aux bus `busId` (1 is bus B; anything else bus A) cleared over `frames`.
+    void clearEffect(int8_t busId, int32_t frames);
     // Slot +0x24: 0x0048F0B0, the holder's effect handed to nw::snd's aux bus `busId` (1 is bus B; anything else bus
     // A) by the effect's kind. nw::snd's answer.
     bool appendEffect(int8_t busId, EffectHolder* holder);
@@ -503,6 +506,10 @@ public:
 class Part10CAAC {
 public:
     static constexpr uint32_t k3dsSize = 0x230;
+    // 0x004957DC: what the archive's opens left (+0x220 to +0x22C) let go.
+    void finish();
+    // Slot +0x04, the deleting destructor: 0x00495C2C, the same, then its block given back (0x0058FA5C).
+    void destroy();
     uint32_t m04 = 0;       // +0x04
     uint32_t m08 = 0;       // +0x08
     uint32_t m10 = 0;       // +0x10
@@ -534,12 +541,15 @@ class Part10B64C {
 public:
     static constexpr uint32_t k3dsSize = 0x16C;
     explicit Part10B64C(uint32_t address3ds);
-    // Slot +0x0C, the deleting destructor: 0x0048EEB0 over 0x0048EEC0. Not ported: stops the program.
+    // Slot +0x0C, the deleting destructor: 0x0048EEB0 over 0x0048EEC0: the buffers, the sound heap and the data manager
+    // given back, then its block (0x0058FA5C).
     void destroy();
 
     // Slot +0x10: 0x0048EABC, nothing.
     void start() {}
-    // Slot +0x14: 0x0048ED90. Not ported: stops the program.
+    // Slot +0x14: 0x0048ED90. With nw::snd's archive player available: every sound player's sounds stopped at once, the
+    // sound heap given back, nw::snd's archive player finished (twice), the buffers given back and the data manager's
+    // archive let go.
     void stop();
     // 0x0048EB14: the player's memory the library asks for, scaled by `scale`, then allocate. `userArg` is the user
     // area asked for (the holder's +0x18), `streamArg` what the stream buffer is sized from (its +0x1C).
@@ -704,7 +714,8 @@ public:
     static constexpr uint32_t k3dsSize = 0x1C;
     // Slot +0x14: 0x0048CB18, once: the manager kept, and busCount buses made in `heap`.
     void start(AudioMgr* mgr_, sead::Heap* heap) override;
-    // Slot +0x18: 0x0048CEC0. Not ported: stops the program.
+    // Slot +0x18: 0x0048CEC0, once started: each bus's effects cleared when one is running and its three lists
+    // emptied.
     void stop() override;
 
     AudioMgr* mgr = nullptr;       // +0x0C
@@ -786,7 +797,7 @@ public:
     // Slot +0x14: 0x0048C6A0. With an archive the library says is available: the 3D manager (+0x0C) given its work
     // memory from `heap` and started, and the listener (+0x10) joined to it.
     void start(AudioMgr* mgr, sead::Heap* heap) override;
-    // Slot +0x18: 0x0048C7A0. Not ported: stops the program.
+    // Slot +0x18: 0x0048C7A0, the 3D manager finished and its work memory given back.
     void stop() override;
 
     Part10C51C* part0C = nullptr;      // +0x0C

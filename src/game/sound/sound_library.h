@@ -174,6 +174,21 @@ public:
     virtual void makeSoundHeap(Part10B64C& player, uint32_t size, sead::Heap* heap) = 0;
     // 0x00407AB8 on the sound player: its sounds stopped with `frames` of fade.
     virtual void stopAllSounds(SoundPlayer& player, int32_t frames) = 0;
+    // 0x00569F1C on the archive player (its +0x04): whether nw::snd's archive player holds an archive (its +0x04) that
+    // is available (0x00569658).
+    virtual bool playerAvailable(Part10B64C& player) = 0;
+    // 0x0040C0CC on the archive player (its +0x04): nw::snd's archive player finished: its archive let go (+0x04 0),
+    // each sound player's sounds stopped at once (0x00407AB8), and its players' count and array (+0x18, +0x1C) 0.
+    virtual void finishPlayer(Part10B64C& player) = 0;
+    // The sound heap's slot +0x04 (0x004945B0, its deleting destructor) on the player's +0x144: its memory (+0x24)
+    // and then the heap object given back to the heap they were taken from.
+    virtual void releaseSoundHeap(Part10B64C& player) = 0;
+    // 0x0040855C: nw::snd's sound system finished (nothing when it was not started).
+    virtual void finishSystem() = 0;
+    // 0x003D2F98 (the framework part's slot +0x40): nn::snd finished.
+    virtual void finishSnd() = 0;
+    // 0x00412E98: the effects on aux bus `bus` (0 is A, 1 is B) cleared over `frames`.
+    virtual void clearEffect(int32_t bus, int32_t frames) = 0;
 
     // 0x004090E0 (the actor's virtual +8): the archive's sound `id` set up on `actor` and attached to `handle`, with
     // `info` or none. 0 when it was; otherwise nw::snd's reason. startSound is the same call followed by
@@ -242,6 +257,8 @@ public:
     virtual uint32_t sound3DWorkSize(Part10C51C& manager) = 0;
     // 0x00408EC4: the 3D manager started in that memory. False when refused.
     virtual bool startSound3D(Part10C51C& manager, void* work, uint32_t size) = 0;
+    // 0x00409008: the 3D manager finished.
+    virtual void finishSound3D(Part10C51C& manager) = 0;
 };
 
 // The library the game's code calls, set by the platform layer (or a test). With none set, a call stops the program as

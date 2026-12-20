@@ -430,6 +430,22 @@ struct TestLibrary final : albw::sound::SoundLibrary {
         p.soundHeap = &gSoundHeap;
     }
     void stopAllSounds(albw::sound::SoundPlayer& player, int32_t frames) override;
+    // The teardown's calls (startup_audioprep.py's 'adel' and 'aheap'): the archive player is available when the
+    // archive is open and available.
+    bool playerAvailable(albw::sound::Part10B64C& p) override {
+        gCalls.push_back("pa:" + hex(addr(&p) + 4));
+        return archive && available;
+    }
+    void finishPlayer(albw::sound::Part10B64C& p) override { gCalls.push_back("pf:" + hex(addr(&p) + 4)); }
+    void releaseSoundHeap(albw::sound::Part10B64C& p) override {
+        gCalls.push_back("rh:" + hex(p.soundHeap == &gSoundHeap ? objtest::soundprep_image::kSoundHeap : 0));
+    }
+    void finishSystem() override { gCalls.push_back("sf:"); }
+    void finishSnd() override { gCalls.push_back("nf:"); }
+    void clearEffect(int32_t bus, int32_t frames) override {
+        gCalls.push_back("ce:" + hex(uint32_t(bus)) + "," + hex(uint32_t(frames)));
+    }
+    void finishSound3D(albw::sound::Part10C51C& m) override { gCalls.push_back("3f:" + hex(addr(&m))); }
     uint32_t sound3DWorkSize(albw::sound::Part10C51C& m) override {
         gCalls.push_back("3w:" + hex(addr(&m)) + "," + arch(archive));
         return s3;
@@ -2055,6 +2071,8 @@ int main() {
             gLibrary.s3 = uint32_t(v[8]);
             gLibrary.start3d = v[9] != 0;
             albw::sound::setSoundLibrary(&gLibrary);
+        } else if (op == "abus") {   // the bus part's bus n: its running list's count set to m
+            albw::sound::SoundSystem::sInstance->part30->buses[n]->running.count = int32_t(m);
         } else if (op == "aset") {   // a member of the sound system's objects, by object and 3DS offset
             std::stringstream again(text);
             std::string skip, which;

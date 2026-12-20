@@ -16025,7 +16025,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048C650	40	honest	src/work7/gpt19/func_0048C650.cpp	unknown	no evidence				layout
 0048C678	40	honest	src/work7/gpt19/func_0048C678.cpp	unknown	no evidence				layout
 0048C6A0	256	unmatched		unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part1064F8::start	startup_audio_prepare		
-0048C7A0	44	honest	src/work7/gpt19/func_0048C7A0.cpp	unknown	no evidence				layout
+0048C7A0	44	honest	src/work7/gpt19/func_0048C7A0.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp Part1064F8::stop	startup_audio_prepare		layout
 0048C7CC	28	honest	src/work7/gpt19/func_0048C7CC.cpp	unknown	no evidence	src/game/sound/sound_effects.h albw::sound::EffectBuffer (destroyed and freed)	startup_sound_prepare		free
 0048C7E8	16	honest	src/work7/gpt19/func_0048C7E8.cpp	unknown	no evidence	src/game/sound/sound_effects.h albw::sound::EffectBuffer::~EffectBuffer			free
 0048C7F8	292	unmatched		unknown	no evidence	src/game/sound/sound_effects.cpp albw::sound::EffectHolder::attachBuffer	startup_sound_prepare		
@@ -16039,7 +16039,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048CD0C	260	unmatched		unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part1095EC::appendEffect	startup_sound_prepare		
 0048CE10	52	honest	src/work7/gpt19/func_0048CE10.cpp	unknown	no evidence				layout
 0048CE44	124	honest	src/work8/lead/matched_1020/0048CE44_replace_pragma1126.c	unknown	no evidence				layout
-0048CEC0	144	honest	src/work8/lead/matched_1020/0048CEC0_replace_pragma1126.c	unknown	no evidence				layout
+0048CEC0	144	honest	src/work8/lead/matched_1020/0048CEC0_replace_pragma1126.c	unknown	no evidence	src/game/sound/sound_parts.cpp Part1095EC::stop	startup_audio_prepare		layout
 0048CF50	4	honest	src/work8/lead/matched_1020/0048CF50.cpp	unknown	no evidence	src/game/sound/sound_parts.h albw::sound::Part493EAC::attach	startup_audio_prepare		free
 0048CF54	8	honest	src/work5/templater/gen/func_0048CF54.cpp	unknown	no evidence	src/game/sound/sound_parts.h albw::sound::Part493EAC::attach (its body)	startup_audio_prepare		free
 0048CF5C	20	honest	src/work5/agent6/func_001DB504.cpp	unknown	no evidence	src/game/sound/sound_parts.h albw::sound::Part493EAC (its base, inlined)	startup_audio_prepare		layout
@@ -16110,15 +16110,15 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048ECF0	4	honest	src/work8/lead/matched_1020/0048ECF0.cpp	unknown	no evidence				free
 0048ECF4	80	honest	src/work7/ds6/func_0048ECF4.cpp	unknown	no evidence				free
 0048ED44	76	honest	src/work7/ds6/func_0048ED44.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part10B64C::stopAllSounds	startup_audio_prepare		free
-0048ED90	204	honest	src/work8/opus5/0048ED90.cpp	unknown	no evidence				layout
+0048ED90	204	honest	src/work8/opus5/0048ED90.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp Part10B64C::stop	startup_audio_prepare		layout
 0048EE5C	84	unmatched		unknown	no evidence				
-0048EEB0	16	honest	src/work8/audit_reloc/fix/src/0048EEB0.cpp	unknown	no evidence				free
-0048EEC0	184	honest	src/work8/lead/matched_1020/0048EEC0_replace_pragma1126.cpp	unknown	no evidence				layout
+0048EEB0	16	honest	src/work8/audit_reloc/fix/src/0048EEB0.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp Part10B64C::destroy	startup_audio_prepare		free
+0048EEC0	184	honest	src/work8/lead/matched_1020/0048EEC0_replace_pragma1126.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp Part10B64C::destroy	startup_audio_prepare		layout
 0048EF78	284	unmatched		unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part10B6E0::start	startup_audio_prepare		
-0048F094	28	honest	src/work7/gpt20/func_0048F094.cpp	unknown	no evidence				free
+0048F094	28	honest	src/work7/gpt20/func_0048F094.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp Part10B6E0::clearEffect	startup_audio_prepare		free
 0048F0B0	316	honest	src/work8/lead/matched_1020/0048F0B0_replace_audit_1210.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part10B6E0::appendEffect	startup_sound_prepare		layout
 0048F1EC	32	honest	src/work7/gpt28/func_0048F1EC.cpp	unknown	no evidence				free
-0048F20C	84	honest	src/work7/ds6/func_0048F20C.cpp	unknown	no evidence				layout
+0048F20C	84	honest	src/work7/ds6/func_0048F20C.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp Part10B6E0::stop	startup_audio_prepare		layout
 0048F260	40	honest	src/work7/gpt20/func_0048F260.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part10B6E0::destroy	startup_audio_prepare		layout
 0048F288	168	honest	src/work8/lead/matched_1020/0048F288.cpp	unknown	no evidence				layout
 0048F330	8	honest	src/work5/templater/gen/func_0048F330.cpp	unknown	no evidence	src/game/sead/controller_mgr.h sead::Controller::isIdle	startup_input_frame		free
@@ -16290,12 +16290,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004956E0	128	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/render_cameras.cpp StereoCameraSet::StereoCameraSet (its projection and camera pairs)	startup_render_singleton		
 00495760	72	honest	src/work8/lead/matched_1020/00495760.cpp	graphics-code	sandwich: 1 unlabelled between 004956E0 and 004957A8				layout
 004957A8	52	honest	src/work7/gpt28/func_004957A8.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
-004957DC	88	honest	src/work7/ds6/func_004957DC.cpp	unknown	no evidence				layout
+004957DC	88	honest	src/work7/ds6/func_004957DC.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp Part10CAAC::finish	startup_audio_prepare		layout
 00495834	372	unmatched		unknown	no evidence				
 004959A8	364	unmatched		unknown	no evidence				
 00495B14	188	unmatched		unknown	no evidence				
 00495BD0	92	honest	src/work8/nm3/v_495b_merged.cpp	engine	sdk: albw-native area 'framework'				free
-00495C2C	124	honest	src/work8/sol1/00495C2C.cpp	engine	sandwich-wide: 17 unlabelled between 00495BD0 and 004960AC				layout
+00495C2C	124	honest	src/work8/sol1/00495C2C.cpp	engine	sandwich-wide: 17 unlabelled between 00495BD0 and 004960AC	src/game/sound/sound_parts.cpp Part10CAAC::destroy	startup_audio_prepare		layout
 00495CA8	20	honest	src/work7/gpt20/func_00495CA8.cpp	engine	sandwich-wide: 17 unlabelled between 00495BD0 and 004960AC				layout
 00495CBC	16	honest	src/work8/audit_reloc/fix/src/00495CBC.cpp	engine	sandwich-wide: 17 unlabelled between 00495BD0 and 004960AC				layout
 00495CCC	40	honest	src/work7/gpt20/func_00495CCC.cpp	engine	sandwich-wide: 17 unlabelled between 00495BD0 and 004960AC				layout

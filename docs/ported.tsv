@@ -3663,3 +3663,20 @@ address	status	ported_where	reaching_tests	story	note
 00498B18	full	src/game/graphics/primitive_util.cpp sead::PrimitiveRendererUtil::setSphereVertex	primitive_util,startup_primitive_renderer	ALBW-142	decompiled by hand from the machine code; against the original in Unicorn on the renderer's counts and others, with and without their arrays (primitive_util)
 00498E5C	full	src/game/graphics/primitive_util.cpp sead::PrimitiveRendererUtil::setCylinderVertex	primitive_util,startup_primitive_renderer	ALBW-142	decompiled by hand from the machine code; against the original in Unicorn on the renderer's counts and others, with and without their arrays (primitive_util)
 00499094	full	src/game/graphics/primitive_util.cpp sead::PrimitiveRendererUtil::Vertex::Vertex	primitive_util,startup_primitive_renderer	ALBW-142	decompiled by hand from the machine code; against the original in Unicorn on the renderer's counts and others, with and without their arrays (primitive_util)
+0048F20C	full	src/game/sound/sound_parts.cpp Part10B6E0::stop	startup_audio_prepare	ALBW-149	
+0048F094	full	src/game/sound/sound_parts.cpp Part10B6E0::clearEffect	startup_audio_prepare	ALBW-149	
+0048ED90	full	src/game/sound/sound_parts.cpp Part10B64C::stop	startup_audio_prepare	ALBW-149	
+004957DC	full	src/game/sound/sound_parts.cpp Part10CAAC::finish	startup_audio_prepare	ALBW-149	its three branches are for what nw::snd's opens set, which the library answers without (stop as not ported)
+0048EEB0	full	src/game/sound/sound_parts.cpp Part10B64C::destroy	startup_audio_prepare	ALBW-149	the deleting tail over 0x0048EEC0
+0048EEC0	full	src/game/sound/sound_parts.cpp Part10B64C::destroy	startup_audio_prepare	ALBW-149	its vtable words have no native counterpart
+00495C2C	full	src/game/sound/sound_parts.cpp Part10CAAC::destroy	startup_audio_prepare	ALBW-149	
+0048CEC0	full	src/game/sound/sound_parts.cpp Part1095EC::stop	startup_audio_prepare	ALBW-149	
+0048C7A0	full	src/game/sound/sound_parts.cpp Part1064F8::stop	startup_audio_prepare	ALBW-149	
+004957A8	partial	src/game/sound/sound_parts.cpp Part10B64C::stop (inlined)	startup_audio_prepare	ALBW-149	only its path for 0 (the value stored), the one 0x0048ED90 takes
+00569F1C	replacement	src/game/sound/sound_library.h SoundLibrary::playerAvailable; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary	startup_audio_prepare,gamesound_finish	ALBW-149	nw::snd's archive player's archive available; on the PC set by the set-up with the archive, cleared by the finish
+0040C0CC	replacement	src/game/sound/sound_library.h SoundLibrary::finishPlayer; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary	startup_audio_prepare,gamesound_finish	ALBW-149	nw::snd's archive player finished; on the PC its sounds stopped and its players gone
+004945B0	replacement	src/game/sound/sound_library.h SoundLibrary::releaseSoundHeap; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary	startup_audio_prepare,gamesound_finish	ALBW-149	the sound heap's deleting destructor; on the PC its memory and object blocks given back to the game's heap
+0040855C	replacement	src/game/sound/sound_library.h SoundLibrary::finishSystem; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary	startup_audio_prepare	ALBW-149	nw::snd's sound system finished; nothing on the PC
+003D2F98	replacement	src/game/sound/sound_library.h SoundLibrary::finishSnd; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary	startup_audio_prepare	ALBW-149	nn::snd finished; nothing on the PC
+00412E98	replacement	src/game/sound/sound_library.h SoundLibrary::clearEffect; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary	startup_audio_prepare,gamesound_finish	ALBW-149	nw::snd's ClearEffect; on the PC the bus's effect taken off the mixer at once
+00409008	replacement	src/game/sound/sound_library.h SoundLibrary::finishSound3D; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary	startup_audio_prepare	ALBW-149	nw::snd's 3D manager finished; nothing on the PC

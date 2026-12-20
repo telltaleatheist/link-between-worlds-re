@@ -299,6 +299,7 @@ uint32_t GameSoundLibrary::userAreaSize(albw::sound::Part10B64C&, bool, uint32_t
 // nw::snd's archive player set up: one sound player for each of the archive's players (its +0x1C and +0x20).
 void GameSoundLibrary::setUpPlayer(albw::sound::Part10B64C& player, const albw::sound::PlayerSetup& setup) {
     players_.assign(setup.archive && open_ ? csar_.player_count() : 0, albw::sound::SoundPlayer());
+    playerSet_ = setup.archive;
     player.playerCount = uint32_t(players_.size());
     player.players = players_.empty() ? nullptr : players_.data();
 }
@@ -310,17 +311,47 @@ void GameSoundLibrary::setUpPlayer(albw::sound::Part10B64C& player, const albw::
 void GameSoundLibrary::makeSoundHeap(albw::sound::Part10B64C& player, uint32_t size, sead::Heap* heap) {
     if (!heap)
         heap = sead::HeapMgr::getCurrentHeap();
-    if (heap && !sead::allocFromHeap(0x30, heap, 0x20, 0)) {   // no room for the object: none made (0x00495784)
+    heapObject_ = heapMemory_ = nullptr;
+    if (heap && !(heapObject_ = sead::allocFromHeap(0x30, heap, 0x20, 0))) {   // no room for the object: none made (0x00495784)
         heap_.reset();
         player.soundHeap = nullptr;
         return;
     }
     if (heap && size == 0)
         size = heap->getMaxAllocatableSize(0x20) - 0x20;
-    if (heap && !sead::allocFromHeap(size, heap, 0x20, 0))
+    if (heap && !(heapMemory_ = sead::allocFromHeap(size, heap, 0x20, 0)))
         size = 0;   // the heap made over no memory: no room for anything
     heap_.reset(new GameSoundHeap(size));
     player.soundHeap = heap_.get();
+}
+
+// 0x00569F1C: the archive set on nw::snd's archive player, and open.
+bool GameSoundLibrary::playerAvailable(albw::sound::Part10B64C&) { return playerSet_ && open_; }
+
+// 0x0040C0CC: the archive let go, each player's sounds stopped at once, and the players gone. A second call finds none.
+void GameSoundLibrary::finishPlayer(albw::sound::Part10B64C& player) {
+    playerSet_ = false;
+    for (albw::sound::SoundPlayer& p : players_)
+        stopAllSounds(p, 0);
+    players_.clear();
+    player.playerCount = 0;
+    player.players = nullptr;
+}
+
+// 0x004945B0: the heap's memory, then the heap object, given back to the game's heap (nothing for either not taken).
+void GameSoundLibrary::releaseSoundHeap(albw::sound::Part10B64C& player) {
+    sead::freeBlock(heapMemory_);
+    sead::freeBlock(heapObject_);
+    heapMemory_ = heapObject_ = nullptr;
+    if (player.soundHeap == heap_.get())
+        heap_.reset();
+}
+
+// 0x00412E98: the bus's effect taken off the mixer at once. nw::snd fades it out over `frames`; the game's one call
+// (0x0048CEC0, through 0x0048F094) passes 0.
+void GameSoundLibrary::clearEffect(int32_t bus, int32_t) {
+    if (mixer_ && (bus == 0 || bus == 1))
+        mixer_->clear_aux_effect(bus);
 }
 
 // 0x00407AB8: each sound on that player stopped (0x001110BC) with `frames` of fade. A sound's player is the one its entry in

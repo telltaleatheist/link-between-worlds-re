@@ -84,6 +84,12 @@ public:
     void setUpPlayer(albw::sound::Part10B64C& player, const albw::sound::PlayerSetup& setup) override;
     void makeSoundHeap(albw::sound::Part10B64C& player, uint32_t size, sead::Heap* heap) override;
     void stopAllSounds(albw::sound::SoundPlayer& player, int32_t frames) override;
+    bool playerAvailable(albw::sound::Part10B64C& player) override;
+    void finishPlayer(albw::sound::Part10B64C& player) override;
+    void releaseSoundHeap(albw::sound::Part10B64C& player) override;
+    void finishSystem() override {}
+    void finishSnd() override {}
+    void clearEffect(int32_t bus, int32_t frames) override;
     uint8_t prepareSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
                          const albw::sound::SoundStartInfo* info) override;
     uint8_t startSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
@@ -111,6 +117,7 @@ public:
     int32_t streamPosition(const albw::sound::LibrarySound& stream) override;
     uint32_t sound3DWorkSize(albw::sound::Part10C51C& manager) override;
     bool startSound3D(albw::sound::Part10C51C& manager, void* work, uint32_t size) override;
+    void finishSound3D(albw::sound::Part10C51C&) override {}
 
     // 0x0041E178 on the sound heap: not yet called by the game's ported code (docs/sound.md, "The sound heap's level").
     void loadHeapState(albw::sound::Part10B64C& player, int32_t level);
@@ -155,6 +162,9 @@ private:
     bool open_ = false;
     std::string error_;
     std::unique_ptr<GameSoundHeap> heap_;
+    void* heapObject_ = nullptr;    // the heap object's block in the game's heap (0x30 bytes)
+    void* heapMemory_ = nullptr;    // its memory's block (the heap's +0x24)
+    bool playerSet_ = false;        // nw::snd's archive player holds the archive (its +0x04)
     std::vector<albw::sound::SoundPlayer> players_;
     std::vector<uint32_t> refused_;
     bool systemStarted_ = false;

@@ -16,6 +16,8 @@ original's side of startup_run.py, after main has made the sound system:
   'afade f t n i b s'      the fade at 0x007A3AAC set (from and to by their bits, frames, frame), the third part's +0x08
                            and +0x09 set to b and s, and its update (0x00493D8C) run
   'aslot b'                the third part's +0x08 set to b and its slot +0x14 (0x0057EE84) asked
+  'abus b n'               the bus part's (+0x30) bus b given n effects running (its running list's count, +0x24),
+                           as the bus part's stop reads it
   'adel s'                 the manager deleted (0x0049E800), with its started byte (+0x38) set to s first
   'aheap s'                the same, through the heap that holds it destroyed (its disposer, 0x0049E84C)
 
@@ -40,6 +42,7 @@ ARCHIVE = startup_soundprep.ARCHIVE    # the archive the library says is open
 SNDHEAP = startup_soundprep.SNDHEAP    # the sound heap the library makes
 PLAYERS = startup_soundprep.PLAYERS    # 'aset p': the sound players (0x5C bytes each)
 BX_LR = 0xE12FFF1E
+SLOT_HEAP_RELEASE = 13                 # arm_original's stub slot for the sound heap's release
 
 
 def words(o, at, n):
@@ -105,11 +108,23 @@ class AudioPrep:
             0x00407AB8: logged('sa', None, lambda: '%x,%x' % (r(0), r(1))),
             0x00408F50: logged('3w', 's3', lambda: '%x,%x' % (r(0), r(1))),
             0x00408EC4: logged('3s', 'ok', lambda: '%x,%x,%x,%x' % (r(0), r(1), r(2), r(3))),
+            # the teardown's ('adel', 'aheap')
+            0x00569F1C: self.on_player_available,
+            0x0040C0CC: logged('pf', None, lambda: '%x' % r(0)),
+            0x0040855C: logged('sf', None, lambda: ''),
+            0x003D2F98: logged('nf', None, lambda: ''),
+            0x00412E98: logged('ce', None, lambda: '%x,%x' % (r(0), r(1))),
+            0x00409008: logged('3f', None, lambda: '%x' % r(0)),
         }
         for a in handlers:
             self.patched[a] = o.o.read(a, 4)
             o.o.write(a, struct.pack('<I', BX_LR))
         handlers[0x00569658] = self.on_available   # left to run on no archive: it reads through null, as on the 3DS
+        # The sound heap's slot +0x04 (its deleting destructor, 0x004945B0): a stub, through a vtable the heap points at.
+        release = o.o.stub([BX_LR], slot=SLOT_HEAP_RELEASE)
+        o.o.write(release + 0x20, struct.pack('<2I', 0, release))
+        o.put(SNDHEAP, release + 0x20)
+        handlers[release] = logged('rh', None, lambda: '%x' % r(0))
         self.hooks = [o.uc.hook_add(UC_HOOK_CODE, self._hook(h), None, a, a) for a, h in handlers.items()]
         o.uc.ctl_flush_tb()
 
@@ -122,6 +137,11 @@ class AudioPrep:
         o = self.orig
         o.calls.append('sh:%x,%x,%x' % (o.reg(0), o.reg(1), o.reg(2)))
         o.put(o.reg(0) + 0x144, SNDHEAP)
+
+    def on_player_available(self):   # 0x00569F1C: the archive held by nw::snd's archive player, and available
+        o = self.orig
+        o.calls.append('pa:%x' % o.reg(0))
+        o.ret(1 if self.answers['a'] and self.answers['v'] else 0)
 
     def on_available(self):
         o = self.orig
@@ -140,6 +160,11 @@ class AudioPrep:
             self.answers = dict(zip(('a', 'v', 'm', 'ws', 'us', 'pm', 'sb', 'ua', 's3', 'ok'), nums))
             if not self.hooks:
                 self._install()
+            return '-', [], False
+        if kind == 'abus':
+            b, n = nums
+            bus = o.u32(o.u32(o.u32(s + 0x30) + 0x18) + 4 * b)
+            o.put(bus + 0x24, n)   # the running list's count
             return '-', [], False
         if kind == 'aset':
             which = rest.split()[0]
