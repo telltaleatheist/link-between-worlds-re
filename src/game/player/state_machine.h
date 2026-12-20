@@ -172,17 +172,44 @@ public:
     virtual void call28D700(AnimChannel* channel, float a, float b) = 0;                // 0x0028D700
     virtual void call29218C(StateMachine* machine, int32_t a, uint32_t b, int32_t zero, int32_t zero2) = 0;   // 0x0029218C
     // Kind 0's frame.
-    // The +0x5FC part's checks that take only the part: 0x0054C984, 0x0054C9CC, 0x0054C9F0, 0x0054CA0C, 0x0054CA88,
-    // 0x0054CB5C, 0x0054CB88, 0x0054CC00, 0x0054CC78, 0x0054CCA4, 0x0054CD04, 0x0054CD30, 0x0054CD5C, 0x0054CE38,
-    // 0x0054CE94, 0x0054CF70, 0x0054CF9C, 0x0054CFC8, 0x0054D020, 0x0054D108 and 0x0054D11C, by address.
-    virtual int32_t input(uint32_t function, PlayerPart5FC* part) = 0;
+    // The +0x5FC part's checks that take only the part. Each itemNPressed is the original's check of item N's button
+    // (0x0054CE64 with N: bit 0x10 for the item in slot 1, 8 for slot 2, against the pressed word).
+    virtual int32_t dashPressed(PlayerPart5FC* part) = 0;                                         // 0x0054C984
+    virtual int32_t item10Pressed(PlayerPart5FC* part) = 0;                                       // 0x0054CCA4
+    virtual int32_t item11Pressed(PlayerPart5FC* part) = 0;                                       // 0x0054CE38
+    virtual int32_t item12Pressed(PlayerPart5FC* part) = 0;                                       // 0x0054CFC8
+    virtual int32_t item13Pressed(PlayerPart5FC* part) = 0;                                       // 0x0054CF9C
+    virtual int32_t item14Pressed(PlayerPart5FC* part) = 0;                                       // 0x0054D020
+    virtual int32_t item16Pressed(PlayerPart5FC* part) = 0;                                       // 0x0054CB5C
+    virtual int32_t item17Pressed(PlayerPart5FC* part) = 0;                                       // 0x0054CD5C
+    virtual int32_t item1OrBit14Pressed(PlayerPart5FC* part) = 0;                                 // 0x0054CA0C
+    virtual int32_t item2Pressed(PlayerPart5FC* part) = 0;                                        // 0x0054CD04
+    virtual int32_t item3Pressed(PlayerPart5FC* part) = 0;                                        // 0x0054CE94
+    virtual int32_t item4Pressed(PlayerPart5FC* part) = 0;                                        // 0x0054CA88
+    virtual int32_t item5Pressed(PlayerPart5FC* part) = 0;                                        // 0x0054CF70
+    virtual int32_t item6Pressed(PlayerPart5FC* part) = 0;                                        // 0x0054CB88
+    virtual int32_t item7Pressed(PlayerPart5FC* part) = 0;                                        // 0x0054CC78
+    virtual int32_t item8Pressed(PlayerPart5FC* part) = 0;                                        // 0x0054CD30
+    virtual int32_t item9Pressed(PlayerPart5FC* part) = 0;                                        // 0x0054CC00
+    virtual int32_t shieldPressed(PlayerPart5FC* part) = 0;                                       // 0x0054C9CC
+    virtual int32_t slot1Pressed(PlayerPart5FC* part) = 0;                                        // 0x0054D11C
+    virtual int32_t slot2Pressed(PlayerPart5FC* part) = 0;                                        // 0x0054D108
+    virtual int32_t slotOrBit1Pressed(PlayerPart5FC* part) = 0;                                   // 0x0054C9F0
     virtual int32_t call54CCD0(PlayerPart5FC* part, int32_t bottle) = 0;                // 0x0054CCD0
     virtual uint32_t call54C998(PlayerPart5FC* part, uint32_t angle) = 0;              // 0x0054C998
     virtual uint32_t inputWord(void* input) = 0;   // the word at the +0x5FC part's +0x14 object's +0x00
     virtual PlayerItem* item(Player* player, int32_t number) = 0;                       // 0x001DDAF0
-    // The checks of the Player's +0x5F8 for an item: 0x005462AC, 0x005462CC, 0x0054630C, 0x0054632C, 0x0054634C,
-    // 0x0054638C, 0x005463AC, 0x005463CC, 0x005463EC and 0x0054640C, by address.
-    virtual int32_t itemCheck(uint32_t function, void* m5F8) = 0;
+    // The checks of the Player's +0x5F8 for item N: ten functions with the same code (its +0x10, a float, at least 0.0).
+    virtual int32_t item10Ready(void* m5F8) = 0;                                            // 0x0054632C
+    virtual int32_t item11Ready(void* m5F8) = 0;                                            // 0x005463CC
+    virtual int32_t item2Ready(void* m5F8) = 0;                                             // 0x005462AC
+    virtual int32_t item3Ready(void* m5F8) = 0;                                             // 0x005463EC
+    virtual int32_t item4Ready(void* m5F8) = 0;                                             // 0x0054630C
+    virtual int32_t item5Ready(void* m5F8) = 0;                                             // 0x0054640C
+    virtual int32_t item6Ready(void* m5F8) = 0;                                             // 0x005462CC
+    virtual int32_t item7Ready(void* m5F8) = 0;                                             // 0x005463AC
+    virtual int32_t item8Ready(void* m5F8) = 0;                                             // 0x0054634C
+    virtual int32_t item9Ready(void* m5F8) = 0;                                             // 0x0054638C
     virtual int32_t call1DD3A0(Player* player) = 0;                                     // 0x001DD3A0
     virtual int32_t call52E2B8(Player* player) = 0;                                     // 0x0052E2B8
     virtual int32_t call537C14(Player* player, int32_t number) = 0;    // 0x00537C14 on the Player's +0x40C

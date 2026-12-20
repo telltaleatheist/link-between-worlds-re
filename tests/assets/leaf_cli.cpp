@@ -209,7 +209,13 @@ static std::map<std::string, std::function<void(Call&)>> table() {
         memcpy(b + 0x10, &l.counter, 4); memcpy(b + 0x14, &l.acc, 4); memcpy(b + 0x18, &l.cached, 4);
         b[0x1c] = l.started; b[0x1d] = l.wrapped;
     };
-    t["chase_integer"] = [](Call& c) { chase_integer(c.PB(0), (int32_t)c.i[1], c.F(0)); };
+    t["chase_integer"] = [](Call& c) {
+        uint8_t* p = c.PB(0);
+        uint32_t v;
+        memcpy(&v, p, 4);
+        chase_integer(v, (int32_t)c.i[1], c.F(0));
+        memcpy(p, &v, 4);
+    };
     t["cross_product"] = [](Call& c) { cross_product(c.PB(0), c.PB(1), c.PB(2)); };
     t["normalize_vector_to"] = [](Call& c) { c.r[0] = (uint32_t)normalize_vector_to(c.PB(0), c.PB(1)); };
     t["move_to_position"] = [](Call& c) { move_to_position(c.PB(0), c.PB(1)); };

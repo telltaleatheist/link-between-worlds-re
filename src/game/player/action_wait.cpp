@@ -157,9 +157,9 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
     const bool ok = flag == 0 && host.call52E8A0(player) == 0;
     const uint32_t s = uint32_t(int32_t(state));
     if ((s == 0 || s == 1 || s == 9 || s == 10) && ok && !(machine->current == 4 || machine->current == 5)) {
-        if (machine->m7C != 0 && host.input(0x0054C9F0, m48) != 0) {
-            const bool a = host.input(0x0054D108, m48) != 0 && player->m6B1 <= -1;
-            const bool b = host.input(0x0054D11C, m48) != 0 && player->m6A5 <= -1;
+        if (machine->m7C != 0 && host.slotOrBit1Pressed(m48) != 0) {
+            const bool a = host.slot2Pressed(m48) != 0 && player->m6B1 <= -1;
+            const bool b = host.slot1Pressed(m48) != 0 && player->m6A5 <= -1;
             if (!a && !b)
                 host.call587F74(host.object711F50(), sead::SafeString("SE_S_NG"), 0);
             return;
@@ -178,7 +178,7 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
         host.call2D5AB0(this);
         // An eighth of a turn: 2^28 (0x4D800000) made an integer at run time by 0x00114608.
         const uint32_t eighth = 0x10000000u;
-        chase_integer(reinterpret_cast<uint8_t*>(angle), int32_t(((m5C + eighth) >> 29) << 29), 0.5f);
+        chase_integer(*angle, int32_t(((m5C + eighth) >> 29) << 29), 0.5f);
         if (host.call1DCD60(player, &m80, 0.8f) != 0)
             requestJump();
         else if (host.call2D5A38(this) == 0 && albw_fcmp_gt(m48->m24, 0.0f) && machine->mBC[0xCF - 0xBC] == 0)
@@ -219,7 +219,7 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
         requestState(*this, 0);
         break;
     case 2:     // Jump
-        chase_integer(reinterpret_cast<uint8_t*>(angle), int32_t(m80), 0.1f);
+        chase_integer(*angle, int32_t(m80), 0.1f);
         if (*m44 == 0)
             model->mFC = jumpScale(*this);
         if (host.call552FC0(m50) != 0 && machine->frames > 0xF) {
@@ -237,7 +237,7 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
             break;
         }
         const uint32_t way = host.call54C998(m48, *angle);
-        chase_integer(reinterpret_cast<uint8_t*>(angle), int32_t(way), 0.5f);
+        chase_integer(*angle, int32_t(way), 0.5f);
         const float k = m48->m24 * 0.0005f;
         float x, z;
         angle_table_pair(host.sinCos(), &x, &z, way);
@@ -258,7 +258,7 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
     }
     case 4:     // HammerJump
     case 5:     // HammerJumpBig
-        chase_integer(reinterpret_cast<uint8_t*>(angle), int32_t(m58), 0.1f);
+        chase_integer(*angle, int32_t(m58), 0.1f);
         m5C = *angle;
         if (host.call552FC0(m50) != 0 && machine->frames > 5)
             requestState(*this, machine->current == 5 ? 6 : 7);
@@ -393,17 +393,18 @@ bool WaitAction::items() {
         // The Player's +0x5B0 (a float) is read again for each item and compared with 1.0 as a word.
         auto full = [this] { return player->m5B0 == 0x3F800000u; };
         // An item that needs 0x00552FC0 and a check of the Player's +0x5F8: usable, or "no".
-        auto check = [&](PlayerItem* it, uint32_t function, bool& ng) {
+        using ItemReady = int32_t (StateMachineHost::*)(void*);
+        auto check = [&](PlayerItem* it, ItemReady ready, bool& ng) {
             if (it && host.call552FC0(m50) != 0 && full()) {
-                if (host.itemCheck(function, m5F8) != 0)
+                if ((host.*ready)(m5F8) != 0)
                     it->m7 = 1;
                 else
                     ng = true;
             }
         };
-        auto checkAlways = [&](PlayerItem* it, uint32_t function, bool& ng) {
+        auto checkAlways = [&](PlayerItem* it, ItemReady ready, bool& ng) {
             if (it && full()) {
-                if (host.itemCheck(function, m5F8) != 0)
+                if ((host.*ready)(m5F8) != 0)
                     it->m7 = 1;
                 else
                     ng = true;
@@ -411,28 +412,28 @@ bool WaitAction::items() {
         };
         if (it0 && full())
             it0->m7 = 1;
-        check(it2, 0x005462AC, ng2);
-        check(it8, 0x0054634C, ng8);
-        check(it7, 0x005463AC, ng7);
-        check(it9, 0x0054638C, ng9);
+        check(it2, &StateMachineHost::item2Ready, ng2);
+        check(it8, &StateMachineHost::item8Ready, ng8);
+        check(it7, &StateMachineHost::item7Ready, ng7);
+        check(it9, &StateMachineHost::item9Ready, ng9);
         if (it3 && host.call552FC0(m50) != 0 && full()) {
-            if (host.itemCheck(0x005463EC, m5F8) != 0 && host.call1DD3A0(player) == 0)
+            if (host.item3Ready(m5F8) != 0 && host.call1DD3A0(player) == 0)
                 it3->m7 = 1;
             else
                 ng3 = true;
         }
-        checkAlways(it4, 0x0054630C, ng4);
+        checkAlways(it4, &StateMachineHost::item4Ready, ng4);
         if (it5) {   // the other way round: "no" when +0x5B0 is 1.0
             if (full())
                 ng5 = true;
-            else if (host.itemCheck(0x0054640C, m5F8) != 0)
+            else if (host.item5Ready(m5F8) != 0)
                 it5->m7 = 1;
             else
                 ng5 = true;
         }
-        checkAlways(it11, 0x005463CC, ng11);
-        checkAlways(it6, 0x005462CC, ng6);
-        checkAlways(it10, 0x0054632C, ng10);
+        checkAlways(it11, &StateMachineHost::item11Ready, ng11);
+        checkAlways(it6, &StateMachineHost::item6Ready, ng6);
+        checkAlways(it10, &StateMachineHost::item10Ready, ng10);
         if (it12 && full())
             it12->m7 = 1;
         if (it13 && full())
@@ -485,7 +486,7 @@ bool WaitAction::items() {
     };
     auto usable = [](const PlayerItem* it) { return it && it->m7 != 0; };
 
-    if (host.input(0x0054C984, m48) != 0 && player->m5B0 == 0x3F800000u &&   // read through +0x40 (+0x5AC, +4)
+    if (host.dashPressed(m48) != 0 && player->m5B0 == 0x3F800000u &&   // read through +0x40 (+0x5AC, +4)
         player->m4B4 != 0 && machine->m7C == 0) {
         if (*m44 != 0)
             no();
@@ -503,10 +504,10 @@ bool WaitAction::items() {
             }
         }
     }
-    if (host.input(0x0054CA0C, m48) != 0 && player->m438 != 0) {
+    if (host.item1OrBit14Pressed(m48) != 0 && player->m438 != 0) {
         if (*m44 != 0)
             return host.call587F74(host.object711F50(), sead::SafeString("SE_S_NG"), 0) != 0;
-    } else if (host.input(0x0054C9CC, m48) != 0 && host.call53F5E0(machine) != 3 &&
+    } else if (host.shieldPressed(m48) != 0 && host.call53F5E0(machine) != 3 &&
                (host.call54000C(machine) != 0 || host.call53F958(machine) != 0) && host.call552FC0(m50) != 0) {
         machine->mBC[0xC9 - 0xBC] = 0;
         host.call2919DC(machine);
@@ -515,13 +516,13 @@ bool WaitAction::items() {
     }
 
     // The item buttons, in this order: each asks for its item's state, or plays "no".
-    if (host.input(0x0054CD04, m48) != 0) {
+    if (host.item2Pressed(m48) != 0) {
         if (ng2)
             no();
         else if (usable(it2) && requestState(*this, 0xA4))
             return true;
     }
-    if (host.input(0x0054CD30, m48) != 0) {
+    if (host.item8Pressed(m48) != 0) {
         if (ng8)
             noAndTell();
         else if (usable(it8)) {
@@ -529,7 +530,7 @@ bool WaitAction::items() {
             return true;
         }
     }
-    if (host.input(0x0054CC78, m48) != 0) {
+    if (host.item7Pressed(m48) != 0) {
         if (ng7) {
             noAndTell();
         } else if (usable(it7)) {
@@ -547,7 +548,7 @@ bool WaitAction::items() {
             return true;
         }
     }
-    if (host.input(0x0054CC00, m48) != 0) {
+    if (host.item9Pressed(m48) != 0) {
         if (ng9)
             noAndTell();
         else if (usable(it9)) {
@@ -555,7 +556,7 @@ bool WaitAction::items() {
             return true;
         }
     }
-    if (host.input(0x0054CE94, m48) != 0) {
+    if (host.item3Pressed(m48) != 0) {
         if (ng3)
             noAndTell();
         else if (usable(it3)) {
@@ -563,7 +564,7 @@ bool WaitAction::items() {
             return true;
         }
     }
-    if (host.input(0x0054CA88, m48) != 0) {
+    if (host.item4Pressed(m48) != 0) {
         if (ng4)
             no();
         else if (usable(it4)) {
@@ -571,7 +572,7 @@ bool WaitAction::items() {
             return true;
         }
     }
-    if (host.input(0x0054CF70, m48) != 0) {
+    if (host.item5Pressed(m48) != 0) {
         if (ng5)
             no();
         else if (usable(it5)) {
@@ -579,7 +580,7 @@ bool WaitAction::items() {
             return true;
         }
     }
-    if (host.input(0x0054CB88, m48) != 0) {
+    if (host.item6Pressed(m48) != 0) {
         if (ng6)
             noAndTell();
         else if (usable(it6)) {
@@ -587,7 +588,7 @@ bool WaitAction::items() {
             return true;
         }
     }
-    if (host.input(0x0054CCA4, m48) != 0) {
+    if (host.item10Pressed(m48) != 0) {
         if (ng10)
             noAndTell();
         else if (usable(it10)) {
@@ -595,7 +596,7 @@ bool WaitAction::items() {
             return true;
         }
     }
-    if (host.input(0x0054CE38, m48) != 0) {
+    if (host.item11Pressed(m48) != 0) {
         if (ng11)
             noAndTell();
         else if (usable(it11)) {
@@ -603,15 +604,15 @@ bool WaitAction::items() {
             return true;
         }
     }
-    if (host.input(0x0054CFC8, m48) != 0 && usable(it12)) {
+    if (host.item12Pressed(m48) != 0 && usable(it12)) {
         requestState(*this, 0x9C);
         return true;
     }
-    if (host.input(0x0054CF9C, m48) != 0 && usable(it13)) {
+    if (host.item13Pressed(m48) != 0 && usable(it13)) {
         requestState(*this, 0x9D);
         return true;
     }
-    if (host.input(0x0054D020, m48) != 0) {
+    if (host.item14Pressed(m48) != 0) {
         if (int8_t(machine->mBC[0xC0 - 0xBC]) != 0) {
             if (player->m5B0 == 0x3F800000u) {
                 machine->mBC[0xC0 - 0xBC] = 0;
@@ -662,7 +663,7 @@ bool WaitAction::items() {
             p->put32(0x00, uint32_t(i));
         return true;
     }
-    if (host.input(0x0054CB5C, m48) != 0) {
+    if (host.item16Pressed(m48) != 0) {
         if (ng16)
             no();
         else if (usable(it16)) {
@@ -670,7 +671,7 @@ bool WaitAction::items() {
             return true;
         }
     }
-    if (host.input(0x0054CD5C, m48) != 0 && usable(it17)) {
+    if (host.item17Pressed(m48) != 0 && usable(it17)) {
         requestState(*this, 0xA7);
         return true;
     }
@@ -701,7 +702,7 @@ float steer(StateAction& a, float scale) {
     if (notOne)
         *a.angle = way;
     else
-        chase_integer(reinterpret_cast<uint8_t*>(a.angle), int32_t(way),
+        chase_integer(*a.angle, int32_t(way),
                       (a.m50->m328 & 2) != 0 && a.m50->m33C == 9 ? 0.09f : 0.25f);
     const float base = host.call2900EC(a.machine, notOne ? 1 : 0);
     float extra = 0.0f;

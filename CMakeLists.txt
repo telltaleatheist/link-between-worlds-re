@@ -203,6 +203,7 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engi
     src/game/sound/sound_parts.cpp src/game/sound/sound_commands.cpp src/game/sound/music_choice.cpp src/game/sound/music_machine2.cpp src/game/sound/music_machine3_frames.cpp src/game/sound/music_machine1_dungeons.cpp src/game/sound/music_machine1_field.cpp src/game/sound/sound_entries.cpp src/game/common/actors.cpp src/game/common/object_00709df8.cpp src/game/common/world_objects.cpp src/game/common/byaml_iter.cpp src/game/common/bit_flags.cpp src/game/globals/globals.cpp src/game/demo/demo.cpp src/game/crt/runtime_leaves.cpp src/game/sound/sound_ranges.cpp src/game/sound/sound_system.cpp
     src/platform/ctr/ctr_host.cpp)
 target_include_directories(albw_startup PUBLIC src)
+set_target_properties(albw_startup PROPERTIES CXX_STANDARD 17)   # src/game/player/state_machine.h holds the action in a std::variant
 find_package(Threads REQUIRED)   # the game's threads (src/game/sdk/kernel.cpp)
 target_link_libraries(albw_startup PUBLIC albw_clock albw_tables Threads::Threads)
 # The game's sound library on the PC (src/platform/audio/game_sound_library.h): the game's side and the audio layer.

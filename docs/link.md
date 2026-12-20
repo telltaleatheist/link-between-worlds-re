@@ -499,6 +499,11 @@ Player's +0x438 set plays "no" with +0x620 set (ending the frame when 0x00587F74
 state's step) or goes to the buttons; else 0x0054C9CC, 0x0053F5E0 not 3, 0x0054000C or 0x0053F958, and 0x00552FC0
 clear +0xC9, run 0x002919DC and ask 0x31 ShieldUp.
 
+Each button's check is the original's 0x0054CE64 with the item's number (bit 0x10 of the pressed word for the item in
+slot 1, 8 for slot 2), one function per item; the host has one method per check, named by the item (`item2Pressed`
+for 0x0054CD04, and so on), and the ten checks of the Player's +0x5F8 (`item2Ready` and the rest) are ten functions
+with the same code: its +0x10, a float, at least 0.0. The test host maps each method to its address.
+
 The buttons, in order: 0x0054CD04 (2), 0x0054CD30 (8), 0x0054CC78 (7), 0x0054CC00 (9), 0x0054CE94 (3), 0x0054CA88
 (4), 0x0054CF70 (5), 0x0054CB88 (6), 0x0054CCA4 (10), 0x0054CE38 (11), 0x0054CFC8 (12), 0x0054CF9C (13), 0x0054D020
 (14: with the machine's +0xC0 set, signed, and +0x5B0 1.0 it clears +0xC0 and plays "SE_PL_Glasses_OFF" instead),

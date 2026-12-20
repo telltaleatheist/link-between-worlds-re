@@ -54,8 +54,8 @@ uint8_t step_index(uint8_t a, int32_t b, int32_t c);
 // 64-bit integer, the word at +0xC78 duration, +0xC7C 1 / duration (0 for 0) and the word at +0xC74 0.
 void start_turn(uint8_t* self, float distance, float degrees, uint32_t duration);
 
-// 0x0051D2CC: the integer at self moves toward target by (target - value) * rate, cut toward zero.
-void chase_integer(uint8_t* self, int32_t target, float rate);
+// 0x0051D2CC: the integer moves toward target by (target - value) * rate, cut toward zero.
+void chase_integer(uint32_t& value, int32_t target, float rate);
 
 // 0x005142F8: the integer at +0x3E8 moves toward 0 by 0.18 of the way (chase_integer with target 0 and rate 0.18).
 void chase_angle_toward_zero(uint8_t* self);

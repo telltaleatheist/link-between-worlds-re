@@ -663,9 +663,27 @@ public:
     Object70BB18* o70BB18 = nullptr;
     // the action lies inside our machine, so it is named as the block Buf
     static std::string actionName(const StateAction* a) { return a ? "Buf" : "0"; }
-    int32_t input(uint32_t function, PlayerPart5FC* part) override {
-        return word(("in" + World::hex(function)).c_str(), S{w.name(part)});
-    }
+    int32_t dashPressed(PlayerPart5FC* part) override { return word("in54C984", S{w.name(part)}); }
+    int32_t item10Pressed(PlayerPart5FC* part) override { return word("in54CCA4", S{w.name(part)}); }
+    int32_t item11Pressed(PlayerPart5FC* part) override { return word("in54CE38", S{w.name(part)}); }
+    int32_t item12Pressed(PlayerPart5FC* part) override { return word("in54CFC8", S{w.name(part)}); }
+    int32_t item13Pressed(PlayerPart5FC* part) override { return word("in54CF9C", S{w.name(part)}); }
+    int32_t item14Pressed(PlayerPart5FC* part) override { return word("in54D020", S{w.name(part)}); }
+    int32_t item16Pressed(PlayerPart5FC* part) override { return word("in54CB5C", S{w.name(part)}); }
+    int32_t item17Pressed(PlayerPart5FC* part) override { return word("in54CD5C", S{w.name(part)}); }
+    int32_t item1OrBit14Pressed(PlayerPart5FC* part) override { return word("in54CA0C", S{w.name(part)}); }
+    int32_t item2Pressed(PlayerPart5FC* part) override { return word("in54CD04", S{w.name(part)}); }
+    int32_t item3Pressed(PlayerPart5FC* part) override { return word("in54CE94", S{w.name(part)}); }
+    int32_t item4Pressed(PlayerPart5FC* part) override { return word("in54CA88", S{w.name(part)}); }
+    int32_t item5Pressed(PlayerPart5FC* part) override { return word("in54CF70", S{w.name(part)}); }
+    int32_t item6Pressed(PlayerPart5FC* part) override { return word("in54CB88", S{w.name(part)}); }
+    int32_t item7Pressed(PlayerPart5FC* part) override { return word("in54CC78", S{w.name(part)}); }
+    int32_t item8Pressed(PlayerPart5FC* part) override { return word("in54CD30", S{w.name(part)}); }
+    int32_t item9Pressed(PlayerPart5FC* part) override { return word("in54CC00", S{w.name(part)}); }
+    int32_t shieldPressed(PlayerPart5FC* part) override { return word("in54C9CC", S{w.name(part)}); }
+    int32_t slot1Pressed(PlayerPart5FC* part) override { return word("in54D11C", S{w.name(part)}); }
+    int32_t slot2Pressed(PlayerPart5FC* part) override { return word("in54D108", S{w.name(part)}); }
+    int32_t slotOrBit1Pressed(PlayerPart5FC* part) override { return word("in54C9F0", S{w.name(part)}); }
     int32_t call54CCD0(PlayerPart5FC* part, int32_t bottle) override {
         return word("in54CCD0", S{w.name(part), World::hex(uint32_t(bottle))});
     }
@@ -681,9 +699,16 @@ public:
         w.tag("item", S{w.name(p), World::hex(uint32_t(number))});
         return static_cast<PlayerItem*>(w.retPtr("item"));
     }
-    int32_t itemCheck(uint32_t function, void* m5F8) override {
-        return word(("chk" + World::hex(function)).c_str(), S{w.name(m5F8)});
-    }
+    int32_t item10Ready(void* m5F8) override { return word("chk54632C", S{w.name(m5F8)}); }
+    int32_t item11Ready(void* m5F8) override { return word("chk5463CC", S{w.name(m5F8)}); }
+    int32_t item2Ready(void* m5F8) override { return word("chk5462AC", S{w.name(m5F8)}); }
+    int32_t item3Ready(void* m5F8) override { return word("chk5463EC", S{w.name(m5F8)}); }
+    int32_t item4Ready(void* m5F8) override { return word("chk54630C", S{w.name(m5F8)}); }
+    int32_t item5Ready(void* m5F8) override { return word("chk54640C", S{w.name(m5F8)}); }
+    int32_t item6Ready(void* m5F8) override { return word("chk5462CC", S{w.name(m5F8)}); }
+    int32_t item7Ready(void* m5F8) override { return word("chk5463AC", S{w.name(m5F8)}); }
+    int32_t item8Ready(void* m5F8) override { return word("chk54634C", S{w.name(m5F8)}); }
+    int32_t item9Ready(void* m5F8) override { return word("chk54638C", S{w.name(m5F8)}); }
     int32_t call1DD3A0(Player* p) override { return word("call1DD3A0", S{w.name(p)}); }
     int32_t call52E2B8(Player* p) override { return word("call52E2B8", S{w.name(p)}); }
     int32_t call537C14(Player* p, int32_t number) override {

@@ -91,7 +91,7 @@ def exe():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('effect_frame_cli.exe' if sys.platform == 'win32' else 'effect_frame_cli')
-        cmd = [native.compiler(), '-std=c++14', '-O2', '-ffp-contract=off', '-fno-fast-math', '-ffp-model=strict',
+        cmd = [native.compiler(), '-std=c++17', '-O2', '-ffp-contract=off', '-fno-fast-math', '-ffp-model=strict',
                '-Wall', '-I' + str(ROOT / 'src'), str(ROOT / 'tests/assets/effect_frame_cli.cpp')] + \
               [str(x) for x in sorted((ROOT / 'src' / 'game').rglob('*.cpp'))] + \
               [str(ROOT / 'src/platform/audio/seq_math.cpp'), '-o', str(path)]

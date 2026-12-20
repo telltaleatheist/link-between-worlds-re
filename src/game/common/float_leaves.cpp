@@ -131,15 +131,16 @@ void start_turn(uint8_t* self, float distance, float degrees, uint32_t duration)
     put_u32(self, 0xC74, 0u);
 }
 
-void chase_integer(uint8_t* self, int32_t target, float rate) {   // 0x0051D2CC
-    const int32_t value = (int32_t)u32(self, 0);
-    const float gap = (float)(int32_t)((uint32_t)target - (uint32_t)value);
+void chase_integer(uint32_t& value, int32_t target, float rate) {   // 0x0051D2CC
+    const float gap = (float)(int32_t)((uint32_t)target - value);
     const int32_t move = albw_f32_to_s32(gap * rate);
-    put_u32(self, 0, (uint32_t)move + (uint32_t)value);
+    value = (uint32_t)move + value;
 }
 
 void chase_angle_toward_zero(uint8_t* self) {   // 0x005142F8
-    chase_integer(self + 0x3E8, 0, 0.18f);
+    uint32_t value = u32(self, 0x3E8);
+    chase_integer(value, 0, 0.18f);
+    put_u32(self, 0x3E8, value);
 }
 
 void start_ramp(uint8_t* self, float a, float b) {   // 0x00489A8C
