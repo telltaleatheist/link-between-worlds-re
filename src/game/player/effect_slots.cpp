@@ -1,10 +1,17 @@
 // Link's effect slots (effect_slots.h; docs/link.md, "The effect slots"), decompiled by hand.
 #include "game/player/effect_slots.h"
 
+#include <cmath>
 #include <cstddef>
 
+#include "../../crt/arm_float.h"
 #include "game/common/not_ported.h"
+#include "game/engine/camera_math.h"
+#include "game/engine/euler_angles.h"
 #include "game/engine/mtx_math.h"
+#include "game/engine/vec_leaves.h"
+#include "game/engine/vec_math.h"
+#include "game/sead/mathf.h"
 
 namespace albw {
 namespace player {
@@ -124,19 +131,31 @@ void EffectSlot6E6CF0::update(EffectSlotHost& host, Player& player) {
 
 namespace {
 
+// Which getter gives the joint's matrix (each reads the joint's index at that offset in the model).
+enum class Joint : uint8_t { J88, J90, J94 };
+
 struct JointSlot {
     EffectSlotJoint::Kind kind;
     uint32_t EffectTable::*effect;
-    bool joint94;
-    const char* name;
+    Joint joint;
+    const char* name;      // +0x0C of the create info
+    uint32_t setFlags;     // or'd into the new set's +0x164
 };
-// 0x003A5990, 0x003A5AB8, 0x0039FA78, 0x00363978, 0x0039F9D4 and their updates.
+// The creates and updates listed with the class (effect_slots.h).
 constexpr JointSlot kJointSlots[] = {
-    {EffectSlotJoint::Kind::Slot634, &EffectTable::m2C, false, nullptr},
-    {EffectSlotJoint::Kind::Slot638, &EffectTable::m30, false, nullptr},
-    {EffectSlotJoint::Kind::Slot63C, &EffectTable::m34, false, nullptr},
-    {EffectSlotJoint::Kind::Bow, &EffectTable::m38, true, nullptr},
-    {EffectSlotJoint::Kind::Hammer, &EffectTable::m40, false, "HammerA"},   // 0x0039FA34
+    {EffectSlotJoint::Kind::Slot634, &EffectTable::m2C, Joint::J90, nullptr, 0},
+    {EffectSlotJoint::Kind::Slot638, &EffectTable::m30, Joint::J90, nullptr, 0},
+    {EffectSlotJoint::Kind::Slot63C, &EffectTable::m34, Joint::J90, nullptr, 0},
+    {EffectSlotJoint::Kind::Bow, &EffectTable::m38, Joint::J94, nullptr, 0},
+    {EffectSlotJoint::Kind::Hammer, &EffectTable::m40, Joint::J90, "HammerA", 0},   // 0x0039FA34
+    {EffectSlotJoint::Kind::Slot660, &EffectTable::m5C, Joint::J90, nullptr, 0},
+    {EffectSlotJoint::Kind::Slot668, &EffectTable::m64, Joint::J90, nullptr, 0},
+    {EffectSlotJoint::Kind::Slot66C, &EffectTable::m68, Joint::J88, nullptr, 0},
+    {EffectSlotJoint::Kind::Slot670, &EffectTable::m6C, Joint::J90, nullptr, 0x80000},   // 0x003BB714
+    {EffectSlotJoint::Kind::Slot674, &EffectTable::m70, Joint::J90, nullptr, 0x80000},   // 0x003C1F34
+    {EffectSlotJoint::Kind::Slot680, &EffectTable::m7C, Joint::J94, nullptr, 0},
+    {EffectSlotJoint::Kind::Slot68C, &EffectTable::m88, Joint::J90, nullptr, 0},
+    {EffectSlotJoint::Kind::Slot690, &EffectTable::m8C, Joint::J90, nullptr, 0},
 };
 
 // The table is in the enum's order, so every kind has its row.
@@ -146,9 +165,10 @@ const JointSlot& jointSlot(EffectSlotJoint::Kind kind) { return kJointSlots[stat
 
 EffectSlotJoint::EffectSlotJoint(PlayerState* owner, Kind kind) : EffectSlot(owner), kind(kind) {}
 
-// 0x00726CE4 and the others' (0x0055E378, 0x0055E4E0, 0x0055D3B0, 0x00556ED8, 0x0055D2FC).
+// Each kind's own (the type checks listed with the class; the bow's is 0x00726CE4).
 const void* EffectSlotJoint::type(Kind kind) {
-    static const TypeObject t[5] = {{&kRoot}, {&kRoot}, {&kRoot}, {&kRoot}, {&kRoot}};
+    static const TypeObject t[13] = {{&kRoot}, {&kRoot}, {&kRoot}, {&kRoot}, {&kRoot}, {&kRoot}, {&kRoot},
+                                     {&kRoot}, {&kRoot}, {&kRoot}, {&kRoot}, {&kRoot}, {&kRoot}};
     return &t[static_cast<std::size_t>(kind)];
 }
 
@@ -157,12 +177,17 @@ bool EffectSlotJoint::isType(const void* t) const { return t == type(kind) || t 
 void EffectSlotJoint::create(EffectSlotHost& host) {
     const JointSlot& j = jointSlot(kind);
     set = makeSet(host, host.effectTable()->*j.effect, j.name);
+    if (j.setFlags)
+        set->flags |= j.setFlags;
     keepWords(host);
 }
 
 void EffectSlotJoint::update(EffectSlotHost& host, Player& player) {
     set->flags |= 0x40000000u;
-    placeOnJoint(host, set, jointSlot(kind).joint94 ? host.jointMatrix94(player.model) : host.jointMatrix90(player.model));
+    const Joint joint = jointSlot(kind).joint;
+    placeOnJoint(host, set, joint == Joint::J94 ? host.jointMatrix94(player.model)
+                            : joint == Joint::J88 ? host.jointMatrix88(player.model)
+                                                  : host.jointMatrix90(player.model));
 }
 
 // ---- 0x006E6CA0 ----
@@ -365,6 +390,271 @@ void EffectSlot6E7FE8::update(EffectSlotHost& host, Player& player) {
     set->m78 = v;
     set->m7C = v;
     host.updateEmitterSet(set);
+}
+
+// ---- 0x006E9954, the lamp ----
+
+const void* EffectSlotLamp::type() {
+    static const TypeObject t{&kRoot};
+    return &t;
+}
+
+// 0x0055F840
+bool EffectSlotLamp::isType(const void* t) const { return t == type() || t == &kRoot; }
+
+// 0x003B5840
+void EffectSlotLamp::create(EffectSlotHost& host) {
+    const EffectTable* table = host.effectTable();
+    anim = makeAnim(host);
+    host.bindAnim(anim, 0, SafeName{"Kandelaar_Attack"}, table->m428);   // 0x003B59A8
+    host.setAnimRange(anim, -1, -1, 0);
+    set = makeSet(host, table->m58);
+    EmitterSetRes* res = set->res;
+    const int32_t rot = host.emitterIndex(set, SafeName{"Rot_jnt"});   // 0x003B59C0
+    res->entries[rot].flags |= 0x10;
+    set->callback = &callback;
+    emitter = callback.emitter = host.emitterIndex(set, SafeName{"Rot_jnt"});
+    AnimRate* rate = host.makeAnimRate(-1, 10, 0);
+    rate->m54 = 0;
+    host.setAnimRate2(anim, rate);
+    if (!set->m50)
+        originalFaults(0x003B5980, "no +0x50 part in the set");
+    host.call566750(set->m50->m08, set->res);
+    keepWords(host);
+}
+
+namespace {
+
+// The VFP's compares as the lamp's code branches on them: a NaN takes the "less" and "higher" ways.
+bool lessOrNaN(float a, float b) { return !(a >= b); }
+bool greaterOrNaN(float a, float b) { return !(a <= b); }
+
+// 0x003B5BC4 to 0x003B5CE0: the angle of (y, z), sead's atan2 inlined (a full turn is 2^32), 0 for (0, 0).
+uint32_t lampAngle(float a, float b) {
+    if (a == 0.0f && b == 0.0f)
+        return 0;
+    if (!lessOrNaN(a, 0.0f)) {
+        if (!lessOrNaN(b, 0.0f))
+            return lessOrNaN(a, b) ? 0x40000000u - sead::atanIdx(a / b) : sead::atanIdx(b / a);
+        const float nb = -b;
+        return lessOrNaN(a, nb) ? 0xC0000000u + sead::atanIdx(a / nb) : 0u - sead::atanIdx(nb / a);
+    }
+    if (!lessOrNaN(b, 0.0f)) {
+        const float na = -a;
+        return lessOrNaN(na, b) ? 0x40000000u + sead::atanIdx(na / b) : 0x80000000u - sead::atanIdx(b / na);
+    }
+    return greaterOrNaN(a, b) ? 0xC0000000u - sead::atanIdx(a / b) : 0x80000000u + sead::atanIdx(b / a);
+}
+
+// A vector's length as the VFP takes it: each square rounded, then added.
+float length3(const float v[3]) {
+    float s = v[0] * v[0];
+    s = s + v[1] * v[1];
+    s = s + v[2] * v[2];
+    return std::sqrt(s);
+}
+
+}  // namespace
+
+// 0x003B5A18: the animation stepped while the set is alive and the slot not stopped (else the angle and its speed
+// stopped); the "Rot_jnt" emitter marked and the callback given again; the set placed on its joint and updated, which
+// moves the emitter (the callback). While the set is alive, the angle then chases the way the emitter moved, seen from
+// Link's facing and lifted by 0.2, with the up part five times as strong when the +0x614 object's +0x42 is 1 and Link's
+// speed (the length of +0x3DC) changed by 0.01 at most. Last, the Player's +0x3DC kept for the next frame.
+void EffectSlotLamp::update(EffectSlotHost& host, Player& player) {
+    if (!set)
+        originalFaults(0x003B5A2C, "a slot with no set");
+    if (set->alive && m18 == 0) {
+        host.stepAnim(anim);
+        host.applyAnim(anim, set, 0);
+    } else {
+        angle[0] = 0;
+        angle[1] = 0;
+    }
+    set->res->entries[emitter].flags |= 0x10;
+    set->callback = &callback;
+    last[0] = pos[0];
+    last[1] = pos[1];
+    last[2] = pos[2];
+    const Mtx34* joint = joint94 ? host.jointMatrix94(player.model) : host.jointMatrix80(player.model);
+    set->flags |= 0x40000000u;
+    placeOnJoint(host, set, joint);
+    if (set->alive) {
+        float v[3];
+        vec3_sub(v, pos, last);
+        vec3_rotate_y(host.sinCos(), v, 0u - player.m3E8);
+        if (!player.m614)
+            originalFaults(0x003B5B4C, "no +0x614 object");
+        if (player.m614->m42 == 1) {
+            const float change = length3(prev) - length3(player.m3DC);
+            if (!greaterOrNaN(-0.01f, change) && !lessOrNaN(0.01f, change))
+                v[1] = v[1] * 5.0f;
+        }
+        const int32_t target = int32_t(lampAngle(v[1] + 0.2f, v[2]));
+        angle_chase(angle, &target, 0.1f, 0.85f);
+    }
+    prev[0] = player.m3DC[0];
+    prev[1] = player.m3DC[1];
+    prev[2] = player.m3DC[2];
+}
+
+// 0x003B5790
+int32_t EmitterCallback::call(EffectSlotHost& host, int32_t e) {
+    if (emitter != e)
+        return 0;
+    Mtx34* at = &owner->set->res->matrices[emitter];
+    Mtx34 m, turn;
+    mtx34_copy(m.m, at->m);
+    mtx34_from_euler_pitch_y(host.sinCos(), turn.m, uint32_t(owner->angle[0]), 0, 0);
+    mtx34_multiply(m.m, m.m, turn.m);
+    *at = m;
+    owner->pos[0] = m.m[3];
+    owner->pos[1] = m.m[7];
+    owner->pos[2] = m.m[11];
+    return 0;
+}
+
+// ---- 0x006E7F48, the bottle ----
+
+const void* EffectSlotBottle::type() {
+    static const TypeObject t{&kRoot};
+    return &t;
+}
+
+// 0x0055D194
+bool EffectSlotBottle::isType(const void* t) const { return t == type() || t == &kRoot; }
+
+// 0x0039F260: the animation bound to the Player's profile's resource, its first frame put back to the start (the
+// original's inlined setter), and stepped once.
+void EffectSlotBottle::create(EffectSlotHost& host) {
+    const EffectTable* table = host.effectTable();
+    const ActorProfile* profile = static_cast<const ActorProfile*>(host.actorProfile(host.playerProfileId()));
+    void* memory = host.allocate(0xA8);
+    anim = memory ? host.makeModelAnim(memory, 1, 1) : nullptr;
+    if (!profile)
+        originalFaults(0x0039F2B4, "no profile");
+    host.bindAnim2(anim, 0, SafeName{"Bottle"}, profile->m1EC);   // 0x0039F3A0
+    host.setAnimRange(anim, -1, -1, 0);
+    set = makeSet(host, table->m60);
+    host.setSetFlags(set, 1, 1);
+    setRate(host, anim);
+    if (!anim)
+        originalFaults(0x0039F34C, "no animation");
+    if (!anim->frame)
+        originalFaults(0x0039F354, "no animation frames");
+    AnimFrame& f = anim->frame[0];
+    f.m10 = 0.0f;
+    if (!(f.m08 == 0.0f)) {
+        f.m08 = 0.0f;
+        f.m26 = 1;
+    }
+    host.stepAnim(anim);
+    keepWords(host);
+}
+
+// 0x0039F548: stepped and applied while the set is alive (the stop byte is not read).
+void EffectSlotBottle::update(EffectSlotHost& host, Player& player) {
+    if (!set)
+        originalFaults(0x0039F558, "a slot with no set");
+    if (set->alive) {
+        host.stepAnim(anim);
+        host.applyAnim(anim, set, 0);
+    }
+    set->flags |= 0x40000000u;
+    placeOnJoint(host, set, host.jointMatrix90(player.model));
+}
+
+// ---- 0x006EA700, a pair ----
+
+const void* EffectSlotPair::type() {
+    static const TypeObject t{&kRoot};
+    return &t;
+}
+
+// 0x00560390
+bool EffectSlotPair::isType(const void* t) const { return t == type() || t == &kRoot; }
+
+// 0x003C01BC
+void EffectSlotPair::create(EffectSlotHost& host) {
+    const EffectTable* table = host.effectTable();
+    set = makeSet(host, side ? table->m74 : table->m78);
+    keepWords(host);
+}
+
+// 0x003C0228
+void EffectSlotPair::update(EffectSlotHost& host, Player& player) {
+    const Mtx34* joint = side ? host.jointMatrixA0(player.model) : host.jointMatrix9C(player.model);
+    set->flags |= 0x40000000u;
+    placeOnJoint(host, set, joint);
+}
+
+// ---- 0x006E6C78, a pair that fades ----
+
+const void* EffectSlotFade::type() {
+    static const TypeObject t{&kRoot};
+    return &t;
+}
+
+// 0x0055B498
+bool EffectSlotFade::isType(const void* t) const { return t == type() || t == &kRoot; }
+
+// 0x0038AF80
+void EffectSlotFade::create(EffectSlotHost& host) {
+    const EffectTable* table = host.effectTable();
+    set = makeSet(host, side ? table->m80 : table->m84);
+    keepWords(host);
+}
+
+// 0x0038AFEC: while the set is alive, the size springs toward 0.8, then 0.56 from the 20th frame and 0 from the 50th,
+// held at 0.01 or more (by its bits as a signed word, so a negative size also gives 0.01); otherwise it starts again at
+// 0.8. The size goes to the set's +0x74, +0x78 and +0x7C.
+void EffectSlotFade::update(EffectSlotHost& host, Player& player) {
+    float size;
+    if (!set)
+        originalFaults(0x0038B004, "a slot with no set");
+    if (set->alive) {
+        const int32_t n = frames;
+        const float target = n >= 50 ? 0.0f : n >= 20 ? 0.56f : 0.8f;
+        frames = int32_t(uint32_t(n) + 1u);   // wraps, as the original's add does
+        spring_step(static_cast<uint8_t*>(static_cast<void*>(spring)), target, 0.1f, 0.8f);
+        size = spring[0];
+        if (int32_t(albw_f32_bits(size)) < int32_t(0x3C23D70A))
+            size = 0.01f;
+    } else {
+        frames = 0;
+        spring[0] = 0.8f;
+        spring[1] = 0.0f;
+        size = 0.8f;
+    }
+    set->flags |= 0x40000000u;
+    set->m74 = set->m78 = set->m7C = albw_f32_bits(size);
+    const Mtx34* joint = host.jointMatrix90(player.model);
+    set->flags |= 0x40000000u;
+    placeOnJoint(host, set, joint);
+}
+
+// 0x004D7F70
+void vec3_rotate_y(const SinCosTable& table, float v[3], uint32_t angle) {
+    float a, b;
+    angle_table_pair(table, &a, &b, angle);
+    const float x = v[0], z = v[2];
+    float nx = x * b;
+    float nz = z * b;
+    nx = nx + z * a;
+    nz = nz - x * a;
+    v[0] = nx;
+    v[2] = nz;
+}
+
+// 0x00324610
+void angle_chase(int32_t s[2], const int32_t* target, float rate, float drag) {
+    // The adds and the subtract wrap, as the original's do.
+    const int32_t pos = s[0];
+    const int32_t gap = int32_t(uint32_t(*target) - uint32_t(pos));
+    const int32_t vel = int32_t(uint32_t(s[1]) + uint32_t(albw_f32_to_s32(float(gap) * rate)));
+    s[1] = vel;
+    s[0] = int32_t(uint32_t(vel) + uint32_t(pos));
+    s[1] = albw_f32_to_s32(float(s[1]) * drag);
 }
 
 // 0x004D8AEC

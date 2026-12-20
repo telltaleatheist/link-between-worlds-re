@@ -1,6 +1,6 @@
 // Link's effect slots (docs/link.md, "The effect slots"), decompiled by hand: the small objects the Player constructor
 // (0x001DEA54) makes at +0x630 on, each holding a particle effect (an nw::eft emitter set) that its update puts on one of
-// Link's model joints. This file has the base class and the eleven slots at +0x630 to +0x658.
+// Link's model joints. This file has the base class and all of them, +0x630 to +0x690.
 //
 // What the slots reach outside themselves (the effect manager, the emitter sets, Link's model and the model animations)
 // is not ported yet: they reach it through EffectSlotHost, whose calls are the original's functions by address. The
@@ -30,25 +30,42 @@ struct EmitterSetData {
     int32_t emitters = 0;   // +0x04
 };
 
+// One emitter's entry in the set's resource (0x40 bytes each).
+struct EmitterEntry {
+    uint32_t flags = 0;                // +0x00: bit 4 set by the lamp's slot on its "Rot_jnt" emitter
+    uint8_t rest[0x3C] = {};
+};
+
 // What the set's +0x24 points at.
 struct EmitterSetRes {
+    EmitterEntry* entries = nullptr;   // +0x0C: one per emitter
     Mtx34* matrices = nullptr;         // +0x14: one per emitter (0x30 bytes each)
 };
+
+// What the set's +0x50 points at: the lamp's slot hands its +0x08 to 0x00566750.
+struct EmitterSetPart50 {
+    void* m08 = nullptr;               // +0x08
+};
+
+struct EmitterCallback;
 
 // nw::eft's EmitterSet, the fields the slots touch.
 struct EmitterSet {
     EmitterSetData* data = nullptr;    // +0x20
     EmitterSetRes* res = nullptr;      // +0x24
     uint8_t alive = 0;                 // +0x30
+    EmitterSetPart50* m50 = nullptr;   // +0x50
     uint32_t m74 = 0, m78 = 0, m7C = 0;   // +0x74, +0x78, +0x7C
     Mtx34 mtx{};                       // +0x80: where it is drawn
-    uint32_t flags = 0;                // +0x164: bit 30 set when the matrix is given
+    uint32_t flags = 0;                // +0x164: bit 30 set when the matrix is given; bit 19 by two slots' creates
+    EmitterCallback* callback = nullptr;   // +0x16C: the lamp's slot's emitter callback
 };
 
 // The effect manager's table of effect resources ([0x00711010]+0x10): one word per effect, at its offset.
 struct EffectTable {
-    uint32_t m1C, m20, m24, m28, m2C, m30, m34, m38, m3C, m40, m44, m48, m4C, m50, m54;
-    uint32_t m408, m424;   // +0x408, +0x424
+    uint32_t m1C, m20, m24, m28, m2C, m30, m34, m38, m3C, m40, m44, m48, m4C, m50, m54, m58, m5C, m60, m64, m68, m6C,
+        m70, m74, m78, m7C, m80, m84, m88, m8C;
+    uint32_t m408, m424, m428;   // +0x408, +0x424, +0x428
 };
 
 // What 0x002C2C9C fills on the caller's stack (0x40 bytes) and 0x002C2D00 makes an emitter set from: the fields the
@@ -71,6 +88,11 @@ struct ModelAnim {
     AnimFrame* frame = nullptr;  // +0x14 (0x28 bytes each)
 };
 
+// The animation rate object 0x002C11E8 makes on the caller's stack: the lamp's slot clears its +0x54.
+struct AnimRate {
+    uint32_t m54 = 0;            // +0x54
+};
+
 // A model of Link's (the Player's +0x600): the slots only hand it to the host.
 struct Model;
 
@@ -82,12 +104,19 @@ struct PlayerState {
 
 // The Player's object at +0x614.
 struct Player614 {
+    uint16_t m42 = 0;   // +0x42
     uint32_t m9C = 0;   // +0x9C
 };
 
-// The Player (0x748 bytes), the fields the slots read.
+// An actor profile as 0x0019B04C answers it: the bottle's slot reads its +0x1EC.
+struct ActorProfile {
+    uint32_t m1EC = 0;   // +0x1EC
+};
+
+// The Player (0x728 bytes, made by 0x0060456C), the fields the slots read.
 struct Player {
     float m3D4 = 0;               // +0x3D4
+    float m3DC[3] = {};           // +0x3DC: a vector (the lamp's slot compares its length with the last frame's)
     uint32_t m3E8 = 0;            // +0x3E8: an angle
     Model* model = nullptr;       // +0x600
     Player614* m614 = nullptr;    // +0x614
@@ -106,17 +135,26 @@ public:
     virtual void updateEmitterSet(EmitterSet* set) = 0;                                 // 0x004CEAF0
     virtual int32_t emitterIndex(EmitterSet* set, const SafeName& name) = 0;            // 0x00564A78
     virtual void* emitterByName(EmitterSet* set, const SafeName& name) = 0;             // 0x00584C14
+    // A joint's matrix in the model: each getter reads the joint's index at its offset in the model.
+    virtual const Mtx34* jointMatrix80(Model* model) = 0;                               // 0x0053ECF8
+    virtual const Mtx34* jointMatrix88(Model* model) = 0;                               // 0x0053ECB4
     virtual const Mtx34* jointMatrix90(Model* model) = 0;                               // 0x0053ED3C
     virtual const Mtx34* jointMatrix94(Model* model) = 0;                               // 0x0053ED74
+    virtual const Mtx34* jointMatrix9C(Model* model) = 0;                               // 0x0053ED14
+    virtual const Mtx34* jointMatrixA0(Model* model) = 0;                               // 0x0053ED58
     virtual int32_t stateLevel(PlayerState* state) = 0;                                 // 0x00537B48
     virtual void* actorProfile(uint32_t id) = 0;                                        // 0x0019B04C
     virtual uint32_t playerProfileId() = 0;                                             // [0x006930E0]
     virtual void* allocate(uint32_t size) = 0;                                          // 0x0010BAB4
     virtual ModelAnim* makeModelAnim(void* memory, int32_t a, int32_t b) = 0;          // 0x0016A2FC with 0x00725974
     virtual void bindAnim(ModelAnim* anim, int32_t a, const SafeName& name, uint32_t res) = 0;   // 0x00169688
+    virtual void bindAnim2(ModelAnim* anim, int32_t a, const SafeName& name, uint32_t res) = 0;  // 0x00169608
     virtual void setAnimRange(ModelAnim* anim, int32_t a, int32_t b, int32_t c) = 0;   // 0x0016A02C
-    virtual void* makeAnimRate(int32_t a, int32_t b, int32_t c) = 0;                    // 0x002C11E8 on a stack object
-    virtual void setAnimRate(ModelAnim* anim, void* rate) = 0;                          // 0x0016898C
+    virtual AnimRate* makeAnimRate(int32_t a, int32_t b, int32_t c) = 0;                // 0x002C11E8 on a stack object
+    virtual void setAnimRate(ModelAnim* anim, AnimRate* rate) = 0;                      // 0x0016898C
+    virtual void setAnimRate2(ModelAnim* anim, AnimRate* rate) = 0;                     // 0x001692F8
+    virtual void setSetFlags(EmitterSet* set, int32_t a, int32_t b) = 0;                // 0x004CEA18
+    virtual void call566750(void* a, EmitterSetRes* res) = 0;                           // 0x00566750
     virtual void stepAnim(ModelAnim* anim) = 0;                                         // 0x00169A80
     virtual void applyAnim(ModelAnim* anim, EmitterSet* set, int32_t a) = 0;            // 0x00168E9C
     virtual const SinCosTable& sinCos() = 0;                                            // 0x006C3AB8
@@ -149,7 +187,7 @@ public:
     uint8_t m18 = 0;              // +0x18
 };
 
-// The eleven, by their vtables. Each one's create (slot 2) and update (slot 4) are its own; the rest is the base's.
+// The slots, by their vtables. Each one's create (slot 2) and update (slot 4) are its own; the rest is the base's.
 // isType (slot 0) checks the class's own type object, then the root's; each class's address is listed with it.
 
 // +0x630 (0x006E6CF0; 0x0055B6B4, 0x0038B298, 0x0038B384): four sets, one for each of the owner's levels.
@@ -163,10 +201,15 @@ public:
     EmitterSet* sets[4] = {};   // +0x1C
 };
 
-// The slots with one set on a joint: +0x634 (0x006E88C4; 0x0055E378, 0x003A5990, 0x003A59E8), +0x638 (0x006E8914;
-// 0x0055E4E0, 0x003A5AB8, 0x003A5B10), +0x63C (0x006E7FC0; 0x0055D3B0, 0x0039FA78, 0x0039FAD0), +0x640 (0x006E495C;
-// 0x00556ED8, 0x00363978, 0x003639D0) and +0x648 (0x006E7F98; 0x0055D2FC, 0x0039F9D4, 0x0039FA3C): the effect's
-// offset in the table, the joint (0x90 for 0x0053ED3C, 0x94 for 0x0053ED74) and the name +0x0C (0x0039F9D4's).
+// The slots with one set on a joint, each with its effect's offset in the table, its joint getter, and for some a name
+// (+0x0C of the create info) or flags given at the create. Each one's type check, create and update:
+//   +0x634 0x0055E378, 0x003A5990, 0x003A59E8     +0x638 0x0055E4E0, 0x003A5AB8, 0x003A5B10
+//   +0x63C 0x0055D3B0, 0x0039FA78, 0x0039FAD0     +0x640 0x00556ED8, 0x00363978, 0x003639D0
+//   +0x648 0x0055D2FC, 0x0039F9D4, 0x0039FA3C     +0x660 0x0055F78C, 0x003B56FC, 0x003B5754
+//   +0x668 0x005591B4, 0x00377364, 0x003773BC     +0x66C 0x005602DC, 0x003C0128, 0x003C0180
+//   +0x670 0x0055FEB0, 0x003BB6CC, 0x003BB730     +0x674 0x005606A8, 0x003C1EEC, 0x003C1F50
+//   +0x680 0x0055E42C, 0x003A5A24, 0x003A5A7C     +0x68C 0x0055B600, 0x0038B204, 0x0038B25C
+//   +0x690 0x0055D248, 0x0039F940, 0x0039F998
 class EffectSlotJoint : public EffectSlot {
 public:
     // The five, by where the Player keeps them (each one's vtable in the original beside it).
@@ -176,6 +219,14 @@ public:
         Slot63C,   // vtable 0x006E7FC0
         Bow,       // +0x640, vtable 0x006E495C: the bow the arrow slot (+0x644) takes its emitter from
         Hammer,    // +0x648, vtable 0x006E7F98: its effect is named "HammerA"
+        Slot660,   // vtable 0x006E992C
+        Slot668,   // vtable 0x006E58B8
+        Slot66C,   // vtable 0x006EA6D8
+        Slot670,   // vtable 0x006E9DD4
+        Slot674,   // vtable 0x006EAA68
+        Slot680,   // vtable 0x006E88EC: made twice by the Player constructor, both stored here (docs/link.md)
+        Slot68C,   // vtable 0x006E6CC8
+        Slot690,   // vtable 0x006E7F70
     };
     EffectSlotJoint(PlayerState* owner, Kind kind);
     bool isType(const void* type) const override;
@@ -241,6 +292,76 @@ public:
     static const void* type();
     EmitterSet* sets[4] = {};    // +0x1C: two made; +0x24 and +0x28 read as sets 2 and 3
 };
+
+// +0x65C (0x006E9954; 0x0055F840, 0x003B5840, 0x003B5A18): the lamp's ("Kandelaar_Attack"). Its "Rot_jnt" emitter is
+// turned by an angle that chases the way the lamp swings, through an emitter callback (0x003B5790) the set calls.
+class EffectSlotLamp;
+struct EmitterCallback {
+    // vtable 0x006EF844 at +0x00
+    EffectSlotLamp* owner;    // +0x04
+    int32_t emitter = -1;     // +0x08
+    // 0x003B5790: for the slot's emitter, its matrix turned by the slot's angle round y, and where it lands kept.
+    int32_t call(EffectSlotHost& host, int32_t emitter);
+};
+class EffectSlotLamp : public EffectSlot {
+public:
+    explicit EffectSlotLamp(PlayerState* owner) : EffectSlot(owner), callback{this} {}
+    bool isType(const void* type) const override;
+    void create(EffectSlotHost& host) override;
+    void update(EffectSlotHost& host, Player& player) override;
+    static const void* type();
+    EmitterCallback callback;         // +0x1C
+    ModelAnim* anim = nullptr;        // +0x28
+    uint8_t joint94 = 0;              // +0x2C: the joint, 0x0053ED74's when set, else 0x0053ECF8's
+    int32_t emitter = -1;             // +0x30: "Rot_jnt"
+    int32_t angle[2] = {};            // +0x34: the angle and its speed (0x00324610)
+    float pos[3] = {};                // +0x3C: where the emitter is, from the callback
+    float last[3] = {};               // +0x48: pos before this frame's set update
+    float prev[3] = {};               // +0x54: the Player's +0x3DC last frame
+};
+
+// +0x664 (0x006E7F48; 0x0055D194, 0x0039F260, 0x0039F548): the bottle's ("Bottle"), with a model animation.
+class EffectSlotBottle : public EffectSlot {
+public:
+    using EffectSlot::EffectSlot;
+    bool isType(const void* type) const override;
+    void create(EffectSlotHost& host) override;
+    void update(EffectSlotHost& host, Player& player) override;
+    static const void* type();
+    ModelAnim* anim = nullptr;   // +0x1C
+};
+
+// +0x67C and +0x678 (0x006EA700; 0x00560390, 0x003C01BC, 0x003C0228): one of a pair, told apart by +0x1C (0 at +0x67C,
+// 1 at +0x678), each with its own effect and joint.
+class EffectSlotPair : public EffectSlot {
+public:
+    EffectSlotPair(PlayerState* owner, uint8_t side) : EffectSlot(owner), side(side) {}
+    bool isType(const void* type) const override;
+    void create(EffectSlotHost& host) override;
+    void update(EffectSlotHost& host, Player& player) override;
+    static const void* type();
+    uint8_t side;                // +0x1C
+};
+
+// +0x684 and +0x688 (0x006E6C78; 0x0055B498, 0x0038AF80, 0x0038AFEC): a pair told apart by +0x1C (1 at +0x684, 0 at
+// +0x688), whose effect's size fades from 0.8 while the set is alive.
+class EffectSlotFade : public EffectSlot {
+public:
+    EffectSlotFade(PlayerState* owner, uint8_t side) : EffectSlot(owner), side(side) {}
+    bool isType(const void* type) const override;
+    void create(EffectSlotHost& host) override;
+    void update(EffectSlotHost& host, Player& player) override;
+    static const void* type();
+    uint8_t side;                    // +0x1C
+    float spring[2] = {1.0f, 0.0f};  // +0x20: the size and its speed (0x0014D9B4 in the Player constructor)
+    int32_t frames = 0;              // +0x28: frames alive
+};
+
+// 0x004D7F70: `v` turned round y by `angle` (x and z).
+void vec3_rotate_y(const SinCosTable& table, float v[3], uint32_t angle);
+// 0x00324610: an angle and its speed chasing `target`: the speed takes `rate` of the distance, the angle moves by the
+// speed, then the speed is kept at `drag` of itself.
+void angle_chase(int32_t s[2], const int32_t* target, float rate, float drag);
 
 // 0x004D8AEC: a matrix turning `angle` round y, placed at `at`.
 void mtx34_rotate_y_at(const SinCosTable& table, Mtx34* out, uint32_t angle, const float at[3]);

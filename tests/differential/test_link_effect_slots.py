@@ -1,14 +1,19 @@
-"""Link's effect slots (src/game/player/effect_slots, docs/link.md): the base and the eleven slots at Player +0x630 to
-+0x658, each run as the original and as ours through the Link harness (tests/link/link_harness.py), every call out
+"""Link's effect slots (src/game/player/effect_slots, docs/link.md): the base and the slots at Player +0x630 to
++0x690, each run as the original and as ours through the Link harness (tests/link/link_harness.py), every call out
 of a slot a tag, every field compared.
 
 The slots' own commands:
 
-    slot NAME CLASS @OWNER     a slot of the class with vtable CLASS (hex, no 0x) for OWNER (a PlayerState: the
+    slot NAME CLASS @OWNER [SIDE]
+                               a slot of the class with vtable CLASS (hex, no 0x) for OWNER (a PlayerState: the
                                Player's object at +0x40C), made as the Player constructor makes it: the base
-                               constructor (0x002D43C8), the vtable, and the class's own starting values
+                               constructor (0x002D43C8), the vtable, and the class's own starting values; SIDE is
+                               the byte +0x1C of the two pairs (0x006EA700, 0x006E6C78)
     call NAME METHOD ARGS...   create; update @PLAYER; clear; setValue A @B; restoreWord K; isType own|root|other|0
-                               (other: the +0x658 slot's type, or the first slot's for that slot itself)
+                               (other: the +0x658 slot's type, or the first slot's for that slot itself); callback K
+                               (the lamp's emitter callback 0x003B5790 for emitter K)
+    move X Y Z                 where the lamp's emitter is after the next set update that has a callback: the set's
+                               update (a stub) would call the callback, which moves it
 
 A case makes a block named EffectTable: the original finds it at [0x00711010]+0x10.
 """
@@ -33,16 +38,25 @@ def _load_harness():   # it lives in tests/link (not a harness folder): a source
 
 H = _load_harness()
 BUILT = ['tests/link/link_cli.cpp', 'src/game/player/effect_slots.cpp', 'src/game/engine/mtx_math.cpp',
-         'src/game/common/not_ported.cpp']
+         'src/game/common/not_ported.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/vec_leaves.cpp',
+         'src/game/engine/camera_math.cpp', 'src/game/engine/euler_angles.cpp', 'src/game/sead/mathf.cpp',
+         'src/game/common/game_tables.cpp']
 SRC = BUILT + ['tests/link/link_world.h', 'src/game/player/effect_slots.h', 'src/game/engine/mtx_math.h',
+               'src/game/engine/vec_math.h', 'src/game/engine/vec_leaves.h', 'src/game/engine/camera_math.h',
+               'src/game/engine/euler_angles.h', 'src/game/sead/mathf.h', 'src/crt/arm_float.h',
+               'src/game/common/game_tables.h',
                'tests/link/link_harness.py', 'tests/native/quiet_faults.h']
 
-H.add_type('EmitterSet', 0x170, {'data': (0x20, 'p'), 'res': (0x24, 'p'), 'alive': (0x30, 'b'), 'm74': (0x74, 'u'),
-                                 'm78': (0x78, 'u'), 'm7C': (0x7C, 'u'), 'mtx': (0x80, 'm'), 'flags': (0x164, 'u')})
+H.add_type('EmitterSet', 0x170, {'data': (0x20, 'p'), 'res': (0x24, 'p'), 'alive': (0x30, 'b'), 'm50': (0x50, 'p'),
+                                 'm74': (0x74, 'u'), 'm78': (0x78, 'u'), 'm7C': (0x7C, 'u'), 'mtx': (0x80, 'm'),
+                                 'flags': (0x164, 'u'), 'callback': (0x16C, 'p')})
 H.add_type('EmitterSetData', 0x8, {'emitters': (4, 'u')})
-H.add_type('EmitterSetRes', 0x18, {'matrices': (0x14, 'p')})
-H.add_type('EffectTable', 0x430, dict([('m%X' % o, (o, 'u')) for o in range(0x1C, 0x58, 4)] +
-                                      [('m408', (0x408, 'u')), ('m424', (0x424, 'u'))]))
+H.add_type('EmitterSetRes', 0x18, {'entries': (0xC, 'p'), 'matrices': (0x14, 'p')})
+H.add_type('EmitterEntry', 0x40, {'flags': (0, 'u')})
+H.add_type('Part50', 0xC, {'m08': (8, 'p')})
+H.add_type('Profile', 0x1F0, {'m1EC': (0x1EC, 'u')})
+H.add_type('EffectTable', 0x430, dict([('m%X' % o, (o, 'u')) for o in range(0x1C, 0x90, 4)] +
+                                      [('m408', (0x408, 'u')), ('m424', (0x424, 'u')), ('m428', (0x428, 'u'))]))
 H.add_type('ModelAnim', 0xA8, {'frames': (0xC, 'u'), 'frame': (0x14, 'p')})
 H.add_type('AnimFrame', 0x28, {'m08': (8, 'f'), 'm0C': (0xC, 'f'), 'm10': (0x10, 'f'), 'm14': (0x14, 'f'),
                                'm18': (0x18, 'u'), 'm25': (0x25, 'b'), 'm26': (0x26, 'b')})
@@ -67,6 +81,26 @@ CLASSES = {
     '6E8F7C': (0x20, 0x0055F040, 0x003AE590, 0x003AE634, {'hook': (0x1C, 'p')}, {0x1C: 0xFFFFFFFF}),
     '6E9904': (0x20, 0x0055F6D8, 0x003B54E0, 0x003B5688, {'anim': (0x1C, 'p')}, {}),
     '6E7FE8': (0x2C, 0x0055D464, 0x0039FB0C, 0x0039FB94, FOUR, {}),
+    '6E992C': (0x1C, 0x0055F78C, 0x003B56FC, 0x003B5754, {}, {}),
+    '6E58B8': (0x1C, 0x005591B4, 0x00377364, 0x003773BC, {}, {}),
+    '6EA6D8': (0x1C, 0x005602DC, 0x003C0128, 0x003C0180, {}, {}),
+    '6E9DD4': (0x1C, 0x0055FEB0, 0x003BB6CC, 0x003BB730, {}, {}),
+    '6EAA68': (0x1C, 0x005606A8, 0x003C1EEC, 0x003C1F50, {}, {}),
+    '6E88EC': (0x1C, 0x0055E42C, 0x003A5A24, 0x003A5A7C, {}, {}),
+    '6E6CC8': (0x1C, 0x0055B600, 0x0038B204, 0x0038B25C, {}, {}),
+    '6E7F70': (0x1C, 0x0055D248, 0x0039F940, 0x0039F998, {}, {}),
+    # the lamp: its callback object at +0x1C (vtable 0x006EF844, the slot, the emitter)
+    '6E9954': (0x60, 0x0055F840, 0x003B5840, 0x003B5A18,
+               {'cb': (0x1C, '-'), 'cbOwner': (0x20, 'p'), 'cbEmitter': (0x24, 'u'), 'anim': (0x28, 'p'),
+                'joint94': (0x2C, 'b'), 'emitter': (0x30, 'u'), 'angle': (0x34, 'u'), 'angleSpeed': (0x38, 'u'),
+                'px': (0x3C, 'f'), 'py': (0x40, 'f'), 'pz': (0x44, 'f'), 'lx': (0x48, 'f'), 'ly': (0x4C, 'f'),
+                'lz': (0x50, 'f'), 'qx': (0x54, 'f'), 'qy': (0x58, 'f'), 'qz': (0x5C, 'f')},
+               {0x1C: 0x006EF844, 0x20: 'self', 0x24: 0xFFFFFFFF, 0x30: 0xFFFFFFFF}),
+    '6E7F48': (0x20, 0x0055D194, 0x0039F260, 0x0039F548, {'anim': (0x1C, 'p')}, {}),
+    '6EA700': (0x20, 0x00560390, 0x003C01BC, 0x003C0228, {'side': (0x1C, 'b')}, {}),
+    '6E6C78': (0x2C, 0x0055B498, 0x0038AF80, 0x0038AFEC,
+               {'side': (0x1C, 'b'), 'size': (0x20, 'f'), 'speed': (0x24, 'f'), 'frames': (0x28, 'u')},
+               {0x20: 0x3F800000}),
 }
 for _v, _c in CLASSES.items():
     H.add_type('Slot' + _v, _c[0], dict(BASE_FIELDS, **_c[4]))
@@ -84,24 +118,49 @@ def _fill_create_arg(w, regs):
     w.o.write(regs[0] + 0x18, struct.pack('<I', 0x10))   # so the slots' or with 1 shows
 
 
+def _rate_fill(w, regs):
+    w.o.write(regs[0] + 0x54, struct.pack('<I', 0xDEAD))   # so a slot's clearing it shows
+
+
+def _rate2_args(w, regs):
+    return [w.name_of(regs[0]), 'L', '%X' % struct.unpack('<I', w.o.read(regs[1] + 0x54, 4))[0]]
+
+
+def _update_fill(w, regs):
+    # The set's update calls its emitter callback, which moves the lamp's emitter: the case's `move` positions stand
+    # in for it, one an update while the set has a callback.
+    cb = struct.unpack('<I', w.o.read(regs[0] + 0x16C, 4))[0]
+    if cb and w.moves:
+        owner = struct.unpack('<I', w.o.read(cb + 4, 4))[0]
+        w.o.write(owner + 0x3C, struct.pack('<3f', *w.moves.pop(0)))
+
+
 STUBS = {
     0x002C2C9C: H.Stub('initCreateArg', '-i', fill=_fill_create_arg),
     0x002C2D00: H.Stub('createEmitterSet', _create_arg),
     0x00584CA8: H.Stub('emitterWord', 'pii'),
     0x004CF5DC: H.Stub('setEmitterValue', 'piip'),
     0x004CF478: H.Stub('fadeEmitterSet', 'pii'),
-    0x004CEAF0: H.Stub('updateEmitterSet', 'p'),
+    0x004CEAF0: H.Stub('updateEmitterSet', 'p', fill=_update_fill),
     0x00564A78: H.Stub('emitterIndex', 'ps'),
     0x00584C14: H.Stub('emitterByName', 'ps'),
     0x0053ED3C: H.Stub('jointMatrix90', 'p'),
     0x0053ED74: H.Stub('jointMatrix94', 'p'),
+    0x0053ECF8: H.Stub('jointMatrix80', 'p'),
+    0x0053ECB4: H.Stub('jointMatrix88', 'p'),
+    0x0053ED14: H.Stub('jointMatrix9C', 'p'),
+    0x0053ED58: H.Stub('jointMatrixA0', 'p'),
+    0x00169608: H.Stub('bindAnim2', 'pisi'),
+    0x004CEA18: H.Stub('setSetFlags', 'pii'),
+    0x001692F8: H.Stub('setAnimRate2', _rate2_args),
+    0x00566750: H.Stub('call566750', 'pp'),
     0x00537B48: H.Stub('stateLevel', 'p'),
     0x0019B04C: H.Stub('actorProfile', 'i'),
     0x0010BAB4: H.Stub('allocate', 'i'),
     0x0016A2FC: H.Stub('makeModelAnim', 'pi-i'),
     0x00169688: H.Stub('bindAnim', 'pisi'),
     0x0016A02C: H.Stub('setAnimRange', 'piii'),
-    0x002C11E8: H.Stub('makeAnimRate', 'liii', default='r0'),
+    0x002C11E8: H.Stub('makeAnimRate', 'liii', fill=_rate_fill, default='r0'),
     0x0016898C: H.Stub('setAnimRate', 'pl'),
     0x00169A80: H.Stub('stepAnim', 'p'),
     0x00168E9C: H.Stub('applyAnim', 'ppi'),
@@ -117,6 +176,13 @@ def type_object(check):
 
 
 class SlotWorld(H.ArmWorld):
+    moves = None
+
+    def c_move(self, x, y, z):
+        if self.moves is None:
+            self.moves = []
+        self.moves.append((float(x), float(y), float(z)))
+
     def c_block(self, name, t, n='1'):
         super().c_block(name, t, n)
         if name == 'EffectTable':
@@ -125,13 +191,15 @@ class SlotWorld(H.ArmWorld):
             self.o.write(mgr + 0x10, struct.pack('<I', self.blocks[name][0]))
             self.o.write(0x00711010, struct.pack('<I', mgr))
 
-    def c_slot(self, name, cls, owner):
+    def c_slot(self, name, cls, owner, side='0'):
         self.c_block(name, 'Slot' + cls)
         a = self.blocks[name][0]
         self.o.call(0x002D43C8, [a, self.addr(owner)])
         self.o.write(a, struct.pack('<I', int(cls, 16)))
         for off, v in CLASSES[cls][5].items():
-            self.o.write(a + off, struct.pack('<I', v))
+            self.o.write(a + off, struct.pack('<I', a if v == 'self' else v))
+        if cls in ('6EA700', '6E6C78'):
+            self.o.write(a + 0x1C, bytes([int(side, 16)]))
 
     def c_call(self, name, method, *args):
         a = self.blocks[name][0]
@@ -141,6 +209,9 @@ class SlotWorld(H.ArmWorld):
             other = CLASSES['6E6CF0' if cls == '6E7FE8' else '6E7FE8'][1]
             t = {'own': type_object(check), 'root': ROOT_TYPE, 'other': type_object(other)}.get(args[0], 0)
             self.out.append('R %X' % (self.o.call(check, [a, t])[0] & 0xFF))
+            return
+        if method == 'callback':
+            self.out.append('R %X' % self.o.call(0x003B5790, [a + 0x1C, 0, int(args[0], 16)])[0])
             return
         fn = {'create': create, 'update': update, 'clear': 0x002D4390, 'setValue': 0x002D429C,
               'restoreWord': 0x002D433C}[method]
@@ -384,3 +455,202 @@ set S s2 @Sets.2
 set State m2C %s
 call S update @Player
 ''' % ('set S s3 @Sets.3' if kind == '5' else '', kind) + TAIL)
+
+
+# What the slots from +0x65C on also read: the rest of the effect table, the other joints.
+MORE = '\n'.join('set EffectTable m%X %X' % (o, 0x100 + o) for o in range(0x58, 0x90, 4)) + '''
+set EffectTable m428 4428
+ret jointMatrix90 %s
+ret jointMatrix80 %s
+ret jointMatrix88 @J.1
+ret jointMatrix9C @J.0
+ret jointMatrixA0 @J.1
+''' % (' '.join(['@J.0'] * 80), ' '.join(['@J.1'] * 20))   # after WORLD's one: enough for the cases that update many times
+
+
+@test('link_slots_joint2', sources=SRC)
+def joint_slots2(c):
+    """The eight from +0x660 on that put one set on a joint (0x006E992C, 0x006E58B8, 0x006EA6D8, 0x006E9DD4,
+    0x006EAA68, 0x006E88EC, 0x006E6CC8, 0x006E7F70): two of them also set bit 19 of the new set's flags."""
+    for cls in ['6E992C', '6E58B8', '6EA6D8', '6E9DD4', '6EAA68', '6E88EC', '6E6CC8', '6E7F70']:
+        run_case(c, cls, WORLD + MORE + joint_case(cls)[len(WORLD):])
+
+
+@test('link_slots_pair', sources=SRC)
+def pair_slot(c):
+    """0x006EA700, made twice: the byte +0x1C picks the effect (+0x74 or +0x78) and the joint (0x0053ED58 or
+    0x0053ED14)."""
+    for side in ['0', '1', '80']:
+        run_case(c, 'side %s' % side, WORLD + MORE + '''
+slot S 6EA700 @State %s
+dump
+ret createEmitterSet @Sets.1
+call S create
+call S update @Player
+''' % side + TAIL)
+
+
+@test('link_slots_fade', sources=SRC)
+def fade_slot(c):
+    """0x006E6C78, made twice: while its set is alive the size springs toward 0.8, 0.56 from the 20th frame and 0 from
+    the 50th, held at 0.01 or more by its bits (a negative size gives 0.01 too); else it starts again at 0.8."""
+    for side in ['0', '1']:
+        head = WORLD + MORE + '''
+slot S 6E6C78 @State %s
+dump
+ret createEmitterSet @Sets.2
+call S create
+''' % side
+        # 70 frames alive (through both changes of target and down to the floor), then one not alive
+        run_case(c, 'side %s fades' % side, head + 'set Sets.2 alive 1\n' +
+                 'call S update @Player\ndump\n' * 70 + 'set Sets.2 alive 0\ncall S update @Player\n' + TAIL)
+    head = WORLD + MORE + '''
+slot S 6E6C78 @State 1
+ret createEmitterSet @Sets.2
+call S create
+set Sets.2 alive 1
+'''
+    for label, size, speed, frames in [('negative', '-0.5', '0', '3'), ('just under the floor', '0.00999', '0', '60'),
+                                       ('the floor', '0.01', '0', '60'), ('frames wrap', '0.5', '0.25', '7FFFFFFF'),
+                                       ('19 to 20', '0.8', '0', '13'), ('49 to 50', '0.5', '0', '31'),
+                                       ('nan', 'nan', '0', '0'), ('-0', '-0', '0', '60')]:
+        run_case(c, label, head + '''
+set S size f:%s
+set S speed f:%s
+set S frames %s
+call S update @Player
+call S update @Player
+dump
+''' % (size, speed, frames))
+
+
+BOTTLE = '''
+block Prof Profile
+set Prof m1EC 51EC
+ret actorProfile @Prof
+'''
+
+
+@test('link_slots_bottle', sources=SRC)
+def bottle_slot(c):
+    """0x006E7F48: the "Bottle" animation bound to the Player's profile's resource, its first frame put back to the
+    start and stepped once; stepped and applied while the set is alive, whatever the stop byte."""
+    head = WORLD + MORE + ANIM + BOTTLE + '''
+slot S 6E7F48 @State
+ret createEmitterSet @Sets.2
+ret allocate @Mem
+ret makeModelAnim @Anim
+'''
+    for m08 in ['7', '0', '-0', 'nan']:
+        run_case(c, 'frame %s' % m08, head + '''
+set Frames.0 m08 f:%s
+call S create
+dump
+''' % m08)
+    for alive, stop in [('1', '0'), ('0', '0'), ('1', '1')]:
+        run_case(c, 'alive %s stop %s' % (alive, stop), head + '''
+call S create
+set Sets.2 alive %s
+set S m18 %s
+call S update @Player
+''' % (alive, stop) + TAIL)
+
+
+LAMP = ANIM + '''
+block Entries EmitterEntry 4
+set Entries.1 flags 3
+set Entries.2 flags 100
+block Mats Mtx34 4
+set Mats.0 m 1,0,0,1,0,1,0,2,0,0,1,3
+set Mats.1 m 0.5,0.25,-0.75,4,0.125,1,0,5.5,0.8,0,0.6,-6
+set Mats.2 m 0,0,1,-1,0,1,0,2.5,-1,0,0,7
+block Res EmitterSetRes
+set Res entries @Entries
+set Res matrices @Mats
+block P50 Part50
+set P50 m08 @W.2
+set Sets.0 res @Res
+set Sets.0 m50 @P50
+slot S 6E9954 @State
+dump
+ret createEmitterSet @Sets.0
+ret allocate @Mem
+ret makeModelAnim @Anim
+'''
+
+
+@test('link_slots_lamp', sources=SRC)
+def lamp_slot(c):
+    """0x006E9954, the lamp's: its "Rot_jnt" emitter marked and given the slot's callback; each update the angle
+    chases the way the emitter moved (0x00324610), seen from Link's facing (0x004D7F70), lifted by 0.2, its up part
+    five times as strong when the +0x614 object's +0x42 is 1 and Link's speed changed by 0.01 at most."""
+    head = WORLD + MORE + LAMP
+    run_case(c, 'create', head + '''
+ret emitterIndex 1 2
+call S create
+''' + TAIL)
+    # where the emitter goes, frame by frame: each octant of (y + 0.2, z), the (0, 0) case, and still
+    path = ['0 0 0', '0 1 3', '0 3 1', '0 -1 3', '0 -3 1', '0 1 -3', '0 3 -1', '0 -3 -1', '0 -1 -3',
+            '0 -0.2 0', '0 -0.2 0', '2 0.5 -0.25', '1e-30 -0.2 1e-30', '0 0 0']
+    # the Player's +0x3DC alternates between two lengths (its z held at 0.5): within 0.01 of each other or not
+    for m42, speeds in [('0', None), ('1', ('1', '1')), ('1', ('1', '1.5')), ('1', ('1', '1.005')),
+                        ('1', ('1', '0.995')), ('1', ('1', '1.015')), ('1', ('1', '0.985')), ('2', ('1', '1'))]:
+        case = head + '''
+ret emitterIndex 2 2
+call S create
+set Sets.0 alive 1
+set P614 m42 %s
+set Player m3E4 f:0.5
+''' % m42
+        for k, p in enumerate(path):
+            case += 'move %s\n' % p
+            if speeds:
+                case += 'set Player m3DC f:%s\n' % speeds[k % 2]
+            case += 'set Player m3E8 %X\ncall S update @Player\ndump\n' % ((0x13579BDF * k) & 0xFFFFFFFF)
+        run_case(c, 'm42 %s speeds %s' % (m42, speeds), case)
+    for label, setup in [('not alive', 'set Sets.0 alive 0'), ('stopped', 'set S m18 1'),
+                         ('joint 0x94', 'set S joint94 1'), ('alive goes', 'move 1 2 3\nset Sets.0 alive 1'),
+                         # the gap from the angle to the target wraps past 2^31
+                         ('gap wraps', 'set S angle 7FFF0000\nset S angleSpeed 0\nmove 0 -1 -0.0001')]:
+        run_case(c, label, head + '''
+ret emitterIndex 0 0
+call S create
+set S angle 12345678
+set S angleSpeed FEDCBA98
+set Sets.0 alive 1
+call S update @Player
+%s
+call S update @Player
+dump
+''' % setup)
+    run_case(c, 'a nan', head + '''
+ret emitterIndex 0 0
+call S create
+set Sets.0 alive 1
+move nan 1 2
+call S update @Player
+move 0 nan 2
+call S update @Player
+move 0 1 nan
+call S update @Player
+dump
+''')
+
+
+@test('link_slots_lamp_callback', sources=SRC)
+def lamp_callback(c):
+    """0x003B5790: for the slot's emitter only, its matrix turned round y by the slot's angle (0x00491E80, 0x001157FC)
+    and where it lands kept at the slot's +0x3C."""
+    head = WORLD + MORE + LAMP + '''
+ret emitterIndex 1 1
+call S create
+'''
+    for angle in ['0', '40000000', '12345678', 'C0FFEE00', 'FFFFFFFF']:
+        run_case(c, 'angle %s' % angle, head + '''
+set S angle %s
+call S callback 1
+dump
+call S callback 2
+call S callback 0
+dump
+''' % angle)

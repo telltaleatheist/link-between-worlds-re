@@ -17,8 +17,8 @@
 
 namespace link_harness {
 
-// A field of a type: its name, kind (u word, f float, b byte, h halfword, m 3x4 matrix, p pointer) and where it is in
-// an object.
+// A field of a type: its name, kind (u word, f float, b byte, h halfword, m 3x4 matrix, p pointer, - named only: a
+// pointer to it prints as NAME+field, but it is not set or dumped) and where it is in an object.
 struct Field {
     std::string name;
     char kind;
@@ -166,6 +166,7 @@ public:
                 const std::string head = b.name + (b.count > 1 ? "." + std::to_string(i) : "");
                 uint8_t* o = b.base + t.size * size_t(i);
                 for (const Field& f : t.fields) {
+                    if (f.kind == '-') continue;
                     const void* at = f.at(o);
                     std::string v;
                     uint32_t w;

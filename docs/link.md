@@ -1,6 +1,6 @@
 # Link
 
-Link's code: the Player object (made by 0x001DEA54, 0x748 bytes) and what hangs off it. This page holds the harness
+Link's code: the Player object (0x728 bytes, made by the factory 0x0060456C with the constructor 0x001DEA54) and what hangs off it. This page holds the harness
 that every Link story tests with, then the parts ported so far.
 
 ## The harness
@@ -18,7 +18,7 @@ A case is a short script that both sides read:
     block Player Player              an object of a known type, zeroed (`block Sets EmitterSet 4` for an array)
     block State PlayerState
     set Player model @Model          a field: a hex word, f:2.25, a matrix as 12 comma-separated floats,
-    set Player m3D4 f:2.25           @NAME or @NAME.I for a pointer to a block, or 0
+    set Player m3D4 f:2.25           @NAME or @NAME.I for a pointer to a block, or 0 (f:nan works too)
     ret stateLevel 2 1 1             what a stub answers, in turn; then 0 (or the stub's own default)
     slot S 6E6CF0 @State             the story's own commands (here: make an effect slot, then call its methods)
     call S update @Player
@@ -44,13 +44,15 @@ The types every Link story meets:
 
 | Type | What it is |
 |---|---|
-| `Player` | the Player itself. Fields so far: `m3D4` (a float, a height), `m3E8` (an angle), `model` (+0x600), `m614` |
+| `Player` | the Player itself. Fields so far: `m3D4` (a float, a height), `m3DC`..`m3E4` (a vector), `m3E8` (an angle), `model` (+0x600), `m614` |
 | `PlayerState` | the Player's object at +0x40C, every effect slot's owner. `m28` is the value 0x00537B48 maps from 2..5 to 0..3 (else 4); `m2C` picks the +0x658 slot's set |
-| `Player614` | the object at Player +0x614 (`m9C`) |
+| `Player614` | the object at Player +0x614 (`m42`, a halfword; `m9C`) |
 | `Model` | Link's model, opaque: only passed on to stubs |
 | `Mtx34`, `Word` | a 3x4 matrix; a single word |
 
-A story adds its own types and fields as it needs them, on both sides.
+A story adds its own types and fields as it needs them, on both sides. A field of kind `-` is named only: a pointer
+to it prints as `NAME+field`, but it isn't dumped (the lamp slot's callback object, whose own fields are listed
+after it).
 
 ### Stubbing an outside call
 
@@ -74,7 +76,7 @@ what order and with which arguments.
 What runs as the original rather than as a stub is whatever is small and self-contained: the matrix copy 0x001151EC,
 the sine table lookup 0x00115154, the array constructor 0x00100118. Our side runs our ports of these.
 
-## The effect slots (ALBW-214)
+## The effect slots (ALBW-214, ALBW-215)
 
 `src/game/player/effect_slots.cpp`. The Player constructor makes a row of small objects at +0x630 onward. Each holds a
 particle effect (an nw::eft emitter set), and each frame its update puts the effect on one of Link's joints. Every
@@ -96,7 +98,7 @@ Each create follows one pattern: 0x002C2C9C fills a 0x40-byte create info from a
 (`[0x00711010]+0x10`). Then bit 0 of +0x18 and the byte +0x1C are set, and 0x002C2D00 makes the set. Each update sets
 bit 30 of the set's +0x164, copies a joint's matrix into the set's +0x80, and updates the set (0x004CEAF0).
 
-The eleven slots at +0x630 to +0x658, by vtable:
+The slots at +0x630 to +0x690, by vtable:
 
 | At | Vtable | Effect | What's special |
 |---|---|---|---|
@@ -112,9 +114,60 @@ The eleven slots at +0x630 to +0x658, by vtable:
 | +0x654 | 0x006E9904 | +0x54 | "Boomerang_Wait": an animation like the tornado's, its frames reset to the start at the create |
 | +0x658 | 0x006E7FE8 | +0x44, +0x48 | two sets, picked by the owner's +0x2C (2 to 5, else the first). The others fade when they're there. The +0x614 object's +0x9C goes to the set's +0x74, +0x78 and +0x7C |
 
-The Player constructor gives two of them starting values: -1 at the arrow's +0x20 and at the hookshot's +0x1C. It also
-gives the arrow slot the bow slot, but only when that slot's type check passes for 0x006E495C. The harness's `slot`
-command does the same.
+| +0x65C | 0x006E9954 | +0x58 | the lamp's, below |
+| +0x660 | 0x006E992C | +0x5C | joint 0x0053ED3C |
+| +0x664 | 0x006E7F48 | +0x60 | the bottle's: a "Bottle" animation like the tornado's, but bound with 0x00169608 to the resource at +0x1EC of the Player's profile (0x0019B04C). The create calls 0x004CEA18 on the new set with (1, 1), puts the first frame back to the start and steps it once. The update steps and applies it while the set is alive, without the stop byte check the others have |
+| +0x668 | 0x006E58B8 | +0x64 | joint 0x0053ED3C |
+| +0x66C | 0x006EA6D8 | +0x68 | joint 0x0053ECB4 (the model's +0x88) |
+| +0x670 | 0x006E9DD4 | +0x6C | joint 0x0053ED3C; the create sets bit 19 of the new set's +0x164 |
+| +0x674 | 0x006EAA68 | +0x70 | as +0x670 |
+| +0x678, +0x67C | 0x006EA700 | +0x74 or +0x78 | one class made twice, its byte +0x1C 1 at +0x678 and 0 at +0x67C. It picks the effect (1: +0x74) and the joint (1: 0x0053ED58, the model's +0xA0; 0: 0x0053ED14, +0x9C) |
+| +0x680 | 0x006E88EC | +0x7C | joint 0x0053ED74. The constructor makes it twice and stores both here, so the first is lost (docs/discoveries.md) |
+| +0x684, +0x688 | 0x006E6C78 | +0x80 or +0x84 | one class made twice, its byte +0x1C 1 at +0x684 and 0 at +0x688 (1: +0x80). A size springs (0x0014D994) from 0.8 while the set is alive: toward 0.8, then 0.56 from the 20th frame and 0 from the 50th, floored at 0.01 by comparing its bits as a signed word, so a negative size also becomes 0.01. When the set isn't alive the size goes back to 0.8. The size goes to the set's +0x74, +0x78 and +0x7C |
+| +0x68C | 0x006E6CC8 | +0x88 | joint 0x0053ED3C |
+| +0x690 | 0x006E7F70 | +0x8C | joint 0x0053ED3C |
 
-The tests are `link_slots_joint`, `link_slots_levels`, `link_slots_arrow`, `link_slots_anim`, `link_slots_hook` and
-`link_slots_two_sets`.
+Each joint getter returns the matrix of the joint whose index the model keeps at the getter's offset:
+`model+0x10 -> +0x24 -> +0x14` is the array of matrices, 0x30 bytes each.
+
+The Player constructor gives some of them starting values: -1 at the arrow's +0x20 and at the hookshot's +0x1C, the
+pairs' side bytes, and 1.0 and 0 as the fading pair's size and speed (0x0014D9B4). It also gives the arrow slot the
+bow slot, but only when that slot's type check passes for 0x006E495C. The harness's `slot` command does the same.
+
+### The lamp's slot
+
+The lamp (0x006E9954, 0x60 bytes, the "Kandelaar_Attack" animation, its resource at the table's +0x428) swings its
+effect. The slot holds an emitter callback object at +0x1C (vtable 0x006EF844, then the slot, then the emitter it
+answers for). The create marks the set's "Rot_jnt" emitter (bit 4 of its entry, `res+0x0C`, 0x40 bytes each) and
+hands the set the callback (the set's +0x16C). When the set updates, it calls the callback (0x003B5790) for each
+emitter. For "Rot_jnt", the callback turns the emitter's matrix round y by the slot's angle (+0x34) and keeps where
+the emitter lands (+0x3C).
+
+The update takes where the emitter moved since the last frame, turned into Link's facing (0x004D7F70 by minus the
+Player's +0x3E8). The angle then chases the angle of that movement's (y + 0.2, z) (sead's atan, inlined), through
+0x00324610: the speed takes a tenth of the gap, the angle moves by the speed, and the speed keeps 0.85 of itself. When
+the +0x614 object's +0x42 is 1 and the length of the Player's +0x3DC changed by 0.01 or less since the last frame,
+the up part counts five times. While the set isn't alive or the slot is stopped, the angle and its speed are 0.
+
+In the harness, the set's update is a stub, so the callback doesn't run there. The case's `move X Y Z` gives where
+the emitter is after the next update of a set that has a callback. The callback itself is tested apart
+(`call S callback K`).
+
+### Shadow Link
+
+Two of these classes' code (0x006EA6D8's at 0x003C0128 and 0x006EAA68's at 0x003C1EEC) sits among Shadow Link's
+states (EnemyShadowLinkStateFireRod and EnemyShadowLinkStateSandRod name themselves at 0x003C0FB8 and 0x003C1A7C).
+Shadow Link doesn't make them, as far as the binary shows:
+
+- Their vtables are referenced only in the Player constructor's literal pool (0x001DF418, 0x001DF420), and their
+  functions only by those vtables.
+- The constructor's one caller is the factory 0x0060456C. The only word holding that factory is at 0x005B8AC0, where
+  it is registered under the profile 0x20 (the word at 0x006930E0).
+
+The code more likely sits there because the game keeps an item's code together: the Fire Rod's and Sand Rod's slots
+beside Shadow Link's Fire Rod and Sand Rod states. That is read from where the code sits; it is not checked. Whether
+Shadow Link's actor (EnemyShadowLink) makes an actor of profile 0x20 is also not checked.
+
+The tests are `link_slots_joint`, `link_slots_levels`, `link_slots_arrow`, `link_slots_anim`, `link_slots_hook`,
+`link_slots_two_sets`, `link_slots_joint2`, `link_slots_pair`, `link_slots_fade`, `link_slots_bottle`,
+`link_slots_lamp` and `link_slots_lamp_callback`.

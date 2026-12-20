@@ -19,7 +19,8 @@ string's text as `'text'`, `@<address>` for the original's own data, 0 for null.
 by line.
 
 TYPES gives each type's size in the original and its fields as name: (offset, kind), kind `u` a word, `f` a float,
-`p` a pointer, `b` a byte, `h` a halfword, `m` a 3x4 matrix (12 floats). The native program has the same types and
+`p` a pointer, `b` a byte, `h` a halfword, `m` a 3x4 matrix (12 floats), `-` named only (a pointer to it prints as
+`NAME+field`, but it is not dumped). The native program has the same types and
 fields, in the same order, on our structures.
 """
 import struct
@@ -30,11 +31,12 @@ import arm_original
 
 # The types every Link story meets. A story adds its own with add_type().
 TYPES = {
-    # The Player (0x748 bytes, 0x001DEA54), the fields read so far.
-    'Player': (0x748, {'m3D4': (0x3D4, 'f'), 'm3E8': (0x3E8, 'u'), 'model': (0x600, 'p'), 'm614': (0x614, 'p')}),
+    # The Player (0x728 bytes, made by 0x0060456C with the constructor 0x001DEA54), the fields read so far.
+    'Player': (0x728, {'m3D4': (0x3D4, 'f'), 'm3DC': (0x3DC, 'f'), 'm3E0': (0x3E0, 'f'), 'm3E4': (0x3E4, 'f'),
+                       'm3E8': (0x3E8, 'u'), 'model': (0x600, 'p'), 'm614': (0x614, 'p')}),
     # The Player's object at +0x40C: every effect slot's owner.
     'PlayerState': (0x40, {'m28': (0x28, 'u'), 'm2C': (0x2C, 'u')}),
-    'Player614': (0xA0, {'m9C': (0x9C, 'u')}),
+    'Player614': (0xA0, {'m42': (0x42, 'h'), 'm9C': (0x9C, 'u')}),
     'Model': (0x100, {}),
     'Mtx34': (0x30, {'m': (0, 'm')}),
     'Word': (4, {'w': (0, 'u')}),
@@ -184,6 +186,8 @@ class ArmWorld:
                 head = name + ('.%d' % i if n > 1 else '')
                 for f, (off, kind) in fields.items():
                     at = base + i * size + off
+                    if kind == '-':
+                        continue
                     if kind == 'b':
                         v = '%X' % self.o.read(at, 1)[0]
                     elif kind == 'h':
