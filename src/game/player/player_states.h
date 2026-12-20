@@ -25,8 +25,10 @@ constexpr int32_t kStateCount = 178;
 // data; the names are made at start-up, as 0x005C88D4 makes them (its destructor, 0x00119E0C, has nothing to do).
 extern const StateInfo kStates[kStateCount];
 
-// The initializer's other statics, which no function reads (no word in the binary names them but 0x005C88D4 and,
-// for the arrows, their destructor 0x00119DD4): never read; preserved.
+// The initializer's other statics. No word in the binary names them but 0x005C88D4 and, for the arrows, their
+// destructor 0x00119DD4. 0x00711198 is the 16 bytes before the state table, so it is read as state -1's row:
+// 0x002904F8 reads the previous state's flags, and the previous state is -1 until the first change (state_machine.cpp,
+// stateFlags). The rest are never read; preserved.
 extern const int32_t kStatics711198[2];          // 0x00711198: -1, -1
 extern const int32_t kStatics7111A0[2];          // 0x007111A0: 0, 0
 extern const sead::SafeString kArrowPanes[4];    // 0x0079654C: "N_ArrowT_00", "N_ArrowB_00", "N_ArrowL_00", "N_ArrowR_00"

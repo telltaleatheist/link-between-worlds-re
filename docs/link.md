@@ -276,17 +276,17 @@ the base (0x002D5A34, 0x002D57F8, 0x002D5AD8) and some kinds override them.
 
 **A change of state** is asked for through 0x002D55D0: it writes the wanted state at the action's +4 as a halfword
 (-2 there means none; a number from 0xFFFFFFFE up asks nothing) and returns the action's +8, a parameter block of
-eight words the asker fills. 0x002908B8 (1,520 bytes) carries it out when the frame's work is done: if the new
+32 bytes the asker fills (words, floats and bytes, by request; ours is `RequestParams`, little-endian, read and
+written through its accessors by offset). 0x002908B8 (1,520 bytes) carries it out when the frame's work is done: if the new
 state's kind differs from the current one, the old action's destructor (its vtable +0x08) runs and the new kind's
 action is built; then the animations start, +0x10 runs with the change, +0x40 takes the old state, +0x42 the new,
 +0x44 is cleared. Between states of the same kind, the action carries on (Wait to Move keeps kind 0's object). The
 change itself leaves the request at +4: 0x002D5320 clears it (and the parameters), called from 0x002927A0 and
 0x0028F370.
 
-**Each frame** (0x002927A0, 3,048 bytes): the checks that stop a pending state (+0x48's +4 not 0xFFFFFFFE skips to
-the change); a hit taken this frame (described at +0x340 to +0x370 of the second argument, the Player's +0x608) asks for a
-damage state, 0x0B to 0x21 by the hit's kind and direction, or 0x27; otherwise +0x44 counts up and the action's
-+0x14 runs. Then 0x002908B8, then the end-of-frame checks.
+**Each frame** (0x002927A0, 3,048 bytes; ported in ALBW-225, below): a pending request (+0x48's +4 not -2) goes
+straight to the change; otherwise dying, a fall or a hit may ask for a state, and if none does, +0x44 counts up and the
+action's +0x14 runs. Then 0x002908B8, then the end-of-frame work.
 
 ### The machine as ported (ALBW-224)
 
@@ -316,6 +316,51 @@ and the change (0x002908B8). The tests are `link_machine_build`, `link_machine_r
   +0x620 is set; and the blend frames (0 from kind 2 or from state 0x11, 20 from 0x84 or 0x88, 3 to state 5, 5 to
   0x4B, 1 to 0x17 and 0x51, else 6). The run is chosen when the rate's bits, as a signed word, are above 0.065's: the
   same as comparing the floats, except that a NaN with its sign clear counts as a run.
+
+### Each frame, as ported (ALBW-225)
+
+`StateMachine::update` (0x002927A0), with `burn` (0x0028FA44), `updateCE` (0x002904F8, called from the Player's calc
+0x001DE420, not from the update), `check53FD30` (0x0053FD30, 11 callers), `resetM20` (0x00362834) and `clearRequest`
+(0x002D5320). Tests: `link_machine_update`, `link_machine_hits`, `link_machine_burn`, `link_machine_ce`,
+`link_machine_check`. In order, each frame:
+
+1. +0x20 to +0x2C cleared and +0x3C set to -1 (0x00362834). The Player's +0x69B, +0x6A7 and +0x6B3 cleared, except in
+   a state with flag 0x1000 when the flag argument and 0x0052E8A0 are both zero. +0x84 to 0xFF when +0xC7 is set and
+   +0x84 is neither 0xF nor 0xFF and 0x0052EE58 and 0x0052E5E4 say no. Without the flag, +0x80 counts down, or when it
+   is zero, +0x7F. +0xCA cleared.
+2. **Burning ground** (0x0028FA44): when the Player's +0x604 says the ground burns (+0x16B), the dot product of its
+   vector at +0x170 with the way Link faces (from 0x004D80A4, its y left out) picks DamageFireF (0x1F, not positive) or
+   DamageFireB (0x20), with his angle and a push of 0.1. Not with +0x7F or +0xB0, in a kind-1 (damage) state, with 0x1F
+   or 0x20 already asked, when 0x0052E8A0 says so, or in a state with flag 0x100.
+3. A request now pending goes to the change, without the frame handler.
+4. **Dying** (DieBefore, 0x98): with 0x0052E8A0 set and not in 0x28, 0x58 or 0x5A, when [0x0070B728]'s +0x44 is the
+   part at +0x68 and the state has flag 0x800, if 0x00552FC0, the Player's +0x5B0 not 1.0, 0x005591A0, or just landing
+   from a fall (in 0, 0x3F or 0x29 for 3 to 6 frames after 0x11 to 0x14) says so. 0x00584A38 on that part sets +0xBD.
+5. Without the flag, when 0x0053FD30 and 0x0053B3E8 say so, the record at +0x114 is set (its +0x22 is what 0x0053B3E8
+   found) and the frame goes to the change.
+6. **A fall** (DamageFall, 0x11): the Player's +0x604's +0x4B8 or 0x005530A4, unless 0x0052E8A0, [0x0070B728] busy
+   with the part at +0x74, Link in 0x11, 0x28, 0x29, 0x5C, 0x5D, 0x7B to 0x7D, 0xA6 or 0xA9, or a kind-0x15 state.
+7. **A hit**, from the Player's +0x608 (`HitReceiver`, `HitInfo` in state_machine.h): taken only outside flag-0x100
+   states, with +0x6C6 clear, +0x5B0 1.0, 0x00361910 no, +0xB0 clear, 0x003617B0 yes, +0x598 set, no flag, +0x7F
+   clear. A push (kind -1) moves Link by +0x354 (y left out). Otherwise the hit's direction is the angle from where it
+   came (0x004D80EC), or its own direction's (0x0068C690, turned round) when it has one; "behind" is the turn from
+   Link's angle past 0x40B60B60 by 0x0058E2B8, and turns the angle round. The state by kind: 0 to 2 Damage Normal,
+   Middle, Big (F or B), 3 and 4 Boyoyon (the angle turned round again), 5 Piyori, 6 BiriBiri, 7 and 8 Fire, 9 Ice,
+   others NormalF. Then FirePillar (0x18) for some hits from an actor (by +0x50 against the Player's +0x2CC, the room
+   kind 7 or 0x25), Hammer, Tornade and BoomerangPull by what hit, the swimming states in deep water (a quarter of the
+   push), and DamageShield (0x27) when 0x0053F2D4 says a shield took it and the hit allows it (+0x370 flag 8). The
+   action's +0x20 is told, and the state is asked with {angle, push, shield, kind 3, no damage, the actor's number}; the
+   model's +0xFC is set to 1.0.
+8. Otherwise the frame: +0x44 counts up and the action's +0x14 runs with the state and the flag.
+9. The change (0x002908B8). With none, in a state whose row's halfword is 0, +0xC5 clear and +0xC7 set, the animation
+   0x0053F7CC picks starts on both channels with 6 blend frames. Then: +0xC5 cleared when the +0x3C channel plays 0x87
+   and 0x0053EDBC says so; 0x002FD11C on the part at +0x70 when it is busy and its +0x7C is 2 or 4, if 0x00552FC0, the
+   +0x604's +0x4B8, +0x5B0 not 1.0 or state 0x11 says so; +0x90 counts while +0x96 is set and, past +0x95, clears bit 0 of [0x00708998]'s +0x18's +0x188, calls
+   0x001E8A70 and starts again; 0x0028FE68 on +0x98; 0x00377308 on +0x54; the request cleared (0x002D5320); +0xC1 moved
+   to +0xC2; and +0xC4, when clear, set unless the room's kind is 7 or 0x25 or the Player's +0x6BD is set.
+
+**State -1.** The previous state (+0x40) is -1 until the first change. 0x002904F8 reads its flags from the state table
+anyway, so it reads the statics at 0x00711198 (flags 0xFFFFFFFF); docs/discoveries.md has what that does.
 
 ### The 25 kinds
 

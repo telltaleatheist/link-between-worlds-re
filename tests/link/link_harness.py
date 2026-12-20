@@ -34,9 +34,12 @@ TYPES = {
     # The Player (0x728 bytes, made by 0x0060456C with the constructor 0x001DEA54), the fields read so far.
     'Player': (0x728, {'m2CC': (0x2CC, 'u'), 'm324': (0x324, '-'), 'm344': (0x344, 'u'), 'm3D0': (0x3D0, 'f'),
                        'm3D4': (0x3D4, 'f'), 'm3D8': (0x3D8, 'f'), 'm3DC': (0x3DC, 'f'), 'm3E0': (0x3E0, 'f'),
-                       'm3E4': (0x3E4, 'f'), 'm3E8': (0x3E8, 'u'), 'm434': (0x434, 'u'), 'm59C': (0x59C, '-'),
+                       'm3E4': (0x3E4, 'f'), 'm3E8': (0x3E8, 'u'), 'm434': (0x434, 'u'), 'm598': (0x598, 'b'),
+                       'm59C': (0x59C, '-'),
                        'm5AC': (0x5AC, '-'), 'm5B0': (0x5B0, 'u'), 'm5FC': (0x5FC, 'p'), 'model': (0x600, 'p'),
-                       'm604': (0x604, 'p'), 'm608': (0x608, 'p'), 'm614': (0x614, 'p'), 'm620': (0x620, 'u')}),
+                       'm604': (0x604, 'p'), 'm608': (0x608, 'p'), 'm614': (0x614, 'p'), 'm620': (0x620, 'u'),
+                       'm69B': (0x69B, 'b'), 'm6A7': (0x6A7, 'b'), 'm6B3': (0x6B3, 'b'), 'm6BD': (0x6BD, 'b'),
+                       'm6C1': (0x6C1, 'b'), 'm6C6': (0x6C6, 'b')}),
     # The Player's object at +0x40C: every effect slot's owner.
     'PlayerState': (0x40, {'m28': (0x28, 'u'), 'm2C': (0x2C, 'u')}),
     'Player614': (0xA0, {'m42': (0x42, 'h'), 'm9C': (0x9C, 'u')}),

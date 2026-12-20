@@ -7499,7 +7499,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0028F924	8	honest	src/work8/nm1/fh_0028F924.cpp	enemies	callers: all 2 callers are enemies				layout		0028F92C
 0028F92C	60	honest	src/work8/nm1/b13_28F92C.cpp	unknown	no evidence				layout		
 0028F968	220	unmatched		unknown	no evidence						
-0028FA44	388	unmatched		unknown	no evidence						
+0028FA44	388	unmatched		unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::burn	link_machine_burn, link_machine_update				
 0028FBC8	8	honest	src/work8/lead/matched_1020/0028FBC8.cpp	unknown	no evidence				layout		0028FBD0
 0028FBD0	32	honest	src/work7/gpt17/func_0028FBD0.cpp	unknown	no evidence				layout		
 0028FBF0	8	honest	src/work8/nm1/fh_0028FBF0.cpp	unknown	no evidence				layout		0028FBF8
@@ -7535,7 +7535,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00290470	116	unmatched		player	sandwich-wide: 21 unlabelled between 002902CC and 002914A0						
 002904E4	8	honest	src/work8/lead/matched_1020/002904E4.cpp	player	sandwich-wide: 21 unlabelled between 002902CC and 002914A0				layout		002904EC
 002904EC	12	honest	src/work5/templater/gen/func_002904EC.cpp	player	sandwich-wide: 21 unlabelled between 002902CC and 002914A0	src/work5/templater/gen/func_002904EC.cpp (upstream source, built natively)	upstream_player_1		free		
-002904F8	284	unmatched		player	sandwich-wide: 21 unlabelled between 002902CC and 002914A0						
+002904F8	284	unmatched		player	sandwich-wide: 21 unlabelled between 002902CC and 002914A0	src/game/player/state_machine.cpp albw::player::StateMachine::updateCE	link_machine_ce				
 00290614	8	honest	src/work8/nm1/fh_00290614.cpp	player	sandwich-wide: 21 unlabelled between 002902CC and 002914A0				layout		0029061C
 0029061C	136	honest	src/work8/lead/matched_1020/0029061C_replace_audit_1210.cpp	player	sandwich-wide: 21 unlabelled between 002902CC and 002914A0				layout		
 002906A4	20	honest	src/work7/gpt17/func_002906A4.cpp	player	sandwich-wide: 21 unlabelled between 002902CC and 002914A0				layout		002906B8
@@ -7636,7 +7636,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00292738	8	honest	src/work8/lead/matched_1020/00292738.cpp	unknown	no evidence				layout		00292740
 00292740	48	honest	src/work7/gpt25/best/func_00292740.cpp	unknown	no evidence				layout		
 00292770	48	honest	src/work7/gpt25/best/func_00292770.cpp	unknown	no evidence				layout		002927A0
-002927A0	3048	unmatched		player	callers: all 2 callers are player						
+002927A0	3048	unmatched		player	callers: all 2 callers are player	src/game/player/state_machine.cpp albw::player::StateMachine::update	link_machine_update, link_machine_hits				
 00293388	36	honest	src/work7/gpt25/best/func_00293388.cpp	unknown	no evidence				layout		
 002933AC	968	unmatched		unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::StateMachine	link_machine_build				
 00293774	56	honest	src/work7/gpt17/func_00293774.cpp	unknown	no evidence				layout		
@@ -10690,7 +10690,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003623F8	1040	unmatched		player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C						
 00362808	40	honest	src/work7/gpt18/func_00362808.cpp	player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C				layout		
 00362830	4	honest	src/work7/ds7/hid_empty.cpp	player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free		
-00362834	32	honest	src/work7/gpt18/func_00362834.cpp	player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C				free		
+00362834	32	honest	src/work7/gpt18/func_00362834.cpp	player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C	src/game/player/state_machine.cpp albw::player::StateMachine::resetM20	link_machine_update		free		
 00362854	12	honest	src/work5/templater/gen/func_00362854.cpp	player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C				layout		
 00362860	704	unmatched		player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C						
 00362B20	2876	unmatched		player	sandwich-wide: 25 unlabelled between 00361790 and 00363A0C						
@@ -19431,7 +19431,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0053FC7C	132	honest	src/work8/lead/matched_1020/0053FC7C_replace_pragma1126.c	unknown	no evidence				casts		
 0053FD00	36	honest	src/work7/gpt21/func_0053FD00.cpp	unknown	no evidence				free		
 0053FD24	12	honest	src/work5/templater/gen/func_0053FD24.cpp	unknown	no evidence				layout		0053FD30
-0053FD30	440	unmatched		unknown	no evidence						
+0053FD30	440	unmatched		unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::check53FD30	link_machine_check, link_machine_update				
 0053FEE8	8	honest	src/work8/nm1/fh_0053FEE8.cpp	unknown	no evidence				layout		0053FEF0
 0053FEF0	28	honest	src/work8/nm1/real53FEE8.cpp	unknown	no evidence				layout		
 0053FF0C	36	honest	src/work7/gpt21/func_0053FF0C.cpp	unknown	no evidence				free		

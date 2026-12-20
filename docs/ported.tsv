@@ -3830,3 +3830,8 @@ address	status	ported_where	reaching_tests	story	note
 0065440C	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
 00654428	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
 00654444	full	src/game/player/state_machine.cpp albw::player::StateMachine::buildAction	link_machine_change	ALBW-224	a builder of the kinds' table 0x006A33C8: the kind's action made in the variant
+002927A0	full	src/game/player/state_machine.cpp albw::player::StateMachine::update	link_machine_update, link_machine_hits	ALBW-225	the actions' frame (+0x14) and hit (+0x20) handlers are the kinds' stand-ins
+0028FA44	full	src/game/player/state_machine.cpp albw::player::StateMachine::burn	link_machine_burn, link_machine_update	ALBW-225	
+002904F8	full	src/game/player/state_machine.cpp albw::player::StateMachine::updateCE	link_machine_ce	ALBW-225	
+0053FD30	full	src/game/player/state_machine.cpp albw::player::StateMachine::check53FD30	link_machine_check, link_machine_update	ALBW-225	
+00362834	full	src/game/player/state_machine.cpp albw::player::StateMachine::resetM20	link_machine_update	ALBW-225	

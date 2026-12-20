@@ -140,6 +140,16 @@ struct AnimChannel {
 struct Model {
     AnimChannel m3C;   // +0x3C
     AnimChannel m5C;   // +0x5C
+    float mFC = 0;     // +0xFC: the state machine sets it to 1.0 with each hit it turns into a damage state
+};
+
+// The Player's object at +0x604, the fields Link's state machine reads.
+struct Player604 {
+    uint8_t m16B = 0;          // +0x16B: nonzero, Link stands where he burns (0x0028FA44)
+    float m170[3] = {};        // +0x170: a vector, compared with the way Link faces
+    uint32_t m328 = 0;         // +0x328: flags (0x80: with +0x33C, Link is in deep water)
+    uint8_t m33C = 0;          // +0x33C
+    uint8_t m4B8 = 0;          // +0x4B8: nonzero, Link falls (state 0x11)
 };
 
 // The Player's object at +0x40C, every slot's owner (its +0x08).
@@ -170,15 +180,22 @@ struct Player {
     float m3DC[3] = {};           // +0x3DC: a vector (the lamp's slot compares its length with the last frame's)
     uint32_t m3E8 = 0;            // +0x3E8: an angle
     uint32_t m434 = 0;            // +0x434
+    uint8_t m598 = 0;             // +0x598: zero, a hit is not taken
     uint8_t m59C[0x10] = {};      // +0x59C: each state action keeps a pointer to it
     uint8_t m5AC[4] = {};         // +0x5AC: each state action keeps a pointer to it
     uint32_t m5B0 = 0;            // +0x5B0: a float, compared with 1.0 as a word
     PlayerPart5FC* m5FC = nullptr;   // +0x5FC
     Model* model = nullptr;       // +0x600
-    void* m604 = nullptr;         // +0x604
+    Player604* m604 = nullptr;    // +0x604
     void* m608 = nullptr;         // +0x608
     Player614* m614 = nullptr;    // +0x614
     uint32_t m620 = 0;            // +0x620
+    uint8_t m69B = 0;             // +0x69B
+    uint8_t m6A7 = 0;             // +0x6A7
+    uint8_t m6B3 = 0;             // +0x6B3
+    uint8_t m6BD = 0;             // +0x6BD
+    uint8_t m6C1 = 0;             // +0x6C1
+    uint8_t m6C6 = 0;             // +0x6C6
 };
 
 // The calls out of the slots, each the original's function at its address.

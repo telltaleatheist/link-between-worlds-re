@@ -51,8 +51,23 @@ def kinds():
     return out
 
 
-H.add_type('Model2', 0x100, {'m3C': (0x3C, 'p'), 'm52': (0x52, 'h'), 'm5C': (0x5C, 'p')})
-H.add_type('Actor', 0x10, {})
+H.add_type('Model2', 0x100, {'m3C': (0x3C, 'p'), 'm52': (0x52, 'h'), 'm5C': (0x5C, 'p'), 'mFC': (0xFC, 'f')})
+H.add_type('Actor', 0x60, {'m50': (0x50, 'u')})   # its vtable at +0, written by c_block
+H.add_type('P604', 0x4C0, {'m16B': (0x16B, 'b'), 'm170': (0x170, 'f'), 'm174': (0x174, 'f'), 'm178': (0x178, 'f'),
+                           'm328': (0x328, 'u'), 'm33C': (0x33C, 'b'), 'm4B8': (0x4B8, 'b')})
+H.add_type('Hit', 0x18, {'m0': (0, 'b'), 'm1': (1, 'b'), 'kind': (2, 'b'), 'm3': (3, 'b'), 'm10': (0x10, 'h'),
+                         'm14': (0x14, 'f')})
+H.add_type('Hits', 0x374, dict([('m%X' % (0x340 + 4 * i), (0x340 + 4 * i, 'f')) for i in range(3)] +
+                               [('m34C', (0x34C, 'u')), ('m350', (0x350, 'p'))] +
+                               [('m%X' % (0x354 + 4 * i), (0x354 + 4 * i, 'f')) for i in range(6)] +
+                               [('m370', (0x370, 'u'))]))
+H.add_type('Room', 0x20, {'m18': (0x18, 'b')})
+H.add_type('Part70', 0x84, {'m7C': (0x7C, 'b')})
+H.add_type('ObjD4', 0x30, {'m2E': (0x2E, 'h')})
+H.add_type('Busy', 0x48, {'m44': (0x44, 'p')})
+H.add_type('Obj8E0', 0x3C, {'m38': (0x38, 'p')})
+H.add_type('Obj998', 0x1C, {'m18': (0x18, 'p')})
+H.add_type('Obj998b', 0x18C, {'m188': (0x188, 'u')})
 H.add_type('Action', 0x1CC, dict([('request', (4, 'h'))] + [('p%d' % i, (8 + 4 * i, 'u')) for i in range(8)] + [
     ('player', (0x28, 'p')), ('machine', (0x2C, 'p')), ('position', (0x30, 'p')), ('m34', (0x34, 'p')),
     ('m38', (0x38, 'p')), ('angle', (0x3C, 'p')), ('m40', (0x40, 'p')), ('m44', (0x44, 'p')), ('m48', (0x48, 'p')),
@@ -75,10 +90,11 @@ H.add_type('Machine', 0x17C, dict(
      ('m54', (0x54, 'p')), ('m58', (0x58, 'p')), ('m5C', (0x5C, 'u'))] +
     [('part%d' % i, (0x60 + 4 * i, 'p')) for i in range(7)] +
     [('m7C', (0x7C, 'b')), ('m7E', (0x7E, 'b')), ('m7F', (0x7F, 'b')), ('m80', (0x80, 'b')), ('m84', (0x84, 'b')),
-     ('m88', (0x88, 'u')), ('m8C', (0x8C, 'f')), ('m90', (0x90, 'u')), ('m94', (0x94, 'u')), ('m98', (0x98, 'p')),
+     ('m88', (0x88, 'u')), ('m8C', (0x8C, 'f')), ('m90', (0x90, 'u')), ('m94', (0x94, 'b')), ('m95', (0x95, 'b')),
+     ('m96', (0x96, 'b')), ('m97', (0x97, 'b')), ('m98', (0x98, 'p')),
      ('m9C', (0x9C, 'f')), ('mA0', (0xA0, 'f')), ('mA4', (0xA4, 'u')), ('mA8', (0xA8, 'u')), ('mAC', (0xAC, 'f')),
      ('mB0', (0xB0, 'b')), ('mB4', (0xB4, 'f')), ('mB8', (0xB8, 'f'))] +
-    [('m%X' % (0xBC + i), (0xBC + i, 'b')) for i in range(0x15)] + [('mD4', (0xD4, 'u'))] +
+    [('m%X' % (0xBC + i), (0xBC + i, 'b')) for i in range(0x15)] + [('mD4', (0xD4, 'p'))] +
     _record('mD8', 0xD8) + _record('m114', 0x114) +
     [('m150', (0x150, 'b')), ('m154', (0x154, 'b')), ('m158', (0x158, 'u')), ('m15C', (0x15C, 'h')),
      ('m15E', (0x15E, 'b')), ('m160', (0x160, 'b')), ('m161', (0x161, 'b')), ('m164', (0x164, 'b')),
@@ -118,6 +134,33 @@ def _enter_args(addr):
     return args
 
 
+def _found_fill(w, regs):   # what 0x0053B3E8 writes at r1: the case's `ret found`
+    q = w.rets.get('found', [])
+    w.o.write(regs[1], struct.pack('<I', int(q.pop(0), 16) if q else 0))
+
+
+def _facing_args(w, regs):
+    return ['%X' % regs[1], '%X' % w.o.uc.reg_read(A.UC_ARM_REG_S0)]
+
+
+def _facing_fill(w, regs):   # what 0x004D80A4 writes at r0: the case's `ret facing`, three words
+    q = w.rets.get('facing', [])
+    for i in range(3):
+        w.o.write(regs[0] + 4 * i, struct.pack('<I', int(q.pop(0), 16) if q else 0))
+
+
+def _turn_args(w, regs):
+    return ['%X' % struct.unpack('<I', w.o.read(regs[0], 4))[0]]
+
+
+def _type_args(w, regs):
+    return [w.name_of(regs[0]), '%X' % regs[1]]
+
+
+def _frame_args(addr):
+    return lambda w, regs: ['%X' % addr, '%X' % (regs[1] & 0xFFFF), '%X' % regs[2]]
+
+
 def _rate_fill(w, regs):
     bits = struct.unpack('<I', struct.pack('<f', w.rates.pop(0)))[0] if w.rates else 0
     w.o.uc.reg_write(A.UC_ARM_REG_S0, bits)
@@ -135,11 +178,34 @@ STUBS.update({
     0x00230174: H.Stub('part230174', 'p', default='r0'),
     0x002FCFC8: H.Stub('part2FCFC8', 'p', default='r0'),
     0x0053F7CC: H.Stub('machineAnim', 'p'),
-    0x0052FBA0: H.Stub('actor3DBBC', ''),
+    0x0052FBA0: H.Stub('actorById', '-i'),
     0x0028D580: H.Stub('playAnim', _play_args),
     0x0052E920: H.Stub('call52E920', 'pi'),
     0x0028C8EC: H.Stub('call28C8EC', 'pi'),
     0x0010DBBC: H.Stub('logState', _log_args),
+    # each frame
+    0x0052E8A0: H.Stub('call52E8A0', 'p'),
+    0x0052EE58: H.Stub('call52EE58', 'p'),
+    0x0052E5E4: H.Stub('call52E5E4', 'p'),
+    0x00584A38: H.Stub('call584A38', 'pp'),
+    0x00552FC0: H.Stub('call552FC0', 'p'),
+    0x005530A4: H.Stub('call5530A4', 'p'),
+    0x005591A0: H.Stub('call5591A0', 'p'),
+    0x0053B3E8: H.Stub('call53B3E8', 'p-p', fill=_found_fill),
+    0x00361910: H.Stub('call361910', 'p'),
+    0x003617B0: H.Stub('call3617B0', 'pii'),
+    0x004D80EC: H.Stub('call4D80EC', 'ppi'),
+    0x004D80A4: H.Stub('call4D80A4', _facing_args, fill=_facing_fill),
+    0x0068C690: H.Stub('call68C690', 'p'),
+    0x0058E2B8: H.Stub('call58E2B8', _turn_args),
+    0x0053F2D4: H.Stub('call53F2D4', 'pppi'),
+    0x0052E7D8: H.Stub('call52E7D8', 'pi'),
+    0x001DD48C: H.Stub('call1DD48C', 'pii'),
+    0x0053EDBC: H.Stub('call53EDBC', 'p'),
+    0x002FD11C: H.Stub('call2FD11C', 'pi'),
+    0x001E8A70: H.Stub('call1E8A70', 'p'),
+    0x0028FE68: H.Stub('call28FE68', 'p'),
+    0x00377308: H.Stub('call377308', 'pi'),
 })
 
 
@@ -147,13 +213,20 @@ class MachineWorld(parts.PartsWorld):
     def __init__(self, stubs):
         self.kinds = kinds()
         stubs = dict(stubs)
-        for ctor, dtor, enter, _ in self.kinds:
+        for ctor, dtor, enter, vt in self.kinds:
             stubs[dtor] = H.Stub('leave', lambda w, r, a=dtor: ['%X' % a])
             stubs[enter] = H.Stub('enter', _enter_args(enter))
+            frame = arm_original.original().read_u32(vt + 0x14)
+            stubs[frame] = H.Stub('frame', _frame_args(frame))
+            hit = arm_original.original().read_u32(vt + 0x20)
+            if hit != 0x002D5AD8:   # the base's, which does nothing, runs as it is
+                stubs[hit] = H.Stub('hit', lambda w, r, a=hit: ['%X' % a])
         # the actor's vtable +0x00 and +0x60, in the stubs' scratch code
         self.is_rate = arm_original.original().stub([0xE12FFF1E], slot=10)
         self.rate_fn = arm_original.original().stub([0xE12FFF1E], slot=11)
+        self.is_type = arm_original.original().stub([0xE12FFF1E], slot=13)
         stubs[self.is_rate] = H.Stub('isRateActor', 'p')
+        stubs[self.is_type] = H.Stub('isType', _type_args)
         stubs[self.rate_fn] = H.Stub('actorRate', 'p', fill=_rate_fill)
         self.rates = []
         super().__init__(stubs)
@@ -174,10 +247,26 @@ class MachineWorld(parts.PartsWorld):
 
     def c_block(self, name, t, n='1'):
         super().c_block(name, t, n)
-        if t == 'Actor':   # its vtable: +0x00 the type check, +0x60 the rate
+        if t == 'Actor':   # its vtable: +0x00 and +0x08 type checks, +0x60 the rate
             vt = self.o.alloc(0x64, 8)
-            self.o.write(vt, struct.pack('<I', self.is_rate) + bytes(0x5C) + struct.pack('<I', self.rate_fn))
+            self.o.write(vt, struct.pack('<III', self.is_rate, 0, self.is_type) + bytes(0x54) +
+                         struct.pack('<I', self.rate_fn))
             self.o.write(self.blocks[name][0], struct.pack('<I', vt))
+
+    def c_global(self, at, ref):
+        self.o.write(int(at, 16), struct.pack('<I', self.addr(ref)))
+
+    def c_update(self, name, hits, flag):
+        self.o.call(0x002927A0, [self.blocks[name][0], self.addr(hits), int(flag, 16)])
+
+    def c_burn(self, name):
+        self.out.append('R %X' % self.o.call(0x0028FA44, [self.blocks[name][0]])[0])
+
+    def c_ce(self, name):
+        self.o.call(0x002904F8, [self.blocks[name][0]])
+
+    def c_check(self, name, flag):
+        self.out.append('R %X' % (self.o.call(0x0053FD30, [self.blocks[name][0], int(flag, 16)])[0] & 0xFF))
 
     def c_machine(self, name, player):
         self.c_block(name, 'Machine')
@@ -331,3 +420,277 @@ def machine_anims(c):
     for p0 in ['0', '1', '2', '3', '4', '5', 'FFFFFFFF']:
         run_case(c, '0x9E with %s' % p0, change_case('', '9E', p0))
     run_case(c, '0x9F with 4', change_case('', '9F', '4'))
+
+
+# The machine with what its frame reads: the Player's +0x604, the hit receiver, the room ([0x00709DF8], kind 7 unless
+# a case changes it), [0x0070B728] (busy with nothing), [0x0070C8E0], [0x00708998], and the part at +0x70 (P70) and an
+# object for +0xD4 that the cases can set.
+UWORLD = WORLD.replace('ret allocate @Mem.0 @Mem.1 @Mem.2 @Mem.3 @Mem.4 @Mem.5 @Mem.6\nmachine M @Player', '''
+block Gnd P604
+set Player m604 @Gnd
+set Player m5B0 3F800000
+block Room Room
+set Room m18 7
+global 709DF8 @Room
+block Busy Busy
+global 70B728 @Busy
+block G8E0 Obj8E0
+block Near Raw
+set G8E0 m38 @Near
+global 70C8E0 @G8E0
+block G998 Obj998
+block G998b Obj998b
+set G998b m188 FFFFFFFF
+set G998 m18 @G998b
+global 708998 @G998
+block Hits Hits
+block Hit Hit
+block P70 Part70
+block D4 ObjD4
+block Act Actor
+ret allocate @Mem.0 @Mem.1 @Mem.2 @Mem.3 @P70 @Mem.5 @Mem.6
+machine M @Player
+''')
+assert UWORLD != WORLD
+
+
+def upd(setup, flag='0'):
+    return UWORLD + setup + '\nupdate M @Hits %s\ndump\n' % flag
+
+
+def go(state):   # the machine put in a state first
+    return 'request M %s\nchange M\n' % state
+
+
+# A hit taken: the hit receiver's +0x350 set, 0x003617B0 saying there is one, the Player able to take it.
+HIT = '''set Hits m350 @Hit
+set Player m598 1
+ret call3617B0 1
+ret call4D80EC 1000
+set Player m3E8 300
+set Hit m10 5
+set Hit m14 f:2
+set Hits m34C 77
+'''
+BEHIND = 'ret call58E2B8 40B60B61\n'
+
+
+@test('link_machine_update', sources=SRC)
+def machine_update(c):
+    """0x002927A0 without a hit: the counters, +0x84, the pending request's early way to the change (no frame
+    handler), the fall (state 0x11) and what keeps it, dying (0x98), the +0x114 record from 0x0053B3E8, the frame
+    handler, the animations after no change, the part at +0x70, +0x90's count, +0xC1 to +0xC4, and the flag."""
+    runs = [
+        ('plain', ''),
+        ('the flag', '', '1'),
+        ('a request pending', 'request M 31'),
+        ('counters, +0x80', 'set M m80 2\nset M m7F 3'),
+        ('counters, +0x7F', 'set M m7F 3'),
+        ('counters, the flag', 'set M m80 2\nset M m7F 3', '1'),
+        ('+0x84 0xF', 'set M m84 F'),
+        ('+0x84 -1', 'set M m84 FF'),
+        ('+0x84, 0x0052EE58', 'set M m84 3\nret call52EE58 1'),
+        ('+0x84, 0x0052E5E4', 'set M m84 3\nret call52E5E4 1'),
+        ('+0x84, +0xC7 clear', 'set M m84 3\nset M mC7 0'),
+        ('flags 0x1000', go('3B')),
+        ('flags 0x1000, 0x0052E8A0', go('3B') + 'ret call52E8A0 1'),
+        ('a fall', 'set Gnd m4B8 1'),
+        ('a fall, 0x005530A4', 'ret call5530A4 1'),
+        ('a fall, 0x0052E8A0', 'set Gnd m4B8 1\nret call52E8A0 0 0 0 1'),
+        ('a fall, busy with +0x74', 'set Gnd m4B8 1\nset Busy m44 @Mem.5'),
+        ('a fall, busy with another', 'set Gnd m4B8 1\nset Busy m44 @Mem.2'),
+        ('a fall in 0x11', go('11') + 'set Gnd m4B8 1'),
+        ('a fall in 0x29', go('29') + 'set Gnd m4B8 1'),
+        ('a fall in 0x7B', go('7B') + 'set Gnd m4B8 1'),
+        ('a fall in 0x5D', go('5D') + 'set Gnd m4B8 1'),
+        ('a fall in kind 0x15', go('91') + 'set Gnd m4B8 1'),
+        ('dying', 'ret call52E8A0 0 1\nset Busy m44 @Mem.2\nret call552FC0 0 1'),
+        ('dying, +0xBD', 'ret call52E8A0 0 1\nret call584A38 1'),
+        ('dying, +0x6C1', 'ret call52E8A0 0 1\nset Busy m44 @Mem.2\nret call552FC0 0 1\nset Player m6C1 1'),
+        ('dying, in 0x28', go('28') + 'ret call52E8A0 0 1\nset Busy m44 @Mem.2\nret call552FC0 0 1'),
+        ('dying, in 0x58', go('58') + 'ret call52E8A0 0 1\nset Busy m44 @Mem.2\nret call552FC0 0 1'),
+        ('dying, +0x5B0', 'ret call52E8A0 0 1\nset Busy m44 @Mem.2\nset Player m5B0 0'),
+        ('dying, 0x005591A0', 'ret call52E8A0 0 1\nset Busy m44 @Mem.2\nret call5591A0 1'),
+        ('dying, nothing', 'ret call52E8A0 0 1\nset Busy m44 @Mem.2'),
+        ('dying, not flag 0x800', go('31') + 'ret call52E8A0 0 1\nset Busy m44 @Mem.2\nret call552FC0 0 1'),
+        ('+0x114 found', 'ret call584A38 1\nret call53B3E8 1\nret found 1234'),
+        ('+0x114 not found', 'ret call584A38 1\nret call53B3E8 0'),
+        ('+0x114, the flag', 'ret call584A38 1\nret call53B3E8 1', '1'),
+        ('no change, +0xC5', 'set M mC5 1'),
+        ('no change, +0xC7', 'set M mC7 0'),
+        ('no change, row halfword', go('1')),
+        ('0x87 on +0x3C', 'set Mdl m52 87\nret call53EDBC 1\nset M mC5 1'),
+        ('0x87 on +0x3C, no', 'set Mdl m52 87\nset M mC5 1'),
+        ('part +0x70 busy, 2', 'set Busy m44 @P70\nset P70 m7C 2\nset Gnd m4B8 1'),
+        ('part +0x70 busy, 4', 'set Busy m44 @P70\nset P70 m7C 4\nret call552FC0 1'),
+        ('part +0x70 busy, 3', 'set Busy m44 @P70\nset P70 m7C 3\nret call552FC0 1'),
+        ('part +0x70 busy, none', 'set Busy m44 @P70\nset P70 m7C 2'),
+        ('+0x90 counts', 'set M m96 1\nset M m90 2'),
+        ('+0x90 at the limit', 'set M m96 1\nset M m90 5\nset M m95 5'),
+        ('+0x90 past it', 'set M m96 1\nset M m90 6\nset M m95 5'),
+        ('+0xC1 to +0xC2', 'set M mC1 1\nset M mC4 0'),
+        ('+0xC4, another room', 'set M mC4 0\nset Room m18 3'),
+        ('+0xC4, room 0x25', 'set M mC4 0\nset Room m18 25'),
+        ('+0xC4, +0x6BD', 'set M mC4 0\nset Room m18 3\nset Player m6BD 1'),
+    ]
+    for r in runs:
+        run_case(c, r[0], upd(r[1], r[2] if len(r) > 2 else '0'))
+
+
+@test('link_machine_hits', sources=SRC)
+def machine_hits(c):
+    """0x002927A0's hit: each kind (0 to 9, -1, and others) from in front and behind, the force, the direction (from
+    where the hit came, or its own when it has one), what stops it, the fire pillar, swimming, the shield, the
+    hammer, the tornado and the boomerang's pull, and the parameters the damage state is given."""
+    runs = []
+    for k in ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', '80', 'FE']:
+        runs.append(('kind %s' % k, HIT + 'set Hit kind %s' % k))
+        runs.append(('kind %s behind' % k, HIT + BEHIND + 'set Hit kind %s' % k))
+    runs += [
+        ('a push', HIT + 'set Hit kind FF\nset Hits m354 f:1.5\nset Hits m358 f:7\nset Hits m35C f:-2\nset Player m3D0 f:1'),
+        ('a push in 0x3C', go('3C') + HIT + 'set Hit kind FF\nset Hits m354 f:1.5'),
+        ('its own direction', HIT + 'set Hits m364 f:1\nret call68C690 2000'),
+        ('its own direction, -0', HIT + 'set Hits m368 f:-0'),
+        ('its own direction, NaN', HIT + 'set Hits m360 f:nan\nret call68C690 2000'),
+        ('no hit', 'set Player m598 1\nret call3617B0 1'),
+        ('flags 0x100', go('2F') + HIT),
+        ('+0x6C6', HIT + 'set Player m6C6 1'),
+        ('+0x5B0', HIT + 'set Player m5B0 0'),
+        ('0x00361910', HIT + 'ret call361910 1'),
+        ('+0xB0', HIT + 'set M mB0 1'),
+        ('spinning', go('3B') + HIT),
+        ('0x003617B0 says none', HIT.replace('ret call3617B0 1', 'ret call3617B0 0')),
+        ('+0x598', HIT + 'set Player m598 0'),
+        ('the flag', HIT, '1'),
+        ('+0x7F', HIT + 'set M m7F 2'),
+        ('kind 3 in 0x17', go('17') + HIT + 'set Hit kind 3'),
+        ('kind 4 in 0x17', go('17') + HIT + 'set Hit kind 4'),
+        ('kind 5 in 0x16', go('16') + HIT + 'set Hit kind 5'),
+        ('kind 5 in 0x21, no damage', go('21') + HIT + 'set Hit kind 5'),
+        ('kind 5 in 0x21, damage', go('21') + HIT + 'set Hit kind 5\nret call52E7D8 3'),
+        ('kind 9 in 0x21', go('21') + HIT + 'set Hit kind 9'),
+        ('no damage', HIT + 'set Hit m10 0'),
+        ('fire pillar, no actor', HIT + 'set Hit m3 1\nset Hit m1 D'),
+        ('fire pillar, no actor, behind', HIT + BEHIND + 'set Hit m3 1\nset Hit m1 D'),
+        ('fire pillar, the Player', HIT + 'set Hit m3 1\nret actorById @Act\nset Act m50 9\nset Player m2CC 9\nset Hit m0 3\nset Hit m1 3'),
+        ('fire pillar, 3 3', HIT + 'set Hit m3 1\nret actorById @Act\nset Act m50 9\nset Hit m0 3\nset Hit m1 3'),
+        ('fire pillar, m1 1', HIT + 'set Hit m3 1\nret actorById @Act\nset Hit m1 1'),
+        ('fire pillar, m0 2', HIT + 'set Hit m3 1\nret actorById @Act\nset Hit m0 2'),
+        ('fire pillar, another room', HIT + 'set Hit m3 1\nret actorById @Act\nset Hit m0 2\nset Room m18 3'),
+        ('fire pillar, fire', HIT + 'set Hit m3 1\nret actorById @Act\nset Hit m1 D\nset Room m18 3'),
+        ('m3 2, 3 3', HIT + 'set Hit m3 2\nret actorById @Act\nset Act m50 9\nset Hit m0 3\nset Hit m1 3'),
+        ('m3 2, 3 3, in 0x16', go('16') + HIT + 'set Hit m3 2\nret actorById @Act\nset Act m50 9\nset Hit m0 3\nset Hit m1 3'),
+        ('m3 2, +0x50 0', HIT + 'set Hit m3 2\nret actorById @Act\nset Hit m0 3\nset Hit m1 3'),
+        ('m3 2, none', HIT + 'set Hit m3 2\nset Hit m0 3\nset Hit m1 3'),
+        ('a hammer', HIT + 'set Hit m1 C'),
+        ('a tornado', HIT + 'set Hit m1 B'),
+        ('a tornado in 0x3E', go('3E') + HIT + 'set Hit m1 B'),
+        ('a boomerang', HIT + 'set Hit m1 A'),
+        ('ice', HIT + 'set Hit m1 9'),
+        ('ice, a shield', HIT + 'set Hit m1 9\nret call53F2D4 1\nset Hits m370 8'),
+        ('swimming', HIT + 'set Gnd m328 80\nset Gnd m33C C'),
+        ('swimming, behind', HIT + BEHIND + 'set Gnd m328 80\nset Gnd m33C C'),
+        ('swimming, not deep', HIT + 'set Gnd m328 80\nset Gnd m33C B'),
+        ('a shield', HIT + 'ret call53F2D4 1\nset Hits m370 8'),
+        ('a shield, not flag 8', HIT + 'ret call53F2D4 1\nset Hits m370 7'),
+        ('a shield in 0x27', go('27') + HIT + 'ret call53F2D4 1\nset Hits m370 8'),
+        ('a shield in 0x27, later', go('27') + 'set M frames 9\n' + HIT + 'ret call53F2D4 1\nset Hits m370 8'),
+        ('dazed by 0x001DD48C', HIT + 'set Hit kind 5\nret call1DD48C 1\nret call52E8A0 0 0 1'),
+        ('0x001DD48C, not dazed', HIT + 'ret call1DD48C 1\nret call52E8A0 0 0 1'),
+        ('0x001DD48C, not 0x0052E8A0', HIT + 'set Hit kind 5\nret call1DD48C 1'),
+        ('a hit handler, kind 11', go('4C') + HIT),
+        ('a hit handler, kind 17', go('73') + HIT),
+        ('a hit handler, kind 23', go('9C') + HIT),
+    ]
+    for r in runs:
+        run_case(c, r[0], upd(r[1], r[2] if len(r) > 2 else '0'))
+
+
+@test('link_machine_burn', sources=SRC)
+def machine_burn(c):
+    """0x0028FA44: on ground that burns, the fire damage state in front (0x1F) or behind (0x20) by the sign of the
+    ground's vector against the way Link faces (y left out), and what stops it."""
+    face = 'set Gnd m16B 1\nset Player m3E8 4000\nret facing 3F800000 3F800000 0\n'
+    runs = [
+        ('none', ''),
+        ('in front', face + 'set Gnd m170 f:-1'),
+        ('behind', face + 'set Gnd m170 f:1'),
+        ('zero', face),
+        ('y left out', face + 'set Gnd m174 f:5'),
+        ('y infinite', face + 'set Gnd m174 f:inf\nset Gnd m170 f:1'),
+        ('NaN', face + 'set Gnd m178 f:nan\nret facing 0 0 3F800000'),
+        ('+0x7F', face + 'set M m7F 1'),
+        ('+0xB0', face + 'set M mB0 1'),
+        ('kind 1', go('B') + face),
+        ('0x1F pending', face + 'request M 1F'),
+        ('0x20 pending', face + 'request M 20'),
+        ('0x0052E8A0', face + 'ret call52E8A0 1'),
+        ('flags 0x100', go('2F') + face),
+        ('a hit handler', go('4C') + face),
+    ]
+    for label, setup in runs:
+        run_case(c, label, UWORLD + setup + '\nburn M\ndump\n')
+
+
+@test('link_machine_ce', sources=SRC)
+def machine_ce(c):
+    """0x002904F8: +0xCE set only where its rules allow, including the first frames, when the previous state is -1
+    and the row read for it is the statics at 0x00711198."""
+    runs = [
+        ('Wait', ''),
+        ('first frames, in 7', 'ret call552FC0 0\n' + go('7') + 'set M previous FFFF'),
+        ('first frames, Landing', go('7') + 'set M previous FFFF'),
+        ('first frames, Jump', go('2') + 'set M previous FFFF'),
+        ('first frames, later', go('2') + 'set M previous FFFF\nset M frames 3'),
+        ('Jump', go('2')),
+        ('Grab', go('6B')),
+        ('ReverseGrab', go('6C')),
+        ('Move', go('1')),
+        ('0x00552FC0, Jump', go('2') + 'ret call552FC0 1'),
+        ('0x00552FC0, 0x5F', go('5F') + 'ret call552FC0 1'),
+        ('0x00552FC0, 0x1D', go('1D') + 'ret call552FC0 1'),
+        ('+0x620', 'set Player m620 1'),
+        ('+0x5B0', 'set Player m5B0 0'),
+        ('busy', 'set Busy m44 @Mem.2'),
+        ('+0x7C', 'set M m7C 1'),
+        ('kind 8', go('3F')),
+        ('kind 0x11', go('73')),
+        ('kind 0x12', go('78')),
+        ('0x0052EE58', 'ret call52EE58 1'),
+        ('deep water', 'set Gnd m328 80\nset Gnd m33C C'),
+        ('water', 'set Gnd m328 80'),
+        ('from a state with flag 2', go('58') + go('0') + 'set M frames 1'),
+        ('from a state with flag 2, to 7', go('58') + go('7') + 'set M frames 2'),
+        ('from a state with flag 2, later', go('58') + go('2') + 'set M frames 3'),
+    ]
+    for label, setup in runs:
+        run_case(c, label, UWORLD + 'set M mCE 5\n' + setup + '\nce M\ndump\n')
+
+
+@test('link_machine_check', sources=SRC)
+def machine_check(c):
+    """0x0053FD30: false in kind 0x13 or with 0x7B asked; otherwise true by the room (7, 0x25, then 8 and 0x26 through
+    0x004B083C), by the actor [0x0070B728] is busy with (two types), or the state's flag 1, or with the argument the
+    state's flag 0x40000; then, true or with +0xD4's +0x2E low byte 1, 0x00584A38 on the part at +0x70."""
+    runs = [
+        ('room 7', 'ret call584A38 1', '0'),
+        ('room 7, 0x00584A38 no', '', '0'),
+        ('room 0x25', 'set Room m18 25\nret call584A38 1', '0'),
+        ('room 8', 'set Room m18 8\nret call584A38 1', '0'),
+        ('room 0x26', 'set Room m18 26\nret call584A38 1', '0'),
+        ('room 3, Wait', 'set Room m18 3\nret call584A38 1', '0'),
+        ('room 3, flag 1', 'set Room m18 3\nret call584A38 1\n' + go('1'), '0'),
+        ('room 3, flag 0x40000', 'set Room m18 3\nret call584A38 1\n' + go('34'), '1'),
+        ('room 3, flag 0x40000, no argument', 'set Room m18 3\nret call584A38 1\n' + go('34'), '0'),
+        ('room 3, busy, first type', 'set Room m18 3\nret call584A38 1\nset Busy m44 @Act\nret isType 1', '0'),
+        ('room 3, busy, second type', 'set Room m18 3\nret call584A38 1\nset Busy m44 @Act\nret isType 0 1\n' + go('4'), '0'),
+        ('room 3, busy, neither', 'set Room m18 3\nret call584A38 1\nset Busy m44 @Act\n' + go('4'), '0'),
+        ('room 3, no flag 1', 'set Room m18 3\nret call584A38 1\n' + go('4'), '0'),
+        ('+0xD4 1', 'set Room m18 3\nret call584A38 1\nset M mD4 @D4\nset D4 m2E 101', '0'),
+        ('+0xD4 2', 'set Room m18 3\nret call584A38 1\nset M mD4 @D4\nset D4 m2E 2', '0'),
+        ('kind 0x13', go('7B') + 'ret call584A38 1', '0'),
+        ('0x7B asked', 'request M 7B\nret call584A38 1', '0'),
+        ('0x10007B asked', 'request M 1007B\nret call584A38 1', '0'),
+    ]
+    for label, setup, flag in runs:
+        run_case(c, label, UWORLD + setup + '\ncheck M %s\n' % flag)
