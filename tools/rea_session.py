@@ -22,15 +22,19 @@ listens (default: albw-rea-<uid>.sock in the temp folder). Ghidra's own settings
 GHIDRA_HEADLESS_MAXMEM, REA_GHIDRA_STARTUP_TIMEOUT_MS) are REA's, passed through. Exit codes of the client: 0 answered,
 1 REA refused the question (the reason on stderr), 3 no session running.
 
-Setup, in the shell that runs serve: REA 6.7 runs on Node 24, so put that Node's bin folder on PATH (or set ALBW_REA to
-rea's full path, with that node first on PATH); GHIDRA_INSTALL_DIR names an extracted Ghidra 12.1 (Homebrew's is
-$(brew --prefix)/Cellar/ghidra/<version>/libexec); JAVA_HOME names a JDK 21 or newer (Homebrew's openjdk@21:
-$(brew --prefix)/opt/openjdk@21), since macOS's /usr/bin/java is only a stub. `rea doctor --provider ghidra` checks all
-three; when REA will not open code.bin, serve runs it and prints what it found missing.
+Setup: REA 7.2 (npm's rea-agents) on Node 24.22.1 or newer, Ghidra 12.2 (the official zip has no macOS decompiler; REA's
+installation guide builds it from the zip's source) and a JDK 25 (macOS's /usr/bin/java is only a stub). xrefs asks for
+detail=complete, which REA 6.7 refuses. serve reads where they are from tools/rea.local.toml (keys and format in
+tools/rea.example.toml; the file is not committed): this checkout's, else the main checkout's, so every worktree of a
+machine shares one, or the file ALBW_REA_CONFIG names. A setting already in the environment wins over the file's
+(rea -> ALBW_REA, code_bin -> ALBW_CODE_BIN, ghidra_install_dir -> GHIDRA_INSTALL_DIR, java_home -> JAVA_HOME,
+node_bin -> ALBW_REA_NODE_BIN, put first on REA's PATH). `rea doctor --provider ghidra` checks them; when REA will not
+open code.bin, serve runs it and prints what it found missing.
 """
 import argparse
 import json
 import os
+import re
 import select
 import shlex
 import signal
@@ -46,6 +50,67 @@ BASE = 0x100000
 MAX_REPLY = 64 << 20   # one REA reply or one client reply; larger is refused rather than buffered without end
 MAX_REQUEST = 4096
 OPS = {"decompile": "procedure_pseudo_code", "callers": "procedure_callers", "callees": "procedure_callees", "xrefs": "xrefs"}
+
+
+CONFIG_KEYS = {"rea": "ALBW_REA", "code_bin": "ALBW_CODE_BIN", "ghidra_install_dir": "GHIDRA_INSTALL_DIR",
+               "java_home": "JAVA_HOME", "node_bin": "ALBW_REA_NODE_BIN"}
+
+
+def main_checkout():
+    """The repository's main checkout (where a worktree's .git points), or this one when git cannot say."""
+    try:
+        r = subprocess.run(["git", "-C", REPO, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                           capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return REPO
+    common = r.stdout.strip()
+    return os.path.dirname(common) if r.returncode == 0 and common else REPO
+
+
+def config_path(environ):
+    if environ.get("ALBW_REA_CONFIG"):
+        return environ["ALBW_REA_CONFIG"]
+    for root in (REPO, main_checkout()):
+        path = os.path.join(root, "tools", "rea.local.toml")
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def read_config(path):
+    """The settings file: TOML's `key = "value"` lines and # comments only, so any Python 3 reads it (tomllib is 3.11's)."""
+    conf = {}
+    with open(path, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            m = re.fullmatch(r'([A-Za-z_][A-Za-z0-9_]*)\s*=\s*"([^"\\]*)"\s*(#.*)?', line)
+            if not m or m.group(1) in conf:
+                raise ValueError("line %d: expected key = \"value\" once per key: %s" % (n, line))
+            conf[m.group(1)] = m.group(2)
+    return conf
+
+
+def settings(environ):
+    """(the environment serve gives REA, the config file read or None): the file's settings under those set already."""
+    env = dict(environ)
+    path = config_path(environ)
+    if path is None:
+        return env, None
+    try:
+        conf = read_config(path)
+    except (OSError, ValueError) as e:
+        sys.exit("%s: %s" % (path, e))
+    unknown = sorted(set(conf) - set(CONFIG_KEYS))
+    if unknown:
+        sys.exit("%s: unknown setting %s (known: %s)" % (path, ", ".join(unknown), ", ".join(CONFIG_KEYS)))
+    for key, var in CONFIG_KEYS.items():
+        if key in conf and not env.get(var):
+            env[var] = os.path.expanduser(str(conf[key]))
+    if env.get("ALBW_REA_NODE_BIN"):
+        env["PATH"] = env["ALBW_REA_NODE_BIN"] + os.pathsep + env.get("PATH", "")
+    return env, path
 
 
 def socket_path():
@@ -188,7 +253,7 @@ def doctor(cmd, env):
 
 
 def answer(rea, op, addr):
-    value, why = rea.tool(OPS[op], {"procedure": addr} if op != "xrefs" else {"address": addr})
+    value, why = rea.tool(OPS[op], {"procedure": addr} if op != "xrefs" else {"address": addr, "detail": "complete"})
     if why:
         return {"ok": False, "error": why}
     if op == "decompile":
@@ -197,9 +262,10 @@ def answer(rea, op, addr):
 
 
 def serve(a):
-    code_bin = os.path.abspath(os.environ.get("ALBW_CODE_BIN") or os.path.join(REPO, "code.bin"))
+    env, conf = settings(os.environ)
+    code_bin = os.path.abspath(env.get("ALBW_CODE_BIN") or os.path.join(REPO, "code.bin"))
     if not os.path.isfile(code_bin):
-        sys.exit("no code.bin at %s: set ALBW_CODE_BIN" % code_bin)
+        sys.exit("no code.bin at %s: set code_bin in tools/rea.local.toml, or ALBW_CODE_BIN" % code_bin)
     path = socket_path()
     if os.path.exists(path):
         try:
@@ -211,9 +277,9 @@ def serve(a):
     seeds = os.path.join(work, "seeds.tsv")
     with open(seeds, "w") as f:
         f.write("\n".join(seed_lines(os.path.join(REPO, "docs", "port-inventory.tsv"))) + "\n")
-    env = dict(os.environ, REA_GHIDRA_SEED_FILE=seeds)
+    env["REA_GHIDRA_SEED_FILE"] = seeds
     env.setdefault("REA_GHIDRA_STARTUP_TIMEOUT_MS", "1800000")
-    cmd = shlex.split(os.environ.get("ALBW_REA", "rea"))
+    cmd = shlex.split(env.get("ALBW_REA", "rea"))
 
     def tidy():   # what serve made: the socket and the seed folder
         for f in (path, seeds):
@@ -226,7 +292,7 @@ def serve(a):
         rea = Rea(cmd, env)
     except FileNotFoundError:
         tidy()
-        sys.exit("REA not found (%s): put Node 24's bin folder, where npm installed rea, on PATH, or set ALBW_REA to rea's "
+        sys.exit("REA not found (%s): set rea (and node_bin) in tools/rea.local.toml, or ALBW_REA to rea's "
                  "full path" % cmd[0])
     except BaseException:
         tidy()
@@ -257,7 +323,7 @@ def serve(a):
             sys.exit("REA would not open code.bin: %s%s" % (why, doctor(cmd, env)))
         # The first question waits for Ghidra's analysis; asked here, so no client waits for it.
         rea.tool("list_segments", {})
-        sys.stderr.write("rea_session: ready in %.0f s, listening at %s\n" % (time.time() - t0, path))
+        sys.stderr.write("rea_session: ready in %.0f s, listening at %s (settings: %s)\n" % (time.time() - t0, path, conf or "environment"))
         old = os.umask(0o177)
         srv.bind(path)
         os.umask(old)

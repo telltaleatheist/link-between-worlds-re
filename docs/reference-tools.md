@@ -22,20 +22,22 @@ patterns and what blocks the function (`blocked_by` of the arithmetic table and 
 callees from the call graph, each with its status (ported, or upstream's status); data references to it; the globals its linked source uses with their
 #846 verdicts; the tests that reach it; its vtable slots (the table, the index in it); and any line of `docs/glitches.md` that names its address.
 
-**The decompile and the references** come from REA (rea.tools, installed on its own with Ghidra 12.1): `tools/rea_session.py` holds one REA session
+**The decompile and the references** come from REA (rea.tools, installed on its own with Ghidra 12.2): `tools/rea_session.py` holds one REA session
 over code.bin and answers by address. Start it once; the first start analyses the whole binary (about three minutes, 2.4 GB), and after that each
 question takes under a second:
 
 ```
-ALBW_REA="rea" python3 tools/rea_session.py serve        # REA's Ghidra settings (GHIDRA_INSTALL_DIR, JAVA_HOME) as REA wants them
+python3 tools/rea_session.py serve                       # its settings from tools/rea.local.toml
 python3 tools/rea_session.py decompile 004ECA48           # also: xrefs, callers, callees, stop
 ```
 
-The shell that runs `serve` needs three things, all REA's: Node 24 with `rea` on PATH (or `ALBW_REA` set to rea's full path),
-`GHIDRA_INSTALL_DIR` naming Ghidra 12.1 (Homebrew's is `$(brew --prefix)/Cellar/ghidra/<version>/libexec`) and `JAVA_HOME`
-naming a JDK 21 or newer (Homebrew's `$(brew --prefix)/opt/openjdk@21`; macOS's `/usr/bin/java` is only a stub).
-`rea doctor --provider ghidra` checks them. Without them REA answers only "the selected analysis provider is unavailable";
-`serve` then runs that doctor itself and prints the missing setting and its fix.
+`serve` needs REA 7.2 (npm's `rea-agents`) on Node 24.22.1 or newer, Ghidra 12.2 (the official zip has no macOS
+decompiler: REA's installation guide builds it from the zip's source), a JDK 25 (macOS's `/usr/bin/java` is only a
+stub) and code.bin. It reads where they are from `tools/rea.local.toml`, one per machine in the main checkout and read by
+its worktrees too, never committed; `tools/rea.example.toml` lists the keys. An environment variable already set wins
+over the file (`ALBW_REA`, `ALBW_REA_NODE_BIN`, `GHIDRA_INSTALL_DIR`, `JAVA_HOME`, `ALBW_CODE_BIN`; `ALBW_REA_CONFIG`
+names another file). REA 6.7 refuses the `detail` that `xrefs` asks for. `rea doctor --provider ghidra` checks the setup;
+when REA will not open code.bin, `serve` runs that doctor itself and prints the missing setting and its fix.
 
 It opens code.bin as a raw ARM image at 0x100000 (REA's `--target-format raw-binary --architecture arm --entry-point 0x100000`, the same import as the
 Ghidra export) and gives Ghidra every start of `docs/port-inventory.tsv` as a seed; without the seeds Ghidra finds about 15,500 functions, and none that

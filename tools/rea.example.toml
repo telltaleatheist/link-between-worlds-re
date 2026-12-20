@@ -1,0 +1,14 @@
+# tools/rea_session.py's settings for one machine. Copy to tools/rea.local.toml in the main checkout (never committed);
+# its worktrees read that one too. Absolute paths; an environment variable already set wins over its key here.
+# Only `key = "value"` lines and # comments: rea_session.py reads this much of TOML itself, on any Python 3.
+
+# REA 7.2 (npm's rea-agents), e.g. installed with `npm install -g --prefix <dir> rea-agents@7.2.0`   (ALBW_REA)
+rea = "/path/to/rea-7.2.0/bin/rea"
+# the bin folder of a Node 24.22.1 or newer, put first on REA's PATH   (ALBW_REA_NODE_BIN)
+node_bin = "/path/to/node-v24/bin"
+# Ghidra 12.2 with its macOS decompiler built (REA's installation guide)   (GHIDRA_INSTALL_DIR)
+ghidra_install_dir = "/path/to/ghidra_12.2_PUBLIC"
+# a JDK 25   (JAVA_HOME)
+java_home = "/path/to/jdk-25/Contents/Home"
+# the game's code.bin, read only   (ALBW_CODE_BIN)
+code_bin = "/path/to/code.bin"

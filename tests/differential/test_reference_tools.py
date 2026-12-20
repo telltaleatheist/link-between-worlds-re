@@ -299,6 +299,8 @@ for line in sys.stdin:
         ok(m['id'], {'path': args['path'], 'entry_point': args['entry_point']})
     elif name == 'list_segments':
         ok(m['id'], [])
+    elif name == 'xrefs' and args.get('detail') != 'complete':
+        refuse(m['id'], 'xrefs asked without detail=complete')
     elif args.get('procedure', args.get('address')) != '0x40db4c':
         refuse(m['id'], 'File offset %s maps to analysis address 0x5eca48, but no procedure starts at or contains that address' % args.get('procedure'))
     elif name == 'procedure_pseudo_code':
@@ -313,9 +315,11 @@ def start_session(tmp, mem_gb='5', hog=False):
     open(fake, 'w').write(FAKE_REA)
     code = os.path.join(tmp, 'code.bin')
     open(code, 'wb').write(bytes(16))
-    env = dict(os.environ, ALBW_REA='%s %s' % (sys.executable, fake), ALBW_CODE_BIN=code, ALBW_REA_SOCKET=os.path.join(tmp, 's.sock'),
-               FAKE_REA_LOG=os.path.join(tmp, 'seeds.seen'))
-    env.pop('FAKE_REA_HOG', None)
+    conf = os.path.join(tmp, 'rea.toml')   # REA and code.bin from the settings file alone, nothing in the environment
+    open(conf, 'w').write('rea = "%s %s"\ncode_bin = "%s"\n' % (sys.executable, fake, code))
+    env = dict(os.environ, ALBW_REA_CONFIG=conf, ALBW_REA_SOCKET=os.path.join(tmp, 's.sock'), FAKE_REA_LOG=os.path.join(tmp, 'seeds.seen'))
+    for var in ('FAKE_REA_HOG', 'ALBW_REA', 'ALBW_CODE_BIN'):
+        env.pop(var, None)
     if hog:
         env['FAKE_REA_HOG'] = '1'
     p = subprocess.Popen([sys.executable, str(ROOT / 'tools' / 'rea_session.py'), 'serve', '--mem-gb', mem_gb, '--idle-min', '1'],
@@ -333,6 +337,26 @@ def _rea_session(c):
         open(inv, 'w').write('address\tsize\tkind\n00100110\t8\tveneer\n00100118\t36\tthumb\n00167E44\t4\tpadding\n00167E48\t696\t\n')
         c.check(rea_session.seed_lines(inv)[1:] == ['0x100110\tfunction', '0x167e48\tfunction'],
                 'ARM rows and veneers seeded; Thumb and padding rows not: %s' % rea_session.seed_lines(inv))
+        conf = os.path.join(tmp, 'rea.toml')
+        open(conf, 'w').write('rea = "/conf/rea"\nnode_bin = "/conf/node/bin"\nghidra_install_dir = "/conf/ghidra"\njava_home = "/conf/jdk"\n')
+        env, used = rea_session.settings({'ALBW_REA_CONFIG': conf, 'JAVA_HOME': '/env/jdk', 'PATH': '/usr/bin'})
+        c.check(used == conf and env['ALBW_REA'] == '/conf/rea' and env['GHIDRA_INSTALL_DIR'] == '/conf/ghidra' and env['JAVA_HOME'] == '/env/jdk',
+                'settings: the file fills what the environment leaves unset, and the environment wins: %s' % env)
+        c.check(env['PATH'] == '/conf/node/bin' + os.pathsep + '/usr/bin', 'node_bin goes first on REA\'s PATH: %s' % env['PATH'])
+        open(conf, 'w').write('rea = "/conf/rea"\njava = "/conf/jdk"\n')
+        try:
+            rea_session.settings({'ALBW_REA_CONFIG': conf})
+            c.check(False, 'an unknown setting is refused, not ignored')
+        except SystemExit as e:
+            c.check('unknown setting java' in str(e), 'an unknown setting is refused, by name: %s' % e)
+        open(conf, 'w').write('# a comment\nrea = "/conf/rea"   # trailing\n\njava_home = /conf/jdk\n')
+        try:
+            rea_session.settings({'ALBW_REA_CONFIG': conf})
+            c.check(False, 'a line that is not key = "value" is refused')
+        except SystemExit as e:
+            c.check('line 4' in str(e), 'a line that is not key = "value" is refused, by number; comments pass: %s' % e)
+    c.check(os.path.isdir(os.path.join(rea_session.main_checkout(), '.git')) and os.path.isdir(os.path.join(rea_session.main_checkout(), 'tools')),
+            'the main checkout, where every worktree finds tools/rea.local.toml: %s' % rea_session.main_checkout())
     with tempfile.TemporaryDirectory(dir='/tmp') as tmp:   # short: a Unix socket path has a length limit
         p, env = start_session(tmp)
         try:
@@ -344,7 +368,7 @@ def _rea_session(c):
             r = subprocess.run(cli + ['decompile', '0040DB4C'], env=env, capture_output=True, text=True, timeout=60)
             c.check(r.returncode == 0 and r.stdout.startswith('void FUN_0040db4c'), 'the decompile through the session: %r' % (r.stdout or r.stderr))
             r = subprocess.run(cli + ['xrefs', '40db4c'], env=env, capture_output=True, text=True, timeout=60)
-            c.check(r.stdout.split() == ['0x407db8', '0x6ed804'], 'the references, one a line: %r' % r.stdout)
+            c.check(r.stdout.split() == ['0x407db8', '0x6ed804'], 'the references, one a line, asked with detail=complete: %r' % (r.stdout or r.stderr))
             r = subprocess.run(cli + ['decompile', '004ECA48'], env=env, capture_output=True, text=True, timeout=60)
             c.check(r.returncode == 1 and 'no function at this address' in r.stderr and '0x5eca48' not in r.stderr,
                     'no function there: said plainly, not as REA\'s file-offset retry: %r' % r.stderr)
@@ -390,7 +414,9 @@ def _rea_session(c):
             except (ProcessLookupError, ValueError):
                 pass
         fake = os.path.join(tmp, 'fake_rea.py')
-        env = dict(os.environ, ALBW_REA='%s %s' % (sys.executable, fake), ALBW_CODE_BIN=os.path.join(tmp, 'code.bin'), TMPDIR=tmp,
+        empty = os.path.join(tmp, 'empty.toml')   # this machine's tools/rea.local.toml stays out of it
+        open(empty, 'w').close()
+        env = dict(os.environ, ALBW_REA='%s %s' % (sys.executable, fake), ALBW_CODE_BIN=os.path.join(tmp, 'code.bin'), TMPDIR=tmp, ALBW_REA_CONFIG=empty,
                    ALBW_REA_SOCKET=os.path.join(tmp, 's.sock'), FAKE_REA_LOG=os.path.join(tmp, 'seeds.seen'), FAKE_REA_UNSET='1')
         env.pop('FAKE_REA_HOG', None)
         serve = [sys.executable, str(ROOT / 'tools' / 'rea_session.py'), 'serve', '--idle-min', '1']
