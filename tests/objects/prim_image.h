@@ -7,6 +7,7 @@
 
 #include "block_image.h"
 #include "game/graphics/primitive_renderer.h"
+#include "game/graphics/primitive_util.h"
 #include "game/sead/heap.h"
 #include "sound_image.h"
 
@@ -87,8 +88,9 @@ inline void symbol(const W& w, const nn::gr::BindSymbol& s) {
     w.u32(4, s.name ? sead::Heap::address3dsOf(s.name) : 0);
 }
 
-// The constructors write all but the indices' pointer.
+// The constructors write all but the indices' pointer, which the meshes' part does.
 inline void indexStream(const W& w, const sead::IndexStream& s) {
+    w.u32(0, addr(s.indices));
     w.u32(4, s.physical);
     w.u32(8, s.count);
     w.u8(0xC, s.m0C);
@@ -119,6 +121,24 @@ inline void vertexObject(const W& w, const nn::gr::Vertex& v) {
 inline void mesh(const W& w, const sead::PrimitiveMesh& m) {
     vertexObject(w, m.vertex);
     indexStream(w.sub(0x790), m.index);
+    w.u32(0x7A0, addr(m.positions));
+    w.u32(0x7A4, addr(m.texCoords));
+    w.u32(0x7A8, addr(m.colorRates));
+}
+
+// A block's first `size` bytes, all written, when the heap gave it.
+inline void whole(BlockImage& image, const void* block, uint32_t size) {
+    if (block)
+        image.block(block).bytes(0, block, size);
+}
+
+// A mesh's arrays, `vertices` long, and its indices, every byte of them written (none in a list the heap had no room
+// for, whose writes the tables skip).
+inline void meshArrays(BlockImage& image, const sead::PrimitiveMesh& m, uint32_t vertices) {
+    whole(image, m.positions, 12 * vertices);
+    whole(image, m.texCoords, 8 * vertices);
+    whole(image, m.colorRates, 4 * vertices);
+    whole(image, m.index.indices, 2 * m.index.count);
 }
 
 // The implementation (0x48F4 bytes) and its two command lists.
@@ -147,6 +167,40 @@ inline void implementation(BlockImage& image, const sead::PrimitiveRendererCTR& 
     for (const sead::PrimitiveRendererCTR::Pass* p : {&r.shapes, &r.lines})
         if (p->commands)
             image.block(p->commands).bytes(0, p->commands, 4 * p->words);
+    // The meshes' vertex counts (0x00497378 to 0x004978B8).
+    static const uint32_t kVertices[7] = {4, 2, 8, 0x22, 0x82, 0x11, 0x21};
+    for (uint32_t k = 0; k < 7; ++k)
+        meshArrays(image, r.meshes[k], kVertices[k]);
+    meshArrays(image, r.moreMeshes[0], 0x22);
+    meshArrays(image, r.moreMeshes[1], 0x42);
+    for (const sead::IndexStream& s : r.indexStreams)
+        whole(image, s.indices, 2 * s.count);
+}
+
+// The meshes' tables made once and their guards (0x0070BD28, 0x0074F8B8, 0x0074F948), as written when `made`.
+inline void meshTables(BlockImage& image, bool made) {
+    namespace U = sead::PrimitiveRendererUtil;
+    const W guards = image.at(0x0070BD28);
+    const W quad = image.at(0x0074F8B8);
+    const W cube = image.at(0x0074F948);
+    if (!made)
+        return;
+    guards.u32(0, U::sQuadGuard);
+    guards.u32(4, U::sCubeGuard);
+    const W* tables[2] = {&quad, &cube};
+    const U::Vertex* rows[2] = {U::sQuad, U::sCube};
+    const uint32_t counts[2] = {4, 8};
+    for (int t = 0; t < 2; ++t)
+        for (uint32_t i = 0; i < counts[t]; ++i) {
+            const U::Vertex& v = rows[t][i];
+            const W e = tables[t]->sub(0x24 * i);
+            for (uint32_t k = 0; k < 3; ++k)
+                e.f32(4 * k, v.pos[k]);
+            for (uint32_t k = 0; k < 2; ++k)
+                e.f32(0xC + 4 * k, v.uv[k]);
+            for (uint32_t k = 0; k < 4; ++k)
+                e.f32(0x14 + 4 * k, v.color[k]);
+        }
 }
 
 // The renderer (0x54 bytes): its own disposer, its singleton disposer, its implementation and its matrix.

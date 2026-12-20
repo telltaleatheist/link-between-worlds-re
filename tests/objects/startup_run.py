@@ -93,7 +93,8 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/effect/effect_renderer.cpp', 'src/game/sdk/gr_vertex.cpp', 'src/game/sdk/gr_shader.cpp',
         'src/game/effect/effect_holder.cpp', 'src/game/sdk/rom_fs.cpp',
         'src/game/sdk/gr_shader_full.cpp', 'src/game/sdk/gr_render_parts.cpp', 'src/game/sdk/gr_texture.cpp',
-        'src/game/graphics/primitive_renderer.cpp']
+        'src/game/graphics/primitive_renderer.cpp',
+        'src/game/graphics/primitive_util.cpp']
 # The RomFS the CLI reads (src/platform/fs/rom_host.h over romfs.h and the setup kit's 3DS reader), built apart: the kit's
 # headers are C++20.
 KIT_SOURCES = ['extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/src/hash.cpp']
@@ -138,7 +139,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/startup_archive.py', 'tests/objects/archive_ops.h',
                          'tests/objects/startup_prim.py', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
                          'src/game/graphics/primitive_renderer.h', 'src/game/sdk/gr_shader_full.h',
-                         'src/game/sdk/gr_render_parts.h', 'src/game/sdk/gr_texture.h',
+                         'src/game/sdk/gr_render_parts.h', 'src/game/sdk/gr_texture.h', 'src/game/graphics/primitive_util.h',
                          'tests/objects/startup_byaml.py', 'tests/objects/byaml_ops.h', 'src/game/common/byaml_iter.h'] + ROM_SOURCES + ROM_HEADERS
 
 EXIT_NOT_PORTED, EXIT_ORIGINAL_FAULTS, EXIT_GAME_STOPPED, EXIT_ALL_THREADS_WAIT = 90, 91, 92, 94   # not_ported.h's

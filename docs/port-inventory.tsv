@@ -16333,14 +16333,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00496958	208	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRendererCTR::prepareImpl	startup_primitive_renderer		
 00496A28	148	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
 00496ABC	348	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
-00496C18	164	honest	src/work8/ds_srv/ds3/func_00496C18.c	engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				casts
+00496C18	164	honest	src/work8/ds_srv/ds3/func_00496C18.c	engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRendererCTR::allocMesh	startup_primitive_renderer		casts
 00496CBC	16	honest	src/work7/gpt20/v496_0.cpp	engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/work7/gpt20/v496_0.cpp (upstream source, built natively)	upstream_engine_1		free
-00496CCC	280	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
-00496DE4	328	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
+00496CCC	280	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRendererCTR::makeLineMesh	startup_primitive_renderer		
+00496DE4	328	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRendererCTR::setMeshVertex	startup_primitive_renderer		
 00496F2C	36	honest	src/work7/gpt28/func_00496F2C.cpp	engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				free
 00496F50	156	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
-00496FEC	252	honest	src/work8/lead/matched_1020/00496FEC.c	engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				layout
-004970E8	2084	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
+00496FEC	252	honest	src/work8/lead/matched_1020/00496FEC.c	engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRendererCTR::makeCubeOutline	startup_primitive_renderer		layout
+004970E8	2084	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRendererCTR::prepareFromBinaryImpl, makeCommands, makeMeshes	startup_primitive_renderer		
 0049790C	192	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.h sead::PrimitiveMesh (its members' first values)	startup_primitive_renderer		
 004979CC	1008	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
 00497DBC	196	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130				
@@ -16359,12 +16359,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00498514	80	honest	src/work7/ds6/func_00498514.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free
 00498564	192	honest	src/work8/lead/matched_1020/00498564.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout
 00498624	220	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/render_cameras.cpp PerspectiveProjection::PerspectiveProjection	startup_render_singleton		
-00498700	468	unmatched		unknown	no evidence				
-004988D4	280	unmatched		unknown	no evidence				
-004989EC	300	unmatched		unknown	no evidence				
-00498B18	836	unmatched		unknown	no evidence				
-00498E5C	568	unmatched		unknown	no evidence				
-00499094	52	unmatched		unknown	no evidence				
+00498700	468	unmatched		unknown	no evidence	src/game/graphics/primitive_util.cpp sead::PrimitiveRendererUtil::setCubeVertex	primitive_util,startup_primitive_renderer		
+004988D4	280	unmatched		unknown	no evidence	src/game/graphics/primitive_util.cpp sead::PrimitiveRendererUtil::setCircleVertex	primitive_util,startup_primitive_renderer		
+004989EC	300	unmatched		unknown	no evidence	src/game/graphics/primitive_util.cpp sead::PrimitiveRendererUtil::setQuadVertex	primitive_util,startup_primitive_renderer		
+00498B18	836	unmatched		unknown	no evidence	src/game/graphics/primitive_util.cpp sead::PrimitiveRendererUtil::setSphereVertex	primitive_util,startup_primitive_renderer		
+00498E5C	568	unmatched		unknown	no evidence	src/game/graphics/primitive_util.cpp sead::PrimitiveRendererUtil::setCylinderVertex	primitive_util,startup_primitive_renderer		
+00499094	52	unmatched		unknown	no evidence	src/game/graphics/primitive_util.cpp sead::PrimitiveRendererUtil::Vertex::Vertex	primitive_util,startup_primitive_renderer		
 004990C8	172	unmatched		unknown	no evidence				
 00499174	112	honest	src/work7/gpt30/variants/689B68/v0.cpp	unknown	no evidence				layout
 004991E4	12	honest	src/work7/gpt20/func_004991E4.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Archive1097A4::open	startup_audio_prepare		layout

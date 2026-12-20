@@ -8,13 +8,10 @@ startup_run.py, after main and the run:
   'primprep h p'  with the heap current, the renderer's prepare (0x004950E8) on it with the heap (h 1) or none (h 0), for
                   the file `p` ('b' the game's own, World/Shader/primitive_renderer_ctr.bsm, from the player's dump on
                   both sides; 'm' a file the dump does not have): the blocks made, every byte written in them, the
-                  renderer's +0x20, and the heaps' trees after the shader object is freed
+                  renderer's +0x20, the meshes' two tables made once and their guards (0x0074F8B8, 0x0074F948,
+                  0x0070BD28), and the heaps' trees after the shader object is freed
   'primdel'       the renderer's singleton disposer destroyed (0x00495030): every byte written in the blocks made before
                   and the two words
-
-The meshes' part of the prepare (0x00497378 to 0x004978B8, ALBW-142's) is skipped on this side and stood in for on
-ours (PrimitiveRendererCTR::sMakeMeshes): each logs 'M<the renderer's implementation>', and leaves the two registers
-the part sets for the tail (sl 0, fp 1) as it would.
 """
 import struct
 
@@ -25,7 +22,7 @@ import startup_sound
 OPS = ('primheap', 'primfill', 'primsing', 'primprep', 'primdel')
 INSTANCE = 0x00715190   # sInstance, then sSingletonDisposer_
 MAKE, PREPARE, DISPOSE = 0x00494F60, 0x004950E8, 0x00495030
-MESHES, MESHES_END = 0x00497378, 0x004978BC
+TABLES = [(0x0070BD28, 8), (0x0074F8B8, 0x90), (0x0074F948, 0x120)]   # the guards, the quad's and the cube's
 NEW_IN, ROOM, SET_CURRENT = 0x0010CEE0, 0x0058035C, 0x0010983C
 FRAMEWORK = 0x00714FA8
 SAFE_STRING = 0x006F5988
@@ -37,31 +34,14 @@ PATHS = {'b': 'World/Shader/primitive_renderer_ctr.bsm', 'm': 'World/Shader/no_s
 class PrimOps:
     def __init__(self, orig, name, heap_mgr_ptr, device, device_size, roots, fault):
         self.orig, self.name, self.hm, self.roots, self.fault = orig, name, heap_mgr_ptr, roots, fault
-        self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (INSTANCE, 8)])
-        self.hooks = []
+        self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (INSTANCE, 8)] + TABLES)
         self.reset()
 
     def reset(self):
-        self.close()
         self.heap, self.made = 0, []
 
     def close(self):
-        for h in self.hooks:
-            self.orig.uc.hook_del(h)
-        self.hooks = []
-
-    def _install(self):
-        from unicorn import UC_HOOK_CODE
-        o = self.orig
-
-        def meshes(uc, pc, size, user):
-            A = o.A
-            o.calls.append('M%x' % uc.reg_read(A.UC_ARM_REG_R4))
-            uc.reg_write(A.UC_ARM_REG_R10, 0)   # sl
-            uc.reg_write(A.UC_ARM_REG_R11, 1)   # fp
-            uc.reg_write(A.UC_ARM_REG_PC, MESHES_END)
-
-        self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, meshes, None, MESHES, MESHES))
+        pass
 
     def _used(self):
         return {b for h in startup_sound.heaps(self.orig.u32, self.roots)
@@ -91,8 +71,6 @@ class PrimOps:
 
     def op(self, kind, rest):
         o = self.orig
-        if not self.hooks:
-            self._install()
         words = rest.split()
         tm = o.u32(o.u32(FRAMEWORK) + 0x1C)
         if kind == 'primheap':
@@ -121,7 +99,7 @@ class PrimOps:
             o.o.write(PATH, struct.pack('<2I', SAFE_STRING, PATH + 0x10) + bytes(8) + text + b'\0')
             _, made = self._in_heap(lambda: o.call(PREPARE, [r, given, PATH]))
             self.made += made
-            o.bl = block_compare.blocks_line(o.o, self.watch, made + [(r + 0x20, 4)])   # and the renderer's +0x20
+            o.bl = block_compare.blocks_line(o.o, self.watch, made + [(r + 0x20, 4)] + TABLES)   # and the renderer's +0x20
             return '%x' % o.u32(r + 0x20), [o.u32(tm + 0x74)], False
         if kind == 'primdel':
             disposer = o.u32(INSTANCE + 4)

@@ -36,9 +36,6 @@ sead::Heap* gHeap = nullptr;          // the heap 'primheap' made
 std::vector<std::string>* gCalls = nullptr;
 std::vector<uint32_t> gMade;          // the 3DS addresses of the blocks the operations made ('primdel' lists them)
 
-// The meshes' part of the prepare (ALBW-142's): logged as startup_prim.py logs the original's, skipped.
-void meshesSkipped(PrimitiveRendererCTR* r, sead::Heap*) { gCalls->push_back("M" + hex(addr(r))); }
-
 std::set<void*> blocksOf(const sead::Heap* h) {
     std::set<void*> out;
     if (h)
@@ -115,7 +112,7 @@ bool primOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<std
         const char* path = words.size() > 1 && words[1] == "m" ? kPaths[1] : kPaths[0];
         const std::set<void*> before = blocksOf(gHeap);
         const size_t logged = calls.size();
-        PrimitiveRendererCTR::sMakeMeshes = meshesSkipped;
+        const bool tablesBefore = sead::PrimitiveRendererUtil::sQuadGuard != 0;
         {
             sead::ScopedCurrentHeapSetter current(gHeap);
             r->prepare(x(0) ? gHeap : nullptr, sead::SafeString(path));
@@ -125,13 +122,21 @@ bool primOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<std
         image.at(addr(r) + 0x20).u32(0, addr(r->impl));
         const PrimitiveRendererCTR& c = *r->impl;
         prim_image::implementation(image, c);
-        // The file's bytes: the one new block that is neither the implementation nor a command list.
+        prim_image::meshTables(image, !tablesBefore);
+        // The file's bytes: the one new block that is none of the implementation's.
+        std::set<const void*> own = {r->impl, c.shapes.commands, c.lines.commands};
+        for (const sead::PrimitiveMesh* m = c.meshes; m != c.meshes + 7; ++m)
+            own.insert({m->positions, m->texCoords, m->colorRates, m->index.indices});
+        for (const sead::PrimitiveMesh* m = c.moreMeshes; m != c.moreMeshes + 2; ++m)
+            own.insert({m->positions, m->texCoords, m->colorRates, m->index.indices});
+        for (const sead::IndexStream& s : c.indexStreams)
+            own.insert(s.indices);
         const std::set<void*> after = blocksOf(gHeap);
         for (void* b : after) {
             if (before.count(b))
                 continue;
             gMade.push_back(addr(b));
-            if (b != r->impl && b != c.shapes.commands && b != c.lines.commands)
+            if (!own.count(b))
                 image.block(b).bytes(0, b, bytesRead(logged));
         }
         blocks = print(image);

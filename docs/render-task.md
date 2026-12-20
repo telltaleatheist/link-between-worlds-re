@@ -161,16 +161,55 @@ back), then slot 0 (`0x004970E8`) on them:
    TexCoord0, ColorRate), and its commands are written into the heap's largest block, which is then cut to them
    (+0x04 the block, +0x08 the words).
 3. The same with geometry shader 1, and dmp_Line.width bound in it (+0x54, +0x58).
-4. The meshes (`0x00497378` to `0x004978B8`, ALBW-142; not ported: it stops there).
+4. The meshes (`0x00497378` to `0x004978B8`, below).
 5. The units' and combiners' last values, then the shader object is freed.
 
 With the game's file the two lists are cut to fixed sizes, and they stay in the heap: every later block's address
 depends on them, which is why the commands are written natively here and not behind the GPU driver. A file the dump
 lacks gives null, which the original reads as a binary and faults on (`0x003CC53C`); ours stops there.
 
+### The primitive renderer's meshes
+
+Nine meshes (0x7AC bytes each: an attribute object, an index list, then three arrays) and four index lists, all made
+in the heap the prepare was given, in this order. Each mesh's arrays (`0x00496C18`) are its positions (three floats a
+vertex), texture coordinates (two) and color rates (one), then its indices (16 bits each); the shader reads them as
+Vertex, TexCoord0 and ColorRate. Its vertices are made on the stack by a table function (src/game/graphics/
+primitive_util.cpp, sead's PrimitiveRendererUtil), 0x24 bytes each (position, texture coordinates, a color of which
+only the first value is kept), then copied into the arrays (`0x00496DE4`), which are flushed for the GPU and bound to
+the shapes' symbols.
+
+| Where | What | Vertices | Indices | Table |
+|---|---|---|---|---|
+| +0x32C | quad, 1 by 1 | 4 | 6 | `0x004989EC`, made once at `0x0074F8B8` |
+| +0xAD8 | line, x from -0.5 to 0.5 (`0x00496CCC`, the lines' symbols) | 2 | 2 | written in place |
+| +0x38E0 | the quad's outline: 0, 1, 3, 2, 0 | | 5 | |
+| +0x38F0 | the cube's edges as one strip (`0x00496FEC`) | | 17 | |
+| +0x1284 | cube, 1 on a side | 8 | 36 | `0x00498700`, made once at `0x0074F948` |
+| +0x1A30 | sphere, 8 slices by 4 rings | 34 | 192 | `0x00498B18` |
+| +0x21DC | sphere, 16 slices by 8 rings | 130 | 768 | `0x00498B18` |
+| +0x2988 | circle (disk), 16 sides | 17 | 48 | `0x004988D4` |
+| +0x3134 | circle, 32 sides | 33 | 96 | `0x004988D4` |
+| +0x3900 | the 16-sided circle's outline: 0 to 15, 0 | | 17 | |
+| +0x3910 | the 32-sided circle's outline: 0 to 31, 0 | | 33 | |
+| +0x3920 | cylinder, 16 sides | 34 | 192 | `0x00498E5C` |
+| +0x40CC | cylinder, 32 sides | 66 | 384 | `0x00498E5C` |
+
+The quad's and cube's tables are function statics: made on the first call under a C library guard word each
+(`0x0070BD28`, `0x0070BD2C`, set as the table is made and never released), then copied out on every call. The sphere
+turns every other ring by half a slice. The shapes are a unit across, centered on 0. The color rate is 1 at the
+cylinder's bottom and the sphere's south pole, 0 at the top, so a shader can blend two colors along it.
+
+The filler flushes 16 bytes for each color rate (`0x00496E90`), four times the array: the flush runs on into the blocks
+after it, as ours does, since they are in the same heap. With no room for a mesh's positions, texture coordinates or
+color rates, the original writes through null in the filler (`0x00496E2C`, `0x00496E48`, `0x00496E68`) and ours stops
+there; with no room for its indices the tables skip them, and the null list is flushed and its address taken.
+
 `startup_primitive_renderer` (tests/differential/test_primitive_renderer.py) runs this on both sides with the dump's
-file: the blocks made byte for byte (the lists word for word), the heaps' trees after the shader object is freed, the
-disposers' destruction, and the stops when the heap has no room.
+file: the blocks made byte for byte (the lists word for word, every mesh's arrays and index lists), the two tables
+made once and their guards, the heaps' trees after the shader object is freed, the disposers' destruction, and the
+stops when the heap has no room (among them four in the meshes). `primitive_util` (tests/differential/
+test_primitive_util.py) runs the table functions on their own for the renderer's counts and others (none, one,
+negative, drawn), with and without their vertices and indices, every byte written compared bit for bit.
 
 ## The tests
 
