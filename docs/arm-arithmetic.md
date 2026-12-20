@@ -217,8 +217,8 @@ compares with a constant are not float compares at all: the float's bits are com
 - `0x0028F1FC`, `0x005211A0` and `0x005895C4` give the original's results on every case without a NaN among the inputs.
 
 Helpers: `albw_fcmp_<cond>(a, b)` is `vcmpe a, b` then that condition, for all 14; `albw_f32_bits_s` and `albw_f32_bits`
-give the words an integer compare reads. Whether a function's compares on a NaN must match the original is #693 (Owen's
-call); until then the trial of upstream's functions reports "differs on NaN only" apart from "differs", and those
+give the words an integer compare reads. Whether a function's compares on a NaN must match the original is #693 (the owner's
+decision); until then the trial of upstream's functions reports "differs on NaN only" apart from "differs", and those
 functions are not linked.
 
 **2. Integer tests of a float's bits.** Upstream's sources test some floats through their bits, as armcc's code does

@@ -227,7 +227,7 @@ def main():
                "(`0x693000` to `0x6FE5F8`). It is a filter on the code, not a proof: a function that is only handed a pointer, "
                "or whose behavior leans on state through a register the filter followed wrongly, is found out by its differential "
                "test and goes back here marked. Counts and addresses only.", "",
-               "No hold any more: these candidates were the limit of what could be ported before the 64-bit plan (#834). Owen chose native objects on 2026-12-16 (#847), which lifts that hold: any function may be ported, under the rules of `docs/native-objects.md`. This list stays a source of small, self-contained functions.", "",
+               "No hold any more: these candidates were the limit of what could be ported before the 64-bit plan (#834). The owner chose native objects on 2026-12-16 (#847), which lifts that hold: any function may be ported, under the rules of `docs/native-objects.md`. This list stays a source of small, self-contained functions.", "",
                "%d candidates left (those ported are listed at the end), %.2f KB of %d unmatched functions looked at (%s)." % (len(cands), sum(c[1] for c in cands) / 1024.0, sum(1 for r in rows if r[2] not in ("honest", "hack")), "; ".join("%s: %d functions, %.2f KB" % (k, n, b / 1024.0) for k, (n, b) in sorted(bycat.items()))), "",
                "| Subsystem | Functions | KB |", "|---|---:|---:|"]
         for k, (n, b) in sorted(bysub.items(), key=lambda x: -x[1][1]):

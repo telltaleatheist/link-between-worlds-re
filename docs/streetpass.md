@@ -118,7 +118,7 @@ above gives two places to put them:
 The send side (`0x00152798`, `0x004C5F84`) is a stand-in that accepts and drops. The `cecd` stand-in must also keep
 "report no data" for everything the receive path does not need.
 
-## 3. Proposal for Owen
+## 3. Proposal for the owner's decision
 
 **What the game limits** (so ours stay inside it): hearts 3 to 20; 12 battle items; a bounty of 50 to 999 by the game's own rule; 20
 signs at once (the slot table's size at `0x0023E144`; whether 20 more queue as note #805 says: not located); a name of 10 characters.
@@ -148,7 +148,7 @@ The rate, the starting count and the stop at 20 are config keys like the coins' 
 - B. *Generic roles* ("Wanderer", "Rancher"): safest and dull; they repeat quickly.
 - C. *Numbered shadows* ("Shadow 042"): no naming at all; clear that they are not people, but lifeless.
 
-**Recommendation:** B for the rate, A for the progress window, A for the names. The module story is the next step once Owen picks.
+**Recommendation:** B for the rate, A for the progress window, A for the names. The module story is the next step once the owner picks.
 
 ## 5. The service commands, the message layout and the checksum (ALBW-52)
 

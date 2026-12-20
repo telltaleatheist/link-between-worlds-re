@@ -14,7 +14,7 @@ Reasons (docs/upstream-linked.md):
   function depends on the pointer size after all (inventory class "free*: wraps");
 - differs: ours gave another result or left other bytes than the original (reported, never fixed in upstream's source);
 - differs on NaN only: every differing case had a NaN among its inputs (armcc's fast mode answers a float compare on a NaN
-  its own way); out of the batch until Owen decides #693;
+  its own way); out of the batch until the owner's decision #693;
 - no case: no drawn case ran on the original without touching memory outside its own buffers (an integer used as an address);
 - not covered: the drawn cases did not reach every instruction and both ways of every condition of the original.
 """

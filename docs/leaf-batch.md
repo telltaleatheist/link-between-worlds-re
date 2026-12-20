@@ -1,6 +1,6 @@
 # The first hand-ported batch (ALBW-70)
 
-Since Owen chose native objects (#847, 2026-12-16), the hold this batch worked under (#834) is lifted: any function may be ported,
+Since the owner chose native objects (#847, 2026-12-16), the hold this batch worked under (#834) is lifted: any function may be ported,
 under the rules of `docs/native-objects.md`. The page is kept as the record of the batch.
 
 What it is: the game's own small functions with nothing behind a pointer that a 64-bit plan could change, written by hand in

@@ -91,5 +91,5 @@ differences above, and the only differences we know of are the text, the languag
 - Whether the two programs behave identically function by function: a differential comparison of US and EU code needs the EU `code.bin`.
 - Every other difference in data (text, fonts, any region-only archive).
 
-A European dump from a friend's cartridge or Owen's own (made with the usual tools, the way the US one was) would let us check all of
+A European dump from a friend's cartridge or the owner's own (made with the usual tools, the way the US one was) would let us check all of
 this. Nothing here ever downloads one.

@@ -4,7 +4,7 @@ Upstream (albw-decomp-ai) has byte-exact sources for most of the game's function
 are, unchanged, are those whose meaning does not depend on the size of a pointer: this page says which
 they are, how each is checked against the original, and what was left out and why. The first batch came in with ALBW-88,
 the second, with game globals used by name, with ALBW-103. Both were chosen while #834 held porting to such code; since
-Owen chose native objects (#847, 2026-12-16) the rest of upstream's code is the reference for functions rewritten by hand to
+the owner chose native objects (#847, 2026-12-16) the rest of upstream's code is the reference for functions rewritten by hand to
 native classes (docs/native-objects.md), and these batches are the part that needs no rewriting.
 
 ## Which functions
@@ -124,7 +124,7 @@ The trial's reasons:
   edited.
 - **differs on NaN only**: every case where ours differed had a NaN among its inputs (a float argument, or a word of a buffer
   the original read). armcc's fast mode answers a float compare on a NaN its own way (docs/arm-arithmetic.md, pattern 1).
-  Left out until Owen decides #693. If NaN inputs to compares are accepted as a difference, they come in through a batch
+  Left out until the owner's decision #693. If NaN inputs to compares are accepted as a difference, they come in through a batch
   run that keeps them and a test that counts their NaN-only cases instead of failing them (`test_function`'s `nan_ok`).
 - **no case**: every drawn case touched memory outside its buffers on the original: an integer argument or field used as an
   address.

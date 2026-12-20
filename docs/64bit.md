@@ -1,6 +1,6 @@
 # The 64-bit plan
 
-**Decided (Dispatch decision #847, 2026-12-16): A, native objects.** Owen chose to rewrite the game so it "works natively
+**Decided (Dispatch decision #847, 2026-12-16): A, native objects.** The owner chose to rewrite the game so it "works natively
 and naturally on mac, windows, or linux", not laid out like the 3DS's memory, since a 3DS-shaped version already exists
 upstream (the matching decomp). The recommendation below (C, the guest window) was not taken. The rules that follow from
 the decision, and the first classes written under them, are in `docs/native-objects.md`; the port is also written to
@@ -8,7 +8,7 @@ outlive today's machines (#848, the same page). This page stays as the record of
 weighed.
 
 How the game's 32-bit pointers and memory layout can work on a 64-bit PC (ALBW-22). This is a recommendation with its
-options and evidence, written for Owen to decide; nothing here is decided until he does. The facts it builds on are in
+options and evidence, written for the owner to decide; nothing here is decided until the owner does. The facts it builds on are in
 `docs/64bit-evidence.md` (what the native build of upstream's sources does with pointers) and part 1 of
 `docs/albw-native-survey.md` (what albw-native and its forks did). This page adds what was measured for it: which
 targets can give a program memory below 4 GiB, a working guest window on three of them, how much of upstream's compiled
@@ -281,7 +281,7 @@ port follows from then on. What it risks: a host pointer stored by mistake into 
 The conversion from host to guest checks that the pointer is inside the window and stops with the address if not
 (albw-native's `albw_check_low` does the same for its design), in every build.
 
-## What needs Owen
+## What needs the owner's decision
 
 1. **The plan**: C, the guest window (recommended), or A, native structs. B, D and E do not run on the Mac.
 2. **The game's read-only data and data at run time**: under C, the window is filled at start from the player's own

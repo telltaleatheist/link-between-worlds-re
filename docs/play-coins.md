@@ -1,7 +1,7 @@
 # Play Coins
 
 What the game does with its Play Coin file (read from code.bin, USA), and what `src/platform/system/play_coins` does in its
-place. Owen's decision #802: a new player starts with 10, each 3 minutes the game is running adds 1, up to the game's 300. The
+place. The owner's decision #802: a new player starts with 10, each 3 minutes the game is running adds 1, up to the game's 300. The
 game's four library calls reach it through `src/platform/system/game_coins` (FIX (A) in docs/fixes.md; GameCoin's work in
 docs/startup-world.md). Where a function's name is given, it is the address's role from the code, not a symbol.
 

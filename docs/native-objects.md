@@ -1,6 +1,6 @@
 # Native objects: how the game's classes are written for the PC
 
-Owen chose native objects on 2026-12-16 (Dispatch decision #847, answering #692; `docs/64bit.md` has the options that were
+The owner chose native objects on 2026-12-16 (Dispatch decision #847, answering #692; `docs/64bit.md` has the options that were
 weighed). The game becomes natural C++ for each platform, not laid out like the 3DS's memory. The original's behavior stays the
 spec, its memory limits included. The port is also written to outlive today's machines (#848, "Built to last" below). This
 page is the rules every port follows from now on. They were proven on a small real slice of the game, the demo system's
@@ -918,7 +918,7 @@ A function rewritten into a native class doesn't replace upstream's object in `a
 
 ## Built to last (#848)
 
-Owen, 2026-12-16: "in 50 years, when we've moved to 256 bit systems or whatever, itll be easy to port". So game code follows
+The owner, 2026-12-16: "in 50 years, when we've moved to 256 bit systems or whatever, itll be easy to port". So game code follows
 these rules:
 
 1. **No assumption about the size of a pointer or of `long`, or about byte order.** Data from the 3DS is put together a

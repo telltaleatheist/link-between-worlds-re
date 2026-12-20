@@ -2,7 +2,7 @@
 
 From `tools/leaf_candidates.py` (ALBW-70). An unmatched function is a candidate when its code makes no call (or calls only a function already ported), stores only to the stack, and loads only from the stack, the literal pool or read-only data (`0x693000` to `0x6FE5F8`). It is a filter on the code, not a proof: a function that is only handed a pointer, or whose behavior leans on state through a register the filter followed wrongly, is found out by its differential test and goes back here marked. Counts and addresses only.
 
-No hold any more: these candidates were the limit of what could be ported before the 64-bit plan (#834). Owen chose native objects on 2026-12-16 (#847), which lifts that hold: any function may be ported, under the rules of `docs/native-objects.md`. This list stays a source of small, self-contained functions.
+No hold any more: these candidates were the limit of what could be ported before the 64-bit plan (#834). The owner chose native objects on 2026-12-16 (#847), which lifts that hold: any function may be ported, under the rules of `docs/native-objects.md`. This list stays a source of small, self-contained functions.
 
 267 candidates left (those ported are listed at the end), 41.89 KB of 6981 unmatched functions looked at (pure leaf: 4 functions, 1.52 KB; scalar-pointer: 263 functions, 40.38 KB).
 

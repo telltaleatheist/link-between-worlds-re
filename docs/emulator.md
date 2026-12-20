@@ -115,7 +115,7 @@ stream.
 ## Limits
 
 - An emulator is not a 3DS. Its kernel and system services are high-level replacements, so system facts (the
-  kernel's checks, result codes, timing) still need hardware: Luma3DS's debugger on Owen's 3DS is the final word.
+  kernel's checks, result codes, timing) still need hardware: Luma3DS's debugger on the owner's 3DS is the final word.
 - Offscreen the picture comes only from the screenshot request. It is taken on the emulation thread, so a game
   stopped at a breakpoint should answer none (read from rpc_server.cpp; not tried).
 - Frames for the renderer's comparisons need every frame drawn (`ALBW_EMU_DRAW_EVERY` unset), at 1 to 3 frames a
