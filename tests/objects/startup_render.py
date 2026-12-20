@@ -27,6 +27,7 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
   'rtab n'           the manager's uniform table made as 0x00505094 makes it (n words from the current heap, 0x0010CEE0)
   'rsym i [name=word]...'  the shader's symbol table i (0 or 1) written with those entries
   'runi i'           0x0050525C on the manager for uniform number i: the blocks made and the table
+  'runi i s'         the same for shader s of the manager's default shader file (its contents' +0x18 list): the answer
   'rfind t k name'   0x005616A0 for a slot of table t and kind k: its answer, the slot's bytes and its name's offset
   'rcfg f'           nn::cfg answering the stereo camera settings' read (0x00108630, between 0x0010140C and 0x001024E0,
                      each returning at once) with the bytes f + i, logged 'cs:'
@@ -372,6 +373,12 @@ class RenderOps:
             o.o.write(SYMS, struct.pack('<6I', 0, 1, 0, 0, TABLES[0], TABLES[1]))
             o.o.write(UNIFORM + 0x24, struct.pack('<I', SYMS))
             return '-', [], False
+        if kind == 'runi' and len(words) > 1:   # for shader s of the manager's default shader file: the answer alone
+            mgr = o.u32(RENDER_MGR)
+            contents = o.u32(o.u32(o.u32(mgr + 0xB0) + 0xC4) + 0x30)
+            record = o.u32(o.u32(contents + 0x18) + 4 * int(words[1], 16))
+            got, _ = self._in_heap(lambda: o.call(RECORD, [mgr, int(words[0], 16), record, 0]))
+            return '%x' % (1 if got else 0), [], False
         if kind == 'runi':
             mgr = o.u32(RENDER_MGR)
             got, made = self._in_heap(lambda: o.call(RECORD, [mgr, int(words[0], 16), UNIFORM, 0]))

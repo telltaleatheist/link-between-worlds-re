@@ -357,6 +357,18 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         gUniform.object = &gObject;
         return true;
     }
+    if (op == "runi" && words.size() > 1) {   // for shader s of the manager's default shader file
+        RenderMgr* m = RenderMgr::sInstance;
+        const auto* shader = dynamic_cast<const BchResource*>(m->shader);
+        const BchShaderSetUp* su = &shader->h3d->shaders.at(x(1));
+        UniformRecord* r;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            r = m->makeUniformRecord(x(0), su, nullptr);
+        }
+        answer = r ? "1" : "0";
+        return true;
+    }
     if (op == "runi") {
         RenderMgr* m = RenderMgr::sInstance;
         UniformRecord* r;

@@ -179,6 +179,30 @@ uint16_t findName(const H3dResource& h3d, uint32_t countAt, const char* name, ui
 uint32_t bindMaterials(H3dResource& h3d, BchRef modelAt, const H3dResource* names, const BchPlace& commandsRead,
                        const BchPlace& commands);
 
+// 0x00564ABC over a name tree anywhere in the file: its count (16 bits) at `countAt`, the tree's pointer 4 bytes on.
+uint16_t findName(const H3dResource& h3d, BchRef countAt, const char* name, uint32_t length);
+
+// A pointer word of the file as the original reads it: where it points (a part and an offset, the commands as read
+// for type 3 once they moved), the host bytes there and how many bytes of the part follow them. FIX (A): a word the
+// relocation didn't make an address in main memory (not in the table, a GPU form, a part in VRAM, past its part) is
+// used by the original as an address the PC has nothing of (docs/fixes.md).
+struct BchTarget {
+    BchRef ref;
+    uint8_t* host = nullptr;
+    uint32_t room = 0;
+    const H3dResource* file = nullptr;   // the file the place is in
+    uint8_t place = 0;                   // where its bytes are: ref's section, or the commands as read (type 3)
+};
+
+// Whether the word at `at` is not 0 as the original reads it (what 0x003FC460 bound there, else a relocated word,
+// else the file's own word), and where it points; `faultAt` is the original's read of the word.
+bool bchIsSet(const H3dResource& h3d, BchRef at, uint32_t faultAt);
+BchTarget bchTarget(const H3dResource& h3d, BchRef at, uint32_t faultAt);
+
+// The file's own bytes at `at` (the commands as read for the commands once they moved), `bytes` of them there. FIX
+// (A): past its part, a fault at `faultAt`.
+const uint8_t* bchBytes(const H3dResource& h3d, BchRef at, uint32_t bytes, uint32_t faultAt);
+
 // Where entry `i` of one of the contents' lists is (the list's pointer at the contents' `listAt`: +0x00 the models,
 // +0x60, +0x6C and +0x78 the animations), the list read as create_ reads it (`faultAt`).
 BchRef bchEntryAt(const H3dResource& h3d, uint32_t listAt, uint32_t i, uint32_t faultAt);

@@ -300,8 +300,10 @@ MODEL_CASES = [
 ]
 
 
-STOPS = ('create_ stops at the model and animation objects (0x0016E460, 0x0016DAD0, 0x00133600: not ported), so '
-         'nothing after their calls runs')
+STOPS = ('create_ stops at the animation objects (0x00133600: not ported), so nothing after their call runs')
+ROOM = ('the models\' array asks for 4 bytes a model (0x0010B380) before the first model\'s object asks for 0x104; with no '
+        'room for the array there is none for the object, and the original faults at 0x0016DAEC before the array is '
+        'checked')
 SOURCE = ('an uploaded part\'s source is where the file read holds it (+0xEC, +0x110, +0x100): never 0 once the part '
           'has a size and a place in VRAM')
 AGAIN = 'r1 is +0xEC again, just found nonzero at 0x003FC534'
@@ -312,8 +314,8 @@ CLEAR = '0x003FC354 always asks for the clear (r2 = 1 at 0x003FC380 and 0x003FC3
 OWN = '0x00563710 passes 0 for each unit\'s own configuration (0x00563720, 0x00563730, 0x00563748)'
 UNSET = ('0x003FC460 sets the kind byte (+0x1C) of the first three units only, and 0x003CD3DC makes +0x7D, +0xA0 and '
          '+0xA1 0')
-MODEL_WAIVE = ([(0x00234584, 'run')] + [(a, 'run') for a in range(0x002345AC, 0x002345E8, 4)] +
-               [(a, 'run') for a in range(0x002346A4, 0x002346D4, 4)] +                               # STOPS
+MODEL_WAIVE = ([(a, 'run') for a in range(0x002346A4, 0x002346D4, 4)] +                               # STOPS
+               [(0x002345BC, 'held')] +                                                               # ROOM
                [(0x0023448C, 'failed'), (0x002344AC, 'failed'), (0x002344EC, 'failed')] +             # SOURCE
                [(0x003FC58C, 'held')] +                                                               # AGAIN
                [(0x003FC720, 'failed'), (0x003FC724, 'failed')] +                                     # ALWAYS
@@ -329,3 +331,84 @@ MODEL_WAIVE = ([(0x00234584, 'run')] + [(a, 'run') for a in range(0x002345AC, 0x
 def bch_models(c):
     startup_run.run(c, 'startup_bch_models', [(NORMAL, o) for o in MODEL_CASES], waive=MODEL_WAIVE,
                     functions=MODEL_FUNCTIONS)
+
+
+BOWA = 'World/PlayerItem/BowA.bch'                 # one model, one material, two bones; no animations
+BOWR = 'World/PlayerItem/BowR.bch'                 # two materials, three bones
+HOOK = 'World/PlayerItem/HookshotR.bch'            # three models, five materials, three bones
+OBJECT_FUNCTIONS = [(0x0016E460, 320), (0x0016DAD0, 2180), (0x0056613C, 532), (0x00566350, 440), (0x00566508, 460),
+                    (0x00566750, 728), (0x00566A28, 488), (0x003FB500, 60), (0x0058BAF0, 92)]
+
+
+def floats(at, *values):
+    """Pokes writing floats from `at` (in the file)."""
+    return [(at + i, b) for i, b in enumerate(struct.pack('<%df' % len(values), *values))]
+
+
+def words(at, *values):
+    """Pokes writing 32-bit words from `at` (in the file)."""
+    return [(at + i, b) for i, b in enumerate(struct.pack('<%dI' % len(values), *values))]
+
+
+HEART = 'World/GetItem/Heart.bch'                  # textures of format 0xC
+ORE = 'World/GetItem/OreSword.bch'                # a third texture of format 0xD
+# BowA (contents at 0x44): its model's record at 0x1DC (+1 its kind, +0x38 its materials' count, +0x44 its shapes'
+# count, +0x68 and +0x6C a table of 0x1C-byte records, +0x80 a number of bits), its material's entry at 0x29C (+0 its
+# parameters) and parameters at 0x3EC (+4 the flags, +0xCC its command list's count), the list in the commands at 0x670
+# (register 0x104's value at 0x7E0, its header at 0x7E4; 0x107's value at 0x7F8), its shape at 0x2C8 (+0x34 its user
+# data, at 0x560: +4 the count), the name "OBBox" at 0x619 and the box's value at 0x590 (+0x30 its size), its bones at
+# 0x324 and 0x388 (+0 the flags, +0x14 the angles, +0x2C the matrix). The relocation table's entry 49 (0x14D4) names
+# the material's parameters, 68 (0x1520) the shape's user data.
+BOWA_LIST = [(0x7E0, 0x61), (0x7F9, 0x0F)]       # the alpha test on, depth writes off
+BOWA_BONES = ([(0x326, 0x01), (0x1DD, 2)] + floats(0x39C, -5000.0, -6000.0, -7000.0) +   # a bone moving and turned
+              floats(0x388 + 0x2C, 0.0, 0.0, 0.0))                                       # far; a model of kind 2
+# entry 68 moved to the record's +0x68 word (0x244), which names two records over the box's value (unread with no user
+# data), with its count; the shape's user data 0
+BOWA_RECORDS = (words(0x1520, 0x80) + words(0x2FC, 0) + words(0x244, 0x54C, 2) + words(0x594, 1) + words(0x5A4, 3) +
+                words(0x5B0, 2) + words(0x5C0, 4))
+OBJECT_CASES = [
+    MGR + full(BOOMERANG) + full(BOWA) + full(BOWR) + full(HOOK) + full(HEART) + full(DEMO),
+    MGR + full(ORE),   # it has animations, so the case ends at their objects (0x00133600, not ported)
+    MGR + placed(SAND) + ['bfall 1'] + full(MINI),   # twelve models, up to five materials each
+    # the state's flags without bit 0; no materials; a list of no commands, one cut short, of one command, one whose
+    # first command has a word more, the registers' bits set and cleared, no 0x104 (read to the list's end)
+    MGR + full(BOWA, (0x3F0, 0x10)) + full(BOWA, (0x214, 0)) + full(BOWA, (0x4B8, 0)) + full(BOWA, (0x4B8, 5)) +
+    full(BOWA, (0x4B8, 2)) + full(BOWA, (0x676, 0x10)) + full(BOWA, *BOWA_LIST) + full(BOWA, (0x7E4, 0x09)),
+    # bones moving, turned and with no inverse; no box, no user data, the box longest in its third axis; no shapes; no
+    # bits; the +0x68 records; a material with no parameters (entry 49 moved off them)
+    MGR + full(BOWA, *BOWA_BONES) + full(BOWA, (0x619, 0x58)) + full(BOWA, (0x564, 0)) +
+    full(BOWA, *floats(0x5C8, 5.0)) + full(BOWA, (0x220, 0)) + full(BOWA, (0x25C, 0)) + full(BOWA, *BOWA_RECORDS),
+    MGR + full(BOWA, *words(0x14D4, 0x80) + words(0x29C, 0)),
+    # the render manager's uniform records: one for each of the default shader's 60 shaders (the material's found),
+    # two that are not the material's, and a table with no records in it (the original reads through null)
+    MGR + ['rtab 3c'] + ['runi %x %x' % (k, k) for k in range(0x3C)] + full(BOWA) + full(HOOK),
+    MGR + ['rtab 2', 'runi 0 0', 'runi 1 1'] + full(BOWA),
+    MGR + ['rtab 3'] + full(BOWA),
+]
+# ... no room in the heap for each block in turn (the states, the skeleton, the uniform records, the flags, the command
+# lists; some room left over at each step, so the outcomes are not in the blocks' order)
+OBJECT_CASES += [MGR + full(BOWA, fill=k) for k in (0x1B0, 0x480, 0x580, 0x590, 0x810, 0x830, 0x850)]
+HEAP = ('create_ reads its heap\'s vtable (0x0023400C) before the models, so 0x0016DAD0 always gets a heap and never '
+        'takes the current one')
+WITHIN = ('the flags\' counts (+0xB4, +0xBC) are the materials\' count, so a material\'s number is always below them; '
+          '0x0058BAF0 loops while the number is below the table\'s count (signed, 0x0058BB40), so its unsigned bound '
+          'checks always hold')
+GUARD = ('the static table\'s guard (0x00100174) answers 0 only when another thread built the table meanwhile; one '
+         'thread runs here')
+FIXED = ('each material\'s work arrays have a fixed size that is never 0 (0x0056613C, for three coordinate sets), so '
+         '0x00110710\'s answer and the words are never 0')
+OBJECT_WAIVE = ([(a, 'failed') for a in (0x0016DB28, 0x0016DBF0)] +
+                [(a, 'run') for b in (0x0016DB2C, 0x0016DBF4) for a in range(b, b + 12, 4)] +            # HEAP
+                [(0x0016E014, 'failed'), (0x0016E02C, 'failed'), (0x0058BB10, 'failed'), (0x0058BB14, 'held'),
+                 (0x0058BB2C, 'failed')] +                                                               # WITHIN
+                [(0x0016E134, 'held')] +                                                                 # GUARD
+                [(0x00566B80, 'held'), (0x00566BA8, 'held'), (0x00566BAC, 'held')])                      # FIXED
+
+
+@test('startup_bch_objects', sources=startup_run.SOURCES + ME)
+def bch_objects(c):
+    """A model file's objects (0x0016E460, read by 0x0016DAD0): the material states, the skeleton, each material's
+    uniform record, depth and alpha flags and command list, and the bounding box, compared byte for byte at create_'s
+    end (docs/bch.md, "The models' objects")."""
+    startup_run.run(c, 'startup_bch_objects', [(NORMAL, o) for o in OBJECT_CASES], waive=OBJECT_WAIVE,
+                    functions=OBJECT_FUNCTIONS)

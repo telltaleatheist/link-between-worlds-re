@@ -4,8 +4,9 @@ What the game does with a .bch file once it has read it: `BchResource::create_` 
 slot +0x18) places the file's parts, prepares the file and sets up its shaders (`0x003FCCF8`), binds its models'
 materials, sends the moved parts to VRAM, then makes an object for each model and animation. Ours is in
 `src/game/graphics/render_mgr.cpp` (`create_`, `place_`, `bindModels`) and `src/game/graphics/bch_file.cpp`
-(`prepareBch`, `setUpBch`, `relocateBch`, `setUpShaders`, `bindMaterials`, `findName`). The model and animation
-objects (`0x0016E460`, `0x0016DAD0`, `0x00133600`) are not ported: the program stops there, so a file with neither
+(`prepareBch`, `setUpBch`, `relocateBch`, `setUpShaders`, `bindMaterials`, `findName`); the models' objects in
+`src/game/graphics/bch_model.cpp` (`BchModel`) over NintendoWare's h3d model state in `src/game/sdk/h3d_model.cpp`.
+The animation objects (`0x00133600`) are not ported: the program stops there, so a file with none
 (the default shader, the LUT file) is created to its end, and the start-up goes on past the default shader's load
 (it stops at `0x00505134`, in `0x00505094`: the shader's uniform records and the LUT file's load are not ported). The renderer's own reader of the format, which leaves the file untouched, is
 `src/platform/assets/bch.h` (docs/texture-files.md). This page is about the game's loader, whose state is the
@@ -128,7 +129,39 @@ plain data, written into the file's bytes as the original writes them.
 When the file's parts moved to VRAM, each one with a size and both places (the commands, the data, its extension,
 block B) is sent there (`0x005FF314`) under the display state's lock. Then the resource gets an array for the models'
 objects (the contents' +4) and one for the animations' (+0x64, +0x70 and +0x7C added up), and makes the objects: a
-model's (0x104 bytes, `0x0016E460`) and an animation's (0x18 bytes, its six words 0, `0x00133600`), not ported.
+model's (0x104 bytes, `0x0016E460`, read by `0x0016DAD0`: below) and an animation's (0x18 bytes, its six words 0,
+`0x00133600`, not ported).
+
+## The models' objects (`0x0016E460`, `0x0016DAD0`)
+
+A model's object holds what the renderer needs of the model beside the file. `0x0016DAD0` reads the model's record
+into it, its blocks from the load's heap:
+
+- **The sizes** (`0x0056613C`, 24 words at +0x4C): the bytes of six blocks and each array's count and bytes in them,
+  from the record's materials (+0x38), bones (+0x74, with a third array for a model of kind 2, byte +1), a number of
+  bits (+0x80) and a table of 0x1C-byte records (+0x68, +0x6C). No model in the dump has records or no bits.
+- **Two sets of material states** (+0x0C and +0x18, `0x00566A28`): 0x154 bytes a material in one block, two work
+  arrays each in a second (16-byte aligned, a fixed size for three texture coordinate sets), each state filled from
+  its material (`0x00566508`): the parameters' flags and colors, the texture mappers' words, and for each of the
+  three textures its two command words and whether its format byte (+0x18) is 0xC. A state whose flags lack bit 0
+  has bit 8 cleared after.
+- **The skeleton** (+0x28, `0x00566350`): the bones' numbers, poses and inverse matrices in one block. Each pose
+  (`0x00566750`) is the bone's flags with bit 1 set, its scale and the rotation of its angles (radians, turned into
+  the sine table's units, reduced by 65536 until below it) moved by its translation; each inverse is the bone's
+  matrix inverted, when it can be.
+- **Each material's uniform record** (+0xAC, +0xB0, `0x0058BAF0`): the render manager's record whose shader is the
+  material's, or null.
+- **Two flags a material** (+0xB4 to +0xC0): whether its command list leaves depth writes off and turns the alpha
+  test on, read command by command (register 0x107's bit 12, 0x104's bit 0) until both registers were seen or the
+  list ends. Each command ends on 8 bytes from the list's start.
+- **Each material's command list** (+0xF8, +0xFC): its parameters' +0xD0 word.
+- **The bounding box** (+0xD0 to +0xF7): over each shape's user data named "OBBox" (a center, a 3x3 orientation, a
+  size), the unit cube's corners scaled, turned and moved, their least and greatest; the center between them and the
+  radius the largest half extent. A shape with no user data ends the walk; a model with no box keeps 0 and +/-FLT_MAX.
+
+The object also writes the file's h3d resource into the model's record (+0x90). Ours keeps the object's arrays in
+native types and the 3DS addresses of the work arrays beside them (#847). The h3d part (`0x0056613C` to `0x00566C0C`,
+`0x003FB500`) is NintendoWare's and has no game header (#898).
 
 ## The relocation (`0x003FCE5C`)
 
@@ -198,3 +231,11 @@ a material with no parameters or a LUT with no sampler (the relocation moved off
 table, an empty table (the LUT file's), a name tree whose root points at itself, and the fourth file from each
 place. `create_`'s end: the uploads (block B alone, each part with no room in VRAM), the heap with no room for a
 model's or an animation's object (`lfill`), and an animation in each list (SlitChangeFirst's moved to the third).
+
+`startup_bch_objects` (the same file) runs all of `create_` over model files with no animations (Bow, Hookshot,
+Heart, GtEvBoomerang, OreSword and Demo10 end at their animations' objects) and compares the models' objects byte
+for byte. The dump gives most paths; the rest are poked: a state's flags without bit 0, no materials, command lists
+of none, one, a cut-short and a misaligned command, both registers' bits, a bone moving, turned past 65536 units
+each way and with no inverse, no box, no user data (the relocation moved onto the record's +0x68 word, which then
+names two records), a box longest in its third axis, no shapes, no bits, a material with no parameters, the render
+manager's records for each of the default shader's shaders, and the heap with no room for each block in turn.

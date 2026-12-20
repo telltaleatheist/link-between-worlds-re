@@ -139,18 +139,6 @@ int32_t prepareBch(H3dResource* h3d, uint8_t* file, uint32_t fileSize, const Bch
 
 namespace {
 
-// A relocated pointer word of the file (the word at `at`, as 0x003FCE5C left it): where it points (a part and an
-// offset, the commands as read for type 3 once they moved), the host bytes there and how many bytes of the part
-// follow them. FIX (A): a word the relocation didn't make an address in main memory (not in the table, a GPU form, a
-// part in VRAM, past its part) is used by the original as an address the PC has nothing of (docs/fixes.md).
-struct BchTarget {
-    BchRef ref;
-    uint8_t* host = nullptr;
-    uint32_t room = 0;
-    const H3dResource* file = nullptr;   // the file the place is in
-    uint8_t place = 0;                   // where its bytes are: ref's section, or the commands as read (type 3)
-};
-
 // The place `to` in `h`'s file, its bytes held at `place` (one of the file's parts, or the commands as read).
 BchTarget placeAt(const H3dResource& h, uint8_t place, BchRef to, uint32_t faultAt) {
     const BchPlace& p = h.sections[place];
@@ -427,6 +415,19 @@ void writeTextureList(H3dResource& h, BchRef listAt, const nn::gr::UnitSet& set,
 
 }  // namespace
 
+bool bchIsSet(const H3dResource& h, BchRef at, uint32_t faultAt) { return isSet(h, at, faultAt); }
+
+BchTarget bchTarget(const H3dResource& h, BchRef at, uint32_t faultAt) { return target(h, at, faultAt); }
+
+const uint8_t* bchBytes(const H3dResource& h, BchRef at, uint32_t bytes, uint32_t faultAt) {
+    const uint8_t place =
+        at.section == kBchCommands && h.sections[kBchCommandsRead].isSet() ? kBchCommandsRead : at.section;
+    const BchTarget w = placeAt(h, place, at, faultAt);
+    if (w.room < bytes)
+        originalFaults(faultAt, "bytes of the file past the end of their part");
+    return w.host;
+}
+
 // 0x00564ABC. The tree's nodes (12 bytes: a bit's number, the left and right nodes' numbers, a name) are walked from
 // node 0's left while the bit numbers fall, by the name's bit (0 past its end); the entry is the node's number less
 // one, when the node's name is the one looked for. The bit numbers fall at each step, so the walk ends.
@@ -437,7 +438,12 @@ uint16_t findName(const H3dResource& h, uint32_t countAt, const char* name, uint
         originalFaults(0x00564AC0, "no contents: a section's name tree is read through null");
     if (le32(h.header + 0x20) < countAt + 8)
         originalFaults(0x00564AC0, "contents ending before a section's name tree: read past them");
-    const BchTarget tree = follow(h, {kBchContents, countAt + 4}, 0x00564ACC);
+    return findName(h, BchRef{kBchContents, countAt}, name, length);
+}
+
+uint16_t findName(const H3dResource& h, BchRef countAt, const char* name, uint32_t length) {
+    const uint8_t* const count = bchBytes(h, countAt, 8, 0x00564AC0);
+    const BchTarget tree = follow(h, plus(countAt, 4), 0x00564ACC);
     auto node = [&](uint32_t k) {
         if (uint64_t(k) * 12 + 12 > tree.room)
             originalFaults(0x00564AE4, "a name tree's node past the end of its part");
@@ -445,7 +451,7 @@ uint16_t findName(const H3dResource& h, uint32_t countAt, const char* name, uint
     };
     const uint8_t* const root = node(0);
     uint32_t k = le16(root + 4);
-    if (le16(h.contents.host + countAt) == 0)
+    if (le16(count) == 0)
         return 0xFFFF;
     const uint8_t* p = node(k);
     if (le32(root) > le32(p)) {

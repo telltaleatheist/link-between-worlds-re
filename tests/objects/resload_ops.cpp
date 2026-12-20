@@ -331,6 +331,7 @@ void writeResource(BlockImage& image, const sead::LoadedResource* r, bool copied
         listBchBlocks(image, *bch, nullptr);
         writeBchSetUp(image, *bch, bch->data);
         writeBchModels(image, *bch);
+        writeBchModelObjects(image, *bch);
     }
     if (ctpk)
         for (uint32_t i = 0; i < 4; ++i)
@@ -830,6 +831,7 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
                     .u32(0xE0, sead::Heap::address3dsOf(dynamic_cast<const void*>(bch->fallback)));
         }
         writeBchModels(image, *bch);
+        writeBchModelObjects(image, *bch);
         std::ostringstream out;
         image.print(out);
         blocks = out.str();

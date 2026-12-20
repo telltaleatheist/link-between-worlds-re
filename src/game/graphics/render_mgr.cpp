@@ -1,6 +1,8 @@
 // The render task's manager (render_mgr.h), decompiled by hand.
 #include "game/graphics/render_mgr.h"
 
+#include "game/graphics/bch_model.h"
+
 #include <cstring>
 #include <new>
 
@@ -113,9 +115,15 @@ void BchResource::create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
         models.allocBuffer(int32_t(modelCount), heap, 4);   // 0x0010B380
     if (animationCount)
         animations.allocBuffer(int32_t(animationCount), heap, 4);
-    if (modelCount) {
-        void* block = sead::allocFromHeap(0x104, heap, 4, 0x104);   // 0x0010CF28
-        notPorted(block ? 0x0016E460 : 0x0016DAD0);   // the model's object made, then read from the file
+    for (uint32_t i = 0; i < modelCount; ++i) {
+        // FIX (A): no room for the object: the original reads the model into address 0 (docs/fixes.md).
+        BchModel* const model = game_new_in<BchModel>(heap, 4);   // 0x0010CF28, 0x0016E460
+        const BchRef record = bchTarget(*h3d, bchEntryAt(*h3d, 0, i, 0x00234598), 0x0023459C).ref;
+        if (!model)
+            originalFaults(0x0016DAEC, "no room for a model's object: the model read into address 0");
+        model->load(heap, this, h3d, record);   // 0x0016DAD0
+        if (models.ptrNum < models.ptrNumMax)
+            models.ptrs[models.ptrNum++] = model;
     }
     if (animationCount) {
         // the first animation's pointer: the first skeletal one's (+0x60), else the first material one's (+0x6C),
