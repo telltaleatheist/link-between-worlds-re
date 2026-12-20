@@ -117,6 +117,8 @@ static void commands(Call& c, std::vector<uint8_t>& out, F build) {
     c.r[0] = uint32_t(n);
 }
 
+#include "../leaf/link_buttons_cli.h"
+
 static std::map<std::string, std::function<void(Call&)>> table() {
     std::map<std::string, std::function<void(Call&)>> t;
     t["busy_wait_countdown"] = [](Call& c) { c.r[0] = (uint32_t)busy_wait_countdown((int32_t)c.i[0]); };
@@ -402,6 +404,7 @@ static std::map<std::string, std::function<void(Call&)>> table() {
         std::memcpy(c.p(0), &v, sizeof v);
     };
     t["game_sin_cos"] = [](Call& c) { albw_crt::game_sin_cos(c.F(0), c.P(0), c.P(1)); };
+    link_buttons::add<Call>(t, g_sincos);   // the Link button and gauge checks, button_<name>
     return t;
 }
 

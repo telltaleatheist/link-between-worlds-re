@@ -502,7 +502,8 @@ clear +0xC9, run 0x002919DC and ask 0x31 ShieldUp.
 Each button's check is the original's 0x0054CE64 with the item's number (bit 0x10 of the pressed word for the item in
 slot 1, 8 for slot 2), one function per item; the host has one method per check, named by the item (`item2Pressed`
 for 0x0054CD04, and so on), and the ten checks of the Player's +0x5F8 (`item2Ready` and the rest) are ten functions
-with the same code: its +0x10, a float, at least 0.0. The test host maps each method to its address.
+with the same code: its +0x10, a float, at least 0.0. All are ported (below, "The button checks"); the test host maps
+each method to its address.
 
 The buttons, in order: 0x0054CD04 (2), 0x0054CD30 (8), 0x0054CC78 (7), 0x0054CC00 (9), 0x0054CE94 (3), 0x0054CA88
 (4), 0x0054CF70 (5), 0x0054CB88 (6), 0x0054CCA4 (10), 0x0054CE38 (11), 0x0054CFC8 (12), 0x0054CF9C (13), 0x0054D020
@@ -620,6 +621,49 @@ with ours by region, through `interact M`; block coverage on the original's side
 of the seven functions and all 26 jump-table targets. The 7 not reached are the two type objects' first making (3)
 and 0x00553720's paths for the flag bits 1, 2, 4 and 0x20, which no row of the table has (4).
 
+### The button checks (ALBW-243)
+
+0x0054C970 to 0x0054D12C (but 0x0054C998, upstream's, and 0x0054D04C) and the gauge's checks 0x005462AC to
+0x0054640C, in `src/game/player/player_buttons`. The +0x5FC part's +0x14 is a sead::ControllerBase: the part's
+constructor stores the input singleton's +0x340, the third controller wrapper's +0x10, which is where sead puts a
+wrapper's base after its addon's vtable and list node; the checks read its +0x00 (padTrig, pressed this frame) and
++0x10C (padHold), as sead names them.
+
+- **An item's button** (0x0054CE64): 0x10 when the item is the Player's +0x6A5 (a signed byte), else 8 when it is
+  his +0x6B1, else none. Each "pressed" check is that bit in padTrig, one function per item; the bottles' (0x0054CCD0)
+  is item 0x12 plus the bottle, cut to a signed byte.
+- **Let go** (`item4Up` to `item11Up`: 0x0054CA3C, CF24, CD88, CC2C, CAB4, CBB4, CEC0, CDD4): the item has a bit, the
+  bit is not in padHold, and the engine's +0x23 ([0x00712468]) is clear; for 10 and 11 the object at 0x0070B728 must
+  also be busy with nothing (+0x44 null). "Let go" is from the code: the bit not held. 0x0054CFF4 is the hammer's
+  button held.
+- **Fixed bits:** 0x0054C970 and 0x0054C984 padHold's and padTrig's 0x2000; 0x0054C9CC padHold with 0x4000 and not
+  0x2000; 0x0054C9F0 padTrig with 0x10, 8 or 2; 0x0054D108 and 0x0054D11C padTrig's 8 and 0x10.
+- **0x0054CA0C** tests padTrig against item 1's bit with 0x4000 added. It adds with an `orrs`, whose result is never
+  zero, so its "item 1 has no button" exit (0x0054CA20, 0x0054CA24) never runs: 0x4000 pressed counts whether item 1
+  is in a slot or not.
+- **0x0054CB00** (only 0x005466E8 calls it): without padTrig's 2, the fallback way and -1. With it, 0 and the
+  fallback, or, when the Player's +0x5B0 is 1.0 as a word and the part's +0x24 above 0 (a NaN is not), the part's +0x2C
+  plus the word at 0x00710DBC.
+- **The gauge:** eleven functions, the +0x5F8 part's +0x10 at least 0.0 (-0.0 is, a NaN is not); 0x0054636C is called
+  only by 0x003ABB24, which item's it is not checked. 0x005462EC (above 0.0) was ported with kind 0 (`aboveZero`).
+
+Which item is which number, from the kinds that check them: 3 the boomerang, 4 the bow, 6 the hammer (0x00346E10), 7
+the Sand Rod, 8 the Fire Rod, 9 the Ice Rod, 10 the Tornado Rod (0x003668D0), 11 the hookshot (0x003778BC).
+
+`StateMachineButtons` (src/game/player/state_machine_buttons) is the state machine's host as the game has it for
+these: each button and gauge method calls its port, and the game's host derives from it. The Link tests' host derives
+from StateMachineHost and keeps answering in their place, mapped to the original's functions.
+
+0x0054D04C is not a button check, though it sits among them: from a vector of two floats it writes a length (0 while
+its object's +0x18 is set; else the vector's length cut to 1.0, scaled by (+0x20 - +0x1C) / +0x20 when +0x1C is set
+and not above +0x20), a way (0x004904CC's answer plus a quarter turn) and that way plus [0x00708998]'s +0x18's
++0x1A8. Only 0x0031E324, beside the sword's kind, calls it; it is left for that code's story.
+
+**The tests** (test_link_buttons.py, leaf_cli's `button_<name>`): each check as the original's code in Unicorn and as
+ours, on the same part and a state (padTrig, padHold, the two slots, the engine's +0x23, [0x0070B728]'s +0x44, the
+word at 0x00710DBC, the Player's +0x5B0) written at fixed places on the original's side. Every instruction and both
+outcomes of every condition of the 45 functions are reached, but 0x0054CA0C's two above, which cannot run.
+
 ### The item kinds (ALBW-232)
 
 Six kinds, each a waiting state and a shot, in `src/game/player/action_items`: the shield (kind 3), the Fire Rod (4),
@@ -662,9 +706,8 @@ initializers leave them. Coverage on the original's side, measured once over the
   0x00552FC0 stand for.
 - The halfword at +2 of a state's row.
 - What +0x1C and +0x20 of an action are for (0x002927A0 calls +0x20 before asking for a damage state), and who calls +0x18.
-- What 0x0052E5E4's rows at the Player's +0x694 hold (an item's number at +5 of each, by the code), what 0x0054CE64's
-  bits and the input's +0x10C word mean for a button (the second checks, 0x0054CA3C, 0x0054CAB4, 0x0054CBB4 and
-  0x0054CC2C, are called "let go" here and named itemNUp in the host, from how the kinds use them: not checked), and what the Player's +0x440 to +0x458 stand for (the item kinds
-  compare them with 3, and +0x440 with 1); what 0x0018B874, 0x004E2880, 0x00148724 and 0x0051E5F8 do.
+- What 0x0052E5E4's rows at the Player's +0x694 hold (an item's number at +5 of each, by the code), which of the 3DS's
+  buttons the pad bits 0x10, 8, 2, 0x2000 and 0x4000 are, and what the Player's +0x440 to +0x458 stand for (the item
+  kinds compare them with 3, and +0x440 with 1); what 0x0018B874, 0x004E2880, 0x00148724 and 0x0051E5F8 do.
 - Whether anything outside 0x002927A0 and the actions asks for a state change (0x002D55D0's callers are not counted).
 - Which of the 178 states the game ever enters.

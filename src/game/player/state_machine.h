@@ -235,8 +235,7 @@ public:
     virtual void call28D700(AnimChannel* channel, float a, float b) = 0;                // 0x0028D700
     virtual void call29218C(StateMachine* machine, int32_t a, uint32_t b, int32_t zero, int32_t zero2) = 0;   // 0x0029218C
     // Kind 0's frame.
-    // The +0x5FC part's checks that take only the part. Each itemNPressed is the original's check of item N's button
-    // (0x0054CE64 with N: bit 0x10 for the item in slot 1, 8 for slot 2, against the pressed word).
+    // The +0x5FC part's checks (src/game/player/player_buttons.h; StateMachineButtons maps each to its port).
     virtual int32_t dashPressed(PlayerPart5FC* part) = 0;                                         // 0x0054C984
     virtual int32_t item10Pressed(PlayerPart5FC* part) = 0;                                       // 0x0054CCA4
     virtual int32_t item11Pressed(PlayerPart5FC* part) = 0;                                       // 0x0054CE38
@@ -258,11 +257,11 @@ public:
     virtual int32_t slot1Pressed(PlayerPart5FC* part) = 0;                                        // 0x0054D11C
     virtual int32_t slot2Pressed(PlayerPart5FC* part) = 0;                                        // 0x0054D108
     virtual int32_t slotOrBit1Pressed(PlayerPart5FC* part) = 0;                                   // 0x0054C9F0
-    virtual int32_t call54CCD0(PlayerPart5FC* part, int32_t bottle) = 0;                // 0x0054CCD0
+    virtual int32_t bottlePressed(PlayerPart5FC* part, int32_t bottle) = 0;             // 0x0054CCD0
     virtual uint32_t call54C998(PlayerPart5FC* part, uint32_t angle) = 0;              // 0x0054C998
     virtual uint32_t inputWord(void* input) = 0;   // the word at the +0x5FC part's +0x14 object's +0x00
     virtual PlayerItem* item(Player* player, int32_t number) = 0;                       // 0x001DDAF0
-    // The checks of the Player's +0x5F8 for item N: ten functions with the same code (its +0x10, a float, at least 0.0).
+    // The checks of the Player's +0x5F8 for item N (player_buttons.h; StateMachineButtons maps each to its port).
     virtual int32_t item10Ready(PlayerPart5F8* m5F8) = 0;                                            // 0x0054632C
     virtual int32_t item11Ready(PlayerPart5F8* m5F8) = 0;                                            // 0x005463CC
     virtual int32_t item2Ready(PlayerPart5F8* m5F8) = 0;                                             // 0x005462AC
@@ -327,8 +326,7 @@ public:
     virtual void call18B874(float* position, const float* v, uint32_t angle, int32_t strong, uint32_t id) = 0;
     // 0x004E2880 on the bow's +0x24: an arrow along `angle`
     virtual void call4E2880(FoundActor* bow, uint32_t angle, int32_t zero, int32_t zero2, int32_t minus1, float f) = 0;
-    // The item buttons' second checks: 0x0054CE64 with the item's number answers a bit that is clear in the input's
-    // +0x10C word, and [0x00712468]'s +0x23 is clear. "Up" (let go) is from how the item kinds use them: not checked.
+    // The item buttons let go (player_buttons.h; StateMachineButtons maps each to its port).
     virtual int32_t item4Up(PlayerPart5FC* part) = 0;                                   // 0x0054CA3C
     virtual int32_t item7Up(PlayerPart5FC* part) = 0;                                   // 0x0054CC2C
     virtual int32_t item8Up(PlayerPart5FC* part) = 0;                                   // 0x0054CAB4

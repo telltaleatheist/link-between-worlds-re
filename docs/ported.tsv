@@ -3877,3 +3877,48 @@ address	status	ported_where	reaching_tests	story	note
 001488B8	full	src/game/player/action_items.cpp albw::player::raiseSand	link_items_sand	ALBW-232	hand port beside upstream's matched source, through the state machine's host
 002DFF7C	full	src/game/player/action_items.cpp albw::player::clearActorSpawn	link_items_boomerang, link_items_ice	ALBW-232	on the native ActorSpawn: its members, every other byte checked zero on the original's side
 0051D134	full	src/game/common/float_leaves.cpp albw::round_angle	hand_round_angle_51d134, link_items_bow	ALBW-232	hand port beside upstream's matched source; every instruction and both ways of every condition, a step that cuts to 0 included
+0054CE64	full	src/game/player/player_buttons.cpp albw::player::itemButton	link_buttons_item	ALBW-243	
+0054CD04	full	src/game/player/player_buttons.cpp albw::player::item2Pressed	link_buttons_pressed	ALBW-243	
+0054CE94	full	src/game/player/player_buttons.cpp albw::player::item3Pressed	link_buttons_pressed	ALBW-243	
+0054CA88	full	src/game/player/player_buttons.cpp albw::player::item4Pressed	link_buttons_pressed	ALBW-243	
+0054CF70	full	src/game/player/player_buttons.cpp albw::player::item5Pressed	link_buttons_pressed	ALBW-243	
+0054CB88	full	src/game/player/player_buttons.cpp albw::player::item6Pressed	link_buttons_pressed	ALBW-243	
+0054CC78	full	src/game/player/player_buttons.cpp albw::player::item7Pressed	link_buttons_pressed	ALBW-243	
+0054CD30	full	src/game/player/player_buttons.cpp albw::player::item8Pressed	link_buttons_pressed	ALBW-243	
+0054CC00	full	src/game/player/player_buttons.cpp albw::player::item9Pressed	link_buttons_pressed	ALBW-243	
+0054CCA4	full	src/game/player/player_buttons.cpp albw::player::item10Pressed	link_buttons_pressed	ALBW-243	
+0054CE38	full	src/game/player/player_buttons.cpp albw::player::item11Pressed	link_buttons_pressed	ALBW-243	
+0054CFC8	full	src/game/player/player_buttons.cpp albw::player::item12Pressed	link_buttons_pressed	ALBW-243	
+0054CF9C	full	src/game/player/player_buttons.cpp albw::player::item13Pressed	link_buttons_pressed	ALBW-243	
+0054D020	full	src/game/player/player_buttons.cpp albw::player::item14Pressed	link_buttons_pressed	ALBW-243	
+0054CB5C	full	src/game/player/player_buttons.cpp albw::player::item16Pressed	link_buttons_pressed	ALBW-243	
+0054CD5C	full	src/game/player/player_buttons.cpp albw::player::item17Pressed	link_buttons_pressed	ALBW-243	
+0054CCD0	full	src/game/player/player_buttons.cpp albw::player::bottlePressed	link_buttons_pressed	ALBW-243	
+0054CA0C	full	src/game/player/player_buttons.cpp albw::player::item1OrBit14Pressed	link_buttons_pressed	ALBW-243	its exit for no button (0x0054CA20, 0x0054CA24) cannot run: the orrs before it never gives zero
+0054CA3C	full	src/game/player/player_buttons.cpp albw::player::item4Up	link_buttons_up	ALBW-243	
+0054CF24	full	src/game/player/player_buttons.cpp albw::player::item5Up	link_buttons_up	ALBW-243	
+0054CD88	full	src/game/player/player_buttons.cpp albw::player::item6Up	link_buttons_up	ALBW-243	
+0054CC2C	full	src/game/player/player_buttons.cpp albw::player::item7Up	link_buttons_up	ALBW-243	
+0054CAB4	full	src/game/player/player_buttons.cpp albw::player::item8Up	link_buttons_up	ALBW-243	
+0054CBB4	full	src/game/player/player_buttons.cpp albw::player::item9Up	link_buttons_up	ALBW-243	
+0054CEC0	full	src/game/player/player_buttons.cpp albw::player::item10Up	link_buttons_up	ALBW-243	
+0054CDD4	full	src/game/player/player_buttons.cpp albw::player::item11Up	link_buttons_up	ALBW-243	
+0054CFF4	full	src/game/player/player_buttons.cpp albw::player::item6Held	link_buttons_up	ALBW-243	
+0054C970	full	src/game/player/player_buttons.cpp albw::player::dashHeld	link_buttons_fixed	ALBW-243	
+0054C984	full	src/game/player/player_buttons.cpp albw::player::dashPressed	link_buttons_fixed	ALBW-243	
+0054C9CC	full	src/game/player/player_buttons.cpp albw::player::shieldPressed	link_buttons_fixed	ALBW-243	
+0054C9F0	full	src/game/player/player_buttons.cpp albw::player::slotOrBit1Pressed	link_buttons_fixed	ALBW-243	
+0054D108	full	src/game/player/player_buttons.cpp albw::player::slot2Pressed	link_buttons_fixed	ALBW-243	
+0054D11C	full	src/game/player/player_buttons.cpp albw::player::slot1Pressed	link_buttons_fixed	ALBW-243	
+0054CB00	full	src/game/player/player_buttons.cpp albw::player::bit1PressedWay	link_buttons_way	ALBW-243	given the Player where the original is given his +0x5AC (the action's +0x40, its only caller's) and reads +4
+005462AC	full	src/game/player/player_buttons.cpp albw::player::item2Ready	link_buttons_gauge	ALBW-243	
+005462CC	full	src/game/player/player_buttons.cpp albw::player::item6Ready	link_buttons_gauge	ALBW-243	
+0054630C	full	src/game/player/player_buttons.cpp albw::player::item4Ready	link_buttons_gauge	ALBW-243	
+0054632C	full	src/game/player/player_buttons.cpp albw::player::item10Ready	link_buttons_gauge	ALBW-243	
+0054634C	full	src/game/player/player_buttons.cpp albw::player::item8Ready	link_buttons_gauge	ALBW-243	
+0054636C	full	src/game/player/player_buttons.cpp albw::player::gaugeReady36C	link_buttons_gauge	ALBW-243	
+0054638C	full	src/game/player/player_buttons.cpp albw::player::item9Ready	link_buttons_gauge	ALBW-243	
+005463AC	full	src/game/player/player_buttons.cpp albw::player::item7Ready	link_buttons_gauge	ALBW-243	
+005463CC	full	src/game/player/player_buttons.cpp albw::player::item11Ready	link_buttons_gauge	ALBW-243	
+005463EC	full	src/game/player/player_buttons.cpp albw::player::item3Ready	link_buttons_gauge	ALBW-243	
+0054640C	full	src/game/player/player_buttons.cpp albw::player::item5Ready	link_buttons_gauge	ALBW-243	

@@ -19588,18 +19588,18 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00546244	20	honest	src/work7/gpt21/func_00546244.cpp	unknown	no evidence				layout		
 00546258	12	honest	src/work8/auto/var/v_00546258_from_0053ED30.cpp	game-ui	callers: all 2 callers are game-ui				layout		00546264
 00546264	72	honest	src/work8/lead/matched_1020/00546264_replace_searcher.cpp	unknown	no evidence				free		
-005462AC	32	honest	src/work7/gpt21/func_005462AC.cpp	unknown	no evidence				free		
-005462CC	32	honest	src/work7/gpt21/func_005462CC.cpp	unknown	no evidence				free		
+005462AC	32	honest	src/work7/gpt21/func_005462AC.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item2Ready	link_buttons_gauge		free		
+005462CC	32	honest	src/work7/gpt21/func_005462CC.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item6Ready	link_buttons_gauge		free		
 005462EC	32	honest	src/work7/gpt21/func_005462EC.cpp	unknown	no evidence	src/game/player/action_wait.cpp albw::player::aboveZero	link_wait_act_button		free		
-0054630C	32	honest	src/work7/gpt21/func_0054630C.cpp	unknown	no evidence				free		
-0054632C	32	honest	src/work7/gpt21/func_0054632C.cpp	unknown	no evidence				free		
-0054634C	32	honest	src/work7/gpt21/func_0054634C.cpp	unknown	no evidence				free		
-0054636C	32	honest	src/work7/gpt21/func_0054636C.cpp	unknown	no evidence				free		
-0054638C	32	honest	src/work7/gpt21/func_0054638C.cpp	unknown	no evidence				free		
-005463AC	32	honest	src/work7/gpt21/func_005463AC.cpp	unknown	no evidence				free		
-005463CC	32	honest	src/work7/gpt21/func_005463CC.cpp	unknown	no evidence				free		
-005463EC	32	honest	src/work7/gpt21/func_005463EC.cpp	unknown	no evidence				free		
-0054640C	32	honest	src/work7/gpt21/func_0054640C.cpp	unknown	no evidence				free		
+0054630C	32	honest	src/work7/gpt21/func_0054630C.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item4Ready	link_buttons_gauge		free		
+0054632C	32	honest	src/work7/gpt21/func_0054632C.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item10Ready	link_buttons_gauge		free		
+0054634C	32	honest	src/work7/gpt21/func_0054634C.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item8Ready	link_buttons_gauge		free		
+0054636C	32	honest	src/work7/gpt21/func_0054636C.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::gaugeReady36C	link_buttons_gauge		free		
+0054638C	32	honest	src/work7/gpt21/func_0054638C.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item9Ready	link_buttons_gauge		free		
+005463AC	32	honest	src/work7/gpt21/func_005463AC.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item7Ready	link_buttons_gauge		free		
+005463CC	32	honest	src/work7/gpt21/func_005463CC.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item11Ready	link_buttons_gauge		free		
+005463EC	32	honest	src/work7/gpt21/func_005463EC.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item3Ready	link_buttons_gauge		free		
+0054640C	32	honest	src/work7/gpt21/func_0054640C.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item5Ready	link_buttons_gauge		free		
 0054642C	92	honest	src/work8/lead/matched_1020/0054642C.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot::isType	link_slots_joint,link_slots_levels,link_slots_arrow,link_slots_anim,link_slots_hook,link_slots_two_sets		free		
 00546488	12	honest	src/work5/templater/gen/func_00546488.cpp	unknown	no evidence				layout		
 00546494	72	honest	src/work8/lead/matched_1020/00546494_replace_pragma1126.c	unknown	no evidence				layout		
@@ -19753,42 +19753,42 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0054C74C	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 0054C850	28	honest	src/work7/gpt21/func_0054C850.cpp	unknown	no evidence				layout		
 0054C86C	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
-0054C970	20	honest	src/work7/gpt21/func_0054C970.cpp	unknown	no evidence				layout		
-0054C984	20	honest	src/work7/gpt21/func_0054C984.cpp	unknown	no evidence				layout		
+0054C970	20	honest	src/work7/gpt21/func_0054C970.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::dashHeld	link_buttons_fixed		layout		
+0054C984	20	honest	src/work7/gpt21/func_0054C984.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::dashPressed	link_buttons_fixed		layout		
 0054C998	52	honest	src/work7/gpt21/func_0054C998.cpp	unknown	no evidence	src/work7/gpt21/func_0054C998.cpp (upstream source, built natively)	upstream_player_5		free		
-0054C9CC	36	honest	src/work7/gpt29/func_0054C9CC.cpp	unknown	no evidence				layout		
-0054C9F0	28	honest	src/work7/gpt21/func_0054C9F0.cpp	unknown	no evidence				layout		
-0054CA0C	48	honest	src/work7/gpt21/func_0054CA0C.cpp	unknown	no evidence				layout		
-0054CA3C	76	honest	src/work7/ds7/gen_54c_54CA3C.cpp	unknown	no evidence				layout		
-0054CA88	44	honest	src/work7/gpt21/func_0054CA88.cpp	unknown	no evidence				layout		
-0054CAB4	76	honest	src/work7/ds7/gen_54c_54CAB4.cpp	unknown	no evidence				layout		
-0054CB00	92	honest	src/work8/H10/func_0054CB00.cpp	unknown	no evidence				layout		
-0054CB5C	44	honest	src/work7/gpt29/func_0054CB5C.cpp	unknown	no evidence				layout		
-0054CB88	44	honest	src/work7/gpt21/func_0054CB88.cpp	unknown	no evidence				layout		
-0054CBB4	76	honest	src/work7/ds7/gen_54c_54CBB4.cpp	unknown	no evidence				layout		
-0054CC00	44	honest	src/work7/gpt21/func_0054CC00.cpp	unknown	no evidence				layout		
-0054CC2C	76	honest	src/work7/ds7/gen_54c_54CC2C.cpp	unknown	no evidence				layout		
-0054CC78	44	honest	src/work7/gpt21/func_0054CC78.cpp	unknown	no evidence				layout		
-0054CCA4	44	honest	src/work7/gpt21/func_0054CCA4.cpp	unknown	no evidence				layout		
-0054CCD0	52	honest	src/work7/gpt29/func_0054CCD0.cpp	unknown	no evidence				layout		
-0054CD04	44	honest	src/work7/gpt21/func_0054CD04.cpp	unknown	no evidence				layout		
-0054CD30	44	honest	src/work7/gpt21/func_0054CD30.cpp	unknown	no evidence				layout		
-0054CD5C	44	honest	src/work7/gpt21/func_0054CD5C.cpp	unknown	no evidence				layout		
-0054CD88	76	honest	src/work7/ds7/gen_54c_54CD88.cpp	unknown	no evidence				layout		
-0054CDD4	100	honest	src/work8/lead/matched_1020/0054CDD4.cpp	unknown	no evidence				layout		
-0054CE38	44	honest	src/work7/gpt21/func_0054CE38.cpp	player	callers: all 2 callers are player				layout		
-0054CE64	48	honest	src/work7/gpt21/func_0054CE64.cpp	unknown	no evidence				layout		
-0054CE94	44	honest	src/work7/gpt21/func_0054CE94.cpp	player	callers: all 2 callers are player				layout		
-0054CEC0	100	honest	src/work8/lead/matched_1020/0054CEC0.cpp	unknown	no evidence				layout		
-0054CF24	76	honest	src/work7/ds7/gen_54c_54CF24.cpp	unknown	no evidence				layout		
-0054CF70	44	honest	src/work7/gpt21/func_0054CF70.cpp	unknown	no evidence				layout		
-0054CF9C	44	honest	src/work7/gpt21/func_0054CF9C.cpp	unknown	no evidence				layout		
-0054CFC8	44	honest	src/work7/gpt21/func_0054CFC8.cpp	unknown	no evidence				layout		
-0054CFF4	44	honest	src/work7/gpt21/func_0054CFF4.cpp	unknown	no evidence				layout		
-0054D020	44	honest	src/work7/gpt21/func_0054D020.cpp	unknown	no evidence				layout		
+0054C9CC	36	honest	src/work7/gpt29/func_0054C9CC.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::shieldPressed	link_buttons_fixed		layout		
+0054C9F0	28	honest	src/work7/gpt21/func_0054C9F0.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::slotOrBit1Pressed	link_buttons_fixed		layout		
+0054CA0C	48	honest	src/work7/gpt21/func_0054CA0C.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item1OrBit14Pressed	link_buttons_pressed		layout		
+0054CA3C	76	honest	src/work7/ds7/gen_54c_54CA3C.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item4Up	link_buttons_up		layout		
+0054CA88	44	honest	src/work7/gpt21/func_0054CA88.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item4Pressed	link_buttons_pressed		layout		
+0054CAB4	76	honest	src/work7/ds7/gen_54c_54CAB4.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item8Up	link_buttons_up		layout		
+0054CB00	92	honest	src/work8/H10/func_0054CB00.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::bit1PressedWay	link_buttons_way		layout		
+0054CB5C	44	honest	src/work7/gpt29/func_0054CB5C.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item16Pressed	link_buttons_pressed		layout		
+0054CB88	44	honest	src/work7/gpt21/func_0054CB88.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item6Pressed	link_buttons_pressed		layout		
+0054CBB4	76	honest	src/work7/ds7/gen_54c_54CBB4.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item9Up	link_buttons_up		layout		
+0054CC00	44	honest	src/work7/gpt21/func_0054CC00.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item9Pressed	link_buttons_pressed		layout		
+0054CC2C	76	honest	src/work7/ds7/gen_54c_54CC2C.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item7Up	link_buttons_up		layout		
+0054CC78	44	honest	src/work7/gpt21/func_0054CC78.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item7Pressed	link_buttons_pressed		layout		
+0054CCA4	44	honest	src/work7/gpt21/func_0054CCA4.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item10Pressed	link_buttons_pressed		layout		
+0054CCD0	52	honest	src/work7/gpt29/func_0054CCD0.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::bottlePressed	link_buttons_pressed		layout		
+0054CD04	44	honest	src/work7/gpt21/func_0054CD04.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item2Pressed	link_buttons_pressed		layout		
+0054CD30	44	honest	src/work7/gpt21/func_0054CD30.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item8Pressed	link_buttons_pressed		layout		
+0054CD5C	44	honest	src/work7/gpt21/func_0054CD5C.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item17Pressed	link_buttons_pressed		layout		
+0054CD88	76	honest	src/work7/ds7/gen_54c_54CD88.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item6Up	link_buttons_up		layout		
+0054CDD4	100	honest	src/work8/lead/matched_1020/0054CDD4.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item11Up	link_buttons_up		layout		
+0054CE38	44	honest	src/work7/gpt21/func_0054CE38.cpp	player	callers: all 2 callers are player	src/game/player/player_buttons.cpp albw::player::item11Pressed	link_buttons_pressed		layout		
+0054CE64	48	honest	src/work7/gpt21/func_0054CE64.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::itemButton	link_buttons_item		layout		
+0054CE94	44	honest	src/work7/gpt21/func_0054CE94.cpp	player	callers: all 2 callers are player	src/game/player/player_buttons.cpp albw::player::item3Pressed	link_buttons_pressed		layout		
+0054CEC0	100	honest	src/work8/lead/matched_1020/0054CEC0.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item10Up	link_buttons_up		layout		
+0054CF24	76	honest	src/work7/ds7/gen_54c_54CF24.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item5Up	link_buttons_up		layout		
+0054CF70	44	honest	src/work7/gpt21/func_0054CF70.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item5Pressed	link_buttons_pressed		layout		
+0054CF9C	44	honest	src/work7/gpt21/func_0054CF9C.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item13Pressed	link_buttons_pressed		layout		
+0054CFC8	44	honest	src/work7/gpt21/func_0054CFC8.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item12Pressed	link_buttons_pressed		layout		
+0054CFF4	44	honest	src/work7/gpt21/func_0054CFF4.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item6Held	link_buttons_up		layout		
+0054D020	44	honest	src/work7/gpt21/func_0054D020.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item14Pressed	link_buttons_pressed		layout		
 0054D04C	188	unmatched		unknown	no evidence						
-0054D108	20	honest	src/work7/gpt21/func_0054D108.cpp	unknown	no evidence				layout		
-0054D11C	20	honest	src/work7/gpt21/func_0054D11C.cpp	unknown	no evidence				layout		
+0054D108	20	honest	src/work7/gpt21/func_0054D108.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::slot2Pressed	link_buttons_fixed		layout		
+0054D11C	20	honest	src/work7/gpt21/func_0054D11C.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::slot1Pressed	link_buttons_fixed		layout		
 0054D130	64	unmatched		player	vtable: 2 labelled in its table(s) agree						
 0054D170	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
 0054D224	28	honest	src/work7/gpt21/func_0054D224.cpp	unknown	no evidence	src/work7/gpt21/func_0054D224.cpp (upstream source, built natively)	upstream_unknown_16		free		

@@ -690,7 +690,7 @@ public:
     int32_t slot1Pressed(PlayerPart5FC* part) override { return word("in54D11C", S{w.name(part)}); }
     int32_t slot2Pressed(PlayerPart5FC* part) override { return word("in54D108", S{w.name(part)}); }
     int32_t slotOrBit1Pressed(PlayerPart5FC* part) override { return word("in54C9F0", S{w.name(part)}); }
-    int32_t call54CCD0(PlayerPart5FC* part, int32_t bottle) override {
+    int32_t bottlePressed(PlayerPart5FC* part, int32_t bottle) override {
         return word("in54CCD0", S{w.name(part), World::hex(uint32_t(bottle))});
     }
     uint32_t call54C998(PlayerPart5FC* part, uint32_t angle) override {

@@ -622,7 +622,7 @@ bool WaitAction::items() {
         }
     }
     for (int i = 0; i < 5; ++i) {
-        if (host.call54CCD0(m48, i) == 0)
+        if (host.bottlePressed(m48, i) == 0)
             continue;
         if (bottleNG[i]) {
             no();
