@@ -262,4 +262,26 @@ void mem_clr(void* dst, uint32_t count) {
         p[i] = 0;
 }
 
+// 0x001163A0 with dst 0: dst is word aligned, so no leading bytes. The branches follow the flags its shifts set.
+uint32_t memcpy_null_store_pc(uint32_t src, uint32_t count) {
+    if (count <= 3) {
+        if (count & 2)
+            return 0x00116418;
+        return (count & 1) ? 0x00116420 : 0;
+    }
+    if (src & 3)
+        return count >= 8 ? 0x001163F0 : 0x00116400;
+    if (count >= 32)
+        return 0x00110D5C;
+    if (count & 16)
+        return 0x00110D80;
+    if (count & 8)
+        return 0x00110D88;
+    if (count & 4)
+        return 0x00110D98;
+    if (count & 2)
+        return 0x00110DAC;
+    return (count & 1) ? 0x00110DB0 : 0;
+}
+
 }  // namespace albw

@@ -2232,7 +2232,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00132784	560	unmatched		unknown	no evidence						
 001329B4	16	honest	src/work5/templater/gen/func_001329B4.cpp	unknown	no evidence	src/work5/templater/gen/func_001329B4.cpp (upstream source, built natively)	upstream_unknown_1		free		
 001329C4	92	honest	src/work8/lead/matched_1020/001329C4_replace_arity2.cpp	unknown	no evidence				layout		
-00132A20	2544	unmatched		unknown	no evidence						
+00132A20	2544	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::RenderSingleton, RenderSingleton::tail	startup_render_singleton				
 00133410	92	honest	src/work7/ds1/func_00133410.cpp	unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::destroy	-		layout		
 0013346C	164	unmatched		unknown	no evidence						
 00133510	240	unmatched		enemies	callers: all 2 callers are enemies						
@@ -8957,7 +8957,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002E2EDC	68	honest	src/work7/ds7/hid/auto_002e2edc_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_002e2edc_0.cpp (upstream source, built natively)	upstream_unknown_8		free		
 002E2F20	88	honest	src/work8/lead/matched_1020/002E2F20.cpp	unknown	no evidence				layout		
 002E2F78	868	unmatched		unknown	no evidence	src/game/effect/effect_holder.cpp EffectHolder::setUp	startup_effect_holder				
-002E32DC	440	unmatched		unknown	no evidence						
+002E32DC	440	unmatched		unknown	no evidence	src/game/effect/effect_holder.cpp EffectHolder::start	startup_render_setup				
 002E3494	372	unmatched		unknown	no evidence						
 002E3608	20	honest	src/work7/gpt17/func_002E3608.cpp	unknown	no evidence	src/work7/gpt17/func_002E3608.cpp (upstream source, built natively)	upstream_unknown_8		free		
 002E361C	708	unmatched		unknown	no evidence						
@@ -12507,8 +12507,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003C9D1C	176	unmatched		sdk/system	sdk: albw-native area 'fs'						
 003C9DCC	168	unmatched		sdk/system	sdk: albw-native area 'fs'						
 003C9E74	24	honest	src/work7/ds7/hid/auto_003c9e74_0.cpp	sdk/system	sandwich: 3 unlabelled between 003C9DCC and 003CA380	src/work7/ds7/hid/auto_003c9e74_0.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
-003C9E8C	1232	unmatched		sdk/system	sandwich: 3 unlabelled between 003C9DCC and 003CA380						
-003CA35C	36	honest	src/work7/gpt18/func_003CA35C.cpp	sdk/system	sandwich: 3 unlabelled between 003C9DCC and 003CA380				free		
+003C9E8C	1232	unmatched		sdk/system	sandwich: 3 unlabelled between 003C9DCC and 003CA380	src/game/sdk/gx_tiling.cpp nn::gx::tileTexture	startup_effect_resource,startup_render_setup				
+003CA35C	36	honest	src/work7/gpt18/func_003CA35C.cpp	sdk/system	sandwich: 3 unlabelled between 003C9DCC and 003CA380	src/game/sdk/gx_tiling.cpp nn::gx::tileTexture	startup_effect_resource,startup_render_setup		free		
 003CA380	468	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_shader.cpp nn::gr::Shader::setUp	gr_shader_setup,startup_bch_file,startup_render_setup				
 003CA554	520	unmatched		sdk/system	sandwich: 3 unlabelled between 003CA380 and 003CB2E0	src/game/sdk/gr_shader.cpp nn::gr::Shader::layOut	gr_shader_setup,startup_bch_file,startup_render_setup				
 003CA75C	2520	unmatched		sdk/system	sandwich: 3 unlabelled between 003CA380 and 003CB2E0	src/game/sdk/gr_shader.cpp nn::gr::Shader::writeOutputs	gr_shader_setup,startup_bch_file,startup_render_setup				
@@ -13322,7 +13322,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003EE790	116	unmatched		unknown	no evidence						
 003EE804	1128	unmatched		unknown	no evidence	src/game/effect/effect_shapes.cpp albw::effect::emitBoxFaces	effect_shapes,effect_update_shapes				
 003EEC6C	696	unmatched		unknown	no evidence	src/game/effect/effect_shapes.cpp albw::effect::emitLine	effect_shapes				
-003EEF24	68	honest	src/work8/lead/matched_1020/003EEF24_replace_pragma1126.c	sdk/system	sdk: albw-native area 'fs'				casts		
+003EEF24	68	honest	src/work8/lead/matched_1020/003EEF24_replace_pragma1126.c	sdk/system	sdk: albw-native area 'fs'	src/game/effect/effect_resource.cpp tile	startup_effect_resource,startup_render_setup		casts		
 003EEF68	32	honest	src/work7/ds5/func_003EEF68.cpp	unknown	no evidence	src/work7/ds5/func_003EEF68.cpp (upstream source, built natively)	upstream_unknown_11		free		
 003EEF88	160	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
 003EF028	4	honest	src/work8/lead/matched_1020/003EF028.cpp	graphics-code	sandwich: 2 unlabelled between 003EEF88 and 003EF0F8				free		
@@ -13364,7 +13364,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F3600	104	honest	src/work8/opus_tp2/func_003F3600.cpp	unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::Record60::release	startup_effect_setup		layout		
 003F3668	492	unmatched		unknown	no evidence	src/game/effect/effect_renderer.cpp EffectRenderer::placeTables	startup_effect_setup				
 003F3854	2420	unmatched		unknown	no evidence	src/game/effect/effect_renderer.cpp EffectRenderer::setUp	startup_effect_setup				
-003F41C8	24	honest	src/work7/gpt19/func_003F41C8.cpp	unknown	no evidence				free		
+003F41C8	24	honest	src/work7/gpt19/func_003F41C8.cpp	unknown	no evidence	src/game/effect/effect_resource.cpp EffectResource::EffectResource	startup_effect_resource,startup_render_setup		free		
 003F41E0	24	honest	src/work7/ds7/hid/auto_0041359c_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_0041359c_0.cpp (upstream source, built natively)	upstream_unknown_11		free		
 003F41F8	172	unmatched		unknown	no evidence						
 003F42A4	312	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::curveValue	effect_curve,effect_frame_matrices,effect_frame_update				
@@ -13390,8 +13390,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F6E04	24	honest	src/work8/lead/matched_1020/003F6E04.cpp	unknown	no evidence				free		003F6E1C
 003F6E1C	104	honest	src/work8/lead/matched_1020/003F6E1C_replace_pragma1126.c	unknown	no evidence				layout		
 003F6E84	60	honest	src/work7/gpt19/func_003F6E84.cpp	unknown	no evidence				layout		
-003F6EC0	192	unmatched		unknown	no evidence						
-003F6F80	4	honest	src/work8/lead/matched_1020/003F6F80.cpp	unknown	no evidence				free		
+003F6EC0	192	unmatched		unknown	no evidence	src/game/effect/effect_resource.cpp EffectResource::EffectResource	startup_effect_resource,startup_render_setup				
+003F6F80	4	honest	src/work8/lead/matched_1020/003F6F80.cpp	unknown	no evidence	src/game/effect/effect_resource.cpp EffectResource::release	startup_effect_resource		free		
 003F6F84	56	unmatched		unknown	no evidence						
 003F6FBC	56	honest	src/work8/lead/matched_1020/003F6FBC.cpp	unknown	no evidence	src/work8/lead/matched_1020/003F6FBC.cpp (upstream source, built natively)	upstream_unknown_11		free		
 003F6FF4	1984	unmatched		unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::EffectSystem::setUp	startup_effect_setup				
@@ -13399,7 +13399,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F7B0C	220	honest	src/work8/opus6/003F7B0C.cpp	unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::killEmitter	effect_frame_lists,effect_frame_update		layout		
 003F7BE8	144	honest	src/work8/lead/matched_1020/003F7BE8_replace_pragma1126.c	unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::unlinkSet	effect_frame_lists		casts		
 003F7C78	76	unmatched		unknown	no evidence						
-003F7CC4	172	unmatched		unknown	no evidence						
+003F7CC4	172	unmatched		unknown	no evidence	src/game/effect/effect_resource.cpp entryResource	startup_effect_resource,startup_render_setup				
 003F7D70	8	honest	src/work8/lead/matched_1020/003F7D70_replace_prov1.cpp	unknown	no evidence				layout		003F7D78
 003F7D78	552	unmatched		unknown	no evidence						
 003F7FA0	16	honest	src/work7/gpt19/func_003F7FA0.cpp	unknown	no evidence				layout		003F7FB0
@@ -13412,11 +13412,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F856C	148	unmatched		unknown	no evidence	src/game/effect/effect_emit.cpp albw::effect::takeParticle	effect_particle_take				
 003F8600	96	honest	src/work7/ds5/func_003F8600.cpp	unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::EffectSystem::EffectSystem	startup_effect_setup		layout		
 003F8660	20	honest	src/work5/templater/gen/func_003F8660.cpp	unknown	no evidence	src/work5/templater/gen/func_003F8660.cpp (upstream source, built natively)	upstream_unknown_11		free		
-003F8674	3780	unmatched		unknown	no evidence						
-003F9538	1152	unmatched		unknown	no evidence						
-003F99B8	72	honest	src/work8/lead/matched_1020/003F99B8.cpp	unknown	no evidence				layout		
+003F8674	3780	unmatched		unknown	no evidence	src/game/effect/effect_resource.cpp EffectResource::EffectResource	startup_effect_resource,startup_render_setup				
+003F9538	1152	unmatched		unknown	no evidence	src/game/effect/effect_resource.cpp EffectResource::release	startup_effect_resource				
+003F99B8	72	honest	src/work8/lead/matched_1020/003F99B8.cpp	unknown	no evidence	src/game/effect/effect_resource.cpp EffectResource::EffectResource	startup_effect_resource,startup_render_setup		layout		
 003F9A00	164	honest	src/work8/lead/matched_1020/003F9A00_replace_pragma1126.c	unknown	no evidence	src/game/effect/effect_renderer.cpp releaseVram	startup_effect_setup		layout		
-003F9AA4	204	unmatched		unknown	no evidence						
+003F9AA4	204	unmatched		unknown	no evidence	src/game/effect/effect_resource.cpp copyToVram	startup_effect_resource				
 003F9B70	1212	unmatched		unknown	no evidence						
 003FA02C	132	unmatched		unknown	no evidence						
 003FA0B0	280	honest	src/work8/auto/var/v_003FA0B0_from_003FA1C8.c	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dBindTargets (materials)	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
@@ -18253,7 +18253,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00504CC0	136	honest	src/work8/lead/matched_1020/00504CC0_replace_audit_1210.cpp	unknown	no evidence				layout		
 00504D48	392	unmatched		unknown	no evidence	src/game/graphics/render_mgr.cpp albw::display::RenderMgr::load	startup_render_setup				
 00504ED0	452	unmatched		unknown	no evidence	src/game/graphics/render_mgr.cpp albw::display::RenderMgr::uploadToVram	startup_render_setup				
-00505094	456	unmatched		unknown	no evidence						
+00505094	456	unmatched		unknown	no evidence	src/game/graphics/render_mgr.cpp albw::display::RenderMgr::loadDefaults	startup_render_setup				
 0050525C	452	unmatched		graphics-code	string: MatAmbi (2)	src/game/graphics/render_mgr.cpp albw::display::RenderMgr::makeUniformRecord	startup_render_setup				
 00505420	92	honest	src/work8/nm3/v_5054_stlocal.cpp	unknown	no evidence				layout		
 0050547C	392	unmatched		unknown	no evidence	src/game/graphics/render_mgr.cpp albw::display::RenderMgr::RenderMgr	startup_render_setup				

@@ -3,6 +3,7 @@
 
 #include <cstring>
 
+#include "game/app/app_framework.h"
 #include "game/app/engine_singleton.h"
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
@@ -266,15 +267,16 @@ RenderSingleton::RenderSingleton(sead::Heap* disposerHeap, uint32_t address3ds)
 
 // 0x00133378
 void RenderSingleton::tail(RenderSingleton* self) {
-    (void)self;
     EngineSingleton* engine = EngineSingleton::sInstance;   // 0x00712468
     if (!engine)
         originalFaults(0x00133380, "no engine singleton: its word at +0x1C is read through null");
-    if (engine->m1C == 0)
-        originalFaults(0x001333E8, "the engine singleton's +0x1C is null: the delegate is stored through it");
-    // The object at +0x1C is checked against a type (its slot +0x00, the static type 0x00726A44 made once behind the
-    // guard 0x00726A40), then given the delegate at +0x30 at its +0x18C.
-    notPorted(0x001333C8);
+    // 0x001333C8: the object at +0x1C checked through its slot +0x00, sead's type check, against 0x00726A44 (the game's
+    // framework's type, made once behind the guard 0x00726A40); not one, or none, is taken as null.
+    AppFramework* const framework = dynamic_cast<AppFramework*>(engine->m1C);
+    if (!framework)
+        originalFaults(0x001333E8, "the engine singleton's +0x1C is not the game's framework: the delegate is stored "
+                                   "through null");
+    framework->m18C = &self->delegate;
 }
 
 // 0x0012FDB4

@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **3781 functions, 328.90 KB of 5704 KB (5.77%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **3795 functions, 339.04 KB of 5704 KB (5.94%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`, counted apart and never as ported. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -166,6 +166,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-229 | 6 | 3.73 |
 | ALBW-23 | 1 | 0.09 |
 | ALBW-232 | 27 | 6.12 |
+| ALBW-236 | 14 | 10.13 |
 | ALBW-243 | 45 | 2.05 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
@@ -224,12 +225,10 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0068B45C` | src/game/sead/delegate.h sead::Delegate::invoke | delegates are native C++ (#865): invoke calls the member on the object, and does nothing without both; the null-object and null-method forms are not run, so the row is partial; which test reaches the other form: not checked (row added by the inventory audit, ALBW-158) |
 | `003AE744` | src/game/app/game_threads.cpp albw::BackgroundLoadThread::work | decompiled by hand from the machine code; against the original in Unicorn: the engine's prepare run on both sides after the input task, the root task and the singletons, every byte written compared, then the threads woken, resumed, told to quit and sent messages, compared again; a load request (0x003AE758 on) is not ported |
 | `0058FA08` | src/game/sead/heap.cpp sead::freeBlock | the twin of 0x0058FA5C (the same code); through the destructors, the stack and the queue buffer given back |
-| `0014BDE0` | src/game/sead/task_scene.cpp sead::TaskRender::prepare | up to the render manager's first load, which finds no default shader in the dump without its archive, and the original's fault reading it (0x00505130); what follows (the second singleton and its reset, the render singleton, the effect holder and its set-up, to the stop at 0x00272570) is written but not reached; only the stop is compared, in heaps with every amount of room |
-| `00505094` | src/game/graphics/render_mgr.cpp albw::display::RenderMgr::loadDefaults | up to its first load and the fault reading a shader it did not get (0x00505130); the uniform table and the second load are not ported |
+| `0014BDE0` | src/game/sead/task_scene.cpp sead::TaskRender::prepare | up to the asset singleton (0x00272570), where it stops: the render manager, the second singleton and its reset, the render singleton, the effect holder, its set-up and its start (JackAll.ptcl's set-up included) on the way; only the stop is compared, in heaps with every amount of room |
 | `0049D1EC` | src/game/sead/task_mgr.cpp sead::TaskMgr::beforeCalc | missing: the holders waiting on a request (0x0049D304 to 0x0049D3A8), which nothing in the start-up adds; ours stops there. The frame's two words: FIX (A) |
 | `00490BD8` | src/game/sead/method_tree.cpp sead::MethodTreeNode::callRec | missing: never run in the test (nothing puts a child under the task manager's node; the trees' own nodes are called from the frame, not ported) |
 | `00114D80` | src/crt/arm_mathf.h albw_crt::mathf_detail::remainderBits | the C library's case table, for the remainder's word 0x3EFFFFED only (actions 5, 6 and 7); the paths for other words are not ported |
-| `00132A20` | src/game/graphics/render_singleton.cpp RenderSingleton::RenderSingleton, RenderSingleton::tail | all but the end: the type check of the engine singleton's +0x1C object (0x001333C8, its type 0x00726A44) and the delegate given to it stop as not ported |
 | `005C1AE4` | src/game/common/game_tables.cpp fillRoomMusicNames | the music tables' null entries filled as it fills them; the four words from 0x00712230 are not (no ported code reads them) |
 | `004957A8` | src/game/sound/sound_parts.cpp Part10B64C::stop (inlined) | only its path for 0 (the value stored), the one 0x0048ED90 takes |
 | `0048CF74` | src/game/sead/task_scene.cpp sead::Task48D088::attachCalc | decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); only the path for +0x61 clear (sysCalc); a task asking for its own place stops at 0x0048CFA4 |

@@ -9,6 +9,7 @@
 #include "block_image.h"
 #include "game/effect/effect_heap.h"
 #include "game/effect/effect_holder.h"
+#include "game/effect/effect_resource.h"
 #include "game/effect/effect_system.h"
 #include "game/effect/effect_tables.h"
 #include "game/graphics/gpu_memory.h"
@@ -344,6 +345,136 @@ void globals(BlockImage& image) {
 
 void holderStartLogged(EffectHolder* h) { gCalls->push_back("S" + hex(addr(h))); }
 
+uint8_t* gFile = nullptr;   // the file 'efile' placed
+uint32_t gFileSize = 0;
+
+uint32_t le32(const uint8_t* p) {
+    return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
+}
+
+void writePrimitive(BlockImage& image, const EffectPrimitive& p) {
+    const BlockImage::Writer w = image.block(&p);
+    w.u8(0, p.ready);
+    w.u32(4, p.count);
+    for (uint32_t i = 0; i < 4; ++i) {
+        const PrimitiveBuffer& b = p.buffers[i];
+        const BlockImage::Writer t = w.sub(8 + 0x14 * i);
+        t.u32(0, b.m00);
+        t.u32(4, b.kind);
+        t.u32(8, b.bytes);
+        t.u32(0xC, addr(b.data));
+        t.u32(0x10, b.vram);
+        if (b.data)
+            image.block(b.data).bytes(0, b.data, b.bytes);
+    }
+    for (uint32_t i = 0; i < 4; ++i)
+        w.u32(0x58 + 4 * i, p.gpu[i]);
+    vertexObject(w.sub(0x68), p.vertex);
+    w.u32(0x7F8, p.m7F8);
+    w.u32(0x7FC, p.m7FC);
+    w.u8(0x800, p.b800);
+    w.u32(0x804, p.indicesGpu);
+    w.u8(0x808, p.area);
+    w.u8(0x809, p.repeatColor);
+    w.u32(0x80C, p.block ? p.block->address3ds : 0);
+}
+
+// The resource and every block it made, and the file as the original leaves it: its bytes with the pointer words the
+// set-up wrote (kept beside the file by ours) put back in.
+void writeResource(BlockImage& image, const EffectResource& r) {
+    const BlockImage::Writer w = image.block(&r);
+    const uint32_t setCount = le32(r.data + 8);
+    w.u32(0, 0x006EFE88);
+    w.u32(4, addr(r.system));
+    w.u32(8, uint32_t(r.id));
+    w.u32(0xC, r.data3ds);
+    w.u32(0x10, r.strings.address3ds);
+    w.u32(0x14, r.textureData.address3ds);
+    if (setCount)
+        w.u32(0x18, addr(r.sets));
+    w.u32(0x1C, adapter3ds(r.heap));
+    w.u32(0x20, addr(r.shaders));
+    w.u32(0x24, r.shaderCount);
+    w.u32(0x28, addr(r.primitives));
+    w.u32(0x2C, r.primitiveCount);
+    w.u8(0x30, r.textureArea);
+    w.u8(0x31, r.primitiveArea);
+    w.u32(0x34, r.block ? r.block->address3ds : 0);
+    if (r.matcSet)
+        w.u32(0x38, r.matc.address3ds);
+    if (r.shaders) {
+        const BlockImage::Writer t = image.block(r.shaders);
+        for (uint32_t i = 0; i < r.shaderCount; ++i) {
+            const EffectShader* sh = r.shaders[i];
+            t.u32(4 * i, addr(sh));
+            if (!sh)
+                continue;
+            const BlockImage::Writer o = image.block(sh);
+            o.u32(0, sh->m00);
+            o.u32(4, sh->binary.address3ds);
+            o.u32(8, sh->size);
+            o.u8(0xC, sh->set);
+        }
+    }
+    if (r.primitives) {
+        const BlockImage::Writer t = image.block(r.primitives);
+        for (uint32_t i = 0; i < r.primitiveCount; ++i) {
+            t.u32(4 * i, addr(r.primitives[i]));
+            if (r.primitives[i])
+                writePrimitive(image, *r.primitives[i]);
+        }
+    }
+    const BlockImage::Writer f = image.at(r.data3ds);
+    f.bytes(0, r.data, r.size);
+    if (setCount && r.sets) {
+        const BlockImage::Writer t = image.block(r.sets);
+        for (int32_t s = 0; s < int32_t(setCount); ++s) {   // a count below 0 as a signed number: none written
+            const EffectSetRecord& rec = r.sets[s];
+            const BlockImage::Writer u = t.sub(EffectSetRecord::k3dsSize * uint32_t(s));
+            u.u32(0, r.data3ds + rec.entry);
+            u.u32(4, rec.list.address3ds);
+            u.u32(8, uint32_t(rec.count));
+            u.u32(0xC, rec.m0C);
+            u.u32(0x10, r.data3ds + rec.entry2);
+            u.u32(0x14, rec.list2.address3ds);
+            u.u32(0x18, uint32_t(rec.count2));
+            u.u32(0x1C, rec.m1C);
+            u.u32(0x20, rec.name.address3ds);
+            u.u8(0x24, rec.b24);
+            u.u32(0x28, addr(rec.shaders));
+            u.u32(0x2C, rec.shaderCount);
+            u.u32(0x30, addr(rec.primitives));
+            u.u32(0x34, rec.primitiveCount);
+            if (rec.matcSet)
+                u.u32(0x38, rec.matc.address3ds);
+            f.u32(rec.entry + 0xC, rec.name.address3ds);
+            if (rec.emitters)
+                for (int32_t e = 0; e < rec.count; ++e) {
+                    const EffectEmitter* em = rec.emitters[e];
+                    f.u32(rec.list.address3ds - r.data3ds + 8 * uint32_t(e) + 4, em ? r.data3ds + em->offset : 0);
+                }
+        }
+    }
+    for (const auto& kv : r.emitters) {
+        const EffectEmitter& em = kv.second;
+        f.u32(em.offset + 0x3C, em.name.address3ds);
+        const uint32_t results[3] = {0xB8, 0x134, 0x628};
+        for (int k = 0; k < 3; ++k) {
+            if (uint64_t(em.offset) + results[k] + 4 <= r.size)
+                f.u32(em.offset + results[k], em.textures[k].address3ds);
+            if (em.tiled[k]) {
+                const uint32_t wh = k == 0 ? 0x40 : k == 1 ? 0xBC : 0x5B0;
+                const uint32_t fmt = k == 0 ? 0xA0 : k == 1 ? 0x11C : 0x610;
+                const uint8_t* e = r.data + em.offset;
+                const uint32_t n = uint32_t(e[wh] | e[wh + 1] << 8) * uint32_t(e[wh + 2] | e[wh + 3] << 8) *
+                                   (le32(e + fmt) == 2 ? 4 : 3);
+                image.block(em.tiled[k]).bytes(0, em.tiled[k], n);
+            }
+        }
+        f.u32(em.offset + 0x138, em.m138.address3ds);
+    }
+}
+
 // The holder's bytes: those 0x002E38E0 writes, and with `setUp` those 0x002E2F78 adds (the slots' bytes +5 to +7
 // are never written).
 void writeHolder(BlockImage& image, const EffectHolder& h, bool setUp) {
@@ -387,7 +518,7 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     std::stringstream in(text);
     std::string op;
     in >> op;
-    static const char* const kOps[] = {"eheap", "efill", "ecfg", "esys", "eword", "erec", "esine", "ehold", "emake", "egpu", "evram"};
+    static const char* const kOps[] = {"eheap", "efill", "ecfg", "esys", "eword", "erec", "esine", "ehold", "emake", "egpu", "evram", "efile", "eres"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -401,6 +532,35 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     gCalls = &calls;
     answer = "-";
 
+    if (op == "efile") {   // the file's bytes in a block of the test heap, aligned to 0x80
+        const std::string& h = words.empty() ? std::string() : words[0];
+        gFileSize = uint32_t(h.size() / 2);
+        gFile = static_cast<uint8_t*>(sead::allocFromHeap(gFileSize, gHeap, 0x80, gFileSize));
+        if (gFile)
+            for (uint32_t i = 0; i < gFileSize; ++i)
+                gFile[i] = uint8_t(std::stoul(h.substr(2 * i, 2), nullptr, 16));
+        answer = hex(addr(gFile));
+        heaps.push_back(gHeap);
+        return true;
+    }
+    if (op == "eres") {   // 0x003F7CC4 on the system 'esys' made, the file 'efile' placed taken in as resource x(0),
+                          // the test heap current with x(1), with the option's areas x(2) and x(3) when given
+        EffectResource::Option option{uint8_t(x(2)), uint8_t(x(3)), nullptr};
+        sead::Heap* prev = x(1) ? sead::HeapMgr::setCurrentHeap_(gHeap) : nullptr;
+        entryResource(gSystem, &gAdapter, gFile, gFileSize, int32_t(x(0)), words.size() > 2 ? &option : nullptr);
+        if (x(1))
+            sead::HeapMgr::setCurrentHeap_(prev);
+        BlockImage image;
+        if (EffectResource* r = gSystem->resources[x(0)])
+            writeResource(image, *r);
+        else if (gFile)   // the file as it was read: no resource wrote into it
+            image.at(addr(gFile)).bytes(0, gFile, gFileSize);
+        image.at(addr(gSystem->table)).bytes(0, gSystem->table, (uint32_t(gSystem->words) << 2) + 0x40);
+        answer = hex(le32(gSystem->table + 4 * x(0)));
+        blocks = print(image);
+        heaps.push_back(gHeap);
+        return true;
+    }
     if (op == "eheap") {
         sead::Heap* heap = sead::ExpHeap::create(x(0), "TestHeap", tm->heaps[0], 1, false);
         answer = hex(heap ? heap->start : 0);

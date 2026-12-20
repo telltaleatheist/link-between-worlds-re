@@ -602,7 +602,7 @@ asks for, and each other kind, a task asking for its own place, and pausing stop
 Thread's prepare, with the libraries it calls answering as the other start-up tests have them answer (nn::hid,
 nn::cfg, the Play Coin library, the sound archive, the audio manager, the GPU). Two cases:
 
-- **The whole prepare.** It stops inside TaskRender's prepare, at `0x00505134` (docs/render-task.md), on both sides,
+- **The whole prepare.** It stops inside TaskRender's prepare, at the asset singleton (`0x00272570`, docs/render-task.md), on both sides,
   with the run's blocks and the calls compared up to there.
 - **A test-only cut.** The op `rpskip` skips the call that makes TaskRender (`0x004ECCAC`) on both sides, returning
   none, so the rest of the prepare runs: the primitive renderer read from the player's dump, the heaps adjusted and
@@ -610,7 +610,7 @@ nn::cfg, the Play Coin library, the sound archive, the audio manager, the GPU). 
   the program always makes TaskRender.
 
 `startup_main_loop`'s run of the whole slot +0x2C (`door`) now goes through the prepare as well, with the same
-answers, and stops at `0x00505134`.
+answers, and stops at `0x00272570`.
 
 
 Written 2026-12-18. A survey, nothing ported. TaskRender (`0x004ECCAC` makes it in place; vtable slot +0x28 is its

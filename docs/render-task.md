@@ -20,15 +20,14 @@ on the way. The binary has no type names here; the names in the code are ours.
    (`0x0049A778`, ported: "The factory loader"), which makes the .bch resource and asks the 'any' device to read the
    file (`0x0048C5C0`, docs/file-devices.md). The shader is not a loose file in the dump: it is in the region's
    boot archive, `RegionBoot.szs`, which the start-up mounts as boot record 0 (docs/file-devices.md, "The boot
-   archives"). With that record made, the file is found, read and created to its end (docs/bch.md), and both sides
-   stop past the read of its +0xC4 (`0x00505134`). With no archive mounted the load gives null, and the original faults reading
-   the shader's +0xC4 (`0x00505130`); ours stops there with that address (FIX (A)). The rest of
-   `0x00505094` (the shader's uniform records, the lookup table's load) is not ported. What comes after is written
-   but not reached:
+   archives"). With that record made, the file is found, read and created to its end (docs/bch.md). With no
+   archive mounted the load gives null, and the original faults reading the shader's +0xC4 (`0x00505130`); ours
+   stops there with that address (FIX (A)). Then a uniform record is made for each of the file's shader records
+   (below, "The uniform records") and the lookup table "LUT/common_lut.bch" is loaded the same way.
 5. The second singleton is made (`0x002330F8`) and reset (`0x00232CA8`) with the task's second heap (its first when
    there is one root heap), then the third singleton (`0x0012F77C`, below), then the effect system's holder
-   (`0x002E38E0`) and its set-up (`0x002E2F78`, docs/effects.md, "The holder"). The next call, `0x00272570`, is not
-   ported.
+   (`0x002E38E0`), its set-up (`0x002E2F78`, docs/effects.md, "The holder") and its start (`0x002E32DC`, the effect
+   file). The next call, the asset singleton (`0x00272570`), is not ported.
 
 ## The render manager (`0x00504C5C`, 0x118 bytes, at `0x0070BC28`)
 
@@ -52,8 +51,7 @@ lookup table it loads.
 argument built on the stack: no path prefix, alignment 0x20, the archive "World", and the bytes 7, 0, 0xF at +0x34.
 `0x00504D48` copies two of the argument's bytes to globals (`0x0070BC20`, which starts at 1, and `0x0070BC21`), builds
 the resource load argument (the name, the argument's heap twice, 0x80, the manager's "bch" factory, the argument's word
-+0x48), keeps the name in `0x0070BC40` while it loads, and calls the resource root's load. That load is where the port
-stops: the rest is a separate story.
++0x48), keeps the name in `0x0070BC40` while it loads, and calls the resource root's load.
 
 ### The uniform records (`0x0050525C`, `0x005616A0`)
 
@@ -140,8 +138,9 @@ Its constructor (`0x00132A20`), in order:
    block with depth writes and no color writes (`0x00562488` with the write mask `0x00562280`). Each list is padded
    to 16 bytes and ended (`0x003CC030`).
 7. The thread is started and its +0x8C cleared. Last, the delegate is given to the object the engine singleton keeps
-   at +0x1C, once that object is checked against a type (`0x00726A44`): no engine singleton or a null +0x1C faults,
-   and the check itself (`0x001333C8`) is not ported.
+   at +0x1C, once that object is checked against a type (`0x00726A44`, the game's framework, AppFramework, made
+   once behind the guard `0x00726A40`; the check is its slot +0x00, `0x001333C8`): no engine singleton, a null +0x1C
+   or another type faults storing the delegate (`0x001333E8`).
 
 The upload's source is the original's stack (outside device memory), so the upload copies it into a block of its own
 first; ours gives the upload the address `0x0FFFF000` for its lists so the same copy happens.

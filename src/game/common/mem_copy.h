@@ -25,6 +25,11 @@ void mem_copy(void* dst, const void* src, uint32_t count);
 // what that order gives (docs/arm-arithmetic.md has no rule for it: this is the only reference).
 void mem_cpy(void* dst, const void* src, uint32_t count);
 
+// 0x001163A0, the copy the effect file's set-up calls, given a null `dst`: the pc of its first store, where the original
+// faults, for `count` bytes from the 3DS address `src` (a word at a time from a word-aligned `src` through 0x00110D44's
+// blocks, else two words, one, then bytes); 0 when it stores nothing.
+uint32_t memcpy_null_store_pc(uint32_t src, uint32_t count);
+
 }  // namespace albw
 
 #endif

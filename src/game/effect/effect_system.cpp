@@ -95,6 +95,7 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
     if (!table)
         originalFaults(0x001104A8, "no room for the system's table: it is cleared through null");
     mem_clr(table, tableBytes);   // 0x001164F4
+    resources.assign(tableBytes / 4, nullptr);
 
     // The 0x288-byte slots, one for each of +0x18, in a block 0x20 bytes longer, built by the C library's array
     // constructor (0x00100118) with 0x003E7050, each then given the system.

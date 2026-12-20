@@ -1189,7 +1189,7 @@ std::string framework(const albw::AppFramework* fw) {
     for (const auto& p : fw->m16C)
         out += "," + hex(p.m00) + "," + hex(p.m04) + "," + hex(addr(p.buffer));
     out += "," + hex(fw->m188) + "," + hex(fw->m189) + "," + hex(fw->m18A) + "," + hex(fw->m18B) + "," +
-           hex(fw->m18C) + "," + hex(fw->m190);
+           hex(addr(fw->m18C)) + "," + hex(fw->m190);
     for (uint32_t w : fw->blocks128)
         out += "," + hex(w);
     for (uint32_t w : fw->buffers130)

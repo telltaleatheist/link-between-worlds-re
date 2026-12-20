@@ -2701,12 +2701,16 @@ RENDER_WAIVE = (
     # Data, not instructions: jump tables and the texts the code names.
     _runs(0x0014C0CC, 0x0014C0D8) + _runs(0x0014C0F4, 0x0014C100) + _runs(0x005055F4, 0x00505600) +
     _runs(0x005053E0, 0x0050541C) + _runs(0x004A05B8, 0x004A05C8) + _runs(0x00580B0C, 0x00580B1C) +
-    _runs(0x00580C80, 0x00580C84) + _runs(0x0057F3F8, 0x0057F414) +
-    # After the default shader's load (above, render_setup): with no boot record it finds nothing and the case faults
-    # at 0x00505130; with the region's record both sides stop past that read (0x00505134). Its .bch check (0x00504E48)
-    # runs once a case, with the type record's guard (0x00100174) not yet set, and the one resource it is given is the
-    # .bch factory's, so the type check passes.
-    _runs(0x0014BEB8, 0x0014C0AC) + _runs(0x00505134, 0x00505258) +
+    _runs(0x00580C80, 0x00580C84) + _runs(0x0057F3F8, 0x0057F414) + _runs(0x0050521C, 0x00505258) +
+    # The default shader's .bch check (0x00504E48) runs once a case, with the type record's guard (0x00100174) not yet
+    # set, and the one resource it is given is the .bch factory's, so the type check passes. The default shader (the
+    # player's own, from US/RegionBoot.szs) has uniforms, so 0x00505094 always makes their table (0x00505148,
+    # 0x0050516C), right after its load took far larger blocks from the same heap: no case leaves room for those and
+    # not for the table's few words (0x0050515C, 0x00505160). Every case's run makes two root heaps (0x0014BED0).
+    [(0x00505148, 'held'), (0x0050516C, 'held'), (0x0050515C, 'failed'), (0x00505160, 'failed'),
+     (0x0014BED0, 'failed'), (0x0014BED4, 'held')] +
+    # Past the asset singleton (0x00272570), where both sides stop.
+    _runs(0x0014BF20, 0x0014C0AC) +
     [(0x00504E54, 'held'), (0x00504E64, 'held'), (0x00504E9C, 'failed')] + _runs(0x00504EC0, 0x00504EC0) +
     # The render manager's command list (+0xB8), the only one the ported callers give, is never null; its records,
     # when there is no buffer, are made before it is cleared (with neither, 0x005FF938 faults first).
@@ -2742,11 +2746,14 @@ def render_setup(c):
     # boot record the load gives nothing, and the original faults reading it (0x00505130); with the region's record
     # made as the start-up makes it (0x004ECBF4: the engine singleton, the console's settings, record 0), the file is
     # found in the record's archive and read, and both sides place, prepare and set up the .bch file's 60 shaders; it
-    # has no models or animations, so create_ runs to its end, and both sides stop past the read of its +0xC4
-    # (0x00505134: the uniform records and the LUT file's load are not ported).
+    # has no models or animations, so create_ runs to its end. With no framework in the engine singleton's +0x1C, the
+    # render singleton's constructor reads through null (0x001333E8); with it, the prepare runs through the effect
+    # holder's start, JackAll.ptcl's set-up included (0x002E32DC), and both sides stop at the asset singleton
+    # (0x00272570).
     region = ['bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
     cases = [(NORMAL, base + ['rprep'], 'fault@505130'), (NORMAL, ['run', 'rtask 80000 0', 'rprep']),
-             (NORMAL, base + region + ['rprep'], 'notported@505134')]
+             (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 0', 'rprep'], 'fault@1333e8'),
+             (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 1', 'rprep'], 'notported@272570')]
     cases += [(NORMAL, base + ['rfill %x' % k, 'rprep']) for k in range(0, 0xC00, 0x40)]
     cases += [(NORMAL, base + ['rmk', 'rmk', 'rvp 6 1', 'rvp 9 0', 'rvp 6 0', 'rvp 9 1'])]
     cases += [(NORMAL, base + ['rpos %x' % p, 'rmk', 'rvp 6 0', 'rvp 9 1']) for p in range(0, 9)]
@@ -2808,11 +2815,12 @@ SINGLETON_WAIVE = (
        (0x0013329C, 'held'), (0x001332A4, 'held'), (0x001332B4, 'held'), (0x001332CC, 'held'), (0x001332E0, 'held'),
        (0x001332EC, 'held'), (0x001332F4, 'held'), (0x00133304, 'held')) +
     _runs(0x00132F00, 0x00132F38) + _runs(0x00132FD0, 0x00132FEC) + _runs(0x0013304C, 0x00133068) +
-    # The tail's type object (0x00726A44, the guard 0x00726A40): made the first time a case gets past the engine
-    # singleton's +0x1C, where ours stops (0x001333C8, not ported), so never found made; the guard's acquire.
-    _w('the type object is made once, and the run stops past it at 0x001333C8 (not ported)', (0x00133390, 'held')) +
+    # The tail's type object (0x00726A44, the guard 0x00726A40): made the first time the tail runs, and the tail runs
+    # once a run (the singleton is made once), so never found made; the guard's acquire.
+    _w('the type object is made the first time the tail runs, and it runs once a run', (0x00133390, 'held')) +
     _w(BOOT_GUARD, (0x001333A4, 'held'), (0x0025ED7C, 'held')) +
-    _runs(0x001333CC, 0x001333DC) +
+    _w('the engine singleton\'s +0x1C is the task manager\'s framework, always the AppFramework when set: its type '
+       'check never fails', (0x001333DC, 'failed')) +
     _w('nn::cfg\'s read of the stereo camera block is our console settings, which cannot fail: the panic on a '
        'failure (0x0010C1B8) is an error path', (0x003E2304, 'held')))
 
@@ -2960,6 +2968,132 @@ def effect_holder(c):
     cases += [(NORMAL, ['run', 'eheap 200000', 'ehold', 'efill %x' % k, 'emake 1 1'])
               for k in (0, 0x9FF00, 0xA0000, 0xA0010, 0xA0020, 0xA0030, 0xA0100, 0x120200, 0x1A0300, 0x1A0800)]
     startup_run.run(c, 'startup_effect_holder', cases, waive=HOLDER_WAIVE, functions=HOLDER_FUNCTIONS)
+
+
+# The effect file's set-up (docs/effects.md, "The effect file"), on files made up for it (tests/objects/ptcl_file.py).
+ptcl_file = _load('ptcl_file')
+RESOURCE_FUNCTIONS = [(0x003F7CC4, 172), (0x003F99B8, 68), (0x003F8674, 0x3F9530 - 0x3F8674), (0x003F9538, 0x3F99B0 - 0x3F9538),
+                      (0x003F41C8, 24), (0x003F41E0, 24), (0x003F6EC0, 0xBC), (0x003F6F80, 0x3C), (0x003F9AA4, 0xC8),
+                      (0x003EEF24, 68), (0x003EEF68, 32), (0x003C9E8C, 0x3CA344 - 0x3C9E8C), (0x003CA35C, 0x20)]
+RESOURCE_WAIVE = (
+    # 0x003F87E8 has already left for a file with no primitives
+    [(0x003F8818, 'failed'), (0x003F881C, 'failed'), (0x003F8820, 'held')] +
+    # A primitive whose texture coordinates or indices are at address 0 was skipped at 0x003F8A6C, so these never see
+    # one; texture coordinates are copied (0x003F8D7C) before 0x003F8DD4, so a buffer of them with no room faults first
+    [(0x003F8D38, 'failed'), (0x003F8D3C, 'failed'), (0x003F8ED0, 'failed'), (0x003F8ED4, 'failed'),
+     (0x003F8DD4, 'held')] +
+    # The release's callers (0x003F7CFC, 0x003F7C98) always give a heap
+    [(0x003F9544, 'failed'), (0x003F9550, 'held')] +
+    # A texture copied by size is in VRAM (area 1 or 2) or in the file, in main memory below VRAM: never at or past
+    # bank B's end
+    [(0x003F9618, 'held'), (0x003F96C0, 'held'), (0x003F9780, 'held')] +
+    # The primitives' table is made only for a count above 0 (0x003F87E8)
+    [(0x003F9858, 'failed'), (0x003F985C, 'failed'), (0x003F9860, 'held')] +
+    # 0x003F6EC0 is reached only from 0x003F41C8, which has checked the same two words; its +0x0C is set (0x003F6F5C)
+    # whenever its +0x04 and +0x08 are, so 0x003F6F80 never gives a shader back
+    [(0x003F6ED0, 'failed'), (0x003F6ED4, 'failed'), (0x003F6ED8, 'held'), (0x003F6FA4, 'failed')] +
+    _runs(0x003F6FA8, 0x003F6FB4) +
+    # The copy to VRAM is called only for areas 1 and 2
+    [(0x003F9AD4, 'failed')] +
+    # The tiling as 0x003EEF24 calls it: a source and a destination (checked there), formats 0x64 and 0x65 only
+    # (0x003EEF68), a place for the format's number, sizes of 8 or more, and never in place. The jump table's words
+    # (0x003C9F14 on) are data. The hooks (0x00714820, 0x00714824) are set by the GPU's start-up, before any effect
+    # file; the error hook (0x00725838) never is
+    [(0x003C9EA0, 'failed'), (0x003C9EA8, 'failed'), (0x003C9EAC, 'held'), (0x003C9F0C, 'failed'),
+     (0x003C9FD0, 'failed'), (0x003CA004, 'failed'), (0x003CA008, 'failed'), (0x003CA00C, 'failed'),
+     (0x003CA054, 'held'), (0x003CA064, 'held'), (0x003CA098, 'failed'), (0x003CA0E0, 'held'), (0x003CA10C, 'held'),
+     (0x003CA174, 'held'), (0x003CA1B8, 'held'), (0x003CA200, 'held'), (0x003CA208, 'held'), (0x003CA234, 'held'),
+     (0x003CA274, 'failed'), (0x003CA28C, 'failed'), (0x003CA2CC, 'held'), (0x003CA370, 'held')] +
+    _runs(0x003C9ECC, 0x003C9EDC) + _runs(0x003C9F10, 0x003C9F10) + _runs(0x003C9F18, 0x003C9F40) +
+    _runs(0x003C9F60, 0x003C9FC0) + _runs(0x003CA010, 0x003CA048) + _runs(0x003CA09C, 0x003CA0C4) +
+    _runs(0x003CA140, 0x003CA164) + _runs(0x003CA278, 0x003CA280) + _runs(0x003CA290, 0x003CA2B0) +
+    _runs(0x003CA300, 0x003CA338))
+
+
+def _ptcl(*a, **k):
+    return 'efile ' + ptcl_file.build(*a, **k).hex()
+
+
+@test('startup_effect_resource', sources=startup_run.SOURCES + ME + ['tests/objects/ptcl_file.py'])
+def effect_resource(c):
+    """The effect file's set-up (0x003F7CC4 over 0x003F99B8 and 0x003F8674, the shaders 0x003F41E0, 0x003F41C8 and
+    0x003F6EC0, the copies to VRAM 0x003F9AA4, the textures tiled by 0x003EEF24 over the SDK's 0x003C9E8C, and the
+    release 0x003F9538 with 0x003F6F80 when a resource is made again at its number) on made-up files: every block it
+    makes, the file as it leaves it and the system's table compared byte for byte after main and the run."""
+    base = ['run', 'eheap 100000', 'ecfg 80 100 80 2 8 0 0 1 0', 'esys']
+    def full(word):
+        return _ptcl([('a', [0, None, 1]), ('b', None), ('c', [])],
+                     [{'type': 1, 'flag': 1, 'tex': [('vram', 0x100), ('rows', 2, 8, 8), ('rows', 1, 16, 8)],
+                       'table': 4, 'matc': (2, 3), 'matc3': (1, 0)},
+                      {'tex': [('none', word), ('rows', 0, 8, 8), ('none', 0)]}],
+                     [(1, 4, 1, 2), (5, 2, 0, 0), (0, 0, 0, 0), (6, 3, 2, 0)],
+                     [{'count': 3, 'colors': ('copy', 48), 'tex': 24}, {'count': 2, 'colors': ('repeat', 4, 1, 2, 2)},
+                      {'count': 1, 'idx': False}, {'count': 4, 'colors': ('repeat', 2, 2, 1, 1)}])
+    cases = [(NORMAL, base + [full(0x1234), 'eres 0 1'])]
+    # The current heap as the run left it: no room there for the tiling's work buffers
+    cases += [(NORMAL, base + [full(0), 'eres 1', 'eres 1'])]
+    # Made again at its number: every set's emitters there, so the release runs to its end. Textures of each kind in
+    # each of the three places; the third place's command table with a header that differs from "MATC" in its second,
+    # third or fourth byte; a shader whose second place is 0
+    again = _ptcl([('a', [0, 1]), ('b', None), ('c', [2, 3, 4, 5])],
+                  [{'type': 1, 'flag': 1, 'tex': [('vram', 0x100), ('rows', 2, 8, 8), ('rows', 2, 8, 8)], 'table': 4,
+                    'matc': (2, 3), 'matc3': (1, 1, b'MXTC')},
+                   {'tex': [('none', 0), ('rows', 0, 8, 8), ('none', 0)]},
+                   {'type': 1, 'flag': 1, 'tex': [('rows', 1, 8, 8), ('vram', 0x80), ('vram', 0x80)],
+                    'matc3': (1, 1, b'MAXC')},
+                   {'type': 1, 'flag': 1, 'tex': [('rows', 2, 16, 8), ('rows', 1, 8, 16), ('rows', 1, 8, 8)],
+                    'matc3': (1, 1, b'MATX')},
+                   {'type': 1, 'flag': 1, 'tex': [('rows', 0, 8, 8), ('none', 0), ('none', 0)]},
+                   {'type': 1, 'flag': 0, 'tex': [('none', 0), ('none', 0), ('rows', 0, 8, 8)]}],
+                  [(1, 4, 1, 2), (0, 0, 0, 0), (2, 3, 1, 0)],
+                  [{'count': 3, 'colors': ('copy', 48), 'tex': 24}, {'count': 2}])
+    cases += [(NORMAL, base + [again, 'eres 0 1', 'eres 0 1'])]
+    cases += [(NORMAL, base + [_ptcl([], []), 'eres 0'])]
+    # Sets with no shaders or primitives; emitters of type 1 without bit 0 of +0x548, and type 0 with it; the command
+    # tables' headers that differ from "MATC" in each of its four bytes; textures that do not tile (sizes not a multiple
+    # of 8, a width of 0)
+    tables = [{'type': 1, 'flag': 0, 'matc': (1, 1, b'XATC')}, {'type': 0, 'flag': 1, 'matc': (1, 1, b'MXTC')},
+              {'matc': (1, 2, b'MAXC'), 'matc3': (0, 0)}, {'matc': (3, 1, b'MATX'),
+               'tex': [('rows', 2, 12, 8), ('rows', 1, 8, 4), ('none', 0)]},
+              {'tex': [('rows', 2, 0, 8), ('vram', 0x80), ('none', 0)], 'table': 8}]
+    cases += [(NORMAL, base + [_ptcl([('t', [0, 1, 2, 3, 4])], tables), 'eres 0 1'])]
+    # A count of sets below 0 as a signed number: their records' block made, nothing in it
+    cases += [(NORMAL, base + [_ptcl([('t', [0])], tables[:1], set_count=n), 'eres 0', 'eres 0'])
+              for n in (-1, -0x40000000)]
+    # Primitives whose color counts divide by 0; a shader whose binary, and primitives whose positions, texture
+    # coordinates or indices are at address 0 (the file is placed at 0x15D01580), so they are left as made
+    cases += [(NORMAL, base + [_ptcl([('p', [])], [], [], [{'count': 2, 'colors': ('repeat', 4, 0, 2, 2)},
+                                                           {'count': 2, 'colors': ('repeat', 4, 2, 2, 0)}]), 'eres 0'])]
+    cases += [(NORMAL, base + [_ptcl([('p', [])], [], [(1, 4, 1, 2, True)],
+                                     [{'count': 1, 'null': [n]} for n in ('pos', 'tex', 'idx')], base=0x15D01580),
+                               'eres 0'])]
+    # The option's areas in place of the system's
+    cases += [(NORMAL, base + [again, 'eres 0 1 1 2', 'eres 0 1 2 1'])]
+    # VRAM: the textures (bank A or B) and the primitives (B or A) copied there, then released; through a GPU block of
+    # the system's; with no VRAM left
+    for areas in ('1 2', '2 1'):
+        cfg = 'ecfg 80 100 80 2 8 %s 1 0' % areas
+        cases += [(NORMAL, ['run', 'eheap 100000', cfg, 'esys', again, 'eres 0 1', 'eres 0 1'])]
+    one = _ptcl([('a', [0])], [{'tex': [('vram', 0x80), ('none', 0), ('none', 0)]}], [], [{'count': 1}])
+    cases += [(NORMAL, ['run', 'eheap 100000', 'ecfg 80 100 80 2 8 1 2 1 1', 'esys', one, 'eres 0 1'])]
+    cases += [(NORMAL, ['run', 'eheap 100000', 'ecfg 80 100 80 2 8 1 1 1 0', 'esys', 'rcur 0 0', full(0), 'eres 0'])]
+    # VRAM's cursors at 0, so its first copy that is not empty is given address 0, which counts as no room: for the
+    # colors copied, the colors filled, the texture coordinates copied and filled (every part before them empty)
+    vram0 = ['run', 'eheap 100000', 'ecfg 80 100 80 2 8 1 1 1 0', 'esys', 'rcur 0 0']
+    for prim in ({'count': 0, 'pos': 0, 'colors': ('copy', 16), 'idx': False},
+                 {'count': 1, 'pos': 0, 'idx': False},
+                 {'count': 0, 'pos': 0, 'colors': ('copy', 0), 'tex': 16, 'idx': False},
+                 {'count': 1, 'pos': 0, 'colors': ('copy', 0), 'idx': False},
+                 {'count': 0, 'pos': 0, 'colors': ('copy', 0), 'idx': 2}):
+        cases += [(NORMAL, vram0 + [_ptcl([('p', [])], [], [], [prim]), 'eres 0'])]
+    # With room for the resource and its blocks up to each in turn
+    cases += [(NORMAL, base + [full(0), 'efill %x' % k, 'eres 0 1']) for k in range(0, 0x2400, 0x80)]
+    cases += [(NORMAL, base + [full(0), 'efill %x' % k, 'eres 0 1']) for k in range(0x10, 0x400, 0x10) if k % 0x80]
+    # Empty parts (no vertices: colors copied or filled, and indices of none) with no room for them, then released
+    for prim in ({'count': 0, 'pos': 0, 'colors': ('copy', 0), 'idx': 2}, {'count': 0, 'pos': 0, 'idx': 2}):
+        empty = _ptcl([('p', [])], [], [], [prim], set_count=-1)   # no sets' records to write
+        cases += [(NORMAL, base + [empty, 'efill %x' % k, 'eres 0', 'eres 0']) for k in range(0, 0x1000, 0x40)]
+    startup_run.run(c, 'startup_effect_resource', cases, waive=RESOURCE_WAIVE, functions=RESOURCE_FUNCTIONS)
 
 
 # The game's BYAML reader and Mapdata's read (src/game/common/byaml_iter.h, world_objects.h; docs/assets.md, "The game's own reader", "The game's
@@ -3220,8 +3354,8 @@ ROOT_PREPARE_BASE = ['run', 'ihook', 'rcfg 0', 'bcfgset 1 1 31 1 0 0', 'bcoinset
                      'aopen 1 1 1 100 80 200 300 40 180 1']
 ROOT_PREPARE_CASES = [
     # The whole prepare, run by the Prepare Thread once the first task's state has it start: it stops in TaskRender's
-    # prepare at the region start-up's read (0x00505134), the next story's.
-    (ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1'], 'notported@505134'),
+    # prepare at the asset singleton (0x00272570, not ported).
+    (ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1'], 'notported@272570'),
     # A test-only cut: 'rpskip' skips the call that makes TaskRender (0x004ECCAC) on both sides, so the rest of the
     # prepare runs (the primitive renderer, adjustAllHeaps and +0x10C); the next calc stops at the root task's attach
     # (0x0049B800), not ported.
@@ -3234,7 +3368,7 @@ ROOT_SOUND = 'the sound system\'s singleton is made by main before the run (0x00
 ROOT_HEAPS = ('the root task has two heaps (main\'s two root heaps): its count is never 0 or 1, so every heap entry is '
               'adjusted and entry 1 gets heap 1')
 ROOT_RENDER = ('the render task is never compared through its type check: the whole prepare stops inside making it '
-               '(0x00505134), and the test-only cut returns none')
+               '(0x00272570), and the test-only cut returns none')
 ROOT_NONE = ('the input task\'s request always makes its task (the heap has room), and Singleton00716638 is made once, in a '
              'heap with room')
 ROOT_ATTACH = ('a task asking for its own place (+0x61) or with no parent, and pausing (0x0048D02C), are not ported: every '

@@ -2,10 +2,14 @@
 
 #include <new>
 
+#include "game/app/resource_root.h"
 #include "game/common/not_ported.h"
+#include "game/effect/effect_resource.h"
 #include "game/effect/effect_system.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
+#include "game/sead/resource_mgr.h"
+#include "game/sead/safe_string.h"
 
 namespace albw {
 namespace effect {
@@ -14,8 +18,6 @@ EffectHolder* EffectHolder::sInstance = nullptr;
 sead::SingletonDisposer<EffectHolder>* EffectHolder::sSingletonDisposer_ = nullptr;
 
 namespace {
-
-void startNotPorted(EffectHolder*) { notPorted(0x002E32DC); }
 
 // The configuration's counts are rounded up to a power of two (each a loop from bit 31 down to the highest set bit).
 int32_t roundUpPow2(uint32_t v) {
@@ -34,7 +36,44 @@ constexpr uint32_t kPoolOf[12] = {0, 0, 0, 0, 0, 1, 2, 3, 0, 0, 0, 0};
 // 0x002E361C
 void holderSlotHandler() { notPorted(0x002E361C); }
 
-void (*EffectHolder::sStart)(EffectHolder* holder) = startNotPorted;
+void (*EffectHolder::sStart)(EffectHolder* holder) = EffectHolder::start;
+
+// 0x002E32DC
+void EffectHolder::start(EffectHolder* holder) {
+    static const sead::SafeString kName("Effect/JackAll");   // 0x0070A528, made once behind the guard 0x0070A520
+    if (!holder->system)
+        originalFaults(0x002E3344, "no effect system: its table is read through null");
+    const uint8_t* const table = holder->system->table;
+    if (!table)
+        originalFaults(0x002E334C, "no effect system table: read through null");
+    const uint32_t first = uint32_t(table[0]) | uint32_t(table[1]) << 8 | uint32_t(table[2]) << 16 |
+                           uint32_t(table[3]) << 24;
+    if (first == 0) {
+        sead::ResourceLoadArg arg;
+        arg.alignment = 0x20;
+        arg.loadAlignment = 0x80;
+        arg.archiveName = "World";
+        arg.b34 = 7;
+        arg.b35 = 4;
+        arg.b36 = 0xB;
+        arg.b37 = 0;
+        arg.b38 = 1;
+        kName.assureTermination();
+        const sead::FormatFixedSafeString<64> path("%s.ptcl", kName.cstr());   // 0x00689794
+        arg.path = path.cstr();
+        if (!albw::ResourceRoot::sInstance)
+            originalFaults(0x001E1F8C, "no resource root: its load reads its slot through null");
+        sead::NamedResource* const loaded = albw::ResourceRoot::sInstance->load(arg);
+        if (!holder->heaps)
+            originalFaults(0x002E3414, "no effect heaps: the first one's sead heap is stored through null");
+        holder->heaps[0].heap = albw::ResourceRoot::sInstance->currentHeap;
+        if (!loaded)
+            originalFaults(0x002E3420, "the effect file did not load: its bytes are read through null");
+        entryResource(holder->system, holder->heaps, loaded->data, loaded->dataSize, 0, nullptr);
+    }
+    for (EffectPoolUse& u : holder->uses)
+        u.flag = 1;
+}
 
 // 0x002E38E0
 EffectHolder* EffectHolder::createInstance(sead::Heap* heap) {

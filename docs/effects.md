@@ -26,7 +26,11 @@ task's first heap:
 3. With the given heap current, two blocks of 512 KB (alignment 0x10, `0x0058FAAC`); the twelve slots' flags set.
 4. Two more effect heaps (`0x001DB504`, with the C library's array header), and four pools of 8-byte entries
    (`0x002E3DD8`; 0x90 entries, then 0x20 each), which the twelve slots share by a table (`0x00694FC0`).
-5. `0x002E32DC`, not ported: the program stops there.
+5. `0x002E32DC`: when the system's resource 0 is not there yet, the effect file "Effect/JackAll.ptcl" (the name a
+   static `SafeString` made once, "%s.ptcl" formatted by `0x00689794`) is loaded from the "World" archive through
+   the resource root (`0x001E1EDC`; alignment 0x20, read alignment 0x80), the first of the two effect heaps is given
+   the root's current heap (its +0x1FA8), and the file is taken in as resource 0 in that effect heap (`0x003F7CC4`,
+   below). Then the twelve slots' flags are set again.
 
 startup_effect_holder compares each block byte for byte, in heaps with and without room for each, and with no heap
 given.
@@ -365,6 +369,60 @@ pushes; every list of shapes 5 and 6 and the random vectors as lists, caps on th
 spacings of one and of a whole turn, and box faces on the lines between thirds and sides. Both starts run for real
 under it; the original's stack under each 0x003E728C is cleared as ours has it (below).
 
+## The effect file (`0x003F7CC4`, `0x003F99B8`, `0x003F8674`)
+
+src/game/effect/effect_resource.h. An effect file (".ptcl", "SPBD") becomes a resource of the system at its number
+in the table (+0x0C): a resource already there is released first (`0x003F9538`, below), destroyed and freed; then a
+0x3C-byte object (vtable `0x006EFE88`) is made in the effect heap and set up from the file. The game's one file,
+World/Effect/JackAll.ptcl in the boot archive, has 782 emitter sets, 2,325 emitters, 445 shaders and 54 primitives.
+The file's header gives, as offsets from its start: the strings (+0x10), the texture data (+0x14), the shaders
+(+0x1C), the tables an emitter's +0x138 points into (+0x24), the primitives (+0x2C) and the emitters' command tables
+(+0x40); its +0x08 counts the sets, whose 0x1C-byte entries follow the header from +0x48. A file with no sets is
+left there. Otherwise:
+
+1. **The areas.** Two bytes and a GPU block come from the system's +0x4E4, +0x4E8 and +0x4F0 (or the set-up's
+   last argument, which the game never gives): the VRAM bank the textures and the primitives' buffers are copied
+   to (1 bank A, 2 bank B, anything else none). The game's configuration gives 0 and 0: nothing goes to VRAM.
+2. **The shaders.** For each 0x2C-byte record a 0x10-byte object (`0x003F41E0`). When its binary has a size
+   (`0x003F41C8`, `0x003F6EC0`), the renderer's vertices' physical address (its indices' for records of kind 5 and
+   6), less VRAM bank A's, is written into the binary's command word the record's +0x24 names; and its vertices'
+   +0x180 into the one at +0x28, when there is one. The object keeps the binary and its size.
+3. **The primitives.** For each 0x50-byte record a 0x810-byte object (with an SDK vertex object at +0x68, which
+   nothing here sets): with positions, texture coordinates and indices in the file, four buffers in the effect heap,
+   each copied to VRAM when there is an area (`0x003F9AA4`) and flushed from the cache: the positions; the colors
+   (the file's, or 1.0 for each of four floats a vertex when it has none; when the record's +0x10 / +0x14 is 1 and
+   +0x00 / +0x04 is not, its first 16 bytes repeated over +0x14 x that x 4 bytes); the texture coordinates (1.0 when
+   the file has none); and the indices, the low 16 bits of each 32-bit one.
+4. **The sets.** A 0x3C-byte record for each, from the effect heap: its entry, the emitters' list (8 bytes an
+   emitter: its offset, and the address written after it), their count, the name (also written into the entry's
+   +0x0C), the shaders' and primitives' tables and counts, then +0x00 to +0x0C again at +0x10. The count is
+   signed to the loop (`0x003F8FE8`) but not to the records' block: a count of 0x80000000 or more makes a block of
+   the count's wrapped size (or finds no room) and writes nothing in it, and the release then frees it.
+5. **The emitters.** For each one a list names: its name (+0x3C); its three textures (+0xB8, +0x134, and +0x628 for
+   an emitter of type 1 with bit 0 of +0x548). A texture the file has already tiled (+0xB0 above 0) is used where it
+   is, or copied to VRAM; one it has as rows of pixels (+0xA8 above 0) is tiled into a block of the effect heap
+   (`0x003EEF24` over the SDK's `0x003C9E8C`, formats 1 and 2 as the SDK's 0x65 and 0x64), the block given back when
+   that fails. Only two of JackAll's textures are rows to tile. When +0x140 is set, +0x138 points into the header's
+   +0x24 tables. Each texture's physical address / 8 is written into the emitter's command table (+0x158 into the
+   +0x40 tables): at the word a "MATC" header's byte +4 names (the table's first word without one), the second at
+   +8's; the third into the table at +0x714.
+
+The original writes every pointer it makes into the file's own words. Ours writes only the GPU's numbers there (the
+shaders' and the command tables' words); the pointers are kept beside the file in native objects (#847), and a test
+writes them back in to compare. `0x003F9538` gives everything back: each emitter's tiled textures to the heap (those
+in VRAM released, `0x003F9A00`), the shader objects (`0x003F6F80` would give back a binary the set-up did not mark,
+which it never leaves), the tables, the sets' records and each primitive's buffers, and clears the words it gave
+back.
+
+The SDK's tiling (src/game/sdk/gx_tiling.h): 8x8 tiles of pixels in Morton order (x bit 0, y bit 0, x bit 1, ...),
+the rows taken bottom first, for twelve formats (0x64 to 0x6F; 32, 24 and 16-bit ones, 8 and 4 bits). The 32 and 24-bit
+formats and 0x69 are byte-swapped per pixel into a work buffer first, and a texture tiled in place goes through a
+second; both come from the GPU manager's memory hooks. Its error hook (0x00725838) is never set: the only reference
+to it is its own read.
+
+startup_effect_resource takes in made-up files (tests/objects/ptcl_file.py) and compares every block made, the file
+and the system's table byte for byte; JackAll itself is taken in by the start-up (startup_render_setup).
+
 ## Departures
 
 All are FIX (A) in `docs/fixes.md`:
@@ -386,6 +444,12 @@ All are FIX (A) in `docs/fixes.md`:
 - Shapes 10 and 11 with a particle at the very middle of their box (a size of 0), and shape 14 at the middle of its
   rectangle: the original skips making the direction unit length and uses what three (two) VFP registers held (left
   by its set-up or the last particle's start); ours uses 0.
+- An effect file read or written past its end (an offset or count past it), a count whose block size wraps past 32
+  bits, a repeated color whose size is not a multiple of 16, or a 4-bit texture tiled in place (its work buffer has
+  0 bytes): the original reads or writes whatever follows; ours stops. A release that would give the heap a texture
+  word the set-up did not tile there, an emitter that is not in its list, or no room for one of the set-up's objects
+  or tables: the original frees an address the heap never gave or writes through null; ours stops. A file with no
+  sets leaves the resource's +0x18 as the heap's memory was, which its release would free; ours has null there.
 - Shapes 5 and 6 reading past the last list's block or the random vectors, a list past the two vector pointers, or
   the vectors before they are made: the original reads what follows (or faults through null); ours stops.
 

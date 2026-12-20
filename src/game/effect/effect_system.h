@@ -5,6 +5,7 @@
 #define ALBW_GAME_EFFECT_EFFECT_SYSTEM_H
 
 #include <cstdint>
+#include <vector>
 
 #include "game/sdk/gr_vertex.h"
 
@@ -334,6 +335,8 @@ public:
     uint8_t ready = 0;                   // +0x004
     EffectHeap* heap = nullptr;          // +0x008
     uint8_t* table = nullptr;            // +0x00C and +0x4A0: (words + 0x10) * 4 bytes, cleared
+    // Ours: the resources the table's words name (0x003F7CC4 writes each one's 3DS address there), one a word (#847).
+    std::vector<class EffectResource*> resources;
     int32_t words = 0;                   // +0x010
     Slot288* slots288 = nullptr;         // +0x014 and +0x4A4
     int32_t slotsC = 0;                  // +0x018

@@ -23,6 +23,14 @@
                      block made (the new heap's own block left out: the heap's tree is compared), the holder (every
                      byte written since 'ehold') and the effect globals. 0x002E32DC, where the port stops, is logged
                      as 'S<holder>' and skipped
+  'efile hex'        the bytes `hex` (an effect file, tests/objects/ptcl_file.py) in a block of the heap (0x0010CEE0,
+                     alignment 0x80)
+  'eres id [c [t p]]'  0x003F7CC4 on the system 'esys' made: that file taken in as resource `id` in the effect heap at
+                     AT (0x003F99B8, 0x003F8674; an old one first released, 0x003F9538), with the heap current (c 1:
+                     the tiling's work buffers come from it) or the current heap as the run left it, and with t and p
+                     its option's texture and primitive areas (at AT + 0x60, no block) or none: every block made (the
+                     resource, its tables, shaders, primitives and their buffers, its sets' records, its tiled
+                     textures), the file and the system's table
 
 Before 'esys' the stack below the call is cleared, and at each call of 0x003F35A8 its object (on the stack, r0): the
 original copies 0x60 bytes of a stack object of which 0x003F35A8 sets only some (docs/effects.md), and ours has zeros
@@ -34,9 +42,9 @@ import arm_original
 import block_compare
 import startup_sound
 
-OPS = ('eheap', 'efill', 'ecfg', 'esys', 'eword', 'erec', 'esine', 'ehold', 'emake', 'egpu', 'evram')
+OPS = ('eheap', 'efill', 'ecfg', 'esys', 'eword', 'erec', 'esine', 'ehold', 'emake', 'egpu', 'evram', 'efile', 'eres')
 AT = arm_original.HEAP + 0x70000
-ADAPTER, CFG = AT, AT + 0x20
+ADAPTER, CFG, OPTION = AT, AT + 0x20, AT + 0x60
 ADAPTER_VT, CFG_VT, SYSTEM_VT = 0x006D1A70, 0x006EFE5C, 0x006EFE74
 MAKE, SET_WORD, RELEASE = 0x003F8600, 0x003F8500, 0x003F3600
 RENDERER, RENDERER_SIZE = 0x00716270, 0x1118
@@ -48,6 +56,7 @@ SINE, SINE_SIZE = 0x006BE07C, 257 * 16
 GLOBALS = [(0x00716270, 4), (0x00716288, 4), (0x007162C0, 4), (0x00716454, 8)]
 HOLDER, MAKE_HOLDER, SET_UP_HOLDER, HOLDER_START = 0x0070A518, 0x002E38E0, 0x002E2F78, 0x002E32DC
 MAKE_RECORD = 0x003F35A8
+ENTRY_RESOURCE = 0x003F7CC4
 FRAMEWORK = 0x00714FA8
 
 
@@ -60,7 +69,8 @@ class EffectOps:
 
     def reset(self):
         self.close()
-        self.heap, self.system, self.holder = 0, 0, 0
+        self.heap, self.system, self.holder, self.file = 0, 0, 0, (0, 0)
+        self.resource_blocks = {}   # each resource number's blocks, as its last 'eres' made them
 
     def close(self):
         for h in self.hooks:
@@ -113,7 +123,39 @@ class EffectOps:
         o = self.orig
         if not self.hooks:
             self._install()
+        if kind == 'efile':
+            blob = bytes.fromhex(rest.strip())
+            at = o.call(NEW_IN, [len(blob), self.heap, 0x80])
+            if at:
+                o.o.write(at, blob)
+            self.file = (at, len(blob))
+            return '%x' % at, [self.heap], False
         words = [int(w, 16) for w in rest.split()]
+        if kind == 'eres':
+            before = self._used()
+            option = 0
+            if len(words) > 2:
+                option = OPTION
+                o.o.write(OPTION, struct.pack('<2B2xI', words[2] & 0xFF, words[3] & 0xFF, 0))
+            mgr = o.u32(self.hm)
+            prev = o.call(0x0010983C, [mgr, self.heap]) if len(words) > 1 and words[1] else 0
+            self.watch.clear()
+            self.watch.start()
+            try:
+                o.call(ENTRY_RESOURCE, [self.system, ADAPTER, self.file[0], words[0], option])
+            finally:
+                self.watch.stop()
+                if len(words) > 1 and words[1]:
+                    o.call(0x0010983C, [mgr, prev])
+            # A resource made again at its number frees the old one's blocks first, and its own may take the same
+            # places: the old one's blocks count as made again
+            before -= self.resource_blocks.get(words[0], set())
+            made = sorted(self._used() - before)
+            self.resource_blocks[words[0]] = set(made)
+            table = o.u32(self.system + 0xC)
+            whole = [self.file, (table, (o.u32(self.system + 0x10) << 2) + 0x40)]
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made), self._whole(whole)) if x)
+            return '%x' % o.u32(table + 4 * words[0]), [self.heap], False
         if kind == 'eheap':
             tm = self._tm()
             heap = o.call(0x0010B954, [words[0], self.name, o.u32(tm + 0x74), 1, 0])

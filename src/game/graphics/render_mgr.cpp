@@ -383,7 +383,7 @@ RenderMgr::RenderMgr(sead::Heap* disposerHeap, uint32_t address3ds)
     commands.clear();
 }
 
-// 0x00505094, up to the shader its first load gives: the rest is not ported.
+// 0x00505094
 void RenderMgr::loadDefaults(RenderMgr* mgr) {
     LoadArg a;
     a.arg.path = sead::SafeString(kNoPath);
@@ -395,11 +395,39 @@ void RenderMgr::loadDefaults(RenderMgr* mgr) {
     a.arg.b37 = 0;
     a.arg.b38 = 0;
     a.name = sead::SafeString(kShaderPath);
-    mgr->shader = load(mgr, a);
-    if (!mgr->shader)   // FIX (A): docs/fixes.md
+    BchResource* const shader = dynamic_cast<BchResource*>(load(mgr, a));
+    mgr->shader = shader;
+    if (!shader)   // FIX (A): docs/fixes.md
         originalFaults(0x00505130, "no default shader: its +0xC4 is read through null");
-    (void)kLutPath;   // the second load's name
-    notPorted(0x00505134);   // the shader's uniforms (past 0x00505130) and the second load
+    // A uniform record for each of the shader file's shader records (the contents' +0x18 list, +0x1C its count), in
+    // a table from the current heap (kept only when there was room).
+    const H3dResource* const h3d = shader->h3d;
+    if (!h3d || !h3d->contents.host)   // FIX (A): docs/fixes.md
+        originalFaults(h3d ? 0x00505140 : 0x0050513C, "no prepared default shader: its contents are read through null");
+    const uint8_t* const count16 = bchBytes(*h3d, BchRef{kBchContents, 0x1C}, 2, 0x00505140);
+    const uint32_t count = uint32_t(count16[0]) | uint32_t(count16[1]) << 8;
+    if (count > 0) {
+        void* const table = sead::allocFromHeap(count * 4, nullptr, 4, count * sizeof(UniformRecord*));   // 0x0010CEE0
+        if (table) {
+            mgr->uniforms = static_cast<UniformRecord**>(table);
+            mgr->uniformCount = count;
+        }
+    }
+    for (uint32_t i = 0; i < count; ++i) {
+        const BchRef word = bchEntryAt(*h3d, 0x18, i, 0x00505180);
+        const BchRef record = bchTarget(*h3d, word, 0x00505180).ref;
+        const BchShaderSetUp* uniform = nullptr;
+        for (const BchShaderSetUp& su : h3d->shaders)
+            if (su.record.section == record.section && su.record.offset == record.offset)
+                uniform = &su;
+        // FIX (A): a record 0x003FC8DC didn't set up has no object, read by the original through its +0x24, which
+        // the PC keeps beside the file (docs/fixes.md).
+        if (!uniform)
+            originalFaults(0x005616B4, "a shader record with no object: its shader's number is read through null");
+        mgr->makeUniformRecord(i, uniform, nullptr);
+    }
+    a.name = sead::SafeString(kLutPath);
+    mgr->lut = load(mgr, a);
 }
 
 // 0x00504D48: the resource root's load with the .bch factory (the factory at 0x18 with no manager), kept when it is

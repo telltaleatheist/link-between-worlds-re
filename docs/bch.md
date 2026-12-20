@@ -8,7 +8,7 @@ materials, sends the moved parts to VRAM, then makes an object for each model an
 `src/game/graphics/bch_model.cpp` (`BchModel`) over NintendoWare's h3d model state in `src/game/sdk/h3d_model.cpp`.
 the animations' objects in `src/game/graphics/bch_animation.cpp` (`BchAnimation`) over NintendoWare's h3d animation
 binding in `src/game/sdk/h3d_animation.cpp`. `create_` is whole, and the start-up goes on past the default shader's
-load (it stops at `0x00505134`, in `0x00505094`: the shader's uniform records and the LUT file's load are not ported). The renderer's own reader of the format, which leaves the file untouched, is
+load, through the shader's uniform records and the LUT file's load (docs/render-task.md). The renderer's own reader of the format, which leaves the file untouched, is
 `src/platform/assets/bch.h` (docs/texture-files.md). This page is about the game's loader, whose state is the
 game's.
 

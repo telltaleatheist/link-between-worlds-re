@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "game/app/main_singletons.h"
+#include "game/sead/delegate.h"
 #include "game/sead/framework.h"
 
 namespace albw {
@@ -49,7 +50,7 @@ public:
     uint8_t m189 = 0;           // +0x189
     uint8_t m18A = 0;           // +0x18A
     uint8_t m18B = 0;           // +0x18B
-    uint32_t m18C = 0;          // +0x18C
+    sead::IDelegate* m18C = nullptr;   // +0x18C: the render singleton's delegate (0x00133378)
     uint8_t m190 = 0;           // +0x190
 };
 

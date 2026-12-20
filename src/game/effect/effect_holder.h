@@ -58,7 +58,12 @@ public:
     // configuration, the system's word 0 set, the blocks and pools made, then 0x002E32DC. The third argument is unused.
     void setUp(sead::Heap* parent);
 
-    // 0x002E32DC, called at the end of setUp: not ported, stops the program. Tests set it to stand in for the call.
+    // 0x002E32DC, called at the end of setUp: with no resource at the system's number 0 yet, the effect file
+    // "Effect/JackAll.ptcl" loaded from the "World" archive through the resource root and taken in as that resource
+    // (0x003F7CC4), in the first effect heap, whose sead heap becomes the root's current heap; then every slot's flag
+    // set.
+    static void start(EffectHolder* holder);
+    // What setUp calls at its end: start. Tests set it to stand in for the call.
     static void (*sStart)(EffectHolder* holder);
 
     EffectHolder(sead::Heap* disposerHeap, uint32_t address3ds);

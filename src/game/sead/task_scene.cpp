@@ -242,7 +242,7 @@ albw::display::RenderViewport* makeViewport(TaskBase& task, int32_t layer) {
 
 }  // namespace
 
-// 0x0014BDE0, up to the render manager's load of the default shader (0x00505094 stops after it, at 0x00505134).
+// 0x0014BDE0, up to the asset singleton (0x00272570, not ported).
 void TaskRender::prepare() {
     using namespace albw::display;
     m224 = 0;

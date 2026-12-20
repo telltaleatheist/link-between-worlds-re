@@ -43,7 +43,7 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
                      thread's wait (0x0070B934), the stereo settings' flag and block (0x00714A68, 0x0079D13C), the thread
                      manager's list and the VRAM cursors. With t 0 the constructor's last part (0x00133378 on, the
                      delegate given to the engine singleton's +0x1C) is stood in for and logged 'T<singleton>'; with t 1
-                     it runs, and its type check (0x001333C8) stops as not ported
+                     it runs: the framework's +0x18C, where it gives the delegate, is compared too
 
 0x00504ED0's part that runs the GPU (0x00504F4C to 0x00505058) is the renderer's on our side: the original's is
 skipped and logged as 'V<dst>,<size>,<the bytes>'.
@@ -58,12 +58,13 @@ import startup_sound
 OPS = ('rtask', 'rprep', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip')
 SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
-TAIL, TAIL_END, TYPE_CHECK = 0x00133378, 0x001333EC, 0x001333C8
+TAIL, TAIL_END = 0x00133378, 0x001333EC
 CFG_INIT, CFG_READ, CFG_END = 0x0010140C, 0x00108630, 0x001024E0
 ENGINE, THREAD_MGR = 0x00712468, 0x00715430
 SINGLETON_GLOBALS = [(0x0070B934, 0xC), (0x0070B960, 8), (0x00714A68, 1), (0x0079D13C, 0x20)]
 BX_LR = 0xE12FFF1E
 FACTORY, PREPARE = 0x0068821C, 0x0014BDE0
+PREPARE_BUDGET = 2_000_000_000
 MAKE_RENDER_TASK = 0x004ECCAC   # the root task's prepare's call of createTask for the render task
 RENDER_MGR, HOLDER = 0x0070BC28, 0x0070B928
 MAKE_MGR, MAKE_HOLDER, RESET_HOLDER = 0x00504C5C, 0x002330F8, 0x00232CA8
@@ -74,7 +75,7 @@ RECORD, FIND = 0x0050525C, 0x005616A0
 POSTURE = 0x00715164
 SCRATCH, SCRATCH_SIZE = 0x0074F838, 0x100
 UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
-STOPS = [TYPE_CHECK, 0x00232F40]
+STOPS = [0x00272570, 0x00232F40]   # 0x00272570: the asset singleton, past the effect holder (task_scene.cpp)
 FRAMEWORK, GX_ALLOCATOR, RESOURCE_MGR = 0x00714FA8, 0x0070BB50, 0x007153D0
 AT = arm_original.HEAP + 0x6E000   # the made-up shader: its symbols, a uniform, two tables and a slot
 SYMS, UNIFORM, SLOT = AT, AT + 0x80, AT + 0xC0
@@ -222,7 +223,8 @@ class RenderOps:
             return '-', [], False
         if kind == 'rprep':
             if self.task:
-                o.call(PREPARE, [self.task])
+                # The effect file's set-up (0x002E32DC) runs far past the default budget: JackAll.ptcl's 782 sets
+                o.call(PREPARE, [self.task], budget=PREPARE_BUDGET)
             return '-', [], False
         if kind == 'rmk':
             had = o.u32(RENDER_MGR)
@@ -331,6 +333,9 @@ class RenderOps:
                 pieces = []
             # the globals a case wrote (the Culling thread's wait once its calc has run, the stereo settings once read)
             pieces += [(a, n) for a, n in SINGLETON_GLOBALS if any(a + i in self.watch.written for i in range(n))]
+            fw = o.u32(FRAMEWORK)
+            if fw and fw + 0x18C in self.watch.written:   # the tail's delegate, given to the framework
+                pieces.append((fw + 0x18C, 4))
             o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
                                         self._whole(self._cursors())) if x)
             return '%x' % got, [], False

@@ -90,7 +90,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp', 'src/game/graphics/viewport.cpp',
         'src/game/graphics/bch_file.cpp', 'src/game/graphics/bch_model.cpp', 'src/game/graphics/bch_animation.cpp', 'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp',
         'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.cpp', 'src/game/crt/float_to_s64.cpp',
-        'src/game/effect/effect_renderer.cpp', 'src/game/sdk/gr_vertex.cpp', 'src/game/sdk/gr_shader.cpp',
+        'src/game/effect/effect_renderer.cpp', 'src/game/effect/effect_resource.cpp', 'src/game/sdk/gx_tiling.cpp', 'src/game/sdk/gr_vertex.cpp', 'src/game/sdk/gr_shader.cpp',
         'src/game/effect/effect_holder.cpp', 'src/game/sdk/rom_fs.cpp',
         'src/game/sdk/gr_shader_full.cpp', 'src/game/sdk/gr_render_parts.cpp', 'src/game/sdk/gr_texture.cpp', 'src/game/sdk/h3d_model.cpp', 'src/game/sdk/h3d_animation.cpp',
         'src/game/graphics/primitive_renderer.cpp',
@@ -185,7 +185,6 @@ NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
               0x0048FDA4,   # the render task's slot +0x44 (task_scene.cpp)
               0x0057DE24, 0x0057DDE0, 0x0048C5EC, 0x0048A07C, 0x0048C630,   # the 'any' device's slots +0x20, +0x24,
               0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
-              0x00505134,   # the render manager's default shader's uniforms, past its load (render_mgr.cpp)
               0x0023480C,               # the .ctpk resource's slot +0x18, its parser (render_mgr.cpp)
               0x003FD0C8,   # what a .bch resource's delete calls when its +0x11D is set (render_mgr.cpp)
               0x004ECA20, 0x004EC9F8,   # the root task's enter and slot +0x58 (task_scene.cpp)
@@ -675,7 +674,10 @@ class _Original:
         try:
             return self.o.call(addr, ints, floats, max_instructions=budget)[0]
         except RuntimeError as e:
-            raise Fault('fault@%x' % self.uc.reg_read(self.A.UC_ARM_REG_PC)) from e
+            pc = self.uc.reg_read(self.A.UC_ARM_REG_PC)
+            if 'did not return' in str(e):   # the budget used up: the test's limit, not the original faulting
+                raise Fault('instruction budget (%d) used up at pc %x' % (budget, pc)) from e
+            raise Fault('fault@%x' % pc) from e
 
     def run_call(self, fw):
         """What main hands the run at its call: the framework, the first root heap, the two arguments on its stack."""

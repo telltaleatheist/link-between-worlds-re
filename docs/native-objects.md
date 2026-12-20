@@ -743,7 +743,7 @@ are the 3DS's.
 
 What it reaches that is not ported yet stops with its address:
 - the parts of the task root's prepare (0x004ECA48, ALBW-143) still not ported: the stop inside TaskRender's prepare
-  (0x00505134) and what follows it (docs/render-task.md);
+  (the asset singleton, 0x00272570) and what follows it (docs/render-task.md);
 - `sead::Task`'s calc attach and detach (0x0048D960, 0x0048D9C8), its pause (0x0048E0B0) and its enter (0x0048DCD0);
 - the resource manager's list walk (0x0049F6F4).
 

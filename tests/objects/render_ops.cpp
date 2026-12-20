@@ -6,6 +6,7 @@
 #include <sstream>
 #include <vector>
 
+#include "game/app/app_framework.h"
 #include "game/app/engine_singleton.h"
 #include "game/graphics/display.h"
 #include "game/graphics/gx_allocator.h"
@@ -297,6 +298,12 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         render_image::renderSingletonGlobals(image, RenderSingleton::sInstance && !had,
                                              !waited && albw::display::gCullingWaitGuard != 0,
                                              !read && albw::display::stereoCameraBlockRead());
+        // The tail's delegate, given to the game's framework (+0x18C): the render singleton's +0x30
+        if (albw::EngineSingleton* e = albw::EngineSingleton::sInstance)
+            if (auto* f = dynamic_cast<albw::AppFramework*>(e->m1C); f && f->m18C) {
+                RenderSingleton* const s = RenderSingleton::sInstance;
+                image.at(addr(f) + 0x18C).u32(0, s && f->m18C == &s->delegate ? addr(s) + 0x30 : addr(f->m18C));
+            }
         render_image::cursors(image);
         blocks = print(image);
         return true;
