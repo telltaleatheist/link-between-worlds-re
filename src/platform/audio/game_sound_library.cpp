@@ -26,6 +26,10 @@ public:
     bool autoStop = false;                   // +0x96
     int32_t autoStopCount = 0;               // +0xA0
     albw_audio::StartParams params;
+    albw_audio::SoundParams own;             // +0xD0 to +0xE4 and command 0x0B's byte, kept from the prepare on
+    // +0x30 to +0x54, the ambient parameters as 0x0040D440 sets them (volume and pitch 1.0, the floats after them 0.0,
+    // +0x4C -1): nothing on the PC changes them (docs/sound.md, "The sound's parameters").
+    uint32_t ambient[10] = {0x3F800000u, 0x3F800000u, 0, 0, 0, 0, 0, 0xFFFFFFFFu, 0, 0};
 };
 
 }  // namespace sound
@@ -370,6 +374,13 @@ void GameSoundLibrary::stopAllSounds(albw::sound::SoundPlayer& player, int32_t f
         stopSound(*s, frames);
 }
 
+const albw::sound::LibrarySound* GameSoundLibrary::find(const albw::sound::LibrarySound& sound) const {
+    for (const auto& s : sounds_)
+        if (s.get() == &sound)
+            return s.get();
+    return nullptr;
+}
+
 albw::sound::LibrarySound* GameSoundLibrary::find(albw::sound::LibrarySound& sound) {
     for (const auto& s : sounds_)
         if (s.get() == &sound)
@@ -456,14 +467,38 @@ void GameSoundLibrary::startPrepared(albw::sound::LibrarySound& sound) {
     if (!s || s->ref || !player_)
         return;
     SoundRef ref = 0;
-    if (player_->start_item(s->id, s->params, &ref) == PlayStatus::Ok)
+    if (player_->start_item(s->id, s->params, &ref) == PlayStatus::Ok) {
         s->ref = ref;
-    else
+        player_->set_params(ref, s->own);
+    } else
         s->autoStop = true, s->autoStopCount = 0;
 }
 
-void GameSoundLibrary::setSoundD8(albw::sound::LibrarySound&, float) { albw::notPorted(0x0040D5EC); }
-void GameSoundLibrary::setSoundDC(albw::sound::LibrarySound&, uint32_t, float) { albw::notPorted(0x0040E1B0); }
+// The sound's own parameters (0x0040D5E4, 0x0040D5EC, 0x0040E1B0, 0x0040D8C0): each kept and handed to the player's sound,
+// whose voices take them at its next update, as nw::snd's update sends them in its command 8 (0x0040D65C).
+void GameSoundLibrary::pushParams(albw::sound::LibrarySound& s) {
+    if (s.ref && player_)
+        player_->set_params(s.ref, s.own);
+}
+
+// 0x0040D5EC
+void GameSoundLibrary::setSoundD8(albw::sound::LibrarySound& sound, float value) {
+    if (albw::sound::LibrarySound* s = find(sound)) {
+        s->own.main_send = value;
+        pushParams(*s);
+    }
+}
+
+// 0x0040E1B0: index 0 or 1, as the game calls it (the original writes +0xDC + 4 * index whatever it is).
+void GameSoundLibrary::setSoundDC(albw::sound::LibrarySound& sound, uint32_t index, float value) {
+    albw::sound::LibrarySound* s = find(sound);
+    if (!s)
+        return;
+    if (index > 1)
+        albw::originalFaults(0x0040E1B0, "an effect send past the two");
+    s->own.fx_send[index] = value;
+    pushParams(*s);
+}
 
 // 0x0040D9C8: the count, and whether it is on.
 void GameSoundLibrary::setAutoStop(albw::sound::LibrarySound& sound, int32_t frames) {
@@ -473,17 +508,72 @@ void GameSoundLibrary::setAutoStop(albw::sound::LibrarySound& sound, int32_t fra
     }
 }
 
-void GameSoundLibrary::setSoundD0(albw::sound::LibrarySound&, float) { albw::notPorted(0x0040D5E4); }
-float GameSoundLibrary::soundPart30(const albw::sound::LibrarySound&, uint32_t) { albw::notPorted(0x001E007C); }
-// The archive's second user parameter is not read from the CSAR yet (docs/sound.md, "The library on the PC").
-uint32_t GameSoundLibrary::soundUserWord(const albw::sound::Part10CAAC&, uint32_t) { albw::notPorted(0x005699DC); }
-void GameSoundLibrary::soundCommand0B(albw::sound::LibrarySound&, uint8_t) { albw::notPorted(0x0040D864); }
-void GameSoundLibrary::setSoundE4(albw::sound::LibrarySound&, float) { albw::notPorted(0x0040D8C0); }
-void GameSoundLibrary::pauseSound(albw::sound::LibrarySound&, bool, int32_t) { albw::notPorted(0x0040DA3C); }
-bool GameSoundLibrary::readStreamInfo(const albw::sound::StreamSoundHandle&, albw::sound::StreamInfo&) {
-    albw::notPorted(0x0056A1A4);
+// 0x0040D5E4
+void GameSoundLibrary::setSoundD0(albw::sound::LibrarySound& sound, float value) {
+    if (albw::sound::LibrarySound* s = find(sound)) {
+        s->own.lowpass = value;
+        pushParams(*s);
+    }
 }
-const char* GameSoundLibrary::itemLabel(const albw::sound::Part10CAAC&, uint32_t) { albw::notPorted(0x0056CAD4); }
+
+// 0x001E007C hands the game the sound's +0x30, which it reads at +`offset` (0x00257A68: +0x38 and +0x3C).
+float GameSoundLibrary::soundPart30(const albw::sound::LibrarySound& sound, uint32_t offset) {
+    const albw::sound::LibrarySound* s = find(sound);
+    if (!s)
+        albw::originalFaults(0x001E0080, "no sound");
+    if (offset % 4 != 0 || offset / 4 >= 10)
+        albw::originalFaults(0x001E007C, "a read past the ambient parameters");
+    float f;
+    std::memcpy(&f, &s->ambient[offset / 4], 4);
+    return f;
+}
+
+// 0x005699DC with 1: the sound's optional value 30 (0x0056B94C), 0 when it has none or the id is not a sound's.
+uint32_t GameSoundLibrary::soundUserWord(const albw::sound::Part10CAAC&, uint32_t id) {
+    const CsarSound* s = soundOf(csar_, id);
+    return s ? s->user_word : 0;
+}
+
+// 0x0040D864: the byte the sound player keeps (+0x2E) and a sequence's tracks take as they are opened.
+void GameSoundLibrary::soundCommand0B(albw::sound::LibrarySound& sound, uint8_t value) {
+    if (albw::sound::LibrarySound* s = find(sound)) {
+        s->own.track_byte = value;
+        pushParams(*s);
+    }
+}
+
+// 0x0040D8C0
+void GameSoundLibrary::setSoundE4(albw::sound::LibrarySound& sound, float value) {
+    if (albw::sound::LibrarySound* s = find(sound)) {
+        s->own.surround_pan = value;
+        pushParams(*s);
+    }
+}
+
+// 0x0040DA3C on the player's sound. A sound only prepared has nothing playing to pause on the PC (not checked what
+// nw::snd's pause of a prepared sound does once it starts).
+void GameSoundLibrary::pauseSound(albw::sound::LibrarySound& sound, bool pause, int32_t frames) {
+    albw::sound::LibrarySound* s = find(sound);
+    if (s && s->ref && player_)
+        player_->pause(s->ref, pause, frames);
+}
+
+// 0x0056A1A4: false with no stream held. FIX (A): there from the start, where nw::snd waits for its loading thread
+// (+0x98; docs/fixes.md).
+bool GameSoundLibrary::readStreamInfo(const albw::sound::StreamSoundHandle& handle, albw::sound::StreamInfo& info) {
+    albw::sound::LibrarySound* s = handle.sound ? find(*handle.sound) : nullptr;
+    albw_audio::StreamDetail d;
+    if (!s || !s->ref || !player_ || !player_->stream_detail(s->ref, &d))
+        return false;
+    info.loop = int8_t(d.loop ? 1 : 0);
+    info.m04 = d.sample_rate;
+    info.m08 = d.loop_start;
+    info.m0C = d.loop_end;
+    return true;
+}
+
+// 0x0056CAD4
+const char* GameSoundLibrary::itemLabel(const albw::sound::Part10CAAC&, uint32_t id) { return csar_.label(id); }
 uint32_t GameSoundLibrary::soundId(const albw::sound::LibrarySound& sound) { return sound.id; }
 
 // The sound's virtual +0x14, which BasicSound::Update asks first and skips the sound while it answers false (0x0040DBC0):
@@ -531,15 +621,30 @@ void GameSoundLibrary::detachStream(albw::sound::StreamSoundHandle& handle) {
                 s->stream_handle = nullptr;
     handle.sound = nullptr;
 }
-void GameSoundLibrary::streamTrack2C(albw::sound::LibrarySound&, uint32_t, float) { albw::notPorted(0x0040EBA8); }
-void GameSoundLibrary::streamTrack2D(albw::sound::LibrarySound&, uint32_t, float) { albw::notPorted(0x0040EE34); }
+// 0x0040EBA8 and 0x0040EE34 on the player's stream.
+void GameSoundLibrary::streamTrack2C(albw::sound::LibrarySound& stream, uint32_t mask, float value) {
+    albw::sound::LibrarySound* s = find(stream);
+    if (s && s->ref && player_)
+        player_->set_track_pan(s->ref, mask, value);
+}
+void GameSoundLibrary::streamTrack2D(albw::sound::LibrarySound& stream, uint32_t mask, float value) {
+    albw::sound::LibrarySound* s = find(stream);
+    if (s && s->ref && player_)
+        player_->set_track_span(s->ref, mask, value);
+}
 // 0x0040E1BC on the player's sound.
 void GameSoundLibrary::setVolume(albw::sound::LibrarySound& sound, float volume, int32_t frames) {
     albw::sound::LibrarySound* s = find(sound);
     if (s && s->ref && player_)
         player_->set_volume(s->ref, volume, frames);
 }
-int32_t GameSoundLibrary::streamPosition(const albw::sound::LibrarySound&) { albw::notPorted(0x0056A1C0); }
+// 0x0056A1C0: -1 with nothing playing.
+int32_t GameSoundLibrary::streamPosition(const albw::sound::LibrarySound& stream) {
+    const albw::sound::LibrarySound* s = find(stream);
+    if (!s || !s->ref || !player_)
+        return -1;
+    return player_->stream_position(s->ref);
+}
 
 uint32_t GameSoundLibrary::sound3DWorkSize(albw::sound::Part10C51C&) { return kWorkSize; }
 
@@ -548,14 +653,18 @@ bool GameSoundLibrary::startSound3D(albw::sound::Part10C51C&, void*, uint32_t) {
 void GameSoundLibrary::update() {
     if (!player_)
         return;
-    // 0x0040DBD8: a held sound's count runs down one a frame; at 0 the sound shuts down at once (0x0040DC2C).
+    // 0x0040DBD8: a held sound's count runs down one a frame; at 0 the sound shuts down at once (0x0040DC2C), but not while
+    // it is fading to a pause or paused (0x0040DC1C: only in the pause states 0 and 3), when the count stays at 0.
     std::vector<albw::sound::LibrarySound*> down;
     for (const auto& s : sounds_) {
         if (!s->autoStop)
             continue;
-        if (s->autoStopCount != 0)
+        if (s->autoStopCount != 0) {
             s->autoStopCount--;
-        else
+            continue;
+        }
+        const uint8_t ps = s->ref ? player_->pause_state(s->ref) : 0;
+        if (ps == 0 || ps == 3)
             down.push_back(s.get());
     }
     for (albw::sound::LibrarySound* s : down)

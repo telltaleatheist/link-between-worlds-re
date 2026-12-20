@@ -189,6 +189,10 @@ uint32_t Mixer::play_position(int voice) const {
     if (!ok(voice) || !v_[voice].w[1].real) return 0;
     return v_[voice].w[1].index;
 }
+uint32_t Mixer::play_buffer(int voice) const {
+    if (!ok(voice) || !v_[voice].w[1].real) return 0;
+    return v_[voice].w[1].id;
+}
 bool Mixer::busy(int voice) const {
     if (!ok(voice)) return false;
     const Voice& v = v_[voice];

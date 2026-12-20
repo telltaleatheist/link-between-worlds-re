@@ -1441,11 +1441,68 @@ count. What nw::snd does was read from the binary where named; the rest is marke
   available (`0x0040A9CC`), which the library answers when it has no player (no mixer). The game's code tests the answer
   against 0, and one entry keeps it capped at 0x15.
 - **Not here yet:** the actor's and players' limits on how many sounds play at once, and the sound's priority (every
-  sound plays until the mixer runs out of voices, which takes back the oldest); the pause; the sound's other parameters
-  (+0xD0, +0xD8, +0xDC, +0xE4).
+  sound plays until the mixer runs out of voices, which takes back the oldest). The pause and the sound's other
+  parameters are below (ALBW-196).
 
 gamesound_play runs it on the dump's own archive: a looping stream of two or more tracks and a short wave that does not
 loop, chosen from the archive. It checks the ramps' values against the formula, the frames a fade-out takes (30 for 30,
 and 10 for a stop of 20 frames halfway through a fade), the handles letting go, a held sound ending two updates after
 its last hold, the player's volume in the loudness, a player's stop, the refusals, and the mixed samples: heard while
 playing, silent at volume 0 or with every track at 0, and silent once stopped.
+
+### The sound handle's other calls (ALBW-196)
+
+The calls the game makes on a sound beyond its start, volume and stop, read from the binary and played through our
+sound player. Each was a stop as not ported before.
+
+- **The pause** (`0x0040DA3C`, BasicSound::Pause). The sound keeps a pause ramp (+0x74, a MoveValue like the others)
+  and a state (+0x9D): 0 playing, 1 fading to the pause, 2 paused, 3 fading back in. A pause in state 0, 1 or 3 moves the
+  ramp from where it is to 0 over `frames` times the ramp's value, converted as vcvt.s32.f32 converts and at least 1,
+  sets state 1 and clears the resume flag (+0x9F). A resume in state 1, 2 or 3 moves it to 1 over `frames` times
+  (1 - its value), the same way, sets state 3 and the resume flag. A pause while paused, or a resume while playing, does
+  nothing.
+- **The update's part** (`0x0040DB4C`). In state 1 only the pause ramp steps; in state 3 it steps and then the fade,
+  the volume and a stream's tracks; in state 0 those step; in state 2 nothing does, so a stop's fade or a volume move
+  waits out a pause. When the pause ramp reaches its frames in state 1 the voices pause (command 7 with 1) and the state
+  is 2; in state 3 the state goes back to 0. A resume flag set resumes the voices at that update (command 7 with 0) and
+  is cleared. A held sound's auto-stop count runs down whatever the state, but the shutdown at 0 happens only in state 0
+  or 3 (`0x0040DC1C`), so a paused sound no longer held ends at the update after it is resumed. On the PC a paused
+  sound's mixer voices are paused and a sequence does not advance.
+- **The loudness** (`0x0040D65C`): the pause ramp multiplies it after the fade.
+- **The sound's own parameters**, each kept by the library from the prepare on and handed to the player, whose voices
+  take them at the next update as nw::snd's update sends them in its command 8 (`0x0040FC8C`):
+  - +0xD0 (`0x0040D5E4`), added to the voices' one-pole filter value (the command's +0x24);
+  - +0xD8 (`0x0040D5EC`), added to the main send (+0x30);
+  - +0xDC and +0xE0 (`0x0040E1B0`), added to the sends to effect buses A and B (+0x34, +0x38, through `0x004195A8`);
+  - +0xE4 (`0x0040D8C0`), added to the surround pan (+0x20), heard only in surround output.
+
+  The ambient parameters they are added to (+0x30 to +0x54) and the player's own (+0x40 to +0x54) stay as
+  `0x0040D440` sets them: nothing ported changes them. `0x001E007C` hands the game the ambient block, which
+  `0x00257A68` reads at +0x38 and +0x3C (0.0, the pan and surround pan by their place in command 8).
+- **Command 0x0B** (`0x0040D864`): a byte the sound thread keeps in the sound player (+0x2E, `0x0040FC7C`). The start
+  sends it from the sound info's optional value 0x11, bit 0 (`0x0040ADA4`, read by `0x0056B928`). The sequence player
+  copies it into each track it opens (+0x79, `0x0041BF28`), whose voices take it as the pan curve's byte +0x23
+  (`0x00417A08`, `0x004143C0`; `PanCurve::first_set` in `seq_math.h`), which matters only in surround output. Whether
+  the wave and stream players read +0x2E is not traced; on the PC only sequences use it.
+- **A stream's tracks' pans** (commands 0x2C and 0x2D, `0x0040EBA8` and `0x0040EE34`, handled by `0x0041A294` and
+  `0x0041AA08`): each track in the mask, while the mask has bits left and the track is below the stream's track count,
+  takes the value as its pan (+0x320 of the track's 0x24-byte record) or surround pan (+0x324), added to the track's
+  own. A stereo track's channels sit at -1 and +1 before it, so a pan of -1 moves its right channel to the middle.
+- **What a stream says about itself** (`0x0056A1A4` through `0x0056D5AC`): its loop flag, rate, loop start and loop
+  end (taken as the CSTM's sample count). FIX (A): nw::snd answers only once its loading thread has read the stream's
+  header (+0x98); on the PC the header is read at the start, so the answer is there from the start (docs/fixes.md).
+- **Where a stream is** (`0x0056A1C0`): on the PC, the first voice's buffer and its place in it: the first buffer starts
+  at the start offset, the loop buffer at the loop start. -1 with nothing playing.
+- **The archive's labels and second user parameter.** `0x0056CAD4` gives the label the archive's string tree gives an
+  item of any type, null without one. `0x005699DC` with 1 reads the sound's optional value 30 (the table at
+  `0x006BB3D8` maps 0 to 3 to bits 31 to 28; `0x0056D40C` finds a value by counting the flags' set bits up to its own),
+  0 without it. Its second reader (`[+0x08]`'s virtual +0x40, OR'd into the answer) is not read on the PC: what it is is
+  not checked.
+
+gamesound_handle runs these on the dump's archive: the pause's frames, states and loudness (a resume partway through a
+pause, a pause over 0 frames), the volume ramp and a stop's fade waiting out a pause, a held sound kept while paused
+and let go after the resume, silence and a held stream position while paused, the parameters set on a prepared sound
+reaching the started one, a main send taken down by 1 silencing the main bus and a lowpass taken down by 1 making it
+quieter, the ambient values, the track pans by mask (heard on the left and right), the stream's details against its
+file, its position a second and a half in after a start a second in, and the labels. gamesound_info checks the user
+word and the byte for command 0x0B against the original's readers in Unicorn on every sound.

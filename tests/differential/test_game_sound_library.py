@@ -3,8 +3,10 @@ the player's own sound archive (ALBW_DUMP, read only; nothing from it is kept) a
 every answer the sound start-up asks for, checked against the archive (gamesound_open, _players, _heap, _effects,
 _system); an open from memory stopping the program (gamesound_kind2); and gamesound_info, which runs nw::snd's own
 reads of a sound's info as the original code in Unicorn on the archive's info block (0x0056CC94, whose +4 is what
-0x005883B0 answers, and 0x0056CDA0, what 0x00588174 answers) for every sound and for ids that are not sounds, against
-the library's soundPlayerId and soundUserParam. Fails without a dump."""
+0x005883B0 answers; 0x0056CDA0, what 0x00588174 answers; 0x0056CE68 with 1, the user word 0x00588194 reads; and
+0x0056B928 on the entry 0x0056AF9C finds, the byte the start sends as command 0x0B) for every sound and for ids that
+are not sounds, against the library's soundPlayerId, soundUserParam and soundUserWord and the archive reader's byte.
+Fails without a dump."""
 import os
 import struct
 import subprocess
@@ -16,7 +18,7 @@ import startup_run
 from check import test
 
 ROOT = native.ROOT
-INFO, USER_PARAM = 0x0056CC94, 0x0056CDA0
+INFO, USER_PARAM, USER_WORD, ENTRY, BYTE11 = 0x0056CC94, 0x0056CDA0, 0x0056CE68, 0x0056AF9C, 0x0056B928
 KIT = ['extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/src/hash.cpp']
 AUDIO = ['src/platform/audio/game_sound_library.cpp', 'src/platform/audio/csar.cpp', 'src/platform/audio/ctr_wave.cpp',
          'src/platform/audio/mixer/adpcm.cpp', 'src/platform/audio/mixer/mixer.cpp',
@@ -77,7 +79,7 @@ def _t(name):
 
 
 for _n in ['gamesound_open', 'gamesound_players', 'gamesound_heap', 'gamesound_effects', 'gamesound_system',
-           'gamesound_play', 'gamesound_finish']:
+           'gamesound_play', 'gamesound_finish', 'gamesound_handle']:
     _t(_n)
 
 
@@ -121,14 +123,23 @@ def info(c):
     c.check(0x1000 + len(body) < arm_original.HEAP_SIZE - 0x2000, 'the info block (%d bytes) fits' % len(body))
     o.write(at, body)
     o.write(reader + 0x3C, struct.pack('<I', at))   # the archive's file reader: its info block at +0x3C
-    wrong, users = [], 0
+    wrong, users, words, bytes11 = [], 0, 0, 0
     for i, mine in zip(ids, ours):
         o.write(out, bytes(0x18))
         found = o.call(INFO, [reader, i, out])[0]
         player = struct.unpack('<I', o.read(out + 4, 4))[0] if found else 0xFFFFFFFF   # 0x005883B0's answer
         user = o.call(USER_PARAM, [reader, i])[0]
         users += user not in (0, 0xFFFFFFFF)
-        if (player, user) != mine:
-            wrong.append('%08x: original %08x %08x, ours %08x %08x' % (i, player, user, mine[0], mine[1]))
+        o.write(out, bytes(4))                     # 0x00588194 reads its word from a 0 it set
+        o.call(USER_WORD, [reader, i, 1, out])
+        word = struct.unpack('<I', o.read(out, 4))[0]
+        words += word != 0
+        entry = o.call(ENTRY, [at, i])[0]
+        b11 = o.call(BYTE11, [entry])[0] & 0xFF if entry else 0   # a start only reaches it with an entry
+        bytes11 += b11 != 0
+        if (player, user, word, b11) != mine:
+            wrong.append('%08x: original %08x %08x %08x %x, ours %08x %08x %08x %x' % ((i, player, user, word, b11) + mine))
     c.check(not wrong, '%d of %d ids differ: %s' % (len(wrong), len(ids), '; '.join(wrong[:10])))
     c.check(users > 0, '%d sounds have a user parameter (so the read past the mask is reached)' % users)
+    c.check(words > 0, '%d sounds have a second user parameter' % words)
+    c.check(bytes11 > 0, '%d sounds have the optional value 0x11 set' % bytes11)

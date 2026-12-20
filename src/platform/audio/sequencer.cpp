@@ -155,11 +155,22 @@ bool Sequencer::start(const Config& c) {
     carry_ = 0.0f;
     ratio_ = 1.0f;
     stats_ = SeqStats();
+    track_byte_ = c.track_byte;
+    for (Track& t : tracks_) t.byte79 = track_byte_;
+    player_in_ = PlayerIn();
     Track& t0 = tracks_[0];
     t0.active = true;
     t0.cursor = c.start;
     running_ = true;
     return true;
+}
+
+void Sequencer::set_player_params(float lowpass, float main_send, const float fx_send[2], float span) {
+    player_in_.f24 = lowpass;
+    player_in_.send_main = main_send;
+    player_in_.send[0] = fx_send[0];
+    player_in_.send[1] = fx_send[1];
+    player_in_.span = span;
 }
 
 void Sequencer::stop() {
@@ -243,6 +254,7 @@ void Sequencer::open_track(int from, int n, uint32_t off) {   // game 0x56DEE8
     t.cursor = off;
     t.wait = 0;
     t.wait_note = false;
+    t.byte79 = track_byte_;
     t.active = true;
 }
 
@@ -545,6 +557,7 @@ void Sequencer::note_on(int ti, int key, int vel, int len, bool tie) {
     vc.tune = r.tune;
     vc.length = len;
     vc.ignore_note_off = r.ignore_note_off;
+    vc.curve_byte = t.byte79;
     // game 0x56D6B0: velocity squared times the region's volume, over 127 cubed
     vc.base_volume = (float)(v * v * (int)r.volume) * game_float(0x35030C28u);
     vc.pan = ((float)((int)r.pan + t.pan_init - 0x40)) * game_float(0x3C820821u);
@@ -621,7 +634,7 @@ void Sequencer::push_track(int ti) {
     in.f104 = t.f104;
     in.lowpass = t.lowpass;
     in.biquad_type = (int8_t)t.biquad_type;
-    PlayerIn pl;
+    PlayerIn pl = player_in_;
     pl.volume_sweep = (uint8_t)clampv(player_vol_.value(), 0, 255);
     ChannelPush out;
     game_track_push(in, pl, &out);
@@ -657,6 +670,7 @@ bool Sequencer::voice_frame(Voice& v, float* pitch_out, SeqVoiceMix* mix) {
     VoiceMix m;
     m.pan = pan;
     m.span = span;
+    m.curve.first_set = v.curve_byte;
     m.send_main = v.push.send_main + 1.0f < 0.0f ? 0.0f : v.push.send_main + 1.0f;
     m.send_a = v.push.send[0] < 0.0f ? 0.0f : v.push.send[0];
     m.send_b = v.push.send[1] < 0.0f ? 0.0f : v.push.send[1];

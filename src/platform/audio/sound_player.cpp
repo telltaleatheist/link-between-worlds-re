@@ -106,6 +106,7 @@ struct SoundPlayer::SeqPlay {
     std::unique_ptr<MixerSink> sink;
     Sequencer seq;
     SoundRef owner = 0;
+    bool paused = false;   // command 7: the sequence does not advance while its sound is paused
 };
 
 // The game's two effects on the DSP's effect buses, with the values its start-up sets (0x25B1B4): a reverb on bus 0 (5 ms early, 1200 ms
@@ -188,65 +189,47 @@ PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t 
     Playing play;
     play.asset = asset;
     play.channels = info.channels;
+    play.start = from;
     // Each channel is a voice on a track of one or two channels (game 0x41A728): the track's volume, pan and span go through the game's
     // arithmetic, then the pan curves and the mix matrix (0x414038). A stream's tracks come from its entry in the archive; a wave's one
     // track is its own channels. A stream with more than two channels and no tracks alternates its channels left and right.
-    auto voice_params = [&](int c, float gains[mixer::kMixGains], VoiceFilter* flt) {
-        for (int k = 0; k < mixer::kMixGains; k++) gains[k] = 0.0f;
-        *flt = VoiceFilter();
-        SoundTrackIn ti;
-        ti.send_c = 64;   // the lowpass byte at its middle (0x40) leaves the one-pole filter open
-        SoundPlayerIn pi;
-        pi.pan = pan;
-        if (snd) { pi.send_main_byte = snd->send_main; pi.send_byte[0] = snd->send_a; pi.send_byte[1] = snd->send_b; }
-        int j = c;
+    play.base.pan = pan;
+    if (snd) { play.base.send_main_byte = snd->send_main; play.base.send_byte[0] = snd->send_a; play.base.send_byte[1] = snd->send_b; }
+    auto voice_in = [&](int c) {
+        VoiceIn in;
+        in.ti.send_c = 64;   // the lowpass byte at its middle (0x40) leaves the one-pole filter open
+        in.j = c;
         if (tracks && !tracks->empty()) {
             const CsarStreamTrack* tk = nullptr;
-            for (const CsarStreamTrack& t : *tracks)
-                for (size_t q = 0; q < t.channels.size(); q++)
-                    if (t.channels[q] == c) { tk = &t; j = (int)q; }
-            if (!tk) return;   // a channel no track holds is not played
-            ti.channels = (uint8_t)tk->channels.size();
-            ti.volume = tk->volume;
-            ti.pan = tk->pan;
-            ti.span = tk->span;
-            ti.send_main = tk->send_main;
-            ti.send[0] = tk->send_a;
-            ti.send[1] = tk->send_b;
-            ti.send_c = tk->lowpass_freq;
-            ti.biquad = tk->biquad_type;
-            ti.lowpass = tk->biquad_value;
+            for (size_t t = 0; t < tracks->size(); t++)
+                for (size_t q = 0; q < (*tracks)[t].channels.size(); q++)
+                    if ((*tracks)[t].channels[q] == c) { tk = &(*tracks)[t]; in.j = (int)q; in.track = (int)t; }
+            if (!tk) { in.silent = true; return in; }   // a channel no track holds is not played
+            in.ti.channels = (uint8_t)tk->channels.size();
+            in.ti.volume = tk->volume;
+            in.ti.pan = tk->pan;
+            in.ti.span = tk->span;
+            in.ti.send_main = tk->send_main;
+            in.ti.send[0] = tk->send_a;
+            in.ti.send[1] = tk->send_b;
+            in.ti.send_c = tk->lowpass_freq;
+            in.ti.biquad = tk->biquad_type;
+            in.ti.lowpass = tk->biquad_value;
         } else if (info.channels > 2) {
-            gains[c % 2 == 0 ? 0 : 1] = 1.0f;
-            return;
+            in.alternate = c % 2 == 0 ? 0 : 1;
         } else {
-            ti.channels = (uint8_t)info.channels;
+            in.ti.channels = (uint8_t)info.channels;
         }
-        SoundVoiceOut vo;
-        game_sound_voice(ti, pi, j, &vo);
-        VoiceMix m;
-        m.channels = 1;
-        m.pan = vo.pan;
-        m.span = vo.span;
-        m.send_main = vo.send_main;
-        m.send_a = vo.send[0];
-        m.send_b = vo.send[1];
-        float out[12];
-        game_mix_matrix(tables_.snd, m, output_, 0, out);
-        for (int k = 0; k < mixer::kMixGains; k++) gains[k] = out[k] * vo.volume;
-        game_voice_filter(tables_.snd.filter, vo.send_off, vo.lowpass, (uint8_t)vo.biquad, flt);
+        return in;
     };
 
     const uint32_t end = info.sample_count;
     const uint32_t body = info.loop ? info.loop_start : 0;
     const uint32_t head_end = !info.loop ? end : (body == 0 ? end : body);
     for (int c = 0; c < info.channels; c++) {
-        int vt = 0;   // the stream track this channel is on (the last that names it, as voice_params takes it)
-        if (tracks)
-            for (size_t t = 0; t < tracks->size(); t++)
-                for (uint8_t ch : (*tracks)[t].channels)
-                    if (ch == c) vt = (int)t;
-        play.voice_track.push_back(vt);
+        const VoiceIn in = voice_in(c);   // the stream track this channel is on: the last that names it
+        play.voice_in.push_back(in);
+        play.voice_track.push_back(in.track);
         const int v = mixer_->alloc_voice(priority, &SoundPlayer::on_drop, this);
         if (v < 0) { for (int u : play.voices) mixer_->free_voice(u); return PlayStatus::NoVoice; }
         play.voices.push_back(v);
@@ -256,7 +239,7 @@ PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t 
         mixer_->set_volume(v, volume);
         float gains[mixer::kMixGains];
         VoiceFilter flt;
-        voice_params(c, gains, &flt);
+        voice_mix(in, play.base, nullptr, gains, &flt);
         mixer_->set_mix(v, gains);
         mixer_->set_mono_filter(v, flt.mono, flt.mono_b0, flt.mono_a1);
         mixer_->set_biquad(v, flt.biquad, flt.bq);
@@ -316,6 +299,7 @@ PlayStatus SoundPlayer::start(const WaveInfo& info, const uint8_t* file, size_t 
 
 void SoundPlayer::run_frame() {
     for (size_t i = 0; i < seqs_.size();) {
+        if (seqs_[i]->paused) { i++; continue; }
         seqs_[i]->seq.run_frame();
         if (!seqs_[i]->seq.finished()) { i++; continue; }
         seqs_[i]->seq.stop();
@@ -363,6 +347,7 @@ PlayStatus SoundPlayer::start_sequence(const CsarSound& s, SoundRef owner) {
     c.sink = sp->sink.get();
     c.globals = &seq_globals_;
     c.priority = s.seq_priority;
+    if (const Sound* so = find_sound(owner)) c.track_byte = so->params.track_byte;
     if (!sp->seq.start(c)) return PlayStatus::BadSequence;
     seqs_.push_back(std::move(sp));
     return PlayStatus::Ok;
@@ -386,6 +371,12 @@ PlayStatus SoundPlayer::start_id(uint32_t id, const StartParams& params, SoundRe
         if (!ext_(ext_user_, csar_.files()[s.file_id].path, &bytes)) return PlayStatus::MissingFile;
         WaveInfo info;
         if (cstm_read(bytes.data(), bytes.size(), &info) != WaveStatus::Ok) return PlayStatus::BadFile;
+        if (Sound* so = find_sound(owner)) {   // what 0x0056D5AC hands the game (sound_player.h, StreamDetail)
+            so->detail.loop = info.loop;
+            so->detail.sample_rate = info.sample_rate;
+            so->detail.loop_start = info.loop_start;
+            so->detail.loop_end = info.sample_count;
+        }
         return start(info, bytes.data(), bytes.size(), s.volume, 1.0f, &s, owner, params.start_sample);
     }
     CsarWaveRef r;
@@ -415,8 +406,10 @@ PlayStatus SoundPlayer::start_item(uint32_t item, const StartParams& params, Sou
     const CsarSound& cs = csar_.sounds()[item_index(item)];
     Sound s;
     s.ref = next_ref_++;
+    s.params.track_byte = cs.track_byte;   // 0x0040ADA4: command 0x0B at the start
     if (cs.kind == SoundKind::Stream) {
         s.stream = true;
+        s.track_count = cs.tracks.size();
         const size_t n = std::min<size_t>(cs.tracks.size(), 4);
         s.tracks = n == 0 ? 1u : (1u << n) - 1u;   // a stream with no tracks in its entry plays as one track
     }
@@ -469,8 +462,145 @@ float SoundPlayer::gain(SoundRef owner, int track) const {
     float g = s->player_volume;
     g = s->volume.value() * g;
     g = s->fade.value() * g;
+    g = s->pause.value() * g;   // 0x0040D6B4: the pause ramp (+0x74) after the fade (+0x64)
     if (s->stream && track >= 0 && track < 4) g = s->track[track].value() * g;
     return g;
+}
+
+// The voice's input and the sound's parameters as the update's command 8 sums them (0x0040D65C): the lowpass, the main
+// send, the two effect sends and the surround pan each added to the sound's own (0 here: no ambient or player value is
+// set by the game's ported code), and a stream track's pan and surround pan (0x2C, 0x2D) to the track's.
+void SoundPlayer::voice_mix(const VoiceIn& in, const SoundPlayerIn& base, const Sound* s, float gains[mixer::kMixGains],
+                            VoiceFilter* flt) const {
+    for (int k = 0; k < mixer::kMixGains; k++) gains[k] = 0.0f;
+    *flt = VoiceFilter();
+    if (in.silent) return;
+    if (in.alternate >= 0) {
+        gains[in.alternate] = 1.0f;
+        return;
+    }
+    SoundPlayerIn pi = base;
+    SoundTrackIn ti = in.ti;
+    if (s) {
+        pi.f24 = albw_f32_canon(pi.f24 + s->params.lowpass);
+        pi.send_main = albw_f32_canon(pi.send_main + s->params.main_send);
+        pi.send[0] = albw_f32_canon(pi.send[0] + s->params.fx_send[0]);
+        pi.send[1] = albw_f32_canon(pi.send[1] + s->params.fx_send[1]);
+        pi.span = albw_f32_canon(pi.span + s->params.surround_pan);
+        if (s->stream && in.track >= 0 && in.track < 4) {
+            ti.pan_f = s->track_pan[in.track];
+            ti.span_f = s->track_span[in.track];
+        }
+    }
+    SoundVoiceOut vo;
+    game_sound_voice(ti, pi, in.j, &vo);
+    VoiceMix m;
+    m.channels = 1;
+    m.pan = vo.pan;
+    m.span = vo.span;
+    m.send_main = vo.send_main;
+    m.send_a = vo.send[0];
+    m.send_b = vo.send[1];
+    float out[12];
+    game_mix_matrix(tables_.snd, m, output_, 0, out);
+    for (int k = 0; k < mixer::kMixGains; k++) gains[k] = out[k] * vo.volume;
+    game_voice_filter(tables_.snd.filter, vo.send_off, vo.lowpass, (uint8_t)vo.biquad, flt);
+}
+
+void SoundPlayer::apply_params(Playing& p, const Sound& s) {
+    if (p.seq_handle || p.voice_in.size() != p.voices.size()) return;   // a sequence's voices are mixed by its sequencer
+    for (size_t i = 0; i < p.voices.size(); i++) {
+        const int v = p.voices[i];
+        if (!mixer_->allocated(v)) continue;
+        float gains[mixer::kMixGains];
+        VoiceFilter flt;
+        voice_mix(p.voice_in[i], p.base, &s, gains, &flt);
+        mixer_->set_mix(v, gains);
+        mixer_->set_mono_filter(v, flt.mono, flt.mono_b0, flt.mono_a1);
+        mixer_->set_biquad(v, flt.biquad, flt.bq);
+    }
+}
+
+void SoundPlayer::set_voices_paused(SoundRef ref, bool paused) {
+    for (Playing& p : playing_) {
+        if (p.owner != ref) continue;
+        for (int v : p.voices)
+            if (mixer_->allocated(v) && mixer_->state(v) == (paused ? mixer::State::Play : mixer::State::Pause))
+                mixer_->set_state(v, paused ? mixer::State::Pause : mixer::State::Play);
+    }
+    for (auto& q : seqs_)
+        if (q->owner == ref) q->paused = paused;
+}
+
+void SoundPlayer::set_params(SoundRef ref, const SoundParams& params) {
+    if (Sound* s = find_sound(ref)) s->params = params;
+}
+
+// 0x0040DA3C. The frames: the ramp's value now (on) or 1 less it (off) times `frames`, converted as vcvt.s32.f32 does,
+// at least 1; the ramp moves from where it is now.
+void SoundPlayer::pause(SoundRef ref, bool on, int32_t frames) {
+    Sound* s = find_sound(ref);
+    if (!s) return;
+    const uint8_t st = s->pause_state;
+    if (on) {
+        if (st == 2 || st > 3) return;
+        int32_t over = albw_f32_to_s32(s->pause.value() * float(frames));
+        if (over <= 0) over = 1;
+        s->pause.move(0.0f, over);
+        s->pause_state = 1;
+        s->resume = false;
+    } else {
+        if (st == 0 || st > 3) return;
+        int32_t over = albw_f32_to_s32((1.0f - s->pause.value()) * float(frames));
+        if (over <= 0) over = 1;
+        s->pause.move(1.0f, over);
+        s->pause_state = 3;
+        s->resume = true;
+    }
+}
+
+uint8_t SoundPlayer::pause_state(SoundRef ref) const {
+    const Sound* s = find_sound(ref);
+    return s ? s->pause_state : 0;
+}
+
+// 0x0041A294 and 0x0041AA08: track i of the mask's bits, while i is below the stream's track count.
+void SoundPlayer::set_track_pan(SoundRef ref, uint32_t mask, float pan) {
+    Sound* s = find_sound(ref);
+    if (!s || !s->stream) return;
+    for (size_t i = 0; i < s->track_count && mask; i++, mask >>= 1)
+        if ((mask & 1) && i < 4) s->track_pan[i] = pan;
+}
+
+void SoundPlayer::set_track_span(SoundRef ref, uint32_t mask, float span) {
+    Sound* s = find_sound(ref);
+    if (!s || !s->stream) return;
+    for (size_t i = 0; i < s->track_count && mask; i++, mask >>= 1)
+        if ((mask & 1) && i < 4) s->track_span[i] = span;
+}
+
+bool SoundPlayer::stream_detail(SoundRef ref, StreamDetail* out) const {
+    const Sound* s = find_sound(ref);
+    if (!s || !s->stream) return false;
+    *out = s->detail;
+    return true;
+}
+
+// Where the stream's first voice is: its first buffer starts at the start offset, the loop buffer at the loop start.
+int32_t SoundPlayer::stream_position(SoundRef ref) const {
+    const Sound* s = find_sound(ref);
+    if (!s || !s->stream) return -1;
+    for (const Playing& p : playing_) {
+        if (p.owner != ref) continue;
+        for (int v : p.voices) {
+            if (!mixer_->allocated(v)) continue;
+            const uint32_t id = mixer_->play_buffer(v);
+            const uint32_t at = mixer_->play_position(v);
+            if (id == 2) return int32_t(s->detail.loop_start + at);
+            if (id == 1) return int32_t(p.start + at);
+        }
+    }
+    return -1;
 }
 
 void SoundPlayer::apply_gain(Playing& p) {
@@ -504,15 +634,42 @@ void SoundPlayer::end_sound(SoundRef ref) {
 void SoundPlayer::update() {
     std::vector<SoundRef> done;
     for (Sound& s : sounds_) {
-        // 0x0040D8C8 (and 0x0040ED7C's tracks for a stream): each ramp one step.
-        s.fade.step();
-        s.volume.step();
-        if (s.stream)
-            for (int t = 0; t < 4; t++)
-                if (s.tracks & (1u << t)) s.track[t].step();
+        // 0x0040DCD8: fading to the pause steps only the pause ramp; fading back steps it and then the others; paused,
+        // nothing steps.
+        if (s.pause_state == 1 || s.pause_state == 3) s.pause.step();
+        if (s.pause_state == 0 || s.pause_state == 3) {
+            // 0x0040D8C8 (and 0x0040ED7C's tracks for a stream): each ramp one step.
+            s.fade.step();
+            s.volume.step();
+            if (s.stream)
+                for (int t = 0; t < 4; t++)
+                    if (s.tracks & (1u << t)) s.track[t].step();
+        }
     }
     for (Playing& p : playing_)
-        if (p.owner) apply_gain(p);
+        if (p.owner) {
+            if (const Sound* s = find_sound(p.owner)) apply_params(p, *s);
+            apply_gain(p);
+        }
+    for (auto& q : seqs_)
+        if (const Sound* s = find_sound(q->owner)) {
+            q->seq.set_player_params(s->params.lowpass, s->params.main_send, s->params.fx_send, s->params.surround_pan);
+            q->seq.set_track_byte(s->params.track_byte);
+        }
+    for (Sound& s : sounds_) {
+        // 0x0040DF08: the fade to the pause done, the voices pause (command 7 with 1); the fade back done, playing again.
+        if (s.pause_state == 1 && s.pause.count >= s.pause.frames) {
+            set_voices_paused(s.ref, true);
+            s.pause_state = 2;
+        } else if (s.pause_state == 3 && s.pause.count >= s.pause.frames) {
+            s.pause_state = 0;
+        }
+        // 0x0040DF90: a resume's voices go on at the update after it (command 7 with 0).
+        if (s.resume) {
+            set_voices_paused(s.ref, false);
+            s.resume = false;
+        }
+    }
     for (const Sound& s : sounds_) {
         // 0x0040DE90: a stop's fade that has reached its frames ends the sound.
         if (s.stopping && s.fade.count >= s.fade.frames) { done.push_back(s.ref); continue; }
@@ -535,6 +692,21 @@ std::vector<SoundRef> SoundPlayer::take_ended() {
 }
 
 float SoundPlayer::loudness(SoundRef ref) const { return find_sound(ref) ? gain(ref, -1) : 0.0f; }
+
+const SoundParams* SoundPlayer::params(SoundRef ref) const {
+    const Sound* s = find_sound(ref);
+    return s ? &s->params : nullptr;
+}
+
+float SoundPlayer::track_pan(SoundRef ref, int track) const {
+    const Sound* s = find_sound(ref);
+    return s && track >= 0 && track < 4 ? s->track_pan[track] : 0.0f;
+}
+
+float SoundPlayer::track_span(SoundRef ref, int track) const {
+    const Sound* s = find_sound(ref);
+    return s && track >= 0 && track < 4 ? s->track_span[track] : 0.0f;
+}
 
 void SoundPlayer::set_player_volume(SoundRef ref, float volume) {
     if (Sound* s = find_sound(ref)) s->player_volume = volume;

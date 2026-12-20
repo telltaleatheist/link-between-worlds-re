@@ -114,6 +114,9 @@ public:
         SeqSink* sink = nullptr;
         SeqGlobals* globals = nullptr;   // null: private ones
         int priority = 64;
+        // The sound player's byte +0x2E when the sequence starts (command 0x0B, sound_player.h SoundParams::track_byte):
+        // each track takes it as it is made (+0x79, 0x0041BF28), each voice from its track (0x00417A08).
+        uint8_t track_byte = 0;
         OutputMode output = OutputMode::Stereo;   // the console's sound setting (not checked: the game's byte 0x7A3AA9 is set elsewhere)
     };
 
@@ -122,6 +125,11 @@ public:
     // One audio frame (160 samples): the ticks that fit, then the envelopes and voices.
     void run_frame();
     void stop();
+    // The sound's own parameters as its update's command 8 gives the sequence player (0x0040FC8C): the lowpass (+0x24),
+    // the main send (+0x30), the effect sends (+0x38, +0x3C) and the surround pan (+0x20), added at each track's push.
+    void set_player_params(float lowpass, float main_send, const float fx_send[2], float span);
+    // Command 0x0B's byte (the player's +0x2E), which a track takes when it is opened (0x0041BF28).
+    void set_track_byte(uint8_t b) { track_byte_ = b; }
     // Every track has ended and the voices have played out.
     bool finished() const { return !running_ && voices_.empty(); }
     bool tracks_done() const { return !running_; }
@@ -160,6 +168,7 @@ private:
         Lfo lfo[4];                 // +0xAC, 0x20 apart
         uint8_t lfo_type[4] = {0, 0, 0, 0};   // +0x12C: 0 pitch, 1 volume, 2 pan
         ChannelPush push;           // what the track last pushed (+0x138 ...)
+        uint8_t curve_byte = 0;     // the voice's pan curve byte +0x23, from its track's +0x79
         Voice() {
             push.volume = 1.0f; push.bend = 0.0f; push.rate = 1.0f; push.pan = 0.0f; push.span = 0.0f; push.f148 = 0.0f;
             push.lowpass = 0.0f; push.send_main = 0.0f; push.send[0] = push.send[1] = 0.0f; push.biquad_type = 0;
@@ -184,6 +193,7 @@ private:
         Frame stack[kSeqCallDepth];
         int depth = 0;
         int16_t vars[kSeqVars];
+        uint8_t byte79 = 0;         // +0x79: the player's +0x2E when the sequence started
     };
 
     // The parser (game 0x56E5D0) and executor (game 0x56D830).
@@ -213,6 +223,8 @@ private:
     int16_t vars_[kSeqVars];
     uint32_t tempo_ = 120, timebase_ = 48;
     Sweep player_vol_ = {127, 127, 0, 0};   // the player's volume sweep (+0x78)
+    PlayerIn player_in_;                    // the sound's parameters (set_player_params)
+    uint8_t track_byte_ = 0;                // the player's +0x2E
     float carry_ = 0.0f, ratio_ = 1.0f;
     bool running_ = false;
     uint32_t frame_ticks_ = 0;

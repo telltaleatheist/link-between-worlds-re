@@ -42,11 +42,15 @@ struct CsarSound {
     // Optional value 31, the user parameter (read as the game reads it, 0x0056D40C), when its bit is set.
     bool has_user_param = false;
     uint32_t user_param = 0;
+    // Optional value 30, the second user parameter (0x005699DC with 1 reads bit 0x1E, by the table at 0x006BB3D8), 0 without it.
+    uint32_t user_word = 0;
     uint32_t detail = 0;         // Wave: the index of the entry in the CWSD file; Stream: 0 (not decoded)
     // Sequence sounds (docs/sequencer.md): where the sequence starts in its CSEQ's data, the tracks it may open (a bit per track),
     // its priority, the release flag, and the banks (item ids) its instruments come from.
     uint32_t seq_start = 0, seq_alloc_mask = 0;
     uint8_t seq_priority = 0;
+    // Bit 0 of the optional value 0x11 (0x0056B928; 0 without it), which the start sends as command 0x0B (0x0040ADA4).
+    uint8_t track_byte = 0;
     bool seq_release_fix = false;
     std::vector<uint32_t> seq_banks;
     // Stream sounds: the tracks (empty when the entry has none that can be read), and the sound's own sends (main, A, B).
@@ -92,6 +96,8 @@ public:
     uint32_t find(const std::string& name) const;
     // A sound's name ("" if it has none).
     const std::string& sound_name(size_t index) const;
+    // The label the archive's string tree gives item `id` (any type), null when it has none (0x0056CADC).
+    const char* label(uint32_t id) const;
 
     // The bytes of file `file_id`: an internal file straight from the archive, a group-held file from inside its group. False for
     // an external file or one not found.
@@ -110,6 +116,7 @@ private:
     size_t player_count_ = 0, strings_ = 0, group_files_ = 0;
     std::vector<CsarFile> files_;
     std::map<std::string, uint32_t> names_;
+    std::map<uint32_t, std::string> labels_;
     std::vector<std::string> sound_names_;
     std::map<uint32_t, CsarFileView> group_held_;   // file id -> bytes inside a group file
 };

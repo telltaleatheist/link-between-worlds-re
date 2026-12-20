@@ -595,6 +595,218 @@ static void test_gamesound_play() {
     CHECK(!h.attached(), "past the end it plays nothing and lets go at the update");
 }
 
+// The left and right peaks of one game frame's mixed samples, as stepPeak mixes them.
+static void stepPeakLR(GameSoundLibrary& lib, int* left, int* right) {
+    lib.update();
+    const int64_t before = int64_t(g_step) * 32728 / (60 * kFrameSamples), after = int64_t(g_step + 1) * 32728 / (60 * kFrameSamples);
+    ++g_step;
+    *left = *right = 0;
+    int16_t lr[2 * kFrameSamples];
+    for (int64_t i = before; i < after; ++i) {
+        lib.mixFrame(lr);
+        for (int k = 0; k < kFrameSamples; ++k) {
+            *left = std::max(*left, std::abs(int(lr[2 * k])));
+            *right = std::max(*right, std::abs(int(lr[2 * k + 1])));
+        }
+    }
+}
+
+static int peakOver(GameSoundLibrary& lib, int frames) {
+    int peak = 0;
+    for (int i = 0; i < frames; ++i)
+        peak = std::max(peak, stepPeak(lib));
+    return peak;
+}
+
+// The rest of the sound handle's calls (ALBW-196): the pause, the sound's own parameters, a stream's tracks' pans, what a
+// stream says about itself and where it is, and the archive's labels and second user parameter.
+static void test_gamesound_handle() {
+    Opened o;
+    CHECK(useTables(o.lib), "the sound tables from code.bin");
+    snd::Part10B64C archivePlayer(0);
+    snd::PlayerSetup setup{};
+    setup.archive = true;
+    o.lib.setUpPlayer(archivePlayer, setup);
+    snd::Part10C428 actor;
+    const uint32_t stream = pickSound(SoundKind::Stream);
+    CHECK(stream != 0xFFFFFFFFu, "the archive has a looping stream of tracks");
+    const SoundPlayer* p = o.lib.player();
+    if (stream == 0xFFFFFFFFu || !p)
+        return;
+    std::vector<uint8_t> file;
+    WaveInfo w;
+    const CsarSound& cs = g_csar.sounds()[item_index(stream)];
+    CHECK(readGameFile(std::string("rom:/World/Sound/") + g_csar.files()[cs.file_id].path, &file) &&
+              cstm_read(file.data(), file.size(), &w) == WaveStatus::Ok,
+          "its file read again here");
+
+    // 0x0040DA3C: the pause fades to 0 over its frames, then the voices pause; the resume fades back in
+    snd::SoundHandle h;
+    CHECK(o.lib.startSound(actor, h, stream, nullptr) == 0 && h.attached(), "the stream starts");
+    CHECK(peakOver(o.lib, 10) > 64, "and is heard");
+    const SoundRef ref = o.lib.playerSound(*h.sound);
+    o.lib.pauseSound(*h.sound, true, 10);
+    CHECK(p->pause_state(ref) == 1, "a pause: fading to it (state 1)");
+    for (int i = 0; i < 5; ++i)
+        stepPeak(o.lib);
+    CHECK(p->loudness(ref) == (0.0f - 1.0f) * 5.0f / 10.0f + 1.0f && p->pause_state(ref) == 1,
+          "five frames into the ten: the loudness halfway down");
+    o.lib.setVolume(*h.sound, 0.5f, 4);   // set while pausing: its ramp waits
+    for (int i = 0; i < 4; ++i)
+        stepPeak(o.lib);
+    CHECK(p->pause_state(ref) == 1, "nine frames in: still fading");
+    stepPeak(o.lib);
+    CHECK(p->pause_state(ref) == 2 && p->loudness(ref) == 0.0f, "the tenth: paused (state 2), at 0");
+    const int32_t at = o.lib.streamPosition(*h.sound);
+    CHECK(peakOver(o.lib, 5) == 0 && o.lib.streamPosition(*h.sound) == at, "paused: silent, and the stream holds its place");
+    o.lib.pauseSound(*h.sound, true, 10);
+    CHECK(p->pause_state(ref) == 2, "a pause while paused does nothing");
+    o.lib.pauseSound(*h.sound, false, 8);
+    CHECK(p->pause_state(ref) == 3, "the resume: fading back (state 3)");
+    for (int i = 0; i < 4; ++i)
+        stepPeak(o.lib);
+    // over 8 frames from 0; the volume's own ramp steps again beside it: 4 of its 4 frames
+    CHECK(p->loudness(ref) == ((1.0f - 0.0f) * 4.0f / 8.0f + 0.0f) * 0.5f, "four frames into eight, the volume ramp done");
+    CHECK(o.lib.streamPosition(*h.sound) > at, "the stream goes on from where it was");
+    for (int i = 0; i < 4; ++i)
+        stepPeak(o.lib);
+    CHECK(p->pause_state(ref) == 0 && p->loudness(ref) == 0.5f, "the eighth: playing (state 0)");
+    o.lib.pauseSound(*h.sound, false, 8);
+    CHECK(p->pause_state(ref) == 0, "a resume while playing does nothing");
+    o.lib.setVolume(*h.sound, 1.0f, 0);
+    stepPeak(o.lib);
+    // a resume partway through the fade: its frames are the frames given times what is left to fade in, at least 1
+    o.lib.pauseSound(*h.sound, true, 10);
+    for (int i = 0; i < 3; ++i)
+        stepPeak(o.lib);
+    const float partway = p->loudness(ref);
+    o.lib.pauseSound(*h.sound, false, 10);
+    const int32_t back = std::max<int32_t>(1, int32_t((1.0f - partway) * 10.0f));
+    for (int i = 0; i < back - 1; ++i)
+        stepPeak(o.lib);
+    CHECK(p->pause_state(ref) == 3, "the resume's frames are (1 - where it is) times 10, truncated: one short");
+    stepPeak(o.lib);
+    CHECK(p->pause_state(ref) == 0 && p->loudness(ref) == 1.0f, "and playing at the last");
+    // a pause with no frames: 1 frame
+    o.lib.pauseSound(*h.sound, true, 0);
+    CHECK(p->loudness(ref) == 1.0f, "a pause over 0 frames takes 1: still at 1 before the update");
+    stepPeak(o.lib);
+    CHECK(p->pause_state(ref) == 2, "and paused after it");
+    o.lib.pauseSound(*h.sound, false, 0);
+    stepPeak(o.lib);
+    CHECK(p->pause_state(ref) == 0, "and so does a resume");
+
+    // a stop's fade waits out a pause
+    o.lib.stopSound(*h.sound, 4);
+    o.lib.pauseSound(*h.sound, true, 1);
+    for (int i = 0; i < 10; ++i)
+        stepPeak(o.lib);
+    CHECK(h.attached(), "stopped and then paused: still held after 10 frames");
+    o.lib.pauseSound(*h.sound, false, 1);
+    for (int i = 0; i < 4; ++i)
+        stepPeak(o.lib);
+    CHECK(!h.attached(), "resumed: the fade runs its 4 frames and the sound ends");
+
+    // a held sound's count runs out while paused, but it ends only once it plays again (0x0040DC1C)
+    CHECK(o.lib.holdSound(nullptr, h, stream) == 0 && h.attached(), "a hold starts it");
+    stepPeak(o.lib);
+    o.lib.holdSound(nullptr, h, stream);
+    o.lib.pauseSound(*h.sound, true, 1);
+    for (int i = 0; i < 6; ++i)
+        stepPeak(o.lib);
+    CHECK(h.attached(), "no longer held but paused: kept");
+    o.lib.pauseSound(*h.sound, false, 1);
+    stepPeak(o.lib);
+    CHECK(!h.attached(), "resumed: let go at the next update, its count long at 0");
+
+    // the sound's own parameters, set before and after its start
+    CHECK(o.lib.prepareSound(actor, h, stream, nullptr) == 0, "prepared");
+    o.lib.setSoundD8(*h.sound, -1.0f);
+    o.lib.setSoundDC(*h.sound, 0, 0.25f);
+    o.lib.setSoundDC(*h.sound, 1, 0.5f);
+    o.lib.setSoundE4(*h.sound, 0.75f);
+    o.lib.soundCommand0B(*h.sound, 1);
+    o.lib.startPrepared(*h.sound);
+    const SoundRef r2 = o.lib.playerSound(*h.sound);
+    const SoundParams* sp = p->params(r2);
+    CHECK(sp && sp->main_send == -1.0f && sp->fx_send[0] == 0.25f && sp->fx_send[1] == 0.5f && sp->surround_pan == 0.75f &&
+              sp->track_byte == 1 && sp->lowpass == 0.0f,
+          "what was set on the prepared sound is the started sound's");
+    CHECK(peakOver(o.lib, 5) == 0, "the main send taken down by 1: nothing on the main bus");
+    o.lib.setSoundD8(*h.sound, 0.0f);
+    const int open = peakOver(o.lib, 20);
+    CHECK(open > 64, "back to 0: heard");
+    o.lib.setSoundD0(*h.sound, -1.0f);
+    CHECK(p->params(r2)->lowpass == -1.0f, "the lowpass kept");
+    const int low = peakOver(o.lib, 20);
+    CHECK(low > 0 && low * 10 < open * 9, "the lowpass taken down by 1: the one-pole filter at its lowest, quieter");
+    o.lib.setSoundD0(*h.sound, 0.0f);
+    CHECK(peakOver(o.lib, 20) * 4 > open * 3, "back to 0: as loud as before");
+    CHECK(o.lib.soundPart30(*h.sound, 8) == 0.0f && o.lib.soundPart30(*h.sound, 0xC) == 0.0f &&
+              o.lib.soundPart30(*h.sound, 0) == 1.0f && o.lib.soundPart30(*h.sound, 4) == 1.0f,
+          "the ambient parameters as 0x0040D440 sets them: volume and pitch 1, pan and surround pan 0");
+
+    // 0x2C and 0x2D: a pan and surround pan for the tracks in the mask, as far as the stream has tracks
+    snd::StreamSoundHandle sh;
+    o.lib.attachStream(sh, h);
+    const uint32_t tracks = p->track_mask(r2);
+    o.lib.streamTrack2C(*sh.sound, 0xF, -1.0f);
+    o.lib.streamTrack2D(*sh.sound, 2, 0.5f);
+    bool set = true;
+    for (int t = 0; t < 4; ++t)
+        set = set && p->track_pan(r2, t) == ((tracks >> t & 1) ? -1.0f : 0.0f) &&
+              p->track_span(r2, t) == (t == 1 ? 0.5f : 0.0f);
+    CHECK(set, "each track the mask and the stream have takes it; the others none");
+    int l = 0, rr = 0, lmax = 0, rmax = 0;
+    for (int i = 0; i < 20; ++i) {
+        stepPeakLR(o.lib, &l, &rr);
+        lmax = std::max(lmax, l);
+        rmax = std::max(rmax, rr);
+    }
+    // a stereo track's right channel, moved left by 1, sits in the middle: the right is quieter, not silent
+    CHECK(lmax > 64 && rmax * 4 < lmax * 3, "every track panned left by 1: the right far quieter than the left");
+    o.lib.streamTrack2C(*sh.sound, 0xF, 1.0f);
+    lmax = rmax = 0;
+    for (int i = 0; i < 20; ++i) {
+        stepPeakLR(o.lib, &l, &rr);
+        lmax = std::max(lmax, l);
+        rmax = std::max(rmax, rr);
+    }
+    CHECK(rmax > 64 && lmax * 4 < rmax * 3, "and right by 1: the left far quieter");
+
+    // 0x0056A1A4: what the stream says about itself, its file's
+    snd::StreamInfo info;
+    CHECK(o.lib.readStreamInfo(sh, info) && info.loop == 1 && info.m04 == w.sample_rate && info.m08 == w.loop_start &&
+              info.m0C == w.sample_count,
+          "the stream's loop, rate, loop start and end, from its file");
+    snd::StreamSoundHandle empty;
+    CHECK(!o.lib.readStreamInfo(empty, info), "an empty stream handle: none");
+    o.lib.detachStream(sh);
+    o.lib.stopSound(*h.sound, 0);
+
+    // 0x0056A1C0: where the stream is, in samples, from its start offset on
+    snd::SoundStartInfo from;
+    from.m00 = 1;
+    from.m04 = 2;
+    from.m08 = int32_t(w.sample_rate);
+    CHECK(o.lib.startSound(actor, h, stream, &from) == 0, "started a second into it");
+    for (int i = 0; i < 30; ++i)
+        stepPeak(o.lib);
+    const int32_t pos = o.lib.streamPosition(*h.sound), want = int32_t(w.sample_rate + w.sample_rate / 2);
+    CHECK(pos > want - int32_t(w.sample_rate / 15) && pos < want + int32_t(w.sample_rate / 15),
+          "half a second later: a second and a half in, within two frames");
+    o.lib.stopSound(*h.sound, 0);
+
+    // 0x0056CAD4 and 0x005699DC: the archive's labels, and the second user parameter
+    const uint32_t group = g_csar.find("GROUP_STATIC");
+    CHECK(o.lib.itemLabel(o.data, group) && std::string(o.lib.itemLabel(o.data, group)) == "GROUP_STATIC",
+          "a group's label");
+    CHECK(o.lib.itemLabel(o.data, stream) && std::string(o.lib.itemLabel(o.data, stream)) == g_csar.sound_name(item_index(stream)),
+          "a sound's label, its name");
+    CHECK(o.lib.itemLabel(o.data, 0xFFFFFFFFu) == nullptr && o.lib.itemLabel(o.data, 0x01FFFFFFu) == nullptr,
+          "no label for no id, or a sound past the table");
+}
+
 static int dumpInfo() {
     auto u16 = [&](size_t at) { return uint32_t(g_bytes[at] | g_bytes[at + 1] << 8); };
     auto u32 = [&](size_t at) { return u16(at) | u16(at + 2) << 16; };
@@ -620,7 +832,9 @@ static int answerSounds() {
     std::string line;
     while (std::getline(std::cin, line)) {
         const uint32_t id = uint32_t(std::strtoul(line.c_str(), nullptr, 16));
-        std::printf("%x %x\n", o.lib.soundPlayerId(o.data, id), o.lib.soundUserParam(o.data, id));
+        const bool sound = item_type(id) == kItemSound && item_index(id) < g_csar.sounds().size();
+        std::printf("%x %x %x %x\n", o.lib.soundPlayerId(o.data, id), o.lib.soundUserParam(o.data, id),
+                    o.lib.soundUserWord(o.data, id), sound ? unsigned(g_csar.sounds()[item_index(id)].track_byte) : 0u);
     }
     return 0;
 }
@@ -663,7 +877,7 @@ int main(int argc, char** argv) {
         {"gamesound_open", test_gamesound_open},       {"gamesound_players", test_gamesound_players},
         {"gamesound_heap", test_gamesound_heap},       {"gamesound_effects", test_gamesound_effects},
         {"gamesound_system", test_gamesound_system},   {"gamesound_play", test_gamesound_play},
-        {"gamesound_finish", test_gamesound_finish},
+        {"gamesound_finish", test_gamesound_finish},      {"gamesound_handle", test_gamesound_handle},
     };
     for (const T& t : tests) {
         bool want = argc < 2;

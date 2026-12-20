@@ -76,6 +76,7 @@ public:
     // Done, as nn::snd's replacement does).
     bool append(int voice, const WaveBuffer& wb);
     uint32_t play_position(int voice) const;               // sample under the playhead in its buffer
+    uint32_t play_buffer(int voice) const;                 // the id of the buffer under the playhead, 0 for none
     bool busy(int voice) const;                            // buffers queued or still being played out
 
     // Aux buses. A bus runs only while it has an effect or a callback, as on the 3DS (nn::snd 003DDFC8..). Per frame: the

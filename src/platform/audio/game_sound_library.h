@@ -177,6 +177,8 @@ private:
     // The prepare 0x004090E0 makes through the actor (which the library on the PC does not read).
     uint8_t prepare(albw::sound::SoundHandle& handle, uint32_t id, const albw::sound::SoundStartInfo* info);
     albw::sound::LibrarySound* find(albw::sound::LibrarySound& sound);
+    const albw::sound::LibrarySound* find(const albw::sound::LibrarySound& sound) const;
+    void pushParams(albw::sound::LibrarySound& sound);
     void release(albw::sound::LibrarySound* sound);
     static bool giveStream(void* user, const std::string& path, std::vector<uint8_t>* out);
 };

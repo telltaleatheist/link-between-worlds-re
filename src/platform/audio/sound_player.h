@@ -62,6 +62,25 @@ struct StartParams {
     uint32_t start_sample = 0;   // a wave or stream starts this many samples in (0: from the start)
 };
 
+// The sound's own parameters the game sets (nw::snd's BasicSound +0xD0 to +0xE4; docs/sound.md, "The sound's parameters").
+// Each is added to what the voices are given at the next update(), as the update's command 8 (0x0040D65C) carries them.
+struct SoundParams {
+    float lowpass = 0.0f;           // +0xD0 (0x0040D5E4): added to the voices' one-pole filter value
+    float main_send = 0.0f;         // +0xD8 (0x0040D5EC): added to the main send
+    float fx_send[2] = {0.0f, 0.0f};   // +0xDC, +0xE0 (0x0040E1B0): added to the sends to effect buses A and B
+    float surround_pan = 0.0f;      // +0xE4 (0x0040D8C0): added to the surround pan (heard only in surround output)
+    // Command 0x0B's byte (0x0040D864, set at the start from the sound info's optional value 0x11, 0x0040AD9C): the sequence
+    // player keeps it (+0x2E, 0x0040FC7C) and gives it to each track it opens (+0x79, 0x0041BF28), whose voices take it as
+    // the pan curve's byte +0x23 (0x00417A08, 0x004143C0): with it set, surround output uses the first curve set.
+    uint8_t track_byte = 0;
+};
+
+// What a stream says about itself (the game's StreamInfo, read by 0x0056A1A4 through 0x0056D5AC).
+struct StreamDetail {
+    bool loop = false;
+    uint32_t sample_rate = 0, loop_start = 0, loop_end = 0;
+};
+
 class SoundPlayer {
 public:
     // `effects`: put the game's two effects on the mixer's buses, as its start-up sets them (the viewer); the game's own
@@ -110,6 +129,22 @@ public:
     void set_track_volume(SoundRef ref, uint32_t mask, float volume, int32_t frames);
     // The volume of the game's sound player `ref` plays on (its +0x3C), which its loudness is multiplied by (0x0040D69C).
     void set_player_volume(SoundRef ref, float volume);
+    // The sound's own parameters, taken by its voices at the next update().
+    void set_params(SoundRef ref, const SoundParams& params);
+    // 0x0040DA3C (BasicSound::Pause): `on` fades the sound out over `frames` times where its pause ramp is (truncated, at
+    // least 1) and then pauses its voices; off resumes the voices at the next update and fades back in over `frames` times
+    // the rest. A pause while already paused, or a resume while playing, does nothing.
+    void pause(SoundRef ref, bool on, int32_t frames);
+    // The pause state (+0x9D): 0 playing, 1 fading to the pause, 2 paused, 3 fading back in; 0 for an unknown sound.
+    uint8_t pause_state(SoundRef ref) const;
+    // The commands 0x2C and 0x2D (0x0041A294, 0x0041AA08): the stream's tracks in `mask` (as far as it has tracks) given
+    // a pan or a surround pan, added to the track's own at the next update. Nothing for a sound that is not a stream.
+    void set_track_pan(SoundRef ref, uint32_t mask, float pan);
+    void set_track_span(SoundRef ref, uint32_t mask, float span);
+    // A stream's detail (false for any other sound), and where it is playing in samples (-1 for a sound that is not a
+    // stream or has no voice left).
+    bool stream_detail(SoundRef ref, StreamDetail* out) const;
+    int32_t stream_position(SoundRef ref) const;
     // nw::snd's SoundArchivePlayer::Update (0x0040BE08), once per game frame: each sound's ramps step (0x0040D8C8,
     // 0x0040ED7C), its voices take the loudness (0x0040D65C), and a sound whose fade-out is done or whose voices have all
     // finished ends.
@@ -120,6 +155,11 @@ public:
     float loudness(SoundRef ref) const;
     float track_volume(SoundRef ref, int track) const;
     uint32_t track_mask(SoundRef ref) const;
+    // The sound's parameters, and a stream track's pan and surround pan (0x2C, 0x2D): for the tests. Null, or 0, for a
+    // sound not there.
+    const SoundParams* params(SoundRef ref) const;
+    float track_pan(SoundRef ref, int track) const;
+    float track_span(SoundRef ref, int track) const;
     size_t sounds() const { return sounds_.size(); }
 
     const Csar& archive() const { return csar_; }
@@ -128,17 +168,36 @@ private:
     struct Asset;
     // `owner`: the sound it belongs to (0: one play_by_name started); `scale`: its own volume before the sound's ramps;
     // `voice_track`: each voice's stream track (0 for anything else).
+    // What one voice's mix is made from (build): its stream track's input, its index in the track, and whether it is a
+    // channel of a stream with no tracks (alternating left and right) or one no track holds (silent).
+    struct VoiceIn {
+        SoundTrackIn ti;
+        int j = 0;
+        int alternate = -1;   // 0 or 1: the side a trackless stream's channel goes to
+        bool silent = false;
+        int track = 0;        // the stream track it is on
+    };
     struct Playing {
         std::vector<int> voices; std::shared_ptr<Asset> asset; uint32_t seq_handle = 0; int channels = 0;
         SoundRef owner = 0; float scale = 1.0f; std::vector<int> voice_track;
+        std::vector<VoiceIn> voice_in;   // empty for a sequence's voices (the sequencer mixes them)
+        uint32_t start = 0;              // the sample the first buffer starts at
+        SoundPlayerIn base;              // the sound's own input before its parameters
     };
     struct Sound {
         SoundRef ref = 0;
         Ramp volume, fade;
+        Ramp pause;               // +0x74
         Ramp track[4];
         uint32_t tracks = 1;      // the stream's tracks as a mask (nw::snd's +0x2C2C); 1 for a wave or a sequence
+        size_t track_count = 0;   // the stream's tracks in its entry
+        float track_pan[4] = {}, track_span[4] = {};
         bool stream = false, stopping = false;
+        uint8_t pause_state = 0;  // +0x9D
+        bool resume = false;      // +0x9F: the voices resume at the next update
         float player_volume = 1.0f;
+        SoundParams params;
+        StreamDetail detail;
     };
     struct SeqPlay;
     class MixerSink;
@@ -158,6 +217,10 @@ private:
     // Frees everything `ref` plays (its voices, its sequence) and records it as ended.
     void end_sound(SoundRef ref);
     void apply_gain(Playing& p);
+    // A voice's gains and filters from its input and the sound's parameters (the sound's own, or none for 0).
+    void voice_mix(const VoiceIn& in, const SoundPlayerIn& pi, const Sound* s, float gains[mixer::kMixGains], VoiceFilter* flt) const;
+    void apply_params(Playing& p, const Sound& s);
+    void set_voices_paused(SoundRef ref, bool paused);
 
     mixer::Mixer* mixer_;
     Csar csar_;

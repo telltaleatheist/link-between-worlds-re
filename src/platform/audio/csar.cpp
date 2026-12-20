@@ -67,6 +67,7 @@ void Csar::clear() {
     groups_.clear();
     files_.clear();
     names_.clear();
+    labels_.clear();
     sound_names_.clear();
     group_held_.clear();
     player_count_ = strings_ = group_files_ = 0;
@@ -107,6 +108,7 @@ CsarStatus Csar::parse(const uint8_t* data, size_t size) {
             const uint32_t sid = b.u32(r + 12), item = b.u32(r + 16);
             if (sid >= n) { clear(); return CsarStatus::BadStrings; }
             names_[strs[sid]] = item;
+            labels_[item] = strs[sid];
         }
         strings_ = n;
     }
@@ -171,14 +173,19 @@ CsarStatus Csar::parse(const uint8_t* data, size_t size) {
         s.player_id = b.u32(p + 4);
         s.volume = data[p + 8];
         s.flags = b.u32(p + 0x14);
-        if (s.flags >> 31) {   // the values follow the word in bit order: the user parameter is the last
-            uint64_t set = 0;
-            for (uint32_t m = s.flags; m; m &= m - 1) set++;
-            const uint64_t at = p + 0x14 + 4 * set;
-            if (!b.has(at, 4)) { clear(); return CsarStatus::BadInfo; }
-            s.has_user_param = true;
-            s.user_param = b.u32(at);
-        }
+        // 0x0056D40C: optional value `bit` follows the word at +4k, k counting the word's set bits up to and with it.
+        auto option = [&](uint32_t bit, uint32_t* v) {
+            if (!(s.flags >> bit & 1)) return true;
+            uint64_t k = 0;
+            for (uint32_t i = 0; i <= bit; i++) k += s.flags >> i & 1;
+            if (!b.has(p + 0x14 + 4 * k, 4)) return false;
+            *v = b.u32(p + 0x14 + 4 * k);
+            return true;
+        };
+        uint32_t v11 = 0;
+        if (!option(31, &s.user_param) || !option(30, &s.user_word) || !option(0x11, &v11)) { clear(); return CsarStatus::BadInfo; }
+        s.has_user_param = s.flags >> 31 & 1;
+        s.track_byte = uint8_t(v11 & 1);   // 0x0056B928
         const uint16_t dt = b.u16(p + 0xC);
         if (dt < 0x2201 || dt > 0x2203) { clear(); return CsarStatus::BadInfo; }
         s.kind = (SoundKind)(dt - 0x2200);
@@ -278,6 +285,11 @@ CsarStatus Csar::parse(const uint8_t* data, size_t size) {
 uint32_t Csar::find(const std::string& name) const {
     auto it = names_.find(name);
     return it == names_.end() ? 0xFFFFFFFFu : it->second;
+}
+
+const char* Csar::label(uint32_t id) const {
+    auto it = labels_.find(id);
+    return it == labels_.end() ? nullptr : it->second.c_str();
 }
 
 const std::string& Csar::sound_name(size_t index) const {
