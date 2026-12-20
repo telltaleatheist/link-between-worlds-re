@@ -224,3 +224,101 @@ the animation at a random frame: a number from the input singleton's generator (
   handlers and its constructor, so whatever starts FadeIn changes the state another way (not checked).
 
 The tests are `link_slit_image`, `link_slit_image_states` and `link_player_parts`.
+
+## Link's state machine (survey)
+
+What Link is doing (standing, walking, swinging the sword, taking a hit, going through a door, talking) is one of 178
+named states, run by the object at Player +0x614. Read from the code, not yet run; each claim below names the address
+it was read at.
+
+### Where the Player's frame goes
+
+The Player's vtable is 0x006D1A9C; slot 2, the one nearly every actor overrides, is its per-frame update 0x001DE420
+(calc). It returns early while Player +0x6BB is set (after a call to 0x002927A0 with its third argument 1), else
+updates its parts in turn: +0x5F8's 0x002D3CD4, the sword (+0x5FC, 0x0031E324), the hammer (+0x604, 0x003426E4),
+0x001DD1D8, **the state machine (0x002927A0 on +0x614, with the Player's +0x608)**, 0x00342C24, the rods (+0x608,
+0x00361C34), 0x001DC9C8, the wall merge (+0x618, 0x002D12F8), the low-hearts warning sound, 0x001DCF58 and
+0x002904F8 on +0x614. The Player constructor 0x001DEA54 doesn't use main's StateMgr (0x0010A794); the machine is
+the game's own, below.
+
+### The state machine (+0x614)
+
+Made by 0x002933AC (968 bytes; vtable 0x006DA494). Its fields as far as read:
+
+| Field | What it is |
+|---|---|
+| +0x10, +0x14, +0x18, +0x1C | the Player, then the Player's +0x5FC, +0x600, +0x604 |
+| +0x40 | the previous state (a halfword, 0xFFFF at first) |
+| +0x42 | **the current state** (a halfword, 0 at first: Wait) |
+| +0x44 | frames in the current state (cleared on each change, counted by 0x002927A0) |
+| +0x48 | a 0x1CC-byte buffer (allocated through 0x0010CF28) that holds the current **action**, one object per kind of state, built in place |
+| +0x4C, +0x50 | the Player and the machine itself; each action's constructor is given +0x4C |
+| +0x54 | an object 0x00377354 builds, with seven parts made after it |
+| +0x84, +0x7F, +0x80, +0xC5, +0xC7, +0xC9, +0xCA | bytes 0x002927A0 and 0x002908B8 read and set (not named) |
+
+**The state table** at 0x007111A8: 178 rows of 0x10 bytes, indexed by the state number. Byte 0 is the state's
+**kind** (0 to 24); the halfword at +2 a number per state (not checked what); the word at +4 flags (bits 0x100,
+0x200, 0x400, 0x800 and 0x1000 are tested in 0x002927A0 and 0x002908B8); +0xC the state's name, written at start-up
+by the static initializer 0x005C88D4 (6,296 bytes), which writes the word at +8 too. The rows' bytes are in the
+binary's data; upstream's `func_00119E0C.cpp` has the table's destructor.
+
+**The kinds' table** at 0x006A33C8: 25 C++ member-function pointers (word, then adjustment), one per kind; each is a
+7-instruction function (0x006541A4 to 0x00654444) that builds that kind's action in the +0x48 buffer, given +0x4C.
+Each action has its own vtable: +0x08 is called when it is left, +0x10 when a state is entered (with the old and
+new state numbers and the parameters), +0x14 each frame (with the state number). +0x18, +0x1C and +0x20 are empty in
+the base (0x002D5A34, 0x002D57F8, 0x002D5AD8) and some kinds override them.
+
+**A change of state** is asked for through 0x002D55D0: it writes the wanted state at the action's +4 (0xFFFFFFFE
+means none) and returns the action's +8, a parameter block the asker fills. 0x002908B8 (1,520 bytes) carries it out
+when the frame's work is done: if the new state's kind differs from the current one, the old action's +0x08 runs and
+the new kind's action is built; then +0x10 runs with the change, +0x40 takes the old state, +0x42 the new, +0x44 is
+cleared. Between states of the same kind, the action carries on (Wait to Move keeps kind 0's object).
+
+**Each frame** (0x002927A0, 3,048 bytes): the checks that stop a pending state (+0x48's +4 not 0xFFFFFFFE skips to
+the change); a hit taken this frame (described at +0x340 to +0x370 of the second argument, the Player's +0x608) asks for a
+damage state, 0x0B to 0x21 by the hit's kind and direction, or 0x27; otherwise +0x44 counts up and the action's
++0x14 runs. Then 0x002908B8, then the end-of-frame checks.
+
+### The 25 kinds
+
+The enter (+0x10) and frame (+0x14) handlers' sizes in bytes; each kind has more functions of its own (its
+constructor, its helpers), not counted here. Upstream has matched some constructors; none of the enter or frame
+handlers.
+
+| Kind | States | Names | Constructor | Vtable | Enter | Frame |
+|---|---|---|---|---|---|---|
+| 0 | 0–10 | Wait, Move, Jump, KokkoJump, HammerJump, HammerJumpBig, HammerJumpBigLanding, Landing, Flutter, DashStagger, IceStagger | 0x0034AF60 | 0x006E3098 | 0x00347FE8 (1392) | 0x00349214 (7500) |
+| 1 | 11–41 | DamageNormalF, DamageNormalB, DamageMiddleF, DamageMiddleB, DamageBigF, DamageBigB, DamageFall, DamageDrown, DamageSandDrown, DamageLavaFall, DamageBiriBiri, DamagePiyori, DamageBoyoyon, DamageFirePillar, DamageHammer, DamageTornade, DamageTornadeWait, DamageBoomerangPull, DamageSwimF, DamageSwimB, DamageFireF, DamageFireB, DamageIce, DamageGrab, DamageGrabLikeLike, DamageBelchLikeLike, DamageBelchLikeLikeUp, DamageChewUpLikeLike, DamageShield, DamageSceneChange, DamageLayerChange | 0x00365C84 | 0x006E4984 | 0x00363A0C (3512) | 0x00364A34 (4688) |
+| 2 | 42–48 | CutRF, SwordBrace, SwordWalk, SwordCompete, SwordRolling, SwordSpecialRolling, SwordDrinkPurple | 0x0032079C | 0x006E0754 | 0x0031E54C (816) | 0x0031F000 (6044) |
+| 3 | 49–50 | ShieldUp, ShieldWait | 0x0034B1C0 | 0x006E30C8 | 0x0034AFD0 (4) | 0x0034AFD4 (492) |
+| 4 | 51–52 | FireShotWait, FireShot | 0x00366118 | 0x006E49B4 | 0x00365E40 (160) | 0x00365EE0 (568) |
+| 5 | 53–54 | BowWait, BowShot | 0x0028E3D0 | 0x006DA434 | 0x0028E084 (396) | 0x0028E210 (448) |
+| 6 | 55–57 | HammerWait, HammerAttack, HammerMiss | 0x00347950 | 0x006E3038 | 0x00346B24 (296) | 0x00346E10 (2880) |
+| 7 | 58–62 | TornadeWait, TornadeAttack, TornadeFloat, TornadeWinded, TornadeLanding | 0x00366FC8 | 0x006E4A14 | 0x00366694 (572) | 0x003668D0 (1784) |
+| 8 | 63–67 | SwimWait, SwimAccel, SwimLand, SwimDive, SwimFlowing | 0x002DD468 | 0x006DD7E0 | 0x002DCAE4 (344) | 0x002DCC3C (2092) |
+| 9 | 68–73 | DashWait, DashShot, DashBreak, DashBreakUp, DashAttachWall, DashBrake | 0x002D6F2C | 0x006DD6F0 | 0x002D5D40 (724) | 0x002D6348 (3044) |
+| 10 | 74–75 | BoomerangWait, BoomerangShot | 0x0038B648 | 0x006E6D18 | 0x0038B424 (156) | 0x0038B4C0 (392) |
+| 11 | 76–82 | HookShotWait, HookShotShot, HookShotHooked, HookShotGraspPull, HookShotWaitPull, HookShotAttachWall, HookShotWaterSwitchPull | 0x003782D4 | 0x006E58E0 | 0x003773F8 (768) | 0x003778BC (2432) |
+| 12 | 83–85 | SandRodWait, SandRodShot, SandRodDestroy | 0x003665B4 | 0x006E49E4 | 0x00366158 (368) | 0x003662C8 (748) |
+| 13 | 86–87 | IceRodWait, IceRodShot | 0x00347F08 | 0x006E3068 | 0x00347B98 (368) | 0x00347D08 (512) |
+| 14 | 88–102 | StageIn, StageInFalling, StageInSwim, StageInTornadeJump, StageOut, StageOutFalling, StageOutTornade, ZeldaScroll, LayerScroll, UraOmoteIn, UraOmoteOut, StairUpOut, StairDownOut, StairUpIn, StairDownIn | 0x003A9BC8 | 0x006E8964 | 0x003A5EA4 (6024) | 0x003A7A14 (8628) |
+| 15 | 103–106 | PreWallIn, PreWallOut, PreWallOutForce, PreWallOutForceDamege | 0x0038EFE8 | 0x006E6D78 | 0x0038E13C (1932) | 0x0038EA34 (1460) |
+| 16 | 107–114 | Grab, ReverseGrab, Lift, Throw, CantGrab, GrabHeavyWait, GrabHeavyUp, LiftAndThrow | 0x002DCA80 | 0x006DD7B0 | 0x002DBC50 (2092) | 0x002DC598 (1256) |
+| 17 | 115–119 | Grasp, Push, Pull, GraspPull, WaitPull | 0x00379068 | 0x006E5910 | 0x003783F4 (708) | 0x003786B8 (2452) |
+| 18 | 120–122 | OpenDoorSuccess, OpenDoorFailure, DoorMove | 0x002DADA4 | 0x006DD750 | 0x002DA530 (792) | 0x002DA848 (1372) |
+| 19 | 123–125 | GetDemoBefore, GetDemoAnm, GetDemoMessage | 0x0028F108 | 0x006DA464 | 0x0028E480 (1936) | 0x0028ED74 (916) |
+| 20 | 126–144 | OneAnm, RailWalk, Pullup, TakeAlong, TakeAlongBandolero, WarpHoleOut, WarpHoleIn, WarpFloorOut, WarpFloorIn, WarpSagesOut, WarpSagesIn, BroomRide, BroomWait, BroomTransferOut, BroomTransferIn, BroomLandA, CrossResult, DemoWalkToTarget, DemoNoMainGame | 0x002DA3A4 | 0x006DD720 | 0x002D7168 (4084) | 0x002D8484 (7968) |
+| 21 | 145–151 | Talk, Read, Look, Check, Touch, AnmFromFlow, FlowRailMove | 0x002DE8E4 | 0x006DD810 | 0x002DD5B0 (836) | 0x002DDEFC (2536) |
+| 22 | 152–155 | DieBefore, DieAnm, Resurge, DieRental | 0x002DBAF4 | 0x006DD780 | 0x002DAE08 (1496) | 0x002DB3E0 (1812) |
+| 23 | 156–172 | Ignite, Insectnet, BottleDrink, BottleBeeRelease, BottleRelease, RingBell, MissBell, BellWait, BombSet, WearHintGlasses, UseFruitDoron, UseFruitDahlian, EatApple, WaitBottleMessage, CheckKinsta, BowLightWait, BowLightShot | 0x0038DF24 | 0x006E6D48 | 0x0038B670 (2244) | 0x0038C3F8 (6808) |
+| 24 | 173–177 | RSStart, RSWait, RSSwing, RSSwingInv, RSFollow | 0x002567B0 | 0x006D6870 | 0x00255E6C (456) | 0x00256034 (1916) |
+
+The enter and frame handlers alone come to about 101 KB. The names are the game's own ("Ura" and "Omote" are Japanese for
+back and front, likely Lorule and Hyrule: not checked; "Damege" is spelled so).
+
+### Not checked
+
+- The halfword at +2 and the word at +8 of a state's row.
+- What +0x18, +0x1C and +0x20 of an action are for (0x002927A0 calls +0x20 before asking for a damage state).
+- Whether anything outside 0x002927A0 and the actions asks for a state change (0x002D55D0's callers are not counted).
+- Which of the 178 states the game ever enters.
