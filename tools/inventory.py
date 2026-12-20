@@ -19,6 +19,11 @@ Evidence kinds, strongest first (the TSV says which one decided each row):
              functions between, agree (the linker keeps one class's methods together)
   sandwich-wide  the same with up to WIDE_MAX between: weaker, tried last
   callers    at least two functions call it and all are labelled with the same subsystem
+Then the labels are decided again with two more kinds fixed first, so that no sandwich carries a label across them:
+  range      a known run of code (RANGE_RULES: the NPCs, the shared solver, the pickups), where the first pass said
+             player or nothing
+  actor-base the first pass said player only by propagation, but the function sits in the vtables of two or more
+             classes: base-class code many actors share, not Link's (ALBW-197)
 """
 import argparse
 import collections
@@ -33,8 +38,17 @@ import starts as start_list  # noqa: E402
 import upstream_root  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LABELS = ["engine", "graphics-code", "player", "enemies", "npcs", "objects", "world",
+LABELS = ["engine", "graphics-code", "player", "actor-base", "shared", "enemies", "npcs", "objects", "world",
           "game-ui", "sdk/system", "sound-lib", "crt/runtime"]
+NO_VOTE = {"actor-base", "shared"}   # say nothing about a class: not counted in a vtable's vote
+
+# Runs of code a survey named (first and last function start, inclusive): label, why. They replace only a first-pass
+# label of player or none, so a function with its own evidence for another subsystem keeps it.
+RANGE_RULES = [
+    (0x0060B7D8, 0x0063AB84, "npcs", "upstream's NpcBase and Npc<> template (npc_state_tmpl.h), ALBW-197"),
+    (0x001EA96C, 0x001EA96C, "shared", "one 80,724-byte function called from enemies and others, ALBW-197"),
+    (0x004DA300, 0x004E8900, "objects", "the pickup objects (heart, rupee, fairy), ALBW-197"),
+]
 SANDWICH_MAX = 12  # unlabelled functions allowed between two agreeing labelled neighbors
 MAX_SHARED = 20    # a function with this many callers or more is a shared helper: neighbors say nothing
 MIN_CALLERS = 2    # a single caller says too little (held-out precision about half)
@@ -63,6 +77,7 @@ SYMBOL_RULES = [
 # Strings: identifiers that mark one subsystem. A function's votes are counted; ties are unknown.
 STRING_RULES = [
     ("game-ui", r"^([NLTP]_\w+_\d\d|Touch(On|Decide)|UIMgr\w*|\w+\.bc?flyt|\w+\.bc?lan)$"),
+    ("objects", r"^SE_PL_(HEART|RUPEE|FAIRY|LIVER)_GET$"),   # pickups play Link's get sounds (ALBW-197)
     ("player", r"^(SE_PL_\w+|Link_\w*|FlatLink\w*)$"),
     ("enemies", r"^(SE_EN_\w+|Enemy\w+|Gimos\w*|GueldMan|Moldworm)$"),
     ("npcs", r"^(Npc\w+|npc_\w+)$"),
@@ -77,7 +92,9 @@ SYMBOL_RULES = [(l, re.compile(r)) for l, r in SYMBOL_RULES]
 STRING_RULES = [(l, re.compile(r)) for l, r in STRING_RULES]
 
 
-KINDS = ["sdk", "symbol", "string", "vtable", "sandwich", "sandwich-wide", "callers"]
+KINDS = ["sdk", "symbol", "string", "range", "actor-base", "vtable", "sandwich", "sandwich-wide", "callers"]
+PROPAGATED = {"vtable", "sandwich", "sandwich-wide", "callers"}
+NPC_REACH = {"vtable": "vtable-mates", "callers": "all callers", "sandwich": "neighbors", "sandwich-wide": "neighbors"}
 
 
 def hx(a):
@@ -207,7 +224,7 @@ def propagate(starts, lab, ev, calls, vt):
             votes = collections.Counter()
             for gi in gis:
                 for _, other in groups[gi]:
-                    if other in lab and other != fn:
+                    if other in lab and other != fn and lab[other] not in NO_VOTE:
                         votes[lab[other]] += 1
             if len(votes) == 1:
                 l, n = votes.most_common(1)[0]
@@ -251,6 +268,43 @@ def propagate(starts, lab, ev, calls, vt):
     return lab, ev
 
 
+def fixed_labels(starts, lab1, ev1, vt):
+    """The second pass's fixed labels, from the first pass: the RANGE_RULES and actor-base (see the docstring)."""
+    fixed = {}
+    for a in starts:
+        if lab1.get(a) not in (None, "player"):
+            continue
+        for lo, hi, l, why in RANGE_RULES:
+            if lo <= a <= hi:
+                fixed[a] = (l, "range: %s" % why)
+                break
+    tables = collections.defaultdict(set)
+    for gi, g in enumerate(vtable_groups(vt)):
+        for _, fn in g:
+            tables[fn].add(gi)
+    for a in starts:
+        if a not in fixed and lab1.get(a) == "player" and ev1[a].split(":")[0] in PROPAGATED and len(tables.get(a, ())) >= 2:
+            fixed[a] = ("actor-base", "actor-base: in %d classes' vtables, player only by %s" % (len(tables[a]), ev1[a].split(":")[0]))
+    return fixed
+
+
+def label(starts, strings, syms, sdk, calls, vt):
+    """(labels, evidence, the direct labels' hold-out results): the two passes."""
+    lab0, ev0 = direct_labels(starts, strings, syms, sdk)
+    held = holdout(starts, lab0, ev0, calls, vt)
+    lab1, ev1 = propagate(starts, dict(lab0), dict(ev0), calls, vt)
+    lab, ev = dict(lab0), dict(ev0)
+    for a, (l, e) in fixed_labels(starts, lab1, ev1, vt).items():
+        lab[a], ev[a] = l, e
+    lab, ev = propagate(starts, lab, ev, calls, vt)
+    npc_runs = [(lo, hi) for lo, hi, l, _ in RANGE_RULES if l == "npcs"]
+    for a in starts:   # npcs reached from the NPC range, said on the row so it can be audited (ALBW-217)
+        k = ev.get(a, "").split(":")[0]
+        if lab.get(a) == "npcs" and k in PROPAGATED and not any(lo <= a <= hi for lo, hi in npc_runs):
+            ev[a] += "; npcs by %s, beyond the NPC range" % NPC_REACH[k]
+    return lab, ev, held
+
+
 def holdout(starts, lab0, ev0, calls, vt, folds=8):
     """Hide a fifth of the direct labels, propagate, and see how often each rule gets them right."""
     import random
@@ -285,10 +339,7 @@ def main():
     a = ap.parse_args()
     starts, upstream, strings, calls, vt, syms, sdk = load(a.analysis)
     code_end = starts[-1] + 4
-    lab, ev = direct_labels(starts, strings, syms, sdk)
-    ndirect = collections.Counter(e.split(":")[0] for e in ev.values())
-    held = holdout(starts, lab, ev, calls, vt)
-    lab, ev = propagate(starts, lab, ev, calls, vt)
+    lab, ev, held = label(starts, strings, syms, sdk, calls, vt)
 
     rows = []
     for i, s in enumerate(starts):
@@ -313,6 +364,16 @@ def main():
     print("functions %d; labelled %d; unknown %d" % (len(rows), sum(1 for r in rows if r[4] != "unknown"),
                                                       kinds["no evidence"]))
     print("evidence:", dict(kinds))
+
+
+def npc_reach_note(rows):
+    reach = [r for r in rows if "beyond the NPC range" in r[5]]
+    by = collections.Counter(r[5].split("; npcs by ")[1].split(",")[0] for r in reach)
+    return ("- **npcs beyond the NPC range**: %s functions outside the NPC range are npcs by propagation from npcs code, "
+            "nearly all of it the range (%s). Each row says so in its evidence (\"npcs by vtable-mates, beyond the NPC "
+            "range\"); for example %s. Before ALBW-217 most of them were player, through the same members." % (
+                format(len(reach), ","), ", ".join("%d by %s" % (n, k) for k, n in by.most_common()),
+                reach[0][0] if reach else "none"))
 
 
 def ported_section(rows):
@@ -394,7 +455,7 @@ def write_md(path, rows, held, inl):
     unk = tot["unknown"][1]
     out += ["", "\"Of it inline data\" is the part of the KB that is not code: string pools, constant tables and address "
             "tables sitting inside a function (`shared/inline_data.tsv`, found by `tools/inline_data.py` in the functions "
-            "over 8 KB). The npcs total is mostly that: one function holds 21 KB of names and tables."]
+            "over 8 KB). Most of it is in npcs, where one function holds 21 KB of names and tables."]
     out += ["", "**Still unknown: %.1f%% of the code (%s functions).** Unknown is an honest answer; it means no evidence "
             "below reached the function." % (100 * unk / allb, format(tot["unknown"][0], ",")), "",
             "## How labels were decided", "",
@@ -411,7 +472,19 @@ def write_md(path, rows, held, inl):
             "- **sandwich**: the nearest labelled functions before and after it (at most 12 unlabelled between) agree. The linker keeps one "
             "class's methods together.",
             "- **sandwich-wide**: the same, with up to 40 unlabelled between; weaker, tried last.",
-            "- **callers**: at least two functions call it and every caller has the same label (one caller is not enough: held-out, such labels were right about half the time).", "",
+            "- **callers**: at least two functions call it and every caller has the same label (one caller is not enough: held-out, such labels were right about half the time).",
+            "",
+            "Then the labels are decided a second time, with two kinds fixed before the propagation rules run, so that no "
+            "sandwich carries a label across them (ALBW-197 found two thirds of the old player label was not Link's):",
+            "",
+            "- **range**: a run of code a survey named, where the first pass said player or nothing: the NPCs (upstream's "
+            "NpcBase and Npc<> template), the one 79 KB function enemies and others call (shared), and the pickups (objects). "
+            "The pickups elsewhere are found by string: they play Link's `SE_PL_HEART_GET`, `_RUPEE_GET`, `_FAIRY_GET` and "
+            "`_LIVER_GET`.",
+            "- **actor-base**: the first pass said player only by propagation, and the function sits in two or more classes' "
+            "vtables: base-class code many actors share. Link's own methods (Player::calc, ~Player) are each in one. "
+            "actor-base and shared are not counted in a vtable's vote.",
+            npc_reach_note(rows), "",
             "Rows by evidence kind, per label:", "", "| Subsystem | " + " | ".join(
                 KINDS) + " |", "|---|" + "---:|" * len(KINDS)]
     for l in sorted(tot, key=lambda k: (k == "unknown", -tot[k][1])):
