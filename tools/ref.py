@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """The dossier: everything we know about one function, in one place (docs/reference-tools.md).
 
-    python3 tools/ref.py 00394E74 [--json] [--source] [--disasm] [--decompile]
+    python3 tools/ref.py 00394E74 [--json] [--source] [--disasm] [--decompile] [--xrefs]
 
 Read-only. It joins the tables of this repository (docs/port-inventory.tsv, docs/ported.tsv, shared/*.tsv), upstream's tree (extern/albw-decomp-ai,
 tools/upstream_root.py) and the Ghidra export's call graph (analysis-output/edges.txt, ALBW_ANALYSIS names its folder). It gathers and shows
 evidence and never writes code for the game (#837). Addresses and file names only: no game bytes are kept; --disasm reads the player's own code.bin
 (ALBW_CODE_BIN) at the moment it is asked and prints to the screen.
 
-The decompile comes from a back end of your choice: ALBW_REF_DECOMPILE is a command with {addr} in it (for example REA's daemon client); with none set
-the dossier says so and --disasm is the fallback.
+The decompile and --xrefs come from REA's session (tools/rea_session.py serve, started once) when one is running. ALBW_REF_DECOMPILE, a command
+with {addr} in it, names another back end for the decompile instead. With neither, the dossier says so and --disasm is the fallback.
 """
 import argparse
 import collections
@@ -20,6 +20,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rea_session  # noqa: E402
 import upstream_root  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -240,18 +241,35 @@ def disassemble(data, addr, size):
     return "\n".join("%08X  %-8s %s" % (i.address, i.mnemonic, i.op_str) for i in md.disasm(code, int(addr, 16)))
 
 
+def from_rea(op, addr):
+    """(text, how) from REA's session (tools/rea_session.py), or (None, why not)."""
+    try:
+        rep = rea_session.client({"op": op, "addr": addr})
+    except ConnectionError as e:
+        return None, "%s; --disasm shows the machine code" % e
+    if not rep.get("ok"):
+        return None, "REA: %s" % rep.get("error")
+    return rep["text"], "REA (Ghidra), seeded with the inventory's starts"
+
+
 def decompile(addr):
-    """The decompile from the back end ALBW_REF_DECOMPILE names, as (text, how)."""
+    """The decompile, as (text, how): from the command ALBW_REF_DECOMPILE names, else from REA's session."""
     cmd = os.environ.get("ALBW_REF_DECOMPILE")
     if not cmd:
-        return None, "no back end: set ALBW_REF_DECOMPILE to a command with {addr} in it (REA's daemon client, a Ghidra headless script); --disasm shows the machine code"
+        return from_rea("decompile", addr)
     r = subprocess.run(cmd.replace("{addr}", addr), shell=True, capture_output=True, text=True, timeout=120)
     if r.returncode:
         return None, "the back end failed (%d): %s" % (r.returncode, (r.stderr or r.stdout).strip()[:200])
     return r.stdout, "from the back end"
 
 
-def render(d, show_source=False, disasm_text=None, decomp=None):
+def xrefs(addr):
+    """Every address REA's analysis has referring to addr (calls, jumps, data words), as ([address, ...], how)."""
+    text, how = from_rea("xrefs", addr)
+    return (None if text is None else [a[2:].upper().rjust(8, "0") for a in text.split()]), how
+
+
+def render(d, show_source=False, disasm_text=None, decomp=None, refs=None):
     L = []
     inv = d["inventory"]
     L.append("== %s ==" % d["address"])
@@ -290,6 +308,10 @@ def render(d, show_source=False, disasm_text=None, decomp=None):
     else:
         L.append("vtable slots: none")
     L.append("glitch entries: %s" % ("; ".join(d["glitches"]) if d["glitches"] else "none"))
+    if refs is not None and refs[0] is None:
+        L.append("references to it: %s" % refs[1])
+    elif refs is not None:
+        L.append("references to it (%d, %s): %s" % (len(refs[0]), refs[1], ", ".join(refs[0]) or "none"))
     if decomp is not None:
         L.append("-- decompile (%s) --" % decomp[1])
         if decomp[0]:
@@ -309,7 +331,8 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true", help="the dossier as JSON")
     ap.add_argument("--source", action="store_true", help="include upstream's source text")
     ap.add_argument("--disasm", action="store_true", help="include the machine code (reads code.bin)")
-    ap.add_argument("--decompile", action="store_true", help="include the decompile from the ALBW_REF_DECOMPILE back end")
+    ap.add_argument("--decompile", action="store_true", help="include the decompile (REA's session, or ALBW_REF_DECOMPILE)")
+    ap.add_argument("--xrefs", action="store_true", help="include every reference to it in REA's analysis (REA's session)")
     a = ap.parse_args(argv)
     data = Data()
     d = dossier(data, a.address, with_source=a.source)
@@ -318,14 +341,17 @@ def main(argv=None):
         size = int(d["inventory"]["size"]) if d["inventory"] else 0
         disasm_text = disassemble(data, d["address"], size) or "(no machine code: code.bin or capstone is missing)"
     decomp = decompile(d["address"]) if a.decompile else None
+    refs = xrefs(d["address"]) if a.xrefs else None
     if a.json:
         if disasm_text is not None:
             d["disasm"] = disasm_text
         if decomp is not None:
             d["decompile"] = {"text": decomp[0], "how": decomp[1]}
+        if refs is not None:
+            d["xrefs"] = {"addresses": refs[0], "how": refs[1]}
         print(json.dumps(d, indent=1))
     else:
-        print(render(d, a.source, disasm_text, decomp))
+        print(render(d, a.source, disasm_text, decomp, refs))
     return 0
 
 

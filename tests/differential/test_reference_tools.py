@@ -5,8 +5,10 @@ an edges file, an upstream source); the atlas's declared fields run over made-up
 words written out by hand in this file; the merge and conflict listing run over records made up for it."""
 import os
 import struct
+import subprocess
 import sys
 import tempfile
+import time
 
 import native
 from check import test
@@ -14,9 +16,10 @@ from check import test
 ROOT = native.ROOT
 sys.path.insert(0, str(ROOT / 'tools'))
 import field_atlas  # noqa: E402
+import rea_session  # noqa: E402
 import ref  # noqa: E402
 
-SRC = ['tests/differential/test_reference_tools.py', 'tools/ref.py', 'tools/field_atlas.py', 'tools/upstream_root.py']
+SRC = ['tests/differential/test_reference_tools.py', 'tools/ref.py', 'tools/field_atlas.py', 'tools/upstream_root.py', 'tools/rea_session.py']
 
 INVENTORY = ('address\tsize\tupstream_status\tupstream_source\tsubsystem\tevidence\tported_where\treaching_tests\tinline_data\tpointer_class\n'
              'AAAA0000\t48\thonest\tsrc/w/a.cpp\tplayer\tstring: x\t\tt_up_1\t\tfree\n'
@@ -218,3 +221,120 @@ def _merge(c):
         c.check(rows[0] == field_atlas.FIELD_COLS and [r[1] for r in rows[1:]] == ['0x4', '0x8'], 'fields.tsv: the header, then the offsets in order: %s' % [r[1] for r in rows])
         crow = open(os.path.join(tmp, 'classes.tsv')).read().splitlines()[1].split('\t')
         c.check(crow[0] == '00693000' and crow[3] == '00100000' and crow[4] == '2', 'classes.tsv: the class, its installer and field count: %s' % crow)
+
+
+# A stand-in for REA's MCP server (`rea --mcp`): the replies have REA's shapes (normalized_result; isError with REA's
+# error text), and only 0x40db4c is a function. With FAKE_REA_HOG set, it starts a child in a session of its own that
+# holds 400 MB, the way REA starts Ghidra's JVM in a process group of its own.
+FAKE_REA = r"""
+import json, os, subprocess, sys, time
+if os.environ.get('FAKE_REA_HOG'):
+    subprocess.Popen([sys.executable, '-c', 'b = bytearray(400 << 20)\nfor i in range(0, len(b), 4096): b[i] = 1\nimport time; time.sleep(60)'],
+                     start_new_session=True)
+def say(i, result):
+    sys.stdout.write(json.dumps({'jsonrpc': '2.0', 'id': i, 'result': result}) + '\n'); sys.stdout.flush()
+def ok(i, value):
+    say(i, {'content': [{'type': 'text', 'text': '{}'}], 'structuredContent': {'normalized_result': value}})
+def refuse(i, message):
+    err = {'error': {'message': 'Analysis input is invalid.', 'details': {'issues': [{'message': message}]}}}
+    say(i, {'content': [{'type': 'text', 'text': json.dumps(err)}], 'isError': True})
+open(os.environ['FAKE_REA_LOG'], 'w').write('SEEDS=%s\n' % os.environ.get('REA_GHIDRA_SEED_FILE', '') + open(os.environ['REA_GHIDRA_SEED_FILE']).read())
+for line in sys.stdin:
+    m = json.loads(line)
+    if 'id' not in m:
+        continue
+    if m['method'] == 'initialize':
+        say(m['id'], {'protocolVersion': '2025-06-18', 'capabilities': {}})
+        continue
+    name, args = m['params']['name'], m['params']['arguments']
+    if name == 'open_binary':
+        ok(m['id'], {'path': args['path'], 'entry_point': args['entry_point']})
+    elif name == 'list_segments':
+        ok(m['id'], [])
+    elif args.get('procedure', args.get('address')) != '0x40db4c':
+        refuse(m['id'], 'File offset %s maps to analysis address 0x5eca48, but no procedure starts at or contains that address' % args.get('procedure'))
+    elif name == 'procedure_pseudo_code':
+        ok(m['id'], 'void FUN_0040db4c(int *param_1)\n{\n}\n')
+    else:
+        ok(m['id'], ['0x407db8', '0x6ed804'])
+"""
+
+
+def start_session(tmp, mem_gb='5', hog=False):
+    fake = os.path.join(tmp, 'fake_rea.py')
+    open(fake, 'w').write(FAKE_REA)
+    code = os.path.join(tmp, 'code.bin')
+    open(code, 'wb').write(bytes(16))
+    env = dict(os.environ, ALBW_REA='%s %s' % (sys.executable, fake), ALBW_CODE_BIN=code, ALBW_REA_SOCKET=os.path.join(tmp, 's.sock'),
+               FAKE_REA_LOG=os.path.join(tmp, 'seeds.seen'))
+    env.pop('FAKE_REA_HOG', None)
+    if hog:
+        env['FAKE_REA_HOG'] = '1'
+    p = subprocess.Popen([sys.executable, str(ROOT / 'tools' / 'rea_session.py'), 'serve', '--mem-gb', mem_gb, '--idle-min', '1'],
+                         env=env, stderr=subprocess.PIPE, text=True)
+    return p, env
+
+
+@test('reftools_rea_session', sources=SRC)
+def _rea_session(c):
+    c.check(rea_session.norm('0040DB4C') == '0x40db4c' and rea_session.norm('0x40db4c') == '0x40db4c', 'addresses in REA\'s form')
+    with tempfile.TemporaryDirectory() as tmp:
+        inv = os.path.join(tmp, 'inv.tsv')
+        open(inv, 'w').write('# a comment\naddress\tsize\n00100000\t36\n0040DB4C\t1244\n')
+        c.check(rea_session.seed_lines(inv)[1:] == ['0x100000\tfunction', '0x40db4c\tfunction'], 'one function seed per inventory row')
+    with tempfile.TemporaryDirectory(dir='/tmp') as tmp:   # short: a Unix socket path has a length limit
+        p, env = start_session(tmp)
+        try:
+            for _ in range(100):   # bounded wait for the socket
+                if os.path.exists(env['ALBW_REA_SOCKET']) or p.poll() is not None:
+                    break
+                time.sleep(0.1)
+            cli = [sys.executable, str(ROOT / 'tools' / 'rea_session.py')]
+            r = subprocess.run(cli + ['decompile', '0040DB4C'], env=env, capture_output=True, text=True, timeout=60)
+            c.check(r.returncode == 0 and r.stdout.startswith('void FUN_0040db4c'), 'the decompile through the session: %r' % (r.stdout or r.stderr))
+            r = subprocess.run(cli + ['xrefs', '40db4c'], env=env, capture_output=True, text=True, timeout=60)
+            c.check(r.stdout.split() == ['0x407db8', '0x6ed804'], 'the references, one a line: %r' % r.stdout)
+            r = subprocess.run(cli + ['decompile', '004ECA48'], env=env, capture_output=True, text=True, timeout=60)
+            c.check(r.returncode == 1 and 'no function at this address' in r.stderr and '0x5eca48' not in r.stderr,
+                    'no function there: said plainly, not as REA\'s file-offset retry: %r' % r.stderr)
+            seen = open(env['FAKE_REA_LOG']).read()
+            seed_dirs = [l.split('=', 1)[1] for l in seen.splitlines() if l.startswith('SEEDS=')]
+            c.check('0x40db4c\tfunction' in seen and seen.count('\tfunction') > 20000, 'REA got the inventory\'s starts as seeds')
+            os.environ['ALBW_REA_SOCKET'] = env['ALBW_REA_SOCKET']
+            try:
+                text, how = ref.xrefs('0040DB4C')
+                c.check(text == ['00407DB8', '006ED804'] and 'REA' in how, 'ref.py --xrefs reads the session: %s' % text)
+                text, how = ref.decompile('0040DB4C') if 'ALBW_REF_DECOMPILE' not in os.environ else (None, '')
+                c.check(text is not None and 'FUN_0040db4c' in text, 'ref.py --decompile reads the session')
+            finally:
+                del os.environ['ALBW_REA_SOCKET']
+            r = subprocess.run(cli + ['stop'], env=env, capture_output=True, text=True, timeout=60)
+            p.wait(60)
+            c.check(p.returncode == 0 and not os.path.exists(env['ALBW_REA_SOCKET']), 'stop ends the session and removes its socket')
+            c.check(seed_dirs and not os.path.exists(seed_dirs[0]), 'and its seed file: %s' % seed_dirs)
+        finally:
+            if p.poll() is None:
+                p.kill()
+        r = subprocess.run(cli + ['decompile', '0040DB4C'], env=env, capture_output=True, text=True, timeout=60)
+        c.check(r.returncode == 3 and 'rea_session.py serve' in r.stderr, 'no session: exit 3, and how to start one')
+        p, env = start_session(tmp, mem_gb='0.2', hog=True)
+        try:
+            p.wait(30)
+        except subprocess.TimeoutExpired:
+            pass
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait(10)
+        c.check(p.returncode == 125, 'a child in its own process group still counts toward the cap: exit %s' % p.returncode)
+        seeds = [l.split('=', 1)[1] for l in open(env['FAKE_REA_LOG']).read().splitlines() if l.startswith('SEEDS=')]
+        c.check(not os.path.exists(env['ALBW_REA_SOCKET']) and seeds and not os.path.exists(seeds[0]),
+                'a session stopped by the cap leaves no socket or seed file behind: %s' % seeds)
+        time.sleep(0.5)
+        left = subprocess.run(['pgrep', '-f', 'bytearray\\(400'], capture_output=True, text=True).stdout.split()
+        c.check(not left, 'and it is killed with the rest: %s' % left)
+        for pid in left:   # a broken cap leaves the stand-in's child: it goes here, not with the next test
+            try:
+                os.kill(int(pid), 9)
+            except (ProcessLookupError, ValueError):
+                pass

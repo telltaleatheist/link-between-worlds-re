@@ -11,7 +11,8 @@ the player's own `code.bin`. Python with `capstone` is needed for the machine-co
 python3 tools/ref.py 00394E74            # the dossier
 python3 tools/ref.py 00394E74 --source   # + upstream's source text
 python3 tools/ref.py 00394E74 --disasm   # + the machine code (reads code.bin, prints to the screen)
-python3 tools/ref.py 00394E74 --decompile
+python3 tools/ref.py 00394E74 --decompile   # + REA's decompile (needs a running REA session, below)
+python3 tools/ref.py 00394E74 --xrefs       # + every reference to it in REA's analysis
 python3 tools/ref.py 00394E74 --json     # for other tools
 ```
 
@@ -21,9 +22,21 @@ patterns and what blocks the function (`blocked_by` of the arithmetic table and 
 callees from the call graph, each with its status (ported, or upstream's status); data references to it; the globals its linked source uses with their
 #846 verdicts; the tests that reach it; its vtable slots (the table, the index in it); and any line of `docs/glitches.md` that names its address.
 
-**The decompile** comes from a back end you name: `ALBW_REF_DECOMPILE` is a command with `{addr}` in it, and its output is printed. REA's daemon is
-the intended back end, but the daemon is not in this repository and the hook is **not checked against it**. With none set the dossier says so and
-`--disasm` is the fallback. A decompile-by-address command line is what REA would need to give for the hook to be a one-liner (a note for REA's owner).
+**The decompile and the references** come from REA (rea.tools, installed on its own with Ghidra 12.1): `tools/rea_session.py` holds one REA session
+over code.bin and answers by address. Start it once; the first start analyses the whole binary (about three minutes, 2.4 GB), and after that each
+question takes under a second:
+
+```
+ALBW_REA="rea" python3 tools/rea_session.py serve        # REA's Ghidra settings (GHIDRA_INSTALL_DIR, JAVA_HOME) as REA wants them
+python3 tools/rea_session.py decompile 004ECA48           # also: xrefs, callers, callees, stop
+```
+
+It opens code.bin as a raw ARM image at 0x100000 (REA's `--target-format raw-binary --architecture arm --entry-point 0x100000`, the same import as the
+Ghidra export) and gives Ghidra every start of `docs/port-inventory.tsv` as a seed; without the seeds Ghidra finds about 15,500 functions, and none that
+only a table points at (0x004ECA48, the root prepare, has no caller but its vtable word). It runs under a memory cap counted over its whole process tree
+(`--mem-gb`, default 5: REA starts Ghidra's JVM in a process group of its own, which `tests/differential/run_capped.py` does not count) and stops after
+`--idle-min` minutes without a question. `ALBW_REF_DECOMPILE`, a command with `{addr}` in it, still names another decompile back end instead. With
+neither, the dossier says so and `--disasm` is the fallback. What REA does not do yet for 3DS code is listed in the ALBW-199 stories.
 
 ### A worked example: 00394E74, the fading wave (ALBW-102)
 
