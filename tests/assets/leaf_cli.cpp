@@ -26,6 +26,7 @@
 #include "../../src/game/engine/vec_math.h"
 #include "../../src/game/sound/wave_sizes.h"
 #include "../../src/game/common/mem_copy.h"
+#include "../../src/crt/arm_memcpy.h"
 #include "../../src/game/engine/euler_angles.h"
 #include "../../src/game/engine/geometry_leaves.h"
 #include "../../src/game/graphics/color_pack.h"
@@ -352,6 +353,13 @@ static std::map<std::string, std::function<void(Call&)>> table() {
     t["mem_clear"] = [](Call& c) { mem_clear(c.PB(0), c.i[1]); };
     t["mem_copy"] = [](Call& c) { mem_copy(c.PB(0), c.PB(1), c.i[2]); };
     t["mem_cpy"] = [](Call& c) { mem_cpy(c.PB(0), c.PB(1), c.i[2]); };
+    // where each copy faults with its destination (r3 0) or source (r3 1) not mapped: dst, src, count as 3DS addresses
+    t["memcpy_fault_10e3c4"] = [](Call& c) {
+        c.r[0] = albw::crt::memcpyFirstAccess(c.i[0], c.i[1], c.i[2], c.i[3] ? albw::crt::Missing::Src : albw::crt::Missing::Dst);
+    };
+    t["memcpy_fault_1163a0"] = [](Call& c) {
+        c.r[0] = albw::crt::memcpy1163A0FirstAccess(c.i[0], c.i[1], c.i[2], c.i[3] ? albw::crt::Missing::Src : albw::crt::Missing::Dst);
+    };
     // the GPU command builders: the blocks in buffer 0 (at the test heap), the output in buffer 1, r0 the end's offset
     t["pica_fixed"] = [](Call& c) {
         commands(c, c.b[0], [&](uint32_t* out) { return albw::display::fixedCommands(out, c.i[1], c.i[2]); });

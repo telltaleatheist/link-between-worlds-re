@@ -4,7 +4,7 @@
 #include <cstring>
 #include <new>
 
-#include "game/common/mem_copy.h"
+#include "crt/arm_memcpy.h"
 #include "game/common/not_ported.h"
 #include "game/effect/effect_heap.h"
 #include "game/effect/effect_system.h"
@@ -297,7 +297,7 @@ EffectResource::EffectResource(EffectHeap* heap_, uint8_t* data_, uint32_t size_
             auto copy = [&](PrimitiveBuffer& b, uint32_t from, uint32_t bytes, uint32_t pc) {
                 const uint8_t* source = file.at(from, bytes, pc);
                 if (bytes && !b.data)
-                    originalFaults(memcpy_null_store_pc(file.at3ds + from, bytes),
+                    originalFaults(crt::memcpy1163A0FirstAccess(0, file.at3ds + from, bytes),
                                    "no room for a primitive's buffer: written through null");
                 if (bytes)
                     std::memcpy(b.data, source, bytes);   // 0x001163A0: the ranges are apart

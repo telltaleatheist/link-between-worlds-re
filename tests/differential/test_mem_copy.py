@@ -1,10 +1,13 @@
 """Differential tests of the game's memory clear (0x110490), copy (0x110D44) and the C library's memcpy (0x10E3C4 with
 0x10E524, 0x10E5D0 and 0x10E66C), src/game/common/mem_copy.cpp: each is run as the original's machine code in Unicorn and as
 ours on the same bytes, for every length up to 140 and random longer ones, with source and destination overlapping both ways, every instruction and both outcomes of every
-condition reached (tests/leaf/leaf_run.py)."""
+condition reached (tests/leaf/leaf_run.py). Where 0x10E3C4 and 0x1163A0 fault with their destination or source not mapped is
+compared with src/crt/arm_memcpy.h's answers (mem_copy_faults)."""
 import importlib.util
 import os
 import random
+
+import arm_original
 
 
 def _load_leaf_run():   # the helper lives in tests/leaf (not a harness folder): it is a source of these tests only
@@ -19,7 +22,7 @@ leaf_run = _load_leaf_run()
 from check import test
 
 SRC = ['tests/differential/test_mem_copy.py', 'tests/leaf/leaf_run.py', 'tests/assets/leaf_cli.cpp', 'tests/native/quiet_faults.h', 'src/crt/arm_float.h', 'src/crt/arm_arith.h',
-       'src/game/common/mem_copy.h', 'src/game/common/mem_copy.cpp']
+       'src/game/common/mem_copy.h', 'src/game/common/mem_copy.cpp', 'src/crt/arm_memcpy.h']
 
 
 @test('mem_copy_clear', sources=SRC)
@@ -75,3 +78,53 @@ def mem_cpy(c):
     # the subtraction before them or their own last one left "ge" set: those conditions cannot fail.
     waive = [(0x10E4D0, 'held')] + [(a + 4 * i, 'failed') for a in (0x10E54C, 0x10E5E8, 0x10E684) for i in range(19)]
     leaf_run.run(c, 0x10E3C4, 'mem_cpy', [], cases, regs=(), fbuf=False, size=904, waive=waive)
+
+
+# A missing side's address: low memory below the code (0x00100000), which nothing maps, at the given offset in a word
+MISSING = 0x00000000
+
+
+@test('mem_copy_faults', sources=SRC)
+def mem_copy_faults(c):
+    """0x10E3C4 and 0x1163A0 with their destination, then their source, not mapped: every length to 80 and longer ones,
+    at every offset within a word of both sides. The original runs until it faults, and the faulting instruction's
+    address (0 when it returns, touching nothing) is compared with arm_memcpy.h's memcpyFirstAccess and
+    memcpy1163A0FirstAccess."""
+    from unicorn import arm_const as A
+    o = arm_original.original()
+    rng = random.Random(0x1163A0)
+    lengths = list(range(0, 81)) + [rng.randrange(81, 300) for _ in range(12)]
+    # every instruction each helper gives (0 a copy that touches nothing): the sizes up to 8 (or 3), the bytes that
+    # bring the source (or destination) to a word boundary, the unaligned paths and the blocks
+    reach = {0x10E3C4: {0, 0x10E408, 0x10E404, 0x10E43C, 0x10E438, 0x10E3F0, 0x10E3E8, 0x10E448, 0x10E444, 0x10E458, 0x10E450,
+                        0x10E46C, 0x10E464, 0x10E424, 0x10E41C, 0x10E480, 0x10E478, 0x10E498, 0x10E494, 0x10E4AC, 0x10E4A4,
+                        0x10E534, 0x10E54C, 0x10E5A8, 0x10E5D0, 0x10E5E8, 0x10E644, 0x10E66C, 0x10E684, 0x10E6E0,
+                        0x10E4D8, 0x10E4C8, 0x10E4EC, 0x10E4E8, 0x10E4F4, 0x10E4F0},
+             0x1163A0: {0, 0x116418, 0x11640C, 0x116420, 0x116414, 0x1163C0, 0x1163B0, 0x1163F0, 0x1163E4, 0x116400, 0x1163FC,
+                        0x110D5C, 0x110D50, 0x110D80, 0x110D7C, 0x110D88, 0x110D84, 0x110D98, 0x110D94}}
+    for addr, name in ((0x10E3C4, 'memcpy_fault_10e3c4'), (0x1163A0, 'memcpy_fault_1163a0')):
+        cases, want = [], []
+        for side in (0, 1):
+            for n in lengths:
+                for do in range(4):
+                    for so in range(4):
+                        o.reset_heap()
+                        buf = o.alloc(n + 64)
+                        o.write(buf, bytes(rng.getrandbits(8) for _ in range(n + 64)))
+                        dst = (MISSING if side == 0 else buf) + do
+                        src = (buf if side == 0 else MISSING) + so
+                        try:
+                            o.call(addr, [dst, src, n])
+                            pc = 0
+                        except RuntimeError:
+                            pc = o.uc.reg_read(A.UC_ARM_REG_PC)
+                        cases.append((dst, src, n, side))
+                        want.append(pc)
+        got = leaf_run.ours([], name, [{'ints': list(k)} for k in cases])
+        bad = [(k, w, int(g[0], 16)) for k, w, g in zip(cases, want, got) if int(g[0], 16) != w]
+        c.check(not bad, '0x%X: the faulting instruction for %d copies with a side not mapped%s' % (
+            addr, len(cases), ''.join('\n   dst %08x src %08x count %d %s missing: original %08x, ours %08x'
+                                      % (k[0], k[1], k[2], 'src' if k[3] else 'dst', w, g) for k, w, g in bad[:20])))
+        seen = set(want)
+        c.check(seen == reach[addr], '0x%X: every answer the helper gives is reached, and no other: missing %s, more %s'
+                % (addr, sorted('%x' % x for x in reach[addr] - seen), sorted('%x' % x for x in seen - reach[addr])))
