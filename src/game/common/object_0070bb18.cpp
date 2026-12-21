@@ -5,6 +5,7 @@
 
 #include "game/app/resource_root.h"
 #include "game/common/not_ported.h"
+#include "game/graphics/light_ctrl.h"
 #include "game/graphics/render_mgr.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
@@ -40,10 +41,13 @@ Object70BB18* Object70BB18::createInstance(sead::Heap* heap) {
 // The two lights: 0x74 bytes each from the current heap (0x0010BAB4), made by 0x0026FCE8, kept at +0xF9C and set up
 // from the file by 0x0026F2F4. FIX (A): with no room for one, the original sets it up through null.
 void (*LightSingleton::sMakeLight)(LightSingleton&, int32_t) = [](LightSingleton& s, int32_t i) {
-    if (sead::allocFromCurrentHeap(0x74, 0x74))
-        notPorted(0x0026FCE8);
-    s.lights[i] = nullptr;
-    originalFaults(0x0026F300, "no room for a light: set up through null");
+    void* const block = sead::allocFromCurrentHeap(display::LightCtrl::k3dsSize, sizeof(display::LightCtrl));
+    display::LightCtrl* const light = block ? new (block) display::LightCtrl() : nullptr;
+    s.lights[i] = light;
+    if (!light)
+        originalFaults(0x0026F300, "no room for a light: set up through null");
+    // The file's resource as the load gave it; a resource that is not a .bch's has no prepared file at +0xC4.
+    light->setUp(dynamic_cast<display::BchResource*>(s.lightSet), nullptr);   // 0x0026F2F4(light, lightSet, 0, 0)
 };
 
 void LightSingleton::deleteSingleton_() { notPorted(0x0016B880); }
@@ -82,7 +86,7 @@ LightSingleton::LightSingleton(sead::Heap* heap, uint32_t address3ds_) : singlet
     const uint32_t size = display::lightBufferSize(p);                                                // 0x003FA02C
     uint8_t* const block = static_cast<uint8_t*>(sead::tryAllocFromCurrentHeap(size, 0x10, size));   // 0x0058FAAC
     buffers.setUp(block, p);                           // 0x003F9B70
-    display::writeLightTableCommands(buffers.table);   // 0x003FA6B0
+    display::writeLightTableCommands(buffers);     // 0x003FA6B0
     // The light set's file.
     display::RenderMgr::LoadArg a;
     a.arg.path = sead::SafeString(kNoText);

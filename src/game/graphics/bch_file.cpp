@@ -631,6 +631,64 @@ uint32_t bindMaterials(H3dResource& h, BchRef modelAt, const H3dResource* names,
     return error;
 }
 
+// 0x003FD1EC. A light record's two LUT entries (+0x4C and +0x50), each, when it is 0 and both its table's name (+0x5C,
+// +0x64) and its sampler's (+0x60, +0x68) are set, looked up in `luts`' LUTs as a material's are (0x003FC460): the
+// table by name (0x00564ABC), then its entries (0x10 bytes, the name at +0x0C) for the sampler (0x0010FBAC), the
+// entry or 0. A table not found leaves the word and gives 0x80000020.
+uint32_t bindLightLuts(H3dResource& h, BchRef record, const H3dResource* luts) {
+    struct Slot {
+        uint32_t slot, table, sampler;
+        uint32_t pcSlot, pcTable, pcSampler, pcContents, pcName, pcList, pcEntry, pcLut, pcFirst, pcCompare;
+    };
+    static const Slot kSlots[2] = {
+        {0x4C, 0x5C, 0x60, 0x003FD1FC, 0x003FD20C, 0x003FD218, 0x003FD224, 0x003FD230, 0x003FD258, 0x003FD260,
+         0x003FD268, 0x003FD26C, 0x003FD27C},
+        {0x50, 0x64, 0x68, 0x003FD2AC, 0x003FD2B8, 0x003FD2C4, 0x003FD2D0, 0x003FD2DC, 0x003FD304, 0x003FD30C,
+         0x003FD314, 0x003FD318, 0x003FD328},
+    };
+    uint32_t error = 0;
+    for (const Slot& s : kSlots) {
+        const BchRef slot = plus(record, s.slot);
+        const BchRef table = plus(record, s.table);
+        const BchRef sampler = plus(record, s.sampler);
+        if (isSet(h, slot, s.pcSlot) || !isSet(h, table, s.pcTable) || !isSet(h, sampler, s.pcSampler))
+            continue;
+        if (!luts)   // FIX (A): no LUT file's prepared file, its contents read through null
+            originalFaults(s.pcContents, "no LUT file to look a light's tables up in");
+        const Name n = nameAt(h, table, s.pcName);
+        const uint16_t i = findName(*luts, 0x34, n.text, n.length);
+        if (i == 0xFFFF) {
+            error |= 0x80000020;
+            continue;
+        }
+        const BchTarget list = follow(*luts, {kBchContents, 0x30}, s.pcList);
+        if (uint64_t(i) * 4 + 4 > list.room)
+            originalFaults(s.pcEntry, "a LUT's entry past the end of its list's part");
+        const BchTarget lut = target(*luts, plus(list.ref, 4 * i), s.pcEntry);
+        if (lut.room < 8)
+            originalFaults(s.pcLut, "a LUT table past the end of its part");
+        const uint32_t entries = le32(lut.host + 4) & 0x0FFFFFFF;   // the end is its count * 16 on (wrapping)
+        BchBinding b;
+        b.at = slot;
+        if (entries) {
+            const Name wanted = nameAt(h, sampler, s.pcCompare);
+            const BchTarget first = target(*luts, lut.ref, s.pcFirst);
+            for (uint32_t e = 0; e < entries; ++e) {
+                if (uint64_t(e) * 16 + 16 > first.room)
+                    originalFaults(s.pcCompare, "a LUT entry past the end of its part");
+                if (nameAt(*first.file, plus(first.ref, 16 * e + 0xC), s.pcCompare) == wanted) {
+                    b.file = first.file;
+                    b.to = plus(first.ref, 16 * e);
+                    b.place = first.place;
+                    break;
+                }
+            }
+        }
+        h.bindings.push_back(b);
+    }
+    return error;
+}
+
 namespace {
 
 // Where a word of the file at `at` is held: the commands as read for a word of the commands once they moved.

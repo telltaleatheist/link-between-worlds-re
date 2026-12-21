@@ -7,9 +7,12 @@
 #include <cstring>
 #include <vector>
 
+#include "bch_image.h"
 #include "block_image.h"
 #include "game/common/object_0070bb18.h"
 #include "game/graphics/light_buffers.h"
+#include "game/graphics/light_ctrl.h"
+#include "game/graphics/render_mgr.h"
 #include "game/sead/heap.h"
 #include "platform/ctr/le_bytes.h"
 #include "sound_image.h"
@@ -82,6 +85,124 @@ inline void tableCommands(BlockImage& img, const uint8_t* block, const uint8_t* 
     }
     mark(e + 0x10, 4);
     mark(e + 0x1C, 1);
+}
+
+using albw::display::LightCtrl;
+using albw::display::LightInstance;
+using albw::display::LightList;
+
+const sound_image::PmfName<void (LightCtrl::*)()> kLightHandlers[] = {
+    {&LightCtrl::enterSleep, 0x0026F78C},    {&LightCtrl::executeSleep, 0x0026F4D8},
+    {&LightCtrl::enterFadeIn, 0x0026F81C},   {&LightCtrl::executeFadeIn, 0x0026F550},
+    {&LightCtrl::enterLoop, 0x0026F788},     {&LightCtrl::executeLoop, 0x0026FCC0},
+    {&LightCtrl::enterFadeOut, 0x0026F8D0},  {&LightCtrl::executeFadeOut, 0x0026F67C},
+    {&LightCtrl::enterManual, 0x0026F8A4},   {&LightCtrl::executeManual, 0x0026F654}};
+const sound_image::PmfName<void (LightCtrl::*)(int32_t)> kLightExits[] = {{nullptr, 0}};
+
+// The 3DS address of a light's source: the file's record, or the copy.
+inline uint32_t sourceAddress(const LightInstance::Source& s) {
+    if (s.instance)
+        return a3(s.instance);
+    if (!s.record.file)
+        return 0;
+    return s.record.file->sections[s.record.at.section].address3ds + s.record.at.offset;
+}
+
+// A copy of a light (0x002FF488 and the copy over it): its 0x6C bytes as the original reads them, and its source.
+inline void instance(BlockImage& img, const LightInstance& l) {
+    W w = img.block(&l);
+    for (uint32_t off = 0; off < 0x6C; off += 4)
+        w.u32(off, l.word(off));
+    w.u32(0x6C, sourceAddress(l.source));
+}
+
+// A list of copies (0x00270DFC and its fill): its array over its own 16 places, the copies, its resource and flags.
+inline void list(BlockImage& img, const LightList& l) {
+    W w = img.block(&l);
+    w.u32(0, uint32_t(l.items.ptrNum));
+    w.u32(4, uint32_t(l.items.ptrNumMax));
+    w.u32(8, w.address() + 0xC);
+    for (int32_t i = 0; i < l.items.ptrNum; ++i)   // the places pushed to (null for a copy that had no room)
+        w.u32(0xC + 4 * uint32_t(i), a3(l.buffer[i]));
+    w.u32(0x4C, a3(l.resource));
+    w.u8(0x50, l.flags);
+    w.u8(0x51, l.m51);
+    for (void* p : l.buffer)
+        if (p)
+            instance(img, *static_cast<const LightInstance*>(p));
+}
+
+// The file's light records the first list copied, at their 3DS addresses: the words the original writes in them, those
+// the light set's load relocated (when `loaded`, the load in the same call) and the LUT entries bound (0x003FD1EC) from
+// the file's binding `bound` on (those of this call).
+inline void records(BlockImage& img, const LightList& l, bool loaded, std::size_t bound) {
+    for (int32_t i = 0; i < l.items.ptrNum; ++i) {
+        const LightInstance* const e = l.at(i);
+        if (!e || !e->source.record.file)
+            continue;
+        W w = img.at(sourceAddress(e->source));
+        const albw::display::H3dResource& h = *e->source.record.file;
+        const albw::display::BchRef r = e->source.record.at;
+        auto written = [&](uint32_t off) {
+            for (std::size_t k = bound; k < h.bindings.size(); ++k)
+                if (h.bindings[k].at.section == r.section && h.bindings[k].at.offset == r.offset + off)
+                    return true;
+            if (loaded)
+                for (const albw::display::BchRelocation& m : h.relocations)
+                    if (m.at.section == r.section && m.at.offset == r.offset + off)
+                        return true;
+            return false;
+        };
+        for (uint32_t off = 0; off < 0x6C; off += 4)
+            if (written(off)) {
+                albw::display::BchWordFrom f = e->source.record;
+                f.at.offset += off;
+                w.u32(off, bchWordFrom(f));
+            }
+    }
+}
+
+// What 0x002FF068 writes of a light's copy: its twelve color bytes, by its kind +0x4C, +0x54 and +0x58 (0xA, 0xB)
+// and the direction (9, 0xB).
+inline void blended(BlockImage& img, const LightInstance& l) {
+    W w = img.block(&l);
+    for (uint8_t off : {0x30, 0x31, 0x32, 0x34, 0x35, 0x36, 0x38, 0x39, 0x3A, 0x3C, 0x3D, 0x3E})
+        w.u8(off, l.bytes[off]);
+    const uint8_t kind = l.bytes[0x28];
+    if (kind == 0xA || kind == 0xB)
+        for (uint32_t off : {0x4Cu, 0x54u, 0x58u})
+            w.u32(off, l.word(off));
+    if (kind == 9 || kind == 0xB)
+        for (uint32_t off : {0x40u, 0x44u, 0x48u})
+            w.u32(off, l.word(off));
+}
+
+// One light (0x0026FCE8) and what it made and set up (0x0026F2F4); `loaded`: the light set was loaded in the same call;
+// `bound`: the light set's bindings before the call.
+inline void light(BlockImage& img, const LightCtrl& l, bool loaded, std::size_t bound) {
+    W w = img.block(&l);
+    w.u32(0, a3(l.lists[0]));
+    w.u32(4, a3(l.lists[1]));
+    w.u8(8, l.m08);
+    sound_image::stateMgr(img, w.sub(0xC), l.state, kLightHandlers, kLightExits);
+    for (uint32_t i = 0; i < 16; ++i)
+        w.u8(0x30 + i, uint8_t(l.effects[i]));
+    w.u32(0x40, l.m40);
+    for (uint32_t i = 0; i < 3; ++i)
+        w.f32(0x44 + 4 * i, l.m44[i]);
+    w.u32(0x50, uint32_t(l.m50.ptrNum));
+    w.u32(0x54, uint32_t(l.m50.ptrNumMax));
+    w.u32(0x58, w.address() + 0x5C);
+    w.f32(0x6C, l.m6C);
+    w.u8(0x70, l.m70);
+    w.u8(0x71, l.m71);
+    w.u8(0x72, l.m72);
+    w.u8(0x73, l.m73);
+    for (const LightList* x : l.lists)
+        if (x)
+            list(img, *x);
+    if (l.lists[0])
+        records(img, *l.lists[0], loaded, bound);
 }
 
 // The singleton as its constructor (0x0016C9B0) leaves it with the lights cut, and the blocks it made.
@@ -176,6 +297,16 @@ inline void singleton(BlockImage& img, const albw::LightSingleton& s) {
     w.u8(0xFA7, s.mFA7);
     w.u8(0xFA8, s.mFA8);
     w.u8(0xFAB, s.mFAB);
+    // the two lights, where they were made (with the lights cut, the slots are not written)
+    for (uint32_t i = 0; i < 2; ++i)
+        if (s.lights[i]) {
+            w.u32(0xF9C + 4 * i, a3(s.lights[i]));
+            light(img, *s.lights[i], true, 0);
+        }
+    if (s.lights[0]) {
+        img.at(0x0070BA40).u32(0, albw::display::gLightEffectWords[0]);
+        img.at(0x0070BA40).u32(4, albw::display::gLightEffectWords[1]);
+    }
     // the buffers' block (from the table's first list, the block's start): the set-up's bytes and the table's
     // commands
     if (b.table) {

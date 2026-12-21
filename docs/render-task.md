@@ -27,8 +27,8 @@ on the way. The binary has no type names here; the names in the code are ours.
 5. The second singleton is made (`0x002330F8`) and reset (`0x00232CA8`) with the task's second heap (its first when
    there is one root heap), then the third singleton (`0x0012F77C`, below), then the effect system's holder
    (`0x002E38E0`), its set-up (`0x002E2F78`, docs/effects.md, "The holder") and its start (`0x002E32DC`, the effect
-   file), then the asset singleton (`0x00272570`, below), then the light singleton (`0x0016B550`, below), which stops
-   at its first light (`0x0026FCE8`, not ported). The next call after it (`0x0050450C`) is not ported either.
+   file), then the asset singleton (`0x00272570`, below), then the light singleton (`0x0016B550`, below) with its two
+   lights. The next call after it (`0x0050450C`) is not ported: there the port stops.
 
 ## The render manager (`0x00504C5C`, 0x118 bytes, at `0x0070BC28`)
 
@@ -290,8 +290,8 @@ in the heap given or the current one; with no room both words are cleared and no
 - **The light set's file**: `cmn_eflight.bch` in the archive `World/Environment/LightSet`, loaded through the render
   manager (`0x00504D48`, "The default loads" above: +0x34 to +0x38 are 7, 4, 0xF, 1, 1, no heap).
 - **The two lights**: 0x74 bytes each from the current heap, made by `0x0026FCE8` and set up from the file by
-  `0x0026F2F4`, kept at +0xF9C. Neither is ported (ALBW-270), so here the port stops. With no room for one, the
-  original sets it up through null and faults at `0x0026F300`; ours stops there.
+  `0x0026F2F4` (below), kept at +0xF9C. With no room for one, the original sets it up through null and faults at
+  `0x0026F300`; ours stops there.
 - **The items' array** (+0x7C, sead's ObjArray of 32 items of 0x54 bytes in one block of 0xB00 from the current heap),
   each free slot holding the next; with no room it is left empty.
 
@@ -334,6 +334,63 @@ the first) and +0x04 (to the second), a register header `0x800F0000 | (0x144 + 0
 A row with nothing written gets 0 at its halfword +2; any other is padded to 16 bytes and ended (`0x003CC030`) in both
 lists, and its place (the sum of the rows before it) and its size go to its halfwords. The pair's +0x10 gets the sum
 and +0x1C is set.
+
+An entry's words (and each pair's lists and rows) are 3DS addresses the block holds; the original reads and writes
+wherever they point. Ours finds them in the block by its size, and one that points outside it (at all, or for the bytes
+about to be touched) stops the program at the instruction that would have read or written there (FIX (A),
+docs/fixes.md): past the block the bytes are not the original's.
+
+### The two lights (`0x0026FCE8`, 0x74 bytes; `0x0026F2F4`)
+
+src/game/graphics/light_ctrl (`LightCtrl`, `LightList`, `LightInstance`, our names). A light is a state machine of five
+states, named in the binary `cState_Sleep`, `cState_FadeIn`, `cState_Loop`, `cState_FadeOut` and `cState_Manual`
+(their handlers at `0x0069C664`; no state has an exit handler), over two lists of copies of the light set's lights.
+The constructor, in order: two lists of 0x54 bytes from the current heap (`0x00270DFC`: sead's PtrArray over its own
+16 places, +0x4C cleared, +0x50 2; with no room the place stays null), +0x08 0xFF, the state machine at +0x0C, +0x44 to
++0x4C sead's `Vector3f::zero` (`0x007A9260`), an array of 4 over +0x5C at +0x50, +0x6C 0.0, +0x70 to +0x73 0, 1, 0, 0;
+then the tables (0x50 bytes, `0x0010BA78`, filled with null, faulting at `0x0026FDE4` with no room; the exit table of
+0x28, `0x0026FE20`), the five names (`0x0010CEE0`, 0xBC bytes; none with no room, and the first name then faults at
+`0x0010BEE4`) and the handlers.
+
+The set-up (`0x0026F2F4`, with the light set's resource, no heap and 0):
+
+- **The first list is filled** (`0x00270C14`): the list keeps the resource (+0x4C), and for each light of the file
+  (the contents' +0x3C list, its count the halfword +0x40) whose byte +0x28 has bit 3, the light's two LUT entries are
+  looked up (`0x003FD1EC`, below), a 0x70-byte copy is made in the heap (`0x0010CF28`, `0x002FF488`: cleared, its four
+  words from +0x30 -1) and added, null too, while the 16 places last; the copy keeps the light at +0x6C and takes its
+  0x6C bytes (`0x0010E3C4`). A light of kind (+0x28) 0xA or 0xB sets the list's bit 2; the list's bit 0 is set at the
+  end. With no room for a copy the original writes +0x6C through null (`0x00270CC0`).
+- **The sixteen effects' lights are found by name**: +0x30 to +0x3F first -1, then for each name of the table at
+  `0x0070BA58` (sead SafeStrings made by the static initializer `0x005C3F70`: hit_swordA, hit_swordB, rebound_swordA,
+  rebound_swordB, rebound_shield, hit_stamp, getevent_normal, rodfire, rodfire_snow, kandelaar, rodfire, treasurebox,
+  treasurebox, rodfireball, rodfireball_snow, flash) the index of the first copy whose name (its word +0) is the same
+  text. A name not found takes index 0, the file's first light.
+- **The words at `0x0070BA40`**: the +0x54 and +0x58 of effect 7's light (the first "rodfire"). With the first list
+  empty the original reads them through null (`0x0026F45C`).
+- **The second list** is emptied (`0x00270BF8`) and given one copy of the first list's first light (`0x00270B6C`, its
+  +0x6C that copy; with no room the original writes +0x6C through null, `0x00270BCC`), with +0x29 set, and its bit 0
+  cleared.
+- **State 0 is entered** (`0x00660BA4`, the light's change of state): Sleep's enter (`0x0026F78C`) sets +0x08 to 0xFF,
+  clears +0x40 and the second list's copy's +0x29, fades that copy (`0x002FF068`, below) toward effect 0's light with
+  `take` and 1.0, and sets +0x71 to 1 and +0x6C to 0.0. Then +0x70 is set to 1.
+
+**A light's LUT entries** (`0x003FD1EC`, with the render manager's LUT file, `0x0070BC28`'s +0xB4): each of +0x4C and
++0x50, when it is 0 and its table's name (+0x5C, +0x64) and its sampler's (+0x60, +0x68) are set, is looked up as a
+material's are: the table by name among the LUT file's (`0x00564ABC`; not found, the word stays and the result gets
+0x80000020), then the table's entries (16 bytes each, from its word +0 for its count +4) for the sampler's name at +0x0C
+(`0x0010FBAC`): the entry, or 0. Its result is not used.
+
+**The fade** (`0x002FF068`, a copy, a light, `take` and t): each of the copy's twelve color bytes (+0x30 to +0x32, +0x34
+to +0x36, +0x38 to +0x3A, +0x3C to +0x3E, in the order +0x34, +0x30, +0x38, +0x3C) becomes `c + -c * t` converted to
+an integer and held to 0 to 255: the light's colors are not read, so the copy fades toward black by t. For kinds 0xA
+and 0xB, +0x54 and +0x58 are the light's (`take`) or moved toward the light's by t, and +0x4C is the light's. For kinds
+9 and 0xB, the direction (+0x40 to +0x48) is moved toward the light's by t and made unit length (`1 / sqrt` of the
+squares' sum, added in order).
+
+The light set at start-up (cmn_eflight.bch): 14 lights with bit 3 (whether it has others not checked), all of kind 0xA
+with +0x29 set, every one bound to the same LUT entry; every effect's name is found. The other states' handlers (`0x0026F4D8`, `0x0026F81C`,
+`0x0026F550`, `0x0026F788`, `0x0026FCC0`, `0x0026F8D0`, `0x0026F67C`, `0x0026F8A4`, `0x0026F654`) are not reached at
+start-up and not ported.
 
 ## The primitive renderer (`0x00494F60`, 0x54 bytes, at `0x00715190`)
 
@@ -512,11 +569,17 @@ compared on its own by frame_heap (tests/differential/test_frame_heap.py, docs/n
 
 startup_lights (tests/differential/test_lights.py) runs the light singleton after the asset singleton: to its end with
 its two lights cut (`rlcut`: each turn of the lights' loop skipped on both sides), asked for again, made again over a
-cleared instance, and as the prepare makes it (both stop at the first light); with no room for the singleton, its
-block, its first light and its items; the buffers' set-up alone on other parameters (every part, the commands with
-and without the blend, no table, one view) and with no block for each kind of first part; and the table's commands for
-rows with and without the entries' second pair, on both pairs and with no rows. Every byte written of the singleton,
-its blocks and the globals is compared. render_light_pica_commands runs the eight command writers the buffers use as
+cleared instance, and as the prepare makes it, its two lights made and set up from the light set; with no room for the
+singleton, its block, its first light and its items, and inside the first light for its lists and tables, its exit
+table, its names, its first copy and its second list's copy; the buffers' set-up alone on other parameters (every
+part, the commands with and without the blend, no table, one view) and with no block for each kind of first part; the
+table's commands for rows with and without the entries' second pair, on both pairs and with no rows, and for a pair
+past the block (FIX (A): ours stops, `ours@3fa6d0`). A light is also made and set up again (`rlredo`) after the light
+set is changed in place on both sides (`rlname`, `rlbyte`, `rlword`, the last moving our relocation and binding with
+the word): names not found, every way the LUT entries are looked up or skipped, kinds 9 and 0xB, lights without bit 3,
+and none at all (the first list empty, a fault at `0x0026F45C`); and the fade runs alone (`rlblend`) on every kind it
+tells apart, taken or moved, with t past both ends, NaN, -0 and a denormal. Every byte written of the singleton, its
+lights, their blocks, the records' words they write and the globals is compared. render_light_pica_commands runs the eight command writers the buffers use as
 leaf functions on random state blocks (the depth range's floats from the values its compares and conversion turn on),
 random combiners and both head flags.
 

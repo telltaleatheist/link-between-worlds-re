@@ -55,11 +55,16 @@ struct LightBuffers {
     uint8_t* commands = nullptr;    // +0x60: the fixed commands' header (with `p.commands`)
     uint8_t* table = nullptr;       // +0x64: the 0x64-byte table (with `p.table`)
     uint32_t m68 = 0;               // +0x68
+    // Ours: the block laid out last and its size (0x003FA02C's), which bound every address of the block read from it.
+    uint8_t* block = nullptr;
+    uint32_t blockSize = 0;
 };
 
 // 0x003FA6B0: the table's commands for its current list pair (+0x48): for each row, its eight entries' registers
-// (those with +0x1C set) written to both lists, each row's place and size kept; then the pair marked written.
-void writeLightTableCommands(uint8_t* table);
+// (those with +0x1C set) written to both lists, each row's place and size kept; then the pair marked written. The
+// original is given the table (`buffers.table`); ours bounds its words by the block. FIX (A): a word pointing outside
+// the block stops at the instruction that would read or write there.
+void writeLightTableCommands(LightBuffers& buffers);
 
 }  // namespace display
 }  // namespace albw

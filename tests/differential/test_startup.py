@@ -2813,7 +2813,7 @@ RENDER_WAIVE = (
     # not for the table's few words (0x0050515C, 0x00505160). Every case's run makes two root heaps (0x0014BED0).
     [(0x00505148, 'held'), (0x0050516C, 'held'), (0x0050515C, 'failed'), (0x00505160, 'failed'),
      (0x0014BED0, 'failed'), (0x0014BED4, 'held')] +
-    # Past the light singleton (0x0016B550): both sides stop at its first light (0x0026FCE8, not ported) once the asset
+    # Past the light singleton (0x0016B550): both sides stop at the next call (0x0050450C, not ported) once the asset
     # singleton's two cuts answer what it calls that is not ported (startup_asset_singleton).
     _runs(0x0014BF2C, 0x0014C0AC) +
     [(0x00504E54, 'held'), (0x00504E64, 'held'), (0x00504E9C, 'failed')] + _runs(0x00504EC0, 0x00504EC0) +
@@ -2981,12 +2981,12 @@ def render_setup(c):
     # has no models or animations, so create_ runs to its end. With no framework in the engine singleton's +0x1C, the
     # render singleton's constructor reads through null (0x001333E8); with it, the prepare runs through the effect
     # holder's start, JackAll.ptcl's set-up included (0x002E32DC), and the asset singleton (0x00272570) with the
-    # post-effect filter's set-up (0x0016CF38) and its color set (0x001B8114), and the light singleton (0x0016B550) to
-    # its first light (0x0026FCE8).
+    # post-effect filter's set-up (0x0016CF38) and its color set (0x001B8114), and the light singleton (0x0016B550) with
+    # its two lights (0x0026FCE8, 0x0026F2F4), to the next call (0x0050450C).
     region = ['bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
     cases = [(NORMAL, base + ['rprep'], 'fault@505130'), (NORMAL, ['run', 'rtask 80000 0', 'rprep']),
              (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 0', 'rprep'], 'fault@1333e8'),
-             (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 1', 'rprep'], 'notported@26fce8')]
+             (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 1', 'rprep'], 'notported@50450c')]
     cases += [(NORMAL, base + ['rfill %x' % k, 'rprep']) for k in range(0, 0xC00, 0x40)]
     cases += [(NORMAL, base + ['rmk', 'rmk', 'rvp 6 1', 'rvp 9 0', 'rvp 6 0', 'rvp 9 1'])]
     cases += [(NORMAL, base + ['rpos %x' % p, 'rmk', 'rvp 6 0', 'rvp 9 1']) for p in range(0, 9)]
@@ -3672,9 +3672,8 @@ ROOT_PREPARE_BASE = ['run', 'ihook', 'rcfg 0', 'bcfgset 1 1 31 1 0 0', 'bcoinset
                      'aopen 1 1 1 100 80 200 300 40 180 1']
 ROOT_PREPARE_CASES = [
     # The whole prepare, run by the Prepare Thread once the first task's state has it start: it stops in TaskRender's
-    # prepare, in the light singleton (0x0016B550) after the asset singleton (0x00272570), at its first light
-    # (0x0026FCE8, not ported).
-    (ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1'], 'notported@26fce8'),
+    # prepare, after the light singleton (0x0016B550) and its two lights, at the next call (0x0050450C, not ported).
+    (ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1'], 'notported@50450c'),
     # A test-only cut: 'rpskip' skips the call that makes TaskRender (0x004ECCAC) on both sides, so the rest of the
     # prepare runs (the primitive renderer, adjustAllHeaps and +0x10C); the next calc stops at the root task's attach
     # (0x0049B800), not ported.
@@ -3687,7 +3686,7 @@ ROOT_SOUND = 'the sound system\'s singleton is made by main before the run (0x00
 ROOT_HEAPS = ('the root task has two heaps (main\'s two root heaps): its count is never 0 or 1, so every heap entry is '
               'adjusted and entry 1 gets heap 1')
 ROOT_RENDER = ('the render task is never compared through its type check: the whole prepare stops inside making it '
-               '(at the light singleton\'s first light, 0x0026FCE8), and the test-only cut returns none')
+               '(after the light singleton, at 0x0050450C), and the test-only cut returns none')
 ROOT_NONE = ('the input task\'s request always makes its task (the heap has room), and Singleton00716638 is made once, in a '
              'heap with room')
 ROOT_ATTACH = ('a task asking for its own place (+0x61) or with no parent, and pausing (0x0048D02C), are not ported: every '

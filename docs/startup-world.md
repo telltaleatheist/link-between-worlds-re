@@ -375,8 +375,8 @@ reference dump with no settings file, its eight answers logged once (the log not
 
 The region must match the release whose code.bin the player has: this copy is the USA release (region 1); the
 European release is not supported yet. Past the eight, the start-up runs on through the asset singleton, the glass
-filter's set-up included, and the light singleton (0x0016B550) to its first light (0x0026FCE8), where it stops as not
-ported: the same place the start-up's tests stop
+filter's set-up included, and the light singleton (0x0016B550) with its two lights, to the next call (0x0050450C),
+where it stops as not ported: the same place the start-up's tests stop
 (startup_root_prepare, startup_main_loop).
 
 ## The game threads (ALBW-137)
@@ -628,8 +628,8 @@ Thread's prepare, with the libraries it calls answering as the other start-up te
 nn::cfg, the Play Coin library, the sound archive, the audio manager, the GPU). Two cases:
 
 - **The whole prepare.** It stops inside TaskRender's prepare, after the asset singleton (`0x00272570`,
-  docs/render-task.md) and the post-effect filter's set-up (`0x0016CF38`), in the light singleton (`0x0016B550`) at its
-  first light (`0x0026FCE8`), on both sides, with the
+  docs/render-task.md), the post-effect filter's set-up (`0x0016CF38`) and the light singleton (`0x0016B550`) with its
+  two lights, at the next call (`0x0050450C`), on both sides, with the
   run's blocks and the calls compared up to there.
 - **A test-only cut.** The op `rpskip` skips the call that makes TaskRender (`0x004ECCAC`) on both sides, returning
   none, so the rest of the prepare runs: the primitive renderer read from the player's dump, the heaps adjusted and
@@ -637,7 +637,7 @@ nn::cfg, the Play Coin library, the sound archive, the audio manager, the GPU). 
   the program always makes TaskRender.
 
 `startup_main_loop`'s run of the whole slot +0x2C (`door`) now goes through the prepare as well, with the same
-answers, and stops at the light singleton's first light (`0x0026FCE8`).
+answers, and stops at the call after the light singleton (`0x0050450C`).
 
 ### The cuts (ALBW-242)
 
@@ -1401,7 +1401,7 @@ with the root's slots) leaves out what it reaches through the task manager.
 | story | KB | fns | entries | for players | the test that reaches it | first |
 |---|---|---|---|---|---|---|
 | A | 5.21 | 16 | `0x0016B550`, `0x0016C9B0`, `0x003F9B70`, `0x003FA02C`, `0x003FA6B0` | the game's lights are made at start-up: the light singleton (`0x0070BB18`, 0xFAC bytes), its arrays and GPU buffers, `World/Environment/LightSet` and `cmn_eflight.bch` | startup_root_prepare's whole prepare and startup_main_loop's door, to the next stop (`0x0026FCE8`), and a new render test after `rasset` | `0x005C3F70` in the harness |
-| B | 5.01 | 26 | `0x0026FCE8`, `0x0026F2F4` and their trees | the lights' table filled from the light set | the same, to `0x0050450C` | A |
+| B | 3.93 | 11 | `0x0026FCE8`, `0x0026F2F4` and their trees, with the Sleep state's enter `0x0026F78C` and the fade `0x002FF068` (reached through the state table, not by `bl`) | the lights' table filled from the light set | the same, to `0x0050450C` | A |
 | C | 7.50 | 27 | `0x0050450C`, `0x002C2574`, `0x002610A0`, `0x001B8DCC` | the next four start-up singletons, the 0x280-entry loop and its table | the same, to `0x002C3034` | B; the 120 initializers and `0x005CDBA8` |
 | D | 7.73 | 40 | `0x002C3034`, `0x004AE0E0` | the message files' reader (`0x004AF18C`, "%s.msbf") and its singleton (`0x0070D7D0`) | the same, to `0x0013B418` | C; `0x005CDB6C` |
 | E | 5.11 | 25 | `0x0013B418`, `0x0013B020`, `0x004AB4D0`, `0x001664CC`, `0x00503BE4` | the table at `0x0076F090`, `0x004AB4D0`'s singleton (`0x0070BD68`) and `0x00503BE4`'s (`0x0070B898`) | the same, to `0x00503A8C` | D; `0x005C25FC`, `0x005E6138` |
@@ -1411,12 +1411,19 @@ with the root's slots) leaves out what it reaches through the task manager.
 | I | 4.11 | 39 | `0x0049B800`, `0x0049B88C`, `0x0049B968`, `0x0049B9D0`, `0x0049B918`, `0x0049B920`, `0x0049B928`, `0x0014ADB4`, `0x00322460` | the root task attached and unpaused, the first scene asked for, and the game's frame: the start-up's first frame | startup_main_loop's door, to TaskRender's calc (`0x0014B610`) | H; `0x005F00A8` |
 | J | survey | | `0x0014B610` (72 KB unported by direct calls, 179 functions; `0x001312BC` alone 48 KB) | TaskRender's calc, cut into stories, and the 3D slider read (`0x1FF81080`, `0x1FF81084`) answered by the platform layer | — | I |
 
-A to I come to 54.5 KB. Every class here is game or sead code read from the subsystem column; the GPU buffer
+A to I come to 53.4 KB. Every class here is game or sead code read from the subsystem column; the GPU buffer
 set-up under `0x003F9B70` (`0x00561E28` to `0x00563918`, `0x003CBC1C` to `0x003CD350`) writes PICA200 command
 records, which the earlier render stories ported the same way (docs/render-task.md). Platform work: none in A to I
 beyond what the ported GPU and heap layers already answer (not checked function by function); J has the shared page.
 
 ### The table
+
+B's first count (5.01 KB, 26 functions) also took the state logger `0x0010BEB4` and the 16 functions under it
+(`0x0010DBBC`, `0x0010F958` to `0x001118B8`; 2.25 KB with the logger): `changeState` reaches the logger only when the state machine's
++0x10 is set, and nothing the start-up runs sets it (the machine's constructor `0x0010A794` clears it at
+`0x0010A7B4`; the light's constructor stores to its +0x1C once, at `0x0026FF98`, the exit table's slot; upstream's
+329 files that name it assign it nowhere). Whether later game code sets it is not checked. Those 17 are left out of
+B, and the Sleep state's two functions, reached through the state table, are counted in.
 
 | story | address | bytes | subsystem | entry it is reached from |
 |---|---|---|---|---|
@@ -1445,23 +1452,8 @@ beyond what the ported GPU and heap layers already answer (not checked function 
 | B | 002FF488 | 56 | unknown | 0026F2F4 |
 | B | 00270B6C | 140 | unknown | 0026F2F4 |
 | B | 00660BA4 | 324 | enemies | 0026F2F4 |
-| B | 0010BEB4 | 16 | graphics-code | 0026F2F4 |
-| B | 0010DBBC | 176 | graphics-code | 0026F2F4 |
-| B | 0010F958 | 24 | unknown | 0026F2F4 |
-| B | 0010F9AC | 412 | unknown | 0026F2F4 |
-| B | 00110318 | 108 | graphics-code | 0026F2F4 |
-| B | 00110118 | 196 | graphics-code | 0026F2F4 |
-| B | 00110AC0 | 44 | graphics-code | 0026F2F4 |
-| B | 00110080 | 76 | graphics-code | 0026F2F4 |
-| B | 00110AEC | 88 | graphics-code | 0026F2F4 |
-| B | 001108B0 | 216 | graphics-code | 0026F2F4 |
-| B | 001100CC | 76 | graphics-code | 0026F2F4 |
-| B | 00110988 | 312 | graphics-code | 0026F2F4 |
-| B | 00110FA0 | 104 | graphics-code | 0026F2F4 |
-| B | 00110EE8 | 184 | graphics-code | 0026F2F4 |
-| B | 001118B8 | 64 | graphics-code | 0026F2F4 |
-| B | 001101DC | 104 | graphics-code | 0026F2F4 |
-| B | 00110244 | 104 | graphics-code | 0026F2F4 |
+| B | 0026F78C | 144 | unknown | 0026F2F4 (the state table) |
+| B | 002FF068 | 1056 | unknown | 0026F2F4 (the state table) |
 | C | 0050450C | 104 | unknown | 0050450C |
 | C | 00504698 | 364 | unknown | 0050450C |
 | C | 00498564 | 192 | graphics-code | 0050450C |

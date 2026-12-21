@@ -15,6 +15,10 @@ class LoadedResource;
 }  // namespace sead
 
 namespace albw {
+namespace display {
+class LightCtrl;
+}  // namespace display
+
 
 // One of the eight objects the array at +0x90 holds (0x38 bytes).
 struct Object70BB18Entry {
@@ -101,7 +105,7 @@ struct Object70BB18 {
     sead::Heap* heaps[2] = {};             // +0xF8C: the two "LightHeap"s
     uint8_t mF94 = 0, mF95 = 0xFF;         // +0xF94
     uint32_t mF98 = 0;                     // +0xF98
-    void* lights[2] = {};                  // +0xF9C: the two 0x74-byte lights (0x0026FCE8)
+    display::LightCtrl* lights[2] = {};    // +0xF9C: the two 0x74-byte lights (0x0026FCE8)
     uint8_t mFA4 = 1, mFA5 = 0xFF, mFA6 = 0, mFA7 = 1, mFA8 = 1;   // +0xFA4
     uint8_t mFA9 = 0;   // +0xFA9: Link's Out stairs set it each frame
     uint8_t mFAA = 0;   // +0xFAA: the byte kind 0's Landing sets

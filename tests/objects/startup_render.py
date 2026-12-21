@@ -87,8 +87,16 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
   'rlcut'            a test-only cut: from now on the light singleton's two lights are not made (each turn of its
                      constructor's loop, 0x0016CD58 to 0x0016CE10, skipped), logged 'LT:<i>'
   'rlight c'         the light singleton made in the task's heap (0x0016B550; c 1: its instance pointers cleared
-                     first): its address; then the singleton, its buffers' block, its items' block, its two words
-                     (0x0070BB18) and, the first time, the identity matrix and its guard (0x007AF2A4, 0x007270F4)
+                     first): its address; then the singleton, its buffers' block, its items' block, its two lights
+                     with what they made and the light set's records' words they wrote (and 0x0070BA40), its two
+                     words (0x0070BB18) and, the first time, the identity matrix and its guard (0x007AF2A4, 0x007270F4)
+  'rlword i to from' the light set's record i (the first light's first list's copy i's source) given its word at
+                     `from` at `to` too (ours: its relocation and binding with it); 'rlbyte i off v' its byte set;
+                     'rlname i k v' its name's byte k set: all before a light is set up again ('rlredo')
+  'rlredo'           a light made in the task's heap (0x0010BAB4, 0x0026FCE8) and set up from the light set
+                     (0x0026F2F4): its address; the light, what it made, the records' words it wrote and 0x0070BA40
+  'rlblend k t d s'  0x002FF068 on two 0x70-byte blocks of the task's heap holding d and s (0x6C bytes each, the
+                     first's +0x6C the second), with k as `take` and t's bits: the first block
   'rlbuf v l e x c b t f'  a 0x6C-byte object from the task's heap (0x0010CEE0) and a block from it of the size
                      0x003FA02C gives (0x0058FAAC, alignment 0x10), laid out by 0x003F9B70 from the parameters (v+1
                      views, l lights, e environments, x extra words, the commands c, their blend b, the table t and its
@@ -109,7 +117,8 @@ import startup_scene
 import startup_sound
 
 OPS = ('rtask', 'rprep', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
-       'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw')
+       'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlblend')
 SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
 TAIL, TAIL_END = 0x00133378, 0x001333EC
 CFG_INIT, CFG_READ, CFG_END = 0x0010140C, 0x00108630, 0x001024E0
@@ -181,8 +190,11 @@ UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
 # Not ported: the scene environments' own slots and the singletons' disposers, the light singleton's lights (and the
 # prepare's call after it, task_scene.cpp), the culling. An op that calls one of them itself (rcam) lets that call
 # through (RenderOps.direct).
-STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B880, 0x0026FCE8,
-         0x0050450C, 0x00232F40]
+STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B880,
+         0x0050450C, 0x00232F40,
+         # the lights' state handlers not ported (light_ctrl.cpp)
+         0x0026F4D8, 0x0026F81C, 0x0026F550, 0x0026F788, 0x0026FCC0, 0x0026F8D0, 0x0026F67C, 0x0026F8A4,
+         0x0026F654]
 LIGHT, MAKE_LIGHT, LIGHT_LOOP, LIGHT_NEXT = 0x0070BB18, 0x0016B550, 0x0016CD58, 0x0016CE10
 ID_GUARD, IDENTITY = 0x007270F4, 0x007AF2A4
 LIGHT_SIZE, LIGHT_ITEMS = 0x16248, 0xB00   # the singleton's buffers' block (0x003FA02C of its parameters), items'
@@ -207,7 +219,7 @@ class RenderOps:
         self.orig, self.name, self.hm, self.roots, self.fault = orig, name, heap_mgr_ptr, roots, fault
         self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (SCRATCH, SCRATCH_SIZE)] +
                                               SINGLETON_GLOBALS + [(ASSET, 8), (PE_HOLDER, 8),
-                                              (LIGHT, 8), (ID_GUARD, 4), (IDENTITY, 0x30)])
+                                              (LIGHT, 8), (ID_GUARD, 4), (IDENTITY, 0x30), (0x0070BA40, 8)])
         self.hooks = []
         self.reset()
 
@@ -331,6 +343,46 @@ class RenderOps:
                 out.append((n, 0x10))
             n = o.u32(n + 4)
         return out
+
+    @staticmethod
+    def _light_pieces(o, s):
+        """The singleton's two lights (0x0026FCE8, set up by 0x0026F2F4), each as _one_light gives it, and the two
+        words at 0x0070BA40."""
+        pieces = []
+        for k in range(2):
+            light = o.u32(s + 0xF9C + 4 * k)
+            if light:
+                pieces += RenderOps._one_light(o, light) + [(0x0070BA40, 8)]
+        return pieces
+
+    @staticmethod
+    def _one_light(o, light):
+        """A light: itself, its state tables and names, its two lists and their copies, and the file's records the
+        first list copied (the words written in them)."""
+        pieces = [(light, 0x74)]
+        if o.u32(light + 0x18):
+            pieces.append((o.u32(light + 0x18) - 8, 8 + 5 * 0x24))
+        for table, size in ((0x24, 0x50), (0x2C, 0x28)):
+            if o.u32(light + table):
+                pieces.append((o.u32(light + table), size))
+        for n in range(2):
+            lst = o.u32(light + 4 * n)
+            if not lst:
+                continue
+            pieces.append((lst, 0x54))
+            for i in range(16):
+                copy = o.u32(lst + 0xC + 4 * i)
+                if copy:
+                    pieces.append((copy, 0x70))
+                    if n == 0 and o.u32(copy + 0x6C):
+                        pieces.append((o.u32(copy + 0x6C), 0x6C))
+        return pieces
+
+    def _light_record(self, i):
+        """The light set's record i: the singleton's first light's first list's copy i's source."""
+        o = self.orig
+        lst = o.u32(o.u32(o.u32(LIGHT) + 0xF9C))
+        return o.u32(o.u32(lst + 0xC + 4 * i) + 0x6C)
 
     def _in_heap(self, call):
         """`call` with the task's heap current; the blocks it made, the written bytes marked (the watch cleared)."""
@@ -647,12 +699,53 @@ class RenderOps:
                     pieces.append((o.u32(o.u32(s + 0x74) + 0x10), LIGHT_SIZE))
                 if o.u32(s + 0x8C):
                     pieces.append((o.u32(s + 0x8C), LIGHT_ITEMS))
+                pieces += self._light_pieces(o, s)
             if not had:
                 pieces.append((LIGHT, 8))
             if not had_guard and o.u32(ID_GUARD):
                 pieces += [(ID_GUARD, 4), (IDENTITY, 0x30)]
             o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
             return '%x' % got, [], False
+        if kind == 'rlword':
+            rec = self._light_record(int(words[0], 16))
+            o.o.write(rec + int(words[1], 16), o.o.read(rec + int(words[2], 16), 4))
+            return '-', [], False
+        if kind == 'rlbyte':
+            rec = self._light_record(int(words[0], 16))
+            o.o.write(rec + int(words[1], 16), bytes([int(words[2], 16)]))
+            return '-', [], False
+        if kind == 'rlname':
+            rec = self._light_record(int(words[0], 16))
+            o.o.write(o.u32(rec) + int(words[1], 16), bytes([int(words[2], 16)]))
+            return '-', [], False
+        if kind == 'rlredo':
+            lights = o.u32(o.u32(o.u32(LIGHT) + 0xF9C))   # the light set: the first light's first list's +0x4C
+            res = o.u32(lights + 0x4C)
+
+            def redo():
+                at = o.call(NEW, [0x74])
+                if at:
+                    o.call(0x0026FCE8, [at], budget=PREPARE_BUDGET)
+                    o.call(0x0026F2F4, [at, res, 0, 0], budget=PREPARE_BUDGET)
+                return at
+            got, made = self._in_heap(redo)
+            pieces = (self._one_light(o, got) + [(0x0070BA40, 8)]) if got else []
+            o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
+            return '%x' % got, [], False
+        if kind == 'rlblend':
+            take, t, dst, src = int(words[0], 16), int(words[1], 16), bytes.fromhex(words[2]), bytes.fromhex(words[3])
+            a = o.call(NEW_IN, [0x70, self.heap, 4])
+            b = o.call(NEW_IN, [0x70, self.heap, 4])
+            o.o.write(a, dst + struct.pack('<I', b))
+            o.o.write(b, src)
+            self.watch.clear()
+            self.watch.start()
+            try:
+                o.call(0x002FF068, [a, b, take], floats=[t])
+            finally:
+                self.watch.stop()
+            o.bl = block_compare.blocks_line(o.o, self.watch, [(a, 0x70)])
+            return '-', [], False
         if kind == 'rlbuf':
             v = [int(w, 16) for w in words]
             o.o.write(ENV_NAME, struct.pack('<HHHHBBBB', *v))

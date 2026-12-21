@@ -196,6 +196,11 @@ uint16_t findName(const H3dResource& h3d, uint32_t countAt, const char* name, ui
 uint32_t bindMaterials(H3dResource& h3d, BchRef modelAt, const H3dResource* names, const BchPlace& commandsRead,
                        const BchPlace& commands);
 
+// 0x003FD1EC: the light record at `record` (one of the contents' list at +0x3C) given its two LUT entries (+0x4C and
+// +0x50) by their names in `luts` (the render manager's LUT file), where each is still 0. The error bits: 0x80000020
+// a LUT table not found. FIX (A): no `luts`, or records past their parts, stop where the original reads them.
+uint32_t bindLightLuts(H3dResource& h, BchRef record, const H3dResource* luts);
+
 // 0x00564ABC over a name tree anywhere in the file: its count (16 bits) at `countAt`, the tree's pointer 4 bytes on.
 uint16_t findName(const H3dResource& h3d, BchRef countAt, const char* name, uint32_t length);
 

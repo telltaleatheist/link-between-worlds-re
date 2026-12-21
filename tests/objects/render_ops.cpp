@@ -114,7 +114,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         return false;
     static const char* const kOps[] = {"rtask", "rprep", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
-                                       "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw"};
+                                       "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
+                                       "rlword", "rlbyte", "rlname", "rlredo", "rlblend"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -511,6 +512,97 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         blocks = print(image);
         return true;
     }
+    // The light set's record `i` (the first light's first list's copy i's source), for the pokes below.
+    auto lightRecord = [&](uint32_t i) {
+        const auto* const s = static_cast<albw::LightSingleton*>(albw::Object70BB18::sInstance);
+        return s->lights[0]->lists[0]->at(int32_t(i))->source.record;
+    };
+    if (op == "rlword") {   // record i's word at `to` made its word at `from`: its bytes, and its relocation and binding
+        using namespace albw::display;
+        const BchWordFrom r = lightRecord(x(0));
+        H3dResource& h = const_cast<H3dResource&>(*r.file);
+        const BchRef to{r.at.section, r.at.offset + x(1)};
+        const BchRef from{r.at.section, r.at.offset + x(2)};
+        auto same = [](BchRef a, BchRef b) { return a.section == b.section && a.offset == b.offset; };
+        std::vector<BchRelocation> rel;
+        for (const BchRelocation& m : h.relocations)
+            if (!same(m.at, to))
+                rel.push_back(m);
+        for (const BchRelocation& m : h.relocations)
+            if (same(m.at, from))
+                rel.push_back({to, m.to, m.type});
+        h.relocations = rel;
+        std::vector<BchBinding> bind;
+        for (const BchBinding& b : h.bindings)
+            if (!same(b.at, to))
+                bind.push_back(b);
+        for (const BchBinding& b : h.bindings)
+            if (same(b.at, from)) {
+                BchBinding c = b;
+                c.at = to;
+                bind.push_back(c);
+            }
+        h.bindings = bind;
+        uint8_t* const t = const_cast<uint8_t*>(bchBytes(h, to, 4, 0));
+        std::memcpy(t, bchBytes(h, from, 4, 0), 4);
+        return true;
+    }
+    if (op == "rlbyte") {   // record i's byte at `off` set
+        const albw::display::BchWordFrom r = lightRecord(x(0));
+        const_cast<uint8_t*>(albw::display::bchBytes(*r.file, {r.at.section, r.at.offset + x(1)}, 1, 0))[0] =
+            uint8_t(x(2));
+        return true;
+    }
+    if (op == "rlname") {   // record i's name's byte k set
+        const albw::display::BchWordFrom r = lightRecord(x(0));
+        const albw::display::BchTarget t = albw::display::bchTarget(*r.file, r.at, 0);
+        const_cast<uint8_t*>(t.host)[x(1)] = uint8_t(x(2));
+        return true;
+    }
+    if (op == "rlredo") {   // a third light made in the task's heap (0x0026FCE8) and set up from the light set (0x0026F2F4)
+        using albw::display::LightCtrl;
+        auto* const s = static_cast<albw::LightSingleton*>(albw::Object70BB18::sInstance);
+        BlockImage image;
+        LightCtrl* light = nullptr;
+        const albw::display::BchResource* const set = s->lights[0]->lists[0]->resource;
+        const std::size_t bound = set->h3d->bindings.size();
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            void* const block = sead::allocFromCurrentHeap(LightCtrl::k3dsSize, sizeof(LightCtrl));
+            answer = hex(block ? sead::Heap::address3ds(block) : 0);
+            if (block) {
+                light = new (block) LightCtrl();
+                light->setUp(s->lights[0]->lists[0]->resource, nullptr);
+            }
+        }
+        if (light) {
+            light_image::light(image, *light, false, bound);
+            image.at(0x0070BA40).u32(0, albw::display::gLightEffectWords[0]);
+            image.at(0x0070BA40).u32(4, albw::display::gLightEffectWords[1]);
+        }
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rlblend") {   // 0x002FF068 on a copy and a source of the given bytes (0x6C each), with `take` and t's bits
+        using albw::display::LightInstance;
+        void* const a = sead::allocFromHeap(LightInstance::k3dsSize, gHeap, 4, sizeof(LightInstance));
+        void* const b = sead::allocFromHeap(LightInstance::k3dsSize, gHeap, 4, sizeof(LightInstance));
+        LightInstance* const dst = new (a) LightInstance();
+        LightInstance* const src = new (b) LightInstance();
+        for (uint32_t k = 0; k < 0x6C; ++k) {
+            dst->bytes[k] = uint8_t(std::stoul(words[2].substr(2 * k, 2), nullptr, 16));
+            src->bytes[k] = uint8_t(std::stoul(words[3].substr(2 * k, 2), nullptr, 16));
+        }
+        dst->source.instance = src;
+        float t;
+        const uint32_t bits = x(1);
+        std::memcpy(&t, &bits, 4);
+        dst->fadeToward(dst->source, x(0) != 0, t);
+        BlockImage image;
+        light_image::blended(image, *dst);
+        blocks = print(image);
+        return true;
+    }
     if (op == "rlbuf") {   // 0x003F9B70 on a new object of the task's heap, its block from the same heap
         using albw::display::LightBufferParams;
         LightBufferParams p;
@@ -564,7 +656,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     if (op == "rltab") {   // 0x003FA6B0 on the last 'rlbuf' table, with its pair `k` current
         uint8_t* const t = gLights->table;
         albw_ctr::putLe32(t + 0x48, x(0));
-        albw::display::writeLightTableCommands(t);
+        albw::display::writeLightTableCommands(*gLights);
         BlockImage image;
         light_image::tableCommands(image, gLightBlock, t);
         blocks = print(image);

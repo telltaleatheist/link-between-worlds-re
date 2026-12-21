@@ -36,11 +36,20 @@ void identity(uint8_t* at) {   // 0x003E2134's matrix, copied by 0x001119F4
     }
 }
 
-// A place in the block and its 3DS address; any other 3DS address in the block, before or after it, found from there.
+// The block, its 3DS address and size: a 3DS address in it found from there. FIX (A): the original reads and writes
+// wherever a word of the block points; past the block the bytes are not the original's, so ours stops at `pc`, the
+// instruction that would have touched them (docs/fixes.md).
 struct Block {
     uint8_t* base;
     uint32_t base3ds;
-    uint8_t* host(uint32_t at) const { return base + std::ptrdiff_t(int32_t(at - base3ds)); }
+    uint32_t size;
+    uint8_t* host(uint32_t at, uint32_t bytes, uint32_t pc) const {
+        const uint32_t off = at - base3ds;
+        if (off > size || bytes > size - off)
+            originalFaults(pc, "a word of the lights' block pointing outside it: read or written where it points");
+        return base + off;
+    }
+    void put32(uint32_t at, uint32_t v, uint32_t pc) const { putLe32(host(at, 4, pc), v); }
 };
 
 // 0x003FB500: `size` bytes at `alignment` from the cursor, the cursor moved past them; 0 for none.
@@ -102,9 +111,8 @@ void buildTable(const Block& b, uint8_t* y, uint32_t lights, uint32_t extra, uin
     for (uint32_t i = 0; i < lights; ++i)
         if (rows + (i << 8))
             for (uint32_t j = 0; j < 8; ++j) {   // 0x003FA678
-                uint8_t* const entry = b.host(rows + (i << 8) + 0x20 * j);
-                entry[0x1C] = 0;
-                entry[0x1D] = 0;
+                b.host(rows + (i << 8) + 0x20 * j + 0x1C, 1, 0x003FA67C)[0] = 0;
+                b.host(rows + (i << 8) + 0x20 * j + 0x1D, 1, 0x003FA680)[0] = 0;
             }
     for (uint32_t k = 0; k < 2; ++k) {
         uint8_t* const e = y + 8 + 0x20 * k;
@@ -113,8 +121,8 @@ void buildTable(const Block& b, uint8_t* y, uint32_t lights, uint32_t extra, uin
         putLe32(e + 4, (lights * 4) >> 2);
         for (uint32_t i = 0; i < lights; ++i)
             if (at + 4 * i) {
-                putLe16(b.host(at + 4 * i), 0);
-                putLe16(b.host(at + 4 * i) + 2, 0);
+                putLe16(b.host(at + 4 * i, 2, 0x003FA648), 0);
+                putLe16(b.host(at + 4 * i + 2, 2, 0x003FA64C), 0);
             }
     }
     y[0x4C] = flag;
@@ -168,7 +176,9 @@ void LightBuffers::setUp(uint8_t* block, const LightBufferParams& p) {
 }
 
 void LightBuffers::setUpAt(uint8_t* block, uint32_t block3ds, const LightBufferParams& p) {
-    const Block b{block, block3ds};
+    const Block b{block, block3ds, lightBufferSize(p)};
+    this->block = block;
+    blockSize = b.size;
     uint32_t off = 0;
     if (p.table) {
         off = tableSpan(p.lights, p.extra);
@@ -241,7 +251,8 @@ void LightBuffers::setUpAt(uint8_t* block, uint32_t block3ds, const LightBufferP
     }
     commands = z;
     const uint32_t start3ds = (b.base3ds + off + 0x5B) & ~0xFu;
-    uint32_t* const start = reinterpret_cast<uint32_t*>(b.host(start3ds));
+    // The commands' room (0x1D0 bytes less the header's 0x5B, rounded) always holds the fixed commands.
+    uint32_t* const start = reinterpret_cast<uint32_t*>(b.host(start3ds, 4, 0x003F9EB0));
     uint32_t* out = lightingHeadCommands(start, true);   // 0x003CD350
     out = lightingEnableCommands(out, true);             // 0x003CBC1C
     nn::gr::Combiner combiner;                           // 0x003CD588
@@ -267,56 +278,76 @@ void LightBuffers::setUpAt(uint8_t* block, uint32_t block3ds, const LightBufferP
 }
 
 // 0x003FA6B0
-void writeLightTableCommands(uint8_t* y) {
-    const Block b{y, sead::Heap::address3dsOf(y)};
-    uint8_t* const e = y + 8 + 0x20 * albw_ctr::le32(y + 0x48);
+void writeLightTableCommands(LightBuffers& buffers) {
+    uint8_t* const y = buffers.table;
+    const Block b{buffers.block, sead::Heap::address3dsOf(buffers.block), buffers.blockSize};
+    const uint32_t y3ds = b.base3ds + uint32_t(y - buffers.block);
+    const uint32_t e = y3ds + 8 + 0x20 * albw_ctr::le32(y + 0x48);
+    const auto word = [&](uint32_t at, uint32_t pc) { return albw_ctr::le32(b.host(at, 4, pc)); };
     const int32_t rows = int32_t(albw_ctr::le32(y + 4));
-    uint32_t* a = reinterpret_cast<uint32_t*>(b.host(albw_ctr::le32(e + 8)));
-    uint32_t* c = reinterpret_cast<uint32_t*>(b.host(albw_ctr::le32(e + 0xC)));
+    uint32_t a = word(e + 8, 0x003FA6D0);
+    uint32_t c = word(e + 0xC, 0x003FA6D4);
     uint32_t place = 0;
     for (int32_t i = 0; i < rows; ++i) {
-        uint32_t* const first = a;
+        const uint32_t first = a;
         for (uint32_t j = 0; j < 8; ++j) {
-            const uint8_t* const s = b.host(albw_ctr::le32(y) + (uint32_t(i) << 8) + 0x20 * j);
-            if (!s[0x1C])
+            const uint32_t s = albw_ctr::le32(y) + (uint32_t(i) << 8) + 0x20 * j;
+            if (!b.host(s + 0x1C, 1, 0x003FA700)[0])
                 continue;
-            *a++ = albw_ctr::le32(s);
-            *c++ = albw_ctr::le32(s + 4);
-            const uint32_t header = (0x144 + 0x10 * j) | (s[0x1D] ? 4u : 1u) << 20 | 0x800F0000u;
-            *a++ = header;
-            *c++ = header;
-            *a++ = albw_ctr::le16(s + 8);
-            *c++ = albw_ctr::le16(s + 0xA);
-            if (s[0x1D]) {
-                *a++ = albw_ctr::le32(s + 0xC);
-                *c++ = albw_ctr::le32(s + 0x10);
-                *a++ = albw_ctr::le32(s + 0x14);
-                *c++ = albw_ctr::le32(s + 0x18);
+            b.put32(a, word(s, 0x003FA70C), 0x003FA710);
+            b.put32(c, word(s + 4, 0x003FA714), 0x003FA718);
+            const bool four = b.host(s + 0x1D, 1, 0x003FA71C)[0] != 0;
+            const uint32_t header = (0x144 + 0x10 * j) | (four ? 4u : 1u) << 20 | 0x800F0000u;
+            b.put32(a + 4, header, 0x003FA738);
+            b.put32(c + 4, header, 0x003FA758);
+            b.put32(a + 8, albw_ctr::le16(b.host(s + 8, 2, 0x003FA75C)), 0x003FA760);
+            b.put32(c + 8, albw_ctr::le16(b.host(s + 0xA, 2, 0x003FA764)), 0x003FA768);
+            a += 12;
+            c += 12;
+            if (b.host(s + 0x1D, 1, 0x003FA76C)[0]) {
+                b.put32(a, word(s + 0xC, 0x003FA778), 0x003FA77C);
+                b.put32(c, word(s + 0x10, 0x003FA780), 0x003FA784);
+                b.put32(a + 4, word(s + 0x14, 0x003FA788), 0x003FA78C);
+                b.put32(c + 4, word(s + 0x18, 0x003FA790), 0x003FA794);
+                a += 8;
+                c += 8;
             }
-            *a++ = 0;
-            *c++ = 0;
+            b.put32(a, 0, 0x003FA798);
+            b.put32(c, 0, 0x003FA79C);
+            a += 4;
+            c += 4;
         }
-        uint8_t* const row = b.host(albw_ctr::le32(e) + 4 * uint32_t(i));
+        const uint32_t row = word(e, 0x003FA7B4) + 4 * uint32_t(i);
         if (a == first) {
-            putLe16(row + 2, 0);
+            putLe16(b.host(row + 2, 2, 0x003FA7C4), 0);
             continue;
         }
         // Both lists padded by the count the first's length gives (they are the same length), then ended.
-        const uint32_t bytes = (uint32_t(a - first) * 4 & ~3u) + 8;
-        if (bytes & 0xF)
-            for (uint32_t k = 4 - ((bytes >> 2) & 3); k; --k) {
-                *a++ = 0;
-                *c++ = 0;
-            }
-        a = endCommands(a, true);   // 0x003CC030
-        c = endCommands(c, true);
-        const uint32_t size = uint32_t(a - first) * 4 & ~3u;
-        putLe16(row, uint16_t(place));
+        const uint32_t bytes = ((a - first) & ~3u) + 8;
+        if (bytes & 0xF) {
+            const uint32_t n = 4 - ((bytes >> 2) & 3);
+            // Each list in turn: an odd word first, then pairs (the stores' addresses for the first list, the second's).
+            const uint32_t pcs[2][3] = {{0x003FA80C, 0x003FA818, 0x003FA820}, {0x003FA850, 0x003FA85C, 0x003FA864}};
+            uint32_t* const lists[2] = {&a, &c};
+            for (uint32_t l = 0; l < 2; ++l)
+                for (uint32_t k = 0; k < n; ++k) {
+                    const uint32_t pc = n & 1 ? (k == 0 ? pcs[l][0] : pcs[l][1 + ((k - 1) & 1)]) : pcs[l][1 + (k & 1)];
+                    b.put32(*lists[l], 0, pc);
+                    *lists[l] += 4;
+                }
+        }
+        for (uint32_t* const list : {&a, &c}) {   // 0x003CC030
+            b.put32(*list, 1, 0x003CC040);
+            b.put32(*list + 4, 0x000F023D, 0x003CC048);
+            *list += 8;
+        }
+        const uint32_t size = (a - first) & ~3u;
+        putLe16(b.host(word(e, 0x003FA890) + 4 * uint32_t(i), 2, 0x003FA8A0), uint16_t(place));
         place += size;
-        putLe16(row + 2, uint16_t(size));
+        putLe16(b.host(row + 2, 2, 0x003FA7C4), uint16_t(size));
     }
-    putLe32(e + 0x10, place);
-    e[0x1C] = 1;
+    b.put32(e + 0x10, place, 0x003FA7D0);
+    b.host(e + 0x1C, 1, 0x003FA7D4)[0] = 1;
 }
 
 }  // namespace display
