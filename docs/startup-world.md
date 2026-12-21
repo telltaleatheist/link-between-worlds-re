@@ -1763,3 +1763,53 @@ failing, and a converted file set again.
 
 The font files are read whole into their block during the load (every byte written), so the test compares them whole,
 with the conversion's words made from the offsets ours keeps (tests/objects/e_image.h).
+## Start-up F3 (ALBW-281): the singleton at 0x0070B800 and its screen capture
+
+After the layout singleton's set-up (F1), the prepare calls `0x0012DF9C` with no heap (`0x0014C008`). It makes the
+singleton at `0x0070B800` once, 0x1850 bytes, in the current heap (src/game/common/object_0070b800.cpp): its singleton
+disposer at +0x10 first (the heap given; the instance's disposer word is `0x0070B804`), then `0x0012EEE8`, which makes:
+
+- +0x00: a disposer of the class's own (vtable `0x006C6370`) in the current heap.
+- +0x20 and +0x77C: two of the font code's drawers (0x694 bytes, vtable `0x006EE410`), each `0x00403FCC` over
+  `0x00420110`. `0x00420110` inlines the rectangle drawer's constructor (`0x003FE044`, F1's) at +4, then clears five
+  bytes after it, four floats at +0x5FC and four words at +0x60C.
+- +0x6B4: `0x00405F20` (vtable `0x006F021C`): a 4x4 identity and two 3x4 identities copied from the globals at
+  `0x007AF2D4` and `0x007AF2A4`, each made the first time behind its guard word (`0x007270F8`, `0x007270F4`, through
+  the C library's `0x00100174`). The second 3x4 copy checks the same guard as the first, so it never makes it again.
+  The 3x4 identity is the one `0x003E2134` gives (the lights' and cameras'); the 4x4 one is also made by `0x003FA8AC`,
+  not ported.
+- +0xE10: a pointer array over 0x40 pointers after it; +0xF1C: two over 0xA0 pointers each (`0x00688BA4`).
+- +0x1434: the capture's holder (0x90 bytes from the current heap, `0x0026E134`), null with no room.
+- Arrays at +0x143C, +0x149C and +0x169C whose constructors do nothing (`0x0068B188`, `0x0068B18C`, `0x0068C550`).
+- +0x155C: the console's stereo settings (`0x003E2E74`, `0x003E22D4`, as the cameras' StereoParams).
+- +0x182C: three VRAM command lists (`0x00678708`), then three words cleared.
+
+The holder `0x0026E134` builds on four constructors (`0x004B9A10`, `0x001B6E04`, `0x00232540`, `0x0012C9C4`), which
+the inventory places with the game's interface code: flags at +0x18 (3, then 4, 0x180 and 4 more), the object's own
+address at +0x10, a disposer at +0x38 in the current heap, two offset lists (+0x48, offset 4; +0x58, offset 0x18) and
+halfwords and floats. Its +0x74 is the screen capture, 0x84 bytes from the current heap (`0x00231EE4`, vtable
+`0x006D3B20`), null with no room. The capture has:
+
+- A command list over a 0x80-byte buffer and four records, each from the current heap aligned to 0x10.
+- A state machine of three states named cState_Sleep, cState_Capture and cState_Ready. Their handlers are the table at
+  `0x0069C488`: Sleep's enter and per-frame handlers are the class's virtual slots +0x04 and +0x08 (`0x00231BFC` and
+  `0x002319CC`, both empty), Capture's per-frame one is `0x002319D0` (not ported), and Ready's are slots +0x0C and
+  +0x10 (`0x00231BF8`, `0x002319C8`, empty). None has an exit handler. The machine enters Sleep at once
+  (`0x0065EDC8`, the same state change code as `0x00660BA4`), whose enter handler does nothing.
+
+The survey's F counted 27 functions by direct calls. Run in the original, the singleton reaches 13 not ported before:
+`0x0012DF9C`, `0x0012EEE8`, `0x00403FCC`, `0x00420110`, `0x00405F20`, `0x00688BA4`, `0x0026E134`, `0x004B9A10`,
+`0x001B6E04`, `0x00232540`, `0x0012C9C4`, `0x00231EE4` and `0x0065EDC8`, 2.87 KB (2.55 KB without the state change, a partial row as `0x00660BA4` is). The C library's array constructor
+(`0x00100118`) and guard (`0x00100174`) are C++'s own here, as in the stories before. The state change's logger
+(`0x0010BEB4`) is not reached: nothing sets the logger.
+
+Both `0x0012EEE8` and `0x0026E134` pass a register they never set as the second argument of the current heap's new
+(`0x0010BAB4`), which ignores it.
+
+The test is startup_game_ui (tests/differential/test_game_ui.py) with the op 'rgui' (tests/objects/startup_render.py;
+our side render_ops.cpp and game_ui_image.h). The singleton is made alone, twice, after the 3x4 identity is made, and
+with the heap's room cut before each of its blocks. With no room for the singleton, the original makes its disposer at
+0x10 and faults there (`0x0010DA88`). With no room for the command list's records, the state tables or the names, the
+original writes or reads through null (`0x001104A8`, `0x00231FAC`, `0x00231FE8`, `0x00232098`). Ours stops at each of
+those instructions (FIX (A)).
+

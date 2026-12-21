@@ -4242,3 +4242,16 @@ address	status	ported_where	reaching_tests	story	note
 00503E54	full	src/game/common/object_0070b898.cpp Object70B898::Object70B898	startup_e_singletons	ALBW-273	
 003FE194	full	src/game/common/object_0070b898.h Ring0070B898::Ring0070B898	startup_e_singletons	ALBW-273	
 003FE044	full	src/game/graphics/font_rect_drawer.h font::RectDrawer (its members' defaults)	startup_e_singletons	ALBW-273	
+0012DF9C	full	src/game/common/object_0070b800.cpp albw::Object70B800::createInstance	startup_game_ui	ALBW-281	by hand from the disassembly; FIX (A) at 0x0010DA88 with no room
+0012EEE8	full	src/game/common/object_0070b800.cpp albw::Object70B800::Object70B800	startup_game_ui	ALBW-281	by hand from the disassembly; the array constructor 0x00100118 over constructors that do nothing is left out, the rest as members
+00403FCC	full	src/game/common/object_0070b800.h albw::FontDrawer	startup_game_ui	ALBW-281	by hand from the disassembly; its vtable word written by the tests' image
+00420110	full	src/game/common/object_0070b800.h albw::FontDrawerBase	startup_game_ui	ALBW-281	by hand from the disassembly; 0x003FE044 inlined, as font::RectDrawer's initializers
+00405F20	full	src/game/common/object_0070b800.cpp albw::Object70B800Matrices::Object70B800Matrices, identityMatrix44	startup_game_ui	ALBW-281	by hand from the disassembly; the guards (0x00100174) as in display::identityMatrix
+00688BA4	full	src/game/common/object_0070b800.h albw::PtrArrayBuffer	startup_game_ui	ALBW-281	by hand from the disassembly
+0026E134	full	src/game/common/object_0070b800.cpp albw::CaptureNode::CaptureNode	startup_game_ui	ALBW-281	by hand from the disassembly
+004B9A10	full	src/game/common/object_0070b800.cpp albw::UiNode4B9A10::UiNode4B9A10	startup_game_ui	ALBW-281	by hand from the disassembly
+001B6E04	full	src/game/common/object_0070b800.h albw::UiNode1B6E04	startup_game_ui	ALBW-281	by hand from the disassembly
+00232540	full	src/game/common/object_0070b800.cpp albw::UiNode232540::UiNode232540	startup_game_ui	ALBW-281	by hand from the disassembly
+0012C9C4	full	src/game/common/object_0070b800.h albw::UiNode	startup_game_ui	ALBW-281	by hand from the disassembly
+00231EE4	full	src/game/common/object_0070b800.cpp albw::ScreenCapture::ScreenCapture	startup_game_ui	ALBW-281	by hand from the disassembly; the table at 0x0069C488 as pointers to members (virtual ones for Sleep's and Ready's)
+0065EDC8	partial	src/game/common/state_mgr.h albw::StateMgr::changeState (the screen capture's)	startup_game_ui	ALBW-281	ported whole as the template; checked here only from no state, with no logger and a virtual enter handler (the waivers in the test)

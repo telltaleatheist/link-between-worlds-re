@@ -25,6 +25,8 @@
 #include "game/graphics/light_buffers.h"
 #include "light_image.h"
 #include "layout_image.h"
+#include "game_ui_image.h"
+#include "game/common/object_0070b800.h"
 #include "game/common/object_0070b898.h"
 #include "game/graphics/font_rect_drawer.h"
 #include "game/sead/exp_heap.h"
@@ -121,7 +123,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlblend",
                                        "rlyo", "rlyt", "rarc", "rshb", "rlytn",
-                                       "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff"};
+                                       "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -610,6 +612,24 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         answer = hex(addr(file));
         BlockImage image;
         layout_image::rectDrawer(image, image.block(o).sub(0xF0), o->rectDrawer);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rgui") {   // the singleton at 0x0070B800 made (0x0012DF9C with no heap), the task's heap current
+        if (x(0))
+            albw::display::identityMatrix();   // 0x003E2134 first: the 3x4 identity made
+        const bool had = albw::Object70B800::sInstance != nullptr;
+        const bool had44 = albw::gIdentity44Guard != 0, had34 = albw::display::gIdentityGuard != 0;
+        const bool read = albw::display::stereoCameraBlockRead();
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            answer = hex(addr(albw::Object70B800::createInstance(nullptr)));
+        }
+        BlockImage image;
+        if (albw::Object70B800::sInstance && !had)
+            game_ui_image::singleton(image, *albw::Object70B800::sInstance);
+        game_ui_image::globals(image, !had, !had44 && albw::gIdentity44Guard, !had34 && albw::display::gIdentityGuard);
+        render_image::renderSingletonGlobals(image, false, false, !read && albw::display::stereoCameraBlockRead());
         blocks = print(image);
         return true;
     }

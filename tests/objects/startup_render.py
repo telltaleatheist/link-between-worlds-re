@@ -123,6 +123,10 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
   'rff <hex>|- a'    a font file of the test's own in a block of the task's heap (alignment 0x80; '-' the last one
                      again), and a ResFont made in the heap (0x00421244) and given it (0x00420F0C), twice when a is 1:
                      the two answers; the font, and the file whole
+  'rgui i'           the singleton at 0x0070B800 made in the task's heap (0x0012DF9C with no heap), after the 3x4
+                     identity is made (0x003E2134) when i is 1: its address; every
+                     block the call made, the instance words, the identity matrices and their guards when made the
+                     first time, and the stereo settings when read the first time
 
 0x00504ED0's part that runs the GPU (0x00504F4C to 0x00505058) is the renderer's on our side: the original's is
 skipped and logged as 'V<dst>,<size>,<the bytes>'.
@@ -137,7 +141,7 @@ import startup_sound
 OPS = ('rtask', 'rprep', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
        'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn',
-       'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff')
+       'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui')
 SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
 TAIL, TAIL_END = 0x00133378, 0x001333EC
 CFG_INIT, CFG_READ, CFG_END = 0x0010140C, 0x00108630, 0x001024E0
@@ -166,6 +170,7 @@ MAKE_PAGE, ADD_PAGE, SHOW_PAGE = 0x00494CF8, 0x004A0988, 0x004A09C4
 MAKE_INSTANCE = 0x0014B1B0   # the render task made TaskRender's instance (0x00712F70)
 OBJ850, MAKE_850, OBJ898, MAKE_898 = 0x0070B850, 0x001664CC, LAYOUT, MAKE_LAYOUT
 PAUSE_INIT, PAUSE_INIT_WORDS, VIEW_INIT, VIEW = 0x005E6138, (0x0070BD48, 0x20), 0x005C25FC, 0x0079DBA0
+GAME_UI, MAKE_GAME_UI = 0x0070B800, 0x0012DF9C
 ACTOR_NAMES_INIT, ACTOR_NAMES, ACTOR_MODELS = 0x005D0FF8, 0x00729028, 0x00707C80
 ACTOR_GROUPS, ACTOR_COUNTS = 0x00693A60, 0x00693CE0
 SHADOWS, MAKE_SHADOWS = 0x0070BCD0, 0x001B8DCC
@@ -232,6 +237,7 @@ STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0,
          0x0026F654]
 LIGHT, MAKE_LIGHT, LIGHT_LOOP, LIGHT_NEXT = 0x0070BB18, 0x0016B550, 0x0016CD58, 0x0016CE10
 ID_GUARD, IDENTITY = 0x007270F4, 0x007AF2A4
+IDENTITIES = [(0x007270F8, (0x007AF2D4, 0x40)), (ID_GUARD, (IDENTITY, 0x30))]   # each guard and its matrix
 LIGHT_SIZE, LIGHT_ITEMS = 0x16248, 0xB00   # the singleton's buffers' block (0x003FA02C of its parameters), items'
 BUF_SIZE, BUF_SET_UP, BUF_TABLE, TRY_NEW = 0x003FA02C, 0x003F9B70, 0x003FA6B0, 0x0058FAAC
 ASSET, MAKE_ASSET, PE_HOLDER = 0x0070BC60, 0x00272570, 0x0070BB80
@@ -651,6 +657,19 @@ class RenderOps:
                                                    budget=PREPARE_BUDGET))
             block = o.u32(obj + 0xF0)
             o.bl = block_compare.blocks_line(o.o, self.watch, [(obj, 0x170)] + [p for p in made if p[0] == block])
+            return '%x' % got, [], False
+        if kind == 'rgui':
+            if words and int(words[0], 16):
+                o.call(0x003E2134, [])
+            had = o.u32(GAME_UI)
+            guards = [o.u32(g) for g, _ in IDENTITIES]
+            got, made = self._in_heap(lambda: o.call(MAKE_GAME_UI, [0], budget=PREPARE_BUDGET))
+            whole = [] if had else [(GAME_UI, 8)]
+            for (g, m), was in zip(IDENTITIES, guards):
+                if not was and o.u32(g):
+                    whole += [(g, 4), m]
+            pieces = made + [(a, n) for a, n in SINGLETON_GLOBALS if any(a + i in self.watch.written for i in range(n))]
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces), self._whole(whole)) if x)
             return '%x' % got, [], False
         if kind == 'rlytn':
             names = ''.join(o.cstr(o.u32(ARCHIVE_NAMES + 8 * i + 4)) + ',' for i in range(17))
