@@ -86,7 +86,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/common/world_objects.cpp', 'src/game/common/byaml_iter.cpp', 'src/game/demo/demo.cpp', 'src/game/crt/runtime_leaves.cpp',
         'src/game/common/bit_flags.cpp', 'src/game/globals/globals.cpp',
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
-        'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sead/controller_wrapper.cpp', 'src/game/sdk/input_library.cpp', 'src/game/sdk/system_settings.cpp', 'src/game/sdk/game_coin_library.cpp', 'src/game/sdk/save_fs.cpp',
+        'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sead/controller_wrapper.cpp', 'src/game/sdk/input_library.cpp', 'src/game/sdk/pad_reader.cpp', 'src/game/sdk/system_settings.cpp', 'src/game/sdk/game_coin_library.cpp', 'src/game/sdk/save_fs.cpp',
         'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp', 'src/game/graphics/viewport.cpp',
         'src/game/graphics/bch_file.cpp', 'src/game/graphics/bch_model.cpp', 'src/game/graphics/bch_animation.cpp', 'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/scene_env.cpp', 'src/game/graphics/asset_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp',
         'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.cpp', 'src/game/crt/float_to_s64.cpp',
@@ -127,7 +127,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/startup_sound.py', 'tests/objects/startup_scene.py', 'tests/objects/startup_soundprep.py', 'tests/objects/startup_soundcmd.py',
                          'tests/objects/startup_audioprep.py', 'tests/objects/audioprep_image.h',
                          'tests/objects/startup_boot.py', 'tests/objects/save_fs_script.py', 'tests/objects/save_fs_script.h', 'tests/objects/boot_image.h', 'tests/objects/save_image.h', 'tests/objects/boot_ops.h',
-                         'src/game/sead/task_scene.h', 'src/game/sead/controller_mgr.h', 'src/game/sead/controller_wrapper.h', 'src/game/sdk/input_library.h', 'src/game/sdk/system_settings.h', 'src/game/sdk/game_coin_library.h', 'src/game/sdk/save_fs.h',
+                         'src/game/sead/task_scene.h', 'src/game/sead/controller_mgr.h', 'src/game/sead/controller_wrapper.h', 'src/game/sdk/input_library.h', 'src/game/sdk/pad_reader.h', 'src/game/sdk/system_settings.h', 'src/game/sdk/game_coin_library.h', 'src/game/sdk/save_fs.h',
                          'src/game/sead/mathf.h', 'src/game/common/game_tables.h', 'src/platform/system/float_mode.h', 'tests/objects/game_tables_env.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h',
                          'tests/objects/startup_inputprep.py', 'tests/objects/inputprep_image.h',
                          'src/game/graphics/viewport.h', 'src/game/graphics/bch_file.h', 'src/game/graphics/bch_model.h', 'src/game/graphics/bch_animation.h', 'src/game/graphics/render_mgr.h', 'src/game/graphics/holder_2330f8.h', 'src/game/graphics/scene_env.h', 'src/game/graphics/asset_singleton.h',
@@ -994,7 +994,7 @@ class _Original:
             return self.scmd.op(kind, rest)
         if kind in ('aopen', 'aset', 'aprep', 'afade', 'aslot', 'adel', 'aheap', 'abus'):   # startup_audioprep.py
             return self.aprep.op(kind, rest)
-        if kind in ('ihook', 'iprep', 'idel', 'icalc', 'istick', 'ibound', 'irep', 'iatan', 'ymake', 'ybuf', 'yen', 'yreg',
+        if kind in ('ihook', 'iprep', 'idel', 'icalc', 'istick', 'ibound', 'irep', 'iclamp', 'iatan', 'ymake', 'ybuf', 'yen', 'yreg',
                     'ydel', 'ysize'):   # startup_inputprep.py
             return self.iprep.op(kind, rest)
         if kind in ('bsing', 'bdel', 'bheap', 'bsave', 'bsagain', 'bsdel', 'brand', 'bcfg', 'bcfgset', 'bcoinset', 'bprep', 'bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree', 'bsv', 'bsfill', 'bsput', 'bfs', 'bfpoke', 'bfcrc', 'bftrunc', 'bev', 'binv', 'bfake', 'brec', 'bagain', 'bcur', 'bany0', 'bmake', 'bnomgr', 'bperm0', 'bsplit', 'bfind', 'bunreg', 'blis', 'brecf', 'brfind', 'bslot'):   # startup_boot.py

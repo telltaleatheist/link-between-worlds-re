@@ -1,12 +1,14 @@
 // The game's input task, the first task the root task makes: sead's ControllerMgr (names from sead's public decomp; not
 // in this binary), with the 3DS's control device, its controller and the controller's accelerometer addon, as its
-// prepare builds them (docs/input.md). nn::hid's readers are the platform layer's (game/sdk/input_library.h).
+// prepare builds them (docs/input.md). nn::hid's pad reader is decompiled (game/sdk/pad_reader.h); its other readers are the
+// platform layer's (game/sdk/input_library.h).
 #ifndef ALBW_GAME_SEAD_CONTROLLER_MGR_H
 #define ALBW_GAME_SEAD_CONTROLLER_MGR_H
 
 #include <cstdint>
 
 #include "game/sdk/input_library.h"
+#include "game/sdk/pad_reader.h"
 #include "game/sead/delegate.h"
 #include "game/sead/list.h"
 #include "game/sead/obj_array.h"
@@ -49,8 +51,9 @@ public:
     // panel, 4 the accelerometer, 8 the debug pad).
     void calc() override;
 
+    albw::PadReader padReaderAt14;                         // +0x14
     albw::TouchPanelReader touchPanel;                     // +0x54
-    albw::PadReader* padReader = nullptr;                  // +0x15BC: the reader at +0x14 on the 3DS
+    albw::PadReader* padReader = nullptr;                  // +0x15BC: &padReaderAt14
     albw::PadStatus pad;                                   // +0x15C0
     albw::TouchPanelReader* touchPanelReader = nullptr;    // +0x15D0: &touchPanel
     albw::TouchPanelStatus touch;                          // +0x15D4

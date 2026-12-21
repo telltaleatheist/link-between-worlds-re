@@ -8,9 +8,9 @@
 
 namespace albw {
 
-// nn::hid's readers, the library's own objects.
-class PadReader;
-class AccelerometerReader;
+// nn::hid's accelerometer reader: the library's own object, which the game only keeps the address of. Its pad reader is
+// decompiled (game/sdk/pad_reader.h).
+class AccelerometerReader {};
 
 // nn::hid's touch panel reader as the CTR device builds it inline (0x10 bytes at +0x54).
 struct TouchPanelReader {
@@ -37,13 +37,21 @@ struct AccelerometerStatus {
     int16_t x, y, z;    // +0x00
 };
 
+// Three bytes of the 3DS's system state that the pad read looks at (their meaning is not checked): the read gives
+// nothing while the first is 4 (0x003D5638 over 0x003CD750), and clears its status when the second is set and the
+// third is not (0x00102AA8, 0x0010939C).
+struct PadSystemState {
+    uint8_t at7258EB = 0;   // the byte at 0x007258EB
+    int8_t at71483A = 0;    // 0x0071483A
+    int8_t at714859 = 0;    // 0x00714859
+};
+
 class InputLibrary {
 public:
     // 0x00101434: nn::hid started (its answer is not used).
     virtual void initialize() = 0;
-    // 0x003D5684 over the pad device 0x003D55A8 gives: a pad reader. The original builds it at +0x14 of the CTR device
-    // and keeps that address.
-    virtual PadReader* makePadReader() = 0;
+    // 0x003D55A8: the pad's device (0x0079D098 on the 3DS), which the pad reader keeps and hands back to readPadEntries.
+    virtual const void* padDevice() = 0;
     // 0x003D37F4: the touch panel's device, which the CTR device's inlined touch panel reader keeps.
     virtual const void* touchPanelDevice() = 0;
     // 0x003D52C4 over the accelerometer device 0x003D48E8 gives: an accelerometer reader, built at +0x64 of the CTR
@@ -51,8 +59,12 @@ public:
     virtual AccelerometerReader* makeAccelerometerReader() = 0;
 
     // Each frame (the CTR device's calc, 0x0048BDDC). Each answers whether it read something.
-    // 0x003D3800: the newest pad status (the original passes the reader word as it is, null or not).
-    virtual bool readPad(PadReader* reader, PadStatus* out) = 0;
+    // 0x003E5F2C: up to `count` of the HID layer's newest pad entries (each its buttons held and the Circle Pad's raw
+    // numbers: the status's +0x00, +0x0C and +0x0E; the pad read works out the rest) into `out`, newest first.
+    // Answers how many there were; `out` is left as it was for 0 or fewer. The pad read asks for one.
+    virtual int32_t readPadEntries(const void* device, PadStatus* out, int32_t count) = 0;
+    // 0x003CD750, 0x00102AA8, 0x0010939C: the bytes the pad read looks at.
+    virtual PadSystemState padSystemState() = 0;
     // 0x003D48F4: the newest touch panel status.
     virtual bool readTouchPanel(TouchPanelReader* reader, TouchPanelStatus* out) = 0;
     // 0x003D4D38: the newest accelerometer status.
@@ -62,8 +74,6 @@ public:
                                       const AccelerometerStatus* in) = 0;
     // 0x003D3904: the debug pad's status (0x3C bytes); the CTR device's constructor makes no debug pad reader.
     virtual bool readDebugPad(void* reader, void* out) = 0;
-    // 0x003D566C: the Circle Pad's raw numbers as a stick from -1 to 1 (the reader's calibration and dead zone).
-    virtual void normalizeStick(PadReader* reader, float* x, float* y, int16_t rawX, int16_t rawY) = 0;
 
 protected:
     ~InputLibrary() = default;

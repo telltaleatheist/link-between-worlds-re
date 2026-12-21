@@ -117,18 +117,17 @@ uint32_t addr(const void* block);
 // nn::hid as 'iprep' answers it: each call logged as startup_inputprep.py logs the original's (tests/objects/startup_inputprep.py).
 struct TestInput final : albw::InputLibrary {
     int touchDevice = 0;   // what the touch panel's device is: 0x0079D0A0 on the 3DS
+    int padDevice_ = 0;    // and the pad's: 0x0079D098 (0x003D55A8 is not hooked: it answers its word)
+    albw::AccelerometerReader accelerometer;   // the accelerometer reader 'ac' answers
     void initialize() override { gCalls.push_back("hi:"); }
-    albw::PadReader* makePadReader() override {
-        gCalls.push_back("pr:");
-        return reinterpret_cast<albw::PadReader*>(this);
-    }
+    const void* padDevice() override { return &padDevice_; }
     const void* touchPanelDevice() override {
         gCalls.push_back("td:");
         return &touchDevice;
     }
     albw::AccelerometerReader* makeAccelerometerReader() override {
         gCalls.push_back("ac:");
-        return reinterpret_cast<albw::AccelerometerReader*>(this);
+        return &accelerometer;
     }
     // What 'icalc' gives each frame's reads, in its order (startup_inputprep.py answers the original the same).
     uint32_t v[17] = {};
@@ -137,10 +136,15 @@ struct TestInput final : albw::InputLibrary {
         std::memcpy(&x, &bits, 4);
         return x;
     }
-    bool readPad(albw::PadReader*, albw::PadStatus* out) override {
-        gCalls.push_back("rp:");
-        *out = {v[1], 0, 0, int16_t(v[2]), int16_t(v[3])};
-        return v[0] != 0;
+    int32_t readPadEntries(const void* device, albw::PadStatus* out, int32_t count) override {
+        gCalls.push_back("rp:" + hex(uint32_t(count)) + (device == &padDevice_ ? "" : ",another device"));
+        if (int32_t(v[0]) > 0)
+            *out = {v[1], 0, 0, int16_t(v[2]), int16_t(v[3])};
+        return int32_t(v[0]);
+    }
+    // v4: the byte at 0x007258EB; v5: the bytes at 0x0071483A and 0x00714859 (startup_inputprep.py writes them there).
+    albw::PadSystemState padSystemState() override {
+        return {uint8_t(v[4]), int8_t(v[5]), int8_t(v[5] >> 8)};
     }
     bool readTouchPanel(albw::TouchPanelReader*, albw::TouchPanelStatus* out) override {
         gCalls.push_back("rt:");
@@ -163,11 +167,6 @@ struct TestInput final : albw::InputLibrary {
     bool readDebugPad(void*, void*) override {
         gCalls.push_back("rd:");
         return false;
-    }
-    void normalizeStick(albw::PadReader*, float* x, float* y, int16_t rawX, int16_t rawY) override {
-        gCalls.push_back("ns:" + hex(uint16_t(rawX)) + "," + hex(uint16_t(rawY)));
-        *x = f(v[4]);
-        *y = f(v[5]);
     }
 } gInput;
 sead::ControllerMgr* gInputTask = nullptr;   // the task 'iprep' made
@@ -2235,7 +2234,7 @@ int main() {
                     sead::ControllerMgr::makeInstance(gInputTask);
                     gInputTask->prepare();
                     objtest::BlockImage image;
-                    objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, gGameInputMade);
+                    objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, &gInput.padDevice_, gGameInputMade);
                     std::ostringstream printed;
                     image.print(printed);
                     blocks = printed.str();
@@ -2279,7 +2278,36 @@ int main() {
                     b.pointerFlag |= x[4];
                 }
                 objtest::BlockImage image;
-                objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, gGameInputMade);
+                objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, &gInput.padDevice_, gGameInputMade);
+                std::ostringstream printed;
+                image.print(printed);
+                blocks = printed.str();
+            }
+        } else if (op == "iclamp") {
+            // 'iclamp min0 min1 min2 max0 max1 max2 mode range scale radius speed last change': the pad reader's clamp
+            // set (the floats as bits), as a game that changed it would leave it: the blocks
+            std::stringstream again(text);
+            std::string skip;
+            again >> skip >> std::hex;
+            uint32_t x[13] = {};
+            for (uint32_t& one : x)
+                again >> one;
+            if (gInputTask) {
+                sead::CtrDevice* d = static_cast<sead::CtrDevice*>(gInputTask->getControlDevice(2));
+                albw::StickClamp& k = d->padReaderAt14.clamp;
+                for (int i = 0; i < 3; ++i) {
+                    k.minimum[i] = int16_t(x[i]);
+                    k.maximum[i] = int16_t(x[3 + i]);
+                }
+                k.mode = uint8_t(x[6]);
+                k.range = int16_t(x[7]);
+                k.scale = TestInput::f(x[8]);
+                k.radius = TestInput::f(x[9]);
+                k.speed = TestInput::f(x[10]);
+                k.lastLength = TestInput::f(x[11]);
+                k.lastChange = TestInput::f(x[12]);
+                objtest::BlockImage image;
+                objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, &gInput.padDevice_, gGameInputMade);
                 std::ostringstream printed;
                 image.print(printed);
                 blocks = printed.str();
@@ -2312,7 +2340,7 @@ int main() {
                 }
                 if (gInputTask) {
                     objtest::BlockImage image;
-                    objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, gGameInputMade);
+                    objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, &gInput.padDevice_, gGameInputMade);
                     std::ostringstream printed;
                     image.print(printed);
                     blocks = printed.str();
@@ -2334,7 +2362,7 @@ int main() {
                 else
                     w->registerWith(gInputTask->controllers.at(0), v != 0);
                 objtest::BlockImage image;
-                objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, gGameInputMade);
+                objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, &gInput.padDevice_, gGameInputMade);
                 std::ostringstream printed;
                 image.print(printed);
                 blocks = printed.str();
@@ -2354,7 +2382,7 @@ int main() {
                 answer = hex(g->settings.bufferSize(x[4] != 0, x[5] != 0));
                 if (gInputTask) {
                     objtest::BlockImage image;
-                    objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, gGameInputMade);
+                    objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, &gInput.padDevice_, gGameInputMade);
                     std::ostringstream printed;
                     image.print(printed);
                     blocks = printed.str();
@@ -2365,7 +2393,7 @@ int main() {
                 albw::GameInput::sSingletonDisposer_->~SingletonDisposer();
             objtest::BlockImage image;
             if (gInputTask)
-                objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice);
+                objtest::inputprep_image::write(image, *gInputTask, &gInput.touchDevice, &gInput.padDevice_);
             objtest::inputprep_image::gameInputWords(image);
             std::ostringstream printed;
             image.print(printed);

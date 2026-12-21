@@ -61,7 +61,8 @@ CtrDevice::CtrDevice(ControllerMgr* mgr_) : ControlDevice(mgr_) {
     id = 2;
     albw::InputLibrary& hid = albw::inputLibrary();
     hid.initialize();
-    padReader = hid.makePadReader();
+    padReaderAt14 = albw::PadReader(hid.padDevice());   // 0x003D5684
+    padReader = &padReaderAt14;
     touchPanel.device = hid.touchPanelDevice();
     touchPanelReader = &touchPanel;
     accelReader = hid.makeAccelerometerReader();
@@ -70,7 +71,7 @@ CtrDevice::CtrDevice(ControllerMgr* mgr_) : ControlDevice(mgr_) {
 // 0x0048BDDC
 void CtrDevice::calc() {
     albw::InputLibrary& hid = albw::inputLibrary();
-    if (hid.readPad(padReader, &pad))
+    if (padReader->read(&pad))
         readFlags |= 1;
     else
         readFlags &= ~1u;
@@ -346,8 +347,8 @@ void CtrController::calcImpl() {
                 hold |= b.pad;
         }
         base.padHold = hold;
-        albw::inputLibrary().normalizeStick(device->padReader, &base.leftStick[0], &base.leftStick[1],
-                                            device->pad.stickX, device->pad.stickY);
+        device->padReader->normalizeStick(&base.leftStick[0], &base.leftStick[1], device->pad.stickX,
+                                          device->pad.stickY);
         base.rightStick[0] = 0.0f;
         base.rightStick[1] = 0.0f;
         base.leftAnalogTrigger = 0.0f;

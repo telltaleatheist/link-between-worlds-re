@@ -982,10 +982,19 @@ def _f(x):
     return struct.unpack('<I', struct.pack('<f', x))[0]
 
 
-def _frame(n=1, rp=0, hold=0, sx=0, sy=0, nx=0.0, ny=0.0, rt=0, tx=0, ty=0, tt=0, ra=0, a=(0, 0, 0),
+def _frame(n=1, rp=0, hold=0, sx=0, sy=0, sys=0, clr=0, rt=0, tx=0, ty=0, tt=0, ra=0, a=(0, 0, 0),
            g=(0.0, 0.0, 0.0)):
-    v = [n, rp, hold, sx & 0xFFFF, sy & 0xFFFF, _f(nx), _f(ny), rt, tx, ty, tt, ra] + [q & 0xFFFF for q in a]
+    """n frames; rp: how many entries the HID layer has (0x003E5F2C), with the buttons held and the Circle Pad's raw
+    numbers; sys: the byte at 0x007258EB; clr: the bytes at 0x0071483A (low) and 0x00714859"""
+    v = [n, rp & 0xFFFFFFFF, hold, sx & 0xFFFF, sy & 0xFFFF, sys, clr, rt, tx, ty, tt, ra] + [q & 0xFFFF for q in a]
     return 'icalc ' + ' '.join('%x' % w for w in v + [_f(q) for q in g])
+
+
+def _clamp(mins=(0x28, 0x24, 0x28), maxs=(0x91, 0x91, 0x91), mode=0, rng=0x8D, scale=1.5, radius=141.0, speed=0.0,
+           last=0.0, change=0.0):
+    """the pad reader's clamp set (its set-up's values unless given)"""
+    v = [m & 0xFFFF for m in mins + maxs] + [mode, rng & 0xFFFF] + [_f(q) for q in (scale, radius, speed, last, change)]
+    return 'iclamp ' + ' '.join('%x' % w for w in v)
 
 
 def _stick(lx, ly, rx=0.0, ry=0.0, prev=0, hold=0.5, release=0.25):
@@ -1010,16 +1019,16 @@ def input_frame(c):
     cases = [
         # Nothing read; then each read alone; then all, over several frames (the idle count and the pointer's flags)
         (NORMAL, [P, _frame()]), (NORMAL, [P, _frame(5)]),
-        (NORMAL, [P, _frame(rp=1, hold=1, sx=0x10, sy=-0x20, nx=0.25, ny=-0.5)]),
+        (NORMAL, [P, _frame(rp=1, hold=1, sx=0x40, sy=-0x50)]),
         (NORMAL, [P, _frame(rt=1, tx=0x40, ty=0x80, tt=1)]),
         (NORMAL, [P, _frame(rt=1, tx=0xFFFF, ty=0, tt=0), _frame(rt=1, tx=3, ty=4, tt=2)]),
         (NORMAL, [P, _frame(ra=1, a=(0x123, -0x456, 0x7FFF), g=(0.5, -1.25, 3.0))]),
         (NORMAL, [P, _frame(ra=1, a=(1, 2, 3), g=(1.0, 2.0, 3.0)), _frame(ra=0)]),
-        (NORMAL, [P, _frame(3, rp=1, rt=1, ra=1, hold=0xFFFFFFFF, sx=0x9C, sy=-0x9C, nx=1.0, ny=-1.0, tx=319, ty=239,
+        (NORMAL, [P, _frame(3, rp=1, rt=1, ra=1, hold=0xFFFFFFFF, sx=0x9C, sy=-0x9C, tx=319, ty=239,
                             tt=1, a=(-1, -2, -3), g=(-0.0, float('inf'), float('nan')))]),
         # Idle: nothing held counts up; the stick, a trigger-free zero, the pointer each reset it
-        (NORMAL, [P, _frame(4, rp=1), _frame(1, rp=1, nx=1e-38), _frame(2, rp=1), _frame(1, rp=1, ny=-0.0), _frame(1, rp=1, ny=0.5),
-                  _frame(1, rt=1, tt=1), _frame(1, rt=1, tt=0), _frame(1, rt=1, tt=0), _frame(1, rp=1, nx=float('nan'))]),
+        (NORMAL, [P, _frame(4, rp=1), _frame(1, rp=1, sx=0x29), _frame(2, rp=1), _frame(1, rp=1, sy=-0x29), _frame(1, rp=1, sy=0x60),
+                  _frame(1, rt=1, tt=1), _frame(1, rt=1, tt=0), _frame(1, rt=1, tt=0), _clamp(radius=float('nan')), _frame(1, rp=1, sx=0x60)]),
         # Repeats: held past the delay at the default pulse, then other delays and pulses (0 never repeats)
         (NORMAL, [P, _frame(29, rp=1, hold=1), _frame(1, rp=1, hold=1), _frame(1, rp=1, hold=1), _frame(10, rp=1, hold=3),
                   _frame(1, rp=1, hold=2), _frame(1, rp=1)]),
@@ -1060,8 +1069,91 @@ def input_frame(c):
     ts += [i / 128 + 1 / 256 for i in range(0, 128, 7)]
     cases += [(NORMAL, ['iatan %x' % _f(t) for t in ts])]
     # The game's input singleton's four wrappers in the controller's list (startup_game_input has the rest)
-    cases += [(NORMAL, [P, 'ymake 2000', _frame(2, rp=1, hold=0x8001, nx=0.5, rt=1, tx=3, ty=4, tt=1)])]
+    cases += [(NORMAL, [P, 'ymake 2000', _frame(2, rp=1, hold=0x8001, sx=0x60, rt=1, tx=3, ty=4, tt=1)])]
     startup_run.run(c, 'startup_input_frame', cases, waive=INPUT_FRAME_WAIVE, functions=INPUT_FRAME_FUNCTIONS)
+
+
+# nn::hid's pad reader, ported (src/game/sdk/pad_reader.h, docs/input.md "The pad read"): the HID layer's read
+# (0x003E5F2C) is hooked and answers the same on both sides; the system's three bytes are written on the original's side
+# and answered the same on ours.
+PAD_READ_FUNCTIONS = [(0x003D5684, 0x34), (0x003D4CD4, 0x64), (0x003D55A8, 0xC), (0x003D3800, 0x104),
+                      (0x003D5638, 0x18), (0x003CD750, 0x10), (0x003D4978, 0x4C), (0x003D4C40, 0x94),
+                      (0x003E5C7C, 0xE4), (0x003E5B78, 0x104), (0x003E5D60, 0x1CC), (0x00102AA8, 0x10),
+                      (0x0010939C, 0x10), (0x003D5650, 0x1C), (0x003D566C, 0x18), (0x003D49C4, 0x27C)]
+PAD_READ_WAIVE = [
+    # A mode above 2: its set-up (0x003D4CD4, the only caller 0x003D5684) gives 0; the clamp leaves the numbers, but the
+    # stick is then made from registers' leftovers (ours takes 0 for both), so no case sets one.
+    (0x003D4C70, 'held'), (0x003D49EC, 'held'), (0x003D4B58, 'held'),
+    # The integer square roots' test of a value of 1 (0x003E5C7C, 0x003E5B78): the value is a length squared times
+    # 0x4000, never 1.
+    (0x003E5CDC, 'held'), (0x003E5C14, 'held'),
+]
+
+
+@test('startup_pad_read', sources=startup_run.SOURCES + ME)
+def pad_read(c):
+    """nn::hid's pad reader after the input task's prepare (tests/objects/startup_inputprep.py): its constructor
+    (0x003D5684 over 0x003D55A8, the clamp's set-up 0x003D4CD4), the read each frame (0x003D3800: the system's byte at
+    0x007258EB through 0x003D5638, the clamp's limits 0x003D4978, the HID layer's entries, the clamp 0x003D4C40 in each of
+    its modes: the circle 0x003E5C7C, the cross 0x003E5B78 and the square 0x003E5D60, the first read, bit 13, the edges,
+    the status cleared by 0x003D5650 after 0x00102AA8 and 0x0010939C) and the stick made from it (0x003D566C over
+    0x003D49C4, its calibration over many frames); every block compared byte for byte after each step."""
+    P = 'iprep 20000'
+    import math
+    cases = [
+        # Nothing new from the HID layer, none, and more than one; the system's byte at 4 and not
+        (NORMAL, [P, _frame(rp=0), _frame(rp=-1, hold=1), _frame(rp=2, hold=3, sx=0x50)]),
+        (NORMAL, [P, _frame(rp=1, hold=1, sys=4), _frame(rp=1, hold=1, sys=3), _frame(rp=1, hold=1, sys=4)]),
+        # The first read takes its own buttons as the last; bit 13 cleared; pressed and released after
+        (NORMAL, [P, _frame(rp=1, hold=0x2001), _frame(rp=1, hold=0x2003), _frame(rp=1, hold=0x6002),
+                  _frame(rp=1, hold=0), _frame(2, rp=1, hold=0xFFFFFFFF)]),
+        # The status cleared when the second byte is set and the third is not
+        (NORMAL, [P, _frame(rp=1, hold=5, sx=0x60, clr=1), _frame(rp=1, hold=5, sx=0x60, clr=0x101),
+                  _frame(rp=1, hold=7, sx=0x60, clr=0x100), _frame(rp=1, hold=7, clr=0xFF), _frame(rp=1, hold=1, clr=0x80FF)]),
+    ]
+    # The circle (mode 0): along each axis and the diagonals, at the dead zone's edge, inside, past the maximum, and
+    # where the integer square root's work wraps (lengths of 362 and more)
+    def ring(lengths, degs):
+        out = []
+        for r in lengths:
+            for d in degs:
+                a = math.radians(d)
+                out.append(_frame(rp=1, sx=int(round(r * math.cos(a))), sy=int(round(r * math.sin(a)))))
+        return out
+    lengths = [0, 1, 39, 40, 41, 45, 80, 101, 105, 106, 144, 145, 146, 154, 200, 361, 362, 363, 512, 724, 1000,
+               20000, 32767]
+    steps = ring(lengths, [0, 45, 90, 135, 180, 225, 270, 315, 30])
+    steps += [_frame(rp=1, sx=-32768, sy=-32768), _frame(rp=1, sx=32767, sy=-32768), _frame(rp=1, sx=-32768, sy=0)]
+    cases += [(NORMAL, [P] + steps[i:i + 24]) for i in range(0, len(steps), 24)]
+    # The calibration: the stick pushed out slowly, held at the edge (the radius grows), let back, pushed out fast,
+    # wobbling about the range, and held inside it
+    out = [_frame(rp=1, sx=r) for r in range(40, 150, 6)] + [_frame(30, rp=1, sx=150)]
+    back = [_frame(rp=1, sx=r) for r in range(150, 30, -9)]
+    fast = [_frame(rp=1, sx=0), _frame(rp=1, sx=150), _frame(5, rp=1, sx=150), _frame(rp=1, sx=60)]
+    wobble = [_frame(rp=1, sx=x, sy=y) for x, y in [(140, 0), (141, 5), (146, 0), (139, 3), (147, 1), (100, 100),
+                                                     (-120, 90), (0, -146), (143, 0), (142, 0)]]
+    cases += [(NORMAL, [P] + out + back), (NORMAL, [P] + fast + wobble), (NORMAL, [P] + wobble + out[:6] + back[:4])]
+    # The clamp's limits (raised and lowered), and the other modes over the same points
+    # (27 and 28 degrees: where the square's dead zone reaches past the circle of 40 by less than 10 squared)
+    pts = ring([0, 20, 36, 37, 40, 60, 101, 109, 110, 145, 146, 200, 400, 1000], [0, 30, 45, 60, 90, 120, 135, 180,
+                                                                                    210, 225, 270, 300, 315, 10, 27, 28])
+    cases += [(NORMAL, [P, _clamp(mins=(0x10, 0, 5), maxs=(0x200, 0x92, -1)), _frame(rp=1, sx=0x60, sy=0x10)]),
+              (NORMAL, [P, _clamp(mins=(0x27, 0x23, 0), maxs=(0x92, 0x7FFF, 0x100)), _frame(rp=1, sx=0x60, sy=0x10)]),
+              (NORMAL, [P, _clamp(mins=(0x28, 0x24, 0x28), maxs=(0x91, 0x91, 0x91), mode=0), _frame(rp=1, sx=0x60)])]
+    for mode in (1, 2):
+        for i in range(0, len(pts), 28):
+            cases.append((NORMAL, [P, _clamp(mode=mode)] + pts[i:i + 28]))
+    cases += [(NORMAL, [P, _clamp(mode=2, maxs=(0x91, 0x91, 0x30))] + pts[:28])]
+    # The calibration's other ways: a scale of 1 or less, a negative one, NaN; speeds either side of 1 and -1; a range
+    # past the clamp's travel, and below it
+    for kw in [dict(scale=1.0), dict(scale=-2.0), dict(scale=float('nan')), dict(speed=0.5), dict(speed=-0.5),
+               dict(speed=-3.0), dict(speed=3.0), dict(speed=float('nan')), dict(radius=float('nan')),
+               dict(rng=0x100), dict(rng=0x30), dict(rng=0x28), dict(last=200.0, change=-5.0),
+               dict(last=50.0, change=40.0), dict(last=float('nan'), change=float('nan')),
+               dict(speed=0.5, last=110.0), dict(speed=1.0, last=110.0), dict(speed=-1.0)]:
+        cases.append((NORMAL, [P, _clamp(**kw), _frame(rp=1, sx=0x96), _frame(rp=1, sx=0x60), _frame(rp=1, sx=0x90),
+                              _frame(rp=1, sx=0x30, sy=0x30), _frame(rp=1, sx=0)]))
+    startup_run.run(c, 'startup_pad_read', cases, waive=PAD_READ_WAIVE, functions=PAD_READ_FUNCTIONS)
 
 
 # The game's input singleton (src/game/app/game_input.h) and sead's controller wrappers (src/game/sead/controller_wrapper.h).
@@ -1106,12 +1198,12 @@ def game_input(c):
              (NORMAL, [P, M, 'ydel']), (NORMAL, [P, M, 'ybuf 3000', 'ydel', M]),
              # Each frame: held buttons renumbered (the touch key, bit 15, from the controller's), the sticks and the
              # pointer copied, the repeats of bits 16 to 23, the idle count
-             (NORMAL, [P, M, _frame(3, rp=1, hold=0xFFFFFFFF, sx=0x9C, sy=-0x9C, nx=1.0, ny=-1.0, rt=1, tx=319, ty=239,
-                                    tt=1), _frame(25, rp=1, hold=0x0F000F00, nx=-0.25), _frame(4, rp=1)]),
+             (NORMAL, [P, M, _frame(3, rp=1, hold=0xFFFFFFFF, sx=0x9C, sy=-0x9C, rt=1, tx=319, ty=239,
+                                    tt=1), _frame(25, rp=1, hold=0x0F000F00, sx=-0x50), _frame(4, rp=1)]),
              (NORMAL, [P, M, 'irep 3 2', _frame(1, rp=1, hold=0x8000), _frame(1, rt=1, tx=5, ty=6, tt=1),
-                       _frame(1, rt=1, tt=0), _frame(2, rp=1, ny=float('nan'))]),
+                       _frame(1, rt=1, tt=0), _clamp(radius=float('nan')), _frame(2, rp=1, sy=0x60)]),
              # Disabled: made idle each frame; enabled again
-             (NORMAL, [P, M, _frame(1, rp=1, hold=3, nx=0.5), 'yen 1 0', _frame(2, rp=1, hold=3, nx=0.5), 'yen 1 1',
+             (NORMAL, [P, M, _frame(1, rp=1, hold=3, sx=0x60), 'yen 1 0', _frame(2, rp=1, hold=3, sx=0x60), 'yen 1 1',
                        _frame(1, rp=1, hold=1)]),
              # Registered again: out of the list and back at its end, with and without the repeats copied
              (NORMAL, [P, M, 'irep 9 4', 'yreg 0 0', 'yreg 2 1', _frame(2, rp=1, hold=0x10000)]),

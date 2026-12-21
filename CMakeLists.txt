@@ -198,7 +198,7 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engi
     src/game/sead/list.cpp src/game/sead/method_tree.cpp src/game/sead/ptr_array.cpp src/game/sead/random.cpp
     src/game/sead/resource_mgr.cpp src/game/sead/archive_res.cpp src/game/sead/szs_decompressor.cpp src/game/common/lz_leaves.cpp src/game/sead/safe_string.cpp src/game/sead/task.cpp src/game/sead/task_mgr.cpp src/game/sead/task_scene.cpp src/game/sead/controller_mgr.cpp src/game/sead/controller_wrapper.cpp src/game/sead/mathf.cpp
     src/game/sead/thread.cpp src/game/common/state_mgr.cpp src/game/sound/music_machines.cpp
-    src/game/sound/audio_mgr.cpp src/game/sound/cpu_effects.cpp src/game/sound/sound_effects.cpp src/game/sound/sound_library.cpp src/game/sdk/input_library.cpp src/game/sdk/system_settings.cpp src/game/sdk/game_coin_library.cpp src/game/sdk/save_fs.cpp src/game/sdk/rom_fs.cpp
+    src/game/sound/audio_mgr.cpp src/game/sound/cpu_effects.cpp src/game/sound/sound_effects.cpp src/game/sound/sound_library.cpp src/game/sdk/input_library.cpp src/game/sdk/pad_reader.cpp src/game/sdk/system_settings.cpp src/game/sdk/game_coin_library.cpp src/game/sdk/save_fs.cpp src/game/sdk/rom_fs.cpp
     src/game/sound/sound_parts.cpp src/game/sound/sound_commands.cpp src/game/sound/music_choice.cpp src/game/sound/music_machine2.cpp src/game/sound/music_machine3_frames.cpp src/game/sound/music_machine1_dungeons.cpp src/game/sound/music_machine1_field.cpp src/game/sound/sound_entries.cpp src/game/common/actors.cpp src/game/common/object_00709df8.cpp src/game/common/world_objects.cpp src/game/common/byaml_iter.cpp src/game/common/bit_flags.cpp src/game/globals/globals.cpp src/game/demo/demo.cpp src/game/crt/runtime_leaves.cpp src/game/sound/sound_ranges.cpp src/game/sound/sound_system.cpp
     src/platform/ctr/ctr_host.cpp)
 target_include_directories(albw_startup PUBLIC src)
@@ -208,8 +208,12 @@ target_link_libraries(albw_startup PUBLIC albw_clock albw_tables Threads::Thread
 add_library(albw_game_audio STATIC src/platform/audio/game_sound_library.cpp)
 target_include_directories(albw_game_audio PUBLIC src src/platform/audio)
 target_link_libraries(albw_game_audio PUBLIC albw_startup albw_audio)
+# The game's nn::hid on the PC (src/platform/input/game_input_library.h): the game's pad read over PadInput.
+add_library(albw_game_input STATIC src/platform/input/game_input_library.cpp)
+target_include_directories(albw_game_input PUBLIC src src/platform/input)
+target_link_libraries(albw_game_input PUBLIC albw_startup albw_input)
 add_executable(albw_native src/app/main.cpp)
-target_link_libraries(albw_native PRIVATE albw_game_audio albw_fs SDL3::SDL3)
+target_link_libraries(albw_native PRIVATE albw_game_audio albw_game_input albw_fs SDL3::SDL3)
 
 # Upstream's tree (albw-decomp-ai, a pinned submodule: docs/upstream.md). The paths in the shared/ tables are relative to it.
 set(ALBW_UPSTREAM "${CMAKE_SOURCE_DIR}/extern/albw-decomp-ai" CACHE PATH "The folder holding upstream's tree (albw-decomp-ai)")

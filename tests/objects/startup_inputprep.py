@@ -18,6 +18,10 @@ prepared (0x0048D288):
   'ibound x0 y0 x1 y1 f'   the controller's pointer bound set and `f` put in its pointer flags (both as sead's
                            setPointerBound and invalidatePointer leave them): the blocks
   'irep d p'               every pad bit's repeat delay and pulse set, as sead's setPadRepeat leaves them: the blocks
+  'iclamp m0 m1 m2 M0 M1 M2 mode range scale radius speed last change'
+                           the pad reader's clamp (+0x0C of the reader at +0x14 of the device) set: the three minimums
+                           and maximums, the mode, the stick's travel and its five floats (as bits), as a game that
+                           changed them would leave them: the blocks
   'iatan t'                sead's atan (0x004905E0) of the float with bits t: its answer
   'ymake n'                a heap of n bytes in the first root heap, current meanwhile: the game's input singleton
                            made (0x0019AB64 with no heap); the blocks 'iprep' made and the singleton's, with its two
@@ -34,14 +38,17 @@ prepared (0x0048D288):
                            freed): the blocks 'iprep' made and the two words
 
 nn::hid's calls are hooked (their code replaced by a return) and logged in the calls, in order: its start (0x00101434,
-'hi'), the pad reader's constructor (0x003D5684, 'pr'), the touch panel's device (0x003D37F4, 'td', which answers the
-3DS's 0x0079D0A0) and the accelerometer reader's constructor (0x003D52C4, 'ac'). The two constructors answer the reader
-they were given, as on the 3DS. Each frame's reads are hooked the same way, answering what 'icalc' gives, in this
-order: the pad (0x003D3800, 'rp': v0 the answer, v1 the buttons held, v2 and v3 the Circle Pad's raw numbers), the
-Circle Pad made a stick (0x003D566C, 'ns' with the raw numbers: v4 and v5, float bits), the touch panel (0x003D48F4,
-'rt': v6 the answer, v7 x, v8 y, v9 touched), the accelerometer (0x003D4D38, 'ra': v10 the answer, v11 to v13) and its
+'hi'), the touch panel's device (0x003D37F4, 'td', which answers the 3DS's 0x0079D0A0) and the accelerometer reader's
+constructor (0x003D52C4, 'ac', which answers the reader it was given, as on the 3DS). The pad reader's constructor
+(0x003D5684) and its device's word (0x003D55A8) run as they are. Each frame's reads are hooked the same way, answering
+what 'icalc' gives, in this order: the pad's entries from the HID layer under nn::hid's own pad read (0x003E5F2C, 'rp'
+with the count asked for: v0 how many there are, written to the word its r3 names, v1 the buttons held, v2 and v3 the
+Circle Pad's raw numbers, written when v0 is above 0), the touch panel (0x003D48F4, 'rt': v6 the answer, v7 x, v8 y,
+v9 touched), the accelerometer (0x003D4D38, 'ra': v10 the answer, v11 to v13) and its
 conversion (0x003D4DFC, 'cv' with the count and the raw numbers: v14 to v16, float bits); the debug pad's read
-(0x003D3904, 'rd') answers 0, though the device's constructor makes no debug pad reader. The first 'iprep' runs the static initializer 0x005EDD90 first, as the 3DS's start-up
+(0x003D3904, 'rd') answers 0, though the device's constructor makes no debug pad reader. The system's bytes the pad read
+looks at are written for 'icalc''s frames and put back after: v4 at 0x007258EB, v5's low byte at 0x0071483A and its
+next at 0x00714859. The first 'iprep' runs the static initializer 0x005EDD90 first, as the 3DS's start-up
 does before main (the emulator's start does not run it): it sets the pointer that is not on the panel (0x00714EC8,
 0x00714ED0) that the controller's constructor copies.
 """
@@ -56,6 +63,7 @@ INSTANCE = 0x00714EE8
 GAME_INPUT = 0x007124F0   # the game's input singleton, its disposer
 GAME_INPUT_MAKE, GAME_INPUT_BUFFER, WRAPPER_REGISTER, SETTINGS_SIZE = 0x0019AB64, 0x0019ACC8, 0x004981A4, 0x003E41D0
 TOUCH_DEVICE = 0x0079D0A0
+SYSTEM_BYTES = (0x007258EB, 0x0071483A, 0x00714859)   # what the pad read looks at (src/game/sdk/input_library.h)
 BX_LR = 0xE12FFF1E
 
 
@@ -101,15 +109,11 @@ class InputPrep:
 
         v = self.frame
 
-        def pad(uc, pc, size, user):
-            o.calls.append('rp:')
-            o.o.write(o.reg(1), struct.pack('<IIIHH', v[1], 0, 0, v[2] & 0xFFFF, v[3] & 0xFFFF))
-            o.ret(v[0])
-
-        def stick(uc, pc, size, user):
-            o.calls.append('ns:%x,%x' % (o.reg(3) & 0xFFFF, o.stack(0) & 0xFFFF))
-            o.o.write(o.reg(1), struct.pack('<I', v[4]))
-            o.o.write(o.reg(2), struct.pack('<I', v[5]))
+        def pad(uc, pc, size, user):   # the HID layer's entries: how many in the word at r3, the newest at r1
+            o.calls.append('rp:%x' % o.reg(2))
+            if 0 < v[0] < 0x80000000:
+                o.o.write(o.reg(1), struct.pack('<IIIHH', v[1], 0, 0, v[2] & 0xFFFF, v[3] & 0xFFFF))
+            o.o.write(o.reg(3), struct.pack('<I', v[0]))
 
         def touch(uc, pc, size, user):
             o.calls.append('rt:')
@@ -131,10 +135,8 @@ class InputPrep:
             o.ret(0)
 
         handlers = {
-            0x003D3800: pad, 0x003D566C: stick, 0x003D48F4: touch, 0x003D4D38: accel, 0x003D4DFC: convert,
-            0x003D3904: debug,
+            0x003E5F2C: pad, 0x003D48F4: touch, 0x003D4D38: accel, 0x003D4DFC: convert, 0x003D3904: debug,
             0x00101434: logged('hi', None),
-            0x003D5684: logged('pr', lambda: o.reg(0)),
             0x003D37F4: logged('td', lambda: TOUCH_DEVICE),
             0x003D52C4: logged('ac', lambda: o.reg(0)),
         }
@@ -195,8 +197,15 @@ class InputPrep:
             try:
                 if kind == 'icalc':
                     self.frame[:] = x[1:18]
-                    for _ in range(x[0]):
-                        o.call(0x0048D210, [self.task])
+                    was = {a: o.o.read(a, 1) for a in SYSTEM_BYTES}
+                    for a, b in zip(SYSTEM_BYTES, (x[5], x[6], x[6] >> 8)):
+                        o.o.write(a, bytes([b & 0xFF]))
+                    try:
+                        for _ in range(x[0]):
+                            o.call(0x0048D210, [self.task])
+                    finally:
+                        for a, b in was.items():
+                            o.o.write(a, b)
                 elif kind == 'istick':
                     o.o.write(base + 0xE8, struct.pack('<4I', x[5], x[5], x[6], x[6]))
                     o.o.write(base + 0xFC, struct.pack('<2I', 0x14, 0x18))
@@ -283,6 +292,19 @@ class InputPrep:
             o.bl = ' '.join(y for y in (block_compare.blocks_line(o.o, self.watch, self.made) if self.task else '',
                                         self.whole([(INSTANCE, 4)]) if self.task else '',
                                         self.whole([(GAME_INPUT, 8)])) if y)
+            return '-', [], False
+        if kind == 'iclamp':
+            x = [int(w, 16) for w in rest.split()] + [0] * 13
+            if not self.task:
+                return '-', [], False
+            clamp = o.u32(self.task + 0xC4) - 4 + 0x20   # the first device (its node at +4), its reader's clamp
+            self.watch.start()
+            try:
+                o.o.write(clamp, struct.pack('<6HBxH5I', *[w & 0xFFFF for w in x[:6]], x[6] & 0xFF, x[7] & 0xFFFF,
+                                             *x[8:13]))
+            finally:
+                self.watch.stop()
+            o.bl = self._line()
             return '-', [], False
         if kind == 'iatan':
             return '%x' % o.o.call(0x004905E0, [], [int(rest, 16)])[0], [], False

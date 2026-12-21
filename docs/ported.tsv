@@ -1247,9 +1247,9 @@ address	status	ported_where	reaching_tests	story	note
 003D213C	full	src/work7/gpt18/func_003D213C.cpp (upstream source, built natively)	upstream_sdk_system_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 003D26EC	full	src/work7/ds7/hid/auto_0041359c_0.cpp (upstream source, built natively)	upstream_sdk_system_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 003D48E4	full	src/work7/ds7/hid/_bulk_00103c0c.cpp (upstream source, built natively)	upstream_sdk_system_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-003D4978	full	src/work7/ds4/f_3D4978.cpp (upstream source, built natively)	upstream_sdk_system_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+003D4978	full	src/work7/ds4/f_3D4978.cpp (upstream source, built natively)	upstream_sdk_system_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition; the game's pad read calls a hand port of it, src/game/sdk/pad_reader.cpp albw::StickClamp::limit (ALBW-240, startup_pad_read)
 003D55B4	full	src/work7/ds4/f_3D55B4.cpp (upstream source, built natively)	upstream_sdk_system_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-003D5650	full	src/work7/gpt18/func_003D5650.cpp (upstream source, built natively)	upstream_sdk_system_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+003D5650	full	src/work7/gpt18/func_003D5650.cpp (upstream source, built natively)	upstream_sdk_system_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition; the game's pad read calls a hand port of it, src/game/sdk/pad_reader.cpp albw::clearPadStatus (ALBW-240, startup_pad_read)
 003E4480	full	src/work8/opus_tiny/fempty.cpp (upstream source, built natively)	upstream_sdk_system_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 003E4484	full	src/work8/opus_tiny/fempty.cpp (upstream source, built natively)	upstream_sdk_system_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 003E60D4	full	src/work8/lead/matched_1020/003E60D4.c (upstream source, built natively)	upstream_sdk_system_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -2908,14 +2908,14 @@ address	status	ported_where	reaching_tests	story	note
 0057EE84	full	src/game/sound/sound_parts.cpp albw::sound::Part493EAC::slot14	startup_audio_prepare	ALBW-145	never called; preserved
 00489B3C	full	src/game/sead/controller_mgr.cpp sead::Controller::calc	startup_input_frame	ALBW-150	the wrappers' loop is not run: no wrapper is ported
 00489C30	full	src/game/sead/controller_mgr.cpp sead::Controller::Controller	startup_input_prepare	ALBW-147	
-0048BDDC	full	src/game/sead/controller_mgr.cpp sead::CtrDevice::calc	startup_input_frame	ALBW-150	nn::hid's reads on InputLibrary; the debug pad's read is not run: the game makes no debug pad reader
-0048BEE8	full	src/game/sead/controller_mgr.cpp sead::CtrDevice::CtrDevice	startup_input_prepare	ALBW-147	nn::hid's start and readers on InputLibrary
+0048BDDC	full	src/game/sead/controller_mgr.cpp sead::CtrDevice::calc	startup_input_frame,startup_pad_read	ALBW-150	the pad read decompiled (ALBW-240), nn::hid's other reads on InputLibrary; the debug pad's read is not run: the game makes no debug pad reader
+0048BEE8	full	src/game/sead/controller_mgr.cpp sead::CtrDevice::CtrDevice	startup_input_prepare,startup_pad_read	ALBW-147	nn::hid's start, the pad's device and the other readers on InputLibrary; the pad reader decompiled (ALBW-240)
 0048D1EC	full	src/game/sead/controller_mgr.cpp sead::ControllerMgr::makeInstance	startup_input_prepare	ALBW-147	
 0048D210	full	src/game/sead/controller_mgr.cpp sead::ControllerMgr::slot58	startup_input_frame	ALBW-150	
 0048D288	partial	src/game/sead/controller_mgr.cpp sead::ControllerMgr::prepare	startup_input_prepare	ALBW-147	the default path checked; the Parameter path (no caller gives one) is not run
 0048D41C	full	src/game/sead/controller_mgr.cpp sead::ControllerMgr::ControllerMgr	startup_input_prepare	ALBW-147	
 0048D484	full	src/game/sead/controller_mgr.cpp sead::ControllerMgr::~ControllerMgr	startup_input_prepare	ALBW-147	
-0048D4B4	full	src/game/sead/controller_mgr.cpp sead::CtrController::calcImpl	startup_input_frame	ALBW-150	nn::hid's stick normalizing on InputLibrary
+0048D4B4	full	src/game/sead/controller_mgr.cpp sead::CtrController::calcImpl	startup_input_frame,startup_pad_read	ALBW-150	nn::hid's stick normalizing decompiled (ALBW-240)
 0048D77C	full	src/game/sead/controller_mgr.cpp sead::CtrController::CtrController	startup_input_prepare	ALBW-147	
 0048F330	full	src/game/sead/controller_mgr.h sead::Controller::isIdle	startup_input_frame	ALBW-150	
 0048F338	full	src/game/sead/controller_mgr.cpp sead::ControllerBase::isIdleBase	startup_input_frame	ALBW-150	the right stick and the triggers are only ever 0 here: their tests are not run
@@ -4039,3 +4039,12 @@ address	status	ported_where	reaching_tests	story	note
 00121E74	full	src/game/player/action_stage.cpp stairView	link_stage_stairs_out,link_stage_stairs_in	ALBW-253	runs on into 0x00121E7C
 00121E7C	full	src/game/player/action_stage.cpp stairView, nearestStairs	link_stage_stairs_out,link_stage_stairs_in	ALBW-253	FIX (A): no stair actor stops at 0x00121FE8
 003A7928	full	src/game/player/action_stage.cpp albw::player::StageAction::stairWalk	link_stage_stairs_out	ALBW-253	
+003D5684	full	src/game/sdk/pad_reader.cpp albw::PadReader::PadReader	startup_pad_read,startup_input_prepare	ALBW-240	
+003D4CD4	full	src/game/sdk/pad_reader.cpp albw::StickClamp::StickClamp	startup_pad_read,startup_input_prepare	ALBW-240	
+003D3800	full	src/game/sdk/pad_reader.cpp albw::PadReader::read	startup_pad_read,startup_input_frame,startup_game_input	ALBW-240	the HID layer's entry (0x003E5F2C) and the system's three bytes on InputLibrary
+003D4C40	full	src/game/sdk/pad_reader.cpp albw::StickClamp::apply	startup_pad_read,startup_input_frame,startup_game_input	ALBW-240	
+003E5C7C	full	src/game/sdk/pad_reader.cpp albw::clampCircle	startup_pad_read,startup_input_frame,startup_game_input	ALBW-240	
+003E5B78	full	src/game/sdk/pad_reader.cpp albw::clampCross	startup_pad_read	ALBW-240	
+003E5D60	full	src/game/sdk/pad_reader.cpp albw::clampSquare	startup_pad_read	ALBW-240	
+003D566C	full	src/game/sdk/pad_reader.h albw::PadReader::normalizeStick	startup_pad_read,startup_input_frame,startup_game_input	ALBW-240	
+003D49C4	full	src/game/sdk/pad_reader.cpp albw::StickClamp::normalize	startup_pad_read,startup_input_frame,startup_game_input	ALBW-240	a mode above 2 takes 0 where the original reads registers' leftovers (the set-up's mode is 0)

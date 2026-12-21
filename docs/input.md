@@ -1,8 +1,9 @@
 # Controller and keyboard input
 
-`src/platform/input/` turns SDL3 gamepads and the keyboard into the 3DS's pad state. It is self-contained and not yet
-called by the game: the game's HID boundary functions (the `hid` rows of `docs/platform-replacements.md`) will call
-`PadInput::update()` once per refresh step (decision #812's fixed 1/60 s step).
+`src/platform/input/` turns SDL3 gamepads and the keyboard into the 3DS's pad state. The game reads it through its own
+pad read (ALBW-240, "The pad read" below): `GameInputLibrary` (src/platform/input/game_input_library.h) answers the HID
+layer's read with `PadInput::update()`, once each time the game reads the pad (once per refresh step, decision #812's
+fixed 1/60 s step).
 
 ## API
 
@@ -26,7 +27,7 @@ this table only; no other port's code was used.
 | bit 13 is cleared | `kClearedBit`, never set | the same instruction, 003D38A0 |
 | Circle Pad range: -154 to 154 on each axis, y up | `kCpadMax` | Azahar's HID service (`src/core/hle/service/hid/hid.cpp`, read for its facts only): `MAX_CIRCLEPAD_POS = 0x9A`, "the calibrated limit of the circle pad", measured with Input Redirector. The game itself never sees past 145: its pad reader's stick clamp holds the circle to 0x91 (below). |
 | a direction bit when the position is more than 40 from the center, right or left within 60 degrees of the horizontal axis and up or down within 60 degrees of the vertical (a diagonal sets both) | `cpad_direction_bits`, `kCpadDirectionRadius` | Azahar's HID service: `CIRCLE_PAD_THRESHOLD_SQUARE = 40 * 40` and the tan 30 / tan 60 sectors of `GetStickDirectionState`. The HID system module sets these bits, not the game's code. Our compare is exact in integers (`3 y^2` against `x^2`). |
-| the game's stick clamp | applied by readPad, not yet ported | the pad reader's constructor (003D5684) sets up the clamp (003D4CD4): the circle clamp's minimum 0x28 (40) and maximum 0x91 (145), a minimum of 0x24 (36) and maximum 0x91 for another mode, the mode byte 0 (+0xC), 0x8D (141) and the floats 1.5 and 141.0. The clamp runs inside the game's pad read (003D4C40), which is still a stand-in (`albw::InputLibrary::readPad`); whoever ports that read applies these values there, as the game does. |
+| the game's stick clamp | `albw::StickClamp` (src/game/sdk/pad_reader.h), the game's own code | the pad reader's constructor (003D5684) sets up the clamp (003D4CD4): the circle clamp's minimum 0x28 (40) and maximum 0x91 (145), a minimum of 0x24 (36) and maximum 0x91 for the cross, the mode byte 0 (+0xC), 0x8D (141) and the floats 1.5 and 141.0. The game's pad read applies it (003D4C40) and makes the stick from what it gives (003D49C4): "The pad read" below. |
 | dead zone 15 percent, outer limit 95 percent, the round dead zone with the travel spread over the rest | `deadzone`, `outer`, `stick_to_cpad` | our comfort choices for modern sticks, not values the game uses (the game reads the raw numbers through its clamp); the round dead zone rescaled to the full range is the usual way to treat an analog stick. They are config keys for that reason. |
 | trigger threshold 50 percent | `trigger_threshold` | our choice: half the trigger's travel presses ZL or ZR |
 | face buttons by position (east is A) | defaults | the project goal: the right face button is the 3DS A, on a Switch Pro controller too. SDL3 names the positions `east south west north` independent of the letters printed. Not tried on a real Switch Pro in this story (the tests use SDL's virtual joystick). |
@@ -85,7 +86,7 @@ src/game/sead/controller_mgr.h:
 - **The destructor** (0x0048D484) clears the instance when it is the task.
 
 nn::hid's calls are on `albw::InputLibrary` (src/game/sdk/input_library.h, docs/fixes.md), which the platform layer
-answers with the PadInput above. The names are sead's (from sead's public decomp; not in this binary), matched by
+answers with the PadInput above; the pad reader the device builds at +0x14 is decompiled (below). The names are sead's (from sead's public decomp; not in this binary), matched by
 layout.
 
 ### Each frame (ALBW-150)
@@ -165,6 +166,47 @@ prepare makes through 0x0014A6A4. Our name for it; the binary has none.
 - Its destructor (0x0019ABC8) destroys the wrappers last first through the base's destructor (0x0049828C), whichever
   class they are.
 
+### The pad read (ALBW-240)
+
+nn::hid's pad reader, in src/game/sdk/pad_reader.h (the names are ours; nn::hid's are not in this binary). Each function
+has one caller (a scan of code.bin for branches and words naming each).
+- **The reader** (0x003D5684, 0x40 bytes at +0x14 of the CTR device) keeps the pad's device (0x003D55A8's answer,
+  0x0079D098; its +0x04 is the HID layer's shared memory), the buttons held at the last read (+0x08), the clamp (+0x0C)
+  and a byte saying the next read is the first (+0x30).
+- **The clamp's set-up** (0x003D4CD4): a minimum and a maximum for each of three modes (40 and 145 for the circle, 36
+  and 145 for the cross, 40 and 145 for the square), the mode 0 (the circle), the stick's travel 141, and the stick's
+  calibration: a scale of 1.5, a radius of 141.0 and three zeros.
+- **The read** (0x003D3800): nothing while the system's byte at 0x007258EB is 4 (0x003D5638 over 0x003CD750); the
+  clamp's limits made sure of (0x003D4978: the circle's minimum at least 40, the cross's at least 36, every maximum at
+  most 145); the HID layer's newest entry (0x003E5F2C, the platform's); nothing when it has none. Then the Circle Pad
+  through the clamp (0x003D4C40), bit 13 cleared, and pressed (held now, not before) and released (before, not now)
+  against the buttons of the last read; the first read takes its own buttons as the last, so nothing counts as pressed.
+  When the bytes at 0x0071483A and 0x00714859 are set and not set (0x00102AA8, 0x0010939C), the whole status is
+  cleared (0x003D5650). What the three bytes are is not checked; on the PC they are 0.
+- **The circle** (0x003E5C7C, mode 0): inside 40 the Circle Pad is the center; past it, it is moved 40 toward the
+  center along its direction, and held at 145 - 40 = 105 from it. The length is an integer square root of the length
+  squared times 0x4000 (Newton's steps from a power of two), and the parts are cut to 16 bits. A Circle Pad 362 or more
+  from the center (the HID layer never gives one) wraps that number, and the divides by 0 give 0.
+- **The cross** (0x003E5B78, mode 1): each axis moved 36 toward 0 (0 inside it), then held inside a circle of 109.
+- **The square** (0x003E5D60, mode 2): nothing inside a square of 36 a side (or a circle of 40, whichever is nearer
+  along the direction); past it the Circle Pad is spread from the square's edge to the maximum over 0 to the maximum
+  less 40, in floats. Its minimum is not read.
+- **The stick** (0x003D49C4, through 0x003D566C from the controller's read): the clamped Circle Pad's direction times a
+  length the reader works out with a learned radius. Inside the stick's travel (141 - 40 = 101 for the circle) the
+  length is the Circle Pad's over the travel, times the radius over the travel times the scale 1.5 (151.5); at or past
+  the travel it is the radius over 151.5. The radius stays between 101 and 151.5 (it starts at 141) and moves each frame
+  by a speed times the clamp's span over 145 (0.72 for the circle): at or past the travel the speed is the largest change
+  of length since the Circle Pad got there, at least 1, so the radius grows; inside it the speed is at most -1, so the
+  radius shrinks back to 101. So a part push reads as its length over 151.5 (60 past the minimum: 0.40), a full push
+  made quickly reads 1 at once, and one made slowly gets to 1 over up to about 70 frames (worked out by running the
+  ported code, which the tests compare with the original's). The stick is never longer than 1.
+- A mode above 2 leaves the Circle Pad as it is, and the stick is then made from registers' leftovers; ours takes 0 for
+  them. The set-up's mode is 0; whether anything else ever sets the mode is not checked.
+
+On the PC the HID layer's entry is PadInput's state (src/platform/input/game_input_library.h): its buttons and its
+Circle Pad from -154 to 154, which the game's own clamp then holds inside 105, as on the 3DS. The touch panel's read
+gives an untouched panel and the accelerometer's gives nothing.
+
 ### Not ported yet
 
 The calc task's other slots (0x0048CF74, 0x0048D008, 0x0048D01C, 0x00109630), and the teardown: the controller's
@@ -174,16 +216,17 @@ singleton's other functions (0x0019AC24, 0x0019AD50 onwards) and the other maker
 ### Tests
 
 startup_input_prepare (tests/objects/startup_inputprep.py and inputprep_image.h): after main, the factory, the callback
-and the prepare run as the request runs them, with nn::hid's four calls hooked and compared in order. Every block made
+and the prepare run as the request runs them, with nn::hid's three calls hooked and compared in order (the pad reader's
+constructor runs as it is). Every block made
 is compared byte for byte, with the instance word, in heaps of every size around what they need (each stop compared
 with the original's fault); the destructor is compared after one task and after two. The original's side runs the
 static initializer 0x005EDD90 first, as the 3DS's start-up does before main. Branches no case reaches are listed with
 their reasons in tests/differential/test_startup.py (INPUT_WAIVE).
 
-startup_input_frame (the same files): the task's method over frames after the prepare, with nn::hid's six reads hooked
-and answering the same on both sides, compared in order; every byte of every block written since the prepare compared
-after each step. The cases draw each read alone and together, every button bit, the idle count's resets (a denormal
-stick, NaN, -0), the repeats at the default and other delays and pulses, the pointer's bound (inside, its edges,
+startup_input_frame (the same files): the task's method over frames after the prepare, with nn::hid's five reads hooked
+(the pad's at the HID layer, 0x003E5F2C) and answering the same on both sides, compared in order; every byte of every
+block written since the prepare compared after each step. The cases draw each read alone and together, every button
+bit, the idle count's resets (a stick just past the clamp's minimum, NaN from a clamp whose radius is NaN), the repeats at the default and other delays and pulses, the pointer's bound (inside, its edges,
 outside, an empty bound, NaN in it) and flag 8. The stick's directions run through 0x0048F7D4 with the start bits the
 base's constructor gives (20 and 24): the eight sectors' middles and both sides of each edge, the thresholds with and
 without a direction held, a stick at 0, NaN, infinities and -0. sead's atan runs alone on tangents from 0 to 1, NaN and
@@ -194,3 +237,17 @@ startup_game_input (the same files): the game's input singleton made, its buffer
 holds, sticks, the pointer and touch key, repeats, idle), disabled and enabled again, registered again with and without
 the repeats copied, and destroyed; the settings' size on settings its one caller never gives. Every block compared byte
 for byte, with the singleton's two words. Branches no case reaches are listed with their reasons (GAME_INPUT_WAIVE).
+
+startup_pad_read (the same files): the pad read over frames after the prepare: the HID layer with no entry, none and
+more than one; the system's three bytes; the first read, bit 13 and the edges; the circle along the axes, the
+diagonals and between, at the minimum's edge, inside, past the maximum and where its square root wraps (lengths up to
+32767, and -32768 on both axes); the stick's calibration pushed out slowly, held at the edge, let back, pushed out fast
+and wobbling about the travel; the cross and the square over the same points; the clamp's limits raised and lowered
+('iclamp' sets the clamp as a game that changed it would leave it); and the calibration's other ways (a scale of 1 or
+less, negative, NaN; speeds about 1 and -1; NaN radius; travels past and below the clamp's). Every block compared byte
+for byte after each step; every instruction and both ways of every condition but those listed with their reasons
+(PAD_READ_WAIVE: a mode above 2, and the square roots' test of a value of 1). Breaks tried: bit 13's mask moved, the
+stick's inward speed made -2, the square's cap of 1600 compared as 1700 (caught once the cases had points 27 and 28
+degrees off the axis, where the cap matters by less than 100); each failed the test and the restored code passed. The
+circle's two edge compares made strict are equivalent: at exactly 40 and exactly 145 from the center both ways give the
+same numbers.

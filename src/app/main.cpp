@@ -19,6 +19,7 @@
 #include "../platform/fs/code_bin.h"
 #include "../platform/fs/rom_host.h"
 #include "../platform/fs/romfs.h"
+#include "../platform/input/game_input_library.h"
 #include "../game/sead/heap.h"
 #include "../platform/clock/game_clock.h"
 #include "../platform/ctr/ctr_host.h"
@@ -36,7 +37,7 @@ void printHeap(const sead::Heap* heap, int depth) {
 }  // namespace
 
 int main() {
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
         std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return 1;
     }
@@ -98,12 +99,19 @@ int main() {
     // The sound tables every sound needs (envelopes, decibel gains, pan curves) come from the same code.bin.
     if (!sound.setSequenceTablesFromCode(code.data(), code.size()))
         std::fprintf(stderr, "sound: the sound tables could not be read from code.bin; no sound will play\n");
+    // The game's nn::hid: the gamepads and the keyboard (game_input_library.h).
+    albw_input::GameInputLibrary input;
+    albw::setInputLibrary(&input);
+    input.pumpEvents();   // a state for the game's first read, before the first step
     albw_clock::GameClock clock(albw_clock::ClockConfig(), albw_ctr::startUpTickOrigin(SDL_GetTicksNS()));
     albw_ctr::installHost(&clock);
     // Each logic step is one 3DS refresh: both screens' vblanks counted, as the GPU's interrupts count them
     // (0x006020AC, 0x006020F0); the main loop's door reads them (0x005FF6E4). The sound library's update runs once a step
     // (the game's own call, 0x0048ECF4, is not ported), then the DSP frames the step owes are mixed and sent out.
-    clock.set_refresh_hook([&sound, &output](uint64_t) {
+    // The input's events are pumped here too, once a step: the hook runs on the thread that steps the clock, which must
+    // be SDL's main thread (game_input_library.h).
+    clock.set_refresh_hook([&sound, &output, &input](uint64_t) {
+        input.pumpEvents();
         albw::gpu::countVBlank(0);
         albw::gpu::countVBlank(1);
         sound.update();

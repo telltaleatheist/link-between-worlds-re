@@ -1,6 +1,6 @@
 // The input task and what its prepare builds (src/game/sead/controller_mgr.h) written out in the 3DS layout
-// (tests/objects/block_image.h), for startup_inputprep.py's comparison. nn::hid's readers are the library's: their bytes
-// (+0x14 and +0x64 of the device) are not written on either side.
+// (tests/objects/block_image.h), for startup_inputprep.py's comparison. nn::hid's accelerometer reader is the library's:
+// its bytes (+0x64 of the device) are not written on either side.
 #ifndef ALBW_TESTS_OBJECTS_INPUTPREP_IMAGE_H
 #define ALBW_TESTS_OBJECTS_INPUTPREP_IMAGE_H
 
@@ -21,12 +21,39 @@ using sound_image::a3;
 using sound_image::kNodes;
 
 constexpr uint32_t kTouchDevice = 0x0079D0A0;   // 0x003D37F4's answer on the 3DS
+constexpr uint32_t kPadDevice = 0x0079D098;     // 0x003D55A8's
 constexpr uint32_t kInstance = 0x00714EE8;
 
 // An element's node in a list whose offset is 4.
 inline void node(BlockImage& img, W w, const sead::ListNode& n) { sound_image::listNode(img, w, 4, n); }
 
-inline void device(BlockImage& img, const sead::CtrDevice& d, const void* touchDevice) {
+// The pad reader (src/game/sdk/pad_reader.h) at +0x14 of the device.
+inline void padReader(W w, const albw::PadReader& r, const void* padDevice) {
+    if (r.device == padDevice)
+        w.u32(0x14, kPadDevice);
+    else
+        w.ptr(0x14, r.device);
+    w.u32(0x18, uint32_t(r.m04));
+    const albw::StickClamp& k = r.clamp;
+    for (int i = 0; i < 3; ++i) {
+        w.u16(0x20 + 2 * i, uint16_t(k.minimum[i]));
+        w.u16(0x26 + 2 * i, uint16_t(k.maximum[i]));
+    }
+    w.u8(0x2C, k.mode);
+    w.u16(0x2E, uint16_t(k.range));
+    w.f32(0x30, k.scale);
+    w.f32(0x34, k.radius);
+    w.f32(0x38, k.speed);
+    w.f32(0x3C, k.lastLength);
+    w.f32(0x40, k.lastChange);
+    w.u32(0x4C, uint32_t(r.m38));
+    w.u32(0x50, uint32_t(r.m3C));
+    if (r.readOnce)   // from the first read that got as far as the buttons
+        w.u32(0x1C, r.lastHold);
+    w.u8(0x44, r.first);
+}
+
+inline void device(BlockImage& img, const sead::CtrDevice& d, const void* touchDevice, const void* padDevice) {
     W w = img.block(&d);
     const uint32_t me = w.address();
     w.u32(0, 0x006F50AC);
@@ -40,7 +67,16 @@ inline void device(BlockImage& img, const sead::CtrDevice& d, const void* touchD
     w.u32(0x58, uint32_t(d.touchPanel.m04));
     w.u32(0x5C, uint32_t(d.touchPanel.m08));
     w.u32(0x60, uint32_t(d.touchPanel.m0C));
+    if (d.padReader)
+        padReader(w, d.padReaderAt14, padDevice);
     w.u32(0x15BC, d.padReader ? me + 0x14 : 0);
+    if (d.padReader && d.padReaderAt14.readOnce) {
+        w.u32(0x15C0, d.pad.hold);
+        w.u32(0x15C4, d.pad.trigger);
+        w.u32(0x15C8, d.pad.release);
+        w.u16(0x15CC, uint16_t(d.pad.stickX));
+        w.u16(0x15CE, uint16_t(d.pad.stickY));
+    }
     w.u32(0x15D0, d.touchPanelReader ? me + 0x54 : 0);
     w.u32(0x15DC, d.accelReader ? me + 0x64 : 0);
     w.ptr(0x15F4, d.debugPadReader);
@@ -185,7 +221,8 @@ inline void gameInputWords(BlockImage& img) {
 
 // The task and every block its prepare made, and the instance word; with `gameInputMade`, the game's input singleton
 // (when there is one) and its two words.
-inline void write(BlockImage& img, const sead::ControllerMgr& m, const void* touchDevice, bool gameInputMade = false) {
+inline void write(BlockImage& img, const sead::ControllerMgr& m, const void* touchDevice, const void* padDevice,
+                  bool gameInputMade = false) {
     W w = writeTask(img, m);
     sound_image::offsetList(img, w, 0xC0, m.devices);
     w.u32(0xD0, uint32_t(m.controllers.ptrNum));
@@ -199,7 +236,7 @@ inline void write(BlockImage& img, const sead::ControllerMgr& m, const void* tou
     }
     for (const sead::ListNode* n = m.devices.front(); n != m.devices.end(); n = n->next)
         device(img, *static_cast<const sead::CtrDevice*>(static_cast<const sead::TListNode<sead::ControlDevice>*>(n)->data),
-               touchDevice);
+               touchDevice, padDevice);
     for (int32_t i = 0; i < m.controllers.ptrNum; ++i) {
         const auto* c = static_cast<const sead::CtrController*>(m.controllers.ptrs[i]);
         if (!c)
