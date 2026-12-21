@@ -179,7 +179,8 @@ POSTURE = 0x00715164
 SCRATCH, SCRATCH_SIZE = 0x0074F838, 0x100
 UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
 # Not ported: the scene environments' own slots and the singletons' disposers, the light singleton's lights (and the
-# prepare's call after it, task_scene.cpp), the culling.
+# prepare's call after it, task_scene.cpp), the culling. An op that calls one of them itself (rcam) lets that call
+# through (RenderOps.direct).
 STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B880, 0x0026FCE8,
          0x0050450C, 0x00232F40]
 LIGHT, MAKE_LIGHT, LIGHT_LOOP, LIGHT_NEXT = 0x0070BB18, 0x0016B550, 0x0016CD58, 0x0016CE10
@@ -214,6 +215,7 @@ class RenderOps:
         self.close()
         self.task, self.heap, self.holder = 0, 0, []
         self.stereo, self.tail = 0, 1
+        self.direct = None   # the stop an op calls itself, not stopped at
 
     def close(self):
         for h in self.hooks:
@@ -230,7 +232,8 @@ class RenderOps:
 
         def stop(at):
             def hook(uc, pc, size, user):
-                raise self.fault('notported@%x' % at)
+                if at != self.direct:
+                    raise self.fault('notported@%x' % at)
             return hook
 
         def upload(uc, pc, size, user):
@@ -438,7 +441,11 @@ class RenderOps:
                                         self._whole([(HOLDER, 8)])) if x)
             return '%x' % got, [], False
         if kind == 'rcam':
-            got, made = self._in_heap(lambda: o.call(MAKE_CAMERAS, [0]))
+            self.direct = MAKE_CAMERAS
+            try:
+                got, made = self._in_heap(lambda: o.call(MAKE_CAMERAS, [0]))
+            finally:
+                self.direct = None
             s = o.u32(CAMERAS)
             if got and s == got:   # the projection's two matrices, copied from the constructor's stack (0x00504770)
                 self.watch.written.difference_update(range(s + 0x664, s + 0x6E4))
