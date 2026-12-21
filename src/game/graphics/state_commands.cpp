@@ -132,5 +132,35 @@ uint32_t* depthCommands(const StateBlock& b, uint32_t* out, bool more) {
     return writeMaskCommands(*b.m58->m7C, out, true);
 }
 
+// 0x003CD350
+uint32_t* lightingHeadCommands(uint32_t* out, bool head) {
+    if (head) {
+        *out++ = 0;
+        *out++ = 0x00200080;
+        *out++ = 0;
+        *out++ = 0;
+    }
+    *out++ = 0x13000;
+    *out++ = 0x000F0080;
+    return out;
+}
+
+// 0x003CBC1C
+uint32_t* lightingEnableCommands(uint32_t* out, bool head) {
+    if (head) {
+        *out++ = 0;
+        *out++ = 0x00200080;
+        *out++ = 0;
+        *out++ = 0;
+    }
+    *out++ = 0;
+    *out++ = 0x000F008F;
+    *out++ = 1;
+    *out++ = 0x000F01C6;
+    *out++ = 0;
+    *out++ = 0x000F01C2;
+    return out;
+}
+
 }  // namespace display
 }  // namespace albw

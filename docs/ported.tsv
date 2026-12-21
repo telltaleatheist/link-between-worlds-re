@@ -3212,6 +3212,8 @@ address	status	ported_where	reaching_tests	story	note
 00561EB4	full	src/game/graphics/state_commands.cpp blendCommands	render_pica_commands,startup_render_singleton	ALBW-155	
 00562280	full	src/game/graphics/state_commands.cpp writeMaskCommands	render_pica_commands,startup_render_singleton	ALBW-155	
 00562488	full	src/game/graphics/state_commands.cpp depthCommands	render_pica_commands,startup_render_singleton	ALBW-155	
+003CBC1C	full	src/game/graphics/state_commands.cpp lightingEnableCommands	startup_lights	ALBW-269	
+003CD350	full	src/game/graphics/state_commands.cpp lightingHeadCommands	startup_lights	ALBW-269	
 0010140C	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	nn::cfg's Initialize: the service session (FIX (A)) (docs/fixes.md)
 00104368	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	nn::cfg's session open (docs/fixes.md)
 00104800	replacement	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings	ALBW-155	the service manager's connection (docs/fixes.md)

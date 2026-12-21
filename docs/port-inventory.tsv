@@ -12523,7 +12523,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CBA44	160	unmatched		sdk/system	sandwich: 1 unlabelled between 003CBA0C and 003CBAE4						
 003CBAE4	28	honest	src/work7/gpt26/func_003CBAE4.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free		
 003CBB00	284	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/display.cpp StateBlock::StateBlock	startup_gfx				
-003CBC1C	88	honest	src/work8/lead/matched_1020/003CBC1C_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'				casts		
+003CBC1C	88	honest	src/work8/lead/matched_1020/003CBC1C_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/state_commands.cpp lightingEnableCommands	startup_lights		casts		
 003CBC74	104	honest	src/work7/ds7/hid/auto_003cbc74_0.cpp	sdk/system	sandwich: 1 unlabelled between 003CBC1C and 003CBCDC				layout		
 003CBCDC	256	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'						
 003CBDDC	68	honest	src/work7/ds4/f_3CBDDC.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work7/ds4/f_3CBDDC.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
@@ -12548,7 +12548,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CD2E0	12	honest	src/work5/templater/gen/func_00323994.cpp	sdk/system	sandwich: 3 unlabelled between 003CD000 and 003CD2EC	src/work5/templater/gen/func_00323994.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 003CD2EC	60	honest	src/work8/perm_local/imported/func_003CD2EC.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work8/perm_local/imported/func_003CD2EC.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 003CD328	40	honest	src/work7/gpt18/func_003CD328.cpp	sdk/system	sandwich: 1 unlabelled between 003CD2EC and 003CD350	src/game/effect/effect_system.h albw::effect::RendererSlot70	startup_effect_setup		free		
-003CD350	56	honest	src/work7/gpt26/func_003CD350.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free		
+003CD350	56	honest	src/work7/gpt26/func_003CD350.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/state_commands.cpp lightingHeadCommands	startup_lights		free		
 003CD388	84	honest	src/work8/lead/matched_1020/003CD388.c	sdk/system	sandwich: 1 unlabelled between 003CD350 and 003CD3DC	src/work8/lead/matched_1020/003CD388.c (upstream source, built natively)	upstream_sdk_system_1		free		
 003CD3DC	128	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_render_parts.cpp nn::gr::UnitSet::UnitSet	startup_primitive_renderer				
 003CD45C	88	unmatched		sdk/system	sandwich: 1 unlabelled between 003CD3DC and 003CD4B4	src/game/sdk/gr_render_parts.cpp nn::gr::CombinerStage::clearSettings	startup_primitive_renderer				

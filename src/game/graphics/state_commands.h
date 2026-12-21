@@ -29,6 +29,11 @@ uint32_t* writeMaskCommands(const StateBlock& block, uint32_t* out, bool head);
 // block's +0x50; with `more`, then 0x00562280 for that block's +0x7C.
 uint32_t* depthCommands(const StateBlock& block, uint32_t* out, bool more);
 
+// 0x003CD350: with `head` 0x080's 0 and two zeros; then 0x080 given 0x13000.
+uint32_t* lightingHeadCommands(uint32_t* out, bool head);
+// 0x003CBC1C: with `head` the same four; then 0x08F given 0, 0x1C6 given 1 and 0x1C2 given 0.
+uint32_t* lightingEnableCommands(uint32_t* out, bool head);
+
 }  // namespace display
 }  // namespace albw
 
