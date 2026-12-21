@@ -40,8 +40,12 @@ sides, and every block it allocates and every byte it writes there is compared (
 tests/objects/sound_image.h).
 The heaps' locks return at once.
 """
+import copy
+import gc
+import hashlib
 import os
 import struct
+import types
 import subprocess
 import sys
 
@@ -1459,6 +1463,296 @@ def _same_stop(fault, code, stderr):
     return False
 
 
+SNAPSHOT_CHECKS = 1   # cases per test also run as a boot in a brand-new Uc: those with the fewest ops, the later first
+SNAPSHOTS_KEPT = 2    # booted states kept at once (one per answers in use), about 80 MB each
+
+
+class _Hook:
+    """A Unicorn hook as the test side holds it: what it hooks, and its live handle. A restore that brings a deleted hook
+    back gives it a new handle but keeps this object, so whoever holds it can still delete it."""
+    __slots__ = ('args', 'real', 'what')
+
+    def __init__(self, args, real):
+        htype, callback = args[0], args[1]
+        rng = args[3:5] if len(args) > 4 else args[3:]
+        self.args, self.real = args, real
+        self.what = 'hook:%s:%s:%s' % (htype, getattr(callback, '__qualname__', type(callback).__name__),
+                                       ','.join('%x' % v for v in rng))
+
+
+class _Hooks:
+    """Unicorn's hooks are not in its memory or context: this table, put on the instance in place of hook_add and
+    hook_del, keeps which are live so a snapshot can record them and a restore put them back."""
+    __slots__ = ('uc', 'add', 'delete', 'live')
+
+    def __init__(self, uc):
+        self.uc, self.add, self.delete, self.live = uc, uc.hook_add, uc.hook_del, {}
+
+        def hook_add(*args, **kw):
+            assert not kw, 'hooks are added with positional arguments only (%s)' % sorted(kw)
+            h = _Hook(args, self.add(*args))
+            self.live[id(h)] = h
+            return h
+
+        def hook_del(h):
+            if isinstance(h, _Hook):
+                self.delete(h.real)
+                self.live.pop(id(h), None)
+            else:
+                self.delete(h)
+        uc.hook_add, uc.hook_del, uc.hooks_table = hook_add, hook_del, self
+
+    def put_back(self, live):
+        """Delete the hooks added since `live` was recorded, and add back those deleted since."""
+        for k, h in list(self.live.items()):
+            if k not in live:
+                self.delete(h.real)
+                del self.live[k]
+        for k, h in live.items():
+            if k not in self.live:
+                h.real = self.add(*h.args)
+                self.live[k] = h
+
+
+def _hooks(uc):
+    return getattr(uc, 'hooks_table', None) or _Hooks(uc)
+
+
+# Read-only inputs, kept by identity in a snapshot: never copied or restored. The RomFS reader of the player's dump
+# holds the open file, seeks before every read (romfs_reader.RomFs._read) and changes nothing after it is made.
+_INPUTS = (startup_romfs.romfs_reader.RomFs,)
+
+
+_FILES = {}   # a module's __file__ -> the folder it is in, resolved
+
+
+def _module_dir(m):
+    """The folder a module's file is in, resolved: a module imported through tests/differential/../objects (as the test
+    modules put it on the path) is in tests/objects all the same."""
+    f = getattr(m, '__file__', None)
+    if not f:
+        return None
+    if f not in _FILES:
+        _FILES[f] = os.path.dirname(os.path.realpath(f))
+    return _FILES[f]
+
+
+def _in_folder(m, folder):
+    d = _module_dir(m)
+    return d is not None and (d == folder or d.startswith(folder + os.sep))
+
+
+_TESTS = os.path.realpath(str(native.ROOT / 'tests'))
+_OBJECTS = os.path.realpath(str(native.ROOT / 'tests' / 'objects'))
+
+
+def _is_test_side(x):
+    """An object of a class defined under tests/: the original's side keeps its state in these (the kernel, the hooks'
+    owners)."""
+    return (_in_folder(sys.modules.get(type(x).__module__), _TESTS) and hasattr(x, '__dict__') and not isinstance(x, type)
+            and not isinstance(x, _INPUTS))
+
+
+def _reachable(root):
+    """(the test-side objects reachable from root, the objects deepcopy must leave as they are): walked through
+    attributes, containers, bound methods and closures. Unicorn, modules, functions and classes are kept by identity,
+    never copied; so a closure holding a mutable container is refused, since its copy and the closure's would part."""
+    helpers, atoms, seen, todo = [], [], set(), [root]
+    while todo:
+        x = todo.pop()
+        if id(x) in seen:
+            continue
+        seen.add(id(x))
+        if isinstance(x, dict):
+            todo.extend(x.keys())
+            todo.extend(x.values())
+        elif isinstance(x, (list, tuple, set, frozenset)):
+            todo.extend(x)
+        elif isinstance(x, types.MethodType):
+            atoms.append(x)
+            todo.append(x.__self__)
+        elif _is_test_side(x):
+            helpers.append(x)
+            todo.extend(x.__dict__.values())
+        elif isinstance(x, types.FunctionType):
+            atoms.append(x)
+            for cell in x.__closure__ or ():
+                held = cell.cell_contents
+                if isinstance(held, (list, dict, set, bytearray)):
+                    raise TypeError('%s holds a %s in its closure: the snapshot cannot restore it'
+                                    % (x.__qualname__, type(held).__name__))
+                todo.append(held)
+        elif isinstance(x, (types.ModuleType, types.BuiltinFunctionType, type, _Hook) + _INPUTS) or \
+                type(x).__module__.split('.')[0] in ('unicorn', '_ctypes', 'ctypes'):
+            atoms.append(x)
+    return helpers, atoms
+
+
+class _Snapshot:
+    """The original's side as main left it: Unicorn's memory and registers, and the state of every test-side object.
+    A restore writes them back in place, so the hooks, bound to those objects, see the restored state."""
+
+    def __init__(self, orig, A):
+        uc = orig.uc
+        self.A = A
+        self.py = _py_state(orig)
+        self.regs = _regs(uc, A)
+        self.modules = _state_modules()
+        self.helpers, atoms = _reachable([orig] + [_module_vars(m) for m in self.modules])
+        if not any(vars(m) is globals() for m in self.modules):   # a tests/objects module not matched to its folder
+            raise RuntimeError('the snapshot does not keep the globals of %s' % __file__)
+        if not any(h is orig for h in self.helpers):   # a copy of this module outside sys.modules: nothing would restore
+            raise RuntimeError('the snapshot finds no test-side state: %s is not the module %r in sys.modules'
+                               % (type(orig).__module__, type(orig).__module__))
+        self.pin = {id(x): x for x in self.helpers + atoms}
+        self.pin[id(uc)] = uc
+        # One copy of it all, so two objects (or an object and a module) that share a list still share it restored.
+        try:
+            self.state = copy.deepcopy(([h.__dict__ for h in self.helpers], [_module_vars(m) for m in self.modules]),
+                                       dict(self.pin))
+        except TypeError as e:   # an OS resource or the like: a read-only input goes in _INPUTS, anything else is state
+            raise TypeError('the snapshot cannot copy the test side\'s state (%s): a read-only input belongs in '
+                            '_INPUTS' % e) from e
+        self.hooks = dict(_hooks(uc).live)
+        self.context = uc.context_save()
+        self.memory = [(b, bytes(uc.mem_read(b, e - b + 1))) for b, e, _ in uc.mem_regions()]
+
+    def restore(self, orig):
+        uc = orig.uc
+        kept = {b: len(data) for b, data in self.memory}
+        for b, e, _ in list(uc.mem_regions()):   # pages a case mapped after main (the control-memory hook) go
+            if kept.get(b) != e - b + 1:
+                uc.mem_unmap(b, e - b + 1)
+                if b in kept:
+                    uc.mem_map(b, kept[b])
+        for b, data in self.memory:
+            uc.mem_write(b, data)
+        uc.context_restore(self.context)
+        uc.ctl_flush_tb()   # code a case wrote (the tests' stubs) is not run as translated before
+        _hooks(uc).put_back(self.hooks)
+        objects, modules = copy.deepcopy(self.state, dict(self.pin))
+        for h, saved in zip(self.helpers, objects):
+            h.__dict__.clear()
+            h.__dict__.update(saved)
+        for m, saved in zip(self.modules, modules):
+            for k in [k for k in _module_vars(m) if k not in saved]:
+                delattr(m, k)
+            for k, v in saved.items():
+                setattr(m, k, v)
+
+    def differs(self, orig):
+        """What of the state now is not what the snapshot recorded: [] when the restore gave it all back."""
+        uc = orig.uc
+        out = [] if [b for b, _ in self.memory] == [b for b, _, _ in uc.mem_regions()] else ['the mapped regions']
+        out += ['memory at %x' % b for b, data in self.memory if uc.mem_read(b, len(data)) != data]
+        out += [] if _regs(uc, self.A) == self.regs else ['the registers']
+        out += [] if set(_hooks(uc).live) == set(self.hooks) else ['the live hooks']
+        now = _py_state(orig)
+        if now != self.py:
+            x, y = next((x, y) for x, y in zip(self.py.split('\n') + [''], now.split('\n') + ['']) if x != y)
+            at = next((k for k in range(min(len(x), len(y))) if x[k] != y[k]), min(len(x), len(y)))
+            out.append('the test side: booted %r, restored %r' % (x[max(0, at - 80):at + 80], y[max(0, at - 80):at + 80]))
+        return out
+
+
+def _state_modules():
+    """The modules the original's side keeps state in: tests/objects and arm_original."""
+    return [m for _, m in sorted(sys.modules.items()) if _in_folder(m, _OBJECTS) or m is arm_original]
+
+
+def _module_vars(m):
+    """A module's state: its globals but its code (modules, functions, classes) and this file's hash cache."""
+    return {k: v for k, v in vars(m).items() if not k.startswith('__') and k not in ('_BYTES_HASHED', '_FILES')
+            and not isinstance(v, (types.ModuleType, types.FunctionType, type))}
+
+
+_BYTES_HASHED = {}   # id -> (the bytes, kept so the id is not reused; its hash): bytes cannot change, hashed once
+
+
+def _bytes_text(x):
+    if isinstance(x, bytearray):
+        return 'b%d:%s' % (len(x), hashlib.sha256(x).hexdigest()[:16])
+    got = _BYTES_HASHED.get(id(x))
+    if got is None or got[0] is not x:
+        got = _BYTES_HASHED[id(x)] = (x, 'b%d:%s' % (len(x), hashlib.sha256(x).hexdigest()[:16]))
+    return got[1]
+
+
+def _py_state(root, skip=()):
+    """The test side's state as text: every test-side object reachable from root, its attributes in a fixed order
+    (another object by the order it was first met), and the globals of the modules the original's side runs in
+    (tests/objects and arm_original). Two runs that leave the same state give the same text, whatever the objects'
+    addresses."""
+    order, out, todo = {id(root): 0}, [], [('#0', root)]
+
+    def text(x):
+        if isinstance(x, (bool, int, float, str, type(None))):
+            return repr(x)
+        if isinstance(x, (bytes, bytearray)):
+            return _bytes_text(x)
+        if isinstance(x, (list, tuple)):
+            return '[' + ','.join(text(v) for v in x) + ']'
+        if isinstance(x, dict):
+            return '{' + ','.join(sorted(text(k) + ':' + text(v) for k, v in x.items())) + '}'
+        if isinstance(x, (set, frozenset)):
+            return '{' + ','.join(sorted(text(v) for v in x)) + '}'
+        if isinstance(x, types.MethodType):
+            return 'm:%s@%s' % (x.__func__.__qualname__, text(x.__self__))
+        if isinstance(x, _Hook):
+            return x.what
+        if _is_test_side(x):
+            if id(x) not in order:
+                order[id(x)] = len(order)
+                todo.append(('#%d' % order[id(x)], x))
+            return '#%d' % order[id(x)]
+        return '<%s>' % type(x).__name__
+
+    while todo:
+        label, x = todo.pop(0)
+        out.append(label + '=' + (text(x.__dict__) if _is_test_side(x) else text(x)))
+    for mod in _state_modules():
+        out.append(mod.__name__ + ':' + text(_module_vars(mod)))
+    skip = {id(h) for h in skip}
+    out.append('hooks:' + ','.join(sorted(h.what for k, h in _hooks(root.uc).live.items() if k not in skip)))
+    return '\n'.join(out)
+
+
+def _regs(uc, A):
+    """The registers a case can leave changed: the core ones, the VFP's and the thread-local pointer."""
+    return [uc.reg_read(r) for r in [A.UC_ARM_REG_R0 + i for i in range(13)] + [A.UC_ARM_REG_D0 + i for i in range(32)] +
+            [A.UC_ARM_REG_SP, A.UC_ARM_REG_LR, A.UC_ARM_REG_PC, A.UC_ARM_REG_CPSR, A.UC_ARM_REG_FPSCR,
+             A.UC_ARM_REG_C13_C0_3]]
+
+
+def _digest(uc, A, orig, skip=()):
+    """What a case leaves, compared between its fresh and snapshot runs: each mapped page hashed, the registers, and the
+    test side's state line by line."""
+    pages = {}
+    for b, e, _ in sorted(uc.mem_regions()):
+        data = uc.mem_read(b, e - b + 1)
+        for at in range(0, len(data), 0x1000):
+            pages[b + at] = hashlib.sha256(data[at:at + 0x1000]).digest()
+    return {'pages': pages, 'regs': _regs(uc, A), 'py': _py_state(orig, skip).split('\n')}
+
+
+def _digest_differs(a, b):
+    """The first few differences between two digests, as text: [] when they are the same."""
+    out = []
+    pages = sorted(set(a['pages']) | set(b['pages']))
+    bad = [p for p in pages if a['pages'].get(p) != b['pages'].get(p)]
+    if bad:
+        out.append('%d pages (%s)' % (len(bad), ', '.join('%x' % p for p in bad[:8])))
+    if a['regs'] != b['regs']:
+        out.append('registers %s' % [i for i, (x, y) in enumerate(zip(a['regs'], b['regs'])) if x != y])
+    lines = [(x, y) for x, y in zip(a['py'], b['py']) if x != y]
+    if lines or len(a['py']) != len(b['py']):
+        x, y = lines[0] if lines else ('', '')
+        at = next((k for k in range(min(len(x), len(y))) if x[k] != y[k]), 0)
+        out.append('%d test-side lines; first: %s ... snapshot %r, fresh %r'
+                   % (len(lines), x[:x.find('=') + 1 or 40][:40], x[max(0, at - 80):at + 80], y[max(0, at - 80):at + 80]))
+    return out
+
+
 def run(c, name, cases, waive=(), functions=None):
     """cases: [(answers, ops)] or [(answers, ops, stop)], `stop` where the original must stop ('notported@<hex>',
     'fault@<hex>', or None for no stop at all), or 'ours@<hex>': the original runs on and ours stops at its last op with
@@ -1466,7 +1760,8 @@ def run(c, name, cases, waive=(), functions=None):
     dropped. Coverage of FUNCTIONS is checked over all of them."""
     from unicorn import UC_HOOK_CODE
     from unicorn import arm_const as A
-    o = arm_original.original()
+    # A Uc of its own, not the one the process shares: its first state is a brand-new boot's, with nothing run before.
+    o = arm_original.Original()
     code = arm_original.code_bin_path().read_bytes()
     seen = {}
 
@@ -1484,10 +1779,13 @@ def run(c, name, cases, waive=(), functions=None):
                 e[2] += 1
 
     LITS[0] = literals_line(code)
+    _hooks(o.uc)   # before any hook of this run, so the snapshots know every one
     orig = _Original(o, code)
     functions = FUNCTIONS if functions is None else functions
     cover = [o.uc.hook_add(UC_HOOK_CODE, on_code, None, a, a + n - 1) for a, n in functions]
     o.uc.ctl_flush_tb()
+    startup_romfs.romfs()   # the dump's reader made now, so every state from here on has it
+    pristine = _Snapshot(orig, A)   # nothing run yet: every boot starts from here
     exe = str(build_cli())
 
     def compare(i, answers, done, lines, fault):
@@ -1539,25 +1837,116 @@ def run(c, name, cases, waive=(), functions=None):
                     '%s: ours exit %d, %d lines for %d: %s' % (what, r.returncode, len(got), len(lines),
                                                                r.stderr.strip()[-300:]))
 
+    def play(ops, lines, done):
+        """The ops on from where the original's side is: their lines added, and the stop if one faults."""
+        for op in ops:
+            done.append(op)
+            try:
+                answer, heaps, fw = orig.op(op)
+            except Fault as e:
+                return str(e)
+            lines.append(answer + ' | ' + orig.state(heaps, fw))
+        return None
+
+    def reference(answers, ops):
+        """The case as a boot in a brand-new Uc gives it, with the modules' globals as before any boot: (lines, stop,
+        ops done, digest)."""
+        pristine.restore(orig)   # the modules' globals as this run found them; orig is restored again before its use
+        o2 = arm_original.Original()
+        _hooks(o2.uc)
+        r = _Original(o2, code)
+        try:
+            r.fresh(answers)
+            r_lines, r_done = [], []
+            r_fault = None
+            for op in ['main'] + list(ops):
+                r_done.append(op)
+                try:
+                    answer, heaps, fw = r.op(op)
+                except Fault as e:
+                    r_fault = str(e)
+                    break
+                r_lines.append(answer + ' | ' + r.state(heaps, fw))
+            return r_lines, r_fault, r_done, _digest(o2.uc, A, r)
+        finally:
+            r.close()
+            del r, o2
+            gc.collect()
+
+    # main runs once per answers: from the state before any boot, then kept and restored for each later case that boots
+    # with the same answers (main is about 3.5 s of Unicorn; most of a startup test was booting it again). Each restore
+    # must give back exactly the state its snapshot recorded; and SNAPSHOT_CHECKS of the cases run from a snapshot also
+    # run as a boot in a brand-new Uc, where the two must leave the same lines, stop, memory, registers and test-side
+    # state. They are the cases with the fewest ops (a reference reruns the whole case), the later first: a restore
+    # after more cases has more to undo.
+    seen_keys, from_snapshot = set(), []
+    for i, case in enumerate(cases):
+        if case[1] and case[1][0].startswith('S'):
+            continue
+        key = repr(sorted(case[0].items()))
+        if key in seen_keys:
+            from_snapshot.append((len(case[1]), -i))
+        seen_keys.add(key)
+    guarded = {-i for _, i in sorted(from_snapshot)[:SNAPSHOT_CHECKS]}
+    snapshots = {}
     try:
         for i, case in enumerate(cases):
             answers, ops = case[0], case[1]
-            orig.fresh(answers)
-            lines, fault, done = [], None, []
-            for op in (list(ops) if ops and ops[0].startswith('S') else ['main'] + list(ops)):
-                done.append(op)
-                try:
-                    answer, heaps, fw = orig.op(op)
-                except Fault as e:
-                    fault = str(e)
-                    break
-                lines.append(answer + ' | ' + orig.state(heaps, fw))
+            if ops and ops[0].startswith('S'):
+                pristine.restore(orig)
+                orig.fresh(answers)
+                lines, done = [], []
+                fault = play(list(ops), lines, done)
+                compare(i, answers, done, lines, fault)
+                continue
+            key = repr(sorted(answers.items()))
+            if key not in snapshots:
+                pristine.restore(orig)
+                orig.fresh(answers)
+                lines, done = [], []
+                fault = play(['main'], lines, done)
+                while len(snapshots) >= SNAPSHOTS_KEPT:
+                    del snapshots[next(iter(snapshots))]
+                snapshots[key] = (list(lines), fault, None if fault else _Snapshot(orig, A))
+                if not fault:
+                    fault = play(list(ops), lines, done)
+                compare(i, answers, done, lines, fault)
+                continue
+            main_lines, main_fault, snap = snapshots[key]
+            lines, done = list(main_lines), ['main']
+            if main_fault:
+                compare(i, answers, done, lines, main_fault)
+                continue
+            snap.restore(orig)
+            wrong = snap.differs(orig)
+            c.check(not wrong, '%s case %d: the restored state is not the booted state: %s'
+                    % (name, i, ', '.join(wrong)))
+            fault = play(list(ops), lines, done)
+            if i in guarded:
+                after = _digest(orig.uc, A, orig, cover)
+                r_lines, r_fault, r_done, r_after = reference(answers, ops)
+                apart = _digest_differs(after, r_after)
+                j = next((j for j, (x, y) in enumerate(zip(lines, r_lines)) if x != y), None)
+                if j is not None:
+                    x, y = lines[j], r_lines[j]
+                    at = next(k for k in range(min(len(x), len(y)) + 1) if k == min(len(x), len(y)) or x[k] != y[k])
+                    apart.append('op %d %r from character %d: snapshot ...%s; brand-new ...%s'
+                                 % (j, done[j], at, x[max(0, at - 100):at + 100], y[max(0, at - 100):at + 100]))
+                same = (r_lines, r_fault, r_done) == (lines, fault, done) and not apart
+                c.check(same, '%s case %d: run from the booted snapshot, it differs from a boot in a brand-new Uc '
+                        '(lines %s, stop %s, memory, registers and test-side state %s)'
+                        % (name, i, 'same' if r_lines == lines else 'differ',
+                           'same' if r_fault == fault else '%s vs %s' % (fault, r_fault),
+                           '; '.join(apart) or 'same'))
             compare(i, answers, done, lines, fault)
             del lines
     finally:
         for h in cover:
             o.uc.hook_del(h)
         orig.close()
+        snapshots.clear()
+        del pristine
+        _BYTES_HASHED.clear()
     waived = set(waive)
     missing = []
     for a, n in functions:

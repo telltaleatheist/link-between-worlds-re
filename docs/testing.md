@@ -67,6 +67,34 @@ write by luck. While `bsave` makes the save data (tests/objects/boot_ops.cpp), t
 new` (the allocation sead::Heap uses for its blocks) fills new memory with 0xA5, so such a member shows as a difference.
 It is the test program's replacement only, on only while that operation runs; the game's code is unchanged.
 
+### Each case's boot in the start-up tests
+
+Every start-up case begins from the state of a boot in a brand-new Unicorn instance. `startup_run.run` takes a Uc of its
+own and a snapshot before anything runs; main boots once per set of answers from that state, and each later case with
+the same answers restores the booted snapshot: memory, mappings, registers, the live hooks (a table on the Uc keeps
+them), every test-side object and the tests/objects modules' globals. Read-only inputs (the dump's RomFS reader) are
+kept as they are (`_INPUTS`). Two guards: each restore is checked against what its snapshot recorded, and one case per
+test, the one run from a snapshot with the fewest ops (the latest of those, after the most restores), also runs as a
+boot in a separate brand-new Uc, which must leave the same lines, stop, memory, registers and state. One case, not
+more, so that no test is slower than when every case booted: a long test's cases can each take minutes.
+
+The objects are found through the module their class names (`sys.modules`): a copy of startup_run loaded outside it
+would leave the snapshot nothing to restore, so a snapshot that finds none is refused, and test_startup.py loads its
+helpers once, into sys.modules, as the other tests import them. Modules are matched to tests/objects by their resolved
+folder: the test modules put tests/differential/../objects on the path.
+
+Before this (ALBW-250), each case booted after `fresh()` in the Uc the whole process shares, and `fresh()` leaves the
+stack's top page, scratch-heap pages and the file caches; so a case's boot followed what the cases and tests before it
+did. Checked against a brand-new boot per case (all 30 start-up tests, the dump set), the original's side differed in
+these 15: startup_bch_file, bch_models, boot, effect_holder, effect_setup, file_devices, main_loop, make,
+prepare_thread, primitive_renderer, render_setup, render_singleton, resource_load, root_prepare and tasks (how many
+cases depends on what ran first in the process; render_setup 206 of 227, effect_setup 165 of 208, boot 1 of 133).
+Every differing byte was in a block line, and every one was a byte the original did not write in that case (mark 0):
+`blocks_line` prints the original's memory as it is, and `block_compare.compare` compares a value only where the
+original's mark is 1 (`if wm[i] == '1' and wd[i] != gd[i]`). No marks, no written byte and nothing outside the blocks
+differed, so no recorded pass depended on case order. A break shows it: a stray byte planted on the original's side in
+every piece's first unwritten byte leaves startup_file_devices passing; the same in its first written byte fails it.
+
 ## The test ledger
 
 `tools/test_ledger.py` runs them and remembers what passed.

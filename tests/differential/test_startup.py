@@ -11,9 +11,16 @@ def _load(name):   # the helpers live in tests/objects (not a harness folder): t
     import sys
     if here not in sys.path:
         sys.path.insert(0, here)
+    if name in sys.modules:   # one copy of each, the one other tests import: startup_run's snapshots find its objects there
+        return sys.modules[name]
     spec = importlib.util.spec_from_file_location(name, os.path.join(here, name + '.py'))
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    sys.modules[name] = mod
+    try:
+        spec.loader.exec_module(mod)
+    except BaseException:
+        del sys.modules[name]
+        raise
     return mod
 
 
