@@ -1723,7 +1723,7 @@ SCMD_ROOTS = [(0x0032178C, 0x24), (0x003217B0, 0x50), (0x00321738, 0x54), (0x003
               (0x00588090, 24), (0x005883E8, 16), (0x0025A64C, 8), (0x00296B84, 8), (0x00296B8C, 68),
               (0x0031D8C4, 8), (0x0031D8CC, 332), (0x005841A8, 48), (0x0052FCA4, 112), (0x0037C550, 36),
               (0x00588BE4, 12), (0x00584B1C, 120), (0x0048BD2C, 20), (0x0048BCF4, 28),
-              (0x00259D28, 0x11C), (0x0025A258, 0x11C), (0x00259E44, 0x414), (0x0025A668, 0x210), (0x0025A4B0, 0xBC), (0x005380E0, 0xBC), (0x005381B4, 0xC0), (0x00539024, 0x168), (0x004EC988, 0x6C), (0x0025BAAC, 0x38), (0x0025BAE4, 0x178), (0x00556E7C, 0x18), (0x001E0634, 0x78), (0x0025B838, 0x14), (0x00539200, 0x10), (0x005822A0, 0x88), (0x0052A07C, 0x24), (0x00294F4C, 0x8), (0x00294F54, 0x18), (0x00297448, 0x8), (0x00297450, 0x24), (0x00297474, 0x8), (0x0029747C, 0x24), (0x004EC074, 0x8), (0x00256870, 0x8), (0x00256878, 0x30), (0x00540848, 0x8), (0x00540850, 0x130), (0x0010C7F8, 0x6C),
+              (0x00259D28, 0x11C), (0x0025A258, 0x11C), (0x00259E44, 0x414), (0x0025A668, 0x210), (0x0025A4B0, 0xBC), (0x005380E0, 0xBC), (0x005381B4, 0xC0), (0x00539024, 0x168), (0x004EC988, 0x6C), (0x0025BAAC, 0x38), (0x0025BAE4, 0x178), (0x00556E7C, 0x18), (0x001E0634, 0x78), (0x0025B838, 0x14), (0x00539200, 0x10), (0x005822A0, 0x88), (0x0052A07C, 0x24), (0x001BB754, 0x34), (0x00294F4C, 0x8), (0x00294F54, 0x18), (0x00297448, 0x8), (0x00297450, 0x24), (0x00297474, 0x8), (0x0029747C, 0x24), (0x004EC074, 0x8), (0x00256870, 0x8), (0x00256878, 0x30), (0x00540848, 0x8), (0x00540850, 0x130), (0x0010C7F8, 0x6C),
               (0x002DEB34, 8), (0x002DEB3C, 100), (0x002DEAC8, 8), (0x002DEAD0, 100), (0x001E0090, 8),
               (0x001E0098, 272), (0x001E035C, 8), (0x001E0364, 616), (0x0025B6A8, 100), (0x0025B74C, 20),
               (0x0025B70C, 44), (0x001507D8, 232), (0x0010A464, 104), (0x0025B84C, 64), (0x005391EC, 20),
@@ -2284,7 +2284,7 @@ def sound_commands(c):
     # 1 with no +0x40's +0x10, bank 4 with the save's flag and with no save
     fl = [p5, 'ssave 0', 'smap1 2']
     for bank in (0, 1, 2, 3):
-        top = '3f' if bank == 0 else 'ff'   # each set's last flag (bank 0 holds 64)
+        top = {0: '3f', 1: '1f'}.get(bank, 'ff')   # each set's last flag (bank 0 holds 64, bank 1 the row's 32)
         cases += [one(*fl, 'smapb %d 21' % bank, 'sflagof 21 %d' % bank, 'sflagof 20 %d' % bank, 'sflagof %s %d' % (top, bank))]
     cases += [one(*fl, 'smapb 0 0', 'sflagof 0 0', 'sflagof 1 5', 'sflagof 1 ffffffff'),
               one(*fl, 'sflag 172 1', 'sflagof 10172 4', 'sflagof 171 4'), one(p5, 'smap1 2', 'sflagof 172 4'),
@@ -2293,6 +2293,18 @@ def sound_commands(c):
               # past a set into the next of the run: bank 3 into +0x13C and +0x15C, bank 2 into +0x15C, bank 0's last
               one(*fl, 'smapb 2 2c', 'smapb 2 17f', 'smapb 0 3f', 'sflagof 12c 3', 'sflagof 12b 3', 'sflagof 27f 3',
                   'sflagof 17f 2', 'sflagof 17e 2', 'sflagof 3f 0', 'sflagof 3e 0')]
+    # Bank 1 is the current row's +0x1C (row 0 of 'smap1 2's four), and the setter 0x001BB754: an id of 32 or more
+    # reaches the next rows' group (word 1, 9, ...) and +0x1C (word 8, 16, 24); a row's strings (words 2 to 7) and past
+    # the fourth row (word 25) are ours' stops (FIX (A)); the setter with no current row faults on both sides.
+    cases += [one(*fl, 'sflagset 5 1', 'sflagof 5 1', 'sflagof 4 1', 'sflagset 5 0', 'sflagof 5 1'),
+              one(*fl, 'sflagset 103 1', 'sflagof 103 1', 'sflagof 3 1', 'sflagof 23 1', 'sflagof 102 1', 'sflagset 31f 1',
+                  'sflagof 31f 1', 'sflagof 11f 1'),
+              one(*fl, 'sflagset 27 1', 'sflagof 27 1', 'sflagof 7 1', 'sflagof 107 1', 'sflagset 13f 1', 'sflagof 13f 1',
+                  'sflagset 27 0', 'sflagof 27 1'),
+              (NORMAL, [*fl, 'sflagof 40 1'], 'ours@0052a088'), (NORMAL, [*fl, 'sflagof ff 1'], 'ours@0052a088'),
+              (NORMAL, [*fl, 'sflagof 320 1'], 'ours@0052a088'), (NORMAL, [*fl, 'sflagset 40 1'], 'ours@1bb76c'),
+              (NORMAL, [*fl, 'sflagset 320 0'], 'ours@1bb76c'),
+              (NORMAL, [p5, 'smap1 1', 'sflagset 1 1'], 'fault@1bb76c')]
     cases += _entry_cases(one, p5)
     startup_run.run(c, 'startup_sound_commands', cases, waive=SCMD_WAIVE, functions=_scmd_functions())
 

@@ -1463,8 +1463,9 @@ def _same_stop(fault, code, stderr):
 
 def run(c, name, cases, waive=(), functions=None):
     """cases: [(answers, ops)] or [(answers, ops, stop)], `stop` where the original must stop ('notported@<hex>',
-    'fault@<hex>', or None for no stop at all). Ops after a fault are dropped. Coverage of FUNCTIONS is checked over all
-    of them."""
+    'fault@<hex>', or None for no stop at all), or 'ours@<hex>': the original runs on and ours stops at its last op with
+    originalFaults naming <hex> (a FIX (A) stop where the original reads on past our data). Ops after a fault are
+    dropped. Coverage of FUNCTIONS is checked over all of them."""
     from unicorn import UC_HOOK_CODE
     from unicorn import arm_const as A
     o = arm_original.original()
@@ -1495,9 +1496,10 @@ def run(c, name, cases, waive=(), functions=None):
         # Each case is compared as soon as the original's side of it is done, and its lines dropped: a case's lines
         # carry its blocks and heaps as text (1 to 2 MB for the default shader's), and keeping every case's until the
         # end grew with the number of cases (#893).
+        ours_stop = len(cases[i]) > 2 and (cases[i][2] or '').startswith('ours@')
         if len(cases[i]) > 2:
-            c.check(fault == cases[i][2], '%s case %d: the original stopped at %s, not %s' % (name, i, fault,
-                                                                                            cases[i][2]))
+            c.check(fault == (None if ours_stop else cases[i][2]),
+                    '%s case %d: the original stopped at %s, not %s' % (name, i, fault, cases[i][2]))
         r = subprocess.run([exe], input=header(answers) + ''.join(op + '\n' for op in done), capture_output=True,
                            text=True, timeout=600)
         got = r.stdout.splitlines()
@@ -1524,8 +1526,13 @@ def run(c, name, cases, waive=(), functions=None):
                         % (what, j, done[j], at, w[max(0, at - 300):at + 300], g[max(0, at - 300):at + 300]))
                 break
         else:
-            c.check(len(got) >= len(lines), '%s: ours answered %d of %d' % (what, len(got), len(lines)))
-        if fault:
+            c.check(ours_stop or len(got) >= len(lines), '%s: ours answered %d of %d' % (what, len(got), len(lines)))
+        if ours_stop:   # ours answers every op but the last, where it stops
+            at = cases[i][2].partition('@')[2]
+            c.check(len(got) == len(lines) - 1 and _same_stop('fault@' + at, r.returncode, r.stderr),
+                    '%s: ours must stop at its last op (FIX (A) at 0x%s); exit %d, %d lines for %d: %s'
+                    % (what, at, r.returncode, len(got), len(lines), r.stderr.strip()[-300:]))
+        elif fault:
             ok = _same_stop(fault, r.returncode, r.stderr)
             c.check(ok, '%s: the original stopped (%s); ours: exit %d, %s' % (what, fault, r.returncode,
                                                                               r.stderr.strip()[-300:]))

@@ -2017,15 +2017,20 @@ int main() {
             static albw::Object0070FB60::Part14 part14;
             part14.m42 = int16_t(uint16_t(n));
             albw::Object0070FB60::sInstance->m14 = uint32_t(n) == 0xFFFFFFFFu ? nullptr : &part14;
-        } else if (op == "smap1") {   // the object at 0x0070C8E0 with every flag clear: no +0x40 (0), one (1), with +0x10 (2)
+        } else if (op == "smap1") {   // the object at 0x0070C8E0 with every flag clear: no +0x40 (0), kind 0x3F (1), with
+                                      // its four rows and the first current (2)
             static albw::Object0070C8E0 map1;
-            static albw::Object0070C8E0::Part40 part40;
-            static albw::Object0070C8E0::Part40::Part10 part40_10;
+            static albw::MapRow rows40[4];
             map1 = albw::Object0070C8E0();
-            part40 = albw::Object0070C8E0::Part40();
-            part40_10 = albw::Object0070C8E0::Part40::Part10();
-            map1.m40 = n ? &part40 : nullptr;
-            part40.m10 = n == 2 ? &part40_10 : nullptr;
+            for (albw::MapRow& row : rows40)
+                row = albw::MapRow();
+            albw::MapKind& current = map1.kinds[0x3F];
+            map1.m40 = n ? &current : nullptr;
+            if (n == 2) {
+                current.count = 4;
+                current.rows = rows40;
+                current.m10 = rows40;
+            }
             static albw::MapRow rows1[8];
             for (albw::MapRow& row : rows1)
                 row = albw::MapRow();
@@ -2043,9 +2048,14 @@ int main() {
             albw::Object0070C8E0::sInstance = uint32_t(n) == 0xFFFFFFFFu ? nullptr : &map1;
         } else if (op == "smapb") {   // flag m of the set n
             albw::Object0070C8E0* map1 = albw::Object0070C8E0::sInstance;
-            uint32_t* set = n == 0 ? map1->m76A4 : n == 1 ? map1->m40->m10->m1C
-                                                 : n == 2 ? map1->m40->bits11C + 8 : map1->m40->bits11C;
-            set[uint32_t(m) >> 5] |= 1u << (uint32_t(m) & 31);
+            if (n == 1) {   // the current row's +0x1C, reaching the next rows as the setter does
+                map1->m40->setFlag(uint32_t(m), true);
+            } else {
+                uint32_t* set = n == 0 ? map1->m76A4 : n == 2 ? map1->m40->bits11C + 8 : map1->m40->bits11C;
+                set[uint32_t(m) >> 5] |= 1u << (uint32_t(m) & 31);
+            }
+        } else if (op == "sflagset") {   // 0x001BB754 on the object's +0x40 with the flag n, set (m 1) or cleared
+            albw::Object0070C8E0::sInstance->m40->setFlag(uint32_t(n), m != 0);
         } else if (op == "sflagof") {   // 0x005822A0 with the flag n and the bank m
             answer = hex(albw::Object0070C8E0::sInstance->flagOf(uint32_t(n), uint32_t(m)) ? 1 : 0);
         } else if (op == "srec") {   // the first machine's record given pool entry n, or none

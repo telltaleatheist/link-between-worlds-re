@@ -55,38 +55,41 @@ struct MapRow {
     uint32_t m1C = 0;                // +0x1C
 };
 
-// The rows of one room kind (0x16C bytes on the 3DS).
+// The rows of one room kind (0x16C bytes on the 3DS; made by 0x001BC1BC, whose body 0x001BC1E0 clears +0x10 to +0x18
+// and +0xE8 to +0x16C). The object at 0x0070C8E0 keeps 0x40 of them and points at the current one (+0x40).
 struct MapKind {
     // 0x001BAC90: `rows` rows made in the current heap (new[], its cookie the size 0x20 and the count) when it is above
     // 0 and the heap has room; +0x00 is set to `rows` either way.
     void allocate(int32_t rows);
+    // 0x0052A07C: flag `id` of the current row's +0x1C, and 0x001BB754 sets or clears it. The set is the row's one word:
+    // an id of 32 or more reaches the following rows of the block, each one's group and +0x1C; ours stops at a row's
+    // strings and past the block (FIX (A), docs/fixes.md).
+    bool flag(uint32_t id) const;
+    void setFlag(uint32_t id, bool on);
 
     int32_t m00 = 0;          // +0x00: the count asked for
+    MapRow* m10 = nullptr;    // +0x10: the current row (0x001BBF24: row n of the rows, the first past the count)
     uint32_t count = 0;       // +0xE8
     MapRow* rows = nullptr;   // +0xEC
+    // +0x11C to +0x16C: three flag sets in one run, cleared together by 0x001BC1BC (0x001BC220 to 0x001BC26C): words 0
+    // to 7 the set at +0x11C (0x0052A05C; 0x20 bytes, the length 0x001BBF84 copies to the save), 8 to 15 the one at
+    // +0x13C (0x0052A1B4; up to the next), 16 to 19 the one at +0x15C (0x0052A01C; 0x10 bytes, copied by 0x001BC070).
+    // A read past one set reads the next, as the original's does.
+    uint32_t bits11C[20] = {};
+
+private:
+    // The word `id` reaches from the current row's +0x1C; `at` the instruction that reads it.
+    uint32_t& flagWord(uint32_t id, uint32_t at) const;
 };
 
 // The object at 0x0070C8E0, which keeps Mapdata.byaml's rows by their kind (read in by 0x004AB7F0).
 struct Object0070C8E0 {
-    // The object at its +0x40 (what it is has not been traced): its flag bits.
-    struct Part40 {
-        struct Part10 {
-            uint32_t m1C[8] = {};   // +0x1C: flag bits (0x0052A07C), modeled as 256; the real size is not checked
-        };
-        Part10* m10 = nullptr;      // +0x10
-        // +0x11C to +0x16C: three flag sets in one run, cleared together by 0x001BC1BC (0x001BC220 to 0x001BC26C):
-        // words 0 to 7 the set at +0x11C (0x0052A05C; 0x20 bytes, the length 0x001BBF84 copies to the save), 8 to 15
-        // the one at +0x13C (0x0052A1B4; up to the next), 16 to 19 the one at +0x15C (0x0052A01C; 0x10 bytes, copied
-        // by 0x001BC070). A read past one set reads the next, as the original's does.
-        uint32_t bits11C[20] = {};
-    };
-
-    // 0x005822A0: flag `id` of the set `bank`: 0 its own (+0x76A4), 1 to 3 +0x40's (+0x10's +0x1C, +0x13C, +0x11C),
+    // 0x005822A0: flag `id` of the set `bank`: 0 its own (+0x76A4), 1 to 3 +0x40's (MapKind::flag, +0x13C, +0x11C),
     // 4 the save's (0x0070B728's flag, the id's low halfword; false with no save). False for the id 0 or another
     // bank. A flag past its set reads the next set of the run, up to +0x40's +0x16C (docs/fixes.md).
     bool flagOf(uint32_t id, uint32_t bank) const;
 
-    Part40* m40 = nullptr;     // +0x40
+    MapKind* m40 = nullptr;    // +0x40: the current kind, one of `kinds` (0x004AC03C)
     MapKind kinds[0x40];       // +0x44
     uint32_t m76A4[2] = {};    // +0x76A4: 64 flag bits (both words cleared at 0x004ABB04; +0x76AC is a list)
     // +0x7728: a .bch resource the models' names are looked for in last, when 0x0070BC24 has none (0x00234610; what

@@ -114,11 +114,12 @@ of startup_run.py, after main has made the sound system:
                    words and the calls
   'slink14 v'      Link's object (made by 'slink') given a +0x14 whose halfword +0x42 is v ('slink14 ffffffff': none)
   'smap1 p [k f c g...]'
-                   the object at 0x0070C8E0 made with every flag clear: with no +0x40 (p 0), a +0x40 with no +0x10 (1)
-                   or with one (2), and kind k's +0x00 f, count c and rows by group as 'smap' gives them; 'smap1
-                   ffffffff': none
+                   the object at 0x0070C8E0 made with every flag clear: with no +0x40 (p 0), its +0x40 kind 0x3F with
+                   no +0x10 (1), or with four rows of 0x20 bytes (MAP1_ROWS) and the first current (2); and kind k's +0x00
+                   f, count c and rows by group as 'smap' gives them; 'smap1 ffffffff': none
   'smapb b i'      flag i of the set b set: 0 the object's +0x76A4, 1 +0x40's +0x10's +0x1C, 2 +0x40's +0x13C, 3 its
                    +0x11C
+  'sflagset i v'   0x001BB754 on the object's +0x40 with the flag i, set (v 1) or cleared (v 0)
   'sflagof i b'    0x005822A0 on the object with the flag i and the bank b: its answer
   'srec n'         the first machine's record (+0x78) given ring entry n as its +0x10 ('srec ffffffff': none)
   'sentv n v a b'  ring entry n's float +0x100 given the bits v, its bytes +0x108 a and +0x110 b
@@ -198,7 +199,7 @@ OPS = ('saudion', 'ssysn', 'senter', 'sactors', 'scmd', 'smove', 'sm3', 'sm3h', 
        'ssys', 'sm2p', 'snode', 'sm2q', 'sm2i', 'sm2x', 'sm3n', 'sm3w', 'sm3c', 'sm3e', 'sbit', 'sdemo', 'ssave',
        'srace', 'slink', 'sstream', 'sm3st', 'sm2w', 'smap', 'sflag', 'spool', 'slinkk', 'sroomm', 'sdark', 'sm2h',
        'sm2s', 'slinkd', 'sm2st', 'sworld', 'sactor', 'ssavev', 'slinkh', 'slinkc', 'scred', 'spos', 'sm1w', 'sp24',
-       'ssysw', 'sm3x', 'sm3l', 'sm1x', 'slink14', 'smap1', 'smapb', 'sflagof', 'srec', 'sentv', 'ssp30', 'sapos',
+       'ssysw', 'sm3x', 'sm3l', 'sm1x', 'slink14', 'smap1', 'smapb', 'sflagset', 'sflagof', 'srec', 'sentv', 'ssp30', 'sapos',
        'sobj', 'srecw', 'sebyte', 'sehold', 'sebegin', 'sring1', 'segive', 'setake', 'sostart', 'sostop', 'soget',
        'soback', 'sasnd', 'srtake', 'srdrop', 'srcmd', 'sgmark')
 INFO, USER_PARAM = 0x00569710, 0x00569884   # the archive's sound info and user parameter (startup_soundprep's ARCHIVE)
@@ -228,10 +229,11 @@ PLAY, PLAY_ID, STOP_ID, START_NOW, START_WAIT, CHOOSE, SET_E4_M3, SET_BIT = 0x00
 NAME_STRING = AT + 0x5C0                  # a sead::SafeString for 'sm2p': its vtable and the name
 PLAY_BY_NAME, SAFE_STRING_VTABLE, NAME_00711FB0 = 0x00297140, 0x006F5988, 0x00711FB0
 SLOT_V14 = 9                            # the stub for the sounds' virtual +0x14 (arm_original's stub slots)
-# The first machine's dungeon handlers' objects: the map object 'smap1' makes (0x76C4 bytes), its +0x40 and that one's
-# +0x10, and Link's +0x14 ('slink14')
+# The first machine's dungeon handlers' objects: the map object 'smap1' makes (0x76C4 bytes), its +0x40 (its own kind
+# 0x3F) and that kind's four rows, and Link's +0x14 ('slink14')
 M1F = arm_original.HEAP + 0x80000
-MAP1_40, MAP1_40_10, LINK_14 = M1F + 0x7800, M1F + 0x7980, M1F + 0x79C0
+MAP1_40, MAP1_ROWS, LINK_14 = M1F + 0x44 + 0x3F * 0x16C, M1F + 0x7800, M1F + 0x79C0
+SET_MAP_FLAG = 0x001BB754
 M1_FUNCTIONS = (0x00259D28, 0x0025A258, 0x00259E44, 0x0025A668, 0x0025A4B0, 0x00259388, 0x00259460, 0x00259800,
                 0x00259850, 0x00259C6C, 0x0025A374, 0x0025A460, 0x0025A56C, 0x0025A878, 0x0025AC00, 0x0025AE8C,
                 0x0025AEE8)
@@ -1164,10 +1166,12 @@ class SoundCommands:
                 o.put(MAP_PTR, 0)
                 return '-', [], False
             o.o.write(M1F, bytes(0x76C4))
-            o.o.write(MAP1_40, bytes(0x16C))
-            o.o.write(MAP1_40_10, bytes(0x3C))
+            o.o.write(MAP1_ROWS, bytes(0x80))
             o.put(M1F + 0x40, MAP1_40 if words[0] else 0)
-            o.put(MAP1_40 + 0x10, MAP1_40_10 if words[0] == 2 else 0)
+            if words[0] == 2:
+                o.put(MAP1_40 + 0xE8, 4)
+                o.put(MAP1_40 + 0xEC, MAP1_ROWS)
+                o.put(MAP1_40 + 0x10, MAP1_ROWS)
             if len(words) > 1:   # kind k's +0x00, count and rows, as 'smap' gives them
                 k = M1F + 0x44 + 0x16C * (words[1] if words[1] < 0x40 else 2)
                 o.put(k, words[2])
@@ -1180,9 +1184,12 @@ class SoundCommands:
             return '-', [], False
         if kind == 'smapb':
             bank, ident = words
-            base = {0: M1F + 0x76A4, 1: MAP1_40_10 + 0x1C, 2: MAP1_40 + 0x13C, 3: MAP1_40 + 0x11C}[bank]
+            base = {0: M1F + 0x76A4, 1: MAP1_ROWS + 0x1C, 2: MAP1_40 + 0x13C, 3: MAP1_40 + 0x11C}[bank]
             at = base + 4 * (ident >> 5)
             o.put(at, o.u32(at) | 1 << (ident & 31))
+            return '-', [], False
+        if kind == 'sflagset':
+            o.call(SET_MAP_FLAG, [o.u32(M1F + 0x40), words[0], words[1]])
             return '-', [], False
         if kind == 'sflagof':
             return '%x' % (o.call(FLAG_OF, [o.u32(MAP_PTR), words[0], words[1]]) & 0xFF), [], False

@@ -1244,13 +1244,15 @@ entry's `0x001E0634`:
 
 **The map object's flags** (`0x005822A0`) come in five banks:
 - 0, its own bits at +0x76A4;
-- 1 to 3, the bits of its +0x40 object (+0x10's +0x1C, +0x13C, +0x11C);
+- 1 to 3, the bits of its +0x40 object, the current room kind (its current row's +0x1C, +0x13C, +0x11C);
 - 4, the save's flags (by the id's low halfword; none with no save).
 
 The id 0 and any other bank give false. The original reads a flag's word anywhere past the set. Bank 0 holds 64
 flags. Banks 3 and 2 hold 256 each, in one run with a third set of 128 at +0x15C, and a flag past bank 3's set reads
-on into bank 2's and the third, as in the original. Bank 1 is modeled as 256 flags, but its real size is not checked.
-Past these the port stops (FIX (A); docs/fixes.md has the evidence).
+on into bank 2's and the third, as in the original. Bank 1 holds 32, the current row's
+one word (rows are 0x20 bytes, `0x001BAABC`); a flag past it reads the following rows' groups and words at +0x1C, as in the
+original, and the setter `0x001BB754` writes them. At a row's strings, and past these, the port stops (FIX (A);
+docs/fixes.md has the evidence).
 
 **Tests.** startup_sound_commands calls each handler alone (`sm1x`) over drawn states:
 - the record's start up to each stop, refused or finding no sound;

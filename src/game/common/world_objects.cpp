@@ -88,6 +88,39 @@ void MapKind::allocate(int32_t rows_) {
     m00 = rows_;
 }
 
+// The rows are one block, 0x20 bytes each (0x001BAC90), and the current row one of them (0x001BBF24): word `id >> 5`
+// past its +0x1C is that many words on in the block. Of a row's words, its group (+0x00) and +0x1C are plain numbers;
+// +0x04 to +0x1B are its three strings' vtables and text addresses, which the original reads as flags. FIX (A): ours
+// stops there, and past the block's last row (heap the original reads on into).
+uint32_t& MapKind::flagWord(uint32_t id, uint32_t at) const {
+    const uint64_t from = uint64_t(m10 - rows) * MapRow::k3dsSize + 0x1C + 4u * uint64_t(id >> 5);
+    const uint64_t row = from / MapRow::k3dsSize;
+    if (m10 < rows || row >= count)
+        originalFaults(at, "a map flag id past its kind's rows: the original reads on past the block");
+    MapRow& r = rows[row];
+    switch (from % MapRow::k3dsSize) {
+    case 0x00: return r.group;
+    case 0x1C: return r.m1C;
+    default:
+        originalFaults(at, "a map flag id reaching a row's strings: the original reads a vtable or text address as flags");
+    }
+}
+
+// 0x0052A07C
+bool MapKind::flag(uint32_t id) const {
+    if (!m10)
+        originalFaults(0x0052A088, "no part at +0x40's +0x10");
+    return (flagWord(id, 0x0052A088) >> (id & 31) & 1) != 0;
+}
+
+// 0x001BB754
+void MapKind::setFlag(uint32_t id, bool on) {
+    if (!m10)
+        originalFaults(0x001BB76C, "no row at the kind's +0x10");
+    uint32_t& w = flagWord(id, 0x001BB76C);
+    w = on ? w | 1u << (id & 31) : w & ~(1u << (id & 31));
+}
+
 // 0x004AB7F0
 void Object0070C8E0::readMapdata() {
     sead::ResourceLoadArg arg;   // built on the stack from 0x004AB7F8 to 0x004AB86C
@@ -237,11 +270,7 @@ bool Object0070C8E0::flagOf(uint32_t id, uint32_t bank) const {
         return flagBit(m40->bits11C, 8, id, 0x0052A1BC);
     if (bank == 3)
         return flagBit(m40->bits11C, 0, id, 0x0052A064);
-    if (!m40->m10)
-        originalFaults(0x0052A088, "no part at +0x40's +0x10");
-    if ((id >> 5) >= 8)   // FIX (A): +0x10's set is modeled as 256 bits; its real size is not checked
-        originalFaults(0x0052A088, "a flag past the 256 bits modeled for +0x40's +0x10 (its size is not checked)");
-    return flagBit(m40->m10->m1C, 0, id, 0x0052A088);
+    return m40->flag(id);
 }
 
 bool Object0070FB60::part28Not1() const {

@@ -4295,7 +4295,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001BAD00	76	unmatched		unknown	no evidence						
 001BAD4C	2520	unmatched		unknown	no evidence						
 001BB724	48	honest	src/work7/gpt16/func_001BB724.cpp	unknown	no evidence	src/work7/gpt16/func_001BB724.cpp (upstream source, built natively)	upstream_unknown_3		free		
-001BB754	52	hack	src/work8/perm_server/001BB754_match.cpp	unknown	no evidence				layout		
+001BB754	52	hack	src/work8/perm_server/001BB754_match.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::MapKind::setFlag	startup_sound_commands		layout		
 001BB788	364	unmatched		unknown	no evidence						
 001BB8F4	48	honest	src/work7/gpt16/func_001BB8F4.cpp	unknown	no evidence	src/work7/gpt16/func_001BB8F4.cpp (upstream source, built natively)	upstream_unknown_3		free		
 001BB924	1536	unmatched		unknown	no evidence						
@@ -18956,7 +18956,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0052A01C	8	honest	src/work8/nm1/fh_0052A01C.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514				layout		0052A024
 0052A024	56	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514						
 0052A05C	32	honest	src/work8/opus_tiny/f52A05C.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/common/bit_flags.cpp flag_on_at_11c	hand_flag_sets		free		
-0052A07C	36	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/common/world_objects.cpp albw::Object0070C8E0::flagOf	startup_sound_commands				
+0052A07C	36	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/common/world_objects.cpp albw::MapKind::flag	startup_sound_commands				
 0052A0A0	276	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514						
 0052A1B4	32	honest	src/work8/opus_tiny/f52A1B4.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/common/bit_flags.cpp flag_on_at_13c	hand_flag_sets		free		
 0052A1D4	420	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514						
