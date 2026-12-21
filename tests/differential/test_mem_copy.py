@@ -102,29 +102,40 @@ def mem_copy_faults(c):
                         0x10E4D8, 0x10E4C8, 0x10E4EC, 0x10E4E8, 0x10E4F4, 0x10E4F0},
              0x1163A0: {0, 0x116418, 0x11640C, 0x116420, 0x116414, 0x1163C0, 0x1163B0, 0x1163F0, 0x1163E4, 0x116400, 0x1163FC,
                         0x110D5C, 0x110D50, 0x110D80, 0x110D7C, 0x110D88, 0x110D84, 0x110D98, 0x110D94}}
-    for addr, name in ((0x10E3C4, 'memcpy_fault_10e3c4'), (0x1163A0, 'memcpy_fault_1163a0')):
-        cases, want = [], []
-        for side in (0, 1):
-            for n in lengths:
-                for do in range(4):
-                    for so in range(4):
-                        o.reset_heap()
-                        buf = o.alloc(n + 64)
-                        o.write(buf, bytes(rng.getrandbits(8) for _ in range(n + 64)))
-                        dst = (MISSING if side == 0 else buf) + do
-                        src = (buf if side == 0 else MISSING) + so
-                        try:
-                            o.call(addr, [dst, src, n])
-                            pc = 0
-                        except RuntimeError:
-                            pc = o.uc.reg_read(A.UC_ARM_REG_PC)
-                        cases.append((dst, src, n, side))
-                        want.append(pc)
-        got = leaf_run.ours([], name, [{'ints': list(k)} for k in cases])
-        bad = [(k, w, int(g[0], 16)) for k, w, g in zip(cases, want, got) if int(g[0], 16) != w]
-        c.check(not bad, '0x%X: the faulting instruction for %d copies with a side not mapped%s' % (
-            addr, len(cases), ''.join('\n   dst %08x src %08x count %d %s missing: original %08x, ours %08x'
-                                      % (k[0], k[1], k[2], 'src' if k[3] else 'dst', w, g) for k, w, g in bad[:20])))
-        seen = set(want)
-        c.check(seen == reach[addr], '0x%X: every answer the helper gives is reached, and no other: missing %s, more %s'
-                % (addr, sorted('%x' % x for x in reach[addr] - seen), sorted('%x' % x for x in seen - reach[addr])))
+    try:
+        for addr, name in ((0x10E3C4, 'memcpy_fault_10e3c4'), (0x1163A0, 'memcpy_fault_1163a0')):
+            _faults(c, o, rng, lengths, reach, addr, name)
+    finally:
+        # The emulator is shared: code translated here, with no coverage hook, would run again in a later test and
+        # hide these functions' first instructions from its coverage (mem_cpy's, run after this one).
+        o.uc.ctl_flush_tb()
+
+
+def _faults(c, o, rng, lengths, reach, addr, name):
+    """mem_copy_faults for one helper."""
+    from unicorn import arm_const as A
+    cases, want = [], []
+    for side in (0, 1):
+        for n in lengths:
+            for do in range(4):
+                for so in range(4):
+                    o.reset_heap()
+                    buf = o.alloc(n + 64)
+                    o.write(buf, bytes(rng.getrandbits(8) for _ in range(n + 64)))
+                    dst = (MISSING if side == 0 else buf) + do
+                    src = (buf if side == 0 else MISSING) + so
+                    try:
+                        o.call(addr, [dst, src, n])
+                        pc = 0
+                    except RuntimeError:
+                        pc = o.uc.reg_read(A.UC_ARM_REG_PC)
+                    cases.append((dst, src, n, side))
+                    want.append(pc)
+    got = leaf_run.ours([], name, [{'ints': list(k)} for k in cases])
+    bad = [(k, w, int(g[0], 16)) for k, w, g in zip(cases, want, got) if int(g[0], 16) != w]
+    c.check(not bad, '0x%X: the faulting instruction for %d copies with a side not mapped%s' % (
+        addr, len(cases), ''.join('\n   dst %08x src %08x count %d %s missing: original %08x, ours %08x'
+                                  % (k[0], k[1], k[2], 'src' if k[3] else 'dst', w, g) for k, w, g in bad[:20])))
+    seen = set(want)
+    c.check(seen == reach[addr], '0x%X: every answer the helper gives is reached, and no other: missing %s, more %s'
+            % (addr, sorted('%x' % x for x in reach[addr] - seen), sorted('%x' % x for x in seen - reach[addr])))
