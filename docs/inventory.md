@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **3852 functions, 355.51 KB of 5704 KB (6.23%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **3864 functions, 358.28 KB of 5704 KB (6.28%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`, counted apart and never as ported. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -174,6 +174,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-244 | 9 | 5.33 |
 | ALBW-245 | 4 | 2.21 |
 | ALBW-252 | 9 | 1.80 |
+| ALBW-256 | 12 | 2.77 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
 | ALBW-67 | 8 | 1.02 |
@@ -231,7 +232,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0068B45C` | src/game/sead/delegate.h sead::Delegate::invoke | delegates are native C++ (#865): invoke calls the member on the object, and does nothing without both; the null-object and null-method forms are not run, so the row is partial; which test reaches the other form: not checked (row added by the inventory audit, ALBW-158) |
 | `003AE744` | src/game/app/game_threads.cpp albw::BackgroundLoadThread::work | decompiled by hand from the machine code; against the original in Unicorn: the engine's prepare run on both sides after the input task, the root task and the singletons, every byte written compared, then the threads woken, resumed, told to quit and sent messages, compared again; a load request (0x003AE758 on) is not ported |
 | `0058FA08` | src/game/sead/heap.cpp sead::freeBlock | the twin of 0x0058FA5C (the same code); through the destructors, the stack and the queue buffer given back |
-| `0014BDE0` | src/game/sead/task_scene.cpp sead::TaskRender::prepare | up to 0x0016B550, where it stops: the render manager, the second singleton and its reset, the render singleton, the effect holder, its set-up and its start (JackAll.ptcl's set-up included) and the asset singleton on the way; only the stop is compared, in heaps with every amount of room; without the asset singleton's two test-only cuts it stops at 0x0016CF38 |
+| `0014BDE0` | src/game/sead/task_scene.cpp sead::TaskRender::prepare | up to 0x0016B550, where it stops: the render manager, the second singleton and its reset, the render singleton, the effect holder, its set-up and its start (JackAll.ptcl's set-up included) and the asset singleton on the way; only the stop is compared, in heaps with every amount of room; without the asset singleton's test-only cut it stops at 0x0016CF38 |
 | `0049D1EC` | src/game/sead/task_mgr.cpp sead::TaskMgr::beforeCalc | missing: the holders waiting on a request (0x0049D304 to 0x0049D3A8), which nothing in the start-up adds; ours stops there. The frame's two words: FIX (A) |
 | `00490BD8` | src/game/sead/method_tree.cpp sead::MethodTreeNode::callRec | missing: never run in the test (nothing puts a child under the task manager's node; the trees' own nodes are called from the frame, not ported) |
 | `00114D80` | src/crt/arm_mathf.h albw_crt::mathf_detail::remainderBits | the C library's case table, for the remainder's word 0x3EFFFFED only (actions 5, 6 and 7); the paths for other words are not ported |

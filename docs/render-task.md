@@ -179,7 +179,7 @@ memory until the reset (slot +0x00, `0x001B8B1C`) clears it. The reader (slot +0
 - with a kind below 0, it first looks for one of the kinds' keys and takes the first it finds;
 - "sw": its first int held to -1..5, the next two ints, then a bool; a part missing or of another type is skipped.
 - the strings: each copied (at most 63 characters, sead's copy inlined), the fogs only when the kind is not 3 (obj);
-- "clr": copied, then the color set it names is read (`0x001B8114`, not ported: ALBW-256);
+- "clr": copied, then the color set it names is read (`0x001B8114`, "The color set" below);
 - "amb": three floats, each held to 0..1 (a NaN is kept: the compares are false for it), the fourth part 1. A part
   the list lacks takes the last word the reader put in that stack slot: the first part takes the address of the
   "sw" list when there was one, else 0; each later part takes the part before it.
@@ -188,7 +188,23 @@ memory until the reset (slot +0x00, `0x001B8B1C`) clears it. The reader (slot +0
 - "eft": three floats, kept only when the third is not 0 (else all three stay 0).
 
 The other two kinds (the named one's slots `0x00387E0C` and `0x00387D10`, the switch one's `0x00300780` and
-`0x0030059C`) are not ported: nothing at the start-up reaches them. ALBW-256 is to find where the game does.
+`0x0030059C`) are not ported: nothing at the start-up reaches them. docs/startup-world.md, "Where the scene
+environments' own slots are reached", says where the game does.
+
+### The color set (`0x001B8114`)
+
+With an empty "clr" nothing happens. Otherwise a 0x2800-byte sead::FrameHeap named "tmp" is made at the end
+(direction -1) of the resource root's heap (+0x1FA8; the current heap when that is null), with no lock
+(`0x004A107C`); "Byaml/ColorSet/" with the name appended (`0x00689928`, a 128-character string) is loaded from
+"World" into it (both of the load's heaps, alignment 0x20, the bytes +0x34 to +0x38 7, 4, 0xF, 1, 1), and when the
+load gives a file, its root is read into the environment's color block (`0x0016A508`). Then the heap is destroyed
+(slot +0x10), the file with it. With no room for the heap, the load runs with no heap and the original then reads the
+heap's vtable through null (`0x001B8258`); ours stops there.
+
+The read (`0x0016A508`) first fills the block with its defaults (`0x0016A65C`), then takes the root's lists "mat",
+"shd", "sdw" and "damb" (the words at `0x0070B908`) into the block's four lists in order: color k of a list is its
+ints 4k to 4k + 3, the low byte of each written to the color's bytes 0 to 3 (so a list of R, G, B, A ints makes the
+word 0xAABBGGRR). A list the root lacks, or a part that is missing or not an int, leaves the default there.
 
 ### The environments' file (`0x0027139C`)
 
@@ -299,7 +315,11 @@ compared byte for byte (the singleton, its environments, the holder, the filter 
 of its blocks, made again with the holder already there; then made-up SceneEnv.byaml files
 (tests/objects/byaml_file.py) read into it: every key, keys missing or of another type, NaN and out-of-range parts,
 texts longer than 63 characters, the kinds 3, 4 and below 0, lists and names the file lacks, and the "_SW" fill up to
-its first match. Both cuts (docs/startup-world.md, "The cuts") are on in every case that gets past them.
+its first match. The color set is read from the player's cs_common.byaml, and from no file (an empty name, a name the
+archive lacks), with the resource root's heap too small for the frame heap or none; made-up color-set files are read
+into the colors with op `rclr`: lists with parts past a byte, short ones, parts of other types, lists missing. The
+filter's cut (docs/startup-world.md, "The cut") is on in every case that gets past it. The frame heap itself is
+compared on its own by frame_heap (tests/differential/test_frame_heap.py, docs/native-objects.md).
 
 ## What was found
 

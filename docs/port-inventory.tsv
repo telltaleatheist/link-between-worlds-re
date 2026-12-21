@@ -3098,7 +3098,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016A2A4	88	honest	src/work8/ghidra_srv/func_0016A2A4.c	unknown	no evidence				casts		
 0016A2FC	508	honest	src/work8/lead/matched_1020/0016A2FC_replace_fnx.cpp	unknown	no evidence				layout		
 0016A4F8	16	honest	src/work7/ds7/hid_st00.cpp	unknown	no evidence	src/work7/ds7/hid_st00.cpp (upstream source, built natively)	upstream_unknown_2		free		
-0016A508	340	unmatched		unknown	no evidence						
+0016A508	340	unmatched		unknown	no evidence	src/game/graphics/scene_env.cpp albw::display::EnvColors::read	startup_asset_singleton				
 0016A65C	384	unmatched		unknown	no evidence	src/game/graphics/scene_env.cpp albw::display::EnvColors::fill	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 0016A7DC	12	honest	src/work5/templater/gen/func_003E6760.cpp	unknown	no evidence	src/work5/templater/gen/func_003E6760.cpp (upstream source, built natively)	upstream_unknown_2		free		
 0016A7E8	144	unmatched		unknown	no evidence						
@@ -4260,7 +4260,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001B8048	120	honest	src/work7/ds2/f_001B8048.cpp	unknown	no evidence				layout		
 001B80C0	64	honest	src/work7/gpt16/func_001B80C0.cpp	unknown	no evidence	src/game/graphics/holder_2330f8.h albw::display::Entry1B80C0::Entry1B80C0	startup_render_setup		free		
 001B8100	20	honest	src/work7/gpt16/func_001B8100.cpp	unknown	no evidence				free		
-001B8114	380	unmatched		unknown	no evidence						
+001B8114	380	unmatched		unknown	no evidence	src/game/graphics/scene_env.cpp albw::display::SceneEnv::loadColorSet	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 001B8290	2188	unmatched		unknown	no evidence	src/game/graphics/scene_env.cpp albw::display::SceneEnv::read	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 001B8B1C	348	unmatched		unknown	no evidence	src/game/graphics/scene_env.cpp albw::display::SceneEnv::reset	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 001B8C78	332	unmatched		unknown	no evidence	src/game/graphics/scene_env.cpp albw::display::SceneEnv::SceneEnv	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
@@ -16634,12 +16634,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A0C28	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004A0C30	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004A0C38	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free		
-004A0C3C	284	unmatched		unknown	no evidence						
-004A0D58	112	honest	src/work8/lead/matched_1020/004A0D58_replace_prov1.cpp	unknown	no evidence				layout		
-004A0DC8	144	unmatched		unknown	no evidence						
-004A0E58	548	unmatched		unknown	no evidence						
-004A107C	452	unmatched		unknown	no evidence						
-004A1240	48	honest	src/work7/gpt20/func_004A1240.cpp	unknown	no evidence				layout		
+004A0C3C	284	unmatched		unknown	no evidence	src/game/sead/frame_heap.cpp sead::FrameHeap::adjust	frame_heap				
+004A0D58	112	honest	src/work8/lead/matched_1020/004A0D58_replace_prov1.cpp	unknown	no evidence	src/game/sead/frame_heap.cpp sead::FrameHeap::destroy	frame_heap,startup_asset_singleton		layout		
+004A0DC8	144	unmatched		unknown	no evidence	src/game/sead/frame_heap.cpp sead::FrameHeap::releaseAll (freeAll)	frame_heap				
+004A0E58	548	unmatched		unknown	no evidence	src/game/sead/frame_heap.cpp sead::FrameHeap::reserve (tryAlloc)	frame_heap,startup_asset_singleton				
+004A107C	452	unmatched		unknown	no evidence	src/game/sead/frame_heap.cpp sead::FrameHeap::create	frame_heap,startup_asset_singleton				
+004A1240	48	honest	src/work7/gpt20/func_004A1240.cpp	unknown	no evidence	src/game/sead/frame_heap.cpp sead::FrameHeap::~FrameHeap	frame_heap,startup_asset_singleton		layout		
 004A1270	112	unmatched		unknown	no evidence						
 004A12E0	236	unmatched		unknown	no evidence						
 004A13CC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free		
@@ -21104,12 +21104,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00580CE4	116	honest	src/work8/sol2/00580CE4.cpp	unknown	no evidence				layout		
 00580D58	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 00580E5C	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_17		free		
-00580E64	72	unmatched		unknown	no evidence						
+00580E64	72	unmatched		unknown	no evidence	src/game/sead/frame_heap.cpp sead::FrameHeap::getFreeSize	frame_heap				
 00580EAC	16	honest	src/work7/gpt21/func_00580EAC.cpp	unknown	no evidence	src/work7/gpt21/func_00580EAC.cpp (upstream source, built natively)	upstream_unknown_17		free		
 00580EBC	8	honest	src/work5/templater/gen/func_00580EBC.cpp	unknown	no evidence	src/work5/templater/gen/func_00580EBC.cpp (upstream source, built natively)	upstream_unknown_17		free		
-00580EC4	128	unmatched		unknown	no evidence						
+00580EC4	128	unmatched		unknown	no evidence	src/game/sead/frame_heap.cpp sead::FrameHeap::getMaxAllocatableSize	frame_heap				
 00580F44	8	honest	src/work5/templater/gen/func_00580F44.cpp	unknown	no evidence	src/work5/templater/gen/func_00580F44.cpp (upstream source, built natively)	upstream_unknown_17		free		
-00580F4C	68	unmatched		unknown	no evidence						
+00580F4C	68	unmatched		unknown	no evidence	src/game/sead/frame_heap.cpp sead::FrameHeap::isInclude	frame_heap,startup_asset_singleton				
 00580F90	92	honest	src/work8/lead/matched_1020/00580F90.cpp	unknown	no evidence				free		
 00580FEC	36	honest	src/work7/gpt21/func_00580FEC.cpp	unknown	no evidence				layout		
 00581010	56	honest	src/work7/gpt21/func_00581010.cpp	unknown	no evidence				layout		
@@ -25803,7 +25803,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00689794	108	honest	src/work8/lead/matched_1020/00689794.cpp	unknown	no evidence				layout		
 00689800	148	honest	src/work8/nm1/func_00689800.cpp	engine	sandwich-wide: 31 unlabelled between 00688F10 and 00689894				layout		
 00689894	148	honest	src/work8/nm1/func_00689800.cpp	engine	symbol: s32 sead::BufferedSafeStringBase<char>::copy(const SafeStrin	src/game/sead/safe_string.h sead::SafeString::copy	startup_engine_prepare		layout		
-00689928	260	unmatched		unknown	no evidence						
+00689928	260	unmatched		unknown	no evidence	src/game/sead/safe_string.h sead::FixedSafeString::append	startup_asset_singleton				
 00689A2C	56	honest	src/work7/gpt30/variants/689A2C/v31.cpp	unknown	no evidence				layout		
 00689A64	156	honest	src/work7/ds8/func_00689A64.cpp	game-ui	callers: all 5 callers are game-ui				layout		
 00689B00	104	unmatched		game-ui	callers: all 2 callers are game-ui						

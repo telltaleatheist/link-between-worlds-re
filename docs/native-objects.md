@@ -192,6 +192,35 @@ free block is the rest less a header: 0xA8 bytes less than the heap.
 - **Left out:** two walks of the lists whose output was stripped from the build (0x00580204, 0x005802E8), which free calls
   only for a block at address 0. They do nothing and are not ported.
 
+### sead::FrameHeap
+
+A heap that takes nothing back but all of it at once (vtable 0x006F7D40), decompiled by hand in
+`src/game/sead/frame_heap.cpp` (ALBW-256). It has no headers: its object
+(0x7C bytes, at the heap's start or end as an ExpHeap's) keeps the first free byte (+0x74) and the end of the free
+bytes (+0x78), and a block is the bytes between them it was cut from. The game makes one in 15 places (`bl`s to
+0x004A107C counted in code.bin), all but two laid out from the start; the color set's (0x001B8114) is made from the end,
+and 0x004C4974 picks either.
+
+- **create** (0x004A107C) is ExpHeap's in a parent: a block of the size rounded up to 4 (0: all the parent can give at
+  an alignment of 4), at the parent's start or end as the direction says, under the heap tree's lock. Under 0x7C bytes,
+  no heap. Its ends are then the whole block less its object.
+- **tryAlloc** counts at least 4 bytes, rounded up to 4. The alignment times the direction picks the end: positive, the
+  first free byte rounded up to the alignment; negative, the end less the size rounded down. A size that runs past either
+  end or wraps past the top of the address space fails, and so does an alignment that isn't a power of 2; a failure is
+  told to the heap manager's callback as ExpHeap's is. **Quirk kept:** an alignment of 0 counts as a power of 2, and its
+  mask (-1) rounds every address down to 0, so the block given is address 0 (read as a failure) and the first free byte
+  moves to the size asked, outside the heap. Whether the game asks for alignment 0: not checked.
+- **free and the resizes** do nothing (free leaves the block, the resizes answer 0); isFreeable says no, so a heap made in a
+  frame heap keeps its block when destroyed. **freeAll** destroys the heap's disposers and resets both ends.
+- **adjust** gives back the far end when nothing was taken from it: from the start, the free bytes at the end
+  (resizeBack to the first free byte); from the end, the free bytes at the start (resizeFront to what the end holds).
+  **Quirk:** the latter asks the parent for a block of the heap's own size less the free bytes, while an ExpHeap parent's
+  block can be up to 0x10 bytes longer than the heap (a remainder too small to split off stays in the block), and its
+  resizeFront keeps the block's end: the parent's new header is then written over the frame heap's object (its vtable and
+  heap word), and the same happens when the free bytes are fewer than a header. Ours keeps its records apart and goes on
+  working; the tests leave those cases out. Whether the game adjusts a frame heap laid out from its end: not checked.
+- **Folded:** the start, end and size getters (0x00580EBC, 0x00580EAC, 0x00580F44) are read as fields.
+
 ### The heap tree
 
 Every heap and every disposer belongs to a heap, and destroying a heap destroys what belongs to it, as sead does (ALBW-112,

@@ -28,6 +28,10 @@ struct EnvColors {
     // 0x0016A65C: the first and last lists black (0xFF000000), the second 0xFF808080, the third 0xFFB39999: the
     // constants 0x808080FF and 0x9999B3FF with their bytes turned around.
     void fill();
+    // 0x0016A508: filled (0x0016A65C), then each list the color-set file's root has ("mat", "shd", "sdw", "damb", the
+    // words at 0x0070B908) read over it: each color its four ints at 4k to 4k + 3, the low byte of each, and a part
+    // the list lacks left as it was.
+    void read(const ByamlIter& root);
 
     uint32_t* list(int i) { return words + (kOffsets[i] - 0x20) / 4; }
     const uint32_t* list(int i) const { return words + (kOffsets[i] - 0x20) / 4; }
@@ -51,9 +55,10 @@ public:
     virtual void reset();                       // slot +0x00: 0x001B8B1C
     virtual void read(const ByamlIter& entry);  // slot +0x04: 0x001B8290
 
-    // 0x001B8114: the color set the entry names ("clr", at +0x2B0) read into the color block, through a frame heap of
-    // its own (not ported: ALBW-256). The start-up's tests answer it with a cut (docs/startup-world.md).
-    static void (*sLoadColorSet)(SceneEnv* env);
+    // 0x001B8114: the color set the entry names ("clr", at +0x2B0): World's Byaml/ColorSet/<name> loaded into a
+    // 0x2800-byte frame heap ("tmp") made at the end of the resource root's heap, read into the color block (0x0016A508)
+    // and the heap destroyed. Nothing when the name is empty.
+    void loadColorSet();
 
     uint32_t address3ds;                        // where the original's object is
     sead::FixedSafeString<64> name;             // +0x04 (vtable 0x006F5C98, as each string here)

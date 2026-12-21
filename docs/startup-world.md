@@ -612,28 +612,52 @@ nn::cfg, the Play Coin library, the sound archive, the audio manager, the GPU). 
 `startup_main_loop`'s run of the whole slot +0x2C (`door`) now goes through the prepare as well, with the same
 answers, and stops at `0x0016CF38`.
 
-### The cuts (ALBW-242)
+### The cut (ALBW-242)
 
-Two functions the asset singleton calls are not ported yet, and each is answered in the start-up's tests by a
-test-only cut, named so it cannot be missed. A cut is in the test harness only (tests/objects/render_ops.cpp and
+One function the asset singleton calls is not ported yet, and it is answered in the start-up's tests by a test-only
+cut, named so it cannot be missed. The cut is in the test harness only (tests/objects/render_ops.cpp and
 startup_render.py): the program never has one, and without it both sides stop at the function as before.
 
 | Op | Function | What it stands for | Removed by |
 |---|---|---|---|
 | `rcut_glassfilter` | `0x0016CF38` | the post-effect filter's set-up: "Environment/GlassFilter.bch" loaded and its model made | ALBW-255 |
-| `rcut_colorset` | `0x001B8114` | an environment's color set ("clr", "cs_common.byaml") read through a frame heap of its own | ALBW-256 |
 
-On both sides the cut returns at once from the function and logs its first argument (`GF:` the filter, `CS:` the
-environment), so the calls compared still show it was asked for. On ours each is a hook with the real function's
-stand-in as its default (`PostEffectHolder::sSetUpFilter`, `SceneEnv::sLoadColorSet`); on the original's the
-function's first instruction is caught and the call returned.
+On both sides the cut returns at once from the function and logs its first argument (`GF:` the filter), so the calls
+compared still show it was asked for. On ours it is a hook with the real function's stand-in as its default
+(`PostEffectHolder::sSetUpFilter`); on the original's the function's first instruction is caught and the call
+returned.
 
-What a cut changes: the function's own blocks are never made, so from there on the heaps differ from the game's
-(both sides skip the same, so the comparisons still hold). Behind `rcut_glassfilter`, GlassFilter.bch, its model
-and whatever 0x0016CF38 makes are missing from the current heap, so every block made after it sits lower than in
-the game: the "PEFilter" heap and the SceneEnv.byaml's blocks, then the rest of TaskRender's prepare. Behind
-`rcut_colorset`, the color set's frame heap and file are missing in the same way. Any result that prints a heap
-address or a heap's free room after the asset singleton is the cut run's, not the game's, until 255 and 256 land.
+What the cut changes: the function's own blocks are never made, so from there on the heaps differ from the game's
+(both sides skip the same, so the comparisons still hold). Behind `rcut_glassfilter`, GlassFilter.bch, its model and
+whatever 0x0016CF38 makes are missing from the current heap, so every block made after it sits lower than in the
+game: the "PEFilter" heap and the SceneEnv.byaml's blocks, then the rest of TaskRender's prepare. Any result that
+prints a heap address or a heap's free room after the asset singleton is the cut run's, not the game's, until 255
+lands.
+
+A second cut, `rcut_colorset` for the color set (`0x001B8114`), went with ALBW-256, which ported it: "Common"'s
+"cs_common.byaml" is now read through its frame heap on both sides. That heap (0x2800 bytes, "tmp") is made at the end of the
+resource root's heap and destroyed before the call returns.
+
+### Where the scene environments' own slots are reached
+
+The start-up reaches neither the third environment's slots (the environment with a name of its own, vtable
+`0x006E6300`: reset `0x00387E0C`, read `0x00387D10`) nor the switch environments' (vtable `0x006DE878`: reset
+`0x00300780`, read `0x0030059C`): it reads only "Common" into the first environment, and the player's SceneEnv.byaml
+has no "Common_SW". Every other call of the two readers is in two functions the asset singleton has (each call checked
+in code.bin: the only `bl`s to `0x002715F8` and `0x00271968` besides `0x0027139C`'s):
+
+- `0x0027170C` reads a stage's: the name of its Mapdata row (`0x00582260` on the object at `0x0070C8E0`) into
+  environment kind 2 (`0x002715F8`, so the third environment's reset and read), then "<name>_SW" for kinds 2 and 3
+  (`0x00271968`: each matching entry the next switch environment's reset and read). Its callers are `0x004EE8DC`
+  (beside the "TaskStage0" string) and `0x004EF7EC`.
+- `0x002722F8` reads a course's: the row's name with characters taken off its end (the loop at `0x002723E8`) into
+  kind 1 (the second environment, a base one), then
+  "<name>_SW" for kind 1 when the engine singleton's (`0x00712468`) byte +0x25 is 2 and a flag byte is 0. Its caller is
+  `0x004EECD4`.
+
+So a stage's load reaches the third environment's slots, and the switch environments' when the file has a "_SW" list
+for it with entries of the kind (which stages have one is not checked). The story that ports the stage task's
+loading gets there.
 
 
 Written 2026-12-18. A survey, nothing ported. TaskRender (`0x004ECCAC` makes it in place; vtable slot +0x28 is its

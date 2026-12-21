@@ -2783,12 +2783,32 @@ ASSET_WAIVE = (
        (0x001B8640, 'failed'), (0x001B864C, 'failed')) + _runs(0x001B8464, 0x001B8464) +
     _runs(0x001B8470, 0x001B8470) + _runs(0x001B8550, 0x001B8550) + _runs(0x001B855C, 0x001B855C) +
     _runs(0x001B8644, 0x001B8644) + _runs(0x001B8650, 0x001B8650) +
+    _w(_COLORS, (0x0016A560, 'held')) +
+    _w('the inlined bounds check of a color: its index is always below the list\'s count', (0x0016A590, 'failed'),
+       (0x0016A5C4, 'failed'), (0x0016A5F8, 'failed'), (0x0016A62C, 'failed')) +
+    # 0x00689928, as the color set calls it: the path ("Byaml/ColorSet/", 15 characters) and a name of 1 to 63 fit in
+    # its 128 with room, and the length is always counted (-1)
+    _w(_LENGTH, (0x0068996C, 'failed'), (0x00689978, 'failed'), (0x006899C4, 'failed'), (0x006899D0, 'failed')) +
+    _runs(0x00689970, 0x00689970) + _runs(0x0068997C, 0x0068997C) + _runs(0x006899C8, 0x006899C8) +
+    _runs(0x006899D4, 0x006899D4) +
+    _w('a text\'s length is never below 0', (0x0068998C, 'held')) +
+    _w('the color set asks for the name\'s whole length (-1)', (0x00689994, 'held')) +
+    _w('the path and a name of at most 63 characters always fit in 128', (0x006899E4, 'held')) +
+    _w('an empty name returns before the append, so something is always appended', (0x006899EC, 'held'),
+       (0x006899F0, 'held'), (0x00689A20, 'failed')) +
     # The second pool's environments: past the first match, the fill calls their reset (0x00300780), not ported
-    # (ALBW-256): no case gets further, and the pool is never full.
+    # (docs/startup-world.md, "Where the scene environments' own slots are reached"): no case gets further, and the pool
+    # is never full.
     [(0x00271A38, 'held'), (0x00271A3C, 'held')] + _runs(0x00271A68, 0x00271AA4))
 ASSET_FUNCTIONS = [(0x00272570, 104), (0x002738F4, 432), (0x0016A878, 152), (0x0016A65C, 384), (0x001B8C78, 332),
                    (0x002701E0, 288), (0x0016D9C0, 256), (0x0027139C, 248), (0x002715F8, 276), (0x00271968, 336),
-                   (0x00300BE4, 136), (0x001B8B1C, 348), (0x001B8290, 2188), (0x00560E74, 60), (0x00561060, 72), (0x00561114, 112), (0x00561184, 60)]
+                   (0x00300BE4, 136), (0x001B8B1C, 348), (0x001B8290, 2188), (0x00560E74, 60), (0x00561060, 72), (0x00561114, 112), (0x00561184, 60),
+                   (0x001B8114, 380), (0x0016A508, 340), (0x00689928, 260)]
+# Made-up color-set files ('rclr', 0x0016A508): every list with parts past a byte, a short one, parts of other types, an
+# empty one; then lists missing; then a file whose root is not a hash
+_CLR_FULL = {'mat': [0x100 + i for i in range(26 * 4)], 'shd': [1, 2, 3], 'sdw': [1.5, 'made_up_fog_one', None, -7, 300],
+             'damb': []}
+_CLR_SPARSE = {'shd': [-1] * 20, 'damb': {'mat': 5}}
 
 
 @test('startup_asset_singleton', sources=startup_run.SOURCES + ME)
@@ -2799,12 +2819,13 @@ def asset_singleton(c):
     scene environments (0x001B8C78), the post-effect filter's holder (0x002701E0) with the filter and its task
     (0x0016D9C0) and the "PEFilter" heap, World's Byaml/SceneEnv.byaml loaded (0x0027139C) and its "Common" entry read
     (0x002715F8, the reset 0x001B8B1C and the reader 0x001B8290 with the iterator's lookups); "Common_SW" is not in
-    the player's file (0x00271968). The filter's set-up (0x0016CF38) and the color set (0x001B8114) are not ported:
-    each stops both sides until its test-only cut answers it (docs/startup-world.md, "The cuts")."""
+    the player's file (0x00271968). The entry's color set, World's Byaml/ColorSet/cs_common.byaml, is read into the
+    environment's color block (0x001B8114, 0x0016A508) through a frame heap of its own (0x004A107C). The filter's
+    set-up (0x0016CF38) is not ported: it stops both sides until its test-only cut answers it (docs/startup-world.md,
+    "The cut")."""
     base = ['run', 'rtask 200000', 'bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
-    cuts = ['rcut_glassfilter', 'rcut_colorset']
+    cuts = ['rcut_glassfilter']
     cases = [(NORMAL, base + ['rasset'], 'notported@16cf38'),
-             (NORMAL, base + cuts[:1] + ['rasset'], 'notported@1b8114'),
              (NORMAL, base + cuts + ['rasset', 'rasset'])]
     cases += [(NORMAL, base + cuts + ['rfill %x' % k, 'rasset']) for k in ASSET_ROOM]
     # Made-up files read into the first environment (0x002715F8), each entry's keys by the reader (0x001B8290): every
@@ -2825,6 +2846,17 @@ def asset_singleton(c):
               (NORMAL, made + ['rsw 0 Common_SW', _env_file({'crs': 0}, 5, name='Common_SW'), 'rsw 0 Common_SW',
                                'rsw 1 Common_SW', 'rsw fffffff6 Common_SW']),
               (NORMAL, made + [_env_file({'cmn': 0}, name='Common_SW'), 'rsw 0 Common_SW'], 'notported@300780')]
+    # The color set (0x001B8114): an empty name (nothing loaded), a name the archive lacks (_FULL's: the frame heap made
+    # and destroyed, nothing read), "Common" again with the resource root's heap (which its loads set) replaced by one
+    # with room for the frame heap, by one too small (none made: the original reads its vtable through null) and by none
+    # (the current heap, the task's, gives it); then made-up files read into the colors
+    cases += [(NORMAL, made + [_env_file({'cmn': 0, 'clr': ''}, name='Common_E'), 'renv 0 Common_E',
+                               _env_file(_FULL, name='Common_F'), 'renv 0 Common_F']),
+              (NORMAL, made + ['bcur 3000', 'renv 0 Common', 'bcur 2000', 'renv 0 Common'], 'fault@1b8258'),
+              (NORMAL, made + ['bcur 0', 'renv 0 Common']),
+              (NORMAL, made + ['rclr ' + byaml_file.build(_CLR_FULL).hex(),
+                                      'rclr ' + byaml_file.build(_CLR_SPARSE).hex(),
+                                      'rclr ' + byaml_file.build(['mat']).hex()])]
     startup_run.run(c, 'startup_asset_singleton', cases, waive=ASSET_WAIVE, functions=ASSET_FUNCTIONS)
 
 
@@ -2844,16 +2876,14 @@ def render_setup(c):
     # has no models or animations, so create_ runs to its end. With no framework in the engine singleton's +0x1C, the
     # render singleton's constructor reads through null (0x001333E8); with it, the prepare runs through the effect
     # holder's start, JackAll.ptcl's set-up included (0x002E32DC), and the asset singleton (0x00272570), where both sides
-    # stop at the post-effect filter's set-up (0x0016CF38); with its test-only cut, at the color set (0x001B8114); with
-    # both cuts, after the singleton, at 0x0016B550.
+    # stop at the post-effect filter's set-up (0x0016CF38); with its test-only cut, after the singleton (its color set,
+    # 0x001B8114, read on both sides), at 0x0016B550.
     region = ['bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
     cases = [(NORMAL, base + ['rprep'], 'fault@505130'), (NORMAL, ['run', 'rtask 80000 0', 'rprep']),
              (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 0', 'rprep'], 'fault@1333e8'),
              (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 1', 'rprep'], 'notported@16cf38'),
              (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 1', 'rcut_glassfilter', 'rprep'],
-              'notported@1b8114'),
-             (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 1', 'rcut_glassfilter', 'rcut_colorset',
-                                                          'rprep'], 'notported@16b550')]
+              'notported@16b550')]
     cases += [(NORMAL, base + ['rfill %x' % k, 'rprep']) for k in range(0, 0xC00, 0x40)]
     cases += [(NORMAL, base + ['rmk', 'rmk', 'rvp 6 1', 'rvp 9 0', 'rvp 6 0', 'rvp 9 1'])]
     cases += [(NORMAL, base + ['rpos %x' % p, 'rmk', 'rvp 6 0', 'rvp 9 1']) for p in range(0, 9)]

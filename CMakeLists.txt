@@ -194,7 +194,7 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engi
     src/game/effect/effect_holder.cpp src/game/effect/effect_renderer.cpp src/game/effect/effect_resource.cpp src/game/sdk/gx_tiling.cpp src/game/sdk/gr_vertex.cpp src/game/sdk/gr_shader.cpp src/game/sdk/gr_shader_full.cpp src/game/sdk/gr_render_parts.cpp src/game/sdk/gr_texture.cpp src/game/sdk/h3d_model.cpp src/game/sdk/h3d_animation.cpp src/game/graphics/primitive_renderer.cpp src/game/graphics/primitive_util.cpp
     src/game/sdk/ctr_host.cpp src/game/sdk/kernel.cpp src/game/sdk/os_sync.cpp src/game/sdk/gx.cpp src/game/sdk/os_memory.cpp
     src/game/sead/disposer.cpp
-    src/game/sead/exp_heap.cpp src/game/sead/file_device.cpp src/game/sead/framework.cpp src/game/sead/heap.cpp
+    src/game/sead/exp_heap.cpp src/game/sead/file_device.cpp src/game/sead/frame_heap.cpp src/game/sead/framework.cpp src/game/sead/heap.cpp
     src/game/sead/list.cpp src/game/sead/method_tree.cpp src/game/sead/ptr_array.cpp src/game/sead/random.cpp
     src/game/sead/resource_mgr.cpp src/game/sead/archive_res.cpp src/game/sead/szs_decompressor.cpp src/game/common/lz_leaves.cpp src/game/sead/safe_string.cpp src/game/sead/task.cpp src/game/sead/task_mgr.cpp src/game/sead/task_scene.cpp src/game/sead/controller_mgr.cpp src/game/sead/controller_wrapper.cpp src/game/sead/mathf.cpp
     src/game/sead/thread.cpp src/game/common/state_mgr.cpp src/game/sound/music_machines.cpp

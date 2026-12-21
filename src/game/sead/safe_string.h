@@ -88,6 +88,27 @@ public:
         return length;
     }
 
+    // 0x00689928 (sead::BufferedSafeString::append): `length` characters of `src` (counted as calcLength does when
+    // negative) after this text, as many as leave room for a terminating zero; returns how many were added. Both
+    // strings' slot +0x08 is called first, so `src`'s last byte is made a zero too.
+    template <int32_t M>
+    int32_t append(FixedSafeString<M>& src, int32_t length) {
+        assureTermination();
+        const int32_t at = SafeString(buffer).calcLength();
+        if (length < 0) {
+            src.assureTermination();
+            length = SafeString(src.buffer).calcLength();
+        }
+        if (N - at <= length)
+            length = N - at - 1;
+        if (length <= 0)
+            return 0;
+        src.assureTermination();
+        std::memcpy(buffer + at, src.buffer, static_cast<std::size_t>(length));   // 0x0010E3C4
+        buffer[at + length] = '\0';
+        return length;
+    }
+
     char buffer[N];   // +0x0C
 };
 

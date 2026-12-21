@@ -2,9 +2,12 @@
 
 #include <cstring>
 
+#include "game/app/resource_root.h"
 #include "game/common/byaml_iter.h"
 #include "game/common/not_ported.h"
+#include "game/sead/frame_heap.h"
 #include "game/sead/heap.h"
+#include "game/sead/resource_mgr.h"
 
 namespace albw {
 namespace display {
@@ -63,7 +66,55 @@ void EnvColors::fill() {
             list(i)[k] = kValues[i];
 }
 
-void (*SceneEnv::sLoadColorSet)(SceneEnv* env) = [](SceneEnv*) { notPorted(0x001B8114); };
+// 0x0016A508
+void EnvColors::read(const ByamlIter& root) {
+    static const char* const kListKeys[4] = {"mat", "shd", "sdw", "damb"};   // 0x0070B908
+    fill();
+    ByamlIter it;
+    for (int i = 0; i < 4; ++i) {
+        if (!root.tryGetIterByKey(&it, kListKeys[i]))
+            continue;
+        for (int32_t k = 0; k < counts[i]; ++k) {
+            for (int32_t part = 0; part < 4; ++part) {
+                int32_t v;
+                if (!it.tryGetIntByIndex(&v, 4 * k + part))
+                    continue;
+                uint32_t& word = list(i)[k];   // the original's inlined bounds check (k < the count) always holds
+                const uint32_t shift = 8u * uint32_t(part);
+                word = (word & ~(0xFFu << shift)) | (uint32_t(uint8_t(v)) << shift);
+            }
+        }
+    }
+}
+
+// 0x001B8114
+void SceneEnv::loadColorSet() {
+    if (colorSet.buffer[0] == '\0')
+        return;
+    ResourceRoot* root = ResourceRoot::sInstance;
+    if (!root)
+        originalFaults(0x001B8150, "no resource root: its heap is read through null");
+    sead::FrameHeap* heap = sead::FrameHeap::create(0x2800, "tmp", root->currentHeap, -1, false);
+    sead::FixedSafeString<128> path;
+    path.copy(sead::SafeString("Byaml/ColorSet/"), -1);
+    path.append(colorSet, -1);
+    sead::ResourceLoadArg arg;
+    arg.path = sead::SafeString(path.cstr());
+    arg.heap = heap;
+    arg.heap2 = heap;
+    arg.alignment = 0x20;
+    arg.archiveName = "World";
+    arg.b34 = 7;
+    arg.b35 = 4;
+    arg.b36 = 0xF;
+    arg.b37 = 1;
+    arg.b38 = 1;
+    if (sead::NamedResource* file = root->load(arg))
+        colors.read(ByamlIter(file->data));
+    if (!heap)
+        originalFaults(0x001B8258, "no room for the color set's frame heap: its vtable is read through null");
+    heap->destroy();
+}
 
 // 0x001B8C78
 SceneEnv::SceneEnv(uint32_t address3ds_) : address3ds(address3ds_) {}
@@ -144,7 +195,7 @@ void SceneEnv::read(const ByamlIter& entry) {
     const char* text = nullptr;
     if (entry.tryGetStringByKey(&text, "clr")) {   // 0x0070BC98
         colorSet.copy(sead::SafeString(text), -1);
-        sLoadColorSet(this);
+        loadColorSet();
         changed = 1;
     }
 

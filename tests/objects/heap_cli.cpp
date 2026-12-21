@@ -1,4 +1,4 @@
-// Our side of the sead::ExpHeap and heap tree tests (tests/objects/heap_run.py has the protocol): one sequence of
+// Our side of the sead::ExpHeap, sead::FrameHeap and heap tree tests (tests/objects/heap_run.py has the protocol): one sequence of
 // operations per line, answered with each operation's result, the failed-allocation callbacks it made and the state
 // of every heap, the heap manager and the tests' disposers, ' ; ' between operations.
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <deque>
 #include <iostream>
+#include <map>
 #include <set>
 #include <sstream>
 #include <string>
@@ -14,10 +15,12 @@
 #include "../native/quiet_faults.h"
 #include "game/sdk/os_memory.h"
 #include "game/sead/exp_heap.h"
+#include "game/sead/frame_heap.h"
 
 namespace {
 
 using sead::ExpHeap;
+using sead::FrameHeap;
 using sead::Heap;
 using sead::HeapMgr;
 using sead::IDisposer;
@@ -37,10 +40,10 @@ struct TestDisposer : IDisposer {
 };
 
 struct HeapEntry {
-    ExpHeap* heap;
+    Heap* heap;
     bool alive;
     int host;         // the heap whose memory it lives in, -1 for none
-    char kind;        // R, C, Q, I, A
+    char kind;        // R, C, Q, I, A; Z a frame heap
     bool storageGone; // destroy() gave back a root's host memory
 };
 
@@ -56,6 +59,7 @@ struct Sequence {
     std::vector<BareEntry> bares;
     std::deque<bool> destroyed;             // per tests' disposer
     std::deque<sead::Arena> arenas;
+    std::map<std::pair<int, void*>, uint32_t> frameSizes;   // a frame heap's blocks: the size counted
     bool inited = false;
     bool device = false;
 };
@@ -135,7 +139,16 @@ std::string state(const Sequence& s) {
             out += "x | ";
             continue;
         }
-        const ExpHeap* h = e.heap;
+        if (e.kind == 'Z') {
+            const FrameHeap* h = static_cast<const FrameHeap*>(e.heap);
+            out += hex(h->start) + ":" + hex(h->size) + ":Z" + hex(h->head) + "," + hex(h->tail) + ":K" +
+                   hex(uint32_t(h->children.count)) + "," + addressList<Heap>(h->children) + ":D" +
+                   hex(uint32_t(h->disposers.count)) + "," + addressList<IDisposer>(h->disposers) + ":" +
+                   hex(addressOf(h->disposerHeap)) + ":" + hex(addressOf(h->cs.disposerHeap)) + ":" + hex(h->flag) +
+                   " | ";
+            continue;
+        }
+        const ExpHeap* h = static_cast<const ExpHeap*>(e.heap);
         out += hex(h->start) + ":" + hex(h->size) + ":" + hex(uint32_t(h->freeList.count)) + ":" +
                hex(uint32_t(h->useList.count)) + ":F" + blockList(h->freeList) + ":U" + blockList(h->useList) +
                ":K" + hex(uint32_t(h->children.count)) + "," + addressList<Heap>(h->children) + ":D" +
@@ -166,11 +179,22 @@ std::vector<long long> numbers(const std::string& text) {
     return out;
 }
 
-const sead::ExpHeapMemBlock* recordOf(const ExpHeap* h, void* p) {
-    for (const sead::ListNode* n = h->useList.front(); n != h->useList.end(); n = n->next)
-        if (static_cast<const sead::ExpHeapMemBlock*>(n)->dataAddress() == Heap::address3ds(p))
-            return static_cast<const sead::ExpHeapMemBlock*>(n);
-    return nullptr;
+// A block's size and offset: its ExpHeap record's, or for a frame heap the size the tests recorded.
+struct BlockSize {
+    uint32_t size;
+    uint32_t offset;
+};
+
+BlockSize blockSize(const Sequence& s, int h, void* p) {
+    if (s.heaps[size_t(h)].kind == 'Z')
+        return {s.frameSizes.at({h, p}), 0};
+    const ExpHeap* e = static_cast<const ExpHeap*>(s.heaps[size_t(h)].heap);
+    for (const sead::ListNode* n = e->useList.front(); n != e->useList.end(); n = n->next) {
+        const auto* b = static_cast<const sead::ExpHeapMemBlock*>(n);
+        if (b->dataAddress() == Heap::address3ds(p))
+            return {b->size, b->offset};
+    }
+    return {0, 0};
 }
 
 // What an operation destroys (heap_run.py's rule), from the heaps as they are before it.
@@ -254,7 +278,7 @@ void cleanUp(Sequence& s) {
         HeapEntry& e = s.heaps[i];
         if (e.alive)
             e.heap->destroy();
-        else if (e.kind != 'C' && !e.storageGone)
+        else if (e.kind != 'C' && e.kind != 'Z' && !e.storageGone)
             ::operator delete(static_cast<void*>(e.heap));
     }
     for (size_t i = 0; i < s.bares.size(); ++i) {
@@ -287,7 +311,7 @@ int main() {
             HeapMgr::sInstance = (cb || s.inited) ? &HeapMgr::sHeapMgr : nullptr;
             HeapMgr::sHeapMgr.allocFailedCallback = cb == 2 ? &callback : nullptr;
             std::string r;
-            ExpHeap* h = alive(s, a.empty() ? -1 : a[0]) ? s.heaps[size_t(a[0])].heap : nullptr;
+            Heap* h = alive(s, a.empty() ? -1 : a[0]) ? s.heaps[size_t(a[0])].heap : nullptr;
             auto pick = [&](long long k) -> long long {
                 std::vector<void*>& live = s.live[size_t(a[0])];
                 return live.empty() ? -1 : k % (long long)live.size();
@@ -299,15 +323,18 @@ int main() {
                     s.live.emplace_back();
                 }
                 r = n ? hex(n->start) : "0";
-            } else if (kind == 'C') {
+            } else if (kind == 'C' || kind == 'Z') {
                 if (a[1] >= (long long)s.heaps.size() || (a[1] >= 0 && !alive(s, a[1]))) {
                     r = "-";
                 } else {
-                    ExpHeap* parent = a[1] >= 0 ? s.heaps[size_t(a[1])].heap : nullptr;
+                    Heap* parent = a[1] >= 0 ? s.heaps[size_t(a[1])].heap : nullptr;
                     const std::string current = index(s, gThread.currentHeap);
-                    ExpHeap* n = ExpHeap::create(uint32_t(a[0]), "TestHeap", parent, int32_t(a[2]), a[3] != 0);
+                    Heap* n = kind == 'C'
+                                  ? static_cast<Heap*>(ExpHeap::create(uint32_t(a[0]), "TestHeap", parent,
+                                                                       int32_t(a[2]), a[3] != 0))
+                                  : FrameHeap::create(uint32_t(a[0]), "TestHeap", parent, int32_t(a[2]), a[3] != 0);
                     if (n) {
-                        s.heaps.push_back({n, true, a[1] >= 0 ? int(a[1]) : std::atoi(current.c_str()), 'C', false});
+                        s.heaps.push_back({n, true, a[1] >= 0 ? int(a[1]) : std::atoi(current.c_str()), kind, false});
                         s.live.emplace_back();
                     }
                     r = n ? hex(n->start) : "0";
@@ -326,9 +353,9 @@ int main() {
                 } else {
                     void* p = s.live[size_t(a[0])][size_t(i)];
                     const uint32_t data = Heap::address3ds(p);
-                    const sead::ExpHeapMemBlock* m = recordOf(h, p);
+                    const BlockSize m = blockSize(s, int(a[0]), p);
                     const char hk = s.heaps[size_t(a[0])].kind;
-                    if (m->size < (kind == 'Q' ? uint64_t(a[2]) : 0x10) ||
+                    if (m.size < (kind == 'Q' ? uint64_t(a[2]) : 0x10) ||
                         (kind == 'N' && a[2] == 2 &&
                          !(a[3] == 3 || !HeapMgr::sInstance || hk == 'R' || hk == 'I' || hk == 'A'))) {
                         r = "-";
@@ -451,15 +478,22 @@ int main() {
             } else if (kind == 'H') {
                 r = index(s, h->findContainHeap_(address(s, a[1], a[2])));
             } else if (kind == 'M') {
-                h->allocMode = uint8_t(a[1]);
-                r = ".";
+                if (s.heaps[size_t(a[0])].kind == 'Z') {
+                    r = "-";
+                } else {
+                    static_cast<ExpHeap*>(h)->allocMode = uint8_t(a[1]);
+                    r = ".";
+                }
             } else if (kind == 'F') {
                 h->flag = uint32_t(a[1]);
                 r = ".";
             } else if (kind == 'a') {
                 void* p = h->tryAlloc(uint32_t(a[1]), int32_t(a[2]), 8);
-                if (p)
+                if (p) {
                     s.live[size_t(a[0])].push_back(p);
+                    if (s.heaps[size_t(a[0])].kind == 'Z')
+                        s.frameSizes[{int(a[0]), p}] = ((a[1] < 4 ? 4u : uint32_t(a[1])) + 3) & ~3u;
+                }
                 r = hex(p ? Heap::address3ds(p) : 0);
             } else if (kind == 'f') {
                 if (a[1] < 0) {
@@ -482,12 +516,12 @@ int main() {
                     r = "-";
                 } else {
                     void* p = s.live[size_t(a[0])][size_t(i)];
-                    const sead::ExpHeapMemBlock* m = recordOf(h, p);
+                    const BlockSize m = blockSize(s, int(a[0]), p);
                     long long newSize;
                     if (kind == 'b') {
-                        newSize = m->size > a[2] ? m->size - a[2] : 0;
+                        newSize = m.size > a[2] ? m.size - a[2] : 0;
                     } else {
-                        const long long have = (long long)m->offset + m->size;
+                        const long long have = (long long)m.offset + m.size;
                         if (a[2] == -1)
                             newSize = (have == 0 || have >= 0x10) ? 0 : -1;
                         else
@@ -500,7 +534,7 @@ int main() {
                         r = hex(q ? Heap::address3ds(q) : 0);
                     }
                 }
-            } else if (kind == 'x' && h->size < 0xA8) {
+            } else if (kind == 'x' && s.heaps[size_t(a[0])].kind != 'Z' && h->size < 0xA8) {
                 r = "-";
             } else if (kind == 'x') {
                 std::set<int> deadH, deadB;
@@ -516,7 +550,15 @@ int main() {
             } else if (kind == 'i') {
                 r = hex(h->isInclude(uint32_t(a[1])) ? 1 : 0);
             } else if (kind == 'j') {
-                r = hex(h->adjust());
+                // heap_run.py's adjust_overwrites
+                const HeapEntry& e = s.heaps[size_t(a[0])];
+                bool overwrites = false;
+                if (e.kind == 'Z' && h->direction != 1 && h->start == static_cast<FrameHeap*>(h)->head &&
+                    s.heaps[size_t(e.host)].kind != 'Z') {
+                    const uint32_t front = static_cast<FrameHeap*>(h)->tail - h->start;
+                    overwrites = blockSize(s, e.host, h).size != h->size || (0 < front && front < 0x10);
+                }
+                r = overwrites ? "-" : hex(h->adjust());
             } else {
                 std::fprintf(stderr, "an operation the tests do not know: %s\n", word.c_str());
                 return 2;
