@@ -112,18 +112,20 @@ void ModelAnimator::setUp(int32_t tracks, int32_t frames, ModelInstance* instanc
     uint8_t* const block = static_cast<uint8_t*>(heap->tryAlloc(size, 4, size));   // the heap's slot +0x18
     slotBlock = block;
     slotBlockSize = block ? size : 0;
-    // The slots' arrays one after another from the block's address, each from the next word; with no block they
-    // start at address 0, so only the first array the original writes is null.
-    uintptr_t cursor = reinterpret_cast<uintptr_t>(block);
+    // The slots' arrays one after another from the block's start, each from the next word; with no block they
+    // start at address 0, so only the first array the original writes is null. The block is 4-aligned (tryAlloc's
+    // alignment), so aligning the offset aligns the address as the original does.
+    uint32_t off = 0;
     auto next = [&](uint32_t bytes) -> uint8_t* {
         if (!bytes)
             return nullptr;
-        const uintptr_t p = (cursor + 3) & ~uintptr_t(3);
-        cursor = p + bytes;
+        off = (off + 3) & ~3u;
+        const uint32_t p = off;
+        off += bytes;
         // FIX (A): with no block the original writes the later arrays at small addresses the PC has nothing of.
         if (!block && p)
             originalFaults(0x0016A154, "no room for an animator's slots: arrays written at small addresses");
-        return reinterpret_cast<uint8_t*>(p);
+        return block ? block + p : nullptr;
     };
     for (int32_t k = 0; k < slotCount; ++k) {
         uint16_t* const t = reinterpret_cast<uint16_t*>(next(targetBytes));
