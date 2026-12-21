@@ -44,6 +44,26 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
                      side the static initializer of the shapes' names, 0x005CDBA8, run first): the singleton's and
                      its four draw items' blocks, its two words (0x0070BCD0), and of its two plane instances what the
                      set-up gives them: their layer, flags, first material's flags and each mesh's key, layer and +0x89
+  'rbuf'             the screen buffer holder made (0x002C3034 with no heap) with the task's heap current: its block,
+                     its command list's copy, its two words and the statics beside them (0x0070BBD8 to 0x0070BBF7) and
+                     the VRAM cursors
+  'rmsg'             the message manager made (0x004AE0E0 with no heap) with the task's heap current: its block, the
+                     project's object, its LibMessageStudio project and section table, its colors (with their count's
+                     cookie), styles and attributes; the flow files' list and each one's name; both trees' nodes;
+                     each message file's object, its LibMessageStudio message and section table; its two words
+                     (0x0070D7D0)
+  'rpset hex'        a made-up message project file (the bytes) and a project's object as 0x004ADEDC makes it, both
+                     from the task's heap: their addresses
+  'rtset hex'        a made-up message file and a message file's object as 0x004AF390 makes it, the same way
+  'rproj h'          0x00490724 on the project's object and file, with the task's heap (h 1) or none, the task's heap
+                     current: what 'rmsg' compares of a project, the object's block whole
+  'rtxt h'           0x00490988 on the message file's object and file, the same way: the object's block whole, its
+                     LibMessageStudio message and section table
+  'rtree n k'        a tree map (0x14 bytes) with n nodes from the task's heap, its nodes as the message manager's
+                     (k 0 the flow entries', 1 the message files'), made as 0x004AE81C makes them inline
+  'rput key value'   the key and value put in it as 0x004AE81C puts them inline (0x00687F18 to insert, 0x0069149C to
+                     find in a full one): the tree's count, most, free head and root, and each node (its key, value,
+                     colour and children while in use, the next free one while free)
   'rreset h'         0x00232CA8 on it, with the task's heap (h 1) or none: the singleton's block, every byte written
                      since 'rhold' marked
   'rtab n'           the manager's uniform table made as 0x00505094 makes it (n words from the current heap, 0x0010CEE0)
@@ -141,7 +161,8 @@ import startup_sound
 OPS = ('rtask', 'rprep', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
        'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn',
-       'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui')
+       'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui',
+       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput')
 SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
 TAIL, TAIL_END = 0x00133378, 0x001333EC
 CFG_INIT, CFG_READ, CFG_END = 0x0010140C, 0x00108630, 0x001024E0
@@ -174,6 +195,12 @@ GAME_UI, MAKE_GAME_UI = 0x0070B800, 0x0012DF9C
 ACTOR_NAMES_INIT, ACTOR_NAMES, ACTOR_MODELS = 0x005D0FF8, 0x00729028, 0x00707C80
 ACTOR_GROUPS, ACTOR_COUNTS = 0x00693A60, 0x00693CE0
 SHADOWS, MAKE_SHADOWS = 0x0070BCD0, 0x001B8DCC
+SCREEN_BUFFER, MAKE_SCREEN_BUFFER = 0x0070BBD8, 0x002C3034
+MESSAGES, MAKE_MESSAGES = 0x0070D7D0, 0x004AE0E0
+READ_PROJECT, READ_TEXT = 0x00490724, 0x00490988
+PROJECT_VTABLE, TEXT_VTABLE = 0x006F5920, 0x006F4F10
+TREE_INSERT, TREE_FIND, NODE_VTABLES, SAFE_STRING = 0x00687F18, 0x0069149C, (0x006F4F5C, 0x006F4F48), 0x006F5988
+FRAME_HEAP_VTABLE = 0x006F7D40
 SHAPES_INIT, SHAPE_NAMES, SHAPES_INIT_WORDS = 0x005CDBA8, 0x0074F7E8, 0x0070BCE0
 PROFILES, MAKE_PROFILE, LOAD_GROUP, LOAD_MODELS = 0x00727C28, 0x0019B51C, 0x002610A0, 0x0019B064
 INIT_TABLE, INIT_TABLE_END = 0x006FD2C0, 0x006FE5F8   # the static initializers, each entry its address plus its word
@@ -326,8 +353,10 @@ class RenderOps:
         return self.orig.u32(self.orig.u32(FRAMEWORK) + 0x1C)
 
     def _used(self):
-        return {b for h in startup_sound.heaps(self.orig.u32, self.roots)
-                for b in block_compare.used_blocks(self.orig.u32, h)}
+        # the ExpHeaps' blocks: a frame heap (the message manager's, vtable 0x006F7D40) keeps no list of them
+        u = self.orig.u32
+        return {b for h in startup_sound.heaps(u, self.roots) if u(h) != FRAME_HEAP_VTABLE
+                for b in block_compare.used_blocks(u, h)}
 
     def _filter_pieces(self, f):
         """What 'rfset' compares (the op's text above), as (address, size) pieces."""
@@ -365,6 +394,102 @@ class RenderOps:
             states = u(inst + 0x20)
             if states:
                 pieces += [(u(states) + 0x154 * i, 2) for i in range(u(states + 4))]
+        return pieces
+
+    def _message_pieces(self, s):
+        """What 'rmsg' compares (the op's text above), as (address, size) pieces."""
+        u = self.orig.u32
+        pieces = [(s, 0x68)]
+
+        p = u(s + 0x18)
+        if p:
+            pieces.append((p, 0x24))
+            pieces += self._project_pieces(p)
+        files, n = u(s + 0x20), u(s + 0x1C)
+        if files:
+            pieces.append((files, 8 * n))
+            for i in range(n):
+                e = u(files + 8 * i)
+                if e:
+                    pieces.append((e, 0xC))
+                    if u(e + 4):
+                        pieces.append((u(e + 4), u(e + 8)))
+        for tree, texts in ((s + 0x24, False), (s + 0x38, True)):
+            nodes, most = u(tree + 8), u(tree + 0x10)
+            if not nodes:
+                continue
+            pieces.append((nodes, 0x54 * most))
+            if not texts:
+                continue
+            seen, todo = set(), [u(tree)]
+            while todo:   # the nodes in the tree, from its root
+                node = todo.pop()
+                if not node or node in seen:
+                    continue
+                seen.add(node)
+                todo += [u(node + 4), u(node + 8)]
+                t = u(node + 0x18)
+                if t:
+                    pieces.append((t, 0x10))
+                    pieces += self._lms_pieces(u(t + 8), 0x20)
+        return pieces
+
+    def _put(self, key, value):
+        """'rput': the inline put of 0x004AE81C (0x004AECAC to 0x004AEDFC), its calls the original's."""
+        o = self.orig
+        u = o.u32
+        m, vtable = self.tree
+        text = o.call(NEW_IN, [len(key) + 1 + 8, self.heap, 4])
+        o.o.write(text, struct.pack('<II', SAFE_STRING, text + 8) + key.encode() + b'\0')
+        signed = lambda v: v - (1 << 32) if v & 0x80000000 else v
+        if signed(u(m + 0x10)) <= signed(u(m + 0xC)):
+            node = self._in_heap(lambda: o.call(TREE_FIND, [m, u(m), text]))[0]
+            if node:
+                o.put(node + 0x18, value)
+        else:
+            x = u(m + 4)
+            if x:
+                o.put(m + 4, u(x))
+                length = min(len(key), 0x30)
+                o.o.write(x, struct.pack('<3IB3x4I', vtable, 0, 0, 1, SAFE_STRING, x + 0x20, value, m))
+                o.o.write(x + 0x20, key.encode()[:length] + b'\0')
+                o.o.write(x + 0x50, b'\0')
+            o.put(m + 0xC, u(m + 0xC) + 1)
+            root = self._in_heap(lambda: o.call(TREE_INSERT, [m, u(m), x]))[0]
+            o.put(m, root)
+            o.o.write(root + 0xC, b'\0')
+        nodes, most = u(m + 8), signed(u(m + 0x10))
+        at = lambda n: str((n - nodes) // 0x54) if n else '-1'
+        out = '%d,%d,%s,%s' % (signed(u(m + 0xC)), most, at(u(m + 4)), at(u(m)))
+        for i in range(max(most, 0)):
+            n = nodes + 0x54 * i
+            out += ';%d:' % i
+            if u(n) != vtable:
+                out += 'free>' + at(u(n))
+                continue
+            key_at = u(n + 0x14)
+            k = o.o.read(key_at, 0x31).split(b'\0')[0].decode('latin-1')
+            out += '%s:%x:%d:%s:%s' % (k, u(n + 0x18), o.u8(n + 0xC), at(u(n + 4)), at(u(n + 8)))
+        return out
+
+    def _lms_pieces(self, at, size):
+        """A LibMessageStudio object of `size` bytes at `at` (none for 0) and its section table."""
+        u = self.orig.u32
+        if not at:
+            return []
+        n = struct.unpack('<H', self.orig.o.read(at + 0xA, 2))[0]
+        return [(at, size)] + ([(u(at + 0xC), 0x10 * n)] if u(at + 0xC) else [])
+
+    def _project_pieces(self, p):
+        """What a message project's object (at `p`) holds: its library object, its colors (from their cookie), styles
+        and attributes."""
+        u = self.orig.u32
+        pieces = self._lms_pieces(u(p + 4), 0x40)
+        if u(p + 0xC):
+            pieces.append((u(p + 0xC) - 8, 8 + 4 * u(p + 8)))
+        for at, n, size in ((u(p + 0x14), u(p + 0x10), 0x10), (u(p + 0x1C), u(p + 0x18), 8)):
+            if at:
+                pieces.append((at, size * n))
         return pieces
 
     def _whole(self, pieces):
@@ -600,6 +725,64 @@ class RenderOps:
             o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
                                         self._whole([(SHADOWS, 8)])) if x)
             return answer, [], False
+        if kind == 'rbuf':
+            had = o.u32(SCREEN_BUFFER)
+            got, made = self._in_heap(lambda: o.call(MAKE_SCREEN_BUFFER, [0]))
+            s = o.u32(SCREEN_BUFFER)
+            pieces = []
+            if s and not had:
+                pieces.append((s, 0x28))
+                if o.u32(s + 0x20):
+                    pieces.append((o.u32(s + 0x20), 4 * o.u32(s + 0x24)))
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
+                                        self._whole([(SCREEN_BUFFER, 0x20)] + self._cursors())) if x)
+            return '%x' % got, [], False
+        if kind in ('rpset', 'rtset'):
+            blob = bytes.fromhex(words[0])
+            project = kind == 'rpset'
+            obj = o.call(NEW_IN, [0x24 if project else 0x10, self.heap, 4])
+            at = o.call(NEW_IN, [len(blob), self.heap, 4])
+            if at:
+                o.o.write(at, blob)
+            if obj:   # as 0x004ADEDC and 0x004AF390 make them
+                o.o.write(obj, struct.pack('<I', PROJECT_VTABLE) + bytes(0x20) if project
+                          else struct.pack('<4I', 0, TEXT_VTABLE, 0, 0))
+            self.made_up = (obj, at)
+            return '%x,%x' % (obj, at), [], False
+        if kind in ('rproj', 'rtxt'):
+            obj, at = self.made_up
+            heap = self.heap if int(words[0], 16) else 0
+            if kind == 'rproj':
+                got, _ = self._in_heap(lambda: o.call(READ_PROJECT, [obj, at, heap]))
+                pieces, size = self._project_pieces(obj), 0x24
+            else:
+                o.put(obj, at)   # as 0x004AF2A0 sets it
+                got, _ = self._in_heap(lambda: o.call(READ_TEXT, [obj + 4, at, heap]))
+                pieces, size = self._lms_pieces(o.u32(obj + 8), 0x20), 0x10
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
+                                        self._whole([(obj, size)])) if x)
+            return '%x' % got, [], False
+        if kind == 'rtree':
+            n, k = int(words[0], 16), int(words[1], 16)
+            m = o.call(NEW_IN, [0x14, self.heap, 4])
+            nodes = o.call(NEW_IN, [0x54 * n, self.heap, 4]) if n else 0
+            for i in range(n if nodes else 0):   # each free node naming the next
+                o.o.write(nodes + 0x54 * i, struct.pack('<I', nodes + 0x54 * (i + 1) if i + 1 < n else 0))
+            o.o.write(m, struct.pack('<5I', 0, nodes, nodes, 0, n if nodes else 0))
+            self.tree = (m, NODE_VTABLES[k])
+            return '-', [], False
+        if kind == 'rput':
+            return self._put(words[0], int(words[1], 16)), [], False
+        if kind == 'rmsg':
+            had = o.u32(MESSAGES)
+            got, made = self._in_heap(lambda: o.call(MAKE_MESSAGES, [0], budget=PREPARE_BUDGET))
+            s = o.u32(MESSAGES)
+            pieces = []
+            if s and not had:
+                pieces = self._message_pieces(s)
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
+                                        self._whole([(MESSAGES, 8)])) if x)
+            return '%x' % got, [], False
         if kind == 'rload':
             i, a, h = (int(w, 16) for w in words)
             p = o.u32(PROFILES + 4 * i)

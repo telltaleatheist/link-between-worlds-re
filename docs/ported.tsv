@@ -4207,7 +4207,7 @@ address	status	ported_where	reaching_tests	story	note
 003E6A04	full	src/game/graphics/font_rect_drawer.cpp albw::font::CommandBuffer::append	startup_layout	ALBW-274	
 003E6A5C	full	src/game/graphics/font_rect_drawer.cpp albw::font::CommandBuffer::align	startup_layout	ALBW-274	
 00689578	full	src/game/sead/safe_string.h sead::FormatFixedSafeString<128>	startup_layout	ALBW-274	the formatting constructor at N = 128
-00111A20	full	src/game/sead/safe_string.h sead::FormatFixedSafeString::vformat	startup_layout	ALBW-274	the C runtime's vsnprintf is the host's (FIX (A))
+00111A20	full	src/game/sead/safe_string.h sead::FormatFixedSafeString::vformat	startup_layout,startup_messages	ALBW-274	the host's vsnprintf (FIX (A)), the last byte made 0 on an error or a text that does not fit
 005A123C	full	src/game/common/object_0070b898.cpp albw::kLayoutArchives, Object70B898::sWords8A0, sWords8A8	startup_layout	ALBW-274	a static initializer: the names and words as data; its destructor's registration (0x005902C0) is not needed
 0013B418	full	src/game/graphics/font_holder.cpp FontHolder::createInstance	startup_e_singletons	ALBW-273	
 0013B47C	full	src/game/graphics/font_holder.cpp FontHolder::deleteSingleton_		ALBW-273	the disposer's destructor past its check; no test lets the holder go
@@ -4250,3 +4250,51 @@ address	status	ported_where	reaching_tests	story	note
 0012C9C4	full	src/game/common/object_0070b800.h albw::UiNode	startup_game_ui	ALBW-281	by hand from the disassembly
 00231EE4	full	src/game/common/object_0070b800.cpp albw::ScreenCapture::ScreenCapture	startup_game_ui	ALBW-281	by hand from the disassembly; the table at 0x0069C488 as pointers to members (virtual ones for Sleep's and Ready's)
 0065EDC8	partial	src/game/common/state_mgr.h albw::StateMgr::changeState (the screen capture's)	startup_game_ui	ALBW-281	ported whole as the template; checked here only from no state, with no logger and a virtual enter handler (the waivers in the test)
+002C3034	full	src/game/graphics/holder_2c3034.cpp Holder2C3034::createInstance	startup_messages	ALBW-272	
+002C3304	full	src/game/graphics/holder_2c3034.cpp Holder2C3034::Holder2C3034	startup_messages	ALBW-272	no graphics allocator or no room for the copy stops (FIX (A), docs/fixes.md)
+002C30B4	full	src/game/graphics/holder_2c3034.cpp Holder2C3034::deleteSingleton_ (the singleton disposer's destructor)	startup_messages	ALBW-272	never called here; preserved
+003CB2E0	full	src/game/graphics/state_commands.cpp fixedCommands	startup_messages	ALBW-272	enters 0x003CB2EC, the same code as 0x003CD000, with the value 3
+005CDB6C	full	src/game/graphics/holder_2c3034.cpp Holder2C3034::sWords, sWords2, sWidth, sHeight	startup_messages	ALBW-272	the static initializer: its six words are the statics' initial values
+004AE0E0	full	src/game/message/msg_mgr.cpp MsgMgr::createInstance	startup_messages	ALBW-272	
+004AE7E8	full	src/game/message/msg_mgr.cpp MsgMgr::deleteSingleton_ (the singleton disposer's destructor)	startup_messages	ALBW-272	never called here; preserved
+004AF18C	full	src/game/message/msg_mgr.cpp MsgMgr::MsgMgr	startup_messages	ALBW-272	no room for its frame heap stops (FIX (A), docs/fixes.md)
+004ADEDC	full	src/game/message/msg_mgr.cpp MsgMgr::readProject	startup_messages	ALBW-272	no file or no room for the object stops (FIX (A))
+004AE144	full	src/game/message/msg_mgr.cpp MsgMgr::readTexts and src/game/sead/str_tree_map.h sead::StrTreeMap::put (inlined)	startup_messages	ALBW-272	no Message.byaml or no room for a file's object stops (FIX (A))
+004AE81C	full	src/game/message/msg_mgr.cpp MsgMgr::readFlowChart and src/game/sead/str_tree_map.h sead::StrTreeMap::put (inlined)	startup_messages	ALBW-272	no FlowChart.byaml, no room for a name or the list, or a name left null stops (FIX (A))
+00490724	full	src/game/message/msg_mgr.cpp MsgProject::load	startup_messages	ALBW-272	
+00490974	full	src/game/message/msg_mgr.cpp projectAlloc	startup_messages	ALBW-272	the project's allocator
+00490970	full	src/game/message/msg_mgr.cpp freeBlock	startup_messages	ALBW-272	the project's free: never called here (nothing closes the project); preserved
+004AF2A0	full	src/game/message/msg_mgr.cpp MsgText::load	startup_messages	ALBW-272	no engine singleton or no file stops (FIX (A))
+00490988	full	src/game/message/msg_mgr.cpp MsgText::read	startup_messages	ALBW-272	
+00490A04	full	src/game/message/msg_mgr.cpp textAlloc	startup_messages	ALBW-272	the message's allocator
+00490A00	full	src/game/message/msg_mgr.cpp freeBlock	startup_messages	ALBW-272	the message's free
+004AF390	full	src/game/message/msg_mgr.h MsgText (its member initializers)	startup_messages	ALBW-272	the object's constructor
+004AF3B0	full	src/game/message/msg_mgr.cpp MsgMgr::readTexts	startup_messages	ALBW-272	the message file object's destructor, called only when 0x004AF2A0 answers 0, which it never does: folded away
+00687F18	full	src/game/sead/str_tree_map.h sead::StrTreeMap::insert	startup_messages	ALBW-272	
+0069149C	full	src/game/sead/str_tree_map.h sead::StrTreeMap::find	startup_messages	ALBW-272	
+0069190C	full	src/game/sead/str_tree_map.cpp sead::compareKeys	startup_messages	ALBW-272	
+00687508	full	src/game/sead/str_tree_map.h sead::StrTreeMap::Node::giveBack	startup_messages	ALBW-272	the message tree's nodes' slot +0x08
+00687528	full	src/game/sead/str_tree_map.h sead::StrTreeMap::Node::giveBack	startup_messages	ALBW-272	the flow tree's nodes' slot +0x08, the same code
+00689794	full	src/game/sead/safe_string.h sead::FormatFixedSafeString<64>	startup_messages	ALBW-272	the formatting constructor at N = 64 (vsnprintf for 0x00111A20)
+001164A8	full	src/game/message/msg_mgr.cpp MsgMgr::readFlowChart (std::memset)	startup_messages	ALBW-272	the C runtime's memset; its one use here fills with 0
+0011F054	full	src/game/message/lms.cpp lms::setAllocator	startup_messages	ALBW-272	
+0011F1D8	full	src/game/message/lms.cpp lms::alloc	startup_messages	ALBW-272	
+0011F188	full	src/game/message/lms.cpp lms::free	startup_messages	ALBW-272	
+0011F064	full	src/game/message/lms.cpp lms::readHeader	startup_messages	ALBW-272	no room for the section table stops (FIX (A))
+0011F2BC	full	src/game/message/lms.cpp lms::findSection	startup_messages	ALBW-272	
+0011F1E8	full	src/game/message/lms.cpp sameChars	startup_messages	ALBW-272	
+0011EED0	full	src/game/message/lms.cpp lms::initProject	startup_messages	ALBW-272	no room for the object stops (FIX (A))
+0011EE2C	full	src/game/message/lms.cpp lms::initMessage	startup_messages	ALBW-272	no room for the object stops (FIX (A))
+0011E674	full	src/game/message/lms.cpp lms::close	startup_messages	ALBW-272	
+0011EC80	full	src/game/message/lms.cpp lms::textCount	startup_messages	ALBW-272	
+0011E824	full	src/game/message/lms.cpp lms::colorCount	startup_messages	ALBW-272	
+0011E7CC	full	src/game/message/lms.cpp lms::color	startup_messages	ALBW-272	
+0011E694	full	src/game/message/lms.cpp lms::attributeCount	startup_messages	ALBW-272	
+0011E6EC	full	src/game/message/lms.cpp lms::attributeType	startup_messages	ALBW-272	
+0011E6B0	full	src/game/message/lms.cpp lms::attributeOffset	startup_messages	ALBW-272	
+0011EB24	full	src/game/message/lms.cpp lms::styleCount	startup_messages	ALBW-272	
+0011EAE8	full	src/game/message/lms.cpp lms::styleWord00	startup_messages	ALBW-272	
+0011EA68	full	src/game/message/lms.cpp lms::styleWord04	startup_messages	ALBW-272	
+0011E9A4	full	src/game/message/lms.cpp lms::styleWord08	startup_messages	ALBW-272	
+0011E728	full	src/game/message/lms.cpp lms::styleWord0C	startup_messages	ALBW-272	
+0011E87C	full	src/game/message/lms.cpp lms::sourceCount	startup_messages	ALBW-272	

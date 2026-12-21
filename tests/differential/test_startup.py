@@ -3882,3 +3882,179 @@ def root_enter(c):
              (NORMAL, ACTORS_BASE + ['saudion', 'sactors']),                      # the manager's player null
              (NORMAL, ACTORS_BASE + ['ssysn 34', 'sactors'], 'fault@491134')]     # no listener
     startup_run.run(c, 'startup_root_enter', cases, waive=ENTER_WAIVE, functions=ENTER_FUNCTIONS)
+
+
+MESSAGE_FUNCTIONS = [(0x002C3034, 100), (0x004AE0E0, 100), (0x002C3304, 408), (0x004AF18C, 276), (0x003CB2E0, 12), (0x004ADEDC, 264), (0x004AE144, 924), (0x004AE81C, 2020), (0x00490724, 588), (0x004AF2A0, 240), (0x004AF390, 32), (0x004AF3B0, 20), (0x00687F18, 460), (0x00689794, 108), (0x0069149C, 196), (0x001164A8, 28), (0x0011E694, 28), (0x0011E6B0, 60), (0x0011E6EC, 60), (0x0011E728, 72), (0x0011E7CC, 88), (0x0011E824, 28), (0x0011E87C, 28), (0x0011E9A4, 72), (0x0011EA68, 60), (0x0011EAE8, 60), (0x0011EB24, 28), (0x0011EED0, 388), (0x0011F054, 16), (0x00490988, 120), (0x0069190C, 204), (0x00111A20, 68), (0x0011F064, 260), (0x0011F1D8, 16), (0x0011F2BC, 104), (0x0011E674, 32), (0x0011EC80, 28), (0x0011EE2C, 164), (0x0011F1E8, 144), (0x0011F188, 16), (0x00490970, 4), (0x00490974, 16), (0x00490A00, 4), (0x00490A04, 16), (0x00687508, 32), (0x00687528, 32), (0x0049EE00, 28), (0x004AF178, 20)]
+# The room the message manager's frame heap is left (its data, past its own 0x7C bytes; 'rfill' gives it that plus
+# 0xF4) and where it runs out, measured on the player's files: the project's object (0x24), its library object, its
+# section table, its colors, its styles; the message files' nodes; the sixth message file's object, its library
+# object and its section table; the flow chart's file list, two places in its names, and its entries' nodes.
+MESSAGE_ROOM = (0x20, 0x30, 0x100, 0x140, 0xA84, 0x2396, 0x3560, 0x3578, 0x3598, 0x5B60, 0x5F00, 0x5F06, 0xC004)
+MSG_FILES = ("the player's Message.byaml and FlowChart.byaml: every key there, every list longer than one, every "
+    'entry a string (or a name and a number), every name under 0x30 characters (so under 0x40000), and '
+    'every Load/Boot name in the file list')
+MSG_POOLS = "literal pools and texts inside the functions' ranges"
+MSG_GETTERS = ("0x00490724 asks LibMessageStudio's getters for a place only below the count it just read from the "
+    'same section, so a missing section, a place past the count and a null place never reach them')
+MSG_FOUR = '0x0011F2BC compares every section type as four letters: an odd or empty count never occurs'
+MSG_FORMAT = "every formatted path fits its 64 bytes and the host's vsnprintf reports no error"
+MSG_PAD = "the holder's command list is the same length every time: one padding"
+MSG_NEVER_FREED = 'nothing in the start-up closes the message project, so its free never runs'
+MSG_NO_FRAME_HEAP = ("the constructor's heap is put back unless there was no frame heap, which faults first at 0x004AF268")
+MSG_LOADED = "0x004AF2A0 always answers 1: the message file's object is never deleted (0x004AF3B0 is its destructor)"
+MSG_FIRST_FAULT = ("with no room for a message file's object the original faults in 0x004AF2A0 (0x004AF364) before its "
+    'null test')
+MSG_TREE_RULES = ("the trees' own rules: below its most a tree always has a free node, a tree is full only with "
+                  "every name in or with no nodes (so the start-up's find never finds), a new node is never already "
+                  'in the tree, the colours flip only on a black node with two red children, and the compare is '
+                  'always given 0x40000 and two different texts shorter than that')
+MSG_SIZES = "a flow file's name's size is its length plus one: never 0 or less, never at most its length"
+MSG_COPIES = "the file list holds copies of the names, never the Load/Boot list's own text"
+MESSAGE_WAIVE = (_w(MSG_FILES, (0x004AE200, 'held'), (0x004AE218, 'held'), (0x004AE244, 'failed'), (0x004AE248,
+                 'failed'), (0x004AE250, 'held'), (0x004AE280, 'held'), (0x004AE2A8, 'held'), (0x004AE3F0, 'failed'),
+                 (0x004AE3F4, 'run'), (0x004AE3FC, 'failed'), (0x004AE400, 'run'), (0x004AE410, 'held'), (0x004AE8F4,
+                 'held'), (0x004AE90C, 'held'), (0x004AE954, 'held'), (0x004AE97C, 'held'), (0x004AE9DC, 'failed'),
+                 (0x004AE9E0, 'run'), (0x004AE9E8, 'failed'), (0x004AE9EC, 'run'), (0x004AEA4C, 'failed'),
+                 (0x004AEA50, 'run'), (0x004AEA58, 'failed'), (0x004AEA5C, 'run'), (0x004AEAC8, 'failed'),
+                 (0x004AEACC, 'run'), (0x004AEAD4, 'failed'), (0x004AEAD8, 'run'), (0x004AEB5C, 'held'), (0x004AEB74,
+                 'held'), (0x004AEBAC, 'failed'), (0x004AEBB4, 'failed'), (0x004AEBB8, 'held'), (0x004AEBE8,
+                 'failed'), (0x004AEBF0, 'held'), (0x004AEC14, 'held'), (0x004AEC88, 'held'), (0x004AECA8, 'held'),
+                 (0x004AED64, 'failed'), (0x004AED68, 'run'), (0x004AED70, 'failed'), (0x004AED74, 'run'),
+                 (0x004AED84, 'held'), (0x004AEE3C, 'held'), (0x004AEE54, 'held'), (0x004AEE78, 'held'), (0x004AEFB0,
+                 'failed'), (0x004AEFBC, 'failed'), (0x004AEF40, 'held'))
+                 + _w(MSG_POOLS, (0x004AE4B4, 'run'), (0x004AE4B8, 'run'), (0x004AE4BC, 'run'), (0x004AE4C0, 'run'),
+                 (0x004AE4C4, 'run'), (0x004AE4CC, 'run'), (0x004AE4D0, 'run'), (0x004AE4D8, 'run'), (0x004AE4DC,
+                 'run'), (0x004AEC2C, 'run'), (0x004AEC30, 'run'), (0x004AEC34, 'run'), (0x004AEC38, 'run'),
+                 (0x004AEC3C, 'run'), (0x004AEC40, 'run'), (0x004AEC48, 'run'), (0x004AEC4C, 'run'), (0x004AEC50,
+                 'run'), (0x004AEC54, 'run'), (0x004AEC64, 'run'), (0x004AEC68, 'run'), (0x004AEFE8, 'run'),
+                 (0x004AEFEC, 'run'), (0x004AEFF0, 'run'), (0x004AEFF4, 'run'), (0x004AF380, 'run'), (0x004AF384,
+                 'run'), (0x0011EFE8, 'run'), (0x0011EFEC, 'run'), (0x0011EFF0, 'run'), (0x0011EFF4, 'run'),
+                 (0x0011EFF8, 'run'), (0x0011EFFC, 'run'), (0x0011F000, 'run'), (0x0011F004, 'run'), (0x0011F008,
+                 'run'), (0x0011F00C, 'run'), (0x0011F010, 'run'), (0x0011F014, 'run'), (0x0011F018, 'run'),
+                 (0x0011F01C, 'run'), (0x0011F020, 'run'), (0x0011F024, 'run'), (0x0011F028, 'run'), (0x0011F02C,
+                 'run'), (0x0011F030, 'run'), (0x0011F034, 'run'), (0x0011F038, 'run'), (0x0011F03C, 'run'),
+                 (0x0011F040, 'run'), (0x0011F044, 'run'), (0x0011F048, 'run'), (0x0011F04C, 'run'), (0x0011F050,
+                 'run'), (0x0011EEA4, 'run'), (0x0011EEA8, 'run'), (0x0011EEAC, 'run'), (0x0011EEB0, 'run'),
+                 (0x0011EEB4, 'run'), (0x0011EEB8, 'run'), (0x0011EEBC, 'run'), (0x0011EEC0, 'run'), (0x0011EEC4,
+                 'run'), (0x0011EEC8, 'run'), (0x0011EECC, 'run'))
+                 + _w(MSG_GETTERS, (0x0011E6B8, 'held'), (0x0011E6CC, 'held'), (0x0011E6DC, 'failed'), (0x0011E6E0,
+                 'failed'), (0x0011E6E4, 'run'), (0x0011E6F4, 'held'), (0x0011E708, 'held'), (0x0011E718, 'failed'),
+                 (0x0011E71C, 'failed'), (0x0011E720, 'run'), (0x0011E730, 'held'), (0x0011E744, 'held'), (0x0011E754,
+                 'held'), (0x0011E768, 'run'), (0x0011E76C, 'run'), (0x0011E7D4, 'held'), (0x0011E7D8, 'held'),
+                 (0x0011E7EC, 'held'), (0x0011E7F0, 'held'), (0x0011E9AC, 'held'), (0x0011E9C0, 'held'), (0x0011E9D0,
+                 'held'), (0x0011E9E4, 'run'), (0x0011E9E8, 'run'), (0x0011EA70, 'held'), (0x0011EA84, 'held'),
+                 (0x0011EA94, 'failed'), (0x0011EA98, 'failed'), (0x0011EA9C, 'run'), (0x0011EAF0, 'held'),
+                 (0x0011EB04, 'held'), (0x0011EB14, 'failed'), (0x0011EB18, 'failed'), (0x0011EB1C, 'run'))
+                 + _w(MSG_FOUR, (0x0011F1EC, 'held'), (0x0011F1F4, 'held'), (0x0011F204, 'failed'), (0x0011F208,
+                 'run'), (0x0011F20C, 'run'), (0x0011F210, 'run'), (0x0011F214, 'run'), (0x0011F218, 'run'),
+                 (0x0011F21C, 'run'), (0x0011F220, 'run'), (0x0011F228, 'held'))
+                 + _w(MSG_FORMAT, (0x00111A44, 'held'), (0x00111A4C, 'failed'), (0x00111A50, 'run'), (0x00111A54,
+                 'run'), (0x00111A58, 'run'), (0x00111A5C, 'run'))
+                 + _w(MSG_PAD, (0x002C33FC, 'held'), (0x002C3410, 'held'), (0x002C341C, 'held'), (0x002C3424, 'held'),
+                 (0x002C3434, 'held'))
+                 + _w(MSG_NEVER_FREED, (0x00490970, 'run'))
+                 + _w(MSG_NO_FRAME_HEAP, (0x004AF27C, 'failed'), (0x004AF284, 'failed'))
+                 + _w(MSG_LOADED, (0x004AE30C, 'failed'), (0x004AE310, 'run'), (0x004AE314, 'run'), (0x004AE318,
+                 'run'), (0x004AE31C, 'run'), (0x004AE320, 'run'), (0x004AE324, 'run'), (0x004AE328, 'run'),
+                 (0x004AE32C, 'run'), (0x004AF3B0, 'run'), (0x004AF3B4, 'run'), (0x004AF3B8, 'run'), (0x004AF3BC,
+                 'run'), (0x004AF3C0, 'run'))
+                 + _w(MSG_FIRST_FAULT, (0x004AE334, 'held'))
+                 + _w(MSG_TREE_RULES, (0x004AE360, 'held'), (0x004AE364, 'held'), (0x004AE488, 'failed'), (0x004AE48C,
+                 'run'), (0x004AE490, 'run'), (0x004AECD8, 'held'), (0x004AECDC, 'held'), (0x004AEDF4, 'held'),
+                 (0x004AEDF8, 'held'), (0x004AEDFC, 'held'), (0x00687FA0, 'held'), (0x006880A0, 'failed'),
+                 (0x006880A4, 'held'), (0x006880B8, 'held'), (0x006880BC, 'failed'), (0x006880D0, 'held'),
+                 (0x006880D4, 'failed'), (0x006914F0, 'failed'), (0x006914F4, 'failed'), (0x006914F8, 'held'),
+                 (0x00691538, 'failed'), (0x00691958, 'held'), (0x00691960, 'held'), (0x00691964, 'held'),
+                 (0x00691968, 'held'), (0x00691974, 'held'), (0x006919CC, 'failed'))
+                 + _w(MSG_SIZES, (0x004AEA78, 'failed'), (0x004AEA7C, 'held'), (0x004AEA80, 'held'), (0x004AEA84,
+                 'failed'), (0x004AEAE4, 'held'))
+                 + _w(MSG_COPIES, (0x004AEF84, 'failed'), (0x004AEF88, 'failed'), (0x004AEF8C, 'held')))
+
+
+def _msbn(magic, sections, encoding=1):
+    """A made-up LibMessageStudio file: its 0x20-byte header (the magic, the encoding at +0x0C, the section count at
+    +0x0E, the size at +0x12, unaligned), then each section's 16-byte header (its type, size and the half-word at +8)
+    and data, the next from the end rounded up to 16 bytes, as 0x0011F064 reads them."""
+    body = b''
+    for kind, data in sections:
+        body += struct.pack('<4sIH6x', kind, len(data), len(body) & 0xFFFF) + data
+        body += bytes(-len(body) % 16)
+    head = magic + bytes(4) + struct.pack('<BxH', encoding, len(sections)) + bytes(2) + struct.pack('<I', 0x20 + len(body))
+    return (head + bytes(0x20 - len(head)) + body).hex()
+
+
+def _counted(n, *items):
+    return struct.pack('<I', n & 0xFFFFFFFF) + b''.join(items)
+
+
+def _styles(*styles):
+    return _counted(len(styles), *(struct.pack('<4i', *w) for w in styles))
+
+
+def _attributes(*attributes):
+    return _counted(len(attributes), *(struct.pack('<B3xi', t, off) for t, off in attributes))
+
+
+PROJECT = b'MsgPrjBn'
+# Made-up message projects: every section, the colors, styles (-1 and other negatives in each word) and attributes;
+# none; each list empty; each count negative; and the lists alone after an odd-sized section, a three-letter type and
+# a TXT2. The files are ours, not the game's.
+PROJECTS = [
+    _msbn(PROJECT, [(b'CLB1', b'\x01' * 8), (b'CLR1', _counted(3, b'\x11\x22\x33\x44', b'\xff\x00\x80\x7f', bytes(4))),
+                    (b'ALB1', bytes(4)), (b'ATI2', _attributes((1, 0x10), (0xFE, -1))), (b'ALI2', bytes(4)),
+                    (b'TGG2', bytes(4)), (b'TAG2', bytes(4)), (b'TGP2', bytes(4)), (b'TGL2', bytes(4)),
+                    (b'SYL3', _styles((1, 2, 3, 4), (-1, -1, -1, -1), (5, 6, -2, -7), (-11, 0, 0x7FFFFFFF, -12))),
+                    (b'SLB1', bytes(4)), (b'CTI1', _counted(4))]),
+    _msbn(PROJECT, [], encoding=0),
+    _msbn(PROJECT, [(b'CLR1', _counted(0)), (b'SYL3', _counted(0)), (b'ATI2', _counted(0)), (b'CTI1', _counted(0))]),
+    _msbn(PROJECT, [(b'CLR1', _counted(-1)), (b'SYL3', _counted(-0x80000000)), (b'ATI2', _counted(-1)),
+                    (b'CTI1', _counted(-2))]),
+    _msbn(PROJECT, [(b'XYZ1', b'\x05' * 5), (b'CLR', bytes(4)), (b'CLR1', _counted(1, b'\x01\x02\x03\x04')),
+                    (b'TXT2', bytes(0x13)), (b'SYL3', _styles((-1, -2, -3, -4))), (b'ATI2', _attributes((7, 7))),
+                    (b'CTI1', _counted(0x7FFFFFFF))], encoding=2)]
+MESSAGE = b'MsgStdBn'
+# Made-up message files: every section with two texts; labels only (no TXT2: the message closed again); none; a
+# negative text count.
+MESSAGE_FILES = [
+    _msbn(MESSAGE, [(b'LBL1', bytes(8)), (b'TXT2', _counted(2, bytes(8))), (b'ATR1', bytes(4)), (b'TSY1', bytes(4))]),
+    _msbn(MESSAGE, [(b'LBL1', bytes(8))]),
+    _msbn(MESSAGE, []),
+    _msbn(MESSAGE, [(b'TXT2', _counted(-0x80000000))])]
+# Keys and values put in a tree of 6: a key put again (its old node given back), a shorter and a longer key, keys
+# that differ late, then a full tree: a key found (its value set) and one not.
+TREE_PUTS = [('mid', 1), ('ab', 2), ('abc', 3), ('mid', 4), ('zz', 5), ('a', 6), ('abd', 7), ('m', 8), ('ab', 9),
+             ('nothere', 0xA), ('zz', 0xFFFFFFFF), ('abcd', 0xB)]
+# The room 'rfill' leaves before the first project's read: none, its library object's, its section table's, its
+# colors', its styles' and its attributes', each a little short and just enough (measured).
+PROJECT_ROOM = ((0, 'fault@11eee8'), (0x40, 'fault@11eee8'), (0x50, 'fault@11f0e4'), (0x110, 'fault@11f0e4')) + tuple(
+    (k, None) for k in range(0x120, 0x220, 0x10))
+
+
+@test('startup_messages', sources=startup_run.SOURCES + ME)
+def messages(c):
+    """Start-up D, each compared byte for byte after main and the run (tests/objects/startup_render.py): the screen
+    buffer holder (0x002C3034) and the message manager (0x004AE0E0)."""
+    region = ['bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
+    render = ['run', 'rtask 200000'] + region + ['rgx 1', 'rmk']
+    cases = [(NORMAL, render + ['rbuf'], None), (NORMAL, render + ['rbuf', 'rbuf'], None)]
+    language = render + ['brec 1 LanguageBoot.szs']
+    cases += [(NORMAL, language + ['rmsg'], None), (NORMAL, language + ['rmsg', 'rmsg'], None)]
+    cases += [(NORMAL, render + ['rfill %x' % k, 'rbuf']) for k in (0, 0x27, 0x28, 0x100, 0x200, 0x300)]
+    cases += [(NORMAL, language + ['rfill %x' % k, 'rmsg']) for k in (0, 0x67, 0x68, 0x100)]
+    cases += [(NORMAL, language + ['rfill %x' % (0xF4 + r), 'rmsg']) for r in MESSAGE_ROOM]
+    made_up = render[:]
+    for i, data in enumerate(PROJECTS):
+        made_up += ['rpset ' + data, 'rproj %d' % (i & 1), 'rpset ' + data, 'rproj %d' % (1 - (i & 1))]
+    for i, data in enumerate(MESSAGE_FILES):
+        made_up += ['rtset ' + data, 'rtxt %d' % (i & 1), 'rtset ' + data, 'rtxt %d' % (1 - (i & 1))]
+    cases += [(NORMAL, made_up)]
+    trees = render + ['rtree 0 0', 'rput a 1']   # no nodes: a full tree, the key not found in an empty one
+    for kind, puts in ((0, TREE_PUTS), (1, TREE_PUTS[:8])):
+        trees += ['rtree 6 %d' % kind] + ['rput %s %x' % p for p in puts]
+    trees += ['rtree 8 0'] + ['rput %s %x' % (k, i) for i, k in enumerate('abcdefgh')]      # in order: rotations
+    trees += ['rtree 8 1'] + ['rput %s %x' % (k, i) for i, k in enumerate('hgfedcba')]      # the other way
+    trees += ['rtree 3 0', 'rput %s 1' % ('k' * 0x30 + 'X'), 'rput %s 2' % ('k' * 0x31), 'rput %s 3' % ('k' * 0x2F),
+              'rput %s 4' % ('k' * 0x40)]   # keys cut to 0x30 characters: the second takes the first's place
+    cases += [(NORMAL, trees)]
+    cases += [(NORMAL, render + ['rpset ' + PROJECTS[0], 'rfill %x' % k, 'rproj 1'], stop) for k, stop in PROJECT_ROOM]
+    startup_run.run(c, 'startup_messages', cases, waive=MESSAGE_WAIVE, functions=MESSAGE_FUNCTIONS)

@@ -115,6 +115,56 @@ Settled in ALBW-85 (docs/touch-screen.md, "The text on the pages"): a layout's m
 (`src/platform/assets/message_text`) turns a message into the text a box shows: color, size, flow and sound tags are dropped and value tags (names, counts, places)
 become a marker such as `{1.3}`.
 
+## The message manager at start-up
+
+The game's own reader, decompiled (src/game/message/msg_mgr and lms), apart from the reader above. The render task's
+prepare makes it after the screen buffer holder (docs/render-task.md, "After the shadow shapes (start-up D)"):
+`0x004AE0E0` makes it once (0x68 bytes, its singleton at `0x0070D7D0`, disposer vtable `0x006F8020`; the current heap
+when none is given, null with no room). Its constructor `0x004AF18C` makes a frame heap of all the current heap's room,
+"MsgMgr::Boot" (`0x004A107C`), makes it current, reads three things into it, cuts it to what they took (its slot +0x14)
+and makes the earlier heap current again. "MsgMgr" is the heap's name; the binary has no type names, so the others are
+ours. Each file is found from a boot record down to record 0 (the load argument's +0x35, docs/native-objects.md).
+
+1. **The project** (`0x004ADEDC`): "CTRJack.msbp" from "World/Message", from record 0 (RegionBoot.szs), into a 0x24-byte
+   object (vtable `0x006F5920`) at +0x18, read by `0x00490724`. LibMessageStudio (below) reads the file's header, then
+   the object takes the colors (new[] with an 8-byte cookie of 4 and the count; each color made 0x000000FF by
+   `0x0049EE00`, then each read as four bytes and stored the other way round), the styles (16 bytes each: the four
+   words, the last two -1 when the library gives a negative one), the attributes (8 bytes: a type byte and an offset)
+   and the source count (CTI1's first word, 0 when it is negative). The player's file: 12 colors, 293 styles, no
+   attributes, 351 sources.
+2. **The start-up's message files** (`0x004AE144`): "Byaml/Message.byaml" from "World" (records 4 down) kept at +0x10,
+   and its list "Boot" read: for each name, "<name>.msbt" from the folder the engine's language names ("US_English" on
+   a US copy) from record 1 down (LanguageBoot.szs) into a 0x10-byte object (`0x004AF390`, `0x004AF2A0`), the library's
+   message read by `0x00490988` (closed again when it has no TXT2), and the name and object put in a tree (+0x38). The
+   player's list: 97 files.
+3. **The flow chart** (`0x004AE81C`): "Byaml/FlowChart.byaml" from "World" (records 4 down) at +0x14. Its "Table/File"
+   list becomes an array at +0x20 (count +0x1C) of a name (a sead::HeapSafeString, 0xC bytes, its buffer zeroed and
+   the name copied in) and a state, 2; its "Table/Entry" list (each a name and a number) a tree at +0x24. Then for each
+   name of "Load/Boot", "<name>.msbf" is loaded from "World/Flow" (record 0) and kept by the resource root, and the file
+   of that name in the array gets state 0. The player's chart: 148 files, 559 entries; how many "Load/Boot" names it
+   has is not counted.
+
+The two trees are sead's fixed string tree maps (`src/game/sead/str_tree_map.h`; 0x14 bytes: root, free list, nodes,
+count, most), left-leaning red-black trees over nodes of 0x54 bytes made in one array (a node's key is a copy of at
+most 0x30 characters at its +0x20; the insert is `0x00687F18`, the compare `0x0069190C`, the find `0x0069149C`). A key put twice gives back the old
+node and takes its place; a full tree only finds the key and sets its value. Neither happens with the player's files.
+
+**LibMessageStudio** (`0x0011E674` to `0x0011F2BC`) is the C library the game links for both kinds of file. It
+allocates through two words at `0x007166D8`, which each reader sets for its call and clears after (`0x0011F054`): the
+project's allocate from the heap at `0x00715318`, the message's from `0x00715330`, each the heap its reader was given (the
+current heap for none). A file's header gives the encoding (+0x0C), the section count (+0x0E) and the size (+0x12,
+unaligned); the sections start at +0x20, each a 16-byte header (four letters, a size, a half-word) and its data, the
+next at the data's end rounded up to 16 bytes. Its object keeps a table of them (16 bytes each: the data, the letters,
+the size, the half-word) and each kind's place in it, -1 for none: the project's 0x40-byte object twelve (CLB1, CLR1,
+ALB1, ATI2, ALI2, TGG2, TAG2, TGP2, TGL2, SYL3, SLB1, CTI1), the message's 0x20-byte object four (LBL1, TXT2, ATR1, TSY1).
+
+With no room, or no file, the original writes or reads through null where ours stops (FIX (A), docs/fixes.md): the
+frame heap's slot (`0x004AF268`), the resource root (`0x001E1F8C`), the engine singleton (`0x004AF328`), the project's file (`0x004ADFB4`) and object (`0x00490754`, `0x0011EEE8`), a section
+table (`0x0011F0E4`), Message.byaml (`0x004AE1D8`), a message file's object (`0x004AF364`, `0x0011EE44`) or its file
+(`0x004AF358`, as when LanguageBoot.szs is not mounted), FlowChart.byaml (`0x004AE8AC`), a flow file's name
+(`0x004AEA84`), the file list (`0x004AEB34`), a flow file left with no name (`0x004AEF48`), and a tree's free node
+(`0x00691918`, or `0x00687F64` for an empty tree).
+
 ## Sources
 
 - The game's own library, in code.bin (USA): reader `0x0011F064`, find by label `0x0011EBA8`, hash `0x0011F198`, text walk

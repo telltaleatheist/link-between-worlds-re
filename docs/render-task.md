@@ -540,6 +540,37 @@ and ShadowBoomerang.
 Each instance's first material gets flag 0x800. With no room for a draw item its word stays 0. A shape the file
 lacks would have its box read through null (`0x001B900C`); ours stops there (FIX (A)).
 
+## After the shadow shapes (start-up D)
+
+The prepare's next two calls, after the shadow shapes (docs/startup-world.md, "Start-up D"): the screen buffer holder
+(`0x002C3034`, below) and the message manager (`0x004AE0E0`, docs/messages.md, "The message manager at start-up").
+
+### The screen buffer holder (`0x002C3034`, 0x28 bytes, at `0x0070BBD8`)
+
+src/game/graphics/holder_2c3034. Made once (the current heap when none is given; null with no room), its singleton
+disposer at +0x00 (vtable `0x006EF734`). The name is ours: it holds a 240 by 400 buffer of two bytes a pixel, the top
+screen's size. What draws into it is not checked. Its constructor `0x002C3304`:
+
+| Offset | What |
+|---|---|
+| +0x10 | an empty sead::ListImpl |
+| +0x1C | VRAM from the graphics allocator (slot +0x08: kind 0x30000, 0x101, 0, the width times 2 times the height) |
+| +0x20 | a copy of its command list, from the current heap (`0x0058FAAC`, alignment 0x10) |
+| +0x24 | the list's words |
+
+The width and height are statics beside the singleton's two words, which the static initializer `0x005CDB6C` sets
+before `main`: `0x0070BBE0` and `0x0070BBE4` -1, `0x0070BBE8` and `0x0070BBEC` 0, `0x0070BBF0` 0xF0 and `0x0070BBF4`
+0x190. The tests' harness runs that initializer with the others.
+
+The list is built in 0x584 bytes of the constructor's stack: the fixed commands with value 3 (`0x003CB2E0`, which
+enters `0x003CB2EC`, the same code as `0x003CD000`), 0 written to the registers 0x201 and 0x202, a 0x98-byte run of
+zeros whose second word is 0x823F0203, twelve six-word entries (the entry's number, 0x803F0232, then zeros), zero words
+to a multiple of 16 bytes counted with 8 more (as the shader holder's lists), and the end (`0x003CC030`). What the
+registers set is not checked.
+
+With no graphics allocator the original reads its slot through null (`0x002C335C`); with no room for the copy it
+copies the list into null (faulting in the copy). Ours stops at both (FIX (A)).
+
 ## The tests
 
 startup_render_setup (tests/differential/test_startup.py, tests/objects/startup_render.py) runs both sides after main

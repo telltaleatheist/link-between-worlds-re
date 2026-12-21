@@ -1,0 +1,232 @@
+// LibMessageStudio's file headers and getters (lms.h), decompiled by hand.
+#include "game/message/lms.h"
+
+#include <cstring>
+#include <new>
+
+#include "game/common/not_ported.h"
+
+namespace albw {
+namespace lms {
+
+namespace {
+
+AllocFn sAlloc;   // 0x007166D8
+FreeFn sFree;     // 0x007166DC
+
+uint32_t u32At(const uint8_t* p) {   // the header's +0x12 is read unaligned, as the ARM11 reads it
+    uint32_t v;
+    std::memcpy(&v, p, 4);
+    return v;
+}
+
+uint16_t u16At(const uint8_t* p) {
+    uint16_t v;
+    std::memcpy(&v, p, 2);
+    return v;
+}
+
+const uint8_t* sectionAt(const Binary& b, int32_t index) { return b.sections[index].data; }
+
+// 0x0011F1E8: whether `n` characters agree, compared as signed bytes (its odd first character alone, then by pairs).
+bool sameChars(const char* a, const char* b, int32_t n) {
+    for (int32_t i = 0; i < n; ++i)
+        if (static_cast<int8_t>(a[i]) != static_cast<int8_t>(b[i]))
+            return false;
+    return true;
+}
+
+}  // namespace
+
+// 0x0011F054
+void setAllocator(AllocFn alloc_, FreeFn free_) {
+    sAlloc = alloc_;
+    sFree = free_;
+}
+
+// 0x0011F1D8
+void* alloc(uint32_t size3ds, std::size_t hostSize) {
+    if (!sAlloc)
+        originalFaults(0, "LibMessageStudio's allocator called with none set: a call to address 0");
+    return sAlloc(size3ds, hostSize);
+}
+
+// 0x0011F188
+void free(void* block) {
+    if (!sFree)
+        originalFaults(0, "LibMessageStudio's free called with none set: a call to address 0");
+    sFree(block);
+}
+
+// 0x0011F064
+void readHeader(Binary& b) {
+    b.encoding = b.data[12];
+    b.sectionCount = u16At(b.data + 14);
+    b.sections = nullptr;
+    if (b.sectionCount) {
+        b.sections = static_cast<Section*>(alloc(uint32_t(b.sectionCount) << 4, sizeof(Section) * b.sectionCount));
+        if (!b.sections)   // FIX (A): docs/fixes.md
+            originalFaults(0x0011F0E4, "no room for a message file's section table: written through null");
+    }
+    b.fileSize = u32At(b.data + 18);
+    uint32_t at = 0x20;
+    for (uint32_t i = 0; i < b.sectionCount; ++i) {
+        Section& s = b.sections[i];
+        s.data = b.data + at + 0x10;
+        std::memcpy(s.type, b.data + at, 4);
+        s.size = u32At(b.data + at + 4);
+        s.m0C = u16At(b.data + at + 8);
+        at = (s.size + at + 0x10 + 0xF) & ~0xFu;
+    }
+}
+
+// 0x0011F2BC
+int32_t findSection(const Binary& b, const char* type) {
+    for (uint16_t i = 0; i < b.sectionCount; ++i)
+        if (sameChars(b.sections[i].type, type, 4))
+            return i;
+    return -1;
+}
+
+// 0x0011EED0
+Project* initProject(const uint8_t* data) {
+    void* block = alloc(Project::k3dsSize, sizeof(Project));
+    if (!block)   // FIX (A): docs/fixes.md
+        originalFaults(0x0011EEE8, "no room for the message project's object: written through null");
+    Project* p = new (block) Project;
+    p->data = data;
+    readHeader(*p);
+    p->clr1 = findSection(*p, "CLR1");
+    p->clb1 = findSection(*p, "CLB1");
+    p->ati2 = findSection(*p, "ATI2");
+    p->alb1 = findSection(*p, "ALB1");
+    p->ali2 = findSection(*p, "ALI2");
+    p->tgg2 = findSection(*p, "TGG2");
+    p->tag2 = findSection(*p, "TAG2");
+    p->tgp2 = findSection(*p, "TGP2");
+    p->tgl2 = findSection(*p, "TGL2");
+    p->syl3 = findSection(*p, "SYL3");
+    p->slb1 = findSection(*p, "SLB1");
+    p->cti1 = findSection(*p, "CTI1");
+    return p;
+}
+
+// 0x0011EE2C
+Message* initMessage(const uint8_t* data) {
+    void* block = alloc(Message::k3dsSize, sizeof(Message));
+    if (!block)   // FIX (A): docs/fixes.md
+        originalFaults(0x0011EE44, "no room for a message file's object: written through null");
+    Message* m = new (block) Message;
+    m->data = data;
+    readHeader(*m);
+    m->lbl1 = findSection(*m, "LBL1");
+    m->txt2 = findSection(*m, "TXT2");
+    m->atr1 = findSection(*m, "ATR1");
+    m->tsy1 = findSection(*m, "TSY1");
+    return m;
+}
+
+// 0x0011E674
+void close(Binary* b) {
+    if (b->sections)
+        free(b->sections);
+    free(b);
+}
+
+// 0x0011EC80
+int32_t textCount(const Message& m) {
+    if (m.txt2 == -1)
+        return -1;
+    return int32_t(u32At(sectionAt(m, m.txt2)));
+}
+
+// 0x0011E824
+uint32_t colorCount(const Project& p) { return p.clr1 == -1 ? 0 : u32At(sectionAt(p, p.clr1)); }
+
+// 0x0011E7CC
+int32_t color(const Project& p, int32_t i, uint8_t out[4]) {
+    if (p.clr1 == -1)
+        return -5;
+    const uint8_t* s = sectionAt(p, p.clr1);
+    if (int32_t(u32At(s)) <= i)
+        return -1;
+    std::memcpy(out, s + 4 + 4 * i, 4);
+    return 0;
+}
+
+// 0x0011E694
+uint32_t attributeCount(const Project& p) { return p.ati2 == -1 ? 0 : u32At(sectionAt(p, p.ati2)); }
+
+// 0x0011E6EC
+uint8_t attributeType(const Project& p, int32_t i) {
+    if (p.ati2 == -1)
+        return 0xFF;
+    const uint8_t* s = sectionAt(p, p.ati2);
+    if (int32_t(u32At(s)) <= i)
+        return 0xFF;
+    return s[4 + 8 * i];
+}
+
+// 0x0011E6B0
+int32_t attributeOffset(const Project& p, int32_t i) {
+    if (p.ati2 == -1)
+        return -1;
+    const uint8_t* s = sectionAt(p, p.ati2);
+    if (int32_t(u32At(s)) <= i)
+        return -1;
+    return int32_t(u32At(s + 4 + 8 * i + 4));
+}
+
+// 0x0011EB24
+uint32_t styleCount(const Project& p) { return p.syl3 == -1 ? 0 : u32At(sectionAt(p, p.syl3)); }
+
+namespace {
+
+// The four style getters' common part: the style's word at `off`, or null past the count (compared unsigned) or with
+// no SYL3.
+const uint8_t* styleWord(const Project& p, uint32_t i, uint32_t off) {
+    if (p.syl3 == -1)
+        return nullptr;
+    const uint8_t* s = sectionAt(p, p.syl3);
+    if (u32At(s) <= i)
+        return nullptr;
+    return s + 4 + 16 * i + off;
+}
+
+}  // namespace
+
+// 0x0011EAE8
+int32_t styleWord00(const Project& p, uint32_t i) {
+    const uint8_t* w = styleWord(p, i, 0);
+    return w ? int32_t(u32At(w)) : -1;
+}
+
+// 0x0011EA68
+int32_t styleWord04(const Project& p, uint32_t i) {
+    const uint8_t* w = styleWord(p, i, 4);
+    return w ? int32_t(u32At(w)) : -1;
+}
+
+// 0x0011E9A4
+int32_t styleWord08(const Project& p, uint32_t i) {
+    const uint8_t* w = styleWord(p, i, 8);
+    if (!w)
+        return -1;
+    const int32_t v = int32_t(u32At(w));
+    return v == -1 ? -11 : v;
+}
+
+// 0x0011E728
+int32_t styleWord0C(const Project& p, uint32_t i) {
+    const uint8_t* w = styleWord(p, i, 0xC);
+    if (!w)
+        return -1;
+    const int32_t v = int32_t(u32At(w));
+    return v == -1 ? -11 : v;
+}
+
+// 0x0011E87C
+int32_t sourceCount(const Project& p) { return p.cti1 == -1 ? -1 : int32_t(u32At(sectionAt(p, p.cti1))); }
+
+}  // namespace lms
+}  // namespace albw

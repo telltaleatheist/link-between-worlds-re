@@ -58,6 +58,29 @@ uint32_t addr(const void* p) { return p ? sead::Heap::address3ds(p) : 0; }
 
 sead::Heap* gHeap = nullptr;                 // the heap 'rtask' made
 sead::TaskRender* gTask = nullptr;
+void* gMadeUp = nullptr;                     // the object 'rpset' or 'rtset' made
+uint8_t* gMadeUpData = nullptr;              // and its file
+albw::FlowEntries* gFlowTree = nullptr;      // the tree 'rtree' made (kind 0)
+albw::MessageTexts* gTextTree = nullptr;     // (kind 1)
+
+// A tree's state as 'rtree' and 'rput' answer it: its count, most, free head and root (node numbers, -1 for none),
+// then each node in use: its number, key, value, colour and children.
+template <class Map, class Value>
+std::string treeText(const Map& m, Value value) {
+    auto at = [&](const typename Map::Node* n) { return n ? std::to_string(n - m.nodes) : std::string("-1"); };
+    std::string out = std::to_string(m.count) + "," + std::to_string(m.most) + "," + at(m.freeHead) + "," + at(m.root);
+    for (int32_t i = 0; i < m.most; ++i) {
+        const typename Map::Node& n = m.nodes[i];
+        out += ";" + std::to_string(i) + ":";
+        if (!n.live) {
+            out += "free>" + at(n.nextFree);
+            continue;
+        }
+        out += std::string(n.keyBuffer) + ":" + hex(value(n.value)) + ":" + std::to_string(n.red) + ":" + at(n.left) +
+               ":" + at(n.right);
+    }
+    return out;
+}
 albw::display::LightBuffers* gLights = nullptr;   // what 'rlbuf' made, and its block
 uint8_t* gLightBlock = nullptr;
 std::vector<uint8_t> gTables[2];
@@ -123,7 +146,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlblend",
                                        "rlyo", "rlyt", "rarc", "rshb", "rlytn",
-                                       "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui"};
+                                       "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui",
+                                       "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -323,6 +347,97 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             }
         }
         render_image::shadowShapesWords(image);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rbuf") {   // the screen buffer holder made (0x002C3034 with no heap), the task's heap current
+        using albw::display::Holder2C3034;
+        BlockImage image;
+        const bool had = Holder2C3034::sInstance != nullptr;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            answer = hex(addr(Holder2C3034::createInstance(nullptr)));
+        }
+        if (Holder2C3034::sInstance && !had)
+            render_image::holder2C3034(image, *Holder2C3034::sInstance);
+        render_image::holder2C3034Words(image);
+        render_image::cursors(image);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rpset" || op == "rtset") {   // a made-up project (message) file and its object from the task's heap
+        const bool project = op == "rpset";
+        const std::string bytes = words.empty() ? std::string() : words[0];
+        const uint32_t n = uint32_t(bytes.size() / 2);
+        void* obj = project ? sead::allocFromHeap(albw::MsgProject::k3dsSize, gHeap, 4, sizeof(albw::MsgProject))
+                            : sead::allocFromHeap(albw::MsgText::k3dsSize, gHeap, 4, sizeof(albw::MsgText));
+        uint8_t* at = static_cast<uint8_t*>(sead::allocFromHeap(n, gHeap, 4, n));
+        for (uint32_t i = 0; at && i < n; ++i)
+            at[i] = uint8_t(std::stoul(bytes.substr(2 * i, 2), nullptr, 16));
+        if (obj && project)
+            new (obj) albw::MsgProject;
+        else if (obj)
+            new (obj) albw::MsgText;
+        gMadeUp = obj;
+        gMadeUpData = at;
+        answer = hex(obj ? sead::Heap::address3ds(obj) : 0) + "," + hex(at ? sead::Heap::address3ds(at) : 0);
+        return true;
+    }
+    if (op == "rproj" || op == "rtxt") {   // 0x00490724 (0x00490988) on it, the task's heap current; h: given it
+        BlockImage image;
+        sead::Heap* const heap = x(0) ? gHeap : nullptr;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            if (op == "rproj") {
+                auto* p = static_cast<albw::MsgProject*>(gMadeUp);
+                answer = hex(p->load(gMadeUpData, heap));
+                render_image::msgProject(image, *p);
+            } else {
+                auto* t = static_cast<albw::MsgText*>(gMadeUp);
+                t->data = gMadeUpData;   // as 0x004AF2A0 sets it
+                answer = hex(t->read(gMadeUpData, heap));
+                render_image::msgText(image, *t);
+            }
+        }
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rtree") {   // a tree of kind k (0 the flow entries', 1 the message files') with n nodes
+        const uint32_t n = x(0);
+        void* block = sead::allocFromHeap(0x14, gHeap, 4, x(1) ? sizeof(albw::MessageTexts) : sizeof(albw::FlowEntries));
+        sead::ScopedCurrentHeapSetter current(gHeap);
+        if (x(1)) {
+            gTextTree = new (block) albw::MessageTexts;
+            gFlowTree = nullptr;
+            gTextTree->makeNodes(int32_t(n));
+        } else {
+            gFlowTree = new (block) albw::FlowEntries;
+            gTextTree = nullptr;
+            gFlowTree->makeNodes(int32_t(n));
+        }
+        return true;
+    }
+    if (op == "rput") {   // key and value put in it, as 0x004AE144 and 0x004AE81C put them inline
+        const sead::SafeString key(words[0].c_str());
+        if (gFlowTree) {
+            gFlowTree->put(key, int32_t(x(1)));
+            answer = treeText(*gFlowTree, [](int32_t v) { return uint32_t(v); });
+        } else {
+            gTextTree->put(key, reinterpret_cast<albw::MsgText*>(uintptr_t(x(1))));
+            answer = treeText(*gTextTree, [](albw::MsgText* v) { return uint32_t(reinterpret_cast<uintptr_t>(v)); });
+        }
+        return true;
+    }
+    if (op == "rmsg") {   // the message manager made (0x004AE0E0 with no heap), the task's heap current
+        BlockImage image;
+        const bool had = albw::MsgMgr::sInstance != nullptr;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            answer = hex(addr(albw::MsgMgr::createInstance(nullptr)));
+        }
+        if (albw::MsgMgr::sInstance && !had)
+            render_image::msgMgr(image, *albw::MsgMgr::sInstance);
+        render_image::msgMgrWords(image);
         blocks = print(image);
         return true;
     }

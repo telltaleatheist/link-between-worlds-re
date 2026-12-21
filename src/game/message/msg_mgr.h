@@ -1,0 +1,117 @@
+// The message manager the render task's prepare makes (0x004AE0E0, 0x68 bytes at 0x0070D7D0): in a frame heap of its
+// own ("MsgMgr::Boot") it reads the message project World/Message/CTRJack.msbp, the start-up's message files (the
+// set "Boot" of World/Byaml/Message.byaml, each <language folder>/<name>.msbt) and the flow chart's lists
+// (World/Byaml/FlowChart.byaml), and loads the flow files the start-up needs (World/Flow/<name>.msbf). docs/messages.md,
+// "The message manager at start-up". The binary has no type names; MsgMgr is from the heap's name, the rest ours.
+#ifndef ALBW_GAME_MESSAGE_MSG_MGR_H
+#define ALBW_GAME_MESSAGE_MSG_MGR_H
+
+#include <cstdint>
+
+#include "game/message/lms.h"
+#include "game/sead/safe_string.h"
+#include "game/sead/str_tree_map.h"
+#include "game/sead/singleton.h"
+
+namespace sead {
+class Heap;
+class NamedResource;
+}  // namespace sead
+
+namespace albw {
+
+// sead::HeapSafeString (0x0C bytes, vtable 0x006F6AD8): a text in a buffer of its own from the heap.
+struct HeapSafeString {
+    static constexpr uint32_t k3dsSize = 0xC;
+    char* buffer = nullptr;   // +0x04
+    int32_t size = 0;         // +0x08: the buffer's bytes, the text's length plus one
+};
+
+// An entry of the flow chart's file list (8 bytes; 0x004AF178 makes it): the file's name and 2, made 0 once the
+// start-up has loaded it.
+struct FlowFile {
+    HeapSafeString* name = nullptr;   // +0x00
+    uint8_t state = 2;                // +0x04
+};
+
+// A style of the message project (16 bytes): its four words, each -1 when the library gives a negative one for
+// +0x08 and +0x0C.
+struct MsgStyle {
+    int32_t words[4];
+};
+
+// An attribute of the message project (8 bytes).
+struct MsgAttribute {
+    uint8_t type;     // +0x00
+    int32_t offset;   // +0x04
+};
+
+// The message project's object (0x24 bytes, vtable 0x006F5920).
+struct MsgProject {
+    static constexpr uint32_t k3dsSize = 0x24;
+    // 0x00490724: the project read from `data`, its arrays from `heap` (the current heap when null).
+    bool load(const uint8_t* data, sead::Heap* heap);
+
+    lms::Project* project = nullptr;     // +0x04
+    int32_t colorCount = 0;              // +0x08
+    uint32_t* colors = nullptr;          // +0x0C: after a cookie of 8 bytes (4, the count), each 0xRRGGBBAA
+    int32_t styleCount = 0;              // +0x10
+    MsgStyle* styles = nullptr;          // +0x14
+    int32_t attributeCount = 0;          // +0x18
+    MsgAttribute* attributes = nullptr;  // +0x1C
+    int32_t sourceCount = 0;             // +0x20: 0 when the project has no CTI1
+};
+
+// A message file's object (0x10 bytes; 0x004AF390 makes it): the file, then the library's message and its text count
+// behind a vtable of their own (0x006F4F10).
+struct MsgText {
+    static constexpr uint32_t k3dsSize = 0x10;
+    // 0x004AF2A0: <language folder>/<path> loaded from boot record `record` down, the file read in `heap`; always
+    // answers true.
+    bool load(const sead::SafeString& path, uint8_t record, sead::Heap* heap);
+    // 0x00490988: the message read from `data` with `heap` the library's (the current heap when null); false (the
+    // message closed again) when it has no TXT2.
+    bool read(const uint8_t* data, sead::Heap* heap);
+
+    const uint8_t* data = nullptr;       // +0x00
+    lms::Message* message = nullptr;     // +0x08
+    int32_t textCount = 0;               // +0x0C
+};
+
+// The manager's two sead FixedStrTreeMaps (str_tree_map.h), keys of at most 0x30 characters (nodes of 0x54 bytes): the
+// flow chart's entries by name (their nodes' vtable 0x006F4F5C) and the message files by name (0x006F4F48).
+using FlowEntries = sead::StrTreeMap<int32_t, 0x31>;
+using MessageTexts = sead::StrTreeMap<MsgText*, 0x31>;
+
+class MsgMgr {
+public:
+    static constexpr uint32_t k3dsSize = 0x68;
+
+    static MsgMgr* sInstance;                                // 0x0070D7D0
+    static sead::SingletonDisposer<MsgMgr>* sSingletonDisposer_;   // 0x0070D7D4
+    // 0x004AE0E0: made once in `heap` (the current heap when null); with no room, null.
+    static MsgMgr* createInstance(sead::Heap* heap);
+    // 0x004AE7E8, the disposer's destructor past its check: the instance let go.
+    static void deleteSingleton_();
+
+    // 0x004AF18C
+    MsgMgr(sead::Heap* disposerHeap, uint32_t address3ds);
+
+    void readProject(sead::Heap* heap);   // 0x004ADEDC
+    void readTexts();                     // 0x004AE144
+    void readFlowChart();                 // 0x004AE81C
+
+    sead::SingletonDisposer<MsgMgr> singletonDisposer;   // +0x00 (vtable 0x006F8020)
+    sead::NamedResource* messageByaml = nullptr;         // +0x10: World/Byaml/Message.byaml
+    sead::NamedResource* flowChart = nullptr;            // +0x14: World/Byaml/FlowChart.byaml
+    MsgProject* project = nullptr;                       // +0x18
+    int32_t fileCount = 0;                               // +0x1C: the flow chart's files
+    FlowFile* files = nullptr;                           // +0x20
+    FlowEntries flowEntries;                             // +0x24: the flow chart's entries (a name, a number)
+    MessageTexts texts;                                  // +0x38: the start-up's message files by name
+    uint32_t m4C[7] = {};                                // +0x4C to +0x64
+};
+
+}  // namespace albw
+
+#endif

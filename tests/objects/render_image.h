@@ -5,12 +5,15 @@
 
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 #include "block_image.h"
 #include "boot_image.h"
 #include "game/graphics/gx_allocator.h"
 #include "game/graphics/holder_2330f8.h"
 #include "game/graphics/holder_50450c.h"
+#include "game/graphics/holder_2c3034.h"
+#include "game/message/msg_mgr.h"
 #include "game/graphics/shader_holder.h"
 #include "game/graphics/shadow_shapes.h"
 #include "game/graphics/model_instance.h"
@@ -19,6 +22,7 @@
 #include "game/graphics/viewport.h"
 #include "game/sead/resource_mgr.h"
 #include "sound_image.h"
+#include "str_tree_image.h"
 #include "tasks_image.h"
 
 namespace objtest {
@@ -649,6 +653,187 @@ void uniformRecord(BlockImage& img, const UniformRecord& r, uint32_t uniform3ds,
         x.u8(3, s.last);
         x.u32(4, s.name ? nameAt(s.name) : 0);
     }
+}
+
+inline void holder2C3034(BlockImage& img, const Holder2C3034& h) {
+    W w = img.block(&h);
+    sound_image::disposer(w, 0x006EF734, h.singletonDisposer);
+    sound_image::listImpl(img, w, 0x10, h.list);
+    w.u32(0x1C, h.vram);
+    w.u32(0x20, h.commands ? a3(h.commands) : 0);
+    w.u32(0x24, h.commandWords);
+    if (h.commands)
+        img.block(h.commands).bytes(0, h.commands, 4 * h.commandWords);
+}
+
+// The two words at 0x0070BBD8 and the statics after them (to 0x0070BBF7).
+inline void holder2C3034Words(BlockImage& img) {
+    W w = img.at(0x0070BBD8);
+    w.u32(0, Holder2C3034::sInstance ? a3(Holder2C3034::sInstance) : 0);
+    w.u32(4, Holder2C3034::sSingletonDisposer_ ? Holder2C3034::sSingletonDisposer_->objectAddress3ds : 0);
+    w.u32(8, uint32_t(Holder2C3034::sWords[0]));
+    w.u32(0xC, uint32_t(Holder2C3034::sWords[1]));
+    w.u32(0x10, Holder2C3034::sWords2[0]);
+    w.u32(0x14, Holder2C3034::sWords2[1]);
+    w.u32(0x18, Holder2C3034::sWidth);
+    w.u32(0x1C, Holder2C3034::sHeight);
+}
+
+// A LibMessageStudio object's header part and its section table.
+inline void lmsBinary(BlockImage& img, W w, const albw::lms::Binary& b) {
+    w.u32(0, b.data ? sead::Heap::address3dsOf(b.data) : 0);
+    w.u32(4, b.fileSize);
+    w.u8(8, b.encoding);
+    w.u16(0xA, b.sectionCount);
+    w.u32(0xC, b.sections ? a3(b.sections) : 0);
+    if (!b.sections)
+        return;
+    W t = img.block(b.sections);
+    for (uint32_t i = 0; i < b.sectionCount; ++i) {
+        const albw::lms::Section& s = b.sections[i];
+        t.u32(0x10 * i, sead::Heap::address3dsOf(s.data));
+        t.bytes(0x10 * i + 4, s.type, 4);
+        t.u32(0x10 * i + 8, s.size);
+        t.u16(0x10 * i + 0xC, s.m0C);
+    }
+}
+
+template <class Map, class Value>
+inline void strTreeMap(BlockImage& img, W w, uint32_t off, const Map& m, Value value) {
+    const uint32_t base = m.nodes ? a3(m.nodes) : 0;
+    auto at = [&](const typename Map::Node* n) { return n ? base + 0x54 * uint32_t(n - m.nodes) : 0u; };
+    w.u32(off, at(m.root));
+    w.u32(off + 4, at(m.freeHead));
+    w.u32(off + 8, base);
+    w.u32(off + 0xC, uint32_t(m.count));
+    w.u32(off + 0x10, uint32_t(m.most));
+    if (!m.nodes)
+        return;
+    W x = img.block(m.nodes);
+    for (int32_t i = 0; i < m.most; ++i) {
+        const typename Map::Node& n = m.nodes[i];
+        const W y = x.sub(0x54 * uint32_t(i));
+        y.u32(0, n.live ? StrTreeNodeVtable<Map>::kWord : at(n.nextFree));
+        if (!n.used)
+            continue;
+        y.u32(4, at(n.left));
+        y.u32(8, at(n.right));
+        y.u8(0xC, n.red);
+        y.u32(0x10, 0x006F5988);
+        y.u32(0x14, at(&n) + 0x20);
+        y.u32(0x18, value(n.value));
+        y.u32(0x1C, w.address() + off);
+        y.bytes(0x20, n.keyBuffer, uint32_t(n.keyLength) + 1);
+        y.u8(0x50, 0);
+    }
+}
+
+inline void msgProject(BlockImage& img, const albw::MsgProject& pr) {
+    const albw::MsgProject* p = &pr;
+    {
+        W x = img.block(p);
+        x.u32(0, 0x006F5920);
+        x.u32(4, p->project ? a3(p->project) : 0);
+        x.u32(8, uint32_t(p->colorCount));
+        x.u32(0xC, p->colors ? a3(p->colors - 2) + 8 : 0);
+        x.u32(0x10, uint32_t(p->styleCount));
+        x.u32(0x14, p->styles ? a3(p->styles) : 0);
+        x.u32(0x18, uint32_t(p->attributeCount));
+        x.u32(0x1C, p->attributes ? a3(p->attributes) : 0);
+        x.u32(0x20, uint32_t(p->sourceCount));
+        if (const albw::lms::Project* q = p->project) {
+            W y = img.block(q);
+            lmsBinary(img, y, *q);
+            const int32_t words[12] = {q->clb1, q->clr1, q->alb1, q->ati2, q->ali2, q->tgg2,
+                                       q->tag2, q->tgp2, q->tgl2, q->syl3, q->slb1, q->cti1};
+            for (uint32_t i = 0; i < 12; ++i)
+                y.u32(0x10 + 4 * i, uint32_t(words[i]));
+        }
+        if (p->colors) {
+            W y = img.block(p->colors - 2);
+            for (int32_t i = 0; i < 2 + p->colorCount; ++i)
+                y.u32(4 * uint32_t(i), p->colors[i - 2]);
+        }
+        if (p->styles) {
+            W y = img.block(p->styles);
+            for (int32_t i = 0; i < p->styleCount; ++i)
+                for (uint32_t k = 0; k < 4; ++k)
+                    y.u32(16 * uint32_t(i) + 4 * k, uint32_t(p->styles[i].words[k]));
+        }
+        if (p->attributes) {
+            W y = img.block(p->attributes);
+            for (int32_t i = 0; i < p->attributeCount; ++i) {
+                y.u8(8 * uint32_t(i), p->attributes[i].type);
+                y.u32(8 * uint32_t(i) + 4, uint32_t(p->attributes[i].offset));
+            }
+        }
+    }
+}
+
+inline void msgText(BlockImage& img, const albw::MsgText& tx) {
+    const albw::MsgText* t = &tx;
+    W x = img.block(t);
+    x.u32(0, t->data ? sead::Heap::address3dsOf(t->data) : 0);
+    x.u32(4, 0x006F4F10);
+    x.u32(8, t->message ? a3(t->message) : 0);
+    x.u32(0xC, uint32_t(t->textCount));
+    if (const albw::lms::Message* q = t->message) {
+        W y = img.block(q);
+        lmsBinary(img, y, *q);
+        const int32_t words[4] = {q->lbl1, q->txt2, q->atr1, q->tsy1};
+        for (uint32_t i = 0; i < 4; ++i)
+            y.u32(0x10 + 4 * i, uint32_t(words[i]));
+    }
+}
+
+inline void msgMgr(BlockImage& img, const albw::MsgMgr& m) {
+    W w = img.block(&m);
+    sound_image::disposer(w, 0x006F8020, m.singletonDisposer);
+    auto res = [](const sead::NamedResource* r) { return r ? sead::Heap::address3dsOf(r) : 0u; };
+    w.u32(0x10, res(m.messageByaml));
+    w.u32(0x14, res(m.flowChart));
+    w.u32(0x18, m.project ? a3(m.project) : 0);
+    w.u32(0x1C, uint32_t(m.fileCount));
+    w.u32(0x20, m.files ? a3(m.files) : 0);
+    for (uint32_t i = 0; i < 7; ++i)
+        w.u32(0x4C + 4 * i, m.m4C[i]);
+    if (m.project)
+        msgProject(img, *m.project);
+    if (m.files) {
+        W x = img.block(m.files);
+        for (int32_t i = 0; i < m.fileCount; ++i) {
+            const albw::HeapSafeString* s = m.files[i].name;
+            x.u32(8 * uint32_t(i), s ? a3(s) : 0);
+            x.u8(8 * uint32_t(i) + 4, m.files[i].state);
+            if (!s)
+                continue;
+            W y = img.block(s);
+            y.u32(0, 0x006F6AD8);
+            y.u32(4, s->buffer ? a3(s->buffer) : 0);
+            y.u32(8, uint32_t(s->size));
+            if (s->buffer)
+                img.block(s->buffer).bytes(0, s->buffer, uint32_t(s->size));
+        }
+    }
+    strTreeMap(img, w, 0x24, m.flowEntries, [](int32_t v) { return uint32_t(v); });
+    strTreeMap(img, w, 0x38, m.texts, [](const albw::MsgText* t) { return t ? a3(t) : 0u; });
+    std::vector<const albw::MessageTexts::Node*> todo{m.texts.root};
+    while (!todo.empty()) {   // the message files in the tree
+        const albw::MessageTexts::Node* n = todo.back();
+        todo.pop_back();
+        if (!n)
+            continue;
+        todo.push_back(n->left);
+        todo.push_back(n->right);
+        if (n->value)
+            msgText(img, *n->value);
+    }
+}
+
+inline void msgMgrWords(BlockImage& img) {
+    W w = img.at(0x0070D7D0);
+    w.u32(0, albw::MsgMgr::sInstance ? a3(albw::MsgMgr::sInstance) : 0);
+    w.u32(4, albw::MsgMgr::sSingletonDisposer_ ? albw::MsgMgr::sSingletonDisposer_->objectAddress3ds : 0);
 }
 
 }  // namespace render_image
