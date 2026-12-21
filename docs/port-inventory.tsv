@@ -1952,8 +1952,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00121C24	428	unmatched		unknown	no evidence						
 00121DD0	40	honest	src/work7/gpt15/variants/00121DD0/v0.cpp	unknown	no evidence				layout		
 00121DF8	124	honest	src/work8/game_re2/float/barrier/pass/new/00121DF8.cpp	unknown	no evidence				layout		
-00121E74	8	honest	src/work5/templater/gen/func_00121E74.cpp	player	callers: all 2 callers are player				layout		00121E7C
-00121E7C	768	unmatched		unknown	no evidence						
+00121E74	8	honest	src/work5/templater/gen/func_00121E74.cpp	player	callers: all 2 callers are player	src/game/player/action_stage.cpp stairView	link_stage_stairs_out,link_stage_stairs_in		layout		00121E7C
+00121E7C	768	unmatched		unknown	no evidence	src/game/player/action_stage.cpp stairView, nearestStairs	link_stage_stairs_out,link_stage_stairs_in				
 0012217C	32	honest	src/work8/opus_tiny/f12217C.cpp	unknown	no evidence				free		
 0012219C	260	unmatched		unknown	no evidence						
 001222A0	284	unmatched		unknown	no evidence						
@@ -11777,12 +11777,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003A5B4C	260	honest	src/work8/lead/matched_1020/003A5B4C_replace_tools3c_1127.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E893C::create	link_slots_anim		layout		
 003A5C50	116	honest	src/work7/ds4/f_3A5C50.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E893C::update	link_slots_anim		layout		
 003A5CC4	56	honest	src/work7/gpt18/func_003A5CC4.cpp	unknown	no evidence				layout		
-003A5CFC	424	unmatched		unknown	no evidence						
+003A5CFC	424	unmatched		unknown	no evidence	src/game/player/action_stage.cpp stairsNearLink, nearestStairs	link_stage_stairs_in				
 003A5EA4	6024	unmatched		player	string: SE_PL_FALL_FLOOR (1)						
-003A762C	260	unmatched		player	sandwich: 1 unlabelled between 003A5EA4 and 003A7730	src/game/player/action_stage.cpp albw::player::StageAction::walkToward	link_stage_frame,link_stage_frame_others				
+003A762C	260	unmatched		player	sandwich: 1 unlabelled between 003A5EA4 and 003A7730	src/game/player/action_stage.cpp albw::player::StageAction::walkToward	link_stage_frame,link_stage_frame_others,link_stage_scroll				
 003A7730	376	honest	src/work8/lead/matched_1020/003A7730.cpp	player	vtable: 2 labelled in its table(s) agree	src/game/player/action_stage.cpp albw::player::StageAction::slot18	link_stage_leave		layout		
-003A78A8	128	honest	src/work8/lead/matched_1020/003A78A8_replace_pragma1126.c	player	sandwich: 2 unlabelled between 003A7730 and 003A7A14	src/game/player/action_stage.cpp albw::player::StageAction::partLetsGo	link_stage_frame,link_stage_frame_others,link_stage_leave		casts		
-003A7928	236	unmatched		player	sandwich: 2 unlabelled between 003A7730 and 003A7A14						
+003A78A8	128	honest	src/work8/lead/matched_1020/003A78A8_replace_pragma1126.c	player	sandwich: 2 unlabelled between 003A7730 and 003A7A14	src/game/player/action_stage.cpp albw::player::StageAction::partLetsGo	link_stage_frame,link_stage_frame_others,link_stage_leave,link_stage_scroll		casts		
+003A7928	236	unmatched		player	sandwich: 2 unlabelled between 003A7730 and 003A7A14	src/game/player/action_stage.cpp albw::player::StageAction::stairWalk	link_stage_stairs_out				
 003A7A14	8628	unmatched		player	vtable: 1 labelled in its table(s) agree			104			
 003A9BC8	228	honest	src/work8/lead/matched_1020/003A9BC8_replace_fheld_1128.cpp	unknown	no evidence	src/game/player/action_stage.cpp albw::player::StageAction::StageAction	link_stage_enter		layout		
 003A9CAC	440	honest	src/work8/lead/matched_1020/003A9CAC.cpp	unknown	no evidence	src/game/player/action_stage.cpp albw::player::StageAction::~StageAction	link_stage_enter,link_stage_leave		layout		

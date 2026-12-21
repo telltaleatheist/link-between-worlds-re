@@ -71,11 +71,21 @@ struct HitReceiver {
 };
 
 // An actor as 0x0052FBA0 finds it by its number.
+// An actor's +0x40C's +0x18: its box (+0x34, the least corner then the most) as 0x00121E7C reads it.
+struct FoundActorShape {
+    float m34[6] = {};   // +0x34
+};
+struct FoundActor40C {
+    FoundActorShape* m18 = nullptr;   // +0x18
+};
+
 struct FoundActor {
+    int16_t m2E = 0;     // +0x2E: which stairs a stair actor is (0x003A5CFC and 0x00121E7C pick it by this)
     uint32_t m50 = 0;    // +0x50
     uint32_t m2CC = 0;   // +0x2CC: its number, kept at the machine's +0x24 by kind 0's action button
     float m3D0[3] = {};  // +0x3D0: its place (kind 21 turns Link toward it)
     uint32_t m3E8 = 0;   // +0x3E8: its way (a door's: kind 18 puts Link on its far side)
+    FoundActor40C* m40C = nullptr;   // +0x40C
     uint32_t m484 = 0;   // +0x484: what 0x003057B4 hands 0x004A8304
     uint8_t m494 = 0;    // +0x494: a door's, set once it has opened (kind 18's DoorMove)
     uint8_t m4A8 = 0;    // +0x4A8: 0x0030598C sets it to 2
@@ -154,6 +164,7 @@ struct Object70BB18Entry {
 struct Object70BB18 {
     int32_t m90 = 0;                     // +0x90: the entries at +0x98
     Object70BB18Entry** m98 = nullptr;   // +0x98
+    uint8_t mFA9 = 0;   // +0xFA9: the Out stairs set it each frame
     uint8_t mFAA = 0;   // +0xFAA
 };
 
@@ -194,6 +205,22 @@ struct Object70C8E0 {   // [0x0070C8E0]
 };
 struct Object708998Part18 {
     uint32_t m188 = 0;   // +0x188
+    float m1BC = 0.0f;   // +0x1BC: 0x00121E7C's row is moved by it when the stairs face the half turn
+};
+
+// A row of the table at 0x00708AA0 (44 bytes): what 0x00121E7C hands 0x00120FBC, with its +0x08 turned by the stairs'
+// way and, for one way, its +0x1C moved.
+struct CameraRow {
+    uint32_t m00 = 0, m04 = 0, m08 = 0, m0C = 0;       // +0x00 to +0x0C
+    uint32_t m10 = 0, m14 = 0, m18 = 0;                // +0x10 to +0x18
+    float m1C = 0.0f;                                  // +0x1C
+    uint32_t m20 = 0, m24 = 0;                         // +0x20, +0x24
+    uint16_t m28 = 0, m2A = 0;                         // +0x28: handed on unless told not to; +0x2A: the answer
+};
+
+// [0x0070FB60]: its +0x1C points to the place 0x00121E7C measures from.
+struct Object70FB60 {
+    const float* m1C = nullptr;   // +0x1C
 };
 struct Object708998 {   // [0x00708998]
     Object708998Part18* m18 = nullptr;   // +0x18
@@ -268,6 +295,15 @@ public:
     virtual const void* call5841A8(uint32_t kind, const void* from) = 0;                // 0x005841A8 on [0x00706E20]
     virtual SoundObject711F50* object711F50() = 0;                                      // [0x00711F50]
     virtual void call4EA104(void* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x004EA104
+    virtual void call4EA118(SoundObject711F50* sound) = 0;                              // 0x004EA118
+    virtual void call2DEFCC(SoundObject711F50* sound) = 0;                              // 0x002DEFCC
+    virtual int32_t actor6C(FoundActor* actor) = 0;                                     // the actor's vtable +0x6C
+    virtual bool isActorType725B44(FoundActor* actor) = 0;   // the actor's vtable +0x00, given the object at 0x00725B48
+    virtual void call341A34(Player604* p604, float* position, int32_t a, int32_t b) = 0;   // 0x00341A34
+    virtual Object70FB60* object70FB60() = 0;                                           // [0x0070FB60]
+    virtual const CameraRow* cameraRow(uint32_t index) = 0;                             // the row of 0x00708AA0
+    virtual void call120FBC(Object708998Part18* object, StageHandle* out, const float* at, const CameraRow* row,
+                            uint32_t a, uint32_t b, const float* v) = 0;                // 0x00120FBC
     virtual void call377220(Probe377220* out, uint32_t m2CC, float f, int32_t one, int32_t one2) = 0;   // 0x00377220
     virtual int32_t call5465D0(StateAction* action, Probe377220* probe, uint32_t* angle, float a, float b) = 0;   // 0x005465D0
     virtual float call53EDAC(AnimChannel* channel) = 0;                                 // 0x0053EDAC

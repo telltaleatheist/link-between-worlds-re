@@ -8,8 +8,8 @@ namespace albw {
 
 // 0x00115C14: v scaled to length 1 in place, unless its length is 0 or less (or a NaN passes the compare as unordered: it is left).
 void vec2_normalize(float v[2]);
-// 0x00115DC8: the same for three components.
-void vec3_normalize(float v[3]);
+// 0x00115DC8: the same for three components; the length is the answer, either way.
+float vec3_normalize(float v[3]);
 // 0x00115C54, 0x00115C70, 0x00115C8C, 0x00115D54: out = a + b, a - b, a * b, a / b, each component.
 void vec3_add(float out[3], const float a[3], const float b[3]);
 void vec3_sub(float out[3], const float a[3], const float b[3]);

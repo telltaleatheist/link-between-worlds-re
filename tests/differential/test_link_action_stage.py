@@ -45,6 +45,9 @@ set Act m484 77
 # The same with no part at the machine's +0x70 (its allocation failed).
 NOPART = SWORLD.replace('@P70 @Mem.5', '0 @Mem.5')
 assert NOPART != SWORLD
+# The same with no part 2 (+0x68).
+NOPART2 = SWORLD.replace('@Mem.1 @Mem.2 @Mem.3', '@Mem.1 0 @Mem.3')
+assert NOPART2 != SWORLD
 
 # Rows of StageIn's table (0x006A3490) and the room that matches each: row 0 (held between 0 and 2), row 2 (not
 # held), row 12 (held between 0 and 0.5), row 1 (between -2 and 0, the push 0.02).
@@ -250,3 +253,288 @@ def stage_leave(c):
         sm.run_case(c, 'leave from 0x61, the +0x61C machine in %s, %s %s' % (cur, ex, en),
                     into('58', 'set Gnd m28 @O9D28') + 'mgr61c Mgr %s %s %s\nset M current 61\n' % (cur, ex, en) + leave)
     sm.run_case(c, 'leave, handle set', into('58') + 'set Buf k14mF0 5\nset Buf k14mF6 7\n' + leave)
+
+
+# What the scroll and the stairs read besides: the type objects' guards (0x007260CC, 0x00725B44), the Player's +0x618,
+# the place at [0x0070FB60]+0x1C, [0x00708998]+0x18's +0x1BC, rows 0x23 and 0x24 of 0x00708AA0 made to differ (as
+# code.bin has them they are the same, their +0x28 and +0x2A too), and three stair actors (St.0 to St.2) with their boxes, on the game's list (L) when a
+# case answers 0x005841A8 with its slots.
+STAIRS = '''global 7260CC 1
+global 725B44 1
+block P618 P618
+set Player m618 @P618
+block Here Vec3
+set Here x f:1
+set Here y f:0.5
+set Here z f:-1
+block FB60 O70FB60
+set FB60 m1C @Here
+global 70FB60 @FB60
+block St Actor 3
+block S40C A40C 3
+block Box AShape 3
+block L Ptr 4
+set Game m3DBC0 @L.0
+set Game m3DBC8 @Snd
+set G998b m1BC f:2.5
+row 23 41700000 1 2 41C80000 40A00000 3EE66666 3 3F000000 5 6 00AB00CD
+row 24 41600000 7 8 41C00000 40800000 3EE00000 9 BF800000 B C 00EF0012
+''' + ''.join('''set St.{i} m40C @S40C.{i}
+set S40C.{i} m18 @Box.{i}
+set L.{i} p @St.{i}
+set St.{i} m3D0 f:{x}
+set St.{i} m3D4 f:0.25
+set St.{i} m3D8 f:{z}
+set St.{i} m3E8 {w}
+set Box.{i} m34 f:-1
+set Box.{i} m38 f:0
+set Box.{i} m3C f:-{d}
+set Box.{i} m40 f:1.5
+set Box.{i} m44 f:2
+set Box.{i} m48 f:{d}
+'''.format(i=i, x=x, z=z, w=w, d=d) for i, (x, z, w, d) in enumerate((('2', '-1', '40000000', '1'), ('-3', '0.5', '0', '2'),
+                                                                         ('1.25', '-1.5', 'C0000000', '0.5'))))
+
+
+def stairs(which, types='', walks=1):
+    """The three stair actors with +0x2E `which` (one per actor), the list's slots answered in turn `walks` times, and
+    the type checks' answers `types` (0x00725B48's, then each actor's: 1 for each by default)."""
+    return STAIRS + ''.join('set St.%d m2E %s\n' % (i, w) for i, w in enumerate(which)) + \
+        'ret call5841A8 %s\n' % ' '.join(['@L.0 @L.1 @L.2 @Snd'] * walks) + \
+        'ret actorType0 %s\n' % (types or ' '.join(['1'] * (3 * walks)))
+
+
+def fault_case(c, label, text):
+    """A case where the original reads through null at 0x00121FE8 and ours stops there (originalFaults, exit 91)."""
+    lines = [l.strip() for l in text.strip().splitlines()]
+    w = sm.MachineWorld(sm.STUBS)
+    try:
+        w.run(lines)
+        theirs = 'ran on'
+    except Exception as e:
+        theirs = 'faulted'
+    finally:
+        w.close()
+    pc = w.o.uc.reg_read(sm.A.UC_ARM_REG_PC)
+    c.check(theirs == 'faulted' and pc == 0x00121FE8, '%s: the original %s (pc %X)' % (label, theirs, pc))
+    r = sm.slots.subprocess.run([str(sm.slots.exe()), str(sm.arm_original.code_bin_path())],
+                                input='\n'.join(lines) + '\n', capture_output=True, text=True, timeout=60)
+    c.check(r.returncode == 91 and '121FE8' in r.stderr.upper(), '%s: ours ended %d: %s' % (label, r.returncode,
+                                                                                         r.stderr[-200:]))
+    c.total += 2
+
+
+@test('link_stage_scroll', sources=SRC)
+def stage_scroll(c):
+    """0x003A5EA4 and 0x003A7A14 for ZeldaScroll (0x5F) and LayerScroll (0x60). ZeldaScroll's enter: the target along
+    the machine's +0x88 by its +0x8C (ways, NaN), the push by the +0x5F4's +0x3B4C (the Player's +0x5B0 1.0 or not;
+    ahead, behind, across, NaN), from kind 8 (SwimDive or not), from Jump, the Player's +0x620 (no actor, not of the type
+    at 0x007260D0, of it with its +0x6C 0 or not), 0x002DEFCC. Its frame: +0x604's +0x52C; at frame 1 the target again;
+    the end at 400, the walk at 0.11 with +0x5B0 1.0, or the push and the end at 60; the way chased; at the end
+    0x0052E8A0 with [0x0070B728]'s +0x44 (none, the machine's part 2 or not), the part, the animations' speed and
+    0x3F after kind 8, Jump after 2, else Wait or Move by the stick; 0x00341A34 with +0x5B0 1.0; 0x004EA118.
+    LayerScroll's enter: its first parameter byte, from 5 or not."""
+    nopush = 'set Player m5B0 0\nset G5F4 m3B4C f:%s\nset G5F4 m3B50 f:%s\nset G5F4 m3B54 f:%s\n'
+    sm.run_case(c, '5F', into('5F') + 'dump\n')
+    for way, dist in (('0', '4'), ('40000000', '2.5'), ('9ABCDEF0', '-1'), ('FFFFFFFF', 'nan')):
+        sm.run_case(c, '5F, way %s by %s' % (way, dist), into('5F', 'set M m88 %s\nset M m8C f:%s' % (way, dist)) + 'dump\n')
+        for p in (('1', '0', '0'), ('-1', '0', '0'), ('0', '1', '0'), ('0', '0', '-0.5'), ('nan', '0', '0')):
+            sm.run_case(c, '5F, way %s by %s, push %s' % (way, dist, ' '.join(p)),
+                        into('5F', 'set M m88 %s\nset M m8C f:%s\n' % (way, dist) + nopush % p) + 'dump\n')
+    sm.run_case(c, '5F, +0x5B0 just under 1.0', into('5F', 'set Player m5B0 3F7FFFFF\nset M m8C f:1') + 'dump\n')
+    back = 'set G5F4 m3B4C f:-1\nset G5F4 m3B54 f:-1\nset M m8C f:3\n'
+    for b0 in ('3F800000', '3F800001'):
+        sm.run_case(c, '5F, +0x5B0 %s, pushed backward' % b0, into('5F', back + 'set Player m5B0 %s' % b0) + 'dump\n')
+        for f in ('0', '1'):
+            sm.run_case(c, '5F, +0x5B0 %s, pushed backward, frame %s' % (b0, f),
+                        frame('5F', back + 'set Player m5B0 %s' % b0, frames=f))
+    sm.run_case(c, '5F, push with +0x3B50 infinite', into('5F', nopush % ('1', 'inf', '-1') + 'set M m8C f:3') + 'dump\n')
+    for via in ('3F', '42', '2'):
+        sm.run_case(c, '5F from %s' % via, into('5F', via=via) + 'dump\n')
+    actor = 'set Player m620 5\nret actorById @Act\n'
+    for label, setup in (('none', 'set Player m620 5\n'), ('not of the type', actor),
+                         ('of it, +0x6C 0', actor + 'ret actorType0 1\n'),
+                         ('of it, +0x6C 1', actor + 'ret actorType0 1\nret actor6C 1\n')):
+        sm.run_case(c, '5F, +0x620, %s' % label, into('5F', setup) + 'dump\n')
+    for p0 in ('0', '7', 'FF', '12345678'):
+        sm.run_case(c, '60, %s' % p0, into('60', params=p0) + 'dump\n')
+    sm.run_case(c, '60 from 5', into('60', params='3', via='5') + 'dump\n')
+    sm.run_case(c, '60, fields set', into('5C') + 'set M mBE 1\nset Buf k14m8A 1\nrequest M 60 2\nchange M\ndump\n')
+    # the frame
+    walk = 'set M m88 0\nset M m8C f:%s\nret call4D80EC %s\n'
+    for f in ('0', '1', '2', '18F', '190'):
+        sm.run_case(c, '5F, frame %s' % f, frame('5F', walk % ('3', '0'), frames=f))
+        sm.run_case(c, '5F, pushed, frame %s' % f, frame('5F', 'set Player m5B0 0\nset G5F4 m3B4C f:1\n' + walk % ('3', '0'),
+                                                         frames=f))
+    for f in ('3B', '3C'):
+        for back in ('0', '1'):
+            sm.run_case(c, '5F, pushed, +0x8D %s, frame %s' % (back, f),
+                        frame('5F', 'set Player m5B0 0\nset Buf k14m8D %s\nret call2FD11C 1' % back, frames=f))
+    for d in ('0.12', '0.1', 'nan'):
+        sm.run_case(c, '5F, walk ending %s' % d, frame('5F', walk % (d, '0') + 'ret call2FD11C 1', frames='2'))
+    for way in ('0', '7FFFFFFF', '80000000', 'C0000000'):
+        sm.run_case(c, '5F, way chased from %s' % way, frame('5F', 'set Player m3E8 %s\nset Buf m58 40000000' % way,
+                                                             frames='5'))
+    end = 'set Buf k14m70 f:1.5\nset Buf k14m74 f:-0.5\nset Buf k14m78 f:2.25\n'
+    for label, setup in (('busy, part 2', 'ret call52E8A0 1\nset Busy m44 @Mem.2\n'),
+                         ('busy, another', 'ret call52E8A0 1\nset Busy m44 @Mem.3\nret call2FD11C 1\n'),
+                         ('busy, none', 'ret call52E8A0 1\nret call2FD11C 1\n'),
+                         ('not busy, part 2', 'set Busy m44 @Mem.2\nret call2FD11C 1\n'),
+                         ('the part says no', ''),
+                         ('after kind 8', 'set Buf k14m89 1\nret call2FD11C 1\n'),
+                         ('after Jump', 'set Buf k14m8C 1\nret call2FD11C 1\n'),
+                         ('stick pushed', 'ret call2FD11C 1\nset Stick m118 3F000000\n'),
+                         ('stick at rest', 'ret call2FD11C 1\n'),
+                         ('pushed, stick pushed', 'set Player m5B0 0\nret call2FD11C 1\nset Stick m118 3F000000\n')):
+        sm.run_case(c, '5F, at the end, %s' % label, frame('5F', end + setup, frames='190'))
+    sm.run_case(c, '5F, frame 1, pushed backward', frame('5F', 'set Player m5B0 0\nset G5F4 m3B4C f:-1\nset G5F4 m3B54 f:-1\n' + walk % ('3', '0'),
+                                                          frames='1'))
+    sm.run_case(c, '5F, at the end, busy, none, no part 2', NOPART2 + 'request M 5F\nchange M\nset M frames 190\n'
+                'ret call52E8A0 1\nret call2FD11C 1\nframe M 5F 0\ndump\n')
+    sm.run_case(c, '5F, no part', NOPART + 'request M 5F\nchange M\nset M frames 190\nframe M 5F 0\ndump\n')
+    sm.run_case(c, '60, frame', frame('60', frames='5'))
+
+
+@test('link_stage_stairs_out', sources=SRC)
+def stage_stairs_out(c):
+    """0x003A5EA4 and 0x003A7A14 for StairUpOut (0x63) and StairDownOut (0x64), with 0x003A7928 and 0x00121E74 (running
+    on into 0x00121E7C). The enter: the actor of the third parameter (none, not of the type at 0x00725B48, of it), 2.0 or
+    5.0 out (the room of kind 0xE and number 0, each differing), the actor's place and way, the view (the stair actor
+    nearest [0x0070FB60]+0x1C with +0x2E 2 or 3: none of them first or between, equal distances, NaN; the row 0x23 or
+    0x24 of 0x00708AA0 turned by the way, its +0x1C moved when the way is a half turn). The frame: 0x001DC928,
+    [0x0070BB18]'s +0xFA9, the +0x618's +0x30 raised (0, 1, 2, high); before frame 10 (15 in that room) the way chased
+    and the walk between the start and the place (the gap at 0.02 and NaN, the end frame), then turned by a degree a
+    frame around the place 10.0 away; after frame 80 the part (none, no, yes) once."""
+    for st in ('63', '64'):
+        sm.run_case(c, '%s, no actor' % st, into(st, STAIRS, params='0 0 9') + 'dump\n')
+        sm.run_case(c, '%s, not of the type' % st, into(st, STAIRS + 'ret actorById @St.0', params='0 0 9') + 'dump\n')
+        for k, n in (('E', '0'), ('E', '1'), ('D', '0'), ('7', '0')):
+            sm.run_case(c, '%s, room %s %s' % (st, k, n),
+                        into(st, stairs('323', '1 1 1 1') + 'ret actorById @St.0\n' + room(k, n), params='0 0 9') +
+                        'dump\n')
+        for which in ('232', '333', '222', '200', '003'):
+            run = fault_case if '2' not in which and st == '63' or '3' not in which and st == '64' else sm.run_case
+            run(c, '%s, stairs %s' % (st, which),
+                        into(st, stairs(which, '1 1 1 1') + 'ret actorById @St.1\n', params='0 0 9') + 'dump\n')
+        same = '222' if st == '63' else '333'   # the stairs each looks for (0x00121E7C: 2 when only its first flag is set)
+        for way in ('0', '80000000', '7FFFFFFF', '12345678'):
+            sm.run_case(c, '%s, actor way %s' % (st, way),
+                        into(st, stairs('323', '1 1 1 1') + 'set St.1 m3E8 %s\nset St.0 m3E8 %s\nret actorById @St.1\n'
+                             % (way, way), params='0 0 9') + 'dump\n')
+        sm.run_case(c, '%s, equal distances' % st,
+                    into(st, stairs(same, '1 1 1 1') + 'set St.1 m3D0 f:2\nset St.1 m3D8 f:-1\nset St.1 m3E8 1\n'
+                         'ret actorById @St.0\n', params='0 0 9') + 'dump\n')
+        sm.run_case(c, '%s, a distance NaN' % st,
+                    into(st, stairs(same, '1 1 1 1') + 'set St.1 m3D0 f:nan\nret actorById @St.0\n',
+                         params='0 0 9') + 'dump\n')
+        sm.run_case(c, '%s, an empty slot and one not of the type' % st,
+                    into(st, stairs(same, '1 0 1') + 'set L.0 p 0\nret actorById @St.0\n',
+                         params='0 0 9') + 'dump\n')
+        sm.run_case(c, '%s, the box NaN' % st,
+                    into(st, stairs(same, '1 1 1 1') + 'set Box.0 m48 f:nan\nset Box.2 m48 f:nan\nset Box.1 m48 f:nan\n'
+                         'ret actorById @St.0\n', params='0 0 9') + 'dump\n')
+        fault_case(c, '%s, no stairs on the list' % st,
+                   into(st, STAIRS + 'ret call5841A8 @Snd\nret actorType0 1\nret actorById @St.0\n', params='0 0 9') +
+                   'dump\n')
+        sm.run_case(c, '%s, the nearer stairs high up' % st,
+                    into(st, stairs(same, '1 1 1 1') + 'set St.2 m3D4 f:50\nret actorById @St.0\n', params='0 0 9') +
+                    'dump\n')
+        sm.run_case(c, '%s after 5C, fields set' % st,
+                    into('5C') + stairs(same, '1 1 1 1') + 'set Buf k14mF0 5\nset Buf k14mE0 1\nset Buf k14mB9 1\n'
+                    'ret actorById @St.0\nret facing 3F000000 3F800000 BF000000\nrequest M %s 0 0 9\nchange M\ndump\n' % st)
+    # the frame
+    ok = 'ret actorById @St.0\n'
+    start = 'set Buf k14mC0 f:7\nset Buf k14mC4 f:1\nset Buf k14mC8 f:3\n'   # the start apart from the stairs' place
+    for st in ('63', '64'):
+        for f in ('0', '1', '9', 'A', 'B', 'E', 'F', '10', '4F', '50', '51'):
+            sm.run_case(c, '%s, frame %s' % (st, f), frame(st, start + 'ret call4D80EC 9ABCDEF0', stairs('323', '1 1 1 1') + ok, params='0 0 9',
+                                                           frames=f))
+        for f in ('A', 'F'):
+            sm.run_case(c, '%s, room E 0, frame %s' % (st, f),
+                        frame(st, start, stairs('323', '1 1 1 1') + ok + room('E', '0'), params='0 0 9', frames=f))
+        for k, n in (('E', '1'), ('D', '0')):
+            for f in ('A', 'F'):
+                sm.run_case(c, '%s, room %s %s, frame %s' % (st, k, n, f),
+                            frame(st, start, stairs('323', '1 1 1 1') + ok + room(k, n), params='0 0 9', frames=f))
+        for f in ('8', '9', 'A', 'B'):
+            sm.run_case(c, '%s, +0xD8 set, frame %s' % (st, f),
+                        frame(st, 'set Buf k14mD8 1234', stairs('323', '1 1 1 1') + ok, params='0 0 9', frames=f))
+            for x in ('3CA3D709', '3CA3D70A', '3CA3D70B'):
+                sm.run_case(c, '%s, gap %s, frame %s' % (st, x, f),
+                            frame(st, 'set Player m3D0 %s\nset Player m3D8 f:-1\nset Buf k14mC0 f:0\nset Buf k14mC8 f:-1\n'
+                                  'set Buf k14m70 f:0\nset Buf k14m78 f:-1' % x, stairs('323', '1 1 1 1') + ok,
+                                  params='0 0 9', frames=f))
+        sm.run_case(c, '%s, frame 11, a height' % st, frame(st, 'ret facing 3F000000 3F800000 BF000000',
+                                                            stairs('323', '1 1 1 1') + ok, params='0 0 9', frames='B'))
+        for m30 in ('0', '1', '2', 'FFFFFFFF'):
+            sm.run_case(c, '%s, +0x618 %s' % (st, m30), frame(st, 'set P618 m30 %s' % m30, stairs('323', '1 1 1 1') + ok,
+                                                             params='0 0 9', frames='3'))
+        for x in ('f:2', 'f:2.0199', 'f:2.02', 'f:2.021', 'f:nan'):
+            for f in ('9', 'A', '10'):
+                sm.run_case(c, '%s, Link at %s, frame %s' % (st, x, f),
+                            frame(st, 'set Player m3D0 %s\nset Player m3D8 f:-1\nset Buf k14mC0 f:2\nset Buf k14mC8 f:-1\n'
+                                  'set Buf k14m70 f:2\nset Buf k14m78 f:-1' % x, stairs('323', '1 1 1 1') + ok, params='0 0 9',
+                                  frames=f))
+        for ret, b9 in (('', '0'), ('ret call2FD11C 1\n', '0'), ('ret call2FD11C 1\n', '1')):
+            sm.run_case(c, '%s, frame 80, %s+0xB9 %s' % (st, ret.replace('\n', ', '), b9),
+                        frame(st, ret + 'set Buf k14mB9 %s' % b9, stairs('323', '1 1 1 1') + ok, params='0 0 9', frames='50'))
+        sm.run_case(c, '%s, no part' % st, NOPART + stairs('323', '1 1 1 1') + ok + 'request M %s 0 0 9\nchange M\nset M frames 50\n'
+                    'frame M %s 0\ndump\n' % (st, st))
+
+
+@test('link_stage_stairs_in', sources=SRC)
+def stage_stairs_in(c):
+    """0x003A5EA4 and 0x003A7A14 for StairUpIn (0x65) and StairDownIn (0x66), with 0x003A5CFC and 0x00121E74. The
+    enter: the stair actor nearest Link with +0x2E 3 or 2 (none, each of the three, equal, NaN, an empty slot, one not of
+    the type), the start 1.0 behind it, the end 2.0 or 1.0 across, the turn and the climb. The frame: none found or
+    past frame 140, Link put at [0x0070C8E0]'s place and way; the speed cleared, 0x001DC928, [0x0070BB18]'s entries
+    told the place; at frame 1 the view when the way's sine is under 0.5 in size (ways around 30 degrees, NaN); the
+    +0x618's +0x30; at frame 33 the handle let go; until frame 60 round the turn and up the climb; then toward the
+    place at 0.06, or put there (within the distance by either test, or the length 0)."""
+    for st, w in (('65', '3'), ('66', '2')):
+        o = '2' if w == '3' else '3'
+        for which in (o * 3, w + o + o, o + w + o, o + o + w, w * 3):
+            sm.run_case(c, '%s, stairs %s' % (st, which), into(st, stairs(which)) + 'dump\n')
+        sm.run_case(c, '%s, equal' % st, into(st, stairs(w * 3) + 'set St.1 m3D0 f:2\nset St.1 m3D8 f:-1\nset St.1 m3E8 1') +
+                    'dump\n')
+        sm.run_case(c, '%s, nearest last' % st,
+                    into(st, stairs(w * 3) + 'set Player m3D0 f:1.25\nset Player m3D8 f:-1.25') + 'dump\n')
+        sm.run_case(c, '%s, no stairs on the list' % st, into(st, STAIRS + 'ret call5841A8 @Snd') + 'dump\n')
+        sm.run_case(c, '%s, the nearer stairs high up' % st,
+                    into(st, stairs(w * 3) + 'set Player m3D0 f:1.25\nset Player m3D8 f:-1.25\nset St.2 m3D4 f:50') +
+                    'dump\n')
+        sm.run_case(c, '%s, heights from 0x004D80A4' % st,
+                    into(st, stairs(w * 3) + 'ret facing 3F000000 3F800000 BF000000 3E800000 40000000 C0000000') + 'dump\n')
+        sm.run_case(c, '%s, NaN first' % st, into(st, stairs(w * 3) + 'set St.0 m3D0 f:nan') + 'dump\n')
+        sm.run_case(c, '%s, NaN after' % st, into(st, stairs(w * 3) + 'set St.2 m3D0 f:nan') + 'dump\n')
+        sm.run_case(c, '%s, an empty slot and one not of the type' % st,
+                    into(st, stairs(w * 3, '0 1') + 'set L.1 p 0') + 'dump\n')
+        for way in ('0', '80000000', 'FFFFFFFF', '9ABCDEF0'):
+            sm.run_case(c, '%s, way %s' % (st, way), into(st, stairs(w + o + o) + 'set St.0 m3E8 %s' % way) + 'dump\n')
+    # the frame
+    ent = ('block E BB18E 2\nblock R Raw 2\nset E.0 m20 @R.0\nset E.1 m24 @R.1\nblock LE Ptr 2\n'
+           'set LE.0 p @E.0\nset LE.1 p @E.1\nset GBB18 m98 @LE\nset GBB18 m90 2\n')
+    spot = 'set G8E0 m10 f:3\nset G8E0 m14 f:0.75\nset G8E0 m18 f:-2\nset G8E0 m28 %s\n'
+    for st, w in (('65', '3'), ('66', '2')):
+        found = stairs(w + w + w, walks=2) + ent + spot % '20000000'
+        sm.run_case(c, '%s, none found' % st, frame(st, '', stairs('000') + spot % '20000000', frames='5'))
+        for f in ('0', '1', '2', '20', '21', '22', '3B', '3C', '3D', '8C', '8D'):
+            sm.run_case(c, '%s, frame %s' % (st, f), frame(st, '', found, frames=f))
+        # the sine exactly 0.5 and just under (0x1555BD32, 0x1555BD1B, 0x6AAA42B2, 0x6AAA42D6: found by search),
+        # and negative
+        for way in ('0', '15555555', '15555556', '2AAAAAAB', '40000000', '6AAAAAAA', '6AAAAAAB', '80000000', 'EAAAAAAB',
+                    'EAAAAAAA', 'FFFFFFFF', '1555BD1B', '1555BD32', '6AAA42B2', '6AAA42D6', 'A0000000', 'C0000000',
+                    'E0000000'):
+            sm.run_case(c, '%s, frame 1, way %s' % (st, way), frame(st, '', stairs(o + w + o, walks=2) + spot % way, frames='1'))
+        for m30 in ('0', '1', '2'):
+            sm.run_case(c, '%s, +0x618 %s' % (st, m30), frame(st, 'set P618 m30 %s' % m30, found, frames='2'))
+        sm.run_case(c, '%s, frame 33, the handle set' % st, frame(st, 'set Buf k14mF0 5', found, frames='21'))
+        sm.run_case(c, '%s, frame 16, a height' % st, frame(st, 'ret facing 3F000000 3F800000 BF000000', found, frames='10'))
+        for x, y, z in (('3', '0.75', '-2'), ('3.05', '0.75', '-2'), ('3.07', '0.75', '-2'), ('3', '0.8', '-2'),
+                        ('3', '1', '-2'), ('3', '0.75', '-2.06'), ('nan', '0.75', '-2'), ('3', 'nan', '-2'),
+                        ('4', '-3', '1'), ('3', '0.75', 'inf'), ('3.01', '1', '-2'), ('3', '1', '-2.01')):
+            sm.run_case(c, '%s, after 60, Link at %s %s %s' % (st, x, y, z),
+                        frame(st, 'set Player m3D0 f:%s\nset Player m3D4 f:%s\nset Player m3D8 f:%s' % (x, y, z), found,
+                              frames='40'))
+        for t in ('0', '5DC', 'FFFFFFC4', '80000000'):
+            sm.run_case(c, '%s, turn %s' % (st, t), frame(st, 'set Buf k14mD8 %s' % t, found, frames='10'))

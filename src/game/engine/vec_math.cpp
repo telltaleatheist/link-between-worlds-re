@@ -15,17 +15,18 @@ void vec2_normalize(float v[2]) {   // 0x00115C14
     v[1] = y * inv;
 }
 
-void vec3_normalize(float v[3]) {   // 0x00115DC8
+float vec3_normalize(float v[3]) {   // 0x00115DC8
     const float x = v[0], y = v[1], z = v[2];
     float sum = x * x;
     sum = albw_vfp_mla(sum, y, y);
     sum = albw_vfp_mla(sum, z, z);
     const float len = std::sqrt(sum);
-    if (arm_fcmp(len, 0.0f).le()) return;
+    if (arm_fcmp(len, 0.0f).le()) return len;
     const float inv = 1.0f / len;
     v[0] = x * inv;
     v[1] = y * inv;
     v[2] = z * inv;
+    return len;
 }
 
 void vec3_add(float out[3], const float a[3], const float b[3]) {   // 0x00115C54

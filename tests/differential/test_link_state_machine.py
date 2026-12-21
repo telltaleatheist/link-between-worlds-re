@@ -54,13 +54,18 @@ def kinds():
 
 H.add_type('Model2', 0x100, {'m3C': (0x3C, 'p'), 'm50': (0x50, 'h'), 'm52': (0x52, 'h'), 'm5C': (0x5C, 'p'),
                              'mC8': (0xC8, 'b'), 'mFC': (0xFC, 'f')})
-H.add_type('Actor', 0x4AC, {'m50': (0x50, 'u'), 'm2CC': (0x2CC, 'u'), 'm3D0': (0x3D0, 'f'), 'm3D4': (0x3D4, 'f'),
+H.add_type('Actor', 0x4AC, {'m2E': (0x2E, 'h'), 'm40C': (0x40C, 'p'), 'm50': (0x50, 'u'), 'm2CC': (0x2CC, 'u'), 'm3D0': (0x3D0, 'f'), 'm3D4': (0x3D4, 'f'),
                             'm3D8': (0x3D8, 'f'), 'm3E8': (0x3E8, 'u'), 'm494': (0x494, 'b'),
                             'm4A9': (0x4A9, 'b'), 'm484': (0x484, 'u'), 'm4A8': (0x4A8, 'b'), 'm4AA': (0x4AA, 'b')})   # its vtable at +0, written by c_block
 H.add_type('P610', 0x1C, {'m10': (0x10, 'b'), 'm18': (0x18, 'p')})
 H.add_type('Rail', 0x2C, {'m20': (0x20, 'u'), 'm28': (0x28, 'p')})
 H.add_type('RailPt', 0x24, {'m18': (0x18, 'f'), 'm1C': (0x1C, 'f'), 'm20': (0x20, 'f')})
-H.add_type('P604', 0x530, {'m28': (0x28, 'p'), 'm166': (0x166, 'b'), 'm168': (0x168, 'b'), 'm16B': (0x16B, 'b'), 'm324': (0x324, 'b'), 'm170': (0x170, 'f'), 'm174': (0x174, 'f'), 'm178': (0x178, 'f'),
+H.add_type('A40C', 0x1C, {'m18': (0x18, 'p')})
+H.add_type('AShape', 0x4C, dict(('m%X' % (0x34 + 4 * i), (0x34 + 4 * i, 'f')) for i in range(6)))
+H.add_type('O70FB60', 0x20, {'m1C': (0x1C, 'p')})
+H.add_type('P618', 0x34, {'m30': (0x30, 'u')})
+H.add_type('Vec3', 0xC, {'x': (0, 'f'), 'y': (4, 'f'), 'z': (8, 'f')})
+H.add_type('P604', 0x530, {'m28': (0x28, 'p'), 'm166': (0x166, 'b'), 'm52C': (0x52C, 'b'), 'm168': (0x168, 'b'), 'm16B': (0x16B, 'b'), 'm324': (0x324, 'b'), 'm170': (0x170, 'f'), 'm174': (0x174, 'f'), 'm178': (0x178, 'f'),
                            'm328': (0x328, 'u'), 'm33C': (0x33C, 'b'), 'm4B8': (0x4B8, 'b'),
                            'm4F4': (0x4F4, 'f'), 'm4F8': (0x4F8, 'u'), 'm510': (0x510, 'f'), 'm514': (0x514, 'f'),
                            'm518': (0x518, 'f'), 'm528': (0x528, 'b'), 'm52B': (0x52B, 'b')})
@@ -70,7 +75,7 @@ H.add_type('Ptr', 4, {'p': (0, 'p')})
 H.add_type('P5F4', 0x3B70, {'m3B4C': (0x3B4C, 'f'), 'm3B50': (0x3B50, 'f'), 'm3B54': (0x3B54, 'f'),
                             'm3B64': (0x3B64, 'f'), 'm3B68': (0x3B68, 'f'), 'm3B6C': (0x3B6C, 'f')})
 H.add_type('Item', 8, {'m7': (7, 'b')})
-H.add_type('Obj70BB18', 0xFAC, {'m90': (0x90, 'u'), 'm98': (0x98, 'p'), 'mFAA': (0xFAA, 'b')})
+H.add_type('Obj70BB18', 0xFAC, {'m90': (0x90, 'u'), 'm98': (0x98, 'p'), 'mFA9': (0xFA9, 'b'), 'mFAA': (0xFAA, 'b')})
 H.add_type('BB18E', 0x28, {'m20': (0x20, 'p'), 'm24': (0x24, 'p')})
 H.add_type('Obj712450', 0x4C, dict(('m%X' % (0x10 + 4 * i), (0x10 + 4 * i, 'p')) for i in range(15)))
 H.add_type('Entry712', 0x1EC, {'m1E9': (0x1E9, 'b')})   # its vtable at +0, written by c_block
@@ -93,7 +98,7 @@ H.add_type('Busy', 0xCC, {'m44': (0x44, 'p'), 'mC8': (0xC8, 'p')})
 H.add_type('Obj8E0', 0x3C, {'m10': (0x10, 'f'), 'm14': (0x14, 'f'), 'm18': (0x18, 'f'), 'm28': (0x28, 'u'),
                             'm32': (0x32, 'h'), 'm38': (0x38, 'p')})
 H.add_type('Obj998', 0x1C, {'m18': (0x18, 'p')})
-H.add_type('Obj998b', 0x18C, {'m188': (0x188, 'u')})
+H.add_type('Obj998b', 0x1C0, {'m188': (0x188, 'u'), 'm1BC': (0x1BC, 'f')})
 # Kind 18's own (action_door.h's DoorAction).
 K18 = [('k18m70', (0x70, 'u')), ('k18m74', (0x74, 'b')), ('k18m78', (0x78, 'u')), ('k18m7C', (0x7C, 'f')),
        ('k18m80', (0x80, 'f')), ('k18m84', (0x84, 'f')), ('k18m88', (0x88, 'f')), ('k18m8C', (0x8C, 'f')),
@@ -101,7 +106,7 @@ K18 = [('k18m70', (0x70, 'u')), ('k18m74', (0x74, 'b')), ('k18m78', (0x78, 'u'))
 # Kind 14's own (action_stage.h's StageAction).
 K14 = ([('k14m%X' % o, (o, 'f')) for o in (0x70, 0x74, 0x78, 0x7C, 0x80, 0x84, 0xA0, 0xA4, 0xA8, 0xAC, 0xC0, 0xC4,
                                            0xC8, 0xCC, 0xD0, 0xD4)] +
-       [('k14m%X' % o, (o, 'b')) for o in (0x88, 0x89, 0x8A, 0x8B, 0x8C, 0xB4, 0xB8, 0xB9, 0xBA, 0xBB, 0xE0, 0xE1,
+       [('k14m%X' % o, (o, 'b')) for o in (0x88, 0x89, 0x8A, 0x8B, 0x8C, 0x8D, 0xB4, 0xB8, 0xB9, 0xBA, 0xBB, 0xE0, 0xE1,
                                            0xE2, 0xE4, 0xEC)] +
        [('k14m%X' % o, (o, 'u')) for o in (0x94, 0xB0, 0xBC, 0xD8, 0xDC, 0xE8, 0xF0)] +
        [('k14m90', (0x90, 'p')), ('k14m98', (0x98, 'p')), ('k14mEE', (0xEE, 'h')), ('k14mF6', (0xF6, 'h'))])
@@ -331,12 +336,24 @@ def _words3(w, a):
     return ','.join('%X' % w.o.read_u32(a + 4 * i) for i in range(3))
 
 
+def _view_args(w, r):   # 0x00120FBC: the object, the handle, the place, the 11 words of the row, then on the stack two words and a vector
+    sp = w.o.uc.reg_read(A.UC_ARM_REG_SP)
+    a, b, v = (w.o.read_u32(sp + 4 * i) for i in range(3))
+    return [w.name_of(r[0]), _kind_name(w, r[1]), _words3(w, r[2]),
+            ','.join('%X' % w.o.read_u32(r[3] + 4 * i) for i in range(11)), '%X' % a, '%X' % b, _words3(w, v)]
+
+
 STUBS = dict(slots.STUBS)
 STUBS.update({
     # kind 14 (action_stage)
     0x004CDB2C: H.Stub('call4CDB2C', 'pp'),
     0x0028C76C: H.Stub('call28C76C', 'p'),
-    0x003879AC: H.Stub('call3879AC', 'pp'),
+    0x003879AC: H.Stub('call3879AC', lambda w, r: [w.name_of(r[0]), w.name_of(r[1]), _words3(w, r[1])]),
+    # kind 14's scroll and stairs (ALBW-253)
+    0x002DEFCC: H.Stub('call2DEFCC', 'p'),
+    0x004EA118: H.Stub('call4EA118', 'p'),
+    0x00341A34: H.Stub('call341A34', 'ppii'),
+    0x00120FBC: H.Stub('call120FBC', lambda w, r: _view_args(w, r)),
     0x001DE378: H.Stub('call1DE378', lambda w, r: [w.name_of(r[0]), _words3(w, r[1]), '%X' % r[2]]),
     0x0052138C: H.Stub('call52138C', 'p', fill=_query_fill),
     0x0052FBDC: H.Stub('actorByNumber', '-ii'),
@@ -376,7 +393,7 @@ STUBS.update({
     0x0053B3E8: H.Stub('call53B3E8', 'p-p', fill=_found_fill),
     0x00361910: H.Stub('call361910', 'p'),
     0x003617B0: H.Stub('call3617B0', 'pii'),
-    0x004D80EC: H.Stub('call4D80EC', lambda w, r: [w.name_of(r[0]), _kind_name(w, r[1]), '%X' % r[2]]),
+    0x004D80EC: H.Stub('call4D80EC', lambda w, r: [w.name_of(r[0]), _kind_name(w, r[1]), '%X' % r[2], _words3(w, r[1])]),
     0x004D80A4: H.Stub('call4D80A4', _facing_args, fill=_facing_fill),
     0x0068C690: H.Stub('call68C690', 'p'),
     0x0058E2B8: H.Stub('call58E2B8', _turn_args),
@@ -518,6 +535,8 @@ class MachineWorld(parts.PartsWorld):
         self.call50_fn = arm_original.original().stub([0xE12FFF1E], slot=15)
         self.place_fn = arm_original.original().stub([0xE12FFF1E], slot=16)
         self.entry10_fn = arm_original.original().stub([0xE12FFF1E], slot=17)
+        self.call6C_fn = arm_original.original().stub([0xE12FFF1E], slot=22)
+        stubs[self.call6C_fn] = H.Stub('actor6C', 'p')
         stubs[self.entry10_fn] = H.Stub('entry10', 'pi')
         self.mgr_enter_fn = arm_original.original().stub([0xE12FFF1E], slot=18)
         self.mgr_exit_fn = arm_original.original().stub([0xE12FFF1E], slot=19)
@@ -536,6 +555,8 @@ class MachineWorld(parts.PartsWorld):
         self.o.write(0x007A923C, struct.pack('<3f', 0.0, 1.0, 0.0))
         self.o.write(0x007A9254, struct.pack('<3f', 1.0, 1.0, 1.0))
         self.o.write(0x00711088, struct.pack('<I', 0x071C71C8))
+        # one degree in angle units, as the static initializer 0x005F77F0 leaves it (kind 14's stairs read it)
+        self.o.write(0x00711D18, struct.pack('<I', 0x00B60B61))
         # each kind's constructor, past its trace, runs as the action base (0x002D5C70) and then sets its own vtable:
         # its own fields are the kind's story, not the machine's
         self.finish = self.o.stub([0xE59F1004, 0xE5801000, 0xE59FF000, 0, 0], slot=12)
@@ -553,11 +574,12 @@ class MachineWorld(parts.PartsWorld):
 
     def c_block(self, name, t, n='1'):
         super().c_block(name, t, n)
-        if t == 'Actor':   # its vtable: +0x00 and +0x08 type checks, +0x20 its place, +0x4C and +0x50 the action button's, +0x60 the rate
-            vt = self.o.alloc(0x64, 8)
+        if t == 'Actor':   # its vtable: +0x00 and +0x08 type checks, +0x20 its place, +0x4C and +0x50 the action button's, +0x60 the rate, +0x6C
+            vt = self.o.alloc(0x70, 8)
             self.o.write(vt, struct.pack('<III', self.is_rate, 0, self.is_type) + bytes(0x14) +
                          struct.pack('<I', self.place_fn) + bytes(0x28) +
-                         struct.pack('<II', self.action_fn, self.call50_fn) + bytes(0xC) + struct.pack('<I', self.rate_fn))
+                         struct.pack('<II', self.action_fn, self.call50_fn) + bytes(0xC) + struct.pack('<I', self.rate_fn) +
+                         bytes(8) + struct.pack('<I', self.call6C_fn))
             for i in range(int(n)):
                 self.o.write(self.blocks[name][0] + i * H.TYPES[t][0], struct.pack('<I', vt))
         if t == 'Entry712':   # its vtable: +0x10 what 0x0014A204 calls
@@ -568,6 +590,9 @@ class MachineWorld(parts.PartsWorld):
 
     def hidden(self, t, at, field):
         return t == 'Action' and field in KIND_FIELDS and self.o.read_u32(at) != KIND_FIELDS[field]
+
+    def c_row(self, i, *words):   # a row of 0x00708AA0 (the stairs' view)
+        self.o.write(0x00708AA0 + 44 * int(i, 16), struct.pack('<11I', *(int(x, 16) for x in words)))
 
     def c_global(self, at, ref):
         self.o.write(int(at, 16), struct.pack('<I', self.addr(ref)))

@@ -1,7 +1,8 @@
 // Kind 14 of Link's state actions (docs/link.md, "Entering and leaving areas"): 0x58 StageIn, 0x59 StageInFalling,
-// 0x5A StageInSwim, 0x5B StageInTornadeJump, 0x5C StageOut, 0x5D StageOutFalling and 0x5E StageOutTornade, with
-// the kind's constructor, destructor and vtable +0x18. The kind's other states (0x5F to 0x66) stop at their case's
-// address. Vtable 0x006E8964; its +0x1C and +0x20 are the action base's.
+// 0x5A StageInSwim, 0x5B StageInTornadeJump, 0x5C StageOut, 0x5D StageOutFalling, 0x5E StageOutTornade, 0x5F
+// ZeldaScroll, 0x60 LayerScroll and the stairs, 0x63 StairUpOut to 0x66 StairDownIn ("Stairs and scrolling"), with
+// the kind's constructor, destructor and vtable +0x18. 0x61 and 0x62 stop at their case's address. Vtable
+// 0x006E8964; its +0x1C and +0x20 are the action base's.
 #ifndef ALBW_GAME_PLAYER_ACTION_STAGE_H
 #define ALBW_GAME_PLAYER_ACTION_STAGE_H
 
@@ -41,6 +42,13 @@ public:
     // 0x003A78A8: whether the part at the machine's +0x70 lets him go (0x002FD11C); with the stick at rest, his speed
     // across the ground cleared.
     bool partLetsGo();
+    // 0x003A7928: the stairs' walk toward `at` at 0.02 across the ground, `ySpeed` up; with `stop` and within 0.02
+    // (the gap's bits compared), stopped there, and true.
+    bool stairWalk(const float* at, uint32_t stop, float ySpeed);
+    // ZeldaScroll's target (+0x70): Link's place moved along the machine's +0x88 by its +0x8C.
+    void scrollTarget();
+    // ZeldaScroll's push backward (+0x8D, and the byte at +0x40): the +0x5F4's +0x3B4C against the way to the target.
+    void scrollPush();
 
     float m70[3] = {};             // +0x70: where Link walks to (StageIn), or from (StageOut)
     float m7C[3] = {};             // +0x7C: where the tornado's jump starts
@@ -48,7 +56,8 @@ public:
     uint8_t m89 = 0;               // +0x89: set when StageOut follows kind 8 (Link's speed's y kept)
     uint8_t m8A = 0;               // +0x8A
     uint8_t m8B = 0;               // +0x8B: StageInFalling's landing text sent
-    uint8_t m8C = 0;               // +0x8C
+    uint8_t m8C = 0;               // +0x8C: set when ZeldaScroll follows Jump (state 7 at its end)
+    int8_t m8D = 0;                // +0x8D: ZeldaScroll's push is backward (the turned vector against the way)
     StateMgr<Player61C>* m90;      // +0x90: the Player's +0x61C
     uint32_t m94 = 0;              // +0x94
     void* m98 = nullptr;           // +0x98: what 0x005416A0 is asked about in +0x18
@@ -57,8 +66,9 @@ public:
     uint8_t mB4 = 0;               // +0xB4
     uint8_t mB8 = 0, mB9 = 0, mBA = 0, mBB = 1;   // +0xB8 to +0xBB (+0xBA goes with the request for state 7)
     uint32_t mBC = 0;              // +0xBC: an actor's number, for +0xE0
-    float mC0[6] = {};             // +0xC0 to +0xD4
-    uint32_t mD8 = 0, mDC = 0;     // +0xD8, +0xDC
+    float mC0[3] = {};             // +0xC0: the stairs' start (StairUpIn and StairDownIn: +0xC4 their climb)
+    float mCC[3] = {};             // +0xCC: the stairs' actor's place, then the end
+    uint32_t mD8 = 0, mDC = 0;     // +0xD8: the stairs' turn; +0xDC: the stairs' way
     uint8_t mE0 = 0, mE1 = 0, mE2 = 0;   // +0xE0 to +0xE2
     uint8_t mE4 = 0;               // +0xE4: StageIn walks Link in (0x005400C4), StageOut always
     uint32_t mE8 = 0;              // +0xE8: StageIn's frames

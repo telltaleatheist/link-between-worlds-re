@@ -889,6 +889,123 @@ Breaks: every check fails when broken but three, whose breaks are equivalent cha
 - StageOut's row 1 replaced by row 0: past their keys the two rows are the same.
 The 0.0 taken from StageInTornadeJump's height is not broken: x - 0.0 is x for every x.
 
+### Stairs and scrolling (ALBW-253)
+
+Kind 14's ZeldaScroll (0x5F), LayerScroll (0x60), StairUpOut (0x63), StairDownOut (0x64), StairUpIn (0x65) and
+StairDownIn (0x66), in `src/game/player/action_stage` beside the kind's other states (above), with the helpers only
+they call: 0x003A5CFC (the stair actor nearest Link), 0x003A7928 (the stairs' walk) and 0x00121E74, which runs on into
+0x00121E7C (the stairs' view). 0x61 and 0x62 still stop at their case's address (ALBW-254).
+
+**The stair actors.** Both searches go over the game's actors of kind 0x167 (the word at 0x006935FC) through
+0x005841A8 on [0x00706E20], from its +0x3DBC0 to its +0x3DBC8, one slot after another, and take those of the type at
+0x0072665C whose halfword +0x2E is the one wanted: the first found, then any strictly nearer by the squared distance
+(x, then y, then z; a NaN distance is never nearer). 0x003A5CFC measures from Link's place; 0x00121E7C from the place
+[0x0070FB60]+0x1C points to.
+
+**Entered.**
+- ZeldaScroll: +0x70 is Link's place moved along the machine's +0x88 by its +0x8C (the sine table inlined); +0x58 is
+  +0x88 turned half round. Unless the Player's +0x5B0 is exactly 1.0, +0x8D (and the byte at +0x40) says whether the
+  +0x5F4's +0x3B4C points against the way to +0x70 (the dot product below 0, NaN not). From kind 8 +0x89 is set,
+  animation 0x63 plays on both channels (over 30 frames from SwimDive, 6 otherwise) and the x and z speed are cleared;
+  from Jump (2) +0x8C is set and animation 0x11 plays. The machine's +0xBE is cleared. With the Player's +0x620 the
+  actor of that number, of the type at 0x007260D0 and answering 0 at its vtable +0x6C, gets 0x001DC3C4 with a zero
+  vector and 1. Then 0x002DEFCC on [0x00711F50].
+- LayerScroll: +0x88 is the request's first byte; from 5, 0x0028C8EC (1) on the model; the machine's +0xBE and +0x8A
+  cleared.
+- StairUpOut and StairDownOut: the machine's +0xBE cleared, +0xE1 set, +0xBC the request's third word. Its actor
+  (0x0052FBA0) must be of the type at 0x00725B48, or nothing more. +0xCC and +0x70 are its place; +0xC0 is its place
+  2.0 out along its way turned half round (5.0 for StairUpOut in the room of kind 0xE and number 0), y cleared.
+  +0xD8, +0x58 and +0xDC are its way; +0xE0 and +0xB9 cleared. Then the view (below, its first flag set for
+  StairUpOut), and the handle's value cleared at once.
+- StairUpIn and StairDownIn: the stair actor nearest Link with +0x2E 3 (StairUpIn) or 2; +0xE2 says whether there is
+  one, and with none nothing more. +0x70 is its place; +0xC0 1.0 behind it (its way turned half round, y cleared);
+  +0xCC 2.0 to one side of +0xC0 (StairUpIn, its way turned three quarters, the length -2.0) or 1.0 to the other.
+  +0xD8 is the turn Link walks round: 512673920 (about 43 degrees, 0x4DF47644 as a float) or twice that; +0x58 starts
+  at the actor's way plus the turn less a quarter (StairUpIn) or less the turn plus a quarter. +0xC4 is the climb, 3 / (2 pi times 2, times 2) times 8 for StairUpIn,
+  3 / (2 pi times 2) times 5 for StairDownIn, taken from +0xD0 (StairUpIn) or added to it.
+
+**The view** (0x00121E74 on [0x00708998] gives 0x00121E7C its +0x18, the handle, and two flags): the stair actor
+nearest [0x0070FB60]+0x1C with +0x2E 2 when exactly one flag is set, 3 otherwise. The middle of its box (its +0x40C's
++0x18's +0x34: the least corner, then the most), at the height of that place, moved half the box's depth (its most z
+less its middle z) along the actor's way turned half round (0x00115154). Row 0x23 of the table at 0x00708AA0 (44 bytes
+a row) for the first flag, 0x24 otherwise, copied; its +0x08 turned by that way, and when the way is exactly 0 its
++0x1C moved by [0x00708998]+0x18's +0x1BC less the middle's x. All go to 0x00120FBC with the row's +0x28 (0 with the
+second flag), 0 and the vector (-1, 0, -1); the answer is the row's +0x2A. With no stair actor the original reads its
++0x40C through null; ours stops there (FIX (A), docs/fixes.md). Our side reads the row through the host
+(`cameraRow`); whether anything writes the table is not checked (code.bin has 54 references to it).
+
+**Each frame.**
+- ZeldaScroll: the +0x604's +0x52C set. On frame 1 +0x70 again, +0x58 the machine's +0x88 (not turned), and the push.
+  At 400 frames it is over; otherwise with +0x5B0 exactly 1.0 Link walks to +0x70 at 0.11 keeping his way (0x003A762C,
+  its second argument set); otherwise the byte at +0x40 is +0x8D, his x speed -0.07 (backward) or 0.07, and it is over
+  at 60. His way chases +0x58 by an eighth (0x0051D2CC). Over: with 0x0052E8A0 yes and [0x0070B728]'s +0x44 set and
+  the machine's part 2, state 0x98; otherwise once the part lets go (0x003A78A8): after kind 8 0x0028D7A4 (1.0) on both
+  channels and state 0x3F, after Jump state 7, otherwise Wait or Move by the stick; with +0x5B0 1.0, 0x00341A34 with
+  Link's place, 1 and 1; then 0x004EA118 on [0x00711F50].
+- LayerScroll: nothing (the handler's return).
+- StairUpOut and StairDownOut: 0x001DC928 (0), [0x0070BB18]'s +0xFA9 set, the +0x618's +0x30 raised to 1. Up to frame
+  10 (15 for StairUpOut in that room; the frame compared unsigned) his way chases +0x58 by a tenth and he walks
+  (0x003A7928) toward +0x70 times t plus +0xC0 times 1 - t, t the frame over the count (StairDownOut: the frame times
+  0.1; neither can pass 1.0), stopping on the last frame; on it +0xD8 becomes +0xDC. Then +0xD8 turns a degree a frame
+  (the word at 0x00711D18, 11930465, set by 0x005F77F0; less for StairUpOut, more for StairDownOut), his way chases it
+  by a fifth, and he walks toward +0xCC 10.0 out along it (y cleared). From frame 80, once, the part at the machine's
+  +0x70 answering 0x002FD11C (1) sets +0xE0 and +0xB9. His y speed is 0.02 on StairUpOut, -0.01 on StairDownOut.
+- The stairs' walk (0x003A7928): the gap across the ground to the place; when it is at most 0.02 (the float's bits
+  compared) and he should stop, he stops there; otherwise his way to it (0x004D80EC). His speed is the way's sine and
+  cosine times 0.02 (0 stopped), its y as given; 0x002D5350 with five times the speed.
+- StairUpIn and StairDownIn: [0x0070C8E0]'s +0x10 is the spot. With no stair actor, or past frame 140, Link is put on
+  the spot with [0x0070C8E0]'s +0x28 as his way, and Wait. Otherwise his speed cleared (sead's Vector3f::zero),
+  0x001DC928 (0), and [0x0070BB18]'s entries given the spot (as StageIn's). On frame 1, when the sine of +0x28 is
+  under 0.5 in size (within 30 degrees of the axis the table's first value is 0 on), the view, its first flag set for
+  StairUpIn, second set; its answer goes to +0xF6. From frame 1 the +0x618's +0x30 raised to 1; on frame 33 the handle
+  let go (0x002E1B70) and its value cleared; 0x002D5350 at 0.1 (0x3DCCCCCC). Up to frame 60 +0x58 turns a sixtieth of
+  +0xD8 (signed, truncated; less for StairUpIn, more for StairDownIn), his way a quarter turn off it, and he is put at
+  +0xCC plus 2.0 (StairUpIn) or 1.0 along +0x58 (y 0), +0xD0 having moved a sixtieth of the climb (0x3C888889). After
+  60 he goes toward the spot at 0.06 across the ground; within a squared distance of 0x3B6BEDFA (bits compared, in
+  three dimensions, then across the ground), or with the way's length 0 or NaN (0x00115DC8, whose answer ours now
+  returns too), he is put on the spot with its way, the handle let go, 0x001DC928 (1), Wait and +0xB9 set.
+
+**Who asks for these states.** In code.bin two places ask for ZeldaScroll with a constant, both in the machine's
+updateCE (0x002904F8): at 0x00291028, when the machine's +0xD8 record is set, and at 0x002913E4, for the exit actor at
+the machine's +0xD4, with +0x88 the way from Link to that actor (0x0068C690) and +0x8C 5.0. The same code picks
+StageOutFalling, StairDownOut, StageOutTornade or StageOut by the exit actor's +0x2E. No instruction asks for
+LayerScroll with a constant (searched: a `mov r1, #0x60` within seven instructions before a call of 0x002D55D0 or
+0x002D55E8: none); what asks for it is not checked. Which rooms use ZeldaScroll and which LayerScroll is the rooms'
+data, not the code: not checked.
+
+**The handle.** StairUpOut and StairDownOut clear the handle's value right after the view hands it to 0x00120FBC,
+where StairUpIn and StairDownIn keep it until frame 33 and let it go (0x002E1B70). What 0x00120FBC puts in the handle,
+and what clearing it means, is not checked.
+
+**The tests** (test_link_action_stage.py): link_stage_scroll, link_stage_stairs_out and link_stage_stairs_in. The
+stair actors are three blocks on the game's list (one slot per pointer on our side, four bytes on the original's),
+each answering the type checks in turn. A stairs case whose view finds no stair actor is a fault case: the original
+must fault at 0x00121FE8 and ours stop there with exit 91. The 0x003879AC stub now prints the place's three words on
+both sides, so StageIn's cases compare the place given to [0x0070BB18]'s entries too. Coverage on the original's side,
+measured once over the three: every instruction and both ways of every condition of the six cases and the three
+helpers but for: the type objects' first making (0x007260CC, 0x00725B44, 0x00726658; their guards set); the clamp of
+t at 1.0 in StairUpOut and StairDownOut (0x003A908C, 0x003A9260), which no frame reaches; and the inlined bounds
+check of [0x0070BB18]'s entries, as StageIn's. The cases also write rows 0x23 and 0x24 of 0x00708AA0 apart (the
+`row` command, on both sides), as code.bin has the two the same, with their +0x28 and +0x2A both 0x3C; the angles
+whose sine from the table is exactly 0.5 (0x1555BD32, 0x6AAA42B2) and just under (0x1555BD1B, 0x6AAA42D6) were
+found by search. The 0x004D80EC stub now prints the target's three words on both sides, so every walk's target is
+compared.
+
+Breaks: every check fails when broken but ten, whose breaks are equivalent changes:
+- The nearest-stairs compare written as "not at most": with the VFP's flags that is the same test as "above", NaN
+  included.
+- The box's middle y from other corners: the place's height replaces it.
+- The +0x1C's move by the box's middle x after the push rather than before: it is made only when the way is exactly
+  0, whose sine from the table is 0, so the push has no x.
+- The +0x618's +0x30 raised when below 1 rather than at most 1: 1 stays 1.
+- The stairs' walk's gap compared as a float (at most 0.02, NaN not) rather than by its bits: a square root is never
+  negative.
+- The machine's +0xBE cleared again in ZeldaScroll's and the Out stairs' enter: the kind's head (0x003A5EA4) has
+  cleared it already. (Two breaks.)
+- The In stairs' first distance test (in three dimensions) dropped or made "at least": the test across the ground,
+  which follows, is never above it. (Two breaks.)
+- The length's test "above 0" made unsigned: a length is never negative.
+
 ### Not checked
 
 - What the kinds stand for in play beyond their states' names, which actors offer which kind, and what +0x5B0 and

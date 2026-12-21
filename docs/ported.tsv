@@ -3997,11 +3997,11 @@ address	status	ported_where	reaching_tests	story	note
 002DA848	full	src/game/player/action_door.cpp albw::player::DoorAction::frame	link_door_open,link_door_move	ALBW-245	
 003A9BC8	full	src/game/player/action_stage.cpp albw::player::StageAction::StageAction	link_stage_enter	ALBW-252	
 003A9CAC	full	src/game/player/action_stage.cpp albw::player::StageAction::~StageAction	link_stage_enter,link_stage_leave	ALBW-252	a +0x61C machine with a logger (its +0x10) stops at 0x0010BEB4, as StateMgr's change does
-003A5EA4	partial	src/game/player/action_stage.cpp albw::player::StageAction::enter	link_stage_enter	ALBW-252	the head and the cases 0x58 to 0x5E; 0x5F to 0x66 stop at their case's address (ALBW-253, ALBW-254)
-003A7A14	partial	src/game/player/action_stage.cpp albw::player::StageAction::frame	link_stage_frame,link_stage_frame_others	ALBW-252	the head and the cases 0x58 to 0x5E and 0x60; 0x5F and 0x61 to 0x66 stop at their case's address (ALBW-253, ALBW-254)
+003A5EA4	partial	src/game/player/action_stage.cpp albw::player::StageAction::enter	link_stage_enter,link_stage_scroll,link_stage_stairs_out,link_stage_stairs_in	ALBW-252, ALBW-253	the head and the cases 0x58 to 0x60 and 0x63 to 0x66; 0x61 and 0x62 stop at their case's address (ALBW-254)
+003A7A14	partial	src/game/player/action_stage.cpp albw::player::StageAction::frame	link_stage_frame,link_stage_frame_others,link_stage_scroll,link_stage_stairs_out,link_stage_stairs_in	ALBW-252, ALBW-253	the head and the cases 0x58 to 0x60 and 0x63 to 0x66; 0x61 and 0x62 stop at their case's address (ALBW-254)
 003A7730	full	src/game/player/action_stage.cpp albw::player::StageAction::slot18	link_stage_leave	ALBW-252	
-003A762C	full	src/game/player/action_stage.cpp albw::player::StageAction::walkToward	link_stage_frame,link_stage_frame_others	ALBW-252	its second argument set is ZeldaScroll's (ALBW-253): not run here
-003A78A8	full	src/game/player/action_stage.cpp albw::player::StageAction::partLetsGo	link_stage_frame,link_stage_frame_others,link_stage_leave	ALBW-252	
+003A762C	full	src/game/player/action_stage.cpp albw::player::StageAction::walkToward	link_stage_frame,link_stage_frame_others,link_stage_scroll	ALBW-252	its second argument set is ZeldaScroll's, run by link_stage_scroll (ALBW-253)
+003A78A8	full	src/game/player/action_stage.cpp albw::player::StageAction::partLetsGo	link_stage_frame,link_stage_frame_others,link_stage_leave,link_stage_scroll	ALBW-252	
 0014A204	full	src/game/player/action_stage.cpp tellEntries	link_stage_frame,link_stage_frame_others	ALBW-252	
 003057B4	full	src/game/player/action_stage.cpp actorAt16	link_stage_frame	ALBW-252	
 0030598C	full	src/game/player/action_stage.cpp actorAt45	link_stage_frame	ALBW-252	
@@ -4035,3 +4035,7 @@ address	status	ported_where	reaching_tests	story	note
 00689928	full	src/game/sead/safe_string.h sead::FixedSafeString::append	startup_asset_singleton	ALBW-256	decompiled by hand; against the original in Unicorn through the color set's path
 0016A508	full	src/game/graphics/scene_env.cpp albw::display::EnvColors::read	startup_asset_singleton	ALBW-256	decompiled by hand; against the original in Unicorn on the player's cs_common.byaml and made-up files, every byte of the singleton compared
 001B8114	full	src/game/graphics/scene_env.cpp albw::display::SceneEnv::loadColorSet	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop	ALBW-256	decompiled by hand; against the original in Unicorn on the start-up's "Common" (cs_common.byaml), a name the archive lacks, an empty name and a heap too small
+003A5CFC	full	src/game/player/action_stage.cpp stairsNearLink, nearestStairs	link_stage_stairs_in	ALBW-253	
+00121E74	full	src/game/player/action_stage.cpp stairView	link_stage_stairs_out,link_stage_stairs_in	ALBW-253	runs on into 0x00121E7C
+00121E7C	full	src/game/player/action_stage.cpp stairView, nearestStairs	link_stage_stairs_out,link_stage_stairs_in	ALBW-253	FIX (A): no stair actor stops at 0x00121FE8
+003A7928	full	src/game/player/action_stage.cpp albw::player::StageAction::stairWalk	link_stage_stairs_out	ALBW-253	

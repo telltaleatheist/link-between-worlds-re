@@ -231,7 +231,7 @@ void addSlots(World& w, SlotHost& host) {
                                        LINK_FIELD(Player, "m5FC", 'p', m5FC),
                                        LINK_FIELD(Player, "model", 'p', model), LINK_FIELD(Player, "m604", 'p', m604),
                                        LINK_FIELD(Player, "m608", 'p', m608), LINK_FIELD(Player, "m614", 'p', m614),
-                                       LINK_FIELD(Player, "m61C", 'p', m61C), LINK_FIELD(Player, "m620", 'u', m620), LINK_FIELD(Player, "m624", 'u', m624),
+                                       LINK_FIELD(Player, "m618", 'p', m618), LINK_FIELD(Player, "m61C", 'p', m61C), LINK_FIELD(Player, "m620", 'u', m620), LINK_FIELD(Player, "m624", 'u', m624),
                                        LINK_FIELD(Player, "m628", 'u', m628), LINK_FIELD(Player, "m62C", 'u', m62C),
                                        LINK_FIELD(Player, "m644", 'p', m644), LINK_FIELD(Player, "m654", 'u', m654),
                                        LINK_FIELD(Player, "m69B", 'b', m69B), LINK_FIELD(Player, "m6A5", 'b', m6A5),
@@ -371,6 +371,11 @@ void addSlots(World& w, SlotHost& host) {
 // ---- Link's small parts (ALBW-216) ----
 
 // What stands for the game's input singleton: its +0x340 and its generator (+0x660).
+// A place of three floats, for what [0x0070FB60]+0x1C points to.
+struct Vec3f {
+    float v[3] = {};
+};
+
 struct InputStandIn {
     uint32_t start = 0;   // so a pointer to +0x340 names the field, not the block
     uint32_t m340 = 0;
@@ -562,6 +567,33 @@ public:
     Object70B728* object70B728() override { return o70B728; }
     Object70C8E0* object70C8E0() override { return o70C8E0; }
     Object708998* object708998() override { return o708998; }
+    Object70FB60* o70FB60 = nullptr;
+    Object70FB60* object70FB60() override { return o70FB60; }
+    // The rows of the table at 0x00708AA0 as code.bin has them, which the original's side reads in place.
+    // (a case may write a row of its own with the `row` command, on both sides)
+    CameraRow rows708AA0[0x25];
+    bool rowSet[0x25] = {};
+    const CameraRow* cameraRow(uint32_t index) override {
+        if (!rowSet[index])
+            std::memcpy(&rows708AA0[index], &g_code[0x00708AA0 - 0x00100000 + 44 * index], 44);
+        return &rows708AA0[index];
+    }
+    void call4EA118(SoundObject711F50* s) override { w.tag("call4EA118", S{w.name(s)}); }
+    void call2DEFCC(SoundObject711F50* s) override { w.tag("call2DEFCC", S{w.name(s)}); }
+    int32_t actor6C(FoundActor* a) override { return word("actor6C", S{w.name(a)}); }
+    bool isActorType725B44(FoundActor* a) override { return word("actorType0", S{w.name(a), "@725B48"}) != 0; }
+    void call341A34(Player604* g, float* at, int32_t a, int32_t b) override {
+        w.tag("call341A34", S{w.name(g), w.name(at), World::hex(uint32_t(a)), World::hex(uint32_t(b))});
+    }
+    void call120FBC(Object708998Part18* o, StageHandle* out, const float* at, const CameraRow* row, uint32_t a, uint32_t b,
+                    const float* v) override {
+        uint32_t words[11];
+        std::memcpy(words, row, 44);
+        std::string r;
+        for (int i = 0; i < 11; ++i) r += (i ? "," : "") + World::hex(words[i]);
+        w.tag("call120FBC", S{w.name(o), bufField(out), bits(at[0]) + "," + bits(at[1]) + "," + bits(at[2]), r, World::hex(a),
+                              World::hex(b), bits(v[0]) + "," + bits(v[1]) + "," + bits(v[2])});
+    }
     int32_t word(const char* stub, S args) {
         w.tag(stub, args);
         return int32_t(w.retWord(stub));
@@ -589,7 +621,8 @@ public:
         return bufField(p);   // kind 14's +0x70 lies in the action
     }
     uint32_t call4D80EC(float* position, const float* from, uint32_t angle) override {
-        return uint32_t(word("call4D80EC", S{w.name(position), hitsName(from), World::hex(angle)}));
+        return uint32_t(word("call4D80EC", S{w.name(position), hitsName(from), World::hex(angle),
+                                              bits(from[0]) + "," + bits(from[1]) + "," + bits(from[2])}));
     }
     void call4D80A4(float* out, uint32_t angle, float length) override {
         uint32_t bits;
@@ -938,7 +971,9 @@ public:
     Object712450* object712450() override { return o712450; }
     void call4CDB2C(Object70B728* o, void* part) override { w.tag("call4CDB2C", S{w.name(o), w.name(part)}); }
     void call28C76C(Model* m) override { w.tag("call28C76C", S{w.name(m)}); }
-    void call3879AC(void* o, const float* p) override { w.tag("call3879AC", S{w.name(o), w.name(p)}); }
+    void call3879AC(void* o, const float* p) override {
+        w.tag("call3879AC", S{w.name(o), w.name(p), bits(p[0]) + "," + bits(p[1]) + "," + bits(p[2])});
+    }
     void call1DE378(Player* p, const float* at, uint32_t angle) override {
         w.tag("call1DE378", S{w.name(p), vec(at), World::hex(angle)});
     }
@@ -1001,7 +1036,8 @@ void addMachine(World& w, MachineHost& host) {
                                       LINK_FIELD(Model, "m52", 'h', m3C.m16),
                                       LINK_FIELD(Model, "m5C", 'p', m5C.owner), LINK_FIELD(Model, "mC8", 'b', mC8),
                                       LINK_FIELD(Model, "mFC", 'f', mFC)});
-    w.types["Actor"] = plain<FoundActor>({LINK_FIELD(FoundActor, "m50", 'u', m50), LINK_FIELD(FoundActor, "m2CC", 'u', m2CC),
+    w.types["Actor"] = plain<FoundActor>({LINK_FIELD(FoundActor, "m2E", 'h', m2E), LINK_FIELD(FoundActor, "m40C", 'p', m40C),
+                                          LINK_FIELD(FoundActor, "m50", 'u', m50), LINK_FIELD(FoundActor, "m2CC", 'u', m2CC),
                                           LINK_FIELD(FoundActor, "m3D0", 'f', m3D0[0]), LINK_FIELD(FoundActor, "m3D4", 'f', m3D0[1]),
                                           LINK_FIELD(FoundActor, "m3D8", 'f', m3D0[2]), LINK_FIELD(FoundActor, "m3E8", 'u', m3E8),
                                           LINK_FIELD(FoundActor, "m494", 'b', m494), LINK_FIELD(FoundActor, "m4A9", 'b', m4A9),
@@ -1011,7 +1047,14 @@ void addMachine(World& w, MachineHost& host) {
     w.types["Rail"] = plain<Rail>({LINK_FIELD(Rail, "m20", 'u', m20), LINK_FIELD(Rail, "m28", 'p', m28)});
     w.types["RailPt"] = plain<RailPoint>({LINK_FIELD(RailPoint, "m18", 'f', m18[0]), LINK_FIELD(RailPoint, "m1C", 'f', m18[1]),
                                           LINK_FIELD(RailPoint, "m20", 'f', m18[2])});
-    w.types["P604"] = plain<Player604>({LINK_FIELD(Player604, "m28", 'p', m28), LINK_FIELD(Player604, "m166", 'b', m166),
+    w.types["A40C"] = plain<FoundActor40C>({LINK_FIELD(FoundActor40C, "m18", 'p', m18)});
+    w.types["AShape"] = plain<FoundActorShape>({LINK_FIELD(FoundActorShape, "m34", 'f', m34[0]), LINK_FIELD(FoundActorShape, "m38", 'f', m34[1]),
+                                                LINK_FIELD(FoundActorShape, "m3C", 'f', m34[2]), LINK_FIELD(FoundActorShape, "m40", 'f', m34[3]),
+                                                LINK_FIELD(FoundActorShape, "m44", 'f', m34[4]), LINK_FIELD(FoundActorShape, "m48", 'f', m34[5])});
+    w.types["O70FB60"] = plain<Object70FB60>({LINK_FIELD(Object70FB60, "m1C", 'p', m1C)});
+    w.types["P618"] = plain<Player618>({LINK_FIELD(Player618, "m30", 'u', m30)});
+    w.types["Vec3"] = plain<Vec3f>({LINK_FIELD(Vec3f, "x", 'f', v[0]), LINK_FIELD(Vec3f, "y", 'f', v[1]), LINK_FIELD(Vec3f, "z", 'f', v[2])});
+    w.types["P604"] = plain<Player604>({LINK_FIELD(Player604, "m28", 'p', m28), LINK_FIELD(Player604, "m166", 'b', m166), LINK_FIELD(Player604, "m52C", 'b', m52C),
                                         LINK_FIELD(Player604, "m168", 'b', m168), LINK_FIELD(Player604, "m16B", 'b', m16B),
                                         LINK_FIELD(Player604, "m324", 'b', m324), LINK_FIELD(Player604, "m170", 'f', m170[0]),
                                         LINK_FIELD(Player604, "m174", 'f', m170[1]), LINK_FIELD(Player604, "m178", 'f', m170[2]),
@@ -1033,7 +1076,7 @@ void addMachine(World& w, MachineHost& host) {
                                         LINK_FIELD(Player5F4, "m3B6C", 'f', m3B64[2])});
     w.types["Item"] = plain<PlayerItem>({LINK_FIELD(PlayerItem, "m7", 'b', m7)});
     w.types["Obj70BB18"] = plain<Object70BB18>({LINK_FIELD(Object70BB18, "m90", 'u', m90), LINK_FIELD(Object70BB18, "m98", 'p', m98),
-                                                LINK_FIELD(Object70BB18, "mFAA", 'b', mFAA)});
+                                                LINK_FIELD(Object70BB18, "mFA9", 'b', mFA9), LINK_FIELD(Object70BB18, "mFAA", 'b', mFAA)});
     w.types["BB18E"] = plain<Object70BB18Entry>({LINK_FIELD(Object70BB18Entry, "m20", 'p', m20),
                                                  LINK_FIELD(Object70BB18Entry, "m24", 'p', m24)});
     {
@@ -1083,7 +1126,8 @@ void addMachine(World& w, MachineHost& host) {
                                              LINK_FIELD(Object70C8E0, "m18", 'f', m10[2]), LINK_FIELD(Object70C8E0, "m28", 'u', m28),
                                              LINK_FIELD(Object70C8E0, "m32", 'h', m32), LINK_FIELD(Object70C8E0, "m38", 'p', m38)});
     w.types["Obj998"] = plain<Object708998>({LINK_FIELD(Object708998, "m18", 'p', m18)});
-    w.types["Obj998b"] = plain<Object708998Part18>({LINK_FIELD(Object708998Part18, "m188", 'u', m188)});
+    w.types["Obj998b"] = plain<Object708998Part18>({LINK_FIELD(Object708998Part18, "m188", 'u', m188),
+                                                    LINK_FIELD(Object708998Part18, "m1BC", 'f', m1BC)});
     std::vector<link_harness::Field> a = {LINK_FIELD(StateAction, "request", 'h', request)};
     for (int i = 0; i < 8; ++i)
         a.push_back(link_harness::Field{"p" + std::to_string(i), 'u', [i](void* o) -> void* {
@@ -1129,7 +1173,8 @@ void addMachine(World& w, MachineHost& host) {
              KIND_FIELD(StageAction, "k14m80", 'f', m7C[1]), KIND_FIELD(StageAction, "k14m84", 'f', m7C[2]),
              KIND_FIELD(StageAction, "k14m88", 'b', m88), KIND_FIELD(StageAction, "k14m89", 'b', m89),
              KIND_FIELD(StageAction, "k14m8A", 'b', m8A), KIND_FIELD(StageAction, "k14m8B", 'b', m8B),
-             KIND_FIELD(StageAction, "k14m8C", 'b', m8C), KIND_FIELD(StageAction, "k14m90", 'p', m90),
+             KIND_FIELD(StageAction, "k14m8C", 'b', m8C), KIND_FIELD(StageAction, "k14m8D", 'b', m8D),
+             KIND_FIELD(StageAction, "k14m90", 'p', m90),
              KIND_FIELD(StageAction, "k14m94", 'u', m94), KIND_FIELD(StageAction, "k14m98", 'p', m98),
              KIND_FIELD(StageAction, "k14mA0", 'f', mA0), KIND_FIELD(StageAction, "k14mA4", 'f', mA4),
              KIND_FIELD(StageAction, "k14mA8", 'f', mA8), KIND_FIELD(StageAction, "k14mAC", 'f', mAC),
@@ -1138,8 +1183,8 @@ void addMachine(World& w, MachineHost& host) {
              KIND_FIELD(StageAction, "k14mBA", 'b', mBA), KIND_FIELD(StageAction, "k14mBB", 'b', mBB),
              KIND_FIELD(StageAction, "k14mBC", 'u', mBC), KIND_FIELD(StageAction, "k14mC0", 'f', mC0[0]),
              KIND_FIELD(StageAction, "k14mC4", 'f', mC0[1]), KIND_FIELD(StageAction, "k14mC8", 'f', mC0[2]),
-             KIND_FIELD(StageAction, "k14mCC", 'f', mC0[3]), KIND_FIELD(StageAction, "k14mD0", 'f', mC0[4]),
-             KIND_FIELD(StageAction, "k14mD4", 'f', mC0[5]), KIND_FIELD(StageAction, "k14mD8", 'u', mD8),
+             KIND_FIELD(StageAction, "k14mCC", 'f', mCC[0]), KIND_FIELD(StageAction, "k14mD0", 'f', mCC[1]),
+             KIND_FIELD(StageAction, "k14mD4", 'f', mCC[2]), KIND_FIELD(StageAction, "k14mD8", 'u', mD8),
              KIND_FIELD(StageAction, "k14mDC", 'u', mDC), KIND_FIELD(StageAction, "k14mE0", 'b', mE0),
              KIND_FIELD(StageAction, "k14mE1", 'b', mE1), KIND_FIELD(StageAction, "k14mE2", 'b', mE2),
              KIND_FIELD(StageAction, "k14mE4", 'b', mE4), KIND_FIELD(StageAction, "k14mE8", 'u', mE8),
@@ -1222,13 +1267,21 @@ void addMachine(World& w, MachineHost& host) {
     // global ADDRESS @NAME: the pointer at a global's address (0x00709DF8, 0x0070B728, 0x0070C8E0, 0x00708998, the game
     // object 0x00706E20, 0x00711F50, 0x007142C8, 0x0070BB18; 0x00725B24
     // as 1, the guard of the type object at 0x00725B28)
+    // row INDEX W0 .. W10: the row of 0x00708AA0 the stairs' view reads
+    w.commands["row"] = [&host](const std::vector<std::string>& c) {
+        const uint32_t i = uint32_t(std::stoul(c[1], nullptr, 16));
+        uint32_t words[11];
+        for (int k = 0; k < 11; ++k) words[k] = uint32_t(std::stoul(c[2 + k], nullptr, 16));
+        std::memcpy(&host.rows708AA0[i], words, 44);
+        host.rowSet[i] = true;
+    };
     w.commands["global"] = [&w, &host](const std::vector<std::string>& c) {
         const uint32_t at = uint32_t(std::stoul(c[1], nullptr, 16));
         // the type objects' guards (0x00725B24 for 0x00349CD0 and the Sand Rod; 0x00726A60 and 0x00726950 for
-        // 0x00348558; 0x00726E88 for the bow, 0x007279C0 for the Ice Rod, 0x007260C4 for the doors, 0x00726658 for kind 14), set: the
-        // objects already made
+        // 0x00348558; 0x00726E88 for the bow, 0x007279C0 for the Ice Rod, 0x007260C4 for the doors, 0x00726658 for kind 14,
+        // 0x007260CC and 0x00725B44 for its scroll and stairs), set: the objects already made
         if (at == 0x725B24 || at == 0x726A60 || at == 0x726950 || at == 0x726E88 || at == 0x7279C0 || at == 0x7260C4 ||
-            at == 0x726658)
+            at == 0x726658 || at == 0x7260CC || at == 0x725B44)
             return;
         void* o = w.ref(c[2]);
         if (at == 0x709DF8) albw::Object00709DF8::sInstance = static_cast<albw::Object00709DF8*>(o);
@@ -1241,6 +1294,7 @@ void addMachine(World& w, MachineHost& host) {
         else if (at == 0x70BB18) host.o70BB18 = static_cast<Object70BB18*>(o);
         else if (at == 0x709D28) host.o709D28 = o;
         else if (at == 0x712450) host.o712450 = static_cast<Object712450*>(o);
+        else if (at == 0x70FB60) host.o70FB60 = static_cast<Object70FB60*>(o);
         else throw std::runtime_error("global: not one the machine reads");
     };
     // update NAME @HITS FLAG: 0x002927A0
