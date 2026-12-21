@@ -43,6 +43,22 @@ Inputs are drawn on purpose: zeros of both signs, denormals, the smallest and la
 infinities, quiet and signaling NaNs with payloads, then more from a fixed seed. Floats compare as bit patterns, with all
 NaNs counted alike (the host may give a different NaN pattern); integers and memory compare exactly.
 
+### The start-up tests' program, built once per change
+
+Every start-up test runs our side through one program, tests/objects/startup_cli.cpp with the game code, which takes
+about 47 s to compile from nothing (13 s with its units compiled side by side). `build_cli` (tests/objects/startup_run.py)
+builds it through tests/objects/build_cache.py: beside the program in the build folder, a manifest records the key it
+was built under and every file it was built from, sources and every header the compiler listed (-MD). The key covers
+the compiler and its version line, each unit's flags and the link's, and each file's contents. A test that finds the
+key unchanged reuses the program in well under a second; any change to a file, a flag or the compiler builds it again.
+Builds go to a private folder and are renamed into place, under a lock, so tests that start together build once. The key
+is hashed after the build (only then are the headers known): when any input was modified after the build started, or
+in the two seconds before it, the program is put in place with no manifest, so the next test builds again. The
+ledger's fingerprints are not involved: a test whose sources change still reruns. Deleting the build folder only costs
+one build. The run's guard (tests/differential/run_tests.py) checks a build's files against its test's fingerprint
+when it compiles; a test that reuses the program reads the same files byte for byte, and every test that runs this
+program lists startup_run.SOURCES. The cache's own test is `build_cache` (tests/differential/test_build_cache.py).
+
 ### Heap memory in the start-up tests
 
 The start-up tests compare the bytes a call writes into the blocks it allocates. On our side a block's memory comes from

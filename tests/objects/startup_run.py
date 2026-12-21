@@ -50,6 +50,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..', 'differential'))
 import arm_original  # noqa: E402
 import native  # noqa: E402
+import build_cache  # noqa: E402
 import objects_run  # noqa: E402
 import block_compare  # noqa: E402
 import startup_gfx  # noqa: E402
@@ -107,7 +108,7 @@ CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp',
                'tests/objects/resload_ops.cpp', 'tests/objects/archive_ops.cpp', 'tests/objects/prim_ops.cpp',
                'tests/objects/byaml_ops.cpp'] + GAME
 SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'tests/objects/asset_image.h', 'tests/objects/bch_image.h', 'tests/objects/instance_image.h', 'src/game/sead/delegate.h',
-                         'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
+                         'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/objects/build_cache.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
                          'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/game_threads.h', 'src/game/app/save_data.h', 'src/game/common/crc_table.h', 'src/game/app/main_singletons.h',
                          'src/game/app/resource_root.h', 'src/game/common/not_ported.h', 'src/game/common/object_00709df8.h',
                          'src/game/common/world_objects.h', 'src/game/demo/demo.h', 'src/game/crt/runtime_leaves.h',
@@ -270,25 +271,16 @@ LITS = ['']   # the literals line, set by run()
 
 
 def build_cli():
+    """The startup CLI, built once per change of its sources, their headers, the compiler or the flags
+    (tests/objects/build_cache.py): a test process that finds it built for the same files reuses it."""
     if not _exe:
-        out = native.build_dir()
-        out.mkdir(parents=True, exist_ok=True)
-        path = out / ('startup_cli.exe' if sys.platform == 'win32' else 'startup_cli')
-        objs = []
-        for s in ROM_SOURCES:
-            obj = out / ('startup_cli_' + s.replace('/', '_').replace('.cpp', '.o'))
-            r = subprocess.run([native.compiler(), native.std_flag(), '-O2', '-c', '-I' + str(ROOT / 'src'),
-                                '-I' + str(ROOT / 'extern' / 're-setup-kit' / 'include'),
-                                '-I' + str(ROOT / 'extern' / 're-setup-kit' / 'third_party'), str(ROOT / s), '-o', str(obj)],
-                               capture_output=True, text=True)
-            if r.returncode:
-                raise RuntimeError('startup_cli\'s %s did not build:\n%s' % (s, r.stderr[-2000:]))
-            objs.append(str(obj))
-        cmd = [native.compiler(), native.std_flag(), '-O2', '-Wall', '-Wextra', '-Wno-unused-parameter', '-fno-fast-math',
-               '-ffp-model=strict', '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'tests' / 'objects')] + [str(ROOT / s) for s in CLI_SOURCES] + objs + ['-o', str(path)]
-        r = subprocess.run(cmd, capture_output=True, text=True)
-        if r.returncode:
-            raise RuntimeError('startup_cli did not build:\n' + r.stderr[-2000:])
+        rom = [native.std_flag(), '-O2', '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'extern' / 're-setup-kit' / 'include'),
+               '-I' + str(ROOT / 'extern' / 're-setup-kit' / 'third_party')]
+        cli = [native.std_flag(), '-O2', '-Wall', '-Wextra', '-Wno-unused-parameter', '-fno-fast-math', '-ffp-model=strict',
+               '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'tests' / 'objects')]
+        units = [(str(ROOT / s), cli) for s in CLI_SOURCES] + [(str(ROOT / s), rom) for s in ROM_SOURCES]
+        name = 'startup_cli.exe' if sys.platform == 'win32' else 'startup_cli'
+        path, _ = build_cache.cached_build(native.build_dir(), name, native.compiler(), units, [native.std_flag()])
         _exe.append(path)
     return _exe[0]
 
