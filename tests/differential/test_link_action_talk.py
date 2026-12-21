@@ -159,7 +159,7 @@ def talk_frame(c):
     sm.run_case(c, '93, look, the object itself', frame('93', 'set Look m18 @Look', keep, params='5'))
     sm.run_case(c, '93, look, 0x00556068 no', frame('93', 'set Look m18 @Act.1', keep, params='5'))
     sm.run_case(c, '93, nothing, +0x6BF', frame('93', 'set Player m6BF 1', keep, params='5'))
-    look = 'set Look m18 @Act.1\nret call556068 1 1\n'
+    look = 'set Look m18 @Act.1\nret refindActor 1 1\n'
     # the gap from Link (at 1.5, -0.5, 2.25) to the place: each side of each axis and of each diagonal, the axes, NaN
     for turn in ('0', '1'):
         for dx, dz in ((4, 2), (2, 4), (4, -2), (2, -4), (-4, 2), (-2, 4), (-4, -2), (-2, -4), (3, 3), (-3, -3),

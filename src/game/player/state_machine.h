@@ -388,13 +388,15 @@ public:
     virtual bool mapFlag(uint32_t id, uint32_t bank) = 0;   // 0x005822A0 on [0x0070C8E0] (world_objects.h's flagOf)
     // 0x0028C920: the model's look (upstream's matched source: +0xCA `on`, +0xD0 `at`, +0x11C and +0x120 the rates)
     virtual void setLookAt(Model* model, bool on, const float* at, float a, float b) = 0;
-    virtual int32_t call556068(FoundActor* actor) = 0;                                  // 0x00556068
+    // 0x00556068: the actor found again by its own number (+0x0C), when still of the type at 0x00725B44
+    virtual int32_t refindActor(FoundActor* actor) = 0;
     virtual void actorPlace20(FoundActor* actor, float* out) = 0;                       // the actor's vtable +0x20
     // 0x0068C794: `value` toward `target` by `rate` of the gap, the step held between `minStep` and `maxStep`
     // (upstream's matched source)
     virtual void chaseByRate(float* value, float target, float rate, float minStep, float maxStep) = 0;
     virtual void playSwordPutIn(SoundObject711F50* sound) = 0;   // 0x004EBA34 (its sound, SE_PL_SWORD_PUT_IN)
-    virtual void call2D57FC(StateAction* action, int32_t anim, float f) = 0;            // 0x002D57FC
+    // 0x002D57FC: the footstep sound (0x004EB78C on [0x00711F50]) on the walking animations' step frames
+    virtual void footstepSounds(StateAction* action, int32_t anim, float f) = 0;
     virtual void call1E6778(PlayerRail* rail, Player* player, uint8_t a, int8_t b, int32_t zero, float f) = 0;   // 0x001E6778
     // 0x001E5FC4: Link moved along the rail
     virtual int32_t call1E5FC4(PlayerRail* rail, float* position, uint32_t* angle, int32_t zero, int32_t zero2,

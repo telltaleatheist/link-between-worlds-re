@@ -96,7 +96,7 @@ void TalkAction::lookAtTarget() {
     StateMachineHost& host = machine->host;
     Player610* p = player->m610;
     const auto looked = [p](FoundActor* t) { return t && static_cast<void*>(t) != static_cast<void*>(p); };
-    if (!looked(p->m18) || host.call556068(p->m18) == 0) {
+    if (!looked(p->m18) || host.refindActor(p->m18) == 0) {
         if (player->m6BF == 0)
             host.setLookAt(model, false, kZero, 0.1f, 0.5f);
         return;
@@ -105,7 +105,7 @@ void TalkAction::lookAtTarget() {
     // (docs/fixes.md).
     float at[3] = {};
     FoundActor* t = p->m18;
-    if (looked(t) && host.call556068(t) != 0)
+    if (looked(t) && host.refindActor(t) != 0)
         host.actorPlace20(t, at);
     float d[3];
     vec3_sub(d, at, position);
@@ -166,7 +166,7 @@ void TalkAction::railAnim(float speed) {
             rate = 1.0f;
         host.call28D7A4(&model->m3C, rate);
         host.call28D7A4(&model->m5C, rate);
-        host.call2D57FC(this, anim, 1.0f);
+        host.footstepSounds(this, anim, 1.0f);
     } else {
         host.call2D5350(this, 0, 7, m94);
     }

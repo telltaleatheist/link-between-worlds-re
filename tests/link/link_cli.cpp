@@ -901,7 +901,7 @@ public:
     void setLookAt(Model* m, bool on, const float* at, float a, float b) override {
         w.tag("setLookAt", S{w.name(m), on ? "1" : "0", vec(at), bits(a), bits(b)});
     }
-    int32_t call556068(FoundActor* a) override { return word("call556068", S{w.name(a)}); }
+    int32_t refindActor(FoundActor* a) override { return word("refindActor", S{w.name(a)}); }
     void actorPlace20(FoundActor* a, float* out) override {
         w.tag("actorPlace20", S{w.name(a), "L"});
         for (int i = 0; i < 3; ++i) {
@@ -922,8 +922,8 @@ public:
         w.tag("chaseByRate", S{bufField(value), bits(target), bits(rate), bits(minStep), bits(maxStep)});
     }
     void playSwordPutIn(SoundObject711F50* s) override { w.tag("playSwordPutIn", S{w.name(s)}); }
-    void call2D57FC(StateAction* a, int32_t anim, float f) override {
-        w.tag("call2D57FC", S{actionName(a), World::hex(uint32_t(anim)), bits(f)});
+    void footstepSounds(StateAction* a, int32_t anim, float f) override {
+        w.tag("footstepSounds", S{actionName(a), World::hex(uint32_t(anim)), bits(f)});
     }
     void call1E6778(PlayerRail* r, Player* p, uint8_t a, int8_t b, int32_t zero, float f) override {
         w.tag("call1E6778", S{w.name(r), w.name(p), World::hex(a), World::hex(uint32_t(int32_t(b))),
