@@ -425,6 +425,27 @@ const char* bchName(const H3dResource& h, BchRef at, uint32_t& length, uint32_t 
     return n.text;
 }
 
+uint32_t bchWordValue(const H3dResource& h, BchRef at, uint32_t faultAt) {
+    const BchBinding* bound = nullptr;
+    for (const BchBinding& b : h.bindings)
+        if (b.at.section == at.section && b.at.offset == at.offset)
+            bound = &b;
+    if (bound)
+        return bound->file ? bound->file->sections[bound->place].address3ds + bound->to.offset : 0;
+    const BchRelocation* moved = nullptr;
+    for (const BchRelocation& r : h.relocations)
+        if (r.at.section == at.section && r.at.offset == at.offset)
+            moved = &r;
+    if (moved) {
+        if (moved->type > 4 && moved->type != 9)
+            originalFaults(faultAt, "a word of the file in a GPU form, read as a number");
+        const BchPlace& base = (moved->type == 3 && h.sections[kBchCommandsRead].isSet())
+                                   ? h.sections[kBchCommandsRead] : h.sections[moved->to.section];
+        return base.address3ds + moved->to.offset;
+    }
+    return le32(bchBytes(h, at, 4, faultAt));
+}
+
 const uint8_t* bchBytes(const H3dResource& h, BchRef at, uint32_t bytes, uint32_t faultAt) {
     const uint8_t place =
         at.section == kBchCommands && h.sections[kBchCommandsRead].isSet() ? kBchCommandsRead : at.section;

@@ -67,6 +67,16 @@ struct BchSkeleton {
     uint8_t* m1C = nullptr;         // +0x1C: 12 bytes a bone, for a model whose byte +1 is 2
     uint32_t m1CCount = 0;          // +0x20
     std::vector<bool> inverted;     // ours: whether each inverse was written (a matrix with no inverse leaves it)
+    void* block = nullptr;          // ours: the arrays' block (an instance's, 0x00522E1C)
+};
+
+// A copy of the model's bits (12 bytes; 0x005666D4): the record's +0x7C, +0x80 of them, in a block of the model's
+// heap.
+struct BchBits {
+    uint8_t* bits = nullptr;   // +0x00: in the block (null when the copy has no bytes)
+    uint32_t count = 0;        // +0x04: the bits
+    uint8_t filled = 0;        // +0x08: 1 once copied
+    void* block = nullptr;     // ours: the block (an instance's, 0x00522F44)
 };
 
 // One of a model object's two sets of material states (12 bytes; 0x00566A28 fills one).
@@ -98,6 +108,11 @@ void h3dBuildStates(BchStateSet& u, const H3dResource& h, BchRef model, const ui
 // address), each bone's number and inverse matrix, then each bone's pose.
 void h3dBuildSkeleton(BchSkeleton& sk, const H3dResource& h, BchRef model, const uint8_t* m, const uint32_t* s,
                       void* block, uint32_t blockAt);
+
+// 0x005666D4: the model's bits copied into `block` (the sizes' fourth; `blockAt` its 3DS address), for the model whose
+// record is at `model` (`m` its bytes).
+void h3dBuildBits(BchBits& b, const H3dResource& h, BchRef model, const uint8_t* m, const uint32_t* s, void* block,
+                  uint32_t blockAt);
 
 }  // namespace display
 }  // namespace albw

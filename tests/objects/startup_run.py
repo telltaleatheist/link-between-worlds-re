@@ -88,7 +88,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
         'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sead/controller_wrapper.cpp', 'src/game/sdk/input_library.cpp', 'src/game/sdk/pad_reader.cpp', 'src/game/sdk/system_settings.cpp', 'src/game/sdk/game_coin_library.cpp', 'src/game/sdk/save_fs.cpp',
         'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp', 'src/game/graphics/viewport.cpp',
-        'src/game/graphics/bch_file.cpp', 'src/game/graphics/bch_model.cpp', 'src/game/graphics/bch_animation.cpp', 'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/scene_env.cpp', 'src/game/graphics/asset_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp',
+        'src/game/graphics/bch_file.cpp', 'src/game/graphics/bch_model.cpp', 'src/game/graphics/model_instance.cpp', 'src/game/graphics/bch_animation.cpp', 'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/scene_env.cpp', 'src/game/graphics/asset_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp',
         'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.cpp', 'src/game/crt/float_to_s64.cpp',
         'src/game/effect/effect_renderer.cpp', 'src/game/effect/effect_resource.cpp', 'src/game/sdk/gx_tiling.cpp', 'src/game/sdk/gr_vertex.cpp', 'src/game/sdk/gr_shader.cpp',
         'src/game/effect/effect_holder.cpp', 'src/game/sdk/rom_fs.cpp',
@@ -106,7 +106,7 @@ CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp',
                'tests/objects/render_ops.cpp', 'tests/objects/effect_ops.cpp',
                'tests/objects/resload_ops.cpp', 'tests/objects/archive_ops.cpp', 'tests/objects/prim_ops.cpp',
                'tests/objects/byaml_ops.cpp'] + GAME
-SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'tests/objects/asset_image.h', 'tests/objects/bch_image.h', 'src/game/sead/delegate.h',
+SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'tests/objects/asset_image.h', 'tests/objects/bch_image.h', 'tests/objects/instance_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
                          'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/game_threads.h', 'src/game/app/save_data.h', 'src/game/common/crc_table.h', 'src/game/app/main_singletons.h',
                          'src/game/app/resource_root.h', 'src/game/common/not_ported.h', 'src/game/common/object_00709df8.h',
@@ -130,7 +130,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/sead/task_scene.h', 'src/game/sead/controller_mgr.h', 'src/game/sead/controller_wrapper.h', 'src/game/sdk/input_library.h', 'src/game/sdk/pad_reader.h', 'src/game/sdk/system_settings.h', 'src/game/sdk/game_coin_library.h', 'src/game/sdk/save_fs.h',
                          'src/game/sead/mathf.h', 'src/game/common/game_tables.h', 'src/platform/system/float_mode.h', 'tests/objects/game_tables_env.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h',
                          'tests/objects/startup_inputprep.py', 'tests/objects/inputprep_image.h',
-                         'src/game/graphics/viewport.h', 'src/game/graphics/bch_file.h', 'src/game/graphics/bch_model.h', 'src/game/graphics/bch_animation.h', 'src/game/graphics/render_mgr.h', 'src/game/graphics/holder_2330f8.h', 'src/game/graphics/scene_env.h', 'src/game/graphics/asset_singleton.h',
+                         'src/game/graphics/viewport.h', 'src/game/graphics/bch_file.h', 'src/game/graphics/bch_model.h', 'src/game/graphics/model_instance.h', 'src/game/graphics/bch_animation.h', 'src/game/graphics/render_mgr.h', 'src/game/graphics/holder_2330f8.h', 'src/game/graphics/scene_env.h', 'src/game/graphics/asset_singleton.h',
                          'src/game/engine/viewport_math.h', 'tests/objects/startup_render.py', 'tests/objects/render_image.h', 'tests/objects/render_ops.h',
                          'src/game/effect/effect_heap.h', 'src/game/effect/effect_system.h', 'src/game/effect/effect_tables.h',
                          'src/game/crt/float_to_s64.h', 'src/crt/game_sine.h', 'tests/objects/startup_effect.py',
@@ -172,7 +172,8 @@ SOUND = startup_sound.SOUND                       # the sound system's start
 SOUND_PTR = 0x00711F50                            # its instance and disposer
 IDENTITY = 0x007A96F0                             # the 3x4 identity the static initializer 0x005A8630 writes
 IDENTITY44 = 0x007A9860                           # and the 4x4 identity
-VECTORS3 = 0x007A9230                             # sead's Vector3f ex, ey, ez and zero, 12 bytes apart
+IDENTITY33 = 0x007A95DC                           # sead's Matrix33f::ident
+VECTORS3 = 0x007A9230                             # sead's Vector3f ex, ey, ez, ones and zero, 12 bytes apart
 TASK_ROOT = 0x00103C10
 # The operations after the run that drive the Prepare Thread and the first task (thread_op).
 THREAD_OPS = ('send', 'quit', 'wait', 'qw', 'qw20', 'state', 'tbyte', 'treq', 'tentry', 'task', 'ins', 'lock', 'unlock',
@@ -190,7 +191,8 @@ NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
               0x0014ADB4, 0x004EC9F8,   # the root task's enter's first call and its slot +0x58 (task_scene.cpp)
               0x0049B968, 0x0049B9D0, 0x0049B800, 0x0049B88C, 0x0049B918, 0x0049B920,   # its base's slots (task_scene.cpp)
               0x00322460,   # the game's frame, the framework's slot +0x64 (app_framework.cpp)
-              0x0049D304]   # a request's waiting holders (task_mgr.cpp)   # the audio parts' stops (audio_mgr.h)
+              0x0049D304,   # a request's waiting holders (task_mgr.cpp)
+              0x002C1754, 0x002C3B70, 0x002C3DA4, 0x002335E0, 0x004D0A60]   # model instances (model_instance.cpp)
 HOST_ENDIAN = 0x007166E0
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
 THREAD_CREATE, TASK_FIRST = 0x00104248, 0x0049E064   # nn::os's thread start; the part that makes the first task
@@ -602,9 +604,12 @@ class _Original:
         o.write(0x00715368, struct.pack('<4I', 0xFFFFFFFF, 0xFFFFFFFF, 0, 0))
         o.write(0x00725974, struct.pack('<4I', 0x006F5988, 0x005CB814, 0x006F599C, 0x006A8B52))
         o.write(IDENTITY, struct.pack('<12f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0))
-        # 0x005A8780: sead's 4x4 identity; 0x005A8D70 to 0x005A8DA4: its vectors zero, ex, ey and ez
+        # 0x005A86AC to 0x005A86D0: sead's 3x3 identity
+        o.write(IDENTITY33, struct.pack('<9f', 1, 0, 0, 0, 1, 0, 0, 0, 1))
+        # 0x005A8780: sead's 4x4 identity; 0x005A8D70 to 0x005A8DC4: its vectors ex, ey, ez, ones (0x007A9254)
+        # and zero
         o.write(IDENTITY44, struct.pack('<16f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1))
-        o.write(VECTORS3, struct.pack('<12f', 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0))
+        o.write(VECTORS3, struct.pack('<15f', 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0))
         # 0x007166E0: sead's host byte order, little (1), as the C library's start-up sets it (the tests do not run that).
         o.write(HOST_ENDIAN, b'\x01')
         self.sound.abandon()

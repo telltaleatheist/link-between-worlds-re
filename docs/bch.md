@@ -206,6 +206,50 @@ Types 5 to 8 and 10 to 13 are also added to a list in block A (each at the next 
 2 is set; then the list's length must be +0x42, or the error bits get `0x80000080`. The dump's files use the parts 0
 and 2 only, and the types 0, 1, 2, 3, 5, 6, 7, 8, 10, 11 and 14.
 
+## A model's instances (`0x002C2D00`)
+
+The model loaded from a file (`BchModel`) is shared; what is drawn is an instance of it
+(src/game/graphics/model_instance.h), made by `0x002C2D00` from a 0x40-byte argument (`ModelInstanceArg`):
+
+- **The model:** the given one (+0x10); a source instance's (+0x14, whose states are shared too); else the resource
+  root's current slot is searched for the resource named at +0x00 (`0x00504CC0`: `0x001E1064` with slot -1, then
+  sead's type check for a .bch resource) and its model named at +0x08, or by the resource's own name when that is
+  empty (`0x00533400`).
+- **The states:** given (+0x34), the source's, or the model's own (+0x24); they are built for the instance (8 bytes
+  from the heap at +0x20, `0x00522E7C`) when none are given and +0x38 is 0 or the flags' bit 0 is set. Sharing the
+  model's own sets the flags' bit 30.
+- **The skeleton:** given (+0x30), else 0x24 bytes built over the model's bones (`0x00522E1C`).
+- **The instance:** type 0 (0x190 bytes, `0x002C4098`), 1 (0x178 bytes, `0x004D08D4`) or 2 (0x220 bytes,
+  `0x002C1754`); any other type leaves none, and the next read faults (0x002C2EEC). Its init (slot +0x1C,
+  `0x004CE0BC`) and layer (slot +0x10, `0x004CF230`) follow; it joins the render singleton's list (+0x50,
+  `0x001329C4`) and its model's list (+0xC4).
+
+Only type 1 is ported (ALBW-237). Types 0 and 2 stop at their own code: type 0's init and layer
+(`0x002C3B70`, `0x002C3DA4`) and type 2's constructor (`0x002C1754`). The start-up makes only type 1.
+
+**Type 1's init** (`0x004CE0BC`) copies the model's bits (`0x00522F44`), makes an 8-byte pair from the world object
+at 0x00706E20 (its +0x3DBDC and +0x3DBE0; the first's +0x2C and +0x30 go to +0x134 and +0x138, and its +0x23 of 2
+adds 0x90000 to the flags), makes one draw object per mesh (`0x004CE738`, 0xB0 bytes, `0x001712B4`) and sorts them
+by their 64-bit keys (`0x0048C258` with `0x00429EB4`), and for a skinned model (the record's byte 0, bit 1) makes the
+weights (three floats a bone) and marks the first pose. A bone whose flags have any of 0x70000 sets the flags' bit
+28. The shadow mode is 0x0070BB68 when it is 0 or more, else the argument's +0x1D. The record's byte 0, bit 2 calls
+`0x002335E0` (not ported); otherwise mode 0 with a radius above 0 (a NaN radius takes none) claims a shadow slot in
+each half of the render holder (`0x0023328C`: a slot let go is taken again, else one more up to 0x140). Last, under
+the render singleton's second lock, it takes a slot of the singleton's pool (`0x001300D4`, 0x200 slots).
+
+**The start-up's six filter models** (PEFilter, PEMorningFog, PEForestFog, PEHildaFilter, PESlitFilter, BlackFilter,
+each one model in World/Environment) all have byte 0 of their model record 0, read from the dump (records at 0x1DC,
+0x1DC, 0x1DC, 0x1FC, 0x20C and 0x1CC): none is skinned and none reaches `0x002335E0`.
+
+**Shown** (`0x004CF478`): under the same lock, shown takes a pool slot when it has none (or clears the slot's +4);
+hidden marks its slot to go (+4) only when the flags have all of bits 1 to 5. **Attach** (`0x004CE68C`): an
+object (+0x10 a list node, +0x38 attached) leaves the list it is in and joins the mesh's links (0x14 bytes,
+`0x003714B4`). **A state's word** (`0x00584CA8`): word w of material i's state, `states + i * 0x154 + w * 4 + 0x24`.
+
+`startup_model_instance` (tests/differential/test_model_instance.py) makes instances on both sides after the start-up's
+render task, manager and singleton, with files from the dump (some bytes changed for the edges), and compares every
+block made and every byte written (tests/objects/instance_image.h). The ops are in tests/objects/startup_resload.py.
+
 ## In native objects (#847)
 
 The original's relocation turns offsets into 32-bit addresses written into the file. Ours never writes the file

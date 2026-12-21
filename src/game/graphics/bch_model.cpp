@@ -266,5 +266,49 @@ void BchModel::load(sead::Heap* heap, BchResource* res, H3dResource* file, BchRe
     }
 }
 
+namespace {
+
+// The heap a model's build asks: the one given, else the current one. FIX (A): with neither, the original calls
+// through null at `faultAt`.
+sead::Heap* heapFor(sead::Heap* heap, uint32_t faultAt) {
+    sead::Heap* const hp = heap ? heap : sead::HeapMgr::getCurrentHeap();   // 0x0010DB90
+    if (!hp)
+        originalFaults(faultAt, "no heap for a model instance's block: its allocation calls through null");
+    return hp;
+}
+
+}  // namespace
+
+// 0x00522E1C
+void BchModel::buildSkeleton(BchSkeleton& sk, sead::Heap* heap) const {
+    sead::Heap* const hp = heapFor(heap, 0x00522E40);
+    void* const block = hp->tryAlloc(sizes[2], 4, sizes[2]);
+    sk.block = block;
+    const uint8_t* const m = bchBytes(*h3d, model, 0x94, 0x00522E60);
+    h3dBuildSkeleton(sk, *h3d, model, m, sizes, block, block ? sead::Heap::address3ds(block) : 0);   // 0x00566350
+}
+
+// 0x00522E7C
+void BchModel::buildStates(BchStateSet& set, sead::Heap* heap, sead::Heap* workHeap) const {
+    sead::Heap* const hp = heapFor(heap, 0x00522EA4);
+    sead::Heap* const work = workHeap ? workHeap : hp;
+    const uint32_t count = sizes[7] / BchMaterialState::k3dsSize;
+    void* const states = hp->tryAlloc(sizes[0], 4, count * sizeof(BchMaterialState) + 4);
+    void* const workBlock = work->tryAlloc(sizes[1], 4, sizes[1]);
+    h3dBuildStates(set, *h3d, model, sizes, states, workBlock, workBlock ? sead::Heap::address3ds(workBlock) : 0);
+    for (uint32_t i = 0; i < set.count; ++i)
+        if (!(set.states[i].flags & 1))
+            set.states[i].flags = uint16_t(set.states[i].flags & ~0x100u);
+}
+
+// 0x00522F44
+void BchModel::buildBits(BchBits& bits, sead::Heap* heap) const {
+    sead::Heap* const hp = heapFor(heap, 0x00522F68);
+    void* const block = hp->tryAlloc(sizes[3], 4, sizes[3]);
+    bits.block = block;
+    const uint8_t* const m = bchBytes(*h3d, model, 0x94, 0x00522F88);
+    h3dBuildBits(bits, *h3d, model, m, sizes, block, block ? sead::Heap::address3ds(block) : 0);   // 0x005666D4
+}
+
 }  // namespace display
 }  // namespace albw

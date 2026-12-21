@@ -49,11 +49,15 @@ struct Entry1B80C0 {
     uint8_t m6D = 0;              // +0x6D
 };
 
-// 0x003A40D0 (0x38 bytes): a word at +0x30 and two bytes; the rest is left as the heap's memory was.
+class ModelInstance;
+
+// 0x003A40D0 (0x38 bytes): a word at +0x30 and two bytes; the rest is left as the heap's memory was. A shadow slot:
+// 0x0023328C claims it for an instance.
 struct Entry3A40D0 {
-    uint32_t m30 = 0;   // +0x30
-    uint8_t m34 = 0;    // +0x34
-    uint8_t m36 = 0;    // +0x36
+    ModelInstance* owner = nullptr;   // +0x30
+    uint8_t used = 0;                 // +0x34
+    uint8_t m35 = 0;                  // +0x35: left as the heap's memory was until claimed
+    uint8_t m36 = 0;                  // +0x36
 };
 
 // 0x002334E0 (0x5C1C bytes, never called alone; preserved): six slots of 0x10 bytes at +0x18 that their constructor
@@ -97,6 +101,9 @@ public:
 
     // 0x00232CA8: each half's pair of slots reset, with `heap` current meanwhile (when there is one).
     void reset(sead::Heap* heap);
+    // 0x0023328C: in each half, the first free entry of its second array (+0x1618) taken for `instance`, else a new
+    // one while there is room: the first half's number, else the second's, else -1.
+    int32_t claimShadowSlot(ModelInstance* instance);
 
     sead::SingletonDisposer<Holder2330F8> singletonDisposer;   // +0x00 (vtable 0x006EF67C)
     AddressedArray<Half2334E0, 2, 0x5C1C> halves;                // +0x10

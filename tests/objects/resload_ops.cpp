@@ -13,10 +13,13 @@
 
 #include "bch_image.h"
 #include "block_image.h"
+#include "instance_image.h"
 #include "game/app/resource_root.h"
+#include "game/graphics/model_instance.h"
 #include "game/graphics/render_mgr.h"
 #include "game/sead/file_device.h"
 #include "game/sead/heap.h"
+#include "game/common/actors.h"
 #include "game/common/not_ported.h"
 #include "game/common/world_objects.h"
 #include "game/sead/resource_mgr.h"
@@ -562,16 +565,21 @@ uint32_t resloadRecordAddress(const void* record) {
     return 0;
 }
 
+albw::display::ModelInstance* gInstance = nullptr;        // 'minst': the last instance made
+albw::display::MeshAttachment gAttachments[2];            // 'mattach': the test's two attachments
+constexpr uint32_t kAttachments3ds = 0x20186200;          // startup_resload.py's MATT
+
 bool resloadOp(const std::string& text, std::string& answer, std::string& blocks) {
     std::stringstream in(text);
     std::string op;
     in >> op;
     static const char* const kOps[] = {"lres", "lslot", "lcnt", "lmax", "lsh", "lcur", "lrec", "lzdev", "lany",
                                        "lload", "lfind", "ldev", "lbuf", "lread", "lmount", "ldefault", "fload",
-                                       "lnew", "ldel", "lidx", "ldrive", "lnodrive", "lfill",
+                                       "lnew", "ldel", "lidx", "ldrive", "lnodrive", "lfill", "lhold", "lrel",
                                        "lfrom", "cex", "cfind", "cavail", "cperm", "copen", "chd", "csize", "cread", "ctry",
                                        "cclose", "cdrop", "cload", "rq", "bfile", "bflag", "bpoke", "bcreate", "bsetup",
-                                       "bfull", "bmodels", "bmgr", "bfall", "bmap"};
+                                       "bfull", "bmodels", "bmgr", "bfall", "bmap", "minst", "mshow", "mattach", "mword",
+                                       "mworld", "mmode", "mslot", "mclaim", "mfree", "mflags", "mattflag"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -609,7 +617,9 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
         if (op == "lslot") {
             for (size_t j = 1; j < words.size(); ++j)
                 slot.resources.ptrs[j - 1] =
-                    words[j] == "n" ? nullptr : static_cast<void*>(dynamic_cast<sead::NamedResource*>(gRes[std::stoi(words[j])].get()));
+                    words[j] == "n" ? nullptr
+                : words[j] == "l" ? static_cast<void*>(dynamic_cast<sead::NamedResource*>(gLast))
+                                  : static_cast<void*>(dynamic_cast<sead::NamedResource*>(gRes[std::stoi(words[j])].get()));
             slot.resources.ptrNum = int32_t(words.size() - 1);
         } else if (op == "lcnt") {
             slot.resources.ptrNum = int32_t(x(1));
@@ -683,6 +693,18 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
         const bool made = got && !isTestResource(got) && !gMade.count(got);
         answer = answerLine(resLabel(got), got);
         blocks = made ? madeBlocks(got, true) : "";
+        return true;
+    }
+    if (op == "lhold" || op == "lrel") {   // a block of k bytes from slot 0's heap kept, then given back (sead's delete)
+        static void* held = nullptr;
+        sead::Heap* heap = root->slots[0].heap;
+        if (op == "lhold") {
+            held = sead::allocFromHeap(x(0), heap, 4, x(0));
+        } else {
+            sead::freeBlock(held);
+            held = nullptr;
+        }
+        answer = hex(heap->getMaxAllocatableSize(4));
         return true;
     }
     if (op == "lfill") {
@@ -807,6 +829,145 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
         static albw::Object0070C8E0 map;
         map.bch7728 = x(0) == 2 ? dynamic_cast<albw::display::BchResource*>(gLast) : nullptr;
         albw::Object0070C8E0::sInstance = x(0) ? &map : nullptr;
+        return true;
+    }
+    // `mworld k [b]` and `mmode m` (startup_resload.py): the object at 0x00706E20 and the instances' shadow mode.
+    if (op == "mworld") {
+        static albw::Object00706E20 world;
+        static albw::Object3DBDC object;
+        object.m23 = uint8_t(x(1));
+        object.m2C = 0x3E800000;   // 0.25
+        object.m30 = 0x3F400000;   // 0.75
+        world.m3DBDC = x(0) == 2 ? &object : nullptr;
+        world.m3DBE0 = 0x1234;
+        worldObject() = &object;
+        albw::Object00706E20::sInstance = x(0) ? &world : nullptr;
+        return true;
+    }
+    if (op == "mmode") {
+        albw::display::ModelInstance::sShadowMode = std::stoi(words[0]);
+        return true;
+    }
+    // `minst t m o l f k [res [model]] [s] [k]`: a model instance made (0x002C2D00) with slot 0's heap current, as
+    // startup_resload.py's 'minst' says; the instance's address, then what it made and wrote (instance_image.h).
+    if (op == "minst") {
+        using namespace albw::display;
+        static std::string names[2];
+        names[0] = words.size() > 6 && word(6) != "-" ? word(6) : "";
+        names[1] = words.size() > 7 && word(7) != "-" ? word(7) : "";
+        ModelInstanceArg arg;
+        arg.resourceName = sead::SafeString(names[0].c_str());
+        arg.modelName = sead::SafeString(names[1].c_str());
+        if (names[1].size() > 1 && names[1][0] == '=') {   // the last file's model k's own name, the file's characters
+            auto* bch = dynamic_cast<BchResource*>(gLast);
+            const BchModel* const m = static_cast<BchModel*>(bch->models.ptrs[std::stoul(names[1].substr(1), nullptr, 16)]);
+            const BchTarget n = bchTarget(*m->h3d, BchRef{m->model.section, m->model.offset + 0x84}, 0x00533438);
+            arg.modelName = sead::SafeString(reinterpret_cast<const char*>(n.host));
+        }
+        arg.flags = x(4);
+        arg.type = uint8_t(x(0));
+        arg.mode = uint8_t(x(1));
+        arg.ownStates = uint8_t(x(2));
+        arg.layer = uint8_t(x(3));
+        if (word(5) == "i") {
+            arg.source = gInstance;
+        } else if (word(5) != "n") {
+            auto* bch = dynamic_cast<BchResource*>(gLast);
+            arg.model = static_cast<BchModel*>(bch->models.ptrs[x(5)]);
+        }
+        for (size_t j = word(5) == "n" ? 8 : 6; j < words.size(); ++j) {   // the last instance's states or skeleton
+            if (words[j] == "s")
+                arg.states = gInstance->states;
+            else if (words[j] == "k")
+                arg.skeleton = gInstance->skeleton;
+            else if (words[j] == "h")
+                arg.slotHeap = root->slots[0].heap;
+        }
+        BchModel* model = arg.source ? arg.source->model : arg.model;   // the lists' model (a lookup has no effects)
+        if (!model)
+            if (BchResource* r = findBchResource(arg.resourceName))
+                model = findModel(*r, names[1].empty() ? arg.resourceName : arg.modelName);
+        InstanceBefore before = InstanceBefore::take(model);
+        before.builtStates = !arg.states && (!arg.ownStates || (arg.flags & 1));
+        before.builtSkeleton = !arg.skeleton;
+        sead::Heap* const prev = sead::HeapMgr::setCurrentHeap_(root->slots[0].heap);
+        ModelInstance* const inst = createModelInstance(arg);
+        sead::HeapMgr::setCurrentHeap_(prev);
+        gInstance = inst;
+        for (MeshAttachment& a : gAttachments) {   // as the test's memory is cleared
+            a.node.prev = a.node.next = nullptr;
+            a.node.list = nullptr;
+            a.attached = 0;
+        }
+        answer = hex(instanceAddress(inst));
+        BlockImage image;
+        writeModelInstance(image, *inst, before);
+        std::ostringstream out;
+        image.print(out);
+        blocks = out.str();
+        return true;
+    }
+    // `mshow v`, `mattach k i`, `mword i w` on the last instance (startup_resload.py): what each wrote
+    // (instance_image.h), and `mword`'s answer, the 3DS address of the word.
+    if (op == "mattflag") {
+        gAttachments[x(0)].attached = uint8_t(x(1));
+        return true;
+    }
+    if (op == "mflags") {
+        gInstance->flags = x(0);
+        return true;
+    }
+    if (op == "mfree") {
+        albw::display::Holder2330F8::sInstance->halves[x(0)].entries2[x(1)].used = 0;
+        return true;
+    }
+    if (op == "mslot" || op == "mclaim") {   // n times; the last answer, and what they wrote (instance_image.h)
+        using namespace albw::display;
+        ModelInstance* const inst = gInstance;
+        BlockImage image;
+        if (op == "mslot") {
+            const InstanceBefore before = InstanceBefore::take(inst->model);
+            PoolSlot* got = nullptr;
+            for (uint32_t k = 0; k < x(0); ++k)
+                got = RenderSingleton::sInstance->takeSlot(inst);
+            answer = hex(got ? poolSlotAddress(got) : 0);
+            writeSlotsTaken(image, *inst, before);
+        } else {
+            const ClaimsBefore before = ClaimsBefore::take();
+            int32_t got = 0;
+            for (uint32_t k = 0; k < x(0); ++k)
+                got = Holder2330F8::sInstance->claimShadowSlot(inst);
+            answer = hex(uint32_t(got));
+            writeClaims(image, before);
+        }
+        std::ostringstream out;
+        image.print(out);
+        blocks = out.str();
+        return true;
+    }
+    if (op == "mshow" || op == "mattach" || op == "mword") {
+        using namespace albw::display;
+        ModelInstance* const inst = gInstance;
+        BlockImage image;
+        if (op == "mshow") {
+            const InstanceShowBefore before = InstanceShowBefore::take(*inst);
+            inst->setShown(int32_t(x(0)));
+            writeInstanceShown(image, *inst, before);
+        } else if (op == "mattach") {
+            MeshAttachment& a = gAttachments[x(0)];
+            const uint32_t at = kAttachments3ds + 0x40 * x(0);
+            MeshLinks* const old = a.node.list ? linksOf(*inst, a.node.list) : nullptr;
+            inst->attach(x(1), &a);
+            writeAttached(image, *inst, a, at, old);
+        } else {
+            const uint32_t* const p = inst->stateWord(int32_t(x(0)), int32_t(x(1)));
+            const BchMaterialState& s = inst->states->states[x(0)];
+            const uint32_t base = sead::Heap::address3ds(inst->states->block) + BchMaterialState::k3dsSize * x(0);
+            answer = hex(p == &s.m50 ? base + 0x50 : base + 0x24 + 4 * uint32_t(p - s.m24));
+        }
+        std::ostringstream out;
+        image.print(out);
+        blocks = out.str();
         return true;
     }
     if (op == "bfull" || op == "bmodels") {

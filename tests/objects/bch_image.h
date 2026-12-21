@@ -270,6 +270,85 @@ inline uint32_t bchInside(const void* block, const void* p) {
              : 0;
 }
 
+// A set of material states (0x00566A28) at `w`: its words, and its blocks with each state as built.
+inline void writeBchStateSet(BlockImage& image, const BlockImage::Writer& w, const albw::display::BchStateSet& unit) {
+    using namespace albw::display;
+    w.u32(0, unit.states ? sead::Heap::address3ds(unit.block) : 0);
+    w.u32(4, unit.count);
+    if (unit.m08Written)
+        w.u32(8, uint32_t(unit.m08));
+    if (unit.workBlock)
+        image.block(unit.workBlock);
+    if (!unit.block)
+        return;
+    const BlockImage::Writer sw = image.block(unit.block);
+    for (uint32_t i = 0; i < unit.count; ++i) {
+        const BchMaterialState& st = unit.states[i];
+        const BlockImage::Writer x = sw.sub(BchMaterialState::k3dsSize * i);
+        x.u16(0, st.flags);
+        x.u8(2, st.formatC);
+        x.u8(3, st.m03);
+        x.u32(4, st.words);
+        if (st.hasParameters)
+            x.u32(8, st.m08);
+        x.u32(0xC, st.m0C);
+        x.u32(0x10, st.m10);
+        for (uint32_t j = 0; j < 2; ++j)
+            x.u32(0x14 + 4 * j, st.workAt[j]);
+        x.u32(0x1C, st.m1C);
+        x.u16(0x20, st.m20);
+        x.u16(0x22, st.m22);
+        for (uint32_t j = 0; j < 11; ++j)
+            x.u32(0x24 + 4 * j, st.m24[j]);
+        x.u32(0x50, st.m50);
+        x.u8(0xE4, st.mE4);
+        if (st.hasParameters)
+            for (uint32_t j = 0; j < 18; ++j)
+                x.f32(0xE8 + 4 * j, st.coordinators[j / 6][j % 6]);
+        for (uint32_t j = 0; j < 3; ++j)
+            x.u32(0x130 + 4 * j, st.borders[j]);
+        for (uint32_t j = 0; j < 6; ++j)
+            x.u32(0x13C + 4 * j, bchWordFrom(st.textureWords[j]));
+    }
+}
+
+// A skeleton (0x00566350) at `w`, its arrays in the block `sb` (null: none): its words, each bone's number and pose,
+// and each inverse written.
+inline void writeBchSkeleton(BlockImage& image, const BlockImage::Writer& w, const albw::display::BchSkeleton& sk,
+                             const void* sb) {
+    if (sk.flagsWritten)
+        w.u8(0, sk.flags);
+    w.u8(1, sk.kind);
+    w.u32(4, sb ? bchInside(sb, sk.ids) : 0);
+    w.u32(8, sk.idCount);
+    w.u32(0xC, sb ? bchInside(sb, sk.poses) : 0);
+    w.u32(0x10, sk.poseCount);
+    w.u32(0x14, sb ? bchInside(sb, sk.inverses) : 0);
+    w.u32(0x18, sk.inverseCount);
+    w.u32(0x1C, sb ? bchInside(sb, sk.m1C) : 0);
+    w.u32(0x20, sk.m1CCount);
+    if (!sb)
+        return;
+    image.block(sb);
+    for (uint32_t i = 0; i < sk.idCount; ++i)
+        BlockImage::Writer(&image, bchInside(sb, sk.ids + i)).u16(0, sk.ids[i]);
+    for (uint32_t i = 0; i < sk.poseCount; ++i) {
+        const BlockImage::Writer x(&image, bchInside(sb, sk.poses + i));
+        x.u32(0, sk.poses[i].flags);
+        for (uint32_t j = 0; j < 3; ++j)
+            x.f32(4 + 4 * j, sk.poses[i].scale[j]);
+        for (uint32_t j = 0; j < 12; ++j)
+            x.f32(0x10 + 4 * j, sk.poses[i].matrix[j]);
+    }
+    for (uint32_t i = 0; i < sk.idCount; ++i) {
+        if (!sk.inverted[i])
+            continue;
+        const BlockImage::Writer x(&image, bchInside(sb, sk.inverses + i));
+        for (uint32_t j = 0; j < 12; ++j)
+            x.f32(4 * j, sk.inverses[i][j]);
+    }
+}
+
 // What create_'s end writes (0x002344F8 on): the model and animation arrays in the resource and their buffers, and
 // each model's object (0x0016E460, 0x0016DAD0) with its blocks: the material states and their work arrays, the
 // skeleton, the uniform records, the depth and alpha flags and the command lists; and the h3d stored into each
@@ -298,81 +377,10 @@ inline void writeBchModelObjects(BlockImage& image, const albw::display::BchReso
         const uint32_t record = m.h3d->sections[m.model.section].address3ds + m.model.offset;
         w.u32(8, record);
         BlockImage::Writer(&image, record).u32(0x90, sead::Heap::address3ds(m.h3d));
-        for (uint32_t u = 0; u < 2; ++u) {
-            const BchModel::Unit& unit = m.units[u];
-            w.u32(0xC + 12 * u, unit.states ? sead::Heap::address3ds(unit.block) : 0);
-            w.u32(0x10 + 12 * u, unit.count);
-            if (unit.m08Written)
-                w.u32(0x14 + 12 * u, uint32_t(unit.m08));
-            if (unit.workBlock)
-                image.block(unit.workBlock);
-            if (!unit.block)
-                continue;
-            const BlockImage::Writer sw = image.block(unit.block);
-            for (uint32_t i = 0; i < unit.count; ++i) {
-                const BchMaterialState& st = unit.states[i];
-                const BlockImage::Writer x = sw.sub(BchMaterialState::k3dsSize * i);
-                x.u16(0, st.flags);
-                x.u8(2, st.formatC);
-                x.u8(3, st.m03);
-                x.u32(4, st.words);
-                if (st.hasParameters)
-                    x.u32(8, st.m08);
-                x.u32(0xC, st.m0C);
-                x.u32(0x10, st.m10);
-                for (uint32_t j = 0; j < 2; ++j)
-                    x.u32(0x14 + 4 * j, st.workAt[j]);
-                x.u32(0x1C, st.m1C);
-                x.u16(0x20, st.m20);
-                x.u16(0x22, st.m22);
-                for (uint32_t j = 0; j < 11; ++j)
-                    x.u32(0x24 + 4 * j, st.m24[j]);
-                x.u32(0x50, st.m50);
-                x.u8(0xE4, st.mE4);
-                if (st.hasParameters)
-                    for (uint32_t j = 0; j < 18; ++j)
-                        x.f32(0xE8 + 4 * j, st.coordinators[j / 6][j % 6]);
-                for (uint32_t j = 0; j < 3; ++j)
-                    x.u32(0x130 + 4 * j, st.borders[j]);
-                for (uint32_t j = 0; j < 6; ++j)
-                    x.u32(0x13C + 4 * j, bchWordFrom(st.textureWords[j]));
-            }
-        }
+        for (uint32_t u = 0; u < 2; ++u)
+            writeBchStateSet(image, w.sub(0xC + 12 * u), m.units[u]);
         w.u32(0x24, at + 0xC);
-        const BchSkeleton& sk = m.skeleton;
-        if (sk.flagsWritten)
-            w.u8(0x28, sk.flags);
-        w.u8(0x29, sk.kind);
-        const void* sb = m.skeletonBlock;
-        w.u32(0x2C, sb ? bchInside(sb, sk.ids) : 0);
-        w.u32(0x30, sk.idCount);
-        w.u32(0x34, sb ? bchInside(sb, sk.poses) : 0);
-        w.u32(0x38, sk.poseCount);
-        w.u32(0x3C, sb ? bchInside(sb, sk.inverses) : 0);
-        w.u32(0x40, sk.inverseCount);
-        w.u32(0x44, sb ? bchInside(sb, sk.m1C) : 0);
-        w.u32(0x48, sk.m1CCount);
-        if (sb) {
-            const BlockImage::Writer b = image.block(sb);
-            for (uint32_t i = 0; i < sk.idCount; ++i)
-                BlockImage::Writer(&image, bchInside(sb, sk.ids + i)).u16(0, sk.ids[i]);
-            for (uint32_t i = 0; i < sk.poseCount; ++i) {
-                const BlockImage::Writer x(&image, bchInside(sb, sk.poses + i));
-                x.u32(0, sk.poses[i].flags);
-                for (uint32_t j = 0; j < 3; ++j)
-                    x.f32(4 + 4 * j, sk.poses[i].scale[j]);
-                for (uint32_t j = 0; j < 12; ++j)
-                    x.f32(0x10 + 4 * j, sk.poses[i].matrix[j]);
-            }
-            for (uint32_t i = 0; i < sk.idCount; ++i) {
-                if (!sk.inverted[i])
-                    continue;
-                const BlockImage::Writer x(&image, bchInside(sb, sk.inverses + i));
-                for (uint32_t j = 0; j < 12; ++j)
-                    x.f32(4 * j, sk.inverses[i][j]);
-            }
-            (void)b;
-        }
+        writeBchSkeleton(image, w.sub(0x28), m.skeleton, m.skeletonBlock);
         for (uint32_t i = 0; i < 24; ++i)
             w.u32(0x4C + 4 * i, m.sizes[i]);
         w.u32(0xAC, m.uniformCount);

@@ -6,7 +6,7 @@ devices stand in for what is not ported (the devices' own checks and reads): eac
 with a hook that answers and logs, and resload_ops.cpp has the same objects on our side.
 
   'lres i k name'   test resource i (0 to 7): k 1 is a named resource (the load's type check passes), k 0 another kind
-  'lslot s i...'    slot s's resources set to test resources i... ('n' a null entry)
+  'lslot s i...'    slot s's resources set to test resources i... ('n' a null entry, 'l' the last resource made)
   'lcnt s n'        slot s's count set to n, its entries left
   'lmax s n'        slot s's room set to n
   'lsh s h'         slot s's heap: 'r' the heap of slot 0 (Res:Root), '0' none
@@ -19,6 +19,8 @@ with a hook that answers and logs, and resload_ops.cpp has the same objects on o
                     the factory loader with a named resource) gives test resource q ('n' nothing); the argument's device
                     ('0', 'any', 'z', 'd<r>'), heaps ('r' or '0'), bytes and texts as given, its other words fixed
   'lfill k'         a block taken from slot 0's heap so that k bytes are left for one block (0x0058035C, alignment 4)
+  'lhold k', 'lrel' a k-byte block taken from slot 0's heap and kept, then given back (0x0058FA5C); each answers
+                    the room left for one block
   'lbuf n'          an n-byte block from slot 0's heap (0x0010CF28): the bytes the test's devices read give back
   'lread m'         what the test's devices' read (slot +0x28) gives: 'n' nothing; 'u' or 'k' the block (0 when there is
                     none) with 0x40 bytes read, the word 0x60, and the bytes going back with their owner ('u') or not
@@ -36,6 +38,28 @@ with a hook that answers and logs, and resload_ops.cpp has the same objects on o
   'lidx hay needle' 0x006919D8 ('=': the needle is the haystack's own text); 'ldrive path' 0x0049B1BC; 'lnodrive path' 0x0049B2D0, into a string of 32 or 256 bytes
                     filled with 'Q' first: the answer and every byte of the string
   'lfind name s'    0x001E1064 for `name` in slot s
+  'minst t m o l f k [res [model]] [s] [k]'   a model instance made (0x002C2D00; docs/bch.md, "A model's instances") with
+                    slot 0's heap current, its argument at MARG: type t (+0x1C), mode m (+0x1D), own states o (+0x38),
+                    layer l (+0x39), flags f (+0x18), no heaps; k the last .bch resource's model k given (+0x10),
+                    'i' the last instance as the source (+0x14), or 'n' neither, so the model is found by the
+                    resource's name `res` and the model's `model` ('-' or left out: empty; '=k' the last file's
+                    model k's own name, the file's characters themselves); then 's' the last
+                    instance's states given (+0x34), 'k' its skeleton (+0x30), 'h' slot 0's heap as +0x28. The instance's address, then every block made, the
+                    model's object, the render singleton's and the render holder's blocks (bytes written meanwhile)
+  'mworld k [b]'    the object at 0x00706E20: none (k 0), one whose +0x3DBDC is null (1), or one whose +0x3DBDC
+                    names an object of +0x23 b, +0x2C 0.25 and +0x30 0.75 (2); its +0x3DBE0 0x1234
+  'mmode m'         0x0070BB68, the instances' shadow mode for all (-1: each its own), set to m (decimal)
+  'mslot n'         0x001300D4 n times for the last instance: the render singleton's pool slot taken; the last answer
+  'mclaim n'        0x0023328C n times for the last instance: a shadow slot in each half of the render holder; the last
+                    answer
+  'mattflag k v'    test attachment k's +0x38 (whether it is attached) set to v (not compared)
+  'mflags v'        the last instance's +0x164 set to v (not compared)
+  'mfree h i'       the render holder's half h's shadow slot i let go (+0x34 cleared; not compared)
+  'mshow v'         0x004CF478 on the last instance: shown (v 1) or not (0)
+  'mattach k i'     0x004CE68C on the last instance: test attachment k (0 or 1, 0x40 bytes each at MATT, zero at first)
+                    attached to its mesh i
+  'mword i w'       0x00584CA8 on the last instance: the address of word w of material i's state
+                    The last three answer as said and compare every block and attachment they wrote in
 The file devices over the dump's RomFS (nn::fs answered by startup_romfs.py), on the resource root's 'any' device and
 the "ctr" device it holds ('any', 'ctr'; 'main' the file-device manager's main device), with a file handle (HANDLE)
 and a read buffer (RBUF, 0x8000 bytes filled with 0xEE first) of the test's own:
@@ -73,14 +97,16 @@ import block_compare
 import startup_sound
 
 OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lrec', 'lzdev', 'lany', 'lload', 'lfind', 'ldev', 'lbuf',
-       'lread', 'lmount', 'ldefault', 'fload', 'lnew', 'ldel', 'lidx', 'ldrive', 'lnodrive', 'lfill', 'lfrom',
+       'lread', 'lmount', 'ldefault', 'fload', 'lnew', 'ldel', 'lidx', 'ldrive', 'lnodrive', 'lfill', 'lhold', 'lrel', 'lfrom',
        'cex', 'cfind', 'cavail', 'cperm', 'copen', 'chd', 'csize', 'cread', 'ctry', 'cclose', 'cdrop', 'cload', 'rq', 'bfile', 'bflag', 'bpoke',
-       'bcreate', 'bsetup', 'bfull', 'bmodels', 'bmgr', 'bfall', 'bmap')
+       'bcreate', 'bsetup', 'bfull', 'bmodels', 'bmgr', 'bfall', 'bmap', 'minst', 'mshow', 'mattach', 'mword',
+       'mworld', 'mmode', 'mslot', 'mclaim', 'mfree', 'mflags', 'mattflag')
 ROOT_PTR = 0x00712538
 LOAD, FIND, FIND_DEVICE = 0x001E1EDC, 0x001E1064, 0x001E2444
 THREAD_MGR = 0x00715430
 SAFE_STRING, FIXED_STRING, FIXED_32, FIXED_256 = 0x006F5988, 0x006F5B80, 0x006F5BF8, 0x006F5BD0
 LOADER, MOUNT, NEW_IN, ROOM = 0x0049A778, 0x0010D638, 0x0010CF28, 0x0058035C
+DELETE = 0x0058FA5C   # sead's delete
 FIND_INDEX, GET_DRIVE, REMOVE_DRIVE, FROM_PATH = 0x006919D8, 0x0049B1BC, 0x0049B2D0, 0x0057E2F8
 FDM = 0x00714F90
 FACTORY_VTS = {'n': 0x006F6E6C, 'b': 0x006F6EBC, 'c': 0x006F6EE4, 'd': 0x006F6F5C}
@@ -98,7 +124,14 @@ MDEV, MDEV_SIZE, NMDEV = L + 0x3400, 0x80, 4
 FACTORIES = L + 0x3800   # a word each: the factory's vtable
 OUT = L + 0x3900         # the helpers' string: its three words, then its characters
 ARG, PATH, ARCH, NAME = L + 0x4000, L + 0x4100, L + 0x4200, L + 0x4300
-MAP, MAP_SIZE = L + 0x8000, 0x7800   # 'bmap': an object at 0x0070C8E0, as far as its +0x7728
+MAP, MAP_SIZE = L + 0x8000, 0x7800
+MARG, MNAMES = L + 0x6000, L + 0x6100   # 'minst': the argument (0x40 bytes), then its two names' characters
+MATT = L + 0x6200                       # 'mattach': two attachments, 0x40 bytes each
+# 'mworld': the object at 0x00706E20 placed so that its +0x3DBDC and +0x3DBE0 (the only words read of it) are at
+# MWORLD, and the object its +0x3DBDC names at MWORLD + 0x40
+MWORLD, WORLD_PTR, WORLD_E0, SHADOW_MODE = L + 0x6300, 0x00706E20, 0x1234, 0x0070BB68
+SHOW, ATTACH, STATE_WORD, TAKE_SLOT, CLAIM_SLOT = 0x004CF478, 0x004CE68C, 0x00584CA8, 0x001300D4, 0x0023328C
+MAKE_INSTANCE, SINGLETON_PTR, HOLDER_PTR = 0x002C2D00, 0x0070B960, 0x0070B928   # 'bmap': an object at 0x0070C8E0, as far as its +0x7728
 RENDER_MGR, MODEL_FALLBACK, MAP_PTR = 0x0070BC28, 0x0070BC24, 0x0070C8E0
 SLOT_MODELS = 13                     # the stub that enters create_'s walk of the models (arm_original's stub slots)
 # mov r4, r0; mov r5, r1; ldr pc, [pc, #-4]; then the walk's address: the resource's places in r4, the resource in r5,
@@ -116,7 +149,10 @@ MODES = 'xafp'
 class ResLoad:
     def __init__(self, orig, device, device_size, roots, fault):
         self.orig, self.roots, self.fault = orig, roots, fault
+        self.instance = 0   # 'minst': the last instance made
         self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size)])
+        # the model instances' ops: the device memory and the test's attachments
+        self.mwatch = block_compare.BlockWatch(orig.uc, [(device, device_size), (MATT, 0x80)])
         self.hooks = []
         self.reset()
 
@@ -125,6 +161,7 @@ class ResLoad:
         self.kinds, self.modes, self.result, self.log = {}, {}, 0, []
         self.made, self.last, self.buf, self.read, self.mounted, self.copied = {}, 0, 0, 'n', 0, set()
         self.bch_file = (0, 0)
+        self.held = 0   # 'lhold'
 
     def close(self):
         for h in self.hooks:
@@ -321,7 +358,7 @@ class ResLoad:
             if kind == 'lslot':
                 ptrs = o.u32(slot + 0x14)
                 for j, w in enumerate(words[1:]):
-                    o.put(ptrs + 4 * j, 0 if w == 'n' else RES + int(w) * RES_SIZE)
+                    o.put(ptrs + 4 * j, 0 if w == 'n' else self.last if w == 'l' else RES + int(w) * RES_SIZE)
                 o.put(slot + 0xC, len(words) - 1)
             elif kind == 'lcnt':
                 o.put(slot + 0xC, int(words[1], 16))
@@ -358,6 +395,14 @@ class ResLoad:
             room = o.call(ROOM, [heap, 4])
             if room > k:
                 o.call(NEW_IN, [room - k, heap, 4])
+            return '%x' % o.call(ROOM, [heap, 4]), [], False
+        if kind in ('lhold', 'lrel'):
+            heap = o.u32(root + SLOTS)
+            if kind == 'lhold':
+                self.held = o.call(NEW_IN, [int(words[0], 16), heap, 4])
+            else:
+                o.call(DELETE, [self.held])
+                self.held = 0
             return '%x' % o.call(ROOM, [heap, 4]), [], False
         if kind == 'lbuf':
             self.buf = o.call(NEW_IN, [int(words[0], 16), o.u32(root + SLOTS), 4])
@@ -472,6 +517,95 @@ class ResLoad:
             pieces = [b for b in self._used() if b[0] in fixed() or b not in before]
             o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
             return answer, [], False
+        if kind == 'mworld':
+            k = int(words[0], 16)
+            o.o.write(MWORLD, bytes(0x80))
+            o.o.write(MWORLD + 0x40 + 0x23, bytes([int(words[1], 16) if len(words) > 1 else 0]))
+            o.o.write(MWORLD + 0x40 + 0x2C, struct.pack('<2f', 0.25, 0.75))
+            o.o.write(MWORLD, struct.pack('<2I', MWORLD + 0x40 if k == 2 else 0, WORLD_E0))
+            o.o.write(WORLD_PTR, struct.pack('<I', MWORLD - 0x3DBDC if k else 0))
+            return '-', [], False
+        if kind == 'mmode':
+            o.o.write(SHADOW_MODE, struct.pack('<i', int(words[0])))
+            return '-', [], False
+        if kind == 'minst':
+            t, m, own, layer, flags = (int(w, 16) for w in words[:5])
+            model = source = 0
+            if words[5] == 'i':
+                source = self.instance
+            elif words[5] != 'n':
+                bch = self.last
+                model = o.u32(o.u32(bch + 0xD0) + 4 * int(words[5], 16))
+            names = [w if w != '-' else '' for w in (words[6:8] + ['-', '-'])[:2]] if words[5] == 'n' else ['', '']
+            extras = words[8 if words[5] == 'n' else 6:]
+            o.o.write(MARG, bytes(0x40))
+            for i, text in enumerate(names):
+                if text.startswith('='):   # the last file's model k's own name (its record's +0x84)
+                    k = int(text[1:], 16)
+                    named = o.u32(o.u32(self.last + 0xD0) + 4 * k)
+                    o.o.write(MARG + 8 * i, struct.pack('<2I', SAFE_STRING, o.u32(o.u32(named + 8) + 0x84)))
+                else:
+                    self._string(MARG + 8 * i, text, MNAMES + 0x80 * i)
+            o.o.write(MARG + 0x10, struct.pack('<2I', model, source))
+            if 'k' in extras:
+                o.o.write(MARG + 0x30, struct.pack('<I', o.u32(self.instance + 0x24)))
+            if 'h' in extras:
+                o.o.write(MARG + 0x28, struct.pack('<I', o.u32(root + SLOTS)))
+            if 's' in extras:
+                o.o.write(MARG + 0x34, struct.pack('<I', o.u32(self.instance + 0x20)))
+            o.o.write(MARG + 0x18, struct.pack('<IBB', flags, t, m))
+            o.o.write(MARG + 0x38, bytes([own, layer]))
+            fixed = {o.u32(SINGLETON_PTR), o.u32(HOLDER_PTR)} - {0}
+            before = self._used()
+            self.watch.clear()
+            self.watch.start()
+            prev = o.call(0x0010983C, [0, o.u32(root + SLOTS)])   # the heap in r1
+            try:
+                got = o.call(MAKE_INSTANCE, [MARG])
+            finally:
+                self.watch.stop()
+                o.call(0x0010983C, [0, prev])
+            fixed.add(o.u32(got + 0x50))   # the model's block, made before (given, the source's or found by name)
+            pieces = [b for b in self._used() if b[0] in fixed or b not in before]
+            o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
+            self.instance = got
+            o.o.write(MATT, bytes(0x80))
+            return '%x' % got, [], False
+        if kind == 'mattflag':   # test attachment k's +0x38 (attached) set to v (not compared)
+            o.o.write(MATT + 0x40 * int(words[0], 16) + 0x38, bytes([int(words[1], 16)]))
+            return '-', [], False
+        if kind == 'mflags':   # the last instance's +0x164 set (not compared)
+            o.o.write(self.instance + 0x164, struct.pack('<I', int(words[0], 16)))
+            return '-', [], False
+        if kind == 'mfree':   # the render holder's half h's shadow slot i let go (its +0x34 cleared)
+            h, i = int(words[0], 16), int(words[1], 16)
+            entries = o.u32(o.u32(HOLDER_PTR) + 0x10 + 0x5C1C * h + 0x1614)
+            o.o.write(entries + 0x38 * i + 0x34, b'\0')
+            return '-', [], False
+        if kind in ('mshow', 'mattach', 'mword', 'mslot', 'mclaim'):
+            args = [int(w, 16) for w in words]
+            if kind == 'mattach':
+                args = [args[1], MATT + 0x40 * args[0]]
+            self.mwatch.clear()
+            self.mwatch.start()
+            try:
+                if kind in ('mslot', 'mclaim'):   # n times: the render singleton's pool slot, the holder's shadow slot
+                    fn, owner = (TAKE_SLOT, SINGLETON_PTR) if kind == 'mslot' else (CLAIM_SLOT, HOLDER_PTR)
+                    for _ in range(args[0]):
+                        got = o.call(fn, [o.u32(owner), self.instance])
+                else:
+                    fn = {'mshow': SHOW, 'mattach': ATTACH, 'mword': STATE_WORD}[kind]
+                    got = o.call(fn, [self.instance] + args)
+            finally:
+                self.mwatch.stop()
+            written = sorted(self.mwatch.written)
+            pieces = [b for b in list(self._used()) + [(MATT, 0x40), (MATT + 0x40, 0x40)]
+                      if any(b[0] <= a < b[0] + b[1] for a in written)]
+            # a heap's memory is a block of its parent's: only the innermost blocks written in are listed
+            pieces = [b for b in pieces if not any(c != b and b[0] <= c[0] and c[0] + c[1] <= b[0] + b[1]
+                                                   for c in pieces)]
+            o.bl = block_compare.blocks_line(o.o, self.mwatch, pieces)
+            return ('%x' % got) if kind in ('mword', 'mslot', 'mclaim') else '-', [], False
         if kind == 'ldel':
             p = self.last
             self.last = 0

@@ -10,6 +10,7 @@
 #include "boot_image.h"
 #include "game/graphics/gx_allocator.h"
 #include "game/graphics/holder_2330f8.h"
+#include "game/graphics/model_instance.h"
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/render_mgr.h"
 #include "game/graphics/viewport.h"
@@ -182,8 +183,10 @@ inline void holder(BlockImage& img, const Holder2330F8& h, bool reset) {
         for (int k = 0; k < 0x140; ++k) {
             const Entry3A40D0& e = half.entries2[k];
             W y = x.sub(0x1618 + 0x38 * uint32_t(k));
-            y.u32(0x30, e.m30);
-            y.u8(0x34, e.m34);
+            y.u32(0x30, e.owner ? sead::Heap::address3dsOf(dynamic_cast<const void*>(e.owner)) : 0);
+            y.u8(0x34, e.used);
+            if (e.used)   // claimed (0x0023328C): +0x35 is left as the heap's memory was until then
+                y.u8(0x35, e.m35);
             y.u8(0x36, e.m36);
         }
         x.u32(0x5C18, half.m5C18);
@@ -338,8 +341,23 @@ inline void renderSingleton(BlockImage& img, const RenderSingleton& s) {
     w.u32(0x64, a.array.ptrs ? at + 0x5C + 0x1014 : 0);
     w.u32(0x68, slotAt(a.freeHead));
     w.u32(0x6C, slotAt(a.work));
-    for (uint32_t i = 0; i < 0x200; ++i)
-        w.u32(0x70 + 8 * i, slotAt(a.slots[i].next));
+    // a slot listed in the array was taken (0x001300D4): its instance and its byte; the others hold the next free one
+    bool taken[0x200] = {};
+    for (int32_t i = 0; i < a.array.ptrNum; ++i) {
+        const PoolSlot* p = static_cast<const PoolSlot*>(a.array.ptrs[i]);
+        w.u32(0x5C + 0x1014 + 4 * uint32_t(i), slotAt(p));
+        if (p)
+            taken[p - a.slots] = true;
+    }
+    for (uint32_t i = 0; i < 0x200; ++i) {
+        if (!taken[i]) {
+            w.u32(0x70 + 8 * i, slotAt(a.slots[i].next));
+            continue;
+        }
+        const ModelInstance* m = a.slots[i].taken.instance;
+        w.u32(0x70 + 8 * i, m ? sead::Heap::address3dsOf(dynamic_cast<const void*>(m)) : 0);
+        w.u8(0x74 + 8 * i, a.slots[i].taken.leaving);
+    }
     const PointerPool* pools[2] = {&s.poolB, &s.poolC};
     const uint32_t poolAt[2] = {0x1870, 0x207C};
     for (int k = 0; k < 2; ++k) {

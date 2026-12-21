@@ -1,10 +1,12 @@
 // Link's effect slots (docs/link.md, "The effect slots"), decompiled by hand: the small objects the Player constructor
-// (0x001DEA54) makes at +0x630 on, each holding a particle effect (an nw::eft emitter set) that its update puts on one of
-// Link's model joints. This file has the base class and all of them, +0x630 to +0x690.
+// (0x001DEA54) makes at +0x630 on, each holding a model instance (0x002C2D00; docs/bch.md, "A model's instances",
+// named here an emitter set) that its update puts on one of Link's model joints. This file has the base class and
+// all of them, +0x630 to +0x690.
 //
-// What the slots reach outside themselves (the effect manager, the emitter sets, Link's model and the model animations)
-// is not ported yet: they reach it through EffectSlotHost, whose calls are the original's functions by address. The
-// structures below hold only the fields the slots read or write, each with its offset in the original's object.
+// What the slots reach outside themselves (the effect manager, the model instances, Link's model and the model
+// animations) is not ported yet: they reach it through EffectSlotHost, whose calls are the original's functions by
+// address. The structures below hold only the fields the slots read or write, each with its offset in the original's
+// object.
 #ifndef ALBW_GAME_PLAYER_EFFECT_SLOTS_H
 #define ALBW_GAME_PLAYER_EFFECT_SLOTS_H
 
@@ -28,7 +30,7 @@ struct SafeName {
     const char* text;
 };
 
-// One emitter's data in the set's data (0x154 bytes each).
+// One emitter's data in the set's data (0x154 bytes each): a material state of the model instance (BchMaterialState).
 struct EmitterData {
     uint16_t flags = 0;          // +0x00: bit 10 shows it (0x004D02E8); the slit image's step sets 0x6000 in the first's
     uint8_t m02[0x22] = {};
@@ -40,7 +42,7 @@ struct EmitterData {
     uint8_t m12C[0x28] = {};
 };
 
-// nw::eft's emitter set data the set's +0x20 points at.
+// The data the set's +0x20 points at: the model instance's material states (8 bytes: the states and their count).
 struct EmitterSetData {
     EmitterData* list = nullptr;   // +0x00
     int32_t emitters = 0;          // +0x04
@@ -94,8 +96,8 @@ struct EffectTable {
     uint32_t m408, m424, m428;   // +0x408, +0x424, +0x428
 };
 
-// What 0x002C2C9C fills on the caller's stack (0x40 bytes) and 0x002C2D00 makes an emitter set from: the fields the
-// slots set between the two.
+// What 0x002C2C9C fills on the caller's stack (0x40 bytes) and 0x002C2D00 makes a model instance from
+// (ModelInstanceArg in src/game/graphics/model_instance.h): the fields the slots set between the two.
 struct EffectCreateArg {
     const char* m04 = nullptr;   // +0x04: a SafeString's text (its vtable at +0x00)
     const char* m0C = nullptr;   // +0x0C: the same (+0x08)
@@ -290,10 +292,10 @@ public:
     virtual ~EffectSlotHost() = default;
     virtual const EffectTable* effectTable() = 0;                                        // [0x00711010]+0x10
     virtual void initCreateArg(EffectCreateArg* arg, uint32_t effect) = 0;              // 0x002C2C9C
-    virtual EmitterSet* createEmitterSet(EffectCreateArg* arg) = 0;                     // 0x002C2D00
+    virtual EmitterSet* createEmitterSet(EffectCreateArg* arg) = 0;                     // 0x002C2D00: a model instance
     virtual const uint32_t* emitterWord(EmitterSet* set, int32_t emitter, int32_t word) = 0;   // 0x00584CA8
     virtual void setEmitterValue(EmitterSet* set, int32_t emitter, int32_t a, const void* b) = 0;   // 0x004CF5DC
-    virtual void fadeEmitterSet(EmitterSet* set, int32_t a, int32_t b) = 0;             // 0x004CF478
+    virtual void fadeEmitterSet(EmitterSet* set, int32_t a, int32_t b) = 0;             // 0x004CF478 (shown: a)
     virtual void updateEmitterSet(EmitterSet* set) = 0;                                 // 0x004CEAF0
     virtual int32_t emitterIndex(EmitterSet* set, const SafeName& name) = 0;            // 0x00564A78
     virtual void* emitterByName(EmitterSet* set, const SafeName& name) = 0;             // 0x00584C14

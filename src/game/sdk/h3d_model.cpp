@@ -4,6 +4,7 @@
 #include <new>
 
 #include "crt/arm_float.h"
+#include "crt/arm_memcpy.h"
 #include "crt/game_sine.h"
 #include "game/common/not_ported.h"
 #include "game/engine/mtx_math.h"
@@ -251,6 +252,27 @@ void h3dBuildSkeleton(BchSkeleton& sk, const H3dResource& h, BchRef model, const
         sk.flags = uint8_t(sk.flags | 1);
         sk.flagsWritten = true;
     }
+}
+
+// 0x005666D4: the bits' place taken from the block's start (the sizes' word 19, aligned to 4), the record's count
+// (+0x80) and (count + 7) / 8 bytes from where its +0x7C points copied there (0x0010E3C4). FIX (A): with bytes to copy
+// and no block, the original copies them to their offset from address 0, faulting where 0x0010E3C4 first touches it.
+void h3dBuildBits(BchBits& b, const H3dResource& h, BchRef model, const uint8_t* m, const uint32_t* s, void* block,
+                  uint32_t blockAt) {
+    const uint32_t base = block ? blockAt : 0;
+    uint32_t cursor = base;
+    const uint32_t at = take(cursor, s[19], 4);
+    b.bits = block ? hostAt<uint8_t>(block, base, at) : nullptr;
+    b.count = le32(m + 0x80);
+    const uint32_t bytes = (b.count + 7) >> 3;
+    if (bytes) {
+        if (!b.bits)   // the copy's first store (or read) at `at` faults, where the copy's size and alignment say
+            originalFaults(crt::memcpyFirstAccess(at, bchWordValue(h, plus(model, 0x7C), 0x00566720), bytes),
+                           "no room for a model's bits: they are copied to address 0");
+        const BchTarget t = bchTarget(h, plus(model, 0x7C), 0x00566720);
+        std::memcpy(b.bits, bchBytes(*t.file, t.ref, bytes, 0x00566734), bytes);
+    }
+    b.filled = 1;
 }
 
 }  // namespace display

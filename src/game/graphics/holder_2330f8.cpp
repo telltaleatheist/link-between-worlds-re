@@ -49,5 +49,34 @@ void Holder2330F8::reset(sead::Heap* heap) {
     }
 }
 
+// 0x0023328C
+int32_t Holder2330F8::claimShadowSlot(ModelInstance* instance) {
+    int32_t answer = -1;
+    for (int h = 0; h < 2; ++h) {
+        Half2334E0& half = halves[h];
+        const int32_t count = int32_t(half.count2);
+        int32_t found = -1;
+        for (int32_t i = 0; i < count; ++i)
+            if (!half.array2[i].used) {
+                found = i;
+                break;
+            }
+        if (found < 0 && count < int32_t(half.capacity2)) {
+            half.count2 = uint32_t(count + 1);
+            found = count;
+        }
+        if (found >= 0) {
+            Entry3A40D0& e = half.array2[uint32_t(found) < half.count2 ? found : 0];
+            e.m35 = 0;
+            e.used = 1;
+            e.m36 = 0;
+            e.owner = instance;
+        }
+        if (answer < 0)
+            answer = found;
+    }
+    return answer;
+}
+
 }  // namespace display
 }  // namespace albw

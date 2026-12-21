@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include <utility>
 
 #include "crt/arm_int.h"
 #include "game/sead/heap.h"
@@ -51,6 +52,33 @@ void PtrArrayImpl::allocBuffer(int32_t max, Heap* heap, int32_t alignment) {
     ptrs = static_cast<void**>(buffer);
     ptrNum = 0;
     ptrNumMax = max;
+}
+
+void PtrArrayImpl::shakerSort(int32_t (*compare)(const void* a, const void* b)) {
+    void** const a = ptrs;
+    if (ptrNum <= 1)
+        return;
+    int32_t lo = 0;
+    int32_t hi = ptrNum - 1;
+    for (;;) {
+        int32_t last = lo;
+        for (int32_t i = lo; i < hi; ++i)
+            if (compare(a[i], a[i + 1]) > 0) {
+                std::swap(a[i], a[i + 1]);
+                last = i;
+            }
+        hi = last;
+        if (lo == hi)
+            return;
+        for (int32_t i = hi; i > lo; --i)
+            if (compare(a[i], a[i - 1]) < 0) {
+                std::swap(a[i], a[i - 1]);
+                last = i;
+            }
+        if (last == hi)
+            return;
+        lo = last;
+    }
 }
 
 }  // namespace sead

@@ -9,6 +9,7 @@
 
 #include "game/graphics/bch_file.h"
 #include "game/sdk/h3d_model.h"
+#include "game/sead/list.h"
 
 namespace sead {
 class Heap;
@@ -32,6 +33,14 @@ public:
     // blocks from `heap` (the current heap when null).
     void load(sead::Heap* heap, BchResource* resource, H3dResource* h3d, BchRef model);
 
+    // What an instance of the model builds of its own (model_instance.cpp), each in `heap` (the current heap when
+    // null): 0x00522E1C, a skeleton (its block the sizes' third); 0x00522E7C, a set of material states (the states
+    // from `heap`, their work arrays from `workHeap`, `heap` when null; then bit 8 of each state's flags cleared where
+    // bit 0 is clear); 0x00522F44, the bits (the sizes' fourth).
+    void buildSkeleton(BchSkeleton& sk, sead::Heap* heap) const;
+    void buildStates(BchStateSet& set, sead::Heap* heap, sead::Heap* workHeap) const;
+    void buildBits(BchBits& bits, sead::Heap* heap) const;
+
     BchResource* resource = nullptr;   // +0x00
     H3dResource* h3d = nullptr;        // +0x04: also stored into the model's record (+0x90)
     BchRef model;                      // +0x08: the model's record
@@ -49,7 +58,7 @@ public:
     uint8_t* noDepthWrite = nullptr;   // +0xB8: 1 for each material whose commands don't turn depth writes on
     uint32_t alphaTestCount = 0;       // +0xBC
     uint8_t* alphaTest = nullptr;      // +0xC0: 1 for each material whose commands turn the alpha test on
-    // +0xC4: an empty list (its two links at itself, +0xCC its count 0)
+    sead::ListImpl instances;          // +0xC4: the model's instances (their +0x3C), +0xCC its count
     float center[3] = {};              // +0xD0: the bounding box's center (0x007A9260's vector, 0, until read)
     float radius = 0.0f;               // +0xDC: its largest half extent
     float boxMin[3];                   // +0xE0

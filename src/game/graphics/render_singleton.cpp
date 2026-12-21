@@ -11,6 +11,7 @@
 #include "game/graphics/display.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/gx_allocator.h"
+#include "game/graphics/model_instance.h"
 #include "game/graphics/render_mgr.h"
 #include "game/graphics/state_commands.h"
 #include "game/graphics/viewport.h"
@@ -281,6 +282,30 @@ void RenderSingleton::tail(RenderSingleton* self) {
 
 // 0x0012FDB4
 void RenderSingleton::onDelegate() { notPorted(0x0012FDB4); }
+
+// 0x001329C4. FIX (A): the original makes the node's place from a null instance as 0 and writes through it; no
+// caller passes one.
+void RenderSingleton::addInstance(ModelInstance* instance) {
+    if (!instance)
+        originalFaults(0x001329D8, "no instance: its node read at +0x0C");
+    list50.pushBackMember(&instance->singletonNode);
+}
+
+// 0x001300D4
+PoolSlot* RenderSingleton::takeSlot(ModelInstance* instance) {
+    SlotPool& p = poolA;
+    if (p.array.ptrNum >= p.array.ptrNumMax)
+        return nullptr;
+    PoolSlot* const slot = p.freeHead;
+    if (slot) {
+        p.freeHead = slot->next;
+        slot->taken.instance = instance;
+        slot->taken.leaving = 0;
+    }
+    if (p.array.ptrNum < p.array.ptrNumMax)
+        p.array.ptrs[p.array.ptrNum++] = slot;
+    return slot;
+}
 
 }  // namespace display
 }  // namespace albw

@@ -57,6 +57,14 @@ public:
     uint32_t kind;   // +0x04
 };
 
+// What the world object keeps at +0x3DBDC, as a model instance's init reads it (0x004CE0BC): a byte at +0x23 (2 sets
+// bits 16 and 19 of the instance's flags) and two words it copies.
+struct Object3DBDC {
+    uint8_t m23 = 0;    // +0x23
+    uint32_t m2C = 0;   // +0x2C
+    uint32_t m30 = 0;   // +0x30
+};
+
 // The object at 0x00706E20 (the world's actors, by what the music code asks of it: not checked).
 struct Object00706E20 {
     // 0x0052FCA4 on +0x3DBBC: the first slot from `from` whose actor is there, not passed over (+0x2D7) and answers
@@ -67,6 +75,8 @@ struct Object00706E20 {
 
     Actor** begin = nullptr;   // +0x3DBC0
     Actor** end = nullptr;     // +0x3DBC8
+    const Object3DBDC* m3DBDC = nullptr;   // +0x3DBDC
+    uint32_t m3DBE0 = 0;                   // +0x3DBE0
 
     static Object00706E20* sInstance;   // 0x00706E20
 };

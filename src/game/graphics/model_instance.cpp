@@ -1,0 +1,368 @@
+#include "game/graphics/model_instance.h"
+
+#include <cstring>
+#include <new>
+
+#include "game/app/resource_root.h"
+#include "game/common/actors.h"
+#include "game/common/not_ported.h"
+#include "game/graphics/bch_model.h"
+#include "game/graphics/holder_2330f8.h"
+#include "game/graphics/render_mgr.h"
+#include "game/graphics/render_singleton.h"
+#include "game/sead/heap.h"
+
+namespace albw {
+namespace display {
+
+namespace {
+
+uint32_t le32(const uint8_t* p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24; }
+uint16_t le16(const uint8_t* p) { return uint16_t(p[0] | p[1] << 8); }
+BchRef plus(BchRef r, uint32_t off) { return {r.section, r.offset + off}; }
+
+// The 3DS address of a place in a file (its part's address plus the offset).
+uint32_t addressOf(const H3dResource& h, BchRef r) { return h.sections[r.section].address3ds + r.offset; }
+
+const float kIdentity34[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+
+// Room for `T` (its 3DS size) from the current heap, built there; null with no room.
+template <class T>
+T* newInCurrentHeap(uint32_t size3ds) {
+    void* const p = sead::allocFromCurrentHeap(size3ds, sizeof(T));
+    return p ? new (p) T() : nullptr;
+}
+
+}  // namespace
+
+int32_t ModelInstance::sShadowMode = -1;
+
+// 0x0026F124, with 0x0026F0F0 for each slot.
+ColorPair::ColorPair() {
+    const uint8_t black[4] = {0, 0, 0, 0xFF}, grey[4] = {0x80, 0x80, 0x80, 0xFF};
+    std::memcpy(slots[0].color, black, 4);
+    std::memcpy(slots[1].color, grey, 4);
+}
+
+// 0x003FA4B8. FIX (A): with no floats the original's loop runs on past the buffer, and with no buffer it writes at
+// address 0 (docs/fixes.md).
+void FloatBuffer::init(float* p, uint32_t n) {
+    data = p;
+    count = n;
+    if (!n)
+        originalFaults(0x003FA4DC, "a buffer of no floats: its fill runs past it");
+    if (!p)
+        originalFaults(0x003FA4DC, "no room for a buffer of floats: it is filled at address 0");
+    for (uint32_t i = 0; i < n; ++i)
+        p[i] = 0.0f;
+}
+
+// 0x001712B4. FIX (A): the reads the original makes through null or past the instance's states stop here (docs/fixes.md).
+MeshDraw::MeshDraw(ModelInstance* inst, const H3dResource& file, BchRef meshRef) {
+    for (MeshDrawSlot& s : slots)
+        s.owner = this;
+    instance = inst;
+    mesh = meshRef;
+    meshFile = &file;
+    const uint8_t* const me = bchBytes(file, meshRef, 0x38, 0x00171394);
+    const uint16_t material16 = le16(me);
+    const BchTarget record = bchTarget(file, plus(meshRef, 0x2C), 0x00171390);
+    const BchTarget list = bchTarget(*record.file, plus(record.ref, 0x34), 0x00171398);
+    material = plus(list.ref, 0x2C * uint32_t(material16));
+    materialFile = list.file;
+    const BchModel* const model = inst->model;
+    if (!model->uniforms)
+        originalFaults(0x001713C8, "a model with no uniform records: read through null");
+    uniformRecord = model->uniforms[material16 < model->uniformCount ? material16 : 0];
+    const BchTarget meshes = bchTarget(*record.file, plus(record.ref, 0x40), 0x001713DC);
+    index = int32_t(addressOf(file, meshRef) - addressOf(*meshes.file, meshes.ref)) / 0x38;
+    links = newInCurrentHeap<MeshLinks>(MeshLinks::k3dsSize);   // 0x0010BAB4, 0x003714B4
+    layer = 0xC4;
+    bchBytes(*materialFile, material, 4, 0x0017141C);   // the material's word read; what it names is read next
+    const BchTarget params = bchTarget(*materialFile, material, 0x00171420);
+    materialWordFrom = {params.file, params.ref};
+    materialWord = bchWordValue(*params.file, params.ref, 0x00171420);
+    if (!uniformRecord)
+        originalFaults(0x0017142C, "a material with no uniform record: its number read through null");
+    uniform = uniformRecord->index;
+    const BchStateSet* const set = inst->states;
+    if (!set->states || material16 >= set->count)
+        originalFaults(0x00171454, "a mesh's material past the instance's material states: read past them");
+    state20 = uint8_t(set->states[material16].m20);
+    const uint16_t flags06 = le16(me + 6);
+    mesh07 = uint8_t((flags06 >> 8) & 3);
+    mesh06 = uint8_t(flags06);
+    keyLow = materialWord;
+    keyHigh = packed();
+    const uint8_t* const p = bchBytes(*params.file, params.ref, 8, 0x001714C8);
+    const BchTarget commands = bchTarget(*params.file, plus(params.ref, 0xD0), 0x001714CC);
+    mA4 = uint16_t(le32(bchBytes(*commands.file, plus(commands.ref, 0x10 + 4 * uint32_t(p[7])), 4, 0x001714D4)));
+    mA6 = uint16_t(le32(bchBytes(*commands.file, plus(commands.ref, 0x18 + 4 * uint32_t(p[7])), 4, 0x001714F0)));
+}
+
+uint32_t MeshDraw::packed() const {
+    return (state20 & 0x1Fu) | uint32_t(uniform) << 5 | uint32_t(mesh06) << 13 | uint32_t(layer) << 19 |
+           uint32_t(m88 != 0) << 27 | uint32_t(mesh07 & 3) << 28;
+}
+
+int32_t MeshDraw::compare(const void* a, const void* b) {
+    const MeshDraw* const x = static_cast<const MeshDraw*>(a);
+    const MeshDraw* const y = static_cast<const MeshDraw*>(b);
+    const uint64_t kx = uint64_t(x->keyHigh) << 32 | x->keyLow;
+    const uint64_t ky = uint64_t(y->keyHigh) << 32 | y->keyLow;
+    if (kx < ky)
+        return -1;
+    return kx == ky ? 0 : 1;
+}
+
+// 0x004D08D4
+ModelInstance::ModelInstance(uint32_t address3ds)
+    : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds) {
+    bits.filled = 1;
+    for (float& f : scale)
+        f = 1.0f;
+    std::memcpy(matrix80, kIdentity34, sizeof matrix80);
+    std::memcpy(matrixB0, kIdentity34, sizeof matrixB0);
+    const float identity33[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    std::memcpy(rotation, identity33, sizeof rotation);
+    std::memcpy(matrix104, kIdentity34, sizeof matrix104);
+    colors = newInCurrentHeap<ColorPair>(ColorPair::k3dsSize);   // 0x0010BAB4, 0x0026F124
+}
+
+ModelInstance::~ModelInstance() { notPorted(0x004D0A60); }
+
+// 0x004CF230
+void ModelInstance::setLayer(uint8_t v) {
+    layer = v;
+    for (int32_t i = 0; i < meshes.ptrNum; ++i) {
+        MeshDraw* const d = static_cast<MeshDraw*>(meshes.ptrs[i]);
+        d->layer = layer;
+        d->keyHigh = (d->keyHigh & 0xF807FFFFu) | uint32_t(layer) << 19;
+    }
+}
+
+// 0x004CE738
+MeshDraw* ModelInstance::makeMesh(const H3dResource& file, BchRef meshRef) {
+    void* const p = sead::allocFromCurrentHeap(MeshDraw::k3dsSize, sizeof(MeshDraw));
+    return p ? new (p) MeshDraw(this, file, meshRef) : nullptr;
+}
+
+// 0x004CE0BC. FIX (A): where the original writes or reads through null (no room for the world pair, a skinned model
+// with no skeleton or no bones, no render singleton or holder), it stops (docs/fixes.md).
+void ModelInstance::init(BchModel* m, BchStateSet* st, BchSkeleton* sk, const ModelInstanceArg& arg) {
+    model = m;
+    shadowSlot = -1;
+    states = st;
+    skeleton = sk;
+    argFlags = arg.flags;
+    const H3dResource& h = *m->h3d;
+    const uint8_t* const rec = bchBytes(h, m->model, 0x94, 0x004CE0F0);
+    skinned = uint8_t((rec[0] & 2) >> 1);
+    m->buildBits(bits, nullptr);   // 0x00522F44
+    world = newInCurrentHeap<WorldPair>(WorldPair::k3dsSize);
+    bool lit = false;
+    if (const Object00706E20* w = Object00706E20::sInstance) {
+        if (!world)
+            originalFaults(0x004CE158, "no room for an instance's world pair: written at address 0");
+        world->object = w->m3DBDC;
+        world->m04 = w->m3DBE0;
+        if (const Object3DBDC* o = world->object) {
+            m134 = o->m2C;
+            m138 = o->m30;
+            lit = o->m23 == 2;
+        }
+    }
+    meshes.allocBuffer(int32_t(le32(rec + 0x44)), nullptr, 4);   // 0x0010B380
+    for (int32_t i = 0; i < meshes.ptrNumMax; ++i) {
+        const BchTarget list = bchTarget(h, plus(m->model, 0x40), 0x004CE1D0);
+        MeshDraw* const d = makeMesh(*list.file, plus(list.ref, 0x38 * uint32_t(i)));
+        if (d && meshes.ptrNum < meshes.ptrNumMax)
+            meshes.ptrs[meshes.ptrNum++] = d;
+    }
+    meshes.shakerSort(&MeshDraw::compare);   // 0x0048C258 with 0x00429EB4
+    if (skinned) {
+        if (!sk)
+            originalFaults(0x004CE248, "a skinned model's instance with no skeleton: read through null");
+        const uint32_t n = sk->poseCount;
+        float* const buf = static_cast<float*>(sead::allocFromCurrentHeap(n * 0xC, n * 3 * sizeof(float)));   // 0x0010BA78
+        weights.init(buf, n * 3);   // 0x003FA4B8
+        for (uint32_t i = 0; i < weights.count; ++i)
+            weights.data[i] = 0.0f;
+        if (!sk->poses)
+            originalFaults(0x004CE2A0, "a skinned model's skeleton with no poses: its first pose read through null");
+        sk->poses[0].flags |= 2;
+    }
+    flags = 0x0080003E;
+    if (lit)
+        flags += 0x90000;
+    if (arg.skeleton)
+        flags |= 0x1000000;
+    if (skinned)
+        for (uint32_t i = 0; i < sk->poseCount; ++i) {
+            const BchTarget bones = bchTarget(h, plus(m->model, 0x70), 0x004CE308);
+            if (le32(bchBytes(*bones.file, plus(bones.ref, 100 * i), 4, 0x004CE30C)) & 0x70000) {
+                flags |= 0x10000000;
+                break;
+            }
+        }
+    const int32_t mode = sShadowMode >= 0 ? sShadowMode : int32_t(arg.mode);
+    if (rec[0] & 4) {
+        notPorted(0x002335E0);   // the shadow slots of a model whose record has bit 2 (and 0x001B8048, 0x001B7F54)
+    } else if (mode == 0 && 0.0f < m->radius) {
+        if (!Holder2330F8::sInstance)
+            originalFaults(0x002332C4, "no render holder: its shadow slots read through null");
+        shadowSlot = Holder2330F8::sInstance->claimShadowSlot(this);   // 0x0023328C
+        if (shadowSlot >= 0) {
+            shadowCenter[0] = m->center[0];
+            shadowCenter[1] = m->center[1];
+            shadowCenter[2] = m->center[2];
+            shadowCenter[3] = m->radius;
+            flags |= 0x4000000;
+        }
+    }
+    RenderSingleton* const rs = RenderSingleton::sInstance;
+    if (!rs)
+        originalFaults(0x0010C0CC, "no render singleton: its lock (+0x2BC8) read through null");
+    rs->lockB->lock();
+    poolSlot = rs->takeSlot(this);   // 0x001300D4
+    rs->lockB->unlock();
+}
+
+// 0x004CE68C. FIX (A): a mesh number past the instance's meshes, or a mesh with no links, is read through null.
+void ModelInstance::attach(uint32_t meshNumber, MeshAttachment* a) {
+    MeshDraw* const d = meshNumber < uint32_t(meshes.ptrNum) ? static_cast<MeshDraw*>(meshes.ptrs[meshNumber]) : nullptr;
+    if (!d)
+        originalFaults(0x004CE6AC, "a mesh past the instance's: its links read through null");
+    MeshLinks* const l = d->links;
+    auto leave = [&]() {
+        if (sead::ListImpl* old = a->node.list) {
+            a->node.list = nullptr;
+            old->erase(&a->node);
+        }
+    };
+    if (a->attached) {
+        leave();
+        a->attached = 0;
+    }
+    leave();
+    if (!l)
+        originalFaults(0x004CE71C, "a mesh with no links: the attachment linked at address 4");
+    a->node.list = &l->list;
+    l->list.pushBack(&a->node);
+    a->attached = 1;
+}
+
+// 0x004CF478
+void ModelInstance::setShown(int32_t v) {
+    if (int32_t(int8_t(bits.filled)) == v)
+        return;
+    RenderSingleton* const rs = RenderSingleton::sInstance;
+    if (!rs)
+        originalFaults(0x0010C0CC, "no render singleton: its lock (+0x2BC8) read through null");
+    rs->lockB->lock();
+    if (v == 0) {
+        if (poolSlot && (~flags & 0x3Eu) == 0)
+            poolSlot->taken.leaving = 1;
+    } else if (!poolSlot) {
+        poolSlot = rs->takeSlot(this);   // 0x001300D4
+    } else {
+        poolSlot->taken.leaving = 0;
+    }
+    bits.filled = uint8_t(v);
+    rs->lockB->unlock();
+}
+
+// 0x00584CA8. FIX (A): a material past the instance's states is read past them; ours models a state's words up to
+// +0x50 (docs/fixes.md).
+uint32_t* ModelInstance::stateWord(int32_t material, int32_t word) {
+    if (!states || !states->states || uint32_t(material) >= states->count)
+        originalFaults(0x00584CA8, "a material past the instance's states: read past them");
+    BchMaterialState& s = states->states[material];
+    if (word >= 0 && word < 11)
+        return &s.m24[word];
+    if (word == 11)
+        return &s.m50;
+    notPorted(0x00584CA8);   // a state's words past +0x50 are not modeled
+}
+
+void ModelInstance0::setLayer(uint8_t) { notPorted(0x002C3DA4); }
+
+void ModelInstance0::init(BchModel*, BchStateSet*, BchSkeleton*, const ModelInstanceArg&) { notPorted(0x002C3B70); }
+
+// 0x00504CC0 (sead's type check of the found resource against the .bch resource's type, 0x007261F8).
+BchResource* findBchResource(const sead::SafeString& name) {
+    if (!ResourceRoot::sInstance)
+        originalFaults(0x001E1080, "no resource root: its slots read through null");
+    sead::NamedResource* const r = ResourceRoot::sInstance->findResource(name, -1);   // 0x001E1064
+    return r ? dynamic_cast<BchResource*>(r) : nullptr;
+}
+
+// 0x00533400
+BchModel* findModel(const BchResource& resource, const sead::SafeString& name) {
+    for (int32_t i = 0; i < resource.models.ptrNum; ++i) {
+        BchModel* const m = static_cast<BchModel*>(resource.models.ptrs[i]);
+        const BchTarget n = bchTarget(*m->h3d, plus(m->model, 0x84), 0x00533438);
+        name.assureTermination();
+        if (name.isEqual(sead::SafeString(reinterpret_cast<const char*>(n.host))))
+            return m;
+    }
+    return nullptr;
+}
+
+// 0x002C2D00. FIX (A): with no model found, no room for the states, skeleton or instance, a type past 2 or no render
+// singleton, the original reads or writes through null; ours stops there (docs/fixes.md).
+ModelInstance* createModelInstance(ModelInstanceArg& a) {
+    BchModel* model = a.source ? a.source->model : a.model;
+    if (!a.source && !model) {
+        BchResource* const res = findBchResource(a.resourceName);   // 0x00504CC0
+        if (!res)
+            originalFaults(0x0053340C, "no .bch resource of that name: its models read through null");
+        model = findModel(*res, a.modelName.cstr()[0] ? a.modelName : a.resourceName);   // 0x00533400
+    }
+    const bool build = !a.states && (!a.ownStates || (a.flags & 1));
+    if (!model)
+        originalFaults(!a.states && !a.source ? 0x002C2D90 : (build ? 0x00522EAC : 0x002C2DEC),
+                       "no model: read through null");
+    BchStateSet* states = a.states;
+    if (!states)
+        states = a.source ? a.source->states : model->unit;
+    if (build) {
+        void* const p = sead::allocFromHeap(8, a.heap, 4, sizeof(BchStateSet));   // 0x0010CF28
+        states = p ? new (p) BchStateSet() : nullptr;
+        if (!states)
+            originalFaults(0x00566A74, "no room for an instance's material states: built at address 0");
+        model->buildStates(*states, a.heap, a.workHeap);   // 0x00522E7C
+    } else if (model->unit == states) {
+        a.flags |= 0x40000000;
+    }
+    BchSkeleton* sk = a.skeleton;
+    if (!sk) {
+        sk = newInCurrentHeap<BchSkeleton>(0x24);   // 0x0010BAB4, its nine words cleared
+        if (!sk)
+            originalFaults(0x00566394, "no room for an instance's skeleton: built at address 0");
+        model->buildSkeleton(*sk, nullptr);   // 0x00522E1C
+    }
+    ModelInstance* inst = nullptr;
+    if (a.type == 0) {
+        void* const p = sead::allocFromCurrentHeap(ModelInstance0::k3dsSize, sizeof(ModelInstance0));
+        inst = p ? new (p) ModelInstance0(sead::Heap::address3ds(p)) : nullptr;   // 0x002C4098
+    } else if (a.type == 1) {
+        void* const p = sead::allocFromCurrentHeap(ModelInstance::k3dsSize, sizeof(ModelInstance));
+        inst = p ? new (p) ModelInstance(sead::Heap::address3ds(p)) : nullptr;   // 0x004D08D4
+    } else if (a.type == 2) {
+        if (sead::allocFromCurrentHeap(0x220, 0x220))   // 0x0010BAB4
+            notPorted(0x002C1754);   // the constructor of the instance of type 2
+    }
+    if (!inst)
+        originalFaults(0x002C2EEC, "no instance (no room, or a type past 2): its vtable read through null");
+    inst->init(model, states, sk, a);   // slot +0x1C
+    inst->setLayer(a.layer);            // slot +0x10
+    if (!RenderSingleton::sInstance)
+        originalFaults(0x0010F1DC, "no render singleton: the instance linked into its list at 0x50");
+    RenderSingleton::sInstance->addInstance(inst);   // 0x001329C4
+    inst->model->instances.pushBackMember(&inst->modelNode);
+    return inst;
+}
+
+}  // namespace display
+}  // namespace albw

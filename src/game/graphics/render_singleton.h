@@ -77,10 +77,17 @@ struct GpuMemoryObject {
     uint8_t m44 = 0, m45 = 0, m46 = 0, m47 = 0;   // +0x44
 };
 
-// An 8-byte slot of the first pool: a free one holds the next free one.
+class ModelInstance;
+
+// An 8-byte slot of the first pool: a free one holds the next free one; a taken one the instance it was taken for and
+// a byte that marks it to go (0x004CF478).
 union PoolSlot {
     PoolSlot* next;
     uint32_t words[2];
+    struct {
+        ModelInstance* instance;   // +0x00
+        uint8_t leaving;           // +0x04
+    } taken;
 };
 
 // The first pool (+0x5C, 0x1014 bytes): sead's fixed array of objects, 0x200 slots of 8 bytes (+0x14) and their
@@ -125,6 +132,12 @@ public:
     // 0x0012FDB4, the method of the delegate at +0x30: the singleton at 0x0070BB18's 0x0016BC34 (not ported), when
     // there is one.
     void onDelegate();
+
+    // 0x001329C4: `instance` put at the end of the list at +0x50 (its node at +0x10), leaving any list it was in.
+    void addInstance(ModelInstance* instance);
+    // 0x001300D4: a slot of the first pool taken for `instance` and listed in the pool's array; null when the array
+    // is full. With no free slot left, null is listed and answered.
+    PoolSlot* takeSlot(ModelInstance* instance);
 
     // The constructor's last part (0x00133378 on): the delegate given to the object the engine singleton keeps at
     // +0x1C, once its type is checked. The tests stand in for it.
