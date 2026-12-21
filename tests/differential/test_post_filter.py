@@ -27,8 +27,9 @@ FUNCTIONS = [(0x0016CF38, 1092), (0x0016A2FC, 508), (0x0016A2A4, 88), (0x0016A02
 
 # Not reached, each for the reason given (docs/render-task.md, "The post-effect filter"):
 WAIVE = (
-    # a filter's heap destroyed when it is set up again (only 0x0027054C does that, not ported): the destroy reaches the
-    # .bch resource's 0x003FD0C8, not ported (ALBW-261), so the set-up stops there
+    # a filter's heap destroyed when it is set up again (only 0x0027054C does that, not ported): the destroy lets the
+    # .bch file go (0x003FD0C8) and reaches the model instance's destructor 0x004D0A60, not ported, so the set-up
+    # stops there
     [(a, 'run') for a in range(0x0016CF70, 0x0016CF80, 4)] +
     # the set-up's texts after its code (0x0016D324 to 0x0016D36F: "Filter", "World", "Environment/PEMorningFog.bch",
     # "$scroll"), which the coverage reads as instructions
@@ -97,8 +98,8 @@ CASES = [
     (BASE + ['rfill 17b80'] + _set('PESlitFilter.bch'), 'fault@3fa418'),
     (BASE + ['rfill 3980'] + _set('SlitChange.bch'), None),
     (BASE + ['rfill 3a80'] + _set('SlitChange.bch'), None),
-    # the start-up's filter set up again: its heap destroyed first
-    (BASE + _set('PEFilter.bch', keep=1), 'notported@3fd0c8'),
+    # the start-up's filter set up again: its heap destroyed first, the .bch file let go of before the instance
+    (BASE + _set('PEFilter.bch', keep=1), 'notported@4d0a60'),
 ]
 
 

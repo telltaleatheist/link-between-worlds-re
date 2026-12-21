@@ -123,12 +123,19 @@ struct BchTextureList {
 
 // The prepared file (0x34 bytes at BchResource +0xC4 on the 3DS, made in the load's heap; +0x20 to +0x30 cleared
 // there, the rest set by 0x003FCCF8 once the header passes its checks).
+// A word 0x003FD0C8 wrote, kept so the words it wrote are known (#847): the place its bytes are at (one of the file's
+// parts, or the commands as read) and the offset there. Its value is the file's bytes there.
+struct BchReleased {
+    uint8_t place = 0;
+    uint32_t offset = 0;
+};
+
 struct H3dResource {
     static constexpr uint32_t k3dsSize = 0x34;
     bool filled = false;                    // ours: whether 0x003FCCF8 set +0x00 to +0x1C and +0x28 to +0x30
     BchPlace sections[kBchSectionCount];    // +0x00 to +0x24
     BchPlace appendStart;                   // +0x28: block A as it was before the relocation added to it
-    const uint8_t* header = nullptr;        // +0x2C: the file
+    uint8_t* header = nullptr;              // +0x2C: the file
     BchPlace contents;                      // +0x30
     std::vector<BchRelocation> relocations; // the file's words 0x003FCE5C rewrote, in the table's order
     // The places 0x003FCE5C added to its list in block A (types 5 to 8 and 10 to 13 while the header's bit 2 is
@@ -140,6 +147,7 @@ struct H3dResource {
     std::deque<BchShaderObject> objects;
     std::vector<BchBinding> bindings;       // the words 0x003FC460 wrote, in its order (a word's last one holds)
     std::vector<BchTextureList> textureLists;   // what 0x003FC354 wrote, in its order
+    std::vector<BchReleased> released;          // the words 0x003FD0C8 wrote, in its order
 };
 
 // 0x003FCE5C's answer: the list's start (block A) and its error bits.
@@ -165,6 +173,15 @@ void setUpShaders(H3dResource& h3d, BchCursors& cursors);
 // 0x80000002 and 0x80000004 for a version other than 0x21, 0x80000008 for a file already prepared), then the
 // relocation and the shader set-up; the error bits, negative when it stopped.
 int32_t setUpBch(H3dResource* h3d, uint8_t* file, uint32_t fileSize, const BchPlace* sections);
+
+// 0x003FD0C8: a prepared file let go of, as a .bch resource's delete does when its +0x11D is set (the header's bit 1
+// set and bit 2 clear; with bit 2 set it answers 0x80000010 and does nothing; with bit 1 clear, 0): every model's
+// materials' shader, LUT entries and textures cleared to 0 (+0x08 and +0x8C to +0xA0 of their parameters, +0x04 to
+// +0x0C of the material), +0x4C and +0x50 of each entry of the contents' list at +0x3C whose byte +0x28 has bit 3,
+// then each relocated word turned back into a number (0x003FC784), the header's bit 1 cleared and the prepared file's
+// +0x2C (the file) cleared. The file's bytes then hold the original's numbers: the relocation and the bindings are
+// gone from `h3d`. The answer is the error bits.
+uint32_t releaseBch(H3dResource* h3d);
 
 // 0x00564ABC: the number of the entry named `name` (`length` bytes) in one of the contents' sections of `h3d` (the
 // section's count at the contents' `countAt`, its name tree's pointer after it), or 0xFFFF.

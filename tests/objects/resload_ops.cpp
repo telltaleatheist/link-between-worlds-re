@@ -578,7 +578,7 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
                                        "lnew", "ldel", "lidx", "ldrive", "lnodrive", "lfill", "lhold", "lrel",
                                        "lfrom", "cex", "cfind", "cavail", "cperm", "copen", "chd", "csize", "cread", "ctry",
                                        "cclose", "cdrop", "cload", "rq", "bfile", "bflag", "bpoke", "bcreate", "bsetup",
-                                       "bfull", "bmodels", "bmgr", "bfall", "bmap", "minst", "mshow", "mattach", "mword",
+                                       "bfull", "bmodels", "brel", "bmgr", "bfall", "bmap", "minst", "mshow", "mattach", "mword",
                                        "mworld", "mmode", "mslot", "mclaim", "mfree", "mflags", "mattflag"};
     bool known = false;
     for (const char* k : kOps)
@@ -993,6 +993,32 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
         }
         writeBchModels(image, *bch);
         writeBchModelObjects(image, *bch);
+        std::ostringstream out;
+        image.print(out);
+        blocks = out.str();
+        return true;
+    }
+    if (op == "brel") {   // 0x003FD0C8 on the resource's prepared file: each word it wrote, the flags and +0x2C
+        auto* bch = dynamic_cast<albw::display::BchResource*>(gLast);
+        if (!bch || !gBchFile) {
+            std::fprintf(stderr, "resload: %s without a .bch resource and a file\n", op.c_str());
+            std::exit(2);
+        }
+        albw::display::H3dResource* const h = bch->h3d;
+        const size_t before = h ? h->released.size() : 0;
+        const bool prepared = h && h->header && (h->header[0x40] & 6) == 2;
+        answer = hex(albw::display::releaseBch(h));
+        BlockImage image;
+        listBchBlocks(image, *bch, gBchFile);
+        for (size_t i = before; i < h->released.size(); ++i) {
+            const albw::display::BchReleased& r = h->released[i];
+            const albw::display::BchPlace& p = h->sections[r.place];
+            BlockImage::Writer(&image, p.address3ds + r.offset).bytes(0, p.host + r.offset, 4);
+        }
+        if (prepared) {
+            BlockImage::Writer(&image, sead::Heap::address3dsOf(gBchFile)).u8(0x40, gBchFile[0x40]);
+            image.block(h).u32(0x2C, sead::Heap::address3dsOf(h->header));
+        }
         std::ostringstream out;
         image.print(out);
         blocks = out.str();

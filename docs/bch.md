@@ -250,6 +250,40 @@ object (+0x10 a list node, +0x38 attached) leaves the list it is in and joins th
 render task, manager and singleton, with files from the dump (some bytes changed for the edges), and compares every
 block made and every byte written (tests/objects/instance_image.h). The ops are in tests/objects/startup_resload.py.
 
+## Letting a file go (`0x003FD0C8`, `0x003FC784`)
+
+A .bch resource's delete (`0x002347C8`) calls `0x003FD0C8` on its prepared file when the last load's +0x37 was set
+(the resource's +0x11D), as the post-effect filter's heap is destroyed when the filter is set up again. It undoes what
+the loader did, so the file could be prepared again (`releaseBch`, src/game/graphics/bch_file.cpp):
+
+- A file not prepared (the header's bit 1 clear) is left alone (answer 0); one with the header's bit 2 (no list in
+  block A) too, with the answer 0x80000010.
+- Every model's materials (the contents' +0x00, each material 0x2C bytes) have their shader (+0x08 of their
+  parameters), six LUT entries (+0x8C to +0xA0) and three textures (+0x04 to +0x0C of the material) cleared to 0:
+  what `0x003FC460` bound. The parameters' words are cleared only when the material has parameters (all of the dump's
+  do); the textures' words always.
+- Each entry of the contents' list at +0x3C whose byte +0x28 has bit 3 has +0x4C and +0x50 cleared (the dump's
+  LightSet files; all but bg_dgn_Dark's second have the bit). Nothing of the loader's writes them.
+- `0x003FC784` walks the relocation table again in its order and turns each word back into a number: the number in
+  it now, type 3's moved from the commands as read back to the commands, types 5 to 8 and 10 to 13 taken instead from
+  the next word of block A's list, less the address of its type's part (types 14 and 15: the contents). For every type
+  but 14 that gives the offset the file had. **Type 14's words don't come back:** the relocation stored VRAM's physical
+  address / 8 there, which has nothing to do with the offset, so the release leaves VRAM's physical address / 8 less
+  the contents' address (a number that depends on where the file was loaded). A word both cleared above and relocated
+  would come back as 0 less its part's address; none of the dump's files has one. Type 15 can't be met: a table with
+  one fails the relocation, so its file is never prepared.
+- The header's bit 1 is cleared and the prepared file's +0x2C (the file) set to 0.
+
+Ours writes the original's numbers into the file's bytes and drops the relocation, the bindings and the texture lists
+from the prepared file, whose words then read as the original's do; the words written are listed in its `released`
+for the tests. Where the original reads through null or past a part (no prepared file `0x003FD0D4`, a prepared file
+with no file `0x003FD0E0`, a released file's pointer, records past their parts) ours stops (FIX (A)).
+
+The test, startup_bch_release (tests/differential/test_bch_release.py), lets go of the dump's files of each relocation
+type, with the commands moved to VRAM, with lights with and without bit 3, with no models, three, and a model with no
+materials, and with no relocation table; a file not prepared, with bit 2, let go of twice, not set up, and with no
+prepared file.
+
 ## The animator (`0x0016A2FC`)
 
 A model's animator (0xA8 bytes, src/game/graphics/model_animator; the names are ours): the game's hold on the

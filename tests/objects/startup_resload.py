@@ -99,7 +99,7 @@ import startup_sound
 OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lrec', 'lzdev', 'lany', 'lload', 'lfind', 'ldev', 'lbuf',
        'lread', 'lmount', 'ldefault', 'fload', 'lnew', 'ldel', 'lidx', 'ldrive', 'lnodrive', 'lfill', 'lhold', 'lrel', 'lfrom',
        'cex', 'cfind', 'cavail', 'cperm', 'copen', 'chd', 'csize', 'cread', 'ctry', 'cclose', 'cdrop', 'cload', 'rq', 'bfile', 'bflag', 'bpoke',
-       'bcreate', 'bsetup', 'bfull', 'bmodels', 'bmgr', 'bfall', 'bmap', 'minst', 'mshow', 'mattach', 'mword',
+       'bcreate', 'bsetup', 'bfull', 'bmodels', 'brel', 'bmgr', 'bfall', 'bmap', 'minst', 'mshow', 'mattach', 'mword',
        'mworld', 'mmode', 'mslot', 'mclaim', 'mfree', 'mflags', 'mattflag')
 ROOT_PTR = 0x00712538
 LOAD, FIND, FIND_DEVICE = 0x001E1EDC, 0x001E1064, 0x001E2444
@@ -489,7 +489,7 @@ class ResLoad:
                 o.o.write(MAP + 0x7728, struct.pack('<I', self.last))
             o.o.write(MAP_PTR, struct.pack('<I', MAP if n else 0))
             return '-', [], False
-        if kind in ('bcreate', 'bsetup', 'bfull', 'bmodels'):
+        if kind in ('bcreate', 'bsetup', 'bfull', 'bmodels', 'brel'):
             bch, (file, size) = self.last, self.bch_file
             fixed = lambda: {bch, file, o.u32(bch + 0xC4), o.u32(bch + 0xE4 + 0x18), o.u32(bch + 0xE4 + 0x1C),
                              o.u32(bch + 0x108)} - {0}
@@ -504,6 +504,8 @@ class ResLoad:
                     answer = '-'
                 elif kind == 'bsetup':  # 0x003FCCF8 (the shader set-up 0x003FC8DC with it)
                     answer = '%x' % o.call(0x003FCCF8, [o.u32(bch + 0xC4), file, bch + 0xE4])
+                elif kind == 'brel':    # 0x003FD0C8 on the resource's prepared file, as its delete calls it
+                    answer = '%x' % o.call(0x003FD0C8, [o.u32(bch + 0xC4)])
                 elif kind == 'bfull':   # all of create_
                     heap = 0 if words and words[0] == '0' else o.u32(root + SLOTS)
                     o.call(0x00233F4C, [bch, file, size, heap])

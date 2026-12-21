@@ -1,12 +1,16 @@
 // A .bch file's header and relocation, decompiled by hand into native objects (docs/bch.md).
 #include "game/graphics/bch_file.h"
 
+#include <algorithm>
 #include <cstring>
+#include <map>
 
 #include "game/common/not_ported.h"
+#include "game/graphics/display.h"
 #include "game/graphics/render_mgr.h"
 #include "game/graphics/viewport.h"
 #include "game/sdk/gr_texture.h"
+#include "game/sdk/gx.h"
 #include "crt/arm_float.h"
 #include "platform/ctr/le_bytes.h"
 
@@ -633,6 +637,169 @@ uint32_t bindMaterials(H3dResource& h, BchRef modelAt, const H3dResource* names,
         if (found)
             writeTextureList(h, plus(mat, 0x10), set, commandsRead, commands);
     }
+    return error;
+}
+
+namespace {
+
+// Where a word of the file at `at` is held: the commands as read for a word of the commands once they moved.
+uint8_t wordPlace(const H3dResource& h, uint8_t section) {
+    return section == kBchCommands && h.sections[kBchCommandsRead].isSet() ? kBchCommandsRead : section;
+}
+
+uint64_t wordKey(uint8_t place, uint32_t offset) { return uint64_t(place) << 32 | offset; }
+
+// The number the relocation left in a word (0x003FCE5C's second table): the place's 3DS address, or a GPU form of it.
+uint32_t relocatedWord(const H3dResource& h, const BchRelocation& r, uint32_t vramPhysical) {
+    const uint8_t place = r.type == 3 ? wordPlace(h, r.to.section) : r.to.section;
+    const uint32_t a = h.sections[place].address3ds + r.to.offset;
+    switch (r.type) {
+    case 5:
+    case 10:
+        return nn::gx::virtualToPhysical(a) >> 3;
+    case 6:
+    case 8:
+    case 11:
+    case 13:
+        return nn::gx::virtualToPhysical(a) - vramPhysical;
+    case 7:
+    case 12:
+        return (nn::gx::virtualToPhysical(a) - vramPhysical) | 0x80000000u;
+    case 14:
+        return vramPhysical >> 3;
+    default:
+        return a;
+    }
+}
+
+// What 0x003FD0C8 has written so far, by place and offset: each word's number.
+using Written = std::map<uint64_t, uint32_t>;
+
+// 0x003FC784: each word of the relocation table, in its order, turned back into a number: the number in it (the one
+// the relocation left, or what was written since), type 3's moved from the commands as read to the commands, types 5
+// to 8 and 10 to 13 taken instead from the next word of block A's list (the place, as the relocation listed it), less
+// the address of the part its type is relative to (types 14 and 15: the contents). A word of the relocation's own
+// type 15 is not in `h.relocations`: a table with one fails the relocation, so its file is never prepared. The answer
+// is the error bits: 0.
+uint32_t unrelocateBch(H3dResource& h, Written& now) {
+    const uint32_t vramPhysical = nn::gx::virtualToPhysical(bankStart(0x20000));
+    size_t listed = 0;
+    for (const BchRelocation& r : h.relocations) {
+        const uint8_t place = wordPlace(h, r.at.section);
+        const uint64_t key = wordKey(place, r.at.offset);
+        const auto it = now.find(key);
+        uint32_t v = it != now.end() ? it->second : relocatedWord(h, *relocationAt(h, r.at), vramPhysical);
+        if (r.type == 3) {
+            if (h.sections[kBchCommandsRead].isSet())
+                v += h.sections[kBchCommands].address3ds - h.sections[kBchCommandsRead].address3ds;
+        } else if ((r.type >= 5 && r.type <= 8) || (r.type >= 10 && r.type <= 13)) {
+            // FIX (A): a header whose bit 2 was cleared after the relocation has the original read block A's list on
+            // past the places the relocation listed (docs/fixes.md).
+            if (listed >= h.appended.size())
+                originalFaults(0x003FC844, "block A's list read past the places the relocation listed");
+            const BchRef& to = h.appended[listed++];
+            v = h.sections[to.section].address3ds + to.offset;
+        }
+        v -= h.sections[baseOf(r.type)].address3ds;
+        now[key] = v;
+        h.released.push_back({place, r.at.offset});
+    }
+    return 0;
+}
+
+}  // namespace
+
+// 0x003FD0C8. FIX (A) throughout: a prepared file, a file or a record that isn't there, a pointer the relocation didn't
+// make an address and records past their parts are read or written by the original where the PC has nothing of them
+// (docs/fixes.md).
+uint32_t releaseBch(H3dResource* h3d) {
+    if (!h3d)
+        originalFaults(0x003FD0D4, "no prepared file to let go of: its file read through null");
+    H3dResource& h = *h3d;
+    if (!h.header)
+        originalFaults(0x003FD0E0, "a prepared file with no file: its flags read through null");
+    const uint8_t flags = h.header[0x40];
+    if (!(flags & 2))
+        return 0;
+    if (flags & 4)
+        return 0x80000010;
+    Written now;
+    // A pointer word of the file, as read now: one cleared already is read through null.
+    auto pointerAt = [&](BchRef at, uint32_t faultAt) {
+        const auto it = now.find(wordKey(wordPlace(h, at.section), at.offset));
+        if (it != now.end())
+            originalFaults(faultAt, "a pointer of the file cleared by the release: read through null");
+        return target(h, at, faultAt);
+    };
+    auto clear = [&](BchRef at, uint32_t faultAt) {
+        const uint8_t place = wordPlace(h, at.section);
+        const BchTarget w = placeAt(h, place, at, faultAt);
+        if (w.room < 4)
+            originalFaults(faultAt, "a word of the file past the end of its part");
+        put32(w.host, 0);
+        now[wordKey(place, at.offset)] = 0;
+        h.released.push_back({place, at.offset});
+        h.bindings.erase(std::remove_if(h.bindings.begin(), h.bindings.end(),
+                                        [&](const BchBinding& b) {
+                                            return b.at.section == at.section && b.at.offset == at.offset;
+                                        }),
+                         h.bindings.end());
+    };
+    if (!h.contents.host || le32(h.header + 0x20) < 0x42)
+        originalFaults(0x003FD0FC, "no contents, or contents that end before their lists");
+    const uint32_t models = le16(h.contents.host + 4);
+    if (models) {
+        const BchTarget list = pointerAt({kBchContents, 0}, 0x003FD110);
+        for (uint32_t i = 0; i < models; ++i) {
+            if (uint64_t(i) * 4 + 4 > list.room)
+                originalFaults(0x003FD110, "a model's entry past the end of its list's part");
+            const BchTarget model = pointerAt(plus(list.ref, 4 * i), 0x003FD114);
+            if (model.room < 0x3A)
+                originalFaults(0x003FD114, "a model past the end of its part");
+            const uint32_t count = le16(model.host + 0x38);
+            if (!count)
+                continue;
+            const BchTarget materials = pointerAt(plus(model.ref, 0x34), 0x003FD130);
+            for (uint32_t m = 0; m < count; ++m) {
+                if (uint64_t(m) * 0x2C + 0x10 > materials.room)
+                    originalFaults(0x003FD130, "a material past the end of its part");
+                const BchRef mat = plus(materials.ref, 0x2C * m);
+                const auto cleared = now.find(wordKey(wordPlace(h, mat.section), mat.offset));
+                if (cleared == now.end() && isSet(h, mat, 0x003FD130)) {
+                    const BchTarget params = target(h, mat, 0x003FD13C);
+                    if (params.room < 0xA4)
+                        originalFaults(0x003FD13C, "a material's parameters past the end of their part");
+                    clear(plus(params.ref, 8), 0x003FD13C);
+                    for (uint32_t off = 0x8C; off <= 0xA0; off += 4)
+                        clear(plus(params.ref, off), 0x003FD140);
+                }
+                for (uint32_t off = 4; off <= 0xC; off += 4)
+                    clear(plus(mat, off), 0x003FD158);
+            }
+        }
+    }
+    const uint32_t entries = le16(h.contents.host + 0x40);
+    if (entries) {
+        const BchTarget list = pointerAt({kBchContents, 0x3C}, 0x003FD194);
+        for (uint32_t i = 0; i < entries; ++i) {
+            if (uint64_t(i) * 4 + 4 > list.room)
+                originalFaults(0x003FD194, "an entry past the end of its list's part");
+            const BchTarget e = pointerAt(plus(list.ref, 4 * i), 0x003FD19C);
+            if (e.room < 0x29)
+                originalFaults(0x003FD19C, "an entry past the end of its part");
+            if (e.host[0x28] & 8) {
+                clear(plus(e.ref, 0x4C), 0x003FD1A4);
+                clear(plus(e.ref, 0x50), 0x003FD1A8);
+            }
+        }
+    }
+    const uint32_t error = unrelocateBch(h, now);
+    for (const auto& w : now)
+        put32(h.sections[uint8_t(w.first >> 32)].host + uint32_t(w.first), w.second);
+    h.header[0x40] &= uint8_t(~2u);
+    h.header = nullptr;
+    h.relocations.clear();
+    h.textureLists.clear();
     return error;
 }
 

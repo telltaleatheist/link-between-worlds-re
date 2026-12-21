@@ -6043,7 +6043,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0023387C	1744	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
 00233F4C	1972	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/render_mgr.cpp albw::display::BchResource::create_, place_, bindModels	startup_bch_models,startup_bch_file,startup_render_setup,startup_file_devices,startup_bch_objects,startup_bch_animations				
 00234700	200	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/render_mgr.cpp albw::display::BchResource::BchResource	startup_resource_load,startup_render_setup				
-002347C8	68	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/render_mgr.cpp albw::display::BchResource::~BchResource, sead::LoadedResource::destroy	startup_resource_load				
+002347C8	68	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/render_mgr.cpp albw::display::BchResource::~BchResource, sead::LoadedResource::destroy	startup_resource_load,startup_post_filter				
 0023480C	568	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
 00234A44	16	honest	src/work8/audit_reloc/fix/src/00234A44.cpp	enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/sead/resource_mgr.cpp sead::LoadedResource::destroy	startup_resource_load		free		
 00234A54	80	honest	src/work7/ds7/hid/find_234a54.cpp	enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8				layout		
@@ -13451,12 +13451,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FC2F8	92	honest	src/work8/lead/matched_1020/003FC2F8_replace_flags_1128.c	unknown	no evidence				casts		
 003FC354	268	unmatched		unknown	no evidence	src/game/graphics/bch_file.cpp writeTextureList	startup_bch_models				
 003FC460	804	unmatched		enemies	callers: all 2 callers are enemies	src/game/graphics/bch_file.cpp albw::display::bindMaterials	startup_bch_models				
-003FC784	344	unmatched		unknown	no evidence						
+003FC784	344	unmatched		unknown	no evidence	src/game/graphics/bch_file.cpp albw::display::unrelocateBch (internal)	startup_bch_release,startup_post_filter				
 003FC8DC	1052	unmatched		graphics-code	string: TexTran (4)	src/game/graphics/bch_file.cpp albw::display::setUpShaders	startup_bch_file,startup_render_setup				
 003FCCF8	356	unmatched		enemies	callers: all 2 callers are enemies	src/game/graphics/bch_file.cpp albw::display::setUpBch, prepareBch	startup_bch_file,startup_render_setup,startup_file_devices				
 003FCE5C	612	unmatched		unknown	no evidence	src/game/graphics/bch_file.cpp albw::display::relocateBch	startup_bch_file,startup_render_setup,startup_file_devices				
 003FD0C0	8	honest	src/work5/templater/gen/func_003FD0C0.cpp	unknown	no evidence				layout		003FD0C8
-003FD0C8	292	unmatched		unknown	no evidence						
+003FD0C8	292	unmatched		unknown	no evidence	src/game/graphics/bch_file.cpp albw::display::releaseBch	startup_bch_release,startup_post_filter				
 003FD1EC	376	unmatched		unknown	no evidence						
 003FD364	824	unmatched		unknown	no evidence						
 003FD69C	60	honest	src/work7/gpt27/func_003FD69C.cpp	unknown	no evidence				layout		

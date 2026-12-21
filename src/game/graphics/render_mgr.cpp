@@ -45,10 +45,11 @@ CtpkResourceFactory::~CtpkResourceFactory() { notPorted(0x006894CC); }
 BchResource::BchResource(uint32_t address3ds)
     : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds + kDisposerAt) {}
 
-// 0x002347C8, its own part (sead::LoadedResource::destroy has the rest)
+// 0x002347C8, its own part (sead::LoadedResource::destroy has the rest): the prepared file let go of when the last
+// load's +0x37 was set (its answer not used).
 BchResource::~BchResource() {
     if (m11D)
-        notPorted(0x003FD0C8);
+        releaseBch(h3d);   // 0x003FD0C8
 }
 
 namespace {
