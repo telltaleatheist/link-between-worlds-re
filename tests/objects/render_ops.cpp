@@ -215,7 +215,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
-                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn",
+                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput"};
@@ -748,6 +748,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         sead::ResourceMgr* const mgr = sead::ResourceMgr::sInstance;
         const sead::ListNode* const last = mgr->factories.startEnd.prev;
         const bool drawer = !o->rectDrawer.setUpDone;
+        const int32_t count = o->ring.ringCount;
         auto* const keep = albw::Object70B898::sLoadArchive;
         if (x(0))
             albw::Object70B898::sLoadArchive = [](albw::Object70B898&, int32_t, sead::Heap*) {};
@@ -758,17 +759,87 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         albw::Object70B898::sLoadArchive = keep;
         BlockImage image;
         layout_image::setUp(image, *o, *mgr, last, drawer);
+        if (!x(0))   // Lyt_Common's load (0x00503CA4 with 2)
+            layout_image::archiveLoad(image, *o, 2, count, true);
         blocks = print(image);
         return true;
     }
     if (op == "rarc") {   // archive i loaded (0x00503CA4), in the task's heap with h, else none
         albw::Object70B898* const o = albw::Object70B898::sInstance;
+        const int32_t count = o->ring.ringCount;
+        const bool loaded = x(0) < albw::Ring0070B898::kEntries && albw::kLayoutArchives[x(0)][0] != 0;
         {
             sead::ScopedCurrentHeapSetter current(gHeap);
             o->loadArchive(int32_t(x(0)), x(1) ? gHeap : nullptr);
         }
         BlockImage image;
-        image.block(o).u32(0x10 + 4 * x(0), o->archives[x(0)] ? sead::Heap::address3ds(o->archives[x(0)]) : 0);
+        layout_image::archiveLoad(image, *o, x(0), count, loaded);
+        blocks = print(image);
+        return true;
+    }
+    // The layout archive resource 'rtex' and 'rtmax' work on: Lyt_Common's, or with c the last one 'rcre' made.
+    static albw::LayoutArchiveResource* sMade = nullptr;
+    auto archiveFor = [&](uint32_t c) {
+        return c ? sMade : dynamic_cast<albw::LayoutArchiveResource*>(albw::Object70B898::sInstance->archives[2]);
+    };
+    if (op == "rtex") {   // a texture added by name (0x0026E810); the name's bytes ("-": none); with c, to rcre's
+        albw::LayoutArchiveResource* const r = archiveFor(x(1));
+        std::string text;
+        for (size_t i = 0; words[0] != "-" && i + 1 < words[0].size(); i += 2)
+            text.push_back(char(std::stoul(words[0].substr(i, 2), nullptr, 16)));
+        char* name;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            name = static_cast<char*>(sead::allocFromCurrentHeap(uint32_t(text.size() + 1), text.size() + 1));
+        }
+        std::memcpy(name, text.c_str(), text.size() + 1);
+        const std::size_t from = r->accessor.holders.size();
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            r->accessor.addTexture(name);
+        }
+        BlockImage image;
+        layout_image::archiveResource(image, *r, from, false, false);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rtmax") {   // the limit of the texture tree set (its +0x10); with c, rcre's
+        archiveFor(x(1))->accessor.textures.most = int32_t(x(0));
+        return true;
+    }
+    if (op == "rcre") {   // a resource made by the archive factory (0x006892D0) and created (0x0023288C) from the bytes
+        // given ("-": none; "null": no archive at all), copied into the task's heap; with h, created in the task's heap;
+        // with k, the heap then filled to leave k bytes
+        albw::Object70B898* const o = albw::Object70B898::sInstance;
+        std::vector<uint8_t> bytes;
+        const bool none = words[0] == "null";
+        for (size_t i = 0; !none && words[0] != "-" && i + 1 < words[0].size(); i += 2)
+            bytes.push_back(uint8_t(std::stoul(words[0].substr(i, 2), nullptr, 16)));
+        const uint32_t n = uint32_t(bytes.size());
+        uint8_t* file = nullptr;
+        if (!none) {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            file = static_cast<uint8_t*>(sead::allocFromCurrentHeap(n ? n : 1, n ? n : 1));
+        }
+        if (n)
+            std::memcpy(file, bytes.data(), n);
+        if (words.size() > 2) {   // as 'rfill'
+            const uint32_t room = gHeap->getMaxAllocatableSize(4);
+            if (room > x(2))
+                sead::allocFromHeap(room - x(2), gHeap, 4, room - x(2));
+        }
+        sead::LoadedResource* made;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            made = o->factory.newResource_(gHeap, 0x80);
+            if (made)
+                made->create_(file, n, x(1) ? gHeap : nullptr);
+        }
+        sMade = dynamic_cast<albw::LayoutArchiveResource*>(made);
+        answer = hex(addr(made));
+        BlockImage image;
+        if (sMade)
+            layout_image::archiveResource(image, *sMade, 0, false, true);
         blocks = print(image);
         return true;
     }

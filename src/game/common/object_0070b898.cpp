@@ -1,10 +1,12 @@
 // The singleton at 0x0070B898 (object_0070b898.h), decompiled by hand.
 #include "game/common/object_0070b898.h"
 
+#include <cstring>
 #include <new>
 
 #include "game/app/resource_root.h"
 #include "game/common/not_ported.h"
+#include "game/layout/layout_resource.h"
 #include "game/sead/heap.h"
 #include "game/sead/safe_string.h"
 
@@ -59,10 +61,13 @@ Ring0070B898::Ring0070B898() : ringBuffer(ring), ringSize(kEntries) {
         e = nullptr;
 }
 
-// 0x006892D0
-sead::LoadedResource* Factory0070B898::newResource_(sead::Heap*, int32_t) {
-    notPorted(0x006892D0);
-    return nullptr;
+// 0x006892D0: the block cleared (0x0010E1C0), then the resource made in it (layout_resource.h).
+sead::LoadedResource* Factory0070B898::newResource_(sead::Heap* heap, int32_t alignment) {
+    void* block = sead::allocFromHeap(LayoutArchiveResource::k3dsSize, heap, alignment, sizeof(LayoutArchiveResource));
+    if (!block)
+        return nullptr;
+    std::memset(block, 0, sizeof(LayoutArchiveResource));
+    return new (block) LayoutArchiveResource;
 }
 
 // 0x00503E54: the ring (+0x54), the pair (0x003FE044 at +0xF0), the factory at +0x120 (its node, then 0x0010CE7C: it
@@ -139,8 +144,8 @@ void Object70B898::loadArchive(int32_t index, sead::Heap* heap) {
 }
 
 // 0x0058FAA0, falling into 0x0058FAAC
-void* Allocator0070B898::alloc(uint32_t size, uint32_t alignment) {
-    return sead::tryAllocFromCurrentHeap(size, int32_t(alignment), size);
+void* Allocator0070B898::alloc(uint32_t size, uint32_t alignment, std::size_t hostSize) {
+    return sead::tryAllocFromCurrentHeap(size, int32_t(alignment), hostSize);
 }
 
 void Allocator0070B898::free(void*) { notPorted(0x00503BDC); }

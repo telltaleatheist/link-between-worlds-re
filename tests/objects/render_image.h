@@ -705,7 +705,7 @@ inline void lmsBinary(BlockImage& img, W w, const albw::lms::Binary& b) {
 template <class Map, class Value>
 inline void strTreeMap(BlockImage& img, W w, uint32_t off, const Map& m, Value value) {
     const uint32_t base = m.nodes ? a3(m.nodes) : 0;
-    auto at = [&](const typename Map::Node* n) { return n ? base + 0x54 * uint32_t(n - m.nodes) : 0u; };
+    auto at = [&](const typename Map::Node* n) { return n ? base + Map::Node::k3dsSize * uint32_t(n - m.nodes) : 0u; };
     w.u32(off, at(m.root));
     w.u32(off + 4, at(m.freeHead));
     w.u32(off + 8, base);
@@ -716,7 +716,7 @@ inline void strTreeMap(BlockImage& img, W w, uint32_t off, const Map& m, Value v
     W x = img.block(m.nodes);
     for (int32_t i = 0; i < m.most; ++i) {
         const typename Map::Node& n = m.nodes[i];
-        const W y = x.sub(0x54 * uint32_t(i));
+        const W y = x.sub(Map::Node::k3dsSize * uint32_t(i));
         y.u32(0, n.live ? StrTreeNodeVtable<Map>::kWord : at(n.nextFree));
         if (!n.used)
             continue;
@@ -728,7 +728,7 @@ inline void strTreeMap(BlockImage& img, W w, uint32_t off, const Map& m, Value v
         y.u32(0x18, value(n.value));
         y.u32(0x1C, w.address() + off);
         y.bytes(0x20, n.keyBuffer, uint32_t(n.keyLength) + 1);
-        y.u8(0x50, 0);
+        y.u8(0x20 + Map::kKeyBuffer - 1, 0);
     }
 }
 

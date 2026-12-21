@@ -548,8 +548,7 @@ Then start-up E's and F's: the font holder (`0x0013B418`) and its fonts (`0x0013
 the pause menu's holder (`0x004AB4D0`), the singleton at `0x0070B850` (`0x001664CC`), the layout singleton
 (`0x00503BE4`) and its set-up (`0x00503A8C`), and the game UI's singleton (`0x0012DF9C`). None is conditional; the
 calls from `0x0014BF28` to `0x0014C008` take no heap but the fonts'. The next, `0x0012D18C` (start-up G-b), stops
-the port, then start-up H runs to the prepare's end (below); until ALBW-280 both sides stop earlier, inside the
-layout's set-up at its archive's resource (`0x006892D0`).
+the port; start-up H's part runs from there to the prepare's end (below).
 
 With no room for the camera holder, the original stores the light singleton's buffers through null (`0x0014BF4C`); with
 no light singleton it stores 0x10 there, null's +0x10, where ours stores null. With no layout singleton, its set-up

@@ -37,7 +37,7 @@ struct Ring0070B898 {
 };
 
 // The resource factory at +0x120 (vtable 0x006F6E94): not in the resource manager's list when made. Its slot +0x1C
-// (0x006892D0) makes a 0x9744-byte resource; not ported.
+// (0x006892D0) makes a layout archive resource (layout_resource.h).
 class Factory0070B898 : public sead::ResourceFactory {
 public:
     explicit Factory0070B898(uint32_t address3ds) : ResourceFactory(address3ds) {}
@@ -47,7 +47,7 @@ public:
 // The allocator at +0x16C (vtable 0x006F8128) the set-up gives the font code.
 struct Allocator0070B898 : font::Allocator {
     // 0x0058FAA0: a block from the current heap (0x0058FAAC); null with no room.
-    void* alloc(uint32_t size, uint32_t alignment) override;
+    void* alloc(uint32_t size, uint32_t alignment, std::size_t hostSize) override;
     // 0x00503BDC: given back (0x0058FA5C); not ported.
     void free(void* block) override;
 };

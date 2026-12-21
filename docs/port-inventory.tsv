@@ -10,9 +10,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001000C0	80	unmatched		unknown	no evidence					thumb	
 00100110	8	unmatched		unknown	no evidence					veneer	
 00100118	36	unmatched		unknown	no evidence					thumb	
-0010013C	56	unmatched		unknown	no evidence					thumb	
+0010013C	56	unmatched		unknown	no evidence	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout			thumb	
 00100174	18	unmatched		engine	symbol: __cxa_guard_acquire (Thumb, called via blx)					thumb	
-00100186	82	unmatched		unknown	no evidence					thumb	
+00100186	82	unmatched		unknown	no evidence	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout			thumb	
 001001D8	8	unmatched		unknown	no evidence					veneer	
 001001E0	108	unmatched		unknown	no evidence					thumb	
 0010024C	8	unmatched		unknown	no evidence					veneer	
@@ -20,8 +20,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001002C4	8	unmatched		unknown	no evidence					veneer	
 001002CC	40	unmatched		unknown	no evidence					thumb	
 001002F4	10	unmatched		unknown	no evidence					thumb	
-001002FE	38	unmatched		unknown	no evidence					thumb	
-00100324	10	unmatched		unknown	no evidence					thumb	
+001002FE	38	unmatched		unknown	no evidence	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout			thumb	
+00100324	10	unmatched		unknown	no evidence	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout			thumb	
 0010032E	18	unmatched		unknown	no evidence					thumb	
 00100340	196	unmatched		unknown	no evidence					thumb	
 00100404	68	unmatched		unknown	no evidence					thumb	
@@ -34,7 +34,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010057A	222	unmatched		unknown	no evidence					thumb	
 00100658	136	unmatched		unknown	no evidence					thumb	
 001006E0	28	unmatched		unknown	no evidence					thumb	
-001006FC	72	unmatched		unknown	no evidence					thumb	
+001006FC	72	unmatched		unknown	no evidence	src/game/sead/file_device.cpp romPath (the wide path built unit by unit)	startup_file_devices,startup_resource_load,startup_render_setup			thumb	
 00100744	76	unmatched		unknown	no evidence					thumb	
 00100790	18	unmatched		unknown	no evidence					thumb	
 001007A2	30	unmatched		unknown	no evidence					thumb	
@@ -50,14 +50,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00100974	8	unmatched		unknown	no evidence					veneer	
 0010097C	10	unmatched		unknown	no evidence					thumb	
 00100986	14	unmatched		unknown	no evidence					thumb	
-00100994	144	unmatched		unknown	no evidence					thumb	
+00100994	144	unmatched		unknown	no evidence	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout			thumb	
 00100A24	86	unmatched		unknown	no evidence					thumb	
 00100A7A	12	unmatched		unknown	no evidence					thumb	
 00100A86	42	unmatched		unknown	no evidence					thumb	
 00100AB0	8	unmatched		unknown	no evidence					veneer	
 00100AB8	2	unmatched		unknown	no evidence					thumb	
 00100ABA	10	unmatched		unknown	no evidence					thumb	
-00100AC4	192	unmatched		unknown	no evidence						
+00100AC4	192	unmatched		unknown	no evidence	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout				
 00100B84	4	honest	src/work8/lead/matched_1020/00100B84.cpp	unknown	no evidence				free		
 00100B88	8	unmatched		unknown	no evidence						
 00100B90	52	honest	src/work7/gpt23/func_00100B90.cpp	unknown	no evidence				layout		
@@ -556,7 +556,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010F970	60	honest	src/work7/gpt15/variants/0010F970/v0.cpp	unknown	no evidence				layout		
 0010F9AC	412	unmatched		unknown	no evidence						
 0010FB48	100	unmatched		unknown	no evidence						
-0010FBAC	188	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'						
+0010FBAC	188	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/crt/c_string.cpp gameStrcmp (the host's strcmp)	startup_layout_archive				
 0010FC68	32	honest	src/work7/gpt15/variants/0010FC68/v0.cpp	unknown	no evidence				free		
 0010FC88	160	unmatched		engine	sdk: albw-native area 'framework'						
 0010FD28	116	honest	src/work7/ds1/func_0010FD28.cpp	engine	sdk: albw-native area 'math'	src/game/sead/random.cpp sead::Random::Random, init	startup_chain		free		
@@ -711,7 +711,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00115F34	752	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'						
 00116224	40	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/crt/runtime_leaves.cpp shift_right_s64	leaf_shift_right_s64				
 0011624C	80	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'						
-0011629C	240	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'						
+0011629C	240	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/crt/c_string.cpp gameStrncmp (the host's strncmp)	startup_layout_archive				
 0011638C	20	honest	src/work7/gpt15/func_0011638C.cpp	crt/runtime	sandwich: 1 unlabelled between 0011629C and 001163A0				free		001163A0
 001163A0	136	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/effect/effect_resource.cpp, src/game/sdk/gx_tiling.cpp (std::memcpy)	startup_effect_resource,startup_render_setup				
 00116428	128	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'						
@@ -6030,7 +6030,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00232750	108	unmatched		unknown	no evidence						
 002327BC	92	honest	src/work8/lead/matched_1020/002327BC.cpp	unknown	no evidence				layout		
 00232818	116	unmatched		unknown	no evidence						
-0023288C	816	unmatched		unknown	no evidence						
+0023288C	816	unmatched		unknown	no evidence	src/game/layout/layout_resource.cpp albw::LayoutArchiveResource::create_	startup_layout_archive				
 00232BBC	72	honest	src/work7/gpt24/func_00232BBC.cpp	unknown	no evidence				layout		
 00232C04	164	unmatched		enemies	callers: all 2 callers are enemies	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::releaseSlot	startup_instance_down				
 00232CA8	140	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::reset	startup_render_setup				
@@ -7012,7 +7012,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0026E1B0	1324	unmatched		unknown	no evidence						
 0026E6DC	248	unmatched		unknown	no evidence						
 0026E7D4	60	unmatched		unknown	no evidence						
-0026E810	624	unmatched		unknown	no evidence						
+0026E810	624	unmatched		unknown	no evidence	src/game/layout/resource_accessor.cpp nw::lyt::LayoutResourceAccessor::addTexture (the map put is StrTreeMap::put)	startup_layout_archive				
 0026EA80	244	unmatched		engine	vtable: 2 labelled in its table(s) agree						
 0026EB74	132	unmatched		unknown	no evidence						
 0026EBF8	112	honest	src/work8/lead/matched_1020/0026EBF8_replace_pragma1126.c	unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::CameraSet::updateProjection	startup_h_enter		casts		
@@ -9317,8 +9317,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002FFDE8	472	unmatched		unknown	no evidence						
 002FFFC0	4	honest	src/work8/audit_reloc/fix/src/002FFFC0.cpp	unknown	no evidence				free		
 002FFFC4	100	unmatched		unknown	no evidence						
-00300028	44	unmatched		unknown	no evidence					thumb	
-00300054	34	unmatched		unknown	no evidence					thumb	
+00300028	44	unmatched		unknown	no evidence	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout			thumb	
+00300054	34	unmatched		unknown	no evidence	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout			thumb	
 00300076	22	unmatched		unknown	no evidence					thumb	
 0030008C	24	unmatched		unknown	no evidence					thumb	
 003000A4	44	unmatched		unknown	no evidence						
@@ -9326,9 +9326,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00300180	152	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp divide_u64_by_10	leaf_divide_u64_by_10				
 00300218	20	honest	src/work5/templater/gen/func_00300218.cpp	unknown	no evidence				layout		
 0030022C	320	unmatched		unknown	no evidence						
-0030036C	392	unmatched		unknown	no evidence					thumb	
+0030036C	392	unmatched		unknown	no evidence	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout			thumb	
 003004F4	68	unmatched		unknown	no evidence					thumb	
-00300538	16	unmatched		unknown	no evidence					thumb	
+00300538	16	unmatched		unknown	no evidence	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout			thumb	
 00300548	80	unmatched		unknown	no evidence						
 00300598	4	honest	src/work7/ds7/hid/tail4.cpp	unknown	no evidence	src/work7/ds7/hid/tail4.cpp (upstream source, built natively)	upstream_unknown_8		free		
 0030059C	388	unmatched		unknown	no evidence						
@@ -9342,10 +9342,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00300CC8	356	unmatched		enemies	vtable: 28 labelled in its table(s) agree						
 00300E2C	20	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC						
 00300E40	10	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC					thumb	
-00300E4A	38	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC					thumb	
-00300E70	16	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC					thumb	
+00300E4A	38	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout			thumb	
+00300E70	16	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout			thumb	
 00300E80	516	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC						
-00301084	64	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC					thumb	
+00301084	64	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout			thumb	
 003010C4	12	honest	src/work8/lead/matched_1020/003010C4.c	enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC				free		
 003010D0	284	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC						
 003011EC	848	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC						
@@ -12477,7 +12477,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003C9058	112	unmatched		unknown	no evidence						
 003C90C8	8	unmatched		unknown	no evidence						
 003C90D0	8	unmatched		unknown	no evidence						
-003C90D8	8	unmatched		unknown	no evidence						
+003C90D8	8	unmatched		unknown	no evidence	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout				
 003C90E0	8	unmatched		unknown	no evidence						
 003C90E8	8	unmatched		unknown	no evidence						
 003C90F0	8	unmatched		unknown	no evidence						
@@ -13253,7 +13253,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E655C	96	unmatched		engine	sdk: albw-native area 'os-memory/heap'						
 003E65BC	68	honest	src/work8/lead/matched_1020/003E65BC.c	engine	sdk: albw-native area 'os-memory/heap'				free		
 003E6600	128	honest	src/work8/lead/matched_1020/003E6600.cpp	engine	sdk: albw-native area 'os-memory/heap'	src/game/graphics/res_font.cpp nw::font::isValidBinaryFile	startup_e_singletons		free		
-003E6680	224	unmatched		engine	sdk: albw-native area 'os-memory/heap'						
+003E6680	224	unmatched		engine	sdk: albw-native area 'os-memory/heap'	src/game/layout/resource_accessor.cpp nw::lyt::nextBlock	startup_layout_archive				
 003E6760	12	honest	src/work5/templater/gen/func_003E6760.cpp	engine	sdk: albw-native area 'os-memory/heap'	src/work5/templater/gen/func_003E6760.cpp (upstream source, built natively)	upstream_engine_1		free		
 003E676C	108	unmatched		engine	sandwich: 1 unlabelled between 003E6760 and 003E67D8						
 003E67D8	144	unmatched		engine	sdk: albw-native area 'os-memory/heap'						
@@ -13267,7 +13267,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E6A30	44	honest	src/work7/gpt27/func_003E6A30.cpp	engine	sdk: albw-native area 'framework'	src/game/graphics/font_rect_drawer.cpp albw::font::CommandBuffer::setUp	startup_layout		layout		
 003E6A5C	52	honest	src/work8/lead/matched_1020/003E6A5C_replace_pragma1126.c	engine	sdk: albw-native area 'framework'	src/game/graphics/font_rect_drawer.cpp albw::font::CommandBuffer::align	startup_layout		casts		
 003E6A90	24	honest	src/work7/ds7/hid/auto_0041359c_0.cpp	engine	sdk: albw-native area 'framework'	src/work7/ds7/hid/auto_0041359c_0.cpp (upstream source, built natively)	upstream_engine_1		free		
-003E6AA8	44	honest	src/work8/lead/matched_1020/003E6AA8.c	crt/runtime	sdk: albw-native area 'crt/libc'				layout		
+003E6AA8	44	honest	src/work8/lead/matched_1020/003E6AA8.c	crt/runtime	sdk: albw-native area 'crt/libc'	src/game/crt/c_string.cpp boundedFormat (the host's vsnprintf)	startup_layout_archive		layout		
 003E6AD4	164	honest	src/work8/lead/matched_1020/003E6AD4_replace_arfix_1209.c	unknown	no evidence				casts		
 003E6B78	140	unmatched		engine	sdk: albw-native area 'os-memory/heap'						
 003E6C04	184	unmatched		engine	sdk: albw-native area 'os-memory/heap'						
@@ -13471,27 +13471,27 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FD69C	60	honest	src/work7/gpt27/func_003FD69C.cpp	unknown	no evidence				layout		
 003FD6D8	28	honest	src/work7/ds5/func_003FD6D8.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.cpp albw::font::setAllocators	startup_layout		free		
 003FD6F4	68	unmatched		game-ui	callers: all 2 callers are game-ui						
-003FD738	336	unmatched		unknown	no evidence						
+003FD738	336	unmatched		unknown	no evidence	src/game/layout/resource_accessor.cpp nw::lyt::loadTexture	startup_layout_archive				
 003FD888	164	honest	src/work8/lead/matched_1020/003FD888.c	unknown	no evidence				casts		
 003FD92C	24	honest	src/work5/templater/gen/func_003FD92C.cpp	unknown	no evidence	src/work5/templater/gen/func_003FD92C.cpp (upstream source, built natively)	upstream_unknown_11		free		
-003FD944	112	honest	src/work8/lead/matched_1020/003FD944.c	unknown	no evidence				layout		
-003FD9B4	340	unmatched		unknown	no evidence						
-003FDB08	300	unmatched		unknown	no evidence						
-003FDC34	272	unmatched		unknown	no evidence						
-003FDD44	40	honest	src/work7/gpt19/func_003FDD44.cpp	unknown	no evidence				free		
-003FDD6C	16	honest	src/work8/opus_tiny/f3FDD6C.cpp	unknown	no evidence				free		
+003FD944	112	honest	src/work8/lead/matched_1020/003FD944.c	unknown	no evidence	src/game/layout/arc_extractor.cpp nw::lyt::ArcExtractor::fileData	startup_layout_archive		layout		
+003FD9B4	340	unmatched		unknown	no evidence	src/game/layout/arc_extractor.cpp nw::lyt::ArcExtractor::prepare	startup_layout_archive				
+003FDB08	300	unmatched		unknown	no evidence	src/game/layout/arc_extractor.cpp nw::lyt::ArcExtractor::findEntry	startup_layout_archive				
+003FDC34	272	unmatched		unknown	no evidence	src/game/layout/arc_extractor.cpp nw::lyt::ArcExtractor::readEntries	startup_layout_archive				
+003FDD44	40	honest	src/work7/gpt19/func_003FDD44.cpp	unknown	no evidence	src/game/layout/arc_extractor.h nw::lyt::ArcExtractor::ArcExtractor	startup_layout_archive		free		
+003FDD6C	16	honest	src/work8/opus_tiny/f3FDD6C.cpp	unknown	no evidence	src/game/layout/arc_extractor.h nw::lyt::ArcExtractor::clearEntries	startup_layout_archive		free		
 003FDD7C	8	honest	src/work5/templater/gen/func_003FDD7C.cpp	unknown	no evidence	src/work5/templater/gen/func_003FDD7C.cpp (upstream source, built natively)	upstream_unknown_11		free		
 003FDD84	60	honest	src/work7/gpt19/func_003FDD84.cpp	unknown	no evidence				layout		
 003FDDC0	76	honest	src/work7/ds5/f_003FDDC0.cpp	unknown	no evidence				layout		
-003FDE0C	12	honest	src/work7/gpt19/func_003FDE0C.cpp	unknown	no evidence				free		003FDE18
-003FDE18	144	unmatched		unknown	no evidence						
+003FDE0C	12	honest	src/work7/gpt19/func_003FDE0C.cpp	unknown	no evidence	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::registerFont (its call, own 0)	startup_layout_archive		free		003FDE18
+003FDE18	144	unmatched		unknown	no evidence	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::registerFont	startup_layout_archive				
 003FDEA8	100	unmatched		unknown	no evidence						
 003FDF0C	132	unmatched		unknown	no evidence						
 003FDF90	100	honest	src/work8/lead/matched_1020/003FDF90.cpp	unknown	no evidence				layout		
 003FDFF4	80	honest	src/work7/ds5/func_003FDFF4.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.cpp albw::font::RectDrawer::setUp	startup_layout		casts		
 003FE044	44	honest	src/work7/gpt19/func_003FE044.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.h font::RectDrawer (its members' defaults)	startup_e_singletons		free		
 003FE070	72	honest	src/work8/lead/matched_1020/003FE070.c	unknown	no evidence				casts		
-003FE0B8	80	honest	src/work8/lead/matched_1020/003FE0B8_replace_w2_1126.c	engine	vtable: 5 labelled in its table(s) agree				layout		
+003FE0B8	80	honest	src/work8/lead/matched_1020/003FE0B8_replace_w2_1126.c	engine	vtable: 5 labelled in its table(s) agree	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::loadTexture	startup_layout_archive		layout		
 003FE108	140	honest	src/work8/lead/matched_1020/003FE108_replace_pragma1126.c	engine	vtable: 9 labelled in its table(s) agree				layout		
 003FE194	16	honest	src/work7/ds7/hid/ptr1.cpp	engine	sandwich: 11 unlabelled between 003FE108 and 003FF088	src/game/common/object_0070b898.h Ring0070B898::Ring0070B898	startup_e_singletons		layout		
 003FE1A4	148	unmatched		engine	sandwich: 11 unlabelled between 003FE108 and 003FF088						
@@ -13505,10 +13505,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FEF0C	312	unmatched		engine	sandwich: 11 unlabelled between 003FE108 and 003FF088						
 003FF044	68	honest	src/work8/lead/matched_1020/003FF044.cpp	engine	sandwich: 11 unlabelled between 003FE108 and 003FF088				layout		
 003FF088	80	honest	src/work7/ds5/func_003FF088.cpp	engine	vtable: 4 labelled in its table(s) agree				layout		
-003FF0D8	212	unmatched		engine	string: %s/%s (1)						
-003FF1AC	96	unmatched		engine	sandwich: 1 unlabelled between 003FF0D8 and 003FF20C						
+003FF0D8	212	unmatched		engine	string: %s/%s (1)	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::getResource	startup_layout_archive				
+003FF1AC	96	unmatched		engine	sandwich: 1 unlabelled between 003FF0D8 and 003FF20C	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::attach	startup_layout_archive				
 003FF20C	84	honest	src/work7/ds5/func_003FF20C.cpp	engine	vtable: 2 labelled in its table(s) agree				layout		
-003FF260	72	honest	src/work8/lead/matched_1020/003FF260.c	unknown	no evidence				casts		
+003FF260	72	honest	src/work8/lead/matched_1020/003FF260.c	unknown	no evidence	src/game/layout/resource_accessor.h nw::lyt::ArcResourceAccessor::ArcResourceAccessor	startup_layout_archive		casts		
 003FF2A8	784	unmatched		unknown	no evidence						
 003FF5B8	32	honest	src/work7/ds5/func_003FF5B8.cpp	unknown	no evidence	src/work7/ds5/func_003FF5B8.cpp (upstream source, built natively)	upstream_unknown_11		free		
 003FF5D8	88	honest	src/work7/ds5/func_003FF5D8_c.cpp	unknown	no evidence				layout		
@@ -13579,7 +13579,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00403FCC	24	honest	src/work7/gpt19/func_00403FCC.cpp	unknown	no evidence	src/game/common/object_0070b800.h albw::FontDrawer	startup_game_ui		free		
 00403FE4	312	unmatched		unknown	no evidence						0040411C
 0040411C	28	honest	src/work7/gpt19/func_0040411C.cpp	unknown	no evidence				layout		
-00404138	36	honest	src/work7/gpt27/func_00404138.cpp	unknown	no evidence				layout		
+00404138	36	honest	src/work7/gpt27/func_00404138.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.cpp albw::font::allocateFirst	startup_layout_archive		layout		
 0040415C	432	unmatched		unknown	no evidence						
 0040430C	68	honest	src/work7/ds5/func_0040430C.cpp	unknown	no evidence				layout		
 00404350	16	honest	src/work8/audit_reloc/fix/src/00404350.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.cpp albw::font::setAllocators (the first)	startup_layout		free		
@@ -18748,7 +18748,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00520A8C	188	honest	src/work8/lead/matched_1020/00520A8C_replace_pragma1126.c	unknown	no evidence				casts		
 00520B48	60	honest	src/work8/lead/matched_1020/00520B48_replace_pragma1126.c	unknown	no evidence				casts		
 00520B84	20	honest	src/work5/templater/gen/func_00520B84.cpp	unknown	no evidence				layout		
-00520B98	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
+00520B98	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence	C++ dynamic_cast (src/game/sead/resource_mgr.h, the load's check of what the factory made)	startup_layout_archive		layout		
 00520C9C	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 00520DF0	24	honest	src/work7/gpt20/func_00520DF0.cpp	unknown	no evidence				layout		
 00520E08	44	honest	src/work7/gpt20/func_00520E08.cpp	unknown	no evidence				layout		
@@ -25711,7 +25711,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00687508	32	honest	src/work7/gpt22/func_00687508.cpp	unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::Node::giveBack	startup_messages		layout		
 00687528	32	honest	src/work7/gpt22/func_00687528.cpp	unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::Node::giveBack	startup_messages		layout		
 00687548	32	honest	src/work7/gpt22/func_00687548.cpp	unknown	no evidence				layout		
-00687568	32	honest	src/work7/gpt22/func_00687568.cpp	unknown	no evidence				layout		
+00687568	32	honest	src/work7/gpt22/func_00687568.cpp	unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::Node::giveBack (the layout textures' nodes' slot +0x08)	startup_layout_archive		layout		
 00687588	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free		
 0068758C	32	honest	src/work7/gpt22/func_0068758C.cpp	unknown	no evidence				layout		
 006875AC	4	honest	src/work8/lead/matched_1020/006875AC.cpp	unknown	no evidence				free		
@@ -25723,7 +25723,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00687DB0	120	honest	src/work7/gpt30/func_00687DB0.cpp	unknown	no evidence				layout		
 00687E28	120	honest	src/work7/gpt22/func_00687E28.cpp	npcs	callers: all 4 callers are npcs; npcs by all callers, beyond the NPC range				layout		
 00687EA0	120	honest	src/work8/lead/matched_1020/00687EA0.cpp	unknown	no evidence				layout		
-00687F18	460	unmatched		unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::insert	startup_messages				
+00687F18	460	unmatched		unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::insert	startup_messages,startup_layout_archive				
 006880E4	124	honest	src/work7/gpt22/probe_006880E4_tree1_nw.cpp	unknown	no evidence				layout		
 00688160	124	honest	src/work7/gpt30/func_00688160_nw.cpp	unknown	no evidence				layout		
 006881DC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free		
@@ -25784,7 +25784,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 006890C8	376	unmatched		engine	sandwich-wide: 31 unlabelled between 00688F10 and 00689894						
 00689240	128	unmatched		engine	sandwich-wide: 31 unlabelled between 00688F10 and 00689894	src/game/sead/resource_mgr.cpp sead::NamedResourceFactory::newResource_	startup_resource_load,startup_render_setup				
 006892C0	16	honest	src/work8/audit_reloc/fix/src/006892C0.cpp	engine	sandwich-wide: 31 unlabelled between 00688F10 and 00689894				free		
-006892D0	264	unmatched		engine	sandwich-wide: 31 unlabelled between 00688F10 and 00689894						
+006892D0	264	unmatched		engine	sandwich-wide: 31 unlabelled between 00688F10 and 00689894	src/game/common/object_0070b898.cpp Factory0070B898::newResource_, src/game/layout/layout_resource.h LayoutArchiveResource	startup_layout_archive,startup_layout				
 006893D8	16	honest	src/work8/audit_reloc/fix/src/006893D8.cpp	engine	sandwich-wide: 31 unlabelled between 00688F10 and 00689894				free		
 006893E8	4	honest	src/work8/audit_reloc/fix/src/006893E8.cpp	engine	sandwich-wide: 31 unlabelled between 00688F10 and 00689894				free		
 006893EC	32	honest	src/work7/gpt22/func_006893EC.cpp	engine	sandwich-wide: 31 unlabelled between 00688F10 and 00689894	src/game/graphics/render_mgr.cpp albw::display::BchResourceFactory::newResource_	startup_resource_load,startup_render_setup		free		
@@ -26037,7 +26037,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 006916EC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free		
 006916F0	404	unmatched		unknown	no evidence	src/game/sead/safe_string.cpp sead::include	startup_sound_commands				
 00691884	136	honest	src/work7/gpt22/probe_00691884_signed2.cpp	unknown	no evidence				layout		
-0069190C	204	unmatched		unknown	no evidence	src/game/sead/str_tree_map.cpp sead::compareKeys	startup_messages				
+0069190C	204	unmatched		unknown	no evidence	src/game/sead/str_tree_map.cpp sead::compareKeys	startup_messages,startup_layout_archive				
 006919D8	404	unmatched		unknown	no evidence	src/game/sead/safe_string.cpp sead::findIndex	startup_resource_load				
 00691B6C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free		
 00691B70	8	honest	src/work5/templater/gen/func_00691B70.cpp	unknown	no evidence	src/work5/templater/gen/func_00691B70.cpp (upstream source, built natively)	upstream_unknown_19		free		
@@ -26053,7 +26053,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00691BC0	8	honest	src/work5/templater/gen/func_00691BC0.cpp	unknown	no evidence	src/game/sound/sound_effects.h albw::sound::ReverbWrapper::effectObject	startup_sound_prepare		free		
 00691BC8	8	honest	src/work5/templater/gen/func_00691BC8.cpp	unknown	no evidence	src/work5/templater/gen/func_00691BC8.cpp (upstream source, built natively)	upstream_unknown_19		free		
 00691BD0	24	honest	src/work8/opus_tiny/f691BD0.cpp	unknown	no evidence	src/game/sead/safe_string.h sead::FixedSafeString<N>::assureTermination	startup_boot		layout		
-00691BE8	24	honest	src/work7/gpt22/func_00691BE8.cpp	unknown	no evidence				layout		
+00691BE8	24	honest	src/work7/gpt22/func_00691BE8.cpp	unknown	no evidence	src/game/sead/file_device.cpp romPath (the wide path's last unit made 0)	startup_file_devices,startup_resource_load,startup_layout_archive		layout		
 00691C00	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
 00691CB4	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
 00691D68	28	honest	src/work7/gpt22/func_00691D68.cpp	unknown	no evidence				layout		

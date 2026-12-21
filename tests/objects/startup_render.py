@@ -200,7 +200,7 @@ import startup_sound
 
 OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
-       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn',
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui',
        'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput')
@@ -227,6 +227,7 @@ LOAD_DEFAULTS = 0x00505094
 CAMERAS, MAKE_CAMERAS = 0x0070B9E8, 0x0050450C
 SHADERS, MAKE_SHADERS = 0x0070BA08, 0x002C2574
 LAYOUT, MAKE_LAYOUT, SET_UP_LAYOUT, LOAD_ARCHIVE = 0x0070B898, 0x00503BE4, 0x00503A8C, 0x00503CA4
+NEW_ARCHIVE, CREATE_ARCHIVE, ADD_TEXTURE = 0x006892D0, 0x0023288C, 0x0026E810
 LAYOUT_LOAD_CALL, FONT_ALLOCATORS, RESOURCE_MGR = 0x00503B90, 0x00714C80, 0x007153D0
 SET_UP_DRAWER, ARCHIVE_NAMES = 0x003FDFF4, 0x0074F5C0
 # Start-up E (docs/startup-world.md): the font holder and its loader, the table it fills and the table's guard; the
@@ -325,8 +326,8 @@ UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
 # them itself lets that call through (RenderOps.direct).
 STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B880,
          0x00232F40,
-         # the layout archives' factory's resource (0x006892D0, its newResource_; ALBW-280)
-         0x006892D0,
+         # the game UI's set-up (start-up G-b, ALBW-283)
+         0x0012D18C,
          # the lights' state handlers not ported (light_ctrl.cpp)
          0x0026F81C, 0x0026F550, 0x0026FCC0, 0x0026F67C, 0x0026F8A4, 0x0026F654,
          # start-up H1's calls into the layouts (H2, ALBW-276; G-b, ALBW-283): the layout task's factory, the circle
@@ -370,9 +371,11 @@ class RenderOps:
                                               (FONTS, 0xC), (FONT_TABLE, 0x20), (PAUSE, 8), (OBJ850, 8),
                                               (OBJ898, 8), (VIEW + 0x118, 4)])
         self.hooks = []
+        self.made_archive = 0   # the resource the last 'rcre' made
         self.reset()
 
     def reset(self):
+        self.made_archive = 0
         self.close()
         self.task, self.heap, self.holder, self.pages = 0, 0, [], []
         self.stereo, self.tail = 0, 1
@@ -1029,18 +1032,24 @@ class RenderOps:
             from unicorn import UC_HOOK_CODE
             obj, mgr = o.u32(LAYOUT), o.u32(RESOURCE_MGR)
             last = o.u32(mgr + 0x10)
-            cut = []
+            cut, before = [], []
             if int(words[0], 16):
                 def skip(uc, pc, size, user):
                     uc.reg_write(o.A.UC_ARM_REG_PC, LAYOUT_LOAD_CALL + 4)
                 cut.append(o.uc.hook_add(UC_HOOK_CODE, skip, None, LAYOUT_LOAD_CALL, LAYOUT_LOAD_CALL))
+            else:   # the blocks in use when Lyt_Common's load starts: the load's are the ones made after
+                def mark(uc, pc, size, user):
+                    before.append(self._used())
+                cut.append(o.uc.hook_add(UC_HOOK_CODE, mark, None, LAYOUT_LOAD_CALL, LAYOUT_LOAD_CALL))
             try:
                 _, made = self._in_heap(lambda: o.call(SET_UP_LAYOUT, [obj], budget=PREPARE_BUDGET))
             finally:
                 for h in cut:
                     o.uc.hook_del(h)
             block = o.u32(obj + 0xF0)
-            pieces = [(obj, 0x170), (mgr + 0x10, 0xC)] + [p for p in made if p[0] == block]
+            # the drawer's block and, with the load not cut, every block Lyt_Common's load made
+            pieces = [(obj, 0x170), (mgr + 0x10, 0xC)] + [p for p in made if p[0] == block or
+                                                            (before and p not in before[0])]
             if last != obj + 0x130:   # its own node (a second set-up) is the singleton's
                 pieces.append((last, 8) if last != mgr + 0x10 else (mgr + 0x10, 0xC))
             o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
@@ -1049,8 +1058,9 @@ class RenderOps:
         if kind == 'rarc':
             obj = o.u32(LAYOUT)
             heap = self.heap if int(words[1], 16) else 0
-            self._in_heap(lambda: o.call(LOAD_ARCHIVE, [obj, int(words[0], 16), heap], budget=PREPARE_BUDGET))
-            o.bl = block_compare.blocks_line(o.o, self.watch, [(obj, 0x170)])
+            _, made = self._in_heap(lambda: o.call(LOAD_ARCHIVE, [obj, int(words[0], 16), heap],
+                                                   budget=PREPARE_BUDGET))
+            o.bl = block_compare.blocks_line(o.o, self.watch, [(obj, 0x170)] + made)
             return '-', [], False
         if kind == 'rshb':   # the bytes as given, in a block of the task's heap (0x0010BA78), then 0x003FDFF4 again
             obj = o.u32(LAYOUT)
@@ -1077,6 +1087,46 @@ class RenderOps:
             pieces = made + [(a, n) for a, n in SINGLETON_GLOBALS if any(a + i in self.watch.written for i in range(n))]
             o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces), self._whole(whole)) if x)
             return '%x' % got, [], False
+        if kind in ('rtex', 'rtmax'):   # the resource: Lyt_Common's, or with c the last one 'rcre' made
+            res = self.made_archive if len(words) > 1 and int(words[1], 16) else o.u32(o.u32(LAYOUT) + 0x10 + 4 * 2)
+        if kind == 'rtex':   # a texture added by name (0x0026E810); the name's bytes ('-': none)
+            text = b'' if words[0] == '-' else bytes.fromhex(words[0])
+            name, _ = self._in_heap(lambda: o.call(0x0010BA78, [len(text) + 1]))
+            o.o.write(name, text + b'\0')
+            _, made = self._in_heap(lambda: o.call(ADD_TEXTURE, [res + 0xB4, name], budget=PREPARE_BUDGET))
+            # The resource's block compared whole: every byte of it was written when it was made (the factory clears
+            # it), and what this call writes is among them.
+            self.watch.written.update(range(res, res + 0x9744))
+            o.bl = block_compare.blocks_line(o.o, self.watch, [(res, 0x9744)] + made)
+            return '-', [], False
+        if kind == 'rtmax':   # the limit of the texture tree set (its +0x10)
+            o.put(res + 0xB4 + 0x7C + 0x10, int(words[0], 16))
+            return '-', [], False
+        if kind == 'rcre':   # a resource made by the archive factory (0x006892D0) and created (0x0023288C) from the
+            # bytes given ('-': none; 'null': no archive at all), copied into the task's heap; with h, created in the
+            # task's heap; with k, the heap then filled to leave k bytes (as 'rfill')
+            obj = o.u32(LAYOUT)
+            data = b'' if words[0] in ('-', 'null') else bytes.fromhex(words[0])
+            heap = self.heap if int(words[1], 16) else 0
+            got = 0
+            if words[0] != 'null':
+                got, _ = self._in_heap(lambda: o.call(0x0010BA78, [len(data) or 1]))
+                o.o.write(got, data)
+            if len(words) > 2:
+                room, k = o.call(0x0058035C, [self.heap, 4]), int(words[2], 16)
+                if room > k:
+                    o.call(NEW_IN, [room - k, self.heap, 4])
+
+            def make():
+                r = o.call(NEW_ARCHIVE, [obj + 0x120, self.heap, 0x80])
+                if r:
+                    o.call(CREATE_ARCHIVE, [r, got, len(data), heap], budget=PREPARE_BUDGET)
+                return r
+
+            r, made = self._in_heap(make)
+            self.made_archive = r
+            o.bl = block_compare.blocks_line(o.o, self.watch, made)
+            return '%x' % r, [], False
         if kind == 'rlytn':
             names = ''.join(o.cstr(o.u32(ARCHIVE_NAMES + 8 * i + 4)) + ',' for i in range(17))
             return names + ''.join('%x,' % o.u32(LAYOUT + 8 + 4 * i) for i in range(4)), [], False

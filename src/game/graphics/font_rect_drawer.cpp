@@ -24,7 +24,14 @@ void setAllocators(Allocator* first, Allocator* second) {
 void* allocate(uint32_t size, uint32_t alignment) {
     if (!gAllocators[1])
         originalFaults(0x00404488, "no font allocator: its vtable read through null");
-    return gAllocators[1]->alloc(size, alignment & 0xFF);
+    return gAllocators[1]->alloc(size, alignment & 0xFF, size);
+}
+
+// 0x00404138. FIX (A): with no allocator the original calls through null.
+void* allocateFirst(uint32_t size, uint32_t alignment, std::size_t hostSize) {
+    if (!gAllocators[0])
+        originalFaults(0x00404148, "no font allocator: its vtable read through null");
+    return gAllocators[0]->alloc(size, alignment & 0xFF, hostSize);
 }
 
 void CommandBuffer::setUp(uint8_t* start, uint32_t start3ds, uint32_t size_, uint8_t m0C_, const uint8_t* blockEnd_) {

@@ -1715,8 +1715,9 @@ Lyt_Collect, Lyt_Common, Lyt_Dark, Lyt_Demo, Lyt_Dungeon, Lyt_Ending, Lyt_Field,
 Lyt_Versus, Lyt_Obaba, Lyt_PowerUp, Lyt_Rental, Lyt_Stadium and an empty one). An empty name takes Lyt_Common's slot.
 Otherwise "<name>.arc" is loaded from "/Archive" with the singleton's factory, aligned to 0x80, in the heap given (or
 the current one), its resource kept in the slot, the resource's part at +0xB4 in the ring's entries, and the index
-put at the ring's end while it has room. The factory's resource (`0x006892D0`, 0x9744 bytes) is F2's: until then the
-load stops there, and the tail after it is ported but reached by no test.
+put at the ring's end while it has room. The factory's resource (`0x006892D0`, 0x9744 bytes) is F2's (below). The
+ring's entry is the resource's address plus 0xB4, added whatever the load gave: a load that made nothing leaves the
+word 0xB4.
 
 The drawer's commands keep two quirks of the original's stack: the output map's arrays sit next to each other in the
 frame, so an output of kind 8 to 0xF marks a register used (counted in the outputs), and an output in register 8
@@ -1726,6 +1727,51 @@ The test is startup_layout (tests/differential/test_layout_setup.py), with the o
 'rlytn' (tests/objects/startup_render.py; our side render_ops.cpp and layout_image.h). The harness runs `0x005A123C`
 at its reset. The game's own shader file is compared through the set-up; the drawer is also built from shader files
 the test makes ('rshb'), drawing every count and output kind the commands tell apart.
+
+## Start-up F2 (ALBW-280): the layout archive resource
+
+The layout singleton's factory (+0x120) makes one resource per archive (`0x006892D0`): a 0x9744-byte block, cleared,
+holding a named resource (sead's, its name at +0x24) and, at +0xB4, the archive's accessor (src/game/layout/):
+
+- +0xB4 to +0x130, the accessor's base (`0x003FF260`; NintendoWare's ArcResourceAccessor): its own SARC reader at +0x04
+  (`0x003FDD44`, 0x1C bytes; arc_extractor.cpp), the archive, a list of the fonts it knows by name, a second list
+  nothing here adds to, and the root folder (64 bytes).
+- +0x130, a tree of the textures it has loaded, by name (sead's FixedStrTreeMap, src/game/sead/str_tree_map.h, the
+  one the message manager uses with smaller keys): 384 nodes of 0x64 bytes from +0x144, keys of up to 64 characters.
+
+Its create (`0x0023288C`, the resource's slot +0x18) runs in the load's heap when one is given and:
+
+1. Attaches the accessor to the file's bytes with the root "." (`0x003FF1AC`: the reader's set-up, `0x003FD9B4`,
+   checks the SARC header, a little-endian byte-order mark, version 0x100, the SFAT and SFNT headers and that the
+   names end before the data; refused, the accessor keeps no archive).
+2. Registers the font holder's two fonts by their names (`0x003FDE0C`, `0x003FDE18`: a 0x90-byte link from the font
+   allocator, `0x00404138`, put first in the list).
+3. Walks every file of the archive with a second reader on its stack (`0x003FDC34`: an entry with no name is named by
+   its hash in hexadecimal), and for each whose name holds "timg" anywhere adds a texture named by what follows its
+   first five characters (`0x0026E810`): a 4-byte holder and a 0x14-byte texture info from the current heap, the
+   texture "timg/<name>" loaded into the info (`0x003FE0B8` over `0x003FF0D8`, which finds the file by its hash,
+   `0x003FDB08`, and its bytes, `0x003FD944`; `0x003FD738` reads the BFLIM's header at its end, walks its blocks,
+   `0x003E6680`, for the last "imag" block, flushes the file for the GPU and keeps its size, format and physical
+   address), then the info put in the tree under the name. With the tree full, a node of that name only takes the
+   new info; a name already in the tree takes a fresh node and the old one goes back to the free list (its slot
+   +0x08, `0x00687568`).
+
+Lyt_Common holds 156 files: 90 textures, 53 animations and 13 layouts, so its tree has 90 nodes.
+
+Quirks kept: the search compares a name's place in the names table plus its word number, not its byte offset, with
+the data's start; a name whose hash is found but whose name is not, in the last entries of that hash, gives the
+entry count rather than "not found", and the count then finds no file; the file count the walk reads is the SFAT's,
+even when the reader refused the archive. The original's strcmp and strncmp (`0x0010FBAC`, `0x0011629C`) return
+values whose size depends on their pointers' alignment; every caller here tests them only against 0, so the host's
+answer them, as the host's vsnprintf answers the C runtime's (`0x0010013C` and the 14 functions under it). sead's
+type check the load runs on the resource (`0x00520B98`) is C++'s dynamic_cast.
+
+The test is startup_layout_archive (tests/differential/test_layout_setup.py): Lyt_Common and Lyt_Boot from the dump;
+the whole set-up; textures added by name to Lyt_Common's tree, full and not ('rtex', 'rtmax'); and archives and
+textures the test makes ('rcre': every check of the reader's set-up, names of one hash, unnamed entries, every
+texture format, blocks before and after the image's, files that end inside their blocks, and the heap without room
+for the resource, the fonts, a holder or an info). Every byte of the resource, its font links and its textures'
+holders and infos is compared.
 
 ## Start-up E (ALBW-273)
 

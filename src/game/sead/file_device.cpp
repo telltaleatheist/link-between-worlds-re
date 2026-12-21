@@ -357,6 +357,7 @@ void romPath(char16_t (&out)[256], const SafeString& path) {
     put(":/");
     put(path.cstr());
     out[n] = 0;
+    out[255] = 0;   // 0x00691BE8: the wide string's last unit made 0
 }
 
 // 0x00499AF0: the folder at the path opened (0x003C8AF8).

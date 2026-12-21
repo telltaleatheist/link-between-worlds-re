@@ -5,6 +5,7 @@
 
 #include <cstdint>
 
+#include "game/layout/resource_accessor.h"
 #include "game/message/msg_mgr.h"
 
 namespace objtest {
@@ -19,6 +20,10 @@ struct StrTreeNodeVtable<albw::FlowEntries> {   // the message manager's flow ch
 template <>
 struct StrTreeNodeVtable<albw::MessageTexts> {   // the message manager's message files
     static constexpr uint32_t kWord = 0x006F4F48;
+};
+template <>
+struct StrTreeNodeVtable<nw::lyt::LayoutResourceAccessor::Textures> {   // a layout archive's textures
+    static constexpr uint32_t kWord = 0x006F4F84;
 };
 
 }  // namespace objtest

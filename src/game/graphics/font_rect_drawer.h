@@ -5,17 +5,19 @@
 #ifndef ALBW_GAME_GRAPHICS_FONT_RECT_DRAWER_H
 #define ALBW_GAME_GRAPHICS_FONT_RECT_DRAWER_H
 
+#include <cstddef>
 #include <cstdint>
 
 namespace albw {
 namespace font {
 
 // The allocator interface the layout system's font code takes its blocks from (vtable 0x006F8128 for the singleton's
-// own): slot +0x08 a block, slot +0x0C one given back.
+// own): slot +0x08 a block, slot +0x0C one given back. `hostSize` is ours: the bytes our object in the block needs,
+// as the heap's own calls take it.
 class Allocator {
 public:
     virtual ~Allocator() = default;
-    virtual void* alloc(uint32_t size, uint32_t alignment) = 0;
+    virtual void* alloc(uint32_t size, uint32_t alignment, std::size_t hostSize) = 0;
     virtual void free(void* block) = 0;
 };
 
@@ -24,6 +26,8 @@ void setAllocators(Allocator* first, Allocator* second);
 extern Allocator* gAllocators[2];   // 0x00714C80, 0x00714C84
 // 0x00404478: a block of `size` from the second allocator, aligned to `alignment`'s low byte.
 void* allocate(uint32_t size, uint32_t alignment);
+// 0x00404138: the same from the first allocator, for an object of ours of `hostSize` bytes.
+void* allocateFirst(uint32_t size, uint32_t alignment, std::size_t hostSize);
 
 // A buffer commands are appended to (0x10 bytes, 0x003E6A90 clears one): where it starts, how much is used, its size
 // rounded down to 8, and a byte the set-up (0x003E6A30) is given.
