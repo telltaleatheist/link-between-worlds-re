@@ -22,7 +22,7 @@ block Act Actor 3
 set Act.0 m2CC 51
 set Act.1 m2CC 52
 set Act.2 m2CC 53
-block L Raw 4
+block L Ptr 5
 block Prof Raw
 block Hand Mtx34
 set Hand m 1,2,3,4.5,5,6,7,-2.25,9,10,11,3.5

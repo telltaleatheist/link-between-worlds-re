@@ -271,7 +271,7 @@ bool throwBoomerang(StateMachineHost& host, Player* player, uint32_t angle) {
         if (at != ends->end) {
             do {
                 ++count;
-                at = host.call5841A8(0x37, static_cast<const uint8_t*>(at) + 4);
+                at = host.call5841A8(0x37, static_cast<FoundActor* const*>(at) + 1);   // the next slot (4 bytes on)
             } while (at != ends->end);
             if (count >= 3)
                 return false;
