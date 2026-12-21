@@ -118,7 +118,7 @@ import startup_sound
 
 OPS = ('rtask', 'rprep', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
-       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlblend')
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn')
 SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
 TAIL, TAIL_END = 0x00133378, 0x001333EC
 CFG_INIT, CFG_READ, CFG_END = 0x0010140C, 0x00108630, 0x001024E0
@@ -133,6 +133,9 @@ MAKE_MGR, MAKE_HOLDER, RESET_HOLDER = 0x00504C5C, 0x002330F8, 0x00232CA8
 LOAD_DEFAULTS = 0x00505094
 CAMERAS, MAKE_CAMERAS = 0x0070B9E8, 0x0050450C
 SHADERS, MAKE_SHADERS = 0x0070BA08, 0x002C2574
+LAYOUT, MAKE_LAYOUT, SET_UP_LAYOUT, LOAD_ARCHIVE = 0x0070B898, 0x00503BE4, 0x00503A8C, 0x00503CA4
+LAYOUT_LOAD_CALL, FONT_ALLOCATORS, RESOURCE_MGR = 0x00503B90, 0x00714C80, 0x007153D0
+SET_UP_DRAWER, ARCHIVE_NAMES = 0x003FDFF4, 0x0074F5C0
 ACTOR_NAMES_INIT, ACTOR_NAMES, ACTOR_MODELS = 0x005D0FF8, 0x00729028, 0x00707C80
 ACTOR_GROUPS, ACTOR_COUNTS = 0x00693A60, 0x00693CE0
 SHADOWS, MAKE_SHADOWS = 0x0070BCD0, 0x001B8DCC
@@ -192,6 +195,8 @@ UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
 # through (RenderOps.direct).
 STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B880,
          0x0050450C, 0x00232F40,
+         # the layout archives' factory's resource (0x006892D0, its newResource_; ALBW-280)
+         0x006892D0,
          # the lights' state handlers not ported (light_ctrl.cpp)
          0x0026F4D8, 0x0026F81C, 0x0026F550, 0x0026F788, 0x0026FCC0, 0x0026F8D0, 0x0026F67C, 0x0026F8A4,
          0x0026F654]
@@ -559,6 +564,51 @@ class RenderOps:
                     p = o.u32(PROFILES + 4 * i)
                     parts.append('%d:%s;' % (i, ','.join('%x' % o.u32(p + 0x1C8 + 4 * k) for k in range(n))))
             return ''.join(parts), [], False
+        if kind == 'rlyo':
+            got, _ = self._in_heap(lambda: o.call(MAKE_LAYOUT, [0]))
+            return '%x' % got, [], False
+        if kind == 'rlyt':
+            from unicorn import UC_HOOK_CODE
+            obj, mgr = o.u32(LAYOUT), o.u32(RESOURCE_MGR)
+            last = o.u32(mgr + 0x10)
+            cut = []
+            if int(words[0], 16):
+                def skip(uc, pc, size, user):
+                    uc.reg_write(o.A.UC_ARM_REG_PC, LAYOUT_LOAD_CALL + 4)
+                cut.append(o.uc.hook_add(UC_HOOK_CODE, skip, None, LAYOUT_LOAD_CALL, LAYOUT_LOAD_CALL))
+            try:
+                _, made = self._in_heap(lambda: o.call(SET_UP_LAYOUT, [obj], budget=PREPARE_BUDGET))
+            finally:
+                for h in cut:
+                    o.uc.hook_del(h)
+            block = o.u32(obj + 0xF0)
+            pieces = [(obj, 0x170), (mgr + 0x10, 0xC)] + [p for p in made if p[0] == block]
+            if last != obj + 0x130:   # its own node (a second set-up) is the singleton's
+                pieces.append((last, 8) if last != mgr + 0x10 else (mgr + 0x10, 0xC))
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
+                                        self._whole([(FONT_ALLOCATORS, 8)])) if x)
+            return '-', [], False
+        if kind == 'rarc':
+            obj = o.u32(LAYOUT)
+            heap = self.heap if int(words[1], 16) else 0
+            self._in_heap(lambda: o.call(LOAD_ARCHIVE, [obj, int(words[0], 16), heap], budget=PREPARE_BUDGET))
+            o.bl = block_compare.blocks_line(o.o, self.watch, [(obj, 0x170)])
+            return '-', [], False
+        if kind == 'rshb':   # the bytes as given, in a block of the task's heap (0x0010BA78), then 0x003FDFF4 again
+            obj = o.u32(LAYOUT)
+            data = bytes.fromhex(words[0])
+            got, _ = self._in_heap(lambda: o.call(0x0010BA78, [len(data)]))
+            o.o.write(got, data)
+            o.o.write(obj + 0xF0 + 0x28, b'\0')
+            o.o.write(obj + 0xF0 + 0x2C, b'\0')
+            _, made = self._in_heap(lambda: o.call(SET_UP_DRAWER, [obj + 0xF0, got, len(data)],
+                                                   budget=PREPARE_BUDGET))
+            block = o.u32(obj + 0xF0)
+            o.bl = block_compare.blocks_line(o.o, self.watch, [(obj, 0x170)] + [p for p in made if p[0] == block])
+            return '%x' % got, [], False
+        if kind == 'rlytn':
+            names = ''.join(o.cstr(o.u32(ARCHIVE_NAMES + 8 * i + 4)) + ',' for i in range(17))
+            return names + ''.join('%x,' % o.u32(LAYOUT + 8 + 4 * i) for i in range(4)), [], False
         if kind == 'rshd':
             had = o.u32(SHADERS)
             got, made = self._in_heap(lambda: o.call(MAKE_SHADERS, [0], budget=PREPARE_BUDGET))

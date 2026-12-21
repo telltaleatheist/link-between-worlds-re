@@ -1686,3 +1686,44 @@ startup_world_singletons, wall-clock, with only the cases changed:
 So about 51 s is the run's own cost before any case (what it is made of is not checked). A case of the render set-up
 costs about 14 s, mounting the default files and ActorCommon.szs about 11 s more, and the 81 loads about 2.6 s more.
 Cases that run the whole prepare or go through the door need no limit on this account.
+
+## Start-up F1 (ALBW-274): the layout singleton's set-up
+
+The survey's row F named `0x00503A8C` "the World resource from the boot record". It followed direct calls only: read
+with its indirect calls and run in the original, `0x00503A8C` is the set-up of start-up E's singleton at `0x0070B898`,
+the layout system's archives (src/game/common/object_0070b898.cpp), and the "World" in it is only the archive name of
+the one file it loads. The story was cut in three on 2026-12-21: F1 (this), F2 (ALBW-280: the archive factory's
+resource, `0x006892D0` and its create `0x0023288C`) and F3 (ALBW-281: `0x0012DF9C` and the game-UI object).
+
+What `0x00503A8C` does, in order:
+
+- Registers the singleton's factory (+0x120) with the resource manager for ".arc" files (`0x0048B8B8`, sead's
+  `ResourceMgr::registerFactory`: the extension copied, the factory moved to the end of the list, leaving the list it
+  was in first).
+- Gives the font code its allocator: the singleton's +0x16C (vtable `0x006F8128`, slot +0x08 `0x0058FAA0`, a block of
+  the current heap) goes to both `0x00714C80` and `0x00714C84` (`0x003FD6D8`, `0x00404350`).
+- Loads World/Shader/nwfont2_RectDrawerShader.shbin through the boot records (`0x001E1EDC`; slot 7, +0x36 0xC, +0x37
+  and +0x38 1, so a new resource each time) and builds the font rectangle drawer at +0xF0 from it (`0x003FDFF4`,
+  font_rect_drawer.cpp): one block from the font allocator (`0x00404478`) as large as `0x0041F33C` says, holding the
+  GPU commands that load the shader (its code and operand descriptors in groups of 0x80, its constants, the vertex
+  buffer's place, the entry point and the output map; `0x004205A4`), a 0x28-byte tail, and the vertices of 23
+  rectangles of two triangles (0x8A0 bytes, flushed for the GPU). The drawer is built once: a second set-up skips it.
+- Clears the 17 archive slots (+0x10) and asks for archive 2, Lyt_Common (`0x00503CA4`).
+
+`0x00503CA4` (archive `i`) takes the name from the 17 at `0x0074F5C0` (`0x005A123C` makes them: Lyt_Boot,
+Lyt_Collect, Lyt_Common, Lyt_Dark, Lyt_Demo, Lyt_Dungeon, Lyt_Ending, Lyt_Field, Lyt_Game, Lyt_Light, Lyt_Menu,
+Lyt_Versus, Lyt_Obaba, Lyt_PowerUp, Lyt_Rental, Lyt_Stadium and an empty one). An empty name takes Lyt_Common's slot.
+Otherwise "<name>.arc" is loaded from "/Archive" with the singleton's factory, aligned to 0x80, in the heap given (or
+the current one), its resource kept in the slot, the resource's part at +0xB4 in the ring's entries, and the index
+put at the ring's end while it has room. The factory's resource (`0x006892D0`, 0x9744 bytes) is F2's: until then the
+load stops there, and the tail after it is ported but reached by no test.
+
+The drawer's commands keep two quirks of the original's stack: the output map's arrays sit next to each other in the
+frame, so an output of kind 8 to 0xF marks a register used (counted in the outputs), and an output in register 8
+writes the first kinds' masks. A constant is packed as four 24-bit floats whatever its kind.
+
+The test is startup_layout (tests/differential/test_layout_setup.py), with the ops 'rlyo', 'rlyt', 'rarc', 'rshb' and
+'rlytn' (tests/objects/startup_render.py; our side render_ops.cpp and layout_image.h). The harness runs `0x005A123C`
+at its reset. The game's own shader file is compared through the set-up; the drawer is also built from shader files
+the test makes ('rshb'), drawing every count and output kind the commands tell apart.
+

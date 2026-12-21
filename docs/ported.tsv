@@ -4197,3 +4197,20 @@ address	status	ported_where	reaching_tests	story	note
 002FF488	full	src/game/graphics/light_ctrl.cpp albw::display::LightInstance::LightInstance	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop	ALBW-270	decompiled by hand from the machine code (docs/render-task.md, "The two lights"); against the original in Unicorn after main and the run (startup_lights)
 003FD1EC	full	src/game/graphics/bch_file.cpp albw::display::bindLightLuts	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop	ALBW-270	decompiled by hand from the machine code (docs/render-task.md, "The two lights"); against the original in Unicorn after main and the run (startup_lights)
 00660BA4	partial	src/game/common/state_mgr.h albw::StateMgr::changeState (the light's)	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop	ALBW-270	ported whole as the template; checked only from no state to state 0 with its enter handler: the exit call and the timeline (0x0010BEB4, not ported) are not reached
+00503A8C	full	src/game/common/object_0070b898.cpp albw::Object70B898::setUp	startup_layout	ALBW-274	
+00503CA4	full	src/game/common/object_0070b898.cpp albw::Object70B898::loadArchive	startup_layout	ALBW-274	the tail after the load (slot, ring) is reached by no test until ALBW-280: the load stops in 0x006892D0
+0048B8B8	full	src/game/sead/resource_mgr.cpp sead::ResourceMgr::registerFactory	startup_layout	ALBW-274	the same code 0x0010D3F0 inlines
+003FD6D8	full	src/game/graphics/font_rect_drawer.cpp albw::font::setAllocators	startup_layout	ALBW-274	
+00404350	full	src/game/graphics/font_rect_drawer.cpp albw::font::setAllocators (the first)	startup_layout	ALBW-274	
+003FDFF4	full	src/game/graphics/font_rect_drawer.cpp albw::font::RectDrawer::setUp	startup_layout	ALBW-274	
+0041F33C	full	src/game/graphics/font_rect_drawer.cpp albw::font::RectDrawer::blockSize	startup_layout	ALBW-274	
+00404478	full	src/game/graphics/font_rect_drawer.cpp albw::font::allocate	startup_layout	ALBW-274	
+0058FAA0	full	src/game/common/object_0070b898.cpp albw::Allocator0070B898::alloc	startup_layout	ALBW-274	falls into 0x0058FAAC
+00420574	full	src/game/graphics/font_rect_drawer.cpp albw::font::RectDrawer::build	startup_layout	ALBW-274	
+004205A4	full	src/game/graphics/font_rect_drawer.cpp albw::font::RectDrawer::buildCommands	startup_layout	ALBW-274	
+003E6A30	full	src/game/graphics/font_rect_drawer.cpp albw::font::CommandBuffer::setUp	startup_layout	ALBW-274	
+003E6A04	full	src/game/graphics/font_rect_drawer.cpp albw::font::CommandBuffer::append	startup_layout	ALBW-274	
+003E6A5C	full	src/game/graphics/font_rect_drawer.cpp albw::font::CommandBuffer::align	startup_layout	ALBW-274	
+00689578	full	src/game/sead/safe_string.h sead::FormatFixedSafeString<128>	startup_layout	ALBW-274	the formatting constructor at N = 128
+00111A20	full	src/game/sead/safe_string.h sead::FormatFixedSafeString::vformat	startup_layout	ALBW-274	the C runtime's vsnprintf is the host's (FIX (A))
+005A123C	full	src/game/common/object_0070b898.cpp albw::kLayoutArchives, Object70B898::sWords8A0, sWords8A8	startup_layout	ALBW-274	a static initializer: the names and words as data; its destructor's registration (0x005902C0) is not needed

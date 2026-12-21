@@ -3,13 +3,36 @@
 
 #include <new>
 
+#include "game/app/resource_root.h"
 #include "game/common/not_ported.h"
 #include "game/sead/heap.h"
+#include "game/sead/safe_string.h"
 
 namespace albw {
 
 Object70B898* Object70B898::sInstance;
 sead::SingletonDisposer<Object70B898>* Object70B898::sSingletonDisposer_;
+int32_t Object70B898::sWords8A0[2] = {-1, -1};
+uint32_t Object70B898::sWords8A8[2] = {0, 0};
+void (*Object70B898::sLoadArchive)(Object70B898&, int32_t, sead::Heap*) = [](Object70B898& o, int32_t i,
+                                                                            sead::Heap* heap) {
+    o.loadArchive(i, heap);
+};
+
+const char* const kLayoutArchives[17] = {"Lyt_Boot",   "Lyt_Collect", "Lyt_Common",  "Lyt_Dark",   "Lyt_Demo",
+                                         "Lyt_Dungeon", "Lyt_Ending",  "Lyt_Field",   "Lyt_Game",   "Lyt_Light",
+                                         "Lyt_Menu",    "Lyt_Versus",  "Lyt_Obaba",   "Lyt_PowerUp", "Lyt_Rental",
+                                         "Lyt_Stadium", ""};
+
+namespace {
+
+constexpr const char* kArc = "arc";                                              // 0x00503B9C
+constexpr const char* kShaderPath = "Shader/nwfont2_RectDrawerShader.shbin";   // 0x00503BB0
+constexpr const char* kWorld = "World";                                          // 0x0069C62C
+constexpr const char* kArchive = "/Archive";                                     // 0x00503E3C
+constexpr const char* kArcFormat = "%s.arc";                                     // 0x00503E48
+
+}  // namespace
 
 // 0x00503BE4
 Object70B898* Object70B898::createInstance(sead::Heap* heap) {
@@ -32,7 +55,7 @@ void Object70B898::deleteSingleton_() { notPorted(0x00503C48); }
 // 0x003FE194 (the base's vtable), then 0x00503E60 to 0x00503EC0. The ring's buffer is set only when its address is not
 // 0 (sead's RingBuffer::setBuffer, inlined); it never is.
 Ring0070B898::Ring0070B898() : ringBuffer(ring), ringSize(kEntries) {
-    for (void*& e : entries)
+    for (sead::NamedResource*& e : entries)
         e = nullptr;
 }
 
@@ -46,5 +69,80 @@ sead::LoadedResource* Factory0070B898::newResource_(sead::Heap*, int32_t) {
 // joins the heap holding it; its extension empty) and the interface at +0x16C.
 Object70B898::Object70B898(sead::Heap* disposerHeap, uint32_t address3ds)
     : singletonDisposer(disposerHeap, address3ds), factory(address3ds + 0x120) {}
+
+// 0x00503A8C
+void Object70B898::setUp() {
+    if (!sead::ResourceMgr::sInstance)   // FIX (A)
+        originalFaults(0x0048B8CC, "no resource manager: the factory registered with null");
+    sead::ResourceMgr::sInstance->registerFactory(&factory, sead::SafeString(kArc));   // 0x0048B8B8
+    font::setAllocators(&allocator, &allocator);                                       // 0x003FD6D8
+
+    sead::ResourceLoadArg arg;
+    arg.path = sead::SafeString(kShaderPath);
+    arg.alignment = 0x20;
+    arg.archiveName = sead::SafeString(kWorld);
+    arg.b34 = 7;
+    arg.b35 = 0;
+    arg.b36 = 0xC;
+    arg.b37 = 1;
+    arg.b38 = 1;
+    if (!ResourceRoot::sInstance)   // FIX (A)
+        originalFaults(0x001E1F8C, "no resource root: its load reads its slot through null");
+    const sead::NamedResource* const file = ResourceRoot::sInstance->load(arg);   // 0x001E1EDC
+    if (!file)   // FIX (A)
+        originalFaults(0x00503B48, "no font drawer shader: its bytes read through null");
+    rectDrawer.setUp(file->data, file->dataSize);   // 0x003FDFF4
+
+    for (sead::NamedResource*& a : archives)
+        a = nullptr;
+    sLoadArchive(*this, 2, nullptr);   // 0x00503CA4
+}
+
+// 0x00503CA4. FIX (A): an index past the 17 names reads past their table (the next words are 0: the original reads its
+// name through null).
+void Object70B898::loadArchive(int32_t index, sead::Heap* heap) {
+    if (uint32_t(index) >= Ring0070B898::kEntries)
+        originalFaults(0x00503CC4, "a layout archive past the 17 names: its name read through null");
+    sead::NamedResource*& slot = archives[index];
+    const char* const name = kLayoutArchives[index];
+    if (name[0] == 0) {
+        slot = archives[2];
+        return;
+    }
+    sead::ResourceLoadArg arg;
+    const sead::FormatFixedSafeString<128> path(kArcFormat, name);   // 0x00689578
+    arg.path = sead::SafeString(path.cstr());
+    arg.alignment = 0x80;
+    arg.loadAlignment = 0x80;
+    arg.factory = &factory;
+    arg.archiveName = sead::SafeString(kArchive);
+    arg.b34 = 7;
+    arg.b35 = 0xFF;
+    arg.b36 = 0xC;
+    arg.b37 = 1;
+    arg.b38 = 1;
+    if (heap) {
+        arg.heap = heap;
+        arg.heap2 = heap;
+    }
+    if (!ResourceRoot::sInstance)   // FIX (A)
+        originalFaults(0x001E1F8C, "no resource root: its load reads its slot through null");
+    slot = ResourceRoot::sInstance->load(arg);   // 0x001E1EDC
+    ring.entries[index] = slot;
+    if (ring.ringCount < ring.ringSize) {
+        int32_t at = ring.ringCount + ring.ringHead;
+        ++ring.ringCount;
+        if (at >= ring.ringSize)
+            at -= ring.ringSize;
+        ring.ringBuffer[at] = index;
+    }
+}
+
+// 0x0058FAA0, falling into 0x0058FAAC
+void* Allocator0070B898::alloc(uint32_t size, uint32_t alignment) {
+    return sead::tryAllocFromCurrentHeap(size, int32_t(alignment), size);
+}
+
+void Allocator0070B898::free(void*) { notPorted(0x00503BDC); }
 
 }  // namespace albw

@@ -1,13 +1,15 @@
-// The 0x170-byte singleton the render task's prepare makes at 0x0070B898 (0x00503BE4, constructor 0x00503E54), which
-// 0x00503A8C is given next (docs/startup-world.md, "Start-up E"). What its parts are for is read from their vtables'
-// code: a ring of up to 17 entries naming objects in a table of 17 (each asked in turn by three slots, 0x00359344,
-// 0x003593D4 and 0x003592C4), a pair of small records, a resource factory and an allocator's interface. The binary has
-// no type names; these names are ours.
+// The 0x170-byte singleton the render task's prepare makes at 0x0070B898 (0x00503BE4, constructor 0x00503E54) and sets
+// up next (0x00503A8C; docs/startup-world.md, "Start-up E" and "Start-up F1"): the layout system's archives. What its
+// parts are for is read from their code: the 17 layout archives' resources (Lyt_Boot.arc to Lyt_Stadium.arc), a ring
+// of up to 17 entries naming them (each asked in turn by three slots, 0x00359344, 0x003593D4 and 0x003592C4), the font
+// rectangle drawer, the factory the archives are made by and the allocator the font code takes its blocks from. The
+// binary has no type names; these names are ours.
 #ifndef ALBW_GAME_COMMON_OBJECT_0070B898_H
 #define ALBW_GAME_COMMON_OBJECT_0070B898_H
 
 #include <cstdint>
 
+#include "game/graphics/font_rect_drawer.h"
 #include "game/sead/resource_mgr.h"
 #include "game/sead/singleton.h"
 
@@ -29,20 +31,9 @@ struct Ring0070B898 {
     int32_t ringHead = 0;     // +0x0C
     int32_t ringCount = 0;    // +0x10
     int32_t ring[kEntries];   // +0x14: left as the heap's memory was
-    void* entries[kEntries];  // +0x58: what the ring's indices name, all null
-};
-
-// A pair of records (0x003E6A90: three words and a byte, cleared) as 0x003FE044 makes it, at +0xF0.
-struct Pair0070B898 {
-    struct Record {
-        uint32_t words[3] = {};   // +0x00
-        uint8_t m0C = 0;          // +0x0C
-    };
-    uint32_t m00 = 0;      // +0x00
-    Record records[2];     // +0x04, +0x14
-    uint8_t m28 = 0;       // +0x28
-    uint8_t m29 = 0;       // +0x29
-    uint8_t m2C = 0;       // +0x2C
+    // +0x58: what the ring's indices name, all null when made: each the part at +0xB4 of an archive's resource, kept
+    // here as the resource (a null resource's is the word 0xB4).
+    sead::NamedResource* entries[kEntries];
 };
 
 // The resource factory at +0x120 (vtable 0x006F6E94): not in the resource manager's list when made. Its slot +0x1C
@@ -53,11 +44,17 @@ public:
     sead::LoadedResource* newResource_(sead::Heap* heap, int32_t alignment) override;
 };
 
-// The interface at +0x16C (vtable 0x006F8128): its slot +0x08 is 0x0058FAA0 (a block from a heap), +0x0C 0x00503BDC
-// (a block given back, 0x0058FA5C).
-struct Allocator0070B898 {
-    virtual ~Allocator0070B898() = default;
+// The allocator at +0x16C (vtable 0x006F8128) the set-up gives the font code.
+struct Allocator0070B898 : font::Allocator {
+    // 0x0058FAA0: a block from the current heap (0x0058FAAC); null with no room.
+    void* alloc(uint32_t size, uint32_t alignment) override;
+    // 0x00503BDC: given back (0x0058FA5C); not ported.
+    void free(void* block) override;
 };
+
+// The 17 layout archives' names (sead::SafeStrings at 0x0074F5C0, 8 bytes apart, made by the static initializer
+// 0x005A123C): "Lyt_Boot" to "Lyt_Stadium", the last empty.
+extern const char* const kLayoutArchives[17];
 
 class Object70B898 {
 public:
@@ -74,10 +71,24 @@ public:
     // 0x00503E54, after the disposer.
     Object70B898(sead::Heap* disposerHeap, uint32_t address3ds);
 
+    // 0x00503A8C: the factory registered for ".arc" files, the allocator given to the font code, the font drawer built
+    // from World/Shader/nwfont2_RectDrawerShader.shbin, the archives' slots cleared, then Lyt_Common asked for.
+    void setUp();
+    // 0x00503CA4: archive `index` (Lyt_<name>.arc under "/Archive") loaded with the factory, in `heap` when given, and
+    // put in the ring; an empty name takes Lyt_Common's resource.
+    void loadArchive(int32_t index, sead::Heap* heap);
+    // What setUp calls for Lyt_Common (loadArchive): the tests cut it.
+    static void (*sLoadArchive)(Object70B898&, int32_t, sead::Heap*);
+
+    // Set by 0x005A123C next to the singleton's words (0x0070B8A0: -1 twice; 0x0070B8A8: 0 twice); their readers are
+    // not traced.
+    static int32_t sWords8A0[2];
+    static uint32_t sWords8A8[2];
+
     sead::SingletonDisposer<Object70B898> singletonDisposer;   // +0x000
-    uint8_t m010[0x44];   // +0x010 to +0x053: not traced; 0x00503A8C fills them, the constructor leaves them
+    sead::NamedResource* archives[Ring0070B898::kEntries] = {};   // +0x010: left by the constructor, cleared by setUp
     Ring0070B898 ring;                                         // +0x054
-    Pair0070B898 pair;                                         // +0x0F0
+    font::RectDrawer rectDrawer;                               // +0x0F0
     Factory0070B898 factory;                                   // +0x120
     Allocator0070B898 allocator;                               // +0x16C
 };

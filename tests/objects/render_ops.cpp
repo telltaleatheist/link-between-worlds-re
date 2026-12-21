@@ -24,6 +24,9 @@
 #include "game/common/object_0070bb18.h"
 #include "game/graphics/light_buffers.h"
 #include "light_image.h"
+#include "layout_image.h"
+#include "game/common/object_0070b898.h"
+#include "game/graphics/font_rect_drawer.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/framework.h"
 #include "game/sead/method_tree.h"
@@ -115,7 +118,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     static const char* const kOps[] = {"rtask", "rprep", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
-                                       "rlword", "rlbyte", "rlname", "rlredo", "rlblend"};
+                                       "rlword", "rlbyte", "rlname", "rlredo", "rlblend",
+                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -545,6 +549,74 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         h.bindings = bind;
         uint8_t* const t = const_cast<uint8_t*>(bchBytes(h, to, 4, 0));
         std::memcpy(t, bchBytes(h, from, 4, 0), 4);
+        return true;
+    }
+    if (op == "rlyo") {   // the layout singleton made (0x00503BE4 with no heap), the task's heap current
+        sead::ScopedCurrentHeapSetter current(gHeap);
+        answer = hex(addr(albw::Object70B898::createInstance(nullptr)));
+        return true;
+    }
+    if (op == "rlyt") {   // its set-up (0x00503A8C), the task's heap current; with c, its archive load cut
+        albw::Object70B898* const o = albw::Object70B898::sInstance;
+        sead::ResourceMgr* const mgr = sead::ResourceMgr::sInstance;
+        const sead::ListNode* const last = mgr->factories.startEnd.prev;
+        const bool drawer = !o->rectDrawer.setUpDone;
+        auto* const keep = albw::Object70B898::sLoadArchive;
+        if (x(0))
+            albw::Object70B898::sLoadArchive = [](albw::Object70B898&, int32_t, sead::Heap*) {};
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            o->setUp();
+        }
+        albw::Object70B898::sLoadArchive = keep;
+        BlockImage image;
+        layout_image::setUp(image, *o, *mgr, last, drawer);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rarc") {   // archive i loaded (0x00503CA4), in the task's heap with h, else none
+        albw::Object70B898* const o = albw::Object70B898::sInstance;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            o->loadArchive(int32_t(x(0)), x(1) ? gHeap : nullptr);
+        }
+        BlockImage image;
+        image.block(o).u32(0x10 + 4 * x(0), o->archives[x(0)] ? sead::Heap::address3ds(o->archives[x(0)]) : 0);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rshb") {   // the font drawer set up again (0x003FDFF4) from the bytes given, copied into the task's heap
+        albw::Object70B898* const o = albw::Object70B898::sInstance;
+        std::vector<uint8_t> bytes;
+        for (size_t i = 0; i + 1 < words[0].size(); i += 2)
+            bytes.push_back(uint8_t(std::stoul(words[0].substr(i, 2), nullptr, 16)));
+        const uint32_t n = uint32_t(bytes.size());
+        uint8_t* file;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            file = static_cast<uint8_t*>(sead::allocFromCurrentHeap(n, n));
+        }
+        std::memcpy(file, bytes.data(), n);
+        o->rectDrawer.built = 0;
+        o->rectDrawer.setUpDone = 0;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            o->rectDrawer.setUp(file, n);
+        }
+        answer = hex(addr(file));
+        BlockImage image;
+        layout_image::rectDrawer(image, image.block(o).sub(0xF0), o->rectDrawer);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rlytn") {   // the layout archives' names and the four words 0x005A123C sets
+        answer.clear();
+        for (const char* n : albw::kLayoutArchives)
+            answer += std::string(n) + ",";
+        for (int32_t v : albw::Object70B898::sWords8A0)
+            answer += hex(uint32_t(v)) + ",";
+        for (uint32_t v : albw::Object70B898::sWords8A8)
+            answer += hex(v) + ",";
         return true;
     }
     if (op == "rlbyte") {   // record i's byte at `off` set
