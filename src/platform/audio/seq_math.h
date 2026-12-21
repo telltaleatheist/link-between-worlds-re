@@ -38,9 +38,6 @@ struct SoundTables {
     static bool from_game_code(const uint8_t* code, size_t size, SoundTables* out);
 };
 
-// The game's signed divide (0x1104E4): truncates toward zero.
-int32_t game_sdiv(int32_t a, int32_t b);
-
 // The game's random generator (0x4137E4): a linear congruential step on a 32-bit state, the high 16 bits out. The state starts at
 // 0x12345678 (the data word at 0x7164D8).
 struct SeqRandom {

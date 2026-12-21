@@ -960,7 +960,9 @@ these rules:
    `int32_t`; a host size or count is `std::size_t` or `int`.
 3. **No intrinsics, inline assembly or compiler extensions in game code**, only standard C++.
 4. **The 3DS's quirks are expressed in plain C++ in `src/crt`.** The prototype adds `albw_s32_add` (`src/crt/arm_int.h`),
-   a 32-bit wrapping add, rather than relying on `-fwrapv`.
+   a 32-bit wrapping add, rather than relying on `-fwrapv`. A signed divide or remainder goes through `albw_s32_divmod` (the
+   runtime's 0x001104E4: a divisor of 0 gives the quotient 0 and the dividend as the remainder, `INT32_MIN / -1` gives
+   `INT32_MIN`), never C's `/` or `%` on a value that can be 0 or -1.
 5. **The float mode is set in one place**, `float_mode.h` (`src/platform/system/float_mode.h`).
 6. **IEEE 754 single precision is the only assumption about floats.**
 

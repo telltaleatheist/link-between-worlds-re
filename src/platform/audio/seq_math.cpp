@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "../../crt/arm_arith.h"
+#include "../../crt/arm_int.h"
 #include "../../crt/game_sine.h"
 
 namespace albw_audio {
@@ -49,12 +50,6 @@ float game_sin16(uint32_t u) {
 }
 
 }  // namespace
-
-int32_t game_sdiv(int32_t a, int32_t b) {
-    if (b == 0) return 0;
-    if (a == INT32_MIN && b == -1) return a;
-    return a / b;
-}
 
 // ---- tables ------------------------------------------------------------------------------------------------------------------------
 SoundTables SoundTables::defaults() {
@@ -326,12 +321,12 @@ float Lfo::curve(uint8_t mode, float x, SeqRandom& rng) {
 // ---- sweeps -------------------------------------------------------------------------------------------------------------------------
 uint8_t game_sweep_u8(uint8_t start, uint8_t target, int16_t duration, int16_t elapsed) {
     if (elapsed >= duration) return target;
-    const int32_t r = game_sdiv(((int32_t)target - (int32_t)start) * (int32_t)elapsed, duration) + start;
+    const int32_t r = albw_s32_divmod(((int32_t)target - (int32_t)start) * (int32_t)elapsed, duration).quotient + start;
     return (uint8_t)(r & 0xFF);
 }
 int8_t game_sweep_s8(int8_t start, int8_t target, int16_t duration, int16_t elapsed) {
     if (elapsed >= duration) return target;
-    const int32_t r = game_sdiv(((int32_t)target - (int32_t)start) * (int32_t)elapsed, duration) + start;
+    const int32_t r = albw_s32_divmod(((int32_t)target - (int32_t)start) * (int32_t)elapsed, duration).quotient + start;
     return (int8_t)(uint8_t)(r & 0xFF);
 }
 

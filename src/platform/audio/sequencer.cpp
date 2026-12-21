@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "../../crt/arm_float.h"
+#include "../../crt/arm_int.h"
 
 namespace albw_audio {
 namespace {
@@ -19,16 +20,6 @@ float rate_for(int i) {   // the decay and release rates, tenths of a decibel pe
     if (i == 0x7E) return 24.0f;
     if (i < 0x32) return ((float)(1 + 2 * i) * 0.0078125f) * 0.2f;
     return (60.0f / (float)(0x7E - i)) * 0.2f;
-}
-
-int32_t sdiv(int32_t a, int32_t b) {   // the game's signed divide (0x1104E4): truncates toward zero
-    if (b == 0) return 0;
-    if (a == INT32_MIN && b == -1) return a;
-    return a / b;
-}
-int32_t srem(int32_t a, int32_t b) {
-    if (b == 0 || (a == INT32_MIN && b == -1)) return 0;
-    return a % b;
 }
 
 // The opcodes the game's dispatch (0x56D830) has a case for, past the parser's own; every other one falls to its default.
@@ -136,7 +127,7 @@ void SeqEnvelope::update(int ticks) {
 // ---- sequencer ---------------------------------------------------------------------------------------------------------
 int Sequencer::Sweep::value() const {
     if (elapsed >= dur) return target;
-    return cur + sdiv((target - cur) * elapsed, dur);
+    return cur + albw_s32_divmod((target - cur) * elapsed, dur).quotient;
 }
 
 Sequencer::Sequencer() { for (int16_t& v : vars_) v = -1; }
@@ -379,7 +370,7 @@ void Sequencer::execute(int ti, uint32_t cmd, uint32_t arg, uint32_t extra) {
             case 0x81: store(a + v); break;
             case 0x82: store((int32_t)(uint16_t)*var - v); break;
             case 0x83: store(a * (int32_t)(int16_t)v); break;
-            case 0x84: if (v) store(sdiv(a, v)); break;
+            case 0x84: if (v) store(albw_s32_divmod(a, v).quotient); break;
             case 0x85:
                 if (v >= 0) store(v >= 32 ? 0 : (int32_t)((uint32_t)(uint16_t)*var << v));
                 else store(a >> std::min(-v, 31));
@@ -396,7 +387,7 @@ void Sequencer::execute(int ti, uint32_t cmd, uint32_t arg, uint32_t extra) {
             case 0x88: store((int32_t)(uint16_t)*var | v); break;
             case 0x89: store((int32_t)(uint16_t)*var ^ v); break;
             case 0x8A: store(~v); break;
-            case 0x8B: if (v) store(srem(a, v)); break;
+            case 0x8B: if (v) store(albw_s32_divmod(a, v).remainder); break;
             case 0x90: t.cond = a == v; break;
             case 0x91: t.cond = a >= v; break;
             case 0x92: t.cond = a > v; break;
@@ -533,7 +524,7 @@ void Sequencer::note_on(int ti, int key, int vel, int len, bool tie) {
     Track& t = tracks_[ti];
     stats_.notes++;
     // The velocity is scaled by the track's velocity range over 127 (game 0x417744).
-    const int v = sdiv(vel * t.velocity_range, 127);
+    const int v = albw_s32_divmod(vel * t.velocity_range, 127).quotient;
     const float inv127 = game_float(0x3C010204u);
     // A tied or mono note joins the voice already sounding on the track (game 0x417780..0x4178AC).
     if (tie || t.mono) {
