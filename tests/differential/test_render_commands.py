@@ -1,6 +1,7 @@
 """Differential tests of the render singleton's leaf functions (src/game/graphics/state_commands.cpp, render_cameras.cpp):
 the GPU command builders 0x003CD000, 0x00561EB4, 0x00562280 and 0x00562488 over two made-up state blocks that point at
-each other, and the cameras' matrices (slot +0x10 of the look-at camera, 0x0057DAC0, and of the direct one, 0x0057D9FC).
+each other, and the lights' (0x00561F74, 0x00561FF0, 0x00562530, 0x00562430, 0x00561E28, 0x00563918, 0x003CD350,
+0x003CBC1C), and the cameras' matrices (slot +0x10 of the look-at camera, 0x0057DAC0, and of the direct one, 0x0057D9FC).
 Each is run as the original's machine code in Unicorn and as ours on the same bytes, every instruction and both outcomes
 of every condition reached (tests/leaf/leaf_run.py)."""
 import importlib.util
@@ -25,6 +26,7 @@ COMMON = ['tests/differential/test_render_commands.py', 'tests/leaf/leaf_run.py'
           'tests/native/quiet_faults.h', 'src/crt/arm_float.h', 'src/crt/arm_arith.h']
 PICA_SRC = COMMON + ['src/game/graphics/state_commands.h', 'src/game/graphics/state_commands.cpp',
                      'src/game/graphics/display.h', 'src/game/graphics/display.cpp']
+LIGHT_PICA_SRC = PICA_SRC + ['src/game/sdk/gr_render_parts.h']
 CAMERA_SRC = COMMON + ['src/game/graphics/render_cameras.h', 'src/game/graphics/render_cameras.cpp',
                        'src/game/engine/vec_math.h', 'src/game/engine/vec_math.cpp', 'src/game/engine/camera_math.h',
                        'src/game/engine/camera_math.cpp', 'src/crt/arm_mathf.h']
@@ -73,6 +75,52 @@ def pica_commands(c):
             cases.append({'ints': [0, 0, rng.choice([0, 1, 0x100]), 0], 'ptr_regs': [4, 1, 0],
                           'bufs': [_blocks(rng), out(0x80), b''], 'alias': {2: (0, which + at)}})
         leaf_run.run(c, addr, name, [], cases, regs=('r0',), size=size, post=_end_offset(1))
+
+
+def _float(rng):
+    """A float's bits for the depth range: the values its compares and conversion turn on, or any bits."""
+    return rng.choice([0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x3F000000, 0x33800000, 0x33000000,
+                       0x38800000, 0x387FFFFF, 0x00000001, 0x477FE000, 0x47800000, 0x7F800000, 0xFF800000,
+                       0x7FC00000, rng.getrandbits(32), rng.getrandbits(32)])
+
+
+def _light_blocks(rng):
+    """_blocks with the other parts' fields drawn from the values that matter and their pointers (+0x14, +0x2C,
+    +0x34, +0x4C, +0x60) at one of the two."""
+    b = bytearray(_blocks(rng))
+    for o in (0, 0x80):
+        b[o + 0x10] = rng.choice([0, 1, 0x80])
+        b[o + 0x18] = rng.choice([0, 1, 1, 0x80])
+        b[o + 0x19] = rng.choice([0, 1, 0xFF])
+        for f in (0x1C, 0x24, 0x28):
+            struct.pack_into('<I', b, o + f, _float(rng))
+        b[o + 0x30] = rng.choice([0, 1, 0x80])
+        b[o + 0x38] = rng.choice([0, 1, 0x80])
+        for f in (0x5C, 0x5D, 0x5E):
+            b[o + f] = rng.choice([0, 1, 1, 2, rng.randrange(256)])
+        for f in (0x14, 0x2C, 0x34, 0x4C, 0x60):
+            struct.pack_into('<I', b, o + f, HEAP + rng.choice([0, 0x80]))
+    return bytes(b)
+
+
+@test('render_light_pica_commands', sources=LIGHT_PICA_SRC)
+def light_pica_commands(c):
+    rng = random.Random(0x003F9B70)
+    out = lambda n: bytes(rng.randrange(256) for _ in range(n))
+    for name, addr, size, at in (('pica_cull', 0x00561F74, 124, 0x5C), ('pica_alpha', 0x00561FF0, 112, 0x10),
+                                 ('pica_logic', 0x00562430, 88, 0x30), ('pica_stencil', 0x00561E28, 140, 0x38),
+                                 ('pica_depth_range', 0x00562530, 400, 0x18)):
+        cases = []
+        for _ in range(1500):
+            which = rng.choice([0, 0x80])
+            cases.append({'ints': [0, 0, rng.choice([0, 1, 0x100]), rng.choice([0, 1, 0x100])], 'ptr_regs': [4, 1, 0],
+                          'bufs': [_light_blocks(rng), out(0x80), b''], 'alias': {2: (0, which + at)}})
+        leaf_run.run(c, addr, name, [], cases, regs=('r0',), size=size, post=_end_offset(1))
+    comb = [{'ints': [0, 0, 0, 0], 'ptr_regs': [0, 1], 'bufs': [out(0x94), out(0xB0)]} for _ in range(400)]
+    leaf_run.run(c, 0x00563918, 'pica_combiner', [], comb, regs=('r0',), size=324, post=_end_offset(1))
+    for name, addr, size in (('pica_light_head', 0x003CD350, 56), ('pica_light_enable', 0x003CBC1C, 88)):
+        cases = [{'ints': [0, flag, 0, 0], 'ptr_regs': [0], 'bufs': [out(0x40)]} for flag in (0, 1, 2, 0x100, 0x80000000)]
+        leaf_run.run(c, addr, name, [], cases, regs=('r0',), size=size, post=_end_offset(0))
 
 
 def _vec(rng):

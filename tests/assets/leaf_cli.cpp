@@ -45,6 +45,7 @@
 #include "../../src/game/globals/globals.h"
 #include "../../src/game/graphics/render_cameras.h"
 #include "../../src/game/graphics/state_commands.h"
+#include "../../src/game/sdk/gr_render_parts.h"
 #include "../../src/game/sdk/gr_vertex.h"
 #include "../../src/game/sdk/gx.h"
 #include "../../src/game/sdk/command_iterator.h"
@@ -98,14 +99,35 @@ static void stateBlocks(const std::vector<uint8_t>& b, albw::display::StateBlock
         s.m10 = b[o + 0x10];
         s.m11 = b[o + 0x11];
         s.m18 = b[o + 0x18];
+        s.m19 = b[o + 0x19];
+        memcpy(&s.m1C, &b[o + 0x1C], 4);
+        memcpy(&s.m24, &b[o + 0x24], 4);
+        memcpy(&s.m28, &b[o + 0x28], 4);
+        s.m30 = b[o + 0x30];
+        s.m31 = b[o + 0x31];
+        s.m32 = b[o + 0x32];
         s.m38 = b[o + 0x38];
         s.m39 = b[o + 0x39];
+        s.m3C = b[o + 0x3C];
+        memcpy(&s.m40, &b[o + 0x40], 4);
+        memcpy(&s.m44, &b[o + 0x44], 4);
+        s.m48 = b[o + 0x48];
+        s.m49 = b[o + 0x49];
+        s.m4A = b[o + 0x4A];
         s.m50 = b[o + 0x50];
         s.m54 = b[o + 0x54];
         s.m55 = b[o + 0x55];
         s.m56 = b[o + 0x56];
+        s.m5C = b[o + 0x5C];
+        s.m5D = b[o + 0x5D];
+        s.m5E = b[o + 0x5E];
         s.m0C = block(o + 0x0C);
+        s.m14 = block(o + 0x14);
+        s.m2C = block(o + 0x2C);
+        s.m34 = block(o + 0x34);
+        s.m4C = block(o + 0x4C);
         s.m58 = block(o + 0x58);
+        s.m60 = block(o + 0x60);
         s.m7C = block(o + 0x7C);
     }
 }
@@ -381,6 +403,39 @@ static std::map<std::string, std::function<void(Call&)>> table() {
         stateBlocks(c.b[0], s);
         const uint32_t at = (c.i[0] - 0x100) >> 12;
         commands(c, c.b[1], [&](uint32_t* out) { return albw::display::depthCommands(s[at / 0x80], out, c.i[2] != 0); });
+    };
+    // the other part writers, each from its part of a block (r0) as pica_depth; 0x00562530 with its head flag in r3
+    using StateWriter = uint32_t* (*)(const albw::display::StateBlock&, uint32_t*, bool);
+    for (auto [name, write] : {std::pair<const char*, StateWriter>{"pica_cull", albw::display::cullCommands},
+                               {"pica_alpha", albw::display::alphaTestCommands},
+                               {"pica_logic", albw::display::logicOpCommands},
+                               {"pica_stencil", albw::display::stencilCommands}}) {
+        t[name] = [write = write](Call& c) {
+            albw::display::StateBlock s[2];
+            stateBlocks(c.b[0], s);
+            const uint32_t at = (c.i[0] - 0x100) >> 12;
+            commands(c, c.b[1], [&](uint32_t* out) { return write(s[at / 0x80], out, c.i[2] != 0); });
+        };
+    }
+    t["pica_depth_range"] = [](Call& c) {
+        albw::display::StateBlock s[2];
+        stateBlocks(c.b[0], s);
+        const uint32_t at = (c.i[0] - 0x100) >> 12;
+        commands(c, c.b[1], [&](uint32_t* out) {
+            return albw::display::depthRangeCommands(s[at / 0x80], out, c.i[2] != 0, c.i[3] != 0);
+        });
+    };
+    // the combiner's 0x94 bytes in buffer 0, the output in buffer 1
+    t["pica_combiner"] = [](Call& c) {
+        nn::gr::Combiner comb;
+        std::memcpy(static_cast<void*>(&comb), c.p(0), sizeof comb);
+        commands(c, c.b[1], [&](uint32_t* out) { return albw::display::combinerCommands(comb, out); });
+    };
+    t["pica_light_head"] = [](Call& c) {
+        commands(c, c.b[0], [&](uint32_t* out) { return albw::display::lightingHeadCommands(out, c.i[1] != 0); });
+    };
+    t["pica_light_enable"] = [](Call& c) {
+        commands(c, c.b[0], [&](uint32_t* out) { return albw::display::lightingEnableCommands(out, c.i[1] != 0); });
     };
     // the cameras' slot +0x10: the camera's bytes in buffer 0 (eye, target and up at +0x34, +0x40, +0x4C; the direct
     // one's matrix at +0x34), the matrix written in buffer 1

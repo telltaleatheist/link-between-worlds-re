@@ -8,6 +8,12 @@
 
 #include "game/graphics/display.h"
 
+namespace nn {
+namespace gr {
+struct Combiner;
+}
+}  // namespace nn
+
 namespace albw {
 namespace display {
 
@@ -29,6 +35,30 @@ uint32_t* writeMaskCommands(const StateBlock& block, uint32_t* out, bool head);
 // block's +0x50; with `more`, then 0x00562280 for that block's +0x7C.
 uint32_t* depthCommands(const StateBlock& block, uint32_t* out, bool more);
 
+// The other writers of a block's parts, each with `more` going on into 0x00562280 for the part's own block (its
+// back pointer's +0x7C), as 0x00561EB4 does:
+// 0x00561F74, on +0x5C: the register 0x040 (0 when +0x5C is clear; else 2 when +0x5D and +0x5E are both 0 or both 1,
+// otherwise 1).
+uint32_t* cullCommands(const StateBlock& block, uint32_t* out, bool more);
+// 0x00561FF0, on +0x10: when +0x10 is set, 0x100 given 0x00E40000, 0x101 0x01010000 and 0x102 the byte +0x11.
+uint32_t* alphaTestCommands(const StateBlock& block, uint32_t* out, bool more);
+// 0x00562530, on +0x18: when +0x18 is set, 0x100 given 0x00E40103; with `head` the register 0x080's 0 and two zeros;
+// 0x08B from +0x19 and +0x1C (above 0 and finite: times 2^24, truncated, 0xFFFFFF from 2^24 on); 0x130 the halves of
+// +0x24 + +0x28 and of -+0x24 (pica16, below).
+uint32_t* depthRangeCommands(const StateBlock& block, uint32_t* out, bool more, bool head);
+// 0x00562430, on +0x30: the register 0x104 from +0x30 to +0x32.
+uint32_t* logicOpCommands(const StateBlock& block, uint32_t* out, bool more);
+// 0x00561E28, on +0x38: 0x105 from +0x38, +0x39, +0x3C, +0x40 and +0x44; 0x106 from +0x48 to +0x4A.
+uint32_t* stencilCommands(const StateBlock& block, uint32_t* out, bool more);
+// The 16-bit float 0x00562530 makes of a float, inline: the bits from the 13th on, the exponent less 112 from the 10th
+// and the sign at the 15th, kept to 16 bits (so a large exponent wraps, and the bits 29 and 30 land on 16 and 17
+// before the cut); 0 below the smallest, the sign alone; zero, its sign.
+uint16_t pica16(float f);
+
+// 0x00563918: the combiner's six stages, six words each (their sources, operands, operations, color, scales and
+// register), then 0x0E0 from the four middle stages' +0x08 and +0x11 and 0x0FD the four bytes at +0x90. Gives the
+// end.
+uint32_t* combinerCommands(const nn::gr::Combiner& c, uint32_t* out);
 // 0x003CD350: with `head` 0x080's 0 and two zeros; then 0x080 given 0x13000.
 uint32_t* lightingHeadCommands(uint32_t* out, bool head);
 // 0x003CBC1C: with `head` the same four; then 0x08F given 0, 0x1C6 given 1 and 0x1C2 given 0.

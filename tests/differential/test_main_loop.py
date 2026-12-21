@@ -59,7 +59,8 @@ OPS = [
     # the wait for the first task with the test's maker, then the whole slot +0x2C to the game's frame
     ['run', 'rfac', 'wait1', 'door'],
     # the whole slot +0x2C with the root task, the libraries its prepare calls answering as in startup_root_prepare:
-    # both stop inside TaskRender's prepare, after the asset singleton (0x0016B550, not ported)
+    # both stop inside TaskRender's prepare, in the light singleton after the asset singleton, at its first light
+    # (0x0026FCE8, not ported)
     ['run', 'ihook', 'rcfg 0', 'bcfgset 1 1 31 1 0 0', 'bcoinset 0 5 0 4', 'popen 3 1 6000001 7 1 1 0 0',
      'aopen 1 1 1 100 80 200 300 40 180 1', 'door'],
     # the wait with +0x28 already set: one pass, the task made and not yet prepared

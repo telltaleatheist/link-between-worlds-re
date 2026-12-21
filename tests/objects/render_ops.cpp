@@ -19,6 +19,9 @@
 #include "game/sdk/ctr_host.h"
 #include "game/sdk/system_settings.h"
 #include "game/graphics/viewport.h"
+#include "game/common/object_0070bb18.h"
+#include "game/graphics/light_buffers.h"
+#include "light_image.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/framework.h"
 #include "game/sead/method_tree.h"
@@ -47,6 +50,8 @@ uint32_t addr(const void* p) { return p ? sead::Heap::address3ds(p) : 0; }
 
 sead::Heap* gHeap = nullptr;                 // the heap 'rtask' made
 sead::TaskRender* gTask = nullptr;
+albw::display::LightBuffers* gLights = nullptr;   // what 'rlbuf' made, and its block
+uint8_t* gLightBlock = nullptr;
 std::vector<uint8_t> gTables[2];
 BchShaderObject gObject;   // the made-up shader: its vertex shader's table and its geometry shader's ('rsym')
 BchShaderSetUp gUniform;   // the record holding it
@@ -107,7 +112,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         return false;
     static const char* const kOps[] = {"rtask", "rprep", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
-                                       "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef"};
+                                       "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -368,6 +373,102 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         env->colors.read(albw::ByamlIter(at));
         BlockImage image;
         asset_image::assetSingleton(image, *s);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rlcut") {   // a test-only cut: the light singleton's two lights not made
+        albw::LightSingleton::sMakeLight = [](albw::LightSingleton&, int32_t i) {
+            gCalls->push_back("LT:" + std::to_string(i));
+        };
+        return true;
+    }
+    if (op == "rlight") {   // the light singleton made in the task's heap (0x0016B550)
+        using albw::LightSingleton;
+        using albw::Object70BB18;
+        if (x(0)) {
+            Object70BB18::sInstance = nullptr;
+            LightSingleton::sSingletonDisposer_ = nullptr;
+        }
+        const bool had = Object70BB18::sInstance != nullptr;
+        const bool hadGuard = albw::display::gIdentityGuard != 0;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            Object70BB18* const s = Object70BB18::createInstance(nullptr);
+            answer = hex(s ? s->address3ds : 0);
+        }
+        BlockImage image;
+        if (Object70BB18::sInstance && !had) {
+            light_image::singleton(image, *static_cast<LightSingleton*>(Object70BB18::sInstance));
+            image.at(0x0070BB18).u32(0, Object70BB18::sInstance->address3ds);
+            image.at(0x0070BB18).u32(4, Object70BB18::sInstance->address3ds);
+        } else if (!had) {
+            image.at(0x0070BB18).u32(0, 0);
+            image.at(0x0070BB18).u32(4, 0);
+        }
+        if (!hadGuard && albw::display::gIdentityGuard) {
+            image.at(0x007270F4).u32(0, albw::display::gIdentityGuard);
+            for (uint32_t i = 0; i < 12; ++i)
+                image.at(0x007AF2A4).f32(4 * i, albw::display::gIdentity[i]);
+        }
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rlbuf") {   // 0x003F9B70 on a new object of the task's heap, its block from the same heap
+        using albw::display::LightBufferParams;
+        LightBufferParams p;
+        p.views = uint16_t(x(0));
+        p.lights = uint16_t(x(1));
+        p.envs = uint16_t(x(2));
+        p.extra = uint16_t(x(3));
+        p.commands = uint8_t(x(4));
+        p.blend = uint8_t(x(5));
+        p.table = uint8_t(x(6));
+        p.tableFlag = uint8_t(x(7));
+        const bool hadGuard = albw::display::gIdentityGuard != 0;
+        void* const obj = sead::allocFromHeap(0x6C, gHeap, 4, sizeof(albw::display::LightBuffers));
+        gLights = obj ? new (obj) albw::display::LightBuffers() : nullptr;
+        gLightBlock = nullptr;
+        if (gLights) {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            const uint32_t size = albw::display::lightBufferSize(p);   // 0x003FA02C
+            gLightBlock = static_cast<uint8_t*>(sead::tryAllocFromCurrentHeap(size, 0x10, size));
+            answer = hex(size) + "," + hex(gLightBlock ? sead::Heap::address3ds(gLightBlock) : 0);
+            gLights->setUp(gLightBlock, p);
+        }
+        BlockImage image;
+        if (gLights) {
+            light_image::bufferFields(image.block(gLights), *gLights, p, gLightBlock);
+            light_image::bufferBlock(image, gLightBlock, albw::display::lightBufferSize(p), p);
+        }
+        if (!hadGuard && albw::display::gIdentityGuard) {
+            image.at(0x007270F4).u32(0, albw::display::gIdentityGuard);
+            for (uint32_t i = 0; i < 12; ++i)
+                image.at(0x007AF2A4).f32(4 * i, albw::display::gIdentity[i]);
+        }
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rlent") {   // row r's entry j of the last 'rlbuf' table given its words and flags
+        uint8_t* const t = gLights->table;
+        const uint32_t base = sead::Heap::address3ds(gLightBlock);
+        uint8_t* const e = gLightBlock + (albw_ctr::le32(t) - base) + (x(0) << 8) + 0x20 * x(1);
+        albw_ctr::putLe32(e + 0x00, x(2));
+        albw_ctr::putLe32(e + 0x04, x(3));
+        albw_ctr::putLe32(e + 0x08, x(4));   // the two halfwords
+        albw_ctr::putLe32(e + 0x0C, x(5));
+        albw_ctr::putLe32(e + 0x10, x(6));
+        albw_ctr::putLe32(e + 0x14, x(7));
+        albw_ctr::putLe32(e + 0x18, x(8));
+        e[0x1C] = uint8_t(x(9));
+        e[0x1D] = uint8_t(x(10));
+        return true;
+    }
+    if (op == "rltab") {   // 0x003FA6B0 on the last 'rlbuf' table, with its pair `k` current
+        uint8_t* const t = gLights->table;
+        albw_ctr::putLe32(t + 0x48, x(0));
+        albw::display::writeLightTableCommands(t);
+        BlockImage image;
+        light_image::tableCommands(image, gLightBlock, t);
         blocks = print(image);
         return true;
     }

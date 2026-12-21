@@ -27,7 +27,8 @@ on the way. The binary has no type names here; the names in the code are ours.
 5. The second singleton is made (`0x002330F8`) and reset (`0x00232CA8`) with the task's second heap (its first when
    there is one root heap), then the third singleton (`0x0012F77C`, below), then the effect system's holder
    (`0x002E38E0`), its set-up (`0x002E2F78`, docs/effects.md, "The holder") and its start (`0x002E32DC`, the effect
-   file), then the asset singleton (`0x00272570`, below). The next call (`0x0016B550`) is not ported.
+   file), then the asset singleton (`0x00272570`, below), then the light singleton (`0x0016B550`, below), which stops
+   at its first light (`0x0026FCE8`, not ported). The next call after it (`0x0050450C`) is not ported either.
 
 ## The render manager (`0x00504C5C`, 0x118 bytes, at `0x0070BC28`)
 
@@ -264,6 +265,76 @@ and +0x00, +0x04, +0x0C and +0x24 are cleared before the set-up goes on.
 **The animator** (`0x0016A2FC`, src/game/graphics/model_animator; docs/bch.md, "The animator") is the game's general
 hold on a model's animations, made by hundreds of its objects; the filter's is the first the start-up makes.
 
+## The light singleton (`0x0016B550`, 0xFAC bytes, at `0x0070BB18`)
+
+src/game/common/object_0070bb18 (`LightSingleton`, its members past the disposer `Object70BB18`) and
+src/game/graphics/light_buffers. Made once with sead's disposer (vtable `0x006EF60C`, option 3, kept at `0x0070BB1C`),
+in the heap given or the current one; with no room both words are cleared and nothing is made. Its constructor
+(`0x0016C9B0`), in order:
+
+- **The buffers' object** (+0x10, 0x6C bytes): its four first words cleared, the identity matrix copied in at +0x10
+  (`0x003E2134`'s static at `0x007AF2A4`, made the first time behind its guard word `0x007270F4`), 240.0 and 400.0 at
+  +0x48, 0x18000000 at +0x50, 0.0 and 1.0 at +0x58, and +0x60 to +0x7C cleared. +0x54 is never written.
+- **The entries' array** (+0x90, sead's ObjArray of 8 over its own slots at +0xA4, 0x38 bytes each, and pointers at
+  +0x264): each free slot holds the next. Link's StageIn walks these entries (docs/link.md).
+- **Two arrays of color sets** made by `0x00234AA4`: 51 at +0x284 and 6 at +0xDAC (0x38 bytes each: +0x00 zero, +0x08
+  to +0x10 the float 0.0, +0x14 0 then three 1s, then two colors (0, 0, 0, 1)). +0x04 is not written.
+- **Two objects of vtable `0x006CEEEC`** at +0xEFC and +0xF34 (0x38 bytes: halfwords -1 at +0x04 and +0x06, zeros, 1.0
+  at +0x30). Its one slot (`0x001B7980`) gives back the blocks at +0x20 and +0x24.
+- +0xF74 and +0xF78 cleared, 1.0, 0.5, 1.0 and 0.85 from +0xF7C, then **two "LightHeap"s** of 0x2800 bytes made in the
+  resource root's heap (`0x00712538`'s +0x1FA8, `0x0010B954`) at +0xF8C and +0xF90, and the bytes +0xF94 to +0xFAB.
+  With no resource root the original faults reading its heap (`0x0016CC3C`); ours stops there.
+- **The buffers' block** (below): its size from `0x003FA02C` for three views, 0x33 lights, four environments and the
+  table (0x16248 bytes), from the current heap at 16 (`0x0058FAAC`); laid out by `0x003F9B70`, then the table's commands
+  written (`0x003FA6B0`, all its rows empty here).
+- **The light set's file**: `cmn_eflight.bch` in the archive `World/Environment/LightSet`, loaded through the render
+  manager (`0x00504D48`, "The default loads" above: +0x34 to +0x38 are 7, 4, 0xF, 1, 1, no heap).
+- **The two lights**: 0x74 bytes each from the current heap, made by `0x0026FCE8` and set up from the file by
+  `0x0026F2F4`, kept at +0xF9C. Neither is ported (ALBW-270), so here the port stops. With no room for one, the
+  original sets it up through null and faults at `0x0026F300`; ours stops there.
+- **The items' array** (+0x7C, sead's ObjArray of 32 items of 0x54 bytes in one block of 0xB00 from the current heap),
+  each free slot holding the next; with no room it is left empty.
+
+### The buffers' block (`0x003F9B70`, `0x003FA02C`, `0x003FA4EC`)
+
+The object's parts are laid out in one block from its start, from a 12-byte argument (`LightBufferParams`): views
+(+0x00, one less than their count), lights (+0x02), environments (+0x04), extra words for the table's lists (+0x06),
+and four flags: the fixed commands (+0x08), their blend (+0x09), the table (+0x0A) and a byte the table keeps (+0x0B).
+In order:
+
+- **With the table**: two pairs of lists (each 0xD0 bytes a light plus the extra words rounded up to 16), the rows (256
+  bytes a light: eight entries of 0x20, only +0x1C and +0x1D cleared, `0x003FA678`) and two arrays of a pair of
+  halfwords a light, all taken one after another from the block's start (`0x003FB500`, aligned to 4); then the table
+  itself (0x64 bytes) after them. The table's +0x00 and +0x04 are the rows and their count, +0x08 and +0x28 the pairs
+  (each: the halfwords' array and count, the two lists, +0x10 the lists' length in bytes, +0x1C written), +0x48 the
+  current pair, +0x4C the byte, +0x50 the extra words.
+- **The views** (0x6C bytes each): two bytes cleared, two identity matrices, two 0.0 floats.
+- **The lights** (0x278 bytes each): a byte cleared, the lighting state from +0x04 (`0x003CBCDC`: eight 0x2C-byte parts,
+  each numbered, and flags; `0x003CBC74`), eight 16-byte parts of -1 from +0x1B4 (`0x003FC2D0`), 0xFF000000 at +0x234
+  and zeros to the end.
+- **The environments** (0x218 bytes each): five bytes and +0x08 to the end cleared.
+- **With the fixed commands** (0x1D0 bytes): a header (+0x0C the commands' place, +0x10 their words; seven parts of 8
+  bytes from +0x14), then from its +0x5B rounded down to 16 the commands: the lighting head (`0x003CD350`) and enable
+  (`0x003CBC1C`), a combiner (`0x003CD588`, its last stage's first source and operand 0) through `0x00563918`, and a
+  default state block (`0x003CBB00`, its cull byte cleared, its blend byte set from +0x09) through each part's writer
+  in turn (`0x00561F74`, `0x00561EB4`, `0x00561FF0`, `0x00562530`, `0x00562430`, `0x00561E28`, `0x00562488`,
+  `0x00562280`), padded to 16 and ended (`0x003CC030`).
+
+With no block (no room for it) the original lays its parts out from address 0: the first view is skipped (an element at
+address 0 is not made) and it faults at its first write, at `0x003F9BD0` with the table (`0x003FA518` with a table of
+no lists), else `0x003F9C74`, `0x003F9D0C`, `0x003F9DA8` or `0x003F9DF0` by the first part it has. Ours stops at the
+same address (FIX (A)); with nothing at all to write the original keeps small numbers as its parts' places, which ours
+cannot hold, and ours stops at `0x003F9B70`.
+
+### The table's commands (`0x003FA6B0`)
+
+For each row, each of its eight entries with +0x1C set writes to both lists of the current pair: the entry's +0x00 (to
+the first) and +0x04 (to the second), a register header `0x800F0000 | (0x144 + 0x10 * entry) | n << 20` (n 4 with
++0x1D set, else 1), the halfwords +0x08 and +0x0A, with +0x1D the words +0x0C and +0x10, +0x14 and +0x18, then 0.
+A row with nothing written gets 0 at its halfword +2; any other is padded to 16 bytes and ended (`0x003CC030`) in both
+lists, and its place (the sum of the rows before it) and its size go to its halfwords. The pair's +0x10 gets the sum
+and +0x1C is set.
+
 ## The primitive renderer (`0x00494F60`, 0x54 bytes, at `0x00715190`)
 
 sead's PrimitiveRenderer, made by the root task's prepare (`0x004ECA48`, at `0x004ECD0C`), not by the render task;
@@ -355,6 +426,16 @@ archive lacks), with the resource root's heap too small for the frame heap or no
 into the colors with op `rclr`: lists with parts past a byte, short ones, parts of other types, lists missing. The
 filter's cut (docs/startup-world.md, "The cut") is on in every case that gets past it. The frame heap itself is
 compared on its own by frame_heap (tests/differential/test_frame_heap.py, docs/native-objects.md).
+
+startup_lights (tests/differential/test_lights.py) runs the light singleton after the asset singleton: to its end with
+its two lights cut (`rlcut`: each turn of the lights' loop skipped on both sides), asked for again, made again over a
+cleared instance, and as the prepare makes it (both stop at the first light); with no room for the singleton, its
+block, its first light and its items; the buffers' set-up alone on other parameters (every part, the commands with
+and without the blend, no table, one view) and with no block for each kind of first part; and the table's commands for
+rows with and without the entries' second pair, on both pairs and with no rows. Every byte written of the singleton,
+its blocks and the globals is compared. render_light_pica_commands runs the eight command writers the buffers use as
+leaf functions on random state blocks (the depth range's floats from the values its compares and conversion turn on),
+random combiners and both head flags.
 
 ## What was found
 

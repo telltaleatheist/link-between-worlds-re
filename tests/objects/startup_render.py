@@ -64,6 +64,19 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
                      manager's list and the VRAM cursors. With t 0 the constructor's last part (0x00133378 on, the
                      delegate given to the engine singleton's +0x1C) is stood in for and logged 'T<singleton>'; with t 1
                      it runs: the framework's +0x18C, where it gives the delegate, is compared too
+  'rlcut'            a test-only cut: from now on the light singleton's two lights are not made (each turn of its
+                     constructor's loop, 0x0016CD58 to 0x0016CE10, skipped), logged 'LT:<i>'
+  'rlight c'         the light singleton made in the task's heap (0x0016B550; c 1: its instance pointers cleared
+                     first): its address; then the singleton, its buffers' block, its items' block, its two words
+                     (0x0070BB18) and, the first time, the identity matrix and its guard (0x007AF2A4, 0x007270F4)
+  'rlbuf v l e x c b t f'  a 0x6C-byte object from the task's heap (0x0010CEE0) and a block from it of the size
+                     0x003FA02C gives (0x0058FAAC, alignment 0x10), laid out by 0x003F9B70 from the parameters (v+1
+                     views, l lights, e environments, x extra words, the commands c, their blend b, the table t and its
+                     flag f): the size and the block's address; the object and the block
+  'rlent r j w0 w4 h wC w10 w14 w18 s d'  row r's entry j of the last 'rlbuf' table given its words (h the two
+                     halfwords at +8), +0x1C s and +0x1D d
+  'rltab k'          0x003FA6B0 on the last 'rlbuf' table with its pair k current (+0x48): the block, every byte
+                     the call wrote
 
 0x00504ED0's part that runs the GPU (0x00504F4C to 0x00505058) is the renderer's on our side: the original's is
 skipped and logged as 'V<dst>,<size>,<the bytes>'.
@@ -76,7 +89,7 @@ import startup_scene
 import startup_sound
 
 OPS = ('rtask', 'rprep', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
-       'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef')
+       'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab')
 SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
 TAIL, TAIL_END = 0x00133378, 0x001333EC
 CFG_INIT, CFG_READ, CFG_END = 0x0010140C, 0x00108630, 0x001024E0
@@ -96,10 +109,14 @@ RECORD, FIND = 0x0050525C, 0x005616A0
 POSTURE = 0x00715164
 SCRATCH, SCRATCH_SIZE = 0x0074F838, 0x100
 UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
-# Not ported: the scene environments' own slots and the two singletons' disposers, the call after the asset singleton
-# (task_scene.cpp), the culling.
-STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B550,
-         0x00232F40]
+# Not ported: the scene environments' own slots and the singletons' disposers, the light singleton's lights (and the
+# prepare's call after it, task_scene.cpp), the culling.
+STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B880, 0x0026FCE8,
+         0x0050450C, 0x00232F40]
+LIGHT, MAKE_LIGHT, LIGHT_LOOP, LIGHT_NEXT = 0x0070BB18, 0x0016B550, 0x0016CD58, 0x0016CE10
+ID_GUARD, IDENTITY = 0x007270F4, 0x007AF2A4
+LIGHT_SIZE, LIGHT_ITEMS = 0x16248, 0xB00   # the singleton's buffers' block (0x003FA02C of its parameters), items'
+BUF_SIZE, BUF_SET_UP, BUF_TABLE, TRY_NEW = 0x003FA02C, 0x003F9B70, 0x003FA6B0, 0x0058FAAC
 ASSET, MAKE_ASSET, PE_HOLDER = 0x0070BC60, 0x00272570, 0x0070BB80
 ASSET_ENVS = [(0x10, 0x588), (0x14, 0x588), (0x18, 0x5D4)]
 READ_ENV, READ_SWITCHES = 0x002715F8, 0x00271968
@@ -119,7 +136,8 @@ class RenderOps:
     def __init__(self, orig, name, heap_mgr_ptr, device, device_size, roots, fault):
         self.orig, self.name, self.hm, self.roots, self.fault = orig, name, heap_mgr_ptr, roots, fault
         self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (SCRATCH, SCRATCH_SIZE)] +
-                                              SINGLETON_GLOBALS + [(ASSET, 8), (PE_HOLDER, 8)])
+                                              SINGLETON_GLOBALS + [(ASSET, 8), (PE_HOLDER, 8),
+                                              (LIGHT, 8), (ID_GUARD, 4), (IDENTITY, 0x30)])
         self.hooks = []
         self.reset()
 
@@ -457,6 +475,70 @@ class RenderOps:
             pieces = [(s, 0x7CDC)] + [(o.u32(s + k), n) for k, n in ASSET_ENVS if o.u32(s + k)]
             o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
             return '%x' % at, [], False
+        if kind == 'rlcut':
+            from unicorn import UC_HOOK_CODE
+
+            def skip(uc, pc, size, user):
+                o.calls.append('LT:%d' % uc.reg_read(o.A.UC_ARM_REG_R4))
+                uc.reg_write(o.A.UC_ARM_REG_PC, LIGHT_NEXT)
+            self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, skip, None, LIGHT_LOOP, LIGHT_LOOP))
+            return '-', [], False
+        if kind == 'rlight':
+            if words and int(words[0], 16):
+                o.o.write(LIGHT, bytes(8))
+            had, had_guard = o.u32(LIGHT), o.u32(ID_GUARD)
+            got, made = self._in_heap(lambda: o.call(MAKE_LIGHT, [0], budget=PREPARE_BUDGET))
+            s = o.u32(LIGHT)
+            pieces = []
+            if s and not had:
+                pieces.append((s, 0xFAC))
+                if o.u32(s + 0x74):
+                    pieces.append((o.u32(o.u32(s + 0x74) + 0x10), LIGHT_SIZE))
+                if o.u32(s + 0x8C):
+                    pieces.append((o.u32(s + 0x8C), LIGHT_ITEMS))
+            if not had:
+                pieces.append((LIGHT, 8))
+            if not had_guard and o.u32(ID_GUARD):
+                pieces += [(ID_GUARD, 4), (IDENTITY, 0x30)]
+            o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
+            return '%x' % got, [], False
+        if kind == 'rlbuf':
+            v = [int(w, 16) for w in words]
+            o.o.write(ENV_NAME, struct.pack('<HHHHBBBB', *v))
+            had_guard = o.u32(ID_GUARD)
+
+            def lay_out():
+                obj = o.call(NEW_IN, [0x6C, self.heap, 4])
+                size = o.call(BUF_SIZE, [ENV_NAME])
+                block = o.call(TRY_NEW, [size, 0x10])
+                self.lbuf = (obj, block, size)
+                o.call(BUF_SET_UP, [obj, block, ENV_NAME], budget=PREPARE_BUDGET)
+                return '%x,%x' % (size, block)
+            got, made = self._in_heap(lay_out)
+            obj, block, size = self.lbuf
+            pieces = [(obj, 0x6C)] + ([(block, size)] if block else [])
+            if not had_guard and o.u32(ID_GUARD):
+                pieces += [(ID_GUARD, 4), (IDENTITY, 0x30)]
+            o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
+            return got, [], False
+        if kind == 'rlent':
+            v = [int(w, 16) for w in words]
+            obj, block, size = self.lbuf
+            e = o.u32(o.u32(obj + 0x64)) + (v[0] << 8) + 0x20 * v[1]
+            o.o.write(e, struct.pack('<7IBB', *v[2:]))
+            return '-', [], False
+        if kind == 'rltab':
+            obj, block, size = self.lbuf
+            y = o.u32(obj + 0x64)
+            o.put(y + 0x48, int(words[0], 16))
+            self.watch.clear()
+            self.watch.start()
+            try:
+                o.call(BUF_TABLE, [y], budget=PREPARE_BUDGET)
+            finally:
+                self.watch.stop()
+            o.bl = block_compare.blocks_line(o.o, self.watch, [(block, size)])
+            return '-', [], False
         if kind == 'rfset':
             f = o.u32(o.u32(PE_HOLDER) + 0x10)
             if words[0] == '=':

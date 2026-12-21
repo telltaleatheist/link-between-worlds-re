@@ -375,7 +375,8 @@ reference dump with no settings file, its eight answers logged once (the log not
 
 The region must match the release whose code.bin the player has: this copy is the USA release (region 1); the
 European release is not supported yet. Past the eight, the start-up runs on through the asset singleton, the glass
-filter's set-up included, to 0x0016B550, where it stops as not ported: the same place the start-up's tests stop
+filter's set-up included, and the light singleton (0x0016B550) to its first light (0x0026FCE8), where it stops as not
+ported: the same place the start-up's tests stop
 (startup_root_prepare, startup_main_loop).
 
 ## The game threads (ALBW-137)
@@ -627,7 +628,8 @@ Thread's prepare, with the libraries it calls answering as the other start-up te
 nn::cfg, the Play Coin library, the sound archive, the audio manager, the GPU). Two cases:
 
 - **The whole prepare.** It stops inside TaskRender's prepare, after the asset singleton (`0x00272570`,
-  docs/render-task.md) and the post-effect filter's set-up (`0x0016CF38`), at `0x0016B550`, on both sides, with the
+  docs/render-task.md) and the post-effect filter's set-up (`0x0016CF38`), in the light singleton (`0x0016B550`) at its
+  first light (`0x0026FCE8`), on both sides, with the
   run's blocks and the calls compared up to there.
 - **A test-only cut.** The op `rpskip` skips the call that makes TaskRender (`0x004ECCAC`) on both sides, returning
   none, so the rest of the prepare runs: the primitive renderer read from the player's dump, the heaps adjusted and
@@ -635,7 +637,7 @@ nn::cfg, the Play Coin library, the sound archive, the audio manager, the GPU). 
   the program always makes TaskRender.
 
 `startup_main_loop`'s run of the whole slot +0x2C (`door`) now goes through the prepare as well, with the same
-answers, and stops at `0x0016B550`.
+answers, and stops at the light singleton's first light (`0x0026FCE8`).
 
 ### The cuts (ALBW-242)
 
@@ -1375,7 +1377,7 @@ starts. The ones read from `0x0016B550` on, none of which the harness runs now:
 
 | step | initializer | read first at | what it fills |
 |---|---|---|---|
-| `0x0016B550` | `0x005C3F70` | `0x0026F380` | the table at `0x0070BA58` |
+| `0x0026F2F4` (B, the lights' set-up from the file, in `0x0016B550`) | `0x005C3F70` | `0x0026F380` | the table at `0x0070BA58` |
 | `0x002610A0` | about 120, from `0x0059352C` to `0x005FE680` | `0x0019B058` (one at `0x0019B218`) | one word each from `0x00727C28` to `0x00728624` (the 0x280 entries the loop walks; what they are is not checked) |
 | `0x001B8DCC` | `0x005CDBA8` | `0x001B92F8` | the table at `0x0074F7E8` (8-byte entries) |
 | `0x002C3034` | `0x005CDB6C` | `0x002C333C` | `0x0070BBF0` |

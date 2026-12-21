@@ -3114,7 +3114,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016B2E4	340	unmatched		engine	string: %s/%s (1)						
 0016B438	12	honest	src/work5/templater/gen/func_0016B438.cpp	unknown	no evidence	src/work5/templater/gen/func_0016B438.cpp (upstream source, built natively)	upstream_unknown_3		free		
 0016B444	268	unmatched		unknown	no evidence						
-0016B550	104	honest	src/work8/audit_reloc/fix/src/0016B550.cpp	unknown	no evidence				layout		
+0016B550	104	honest	src/work8/audit_reloc/fix/src/0016B550.cpp	unknown	no evidence	src/game/common/object_0070bb18.cpp albw::Object70BB18::createInstance	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop		layout		
 0016B5B8	160	unmatched		unknown	no evidence						
 0016B658	76	honest	src/work7/gpt16/func_0016B658.cpp	unknown	no evidence				layout		
 0016B6A4	80	unmatched		unknown	no evidence						
@@ -3135,7 +3135,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016C588	380	unmatched		unknown	no evidence						
 0016C704	12	honest	src/work5/templater/gen/func_0016C704.cpp	unknown	no evidence	src/work5/templater/gen/func_0016C704.cpp (upstream source, built natively)	upstream_unknown_3		free		
 0016C710	672	unmatched		unknown	no evidence						
-0016C9B0	1264	unmatched		unknown	no evidence						
+0016C9B0	1264	unmatched		unknown	no evidence	src/game/common/object_0070bb18.cpp albw::LightSingleton::LightSingleton	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop				
 0016CEA0	152	unmatched		player	callers: all 2 callers are player	src/game/player/action_stage.cpp blendTo	link_stage_fissure_in,link_stage_fissure_out				
 0016CF38	1092	unmatched		unknown	no evidence	src/game/graphics/asset_singleton.cpp albw::display::PostEffectFilter::setUp	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 0016D37C	256	unmatched		unknown	no evidence						
@@ -6047,7 +6047,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0023480C	568	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/render_mgr.cpp albw::display::CtpkResource::create_	startup_ctpk,startup_file_devices,startup_resource_load				
 00234A44	16	honest	src/work8/audit_reloc/fix/src/00234A44.cpp	enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/sead/resource_mgr.cpp sead::LoadedResource::destroy	startup_resource_load		free		
 00234A54	80	honest	src/work7/ds7/hid/find_234a54.cpp	enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8				layout		
-00234AA4	132	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
+00234AA4	132	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/common/object_0070bb18.h albw::LightColorSet (its members' values)	startup_lights				
 00234B28	108	honest	src/work7/ds2/v234B28_a.cpp	enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8				layout		
 00234B94	44	honest	src/work7/gpt17/func_00273CC8.cpp	enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8				layout		
 00234BC0	44	honest	src/work7/gpt17/func_002C49CC.cpp	enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8				layout		
@@ -12523,9 +12523,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CBA44	160	unmatched		sdk/system	sandwich: 1 unlabelled between 003CBA0C and 003CBAE4						
 003CBAE4	28	honest	src/work7/gpt26/func_003CBAE4.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free		
 003CBB00	284	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/display.cpp StateBlock::StateBlock	startup_gfx				
-003CBC1C	88	honest	src/work8/lead/matched_1020/003CBC1C_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/state_commands.cpp lightingEnableCommands	startup_lights		casts		
-003CBC74	104	honest	src/work7/ds7/hid/auto_003cbc74_0.cpp	sdk/system	sandwich: 1 unlabelled between 003CBC1C and 003CBCDC				layout		
-003CBCDC	256	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'						
+003CBC1C	88	honest	src/work8/lead/matched_1020/003CBC1C_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/state_commands.cpp lightingEnableCommands	startup_lights,render_light_pica_commands		casts		
+003CBC74	104	honest	src/work7/ds7/hid/auto_003cbc74_0.cpp	sdk/system	sandwich: 1 unlabelled between 003CBC1C and 003CBCDC	src/game/graphics/light_buffers.cpp (in lightingState)	startup_lights		layout		
+003CBCDC	256	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/light_buffers.cpp (lightingState)	startup_lights				
 003CBDDC	68	honest	src/work7/ds4/f_3CBDDC.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work7/ds4/f_3CBDDC.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 003CBE20	64	honest	src/work7/ds7/hid/fl_3cbe20.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work7/ds7/hid/fl_3cbe20.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 003CBE60	36	unmatched		sdk/system	sandwich: 1 unlabelled between 003CBE20 and 003CBE84	src/game/graphics/bch_file.h albw::display::UniformSlot (the defaults)	startup_bch_file,startup_render_setup				
@@ -12548,7 +12548,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CD2E0	12	honest	src/work5/templater/gen/func_00323994.cpp	sdk/system	sandwich: 3 unlabelled between 003CD000 and 003CD2EC	src/work5/templater/gen/func_00323994.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 003CD2EC	60	honest	src/work8/perm_local/imported/func_003CD2EC.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work8/perm_local/imported/func_003CD2EC.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 003CD328	40	honest	src/work7/gpt18/func_003CD328.cpp	sdk/system	sandwich: 1 unlabelled between 003CD2EC and 003CD350	src/game/effect/effect_system.h albw::effect::RendererSlot70	startup_effect_setup		free		
-003CD350	56	honest	src/work7/gpt26/func_003CD350.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/state_commands.cpp lightingHeadCommands	startup_lights		free		
+003CD350	56	honest	src/work7/gpt26/func_003CD350.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/state_commands.cpp lightingHeadCommands	startup_lights,render_light_pica_commands		free		
 003CD388	84	honest	src/work8/lead/matched_1020/003CD388.c	sdk/system	sandwich: 1 unlabelled between 003CD350 and 003CD3DC	src/work8/lead/matched_1020/003CD388.c (upstream source, built natively)	upstream_sdk_system_1		free		
 003CD3DC	128	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_render_parts.cpp nn::gr::UnitSet::UnitSet	startup_primitive_renderer				
 003CD45C	88	unmatched		sdk/system	sandwich: 1 unlabelled between 003CD3DC and 003CD4B4	src/game/sdk/gr_render_parts.cpp nn::gr::CombinerStage::clearSettings	startup_primitive_renderer				
@@ -13127,7 +13127,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E1DC8	212	unmatched		engine	sdk: albw-native area 'math'	src/crt/game_sine.h game_quat_matrix	game_quat_matrix				
 003E1E9C	164	unmatched		engine	sandwich: 1 unlabelled between 003E1DC8 and 003E1F40	src/game/engine/camera_math.cpp mtx44_frustum	leaf_ptr_frustum				
 003E1F40	500	unmatched		engine	sdk: albw-native area 'math'	src/crt/game_sine.h game_euler_matrix, game_sin_cos, game_sine_table	game_sine_table,game_sine_hash,game_sine_matrix				
-003E2134	128	honest	src/work8/lead/matched_1020/003E2134.cpp	engine	sdk: albw-native area 'math'				free		
+003E2134	128	honest	src/work8/lead/matched_1020/003E2134.cpp	engine	sdk: albw-native area 'math'	src/game/graphics/light_buffers.cpp albw::display::identityMatrix	startup_lights		free		
 003E21B4	56	honest	src/work7/gpt18/func_003E21B4.cpp	engine	sandwich: 3 unlabelled between 003E2134 and 003E2298				free		
 003E21EC	68	honest	src/work8/lead/matched_1020/003E21EC_replace_pragma1126.c	engine	sandwich: 3 unlabelled between 003E2134 and 003E2298	src/work8/lead/matched_1020/003E21EC_replace_pragma1126.c (upstream source, built natively)	upstream_engine_1		free		
 003E2230	104	honest	src/work8/game_re2/float/hacks/pass/dehacked/003E2230.cpp	engine	sandwich: 3 unlabelled between 003E2134 and 003E2298	src/platform/audio/seq_math.cpp game_cos_turn	seq_cos_turn		free		
@@ -13417,18 +13417,18 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F99B8	72	honest	src/work8/lead/matched_1020/003F99B8.cpp	unknown	no evidence	src/game/effect/effect_resource.cpp EffectResource::EffectResource	startup_effect_resource,startup_render_setup		layout		
 003F9A00	164	honest	src/work8/lead/matched_1020/003F9A00_replace_pragma1126.c	unknown	no evidence	src/game/effect/effect_renderer.cpp releaseVram	startup_effect_setup		layout		
 003F9AA4	204	unmatched		unknown	no evidence	src/game/effect/effect_resource.cpp copyToVram	startup_effect_resource				
-003F9B70	1212	unmatched		unknown	no evidence						
-003FA02C	132	unmatched		unknown	no evidence						
+003F9B70	1212	unmatched		unknown	no evidence	src/game/graphics/light_buffers.cpp albw::display::LightBuffers::setUp, setUpAt	startup_lights				
+003FA02C	132	unmatched		unknown	no evidence	src/game/graphics/light_buffers.cpp albw::display::lightBufferSize	startup_lights				
 003FA0B0	280	honest	src/work8/auto/var/v_003FA0B0_from_003FA1C8.c	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dBindTargets (materials)	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
 003FA1C8	280	honest	src/work8/opus_tp3b/func_003FA1C8.c	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dBindTargets (bones)	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
 003FA2E0	276	honest	src/work8/perm_server/003FA2E0_match.c	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dBindTargets (shapes)	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
 003FA3F4	52	honest	src/work7/gpt27/func_003FA3F4.cpp	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dInitTargets	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
 003FA428	144	honest	src/work8/lead/matched_1020/003FA428_replace_pragma1126.c	unknown	no evidence				casts		
 003FA4B8	52	honest	src/work7/gpt27/func_003FA4B8.cpp	unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::FloatBuffer::init	startup_model_instance		layout		
-003FA4EC	396	unmatched		unknown	no evidence						
+003FA4EC	396	unmatched		unknown	no evidence	src/game/graphics/light_buffers.cpp (buildTable)	startup_lights				
 003FA678	16	honest	src/work7/ds7/hid/auto_003fa678_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_003fa678_0.cpp (upstream source, built natively)	upstream_unknown_11		free		
 003FA688	40	honest	src/work7/ds7/hid/auto_003fa688_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_003fa688_0.cpp (upstream source, built natively)	upstream_unknown_11		free		
-003FA6B0	508	unmatched		unknown	no evidence						
+003FA6B0	508	unmatched		unknown	no evidence	src/game/graphics/light_buffers.cpp albw::display::writeLightTableCommands	startup_lights				
 003FA8AC	1612	unmatched		unknown	no evidence						
 003FAEF8	124	honest	src/work8/lead/matched_1020/003FAEF8.c	unknown	no evidence				layout		
 003FAF74	100	unmatched		unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dInitFrames	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
@@ -13447,7 +13447,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FBD28	356	unmatched		unknown	no evidence						
 003FBE8C	92	honest	src/work8/lead/matched_1020/003FBE8C.cpp	unknown	no evidence	src/game/engine/vec_leaves.cpp normalize_vector_to	hand_normalize_vector_to_3fbe8c		free		
 003FBEE8	1000	unmatched		unknown	no evidence						
-003FC2D0	40	honest	src/work7/gpt19/func_003FC2D0.cpp	unknown	no evidence				free		
+003FC2D0	40	honest	src/work7/gpt19/func_003FC2D0.cpp	unknown	no evidence	src/game/graphics/light_buffers.cpp (in LightBuffers::setUpAt)	startup_lights		free		
 003FC2F8	92	honest	src/work8/lead/matched_1020/003FC2F8_replace_flags_1128.c	unknown	no evidence				casts		
 003FC354	268	unmatched		unknown	no evidence	src/game/graphics/bch_file.cpp writeTextureList	startup_bch_models				
 003FC460	804	unmatched		enemies	callers: all 2 callers are enemies	src/game/graphics/bch_file.cpp albw::display::bindMaterials	startup_bch_models				
@@ -20365,15 +20365,15 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00561964	460	unmatched		unknown	no evidence	src/game/sdk/gr_shader.cpp nn::gr::Shader::workBytes (falls into 0x005619AC)	startup_bch_file,startup_render_setup				
 00561B30	260	unmatched		unknown	no evidence	src/game/graphics/display.cpp writeScreenCommands	startup_gfx				
 00561C34	500	unmatched		unknown	no evidence						
-00561E28	140	unmatched		unknown	no evidence						
+00561E28	140	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp stencilCommands	startup_lights,render_light_pica_commands				
 00561EB4	192	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp blendCommands	render_pica_commands,startup_render_singleton				
-00561F74	124	honest	src/work8/lead/matched_1020/00561F74_replace_pragma1126.c	unknown	no evidence				casts		
-00561FF0	112	unmatched		unknown	no evidence						
+00561F74	124	honest	src/work8/lead/matched_1020/00561F74_replace_pragma1126.c	unknown	no evidence	src/game/graphics/state_commands.cpp cullCommands	startup_lights,render_light_pica_commands		casts		
+00561FF0	112	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp alphaTestCommands	startup_lights,render_light_pica_commands				
 00562060	544	unmatched		unknown	no evidence						
 00562280	432	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp writeMaskCommands	render_pica_commands,startup_render_singleton				
-00562430	88	unmatched		unknown	no evidence						
+00562430	88	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp logicOpCommands	startup_lights,render_light_pica_commands				
 00562488	168	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp depthCommands	render_pica_commands,startup_render_singleton				
-00562530	400	unmatched		unknown	no evidence						
+00562530	400	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp depthRangeCommands, pica16	startup_lights,render_light_pica_commands				
 005626C0	624	unmatched		unknown	no evidence						
 00562930	72	unmatched		unknown	no evidence						
 00562978	272	unmatched		unknown	no evidence						
@@ -20389,7 +20389,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00563548	456	unmatched		unknown	no evidence	src/game/sdk/gr_texture.cpp nn::gr::writeTexture1	startup_bch_models				
 00563710	64	honest	src/work8/lead/matched_1020/00563710.cpp	unknown	no evidence	src/game/sdk/gr_texture.cpp nn::gr::writeTextureCommands (falls into 0x00563750)	startup_bch_models		layout		00563750
 00563750	456	unmatched		unknown	no evidence	src/game/sdk/gr_texture.cpp nn::gr::writeTexture2	startup_bch_models				
-00563918	324	unmatched		unknown	no evidence						
+00563918	324	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp combinerCommands	startup_lights,render_light_pica_commands				
 00563A5C	416	unmatched		unknown	no evidence	src/game/engine/viewport_math.cpp viewport_commands	viewport_math				
 00563BFC	88	honest	src/work8/game_re2/float/hacks/pass/dehacked/00563BFC.cpp	unknown	no evidence				free*: an integer passed as a pointer		
 00563C54	188	unmatched		unknown	no evidence						

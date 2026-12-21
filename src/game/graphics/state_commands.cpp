@@ -1,5 +1,9 @@
 #include "game/graphics/state_commands.h"
 
+#include <cstring>
+
+#include "game/sdk/gr_render_parts.h"
+
 namespace albw {
 namespace display {
 
@@ -130,6 +134,122 @@ uint32_t* depthCommands(const StateBlock& b, uint32_t* out, bool more) {
     if (!more)
         return out;
     return writeMaskCommands(*b.m58->m7C, out, true);
+}
+
+// 0x00561F74
+uint32_t* cullCommands(const StateBlock& b, uint32_t* out, bool more) {
+    uint32_t v = 0;
+    if (b.m5C != 0) {
+        v = 1;
+        if ((b.m5D == 0 && b.m5E == 0) || (b.m5D == 1 && b.m5E == 1))
+            v = 2;
+    }
+    *out++ = v;
+    *out++ = 0x000F0040;
+    if (!more)
+        return out;
+    return writeMaskCommands(*b.m60->m7C, out, true);
+}
+
+// 0x00561FF0
+uint32_t* alphaTestCommands(const StateBlock& b, uint32_t* out, bool more) {
+    if (b.m10 != 0) {
+        *out++ = 0x00E40000;
+        *out++ = 0x00030100;
+        *out++ = 0x01010000;
+        *out++ = 0x000F0101;
+        *out++ = b.m11;
+        *out++ = 0x000F0102;
+    }
+    if (!more)
+        return out;
+    return writeMaskCommands(*b.m14->m7C, out, true);
+}
+
+uint16_t pica16(float f) {
+    uint32_t x;
+    std::memcpy(&x, &f, 4);
+    const uint32_t sign = x >> 31;
+    uint32_t exponent = 0;
+    if (x & 0x7FFFFFFFu) {
+        exponent = ((x << 1) >> 24) - 0x70;
+        if (int32_t(exponent) < 0)
+            return uint16_t(sign << 15);
+    }
+    return uint16_t(((x & ~0x1F800000u) >> 13) | exponent << 10 | sign << 15);
+}
+
+// 0x00562530
+uint32_t* depthRangeCommands(const StateBlock& b, uint32_t* out, bool more, bool head) {
+    if (b.m18 != 0) {
+        *out++ = 0x00E40103;
+        *out++ = 0x00010100;
+        if (head) {
+            *out++ = 0;
+            *out++ = 0x00200080;
+            *out++ = 0;
+            *out++ = 0;
+        }
+        uint32_t scaled = 0;
+        uint32_t bits;
+        std::memcpy(&bits, &b.m1C, 4);
+        // vcmpe and bls: a NaN or a value not above 0 leaves 0, as does an infinity (exponent 0xFF)
+        if (b.m1C > 0.0f && ((bits << 1) >> 24) != 0xFF) {
+            const float s = b.m1C * 16777216.0f;
+            uint32_t sb;
+            std::memcpy(&sb, &s, 4);
+            scaled = int32_t(sb) < 0x4B800000 ? uint32_t(s) : 0x00FFFFFFu;   // the bits compared as signed words
+        }
+        *out++ = (b.m19 == 0 ? 1u : 0u) | (scaled >> 1) << 1;
+        *out++ = 0x000F008B;
+        *out++ = uint32_t(pica16(b.m24 + b.m28)) | uint32_t(pica16(-b.m24)) << 16;
+        *out++ = 0x000F0130;
+    }
+    if (!more)
+        return out;
+    return writeMaskCommands(*b.m2C->m7C, out, true);
+}
+
+// 0x00562430
+uint32_t* logicOpCommands(const StateBlock& b, uint32_t* out, bool more) {
+    *out++ = (b.m30 != 0 ? 1u : 0u) | uint32_t(b.m32) << 4 | uint32_t(b.m31) << 8;
+    *out++ = 0x00030104;
+    if (!more)
+        return out;
+    return writeMaskCommands(*b.m34->m7C, out, true);
+}
+
+// 0x00561E28
+uint32_t* stencilCommands(const StateBlock& b, uint32_t* out, bool more) {
+    *out++ = (b.m38 != 0 ? 1u : 0u) | uint32_t(b.m3C) << 4 | uint32_t(b.m39) << 8 | b.m40 << 16 | b.m44 << 24;
+    *out++ = 0x000F0105;
+    *out++ = uint32_t(b.m48) | uint32_t(b.m49) << 4 | uint32_t(b.m4A) << 8;
+    *out++ = 0x000F0106;
+    if (!more)
+        return out;
+    return writeMaskCommands(*b.m4C->m7C, out, true);
+}
+
+// 0x00563918
+uint32_t* combinerCommands(const nn::gr::Combiner& c, uint32_t* out) {
+    for (const nn::gr::CombinerStage& s : c.stages) {
+        *out++ = uint32_t(s.m04[0]) | uint32_t(s.m04[1]) << 4 | uint32_t(s.m04[2]) << 8 | uint32_t(s.m0D[0]) << 16 |
+                 uint32_t(s.m0D[1]) << 20 | uint32_t(s.m0D[2]) << 24;
+        *out++ = uint32_t(s.reg) | 0x804F0000u;
+        *out++ = uint32_t(s.m01[0]) | uint32_t(s.m01[1]) << 4 | uint32_t(s.m01[2]) << 8 | uint32_t(s.m0A[0]) << 12 |
+                 uint32_t(s.m0A[1]) << 16 | uint32_t(s.m0A[2]) << 20;
+        *out++ = uint32_t(s.m00) | uint32_t(s.m09) << 16;
+        *out++ = uint32_t(s.m12[0]) | uint32_t(s.m12[1]) << 8 | uint32_t(s.m12[2]) << 16 | uint32_t(s.m12[3]) << 24;
+        *out++ = uint32_t(s.m07) | uint32_t(s.m10) << 16;
+    }
+    uint32_t v = 0;
+    for (uint32_t i = 1; i <= 4; ++i)
+        v |= uint32_t(c.stages[i].m08) << (7 + i) | uint32_t(c.stages[i].m11) << (11 + i);
+    *out++ = v;
+    *out++ = 0x000200E0;
+    *out++ = uint32_t(c.m90[0]) | uint32_t(c.m90[1]) << 8 | uint32_t(c.m90[2]) << 16 | uint32_t(c.m90[3]) << 24;
+    *out++ = 0x000F00FD;
+    return out;
 }
 
 // 0x003CD350

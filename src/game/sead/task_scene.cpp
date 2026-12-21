@@ -8,6 +8,7 @@
 #include "game/app/main_singletons.h"
 #include "game/app/resource_root.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_0070bb18.h"
 #include "game/effect/effect_holder.h"
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/holder_2330f8.h"
@@ -254,7 +255,7 @@ albw::display::RenderViewport* makeViewport(TaskBase& task, int32_t layer) {
 
 }  // namespace
 
-// 0x0014BDE0, up to 0x0016B550 (not ported).
+// 0x0014BDE0, up to 0x0050450C (not ported).
 void TaskRender::prepare() {
     using namespace albw::display;
     m224 = 0;
@@ -276,7 +277,8 @@ void TaskRender::prepare() {
         albw::originalFaults(0x002E3014, "no effect holder: its heap is stored through null");
     effects->setUp(made.heaps[0]);
     AssetSingleton::createInstance(nullptr);
-    albw::notPorted(0x0016B550);
+    albw::Object70BB18::createInstance(nullptr);   // 0x0016B550, the light singleton
+    albw::notPorted(0x0050450C);
 }
 void TaskRender::enter() { albw::notPorted(0x0014B768); }
 void TaskRender::attachCalc() { albw::notPorted(0x0048FC48); }
