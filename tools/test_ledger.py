@@ -25,6 +25,9 @@ and "forced" when forced. It is $ALBW_TEST_LEDGER (one file shared by every chec
 test passed in one is not run again in another), else build/test-ledger.jsonl in the repo. Every `run` and `status` prints
 `ledger: <path>` first, so a wrong file shows at once. `run` without $ALBW_TEST_LEDGER is refused unless --local-ledger says
 the repo's own file is meant (a private ledger makes every test look unrun, and they get run again for nothing).
+`run` and `status` are refused too in a checkout whose submodules are not checked out or not at their pinned commits
+(`git submodule status`), with the command that fixes it: builds that reach them fail before comparing anything, and
+the missing files change the fingerprints.
 
 Adapted from the MechCommander rebuild's ledger (the same rules; Python tests instead of a Ninja build).
 """
@@ -243,6 +246,22 @@ def git(root, *args):
     return r.stdout.strip() if r.returncode == 0 else ''
 
 
+SUBMODULES_FIX = 'git -c protocol.file.allow=always submodule update --init --recursive'
+
+
+def check_submodules(root):
+    """Refuse a run or a status in a checkout whose submodules are not checked out ('-' in `git submodule status`), not
+    at the commit the checkout pins ('+') or in a merge conflict ('U'): the builds that reach them fail without comparing
+    anything, and the missing or other files change the fingerprints, so the results would be recorded under
+    fingerprints that never recur (Dispatch note #918). A folder that is not a git checkout has nothing to check."""
+    out = git(root, 'submodule', 'status', '--recursive')
+    what = {'-': 'not checked out', '+': 'not at the commit this checkout pins', 'U': 'in a merge conflict'}
+    bad = ['%s (%s)' % (line[1:].split()[1], what[line[0]]) for line in out.splitlines() if line[:1] in what]
+    if bad:
+        die('submodules not ready in %s: %s. Run this there first (-c lets git clone them from the local copies):\n  %s'
+            % (root, ', '.join(bad), SUBMODULES_FIX))
+
+
 def repo_name(root, given):
     return given or Path(git(root, 'rev-parse', '--show-toplevel') or root).name
 
@@ -307,6 +326,7 @@ def announce(root):
 
 def cmd_status(args, root):
     announce(root)
+    check_submodules(root)
     tests, fps, requested = prepare(args, root)
     rows = read_ledger(ledger_path(root))
     for t in requested:
@@ -332,6 +352,7 @@ def cmd_run(args, root):
             'if the private one is meant.'
             % ledger_path(root))
     announce(root)
+    check_submodules(root)
     reason = (args.reason or '').strip()
     if args.force and not reason:
         die('--force needs --reason "why these run again on code they passed on" (it goes in the ledger)')
@@ -678,6 +699,64 @@ def carry_selftest(tmp, check):
     check('carry refuses when the harness did not change at all', r.returncode == 2 and 'nothing' in r.stderr, r.stderr)
 
 
+def submodule_selftest(tmp, check):
+    """A project with a submodule: a worktree made without it is refused for run and status, naming the submodule and
+    the command; once it is checked out both go ahead; at another commit than the pinned one, refused again."""
+    env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_AUTHOR_NAME='t', GIT_AUTHOR_EMAIL='t@t',
+               GIT_COMMITTER_NAME='t', GIT_COMMITTER_EMAIL='t@t', ALBW_TEST_LEDGER=str(tmp / 'ledger3.jsonl'),
+               ALBW_CODE_BIN=str(tmp / 'code.bin'))
+
+    def g(where, *a):
+        return subprocess.run(['git', '-C', str(where), '-c', 'protocol.file.allow=always', *a], capture_output=True,
+                              text=True, env=env)
+    sub = tmp / 'subsrc'
+    sub.mkdir()
+    g(sub, 'init', '-q')
+    (sub / 'f.txt').write_text('1\n')
+    g(sub, 'add', 'f.txt')
+    g(sub, 'commit', '-q', '-m', 'one')
+    root = tmp / 'proj3'
+    for d in ('tests/differential', 'tests/native', 'src', 'tools'):
+        (root / d).mkdir(parents=True)
+    here = Path(__file__).resolve()
+    shutil.copy(here.parent.parent / 'tests/differential/run_capped.py', root / 'tests/differential/run_capped.py')
+    for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py'):
+        shutil.copy(here.parent / helper, root / 'tools' / helper)
+    (root / RUNNER).write_text(SELF_RUNNER)
+    for n in ('test_a.py', 'test_b.py', 'test_d.py'):
+        (root / 'tests/differential' / n).write_text('# test\n')
+    for n in ('a.txt', 'b.txt'):
+        (root / 'src' / n).write_text('1\n')
+    (root / 'tests/native/h.cpp').write_text('// harness\n')
+    g(root, 'init', '-q')
+    g(root, 'submodule', 'add', '-q', str(sub), 'extern/s')
+    g(root, 'add', '-A')
+    g(root, 'commit', '-q', '-m', 'with a submodule')
+    wt = tmp / 'proj3wt'
+    g(root, 'worktree', 'add', '-q', '--detach', str(wt))
+    me = [sys.executable, str(wt / 'tools/test_ledger.py')]
+
+    def run(*a):
+        return subprocess.run(me + list(a), capture_output=True, text=True, cwd=str(wt), env=env)
+    for cmd in (['run', '--tests', 'alpha'], ['status']):
+        r = run(*cmd)
+        check('%s in a checkout without its submodule is refused, naming it and the command' % cmd[0],
+              r.returncode == 2 and 'extern/s (not checked out)' in r.stderr and SUBMODULES_FIX in r.stderr, r.stderr)
+    g(wt, 'submodule', 'update', '-q', '--init')
+    r = run('status')
+    check('status goes ahead once the submodule is checked out', r.returncode == 0 and 'alpha: ' in r.stdout,
+          r.stdout + r.stderr)
+    r = run('run', '--tests', 'alpha')
+    check('a run goes ahead once the submodule is checked out', r.returncode == 0, r.stdout + r.stderr)
+    (sub / 'f.txt').write_text('2\n')
+    g(sub, 'commit', '-q', '-am', 'two')
+    g(wt / 'extern/s', 'pull', '-q', 'origin', 'HEAD')
+    for cmd in (['run', '--tests', 'alpha'], ['status']):
+        r = run(*cmd)
+        check('%s with the submodule at another commit than the pinned one is refused' % cmd[0],
+              r.returncode == 2 and 'extern/s (not at the commit this checkout pins)' in r.stderr, r.stderr)
+
+
 def selftest():
     tmp = Path(tempfile.mkdtemp(prefix='albw-ledger-'))
     checks = []
@@ -781,6 +860,7 @@ def selftest():
         includes_selftest(root, run, lines, check)
         carry_selftest(tmp, check)
         guard_selftest(check)
+        submodule_selftest(tmp, check)
         print('selftest: %d of %d passed' % (sum(checks), len(checks)))
         return 0 if all(checks) else 1
     finally:
