@@ -20,6 +20,7 @@
 #include "ctr_seq.h"
 #include "ctr_wave.h"
 #include "sequencer.h"
+#include "sound_command.h"
 #include "mixer/mixer.h"
 
 namespace albw_audio {
@@ -31,48 +32,12 @@ enum class PlayStatus {
 // Fetches an external file (a stream) by the archive's path for it, e.g. "stream/<name>.bcstm", whole.
 using ExternalFileFn = bool (*)(void* user, const std::string& path, std::vector<uint8_t>* out);
 
-// nw::snd's MoveValue<float, int> (16 bytes on the 3DS: origin, target, frames, count), which a sound's fade, volume and
-// stream track volumes move by: a straight line from `origin` to `target` over `frames` steps of the sound's update.
-struct Ramp {
-    float origin = 1.0f, target = 1.0f;
-    int32_t frames = 0, count = 0;
-    // 0x00111EA8: the target once `count` reaches `frames`, else origin + (target - origin) * count / frames, in that order.
-    float value() const {
-        if (count >= frames) return target;
-        return (target - origin) * float(count) / float(frames) + origin;
-    }
-    // As 0x0040E1BC and 0x0040ECC8 set one: from where it is now to `to` over `over` steps.
-    void move(float to, int32_t over) {
-        origin = value();
-        target = to;
-        frames = over;
-        count = 0;
-    }
-    // 0x0040D8C8: one step, until the frames are reached.
-    void step() {
-        if (count < frames) count++;
-    }
-};
-
 // A sound started by start_item: 0 is none. A reference is never reused while the player lives.
 using SoundRef = uint32_t;
 
 // What a start is given (nw::snd's StartInfo, as far as the game fills it: docs/sound.md, "The library on the PC").
 struct StartParams {
     uint32_t start_sample = 0;   // a wave or stream starts this many samples in (0: from the start)
-};
-
-// The sound's own parameters the game sets (nw::snd's BasicSound +0xD0 to +0xE4; docs/sound.md, "The sound's parameters").
-// Each is added to what the voices are given at the next update(), as the update's command 8 (0x0040D65C) carries them.
-struct SoundParams {
-    float lowpass = 0.0f;           // +0xD0 (0x0040D5E4): added to the voices' one-pole filter value
-    float main_send = 0.0f;         // +0xD8 (0x0040D5EC): added to the main send
-    float fx_send[2] = {0.0f, 0.0f};   // +0xDC, +0xE0 (0x0040E1B0): added to the sends to effect buses A and B
-    float surround_pan = 0.0f;      // +0xE4 (0x0040D8C0): added to the surround pan (heard only in surround output)
-    // Command 0x0B's byte (0x0040D864, set at the start from the sound info's optional value 0x11, 0x0040AD9C): the sequence
-    // player keeps it (+0x2E, 0x0040FC7C) and gives it to each track it opens (+0x79, 0x0041BF28), whose voices take it as
-    // the pan curve's byte +0x23 (0x00417A08, 0x004143C0): with it set, surround output uses the first curve set.
-    uint8_t track_byte = 0;
 };
 
 // What a stream says about itself (the game's StreamInfo, read by 0x0056A1A4 through 0x0056D5AC).
@@ -218,7 +183,11 @@ private:
     void end_sound(SoundRef ref);
     void apply_gain(Playing& p);
     // A voice's gains and filters from its input and the sound's parameters (the sound's own, or none for 0).
-    void voice_mix(const VoiceIn& in, const SoundPlayerIn& pi, const Sound* s, float gains[mixer::kMixGains], VoiceFilter* flt) const;
+    // `pitch`, when given, takes the voices' pitch.
+    void voice_mix(const VoiceIn& in, const SoundPlayerIn& pi, const Sound* s, float gains[mixer::kMixGains], VoiceFilter* flt,
+                   float* pitch = nullptr) const;
+    // The sound's command 8 now (sound_command.h).
+    SoundCommand command(const Sound& s) const;
     void apply_params(Playing& p, const Sound& s);
     void set_voices_paused(SoundRef ref, bool paused);
 

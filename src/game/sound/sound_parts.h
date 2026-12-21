@@ -218,6 +218,9 @@ public:
     // sound, command 0x0A with 3 for it (0x0040D5F4).
     uint8_t setupSound(SoundLibrary& library, SoundHandle& handle, uint32_t id, const SoundStartInfo* info,
                        bool hold) override;
+    // Its second part's slot +0x08, 0x0058F414: a sound's copy of the 3D parameters takes the actor's position (+0x68),
+    // step (+0x74) and +0x64; the rest of the copy stays.
+    void updateArg(Sound3DParam& arg) const;
 
     Part10C51C* manager = nullptr;   // +0x5C: the 3D manager
     Part10B64C* player = nullptr;    // +0x60: the archive player (its +0x04, as at +0x04)
@@ -226,6 +229,34 @@ public:
     uint8_t m80 = 1;       // +0x80
     uint8_t m81 = 0;       // +0x81
     uint8_t m82 = 1;       // +0x82
+};
+
+// A sound's 3D part (nw::snd's BasicSound +0x1C to +0x60; docs/sound.md, "A 3D sound each frame"): what its set-up
+// keeps of the ambient information, the AmbientParam its updates fill, and its actor's volume, pitch and pan.
+struct SoundAmbient3D {
+    // 0x0040D440's values: the AmbientParam's, but the filter's kind -1.
+    static AmbientParam initialParam() {
+        AmbientParam p;
+        p.filterKind = -1;
+        return p;
+    }
+    // 0x0040D818: the manager, the actor and the allocator kept, with a copy of the argument from the allocator's pool
+    // (its slot +0x08, 0x0058E99C, which gives one only for an argument of 0x2C bytes); nothing kept without one.
+    void setInfo(const AmbientInfo& info);
+    // 0x0040DD34 to 0x0040DE7C, in the sound's update: the copy refreshed by the actor, the AmbientParam updated through
+    // the manager (from what it holds: the update's count is past 0 here), and the sound actor's +0x48 to +0x50 taken.
+    void update(uint32_t id, const Part10C428* soundActor);
+
+    Part10C51C* manager = nullptr;     // +0x1C
+    Part10C484* actor = nullptr;       // +0x20: the actor (on the 3DS its second part, +0x58)
+    Part10C51C* allocator = nullptr;   // +0x24
+    bool hasArg = false;               // +0x28: the copy's slot, or none
+    Sound3DParam arg;
+    uint32_t argSize = 0;              // +0x2C
+    AmbientParam param = initialParam();   // +0x30 to +0x54
+    float actorVolume = 1.0f;          // +0x58: the sound actor's +0x48
+    float actorPitch = 1.0f;           // +0x5C: its +0x4C
+    float actorPan = 0.0f;             // +0x60: its +0x50
 };
 
 // What each Entry109994 makes for itself (0x88 bytes, vtable 0x006F59B0; its Part10C484 at +0x04 with the vtables

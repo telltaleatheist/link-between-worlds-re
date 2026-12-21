@@ -1,8 +1,9 @@
 // How many sounds may play at once, and which gives way (docs/sound.md, "Priority and the limits"): nw::snd's sound
 // player and actor player limits and the archive player's pools, decompiled by hand over the library's own lists. `S`
-// is the library's sound: it has `uint8_t basePriority` (+0x99), `int32_t ambientPriority` (+0x50), and the slots it
-// is on (`player`, +0x10; `actorPlayer`, +0x18). A sound shut down (its virtual +0x10, or a stop with no fade) is
-// handed to `shut`, which must take it off every list here before it returns.
+// is the library's sound: it has `uint8_t basePriority` (+0x99), an ambient priority (+0x50: `int32_t ambientPriority`,
+// or an `ambientPriorityOf(s)` beside its type), and the slots it is on (`player`, +0x10; `actorPlayer`, +0x18). A
+// sound shut down (its virtual +0x10, or a stop with no fade) is handed to `shut`, which must take it off every list here
+// before it returns.
 #pragma once
 #include <cstdint>
 #include <vector>
@@ -18,8 +19,13 @@ inline int32_t clampPriority(int32_t v) { return v < 0 ? 0 : v > 127 ? 127 : v; 
 inline int32_t addPriorities(int32_t a, int32_t b) { return int32_t(uint32_t(a) + uint32_t(b)); }
 
 template <class S>
+int32_t ambientPriorityOf(const S& s) {
+    return s.ambientPriority;
+}
+
+template <class S>
 int32_t soundPriority(const S& s) {
-    return clampPriority(addPriorities(int32_t(s.basePriority), s.ambientPriority));
+    return clampPriority(addPriorities(int32_t(s.basePriority), ambientPriorityOf(s)));
 }
 
 // A sound player (0x5C bytes on the 3DS, its constructor 0x00407FA4).

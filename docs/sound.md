@@ -1424,9 +1424,9 @@ count. What nw::snd does was read from the binary where named; the rest is marke
   so within a step the order against the game's other work is not the 3DS's (at most one frame apart).
 - **Loudness** (`0x0040D65C`): the sound's player's volume (its +0x3C), times the volume ramp, times the fade, in that
   order; a stream's track ramp multiplies the voices of that track. The archive's own volume for the sound (and a stream
-  track's) is applied as before (`build` in `sound_player.cpp`). nw::snd's other factors there (+0xC4, the pause fade
-  +0x74, +0x84, +0x30, +0x58) are 1 here: the game's ported code sets none of them (the calls that would stop as not
-  ported).
+  track's) is applied as before (`build` in `sound_player.cpp`). The pause fade (+0x74) is below (ALBW-196), and a 3D
+  sound's volume (+0x30) and its actor's (+0x58) in "A 3D sound each frame" (ALBW-259). nw::snd's other factors there
+  (+0xC4, +0x84) are 1 here: the game's ported code sets neither (the calls that would stop as not ported).
 - **Stop** (`0x001110BC`): with no fade, or on a sound prepared but not started (its +0x94 and +0x95 clear), the sound
   shuts down at once; otherwise its fade moves to 0 over the frames times where the fade is now (converted as
   vcvt.s32.f32 converts, truncated), so a stop during a fade-out takes the rest of it at the new rate.
@@ -1476,9 +1476,10 @@ sound player. Each was a stop as not ported before.
   - +0xDC and +0xE0 (`0x0040E1B0`), added to the sends to effect buses A and B (+0x34, +0x38, through `0x004195A8`);
   - +0xE4 (`0x0040D8C0`), added to the surround pan (+0x20), heard only in surround output.
 
-  The ambient parameters they are added to (+0x30 to +0x54) and the player's own (+0x40 to +0x54) stay as
-  `0x0040D440` sets them: nothing ported changes them. `0x001E007C` hands the game the ambient block, which
-  `0x00257A68` reads at +0x38 and +0x3C (0.0, the pan and surround pan by their place in command 8).
+  The ambient parameters they are added to (+0x30 to +0x54) are a 3D sound's (below, "A 3D sound each frame"); for
+  any other sound they stay as `0x0040D440` sets them. The player's own (+0x40 to +0x54) stay as its constructor
+  (`0x00407FA4`) sets them: nothing ported changes them. `0x001E007C` hands the game the ambient block, which
+  `0x00257A68` reads at +0x38 and +0x3C (the pan and surround pan by their place in command 8).
 - **Command 0x0B** (`0x0040D864`): a byte the sound thread keeps in the sound player (+0x2E, `0x0040FC7C`). The start
   sends it from the sound info's optional value 0x11, bit 0 (`0x0040ADA4`, read by `0x0056B928`). The sequence player
   copies it into each track it opens (+0x79, `0x0041BF28`), whose voices take it as the pan curve's byte +0x23
@@ -1671,9 +1672,9 @@ sets the volume to 0. Otherwise:
 - The send (+0x10), except at a start or with the user parameter's bit 30: the engine's +0x44, rising by up to 0.2 from
   10 to 20 units (0 to 5 with +0x48), at most 1.
 
-**Not ported, for later:** applying the AmbientParam to the sound's voice each frame (nw::snd's per-sound update, which
-calls the manager's slot +0x08), and the set-up's copy of the 3D parameters it reads (`0x0040D818` with the allocator
-`0x0058E99C`). Until the game's view is made, the game's engine keeps every 3D sound silent, as on the 3DS without one.
+Each frame's update of a sound through the manager's slot +0x08, and what it does to the voices, is "A 3D sound each
+frame" below (ALBW-259). Until the game's view is made, the game's engine keeps every 3D sound silent, as on the 3DS
+without one.
 
 **The disassembler.** The callee lists given for `0x002569FC` before (ALBW-238's notes) were the disassembler running
 past the function's end: our quick disassembler stopped at the first `pop`, and the listing went on into the next
@@ -1689,6 +1690,71 @@ places. Every instruction of the thirteen functions runs and every condition bot
 guard answering 0 (another thread making the static) and a null place for `0x0068B074`'s distance (neither caller
 passes one). Breaks caught: the step's direction, the spread's subtraction, the send's far end, the line's middle,
 the filter's largest, atan2f; sound_3d_start caught the priority's negation.
+
+### A 3D sound each frame (ALBW-259)
+
+How the AmbientParam the engines fill ("The 3D update") reaches a sound's voices. Ours: `SoundAmbient3D` in
+`src/game/sound/sound_parts.h` and `sound_3d.cpp`, kept in the library's sound (`game_sound_library.cpp`), and command 8 in
+`src/platform/audio/sound_command.h`, which the sound player uses for every sound.
+
+- **The set-up** (`0x0040D818`, from nw::snd's set-up at `0x0040AAD4`, `0x0040AC20` and `0x0040AD74`, one per kind of
+  sound, when the start has ambient information): the allocator's slot +0x08 (`0x0058E99C`) gives a slot for a copy of
+  the 3D parameters, but only for an argument of 0x2C bytes; with one, the parameters are copied into it (`0x001163A0`)
+  and the sound keeps the manager (+0x1C), the actor's second part (+0x20), the allocator (+0x24), the copy (+0x28) and
+  its size (+0x2C). Without one it keeps nothing and is never updated as a 3D sound. With no allocator (a 3D actor with
+  no manager) the original reads the allocator's vtable through null (`0x0040D82C`); ours stops there (docs/fixes.md).
+- **The pool.** The allocator's pool is at the manager's +0x08, made by the 3D start (`0x00408EC4`, through `0x0041D79C`)
+  with 0x2C bytes for each sound the archive player can hold: `0x00408F50` sizes it from the archive player info's words
+  0, 2 and 5 (`0x00569C64`), the same three counts `0x0040C38C` makes the three sound pools from. A sound gives its slot
+  back at its shutdown (`0x0040E0AC`, the allocator's slot +0x0C), so the pool never runs out while sounds hold at most
+  one each. Ours has no pool: the copy is part of the sound.
+- **Each update** (`0x0040DD34` to `0x0040DE7C`, inside nw::snd's per-sound update `0x0040DB4C`, reached on every update
+  of a started sound whatever its pause state, after the ramps' step and before command 8):
+  - the actor's second part's slot +0x08 (`0x0058F414`, in both vtables a 3D actor has, `0x006F028C` and the game's
+    `0x006F5A1C`) writes the actor's position (+0x68), step (+0x74) and +0x64 into the copy;
+  - with a manager, an AmbientParam is filled on the stack from the sound's +0x30 to +0x54, handed to the manager's slot
+    +0x08 (`0x00408FD0`) with the copy and the sound's id (+0xAC), and stored back. The update starts it from 1, 1 and
+    0s instead when the sound's update count (+0xA4) is 0, but the count is raised before this part on every path that
+    reaches it (`0x0040DC70`): +0x95 is set only at `0x0040DF00`, after +0x9C became 1 (`0x0040DC68`), and +0x9C
+    changes only there, in the init (0) and in the shutdown (2, with +0x95 cleared): the byte stores to +0x95 and
+    +0x9C between `0x00408000` and `0x00412000` are those six. So the first update starts from
+    `0x0040D440`'s values: volume and pitch 1, the filter's kind -1, the priority the start's ambient priority;
+  - the sound's actor (+0x14, set at `0x0040B230`) gives its +0x48, +0x4C and +0x50 to the sound's +0x58, +0x5C and
+    +0x60.
+- **The priority.** The AmbientParam's +0x20 is the sound's +0x50, the ambient priority the limits add to its own
+  ("Priority and the limits"): the update changes it, and later comparisons take the new one, but nothing moves the
+  sound in the lists it is already in.
+- **Command 8** (`0x0040D65C`): the volume is the player's volume, the volume ramp, the fade, the pause ramp, the
+  AmbientParam's volume and the actor's volume, multiplied in that order; the pitch the AmbientParam's times the actor's;
+  the pan the AmbientParam's plus the actor's; the surround pan the AmbientParam's span plus the sound's +0xE4; the
+  one-pole filter value its +0x14 plus the sound's +0xD0; the send to bus A the sound's +0xDC plus the AmbientParam's
+  send; the biquad filter its kind and value (+0x1C, +0x18), the sound's own (+0x9A, -1) and the player's (+0x44, -1)
+  being the track's. The sound thread (`0x0040FC8C`) copies these into the sound's player in place of its own, and the
+  voices take them as the player's fields (`game_sound_voice`, `game_track_push`): a wave's or stream's voices take the
+  new pitch each update (the wave's own pitch times the command's), a sequence's at its tracks' next push.
+- **What is the same for other sounds:** with no 3D part every value is 1 or 0, so the command is what it was before.
+
+On the PC the library makes the 3D part's update in its own update, for each sound playing, after the shutdowns and
+before the player's update; the original makes it sound by sound in its update's loop, which gives the same values (the
+update of one sound changes nothing another reads).
+
+**Tests.** sound_ambient (test_sound_ambient.py, tests/audio/sound_ambient_cli.cpp) runs 320 runs of 1 to 16 frames,
+2,318 in all, on the original in Unicorn and on ours: the set-up's copy, then each frame the listener and the actor
+moved, nw::snd's per-sound update with its command 8 (the sound in the pause state 0, its other slots answered by the
+test), and compares the sound's +0x1C to +0x60 and the command bit for bit: both engines and none, each part of the
+ambient information missing, an argument of another size, the actor's own values, ramps on their way, the sound's own
+parameters, NaN in places. Every instruction and both ways of every condition of `0x0040D818`, `0x0058E99C`,
+`0x0058F414`, the update's 3D part and `0x0040D65C` run, but a pool with no slot, the update count at 0, the mute
+(+0x9E at 2: its ramp +0x84 is set by nothing ported), the sound's own biquad (+0x9A, stored only by `0x0040D440`: one
+store between `0x0040D000` and `0x00410000`) and the player's (+0x44, -1 from its constructor). gamesound_3d starts a
+wave of the archive's with 3D information through a 3D actor on the plain engine with one listener: near it the sound
+is at full volume, moved away to one side it is quieter and heard on that side, the actor's own volume multiplies it,
+the game reads the values back at +0x30 and +0x38, and the same wave through a plain actor is unchanged. Not checked by
+a test: the voices' pitch through the mixer each update (the command's pitch is). Every check is caught by a break but
+one equivalent: the AmbientParam's +0x14, added to the one-pole filter value, left out. Nothing in reach sets it from its
+0: ours writes it nowhere, and sound_3d_update compares the AmbientParam bit for bit over every instruction of both
+engines and the manager. A break that calls through a null manager is caught by the CLI's fault handler
+(tests/native/quiet_faults.h), which ends the program with code 93.
 
 ### When a stream's details are there (ALBW-219)
 

@@ -165,12 +165,16 @@ bool Sequencer::start(const Config& c) {
     return true;
 }
 
-void Sequencer::set_player_params(float lowpass, float main_send, const float fx_send[2], float span) {
-    player_in_.f24 = lowpass;
-    player_in_.send_main = main_send;
-    player_in_.send[0] = fx_send[0];
-    player_in_.send[1] = fx_send[1];
-    player_in_.span = span;
+void Sequencer::set_player_command(const SoundCommand& c) {
+    player_in_.pitch = c.pitch;
+    player_in_.pan = c.pan;
+    player_in_.span = c.span;
+    player_in_.f24 = c.lowpass;
+    player_in_.lowpass = c.biquad_value;
+    player_in_.biquad_type = (int8_t)c.biquad_kind;
+    player_in_.send_main = c.main_send;
+    player_in_.send[0] = c.send[0];
+    player_in_.send[1] = c.send[1];
 }
 
 void Sequencer::stop() {

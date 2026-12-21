@@ -194,6 +194,7 @@ PlayStatus SoundPlayer::build(const WaveInfo& info, const uint8_t* file, size_t 
     // arithmetic, then the pan curves and the mix matrix (0x414038). A stream's tracks come from its entry in the archive; a wave's one
     // track is its own channels. A stream with more than two channels and no tracks alternates its channels left and right.
     play.base.pan = pan;
+    play.base.pitch2 = pitch;   // the wave's own pitch, which command 8's multiplies (game_sound_voice)
     if (snd) { play.base.send_main_byte = snd->send_main; play.base.send_byte[0] = snd->send_a; play.base.send_byte[1] = snd->send_b; }
     auto voice_in = [&](int c) {
         VoiceIn in;
@@ -457,36 +458,43 @@ void SoundPlayer::set_track_volume(SoundRef ref, uint32_t mask, float volume, in
 float SoundPlayer::gain(SoundRef owner, int track) const {
     const Sound* s = find_sound(owner);
     if (!s) return 1.0f;
-    // 0x0040D698: the player's volume, then the volume ramp, then the fade, multiplied in that order (the stream's track
-    // ramp after, 0x0040EC00).
-    float g = s->player_volume;
-    g = s->volume.value() * g;
-    g = s->fade.value() * g;
-    g = s->pause.value() * g;   // 0x0040D6B4: the pause ramp (+0x74) after the fade (+0x64)
+    // Command 8's volume (0x0040D698): the player's volume, the volume ramp, the fade, the pause ramp, then the 3D part's
+    // volume and the sound actor's (sound_command.h); the stream's track ramp after (0x0040EC00).
+    float g = command(*s).volume;
     if (s->stream && track >= 0 && track < 4) g = s->track[track].value() * g;
     return g;
 }
 
-// The voice's input and the sound's parameters as the update's command 8 sums them (0x0040D65C): the lowpass, the main
-// send, the two effect sends and the surround pan each added to the sound's own (0 here: no ambient or player value is
-// set by the game's ported code), and a stream track's pan and surround pan (0x2C, 0x2D) to the track's.
+SoundCommand SoundPlayer::command(const Sound& s) const {
+    return sound_command(s.player_volume, s.volume.value(), s.fade.value(), s.pause.value(), s.params);
+}
+
+// The voice's input with the sound's command 8 (0x0040D65C, sound_command.h) in place of the player's fields, as
+// 0x0040FC8C copies it, and a stream track's pan and surround pan (0x2C, 0x2D) in place of the track's.
 void SoundPlayer::voice_mix(const VoiceIn& in, const SoundPlayerIn& base, const Sound* s, float gains[mixer::kMixGains],
-                            VoiceFilter* flt) const {
+                            VoiceFilter* flt, float* pitch) const {
     for (int k = 0; k < mixer::kMixGains; k++) gains[k] = 0.0f;
     *flt = VoiceFilter();
+    SoundPlayerIn pi = base;
+    const SoundCommand c = s ? command(*s) : SoundCommand{};
+    if (s) pi.pitch = c.pitch;
+    // 0x0041A728's pitch (seq_math.h game_sound_voice), the same for every voice of the sound.
+    if (pitch) *pitch = albw_f32_canon(pi.pitch2 * pi.pitch);
     if (in.silent) return;
     if (in.alternate >= 0) {
         gains[in.alternate] = 1.0f;
         return;
     }
-    SoundPlayerIn pi = base;
     SoundTrackIn ti = in.ti;
     if (s) {
-        pi.f24 = albw_f32_canon(pi.f24 + s->params.lowpass);
-        pi.send_main = albw_f32_canon(pi.send_main + s->params.main_send);
-        pi.send[0] = albw_f32_canon(pi.send[0] + s->params.fx_send[0]);
-        pi.send[1] = albw_f32_canon(pi.send[1] + s->params.fx_send[1]);
-        pi.span = albw_f32_canon(pi.span + s->params.surround_pan);
+        pi.pan = c.pan;
+        pi.span = c.span;
+        pi.f24 = c.lowpass;
+        pi.lowpass = c.biquad_value;
+        pi.biquad = (int8_t)c.biquad_kind;
+        pi.send_main = c.main_send;
+        pi.send[0] = c.send[0];
+        pi.send[1] = c.send[1];
         if (s->stream && in.track >= 0 && in.track < 4) {
             ti.pan_f = s->track_pan[in.track];
             ti.span_f = s->track_span[in.track];
@@ -514,7 +522,9 @@ void SoundPlayer::apply_params(Playing& p, const Sound& s) {
         if (!mixer_->allocated(v)) continue;
         float gains[mixer::kMixGains];
         VoiceFilter flt;
-        voice_mix(p.voice_in[i], p.base, &s, gains, &flt);
+        float pitch;
+        voice_mix(p.voice_in[i], p.base, &s, gains, &flt, &pitch);
+        mixer_->set_pitch(v, pitch);
         mixer_->set_mix(v, gains);
         mixer_->set_mono_filter(v, flt.mono, flt.mono_b0, flt.mono_a1);
         mixer_->set_biquad(v, flt.biquad, flt.bq);
@@ -653,7 +663,7 @@ void SoundPlayer::update() {
         }
     for (auto& q : seqs_)
         if (const Sound* s = find_sound(q->owner)) {
-            q->seq.set_player_params(s->params.lowpass, s->params.main_send, s->params.fx_send, s->params.surround_pan);
+            q->seq.set_player_command(command(*s));
             q->seq.set_track_byte(s->params.track_byte);
         }
     for (Sound& s : sounds_) {

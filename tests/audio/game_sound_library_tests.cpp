@@ -349,6 +349,140 @@ static void setUpActor(snd::Part10C428& actor, GameSoundLibrary& lib, snd::Part1
     snd::setSoundLibrary(nullptr);
 }
 
+// A 3D sound each frame (docs/sound.md, "A 3D sound each frame"): started through a 3D actor, the sound keeps the
+// ambient information; each update the actor's place goes to its copy of the 3D parameters, the manager's engine (the
+// plain one, 0x00408C50, over one listener) fills its AmbientParam, and command 8 carries it to the voices. A wave of
+// the archive's with 3D information for the volume and the pan, looping when one does.
+// `steps` logic steps as stepPeak makes them; the largest left and right samples apart.
+static void sidePeaks(GameSoundLibrary& lib, int steps, int* left, int* right) {
+    *left = *right = 0;
+    for (int s = 0; s < steps; ++s) {
+        lib.update();
+        const int64_t before = int64_t(g_step) * 32728 / (60 * kFrameSamples);
+        const int64_t after = int64_t(g_step + 1) * 32728 / (60 * kFrameSamples);
+        ++g_step;
+        int16_t lr[2 * kFrameSamples];
+        for (int64_t i = before; i < after; ++i) {
+            lib.mixFrame(lr);
+            for (int k = 0; k < kFrameSamples; ++k) {
+                *left = std::max(*left, std::abs(int(lr[2 * k])));
+                *right = std::max(*right, std::abs(int(lr[2 * k + 1])));
+            }
+        }
+    }
+}
+static void test_gamesound_3d() {
+    Opened o;
+    CHECK(useTables(o.lib), "the sound tables from code.bin");
+    snd::Part10B64C archivePlayer(0);
+    snd::PlayerSetup setup{};
+    setup.archive = true;
+    o.lib.setUpPlayer(archivePlayer, setup);
+    uint32_t id = 0xFFFFFFFFu;
+    bool looped = false;
+    for (size_t i = 0; i < g_csar.sounds().size() && !looped; ++i) {
+        const CsarSound& s = g_csar.sounds()[i];
+        const uint32_t item = (uint32_t(kItemSound) << 24) | uint32_t(i);
+        snd::Sound3DInfo info;
+        CsarWaveRef r;
+        CsarFileView v;
+        WaveInfo w;
+        if (s.kind != SoundKind::Wave || s.volume == 0 || !o.lib.sound3DInfo(archivePlayer, item, &info) ||
+            (info.flags & 5u) != 5u || !g_csar.resolve_wave(s, &r) || !g_csar.wave_view(r, &v) ||
+            cwav_read(v.data, v.size, &w) != WaveStatus::Ok || w.encoding != WaveEncoding::DspAdpcm ||
+            w.sample_count < w.sample_rate / 2)
+            continue;
+        if (id == 0xFFFFFFFFu || w.loop)
+            id = item;
+        looped = w.loop;
+    }
+    CHECK(id != 0xFFFFFFFFu, "the archive has a wave with 3D information for the volume and the pan");
+    const SoundPlayer* p = o.lib.player();
+    if (id == 0xFFFFFFFFu || !p)
+        return;
+
+    snd::Part10C51C manager;   // the plain engine (gAngles0079D15C)
+    snd::Params10C5EC listener;
+    const float identity[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    std::copy(identity, identity + 12, listener.m00);
+    listener.m48 = 6.0f;
+    manager.listeners.prev = manager.listeners.next = &listener.link;
+    listener.link.prev = listener.link.next = &manager.listeners;
+    manager.listenerCount = 1;
+    snd::Part10C484 actor;
+    snd::setSoundLibrary(&o.lib);
+    actor.setUp3D(&archivePlayer, &manager);
+    snd::setSoundLibrary(nullptr);
+    const float near[3] = {0.5f, 0.0f, 0.0f};
+    actor.setPosition(near);
+    snd::SoundHandle h;
+    CHECK(o.lib.startSound(actor, h, id, nullptr) == 0 && h.attached(), "the 3D sound starts");
+    if (!h.attached())
+        return;
+    const SoundRef ref = o.lib.playerSound(*h.sound);
+
+    // What the engine gives for the actor's place now, from the values the sound starts with (the plain engine sets
+    // each value from nothing, so this is what the sound's own update gets).
+    auto expected = [&]() {
+        snd::Sound3DInfo info;
+        o.lib.sound3DInfo(archivePlayer, id, &info);
+        snd::Sound3DParam arg;
+        for (int i = 0; i < 3; ++i) {
+            arg.position[i] = actor.m68[i];
+            arg.step[i] = actor.m68[3 + i];
+        }
+        arg.m1C = actor.m64;
+        arg.flags = info.flags;
+        arg.ratio = info.ratio;
+        arg.m29 = info.m09;
+        arg.curve = info.curve == 2 ? 2 : 1;
+        arg.userParam = o.lib.soundUserParamOf(archivePlayer, id);
+        snd::AmbientParam a = snd::SoundAmbient3D::initialParam();
+        manager.updateAmbientParam(arg, id, a);
+        return a;
+    };
+    stepPeak(o.lib);
+    const SoundParams* sp = p->params(ref);
+    snd::AmbientParam a = expected();
+    CHECK(sp && sp->ambient.volume == a.volume && sp->ambient.pan == a.pan && a.volume == 1.0f,
+          "near the listener: the engine's volume (1) and pan reach the sound");
+    CHECK(p->loudness(ref) == a.volume, "and its loudness");
+    CHECK(o.lib.soundPart30(*h.sound, 0x00) == a.volume && o.lib.soundPart30(*h.sound, 0x08) == a.pan,
+          "the game reads them back at the sound's +0x30 and +0x38");
+    int nearL, nearR;
+    sidePeaks(o.lib, 6, &nearL, &nearR);
+    const int nearPeak = std::max(nearL, nearR);
+    const float far[3] = {-9.0f, 0.0f, 3.0f};
+    actor.setPosition(far);
+    stepPeak(o.lib);
+    a = expected();
+    CHECK(sp && sp->ambient.volume == a.volume && a.volume < 1.0f && sp->ambient.pan == a.pan && a.pan != 0.0f,
+          "the actor moved away to one side: a lower volume and a pan, the engine's for its new place");
+    CHECK(p->loudness(ref) == a.volume, "the loudness follows");
+    int farL, farR;
+    sidePeaks(o.lib, 6, &farL, &farR);
+    CHECK(std::max(farL, farR) < nearPeak, "and the sound is quieter");
+    CHECK((a.pan < 0.0f ? farL > 2 * farR : farR > 2 * farL) && std::abs(nearL - nearR) * 4 < nearPeak,
+          "and heard on the pan's side, where near the listener both sides were alike");
+    actor.m48 = 0.5f;
+    stepPeak(o.lib);
+    CHECK(sp && sp->ambient.actor_volume == 0.5f && p->loudness(ref) == 0.5f * a.volume,
+          "the actor's own volume (+0x48) multiplies the loudness after the engine's");
+    actor.m48 = 1.0f;
+
+    snd::Part10C428 plain;
+    setUpActor(plain, o.lib, archivePlayer);
+    snd::SoundHandle h2;
+    CHECK(o.lib.startSound(plain, h2, id, nullptr) == 0 && h2.attached(), "the same sound through a plain actor");
+    if (!h2.attached())
+        return;
+    stepPeak(o.lib);
+    const SoundParams* sp2 = p->params(o.lib.playerSound(*h2.sound));
+    CHECK(sp2 && sp2->ambient.volume == 1.0f && sp2->ambient.pan == 0.0f && sp2->ambient.filter_kind == -1 &&
+              p->loudness(o.lib.playerSound(*h2.sound)) == 1.0f,
+          "has no 3D part: its ambient values change nothing");
+}
+
 // nw::snd's start, stop, fades and stream track volumes (docs/sound.md, "The library on the PC") through the player, on
 // the dump's own sounds: the handles, the ramps' values, the frames a fade-out takes, and the mixed samples.
 // The teardown's calls: the archive player's stop (0x0048ED90) and the bus part's (0x0048CEC0, through 0x0048F094).
@@ -1047,7 +1181,7 @@ int main(int argc, char** argv) {
         {"gamesound_heap", test_gamesound_heap},       {"gamesound_effects", test_gamesound_effects},
         {"gamesound_system", test_gamesound_system},   {"gamesound_play", test_gamesound_play},
         {"gamesound_finish", test_gamesound_finish},      {"gamesound_handle", test_gamesound_handle},
-        {"gamesound_limits", test_gamesound_limits},
+        {"gamesound_limits", test_gamesound_limits},   {"gamesound_3d", test_gamesound_3d},
     };
     for (const T& t : tests) {
         bool want = argc < 2;

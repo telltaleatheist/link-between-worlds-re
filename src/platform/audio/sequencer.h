@@ -14,6 +14,7 @@
 
 #include "ctr_bank.h"
 #include "seq_math.h"
+#include "sound_command.h"
 
 namespace albw_audio {
 
@@ -125,9 +126,10 @@ public:
     // One audio frame (160 samples): the ticks that fit, then the envelopes and voices.
     void run_frame();
     void stop();
-    // The sound's own parameters as its update's command 8 gives the sequence player (0x0040FC8C): the lowpass (+0x24),
-    // the main send (+0x30), the effect sends (+0x38, +0x3C) and the surround pan (+0x20), added at each track's push.
-    void set_player_params(float lowpass, float main_send, const float fx_send[2], float span);
+    // The sound's command 8 as 0x0040FC8C copies it into the sequence player (sound_command.h): its pitch (+0x18), pan
+    // (+0x1C), surround pan (+0x20), one-pole filter value (+0x24), biquad value and kind (+0x28, +0x2C as a byte), main
+    // send (+0x30) and effect sends (+0x38, +0x3C), taken at each track's push. Its volume is the voices' gain's.
+    void set_player_command(const SoundCommand& c);
     // Command 0x0B's byte (the player's +0x2E), which a track takes when it is opened (0x0041BF28).
     void set_track_byte(uint8_t b) { track_byte_ = b; }
     // Every track has ended and the voices have played out.
@@ -223,7 +225,7 @@ private:
     int16_t vars_[kSeqVars];
     uint32_t tempo_ = 120, timebase_ = 48;
     Sweep player_vol_ = {127, 127, 0, 0};   // the player's volume sweep (+0x78)
-    PlayerIn player_in_;                    // the sound's parameters (set_player_params)
+    PlayerIn player_in_;                    // the sound's command 8 (set_player_command)
     uint8_t track_byte_ = 0;                // the player's +0x2E
     float carry_ = 0.0f, ratio_ = 1.0f;
     bool running_ = false;

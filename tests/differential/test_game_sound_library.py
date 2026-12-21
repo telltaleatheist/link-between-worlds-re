@@ -30,8 +30,8 @@ SRC = BUILT + ['src/platform/audio/game_sound_library.h', 'src/platform/audio/so
                'src/game/sound/sound_library.h',
                'src/platform/audio/sound_player.h', 'src/platform/audio/sequencer.h', 'src/platform/audio/seq_math.h',
                'src/platform/audio/ctr_seq.h', 'src/platform/audio/ctr_bank.h', 'src/platform/audio/ctr_wave.h',
-               'src/platform/audio/mixer/mixer.h',
-               'tests/differential/test_game_sound_library.py', 'tests/objects/game_tables_env.h',
+               'src/platform/audio/mixer/mixer.h', 'src/platform/audio/sound_command.h',
+               'src/platform/audio/sound_ambient.h', 'tests/differential/test_game_sound_library.py', 'tests/objects/game_tables_env.h',
                'tests/native/quiet_faults.h']
 _exe = []
 
@@ -80,7 +80,7 @@ def _t(name):
 
 
 for _n in ['gamesound_open', 'gamesound_players', 'gamesound_heap', 'gamesound_effects', 'gamesound_system',
-           'gamesound_play', 'gamesound_finish', 'gamesound_handle', 'gamesound_limits']:
+           'gamesound_play', 'gamesound_finish', 'gamesound_handle', 'gamesound_limits', 'gamesound_3d']:
     _t(_n)
 
 

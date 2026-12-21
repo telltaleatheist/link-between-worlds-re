@@ -221,6 +221,44 @@ void Part10C51C::updateAmbientParam(const Sound3DParam& arg, uint32_t id, Ambien
         angles->updateForSound(*this, arg, id, out);   // the engine's slot +0x08
 }
 
+// 0x0058F414
+void Part10C484::updateArg(Sound3DParam& arg) const {
+    for (int i = 0; i < 3; ++i) {
+        arg.position[i] = m68[i];
+        arg.step[i] = m68[3 + i];
+    }
+    arg.m1C = m64;
+}
+
+// 0x0040D818. The pool (0x00408EC4 makes it at the manager's +0x08) has a slot for every sound the archive player's
+// pools hold (0x00408F50 sizes it from the same three counts as 0x0040C38C), so a sound always finds one: ours keeps the
+// copy in the sound (docs/sound.md, "A 3D sound each frame").
+void SoundAmbient3D::setInfo(const AmbientInfo& info) {
+    if (!info.allocator)
+        originalFaults(0x0040D82C, "a 3D sound's set-up with no manager: the allocator's slot read through null");
+    if (info.argSize != Sound3DParam::k3dsSize)   // 0x0058E99C
+        return;
+    arg = *info.arg;   // 0x001163A0
+    hasArg = true;
+    argSize = info.argSize;
+    manager = info.manager;
+    actor = info.actor;
+    allocator = info.allocator;
+}
+
+// 0x0040DD34
+void SoundAmbient3D::update(uint32_t id, const Part10C428* soundActor) {
+    if (actor)
+        actor->updateArg(arg);   // its second part's slot +0x08
+    if (manager)
+        manager->updateAmbientParam(arg, id, param);   // slot +0x08, from and back to +0x30 to +0x54
+    if (soundActor) {   // 0x0040DE5C
+        actorVolume = soundActor->m48;
+        actorPitch = soundActor->m4C;
+        actorPan = soundActor->m50;
+    }
+}
+
 // 0x00408C50
 void Angles10C4E4::updateAmbientParam(const Part10C51C& manager, const Sound3DParam& arg, uint32_t, uint32_t flags,
                                       AmbientParam& out) {

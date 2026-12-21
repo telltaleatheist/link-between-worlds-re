@@ -10,6 +10,7 @@
 #include "game/sound/sound_effects.h"
 #include "game/sead/heap.h"
 #include "game/sound/sound_parts.h"
+#include "sound_ambient.h"
 
 namespace albw {
 namespace sound {
@@ -27,13 +28,15 @@ public:
     int32_t autoStopCount = 0;               // +0xA0
     albw_audio::StartParams params;
     albw_audio::SoundParams own;             // +0xD0 to +0xE4 and command 0x0B's byte, kept from the prepare on
-    // +0x30 to +0x54, the ambient parameters as 0x0040D440 sets them (volume and pitch 1.0, the floats after them 0.0,
-    // +0x4C -1): nothing on the PC changes them (docs/sound.md, "The sound's parameters").
-    uint32_t ambient[10] = {0x3F800000u, 0x3F800000u, 0, 0, 0, 0, 0, 0xFFFFFFFFu, 0, 0};
-    // Its priority (0x0040D650): the start's, stored as a byte (+0x99), and the ambient one (+0x50); and where it is
-    // counted (sound_limits.h): its sound player (+0x10), its actor player (+0x18) and its pool.
+    // +0x1C to +0x60: the 3D part (sound_parts.h), its AmbientParam at +0x30 to +0x54 as 0x0040D440 sets it until a 3D
+    // update fills it (docs/sound.md, "A 3D sound each frame").
+    SoundAmbient3D a3d;
+    // +0x14: the actor it was started through (0x0040B230), whose +0x48 to +0x50 each update takes.
+    const Part10C428* actor = nullptr;
+    // Its priority (0x0040D650): the start's, stored as a byte (+0x99), and the ambient one (+0x50: a3d.param.priority,
+    // which the 3D updates change); and where it is counted (sound_limits.h): its sound player (+0x10), its actor player
+    // (+0x18) and its pool.
     uint8_t basePriority = 0;
-    int32_t ambientPriority = 0;
     // Command 0x0A's byte (0x0040D5F4: the pan curve by its place in the start, not checked). Kept; the player does not
     // use it (docs/sound.md, "A 3D sound's start priority").
     uint8_t command0A = 0;
@@ -43,6 +46,9 @@ public:
     // The library's updates since the prepare, for the stream's header (kStreamHeaderUpdates).
     uint32_t updates = 0;
 };
+
+// The ambient priority sound_limits.h reads (found by argument-dependent lookup).
+inline int32_t ambientPriorityOf(const LibrarySound& s) { return s.a3d.param.priority; }
 
 }  // namespace sound
 }  // namespace albw
@@ -497,8 +503,7 @@ uint8_t GameSoundLibrary::prepare(albw::sound::Part10C428& actor, albw::sound::S
 // nw::snd's set-up (0x0040A7EC) as far as the limits go (docs/sound.md, "Priority and the limits"): the priority, then
 // the sound player's room, the actor player's, the pool's, and the sound added to the sound player and actor player. The
 // ambient priority is the ambient information's (0x0040A8E8 to 0x0040A8FC, 0x0040D9A0), 0 with none (a plain actor).
-// What the original does more with the ambient information (0x0040D818: its argument copied for the sound's 3D updates)
-// is not ported (ALBW-239).
+// The ambient information is kept for the sound's 3D updates (0x0040D818).
 uint8_t GameSoundLibrary::setupSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
                                      const albw::sound::AmbientInfo* ambientInfo, bool hold,
                                      const albw::sound::SoundStartInfo* info) {
@@ -551,9 +556,11 @@ uint8_t GameSoundLibrary::setupSound(albw::sound::Part10C428& actor, albw::sound
     s->id = id;
     s->stream = entry.kind == SoundKind::Stream;
     s->basePriority = uint8_t(base);
-    s->ambientPriority = ambient;
+    s->a3d.param.priority = ambient;
     s->pool = poolOf(entry.kind);
     poolInsert(pool, s, priority);
+    if (ambientInfo)   // 0x0040AAD4, 0x0040AC20, 0x0040AD74
+        s->a3d.setInfo(*ambientInfo);
     if (!playerAdd(slots, s, shut)) {   // 0x0040AD8C
         release(s);
         return kStartNotTaken;
@@ -567,6 +574,7 @@ uint8_t GameSoundLibrary::setupSound(albw::sound::Part10C428& actor, albw::sound
         release(s);
         return kStartNotTaken;
     }
+    s->actor = &actor;   // 0x0040B230
     s->handle = &handle;   // 0x00407A60
     handle.sound = s;
     return 0;
@@ -671,8 +679,9 @@ float GameSoundLibrary::soundPart30(const albw::sound::LibrarySound& sound, uint
         albw::originalFaults(0x001E0080, "no sound");
     if (offset % 4 != 0 || offset / 4 >= 10)
         albw::originalFaults(0x001E007C, "a read past the ambient parameters");
+    static_assert(sizeof(albw::sound::AmbientParam) == 0x28, "the AmbientParam is the sound's +0x30 to +0x54");
     float f;
-    std::memcpy(&f, &s->ambient[offset / 4], 4);
+    std::memcpy(&f, reinterpret_cast<const uint8_t*>(&s->a3d.param) + offset, 4);
     return f;
 }
 
@@ -859,6 +868,10 @@ void GameSoundLibrary::update() {
         const uint32_t i = item_index(s->id);
         const uint32_t p = i < csar_.sounds().size() ? item_index(csar_.sounds()[i].player_id) : 0xFFFFFFFFu;
         player_->set_player_volume(s->ref, p < players_.size() ? players_[p].volume : 1.0f);
+        // 0x0040DD34 to 0x0040DE7C: the 3D part's update, which command 8 (0x0040D65C) carries to the voices.
+        s->a3d.update(s->id, s->actor);
+        s->own.ambient = ambient_of(s->a3d);
+        player_->set_params(s->ref, s->own);
     }
     player_->update();
     for (SoundRef r : player_->take_ended())

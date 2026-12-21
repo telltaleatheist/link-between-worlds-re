@@ -13769,7 +13769,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0040D65C	428	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914						
 0040D808	4	honest	src/work7/ds7/hid_empty.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_sound_lib_1		free		
 0040D80C	12	honest	src/work5/templater/gen/func_0040D80C.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/work5/templater/gen/func_0040D80C.cpp (upstream source, built natively)	upstream_sound_lib_1		free		
-0040D818	76	honest	src/work7/ds5/f_0040D818.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				layout		
+0040D818	76	honest	src/work7/ds5/f_0040D818.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/game/sound/sound_3d.cpp albw::sound::SoundAmbient3D::setInfo	sound_ambient,gamesound_3d		layout		
 0040D864	92	honest	src/work8/lead/matched_1020/0040D864.c	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				layout		
 0040D8C0	8	honest	src/work5/templater/gen/func_0040D8C0.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/work5/templater/gen/func_0040D8C0.cpp (upstream source, built natively)	upstream_sound_lib_1		free		
 0040D8C8	64	honest	src/work7/ds5/func_0040D8C8.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/work7/ds5/func_0040D8C8.cpp (upstream source, built natively)	upstream_sound_lib_1		free		
@@ -21644,7 +21644,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0058F3F0	12	honest	src/work5/templater/gen/func_0058F3F0.cpp	unknown	no evidence				free		
 0058F3FC	12	honest	src/work5/templater/gen/func_0058F3FC.cpp	unknown	no evidence				layout		
 0058F408	12	honest	src/work5/templater/gen/func_0058F408.cpp	unknown	no evidence				layout		
-0058F414	40	honest	src/work7/gpt29/func_0058F414.cpp	unknown	no evidence	src/work7/gpt29/func_0058F414.cpp (upstream source, built natively)	upstream_unknown_18		free		
+0058F414	40	honest	src/work7/gpt29/func_0058F414.cpp	unknown	no evidence	src/work7/gpt29/func_0058F414.cpp (upstream source, built natively); src/game/sound/sound_3d.cpp albw::sound::Part10C484::updateArg (by hand: what the sound's update calls)	upstream_unknown_18,sound_ambient,gamesound_3d		free		
 0058F43C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free		
 0058F440	116	honest	src/work8/fam_rtti/t/r2.cpp	unknown	no evidence				layout		
 0058F4B4	116	honest	src/work8/fam_rtti/func_0058F4B4.cpp	unknown	no evidence				layout		
