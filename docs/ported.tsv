@@ -3995,3 +3995,14 @@ address	status	ported_where	reaching_tests	story	note
 002DAE04	full	src/game/player/action_door.cpp albw::player::DoorAction::~DoorAction	link_door_enter	ALBW-245	
 002DA530	full	src/game/player/action_door.cpp albw::player::DoorAction::enter	link_door_enter	ALBW-245	
 002DA848	full	src/game/player/action_door.cpp albw::player::DoorAction::frame	link_door_open,link_door_move	ALBW-245	
+003A9BC8	full	src/game/player/action_stage.cpp albw::player::StageAction::StageAction	link_stage_enter	ALBW-252	
+003A9CAC	full	src/game/player/action_stage.cpp albw::player::StageAction::~StageAction	link_stage_enter,link_stage_leave	ALBW-252	a +0x61C machine with a logger (its +0x10) stops at 0x0010BEB4, as StateMgr's change does
+003A5EA4	partial	src/game/player/action_stage.cpp albw::player::StageAction::enter	link_stage_enter	ALBW-252	the head and the cases 0x58 to 0x5E; 0x5F to 0x66 stop at their case's address (ALBW-253, ALBW-254)
+003A7A14	partial	src/game/player/action_stage.cpp albw::player::StageAction::frame	link_stage_frame,link_stage_frame_others	ALBW-252	the head and the cases 0x58 to 0x5E and 0x60; 0x5F and 0x61 to 0x66 stop at their case's address (ALBW-253, ALBW-254)
+003A7730	full	src/game/player/action_stage.cpp albw::player::StageAction::slot18	link_stage_leave	ALBW-252	
+003A762C	full	src/game/player/action_stage.cpp albw::player::StageAction::walkToward	link_stage_frame,link_stage_frame_others	ALBW-252	its second argument set is ZeldaScroll's (ALBW-253): not run here
+003A78A8	full	src/game/player/action_stage.cpp albw::player::StageAction::partLetsGo	link_stage_frame,link_stage_frame_others,link_stage_leave	ALBW-252	
+0014A204	full	src/game/player/action_stage.cpp tellEntries	link_stage_frame,link_stage_frame_others	ALBW-252	
+003057B4	full	src/game/player/action_stage.cpp actorAt16	link_stage_frame	ALBW-252	
+0030598C	full	src/game/player/action_stage.cpp actorAt45	link_stage_frame	ALBW-252	
+005400C4	full	src/game/player/action_stage.cpp walksIn	link_stage_enter	ALBW-252	

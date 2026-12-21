@@ -28,6 +28,8 @@ constexpr uint32_t kDarkFieldNames = 0x00711F58;
 constexpr uint32_t kFlagBits = 0x0069BC52;
 constexpr uint32_t kEffectPointLists = 0x00716338;
 constexpr uint32_t kEffectPoints = 0x006B4D88;
+constexpr uint32_t kStageInRows = 0x006A3490;
+constexpr uint32_t kStageOutRows = 0x006A3630;
 constexpr uint32_t kEnd = kEffectPointLists + sizeof(GameTables::effectPointLists) / 2 * 4;
 
 GameTables gTables;
@@ -81,6 +83,7 @@ bool loadSoundNames(const uint8_t* code, std::size_t size) {
     gTables.actorKind00693814 = word(code, 0x00693814);
     gTables.actorKind00693810 = word(code, 0x00693810);
     gTables.actorKind00693700 = word(code, 0x00693700);
+    gTables.actorKind00693350 = word(code, 0x00693350);
     return text(code, size, word(code, kSoundRowNames + 0x1C), gTables.soundName00711FB0);
 }
 
@@ -156,6 +159,21 @@ bool loadRoomMusicNames(const uint8_t* code, std::size_t size) {
     return true;
 }
 
+void loadStageRows(const uint8_t* code, uint32_t at, StageRow* rows, uint32_t count) {
+    for (uint32_t i = 0; i < count; ++i, at += 32) {
+        StageRow& r = rows[i];
+        r.kind = static_cast<int8_t>(code[at - kCodeBase]);
+        r.number = static_cast<int32_t>(word(code, at + 4));
+        r.m08 = static_cast<int32_t>(word(code, at + 8));
+        const uint32_t bits[4] = {word(code, at + 0xC), word(code, at + 0x10), word(code, at + 0x18), word(code, at + 0x1C)};
+        std::memcpy(&r.scale, &bits[0], 4);
+        std::memcpy(&r.yAdd, &bits[1], 4);
+        std::memcpy(&r.low, &bits[2], 4);
+        std::memcpy(&r.high, &bits[3], 4);
+        r.clamp = code[at + 0x14 - kCodeBase];
+    }
+}
+
 // False when a list's pointer is not at a point of the block.
 bool loadEffectPoints(const uint8_t* code) {
     constexpr uint32_t points = sizeof(gTables.effectPoints) / sizeof(gTables.effectPoints[0]);
@@ -189,6 +207,8 @@ bool loadGameTables(const uint8_t* code, std::size_t size) {
         const uint8_t* p = code + (kFlagBits - kCodeBase + 2 * i);
         gTables.flagBits[i] = static_cast<uint16_t>(p[0] | p[1] << 8);
     }
+    loadStageRows(code, kStageInRows, gTables.stageInRows, 13);
+    loadStageRows(code, kStageOutRows, gTables.stageOutRows, 3);
     if (!loadSoundNames(code, size) || !loadRoomMusicNames(code, size) || !loadEffectPoints(code))
         return false;
     gLoaded = true;

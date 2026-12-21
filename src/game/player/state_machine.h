@@ -18,6 +18,7 @@
 
 #include "game/player/action_door.h"
 #include "game/player/action_items.h"
+#include "game/player/action_stage.h"
 #include "game/player/action_talk.h"
 #include "game/player/action_wait.h"
 #include "game/player/effect_slots.h"
@@ -75,8 +76,11 @@ struct FoundActor {
     uint32_t m2CC = 0;   // +0x2CC: its number, kept at the machine's +0x24 by kind 0's action button
     float m3D0[3] = {};  // +0x3D0: its place (kind 21 turns Link toward it)
     uint32_t m3E8 = 0;   // +0x3E8: its way (a door's: kind 18 puts Link on its far side)
+    uint32_t m484 = 0;   // +0x484: what 0x003057B4 hands 0x004A8304
     uint8_t m494 = 0;    // +0x494: a door's, set once it has opened (kind 18's DoorMove)
+    uint8_t m4A8 = 0;    // +0x4A8: 0x0030598C sets it to 2
     uint8_t m4A9 = 0;    // +0x4A9: read by 0x0054A588
+    uint8_t m4AA = 0;    // +0x4AA: 0x0030598C sets it
 };
 
 // The game object's (at [0x00706E20]) +0x3DBC0 and +0x3DBC8: where 0x005841A8 starts looking for an actor of a kind,
@@ -133,6 +137,7 @@ struct ActorArg50 {
 
 // The Player's +0x5F4 object: kind 0's action button reads a direction at its +0x3B64.
 struct Player5F4 {
+    float m3B4C[3] = {};                            // +0x3B4C: kind 14's +0x18 turns it round, with +0x3B64
     float m3B64[3] = {};                            // +0x3B64
 };
 
@@ -142,8 +147,30 @@ struct SoundArgs688F58 {
 };
 
 // The object at [0x0070BB18], the byte kind 0's Landing sets.
+struct Object70BB18Entry {
+    void* m20 = nullptr;   // +0x20: StageIn gives each of these and +0x24 Link's place (0x003879AC)
+    void* m24 = nullptr;   // +0x24
+};
 struct Object70BB18 {
+    int32_t m90 = 0;                     // +0x90: the entries at +0x98
+    Object70BB18Entry** m98 = nullptr;   // +0x98
     uint8_t mFAA = 0;   // +0xFAA
+};
+
+// The object at [0x00712450]: 15 entries at +0x10, each told about the start of StageIn and StageOut (0x0014A204).
+struct Object712450Entry {
+    uint8_t m1E9 = 0;   // +0x1E9: nonzero, the entry is told (its vtable +0x10)
+};
+struct Object712450 {
+    Object712450Entry* m10[15] = {};   // +0x10
+};
+
+// What 0x0052138C writes on StageOut's stack about the actor it is given (the request's third word).
+struct StageQuery {
+    int8_t m0 = 0;      // +0x00
+    uint32_t m4 = 0;    // +0x04
+    uint16_t m8 = 0;    // +0x08
+    uint8_t mA = 0;     // +0x0A
 };
 
 // What 0x00377220 builds on its caller's stack (0x34 bytes) for 0x005465D0; only those two read it.
@@ -152,10 +179,17 @@ struct Probe377220 {
 };
 
 // The objects three globals point to, the members the machine reads.
+struct Object70B728C8 {
+    float m118 = 0.0f, m11C = 0.0f;   // +0x118, +0x11C: the stick (kind 14 compares its squared length with 0.01)
+};
 struct Object70B728 {   // [0x0070B728]
     void* m44 = nullptr;   // +0x44: an actor Link is busy with (none: null)
+    Object70B728C8* mC8 = nullptr;   // +0xC8
 };
 struct Object70C8E0 {   // [0x0070C8E0]
+    float m10[3] = {};     // +0x10: where StageInTornadeJump puts Link (copied as words)
+    uint32_t m28 = 0;      // +0x28: his way there
+    int16_t m32 = 0;       // +0x32: the number of the actor StageIn asks for at frames 16 and 45
     void* m38 = nullptr;   // +0x38: what 0x0053B3E8 is asked
 };
 struct Object708998Part18 {
@@ -169,7 +203,7 @@ struct Object708998 {   // [0x00708998]
 using ActionSlot = std::variant<std::monostate, WaitAction, StandInAction<1>, StandInAction<2>, ShieldAction,
                                 FireRodAction, BowAction, StandInAction<6>, StandInAction<7>,
                                 StandInAction<8>, StandInAction<9>, BoomerangAction, StandInAction<11>,
-                                SandRodAction, IceRodAction, StandInAction<14>, StandInAction<15>,
+                                SandRodAction, IceRodAction, StageAction, StandInAction<15>,
                                 StandInAction<16>, StandInAction<17>, DoorAction, StandInAction<19>,
                                 StandInAction<20>, TalkAction, StandInAction<22>, StandInAction<23>,
                                 StandInAction<24>>;
@@ -219,7 +253,7 @@ public:
     virtual int32_t call52E7D8(Player* player, int32_t damage) = 0;                     // 0x0052E7D8
     virtual int32_t call1DD48C(Player* player, int32_t value, int32_t one) = 0;         // 0x001DD48C
     virtual int32_t call53EDBC(AnimChannel* channel) = 0;                               // 0x0053EDBC
-    virtual void call2FD11C(void* part, int32_t zero) = 0;                              // 0x002FD11C
+    virtual int32_t call2FD11C(void* part, int32_t flag) = 0;                           // 0x002FD11C
     virtual void call1E8A70(Object708998Part18* object) = 0;                            // 0x001E8A70
     virtual void call28FE68(void* at98) = 0;                                            // 0x0028FE68 (the machine's +0x98)
     virtual void call377308(void* at54, uint32_t flag) = 0;                             // 0x00377308 (the machine's +0x54)
@@ -365,6 +399,28 @@ public:
     // 0x001E5FC4: Link moved along the rail
     virtual int32_t call1E5FC4(PlayerRail* rail, float* position, uint32_t* angle, int32_t zero, int32_t zero2,
                                float speed) = 0;
+    // Kind 14 (action_stage).
+    virtual void call4CDB2C(Object70B728* object, void* part) = 0;                      // 0x004CDB2C
+    virtual void call28C76C(Model* model) = 0;                                          // 0x0028C76C
+    virtual void call3879AC(void* object, const float* position) = 0;                   // 0x003879AC
+    virtual void call1DE378(Player* player, const float* position, uint32_t angle) = 0;   // 0x001DE378
+    virtual void call52138C(FoundActor* actor, StageQuery* out) = 0;                    // 0x0052138C
+    virtual FoundActor* actorByNumber(int32_t number, int32_t zero) = 0;   // 0x0052FBDC on [0x00706E20]+0x3DBBC
+    virtual bool isActorType72665C(FoundActor* actor) = 0;   // the actor's vtable +0x00, given the object at 0x0072665C
+    virtual Object712450* object712450() = 0;                                           // [0x00712450]
+    virtual int32_t call520A8C(Object712450* object) = 0;                               // 0x00520A8C
+    virtual int32_t call520B48(Object712450* object) = 0;                               // 0x00520B48
+    virtual void entryCall10(Object712450Entry* entry, uint32_t flag) = 0;   // the entry's vtable +0x10
+    virtual void call1DC928(Player* player, int32_t flag) = 0;                          // 0x001DC928
+    virtual int32_t call5416A0(void* object) = 0;                                       // 0x005416A0
+    virtual int32_t call2FDB08(void* part, int32_t zero) = 0;                           // 0x002FDB08
+    virtual void call2D3110(void* object, int32_t zero) = 0;                            // 0x002D3110
+    virtual void call2E1B70(StageHandle* handle) = 0;                                   // 0x002E1B70
+    virtual void call1E4090(FoundActor* actor, int32_t one) = 0;                        // 0x001E4090
+    virtual void call3249B4(FoundActor* actor) = 0;                                     // 0x003249B4
+    virtual void call4A8304(void* object, uint32_t number) = 0;                         // 0x004A8304
+    // 0x00150A84 given a sound's name (a sead::SafeString) where kind 0 gives it 0x00688F58's record.
+    virtual void call150A84Name(void* actor, const sead::SafeString& name, int32_t zero) = 0;
 };
 
 // The Player's +0x614 (0x17C bytes on the 3DS).

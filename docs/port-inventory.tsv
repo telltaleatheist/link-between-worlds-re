@@ -2524,7 +2524,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014A0FC	40	honest	src/work7/gpt15/variants/0014A0FC/v0.cpp	unknown	no evidence				layout		
 0014A124	68	honest	src/work7/gpt15/variants/0014A124/v2.cpp	unknown	no evidence				free		
 0014A168	156	unmatched		unknown	no evidence						
-0014A204	76	honest	src/work7/gpt23/func_0014A204.cpp	unknown	no evidence				layout		
+0014A204	76	honest	src/work7/gpt23/func_0014A204.cpp	unknown	no evidence	src/game/player/action_stage.cpp tellEntries	link_stage_frame,link_stage_frame_others		layout		
 0014A250	192	unmatched		unknown	no evidence						
 0014A310	68	honest	src/work8/nm2/c0014A310/vC.cpp	unknown	no evidence				layout		
 0014A354	132	unmatched		unknown	no evidence						
@@ -9400,10 +9400,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00304C64	2740	unmatched		enemies	sandwich: 3 unlabelled between 00304AEC and 00305740						
 00305718	40	honest	src/work7/gpt16/func_001BCC28.cpp	enemies	sandwich: 3 unlabelled between 00304AEC and 00305740				layout		
 00305740	116	honest	src/work7/ds3/func_00305740.cpp	enemies	vtable: 20 labelled in its table(s) agree				free		
-003057B4	48	honest	src/work7/gpt25/best/func_003057B4.cpp	enemies	sandwich: 1 unlabelled between 00305740 and 003057E4				layout		
+003057B4	48	honest	src/work7/gpt25/best/func_003057B4.cpp	enemies	sandwich: 1 unlabelled between 00305740 and 003057E4	src/game/player/action_stage.cpp actorAt16	link_stage_frame		layout		
 003057E4	120	honest	src/work8/sol1/003057E4.cpp	enemies	vtable: 10 labelled in its table(s) agree				layout		
 0030585C	304	honest	src/work8/opus7/0030585C.cpp	enemies	vtable: 5 labelled in its table(s) agree				layout		
-0030598C	188	unmatched		unknown	no evidence						
+0030598C	188	unmatched		unknown	no evidence	src/game/player/action_stage.cpp actorAt45	link_stage_frame				
 00305A48	172	honest	src/work8/lead/matched_1020/00305A48.cpp	enemies	callers: all 2 callers are enemies				layout		
 00305AF4	172	unmatched		unknown	no evidence						
 00305BA0	40	honest	src/work7/gpt16/func_001BCC28.cpp	unknown	no evidence				layout		
@@ -11779,13 +11779,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003A5CC4	56	honest	src/work7/gpt18/func_003A5CC4.cpp	unknown	no evidence				layout		
 003A5CFC	424	unmatched		unknown	no evidence						
 003A5EA4	6024	unmatched		player	string: SE_PL_FALL_FLOOR (1)						
-003A762C	260	unmatched		player	sandwich: 1 unlabelled between 003A5EA4 and 003A7730						
-003A7730	376	honest	src/work8/lead/matched_1020/003A7730.cpp	player	vtable: 2 labelled in its table(s) agree				layout		
-003A78A8	128	honest	src/work8/lead/matched_1020/003A78A8_replace_pragma1126.c	player	sandwich: 2 unlabelled between 003A7730 and 003A7A14				casts		
+003A762C	260	unmatched		player	sandwich: 1 unlabelled between 003A5EA4 and 003A7730	src/game/player/action_stage.cpp albw::player::StageAction::walkToward	link_stage_frame,link_stage_frame_others				
+003A7730	376	honest	src/work8/lead/matched_1020/003A7730.cpp	player	vtable: 2 labelled in its table(s) agree	src/game/player/action_stage.cpp albw::player::StageAction::slot18	link_stage_leave		layout		
+003A78A8	128	honest	src/work8/lead/matched_1020/003A78A8_replace_pragma1126.c	player	sandwich: 2 unlabelled between 003A7730 and 003A7A14	src/game/player/action_stage.cpp albw::player::StageAction::partLetsGo	link_stage_frame,link_stage_frame_others,link_stage_leave		casts		
 003A7928	236	unmatched		player	sandwich: 2 unlabelled between 003A7730 and 003A7A14						
 003A7A14	8628	unmatched		player	vtable: 1 labelled in its table(s) agree			104			
-003A9BC8	228	honest	src/work8/lead/matched_1020/003A9BC8_replace_fheld_1128.cpp	unknown	no evidence				layout		
-003A9CAC	440	honest	src/work8/lead/matched_1020/003A9CAC.cpp	unknown	no evidence				layout		
+003A9BC8	228	honest	src/work8/lead/matched_1020/003A9BC8_replace_fheld_1128.cpp	unknown	no evidence	src/game/player/action_stage.cpp albw::player::StageAction::StageAction	link_stage_enter		layout		
+003A9CAC	440	honest	src/work8/lead/matched_1020/003A9CAC.cpp	unknown	no evidence	src/game/player/action_stage.cpp albw::player::StageAction::~StageAction	link_stage_enter,link_stage_leave		layout		
 003A9E64	332	unmatched		unknown	no evidence						
 003A9FB0	72	honest	src/work8/lead/matched_1020/003A9FB0_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
 003A9FF8	72	honest	src/work8/lead/matched_1020/003A9FF8_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
@@ -19441,7 +19441,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0054000C	60	honest	src/work7/ds7/probe_batch2.cpp	unknown	no evidence				layout		
 00540048	60	honest	src/work8/lead/matched_1020/00540048_replace_pragma1126.c	unknown	no evidence				casts		
 00540084	64	honest	src/work7/ds7/probe_batch12.cpp	unknown	no evidence				layout		
-005400C4	104	honest	src/work8/lead/matched_1020/005400C4_replace_pragma1126.c	unknown	no evidence				casts		
+005400C4	104	honest	src/work8/lead/matched_1020/005400C4_replace_pragma1126.c	unknown	no evidence	src/game/player/action_stage.cpp walksIn	link_stage_enter		casts		
 0054012C	108	honest	src/work8/lead/matched_1020/0054012C.c	unknown	no evidence				layout		
 00540198	8	honest	src/work8/nm1/fh_00540198.cpp	unknown	no evidence				layout		005401A0
 005401A0	40	honest	src/work8/nm1/r_00540198.cpp	unknown	no evidence				layout		

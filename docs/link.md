@@ -801,6 +801,94 @@ gives what a float compare gives for every value the multiply can make, so its b
 the fifteenth's rounding shows were found by search: the frames 7, 3 and 14 with a door place that puts the gap on
 either side of 0.1.
 
+### Entering and leaving areas (ALBW-252)
+
+Kind 14, in `src/game/player/action_stage`: StageIn (0x58), StageInFalling (0x59), StageInSwim (0x5A),
+StageInTornadeJump (0x5B), StageOut (0x5C), StageOutFalling (0x5D) and StageOutTornade (0x5E). Constructor
+0x003A9BC8, destructor 0x003A9CAC, enter 0x003A5EA4, frame 0x003A7A14 and vtable +0x18 0x003A7730 (vtable
+0x006E8964). The kind's other states (0x5F ZeldaScroll to 0x66, stairs, scrolls and the fissures) stop at their own
+case's address in both handlers: ALBW-253 and ALBW-254 port them. State 0x60's frame case is the handler's return.
+
+**Built:** every field from +0x70 to +0xEE 0 but +0xA8 (1.0) and +0xBB (1); +0x90 the Player's +0x61C (a state
+machine); the +0xF0 handle set up by 0x002E1BB4 (its value and its +0x06 0). **Left:** the part at the machine's
++0x70 told (0x002FD11C, 1) unless its +0x7C is 2; unless the machine's +0xC8 is set: from state 0x61 the +0x61C
+machine changed to state 0 (StateMgr's change, inlined) and 0x002D3110 on the +0x604's +0x28; 0x001DC928 (1) and the
++0x604's +0x166 set. Then the handle let go (0x002E1B70).
+
+**Entered** (every state): 0x004CDB2C on [0x0070B728] and the machine's +0x74; the machine's +0xBE, +0x8C and the
++0x604's +0x166 cleared.
+- StageIn: 0x0028C76C on the model; each entry of [0x0070BB18] (+0x90 of them at +0x98) gives Link's place to its
+  +0x20 and +0x24 (0x003879AC) where set. +0x70 keeps his place. Unless +0xE4 is set already (StageOut sets it), it
+  is 0x005400C4: the room at [0x00709DF8]+0x18 of kind 0x18, 0x19 or 0x1A and number 0. Set, Link is put 3.0 behind
+  (0x004D80A4 along his way turned half round, y cleared) by 0x001DE378; clear, the machine's animation (0x0053F7CC)
+  plays on both channels over 6 frames. With +0xE4 the room is looked up in StageIn's table (13 rows of 32 bytes at
+  0x006A3490: kind, number and +0x08, the word of +0x08 against the room's halfword); found (+0xEC, the row at
+  +0xEE), Link is raised by sead's ey times the row's +0x0C. +0xE8 cleared.
+- StageInFalling: 0x0028C76C, +0x8B cleared, 0x002919DC. StageInSwim: the speed (+0x3DC) cleared, 0x0028C76C,
+  0x0028D7A4 (1.0) on both channels. StageInTornadeJump: 0x0028C76C; +0x70 and Link's way from [0x0070C8E0]'s +0x10
+  and +0x28; +0x7C 2.75 back from there (y cleared) and 3.0 lower; Link put at +0x7C.
+- StageOut: +0x70 is Link's place 4.0 along the machine's +0x88 (the sine table inlined, 0x00115154's sums); from
+  kind 8 (swimming) +0x89 set and animation 0x63 on both channels over 30 frames from SwimDive (0x42), 6 otherwise;
+  0x001DC3C4 with a zero vector and 1; +0xE4 set. The actor of the request's third word, when of the type at
+  0x0072665C, goes to 0x0052138C, which answers a byte, a word and a halfword: 4, 0x11, 0 picks row 0 of StageOut's
+  table (3 rows at 0x006A3630), 0x17, 1, 0 row 1; with a row Link is raised as StageIn's (every row's +0x0C is 0).
+- StageOutFalling: from Jump (2) animation 0x11 on both channels; SE_PL_FALL_FLOOR (0x004EA104). StageOutTornade:
+  nothing more.
+
+**Each frame** the +0x604's +0x166 is cleared first.
+- StageIn: the speed's y cleared unless +0x89. On the state's 16th frame, and when +0xE8 reaches 45, the actor of
+  [0x0070C8E0]+0x32 (0x0052FBDC; only when the room's +0x08 is not negative, and of the type at 0x00726954) is told:
+  first 0x003057B4 (0x001E4090, 0x003249B4, 0x004A8304 with its +0x484), then 0x0030598C (its +0x4A8 2, its
+  closing sound by kind, SE_DoorHyruleSmall_CLOSE for the kind at 0x00693350 or SE_DoorHouse_CLOSE, its +0x4AA set,
+  0x001E4090). While 0x00520A8C on [0x00712450] answers yes and +0xE4 is set, nothing more. Otherwise +0xE8 counts
+  up, 0x001DC928 (0), and 0x0014A204 tells each of [0x00712450]'s 15 entries with +0x1E9 set (vtable +0x10, 1 when
+  the count wrapped to 0). Up to 15 nothing more. Then with +0xE4 Link walks to +0x70 at 0.08 (0x003A762C) and the
+  row's +0x10 is added to the speed's y, his height held between +0x18 and +0x1C when +0x14 is set (NaN stays);
+  without, he is there at 45. At 240 frames, Wait. There and the part letting go (0x003A78A8), Link is put on +0x70
+  (with +0xE4) and goes to Wait or Move by the stick.
+- The walk (0x003A762C): the gap across the ground to +0x70 at most the speed (NaN not): stopped and there.
+  Otherwise his way to it (0x004D80EC) to the nearest eighth (0x10000000 added, the low 29 bits cut), kept unless the
+  second argument is set. His speed (+0x59C) is the way's sine and cosine times the speed, the y of +0x3DC cleared;
+  0x002D5350 unless +0x89 or +0x8C.
+- The part (0x003A78A8): none, or 0x002FD11C (0) answering no: Link waits. With the stick's squared length (at
+  [0x0070B728]+0xC8's +0x118 and +0x11C) at most 0.01 as a signed word, Link's x and z speed cleared.
+- StageInFalling: 0x0028D700 (4.0, 1.0) on both channels; with the +0x604's +0x324 bit 1 or 8 or +0x168, "Land"
+  goes to 0x004A1B9C once (+0x8B) when the Player's +0x344 is set. At 240, Wait; otherwise with 0x00520B48 clear and
+  the part letting go, state 7 with +0xBA as the request's second byte. StageInSwim: before 240 the same two checks,
+  then state 0x3F.
+- StageInTornadeJump: before frame 15 Link held at +0x7C, his speed cleared; to 30 his speed's y up by 0.055 a
+  frame; to 39 pushed by his way's sine and cosine times 0.01 and 0.015 up. The model's +0xFC is 1 plus a twentieth of
+  his height above +0x80. At 240, Wait; from 39, with the +0x604 as StageInFalling's, 0x00520B48 and the part, state 7.
+- StageOut: 0x0014A204 (1 to frame 15), 0x001DC928 (0); at 400 Wait; the walk at 0.1 and the row as StageIn's.
+- StageOutFalling: the x and z speed slowed by a tenth; the model's +0xC8 set when none of the +0x604's three is;
+  0x001DC928 (0); at 400 Wait. StageOutTornade: at 400 Wait.
+
+**+0x18:** with +0xB8 set, +0xB9 clear, +0x98 set and 0x005416A0 on it yes, +0xB9 is set and the +0x5F4's
++0x3B4C and +0x3B64 vectors turned round. With +0xE0, the actor of +0xBC (type 0x0072665C) answering 0x005416A0
+clears it; with +0xE1, the part at the machine's +0x70 answering 0x002FDB08 (0) clears it.
+
+**Reached from later states:** the walk (0x003A762C) and the part check (0x003A78A8) are also called by ZeldaScroll's
+frame case (0x003A8234, ALBW-253), the walk with its second argument 1 there only. They are ported here.
+
+**The tests** (test_link_action_stage.py): link_stage_enter, link_stage_frame, link_stage_frame_others and
+link_stage_leave, as the door's. Coverage on the original's side, measured once over the four: every instruction
+and both ways of every condition of the functions above (the enter and frame for these states and their heads) but
+for: the three type objects' first making (their guards set); the enter's default (the machine enters kind 14 only
+for 0x58 to 0x66); the inlined bounds check of [0x0070BB18]'s entries (the loop runs while the count is above the
+index, signed, so it cannot fail); the walk's second argument set (ZeldaScroll's); state 7's request answering
+null (only 0xFFFFFFFE and up do); a StageOut row without a hold (all three rows have one); in the destructor's
+change of the +0x61C machine, its logger (+0x10; ours stops at 0x0010BEB4, as StateMgr's change does) and the two
+checks of a member pointer's adjustment for 0 after its low bit was found set (they cannot be taken). The state-0x61
+cases set the machine's state by hand (`set M current 61`) and give the +0x61C machine its handlers through the
+`mgr61c` command, each direct or through a vtable on the original's side.
+
+Breaks: every check fails when broken but three, whose breaks are equivalent changes:
+- The stick compared as an unsigned word: the squared length is a sum of squares, and the 3DS runs with default NaN
+  (FPSCR 0x03000000), so its sign bit is never set.
+- The room's +0x08 compared without its sign: every row's +0x08 is small and positive.
+- StageOut's row 1 replaced by row 0: past their keys the two rows are the same.
+The 0.0 taken from StageInTornadeJump's height is not broken: x - 0.0 is x for every x.
+
 ### Not checked
 
 - What the kinds stand for in play beyond their states' names, which actors offer which kind, and what +0x5B0 and

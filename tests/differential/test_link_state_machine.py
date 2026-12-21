@@ -56,20 +56,26 @@ H.add_type('Model2', 0x100, {'m3C': (0x3C, 'p'), 'm50': (0x50, 'h'), 'm52': (0x5
                              'mC8': (0xC8, 'b'), 'mFC': (0xFC, 'f')})
 H.add_type('Actor', 0x4AC, {'m50': (0x50, 'u'), 'm2CC': (0x2CC, 'u'), 'm3D0': (0x3D0, 'f'), 'm3D4': (0x3D4, 'f'),
                             'm3D8': (0x3D8, 'f'), 'm3E8': (0x3E8, 'u'), 'm494': (0x494, 'b'),
-                            'm4A9': (0x4A9, 'b')})   # its vtable at +0, written by c_block
+                            'm4A9': (0x4A9, 'b'), 'm484': (0x484, 'u'), 'm4A8': (0x4A8, 'b'), 'm4AA': (0x4AA, 'b')})   # its vtable at +0, written by c_block
 H.add_type('P610', 0x1C, {'m10': (0x10, 'b'), 'm18': (0x18, 'p')})
 H.add_type('Rail', 0x2C, {'m20': (0x20, 'u'), 'm28': (0x28, 'p')})
 H.add_type('RailPt', 0x24, {'m18': (0x18, 'f'), 'm1C': (0x1C, 'f'), 'm20': (0x20, 'f')})
-H.add_type('P604', 0x530, {'m168': (0x168, 'b'), 'm16B': (0x16B, 'b'), 'm324': (0x324, 'b'), 'm170': (0x170, 'f'), 'm174': (0x174, 'f'), 'm178': (0x178, 'f'),
+H.add_type('P604', 0x530, {'m28': (0x28, 'p'), 'm166': (0x166, 'b'), 'm168': (0x168, 'b'), 'm16B': (0x16B, 'b'), 'm324': (0x324, 'b'), 'm170': (0x170, 'f'), 'm174': (0x174, 'f'), 'm178': (0x178, 'f'),
                            'm328': (0x328, 'u'), 'm33C': (0x33C, 'b'), 'm4B8': (0x4B8, 'b'),
                            'm4F4': (0x4F4, 'f'), 'm4F8': (0x4F8, 'u'), 'm510': (0x510, 'f'), 'm514': (0x514, 'f'),
                            'm518': (0x518, 'f'), 'm528': (0x528, 'b'), 'm52B': (0x52B, 'b')})
 H.add_type('Sound', 0x80, {'m58': (0x58, 'p'), 'm7C': (0x7C, 'b')})
 H.add_type('HitNode', 0xC, {'m0': (0, '-'), 'm8': (8, 'u')})
 H.add_type('Ptr', 4, {'p': (0, 'p')})
-H.add_type('P5F4', 0x3B70, {'m3B64': (0x3B64, 'f'), 'm3B68': (0x3B68, 'f'), 'm3B6C': (0x3B6C, 'f')})
+H.add_type('P5F4', 0x3B70, {'m3B4C': (0x3B4C, 'f'), 'm3B50': (0x3B50, 'f'), 'm3B54': (0x3B54, 'f'),
+                            'm3B64': (0x3B64, 'f'), 'm3B68': (0x3B68, 'f'), 'm3B6C': (0x3B6C, 'f')})
 H.add_type('Item', 8, {'m7': (7, 'b')})
-H.add_type('Obj70BB18', 0xFAC, {'mFAA': (0xFAA, 'b')})
+H.add_type('Obj70BB18', 0xFAC, {'m90': (0x90, 'u'), 'm98': (0x98, 'p'), 'mFAA': (0xFAA, 'b')})
+H.add_type('BB18E', 0x28, {'m20': (0x20, 'p'), 'm24': (0x24, 'p')})
+H.add_type('Obj712450', 0x4C, dict(('m%X' % (0x10 + 4 * i), (0x10 + 4 * i, 'p')) for i in range(15)))
+H.add_type('Entry712', 0x1EC, {'m1E9': (0x1E9, 'b')})   # its vtable at +0, written by c_block
+H.add_type('StickC8', 0x120, {'m118': (0x118, 'f'), 'm11C': (0x11C, 'f')})
+H.add_type('Mgr61C', 0x24, {'count': (0, 'u'), 'current': (4, 'b'), 'previous': (5, 'b')})
 H.add_type('Game', 0x3DBCC, {'m3DBC0': (0x3DBC0, 'p'), 'm3DBC8': (0x3DBC8, 'p')})
 H.add_type('Hit', 0x18, {'m0': (0, 'b'), 'm1': (1, 'b'), 'kind': (2, 'b'), 'm3': (3, 'b'), 'm10': (0x10, 'h'),
                          'm14': (0x14, 'f')})
@@ -80,17 +86,26 @@ H.add_type('Hits', 0x5D4, dict([('m%X' % (0x340 + 4 * i), (0x340 + 4 * i, 'f')) 
                                 ('m278', (0x278, 'u')), ('m374', (0x374, '-')), ('m384', (0x384, '-')),
                                 ('m394', (0x394, 'u')), ('m39C', (0x39C, 'p')), ('m3A0', (0x3A0, 'p')),
                                 ('m5D2', (0x5D2, 'b'))]))
-H.add_type('Room', 0x20, {'m18': (0x18, 'b')})
+H.add_type('Room', 0x24, {'m18': (0x18, 'b'), 'm1C': (0x1C, 'u'), 'm20': (0x20, 'h')})
 H.add_type('Part70', 0x84, {'m7C': (0x7C, 'b')})
 H.add_type('ObjD4', 0x30, {'m2E': (0x2E, 'h')})
-H.add_type('Busy', 0x48, {'m44': (0x44, 'p')})
-H.add_type('Obj8E0', 0x3C, {'m38': (0x38, 'p')})
+H.add_type('Busy', 0xCC, {'m44': (0x44, 'p'), 'mC8': (0xC8, 'p')})
+H.add_type('Obj8E0', 0x3C, {'m10': (0x10, 'f'), 'm14': (0x14, 'f'), 'm18': (0x18, 'f'), 'm28': (0x28, 'u'),
+                            'm32': (0x32, 'h'), 'm38': (0x38, 'p')})
 H.add_type('Obj998', 0x1C, {'m18': (0x18, 'p')})
 H.add_type('Obj998b', 0x18C, {'m188': (0x188, 'u')})
 # Kind 18's own (action_door.h's DoorAction).
 K18 = [('k18m70', (0x70, 'u')), ('k18m74', (0x74, 'b')), ('k18m78', (0x78, 'u')), ('k18m7C', (0x7C, 'f')),
        ('k18m80', (0x80, 'f')), ('k18m84', (0x84, 'f')), ('k18m88', (0x88, 'f')), ('k18m8C', (0x8C, 'f')),
        ('k18m90', (0x90, 'f')), ('k18m94', (0x94, 'b')), ('k18m98', (0x98, 'u'))]
+# Kind 14's own (action_stage.h's StageAction).
+K14 = ([('k14m%X' % o, (o, 'f')) for o in (0x70, 0x74, 0x78, 0x7C, 0x80, 0x84, 0xA0, 0xA4, 0xA8, 0xAC, 0xC0, 0xC4,
+                                           0xC8, 0xCC, 0xD0, 0xD4)] +
+       [('k14m%X' % o, (o, 'b')) for o in (0x88, 0x89, 0x8A, 0x8B, 0x8C, 0xB4, 0xB8, 0xB9, 0xBA, 0xBB, 0xE0, 0xE1,
+                                           0xE2, 0xE4, 0xEC)] +
+       [('k14m%X' % o, (o, 'u')) for o in (0x94, 0xB0, 0xBC, 0xD8, 0xDC, 0xE8, 0xF0)] +
+       [('k14m90', (0x90, 'p')), ('k14m98', (0x98, 'p')), ('k14mEE', (0xEE, 'h')), ('k14mF6', (0xF6, 'h'))])
+K14.sort(key=lambda f: f[1][0])   # dumped in the order of their offsets, as ours
 # Kind 21's own (action_talk.h's TalkAction).
 K21 = [('k21m70', (0x70, 'p')), ('k21m74', (0x74, 'u')), ('k21m78', (0x78, 'u')), ('k21m7C', (0x7C, 'f')),
        ('k21m80', (0x80, 'f')), ('k21m84', (0x84, 'f')), ('k21m88', (0x88, 'b')), ('k21m89', (0x89, 'b')),
@@ -107,12 +122,12 @@ H.add_type('Action', 0x1CC, dict([('request', (4, 'h'))] + [('p%d' % i, (8 + 4 *
     ('m80', (0x80, 'u')), ('m84', (0x84, 'u')), ('m88', (0x88, 'f')),
     ('k4m70', (0x70, 'b')), ('k4m71', (0x71, 'b')),
     ('k5m70', (0x70, 'p')), ('k5m74', (0x74, 'b')), ('k5m78', (0x78, 'f')), ('k5m7C', (0x7C, 'f')), ('k5m80', (0x80, 'f')),
-    ('k10m70', (0x70, 'u')), ('k12m70', (0x70, 'u'))] + K18 + K21))
+    ('k10m70', (0x70, 'u')), ('k12m70', (0x70, 'u'))] + K14 + K18 + K21))
 # The vtable of the kind each of those fields belongs to.
 KIND_FIELDS = dict([(f, 0x006E3098) for f in ('m70', 'm71', 'm74', 'm78', 'm7C', 'm80', 'm84', 'm88')] +
                    [(f, 0x006E49B4) for f in ('k4m70', 'k4m71')] +
                    [(f, 0x006DA434) for f in ('k5m70', 'k5m74', 'k5m78', 'k5m7C', 'k5m80')] +
-                   [('k10m70', 0x006E6D18), ('k12m70', 0x006E49E4)] + [(f, 0x006DD750) for f, _ in K18] + [(f, 0x006DD810) for f, _ in K21])
+                   [('k10m70', 0x006E6D18), ('k12m70', 0x006E49E4)] + [(f, 0x006E8964) for f, _ in K14] + [(f, 0x006DD750) for f, _ in K18] + [(f, 0x006DD810) for f, _ in K21])
 
 
 def _record(base, at):
@@ -306,8 +321,35 @@ def _rate_fill(w, regs):
     w.o.uc.reg_write(A.UC_ARM_REG_S0, bits)
 
 
+def _query_fill(w, regs):   # what 0x0052138C writes at r1: the case's three `ret query` (a byte, a word, a halfword)
+    q = w.rets.get('query', [])
+    v = [int(q.pop(0), 16) if q else 0 for _ in range(3)]
+    w.o.write(regs[1], struct.pack('<B3xIH', v[0] & 0xFF, v[1], v[2] & 0xFFFF))
+
+
+def _words3(w, a):
+    return ','.join('%X' % w.o.read_u32(a + 4 * i) for i in range(3))
+
+
 STUBS = dict(slots.STUBS)
 STUBS.update({
+    # kind 14 (action_stage)
+    0x004CDB2C: H.Stub('call4CDB2C', 'pp'),
+    0x0028C76C: H.Stub('call28C76C', 'p'),
+    0x003879AC: H.Stub('call3879AC', 'pp'),
+    0x001DE378: H.Stub('call1DE378', lambda w, r: [w.name_of(r[0]), _words3(w, r[1]), '%X' % r[2]]),
+    0x0052138C: H.Stub('call52138C', 'p', fill=_query_fill),
+    0x0052FBDC: H.Stub('actorByNumber', '-ii'),
+    0x00520A8C: H.Stub('call520A8C', 'p'),
+    0x00520B48: H.Stub('call520B48', 'p'),
+    0x001DC928: H.Stub('call1DC928', 'pi'),
+    0x005416A0: H.Stub('call5416A0', 'p'),
+    0x002FDB08: H.Stub('call2FDB08', 'pi'),
+    0x002D3110: H.Stub('call2D3110', 'pi'),
+    0x002E1B70: H.Stub('call2E1B70', 'p'),
+    0x001E4090: H.Stub('call1E4090', 'pi'),
+    0x003249B4: H.Stub('call3249B4', 'p'),
+    0x004A8304: H.Stub('call4A8304', 'pi'),
     0x0010DB90: H.Stub('heapOf', '', silent=True),            # the current heap, for the action buffer
     0x0010CF28: H.Stub('actionBuffer', '', silent=True),      # the 0x1CC-byte buffer: the block Buf
     0x001663BC: H.Stub('cameraEvent', _camera_args, default='r0'),
@@ -334,7 +376,7 @@ STUBS.update({
     0x0053B3E8: H.Stub('call53B3E8', 'p-p', fill=_found_fill),
     0x00361910: H.Stub('call361910', 'p'),
     0x003617B0: H.Stub('call3617B0', 'pii'),
-    0x004D80EC: H.Stub('call4D80EC', 'ppi'),
+    0x004D80EC: H.Stub('call4D80EC', lambda w, r: [w.name_of(r[0]), _kind_name(w, r[1]), '%X' % r[2]]),
     0x004D80A4: H.Stub('call4D80A4', _facing_args, fill=_facing_fill),
     0x0068C690: H.Stub('call68C690', 'p'),
     0x0058E2B8: H.Stub('call58E2B8', _turn_args),
@@ -371,7 +413,10 @@ STUBS.update({
     0x0014E500: H.Stub('call14E500', 'psi'),
     0x00688F58: H.Stub('call688F58', 'ls'),
     0x004EBC10: H.Stub('call4EBC10', 'pl'),
-    0x00150A84: H.Stub('call150A84', 'pli'),
+    # (kind 0 gives it 0x00688F58's record, printed L; 0x0030598C a sead::SafeString, printed as its text)
+    0x00150A84: H.Stub('call150A84', lambda w, r: [w.name_of(r[0]),
+                                                   w.cstr(w.o.read_u32(r[1] + 4)) if w.o.read_u32(r[1]) == 0x006F5988 else 'L',
+                                                   '%X' % r[2]]),
     0x005466E8: H.Stub('call5466E8', lambda w, r: [w.name_of(r[0]), '%X' % w.o.read_u32(r[1]), '%X' % r[2]],
                        fill=_turn_fill),
     0x0053F5E0: H.Stub('call53F5E0', 'p'),
@@ -447,8 +492,8 @@ for _a in (0x005462AC, 0x005462CC, 0x0054630C, 0x0054632C, 0x0054634C, 0x0054638
 
 # The kinds whose constructor, destructor and enter handler run as the original's own code: kind 0 (ALBW-226); and
 # those whose frame handler does too: kind 0 (ALBW-227).
-PORTED_KINDS = (0, 3, 4, 5, 10, 12, 13, 18, 21)
-PORTED_FRAMES = (0, 3, 4, 5, 10, 12, 13, 18, 21)
+PORTED_KINDS = (0, 3, 4, 5, 10, 12, 13, 14, 18, 21)
+PORTED_FRAMES = (0, 3, 4, 5, 10, 12, 13, 14, 18, 21)
 
 
 class MachineWorld(parts.PartsWorld):
@@ -472,6 +517,12 @@ class MachineWorld(parts.PartsWorld):
         self.action_fn = arm_original.original().stub([0xE12FFF1E], slot=14)
         self.call50_fn = arm_original.original().stub([0xE12FFF1E], slot=15)
         self.place_fn = arm_original.original().stub([0xE12FFF1E], slot=16)
+        self.entry10_fn = arm_original.original().stub([0xE12FFF1E], slot=17)
+        stubs[self.entry10_fn] = H.Stub('entry10', 'pi')
+        self.mgr_enter_fn = arm_original.original().stub([0xE12FFF1E], slot=18)
+        self.mgr_exit_fn = arm_original.original().stub([0xE12FFF1E], slot=19)
+        stubs[self.mgr_enter_fn] = H.Stub('mgrEnter', '')
+        stubs[self.mgr_exit_fn] = H.Stub('mgrExit', lambda w, r: ['%X' % r[1]])
         stubs[self.place_fn] = H.Stub('actorPlace20', 'pl', fill=_place_fill)
         stubs[self.is_rate] = H.Stub('actorType0', 'pp')
         stubs[self.action_fn] = H.Stub('actorAction', 'pp')
@@ -507,6 +558,11 @@ class MachineWorld(parts.PartsWorld):
             self.o.write(vt, struct.pack('<III', self.is_rate, 0, self.is_type) + bytes(0x14) +
                          struct.pack('<I', self.place_fn) + bytes(0x28) +
                          struct.pack('<II', self.action_fn, self.call50_fn) + bytes(0xC) + struct.pack('<I', self.rate_fn))
+            for i in range(int(n)):
+                self.o.write(self.blocks[name][0] + i * H.TYPES[t][0], struct.pack('<I', vt))
+        if t == 'Entry712':   # its vtable: +0x10 what 0x0014A204 calls
+            vt = self.o.alloc(0x14, 8)
+            self.o.write(vt, bytes(0x10) + struct.pack('<I', self.entry10_fn))
             for i in range(int(n)):
                 self.o.write(self.blocks[name][0] + i * H.TYPES[t][0], struct.pack('<I', vt))
 
@@ -559,6 +615,31 @@ class MachineWorld(parts.PartsWorld):
         s = (s - 0x10000 if s & 0x8000 else s) & 0xFFFFFFFF
         self.o.call(self.o.read_u32(self.word(buf) + 0x14), [buf, s, int(flag, 16)])
 
+    def c_mgr61c(self, name, current, exit_form, enter_form):
+        """The +0x61C machine NAME in state CURRENT with handlers: its exit handler for that state and its enter
+        handler for state 0, each as a member-function pointer of the form n (none), z (none, the adjustment even
+        and not 0), f (the function), v (virtual, at the vtable's +0) or w (virtual, at its +4). The owner holds two
+        vtables, the enter handler's at +0 and the exit handler's at +4 (the adjustment's half)."""
+        base = self.blocks[name][0]
+        own = self.o.alloc(8, 8)
+        vt = self.o.alloc(16, 8)
+        self.o.write(vt, struct.pack('<4I', self.mgr_enter_fn, self.mgr_enter_fn, self.mgr_exit_fn, self.mgr_exit_fn))
+        self.o.write(own, struct.pack('<II', vt, vt + 8))
+
+        def entry(form, fn, half):
+            return {'n': (0, 0), 'z': (0, 2), 'f': (fn, 0), 'v': (0, 2 * half + 1), 'w': (4, 2 * half + 1)}[form]
+        cur = int(current, 16)
+        tabs = []
+        for form, fn, half, at in ((exit_form, self.mgr_exit_fn, 4, cur), (enter_form, self.mgr_enter_fn, 0, 0)):
+            t = self.o.alloc(24, 8)
+            self.o.write(t, bytes(24))
+            if 0 <= at < 3:
+                self.o.write(t + 8 * at, struct.pack('<II', *entry(form, fn, half)))
+            tabs.append(t)
+        self.o.write(base + 4, struct.pack('<B', cur & 0xFF))
+        self.o.write(base + 0x10, struct.pack('<IIII', 0, own, tabs[1], 0))
+        self.o.write(base + 0x20, struct.pack('<I', tabs[0]))
+
     def c_rate(self, value):
         self.rates.append(float(value[2:]))
 
@@ -602,6 +683,12 @@ block Mem Raw 7
 ret allocate @Mem.0 @Mem.1 @Mem.2 @Mem.3 @Mem.4 @Mem.5 @Mem.6
 machine M @Player
 '''
+
+
+# What StageIn (kind 14, action_stage) reads, for the cases that enter 0x58 as a state of their own kind:
+# [0x0070BB18], whose entries it gives Link's place to (none here), and [0x00712450], whose 15 entries its frame tells.
+STAGE_IN = ('block GBB18 Obj70BB18\nglobal 70BB18 @GBB18\nblock G712 Obj712450\nblock E712 Entry712 15\n' +
+            ''.join('set G712 m%X @E712.%d\n' % (0x10 + 4 * i, i) for i in range(15)) + 'global 712450 @G712\n')
 
 
 @test('link_machine_build', sources=SRC)
@@ -683,7 +770,7 @@ def machine_anims(c):
         ('+0xC9 set, to kind 0', 'request M 31\nchange M\nset M mC9 1', '2'),
         ('+0xC5 set', 'set M mC5 1', '31'),
         ('+0xC5 set, to Wait', 'request M 31\nchange M\nset M mC5 1', '0'),
-        ('to 0x58', 'set Player m434 1', '58'),
+        ('to 0x58', STAGE_IN + 'block Room Room\nglobal 709DF8 @Room\nset Player m434 1', '58'),
         ('to 0x59, +0xC9 set', 'set Player m434 1\nset M mC9 1', '59'),
         ('row halfword 0', 'ret machineAnim 3', '0'),
         ('row halfword 0, not 3', 'ret machineAnim 5', '0'),
@@ -799,7 +886,7 @@ def machine_update(c):
         ('dying, +0xBD', 'ret call52E8A0 0 1\nret call584A38 1'),
         ('dying, +0x6C1', 'ret call52E8A0 0 1\nset Busy m44 @Mem.2\nret call552FC0 0 1\nset Player m6C1 1'),
         ('dying, in 0x28', go('28') + 'ret call52E8A0 0 1\nset Busy m44 @Mem.2\nret call552FC0 0 1'),
-        ('dying, in 0x58', go('58') + 'ret call52E8A0 0 1\nset Busy m44 @Mem.2\nret call552FC0 0 1'),
+        ('dying, in 0x58', STAGE_IN + go('58') + 'ret call52E8A0 0 1\nset Busy m44 @Mem.2\nret call552FC0 0 1'),
         ('dying, +0x5B0', 'ret call52E8A0 0 1\nset Busy m44 @Mem.2\nset Player m5B0 0'),
         ('dying, 0x005591A0', 'ret call52E8A0 0 1\nset Busy m44 @Mem.2\nret call5591A0 1'),
         ('dying, nothing', 'ret call52E8A0 0 1\nset Busy m44 @Mem.2'),
@@ -938,7 +1025,7 @@ def machine_ce(c):
         ('ReverseGrab', go('6C')),
         ('Move', go('1')),
         ('0x00552FC0, Jump', go('2') + 'ret call552FC0 1'),
-        ('0x00552FC0, 0x5F', go('5F') + 'ret call552FC0 1'),
+        ('0x00552FC0, 0x5F', 'set M current 5F\nret call552FC0 1'),   # 0x5F's enter is ALBW-253's
         ('0x00552FC0, 0x1D', go('1D') + 'ret call552FC0 1'),
         ('+0x620', 'set Player m620 1'),
         ('+0x5B0', 'set Player m5B0 0'),
@@ -950,9 +1037,9 @@ def machine_ce(c):
         ('0x0052EE58', 'ret call52EE58 1'),
         ('deep water', 'set Gnd m328 80\nset Gnd m33C C'),
         ('water', 'set Gnd m328 80'),
-        ('from a state with flag 2', go('58') + go('0') + 'set M frames 1'),
-        ('from a state with flag 2, to 7', go('58') + go('7') + 'set M frames 2'),
-        ('from a state with flag 2, later', go('58') + go('2') + 'set M frames 3'),
+        ('from a state with flag 2', STAGE_IN + go('58') + go('0') + 'set M frames 1'),
+        ('from a state with flag 2, to 7', STAGE_IN + go('58') + go('7') + 'set M frames 2'),
+        ('from a state with flag 2, later', STAGE_IN + go('58') + go('2') + 'set M frames 3'),
     ]
     for label, setup in runs:
         run_case(c, label, UWORLD + 'set M mCE 5\n' + setup + '\nce M\ndump\n')

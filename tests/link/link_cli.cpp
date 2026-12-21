@@ -231,7 +231,7 @@ void addSlots(World& w, SlotHost& host) {
                                        LINK_FIELD(Player, "m5FC", 'p', m5FC),
                                        LINK_FIELD(Player, "model", 'p', model), LINK_FIELD(Player, "m604", 'p', m604),
                                        LINK_FIELD(Player, "m608", 'p', m608), LINK_FIELD(Player, "m614", 'p', m614),
-                                       LINK_FIELD(Player, "m620", 'u', m620), LINK_FIELD(Player, "m624", 'u', m624),
+                                       LINK_FIELD(Player, "m61C", 'p', m61C), LINK_FIELD(Player, "m620", 'u', m620), LINK_FIELD(Player, "m624", 'u', m624),
                                        LINK_FIELD(Player, "m628", 'u', m628), LINK_FIELD(Player, "m62C", 'u', m62C),
                                        LINK_FIELD(Player, "m644", 'p', m644), LINK_FIELD(Player, "m654", 'u', m654),
                                        LINK_FIELD(Player, "m69B", 'b', m69B), LINK_FIELD(Player, "m6A5", 'b', m6A5),
@@ -586,7 +586,7 @@ public:
     std::string hitsName(const void* p) const {
         for (const link_harness::Block& b : w.blocks)
             if (b.type == "Hits" && p == reinterpret_cast<HitReceiver*>(b.base)->m340) return b.name + "+m340";
-        return w.name(p);
+        return bufField(p);   // kind 14's +0x70 lies in the action
     }
     uint32_t call4D80EC(float* position, const float* from, uint32_t angle) override {
         return uint32_t(word("call4D80EC", S{w.name(position), hitsName(from), World::hex(angle)}));
@@ -612,7 +612,7 @@ public:
         return word("call1DD48C", S{w.name(p), World::hex(uint32_t(v)), World::hex(uint32_t(one))});
     }
     int32_t call53EDBC(AnimChannel* c) override { return word("call53EDBC", S{channelName(c)}); }
-    void call2FD11C(void* part, int32_t zero) override { w.tag("call2FD11C", S{w.name(part), World::hex(uint32_t(zero))}); }
+    int32_t call2FD11C(void* part, int32_t flag) override { return word("call2FD11C", S{w.name(part), World::hex(uint32_t(flag))}); }
     void call1E8A70(Object708998Part18* o) override { w.tag("call1E8A70", S{w.name(o)}); }
     void call28FE68(void* at98) override { w.tag("call28FE68", S{w.name(at98)}); }
     void call377308(void* at54, uint32_t flag) override { w.tag("call377308", S{w.name(at54), World::hex(flag)}); }
@@ -933,6 +933,40 @@ public:
         return word("call1E5FC4", S{w.name(r), w.name(position), w.name(angle), World::hex(uint32_t(a)),
                                     World::hex(uint32_t(b)), bits(speed)});
     }
+    // Kind 14 (ALBW-252).
+    Object712450* o712450 = nullptr;
+    Object712450* object712450() override { return o712450; }
+    void call4CDB2C(Object70B728* o, void* part) override { w.tag("call4CDB2C", S{w.name(o), w.name(part)}); }
+    void call28C76C(Model* m) override { w.tag("call28C76C", S{w.name(m)}); }
+    void call3879AC(void* o, const float* p) override { w.tag("call3879AC", S{w.name(o), w.name(p)}); }
+    void call1DE378(Player* p, const float* at, uint32_t angle) override {
+        w.tag("call1DE378", S{w.name(p), vec(at), World::hex(angle)});
+    }
+    void call52138C(FoundActor* a, StageQuery* q) override {
+        w.tag("call52138C", S{a ? w.name(a) : "0"});
+        q->m0 = int8_t(w.retWord("query"));
+        q->m4 = w.retWord("query");
+        q->m8 = uint16_t(w.retWord("query"));
+    }
+    FoundActor* actorByNumber(int32_t n, int32_t zero) override {
+        w.tag("actorByNumber", S{World::hex(uint32_t(n)), World::hex(uint32_t(zero))});
+        return static_cast<FoundActor*>(w.retPtr("actorByNumber"));
+    }
+    bool isActorType72665C(FoundActor* a) override { return word("actorType0", S{w.name(a), "@72665C"}) != 0; }
+    int32_t call520A8C(Object712450* o) override { return word("call520A8C", S{w.name(o)}); }
+    int32_t call520B48(Object712450* o) override { return word("call520B48", S{w.name(o)}); }
+    void entryCall10(Object712450Entry* e, uint32_t flag) override { w.tag("entry10", S{w.name(e), World::hex(flag)}); }
+    void call1DC928(Player* p, int32_t flag) override { w.tag("call1DC928", S{w.name(p), World::hex(uint32_t(flag))}); }
+    int32_t call5416A0(void* o) override { return word("call5416A0", S{w.name(o)}); }
+    int32_t call2FDB08(void* part, int32_t zero) override { return word("call2FDB08", S{w.name(part), World::hex(uint32_t(zero))}); }
+    void call2D3110(void* o, int32_t zero) override { w.tag("call2D3110", S{w.name(o), World::hex(uint32_t(zero))}); }
+    void call2E1B70(StageHandle* h) override { w.tag("call2E1B70", S{bufField(h)}); }
+    void call1E4090(FoundActor* a, int32_t one) override { w.tag("call1E4090", S{w.name(a), World::hex(uint32_t(one))}); }
+    void call3249B4(FoundActor* a) override { w.tag("call3249B4", S{w.name(a)}); }
+    void call4A8304(void* o, uint32_t n) override { w.tag("call4A8304", S{w.name(o), World::hex(n)}); }
+    void call150A84Name(void* a, const sead::SafeString& name, int32_t zero) override {
+        w.tag("call150A84", S{w.name(a), World::text(name.cstr()), World::hex(uint32_t(zero))});
+    }
     void framed(uint32_t handler, int16_t state, uint32_t flag) override {
         w.tag("frame", S{World::hex(handler), World::hex(uint16_t(state)), World::hex(flag)});
     }
@@ -945,6 +979,13 @@ public:
         for (int i = 0; i < 8; ++i) args.push_back(World::hex(c.params.get32(4 * i)));
         w.tag("enter", args);
     }
+};
+
+// The +0x61C machine's owner in the tests (the `mgr61c` command): its handlers tag what they are given.
+World* g_mgrWorld = nullptr;
+struct TestOwner61C : Player61C {
+    void enter0() { g_mgrWorld->tag("mgrEnter", {}); }
+    void exitAny(int32_t next) { g_mgrWorld->tag("mgrExit", {World::hex(uint32_t(next))}); }
 };
 
 // A field of one kind's action, found through the machine's slot: null while the action is of another kind.
@@ -963,12 +1004,15 @@ void addMachine(World& w, MachineHost& host) {
     w.types["Actor"] = plain<FoundActor>({LINK_FIELD(FoundActor, "m50", 'u', m50), LINK_FIELD(FoundActor, "m2CC", 'u', m2CC),
                                           LINK_FIELD(FoundActor, "m3D0", 'f', m3D0[0]), LINK_FIELD(FoundActor, "m3D4", 'f', m3D0[1]),
                                           LINK_FIELD(FoundActor, "m3D8", 'f', m3D0[2]), LINK_FIELD(FoundActor, "m3E8", 'u', m3E8),
-                                          LINK_FIELD(FoundActor, "m494", 'b', m494), LINK_FIELD(FoundActor, "m4A9", 'b', m4A9)});
+                                          LINK_FIELD(FoundActor, "m494", 'b', m494), LINK_FIELD(FoundActor, "m4A9", 'b', m4A9),
+                                          LINK_FIELD(FoundActor, "m484", 'u', m484), LINK_FIELD(FoundActor, "m4A8", 'b', m4A8),
+                                          LINK_FIELD(FoundActor, "m4AA", 'b', m4AA)});
     w.types["P610"] = plain<Player610>({LINK_FIELD(Player610, "m10", 'b', m10), LINK_FIELD(Player610, "m18", 'p', m18)});
     w.types["Rail"] = plain<Rail>({LINK_FIELD(Rail, "m20", 'u', m20), LINK_FIELD(Rail, "m28", 'p', m28)});
     w.types["RailPt"] = plain<RailPoint>({LINK_FIELD(RailPoint, "m18", 'f', m18[0]), LINK_FIELD(RailPoint, "m1C", 'f', m18[1]),
                                           LINK_FIELD(RailPoint, "m20", 'f', m18[2])});
-    w.types["P604"] = plain<Player604>({LINK_FIELD(Player604, "m168", 'b', m168), LINK_FIELD(Player604, "m16B", 'b', m16B),
+    w.types["P604"] = plain<Player604>({LINK_FIELD(Player604, "m28", 'p', m28), LINK_FIELD(Player604, "m166", 'b', m166),
+                                        LINK_FIELD(Player604, "m168", 'b', m168), LINK_FIELD(Player604, "m16B", 'b', m16B),
                                         LINK_FIELD(Player604, "m324", 'b', m324), LINK_FIELD(Player604, "m170", 'f', m170[0]),
                                         LINK_FIELD(Player604, "m174", 'f', m170[1]), LINK_FIELD(Player604, "m178", 'f', m170[2]),
                                         LINK_FIELD(Player604, "m328", 'u', m328), LINK_FIELD(Player604, "m33C", 'b', m33C),
@@ -984,10 +1028,29 @@ void addMachine(World& w, MachineHost& host) {
         t.fields.push_back(link_harness::Field{"p", 'p', [](void* o) -> void* { return o; }});
         w.types["Ptr"] = t;
     }
-    w.types["P5F4"] = plain<Player5F4>({LINK_FIELD(Player5F4, "m3B64", 'f', m3B64[0]), LINK_FIELD(Player5F4, "m3B68", 'f', m3B64[1]),
+    w.types["P5F4"] = plain<Player5F4>({LINK_FIELD(Player5F4, "m3B4C", 'f', m3B4C[0]), LINK_FIELD(Player5F4, "m3B50", 'f', m3B4C[1]),
+                                        LINK_FIELD(Player5F4, "m3B54", 'f', m3B4C[2]), LINK_FIELD(Player5F4, "m3B64", 'f', m3B64[0]), LINK_FIELD(Player5F4, "m3B68", 'f', m3B64[1]),
                                         LINK_FIELD(Player5F4, "m3B6C", 'f', m3B64[2])});
     w.types["Item"] = plain<PlayerItem>({LINK_FIELD(PlayerItem, "m7", 'b', m7)});
-    w.types["Obj70BB18"] = plain<Object70BB18>({LINK_FIELD(Object70BB18, "mFAA", 'b', mFAA)});
+    w.types["Obj70BB18"] = plain<Object70BB18>({LINK_FIELD(Object70BB18, "m90", 'u', m90), LINK_FIELD(Object70BB18, "m98", 'p', m98),
+                                                LINK_FIELD(Object70BB18, "mFAA", 'b', mFAA)});
+    w.types["BB18E"] = plain<Object70BB18Entry>({LINK_FIELD(Object70BB18Entry, "m20", 'p', m20),
+                                                 LINK_FIELD(Object70BB18Entry, "m24", 'p', m24)});
+    {
+        std::vector<link_harness::Field> f;
+        for (int i = 0; i < 15; ++i) {
+            char name[8];
+            std::snprintf(name, sizeof name, "m%X", 0x10 + 4 * i);
+            f.push_back(link_harness::Field{name, 'p', [i](void* o) -> void* { return &static_cast<Object712450*>(o)->m10[i]; }});
+        }
+        w.types["Obj712450"] = plain<Object712450>(f);
+    }
+    w.types["Entry712"] = plain<Object712450Entry>({LINK_FIELD(Object712450Entry, "m1E9", 'b', m1E9)});
+    w.types["StickC8"] = plain<Object70B728C8>({LINK_FIELD(Object70B728C8, "m118", 'f', m118),
+                                                LINK_FIELD(Object70B728C8, "m11C", 'f', m11C)});
+    using Mgr61C = albw::StateMgr<Player61C>;
+    w.types["Mgr61C"] = plain<Mgr61C>({LINK_FIELD(Mgr61C, "count", 'u', count), LINK_FIELD(Mgr61C, "current", 'b', current),
+                                       LINK_FIELD(Mgr61C, "previous", 'b', previous)});
     w.types["Game"] = plain<ActorListEnds>({LINK_FIELD(ActorListEnds, "m3DBC0", 'p', first),
                                             LINK_FIELD(ActorListEnds, "m3DBC8", 'p', end)});
     w.types["Hit"] = plain<HitInfo>({LINK_FIELD(HitInfo, "m0", 'b', m0), LINK_FIELD(HitInfo, "m1", 'b', m1),
@@ -1004,7 +1067,9 @@ void addMachine(World& w, MachineHost& host) {
                                           LINK_FIELD(HitReceiver, "m384", '-', m384), LINK_FIELD(HitReceiver, "m394", 'u', m394),
                                           LINK_FIELD(HitReceiver, "m39C", 'p', m39C), LINK_FIELD(HitReceiver, "m3A0", 'p', m3A0),
                                           LINK_FIELD(HitReceiver, "m5D2", 'b', m5D2)});
-    w.types["Room"] = plain<albw::Object00709DF8>({LINK_FIELD(albw::Object00709DF8, "m18", 'b', room.kind)});
+    w.types["Room"] = plain<albw::Object00709DF8>({LINK_FIELD(albw::Object00709DF8, "m18", 'b', room.kind),
+                                                   LINK_FIELD(albw::Object00709DF8, "m1C", 'u', room.number),
+                                                   LINK_FIELD(albw::Object00709DF8, "m20", 'h', room.m08)});
     // The part at the machine's +0x70 and the object at its +0xD4, read at the original's offsets (their code is
     // outside the machine, so they are raw memory here).
     link_harness::Type p70 = plain<uint8_t[0x84]>({});
@@ -1013,8 +1078,10 @@ void addMachine(World& w, MachineHost& host) {
     link_harness::Type d4 = plain<uint8_t[0x30]>({});
     d4.fields = {link_harness::Field{"m2E", 'h', [](void* o) -> void* { return static_cast<uint8_t*>(o) + 0x2E; }}};
     w.types["ObjD4"] = d4;
-    w.types["Busy"] = plain<Object70B728>({LINK_FIELD(Object70B728, "m44", 'p', m44)});
-    w.types["Obj8E0"] = plain<Object70C8E0>({LINK_FIELD(Object70C8E0, "m38", 'p', m38)});
+    w.types["Busy"] = plain<Object70B728>({LINK_FIELD(Object70B728, "m44", 'p', m44), LINK_FIELD(Object70B728, "mC8", 'p', mC8)});
+    w.types["Obj8E0"] = plain<Object70C8E0>({LINK_FIELD(Object70C8E0, "m10", 'f', m10[0]), LINK_FIELD(Object70C8E0, "m14", 'f', m10[1]),
+                                             LINK_FIELD(Object70C8E0, "m18", 'f', m10[2]), LINK_FIELD(Object70C8E0, "m28", 'u', m28),
+                                             LINK_FIELD(Object70C8E0, "m32", 'h', m32), LINK_FIELD(Object70C8E0, "m38", 'p', m38)});
     w.types["Obj998"] = plain<Object708998>({LINK_FIELD(Object708998, "m18", 'p', m18)});
     w.types["Obj998b"] = plain<Object708998Part18>({LINK_FIELD(Object708998Part18, "m188", 'u', m188)});
     std::vector<link_harness::Field> a = {LINK_FIELD(StateAction, "request", 'h', request)};
@@ -1056,7 +1123,28 @@ void addMachine(World& w, MachineHost& host) {
              KIND_FIELD(TalkAction, "k21m90", 'h', m90), KIND_FIELD(TalkAction, "k21m94", 'f', m94),
              KIND_FIELD(TalkAction, "k21m98", 'b', m98), KIND_FIELD(TalkAction, "k21m9C", 'u', m9C),
              KIND_FIELD(TalkAction, "k21mA0", 'f', mA0), KIND_FIELD(TalkAction, "k21mA4", 'f', mA4),
-             KIND_FIELD(TalkAction, "k21mA8", 'b', mA8)})
+             KIND_FIELD(TalkAction, "k21mA8", 'b', mA8),
+             KIND_FIELD(StageAction, "k14m70", 'f', m70[0]), KIND_FIELD(StageAction, "k14m74", 'f', m70[1]),
+             KIND_FIELD(StageAction, "k14m78", 'f', m70[2]), KIND_FIELD(StageAction, "k14m7C", 'f', m7C[0]),
+             KIND_FIELD(StageAction, "k14m80", 'f', m7C[1]), KIND_FIELD(StageAction, "k14m84", 'f', m7C[2]),
+             KIND_FIELD(StageAction, "k14m88", 'b', m88), KIND_FIELD(StageAction, "k14m89", 'b', m89),
+             KIND_FIELD(StageAction, "k14m8A", 'b', m8A), KIND_FIELD(StageAction, "k14m8B", 'b', m8B),
+             KIND_FIELD(StageAction, "k14m8C", 'b', m8C), KIND_FIELD(StageAction, "k14m90", 'p', m90),
+             KIND_FIELD(StageAction, "k14m94", 'u', m94), KIND_FIELD(StageAction, "k14m98", 'p', m98),
+             KIND_FIELD(StageAction, "k14mA0", 'f', mA0), KIND_FIELD(StageAction, "k14mA4", 'f', mA4),
+             KIND_FIELD(StageAction, "k14mA8", 'f', mA8), KIND_FIELD(StageAction, "k14mAC", 'f', mAC),
+             KIND_FIELD(StageAction, "k14mB0", 'u', mB0), KIND_FIELD(StageAction, "k14mB4", 'b', mB4),
+             KIND_FIELD(StageAction, "k14mB8", 'b', mB8), KIND_FIELD(StageAction, "k14mB9", 'b', mB9),
+             KIND_FIELD(StageAction, "k14mBA", 'b', mBA), KIND_FIELD(StageAction, "k14mBB", 'b', mBB),
+             KIND_FIELD(StageAction, "k14mBC", 'u', mBC), KIND_FIELD(StageAction, "k14mC0", 'f', mC0[0]),
+             KIND_FIELD(StageAction, "k14mC4", 'f', mC0[1]), KIND_FIELD(StageAction, "k14mC8", 'f', mC0[2]),
+             KIND_FIELD(StageAction, "k14mCC", 'f', mC0[3]), KIND_FIELD(StageAction, "k14mD0", 'f', mC0[4]),
+             KIND_FIELD(StageAction, "k14mD4", 'f', mC0[5]), KIND_FIELD(StageAction, "k14mD8", 'u', mD8),
+             KIND_FIELD(StageAction, "k14mDC", 'u', mDC), KIND_FIELD(StageAction, "k14mE0", 'b', mE0),
+             KIND_FIELD(StageAction, "k14mE1", 'b', mE1), KIND_FIELD(StageAction, "k14mE2", 'b', mE2),
+             KIND_FIELD(StageAction, "k14mE4", 'b', mE4), KIND_FIELD(StageAction, "k14mE8", 'u', mE8),
+             KIND_FIELD(StageAction, "k14mEC", 'b', mEC), KIND_FIELD(StageAction, "k14mEE", 'h', mEE),
+             KIND_FIELD(StageAction, "k14mF0", 'u', mF0.m0), KIND_FIELD(StageAction, "k14mF6", 'h', mF0.m6)})
         a.push_back(f);
     link_harness::Type at;
     at.size = sizeof(WaitAction);
@@ -1137,9 +1225,10 @@ void addMachine(World& w, MachineHost& host) {
     w.commands["global"] = [&w, &host](const std::vector<std::string>& c) {
         const uint32_t at = uint32_t(std::stoul(c[1], nullptr, 16));
         // the type objects' guards (0x00725B24 for 0x00349CD0 and the Sand Rod; 0x00726A60 and 0x00726950 for
-        // 0x00348558; 0x00726E88 for the bow, 0x007279C0 for the Ice Rod, 0x007260C4 for the doors), set: the
+        // 0x00348558; 0x00726E88 for the bow, 0x007279C0 for the Ice Rod, 0x007260C4 for the doors, 0x00726658 for kind 14), set: the
         // objects already made
-        if (at == 0x725B24 || at == 0x726A60 || at == 0x726950 || at == 0x726E88 || at == 0x7279C0 || at == 0x7260C4)
+        if (at == 0x725B24 || at == 0x726A60 || at == 0x726950 || at == 0x726E88 || at == 0x7279C0 || at == 0x7260C4 ||
+            at == 0x726658)
             return;
         void* o = w.ref(c[2]);
         if (at == 0x709DF8) albw::Object00709DF8::sInstance = static_cast<albw::Object00709DF8*>(o);
@@ -1151,6 +1240,7 @@ void addMachine(World& w, MachineHost& host) {
         else if (at == 0x7142C8) host.o7142C8 = o;
         else if (at == 0x70BB18) host.o70BB18 = static_cast<Object70BB18*>(o);
         else if (at == 0x709D28) host.o709D28 = o;
+        else if (at == 0x712450) host.o712450 = static_cast<Object712450*>(o);
         else throw std::runtime_error("global: not one the machine reads");
     };
     // update NAME @HITS FLAG: 0x002927A0
@@ -1167,11 +1257,38 @@ void addMachine(World& w, MachineHost& host) {
     w.commands["check"] = [&w](const std::vector<std::string>& c) {
         std::printf("R %X\n", unsigned(static_cast<M*>(w.ref("@" + c[1]))->check53FD30(uint32_t(std::stoul(c[2], nullptr, 16)))));
     };
-    // act18 NAME: the action's vtable +0x18 (kind 0's 0x0034914C)
+    // mgr61c NAME CURRENT EXIT ENTER: the +0x61C machine in state CURRENT, its exit handler for that state and its
+    // enter handler for state 0 each n or z (none) or f, v, w (one, which the original's side reaches directly or
+    // through a vtable: ours calls it the one way)
+    w.commands["mgr61c"] = [&w](const std::vector<std::string>& c) {
+        using Mgr61C = albw::StateMgr<Player61C>;
+        static TestOwner61C owner;
+        static Mgr61C::ExitFunc exits[3];
+        static Mgr61C::Func enters[3];
+        g_mgrWorld = &w;
+        Mgr61C* m = static_cast<Mgr61C*>(w.ref("@" + c[1]));
+        const int8_t cur = int8_t(std::stoul(c[2], nullptr, 16));
+        for (int i = 0; i < 3; ++i) {
+            exits[i] = nullptr;
+            enters[i] = nullptr;
+        }
+        const bool exitOn = c[3] != "n" && c[3] != "z", enterOn = c[4] != "n" && c[4] != "z";
+        if (exitOn && cur >= 0 && cur < 3) exits[cur] = static_cast<Mgr61C::ExitFunc>(&TestOwner61C::exitAny);
+        if (enterOn) enters[0] = static_cast<Mgr61C::Func>(&TestOwner61C::enter0);
+        m->owner = &owner;
+        m->enter = enters;
+        m->exit = exits;
+        m->current = cur;
+    };
+    // act18 NAME: the action's vtable +0x18 (kind 0's 0x0034914C, kind 14's 0x003A7730)
     w.commands["act18"] = [&w](const std::vector<std::string>& c) {
         M* mm = static_cast<M*>(w.ref("@" + c[1]));
+        if (StageAction* k = std::get_if<StageAction>(&mm->slot)) {
+            k->slot18();
+            return;
+        }
         WaitAction* a = std::get_if<WaitAction>(&mm->slot);
-        if (!a) throw std::runtime_error("act18: the action is not kind 0's");
+        if (!a) throw std::runtime_error("act18: the action is not kind 0's or 14's");
         a->slot18();
     };
     // frame NAME STATE FLAG: the action's vtable +0x14 (kind 0's 0x00349214, or a ported item kind's)

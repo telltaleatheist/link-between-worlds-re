@@ -112,7 +112,7 @@ def talk_enter(c):
     sm.run_case(c, '97 from 96, second animation 10',
                 into('97', FLAGS_KEEP, via='96 0 0 A0000') + 'dump\n')
     sm.run_case(c, '97 from 96, neither 10', into('97', FLAGS_KEEP, via='96 0 0 B000B') + 'dump\n')
-    sm.run_case(c, '97 from 58', into('97', FLAGS_KEEP, '33', via='58') + 'dump\n')
+    sm.run_case(c, '97 from 58', into('97', sm.STAGE_IN + FLAGS_KEEP, '33', via='58') + 'dump\n')
     sm.run_case(c, '97 from 91', into('97', FLAGS_KEEP, '33', via='91 5') + 'dump\n')
     sm.run_case(c, '97 from 97', into('97', FLAGS_KEEP, '0 0 0 0 40000000', via='97') + 'dump\n')
     sm.run_case(c, '97, +0xCC', into('97', FLAGS_KEEP + 'set M mCC 1') + 'dump\n')

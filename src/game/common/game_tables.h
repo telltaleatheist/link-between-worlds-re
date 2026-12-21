@@ -22,6 +22,19 @@ struct SoundCommandRow {
     int32_t m08;
 };
 
+// A row of the tables kind 14 of Link's state actions looks the area up in (32 bytes): StageIn's 13 at 0x006A3490
+// (an area's kind, number and +0x08, as the room at [0x00709DF8]+0x18 has them) and StageOut's 3 at 0x006A3630.
+struct StageRow {
+    int8_t kind;      // +0x00
+    int32_t number;   // +0x04
+    int32_t m08;      // +0x08
+    float scale;      // +0x0C: Link raised by sead's Vector3f::ey times this when he comes in
+    float yAdd;       // +0x10: added to his speed's y each frame
+    uint8_t clamp;    // +0x14: nonzero, his height is held between +0x18 and +0x1C
+    float low;        // +0x18
+    float high;       // +0x1C
+};
+
 struct GameTables {
     AtanRow atan[129];        // 0x006C53D8: atan(i / 128) for i from 0 to 128 (the last row's base is 0x20000000, 45 degrees)
     uint32_t filterSizes[3];  // 0x00716150: nn::snd's reverb's default comb and all-pass lengths, in samples
@@ -48,6 +61,10 @@ struct GameTables {
     uint32_t actorKind00693814;
     uint32_t actorKind00693810;
     uint32_t actorKind00693700;
+    // The actor kind 0x0030598C plays the small Hyrule door's closing for (the word at 0x00693350).
+    uint32_t actorKind00693350;
+    StageRow stageInRows[13];
+    StageRow stageOutRows[3];
     // The room music's names (docs/sound.md, "Room music"): the field table's 27 at 0x007121C0, the group table's 37
     // at 0x007122D4 and the dungeon table's 12 at 0x00712390, with the entries the file leaves null filled as the
     // static initializer 0x005C1AE4 fills them; the dark field's three at the words 0x00711F58 to 0x00711F60; and the

@@ -12,6 +12,9 @@
 
 namespace albw {
 
+template <class Owner>
+class StateMgr;
+
 struct SinCosTable;
 
 namespace player {
@@ -131,6 +134,7 @@ class PlayerPart5F8;
 class PlayerPart5FC;
 struct HitReceiver;
 struct Player5F4;
+class Player61C;
 struct FoundActor;
 
 // One of the two animation channels of the Player's +0x600 object (at its +0x3C and +0x5C): the state machine's
@@ -151,6 +155,8 @@ struct Model {
 
 // The Player's object at +0x604, the fields Link's state machine reads.
 struct Player604 {
+    void* m28 = nullptr;       // +0x28: kind 14's destructor hands it to 0x002D3110
+    uint8_t m166 = 0;          // +0x166: kind 14 clears it each frame and sets it when it ends
     uint8_t m16B = 0;          // +0x16B: nonzero, Link stands where he burns (0x0028FA44)
     uint8_t m168 = 0;          // +0x168: with +0x324's bits 1 and 8 clear and this 0, BoomerangWait ends
     float m170[3] = {};        // +0x170: a vector, compared with the way Link faces
@@ -232,6 +238,7 @@ struct Player {
     HitReceiver* m608 = nullptr;  // +0x608
     Player610* m610 = nullptr;    // +0x610
     Player614* m614 = nullptr;    // +0x614
+    StateMgr<Player61C>* m61C = nullptr;   // +0x61C: a state machine (kind 14's destructor changes it to state 0)
     uint32_t m620 = 0;            // +0x620: an actor's number
     uint32_t m624 = 0;            // +0x624: another actor's number (the Sand Rod's sand)
     uint32_t m628 = 0;            // +0x628: the Ice Rod's shot's number
