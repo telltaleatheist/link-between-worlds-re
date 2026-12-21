@@ -14,6 +14,7 @@ namespace player {
 
 class StateMachine;
 struct HitReceiver;
+struct FoundActor;
 
 // The 32 bytes that come with a request (an action's +0x08, and the change's copy at its +0x08), in the original's byte
 // order (little-endian). They are read and written only through these, by their offset in the block (the action's
@@ -43,6 +44,9 @@ struct RequestParams {
         std::memcpy(&w, &f, 4);
         put32(at, w);
     }
+    // UraOmoteOut's actor: the 3DS keeps it in the word at +0x04 (0x0029126C sends it); ours keeps it here, typed,
+    // and the word stays 0 (FIX (A), docs/fixes.md).
+    FoundActor* actor = nullptr;
     uint8_t get8(int at) const { return bytes[at]; }
     void put8(int at, uint8_t v) { bytes[at] = v; }
 };

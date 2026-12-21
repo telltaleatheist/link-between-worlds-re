@@ -350,4 +350,14 @@ void angle_table_pair(const SinCosTable& table, float* a_out, float* b_out, uint
     *b_out = b;
 }
 
+void quat_from_axis_angle(const SinCosTable& table, float out[4], const float axis[3], uint32_t angle) {   // 0x0048B5D4
+    float s, c;
+    angle_table_pair(table, &s, &c, angle >> 1);
+    const float x = axis[0] * s, y = axis[1] * s, z = axis[2] * s;
+    out[3] = c;
+    out[2] = z;
+    out[0] = x;
+    out[1] = y;
+}
+
 }  // namespace albw

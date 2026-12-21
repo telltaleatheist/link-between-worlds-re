@@ -30,10 +30,14 @@ struct SafeName {
 
 // One emitter's data in the set's data (0x154 bytes each).
 struct EmitterData {
-    uint16_t flags = 0;          // +0x00: bit 10 shows it (0x004D02E8)
+    uint16_t flags = 0;          // +0x00: bit 10 shows it (0x004D02E8); the slit image's step sets 0x6000 in the first's
     uint8_t m02[0x22] = {};
     uint32_t colors[2] = {};     // +0x24: colour words, alpha in the top byte (0x004CF5B0)
-    uint8_t m2C[0x128] = {};
+    uint8_t m2C[0xE4] = {};
+    float m110 = 0.0f;           // +0x110: the slit image's step moves the first emitter's (0x002D4AA8)
+    uint8_t m114[0x14] = {};
+    float m128 = 0.0f;           // +0x128: the same, more slowly
+    uint8_t m12C[0x28] = {};
 };
 
 // nw::eft's emitter set data the set's +0x20 points at.
@@ -138,8 +142,22 @@ struct Player5F4;
 struct Player618 {
     uint32_t m30 = 0;   // +0x30
 };
-class Player61C;
+class SlitImage;
 struct FoundActor;
+
+// What 0x002C1658 answers for the Player's +0x604's +0x28's +0x08: entries of three points (0x24 bytes each).
+struct PointTriples {
+    int32_t count = 0;              // +0x00
+    float (*list)[9] = nullptr;     // +0x08
+};
+// The Player's +0x604's +0x28's +0x08: the fissure's crossing gives its +0x1F0 a matrix.
+struct Player604Part28Part8 {
+    float m1F0[12] = {};            // +0x1F0
+};
+// The Player's +0x604's +0x28.
+struct Player604Part28 {
+    Player604Part28Part8* m8 = nullptr;   // +0x08
+};
 
 // One of the two animation channels of the Player's +0x600 object (at its +0x3C and +0x5C): the state machine's
 // change of state starts Link's animations on them (0x0028D580). Their first word is the state machine.
@@ -159,8 +177,9 @@ struct Model {
 
 // The Player's object at +0x604, the fields Link's state machine reads.
 struct Player604 {
-    void* m28 = nullptr;       // +0x28: kind 14's destructor hands it to 0x002D3110
+    Player604Part28* m28 = nullptr;   // +0x28: kind 14's destructor hands it to 0x002D3110
     uint8_t m166 = 0;          // +0x166: kind 14 clears it each frame and sets it when it ends
+    uint8_t m52A = 0;          // +0x52A: the fissure's crossing sets it
     uint8_t m52C = 0;          // +0x52C: ZeldaScroll sets it each frame
     uint8_t m16B = 0;          // +0x16B: nonzero, Link stands where he burns (0x0028FA44)
     uint8_t m168 = 0;          // +0x168: with +0x324's bits 1 and 8 clear and this 0, BoomerangWait ends
@@ -235,6 +254,8 @@ struct Player {
     float m59C[4] = {};           // +0x59C: a speed (each state action keeps a pointer to it)
     uint8_t m5AC[4] = {};         // +0x5AC: each state action keeps a pointer to it
     uint32_t m5B0 = 0;            // +0x5B0: a float, compared with 1.0 as a word
+    float m5B4[3] = {};           // +0x5B4: UraOmoteIn sets it to (-1, 0, 0) at its frame 0x5F
+    uint32_t m5C0 = 0;            // +0x5C0: UraOmoteOut keeps it at its +0x94
     Player5F4* m5F4 = nullptr;    // +0x5F4
     PlayerPart5F8* m5F8 = nullptr;   // +0x5F8: what kind 0's item checks are given (its +0x10)
     PlayerPart5FC* m5FC = nullptr;   // +0x5FC
@@ -244,7 +265,7 @@ struct Player {
     Player610* m610 = nullptr;    // +0x610
     Player614* m614 = nullptr;    // +0x614
     Player618* m618 = nullptr;    // +0x618: kind 14's stairs keep its +0x30 at least 1
-    StateMgr<Player61C>* m61C = nullptr;   // +0x61C: a state machine (kind 14's destructor changes it to state 0)
+    SlitImage* m61C = nullptr;    // +0x61C: the slit image (player_parts.h)
     uint32_t m620 = 0;            // +0x620: an actor's number
     uint32_t m624 = 0;            // +0x624: another actor's number (the Sand Rod's sand)
     uint32_t m628 = 0;            // +0x628: the Ice Rod's shot's number

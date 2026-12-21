@@ -1,22 +1,21 @@
 // Kind 14 of Link's state actions (docs/link.md, "Entering and leaving areas"): 0x58 StageIn, 0x59 StageInFalling,
 // 0x5A StageInSwim, 0x5B StageInTornadeJump, 0x5C StageOut, 0x5D StageOutFalling, 0x5E StageOutTornade, 0x5F
-// ZeldaScroll, 0x60 LayerScroll and the stairs, 0x63 StairUpOut to 0x66 StairDownIn ("Stairs and scrolling"), with
-// the kind's constructor, destructor and vtable +0x18. 0x61 and 0x62 stop at their case's address. Vtable
-// 0x006E8964; its +0x1C and +0x20 are the action base's.
+// ZeldaScroll, 0x60 LayerScroll, 0x61 UraOmoteIn and 0x62 UraOmoteOut (the fissure, "Crossing through a fissure")
+// and the stairs, 0x63 StairUpOut to 0x66 StairDownIn ("Stairs and scrolling"), with the kind's constructor,
+// destructor and vtable +0x18. Vtable 0x006E8964; its +0x1C and +0x20 are the action base's.
 #ifndef ALBW_GAME_PLAYER_ACTION_STAGE_H
 #define ALBW_GAME_PLAYER_ACTION_STAGE_H
 
 #include <cstdint>
 
-#include "game/common/state_mgr.h"
+#include "game/player/player_parts.h"
 #include "game/player/state_action.h"
 
 namespace albw {
 namespace player {
 
-// The owner of the state machine at the Player's +0x61C. What it is has not been traced; its handlers are its
-// class's, which is not ported: whoever makes one gives its machine the tables.
-class Player61C {};
+struct FoundActor;
+struct SlitAnim;
 
 // The +0xF0 handle (0x002E1BB4 sets it up, 0x002E1B70 lets it go): a value and, at +0x06, a halfword.
 struct StageHandle {
@@ -49,6 +48,8 @@ public:
     void scrollTarget();
     // ZeldaScroll's push backward (+0x8D, and the byte at +0x40): the +0x5F4's +0x3B4C against the way to the target.
     void scrollPush();
+    // UraOmoteOut's matrix for the slit image: the +0x5F4's axes at +0x3B4C turned (docs/link.md) and its place.
+    void slitMatrix(float out[12]);
 
     float m70[3] = {};             // +0x70: where Link walks to (StageIn), or from (StageOut)
     float m7C[3] = {};             // +0x7C: where the tornado's jump starts
@@ -58,12 +59,13 @@ public:
     uint8_t m8B = 0;               // +0x8B: StageInFalling's landing text sent
     uint8_t m8C = 0;               // +0x8C: set when ZeldaScroll follows Jump (state 7 at its end)
     int8_t m8D = 0;                // +0x8D: ZeldaScroll's push is backward (the turned vector against the way)
-    StateMgr<Player61C>* m90;      // +0x90: the Player's +0x61C
-    uint32_t m94 = 0;              // +0x94
-    void* m98 = nullptr;           // +0x98: what 0x005416A0 is asked about in +0x18
-    float mA0 = 0.0f, mA4 = 0.0f, mA8 = 1.0f, mAC = 0.0f;   // +0xA0 to +0xAC
-    uint32_t mB0 = 0;              // +0xB0
-    uint8_t mB4 = 0;               // +0xB4
+    SlitImage* m90;                // +0x90: the Player's +0x61C
+    uint32_t m94 = 0;              // +0x94: UraOmoteOut keeps the Player's +0x5C0
+    FoundActor* m98 = nullptr;     // +0x98: UraOmoteOut's actor (the request's +0x04); 0x005416A0 is asked about it in +0x18
+    SlitAnim* m9C = nullptr;       // +0x9C: UraOmoteOut's animation, when it plays one
+    float mA0 = 0.0f, mA4 = 0.0f, mA8 = 1.0f, mAC = 0.0f;   // +0xA0 to +0xAC: its frame, the last, its speed, its length
+    uint32_t mB0 = 0;              // +0xB0: its times round
+    uint8_t mB4 = 0;               // +0xB4: it loops
     uint8_t mB8 = 0, mB9 = 0, mBA = 0, mBB = 1;   // +0xB8 to +0xBB (+0xBA goes with the request for state 7)
     uint32_t mBC = 0;              // +0xBC: an actor's number, for +0xE0
     float mC0[3] = {};             // +0xC0: the stairs' start (StairUpIn and StairDownIn: +0xC4 their climb)

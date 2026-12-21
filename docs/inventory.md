@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **3877 functions, 361.80 KB of 5704 KB (6.34%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **3890 functions, 377.76 KB of 5704 KB (6.62%)** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`, counted apart and never as ported. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -175,7 +175,9 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-244 | 9 | 5.33 |
 | ALBW-245 | 4 | 2.21 |
 | ALBW-252 | 9 | 1.80 |
+| ALBW-252, ALBW-253, ALBW-254 | 2 | 14.31 |
 | ALBW-253 | 4 | 1.40 |
+| ALBW-254 | 11 | 1.65 |
 | ALBW-256 | 12 | 2.77 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
@@ -244,8 +246,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0048D01C` | src/game/sead/task_scene.cpp sead::Task48D088::pauseCalc | decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); only unpausing; pausing stops at 0x0048D02C |
 | `00499E80` | src/game/sead/method_tree.cpp sead::MethodTreeMgr49546C::attachMethod | decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); the right screen's kinds (0xB to 0x10) stop at 0x00499E88; runs on into 0x00499EF4, written as a call |
 | `00499EF4` | src/game/sead/method_tree.cpp sead::MethodTreeMgr49A188::attachMethod | decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); only kind 0 (sysCalc); each other kind stops at its case |
-| `003A5EA4` | src/game/player/action_stage.cpp albw::player::StageAction::enter | the head and the cases 0x58 to 0x60 and 0x63 to 0x66; 0x61 and 0x62 stop at their case's address (ALBW-254) |
-| `003A7A14` | src/game/player/action_stage.cpp albw::player::StageAction::frame | the head and the cases 0x58 to 0x60 and 0x63 to 0x66; 0x61 and 0x62 stop at their case's address (ALBW-254) |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** none is marked yet. Our mixer replaces the sound chip's work and the platform layer the SDK services (`docs/platform-replacements.md`), but no row has been tied to an address of ours; a row set to `replacement` in `docs/ported.tsv` is reported apart by `tools/port_progress.py` once one is.
 

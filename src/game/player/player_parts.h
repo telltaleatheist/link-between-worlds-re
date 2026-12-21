@@ -38,6 +38,15 @@ public:
     void executeActive() {}   // 0x002D46A8
     void enterActive() {}     // 0x002D4818
 
+    // 0x002D48B4: FadeIn (`in`) or FadeOut over `frames` frames, the set placed at `mtx`; nothing when the machine is
+    // in that state already.
+    void start(uint32_t in, uint32_t frames, const float* mtx);
+    // 0x002D4A7C: the set placed at `mtx` (its +0x80, bit 30 of its flags set) and updated.
+    void place(const float* mtx);
+    // 0x002D4AA8: a frame of the machine (unless +0x38), the first emitter's two values at +0x110 and +0x128 moved
+    // with `speed` and kept within 5 of 0, and the animation stepped and applied unless asleep.
+    void step(float speed);
+
     StateMgr<SlitImage> state;   // +0x00
     EmitterSet* set = nullptr;   // +0x24
     ModelAnim* anim = nullptr;   // +0x28
@@ -47,6 +56,10 @@ public:
     uint8_t m38 = 0;             // +0x38
 
     EffectSlotHost* host;        // ours: the calls out of the handlers
+
+protected:
+    // Ours: a slit image with nothing made and no tables, for an owner that derives from it and gives its own.
+    explicit SlitImage(EffectSlotHost& h) : host(&h) {}
 
 private:
     // The fade's share done (0x002D46D4 to 0x002D470C, the same in 0x002D4788): 0 before the first frame or with no

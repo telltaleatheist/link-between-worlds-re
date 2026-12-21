@@ -1,6 +1,9 @@
 // Small parts the Player constructor makes (player_parts.h; docs/link.md, "Link's small parts"), decompiled by hand.
 #include "game/player/player_parts.h"
 
+#include <cstring>
+
+#include "../../crt/arm_arith.h"
 #include "../../crt/arm_float.h"
 #include "game/common/not_ported.h"
 
@@ -165,6 +168,55 @@ void SlitImage::executeFadeOut() {
         state.changeState(Sleep);
     const float part = fadeDone() * 255.0f;
     setEmitterAlpha(set, 0, 0, uint8_t(ceilS32(1.0f - part)));
+}
+
+void SlitImage::start(uint32_t in, uint32_t frames, const float* mtx) {
+    const int8_t to = in != 0 ? FadeIn : FadeOut;
+    if (state.current == to)
+        return;
+    state.changeState(to);
+    fadeFrames = frames;
+    fadeStep = frames == 0 ? 0.0f : 1.0f / float(frames);
+    frame = 0;
+    place(mtx);
+}
+
+void SlitImage::place(const float* mtx) {
+    set->flags |= 0x40000000u;
+    std::memcpy(set->mtx.m, mtx, sizeof set->mtx.m);   // 0x001151EC
+    host->updateEmitterSet(set);
+}
+
+void SlitImage::step(float speed) {
+    if (m38 == 0) {
+        (this->*state.execute[state.current])();
+        ++state.count;
+        if (state.timeline)
+            notPorted(0x00352210);   // the frame logged; nothing the port runs sets the logger
+    }
+    EmitterData* first = set->data->list;
+    const float push = speed * 25.0f;
+    for (int32_t i = 1; i < 3; ++i) {
+        // the push held to -1..1, compared as the float's bits: a NaN goes to the end of its sign
+        float p = push;
+        if (albw_f32_bits(p) > 0xBF800000u)
+            p = -1.0f;
+        else if (albw_f32_bits_s(p) > 0x3F800000)
+            p = 1.0f;
+        float& value = i == 1 ? first->m110 : first->m128;
+        float v = albw_vfp_mla(value, p, i == 1 ? -0.003f : -0.0025f);
+        // kept within 5 of 0 the same way
+        if (albw_f32_bits_s(v) > 0x40A00000)
+            v = v - 5.0f;
+        else if (albw_f32_bits(v) > 0xC0A00000u)
+            v = v + 5.0f;
+        value = v;
+        first->flags = uint16_t(first->flags | 0x6000);
+    }
+    if (state.current != Sleep) {
+        host->stepAnim(anim);
+        host->applyAnim(anim, set, 0);
+    }
 }
 
 // ---- the parts ----

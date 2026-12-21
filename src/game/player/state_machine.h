@@ -16,6 +16,8 @@
 #include <cstdint>
 #include <variant>
 
+#include "game/common/object_00709df8.h"
+#include "game/graphics/render_mgr.h"
 #include "game/player/action_door.h"
 #include "game/player/action_items.h"
 #include "game/player/action_stage.h"
@@ -81,6 +83,8 @@ struct FoundActor40C {
 
 struct FoundActor {
     int16_t m2E = 0;     // +0x2E: which stairs a stair actor is (0x003A5CFC and 0x00121E7C pick it by this)
+    uint16_t m30 = 0;    // +0x30: UraOmoteOut's actor: with +0x2E's low byte 5, a low byte of 5 to 8 places the slit image 10 frames, not 45
+    uint16_t m32 = 0;    // +0x32: with +0x2E's low byte 5, 10 makes UraOmoteOut play its animation
     uint32_t m50 = 0;    // +0x50
     uint32_t m2CC = 0;   // +0x2CC: its number, kept at the machine's +0x24 by kind 0's action button
     float m3D0[3] = {};  // +0x3D0: its place (kind 21 turns Link toward it)
@@ -106,9 +110,15 @@ struct PlayerItem {
 };
 
 // The sound object at [0x00711F50], what 0x004EAA98 reads.
+struct SoundObject711F50Part40 {
+    uint8_t m84 = 0;       // +0x84: 0x002964A4 clears it
+};
 struct SoundObject711F50 {
+    SoundObject711F50Part40* m40 = nullptr;   // +0x40
+    void* m4C = nullptr;   // +0x4C: what 0x00296090 and 0x002964A4 run on into 0x00296098 and 0x002964B8 with
     void* m58 = nullptr;   // +0x58
     uint8_t m7C = 0;       // +0x7C: set by 0x004EBA20
+    uint8_t m7D = 0;       // +0x7D: UraOmoteIn sets it when the dark world's room music plays
 };
 
 // What 0x00348558's line check gives 0x004A8030 (a 0x3C-byte block on its stack, its first 0x2A bytes copied from
@@ -147,7 +157,11 @@ struct ActorArg50 {
 
 // The Player's +0x5F4 object: kind 0's action button reads a direction at its +0x3B64.
 struct Player5F4 {
+    float m30[3] = {};                              // +0x30: the place 0x001E97D8 turns about
+    float m54[3] = {};                              // +0x54: the axis it turns about
+    float m3B40[3] = {};                            // +0x3B40: the fissure's place (UraOmoteIn sets it)
     float m3B4C[3] = {};                            // +0x3B4C: kind 14's +0x18 turns it round, with +0x3B64
+    float m3B58[3] = {};                            // +0x3B58
     float m3B64[3] = {};                            // +0x3B64
 };
 
@@ -197,6 +211,56 @@ struct Object70B728 {   // [0x0070B728]
     void* m44 = nullptr;   // +0x44: an actor Link is busy with (none: null)
     Object70B728C8* mC8 = nullptr;   // +0xC8
 };
+// The fissure's crossing (kind 14's UraOmote states): the objects and records it reads.
+struct Object7142C8 {   // [0x007142C8]
+    uint16_t m33E = 0;     // +0x33E: UraOmoteIn and UraOmoteOut set bit 2 each frame
+};
+struct Object70B960 {   // [0x0070B960]
+    uint8_t m2C1E = 0;     // +0x2C1E: bit 0 cleared by UraOmoteIn at its frame 0x46, set by UraOmoteOut
+};
+struct Object70BB80Part1CC {
+    int32_t m4 = 0;        // +0x04: 0x0016CEA0 hands on only numbers below it
+};
+struct Object70BB80Part1C {
+    Object70BB80Part1CC* mC = nullptr;   // +0x0C
+};
+struct Object70BB80 {   // [0x0070BB80]
+    Object70BB80Part1C* m1C = nullptr;   // +0x1C
+};
+// 0x0016CEA0's one-entry list for 0x001696F8 (0x60 bytes on its stack; only these are written).
+struct BlendEntry {
+    int32_t m00 = 0;       // +0x00: the number
+    float m04 = 0.0f, m08 = 1.0f, m0C = -1.0f, m10 = 1.0f;   // +0x04 to +0x10
+    uint32_t m14 = 0;      // +0x14: 0xFF in the low byte, the rest from a register's leftover (docs/link.md)
+};
+struct BlendList {
+    int32_t m00 = 1;       // +0x00: one entry
+    int32_t m04 = 3;       // +0x04
+    BlendEntry* m08 = nullptr;   // +0x08
+    BlendEntry entry;      // +0x0C
+    int32_t m54 = 10;      // +0x54
+    uint8_t m58 = 0;       // +0x58
+};
+// An animation as UraOmoteOut reads it: its data's +0x04 (bit 0: it loops) and +0x08 (its length in frames).
+struct SlitAnimData {
+    uint8_t m4 = 0;        // +0x04
+    float m8 = 0.0f;       // +0x08
+};
+struct SlitAnim {
+    const SlitAnimData* data = nullptr;   // +0x00
+};
+// What 0x00504D48 answers, as UraOmoteOut reads it: its animations.
+struct SlitAnims {
+    uint32_t count = 0;          // +0xD4
+    SlitAnim* const* list = nullptr;   // +0xDC
+};
+// What 0x00568068 writes: a scale and a matrix (0x13346C's caller's stack, from +0x48).
+struct SlitAnimSample {
+    uint32_t m00 = 0;      // +0x00: not written by the callers
+    float scale[3] = {};   // +0x04
+    float mtx[12] = {};    // +0x10
+};
+
 struct Object70C8E0 {   // [0x0070C8E0]
     float m10[3] = {};     // +0x10: where StageInTornadeJump puts Link (copied as words)
     uint32_t m28 = 0;      // +0x28: his way there
@@ -351,7 +415,7 @@ public:
     virtual int32_t call52E2B8(Player* player) = 0;                                     // 0x0052E2B8
     virtual int32_t call537C14(Player* player, int32_t number) = 0;    // 0x00537C14 on the Player's +0x40C
     virtual int32_t call587F74(void* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x00587F74
-    virtual void* object7142C8() = 0;                                                   // [0x007142C8]
+    virtual Object7142C8* object7142C8() = 0;                                                   // [0x007142C8]
     virtual void call519D38(void* object) = 0;                                          // 0x00519D38
     virtual void call4E9BEC(void* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x004E9BEC
     virtual void call2DF0B0(void* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x002DF0B0
@@ -459,6 +523,31 @@ public:
     virtual void call4A8304(void* object, uint32_t number) = 0;                         // 0x004A8304
     // 0x00150A84 given a sound's name (a sead::SafeString) where kind 0 gives it 0x00688F58's record.
     virtual void call150A84Name(void* actor, const sead::SafeString& name, int32_t zero) = 0;
+    // Kind 14's fissure (UraOmoteIn and UraOmoteOut).
+    virtual void call1FE4C0(Player5F4* object) = 0;                                     // 0x001FE4C0
+    virtual void call1E45E0(uint8_t* at) = 0;                                           // 0x001E45E0 (the Player's +0x5AC)
+    virtual PointTriples* call2C1658(Player604Part28Part8* object) = 0;                 // 0x002C1658
+    virtual Object70BB80* object70BB80() = 0;                                           // [0x0070BB80]
+    virtual void call27033C(Object70BB80* object, const sead::SafeString& name, int32_t a, int32_t b) = 0;   // 0x0027033C
+    virtual void call270784(Object70BB80* object, int32_t frames) = 0;                  // 0x00270784
+    virtual void call270878(Object70BB80* object, int32_t zero) = 0;                    // 0x00270878
+    virtual void call270954(Object70BB80* object) = 0;                                  // 0x00270954
+    virtual void call2706E0(Object70BB80* object, int32_t a) = 0;                       // 0x002706E0
+    virtual void call1696F8(Object70BB80Part1CC* object, const BlendList* list) = 0;    // 0x001696F8
+    virtual void call271D94() = 0;                                                      // 0x00271D94 on [0x0070BC60]
+    virtual Object70B960* object70B960() = 0;                                           // [0x0070B960]
+    virtual uint8_t* byte7128A8() = 0;                                                  // the byte at 0x007128A8
+    virtual void call4102BC(int32_t a, int32_t b) = 0;                                  // 0x004102BC
+    virtual int32_t call584B94(Object70B728* object, uint32_t flag) = 0;                // 0x00584B94: whether a flag is set
+    virtual void call4CDF40(Object70B728* object, uint32_t id, uint32_t on) = 0;        // 0x004CDF40
+    virtual SlitAnims* call504D48(const display::RenderMgr::LoadArg& arg) = 0;          // 0x00504D48 on [0x0070BC28]
+    virtual void call568068(const SlitAnimData* data, SlitAnimSample* out, int32_t flag, float frame) = 0;   // 0x00568068
+    virtual int32_t call540304(SoundObject711F50* sound) = 0;                           // 0x00540304
+    virtual int32_t call58843C(SoundObject711F50* sound, const Room* room) = 0;         // 0x0058843C
+    virtual void call4EC4FC(SoundObject711F50* sound, int32_t frames, int32_t one) = 0;   // 0x004EC4FC
+    virtual void call587B50(void* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x00587B50
+    virtual void call296098(void* object) = 0;                                          // 0x00296098
+    virtual void call2964B8(void* object, uint32_t frames) = 0;                         // 0x002964B8
 };
 
 // The Player's +0x614 (0x17C bytes on the 3DS).

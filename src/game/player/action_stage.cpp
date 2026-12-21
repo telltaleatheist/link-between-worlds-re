@@ -5,11 +5,14 @@
 #include <cstring>
 
 #include "crt/arm_arith.h"
+#include "crt/arm_mathf.h"
 #include "game/common/float_leaves.h"
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
 #include "game/crt/float_to_s64.h"
+#include "game/crt/runtime_leaves.h"
+#include "game/engine/camera_math.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
 #include "game/player/player_parts.h"
@@ -106,8 +109,8 @@ void raise(StateAction& a, float scale) {
 
 bool p604Busy(const Player604* g) { return (g->m324 & 1) != 0 || (g->m324 & 8) != 0 || g->m168 != 0; }
 
-// The kind of actor the stairs look for among the game's actors (the word at 0x006935FC).
-constexpr uint32_t kStairKind = 0x167;
+// The kind of actor the stairs and the fissure look for among the game's actors (the word at 0x006935FC).
+constexpr uint32_t kFoundKind = 0x167;
 
 // One degree in the game's angle units: [0x00711D18], which its static initializer (0x005F77F0) sets from the float
 // 11930465.0 (0x4B360B61).
@@ -131,7 +134,7 @@ FoundActor* nearestStairs(StateMachineHost& host, const float* from, int32_t whi
     ActorListEnds* ends = host.actorListEnds();
     FoundActor* best = nullptr;
     float bestDistance = fromBits(0x461C3F9Au);   // 9999.9 as the original loads it; the first found replaces it
-    const void* at = host.call5841A8(kStairKind, ends->first);
+    const void* at = host.call5841A8(kFoundKind, ends->first);
     const void* end = ends->end;
     while (at != end) {
         FoundActor* actor = *static_cast<FoundActor* const*>(at);
@@ -144,7 +147,7 @@ FoundActor* nearestStairs(StateMachineHost& host, const float* from, int32_t whi
                 bestDistance = d;
             }
         }
-        at = host.call5841A8(kStairKind, static_cast<FoundActor* const*>(at) + 1);   // the next slot (4 bytes on)
+        at = host.call5841A8(kFoundKind, static_cast<FoundActor* const*>(at) + 1);   // the next slot (4 bytes on)
     }
     return best;
 }
@@ -212,6 +215,124 @@ uint16_t stairView(StateMachineHost& host, Object708998* view, StageHandle* out,
     return row.m2A;
 }
 
+// The actor of the search kind and the type at 0x0072665C nearest `from`, when nearer than 9999.9 (the distance's
+// square root; a NaN distance is never nearer).
+FoundActor* nearestFissure(StateMachineHost& host, const float* from) {
+    ActorListEnds* ends = host.actorListEnds();
+    FoundActor* best = nullptr;
+    float bestDistance = fromBits(0x461C3F9Au);   // 9999.9
+    const void* at = host.call5841A8(kFoundKind, ends->first);
+    while (at != ends->end) {
+        FoundActor* actor = *static_cast<FoundActor* const*>(at);
+        if (actor && !host.isActorType72665C(actor))
+            actor = nullptr;
+        if (actor) {
+            const float dx = actor->m3D0[0] - from[0], dy = actor->m3D0[1] - from[1], dz = actor->m3D0[2] - from[2];
+            const float d = std::sqrt(albw_vfp_mla(albw_vfp_mla(dx * dx, dy, dy), dz, dz));
+            if (albw_fcmp_gt(bestDistance, d)) {
+                bestDistance = d;
+                best = actor;
+            }
+        }
+        at = host.call5841A8(kFoundKind, static_cast<FoundActor* const*>(at) + 1);
+    }
+    return best;
+}
+
+// The vector at 0x007965E4, which the static initializer 0x005F77F0 sets to (0, 0, -5).
+constexpr float kSlitOffset[3] = {0.0f, 0.0f, -5.0f};
+
+// The +0x5F4's axes as the slit image's matrix takes them: its z (+0x3B64) for x and its x (+0x3B4C) negated for z,
+// both turned round when `flip`.
+void slitAxes(const Player5F4* p, bool flip, float x[3], float z[3]) {
+    for (int i = 0; i < 3; ++i) {
+        x[i] = p->m3B64[i];
+        z[i] = -p->m3B4C[i];
+    }
+    if (flip) {
+        for (int i = 0; i < 3; ++i) {
+            x[i] = -x[i];
+            z[i] = -z[i];
+        }
+    }
+}
+
+// The offset 0x007965E4 along the axes x, y and z.
+void slitOffset(float v[3], const float x[3], const float y[3], const float z[3]) {
+    vec3_scale(v, x, kSlitOffset[0]);
+    vec3_scale_add(v, y, kSlitOffset[1], v);
+    vec3_scale_add(v, z, kSlitOffset[2], v);
+}
+
+// The matrix with the axes x, y and z as its columns and `at` its place.
+void axesMatrix(float out[12], const float x[3], const float y[3], const float z[3], const float at[3]) {
+    for (int r = 0; r < 3; ++r) {
+        out[4 * r + 0] = x[r];
+        out[4 * r + 1] = y[r];
+        out[4 * r + 2] = z[r];
+        out[4 * r + 3] = at[r];
+    }
+}
+
+// 0x00432E58: each of the three points of each entry taken through `mtx` (0x00115CA8). (The inlined bounds check of the
+// entries cannot fail: the loop runs while the count, read again each time, is above the index.)
+void turnPoints(PointTriples* t, const float* mtx) {
+    for (int32_t i = 0; i < t->count; ++i)
+        for (int32_t j = 0; j < 3; ++j) {
+            float* point = &t->list[i][3 * j];
+            mtx34_transform_point_copy(point, mtx, point);
+        }
+}
+
+// 0x001E97D8: the points 0x002C1658 answers for `object` turned half round about the +0x5F4's +0x54 through its +0x30.
+void turnHalfRound(StateMachineHost& host, const Player5F4* p, Player604Part28Part8* object) {
+    float m[12] = {1.0f, 0.0f, 0.0f, -p->m30[0], 0.0f, 1.0f, 0.0f, -p->m30[1], 0.0f, 0.0f, 1.0f, -p->m30[2]};
+    float q[4], r[12];
+    quat_from_axis_angle(host.sinCos(), q, p->m54, kHalfTurn);
+    quat_to_mtx34(r, q);
+    mtx34_multiply(m, r, m);
+    m[3] = m[3] + p->m30[0];
+    m[7] = m[7] + p->m30[1];
+    m[11] = m[11] + p->m30[2];
+    PointTriples* t = host.call2C1658(object);
+    if (t->count != 0)
+        turnPoints(t, m);
+}
+
+// 0x0016CEA0: number `n` handed to 0x001696F8 as a list of one, when the object has a +0x0C whose +0x04 is above it.
+// The entry's +0x14 is lr with its low byte set: the caller's return address, `returnAddress` (docs/link.md).
+void blendTo(StateMachineHost& host, Object70BB80Part1C* o, int32_t n, uint32_t returnAddress) {
+    Object70BB80Part1CC* c = o->mC;
+    if (!c || c->m4 <= n)
+        return;
+    BlendList list;
+    list.m08 = &list.entry;
+    list.entry.m00 = n;
+    list.entry.m14 = returnAddress | 0xFFu;
+    host.call1696F8(c, &list);
+}
+
+// 0x0013346C: the animation sampled at `frame` (0x00568068): a looping one (bit 0 of +0x04) at the frame taken into
+// 0..length (a frame below 0 raised by whole lengths first), any other at the frame held to 0..length.
+void sampleAnim(StateMachineHost& host, SlitAnimSample* out, const SlitAnimData* d, float frame) {
+    const float length = d->m8;
+    if ((d->m4 & 1) != 0) {
+        if (albw_fcmp_lo(frame, 0.0f)) {
+            const float whole = game_floorf(-frame / length) + 1.0f;
+            frame = albw_vfp_mla(frame, whole, length);
+        }
+        frame = albw_crt::fmodf(frame, length);
+    } else if (albw_fcmp_lo(length, frame)) {
+        frame = length;
+    } else if (albw_fcmp_lo(frame, 0.0f)) {
+        frame = 0.0f;
+    }
+    host.call568068(d, out, 0, frame);
+}
+
+// 0x004EAA8C on [0x00711F50] (it reads nothing of it): 0x004102BC with 4 and `on` with bit 0 turned over.
+void soundSide(StateMachineHost& host, int32_t on) { host.call4102BC(4, on ^ 1); }
+
 }  // namespace
 
 // 0x003A9BC8
@@ -229,9 +350,9 @@ StageAction::~StageAction() {
         host.call2FD11C(part, 1);
     if (machineByte(machine, 0xC8) == 0) {
         if (machine->current == 0x61) {
-            // The +0x61C machine changed to state 0 unless it is there (0x0010BB50's change, inlined).
-            if (m90->current != 0)
-                m90->changeState(0);
+            // The slit image put to sleep unless it is (0x00663BDC's change, inlined).
+            if (m90->state.current != SlitImage::Sleep)
+                m90->state.changeState(SlitImage::Sleep);
             host.call2D3110(m50->m28, 0);
         }
         host.call1DC928(player, 1);
@@ -314,6 +435,15 @@ void StageAction::scrollTarget() {
     angle_table_pair(host.sinCos(), &a, &b, machine->m88);
     m70[0] = albw_vfp_mla(m70[0], a, machine->m8C);
     m70[2] = albw_vfp_mla(m70[2], b, machine->m8C);
+}
+
+void StageAction::slitMatrix(float out[12]) {
+    const Player5F4* p = player->m5F4;
+    float x[3], z[3], at[3];
+    slitAxes(p, player->m5AC[0] != 0, x, z);
+    slitOffset(at, x, p->m3B58, z);
+    vec3_add(at, at, p->m3B40);
+    axesMatrix(out, x, p->m3B58, z, at);
 }
 
 void StageAction::scrollPush() {
@@ -507,8 +637,89 @@ void StageAction::enter(const StateChange& change) {
         machineByte(machine, 0xBE) = 0;
         m8A = 0;
         break;
-    case 0x61: notPorted(0x003A68D8);
-    case 0x62: notPorted(0x003A6D74);
+    case 0x61: {   // UraOmoteIn
+        mBB = 0;
+        FoundActor* fissure = nearestFissure(host, position);
+        // FIX (A): with none the original reads its place through null (docs/fixes.md).
+        if (!fissure)
+            originalFaults(0x003A6A10, "no fissure actor: the original reads its place through a null pointer");
+        const float place[3] = {fissure->m3D0[0], fissure->m3D0[1], fissure->m3D0[2]};
+        float at[3] = {place[0], place[1], place[2]};
+        m50->m52A = 1;
+        Player5F4* p = player->m5F4;
+        Player604Part28* m28 = player->m604->m28;
+        turnHalfRound(host, p, m28->m8);
+        float v[3];
+        vec3_scale(v, p->m3B4C, *m40 != 0 ? 5.0f : -5.0f);
+        vec3_add(at, at, v);
+        vec3_scale(v, p->m3B64, 0.125f);
+        vec3_sub(at, at, v);
+        at[1] = at[1] + 0.05f;
+        host.call1DE378(player, at, 0);
+        p->m3B40[0] = at[0];
+        p->m3B40[1] = at[1];
+        p->m3B40[2] = at[2];
+        // the fissure's place moved onto its line along the +0x3B64
+        float d[3], along[3];
+        vec3_sub(d, p->m3B40, place);
+        const float dot = albw_vfp_mla(albw_vfp_mla(p->m3B64[0] * d[0], p->m3B64[1], d[1]), p->m3B64[2], d[2]);
+        vec3_scale(along, p->m3B64, dot);
+        float x[3], z[3], t[3];
+        slitAxes(p, player->m5AC[0] == 0, x, z);
+        slitOffset(t, x, p->m3B58, z);
+        vec3_add(t, t, place);
+        vec3_add(t, t, along);
+        float mtx[12];
+        axesMatrix(mtx, x, p->m3B58, z, t);
+        host.call2D3110(m28, 1);
+        m90->start(0, 0x28, mtx);
+        m90->m38 = 1;
+        host.call27033C(host.object70BB80(), sead::SafeString("Environment/PESlitFilter.bch"), 0, 1);
+        blendTo(host, host.object70BB80()->m1C, *m40 != 0 ? 1 : 0, 0x003A6D68);
+        break;
+    }
+    case 0x62: {   // UraOmoteOut
+        // (never null: its only request, 0x00291264, is made with the machine's +0xD4 set)
+        m98 = change.params.actor;
+        mB8 = 0;
+        mB9 = 0;
+        m94 = player->m5C0;
+        m9C = nullptr;
+        if (host.call584B94(host.object70B728(), 0x161) == 0 && (m98->m2E & 0xFF) == 5 && m98->m32 == 10) {
+            display::RenderMgr::LoadArg arg;
+            arg.arg.path = sead::SafeString("");
+            arg.arg.archiveName = sead::SafeString("World");
+            arg.arg.b34 = 7;
+            arg.arg.b35 = 0xFF;
+            arg.arg.b36 = 0;
+            arg.arg.b37 = 0;
+            arg.arg.b38 = 1;
+            arg.name = sead::SafeString("Environment/SlitChangeFirst.bch");
+            arg.m4C = 0;
+            SlitAnims* anims = host.call504D48(arg);
+            // FIX (A): with no resource, or none of its animations, the original reads through null (docs/fixes.md).
+            if (!anims)
+                originalFaults(0x003A7048, "no SlitChangeFirst resource: the original reads its +0xD4 through null");
+            m9C = anims->count > 0 ? anims->list[0] : nullptr;
+            mB4 = 0;
+            if (!m9C)
+                originalFaults(0x003A706C, "no SlitChangeFirst animation: the original reads through null");
+            mAC = m9C->data->m8;
+            mA4 = 0.0f;
+            mA0 = 0.0f;
+            mA8 = 1.0f;
+            mB0 = 0;
+        }
+        mBB = 1;
+        float mtx[12];
+        slitMatrix(mtx);
+        m90->start(1, 0x32, mtx);
+        m90->m38 = 1;
+        *host.byte7128A8() = *m40;
+        soundSide(host, int8_t(*m40));
+        machineByte(machine, 0xBE) = 0;
+        break;
+    }
     case 0x63:     // StairUpOut
     case 0x64: {   // StairDownOut
         machineByte(machine, 0xBE) = 0;
@@ -752,8 +963,178 @@ void StageAction::frame(int16_t state, uint32_t) {
         return;
     }
     case 0x60: return;   // LayerScroll: its case is the handler's return (0x003A7E80)
-    case 0x61: notPorted(0x003A8538);
-    case 0x62: notPorted(0x003A8880);
+    case 0x61: {   // UraOmoteIn
+        m38[0] = *m40 != 0 ? -0.05f : 0.05f;
+        m90->step(-0.05f);
+        const uint32_t f = machine->frames;
+        m50->m52A = int32_t(f) <= 0x5F ? 1 : 0;
+        host.object7142C8()->m33E |= 4;
+        switch (f) {
+        case 0x1E:
+            mBB = 1;
+            break;
+        case 0x46:
+            m90->m38 = 0;
+            host.object70B960()->m2C1E &= uint8_t(~1u);
+            break;
+        case 0x5B:
+            host.call2D3110(player->m604->m28, 0);
+            break;
+        case 0x58:
+            host.call4CDF40(host.object70B728(), 0x3C4, 0);
+            break;
+        case 0x5F: {   // the other world's way round: the +0x5F4 and the Player's +0x5AC record made again
+            const uint8_t side = player->m5AC[0];
+            host.call1FE4C0(player->m5F4);
+            host.call1E45E0(player->m5AC);
+            player->m5AC[0] = side;
+            player->m59C[3] = 0.0f;   // +0x5A8
+            player->m5B0 = 0;
+            player->m5B4[0] = -1.0f;
+            player->m5B4[1] = 0.0f;
+            player->m5B4[2] = 0.0f;
+            Player5F4* p = player->m5F4;
+            for (float& v : p->m3B4C)
+                v = -v;
+            for (float& v : p->m3B64)
+                v = -v;
+            break;
+        }
+        case 0x4B: {   // the other world's music
+            host.call270784(host.object70BB80(), 0x14);
+            host.call271D94();
+            if (int8_t(machineByte(machine, 0xC0)) != 0)
+                host.call270878(host.object70BB80(), 0);
+            if (host.call540304(host.object711F50()) != 0)
+                break;
+            if (host.call58843C(host.object711F50(), &Object00709DF8::sInstance->room) != 0) {
+                SoundObject711F50* sound = host.object711F50();
+                sound->m7D = 1;
+                host.call4EC4FC(sound, 0x3C, 1);
+            } else {
+                host.call4EC4FC(host.object711F50(), 0xA, 1);
+            }
+            break;
+        }
+        default:
+            break;
+        }
+        if (m90->state.current == SlitImage::Sleep && machine->frames > 0x7D && machine->parts[4] &&
+            host.call2FD11C(machine->parts[4], 0) != 0)
+            requestState(*this, stickPushed(host) ? 1 : 0);
+        host.call587B50(host.object711F50(), sead::SafeString("SE_S_URAOMOTE_AFTER"), 0);
+        return;
+    }
+    case 0x62: {   // UraOmoteOut
+        m38[0] = *m40 != 0 ? -0.05f : 0.05f;
+        m90->step(0.05f);
+        host.object7142C8()->m33E |= 4;
+        const uint32_t f = machine->frames;
+        if (f == 1000)
+            mBB = 0;
+        // the slit image follows the fissure for 45 frames, or 10 from an actor of kind 5 into a room of kind 5 to 8
+        const uint32_t to = m98->m30 & 0xFFu;
+        const bool soon = (m98->m2E & 0xFF) == 5 && (to == 5 || to == 6 || to == 7 || to == 8);
+        if (int32_t(f) > (soon ? 10 : 0x2D)) {
+            m50->m52A = 1;
+        } else {
+            float mtx[12];
+            slitMatrix(mtx);
+            m90->place(mtx);
+        }
+        if (f == 0x14)
+            host.call4CDF40(host.object70B728(), 0x3C4, 1);
+        else if (f == 5)
+            m90->m38 = 0;
+        else if (f == 0x15)
+            host.call2D3110(player->m604->m28, 1);
+        if (m90->state.current == SlitImage::Active)
+            host.object70B960()->m2C1E |= 1;
+        if (f == 0x14) {
+            Object70BB80* o = host.object70BB80();
+            host.call270954(o);
+            host.call27033C(o, sead::SafeString("Environment/PESlitFilter.bch"), 0, 0x14);
+            blendTo(host, o->m1C, *m40 != 0 ? 1 : 0, 0x003A8BC4);
+            host.call2706E0(o, -1);
+        }
+        bool ending = false;   // the fissure's end: Link's part asked whether he may go on
+        if (m9C) {
+            // the animation, from frame 0x78
+            if (int32_t(f) >= 0x78) {
+                if (mB8 != 0)
+                    return;
+                if (mB9 == 0) {
+                    const float was = mA0;
+                    float now = was + mA8;
+                    mA0 = now;
+                    mA4 = was;
+                    const float length = mAC;
+                    if (mB4 != 0) {
+                        if (albw_fcmp_gt(now, length)) {
+                            mA0 = now - length;
+                            ++mB0;
+                        } else if (albw_fcmp_lo(now, 0.0f)) {
+                            mA0 = now + length;
+                            ++mB0;
+                        }
+                    } else if (albw_fcmp_gt(now, length)) {
+                        mA0 = length;
+                    } else {
+                        mA0 = albw_fcmp_le(now, 0.0f) ? 0.0f : now;
+                    }
+                    SlitAnimSample sample;
+                    sampleAnim(host, &sample, m9C->data, mA0);
+                    // the sample's matrix, its columns scaled, taken into the fissure's frame (+0x3B40 and its axes)
+                    float m[12];
+                    mtx34_copy(m, sample.mtx);
+                    for (int c = 0; c < 3; ++c)
+                        for (int r = 0; r < 3; ++r)
+                            m[4 * r + c] = m[4 * r + c] * sample.scale[c];
+                    const Player5F4* p = player->m5F4;
+                    const float w[12] = {p->m3B4C[0], p->m3B58[0], p->m3B64[0], p->m3B40[0],
+                                         p->m3B4C[1], p->m3B58[1], p->m3B64[1], p->m3B40[1],
+                                         p->m3B4C[2], p->m3B58[2], p->m3B64[2], p->m3B40[2]};
+                    float inverse[12];
+                    mtx34_inverse(inverse, w);
+                    mtx34_multiply(m, m, inverse);
+                    mtx34_multiply(m, w, m);
+                    Player604Part28* m28 = player->m604->m28;
+                    std::memcpy(m28->m8->m1F0, m, sizeof m);   // 0x001151EC
+                    bool done = false;   // a played-out animation that does not loop
+                    if (mB4 == 0)
+                        done = albw_fcmp_lt(mA8, 0.0f) ? !albw_fcmp_hi(mA0, 0.0f) : albw_fcmp_eq(mA0, mAC) != 0;
+                    if (done) {
+                        mtx34_identity(m28->m8->m1F0);
+                        ending = true;
+                    } else {
+                        std::memcpy(m28->m8->m1F0, m, sizeof m);
+                    }
+                }
+            }
+        } else if (m90->state.current == SlitImage::Active && int32_t(f) > 0xB4) {
+            if (mB8 != 0)
+                return;
+            if (mB9 == 0)
+                ending = true;
+        }
+        if (ending && machine->parts[4] && host.call2FD11C(machine->parts[4], 0) != 0) {
+            if (m9C)
+                host.call4CDF40(host.object70B728(), 0x161, 1);
+            mB8 = 1;
+            const int8_t kind = Object00709DF8::sInstance->room.kind;
+            const bool toLorule = kind == 0xA || kind == 0 || kind == 2 || kind == 4 || kind == 9 || kind == 0xB ||
+                                  kind == 0xC || kind == 0x12 || kind == 0x16;
+            host.call587F74(host.object711F50(), sead::SafeString(toLorule ? "SE_S_URAOMOTE_TO_URA" : "SE_S_URAOMOTE_TO_OMOTE"), 0);
+            host.call296098(host.object711F50()->m4C);   // 0x00296090
+        }
+        if (mB8 != 0)
+            return;
+        host.call587B50(host.object711F50(), sead::SafeString("SE_S_URAOMOTE_START"), 0);
+        SoundObject711F50* sound = host.object711F50();   // 0x002964A4
+        sound->m40->m84 = 0;
+        host.call2964B8(sound->m4C, f);
+        return;
+    }
     case 0x63:     // StairUpOut
     case 0x64: {   // StairDownOut
         const bool up = state == 0x63;

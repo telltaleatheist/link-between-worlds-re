@@ -54,7 +54,7 @@ def kinds():
 
 H.add_type('Model2', 0x100, {'m3C': (0x3C, 'p'), 'm50': (0x50, 'h'), 'm52': (0x52, 'h'), 'm5C': (0x5C, 'p'),
                              'mC8': (0xC8, 'b'), 'mFC': (0xFC, 'f')})
-H.add_type('Actor', 0x4AC, {'m2E': (0x2E, 'h'), 'm40C': (0x40C, 'p'), 'm50': (0x50, 'u'), 'm2CC': (0x2CC, 'u'), 'm3D0': (0x3D0, 'f'), 'm3D4': (0x3D4, 'f'),
+H.add_type('Actor', 0x4AC, {'m2E': (0x2E, 'h'), 'm30': (0x30, 'h'), 'm32': (0x32, 'h'), 'm40C': (0x40C, 'p'), 'm50': (0x50, 'u'), 'm2CC': (0x2CC, 'u'), 'm3D0': (0x3D0, 'f'), 'm3D4': (0x3D4, 'f'),
                             'm3D8': (0x3D8, 'f'), 'm3E8': (0x3E8, 'u'), 'm494': (0x494, 'b'),
                             'm4A9': (0x4A9, 'b'), 'm484': (0x484, 'u'), 'm4A8': (0x4A8, 'b'), 'm4AA': (0x4AA, 'b')})   # its vtable at +0, written by c_block
 H.add_type('P610', 0x1C, {'m10': (0x10, 'b'), 'm18': (0x18, 'p')})
@@ -65,14 +65,32 @@ H.add_type('AShape', 0x4C, dict(('m%X' % (0x34 + 4 * i), (0x34 + 4 * i, 'f')) fo
 H.add_type('O70FB60', 0x20, {'m1C': (0x1C, 'p')})
 H.add_type('P618', 0x34, {'m30': (0x30, 'u')})
 H.add_type('Vec3', 0xC, {'x': (0, 'f'), 'y': (4, 'f'), 'z': (8, 'f')})
-H.add_type('P604', 0x530, {'m28': (0x28, 'p'), 'm166': (0x166, 'b'), 'm52C': (0x52C, 'b'), 'm168': (0x168, 'b'), 'm16B': (0x16B, 'b'), 'm324': (0x324, 'b'), 'm170': (0x170, 'f'), 'm174': (0x174, 'f'), 'm178': (0x178, 'f'),
+H.add_type('P604', 0x530, {'m28': (0x28, 'p'), 'm166': (0x166, 'b'), 'm52C': (0x52C, 'b'), 'm52A': (0x52A, 'b'), 'm168': (0x168, 'b'), 'm16B': (0x16B, 'b'), 'm324': (0x324, 'b'), 'm170': (0x170, 'f'), 'm174': (0x174, 'f'), 'm178': (0x178, 'f'),
                            'm328': (0x328, 'u'), 'm33C': (0x33C, 'b'), 'm4B8': (0x4B8, 'b'),
                            'm4F4': (0x4F4, 'f'), 'm4F8': (0x4F8, 'u'), 'm510': (0x510, 'f'), 'm514': (0x514, 'f'),
                            'm518': (0x518, 'f'), 'm528': (0x528, 'b'), 'm52B': (0x52B, 'b')})
-H.add_type('Sound', 0x80, {'m58': (0x58, 'p'), 'm7C': (0x7C, 'b')})
+H.add_type('Sound', 0x80, {'m58': (0x58, 'p'), 'm7C': (0x7C, 'b'), 'm40': (0x40, 'p'), 'm4C': (0x4C, 'p'),
+                           'm7D': (0x7D, 'b')})
+H.add_type('SoundP40', 0x88, {'m84': (0x84, 'b')})
+# the fissure's crossing (ALBW-254)
+H.add_type('O7142C8', 0x340, {'m33E': (0x33E, 'h')})
+H.add_type('O70B960', 0x2C20, {'m2C1E': (0x2C1E, 'b')})
+H.add_type('O70BB80', 0x20, {'m1C': (0x1C, 'p')})
+H.add_type('BB80c', 0x10, {'mC': (0xC, 'p')})
+H.add_type('BB80cc', 0x8, {'m4': (4, 'u')})
+H.add_type('P604_28', 0xC, {'m8': (8, 'p')})
+H.add_type('P604_28_8', 0x220, dict(('a%X' % i, (0x1F0 + 4 * i, 'f')) for i in range(12)))
+H.add_type('Pts', 0xC, {'count': (0, 'u'), 'list': (8, 'p')})
+H.add_type('Pt9', 0x24, dict((n, (4 * i, 'f')) for i, n in enumerate(['x0', 'y0', 'z0', 'x1', 'y1', 'z1', 'x2', 'y2', 'z2'])))
+H.add_type('SlitAnims', 0xE0, {'count': (0xD4, 'u'), 'list': (0xDC, 'p')})
+H.add_type('SlitAnim', 4, {'data': (0, 'p')})
+H.add_type('SlitAnimData', 0xC, {'m4': (4, 'b'), 'm8': (8, 'f')})
 H.add_type('HitNode', 0xC, {'m0': (0, '-'), 'm8': (8, 'u')})
 H.add_type('Ptr', 4, {'p': (0, 'p')})
-H.add_type('P5F4', 0x3B70, {'m3B4C': (0x3B4C, 'f'), 'm3B50': (0x3B50, 'f'), 'm3B54': (0x3B54, 'f'),
+H.add_type('P5F4', 0x3B70, {'m30': (0x30, 'f'), 'm34': (0x34, 'f'), 'm38': (0x38, 'f'), 'm54': (0x54, 'f'),
+                            'm58': (0x58, 'f'), 'm5C': (0x5C, 'f'), 'm3B40': (0x3B40, 'f'), 'm3B44': (0x3B44, 'f'),
+                            'm3B48': (0x3B48, 'f'), 'm3B58': (0x3B58, 'f'), 'm3B5C': (0x3B5C, 'f'), 'm3B60': (0x3B60, 'f'),
+                            'm3B4C': (0x3B4C, 'f'), 'm3B50': (0x3B50, 'f'), 'm3B54': (0x3B54, 'f'),
                             'm3B64': (0x3B64, 'f'), 'm3B68': (0x3B68, 'f'), 'm3B6C': (0x3B6C, 'f')})
 H.add_type('Item', 8, {'m7': (7, 'b')})
 H.add_type('Obj70BB18', 0xFAC, {'m90': (0x90, 'u'), 'm98': (0x98, 'p'), 'mFA9': (0xFA9, 'b'), 'mFAA': (0xFAA, 'b')})
@@ -109,7 +127,7 @@ K14 = ([('k14m%X' % o, (o, 'f')) for o in (0x70, 0x74, 0x78, 0x7C, 0x80, 0x84, 0
        [('k14m%X' % o, (o, 'b')) for o in (0x88, 0x89, 0x8A, 0x8B, 0x8C, 0x8D, 0xB4, 0xB8, 0xB9, 0xBA, 0xBB, 0xE0, 0xE1,
                                            0xE2, 0xE4, 0xEC)] +
        [('k14m%X' % o, (o, 'u')) for o in (0x94, 0xB0, 0xBC, 0xD8, 0xDC, 0xE8, 0xF0)] +
-       [('k14m90', (0x90, 'p')), ('k14m98', (0x98, 'p')), ('k14mEE', (0xEE, 'h')), ('k14mF6', (0xF6, 'h'))])
+       [('k14m90', (0x90, 'p')), ('k14m98', (0x98, 'p')), ('k14m9C', (0x9C, 'p')), ('k14mEE', (0xEE, 'h')), ('k14mF6', (0xF6, 'h'))])
 K14.sort(key=lambda f: f[1][0])   # dumped in the order of their offsets, as ours
 # Kind 21's own (action_talk.h's TalkAction).
 K21 = [('k21m70', (0x70, 'p')), ('k21m74', (0x74, 'u')), ('k21m78', (0x78, 'u')), ('k21m7C', (0x7C, 'f')),
@@ -343,6 +361,35 @@ def _view_args(w, r):   # 0x00120FBC: the object, the handle, the place, the 11 
             ','.join('%X' % w.o.read_u32(r[3] + 4 * i) for i in range(11)), '%X' % a, '%X' % b, _words3(w, v)]
 
 
+def _blend_args(w, r):   # 0x001696F8: the object, then the list's words and its one entry's
+    u = w.o.read_u32
+    e = u(r[1] + 8)
+    return [w.name_of(r[0]), '%X' % u(r[1]), '%X' % u(r[1] + 4)] + ['%X' % u(e + 4 * i) for i in range(6)] + \
+        ['%X' % u(r[1] + 0x54), '%X' % w.o.read(r[1] + 0x58, 1)[0]]
+
+
+def _load_args(w, r):   # 0x00504D48: the manager, then RenderMgr::LoadArg's fields
+    u = w.o.read_u32
+    a = r[1]
+    text = lambda at: w.cstr(u(at + 4))
+    b = w.o.read(a + 0x34, 5)
+    return [w.name_of(r[0]), text(a), w.name_of(u(a + 8)), w.name_of(u(a + 0xC)), '%X' % u(a + 0x10), '%X' % u(a + 0x14),
+            w.name_of(u(a + 0x18)), '%X' % u(a + 0x1C), w.name_of(u(a + 0x20)), w.name_of(u(a + 0x24)), '%X' % u(a + 0x28),
+            text(a + 0x2C)] + ['%X' % x for x in b] + [text(a + 0x3C), w.name_of(u(a + 0x44)), w.name_of(u(a + 0x48)),
+                                                       '%X' % w.o.read(a + 0x4C, 1)[0]]
+
+
+def _remade_fill(w, regs):   # what the 0x001E45E0 stub writes at r0: the case's `ret remade` word
+    q = w.rets.get('remade', [])
+    w.o.write(regs[0], struct.pack('<I', int(q.pop(0), 16) if q else 0))
+
+
+def _sample_fill(w, regs):   # what 0x00568068 writes at r1: the case's `ret sample` words, the scale at +4, the matrix at +0x10
+    q = w.rets.get('sample', [])
+    for i in range(15):
+        w.o.write(regs[1] + 4 + 4 * i, struct.pack('<I', int(q.pop(0), 16) if q else 0))
+
+
 STUBS = dict(slots.STUBS)
 STUBS.update({
     # kind 14 (action_stage)
@@ -354,6 +401,29 @@ STUBS.update({
     0x004EA118: H.Stub('call4EA118', 'p'),
     0x00341A34: H.Stub('call341A34', 'ppii'),
     0x00120FBC: H.Stub('call120FBC', lambda w, r: _view_args(w, r)),
+    # kind 14's fissure (ALBW-254)
+    0x001FE4C0: H.Stub('call1FE4C0', 'p'),
+    0x001E45E0: H.Stub('call1E45E0', 'p', fill=_remade_fill),
+    0x002C1658: H.Stub('call2C1658', 'p'),
+    0x0027033C: H.Stub('call27033C', 'psii'),
+    0x00270784: H.Stub('call270784', 'pi'),
+    0x00270878: H.Stub('call270878', 'pi'),
+    0x00270954: H.Stub('call270954', 'p'),
+    0x002706E0: H.Stub('call2706E0', 'pi'),
+    0x001696F8: H.Stub('call1696F8', _blend_args),
+    0x00271D94: H.Stub('call271D94', 'p'),
+    0x004102BC: H.Stub('call4102BC', 'ii'),
+    0x00584B94: H.Stub('call584B94', 'pi'),
+    0x004CDF40: H.Stub('call4CDF40', 'pii'),
+    0x00504D48: H.Stub('call504D48', _load_args),
+    0x00568068: H.Stub('call568068', lambda w, r: [w.name_of(r[0]), w.name_of(r[1]), '%X' % r[2], _s(w, A.UC_ARM_REG_S0)],
+                       fill=_sample_fill),
+    0x00540304: H.Stub('call540304', 'p'),
+    0x0058843C: H.Stub('call58843C', 'pp'),
+    0x004EC4FC: H.Stub('call4EC4FC', 'pii'),
+    0x00587B50: H.Stub('call587B50', 'psi'),
+    0x00296098: H.Stub('call296098', 'p'),
+    0x002964B8: H.Stub('call2964B8', 'pi'),
     0x001DE378: H.Stub('call1DE378', lambda w, r: [w.name_of(r[0]), _words3(w, r[1]), '%X' % r[2]]),
     0x0052138C: H.Stub('call52138C', 'p', fill=_query_fill),
     0x0052FBDC: H.Stub('actorByNumber', '-ii'),
@@ -557,6 +627,8 @@ class MachineWorld(parts.PartsWorld):
         self.o.write(0x00711088, struct.pack('<I', 0x071C71C8))
         # one degree in angle units, as the static initializer 0x005F77F0 leaves it (kind 14's stairs read it)
         self.o.write(0x00711D18, struct.pack('<I', 0x00B60B61))
+        # the fissure's offset (0, 0, -5), as the same initializer leaves it at 0x007965E4 (kind 14's UraOmote reads it)
+        self.o.write(0x007965E4, struct.pack('<3f', 0.0, 0.0, -5.0))
         # each kind's constructor, past its trace, runs as the action base (0x002D5C70) and then sets its own vtable:
         # its own fields are the kind's story, not the machine's
         self.finish = self.o.stub([0xE59F1004, 0xE5801000, 0xE59FF000, 0, 0], slot=12)
@@ -621,7 +693,10 @@ class MachineWorld(parts.PartsWorld):
         self.out.append('R ' + self.name_of(r))
         if r:
             for i, p in enumerate(params):
-                self.o.write(r + 4 * i, struct.pack('<I', int(p, 16) & 0xFFFFFFFF))
+                self.o.write(r + 4 * i, struct.pack('<I', self.addr(p)))
+
+    def c_byte7128A8(self):
+        self.out.append('B %X' % self.o.read(0x7128A8, 1)[0])
 
     def c_change(self, name):
         self.out.append('R %X' % self.o.call(0x002908B8, [self.blocks[name][0]])[0])

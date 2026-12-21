@@ -894,7 +894,7 @@ The 0.0 taken from StageInTornadeJump's height is not broken: x - 0.0 is x for e
 Kind 14's ZeldaScroll (0x5F), LayerScroll (0x60), StairUpOut (0x63), StairDownOut (0x64), StairUpIn (0x65) and
 StairDownIn (0x66), in `src/game/player/action_stage` beside the kind's other states (above), with the helpers only
 they call: 0x003A5CFC (the stair actor nearest Link), 0x003A7928 (the stairs' walk) and 0x00121E74, which runs on into
-0x00121E7C (the stairs' view). 0x61 and 0x62 still stop at their case's address (ALBW-254).
+0x00121E7C (the stairs' view). 0x61 and 0x62 are below ("Crossing through a fissure").
 
 **The stair actors.** Both searches go over the game's actors of kind 0x167 (the word at 0x006935FC) through
 0x005841A8 on [0x00706E20], from its +0x3DBC0 to its +0x3DBC8, one slot after another, and take those of the type at
@@ -1005,6 +1005,112 @@ Breaks: every check fails when broken but ten, whose breaks are equivalent chang
 - The In stairs' first distance test (in three dimensions) dropped or made "at least": the test across the ground,
   which follows, is never above it. (Two breaks.)
 - The length's test "above 0" made unsigned: a length is never negative.
+
+### Crossing through a fissure (ALBW-254)
+
+Kind 14's UraOmoteIn (0x61) and UraOmoteOut (0x62), "ura" and "omote" being the back and front of a thing: Lorule and
+Hyrule. Both are in `src/game/player/action_stage`, with the helpers only they call: 0x001E97D8 (the points turned
+half round), 0x00432E58 (the points through a matrix), 0x0016CEA0 (the blend), 0x0013346C (an animation sampled),
+0x004EAA8C (0x004102BC with 4 and the side turned over), 0x00296090 (running into 0x00296098) and 0x002964A4 (running
+into 0x002964B8), and the slit image's start (0x002D48B4), place (0x002D4A7C) and step (0x002D4AA8) in
+`player_parts`. 0x0048B5D4 (a quaternion from an axis and an angle) is `quat_from_axis_angle` in `mtx_math`.
+UraOmoteOut takes Link out of the world he is in and into the wall's fissure; UraOmoteIn brings him out on the other
+side. The slit image is the Player's +0x61C (above): UraOmoteOut fades it in (state 1 over 0x32 frames), UraOmoteIn
+fades it out (state 3 over 0x28 frames); a start into the state it is in already does nothing.
+
+**The slit image's matrix.** Both build it from the +0x5F4's axes: its x is +0x3B64 and its z +0x3B4C negated, both
+turned round when Link's +0x5AC byte says so (set for UraOmoteOut, clear for UraOmoteIn), its y +0x3B58, and its place
+the offset (0, 0, -5) along those axes (the vector at 0x007965E4, which the static initializer 0x005F77F0 sets) plus a
+point: +0x3B40 for UraOmoteOut, for UraOmoteIn the fissure's place moved onto the line along +0x3B64 through +0x3B40.
+Placing it sets bit 30 of the set's flags, copies the matrix to the set's +0x80 (0x001151EC) and hands the set to
+0x004CEAF0.
+
+**The step** (each frame, 0.05 for UraOmoteOut, -0.05 for UraOmoteIn): unless its +0x38, the slit image's state runs
+its frame and counts it. Then the first emitter's +0x110 and +0x128 move by the speed times 25, held to -1..1 by the
+float's bits (a NaN goes to its sign's end), times -0.003 and -0.0025, and are kept within 5 of 0 the same way; the
+emitter's flags gain 0x6000. Unless it is asleep, its animation steps and is applied to the set.
+
+**Entered.**
+- UraOmoteIn: +0xBB cleared. The fissure is the actor of kind 0x167 and the type at 0x0072665C nearest Link (the
+  stairs' search, by the distance's square root, starting from 9999.9: one further away is not found); with none the
+  original reads its place through null, and ours stops there (FIX (A), docs/fixes.md). The +0x604's +0x52A set; the
+  points 0x002C1658 answers for the +0x604's +0x28's +0x08 turned half round about the +0x5F4's +0x54 through its
+  +0x30 (with a count of 0 not at all). Link is put (0x001DE378, way 0) at the fissure's place, 5.0 along +0x3B4C
+  (-5.0 when the byte at +0x40 is clear), 0.125 back along +0x3B64 and 0.05 up; that place is +0x3B40. Then 0x002D3110
+  (1) on the +0x28, the slit image started (out) and its +0x38 set, the filter "Environment/PESlitFilter.bch" on
+  [0x0070BB80] (0x0027033C, 0 and 1), and the blend: 0x001696F8 on its +0x1C's +0x0C with a list of one, entry 1 when
+  the byte at +0x40 is set and 0 otherwise, when that +0x0C exists and its +0x04 is above the number.
+- UraOmoteOut: +0x98 is the request's actor (+0x04, never null: its one request, 0x0029126C in the machine's updateCE,
+  sends the machine's +0xD4 when set); +0xB8, +0xB9 and +0x9C cleared, +0x94 the Player's +0x5C0. When flag 0x161 is
+  clear (0x00584B94 on [0x0070B728]) and the actor's kind (+0x2E's low byte) is 5 and its +0x32 is 10, the game loads
+  "Environment/SlitChangeFirst.bch" from the archive "World" (0x00504D48 on [0x0070BC28]) and takes its first
+  animation into +0x9C: its length to +0xAC, the frame +0xA0 and +0xA4 0, the speed +0xA8 1.0, +0xB0 and +0xB4
+  cleared. With no resource, or one with no animation, the original reads through null; ours stops there (FIX (A)).
+  Then +0xBB set, the slit image started (in) at +0x3B40 and its +0x38 set, the byte at +0x40 copied to 0x007128A8,
+  0x004102BC (4, the byte with bit 0 turned over), the machine's +0xBE cleared.
+
+**The blend's leftover.** 0x0016CEA0 fills its list's entry on the stack and leaves one word of it, +0x14, as `lr` with
+its low byte set: its caller's return address, 0x003A6D68 from UraOmoteIn's enter, 0x003A8BC4 from UraOmoteOut's
+frame. Ours passes those addresses. What 0x001696F8 does with the word is not checked.
+
+**Each frame.**
+- UraOmoteIn: +0x38's first word -0.05 (the byte at +0x40 set) or 0.05; the step; the +0x604's +0x52A set up to frame
+  0x5F; [0x007142C8]'s +0x33E gains 4. Frame 0x1E sets +0xBB; 0x46 clears the slit image's +0x38 and bit 0 of
+  [0x0070B960]+0x2C1E; 0x4B 0x00270784 (0x14) on [0x0070BB80], 0x00271D94 on [0x0070BC60], 0x00270878 (0) when the
+  machine's +0xC0 byte is set, and when 0x00540304 on [0x00711F50] says no, 0x0058843C with the room: yes sets the
+  sound's +0x7D and calls 0x004EC4FC (0x3C, 1), no calls 0x004EC4FC (0xA, 1); what each stands for is not checked; 0x58 clears flag 0x3C4;
+  0x5B 0x002D3110 (0) on the +0x28; 0x5F remakes the +0x5F4 (0x001FE4C0) and the +0x5AC record (0x001E45E0) keeping
+  its first byte, clears +0x5A8 and +0x5B0, puts (-1, 0, 0) at +0x5B4 and turns +0x3B4C and +0x3B64 round. Once the
+  slit image is asleep and past frame 0x7D (unsigned), when the part at the machine's +0x70 answers 0x002FD11C, Wait
+  or Move by the stick. Every frame "SE_S_URAOMOTE_AFTER" (0x00587B50).
+- UraOmoteOut: +0x38's first word as above; the step; [0x007142C8]'s +0x33E gains 4; at frame 1000 +0xBB is cleared.
+  Up to frame 45 (10 when the actor's kind is 5 and its +0x30's low byte is 5 to 8; what +0x30 stands for is not checked) the
+  slit image is placed again each frame; after, the +0x604's +0x52A is set. Frame 5 clears the slit image's +0x38,
+  0x14 sets flag 0x3C4 and 0x15 0x002D3110 (1) on the +0x28. While the slit image is Active, bit 0 of
+  [0x0070B960]+0x2C1E is set. Frame 0x14 also calls 0x00270954 on [0x0070BB80], the filter again (0x0027033C, 0 and
+  0x14), the blend and 0x002706E0 (-1).
+  With SlitChangeFirst, from frame 0x78: +0xB8 ends the frame; unless +0xB9, the frame +0xA0 moves by +0xA8 (+0xA4 the
+  one before), wrapping round the length with +0xB4 (counted in +0xB0) or held to 0..length; 0x0013346C samples it
+  (a looping animation's frame taken into 0..length, a frame below 0 first raised by whole lengths; any other's held
+  there), each column of the sample's matrix scaled by its scale, and that matrix taken into the fissure's frame (W·M·W⁻¹,
+  W the +0x5F4's +0x3B4C, +0x3B58, +0x3B64 and +0x3B40 as columns) and written to the +0x28's +0x08's +0x1F0. When
+  it does not loop and has reached its end (0 going backward, the length otherwise) the matrix there is made the
+  identity, and the end follows. Without SlitChangeFirst the end follows once the slit image is Active past frame
+  0xB4 (unless +0xB8, which ends the frame, or +0xB9).
+  The end: when the part answers 0x002FD11C, flag 0x161 set (only when SlitChangeFirst played), +0xB8 set,
+  "SE_S_URAOMOTE_TO_URA" (rooms of kind 0, 2, 4, 9, 0xA, 0xB, 0xC, 0x12 and 0x16) or "SE_S_URAOMOTE_TO_OMOTE"
+  (0x00587F74), and 0x00296098 on the sound's +0x4C. Unless +0xB8, "SE_S_URAOMOTE_START" (0x00587B50), the sound's
+  +0x40's +0x84 cleared and 0x002964B8 with the frame.
+
+**Who asks for these states.** Of the 274 calls of the request functions 0x002D55D0 and 0x002D55E8 in code.bin, one has
+`mov r1, #0x62` within the seven instructions before it (0x00291268, the call at 0x0029126C) and none `#0x61`. What
+asks for UraOmoteIn is not checked.
+
+**The actor in the request.** The request's parameters are eight words on the 3DS, and UraOmoteOut's actor is a
+pointer in the word at +0x04. Ours keeps it in a typed field, `RequestParams::actor`, and leaves the word 0 (FIX (A)).
+Only 0x0029126C's request carries it.
+
+**The tests** (test_link_action_stage.py): link_stage_fissure_in and link_stage_fissure_out. The slit image is made by
+its own constructor (`slit`, as test_link_player_parts.py) and put at the Player's +0x61C before the kind's action is
+made. The fissures are two actors on the game's list. A case with no fissure, or with SlitChangeFirst missing or
+empty, is a fault case at 0x003A6A10, 0x003A7048 or 0x003A706C. The request command takes `@NAME` at +0x04 for the actor (the word on the
+original's side, the field on ours), and the 0x001E45E0 stub writes the case's `ret remade` word over the +0x5AC record. Coverage on the original's side, measured once over the two: every instruction and both ways
+of every condition of the four cases and the helpers but for: the type object's first making (0x0072665C's guard,
+set); the slit image's change of state inlined into its start (0x00663BDC's body: an exit handler, which none of its
+four states has, a timeline, a virtual handler, no state at all), and a fade of 0 frames (the states pass 0x28 and
+0x32); in the step, a virtual handler, a timeline (0x00352210), and a push inside -1..1 (the states pass only
+plus and minus 0.05, which times 25 are past it); and 0x00432E58's inlined bounds check, which cannot fail.
+
+Breaks: every check fails when broken but seven, whose breaks are equivalent changes:
+- The fissure search's "nearer" made "at least as near": only the fissure's place is used, and two at the same
+  distance are at the same place only when they are the same place.
+- The points turned only for a count above 0 rather than not 0: a negative count runs no loop either way.
+- The blend's return address one instruction off: its low byte is set either way.
+- The step's speed made -0.04 or 0.06: times 25 either is past the clamp at -1..1, as -0.05 and 0.05 are. (Two
+  breaks.)
+- The non-looping frame's "past the length" made "at least the length", and the animation's end tested as "at least
+  the length" rather than "equal": a frame that does not loop is held to the length, so it is never past it. (Two
+  breaks.)
 
 ### Not checked
 

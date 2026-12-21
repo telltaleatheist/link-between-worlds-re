@@ -304,8 +304,8 @@ def stairs(which, types='', walks=1):
         'ret actorType0 %s\n' % (types or ' '.join(['1'] * (3 * walks)))
 
 
-def fault_case(c, label, text):
-    """A case where the original reads through null at 0x00121FE8 and ours stops there (originalFaults, exit 91)."""
+def fault_case(c, label, text, at=0x00121FE8):
+    """A case where the original reads through null at `at` and ours stops there (originalFaults, exit 91)."""
     lines = [l.strip() for l in text.strip().splitlines()]
     w = sm.MachineWorld(sm.STUBS)
     try:
@@ -316,10 +316,10 @@ def fault_case(c, label, text):
     finally:
         w.close()
     pc = w.o.uc.reg_read(sm.A.UC_ARM_REG_PC)
-    c.check(theirs == 'faulted' and pc == 0x00121FE8, '%s: the original %s (pc %X)' % (label, theirs, pc))
+    c.check(theirs == 'faulted' and pc == at, '%s: the original %s (pc %X)' % (label, theirs, pc))
     r = sm.slots.subprocess.run([str(sm.slots.exe()), str(sm.arm_original.code_bin_path())],
                                 input='\n'.join(lines) + '\n', capture_output=True, text=True, timeout=60)
-    c.check(r.returncode == 91 and '121FE8' in r.stderr.upper(), '%s: ours ended %d: %s' % (label, r.returncode,
+    c.check(r.returncode == 91 and '%X' % at in r.stderr.upper(), '%s: ours ended %d: %s' % (label, r.returncode,
                                                                                          r.stderr[-200:]))
     c.total += 2
 
@@ -538,3 +538,317 @@ def stage_stairs_in(c):
                               frames='40'))
         for t in ('0', '5DC', 'FFFFFFC4', '80000000'):
             sm.run_case(c, '%s, turn %s' % (st, t), frame(st, 'set Buf k14mD8 %s' % t, found, frames='10'))
+
+
+# What UraOmoteIn (0x61) and UraOmoteOut (0x62) read besides: the slit image at the Player's +0x61C made by its own
+# constructor (0x002D4C30, as test_link_player_parts.py's SLIT, its first emitter's +0x110 and +0x128 set), the
+# +0x5F4's +0x30, +0x54 and axes, the +0x604's +0x28 and the points 0x002C1658 answers (two entries), [0x0070BB80]
+# with its +0x1C's +0x0C (+0x04 is 1), [0x0070B960], [0x007142C8], [0x0070BC60], [0x0070BC28], the sound's +0x40 and
+# +0x4C, and two fissure actors (Fi.0, Fi.1) on the game's list, answered for 0x005841A8 by `fissures`.
+FISSURE = """block EffectTable EffectTable
+block Res EffectRes
+block ResList Word 2
+set ResList.0 w 5110
+set Res list @ResList
+set Res count 2
+block Handle EffectResHandle
+set Handle res @Res
+set EffectTable m18 @Handle
+block Em EmitterData 3
+set Em.0 m110 f:0.25
+set Em.0 m128 f:-0.5
+block Data EmitterSetData
+set Data list @Em
+set Data emitters 3
+block Sets EmitterSet 1
+set Sets data @Data
+block SMem Raw
+block Anim ModelAnim
+block Frames AnimFrame 2
+set Anim frames 2
+set Anim frame @Frames
+set Frames.0 m14 f:30
+block Heap1 Big
+block Heap2 Big
+block Heap3 Big
+ret createEmitterSet @Sets
+ret allocate @SMem
+ret makeModelAnim @Anim
+ret heapNew @Heap1 @Heap2
+ret heapNewIn @Heap3
+ret randomU32 0
+slit S
+set Player m61C @S
+set G5F4 m30 f:1
+set G5F4 m34 f:0.5
+set G5F4 m38 f:-2
+set G5F4 m54 f:0
+set G5F4 m58 f:1
+set G5F4 m5C f:0
+set G5F4 m3B4C f:0.6
+set G5F4 m3B50 f:0
+set G5F4 m3B54 f:0.8
+set G5F4 m3B58 f:0
+set G5F4 m3B5C f:1
+set G5F4 m3B60 f:0
+set G5F4 m3B64 f:-0.8
+set G5F4 m3B68 f:0
+set G5F4 m3B6C f:0.6
+block P28 P604_28
+block P28b P604_28_8
+set P28 m8 @P28b
+set Gnd m28 @P28
+block Pts Pts
+block Pt9 Pt9 2
+set Pts list @Pt9
+set Pts count 2
+set Pt9.0 x0 f:1
+set Pt9.0 y1 f:2
+set Pt9.0 z2 f:3
+set Pt9.1 x0 f:-1.5
+set Pt9.1 y0 f:0.25
+set Pt9.1 z1 f:4
+ret call2C1658 @Pts
+block BB80 O70BB80
+block BB80c BB80c
+block BB80cc BB80cc
+set BB80 m1C @BB80c
+set BB80c mC @BB80cc
+set BB80cc m4 1
+global 70BB80 @BB80
+block B960 O70B960
+global 70B960 @B960
+block O42C8 O7142C8
+global 7142C8 @O42C8
+block BC60 Raw
+global 70BC60 @BC60
+block BC28 Raw
+global 70BC28 @BC28
+block SP40 SoundP40
+set SP40 m84 1
+block SP4C Raw
+set Snd m40 @SP40
+set Snd m4C @SP4C
+block Fi Actor 2
+block FL Ptr 3
+set FL.0 p @Fi.0
+set FL.1 p @Fi.1
+set Game m3DBC0 @FL.0
+set Game m3DBC8 @Snd
+set Fi.0 m3D0 f:4
+set Fi.0 m3D4 f:0
+set Fi.0 m3D8 f:6
+set Fi.1 m3D0 f:2
+set Fi.1 m3D4 f:0.5
+set Fi.1 m3D8 f:-1
+"""
+
+
+def fissures(types='1 1', walks=1):
+    """The game's list answered for 0x005841A8 `walks` times (the two fissures, then the end), and the type checks."""
+    return FISSURE + 'ret call5841A8 %s\n' % ' '.join(['@FL.0 @FL.1 @Snd'] * walks) + 'ret actorType0 %s\n' % types
+
+
+# The request's actor as SlitChangeFirst wants it (kind 5, +0x32 10).
+LOAD = 'set Fi.0 m2E 5\nset Fi.0 m32 A\n'
+# UraOmoteOut's animation (0x00504D48's answer) for that actor: one of length 40, looping or not.
+SLITANIM = LOAD + """block SAs SlitAnims
+block SAL Ptr 1
+block SA SlitAnim
+block SAD SlitAnimData
+set SAs count 1
+set SAs list @SAL
+set SAL.0 p @SA
+set SA data @SAD
+set SAD m8 f:40
+"""
+# 0x00568068's sample: its scale and its matrix.
+SAMPLE = 'ret sample 3F800000 40000000 3F000000 3F800000 0 0 3F800000 0 3F800000 0 BF800000 0 0 3F800000 40400000\n'
+
+
+def fissure_out(setup='', actor='set Fi.0 m2E 4\n', params='0 @Fi.0'):
+    """Kind 14 entered at 0x62 with the actor Fi.0 at the request's +0x04 (of kind 4 unless `actor` says)."""
+    return into('62', fissures() + actor + setup, params=params)
+
+
+@test('link_stage_fissure_in', sources=SRC)
+def stage_fissure_in(c):
+    """0x003A5EA4 and 0x003A7A14 for UraOmoteIn (0x61), with 0x001E97D8 (0x0048B5D4, 0x00432E58), 0x0016CEA0, 0x002D48B4
+    and 0x002D4AA8. The enter: the fissure nearest Link (each of the two, an empty slot, one not of the type, equal,
+    NaN, none past 9999.9), the points turned half round (none, two), Link put 5.0 to either side by the +0x40 byte, the
+    slit image started (from each state) and placed along its axes, turned round by +0x5AC; the filter and the blend
+    (the +0x1C's +0x0C none, its +0x04 at or above the number). The frame: the slit image stepped (its first emitter's
+    +0x110 and +0x128 held to -1..1 and wrapped at 5, NaN; Sleep or not), [0x007142C8]'s +0x33E, the +0x604's +0x52A,
+    frames 0x1E, 0x46, 0x4B (0x00540304, 0x0058843C, the machine's +0xC0), 0x58, 0x5B and 0x5F, the end past 0x7D (the
+    slit image asleep or not, the part none, no, yes; the stick), and the sound."""
+    sm.run_case(c, '61', into('61', fissures()) + 'dump\n')
+    for label, setup in (('the second nearer', 'set Fi.0 m3D0 f:40\n'), ('equal', 'set Fi.1 m3D0 f:4\nset Fi.1 m3D4 f:0\nset Fi.1 m3D8 f:6\n'),
+                         ('NaN first', 'set Fi.0 m3D0 f:nan\n'), ('NaN second', 'set Fi.1 m3D4 f:nan\n'),
+                         ('one far', 'set Fi.0 m3D0 f:9999\nset Fi.1 m3D0 f:20000\n'),
+                         ('+0x40 set', 'set Player m5AC 1\n'), ('+0x5AC 2', 'set Player m5AC 2\n'),
+                         ('no points', 'set Pts count 0\n'), ('points negative', 'set Pts count FFFFFFFF\n'), ('no +0x0C', 'set BB80c mC 0\n'),
+                         ('+0x0C at 0', 'set BB80cc m4 0\n'), ('+0x0C high', 'set BB80cc m4 7FFFFFFF\n'),
+                         ('+0x0C negative', 'set BB80cc m4 FFFFFFFF\n'),
+                         ('+0x40 set, +0x0C at 1', 'set Player m5AC 1\nset BB80cc m4 1\n'),
+                         ('+0x40 set, +0x0C at 2', 'set Player m5AC 1\nset BB80cc m4 2\n'),
+                         ('the slit image fading in', 'slitcall S change 1\n'),
+                         ('the slit image active', 'slitcall S change 2\n'),
+                         ('the axis NaN', 'set G5F4 m58 f:nan\n'), ('the axis tilted', 'set G5F4 m54 f:0.6\nset G5F4 m58 f:0.8\n')):
+        sm.run_case(c, '61, %s' % label, into('61', fissures() + setup) + 'dump\n')
+    for label, types in (('the first not of the type', '0 1'), ('an empty slot', '1')):
+        setup = 'set FL.0 p 0\n' if label == 'an empty slot' else ''
+        sm.run_case(c, '61, %s' % label, into('61', fissures(types) + setup) + 'dump\n')
+    fault_case(c, '61, no fissure', into('61', FISSURE + 'ret call5841A8 @Snd\n') + 'dump\n', 0x003A6A10)
+    fault_case(c, '61, none of the type', into('61', fissures('0 0')) + 'dump\n', 0x003A6A10)
+    # one exactly 9999.9 away (Link at x 1.5: 1.5 + 9999.9 is a float, so the distance is 9999.9's own bits): not nearer
+    fault_case(c, '61, a fissure exactly 9999.9 away', into('61', fissures('1 0') + 'set Fi.0 m3D0 461C459A\n'
+                                                           'set Fi.0 m3D4 f:-0.5\nset Fi.0 m3D8 f:2.25\n') + 'dump\n',
+               0x003A6A10)
+    sm.run_case(c, '61, a fissure just inside 9999.9', into('61', fissures('1 0') + 'set Fi.0 m3D0 461C4599\n'
+                                                           'set Fi.0 m3D4 f:-0.5\nset Fi.0 m3D8 f:2.25\n') + 'dump\n')
+    sm.run_case(c, '61 from 0x58, fields set', into('58', fissures()) + 'set Buf k14mBB 1\nrequest M 61\nchange M\ndump\n')
+    # the frame
+    for f in ('0', '1', '1D', '1E', '45', '46', '4A', '4B', '57', '58', '5A', '5B', '5E', '5F', '60', '7D', '7E', '3E8'):
+        sm.run_case(c, '61, frame %s' % f, frame('61', '', fissures(), frames=f))
+        sm.run_case(c, '61, +0x40 set, frame %s' % f, frame('61', '', fissures() + 'set Player m5AC 1\n', frames=f))
+    for label, setup in (('busy', 'ret call540304 1\n'), ('0x0058843C', 'ret call58843C 1\n'),
+                         ('+0xC0', 'set M mC0 1\n'), ('+0xC0 negative', 'set M mC0 80\n'),
+                         ('+0xC0, 0x0058843C', 'set M mC0 1\nret call58843C 1\n')):
+        sm.run_case(c, '61, frame 4B, %s' % label, frame('61', setup, fissures(), frames='4B'))
+    for st in ('0', '1', '2', '3'):
+        for label, setup in (('the part says no', ''), ('the part says yes', 'ret call2FD11C 1\n'),
+                             ('yes, stick pushed', 'ret call2FD11C 1\nset Stick m118 3F000000\n')):
+            sm.run_case(c, '61, past 0x7D, the slit image in %s, %s' % (st, label),
+                        frame('61', 'slitcall S change %s\n' % st + setup, fissures(), frames='7E'))
+    sm.run_case(c, '61, no part', NOPART + fissures() + 'request M 61\nchange M\nset M frames 7E\nslitcall S change 0\n'
+                'ret call2FD11C 1\nframe M 61 0\ndump\n')
+    # the first emitter's +0x110 and +0x128: held to -1..1 (by their bits), moved and wrapped at 5
+    for a, b in (('0', '0'), ('1', '-1'), ('1.0000001', '-1.0000001'), ('-2', '3'), ('nan', '-nan'), ('inf', '-inf'),
+                 ('5', '-5'), ('0.0001', '-0.0001')):
+        for st in ('0', '2'):
+            sm.run_case(c, '61, emitter %s %s, slit image %s' % (a, b, st),
+                        frame('61', 'set Em.0 m110 f:%s\nset Em.0 m128 f:%s\nslitcall S change %s\n' % (a, b, st),
+                              fissures(), frames='3'))
+    sm.run_case(c, '61, several frames', into('61', fissures()) + ''.join(
+        'set M frames %X\nframe M 61 0\ndump\n' % f for f in (0x1E, 0x1F, 0x46, 0x4B, 0x58, 0x5B, 0x5F, 0x60, 0x7E)))
+    sm.run_case(c, '61, frame 5F, the record remade', frame('61', 'ret remade 04030201\n', fissures() + 'set Player m5AC 7\n',
+                                                             frames='5F'))
+    sm.run_case(c, '61, frame 46, +0x2C1E all set', frame('61', 'set B960 m2C1E FF\n', fissures(), frames='46'))
+    sm.run_case(c, '61, frame 7D, asleep, the part says yes',
+                frame('61', 'slitcall S change 0\nret call2FD11C 1\n', fissures(), frames='7D'))
+    sm.run_case(c, '61, frame 5F with the axes NaN', frame('61', 'set G5F4 m3B4C f:nan\nset G5F4 m3B68 f:-0\n', fissures(),
+                                                          frames='5F'))
+
+
+@test('link_stage_fissure_out', sources=SRC)
+def stage_fissure_out(c):
+    """0x003A5EA4 and 0x003A7A14 for UraOmoteOut (0x62), with 0x0016CEA0, 0x0013346C, 0x002D48B4, 0x002D4A7C,
+    0x002D4AA8, 0x00296090 and 0x004EAA8C. The enter: the request's actor (+0x04), the Player's +0x5C0 kept, the flag
+    0x161 (0x00584B94) and SlitChangeFirst loaded for an actor of kind 5 with +0x32 10 (each differing; no animations),
+    the slit image started at the +0x5F4's +0x3B40 along its axes, the +0x40 byte to 0x007128A8 and 0x004102BC. The
+    frame: the slit image stepped and placed until frame 10 or 45 (the actor's kind and room kind 5 to 8), the flag
+    0x3C4 at 0x14, the filter at 0x14, Active's [0x0070B960]; the animation from 0x78 (looping or not, forward and
+    backward, its ends; 0x0013346C's frame held or wrapped, NaN), the matrix taken into the fissure's frame, and at its
+    end the part asked, the flag 0x161 and the sound by the room's kind; without one, Active past 0xB4; +0xB8, +0xB9."""
+    sm.run_case(c, '62', fissure_out() + 'dump\n')
+    for label, actor in (('kind 5, +0x32 9', 'set Fi.0 m2E 5\nset Fi.0 m32 9\n'), ('kind 4', 'set Fi.0 m2E 4\nset Fi.0 m32 A\n'),
+                         ('kind 105 (its low byte 5)', SLITANIM + 'ret call504D48 @SAs\nset Fi.0 m2E 105\n'), ('kind 5, +0x32 10A', 'set Fi.0 m2E 5\nset Fi.0 m32 10A\n')):
+        sm.run_case(c, '62, %s' % label, fissure_out(actor=actor) + 'dump\n')
+    sm.run_case(c, '62, flag set', fissure_out('ret call584B94 1\n', LOAD) + 'dump\n')
+    fault_case(c, '62, no SlitChangeFirst', fissure_out(actor=LOAD) + 'dump\n', 0x003A7048)
+    fault_case(c, '62, no animations', fissure_out(SLITANIM + 'set SAs count 0\nret call504D48 @SAs\n') + 'dump\n', 0x003A706C)
+    for label, setup in (('one animation', SLITANIM + 'ret call504D48 @SAs\n'),
+                         ('two animations', SLITANIM + 'set SAs count 2\nret call504D48 @SAs\n'),
+                         ('+0x40 set', SLITANIM + 'ret call504D48 @SAs\nset Player m5AC 1\n'),
+                         ('+0x40 FF', SLITANIM + 'ret call504D48 @SAs\nset Player m5AC FF\n'),
+                         ('+0x5C0', SLITANIM + 'ret call504D48 @SAs\nset Player m5C0 12345678\n'),
+                         ('slit image active', SLITANIM + 'ret call504D48 @SAs\nslitcall S change 2\n'),
+                         ('slit image fading in', SLITANIM + 'ret call504D48 @SAs\nslitcall S change 1\n')):
+        sm.run_case(c, '62, %s' % label, fissure_out(setup) + 'dump\nbyte7128A8\n')
+    sm.run_case(c, '62 after 61, fields set', into('61', fissures()) + SLITANIM +
+                'ret call504D48 @SAs\nset Buf k14mB8 1\nset Buf k14mB9 1\nset Buf k14mB4 1\nset Buf k14mB0 3\n'
+                'set Buf k14mA8 f:2\nrequest M 62 0 @Fi.0\nchange M\n'
+                # the action's copy of the request: the 3DS holds the actor in its word at +0x04, ours in a field (FIX (A))
+                'set Buf p1 0\ndump\n')
+    # the frame, with no animation
+    for f in ('0', '4', '5', '6', 'A', 'B', '13', '14', '15', '16', '2D', '2E', '77', '78', 'B4', 'B5', '3E8'):
+        sm.run_case(c, '62, frame %s' % f, frame('62', '', fissures() + 'set Fi.0 m2E 4\n', params='0 @Fi.0', frames=f))
+    for kind in ('4', '5', '6', '7', '8', '9'):
+        for f in ('A', 'B', '2D'):
+            sm.run_case(c, '62, room %s, frame %s' % (kind, f),
+                        frame('62', '', fissures() + 'set Fi.0 m2E %s\nset Fi.0 m30 %s\n' % ('5', kind), params='0 @Fi.0',
+                              frames=f))
+    sm.run_case(c, '62, room 5 of kind 105, frame B', frame('62', '', fissures() + 'set Fi.0 m2E 105\nset Fi.0 m30 105\n',
+                                                          params='0 @Fi.0', frames='B'))
+    sm.run_case(c, '62, frame 14, +0x40 set, +0x0C at 2', frame('62', '', fissures() + 'set Fi.0 m2E 4\nset Player m5AC 1\n'
+                                                               'set BB80cc m4 2\n', params='0 @Fi.0', frames='14'))
+    sm.run_case(c, '62, frame 14, no +0x0C', frame('62', '', fissures() + 'set Fi.0 m2E 4\nset BB80c mC 0\n',
+                                                  params='0 @Fi.0', frames='14'))
+    for f in ('5', 'B4'):
+        sm.run_case(c, '62, slit image active, frame %s' % f,
+                    frame('62', 'slitcall S change 2\nret call2FD11C 1\n', fissures() + 'set Fi.0 m2E 4\n', params='0 @Fi.0',
+                          frames=f))
+    for st in ('0', '1', '2', '3'):
+        sm.run_case(c, '62, slit image %s, frame B5' % st,
+                    frame('62', 'slitcall S change %s\nret call2FD11C 1\n' % st, fissures() + 'set Fi.0 m2E 4\n',
+                          params='0 @Fi.0', frames='B5'))
+    for label, setup in (('+0xB8', 'set Buf k14mB8 1\n'), ('+0xB9', 'set Buf k14mB9 1\n'), ('the part says no', ''),
+                         ('no part', None)):
+        for kind in ('0', '1', '2', '16', '17', 'FF'):
+            if setup is None:
+                if kind != '0':
+                    continue
+                text = NOPART + fissures() + 'set Fi.0 m2E 4\nrequest M 62 0 @Fi.0\nchange M\nslitcall S change 2\n' \
+                    'set M frames B5\nret call2FD11C 1\nframe M 62 0\ndump\n'
+            else:
+                text = frame('62', 'slitcall S change 2\n' + setup + room(kind), fissures() + 'set Fi.0 m2E 4\n',
+                             params='0 @Fi.0', frames='B5')
+            sm.run_case(c, '62, slit image active past B4, %s, room %s' % (label, kind), text)
+    for kind in ('0', '1', '2', '4', '9', 'A', 'B', 'C', 'D', '12', '16', '17', '80', 'FF'):
+        sm.run_case(c, '62, the end, room %s' % kind,
+                    frame('62', 'slitcall S change 2\nret call2FD11C 1\n' + room(kind), fissures() + 'set Fi.0 m2E 4\n',
+                          params='0 @Fi.0', frames='B5'))
+    # the animation
+    anim = SLITANIM + 'ret call504D48 @SAs\n'
+    for f in ('77', '78', '79'):
+        sm.run_case(c, '62, animation, frame %s' % f, fissure_out(anim) + SAMPLE + 'set M frames %s\nframe M 62 0\ndump\n' % f)
+    for label, setup in (('at 38', 'set Buf k14mA0 f:38\n'), ('at 39', 'set Buf k14mA0 f:39\n'), ('at 39.5', 'set Buf k14mA0 f:39.5\n'),
+                         ('at 40', 'set Buf k14mA0 f:40\n'), ('past', 'set Buf k14mA0 f:41\n'),
+                         ('backward at 1', 'set Buf k14mA0 f:1\nset Buf k14mA8 f:-1\n'),
+                         ('backward at 0.5', 'set Buf k14mA0 f:0.5\nset Buf k14mA8 f:-1\n'),
+                         ('backward at 0', 'set Buf k14mA0 f:0\nset Buf k14mA8 f:-1\n'),
+                         ('backward at 2', 'set Buf k14mA0 f:2\nset Buf k14mA8 f:-1\n'),
+                         ('speed 0', 'set Buf k14mA8 f:0\n'), ('speed 0 at 40', 'set Buf k14mA0 f:40\nset Buf k14mA8 f:0\n'),
+                         ('speed NaN', 'set Buf k14mA8 f:nan\n'), ('frame NaN', 'set Buf k14mA0 f:nan\n'),
+                         ('loops at 39.5', 'set Buf k14mB4 1\nset Buf k14mA0 f:39.5\n'),
+                         ('loops at 39', 'set Buf k14mB4 1\nset Buf k14mA0 f:39\n'),
+                         ('loops backward at 0.5', 'set Buf k14mB4 1\nset Buf k14mA0 f:0.5\nset Buf k14mA8 f:-1\n'),
+                         ('loops backward at 1', 'set Buf k14mB4 1\nset Buf k14mA0 f:1\nset Buf k14mA8 f:-1\n'),
+                         ('loops, NaN', 'set Buf k14mB4 1\nset Buf k14mA0 f:nan\n'),
+                         ('loops, a looping sample', 'set Buf k14mB4 1\nset SAD m4 1\nset Buf k14mA0 f:-50\nset Buf k14mA8 f:-1\n'),
+                         ('a looping sample past', 'set SAD m4 1\nset Buf k14mA0 f:85\n'),
+                         ('loops past twice', 'set Buf k14mB4 1\nset Buf k14mA0 f:85\n'),
+                         ('loops past twice, a sample with bits 0 and 1', 'set SAD m4 3\nset Buf k14mB4 1\nset Buf k14mA0 f:85\n'),
+                         ('at -0, speed -0', 'set Buf k14mA0 f:-0\nset Buf k14mA8 f:-0\n'),
+                         ('loops below by more than a length', 'set Buf k14mB4 1\nset Buf k14mA0 f:-50\nset Buf k14mA8 f:-1\n'),
+                         ('a looping sample below', 'set SAD m4 3\nset Buf k14mB4 1\nset Buf k14mA0 f:-0.5\nset Buf k14mA8 f:-1\n'),
+                         ('a looping sample at -40', 'set SAD m4 1\nset Buf k14mB4 1\nset Buf k14mA0 f:-39\nset Buf k14mA8 f:-1\n'),
+                         ('a looping sample, NaN', 'set SAD m4 1\nset Buf k14mB4 1\nset Buf k14mA0 f:nan\n'),
+                         ('+0xB8', 'set Buf k14mB8 1\n'), ('+0xB9', 'set Buf k14mB9 1\n'),
+                         ('the end, the part says yes', 'set Buf k14mA0 f:39.5\nret call2FD11C 1\n'),
+                         ('the end, no part answer, then yes', 'set Buf k14mA0 f:39.5\n')):
+        sm.run_case(c, '62, animation %s' % label,
+                    fissure_out(anim) + setup + SAMPLE + 'set M frames 80\nframe M 62 0\ndump\n')
+    sm.run_case(c, '62, animation, a turned sample', fissure_out(anim) + 'ret sample 3F800000 40000000 3F000000 '
+                '3F000000 3F400000 BE800000 3F800000 BF400000 3F000000 3E800000 BF800000 3E800000 3F000000 3F400000 40400000\n'
+                'set M frames 80\nframe M 62 0\ndump\n')
+    sm.run_case(c, '62, animation, the axes', fissure_out(anim) + 'set G5F4 m3B40 f:1\nset G5F4 m3B44 f:2\n'
+                'set G5F4 m3B48 f:3\n' + SAMPLE + 'set M frames 80\nframe M 62 0\ndump\n')
+    sm.run_case(c, '62, animation, the axes not invertible', fissure_out(anim) + 'set G5F4 m3B58 f:0\nset G5F4 m3B5C f:0\n' +
+                SAMPLE + 'set M frames 80\nframe M 62 0\ndump\n')
+    sm.run_case(c, '62, animation, a sample NaN', fissure_out(anim) + 'ret sample 7FC00000 0 3F800000 3F800000\n'
+                'set M frames 80\nframe M 62 0\ndump\n')
+    sm.run_case(c, '62, animation played out', fissure_out(anim) + ''.join(
+        SAMPLE + 'set M frames %X\nframe M 62 0\ndump\n' % (0x78 + i) for i in range(0, 44, 3)))
+    sm.run_case(c, '62, animation, the end with the part', fissure_out(anim) + 'set Buf k14mA0 f:39.5\nret call2FD11C 1\n' +
+                SAMPLE + 'set M frames 80\nframe M 62 0\ndump\n' + SAMPLE + 'set M frames 81\nframe M 62 0\ndump\n')

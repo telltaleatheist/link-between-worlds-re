@@ -3997,8 +3997,8 @@ address	status	ported_where	reaching_tests	story	note
 002DA848	full	src/game/player/action_door.cpp albw::player::DoorAction::frame	link_door_open,link_door_move	ALBW-245	
 003A9BC8	full	src/game/player/action_stage.cpp albw::player::StageAction::StageAction	link_stage_enter	ALBW-252	
 003A9CAC	full	src/game/player/action_stage.cpp albw::player::StageAction::~StageAction	link_stage_enter,link_stage_leave	ALBW-252	a +0x61C machine with a logger (its +0x10) stops at 0x0010BEB4, as StateMgr's change does
-003A5EA4	partial	src/game/player/action_stage.cpp albw::player::StageAction::enter	link_stage_enter,link_stage_scroll,link_stage_stairs_out,link_stage_stairs_in	ALBW-252, ALBW-253	the head and the cases 0x58 to 0x60 and 0x63 to 0x66; 0x61 and 0x62 stop at their case's address (ALBW-254)
-003A7A14	partial	src/game/player/action_stage.cpp albw::player::StageAction::frame	link_stage_frame,link_stage_frame_others,link_stage_scroll,link_stage_stairs_out,link_stage_stairs_in	ALBW-252, ALBW-253	the head and the cases 0x58 to 0x60 and 0x63 to 0x66; 0x61 and 0x62 stop at their case's address (ALBW-254)
+003A5EA4	full	src/game/player/action_stage.cpp albw::player::StageAction::enter	link_stage_enter,link_stage_scroll,link_stage_stairs_out,link_stage_stairs_in,link_stage_fissure_in,link_stage_fissure_out	ALBW-252, ALBW-253, ALBW-254	the head and the cases 0x58 to 0x66
+003A7A14	full	src/game/player/action_stage.cpp albw::player::StageAction::frame	link_stage_frame,link_stage_frame_others,link_stage_scroll,link_stage_stairs_out,link_stage_stairs_in,link_stage_fissure_in,link_stage_fissure_out	ALBW-252, ALBW-253, ALBW-254	the head and the cases 0x58 to 0x66
 003A7730	full	src/game/player/action_stage.cpp albw::player::StageAction::slot18	link_stage_leave	ALBW-252	
 003A762C	full	src/game/player/action_stage.cpp albw::player::StageAction::walkToward	link_stage_frame,link_stage_frame_others,link_stage_scroll	ALBW-252	its second argument set is ZeldaScroll's, run by link_stage_scroll (ALBW-253)
 003A78A8	full	src/game/player/action_stage.cpp albw::player::StageAction::partLetsGo	link_stage_frame,link_stage_frame_others,link_stage_leave,link_stage_scroll	ALBW-252	
@@ -4048,3 +4048,14 @@ address	status	ported_where	reaching_tests	story	note
 003E5D60	full	src/game/sdk/pad_reader.cpp albw::clampSquare	startup_pad_read	ALBW-240	
 003D566C	full	src/game/sdk/pad_reader.h albw::PadReader::normalizeStick	startup_pad_read,startup_input_frame,startup_game_input	ALBW-240	
 003D49C4	full	src/game/sdk/pad_reader.cpp albw::StickClamp::normalize	startup_pad_read,startup_input_frame,startup_game_input	ALBW-240	a mode above 2 takes 0 where the original reads registers' leftovers (the set-up's mode is 0)
+0013346C	full	src/game/player/action_stage.cpp sampleAnim	link_stage_fissure_out	ALBW-254	decompiled by hand from the machine code; against the original in Unicorn through the Link harness
+0016CEA0	full	src/game/player/action_stage.cpp blendTo	link_stage_fissure_in,link_stage_fissure_out	ALBW-254	decompiled by hand from the machine code; against the original in Unicorn through the Link harness
+001E97D8	full	src/game/player/action_stage.cpp turnHalfRound	link_stage_fissure_in	ALBW-254	decompiled by hand from the machine code; against the original in Unicorn through the Link harness
+00296090	full	src/game/player/action_stage.cpp StageAction::frame (UraOmoteOut, inlined)	link_stage_fissure_out	ALBW-254	runs on into 0x00296098 (the host); decompiled by hand from the machine code; against the original in Unicorn through the Link harness
+002964A4	full	src/game/player/action_stage.cpp StageAction::frame (UraOmoteOut, inlined)	link_stage_fissure_out	ALBW-254	runs on into 0x002964B8 (the host); decompiled by hand from the machine code; against the original in Unicorn through the Link harness
+002D48B4	full	src/game/player/player_parts.cpp albw::player::SlitImage::start	link_stage_fissure_in,link_stage_fissure_out	ALBW-254	decompiled by hand from the machine code; against the original in Unicorn through the Link harness
+002D4A7C	full	src/game/player/player_parts.cpp albw::player::SlitImage::place	link_stage_fissure_out	ALBW-254	decompiled by hand from the machine code; against the original in Unicorn through the Link harness
+002D4AA8	full	src/game/player/player_parts.cpp albw::player::SlitImage::step	link_stage_fissure_in,link_stage_fissure_out	ALBW-254	decompiled by hand from the machine code; against the original in Unicorn through the Link harness
+00432E58	full	src/game/player/action_stage.cpp turnPoints	link_stage_fissure_in	ALBW-254	decompiled by hand from the machine code; against the original in Unicorn through the Link harness
+0048B5D4	full	src/game/engine/mtx_math.cpp albw::quat_from_axis_angle	link_stage_fissure_in	ALBW-254	decompiled by hand from the machine code; against the original in Unicorn through the Link harness
+004EAA8C	full	src/game/player/action_stage.cpp soundSide	link_stage_fissure_out	ALBW-254	decompiled by hand from the machine code; against the original in Unicorn through the Link harness

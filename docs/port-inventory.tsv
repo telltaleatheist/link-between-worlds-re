@@ -2234,7 +2234,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001329C4	92	honest	src/work8/lead/matched_1020/001329C4_replace_arity2.cpp	unknown	no evidence				layout		
 00132A20	2544	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::RenderSingleton, RenderSingleton::tail	startup_render_singleton				
 00133410	92	honest	src/work7/ds1/func_00133410.cpp	unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::destroy	-		layout		
-0013346C	164	unmatched		unknown	no evidence						
+0013346C	164	unmatched		unknown	no evidence	src/game/player/action_stage.cpp sampleAnim	link_stage_fissure_out				
 00133510	240	unmatched		enemies	callers: all 2 callers are enemies						
 00133600	400	unmatched		unknown	no evidence	src/game/graphics/bch_animation.cpp albw::display::BchAnimation::bind	startup_bch_animations,startup_bch_models,startup_bch_objects				
 00133790	224	unmatched		unknown	no evidence						
@@ -3136,7 +3136,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016C704	12	honest	src/work5/templater/gen/func_0016C704.cpp	unknown	no evidence	src/work5/templater/gen/func_0016C704.cpp (upstream source, built natively)	upstream_unknown_3		free		
 0016C710	672	unmatched		unknown	no evidence						
 0016C9B0	1264	unmatched		unknown	no evidence						
-0016CEA0	152	unmatched		player	callers: all 2 callers are player						
+0016CEA0	152	unmatched		player	callers: all 2 callers are player	src/game/player/action_stage.cpp blendTo	link_stage_fissure_in,link_stage_fissure_out				
 0016CF38	1092	unmatched		unknown	no evidence						
 0016D37C	256	unmatched		unknown	no evidence						
 0016D47C	1348	unmatched		unknown	no evidence						
@@ -5118,7 +5118,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E9020	76	honest	src/work8/lead/matched_1020/001E9020.cpp	unknown	no evidence				free		
 001E906C	44	honest	src/work7/ds7/hid/f3cmp70_c.cpp	unknown	no evidence	src/work7/ds7/hid/f3cmp70_c.cpp (upstream source, built natively)	upstream_player_1		free		
 001E9098	1856	unmatched		unknown	no evidence						
-001E97D8	260	unmatched		unknown	no evidence						
+001E97D8	260	unmatched		unknown	no evidence	src/game/player/action_stage.cpp turnHalfRound	link_stage_fissure_in				
 001E98DC	1380	unmatched		unknown	no evidence						
 001E9E40	2296	unmatched		unknown	no evidence						
 001EA738	564	unmatched		unknown	no evidence						
@@ -7689,14 +7689,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00295FA0	156	no_source		unknown	no evidence						
 0029603C	8	honest	src/work8/nm1/fh_0029603C.cpp	unknown	no evidence				layout		00296044
 00296044	76	honest	src/work8/lead/matched_1020/00296044.cpp	unknown	no evidence				layout		
-00296090	8	honest	src/work5/templater/gen/func_00296090.cpp	unknown	no evidence				layout		00296098
+00296090	8	honest	src/work5/templater/gen/func_00296090.cpp	unknown	no evidence	src/game/player/action_stage.cpp StageAction::frame (UraOmoteOut, inlined)	link_stage_fissure_out		layout		00296098
 00296098	28	honest	src/work7/gpt17/func_00296098.cpp	unknown	no evidence				free		
 002960B4	188	unmatched		unknown	no evidence	src/game/sound/music_machine2.cpp MusicMachine2::call002960B4	startup_sound_commands				
 00296170	32	honest	src/work7/gpt17/func_00296170.cpp	unknown	no evidence				free		
 00296190	576	unmatched		unknown	no evidence						
 002963D0	100	honest	src/work8/lead/matched_1020/002963D0.cpp	unknown	no evidence				layout		
 00296434	112	honest	src/work8/lead/matched_1020/00296434_replace_rauto_1211.cpp	unknown	no evidence	src/game/sound/music_machine2.cpp MusicMachine2::execute00296434	startup_sound_commands		layout		
-002964A4	20	honest	src/work7/gpt17/func_002964A4.cpp	unknown	no evidence				layout		002964B8
+002964A4	20	honest	src/work7/gpt17/func_002964A4.cpp	unknown	no evidence	src/game/player/action_stage.cpp StageAction::frame (UraOmoteOut, inlined)	link_stage_fissure_out		layout		002964B8
 002964B8	484	unmatched		unknown	no evidence						
 0029669C	232	unmatched		unknown	no evidence						
 00296784	8	honest	src/work5/templater/gen/func_00296784.cpp	unknown	no evidence	src/game/sound/music_machine2.cpp SoundSystem::markPlaying	startup_sound_commands		layout		0029678C
@@ -8767,9 +8767,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002D4818	4	honest	src/work7/ds7/hid_empty.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free		
 002D481C	76	honest	src/work7/ds3/func_002D481C.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8	src/game/player/player_parts.cpp albw::player::SlitImage::enterFadeIn	link_slit_image_states		layout		
 002D4868	76	honest	src/work7/ds3/func_002D4868.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8	src/game/player/player_parts.cpp albw::player::SlitImage::enterFadeOut	link_slit_image_states		layout		
-002D48B4	456	honest	src/work8/lead/matched_1020/002D48B4.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8				layout		
-002D4A7C	44	honest	src/work7/gpt25/best/func_002D4A7C.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8				layout		
-002D4AA8	392	unmatched		actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8						
+002D48B4	456	honest	src/work8/lead/matched_1020/002D48B4.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8	src/game/player/player_parts.cpp albw::player::SlitImage::start	link_stage_fissure_in,link_stage_fissure_out		layout		
+002D4A7C	44	honest	src/work7/gpt25/best/func_002D4A7C.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8	src/game/player/player_parts.cpp albw::player::SlitImage::place	link_stage_fissure_out		layout		
+002D4AA8	392	unmatched		actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8	src/game/player/player_parts.cpp albw::player::SlitImage::step	link_stage_fissure_in,link_stage_fissure_out				
 002D4C30	1772	unmatched		actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8	src/game/player/player_parts.cpp albw::player::SlitImage::SlitImage	link_slit_image				
 002D531C	4	honest	src/work7/ds7/hid_empty.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free		
 002D5320	48	honest	src/work7/gpt25/best/func_002D5320.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8	src/work7/gpt25/best/func_002D5320.cpp (upstream source, built natively)	upstream_player_2		free		
@@ -11778,12 +11778,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003A5C50	116	honest	src/work7/ds4/f_3A5C50.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E893C::update	link_slots_anim		layout		
 003A5CC4	56	honest	src/work7/gpt18/func_003A5CC4.cpp	unknown	no evidence				layout		
 003A5CFC	424	unmatched		unknown	no evidence	src/game/player/action_stage.cpp stairsNearLink, nearestStairs	link_stage_stairs_in				
-003A5EA4	6024	unmatched		player	string: SE_PL_FALL_FLOOR (1)						
+003A5EA4	6024	unmatched		player	string: SE_PL_FALL_FLOOR (1)	src/game/player/action_stage.cpp albw::player::StageAction::enter	link_stage_enter,link_stage_scroll,link_stage_stairs_out,link_stage_stairs_in,link_stage_fissure_in,link_stage_fissure_out				
 003A762C	260	unmatched		player	sandwich: 1 unlabelled between 003A5EA4 and 003A7730	src/game/player/action_stage.cpp albw::player::StageAction::walkToward	link_stage_frame,link_stage_frame_others,link_stage_scroll				
 003A7730	376	honest	src/work8/lead/matched_1020/003A7730.cpp	player	vtable: 2 labelled in its table(s) agree	src/game/player/action_stage.cpp albw::player::StageAction::slot18	link_stage_leave		layout		
 003A78A8	128	honest	src/work8/lead/matched_1020/003A78A8_replace_pragma1126.c	player	sandwich: 2 unlabelled between 003A7730 and 003A7A14	src/game/player/action_stage.cpp albw::player::StageAction::partLetsGo	link_stage_frame,link_stage_frame_others,link_stage_leave,link_stage_scroll		casts		
 003A7928	236	unmatched		player	sandwich: 2 unlabelled between 003A7730 and 003A7A14	src/game/player/action_stage.cpp albw::player::StageAction::stairWalk	link_stage_stairs_out				
-003A7A14	8628	unmatched		player	vtable: 1 labelled in its table(s) agree			104			
+003A7A14	8628	unmatched		player	vtable: 1 labelled in its table(s) agree	src/game/player/action_stage.cpp albw::player::StageAction::frame	link_stage_frame,link_stage_frame_others,link_stage_scroll,link_stage_stairs_out,link_stage_stairs_in,link_stage_fissure_in,link_stage_fissure_out	104			
 003A9BC8	228	honest	src/work8/lead/matched_1020/003A9BC8_replace_fheld_1128.cpp	unknown	no evidence	src/game/player/action_stage.cpp albw::player::StageAction::StageAction	link_stage_enter		layout		
 003A9CAC	440	honest	src/work8/lead/matched_1020/003A9CAC.cpp	unknown	no evidence	src/game/player/action_stage.cpp albw::player::StageAction::~StageAction	link_stage_enter,link_stage_leave		layout		
 003A9E64	332	unmatched		unknown	no evidence						
@@ -14560,7 +14560,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0043283C	32	honest	src/work8/opus_tiny/f43283C.cpp	unknown	no evidence				free		
 0043285C	1428	unmatched		unknown	no evidence						
 00432DF0	104	honest	src/work8/lead/matched_1020/00432DF0.cpp	unknown	no evidence				layout		
-00432E58	104	hack	src/work8/perm_local/imported/func_00432E58.c	unknown	no evidence				free		
+00432E58	104	hack	src/work8/perm_local/imported/func_00432E58.c	unknown	no evidence	src/game/player/action_stage.cpp turnPoints	link_stage_fissure_in		free		
 00432EC0	136	unmatched		unknown	no evidence						
 00432F48	44	honest	src/work7/gpt19/func_00432F48_nw.cpp	unknown	no evidence				free		
 00432F74	164	unmatched		unknown	no evidence						
@@ -16028,7 +16028,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048B2A8	136	no_source		unknown	no evidence						
 0048B330	588	unmatched		unknown	no evidence						
 0048B57C	88	unmatched		unknown	no evidence						
-0048B5D4	76	honest	src/work8/lead/matched_1020/0048B5D4_replace_pragma1126.c	unknown	no evidence				casts		
+0048B5D4	76	honest	src/work8/lead/matched_1020/0048B5D4_replace_pragma1126.c	unknown	no evidence	src/game/engine/mtx_math.cpp albw::quat_from_axis_angle	link_stage_fissure_in		casts		
 0048B620	96	unmatched		unknown	no evidence	src/game/engine/camera_math.cpp quat_multiply	leaf_ptr_quat_multiply				
 0048B680	192	unmatched		unknown	no evidence						
 0048B740	164	unmatched		unknown	no evidence						
@@ -17712,7 +17712,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EAA5C	12	honest	src/work7/gpt20/func_004EAA5C.cpp	unknown	no evidence				free		
 004EAA68	12	honest	src/work7/gpt20/func_004EAA68.cpp	unknown	no evidence				free		
 004EAA74	24	honest	src/work7/gpt20/func_004EAA74.cpp	unknown	no evidence				free		
-004EAA8C	12	honest	src/work7/gpt20/func_004EAA8C.cpp	unknown	no evidence				free		
+004EAA8C	12	honest	src/work7/gpt20/func_004EAA8C.cpp	unknown	no evidence	src/game/player/action_stage.cpp soundSide	link_stage_fissure_out		free		
 004EAA98	160	unmatched		player	string: SE_PL_JUMP_COMMON (2)	src/game/player/action_wait.cpp albw::player::jumpSound	link_wait_jump_sound, link_wait_jump				
 004EAB38	128	honest	src/work8/lead/matched_1020/004EAB38.cpp	unknown	no evidence				layout		
 004EABB8	104	honest	src/work7/ds6/func_004EABB8.cpp	unknown	no evidence				layout		
