@@ -5,16 +5,15 @@
 
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
+#include "platform/ctr/le_bytes.h"
 
 namespace sead {
 
 namespace {
 
 // The archive's fields, little-endian whatever the host's order.
-uint16_t le16(const uint8_t* p) { return uint16_t(p[0] | (p[1] << 8)); }
-uint32_t le32(const uint8_t* p) {
-    return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
-}
+using albw_ctr::le16;
+using albw_ctr::le32;
 
 // 0x00100858 (the C library's memcmp) against a four-letter magic, as 0x00493408 calls it.
 bool isMagic(const uint8_t* p, const char* magic) { return std::memcmp(p, magic, 4) == 0; }

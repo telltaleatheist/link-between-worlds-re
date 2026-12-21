@@ -13,6 +13,7 @@
 #include "../../src/platform/fs/save_store.h"
 #include "../../src/platform/system/streetpass_box.h"
 #include "../native/quiet_faults.h"
+#include "../../src/platform/ctr/le_bytes.h"
 
 namespace fs = std::filesystem;
 using namespace albw_system;
@@ -165,7 +166,7 @@ static void test_sp_refuse() {
           small.add_shadow_link(sample()) == AddStatus::Full && small.count() == 2, "a full box refuses another");
 }
 
-static uint32_t rd32(const uint8_t* p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24); }
+using albw_ctr::le32;
 static void wr64(uint8_t* p, uint64_t v) { for (int i = 0; i < 8; i++) p[i] = (uint8_t)(v >> (8 * i)); }
 
 static void test_sp_order() {
@@ -187,7 +188,7 @@ static void test_sp_order() {
     CHECK(box.read_message(ids[1], &m) && m.size() == kMessageSize, "read gives the whole message");
     size_t off = 0, sz = 0;
     CHECK(check_message(m.data(), m.size(), &off, &sz) && off == 0x70 && sz == 0x3C, "the game's parse takes it, body at +0x70, 0x3C bytes");
-    CHECK(m[0] == 0x60 && m[1] == 0x60 && rd32(&m[4]) == 0xCC && rd32(&m[8]) == 0x70 && rd32(&m[0xC]) == 0x3C, "magic 0x6060, total 0xCC, header 0x70, body 0x3C");
+    CHECK(m[0] == 0x60 && m[1] == 0x60 && le32(&m[4]) == 0xCC && le32(&m[8]) == 0x70 && le32(&m[0xC]) == 0x3C, "magic 0x6060, total 0xCC, header 0x70, body 0x3C");
     CHECK((m[0x70] & 0x1F) == 6, "and it is the second one added (6 hearts)");
     CHECK(check_body(&m[off], sz, true) == BodyCheck::Ok, "its body passes");
     // the read command in the wrapper's layout

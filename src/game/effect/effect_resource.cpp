@@ -13,6 +13,7 @@
 #include "game/sdk/gx.h"
 #include "game/sdk/gx_tiling.h"
 #include "game/sead/heap.h"
+#include "platform/ctr/le_bytes.h"
 
 namespace albw {
 namespace effect {
@@ -23,15 +24,8 @@ constexpr uint32_t kTextureKind = 0x101;     // 0x003F9534: what the memory hook
 constexpr uint32_t kPrimitiveKind = 0x102;   // 0x003F8BE0: and a primitive's buffer
 constexpr uint32_t kOne = 0x3F800000;        // 0x003F8BD4: 1.0f, the fill of a buffer the file does not have
 
-uint32_t le32(const uint8_t* p) {
-    return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
-}
-void putLe32(uint8_t* p, uint32_t v) {
-    p[0] = uint8_t(v);
-    p[1] = uint8_t(v >> 8);
-    p[2] = uint8_t(v >> 16);
-    p[3] = uint8_t(v >> 24);
-}
+using albw_ctr::le32;
+using albw_ctr::putLe32;
 
 // The file as the set-up reads it: places in it are offsets from its start, wrapping as the original's addresses do.
 // FIX (A): a read or write past its end, which the original makes in whatever follows the file, stops ours at the

@@ -16,6 +16,7 @@
 #include "game/sead/exp_heap.h"
 #include "game/sead/task_mgr.h"
 #include "sound_image.h"
+#include "../../src/platform/ctr/le_bytes.h"
 
 namespace objtest {
 
@@ -348,9 +349,7 @@ void holderStartLogged(EffectHolder* h) { gCalls->push_back("S" + hex(addr(h)));
 uint8_t* gFile = nullptr;   // the file 'efile' placed
 uint32_t gFileSize = 0;
 
-uint32_t le32(const uint8_t* p) {
-    return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
-}
+using albw_ctr::le32;
 
 void writePrimitive(BlockImage& image, const EffectPrimitive& p) {
     const BlockImage::Writer w = image.block(&p);

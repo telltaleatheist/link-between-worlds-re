@@ -3,10 +3,11 @@
 
 #include <algorithm>
 #include <cstring>
+#include "../ctr/le_bytes.h"
 
 namespace albw_assets {
 namespace {
-uint32_t le32(const uint8_t* p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+using albw_ctr::le32;
 bool in_range(uint64_t off, uint64_t len, uint64_t limit) { return off <= limit && len <= limit - off; }
 
 }  // namespace

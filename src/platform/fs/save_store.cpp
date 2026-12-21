@@ -16,6 +16,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include "../ctr/le_bytes.h"
 #endif
 
 namespace albw_fs {
@@ -52,12 +53,12 @@ uint32_t save_crc32(const uint8_t* d, size_t n) {
     return ~c;
 }
 
-static uint32_t rd32(const uint8_t* p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+using albw_ctr::le32;
 
 bool game_save_file_ok(const std::string& name, const uint8_t* d, size_t n) {
-    if (name == "SaveCommon.bin") return n == 0x200 && save_crc32(d, 0x1FC) == rd32(d + 0x1FC) && rd32(d) == 4;
+    if (name == "SaveCommon.bin") return n == 0x200 && save_crc32(d, 0x1FC) == le32(d + 0x1FC) && le32(d) == 4;
     if (name.size() == 10 && !name.compare(0, 5, "Save_") && !name.compare(6, 4, ".bin") && name[5] >= '0' && name[5] <= '2')
-        return n == 0x1604 && save_crc32(d, 0xDFC) == rd32(d + 0xDFC);
+        return n == 0x1604 && save_crc32(d, 0xDFC) == le32(d + 0xDFC);
     return true;
 }
 

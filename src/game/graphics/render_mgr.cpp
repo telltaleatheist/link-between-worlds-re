@@ -15,6 +15,7 @@
 #include "game/graphics/gx_allocator.h"
 #include "game/sdk/gx.h"
 #include "game/sead/heap.h"
+#include "platform/ctr/le_bytes.h"
 
 namespace albw {
 namespace display {
@@ -52,10 +53,8 @@ BchResource::~BchResource() {
 
 namespace {
 
-uint32_t le32(const uint8_t* p) {
-    return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
-}
-uint32_t le16(const uint8_t* p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8; }
+using albw_ctr::le32;
+using albw_ctr::le16;
 
 BchPlace hostPlace(uint8_t* p) {
     BchPlace place;
@@ -111,7 +110,7 @@ void BchResource::create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
         originalFaults(0x00234500, "contents ending before their animations' counts: read past them");
     const uint32_t modelCount = le16(contents + 4);
     const uint32_t skeletal = le16(contents + 0x64), material = le16(contents + 0x70);
-    const uint32_t animationCount = skeletal + material + le16(contents + 0x7C);
+    const uint32_t animationCount = skeletal + material + uint32_t(le16(contents + 0x7C));
     if (modelCount)
         models.allocBuffer(int32_t(modelCount), heap, 4);   // 0x0010B380
     if (animationCount)
@@ -156,7 +155,7 @@ void BchResource::bindModels() {
             originalFaults(0x0023443C, "a file whose prepare failed: its model count is read through null contents");
         if (le32(h3d->header + 0x20) < 6)   // FIX (A): contents too short to hold the count (docs/fixes.md)
             originalFaults(0x0023443C, "a file whose contents end before their model count: read past them");
-        if (i >= le16(contents + 4))
+        if (i >= uint32_t(le16(contents + 4)))
             return;
         const BchRef model = bchEntryAt(*h3d, 0, i, 0x0023439C);
         const BchPlace& read = sections[kBchCommandsRead];

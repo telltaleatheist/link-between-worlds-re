@@ -4,11 +4,12 @@
 #include <cstring>
 
 #include "bch_view.h"
+#include "../ctr/le_bytes.h"
 
 namespace albw_assets {
 namespace {
-uint32_t le32(const uint8_t* p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
-uint32_t le16(const uint8_t* p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
+using albw_ctr::le32;
+using albw_ctr::le16;
 float lef(const uint8_t* p) { uint32_t u = le32(p); float f; memcpy(&f, &u, 4); return f; }
 
 const uint32_t kMaxModels = 4096, kMaxMaterialsPerModel = 4096, kMaxMaterials = 65536, kMaxWrites = 1u << 20;

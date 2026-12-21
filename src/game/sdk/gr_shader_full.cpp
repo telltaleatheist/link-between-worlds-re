@@ -6,6 +6,7 @@
 #include "game/common/not_ported.h"
 #include "game/graphics/state_commands.h"
 #include "game/sdk/gr_shader.h"
+#include "platform/ctr/le_bytes.h"
 
 namespace nn {
 namespace gr {
@@ -14,10 +15,8 @@ namespace {
 
 using albw::originalFaults;
 
-uint32_t le32(const uint8_t* p) {
-    return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
-}
-uint16_t le16(const uint8_t* p) { return uint16_t(p[0] | p[1] << 8); }
+using albw_ctr::le32;
+using albw_ctr::le16;
 
 // A shift by a register as the ARM does it: by the register's low byte, 32 or more giving 0.
 uint32_t lsl(uint32_t v, uint32_t n) {

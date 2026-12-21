@@ -4,11 +4,12 @@
 #include <cstring>
 
 #include "bch_view.h"
+#include "../ctr/le_bytes.h"
 
 namespace albw_assets {
 namespace {
-uint32_t le32(const uint8_t* p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
-uint32_t le16(const uint8_t* p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
+using albw_ctr::le32;
+using albw_ctr::le16;
 float u2f(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }
 float lef(const uint8_t* p) { return u2f(le32(p)); }
 
@@ -120,7 +121,7 @@ bool scan_indices(const BchView& v, SubMesh* s) {
     const uint8_t* p = v.data() + s->index_offset;
     uint32_t mx = 0;
     for (uint32_t i = 0; i < s->index_count; i++) {
-        const uint32_t x = s->index_16bit ? le16(p + 2 * (size_t)i) : p[i];
+        const uint32_t x = s->index_16bit ? uint32_t(le16(p + 2 * (size_t)i)) : p[i];
         if (x > mx) mx = x;
     }
     s->max_index = mx;
@@ -363,7 +364,7 @@ bool read_index(const uint8_t* file, size_t file_size, const SubMesh& s, uint32_
     if (i >= s.index_count) return false;
     const uint64_t at = (uint64_t)s.index_offset + ((uint64_t)i << (s.index_16bit ? 1 : 0));
     if (at + (s.index_16bit ? 2 : 1) > file_size) return false;
-    *out = s.index_16bit ? le16(file + at) : file[at];
+    *out = s.index_16bit ? uint32_t(le16(file + at)) : file[at];
     return true;
 }
 

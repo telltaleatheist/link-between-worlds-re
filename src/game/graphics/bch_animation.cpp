@@ -3,14 +3,15 @@
 #include "game/common/not_ported.h"
 #include "game/graphics/bch_model.h"
 #include "game/sead/heap.h"
+#include "platform/ctr/le_bytes.h"
 
 namespace albw {
 namespace display {
 
 namespace {
 
-uint32_t le32(const uint8_t* p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24; }
-uint16_t le16(const uint8_t* p) { return uint16_t(p[0] | p[1] << 8); }
+using albw_ctr::le32;
+using albw_ctr::le16;
 
 BchRef plus(BchRef r, uint32_t off) { return {r.section, r.offset + off}; }
 

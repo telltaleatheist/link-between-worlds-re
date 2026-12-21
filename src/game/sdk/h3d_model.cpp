@@ -8,24 +8,17 @@
 #include "crt/game_sine.h"
 #include "game/common/not_ported.h"
 #include "game/engine/mtx_math.h"
+#include "platform/ctr/le_bytes.h"
 
 namespace albw {
 namespace display {
 
 namespace {
 
-uint32_t le32(const uint8_t* p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24; }
-uint16_t le16(const uint8_t* p) { return uint16_t(p[0] | p[1] << 8); }
-float f32(const uint8_t* p) {
-    const uint32_t w = le32(p);
-    float f;
-    std::memcpy(&f, &w, 4);
-    return f;
-}
-void floats(float* out, const uint8_t* p, uint32_t n) {
-    for (uint32_t i = 0; i < n; ++i)
-        out[i] = f32(p + 4 * i);
-}
+using albw_ctr::le32;
+using albw_ctr::le16;
+using albw_ctr::f32;
+using albw_ctr::floats;
 
 BchRef plus(BchRef r, uint32_t off) { return {r.section, r.offset + off}; }
 

@@ -1,6 +1,7 @@
 #include "streetpass_box.h"
 
 #include <cstring>
+#include "../ctr/le_bytes.h"
 
 namespace albw_system {
 
@@ -8,9 +9,9 @@ using albw_fs::SaveStatus;
 
 static const char* const kFileName = "StreetPass.bin";
 
-static uint32_t rd16(const uint8_t* p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8); }
-static uint32_t rd32(const uint8_t* p) { return rd16(p) | (rd16(p + 2) << 16); }
-static uint64_t rd64(const uint8_t* p) { return (uint64_t)rd32(p) | ((uint64_t)rd32(p + 4) << 32); }
+using albw_ctr::le16;
+using albw_ctr::le32;
+static uint64_t rd64(const uint8_t* p) { return (uint64_t)le32(p) | ((uint64_t)le32(p + 4) << 32); }
 static void wr16(uint8_t* p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 static void wr32(uint8_t* p, uint32_t v) { wr16(p, v & 0xFFFF); wr16(p + 2, v >> 16); }
 static void wr64(uint8_t* p, uint64_t v) { wr32(p, (uint32_t)v); wr32(p + 4, (uint32_t)(v >> 32)); }
@@ -45,7 +46,7 @@ bool name_ok(const std::u16string& name) {
 
 // 0x00560AB8: the packed word's ranges, the flag byte, the name.
 static BodyCheck check_fields(const uint8_t* b, bool filter_name) {
-    uint32_t w = rd32(b);
+    uint32_t w = le32(b);
     if (((w & 0x1F) - 3) >= 0x12) return BodyCheck::Invalid;                 // hearts 3 to 20
     uint32_t pa = (w >> 7) & 3, pb = (w >> 9) & 3, ma = (w >> 11) & 3, mb = (w >> 13) & 3;
     if (pa > 2 || pb > 2 || ma > 2 || mb > 2) return BodyCheck::Invalid;
@@ -58,7 +59,7 @@ static BodyCheck check_fields(const uint8_t* b, bool filter_name) {
     if (filter_name) {
         std::u16string name;
         for (size_t i = 0; i < kNameUnits; i++) {
-            char16_t c = (char16_t)rd16(b + 4 + 2 * i);
+            char16_t c = (char16_t)le16(b + 4 + 2 * i);
             if (c == 0) break;
             name.push_back(c);
         }
@@ -69,8 +70,8 @@ static BodyCheck check_fields(const uint8_t* b, bool filter_name) {
 
 BodyCheck check_body(const uint8_t* body, size_t n, bool filter_name) {
     if (!body || n != kBodySize) return BodyCheck::Invalid;
-    if (rd16(body + 0x34) != kBodyVersion) return BodyCheck::Invalid;
-    if (albw_fs::save_crc32(body, 0x38) != rd32(body + 0x38)) return BodyCheck::Invalid;   // 0x003E300C is the standard CRC-32
+    if (le16(body + 0x34) != kBodyVersion) return BodyCheck::Invalid;
+    if (albw_fs::save_crc32(body, 0x38) != le32(body + 0x38)) return BodyCheck::Invalid;   // 0x003E300C is the standard CRC-32
     return check_fields(body, filter_name);
 }
 
@@ -107,8 +108,8 @@ std::vector<uint8_t> build_message(const std::array<uint8_t, kBodySize>& body) {
 
 bool check_message(const uint8_t* buf, size_t n, size_t* body_offset, size_t* body_size) {
     if (!buf || n < kHeaderSize || n > 0x19000) return false;
-    if (rd16(buf) != kMessageMagic) return false;
-    uint32_t total = rd32(buf + 4), hdr = rd32(buf + 8), body = rd32(buf + 0xC);
+    if (le16(buf) != kMessageMagic) return false;
+    uint32_t total = le32(buf + 4), hdr = le32(buf + 8), body = le32(buf + 0xC);
     if (total > n) return false;
     if ((uint64_t)hdr + body + kFooterSize > total) return false;
     if (hdr < kHeaderSize) return false;
@@ -124,9 +125,9 @@ const char* StreetPassBox::file_name() { return kFileName; }
 bool StreetPassBox::saved_file_ok(const std::string& name, const uint8_t* d, size_t n) {
     if (name != kFileName) return true;
     if (n < 20 || memcmp(d, "SPB1", 4) != 0) return false;
-    uint32_t count = rd32(d + 4);
+    uint32_t count = le32(d + 4);
     if (count > kBoxCapacity || n != kSavedSize) return false;
-    if (albw_fs::save_crc32(d, n - 4) != rd32(d + n - 4)) return false;
+    if (albw_fs::save_crc32(d, n - 4) != le32(d + n - 4)) return false;
     for (uint32_t i = 0; i < count; i++)
         if (check_body(d + 16 + (size_t)i * (8 + kBodySize) + 8, kBodySize, false) != BodyCheck::Ok) return false;
     return true;
@@ -143,7 +144,7 @@ SaveStatus StreetPassBox::load(albw_fs::SaveStore* store) {
     next_id_ = 1;
     if (st == SaveStatus::Ok && saved_file_ok(kFileName, r.data.data(), r.data.size())) {
         const uint8_t* d = r.data.data();
-        uint32_t count = rd32(d + 4);
+        uint32_t count = le32(d + 4);
         next_id_ = rd64(d + 8);
         for (uint32_t i = 0; i < count; i++) {
             const uint8_t* p = d + 16 + (size_t)i * (8 + kBodySize);

@@ -8,16 +8,15 @@
 #include "game/graphics/viewport.h"
 #include "game/sdk/gr_texture.h"
 #include "crt/arm_float.h"
+#include "platform/ctr/le_bytes.h"
 
 namespace albw {
 namespace display {
 
 namespace {
 
-uint32_t le32(const uint8_t* p) {
-    return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
-}
-uint16_t le16(const uint8_t* p) { return uint16_t(p[0] | p[1] << 8); }
+using albw_ctr::le32;
+using albw_ctr::le16;
 
 constexpr uint32_t kBchMagic = 0x00484342;   // "BCH\0"
 
