@@ -17,9 +17,12 @@
 #include "../platform/audio/game_sound_library.h"
 #include "../platform/audio/mixer/mixer.h"
 #include "../platform/fs/code_bin.h"
+#include "../platform/fs/folders.h"
 #include "../platform/fs/rom_host.h"
 #include "../platform/fs/romfs.h"
 #include "../platform/input/game_input_library.h"
+#include "../platform/settings/settings.h"
+#include "../platform/system/console_settings.h"
 #include "../game/sead/heap.h"
 #include "../platform/clock/game_clock.h"
 #include "../platform/ctr/ctr_host.h"
@@ -36,7 +39,7 @@ void printHeap(const sead::Heap* heap, int depth) {
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
         std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return 1;
@@ -99,6 +102,27 @@ int main() {
     // The sound tables every sound needs (envelopes, decibel gains, pan curves) come from the same code.bin.
     if (!sound.setSequenceTablesFromCode(code.data(), code.size()))
         std::fprintf(stderr, "sound: the sound tables could not be read from code.bin; no sound will play\n");
+    // The game's nn::cfg: the console's settings from the [console] table of the player's settings file (read, never
+    // written), the defaults a US console gives where the file has none (console_settings.h). The file is in the
+    // folder --write-dir or ALBW_WRITE_DIR names, else the player's own folder (folders.h).
+    albw_system::ConsoleSettingsConfig consoleConfig;
+    {
+        albw_fs::Folders folders;
+        std::string whyFolders;
+        std::vector<std::string> problems;
+        if (albw_fs::resolve_folders(albw_fs::write_dir_from_args(argc, argv), &folders, &whyFolders, false)) {
+            albw_input::TomlDoc doc;
+            if (!albw_settings::load_settings_file(folders.settings_file, &doc, &problems))
+                problems.push_back("the settings file could not be read; the console's defaults are used");
+            consoleConfig = albw_system::console_config_from_doc(doc, &problems);
+        } else {
+            problems.push_back(whyFolders + "; the console's defaults are used");
+        }
+        for (const std::string& p : problems)
+            std::fprintf(stderr, "settings: %s\n", p.c_str());
+    }
+    albw_system::ConsoleSettings console(consoleConfig);
+    albw::setSystemSettings(&console);
     // The game's nn::hid: the gamepads and the keyboard (game_input_library.h).
     albw_input::GameInputLibrary input;
     albw::setInputLibrary(&input);

@@ -354,6 +354,30 @@ The root task's prepare calls 0x0014A6A4 on the engine singleton (0x00712468) wi
 4. It makes and starts the three game threads (0x0014A728, below), with the task's heap current.
 5. It makes the save data (0x004C3914, above).
 
+### What the game asks nn::cfg, and what the PC answers (ALBW-258)
+
+albw_native sets `albw::SystemSettings` to `albw_system::ConsoleSettings` (src/platform/system/console_settings.h)
+before the start-up, from the `[console]` table of the player's settings file: read and never written, in the folder
+`--write-dir` or `ALBW_WRITE_DIR` names, else the player's own (docs/folders.md); every key it lacks, a bad value and a
+file that isn't there take the defaults a US console gives this US copy (docs/config.md). A run of albw_native on the
+reference dump with no settings file, its eight answers logged once (the log not kept), asked in this order:
+
+| nn::cfg's call (ours) | asked from | the PC's answer |
+|---|---|---|
+| 0x003D25A0, the region (`region`) | 0x00297AD8 | 1, the Americas |
+| 0x003D239C, the language (`language`) | 0x00297AD8 | 1, English |
+| 0x003D2360, the country (`country`) | 0x00297AD8 | 49, the United States |
+| 0x003D2490, the simple address (`simpleAddress`) | 0x00297AD8 | the country and state codes (49, 0), nothing else |
+| 0x003D2410, the EULA (`eulaAgreed`) | 0x00297AD8 | accepted |
+| 0x003D252C, restriction bit 5 (`restrictionBit5`) | 0x00297AD8 | not set |
+| 0x003D23D8, the user name (`userName`) | 0x00297AD8 | "Link" |
+| 0x00108630, config block 0x50005 (`stereoCamera`) | 0x003E22D4, the stereo cameras' set-up | the eight floats of `stereo_camera` |
+
+The region must match the release whose code.bin the player has: this copy is the USA release (region 1); the
+European release is not supported yet. Past the eight, the start-up runs on to 0x0016CF38, the glass filter's set-up
+(ALBW-255), where it stops as not ported: the same place the start-up's tests stop (startup_root_prepare,
+startup_main_loop).
+
 ## The game threads (ALBW-137)
 
 0x0014A728 makes three threads in the root task's heap, starts each (0x0049BD40, or 0x0034B278 for GameCoin), and sets
