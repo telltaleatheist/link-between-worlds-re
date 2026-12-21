@@ -217,13 +217,7 @@ DisplayState::DisplayState(uint32_t address3ds) : Guarded(address3ds) {}
 DisplayState::~DisplayState() { notPorted(0x0049F410); }
 
 // 0x00600660
-uint32_t bankStart(uint32_t area) {
-    if (area == nn::gx::kAreaVramA)
-        return nn::gx::vramFlag() ? 0x1F180000u : 0x1F000000u;
-    if (area == nn::gx::kAreaVramB)
-        return nn::gx::vramFlag() ? 0x1F380000u : 0x1F300000u;
-    return 0;
-}
+uint32_t bankStart(uint32_t area) { return bankStartWithFlag(area, nn::gx::vramFlag()); }
 
 // 0x00499738
 FallbackHooks::FallbackHooks(sead::Heap* heap_) : heap(heap_) {

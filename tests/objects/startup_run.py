@@ -88,7 +88,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
         'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sead/controller_wrapper.cpp', 'src/game/sdk/input_library.cpp', 'src/game/sdk/pad_reader.cpp', 'src/game/sdk/system_settings.cpp', 'src/game/sdk/game_coin_library.cpp', 'src/game/sdk/save_fs.cpp',
         'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp', 'src/game/graphics/viewport.cpp',
-        'src/game/graphics/bch_file.cpp', 'src/game/graphics/bch_model.cpp', 'src/game/graphics/model_instance.cpp', 'src/game/graphics/model_animator.cpp', 'src/game/graphics/bch_animation.cpp', 'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/scene_env.cpp', 'src/game/graphics/asset_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp',
+        'src/game/graphics/bch_file.cpp', 'src/game/graphics/bch_model.cpp', 'src/game/graphics/model_instance.cpp', 'src/game/graphics/model_instance2.cpp', 'src/game/sdk/command_iterator.cpp', 'src/game/common/object_0070bb18.cpp', 'src/game/graphics/model_animator.cpp', 'src/game/graphics/bch_animation.cpp', 'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/scene_env.cpp', 'src/game/graphics/asset_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp',
         'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.cpp', 'src/game/crt/float_to_s64.cpp',
         'src/game/effect/effect_renderer.cpp', 'src/game/effect/effect_resource.cpp', 'src/game/sdk/gx_tiling.cpp', 'src/game/sdk/gr_vertex.cpp', 'src/game/sdk/gr_shader.cpp',
         'src/game/effect/effect_holder.cpp', 'src/game/sdk/rom_fs.cpp',
@@ -191,7 +191,7 @@ NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
               0x0049B968, 0x0049B9D0, 0x0049B800, 0x0049B88C, 0x0049B918, 0x0049B920,   # its base's slots (task_scene.cpp)
               0x00322460,   # the game's frame, the framework's slot +0x64 (app_framework.cpp)
               0x0049D304,   # a request's waiting holders (task_mgr.cpp)
-              0x002C1754, 0x002C3B70, 0x002C3DA4, 0x002335E0]   # model instances (model_instance.cpp)
+              0x002C3B70, 0x002C3DA4, 0x002335E0]   # model instances (model_instance.cpp)
 HOST_ENDIAN = 0x007166E0
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
 THREAD_CREATE, TASK_FIRST = 0x00104248, 0x0049E064   # nn::os's thread start; the part that makes the first task
@@ -637,6 +637,8 @@ class _Original:
         # color with the words beside it (0x005AB0E0): stores only
         self.call(0x005C4138, [])
         self.call(0x005AB0E0, [])
+        # The attribute buffers' base (0x005A3960: 0x007149BC from VRAM bank A's start, the VRAM flag still 0)
+        self.call(0x005A3960, [])
         self.answers = answers
         self.calls, self.skipped, self.tick = [], [], 0
         self.created, self.bl = 0, ''

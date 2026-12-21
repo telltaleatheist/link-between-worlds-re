@@ -171,6 +171,12 @@ public:
     void drawList4(int32_t on);                  // 0x004CF118: slot 5, its fifth; bit 5
     // 0x0070BB68: the shadow slots' mode for every instance, the argument's when below 0 (-1 at the start).
     static int32_t sShadowMode;
+    // 0x004CE804: the material states numbered `number` (kept at +0x15C; nothing done when it is already, unless
+    // `force`). With the model's own states (+0x160 bit 30), the model's set of that number (+0x08), else one with
+    // none, else the other of the two by +0x100, is given it, its states' +0x20 set to the number plus each material's
+    // parameters' +0x54 (0 with `zero`), and made the model's current set and the instance's states. Otherwise the
+    // instance's states are given the same +0x20 and bit 8 of their flags.
+    void setStateNumber(uint32_t number, int32_t zero, int32_t force);
     // 0x00584CA8: the place of word `word` past +0x24 of material `material`'s state.
     uint32_t* stateWord(int32_t material, int32_t word);
 

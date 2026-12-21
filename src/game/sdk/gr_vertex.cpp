@@ -1,7 +1,11 @@
 // The 3DS SDK's vertex attribute object (gr_vertex.h), decompiled by hand.
 #include "game/sdk/gr_vertex.h"
 
+#include <cstring>
+
 #include "game/common/not_ported.h"
+#include "game/graphics/display.h"
+#include "game/sdk/gx.h"
 
 namespace nn {
 namespace gr {
@@ -13,6 +17,28 @@ constexpr uint32_t kTypeBytes[16] = {1, 1, 2, 4, 2, 2, 4, 8, 3, 3, 6, 12, 4, 4, 
 
 // The byte at +0x154 + `reg`: the enabled flag of a register below 12, and a byte further into the object for any other.
 uint8_t& enabledFlag(Vertex& v, uint8_t reg) { return reinterpret_cast<uint8_t*>(&v)[0x154 + reg]; }
+
+// An ARM shift left by a register: 0 for an amount of 32 or more (its low byte).
+uint32_t lslReg(uint32_t v, uint32_t amount) {
+    amount &= 0xFF;
+    return amount >= 32 ? 0 : v << amount;
+}
+
+// The 24-bit float 0x00113388 makes of a float (inlined for each value): a sign, 7 bits of exponent less 64 and 16
+// of mantissa. Zero (either sign) keeps its sign with exponent 0 and the mantissa's top bits; an exponent under 64 is
+// a signed zero. One over 191 runs into the sign bit, as the original's OR does.
+uint32_t float24(const float* f) {
+    uint32_t b;
+    std::memcpy(&b, f, 4);
+    const uint32_t sign = b >> 31;
+    uint32_t e = 0;
+    if (b & 0x7FFFFFFF) {
+        e = ((b << 1) >> 24) - 0x40;
+        if (int32_t(e) < 0)
+            return sign << 23;
+    }
+    return ((b << 9) >> 16) | (e << 16) | (sign << 23);
+}
 
 }  // namespace
 
@@ -75,6 +101,109 @@ void Vertex::disable(uint8_t reg) {
             return;
         }
     }
+}
+
+// 0x00113388. The original keeps its places in the output as byte offsets: the permutation word of attribute n is
+// out[4 + 2 * (n / 8)] and its format word out[10 + n / 8], for any n (past eight attributes these are words of the
+// list after the first two).
+uint32_t* Vertex::makeEnableCommands(uint32_t* out) const {
+    const uint32_t base = attributeBase();   // 0x007149BC
+    out[1] = 0x000B02B9;
+    out[3] = 0x00010242;
+    out[4] = 0;
+    out[5] = 0x000F02BB;
+    out[6] = 0;
+    out[7] = 0x000F02BC;
+    out[8] = base;
+    out[10] = 0;   // out[11] is only added to: it keeps what the buffer held
+    uint32_t* w = out + 12;
+    uint32_t n = 0;        // attributes so far
+    uint32_t used = 0;     // load arrays with an address
+    for (const LoadArray& a : arrays) {
+        if (a.address == 0)
+            continue;
+        ++used;
+        uint32_t cfg[2] = {0, 0};
+        uint32_t bytes = 0, align = 1, elements = 0;
+        for (uint32_t k = 0; k < 12; ++k) {
+            switch (uint32_t(a.types[k]) - 2) {
+            case 0: case 4: case 8: case 12:   // types 2, 6, 10, 14: halfwords
+                bytes = (bytes + 1) & ~1u;
+                if (int32_t(align) < 2)
+                    align = 2;
+                break;
+            case 1: case 5: case 9: case 13:   // types 3, 7, 11, 15: words
+                bytes = (bytes + 3) & ~3u;
+                if (int32_t(align) < 4)
+                    align = 4;
+                break;
+            default:
+                break;
+            }
+            const uint32_t size = a.bytes[k];
+            if (size == 0)
+                break;
+            bytes += size;
+            const uint32_t shift = 4 * (k % 8);
+            if (a.regs[k] < 0) {   // padding: 0xB + its words
+                cfg[k / 8] |= (0xB + (size >> 2)) << shift;
+            } else {
+                cfg[k / 8] |= n << shift;
+                const uint32_t at = 4 * (n % 8);
+                out[10 + n / 8] |= uint32_t(a.types[k]) << at;
+                uint32_t& perm = out[4 + 2 * (n / 8)];
+                perm &= ~(0xFu << at);
+                perm |= uint32_t(a.regs[k]) << at;
+                ++n;
+            }
+            ++elements;
+        }
+        bytes += align;
+        const uint32_t stride = (bytes - 1) & ~(align - 1);
+        *w++ = a.address - (base << 3);
+        *w++ = cfg[0];
+        *w++ = (stride << 16) | (elements << 28) | cfg[1];
+    }
+    out[9] = (((3 * used) << 20) + 0x200000) | 0x800F0200;
+    if (used & 1)
+        *w++ = 0;
+    for (int32_t r = 11; r >= 0; --r) {
+        const ConstAttribute& c = consts[r];
+        if (!c.set)
+            continue;
+        *w++ = n;
+        *w++ = 0x803F0232;
+        const uint32_t x = float24(&c.values[0]), y = float24(&c.values[1]);
+        const uint32_t z = float24(&c.values[2]), v = float24(&c.values[3]);
+        *w++ = (v << 8) | ((z << 8) >> 24);
+        *w++ = ((z << 16) & 0xFFFF0000u) | ((y >> 8) & 0xFFFF);
+        *w++ = (x & 0x00FFFFFF) | (y << 24);
+        *w++ = 0;
+        const uint32_t at = 4 * (n % 8);
+        uint32_t& perm = out[4 + 2 * (n / 8)];
+        perm = (perm & ~(0xFu << at)) | (uint32_t(r) << at);
+        out[11] |= lslReg(1, n + 16);
+        ++n;
+    }
+    out[0] = (n - 1) | 0xA0000000;
+    out[2] = n - 1;
+    out[11] |= (n - 1) << 28;
+    return w;
+}
+
+// 0x005A3960, computed where 0x007149BC is read.
+uint32_t attributeBase() {
+    return nn::gx::virtualToPhysical(albw::display::bankStartWithFlag(nn::gx::kAreaVramA, 0)) >> 3;   // 0x001139F8
+}
+
+// 0x001132E8
+uint32_t* makeDrawCommands(uint32_t* out, const IndexStream& s) {
+    const uint32_t words[18] = {1,       0x000F025F, (s.bytes ? 0 : 0x80000000u) | (s.address - (attributeBase() << 3)),
+                                0x000F0227, s.count, 0x000F0228, 0, 0x00010245, 1, 0x000F022F, 1, 0x00010245,
+                                1,       0x000F0231, 0, 0x0008025E, 0, 0x0008025E};
+    for (int i = 0; i < 18; ++i)
+        out[i] = words[i];
+    return out + 18;
 }
 
 }  // namespace gr

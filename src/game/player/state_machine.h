@@ -17,6 +17,7 @@
 #include <variant>
 
 #include "game/common/object_00709df8.h"
+#include "game/common/object_0070bb18.h"
 #include "game/graphics/render_mgr.h"
 #include "game/player/action_door.h"
 #include "game/player/action_items.h"
@@ -170,17 +171,8 @@ struct SoundArgs688F58 {
     uint8_t bytes[0x50] = {};
 };
 
-// The object at [0x0070BB18], the byte kind 0's Landing sets.
-struct Object70BB18Entry {
-    void* m20 = nullptr;   // +0x20: StageIn gives each of these and +0x24 Link's place (0x003879AC)
-    void* m24 = nullptr;   // +0x24
-};
-struct Object70BB18 {
-    int32_t m90 = 0;                     // +0x90: the entries at +0x98
-    Object70BB18Entry** m98 = nullptr;   // +0x98
-    uint8_t mFA9 = 0;   // +0xFA9: the Out stairs set it each frame
-    uint8_t mFAA = 0;   // +0xFAA
-};
+using albw::Object70BB18;
+using albw::Object70BB18Entry;
 
 // The object at [0x00712450]: 15 entries at +0x10, each told about the start of StageIn and StageOut (0x0014A204).
 struct Object712450Entry {

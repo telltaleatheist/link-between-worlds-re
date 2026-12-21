@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "game/graphics/gpu_memory.h"
+#include "game/sdk/gx.h"
 #include "game/sead/critical_section.h"
 #include "game/sead/disposer.h"
 #include "game/sead/framework.h"
@@ -171,6 +172,12 @@ public:
 
 // 0x00600660: a VRAM bank's first address (as its start-up placed it), 0 for any other area.
 uint32_t bankStart(uint32_t area);
+// 0x00600660's answer with the VRAM flag (0x00715919) given as `flag`.
+constexpr uint32_t bankStartWithFlag(uint32_t area, int8_t flag) {
+    return area == nn::gx::kAreaVramA ? (flag ? 0x1F180000u : 0x1F000000u)
+         : area == nn::gx::kAreaVramB ? (flag ? 0x1F380000u : 0x1F300000u)
+                                      : 0;
+}
 
 // 0x0049AD24: the block callback the game sets: the framework's slot +0x8C, not ported.
 void blockCallback(uint32_t blockId);

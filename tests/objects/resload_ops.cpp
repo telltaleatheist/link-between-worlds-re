@@ -20,6 +20,7 @@
 #include "game/sead/file_device.h"
 #include "game/sead/heap.h"
 #include "game/common/actors.h"
+#include "game/common/object_0070bb18.h"
 #include "game/common/not_ported.h"
 #include "game/common/world_objects.h"
 #include "game/sead/resource_mgr.h"
@@ -573,13 +574,13 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
     std::stringstream in(text);
     std::string op;
     in >> op;
-    static const char* const kOps[] = {"lres", "lslot", "lcnt", "lmax", "lsh", "lcur", "lrec", "lzdev", "lany",
+    static const char* const kOps[] = {"lres", "lslot", "lcnt", "lmax", "lsh", "lcur", "lch", "lrec", "lzdev", "lany",
                                        "lload", "lfind", "ldev", "lbuf", "lread", "lmount", "ldefault", "fload",
                                        "lnew", "ldel", "lidx", "ldrive", "lnodrive", "lfill", "lhold", "lrel",
                                        "lfrom", "cex", "cfind", "cavail", "cperm", "copen", "chd", "csize", "cread", "ctry",
                                        "cclose", "cdrop", "cload", "rq", "bfile", "bflag", "bpoke", "bcreate", "bsetup",
                                        "bfull", "bmodels", "brel", "bmgr", "bfall", "bmap", "minst", "mshow", "mattach", "mword",
-                                       "mworld", "mmode", "mslot", "mclaim", "mfree", "mflags", "mattflag", "mlist", "mdel", "mtake", "mnomesh", "mcount", "mtwin"};
+                                       "mworld", "mmode", "mslot", "mclaim", "mfree", "mflags", "mattflag", "mlist", "mdel", "mtake", "mnomesh", "mcount", "mtwin", "mbb18"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -629,6 +630,10 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
             slot.heap = words[1] == "r" ? root->slots[0].heap : nullptr;
         }
         answer = slots();
+        return true;
+    }
+    if (op == "lch") {
+        root->currentHeap = words[0] == "r" ? root->slots[0].heap : nullptr;
         return true;
     }
     if (op == "lcur") {
@@ -842,6 +847,16 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
         world.m3DBE0 = 0x1234;
         worldObject() = &object;
         albw::Object00706E20::sInstance = x(0) ? &world : nullptr;
+        return true;
+    }
+    if (op == "mbb18") {   // the object at 0x0070BB18 as startup_resload.py's 'mbb18' says
+        static albw::Object70BB18 object;
+        static albw::Object70BB18PartF74 part;
+        static albw::Object70BB18PartF74Part14 part14;
+        part14.m04 = uint16_t(x(1));
+        part.m14 = x(0) >= 3 ? &part14 : nullptr;
+        object.mF74 = x(0) >= 2 ? &part : nullptr;
+        albw::Object70BB18::sInstance = x(0) ? &object : nullptr;
         return true;
     }
     if (op == "mmode") {

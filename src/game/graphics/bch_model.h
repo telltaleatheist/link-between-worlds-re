@@ -65,6 +65,8 @@ public:
     float boxMax[3];                   // +0xEC
     uint32_t commandListCount = 0;     // +0xF8
     BchWordFrom* commandLists = nullptr;   // +0xFC: each material's parameters' +0xD0 (its command list)
+    // +0x100: first written by 0x004CE804; the constructor leaves it as the heap had it
+    uint8_t m100 = 0;
 };
 
 }  // namespace display

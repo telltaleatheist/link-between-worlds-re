@@ -45,6 +45,9 @@
 #include "../../src/game/graphics/render_cameras.h"
 #include "../../src/game/graphics/state_commands.h"
 #include "../../src/game/sdk/gr_vertex.h"
+#include "../../src/game/sdk/gx.h"
+#include "../../src/game/sdk/command_iterator.h"
+#include "../../src/game/graphics/model_instance2.h"
 
 using namespace albw;
 
@@ -402,6 +405,77 @@ static std::map<std::string, std::function<void(Call&)>> table() {
         std::memcpy(&v, c.p(0), sizeof v);
         v.disable(uint8_t(c.i[1]));
         std::memcpy(c.p(0), &v, sizeof v);
+    };
+    // The vertex and draw commands written over the output buffer as it was (0x00113388 leaves a word of it as it
+    // was), r3 the VRAM flag the attribute base is computed with; r0 the end as an offset in bytes.
+    t["gr_enable_commands"] = [](Call& c) {
+        nn::gr::Vertex v;
+        std::memcpy(&v, c.p(0), sizeof v);
+        std::vector<uint32_t> words(c.b[1].size() / 4);
+        std::memcpy(words.data(), c.p(1), words.size() * 4);
+        nn::gx::sVramFlag = int8_t(c.i[3]);
+        const uint32_t* end = v.makeEnableCommands(words.data());
+        nn::gx::sVramFlag = 0;
+        std::memcpy(c.p(1), words.data(), words.size() * 4);
+        c.r[0] = uint32_t(end - words.data()) * 4;
+    };
+    t["gr_draw_commands"] = [](Call& c) {
+        nn::gr::IndexStream s;
+        std::memcpy(&s.address, c.p(1), 4);
+        std::memcpy(&s.count, c.p(1) + 4, 4);
+        s.bytes = c.b[1][8];
+        std::vector<uint32_t> words(c.b[0].size() / 4);
+        std::memcpy(words.data(), c.p(0), words.size() * 4);
+        nn::gx::sVramFlag = int8_t(c.i[3]);
+        const uint32_t* end = nn::gr::makeDrawCommands(words.data(), s);
+        nn::gx::sVramFlag = 0;
+        std::memcpy(c.p(0), words.data(), words.size() * 4);
+        c.r[0] = uint32_t(end - words.data()) * 4;
+    };
+    // The iterator (buffer 1, 0x1C bytes) over the words of buffer 0, which the original has at the test heap's start:
+    // its pointer words are that heap's addresses, read here as places in buffer 0 and written back as addresses.
+    t["command_next"] = [](Call& c) {
+        const uint8_t* const b = c.p(1);
+        auto word = [&](int at) { uint32_t w; std::memcpy(&w, b + at, 4); return w; };
+        const uint32_t* const words = reinterpret_cast<const uint32_t*>(c.p(0));
+        auto place = [&](uint32_t a) { return words + (a - kLeafHeap) / 4; };
+        auto address = [&](const uint32_t* p) { return p ? kLeafHeap + uint32_t(p - words) * 4 : 0u; };
+        albw::display::CommandIterator it;
+        it.base = place(word(0));
+        it.count = word(4);
+        it.cur = place(word(8));
+        it.next();
+        uint8_t* const o = c.p(1);
+        auto put = [&](int at, uint32_t w) { std::memcpy(o + at, &w, 4); };
+        o[0x0C] = it.valid;
+        if (!it.valid)
+            return;
+        put(8, address(it.cur));
+        o[0x0D] = it.mask;
+        o[0x0E] = it.extra;
+        o[0x0F] = it.consecutive;
+        std::memcpy(o + 0x10, &it.reg, 2);
+        put(0x14, address(it.param));
+        put(0x18, address(it.extraParams));
+    };
+    // 0x00432EC0 on the object in buffer 0, its three places r1 to r3 and its two stack arguments (the count and the
+    // limit) the first two words of buffer 1.
+    t["three_arrays"] = [](Call& c) {
+        albw::display::ThreeArrays<uint32_t> t3;
+        for (int i = 0; i < 3; ++i) {
+            std::memcpy(&t3.a[i].num, c.p(0) + 12 * i, 4);
+            std::memcpy(&t3.a[i].max, c.p(0) + 12 * i + 4, 4);
+            std::memcpy(&t3.a[i].data, c.p(0) + 12 * i + 8, 4);
+        }
+        uint32_t count, limit;
+        std::memcpy(&count, c.p(1), 4);
+        std::memcpy(&limit, c.p(1) + 4, 4);
+        albw::display::setUpThreeArrays<uint32_t>(t3, c.i[1], c.i[2], c.i[3], int32_t(count), limit);
+        for (int i = 0; i < 3; ++i) {
+            std::memcpy(c.p(0) + 12 * i, &t3.a[i].num, 4);
+            std::memcpy(c.p(0) + 12 * i + 4, &t3.a[i].max, 4);
+            std::memcpy(c.p(0) + 12 * i + 8, &t3.a[i].data, 4);
+        }
     };
     t["game_sin_cos"] = [](Call& c) { albw_crt::game_sin_cos(c.F(0), c.P(0), c.P(1)); };
     link_buttons::add<Call>(t, g_sincos);   // the Link button and gauge checks, button_<name>

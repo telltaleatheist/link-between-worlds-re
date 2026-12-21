@@ -36,8 +36,8 @@ A class is put together from:
   `ExpHeap`, 0x006F7584, at +0x04 to +0x0C); what they stand for is not checked.
 - **sead's own type information.** sead classes declare `SEAD_RTTI`. Each such class has a `checkDerivedRuntimeTypeInfo`
   virtual (for example 0x0057E708) whose code compares against the static type objects of the class and of each of its
-  ancestors, so it also gives the hierarchy. It is game behavior and is ported as sead wrote it, in plain C++ (static type
-  objects with parent links), not with C++'s `dynamic_cast`.
+  ancestors, so it also gives the hierarchy. Ours keeps the hierarchy the original's and asks C++'s `dynamic_cast` at
+  the call site; the check gets no function of its own (0x00543D14, type 2's model instances: docs/bch.md, "Type 2").
 - **The allocation.** `mov r0, #size; bl operator new` gives the 3DS size (`0x004B4914`: `mov r0, #0xC`).
 - **Upstream's sources.** Their names, and their padded structs as evidence of offsets and types. They are never copied as
   a layout: they are byte offsets on the 3DS.

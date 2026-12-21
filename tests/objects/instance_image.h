@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <vector>
 
@@ -16,6 +17,7 @@
 #include "block_image.h"
 #include "game/graphics/holder_2330f8.h"
 #include "game/graphics/model_instance.h"
+#include "game/graphics/model_instance2.h"
 #include "game/graphics/render_singleton.h"
 #include "game/sead/heap.h"
 
@@ -30,6 +32,10 @@ struct InstanceBefore {
     uint32_t holderCount2[2] = {};
     bool builtStates = true;     // the call builds the states and the skeleton (neither given nor shared)
     bool builtSkeleton = true;
+    // for a type 2 instance (0x002C1294, 0x004CE804): the model's two sets' numbers (+0x08), and each material's
+    // parameters' +0xC4, whose 0.0 it makes -3.0
+    int32_t unitNumbers[2] = {};
+    std::vector<uint32_t> c4;
 
     static InstanceBefore take(const albw::display::BchModel* m) {
         using namespace albw::display;
@@ -43,7 +49,33 @@ struct InstanceBefore {
         if (const Holder2330F8* h = Holder2330F8::sInstance)
             for (int i = 0; i < 2; ++i)
                 b.holderCount2[i] = h->halves[i].count2;
+        if (m) {
+            for (int k = 0; k < 2; ++k)
+                b.unitNumbers[k] = m->units[k].m08;
+            const uint8_t* const rec = bchBytes(*m->h3d, m->model, 0x3A, 0);
+            for (uint32_t i = 0; i < uint32_t(rec[0x38] | rec[0x39] << 8); ++i) {
+                uint32_t w = 0;
+                if (const uint8_t* p = materialC4(*m, i, nullptr))
+                    std::memcpy(&w, p, 4);
+                b.c4.push_back(w);
+            }
+        }
         return b;
+    }
+
+    // Material `i`'s parameters' +0xC4 in the model's file (null when it has none), and its 3DS address.
+    static uint8_t* materialC4(const albw::display::BchModel& m, uint32_t i, uint32_t* at3ds) {
+        using namespace albw::display;
+        const H3dResource& h = *m.h3d;
+        const BchRef mat = h3dMaterialAt(h, m.model, i, 0);
+        if (!bchIsSet(h, mat, 0))
+            return nullptr;
+        const BchTarget t = bchTarget(h, mat, 0);
+        if (t.room < 0xC8)
+            return nullptr;
+        if (at3ds)
+            *at3ds = t.file->sections[t.place].address3ds + t.ref.offset + 0xC4;
+        return t.host + 0xC4;
     }
 };
 
@@ -88,7 +120,11 @@ inline void writeMeshDraw(BlockImage& image, const albw::display::MeshDraw& d) {
     using namespace albw::display;
     const BlockImage::Writer w = image.block(&d);
     const uint32_t at = w.address();
-    w.u32(0, 0x006C8AF4);
+    const bool two = dynamic_cast<const ModelInstance2*>(d.instance) != nullptr;
+    const MeshDraw2* const d2 = two ? static_cast<const MeshDraw2*>(&d) : nullptr;
+    w.u32(0, d2 ? 0x006C8B14 : 0x006C8AF4);
+    if (d2)
+        w.u32(0xAC, instanceAddress(d2->instance2));
     for (uint32_t k = 0; k < 7; ++k) {
         const BlockImage::Writer x = w.sub(4 + 0x10 * k);
         // a mesh just made is in no list: its node's words and list 0
@@ -127,12 +163,144 @@ inline void writeMeshDraw(BlockImage& image, const albw::display::MeshDraw& d) {
     }
 }
 
+// What a type 2 instance adds (0x002C1754, 0x002C1294 with 0x004CE804): its words past +0x178 and the blocks they
+// name (the three arrays' object, the indices, each pass's arrays, which nothing writes, and its commands); in the
+// model's file each material's +0xC4 made -3.0 from 0.0; in the material states their numbers (+0x20) and flags;
+// with the model's own states, the set given the number (+0x08) and the model's +0x24 and +0x100.
+inline void writeModelInstance2(BlockImage& image, const albw::display::ModelInstance2& inst, const InstanceBefore& b) {
+    using namespace albw::display;
+    const BlockImage::Writer w = image.block(dynamic_cast<const void*>(&inst));
+    auto addr = [](const void* p) { return p ? sead::Heap::address3ds(p) : 0u; };
+    auto inside = [](const uint32_t* block, const uint32_t* p) {
+        return p ? sead::Heap::address3ds(block) + 4 * uint32_t(p - block) : 0u;
+    };
+    auto fileWord = [](const BchWordAt& a) {
+        return a.file ? a.file->sections[a.at.section].address3ds + a.at.offset : 0u;
+    };
+    w.u32(0x178, addr(inst.arrays));
+    for (uint32_t k = 0; k < 2; ++k) {
+        const InstancePass& p = inst.passes[k];
+        const BlockImage::Writer x = w.sub(0x17C + InstancePass::k3dsSize * k);
+        x.u32(0x00, uint32_t(p.count0));
+        x.u32(0x04, addr(p.attr0));
+        x.u32(0x08, uint32_t(p.count4));
+        x.u32(0x0C, addr(p.attr4));
+        x.u32(0x10, uint32_t(p.count1));
+        x.u32(0x14, addr(p.attr1));
+        if (p.boolWord)
+            x.u32(0x18, inside(p.commands, p.boolWord));
+        if (p.drawCount)
+            x.u32(0x1C, inside(p.commands, p.drawCount));
+        x.u32(0x20, addr(p.commands));
+        x.u32(0x24, uint32_t(p.words));
+        for (const uint8_t* a : {p.attr0, p.attr4, p.attr1})
+            if (a)
+                image.block(a);
+        if (p.commands) {
+            const BlockImage::Writer c = image.block(p.commands);
+            for (int32_t j = 0; j < p.words; ++j)
+                c.u32(4 * uint32_t(j), p.commands[j]);
+        }
+    }
+    w.u32(0x1CC, inst.m1CC);
+    w.u32(0x1D0, uint32_t(inst.indexCount));
+    w.u32(0x1D4, addr(inst.indices));
+    w.u32(0x1D8, inst.draw.address);
+    w.u32(0x1DC, inst.draw.count);
+    w.u8(0x1E0, inst.draw.bytes);
+    if (inst.boolWordSet)
+        w.u32(0x1E4, fileWord(inst.boolWord));
+    w.u32(0x1E8, fileWord(inst.texAddress));
+    w.u32(0x1EC, fileWord(inst.texSize));
+    for (uint32_t j = 0; j < 12; ++j)
+        w.f32(0x1F0 + 4 * j, inst.matrix1F0[j]);
+    if (const ThreeArrays<uint8_t*>* t = inst.arrays) {
+        const BlockImage::Writer x = image.block(t);
+        for (uint32_t k = 0; k < 3; ++k) {
+            x.u32(12 * k, uint32_t(t->a[k].num));
+            x.u32(12 * k + 4, uint32_t(t->a[k].max));
+            x.u32(12 * k + 8, addr(t->a[k].data));
+        }
+    }
+    if (inst.indices) {
+        const BlockImage::Writer x = image.block(inst.indices);
+        for (int32_t j = 0; j < inst.indexCount; ++j)
+            x.u16(2 * uint32_t(j), inst.indices[j]);
+    }
+
+    const BchModel& m = *inst.model;
+    const BlockImage::Writer mw = image.block(&m);
+    const bool own = (inst.argFlags & 0x40000000) != 0;
+    const uint32_t number = uint32_t(inst.m15C);
+    // the states 0x004CE804 numbered: with the model's own, the set that had no number (or the other one), unless one
+    // had it already; else the instance's
+    const BchStateSet* numbered = nullptr;
+    if (own) {
+        // the sets are looked at in turn up to the one with the number, +0x100 written for each with none (below 0);
+        // with no set numbered, the last of those is numbered, or with none the other one than +0x100's
+        bool found = false;
+        bool wrote100 = false;
+        for (int k = 0; k < 2 && !found; ++k) {
+            found = uint32_t(b.unitNumbers[k]) == number;
+            wrote100 = wrote100 || (!found && b.unitNumbers[k] < 0);
+        }
+        if (!found) {
+            wrote100 = true;
+            numbered = &m.units[m.m100];
+            mw.u32(0xC + 12 * m.m100 + 8, uint32_t(m.units[m.m100].m08));
+        }
+        if (wrote100)
+            mw.u8(0x100, m.m100);
+        mw.u32(0x24, sead::Heap::address3ds(&m) + 0xC + 12 * uint32_t(m.unit - m.units));
+    } else {
+        numbered = inst.states;
+    }
+    const BchStateSet* const st = inst.states;
+    if (numbered && numbered->block) {
+        const BlockImage::Writer x = image.block(numbered->block);
+        for (uint32_t j = 0; j < numbered->count; ++j) {
+            x.u16(BchMaterialState::k3dsSize * j + 0x20, numbered->states[j].m20);
+            if (!own)
+                x.u16(BchMaterialState::k3dsSize * j, numbered->states[j].flags);
+        }
+    }
+    if (st && st->block) {
+        const BlockImage::Writer x = image.block(st->block);
+        for (uint32_t i = 0; i < b.c4.size() && i < st->count; ++i) {
+            const BchMaterialState& s = st->states[i];
+            bool set = false;
+            for (int k = 0; k < 3; ++k) {
+                const BchWordFrom& t = s.textureWords[2 * k + 1];
+                set = set || (t.file && bchIsSet(*t.file, t.at, 0));
+            }
+            if (set)
+                x.u16(BchMaterialState::k3dsSize * i, s.flags);
+        }
+    }
+    // the file's +0xC4s, in the block the file was loaded into
+    const H3dResource& h = *m.h3d;
+    const uint32_t fileAt = sead::Heap::address3ds(h.header);
+    for (uint32_t i = 0; i < b.c4.size(); ++i) {
+        uint32_t c4At = 0;
+        const uint8_t* const now = InstanceBefore::materialC4(m, i, &c4At);
+        if (!now)
+            continue;
+        uint32_t w;
+        std::memcpy(&w, now, 4);
+        if (w != b.c4[i]) {   // a word the call changed, as it is now
+            image.block(h.header);
+            image.at(fileAt).u32(c4At - fileAt, w);
+        }
+    }
+}
+
 // The instance (type 1) and what it made, and the words it wrote elsewhere.
 inline void writeModelInstance(BlockImage& image, const albw::display::ModelInstance& inst, const InstanceBefore& b) {
     using namespace albw::display;
     const BlockImage::Writer w = image.block(dynamic_cast<const void*>(&inst));
     const uint32_t at = w.address();
-    w.u32(0, 0x006EBEF0);
+    const ModelInstance2* const two = dynamic_cast<const ModelInstance2*>(&inst);
+    w.u32(0, two ? 0x006DBB00 : 0x006EBEF0);
     w.u32(4, inst.disposerHeap ? inst.disposerHeap->objectAddress3ds : 0);
     // the disposer's node (+0x08) is written by 0x0010DA7C as it joins its heap's list: its words are the heap's
     w.u32(0x08, inst.listNode.prev == &inst.disposerHeap->disposers.startEnd
@@ -284,6 +452,8 @@ inline void writeModelInstance(BlockImage& image, const albw::display::ModelInst
             }
         }
     }
+    if (two)
+        writeModelInstance2(image, *two, b);
 }
 
 // The 3DS address of a slot of the render singleton's pool (+0x5C's +0x14, 8 bytes each).

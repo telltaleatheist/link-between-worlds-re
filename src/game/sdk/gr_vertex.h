@@ -44,6 +44,12 @@ struct Vertex {
     // of its twelve elements is left (its types stay). The flags are read and written as bytes of the object for any
     // register (docs/effects.md, "The renderer").
     void disable(uint8_t reg);
+    // 0x00113388: the commands that give the GPU the enabled attributes (docs/bch.md, "Type 2's
+    // commands"), from `out` on: the attribute count (0x2B9, 0x242), the input permutation (0x2BB, 0x2BC), the
+    // attribute buffers (0x200: the base, the two format words, three words for each load array with an address) and a
+    // constant (0x232) for each register whose constant is set, its four values as 24-bit floats. The end is returned.
+    // The object is read only.
+    uint32_t* makeEnableCommands(uint32_t* out) const;
 
     uint32_t m000 = 0;                // +0x000: 0 whenever an attribute changes
     uint8_t cleared[0x150] = {};      // +0x004
@@ -52,6 +58,23 @@ struct Vertex {
     ConstAttribute consts[12];        // +0x6A0: by register
 };
 static_assert(sizeof(Vertex) == 0x790, "the original's layout: the flags are bytes of the object by offset");
+
+// What 0x001132E8 draws (12 bytes): the indices' physical address, their count, and whether they are bytes (else
+// halfwords).
+struct IndexStream {
+    uint32_t address = 0;   // +0x00
+    uint32_t count = 0;     // +0x04
+    uint8_t bytes = 0;      // +0x08
+};
+
+// 0x007149BC, the attribute buffers' base: VRAM bank A's physical start in 8-byte units, as the static initializer
+// 0x005A3960 sets it before main. The VRAM flag (0x00715919) is then still 0 (the GPU's start 0x0010190C sets it), so
+// the base is bank A's flag-0 start whatever the flag is later (docs/gfx-memory.md).
+uint32_t attributeBase();
+
+// 0x001132E8: the 18 words that draw `s`'s indices (0x25F, 0x227, 0x228, 0x245, the kick 0x22F, 0x231, 0x25E twice)
+// from `out` on; the end is returned.
+uint32_t* makeDrawCommands(uint32_t* out, const IndexStream& s);
 
 }  // namespace gr
 }  // namespace nn

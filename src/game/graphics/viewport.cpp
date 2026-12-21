@@ -140,6 +140,14 @@ uint32_t* scissorCommands(const Scissor& s, uint32_t* out) {
     return out + 4;
 }
 
+uint32_t* padCommands(uint32_t* out, const uint32_t* start) {
+    const uint32_t bytes = (uint32_t(out - start) * 4 & ~3u) + 8;
+    if (bytes & 0xF)
+        for (uint32_t k = 4 - ((bytes >> 2) & 3); k; --k)
+            *out++ = 0;
+    return out;
+}
+
 // 0x003CC030
 uint32_t* endCommands(uint32_t* out, bool flag) {
     out[0] = 1;

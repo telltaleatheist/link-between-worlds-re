@@ -180,15 +180,6 @@ BchTarget follow(const H3dResource& h, BchRef at, uint32_t faultAt) {
 const char* const kSlotNames[7] = {"TexMtx0", "TexMtx1", "TexMtx2", "TexTran",   // 0x003FCCC0
                                    "TexcMap", "MatAmbi", "MatDiff"};
 
-// The zero words 0x003FC8DC puts after a list so that, with 0x003CC030's two, its length is a multiple of 16 bytes.
-uint32_t* padCommands(uint32_t* out, uint32_t* start) {
-    const uint32_t bytes = (uint32_t(out - start) * 4 & ~3u) + 8;
-    if (bytes & 0xF)
-        for (uint32_t k = 4 - ((bytes >> 2) & 3); k; --k)
-            *out++ = 0;
-    return out;
-}
-
 }  // namespace
 
 // 0x003FC8DC. For each record (0x28 bytes read: +0 its binary, +4 the binary's size, 0 for none, +0x20 and +0x22 the

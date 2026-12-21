@@ -1,7 +1,8 @@
 """The shared part of the leaf-function tests (src/game): run a list of cases through the original's function in Unicorn and through
 ours (tests/assets/leaf_cli.cpp), compare, and measure how much of the original function the cases reach.
 
-A case is a dict: ints (r0..r3; a buffer's pointer is written in by the runner), floats (bit patterns, s0..s7), bufs (a list of
+A case is a dict: ints (r0..r3; a buffer's pointer is written in by the runner), stack (the original's arguments past
+r0..r3; ours takes them as its entry says), floats (bit patterns, s0..s7), bufs (a list of
 bytes, in the order of `ptr_regs`, a list of the register index each buffer's address goes to). Compared after the call: the
 registers named in `regs` (r0..r3, s0) and the buffers (as floats when `fbuf` is true: a NaN only has to be a NaN).
 
@@ -128,7 +129,7 @@ def run(c, spec, spec_name, extra_sources, cases, regs=('r0',), fbuf=False, waiv
                 ints[cs['ptr_regs'][k]] = ints[cs['ptr_regs'][j]] + off
             if pre:
                 pre(o, cs)
-            r0, r1, s0, _ = o.call(addr, ints[:4], cs.get('floats', []), max_instructions)
+            r0, r1, s0, _ = o.call(addr, ints[:4] + list(cs.get('stack', [])), cs.get('floats', []), max_instructions)
             out = {'r0': r0, 'r1': r1, 'r2': uc.reg_read(arm_original.A.UC_ARM_REG_R2), 'r3': uc.reg_read(arm_original.A.UC_ARM_REG_R3), 's0': s0}
             if post:
                 out['in'] = ints[:4]

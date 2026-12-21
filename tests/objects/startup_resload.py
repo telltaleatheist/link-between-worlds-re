@@ -10,6 +10,7 @@ with a hook that answers and logs, and resload_ops.cpp has the same objects on o
   'lcnt s n'        slot s's count set to n, its entries left
   'lmax s n'        slot s's room set to n
   'lsh s h'         slot s's heap: 'r' the heap of slot 0 (Res:Root), '0' none
+  'lch h'           the root's current heap (+0x1FA8): 'r' the heap of slot 0, '0' none
   'lcur c'          the root's current slot (+0x1FA4) set to c
   'lrec r m'        boot record r (0 to 6): 'n' none; otherwise a record whose archive device answers m: 'x' the file
                     is there, 'a' it is not, 'f' the check fails, 'p' the device allows no access
@@ -48,6 +49,8 @@ with a hook that answers and logs, and resload_ops.cpp has the same objects on o
                     model's object, the render singleton's and the render holder's blocks (bytes written meanwhile)
   'mworld k [b]'    the object at 0x00706E20: none (k 0), one whose +0x3DBDC is null (1), or one whose +0x3DBDC
                     names an object of +0x23 b, +0x2C 0.25 and +0x30 0.75 (2); its +0x3DBE0 0x1234
+  'mbb18 k n'       the object at 0x0070BB18: none (k 0), one whose +0xF74 is null (1), one whose +0xF74's +0x14 is
+                    null (2), or one whose +0xF74's +0x14's word +0x04 is n with 0xABCD in its high half (3)
   'mmode m'         0x0070BB68, the instances' shadow mode for all (-1: each its own), set to m (decimal)
   'mslot n'         0x001300D4 n times for the last instance: the render singleton's pool slot taken; the last answer
   'mclaim n'        0x0023328C n times for the last instance: a shadow slot in each half of the render holder; the last
@@ -96,11 +99,11 @@ import arm_original
 import block_compare
 import startup_sound
 
-OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lrec', 'lzdev', 'lany', 'lload', 'lfind', 'ldev', 'lbuf',
+OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lch', 'lrec', 'lzdev', 'lany', 'lload', 'lfind', 'ldev', 'lbuf',
        'lread', 'lmount', 'ldefault', 'fload', 'lnew', 'ldel', 'lidx', 'ldrive', 'lnodrive', 'lfill', 'lhold', 'lrel', 'lfrom',
        'cex', 'cfind', 'cavail', 'cperm', 'copen', 'chd', 'csize', 'cread', 'ctry', 'cclose', 'cdrop', 'cload', 'rq', 'bfile', 'bflag', 'bpoke',
        'bcreate', 'bsetup', 'bfull', 'bmodels', 'brel', 'bmgr', 'bfall', 'bmap', 'minst', 'mshow', 'mattach', 'mword',
-       'mworld', 'mmode', 'mslot', 'mclaim', 'mfree', 'mflags', 'mattflag', 'mlist', 'mdel', 'mtake', 'mnomesh', 'mcount', 'mtwin')
+       'mworld', 'mmode', 'mslot', 'mclaim', 'mfree', 'mflags', 'mattflag', 'mlist', 'mdel', 'mtake', 'mnomesh', 'mcount', 'mtwin', 'mbb18')
 ROOT_PTR = 0x00712538
 LOAD, FIND, FIND_DEVICE = 0x001E1EDC, 0x001E1064, 0x001E2444
 THREAD_MGR = 0x00715430
@@ -130,6 +133,9 @@ MATT = L + 0x6200                       # 'mattach': two attachments, 0x40 bytes
 # 'mworld': the object at 0x00706E20 placed so that its +0x3DBDC and +0x3DBE0 (the only words read of it) are at
 # MWORLD, and the object its +0x3DBDC names at MWORLD + 0x40
 MWORLD, WORLD_PTR, WORLD_E0, SHADOW_MODE = L + 0x6300, 0x00706E20, 0x1234, 0x0070BB68
+# 'mbb18': the object at 0x0070BB18 placed so that its +0xF74 (the only word read of it) is at MBB18, the object that
+# names at MBB18 + 0x10 and its +0x14's at MBB18 + 0x30
+MBB18, BB18_PTR = L + 0x6400, 0x0070BB18
 SHOW, ATTACH, STATE_WORD, TAKE_SLOT, CLAIM_SLOT = 0x004CF478, 0x004CE68C, 0x00584CA8, 0x001300D4, 0x0023328C
 MAKE_INSTANCE, SINGLETON_PTR, HOLDER_PTR = 0x002C2D00, 0x0070B960, 0x0070B928   # 'bmap': an object at 0x0070C8E0, as far as its +0x7728
 RENDER_MGR, MODEL_FALLBACK, MAP_PTR = 0x0070BC28, 0x0070BC24, 0x0070C8E0
@@ -370,6 +376,9 @@ class ResLoad:
         if kind == 'lcur':
             o.put(root + CURRENT, int(words[0], 16))
             return '-', [], False
+        if kind == 'lch':
+            o.put(root + CURRENT_HEAP, o.u32(root + SLOTS) if words[0] == 'r' else 0)
+            return '-', [], False
         if kind == 'lrec':
             r, m = int(words[0]), words[1]
             at = REC + r * REC_SIZE
@@ -527,6 +536,14 @@ class ResLoad:
             o.o.write(MWORLD, struct.pack('<2I', MWORLD + 0x40 if k == 2 else 0, WORLD_E0))
             o.o.write(WORLD_PTR, struct.pack('<I', MWORLD - 0x3DBDC if k else 0))
             return '-', [], False
+        if kind == 'mbb18':
+            k, n = int(words[0], 16), int(words[1], 16) if len(words) > 1 else 0
+            o.o.write(MBB18, bytes(0x40))
+            o.o.write(MBB18 + 0x34, struct.pack('<I', 0xABCD0000 | n))
+            o.o.write(MBB18 + 0x10 + 0x14, struct.pack('<I', MBB18 + 0x30 if k >= 3 else 0))
+            o.o.write(MBB18, struct.pack('<I', MBB18 + 0x10 if k >= 2 else 0))
+            o.o.write(BB18_PTR, struct.pack('<I', MBB18 - 0xF74 if k else 0))
+            return '-', [], False
         if kind == 'mmode':
             o.o.write(SHADOW_MODE, struct.pack('<i', int(words[0])))
             return '-', [], False
@@ -568,7 +585,16 @@ class ResLoad:
                 self.watch.stop()
                 o.call(0x0010983C, [0, prev])
             fixed.add(o.u32(got + 0x50))   # the model's block, made before (given, the source's or found by name)
-            pieces = [b for b in self._used() if b[0] in fixed or b not in before]
+            used = self._used()
+            if t == 2:   # type 2 also writes in blocks made before: the model's file (its record, +0x08) and its states
+                written = self.watch.written
+                for p in (o.u32(o.u32(got + 0x50) + 8), o.u32(o.u32(got + 0x20))):
+                    holders = [b for b in used if b[0] <= p < b[0] + b[1]]
+                    if holders:   # the innermost block (heaps are blocks of their parents too)
+                        at, size = min(holders, key=lambda b: b[1])
+                        if any(a in written for a in range(at, at + size)):
+                            fixed.add(at)
+            pieces = [b for b in used if b[0] in fixed or b not in before]
             o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
             self.instance = got
             o.o.write(MATT, bytes(0x80))

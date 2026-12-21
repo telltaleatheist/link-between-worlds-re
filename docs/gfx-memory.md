@@ -189,6 +189,12 @@ start-up and anew in heaps one word short of each block it asks for, with the GP
 creation argument, with the VRAM flag set and with other screen sizes; the heap tree, the objects and the manager's state compared.
 The staging buffer's size (0x4000) is not told apart by any case: it is freed before anything else is placed.
 
+The attribute buffers' base, 0x007149BC (ALBW-263): the static initializer `0x005A3960` sets it before main to VRAM
+bank A's start (`0x00600660`) made physical (`0x001139F8`), in 8-byte units. The VRAM flag (+1 of 0x00715918) is still
+0 then (the GPU's start `0x0010190C` sets it later), so the base is 0x03000000 whatever the flag is later. Its readers
+(`0x00113388`, `0x001132E8`, src/game/sdk/gr_vertex.cpp) compute that value where they read it
+(`bankStartWithFlag(kAreaVramA, 0)`); the start-up harness runs the initializer on the original's side.
+
 ## Open items
 
 - The "register write" and "register read" names are for the argument patterns (address, buffer, size) of the two bodies; the

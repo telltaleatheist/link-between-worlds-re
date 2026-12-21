@@ -31,7 +31,7 @@ FUNCTIONS = [(0x002C2D00, 648), (0x004D08D4, 392), (0x004CE0BC, 1036), (0x004CF2
 # Not reached, each for the reason given (docs/bch.md, "A model's instances"):
 WAIVE = (
     # 0x002C2D00: the instance's node in its model's list (+0x3C) already in a list (+0x48): type 1's constructor
-    # clears +0x48, and its init and setLayer do not set it (types 0 and 2 are not ported)
+    # clears +0x48, and its init and setLayer do not set it (nor type 2's init; type 0 is not ported)
     [(0x002C2F40, 'held'), (0x002C2F44, 'failed')] + [(a, 'run') for a in range(0x002C2F48, 0x002C2F5C, 4)] +
     # 0x004CE0BC: the meshes' buffer is made with room for every mesh, so it is never full; past 0x002335E0, not ported
     [(0x004CE1FC, 'held')] + [(a, 'run') for a in range(0x004CE378, 0x004CE408, 4)] +
@@ -131,9 +131,10 @@ CASES = [
     (BASE + full(BOWA, (0x2C8, 1)) + ['minst 1 1 1 0 0 0'], 'fault@171420'),
     # no render singleton: its lock is read through null (in 0x0010C0B8)
     ([o for o in BASE if o != 'rsing 0'] + full(FILTER) + ['minst 1 1 1 0 0 0'], 'fault@10c0cc'),
-    # types 0 and 2 stop where their own code is not ported; a type past 2 has no instance
+    # type 0 stops where its own code is not ported; type 2's instance made (its constructor 0x002C1754) and its init
+    # stopped at the filter's texture, as in startup_model_instance_two; a type past 2 has no instance
     (BASE + full(FILTER) + ['minst 0 1 1 0 0 0'], 'notported@2c3b70'),
-    (BASE + full(FILTER) + ['minst 2 1 1 0 0 0'], 'notported@2c1754'),
+    (BASE + full(FILTER) + ['mbb18 3 4', 'minst 2 1 1 0 0 0'], 'fault@2c13f4'),
     (BASE + full(FILTER) + ['minst 3 1 1 0 0 0'], 'fault@2c2eec'),
     # the heap with one free block of 0x2B8 bytes (+ its header): a mesh's draw fits and its links (0x14) do not; then the
     # skinned model's weights have no room either

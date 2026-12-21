@@ -624,8 +624,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001130F4	460	honest	src/work8/lead/matched_1020/001130F4_replace_drafter_1211.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				layout		
 001132C0	12	honest	src/work5/templater/gen/func_001132C0.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				layout		
 001132CC	28	honest	src/work7/gpt15/func_001132CC.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				layout		
-001132E8	160	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'						
-00113388	1324	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'						
+001132E8	160	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_vertex.cpp nn::gr::makeDrawCommands	gr_vertex_commands,startup_model_instance_two				
+00113388	1324	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_vertex.cpp nn::gr::Vertex::makeEnableCommands	gr_vertex_commands,startup_model_instance_two				
 001138B4	56	unmatched		sdk/system	sandwich: 2 unlabelled between 00113388 and 001139F8						
 001138EC	268	honest	src/work8/lead/matched_1020/001138EC_replace_rauto_1211.c	sdk/system	sandwich: 2 unlabelled between 00113388 and 001139F8	src/game/sdk/gr_vertex.cpp nn::gr::Vertex::disable	gr_vertex_attributes,startup_effect_setup		casts		
 001139F8	4	honest	src/work8/lead/matched_1020/001139F8.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gx.cpp nn::gx::virtualToPhysical	startup_gfx		free		
@@ -8416,13 +8416,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002C0FA4	580	unmatched		unknown	no evidence						
 002C11E8	132	honest	src/work8/lead/matched_1020/002C11E8_replace_req2_1127.cpp	unknown	no evidence				layout		
 002C126C	40	honest	src/work7/ds7/hid/auto_002c126c_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_002c126c_0.cpp (upstream source, built natively)	upstream_unknown_7		free		
-002C1294	508	unmatched		unknown	no evidence						
-002C1490	176	honest	src/work8/lead/matched_1020/002C1490.cpp	unknown	no evidence				layout		
+002C1294	508	unmatched		unknown	no evidence	src/game/graphics/model_instance2.cpp albw::display::ModelInstance2::init	startup_model_instance_two				
+002C1490	176	honest	src/work8/lead/matched_1020/002C1490.cpp	unknown	no evidence	src/game/graphics/model_instance2.cpp albw::display::ModelInstance2::makeMesh, MeshDraw2::MeshDraw2	startup_model_instance_two		layout		
 002C1540	140	unmatched		unknown	no evidence						
 002C15CC	140	unmatched		unknown	no evidence						
 002C1658	200	unmatched		unknown	no evidence						
 002C1720	52	honest	src/work7/gpt17/func_002C1720.cpp	unknown	no evidence				layout		
-002C1754	1784	unmatched		unknown	no evidence						
+002C1754	1784	unmatched		unknown	no evidence	src/game/graphics/model_instance2.cpp albw::display::ModelInstance2::ModelInstance2	startup_model_instance_two				
 002C1E4C	916	unmatched		unknown	no evidence						
 002C21E0	916	unmatched		unknown	no evidence						
 002C2574	104	honest	src/work7/ds3/func_002C2574_nw.cpp	unknown	no evidence				layout		
@@ -13432,7 +13432,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FA8AC	1612	unmatched		unknown	no evidence						
 003FAEF8	124	honest	src/work8/lead/matched_1020/003FAEF8.c	unknown	no evidence				layout		
 003FAF74	100	unmatched		unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dInitFrames	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
-003FAFD8	172	unmatched		unknown	no evidence						
+003FAFD8	172	unmatched		unknown	no evidence	src/game/sdk/command_iterator.cpp albw::display::CommandIterator::next	instance_two_leaves,startup_model_instance_two				
 003FB084	276	unmatched		unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dBindTextures	startup_bch_animations,startup_bch_models,startup_bch_objects				
 003FB198	56	honest	src/work7/gpt19/func_003FB198.cpp	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dInitTextures	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
 003FB1D0	816	unmatched		unknown	no evidence						
@@ -14561,7 +14561,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0043285C	1428	unmatched		unknown	no evidence						
 00432DF0	104	honest	src/work8/lead/matched_1020/00432DF0.cpp	unknown	no evidence				layout		
 00432E58	104	hack	src/work8/perm_local/imported/func_00432E58.c	unknown	no evidence	src/game/player/action_stage.cpp turnPoints	link_stage_fissure_in		free		
-00432EC0	136	unmatched		unknown	no evidence						
+00432EC0	136	unmatched		unknown	no evidence	src/game/graphics/model_instance2.h albw::display::setUpThreeArrays	instance_two_leaves,startup_model_instance_two				
 00432F48	44	honest	src/work7/gpt19/func_00432F48_nw.cpp	unknown	no evidence				free		
 00432F74	164	unmatched		unknown	no evidence						
 00433018	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free		
@@ -17326,7 +17326,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004CE738	48	honest	src/work7/gpt20/func_004CE738.cpp	unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::makeMesh	startup_model_instance		free		
 004CE768	140	honest	src/work8/lead/matched_1020/004CE768_replace_rauto_1211.c	unknown	no evidence				casts		
 004CE7F4	16	honest	src/work7/gpt20/func_004CE7F4.cpp	unknown	no evidence				layout		004CE804
-004CE804	448	unmatched		unknown	no evidence						
+004CE804	448	unmatched		unknown	no evidence	src/game/graphics/model_instance2.cpp albw::display::ModelInstance::setStateNumber	startup_model_instance_two				
 004CE9C4	84	honest	src/work7/ds6/func_004CE9C4.cpp	unknown	no evidence				layout		004CEA18
 004CEA18	168	unmatched		unknown	no evidence						
 004CEAC0	48	honest	src/work7/gpt20/func_004CEAC0.cpp	unknown	no evidence				layout		004CEAF0
@@ -18807,7 +18807,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00522BE4	140	unmatched		unknown	no evidence						
 00522C70	184	unmatched		unknown	no evidence						
 00522D28	180	unmatched		unknown	no evidence						
-00522DDC	36	unmatched		unknown	no evidence						
+00522DDC	36	unmatched		unknown	no evidence	src/game/common/object_0070bb18.cpp albw::Object70BB18::stateNumber	startup_model_instance_two				
 00522E00	28	honest	src/work8/lead/matched_1020/00522E00.cpp	unknown	no evidence				layout		
 00522E1C	96	honest	src/work8/lead/matched_1020/00522E1C_replace_pragma1126.c	unknown	no evidence				layout		
 00522E7C	200	unmatched		unknown	no evidence						
@@ -21831,7 +21831,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005A390C	44	honest	src/work8/lead/matched_1020/005A390C_replace_pragma1126.cpp	unknown	no evidence				free		
 005A3938	20	honest	src/work7/ds7/hid/_bulk_0059a200.cpp	unknown	no evidence				free		
 005A394C	20	honest	src/work7/ds7/hid/neg1.cpp	unknown	no evidence				free		
-005A3960	36	honest	src/work7/ds7/hid/sti_5A3960.cpp	unknown	no evidence				free		
+005A3960	36	honest	src/work7/ds7/hid/sti_5A3960.cpp	unknown	no evidence	src/game/sdk/gr_vertex.cpp nn::gr::attributeBase	gr_vertex_commands,startup_model_instance_two		free		
 005A3984	24	honest	src/work7/ds7/hid_ptrit.cpp	unknown	no evidence				free		
 005A399C	44	honest	src/work8/lead/matched_1020/005A399C_replace_pragma1126.cpp	unknown	no evidence				free		
 005A39C8	96	honest	src/work8/lead/matched_1020/005A39C8_replace_stinit2.cpp	unknown	no evidence				layout		

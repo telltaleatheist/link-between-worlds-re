@@ -1,4 +1,5 @@
 #include "game/graphics/model_instance.h"
+#include "game/graphics/model_instance2.h"
 
 #include <cstring>
 #include <new>
@@ -463,8 +464,8 @@ ModelInstance* createModelInstance(ModelInstanceArg& a) {
         void* const p = sead::allocFromCurrentHeap(ModelInstance::k3dsSize, sizeof(ModelInstance));
         inst = p ? new (p) ModelInstance(sead::Heap::address3ds(p)) : nullptr;   // 0x004D08D4
     } else if (a.type == 2) {
-        if (sead::allocFromCurrentHeap(0x220, 0x220))   // 0x0010BAB4
-            notPorted(0x002C1754);   // the constructor of the instance of type 2
+        void* const p = sead::allocFromCurrentHeap(ModelInstance2::k3dsSize, sizeof(ModelInstance2));
+        inst = p ? new (p) ModelInstance2(sead::Heap::address3ds(p)) : nullptr;   // 0x002C1754
     }
     if (!inst)
         originalFaults(0x002C2EEC, "no instance (no room, or a type past 2): its vtable read through null");

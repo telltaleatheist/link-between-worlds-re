@@ -224,8 +224,8 @@ The model loaded from a file (`BchModel`) is shared; what is drawn is an instanc
   `0x004CE0BC`) and layer (slot +0x10, `0x004CF230`) follow; it joins the render singleton's list (+0x50,
   `0x001329C4`) and its model's list (+0xC4).
 
-Only type 1 is ported (ALBW-237). Types 0 and 2 stop at their own code: type 0's init and layer
-(`0x002C3B70`, `0x002C3DA4`) and type 2's constructor (`0x002C1754`). The start-up makes only type 1.
+Types 1 and 2 are ported (ALBW-237, ALBW-263). Type 0 stops at its own code: its init and layer (`0x002C3B70`,
+`0x002C3DA4`). The start-up makes only type 1.
 
 **Type 1's init** (`0x004CE0BC`) copies the model's bits (`0x00522F44`), makes an 8-byte pair from the world object
 at 0x00706E20 (its +0x3DBDC and +0x3DBE0; the first's +0x2C and +0x30 go to +0x134 and +0x138, and its +0x23 of 2
@@ -249,6 +249,75 @@ object (+0x10 a list node, +0x38 attached) leaves the list it is in and joins th
 `startup_model_instance` (tests/differential/test_model_instance.py) makes instances on both sides after the start-up's
 render task, manager and singleton, with files from the dump (some bytes changed for the edges), and compares every
 block made and every byte written (tests/objects/instance_image.h). The ops are in tests/objects/startup_resload.py.
+
+## Type 2 (`0x002C1754`)
+
+Type 2 (src/game/graphics/model_instance2.h) is a type 1 instance with GPU command lists of its own: two passes of
+three vertex arrays of 0x5A elements each, which nothing in this constructor fills. The only call that asks for type
+2 found so far is `0x002D3620` in `0x002D34B4` (called from `0x00344264`), which loads Actor/FrescoBase.bch; of the
+other call sites of `0x002C2D00`, the 57 whose type could be read ask for other types, and the rest are not checked.
+
+Its vtable (0x006DBB00) is type 1's but for four slots: +0x00, `0x004D0A5C`, runs on into type 1's destructor
+(`0x004D0A60`, ALBW-262) with nothing of its own, so the blocks below are let go with the heap they came from, as on
+the 3DS; +0x08, `0x00543D14`, is sead's type check (`checkDerivedRuntimeTypeInfo`), which answers yes for type 2's
+type object (0x007266FC, made behind its guard 0x007266F8) and type 1's (0x007277EC), so `ModelInstance2` derives from
+`ModelInstance`; +0x14 makes its meshes; +0x1C is its init.
+
+**The constructor** (`0x002C1754`) runs type 1's (`0x004D08D4`), then:
+
+- +0x178: a 0x24-byte object (nine words 0) from the current heap, later given the first pass's three arrays and
+  0x5A (`0x00432EC0`: each array's count, room and block; an array with no block gets none).
+- +0x17C: two passes of 0x28 bytes (`0x002C126C` clears all but +0x18 and +0x1C); +0x1CC to +0x1E0 cleared; +0x1F0
+  the 3x4 identity (0x007A96F0); the flags (+0x164) get 0x90000.
+- The heap is the resource root's current heap (+0x1FA8), made the current heap meanwhile when there is one.
+- The indices: 0x10E halfwords 0 to 0x10D (aligned 0x10) at +0x1D4 with their count at +0x1D0; their physical
+  address at +0x1D8, count 0 and halfwords (+0x1DC, +0x1E0).
+- Each pass: arrays of 0x5A elements for attribute registers 0 (0xCA8 bytes, +0x04), 1 (0xCA8, +0x14) and 4 (0x870,
+  +0x0C), each with its count before it (the elements' constructors do nothing); a list of commands made on the stack
+  ("Type 2's commands"), copied to a block of the heap (+0x20, its words at +0x24); the list then walked
+  (`0x003FAFD8`) for the parameter words of registers 0x2B0 (+0x18) and 0x228 (+0x1C), stopping at the second.
+
+With no room for the indices the original writes them at address 0, and with none for a list it copies the list to
+address 0; ours stops at both (`FIX (A)`, docs/fixes.md). The original's array constructor (`0x00100118`) and
+function-local static guard (`0x00100174`) are the C runtime's: ours are a loop and a C++ static.
+
+**Its meshes** (slot +0x14, `0x002C1490`): type 1's draw object (`0x001712B4`) with the vtable 0x006C8B14 and +0xAC
+the instance as type 2, found by sead's type check through the instance's slot +0x08: C++'s `dynamic_cast` in ours.
+
+**Its init** (slot +0x1C, `0x002C1294`) runs type 1's (`0x004CE0BC`), then gives the states the number
+`0x00522DDC` answers (the object at 0x0070BB18: its +0xF74's +0x14's halfword +0x04, else 3) through `0x004CE804`.
+Each material's parameters' +0xC4 of 0.0 becomes -3.0, in the file itself; a state whose texture words +0x140,
++0x148 and +0x150 are set gets the flags 0x1000, 0x2000 and 0x4000. The first shape's +0x10 object's commands (+0x2C,
++0x30 words) give the parameter word of 0x2B0 (+0x1E4, left as it was when there is none), and the first material's
+first texture's commands give those of 0x85 (+0x1E8) and 0x82 (+0x1EC).
+
+**The state number** (`0x004CE804`, type 1's, which only type 2's init calls among the ported code): nothing when the
+instance has the number already (+0x15C) and the last argument is 0. With the model's own states, the model's two
+sets are looked at in turn for the number, the model's byte +0x100 taking the index of each set with none (below 0)
+on the way; with no set numbered, the last of those (else the other set than +0x100's, which becomes its index) is
+given the number (+0x08) and each state's +0x20 its material's +0x54 plus the number. The set with the number becomes
+the model's +0x24 and the instance's +0x20. With states of its own, each state's +0x20 is so set and its flags get
+0x100. The number goes to +0x15C.
+
+### Type 2's commands
+
+Each pass's list, as words: the vertex object's commands for its three arrays (`0x00113388`: the attribute count,
+the input permutation, the attribute buffers from 0x007149BC's base, and none of the constants); then 0x80000006,
+0x804F02C0 and four zeros; the static floats (1, 1, 0, 0, 1, 0, 0, 0 at 0x0074F648, made behind the guard 0x0070B9D0)
+as 0x80000007, 0x000F02C0, f3, 0x007F02C1, f2, f1, f0, f7, f6, f5, f4, 0, 0x7FFF0000, 0x000F02B0; the draw of the
+indices (`0x001132E8`, 18 words); for each of the twelve attribute registers either its array's four words
+(0, 0x802F0203 + 3i, 0, 0) or its disabling two (0, 0x000F0205 + 3i), and with a constant six more; padding to 16
+bytes; and the end (`0x003CC030`).
+
+0x007149BC is set by a static initializer (`0x005A3960`) before main, when the VRAM flag (0x00715919) is still 0 (the
+GPU's start, `0x0010190C`, sets it later), so the base is VRAM bank A's flag-0 start (0x03000000 in 8-byte units)
+whatever the flag is later; ours computes that where it is read (docs/gfx-memory.md).
+
+`startup_model_instance_two` (tests/differential/test_model_instance_two.py) makes type 2 instances on both sides on
+the painting's model from the player's own ActorCommon.szs and on other models, with the object at 0x0070BB18 set by
+the test ('mbb18'), the root's current heap set or not ('lch') and the heap running out at each step, and compares
+every block made and every byte written (tests/objects/instance_image.h). `gr_vertex_commands` and
+`instance_two_leaves` compare the commands' leaves and `0x003FAFD8` and `0x00432EC0` alone.
 
 ## Letting a file go (`0x003FD0C8`, `0x003FC784`)
 

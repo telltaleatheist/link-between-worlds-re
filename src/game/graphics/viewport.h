@@ -47,6 +47,9 @@ uint32_t* scissorCommands(const Scissor& s, uint32_t* out);   // 0x00563170
 
 // 0x003CC030: the two words that end a command list (1, then 0x000F023D; 0x000F023C when `flag` is 0), the end returned.
 uint32_t* endCommands(uint32_t* out, bool flag);
+// The zero words a list is given before 0x003CC030's two so that its length is a multiple of 16 bytes (inlined in
+// 0x003FC8DC and 0x002C1754).
+uint32_t* padCommands(uint32_t* out, const uint32_t* start);
 
 // 0x0016E5A0 (vtable 0x006C8904, 0x4C bytes): a viewport with its viewport and scissor commands made once, kept in
 // VRAM (`vram`) or in main memory.
