@@ -1320,3 +1320,352 @@ The order is the prepare's order, because each singleton's start reads what the 
 | 0069190C | 204 | a | - | 4AE0E0 | Compares two strings (signed bytes, up to 0x40000 characters) through virtual slot +8 calls and returns -1, 0 or 1 by the first difference. |
 | 00691F88 | 252 | a | - | 2E2F78 | Soft-float remainder on raw IEEE single bits (sign, exponent and mantissa shifts, clz normalization); special values go to 0x692084 (44 B). |
 | 00692084 | 44 | a | - | 2E2F78 | Special-case tail of 0x691F88: calls 0x114D80 (160 B, C runtime, not visible), then returns r0, 0 or the quiet NaN 0x7FC00000 by the NaN and zero tests on the operand bits. |
+
+## The start-up's next stops (ALBW-268)
+
+Written 2026-12-21, at 0f8560e2. A survey, nothing ported: where the start-up goes after the port's stops, in what
+order, and what each step needs.
+
+### How it was measured
+
+Two ways, which agree where both reach:
+
+- **The program itself.** `albw_native`, headless with a scratch write folder and the player's dump, stops first at
+  `0x0016B550` (exit 90, "the original's function at 0x0016B550 is not ported yet"), inside TaskRender's prepare.
+- **The original in the test harness.** The start-up's operations of `startup_root_prepare` (`run`, the libraries
+  answering as there, then `door`) on `startup_run._Original`, with the port's stops cleared (`NOT_PORTED` and
+  `startup_render.STOPS`) and a hook on each function of interest recording the first time it runs, with its caller.
+  Run as the harness has it, the original faults at `0x0026F384`, inside `0x0016B550`'s own tree. The cause is
+  the harness's, not the game's: the static initializer `0x005C3F70` fills the table at `0x0070BA58` (sixteen 12-byte
+  entries: a string object at +4, its text at +8) that `0x0026F2F4` reads, and the harness runs only the few static
+  initializers main needs. The game's init array (`0x006FD2C0` to `0x006FE5F8`, 1,230 entries, each an offset from
+  its own place) was found from that one, and with every entry run first (two, `0x005A39C8` and `0x005F30B8`, run past
+  the harness's instruction budget and were left as they stopped) the original runs to the frame.
+
+### The order (the original, every static initializer run)
+
+1. **TaskRender's prepare goes on** (`0x0014BDE0`, its calls from `0x0014BF28` to `0x0014C084`, none of them
+   conditional): `0x0016B550`, `0x0050450C`, `0x002C2574`, (`0x001E06D0`, ported), `0x002610A0`, `0x001B8DCC`,
+   `0x002C3034`, `0x004AE0E0`, `0x0013B418`, `0x0013B020`, `0x004AB4D0`, `0x001664CC`, `0x00503BE4`, `0x00503A8C`,
+   `0x0012DF9C`, `0x0012D18C`, `0x004C8E10`, `0x004C870C`, (`0x003239BC`, `0x0010B954`, ported), `0x0014A250` and the
+   faders' maker `0x0014A168`. The last call, `0x0010983C` at `0x0014C0A4`, is skipped when r6 is 1.
+2. **TaskRender's enter** (`0x0014B768`, from the task manager at `0x0049DB34`).
+3. **The root prepare's end** (`0x0049F838` on, ported).
+4. **The root task's base slots**, from `0x0049F7EC` to `0x0049F824`: attachCalc `0x0049B800`, attachDraw
+   `0x0049B88C`, pauseCalc `0x0049B968`, pauseDraw `0x0049B9D0`.
+5. **The root task's enter** (`0x004ECA20`, ported) and its first call, **the first scene** `0x0014ADB4`. It needs
+   the faders of step 1: with TaskRender cut ('rpskip') the original faults in it at `0x0014A368`.
+6. **The game's frame** `0x00322460` (the loop's slot +0x64, from `0x0049AD88`), and in it, through the method
+   tree (`0x00490BFC`), **TaskRender's calc** (slot +0x58, `0x0014B610`).
+7. The original then faults at `0x003E2884` in `0x003E27CC` (camera code under `0x001312BC`, from `0x0048E9E4`). It
+   reads a byte at `0x1FF81084` in the 3DS's shared page, next to the 3D slider at `0x1FF81080`. The harness maps
+   only the page at `0x1FF80000`, so this is where the measuring stops.
+
+**Not reached on this boot**, so not cut here: the root task's slot +0x58 (`0x004EC9F8`), its detach slots
+(`0x0049B918`, `0x0049B920`) and +0x50 (`0x0049B928`), TaskRender's +0x44 (`0x0048FDA4`) and its other slots
+(`0x0048FC48`, `0x0010EE50`, `0x0049FDD4`, `0x0014B788`, `0x0014C804`), the Task base's (`0x0048D960`, `0x0048D9C8`,
+`0x0048E0B0`, `0x0048DCD0`), `0x0049F6F4`, a request's waiting holders (`0x0049D304`) and the 'any' device's slots.
+Whether the root's slot +0x58 runs later in the same frame is not checked: the measuring stops first.
+
+### The static initializers each step reads
+
+Found by running every initializer with a write hook (which one last wrote each byte of `0x00600000` to
+`0x00800000`), then the boot with a read hook, noting the first read of each initializer's bytes after each step
+starts. The ones read from `0x0016B550` on, none of which the harness runs now:
+
+| step | initializer | read first at | what it fills |
+|---|---|---|---|
+| `0x0016B550` | `0x005C3F70` | `0x0026F380` | the table at `0x0070BA58` |
+| `0x002610A0` | about 120, from `0x0059352C` to `0x005FE680` | `0x0019B058` (one at `0x0019B218`) | one word each from `0x00727C28` to `0x00728624` (the 0x280 entries the loop walks; what they are is not checked) |
+| `0x001B8DCC` | `0x005CDBA8` | `0x001B92F8` | the table at `0x0074F7E8` (8-byte entries) |
+| `0x002C3034` | `0x005CDB6C` | `0x002C333C` | `0x0070BBF0` |
+| `0x004AB4D0` | `0x005C25FC`, `0x005E6138` | `0x004A0BDC`, `0x00330448` | `0x0079DCB8`; the table at `0x0074FAD0` |
+| `0x00503A8C` | `0x005A123C` | `0x00503CC0` | `0x0074F5D4` |
+| `0x0012D18C` | `0x005A5A38`, `0x005E4354`, `0x0059F778`, `0x005AEB54`, `0x005ECE88` | `0x0012D700`, `0x001673E8`, `0x00167630` | `0x0070B808`, `0x00713BA0`, `0x00714C8C`, `0x00714C94`, `0x007135E0` |
+| `0x004C870C` | `0x0059A5F8` | `0x004C8944` | `0x00735DE4` |
+| `0x0014A168` | `0x005A7CEC`, `0x005EAE58`, `0x005EF9A4` | `0x0014A1D0`, `0x001673E8` | the faders' table `0x00796774`; `0x00713D50`, `0x00714208` |
+| `0x00322460` | `0x005F00A8` | `0x00493D9C` | `0x007A3AB8` |
+
+Each story below adds its initializers to the harness's memory as the 3DS loads it (as `0x005C4138` was) and gives
+our side the same data.
+
+### The trees, and the stories proposed
+
+Direct calls (`bl`) from each entry, stopping at ported functions, each unported function counted under the first
+story to reach it; sizes are bytes to the next function (docs/port-inventory.tsv), the class its subsystem column
+("unknown" for most). Calls through vtables and function pointers are not followed, so the frame's own tree (4.1 KB
+with the root's slots) leaves out what it reaches through the task manager.
+
+| story | KB | fns | entries | for players | the test that reaches it | first |
+|---|---|---|---|---|---|---|
+| A | 5.21 | 16 | `0x0016B550`, `0x0016C9B0`, `0x003F9B70`, `0x003FA02C`, `0x003FA6B0` | the game's lights are made at start-up: the light singleton (`0x0070BB18`, 0xFAC bytes), its arrays and GPU buffers, `World/Environment/LightSet` and `cmn_eflight.bch` | startup_root_prepare's whole prepare and startup_main_loop's door, to the next stop (`0x0026FCE8`), and a new render test after `rasset` | `0x005C3F70` in the harness |
+| B | 5.01 | 26 | `0x0026FCE8`, `0x0026F2F4` and their trees | the lights' table filled from the light set | the same, to `0x0050450C` | A |
+| C | 7.50 | 27 | `0x0050450C`, `0x002C2574`, `0x002610A0`, `0x001B8DCC` | the next four start-up singletons, the 0x280-entry loop and its table | the same, to `0x002C3034` | B; the 120 initializers and `0x005CDBA8` |
+| D | 7.73 | 40 | `0x002C3034`, `0x004AE0E0` | the message files' reader (`0x004AF18C`, "%s.msbf") and its singleton (`0x0070D7D0`) | the same, to `0x0013B418` | C; `0x005CDB6C` |
+| E | 5.11 | 25 | `0x0013B418`, `0x0013B020`, `0x004AB4D0`, `0x001664CC`, `0x00503BE4` | the table at `0x0076F090`, `0x004AB4D0`'s singleton (`0x0070BD68`) and `0x00503BE4`'s (`0x0070B898`) | the same, to `0x00503A8C` | D; `0x005C25FC`, `0x005E6138` |
+| F | 6.24 | 28 | `0x00503A8C`, `0x0012DF9C` | the "World" resource from the boot record, and `0x0012DF9C`'s singleton (`0x0070B800`) | the same, to `0x0012D18C` | E; `0x005A123C` |
+| G | 7.47 | 29 | `0x0012D18C`, `0x004C8E10` | the game-UI object | the same, to `0x004C870C` | F; five initializers |
+| H | 6.08 | 21 | `0x004C870C`, `0x0014A250`, `0x0014A168`, `0x0014B768` | the screen faders (15, from the table at `0x00796774`) and TaskRender's enter: the render task's prepare runs to its end | the same, to the root's attach (`0x0049B800`) | G; four initializers |
+| I | 4.11 | 39 | `0x0049B800`, `0x0049B88C`, `0x0049B968`, `0x0049B9D0`, `0x0049B918`, `0x0049B920`, `0x0049B928`, `0x0014ADB4`, `0x00322460` | the root task attached and unpaused, the first scene asked for, and the game's frame: the start-up's first frame | startup_main_loop's door, to TaskRender's calc (`0x0014B610`) | H; `0x005F00A8` |
+| J | survey | | `0x0014B610` (72 KB unported by direct calls, 179 functions; `0x001312BC` alone 48 KB) | TaskRender's calc, cut into stories, and the 3D slider read (`0x1FF81080`, `0x1FF81084`) answered by the platform layer | — | I |
+
+A to I come to 54.5 KB. Every class here is game or sead code read from the subsystem column; the GPU buffer
+set-up under `0x003F9B70` (`0x00561E28` to `0x00563918`, `0x003CBC1C` to `0x003CD350`) writes PICA200 command
+records, which the earlier render stories ported the same way (docs/render-task.md). Platform work: none in A to I
+beyond what the ported GPU and heap layers already answer (not checked function by function); J has the shared page.
+
+### The table
+
+| story | address | bytes | subsystem | entry it is reached from |
+|---|---|---|---|---|
+| A | 0016B550 | 104 | unknown | 0016B550 |
+| A | 0016C9B0 | 1264 | unknown | 0016B550 |
+| A | 003FA02C | 132 | unknown | 0016B550 |
+| A | 003F9B70 | 1212 | unknown | 0016B550 |
+| A | 003FA4EC | 396 | unknown | 0016B550 |
+| A | 003E2134 | 128 | engine | 0016B550 |
+| A | 003CBCDC | 256 | sdk/system | 0016B550 |
+| A | 003CD350 | 56 | sdk/system | 0016B550 |
+| A | 003CBC1C | 88 | sdk/system | 0016B550 |
+| A | 00563918 | 324 | unknown | 0016B550 |
+| A | 00561F74 | 124 | unknown | 0016B550 |
+| A | 00561FF0 | 112 | unknown | 0016B550 |
+| A | 00562530 | 400 | unknown | 0016B550 |
+| A | 00562430 | 88 | unknown | 0016B550 |
+| A | 00561E28 | 140 | unknown | 0016B550 |
+| A | 003FA6B0 | 508 | unknown | 0016B550 |
+| B | 0026FCE8 | 960 | unknown | 0026FCE8 |
+| B | 00270DFC | 60 | unknown | 0026FCE8 |
+| B | 0026F2F4 | 484 | unknown | 0026F2F4 |
+| B | 00270C14 | 240 | unknown | 0026F2F4 |
+| B | 003FD1EC | 376 | unknown | 0026F2F4 |
+| B | 0010FBAC | 188 | crt/runtime | 0026F2F4 |
+| B | 002FF488 | 56 | unknown | 0026F2F4 |
+| B | 00270B6C | 140 | unknown | 0026F2F4 |
+| B | 00660BA4 | 324 | enemies | 0026F2F4 |
+| B | 0010BEB4 | 16 | graphics-code | 0026F2F4 |
+| B | 0010DBBC | 176 | graphics-code | 0026F2F4 |
+| B | 0010F958 | 24 | unknown | 0026F2F4 |
+| B | 0010F9AC | 412 | unknown | 0026F2F4 |
+| B | 00110318 | 108 | graphics-code | 0026F2F4 |
+| B | 00110118 | 196 | graphics-code | 0026F2F4 |
+| B | 00110AC0 | 44 | graphics-code | 0026F2F4 |
+| B | 00110080 | 76 | graphics-code | 0026F2F4 |
+| B | 00110AEC | 88 | graphics-code | 0026F2F4 |
+| B | 001108B0 | 216 | graphics-code | 0026F2F4 |
+| B | 001100CC | 76 | graphics-code | 0026F2F4 |
+| B | 00110988 | 312 | graphics-code | 0026F2F4 |
+| B | 00110FA0 | 104 | graphics-code | 0026F2F4 |
+| B | 00110EE8 | 184 | graphics-code | 0026F2F4 |
+| B | 001118B8 | 64 | graphics-code | 0026F2F4 |
+| B | 001101DC | 104 | graphics-code | 0026F2F4 |
+| B | 00110244 | 104 | graphics-code | 0026F2F4 |
+| C | 0050450C | 104 | unknown | 0050450C |
+| C | 00504698 | 364 | unknown | 0050450C |
+| C | 00498564 | 192 | graphics-code | 0050450C |
+| C | 00115224 | 16 | engine | 0050450C |
+| C | 002C2574 | 104 | unknown | 002C2574 |
+| C | 002C2610 | 1676 | unknown | 002C2574 |
+| C | 003CBF44 | 236 | sdk/system | 002C2574 |
+| C | 003CBA44 | 160 | sdk/system | 002C2574 |
+| C | 00562F64 | 356 | unknown | 002C2574 |
+| C | 002610A0 | 108 | unknown | 002610A0 |
+| C | 0010DA24 | 24 | sdk/system | 002610A0 |
+| C | 002E0168 | 24 | unknown | 002610A0 |
+| C | 0019B04C | 24 | unknown | 002610A0 |
+| C | 0019B064 | 1136 | unknown | 002610A0 |
+| C | 002E0150 | 24 | unknown | 002610A0 |
+| C | 002E01AC | 24 | unknown | 002610A0 |
+| C | 005808BC | 36 | sdk/system | 002610A0 |
+| C | 001B8DCC | 272 | unknown | 001B8DCC |
+| C | 001B8EDC | 1176 | unknown | 001B8DCC |
+| C | 006896BC | 108 | engine | 001B8DCC |
+| C | 00111A20 | 68 | crt/runtime | 001B8DCC |
+| C | 002C2D00 | 648 | unknown | 001B8DCC |
+| C | 00522E7C | 200 | unknown | 001B8DCC |
+| C | 00522E1C | 96 | unknown | 001B8DCC |
+| C | 002C4098 | 60 | unknown | 001B8DCC |
+| C | 004D0134 | 96 | unknown | 001B8DCC |
+| C | 005189DC | 352 | unknown | 001B8DCC |
+| D | 002C3034 | 100 | unknown | 002C3034 |
+| D | 002C3304 | 408 | unknown | 002C3034 |
+| D | 003CB2E0 | 12 | sdk/system | 002C3034 |
+| D | 004AE0E0 | 100 | unknown | 004AE0E0 |
+| D | 004AF18C | 276 | unknown | 004AE0E0 |
+| D | 004ADEDC | 264 | unknown | 004AE0E0 |
+| D | 00490724 | 588 | engine | 004AE0E0 |
+| D | 0011F054 | 16 | engine | 004AE0E0 |
+| D | 0011EED0 | 388 | unknown | 004AE0E0 |
+| D | 0011F1D8 | 16 | unknown | 004AE0E0 |
+| D | 0011F064 | 260 | unknown | 004AE0E0 |
+| D | 0011F2BC | 104 | unknown | 004AE0E0 |
+| D | 0011F1E8 | 144 | unknown | 004AE0E0 |
+| D | 0011E824 | 28 | engine | 004AE0E0 |
+| D | 0011E7CC | 88 | engine | 004AE0E0 |
+| D | 0011EB24 | 28 | engine | 004AE0E0 |
+| D | 0011EAE8 | 60 | engine | 004AE0E0 |
+| D | 0011EA68 | 60 | engine | 004AE0E0 |
+| D | 0011E9A4 | 72 | engine | 004AE0E0 |
+| D | 0011E728 | 72 | engine | 004AE0E0 |
+| D | 0011E694 | 28 | engine | 004AE0E0 |
+| D | 0011E6EC | 60 | engine | 004AE0E0 |
+| D | 0011E6B0 | 60 | engine | 004AE0E0 |
+| D | 0011E87C | 28 | engine | 004AE0E0 |
+| D | 004AE144 | 924 | unknown | 004AE0E0 |
+| D | 00689794 | 108 | unknown | 004AE0E0 |
+| D | 004AF390 | 32 | unknown | 004AE0E0 |
+| D | 004AF2A0 | 240 | unknown | 004AE0E0 |
+| D | 00490988 | 120 | engine | 004AE0E0 |
+| D | 0011EE2C | 164 | unknown | 004AE0E0 |
+| D | 0011EC80 | 28 | unknown | 004AE0E0 |
+| D | 0011E674 | 32 | engine | 004AE0E0 |
+| D | 0011F188 | 16 | engine | 004AE0E0 |
+| D | 004AF3B0 | 20 | unknown | 004AE0E0 |
+| D | 0058FA5C | 68 | unknown | 004AE0E0 |
+| D | 00687F18 | 460 | unknown | 004AE0E0 |
+| D | 0069190C | 204 | unknown | 004AE0E0 |
+| D | 0069149C | 196 | unknown | 004AE0E0 |
+| D | 004AE81C | 2020 | unknown | 004AE0E0 |
+| D | 001164A8 | 28 | crt/runtime | 004AE0E0 |
+| E | 0013B418 | 100 | unknown | 0013B418 |
+| E | 0013B020 | 1016 | unknown | 0013B020 |
+| E | 00421244 | 24 | unknown | 0013B020 |
+| E | 00420308 | 216 | unknown | 0013B020 |
+| E | 00420EE0 | 28 | unknown | 0013B020 |
+| E | 0042128C | 80 | unknown | 0013B020 |
+| E | 00420F0C | 424 | unknown | 0013B020 |
+| E | 003E6600 | 128 | engine | 0013B020 |
+| E | 004210B4 | 400 | unknown | 0013B020 |
+| E | 0042021C | 192 | unknown | 0013B020 |
+| E | 004201B8 | 100 | unknown | 0013B020 |
+| E | 004AB4D0 | 120 | unknown | 004AB4D0 |
+| E | 003303D4 | 716 | unknown | 004AB4D0 |
+| E | 004A0AFC | 272 | unknown | 004AB4D0 |
+| E | 004945FC | 168 | engine | 004AB4D0 |
+| E | 0048AB38 | 32 | unknown | 004AB4D0 |
+| E | 00494CF8 | 260 | engine | 004AB4D0 |
+| E | 004A0988 | 60 | unknown | 004AB4D0 |
+| E | 004A09C4 | 228 | unknown | 004AB4D0 |
+| E | 0048D854 | 100 | unknown | 004AB4D0 |
+| E | 001664CC | 160 | unknown | 001664CC |
+| E | 00503BE4 | 100 | unknown | 00503BE4 |
+| E | 00503E54 | 252 | unknown | 00503BE4 |
+| E | 003FE194 | 16 | engine | 00503BE4 |
+| E | 003FE044 | 44 | unknown | 00503BE4 |
+| F | 00503A8C | 336 | unknown | 00503A8C |
+| F | 0048B8B8 | 220 | unknown | 00503A8C |
+| F | 003FD6D8 | 28 | unknown | 00503A8C |
+| F | 00404350 | 16 | unknown | 00503A8C |
+| F | 003FDFF4 | 80 | unknown | 00503A8C |
+| F | 0041F33C | 132 | unknown | 00503A8C |
+| F | 00404478 | 36 | unknown | 00503A8C |
+| F | 00420574 | 48 | unknown | 00503A8C |
+| F | 004205A4 | 1784 | unknown | 00503A8C |
+| F | 003E6A30 | 44 | engine | 00503A8C |
+| F | 003E35DC | 4 | sdk/system | 00503A8C |
+| F | 003E6A04 | 44 | engine | 00503A8C |
+| F | 001163A0 | 136 | crt/runtime | 00503A8C |
+| F | 003E6A5C | 52 | engine | 00503A8C |
+| F | 00503CA4 | 432 | unknown | 00503A8C |
+| F | 00689578 | 108 | engine | 00503A8C |
+| F | 0012DF9C | 112 | game-ui | 0012DF9C |
+| F | 0012EEE8 | 328 | unknown | 0012DF9C |
+| F | 00403FCC | 24 | unknown | 0012DF9C |
+| F | 00420110 | 124 | unknown | 0012DF9C |
+| F | 00405F20 | 448 | unknown | 0012DF9C |
+| F | 0026E134 | 124 | unknown | 0012DF9C |
+| F | 004B9A10 | 136 | unknown | 0012DF9C |
+| F | 001B6E04 | 80 | unknown | 0012DF9C |
+| F | 00232540 | 44 | unknown | 0012DF9C |
+| F | 0012C9C4 | 64 | game-ui | 0012DF9C |
+| F | 00231EE4 | 1084 | game-ui | 0012DF9C |
+| F | 0065EDC8 | 324 | enemies | 0012DF9C |
+| G | 0012D18C | 1024 | game-ui | 0012D18C |
+| G | 00400A64 | 80 | unknown | 0012D18C |
+| G | 0041E7C4 | 124 | unknown | 0012D18C |
+| G | 00561C34 | 500 | unknown | 0012D18C |
+| G | 00562060 | 544 | unknown | 0012D18C |
+| G | 0012D58C | 848 | game-ui | 0012D18C |
+| G | 004388EC | 160 | game-ui | 0012D18C |
+| G | 0016739C | 52 | game-ui | 0012D18C |
+| G | 00168434 | 132 | unknown | 0012D18C |
+| G | 0016773C | 144 | unknown | 0012D18C |
+| G | 00166C20 | 1216 | unknown | 0012D18C |
+| G | 003FD888 | 164 | unknown | 0012D18C |
+| G | 005689D8 | 16 | unknown | 0012D18C |
+| G | 005807BC | 80 | unknown | 0012D18C |
+| G | 005689E8 | 20 | unknown | 0012D18C |
+| G | 003FDF90 | 100 | unknown | 0012D18C |
+| G | 005689B4 | 16 | unknown | 0012D18C |
+| G | 005689C4 | 20 | unknown | 0012D18C |
+| G | 00407538 | 592 | unknown | 0012D18C |
+| G | 001B6E54 | 184 | unknown | 0012D18C |
+| G | 00569578 | 224 | unknown | 0012D18C |
+| G | 00404550 | 88 | unknown | 0012D18C |
+| G | 003FF044 | 68 | engine | 0012D18C |
+| G | 003FE664 | 612 | engine | 0012D18C |
+| G | 003FDD84 | 60 | unknown | 0012D18C |
+| G | 004B9958 | 40 | unknown | 0012D18C |
+| G | 0012ED04 | 52 | unknown | 0012D18C |
+| G | 0044578C | 296 | game-ui | 0012D18C |
+| G | 004C8E10 | 192 | unknown | 004C8E10 |
+| H | 004C870C | 1008 | unknown | 004C870C |
+| H | 004A3B28 | 208 | unknown | 004C870C |
+| H | 004A2704 | 68 | unknown | 004C870C |
+| H | 004A261C | 52 | unknown | 004C870C |
+| H | 004A25E4 | 56 | unknown | 004C870C |
+| H | 004A6C98 | 52 | unknown | 004C870C |
+| H | 004B070C | 16 | unknown | 004C870C |
+| H | 004A6C60 | 56 | unknown | 004C870C |
+| H | 00120024 | 1684 | enemies | 004C870C |
+| H | 004A7548 | 184 | unknown | 004C870C |
+| H | 004A6D24 | 68 | unknown | 004C870C |
+| H | 0014A250 | 192 | unknown | 0014A250 |
+| H | 0014A168 | 156 | unknown | 0014A168 |
+| H | 0049D4A8 | 716 | engine | 0014A168 |
+| H | 0049DA04 | 472 | engine | 0014A168 |
+| H | 0048B7E4 | 48 | unknown | 0014A168 |
+| H | 0049F6F4 | 60 | engine | 0014A168 |
+| H | 0048BAF4 | 60 | unknown | 0014A168 |
+| H | 0014B768 | 32 | unknown | 0014B768 |
+| H | 00132384 | 852 | unknown | 0014B768 |
+| H | 0026EC7C | 188 | unknown | 0014B768 |
+| I | 0049B800 | 140 | engine | 0049B800 |
+| I | 00580850 | 16 | unknown | 0049B800 |
+| I | 00490A18 | 160 | engine | 0049B800 |
+| I | 0049FB60 | 100 | engine | 0049B800 |
+| I | 0049FBC4 | 96 | engine | 0049B800 |
+| I | 0049F9B0 | 24 | engine | 0049B800 |
+| I | 0049B88C | 140 | engine | 0049B88C |
+| I | 00490AB8 | 160 | engine | 0049B88C |
+| I | 0049FC24 | 64 | engine | 0049B88C |
+| I | 0049B968 | 104 | engine | 0049B968 |
+| I | 0049B9D0 | 104 | engine | 0049B9D0 |
+| I | 0049B918 | 8 | engine | 0049B918 |
+| I | 0049B920 | 8 | engine | 0049B920 |
+| I | 0049B928 | 56 | engine | 0049B928 |
+| I | 0014ADB4 | 104 | unknown | 0014ADB4 |
+| I | 0014A354 | 132 | unknown | 0014ADB4 |
+| I | 0049DBDC | 100 | engine | 0014ADB4 |
+| I | 0048D9D0 | 228 | engine | 0014ADB4 |
+| I | 0049DC40 | 500 | engine | 0014ADB4 |
+| I | 0049F8C4 | 44 | engine | 0014ADB4 |
+| I | 00322460 | 316 | engine | 00322460 |
+| I | 00601390 | 96 | unknown | 00322460 |
+| I | 003E3F00 | 4 | sdk/system | 00322460 |
+| I | 0060226C | 612 | unknown | 00322460 |
+| I | 00601920 | 20 | unknown | 00322460 |
+| I | 003E32EC | 128 | sdk/system | 00322460 |
+| I | 0010AF08 | 16 | sdk/system | 00322460 |
+| I | 003E33E0 | 248 | sdk/system | 00322460 |
+| I | 0010AF18 | 12 | sdk/system | 00322460 |
+| I | 003E3DD8 | 40 | sdk/system | 00322460 |
+| I | 003E3610 | 4 | sdk/system | 00322460 |
+| I | 00601974 | 32 | unknown | 00322460 |
+| I | 003E356C | 112 | sdk/system | 00322460 |
+| I | 00601954 | 32 | unknown | 00322460 |
+| I | 003E3AFC | 108 | sdk/system | 00322460 |
+| I | 00601994 | 32 | unknown | 00322460 |
+| I | 003E36E0 | 100 | sdk/system | 00322460 |
+| I | 003E3F10 | 4 | sdk/system | 00322460 |
+| I | 00104914 | 4 | sdk/system | 00322460 |
