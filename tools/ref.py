@@ -154,9 +154,13 @@ class Data:
 
 
 def status_of(data, addr):
+    """ported (a full row), replaced (a replacement row: our platform code does its job), else upstream's status."""
     r = data.inventory.get(addr)
     if not r:
         return "not in the inventory"
+    p = data.ported.get(addr)
+    if p and p["status"] == "replacement":
+        return "replaced"
     if r["ported_where"]:
         return "ported"
     return r["upstream_status"] or "unknown"

@@ -92,6 +92,14 @@ def _dossier(c):
         c.check([v['index'] for v in ref.dossier(data, 'AAAA0050')['vtable']] == [2], 'a later slot of the same table is index 2')
         q = ref.dossier(data, 'AAAA0060')
         c.check(q['vtable'][0]['table'] == '00693100' and q['vtable'][0]['table_slots'] == 1, 'a slot far from the others is its own table')
+        # a replacement row (its ported_where filled too, ALBW-267) reads replaced, not ported
+        with open(os.path.join(tmp, 'docs/port-inventory.tsv'), 'a') as f:
+            f.write('AAAA0070\t8\tunmatched\t\tunknown\tno evidence\tsrc/game/gpu.h stand-in\tt_own\t\t\t\t\n')
+        with open(os.path.join(tmp, 'docs/ported.tsv'), 'a') as f:
+            f.write('AAAA0070\treplacement\tsrc/game/gpu.h stand-in\tt_own\tALBW-2\tthe GSP queue\n')
+        fresh = ref.Data(repo=tmp, upstream=os.path.join(tmp, 'up'), analysis=os.path.join(tmp, 'an'), code_bin=os.path.join(tmp, 'none.bin'))
+        c.check(ref.status_of(fresh, 'AAAA0070') == 'replaced' and ref.status_of(fresh, 'AAAA0030') == 'ported',
+                'a replacement row reads replaced, a full row ported')
         z = ref.dossier(data, 'ABCD0000')
         c.check(z['inventory'] is None and z['callers'] == [], 'an address the inventory does not know still gives a dossier')
         try:

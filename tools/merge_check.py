@@ -209,14 +209,14 @@ def check_inventory(git, rep, sha, game):
         return
     m = port_progress.HEADLINE_RE.search(md)
     if not m:
-        rep.add("inventory", "fail", "%s has no ported headline (%s)" % (game["inventory_md"], port_progress.HEADLINE % (0, 0, 0, 0)),
+        rep.add("inventory", "fail", "%s has no ported headline (%s)" % (game["inventory_md"], port_progress.HEADLINE % (0, 0, 0, 0, 0, 0, 0)),
                 ["regenerate it: %s" % game["regenerate"]])
         return
     if m.group(0) == want:
         rep.add("inventory", "pass", "the headline matches %s: %s" % (game["ported"], want.strip("*")))
         return
     w = port_progress.HEADLINE_RE.match(want)
-    stale = [what for what, i in (("functions", 1), ("KB ported", 2), ("KB of code", 3), ("percent", 4)) if m.group(i) != w.group(i)]
+    stale = [what for i, what in enumerate(port_progress.HEADLINE_PARTS, 1) if m.group(i) != w.group(i)]
     rep.add("inventory", "fail", "%s's headline is stale (%s): regenerate it" % (game["inventory_md"], ", ".join(stale)),
             ["it says   %s" % m.group(0).strip("*"), "it should %s (from %s and %s)" % (want.strip("*"), game["ported"], game["inventory_tsv"]),
              "regenerate: %s" % game["regenerate"]])

@@ -109,15 +109,25 @@ def _each(c):
         # inventory.md's headline against ported.tsv (ALBW-228): one function of 1 KB of 3 KB ported at the base
         inv = 'address\tsize\tupstream_status\tupstream_source\tsubsystem\n00401000\t1024\t-\t-\tplayer\n00402000\t2048\t-\t-\tenemies\n'
         head = '# Function inventory\n\n## What we have ported\n\nFrom it. %s are reproduced in full.\n'
-        good = {'docs/port-inventory.tsv': inv, 'docs/inventory.md': head % '**1 functions, 1.00 KB of 3 KB (33.33%)**'}
+        good = {'docs/port-inventory.tsv': inv,
+                'docs/inventory.md': head % '**1 functions, 1.00 KB of 3 KB (33.33%); 0 functions, 0.00 KB replaced; 2.0 KB left**'}
         code, v, out = check(repo, fresh(good), base)
         c.check(v['inventory'] == 'pass' and code == 0, 'a headline that matches ported.tsv passes: %s' % out[-300:])
         two = 'address\tstatus\n00401000\tfull\n00402000\tfull\n'
         code, v, out = check(repo, fresh(dict(good, **{'docs/ported.tsv': two})), base)
-        c.check(v['inventory'] == 'fail' and code == 1 and '(functions, KB ported, percent)' in out and '1 functions, 1.00 KB' in out
-                and '2 functions, 3.00 KB of 3 KB (100.00%)' in out and 'tools/inventory.py --analysis' in out,
+        c.check(v['inventory'] == 'fail' and code == 1 and '(functions, KB ported, percent, KB left)' in out and '1 functions, 1.00 KB' in out
+                and '2 functions, 3.00 KB of 3 KB (100.00%); 0 functions, 0.00 KB replaced; 0.0 KB left' in out
+                and 'tools/inventory.py --analysis' in out,
                 'a ported.tsv row added without regenerating fails, naming the stale numbers and the command: %s' % out[-500:])
-        code, v, out = check(repo, fresh(dict(good, **{'docs/ported.tsv': two, 'docs/inventory.md': head % '**2 functions, 3.00 KB of 3 KB (100.00%)**'})), base)
+        code, v, out = check(repo, fresh(dict(good, **{'docs/ported.tsv': two, 'docs/inventory.md': head % '**2 functions, 3.00 KB of 3 KB (100.00%); 0 functions, 0.00 KB replaced; 0.0 KB left**'})), base)
+        c.check(v['inventory'] == 'pass', 'and passes once regenerated: %s' % out[-300:])
+        # a replacement row (ALBW-267): counted as replaced, apart from ported and from what is left
+        rep = 'address\tstatus\n00401000\tfull\n00402000\treplacement\n'
+        code, v, out = check(repo, fresh(dict(good, **{'docs/ported.tsv': rep})), base)
+        c.check(v['inventory'] == 'fail' and '(functions replaced, KB replaced, KB left)' in out
+                and '1 functions, 1.00 KB of 3 KB (33.33%); 1 functions, 2.00 KB replaced; 0.0 KB left' in out,
+                'a replacement row added without regenerating fails, naming what it replaces and what is left: %s' % out[-500:])
+        code, v, out = check(repo, fresh(dict(good, **{'docs/ported.tsv': rep, 'docs/inventory.md': head % '**1 functions, 1.00 KB of 3 KB (33.33%); 1 functions, 2.00 KB replaced; 0.0 KB left**'})), base)
         c.check(v['inventory'] == 'pass', 'and passes once regenerated: %s' % out[-300:])
         code, v, out = check(repo, fresh(dict(good, **{'docs/inventory.md': '# Function inventory\n'})), base)
         c.check(v['inventory'] == 'fail' and 'no ported headline' in out, 'an inventory.md without the headline fails')
