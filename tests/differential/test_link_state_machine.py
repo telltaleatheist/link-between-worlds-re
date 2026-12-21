@@ -361,10 +361,11 @@ def _view_args(w, r):   # 0x00120FBC: the object, the handle, the place, the 11 
             ','.join('%X' % w.o.read_u32(r[3] + 4 * i) for i in range(11)), '%X' % a, '%X' % b, _words3(w, v)]
 
 
-def _blend_args(w, r):   # 0x001696F8: the object, then the list's words and its one entry's
-    u = w.o.read_u32
+def _blend_args(w, r):   # 0x001696F8: the object, then the list's words and its one entry's (+0x14's low byte alone:
+    u = w.o.read_u32     # its upper bytes are lr's, never read; docs/link.md, "The blend's leftover")
     e = u(r[1] + 8)
-    return [w.name_of(r[0]), '%X' % u(r[1]), '%X' % u(r[1] + 4)] + ['%X' % u(e + 4 * i) for i in range(6)] + \
+    return [w.name_of(r[0]), '%X' % u(r[1]), '%X' % u(r[1] + 4)] + ['%X' % u(e + 4 * i) for i in range(5)] + \
+        ['%X' % w.o.read(e + 0x14, 1)[0]] + \
         ['%X' % u(r[1] + 0x54), '%X' % w.o.read(r[1] + 0x58, 1)[0]]
 
 

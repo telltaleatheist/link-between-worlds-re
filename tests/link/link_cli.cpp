@@ -1035,7 +1035,7 @@ public:
     void call1696F8(Object70BB80Part1CC* o, const BlendList* l) override {
         const BlendEntry& e = *l->m08;
         w.tag("call1696F8", S{w.name(o), hx(l->m00), hx(l->m04), hx(e.m00), bits(e.m04), bits(e.m08), bits(e.m0C),
-                              bits(e.m10), World::hex(e.m14), hx(l->m54), World::hex(l->m58)});
+                              bits(e.m10), World::hex(uint8_t(e.loop)), hx(l->m54), World::hex(l->m58)});
     }
     void call271D94() override { w.tag("call271D94", S{w.name(o70BC60)}); }
     Object70B960* object70B960() override { return o70B960; }

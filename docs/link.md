@@ -1049,9 +1049,12 @@ emitter's flags gain 0x6000. Unless it is asleep, its animation steps and is app
   Then +0xBB set, the slit image started (in) at +0x3B40 and its +0x38 set, the byte at +0x40 copied to 0x007128A8,
   0x004102BC (4, the byte with bit 0 turned over), the machine's +0xBE cleared.
 
-**The blend's leftover.** 0x0016CEA0 fills its list's entry on the stack and leaves one word of it, +0x14, as `lr` with
-its low byte set: its caller's return address, 0x003A6D68 from UraOmoteIn's enter, 0x003A8BC4 from UraOmoteOut's
-frame. Ours passes those addresses. What 0x001696F8 does with the word is not checked.
+**The blend's leftover.** 0x0016CEA0 fills its list's entry on the stack and writes one word of it, +0x14, as `lr`
+with its low byte set (`lr | 0xFF`): its caller's return address with 0xFF below, 0x003A6DFF from UraOmoteIn's enter,
+0x003A8BFF from UraOmoteOut's frame. Only the low byte is read: 0x001696F8 hands the list to 0x00169344, which reads
++0x14 as a signed byte (0x001693F8). Below 0 the play takes the animation's own loop bit (its +4, bit 0); 0 or more
+gives 0 or 1. The upper three bytes, the compiler's leftover in `lr`, are never read. Ours keeps the byte alone
+(`BlendEntry::loop`, -1), and the tests compare the low byte and leave the upper three out.
 
 **Each frame.**
 - UraOmoteIn: +0x38's first word -0.05 (the byte at +0x40 set) or 0.05; the step; the +0x604's +0x52A set up to frame

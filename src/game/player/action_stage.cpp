@@ -300,15 +300,15 @@ void turnHalfRound(StateMachineHost& host, const Player5F4* p, Player604Part28Pa
 }
 
 // 0x0016CEA0: number `n` handed to 0x001696F8 as a list of one, when the object has a +0x0C whose +0x04 is above it.
-// The entry's +0x14 is lr with its low byte set: the caller's return address, `returnAddress` (docs/link.md).
-void blendTo(StateMachineHost& host, Object70BB80Part1C* o, int32_t n, uint32_t returnAddress) {
+// The entry's loop byte (+0x14) is -1: the animation loops as it says (docs/link.md, "The blend's leftover").
+void blendTo(StateMachineHost& host, Object70BB80Part1C* o, int32_t n) {
     Object70BB80Part1CC* c = o->mC;
     if (!c || c->m4 <= n)
         return;
     BlendList list;
     list.m08 = &list.entry;
     list.entry.m00 = n;
-    list.entry.m14 = returnAddress | 0xFFu;
+    list.entry.loop = -1;
     host.call1696F8(c, &list);
 }
 
@@ -675,7 +675,7 @@ void StageAction::enter(const StateChange& change) {
         m90->start(0, 0x28, mtx);
         m90->m38 = 1;
         host.call27033C(host.object70BB80(), sead::SafeString("Environment/PESlitFilter.bch"), 0, 1);
-        blendTo(host, host.object70BB80()->m1C, *m40 != 0 ? 1 : 0, 0x003A6D68);
+        blendTo(host, host.object70BB80()->m1C, *m40 != 0 ? 1 : 0);
         break;
     }
     case 0x62: {   // UraOmoteOut
@@ -1054,7 +1054,7 @@ void StageAction::frame(int16_t state, uint32_t) {
             Object70BB80* o = host.object70BB80();
             host.call270954(o);
             host.call27033C(o, sead::SafeString("Environment/PESlitFilter.bch"), 0, 0x14);
-            blendTo(host, o->m1C, *m40 != 0 ? 1 : 0, 0x003A8BC4);
+            blendTo(host, o->m1C, *m40 != 0 ? 1 : 0);
             host.call2706E0(o, -1);
         }
         bool ending = false;   // the fissure's end: Link's part asked whether he may go on

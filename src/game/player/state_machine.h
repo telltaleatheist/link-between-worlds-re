@@ -231,7 +231,9 @@ struct Object70BB80 {   // [0x0070BB80]
 struct BlendEntry {
     int32_t m00 = 0;       // +0x00: the number
     float m04 = 0.0f, m08 = 1.0f, m0C = -1.0f, m10 = 1.0f;   // +0x04 to +0x10
-    uint32_t m14 = 0;      // +0x14: 0xFF in the low byte, the rest from a register's leftover (docs/link.md)
+    // +0x14, a word of which only the low byte is read: 0x00169344: below 0 takes the animation's own loop bit (+4
+    // bit 0), else 0 or 1 (docs/link.md, "The blend's leftover")
+    int8_t loop = -1;
 };
 struct BlendList {
     int32_t m00 = 1;       // +0x00: one entry
