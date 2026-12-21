@@ -81,12 +81,11 @@ struct MeshAttachment {
     uint8_t attached = 0;                           // +0x38
 };
 
-// 0x00273AA4 (0x10 bytes): four words 0; the mesh's constructor then names itself at +0x08.
-struct MeshDrawSlot {
-    uint32_t m00 = 0;             // +0x00
-    uint32_t m04 = 0;             // +0x04
-    MeshDraw* owner = nullptr;    // +0x08
-    uint32_t m0C = 0;             // +0x0C
+// 0x00273AA4 (0x10 bytes): sead's list member, its four words 0; the mesh's constructor then names itself (+0x08).
+// The seven are the mesh's places in the render singleton's lists (+0x288C on): slot 1 in its second, 3 in its third,
+// 4 in its fourth, 5 in its fifth (docs/bch.md, "Taking an instance down").
+struct MeshDrawSlot : sead::TListMember<MeshDraw> {
+    MeshDrawSlot() : sead::TListMember<MeshDraw>(nullptr) {}
 };
 
 // A mesh of an instance (0xB0 bytes, vtable 0x006C8AF4 over its base's 0x006D78B4; 0x001712B4). Its sort key is the
@@ -145,7 +144,9 @@ class ModelInstance : public sead::IDisposer {
 public:
     static constexpr uint32_t k3dsSize = 0x178;
     explicit ModelInstance(uint32_t address3ds);   // 0x004D08D4
-    ~ModelInstance() override;                     // slot +0x00 (0x004D0A60): not ported, stops the program
+    // Slot +0x00 (0x004D0A60): its pool slot given up, its shadow slot given back, out of the render singleton's and
+    // its model's lists, out of the four draw lists, and every mesh out of any list it is in.
+    ~ModelInstance() override;
 
     // Slot +0x10 (0x004CF230): the layer kept at +0x16A, and in each mesh (+0x87, and bits 19 to 26 of its key).
     virtual void setLayer(uint8_t layer);
@@ -160,6 +161,14 @@ public:
     // 0x004CF478: shown or not (+0x30), with the render singleton's lock held: its slot in the singleton's pool taken
     // when shown, and marked to go (+4) when hidden with all of +0x164's bits 1 to 5 set.
     void setShown(int32_t shown);
+    // The four draw lists of the render singleton its meshes go in or out of (docs/bch.md, "Taking an instance
+    // down"): each with `on` nonzero puts them in, else takes them out. With `index` at or above 0, the mesh of that
+    // number alone (in each of the instance's two lists). Otherwise all of them, unless the bit of +0x164 that says
+    // they are out already says so (0x004CE4C8 reads bit 1 but writes bit 3).
+    void drawList1(int32_t on, int32_t index);   // 0x004CE4C8: slot 1, the singleton's second list
+    void drawList2(int32_t on, int32_t index);   // 0x004CF864: slot 3, its third; bit 3
+    void drawList3(int32_t on);                  // 0x004CF294: slot 4, its fourth; bit 4
+    void drawList4(int32_t on);                  // 0x004CF118: slot 5, its fifth; bit 5
     // 0x0070BB68: the shadow slots' mode for every instance, the argument's when below 0 (-1 at the start).
     static int32_t sShadowMode;
     // 0x00584CA8: the place of word `word` past +0x24 of material `material`'s state.
@@ -177,7 +186,7 @@ public:
     BchModel* model = nullptr;           // +0x50
     WorldPair* world = nullptr;          // +0x54
     sead::PtrArrayImpl meshes = {0, 0, nullptr};   // +0x5C
-    uint32_t m68 = 0, m6C = 0, m70 = 0;  // +0x68
+    sead::PtrArrayImpl meshes68 = {0, 0, nullptr};   // +0x68: a second list of the instance's meshes
     float scale[3];                      // +0x74: 0x007A9254, sead's Vector3f's ones
     float matrix80[12];                  // +0x80: the 3x4 identity
     float matrixB0[12];                  // +0xB0: the 3x4 identity

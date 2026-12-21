@@ -6,6 +6,9 @@
 #define ALBW_TESTS_OBJECTS_INSTANCE_IMAGE_H
 
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
 #include <vector>
 
 #include "bch_image.h"
@@ -88,10 +91,11 @@ inline void writeMeshDraw(BlockImage& image, const albw::display::MeshDraw& d) {
     w.u32(0, 0x006C8AF4);
     for (uint32_t k = 0; k < 7; ++k) {
         const BlockImage::Writer x = w.sub(4 + 0x10 * k);
-        x.u32(0, d.slots[k].m00);
-        x.u32(4, d.slots[k].m04);
+        // a mesh just made is in no list: its node's words and list 0
+        x.u32(0, 0);
+        x.u32(4, 0);
         x.u32(8, at);
-        x.u32(0xC, d.slots[k].m0C);
+        x.u32(0xC, 0);
     }
     w.u32(0x78, d.keyLow);
     w.u32(0x7C, d.keyHigh);
@@ -167,9 +171,9 @@ inline void writeModelInstance(BlockImage& image, const albw::display::ModelInst
     w.u32(0x5C, uint32_t(inst.meshes.ptrNum));
     w.u32(0x60, uint32_t(inst.meshes.ptrNumMax));
     w.u32(0x64, inst.meshes.ptrs ? sead::Heap::address3ds(inst.meshes.ptrs) : 0);
-    w.u32(0x68, inst.m68);
-    w.u32(0x6C, inst.m6C);
-    w.u32(0x70, inst.m70);
+    w.u32(0x68, uint32_t(inst.meshes68.ptrNum));
+    w.u32(0x6C, uint32_t(inst.meshes68.ptrNumMax));
+    w.u32(0x70, inst.meshes68.ptrs ? sead::Heap::address3ds(inst.meshes68.ptrs) : 0);
     for (uint32_t j = 0; j < 3; ++j)
         w.f32(0x74 + 4 * j, inst.scale[j]);
     for (uint32_t j = 0; j < 12; ++j) {
@@ -397,6 +401,319 @@ inline void writeInstanceShown(BlockImage& image, const albw::display::ModelInst
     } else if (inst.poolSlot && (inst.bits.filled || (~inst.flags & 0x3Eu) == 0)) {
         rw.u8(0x74 + 8 * uint32_t(inst.poolSlot - rs->poolA.slots), inst.poolSlot->taken.leaving);
     }
+}
+
+// The words of the lists an instance's draw lists and its destruction change, by 3DS address, as they are now: the
+// render singleton's five draw lists (+0x288C) and its list at +0x50 and the model's list of instances (+0xC4), each
+// head (prev, next, count) and member (prev, next, and the list), and the instance's own nodes and its meshes' slots
+// wherever they are. The instance's heap's list of disposers is left out: the heaps' disposers are not all the
+// original's (the test's blocks are its heap's objects alone), and the instance's own node in it is written apart.
+// The words that differ between two of them are the ones the call wrote (a list's words change whenever they are
+// written).
+struct ListWords {
+    std::map<uint32_t, uint32_t> words;
+    std::map<uint32_t, const void*> owner;   // each word's block (the host pointer its 3DS address is from)
+
+    static ListWords take(const albw::display::ModelInstance& inst, uint32_t inst3ds) {
+        using namespace albw::display;
+        std::map<const sead::ListNode*, uint32_t> at;   // every node and head, its 3DS address
+        std::map<const sead::ListNode*, const void*> block;   // and the block it is in
+        std::map<const sead::ListImpl*, uint32_t> heads;
+        std::vector<std::pair<const sead::ListNode*, const sead::ListImpl* const*>> members;   // with their list word
+        const RenderSingleton* const rs = RenderSingleton::sInstance;
+        const uint32_t rs3ds = rs ? sead::Heap::address3ds(rs) : 0;
+        auto meshSlots = [&](const MeshDraw* d) {
+            const uint32_t d3ds = sead::Heap::address3ds(d);
+            for (uint32_t k = 0; k < 7; ++k) {
+                at[&d->slots[k]] = d3ds + 4 + 0x10 * k;
+                block[&d->slots[k]] = d;
+                members.push_back({&d->slots[k], &d->slots[k].list});
+            }
+        };
+        auto head = [&](const sead::ListImpl& l, uint32_t a, const void* b) {
+            heads[&l] = a;
+            at[&l.startEnd] = a;
+            block[&l.startEnd] = b;
+        };
+        if (rs) {
+            for (uint32_t i = 0; i < 5; ++i) {
+                head(rs->lists[i], rs3ds + 0x288C + 0xC * i, rs);
+                for (const sead::ListNode* n = rs->lists[i].front(); n && n != rs->lists[i].end(); n = n->next)
+                    meshSlots(static_cast<const MeshDrawSlot*>(n)->data);
+            }
+            head(rs->list50, rs3ds + 0x50, rs);
+            for (const sead::ListNode* n = rs->list50.front(); n && n != rs->list50.end(); n = n->next) {
+                const ModelInstance* const i = static_cast<const sead::TListNode<ModelInstance>*>(n)->data;
+                at[n] = instanceAddress(i) + 0x10;
+                block[n] = dynamic_cast<const void*>(i);
+                members.push_back({n, &static_cast<const sead::TListMember<ModelInstance>*>(n)->list});
+            }
+        }
+        if (const BchModel* m = inst.model) {
+            head(m->instances, sead::Heap::address3ds(m) + 0xC4, m);
+            for (const sead::ListNode* n = m->instances.front(); n && n != m->instances.end(); n = n->next) {
+                const ModelInstance* const i = static_cast<const sead::TListNode<ModelInstance>*>(n)->data;
+                at[n] = instanceAddress(i) + 0x3C;
+                block[n] = dynamic_cast<const void*>(i);
+                members.push_back({n, &static_cast<const sead::TListMember<ModelInstance>*>(n)->list});
+            }
+        }
+        const void* const me = dynamic_cast<const void*>(&inst);
+        block[&inst.singletonNode] = block[&inst.modelNode] = me;
+        at[&inst.singletonNode] = inst3ds + 0x10;
+        members.push_back({&inst.singletonNode, &inst.singletonNode.list});
+        at[&inst.modelNode] = inst3ds + 0x3C;
+        members.push_back({&inst.modelNode, &inst.modelNode.list});
+        for (const sead::PtrArrayImpl* a : {&inst.meshes, &inst.meshes68})
+            for (int32_t k = 0; k < a->ptrNum; ++k)
+                if (const auto* d = static_cast<const MeshDraw*>(a->ptrs[k]))
+                    meshSlots(d);
+        auto addr = [&](const sead::ListNode* n) -> uint32_t {
+            if (!n)
+                return 0;
+            const auto it = at.find(n);
+            if (it == at.end()) {
+                std::fprintf(stderr, "instance_image: a list node the image doesn't know\n");
+                std::exit(2);
+            }
+            return it->second;
+        };
+        ListWords w;
+        for (const auto& [l, a] : heads) {
+            for (uint32_t o = 0; o < 0xC; o += 4)
+                w.owner[a + o] = block[&l->startEnd];
+            w.words[a] = addr(l->startEnd.prev);
+            w.words[a + 4] = addr(l->startEnd.next);
+            w.words[a + 8] = uint32_t(l->count);
+        }
+        for (const auto& [n, list] : members) {
+            const uint32_t a = at[n];
+            for (uint32_t o = 0; o < 0x10; o += 4)
+                w.owner[a + o] = block[n];
+            w.words[a] = addr(n->prev);
+            w.words[a + 4] = addr(n->next);
+            if (list) {
+                const auto it = heads.find(*list);
+                w.words[a + 0xC] = !*list ? 0 : it != heads.end() ? it->second : 0xFFFFFFFFu;
+            }
+        }
+        return w;
+    }
+};
+
+// Each word that differs between `before` and `after` (a word only one has is written as `after` has it, or 0).
+inline void writeChangedWords(BlockImage& image, const ListWords& before, const ListWords& after) {
+    auto put = [&](const ListWords& w, uint32_t a, uint32_t v) {
+        image.block(w.owner.at(a));
+        BlockImage::Writer(&image, a).u32(0, v);
+    };
+    for (const auto& [a, v] : after.words) {
+        const auto it = before.words.find(a);
+        if (it == before.words.end() || it->second != v)
+            put(after, a, v);
+    }
+    for (const auto& [a, v] : before.words)
+        if (!after.words.count(a))
+            put(before, a, 0);
+}
+
+// The render singleton's first lock (+0x2BAC): set to an address no thread has (a tag of the test's own) before a
+// call, so whether the call took it shows; then its words written (as lockTaken's) when it did, and it is put back.
+inline const char kLockUnheldTag = 0;
+inline const void* const kLockUnheld = &kLockUnheldTag;
+inline void lockAWatch() {
+    if (albw::display::RenderSingleton* rs = albw::display::RenderSingleton::sInstance)
+        rs->lockA->cs.owner = kLockUnheld;
+}
+inline void lockAWritten(BlockImage& image) {
+    albw::display::RenderSingleton* rs = albw::display::RenderSingleton::sInstance;
+    if (!rs)
+        return;
+    if (rs->lockA->cs.owner == kLockUnheld) {
+        rs->lockA->cs.owner = nullptr;
+        return;
+    }
+    const BlockImage::Writer rw = image.block(rs);
+    rw.u32(0x2BBC, 1);
+    rw.u32(0x2BC0, 0);
+    rw.u32(0x2BC4, 0);
+}
+
+// Whether a walk over the draw lists (0x004CE4C8 and the three like it) with `on` and no index gets past +0x164's
+// bit `readBit`, and the flags it leaves (the bits `written` set or cleared).
+inline bool walkPasses(uint32_t& flags, int32_t on, uint32_t readBit, uint32_t written) {
+    if (int32_t(1u & ~(flags >> readBit)) == on)
+        return false;
+    flags = on == 1 ? flags & ~written : flags | written;
+    return true;
+}
+
+// What the instance held before 'mlist' or 'mdel', so the words written are known.
+struct InstanceDownBefore {
+    const void* block = nullptr;   // the instance's block
+    uint32_t inst3ds = 0;
+    uint32_t flags = 0;
+    albw::display::PoolSlot* poolSlot = nullptr;
+    int32_t shadowSlot = -1;
+    bool destructed = false;
+    bool inHeap = false;   // in a heap's list of disposers
+    uint32_t prev3ds = 0, next3ds = 0;   // its neighbors there (0: the heap's head), their nodes' 3DS addresses
+    ListWords lists;
+    static InstanceDownBefore take(const albw::display::ModelInstance& i) {
+        InstanceDownBefore b;
+        b.block = dynamic_cast<const void*>(&i);
+        b.inst3ds = instanceAddress(&i);
+        b.flags = i.flags;
+        b.poolSlot = i.poolSlot;
+        b.shadowSlot = i.shadowSlot;
+        b.destructed = i.destructed();
+        b.inHeap = !b.destructed && i.disposerHeap;
+        if (b.inHeap) {
+            auto node = [&](const sead::ListNode* n) -> uint32_t {
+                if (!n || n == &i.disposerHeap->disposers.startEnd)
+                    return 0;
+                return static_cast<const sead::TListNode<sead::IDisposer>*>(n)->data->objectAddress3ds + 8;
+            };
+            b.prev3ds = node(i.listNode.prev);
+            b.next3ds = node(i.listNode.next);
+        }
+        b.lists = ListWords::take(i, b.inst3ds);
+        lockAWatch();
+        return b;
+    }
+};
+
+// What the shadow slot's release (0x00232C04 or 0x00233370, by +0x164's bits 25 and 26) will write in the render
+// holder: in each half, the entry the slot names (the first when past the count) when it is taken. Found before the
+// call (holderRelease), written after it as the entries are then (`write`), and any of them the call changed.
+struct HolderRelease {
+    struct Seen {
+        const void* entry;
+        uint32_t at;
+        bool taken;
+        uint8_t a, b;   // the two bytes before the call
+    };
+    std::vector<Seen> first, second;
+    const void* holder = nullptr;
+
+    void write(BlockImage& image) const {
+        using namespace albw::display;
+        for (const Seen& s : first) {
+            const auto* e = static_cast<const Entry1B80C0*>(s.entry);
+            if (!s.taken && e->m6C == s.a && e->m6D == s.b)
+                continue;
+            image.block(holder);
+            const BlockImage::Writer y(&image, s.at);
+            y.u32(0x60, 1);   // its lock (+0x50) taken and let go
+            y.u32(0x64, 0);
+            y.u32(0x68, 0);
+            y.u8(0x6C, e->m6C);
+            y.u8(0x6D, e->m6D);
+        }
+        for (const Seen& s : second) {
+            const auto* e = static_cast<const Entry3A40D0*>(s.entry);
+            if (!s.taken && e->used == s.a && e->m36 == s.b)
+                continue;
+            image.block(holder);
+            const BlockImage::Writer y(&image, s.at);
+            y.u8(0x34, e->used);
+            y.u8(0x36, e->m36);
+        }
+    }
+};
+inline HolderRelease holderRelease(const albw::display::ModelInstance& inst) {
+    using namespace albw::display;
+    HolderRelease r;
+    const Holder2330F8* const h = Holder2330F8::sInstance;
+    r.holder = h;
+    if (inst.shadowSlot < 0 || !h || !(inst.flags & 0x6000000u))
+        return r;
+    const uint32_t h3ds = sead::Heap::address3ds(h);
+    const uint32_t slot = uint32_t(inst.shadowSlot);
+    for (uint32_t i = 0; i < 2; ++i) {
+        const Half2334E0& half = h->halves[int(i)];
+        const uint32_t xa = h3ds + 0x10 + 0x5C1C * i;
+        if (inst.flags & 0x2000000u) {
+            const uint32_t k = half.count > slot ? slot : 0;
+            const Entry1B80C0& e = half.array[k];
+            r.first.push_back({&e, xa + 0x8C + 0x70 * k, e.m6C != 0, e.m6C, e.m6D});
+        } else {
+            const uint32_t k = half.count2 > slot ? slot : 0;
+            const Entry3A40D0& e = half.array2[k];
+            r.second.push_back({&e, xa + 0x1618 + 0x38 * k, e.used != 0, e.used, e.m36});
+        }
+    }
+    return r;
+}
+
+// What a walk 'mlist k on index' wrote: +0x164 when the walk wrote it, the lists' words, the lock.
+inline void writeDrawListWalk(BlockImage& image, const albw::display::ModelInstance& inst, const InstanceDownBefore& b,
+                              int32_t k, int32_t on, int32_t index) {
+    static const uint32_t kRead[5] = {0, 1, 3, 4, 5}, kWritten[5] = {0, 8, 8, 0x10, 0x20};
+    uint32_t flags = b.flags;
+    const bool wrote = (k <= 2 && index >= 0) ? on != 0 : walkPasses(flags, on, kRead[k], kWritten[k]);
+    if (wrote)
+        image.block(b.block).u32(0x164, inst.flags);
+    writeChangedWords(image, b.lists, ListWords::take(inst, b.inst3ds));
+    lockAWritten(image);
+}
+
+// What the destructor 'mdel' (0x004D0A60, then 0x004A1520) wrote: the vtables at +0, the pool slot given up, the
+// shadow slot given back (+0x13C, +0x164 and the holder's entry in each half), +0x164 as the walks leave it, the lists'
+// words, the lock, and the heap word +4 (1 once destroyed).
+inline void writeInstanceDown(BlockImage& image, const albw::display::ModelInstance& inst, const InstanceDownBefore& b) {
+    using namespace albw::display;
+    const BlockImage::Writer w = image.block(b.block);
+    w.u32(0, 0x006F7DF0);   // sead::IDisposer's vtable, the last written
+    uint32_t flags = b.flags;
+    bool flagsWritten = false;
+    if (b.poolSlot) {
+        w.u32(0x4C, inst.poolSlot ? poolSlotAddress(inst.poolSlot) : 0);
+        image.block(RenderSingleton::sInstance);
+        const BlockImage::Writer pw(&image, poolSlotAddress(b.poolSlot));
+        pw.u32(0, b.poolSlot->taken.instance ? instanceAddress(b.poolSlot->taken.instance) : 0);
+        pw.u8(4, b.poolSlot->taken.leaving);
+    }
+    if (b.shadowSlot >= 0) {
+        w.u32(0x13C, uint32_t(inst.shadowSlot));
+        flags &= ~0x6000000u;
+        flagsWritten = true;
+    }
+    flagsWritten |= walkPasses(flags, 0, 1, 8);
+    flagsWritten |= walkPasses(flags, 0, 3, 8);
+    flagsWritten |= walkPasses(flags, 0, 4, 0x10);
+    flagsWritten |= walkPasses(flags, 0, 5, 0x20);
+    if (flagsWritten)
+        w.u32(0x164, inst.flags);
+    if (!b.destructed) {
+        if (b.inHeap) {   // 0x0049AFE4: its node in the heap's list taken out and cleared (0x0010F1F8)
+            w.u32(8, 0);
+            w.u32(0xC, 0);
+            // the neighbors' words, in the heap's blocks they are in (the heap's head and count are in the heap
+            // object, which the test's blocks leave out)
+            std::map<uint32_t, const void*> blocks;
+            inst.disposerHeap->forEachBlock(
+                [](void* blk, void* ctx) {
+                    (*static_cast<std::map<uint32_t, const void*>*>(ctx))[sead::Heap::address3ds(blk)] = blk;
+                },
+                &blocks);
+            auto put = [&](uint32_t a, uint32_t v) {
+                auto it = blocks.upper_bound(a);
+                if (!a || it == blocks.begin())
+                    return;
+                --it;
+                image.block(it->second);
+                BlockImage::Writer(&image, a).u32(0, v);
+            };
+            const uint32_t head = inst.disposerHeap->objectAddress3ds + 0x40;
+            if (b.prev3ds)
+                put(b.prev3ds + 4, b.next3ds ? b.next3ds : head);
+            put(b.next3ds, b.prev3ds ? b.prev3ds : head);
+        }
+        w.u32(4, inst.destructed() ? 1 : 0);   // the word at 0x007151D8 once destroyed
+    }
+    writeChangedWords(image, b.lists, ListWords::take(inst, b.inst3ds));
+    lockAWritten(image);
 }
 
 // The mesh links whose list is `l`, among the instance's meshes.

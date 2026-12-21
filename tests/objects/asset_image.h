@@ -251,15 +251,24 @@ inline void animator(BlockImage& img, const ModelAnimator& a) {
 }
 
 // What 'rfset' compares (startup_render.py): the filter and its task, the animator, each animation's object, each of
-// the instance's material states' flags, and the instance's +0x134 and +0x164.
-inline void filterSetUp(BlockImage& img, const PostEffectFilter& f) {
+// the instance's material states' flags, and the instance's +0x134 and +0x164. When the set-up destroyed the filter's
+// old heap: its +0x0C cleared (or the new animator), and the task's place in its heap's list of disposers (+0x0C, the
+// next one's node), which the old heap left.
+inline void filterSetUp(BlockImage& img, const PostEffectFilter& f, bool destroyedHeap) {
     // what the set-up writes of the filter: +0x00 to +0x24 but its task (+0x08), and +0x34 to +0x37
     W w = img.block(&f);
     w.u32(0x00, instanceAddress(f.instance));
     w.u32(0x04, f.resource ? sead::Heap::address3dsOf(dynamic_cast<const void*>(f.resource)) : 0);
     const auto* file = dynamic_cast<const BchResource*>(f.resource);
-    if (file && file->animations.ptrNum > 0)   // an animator made only for a file with animations
+    if (destroyedHeap || (file && file->animations.ptrNum > 0))   // an animator made only for a file with animations
         w.u32(0x0C, f.animator ? f.animator->address3ds : 0);
+    if (destroyedHeap && f.task && f.task->disposerHeap) {
+        const sead::ListNode* const n = f.task->listNode.next;
+        const sead::Heap* const h = f.task->disposerHeap;
+        img.block(f.task).u32(0x0C, n == &h->disposers.startEnd
+                                        ? h->objectAddress3ds + 0x40
+                                        : static_cast<const sead::TListNode<sead::IDisposer>*>(n)->data->objectAddress3ds + 8);
+    }
     w.u32(0x10, uint32_t(f.m10));
     for (uint32_t i = 0; i < 4; ++i)
         w.u8(0x14 + i, f.color[i]);

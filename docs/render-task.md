@@ -258,7 +258,8 @@ The original reads through null where something is missing: no file (`0x0016D064
 task (in `0x004CE68C`), no models when the user data is read (`0x0016D1E4`), no states with "$scroll" (`0x0016D21C`), no
 animator (`0x0016A2A8`) and no "Filter" heap at the end (`0x0016D2F4`); ours stops there (FIX (A), docs/fixes.md). A
 filter set up again has its heap destroyed: the .bch resource's delete lets its file go (`0x003FD0C8`, docs/bch.md
-"Letting a file go"), then the model instance's destructor (`0x004D0A60`) is reached, not ported.
+"Letting a file go"), then the model instance is taken down (`0x004D0A60`, docs/bch.md "Taking an instance down"),
+and +0x00, +0x04, +0x0C and +0x24 are cleared before the set-up goes on.
 
 **The animator** (`0x0016A2FC`, src/game/graphics/model_animator; docs/bch.md, "The animator") is the game's general
 hold on a model's animations, made by hundreds of its objects; the filter's is the first the start-up makes.

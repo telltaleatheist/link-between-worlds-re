@@ -78,5 +78,31 @@ int32_t Holder2330F8::claimShadowSlot(ModelInstance* instance) {
     return answer;
 }
 
+// 0x00232C04
+void Holder2330F8::releaseSlot(int32_t slot) {
+    for (int h = 0; h < 2; ++h) {
+        Half2334E0& half = halves[h];
+        Entry1B80C0& e = half.array[half.count > uint32_t(slot) ? uint32_t(slot) : 0];
+        if (!e.m6C)
+            continue;
+        e.lock.lock();
+        e.m6D = 1;
+        e.m6C = 0;
+        e.lock.unlock();
+    }
+}
+
+// 0x00233370
+void Holder2330F8::releaseShadowSlot(int32_t slot) {
+    for (int h = 0; h < 2; ++h) {
+        Half2334E0& half = halves[h];
+        Entry3A40D0& e = half.array2[half.count2 > uint32_t(slot) ? uint32_t(slot) : 0];
+        if (!e.used)
+            continue;
+        e.m36 = 1;
+        e.used = 0;
+    }
+}
+
 }  // namespace display
 }  // namespace albw

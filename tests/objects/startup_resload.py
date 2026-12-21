@@ -100,7 +100,7 @@ OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lrec', 'lzdev', 'lany', 
        'lread', 'lmount', 'ldefault', 'fload', 'lnew', 'ldel', 'lidx', 'ldrive', 'lnodrive', 'lfill', 'lhold', 'lrel', 'lfrom',
        'cex', 'cfind', 'cavail', 'cperm', 'copen', 'chd', 'csize', 'cread', 'ctry', 'cclose', 'cdrop', 'cload', 'rq', 'bfile', 'bflag', 'bpoke',
        'bcreate', 'bsetup', 'bfull', 'bmodels', 'brel', 'bmgr', 'bfall', 'bmap', 'minst', 'mshow', 'mattach', 'mword',
-       'mworld', 'mmode', 'mslot', 'mclaim', 'mfree', 'mflags', 'mattflag')
+       'mworld', 'mmode', 'mslot', 'mclaim', 'mfree', 'mflags', 'mattflag', 'mlist', 'mdel', 'mtake', 'mnomesh', 'mcount', 'mtwin')
 ROOT_PTR = 0x00712538
 LOAD, FIND, FIND_DEVICE = 0x001E1EDC, 0x001E1064, 0x001E2444
 THREAD_MGR = 0x00715430
@@ -579,19 +579,48 @@ class ResLoad:
         if kind == 'mflags':   # the last instance's +0x164 set (not compared)
             o.o.write(self.instance + 0x164, struct.pack('<I', int(words[0], 16)))
             return '-', [], False
+        if kind == 'mcount':   # the render holder's half h's count of its array a (1 or 2) set to n (not compared)
+            h, a, n = (int(w, 16) for w in words)
+            half = o.u32(HOLDER_PTR) + 0x10 + 0x5C1C * h
+            o.o.write(half + (0x80 if a == 1 else 0x160C), struct.pack('<I', n))
+            return '-', [], False
+        if kind == 'mtwin':   # 'mtwin 1' keeps the last instance's meshes (+0x5C); 'mtwin 0 [n]' makes its +0x68 them,
+            if words[0] == '1':   # their count n when given (not compared)
+                self.twin = bytes(o.o.read(self.instance + 0x5C, 0xC))
+            else:
+                o.o.write(self.instance + 0x68, self.twin)
+                if len(words) > 1:
+                    o.o.write(self.instance + 0x68, struct.pack('<I', int(words[1], 16)))
+            return '-', [], False
+        if kind == 'mnomesh':   # the last instance's count of meshes (+0x5C) made 0 (not compared)
+            o.o.write(self.instance + 0x5C, b'\0' * 4)
+            return '-', [], False
+        if kind == 'mtake':   # the render holder's half h's first-array entry i taken (+0x6C set), and its count (not compared)
+            h, i = int(words[0], 16), int(words[1], 16)
+            half = o.u32(HOLDER_PTR) + 0x10 + 0x5C1C * h
+            o.o.write(half + 0x8C + 0x70 * i + 0x6C, b'\1')
+            if o.u32(half + 0x80) <= i:
+                o.o.write(half + 0x80, struct.pack('<I', i + 1))
+            return '-', [], False
         if kind == 'mfree':   # the render holder's half h's shadow slot i let go (its +0x34 cleared)
             h, i = int(words[0], 16), int(words[1], 16)
             entries = o.u32(o.u32(HOLDER_PTR) + 0x10 + 0x5C1C * h + 0x1614)
             o.o.write(entries + 0x38 * i + 0x34, b'\0')
             return '-', [], False
-        if kind in ('mshow', 'mattach', 'mword', 'mslot', 'mclaim'):
+        if kind in ('mshow', 'mattach', 'mword', 'mslot', 'mclaim', 'mlist', 'mdel'):
             args = [int(w, 16) for w in words]
             if kind == 'mattach':
                 args = [args[1], MATT + 0x40 * args[0]]
             self.mwatch.clear()
             self.mwatch.start()
             try:
-                if kind in ('mslot', 'mclaim'):   # n times: the render singleton's pool slot, the holder's shadow slot
+                if kind == 'mlist':   # a walk over the draw lists: k on [index]
+                    walk = {1: 0x004CE4C8, 2: 0x004CF864, 3: 0x004CF294, 4: 0x004CF118}[args[0]]
+                    extra = [args[2] if len(args) > 2 else -1] if args[0] <= 2 else []
+                    got = o.call(walk, [self.instance] + [a & 0xFFFFFFFF for a in [args[1]] + extra])
+                elif kind == 'mdel':   # the destructor (slot +0x00)
+                    got = o.call(0x004D0A60, [self.instance])
+                elif kind in ('mslot', 'mclaim'):   # n times: the render singleton's pool slot, the holder's shadow slot
                     fn, owner = (TAKE_SLOT, SINGLETON_PTR) if kind == 'mslot' else (CLAIM_SLOT, HOLDER_PTR)
                     for _ in range(args[0]):
                         got = o.call(fn, [o.u32(owner), self.instance])

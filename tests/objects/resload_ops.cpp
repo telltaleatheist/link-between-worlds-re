@@ -579,7 +579,7 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
                                        "lfrom", "cex", "cfind", "cavail", "cperm", "copen", "chd", "csize", "cread", "ctry",
                                        "cclose", "cdrop", "cload", "rq", "bfile", "bflag", "bpoke", "bcreate", "bsetup",
                                        "bfull", "bmodels", "brel", "bmgr", "bfall", "bmap", "minst", "mshow", "mattach", "mword",
-                                       "mworld", "mmode", "mslot", "mclaim", "mfree", "mflags", "mattflag"};
+                                       "mworld", "mmode", "mslot", "mclaim", "mfree", "mflags", "mattflag", "mlist", "mdel", "mtake", "mnomesh", "mcount", "mtwin"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -921,6 +921,33 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
         albw::display::Holder2330F8::sInstance->halves[x(0)].entries2[x(1)].used = 0;
         return true;
     }
+    if (op == "mcount") {   // the render holder's half h's count of its first (a 1) or second (a 2) array set to n
+        auto& half = albw::display::Holder2330F8::sInstance->halves[x(0)];
+        (x(1) == 1 ? half.count : half.count2) = x(2);
+        return true;
+    }
+    if (op == "mtwin") {   // `mtwin 1`: the last instance's meshes kept; `mtwin 0 [n]`: its second list of meshes
+        static sead::PtrArrayImpl kept = {0, 0, nullptr};   // (+0x68) made the array kept, its count n when given
+        if (x(0))
+            kept = gInstance->meshes;
+        else {
+            gInstance->meshes68 = kept;
+            if (words.size() > 1)
+                gInstance->meshes68.ptrNum = int32_t(x(1));
+        }
+        return true;
+    }
+    if (op == "mnomesh") {   // the last instance's count of meshes (+0x5C) made 0: its meshes left where they are
+        gInstance->meshes.ptrNum = 0;
+        return true;
+    }
+    if (op == "mtake") {   // the render holder's half h's first-array entry i taken (+0x6C set), and its count
+        auto& half = albw::display::Holder2330F8::sInstance->halves[x(0)];
+        half.entries[int(x(1))].m6C = 1;
+        if (half.count <= x(1))
+            half.count = x(1) + 1;
+        return true;
+    }
     if (op == "mslot" || op == "mclaim") {   // n times; the last answer, and what they wrote (instance_image.h)
         using namespace albw::display;
         ModelInstance* const inst = gInstance;
@@ -939,6 +966,33 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
                 got = Holder2330F8::sInstance->claimShadowSlot(inst);
             answer = hex(uint32_t(got));
             writeClaims(image, before);
+        }
+        std::ostringstream out;
+        image.print(out);
+        blocks = out.str();
+        return true;
+    }
+    if (op == "mlist" || op == "mdel") {   // a walk over the draw lists, or the destructor, on the last instance
+        using namespace albw::display;
+        ModelInstance* const inst = gInstance;
+        const InstanceDownBefore before = InstanceDownBefore::take(*inst);
+        BlockImage image;
+        if (op == "mlist") {
+            const int32_t k = int32_t(x(0)), on = int32_t(x(1)), index = words.size() > 2 ? int32_t(x(2)) : -1;
+            if (k == 1)
+                inst->drawList1(on, index);
+            else if (k == 2)
+                inst->drawList2(on, index);
+            else if (k == 3)
+                inst->drawList3(on);
+            else
+                inst->drawList4(on);
+            writeDrawListWalk(image, *inst, before, k, on, index);
+        } else {
+            const HolderRelease release = holderRelease(*inst);
+            inst->~ModelInstance();
+            release.write(image);
+            writeInstanceDown(image, *inst, before);
         }
         std::ostringstream out;
         image.print(out);

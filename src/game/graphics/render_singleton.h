@@ -77,6 +77,7 @@ struct GpuMemoryObject {
     uint8_t m44 = 0, m45 = 0, m46 = 0, m47 = 0;   // +0x44
 };
 
+class MeshDraw;
 class ModelInstance;
 
 // An 8-byte slot of the first pool: a free one holds the next free one; a taken one the instance it was taken for and
@@ -138,6 +139,20 @@ public:
     // 0x001300D4: a slot of the first pool taken for `instance` and listed in the pool's array; null when the array
     // is full. With no free slot left, null is listed and answered.
     PoolSlot* takeSlot(ModelInstance* instance);
+
+    // A mesh put in one of the lists at +0x288C, under the lock at +0x2BAC, when it is in no list (its slot's node
+    // unlinked), leaving the list its slot names first; or taken out of the list its slot names when its node is
+    // linked, the count of the list the function is for lowered (whichever list it was in). The singleton is passed:
+    // the callers read it from 0x0070B960 and hand it on null when there is none, which is read through only past the
+    // node's check.
+    static void addToList1(RenderSingleton* rs, MeshDraw* mesh);        // 0x0012F7EC: slot 1, list 1 (+0x2898)
+    static void removeFromList1(RenderSingleton* rs, MeshDraw* mesh);   // 0x0012FBAC
+    static void addToList2(RenderSingleton* rs, MeshDraw* mesh);        // 0x00130040: slot 3, list 2 (+0x28A4)
+    static void removeFromList2(RenderSingleton* rs, MeshDraw* mesh);   // 0x001302A8
+    static void addToList3(RenderSingleton* rs, MeshDraw* mesh);        // 0x00130778: slot 4, list 3 (+0x28B0)
+    static void removeFromList3(RenderSingleton* rs, MeshDraw* mesh);   // 0x00130930
+    static void addToList4(RenderSingleton* rs, MeshDraw* mesh);        // 0x001306E4: slot 5, list 4 (+0x28BC)
+    static void removeFromList4(RenderSingleton* rs, MeshDraw* mesh);   // 0x001308BC
 
     // The constructor's last part (0x00133378 on): the delegate given to the object the engine singleton keeps at
     // +0x1C, once its type is checked. The tests stand in for it.

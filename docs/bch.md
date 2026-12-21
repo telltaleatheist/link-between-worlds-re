@@ -284,6 +284,56 @@ type, with the commands moved to VRAM, with lights with and without bit 3, with 
 materials, and with no relocation table; a file not prepared, with bit 2, let go of twice, not set up, and with no
 prepared file.
 
+## Taking an instance down (`0x004D0A60`)
+
+Type 1's destructor (`0x004D0A60`, `ModelInstance::~ModelInstance`) is reached when the heap holding an instance is
+destroyed, as the post-effect filter's is when the filter is set up again. In order:
+
+- **Its pool slot** (+0x4C), when it has one: the slot's instance cleared and its byte +4 set (the slot is to go), +0x4C
+  cleared.
+- **Its shadow slot** (+0x13C), when 0 or more: with the flags' bit 25 the render holder's first arrays give it back
+  (`0x00232C04`: in each half the entry the slot names, the first when the slot is past the count, when taken (+0x6C):
+  under its lock +0x6D set and +0x6C cleared); else with bit 26 its second arrays (`0x00233370`: the same way, +0x36
+  set and +0x34 cleared); with neither, nothing. Then +0x13C is -1 and bits 25 and 26 cleared.
+- **Its places in the render singleton's list (+0x10) and its model's list (+0x3C)**, left.
+- **The four walks over the draw lists**, each told "out" (below).
+- **Every slot of every mesh** (+0x5C, then the second list at +0x68), seven a mesh, taken out of the list it is in;
+  a null mesh is read through (`0x004D0B9C`, `0x004D0C10`).
+- Last, sead's IDisposer's destructor (`0x004A1520`): its vtable, out of its heap's list of disposers
+  (`0x0049AFE4`), and its heap word set to the word at 0x007151D8 (1), so a second destruction leaves the heap alone.
+
+**The draw lists.** A mesh (0xB0 bytes) has seven list places (+0x04 on, 0x10 bytes each: sead's list member, its
+list at +0x0C). Four walks put an instance's meshes in or out of four of the render singleton's five lists (+0x288C,
+0xC bytes each): `0x004CE4C8` slot 1 in its second list, `0x004CF864` slot 3 in its third, `0x004CF294` slot 4 in its
+fourth and `0x004CF118` slot 5 in its fifth. Each list function (`0x0012F7EC`, `0x00130040`, `0x00130778`, `0x001306E4`
+in, `0x0012FBAC`, `0x001302A8`, `0x00130930`, `0x001308BC` out) works under the singleton's first lock (+0x2BAC) and
+does nothing to a node already in a list (in) or in none (out). Given a mesh number (the first two walks), a walk puts
+that mesh in or out of both mesh lists (in also clears the flags' bit 1 or 3), with no check of the flags. Given none,
+it reads a bit of the flags (+0x164; set means out), returns when it already says what was asked, else writes its own
+bit and walks every mesh of both lists:
+
+| Walk | Reads | Writes | Index: in clears |
+|---|---|---|---|
+| `0x004CE4C8` | bit 1 | bit 3 | bit 1 |
+| `0x004CF864` | bit 3 | bit 3 | bit 3 |
+| `0x004CF294` | bit 4 | bit 4 | (no index) |
+| `0x004CF118` | bit 5 | bit 5 | (no index) |
+
+Two quirks: the first walk reads bit 1 but writes bit 3 (the second walk's), so it never stops itself from running
+again and it turns the second off or on; and every "out" function lowers the count of its own list, not the list the
+node was in (the same list in all the code ported so far). A mesh number past a list's count gives no mesh, which the list function
+reads through (`0x0012F7F8`, `0x0012FBB8`, `0x0013004C`, `0x001302B4`, `0x00130784`, `0x0013093C`, `0x001306F0`,
+`0x001308C8`); with a shadow slot and no render holder the release reads through null (`0x00232C30`, `0x0023339C`).
+Ours stops at each (FIX (A)). Nothing ported fills the second mesh list (+0x68); the tests give it one.
+
+The test, startup_instance_down (tests/differential/test_instance_down.py), calls the walks ('mlist') and the
+destructor ('mdel') alone on instances 0x002C2D00 made: every mesh into each list and out, again, by number, with
+"in" given as 2, out of lists they are not in and in twice, an instance with no meshes, a second mesh list (the
+first's array, or another instance's in the lists, or shorter than the first), a mesh number past either list, no
+pool slot, and the shadow slot given back by each array, kept, not taken, and past the arrays' counts. Every word of
+the lists it changes is compared, but the instance's heap's list of disposers, of which only the instance's own node
+and its neighbors in the test's blocks are (tests/objects/instance_image.h).
+
 ## The animator (`0x0016A2FC`)
 
 A model's animator (0xA8 bytes, src/game/graphics/model_animator; the names are ours): the game's hold on the

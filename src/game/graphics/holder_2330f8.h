@@ -104,6 +104,12 @@ public:
     // 0x0023328C: in each half, the first free entry of its second array (+0x1618) taken for `instance`, else a new
     // one while there is room: the first half's number, else the second's, else -1.
     int32_t claimShadowSlot(ModelInstance* instance);
+    // 0x00232C04: in each half, entry `slot` of the first array (the first entry when past its count) given up when
+    // taken (+0x6C): under its lock, +0x6D set and +0x6C cleared.
+    void releaseSlot(int32_t slot);
+    // 0x00233370: in each half, entry `slot` of the second array (the first when past its count) given up when used
+    // (+0x34): +0x36 set and +0x34 cleared.
+    void releaseShadowSlot(int32_t slot);
 
     sead::SingletonDisposer<Holder2330F8> singletonDisposer;   // +0x00 (vtable 0x006EF67C)
     AddressedArray<Half2334E0, 2, 0x5C1C> halves;                // +0x10

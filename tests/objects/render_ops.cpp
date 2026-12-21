@@ -379,12 +379,13 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         const char* const at = text == "=" ? PostEffectFilter::kMorningFogPath : text.c_str();
         if (!x(2))   // as a filter never set up, its old heap left as it was
             f->heap = nullptr;
+        const bool destroys = f->heap != nullptr;
         {
             sead::ScopedCurrentHeapSetter current(gHeap);
             f->setUp(sead::SafeString(at), x(1) ? gHeap : nullptr);
         }
         BlockImage image;
-        asset_image::filterSetUp(image, *f);
+        asset_image::filterSetUp(image, *f, destroys);
         blocks = print(image);
         return true;
     }

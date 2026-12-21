@@ -2193,31 +2193,31 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012F62C	304	unmatched		unknown	no evidence						
 0012F75C	32	honest	src/work7/gpt15/variants/0012F75C/v0.cpp	unknown	no evidence				layout		
 0012F77C	112	honest	src/work7/ds1/func_0012F77C.cpp	unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::createInstance	startup_render_singleton		layout		
-0012F7EC	148	unmatched		unknown	no evidence						
+0012F7EC	148	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::addToList1	startup_instance_down,startup_post_filter				
 0012F880	104	hack	src/work8/perm_server/0012F880_match.cpp	unknown	no evidence				casts		
 0012F8E8	44	honest	src/work7/gpt23/func_0012F8E8.cpp	unknown	no evidence				layout		
 0012F914	664	unmatched		unknown	no evidence						
-0012FBAC	116	unmatched		unknown	no evidence						
+0012FBAC	116	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::removeFromList1	startup_instance_down,startup_post_filter				
 0012FC20	280	unmatched		unknown	no evidence						
 0012FD38	124	honest	src/work8/lead/matched_1020/0012FD38_replace_pragma1126.c	unknown	no evidence				casts		
 0012FDB4	28	honest	src/work7/gpt15/variants/0012FDB4/v0.cpp	unknown	no evidence				layout		
 0012FDD0	624	unmatched		unknown	no evidence						
-00130040	148	unmatched		unknown	no evidence						
+00130040	148	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::addToList2	startup_instance_down,startup_post_filter				
 001300D4	96	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::takeSlot	startup_model_instance				
 00130134	44	honest	src/work7/gpt23/func_00130134.cpp	unknown	no evidence				layout		
 00130160	328	unmatched		unknown	no evidence						
-001302A8	116	unmatched		unknown	no evidence						
+001302A8	116	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::removeFromList2	startup_instance_down,startup_post_filter				
 0013031C	24	honest	src/work5/templater/gen/func_0013031C.cpp	unknown	no evidence				layout		
 00130334	148	unmatched		unknown	no evidence						
 001303C8	216	unmatched		unknown	no evidence						
 001304A0	80	honest	src/work7/gpt15/variants/001304A0/v0.cpp	unknown	no evidence				layout		
 001304F0	380	unmatched		unknown	no evidence						
 0013066C	120	hack	src/work8/perm_local/imported/func_0013066C.c	unknown	no evidence				free		
-001306E4	148	unmatched		unknown	no evidence						
-00130778	148	unmatched		unknown	no evidence						
+001306E4	148	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::addToList4	startup_instance_down,startup_post_filter				
+00130778	148	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::addToList3	startup_instance_down,startup_post_filter				
 0013080C	176	honest	src/work8/lead/matched_1020/0013080C.cpp	unknown	no evidence				layout		
-001308BC	116	unmatched		unknown	no evidence						
-00130930	116	unmatched		unknown	no evidence						
+001308BC	116	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::removeFromList4	startup_instance_down,startup_post_filter				
+00130930	116	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::removeFromList3	startup_instance_down,startup_post_filter				
 001309A4	252	unmatched		unknown	no evidence						
 00130AA0	212	honest	src/work8/lead/matched_1020/00130AA0_replace_pragma1126.c	unknown	no evidence				casts		
 00130B74	168	unmatched		unknown	no evidence						
@@ -6024,7 +6024,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00232818	116	unmatched		unknown	no evidence						
 0023288C	816	unmatched		unknown	no evidence						
 00232BBC	72	honest	src/work7/gpt24/func_00232BBC.cpp	unknown	no evidence				layout		
-00232C04	164	unmatched		enemies	callers: all 2 callers are enemies						
+00232C04	164	unmatched		enemies	callers: all 2 callers are enemies	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::releaseSlot	startup_instance_down				
 00232CA8	140	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::reset	startup_render_setup				
 00232D34	524	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
 00232F40	356	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
@@ -6033,7 +6033,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002331F0	36	honest	src/work8/nm2/sw2331_slotsidx.cpp	enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8				free		
 00233214	120	honest	src/work8/lead/matched_1020/00233214_replace_prov1.cpp	enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8				layout		
 0023328C	228	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::claimShadowSlot	startup_model_instance				
-00233370	132	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
+00233370	132	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::releaseShadowSlot	startup_instance_down				
 002333F4	92	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
 00233450	144	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
 002334E0	216	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/holder_2330f8.h albw::display::Half2334E0::Half2334E0	startup_render_setup				
@@ -16470,7 +16470,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0049AE90	36	honest	src/work7/gpt20/func_0049AE90.cpp	unknown	no evidence	src/game/sead/method_tree.cpp sead::MethodTreeMgr49546C::create	startup_tasks		free		
 0049AEB4	284	hack	src/work8/sol1/0049AEB4.c	engine	vtable: 7 labelled in its table(s) agree				layout		
 0049AFD0	20	honest	src/work7/gpt20/func_0049AFD0.cpp	engine	sdk: albw-native area 'framework'	src/game/engine/projection_math.cpp mtx44_swap_first_rows	projection_math		free		
-0049AFE4	96	unmatched		engine	sdk: albw-native area 'framework'	src/game/sead/heap.cpp sead::Heap::removeDisposer_	exp_heap_tree				
+0049AFE4	96	unmatched		engine	sdk: albw-native area 'framework'	src/game/sead/heap.cpp sead::Heap::removeDisposer_	exp_heap_tree,startup_instance_down,startup_post_filter				
 0049B044	160	unmatched		engine	sdk: albw-native area 'framework'	src/game/sead/heap.cpp sead::Heap::dispose_	exp_heap_tree				
 0049B0E4	176	unmatched		engine	sdk: albw-native area 'framework'	src/game/sead/heap.cpp sead::Heap::destruct_	exp_heap_tree				
 0049B194	40	honest	src/work7/gpt20/func_0049B194.cpp	engine	sandwich: 1 unlabelled between 0049B0E4 and 0049B1BC	src/game/sead/heap.cpp sead::Heap::~Heap	exp_heap_tree		layout		
@@ -16647,7 +16647,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A13D4	104	honest	src/work8/lead/matched_1020/004A13D4_replace_pragma1126.c	unknown	no evidence	src/game/common/crc_table.cpp albw::buildCrcTable	startup_save_data		casts		
 004A143C	224	unmatched		unknown	no evidence	src/platform/system/save_progress.cpp save_crc32; src/game/common/crc_table.cpp albw::crc32 (ALBW-162, the game side)	saveprog_crc_vs_original,startup_save_thread				
 004A151C	4	honest	src/work8/lead/matched_1020/004A151C.cpp	unknown	no evidence				free		
-004A1520	72	hack	src/work8/perm_local/imported/func_004A1520.c	engine	symbol: sead::IDisposer::~IDisposer()	src/game/sead/disposer.cpp sead::IDisposer::~IDisposer	exp_heap_tree		casts		
+004A1520	72	hack	src/work8/perm_local/imported/func_004A1520.c	engine	symbol: sead::IDisposer::~IDisposer()	src/game/sead/disposer.cpp sead::IDisposer::~IDisposer	exp_heap_tree,startup_instance_down,startup_post_filter		casts		
 004A1568	80	honest	src/work8/lead/matched_1020/004A1568_replace_prov1.cpp	unknown	no evidence				layout		
 004A15B8	208	unmatched		unknown	no evidence						
 004A1688	284	unmatched		unknown	no evidence						
@@ -17321,7 +17321,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004CE004	4	honest	src/work8/audit_reloc/fix/src/004CE004.cpp	unknown	no evidence				free		
 004CE008	180	unmatched		unknown	no evidence						
 004CE0BC	1036	unmatched		unknown	no evidence						
-004CE4C8	452	unmatched		unknown	no evidence						
+004CE4C8	452	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::drawList1	startup_instance_down,startup_post_filter				
 004CE68C	172	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::attach	startup_model_instance				
 004CE738	48	honest	src/work7/gpt20/func_004CE738.cpp	unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::makeMesh	startup_model_instance		free		
 004CE768	140	honest	src/work8/lead/matched_1020/004CE768_replace_rauto_1211.c	unknown	no evidence				casts		
@@ -17332,9 +17332,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004CEAC0	48	honest	src/work7/gpt20/func_004CEAC0.cpp	unknown	no evidence				layout		004CEAF0
 004CEAF0	1116	unmatched		unknown	no evidence						
 004CEF4C	460	unmatched		unknown	no evidence						
-004CF118	280	unmatched		unknown	no evidence						
+004CF118	280	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::drawList4	startup_instance_down,startup_post_filter				
 004CF230	100	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::setLayer	startup_model_instance				
-004CF294	280	unmatched		unknown	no evidence						
+004CF294	280	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::drawList3	startup_instance_down,startup_post_filter				
 004CF3AC	188	honest	src/work8/lead/matched_1020/004CF3AC.cpp	unknown	no evidence				layout		
 004CF468	16	honest	src/work5/templater/gen/func_004CF468.cpp	unknown	no evidence				layout		004CF478
 004CF478	156	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::setShown	startup_model_instance				
@@ -17345,7 +17345,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004CF600	224	unmatched		enemies	callers: all 2 callers are enemies						
 004CF6E0	328	unmatched		unknown	no evidence						
 004CF828	60	honest	src/work8/transplant/004CF828/func_004CF828.cpp	unknown	no evidence				layout		004CF864
-004CF864	452	unmatched		unknown	no evidence						
+004CF864	452	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::drawList2	startup_instance_down,startup_post_filter				
 004CFA28	1280	unmatched		unknown	no evidence						
 004CFF28	124	unmatched		unknown	no evidence						
 004CFFA4	320	unmatched		unknown	no evidence						
@@ -17363,7 +17363,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004D08B8	28	honest	src/work7/gpt28/func_004D08B8.cpp	enemies	sandwich: 9 unlabelled between 004D021C and 004D0C60				free		
 004D08D4	392	unmatched		enemies	sandwich: 9 unlabelled between 004D021C and 004D0C60	src/game/graphics/model_instance.cpp albw::display::ModelInstance::ModelInstance	startup_model_instance				
 004D0A5C	4	honest	src/work8/lead/matched_1020/004D0A5C.cpp	enemies	sandwich: 9 unlabelled between 004D021C and 004D0C60				free		
-004D0A60	512	unmatched		enemies	sandwich: 9 unlabelled between 004D021C and 004D0C60						
+004D0A60	512	unmatched		enemies	sandwich: 9 unlabelled between 004D021C and 004D0C60	src/game/graphics/model_instance.cpp albw::display::ModelInstance::~ModelInstance	startup_instance_down,startup_post_filter				
 004D0C60	32	honest	src/work8/audit_reloc/fix/src/004D0C60.cpp	enemies	vtable: 4 labelled in its table(s) agree				free		
 004D0C80	564	unmatched		enemies	sandwich: 6 unlabelled between 004D0C60 and 004D1448						
 004D0EB4	152	honest	src/work8/lead/matched_1020/004D0EB4_replace_pragma1126.c	enemies	sandwich: 6 unlabelled between 004D0C60 and 004D1448				casts		

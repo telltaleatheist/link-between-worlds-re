@@ -61,7 +61,7 @@ void FloatBuffer::init(float* p, uint32_t n) {
 // 0x001712B4. FIX (A): the reads the original makes through null or past the instance's states stop here (docs/fixes.md).
 MeshDraw::MeshDraw(ModelInstance* inst, const H3dResource& file, BchRef meshRef) {
     for (MeshDrawSlot& s : slots)
-        s.owner = this;
+        s.data = this;
     instance = inst;
     mesh = meshRef;
     meshFile = &file;
@@ -130,7 +130,119 @@ ModelInstance::ModelInstance(uint32_t address3ds)
     colors = newInCurrentHeap<ColorPair>(ColorPair::k3dsSize);   // 0x0010BAB4, 0x0026F124
 }
 
-ModelInstance::~ModelInstance() { notPorted(0x004D0A60); }
+namespace {
+
+// Mesh `i` of a list of the instance's meshes, as the original reads it: null past its count.
+MeshDraw* meshAt(const sead::PtrArrayImpl& a, int32_t i) {
+    return uint32_t(a.ptrNum) > uint32_t(i) ? static_cast<MeshDraw*>(a.ptrs[i]) : nullptr;
+}
+
+using MeshOp = void (*)(RenderSingleton*, MeshDraw*);
+
+// The walks' common part (0x004CE4C8 and the three like it), past the singleton's read: one mesh (`index` at or above
+// 0, the bit `indexBit` cleared first when putting in) or, when bit `readBit` of +0x164 says otherwise, all of them,
+// the bits `written` set when taking out and cleared when putting in.
+void walk(ModelInstance& inst, RenderSingleton* rs, int32_t on, int32_t index, uint32_t readBit, uint32_t written,
+          uint32_t indexBit, MeshOp add, MeshOp remove) {
+    auto call = [&](MeshOp op, MeshDraw* d) { op(rs, d); };
+    if (index >= 0) {
+        if (on)
+            inst.flags &= ~indexBit;
+        call(on ? add : remove, meshAt(inst.meshes, index));
+        if (inst.meshes68.ptrNum == 0)
+            return;
+        call(on ? add : remove, meshAt(inst.meshes68, index));
+        return;
+    }
+    if (int32_t(1u & ~(inst.flags >> readBit)) == on)
+        return;
+    if (on == 1)
+        inst.flags &= ~written;
+    else
+        inst.flags |= written;
+    for (int32_t i = 0; i < inst.meshes.ptrNum; ++i)
+        call(on ? add : remove, meshAt(inst.meshes, i));
+    for (int32_t i = 0; i < inst.meshes68.ptrNum; ++i)
+        call(on ? add : remove, meshAt(inst.meshes68, i));
+}
+
+// Every slot of each mesh of the list out of any list it is in. FIX (A): a null mesh is read through by the
+// original at `faultAt` (docs/fixes.md).
+void unlinkMeshes(const sead::PtrArrayImpl& a, uint32_t faultAt) {
+    for (int32_t i = 0; i < a.ptrNum; ++i) {
+        MeshDraw* const d = meshAt(a, i);
+        if (!d)
+            originalFaults(faultAt, "no mesh in an instance's list: its slots read through null");
+        for (MeshDrawSlot& s : d->slots)
+            if (sead::ListImpl* const l = s.list) {
+                s.list = nullptr;
+                l->erase(&s);
+            }
+    }
+}
+
+}  // namespace
+
+// 0x004CE4C8
+void ModelInstance::drawList1(int32_t on, int32_t index) {
+    walk(*this, RenderSingleton::sInstance, on, index, 1, 8, 2, &RenderSingleton::addToList1,
+         &RenderSingleton::removeFromList1);
+}
+
+// 0x004CF864
+void ModelInstance::drawList2(int32_t on, int32_t index) {
+    walk(*this, RenderSingleton::sInstance, on, index, 3, 8, 8, &RenderSingleton::addToList2,
+         &RenderSingleton::removeFromList2);
+}
+
+// 0x004CF294
+void ModelInstance::drawList3(int32_t on) {
+    walk(*this, RenderSingleton::sInstance, on, -1, 4, 0x10, 0, &RenderSingleton::addToList3,
+         &RenderSingleton::removeFromList3);
+}
+
+// 0x004CF118
+void ModelInstance::drawList4(int32_t on) {
+    walk(*this, RenderSingleton::sInstance, on, -1, 5, 0x20, 0, &RenderSingleton::addToList4,
+         &RenderSingleton::removeFromList4);
+}
+
+// 0x004D0A60. FIX (A): with a shadow slot and no render holder the original reads through null (docs/fixes.md).
+ModelInstance::~ModelInstance() {
+    if (poolSlot) {
+        poolSlot->taken.instance = nullptr;
+        poolSlot->taken.leaving = 1;
+        poolSlot = nullptr;
+    }
+    if (shadowSlot >= 0) {
+        Holder2330F8* const h = Holder2330F8::sInstance;
+        if (flags & 0x2000000) {
+            if (!h)
+                originalFaults(0x00232C30, "no render holder: its slots read through null");
+            h->releaseSlot(shadowSlot);   // 0x00232C04
+        } else if (flags & 0x4000000) {
+            if (!h)
+                originalFaults(0x0023339C, "no render holder: its shadow slots read through null");
+            h->releaseShadowSlot(shadowSlot);   // 0x00233370
+        }
+        shadowSlot = -1;
+        flags &= ~0x6000000u;
+    }
+    if (sead::ListImpl* const l = singletonNode.list) {
+        singletonNode.list = nullptr;
+        l->erase(&singletonNode);
+    }
+    if (sead::ListImpl* const l = modelNode.list) {
+        modelNode.list = nullptr;
+        l->erase(&modelNode);
+    }
+    drawList1(0, -1);
+    drawList2(0, -1);
+    drawList3(0);
+    drawList4(0);
+    unlinkMeshes(meshes, 0x004D0B9C);
+    unlinkMeshes(meshes68, 0x004D0C10);
+}
 
 // 0x004CF230
 void ModelInstance::setLayer(uint8_t v) {

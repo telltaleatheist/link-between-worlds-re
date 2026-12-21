@@ -292,6 +292,53 @@ void RenderSingleton::addInstance(ModelInstance* instance) {
 }
 
 // 0x001300D4
+namespace {
+
+// 0x0012F7EC and the others like it: the mesh's slot `s` put at the end of list `l` when its node is unlinked. FIX (A):
+// no mesh, read through null at `faultAt` (docs/fixes.md).
+void addMesh(RenderSingleton* rs, MeshDraw* mesh, int s, int l, uint32_t faultAt) {
+    if (!mesh)
+        originalFaults(faultAt, "no mesh to put in a draw list: its slot read through null");
+    MeshDrawSlot& n = mesh->slots[s];
+    if (n.next || n.prev)
+        return;
+    if (!rs)
+        originalFaults(0x0010C0CC, "no render singleton: its lock (+0x2BAC) read through null");
+    rs->lockA->lock();
+    rs->lists[l].pushBackMember(&n);
+    rs->lockA->unlock();
+}
+
+// 0x0012FBAC and the others like it: the mesh's slot `s` taken out of its list when its node is linked, the count of
+// list `l` lowered, whichever list it was in.
+void removeMesh(RenderSingleton* rs, MeshDraw* mesh, int s, int l, uint32_t faultAt) {
+    if (!mesh)
+        originalFaults(faultAt, "no mesh to take out of a draw list: its slot read through null");
+    MeshDrawSlot& n = mesh->slots[s];
+    if (!n.next && !n.prev)
+        return;
+    if (!rs)
+        originalFaults(0x0010C0CC, "no render singleton: its lock (+0x2BAC) read through null");
+    rs->lockA->lock();
+    if (n.list) {
+        n.list = nullptr;
+        n.erase_();
+        --rs->lists[l].count;
+    }
+    rs->lockA->unlock();
+}
+
+}  // namespace
+
+void RenderSingleton::addToList1(RenderSingleton* rs, MeshDraw* m) { addMesh(rs, m, 1, 1, 0x0012F7F8); }
+void RenderSingleton::removeFromList1(RenderSingleton* rs, MeshDraw* m) { removeMesh(rs, m, 1, 1, 0x0012FBB8); }
+void RenderSingleton::addToList2(RenderSingleton* rs, MeshDraw* m) { addMesh(rs, m, 3, 2, 0x0013004C); }
+void RenderSingleton::removeFromList2(RenderSingleton* rs, MeshDraw* m) { removeMesh(rs, m, 3, 2, 0x001302B4); }
+void RenderSingleton::addToList3(RenderSingleton* rs, MeshDraw* m) { addMesh(rs, m, 4, 3, 0x00130784); }
+void RenderSingleton::removeFromList3(RenderSingleton* rs, MeshDraw* m) { removeMesh(rs, m, 4, 3, 0x0013093C); }
+void RenderSingleton::addToList4(RenderSingleton* rs, MeshDraw* m) { addMesh(rs, m, 5, 4, 0x001306F0); }
+void RenderSingleton::removeFromList4(RenderSingleton* rs, MeshDraw* m) { removeMesh(rs, m, 5, 4, 0x001308C8); }
+
 PoolSlot* RenderSingleton::takeSlot(ModelInstance* instance) {
     SlotPool& p = poolA;
     if (p.array.ptrNum >= p.array.ptrNumMax)
