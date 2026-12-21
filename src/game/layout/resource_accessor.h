@@ -85,6 +85,9 @@ public:
     // Slot +0x0C (0x003FF0D8): the file "<root>/<type>/<name>" ("<type>/<name>" when the root is "."), its size into
     // `size` when given; null when the archive has no such file.
     virtual DataRef getResource(uint32_t type, const char* name, uint32_t* size);
+    // Slot +0x14: the loaded texture named `name` (a text ending at most at `nameEnd`), null when there is none. The
+    // base's (0x003FF088) is not ported.
+    virtual const TexInfo* getTexture(const char* name, const char* nameEnd);
     // Slot +0x18 (0x003FE0B8): the texture "timg/<name>" loaded into `info`; false when there is none or it is empty or
     // not a texture.
     virtual bool loadTexture(TexInfo* info, const char* name);
@@ -110,6 +113,9 @@ public:
     // 0x0026E810: the texture `name` loaded (slot +0x18) into a TexInfo from the current heap, named through a 4-byte
     // holder, and put in the tree; with the tree full, a node of that name only takes the new TexInfo.
     void addTexture(const char* name);
+    // Slot +0x14 (0x0026EA80): the tree's texture of that name (its key compared by signed characters, up to 0x40000,
+    // the same text found at once), null when there is none.
+    const TexInfo* getTexture(const char* name, const char* nameEnd) override;
 
     Textures textures;                 // +0x7C
     Textures::Node nodes[kNodes];      // +0x90: the tree's nodes, 0x64 bytes each

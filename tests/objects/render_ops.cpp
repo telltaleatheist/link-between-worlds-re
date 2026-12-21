@@ -1,6 +1,7 @@
 // Our side of startup_render.py's operations (the render task's prepare and what it makes), run from startup_cli.cpp.
 #include "render_ops.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <sstream>
@@ -27,6 +28,8 @@
 #include "layout_image.h"
 #include "game_ui_image.h"
 #include "game/common/object_0070b800.h"
+#include "layout_build_image.h"
+#include "game/layout/layout.h"
 #include "game/common/object_0070b898.h"
 #include "game/graphics/font_rect_drawer.h"
 #include "game/sead/exp_heap.h"
@@ -217,7 +220,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
-                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre",
+                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rpat", "rfree",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput",
@@ -784,6 +787,86 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         }
         BlockImage image;
         layout_image::archiveLoad(image, *o, x(0), count, loaded);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rfree") {   // a block of 0x10 made in the task's heap and given back through 0x0040411C
+        void* blk;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            blk = sead::allocFromCurrentHeap(0x10, 0x10);
+        }
+        albw::font::freeFirst(blk);
+        answer = "-";
+        return true;
+    }
+    if (op == "rpat") {   // bytes of "<name>.bflyt" in archive slot i changed where it is loaded, at an offset into it
+        auto* const r = dynamic_cast<albw::LayoutArchiveResource*>(albw::Object70B898::sInstance->archives[x(0)]);
+        std::string path;
+        for (size_t i = 0; i + 1 < words[1].size(); i += 2)
+            path.push_back(char(std::stoul(words[1].substr(i, 2), nullptr, 16)));
+        path += ".bflyt";
+        nw::lyt::ResPtr data;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            char* name = static_cast<char*>(sead::allocFromCurrentHeap(uint32_t(path.size() + 1), path.size() + 1));
+            std::memcpy(name, path.c_str(), path.size() + 1);
+            data = nw::lyt::ResPtr::of(r->accessor.extractor, r->accessor.getResource(0x626C7974, name, nullptr));
+        }
+        const std::string& b = words[3];
+        auto* at = const_cast<uint8_t*>(data.bytes(int64_t(x(2)), uint32_t(b.size() / 2), 0));
+        for (size_t i = 0; i + 1 < b.size(); i += 2)
+            at[i / 2] = uint8_t(std::stoul(b.substr(i, 2), nullptr, 16));
+        answer = "-";
+        return true;
+    }
+    if (op == "rlay") {   // a game layout built (0x004045A8) from "<name>.bflyt" of archive slot i (the name's bytes);
+        // with c, a control creator given, whose calls are the answer; with f<room>, the heap filled to that room first
+        auto* const r = dynamic_cast<albw::LayoutArchiveResource*>(albw::Object70B898::sInstance->archives[x(0)]);
+        std::string path;
+        for (size_t i = 0; i + 1 < words[1].size(); i += 2)
+            path.push_back(char(std::stoul(words[1].substr(i, 2), nullptr, 16)));
+        path += ".bflyt";
+        struct Creator : nw::lyt::ControlCreator {
+            std::string calls;
+            void createControl(const nw::lyt::ControlSrc& s, nw::lyt::Layout* l) override {
+                char line[96];
+                std::snprintf(line, sizeof line, "%s%x:%x:%x:%x:%x:%x", calls.empty() ? "" : ",", s.name.address3ds(),
+                              s.paneCount, s.animCount, s.paneNames.address3ds(), s.animNames.address3ds(), addr(l));
+                calls += line;
+            }
+        };
+        Creator* creator = nullptr;
+        nw::lyt::ResPtr data;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            char* name = static_cast<char*>(sead::allocFromCurrentHeap(uint32_t(path.size() + 1), path.size() + 1));
+            std::memcpy(name, path.c_str(), path.size() + 1);
+            if (std::find(words.begin() + 2, words.end(), "c") != words.end())
+                creator = new (sead::allocFromCurrentHeap(0x10, sizeof(Creator))) Creator;
+            data = nw::lyt::ResPtr::of(r->accessor.extractor, r->accessor.getResource(0x626C7974, name, nullptr));
+        }
+        nw::lyt::GameLayout* lay;
+        void* fill = nullptr;   // the block filling the heap (f<room>)
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            lay = new (sead::allocFromCurrentHeap(nw::lyt::Layout::k3dsSize, sizeof(nw::lyt::GameLayout)))
+                nw::lyt::GameLayout;
+            for (size_t i = 2; i < words.size(); ++i) {   // f<room>: the heap filled to that room first
+                if (words[i][0] != 'f')
+                    continue;
+                const uint32_t want = uint32_t(std::stoul(words[i].substr(1), nullptr, 16));
+                const uint32_t room = gHeap->getMaxAllocatableSize(4);
+                if (room > want)
+                    fill = sead::allocFromHeap(room - want, gHeap, 4, room - want);
+            }
+            lay->build(data, &r->accessor, creator, nullptr);
+        }
+        answer = creator && !creator->calls.empty() ? creator->calls : "-";
+        BlockImage image;
+        layout_build_image::layout(image, *lay, addr(r) + albw::LayoutArchiveResource::kAccessorAt);
+        if (fill)
+            image.block(fill);
         blocks = print(image);
         return true;
     }

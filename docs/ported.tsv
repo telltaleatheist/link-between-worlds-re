@@ -4437,3 +4437,37 @@ address	status	ported_where	reaching_tests	story	note
 00688458	full	src/game/common/scene_tasks.cpp albw::createTaskFileFormatCheck	startup_first_scene	ALBW-277	by hand from the disassembly
 0025D9E8	full	src/game/common/scene_tasks.cpp albw::SceneTask25D9E8::SceneTask25D9E8	startup_first_scene	ALBW-277	by hand from the disassembly
 0037B310	full	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::TaskFileFormatCheck	startup_first_scene	ALBW-277	by hand from the disassembly
+00112354	full	src/game/layout/layout.h GroupContainer::append	startup_layout_build	ALBW-275	
+0026EA80	full	src/game/layout/resource_accessor.cpp LayoutResourceAccessor::getTexture	startup_layout_build	ALBW-275	
+003FF898	full	src/game/layout/pane.cpp Pane::appendChild	startup_layout_build	ALBW-275	
+003FFEA8	full	src/game/layout/pane.cpp Pane::findPaneByName	startup_layout_build	ALBW-275	
+00400074	full	src/game/layout/pane.cpp Pane::findPaneByNameChild	startup_layout_build	ALBW-275	
+004001B4	full	src/game/layout/pane.cpp Pane::init	startup_layout_build	ALBW-275	
+00400254	full	src/game/layout/pane.cpp Pane::Pane	startup_layout_build	ALBW-275	
+00400540	full	src/game/layout/layout.cpp Group::Group	startup_layout_build	ALBW-275	
+0040415C	full	src/game/layout/layout.cpp Layout::buildPaneObj	startup_layout_build	ALBW-275	
+004045A8	full	src/game/layout/layout.cpp Layout::build	startup_layout_build	ALBW-275	
+00404664	full	src/game/layout/layout.cpp Layout::buildImpl	startup_layout_build	ALBW-275	
+00404CC8	full	src/game/layout/material.cpp texmap::setWrapMode	startup_layout_build	ALBW-275	
+00404CF0	full	src/game/layout/material.cpp texmap::update	startup_layout_build	ALBW-275	
+00404F24	full	src/game/layout/material.cpp texmap::set	startup_layout_build	ALBW-275	
+00404F88	full	src/game/layout/material.cpp texmap::setFilter	startup_layout_build	ALBW-275	
+00404FBC	full	src/game/layout/material.cpp texmap::construct	startup_layout_build	ALBW-275	
+004054E4	full	src/game/layout/pane.cpp Picture::Picture	startup_layout_build	ALBW-275	
+004060E0	full	src/game/layout/material.cpp Material::reserveMem	startup_layout_build	ALBW-275	
+00406674	full	src/game/layout/material.cpp Material::init	startup_layout_build	ALBW-275	
+004066B4	full	src/game/layout/material.cpp Material::Material	startup_layout_build	ALBW-275	
+004073FC	full	src/game/layout/pane.cpp TexCoordAry::copy	startup_layout_build	ALBW-275	
+004074A4	full	src/game/layout/pane.cpp TexCoordAry::reserve	startup_layout_build	ALBW-275	
+005037FC	full	src/game/layout/layout.cpp GameLayout::buildPaneObj	startup_layout_build	ALBW-275	
+00405F04	full	src/game/layout/pane.h Bounding::Bounding	startup_layout_build	ALBW-275	
+0026E7D4	full	src/game/layout/pane.h GameParts::GameParts	startup_layout_build	ALBW-275	
+0040071C	full	src/game/layout/pane.h Parts::Parts	startup_layout_build	ALBW-275	
+0050389C	full	src/game/layout/layout.cpp GameLayout::buildPartsLayout	startup_layout_build	ALBW-275	
+00404C78	full	src/game/layout/layout.h Layout::Layout	startup_layout_build	ALBW-275	
+00404500	full	src/game/layout/layout.cpp Layout::getLayoutResource	startup_layout_build	ALBW-275	
+003FD69C	full	src/game/layout/layout.cpp ControlSrc::set	startup_layout_build	ALBW-275	
+0040064C	full	src/game/layout/pane.cpp Parts::findPaneByNameChild	startup_layout_build	ALBW-275	
+0040411C	full	src/game/graphics/font_rect_drawer.cpp font::freeFirst	startup_layout_build	ALBW-275	ends in the allocator's free (0x00503BDC), not ported: it stops there; the build never gives a block back (its callers do only for an object that already has one)
+0058FBE8	full	src/game/layout/material.cpp Material::reserveMem (the font shadow's four bytes of 0xFF)	startup_layout_build	ALBW-275	
+00404360	full	src/game/layout/layout.cpp Layout::buildPartsLayout		ALBW-275	never called; preserved: no base layout is ever made (0x00404C78's callers set the game's vtable)

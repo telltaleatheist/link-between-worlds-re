@@ -1,0 +1,205 @@
+// The layout's panes (docs/startup-world.md, "Start-up G-a").
+#include "game/layout/pane.h"
+
+#include <cstring>
+#include <new>
+
+#include "game/graphics/font_rect_drawer.h"
+#include "game/graphics/light_buffers.h"
+#include "game/layout/material.h"
+
+namespace nw {
+namespace lyt {
+
+namespace {
+
+float floatOf(uint32_t w) {
+    float f;
+    std::memcpy(&f, &w, 4);
+    return f;
+}
+
+// The names' compare 0x00400074, 0x003FFEA8 and 0x0040064C share: up to 24 signed characters, equal up to a 0 or all
+// 24. `name` is the caller's text (FIX (A): a read past `nameEnd` stops at `reader`).
+bool sameName(const char* own, const char* name, const char* nameEnd, uint32_t reader) {
+    for (uint32_t i = 0; i < 0x18; ++i) {
+        if (nameEnd && name + i >= nameEnd)
+            albw::originalFaults(reader, "a pane's name compared past the memory holding the name looked for");
+        const int8_t a = int8_t(own[i]), b = int8_t(name[i]);
+        if (a != b)
+            return false;
+        if (a == 0)
+            return true;
+    }
+    return true;
+}
+
+}  // namespace
+
+// 0x004001B4
+void Pane::init() {
+    parent = nullptr;
+    flags = 0;
+    userData = {};
+    const float* const identity = albw::display::identityMatrix();   // behind the guard at 0x007270F4
+    for (int i = 0; i < 12; ++i)   // 0x001119F4
+        mtx[i] = identity[i];
+    m78 = 0;
+}
+
+// 0x00400254
+Pane::Pane(ResPtr block, const BuildArgSet& args) {
+    init();
+    ResPtr translateAt = block + 0x2C, rotateAt = block + 0x38, scaleAt = block + 0x44, sizeAt = block + 0x4C;
+    ResPtr alphaAt = block + 0xA, userInfoAt = block + 0x24;
+    if (const ResPtr o = args.overrideBasicInfo) {
+        const uint16_t u = args.overrideBasicUsage;
+        if (u & 8)
+            translateAt = o + 8;
+        if (u & 0x40)
+            rotateAt = o + 0x14;
+        if (u & 0x20)
+            scaleAt = o + 0x20;
+        if (u & 0x10)
+            sizeAt = o + 0x28;
+        if (u & 0x80)
+            alphaAt = o + 0x30;
+        if (u & 4)
+            userInfoAt = o;
+    }
+    basePosition = block.u8(9, 0x004002F8);
+    nameLength = copyName(name, block.text(0xC, 0x00400310), 0x19, block.textEnd(), 0x00400310);
+    userInfoLength = copyName(userInfo, userInfoAt.text(0, 0x00400344), 9, block.textEnd(), 0x00400344);
+    userData = args.userData;
+    for (int i = 0; i < 3; ++i) {
+        translate[i] = translateAt.f32(4 * i, 0x00400374);
+        rotate[i] = rotateAt.f32(4 * i, 0x00400380);
+    }
+    scale[0] = scaleAt.f32(0, 0x00400388);
+    scale[1] = scaleAt.f32(4, 0x00400388);
+
+    const bool unmagnified = args.magnify[0] == 0x3F800000 && args.magnify[1] == 0x3F800000;
+    if (!args.overrideResBlockSet || unmagnified || (block.u8(0xB, 0x004003B0) & 1)) {
+        size[0] = sizeAt.f32(0, 0x004003BC);
+        size[1] = sizeAt.f32(4, 0x004003C4);
+    } else if (!(block.u8(0xB, 0x004003B0) & 2)) {
+        size[0] = sizeAt.f32(0, 0x00400410) * floatOf(args.magnify[0]);
+        size[1] = sizeAt.f32(4, 0x0040041C) * floatOf(args.magnify[1]);
+    } else {
+        // The part's size grown by the magnification, spread by the base position (all of it from an edge, half from
+        // the middle) and divided by the scales of the panes above up to a part (by type: the game's part is not one).
+        const float x = (basePosition & 3) == 0 ? 1.0f : 0.5f;
+        const float y = (basePosition >> 2 & 3) == 0 ? 1.0f : 0.5f;
+        float sx = 1.0f, sy = 1.0f;
+        for (Pane* p = args.parentPane; p && p->typeInfo3ds() != Parts::kTypeInfo; p = p->parent) {
+            sx = sx * p->scale[0];
+            sy = sy * p->scale[1];
+        }
+        const float psx = floatOf(args.partsSize[0]), psy = floatOf(args.partsSize[1]);
+        const float dx = (psx * floatOf(args.magnify[0]) - psx) * x;
+        const float dy = (psy * floatOf(args.magnify[1]) - psy) * y;
+        size[0] = dx / (sx * scaleAt.f32(0, 0x00400464)) + sizeAt.f32(0, 0x0040047C);
+        size[1] = dy / (sy * scaleAt.f32(4, 0x004004A4)) + sizeAt.f32(4, 0x004004A8);
+    }
+    alpha = globalAlpha = alphaAt.u8(0, 0x004004BC);
+    flags = block.u8(8, 0x004004C8);
+    if (args.overrideResBlockSet && (args.overrideBasicUsage & 1))
+        flags = uint8_t((flags & 0xFE) | ((args.overrideBasicUsage & 2) ? 1 : 0));
+    flags = uint8_t((flags & ~0x10) | 0x10);
+}
+
+// 0x00400074
+Pane* Pane::findPaneByNameChild(const char* name_, const char* nameEnd) {
+    if (sameName(name, name_, nameEnd, 0x00400088))
+        return this;
+    for (ListLink* l = children.prev; l != &children; l = l->prev) {
+        Pane* child = static_cast<ItemLink<Pane>*>(l)->owner;
+        if (Pane* found = child->findPaneByNameChild(name_, nameEnd))   // slot +0x4C
+            return found;
+    }
+    return nullptr;
+}
+
+// 0x003FFEA8
+Pane* Pane::findPaneByName(const char* name_, const char* nameEnd, bool recursive) {
+    if (sameName(name, name_, nameEnd, 0x003FFEC0))
+        return this;
+    if (!recursive)
+        return nullptr;
+    for (ListLink* l = children.prev; l != &children; l = l->prev) {
+        Pane* child = static_cast<ItemLink<Pane>*>(l)->owner;
+        if (Pane* found = child->findPaneByNameChild(name_, nameEnd))   // slot +0x4C
+            return found;
+    }
+    return nullptr;
+}
+
+// 0x003FF898
+void Pane::appendChild(Pane* child) {
+    children.insertAfter(&child->link, childCount);   // 0x00112364
+    child->parent = this;
+    child->flags = uint8_t((child->flags & ~0x10) | 0x10);
+}
+
+// 0x0040064C
+Pane* Parts::findPaneByNameChild(const char* name_, const char* nameEnd) {
+    return sameName(name, name_, nameEnd, 0x0040065C) ? this : nullptr;
+}
+
+// 0x004074A4
+void TexCoordAry::reserve(uint8_t n) {
+    if (cap >= n)
+        return;
+    if (coords) {
+        albw::font::freeFirst(coords);   // 0x0040411C
+        coords = nullptr;
+        cap = 0;
+        num = 0;
+    }
+    void* block = albw::font::allocateFirst(uint32_t(n) * 0x20, 4, sizeof(uint32_t[8]) * n);   // 0x00404138
+    coords = static_cast<uint32_t(*)[8]>(block);
+    if (block)
+        cap = n;
+}
+
+// 0x004073FC. FIX (A): with no sets the original writes through null.
+void TexCoordAry::copy(ResPtr src, uint8_t n) {
+    if (num < n)
+        num = n;
+    for (uint32_t i = 0; i < n; ++i) {
+        if (!coords)
+            albw::originalFaults(0x0040743C, "a picture's texture coordinates copied with no room for them");
+        for (uint32_t k = 0; k < 8; ++k)
+            coords[i][k] = src.u32(0x20 * i + 4 * k, 0x00407430);
+    }
+}
+
+// 0x004054E4
+Picture::Picture(ResPtr block, ResPtr override, const BuildArgSet& args) : Pane(block, args) {
+    for (uint32_t& c : vtxColors)   // 0x003E6760 each
+        c = 0xFFFFFFFF;
+    ResPtr src = override;
+    const ResBlockSet* set;
+    if (override) {
+        set = args.overrideResBlockSet;
+    } else {
+        src = block;
+        set = args.resBlockSet;
+    }
+    uint8_t n = src.u8(0x66, 0x0040552C);
+    if (n > 3)
+        n = 3;
+    if (n)
+        texCoords.reserve(n);
+    for (uint32_t i = 0; i < 4; ++i)
+        vtxColors[i] = src.u32(0x54 + 4 * i, 0x00405554);
+    if (n && texCoords.cap)
+        texCoords.copy(src + 0x68, n);
+    const ResPtr list = set->materialList;
+    const ResPtr res = list + int32_t(list.u32(0xC + 4 * int64_t(src.u16(0x64, 0x004055CC)), 0x004055D4));
+    void* mem = albw::font::allocateFirst(Material::k3dsSize, 4, sizeof(Material));   // 0x00404138
+    material = mem ? new (mem) Material(res, *set) : nullptr;
+}
+
+}  // namespace lyt
+}  // namespace nw

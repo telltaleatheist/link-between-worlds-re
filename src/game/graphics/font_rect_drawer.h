@@ -28,6 +28,8 @@ extern Allocator* gAllocators[2];   // 0x00714C80, 0x00714C84
 void* allocate(uint32_t size, uint32_t alignment);
 // 0x00404138: the same from the first allocator, for an object of ours of `hostSize` bytes.
 void* allocateFirst(uint32_t size, uint32_t alignment, std::size_t hostSize);
+// 0x0040411C: a block given back to the first allocator.
+void freeFirst(void* block);
 
 // A buffer commands are appended to (0x10 bytes, 0x003E6A90 clears one): where it starts, how much is used, its size
 // rounded down to 8, and a byte the set-up (0x003E6A30) is given.

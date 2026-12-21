@@ -164,6 +164,9 @@ bool ArcResourceAccessor::loadTexture(TexInfo* info, const char* name) {
     return nw::lyt::loadTexture(info, extractor, data, size);   // 0x003FD738
 }
 
+// 0x003FF088
+const TexInfo* ArcResourceAccessor::getTexture(const char*, const char*) { albw::notPorted(0x003FF088); }
+
 // 0x006892D0 from +0xB4: the base (0x003FF260), then the tree over its nodes, each naming the next.
 LayoutResourceAccessor::LayoutResourceAccessor() { textures.useNodes(nodes, kNodes); }
 
@@ -180,6 +183,35 @@ void LayoutResourceAccessor::addTexture(const char* name) {
     holders.push_back(holder);
     loadTexture(info, name);                           // slot +0x18 (0x003FE0B8)
     textures.put(sead::SafeString(name), *holder);     // inlined from 0x0026E888
+}
+
+// 0x0026EA80. FIX (A): a name read past `nameEnd` stops where the original reads on.
+const TexInfo* LayoutResourceAccessor::getTexture(const char* name, const char* nameEnd) {
+    const Textures::Node* n = textures.root;
+    while (n) {
+        int32_t c = 0;
+        if (name != n->key) {
+            for (int32_t i = 0; i < 0x40000; ++i) {
+                if (nameEnd && name + i >= nameEnd)
+                    albw::originalFaults(0x0026EAF8, "a texture's name compared past the memory holding it");
+                const int8_t a = int8_t(name[i]), b = int8_t(n->key[i]);
+                if (a == 0 && b == 0)
+                    break;
+                if (a == 0 || (b != 0 && a < b)) {
+                    c = -1;
+                    break;
+                }
+                if (b == 0 || a > b) {
+                    c = 1;
+                    break;
+                }
+            }
+        }
+        if (c == 0)
+            return n->value;
+        n = c < 0 ? n->left : n->right;
+    }
+    return nullptr;
 }
 
 }  // namespace lyt

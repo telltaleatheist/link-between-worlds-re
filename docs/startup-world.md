@@ -1859,3 +1859,39 @@ with the heap's room cut before each of its blocks. With no room for the singlet
 original writes or reads through null (`0x001104A8`, `0x00231FAC`, `0x00231FE8`, `0x00232098`). Ours stops at each of
 those instructions (FIX (A)).
 
+
+## Start-up G-a (ALBW-275): the layout build
+
+A layout file (`.bflyt`, from a layout archive's accessor) becomes a tree of panes through `Layout::build` (0x004045A8)
+and its slot +0x38 (0x00404664). Ours is in `src/game/layout/`: `layout.cpp` (the build, groups, the control source,
+the game layout's overrides), `pane.cpp` (panes, pictures and their texture coordinates, parts), `material.cpp`
+(materials, their memory and texture maps) and `res_ptr.h` (a place in the archive, read bounded).
+
+- **The blocks.** lyt1 gives the layout's size, name and parts size; txl1, fnl1 and mat1 are kept for the panes;
+  cnt1 goes to the control creator's slot +0x08 when one is given (none of the game's own builds gives one: the only
+  call, 0x0016753C, passes 0, and a part's layout passes its parent's); pan1, pic1, bnd1, prt1, txt1 and wnd1 make
+  panes, each taking a usd1 block right after it as its user data; pas1 and pae1 go down and up a level; the first
+  grp1 makes the group list and later ones at depth 1 make groups (grs1 and gre1 count the depth). A standalone usd1
+  is skipped.
+- **Pane kinds.** The game layout (vtable 0x006EE450, slot +0x3C 0x005037FC) makes its own part (0xC4 bytes) and its own
+  text box (0x0012F4D4, not ported); everything else goes to the base (0x0040415C). The window (0x00405138) and the
+  base's text box (0x00405AE0) are not ported: they are G-a2 and G-a3. No base layout is ever made, so the base's text
+  box and part paths and its part-layout build (0x00404360, ported, never called) are not reached.
+- **Parts.** A prt1 pane loads `<name>.bflyt` through the same accessor (0x00404500) and builds it with the part's
+  properties (40 bytes each: a name, two usage bytes and three offsets into the prt1 block for an override pane, user
+  data and basic data) and a magnification of the part's size over the block's, times the block's own. The part
+  layout's first pane is the part itself.
+- **Materials.** Room for the maps, transforms, coordinate generators, alpha compare, blend modes, indirect, stages,
+  projection maps and font shadow in one block (0x004060E0); the shader kind (+0x80) from the maps used and the stages'
+  modes: no map 1, one map 2; two maps by stage 0's mode through the jump table at 0x00407388 (0, 4 and past 8: 3; 1: 4;
+  2: 5; 3: 7; 5: 6; 6: 8; 7: 9; 8: 10); with a stage of mode 9 to 11, two maps 12 and three 13, or 14 when stage 1's
+  mode is 11 (read even with one stage); three maps otherwise 0, or 11 when a stage's mode is not 0, 1, 2, 4 or 5.
+
+### The test
+
+`startup_layout_build` (tests/differential/test_layout_build.py) builds layouts read from the player's dump at run time
+by name, with the op `rlay` (a game layout built from an archive slot's file, with or without a control creator), and
+compares every written byte of every block made (tests/objects/layout_build_image.h). The dump never reaches a usd1
+block before a text box or a window, and its two-map materials use stage modes 0, 1, 2 and 5 only, so the op `rpat`
+changes the loaded file in memory on both sides, the changes worked out from the dump at run time: txt1 and wnd1
+blocks made pan1 blocks, a material's map count, stage count and modes. Nothing derived from the dump is committed.

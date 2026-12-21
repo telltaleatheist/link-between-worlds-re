@@ -217,7 +217,7 @@ import startup_sound
 
 OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene', 'rsenter', 'rfexec', 'rfirst', 'rbefore', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rroot', 'rosel', 'ros', 'ropar', 'ropd', 'ro61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
-       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre',
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui',
        'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_fade.OPS
@@ -249,6 +249,10 @@ CAMERAS, MAKE_CAMERAS = 0x0070B9E8, 0x0050450C
 SHADERS, MAKE_SHADERS = 0x0070BA08, 0x002C2574
 LAYOUT, MAKE_LAYOUT, SET_UP_LAYOUT, LOAD_ARCHIVE = 0x0070B898, 0x00503BE4, 0x00503A8C, 0x00503CA4
 NEW_ARCHIVE, CREATE_ARCHIVE, ADD_TEXTURE = 0x006892D0, 0x0023288C, 0x0026E810
+# Start-up G-a: the layout build (0x004045A8), a layout's constructor (0x00404C78) and the game's layout vtable; the
+# control creator's slot +0x08 the test gives (0x002319CC, which does nothing and nothing in the build calls)
+BUILD_LAYOUT, MAKE_LAYOUT_OBJ, GAME_LAYOUT_VTABLE, GET_RESOURCE = 0x004045A8, 0x00404C78, 0x006EE450, 0x003FF0D8
+CREATE_CONTROL = 0x002319CC
 LAYOUT_LOAD_CALL, FONT_ALLOCATORS, RESOURCE_MGR = 0x00503B90, 0x00714C80, 0x007153D0
 SET_UP_DRAWER, ARCHIVE_NAMES = 0x003FDFF4, 0x0074F5C0
 # Start-up E (docs/startup-world.md): the font holder and its loader, the table it fills and the table's guard; the
@@ -1098,6 +1102,68 @@ class RenderOps:
             block = o.u32(obj + 0xF0)
             o.bl = block_compare.blocks_line(o.o, self.watch, [(obj, 0x170)] + [p for p in made if p[0] == block])
             return '%x' % got, [], False
+        if kind == 'rfree':   # a block of 0x10 made in the task's heap and given back through 0x0040411C
+            blk, _ = self._in_heap(lambda: o.call(0x0010BA78, [0x10]))
+            o.call(0x0040411C, [blk])
+            return '-', [], False
+        if kind == 'rpat':   # bytes of "<name>.bflyt" in archive slot i (the name's bytes) changed where it is loaded,
+            # at an offset into the file: a layout the dump doesn't have, made at run time (test_layout_build.py)
+            res = o.u32(o.u32(LAYOUT) + 0x10 + 4 * int(words[0], 16))
+            path = bytes.fromhex(words[1]) + b'.bflyt'
+
+            def find():
+                at = o.call(0x0010BA78, [len(path) + 1])
+                o.o.write(at, path + b'\0')
+                return o.call(GET_RESOURCE, [res + 0xB4, 0x626C7974, at, 0])
+            data, _ = self._in_heap(find)
+            o.o.write(data + int(words[2], 16), bytes.fromhex(words[3]))
+            return '-', [], False
+        if kind == 'rlay':   # a game layout (0x34 bytes, cleared, 0x00404C78, the game's vtable) built (0x004045A8)
+            # from "<name>.bflyt" of archive slot i (the name's bytes); with c, a control creator given, whose calls
+            # (the control's name, counts and names, and the layout) are the answer; with f<room>, the heap filled to
+            # that room (as 'rfill') after the layout is made, before the build
+            res = o.u32(o.u32(LAYOUT) + 0x10 + 4 * int(words[0], 16))
+            acc = res + 0xB4
+            path = bytes.fromhex(words[1]) + b'.bflyt'
+            creator = 'c' in words[2:]
+            fill = [int(w[1:], 16) for w in words[2:] if w[0] == 'f']   # f<room>: the heap filled to that room first
+
+            def find():
+                at = o.call(0x0010BA78, [len(path) + 1])
+                o.o.write(at, path + b'\0')
+                cre = 0
+                if creator:   # the object and its vtable, slot +0x08 the do-nothing function
+                    cre = o.call(0x0010BA78, [0x10])
+                    o.put(cre, cre + 4)
+                    o.put(cre + 4 + 8, CREATE_CONTROL)
+                return o.call(GET_RESOURCE, [acc, 0x626C7974, at, 0]), cre
+            (data, cre), _ = self._in_heap(find)
+            calls = []
+
+            def control(uc, pc, size, user):
+                src = o.reg(1)
+                calls.append('%x:%x:%x:%x:%x:%x' % (o.u32(src), o.u32(src + 4) & 0xFFFF, o.u32(src + 4) >> 16, o.u32(src + 8),
+                                                    o.u32(src + 0xC), o.reg(2)))
+            from unicorn import UC_HOOK_CODE
+            h = o.uc.hook_add(UC_HOOK_CODE, control, None, CREATE_CONTROL, CREATE_CONTROL)
+
+            def build():
+                lay = o.call(0x0010BA78, [0x34])
+                o.o.write(lay, b'\0' * 0x34)
+                o.call(MAKE_LAYOUT_OBJ, [lay])
+                o.put(lay, GAME_LAYOUT_VTABLE)
+                if fill:
+                    room = o.call(0x0058035C, [self.heap, 4])
+                    if room > fill[0]:
+                        o.call(NEW_IN, [room - fill[0], self.heap, 4])
+                o.call(BUILD_LAYOUT, [lay, data, acc, cre, 0], budget=PREPARE_BUDGET)
+                return lay
+            try:
+                _, made = self._in_heap(build)
+            finally:
+                o.uc.hook_del(h)
+            o.bl = block_compare.blocks_line(o.o, self.watch, made)
+            return ','.join(calls) or '-', [], False
         if kind == 'rgui':
             if words and int(words[0], 16):
                 o.call(0x003E2134, [])

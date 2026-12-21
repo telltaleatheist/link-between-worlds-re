@@ -616,7 +616,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00111F1C	816	unmatched		unknown	no evidence						
 0011224C	40	honest	src/work7/gpt23/func_0011224C.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		00112274
 00112274	224	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/platform/audio/sound_limits.h albw_audio::insertByPriority	sound_limits_player,sound_limits_drawn				
-00112354	16	honest	src/work7/gpt15/refine/00112354_0.cpp	engine	sdk: albw-native area 'framework'				free		00112364
+00112354	16	honest	src/work7/gpt15/refine/00112354_0.cpp	engine	sdk: albw-native area 'framework'	src/game/layout/layout.h GroupContainer::append	startup_layout_build		free		00112364
 00112364	36	honest	src/work8/lead/matched_1020/00112364_replace_pragma1126.c	engine	sdk: albw-native area 'framework'	src/game/sound/sound_parts.h albw::sound::Ring::insertAfter	startup_audio_prepare		casts		
 00112388	12	honest	src/work5/templater/gen/func_00112388.cpp	unknown	no evidence	src/game/effect/effect_emit.cpp albw::effect::effectRandom	effect_particle_start		free		
 00112394	180	unmatched		unknown	no evidence						
@@ -7011,9 +7011,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0026E134	124	unmatched		unknown	no evidence	src/game/common/object_0070b800.cpp albw::CaptureNode::CaptureNode	startup_game_ui				
 0026E1B0	1324	unmatched		unknown	no evidence						
 0026E6DC	248	unmatched		unknown	no evidence						
-0026E7D4	60	unmatched		unknown	no evidence						
+0026E7D4	60	unmatched		unknown	no evidence	src/game/layout/pane.h GameParts::GameParts	startup_layout_build				
 0026E810	624	unmatched		unknown	no evidence	src/game/layout/resource_accessor.cpp nw::lyt::LayoutResourceAccessor::addTexture (the map put is StrTreeMap::put)	startup_layout_archive				
-0026EA80	244	unmatched		engine	vtable: 2 labelled in its table(s) agree						
+0026EA80	244	unmatched		engine	vtable: 2 labelled in its table(s) agree	src/game/layout/resource_accessor.cpp LayoutResourceAccessor::getTexture	startup_layout_build				
 0026EB74	132	unmatched		unknown	no evidence						
 0026EBF8	112	honest	src/work8/lead/matched_1020/0026EBF8_replace_pragma1126.c	unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::CameraSet::updateProjection	startup_h_enter		casts		
 0026EC68	20	honest	src/work7/gpt17/func_0026EC68.cpp	unknown	no evidence				free		
@@ -13468,7 +13468,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FD0C8	292	unmatched		unknown	no evidence	src/game/graphics/bch_file.cpp albw::display::releaseBch	startup_bch_release,startup_post_filter				
 003FD1EC	376	unmatched		unknown	no evidence	src/game/graphics/bch_file.cpp albw::display::bindLightLuts	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop				
 003FD364	824	unmatched		unknown	no evidence						
-003FD69C	60	honest	src/work7/gpt27/func_003FD69C.cpp	unknown	no evidence				layout		
+003FD69C	60	honest	src/work7/gpt27/func_003FD69C.cpp	unknown	no evidence	src/game/layout/layout.cpp ControlSrc::set	startup_layout_build		layout		
 003FD6D8	28	honest	src/work7/ds5/func_003FD6D8.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.cpp albw::font::setAllocators	startup_layout		free		
 003FD6F4	68	unmatched		game-ui	callers: all 2 callers are game-ui						
 003FD738	336	unmatched		unknown	no evidence	src/game/layout/resource_accessor.cpp nw::lyt::loadTexture	startup_layout_archive				
@@ -13517,7 +13517,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FF6E0	32	honest	src/work7/ds5/func_003FF5B8.cpp	unknown	no evidence	src/work7/ds5/func_003FF5B8.cpp (upstream source, built natively)	upstream_unknown_11		free		
 003FF700	32	honest	src/work7/ds5/func_003FF5B8.cpp	unknown	no evidence	src/work7/ds5/func_003FF5B8.cpp (upstream source, built natively)	upstream_unknown_11		free		
 003FF720	376	unmatched		engine	callers: all 2 callers are engine						
-003FF898	56	honest	src/work8/lead/matched_1020/003FF898.cpp	unknown	no evidence				layout		
+003FF898	56	honest	src/work8/lead/matched_1020/003FF898.cpp	unknown	no evidence	src/game/layout/pane.cpp Pane::appendChild	startup_layout_build		layout		
 003FF8D0	52	honest	src/work7/gpt19/func_003FF8D0.cpp	unknown	no evidence				layout		
 003FF904	32	honest	src/work7/gpt19/func_003FF904.cpp	game-ui	callers: all 16 callers are game-ui				free		
 003FF924	64	unmatched		unknown	no evidence						
@@ -13525,21 +13525,21 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FFE34	56	honest	src/work8/lead/matched_1020/003FFE34_replace_arity2.cpp	game-ui	callers: all 4 callers are game-ui				layout		
 003FFE6C	36	honest	src/work7/gpt27/func_003FFE6C.cpp	unknown	no evidence				free		
 003FFE90	24	honest	src/work7/gpt19/func_003FFE90.cpp	unknown	no evidence				layout		
-003FFEA8	132	unmatched		unknown	no evidence						
+003FFEA8	132	unmatched		unknown	no evidence	src/game/layout/pane.cpp Pane::findPaneByName	startup_layout_build				
 003FFF2C	28	honest	src/work7/ds5/func_003FFF2C.cpp	unknown	no evidence				layout		
 003FFF48	208	unmatched		unknown	no evidence						
 00400018	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_11		free		
 0040001C	88	honest	src/work8/lead/matched_1020/0040001C.c	unknown	no evidence				casts		
-00400074	124	unmatched		unknown	no evidence						
+00400074	124	unmatched		unknown	no evidence	src/game/layout/pane.cpp Pane::findPaneByNameChild	startup_layout_build				
 004000F0	196	unmatched		unknown	no evidence						
-004001B4	160	honest	src/work8/lead/matched_1020/004001B4.cpp	unknown	no evidence				free		
-00400254	728	unmatched		unknown	no evidence						
+004001B4	160	honest	src/work8/lead/matched_1020/004001B4.cpp	unknown	no evidence	src/game/layout/pane.cpp Pane::init	startup_layout_build		free		
+00400254	728	unmatched		unknown	no evidence	src/game/layout/pane.cpp Pane::Pane	startup_layout_build				
 0040052C	20	honest	src/work5/templater/gen/func_0014D9C4.cpp	unknown	no evidence	src/work5/templater/gen/func_0014D9C4.cpp (upstream source, built natively)	upstream_unknown_11		free		
-00400540	244	unmatched		unknown	no evidence						
+00400540	244	unmatched		unknown	no evidence	src/game/layout/layout.cpp Group::Group	startup_layout_build				
 00400634	24	honest	src/work7/gpt19/func_00400634.cpp	unknown	no evidence				layout		
-0040064C	68	unmatched		unknown	no evidence						
+0040064C	68	unmatched		unknown	no evidence	src/game/layout/pane.cpp Parts::findPaneByNameChild	startup_layout_build				
 00400690	140	honest	src/work8/lead/matched_1020/00400690.cpp	unknown	no evidence				layout		
-0040071C	44	honest	src/work7/gpt19/func_0040071C.cpp	unknown	no evidence				layout		
+0040071C	44	honest	src/work7/gpt19/func_0040071C.cpp	unknown	no evidence	src/game/layout/pane.h Parts::Parts	startup_layout_build		layout		
 00400748	796	unmatched		unknown	no evidence						
 00400A64	80	honest	src/work7/ds5/func_00400A64.cpp	unknown	no evidence				free		
 00400AB4	460	unmatched		unknown	no evidence						
@@ -13578,33 +13578,33 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00403F7C	80	honest	src/work7/ds5/func_00403F7C.cpp	unknown	no evidence				layout		
 00403FCC	24	honest	src/work7/gpt19/func_00403FCC.cpp	unknown	no evidence	src/game/common/object_0070b800.h albw::FontDrawer	startup_game_ui		free		
 00403FE4	312	unmatched		unknown	no evidence						0040411C
-0040411C	28	honest	src/work7/gpt19/func_0040411C.cpp	unknown	no evidence				layout		
+0040411C	28	honest	src/work7/gpt19/func_0040411C.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.cpp font::freeFirst	startup_layout_build		layout		
 00404138	36	honest	src/work7/gpt27/func_00404138.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.cpp albw::font::allocateFirst	startup_layout_archive		layout		
-0040415C	432	unmatched		unknown	no evidence						
+0040415C	432	unmatched		unknown	no evidence	src/game/layout/layout.cpp Layout::buildPaneObj	startup_layout_build				
 0040430C	68	honest	src/work7/ds5/func_0040430C.cpp	unknown	no evidence				layout		
 00404350	16	honest	src/work8/audit_reloc/fix/src/00404350.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.cpp albw::font::setAllocators (the first)	startup_layout		free		
-00404360	252	unmatched		unknown	no evidence						
+00404360	252	unmatched		unknown	no evidence	src/game/layout/layout.cpp Layout::buildPartsLayout					
 0040445C	28	honest	src/work7/gpt19/func_0040445C.cpp	unknown	no evidence				layout		
 00404478	36	honest	src/work7/gpt27/func_00404478.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.cpp albw::font::allocate	startup_layout		layout		
 0040449C	100	unmatched		unknown	no evidence						
-00404500	80	honest	src/work7/ds5/func_00404500.cpp	unknown	no evidence				layout		
+00404500	80	honest	src/work7/ds5/func_00404500.cpp	unknown	no evidence	src/game/layout/layout.cpp Layout::getLayoutResource	startup_layout_build		layout		
 00404550	88	unmatched		unknown	no evidence						
-004045A8	88	unmatched		unknown	no evidence						
+004045A8	88	unmatched		unknown	no evidence	src/game/layout/layout.cpp Layout::build	startup_layout_build				
 00404600	100	honest	src/work8/lead/matched_1020/00404600.cpp	unknown	no evidence				layout		
-00404664	1556	unmatched		unknown	no evidence						
-00404C78	80	honest	src/work8/lead/matched_1020/00404C78.c	unknown	no evidence				casts		
-00404CC8	40	honest	src/work7/gpt19/func_00404CC8.cpp	unknown	no evidence				free		00404CF0
-00404CF0	564	unmatched		unknown	no evidence						
-00404F24	100	honest	src/work7/ds5/func_00404F24.cpp	unknown	no evidence				free		
-00404F88	52	honest	src/work7/gpt19/func_00404F88.cpp	unknown	no evidence				free		
-00404FBC	80	honest	src/work8/lead/matched_1020/00404FBC_replace_pragma1126.c	unknown	no evidence				free		
+00404664	1556	unmatched		unknown	no evidence	src/game/layout/layout.cpp Layout::buildImpl	startup_layout_build				
+00404C78	80	honest	src/work8/lead/matched_1020/00404C78.c	unknown	no evidence	src/game/layout/layout.h Layout::Layout	startup_layout_build		casts		
+00404CC8	40	honest	src/work7/gpt19/func_00404CC8.cpp	unknown	no evidence	src/game/layout/material.cpp texmap::setWrapMode	startup_layout_build		free		00404CF0
+00404CF0	564	unmatched		unknown	no evidence	src/game/layout/material.cpp texmap::update	startup_layout_build				
+00404F24	100	honest	src/work7/ds5/func_00404F24.cpp	unknown	no evidence	src/game/layout/material.cpp texmap::set	startup_layout_build		free		
+00404F88	52	honest	src/work7/gpt19/func_00404F88.cpp	unknown	no evidence	src/game/layout/material.cpp texmap::setFilter	startup_layout_build		free		
+00404FBC	80	honest	src/work8/lead/matched_1020/00404FBC_replace_pragma1126.c	unknown	no evidence	src/game/layout/material.cpp texmap::construct	startup_layout_build		free		
 0040500C	24	honest	src/work7/gpt19/func_0040500C.cpp	unknown	no evidence				layout		
 00405024	252	unmatched		unknown	no evidence						
 00405120	24	honest	src/work7/gpt19/func_00405120.cpp	unknown	no evidence				free*: wraps		
 00405138	892	unmatched		unknown	no evidence						
 004054B4	24	honest	src/work7/gpt19/func_004054B4.cpp	unknown	no evidence				layout		
 004054CC	24	honest	src/work7/gpt19/func_004054CC.cpp	unknown	no evidence				free*: wraps		
-004054E4	304	unmatched		unknown	no evidence						
+004054E4	304	unmatched		unknown	no evidence	src/game/layout/pane.cpp Picture::Picture	startup_layout_build				
 00405614	4	honest	src/work8/lead/matched_1020/00405614.cpp	unknown	no evidence				free		
 00405618	84	honest	src/work7/ds5/func_00405618.cpp	unknown	no evidence				layout		
 0040566C	24	honest	src/work7/gpt19/func_0040566C.cpp	unknown	no evidence				layout		
@@ -13617,15 +13617,15 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00405A44	156	unmatched		unknown	no evidence						
 00405AE0	1036	unmatched		unknown	no evidence						
 00405EEC	24	honest	src/work7/gpt19/func_00405EEC.cpp	unknown	no evidence				layout		
-00405F04	28	honest	src/work7/ds5/func_00405F04.cpp	unknown	no evidence				free		
+00405F04	28	honest	src/work7/ds5/func_00405F04.cpp	unknown	no evidence	src/game/layout/pane.h Bounding::Bounding	startup_layout_build		free		
 00405F20	448	unmatched		unknown	no evidence	src/game/common/object_0070b800.cpp albw::Object70B800Matrices::Object70B800Matrices, identityMatrix44	startup_game_ui				
-004060E0	1212	unmatched		unknown	no evidence						
+004060E0	1212	unmatched		unknown	no evidence	src/game/layout/material.cpp Material::reserveMem	startup_layout_build				
 0040659C	196	unmatched		unknown	no evidence						
 00406660	20	honest	src/work7/gpt19/func_00406660.cpp	unknown	no evidence	src/work7/gpt19/func_00406660.cpp (upstream source, built natively)	upstream_unknown_11		free		
-00406674	64	unmatched		unknown	no evidence						
-004066B4	3400	unmatched		unknown	no evidence						
-004073FC	168	unmatched		unknown	no evidence						
-004074A4	128	unmatched		unknown	no evidence						
+00406674	64	unmatched		unknown	no evidence	src/game/layout/material.cpp Material::init	startup_layout_build				
+004066B4	3400	unmatched		unknown	no evidence	src/game/layout/material.cpp Material::Material	startup_layout_build				
+004073FC	168	unmatched		unknown	no evidence	src/game/layout/pane.cpp TexCoordAry::copy	startup_layout_build				
+004074A4	128	unmatched		unknown	no evidence	src/game/layout/pane.cpp TexCoordAry::reserve	startup_layout_build				
 00407524	20	honest	src/work5/templater/gen/func_00407524.cpp	unknown	no evidence	src/work5/templater/gen/func_00407524.cpp (upstream source, built natively)	upstream_unknown_11		free		
 00407538	592	unmatched		unknown	no evidence						
 00407788	92	honest	src/work8/lead/matched_1020/00407788.c	unknown	no evidence	src/work8/lead/matched_1020/00407788.c (upstream source, built natively)	upstream_unknown_11		free		
@@ -18236,8 +18236,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00503388	684	unmatched		unknown	no evidence						
 00503634	108	unmatched		unknown	no evidence						
 005036A0	348	unmatched		unknown	no evidence						
-005037FC	160	unmatched		unknown	no evidence						
-0050389C	160	honest	src/work8/lead/matched_1020/0050389C.cpp	unknown	no evidence				layout		
+005037FC	160	unmatched		unknown	no evidence	src/game/layout/layout.cpp GameLayout::buildPaneObj	startup_layout_build				
+0050389C	160	honest	src/work8/lead/matched_1020/0050389C.cpp	unknown	no evidence	src/game/layout/layout.cpp GameLayout::buildPartsLayout	startup_layout_build		layout		
 0050393C	52	honest	src/work7/gpt28/func_0050393C.cpp	unknown	no evidence				layout		
 00503970	284	unmatched		unknown	no evidence						
 00503A8C	336	unmatched		unknown	no evidence	src/game/common/object_0070b898.cpp albw::Object70B898::setUp	startup_layout				
@@ -21681,7 +21681,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0058FB88	48	honest	src/work7/gpt21/func_0058FB88.cpp	unknown	no evidence				free*: wraps		0058FBB8
 0058FBB8	20	honest	src/work8/opus_tiny/f58FBB8.cpp	unknown	no evidence	src/work8/opus_tiny/f58FBB8.cpp (upstream source, built natively)	upstream_unknown_18		free		
 0058FBCC	28	honest	src/work8/opus_tiny/f58FBCC.cpp	unknown	no evidence				layout		
-0058FBE8	20	honest	src/work7/gpt21/func_0058FBE8.cpp	unknown	no evidence				layout		
+0058FBE8	20	honest	src/work7/gpt21/func_0058FBE8.cpp	unknown	no evidence	src/game/layout/material.cpp Material::reserveMem (the font shadow's four bytes of 0xFF)	startup_layout_build		layout		
 0058FBFC	44	honest	src/work7/gpt21/func_0058FBFC.cpp	unknown	no evidence	src/work7/gpt21/func_0058FBFC.cpp (upstream source, built natively)	upstream_unknown_18		free		
 0058FC28	1688	honest	src/work8/lead/matched_1020/0058FC28.cpp	unknown	no evidence				free		005902C0
 005902C0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free		

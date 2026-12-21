@@ -34,6 +34,13 @@ void* allocateFirst(uint32_t size, uint32_t alignment, std::size_t hostSize) {
     return gAllocators[0]->alloc(size, alignment & 0xFF, hostSize);
 }
 
+// 0x0040411C. FIX (A): with no first allocator the original calls through null.
+void freeFirst(void* block) {
+    if (!gAllocators[0])
+        originalFaults(0x00404128, "no font allocator: its vtable read through null");
+    gAllocators[0]->free(block);
+}
+
 void CommandBuffer::setUp(uint8_t* start, uint32_t start3ds, uint32_t size_, uint8_t m0C_, const uint8_t* blockEnd_) {
     const uint32_t pad = (4 - (start3ds & 3)) & 3;
     base = start ? start + pad : nullptr;
