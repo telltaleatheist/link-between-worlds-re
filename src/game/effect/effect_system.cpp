@@ -138,17 +138,19 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
         particles[i].scaleTiming = particleTable18 ? reinterpret_cast<ParticleScale*>(particleTable18 + 24 * i) : nullptr;
     }
 
-    static const uint32_t kVtables[3] = {0x006EFDE4, 0x006EFE34, 0x006EFE0C};
-    for (int i = 0; i < 3; ++i) {
-        void* p = heap->alloc(0x24, 0x80, sizeof(Callback24));
-        Callback24* c = nullptr;
-        if (p) {
-            c = new (p) Callback24;
-            c->vtable3ds = kVtables[i];
-            gLastSystem = this;
-        }
-        callbacks[i] = c;
-    }
+    // Each in its block of 0x24 bytes; the system kept as the last made for each one made.
+    auto make = [&](auto kind) -> Callback24* {
+        using T = decltype(kind);
+        void* const p = heap->alloc(0x24, 0x80, sizeof(T));
+        if (!p)
+            return nullptr;
+        T* const c = new (p) T;
+        gLastSystem = this;
+        return c;
+    };
+    callbacks[0] = make(Callback24A());
+    callbacks[1] = make(Callback24B());
+    callbacks[2] = make(Callback24C());
 
     makeWeights(heap);   // 0x003ECB98
 

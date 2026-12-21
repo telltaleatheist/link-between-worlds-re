@@ -291,7 +291,10 @@ void writeSystem(BlockImage& image, const EffectSystem& s) {
         if (!c)
             continue;
         const BlockImage::Writer x = image.block(c);
-        x.u32(0, c->vtable3ds);
+        // the vtable by the object's kind
+        x.u32(0, dynamic_cast<const Callback24A*>(c)   ? 0x006EFDE4
+                 : dynamic_cast<const Callback24B*>(c) ? 0x006EFE34
+                 : dynamic_cast<const Callback24C*>(c) ? 0x006EFE0C : 0x006EFDAC);
         x.u32(4, kSecond);
         x.u32(8, c->m08);
         x.u32(0x10, c->m10);

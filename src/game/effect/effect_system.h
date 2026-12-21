@@ -307,15 +307,22 @@ struct SetSlot {
     uint32_t m587C = 0;            // +0x587C
 };
 
-// The three 0x24-byte objects (vtables 0x006EFDE4, 0x006EFE34 and 0x006EFE0C over the base 0x006EFDAC, with a second
-// vtable 0x006EFDD4 at +4).
-// +0x0C and +0x1C are left as the heap's memory was.
+// The base of the effect system's three 0x24-byte objects (vtable 0x006EFDAC, with a second vtable 0x006EFDD4 at +4 that
+// all three keep). Each is made in its own block by the system's set-up, which inlines the constructors (0x003F7374 to
+// 0x003F7434). +0x0C and +0x1C are left as the heap's memory was.
 struct Callback24 {
-    uint32_t vtable3ds = 0;   // +0x00 (the second, 0x006EFDD4, is the same for all three)
+    virtual ~Callback24() = default;
     uint32_t m08 = 0, m10 = 0, m14 = 0;
     uint8_t b18 = 0, b19 = 0;
     float m20 = 0.0f;
 };
+
+// vtable 0x006EFDE4 (the system's +0x494)
+struct Callback24A : Callback24 {};
+// vtable 0x006EFE34 (+0x498)
+struct Callback24B : Callback24 {};
+// vtable 0x006EFE0C (+0x49C)
+struct Callback24C : Callback24 {};
 
 class EffectSystem {
 public:
