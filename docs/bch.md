@@ -139,7 +139,10 @@ into it, its blocks from the load's heap:
 
 - **The sizes** (`0x0056613C`, 24 words at +0x4C): the bytes of six blocks and each array's count and bytes in them,
   from the record's materials (+0x38), bones (+0x74, with a third array for a model of kind 2, byte +1), a number of
-  bits (+0x80) and a table of 0x1C-byte records (+0x68, +0x6C). No model in the dump has records or no bits.
+  bits (+0x80) and a table of 0x1C-byte records (+0x68, +0x6C), a culling tree for each mesh ("A model's culling
+  trees" below). No model in the dump has no bits. Of the dump's 4,031 models (in its .bch files and its archives'
+  .bch entries), 1,228 have the table, one record a mesh, and exactly those have byte 0's bit 2; the start-up's files
+  have none.
 - **Two sets of material states** (+0x0C and +0x18, `0x00566A28`): 0x154 bytes a material in one block, two work
   arrays each in a second (16-byte aligned, a fixed size for three texture coordinate sets), each state filled from
   its material (`0x00566508`): the parameters' flags and colors, the texture mappers' words, and for each of the
@@ -224,18 +227,39 @@ The model loaded from a file (`BchModel`) is shared; what is drawn is an instanc
   `0x004CE0BC`) and layer (slot +0x10, `0x004CF230`) follow; it joins the render singleton's list (+0x50,
   `0x001329C4`) and its model's list (+0xC4).
 
-Types 1 and 2 are ported (ALBW-237, ALBW-263). Type 0 stops at its own code: its init and layer (`0x002C3B70`,
-`0x002C3DA4`). The start-up makes only type 1.
+Types 0, 1 and 2 are ported (ALBW-241, ALBW-237, ALBW-263). The start-up makes only type 1.
+
+**Type 0** (vtable 0x006DBB44) draws each mesh twice. Its init (`0x002C3B70`) runs type 1's, which makes no draws (type
+0's slot +0x14, `0x002C3D9C`, gives none), then for each mesh makes two 0xB8-byte draws over type 1's (`0x001712B4`),
+each naming the other at +0xAC: the first (vtable 0x006E18C0, `0x00330D98`) with +0xB0 set when the first command for
+register 0x107 in its material's list has bit 12 (depth writes) clear and +0xB1 the model's alpha-test flag for the
+material; the second (vtable 0x006E18A0) with +0xB0 and +0xB1 the model's own depth and alpha flags (+0xB8, +0xC0;
+material 0's when past their count). The firsts go to +0x178 and the seconds to +0x184; then the instance's meshes
+(+0x5C) become the firsts and its second list (+0x68) the seconds, and the flags gain bit 29. Its layer (`0x002C3DA4`)
+keeps the layer at +0x16A and gives it to each first draw (+0x87 and bits 19 to 26 of the key) and one more to each
+second; both get, at +0x88 and the key's bit 27, whether +0x154's bits as a signed number are below 1.0's (0x3F800000).
 
 **Type 1's init** (`0x004CE0BC`) copies the model's bits (`0x00522F44`), makes an 8-byte pair from the world object
 at 0x00706E20 (its +0x3DBDC and +0x3DBE0; the first's +0x2C and +0x30 go to +0x134 and +0x138, and its +0x23 of 2
 adds 0x90000 to the flags), makes one draw object per mesh (`0x004CE738`, 0xB0 bytes, `0x001712B4`) and sorts them
 by their 64-bit keys (`0x0048C258` with `0x00429EB4`), and for a skinned model (the record's byte 0, bit 1) makes the
 weights (three floats a bone) and marks the first pose. A bone whose flags have any of 0x70000 sets the flags' bit
-28. The shadow mode is 0x0070BB68 when it is 0 or more, else the argument's +0x1D. The record's byte 0, bit 2 calls
-`0x002335E0` (not ported); otherwise mode 0 with a radius above 0 (a NaN radius takes none) claims a shadow slot in
+28. The shadow mode is 0x0070BB68 when it is 0 or more, else the argument's +0x1D. The record's byte 0, bit 2 takes a
+slot in each half of the render holder for the model's culling (`0x002335E0`, below), with the argument's +0x28 as
+the heap (the current heap when null) and +0x2C as the second half's; a slot sets the flags' bit 25, and mode 1 (once:
+it sets bit 12) makes the instance each slot's owner with its matrix (`0x001B8048`) and culls its meshes again
+(`0x001B7F54`). Otherwise mode 0 with a radius above 0 (a NaN radius takes none) claims a shadow slot in
 each half of the render holder (`0x0023328C`: a slot let go is taken again, else one more up to 0x140). Last, under
 the render singleton's second lock, it takes a slot of the singleton's pool (`0x001300D4`, 0x200 slots).
+
+**The culling slots** (`0x002335E0`, 0x70-byte entries of each half's first array, `0x001B80C0`): with the given heap
+current, each half takes its first entry not taken, else one more while there is room, else its last again,
+taken or not. Under the entry's lock: an entry given back (+0x6D) is cleared first; the model's culling arrays are
+built in it (`0x00522FA4`, below), from the first heap for the first half and the second for the second; room for a
+byte a run is made (+0x18, its count +0x10 and room +0x14) and cleared; then +0x6C is set and +0x4C names the
+instance. The answer is the first half's entry. `0x001B8048` names the instance again and copies its matrix to
++0x1C: a skinned instance's skeleton's first inverse, else its +0x104. `0x001B7F54` culls the model's meshes again
+when the entry is taken by an instance.
 
 **The start-up's six filter models** (PEFilter, PEMorningFog, PEForestFog, PEHildaFilter, PESlitFilter, BlackFilter,
 each one model in World/Environment) all have byte 0 of their model record 0, read from the dump (records at 0x1DC,
@@ -318,6 +342,39 @@ the painting's model from the player's own ActorCommon.szs and on other models, 
 the test ('mbb18'), the root's current heap set or not ('lch') and the heap running out at each step, and compares
 every block made and every byte written (tests/objects/instance_image.h). `gr_vertex_commands` and
 `instance_two_leaves` compare the commands' leaves and `0x003FAFD8` and `0x00432EC0` alone.
+
+## A model's culling trees (`0x00522FA4`, `0x00567198`, `0x005688C0`)
+
+A model whose record's byte 0 has bit 2 has a table at +0x68 (+0x6C records of 0x1C bytes), one for each mesh,
+written by the converter: +0x00 its tree's nodes, +0x04 their count, +0x08 and +0x0C an array as long (not read by
+the culling), +0x10 its segments, +0x14 their count, and +0x18 a word (0xFFFF6E89 or the like; not read). A node is
+8 bytes: +0 its first child (itself for a leaf), +1 a second, +2 the node to go on to (itself at the end of the
+walk), +3 its first segment and +4 how many. A segment is two words: a start and a length; bit 31 of the first
+segment's start is a shift that every distance between starts takes.
+
+`0x00522FA4` builds an instance's arrays for the culling, as the other blocks of an instance are built: from the
+sizes' fifth, an 8-byte entry a record with room for a 0x18-byte box (the least x, y and z, then the most) for each
+node (`0x00566D08`); from the sixth, a 12-byte entry a record with room for (segments + 1) / 2 runs of 8 bytes and a
+count (`0x00566E28`). It then culls each mesh (`0x005688C0`) through a view on its stack with neither a box nor
+planes, which keeps everything.
+
+`0x005688C0` culls one mesh: the runs' count is cleared, and each call of `0x00567198` gives the next run of nodes the
+view does not leave out, written as the first segment's start and the last one's length plus the distance between
+their starts (shifted). `0x00567198` walks the tree from the cursor's node: a node is tested against the view's box
+(when used) and up to six planes (a point is outside a plane when `a·x + b·y + c·z + d` is above 0; the node's box is
+tested at its nearest and farthest corners), giving outside, inside or across. Outside goes on to +2; across with
+children goes down to the first child; inside, or across at a leaf, starts a run, which the following nodes extend
+until one is outside. Only the per-frame caller (`0x004CFF08`) gives a view with a box or planes and fills the nodes'
+boxes; the tests call `0x005688C0` directly with drawn views and boxes.
+
+Four changes give the same results on every input, so no test can see them, and breaks of them are not caught:
+- The two parts of the walk pick a plane's nearest x corner by `a < 0` and by `a >= 0`. These differ only when `a`
+  is NaN, and then the product is NaN either way.
+- A node left out while a run is extended sets the cursor to its +2. Setting it to the node itself instead gives the
+  same next run, because the next call tests that node again, finds it outside and goes on to its +2.
+- A slot given back is cleared before it is taken again. Everything the clearing writes is written again afterwards,
+  once there is room for the slot's bytes.
+- `0x001B7F54` culls a slot again through a view with nothing in it, which gives the same runs as the first time.
 
 ## Letting a file go (`0x003FD0C8`, `0x003FC784`)
 

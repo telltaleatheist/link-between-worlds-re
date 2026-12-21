@@ -228,6 +228,9 @@ const char* bchName(const H3dResource& h3d, BchRef at, uint32_t& length, uint32_
 // commands as read once they moved), else the file's own word. FIX (A): a word relocated into a GPU form stops at
 // `faultAt` (no caller reads one as a number).
 uint32_t bchWordValue(const H3dResource& h3d, BchRef at, uint32_t faultAt);
+// The number the original reads in a word of the file, a GPU form included: as bchWordValue, but a word the relocation
+// made a GPU form (types 5 to 8 and 10 to 14) reads as that form (an index stream's address, 0x005688C0).
+uint32_t bchWordAsRead(const H3dResource& h3d, BchRef at, uint32_t faultAt);
 
 // Where entry `i` of one of the contents' lists is (the list's pointer at the contents' `listAt`: +0x00 the models,
 // +0x60, +0x6C and +0x78 the animations), the list read as create_ reads it (`faultAt`).

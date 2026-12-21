@@ -4,6 +4,7 @@
 #include <cstring>
 #include <new>
 
+#include "crt/arm_float.h"
 #include "game/app/resource_root.h"
 #include "game/common/actors.h"
 #include "game/common/not_ported.h"
@@ -321,7 +322,22 @@ void ModelInstance::init(BchModel* m, BchStateSet* st, BchSkeleton* sk, const Mo
         }
     const int32_t mode = sShadowMode >= 0 ? sShadowMode : int32_t(arg.mode);
     if (rec[0] & 4) {
-        notPorted(0x002335E0);   // the shadow slots of a model whose record has bit 2 (and 0x001B8048, 0x001B7F54)
+        // a slot in each half of the render holder for the model's culling, and with mode 1 its owner and matrix
+        sead::Heap* const heap = arg.slotHeap ? arg.slotHeap : sead::HeapMgr::getCurrentHeap();   // 0x0010DB90
+        Holder2330F8* const h = Holder2330F8::sInstance;
+        if (!h)
+            originalFaults(0x00233640, "no render holder: its slots read through null");
+        shadowSlot = h->claimSlot(this, heap, arg.slotHeap2);   // 0x002335E0
+        if (shadowSlot >= 0)
+            flags |= 0x2000000;
+        if (mode == 1 && (flags & 0x1000) != 0x1000) {
+            flags |= 0x1000;
+            if (flags & 0x2000000)
+                for (int half = 0; half < 2; ++half) {
+                    h->setSlotOwner(half, this, shadowSlot);   // 0x001B8048
+                    h->cullSlot(half, shadowSlot);             // 0x001B7F54
+                }
+        }
     } else if (mode == 0 && 0.0f < m->radius) {
         if (!Holder2330F8::sInstance)
             originalFaults(0x002332C4, "no render holder: its shadow slots read through null");
@@ -399,9 +415,141 @@ uint32_t* ModelInstance::stateWord(int32_t material, int32_t word) {
     notPorted(0x00584CA8);   // a state's words past +0x50 are not modeled
 }
 
-void ModelInstance0::setLayer(uint8_t) { notPorted(0x002C3DA4); }
+namespace {
 
-void ModelInstance0::init(BchModel*, BchStateSet*, BchSkeleton*, const ModelInstanceArg&) { notPorted(0x002C3B70); }
+// The model's flag for material `material` in `flags` (`count` of them; the first past them), as 0x00330D98 and
+// 0x002C3B70 read it. FIX (A): with no flags the original reads through null at `faultAt` (docs/fixes.md).
+uint8_t materialFlag(const uint8_t* flags, uint32_t count, uint16_t material, uint32_t faultAt) {
+    if (!flags)
+        originalFaults(faultAt, "a model with no material flags: read through null");
+    return flags[count > material ? material : 0];
+}
+
+// 0x00330D98's walk of the material's command list (as readCommandFlags in bch_model.cpp walks it): 1 when the first
+// command for register 0x107 (depth and color masks) has bit 12 (depth writes) clear, else 0. The command after it is
+// read before the walk ends. FIX (A): a list past the end of its part is read by the original into whatever follows.
+uint8_t depthWritesOff(const H3dResource& h, BchRef params) {
+    const uint32_t count = le32(bchBytes(h, plus(params, 0xCC), 4, 0x00330DE8));
+    const uint32_t end = count << 2;
+    if (!end)
+        return 0;
+    const BchTarget list = bchTarget(h, plus(params, 0xD0), 0x00330DEC);
+    auto word = [&](uint32_t off, uint32_t faultAt) {
+        if (uint64_t(off) + 4 > list.room)
+            originalFaults(faultAt, "a material's command list past the end of its part");
+        return le32(list.host + off);
+    };
+    uint32_t cur = 0, next = 0, reg = 0;
+    auto load = [&](uint32_t at, uint32_t faultAt) {
+        cur = at;
+        const uint32_t header = word(at + 4, faultAt);
+        reg = header & 0xFFFF;
+        next = at + 8 + ((header >> 20) & 0xFF) * 4;
+        if (end <= next)
+            next = end;
+        else if (next & 4)
+            next += 4;
+    };
+    load(0, 0x00330E08);
+    uint8_t off = 0;
+    for (;;) {
+        const bool found = reg == 0x107;
+        if (found && !(word(cur, 0x00330EA8) & 0x1000))
+            off = 1;
+        if (next == end)
+            return off;
+        load(next, 0x00330ED0);
+        if (found)
+            return off;
+    }
+}
+
+// A type 0 mesh's block: room for 0xB8 bytes in the 3DS heap (0x0010BAB4), or null.
+template <class T>
+void* meshDraw0Block() {
+    return sead::allocFromCurrentHeap(MeshDraw0::k3dsSize, sizeof(T));
+}
+
+// The ARM's PtrArray push (inlined): `p` at the end while there is room.
+void pushIfRoom(sead::PtrArrayImpl& a, void* p) {
+    if (a.ptrNum < a.ptrNumMax)
+        a.ptrs[a.ptrNum++] = p;
+}
+
+}  // namespace
+
+// 0x002C3DA4. FIX (A): a mesh not made (no room) is written through null by the original (docs/fixes.md).
+void ModelInstance0::setLayer(uint8_t v) {
+    layer = v;
+    const uint8_t below = int32_t(albw_f32_bits(m154)) < 0x3F800000 ? 1 : 0;
+    auto set = [&](MeshDraw* d, uint8_t l, uint32_t faultAt) {
+        if (!d)
+            originalFaults(faultAt, "an instance's mesh not made: written through null");
+        d->layer = l;
+        d->keyHigh = (d->keyHigh & ~0x07F80000u) | uint32_t(l) << 19;
+        d->m88 = below;
+        d->keyHigh = below ? d->keyHigh | 0x8000000u : d->keyHigh & ~0x8000000u;
+    };
+    for (int32_t i = 0; i < firsts.ptrNum; ++i) {
+        set(meshAt(firsts, i), layer, 0x002C3DEC);
+        set(meshAt(seconds, i), uint8_t(layer + 1), 0x002C3E54);
+    }
+}
+
+// 0x00330D98: type 1's mesh (0x001712B4), then +0xAC cleared, the alpha flag and whether the material's commands
+// turn depth writes off.
+MeshDraw0First::MeshDraw0First(ModelInstance* instance, const H3dResource& file, BchRef mesh)
+    : MeshDraw0(instance, file, mesh) {
+    const BchModel* const m = this->instance->model;
+    const uint16_t material = le16(bchBytes(*meshFile, this->mesh, 2, 0x00330DC4));
+    mB1 = materialFlag(m->alphaTest, m->alphaTestCount, material, 0x00330DD8);
+    const BchTarget params = bchTarget(*materialFile, this->material, 0x00330DE8);
+    mB0 = depthWritesOff(*params.file, params.ref);
+}
+
+// Inlined in 0x002C3B70 (0x002C3C3C to 0x002C3C90): type 1's mesh (0x001712B4), the first named, the model's flags.
+MeshDraw0Second::MeshDraw0Second(ModelInstance* instance, const H3dResource& file, BchRef mesh, MeshDraw0First* first)
+    : MeshDraw0(instance, file, mesh) {
+    other = first;
+    const BchModel* const m = this->instance->model;
+    const uint16_t material = le16(bchBytes(*meshFile, this->mesh, 2, 0x002C3C54));
+    mB0 = materialFlag(m->noDepthWrite, m->noDepthWriteCount, material, 0x002C3C6C);
+    mB1 = materialFlag(m->alphaTest, m->alphaTestCount, material, 0x002C3C90);
+}
+
+// 0x002C3D9C
+MeshDraw* ModelInstance0::makeMesh(const H3dResource&, BchRef) { return nullptr; }
+
+// 0x002C3B70. FIX (A): a second mesh made when its first was not is written through null by the original
+// (docs/fixes.md).
+void ModelInstance0::init(BchModel* m, BchStateSet* st, BchSkeleton* sk, const ModelInstanceArg& arg) {
+    ModelInstance::init(m, st, sk, arg);   // 0x004CE0BC
+    const int32_t count = int32_t(le32(bchBytes(*m->h3d, m->model, 0x48, 0x002C3B98) + 0x44));
+    meshes68.allocBuffer(count, nullptr, 4);   // 0x0010B380
+    firsts.allocBuffer(count, nullptr, 4);
+    seconds.allocBuffer(count, nullptr, 4);
+    for (int32_t i = 0; i < count; ++i) {
+        const BchTarget list = bchTarget(*model->h3d, plus(model->model, 0x40), 0x002C3BEC);
+        const BchRef mesh = plus(list.ref, 0x38 * uint32_t(i));
+        void* const pa = meshDraw0Block<MeshDraw0First>();
+        MeshDraw0First* const a = pa ? new (pa) MeshDraw0First(this, *list.file, mesh) : nullptr;
+        void* const pb = meshDraw0Block<MeshDraw0Second>();
+        MeshDraw0Second* const b = pb ? new (pb) MeshDraw0Second(this, *list.file, mesh, a) : nullptr;
+        if (b) {
+            if (!a)
+                originalFaults(0x002C3C98, "a type 0 instance's first mesh not made: its other written through null");
+            a->other = b;
+        }
+        pushIfRoom(firsts, a);
+        pushIfRoom(seconds, b);
+    }
+    meshes.ptrNum = 0;
+    for (int32_t i = 0; i < count; ++i) {
+        pushIfRoom(meshes, meshAt(firsts, i));
+        pushIfRoom(meshes68, meshAt(seconds, i));
+    }
+    flags |= 0x20000000;
+}
 
 // 0x00504CC0 (sead's type check of the found resource against the .bch resource's type, 0x007261F8).
 BchResource* findBchResource(const sead::SafeString& name) {

@@ -5,6 +5,7 @@
 #ifndef ALBW_GAME_SDK_H3D_MODEL_H
 #define ALBW_GAME_SDK_H3D_MODEL_H
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -89,6 +90,74 @@ struct BchStateSet {
     void* workBlock = nullptr;            // ours: the work arrays' block (+0x50 bytes)
 };
 
+
+// A mesh's culling tree (docs/bch.md, "A model's culling trees"): the model record's +0x68 table holds one 0x1C-byte
+// record a mesh, +0x00 its nodes (8 bytes each: +0 the first child, the node itself for a leaf; +2 the node to go on
+// to, the node itself at the end; +3 its first segment; +4 its segments), +0x04 their count, +0x08 and +0x0C an array
+// as long (not read here), +0x10 the segments (8 bytes each: the start, bit 31 of the first one's the shift, and the
+// length), +0x14 their count.
+
+// 0x00566D08's entry (8 bytes): room for a box (0x18 bytes: the least x, y and z, then the most) for each node of a
+// mesh's tree, which the culling (0x00567198) reads.
+struct H3dNodeBoxes {
+    float (*boxes)[6] = nullptr;   // +0x00
+    uint32_t at = 0;               // ours: their 3DS address (0 for none)
+    uint32_t count = 0;            // +0x04
+};
+
+// 0x00566E28's entry (12 bytes): room for the runs of a mesh's segments the culling keeps (0x005688C0): each its start
+// and length words.
+struct H3dRuns {
+    uint32_t (*runs)[2] = nullptr;   // +0x00
+    uint32_t at = 0;                 // ours: their 3DS address (0 for none)
+    uint32_t count = 0;              // +0x04
+    uint8_t used = 0;                // +0x08
+};
+
+// What a culling looks through (0x80 bytes on the caller's stack): a box (+0x00, the least then the most) and up to
+// six planes (+0x18, 0x10 bytes each: a point is outside when x * a + y * b + z * c + d is above 0), whether the box is
+// used (+0x78) and how many planes (+0x79).
+struct H3dCullView {
+    float box[6] = {};
+    float planes[6][4] = {};
+    uint8_t hasBox = 0;
+    uint8_t planeCount = 0;
+};
+
+// Where 0x00567198 is in a tree between calls (8 bytes on 0x005688C0's stack): the node to start from, the run found
+// (its first segment and how many) and the segments' shift.
+struct H3dCullCursor {
+    uint16_t node = 0;    // +0x00
+    uint8_t start = 0;    // +0x02
+    uint8_t count = 0;    // +0x03
+    uint8_t shift = 0;    // +0x04
+};
+
+// 0x00566D08: for each record of the model's table, its nodes' boxes laid out in `block` (the sizes' fifth; `blockAt`
+// its 3DS address): `entries` (the record count of them) then each one's boxes. FIX (A): with records and no block,
+// the original writes them from address 0.
+void h3dBuildNodeBoxes(H3dNodeBoxes*& entries, uint32_t& entriesAt, uint32_t& count, const H3dResource& h, BchRef model,
+                       const uint32_t* s, void* block, uint32_t blockAt);
+
+// The host bytes the blocks of h3dBuildNodeBoxes and h3dBuildRuns hold for the model whose record is at `model`.
+std::size_t h3dNodeBoxesHostBytes(const H3dResource& h, BchRef model);
+std::size_t h3dRunsHostBytes(const H3dResource& h, BchRef model);
+
+// 0x00566E28: for each record, room for (its segments + 1) / 2 runs (a byte) laid out in `block` (the sizes' sixth):
+// `entries`, then each one's runs. FIX (A): as h3dBuildNodeBoxes.
+void h3dBuildRuns(H3dRuns*& entries, uint32_t& entriesAt, uint32_t& count, const H3dResource& h, BchRef model,
+                  const uint32_t* s, void* block, uint32_t blockAt);
+
+// 0x00567198: the next run of the tree at `record` (the table's, `file` its file) whose nodes `view` does not leave
+// out, from the cursor's node: its first segment and count in the cursor, the cursor moved past it (to the node count
+// at the end); 1 when one was found, else 0.
+int32_t h3dCullNext(const H3dResource& file, BchRef record, H3dCullCursor& cursor, const H3dNodeBoxes& boxes,
+                    const H3dCullView& view);
+
+// 0x005688C0: mesh `mesh`'s runs through `view`, written in `runs` (`used` counted from 0): each the first segment's
+// start and the last one's length plus the distance between their starts, shifted by the first one's bit 31.
+void h3dCullMesh(const H3dResource& file, BchRef mesh, H3dRuns& runs, const H3dNodeBoxes& boxes,
+                 const H3dCullView& view);
 
 // 0x0056613C: the bytes of each block a model's state needs and each array's count and bytes in them (24 words: six
 // blocks' bytes, then count and bytes pairs), for the model whose record is at `model` (`m` its bytes) and `sets`

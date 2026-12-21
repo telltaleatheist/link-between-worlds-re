@@ -4256,8 +4256,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001B7D38	44	honest	src/work7/gpt24/func_001B7D38.cpp	unknown	no evidence				layout		
 001B7D64	220	unmatched		unknown	no evidence						
 001B7E40	276	unmatched		unknown	no evidence						
-001B7F54	244	unmatched		unknown	no evidence						
-001B8048	120	honest	src/work7/ds2/f_001B8048.cpp	unknown	no evidence				layout		
+001B7F54	244	unmatched		unknown	no evidence	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::cullSlot	startup_model_instance				
+001B8048	120	honest	src/work7/ds2/f_001B8048.cpp	unknown	no evidence	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::setSlotOwner	startup_model_instance		layout		
 001B80C0	64	honest	src/work7/gpt16/func_001B80C0.cpp	unknown	no evidence	src/game/graphics/holder_2330f8.h albw::display::Entry1B80C0::Entry1B80C0	startup_render_setup		free		
 001B8100	20	honest	src/work7/gpt16/func_001B8100.cpp	unknown	no evidence				free		
 001B8114	380	unmatched		unknown	no evidence	src/game/graphics/scene_env.cpp albw::display::SceneEnv::loadColorSet	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
@@ -6038,7 +6038,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00233450	144	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
 002334E0	216	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/holder_2330f8.h albw::display::Half2334E0::Half2334E0	startup_render_setup				
 002335B8	40	honest	src/work7/gpt16/func_002335B8.cpp	enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8				free		
-002335E0	584	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
+002335E0	584	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::claimSlot	startup_model_instance				
 00233828	84	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
 0023387C	1744	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
 00233F4C	1972	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/render_mgr.cpp albw::display::BchResource::create_, place_, bindModels	startup_bch_models,startup_bch_file,startup_render_setup,startup_file_devices,startup_bch_objects,startup_bch_animations				
@@ -8447,9 +8447,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002C3870	272	unmatched		unknown	no evidence						
 002C3980	392	unmatched		unknown	no evidence						
 002C3B08	104	honest	src/work8/lead/matched_1020/002C3B08_replace_arity2.cpp	unknown	no evidence				layout		
-002C3B70	556	unmatched		unknown	no evidence						
+002C3B70	556	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance0::init	startup_model_instance				
 002C3D9C	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_7		free		
-002C3DA4	272	unmatched		unknown	no evidence						
+002C3DA4	272	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance0::setLayer	startup_model_instance				
 002C3EB4	484	unmatched		unknown	no evidence						
 002C4098	60	honest	src/work8/opus_tp3b/func_002C4098.cpp	unknown	no evidence				layout		
 002C40D4	4	honest	src/work8/audit_reloc/fix/src/002C40D4.cpp	unknown	no evidence				free		
@@ -10048,7 +10048,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003308E0	608	unmatched		unknown	no evidence						
 00330B40	576	unmatched		unknown	no evidence						
 00330D80	24	honest	src/work7/gpt18/func_00330D80.cpp	unknown	no evidence				layout		
-00330D98	472	unmatched		unknown	no evidence						
+00330D98	472	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::MeshDraw0First::MeshDraw0First, depthWritesOff	startup_model_instance				
 00330F70	276	unmatched		unknown	no evidence						
 00331084	48	honest	src/work7/gpt18/func_00331084.cpp	unknown	no evidence				layout		
 003310B4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_8		free		
@@ -17320,7 +17320,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004CDF88	124	unmatched		unknown	no evidence						
 004CE004	4	honest	src/work8/audit_reloc/fix/src/004CE004.cpp	unknown	no evidence				free		
 004CE008	180	unmatched		unknown	no evidence						
-004CE0BC	1036	unmatched		unknown	no evidence						
+004CE0BC	1036	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::init	startup_model_instance				
 004CE4C8	452	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::drawList1	startup_instance_down,startup_post_filter				
 004CE68C	172	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::attach	startup_model_instance				
 004CE738	48	honest	src/work7/gpt20/func_004CE738.cpp	unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::makeMesh	startup_model_instance		free		
@@ -18812,7 +18812,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00522E1C	96	honest	src/work8/lead/matched_1020/00522E1C_replace_pragma1126.c	unknown	no evidence				layout		
 00522E7C	200	unmatched		unknown	no evidence						
 00522F44	96	honest	src/work8/lead/matched_1020/00522F44_replace_pragma1126.c	unknown	no evidence				layout		
-00522FA4	280	unmatched		unknown	no evidence						
+00522FA4	280	unmatched		unknown	no evidence	src/game/graphics/bch_model.cpp albw::display::BchModel::buildCulling, cullMeshes	startup_model_instance				
 005230BC	36	honest	src/work7/gpt20/func_005230BC.cpp	unknown	no evidence				layout		
 005230E0	44	honest	src/work7/gpt28/func_005230E0.cpp	unknown	no evidence				layout		
 0052310C	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
@@ -20445,12 +20445,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00566A28	488	unmatched		unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::h3dBuildStates	startup_bch_objects,startup_bch_models				
 00566C10	36	honest	src/work7/gpt21/func_00566C10.cpp	unknown	no evidence				layout		00566C34
 00566C34	212	unmatched		unknown	no evidence						
-00566D08	288	unmatched		unknown	no evidence						
-00566E28	328	unmatched		unknown	no evidence						
+00566D08	288	unmatched		unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::h3dBuildNodeBoxes	startup_model_instance				
+00566E28	328	unmatched		unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::h3dBuildRuns	startup_model_instance				
 00566F70	304	unmatched		unknown	no evidence						
 005670A0	56	honest	src/work7/gpt21/func_005670A0.cpp	unknown	no evidence				layout		
 005670D8	192	unmatched		unknown	no evidence						
-00567198	1008	unmatched		unknown	no evidence						
+00567198	1008	unmatched		unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::h3dCullNext	startup_model_instance				
 00567588	52	honest	src/work7/gpt21/func_00567588.cpp	unknown	no evidence				free		
 005675BC	376	honest	src/work8/opus5/005675BC.cpp	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dMarkStates	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
 00567734	464	unmatched		unknown	no evidence						
@@ -20463,7 +20463,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00568224	428	unmatched		unknown	no evidence						
 005683D0	968	unmatched		unknown	no evidence						
 00568798	296	unmatched		unknown	no evidence						
-005688C0	244	unmatched		unknown	no evidence						
+005688C0	244	unmatched		unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::h3dCullMesh	startup_model_instance				
 005689B4	16	honest	src/work7/gpt21/func_005689B4.cpp	unknown	no evidence				layout		
 005689C4	20	honest	src/work7/gpt21/func_005689C4.cpp	unknown	no evidence				layout		
 005689D8	16	honest	src/work7/gpt21/func_005689D8.cpp	unknown	no evidence				layout		

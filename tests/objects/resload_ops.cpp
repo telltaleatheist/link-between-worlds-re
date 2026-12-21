@@ -580,7 +580,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
                                        "lfrom", "cex", "cfind", "cavail", "cperm", "copen", "chd", "csize", "cread", "ctry",
                                        "cclose", "cdrop", "cload", "rq", "bfile", "bflag", "bpoke", "bcreate", "bsetup",
                                        "bfull", "bmodels", "brel", "bmgr", "bfall", "bmap", "minst", "mshow", "mattach", "mword",
-                                       "mworld", "mmode", "mslot", "mclaim", "mfree", "mflags", "mattflag", "mlist", "mdel", "mtake", "mnomesh", "mcount", "mtwin", "mbb18"};
+                                       "mworld", "mmode", "mslot", "mclaim", "mfree", "mflags", "mattflag", "mlist", "mdel", "mtake", "mnomesh", "mcount", "mtwin", "mbb18",
+                                       "mbox", "mcull", "mlayer", "mgive"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -897,6 +898,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
                 arg.skeleton = gInstance->skeleton;
             else if (words[j] == "h")
                 arg.slotHeap = root->slots[0].heap;
+            else if (words[j] == "H")
+                arg.slotHeap2 = root->slots[1].heap;
         }
         BchModel* model = arg.source ? arg.source->model : arg.model;   // the lists' model (a lookup has no effects)
         if (!model)
@@ -952,8 +955,88 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
         }
         return true;
     }
+    // `mbox h m n b0..b5`: in the render holder's half h, the last instance's slot's boxes for mesh m, node n's box
+    // written (six float words; not compared). `mcull h m box planes b0..b5 p0..p23`: mesh m culled (0x005688C0)
+    // into that slot's runs through a view of that box (used when `box` is 1) and `planes` of those planes; what it
+    // wrote (the runs).
+    if (op == "mbox" || op == "mcull") {
+        using namespace albw::display;
+        Half2334E0& half = Holder2330F8::sInstance->halves[x(0)];
+        const uint32_t slot = uint32_t(gInstance->shadowSlot);
+        Entry1B80C0& e = half.array[half.count > slot ? slot : 0];
+        const uint32_t m = x(1);
+        auto f = [&](size_t k) {
+            const uint32_t v = x(k);
+            float r;
+            std::memcpy(&r, &v, 4);
+            return r;
+        };
+        if (op == "mbox") {
+            for (int k = 0; k < 6; ++k)
+                e.culling.boxes[m].boxes[x(2)][k] = f(3 + size_t(k));
+            return true;
+        }
+        H3dCullView view;
+        view.hasBox = uint8_t(x(2));
+        view.planeCount = uint8_t(x(3));
+        for (int k = 0; k < 6; ++k)
+            view.box[k] = f(4 + size_t(k));
+        for (int k = 0; k < 24; ++k)
+            view.planes[k / 4][k % 4] = f(10 + size_t(k));
+        const BchModel* const model = gInstance->model;
+        const BchTarget list = bchTarget(*model->h3d, BchRef{model->model.section, model->model.offset + 0x40}, 0);
+        H3dRuns& runs = e.culling.runs[m];
+        h3dCullMesh(*list.file, BchRef{list.ref.section, list.ref.offset + 0x38 * m}, runs, e.culling.boxes[m], view);
+        BlockImage image;
+        const BlockImage::Writer w = image.block(e.culling.runsBlock);
+        w.u8(12 * m + 8, runs.used);
+        for (uint32_t k = 0; k < runs.used; ++k) {
+            w.u32(runs.at - w.address() + 8 * k, runs.runs[k][0]);
+            w.u32(runs.at - w.address() + 8 * k + 4, runs.runs[k][1]);
+        }
+        std::ostringstream out;
+        image.print(out);
+        blocks = out.str();
+        return true;
+    }
+    // `mlayer l a`: the last instance's +0x154 set to the float of bits a (not compared), then its layer set to l (slot
+    // +0x10); what that wrote: +0x16A, and each mesh's layer, +0x88 and key (+0x7C).
+    if (op == "mlayer") {
+        using namespace albw::display;
+        ModelInstance* const inst = gInstance;
+        const uint32_t bits = x(1);
+        std::memcpy(&inst->m154, &bits, 4);
+        inst->setLayer(uint8_t(x(0)));
+        BlockImage image;
+        image.block(dynamic_cast<void*>(inst)).u8(0x16A, inst->layer);
+        auto each = [&](const sead::PtrArrayImpl& a) {
+            for (int32_t i = 0; i < a.ptrNum; ++i) {
+                const auto* d = static_cast<const MeshDraw*>(a.ptrs[i]);
+                const BlockImage::Writer w = image.block(d);
+                w.u8(0x87, d->layer);
+                w.u8(0x88, d->m88);
+                w.u32(0x7C, d->keyHigh);
+            }
+        };
+        if (auto* t0 = dynamic_cast<ModelInstance0*>(inst)) {
+            each(t0->firsts);
+            each(t0->seconds);
+        } else {
+            each(inst->meshes);
+        }
+        std::ostringstream out;
+        image.print(out);
+        blocks = out.str();
+        return true;
+    }
     if (op == "mnomesh") {   // the last instance's count of meshes (+0x5C) made 0: its meshes left where they are
         gInstance->meshes.ptrNum = 0;
+        return true;
+    }
+    if (op == "mgive") {   // the render holder's half h's first-array entry i given back (+0x6D set, +0x6C cleared)
+        auto& e = albw::display::Holder2330F8::sInstance->halves[x(0)].entries[int(x(1))];
+        e.m6C = 0;
+        e.m6D = 1;
         return true;
     }
     if (op == "mtake") {   // the render holder's half h's first-array entry i taken (+0x6C set), and its count

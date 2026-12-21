@@ -303,5 +303,32 @@ void BchModel::buildBits(BchBits& bits, sead::Heap* heap) const {
     h3dBuildBits(bits, *h3d, model, m, sizes, block, block ? sead::Heap::address3ds(block) : 0);   // 0x005666D4
 }
 
+// 0x00522FA4. The view is the caller's stack: its box and planes are left as they were, and neither is used.
+void BchModel::buildCulling(BchCulling& c, sead::Heap* heap, sead::Heap* runsHeap) const {
+    sead::Heap* const hp = heapFor(heap, 0x00522FD0);
+    sead::Heap* const runsHp = runsHeap ? runsHeap : hp;
+    void* const boxes = hp->tryAlloc(sizes[4], 4, h3dNodeBoxesHostBytes(*h3d, model));
+    c.boxesBlock = boxes;
+    h3dBuildNodeBoxes(c.boxes, c.boxesAt, c.boxCount, *h3d, model, sizes, boxes,
+                      boxes ? sead::Heap::address3ds(boxes) : 0);   // 0x00566D08
+    void* const runs = runsHp->tryAlloc(sizes[5], 4, h3dRunsHostBytes(*h3d, model));
+    c.runsBlock = runs;
+    h3dBuildRuns(c.runs, c.runsAt, c.runCount, *h3d, model, sizes, runs, runs ? sead::Heap::address3ds(runs) : 0);
+    cullMeshes(c, H3dCullView(), 0x00523098);
+}
+
+// FIX (A): a mesh past the runs' entries is written past them by the original; ours stops (docs/fixes.md).
+void BchModel::cullMeshes(BchCulling& c, const H3dCullView& view, uint32_t faultAt) const {
+    const uint32_t meshes = le32(bchBytes(*h3d, model, 0x48, faultAt) + 0x44);
+    for (uint32_t i = 0; i < meshes; ++i) {
+        if (i >= c.runCount)
+            originalFaults(faultAt, "a mesh past its model's culling runs: written past them");
+        const H3dNodeBoxes none;   // a mesh past the boxes' entries: read past them only when the view has a box or planes
+        const BchTarget list = bchTarget(*h3d, BchRef{model.section, model.offset + 0x40}, faultAt);
+        h3dCullMesh(*list.file, BchRef{list.ref.section, list.ref.offset + 0x38 * i}, c.runs[i],
+                    i < c.boxCount ? c.boxes[i] : none, view);
+    }
+}
+
 }  // namespace display
 }  // namespace albw

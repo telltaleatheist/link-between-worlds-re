@@ -168,9 +168,10 @@ inline void holder(BlockImage& img, const Holder2330F8& h, bool reset) {
         for (int k = 0; k < 0x30; ++k) {
             const Entry1B80C0& e = half.entries[k];
             W y = x.sub(0x8C + 0x70 * uint32_t(k));
-            for (int j = 0; j < 7; ++j)
-                y.u32(4 * uint32_t(j), e.words[j]);
-            y.u32(0x4C, e.m4C);
+            // the constructor's seven words and +0x4C, an entry no instance has taken (0x001B80C0)
+            for (uint32_t j = 0; j < 7; ++j)
+                y.u32(4 * j, 0);
+            y.u32(0x4C, e.owner ? sead::Heap::address3dsOf(dynamic_cast<const void*>(e.owner)) : 0);
             sound_image::criticalSection(y.sub(0x50), e.lock);
             y.u8(0x6C, e.m6C);
             y.u8(0x6D, e.m6D);

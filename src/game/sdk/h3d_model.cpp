@@ -268,5 +268,242 @@ void h3dBuildBits(BchBits& b, const H3dResource& h, BchRef model, const uint8_t*
     b.filled = 1;
 }
 
+namespace {
+
+// The 0x1C-byte record `j` of the model's table (+0x68), `faultAt` the original's read through the table's pointer.
+BchRef cullRecord(const H3dResource& h, BchRef model, uint32_t j, uint32_t faultAt) {
+    const BchTarget t = bchTarget(h, plus(model, 0x68), faultAt);
+    return plus(t.ref, 0x1C * j);
+}
+
+// The host bytes an array of `n` entries `E` and, after it, `per(j)` elements `T` for each, need in a block.
+template <class E, class T, class Per>
+std::size_t hostBytes(uint32_t n, Per per) {
+    std::size_t bytes = n * sizeof(E) + alignof(T);
+    for (uint32_t j = 0; j < n; ++j)
+        bytes += per(j) * sizeof(T);
+    return bytes;
+}
+
+}  // namespace
+
+std::size_t h3dNodeBoxesHostBytes(const H3dResource& h, BchRef model) {
+    const uint32_t n = le32(bchBytes(h, model, 0x70, 0x00566DA4) + 0x6C);
+    return hostBytes<H3dNodeBoxes, float[6]>(n, [&](uint32_t j) {
+        return le32(bchBytes(h, cullRecord(h, model, j, 0x00566DB0), 8, 0x00566DB0) + 4);
+    });
+}
+
+std::size_t h3dRunsHostBytes(const H3dResource& h, BchRef model) {
+    const uint32_t n = le32(bchBytes(h, model, 0x70, 0x00566ED8) + 0x6C);
+    return hostBytes<H3dRuns, uint32_t[2]>(n, [&](uint32_t j) {
+        const uint32_t v = le32(bchBytes(h, cullRecord(h, model, j, 0x00566EE4), 0x18, 0x00566EE4) + 0x14);
+        return ((v >> 1) + (v & 1)) & 0xFF;
+    });
+}
+
+// 0x00566D08. The entries are cleared where their place is not 0; each record's boxes (its +0x04 of them, 0x18 bytes
+// each) laid out at 4 bytes, none for none.
+void h3dBuildNodeBoxes(H3dNodeBoxes*& entries, uint32_t& entriesAt, uint32_t& count, const H3dResource& h, BchRef model,
+                       const uint32_t* s, void* block, uint32_t blockAt) {
+    const uint32_t base = block ? blockAt : 0;
+    uint32_t cursor = base;
+    entriesAt = take(cursor, s[21], 4);
+    count = s[21] >> 3;
+    if (!block && count)
+        originalFaults(count > 1 ? 0x00566D78 : 0x00566DD8, "no room for a model's culling boxes: written at address 0");
+    entries = block ? reinterpret_cast<H3dNodeBoxes*>(block) : nullptr;
+    // ours: the host's elements after the entries, in the order the original lays them out
+    auto* next = reinterpret_cast<float(*)[6]>(entries + count);
+    for (uint32_t j = 0; j < count; ++j)
+        new (&entries[j]) H3dNodeBoxes();
+    for (uint32_t j = 0; j < count; ++j) {
+        const uint32_t nodes = le32(bchBytes(h, cullRecord(h, model, j, 0x00566DB0), 8, 0x00566DB0) + 4);
+        const uint32_t bytes = nodes * 0x18;
+        uint32_t at = 0;
+        if (bytes) {
+            at = (cursor + 3) & ~3u;
+            cursor = at + bytes;
+        }
+        H3dNodeBoxes& e = entries[j];
+        e.at = at;
+        e.count = bytes / 0x18;
+        e.boxes = at ? next : nullptr;
+        next += e.count;
+    }
+}
+
+// 0x00566E28. As 0x00566D08, with 12-byte entries (their count byte cleared too) and each record's runs: (its +0x14
+// shifted down one, plus its bit 0) as a byte, 8 bytes each.
+void h3dBuildRuns(H3dRuns*& entries, uint32_t& entriesAt, uint32_t& count, const H3dResource& h, BchRef model,
+                  const uint32_t* s, void* block, uint32_t blockAt) {
+    const uint32_t base = block ? blockAt : 0;
+    uint32_t cursor = base;
+    entriesAt = take(cursor, s[23], 4);
+    count = s[23] / 12;
+    if (!block && count)
+        originalFaults(count > 1 ? 0x00566EA0 : 0x00566F30, "no room for a model's culling runs: written at address 0");
+    entries = block ? reinterpret_cast<H3dRuns*>(block) : nullptr;
+    auto* next = reinterpret_cast<uint32_t(*)[2]>(entries + count);
+    for (uint32_t j = 0; j < count; ++j)
+        new (&entries[j]) H3dRuns();
+    for (uint32_t j = 0; j < count; ++j) {
+        const uint32_t v = le32(bchBytes(h, cullRecord(h, model, j, 0x00566EE4), 0x18, 0x00566EE4) + 0x14);
+        const uint32_t runs = (((v >> 1) & 0xFF) + (v & 1)) & 0xFF;
+        uint32_t at = 0;
+        if (runs) {
+            at = (cursor + 3) & ~3u;
+            cursor = at + runs * 8;
+        }
+        H3dRuns& e = entries[j];
+        e.at = at;
+        e.count = runs;
+        e.runs = at ? next : nullptr;
+        next += runs;
+    }
+}
+
+namespace {
+
+enum class Seen { Outside, Inside, Across };
+
+// A node's box against the view: outside it (the box tested first, then each plane), wholly inside or across.
+// `late` is 0x00567198's second test (from 0x00567364), which picks the x corner by `a >= 0` where the first picks it
+// by `a < 0`: the two differ only for a NaN `a`. FIX (A): a node past the boxes made for the mesh is read past them
+// by the original; ours stops (docs/fixes.md).
+Seen look(const H3dNodeBoxes& boxes, uint32_t node, const H3dCullView& v, bool late) {
+    if (!v.hasBox && !v.planeCount)
+        return Seen::Inside;
+    if (!boxes.boxes || node >= boxes.count)
+        originalFaults(late ? 0x00567384 : 0x005671F4, "a culling tree's node past the boxes made for it: read past them");
+    const float* const b = boxes.boxes[node];
+    if (v.hasBox && (v.box[0] > b[3] || b[0] > v.box[3] || v.box[1] > b[4] || b[1] > v.box[4] || v.box[2] > b[5] ||
+                     b[2] > v.box[5]))
+        return Seen::Outside;
+    bool inside = true;
+    for (uint32_t k = 0; k < v.planeCount; ++k) {
+        const float a = v.planes[k][0], pb = v.planes[k][1], c = v.planes[k][2], d = v.planes[k][3];
+        float nearX, farX;
+        if (late) {
+            nearX = a >= 0.0f ? b[0] : b[3];
+            farX = a < 0.0f ? b[0] : b[3];
+        } else {
+            nearX = a < 0.0f ? b[3] : b[0];
+            farX = a < 0.0f ? b[0] : b[3];
+        }
+        const float nearY = pb < 0.0f ? b[4] : b[1], farY = pb < 0.0f ? b[1] : b[4];
+        const float nearZ = c < 0.0f ? b[5] : b[2], farZ = c < 0.0f ? b[2] : b[5];
+        // vmul, vmla, vmla, vadd: each product rounded, then each sum
+        float yz = pb * nearY;
+        const float z = c * nearZ;
+        yz = yz + z;
+        const float x = a * nearX;
+        const float dx = d + x;
+        if (yz + dx > 0.0f)
+            return Seen::Outside;
+        if (inside) {
+            float yz2 = pb * farY;
+            const float x2 = a * farX;
+            const float dx2 = d + x2;
+            const float z2 = c * farZ;
+            yz2 = yz2 + z2;
+            if (yz2 + dx2 >= 0.0f)
+                inside = false;
+        }
+    }
+    return inside ? Seen::Inside : Seen::Across;
+}
+
+}  // namespace
+
+// 0x00567198
+int32_t h3dCullNext(const H3dResource& file, BchRef record, H3dCullCursor& cur, const H3dNodeBoxes& boxes,
+                    const H3dCullView& view) {
+    const uint8_t* const rec = bchBytes(file, record, 8, 0x005671A8);
+    const uint32_t n = le32(rec + 4);
+    uint32_t node = cur.node;
+    if (int32_t(node) >= int32_t(n))
+        return 0;
+    int32_t found = 0;
+    cur.count = 0;
+    cur.start = 0;
+    const BchTarget nodes = bchTarget(file, record, 0x005671CC);
+    auto at = [&](uint32_t i, uint32_t faultAt) { return bchBytes(*nodes.file, plus(nodes.ref, 8 * i), 8, faultAt); };
+    // the first node not left out: the run starts there
+    uint32_t self;
+    for (;;) {
+        self = node;
+        const Seen seen = look(boxes, self, view, false);
+        const uint8_t* const p = at(self, seen == Seen::Outside ? 0x00567350 : 0x00567508);
+        if (seen == Seen::Outside) {
+            node = p[2];
+            if (node == self) {
+                cur.node = uint16_t(n);
+                return found;
+            }
+            continue;
+        }
+        if (seen == Seen::Across && p[0] != self) {
+            node = p[0];
+            continue;
+        }
+        const uint8_t* const q = at(self, 0x00567518);
+        node = q[2];
+        found = 1;
+        cur.start = q[3];
+        cur.count = q[4];
+        break;
+    }
+    // the nodes after it, while none is left out: the run grows to the end of each
+    while (node != self) {
+        self = node;
+        const Seen seen = look(boxes, self, view, true);
+        const uint8_t* const p = at(self, seen == Seen::Outside ? 0x005674E4 : 0x00567540);
+        if (seen == Seen::Outside) {
+            cur.node = p[2];
+            return 1;
+        }
+        if (seen == Seen::Across && p[0] != self) {
+            node = p[0];
+            continue;
+        }
+        cur.count = uint8_t(p[4] + p[3] - cur.start);
+        node = p[2];
+    }
+    cur.node = uint16_t(n);
+    return found;
+}
+
+// 0x005688C0. The mesh's record is the table's entry at the mesh's place in its model's list. FIX (A): a run past
+// the room made for the mesh's runs is written past it by the original; ours stops (docs/fixes.md).
+void h3dCullMesh(const H3dResource& file, BchRef mesh, H3dRuns& runs, const H3dNodeBoxes& boxes,
+                 const H3dCullView& view) {
+    const BchTarget model = bchTarget(file, plus(mesh, 0x2C), 0x005688D0);
+    const BchTarget meshes = bchTarget(*model.file, plus(model.ref, 0x40), 0x005688E0);
+    const auto addressOf = [](const H3dResource& h, BchRef r) { return h.sections[r.section].address3ds + r.offset; };
+    const int32_t index = int32_t(addressOf(file, mesh) - addressOf(*meshes.file, meshes.ref)) / 0x38;
+    const BchTarget table = bchTarget(*model.file, plus(model.ref, 0x68), 0x005688E8);
+    const BchRef record = plus(table.ref, uint32_t(0x1C * index));
+    const H3dResource& rf = *table.file;
+    const BchTarget segs = bchTarget(rf, plus(record, 0x10), 0x00568904);
+    // a segment's words as the original reads them: its start is relocated by the loader (the index stream's GPU address)
+    auto word = [&](uint32_t i, uint32_t w, uint32_t faultAt) {
+        return bchWordAsRead(*segs.file, plus(segs.ref, 8 * i + 4 * w), faultAt);
+    };
+    H3dCullCursor cur;
+    cur.shift = uint8_t(word(0, 0, 0x00568908) >> 31);
+    runs.used = 0;
+    while (h3dCullNext(rf, record, cur, boxes, view)) {
+        const uint32_t start = word(cur.start, 0, 0x00568968);
+        const uint32_t lastAt = uint32_t(cur.start) + cur.count - 1;
+        const uint32_t lastStart = word(lastAt, 0, 0x0056896C), lastLength = word(lastAt, 1, 0x0056896C);
+        if (!runs.runs || runs.used >= runs.count)
+            originalFaults(0x00568978, "a culling run past the room made for the mesh's runs: written past it");
+        runs.runs[runs.used][0] = start;
+        runs.runs[runs.used][1] = lastLength + ((lastStart - start) >> cur.shift);
+        runs.used = uint8_t(runs.used + 1);
+    }
+}
+
 }  // namespace display
 }  // namespace albw

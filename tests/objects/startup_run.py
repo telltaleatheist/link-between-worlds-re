@@ -190,8 +190,7 @@ NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
               0x0014ADB4, 0x004EC9F8,   # the root task's enter's first call and its slot +0x58 (task_scene.cpp)
               0x0049B968, 0x0049B9D0, 0x0049B800, 0x0049B88C, 0x0049B918, 0x0049B920,   # its base's slots (task_scene.cpp)
               0x00322460,   # the game's frame, the framework's slot +0x64 (app_framework.cpp)
-              0x0049D304,   # a request's waiting holders (task_mgr.cpp)
-              0x002C3B70, 0x002C3DA4, 0x002335E0]   # model instances (model_instance.cpp)
+              0x0049D304]   # a request's waiting holders (task_mgr.cpp)
 HOST_ENDIAN = 0x007166E0
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
 THREAD_CREATE, TASK_FIRST = 0x00104248, 0x0049E064   # nn::os's thread start; the part that makes the first task

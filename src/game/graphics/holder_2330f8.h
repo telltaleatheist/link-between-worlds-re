@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <new>
 
+#include "game/graphics/bch_model.h"
 #include "game/sead/critical_section.h"
 #include "game/sead/singleton.h"
 
@@ -38,18 +39,25 @@ private:
     Slot storage_[N];
 };
 
-// 0x001B80C0 (0x70 bytes): seven words, a word at +0x4C, a lock at +0x50 and two bytes; +0x1C to +0x4B are left as
-// the heap's memory was.
+class ModelInstance;
+
+// 0x001B80C0 (0x70 bytes): an instance's slot for its model's culling (the init's &4 branch, 0x002335E0): seven words,
+// the instance at +0x4C, a lock at +0x50 and two bytes; +0x1C to +0x4B are left as the heap's memory was until
+// 0x001B8048.
 struct Entry1B80C0 {
     explicit Entry1B80C0(uint32_t address3ds) : lock(address3ds + 0x50) {}
-    uint32_t words[7] = {};       // +0x00
-    uint32_t m4C = 0;             // +0x4C
-    sead::CriticalSection lock;   // +0x50 (0x0010B830)
-    uint8_t m6C = 0;              // +0x6C
-    uint8_t m6D = 0;              // +0x6D
+    BchCulling culling;                 // +0x00 to +0x0F (0x00522FA4)
+    uint32_t visibleCount = 0;          // +0x10: a byte each, cleared
+    uint32_t visibleRoom = 0;           // +0x14
+    uint8_t* visible = nullptr;         // +0x18
+    uint32_t visibleAt = 0;             // ours: its 3DS address
+    float matrix[12];                   // +0x1C: the instance's (0x001B8048)
+    bool matrixWritten = false;         // ours
+    ModelInstance* owner = nullptr;     // +0x4C
+    sead::CriticalSection lock;         // +0x50 (0x0010B830)
+    uint8_t m6C = 0;                    // +0x6C: taken
+    uint8_t m6D = 0;                    // +0x6D: given back (0x00232C04)
 };
-
-class ModelInstance;
 
 // 0x003A40D0 (0x38 bytes): a word at +0x30 and two bytes; the rest is left as the heap's memory was. A shadow slot:
 // 0x0023328C claims it for an instance.
@@ -104,6 +112,16 @@ public:
     // 0x0023328C: in each half, the first free entry of its second array (+0x1618) taken for `instance`, else a new
     // one while there is room: the first half's number, else the second's, else -1.
     int32_t claimShadowSlot(ModelInstance* instance);
+    // 0x002335E0: in each half, the first entry of its first array not taken, else one more while there is room, else
+    // its last, taken for `instance` with `heap` current (when not null): given back before, it is cleared first;
+    // then its culling arrays built (0x00522FA4, from the half's heap: `heap` for the first, `heap2` for the second;
+    // the current heap when null) and room for a byte a run, cleared. The first half's number.
+    int32_t claimSlot(ModelInstance* instance, sead::Heap* heap, sead::Heap* heap2);
+    // 0x001B8048: half `half`'s entry `slot` of the first array (the first entry when past its count) taken for
+    // `instance`, with its matrix: its skeleton's first inverse for a skinned instance, else its +0x104.
+    void setSlotOwner(int half, ModelInstance* instance, int32_t slot);
+    // 0x001B7F54: when that entry is taken by an instance, its model's meshes culled again through a view of nothing.
+    void cullSlot(int half, int32_t slot);
     // 0x00232C04: in each half, entry `slot` of the first array (the first entry when past its count) given up when
     // taken (+0x6C): under its lock, +0x6D set and +0x6C cleared.
     void releaseSlot(int32_t slot);

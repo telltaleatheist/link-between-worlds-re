@@ -45,7 +45,8 @@ with a hook that answers and logs, and resload_ops.cpp has the same objects on o
                     'i' the last instance as the source (+0x14), or 'n' neither, so the model is found by the
                     resource's name `res` and the model's `model` ('-' or left out: empty; '=k' the last file's
                     model k's own name, the file's characters themselves); then 's' the last
-                    instance's states given (+0x34), 'k' its skeleton (+0x30), 'h' slot 0's heap as +0x28. The instance's address, then every block made, the
+                    instance's states given (+0x34), 'k' its skeleton (+0x30), 'h' slot 0's heap as +0x28, 'H'
+                    slot 1's as +0x2C. The instance's address, then every block made, the
                     model's object, the render singleton's and the render holder's blocks (bytes written meanwhile)
   'mworld k [b]'    the object at 0x00706E20: none (k 0), one whose +0x3DBDC is null (1), or one whose +0x3DBDC
                     names an object of +0x23 b, +0x2C 0.25 and +0x30 0.75 (2); its +0x3DBE0 0x1234
@@ -58,6 +59,14 @@ with a hook that answers and logs, and resload_ops.cpp has the same objects on o
   'mattflag k v'    test attachment k's +0x38 (whether it is attached) set to v (not compared)
   'mflags v'        the last instance's +0x164 set to v (not compared)
   'mfree h i'       the render holder's half h's shadow slot i let go (+0x34 cleared; not compared)
+  'mgive h i'       the render holder's half h's first-array entry i given back (+0x6C cleared, +0x6D set; not compared)
+  'mbox h m n b..'  in half h, the last instance's culling slot's boxes for mesh m: node n's box set to six float
+                    words (hex; not compared)
+  'mcull h m b p box.. planes..'   0x005688C0 on mesh m of the last instance's model into that slot's runs, through
+                    a view (MVIEW) of a box (six float words, used when b is 1) and p planes (24 float words): the runs
+                    written
+  'mlayer l a'      the last instance's +0x154 set to the float of bits a (not compared), then its slot +0x10 with
+                    layer l: the instance's +0x16A and each draw's +0x7C, +0x87 and +0x88 (type 0)
   'mshow v'         0x004CF478 on the last instance: shown (v 1) or not (0)
   'mattach k i'     0x004CE68C on the last instance: test attachment k (0 or 1, 0x40 bytes each at MATT, zero at first)
                     attached to its mesh i
@@ -103,7 +112,8 @@ OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lch', 'lrec', 'lzdev', '
        'lread', 'lmount', 'ldefault', 'fload', 'lnew', 'ldel', 'lidx', 'ldrive', 'lnodrive', 'lfill', 'lhold', 'lrel', 'lfrom',
        'cex', 'cfind', 'cavail', 'cperm', 'copen', 'chd', 'csize', 'cread', 'ctry', 'cclose', 'cdrop', 'cload', 'rq', 'bfile', 'bflag', 'bpoke',
        'bcreate', 'bsetup', 'bfull', 'bmodels', 'brel', 'bmgr', 'bfall', 'bmap', 'minst', 'mshow', 'mattach', 'mword',
-       'mworld', 'mmode', 'mslot', 'mclaim', 'mfree', 'mflags', 'mattflag', 'mlist', 'mdel', 'mtake', 'mnomesh', 'mcount', 'mtwin', 'mbb18')
+       'mworld', 'mmode', 'mslot', 'mclaim', 'mfree', 'mflags', 'mattflag', 'mlist', 'mdel', 'mtake', 'mnomesh', 'mcount', 'mtwin', 'mbb18',
+       'mbox', 'mcull', 'mlayer', 'mgive')
 ROOT_PTR = 0x00712538
 LOAD, FIND, FIND_DEVICE = 0x001E1EDC, 0x001E1064, 0x001E2444
 THREAD_MGR = 0x00715430
@@ -136,6 +146,7 @@ MWORLD, WORLD_PTR, WORLD_E0, SHADOW_MODE = L + 0x6300, 0x00706E20, 0x1234, 0x007
 # 'mbb18': the object at 0x0070BB18 placed so that its +0xF74 (the only word read of it) is at MBB18, the object that
 # names at MBB18 + 0x10 and its +0x14's at MBB18 + 0x30
 MBB18, BB18_PTR = L + 0x6400, 0x0070BB18
+MVIEW, CULL_MESH = L + 0x6500, 0x005688C0   # 'mcull': the view (0x80 bytes) and the culling of a mesh
 SHOW, ATTACH, STATE_WORD, TAKE_SLOT, CLAIM_SLOT = 0x004CF478, 0x004CE68C, 0x00584CA8, 0x001300D4, 0x0023328C
 MAKE_INSTANCE, SINGLETON_PTR, HOLDER_PTR = 0x002C2D00, 0x0070B960, 0x0070B928   # 'bmap': an object at 0x0070C8E0, as far as its +0x7728
 RENDER_MGR, MODEL_FALLBACK, MAP_PTR = 0x0070BC28, 0x0070BC24, 0x0070C8E0
@@ -570,6 +581,8 @@ class ResLoad:
                 o.o.write(MARG + 0x30, struct.pack('<I', o.u32(self.instance + 0x24)))
             if 'h' in extras:
                 o.o.write(MARG + 0x28, struct.pack('<I', o.u32(root + SLOTS)))
+            if 'H' in extras:
+                o.o.write(MARG + 0x2C, struct.pack('<I', o.u32(root + SLOTS + SLOT_SIZE)))
             if 's' in extras:
                 o.o.write(MARG + 0x34, struct.pack('<I', o.u32(self.instance + 0x20)))
             o.o.write(MARG + 0x18, struct.pack('<IBB', flags, t, m))
@@ -628,12 +641,45 @@ class ResLoad:
             if o.u32(half + 0x80) <= i:
                 o.o.write(half + 0x80, struct.pack('<I', i + 1))
             return '-', [], False
+        if kind in ('mbox', 'mcull'):   # the last instance's slot in half h, mesh m (resload_ops.cpp says the words)
+            v = [int(w, 16) for w in words]
+            half = o.u32(HOLDER_PTR) + 0x10 + 0x5C1C * v[0]
+            slot = o.u32(self.instance + 0x13C)
+            e = half + 0x8C + 0x70 * (slot if o.u32(half + 0x80) > slot else 0)
+            boxes = o.u32(e + 8) + 8 * v[1]
+            if kind == 'mbox':   # not compared
+                o.o.write(o.u32(boxes) + 0x18 * v[2], struct.pack('<6I', *v[3:9]))
+                return '-', [], False
+            view = struct.pack('<30I', *v[4:34]) + bytes([v[2], v[3]]) + bytes(6)
+            o.o.write(MVIEW, view)
+            rec = o.u32(o.u32(self.instance + 0x50) + 8)
+            mesh = o.u32(rec + 0x40) + 0x38 * v[1]
+            self.mwatch.clear()
+            self.mwatch.start()
+            try:
+                o.call(CULL_MESH, [mesh, o.u32(e) + 12 * v[1], boxes, MVIEW])
+            finally:
+                self.mwatch.stop()
+            written = sorted(self.mwatch.written)
+            pieces = [b for b in self._used() if any(b[0] <= a < b[0] + b[1] for a in written)]
+            pieces = [b for b in pieces if not any(c != b and b[0] <= c[0] and c[0] + c[1] <= b[0] + b[1]
+                                                   for c in pieces)]
+            o.bl = block_compare.blocks_line(o.o, self.mwatch, pieces)
+            return '-', [], False
+        if kind == 'mgive':   # the render holder's half h's first-array entry i given back: +0x6C cleared, +0x6D set
+            h, i = int(words[0], 16), int(words[1], 16)
+            half = o.u32(HOLDER_PTR) + 0x10 + 0x5C1C * h
+            o.o.write(half + 0x8C + 0x70 * i + 0x6C, b'\0\1')
+            return '-', [], False
         if kind == 'mfree':   # the render holder's half h's shadow slot i let go (its +0x34 cleared)
             h, i = int(words[0], 16), int(words[1], 16)
             entries = o.u32(o.u32(HOLDER_PTR) + 0x10 + 0x5C1C * h + 0x1614)
             o.o.write(entries + 0x38 * i + 0x34, b'\0')
             return '-', [], False
-        if kind in ('mshow', 'mattach', 'mword', 'mslot', 'mclaim', 'mlist', 'mdel'):
+        if kind == 'mlayer':   # +0x154 set to bits a (not compared), then the layer set to l: slot +0x10's writes
+            o.o.write(self.instance + 0x154, struct.pack('<I', int(words[1], 16)))
+            kind, words = 'mlayer_', words[:1]
+        if kind in ('mshow', 'mattach', 'mword', 'mslot', 'mclaim', 'mlist', 'mdel', 'mlayer_'):
             args = [int(w, 16) for w in words]
             if kind == 'mattach':
                 args = [args[1], MATT + 0x40 * args[0]]
@@ -650,6 +696,8 @@ class ResLoad:
                     fn, owner = (TAKE_SLOT, SINGLETON_PTR) if kind == 'mslot' else (CLAIM_SLOT, HOLDER_PTR)
                     for _ in range(args[0]):
                         got = o.call(fn, [o.u32(owner), self.instance])
+                elif kind == 'mlayer_':   # the instance's slot +0x10
+                    got = o.call(o.u32(o.u32(self.instance) + 0x10), [self.instance] + args)
                 else:
                     fn = {'mshow': SHOW, 'mattach': ATTACH, 'mword': STATE_WORD}[kind]
                     got = o.call(fn, [self.instance] + args)

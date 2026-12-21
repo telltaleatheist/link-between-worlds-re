@@ -700,6 +700,19 @@ uint32_t unrelocateBch(H3dResource& h, Written& now) {
 
 }  // namespace
 
+uint32_t bchWordAsRead(const H3dResource& h, BchRef at, uint32_t faultAt) {
+    for (const BchBinding& b : h.bindings)
+        if (b.at.section == at.section && b.at.offset == at.offset)
+            return bchWordValue(h, at, faultAt);
+    const BchRelocation* moved = nullptr;
+    for (const BchRelocation& r : h.relocations)
+        if (r.at.section == at.section && r.at.offset == at.offset)
+            moved = &r;
+    if (moved && moved->type > 4 && moved->type != 9)
+        return relocatedWord(h, *moved, nn::gx::virtualToPhysical(bankStart(0x20000)));
+    return bchWordValue(h, at, faultAt);
+}
+
 // 0x003FD0C8. FIX (A) throughout: a prepared file, a file or a record that isn't there, a pointer the relocation didn't
 // make an address and records past their parts are read or written by the original where the PC has nothing of them
 // (docs/fixes.md).

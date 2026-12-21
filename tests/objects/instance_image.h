@@ -30,6 +30,14 @@ struct InstanceBefore {
     int32_t poolNum = 0;
     albw::display::PoolSlot* freeHead = nullptr;
     uint32_t holderCount2[2] = {};
+    // the render holder's first arrays (0x002335E0): their counts and, for each entry, whether it was taken, given
+    // back, its byte array's address and room
+    uint32_t holderCount1[2] = {};
+    struct Slot {
+        uint8_t taken = 0, givenBack = 0;
+        uint32_t visibleAt = 0;
+    };
+    Slot slots[2][0x30];
     bool builtStates = true;     // the call builds the states and the skeleton (neither given nor shared)
     bool builtSkeleton = true;
     // for a type 2 instance (0x002C1294, 0x004CE804): the model's two sets' numbers (+0x08), and each material's
@@ -47,8 +55,14 @@ struct InstanceBefore {
             b.freeHead = s->poolA.freeHead;
         }
         if (const Holder2330F8* h = Holder2330F8::sInstance)
-            for (int i = 0; i < 2; ++i)
+            for (int i = 0; i < 2; ++i) {
                 b.holderCount2[i] = h->halves[i].count2;
+                b.holderCount1[i] = h->halves[i].count;
+                for (int k = 0; k < 0x30; ++k) {
+                    const Entry1B80C0& e = h->halves[i].entries[k];
+                    b.slots[i][k] = {e.m6C, e.m6D, e.visibleAt};
+                }
+            }
         if (m) {
             for (int k = 0; k < 2; ++k)
                 b.unitNumbers[k] = m->units[k].m08;
@@ -116,15 +130,25 @@ inline void memberAtEnd(const BlockImage::Writer& w, uint32_t node3ds, uint32_t 
     (void)node3ds;
 }
 
-inline void writeMeshDraw(BlockImage& image, const albw::display::MeshDraw& d) {
+inline void writeMeshDraw(BlockImage& image, const albw::display::MeshDraw& d,
+                          const albw::display::MeshDraw0* d0 = nullptr) {
     using namespace albw::display;
     const BlockImage::Writer w = image.block(&d);
     const uint32_t at = w.address();
     const bool two = dynamic_cast<const ModelInstance2*>(d.instance) != nullptr;
     const MeshDraw2* const d2 = two ? static_cast<const MeshDraw2*>(&d) : nullptr;
-    w.u32(0, d2 ? 0x006C8B14 : 0x006C8AF4);
+    // the vtable at +0x00 by the mesh's kind: type 2's 0x006C8B14, type 0's 0x006E18C0 and 0x006E18A0, or type 1's
+    // 0x006C8AF4
+    w.u32(0, d2 ? 0x006C8B14
+             : dynamic_cast<const MeshDraw0First*>(d0) ? 0x006E18C0
+             : dynamic_cast<const MeshDraw0Second*>(d0) ? 0x006E18A0 : 0x006C8AF4);
     if (d2)
         w.u32(0xAC, instanceAddress(d2->instance2));
+    if (d0) {   // a type 0 instance's mesh (0x00330D98, 0x002C3B70)
+        w.u32(0xAC, d0->other ? sead::Heap::address3ds(d0->other) : 0);
+        w.u8(0xB0, d0->mB0);
+        w.u8(0xB1, d0->mB1);
+    }
     for (uint32_t k = 0; k < 7; ++k) {
         const BlockImage::Writer x = w.sub(4 + 0x10 * k);
         // a mesh just made is in no list: its node's words and list 0
@@ -294,13 +318,106 @@ inline void writeModelInstance2(BlockImage& image, const albw::display::ModelIns
     }
 }
 
+// The culling arrays of a slot (0x00522FA4): each entry of the boxes' block (their place and count; the boxes are
+// not written) and of the runs' block (their place, count and how many were used) and each run used.
+inline void writeCulling(BlockImage& image, const albw::display::BchCulling& c) {
+    using namespace albw::display;
+    if (c.boxesBlock && c.boxCount) {
+        const BlockImage::Writer x = image.block(c.boxesBlock);
+        for (uint32_t j = 0; j < c.boxCount; ++j) {
+            x.u32(8 * j, c.boxes[j].at);
+            x.u32(8 * j + 4, c.boxes[j].count);
+        }
+    }
+    if (c.runsBlock && c.runCount) {
+        const BlockImage::Writer x = image.block(c.runsBlock);
+        for (uint32_t j = 0; j < c.runCount; ++j) {
+            const H3dRuns& r = c.runs[j];
+            x.u32(12 * j, r.at);
+            x.u32(12 * j + 4, r.count);
+            x.u8(12 * j + 8, r.used);
+            for (uint32_t k = 0; k < r.used; ++k) {
+                x.u32(r.at - x.address() + 8 * k, r.runs[k][0]);
+                x.u32(r.at - x.address() + 8 * k + 4, r.runs[k][1]);
+            }
+        }
+    }
+}
+
+// What 0x002335E0 (and, with mode 1, 0x001B8048 and 0x001B7F54) wrote in the render holder's first arrays: in each
+// half the entry it took, found again from the arrays as they were (`b`): its culling words and arrays, its byte array
+// (the words when it was cleared or made, the count when it had room, the bytes), its instance, lock and bytes; and
+// with mode 1 the entry the slot names (the first past the count), its instance, byte and matrix.
+inline void writeCullingSlots(BlockImage& image, const albw::display::ModelInstance& inst, const InstanceBefore& b) {
+    using namespace albw::display;
+    const Holder2330F8* const h = Holder2330F8::sInstance;
+    const uint32_t at = instanceAddress(&inst);
+    for (int i = 0; i < 2; ++i) {
+        const Half2334E0& half = h->halves[i];
+        const BlockImage::Writer x = image.block(h).sub(0x10 + 0x5C1C * uint32_t(i));
+        if (half.count != b.holderCount1[i])
+            x.u32(0x80, half.count);
+        int32_t found = -1;
+        for (uint32_t k = 0; k < b.holderCount1[i]; ++k)
+            if (!b.slots[i][k].taken) {
+                found = int32_t(k);
+                break;
+            }
+        if (found < 0)
+            found = int32_t(b.holderCount1[i] < half.capacity ? b.holderCount1[i] : b.holderCount1[i] - 1);
+        const uint32_t k = uint32_t(found) < half.count ? uint32_t(found) : 0;
+        const Entry1B80C0& e = half.array[k];
+        const InstanceBefore::Slot& was = b.slots[i][k];
+        const BlockImage::Writer y = x.sub(0x8C + 0x70 * k);
+        const BchCulling& c = e.culling;
+        y.u32(0, c.runsAt);
+        y.u32(4, c.runCount);
+        y.u32(8, c.boxesAt);
+        y.u32(0xC, c.boxCount);
+        const bool cleared = was.givenBack && was.visibleAt;
+        const bool made = int32_t(c.runCount) > 0 && e.visibleAt && e.visibleAt != was.visibleAt;
+        if (cleared || made || e.visibleRoom >= c.runCount)
+            y.u32(0x10, e.visibleCount);
+        if (cleared || made) {
+            y.u32(0x14, e.visibleRoom);
+            y.u32(0x18, e.visibleAt);
+        }
+        if (e.visible && int32_t(e.visibleCount) > 0) {
+            const BlockImage::Writer v = image.block(e.visible);
+            for (uint32_t j = 0; j < e.visibleCount; ++j)
+                v.u8(j, e.visible[j]);
+        }
+        y.u32(0x4C, at);
+        y.u32(0x60, 1);   // its lock (+0x50) taken and let go
+        y.u32(0x64, 0);
+        y.u32(0x68, 0);
+        y.u8(0x6C, e.m6C);
+        y.u8(0x6D, e.m6D);
+        writeCulling(image, c);
+    }
+    if (!(inst.flags & 0x1000))
+        return;
+    for (int i = 0; i < 2; ++i) {   // mode 1 (0x001B8048, then 0x001B7F54's runs again)
+        const Half2334E0& half = h->halves[i];
+        const uint32_t k = half.count > uint32_t(inst.shadowSlot) ? uint32_t(inst.shadowSlot) : 0;
+        const Entry1B80C0& e = half.array[k];
+        const BlockImage::Writer y = image.block(h).sub(0x10 + 0x5C1C * uint32_t(i) + 0x8C + 0x70 * k);
+        y.u32(0x4C, instanceAddress(e.owner));
+        y.u8(0x6C, e.m6C);
+        for (uint32_t j = 0; j < 12; ++j)
+            y.f32(0x1C + 4 * j, e.matrix[j]);
+        writeCulling(image, e.culling);
+    }
+}
+
 // The instance (type 1) and what it made, and the words it wrote elsewhere.
 inline void writeModelInstance(BlockImage& image, const albw::display::ModelInstance& inst, const InstanceBefore& b) {
     using namespace albw::display;
     const BlockImage::Writer w = image.block(dynamic_cast<const void*>(&inst));
     const uint32_t at = w.address();
     const ModelInstance2* const two = dynamic_cast<const ModelInstance2*>(&inst);
-    w.u32(0, two ? 0x006DBB00 : 0x006EBEF0);
+    const auto* const t0 = dynamic_cast<const ModelInstance0*>(&inst);
+    w.u32(0, two ? 0x006DBB00 : t0 ? 0x006DBB44 : 0x006EBEF0);
     w.u32(4, inst.disposerHeap ? inst.disposerHeap->objectAddress3ds : 0);
     // the disposer's node (+0x08) is written by 0x0010DA7C as it joins its heap's list: its words are the heap's
     w.u32(0x08, inst.listNode.prev == &inst.disposerHeap->disposers.startEnd
@@ -406,15 +523,31 @@ inline void writeModelInstance(BlockImage& image, const albw::display::ModelInst
         for (uint32_t j = 0; j < inst.weights.count; ++j)
             x.f32(4 * j, inst.weights.data[j]);
     }
-    if (inst.meshes.ptrs) {
-        const BlockImage::Writer x = image.block(inst.meshes.ptrs);
-        for (int32_t k = 0; k < inst.meshes.ptrNum; ++k) {
-            const MeshDraw* d = static_cast<const MeshDraw*>(inst.meshes.ptrs[k]);
+    // a list of meshes: its pointers, and each mesh (a type 0 instance's are MeshDraw0)
+    auto meshList = [&](const sead::PtrArrayImpl& a) {
+        if (!a.ptrs)
+            return;
+        const BlockImage::Writer x = image.block(a.ptrs);
+        for (int32_t k = 0; k < a.ptrNum; ++k) {
+            const MeshDraw* d = static_cast<const MeshDraw*>(a.ptrs[k]);
             x.u32(4 * uint32_t(k), d ? sead::Heap::address3ds(d) : 0);
             if (d)
-                writeMeshDraw(image, *d);
+                writeMeshDraw(image, *d, t0 ? static_cast<const MeshDraw0*>(d) : nullptr);
         }
+    };
+    if (t0) {
+        auto header = [&](uint32_t off, const sead::PtrArrayImpl& a) {
+            w.u32(off, uint32_t(a.ptrNum));
+            w.u32(off + 4, uint32_t(a.ptrNumMax));
+            w.u32(off + 8, a.ptrs ? sead::Heap::address3ds(a.ptrs) : 0);
+        };
+        header(0x178, t0->firsts);
+        header(0x184, t0->seconds);
+        meshList(t0->firsts);
+        meshList(t0->seconds);
+        meshList(inst.meshes68);
     }
+    meshList(inst.meshes);
 
     // the model's list (+0xC4), the singleton's list (+0x50) and pool (the previous instance's node, also written,
     // is in a block made before: not compared)
@@ -451,6 +584,8 @@ inline void writeModelInstance(BlockImage& image, const albw::display::ModelInst
                 y.u8(0x36, e.m36);
             }
         }
+        if (inst.flags & 0x2000000)
+            writeCullingSlots(image, inst, b);
     }
     if (two)
         writeModelInstance2(image, *two, b);

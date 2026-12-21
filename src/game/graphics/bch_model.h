@@ -21,6 +21,19 @@ namespace display {
 class BchResource;
 struct UniformRecord;
 
+// The culling arrays an instance's slot in the render holder builds of its model (0x00522FA4, 16 bytes at the slot's
+// +0x00): for each record of the model's table, room for its runs and for its nodes' boxes (h3d_model.h).
+struct BchCulling {
+    H3dRuns* runs = nullptr;           // +0x00 (0x00566E28)
+    uint32_t runsAt = 0;               // ours: their 3DS address
+    uint32_t runCount = 0;             // +0x04
+    H3dNodeBoxes* boxes = nullptr;     // +0x08 (0x00566D08)
+    uint32_t boxesAt = 0;              // ours: their 3DS address
+    uint32_t boxCount = 0;             // +0x0C
+    void* runsBlock = nullptr;         // ours: the two blocks
+    void* boxesBlock = nullptr;
+};
+
 class BchModel {
 public:
     static constexpr uint32_t k3dsSize = 0x104;
@@ -40,6 +53,12 @@ public:
     void buildSkeleton(BchSkeleton& sk, sead::Heap* heap) const;
     void buildStates(BchStateSet& set, sead::Heap* heap, sead::Heap* workHeap) const;
     void buildBits(BchBits& bits, sead::Heap* heap) const;
+    // 0x00522FA4: the culling arrays, the boxes' block (the sizes' fifth) from `heap`, the runs' (the sixth) from
+    // `runsHeap`, `heap` when null; then every mesh culled through a view of nothing (cullMeshes).
+    void buildCulling(BchCulling& c, sead::Heap* heap, sead::Heap* runsHeap) const;
+    // The meshes' loop of 0x00522FA4 and 0x001B7F54: mesh i (of the record's +0x44) culled through `view` into the
+    // arrays' entry i (0x005688C0). `faultAt` is the caller's call, for an entry past the arrays.
+    void cullMeshes(BchCulling& c, const H3dCullView& view, uint32_t faultAt) const;
 
     BchResource* resource = nullptr;   // +0x00
     H3dResource* h3d = nullptr;        // +0x04: also stored into the model's record (+0x90)

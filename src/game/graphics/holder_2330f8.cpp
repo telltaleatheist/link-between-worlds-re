@@ -1,7 +1,10 @@
 // The render task's second singleton (holder_2330f8.h), decompiled by hand.
 #include "game/graphics/holder_2330f8.h"
 
+#include <cstring>
+
 #include "game/common/not_ported.h"
+#include "game/graphics/model_instance.h"
 #include "game/sead/heap.h"
 
 namespace albw {
@@ -76,6 +79,103 @@ int32_t Holder2330F8::claimShadowSlot(ModelInstance* instance) {
             answer = found;
     }
     return answer;
+}
+
+// 0x002335E0. A half with no room gives its last entry again, taken or not. FIX (A): with no room for the byte array
+// and an older one too small, the original clears bytes through null (docs/fixes.md).
+int32_t Holder2330F8::claimSlot(ModelInstance* instance, sead::Heap* heap, sead::Heap* heap2) {
+    sead::ScopedCurrentHeapSetter current(heap);
+    int32_t answer = -1;
+    for (int h = 0; h < 2; ++h) {
+        sead::Heap* const hp = h ? heap2 : heap;
+        Half2334E0& half = halves[h];
+        int32_t found = -1;
+        for (int32_t i = 0; i < int32_t(half.count); ++i)
+            if (!half.array[i].m6C) {
+                found = i;
+                break;
+            }
+        if (found < 0) {
+            const int32_t count = int32_t(half.count);
+            if (count < int32_t(half.capacity)) {
+                half.count = uint32_t(count + 1);
+                found = count;
+            } else {
+                found = count - 1;
+            }
+        }
+        Entry1B80C0& e = half.array[uint32_t(found) < half.count ? uint32_t(found) : 0];
+        e.lock.lock();
+        if (e.m6D) {
+            e.m6D = 0;
+            e.owner = nullptr;
+            if (e.visible) {
+                e.visibleCount = 0;
+                e.visible = nullptr;
+                e.visibleAt = 0;
+                e.visibleRoom = 0;
+            }
+            e.culling = BchCulling();
+        }
+        instance->model->buildCulling(e.culling, hp, hp);   // 0x00522FA4
+        const uint32_t runs = e.culling.runCount;
+        void* const block = sead::allocFromHeap(runs, hp, 4, runs);   // 0x0010CEE0
+        if (int32_t(runs) > 0 && block) {
+            e.visible = static_cast<uint8_t*>(block);
+            e.visibleAt = sead::Heap::address3ds(block);
+            e.visibleCount = 0;
+            e.visibleRoom = runs;
+        }
+        if (e.visibleRoom >= runs)
+            e.visibleCount = runs;
+        if (int32_t(e.visibleCount) > 0) {
+            if (!e.visible)
+                originalFaults(e.visibleCount & 1 ? 0x00233798 : 0x002337B0, "no room for a slot's bytes: cleared through null");
+            for (uint32_t k = 0; k < e.visibleCount; ++k)
+                e.visible[k] = 0;
+        }
+        e.m6C = 1;
+        e.owner = instance;
+        e.m6D = 0;
+        e.lock.unlock();
+        if (answer < 0)
+            answer = found;
+    }
+    return answer;
+}
+
+namespace {
+
+// Half `h`'s entry `slot` of the first array, the first entry when past its count.
+Entry1B80C0& firstArrayEntry(Half2334E0& h, int32_t slot) {
+    return h.array[h.count > uint32_t(slot) ? uint32_t(slot) : 0];
+}
+
+}  // namespace
+
+// 0x001B8048. FIX (A): a skinned instance with no skeleton or no inverses is read through null (docs/fixes.md).
+void Holder2330F8::setSlotOwner(int half, ModelInstance* instance, int32_t slot) {
+    Entry1B80C0& e = firstArrayEntry(halves[half], slot);
+    e.owner = instance;
+    e.m6C = 1;
+    const float* from = instance->matrix104;
+    if (instance->skinned) {
+        if (!instance->skeleton)
+            originalFaults(0x001B8080, "a skinned instance with no skeleton: read through null");
+        if (!instance->skeleton->inverses)
+            originalFaults(0x001B8084, "a skinned instance's skeleton with no inverses: read through null");
+        from = instance->skeleton->inverses[0];
+    }
+    std::memcpy(e.matrix, from, sizeof e.matrix);
+    e.matrixWritten = true;
+}
+
+// 0x001B7F54. The view is the function's stack: its box and planes are left as they were, and neither is used.
+void Holder2330F8::cullSlot(int half, int32_t slot) {
+    Entry1B80C0& e = firstArrayEntry(halves[half], slot);
+    if (!e.m6C || !e.owner)
+        return;
+    e.owner->model->cullMeshes(e.culling, H3dCullView(), 0x001B8028);
 }
 
 // 0x00232C04

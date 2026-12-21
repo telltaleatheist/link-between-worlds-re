@@ -42,8 +42,8 @@ struct ModelInstanceArg {
     uint8_t mode = 0;                  // +0x1D: the shadow slots' mode (the init's)
     sead::Heap* heap = nullptr;        // +0x20: the states' heap
     sead::Heap* workHeap = nullptr;    // +0x24: their work arrays' heap
-    sead::Heap* slotHeap = nullptr;    // +0x28: the &4 branch's heap (0x002335E0)
-    uint32_t m2C = 0;                  // +0x2C: passed to 0x002335E0
+    sead::Heap* slotHeap = nullptr;    // +0x28: the &4 branch's heap (0x002335E0), the current heap when null
+    sead::Heap* slotHeap2 = nullptr;   // +0x2C: its second half's heap, the current heap when null
     BchSkeleton* skeleton = nullptr;   // +0x30: one given, else the instance builds its own
     BchStateSet* states = nullptr;     // +0x34: states given
     uint8_t ownStates = 0;             // +0x38: build states of its own (unless given)
@@ -94,6 +94,9 @@ class MeshDraw {
 public:
     static constexpr uint32_t k3dsSize = 0xB0;
     MeshDraw(ModelInstance* instance, const H3dResource& file, BchRef mesh);   // 0x001712B4
+    // Virtual, as on the 3DS (its kinds have their own vtables): a kind is told apart by its class, and the vtable
+    // pointer leads the object, so a MeshDraw* is its block's address.
+    virtual ~MeshDraw() = default;
     // 0x00429EB4: the keys compared as unsigned 64-bit numbers: 1 above, 0 the same, -1 below.
     static int32_t compare(const void* a, const void* b);
     // +0x7C from the bytes +0x84 to +0x89 (inlined twice in 0x001712B4 and in 0x004CF230).
@@ -122,6 +125,32 @@ public:
     uint16_t mA4 = 0;                    // +0xA4: the parameters' command list's word (4 * +0x07) + 0x10, low half
     uint16_t mA6 = 0;                    // +0xA6: and the word at + 0x18
     MeshLinks* links = nullptr;          // +0xA8
+};
+
+// A mesh of an instance of type 0 (0xB8 bytes): two for each of the model's meshes, each naming the other (+0xAC), of
+// two kinds with their own vtables (MeshDraw0First, MeshDraw0Second).
+class MeshDraw0 : public MeshDraw {
+public:
+    static constexpr uint32_t k3dsSize = 0xB8;
+    MeshDraw0* other = nullptr;        // +0xAC
+    uint8_t mB0 = 0;                   // +0xB0: depth writes off
+    uint8_t mB1 = 0;                   // +0xB1: the alpha test on
+
+protected:
+    MeshDraw0(ModelInstance* instance, const H3dResource& file, BchRef mesh) : MeshDraw(instance, file, mesh) {}
+};
+
+// vtable 0x006E18C0. Its constructor (0x00330D98) marks whether the material's commands turn depth writes off.
+class MeshDraw0First : public MeshDraw0 {
+public:
+    MeshDraw0First(ModelInstance* instance, const H3dResource& file, BchRef mesh);
+};
+
+// vtable 0x006E18A0. Its constructor, inlined in 0x002C3B70, names the first (+0xAC) and takes the model's own depth
+// and alpha flags.
+class MeshDraw0Second : public MeshDraw0 {
+public:
+    MeshDraw0Second(ModelInstance* instance, const H3dResource& file, BchRef mesh, MeshDraw0First* first);
 };
 
 // 0x003FA4B8: a buffer of floats over `count` of them at `p`, each set to 0.0.
@@ -215,16 +244,23 @@ public:
     uint32_t m16C = 0, m170 = 0, m174 = 0;   // +0x16C
 };
 
-// The instance of type 0 (0x190 bytes, vtable 0x006DBB44; 0x002C4098): six words more.
+// The instance of type 0 (0x190 bytes, vtable 0x006DBB44; 0x002C4098): two lists of meshes more.
 class ModelInstance0 : public ModelInstance {
 public:
     static constexpr uint32_t k3dsSize = 0x190;
     explicit ModelInstance0(uint32_t address3ds) : ModelInstance(address3ds) {}   // 0x002C4098
-    void setLayer(uint8_t layer) override;   // slot +0x10 (0x002C3DA4): not ported, stops the program
-    void init(BchModel* model, BchStateSet* states, BchSkeleton* skeleton,
-              const ModelInstanceArg& arg) override;   // slot +0x1C (0x002C3B70): not ported
+    // Slot +0x10 (0x002C3DA4): the layer kept at +0x16A, given to each first mesh and, one more, to each second; and
+    // to both, at +0x88 and bit 27 of the key, whether +0x154 is below 1.0 (its bits compared as a signed number).
+    void setLayer(uint8_t layer) override;
+    // Slot +0x14 (0x002C3D9C): no mesh, so type 1's init makes none.
+    MeshDraw* makeMesh(const H3dResource& file, BchRef mesh) override;
+    // Slot +0x1C (0x002C3B70): type 1's init (0x004CE0BC; no meshes, slot +0x14), then two meshes for each of the model's (MeshDraw0), the
+    // firsts at +0x178 and the seconds at +0x184; the instance's meshes (+0x5C) made the firsts and its second list
+    // (+0x68) the seconds, and the flags' bit 29 set.
+    void init(BchModel* model, BchStateSet* states, BchSkeleton* skeleton, const ModelInstanceArg& arg) override;
 
-    uint32_t m178[6] = {};   // +0x178
+    sead::PtrArrayImpl firsts = {0, 0, nullptr};    // +0x178
+    sead::PtrArrayImpl seconds = {0, 0, nullptr};   // +0x184
 };
 
 // 0x00504CC0: the resource root's resource named `name` (every slot), when it is a .bch resource.
