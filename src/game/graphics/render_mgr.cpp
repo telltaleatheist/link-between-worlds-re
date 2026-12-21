@@ -13,6 +13,8 @@
 #include "game/graphics/display.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/gx_allocator.h"
+#include "game/sdk/gr_render_parts.h"
+#include "game/sdk/gr_texture.h"
 #include "game/sdk/gx.h"
 #include "game/sead/heap.h"
 #include "platform/ctr/le_bytes.h"
@@ -287,7 +289,149 @@ void BchResource::place_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
         }
     }
 }
-void CtpkResource::create_(uint8_t*, uint32_t, sead::Heap*) { notPorted(0x0023480C); }
+namespace {
+
+// A .ctpk file's bytes from `at`, `n` of them. FIX (A): the original reads them wherever they are; past the file the
+// PC has nothing of them (docs/fixes.md).
+const uint8_t* ctpkBytes(const uint8_t* ctpk, uint32_t size, uint32_t at, uint32_t n, uint32_t faultAt) {
+    if (uint64_t(at) + n > size)
+        originalFaults(faultAt, "bytes of a .ctpk file past its end");
+    return ctpk + at;
+}
+
+// 0x0011E668: the file's textures (its +0x06), 0 for no file.
+int32_t ctpkCount(const uint8_t* ctpk, uint32_t size) {
+    return ctpk ? albw_ctr::le16(ctpkBytes(ctpk, size, 6, 2, 0x0011E66C)) : 0;
+}
+
+// What 0x0011E5E0 copies of a texture's 0x20-byte entry (at +0x20 + 0x20 * index) that 0x0023480C reads: its format
+// (+0x0C), width (+0x10) and height (+0x12).
+struct CtpkInfo {
+    uint32_t format = 0;
+    uint16_t width = 0;
+    uint16_t height = 0;
+};
+
+// 0x0011E5E0: entry `index` copied, false (nothing copied) for no file or an index outside its count.
+bool ctpkInfo(CtpkInfo& out, const uint8_t* ctpk, uint32_t size, int32_t index) {
+    if (!ctpk || index < 0 || int32_t(albw_ctr::le16(ctpkBytes(ctpk, size, 6, 2, 0x0011E5F0))) <= index)
+        return false;
+    const uint8_t* const e = ctpkBytes(ctpk, size, 0x20 + 0x20 * uint32_t(index), 0x20, 0x0011E608);
+    out.format = albw_ctr::le32(e + 0x0C);
+    out.width = albw_ctr::le16(e + 0x10);
+    out.height = albw_ctr::le16(e + 0x12);
+    return true;
+}
+
+// sead's Buffer::operator[] as 0x0023480C inlines it: the first element when the index is past the count.
+template <class T>
+T* at(T* data, int32_t count, uint32_t i) {
+    return uint32_t(count) > i ? data + i : data;
+}
+
+}  // namespace
+
+// 0x0011E4B4
+uint32_t ctpkTextureImage(int32_t* levels, uint32_t* sizes, const uint8_t* ctpk, uint32_t size, uint32_t ctpk3ds,
+                          int32_t index) {
+    if (!levels || !sizes || !ctpk || index < 0)
+        return 0;
+    if (int32_t(albw_ctr::le16(ctpkBytes(ctpk, size, 6, 2, 0x0011E4CC))) <= index)
+        return 0;
+    const uint32_t entry = 0x20 + 0x20 * uint32_t(index);
+    const uint8_t* const e = ctpkBytes(ctpk, size, entry, 0x20, 0x0011E4E4);
+    const uint32_t from = albw_ctr::le32(e + 0x18);
+    const int32_t n = e[0x14];
+    *levels = n;
+    if (n > 0) {
+        // FIX (A): past 20 levels the original's copy runs on over its caller's frame (docs/fixes.md).
+        if (n > kCtpkLevelRoom)
+            originalFaults(0x0011E52C, "a .ctpk texture of more than 20 levels: their sizes copied over the stack");
+        const uint8_t* const w = ctpkBytes(ctpk, size, 4 * from, 4 * uint32_t(n), 0x0011E50C);
+        for (int32_t k = 0; k < n; ++k)
+            sizes[k] = albw_ctr::le32(w + 4 * k);
+    }
+    return ctpk3ds + albw_ctr::le32(ctpkBytes(ctpk, size, 8, 4, 0x0011E538)) + albw_ctr::le32(e + 8);
+}
+
+// 0x0023480C
+void CtpkResource::create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
+    const int32_t count = ctpkCount(bytes, size);
+    // The two arrays: operator new[] from the load's heap (0x0010CEE0), each made by the array constructor
+    // (0x00100118) with 0x00103D1C and 0x003CD3DC.
+    if (count > 0) {
+        void* const block = sead::allocFromHeap(uint32_t(count) * CtpkCommands::k3dsSize, heap, 4,
+                                                std::size_t(count) * sizeof(CtpkCommands));
+        if (block) {
+            CtpkCommands* const c = static_cast<CtpkCommands*>(block);
+            for (int32_t i = 0; i < count; ++i)
+                new (c + i) CtpkCommands();
+            commands = c;
+            commandCount = count;
+        }
+    }
+    if (count > 0) {
+        void* const block = sead::allocFromHeap(uint32_t(count) * 0xA8, heap, 4,
+                                                std::size_t(count) * sizeof(nn::gr::UnitSet));
+        if (block) {
+            nn::gr::UnitSet* const t = static_cast<nn::gr::UnitSet*>(block);
+            for (int32_t i = 0; i < count; ++i)
+                new (t + i) nn::gr::UnitSet();
+            textures = t;
+            textureCount = count;
+        }
+    }
+    const uint32_t file3ds = bytes ? sead::Heap::address3dsOf(bytes) : 0;
+    for (int32_t i = 0; i < count; ++i) {
+        nn::gr::UnitSet* const set = at(textures, textureCount, uint32_t(i));
+        // The index goes to both readers as a halfword made signed; past 0x7FFF they answer nothing, and the
+        // original goes on with its frame's leftovers. FIX (A): ours stops there (docs/fixes.md).
+        if (i > 0x7FFF)
+            originalFaults(0x002348E0, "a .ctpk file of more than 0x7FFF textures: the stack's leftovers read");
+        CtpkInfo info;
+        ctpkInfo(info, bytes, size, i);
+        int32_t levels = 0;
+        uint32_t sizes[kCtpkLevelRoom];
+        const uint32_t image = ctpkTextureImage(&levels, sizes, bytes, size, file3ds, i);
+        CtpkCommands* const c = at(commands, commandCount, uint32_t(i));
+        void* const words = sead::allocFromHeap(0x100, heap, 4, 0x100);
+        if (words) {
+            // FIX (A): with no commands array the original writes through null (docs/fixes.md).
+            if (!c)
+                originalFaults(0x0023494C, "no room for a .ctpk resource's commands: written through null");
+            c->words = static_cast<uint32_t*>(words);
+            c->max = 0x40;
+            c->num = 0;
+        }
+        // FIX (A): with no texture units the original writes through null.
+        if (!set)
+            originalFaults(0x00234958, "no room for a .ctpk resource's texture units: written through null");
+        nn::gr::Unit& u = set->first.unit;
+        set->first.kind = 0;
+        u.m00 = nn::gx::virtualToPhysical(image);   // 0x001139F8
+        u.m04 = info.width;
+        u.m06 = info.height;
+        u.m0A = 0;
+        u.m09 = 0;
+        u.m08 = uint8_t(info.format);
+        if (levels > 1) {
+            u.m0C = 3;
+            u.m0B = 1;
+            u.m14[0] = 0;
+            u.m14[1] = uint8_t(levels);
+        }
+        // FIX (A): with no commands array the original reads the words' place through null.
+        if (!c)
+            originalFaults(0x002349C8, "no room for a .ctpk resource's commands: read through null");
+        // FIX (A): with no room for the words the original's command writer writes through null.
+        if (!c->words)
+            originalFaults(0x00563230, "no room for a .ctpk texture's commands: written through null");
+        const uint32_t* const end = nn::gr::writeTextureCommands(*set, c->words, true);   // 0x00563710
+        const uint32_t written = uint32_t(end - c->words);
+        if (uint32_t(c->max) >= written)
+            c->num = int32_t(written);
+    }
+}
 
 // 0x006893EC
 sead::LoadedResource* BchResourceFactory::newResource_(sead::Heap* heap, int32_t alignment) {

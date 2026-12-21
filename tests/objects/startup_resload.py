@@ -32,6 +32,8 @@ with a hook that answers and logs, and resload_ops.cpp has the same objects on o
                     'd' the manager's default), its argument's device ('0' none: the file-device manager's, 'any',
                     'z', 'd<r>', 'v<i>', 'a<r>' boot record r's archive), heaps ('r' or '0'), alignment, read alignment and buffer ('b' the block, '0');
                     a ninth word the buffer's size (0x66 without)
+  'cfull [0]'       the .ctpk resource's create_ (0x0023480C) on the last resource, with the file 'bfile' took and slot
+                    0's heap (none with 0): every block made, and the resource's words written meanwhile
   'lnew k h al [c]' the slot +0x1C of a factory of kind k, in heap h at alignment al; with c, slot 0's heap made the
                     current heap meanwhile (0x0010983C)
   'ldel'            the last resource made deleted (its slot +0x0C)
@@ -111,7 +113,8 @@ import startup_sound
 OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lch', 'lrec', 'lzdev', 'lany', 'lload', 'lfind', 'ldev', 'lbuf',
        'lread', 'lmount', 'ldefault', 'fload', 'lnew', 'ldel', 'lidx', 'ldrive', 'lnodrive', 'lfill', 'lhold', 'lrel', 'lfrom',
        'cex', 'cfind', 'cavail', 'cperm', 'copen', 'chd', 'csize', 'cread', 'ctry', 'cclose', 'cdrop', 'cload', 'rq', 'bfile', 'bflag', 'bpoke',
-       'bcreate', 'bsetup', 'bfull', 'bmodels', 'brel', 'bmgr', 'bfall', 'bmap', 'minst', 'mshow', 'mattach', 'mword',
+       'bcreate', 'bsetup', 'bfull', 'bmodels', 'brel', 'cfull', 'bmgr', 'bfall', 'bmap', 'minst', 'mshow', 'mattach',
+       'mword',
        'mworld', 'mmode', 'mslot', 'mclaim', 'mfree', 'mflags', 'mattflag', 'mlist', 'mdel', 'mtake', 'mnomesh', 'mcount', 'mtwin', 'mbb18',
        'mbox', 'mcull', 'mlayer', 'mgive')
 ROOT_PTR = 0x00712538
@@ -508,6 +511,21 @@ class ResLoad:
             if n == 2:
                 o.o.write(MAP + 0x7728, struct.pack('<I', self.last))
             o.o.write(MAP_PTR, struct.pack('<I', MAP if n else 0))
+            return '-', [], False
+        if kind == 'cfull':
+            res, (file, size) = self.last, self.bch_file
+            heap = 0 if words and words[0] == '0' else o.u32(root + SLOTS)
+            before = self._used()
+            self.watch.clear()
+            self.watch.start()
+            self.orig.rom.watch = self.watch
+            try:
+                o.call(0x0023480C, [res, file, size, heap])
+            finally:
+                self.watch.stop()
+                self.orig.rom.watch = None
+            pieces = sorted(b for b in self._used() if b[0] == res or b not in before)
+            o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
             return '-', [], False
         if kind in ('bcreate', 'bsetup', 'bfull', 'bmodels', 'brel'):
             bch, (file, size) = self.last, self.bch_file

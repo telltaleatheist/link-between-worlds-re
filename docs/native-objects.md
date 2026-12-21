@@ -1116,8 +1116,8 @@ Every factory's slot +0x10 is the same function, `0x0049A778` (`ResourceFactory:
 4. **With bytes**, the resource takes them (+0x14), the size read (+0x18), the read's word at +0x20 (+0x1C) and
    whether the bytes go back to their heap with it (bit 0 of +0x20); then its slot +0x18 builds it from the bytes, in
    the argument's heap. The named and bare resources' slot +0x18 does nothing; the .bch resource's places and
-   prepares the file (`0x00233F4C`, docs/bch.md) and stops at its shader set-up; the .ctpk resource's parser
-   (`0x0023480C`) is not ported: the program stops there. A resource that has bytes
+   prepares the file (`0x00233F4C`, docs/bch.md) and stops at its shader set-up; the .ctpk resource's gives each
+   texture its units and GPU commands (`0x0023480C`, docs/texture-files.md). A resource that has bytes
    already is given back as it is; none does, since every slot +0x1C makes one without.
 
 A resource's delete (`0x0048FB80` for the base, the same code at `0x0058FA4C` and `0x00234A44`; `0x002347C8` for a

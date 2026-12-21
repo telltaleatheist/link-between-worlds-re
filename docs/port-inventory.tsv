@@ -1876,10 +1876,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0011E460	28	honest	src/work7/gpt15/func_0011E460.cpp	unknown	no evidence				free		
 0011E47C	28	honest	src/work7/gpt15/func_0011E47C.cpp	unknown	no evidence				free		
 0011E498	28	honest	src/work7/gpt15/func_0011E498.cpp	unknown	no evidence				free		
-0011E4B4	168	unmatched		engine	sdk: albw-native area 'framework'						
+0011E4B4	168	unmatched		engine	sdk: albw-native area 'framework'	src/game/graphics/render_mgr.cpp albw::display::ctpkTextureImage	startup_ctpk,startup_file_devices,startup_resource_load				
 0011E55C	132	honest	src/work8/lead/matched_1020/0011E55C.cpp	engine	sdk: albw-native area 'framework'				layout		
-0011E5E0	136	honest	src/work7/ds1/func_0011E5E0.cpp	engine	sdk: albw-native area 'framework'	src/work7/ds1/func_0011E5E0.cpp (upstream source, built natively)	upstream_engine_1		free		
-0011E668	12	honest	src/work7/gpt15/func_0011E668.cpp	engine	sdk: albw-native area 'framework'	src/work7/gpt15/func_0011E668.cpp (upstream source, built natively)	upstream_engine_1		free		
+0011E5E0	136	honest	src/work7/ds1/func_0011E5E0.cpp	engine	sdk: albw-native area 'framework'	src/work7/ds1/func_0011E5E0.cpp (upstream source, built natively)	upstream_engine_1,startup_ctpk		free		
+0011E668	12	honest	src/work7/gpt15/func_0011E668.cpp	engine	sdk: albw-native area 'framework'	src/work7/gpt15/func_0011E668.cpp (upstream source, built natively)	upstream_engine_1,startup_ctpk		free		
 0011E674	32	honest	src/work7/gpt15/variants/0011E674/v0.cpp	engine	sandwich: 5 unlabelled between 0011E668 and 0011E770				layout		
 0011E694	28	honest	src/work7/gpt15/variants/0011E694/v1.cpp	engine	sandwich: 5 unlabelled between 0011E668 and 0011E770				layout		
 0011E6B0	60	honest	src/work7/gpt23/func_0011E6B0.cpp	engine	sandwich: 5 unlabelled between 0011E668 and 0011E770				layout		
@@ -6044,7 +6044,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00233F4C	1972	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/render_mgr.cpp albw::display::BchResource::create_, place_, bindModels	startup_bch_models,startup_bch_file,startup_render_setup,startup_file_devices,startup_bch_objects,startup_bch_animations				
 00234700	200	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/render_mgr.cpp albw::display::BchResource::BchResource	startup_resource_load,startup_render_setup				
 002347C8	68	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/render_mgr.cpp albw::display::BchResource::~BchResource, sead::LoadedResource::destroy	startup_resource_load,startup_post_filter				
-0023480C	568	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
+0023480C	568	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/render_mgr.cpp albw::display::CtpkResource::create_	startup_ctpk,startup_file_devices,startup_resource_load				
 00234A44	16	honest	src/work8/audit_reloc/fix/src/00234A44.cpp	enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/sead/resource_mgr.cpp sead::LoadedResource::destroy	startup_resource_load		free		
 00234A54	80	honest	src/work7/ds7/hid/find_234a54.cpp	enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8				layout		
 00234AA4	132	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						

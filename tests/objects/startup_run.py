@@ -186,7 +186,6 @@ NOT_PORTED = [0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0, 0x0049F6F4,
               0x0048FDA4,   # the render task's slot +0x44 (task_scene.cpp)
               0x0057DE24, 0x0057DDE0, 0x0048C5EC, 0x0048A07C, 0x0048C630,   # the 'any' device's slots +0x20, +0x24,
               0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
-              0x0023480C,               # the .ctpk resource's slot +0x18, its parser (render_mgr.cpp)
               0x0014ADB4, 0x004EC9F8,   # the root task's enter's first call and its slot +0x58 (task_scene.cpp)
               0x0049B968, 0x0049B9D0, 0x0049B800, 0x0049B88C, 0x0049B918, 0x0049B920,   # its base's slots (task_scene.cpp)
               0x00322460,   # the game's frame, the framework's slot +0x64 (app_framework.cpp)

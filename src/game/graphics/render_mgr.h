@@ -12,6 +12,12 @@
 #include "game/sead/resource_mgr.h"
 #include "game/sead/singleton.h"
 
+namespace nn {
+namespace gr {
+struct UnitSet;
+}
+}
+
 namespace sead {
 class Heap;
 }
@@ -54,14 +60,39 @@ public:
     uint8_t m11D = 0;                      // +0x11D: the last load's +0x37 (0x0070BC21)
 };
 
-// A .ctpk resource (vtable 0x006D3C04, 0xC4 bytes): a named resource and four words.
+// A texture's GPU commands in a .ctpk resource (12 bytes, cleared by 0x00103D1C): the words written, the room for
+// them and the words.
+struct CtpkCommands {
+    static constexpr uint32_t k3dsSize = 0xC;
+    int32_t num = 0;             // +0x00
+    int32_t max = 0;             // +0x04
+    uint32_t* words = nullptr;   // +0x08: 0x100 bytes from the load's heap
+};
+
+// A .ctpk resource (vtable 0x006D3C04, 0xC4 bytes): a named resource, then each texture's commands and its texture
+// units (docs/texture-files.md, "How the game reads a CTPK").
 class CtpkResource : public sead::NamedResource {
 public:
     static constexpr uint32_t k3dsSize = 0xC4;
-    void create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) override;   // 0x0023480C: not ported
+    // 0x0023480C: for each texture of the file, a set of texture units (0x003CD3DC) given the image's address, size,
+    // format and levels, and its GPU commands (0x00563710) in 0x100 bytes; both arrays and the commands from `heap`.
+    void create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) override;
 
-    uint32_t mB4[4] = {};   // +0xB4 to +0xC0
+    int32_t commandCount = 0;              // +0xB4
+    CtpkCommands* commands = nullptr;      // +0xB8
+    int32_t textureCount = 0;              // +0xBC
+    nn::gr::UnitSet* textures = nullptr;   // +0xC0
 };
+
+// The most levels 0x0011E4B4 copies the sizes of into 0x0023480C's frame (0x50 bytes at sp+0x20).
+constexpr int32_t kCtpkLevelRoom = 20;
+
+// 0x0011E4B4: texture `index` of the .ctpk file at `ctpk` (`size` bytes, at `ctpk3ds` on the 3DS): its levels' count
+// (its +0x14) in *levels and that many words from the file's word at its +0x18 in `sizes`; it answers the image's
+// address, the file's start plus the file's +0x08 plus the texture's +0x08. 0, with nothing written, for no file, no
+// place for the answers or a texture past the file's count.
+uint32_t ctpkTextureImage(int32_t* levels, uint32_t* sizes, const uint8_t* ctpk, uint32_t size, uint32_t ctpk3ds,
+                          int32_t index);
 
 // The factory of .bch files (vtable 0x006F6EBC) and of .ctpk files (0x006F6EE4): sead's direct factory with a
 // resource of their own.

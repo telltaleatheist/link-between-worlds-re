@@ -14,6 +14,7 @@
 #include "bch_image.h"
 #include "block_image.h"
 #include "instance_image.h"
+#include "prim_image.h"
 #include "game/app/resource_root.h"
 #include "game/graphics/model_instance.h"
 #include "game/graphics/render_mgr.h"
@@ -267,6 +268,39 @@ uint32_t disposerNode(const sead::ListNode* n, const sead::IDisposer& d) {
     return static_cast<const sead::TListNode<sead::IDisposer>*>(n)->data->objectAddress3ds + 8;
 }
 
+// What a .ctpk resource's create_ (0x0023480C) wrote: its four words, its arrays (each texture's commands, 0x00103D1C
+// clearing them first, and its texture units, prim_image.h's 0x003CD3DC) and each texture's command words.
+void writeCtpk(BlockImage& image, const albw::display::CtpkResource& r) {
+    using albw::display::CtpkCommands;
+    const BlockImage::Writer w = image.block(dynamic_cast<const void*>(&r));
+    if (r.commands) {
+        w.u32(0xB4, uint32_t(r.commandCount));
+        w.ptr(0xB8, r.commands);
+    }
+    if (r.textures) {
+        w.u32(0xBC, uint32_t(r.textureCount));
+        w.ptr(0xC0, r.textures);
+    }
+    if (r.commands) {
+        const BlockImage::Writer a = image.block(r.commands);
+        for (int32_t i = 0; i < r.commandCount; ++i) {
+            const CtpkCommands& c = r.commands[i];
+            const BlockImage::Writer e = a.sub(CtpkCommands::k3dsSize * uint32_t(i));
+            e.u32(0, uint32_t(c.num));
+            e.u32(4, uint32_t(c.max));
+            e.ptr(8, c.words);
+            if (c.words) {
+                const BlockImage::Writer d = image.block(c.words);
+                for (int32_t k = 0; k < c.num; ++k)
+                    d.u32(4 * uint32_t(k), c.words[k]);
+            }
+        }
+    }
+    if (r.textures)
+        for (int32_t i = 0; i < r.textureCount; ++i)
+            prim_image::unitSet(image.block(r.textures).sub(0xA8 * uint32_t(i)), r.textures[i]);
+}
+
 // A resource the loader made, in the 3DS layout. `copied`: the resource root's load copied its name in.
 void writeResource(BlockImage& image, const sead::LoadedResource* r, bool copied) {
     using albw::display::BchResource;
@@ -299,6 +333,8 @@ void writeResource(BlockImage& image, const sead::LoadedResource* r, bool copied
         w.bytes(0x30, named->name.buffer, uint32_t(std::strlen(named->name.buffer) + 1));
     w.u8(0xB0, named->slotIndex);
     w.u8(0xB1, uint8_t(named->recordIndex));
+    if (ctpk)
+        writeCtpk(image, *ctpk);
     if (bch) {
         const sead::IDisposer& d = *bch;
         const BlockImage::Writer x = w.sub(BchResource::kDisposerAt);
@@ -337,9 +373,6 @@ void writeResource(BlockImage& image, const sead::LoadedResource* r, bool copied
         writeBchModels(image, *bch);
         writeBchModelObjects(image, *bch);
     }
-    if (ctpk)
-        for (uint32_t i = 0; i < 4; ++i)
-            w.u32(0xB4 + 4 * i, ctpk->mB4[i]);
 }
 
 // The file devices' operations (startup_resload.py's 'c' operations).
@@ -579,7 +612,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
                                        "lnew", "ldel", "lidx", "ldrive", "lnodrive", "lfill", "lhold", "lrel",
                                        "lfrom", "cex", "cfind", "cavail", "cperm", "copen", "chd", "csize", "cread", "ctry",
                                        "cclose", "cdrop", "cload", "rq", "bfile", "bflag", "bpoke", "bcreate", "bsetup",
-                                       "bfull", "bmodels", "brel", "bmgr", "bfall", "bmap", "minst", "mshow", "mattach", "mword",
+                                       "bfull", "bmodels", "brel", "cfull", "bmgr", "bfall", "bmap", "minst", "mshow", "mattach",
+                                       "mword",
                                        "mworld", "mmode", "mslot", "mclaim", "mfree", "mflags", "mattflag", "mlist", "mdel", "mtake", "mnomesh", "mcount", "mtwin", "mbb18",
                                        "mbox", "mcull", "mlayer", "mgive"};
     bool known = false;
@@ -600,7 +634,7 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
             gRom.queue[words[0][0]].push_back(std::stoull(words[j], nullptr, 16));
         return true;
     }
-    if (op[0] == 'c')
+    if (op[0] == 'c' && op != "cfull")
         return deviceOp(op, words, answer, blocks);
 
     if (op == "lres") {
@@ -1117,6 +1151,20 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
             const uint32_t base = sead::Heap::address3ds(inst->states->block) + BchMaterialState::k3dsSize * x(0);
             answer = hex(p == &s.m50 ? base + 0x50 : base + 0x24 + 4 * uint32_t(p - s.m24));
         }
+        std::ostringstream out;
+        image.print(out);
+        blocks = out.str();
+        return true;
+    }
+    if (op == "cfull") {
+        auto* ctpk = dynamic_cast<albw::display::CtpkResource*>(gLast);
+        if (!ctpk) {
+            std::fprintf(stderr, "resload: cfull without a .ctpk resource\n");
+            std::exit(2);
+        }
+        ctpk->create_(gBchFile, gBchSize, words.size() > 0 && words[0] == "0" ? nullptr : root->slots[0].heap);
+        BlockImage image;
+        writeCtpk(image, *ctpk);
         std::ostringstream out;
         image.print(out);
         blocks = out.str();

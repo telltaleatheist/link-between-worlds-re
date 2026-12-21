@@ -71,11 +71,33 @@ u16 height, u8 level count, u8 type, u16 cube direction, u32 a field of unknown 
 come the level sizes (one u32 per level, texture after texture), then the NUL-terminated names, then the hash section (hash,
 index pairs) and the conversion-info bytes; the texture section starts at the next 0x80.
 
-In the dump's 25 packs the field of unknown meaning counts up from `0x18` by one per texture (`0x18`, `0x19`) and is not an
-offset to the level sizes; it is **not used** here, and what it is stays open (not checked). The level sizes are read from
-the table after the records; each must be what the format and dimensions need, and they must add up to the record's data size.
+In the dump's 25 packs the field at +0x18 counts up from `0x18` by one per texture (`0x18`, `0x19`). The game's own reader
+settles what it is: `0x0011E4B4` reads a texture's level sizes at the file's start plus four times it, so it is the place of
+the texture's first level size in words from the file's start (`0x18` * 4 = 0x60, just after the two records). Our reader
+does not use it: it reads the level sizes from the table after the records, each checked against what the format and
+dimensions need, and they must add up to the record's data size.
 Source: the layout is the one 3dbrew and ctpktool describe, **not checked against them** (3dbrew refuses automated reads);
 it was read from the dump's own packs and every rule is checked against all 25.
+
+### How the game reads a CTPK
+
+The .ctpk resource's slot +0x18, `0x0023480C` (src/game/graphics/render_mgr.cpp, `CtpkResource::create_`), turns a
+pack into what the GPU is given, with no check of the file:
+
+- the count at +0x06 (`0x0011E668`); for that many textures, two arrays from the load's heap: one 12-byte list of GPU
+  commands each (+0xB4 its count, +0xB8 the array; `0x00103D1C` clears each) and one set of four texture units each
+  (0xA8 bytes, `0x003CD3DC`; +0xBC, +0xC0);
+- for each texture, its record copied (`0x0011E5E0`) and its levels and image found (`0x0011E4B4`: the level count at
+  +0x14, that many level sizes copied from the place +0x18 names, into 20 words of the caller's frame; the image at the
+  file's start plus the header's +0x08 plus the record's +0x08); 0x100 bytes from the heap for its commands (room 0x40);
+- the first unit given the image's physical address (`0x001139F8`), the width and height, the format's low byte, kind 0
+  and two bytes 0; with more than one level also 3 at +0x0C, 1 at +0x0B and the level count at +0x15;
+- its commands written by `0x00563710` (at most 52 words) and their count kept.
+
+The level sizes are copied and not used. Where the original runs on (a file read past its end, more than 20 levels
+copied over the stack, more than 0x7FFF textures, no room for an array or a texture's commands, written through null),
+ours stops (docs/fixes.md). The test is startup_ctpk (tests/differential/test_ctpk.py): every .ctpk in the dump is the
+same 512-byte pack (two `LA4` textures, 8x16 and 8x8, one level each), so its other cases change its bytes.
 
 ## BCH (nw::h3d models and textures)
 
