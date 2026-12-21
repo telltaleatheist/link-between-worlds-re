@@ -27,6 +27,26 @@ struct H3dTextures {
     uint32_t size = 0;             // +0x04
 };
 
+// A frame of a track (0x20 bytes): two words and two floats, the rest left as the memory had it.
+struct H3dFrame {
+    uint32_t m00 = 0;       // +0x00
+    uint32_t m04 = 0;       // +0x04
+    float m08 = 0.0f;       // +0x08
+    float m0C = 0.0f;       // +0x0C
+    uint8_t rest[0x10];     // +0x10 to +0x1F: not written
+};
+static_assert(sizeof(H3dFrame) == 0x20, "a frame is 0x20 bytes on the 3DS");
+
+// The frames of a track (8 bytes: a pointer and a count).
+struct H3dFrames {
+    H3dFrame* data = nullptr;   // +0x00
+    uint32_t size = 0;          // +0x04
+};
+
+// 0x003FAF74: the frames' array over `data` (`count` of them), each 0, 0, 0.0, 0.0. FIX (A): with no array and a
+// count, the original writes through null.
+void h3dInitFrames(H3dFrames& f, H3dFrame* data, uint32_t count);
+
 // 0x003FA3F4: the targets' array over `data` (`count` halfwords), each 0xFFFF. FIX (A): with no array and a count,
 // the original writes through null.
 void h3dInitTargets(H3dTargets& t, uint16_t* data, uint32_t count);

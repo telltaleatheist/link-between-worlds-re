@@ -2239,7 +2239,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00133600	400	unmatched		unknown	no evidence	src/game/graphics/bch_animation.cpp albw::display::BchAnimation::bind	startup_bch_animations,startup_bch_models,startup_bch_objects				
 00133790	224	unmatched		unknown	no evidence						
 00133870	28	honest	src/work7/gpt15/variants/00133870/v0.cpp	unknown	no evidence				layout		0013388C
-0013388C	248	unmatched		unknown	no evidence						
+0013388C	248	unmatched		unknown	no evidence	src/game/graphics/bch_animation.cpp albw::display::BchAnimation::rebind	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 00133984	32	honest	src/work7/gpt15/variants/00133984/v0.cpp	unknown	no evidence	src/work7/gpt15/variants/00133984/v0.cpp (upstream source, built natively)	upstream_unknown_1		free		
 001339A4	728	unmatched		engine	callers: all 2 callers are engine						
 00133C7C	184	unmatched		engine	callers: all 2 callers are engine						
@@ -3091,12 +3091,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00169688	112	honest	src/work8/auto/var/v_00169688_from_00169608.cpp	unknown	no evidence				layout		
 001696F8	680	unmatched		unknown	no evidence						
 001699A0	136	honest	src/work8/lead/matched_1020/001699A0.cpp	enemies	callers: all 2 callers are enemies				layout		
-00169A28	24	honest	src/work8/lead/matched_1020/00169A28_replace_pragma1126.c	unknown	no evidence				casts		
+00169A28	24	honest	src/work8/lead/matched_1020/00169A28_replace_pragma1126.c	unknown	no evidence	src/game/graphics/model_animator.h albw::display::AnimatorSlot::AnimatorSlot	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop		casts		
 00169A40	64	honest	src/work7/gpt16/func_00169A40.cpp	unknown	no evidence				layout		00169A80
 00169A80	1452	unmatched		unknown	no evidence						
-0016A02C	632	unmatched		unknown	no evidence						
-0016A2A4	88	honest	src/work8/ghidra_srv/func_0016A2A4.c	unknown	no evidence				casts		
-0016A2FC	508	honest	src/work8/lead/matched_1020/0016A2FC_replace_fnx.cpp	unknown	no evidence				layout		
+0016A02C	632	unmatched		unknown	no evidence	src/game/graphics/model_animator.cpp albw::display::ModelAnimator::setUp	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
+0016A2A4	88	honest	src/work8/ghidra_srv/func_0016A2A4.c	unknown	no evidence	src/game/graphics/model_animator.cpp albw::display::ModelAnimator::set	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop		casts		
+0016A2FC	508	honest	src/work8/lead/matched_1020/0016A2FC_replace_fnx.cpp	unknown	no evidence	src/game/graphics/model_animator.cpp albw::display::ModelAnimator::ModelAnimator	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop		layout		
 0016A4F8	16	honest	src/work7/ds7/hid_st00.cpp	unknown	no evidence	src/work7/ds7/hid_st00.cpp (upstream source, built natively)	upstream_unknown_2		free		
 0016A508	340	unmatched		unknown	no evidence	src/game/graphics/scene_env.cpp albw::display::EnvColors::read	startup_asset_singleton				
 0016A65C	384	unmatched		unknown	no evidence	src/game/graphics/scene_env.cpp albw::display::EnvColors::fill	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
@@ -3137,10 +3137,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016C710	672	unmatched		unknown	no evidence						
 0016C9B0	1264	unmatched		unknown	no evidence						
 0016CEA0	152	unmatched		player	callers: all 2 callers are player	src/game/player/action_stage.cpp blendTo	link_stage_fissure_in,link_stage_fissure_out				
-0016CF38	1092	unmatched		unknown	no evidence						
+0016CF38	1092	unmatched		unknown	no evidence	src/game/graphics/asset_singleton.cpp albw::display::PostEffectFilter::setUp	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 0016D37C	256	unmatched		unknown	no evidence						
 0016D47C	1348	unmatched		unknown	no evidence						
-0016D9C0	256	unmatched		unknown	no evidence	src/game/graphics/asset_singleton.cpp albw::display::PostEffectFilter::PostEffectFilter	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
+0016D9C0	256	unmatched		unknown	no evidence	src/game/graphics/asset_singleton.cpp albw::display::PostEffectFilter::PostEffectFilter	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 0016DAC0	16	honest	src/work7/ds7/hid/_bulk_0016a4f8.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_0016a4f8.cpp (upstream source, built natively)	upstream_unknown_3		free		
 0016DAD0	2180	unmatched		unknown	no evidence	src/game/graphics/bch_model.cpp albw::display::BchModel::load, readCommandFlags	startup_bch_objects,startup_bch_models				
 0016E354	268	unmatched		unknown	no evidence						
@@ -7037,7 +7037,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0026FCE8	960	unmatched		unknown	no evidence						
 002700A8	108	unmatched		unknown	no evidence						
 00270114	204	unmatched		unknown	no evidence						
-002701E0	288	unmatched		unknown	no evidence	src/game/graphics/asset_singleton.cpp albw::display::PostEffectHolder::createInstance	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
+002701E0	288	unmatched		unknown	no evidence	src/game/graphics/asset_singleton.cpp albw::display::PostEffectHolder::createInstance	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 00270300	60	honest	src/work8/nm2/sw2703_gcopy.cpp	player	callers: all 2 callers are player				layout		
 0027033C	932	unmatched		unknown	no evidence						
 002706E0	164	unmatched		player	callers: all 4 callers are player						
@@ -7047,7 +7047,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00270920	52	honest	src/work7/gpt17/func_00270920.cpp	unknown	no evidence				layout		
 00270954	120	unmatched		unknown	no evidence						
 002709CC	96	honest	src/work8/lead/matched_1020/002709CC_replace_pragma1126.c	unknown	no evidence				casts		
-00270A2C	76	honest	src/work8/lead/matched_1020/00270A2C_replace_tools3b_1127.cpp	unknown	no evidence				layout		
+00270A2C	76	honest	src/work8/lead/matched_1020/00270A2C_replace_tools3b_1127.cpp	unknown	no evidence	src/game/graphics/model_animator.h albw::display::AnimatorPlay::AnimatorPlay	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop		layout		
 00270A78	244	unmatched		unknown	no evidence						
 00270B6C	140	honest	src/work8/lead/matched_1020/00270B6C.cpp	unknown	no evidence				layout		
 00270BF8	28	honest	src/work7/gpt17/func_00270BF8.cpp	unknown	no evidence	src/work7/gpt17/func_00270BF8.cpp (upstream source, built natively)	upstream_unknown_6		free		
@@ -13431,7 +13431,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FA6B0	508	unmatched		unknown	no evidence						
 003FA8AC	1612	unmatched		unknown	no evidence						
 003FAEF8	124	honest	src/work8/lead/matched_1020/003FAEF8.c	unknown	no evidence				layout		
-003FAF74	100	unmatched		unknown	no evidence						
+003FAF74	100	unmatched		unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dInitFrames	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 003FAFD8	172	unmatched		unknown	no evidence						
 003FB084	276	unmatched		unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dBindTextures	startup_bch_animations,startup_bch_models,startup_bch_objects				
 003FB198	56	honest	src/work7/gpt19/func_003FB198.cpp	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dInitTextures	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		

@@ -250,6 +250,43 @@ object (+0x10 a list node, +0x38 attached) leaves the list it is in and joins th
 render task, manager and singleton, with files from the dump (some bytes changed for the edges), and compares every
 block made and every byte written (tests/objects/instance_image.h). The ops are in tests/objects/startup_resload.py.
 
+## The animator (`0x0016A2FC`)
+
+A model's animator (0xA8 bytes, src/game/graphics/model_animator; the names are ours): the game's hold on the
+animations it plays on an instance, made by hundreds of its objects. The start-up's first is the post-effect filter's
+(docs/render-task.md, "The post-effect filter"). Its constructor (`count` animations, an unread pointer, `plays`):
+
+- **+0x00 the kind** -1, then the first animation's (its record's +5) once one is put in (`0x0016A2A4`).
+- **+0x04, +0x08 the table**: `count` words from the current heap (`0x0010CEE0`), each 0; none when `count` is not
+  above 0 or there is no room. An index past the table writes its first entry; with no table at all the original
+  writes through null (FIX (A)).
+- **+0x0C and +0x18 two play arrays** (a count 0, room and pointer each): `plays` elements of 0x28 bytes each, from the
+  current heap through operator new[] (`0x0010BA78`, `0x00100118`), each -1, 0, 0.0, 0.0, 1.0, 0.0, 0 and bytes 0
+  (+0x1C), 0xFF, 0, 1 (+0x24 to +0x26) (`0x00270A2C`); +0x1D to +0x23 and +0x27 are left as they were.
+- **+0x24 a fixed array of three** (count 0, room 3, its own +0x30), then 10 at +0x78 and byte 0 at +0x7C; +0x80 0,
+  bytes +0x84 and +0x85 0, +0x88 0.0, +0x8C 1.0.
+- **+0x90, +0x94 twice `plays` slots** of 0x14 bytes (`0x00169A28`: four words 0), and +0x98 to +0xA4 0.
+
+**Its set-up** (`0x0016A02C`, tracks, frames, an instance): the most tracks (record +0x10) and frames (record +0x06,
+a halfword) over the table's animations, or the arguments when above 0. One block of the current heap (its slot +0x18,
+alignment 4) holds, for each slot one after another, room for that many targets (2 bytes each, from the next word:
+`0x003FA3F4`, each 0xFFFF) and frames (32 bytes each: `0x003FAF74`, words +0x00 and +0x04 0 and floats +0x08 and +0x0C
+0.0); each slot's +0x10 is cleared. With no block the arrays start at address 0, so only the first is null and the
+rest are at small addresses (ours stops, FIX (A)). Then an array of tracks + 1 halfwords (+0x98 0, +0x9C, +0xA0),
+not written; with an instance each animation is bound to it again (`0x0013388C`); +0x85 is set.
+
+**Bound again** (`0x0013388C`): the animation's +0x04 becomes the instance's model (+0x50), and by its kind its
+targets are bound to that model's bones, materials or shapes as in `0x00133600`; a material animation with a texture
+track has its textures bound again, and the materials it moves marked in the instance's own states (+0x20) when it has
+them. Its answer, 1 unless the binder's has bit 15, is not used by the set-up. In the filter's set-up the instance is
+of the same model the file's animations were first bound to (`0x00133600`), so the model it stores and the textures it
+binds again are the ones already there: a break that skips either is not seen by the test (the markings in the
+instance's own states are).
+
+`startup_post_filter` (tests/differential/test_post_filter.py) sets up the filter with the dump's environment files and
+others (a texture track: GetItem/GtEvNet.bch; visibility animations: Demo/Demo7.bch; no frames:
+PlayerItem/BoomerangA.bch), and with rooms at which each of the animator's blocks is missing.
+
 ## In native objects (#847)
 
 The original's relocation turns offsets into 32-bit addresses written into the file. Ours never writes the file

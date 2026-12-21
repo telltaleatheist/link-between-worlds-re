@@ -18,6 +18,7 @@ namespace albw {
 namespace display {
 
 class BchModel;
+class ModelInstance;
 
 class BchAnimation {
 public:
@@ -28,6 +29,11 @@ public:
     // 0x00133600: the animation whose record is at `record` in `h3d` bound to `model` (none: its arrays alone), the
     // arrays from `heap` (the current heap when null).
     void bind(sead::Heap* heap, BchModel* model, const H3dResource* h3d, BchRef record);
+
+    // 0x0013388C: bound again, to `instance`'s model (+0x50) and, for a material animation, its states (+0x20): the
+    // tracks' targets, a material animation's textures when a track is of kind 6, and the materials it moves marked in
+    // the states. 1, or 0 when the targets' answer has bit 15 (none matched); 1 for a kind past 2.
+    uint32_t rebind(ModelInstance& instance);
 
     const H3dResource* h3d = nullptr;   // ours: the file the record is in
     BchRef record;                      // +0x00

@@ -225,9 +225,42 @@ the words that follow; ours stops (FIX (A), docs/fixes.md). Every caller passes 
 A singleton (disposer vtable `0x006EF6AC`) holding a 0x38-byte filter (`0x0016D9C0`) at +0x10 and the 0x1E000-byte
 heap "PEFilter" (`0x0010B954`) at +0x58. The filter makes a 0x58-byte task of its own (cleared, a disposer, a delegate
 at +0x24 for its slot +0x08, six 5-byte entries at +0x39), and sets 1.0 at +0x20 and sead's zero vector at +0x28. The
-holder then sets up the filter's model "Environment/GlassFilter.bch" (`0x0016CF38`, not ported: ALBW-255) and gives
-it the color 0xFF, 0xFF, 0x48, 0xFF (the bytes at `0x0070BB88`, which the static initializer `0x005AB0E0` writes,
-turned around). With no room for the filter the original faults storing that color (`0x00270290`).
+holder then sets up the filter's model "Environment/GlassFilter.bch" (`0x0016CF38`, below) and gives it the color
+0xFF, 0xFF, 0x48, 0xFF (the bytes at `0x0070BB88`, which the static initializer `0x005AB0E0` writes, turned around).
+With no room for the filter the original sets up a filter at address 0 and faults reading its +0x24 (`0x0016CF54`).
+
+**The set-up** (`0x0016CF38`, `PostEffectFilter::setUp`; its other caller, `0x0027054C`, swaps in the other filters,
+PEFilter, PEMorningFog, PEForestFog, PEHildaFilter and PESlitFilter, and is not ported):
+
+1. +0x34 is cleared. A heap of its own from before (+0x24) is destroyed (its slot +0x10) and +0x00, +0x04, +0x0C and
+   +0x24 cleared.
+2. An ExpHeap "Filter" is made in the heap given (null: the current heap) with size 0, so it takes all the room there
+   is (`0x0010B954`), kept at +0x24 and made current. With no room the file goes to the current heap instead.
+3. The file is loaded from the archive "World" through the render manager (`0x00504D48`): sead's load argument with
+   an empty path, alignment 0x20 and bytes +0x34 to +0x38 7, 0xFF, 0, 1, 1; the name is the path, the heap the new
+   one, +0x4C 0. The resource goes to +0x04.
+4. An instance of the file's first model (`0x002C2D00`): type 1, mode 1, states of its own, layer 0xF0, the names
+   empty. It goes to +0x00; its +0x164 gets bits 0, 16 and 19 (0x90001), its +0x134 0.0. The filter's task is attached
+   to its first mesh (`0x004CE68C`), and the instance hidden (`0x004CF478`).
+5. The first word of its first material's state words (`0x00584CA8`) is kept at +0x10 and +0x14, and its low 24 bits
+   with a flag of 1 in the task's first entry (+0x39, +0x3D).
+6. +0x37 is 1 when the path is "Environment/PEMorningFog.bch" (the same text, or a compare of up to 0x40001
+   characters). +0x36 is 1 when the first model's user data (its record's +0x94) has a value named "$scroll"
+   (`0x00564ABC`); then every material state of the instance gets flags 0x3000. Of the dump's loose World model files
+   only PEMorningFog.bch and PEForestFog.bch have user data, and both name it.
+7. With animations in the file, an animator for them (0xA8 bytes, below) is made in the current heap with one play
+   of each array, each animation put in its table (`0x0016A2A4`), then set up for the instance (`0x0016A02C`); it
+   goes to +0x0C. A file with none leaves +0x0C as it was.
+8. +0x18 and +0x1C are cleared, +0x20 is 0.0 and +0x35 0; the heap is shrunk to what it uses (its slot +0x14) and the
+   current heap restored.
+
+The original reads through null where something is missing: no file (`0x0016D064`), no instance (`0x0016D0C8`), no
+task (in `0x004CE68C`), no models when the user data is read (`0x0016D1E4`), no states with "$scroll" (`0x0016D21C`), no
+animator (`0x0016A2A8`) and no "Filter" heap at the end (`0x0016D2F4`); ours stops there (FIX (A), docs/fixes.md). A
+filter set up again has its heap destroyed, and the .bch resource's delete reaches `0x003FD0C8`, not ported (ALBW-261).
+
+**The animator** (`0x0016A2FC`, src/game/graphics/model_animator; docs/bch.md, "The animator") is the game's general
+hold on a model's animations, made by hundreds of its objects; the filter's is the first the start-up makes.
 
 ## The primitive renderer (`0x00494F60`, 0x54 bytes, at `0x00715190`)
 

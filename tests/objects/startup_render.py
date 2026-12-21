@@ -20,6 +20,8 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
   'rtgt a b x0 y0 x1 y1'   the top screen's target's size (+0x04, +0x08) and area (+0x0C ..) set (float bits)
   'rvram s a p'      0x001B79FC on the graphics allocator: its answer, the blocks made and the cursors
   'rcur a b'         the cursors of the allocator's current regions set
+  'rdef'             the render manager's default files loaded (0x00505094) with the task's heap current: the default
+                     shader and the LUT file, as the prepare loads them (only the stop is compared)
   'rhold'            the second singleton made (0x002330F8 with no heap) with the task's heap current: the blocks made
                      and its two words (0x0070B928)
   'rreset h'         0x00232CA8 on it, with the task's heap (h 1) or none: the singleton's block, every byte written
@@ -44,9 +46,14 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
   'rclr <hex>'       the bytes in a block of the task's heap read as a color-set file into the first environment's
                      color block (0x0016A508), compared as 'renv' is; answers the block's address, 0 (nothing read)
                      when there is no room
-  'rcut_glassfilter'  a test-only cut, named so it cannot be missed: from now on the post-effect filter's set-up
-                     (0x0016CF38, ALBW-255) returns at once on both sides, logged 'GF:' with the filter's address; the
-                     filter's model is then never made, so the heap differs from the game's past it
+  'rfset path h [k]' the post-effect filter's set-up (0x0016CF38) on the holder's filter with the task's heap current:
+                     the model file at `path` in World ('=' the set-up's own text of "Environment/PEMorningFog.bch",
+                     0x0016D348), the "Filter" heap made in the task's heap (h 1) or the current heap (h 0). The
+                     filter's heap (+0x24) is cleared first, as a filter never set up (its old heap left as it was),
+                     unless k is 1 (the old heap then destroyed by the set-up). Compared:
+                     the filter and its task; the animator, its table, play arrays, slots and the slots' block; each
+                     animation's object and its two arrays; each of the instance's material states' flags (+0x00), and
+                     the instance's +0x134 and +0x164
   'rm1c v'           the engine singleton's word at +0x1C set to the framework (v not 0) or null
   'rcull v'          the Culling thread's byte at +0x8C set to v (its calc then calls 0x00232F40, not ported)
   'rsleep n'         the main thread sleeps n nanoseconds (0x00106394), so the Culling thread runs: the singleton's
@@ -69,7 +76,7 @@ import startup_scene
 import startup_sound
 
 OPS = ('rtask', 'rprep', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
-       'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rcut_glassfilter')
+       'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef')
 SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
 TAIL, TAIL_END = 0x00133378, 0x001333EC
 CFG_INIT, CFG_READ, CFG_END = 0x0010140C, 0x00108630, 0x001024E0
@@ -81,6 +88,7 @@ PREPARE_BUDGET = 2_000_000_000
 MAKE_RENDER_TASK = 0x004ECCAC   # the root task's prepare's call of createTask for the render task
 RENDER_MGR, HOLDER = 0x0070BC28, 0x0070B928
 MAKE_MGR, MAKE_HOLDER, RESET_HOLDER = 0x00504C5C, 0x002330F8, 0x00232CA8
+LOAD_DEFAULTS = 0x00505094
 VIEWPORT, NEW, NEW_IN = 0x0016E5A0, 0x0010BAB4, 0x0010CEE0
 SLOT_TARGET = 0x0057FEF0
 VRAM = 0x001B79FC
@@ -88,16 +96,14 @@ RECORD, FIND = 0x0050525C, 0x005616A0
 POSTURE = 0x00715164
 SCRATCH, SCRATCH_SIZE = 0x0074F838, 0x100
 UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
-# Not ported: the post-effect filter's set-up (answered by a cut), the scene environments'
-# own slots and the two singletons' disposers, the call after the asset singleton (task_scene.cpp), the culling.
-STOPS = [0x0016CF38, 0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B550,
+# Not ported: the scene environments' own slots and the two singletons' disposers, the call after the asset singleton
+# (task_scene.cpp), the culling.
+STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B550,
          0x00232F40]
-# The test-only cut (docs/startup-world.md, "The cut"): the named function returns at once on both sides, logged
-# with its first argument.
-CUTS = {'rcut_glassfilter': (0x0016CF38, 'GF:')}
 ASSET, MAKE_ASSET, PE_HOLDER = 0x0070BC60, 0x00272570, 0x0070BB80
 ASSET_ENVS = [(0x10, 0x588), (0x14, 0x588), (0x18, 0x5D4)]
 READ_ENV, READ_SWITCHES = 0x002715F8, 0x00271968
+SET_UP_FILTER, MORNING_FOG = 0x0016CF38, 0x0016D348
 ENV_NAME = arm_original.HEAP + 0x6E000 + 0x1C00   # a SafeString and its text, for 'renv' and 'rsw'
 CLR_ITER = ENV_NAME + 0x100                       # the iterator 'rclr' reads through
 BYAML_ITER, READ_COLORS = 0x003C7A20, 0x0016A508
@@ -121,7 +127,6 @@ class RenderOps:
         self.close()
         self.task, self.heap, self.holder = 0, 0, []
         self.stereo, self.tail = 0, 1
-        self.cuts = {}
 
     def close(self):
         for h in self.hooks:
@@ -138,10 +143,6 @@ class RenderOps:
 
         def stop(at):
             def hook(uc, pc, size, user):
-                if at in self.cuts:
-                    o.calls.append('%s%x' % (self.cuts[at], uc.reg_read(o.A.UC_ARM_REG_R0)))
-                    uc.reg_write(o.A.UC_ARM_REG_PC, uc.reg_read(o.A.UC_ARM_REG_LR))
-                    return
                 raise self.fault('notported@%x' % at)
             return hook
 
@@ -182,6 +183,44 @@ class RenderOps:
     def _used(self):
         return {b for h in startup_sound.heaps(self.orig.u32, self.roots)
                 for b in block_compare.used_blocks(self.orig.u32, h)}
+
+    def _filter_pieces(self, f):
+        """What 'rfset' compares (the op's text above), as (address, size) pieces."""
+        u = self.orig.u32
+        pieces = [(f, 0x38)]
+        if u(f + 8):
+            pieces.append((u(f + 8), 0x58))
+        a = u(f + 0xC)
+        if a:
+            pieces.append((a, 0xA8))
+            if u(a + 8):
+                pieces.append((u(a + 8), 4 * u(a + 4)))
+            for k in (0x0C, 0x18):
+                if u(a + k + 8):
+                    pieces.append((u(a + k + 8), 0x28 * u(a + k + 4)))
+            slots, count = u(a + 0x94), u(a + 0x90)
+            if slots:
+                pieces.append((slots, 0x14 * count))
+                # the slots' block: each slot's targets and frames, from its first array (the block's start)
+                al = lambda n: (n + 3) & ~3
+                size = (al(2 * u(slots + 4)) + al(32 * u(slots + 0xC))) * count
+                first = u(slots) or u(slots + 8)
+                if first and size:
+                    pieces.append((first, size))
+            for i in range(u(a + 4)):
+                anim = u(u(a + 8) + 4 * i)
+                if anim:
+                    pieces.append((anim, 0x18))
+                    for at, size in ((u(anim + 8), 2 * u(anim + 0xC)), (u(anim + 0x10), 4 * u(anim + 0x14))):
+                        if at:
+                            pieces.append((at, size))
+        inst = u(f)
+        if inst:
+            pieces += [(inst + 0x134, 4), (inst + 0x164, 4)]
+            states = u(inst + 0x20)
+            if states:
+                pieces += [(u(states) + 0x154 * i, 2) for i in range(u(states + 4))]
+        return pieces
 
     def _whole(self, pieces):
         o = self.orig
@@ -256,6 +295,9 @@ class RenderOps:
                 # The effect file's set-up (0x002E32DC) runs far past the default budget: JackAll.ptcl's 782 sets
                 o.call(PREPARE, [self.task], budget=PREPARE_BUDGET)
             return '-', [], False
+        if kind == 'rdef':
+            self._in_heap(lambda: o.call(LOAD_DEFAULTS, [o.u32(RENDER_MGR)], budget=PREPARE_BUDGET))
+            return '-', [], False
         if kind == 'rmk':
             had = o.u32(RENDER_MGR)
             got, made = self._in_heap(lambda: o.call(MAKE_MGR, [0]))
@@ -310,10 +352,6 @@ class RenderOps:
             return '%x' % got, [], False
         if kind == 'rcfg':
             self.stereo = int(words[0], 16)
-            return '-', [], False
-        if kind in CUTS:
-            at, tag = CUTS[kind]
-            self.cuts[at] = tag
             return '-', [], False
         if kind == 'rpskip':
             from unicorn import UC_HOOK_CODE
@@ -419,6 +457,20 @@ class RenderOps:
             pieces = [(s, 0x7CDC)] + [(o.u32(s + k), n) for k, n in ASSET_ENVS if o.u32(s + k)]
             o.bl = block_compare.blocks_line(o.o, self.watch, pieces)
             return '%x' % at, [], False
+        if kind == 'rfset':
+            f = o.u32(o.u32(PE_HOLDER) + 0x10)
+            if words[0] == '=':
+                text_at = MORNING_FOG
+            else:
+                text_at = ENV_NAME + 8
+                o.o.write(text_at, words[0].encode() + b'\0')
+            o.o.write(ENV_NAME, struct.pack('<II', 0x006F5988, text_at))
+            heap = self.heap if int(words[1], 16) else 0
+            if not (len(words) > 2 and int(words[2], 16)):
+                o.o.write(f + 0x24, bytes(4))
+            self._in_heap(lambda: o.call(SET_UP_FILTER, [f, ENV_NAME, heap], budget=PREPARE_BUDGET))
+            o.bl = block_compare.blocks_line(o.o, self.watch, sorted(self._filter_pieces(f)))
+            return '-', [], False
         if kind in ('renv', 'rsw'):
             s = o.u32(ASSET)
             text = words[1].encode() if len(words) > 1 else b''

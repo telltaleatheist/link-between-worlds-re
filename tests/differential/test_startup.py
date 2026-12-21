@@ -2913,17 +2913,18 @@ def asset_singleton(c):
     (0x002715F8, the reset 0x001B8B1C and the reader 0x001B8290 with the iterator's lookups); "Common_SW" is not in
     the player's file (0x00271968). The entry's color set, World's Byaml/ColorSet/cs_common.byaml, is read into the
     environment's color block (0x001B8114, 0x0016A508) through a frame heap of its own (0x004A107C). The filter's
-    set-up (0x0016CF38) is not ported: it stops both sides until its test-only cut answers it (docs/startup-world.md,
-    "The cut")."""
-    base = ['run', 'rtask 200000', 'bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
-    cuts = ['rcut_glassfilter']
-    cases = [(NORMAL, base + ['rasset'], 'notported@16cf38'),
-             (NORMAL, base + cuts + ['rasset', 'rasset'])]
-    cases += [(NORMAL, base + cuts + ['rfill %x' % k, 'rasset']) for k in ASSET_ROOM]
+    set-up (0x0016CF38) loads Environment/GlassFilter.bch into its "Filter" heap and makes its model's instance; the
+    filter and its task are compared with what it wrote (startup_post_filter compares the rest). The render manager with
+    its default files and the render singleton are made first, as the render task's prepare makes them: the set-up
+    loads through the one and makes its instance under the other's lock."""
+    base = ['run', 'rtask 200000', 'bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs', 'rgx 1', 'rmk', 'rdef',
+            'rcfg 40', 'rsing 0']
+    cases = [(NORMAL, base + ['rasset', 'rasset'])]
+    cases += [(NORMAL, base + ['rfill %x' % k, 'rasset']) for k in ASSET_ROOM]
     # Made-up files read into the first environment (0x002715F8), each entry's keys by the reader (0x001B8290): every
     # key, keys missing or of the wrong type, a kind of 3 (no fog), kinds below 0 (a key before the kinds' keys, then
     # the reader's search for the kind), a list or a name the file lacks, entries that are not hashes
-    made = base + cuts + ['rasset']
+    made = base + ['rasset']
     cases += [(NORMAL, made + [_env_file({'crs': 0}, _FULL, name='Common_A'), 'renv 0 Common_A']),
               (NORMAL, made + [_env_file(_SPARSE, name='Common_B'), 'renv 0 Common_B', _env_file(_HIGH, name='Common_C'),
                                'renv 1 Common_C']),
@@ -2967,15 +2968,12 @@ def render_setup(c):
     # found in the record's archive and read, and both sides place, prepare and set up the .bch file's 60 shaders; it
     # has no models or animations, so create_ runs to its end. With no framework in the engine singleton's +0x1C, the
     # render singleton's constructor reads through null (0x001333E8); with it, the prepare runs through the effect
-    # holder's start, JackAll.ptcl's set-up included (0x002E32DC), and the asset singleton (0x00272570), where both sides
-    # stop at the post-effect filter's set-up (0x0016CF38); with its test-only cut, after the singleton (its color set,
-    # 0x001B8114, read on both sides), at 0x0016B550.
+    # holder's start, JackAll.ptcl's set-up included (0x002E32DC), and the asset singleton (0x00272570) with the
+    # post-effect filter's set-up (0x0016CF38) and its color set (0x001B8114), to 0x0016B550.
     region = ['bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
     cases = [(NORMAL, base + ['rprep'], 'fault@505130'), (NORMAL, ['run', 'rtask 80000 0', 'rprep']),
              (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 0', 'rprep'], 'fault@1333e8'),
-             (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 1', 'rprep'], 'notported@16cf38'),
-             (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 1', 'rcut_glassfilter', 'rprep'],
-              'notported@16b550')]
+             (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 1', 'rprep'], 'notported@16b550')]
     cases += [(NORMAL, base + ['rfill %x' % k, 'rprep']) for k in range(0, 0xC00, 0x40)]
     cases += [(NORMAL, base + ['rmk', 'rmk', 'rvp 6 1', 'rvp 9 0', 'rvp 6 0', 'rvp 9 1'])]
     cases += [(NORMAL, base + ['rpos %x' % p, 'rmk', 'rvp 6 0', 'rvp 9 1']) for p in range(0, 9)]
@@ -3576,8 +3574,8 @@ ROOT_PREPARE_BASE = ['run', 'ihook', 'rcfg 0', 'bcfgset 1 1 31 1 0 0', 'bcoinset
                      'aopen 1 1 1 100 80 200 300 40 180 1']
 ROOT_PREPARE_CASES = [
     # The whole prepare, run by the Prepare Thread once the first task's state has it start: it stops in TaskRender's
-    # prepare, in the asset singleton (0x00272570), at the post-effect filter's set-up (0x0016CF38, not ported).
-    (ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1'], 'notported@16cf38'),
+    # prepare, after the asset singleton (0x00272570), at 0x0016B550 (not ported).
+    (ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1'], 'notported@16b550'),
     # A test-only cut: 'rpskip' skips the call that makes TaskRender (0x004ECCAC) on both sides, so the rest of the
     # prepare runs (the primitive renderer, adjustAllHeaps and +0x10C); the next calc stops at the root task's attach
     # (0x0049B800), not ported.
@@ -3590,7 +3588,7 @@ ROOT_SOUND = 'the sound system\'s singleton is made by main before the run (0x00
 ROOT_HEAPS = ('the root task has two heaps (main\'s two root heaps): its count is never 0 or 1, so every heap entry is '
               'adjusted and entry 1 gets heap 1')
 ROOT_RENDER = ('the render task is never compared through its type check: the whole prepare stops inside making it '
-               '(at 0x0016CF38), and the test-only cut returns none')
+               '(at 0x0016B550), and the test-only cut returns none')
 ROOT_NONE = ('the input task\'s request always makes its task (the heap has room), and Singleton00716638 is made once, in a '
              'heap with room')
 ROOT_ATTACH = ('a task asking for its own place (+0x61) or with no parent, and pausing (0x0048D02C), are not ported: every '

@@ -349,6 +349,28 @@ inline void writeBchSkeleton(BlockImage& image, const BlockImage::Writer& w, con
     }
 }
 
+// An animation's object (0x00133984, 0x00133600, 0x0013388C) and its targets' and textures' arrays.
+inline void writeBchAnimationObject(BlockImage& image, const albw::display::BchAnimation& a) {
+    using namespace albw::display;
+    const BlockImage::Writer w = image.block(&a);
+    w.u32(0, a.hasRecord ? a.h3d->sections[a.record.section].address3ds + a.record.offset : 0);
+    w.u32(4, a.model ? sead::Heap::address3ds(a.model) : 0);
+    w.u32(8, a.targets.data ? sead::Heap::address3ds(a.targets.data) : 0);
+    w.u32(0xC, a.targets.size);
+    w.u32(0x10, a.textures.data ? sead::Heap::address3ds(a.textures.data) : 0);
+    w.u32(0x14, a.textures.size);
+    if (a.targets.data) {
+        const BlockImage::Writer x = image.block(a.targets.data);
+        for (uint32_t i = 0; i < a.targets.size; ++i)
+            x.u16(2 * i, a.targets.data[i]);
+    }
+    if (a.textures.data) {
+        const BlockImage::Writer x = image.block(a.textures.data);
+        for (uint32_t i = 0; i < a.textures.size; ++i)
+            x.u32(4 * i, bchWordFrom(a.textures.data[i]));
+    }
+}
+
 // What create_'s end writes (0x002344F8 on): the model and animation arrays in the resource and their buffers, and
 // each model's object (0x0016E460, 0x0016DAD0) with its blocks: the material states and their work arrays, the
 // skeleton, the uniform records, the depth and alpha flags and the command lists; and the h3d stored into each
@@ -417,26 +439,8 @@ inline void writeBchModelObjects(BlockImage& image, const albw::display::BchReso
         }
     }
     // each animation's object (0x00133984, 0x00133600) and its two arrays
-    for (int32_t k = 0; k < bch.animations.ptrNum; ++k) {
-        const BchAnimation& a = *static_cast<const BchAnimation*>(bch.animations.ptrs[k]);
-        const BlockImage::Writer w = image.block(&a);
-        w.u32(0, a.hasRecord ? a.h3d->sections[a.record.section].address3ds + a.record.offset : 0);
-        w.u32(4, a.model ? sead::Heap::address3ds(a.model) : 0);
-        w.u32(8, a.targets.data ? sead::Heap::address3ds(a.targets.data) : 0);
-        w.u32(0xC, a.targets.size);
-        w.u32(0x10, a.textures.data ? sead::Heap::address3ds(a.textures.data) : 0);
-        w.u32(0x14, a.textures.size);
-        if (a.targets.data) {
-            const BlockImage::Writer x = image.block(a.targets.data);
-            for (uint32_t i = 0; i < a.targets.size; ++i)
-                x.u16(2 * i, a.targets.data[i]);
-        }
-        if (a.textures.data) {
-            const BlockImage::Writer x = image.block(a.textures.data);
-            for (uint32_t i = 0; i < a.textures.size; ++i)
-                x.u32(4 * i, bchWordFrom(a.textures.data[i]));
-        }
-    }
+    for (int32_t k = 0; k < bch.animations.ptrNum; ++k)
+        writeBchAnimationObject(image, *static_cast<const BchAnimation*>(bch.animations.ptrs[k]));
 }
 
 }  // namespace objtest

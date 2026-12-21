@@ -44,6 +44,20 @@ void h3dInitTargets(H3dTargets& t, uint16_t* data, uint32_t count) {
         data[i] = 0xFFFF;
 }
 
+// 0x003FAF74
+void h3dInitFrames(H3dFrames& f, H3dFrame* data, uint32_t count) {
+    f.data = data;
+    f.size = count;
+    if (count && !data)
+        originalFaults(0x003FAFA4, "no room for an animation's frames: written through null");
+    for (uint32_t i = 0; i < count; ++i) {
+        data[i].m08 = 0.0f;
+        data[i].m0C = 0.0f;
+        data[i].m00 = 0;
+        data[i].m04 = 0;
+    }
+}
+
 void h3dInitTextures(H3dTextures& t, BchWordFrom* data, uint32_t count) {
     t.data = data;
     t.size = count;

@@ -374,9 +374,9 @@ reference dump with no settings file, its eight answers logged once (the log not
 | 0x00108630, config block 0x50005 (`stereoCamera`) | 0x003E22D4, the stereo cameras' set-up | the eight floats of `stereo_camera` |
 
 The region must match the release whose code.bin the player has: this copy is the USA release (region 1); the
-European release is not supported yet. Past the eight, the start-up runs on to 0x0016CF38, the glass filter's set-up
-(ALBW-255), where it stops as not ported: the same place the start-up's tests stop (startup_root_prepare,
-startup_main_loop).
+European release is not supported yet. Past the eight, the start-up runs on through the asset singleton, the glass
+filter's set-up included, to 0x0016B550, where it stops as not ported: the same place the start-up's tests stop
+(startup_root_prepare, startup_main_loop).
 
 ## The game threads (ALBW-137)
 
@@ -626,41 +626,25 @@ asks for, and each other kind, a task asking for its own place, and pausing stop
 Thread's prepare, with the libraries it calls answering as the other start-up tests have them answer (nn::hid,
 nn::cfg, the Play Coin library, the sound archive, the audio manager, the GPU). Two cases:
 
-- **The whole prepare.** It stops inside TaskRender's prepare, in the asset singleton (`0x00272570`, docs/render-task.md) at the post-effect filter's set-up (`0x0016CF38`), on both sides,
-  with the run's blocks and the calls compared up to there.
+- **The whole prepare.** It stops inside TaskRender's prepare, after the asset singleton (`0x00272570`,
+  docs/render-task.md) and the post-effect filter's set-up (`0x0016CF38`), at `0x0016B550`, on both sides, with the
+  run's blocks and the calls compared up to there.
 - **A test-only cut.** The op `rpskip` skips the call that makes TaskRender (`0x004ECCAC`) on both sides, returning
   none, so the rest of the prepare runs: the primitive renderer read from the player's dump, the heaps adjusted and
   +0x10C. The next calc stops at the root task's attach (`0x0049B800`, not ported). The cut exists only in the test;
   the program always makes TaskRender.
 
 `startup_main_loop`'s run of the whole slot +0x2C (`door`) now goes through the prepare as well, with the same
-answers, and stops at `0x0016CF38`.
+answers, and stops at `0x0016B550`.
 
-### The cut (ALBW-242)
+### The cuts (ALBW-242)
 
-One function the asset singleton calls is not ported yet, and it is answered in the start-up's tests by a test-only
-cut, named so it cannot be missed. The cut is in the test harness only (tests/objects/render_ops.cpp and
-startup_render.py): the program never has one, and without it both sides stop at the function as before.
-
-| Op | Function | What it stands for | Removed by |
-|---|---|---|---|
-| `rcut_glassfilter` | `0x0016CF38` | the post-effect filter's set-up: "Environment/GlassFilter.bch" loaded and its model made | ALBW-255 |
-
-On both sides the cut returns at once from the function and logs its first argument (`GF:` the filter), so the calls
-compared still show it was asked for. On ours it is a hook with the real function's stand-in as its default
-(`PostEffectHolder::sSetUpFilter`); on the original's the function's first instruction is caught and the call
-returned.
-
-What the cut changes: the function's own blocks are never made, so from there on the heaps differ from the game's
-(both sides skip the same, so the comparisons still hold). Behind `rcut_glassfilter`, GlassFilter.bch, its model and
-whatever 0x0016CF38 makes are missing from the current heap, so every block made after it sits lower than in the
-game: the "PEFilter" heap and the SceneEnv.byaml's blocks, then the rest of TaskRender's prepare. Any result that
-prints a heap address or a heap's free room after the asset singleton is the cut run's, not the game's, until 255
-lands.
-
-A second cut, `rcut_colorset` for the color set (`0x001B8114`), went with ALBW-256, which ported it: "Common"'s
-"cs_common.byaml" is now read through its frame heap on both sides. That heap (0x2800 bytes, "tmp") is made at the end of the
-resource root's heap and destroyed before the call returns.
+Two functions the asset singleton calls were answered in the start-up's tests by test-only cuts until they were
+ported: `rcut_glassfilter` for the post-effect filter's set-up (`0x0016CF38`, ported by ALBW-255) and `rcut_colorset`
+for the color set (`0x001B8114`, ALBW-256). Both are gone: GlassFilter.bch is loaded into the "Filter" heap and its
+model made on both sides, and "Common"'s "cs_common.byaml" read through its frame heap (0x2800 bytes, "tmp", made at
+the end of the resource root's heap and destroyed before the call returns), so every block after the asset singleton
+sits where the game has it.
 
 ### Where the scene environments' own slots are reached
 

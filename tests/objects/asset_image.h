@@ -11,6 +11,7 @@
 
 #include "block_image.h"
 #include "game/graphics/asset_singleton.h"
+#include "instance_image.h"
 #include "sound_image.h"
 
 namespace objtest {
@@ -111,30 +112,186 @@ inline void filterTask(BlockImage& img, const FilterTask& t) {
     w.u32(0x2C, 8);
     w.u32(0x30, 1);
     for (uint32_t i = 0; i < 6; ++i) {
-        w.u32(0x39 + 5 * i, 0xFFFFFFFFu);
-        w.u8(0x39 + 5 * i + 4, 0);
+        w.u32(0x39 + 5 * i, t.entries[i].word);
+        w.u8(0x39 + 5 * i + 4, t.entries[i].flag);
     }
+}
+
+// The task's node as the filter's set-up (0x0016CF38) attached it to the first mesh's links (0x004CE68C), the list's
+// one member: the list's head (the links' +0x04) before and after it.
+inline void filterTaskAttached(BlockImage& img, const PostEffectFilter& f) {
+    const FilterTask& t = *f.task;
+    if (!t.attachment.attached || !f.instance)
+        return;
+    const MeshLinks* const l = linksOf(*f.instance, t.attachment.node.list);
+    if (!l)
+        return;
+    W w = img.block(&t);
+    const uint32_t head = sound_image::a3(l) + 4;
+    w.u32(0x10, head);
+    w.u32(0x14, head);
+    w.u32(0x1C, head);
+    w.u8(0x38, t.attachment.attached);
 }
 
 inline void filter(BlockImage& img, const PostEffectFilter& f) {
     W w = img.block(&f);
-    w.u32(0x00, 0);
-    w.u32(0x04, 0);
+    w.u32(0x00, instanceAddress(f.instance));
+    w.u32(0x04, f.resource ? sead::Heap::address3dsOf(dynamic_cast<const void*>(f.resource)) : 0);
     w.u32(0x08, f.task ? f.task->address3ds : 0);
-    w.u32(0x0C, 0);
+    w.u32(0x0C, f.animator ? f.animator->address3ds : 0);
     w.u32(0x10, uint32_t(f.m10));
     for (uint32_t i = 0; i < 4; ++i)
         w.u8(0x14 + i, f.color[i]);
-    w.u32(0x18, 0);
-    w.u32(0x1C, 0);
+    w.u32(0x18, f.m18);
+    w.u32(0x1C, f.m1C);
     w.f32(0x20, f.m20);
-    w.u32(0x24, 0);
+    w.u32(0x24, f.heap ? sound_image::a3(f.heap) : 0);
     for (uint32_t i = 0; i < 3; ++i)
         w.f32(0x28 + 4 * i, f.m28[i]);
-    for (uint32_t i = 0; i < 4; ++i)
-        w.u8(0x34 + i, 0);
-    if (f.task)
+    w.u8(0x34, f.m34);
+    w.u8(0x35, f.m35);
+    w.u8(0x36, f.scroll);
+    w.u8(0x37, f.morningFog);
+    if (f.task) {
         filterTask(img, *f.task);
+        filterTaskAttached(img, f);
+    }
+}
+
+// A model's animator (0x0016A2FC, 0x0016A2A4, 0x0016A02C): its block, its table, its two play arrays, its slots and
+// the slots' block of targets and frames.
+inline void animator(BlockImage& img, const ModelAnimator& a) {
+    W w = img.block(&a);
+    const uint32_t at = w.address();
+    w.u32(0x00, uint32_t(a.kind));
+    w.u32(0x04, uint32_t(a.tableSize));
+    w.u32(0x08, a.table ? sound_image::a3(a.table) : 0);
+    const AnimatorArray<AnimatorPlay>* plays[2] = {&a.plays0, &a.plays1};
+    for (uint32_t k = 0; k < 2; ++k) {
+        const AnimatorArray<AnimatorPlay>& p = *plays[k];
+        w.u32(0x0C + 12 * k, uint32_t(p.num));
+        w.u32(0x10 + 12 * k, uint32_t(p.max));
+        w.u32(0x14 + 12 * k, p.ptr ? sound_image::a3(p.ptr) : 0);
+        if (!p.ptr)
+            continue;
+        W x = img.block(p.ptr);
+        for (int32_t i = 0; i < p.max; ++i) {
+            const AnimatorPlay& e = p.ptr[i];
+            W y = x.sub(AnimatorPlay::k3dsSize * uint32_t(i));
+            y.u32(0x00, uint32_t(e.m00));
+            y.u32(0x04, e.m04);
+            y.f32(0x08, e.m08);
+            y.f32(0x0C, e.m0C);
+            y.f32(0x10, e.m10);
+            y.f32(0x14, e.m14);
+            y.u32(0x18, e.m18);
+            y.u8(0x1C, e.m1C);
+            y.u8(0x24, e.m24);
+            y.u8(0x25, e.m25);
+            y.u8(0x26, e.m26);
+        }
+    }
+    w.u32(0x24, uint32_t(a.m24));
+    w.u32(0x28, uint32_t(a.m28));
+    w.u32(0x2C, at + 0x30);
+    w.u32(0x78, a.m78);
+    w.u8(0x7C, a.m7C);
+    w.u32(0x80, a.m80);
+    w.u8(0x84, a.m84);
+    w.u8(0x85, a.ready);
+    w.f32(0x88, a.m88);
+    w.f32(0x8C, a.m8C);
+    w.u32(0x90, uint32_t(a.slotCount));
+    w.u32(0x94, a.slots ? sound_image::a3(a.slots) : 0);
+    w.u32(0x98, uint32_t(a.stepNum));
+    w.u32(0x9C, uint32_t(a.stepMax));
+    w.u32(0xA0, a.steps ? sound_image::a3(a.steps) : 0);
+    w.u32(0xA4, a.mA4);
+    if (a.table) {
+        W x = img.block(a.table);
+        for (int32_t i = 0; i < a.tableSize; ++i)
+            x.u32(4 * uint32_t(i), a.table[i] ? sead::Heap::address3ds(a.table[i]) : 0);
+    }
+    // the slots' block, by where each array sits in it
+    const uint32_t block = a.slotBlock ? sound_image::a3(a.slotBlock) : 0;
+    auto in = [&](const void* p) {
+        return block + uint32_t(static_cast<const uint8_t*>(p) - static_cast<const uint8_t*>(a.slotBlock));
+    };
+    if (a.slots) {
+        W x = img.block(a.slots);
+        if (a.slotBlock)
+            img.block(a.slotBlock);
+        for (int32_t i = 0; i < a.slotCount; ++i) {
+            const AnimatorSlot& s = a.slots[i];
+            W y = x.sub(AnimatorSlot::k3dsSize * uint32_t(i));
+            y.u32(0x0, s.targets.data ? in(s.targets.data) : 0);
+            y.u32(0x4, s.targets.size);
+            y.u32(0x8, s.frames.data ? in(s.frames.data) : 0);
+            y.u32(0xC, s.frames.size);
+            if (s.m10Set)
+                y.u8(0x10, s.m10);
+            if (s.targets.data) {
+                W t = img.at(block).sub(in(s.targets.data) - block);
+                for (uint32_t k = 0; k < s.targets.size; ++k)
+                    t.u16(2 * k, s.targets.data[k]);
+            }
+            if (s.frames.data) {
+                W t = img.at(block).sub(in(s.frames.data) - block);
+                for (uint32_t k = 0; k < s.frames.size; ++k) {
+                    const H3dFrame& e = s.frames.data[k];
+                    t.u32(32 * k + 0x0, e.m00);
+                    t.u32(32 * k + 0x4, e.m04);
+                    t.f32(32 * k + 0x8, e.m08);
+                    t.f32(32 * k + 0xC, e.m0C);
+                }
+            }
+        }
+    }
+}
+
+// What 'rfset' compares (startup_render.py): the filter and its task, the animator, each animation's object, each of
+// the instance's material states' flags, and the instance's +0x134 and +0x164.
+inline void filterSetUp(BlockImage& img, const PostEffectFilter& f) {
+    // what the set-up writes of the filter: +0x00 to +0x24 but its task (+0x08), and +0x34 to +0x37
+    W w = img.block(&f);
+    w.u32(0x00, instanceAddress(f.instance));
+    w.u32(0x04, f.resource ? sead::Heap::address3dsOf(dynamic_cast<const void*>(f.resource)) : 0);
+    const auto* file = dynamic_cast<const BchResource*>(f.resource);
+    if (file && file->animations.ptrNum > 0)   // an animator made only for a file with animations
+        w.u32(0x0C, f.animator ? f.animator->address3ds : 0);
+    w.u32(0x10, uint32_t(f.m10));
+    for (uint32_t i = 0; i < 4; ++i)
+        w.u8(0x14 + i, f.color[i]);
+    w.u32(0x18, f.m18);
+    w.u32(0x1C, f.m1C);
+    w.f32(0x20, f.m20);
+    w.u32(0x24, f.heap ? sound_image::a3(f.heap) : 0);
+    w.u8(0x34, f.m34);
+    w.u8(0x35, f.m35);
+    w.u8(0x36, f.scroll);
+    w.u8(0x37, f.morningFog);
+    if (const FilterTask* t = f.task) {   // and of its task: the attachment and the first entry
+        img.block(t).u32(0x39, t->entries[0].word);
+        img.block(t).u8(0x3D, t->entries[0].flag);
+        filterTaskAttached(img, f);
+    }
+    if (f.animator) {
+        animator(img, *f.animator);
+        for (int32_t i = 0; i < f.animator->tableSize; ++i)
+            if (const BchAnimation* an = f.animator->table[i])
+                objtest::writeBchAnimationObject(img, *an);
+    }
+    if (const ModelInstance* inst = f.instance) {
+        const uint32_t at = instanceAddress(inst);
+        img.at(at + 0x134).u32(0, inst->m134);
+        img.at(at + 0x164).u32(0, inst->flags);
+        if (const BchStateSet* s = inst->states) {
+            const uint32_t base = sound_image::a3(s->block);
+            for (uint32_t i = 0; i < s->count; ++i)
+                img.at(base + BchMaterialState::k3dsSize * i).u16(0, s->states[i].flags);
+        }
+    }
 }
 
 inline void holder(BlockImage& img, const PostEffectHolder& h) {

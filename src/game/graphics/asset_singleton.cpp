@@ -5,6 +5,9 @@
 #include "game/app/resource_root.h"
 #include "game/common/byaml_iter.h"
 #include "game/common/not_ported.h"
+#include "game/graphics/bch_animation.h"
+#include "game/graphics/bch_model.h"
+#include "game/graphics/render_mgr.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
@@ -50,8 +53,136 @@ PostEffectFilter::PostEffectFilter(uint32_t address3ds_) : address3ds(address3ds
 PostEffectHolder* PostEffectHolder::sInstance = nullptr;
 sead::SingletonDisposer<PostEffectHolder>* PostEffectHolder::sSingletonDisposer_ = nullptr;
 
-void (*PostEffectHolder::sSetUpFilter)(PostEffectFilter*, const sead::SafeString&, sead::Heap*) =
-    [](PostEffectFilter*, const sead::SafeString&, sead::Heap*) { notPorted(0x0016CF38); };
+namespace {
+
+const char kNoText[] = "";                                         // 0x006C57E0
+const char kWorld[] = "World";                                     // 0x0016D338
+const char kFilterHeap[] = "Filter";                               // 0x0016D328
+const char kScroll[] = "$scroll";                                  // 0x0016D368
+
+// The set-up's inlined string compare: equal when the same text, else character by character up to 0x40001 of them.
+bool sameText(const char* a, const char* b) {
+    if (a == b)
+        return true;
+    for (int32_t i = 0; i <= 0x40000; ++i) {
+        if (a[i] != b[i])
+            return false;
+        if (!a[i])
+            return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+// 0x0016CF38
+void PostEffectFilter::setUp(const sead::SafeString& path, sead::Heap* parent) {
+    m34 = 0;
+    if (heap) {
+        heap->destroy();   // its slot +0x10
+        resource = nullptr;
+        instance = nullptr;
+        animator = nullptr;
+        heap = nullptr;
+    }
+    sead::ExpHeap* const own = sead::ExpHeap::create(0, kFilterHeap, parent, 1, false);   // 0x0010B954
+    heap = own;
+    sead::Heap* old = nullptr;
+    if (own)
+        old = sead::HeapMgr::setCurrentHeap_(own);   // 0x0010983C
+    RenderMgr::LoadArg a;
+    a.arg.path = sead::SafeString(kNoText);
+    a.arg.alignment = 0x20;
+    a.arg.archiveName = sead::SafeString(kWorld);
+    a.arg.b34 = 7;
+    a.arg.b35 = 0xFF;
+    a.arg.b36 = 0;
+    a.arg.b37 = 1;
+    a.arg.b38 = 1;
+    a.name = sead::SafeString(path.cstr());
+    a.heap = heap;
+    a.m4C = 0;
+    resource = RenderMgr::load(RenderMgr::sInstance, a);   // 0x00504D48
+    BchResource* const file = dynamic_cast<BchResource*>(resource);
+    // FIX (A): no file (or a resource that is not a .bch file's) has the original read its models through null.
+    if (!file)
+        originalFaults(0x0016D064, "no post-effect filter's model file: its models read through null");
+    auto firstModel = [&]() -> BchModel* {
+        return file->models.ptrNum > 0 ? static_cast<BchModel*>(file->models.ptrs[0]) : nullptr;
+    };
+    ModelInstanceArg arg;
+    arg.resourceName = sead::SafeString(kNoText);
+    arg.modelName = sead::SafeString(kNoText);
+    arg.model = firstModel();
+    arg.type = 1;
+    arg.mode = 1;
+    arg.ownStates = 1;
+    arg.layer = 0xF0;
+    instance = createModelInstance(arg);   // 0x002C2D00
+    if (!instance)
+        originalFaults(0x0016D0C8, "no instance of the post-effect filter's model: its flags read through null");
+    instance->flags |= 0x90001;
+    // FIX (A): with no task the original reads the attachment's +0x38 through null.
+    if (!task)
+        originalFaults(0x004CE6B0, "a post-effect filter with no task attached: read through null");
+    instance->attach(0, &task->attachment);   // 0x004CE68C
+    instance->m134 = 0;   // 0.0
+    instance->setShown(0);   // 0x004CF478
+    const uint32_t word = *instance->stateWord(0, 0);   // 0x00584CA8
+    m10 = int32_t(word);
+    for (int i = 0; i < 4; ++i)
+        color[i] = uint8_t(word >> (8 * i));
+    task->entries[0].flag = 1;
+    task->entries[0].word = word & 0x00FFFFFF;
+    path.assureTermination();   // its slot +0x08, twice
+    morningFog = sameText(path.cstr(), kMorningFogPath) ? 1 : 0;
+    scroll = 0;
+    BchModel* const m = firstModel();
+    // FIX (A): a file with no models has the original read the first's record through null.
+    if (!m)
+        originalFaults(0x0016D1E4, "a post-effect filter's file with no models: its record read through null");
+    const H3dResource& h = *m->h3d;
+    const BchRef userData{m->model.section, m->model.offset + 0x94};
+    if (bchIsSet(h, userData, 0x0016D1E8)) {
+        const BchTarget t = bchTarget(h, userData, 0x0016D1E8);
+        if (findName(h, BchRef{t.ref.section, t.ref.offset + 4}, kScroll, 7) != 0xFFFF) {   // 0x00564ABC
+            scroll = 1;
+            BchStateSet* const states = instance->states;
+            if (!states)
+                originalFaults(0x0016D21C, "a post-effect filter's instance with no states: read through null");
+            for (uint32_t i = 0; int32_t(i) < int32_t(states->count); ++i)
+                states->states[i].flags |= 0x3000;
+        }
+    }
+    const int32_t n = file->animations.ptrNum;
+    if (n > 0) {
+        void* const block = sead::allocFromCurrentHeap(ModelAnimator::k3dsSize, sizeof(ModelAnimator));   // 0x0010BAB4
+        ModelAnimator* made = nullptr;
+        if (block) {
+            made = new (block) ModelAnimator(n, &path, 1);   // 0x0016A2FC
+            made->address3ds = sead::Heap::address3ds(block);
+        }
+        animator = made;
+        if (!made)
+            originalFaults(0x0016A2A8, "no room for the post-effect filter's animator: its table read through null");
+        for (int32_t i = 0; i < n; ++i) {
+            const sead::PtrArrayImpl& list = file->animations;
+            BchAnimation* const anim = uint32_t(list.ptrNum) > uint32_t(i) ? static_cast<BchAnimation*>(list.ptrs[i]) : nullptr;
+            made->set(uint32_t(i), anim);   // 0x0016A2A4
+        }
+        made->setUp(-1, -1, instance);   // 0x0016A02C
+    }
+    m1C = 0;
+    m20 = 0.0f;
+    m18 = 0;
+    m35 = 0;
+    // FIX (A): with no heap of its own the original calls through null.
+    if (!heap)
+        originalFaults(0x0016D2F4, "no post-effect filter's heap: its vtable read through null");
+    heap->adjust();   // its slot +0x14
+    if (own)
+        sead::HeapMgr::setCurrentHeap_(old);
+}
 
 // 0x002701E0
 PostEffectHolder* PostEffectHolder::createInstance(sead::Heap* heap) {
@@ -76,9 +207,10 @@ PostEffectHolder::PostEffectHolder(sead::Heap* disposerHeap, uint32_t address3ds
     : singletonDisposer(disposerHeap, address3ds) {
     void* block = sead::allocFromCurrentHeap(PostEffectFilter::k3dsSize, sizeof(PostEffectFilter));
     filter = block ? new (block) PostEffectFilter(sead::Heap::address3ds(block)) : nullptr;
-    sSetUpFilter(filter, sead::SafeString("Environment/GlassFilter.bch"), nullptr);
+    // FIX (A): no room for the filter has the original set up a filter at address 0.
     if (!filter)
-        originalFaults(0x00270290, "no room for the post-effect filter: its color is stored through null");
+        originalFaults(0x0016CF54, "no room for the post-effect filter: its set-up reads through null");
+    filter->setUp(sead::SafeString("Environment/GlassFilter.bch"), nullptr);   // 0x0016CF38
     // The color at 0x0070BB88 (0xFF, 0x48, 0xFF, 0xFF from the static initializer 0x005AB0E0), its bytes turned around.
     static constexpr uint8_t kColor[4] = {0xFF, 0x48, 0xFF, 0xFF};
     for (int i = 0; i < 4; ++i)

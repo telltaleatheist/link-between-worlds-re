@@ -8,12 +8,15 @@
 #include <cstdint>
 
 #include "game/graphics/holder_2330f8.h"
+#include "game/graphics/model_animator.h"
+#include "game/graphics/model_instance.h"
 #include "game/graphics/scene_env.h"
 #include "game/sead/disposer.h"
 #include "game/sead/singleton.h"
 
 namespace sead {
 class Heap;
+class LoadedResource;
 class NamedResource;
 class SafeString;
 }  // namespace sead
@@ -23,11 +26,18 @@ namespace display {
 
 // The 0x58-byte object the filter makes (0x0016D9C0): cleared, a disposer in the heap holding it, its own address at
 // +0x18, a delegate at +0x24 of its slot +0x08 (0x0038789C) kept at +0x20, and six 5-byte entries (-1 and 0) at +0x39.
-// Vtable 0x006E62C8 (over 0x006E83AC).
+// Vtable 0x006E62C8 (over 0x006E83AC). The filter's set-up attaches it to its model's first mesh (its node at +0x10,
+// +0x38 whether attached) and writes the first entry.
 struct FilterTask : sead::IDisposer {
     static constexpr uint32_t k3dsSize = 0x58;
     explicit FilterTask(uint32_t address3ds_) : sead::IDisposer(address3ds_), address3ds(address3ds_) {}
     uint32_t address3ds;
+    MeshAttachment attachment;   // +0x10 to +0x38
+    struct Entry {
+        uint32_t word = 0xFFFFFFFF;   // +0x00 (unaligned on the 3DS)
+        uint8_t flag = 0;             // +0x04
+    };
+    Entry entries[6];            // +0x39
 };
 
 // The post-effect filter (0x0016D9C0, 0x38 bytes): its task at +0x08, a color at +0x14 (0xFF, 0xFF, 0x48, 0xFF once
@@ -36,12 +46,31 @@ struct PostEffectFilter {
     static constexpr uint32_t k3dsSize = 0x38;
     // 0x0016D9C0: its task from the current heap (none when there is no room).
     explicit PostEffectFilter(uint32_t address3ds_);
+
+    // 0x0016CF38: the model file at `path` (in World) loaded into a heap of its own ("Filter", made in `heap`, the
+    // current heap when null), an instance of its first model made (type 1, mode 1, states of its own, layer 0xF0) with
+    // the task attached to its first mesh, its first material's first state word kept (+0x10, +0x14, the task's first
+    // entry), and an animator for the file's animations (docs/render-task.md, "The post-effect filter"). A filter set
+    // up before has its heap destroyed first.
+    void setUp(const sead::SafeString& path, sead::Heap* heap);
+    static constexpr char kMorningFogPath[] = "Environment/PEMorningFog.bch";   // 0x0016D348
+
     uint32_t address3ds;
+    ModelInstance* instance = nullptr;          // +0x00
+    sead::LoadedResource* resource = nullptr;   // +0x04: the model file's resource
     FilterTask* task = nullptr;                 // +0x08
+    ModelAnimator* animator = nullptr;          // +0x0C
     int32_t m10 = -1;                           // +0x10
     uint8_t color[4] = {0xFF, 0xFF, 0xFF, 0xFF};   // +0x14
+    uint32_t m18 = 0;                           // +0x18
+    uint32_t m1C = 0;                           // +0x1C
     float m20 = 1.0f;                           // +0x20
+    sead::Heap* heap = nullptr;                 // +0x24: the "Filter" heap
     float m28[3] = {0.0f, 0.0f, 0.0f};          // +0x28
+    uint8_t m34 = 0;                            // +0x34
+    uint8_t m35 = 0;                            // +0x35
+    uint8_t scroll = 0;                         // +0x36: the model's user data has "$scroll"
+    uint8_t morningFog = 0;                     // +0x37: the path is "Environment/PEMorningFog.bch"
 };
 
 // The filter's holder (0x002701E0, 0x60 bytes, its disposer's vtable 0x006EF6AC).
@@ -54,10 +83,6 @@ public:
     // "Environment/GlassFilter.bch" set up (0x0016CF38), and the 0x1E000-byte "PEFilter" heap.
     static PostEffectHolder* createInstance(sead::Heap* heap);
     static void deleteSingleton_();
-
-    // 0x0016CF38: the filter's model loaded from `path` and set up (not ported: ALBW-255, it needs the model
-    // instances of ALBW-237). The start-up's tests answer it with a cut (docs/startup-world.md).
-    static void (*sSetUpFilter)(PostEffectFilter* filter, const sead::SafeString& path, sead::Heap* heap);
 
     PostEffectHolder(sead::Heap* heap, uint32_t address3ds);
     sead::SingletonDisposer<PostEffectHolder> singletonDisposer;   // +0x00

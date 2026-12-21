@@ -107,8 +107,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         return false;
     static const char* const kOps[] = {"rtask", "rprep", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
-                                       "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr",
-                                       "rcut_glassfilter"};
+                                       "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -154,6 +153,11 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     if (op == "rprep") {
         if (gTask)
             gTask->prepare();
+        return true;
+    }
+    if (op == "rdef") {   // the manager's default files (0x00505094), the task's heap current
+        sead::ScopedCurrentHeapSetter current(gHeap);
+        RenderMgr::loadDefaults(RenderMgr::sInstance);
         return true;
     }
     if (op == "rmk") {
@@ -257,12 +261,6 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     if (op == "rcfg") {
         gStereo.first = x(0);
         albw::setSystemSettings(&gStereo);
-        return true;
-    }
-    // The test-only cut (docs/startup-world.md, "The cut"): a function not ported yet answered at once.
-    if (op == "rcut_glassfilter") {
-        albw::display::PostEffectHolder::sSetUpFilter = [](albw::display::PostEffectFilter* f, const sead::SafeString&,
-                                                           sead::Heap*) { gCalls->push_back("GF:" + hex(f ? f->address3ds : 0)); };
         return true;
     }
     if (op == "rpskip") {   // a test-only cut: the render task's prepare stood in for by a log line
@@ -370,6 +368,23 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         env->colors.read(albw::ByamlIter(at));
         BlockImage image;
         asset_image::assetSingleton(image, *s);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rfset") {   // the filter's set-up (0x0016CF38) on the holder's filter, the task's heap current
+        using albw::display::PostEffectFilter;
+        PostEffectFilter* const f = albw::display::PostEffectHolder::sInstance->filter;
+        static std::string text;
+        text = words[0];
+        const char* const at = text == "=" ? PostEffectFilter::kMorningFogPath : text.c_str();
+        if (!x(2))   // as a filter never set up, its old heap left as it was
+            f->heap = nullptr;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            f->setUp(sead::SafeString(at), x(1) ? gHeap : nullptr);
+        }
+        BlockImage image;
+        asset_image::filterSetUp(image, *f);
         blocks = print(image);
         return true;
     }

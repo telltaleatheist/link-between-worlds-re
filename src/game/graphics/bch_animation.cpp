@@ -2,6 +2,7 @@
 
 #include "game/common/not_ported.h"
 #include "game/graphics/bch_model.h"
+#include "game/graphics/model_instance.h"
 #include "game/sead/heap.h"
 #include "platform/ctr/le_bytes.h"
 
@@ -70,6 +71,38 @@ void BchAnimation::bind(sead::Heap* heap, BchModel* m, const H3dResource* file, 
     default:
         break;
     }
+}
+
+// 0x0013388C
+uint32_t BchAnimation::rebind(ModelInstance& instance) {
+    BchModel* const m = instance.model;
+    model = m;
+    BchStateSet* const states = instance.states;
+    if (!m)
+        originalFaults(0x001338AC, "an animation bound to an instance with no model: its record read through null");
+    if (!hasRecord)
+        originalFaults(0x001338B0, "an animation with no record bound to an instance: its kind read through null");
+    const H3dResource& h = *h3d;
+    const uint8_t* const r = bchBytes(h, record, 0x20, 0x001338B0);
+    uint32_t answer = 0;
+    switch (r[5]) {
+    case 0:
+        answer = h3dBindTargets(targets, h, record, m->model, H3dTargetKind::kBones);   // 0x003FA1C8
+        break;
+    case 1:
+        answer = h3dBindTargets(targets, h, record, m->model, H3dTargetKind::kMaterials);   // 0x003FA0B0
+        if (hasKind6(h, record, 0x00133908, 0x00133910, 0x00133914))
+            h3dBindTextures(textures, h, record, *m->h3d);   // 0x003FB084, its record's +0x90
+        if (states)
+            h3dMarkStates(h, record, *states, targets);   // 0x005675BC
+        break;
+    case 2:
+        answer = h3dBindTargets(targets, h, record, m->model, H3dTargetKind::kShapes);   // 0x003FA2E0
+        break;
+    default:
+        break;
+    }
+    return 1u & ~(answer >> 15);
 }
 
 }  // namespace display
