@@ -65,6 +65,9 @@ struct GameTables {
     uint32_t actorKind00693350;
     StageRow stageInRows[13];
     StageRow stageOutRows[3];
+    // How much of a 3D sound's height below the listener counts in its heard distance, by its user parameter's bits 18
+    // to 21 (0x002569FC): the 15 floats at 0x006A36AC, for the values 1 to 15.
+    float heightScales[15];
     // The room music's names (docs/sound.md, "Room music"): the field table's 27 at 0x007121C0, the group table's 37
     // at 0x007122D4 and the dungeon table's 12 at 0x00712390, with the entries the file leaves null filled as the
     // static initializer 0x005C1AE4 fills them; the dark field's three at the words 0x00711F58 to 0x00711F60; and the

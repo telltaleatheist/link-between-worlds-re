@@ -3,6 +3,7 @@
 
 #include <cstring>
 
+#include "../../crt/arm_float.h"
 #include "game/common/not_ported.h"
 
 namespace albw {
@@ -30,6 +31,7 @@ constexpr uint32_t kEffectPointLists = 0x00716338;
 constexpr uint32_t kEffectPoints = 0x006B4D88;
 constexpr uint32_t kStageInRows = 0x006A3490;
 constexpr uint32_t kStageOutRows = 0x006A3630;
+constexpr uint32_t kHeightScales = 0x006A36AC;
 constexpr uint32_t kEnd = kEffectPointLists + sizeof(GameTables::effectPointLists) / 2 * 4;
 
 GameTables gTables;
@@ -84,6 +86,8 @@ bool loadSoundNames(const uint8_t* code, std::size_t size) {
     gTables.actorKind00693810 = word(code, 0x00693810);
     gTables.actorKind00693700 = word(code, 0x00693700);
     gTables.actorKind00693350 = word(code, 0x00693350);
+    for (uint32_t i = 0; i < 15; ++i)
+        gTables.heightScales[i] = albw_f32_from_bits(word(code, kHeightScales + 4 * i));
     return text(code, size, word(code, kSoundRowNames + 0x1C), gTables.soundName00711FB0);
 }
 

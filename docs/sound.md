@@ -1585,9 +1585,10 @@ added to its own before the limits compare them. Read from the machine code:
   set-up adds it to the start's priority (after the hold's -1) and compares `usat #7` of the sum ("Priority and the
   limits").
 - **The engine.** The game's listener sets its manager's engine to its own (`Part109D78`, sound_system.cpp), whose slot
-  +0x10 is the game's 3D update `0x002569FC` (1,760 bytes: the listener's distance, the volume, pan and priority). That is
-  not ported (ALBW-239), so a 3D start in the game stops there. nw::snd's own engine's slot +0x10 (`0x00408C50`) is reached
-  only through the static engine every manager starts with, and is not ported either.
+  +0x10 is the game's 3D update `0x002569FC` (1,760 bytes: the listener's distance, the volume, pan and priority), ported
+  with nw::snd's own engine's (`0x00408C50`) in ALBW-239 ("The 3D update" below). At a start (flags 0x1000000) the game's
+  gives only the priority, and only with flags bit 1: minus the quiet part of the manager's +0x1C at the listener's
+  distance.
 - **Command 0x0A.** The start sends the sound info's byte after the pan mode (`0x00412C0C` at `0x0040B1EC`) through
   `0x0040D5F4` at `0x0040B1F8`, so the byte is taken to be the pan curve (not checked). The library keeps the 3D start's
   3; the player does not use a sound's pan curve, and the start's own pan mode and curve are not carried.
@@ -1597,8 +1598,9 @@ added to its own before the limits compare them. Read from the machine code:
 - **In the archive:** every one of the 2,189 sounds has 3D information (optional value 8): 1,602 with flags other than 0,
   1,055 of them with bit 1 set; 2,158 with curve 1 and 31 with curve 2; the last byte 0 in all.
 
-sound_3d_start (test_sound_3d.py) runs the 3D start in Unicorn and ours on 82 cases. The engine's slot +0x10 is a
-stand-in on both sides that answers the case's priority, because the game's is not ported. On the original's side, the
+sound_3d_start (test_sound_3d.py) runs the 3D start in Unicorn and ours on 89 cases. The engine is the game's own on
+both sides (since ALBW-239), with an owner, one listener and the game's view as each case has them, so the priority is
+the real one from the listener's distance. On the original's side, the
 archive's reads and command 0x0A are answered at their entries, and the set-up's frame is laid out so its own code runs
 the priority (`0x0040A8D4` to `0x0040A908`). Each line compares:
 - the answer;
@@ -1609,7 +1611,8 @@ the priority (`0x0040A8D4` to `0x0040A908`). Each line compares:
 
 The cases cover:
 - the actor not set up, either way;
-- the clamp at 0 and at 127, a wrapped sum, and a hold from 0;
+- the clamp at 0 and at 127 (each reached at least twice), a wrapped sum, and a hold from 0;
+- no game view, the owner's +0xA2 clear, the engine's own place (+0x48), a listener nearer than its +0x4C, a NaN place;
 - both flag values and the curve mapping;
 - no 3D information, no archive player, no manager, no engine;
 - a sound attached or held before;
@@ -1617,6 +1620,75 @@ The cases cover:
 
 gamesound_3d_info (test_game_sound_library.py) checks our reader against nw::snd's copy (`0x0056CD54`) in Unicorn, on
 every sound in the archive and on ids that are not sounds.
+
+### The 3D update (ALBW-239)
+
+How a 3D sound's volume, pan, pitch and priority follow the listener: an engine's slot +0x10, filling the 0x28-byte
+AmbientParam (`sound_parts.h`) for the flags it is given. The engine's slot +0x08 (`0x00408E40`, in both engines'
+vtables) asks for the sound's own flags (bits 0 to 4 of the 3D parameters' +0x18, and 0x20 when +0x29 is set); the
+manager's slot +0x08 (`0x00408FD0`) passes a sound's update to its engine, nothing with none. All in
+`src/game/sound/sound_3d.cpp`.
+
+The flags: 1 the volume, 2 the priority, 4 the pan, 8 the span (the second pan value), 0x10 the filter, 0x20 the pitch.
+
+**The helpers,** on one listener (`Params10C5EC`: its matrix, place, speed, +0x48 to +0x5C):
+- `0x00409940`: the volume by distance. Up to the listener's +0x4C it is 1. Past it, with t the distance beyond over
+  +0x50: curve 1 gives the ratio to the power t (powf), curve 2 gives 1 - t(1 - ratio), not below 0, any other curve 1.
+  The priority is minus the quiet part of the manager's +0x1C: `-(int)((1 - v) * m1C)`.
+- `0x00409A00`, `0x00409610` and `0x00409838`: the pan. The sound's place in the listener's matrix gives an angle round
+  the listener (atan2f of across and minus ahead, the across and ahead scaled into the listener's +0x48 when farther)
+  and a reach (how far out against +0x48). The engine's three angles (+0x08 to +0x10) split the circle into seven bands
+  at -pi, -b, -pi/2, -a, a, pi/2, b, pi; in each, one value runs along a straight line (`0x0040C650`) and the other sits
+  at 1 or -1. The pan is the side value times the manager's +0x20 times the reach; the span mixes the front value by
+  the reach with a spread from the cosines of a and b, plus 1 and the third angle.
+- `0x00409A64`: the pitch, a Doppler ratio. 1 when the manager's +0x24 (the speed of sound) is 0. The sound's and the
+  listener's speeds along the line between them (or their whole speeds, the sound's taken as away, when they are at one
+  place), times the parameters' +0x29 over 32: 0 when the listener's is above the speed of sound, 65535 when the
+  sound's is at or above it, else (c - listener)/(c - sound).
+- `0x004098FC`: the filter by distance past +0x4C, over +0x50 times +0x58, at most +0x5C.
+- `0x0068B070` (a no-op before `0x0068B074`): where a line meets a plane, 1 with the distance along it; when the line
+  runs beside the plane (its direction's dot with the normal within 2^-23), 3 when it lies in it and 0 otherwise.
+
+**nw::snd's engine** (`0x00408C50`): the volume starts at 0, the priority at minus the manager's +0x1C and the filter
+at 0, then for each listener on the manager's ring the volume and priority are kept at their largest, the filter at its
+largest with its kind the manager's +0x28, and the pan, span and pitch taken from each in turn. With more than one
+listener there is no pan, span or pitch.
+
+**The game's engine** (`0x002569FC`, `Part109D78`): one listener, the ring's first. Without the game's view (the
+singleton at `0x00708998`, made by `0x004ED408` from `0x004EE6C8`, not ported) or with its owner's +0xA2 clear it only
+sets the volume to 0. Otherwise:
+- At a start (flags 0x1000000) every value is taken as it comes; the first update sets the block's +0x24 and does the
+  same; after that each value steps toward its new one (the volume by 0.2, the pan by 0.4, the span by 0.1, the send by
+  0.05), choosing the way by the difference's bits.
+- With its +0x48 set, the engine hears the sound from where the line from the listener along its owner's +0x80 meets the
+  sound's level, not from the listener: across the ground it takes off a spread (its +0x20 and +0x24 times the height
+  between its +0x1C and the sound), and a sound below the listener counts 0.75 of its depth, times a row of the table at
+  `0x006A36AC` (0.9, 0.7, 0.5, 0.3, 0.1, 1.5, 2.0, then 0) picked by the user parameter's bits 18 to 21. Its own pan:
+  the sound's side distance over the spread times 0.6 inside the spread, rising to the manager's +0x20 at 1.5 times the
+  spread, the span 0. The user parameter's bit 29 drops the spread.
+- A volume under 0.01 is made 0 and the update ends there.
+- The pitch uses the true distance, not the heard one.
+- The send (+0x10), except at a start or with the user parameter's bit 30: the engine's +0x44, rising by up to 0.2 from
+  10 to 20 units (0 to 5 with +0x48), at most 1.
+
+**Not ported, for later:** applying the AmbientParam to the sound's voice each frame (nw::snd's per-sound update, which
+calls the manager's slot +0x08), and the set-up's copy of the 3D parameters it reads (`0x0040D818` with the allocator
+`0x0058E99C`). Until the game's view is made, the game's engine keeps every 3D sound silent, as on the 3DS without one.
+
+**The disassembler.** The callee lists given for `0x002569FC` before (ALBW-238's notes) were the disassembler running
+past the function's end: our quick disassembler stopped at the first `pop`, and the listing went on into the next
+function. capstone over the function's true 1,760 bytes gives the callees above.
+
+**Tests.** sound_3d_update (test_sound_3d_update.py, with tests/audio/sound_3d_update_cli.cpp) runs both engines,
+straight and through the manager's slot +0x08, in Unicorn and ours on 4,149 cases and compares the AmbientParam's ten
+words bit for bit: every flag and the start flag, with and without the view and +0xA2, the user parameter's bits, both
+curves and others, listeners inside and past +0x4C, above and below, rotated, moving, one to three of them (none for
+nw::snd's engine), the line along +0x80 crossing the sound's level, beside it and in it, each pan band and spread,
+updates after the first, an angle of pi on the back edge (the only way `0x0040C650`'s two ends are equal), and NaN in
+places. Every instruction of the thirteen functions runs and every condition both holds and fails, but the static's
+guard answering 0 (another thread making the static) and a null place for `0x0068B074`'s distance (neither caller
+passes one). Breaks caught: the step's direction, the spread's subtraction, the send's far end, the line's middle,
+the filter's largest, atan2f; sound_3d_start caught the priority's negation.
 
 ### When a stream's details are there (ALBW-219)
 

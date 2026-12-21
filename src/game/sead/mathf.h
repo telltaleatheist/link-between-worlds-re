@@ -8,7 +8,9 @@ namespace sead {
 
 // 0x004905E0, sead::Mathf::atanIdx_: the angle (a full turn is 2^32) whose tangent is `t`, from 0 to 1, by sead's table
 // of 129 rows (0x006C53D8, from the player's code.bin through albw::GameTables) and a straight line across each row.
-// Every caller is an inlined atan2 that divides the smaller side by the larger.
+// Every caller is an inlined atan2 that divides the smaller side by the larger. The float library's own atan2f
+// (0x0059069C, crt/arm_mathf.h) is called from two places in code.bin: 0x004098D0 (in 0x00409838, nw::snd's angle
+// of a sound round its listener) and 0x004984A8 (in 0x00498470, not ported).
 uint32_t atanIdx(float t);
 
 // The angle of (a, b) as the game's code inlines it around atanIdx (0x003B5BC4 to 0x003B5CE0, 0x002DD998 to

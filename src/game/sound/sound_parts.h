@@ -116,14 +116,18 @@ struct Sound3DParam {
 };
 
 // What a 3D engine fills for a sound (0x28 bytes; 0x00408BD8 starts it so on its stack). Only the priority (+0x20)
-// is read back at a start.
+// is read back at a start. Named by what the engines' update (0x00408C50, 0x002569FC) puts in each, by flag.
 struct AmbientParam {
-    float m00 = 1.0f;          // +0x00
-    float m04 = 1.0f;          // +0x04
-    float m08[5] = {};         // +0x08
-    int32_t m1C = 0;           // +0x1C
-    int32_t priority = 0;      // +0x20
-    int32_t m24 = 0;           // +0x24
+    float volume = 1.0f;       // +0x00: flag 1, by distance (0x00409940)
+    float pitch = 1.0f;        // +0x04: flag 0x20, the Doppler ratio (0x00409A64)
+    float pan = 0.0f;          // +0x08: flag 4
+    float span = 0.0f;         // +0x0C: flag 8, the second pan value
+    float send = 0.0f;         // +0x10: the game's engine's distance ramp (0x002569FC's end)
+    float m14 = 0.0f;          // +0x14
+    float filter = 0.0f;       // +0x18: flag 0x10, by distance (0x004098FC)
+    int32_t filterKind = 0;    // +0x1C: flag 0x10, the manager's +0x28
+    int32_t priority = 0;      // +0x20: flag 2, by distance (0x00409940)
+    int32_t updated = 0;       // +0x24: set by the game's engine's first update
 };
 
 // nw::snd's ambient information for a start (0x14 bytes, on the 3D actor's start's stack): the manager whose slot
@@ -146,7 +150,13 @@ struct Angles10C4E4 {
     // Slot +0x0C, 0x00408BD8: a sound's start priority. An AmbientParam made as above, the flags 0x1000000 (with
     // 0x1000002 when `arg`'s flags have bit 1), slot +0x10 called, and the AmbientParam's priority given back.
     int32_t ambientPriority(const Part10C51C& manager, const Sound3DParam& arg, uint32_t id);
-    // Slot +0x10, 0x00408C50 here: the sound's AmbientParam filled for the flags. Not ported (ALBW-239).
+    // Slot +0x08, 0x00408E40 (the game's engine's too): slot +0x10 with the flags `arg` asks for (its flags' bits 0 to
+    // 4, and 0x20 when its +0x29 is set), for a sound's update.
+    void updateForSound(const Part10C51C& manager, const Sound3DParam& arg, uint32_t id, AmbientParam& out);
+    // Slot +0x10, 0x00408C50 here (docs/sound.md, "The 3D update"): for each listener, the volume (flag 1) and
+    // priority (2) by distance kept at their largest; the pan (4) and span (8); the pitch (0x20); the filter (0x10)
+    // kept at its largest. With more than one listener, no pan, span or pitch. Flag 1 starts the volume at 0, flag 2
+    // the priority at minus the manager's +0x1C, flag 0x10 the filter at 0.
     virtual void updateAmbientParam(const Part10C51C& manager, const Sound3DParam& arg, uint32_t id, uint32_t flags,
                                     AmbientParam& out);
     float a04;   // +0x04
@@ -831,6 +841,8 @@ public:
 
     // Slot +0x0C, 0x00408F94: the engine's start priority for the sound (its slot +0x0C), 0 with no engine.
     int32_t ambientPriority(const Sound3DParam& arg, uint32_t id) const;
+    // Slot +0x08, 0x00408FD0: a sound's update through the engine (its slot +0x08); nothing with no engine.
+    void updateAmbientParam(const Sound3DParam& arg, uint32_t id, AmbientParam& out) const;
 };
 
 // 0x6C bytes of floats (0x0010C5EC).
@@ -862,8 +874,11 @@ class Part109D78 : public Angles10C4E4 {
 public:
     static constexpr uint32_t k3dsSize = 0x4C;
     Part109D78(Part1064F8* owner_, float* at80_);
-    // Slot +0x10, 0x002569FC: the game's own 3D update of a sound's AmbientParam (its volume, pan and priority by the
-    // listener). Not ported (ALBW-239).
+    // Slot +0x10, 0x002569FC: the game's own 3D update of a sound's AmbientParam by the first listener (docs/sound.md,
+    // "The 3D update"): nothing but a silent volume without the game's view or with the owner's +0xA2 clear; with +0x48
+    // set, the sound heard from where the listener's line along the owner's +0x80 crosses the sound's level, its spread
+    // (+0x20, +0x24 times the height between them) taken off, and the pan worked out here; each value moved toward its
+    // new one by a step after the first update; and the send ramped by distance unless the user parameter's bit 30.
     void updateAmbientParam(const Part10C51C& manager, const Sound3DParam& arg, uint32_t id, uint32_t flags,
                             AmbientParam& out) override;
 
@@ -903,6 +918,39 @@ public:
     uint8_t mA1 = 1;                   // +0xA1
     uint8_t mA2 = 0;                   // +0xA2
 };
+
+// The game's view, the singleton at [0x00708998] (made by 0x004ED408 with 0x004ED898, from 0x004EE6C8; none of them
+// ported): the game's 3D update only asks whether there is one, and until it is made every sound through the game's
+// 3D engine is silent.
+extern const void* gView00708998;
+
+// The 3D engines' helpers (docs/sound.md, "The 3D update"), each on the listener (`l`) and the sound's parameters.
+// 0x00409940: the volume by distance past the listener's +0x4C over its +0x50 (curve 1: the ratio to that power;
+// curve 2: falling by 1 - ratio per unit, not below 0; else 1), and the priority, minus the quiet part of the
+// manager's +0x1C.
+void distanceVolume(const Part10C51C& m, const Params10C5EC& l, const Sound3DParam& arg, float distance,
+                    float* volume, int32_t* priority);
+// 0x00409A00: the sound's place in the listener's matrix, then 0x00409610 on it with the engine's angles (`angles`,
+// its +0x08 to +0x10).
+void listenerPan(const Part10C51C& m, const Params10C5EC& l, const Sound3DParam& arg, const float* angles, float* pan,
+                 float* span);
+// 0x00409610: the pan and span for a place in the listener's space, its distance, the listener's +0x48, the
+// manager's +0x20 and the three angles.
+void panForPlace(const float* place, float* pan, float* span, float near, float distance, float width, float a,
+                 float b, float c);
+// 0x00409838: the place's angle round the listener (atan2f) and how far out it is against `near`.
+void placeAngle(const float* place, float* angle, float* reach, float distance, float near);
+// 0x0040C650: the value at `x` on the line through (x0, y0) and (x1, y1); their middle when x0 equals x1.
+float lineAt(float x, float x0, float x1, float y0, float y1);
+// 0x00409A64: the Doppler ratio from the sound's and the listener's speeds (`toSound` from the listener, `distance`
+// its length) and the manager's +0x24; 1 when that is 0.
+float dopplerPitch(const Part10C51C& m, const Params10C5EC& l, const Sound3DParam& arg, const float* toSound,
+                   float distance);
+// 0x004098FC: the filter by distance past the listener's +0x4C, at most its +0x5C.
+float distanceFilter(const Params10C5EC& l, float distance);
+// 0x0068B070: where the line `ray` (a point and a direction) meets the plane (a normal and its distance): 1 and the
+// distance along the line in `t` (when not null), 3 when it lies in the plane, 0 when it runs beside it.
+int32_t linePlane(const float* ray, const float* plane, float* t);
 
 // The identity matrix at 0x007A96F0 (3 rows of 4; the static initializer 0x005A8630 sets it).
 extern const float kIdentity007A96F0[12];

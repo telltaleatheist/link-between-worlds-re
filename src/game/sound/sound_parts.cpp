@@ -46,11 +46,6 @@ int32_t Angles10C4E4::ambientPriority(const Part10C51C& manager, const Sound3DPa
     return out.priority;
 }
 
-// 0x00408C50
-void Angles10C4E4::updateAmbientParam(const Part10C51C&, const Sound3DParam&, uint32_t, uint32_t, AmbientParam&) {
-    notPorted(0x00408C50);
-}
-
 // 0x00408F94
 int32_t Part10C51C::ambientPriority(const Sound3DParam& arg, uint32_t id) const {
     if (!angles)
@@ -595,11 +590,6 @@ Part1064F8::Part1064F8() : matrix{}, m5C{} {
 
 // 0x00109D78
 Part109D78::Part109D78(Part1064F8* owner_, float* at80_) : owner(owner_), at80(at80_), ramp(1.0f) {}
-
-// 0x002569FC
-void Part109D78::updateAmbientParam(const Part10C51C&, const Sound3DParam&, uint32_t, uint32_t, AmbientParam&) {
-    notPorted(0x002569FC);
-}
 
 // 0x0010A464
 Part10A464::Part10A464(uint32_t address3ds) : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds) {}

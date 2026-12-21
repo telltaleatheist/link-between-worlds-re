@@ -1,5 +1,5 @@
-"""The C library's float sine, cosine, tangent and power (USA 0x0059163C, 0x005909A0, 0x00591804, 0x00590EC8 with its
-tail at 0x00591550) and their large-argument reduction (0x005919C4), run as the original code in Unicorn and as
+"""The C library's float sine, cosine, tangent, power (USA 0x0059163C, 0x005909A0, 0x00591804, 0x00590EC8 with its
+tail at 0x00591550) and arc tangent (0x0059069C, with 0x0058FBFC), and their large-argument reduction (0x005919C4), run as the original code in Unicorn and as
 src/crt/arm_mathf.h on the same inputs, compared bit for bit, NaNs included, with the errno each leaves
 (0x007A9140, 0 before each call).
 
@@ -7,7 +7,9 @@ Inputs are drawn at the code's edges: zeros of both signs, denormals, the 2^-12,
 reduction and the floats beside them, the floats nearest whole multiples of pi/2 up to the largest float (where the
 reduced value is smallest and tan's -1/x is largest), every exponent, infinities and NaNs; for powf, each special case
 against each, negative x with whole and fractional y, x beside 1, tiny and huge y, and results at the edges of
-overflow and underflow; then random bit patterns from a fixed seed."""
+overflow and underflow; for atan2f, each special against each, pairs either side of every exponent boundary of its
+paths (0x18 and 0xFD, 27 and 26 binades apart, the close-in-size test), both scalings and ratios near 1/2 and 1; then
+random bit patterns from a fixed seed."""
 import math
 import os
 import random
@@ -23,11 +25,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import objects_run  # noqa: E402  (the condition test and the literal finder)
 
 ROOT = native.ROOT
-SIN, COS, TAN, POW, RRED = 0x0059163C, 0x005909A0, 0x00591804, 0x00590EC8, 0x005919C4
+SIN, COS, TAN, POW, RRED, ATAN2, CLASSIFY = 0x0059163C, 0x005909A0, 0x00591804, 0x00590EC8, 0x005919C4, 0x0059069C, 0x0058FBFC
 ERRNO = 0x007A9140
 FMOD, REM, REM_SPECIAL, CASES = 0x00590DEC, 0x00691F88, 0x00692084, 0x00114D80
 SIZES = {SIN: 456, COS: 380, TAN: 432, RRED: 324, POW: 1672, 0x00591550: 236, FMOD: 220, REM: 252, REM_SPECIAL: 44,
-         CASES: 160}   # docs/port-inventory.tsv
+         CASES: 160, ATAN2: 624, CLASSIFY: 44}   # docs/port-inventory.tsv
 SRC = ['src/crt/arm_mathf.h', 'src/crt/arm_mathf_tables.h', 'src/crt/arm_float.h', 'src/crt/arm_mul_fz.h', 'tests/assets/mathf_cli.cpp',
        'tests/native/quiet_faults.h', 'tests/differential/test_mathf.py']
 _exe = []
@@ -241,6 +243,58 @@ def powf(c):
     theirs = [original(o, POW, [x, y]) for x, y in ps]
     cover.check(c, 'powf', POW_WAIVE)
     compare(c, 'powf', ps, run_native(['pow %08x %08x' % p for p in ps]), theirs)
+
+
+def atan2_pairs():
+    vals = SPECIAL + [0x0C000000, 0x0BFFFFFF, 0x0C000001, 0x7E800000, 0x7E7FFFFF, 0x7E800001, 0x3F000000, 0x3F000001,
+                      0x3EFFFFFF, 0x4D000000, 0x32800000, 0x4D800000, 0x32000000, 0x40400000, 0xC0400000, 0x00FFFFFF,
+                      0x01000000, 0x0C800000, 0x7F000000, 0xFF000000, 0x8C000000, 0xFE800000]
+    p = [(y, x) for y in vals for x in vals]
+    rng = random.Random(690)
+
+    def f(e, sign=None):
+        return ((rng.getrandbits(1) if sign is None else sign) << 31) | (e << 23) | rng.getrandbits(23)
+
+    for _ in range(3000):   # binades apart: either side of 27 and -26
+        ex = rng.randint(0x19, 0xE0)
+        d = rng.choice([25, 26, 27, 28, 29, -24, -25, -26, -27, -28])
+        if 0x18 <= ex + d < 0xFD:
+            p.append((f(ex + d), f(ex)))
+    for _ in range(4000):   # close in size: the half path, either sign, and just past it
+        x = rng.getrandbits(32) & 0x8FFFFFFF | 0x30000000
+        y = ((x & 0x7FFFFFFF) + rng.randint(-0x900000, 0x900000)) | (rng.getrandbits(1) << 31)
+        p += [(y, x), (x, y)]
+    for _ in range(3000):   # both small or both huge: the scalings; one small, one huge
+        p.append((f(rng.randint(0, 0x17)), f(rng.randint(0, 0x7F))))
+        p.append((f(rng.randint(0xFD, 0xFE)), f(rng.randint(0x80, 0xFE))))
+        p.append((f(rng.randint(0, 0x17)), f(rng.randint(0x80, 0xFE))))
+        p.append((f(rng.randint(0x80, 0xFE)), f(rng.randint(0, 0x17))))
+    for _ in range(3000):   # ratios near 1/2 and 1
+        x = rng.uniform(-100, 100)
+        p.append((bits(x * rng.choice([0.5, -0.5, 1, -1, 2, -2]) * (1 + rng.uniform(-1e-3, 1e-3))), bits(x)))
+    for _ in range(6000):
+        p.append((rng.getrandbits(32), rng.getrandbits(32)))
+    for _ in range(4000):
+        p.append((bits(rng.uniform(-1000, 1000)), bits(rng.uniform(-1000, 1000))))
+    return p
+
+
+ATAN2_WAIVE = [
+    ('a quotient under flush-to-zero is never a denormal, so 0x0058FBFC never answers 4 for it and 0x005919B4 is never '
+     'called (the header\'s FIX (A))', [(0x005907B0, 'held')]),
+    ('0x0058FBFC is only asked of the quotient of a y over an x 27 binades larger, which is never infinite or a NaN',
+     [(0x0058FC18, 'held')]),
+]
+
+
+@test('mathf_atan2f', sources=SRC)
+def atan2f(c):
+    o = arm_original.original()
+    ps = atan2_pairs()
+    cover = Coverage(o, [ATAN2, CLASSIFY])
+    theirs = [original(o, ATAN2, [y, x]) for y, x in ps]
+    cover.check(c, 'atan2f', ATAN2_WAIVE)
+    compare(c, 'atan2f', ps, run_native(['atan2 %08x %08x' % p for p in ps]), theirs)
 
 
 # The float library's tables as the original has them, in arm_mathf_tables.h's order: (address, words).

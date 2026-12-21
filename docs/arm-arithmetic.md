@@ -172,6 +172,28 @@ x86-64 has no default-NaN mode, so a computed NaN's bit pattern can differ from 
   and that every NaN the VFP makes there is `0x7FC00000`. Use them where a float's bits can be seen: a bit cast to an
   integer, a float written to a save or sent over the network, a float hashed or compared with `memcmp`.
 
+### A bit compare after arithmetic (ALBW-239)
+
+The game's code does compare floats as integers. nw::snd's 3D update (`0x002569FC`) moves each value toward its new one
+by a step, choosing the direction by the difference's bits (`vmov r1, s0; cmp r1, r0` against the step's pattern as a
+signed word, then as an unsigned one, at `0x00256F40` to `0x00256F5C`), and holds its send at 1 by its bits (signed,
+above `0x3F800000`). There a NaN's sign is read: a NaN with the sign bit clear is above every positive pattern, so the
+send becomes 1 and the value steps up; one with it set is below every positive pattern as a signed word and above every
+pattern as an unsigned one, so the send stays a NaN and the value steps down.
+
+The rule: the game's threads run with DN set (above), so every NaN the VFP's arithmetic makes, an add, a multiply, a
+divide, a square root, is the default `0x7FC00000`, sign clear, whatever NaN went in. A negate (`vneg`) and a move are not
+arithmetic: they flip or keep the sign of the NaN they are given, and the next arithmetic makes it the default again. The
+host's arithmetic keeps the incoming NaN's sign and payload instead (ARM64 with DN clear, x86-64 always), and its `-x` of
+a NaN flips the sign as the VFP's does. A NaN place in the 3D update (`-off / facing` in the line-plane test, `0x0068B074`)
+gave `0xFFC00000` on the Mac and the original's `0x7FC00000`, and the send and the step went the other way
+(test_sound_3d_update showed it on four cases of 4,000).
+
+So, when ported code looks at a float's bits after arithmetic (a cast to an integer, `albw_f32_bits`, a store the tests
+compare bit for bit), pass the arithmetic's result through `albw_f32_canon` first, and do not pass a value the code only
+loaded or moved: a NaN read from memory keeps its pattern on the 3DS too. sound_3d.cpp's `vfp()` is that rule in one
+place.
+
 ### Where the game's own NaNs go
 
 `0x00692084` is not called on its own: it is the inf-and-NaN branch of the float remainder routine at `0x00691F88`

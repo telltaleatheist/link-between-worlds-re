@@ -1,5 +1,5 @@
 // src/crt/arm_mathf.h driven from the test (tests/differential/test_mathf.py): one call per line, floats as bit patterns
-// in hex, in the 3DS's float mode. Lines: "sin x", "cos x", "tan x", "pow x y", "fmod x y", "rem x y" (the remainder's bits), "rred x"; each answers the result's bits and the
+// in hex, in the 3DS's float mode. Lines: "sin x", "cos x", "tan x", "pow x y", "atan2 y x", "fmod x y", "rem x y" (the remainder's bits), "rred x"; each answers the result's bits and the
 // errno it left (0 before each call); "rred" answers the reduced value and the quadrant.
 #include <cstddef>
 #include <cstdio>
@@ -31,6 +31,10 @@ int main() {
             if (std::scanf("%x", &b) != 1)
                 return 2;
             r = albw_crt::powf(x, albw_f32_from_bits(b));
+        } else if (!std::strcmp(op, "atan2")) {
+            if (std::scanf("%x", &b) != 1)
+                return 2;
+            r = albw_crt::atan2f(x, albw_f32_from_bits(b));
         } else if (!std::strcmp(op, "sin")) {
             r = albw_crt::sinf(x);
         } else if (!std::strcmp(op, "tan")) {

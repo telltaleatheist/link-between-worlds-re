@@ -1,6 +1,6 @@
-// The C library's float sine, cosine, tangent and power, as the game's code has them (armcc's mathlib,
+// The C library's float sine, cosine, tangent, power and arc tangent, as the game's code has them (armcc's mathlib,
 // docs/arm-arithmetic.md, "The float library"): USA 0x0059163C sinf, 0x005909A0 cosf, 0x00591804 tanf, 0x005919C4
-// their reduction of large arguments, 0x00590EC8 powf with its tail at 0x00591550.
+// their reduction of large arguments, 0x00590EC8 powf with its tail at 0x00591550, 0x0059069C atan2f.
 //
 // Every step is the VFP's, in the code's order: a multiply-add (VMLA, VMLS) is a product rounded and then a sum rounded,
 // never fused (build with -ffp-contract=off); every product goes through albw_f32_mul_fz, so a result under the
@@ -502,6 +502,88 @@ inline float fmodf(float x, float y) {
     if ((bx & 0x80000000u) == (r & 0x80000000u))
         return F(r);
     return F(r) - F((r & 0x80000000u) | (by & 0x7FFFFFFFu));
+}
+
+// 0x0059069C: the angle of (x, y), from -pi to pi. NaNs give the default NaN. A zero pair takes x as an infinity of its
+// sign, two infinities become ones, an infinite y or a zero x makes y infinite and x a zero, each keeping its sign; a
+// pair with an exponent under 0x18 or over 0xFC is scaled by 2^32 or 2^-32 when both lie on the same side of 0x80. Past
+// 27 binades apart the answer is +-pi/2, or y / x (or +-pi with a negative x) the other way. Otherwise the smaller over
+// the larger, less a half when they are close in size (atan(1/2) added back in two parts), through the polynomial.
+// No errno.
+inline float atan2f(float y, float x) {
+    using namespace mathf_detail;
+    uint32_t by = B(y), bx = B(x);
+    auto inRange = [](uint32_t b) { return uint32_t(0xE8000000u + (b << 1)) < 0xE5000000u; };
+    if (!(inRange(by) && inRange(bx))) {
+        if ((by << 1) > 0xFF000000u || (bx << 1) > 0xFF000000u)
+            return albw_f32_canon(y + x);   // 0x005906D0
+        if (((by | bx) << 1) == 0) {
+            bx |= 0x7F800000u;
+        } else if ((by << 1) == 0xFF000000u && (bx << 1) == 0xFF000000u) {
+            by &= ~0x40000000u;
+            bx &= ~0x40000000u;
+        } else if ((by << 1) == 0xFF000000u || (bx << 1) == 0) {
+            by |= 0x7F800000u;
+            bx &= 0x80000000u;
+        } else if ((((bx << 1) ^ (by << 1)) & 0x80000000u) == 0) {
+            const float scale = int32_t(bx << 1) >= 0 ? F(0x4F800000u) : F(0x2F800000u);   // 2^32, 2^-32
+            by = B(mul(F(by), scale));
+            bx = B(mul(F(bx), scale));
+        }
+        y = F(by);
+        x = F(bx);
+    }
+    const int32_t apart = int32_t((by << 1) >> 24) - int32_t((bx << 1) >> 24);   // 0x00590750
+    if (apart > 27)
+        return (by & 0x80000000u) ? F(0xBFC90FDBu) : F(0x3FC90FDBu);
+    if (apart < -26) {
+        if (bx & 0x80000000u)
+            return (by & 0x80000000u) ? F(0xC0490FDBu) : F(0x40490FDBu);
+        return y / x;   // 0x005907A0 (its underflow call, 0x005919B4: the header's FIX (A))
+    }
+    float num, den, hi, lo;
+    uint32_t bn, bd;
+    if ((by << 1) > (bx << 1)) {   // 0x005907C8: |y| the larger: pi/2 less atan(x / y)
+        num = x;
+        den = -y;
+        bn = bx;
+        bd = by ^ 0x80000000u;
+        hi = (by & 0x80000000u) ? F(0xBFC90000u) : F(0x3FC90000u);
+        lo = (by & 0x80000000u) ? F(0xB9FDAA22u) : F(0x39FDAA22u);
+    } else {                       // 0x00590840: |x| the larger: atan(y / x), and pi with a negative x
+        num = y;
+        den = x;
+        bn = by;
+        bd = bx;
+        if (!(bx & 0x80000000u)) {
+            hi = lo = F(0);
+        } else {
+            hi = (by & 0x80000000u) ? F(0xC0490000u) : F(0x40490000u);
+            lo = (by & 0x80000000u) ? F(0xBA7DAA22u) : F(0x3A7DAA22u);
+        }
+    }
+    float t;
+    if (((bd - bn) << 1) >= 0x1000000u) {
+        t = num / den;   // 0x00590868
+    } else {             // 0x00590804: close in size: atan(t) = atan(1/2) + atan((t - 1/2) / (1 + t/2))
+        const bool differ = ((bn ^ bd) & 0x80000000u) != 0;
+        const float half = differ ? F(0xBF000000u) : F(0x3F000000u);
+        if (differ) {
+            lo = lo - F(0x37CE0AC3u);
+            hi = hi - F(0x3EED6000u);
+        } else {
+            lo = lo + F(0x37CE0AC3u);
+            hi = hi + F(0x3EED6000u);
+        }
+        t = mls(num, half, den) / mla(den, num, half);
+    }
+    const float z = mul(t, t);   // 0x0059086C
+    float p = mla(F(0x3DD5B88Fu), z, F(0xBD65AD2Du));
+    const float tz = mul(t, z);
+    p = mla(F(0xBE11B50Fu), z, p);
+    p = mla(F(0x3E4CC861u), z, p);
+    p = mla(F(0xBEAAAAA8u), z, p);
+    return (mla(lo, tz, p) + t) + hi;
 }
 
 }  // namespace albw_crt

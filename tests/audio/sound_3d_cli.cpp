@@ -1,8 +1,8 @@
 // The 3D actor's start (0x00408628) and the start's priority with its ambient part, ours, for test_sound_3d.py: one
-// case per line on stdin, one line out, in the form the test prints for the original. The engine at the manager's
-// +0x18 is a stand-in on both sides (the game's own, 0x002569FC, is not ported): it hands back the case's priority and
-// records what it was given. The library is a stand-in too, answering the archive's reads from the case and recording
-// the set-up; the priority is GameSoundLibrary::startPriority, the code the library runs.
+// case per line on stdin, one line out, in the form the test prints for the original. The engine at the manager's +0x18
+// is the game's own (0x002569FC), with an owner, one listener and the game's view as the case has them; it records what
+// it was given before it runs. The library is a stand-in, answering the archive's reads from the case and recording the
+// set-up; the priority is GameSoundLibrary::startPriority, the code the library runs.
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -15,6 +15,7 @@
 #include "game/sdk/ctr_host.h"
 #include "game/sound/sound_library.h"
 #include "game/sound/sound_parts.h"
+#include "game/sound/sound_system.h"
 #include "platform/audio/game_sound_library.h"
 #include "game_tables_env.h"
 
@@ -23,9 +24,10 @@ namespace snd = albw::sound;
 namespace {
 
 struct Case {
-    uint32_t hold, base, id, m81, m54, mgr, engine, player, found, flags, ratio, curve, m09, user, give, after, before,
-        m64;
+    uint32_t hold, base, id, m81, m54, mgr, engine, player, found, flags, ratio, curve, m09, user, view, a2, own, mm1c,
+        near, unit, after, before, m64;
     uint32_t pos[6];
+    uint32_t lpos[3];
 };
 
 std::string hex(const void* p, size_t n) {
@@ -60,17 +62,21 @@ std::string argBytes(const snd::Sound3DParam& a) {
 
 std::string paramBytes(const snd::AmbientParam& a) {
     std::vector<uint8_t> v;
-    put(v, a.m00);
-    put(v, a.m04);
-    for (float f : a.m08) put(v, f);
-    put(v, a.m1C);
+    put(v, a.volume);
+    put(v, a.pitch);
+    put(v, a.pan);
+    put(v, a.span);
+    put(v, a.send);
+    put(v, a.m14);
+    put(v, a.filter);
+    put(v, a.filterKind);
     put(v, a.priority);
-    put(v, a.m24);
+    put(v, a.updated);
     return hex(v.data(), v.size());
 }
 
-struct Engine final : snd::Angles10C4E4 {
-    int32_t give = 0;
+struct Engine final : snd::Part109D78 {
+    Engine(snd::Part1064F8* owner, float* at80) : Part109D78(owner, at80) {}
     bool seen = false;
     uint32_t flags = 0, id = 0;
     const snd::Part10C51C* manager = nullptr;
@@ -84,7 +90,7 @@ struct Engine final : snd::Angles10C4E4 {
         id = i;
         flags = f;
         init = out;
-        out.priority = give;
+        Part109D78::updateAmbientParam(m, a, i, f, out);
     }
 };
 
@@ -125,6 +131,9 @@ struct Library final : snd::NotPortedLibrary {
         return true;
     }
     uint32_t soundUserParamOf(snd::Part10B64C&, uint32_t) override { return c->user; }
+    // The engine's user parameter, through the sound system (0x00588174).
+    bool hasArchive(const snd::Part10CAAC&) override { return true; }
+    uint32_t soundUserParam(const snd::Part10CAAC&, uint32_t) override { return c->user; }
     void soundCommand0A(snd::LibrarySound& s, uint8_t v) override {
         sent = true;
         sentTo = &s;
@@ -142,17 +151,54 @@ int main() {
     }
     albw::sdk::installHost(albw::sdk::kStandIns);
     albw::runStartUp();
+    if (!snd::SoundSystem::sInstance)
+        snd::SoundSystem::createInstance(nullptr);
+    snd::SoundSystem* system = snd::SoundSystem::sInstance;
+    if (!system || !system->part24 || !system->part34) {
+        std::printf("no sound system\n");
+        return 2;
+    }
+    snd::Part10CAAC data;
+    system->part24->part140 = &data;
+    snd::Part1064F8& owner = *system->part34;
+    static int viewBox = 0;
     std::string line;
     while (std::getline(std::cin, line)) {
         std::istringstream in(line);
         Case c{};
         uint32_t* w = &c.hold;
-        for (int i = 0; i < 18; ++i) in >> std::hex >> w[i];
+        for (int i = 0; i < 23; ++i) in >> std::hex >> w[i];
         for (uint32_t& p : c.pos) in >> std::hex >> p;
+        for (uint32_t& p : c.lpos) in >> std::hex >> p;
 
-        Engine engine;
-        engine.give = int32_t(c.give);
+        Library lib;
+        lib.c = &c;
+        snd::setSoundLibrary(&lib);
+        snd::gView00708998 = c.view ? &viewBox : nullptr;
+        owner.mA2 = uint8_t(c.a2);
+        owner.m5C[9] = 0.0f;
+        owner.m5C[10] = -1.0f;
+        owner.m5C[11] = 0.0f;
+        Engine engine(&owner, &owner.m5C[9]);
+        engine.m1C = 0.0f;
+        engine.m20 = 0.25f;
+        engine.m24 = 0.25f;
+        engine.m48 = uint8_t(c.own);
+        snd::Params10C5EC listener;
+        for (int i = 0; i < 12; ++i)
+            listener.m00[i] = (i % 5 == 0) ? 1.0f : 0.0f;
+        for (int i = 0; i < 3; ++i)
+            std::memcpy(&listener.m00[12 + i], &c.lpos[i], 4);
+        for (int i = 15; i < 18; ++i)
+            listener.m00[i] = 0.0f;
+        listener.m48 = 6.0f;
+        std::memcpy(&listener.m4C, &c.near, 4);
+        std::memcpy(&listener.m50, &c.unit, 4);
         snd::Part10C51C manager;
+        manager.listenerCount = 1;
+        manager.listeners.prev = manager.listeners.next = &listener.link;
+        listener.link.prev = listener.link.next = &manager.listeners;
+        manager.m1C = c.mm1c;
         manager.angles = c.engine ? &engine : nullptr;
         snd::Part10B64C player(0);
         snd::Part10C484 actor;
@@ -164,9 +210,6 @@ int main() {
         std::memcpy(actor.m68, c.pos, sizeof c.pos);
         snd::SoundHandle handle;
         handle.sound = c.before ? kSound : nullptr;
-        Library lib;
-        lib.c = &c;
-
         const uint8_t r = actor.setupSound(lib, handle, c.id, nullptr, c.hold != 0);
         std::printf("r=%x", r);
         if (lib.reached) {

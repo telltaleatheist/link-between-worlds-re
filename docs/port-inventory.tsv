@@ -6554,7 +6554,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002569E0	12	honest	src/work5/templater/gen/func_002569E0.cpp	unknown	no evidence	src/work5/templater/gen/func_002569E0.cpp (upstream source, built natively)	upstream_player_1		free		
 002569EC	8	honest	src/work8/nm1/fh_002569EC.cpp	unknown	no evidence				layout		002569F4
 002569F4	8	honest	src/work8/nm1/r_002569EC.cpp	unknown	no evidence				free		
-002569FC	1760	unmatched		unknown	no evidence						
+002569FC	1760	unmatched		unknown	no evidence	src/game/sound/sound_3d.cpp albw::sound::Part109D78::updateAmbientParam	sound_3d_update,sound_3d_start				
 002570DC	8	honest	src/work8/nm1/fh_002570DC.cpp	unknown	no evidence				layout		002570E4
 002570E4	12	honest	src/work8/nm1/r_002570DC.cpp	unknown	no evidence				free		
 002570F0	56	honest	src/work7/gpt16/func_002570F0.cpp	unknown	no evidence				free		
@@ -13677,14 +13677,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00408B94	52	unmatched		unknown	no evidence						
 00408BC8	16	honest	src/work7/ds7/hid/ptr1.cpp	unknown	no evidence				layout		
 00408BD8	120	unmatched		unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Angles10C4E4::ambientPriority	sound_3d_start				
-00408C50	496	unmatched		unknown	no evidence						
-00408E40	100	unmatched		unknown	no evidence						
+00408C50	496	unmatched		unknown	no evidence	src/game/sound/sound_3d.cpp albw::sound::Angles10C4E4::updateAmbientParam	sound_3d_update				
+00408E40	100	unmatched		unknown	no evidence	src/game/sound/sound_3d.cpp albw::sound::Angles10C4E4::updateForSound	sound_3d_update				
 00408EA4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_11		free		
 00408EA8	28	honest	src/work7/ds5/func_00408EA8.cpp	unknown	no evidence				free		
 00408EC4	140	unmatched		unknown	no evidence						
 00408F50	68	honest	src/work7/ds5/func_00408F50.cpp	unknown	no evidence				free		
 00408F94	60	honest	src/work7/ds5/v_calls.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part10C51C::ambientPriority	sound_3d_start		layout		
-00408FD0	56	unmatched		unknown	no evidence						
+00408FD0	56	unmatched		unknown	no evidence	src/game/sound/sound_3d.cpp albw::sound::Part10C51C::updateAmbientParam	sound_3d_update				
 00409008	152	unmatched		unknown	no evidence						
 004090A0	64	unmatched		unknown	no evidence						
 004090E0	32	honest	src/work7/gpt19/func_004090E0.cpp	unknown	no evidence				layout		
@@ -13699,12 +13699,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00409454	328	honest	src/work8/lead/matched_1020/00409454_replace_drafter_1211.cpp	unknown	no evidence				layout		
 0040959C	96	honest	src/work8/lead/matched_1020/0040959C.cpp	unknown	no evidence				layout		
 004095FC	20	honest	src/work7/gpt19/func_004095FC.cpp	unknown	no evidence				free		
-00409610	552	unmatched		unknown	no evidence						
-00409838	196	unmatched		unknown	no evidence						
-004098FC	68	honest	src/work8/lead/matched_1020/004098FC_replace_pragma1126.c	unknown	no evidence				casts		
-00409940	192	unmatched		unknown	no evidence						
-00409A00	100	unmatched		unknown	no evidence						
-00409A64	280	unmatched		unknown	no evidence						
+00409610	552	unmatched		unknown	no evidence	src/game/sound/sound_3d.cpp albw::sound::panForPlace	sound_3d_update				
+00409838	196	unmatched		unknown	no evidence	src/game/sound/sound_3d.cpp albw::sound::placeAngle	sound_3d_update				
+004098FC	68	honest	src/work8/lead/matched_1020/004098FC_replace_pragma1126.c	unknown	no evidence	src/game/sound/sound_3d.cpp albw::sound::distanceFilter	sound_3d_update		casts		
+00409940	192	unmatched		unknown	no evidence	src/game/sound/sound_3d.cpp albw::sound::distanceVolume	sound_3d_update,sound_3d_start				
+00409A00	100	unmatched		unknown	no evidence	src/game/sound/sound_3d.cpp albw::sound::listenerPan	sound_3d_update				
+00409A64	280	unmatched		unknown	no evidence	src/game/sound/sound_3d.cpp albw::sound::dopplerPitch	sound_3d_update				
 00409B7C	16	honest	src/work5/templater/gen/func_00409B7C.cpp	unknown	no evidence				layout		00409B8C
 00409B8C	60	honest	src/work7/gpt19/func_00409B8C.cpp	unknown	no evidence				layout		
 00409BC8	152	unmatched		unknown	no evidence						
@@ -13735,7 +13735,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0040C584	8	honest	src/work5/templater/gen/func_0040C584.cpp	unknown	no evidence				layout		0040C58C
 0040C58C	52	honest	src/work7/gpt27/func_0040C58C.cpp	sound-lib	callers: all 2 callers are sound-lib				layout		
 0040C5C0	144	unmatched		sound-lib	callers: all 2 callers are sound-lib						
-0040C650	68	honest	src/work7/ds5/func_0040C650.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/work7/ds5/func_0040C650.cpp (upstream source, built natively)	upstream_sound_lib_1		free		
+0040C650	68	honest	src/work7/ds5/func_0040C650.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/game/sound/sound_3d.cpp albw::sound::lineAt	sound_3d_update,sound_3d_start,upstream_sound_lib_1		free		
 0040C694	168	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914						
 0040C73C	256	honest	src/work8/lead/matched_1020/0040C73C_replace_drafter_1211.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				layout		
 0040C83C	8	honest	src/work8/nm1/fh_0040C83C.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				layout		0040C844
@@ -21682,7 +21682,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00590520	68	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp startRecordList	gpu_memory_list				
 00590564	12	honest	src/work5/templater/gen/func_00590564.cpp	unknown	no evidence	src/work5/templater/gen/func_00590564.cpp (upstream source, built natively)	upstream_unknown_18		free		
 00590570	300	unmatched		unknown	no evidence						
-0059069C	624	unmatched		unknown	no evidence						
+0059069C	624	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::atan2f	mathf_atan2f,sound_3d_update				
 0059090C	148	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp game_ceilf	leaf_game_ceilf				
 005909A0	380	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::cosf	mathf_cosf				
 00590B1C	560	unmatched		unknown	no evidence						
@@ -25868,8 +25868,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0068AF80	80	honest	src/work7/gpt22/func_0068AF80.cpp	unknown	no evidence				layout		
 0068AFD0	80	honest	src/work7/gpt22/func_0068AFD0.cpp	unknown	no evidence				layout		
 0068B020	80	honest	src/work7/gpt22/func_0068B020.cpp	unknown	no evidence				layout		
-0068B070	4	honest	src/work8/lead/matched_1020/0068B070.cpp	unknown	no evidence				free		
-0068B074	192	unmatched		unknown	no evidence						
+0068B070	4	honest	src/work8/lead/matched_1020/0068B070.cpp	unknown	no evidence	src/game/sound/sound_3d.cpp albw::sound::linePlane	sound_3d_update,sound_3d_start		free		
+0068B074	192	unmatched		unknown	no evidence	src/game/sound/sound_3d.cpp albw::sound::linePlane	sound_3d_update,sound_3d_start				
 0068B134	84	honest	src/work7/gpt30/func_0068B134.cpp	graphics-code	callers: all 2 callers are graphics-code	src/work7/gpt30/func_0068B134.cpp (upstream source, built natively)	upstream_graphics_code_1		free		
 0068B188	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free		
 0068B18C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free		
