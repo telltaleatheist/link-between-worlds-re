@@ -50,6 +50,11 @@ public:
     // controller's previous hold renumbered the same way; otherwise idle. Then the idle count moved on or reset.
     void calc(uint32_t prevHold, bool prevPointerOn) override;
 
+    // 0x004945FC (sead's setPadConfig): `padBitMax_` bits (above 32: nothing done) taken from `table`, the sticks'
+    // start bits found in it (the entries 0x14 and 0x18) when `useStickBits`, else none, and the touch key's (the first
+    // 0xF), else none.
+    void setPadConfig(int32_t padBitMax_, const uint8_t* table, bool useStickBits);
+
     uint8_t padConfig[0x1C];   // +0x170: the controller's bit for each of this wrapper's
 };
 

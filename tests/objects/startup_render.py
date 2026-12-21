@@ -105,6 +105,24 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
                      halfwords at +8), +0x1C s and +0x1D d
   'rltab k'          0x003FA6B0 on the last 'rlbuf' table with its pair k current (+0x48): the block, every byte
                      the call wrote
+  'rtop'             the render task made TaskRender's instance (0x0014B1B0, as the root task's callback does), and
+                     the top screen's viewport made as the prepare makes it (0x0014BE28 to 0x0014BE64) at its +0x1B0
+  'rfont h'          the font holder made (0x0013B418 with no heap) with the task's heap current, then its fonts
+                     loaded (0x0013B020, in the task's heap when h is 1, else none given): the holder (its disposer
+                     when new), each font made and its file whole, the holder's two words, the table's guard
+                     (0x0070D788) and, once filled, the table (0x0076F090)
+  'rpause'           the pause menu's holder made (0x004AB4D0 with no heap) with the task's heap current, the static
+                     initializers it reads run first (0x005E6138, 0x005C25FC, 0x005EDD90): the blocks made, its two
+                     words (0x0070BD68) and the default view's target (0x0079DCB8)
+  'r850', 'r898'     0x001664CC's and 0x00503BE4's singletons made with no heap, the task's heap current: the blocks
+                     made and their two words (0x0070B850, 0x0070B898)
+  'rpage'            a page (0x00494CF8, 0x84 bytes from the task's heap, named by the pause page's name) added to the
+                     pause menu's input (0x004A0988)
+  'rshow i r'        0x004A09C4 on the pause menu's input for page i (0 the pause page, then those 'rpage' made; ff
+                     none), r its `remember`: the input's history head, the page shown and each page's history node
+  'rff <hex>|- a'    a font file of the test's own in a block of the task's heap (alignment 0x80; '-' the last one
+                     again), and a ResFont made in the heap (0x00421244) and given it (0x00420F0C), twice when a is 1:
+                     the two answers; the font, and the file whole
 
 0x00504ED0's part that runs the GPU (0x00504F4C to 0x00505058) is the renderer's on our side: the original's is
 skipped and logged as 'V<dst>,<size>,<the bytes>'.
@@ -118,7 +136,8 @@ import startup_sound
 
 OPS = ('rtask', 'rprep', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
-       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn')
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn',
+       'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff')
 SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
 TAIL, TAIL_END = 0x00133378, 0x001333EC
 CFG_INIT, CFG_READ, CFG_END = 0x0010140C, 0x00108630, 0x001024E0
@@ -136,6 +155,17 @@ SHADERS, MAKE_SHADERS = 0x0070BA08, 0x002C2574
 LAYOUT, MAKE_LAYOUT, SET_UP_LAYOUT, LOAD_ARCHIVE = 0x0070B898, 0x00503BE4, 0x00503A8C, 0x00503CA4
 LAYOUT_LOAD_CALL, FONT_ALLOCATORS, RESOURCE_MGR = 0x00503B90, 0x00714C80, 0x007153D0
 SET_UP_DRAWER, ARCHIVE_NAMES = 0x003FDFF4, 0x0074F5C0
+# Start-up E (docs/startup-world.md): the font holder and its loader, the table it fills and the table's guard; the
+# pause menu's holder; two singletons; the static initializers the pause menu reads (0x005E6138: the rectangle at
+# 0x0070BD58 and the texts at 0x0074FAD0; 0x005C25FC: the default view at 0x0079DBA0).
+FONTS, MAKE_FONTS, LOAD_FONTS, FONT_TABLE, FONT_GUARD = 0x0070D780, 0x0013B418, 0x0013B020, 0x0076F090, 0x0070D788
+PAUSE, MAKE_PAUSE = 0x0070BD68, 0x004AB4D0
+INVALID_POINTER, INVALID_POINTER_INIT = 0x00714EC8, 0x005EDD90   # as startup_inputprep.py runs it
+MAKE_RES_FONT, SET_RESOURCE = 0x00421244, 0x00420F0C
+MAKE_PAGE, ADD_PAGE, SHOW_PAGE = 0x00494CF8, 0x004A0988, 0x004A09C4
+MAKE_INSTANCE = 0x0014B1B0   # the render task made TaskRender's instance (0x00712F70)
+OBJ850, MAKE_850, OBJ898, MAKE_898 = 0x0070B850, 0x001664CC, LAYOUT, MAKE_LAYOUT
+PAUSE_INIT, PAUSE_INIT_WORDS, VIEW_INIT, VIEW = 0x005E6138, (0x0070BD48, 0x20), 0x005C25FC, 0x0079DBA0
 ACTOR_NAMES_INIT, ACTOR_NAMES, ACTOR_MODELS = 0x005D0FF8, 0x00729028, 0x00707C80
 ACTOR_GROUPS, ACTOR_COUNTS = 0x00693A60, 0x00693CE0
 SHADOWS, MAKE_SHADOWS = 0x0070BCD0, 0x001B8DCC
@@ -224,13 +254,15 @@ class RenderOps:
         self.orig, self.name, self.hm, self.roots, self.fault = orig, name, heap_mgr_ptr, roots, fault
         self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (SCRATCH, SCRATCH_SIZE)] +
                                               SINGLETON_GLOBALS + [(ASSET, 8), (PE_HOLDER, 8),
-                                              (LIGHT, 8), (ID_GUARD, 4), (IDENTITY, 0x30), (0x0070BA40, 8)])
+                                              (LIGHT, 8), (ID_GUARD, 4), (IDENTITY, 0x30), (0x0070BA40, 8),
+                                              (FONTS, 0xC), (FONT_TABLE, 0x20), (PAUSE, 8), (OBJ850, 8),
+                                              (OBJ898, 8), (VIEW + 0x118, 4)])
         self.hooks = []
         self.reset()
 
     def reset(self):
         self.close()
-        self.task, self.heap, self.holder = 0, 0, []
+        self.task, self.heap, self.holder, self.pages = 0, 0, [], []
         self.stereo, self.tail = 0, 1
         self.direct = None   # the stop an op calls itself, not stopped at
 
@@ -403,6 +435,20 @@ class RenderOps:
             self.watch.stop()
             o.call(0x0010983C, [mgr, prev])
         return got, sorted(self._used() - before)
+
+    def _statics(self):
+        """The static initializers the pause menu reads, as the 3DS runs them before main (once): its rectangle and texts,
+        the default view, and the pointer not on the panel (0x00714EC8, 0x00714ED0)."""
+        o = self.orig
+        if not o.u32(0x0074FAD0):
+            at, n = PAUSE_INIT_WORDS
+            if any(o.u32(a) for a in range(at, at + n, 4)):
+                raise RuntimeError('0x005E6138 would overwrite words the run has set (0x0070BD48 to 0x0070BD67)')
+            o.call(PAUSE_INIT, [])
+        if not o.u32(VIEW):
+            o.call(VIEW_INIT, [])
+        if not o.u32(INVALID_POINTER):   # the pointer not on the panel, which a controller wrapper copies
+            o.call(INVALID_POINTER_INIT, [])
 
     def _scratch(self):
         written = sorted(a for a in self.watch.written if SCRATCH <= a < SCRATCH + SCRATCH_SIZE)
@@ -620,6 +666,88 @@ class RenderOps:
                 pieces += [p for p in made if p[0] == b]
             o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
                                         self._whole([(SHADERS, 8)] + self._cursors())) if x)
+            return '%x' % got, [], False
+        if kind == 'rtop':   # the top screen's viewport as the prepare makes it (0x0014BE28 to 0x0014BE64)
+            def make():
+                block = o.call(NEW, [0x4C])
+                if not block:
+                    return 0
+                return o.call(VIEWPORT, [block, o.call(SLOT_TARGET, [o.u32(FRAMEWORK), 6]), 1])
+
+            o.call(MAKE_INSTANCE, [self.task])
+            got, _ = self._in_heap(make)
+            o.put(self.task + 0x1B0, got)
+            return '%x' % got, [], False
+        if kind == 'rpage':
+            menu = o.u32(o.u32(PAUSE) + 0x10)
+            inp = menu + 0x10
+            first = o.u32(inp + 4 + 4) - 0x10   # the pages' first node, at its page's +0x10
+            block = o.call(NEW_IN, [0x84, self.heap, 4])
+            o.call(MAKE_PAGE, [block, 0, first + 0x38])
+            o.call(ADD_PAGE, [inp, block])
+            self.pages.append(block)
+            return '%x' % block, [], False
+        if kind == 'rshow':
+            menu = o.u32(o.u32(PAUSE) + 0x10)
+            inp = menu + 0x10
+            i = int(words[0], 16)
+            first = o.u32(inp + 4 + 4) - 0x10
+            page = 0 if i == 0xFF else first if i == 0 else self.pages[i - 1]
+            o.call(SHOW_PAGE, [inp, page, int(words[1], 16)])
+            pieces = [(inp + 0x14, 0xC), (inp + 0x24, 4)] + [(p + 0x18, 8) for p in [first] + self.pages]
+            o.bl = self._whole(pieces)
+            return '-', [], False
+        if kind == 'rff':
+            if words[0] != '-':
+                data = bytes.fromhex(words[0])
+                file = o.call(NEW_IN, [len(data), self.heap, 0x80])
+                o.o.write(file, data)
+                self.font_file = (file, len(data))
+            file, n = self.font_file
+            twice = int(words[1], 16)
+
+            def make():
+                font = o.call(NEW_IN, [0x48, self.heap, 4])
+                o.call(MAKE_RES_FONT, [font])
+                first = o.call(SET_RESOURCE, [font, file])
+                return font, first, o.call(SET_RESOURCE, [font, file]) if twice else 0
+
+            (font, first, second), made = self._in_heap(make)
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, [(font, 0x48)]),
+                                        self._whole([(file, n)])) if x)
+            return '%x,%x' % (first & 0xFF, second & 0xFF), [], False
+        if kind == 'rfont':
+            had = o.u32(FONTS)
+            before = [o.u32(had + 0x10 + 4 * i) for i in range(2)] if had else [0, 0]
+
+            def make():
+                got = o.call(MAKE_FONTS, [0])
+                o.call(LOAD_FONTS, [o.u32(FONTS), self.heap if int(words[0], 16) else 0, 0], budget=PREPARE_BUDGET)
+                return got
+
+            got, made = self._in_heap(make)
+            s = o.u32(FONTS)
+            pieces = [(s, 0x18)] if s else []
+            for i in range(2):
+                f = o.u32(s + 0x10 + 4 * i) if s else 0
+                if f and f != before[i]:
+                    pieces.append((f, 0x50))
+                    file = o.u32(f + 8)
+                    if file:   # the words the conversion turned into addresses, and its magic
+                        pieces.append((file, o.u32(file + 0xC)))
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
+                                        self._whole([(FONTS, 8), (FONT_GUARD, 4)] +
+                                                    ([(FONT_TABLE, 0x20)] if o.u32(FONT_GUARD) else []))) if x)
+            return '%x' % got, [], False
+        if kind in ('rpause', 'r850', 'r898'):
+            if kind == 'rpause':
+                self._statics()
+            glob, maker = {'rpause': (PAUSE, MAKE_PAUSE), 'r850': (OBJ850, MAKE_850), 'r898': (OBJ898, MAKE_898)}[kind]
+            had = o.u32(glob)
+            got, made = self._in_heap(lambda: o.call(maker, [0], budget=PREPARE_BUDGET))
+            whole = [(glob, 8)] + ([(VIEW + 0x118, 4)] if kind == 'rpause' else [])
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, [] if had else made),
+                                        self._whole(whole)) if x)
             return '%x' % got, [], False
         if kind == 'rcfg':
             self.stereo = int(words[0], 16)

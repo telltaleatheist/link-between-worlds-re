@@ -76,4 +76,32 @@ void ControllerWrapper::calc(uint32_t prevHold, bool prevPointerOn) {
         base.idleFrame = 0;
 }
 
+// 0x004945FC. FIX (A): past 28 bits the original copies the table on past the wrapper's own 28 (into what follows it
+// in its owner), and a negative count copies until it faults; ours stops there (docs/fixes.md).
+void ControllerWrapper::setPadConfig(int32_t padBitMax_, const uint8_t* table, bool useStickBits) {
+    if (padBitMax_ > 0x20)
+        return;
+    base.padBitMax = padBitMax_;
+    if (padBitMax_ < 0 || padBitMax_ > int32_t(sizeof(padConfig)))
+        albw::originalFaults(0x00494628, "a wrapper's pad table of more than 28 bits (or a negative count), copied past its own");
+    std::memcpy(padConfig, table, std::size_t(padBitMax_));   // 0x0010E3C4
+    base.leftStickCrossStartBit = -1;
+    base.rightStickCrossStartBit = -1;
+    if (useStickBits) {
+        for (int32_t i = 0; i < padBitMax_; ++i) {
+            if (table[i] == 0x14)
+                base.leftStickCrossStartBit = i;
+            else if (table[i] == 0x18)
+                base.rightStickCrossStartBit = i;
+        }
+    }
+    base.touchKeyBit = -1;
+    for (int32_t i = 0; i < padBitMax_; ++i) {
+        if (table[i] == 0xF) {
+            base.touchKeyBit = i;
+            return;
+        }
+    }
+}
+
 }  // namespace sead

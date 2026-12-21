@@ -4214,3 +4214,31 @@ address	status	ported_where	reaching_tests	story	note
 00689578	full	src/game/sead/safe_string.h sead::FormatFixedSafeString<128>	startup_layout	ALBW-274	the formatting constructor at N = 128
 00111A20	full	src/game/sead/safe_string.h sead::FormatFixedSafeString::vformat	startup_layout	ALBW-274	the C runtime's vsnprintf is the host's (FIX (A))
 005A123C	full	src/game/common/object_0070b898.cpp albw::kLayoutArchives, Object70B898::sWords8A0, sWords8A8	startup_layout	ALBW-274	a static initializer: the names and words as data; its destructor's registration (0x005902C0) is not needed
+0013B418	full	src/game/graphics/font_holder.cpp FontHolder::createInstance	startup_e_singletons	ALBW-273	
+0013B47C	full	src/game/graphics/font_holder.cpp FontHolder::deleteSingleton_		ALBW-273	the disposer's destructor past its check; no test lets the holder go
+0013B020	full	src/game/graphics/font_holder.cpp FontHolder::loadFonts, kFontFiles	startup_e_singletons	ALBW-273	
+00421244	full	src/game/graphics/res_font.h nw::font::ResFont::ResFont	startup_e_singletons	ALBW-273	
+00420EE0	full	src/game/graphics/res_font.h nw::font::Font::Font	startup_e_singletons	ALBW-273	
+00420308	full	src/game/graphics/res_font.cpp nw::font::ResFontBase::ResFontBase	startup_e_singletons	ALBW-273	its branch for a font with a file is never taken (the file cleared just before)
+0042128C	full	src/game/graphics/res_font.cpp nw::font::TextureObject::set	startup_e_singletons	ALBW-273	
+00420F0C	full	src/game/graphics/res_font.cpp nw::font::ResFont::setResource	startup_e_singletons	ALBW-273	
+003E6600	full	src/game/graphics/res_font.cpp nw::font::isValidBinaryFile	startup_e_singletons	ALBW-273	
+004210B4	full	src/game/graphics/res_font.cpp nw::font::rebuild	startup_e_singletons	ALBW-273	ours keeps the offsets; the tests write the addresses
+0042021C	full	src/game/graphics/res_font.cpp nw::font::ResFontBase::setResourceBuffer	startup_e_singletons	ALBW-273	
+004201B8	full	src/game/graphics/res_font.cpp nw::font::ResFontBase::initTextureObject	startup_e_singletons	ALBW-273	
+004AB4D0	full	src/game/input/pause_menu.cpp PauseMenuHolder::createInstance	startup_e_singletons	ALBW-273	
+004AB548	full	src/game/input/pause_menu.cpp PauseMenuHolder::deleteSingleton_		ALBW-273	the disposer's destructor past its check; no test lets the holder go
+003303D4	full	src/game/input/pause_menu.cpp PauseMenu::PauseMenu, ListPage::addItem	startup_e_singletons	ALBW-273	
+004A0AFC	full	src/game/input/pause_menu.cpp MenuInput::MenuInput	startup_e_singletons	ALBW-273	
+004945FC	full	src/game/sead/controller_wrapper.cpp sead::ControllerWrapper::setPadConfig	startup_e_singletons	ALBW-273	
+0048AB38	full	src/game/input/pause_menu.cpp defaultTarget	startup_e_singletons	ALBW-273	
+00494CF8	full	src/game/input/pause_menu.cpp MenuPage::MenuPage	startup_e_singletons	ALBW-273	
+004A0988	full	src/game/input/pause_menu.cpp MenuInput::addPage	startup_e_singletons	ALBW-273	
+004A09C4	full	src/game/input/pause_menu.cpp MenuInput::showPage	startup_e_singletons	ALBW-273	
+0048D854	full	src/game/input/pause_menu.h MenuItem::MenuItem	startup_e_singletons	ALBW-273	
+001664CC	full	src/game/common/object_0070b850.cpp Object70B850::createInstance	startup_e_singletons	ALBW-273	
+001666EC	full	src/game/common/object_0070b850.cpp Object70B850::deleteSingleton_		ALBW-273	the disposer's destructor past its check; no test lets the singleton go
+00503BE4	full	src/game/common/object_0070b898.cpp Object70B898::createInstance	startup_e_singletons	ALBW-273	
+00503E54	full	src/game/common/object_0070b898.cpp Object70B898::Object70B898	startup_e_singletons	ALBW-273	
+003FE194	full	src/game/common/object_0070b898.h Ring0070B898::Ring0070B898	startup_e_singletons	ALBW-273	
+003FE044	full	src/game/graphics/font_rect_drawer.h font::RectDrawer (its members' defaults)	startup_e_singletons	ALBW-273	

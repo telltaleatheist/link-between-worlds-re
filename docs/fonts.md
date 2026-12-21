@@ -66,3 +66,25 @@ body) and from the game's loader at 00420F0C (accepts CFNT, CFNU, FFNT, FFNU; ch
   49 glyphs, digits and capitals, same 24 px line.
 - Our own text (setup, options) in a language the game's fonts lack is outside these fonts; that stays an open question for
   ALBW-14.
+
+## The game's own reader
+
+Decompiled by hand in src/game/graphics/res_font (nw::font's ResFont, the NintendoWare font library linked into the
+game) and src/game/graphics/font_holder (the game's holder, docs/startup-world.md, "Start-up E"). This is the code the
+game runs on the 3DS, not the reader above, which our own presentation uses.
+
+- `0x00420F0C` takes a file once per font. CFNU and FFNU (already converted) are taken as they are; CFNT must pass the
+  header check `0x003E6600` with version 0x03000000, anything else is checked as FFNT with 0x04000000 (magic, BOM
+  0xFEFF, the same top version byte, a second byte no higher, a last byte no lower, a size and a block count for at
+  least two blocks).
+- `0x004210B4` converts a CFNT or FFNT file in place: each block's offsets become addresses (FINF's glyphs, widths and
+  maps, CWDH's and CMAP's next block, TGLP's sheet; a 0 left as it is but the glyphs and the sheet), KRNG and GLGR
+  are passed over, and a block of any other kind stops it with the file unmarked (the blocks before it converted).
+  Once every block is done the magic becomes CFNU or FFNU. The last FINF block's body is the font's information.
+- `0x0042021C` keeps the file, its information and the first KRNG block's body (none in either of the game's fonts).
+  A CFNT font copies its information into itself (`+0x2C`), reordered; an FFNT font reads it from the file.
+- `0x004201B8` fills the font's texture object from the glyphs' block: the sheet's physical address in 8-byte units,
+  its format, width, height and size, and the sheets' count.
+
+Ours keeps a file's offsets as offsets and only marks the magic, reading every offset from the file's start; the tests
+write the original's addresses from them. A read past the file's end stops (FIX (A), docs/fixes.md).

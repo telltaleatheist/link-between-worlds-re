@@ -1727,3 +1727,39 @@ The test is startup_layout (tests/differential/test_layout_setup.py), with the o
 at its reset. The game's own shader file is compared through the set-up; the drawer is also built from shader files
 the test makes ('rshb'), drawing every count and output kind the commands tell apart.
 
+## Start-up E (ALBW-273)
+
+The render task's prepare from `0x0014BFB4` to `0x0014BFF0`, decompiled by hand; the prepare's calls of them wait for
+start-up D (the message files' reader), after which the start-up runs to `0x00503A8C`.
+
+- **The font holder** (`0x0013B418`, 0x18 bytes at `0x0070D780`, src/game/graphics/font_holder) and its loader
+  (`0x0013B020`). The first time the loader runs it fills a table of two rows at `0x0076F090` behind the guard at
+  `0x0070D788`: no folder and `MessageFont.bffnt`, no folder and `HyliaFont.bffnt`. For each row with a name it loads
+  the file from the region's `Font` folder (`"%s/Font"` over the engine's region, "US"), through the resource root
+  (`0x001E1EDC`) into the task's heap at 0x80, makes a 0x50-byte font in that heap (nw::font's ResFont, `0x00421244`,
+  and the file's name) and gives it the file (`0x00420F0C`, docs/fonts.md, "The game's own reader").
+- **The pause menu's holder** (`0x004AB4D0`, 0x14 bytes at `0x0070BD68`, src/game/input/pause_menu) and its menu
+  (`0x003303D4`, 0x1F4 bytes): an input (`0x004A0AFC`) with a controller wrapper following the first controller with
+  six buttons (A, B and the + pad, `0x006A8A88`; the + pad repeating after 30 frames, every 5), the area it is drawn in
+  (the top screen's viewport moved to x 155, a width of 90 and a height of 28, 138 from the screen's bottom: the
+  static initializer `0x005E6138`'s rectangle at `0x0070BD58`), and one page, "Pause Menu", with two items, "Continue"
+  and "Exit" (the texts at `0x0074FAD0`, from the same initializer). The menu is made but nothing in the start-up
+  shows it; see docs/discoveries.md.
+- **`0x001664CC`'s singleton** (0xA8 bytes at `0x0070B850`): a pair of zeros, an empty array of room for 32 pointers
+  and two flags (1, 0).
+- **`0x00503BE4`'s singleton** (0x170 bytes at `0x0070B898`, its constructor `0x00503E54`): a ring of 17 entries, the
+  font rectangle drawer cleared (`0x003FE044`; its set-up is F1's, below), a resource factory not given to the
+  resource manager, and the font allocator. Its archives' slots at +0x10 are left as the heap had them.
+
+### The test
+
+`startup_e_singletons` (tests/differential/test_startup.py; ops in tests/objects/startup_render.py and e_ops.h)
+compares every block each one makes, byte for byte, with the static initializers the menu reads run first
+(`0x005E6138`, `0x005C25FC` for the default view at `0x0079DBA0`, and `0x005EDD90` for the pointer not on the touch
+panel that a controller wrapper copies, as startup_inputprep.py runs it): in heaps with and without room for each
+block, page navigation (`0x004A09C4`) over pages of its own, and nw::font's reader on font files the test makes
+itself (no game data): each kind with and without its links, a block no reader knows, no FINF, each header check
+failing, and a converted file set again.
+
+The font files are read whole into their block during the load (every byte written), so the test compares them whole,
+with the conversion's words made from the offsets ours keeps (tests/objects/e_image.h).

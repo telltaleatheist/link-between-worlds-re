@@ -3169,6 +3169,131 @@ def world_singletons(c):
               (NORMAL, ['run', 'rtask 200000', 'rgx 1', 'rmk', 'rshd'], 'fault@2c2948')]
     startup_run.run(c, 'startup_world_singletons', cases, waive=WORLD_WAIVE, functions=WORLD_FUNCTIONS)
 
+# Start-up E (docs/startup-world.md, "Start-up E").
+E_FUNCTIONS = [(0x0013B418, 100), (0x0013B020, 1016), (0x00421244, 24), (0x00420EE0, 28), (0x00420308, 216),
+               (0x0042128C, 80), (0x00420F0C, 424), (0x003E6600, 128), (0x004210B4, 400), (0x0042021C, 192),
+               (0x004201B8, 100), (0x004AB4D0, 120), (0x003303D4, 716), (0x004A0AFC, 272), (0x004945FC, 168),
+               (0x0048AB38, 32), (0x00494CF8, 260), (0x004A0988, 60), (0x004A09C4, 228), (0x0048D854, 100),
+               (0x001664CC, 160), (0x00503BE4, 100), (0x00503E54, 252), (0x003FE194, 16), (0x003FE044, 44)]
+E_TABLE = ('the table at 0x0076F090 is filled from constants: both names are texts that are not empty (their compare with '
+           'the empty text stops at the first character), and both folders are the empty text itself')
+E_TEXTS = ('the texts copied ("Pause Menu", "Continue", "Exit") are constants far shorter than the length cap (0x40000) '
+           'and their buffers (64)')
+E_TARGETS = ('the words at 0x00716698 and 0x007257D8 stay 0: no literal in code.bin names them but their two readers '
+             '(0x0048AB38, 0x0048ABB8) and two static initializers (0x005CB8A4, 0x005EFF74) that write the words 8 '
+             'and 12 past them; so the default view\'s target (0x0079DBA0 +0x118) stays 0')
+E_WAIVE = (
+    _w(MAKE_DATA, *[(a, 'run') for a in list(range(0x0013B3D0, 0x0013B3F8, 4)) + [0x0013B408, 0x0013B40C,
+                                                                               0x00330688, 0x0033068C, 0x00330690]]) +
+    _w('the guard word 0x0070D788 is only ever 0 or 1: with its bit 0 clear its guard (0x00100174) always answers 1',
+       (0x0013B050, 'held')) +
+    _w(E_TABLE, (0x0013B120, 'held'), (0x0013B13C, 'failed'), (0x0013B15C, 'held'), (0x0013B1B8, 'failed'),
+       (0x0013B1F4, 'held'), *_runs(0x0013B140, 0x0013B150), *_runs(0x0013B164, 0x0013B168),
+       *_runs(0x0013B1BC, 0x0013B1EC), *_runs(0x0013B23C, 0x0013B2B0)) +
+    _w('the resource root\'s load (0x001E1EDC) gives every file it finds its bytes; a file not found is a null '
+       'resource, which stops at 0x0013B34C', (0x0013B354, 'held')) +
+    _w('the room a font file\'s load leaves is never exactly short of the font\'s 0x50 bytes in these heaps (the load '
+       'takes several blocks of its own); ours stops there with the original\'s fault (0x00420F18, FIX (A))',
+       (0x0013B370, 'held')) +
+    _w('the loop\'s index is 0 or 1, always below 2', (0x0013B390, 'failed')) +
+    _w('0x00420308 clears the font\'s file just before it tests it', (0x00420370, 'failed'),
+       *_runs(0x00420374, 0x004203CC)) +
+    _w('both versions asked for (0x03000000, 0x04000000) have a last byte of 0, never above a file\'s',
+       (0x003E6650, 'held')) +
+    _w('a CFNT or FFNT file reaches the converter and the kerning search only past the header check, which wants at '
+       'least two blocks', (0x004210D4, 'held'), (0x00421044, 'held')) +
+    _w('the items\' slots are two, made with the page\'s count of 2 (none: a count of 0): while the list is below its '
+       'count a slot is free', (0x003305A0, 'failed'), (0x003305A4, 'held'), (0x003305A8, 'failed'),
+       (0x003305AC, 'held')) +
+    _w(E_TEXTS, (0x00330614, 'failed'), (0x00330620, 'failed'), (0x00330638, 'held'), (0x00330618, 'run'),
+       (0x00330624, 'run'), (0x00494D98, 'failed'), (0x00494DA4, 'failed'), (0x00494DB4, 'held'),
+       (0x00494D9C, 'run'), (0x00494DA8, 'run')) +
+    _w('the harness has no controller manager after the run: the input task cannot be made then (the first root heap '
+       'is full) and the original\'s run faults when it is made before; a wrapper\'s registration (0x004981A4) is '
+       'tested with the input task\'s', (0x004A0B7C, 'held'), (0x004A0B80, 'held'), (0x004A0B84, 'failed'),
+       *_runs(0x004A0B88, 0x004A0B9C)) +
+    _w(E_TARGETS, (0x004A0BE4, 'held'), (0x004A0BF0, 'held'), (0x0048AB44, 'failed'), (0x0048AB48, 'failed')) +
+    _w('0x004945FC\'s one caller gives it the six entries of 0x006A8A88 ([0, 1, 16, 17, 18, 19]) with its flag 0: no '
+       'count above 32, no stick bits looked for, no 0xF in it', (0x00494600, 'held'), (0x0049463C, 'failed'),
+       (0x0049467C, 'held'), (0x00494688, 'held'), *_runs(0x00494640, 0x0049466C), (0x0049469C, 'run'),
+       (0x004946A0, 'run')) +
+    _w('the ring\'s buffer is the singleton\'s own +0x68, never at address 0', (0x00503E88, 'failed')))
+
+
+def _font_file(magic=b'FFNT', bom=0xFEFF, version=None, size=None, count=None, order='FTWMKG', links=True,
+               cfnt=None):
+    """A font file of the test's own (no game data): six blocks at fixed places, of the kinds `order` names in turn
+    (F FINF at 0x14, T TGLP 0x34, W CWDH 0x54, M CMAP 0x64, K KRNG 0x78, G GLGR 0x88; any other letter a kind no
+    reader knows, its magic the letter four times: X above CMAP's, A below), the sheet at 0x98. Offsets name a block's body (+8). `links` False: no widths, maps or next blocks
+    (their words 0)."""
+    import struct
+    cfnt = magic[:3] == b'CFN' if cfnt is None else cfnt
+    places = [(0x14, 0x20), (0x34, 0x20), (0x54, 0x10), (0x64, 0x14), (0x78, 0x10), (0x88, 0x10)]
+    names = {'F': b'FINF', 'T': b'TGLP', 'W': b'CWDH', 'M': b'CMAP', 'K': b'KRNG', 'G': b'GLGR'}
+    out = bytearray(0xD8)
+    glyphs, widths, maps = 0x3C, 0x5C if links else 0, 0x6C if links else 0
+    for k, (at, size_k) in zip(order, places):   # each place's block of the kind `order` gives
+        out[at:at + 8] = names.get(k, k.encode() * 4) + struct.pack('<I', size_k)
+    f = 0x1C
+    if cfnt:
+        out[f:f + 0x18] = struct.pack('<BbHHBBIII3B', 1, 0x12, 3, 0x0A0B, 8, 1, glyphs, widths, maps, 0x10, 0x0C, 0x0E) + b'\0'
+    else:
+        out[f:f + 0x18] = struct.pack('<BBHHBBIIII', 1, 0x12, 3, 0x0A0B, 8, 1, 0, glyphs, widths, maps)
+    t = 0x3C
+    out[t:t + 0x18] = struct.pack('<BBBBIHHHHHHI', 0x0C, 0x0D, 2, 0x0E, 0x40, 0x0A, 0x0B, 0x0F, 0x10, 0x20, 0x10, 0x98)
+    out[0x60:0x64] = struct.pack('<I', 0x70 if links else 0)   # CWDH's next (into KRNG's body: any body will do)
+    out[0x74:0x78] = struct.pack('<I', 0x80 if links else 0)   # CMAP's next
+    out[0x98:0xD8] = bytes(range(0x40))
+    version = (0x03000000 if cfnt else 0x04000000) if version is None else version
+    order_count = len(order) if count is None else count
+    out[0:0x14] = magic + struct.pack('<HHIIHH', bom, 0x14, version, 0xD8 if size is None else size, order_count, 0)
+    return out.hex()
+
+
+FONT_FILES = [_font_file(), _font_file(links=False), _font_file(magic=b'CFNT'), _font_file(magic=b'CFNT', links=False),
+              _font_file(order='FTWXKG'), _font_file(order='GTWMKG'), _font_file(order='XTWMKG'), _font_file(magic=b'ABCD'),
+              _font_file(magic=b'CFNT', bom=0xFFFE), _font_file(bom=0xFFFE), _font_file(version=0x05000000),
+              _font_file(version=0x04010000), _font_file(magic=b'CFNT', version=0x03000001), _font_file(size=0x23),
+              _font_file(count=1), _font_file(order='FTWAKG'), _font_file(magic=b'FFNU', count=0),
+              _font_file(magic=b'CFNU', count=0), _font_file(magic=b'FFNU', order='GTWMKG'),
+              _font_file(magic=b'CFNU', order='GTWMKG')]
+
+
+@test('startup_e_singletons', sources=startup_run.SOURCES + ME)
+def e_singletons(c):
+    """Start-up E's singletons, each compared byte for byte after main and the run (tests/objects/startup_render.py):
+    the font holder (0x0013B418) and its fonts loaded from the region's archive (0x0013B020 over nw::font's ResFont,
+    0x00420F0C, converting each .bffnt file in place, 0x004210B4), the table at 0x0076F090 and its guard; the pause
+    menu's holder (0x004AB4D0: the menu 0x003303D4, its input 0x004A0AFC, its page and two items); 0x001664CC's and
+    0x00503BE4's singletons; in heaps with and without room for each block."""
+    region = ['bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
+    render = ['run', 'rtask 200000'] + region
+    cases = [(NORMAL, render + ['rfont 1']), (NORMAL, render + ['rfont 0']), (NORMAL, render + ['rfont 1', 'rfont 1'])]
+    top = render + ['rgx 1', 'rmk', 'rtop']
+    cases += [(NORMAL, top + ['rpause']), (NORMAL, top + ['rpause', 'rpause'])]
+    base = ['run', 'rtask 80000']
+    cases += [(NORMAL, base + [op]) for op in ('r850', 'r898')]
+    cases += [(NORMAL, base + [op, op]) for op in ('r850', 'r898')]
+    cases += [(NORMAL, base + ['rfill 0', op]) for op in ('r850', 'r898', 'rpause')]
+    # The pause menu with room for its holder alone, its menu, its page and its items' slots, and around each.
+    cases += [(NORMAL, top + ['rfill %x' % k, 'rpause']) for k in (0x14, 0x20, 0x40, 0x100, 0x228) + tuple(range(0x2C4, 0x440, 0x20))]
+    # Showing pages (0x004A09C4): the one shown, none, one not in the history with and without remembering, then each
+    # page in the history again (it and those after it leave it).
+    pages = top + ['rpause', 'rpage', 'rpage', 'rpage']
+    cases += [(NORMAL, pages + ['rshow 0 1', 'rshow ff 1', 'rshow 1 1', 'rshow 2 1', 'rshow 3 0', 'rshow 2 1',
+                                'rshow 1 1', 'rshow 3 1', 'rshow 0 1'])]
+    # nw::font's reader on files of the test's own: each kind, converted with and without its optional links, a block
+    # no reader knows, no FINF, and each header check failing; a converted file set again (CFNU, FFNU) into a new font,
+    # and a font given a second file.
+    cases += [(NORMAL, render + ['rff %s 0' % f]) for f in FONT_FILES]
+    cases += [(NORMAL, render + ['rff %s 1' % FONT_FILES[k], 'rff - 0']) for k in (0, 2)]
+    # The fonts: no room for the holder (each file then loaded and its font kept in no holder), for the holder alone,
+    # and no boot record for the region's archive (the file not found: its bytes read through null).
+    cases += [(NORMAL, render + ['rfill %x' % k, 'rfont 1']) for k in (0, 0x18)]
+    cases += [(NORMAL, ['run', 'rtask 200000', 'bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'rfont 1'])]
+    startup_run.run(c, 'startup_e_singletons', cases, waive=E_WAIVE, functions=E_FUNCTIONS)
+
+
 # The effect system's set-up (docs/effects.md).
 EFFECT_FUNCTIONS = [(0x003F8600, 96), (0x003F8500, 24), (0x003F6FF4, 1984), (0x003E70C8, 452), (0x003ECB98, 208),
                     (0x003F3600, 104), (0x001DB4F4, 16), (0x001DB4E4, 16), (0x003E7050, 120), (0x005648E4, 8),

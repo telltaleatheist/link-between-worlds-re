@@ -32,6 +32,7 @@
 #include "game/sead/method_tree.h"
 #include "game/sead/task_mgr.h"
 #include "game/sead/task_scene.h"
+#include "e_ops.h"
 #include "render_image.h"
 #include "tasks_image.h"
 
@@ -119,7 +120,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlblend",
-                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn"};
+                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn",
+                                       "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -131,6 +133,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     auto x = [&](size_t i) { return i < words.size() ? uint32_t(std::stoul(words[i], nullptr, 16)) : 0u; };
     sead::TaskMgr* tm = fw ? fw->taskMgr : nullptr;
     answer = "-";
+    if (e_ops::op(op, words, gHeap, gTask, fw, answer, blocks))
+        return true;
 
     if (op == "rtask") {
         sead::Heap* heap = sead::ExpHeap::create(x(0), "TestHeap", tm->heaps[0], 1, false);
