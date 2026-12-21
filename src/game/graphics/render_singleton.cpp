@@ -46,18 +46,6 @@ T* makeInCurrentHeap() {
     return block ? new (block) T(sead::Heap::address3ds(block)) : nullptr;
 }
 
-// The constructor's padding of a list from `start`: zero words to a multiple of 16 bytes, counted from the list's
-// length plus `extra` bytes.
-uint32_t* padList(const uint32_t* start, uint32_t* end, uint32_t extra) {
-    const uint32_t bytes = (uint32_t(end - start) * 4u & ~3u) + extra;
-    if ((bytes & 0xF) == 0)
-        return end;
-    const uint32_t n = 4 - ((bytes << 28) >> 30);
-    for (uint32_t i = 0; i < n; ++i)
-        *end++ = 0;
-    return end;
-}
-
 // The ending of the two lists copied to the heap: padded to 16 bytes, padded again so the two end words finish a
 // 16-byte line, and ended; the list's words.
 uint32_t finishHeapList(uint32_t* start, uint32_t* end) {
@@ -299,7 +287,7 @@ namespace {
 void addMesh(RenderSingleton* rs, MeshDraw* mesh, int s, int l, uint32_t faultAt) {
     if (!mesh)
         originalFaults(faultAt, "no mesh to put in a draw list: its slot read through null");
-    MeshDrawSlot& n = mesh->slots[s];
+    DrawItemSlot& n = mesh->slots[s];
     if (n.next || n.prev)
         return;
     if (!rs)
@@ -314,7 +302,7 @@ void addMesh(RenderSingleton* rs, MeshDraw* mesh, int s, int l, uint32_t faultAt
 void removeMesh(RenderSingleton* rs, MeshDraw* mesh, int s, int l, uint32_t faultAt) {
     if (!mesh)
         originalFaults(faultAt, "no mesh to take out of a draw list: its slot read through null");
-    MeshDrawSlot& n = mesh->slots[s];
+    DrawItemSlot& n = mesh->slots[s];
     if (!n.next && !n.prev)
         return;
     if (!rs)

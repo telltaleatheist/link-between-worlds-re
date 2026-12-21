@@ -88,6 +88,20 @@ public:
         return length;
     }
 
+    // The append inlined in 0x0019B064: `src` after this text, as much of it as leaves room for a terminating zero.
+    // This string's slot +0x08 is called first.
+    void append(const SafeString& src) {
+        assureTermination();
+        const int32_t at = SafeString(buffer).calcLength();
+        int32_t length = src.calcLength();
+        if (N - at <= length)
+            length = N - at - 1;
+        if (length <= 0)
+            return;
+        std::memcpy(buffer + at, src.cstr(), static_cast<std::size_t>(length));   // 0x0010E3C4
+        buffer[at + length] = '\0';
+    }
+
     // 0x00689928 (sead::BufferedSafeString::append): `length` characters of `src` (counted as calcLength does when
     // negative) after this text, as many as leave room for a terminating zero; returns how many were added. Both
     // strings' slot +0x08 is called first, so `src`'s last byte is made a zero too.

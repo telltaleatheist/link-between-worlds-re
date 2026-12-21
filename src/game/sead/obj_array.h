@@ -91,6 +91,40 @@ public:
     void* work = nullptr;           // +0x10: the buffer
 };
 
+// sead::FixedObjArray<T, N>: an ObjArray whose buffer is in the object itself, right after the free list (on the 3DS,
+// N slots of T::k3dsSize bytes at +0x14, then N pointers). Its constructor, inlined in its owners' (0x00504698), makes
+// each slot name the next and the last none, the first the free list's head and the buffer, then the pointers the
+// array's (0x0010B3EC).
+template <class T, int N>
+class FixedObjArray : public ObjArray<T> {
+public:
+    FixedObjArray() {
+        typename ObjArray<T>::FreeSlot* next = nullptr;
+        for (int i = N - 1; i >= 0; --i)
+            next = new (slots_[i].bytes) typename ObjArray<T>::FreeSlot{next};
+        this->freeHead = next;
+        this->work = slots_;
+        this->setBuffer(N, ptrs_);
+    }
+
+    // Slot `i`'s storage, and the place of the slot holding `p` (-1 for none): the 3DS address of a slot is the
+    // buffer's plus its place times T::k3dsSize.
+    const void* slot(int i) const { return slots_[i].bytes; }
+    int slotOf(const void* p) const {
+        for (int i = 0; i < N; ++i)
+            if (p == slots_[i].bytes)
+                return i;
+        return -1;
+    }
+
+private:
+    struct alignas(alignof(T) > alignof(void*) ? alignof(T) : alignof(void*)) Slot {
+        unsigned char bytes[sizeof(T) > sizeof(void*) ? sizeof(T) : sizeof(void*)];
+    };
+    Slot slots_[N];
+    void* ptrs_[N];
+};
+
 // sead::OffsetList: a list whose elements hold their node `offset` bytes in (0x10 bytes on the 3DS, the offset at
 // +0x0C). Here an element's node is a member, so the offset is kept only as the original's number.
 class OffsetList : public ListImpl {

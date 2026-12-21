@@ -10,6 +10,9 @@
 #include "boot_image.h"
 #include "game/graphics/gx_allocator.h"
 #include "game/graphics/holder_2330f8.h"
+#include "game/graphics/holder_50450c.h"
+#include "game/graphics/shader_holder.h"
+#include "game/graphics/shadow_shapes.h"
 #include "game/graphics/model_instance.h"
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/render_mgr.h"
@@ -230,6 +233,179 @@ inline void sixSides(W w, uint32_t vtable, const Projection& p, const float (&f)
     projection(w, vtable, p);
     for (uint32_t i = 0; i < 6; ++i)
         w.f32(0x94 + 4 * i, f[i]);
+}
+
+// The camera holder (0x0050450C): its array's free list as it stands (each free slot naming the next), the projection
+// (its two matrices, copied from the stack, are left out on both sides) and its two words (0x0070B9E8).
+inline void holder50450C(BlockImage& img, const Holder50450C& h) {
+    W w = img.block(&h);
+    sound_image::disposer(w, 0x006F8154, h.singletonDisposer);
+    w.ptr(0x10, h.m10);
+    const auto& a = h.entries;
+    const uint32_t slots = w.address() + 0x68, stride = Entry50450C::k3dsSize;
+    auto slotAt = [&](const void* p) { return p ? slots + uint32_t(a.slotOf(p)) * stride : 0u; };
+    W x = w.sub(0x54);
+    x.u32(0, uint32_t(a.ptrNum));
+    x.u32(4, uint32_t(a.ptrNumMax));
+    x.u32(8, w.address() + 0x630);
+    x.u32(0xC, slotAt(a.freeHead));
+    x.u32(0x10, slotAt(a.work));
+    for (const auto* f = a.freeHead; f; f = f->next)
+        w.u32(slotAt(f) - w.address(), slotAt(f->next));
+    w.u32(0x658, h.m658);
+    perspective(w.sub(0x65C), h.perspective);
+    w.u8(0x714, h.m714);
+}
+
+inline void holder50450CWords(BlockImage& img) {
+    W w = img.at(0x0070B9E8);
+    w.u32(0, Holder50450C::sInstance ? a3(Holder50450C::sInstance) : 0);
+    w.u32(4, Holder50450C::sSingletonDisposer_ ? Holder50450C::sSingletonDisposer_->objectAddress3ds : 0);
+}
+
+// A FullShader after its constructor (0x003CD294) and one set-up (0x003CC530): the words each writes, its pointers
+// into `binary` (at `binary3ds`).
+inline void fullShader(W w, const nn::gr::FullShader& s, const uint8_t* binary, uint32_t binary3ds) {
+    auto at = [&](const uint8_t* p) { return p ? binary3ds + uint32_t(p - binary) : 0u; };
+    w.u32(0, uint32_t(s.vertexIndex));
+    w.u32(4, uint32_t(s.geometryIndex));
+    w.u8(8, s.count);
+    for (uint32_t i = 0; i < s.count && i < nn::gr::FullShader::kMaxShaders; ++i)
+        w.u32(0xC + 4 * i, at(s.dvle[i]));
+    if (s.count)
+        w.u32(0x8C, at(s.code));
+    w.u32(0x90, s.codeWords);
+    for (uint32_t i = 0; i < s.descriptorCount && i < nn::gr::FullShader::kMaxDescriptors; ++i)
+        w.u32(0x94 + 4 * i, s.descriptors[i]);
+    w.u32(0x294, s.descriptorCount);
+    w.u8(0x298, s.mode);
+    w.u32(0x29C, s.boolMask[0]);
+    w.u32(0x2A0, s.boolMask[1]);
+    for (uint32_t i = 0; i < s.outputWords && i < nn::gr::FullShader::kOutputWords; ++i)
+        w.u32(0x2A4 + 4 * i, s.outputs[i]);
+    w.u32(0x364, s.outputWords);
+    for (uint32_t v = 0; v < s.count && v < nn::gr::FullShader::kMaxShaders; ++v)
+        for (uint32_t i = 0; i < s.constantWords[v] && i < nn::gr::FullShader::kConstantWords; ++i)
+            w.u32(0x368 + 0x928 * v + 4 * i, s.constants[v][i]);
+    for (uint32_t v = 0; v < nn::gr::FullShader::kMaxShaders; ++v)
+        w.u32(0x12868 + 4 * v, s.constantWords[v]);
+}
+
+// A draw item just made, in no list (draw_item.h), with its kind's vtable.
+inline void drawItem(W w, uint32_t vtable, const DrawItem& d) {
+    w.u32(0, vtable);
+    for (uint32_t k = 0; k < 7; ++k) {
+        const W x = w.sub(4 + 0x10 * k);
+        x.u32(0, 0);
+        x.u32(4, 0);
+        x.u32(8, w.address());
+        x.u32(0xC, 0);
+    }
+    w.u32(0x78, d.keyLow);
+    w.u32(0x7C, d.keyHigh);
+    w.u32(0x80, d.materialWord);
+    w.u8(0x84, d.state20);
+    w.u8(0x85, d.uniform);
+    w.u8(0x86, d.mesh06);
+    w.u8(0x87, d.layer);
+    w.u8(0x88, d.m88);
+    w.u8(0x89, d.mesh07);
+}
+
+// The shader holder (0x002C2574) and its copy of the shader file.
+inline void shaderHolder(BlockImage& img, const ShaderHolder& h) {
+    W w = img.block(&h);
+    sound_image::disposer(w, 0x006EF724, h.singletonDisposer);
+    w.u32(0x10, h.binary3ds);
+    if (h.binary)
+        img.block(h.binary).bytes(0, h.binary, h.binarySize);
+    for (uint32_t i = 0; i < 3; ++i)
+        fullShader(w.sub(0x14 + nn::gr::FullShader::k3dsSize * i), h.shaders[i], h.binary, h.binary3ds);
+    w.u32(0x37ACC, h.m37ACC);
+    w.u32(0x37AD0, h.m37AD0);
+    w.u32(0x37AD4, h.m37AD4);
+    w.u32(0x37AD8, h.m37AD8);
+    const nn::gr::BindSymbol* const symbols[3] = {&h.user, &h.proj, &h.view};
+    for (uint32_t i = 0; i < 3; ++i) {
+        const W x = w.sub(0x37ADC + 8 * i);
+        x.u8(0, symbols[i]->table);
+        x.u8(1, symbols[i]->kind);
+        x.u8(2, symbols[i]->first);
+        x.u8(3, symbols[i]->last);
+        const uint8_t* const name = reinterpret_cast<const uint8_t*>(symbols[i]->name);
+        x.u32(4, name ? h.binary3ds + uint32_t(name - h.binary) : 0);
+    }
+    for (uint32_t i = 0; i < 3; ++i) {
+        const W x = w.sub(0x37AF4 + 0x1C * i);
+        x.u32(0, uint32_t(h.arrays[i].array.ptrNum));
+        x.u32(4, uint32_t(h.arrays[i].array.ptrNumMax));
+        x.u32(8, x.address() + 0xC);
+    }
+    w.u32(0x37B48, h.fixedList.vram);
+    w.u32(0x37B4C, h.fixedList.words);
+    for (uint32_t i = 0; i < 3; ++i) {
+        w.u32(0x37B50 + 8 * i, h.shaderLists[i].vram);
+        w.u32(0x37B54 + 8 * i, h.shaderLists[i].words);
+    }
+    drawItem(w.sub(0x37B68), 0x006EF6EC, h.draw1);
+    drawItem(w.sub(0x37BF8), 0x006EF708, h.draw2);
+    for (uint32_t i = 0; i < 18; ++i)
+        w.u8(0x37C88 + i, h.m37C88[i]);
+}
+
+inline void shaderHolderWords(BlockImage& img) {
+    W w = img.at(0x0070BA08);
+    w.u32(0, ShaderHolder::sInstance ? a3(ShaderHolder::sInstance) : 0);
+    w.u32(4, ShaderHolder::sSingletonDisposer_ ? ShaderHolder::sSingletonDisposer_->objectAddress3ds : 0);
+}
+
+// The shadow shapes (0x001B8DCC) and their four draw items.
+inline void shadowShapes(BlockImage& img, const ShadowShapes& s) {
+    W w = img.block(&s);
+    auto model = [](const BchModel* m) { return m ? sead::Heap::address3dsOf(m) : 0u; };
+    sound_image::disposer(w, 0x006EF64C, s.singletonDisposer);
+    for (uint32_t i = 0; i < 8; ++i)
+        w.u32(0x10 + 4 * i, model(s.shapes[i]));
+    w.u32(0x30, model(s.coneF));
+    w.u32(0x34, model(s.coneB));
+    for (uint32_t i = 0; i < 5; ++i) {
+        const ShapeBounds& b = s.bounds[i];
+        const W x = w.sub(0x38 + 0x1C * i);
+        x.u32(0, b.model ? model(b.model) + 0xE0 : 0);
+        for (uint32_t k = 0; k < 3; ++k) {
+            uint32_t c, h;
+            std::memcpy(&c, &b.center[k], 4);
+            std::memcpy(&h, &b.half[k], 4);
+            x.u32(4 + 4 * k, c);
+            x.u32(0x10 + 4 * k, h);
+        }
+    }
+    for (uint32_t i = 0; i < 2; ++i)
+        sound_image::offsetList(img, w, 0x118 + 0x10 * i, s.lists[i]);
+    auto instance = [](const ModelInstance* i) { return i ? sead::Heap::address3dsOf(dynamic_cast<const void*>(i)) : 0u; };
+    w.u32(0x138, instance(s.plane));
+    w.u32(0x13C, instance(s.plane2));
+    for (uint32_t i = 0; i < 4; ++i) {
+        const ShadowDraw* const d = s.draws[i];
+        w.u32(0x140 + 4 * i, d ? a3(d) : 0);
+        if (!d)
+            continue;
+        W x = img.block(d);
+        drawItem(x, 0x006EF508, *d);
+        x.u32(0x8C, a3(d->owner));
+        x.u32(0x90, model(d->shape));
+        x.u8(0x94, d->first);
+        x.u8(0x95, d->m95);
+        x.u8(0x96, d->second);
+    }
+    w.u8(0x150, s.ready);
+    w.u8(0x151, s.m151);
+}
+
+inline void shadowShapesWords(BlockImage& img) {
+    W w = img.at(0x0070BCD0);
+    w.u32(0, ShadowShapes::sInstance ? a3(ShadowShapes::sInstance) : 0);
+    w.u32(4, ShadowShapes::sSingletonDisposer_ ? ShadowShapes::sSingletonDisposer_->objectAddress3ds : 0);
 }
 
 inline void directProjection(W w, const DirectProjection& p) {

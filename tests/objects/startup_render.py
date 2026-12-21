@@ -24,6 +24,26 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
                      shader and the LUT file, as the prepare loads them (only the stop is compared)
   'rhold'            the second singleton made (0x002330F8 with no heap) with the task's heap current: the blocks made
                      and its two words (0x0070B928)
+  'rcam'             the camera holder made (0x0050450C with no heap) with the task's heap current: the blocks made
+                     (its projection's two matrices left out: 0x00504698 copies them from its stack) and its two
+                     words (0x0070B9E8)
+  'rshd'             the shader holder made (0x002C2574 with no heap) with the task's heap current: its block, its
+                     copy of the shader file, its two words (0x0070BA08), the VRAM cursors, and the upload ('V')
+  'rnames'           the actors' names: on the original's side the static initializer 0x005D0FF8 run, then for each
+                     id its name (the SafeString at 0x00729028), group (0x00693A60), count of model files
+                     (0x00693CE0) and their names (the SafeStrings the word 0x00707C80[id] points at); on ours the
+                     same from the game's tables (0x005D0FF8's rows)
+  'rgrp g'           the model files of every actor in group g loaded (0x002610A0) with the task's heap current: on the
+                     original's side the actors' profiles first, as the static initializers that make them (the 388
+                     that call 0x0019B51C) leave them, and their names (0x005D0FF8); each id of the group with model
+                     files, and its loaded files' addresses
+  'rload id a h'     one actor's model files loaded (0x0019B064 on the profile for `id`, `a` its second argument, in the
+                     task's heap when `h` is 1, else with none given), the task's heap current: the profiles and names
+                     made first as for 'rgrp'; the profile's loaded files' addresses
+  'rshw'             the shadow shapes made (0x001B8DCC with no heap) with the task's heap current (on the original's
+                     side the static initializer of the shapes' names, 0x005CDBA8, run first): the singleton's and
+                     its four draw items' blocks, its two words (0x0070BCD0), and of its two plane instances what the
+                     set-up gives them: their layer, flags, first material's flags and each mesh's key, layer and +0x89
   'rreset h'         0x00232CA8 on it, with the task's heap (h 1) or none: the singleton's block, every byte written
                      since 'rhold' marked
   'rtab n'           the manager's uniform table made as 0x00505094 makes it (n words from the current heap, 0x0010CEE0)
@@ -89,7 +109,7 @@ import startup_scene
 import startup_sound
 
 OPS = ('rtask', 'rprep', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
-       'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab')
+       'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw')
 SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
 TAIL, TAIL_END = 0x00133378, 0x001333EC
 CFG_INIT, CFG_READ, CFG_END = 0x0010140C, 0x00108630, 0x001024E0
@@ -102,6 +122,55 @@ MAKE_RENDER_TASK = 0x004ECCAC   # the root task's prepare's call of createTask f
 RENDER_MGR, HOLDER = 0x0070BC28, 0x0070B928
 MAKE_MGR, MAKE_HOLDER, RESET_HOLDER = 0x00504C5C, 0x002330F8, 0x00232CA8
 LOAD_DEFAULTS = 0x00505094
+CAMERAS, MAKE_CAMERAS = 0x0070B9E8, 0x0050450C
+SHADERS, MAKE_SHADERS = 0x0070BA08, 0x002C2574
+ACTOR_NAMES_INIT, ACTOR_NAMES, ACTOR_MODELS = 0x005D0FF8, 0x00729028, 0x00707C80
+ACTOR_GROUPS, ACTOR_COUNTS = 0x00693A60, 0x00693CE0
+SHADOWS, MAKE_SHADOWS = 0x0070BCD0, 0x001B8DCC
+SHAPES_INIT, SHAPE_NAMES, SHAPES_INIT_WORDS = 0x005CDBA8, 0x0074F7E8, 0x0070BCE0
+PROFILES, MAKE_PROFILE, LOAD_GROUP, LOAD_MODELS = 0x00727C28, 0x0019B51C, 0x002610A0, 0x0019B064
+INIT_TABLE, INIT_TABLE_END = 0x006FD2C0, 0x006FE5F8   # the static initializers, each entry its address plus its word
+PROFILE_SIZE = 0x248                                  # through the 0x20 model slots at +0x1C8
+_profiles_made = None
+
+
+def _profiles(code):
+    """The profiles as the static initializers that make them leave them: each initializer that calls 0x0019B51C run
+    in an emulator of its own over code.bin alone (they make no heap blocks), and each profile's bytes and the table's
+    words taken from it. Every id must have exactly one profile, its id at +8."""
+    global _profiles_made
+    if _profiles_made is not None:
+        return _profiles_made
+    from unicorn import UC_ARCH_ARM, UC_MODE_ARM, Uc
+    from unicorn import arm_const as A
+    base = 0x00100000
+    starts = sorted({(INIT_TABLE + i + struct.unpack_from('<i', code, INIT_TABLE + i - base)[0]) & 0xFFFFFFFF
+                     for i in range(0, INIT_TABLE_END - INIT_TABLE, 4)})
+    sites = []
+    for off in range(0, INIT_TABLE - base, 4):
+        w = struct.unpack_from('<I', code, off)[0]
+        if w >> 24 == 0xEB and (base + off + 8 + (((w & 0xFFFFFF) ^ 0x800000) - 0x800000) * 4) == MAKE_PROFILE:
+            sites.append(base + off)
+    inits = sorted({max(s for s in starts if s <= site) for site in sites})
+    uc = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+    uc.mem_map(base, 0x900000)
+    uc.mem_write(base, code)
+    ret = 0x10000000
+    uc.mem_map(ret, 0x10000)
+    uc.reg_write(A.UC_ARM_REG_C1_C0_2, uc.reg_read(A.UC_ARM_REG_C1_C0_2) | (0xF << 20))
+    uc.reg_write(A.UC_ARM_REG_FPEXC, 0x40000000)
+    for f in inits:
+        uc.reg_write(A.UC_ARM_REG_SP, ret + 0xF000)
+        uc.reg_write(A.UC_ARM_REG_LR, ret)
+        uc.emu_start(f, ret, count=1_000_000)
+    table = bytes(uc.mem_read(PROFILES, 4 * 0x280))
+    ptrs = struct.unpack('<640I', table)
+    bad = [i for i, p in enumerate(ptrs) if not p or struct.unpack('<I', uc.mem_read(p + 8, 4))[0] != i]
+    if bad or len(set(ptrs)) != 0x280:
+        raise RuntimeError('the profile table is not one profile per id with its id at +8: %d sites, %d initializers, '
+                           'ids %s' % (len(sites), len(inits), bad[:10]))
+    _profiles_made = (table, [(p, bytes(uc.mem_read(p, PROFILE_SIZE))) for p in ptrs])
+    return _profiles_made
 VIEWPORT, NEW, NEW_IN = 0x0016E5A0, 0x0010BAB4, 0x0010CEE0
 SLOT_TARGET = 0x0057FEF0
 VRAM = 0x001B79FC
@@ -367,6 +436,81 @@ class RenderOps:
             self.holder = made
             o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made),
                                         self._whole([(HOLDER, 8)])) if x)
+            return '%x' % got, [], False
+        if kind == 'rcam':
+            got, made = self._in_heap(lambda: o.call(MAKE_CAMERAS, [0]))
+            s = o.u32(CAMERAS)
+            if got and s == got:   # the projection's two matrices, copied from the constructor's stack (0x00504770)
+                self.watch.written.difference_update(range(s + 0x664, s + 0x6E4))
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made),
+                                        self._whole([(CAMERAS, 8)])) if x)
+            return '%x' % got, [], False
+        if kind == 'rnames':   # 0x005D0FF8 run as the start-up runs it, then each actor's names read back
+            o.call(ACTOR_NAMES_INIT, [], budget=PREPARE_BUDGET)
+            parts = []
+            for i in range(0x280):
+                n = o.u8(ACTOR_COUNTS + i)
+                g = o.u8(ACTOR_GROUPS + i)
+                g = g - 0x100 if g & 0x80 else g
+                at = o.u32(ACTOR_MODELS + 4 * i)
+                models = ','.join(o.cstr(o.u32(at + 8 * k + 4)) for k in range(n))
+                parts.append('%d:%s:%d:%d:%s;' % (i, o.cstr(o.u32(ACTOR_NAMES + 8 * i + 4)), g, n, models))
+            return ''.join(parts), [], False
+        if kind in ('rgrp', 'rload') and not o.u32(PROFILES):
+            table, profiles = _profiles(o.code)
+            o.o.write(PROFILES, table)
+            for at, data in profiles:
+                o.o.write(at, data)
+            o.call(ACTOR_NAMES_INIT, [], budget=PREPARE_BUDGET)
+        if kind == 'rshw':
+            if not o.u32(SHAPE_NAMES):   # their static initializer, as the 3DS runs it before main
+                if any(o.u32(a) for a in range(SHAPES_INIT_WORDS, SHAPES_INIT_WORDS + 0x10, 4)):
+                    raise RuntimeError('0x005CDBA8 would overwrite words the run has set (0x0070BCE0 to 0x0070BCEF)')
+                o.call(SHAPES_INIT, [])
+            had = o.u32(SHADOWS)
+            got, made = self._in_heap(lambda: o.call(MAKE_SHADOWS, [0], budget=PREPARE_BUDGET))
+            s = o.u32(SHADOWS)
+            pieces, answer = [], '%x' % got
+            if s and not had:
+                pieces.append((s, 0x154))
+                pieces += [(o.u32(s + 0x140 + 4 * i), 0x98) for i in range(4) if o.u32(s + 0x140 + 4 * i)]
+                for inst in (o.u32(s + 0x138), o.u32(s + 0x13C)):
+                    answer += ';%x:%x:%x:%x' % (inst, o.u8(inst + 0x16A), o.u32(inst + 0x164),
+                                                struct.unpack('<H', o.o.read(o.u32(o.u32(inst + 0x20)), 2))[0])
+                    meshes = o.u32(inst + 0x64)
+                    for i in range(o.u32(inst + 0x5C)):
+                        d = o.u32(meshes + 4 * i)
+                        answer += ',%x/%x/%x' % (o.u32(d + 0x7C), o.u8(d + 0x87), o.u8(d + 0x89))
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
+                                        self._whole([(SHADOWS, 8)])) if x)
+            return answer, [], False
+        if kind == 'rload':
+            i, a, h = (int(w, 16) for w in words)
+            p = o.u32(PROFILES + 4 * i)
+            self._in_heap(lambda: o.call(LOAD_MODELS, [p, a, self.heap if h else 0], budget=PREPARE_BUDGET))
+            return ','.join('%x' % o.u32(p + 0x1C8 + 4 * k) for k in range(o.u8(ACTOR_COUNTS + i))), [], False
+        if kind == 'rgrp':
+            g = int(words[0], 16)
+            g = g - 0x100000000 if g & 0x80000000 else g
+            self._in_heap(lambda: o.call(LOAD_GROUP, [g & 0xFFFFFFFF], budget=PREPARE_BUDGET))
+            parts = []
+            for i in range(0x280):
+                n = o.u8(ACTOR_COUNTS + i)
+                if n and (o.u8(ACTOR_GROUPS + i) ^ 0x80) - 0x80 == g:
+                    p = o.u32(PROFILES + 4 * i)
+                    parts.append('%d:%s;' % (i, ','.join('%x' % o.u32(p + 0x1C8 + 4 * k) for k in range(n))))
+            return ''.join(parts), [], False
+        if kind == 'rshd':
+            had = o.u32(SHADERS)
+            got, made = self._in_heap(lambda: o.call(MAKE_SHADERS, [0], budget=PREPARE_BUDGET))
+            s = o.u32(SHADERS)
+            pieces = []
+            if s and not had:   # the holder and its copy of the file; the load's own blocks are the load's
+                pieces.append((s, 0x37CA0))
+                b = o.u32(s + 0x10)
+                pieces += [p for p in made if p[0] == b]
+            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
+                                        self._whole([(SHADERS, 8)] + self._cursors())) if x)
             return '%x' % got, [], False
         if kind == 'rcfg':
             self.stereo = int(words[0], 16)

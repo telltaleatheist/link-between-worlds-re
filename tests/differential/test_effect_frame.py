@@ -40,7 +40,7 @@ SRC = ['tests/differential/test_effect_frame.py', 'tests/assets/effect_frame_cli
        'src/game/engine/mtx_math.cpp', 'src/game/crt/float_to_s64.h', 'src/game/crt/float_to_s64.cpp',
        'src/crt/arm_float.h', 'src/crt/arm_arith.h', 'src/crt/arm_int.h', 'src/crt/arm_mathf.h',
        'src/crt/arm_mathf_tables.h', 'src/crt/arm_mul_fz.h', 'src/crt/game_sine.h',
-       'src/platform/system/float_mode.h', 'src/game/common/game_tables.h', 'src/game/common/game_tables.cpp',
+       'src/platform/system/float_mode.h', 'src/game/common/game_tables.h', 'src/game/actor/actor_names_0x005D0FF8.inc', 'src/game/common/game_tables.cpp',
        'tests/objects/game_tables_env.h']
 
 UPDATE, DISTANCE, ANIMATE, JITTER, KILL, UNLINK_SET, RELEASE, RELEASE_NOP, RECORD, CURVE, MUL = (

@@ -36,6 +36,9 @@ struct Projection {
 // tangent of half of it, an aspect of 4/3 and no lens shift (sead's Vector2f::zero, 0x0072599C).
 struct PerspectiveProjection : Projection {
     PerspectiveProjection();
+    // 0x00498564: the given near, far, field of view and aspect, the sine, cosine and tangent of half the field of
+    // view, and no lens shift.
+    PerspectiveProjection(float nearZ, float farZ, float fovy, float aspect);
     float nearZ = 0, farZ = 0;   // +0x94
     float fovy = 0;              // +0x9C
     float sinHalf = 0, cosHalf = 0, tanHalf = 0;   // +0xA0

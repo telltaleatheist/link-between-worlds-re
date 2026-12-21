@@ -282,5 +282,78 @@ uint32_t* lightingEnableCommands(uint32_t* out, bool head) {
     return out;
 }
 
+uint32_t* padList(const uint32_t* start, uint32_t* end, uint32_t extra) {
+    const uint32_t bytes = (uint32_t(end - start) * 4u & ~3u) + extra;
+    if ((bytes & 0xF) == 0)
+        return end;
+    const uint32_t n = 4 - ((bytes << 28) >> 30);
+    for (uint32_t i = 0; i < n; ++i)
+        *end++ = 0;
+    return end;
+}
+
+// 0x003CBA44
+uint32_t* stateDefaultCommands(uint32_t* out, bool head) {
+    *out++ = 0;
+    *out++ = 0x00010040;
+    *out++ = 0x00E40100;
+    *out++ = 0x00030100;
+    *out++ = 0x01010000;
+    *out++ = 0x000F0101;
+    *out++ = 0;
+    *out++ = 0x00010104;
+    *out++ = 0;
+    *out++ = 0x00010105;
+    *out++ = 0xF40;
+    *out++ = 0x000F0107;
+    if (head) {
+        *out++ = 1;
+        *out++ = 0x000F0111;
+        *out++ = 1;
+        *out++ = 0x000F0110;
+    }
+    *out++ = 0xF;
+    *out++ = 0x80310112;
+    *out++ = 0xF;
+    *out++ = 0;
+    *out++ = 0;
+    *out++ = 0;
+    return out;
+}
+
+// 0x003CBF44
+uint32_t* shaderStateCommands(uint32_t* out) {
+    out = fixedCommands(out, 0, 3);   // 0x003CCFF4
+    out[0] = 0;
+    out[1] = 0x000F0201;
+    out[2] = 0;
+    out[3] = 0x000F0202;
+    uint32_t* const block = out + 4;
+    std::memset(block, 0, 0x98);   // 0x00110490
+    block[1] = 0x823F0203;
+    uint32_t* entry = block + 0x98 / 4;
+    for (uint32_t i = 0; i < 12; ++i) {
+        entry[0] = i;
+        entry[1] = 0x803F0232;
+        entry[2] = entry[3] = entry[4] = entry[5] = 0;
+        entry += 6;
+    }
+    out = entry;
+    *out++ = 0;
+    *out++ = 0x000100E0;
+    out = lightingEnableCommands(out, true);   // 0x003CBC1C
+    out = lightingHeadCommands(out, true);     // 0x003CD350
+    *out++ = 0;
+    *out++ = 0x00010062;
+    *out++ = 0;
+    *out++ = 0x00010118;
+    *out++ = 0;
+    *out++ = 0x00010047;
+    out = stateDefaultCommands(out, true);   // 0x003CBA44
+    *out++ = 0;
+    *out++ = 0x000F011B;
+    return out;
+}
+
 }  // namespace display
 }  // namespace albw

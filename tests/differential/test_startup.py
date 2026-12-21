@@ -3084,6 +3084,91 @@ def render_singleton(c):
     cases += [(NORMAL, base + ['rfill %x' % k, 'rsing 0']) for k in [0] + [n - 4 for n in need]]
     startup_run.run(c, 'startup_render_singleton', cases, waive=SINGLETON_WAIVE, functions=SINGLETON_FUNCTIONS)
 
+# The start-up's world singletons, start-up C (docs/render-task.md, "The camera holder").
+WORLD_FUNCTIONS = [(0x001B8DCC, 272), (0x001B8EDC, 1176), (0x005189DC, 352), (0x004D0134, 96), (0x0050450C, 104), (0x00504698, 364), (0x00498564, 192), (0x002C2574, 104), (0x002C2610, 1676),
+                   (0x003CBF44, 236), (0x003CBA44, 160), (0x003CBC1C, 88), (0x003CD350, 56), (0x00562F64, 356),
+                   (0x00688BD4, 48), (0x002610A0, 108), (0x0019B064, 1136), (0x0019B04C, 24), (0x002E0150, 24),
+                   (0x002E0168, 24), (0x002E01AC, 24)]
+ACTOR_PATHS = ('a model file\'s path is "Actor/", a name of 2 to 22 characters and ".bch": no text runs to the length '
+               'cap (0x40000), none is empty, and the path never fills its 256 bytes')
+# The room left before the shadow shapes are made, and where the original stops: none for the singleton, then short of
+# the plane instances' parts (0x00566B9C, 0x002C2EEC).
+SHADOW_ROOM = ((0, None), (0x154, None), (0x200, 'fault@566b9c'), (0x400, 'fault@2c2eec'), (0x800, 'fault@566b9c'))
+SHADER_LISTS = ('the shader holder\'s lists are built from constants and from the one shader file the dump holds: each '
+                'list has one length, so its padding one path, and none is empty')
+WORLD_WAIVE = (
+    _w('a block\'s address plus 0x68 (the array\'s slots) is never 0', (0x005046D0, 'held')) +
+    _w('the two loops index their seven slots by their own count, always below 7',
+       (0x002C2750, 'failed'), (0x002C2824, 'failed')) +
+    _w('each draw item\'s +0x88 is 0 when its key is packed', (0x002C2790, 'held'), (0x002C2794, 'failed'),
+       (0x002C2864, 'held'), (0x002C2868, 'failed')) +
+    _w(SHADER_LISTS, (0x002C2A88, 'failed'), (0x002C2B14, 'held'), (0x002C2B28, 'held'), (0x002C2B34, 'held'),
+       (0x002C2B3C, 'held'), (0x002C2B4C, 'held'), (0x002C2BAC, 'held'), (0x002C2BB0, 'held'), (0x002C2BD4, 'held'),
+       (0x002C2BD8, 'held')) +
+    _runs(0x002C2A8C, 0x002C2AC4) +
+    _runs(0x002C2C4C, 0x002C2C98) +   # the constructor's strings, after its literal pool
+    _w('0x003CBF44, the only caller, asks for the head', (0x003CBA94, 'held')) +
+    _w('0x003CBF44 asks for the head; the light buffers\' set-up (0x003F9B70) is start-up A\'s',
+       (0x003CBC24, 'held'), (0x003CD354, 'held')) +
+    _w('the shader holder, the only caller, asks for the fixed part and sets up no geometry shader, so the mode stays 3',
+       (0x00562F70, 'held'), (0x00562F98, 'failed'), (0x00563070, 'held'), (0x0056308C, 'held')) +
+    _runs(0x00562F9C, 0x00562FF8) +
+    _w('every id has its profile (the test checks the table the static initializers make)', (0x002610DC, 'held')) +
+    _w('an actor\'s model names are there exactly when its count is not 0 (tools/gen_actor_names.py checks it)',
+       (0x0019B098, 'held'), (0x0019B17C, 'held')) +
+    _w('the groups at 0x00693A60 are all 0 or 1', (0x0019B158, 'failed')) +
+    _w(ACTOR_PATHS, (0x0019B1D0, 'failed'), (0x0019B1DC, 'failed'), (0x0019B1F4, 'held'), (0x0019B274, 'failed'),
+       (0x0019B280, 'failed'), (0x0019B2A0, 'held'), (0x0019B2C8, 'failed'), (0x0019B2D4, 'failed'),
+       (0x0019B2E8, 'held'), (0x0019B2F0, 'held'), (0x0019B32C, 'held'), (0x0019B384, 'failed'), (0x0019B3B8, 'failed'),
+       (0x0019B3D4, 'held'), (0x0019B400, 'failed'), (0x0019B40C, 'failed'), (0x0019B420, 'held'),
+       (0x0019B428, 'held'), (0x0019B464, 'held')) +
+    _runs(0x0019B1D4, 0x0019B1D4) + _runs(0x0019B1E0, 0x0019B1E0) + _runs(0x0019B278, 0x0019B278) +
+    _runs(0x0019B284, 0x0019B284) + _runs(0x0019B2CC, 0x0019B2CC) + _runs(0x0019B2D8, 0x0019B2D8) +
+    _runs(0x0019B388, 0x0019B3B0) +   # the loop's way out past the cap, then the literal pool and its three texts
+    _runs(0x0019B3BC, 0x0019B3BC) + _runs(0x0019B404, 0x0019B404) + _runs(0x0019B410, 0x0019B410) +
+    _w('the tables\' getters are asked only for ids below 0x280: 0x002610A0 counts to it and each profile\'s id is one',
+       (0x0019B054, 'failed'), (0x002E0154, 'failed'), (0x002E0158, 'failed'), (0x002E015C, 'held'),
+       (0x002E016C, 'failed'), (0x002E0170, 'failed'), (0x002E0174, 'held'), (0x002E01B0, 'failed'),
+       (0x002E01B4, 'failed'), (0x002E01B8, 'held')) +
+    _w('the shadow shapes\' loops index their arrays (two lists, eight shapes) by counts below their sizes',
+       (0x001B8EA4, 'failed'), (0x001B8FD4, 'failed'), (0x001B8FE0, 'failed'), (0x001B8FE8, 'failed'),
+       (0x001B8FF0, 'failed'), (0x00518A48, 'failed'), (0x004D015C, 'failed'), (0x004D0160, 'held'),
+       (0x004D0164, 'failed')) +
+    _w('a shadow draw item\'s +0x88 is 0 both times its key is packed',
+       (0x00518A88, 'held'), (0x00518A8C, 'failed'), (0x00518B0C, 'held'), (0x00518B10, 'failed')) +
+    _w('the plane model has one mesh', (0x004D0188, 'held')) +
+    _runs(0x001B9294, 0x001B92CC) + _runs(0x001B9364, 0x001B9370))   # the set-up's literal pools and texts
+
+
+@test('startup_world_singletons', sources=startup_run.SOURCES + ME)
+def world_singletons(c):
+    """The start-up's singletons after the render task's (start-up C), each compared byte for byte after main and the
+    run (tests/objects/startup_render.py): the camera holder (0x0050450C, its constructor 0x00504698 with its array's
+    slots inside it and the projection 0x00498564 makes); in heaps with and without room for it."""
+    base = ['run', 'rtask 80000']
+    cases = [(NORMAL, base + ['rcam']), (NORMAL, base + ['rcam', 'rcam'])]
+    cases += [(NORMAL, base + ['rfill %x' % k, 'rcam']) for k in (0, 0x714, 0x718)]
+    region = ['bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
+    render = ['run', 'rtask 200000'] + region + ['rgx 1', 'rmk']
+    cases += [(NORMAL, render + ['rshd']), (NORMAL, render + ['rshd', 'rshd']), (NORMAL, ['run', 'rnames'])]
+    # The actors' model files: group 0's 81, then one actor's at a time (0x0019B064) for the rest.
+    actors = render + ['rdef', 'brec 2 ActorCommon.szs']
+    cases += [(NORMAL, actors + ['rgrp 0'])]
+    cases += [(NORMAL, actors + ['rload 15 0 0', 'rload 15 0 0', 'rload 6 0 1', 'rload 7 1 0', 'rload 0 0 0']),
+              (NORMAL, render + ['rdef', 'rload 15 1 1'])]
+    shadows = render + ['rdef', 'rcfg 40', 'rsing 0', 'brec 2 ActorCommon.szs']
+    cases += [(NORMAL, shadows + ['rshw']), (NORMAL, shadows + ['rshw', 'rshw'])]
+    cases += [(NORMAL, shadows + ['rfill %x' % k, 'rshw'], f) for k, f in SHADOW_ROOM]
+    cases += [(NORMAL, shadows + ['rfill %x' % k, 'rshw']) for k in range(0x880, 0x1000, 0x100)]
+    cases += [(NORMAL, render + ['rdef', 'rcfg 40', 'rsing 0', 'rshw']),
+              (NORMAL, render + ['rdef', 'brec 2 ActorCommon.szs', 'rshw'])]
+    # No room for the holder (null), for it but not its copy of the file (copied into null, 0x0010E4D8), for both;
+    # with no boot record the file is not found and its size is read through null.
+    cases += [(NORMAL, render + ['rfill %x' % k, 'rshd']) for k in (0, 0x37C9C, 0x37CA0, 0x39CA0)]
+    cases += [(NORMAL, render + ['rfill 37da0', 'rshd'], 'fault@10e4d8'),
+              (NORMAL, ['run', 'rtask 200000', 'rgx 1', 'rmk', 'rshd'], 'fault@2c2948')]
+    startup_run.run(c, 'startup_world_singletons', cases, waive=WORLD_WAIVE, functions=WORLD_FUNCTIONS)
+
 # The effect system's set-up (docs/effects.md).
 EFFECT_FUNCTIONS = [(0x003F8600, 96), (0x003F8500, 24), (0x003F6FF4, 1984), (0x003E70C8, 452), (0x003ECB98, 208),
                     (0x003F3600, 104), (0x001DB4F4, 16), (0x001DB4E4, 16), (0x003E7050, 120), (0x005648E4, 8),

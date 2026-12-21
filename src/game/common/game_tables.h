@@ -35,6 +35,16 @@ struct StageRow {
     float high;       // +0x1C
 };
 
+// The actors' model-file names, all ids' in one list (the rows of 0x005D0FF8, src/game/actor/actor_names_0x005D0FF8.inc).
+constexpr uint32_t kActorModelNames =
+#define ACTOR_NAME(id, text)
+#define ACTOR_MODEL_NAME(id, slot, text) +1
+    0
+#include "game/actor/actor_names_0x005D0FF8.inc"
+    ;
+#undef ACTOR_NAME
+#undef ACTOR_MODEL_NAME
+
 struct GameTables {
     AtanRow atan[129];        // 0x006C53D8: atan(i / 128) for i from 0 to 128 (the last row's base is 0x20000000, 45 degrees)
     uint32_t filterSizes[3];  // 0x00716150: nn::snd's reverb's default comb and all-pass lengths, in samples
@@ -97,6 +107,15 @@ struct GameTables {
     // the index of its list's first point in the one block of 2163 points (x, y, z) from 0x006B4D88 to 0x006BB310.
     uint16_t effectPointLists[71];
     float effectPoints[2163][3];
+    // The actors (docs/actors.md, "The actors' names"), one per id: the names the static initializer 0x005D0FF8 gives
+    // them (the SafeStrings at 0x00729028), the group 0x002610A0 loads an actor's models in (the signed bytes at
+    // 0x00693A60) and how many model files it has (the bytes at 0x00693CE0). Its model files' names are the
+    // initializer's SafeStrings at the word 0x00707C80[id], here from actorModelFirst[id] on in actorModelNames.
+    char actorNames[0x280][64];
+    int8_t actorGroups[0x280];
+    uint8_t actorModelCounts[0x280];
+    uint16_t actorModelFirst[0x280];
+    char actorModelNames[kActorModelNames][64];
 };
 
 // Fills the tables from the player's code.bin (the code segment mapped at 0x00100000); false if it is too short.

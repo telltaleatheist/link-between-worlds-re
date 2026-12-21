@@ -400,6 +400,89 @@ stops when the heap has no room (among them four in the meshes). `primitive_util
 test_primitive_util.py) runs the table functions on their own for the renderer's counts and others (none, one,
 negative, drawn), with and without their vertices and indices, every byte written compared bit for bit.
 
+## After the asset singleton (start-up C)
+
+The prepare's next calls, from `0x0014BF2C` (docs/startup-world.md, "Start-up C"):
+
+1. The camera holder (`0x0050450C`, below).
+2. The camera holder's +0x10 is pointed at the light singleton's +0x10 (the singleton at `0x0070BB18`, start-up A).
+3. The shader holder (`0x002C2574`, below).
+4. "ActorCommon.szs" mounted as boot record 2 (`0x001E06D0`), and group 0's model files loaded (`0x002610A0`,
+   docs/actors.md, "Loading the model files").
+5. The shadow shapes (`0x001B8DCC`, below), then `0x002C3034`.
+
+### The camera holder (`0x0050450C`, 0x718 bytes, at `0x0070B9E8`)
+
+src/game/graphics/holder_50450c. Made once (the current heap when none is given; null with no room), its singleton
+disposer at +0x00 (vtable `0x006F8154`). Its constructor `0x00504698`:
+
+| Offset | What |
+|---|---|
+| +0x010 | 0; the prepare points it at the light singleton's +0x10 (`0x0014BF4C`) |
+| +0x014 to +0x053 | not written |
+| +0x054 | a sead::FixedObjArray of 10 entries of 0x94 bytes: the array (+0x54), its free list's head and buffer, the slots at +0x068, each naming the next, then the 10 pointers at +0x630 |
+| +0x658 | 0 |
+| +0x65C | a perspective projection (`0x00498564`): near 0.2, far 5000, a field of view of 0.349 (20 degrees), aspect 5:3 |
+| +0x714 | 0 |
+
+The projection's two matrices are copied from a temporary on the constructor's stack, which the original never fills
+there: the test leaves those 0x80 bytes out. What the entries hold is not known: nothing in the start-up makes one.
+
+### The shader holder (`0x002C2574`, 0x37CA0 bytes, at `0x0070BA08`)
+
+src/game/graphics/shader_holder. Made the same way (disposer vtable `0x006EF724`). Its constructor `0x002C2610`
+loads "Shader/gr_default_shader.shbin" from the "World" archive (boot record 0, so the region's RegionBoot.szs; b36
+0xF, as the render manager's defaults) and copies its bytes into a block of the current heap (`0x0010BA78`, +0x10).
+From the copy it sets up three nn::gr shader objects (`0x003CC530`, 0x128E8 bytes each at +0x14, for vertex shaders 0,
+1 and 2) and binds "user", "proj" and "view" in the second (`0x00562DFC`, +0x37ADC). Then:
+
+| Offset | What |
+|---|---|
+| +0x37ACC | 0, 0, 0xF0, 0x140 |
+| +0x37AF4 | three empty sead::FixedPtrArrays of 4 (`0x00688BD4`) |
+| +0x37B48 | the first command list in VRAM: its address and words |
+| +0x37B50 | the three shaders' lists |
+| +0x37B68 | a draw item (vtable `0x006EF6EC`), layer 0xF1 |
+| +0x37BF8 | a draw item (vtable `0x006EF708`), layer 0xF1, +0x88 0, +0x89 1 |
+| +0x37C88 | 18 bytes of 0 |
+
+The lists are built one after another in 0x1000 bytes of its stack: first the fixed state (`0x003CBF44`, with the
+defaults `0x003CBA44` and start-up A's lighting commands) and the first shader's full load (`0x00562B24`), then each
+shader's switch (`0x00562F64`, its fixed part asked for), each padded so its two end words finish a 16-byte line and
+ended (`0x003CC030`). VRAM is asked for all of them (`0x001B79FC`, alignment 0x10, kind 2), each list's address is
+the last one's end rounded up to 16, and they are uploaded together (`0x00504ED0`).
+
+The two draw items share a base with the model instances' meshes: `DrawItem` (src/game/graphics/draw_item.h), its
+constructor inlined in `0x001712B4` and `0x002C2610`.
+
+With no room for the holder it is null; with room for it but not the copy, the original copies the file into null
+(`0x0010E4D8`) and ours stops there; with no file it reads its size through null (`0x002C2948`). Lists past the
+0x1000 bytes would run over the original's stack: ours stops (FIX (A)), and the dump's file never comes near.
+
+### The shadow shapes (`0x001B8DCC`, 0x154 bytes, at `0x0070BCD0`)
+
+src/game/graphics/shadow_shapes. Made the same way (disposer vtable `0x006EF64C`), then set up (`0x001B8EDC`) before
+its pointer is kept. It loads "Actor/ShadowCmn.bch" from "World" (boot record 2, so ActorCommon.szs; b36 0xF) and
+looks its models up by name (`0x00533400`, each name made in a FormatFixedSafeString<32>, `0x006896BC`). The names
+come from eight SafeStrings the static initializer `0x005CDBA8` sets at `0x0074F7E8`: cone, pyramid, cube, cylinder,
+ShadowBoomerang, KnucleMaster, Togegoma, DeguRock. Only the first five are read here: the cone as "cone_f" and
+"cone_b", the others by their own names. The file holds seven models: cone_b, cone_f, cube, cylinder, plane, pyramid
+and ShadowBoomerang.
+
+| Offset | What |
+|---|---|
+| +0x010 | the five shapes' models (cone_f first); the last three words stay 0 |
+| +0x030, +0x034 | cone_f and cone_b |
+| +0x038 | for each of the five, 0x1C bytes: the address of its model's box (+0xE0, the least corner then the most), the box's center and its half extents, each (a + b) or (b - a) times 0.5 |
+| +0x118 | two sead::OffsetLists, offset 0x10 (`0x006874D4`, then the offset set) |
+| +0x138 | an instance of "plane" (type 1, its own states, layer 0xC4, then slot +0x10 with 0x72, hidden) |
+| +0x13C | a second, sharing the first's model and states, the same, and each of its meshes' +0x89 set to 1 (`0x004D0134`) |
+| +0x140 | four draw items (0x98 bytes, vtable `0x006EF508`, `0x005189DC`) from the current heap: cone_f and cone_b each twice, the cone_f ones layer 0x70 and the cone_b ones 0x71, the second two with +0x89 set; each holds the singleton (+0x8C) and its model (+0x90) |
+| +0x150 | 1 once set up |
+
+Each instance's first material gets flag 0x800. With no room for a draw item its word stays 0. A shape the file
+lacks would have its box read through null (`0x001B900C`); ours stops there (FIX (A)).
+
 ## The tests
 
 startup_render_setup (tests/differential/test_startup.py, tests/objects/startup_render.py) runs both sides after main
@@ -436,6 +519,14 @@ rows with and without the entries' second pair, on both pairs and with no rows. 
 its blocks and the globals is compared. render_light_pica_commands runs the eight command writers the buffers use as
 leaf functions on random state blocks (the depth range's floats from the values its compares and conversion turn on),
 random combiners and both head flags.
+
+startup_world_singletons runs start-up C's pieces the same way: the camera holder and the shader holder with every
+block they make compared byte for byte (the holder, its copy of the file, the VRAM cursors and the upload), made twice,
+in heaps short of each block, and with no file; the actors' names (op `rnames`: every name, group, count and model name
+against the original's `0x005D0FF8` run); group 0's 81 model files loaded (op `rgrp`, the profiles first as the 388
+initializers leave them), every allocation and call compared and each profile's slots; and `0x0019B064` on single
+profiles (op `rload`: a group-1 actor, the any-device path, a given heap, a profile already loaded, one with no files).
+One case loads the whole group (about 2.6 s; docs/startup-world.md, "What the actors' loads cost the tests").
 
 ## What was found
 

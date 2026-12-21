@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "game/graphics/bch_file.h"
+#include "game/graphics/draw_item.h"
 #include "game/sdk/h3d_model.h"
 #include "game/sead/disposer.h"
 #include "game/sead/list.h"
@@ -81,38 +82,14 @@ struct MeshAttachment {
     uint8_t attached = 0;                           // +0x38
 };
 
-// 0x00273AA4 (0x10 bytes): sead's list member, its four words 0; the mesh's constructor then names itself (+0x08).
-// The seven are the mesh's places in the render singleton's lists (+0x288C on): slot 1 in its second, 3 in its third,
-// 4 in its fourth, 5 in its fifth (docs/bch.md, "Taking an instance down").
-struct MeshDrawSlot : sead::TListMember<MeshDraw> {
-    MeshDrawSlot() : sead::TListMember<MeshDraw>(nullptr) {}
-};
-
-// A mesh of an instance (0xB0 bytes, vtable 0x006C8AF4 over its base's 0x006D78B4; 0x001712B4). Its sort key is the
-// 64-bit number +0x7C:+0x78: the packed bytes above the material's first word.
-class MeshDraw {
+// A mesh of an instance (0xB0 bytes, vtable 0x006C8AF4; 0x001712B4): a draw item whose key is its material's first
+// word and the packed bytes, its layer (+0x87) 0xC4 once made (the instance's slot +0x10 sets it).
+class MeshDraw : public DrawItem {
 public:
     static constexpr uint32_t k3dsSize = 0xB0;
     MeshDraw(ModelInstance* instance, const H3dResource& file, BchRef mesh);   // 0x001712B4
-    // Virtual, as on the 3DS (its kinds have their own vtables): a kind is told apart by its class, and the vtable
-    // pointer leads the object, so a MeshDraw* is its block's address.
-    virtual ~MeshDraw() = default;
-    // 0x00429EB4: the keys compared as unsigned 64-bit numbers: 1 above, 0 the same, -1 below.
-    static int32_t compare(const void* a, const void* b);
-    // +0x7C from the bytes +0x84 to +0x89 (inlined twice in 0x001712B4 and in 0x004CF230).
-    uint32_t packed() const;
 
-    MeshDrawSlot slots[7];               // +0x04
-    uint32_t keyLow = 0;                 // +0x78: +0x80
-    uint32_t keyHigh = 0;                // +0x7C: packed()
-    uint32_t materialWord = 0;           // +0x80: the material's parameters' first word
-    BchWordFrom materialWordFrom;        // ours: where that word was read
-    uint8_t state20 = 0;                 // +0x84: the material's state's +0x20, its low byte (5 bits packed)
-    uint8_t uniform = 0;                 // +0x85: the material's uniform record's number
-    uint8_t mesh06 = 0;                  // +0x86: the mesh's +0x06, its low byte
-    uint8_t layer = 0xFF;                // +0x87: 0xC4 once made; the instance's slot +0x10 sets it
-    uint8_t m88 = 0;                     // +0x88
-    uint8_t mesh07 = 0;                  // +0x89: the mesh's +0x07, its two low bits
+    BchWordFrom materialWordFrom;        // ours: where the word at +0x80 was read
     ModelInstance* instance = nullptr;   // +0x8C
     BchRef mesh;                         // +0x90: the mesh's record (0x38 bytes)
     const H3dResource* meshFile = nullptr;   // ours: the file it is in
@@ -206,6 +183,8 @@ public:
     // parameters' +0x54 (0 with `zero`), and made the model's current set and the instance's states. Otherwise the
     // instance's states are given the same +0x20 and bit 8 of their flags.
     void setStateNumber(uint32_t number, int32_t zero, int32_t force);
+    // 0x004D0134: each of its meshes' (+0x5C) +0x89 set to `v`, and bits 28 and 29 of their keys to its two low bits.
+    void setMeshes07(uint8_t v);
     // 0x00584CA8: the place of word `word` past +0x24 of material `material`'s state.
     uint32_t* stateWord(int32_t material, int32_t word);
 

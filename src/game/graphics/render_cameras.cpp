@@ -45,6 +45,21 @@ PerspectiveProjection::PerspectiveProjection() {
     dirty = 1;
 }
 
+// 0x00498564
+PerspectiveProjection::PerspectiveProjection(float nearZ_, float farZ_, float fovy_, float aspect_) {
+    aspect = aspect_;
+    nearZ = nearZ_;
+    farZ = farZ_;
+    const float half = fovy_ * 0.5f;
+    offset[0] = 0.0f;   // sead's Vector2f::zero (0x0072599C)
+    offset[1] = 0.0f;
+    fovy = fovy_;
+    sinHalf = albw_crt::sinf(half);
+    cosHalf = albw_crt::cosf(half);
+    tanHalf = albw_crt::tanf(half);
+    dirty = 1;
+}
+
 // 0x00494EC0
 FrustumProjection::FrustumProjection()
     : nearZ(1.0f), farZ(10000.0f), top(0.5f), bottom(-0.5f), left(bits(0xBF2AAAAB)), right(bits(0x3F2AAAAB)) {}

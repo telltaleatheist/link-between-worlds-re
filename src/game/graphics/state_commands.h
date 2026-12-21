@@ -59,10 +59,22 @@ uint16_t pica16(float f);
 // register), then 0x0E0 from the four middle stages' +0x08 and +0x11 and 0x0FD the four bytes at +0x90. Gives the
 // end.
 uint32_t* combinerCommands(const nn::gr::Combiner& c, uint32_t* out);
+// The padding the constructors that build lists inline (0x00132A20, 0x002C2610): zero words after `end` to a
+// multiple of 16 bytes, counted from the list's length from `start` plus `extra` bytes.
+uint32_t* padList(const uint32_t* start, uint32_t* end, uint32_t extra);
+
 // 0x003CD350: with `head` 0x080's 0 and two zeros; then 0x080 given 0x13000.
 uint32_t* lightingHeadCommands(uint32_t* out, bool head);
 // 0x003CBC1C: with `head` the same four; then 0x08F given 0, 0x1C6 given 1 and 0x1C2 given 0.
 uint32_t* lightingEnableCommands(uint32_t* out, bool head);
+
+// 0x003CBA44: 0x040 given 0, 0x100 (mask 3) 0xE40100, 0x101 0x01010000, 0x104 and 0x105 0, 0x107 0xF40; with `head`
+// 0x111 and 0x110 given 1; then 0x112 to 0x115 given 0xF, 0xF, 0 and 0, and a padding word.
+uint32_t* stateDefaultCommands(uint32_t* out, bool head);
+// 0x003CBF44: the fixed commands (0x003CCFF4), the eight-word header with twelve entries (as the render singleton's
+// state list), 0x0E0 given 0, the lighting's (0x003CBC1C, then 0x003CD350, each with its head), 0x062, 0x118 and
+// 0x047 given 0, 0x003CBA44 with its head, and 0x11B given 0.
+uint32_t* shaderStateCommands(uint32_t* out);
 
 }  // namespace display
 }  // namespace albw

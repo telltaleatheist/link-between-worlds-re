@@ -3212,8 +3212,8 @@ address	status	ported_where	reaching_tests	story	note
 00561EB4	full	src/game/graphics/state_commands.cpp blendCommands	render_pica_commands,startup_render_singleton	ALBW-155	
 00562280	full	src/game/graphics/state_commands.cpp writeMaskCommands	render_pica_commands,startup_render_singleton	ALBW-155	
 00562488	full	src/game/graphics/state_commands.cpp depthCommands	render_pica_commands,startup_render_singleton	ALBW-155	
-003CBC1C	full	src/game/graphics/state_commands.cpp lightingEnableCommands	startup_lights,render_light_pica_commands	ALBW-269	
-003CD350	full	src/game/graphics/state_commands.cpp lightingHeadCommands	startup_lights,render_light_pica_commands	ALBW-269	
+003CBC1C	full	src/game/graphics/state_commands.cpp lightingEnableCommands	startup_lights,render_light_pica_commands,startup_world_singletons	ALBW-269	
+003CD350	full	src/game/graphics/state_commands.cpp lightingHeadCommands	startup_lights,render_light_pica_commands,startup_world_singletons	ALBW-269	
 0016B550	full	src/game/common/object_0070bb18.cpp albw::Object70BB18::createInstance	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop	ALBW-269	decompiled by hand from the machine code (docs/render-task.md, "The light singleton")
 0016C9B0	full	src/game/common/object_0070bb18.cpp albw::LightSingleton::LightSingleton	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop	ALBW-269	decompiled by hand from the machine code (docs/render-task.md, "The light singleton"); its two lights (0x0026FCE8, 0x0026F2F4) are not ported: it stops there
 00234AA4	full	src/game/common/object_0070bb18.h albw::LightColorSet (its members' values)	startup_lights	ALBW-269	decompiled by hand from the machine code (docs/render-task.md, "The light singleton")
@@ -4161,3 +4161,29 @@ address	status	ported_where	reaching_tests	story	note
 0023480C	full	src/game/graphics/render_mgr.cpp albw::display::CtpkResource::create_	startup_ctpk,startup_file_devices,startup_resource_load	ALBW-266	by hand from the disassembly; the array constructor 0x00100118 with 0x00103D1C and 0x003CD3DC is placement new over each element; FIX (A) stops for reads past the file, more than 0x7FFF textures and the null writes (docs/fixes.md)
 0011E4B4	full	src/game/graphics/render_mgr.cpp albw::display::ctpkTextureImage	startup_ctpk,startup_file_devices,startup_resource_load	ALBW-266	by hand; answers the image's 3DS address from the file's; FIX (A) stops past 20 levels (the copy over its caller's frame) and for reads past the file. Also called by 0x002C02C4 (not ported)
 001BB754	full	src/game/common/world_objects.cpp albw::MapKind::setFlag	startup_sound_commands	ALBW-185	decompiled by hand from the machine code; against the original in Unicorn after main (sflagset): the current row, the reach into the following rows and its stops
+0050450C	full	src/game/graphics/holder_50450c.cpp Holder50450C::createInstance	startup_world_singletons	ALBW-271	
+00504698	full	src/game/graphics/holder_50450c.cpp Holder50450C::Holder50450C	startup_world_singletons	ALBW-271	
+00504574	full	src/game/graphics/holder_50450c.cpp Holder50450C::deleteSingleton_		ALBW-271	the disposer's destructor past its check; no test lets the holder go
+00498564	full	src/game/graphics/render_cameras.cpp PerspectiveProjection::PerspectiveProjection	startup_world_singletons	ALBW-271	
+002C2574	full	src/game/graphics/shader_holder.cpp ShaderHolder::createInstance	startup_world_singletons	ALBW-271	
+002C25DC	full	src/game/graphics/shader_holder.cpp ShaderHolder::deleteSingleton_		ALBW-271	the disposer's destructor past its check; no test lets the holder go
+002C2610	full	src/game/graphics/shader_holder.cpp ShaderHolder::ShaderHolder	startup_world_singletons	ALBW-271	lists past the 0x1000 bytes of stack stop (FIX (A), docs/fixes.md)
+003CBF44	full	src/game/graphics/state_commands.cpp shaderStateCommands	startup_world_singletons	ALBW-271	
+003CBA44	full	src/game/graphics/state_commands.cpp stateDefaultCommands	startup_world_singletons	ALBW-271	
+00562F64	full	src/game/sdk/gr_shader_full.cpp FullShader::makeShaderCommand	startup_world_singletons	ALBW-271	
+00688BD4	full	src/game/graphics/shader_holder.h FixedPtrArray4	startup_world_singletons	ALBW-271	
+005D0FF8	full	src/game/actor/actor_names_0x005D0FF8.inc (tools/gen_actor_names.py) and src/game/common/game_tables.cpp loadActorNames	startup_world_singletons	ALBW-271	the static initializer, as rows of its stores' text addresses; the texts read from the player's code.bin (docs/actors.md)
+0019B04C	full	src/game/actor/actor_profile.cpp actorProfile	startup_world_singletons	ALBW-271	
+0019B064	full	src/game/actor/actor_profile.cpp loadActorModels	startup_world_singletons	ALBW-271	
+002610A0	full	src/game/actor/actor_profile.cpp loadActorGroup	startup_world_singletons	ALBW-271	
+002E0150	full	src/game/actor/actor_profile.cpp loadActorModels (GameTables::actorModelFirst)	startup_world_singletons	ALBW-271	a table getter, folded into its caller
+002E0168	full	src/game/actor/actor_profile.cpp loadActorModels, loadActorGroup (GameTables::actorGroups)	startup_world_singletons	ALBW-271	a table getter, folded into its callers
+002E01AC	full	src/game/actor/actor_profile.cpp loadActorModels (GameTables::actorModelCounts)	startup_world_singletons	ALBW-271	a table getter, folded into its caller
+005808BC	replacement	src/game/actor/actor_profile.cpp loadActorGroup (nn::os::GetSystemTick)	startup_world_singletons	ALBW-271	the tick span after a start (svc GetSystemTick, its value unused by its one caller here); the host table answers the tick
+001B8DCC	full	src/game/graphics/shadow_shapes.cpp ShadowShapes::createInstance, ShadowShapes::ShadowShapes	startup_world_singletons	ALBW-271	
+001B8EDC	full	src/game/graphics/shadow_shapes.cpp ShadowShapes::setUp	startup_world_singletons	ALBW-271	a shape the file lacks stops (FIX (A), docs/fixes.md)
+001B93DC	full	src/game/graphics/shadow_shapes.cpp ShadowShapes::deleteSingleton_		ALBW-271	the disposer's destructor past its check; no test lets the singleton go
+005189DC	full	src/game/graphics/shadow_shapes.cpp ShadowDraw::ShadowDraw	startup_world_singletons	ALBW-271	
+004D0134	full	src/game/graphics/model_instance.cpp ModelInstance::setMeshes07	startup_world_singletons	ALBW-271	
+006874D4	full	src/game/sead/obj_array.h sead::OffsetList	startup_world_singletons	ALBW-271	the list's constructor with the offset -1, as 0x0010BDD8's; its owner then sets the offset
+006896BC	full	src/game/sead/safe_string.h sead::FormatFixedSafeString<32>	startup_world_singletons	ALBW-271	the formatting constructor at N = 32 (vsnprintf for 0x00111A20)

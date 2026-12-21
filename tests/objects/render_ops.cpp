@@ -9,6 +9,8 @@
 #include "game/app/app_framework.h"
 #include "game/app/engine_singleton.h"
 #include "game/common/byaml_iter.h"
+#include "game/actor/actor_profile.h"
+#include "game/common/game_tables.h"
 #include "asset_image.h"
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/display.h"
@@ -112,7 +114,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         return false;
     static const char* const kOps[] = {"rtask", "rprep", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
-                                       "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab"};
+                                       "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -260,6 +262,102 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         if (Holder2330F8::sInstance && !had)
             render_image::holder(image, *Holder2330F8::sInstance, false);
         render_image::holderWords(image);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rcam") {   // the camera holder made (0x0050450C with no heap), the task's heap current
+        BlockImage image;
+        const bool had = Holder50450C::sInstance != nullptr;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            answer = hex(addr(Holder50450C::createInstance(nullptr)));
+        }
+        if (Holder50450C::sInstance && !had)
+            render_image::holder50450C(image, *Holder50450C::sInstance);
+        render_image::holder50450CWords(image);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rnames") {   // the actors' names, groups and model files (game_tables.h, 0x005D0FF8's rows)
+        const albw::GameTables& t = albw::gameTables();
+        std::string line;
+        for (uint32_t id = 0; id < 0x280; ++id) {
+            line += std::to_string(id) + ":" + t.actorNames[id] + ":" + std::to_string(int(t.actorGroups[id])) + ":" +
+                    std::to_string(int(t.actorModelCounts[id])) + ":";
+            for (uint32_t k = 0; k < t.actorModelCounts[id]; ++k)
+                line += std::string(k ? "," : "") + t.actorModelNames[t.actorModelFirst[id] + k];
+            line += ";";
+        }
+        answer = line;
+        return true;
+    }
+    if (op == "rshw") {   // the shadow shapes made (0x001B8DCC with no heap), the task's heap current
+        using albw::display::ShadowShapes;
+        BlockImage image;
+        const bool had = ShadowShapes::sInstance != nullptr;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            answer = hex(addr(ShadowShapes::createInstance(nullptr)));
+        }
+        if (ShadowShapes::sInstance && !had) {
+            const ShadowShapes& s = *ShadowShapes::sInstance;
+            render_image::shadowShapes(image, s);
+            for (const albw::display::ModelInstance* inst : {s.plane, s.plane2}) {   // what the set-up did to them
+                answer += ";" + hex(sead::Heap::address3dsOf(dynamic_cast<const void*>(inst))) + ":" + hex(inst->layer) + ":" + hex(inst->flags) + ":" +
+                          hex(inst->states->states[0].flags);
+                for (int32_t i = 0; i < inst->meshes.ptrNum; ++i) {
+                    const auto* d = static_cast<const albw::display::MeshDraw*>(inst->meshes.ptrs[i]);
+                    answer += "," + hex(d->keyHigh) + "/" + hex(d->layer) + "/" + hex(d->mesh07);
+                }
+            }
+        }
+        render_image::shadowShapesWords(image);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rload") {   // one actor's model files loaded (0x0019B064), the task's heap current
+        albw::ActorProfile& p = *albw::actorProfile(x(0));
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            albw::loadActorModels(p, x(1) != 0, x(2) ? gHeap : nullptr);
+        }
+        std::string line;
+        for (uint32_t k = 0; k < albw::gameTables().actorModelCounts[p.id]; ++k)
+            line += (k ? "," : "") + hex(addr(p.models[k]));
+        answer = line;
+        return true;
+    }
+    if (op == "rgrp") {   // the model files of every actor in a group loaded (0x002610A0), the task's heap current
+        const int32_t g = int32_t(x(0));
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            albw::loadActorGroup(g);
+        }
+        const albw::GameTables& t = albw::gameTables();
+        std::string line;
+        for (uint32_t id = 0; id < albw::kActorIds; ++id) {
+            const uint32_t n = t.actorModelCounts[id];
+            if (!n || t.actorGroups[id] != g)
+                continue;
+            line += std::to_string(id) + ":";
+            for (uint32_t k = 0; k < n; ++k)
+                line += (k ? "," : "") + hex(addr(albw::actorProfile(id)->models[k]));
+            line += ";";
+        }
+        answer = line;
+        return true;
+    }
+    if (op == "rshd") {   // the shader holder made (0x002C2574 with no heap), the task's heap current
+        BlockImage image;
+        const bool had = ShaderHolder::sInstance != nullptr;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            answer = hex(addr(ShaderHolder::createInstance(nullptr)));
+        }
+        if (ShaderHolder::sInstance && !had)
+            render_image::shaderHolder(image, *ShaderHolder::sInstance);
+        render_image::shaderHolderWords(image);
+        render_image::cursors(image);
         blocks = print(image);
         return true;
     }

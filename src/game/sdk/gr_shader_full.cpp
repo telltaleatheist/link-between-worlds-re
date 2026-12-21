@@ -307,5 +307,39 @@ void FullShader::makeFullCommand(std::vector<uint32_t>& out) const {
     }
 }
 
+// 0x00562F64
+void FullShader::makeShaderCommand(std::vector<uint32_t>& out, bool fixed) const {
+    if (fixed) {
+        uint32_t words[82];   // 0x003CD000 writes 82 words (state_commands.h)
+        uint32_t* end = albw::display::fixedCommands(words, geometryIndex >= 0 ? 1 : 0, mode);
+        out.insert(out.end(), words, end);
+    }
+    auto constantsOf = [&](int32_t shader, uint32_t at) {
+        // FIX (A): the chosen shaders were checked by setUp; one set by hand since is not run.
+        if (shader < 0 || shader >= int32_t(kMaxShaders))
+            originalFaults(at, "a shader's constants read for a shader the object does not hold");
+        out.insert(out.end(), constants[shader], constants[shader] + constantWords[shader]);   // 0x00110D44
+    };
+    if (geometryIndex >= 0) {
+        constantsOf(geometryIndex, 0x00562FC8);
+        out.push_back(boolMask[1] | 0x7FFF0000u);
+        out.push_back(0x000F0280);
+    }
+    constantsOf(vertexIndex, 0x0056302C);
+    out.push_back(boolMask[0] | 0x7FFF0000u);
+    out.push_back(0x000F02B0);
+    out.push_back(mode == 3 ? 0x100 : 0);
+    out.push_back(0x00020229);
+    out.push_back(mode == 3 ? 0x100 : 0);
+    out.push_back(0x00020253);
+    out.insert(out.end(), outputs, outputs + (outputWords < kOutputWords ? outputWords : kOutputWords));
+    // A pair of 0x32 words: the original copies its last two from the count and the first constant word.
+    if (outputWords > kOutputWords) {
+        out.push_back(outputWords);
+        if (outputWords > kOutputWords + 1)
+            out.push_back(constants[0][0]);
+    }
+}
+
 }  // namespace gr
 }  // namespace nn

@@ -1671,3 +1671,26 @@ beyond what the ported GPU and heap layers already answer (not checked function 
 | I | 003E36E0 | 100 | sdk/system | 00322460 |
 | I | 003E3F10 | 4 | sdk/system | 00322460 |
 | I | 00104914 | 4 | sdk/system | 00322460 |
+
+## Start-up C (ALBW-271)
+
+The render task's prepare from `0x0014BF2C` to `0x0014BF9C`: the camera holder (`0x0050450C`), its +0x10 pointed at the
+light singleton's +0x10, the shader holder (`0x002C2574`), "ActorCommon.szs" mounted as boot record 2 (`0x0014BF78`),
+group 0's actor model files loaded (`0x002610A0`), then `0x001B8DCC` and `0x002C3034`. docs/render-task.md, "After
+the asset singleton", has the pieces; docs/actors.md the names, profiles and loads.
+
+### What the actors' loads cost the tests
+
+Group 0's load is 81 .bch files, and in the startup tests it costs a few seconds a case. Measured on
+startup_world_singletons, wall-clock, with only the cases changed:
+
+| Cases | Time |
+|---|---|
+| one: the render task's set-up (render manager, region archive) | 65.0 s |
+| two of those | 78.8 s |
+| two with the default files and ActorCommon.szs mounted as well | 101.6 s |
+| two with group 0's loads as well | 106.7 s |
+
+So about 51 s is the run's own cost before any case (what it is made of is not checked). A case of the render set-up
+costs about 14 s, mounting the default files and ActorCommon.szs about 11 s more, and the 81 loads about 2.6 s more.
+Cases that run the whole prepare or go through the door need no limit on this account.

@@ -49,6 +49,10 @@ struct FullShader {
     // descriptors, constants and mask when there is one, then the vertex shader's, the stage switches and the outputs),
     // appended to `out`.
     void makeFullCommand(std::vector<uint32_t>& out) const;
+    // 0x00562F64: the commands that switch to the chosen shaders when their code is loaded already: with `fixed`, the
+    // fixed part first; the geometry shader's constants and mask when there is one, the vertex shader's, the stage
+    // switches and the outputs, as makeFullCommand writes them, appended to `out`.
+    void makeShaderCommand(std::vector<uint32_t>& out, bool fixed) const;
 
     int32_t vertexIndex = 0;                    // +0x00
     int32_t geometryIndex = -1;                 // +0x04

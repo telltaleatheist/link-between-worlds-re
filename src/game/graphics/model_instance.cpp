@@ -61,9 +61,15 @@ void FloatBuffer::init(float* p, uint32_t n) {
 }
 
 // 0x001712B4. FIX (A): the reads the original makes through null or past the instance's states stop here (docs/fixes.md).
-MeshDraw::MeshDraw(ModelInstance* inst, const H3dResource& file, BchRef meshRef) {
-    for (MeshDrawSlot& s : slots)
+// Inlined in 0x001712B4 (0x001712C0 to 0x00171378) and 0x002C2610: the vtable 0x006D78B4 until the kind's own.
+DrawItem::DrawItem() {
+    for (DrawItemSlot& s : slots)
         s.data = this;
+    keyLow = materialWord;
+    keyHigh = packed();
+}
+
+MeshDraw::MeshDraw(ModelInstance* inst, const H3dResource& file, BchRef meshRef) {
     instance = inst;
     mesh = meshRef;
     meshFile = &file;
@@ -103,14 +109,14 @@ MeshDraw::MeshDraw(ModelInstance* inst, const H3dResource& file, BchRef meshRef)
     mA6 = uint16_t(le32(bchBytes(*commands.file, plus(commands.ref, 0x18 + 4 * uint32_t(p[7])), 4, 0x001714F0)));
 }
 
-uint32_t MeshDraw::packed() const {
+uint32_t DrawItem::packed() const {
     return (state20 & 0x1Fu) | uint32_t(uniform) << 5 | uint32_t(mesh06) << 13 | uint32_t(layer) << 19 |
            uint32_t(m88 != 0) << 27 | uint32_t(mesh07 & 3) << 28;
 }
 
-int32_t MeshDraw::compare(const void* a, const void* b) {
-    const MeshDraw* const x = static_cast<const MeshDraw*>(a);
-    const MeshDraw* const y = static_cast<const MeshDraw*>(b);
+int32_t DrawItem::compare(const void* a, const void* b) {
+    const DrawItem* const x = static_cast<const DrawItem*>(a);
+    const DrawItem* const y = static_cast<const DrawItem*>(b);
     const uint64_t kx = uint64_t(x->keyHigh) << 32 | x->keyLow;
     const uint64_t ky = uint64_t(y->keyHigh) << 32 | y->keyLow;
     if (kx < ky)
@@ -175,7 +181,7 @@ void unlinkMeshes(const sead::PtrArrayImpl& a, uint32_t faultAt) {
         MeshDraw* const d = meshAt(a, i);
         if (!d)
             originalFaults(faultAt, "no mesh in an instance's list: its slots read through null");
-        for (MeshDrawSlot& s : d->slots)
+        for (DrawItemSlot& s : d->slots)
             if (sead::ListImpl* const l = s.list) {
                 s.list = nullptr;
                 l->erase(&s);
@@ -569,6 +575,15 @@ BchModel* findModel(const BchResource& resource, const sead::SafeString& name) {
             return m;
     }
     return nullptr;
+}
+
+// 0x004D0134
+void ModelInstance::setMeshes07(uint8_t v) {
+    for (int32_t i = 0; i < meshes.ptrNum; ++i) {
+        MeshDraw* const d = static_cast<MeshDraw*>(meshes.ptrs[i]);
+        d->mesh07 = v;
+        d->keyHigh = (d->keyHigh & ~0x30000000u) | (uint32_t(v & 3) << 28);
+    }
 }
 
 // 0x002C2D00. FIX (A): with no model found, no room for the states, skeleton or instance, a type past 2 or no render

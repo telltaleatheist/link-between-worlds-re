@@ -744,7 +744,17 @@ struct ListWords {
             for (uint32_t i = 0; i < 5; ++i) {
                 head(rs->lists[i], rs3ds + 0x288C + 0xC * i, rs);
                 for (const sead::ListNode* n = rs->lists[i].front(); n && n != rs->lists[i].end(); n = n->next)
-                    meshSlots(static_cast<const MeshDrawSlot*>(n)->data);
+                {
+                    // A draw item of another kind (the shader singleton's, 0x006EF6EC and 0x006EF708) has no image
+                    // here: the run stops rather than read it as a mesh.
+                    const DrawItem* item = static_cast<const DrawItemSlot*>(n)->data;
+                    const MeshDraw* mesh = dynamic_cast<const MeshDraw*>(item);
+                    if (item && !mesh) {
+                        std::fprintf(stderr, "instance_image: a draw item in render list %u that is not a mesh\n", i);
+                        std::exit(2);
+                    }
+                    meshSlots(mesh);
+                }
             }
             head(rs->list50, rs3ds + 0x50, rs);
             for (const sead::ListNode* n = rs->list50.front(); n && n != rs->list50.end(); n = n->next) {
