@@ -31,6 +31,9 @@ which this does not start.
   labels in the message set "DefaultShadowLink" (`0x005826A4`, not ported). Its bytes +0x05 and +0x06 are kept over the row.
 - The receiver's ring holds **20** records, in the object itself, from +0x930.
 - On a PC the two flags that say the console's service is started stay 0 (FIX (A)).
+- It is one of three managers that share a base (`0x0019CE50`): this one is the file select's, the others are the one in play
+  (`0x004C78E4`, at `0x00709F30`) and the staff roll's (`0x002615BC`, at `0x0070A1A8`). `0x004F042C` gives the one there is
+  (docs/stages.md, "The place behind the file select").
 - What "Cross" does (`0x00297974`), and the destructors, are not ported.
 
 ### How a received Shadow Link reaches the game

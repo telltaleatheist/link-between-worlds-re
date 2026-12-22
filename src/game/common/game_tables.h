@@ -45,6 +45,17 @@ constexpr uint32_t kActorModelNames =
 #undef ACTOR_NAME
 #undef ACTOR_MODEL_NAME
 
+// A row of the table at 0x00712978 (0x34 bytes; docs/stages.md, "The place behind the file select"): a room, and the
+// flags its place is shown with.
+struct FileRoomRow {
+    int8_t kind;            // +0x00
+    int32_t number;         // +0x04
+    uint16_t story[5];      // +0x0C: event flags, the latest first
+    uint16_t own[5];        // +0x16: event flags of the place itself
+    int32_t kindFlags[5];   // +0x20: flags of the kind's save entry, below 0 for none
+};
+constexpr int32_t kFileRooms = 27;
+
 // How many places the stage files' IDs have (the tables at 0x0069E248 and 0x0070C998).
 constexpr int32_t kEntryPlaces = 570;
 
@@ -125,6 +136,9 @@ struct GameTables {
     // the same places the actors' numbers, as 0x003C5604 fills the table at 0x0070C998. The places it gives no actor are 0.
     uint16_t entryIds[kEntryPlaces];
     int32_t entryActors[kEntryPlaces];
+    // The rooms shown behind the file select: the rows' flags from code.bin, their rooms as the static initializer
+    // 0x005CAAD4 writes them.
+    FileRoomRow fileRooms[kFileRooms];
 };
 
 // Fills the tables from the player's code.bin (the code segment mapped at 0x00100000); false if it is too short.

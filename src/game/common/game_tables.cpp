@@ -36,6 +36,7 @@ constexpr uint32_t kDefaultShadowLinks = 0x00694940;
 constexpr uint32_t kActorGroups = 0x00693A60;
 constexpr uint32_t kActorModelCounts = 0x00693CE0;
 constexpr uint32_t kEntryIds = 0x0069E248;
+constexpr uint32_t kFileRoomRows = 0x00712978;
 constexpr uint32_t kEnd = kEffectPointLists + sizeof(GameTables::effectPointLists) / 2 * 4;
 
 GameTables gTables;
@@ -252,6 +253,34 @@ bool loadEntryActors(const uint8_t* code, std::size_t size) {
     return true;
 }
 
+uint16_t half(const uint8_t* code, uint32_t address) {
+    const uint8_t* p = code + (address - kCodeBase);
+    return static_cast<uint16_t>(p[0] | p[1] << 8);
+}
+
+// 0x005CAAD4, its part that writes the first 0xC bytes of the 27 rows at 0x00712978 (0x005CAD58 to 0x005CAFFC): a room
+// each, its +0x08 always 0 and +0x0A 1.
+void loadFileRooms(const uint8_t* code) {
+    static const struct {
+        int8_t kind;
+        int8_t number;
+    } kRooms[kFileRooms] = {{0, 0x02}, {0, 0x03}, {0, 0x0D}, {0, 0x13}, {0, 0x0F}, {0, 0x1E}, {0, 0x1A},
+                            {0, 0x22}, {0, 0x0A}, {0, 0x11}, {0, 0x18}, {0, 0x14}, {0, 0x06}, {0, 0x01},
+                            {1, 0x02}, {1, 0x04}, {1, 0x00}, {1, 0x0F}, {1, 0x1E}, {1, 0x20}, {1, 0x14},
+                            {1, 0x1A}, {1, 0x22}, {1, 0x13}, {1, 0x11}, {1, 0x0B}, {1, 0x03}};
+    for (int32_t i = 0; i < kFileRooms; ++i) {
+        FileRoomRow& r = gTables.fileRooms[i];
+        const uint32_t at = kFileRoomRows + 0x34 * uint32_t(i);
+        r.kind = kRooms[i].kind;
+        r.number = kRooms[i].number;
+        for (uint32_t k = 0; k < 5; ++k) {
+            r.story[k] = half(code, at + 0xC + 2 * k);
+            r.own[k] = half(code, at + 0x16 + 2 * k);
+            r.kindFlags[k] = static_cast<int32_t>(word(code, at + 0x20 + 4 * k));
+        }
+    }
+}
+
 }  // namespace
 
 bool loadGameTables(const uint8_t* code, std::size_t size) {
@@ -271,6 +300,7 @@ bool loadGameTables(const uint8_t* code, std::size_t size) {
     std::memcpy(gTables.defaultShadowLinks, code + (kDefaultShadowLinks - kCodeBase), sizeof gTables.defaultShadowLinks);
     loadStageRows(code, kStageInRows, gTables.stageInRows, 13);
     loadStageRows(code, kStageOutRows, gTables.stageOutRows, 3);
+    loadFileRooms(code);
     if (!loadSoundNames(code, size) || !loadRoomMusicNames(code, size) || !loadEffectPoints(code) ||
         !loadActorNames(code, size) || !loadEntryActors(code, size))
         return false;

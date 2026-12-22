@@ -29,11 +29,27 @@ public:
     uint8_t m169 = 0;                       // +0x169
 };
 
+struct Object00709DF8Part14;
+
+// The object at +0x14's +0x138 (what it is has not been traced; its first word leads back to the object that keeps it).
+struct Object00709DF8Part138 {
+    // 0x0029BD88: the story's flags as the room `room` is shown behind the file select for the save slot at +0x13C of its
+    // owner: made up from the slot's own and the game's table (GameTables::fileRooms) into the live ones, with a few of
+    // the kind's own flags (+0x11C's); then the slot's StreetPass part given to the StreetPass manager there is.
+    // docs/stages.md, "The place behind the file select".
+    void giveFlags(const Room& room);
+
+    Object00709DF8Part14* m00 = nullptr;   // +0x00
+};
+
 struct Object00709DF8Part14 {
     // 0x0031D8C4 (falling into 0x0031D8CC): +0xF4's leaveState3.
     bool leaveState3();
 
-    Object00709DF8PartF4* mF4 = nullptr;   // +0xF4
+    Room roomE0;                             // +0xE0: the room shown behind the file select
+    Object00709DF8PartF4* mF4 = nullptr;     // +0xF4
+    Object00709DF8Part138* m138 = nullptr;   // +0x138
+    uint32_t slot13C = 0;                    // +0x13C: the save slot chosen
 };
 
 struct Object00709DF8 {

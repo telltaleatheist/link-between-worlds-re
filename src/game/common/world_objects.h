@@ -5,6 +5,7 @@
 
 #include <cstdint>
 
+#include "game/sead/ptr_array.h"
 #include "game/sead/safe_string.h"
 #include "game/sead/str_tree_map.h"
 
@@ -118,6 +119,11 @@ struct MapKind {
     bool flag(uint32_t id) const;
     void setFlag(uint32_t id, bool on);
 
+    // 0x001BB8F4 and 0x001BB724: flag `id` of the set at +0x13C (bank 2) and of the one at +0x11C (bank 3) set or
+    // cleared. An id past its set reaches the next one, as reading does; past the object ours stops (FIX (A)).
+    void setFlag13C(uint32_t id, bool on);
+    void setFlag11C(uint32_t id, bool on);
+
     // 0x001BAD4C: the course file of the kind `kind` (World/Byaml/<name>_course.byaml, the name 0x00120024's) read into
     // this one, from the current heap: the kind's flags, its Maiamai and icons, the other world's icons (both for the
     // field kinds, 0 to 5 and 0x16 to 0x1A), the floors, the stages' origins (at most `stageCount`) and the clips. A
@@ -160,15 +166,44 @@ private:
 };
 
 // What the game remembers of one stage of the current kind (0x38 bytes on the 3DS): a bit for each entry's serial, set once
-// the thing is taken, opened or used up for good.
+// the thing is taken, opened or used up for good (docs/stages.md, "Making a kind ready"). Cleared by 0x0063ADA0.
 struct StageState {
     static constexpr uint32_t k3dsSize = 0x38;
     static constexpr uint32_t kWords = 14;
     uint32_t bits[kWords] = {};
 };
 
+// Three words of flags (0xC bytes on the 3DS, cleared by 0x0063ADE0).
+struct PlaceFlags {
+    static constexpr uint32_t k3dsSize = 0xC;
+    uint32_t bits[3] = {};
+};
+
+// A list of them that its owner keeps for the places of the current kind (0xC bytes on the 3DS; 0x002E011C makes one and
+// 0x004AD590 puts it in the object at 0x0070C8E0's list, which makes them anew for each kind).
+struct PlaceFlagList {
+    int32_t m00 = -1;              // +0x00
+    uint32_t count = 0;            // +0x04
+    PlaceFlags* flags = nullptr;   // +0x08
+};
+
 // The object at 0x0070C8E0, which keeps Mapdata.byaml's rows by their kind (read in by 0x004AB7F0).
 struct Object0070C8E0 {
+    // 0x004AC000, from 0x004EECD4 when the player comes to a world, a set of caves or a dungeon: the kind of the room at
+    // 0x00709DF8's +0x18 made the current one (+0x40), its stages' states and each list of `placeFlags` made anew, all
+    // clear, its course file read (0x001BAD4C) and its common model file loaded (+0x7728). For the file select
+    // (0x00712468's +0x25 is 2) the save's flags first (Object00709DF8Part138::giveFlags). docs/stages.md, "Making a
+    // kind ready".
+    void makeKindReady();
+    // 0x0027A4DC: the kind's extra model file loaded: vr_Omote for Hyrule (0), vr_Ura for Lorule (1), the audience for the
+    // battles (0x18 to 0x1A), none for another.
+    static void loadKindModel(int32_t kind);
+    // 0x004ACDF4: the current kind's flags at +0x11C cleared.
+    void clearFlags11C();
+    // 0x004AD9E8: flag `id` of the set `bank` (flagOf's) set or cleared; when that changes it, the actors that wait on it
+    // are told (Object00706E20::flagChanged). Nothing for the id 0; for another bank nothing changes.
+    void setFlag(uint32_t id, uint32_t bank, uint32_t value);
+
     // 0x005822A0: flag `id` of the set `bank`: 0 its own (+0x76A4), 1 to 3 +0x40's (MapKind::flag, +0x13C, +0x11C),
     // 4 the save's (0x0070B728's flag, the id's low halfword; false with no save). False for the id 0 or another
     // bank. A flag past its set reads the next set of the run, up to +0x40's +0x16C (docs/fixes.md).
@@ -184,10 +219,12 @@ struct Object0070C8E0 {
     uint32_t stageNumber = 0;       // +0x5B50: the stage's number in its kind
     uint32_t stateCount = 0;        // +0x769C
     StageState* states = nullptr;   // +0x76A0: a row for each stage of the kind (made by 0x004AC000)
-    uint32_t m76A4[2] = {};    // +0x76A4: 64 flag bits (both words cleared at 0x004ABB04; +0x76AC is a list)
-    // +0x7728: a .bch resource the models' names are looked for in last, when 0x0070BC24 has none (0x00234610; what
-    // sets it is not checked)
+    uint32_t m76A4[2] = {};    // +0x76A4: 64 flag bits (both words cleared at 0x004ABB04)
+    sead::PtrArray<PlaceFlagList> placeFlags{};   // +0x76AC
+    // +0x7728: the current kind's common model file, which the models' names are looked for in last, when 0x0070BC24
+    // has none (0x00234610)
     display::BchResource* bch7728 = nullptr;
+    uint32_t m7730 = 0;   // +0x7730: 0 for a new kind (what else writes it is not traced)
     uint8_t m7ABE = 0;   // +0x7ABE: set when a MapVRSimple, MapVRHera or MapVRSky is queued by the loader
 
     // 0x00582260: the row `number` of the kind `kind`. A kind of 0x40 or more (unsigned) is read as 2, and a number

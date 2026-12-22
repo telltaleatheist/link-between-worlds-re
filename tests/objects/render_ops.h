@@ -23,6 +23,9 @@ uint32_t sceneHeapAddress(const sead::Heap* heap);
 // (startup_render.py, 'rpwire'); false when no 'rpwire' is running.
 bool wireStopLine(uint32_t address, bool faults, std::string& answer, std::string& blocks);
 
+// The heap 'rtask' made last, null before any.
+sead::Heap* renderHeap();
+
 }  // namespace objtest
 
 #endif

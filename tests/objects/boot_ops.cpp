@@ -134,6 +134,16 @@ std::vector<std::string>* gCalls = nullptr;
 
 void setRootTask(sead::TaskBase* task) { gRootTask = task; }
 
+namespace {
+
+// The heap a test's own is made in: the task manager's first with `inTasks`, else the first root heap.
+sead::Heap* parentOf(bool inTasks, sead::Heap* root) {
+    sead::Framework1097FC* const fw = sead::Framework1097FC::instance();
+    return inTasks && fw && fw->taskMgr ? fw->taskMgr->heaps[0] : root;
+}
+
+}  // namespace
+
 bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>& calls, std::string& answer,
             std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::stringstream words(text);
@@ -147,9 +157,7 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
     if (op == "bsing") {   // a heap of n bytes, current meanwhile, and the singleton made in it (0x0014A834 given 0)
         unsigned long n = 0, inTasks = 0;
         words >> std::hex >> n >> inTasks;
-        sead::Framework1097FC* fw = sead::Framework1097FC::instance();
-        sead::Heap* parent = inTasks && fw && fw->taskMgr ? fw->taskMgr->heaps[0] : root;
-        gHeap = sead::ExpHeap::create(uint32_t(n), "TestHeap", parent, 1, false);
+        gHeap = sead::ExpHeap::create(uint32_t(n), "TestHeap", parentOf(inTasks != 0, root), 1, false);
         answer = hex(gHeap ? gHeap->start : 0);
         if (gHeap) {
             albw::EngineSingleton::sInstance = nullptr;
@@ -195,9 +203,9 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
         }
         image_used = true;
     } else if (op == "bsave") {   // a heap of n bytes, current meanwhile, and the save data made in it (0x004C3914 given 0)
-        unsigned long n = 0;
-        words >> std::hex >> n;
-        sead::Heap* heap = sead::ExpHeap::create(uint32_t(n), "TestHeap", root, 1, false);
+        unsigned long n = 0, inTasks = 0;
+        words >> std::hex >> n >> inTasks;
+        sead::Heap* heap = sead::ExpHeap::create(uint32_t(n), "TestHeap", parentOf(inTasks != 0, root), 1, false);
         answer = hex(heap ? heap->start : 0);
         if (heap) {
             const bool had = albw::SaveData::sInstance != nullptr;

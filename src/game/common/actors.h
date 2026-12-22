@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "game/sead/obj_array.h"
+#include "game/sead/ptr_array.h"
 
 namespace albw {
 namespace sound {
@@ -19,6 +20,28 @@ struct ActorInfo {
     uint32_t kind = 0;   // +0x08: the actor's kind (0x00588BE4 reads it)
 };
 
+// The two flags something waits on: each one's bank (Object0070C8E0::flagOf's) and id.
+struct FlagWaits {
+    uint8_t banks[2] = {};
+    uint16_t ids[2] = {};
+
+    bool waitsOn(uint32_t i, uint32_t id, uint32_t bank) const { return ids[i] == id && banks[i] == bank; }
+};
+
+// What is told when a flag it waits on changes: the first flag's set and cleared, the second's set and cleared. Each is a
+// class of its own on the 3DS; none is ported, so each stops at the call.
+class FlagListener {
+public:
+    virtual ~FlagListener() = default;
+    virtual void firstSet();        // the virtual +0x48
+    virtual void secondSet();       // +0x4C
+    virtual void firstCleared();    // +0x50
+    virtual void secondCleared();   // +0x54
+
+    // The one of the four for the flag `i` (0 or 1) and its new value.
+    void tell(uint32_t i, uint32_t value);
+};
+
 // An actor. On the 3DS its virtual slot 0 is sead's run-time type check; here that check is C++'s own (dynamic_cast).
 class Actor {
 public:
@@ -27,6 +50,7 @@ public:
     // 0x00588BE4: its kind (+0x2D0's +0x08).
     uint32_t kind() const;
 
+    FlagWaits waits;                // +0x34 (the banks), +0x36 (the ids)
     uint32_t m2CC = 0;              // +0x2CC
     ActorInfo* info = nullptr;      // +0x2D0
     uint8_t m2D7 = 0;               // +0x2D7: set, the actor is passed over by the searches and checks
@@ -37,8 +61,25 @@ public:
 };
 
 // The actors of the class whose run-time type is the object at 0x006F64F4 (0x00257A68 asks for it; which class that
-// is has not been traced).
-class Actor006F64F4 : public Actor {};
+// is has not been traced). Its part at +0x320 is told of the flags it waits on.
+class Actor006F64F4 : public Actor, public FlagListener {};
+
+// The actors of the class whose run-time type is the object at 0x006F6314: one actor for a group of things that each wait
+// on flags of their own.
+class Actor006F6314 : public Actor {
+public:
+    // One of the group, by its place in both lists.
+    struct Entry {
+        FlagWaits waits;   // +0x30 (the banks), +0x32 (the ids)
+    };
+
+    // 0x001E5374: each of the group that waits on flag `id` of the set `bank` told of its new value, for each of its two
+    // flags. Nothing when no listener is made.
+    void flagChanged(uint32_t id, uint32_t bank, uint32_t value);
+
+    sead::PtrArray<Entry> entries{};            // +0x478
+    sead::PtrArray<FlagListener> listeners{};   // +0x610
+};
 
 // What 0x0052FCA4 asks of each actor (an object whose virtual slot 0 answers for an actor).
 class ActorPredicate {
@@ -78,6 +119,9 @@ struct Object00706E20 {
     Actor** findIf(Actor** from, const ActorPredicate& pred);
     // 0x005841A8: the first slot whose actor is of the kind; the end when none is.
     Actor** findKind(uint32_t kind);
+    // 0x004C4D6C: every actor that waits on flag `id` of the set `bank` told of its new value: a group (Actor006F6314)
+    // looks through its own, another by the first of its two flags that is this one.
+    void flagChanged(uint32_t id, uint32_t bank, uint32_t value);
 
     Placement* queue = nullptr;   // +0x28: a ring of records
     int32_t queueRoom = 0;        // +0x2C: how many it holds at most

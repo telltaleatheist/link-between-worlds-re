@@ -4312,10 +4312,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001BACF8	8	honest	src/work8/nm1/fh_001BACF8.cpp	unknown	no evidence				layout		001BAD00
 001BAD00	76	unmatched		unknown	no evidence						
 001BAD4C	2520	unmatched		unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::readCourse and src/game/sead/str_tree_map.h sead::StrTreeMap::put (inlined)	course_read,viewer_game_files				
-001BB724	48	honest	src/work7/gpt16/func_001BB724.cpp	unknown	no evidence	src/work7/gpt16/func_001BB724.cpp (upstream source, built natively)	upstream_unknown_3		free		
+001BB724	48	honest	src/work7/gpt16/func_001BB724.cpp	unknown	no evidence	src/game/common/kind_ready.cpp albw::MapKind::setFlag11C	kind_flags		free		
 001BB754	52	hack	src/work8/perm_server/001BB754_match.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::MapKind::setFlag	startup_sound_commands		layout		
 001BB788	364	unmatched		unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::readMaiamai	course_read,viewer_game_files				
-001BB8F4	48	honest	src/work7/gpt16/func_001BB8F4.cpp	unknown	no evidence	src/work7/gpt16/func_001BB8F4.cpp (upstream source, built natively)	upstream_unknown_3		free		
+001BB8F4	48	honest	src/work7/gpt16/func_001BB8F4.cpp	unknown	no evidence	src/game/common/kind_ready.cpp albw::MapKind::setFlag13C	kind_flags		free		
 001BB924	1536	unmatched		unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::readIcons	course_read				
 001BBF24	24	honest	src/work7/gpt16/func_001BBF24.cpp	unknown	no evidence				layout		
 001BBF3C	320	honest	src/work8/opus5/001BBF3C.cpp	unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::loadFlags	course_read		layout		
@@ -5012,7 +5012,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E518C	428	unmatched		enemies	sandwich: 3 unlabelled between 001E4C74 and 001E5338						
 001E5338	52	honest	src/work4/agent2/b5/func_001E5338.cpp	enemies	vtable: 164 labelled in its table(s) agree				layout		
 001E536C	8	honest	src/work4/agent2/b5/func_001E536C.cpp	enemies	vtable: 7 labelled in its table(s) agree				free		
-001E5374	280	unmatched		enemies	sandwich: 1 unlabelled between 001E536C and 001E548C						
+001E5374	280	unmatched		enemies	sandwich: 1 unlabelled between 001E536C and 001E548C	src/game/common/kind_ready.cpp albw::Actor006F6314::flagChanged	kind_flags				
 001E548C	140	honest	src/work8/lead/matched_1020/001E548C.cpp	enemies	vtable: 64 labelled in its table(s) agree				layout		
 001E5518	96	unmatched		enemies	sandwich: 8 unlabelled between 001E548C and 001E5B2C						
 001E5578	340	honest	src/work8/lead/matched_1020/001E5578_replace_gnu_p5_rtti_rest.cpp	enemies	sandwich: 8 unlabelled between 001E548C and 001E5B2C				layout		
@@ -7161,7 +7161,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00279BDC	56	honest	src/work7/gpt17/func_00279BDC.cpp	unknown	no evidence	src/game/common/stage_file.cpp albw::StageRails::readFile	stage_rails		layout		
 00279C14	1940	unmatched		unknown	no evidence	src/game/common/stage_entries.cpp albw::StageObject::readObject	stage_entries				
 0027A3A8	308	unmatched		unknown	no evidence						
-0027A4DC	296	honest	src/work8/lead/matched_1020/0027A4DC_replace_drafter_1211.cpp	unknown	no evidence				layout		
+0027A4DC	296	honest	src/work8/lead/matched_1020/0027A4DC_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/kind_ready.cpp albw::Object0070C8E0::loadKindModel	kind_ready		layout		
 0027A604	1696	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::StageRails::read	stage_rails				
 0027ACA4	376	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::Placement::readNumbers	stage_numbers,viewer_stage_files				
 0027AE1C	124	honest	src/work8/lead/matched_1020/0027AE1C_replace_pragma1126.c	unknown	no evidence				casts		
@@ -7848,7 +7848,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0029B9CC	792	unmatched		unknown	no evidence						
 0029BCE4	36	honest	src/work8/lead/matched_1020/0029BCE4_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
 0029BD08	128	honest	src/work8/lead/matched_1020/0029BD08_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
-0029BD88	492	unmatched		unknown	no evidence						
+0029BD88	492	unmatched		unknown	no evidence	src/game/common/kind_ready.cpp albw::Object00709DF8Part138::giveFlags	kind_story,kind_ready				
 0029BF74	52	honest	src/work8/lead/matched_1020/0029BF74_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
 0029BFA8	32	honest	src/work8/lead/matched_1020/0029BFA8_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
 0029BFC8	64	honest	src/work8/lead/matched_1020/0029BFC8_replace_pragma1126.c	unknown	no evidence				casts		
@@ -16850,7 +16850,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004AB708	232	unmatched		unknown	no evidence						
 004AB7F0	680	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::readMapdata	startup_byaml; viewer_room_music				
 004ABA98	1384	unmatched		world	callers: all 2 callers are world						
-004AC000	2028	unmatched		unknown	no evidence						
+004AC000	2028	unmatched		unknown	no evidence	src/game/common/kind_ready.cpp albw::Object0070C8E0::makeKindReady	kind_ready				
 004AC7EC	104	honest	src/work8/audit_reloc/fix/src/004AC7EC.cpp	unknown	no evidence				layout		
 004AC854	48	honest	src/work7/gpt20/func_004AC854.cpp	unknown	no evidence				free		
 004AC884	796	unmatched		unknown	no evidence						
@@ -16859,7 +16859,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004ACC38	88	honest	src/work7/ds6/func_004ACC38.cpp	unknown	no evidence				casts		
 004ACC90	304	unmatched		unknown	no evidence						
 004ACDC0	52	honest	src/work7/gpt20/func_004ACDC0.cpp	unknown	no evidence				layout		
-004ACDF4	44	honest	src/work7/gpt28/func_004ACDF4.cpp	unknown	no evidence				layout		
+004ACDF4	44	honest	src/work7/gpt28/func_004ACDF4.cpp	unknown	no evidence	src/game/common/kind_ready.cpp albw::Object0070C8E0::clearFlags11C	kind_story		layout		
 004ACE20	980	unmatched		unknown	no evidence						
 004AD1F4	864	unmatched		unknown	no evidence						
 004AD554	60	honest	src/work7/ds6/func_004AD554.cpp	unknown	no evidence				layout		
@@ -16871,7 +16871,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004AD7A0	124	unmatched		unknown	no evidence	src/game/common/numeric_leaves.cpp grid_cell_index	leaf_grid_cell_index				
 004AD81C	252	unmatched		unknown	no evidence						
 004AD918	208	unmatched		world	callers: all 2 callers are world						
-004AD9E8	348	unmatched		unknown	no evidence						
+004AD9E8	348	unmatched		unknown	no evidence	src/game/common/kind_ready.cpp albw::Object0070C8E0::setFlag	kind_flags,kind_story				
 004ADB44	612	unmatched		unknown	no evidence						
 004ADDA8	308	unmatched		unknown	no evidence						
 004ADEDC	264	unmatched		unknown	no evidence	src/game/message/msg_mgr.cpp MsgMgr::readProject	startup_messages				
@@ -17188,7 +17188,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004C4AF4	396	unmatched		unknown	no evidence						
 004C4C80	164	unmatched		unknown	no evidence						
 004C4D24	72	honest	src/work8/nm3/f_004C4D24.cpp	unknown	no evidence				layout		
-004C4D6C	512	unmatched		unknown	no evidence						
+004C4D6C	512	unmatched		unknown	no evidence	src/game/common/kind_ready.cpp albw::Object00706E20::flagChanged	kind_flags				
 004C4F6C	140	unmatched		unknown	no evidence						
 004C4FF8	56	honest	src/work7/gpt20/func_004C4FF8.cpp	unknown	no evidence				free		
 004C5030	44	honest	src/work8/nm3/f_004C5030.cpp	unknown	no evidence				layout		
@@ -17881,7 +17881,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004F01F4	76	honest	src/work7/ds6/func_004F01F4.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30				free		
 004F0240	220	honest	src/work8/lead/matched_1020/004F0240_replace_pragma1126.c	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30				free		
 004F031C	272	honest	src/work8/lead/matched_1020/004F031C_replace_pragma1126.c	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30				free		
-004F042C	52	honest	src/work7/gpt28/func_004F042C.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30				layout		
+004F042C	52	honest	src/work7/gpt28/func_004F042C.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/game/app/streetpass.cpp albw::StreetPassMgr::current	kind_story		layout		
 004F0460	100	honest	src/work8/H2/func_004F0460.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30				free		
 004F04C4	216	honest	src/work8/lead/matched_1020/004F04C4_replace_pragma1126.c	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/game/streetpass/bounty_rule.cpp shadow_item_value	shadow_item_value_vs_original		free		
 004F059C	128	honest	src/work8/lead/matched_1020/004F059C.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30				layout		
@@ -24774,8 +24774,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0063AB88	16	honest	src/work8/audit_reloc/fix/src/0063AB88.cpp	unknown	no evidence				free		
 0063AB98	440	honest	src/work8/lead/matched_1020/0063AB98_replace_q18.cpp	unknown	no evidence				layout		
 0063AD50	80	honest	src/work7/gpt30/func_0060C36C.cpp	unknown	no evidence				layout		
-0063ADA0	64	honest	src/work7/ds7/hid/auto_0063ada0_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_0063ada0_0.cpp (upstream source, built natively)	upstream_unknown_18		free		
-0063ADE0	20	honest	src/work7/ds7/hid/_bulk_00103d1c.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_00103d1c.cpp (upstream source, built natively)	upstream_unknown_18		free		
+0063ADA0	64	honest	src/work7/ds7/hid/auto_0063ada0_0.cpp	unknown	no evidence	src/game/common/world_objects.h albw::StageState	kind_ready		free		
+0063ADE0	20	honest	src/work7/ds7/hid/_bulk_00103d1c.cpp	unknown	no evidence	src/game/common/world_objects.h albw::PlaceFlags	kind_ready		free		
 0063ADF4	180	unmatched		unknown	no evidence						
 0063AEA8	30692	unmatched		unknown	no evidence						
 0064268C	30604	unmatched		unknown	no evidence						

@@ -66,6 +66,7 @@
 #include "byaml_ops.h"
 #include "course_ops.h"
 #include "stage_ops.h"
+#include "kind_ops.h"
 #include "archive_ops.h"
 #include "soundprep_image.h"
 #include "tasks_image.h"
@@ -1521,6 +1522,8 @@ int main() {
             // a course's file and message set (tests/objects/course_read.py)
         } else if (objtest::stageOp(text, gCalls, answer, blocks, heaps)) {
             // a stage file's rails and entries (tests/objects/stage_read.py)
+        } else if (objtest::kindOp(text, root(), answer, heaps)) {
+            // a world, a set of caves or a dungeon made ready (tests/objects/kind_ready.py)
         } else if (objtest::archiveOp(text, root(), answer, heaps)) {
             // the boot records' archives (tests/objects/startup_archive.py)
         } else if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes

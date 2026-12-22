@@ -12,6 +12,8 @@
 
 namespace albw {
 
+StreetPassMgr* StreetPassMgr::sPlay;
+StreetPassMgr* StreetPassMgr::sStaffRoll;
 StreetPass* StreetPass::sInstance;
 sead::SingletonDisposer<StreetPass>* StreetPass::sSingletonDisposer_;
 uint8_t CecBox::sStarted00714928;
@@ -102,6 +104,15 @@ StreetPassReceiver::StreetPassReceiver(uint32_t m10_, uint8_t m14_, uint32_t add
 }
 
 StreetPassReceiver::~StreetPassReceiver() { notPorted(0x00152CB4); }
+
+// 0x004F042C
+StreetPassMgr* StreetPassMgr::current() {
+    if (sPlay)
+        return sPlay;
+    return StreetPass::sInstance ? StreetPass::sInstance : sStaffRoll;
+}
+
+void StreetPassMgr::takeShadows(const uint8_t*) { notPorted(0x0019CDBC); }
 
 // 0x0019CE50: each entry's +0x05 and +0x06 are kept over its row.
 StreetPass::StreetPass(sead::Heap* disposerHeap, uint32_t address3ds)

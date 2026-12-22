@@ -149,7 +149,7 @@ three parts). The first part (0 to 0xDFB) is the game's player data; its CRC is 
 
 | offset | size | what | where it comes from |
 |---|---|---|---|
-| 0x00 | 8 | two words, set to 8 and 0 at a new game | `0x001DF4E4`; meaning not checked |
+| 0x00 | 8 | two words, set to 8 and 0 at a new game: a room's kind and number, which the file select shows behind it (docs/stages.md); what else reads them not checked | `0x001DF4E4`, `0x0029CFE0` |
 | 0x40 to 0xBF | 0x80 | the flag-bit array: flag id to bit number by the table at `0x00120B44`, test is `word[bit >> 5] & (1 << (bit & 31))` | cleared by `0x00110490` at `0x001DF56C`; which flag is which not checked |
 | 0xC0 to 0x25F | 0x1A0 | **the player block**, below | `0x001DF4A0` clears it, the loader `0x002554A0` reads it into the live state |
 | 0x260 | 2 | a random 16-bit value (or the argument) written at a new game | `0x001DF500`; what reads it not checked |

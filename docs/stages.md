@@ -45,6 +45,50 @@ name (`MSG`) and its place in the list. The dungeons' `RETRY` is not read here. 
 `course_read` compares both sides byte for byte on the player's 26 courses and on made-up ones, every instruction and both ways of every condition covered but the waived ones (each
 with its proof in `tests/differential/test_course.py`).
 
+## Making a kind ready
+
+`0x004AC000` (`Object0070C8E0::makeKindReady`, `src/game/common/kind_ready.cpp`, decompiled by hand, ALBW-321) runs when the player comes to another world, set of caves, set of interiors or dungeon. Its one caller is
+`0x004EECD4`. In order:
+
+1. The kind of the room at `0x00709DF8`'s +0x18 is made the current one (+0x40 of the object at `0x0070C8E0`).
+2. When the engine's +0x25 is 2 (the file select), the shown place's flags are made first ("The place behind the file select", below).
+3. The kind's own extra model (`0x0027A4DC`): `vr_Omote` for Hyrule, `vr_Ura` for Lorule, the audience for the battles (0x18 to 0x1A). They are in the kinds' own archives, so nothing is loaded without
+   those.
+4. A state row for each stage of the kind (0x38 bytes: a bit for each entry's serial, set once the thing is taken or used up), all clear (+0x769C how many, +0x76A0 the rows). `0x00581AD8` reads the current stage's
+   ("What is in a room now, ported", below).
+5. The course (`0x001BAD4C`, above).
+6. Each list at +0x76AC made anew, all clear, 0xC bytes a place. A world, caves or interiors have a place for each room and one more. A dungeon has 11; the Tower of Hera, the Ice Ruins and Lorule Castle (0xB, 0x11, 0x14)
+   have one for each floor of the course's `FLR` and two more. `0x002E011C` makes such a list and `0x004AD590` puts it there; whose they are was not traced.
+7. The common model most of the kind's rooms share (`World/Course/...Common.bch`), picked by the kind and for some by the room, kept at +0x7728. Its file is looked for in the loaded archives, then on the cartridge.
+
+With no room for the state rows or for a list, the earlier ones stay as they were (`0x004AC0C4`, `0x004AC18C`).
+
+### A flag changes
+
+`0x004AD9E8` (`setFlag`) sets or clears a flag of one of five sets: 0 the object's own 64, 1 the current row's, 2 and 3 the kind's (+0x13C and +0x11C), 4 the live event flags at `0x0070B728`. The id 0 does nothing.
+When the flag was the other way, or the value given is above 1, `0x004C4D6C` tells the actors: each keeps two flags it waits on (+0x34 the sets, +0x36 the ids), and one of the class `0x006F64F4` has a part at +0x320 with a
+function for each: the first set or cleared, the second set or cleared. When both of an actor's flags are the one that changed, only the first is told. An actor of the class `0x006F6314` stands for a group, each with two
+flags of its own, and there both are told (`0x001E5374`). Those functions belong to the actors and are not ported: ours stops at the call, by the caller's address.
+
+### The place behind the file select
+
+`0x0029BD88` (`giveFlags`) makes up the flags the place behind the file select is shown with. The table at `0x00712978` has 27 rooms, 14 of Hyrule and 13 of Lorule; its flags are in code.bin, its rooms are written by the static
+initializer `0x005CAAD4`. For the row of the room shown:
+
+- the first of up to five event flags the save slot has, tried in the table's order: that flag and **every one numbered before it** are set, whatever the slot says of them;
+- up to five event flags of the place itself, each as the slot has it;
+- up to five of the kind's flags (+0x11C's), as the slot's entry for the kind has them.
+
+They replace the live event flags (`0x0070B728`) and the kind's. A room the table lacks changes nothing. Then the slot's part at +0xE00 is given to the StreetPass manager there is (`0x004F042C`): the one in play, else the file
+select's (docs/streetpass.md), else the staff roll's. That function (`0x0019CDBC`, and `0x004C6A08` for the one in play) is not ported and stops.
+
+Read only, not run: when a slot is picked, the room shown is the slot's first two words, its kind and number, and Hyrule's room 0x11 for a new game (`0x0029CFAC` to `0x0029CFF4`); after that rooms are drawn at random, one not
+shown lately (`0x0029C248` to `0x0029C3AC`).
+
+**Tests** (`tests/differential/test_kind_ready.py`, with `tests/objects/kind_ready.py`), each against the original after main, every instruction and both ways of every condition covered but those no input can reach (each with its
+proof in the test): `kind_ready` runs all 64 kinds on the player's own courses and models, with made-up courses for the 38 kinds the copy has none for, and compares the state rows, the lists, the kind, the model and the heaps;
+`kind_story` runs each of the 27 rooms on saves at each part of the story, empty, full and drawn; `kind_flags` runs each set of flags with actors that wait on them.
+
 ## The game's stage loader
 
 Written 2026-12-22, at af0da8f4 (ALBW-306). A survey, nothing ported: how the game reads a stage file and puts its actors, rooms and exits in place, cut into stories.
@@ -82,7 +126,7 @@ the arena an actor's constructor faults at `0x002BAC20` with two of its five sti
    same three at +0x18, +0x1C and +0x20.
 2. **A new kind of place** is prepared by `0x004EECD4` (from `0x0014B0D0`): it copies the next stage's words to the current ones, mounts the kind's archive (`0x001E06D0`, record 3), makes the actors'
    heaps (`0x004C4708`), and calls `0x004AC000`, which makes one 0x38-byte state row for each stage of the kind (at +0x76A0 of the object at `0x0070C8E0`, how many at +0x769C), **reads the
-   course** (`0x001BAD4C`, above) and loads the kind's common model.
+   course** (`0x001BAD4C`, above) and loads the kind's common model ("Making a kind ready", above).
 3. **The stage** is prepared by `0x004EE8DC` (from `0x00518C54`): its heaps, its own archive (record 4), the light set-up (`0x0027170C`), then `0x004ABA98`. Walking into the next stage goes through
    `0x004EF7EC` (read), which empties the old stage's heap and calls `0x004ABA98` too.
 4. `0x004ABA98` copies the stage's names from the kind's row to +0x5B54, notes it among the recently visited (`0x004AC884`), **looks the stage's origin up in the course's `SET` by its name**
@@ -296,7 +340,7 @@ In porting order, 8 KB or less each, but for L3: one function of 9,148 bytes tha
 | L6 | A room's own light | 6,712 | 18 | 6,712 | `0x00270E38`, `0x001B7070`, `0x001B7660`, `0x00272FA4` | light, fog and colors change with the room | an op on the light singleton after K4's set-up, over the player's environments | K4, K16 |
 | L7 | Each room's camera area | 5,316 | 13 | 3,692 | `0x003A1FB0`, `0x004AD1F4`, `0x00394834`, `0x0037E190` | the camera stops at a room's edges or follows its rail | the areas made for every room of every stage, compared; made-up rails for the two kinds | L2 |
 | L8 | The loader itself and entering a room | 4,908 | 22 | 4,388 | `0x002761A0`, `0x002769DC`, `0x0027B7B4`, `0x006890C8` | a stage comes up at the right door, and a room's things appear as Link walks in | `0x002761A0` whole on stages of each kind, every entrance, `0x004C4884` answered; then each room entered and left | L4 to L7, K16 |
-| L9 | A kind of place made ready | 4,052 | 8 | 3,772 | `0x004AC000`, `0x004C4D6C`, `0x0029BD88`, `0x004AD9E8` | one world, cave set or dungeon: what was opened or taken in each of its stages, and its common model | `0x004AC000` for every kind with a course, the rows and lists compared | the course reader (ported) |
+| L9 (ported, ALBW-321) | A kind of place made ready | 4,052 | 8 | 3,772 | `0x004AC000`, `0x004C4D6C`, `0x0029BD88`, `0x004AD9E8` | one world, cave set or dungeon: what was opened or taken in each of its stages, and its common model | `0x004AC000` for every kind with a course, the rows and lists compared | the course reader (ported) |
 | L10 | A stage made ready | 2,716 | 7 | 2,552 | `0x004ABA98`, `0x004AC884`, `0x0052A0A0`, `0x004ACBA0` | the right stage, moved to its place in the world; the last visited ones remembered | `0x004ABA98` on stages of each kind after L9's, with and without an entrance; `startup_main_loop`'s door past calc 183 | L8, L9 |
 | **all** | | **48,784** | **111** | **45,860** | | | | |
 

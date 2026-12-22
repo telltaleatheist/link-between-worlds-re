@@ -7,7 +7,7 @@
   'bdel'         the singleton's destructor (0x0014A898) run on the instance
   'bheap'        the heap 'bsing' made destroyed, so its disposers' destructors run
   'binv v'       the first listener's delegate called with v (0x0068B380): it sets a word and asks the render task
-  'bsave n'      a heap of n bytes in the first root heap, current meanwhile, and the save data made in it (0x004C3914
+  'bsave n [t]'  a heap of n bytes in the first root heap (with t 1 as 'bsing'), current meanwhile, and the save data made in it (0x004C3914
                  given 0, as its one caller does); the blocks it made, its two words (0x00711DE8), the CRC table and its
                  flag, and the global random generator's state compared
   'bsagain'      0x004C3914 again
@@ -228,9 +228,7 @@ class Boot:
             return '-', [o.root()], False
         if kind == 'bsing':
             n = int(words[0], 16)
-            # with a second word of 1, in the task manager's first heap (the first root heap is full after the run)
-            parent = (o.u32(o.u32(o.u32(FRAMEWORK) + 0x1C) + 0x74) if len(words) > 1 and int(words[1], 16)
-                      and o.u32(FRAMEWORK) else o.root())
+            parent = self._parent(words)
             if not o.u32(LISTENERS):   # the list's head as its static initializer leaves it (0x005E4AB0)
                 o.o.write(LISTENERS, struct.pack('<3I', LISTENERS, LISTENERS, 0))
             heap = o.call(0x0010B954, [n, self.name, parent, 1, 0])
@@ -271,7 +269,7 @@ class Boot:
             return '-', [o.root()], False
         if kind == 'bsave':
             n = int(words[0], 16)
-            heap = o.call(0x0010B954, [n, self.name, o.root(), 1, 0])
+            heap = o.call(0x0010B954, [n, self.name, self._parent(words), 1, 0])
             answer = '%x' % (o.u32(heap + 0x1C) if heap else 0)
             if heap:
                 mgr = o.u32(self.hm)
@@ -548,6 +546,13 @@ class Boot:
                 self.watch.stop()
             return '-', [o.root()], False
         return '-', [], False
+
+    def _parent(self, words):
+        """The heap a test's own is made in: with a second word of 1 the task manager's first (the first root heap is full
+        after the run), else the first root heap."""
+        o = self.orig
+        in_tasks = len(words) > 1 and int(words[1], 16) and o.u32(FRAMEWORK)
+        return o.u32(o.u32(o.u32(FRAMEWORK) + 0x1C) + 0x74) if in_tasks else o.root()
 
     def _used(self):
         return {b for h in startup_sound.heaps(self.orig.u32, self.roots)

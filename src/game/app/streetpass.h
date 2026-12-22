@@ -115,9 +115,24 @@ public:
     CrossThread* thread = nullptr;    // +0xDF4
 };
 
-// The object itself: the list (vtable 0x006CE25C, 0x0019CE50, then the class's own 0x006DAF94), the disposer at +0x504 and the
-// receiver at +0x514.
-class StreetPass {
+// The game's StreetPass managers: the one in play ("StreetPass challenge", 0x004C78E4), the file select's (StreetPass, below)
+// and the staff roll's (0x002615BC), each kept in a pointer of its own. All three are made by 0x0019CE50 with a name.
+class StreetPassMgr {
+public:
+    virtual ~StreetPassMgr() = default;
+    // The virtual at +0x00: the shadows of a save slot's second part (+0xE00) taken in. Not ported: 0x0019CDBC, and the
+    // one in play's own, 0x004C6A08. Stops.
+    virtual void takeShadows(const uint8_t* secondPart);
+
+    static StreetPassMgr* sPlay;        // 0x00709F30
+    static StreetPassMgr* sStaffRoll;   // 0x0070A1A8
+    // 0x004F042C: the one in play, else the file select's (StreetPass::sInstance), else the staff roll's; null with none.
+    static StreetPassMgr* current();
+};
+
+// The object itself, the file select's manager: the list (vtable 0x006CE25C, 0x0019CE50, then the class's own 0x006DAF94), the
+// disposer at +0x504 and the receiver at +0x514.
+class StreetPass : public StreetPassMgr {
 public:
     static constexpr uint32_t k3dsSize = 0x518;
     static constexpr uint32_t kDisposerOffset = 0x504;
@@ -131,6 +146,7 @@ public:
     static void deleteSingleton_();   // the disposer's destructor (0x0029FB90) past its check: not ported
 
     StreetPass(sead::Heap* disposerHeap, uint32_t address3ds);   // the disposer, then 0x0019CE50
+    StreetPass() = default;   // one in no heap, for the tests: no rows, no receiver
 
     DefaultShadowLink defaults[kDefaults];              // +0x004
     sead::SingletonDisposer<StreetPass> singletonDisposer;   // +0x504
