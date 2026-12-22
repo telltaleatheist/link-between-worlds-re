@@ -130,21 +130,25 @@ inline void layoutPlay(W w, const albw::LayoutPlay& p) {
     w.ptr(8, p.layout);
 }
 
-// What 0x004B9A10 and the nodes under it write, the class's own vtables given.
-inline void node4B9A10(BlockImage& img, W w, const albw::UiNode4B9A10& n, uint32_t vtable, uint32_t disposerVtable) {
+// What 0x001B6E04 and what is under it write, the class's own vtable given.
+inline void node1B6E04(BlockImage& img, W w, const albw::UiNode1B6E04& n, uint32_t vtable) {
     w.u32(0, vtable);
-    w.u32(4, 0);   // in no other node's list
-    w.u32(8, 0);
+    sound_image::listNode(img, w, 4, n.link);   // in the list of the node it is under
     w.u8(0xC, uint8_t(n.before));
     w.u8(0xD, uint8_t(n.state));
     w.u8(0xE, uint8_t(n.next));
     w.u8(0xF, n.m0F);
     w.u32(0x10, n.m10 ? a3(n.m10) : 0);
-    w.u32(0x14, n.m14);
+    w.u32(0x14, n.input ? a3(n.input) : 0);
     w.u32(0x18, n.m18);
     w.ptr(0x1C, n.m1C);
     layoutPlay(w.sub(0x20), n.in);
     layoutPlay(w.sub(0x2C), n.out);
+}
+
+// What 0x004B9A10 and the nodes under it write, the class's own vtables given.
+inline void node4B9A10(BlockImage& img, W w, const albw::UiNode4B9A10& n, uint32_t vtable, uint32_t disposerVtable) {
+    node1B6E04(img, w, n, vtable);
     sound_image::disposer(w.sub(0x38), disposerVtable, n.disposer);
     sound_image::offsetList(img, w, 0x48, n.m48);
     sound_image::offsetList(img, w, 0x58, n.m58);

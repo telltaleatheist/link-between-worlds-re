@@ -62,7 +62,7 @@
   'bfs t c...'   results c queued for the archive's calls of letter t; 'bfinfo f d u' the archive described from now on
                  as made with f files, d directories and duplicate data or not (4, 1, 1 until then); 'bfpoke p o b...' bytes b written in its file p
                  at o; 'bfcrc p o n' the CRC-32 of p's bytes o to o + n written after them; 'bftrunc p n' p cut to n
-                 bytes (save_fs_script.py)
+                 bytes; 'bfdel p' p gone (save_fs_script.py)
   'brand a b c d'  0x0049BB88 on the global random generator with the four words; its state compared
   'brec i text'  boot record i made (0x001E06D0, on the instance the root keeps at 0x00712538) for the name `text`
 
@@ -87,7 +87,7 @@ READ_SETTINGS, PREPARE, WAKE_ALL = 0x00297AD8, 0x0014A6A4, 0x001E2720
 THREAD_SIZES = (0x110, 0xB4, 0xB8)
 THREAD_OPS = ('bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree',
               'bsv', 'bsopen', 'bsstep')
-SAVE_OPS = ('bsfill', 'bsput', 'bfs', 'bfinfo', 'bfpoke', 'bfcrc', 'bftrunc')
+SAVE_OPS = ('bsfill', 'bsput', 'bfs', 'bfinfo', 'bfpoke', 'bfcrc', 'bftrunc', 'bfdel')
 # Save's requests by the state they ask for
 SAVE_ASK = {1: 0x0025D3D8, 2: 0x0025D328, 3: 0x0025D430, 5: 0x0025D380, 6: 0x0025C464}
 SAVE_FROM, SAVE_SIZE = 0x9B8, 0x4DEC

@@ -37,8 +37,8 @@ public:
 
     TaskFileFormatCheck(const sead::TaskFactoryArg& arg, uint32_t address3ds);   // 0x0037B310
 
-    // 0x0037AFFC: the StreetPass object made, two sound calls (0x002DF790, 0x004B9930: not ported, the first stops the
-    // program), then the state Wait and the singleton at 0x00712588's +0x16 set.
+    // 0x0037AFFC: the StreetPass object and the messages' window made, then the state Wait and the singleton at 0x00712588's
+    // +0x16 set.
     void prepareScene() override;
     // 0x0037AED4: the save data opened with the Save thread, the engine's +0x20, the second display mode and the
     // framework's +0x18B set, and applets allowed.

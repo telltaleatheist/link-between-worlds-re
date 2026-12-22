@@ -427,7 +427,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold", "rtypes",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rcol", "rflow", "rtxt", "rtree", "rput", "ranim",
                                        "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo",
-                                       "rzinit", "rzframe", "rzput", "rzslot", "rzexec", "rzto", "rzstate", "rznext", "rzask", "rzfrom", "rzsame", "rzone", "rzkind", "rzself", "rzeff", "rzfind", "rzown", "rzroot", "rzstreet", "rztext", "rzbox", "rzrel"};
+                                       "rzinit", "rzframe", "rzput", "rzslot", "rzexec", "rzto", "rzstate", "rznext", "rzask", "rzfrom", "rzsame", "rzone", "rzkind", "rzself", "rzeff", "rzfind", "rzown", "rzroot", "rzstreet", "rztext", "rzbox", "rzrel", "rzwin", "rzplace", "rzwex", "rzwto",
+                                       "rzwslot", "rzwhold", "rzwchild", "rzwtext", "rzwdraw", "rzwbase", "rzwinput", "rzwpart", "rzattach"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -447,7 +448,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         return true;
     if (anim_ops::op(op, words, gHeap, answer))
         return true;
-    if (op[1] == 'z') {
+    if (op[1] == 'z' && op != "rzwdraw") {
         first_ops::gStopState = tm;
         const bool done = first_ops::op(op, words, x, gHeap, tm, answer, blocks, heaps);
         first_ops::gStopState = nullptr;
@@ -1811,6 +1812,50 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         blocks = print(image);
         return true;
     }
+    if (op == "rzwdraw") {   // the last window's slot +0x10, between the drawer's begin and end (startup_first.py)
+        constexpr uint32_t kWindowCommands = 0x18000;
+        albw::Object70B800* const ui = albw::Object70B800::sInstance;
+        albw::MessageWindow& w = *first_ops::gWindow;
+        albw::LayoutHolder& holder = *w.m1C;
+        nw::lyt::GameLayout* const layout = holder.layout;
+        clearKinds(*layout);
+        sead::ScopedCurrentHeapSetter current(gHeap);
+        auto* const buffer = static_cast<uint32_t*>(sead::allocFromCurrentHeap(kWindowCommands, kWindowCommands));
+        std::memset(buffer, 0, kWindowCommands);
+        clearRows(ui->drawers20);
+        layout->calculateMtx(ui->matrices, true);
+        std::memcpy(ui->matrices.m04, ui->m169C[2][0], sizeof ui->matrices.m04);   // 0x001150B0
+        albw::gUiCommands = ui->drawers20.begin(buffer, ui->matrices, 0);
+        std::vector<std::pair<albw::UiNode*, uint32_t>> kids;
+        for (sead::ListNode* l = w.m48.front(); l != w.m48.end(); l = l->next) {
+            albw::UiNode* const k = static_cast<albw::UiNodeLink*>(l)->owner;
+            kids.push_back({k, k->m18});
+            k->m18 = x(1);
+        }
+        const uint32_t flags = w.m18;
+        const auto kept = holder.m10;
+        w.m18 = x(0);
+        holder.m10 = decltype(holder.m10)(x(2));
+        if (x(3) == 1)
+            holder.layout = nullptr;
+        if (x(3) == 2)
+            w.m1C = nullptr;
+        static_cast<albw::UiNode&>(w).draw(ui->drawers20, ui->matrices);
+        w.m1C = &holder;
+        holder.layout = layout;
+        holder.m10 = kept;
+        w.m18 = flags;
+        for (auto& k : kids)
+            k.first->m18 = k.second;
+        uint32_t* const at = ui->drawers20.end(albw::gUiCommands, ui->matrices, 0);
+        albw::gUiCommands = nullptr;
+        const uint32_t bytes = uint32_t(at - buffer) * 4;
+        answer = hex(bytes) + drawingState(*ui, *layout);
+        BlockImage image;
+        image.block(buffer).bytes(0, buffer, bytes);
+        blocks = print(image);
+        return true;
+    }
     if (op == "rldraw") {   // the layout the last 'rlay' built drawn with the interface object's first drawer and draw
         // info: the bytes of commands, then what drawingState gives; the commands. Words: 1 to force every matrix; the draw
         // info's flags (+0xC4), its scale (+0xA4) then 1.5 by 0.75; the options of the drawer's begin and end; 1 to give
@@ -2583,6 +2628,8 @@ bool wireStopLine(uint32_t address, bool faults, std::string& answer, std::strin
     if (sead::TaskMgr* tm = first_ops::gStopState) {   // one of startup_first.py's: the state it was reached with
         first_ops::gStopState = nullptr;
         answer = (faults ? "fault@" : "notported@") + hex(address) + ";" + first_ops::state(tm);
+        if (first_ops::gStopText)
+            answer += std::string(";") + first_ops::gStopText;
         return true;
     }
     if (!gWiring)

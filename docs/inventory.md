@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4732 functions, 635.50 KB of 5704 KB (11.14%); 189 functions, 22.37 KB replaced; 5046.4 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4758 functions, 643.87 KB of 5704 KB (11.29%); 189 functions, 22.37 KB replaced; 5038.0 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -114,7 +114,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-140 | 5 | 3.42 |
 | ALBW-141 | 19 | 6.50 |
 | ALBW-142 | 11 | 5.48 |
-| ALBW-143 | 6 | 1.48 |
+| ALBW-143 | 7 | 1.62 |
 | ALBW-145 | 30 | 4.30 |
 | ALBW-146 | 2 | 0.09 |
 | ALBW-146, ALBW-183 | 1 | 0.31 |
@@ -125,7 +125,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-155 | 26 | 5.45 |
 | ALBW-156 | 10 | 2.99 |
 | ALBW-161 | 16 | 1.46 |
-| ALBW-162 | 17 | 6.09 |
+| ALBW-162 | 16 | 5.92 |
 | ALBW-163 | 25 | 3.45 |
 | ALBW-164 | 7 | 2.70 |
 | ALBW-165 | 8 | 3.83 |
@@ -215,11 +215,11 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-295 | 23 | 6.88 |
 | ALBW-296 | 15 | 5.03 |
 | ALBW-297 | 15 | 3.77 |
-| ALBW-299 | 45 | 6.66 |
+| ALBW-299 | 46 | 6.75 |
 | ALBW-299, ALBW-289 | 1 | 0.29 |
 | ALBW-301 | 28 | 6.68 |
 | ALBW-302 | 50 | 7.46 |
-| ALBW-308 | 3 | 0.45 |
+| ALBW-308 | 28 | 8.77 |
 | ALBW-309 | 6 | 3.44 |
 | ALBW-310 | 2 | 9.03 |
 | ALBW-311 | 15 | 4.85 |
@@ -284,10 +284,10 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0068B45C` | src/game/sead/delegate.h sead::Delegate::invoke | delegates are native C++ (#865): invoke calls the member on the object, and does nothing without both; the null-object and null-method forms are not run, so the row is partial; which test reaches the other form: not checked (row added by the inventory audit, ALBW-158) |
 | `003AE744` | src/game/app/game_threads.cpp albw::BackgroundLoadThread::work | decompiled by hand from the machine code; against the original in Unicorn: the engine's prepare run on both sides after the input task, the root task and the singletons, every byte written compared, then the threads woken, resumed, told to quit and sent messages, compared again; a load request (0x003AE758 on) is not ported |
 | `0058FA08` | src/game/sead/heap.cpp sead::freeBlock | the twin of 0x0058FA5C (the same code); through the destructors, the stack and the queue buffer given back |
+| `0025C280` | src/game/app/save_thread.cpp albw::SaveThread::work, formatState | decompiled by hand from the machine code; against the original in Unicorn: Save's work run by the kernel model while main sleeps, its file calls answered alike on both sides by the tests' archive and compared in order with their arguments, the save data from +0x9B8 and the random state compared whole after each step; every state, and the format failing once then passing; states past 6 are not run (unreachable: waived in the test with the reason); after a format with a StreetPass object made, the tail call at 0x0025C2E8 (0x00152218, which runs on into 0x00152220) opens, empties and closes the StreetPass box: not ported, stops there |
 | `00114D80` | src/crt/arm_mathf.h albw_crt::mathf_detail::remainderBits | the C library's case table, for the remainder's word 0x3EFFFFED only (actions 5, 6 and 7); the paths for other words are not ported |
 | `005C1AE4` | src/game/common/game_tables.cpp fillRoomMusicNames | the music tables' null entries filled as it fills them; the four words from 0x00712230 are not (no ported code reads them) |
 | `004957A8` | src/game/sound/sound_parts.cpp Part10B64C::stop (inlined) | only its path for 0 (the value stored), the one 0x0048ED90 takes |
-| `0048CF74` | src/game/sead/task_scene.cpp sead::Task48D088::attachCalc | decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); only the path for +0x61 clear (sysCalc); a task asking for its own place stops at 0x0048CFA4 |
 | `0048D01C` | src/game/sead/task_scene.cpp sead::Task48D088::pauseCalc | decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); only unpausing; pausing stops at 0x0048D02C |
 | `002C2D00` | src/game/graphics/model_instance.cpp albw::display::createModelInstance | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_model_instance: model files from the dump, some bytes changed for the edges); type 2 stops at its own code (0x002C1754) |
 | `00584CA8` | src/game/graphics/model_instance.cpp albw::display::ModelInstance::stateWord | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_model_instance: model files from the dump, some bytes changed for the edges); words 0 to 11 of a state (+0x24 to +0x50); past them stops |
@@ -303,7 +303,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0026E1B0` | src/game/layout/drawer.cpp GameParts::calculateMtx | stops at a part that draws itself (0x0067F578, not ported); with only +0xC0 set, after the alpha: before that path's own copy of the matrix (0x0026E2B8 to 0x0026E620) and its children's alphas |
 | `001312BC` | src/game/graphics/camera_calc.cpp albw::display::RenderSingleton::calc | by hand from the disassembly: the cameras and the culling volumes (0x001312BC to 0x001315B8, 764 bytes); missing: all that is drawn when the screen is not covered (0x001315B8 to the end), a stop |
 | `0014AA1C` | src/game/app/engine_singleton.cpp albw::EngineSingleton::requestScene | by hand from the disassembly; stops where the current scene is paused with +0x22 set (0x00109630, not ported) |
-| `0037AFFC` | src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::prepareScene | by hand from the disassembly; stops at the first of its two sound calls (0x002DF790, not ported) |
 | `0066777C` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; the change logged by name (0x0010BEB4, not ported) runs only once a logger is set, and this machine's states have no exits |
 | `005CAAD4` | src/game/common/game_tables.cpp loadFileRooms | only the rooms of the 27 rows at 0x00712978 (0x005CAD58 to 0x005CAFFC); what else it writes is not ported |
 | `004AD1F4` | src/game/common/world_objects.cpp albw::Object0070C8E0::visitFloor | decompiled by hand from the machine code; against the original in Unicorn after main: rings of 0 to 8 places from every start, and ones that hold more than they can; what follows the call of 0x004ACBA0 (0x004AD498 to 0x004AD4C4, the oldest floor taken out) is ported and not run: the call is not ported and stops by name |

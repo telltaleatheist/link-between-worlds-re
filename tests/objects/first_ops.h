@@ -19,6 +19,7 @@
 #include "game/graphics/gx_allocator.h"
 #include "fade_ops.h"
 #include "h_ops.h"
+#include "message_window_image.h"
 
 namespace objtest {
 void writeThreadBase(BlockImage& image, const sead::Thread& thread, uint32_t vtable, uint32_t vtable18);
@@ -30,6 +31,22 @@ using W = BlockImage::Writer;
 using h_ops::p3;
 
 inline albw::Object00709DF8 gObject;
+inline albw::MessageWindow* gWindow = nullptr;   // the last 'rzwin'
+inline albw::MessageWindowBase* gBase = nullptr;   // the last 'rzwbase'
+
+// Where the last window's text pane hangs: its parent's name, its place and the places' children counted, and the window's
+// own words.
+inline std::string windowPane() {
+    const nw::lyt::Pane* const p = gWindow->m1C->findPane(sead::SafeString("N_Window_00"));
+    std::string out = p && p->parent ? p->parent->name : "-";
+    for (const char* n : {"N_PosB_00", "N_PosC_00", "N_PosT_00"}) {
+        const nw::lyt::Pane* const under = gWindow->m1C->findPane(sead::SafeString(n));
+        out += "," + (under ? hx(under->childCount) : std::string("-"));
+    }
+    return out + ";" + hx(gWindow->textPlace) + "," + hx(gWindow->m1C->flags) + "," + hx(p ? p->flags : 0);
+}
+
+inline const char* gStopText = nullptr;   // then, a text it is told with, when set
 inline sead::TaskMgr* gStopState = nullptr;   // while an op runs: a stop answers with its name and state()
 
 // The scenes' factories by number, with their addresses.
@@ -112,6 +129,18 @@ inline uint32_t sceneHeapAddress(const sead::Heap* h) {
         if (h && h == gSceneHeaps[i])
             return gSceneHeapAt[i];
     return h ? h->objectAddress3ds : 0;
+}
+
+inline void keepSceneHeaps() {
+    const albw::ResourceRoot* const r = albw::ResourceRoot::sInstance;
+    if (!r || !r->slots[1].heap)   // closed: what they point at is gone
+        return;
+    const albw::ResourceSlot* const made[3] = {&r->m1628, &r->m1950, &r->m1C78};
+    for (int i = 0; i < 3; ++i)
+        if (made[i]->heap) {
+            gSceneHeaps[i] = made[i]->heap;
+            gSceneHeapAt[i] = made[i]->heap->objectAddress3ds;
+        }
 }
 
 inline std::string rootState() {
@@ -259,7 +288,16 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, sead:
                 h_ops::gScene = made;
         }
         tm->afterCalc();
+        if (h_ops::gScene)
+            keepSceneHeaps();
         answer = state(tm) + ";" + hx(p3(h_ops::gScene));
+        return true;
+    }
+    if (op == "rzattach") {   // the scene's slot +0x3C, under the root task first (1) or as it is (0)
+        if (x(0))
+            h_ops::gRoots.at(0)->treeNode.pushBackChild(&t->treeNode);
+        t->attachCalc();
+        answer = h_ops::node(t->node) + ";" + h_ops::trees(tm);
         return true;
     }
     if (op == "rzput") {
@@ -288,7 +326,10 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, sead:
         else if (what == "9c0") albw::SaveData::sInstance->m9C0 = v;
         else if (what == "hold") albw::GameInput::sInstance->wrapper(3)->base.padHold = v;
         else if (what == "i670") albw::GameInput::sInstance->m670 = uint8_t(v);
-        else if (what == "o60" || what == "o61") {
+        else if (what == "room") {   // the room's kind
+            albw::Object00709DF8::sInstance = &gObject;
+            gObject.room.kind = int8_t(v);
+        } else if (what == "o60" || what == "o61") {
             albw::Object00709DF8::sInstance = &gObject;
             gObject.m60 = gObject.m61 = 0;
             (what == "o60" ? gObject.m60 : gObject.m61) = uint8_t(v);
@@ -432,6 +473,190 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, sead:
         e_image::words<albw::StreetPass>(image, 0x00709EC0);
         blocks = h_ops::print(image);
         heaps.push_back(heap);
+        return true;
+    }
+    if (op == "rzwin") {   // the messages' window as the scene makes it, or with a kind that kind's by its constructor
+        BlockImage image;
+        sead::ScopedCurrentHeapSetter current(heap);
+        if (words.empty()) {
+            const bool first = !albw::SystemMessage::sInstance;
+            answer = hx(p3(albw::SystemMessage::createInstance(nullptr)));
+            albw::SystemMessage::sInstance->makeWindow();
+            gWindow = albw::SystemMessage::sInstance->window;
+            answer += "," + hx(p3(gWindow));
+            if (first)
+                message_window_image::systemMessage(image, *albw::SystemMessage::sInstance);
+            else
+                message_window_image::systemWindow(image, *albw::SystemMessage::sInstance->window);
+            e_image::words<albw::SystemMessage>(image, 0x00714248);
+        } else {
+            void* const block = sead::allocFromCurrentHeap(0x154, sizeof(albw::MessageWindow));
+            gWindow = new (block) albw::MessageWindow(x(0), sead::Heap::address3ds(block));
+            answer = hx(p3(gWindow));
+            message_window_image::window(image, *gWindow, 0x006F4138, 0x006F41E4);
+        }
+        blocks = h_ops::print(image);
+        heaps.push_back(heap);
+        return true;
+    }
+    if (op == "rzwex" || op == "rzwto") {
+        auto run = [&](auto& m, auto* owner) {
+            const uint32_t k = x(1), i = x(2);
+            if (op == "rzwto") {
+                static albw::StateTimeline* const logger = reinterpret_cast<albw::StateTimeline*>(&m);   // never called
+                const bool bare = words.size() > 3 && words[3] == "n";
+                m.current = int8_t(k);
+                m.timeline = words.size() > 3 && words[3] == "l" ? logger : nullptr;
+                const auto enter = m.enter[bare ? i : 0];
+                if (bare)
+                    m.enter[i] = nullptr;
+                m.changeState(int8_t(i));
+                m.enter[bare ? i : 0] = enter;
+            } else if (k == 2) {
+                (owner->*m.exit[i])(0);
+            } else {
+                (owner->*(k ? m.execute : m.enter)[i])();
+            }
+            answer = hx(m.count) + "," + hx(uint8_t(m.current)) + "," + hx(uint8_t(m.previous));
+        };
+        sead::ScopedCurrentHeapSetter current(heap);
+        if (words[0] == "w")
+            run(gWindow->state, gWindow);
+        else if (words[0] == "B")
+            run(gWindow->baseState, static_cast<albw::MessageWindowBase*>(gWindow));
+        else
+            run(gWindow->buttons[0]->state, gWindow->buttons[0]);
+        return true;
+    }
+    if (op == "rzwslot") {
+        albw::UiNode* const n = words[0] == "B" ? static_cast<albw::UiNode*>(gBase)
+                                : words[0] == "w" ? static_cast<albw::UiNode*>(gWindow)
+                                : words[0] == "i" ? static_cast<albw::UiNode*>(gWindow->icon) : gWindow->buttons[0];
+        sead::ScopedCurrentHeapSetter current(heap);
+        switch (x(1)) {
+        case 0x14: n->startIn(); break;
+        case 0x24: n->startShown(); break;
+        case 0x28: n->shown(); break;
+        case 0x2C: n->startOut(); break;
+        case 0x30: n->outEnded(); break;
+        case 0x34: n->hide(); break;
+        default: std::fprintf(stderr, "rzwslot: no slot %x\n", x(1)); std::exit(2);
+        }
+        return true;
+    }
+    if (op == "rzwhold") {
+        albw::LayoutHolder& h = *gWindow->m1C;
+        for (uint32_t i = 0; i < h.animCount; ++i)
+            h.anims[i].frame = h.anims[i].anim->frame = float(i + 1);
+        albw::LayoutPlay p;
+        p.index = words[0] == "-" ? int16_t(0) : int16_t(x(0));
+        p.layout = words[0] == "-" ? nullptr : &h;
+        p.holdAtStart();
+        answer.clear();
+        for (uint32_t i = 0; i < h.animCount; ++i)
+            answer += (i ? "," : "") + hx(albw_f32_bits(h.anims[i].frame)) + ":" + hx(albw_f32_bits(h.anims[i].anim->frame));
+        return true;
+    }
+    if (op == "rzwchild") {
+        sead::ScopedCurrentHeapSetter current(heap);
+        albw::MessageWindowBase* const w = words[2] == "B" ? gBase : gWindow;
+        const uint32_t longer = words.size() > 3 ? x(3) : 0;
+        char* const text = longer ? const_cast<char*>(w->icon->m1C->layout->name.text(0, 0)) : nullptr;
+        const std::string kept = longer ? std::string(text, longer + 1) : std::string();
+        if (longer) {
+            std::memset(text, 'L', longer);
+            text[longer] = 0;
+        }
+        void* const block = sead::allocFromCurrentHeap(albw::MessageNextIcon::k3dsSize, sizeof(albw::MessageNextIcon));
+        auto* const icon = new (block) albw::MessageNextIcon(
+            words[2] == "b" ? gWindow->buttons[0]->m1C : w->m1C, sead::SafeString(words[1].c_str()));
+        if (longer)
+            std::memcpy(text, kept.data(), kept.size());
+        if (words[0] == "-")
+            icon->input = nullptr;
+        else
+            icon->input->level = int8_t(x(0));
+        w->addChild(icon);
+        answer = hx(p3(icon)) + ";" + icon->m1C->name.cstr() + ";" + hx(uint32_t(w->m48.count)) + ",";
+        for (sead::ListNode* l = w->m48.front(); l != w->m48.end(); l = l->next) {
+            const albw::UiNode* const n = static_cast<albw::UiNodeLink*>(l)->owner;
+            answer += (l == w->m48.front() ? "" : ",") + hx(p3(n)) + ":" + hx(n->m0F);
+        }
+        answer += ";" + hx(uint32_t(w->m58.count)) + ",";
+        for (sead::ListNode* l = w->m58.front(); l != w->m58.end(); l = l->next) {
+            const albw::UiInput* const n = static_cast<sead::TListNode<albw::UiInput>*>(l)->data;
+            answer += (l == w->m58.front() ? "" : ",") + hx(p3(n)) + ":" + hx(uint8_t(n->level));
+        }
+        return true;
+    }
+    if (op == "rzwbase") {
+        BlockImage image;
+        sead::ScopedCurrentHeapSetter current(heap);
+        void* const block = sead::allocFromCurrentHeap(0xE4, sizeof(albw::MessageWindowBase));
+        const std::string name = words.empty() ? "Cm_MessageWindowSystemT" : words[0] == "#" ? std::string(x(1), 'L') : words[0];
+        gStopText = reinterpret_cast<albw::MessageWindowBase*>(block)->layoutName.buffer;
+        auto* const w = new (block) albw::MessageWindowBase(sead::SafeString(name.c_str()), sead::SafeString("T_3lines_00"),
+                                                            sead::SafeString(""), sead::Heap::address3ds(block));
+        gStopText = nullptr;
+        answer = hx(p3(w));
+        gBase = w;
+        message_window_image::windowBase(image, *w, 0x006F1758, 0x006F1804);
+        blocks = h_ops::print(image);
+        return true;
+    }
+    if (op == "rzwinput") {
+        sead::ScopedCurrentHeapSetter current(heap);
+        albw::LayoutHolder* const h = x(0) == 3 ? gWindow->m1C : gWindow->buttons[0]->m1C;
+        auto* const i = new (sead::allocFromCurrentHeap(albw::UiInput::k3dsSize, sizeof(albw::UiInput))) albw::UiInput;
+        nw::lyt::Pane* const root = h->layout->rootPane;
+        const auto children = root->childCount;
+        if (x(0) == 1)
+            h->layout->rootPane = nullptr;
+        if (x(0) == 3)
+            root->childCount = 0;
+        for (uint32_t k = 0; k < (x(0) == 2 ? 2u : 1u); ++k)
+            i->setUp(gWindow, x(0) ? h : nullptr);
+        h->layout->rootPane = root;
+        root->childCount = children;
+        answer = hx(p3(i->node)) + "," + hx(p3(i->pane)) + "," + hx(i->flags);
+        return true;
+    }
+    if (op == "rzwpart") {
+        albw::LayoutHolder& h = *gWindow->icon->m1C;
+        const auto before = h.flags;
+        h.flags = 0xFF;
+        nw::lyt::ResPtr& name = h.layout->name;
+        const nw::lyt::ResPtr kept = name;
+        const std::string text(words.empty() ? 0 : x(0), 'L');
+        nw::lyt::ArcExtractor longer;
+        longer.archive = reinterpret_cast<const uint8_t*>(text.c_str());
+        longer.archiveSize = uint32_t(text.size() + 1);
+        if (!text.empty())
+            name = nw::lyt::ResPtr(&longer, 0);
+        h.attach(gWindow->m1C, sead::SafeString("L_ArrowIcon_00"));
+        name = kept;
+        answer = h.name.cstr() + std::string(",") + hx(uint8_t(h.flags));
+        h.flags = before;
+        nw::lyt::Pane* const pane = gWindow->m1C->findPane(sead::SafeString("N_Window_00"));
+        nw::lyt::Pane* const above = pane->parent;
+        above->removeChild(pane);
+        answer += "," + hx(p3(pane->parent)) + "," + hx(uint32_t(above->childCount));
+        above->appendChild(pane);
+        return true;
+    }
+    if (op == "rzwtext") {
+        BlockImage image;
+        sead::ScopedCurrentHeapSetter current(heap);
+        void* const block = sead::allocFromCurrentHeap(albw::MessageText::k3dsSize, sizeof(albw::MessageText));
+        auto* const t = new (block) albw::MessageText(uint16_t(x(0)), nullptr, uint8_t(x(1)));
+        answer = hx(p3(t));
+        message_window_image::messageText(image, *t);
+        blocks = h_ops::print(image);
+        return true;
+    }
+    if (op == "rzplace") {   // 0x00487AFC on the last 'rzwin'
+        gWindow->placeText(uint8_t(x(0)));
+        answer = windowPane();
         return true;
     }
     if (op == "rztext") {   // a default Shadow Link's name (0) or comment (1) set to the text of the units given

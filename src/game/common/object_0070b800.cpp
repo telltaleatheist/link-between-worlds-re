@@ -56,6 +56,7 @@ constexpr uint32_t kRecordBytes = 28;
 
 }  // namespace
 
+uint32_t* gUiCommands = nullptr;
 uint32_t gIdentity44Guard = 0;
 float gIdentity44[16];
 

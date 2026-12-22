@@ -84,11 +84,13 @@ void Task48D088::attachCalc() {
     MethodTreeMgr* trees = taskMgr->framework->methodTreeMgr;   // 0x00580850
     CriticalSection& lock = trees->cs;
     lock.lock();
-    // A task asking for its own place (+0x61 set) goes under its parent's node or the manager's appCalc (0x0048CFA4 on),
-    // not ported: the start-up's tasks all go under sysCalc
-    if (m61 != 0)
-        albw::notPorted(0x0048CFA4);
-    trees->attachMethod(0, &node);   // 0x0049F9B0
+    TaskBase* parent = treeNode.parent ? static_cast<TTreeNode<TaskBase*>*>(treeNode.parent)->data : nullptr;
+    if (m61 == 0)
+        trees->attachMethod(0, &node);   // 0x0049F9B0
+    else if (parent)
+        nodeOf(parent, 1, 0x00490A24)->attachChild(&node);   // 0x00490A18
+    else
+        trees->attachMethod(1, &node);
     lock.unlock();
 }
 
@@ -465,7 +467,7 @@ void TaskRender::attachDraw() {
         trees->attachMethod(kind, getMethodTreeNode(kind));   // 0x0049F9B0
     lock.unlock();
 }
-void TaskRender::detachCalc() { albw::notPorted(0x0048FDA4); }
+void TaskRender::detachCalc() { node0.detachAll(); }   // 0x0048FDA4
 void TaskRender::detachDraw() { albw::notPorted(0x0049FDD4); }
 
 // 0x0014B610

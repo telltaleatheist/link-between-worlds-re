@@ -128,6 +128,8 @@ public:
     virtual void setVtxColorElement(uint8_t, uint8_t) {}
     // 0x003FF898: `child` put last among the children, this its parent, its flag 0x10 set.
     void appendChild(Pane* child);
+    // 0x003FF904: `child` taken out of the children, with no parent then.
+    void removeChild(Pane* child);
 
     ItemLink<Pane> link{this};     // +0x04
     Pane* parent = nullptr;        // +0x0C

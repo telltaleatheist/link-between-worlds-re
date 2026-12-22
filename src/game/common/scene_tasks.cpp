@@ -9,6 +9,7 @@
 #include "game/app/resource_root.h"
 #include "game/app/save_data.h"
 #include "game/app/streetpass.h"
+#include "game/common/message_window.h"
 #include "game/common/not_ported.h"
 #include "game/sead/heap.h"
 #include "game/sead/safe_string.h"
@@ -99,7 +100,11 @@ TaskFileFormatCheck::TaskFileFormatCheck(const sead::TaskFactoryArg& arg, uint32
 void TaskFileFormatCheck::prepareScene() {
     if (!StreetPass::sInstance)
         StreetPass::createInstance(nullptr);
-    notPorted(0x002DF790);   // then 0x004B9930, state.changeState(Wait) and Singleton00712588::setM16
+    if (!SystemMessage::createInstance(nullptr))   // 0x002DF790
+        originalFaults(0x004B9948, "no room for the holder of the messages' window");
+    SystemMessage::sInstance->makeWindow();   // 0x004B9930
+    state.changeState(Wait);                  // 0x0066777C
+    there(Singleton00712588::sInstance, 0x002DF3E8).setM16();
 }
 
 // 0x0037AED4

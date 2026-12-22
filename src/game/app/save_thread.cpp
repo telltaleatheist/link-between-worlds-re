@@ -6,6 +6,7 @@
 #include "game/app/game_threads.h"
 #include "game/app/main_singletons.h"
 #include "game/app/save_data.h"
+#include "game/app/streetpass.h"
 #include "game/common/crc_table.h"
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
@@ -112,11 +113,13 @@ void SaveThread::work() {
     }
 }
 
-// State 1 (0x0025C2B4): the archive formatted with 4 files, 1 directory and duplicated data; then mounted. Its tail
-// call to 0x00152218 (when the word at 0x00709EC0 is set) only reads a word and gives it back, which nothing takes.
+// State 1 (0x0025C2B4): the archive formatted with 4 files, 1 directory and duplicated data; then mounted. Either
+// way, with a StreetPass object made, its message box is opened, emptied and closed (0x00152218 runs on into 0x00152220).
 void SaveThread::formatState() {
     if (!fs_result::failed(saveFileSystem().format(4, 1, true)))
         state = 2;
+    if (StreetPass::sInstance)
+        notPorted(0x00152220);
 }
 
 // 0x0025C4BC: the archive mounted, or, when it is not formatted or its format is bad (descriptions 0x154 to 0x18F),

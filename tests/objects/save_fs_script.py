@@ -54,7 +54,8 @@ class ScriptFs:
         return q.pop(0) if q else 0
 
     def op(self, words):
-        """'bfs t code...', 'bfinfo files dirs dup', 'bfpoke path off byte...', 'bfcrc path off len', 'bftrunc path size'"""
+        """'bfs t code...', 'bfinfo files dirs dup', 'bfpoke path off byte...', 'bfcrc path off len', 'bftrunc path size',
+        'bfdel path'"""
         kind = words[0]
         if kind == 'bfs':
             self.queue.setdefault(words[1], []).extend(int(w, 16) for w in words[2:])
@@ -76,6 +77,8 @@ class ScriptFs:
         elif kind == 'bftrunc':
             f = self.files.setdefault(words[1], bytearray())
             del f[int(words[2], 16):]
+        elif kind == 'bfdel':
+            self.files.pop(words[1], None)
 
     def _new(self, path):
         h = self.next

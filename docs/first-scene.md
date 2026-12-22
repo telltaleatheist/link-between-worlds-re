@@ -1,7 +1,7 @@
 # The first scene: what the game checks in a save, asks, and deletes
 
-Written 2026-12-22, at d6e5d3e2 (ALBW-305), as a survey. Piece 1 of the list below is ported (ALBW-299;
-docs/render-task.md, "The first scene", says where it stops); the rest is not. The scene is "TaskFileFormatCheck"
+Written 2026-12-22, at d6e5d3e2 (ALBW-305), as a survey. Pieces 1 and 2 of the list below are ported (ALBW-299 and
+ALBW-308; docs/render-task.md, "The first scene", says where it stops); the rest is not. The scene is "TaskFileFormatCheck"
 (constructor `0x0037B310`, vtable `0x006E5B40`); docs/render-task.md, "The first scene", has how it is made and its
 table of states. docs/saves.md has the files' format and the Save thread that reads and writes them.
 
@@ -177,7 +177,7 @@ In porting order, each 8 KB (8,192 bytes) or less:
 | 5 | 2,624 | 34 | 2,624 | the other eight states, the labels' shows (`0x002DF710` to `0x002DFABC`), the save icon, and the delete (`0x004C4218`) | hold A, B, X and Y at the start to delete all save data, asked twice | `startup_first_scene` with the four buttons held: each path in the table of answers, the archive compared; the two Preparing states with the status word set |
 
 **Pieces 1 and 2 are all a normal start needs**, whatever state the save is in, but for two small functions of piece 4,
-`0x0023248C` and `0x004B98C8` (216 bytes), which the hidden window runs from calc 137 on. Pieces 3 to 5 matter only with
+`0x0023248C` and `0x004B98C8` (216 bytes), which the hidden window runs from calc 137 on. They are ported with piece 2. Pieces 3 to 5 matter only with
 the four buttons held (and to later message boxes, if they use this window: not checked).
 
 ### What it needs from other stories
@@ -191,10 +191,13 @@ The runs reached these too. They are left out above, and the scene does not run 
 | a message found by its label (`0x005826A4`) and the text searcher (`0x00167E48`) | 10, 1,836 ran; 2, 160 read | ported on ALBW-289 (docs/messages.md, docs/text.md). The scene's messages and the StreetPass object use the first directly |
 | the rest of how layouts step each frame | 25, 5,316 ran; 2, 140 read | ALBW-302 |
 | the rest of how text is drawn | 9, 3,252 ran; 3, 472 read | ALBW-297 |
-| layout functions no list names | 9, 1,300 ran; 3, 1,412 read | none yet: `0x002325F8`, `0x003FF904`, `0x00401160`, `0x00401E14`, `0x00402110`, `0x0040449C`, `0x00405024`, `0x004371D8`, `0x005036A0`, `0x0051E5AC`, `0x0053AB58`, `0x0056921C`. Built or drawn by this window's layout; ask the layout stories |
+| layout functions no list names | 9, 1,300 ran; 3, 1,412 read | none yet: `0x002325F8`, `0x00401160`, `0x00401E14`, `0x00402110`, `0x00405024`, `0x004371D8`, `0x005036A0`, `0x0051E5AC`, `0x0053AB58`, `0x0056921C`. Built or drawn by this window's layout; ask the layout stories |
 | music for the next scene (`0x004EB6BC`) and the buttons' sounds (`0x00587BE0`) | read under the stand-ins: 36 functions, 5,348 bytes with both | ported on ALBW-324 (docs/sound.md, "A scene change", "The buttons' sounds"): the game's own part is 12 functions, 2,044 bytes |
 | getting an applet ready (`0x00108CDC`) | read under the stand-in: 10, 1,196 | a platform call: ours leaves it out, a PC having no applets (docs/fixes.md) |
 | three partial rows of the task system (`0x00490A18`, `0x0049FB60`, `0x0049FBC4`) | 356 bytes | partial in docs/ported.tsv |
+
+And one the runs here missed: when the scene formats the archive with a StreetPass object made, as its prepare always
+has, Save then opens, empties and closes the StreetPass box (`0x00152220`, from `0x0025C2E8`). It is not ported and has no story.
 
 Also left out: the C runtime (`0x00100118`, `0x0010E74C` and the like), the menus' input step `0x00520B48` (ALBW-278's
 K3), and the state machines' optional log (`0x0010BEB4` and what it calls), which needs an object at the machine's +0x10

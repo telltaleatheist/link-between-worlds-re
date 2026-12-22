@@ -88,6 +88,37 @@ void LayoutHolder::load(const sead::SafeString& name_, nw::lyt::TextSearcher* se
     }
 }
 
+namespace {
+
+// 0x0040449C: the part of `layout` named `name` (24 characters at most), null when none.
+nw::lyt::Parts* findParts(const nw::lyt::Layout* layout, const char* name) {
+    if (!layout)   // FIX (A)
+        originalFaults(0x004044A0, "a part looked for in no layout");
+    for (nw::lyt::ListLink* l = layout->partsPanes.prev; l != &layout->partsPanes; l = l->prev) {
+        nw::lyt::Parts* const part = static_cast<nw::lyt::ItemLink<nw::lyt::Parts>*>(l)->owner;
+        if (std::strncmp(name, part->name, 0x18) == 0)
+            return part;
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+// 0x00168100. FIX (A): with no such part, the original reads its layout through null.
+void LayoutHolder::attach(LayoutHolder* parent_, const sead::SafeString& part) {
+    parent = parent_;
+    if (!parent)
+        originalFaults(0x0016812C, "a part's layout taken from no holder");
+    const nw::lyt::Parts* const pane = findParts(parent->layout, part.cstr());
+    flags &= ~4;
+    if (!pane)
+        originalFaults(0x00168148, "a part a layout does not have");
+    layout = static_cast<nw::lyt::GameLayout*>(pane->layout);   // slot +0x40 makes no other
+    if (!layout)
+        originalFaults(0x00168154, "a part that holds no layout");
+    name.copy(sead::SafeString(layout->name.text(0, 0x0016817C)));
+}
+
 // 0x0016773C: the array from 0x0010CEE0 with no heap, at 4, made by 0x00100118 with 0x00168204. FIX (A): with no room,
 // the original clears the transforms through null.
 void LayoutHolder::allocAnims(int32_t n) {
@@ -293,6 +324,16 @@ void LayoutPlay::play(float speed) {
     }
 }
 
+// 0x002313DC
+void LayoutPlay::holdAtStart() {
+    if (!layout || index < 0)
+        return;
+    layout->play(index, 0.0f, 0.0f);
+    LayoutAnim& a = layout->at(index, 0x0023142C);
+    a.frame = 0.0f;
+    transformOf(a, 0x00231434).frame = 0.0f;
+}
+
 // 0x00231524
 void LayoutPlay::holdAtEnd() {
     if (!layout || index < 0)
@@ -391,6 +432,13 @@ void UiNode232540::update() {
         a.ptrs[a.ptrNum++] = m1C;
 }
 
+// 0x0023248C
+void UiNode232540::draw(UiTextDrawer& drawer, Object70B800Matrices& info) {
+    if (!m1C || (m18 & 0x14) || m1C->m10 || !m1C->layout)
+        return;
+    gUiCommands = drawer.draw(gUiCommands, m1C->layout, info);   // slot +0x24
+}
+
 // 0x00232478
 void UiNode232540::startIn() { m18 = (m18 & ~4u) | 0x20; }
 
@@ -465,6 +513,51 @@ void UiNode4B9A10::update() {
     for (sead::ListNode* l = m48.front(); l != m48.end(); l = l->next)
         childOf(l)->update();   // slot +0x08
     UiNode232540::update();
+}
+
+// 0x004B98C8
+void UiNode4B9A10::draw(UiTextDrawer& drawer, Object70B800Matrices& info) {
+    UiNode232540::draw(drawer, info);
+    for (sead::ListNode* l = m48.front(); l != m48.end(); l = l->next)
+        if (childOf(l)->m18 & 2)
+            childOf(l)->draw(drawer, info);   // slot +0x10
+}
+
+// 0x004B948C. FIX (A): with no node, the original writes its +0x10 through null.
+void UiNode4B9A10::addChild(UiNode* node) {
+    if (!node)
+        originalFaults(0x004B9498, "a node that was never made put under another");
+    node->m10 = this;
+    m48.pushBack(&node->link);
+    if (UiInput* const i = node->input) {
+        if (i->level < 0)
+            i->level = int8_t(m58.count);
+        m58.pushBack(&i->link);
+        m58.sort([](const sead::ListNode* a, const sead::ListNode* b) -> int {   // 0x002C0028
+            const int8_t x = static_cast<const sead::TListNode<UiInput>*>(a)->data->level;
+            const int8_t y = static_cast<const sead::TListNode<UiInput>*>(b)->data->level;
+            return x > y ? 1 : x < y ? -1 : 0;
+        });
+    }
+    m48.sort([](const sead::ListNode* a, const sead::ListNode* b) -> int {   // 0x0060B5D4
+        return int(static_cast<const UiNodeLink*>(b)->owner->m0F) - int(static_cast<const UiNodeLink*>(a)->owner->m0F);
+    });
+}
+
+// 0x002C00D4. FIX (A): with a layout that has no root pane, the original reads it through null.
+void UiInput::setUp(UiNode* node_, LayoutHolder* layout) {
+    node = node_;
+    if (!layout)
+        return;
+    if (!layout->layout || !layout->layout->rootPane)
+        originalFaults(layout->layout ? 0x003FD6F4 : 0x002C00EC, "a node's input object over an empty layout");
+    for (nw::lyt::Pane* p = nextPane(layout->layout->rootPane); p; p = nextPane(p)) {
+        if (nw::lyt::isDerivedFrom(p->typeInfo3ds(), 0x00714C6C) && !pane) {   // the bounding box's
+            pane = p;
+            flags |= 0x40;
+            return;
+        }
+    }
 }
 
 // 0x004B99AC (0x0012C7F8 is the same code): the visible nodes under it, then itself.
@@ -788,6 +881,8 @@ void WipeNode::centerOnLink() {
     depth = at[2];
     onLink = 1;
 }
+
+void WipeNode::draw(UiTextDrawer&, Object70B800Matrices&) { notPorted(0x00462B00); }
 
 // 0x004B9958. FIX (A): with no singleton, or no node (there was no room), the original goes through null.
 void registerNode(UiNode4B9A10* node, uint32_t order) {

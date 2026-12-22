@@ -311,6 +311,7 @@ COMMAND_CURSOR = 0x00715480   # what 0x0041F7CC gives and 0x0041F7DC sets
 PICTURE_VTABLE, WINDOW_VTABLE, PART_VTABLE = 0x006F00EC, 0x006F0090, 0x006D77FC
 ALONE_COMMANDS = 0x1000   # the same for 'rldrawer'
 TEXT_COMMANDS = 0x4000   # the same for 'rtdraw'
+WINDOW_COMMANDS = 0x18000   # the bytes 'rzwdraw' gives a window's commands
 DRAW_COMMANDS = 0x8000   # the bytes 'rldraw' gives a layout's commands
 GAME_UI, MAKE_GAME_UI, SET_UP_GAME_UI = 0x0070B800, 0x0012DF9C, 0x0012D18C
 # 0x0012D18C's static initializers: the cameras' angle (0x0070B808), the two layouts' names (0x00713BA0, 0x007135E0) and
@@ -981,6 +982,50 @@ class RenderOps:
             elif kind == PART_VTABLE and 7 <= change <= 10:
                 o.o.write(p + (0xC0 if change in (7, 9) else 0xC1), b'\x01')
 
+    def draw_window(self, w, words):
+        """startup_first.py's 'rzwdraw': the window's own slot +0x10 between the drawer's begin and end, as 'rldraw'."""
+        o = self.orig
+        ui, holder = o.u32(GAME_UI), o.u32(w + 0x1C)
+        lay = o.u32(holder)
+        drawer, info = ui + 0x20, ui + 0x6B4
+        kids, n = [], o.u32(w + 0x4C)
+        while n != w + 0x48:
+            kids.append(n - 4)
+            n = o.u32(n + 4)
+        for m in (m for p in self._panes(lay) for m in self._materials(p)):   # render_ops.cpp's clearKinds
+            if not o.o.read(m + 0x9E, 1)[0] & 4:
+                o.o.write(m + 0x6A, b'\0\0')
+
+        def slot(obj, at, args):
+            return o.call(o.u32(o.u32(obj) + at), [obj] + args, budget=PREPARE_BUDGET)
+
+        def draw():
+            buf = o.call(0x0010BA78, [WINDOW_COMMANDS])
+            o.o.write(buf, b'\0' * WINDOW_COMMANDS)
+            o.o.write(drawer + 0x88, b'\0' * 0x570)
+            o.o.write(drawer + 0x62C, b'\0' * 8)
+            slot(lay, 0x30, [info, 1])
+            o.call(0x001150B0, [info, ui + 0x179C])
+            o.put(COMMAND_CURSOR, slot(drawer, 0x20, [buf, info, 0]))
+            kept = [(a, o.u32(a)) for a in [w + 0x18, holder + 0x10, holder, w + 0x1C] + [k + 0x18 for k in kids]]
+            o.put(w + 0x18, words[0])
+            for k in kids:
+                o.put(k + 0x18, words[1])
+            o.put(holder + 0x10, words[2])
+            if len(words) > 3:
+                o.put(holder if words[3] == 1 else w + 0x1C, 0)
+            slot(w, 0x10, [drawer, info])
+            for a, v in kept:
+                o.put(a, v)
+            return o.call(0x00403F18, [drawer, o.u32(COMMAND_CURSOR), info, 0]) - buf
+        cursor = o.u32(COMMAND_CURSOR)
+        try:
+            got, made = self._in_heap(draw)
+        finally:
+            o.put(COMMAND_CURSOR, cursor)
+        o.bl = block_compare.blocks_line(o.o, self.watch, made)
+        return '%x' % got + self._drawing_state(ui, lay, made), [], False
+
     def _drawing_state(self, ui, lay, made):
         """render_ops.cpp's drawingState, read from the original's memory; and every byte the draw wrote in the task's heap
         is in what it covers or in the blocks `made`."""
@@ -1026,6 +1071,13 @@ class RenderOps:
             if any(a <= i < a + n for a, n in used):
                 raise AssertionError('rldraw: the original wrote %08x, which the state does not cover' % i)
         return out
+
+    def run_inits(self):
+        """The static initializers a layout's set-up reads (SET_UP_INITS), run the first time, as the 3DS runs them before main."""
+        if not self.set_up_inits:
+            for a in SET_UP_INITS:
+                self.orig.call(a, [])
+            self.set_up_inits = True
 
     def _in_heap(self, call):
         """`call` with the task's heap current; the blocks it made, the written bytes marked (the watch cleared)."""
@@ -2037,10 +2089,7 @@ class RenderOps:
             # (as 'rgui'): its address; every block made
             # with - for the animation, none is; with s, a text searcher that gives no text ('bx lr' for its slot +8)
             name, anim = bytes.fromhex(words[0]), None if words[1] == '-' else bytes.fromhex(words[1])
-            if not self.set_up_inits:   # the pane kinds' type information the load walks
-                for a in SET_UP_INITS:
-                    o.call(a, [])
-                self.set_up_inits = True
+            self.run_inits()
             o.o.write(ENV_NAME, struct.pack('<II', 0x006F5988, ENV_NAME + 8) + name + b'\0')
             o.o.write(ENV_NAME + 0x80, struct.pack('<II', 0x006F5988, ENV_NAME + 0x88) + (anim or b'') + b'\0')
             searcher = 0
@@ -2066,19 +2115,14 @@ class RenderOps:
             o.bl = block_compare.blocks_line(o.o, self.watch, made)
             return '%x' % got, [], False
         if kind == 'rtypes':
-            if not self.set_up_inits:
-                for a in SET_UP_INITS:
-                    o.call(a, [])
-                self.set_up_inits = True
+            self.run_inits()
             return ','.join('%x' % o.u32(a) for a in PANE_TYPES), [], False
         if kind == 'rgui':
             if words and int(words[0], 16):
                 o.call(0x003E2134, [])
             set_up = len(words) > 1 and int(words[1], 16)
-            if set_up and not self.set_up_inits:   # the static initializers the set-up reads
-                for a in SET_UP_INITS:
-                    o.call(a, [])
-                self.set_up_inits = True
+            if set_up:
+                self.run_inits()
             had, localize = o.u32(GAME_UI), o.u32(LOCALIZE_GUARD)
             guards = [o.u32(g) for g, _ in IDENTITIES]
 

@@ -24,6 +24,7 @@ class Heap;
 namespace nw {
 namespace lyt {
 class Layout;
+class Pane;
 }
 }
 
@@ -77,6 +78,7 @@ struct PtrArrayBuffer {
 class ScreenCapture;
 struct UiNode;
 struct UiNode4B9A10;
+struct UiInput;
 
 // A node is hidden, coming in, going back out the way it came, shown or going out; each has a slot that starts it, and one
 // asked each frame (whether it has ended, for the three that end).
@@ -84,6 +86,9 @@ struct UiNodeLink : sead::ListNode {
     explicit UiNodeLink(UiNode* owner_) : owner(owner_) {}
     UiNode* owner;   // ours: the node it is in
 };
+// Where the interface's drawing writes its next GPU commands (0x00715480, through 0x0041F7CC and 0x0041F7DC).
+extern uint32_t* gUiCommands;
+
 // The base of every node (0x1C bytes; 0x0012C9C4, vtable 0x006C62EC).
 struct UiNode {
     enum State : int8_t { kHidden = 0, kIn = 1, kBack = 2, kShown = 3, kOut = 4 };
@@ -95,6 +100,8 @@ struct UiNode {
 
     virtual void update() {}                     // slot +0x08 (0x0012C6A0)
     virtual void step();                         // slot +0x0C (0x0012C85C)
+    // slot +0x10 (0x0012C7F4): its layout drawn by `drawer` with `info`
+    virtual void draw(UiTextDrawer&, Object70B800Matrices&) {}
     virtual void startIn() {}                    // slot +0x14 (0x0012C6B4)
     virtual bool inEnded() { return true; }      // slot +0x18 (0x0012C6A8)
     virtual void startBack() {}                  // slot +0x1C (0x0012C7F0)
@@ -113,21 +120,44 @@ struct UiNode {
     int8_t state = 0, next = 0;               // +0x0D
     uint8_t m0F = 0x80;                       // +0x0F
     UiNode4B9A10* m10 = nullptr;              // +0x10: the object itself, once 0x004B9A10 has run
-    uint32_t m14 = 0;                         // +0x14
+    UiInput* input = nullptr;                 // +0x14: null for a node that takes none
     // 0x0012C718: sent out, or back the way it came when it is not shown yet (or is not to stay shown).
     void leave() { next = state == kShown && next == kShown ? kOut : kBack; }
 
-    uint32_t m18 = 3;                         // +0x18: flags: 8 its layout not stepped, 0x40 stepped while paused
+    // +0x18: flags: 1 always stepped, 2 always drawn, 4 not drawn, 8 its layout not stepped, 0x10 its layout is a part of
+    // another's, 0x40 stepped while paused
+    uint32_t m18 = 3;
 };
 
 // 0x00232540 (vtable 0x006D3B3C): +0x1C cleared and flag 4 set.
 struct UiNode232540 : UiNode {
     UiNode232540();
     void update() override;    // 0x00232384: its layout's animations, and the layout listed when it has moved
+    void draw(UiTextDrawer& drawer, Object70B800Matrices& info) override;   // 0x0023248C: not a part of another's layout
     void startIn() override;   // 0x00232478
     void startShown() override;   // 0x00232468
     void hide() override;      // 0x0023251C
     LayoutHolder* m1C = nullptr;   // +0x1C: the node's layout, for the nodes that have one
+};
+
+// What a node takes input with (0x20 bytes; 0x002C0294). Its use is not ported; the names are read from how it is set up.
+struct UiInput {
+    static constexpr uint32_t k3dsSize = 0x20;
+    UiInput() = default;   // 0x002C0294
+    UiInput(const UiInput&) = delete;
+    UiInput& operator=(const UiInput&) = delete;
+    // 0x002C00D4: its node set, and the first bounding box under `layout`'s root (nothing with no layout) taken when it has
+    // none, flag 0x40 then set.
+    void setUp(UiNode* node_, LayoutHolder* layout);
+
+    UiNode* node = nullptr;                   // +0x00
+    nw::lyt::Pane* pane = nullptr;            // +0x04
+    uint32_t m08 = 0;                         // +0x08
+    uint32_t buttons = 0;                     // +0x0C: a mask
+    uint32_t m10 = 0;                         // +0x10
+    int8_t level = -1;                        // +0x14
+    uint16_t flags = 0;                       // +0x16
+    sead::TListNode<UiInput> link{this};      // +0x18: in the list of the node its node is under
 };
 
 // How a node plays one of a layout's animations (0xC bytes).
@@ -135,6 +165,7 @@ struct LayoutPlay {
     enum Mode : int16_t { Forward = 0, AtStart = 1, Backward = 2, AtEnd = 3, FromFrame = 4 };
 
     void play(float speed);   // 0x002317C0: as `mode` says; nothing with no layout or an index below 0, or another mode
+    void holdAtStart();       // 0x002313DC
     void holdAtEnd();         // 0x00231524
     void stop();              // 0x00231448
     bool ended() const;       // 0x00532BA0: not looping and at its last frame (its first, played backward); true with none
@@ -167,10 +198,14 @@ struct UiNode4B9A10 : UiNode1B6E04 {
     UiNode4B9A10(uint8_t m70_, uint32_t address3ds);
     void update() override;   // 0x004B9288
     void step() override;     // 0x004B99AC
+    void draw(UiTextDrawer& drawer, Object70B800Matrices& info) override;   // 0x004B98C8: its own, then the nodes' under it
+    // 0x004B948C: `node` put under this one, sorted by +0x0F, highest first; its input object, when it has one, in the list of
+    // them, sorted by level, a level below 0 made the count of those before it.
+    void addChild(UiNode* node);
 
     sead::IDisposer disposer;                 // +0x38 (0x0010DA7C with no heap and option 3)
     sead::OffsetList m48;                     // +0x48: its offset 4
-    sead::OffsetList m58;                     // +0x58: its offset 0x18
+    sead::OffsetList m58;                     // +0x58: its offset 0x18: their input objects
     uint32_t m68 = 2, m6C = 0;                // +0x68
     uint8_t m70;                              // +0x70
 };
@@ -180,6 +215,7 @@ struct CaptureNode : UiNode4B9A10 {
     static constexpr uint32_t k3dsSize = 0x90;
     explicit CaptureNode(uint32_t address3ds);
     void update() override {}       // 0x0026DE94
+    void draw(UiTextDrawer&, Object70B800Matrices&) override {}   // 0x0026E088
     void step() override;           // 0x0026E08C: the base's 0x0012C85C, then its capture's state
     void startIn() override;        // 0x0026DF10
     bool inEnded() override;        // 0x0026DE98

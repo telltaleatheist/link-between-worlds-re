@@ -45,6 +45,8 @@ public:
     // layout singleton's ring of archives (with `searcher`, or an object of the caller's stack when null), then each text
     // box and picture under its root looked at in turn.
     void load(const sead::SafeString& name_, nw::lyt::TextSearcher* searcher);
+    // 0x00168100: over the layout of `parent_`'s part named `part`, `parent_` kept; the layout's own name kept.
+    void attach(LayoutHolder* parent_, const sead::SafeString& part);
     // 0x0016773C: room for `n` animations from the current heap (none for 0 or less), each one's transform cleared.
     void allocAnims(int32_t n);
     // 0x00166C20: animation `index` (the first for one past the count) read from "<name>_<anim>.bflan", a transform made
@@ -152,6 +154,7 @@ struct FaderLoadIconNode : UiNode4B9A10 {
 struct WipeNode : UiNode4B9A10 {
     static constexpr uint32_t k3dsSize = 0x98;
     explicit WipeNode(uint32_t address3ds);
+    void draw(UiTextDrawer& drawer, Object70B800Matrices& info) override;   // 0x00462B00, not ported
     void startIn() override;      // 0x004626DC
     bool inEnded() override;      // 0x00462590
     void startShown() override;   // 0x004626B4

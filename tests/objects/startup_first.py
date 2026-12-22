@@ -10,7 +10,8 @@ tests/objects/first_ops.h has ours.
                      manager, e28 its current scene (the one 'rscene' made), s16 and s17 those of the singleton at
                      0x00712588, r10c the first root task's +0x10C, tbc, t30, t60 and t61 the scene's, save the save data
                      made (0x004C3914), 9c0 its status, input the game's input made (0x0019AB64), hold the fourth wrapper's held buttons, i670 the input's +0x670, o60 and
-                     o61 the object at 0x00709DF8, made up, with that byte set; cec a b: the SDK's two flags
+                     o61 the object at 0x00709DF8, made up, with that byte set, and room its room's kind; cec a b: the SDK's two flags
+  'rzattach p'       its slot +0x3C, the root task made its parent first when p is 1: its node and the trees'
   'rzslot s'         the scene's slot at vtable offset s, the task's heap current
   'rzexec i'         its machine's per-frame handler of state i; 'rzto i': its machine to state i (0x0066777C)
   'rzstate'          nothing called
@@ -28,6 +29,29 @@ tests/objects/first_ops.h has ours.
                      on its VRAM slots; a n: slot n given resources, a sub heap and an archive heap to forget; v b n: n bytes
                      taken from bank b's current region
   'rzstreet'         0x0029FAB4 with no heap given: the blocks made and its two words
+  'rzwin'            the messages' window as the scene makes it (0x002DF790 with no heap given, then 0x004B9930): every block
+                     made and the two words; 'rzwin k': a window of kind k by its constructor (0x00488234)
+  'rzplace w'        0x00487AFC on that window: where its text's pane hangs then
+  'rzwex m k i'      a handler of one of that window's machines (w its own, B its base's, b its first button's): k 0 to 2 the
+                     enter, frame and exit handler of state i, from its table; 'rzwto m a b': machine B or b, in state a,
+                     changed to b (0x0066C748, 0x0066C19C)
+  'rzwslot n s'      the slot at vtable offset s of the window (w), its icon (i) or its first button (b)
+  'rzwhold i'        0x002313DC for animation i of the window's layout (- for no layout), each of its animations at frame 1
+                     and more before: its animations' frames
+  'rzwchild l p h [n]'   one more icon made and put under the window (0x004B948C), its input's level l first (- for no input), of
+                     the part p, from the window's layout (h w), its first button's (b), which has no parts, or
+                     with h B under the last 'rzwbase', from its layout; its layout's own name n
+                     characters long in the file while it is made; its holder's copy of the name first
+  'rzwbase [name]'   the window without its buttons by its own constructor (0x00441330), with no icon: every block made;
+                     '# n' for a name of n L's. At a stop, its copy of the name too
+  'rzwinput n'       0x002C00D4 on a new input object: with no layout (n 0), a layout with no root (1), the first button's twice
+                     (2), and the window's own with its root's children not counted (3): the pane found and the flags
+  'rzwpart [n]'      the arrow's holder attached again (0x00168100) with every bit of its flags set, its layout's name n L's when
+                     given: its copy of the name, its flags; and the
+                     window's pane taken from its parent (0x003FF904), its parent and the old one's count, and put back
+  'rzwtext b i'      0x0017A520 with b bytes, i 1 for an inner one: every block made
+  'rzwdraw w c l'    the window's slot +0x10 as 'rldraw' draws a layout, its flags (+0x18) w, its children's c, its
+                     layout's +0x10 l and, with a fourth word, no layout in its holder (1) or no holder (2)
   'rztext w u...'    a default Shadow Link's name (w 0, 0x003706B0) or comment (1, 0x00370608) set to units u (n in the high half:
                      n of them)
   'rzbox d'          the SDK's message box made (0x003D0ECC), deferred when d is 1
@@ -35,6 +59,7 @@ tests/objects/first_ops.h has ours.
 
 The scene's ops answer with state(); a stop leaves its name and the state it was reached with.
 """
+import contextlib
 import struct
 
 import arm_original
@@ -43,12 +68,14 @@ import startup_fade
 import startup_scene
 
 OPS = ('rzinit', 'rzframe', 'rzput', 'rzslot', 'rzexec', 'rzto', 'rzstate', 'rznext', 'rzask', 'rzfrom', 'rzsame', 'rzone', 'rzkind', 'rzself', 'rzeff', 'rzfind',
-       'rzown', 'rzroot', 'rzstreet', 'rztext', 'rzbox', 'rzrel')
+       'rzown', 'rzroot', 'rzstreet', 'rztext', 'rzbox', 'rzrel', 'rzwin', 'rzplace', 'rzwex', 'rzwto', 'rzwslot', 'rzwhold',
+       'rzwchild', 'rzwtext', 'rzwdraw', 'rzwbase', 'rzwinput', 'rzwpart', 'rzattach')
 SCENES = (0x00688340, 0x00688308, 0x00688378, 0x00688254, 0x00688458, 0x0068821C)
 AT = arm_original.HEAP + 0x6F800   # the made-up object (0x80 bytes), an argument (0x80), two classes, a box, texts
 OBJECT, ARG, CLASS_A, CLASS_B, LINK, TEXT = AT, AT + 0x80, AT + 0x100, AT + 0x110, AT + 0x120, AT + 0x180
 BOX = arm_original.HEAP + 0x6E800
 ENGINE, SMALL, SAVE, INPUT, FRAMEWORK = 0x00712468, 0x00712588, 0x00711DE8, 0x007124F0, 0x00714FA8
+PUSH_BACK_CHILD = 0x0049FBC4
 OBJECT_PTR, FADERS, ROOT, ALLOCATOR, STREET = 0x00709DF8, 0x00712450, 0x00712538, 0x0070BB50, 0x00709EC0
 AFTER, SCENE_VTABLE, APPLETS = 0x0049D8E0, 0x006E5B40, 0x00102A2C
 MAKE_INPUT, TEXTS_INIT = 0x0019AB64, 0x005FCDF8
@@ -58,12 +85,20 @@ MAKE_STREET, SET_NAME, SET_COMMENT, MAKE_BOX, RELEASE = 0x0029FAB4, 0x003706B0, 
 ROOT_OPS = {'o': 0x001E0C5C, 'c': 0x001E0F00, 'x': 0x001E0EF8, 's': 0x001E1750, 'p': 0x001339A4, 'q': 0x00133C7C}
 CURRENT, EFFECTS, RENDER = 0x0010983C, 0x0070A518, 0x00712F70
 CEC_FLAGS, CEC_OWN = (0x00714928, 0x0071589C), 0x00714933
+MESSAGE, MAKE_MESSAGE, MAKE_MESSAGE_WINDOW, MAKE_WINDOW = 0x00714248, 0x002DF790, 0x004B9930, 0x00488234
+CHANGE_BUTTON, CHANGE_BASE, HOLD, MAKE_ICON = 0x0066C19C, 0x0066C748, 0x002313DC, 0x00254EFC
+ATTACH, REMOVE_CHILD, APPEND_CHILD = 0x00168100, 0x003FF904, 0x003FF898
+MAKE_BASE, MAKE_INPUT_OBJECT, SET_UP_INPUT = 0x00441330, 0x002C0294, 0x002C00D4
+MAKE_TEXT, ADD_CHILD, ANIM_FRAME = 0x0017A520, 0x004B948C, 0x10   # the frame in an animation's transform
+PLACE_TEXT, FIND_PANE, NEW, SAFE_STRING, TEXT_BOX = 0x00487AFC, 0x005229AC, 0x0010BAB4, 0x006F5988, 0x00405AE0
 BUDGET = 200_000_000
+LONG_TEXT = arm_original.HEAP + 0x10000   # up to 0x40002 bytes, put back after
 
 
 class FirstOps:
     def __init__(self, render):
         self.r, self.o = render, render.orig
+        self.window = self.base = 0   # the last 'rzwin' and 'rzwbase'
 
     def install(self):
         """0x00102A2C (the console told whether the program can be suspended) answered at once: ours has no applets
@@ -136,6 +171,187 @@ class FirstOps:
         g = u(ALLOCATOR)
         return out + ';%x,%x' % (u(g + 0x20), u(g + 0x24))
 
+    def _window_made(self, make):
+        """`make` in the task's heap, the blocks it made; and past each text box's empty text zeros, as ours has: the
+        original's buffer has the code after 0x001680F8 there for a box filled later (FIX (A), app_text_searcher.cpp)."""
+        from unicorn import UC_HOOK_CODE
+        o, u, boxes = self.o, self.o.u32, []
+        hook = o.uc.hook_add(UC_HOOK_CODE, lambda uc, pc, size, user: boxes.append(o.reg(0)), None, TEXT_BOX, TEXT_BOX)
+        try:
+            got, made = self.r._in_heap(make)
+        finally:
+            o.uc.hook_del(hook)
+        for box in boxes:
+            if self.b(box + 0x99) == 0x40 and u(box + 0xA4):
+                o.o.write(u(box + 0xA4) + 2, bytes(2 * self.h(box + 0xCC) - 2))
+        return got, made
+
+    def _text(self, string):
+        """A FixedSafeString's text."""
+        return self.o.o.read(self.o.u32(string + 4), 0x40).split(b'\0')[0].decode()
+
+    @contextlib.contextmanager
+    def _long(self, at, n):
+        """The pointer at `at` to a text of n L's, for as long as this lasts; nothing with n 0."""
+        o = self.o
+        if not n:
+            yield
+            return
+        pointer, kept = o.u32(at), o.o.read(LONG_TEXT, n + 1)
+        o.o.write(LONG_TEXT, b'L' * n + b'\0')
+        o.put(at, LONG_TEXT)
+        try:
+            yield
+        finally:
+            o.put(at, pointer)
+            o.o.write(LONG_TEXT, kept)
+
+    def _window_op(self, what, words):
+        o, u, b, w = self.o, self.o.u32, self.b, self.window
+        x = lambda i: int(words[i], 16)
+        if what in ('ex', 'to'):
+            m, owner = {'w': (w + 0xE4, w), 'B': (w + 0x8C, w), 'b': (u(w + 0x13C) + 0x38, u(w + 0x13C))}[words[0]]
+            if what == 'ex':
+                call = lambda: o.call(u(u(m + 0x18 + 4 * x(1)) + 8 * x(2)), [owner, 0], budget=BUDGET)
+            else:
+                o.o.write(m + 4, bytes([x(1)]))
+                call = lambda: o.call(CHANGE_BASE if words[0] == 'B' else CHANGE_BUTTON, [m, x(2)], budget=BUDGET)
+                o.put(m + 0x10, m if words[3:] == ['l'] else 0)
+                if words[3:] == ['n']:
+                    enter = u(m + 0x18) + 8 * x(2)
+                    kept = o.o.read(enter, 8)
+                    o.o.write(enter, bytes(8))
+                    self._stopping(call)
+                    o.o.write(enter, kept)
+                    return '%x,%x,%x' % (u(m), b(m + 4), b(m + 5)), [], False
+            self._stopping(call)
+            return '%x,%x,%x' % (u(m), b(m + 4), b(m + 5)), [], False
+        if what == 'slot':
+            node = self.base if words[0] == 'B' else {'w': w, 'i': u(w + 0xDC), 'b': u(w + 0x13C)}[words[0]]
+            self._stopping(lambda: o.call(u(u(node) + x(1)), [node], budget=BUDGET))
+            return '-', [], False
+        if what == 'hold':
+            holder = u(w + 0x1C)
+            count, anims = u(holder + 8), u(holder + 0xC)
+            for i in range(count):
+                a = anims + 0x38 * i
+                o.o.write(a + 0x14, struct.pack('<f', i + 1))
+                o.o.write(u(a + 0x10) + ANIM_FRAME, struct.pack('<f', i + 1))
+            index = 0 if words[0] == '-' else x(0)
+            o.o.write(ARG, struct.pack('<HHfI', 0, index & 0xFFFF, 0.0, 0 if words[0] == '-' else holder))
+            o.call(HOLD, [ARG])
+            return ','.join('%x:%x' % (u(anims + 0x38 * i + 0x14), u(u(anims + 0x38 * i + 0x10) + ANIM_FRAME))
+                            for i in range(count)), [], False
+        if what == 'child':
+            w = self.base if words[2] == 'B' else w
+            def child():
+                o.o.write(TEXT, struct.pack('<2I', SAFE_STRING, TEXT + 8) + words[1].encode() + b'\0')
+                icon = o.call(NEW, [0x44])
+                o.call(MAKE_ICON, [icon, u((u(w + 0x13C) if words[2] == 'b' else w) + 0x1C), TEXT], budget=BUDGET)
+                if words[0] == '-':
+                    o.put(icon + 0x14, 0)
+                else:
+                    o.o.write(u(icon + 0x14) + 0x14, bytes([x(0)]))
+                o.call(ADD_CHILD, [w, icon])
+                return icon
+            long = int(words[3], 16) if len(words) > 3 else 0
+            at = u(u(u(u(w + 0xDC) + 0x1C)) + 0x20) if long else 0
+            kept = o.o.read(at, long + 1) if long else b''
+            if long:
+                o.o.write(at, b'L' * long + b'\0')
+            icon, _ = self.r._in_heap(child)
+            if long:
+                o.o.write(at, kept)
+            out = [o.o.read(u(u(icon + 0x1C) + 0x28), 0x40).split(b'\0')[0].decode()]
+            for head, off, level in ((w + 0x48, 4, 0xF), (w + 0x58, 0x18, 0x14)):
+                n, one = u(head + 4), []
+                while n != head:
+                    one.append('%x:%x' % (n - off, b(n - off + level)))
+                    n = u(n + 4)
+                out.append('%x,' % u(head + 8) + ','.join(one))
+            return '%x;' % icon + ';'.join(out), [], False
+        if what == 'base':
+            self.r.run_inits()
+            n = int(words[1], 16) if words[:1] == ['#'] else 0
+            texts = ('' if n else words[0] if words else 'Cm_MessageWindowSystemT', 'T_3lines_00', '')
+            for i, t in enumerate(texts):
+                o.o.write(TEXT + 8 * i, struct.pack('<2I', SAFE_STRING, TEXT + 0x20 + 0x60 * i))
+                o.o.write(TEXT + 0x20 + 0x60 * i, t.encode() + b'\0')
+            blocks = []
+
+            def base():
+                blocks.append(o.call(NEW, [0xE4]))
+                return o.call(MAKE_BASE, [blocks[0], TEXT, TEXT + 8, TEXT + 0x10], budget=BUDGET)
+            with self._long(TEXT + 4, n):
+                try:
+                    got, made = self._window_made(base)
+                except Exception as e:
+                    if type(e).__name__ == 'Fault':
+                        o.stop_line = ('%s;%s;%s' % (e, self.state(), self._text(blocks[0] + 0xB0)), '')
+                        o.call(CURRENT, [u(self.r.hm), self.r.heap])   # as ours is at its stop
+                    raise
+            o.bl = self.r._line(made, [])
+            self.base = got
+            return '%x' % got, [], False
+        if what == 'input':
+            holder = u((w if x(0) == 3 else u(w + 0x13C)) + 0x1C)
+
+            def setup():
+                i = o.call(MAKE_INPUT_OBJECT, [o.call(NEW, [0x20])])
+                root = u(u(holder) + 0x10)
+                children = u(root + 0x10)
+                if x(0) == 1:
+                    o.put(u(holder) + 0x10, 0)
+                if x(0) == 3:
+                    o.put(root + 0x10, 0)
+                for _ in range(1 + (x(0) == 2)):
+                    o.call(SET_UP_INPUT, [i, w, holder if x(0) else 0])
+                o.put(u(holder) + 0x10, root)
+                o.put(root + 0x10, children)
+                return i
+            i, _ = self.r._in_heap(setup)
+            return '%x,%x,%x' % (u(i), u(i + 4), self.h(i + 0x16)), [], False
+        if what == 'part':
+            holder = u(u(w + 0xDC) + 0x1C)
+            o.o.write(TEXT, struct.pack('<2I', SAFE_STRING, TEXT + 8) + b'L_ArrowIcon_00\0')
+            before = b(holder + 0x70)
+            o.o.write(holder + 0x70, b'\xff')
+            with self._long(u(holder) + 0x20, x(0) if words else 0):
+                o.call(ATTACH, [holder, u(w + 0x1C), TEXT])
+            name, flags = self._text(holder + 0x24), b(holder + 0x70)
+            o.o.write(holder + 0x70, bytes([before]))
+            o.o.write(TEXT, struct.pack('<2I', SAFE_STRING, TEXT + 8) + b'N_Window_00\0')
+            pane = o.call(FIND_PANE, [u(w + 0x1C), TEXT])
+            above = u(pane + 0xC)
+            o.call(REMOVE_CHILD, [above, pane])
+            got = u(pane + 0xC), u(above + 0x10)
+            o.call(APPEND_CHILD, [above, pane])
+            return name + ',%x,%x,%x' % ((flags,) + got), [], False
+        if what == 'text':
+            def text():
+                t = o.call(NEW, [0x78])
+                return o.call(MAKE_TEXT, [t, x(0), 0, x(1)])
+            got, made = self.r._in_heap(text)
+            o.bl = self.r._line(made, [])
+            return '%x' % got, [], False
+        assert what == 'draw'
+        return self.r.draw_window(w, [int(v, 16) for v in words])
+
+    def _window_pane(self):
+        o, u = self.o, self.o.u32
+        holder = u(self.window + 0x1C)
+
+        def pane(name):
+            o.o.write(TEXT, struct.pack('<2I', SAFE_STRING, TEXT + 8) + name + b'\0')
+            return o.call(FIND_PANE, [holder, TEXT])
+        name = lambda p: o.o.read(p + 0x80, 0x19).split(b'\0')[0].decode()
+        p = pane(b'N_Window_00')
+        out = name(u(p + 0xC)) if p and u(p + 0xC) else '-'
+        for n in (b'N_PosB_00', b'N_PosC_00', b'N_PosT_00'):
+            under = pane(n)
+            out += ',%x' % u(under + 0x10) if under else ',-'
+        return out + ';%x,%x,%x' % (self.b(self.window + 0x88), self.b(holder + 0x70), self.b(p + 0x44) if p else 0)
+
     def _put(self, words):
         o, u = self.o, self.o.u32
         what, v = words[0], int(words[1], 16)
@@ -172,6 +388,10 @@ class FirstOps:
             o.put(u(INPUT) + 0x5DC, v)
         elif what == 'i670':
             byte(u(INPUT) + 0x670)
+        elif what == 'room':
+            o.o.write(OBJECT, bytes(0x80))
+            byte(OBJECT + 0x18)
+            o.put(OBJECT_PTR, OBJECT)
         elif what in ('o60', 'o61'):
             o.o.write(OBJECT, bytes(0x80))
             byte(OBJECT + int(what[1:], 16))
@@ -246,6 +466,11 @@ class FirstOps:
                     o.stop_line = ('%s;%s' % (e, self.state()), '')
                 raise
             return ('%s;%x' % (self.state(), self.r.scene),) + none
+        if kind == 'rzattach':
+            if x(0):
+                o.call(PUSH_BACK_CHILD, [self.r.root_tasks[0] + 0x10, t + 0x10])
+            o.call(u(u(t) + 0x3C), [t])
+            return (self.r._node(t + 0x6C) + ';' + self.r._trees(),) + none
         if kind == 'rzput':
             return (self._put(words),) + none
         if kind == 'rzslot':
@@ -318,6 +543,26 @@ class FirstOps:
                 made = [(a, n) for a, n in made if a not in out]
             o.bl = self.r._line([] if had else made, [(STREET, 8)])
             return '%x' % got, [self.r.heap], False
+        if kind == 'rzwin':
+            self.r.run_inits()
+
+            def window():
+                if words:
+                    self.window = o.call(NEW, [0x154])
+                    o.call(MAKE_WINDOW, [self.window, x(0)], budget=BUDGET)
+                    return self.window
+                got = o.call(MAKE_MESSAGE, [0], budget=BUDGET)
+                o.call(MAKE_MESSAGE_WINDOW, [got], budget=BUDGET)
+                self.window = u(got + 0x14)
+                return got
+            got, made = self._window_made(window)
+            o.bl = self.r._line(made, [] if words else [(MESSAGE, 8)])
+            return '%x' % got + ('' if words else ',%x' % self.window), [self.r.heap], False
+        if kind == 'rzplace':
+            o.call(PLACE_TEXT, [self.window, x(0)])
+            return (self._window_pane(),) + none
+        if kind[:3] == 'rzw':
+            return self._window_op(kind[3:], words)
         if kind == 'rztext':
             text = b''.join(struct.pack('<H', int(w, 16) & 0xFFFF) * max(int(w, 16) >> 16, 1) for w in words[1:])
             o.o.write(TEXT, text + b'\0\0')

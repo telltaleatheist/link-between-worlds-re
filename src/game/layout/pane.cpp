@@ -202,6 +202,12 @@ void Pane::appendChild(Pane* child) {
     child->flags = uint8_t((child->flags & ~0x10) | 0x10);
 }
 
+// 0x003FF904
+void Pane::removeChild(Pane* child) {
+    ListLink::erase(&child->link, childCount);   // 0x00111EF0
+    child->parent = nullptr;
+}
+
 // 0x0040064C
 Pane* Parts::findPaneByNameChild(const char* name_, const char* nameEnd) {
     return sameName(name, name_, nameEnd, 0x0040065C) ? this : nullptr;

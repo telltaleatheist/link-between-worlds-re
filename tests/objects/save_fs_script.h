@@ -24,7 +24,7 @@ public:
     std::map<char, std::deque<uint32_t>> queue;
     uint32_t info[3] = {4, 1, 1};   // what the archive says it was formatted with: files, directories, duplicate data
 
-    // 'bfs', 'bfinfo', 'bfpoke', 'bfcrc' and 'bftrunc' (save_fs_script.py)
+    // 'bfs', 'bfinfo', 'bfpoke', 'bfcrc', 'bftrunc' and 'bfdel' (save_fs_script.py)
     void op(const std::string& kind, std::stringstream& words) {
         std::string path;
         if (kind == "bfs") {
@@ -41,6 +41,10 @@ public:
             return;
         }
         words >> path;
+        if (kind == "bfdel") {
+            files.erase(path);
+            return;
+        }
         std::vector<uint8_t>& f = files[path];
         uint32_t at = 0, n = 0;
         words >> std::hex >> at;

@@ -314,7 +314,7 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             c.u32(8, 0);
             image_used = true;
         }
-    } else if (op == "bsfill" || op == "bsput" || op == "bfs" || op == "bfinfo" || op == "bfpoke" || op == "bfcrc" || op == "bftrunc") {
+    } else if (op == "bsfill" || op == "bsput" || op == "bfs" || op == "bfinfo" || op == "bfpoke" || op == "bfcrc" || op == "bftrunc" || op == "bfdel") {
         albw::SaveData* s = albw::SaveData::sInstance;
         if (op == "bsfill" && s) {
             uint8_t* b = saveBytes(*s);

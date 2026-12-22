@@ -35,6 +35,8 @@ which this does not start.
 - It is one of three managers that share a base (`0x0019CE50`): this one is the file select's, the others are the one in play
   (`0x004C78E4`, at `0x00709F30`) and the staff roll's (`0x002615BC`, at `0x0070A1A8`). `0x004F042C` gives the one there is
   (docs/stages.md, "The place behind the file select").
+- After Save formats the archive (docs/saves.md, state 1), the box is opened, emptied and closed and the receiver's counts
+  at +0x8E4 to +0x91C cleared (`0x00152220`, not ported): shadows received go with the saves.
 - What "Cross" does (`0x00297974`), and the destructors, are not ported.
 
 ### How a received Shadow Link reaches the game

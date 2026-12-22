@@ -34,6 +34,14 @@ struct ListLink {
         link->next->prev = link;
         count += 1;
     }
+    // 0x00111EF0: `link` taken out, `count` one less.
+    static void erase(ListLink* link, uint32_t& count) {
+        link->prev->next = link->next;
+        link->next->prev = link->prev;
+        count -= 1;
+        link->prev = nullptr;
+        link->next = nullptr;
+    }
     ListLink* prev;   // +0x00
     ListLink* next;   // +0x04
 };

@@ -2946,7 +2946,7 @@ address	status	ported_where	reaching_tests	story	note
 00493250	full	src/game/sead/resource_mgr.cpp sead::DirectResource::DirectResource	startup_boot	ALBW-136	
 0049338C	full	src/game/sead/resource_mgr.cpp sead::DirectResource (its destructor is Resource's)	startup_boot	ALBW-136	named only by a vtable word: not run; preserved
 0049B570	full	src/game/sead/safe_string.cpp sead::splitExtension	startup_boot	ALBW-136	its only caller, 0x0048BBA8, is in the branch with no buffer: tested alone
-0049F76C	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::setM28 (the task given back, inlined)	startup_boot	ALBW-136	the render task's slot +0x44 (0x0048FDA4) is not ported
+0049F76C	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::setM28 (the task given back, inlined)	startup_boot	ALBW-136	the render task's slot +0x44 is 0x0048FDA4
 00688938	full	src/game/app/engine_singleton.h albw::EngineListener::~EngineListener (second listener)	startup_boot	ALBW-136	
 00688A00	full	src/game/app/engine_singleton.h albw::EngineListener::~EngineListener (first listener)	startup_boot	ALBW-136	the first listener registered is not run: nothing in this story registers it
 0068950C	full	src/game/sead/resource_mgr.h sead::ArchiveResourceFactory (its destructor is ResourceFactory's)	startup_boot	ALBW-136	named only by a vtable word: not run; preserved
@@ -3048,7 +3048,7 @@ address	status	ported_where	reaching_tests	story	note
 00111610	full	src/game/sound/sound_ranges.cpp drawRange28	sound_ranges	ALBW-133	decompiled by hand from the machine code; against the original in Unicorn
 00111764	full	src/game/sound/sound_ranges.cpp drawRange20	sound_ranges	ALBW-133	decompiled by hand from the machine code; against the original in Unicorn
 001118F8	full	src/game/sound/sound_ranges.cpp drawRange38	sound_ranges	ALBW-133	decompiled by hand from the machine code; against the original in Unicorn
-0025C280	full	src/game/app/save_thread.cpp albw::SaveThread::work, formatState	startup_save_thread	ALBW-162	decompiled by hand from the machine code; against the original in Unicorn: Save's work run by the kernel model while main sleeps, its file calls answered alike on both sides by the tests' archive and compared in order with their arguments, the save data from +0x9B8 and the random state compared whole after each step; every state, and the format failing once then passing; the tail call 0x00152218 (a load nobody takes) and states past 6 are not run (unreachable: waived in the test with the reason)
+0025C280	partial	src/game/app/save_thread.cpp albw::SaveThread::work, formatState	startup_save_thread,startup_first_scene_whole	ALBW-162	decompiled by hand from the machine code; against the original in Unicorn: Save's work run by the kernel model while main sleeps, its file calls answered alike on both sides by the tests' archive and compared in order with their arguments, the save data from +0x9B8 and the random state compared whole after each step; every state, and the format failing once then passing; states past 6 are not run (unreachable: waived in the test with the reason); after a format with a StreetPass object made, the tail call at 0x0025C2E8 (0x00152218, which runs on into 0x00152220) opens, empties and closes the StreetPass box: not ported, stops there
 0025C32C	full	src/game/app/save_thread.cpp albw::SaveThread::writeCommonState	startup_save_thread	ALBW-162	decompiled by hand from the machine code; against the original in Unicorn: Save's work run by the kernel model while main sleeps, its file calls answered alike on both sides by the tests' archive and compared in order with their arguments, the save data from +0x9B8 and the random state compared whole after each step; the common file written when it opens and when it does not
 0025C464	full	src/game/app/save_thread.cpp albw::SaveThread::askWriteCommon	startup_save_thread	ALBW-162	decompiled by hand from the machine code; against the original in Unicorn: Save's work run by the kernel model while main sleeps, its file calls answered alike on both sides by the tests' archive and compared in order with their arguments, the save data from +0x9B8 and the random state compared whole after each step; asked while idle and waiting, idle and not yet waiting, and busy
 0025C4BC	full	src/game/app/save_thread.cpp albw::SaveThread::mountState	startup_save_thread	ALBW-162	decompiled by hand from the machine code; against the original in Unicorn: Save's work run by the kernel model while main sleeps, its file calls answered alike on both sides by the tests' archive and compared in order with their arguments, the save data from +0x9B8 and the random state compared whole after each step; the mount passing, each range that formats (the second mount passing and failing), the format failing, and the fatal ranges and the values beside them (the fatal error stops both sides with the same result)
@@ -3941,7 +3941,7 @@ address	status	ported_where	reaching_tests	story	note
 0048E718	full	src/game/sead/framework.cpp sead::Framework105C64::makeInputTask	startup_root_prepare	ALBW-143	decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); the type check of the task made (the result unused) dropped
 0048C18C	full	src/game/sead/framework.cpp sead::Framework105C64::makeSingleton00716638	startup_root_prepare	ALBW-143	decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); runs on into 0x0048C19C, written as a call
 0048C19C	full	src/game/sead/framework.cpp sead::Singleton00716638::createInstance	startup_root_prepare	ALBW-143	decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare)
-0048CF74	partial	src/game/sead/task_scene.cpp sead::Task48D088::attachCalc	startup_root_prepare	ALBW-143	decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); only the path for +0x61 clear (sysCalc); a task asking for its own place stops at 0x0048CFA4
+0048CF74	full	src/game/sead/task_scene.cpp sead::Task48D088::attachCalc	startup_root_prepare,startup_first_scene_slots	ALBW-143	decompiled by hand from the machine code; against the original in Unicorn after main; a task with a place of its own goes under its parent, or in AppCalc (ALBW-308)
 0048D01C	partial	src/game/sead/task_scene.cpp sead::Task48D088::pauseCalc	startup_root_prepare	ALBW-143	decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); only unpausing; pausing stops at 0x0048D02C
 00499E80	full	src/game/sead/method_tree.cpp sead::MethodTreeMgr49546C::attachMethod	startup_root_prepare,startup_h_slots	ALBW-143	decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare, startup_h_slots, every kind); runs on into 0x00499EF4, written as a call
 00499EF4	full	src/game/sead/method_tree.cpp sead::MethodTreeMgr49A188::attachMethod	startup_root_prepare,startup_h_slots,startup_root_slots	ALBW-277	by hand from the disassembly, every kind; kinds 2 to 4 ALBW-277, the rest ALBW-143
@@ -4822,7 +4822,7 @@ address	status	ported_where	reaching_tests	story	note
 003706B0	full	src/game/app/streetpass.cpp albw::DefaultShadowLink::setName	startup_first_scene_slots	ALBW-299	by hand from the disassembly
 0037AE48	full	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::calcScene	startup_first_scene_start	ALBW-299	by hand from the disassembly
 0037AED4	full	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::enterScene	startup_first_scene_start	ALBW-299	by hand from the disassembly
-0037AFFC	partial	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::prepareScene	startup_first_scene_slots	ALBW-299	by hand from the disassembly; stops at the first of its two sound calls (0x002DF790, not ported)
+0037AFFC	full	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::prepareScene	startup_first_scene_slots,startup_first_scene_whole	ALBW-299	by hand from the disassembly; the message window since ALBW-308
 0037B080	full	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::enterWait	startup_first_scene_start	ALBW-299	by hand from the disassembly
 0037B2B8	full	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::executeWait	startup_first_scene_start	ALBW-299	by hand from the disassembly
 003C02E0	full	src/game/app/streetpass.cpp albw::DefaultShadowLink::load	startup_text_search,startup_first_scene_slots,startup_first_scene_start	ALBW-299, ALBW-289	by hand from the disassembly
@@ -4978,3 +4978,28 @@ address	status	ported_where	reaching_tests	story	note
 00587BE0	full	src/game/sound/scene_sound.cpp SoundSystem::startOn	scene_sound_change	ALBW-324	decompiled by hand from the machine code; against the original in Unicorn after main: each piece of the layout missing, with a record and without, each 3D answer
 00588004	full	src/game/sound/scene_sound.cpp panOf	scene_sound_change	ALBW-324	decompiled by hand from the machine code; against the original in Unicorn after main: each side of the ends, no number, a parent
 0025BE98	full	src/game/sound/sound_commands.cpp Ring106FC4::start	scene_sound_change,startup_sound_commands	ALBW-324	decompiled by hand from the machine code; against the original in Unicorn after main: refused, the pool run out, free entries still listed, no sound, and started; startByName goes on through it
+00168100	full	src/game/common/layout_holder.cpp LayoutHolder::attach	startup_message_window	ALBW-308	
+0017A520	full	src/game/common/message_window.cpp MessageText::MessageText	startup_message_window	ALBW-308	
+002313DC	full	src/game/common/layout_holder.cpp LayoutPlay::holdAtStart	startup_message_window	ALBW-308	
+00254ECC	full	src/game/common/message_window.cpp MessageNextIcon::hold (its two calls of 0x002313DC)	startup_message_window	ALBW-308	
+00254EFC	full	src/game/common/message_window.cpp MessageNextIcon::MessageNextIcon	startup_message_window	ALBW-308	
+002C00D4	full	src/game/common/layout_holder.cpp UiInput::setUp	startup_message_window	ALBW-308	
+002C0294	full	src/game/common/object_0070b800.h UiInput::UiInput	startup_message_window	ALBW-308	
+002DF790	full	src/game/common/message_window.cpp SystemMessage::createInstance	startup_message_window	ALBW-308	
+004259EC	full	src/game/common/message_window.cpp MessageButton::enterIdle	startup_message_window	ALBW-308	
+00425D24	full	src/game/common/message_window.cpp MessageButton::MessageButton	startup_message_window	ALBW-308	
+00428AB4	full	src/game/common/message_window.cpp MessageWindow::MessageWindow (inlined)	startup_message_window	ALBW-308	
+00441330	full	src/game/common/message_window.cpp MessageWindowBase::MessageWindowBase	startup_message_window	ALBW-308	
+0047353C	full	src/game/common/message_window.cpp SystemMessageWindow::SystemMessageWindow	startup_message_window	ALBW-308	
+00487AFC	full	src/game/common/message_window.cpp MessageWindow::placeText	startup_message_window	ALBW-308	
+00488234	full	src/game/common/message_window.cpp MessageWindow::MessageWindow	startup_message_window	ALBW-308	
+004B948C	full	src/game/common/layout_holder.cpp UiNode4B9A10::addChild	startup_message_window	ALBW-308	the two sorts compare as 0x002C0028 and 0x0060B5D4 do
+004B9930	full	src/game/common/message_window.cpp SystemMessage::makeWindow	startup_message_window	ALBW-308	
+0066C19C	full	src/game/common/state_mgr.h StateMgr::changeState (the button's)	startup_message_window	ALBW-308	a change logged by name stops (0x0010BEB4): nothing sets a logger
+0066C748	full	src/game/common/state_mgr.h StateMgr::changeState (the window base's)	startup_message_window	ALBW-308	a change logged by name stops (0x0010BEB4): nothing sets a logger
+0023248C	full	src/game/common/layout_holder.cpp UiNode232540::draw	startup_message_window	ALBW-308	
+004B98C8	full	src/game/common/layout_holder.cpp UiNode4B9A10::draw	startup_message_window	ALBW-308	
+0040449C	full	src/game/common/layout_holder.cpp findParts	startup_message_window	ALBW-308	
+003FF904	full	src/game/layout/pane.cpp Pane::removeChild	startup_message_window	ALBW-308	
+00111EF0	full	src/game/layout/resource_accessor.h ListLink::erase	startup_message_window	ALBW-308	
+0048FDA4	full	src/game/sead/task_scene.cpp sead::TaskRender::detachCalc	startup_first_scene_whole	ALBW-308	

@@ -269,10 +269,7 @@ class AnimOps:
             return at
 
         if verb == 'hold':
-            if not r.set_up_inits:   # the pane kinds' type information the load walks
-                for a in sr.SET_UP_INITS:
-                    o.call(a, [])
-                r.set_up_inits = True
+            r.run_inits()   # the pane kinds' type information the load walks
             got, _ = r._in_heap(hold)
             self.holders.append(got)
             return '%x' % got + self._state()[0], [], False

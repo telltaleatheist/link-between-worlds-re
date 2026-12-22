@@ -677,19 +677,44 @@ What the task does, through its base:
 
 - **Prepare** (`0x0025D9A0`): the resource root's scene slot opened anew with three heaps in it, the render singleton
   started again, the scene's own prepare, then the task's heap shrunk to what it holds. The scene's own
-  (`0x0037AFFC`) makes the StreetPass object (docs/streetpass.md) and makes two sound calls, then goes to Wait.
+  (`0x0037AFFC`) makes the StreetPass object (docs/streetpass.md) and the message window (below), then goes to Wait.
 - **Enter** (`0x0025D994`): the save data opened (docs/saves.md, "The status"), and the top screen's second mode set.
 - **Each frame** (`0x0025D920`): the state's handler. Wait lets six frames pass, then asks for the next scene each frame.
 - **The next scene asked for** (`0x0014ABEC`, `0x0014AA1C`): refused with no current scene, with no fader free, or
   with a flag of the object at `0x00709DF8` set. Else the manager is asked to fade from this task to the new one.
 - **Exit** (`0x0025D92C`): the effects cleared, the resource root's scene slot closed.
 
-**Where it stops.** The whole start stops in the scene's prepare at its first sound call (`0x002DF790`). A scene past its
-prepare, which the tests set up, asks for the next scene and tells the sound system (docs/sound.md, "A scene change").
+**Where it stops.** The whole start runs the scene until it asks for the next one and tells the sound system (docs/sound.md,
+"A scene change"); the fade out it started then waits for its step (below). A scene that formats the archive because its description is wrong stops after the format, where the
+game empties its StreetPass box (`0x00152220`, docs/streetpass.md).
 
 The tests: `startup_first_scene` compares the task as it is made and the request; `startup_first_scene_slots` the prepare,
-the exit and what they and the request for the next scene call; `startup_first_scene_start` the whole start up to the
-stop, then the scene's enter and frames, the saves at work behind them, with made-up saves.
+the exit and what they and the request for the next scene call; `startup_first_scene_start` a scene past its prepare,
+the saves at work behind it; `startup_first_scene_whole` the scene as the game makes it after the whole start, for every
+kind of save in docs/first-scene.md's first table. The fader that brings the scene in must finish before the scene can
+ask for the next one; what counts its step (`0x0048DBB0`) is not ported, so the tests set the step.
+
+### The message window
+
+src/game/common/message_window. The object at `0x00714248` (`0x002DF790`) holds one window for the game's own messages,
+made by `0x004B9930` and hidden. The windows are three classes, each built on the one before:
+
+| Class | Size | Constructor | What it adds |
+|---|---|---|---|
+| the base | 0xE4 | `0x00441330` | the layout, its text box "T_3lines_00", the message's text (0x400 bytes and four inner ones of 0x80), the arrow for more text, a machine of six states |
+| the window | 0x164 | `0x00488234` | one of ten layouts by its kind, four buttons "L_Btn_00" to "L_Btn_03", a machine of six states |
+| the system's | 0x164 | `0x0047353C` | the layout "Cm_MessageWindowSystemT", its save icons shown by the kind of room Link is in |
+
+- Each button and the arrow is a node of its own over a **part** of the window's layout (`0x00168100`): it draws and steps
+  nothing by itself (flag 0x10), the window's layout does.
+- A node under another (`0x004B948C`) takes the next level of its parent's list and is sorted by it, and so does its input
+  object, one with a level already keeping it.
+- The text's pane hangs under one of the window's three places, N_PosT_00, N_PosC_00 or N_PosB_00 (`0x00487AFC`).
+- The text boxes made with the window's layout keep no draw commands until the whole window is made (`0x0070B878`).
+
+Showing it, its message, its buttons' choices and its closing are not ported (docs/first-scene.md, pieces 3 and 4): each
+slot and state handler stops at its own address. `startup_message_window` compares every block of the window, for each of
+the ten kinds and the system's.
 
 What the states do, and what the game checks, asks and deletes in a save here: docs/first-scene.md.
 

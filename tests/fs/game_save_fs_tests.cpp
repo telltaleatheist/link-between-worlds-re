@@ -26,6 +26,7 @@
 #include "game/app/game_threads.h"
 #include "game/app/main_singletons.h"
 #include "game/app/save_data.h"
+#include "game/app/streetpass.h"
 #include "game/sead/heap.h"
 #include "game/sead/random.h"
 #include "game/sead/thread.h"
@@ -276,8 +277,9 @@ static void test_gamefs_failed_commit() {
 
 // ------------------------------------------------------------------ the Save thread's states over the platform's archive
 
-// The two singletons the game's threads report to, as far as these runs need them: no thread is started, so none is ever
+// The StreetPass object, and the two singletons the game's threads report to, as far as these runs need them: no thread is started, so none is ever
 // parked, and who is busy is not looked at. (Their own file, main_singletons.cpp, brings in the whole task system.)
+albw::StreetPass* albw::StreetPass::sInstance;   // none: a format has no StreetPass box to empty
 albw::Singleton00712588* albw::Singleton00712588::sInstance;
 void albw::Singleton00712588::addBusy(GameThread*) {}
 void albw::Singleton00712588::removeBusy(GameThread*) {}
