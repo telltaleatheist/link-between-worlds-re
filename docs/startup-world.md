@@ -1839,7 +1839,7 @@ halfwords and floats. Its +0x74 is the screen capture, 0x84 bytes from the curre
 - A command list over a 0x80-byte buffer and four records, each from the current heap aligned to 0x10.
 - A state machine of three states named cState_Sleep, cState_Capture and cState_Ready. Their handlers are the table at
   `0x0069C488`: Sleep's enter and per-frame handlers are the class's virtual slots +0x04 and +0x08 (`0x00231BFC` and
-  `0x002319CC`, both empty), Capture's per-frame one is `0x002319D0` (not ported), and Ready's are slots +0x0C and
+  `0x002319CC`, both empty), Capture's per-frame one is `0x002319D0`, and Ready's are slots +0x0C and
   +0x10 (`0x00231BF8`, `0x002319C8`, empty). None has an exit handler. The machine enters Sleep at once
   (`0x0065EDC8`, the same state change code as `0x00660BA4`), whose enter handler does nothing.
 
@@ -2182,7 +2182,7 @@ measured, so K3 and K11 to K19 may still grow.
 functions `0x0012ED94` calls too: 44 functions, 10,360 bytes with `0x0012ED94`, 42 of them run. Ported on the layout
 stories' branch (ALBW-275 and 292), not yet on main: `0x0040001C`, `0x003FF964`, `0x0040430C`, `0x00404CF0`,
 `0x00404F24`. Named in ALBW-296: `0x0026E1B0`, `0x0067F578`. The rest, 37 functions, 6,448 bytes, step a layout and its
-animations as well as draw it. ALBW-302 ported 34 of them and ALBW-297 `0x00405614`; `0x001681E4` and `0x004258DC` have no
+animations as well as draw it. ALBW-302 ported 34 of them, ALBW-297 `0x00405614` and ALBW-319 `0x001681E4`; `0x004258DC` has no
 row yet: `0x0012C7F8`, `0x0012C85C`, `0x0012ED94`, `0x001670E0`, `0x001672F8`, `0x001681E4`, `0x00168260`,
 `0x001682A8`, `0x001683EC`, `0x001B6AFC`, `0x001B6C04`, `0x001B6CE4`, `0x001B6D40`, `0x001B6DE0`, `0x00231448`,
 `0x00231524`, `0x002317C0`, `0x00232384`, `0x0023251C`, `0x0026E08C`, `0x003FE3A8`, `0x003FE8C8`, `0x003FEE98`,
@@ -2662,11 +2662,28 @@ Once a frame `0x0012E878` steps the screen capture's node and the listed nodes, 
 moved their matrices, a parent before what hangs under it. Nodes of order 8 and 0x10 wait for `0x0012ED94`, just before the
 drawing. While the engine is paused only nodes with flag 0x40 go on.
 
-Not ported, each a stop: the capture's node coming in and going out (`0x0026DF10`, `0x0026DFF4`, `0x0026DF90`,
-`0x0026E108`) and one of its states (`0x002319D0`), the state log's two writers (`0x004A1CC8`, `0x004A66FC`), and the title
-logo's hiding (`0x00489248`), and what the faders' two nodes do of their own: the loading icon coming in and hidden
-(`0x0043BC1C`, `0x0043BDAC`), and the circle wipe's six slots (`0x004626DC`, `0x00462590`, `0x004626B4`, `0x00462548`,
-`0x004628B0`, `0x00462800`).
+**The screen capture** (ALBW-319) keeps a picture of each screen, so that one scene can fade into the next:
+
+- Coming in (`0x0026DF10`), its node makes the capture ready: `0x00231A04`, the first slot of its vtable. That empties the
+  render task's CaptureFader heap when the node's +0x8E is set, makes a heap "CaptureReal" of all of it, and a picture for each screen in that: 256 by 512, two bytes a pixel. The heap is then shrunk to
+  what it holds. The mode it is given makes two pictures a screen (1), or two of half the size (2); the node asks for one (0).
+- `0x00231CE4` puts both screens in the render task's queue, a ring of three at +0x1D4, and enters the state Capture. What takes
+  the pictures sets the capture's +0x81; the frame after, `0x002319D0` enters Ready. With no room in the queue a screen is
+  not asked for.
+- The node's +0x8E is set from the start and each time it is hidden. `0x0012E708` (not ported) clears it: it asks for a node
+  that is hidden to come in, and clears +0x8E when its second argument is 0, so that the heap is not emptied.
+- Going out (`0x0026DFF4`) takes 15 frames: what is left of the picture (+0x88) goes from 1 to 0 (`0x0026DF90`). The
+  render task is told to draw again what it left out (`0x0014B1D4`: bits 0 and 2 of its words from +0x214).
+- Hidden (`0x0026E108`), the capture sleeps.
+
+What takes the pictures out of the queue is not ported. Three calls of `0x00231A04` through the vtable were found
+(`0x0026DF44`, `0x003C2020`, `0x00429D98`), all with new pictures; a larger class's own first slot, `0x002FE1B4`, calls it too.
+
+A state machine's log has two parts, each with a line per kind of state change, to which the frames in the state are written
+(`0x004A1CC8`, `0x004A66FC`). Nothing found makes such a log.
+
+Not ported, each a stop: the circle wipe's six slots (`0x004626DC`, `0x00462590`, `0x004626B4`, `0x00462548`, `0x004628B0`,
+`0x00462800`).
 
 125 of the dump's 907 layout animations are in format 2.2 (0x02020000). The loader (`0x003FD888`) takes only 3.0
 (0x03000000), and playing one of the others reads through null at 0x003FE2A0.
@@ -2682,4 +2699,5 @@ tests/differential/test_layout_anim.py, with tests/objects/startup_layout_anim.p
 | startup_layout_play | a layout's player: speeds, directions, loops, stops |
 | startup_layout_nodes | each kind of node through its states |
 | startup_layout_frame | the two passes of a frame: parents, pauses, the late nodes, the capture's node |
+| startup_layout_capture | the screen capture: every mode, its queue, its heap with too little room, its states and its node's frames |
 | startup_layout_flash | the title logo's flash with its sound, and a window's material search |

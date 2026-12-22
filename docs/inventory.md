@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4666 functions, 619.77 KB of 5704 KB (10.87%); 189 functions, 22.37 KB replaced; 5062.1 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4680 functions, 621.28 KB of 5704 KB (10.89%); 189 functions, 22.37 KB replaced; 5060.6 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -215,12 +215,13 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-299 | 45 | 6.66 |
 | ALBW-299, ALBW-289 | 1 | 0.29 |
 | ALBW-301 | 28 | 6.68 |
-| ALBW-302 | 49 | 7.36 |
+| ALBW-302 | 50 | 7.46 |
 | ALBW-308 | 3 | 0.45 |
 | ALBW-309 | 6 | 3.44 |
 | ALBW-310 | 2 | 9.03 |
 | ALBW-311 | 15 | 4.85 |
 | ALBW-317 | 13 | 3.55 |
+| ALBW-319 | 14 | 1.54 |
 | ALBW-321 | 12 | 4.13 |
 | ALBW-323 | 16 | 4.82 |
 | ALBW-63 | 2 | 0.70 |
@@ -233,7 +234,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-78 | 2 | 0.49 |
 | ALBW-79 | 1 | 0.41 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2206 | 32.31 |
+| ALBW-88 | 2205 | 32.18 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
 | ALBW-93 | 7 | 0.51 |
 | ALBW-98 | 16 | 0.71 |
@@ -293,7 +294,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00403534` | src/game/layout/drawer_window.cpp FontDrawer::framedContent | stops at two or four frames (0x00403848, not ported) |
 | `004371D8` | src/game/layout/drawer.cpp DrawVisitor::parts | stops at a part that draws itself (0x005036A0, not ported) |
 | `0026E1B0` | src/game/layout/drawer.cpp GameParts::calculateMtx | stops at a part that draws itself (0x0067F578, not ported); with only +0xC0 set, after the alpha: before that path's own copy of the matrix (0x0026E2B8 to 0x0026E620) and its children's alphas |
-| `00352210` | src/game/common/state_mgr.cpp StateTimeline::logFrame | its two calls (0x004A1CC8, 0x004A66FC) are not ported: our stops |
 | `001312BC` | src/game/graphics/camera_calc.cpp albw::display::RenderSingleton::calc | by hand from the disassembly: the cameras and the culling volumes (0x001312BC to 0x001315B8, 764 bytes); missing: all that is drawn when the screen is not covered (0x001315B8 to the end), a stop |
 | `0014AA1C` | src/game/app/engine_singleton.cpp albw::EngineSingleton::requestScene | by hand from the disassembly; stops where the music is told (0x004EB6BC, not ported), after the scene is asked for, and where the current scene is paused with +0x22 set (0x00109630, not ported) |
 | `0037AFFC` | src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::prepareScene | by hand from the disassembly; stops at the first of its two sound calls (0x002DF790, not ported) |

@@ -1371,7 +1371,7 @@ address	status	ported_where	reaching_tests	story	note
 0014AC1C	full	src/work5/templater/gen/func_0014AC1C.cpp (upstream source, built natively)	upstream_unknown_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0014AFE0	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0014AFE4	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-0014B1D4	full	src/work8/sol2/session5/0014B1D4_dh.cpp (upstream source, built natively)	upstream_unknown_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+0014B1D4	full	src/game/sead/task_scene.cpp sead::TaskRender::leaveOut	startup_layout_capture	ALBW-319	upstream has it matched
 0014D9B4	full	src/work7/gpt15/func_0014D9B4.cpp (upstream source, built natively)	upstream_unknown_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0014D9C4	full	src/work5/templater/gen/func_0014D9C4.cpp (upstream source, built natively)	upstream_unknown_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0014E8FC	full	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_2	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -4756,7 +4756,7 @@ address	status	ported_where	reaching_tests	story	note
 0026E08C	full	src/game/common/object_0070b800.cpp CaptureNode::step	startup_layout_frame	ALBW-302	FIX (A): with no capture stops
 0012E878	full	src/game/common/object_0070b800.cpp Object70B800::stepNodes	startup_layout_frame	ALBW-302	
 0012ED94	full	src/game/common/object_0070b800.cpp Object70B800::stepLateNodes	startup_layout_frame	ALBW-302	
-00352210	partial	src/game/common/state_mgr.cpp StateTimeline::logFrame	startup_layout_frame	ALBW-302	its two calls (0x004A1CC8, 0x004A66FC) are not ported: our stops
+00352210	full	src/game/common/state_mgr.cpp StateTimeline::logFrame	startup_layout_frame,link_stage_fissure_in	ALBW-302	
 00587F74	full	src/game/sound/sound_entries.cpp SoundSystem::startChecked	startup_layout_flash	ALBW-302	FIX (A): with no sound system stops
 0050393C	full	src/game/layout/animation.cpp Layout::animate	startup_layout_values	ALBW-302	
 004388C4	full	src/game/common/layout_holder.cpp HomeButtonNode::startShown	startup_layout_nodes	ALBW-302	
@@ -4912,3 +4912,16 @@ address	status	ported_where	reaching_tests	story	note
 005826A4	full	src/game/message/msg_mgr.cpp albw::MsgMgr::findMessage	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn
 00582858	full	src/game/message/msg_mgr.cpp albw::MsgText::text	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn
 00582888	full	src/game/message/msg_mgr.cpp albw::MsgText::textLength	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn
+00231A04	full	src/game/common/object_0070b800.cpp ScreenCapture::make	startup_layout_capture	ALBW-319	FIX (A): with no render task, no heap for captures or no room for a picture stops, and an emptied heap's pictures are forgotten
+00231CE4	full	src/game/common/object_0070b800.cpp ScreenCapture::request	startup_layout_capture	ALBW-319	FIX (A): with no picture stops; what a register held is not put in the queue
+002319D0	full	src/game/common/object_0070b800.cpp ScreenCapture::executeCapture	startup_layout_capture	ALBW-319	
+0026DF10	full	src/game/common/object_0070b800.cpp CaptureNode::startIn	startup_layout_capture	ALBW-319	FIX (A): with no capture or no room for its heap stops
+0026DFF4	full	src/game/common/object_0070b800.cpp CaptureNode::startOut	startup_layout_capture	ALBW-319	FIX (A): with no render task stops, at 0x0014B1D8
+0026DF90	full	src/game/common/object_0070b800.cpp CaptureNode::outEnded	startup_layout_capture	ALBW-319	
+0026E108	full	src/game/common/object_0070b800.cpp CaptureNode::hide	startup_layout_capture	ALBW-319	FIX (A): with no capture stops
+00489248	full	src/game/common/layout_holder.cpp TitleLogoNode::hide	startup_layout_nodes	ALBW-319	
+0043BC1C	full	src/game/common/layout_holder.cpp FaderLoadIconNode::startIn	startup_layout_nodes	ALBW-319	
+0043BDAC	full	src/game/common/layout_holder.cpp FaderLoadIconNode::hide	startup_layout_nodes	ALBW-319	
+001681E4	full	src/game/common/layout_holder.cpp LayoutHolder::update (the parents past the first)	startup_layout_play	ALBW-319	the original calls itself for each parent; ours loops
+004A1CC8	full	src/game/common/state_mgr.h StateLogA::setFrame	startup_layout_frame	ALBW-319	
+004A66FC	full	src/game/common/state_mgr.h StateLogB::setFrame	startup_layout_frame	ALBW-319	

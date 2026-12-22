@@ -417,6 +417,12 @@ void addParts(World& w, SlotHost& host) {
     w.types["EmitterData"] = plain<EmitterData>({LINK_FIELD(EmitterData, "flags", 'h', flags),
         LINK_FIELD(EmitterData, "c0", 'u', colors[0]), LINK_FIELD(EmitterData, "c1", 'u', colors[1]),
         LINK_FIELD(EmitterData, "m110", 'f', m110), LINK_FIELD(EmitterData, "m128", 'f', m128)});
+    w.types["StateLog"] = plain<albw::StateTimeline>({
+        LINK_FIELD(albw::StateTimeline, "a", 'p', m20), LINK_FIELD(albw::StateTimeline, "b", 'p', m24),
+        LINK_FIELD(albw::StateTimeline, "onA", 'b', m3B), LINK_FIELD(albw::StateTimeline, "onB", 'b', m3C)});
+    w.types["StateLogA"] = plain<albw::StateLogA>({LINK_FIELD(albw::StateLogA, "lines", 'p', lines)});
+    w.types["StateLogB"] = plain<albw::StateLogB>({LINK_FIELD(albw::StateLogB, "lines", 'p', lines)});
+    w.types["StateLogLine"] = plain<albw::StateLogLine>({LINK_FIELD(albw::StateLogLine, "frame", 'u', frame)});
     w.types["SlitImage"] = madeType<SlitImage>({
         LINK_FIELD(SlitImage, "count", 'u', state.count), LINK_FIELD(SlitImage, "current", 'b', state.current),
         LINK_FIELD(SlitImage, "previous", 'b', state.previous), LINK_FIELD(SlitImage, "states", 'b', state.stateCount),

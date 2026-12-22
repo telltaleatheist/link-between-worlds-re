@@ -15,12 +15,27 @@
 
 namespace albw {
 
+// A state's line in a log (12 bytes), as far as its two writers write it.
+struct StateLogLine {
+    uint32_t m00 = 0;
+    int32_t frame = 0;   // +0x04: the frames in the state
+    uint32_t m08 = 0;
+};
+struct StateLogA {
+    void setFrame(int32_t frame, int32_t line) { lines[line].frame = frame; }   // 0x004A1CC8
+    StateLogLine* lines = nullptr;   // +0x38
+};
+struct StateLogB {
+    void setFrame(int32_t frame, int32_t line) { lines[line].frame = frame; }   // 0x004A66FC
+    StateLogLine* lines = nullptr;   // +0x24
+};
+
 // What a machine logs its states to, as far as 0x00352210 reads it; its maker is not found.
 struct StateTimeline {
-    void logFrame(int32_t kind, float frame);   // 0x00352210: told to each of the two it has, when that one is on
+    void logFrame(int32_t line, float frame);   // 0x00352210: told to each of the two it has, when that one is on
 
-    void* m20 = nullptr;   // +0x20
-    void* m24 = nullptr;   // +0x24
+    StateLogA* m20 = nullptr;   // +0x20
+    StateLogB* m24 = nullptr;   // +0x24
     uint8_t m3B = 0;       // +0x3B: whether +0x20 is told
     uint8_t m3C = 0;       // +0x3C: whether +0x24 is
 };

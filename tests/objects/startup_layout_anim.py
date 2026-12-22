@@ -15,7 +15,7 @@ and nodes numbered as they were made.
   hset h at v            a holder's word: 0 its layout taken away, 4 its parent (0 none, else its number from 1), 10, 70 flags
   aset h i at v          an animation's: 20 its frame count, 28 its loop byte, 10 its transform's frame
   node kind              a node made: 0 to 2 of 0x004B9A10 (vtables 0x006EB32C, 0x006F4070, 0x006F4328), 3 of 0x00232540,
-                         4 of 0x001B6E04, 5 of 0x0012C9C4
+                         4 of 0x001B6E04, 5 of 0x0012C9C4; 6 the faders' loading icon by its constructor, its holder next
   nset n at v            a node's byte or word; a holder is its number from 1
   under n m              node m put in node n's list of nodes; list n: in the interface object's (0x0012ED04)
   lplay n at what speed  what a node plays at +at: 0 played, 1 held at its end, 2 stopped, 3 ended?, 4 playing?
@@ -27,8 +27,14 @@ and nodes numbered as they were made.
   frame / late           the interface object's two steps (0x0012E878, 0x0012ED94)
   full l v               its list l of moved layouts said to be full, or emptied
   moved l h              holder h put in list l; empty: the interface object's list of nodes said to have none
-  capture n s a b c d    node n's screen capture put in state s; with more, given a log whose +0x20 and +0x24 are a and b
-                         and bytes +0x3B and +0x3C c and d
+  capture n s a b c d    node n's screen capture put in state s; with more, given a log of two parts, each with four lines:
+                         +0x20 (a) and +0x24 (b) none when 0, and bytes +0x3B and +0x3C c and d
+  turn k                 the k'th last node, a faders' loading icon: each of its three pictures shown if hidden, else hidden
+  cset n at v            node n's screen capture's count (4c), or its byte at 81 or 82
+  make n g m i           node n's screen capture made ready (its slot +0x00) with that byte, mode and i: its pictures too
+  froom size             the render task given a heap for its captures (+0x1C0), made in the test's
+  ring at n              the render task's queue of captures cleared, then said to start at that place and to have n
+  leave a b v            0x0014B1D4 on the render task, its four words v
   pause v                the engine's +0x22
 
 Each answers with what the call gave and the state of the holders, their panes and materials, the nodes and the two lists;
@@ -41,14 +47,17 @@ import block_compare
 OPS = ('ranim',)
 CURVE, ANIMATE = 0x003FF720, 0x24
 PLAY, STOP, STOP_ALL, UPDATE, STEP = 0x001672F8, 0x00168260, 0x001683EC, 0x001670E0, 0x001682A8
-NODES = {0: (0x74, 0x006EB32C), 1: (0x80, 0x006F4070), 2: (0x84, 0x006F4328)}
+NODES = {0: (0x74, 0x006EB32C), 1: (0x80, 0x006F4070), 2: (0x88, 0x006F4328)}
+MADE = {6: (0x8C, 0x0043BDF4)}   # by their own constructors, which load their layouts
 SMALL = {3: (0x20, 0x00232540), 4: (0x38, 0x001B6E04), 5: (0x1C, 0x0012C9C4)}
 HELD, LOGO, LOAD_ICON, CAPTURE = 0x006F4070, 0x006F4328, 0x006F19E8, 0x006D7798
-HAS_LAYOUTS_ANIMS = (0x006EB32C, HELD, LOGO, LOAD_ICON, CAPTURE, 0x006F137C, 0x006CEEA8)
+FADER_ICON = 0x006F162C
+HAS_LAYOUTS_ANIMS = (FADER_ICON, 0x006EB32C, HELD, LOGO, LOAD_ICON, CAPTURE, 0x006F137C, 0x006CEEA8)
 LISTED = 0x0012ED04
 SOUND_SYSTEM = 0x00711F50
 FRAME, LATE = 0x0012E878, 0x0012ED94
 LISTS = 0xF1C
+TASK_RENDER, FREE_SIZE, MAKE_HEAP, LEAVE_OUT = 0x00712F70, 0x00580270, 0x0010B954, 0x0014B1D4
 
 
 def text(s):
@@ -63,7 +72,7 @@ class AnimOps:
         self.reset()
 
     def reset(self):
-        self.holders, self.nodes = [], []
+        self.holders, self.nodes, self.pixels = [], [], {0}
 
     def _materials(self, m, covered):
         o = self.r.orig
@@ -137,15 +146,13 @@ class AnimOps:
             kind = o.u32(n)
             if kind in HAS_LAYOUTS_ANIMS:
                 out += self._play(n + 0x20, covered) + self._play(n + 0x2C, covered)
-            if kind in (HELD, LOGO, LOAD_ICON):
+            if kind in (HELD, LOGO, LOAD_ICON, FADER_ICON):
                 out += self._play(n + 0x74, covered)
             if kind == LOGO:
-                out += '/%x' % o.u32(n + 0x80)
-                covered.append((n + 0x80, n + 0x84))
+                out += '/%x,%x' % (o.u32(n + 0x80), o.u8(n + 0x84))
+                covered.append((n + 0x80, n + 0x85))
             if kind == CAPTURE:
-                c = o.u32(n + 0x74)
-                out += '/%x,%x' % (o.u32(c + 0x4C), o.u8(c + 0x50))
-                covered.append((c + 0x4C, c + 0x51))
+                out += self._capture(n, covered)
         ui = o.u32(sr.GAME_UI)
         if ui:
             for at in (ui + LISTS, ui + LISTS + 0x28C):
@@ -154,6 +161,42 @@ class AnimOps:
                 covered.append((at, at + 0x28C))
             covered.append((ui + 0xE10, ui + 0xF1C))
         return out, covered
+
+    def _capture(self, n, covered):
+        """The capture's node and capture, its log's lines, its pictures, and what the render task has of captures."""
+        o, c, task = self.r.orig, self.r.orig.u32(n + 0x74), self.r.orig.u32(TASK_RENDER)
+        out = '/%x,%x' % (o.u32(c + 0x4C), o.u8(c + 0x50))
+        covered += [(n + 0x74, n + 0x90), (c + 4, c + 8), (c + 0x4C, c + 0x52), (c + 0x70, c + 0x83)]
+        if o.u32(c + 0x5C):
+            for at in self.lines:
+                out += ''.join(',%x' % o.u32(at + 4 * i) for i in range(12))
+                covered.append((at, at + 0x30))
+        heap = o.u32(c + 4)
+        out += ''.join(',%x' % v for v in [o.u32(n + a) for a in (0x7C, 0x80, 0x84, 0x88)] + [o.u8(n + 0x8C), o.u8(n + 0x8E),
+                       heap, o.u8(c + 0x80), o.u8(c + 0x81), o.u8(c + 0x82)])
+        pixels = self.pixels
+        for i in range(4):
+            # with one picture a screen the second is what an earlier capture left
+            p = o.u32(c + 0x70 + 4 * i) if o.u8(c + 0x80) or not i & 1 else 0
+            out += ':%x' % p
+            if p:
+                out += ',%x,%x,%x' % tuple(o.u32(p + a) for a in (0, 4, 8))
+                pixels.add(o.u32(p + 8))
+                covered.append((p, p + 12))
+        if not task:
+            return out
+        out += ':' + ','.join('%x' % o.u32(task + a) for a in (0x1CC, 0x1D0, 0x214, 0x218, 0x21C, 0x220))
+        covered.append((task + 0x1CC, task + 0x224))
+        for i in range(3):
+            r = [o.u32(task + 0x1D4 + 0x14 * i + 4 * k) for k in range(5)]
+            # with one picture a screen the second's word, and always the byte +0xF, are what a register held
+            out += ':%x,%x,%x,%x,%x' % (r[0], r[1] if r[1] in pixels else 0, r[2], r[3] & 0xFFFFFF, r[4])
+        room = o.u32(task + 0x1C0)
+        if room:   # what is in it is told by the two heaps' sizes and by the pictures
+            covered.append((room, room + 0x98 + o.u32(room + 0x20)))
+        for h in (room, heap):
+            out += ':%x,%x' % (o.u32(h + 0x20), o.call(FREE_SIZE, [h])) if h else ':0'
+        return out
 
     def _holder(self, v):
         return self.holders[v - 1] if v else 0
@@ -194,6 +237,10 @@ class AnimOps:
 
         def node():
             k = x(1)
+            if k in MADE:
+                at = o.call(sr.NEW, [MADE[k][0]])
+                o.call(MADE[k][1], [at], budget=sr.PREPARE_BUDGET)
+                return at
             if k in SMALL:
                 at = o.call(sr.NEW, [SMALL[k][0]])
                 o.call(SMALL[k][1], [at])
@@ -217,10 +264,17 @@ class AnimOps:
         if verb == 'node':
             got, _ = r._in_heap(node)
             self.nodes.append(got)
+            if x(1) in MADE:
+                self.holders.append(o.u32(got + 0x1C))
             return '%x' % got + self._state()[0], [], False
         if verb == 'ui':
             self.nodes += [o.u32(ui + 0x1844), o.u32(ui + 0x1848), o.u32(ui + 0x1434)]
             self.holders += [o.u32(n + 0x1C) for n in self.nodes[-3:-1]]
+            # what neither constructor writes, as ours has it: the capture's pictures and bytes, its node's, and the queue
+            o.o.write(o.u32(self.nodes[-1] + 0x74) + 0x70, bytes(0x12))
+            o.o.write(self.nodes[-1] + 0x8C, bytes(1))
+            if o.u32(TASK_RENDER):
+                o.o.write(o.u32(TASK_RENDER) + 0x1D4, bytes(0x3C))
             return '0' + self._state()[0], [], False
         if verb in ('values', 'past'):
             h, out = self.holders[x(1)], ''
@@ -271,9 +325,10 @@ class AnimOps:
                 put(o.u32(o.u32(t + 0x18) + 4 * x(3)) + 0x10, 0)
             elif verb == 'nset':
                 n, at, v = self.nodes[x(1)], x(2), x(3)
-                if at in (0x1C, 0x28, 0x34, 0x7C):
+                if at in (0x1C, 0x28, 0x34) or at == 0x7C and o.u32(n) != CAPTURE:
                     v = self._holder(v)
-                put(n + at, v, 1 if at < 0x10 else 2 if at in (0x20, 0x22, 0x2C, 0x2E, 0x74, 0x76) else 4)
+                logo = o.u32(n) == LOGO and at == 0x84
+                put(n + at, v, 1 if at < 0x10 or at == 0x8E or logo else 2 if at in (0x20, 0x22, 0x2C, 0x2E, 0x74, 0x76) else 4)
             elif verb == 'under':
                 n, link = self.nodes[x(1)] + 0x48, self.nodes[x(2)] + 4
                 last = o.u32(n)   # the list's end: +0 the last, +4 the first, as 0x004B9A10 leaves them
@@ -332,8 +387,35 @@ class AnimOps:
                 if log:
                     put(log, 0)
                     o.o.write(log, b'\0' * 0x40)
-                    put(log + 0x20, x(3)), put(log + 0x24, x(4)), put(log + 0x38, x(5) << 24), put(log + 0x3C, x(6))
+                    parts = o.call(sr.NEW, [0x40])
+                    self.lines = [o.call(sr.NEW, [0x30]) for _ in range(2)]
+                    for at in self.lines:
+                        o.o.write(at, bytes(0x30))
+                    o.o.write(parts, bytes(0x40))
+                    put(parts + 0x38, self.lines[0]), put(parts + 0x24, self.lines[1])
+                    put(log + 0x20, x(3) and parts), put(log + 0x24, x(4) and parts)
+                    put(log + 0x38, x(5) << 24), put(log + 0x3C, x(6))
                 put(c + 0x5C, log)
+            elif verb == 'turn':
+                for at in (0x80, 0x84, 0x88):
+                    pane = o.u32(self.nodes[-x(1)] + at)
+                    put(pane + 0x44, o.u8(pane + 0x44) ^ 1, 1)
+            elif verb == 'cset':
+                put(o.u32(self.nodes[x(1)] + 0x74) + x(2), x(3), 4 if x(2) == 0x4C else 1)
+            elif verb == 'make':
+                c = o.u32(self.nodes[x(1)] + 0x74)
+                return o.call(o.u32(o.u32(c)), [c, x(2), x(3), x(4)])
+            elif verb == 'froom':
+                room = o.call(MAKE_HEAP, [x(1), r.name, r.heap, 1, 0])
+                put(o.u32(TASK_RENDER) + 0x1C0, room)
+            elif verb == 'ring':
+                put(o.u32(TASK_RENDER) + 0x1CC, x(1)), put(o.u32(TASK_RENDER) + 0x1D0, x(2))
+                o.o.write(o.u32(TASK_RENDER) + 0x1D4, bytes(0x3C))
+                written.append((o.u32(TASK_RENDER) + 0x1D4, o.u32(TASK_RENDER) + 0x210))
+            elif verb == 'leave':
+                for at in (0x214, 0x218, 0x21C, 0x220):
+                    put(o.u32(TASK_RENDER) + at, x(3))
+                o.call(LEAVE_OUT, [o.u32(TASK_RENDER), x(1), x(2)])
             elif verb == 'pause':
                 o.o.write(o.u32(sr.ENGINE) + 0x22, bytes([x(1)]))
             return 0
@@ -341,7 +423,8 @@ class AnimOps:
         self.found = ''
         got, _ = r._in_heap(act)
         out, covered = self._state()
-        self._stray(verb, covered + written)
+        if verb != 'froom':   # the test's own heap is put in the lists of the one it is made in
+            self._stray(verb, covered + written)
         return '%x' % (got or 0) + self.found + out, [], False
 
     def _stray(self, verb, covered):

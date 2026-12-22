@@ -809,9 +809,9 @@ void writeTask(BlockImage& img, const sead::TaskRender& t) {
     w.u32(0x1BC, t.faderSet ? t.faderSet->singletonDisposer.objectAddress3ds : 0);
     w.u32(0x1C0, t.captureFader ? t.captureFader->objectAddress3ds : 0);
     w.u32(0x1C4, me + 0x1D4);
-    w.u32(0x1C8, t.m1C8);
-    w.u32(0x1CC, t.m1CC);
-    w.u32(0x1D0, t.m1D0);
+    w.u32(0x1C8, uint32_t(t.m1C8));
+    w.u32(0x1CC, uint32_t(t.m1CC));
+    w.u32(0x1D0, uint32_t(t.m1D0));
     w.u8(0x210, t.m210);
     w.u8(0x211, t.m211);
     w.u32(0x214, t.m214);

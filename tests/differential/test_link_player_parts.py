@@ -23,6 +23,11 @@ H.add_type('Input', 0x670, {'m340': (0x340, 'u'), 'random': (0x660, '-')})
 H.add_type('Big', 0x400, {})
 H.add_type('EffectRes', 0xE0, {'count': (0xD4, 'u'), 'list': (0xDC, 'p')})
 H.add_type('EffectResHandle', 4, {'res': (0, 'p')})
+# A state machine's log, its two parts and their lines (src/game/common/state_mgr.h)
+H.add_type('StateLog', 0x40, {'a': (0x20, 'p'), 'b': (0x24, 'p'), 'onA': (0x3B, 'b'), 'onB': (0x3C, 'b')})
+H.add_type('StateLogA', 0x3C, {'lines': (0x38, 'p')})
+H.add_type('StateLogB', 0x28, {'lines': (0x24, 'p')})
+H.add_type('StateLogLine', 0xC, {'frame': (4, 'u')})
 H.add_type('SlitImage', 0x3C, {
     'count': (0, 'u'), 'current': (4, 'b'), 'previous': (5, 'b'), 'states': (6, 'b'), 'nameNum': (8, 'u'),
     'names': (0xC, '-'), 'timeline': (0x10, 'p'), 'owner': (0x14, 'p'), 'enter': (0x18, 'p'), 'execute': (0x1C, 'p'),

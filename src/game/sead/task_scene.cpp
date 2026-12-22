@@ -543,4 +543,25 @@ void TaskRender::endScene() {
         w = 0;
 }
 
+// 0x0014B1D4
+void TaskRender::leaveOut(bool out, bool more) {
+    const auto set = [out](uint32_t& w, uint32_t bit) { w = out ? w | bit : w & ~bit; };
+    for (uint32_t& w : m218)
+        set(w, 1);
+    if (!more)
+        return;
+    set(m214, 4);
+    for (uint32_t& w : m218)
+        set(w, 4);
+}
+
+void TaskRender::pushCapture(const CaptureRequest& request) {
+    if (m1D0 >= m1C8)
+        return;
+    int32_t at = m1D0++ + m1CC;
+    if (at >= m1C8)
+        at -= m1C8;
+    captures[at] = request;
+}
+
 }  // namespace sead

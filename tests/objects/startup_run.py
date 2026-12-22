@@ -211,9 +211,7 @@ NOT_PORTED = [0x0049F6F4,
               0x001675BC,   # a text box's message set (layout_holder.cpp)
               0x00166CF4, 0x001678B8,   # an animation's shares bound, a "Localize" picture's texture (layout_holder.cpp)
               0x00402110, 0x00402B98, 0x00403848, 0x005036A0, 0x0067F578,   # drawing no layout asks for (drawer*.cpp)
-              0x002319D0, 0x0026DF10, 0x0026DFF4, 0x0026DF90, 0x0026E108,   # the capture's node coming in and going out
-              0x004A1CC8, 0x004A66FC, 0x00489248,   # a state machine's log (state_mgr.cpp), the title logo hidden
-              0x0043BC1C, 0x0043BDAC,   # the faders' loading icon coming in and hidden, and their wipe (layout_holder.cpp)
+              # the faders' circle wipe (layout_holder.cpp)
               0x004626DC, 0x00462590, 0x004626B4, 0x00462548, 0x004628B0, 0x00462800,
               0x004E9A08, 0x0025BF64,   # the sound system's parts of the frame (sound_system.cpp)
               0x0019CDBC,   # the StreetPass managers' shadows from a save (streetpass.cpp)

@@ -109,7 +109,7 @@ inline void stateMgr(BlockImage& img, W w, const albw::StateMgr<albw::ScreenCapt
 inline void screenCapture(BlockImage& img, const albw::ScreenCapture& c) {
     W w = img.block(&c);
     w.u32(0, 0x006D3B20);
-    w.u32(4, c.m04);
+    w.u32(4, c.heap ? c.heap->objectAddress3ds : 0);
     render_image::commandList(w.sub(8), c.commands);
     stateMgr(img, w.sub(0x4C), c.state);
     w.u8(0x82, c.m82);
@@ -157,10 +157,10 @@ inline void captureNode(BlockImage& img, const albw::CaptureNode& n) {
     W w = img.block(&n);
     node4B9A10(img, w, n, 0x006D7798, 0x006D77EC);
     w.u32(0x74, n.capture ? a3(n.capture) : 0);
-    w.u32(0x7C, n.m7C);
-    w.u32(0x80, n.m80);
-    w.f32(0x84, n.m84);
-    w.f32(0x88, n.m88);
+    w.u32(0x7C, n.frame);
+    w.u32(0x80, n.frames);
+    w.f32(0x84, n.perFrame);
+    w.f32(0x88, n.left);
     w.u8(0x8E, n.m8E);
     if (n.capture)
         screenCapture(img, *n.capture);

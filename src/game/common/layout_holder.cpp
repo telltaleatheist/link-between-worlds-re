@@ -508,7 +508,12 @@ void TitleLogoNode::shown() {
         break;
     }
 }
-void TitleLogoNode::hide() { notPorted(0x00489248); }
+// 0x00489248
+void TitleLogoNode::hide() {
+    UiNode1B6E04::hide();
+    m84 = 0;
+    stage = 0;
+}
 
 // 0x001677CC: the static "Localize" made behind its guard, then the picture's user name compared with it (as
 // sead::SafeString's == does: up to 0x40000 characters).
@@ -610,8 +615,19 @@ FaderLoadIconNode::FaderLoadIconNode(uint32_t address3ds) : UiNode4B9A10(3, addr
     m0F = 0;
 }
 
-void FaderLoadIconNode::startIn() { notPorted(0x0043BC1C); }
-void FaderLoadIconNode::hide() { notPorted(0x0043BDAC); }
+// 0x0043BC1C
+void FaderLoadIconNode::startIn() {
+    UiNode1B6E04::startIn();
+    turning.play(1.0f);
+}
+// 0x0043BDAC: its pictures as they were made.
+void FaderLoadIconNode::hide() {
+    UiNode1B6E04::hide();
+    turning.stop();
+    m1C->setVisible(front, false);
+    m1C->setVisible(back, false);
+    m1C->setVisible(frontBack, true);
+}
 
 // 0x00462CB0
 WipeNode::WipeNode(uint32_t address3ds) : UiNode4B9A10(3, address3ds) {

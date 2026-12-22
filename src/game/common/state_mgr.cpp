@@ -1,6 +1,8 @@
 // The game's state machines, the parts shared by every owner (game/common/state_mgr.h).
 #include "game/common/state_mgr.h"
 
+#include "crt/arm_float.h"
+
 namespace albw {
 
 // 0x0010BEC4 (inlined in 0x00107018, so the caller names the instruction that reads the name).
@@ -25,11 +27,11 @@ void StateMgrBase::allocNames(uint8_t count_) {
 }
 
 // 0x00352210
-void StateTimeline::logFrame(int32_t, float) {
+void StateTimeline::logFrame(int32_t line, float frame) {
     if (m20 && m3B)
-        notPorted(0x004A1CC8);
+        m20->setFrame(albw_f32_to_s32(frame), line);
     if (m24 && m3C)
-        notPorted(0x004A66FC);
+        m24->setFrame(albw_f32_to_s32(frame), line);
 }
 
 }  // namespace albw

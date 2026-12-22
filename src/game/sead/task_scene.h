@@ -203,16 +203,29 @@ public:
     uint32_t m1B8 = 0;            // +0x1B8
     albw::FaderSet* faderSet = nullptr;   // +0x1BC: set by the enter
     Heap* captureFader = nullptr; // +0x1C0: "CaptureFader", 0x140294 bytes in the task's first heap (0x0014C064)
-    // +0x1C4: a pointer to a buffer at +0x1D4 and 3, then zeros; the buffer's bytes (+0x1D4 to +0x20F) are left as
-    // memory had them.
-    uint32_t m1C8 = 3;            // +0x1C8
-    uint32_t m1CC = 0;            // +0x1CC
-    uint32_t m1D0 = 0;            // +0x1D0
+    // A screen to be captured (0x14 bytes; ScreenCapture::request makes them).
+    struct CaptureRequest {
+        void* images[2] = {};         // +0x00
+        uint16_t width = 0, height = 0;   // +0x08
+        uint8_t given = 0;            // +0x0C
+        uint8_t screen = 0;           // +0x0D
+        uint8_t two = 0;              // +0x0E: the capture has two pictures a screen; +0x0F is what a register held
+        uint8_t* taken = nullptr;     // +0x10: set once it is captured
+    };
+    // The screens waiting to be captured, a ring over the buffer at +0x1D4 (+0x1C4 points at it), whose bytes the
+    // constructor leaves as memory had them.
+    int32_t m1C8 = 3;             // +0x1C8: its room
+    int32_t m1CC = 0;             // +0x1CC: the first one's place
+    int32_t m1D0 = 0;             // +0x1D0: how many wait
+    CaptureRequest captures[3];   // +0x1D4
+    void pushCapture(const CaptureRequest& request);   // inline twice in 0x00231CE4: nothing when it is full
     uint8_t m210 = 0;             // +0x210: the faders cover the screen
     uint8_t m211 = 0;             // +0x211
     uint32_t m214 = 0;            // +0x214
     uint32_t m218[3] = {};        // +0x218: three words, each made by 0x0010BE38 (zero)
     uint32_t m224 = 0;            // +0x224
+    // 0x0014B1D4: bit 0 of the three words at +0x218 set or cleared, and with `more` bit 2 of those and of +0x214.
+    void leaveOut(bool out, bool more);
     // 0x0014B610, the task's calc, once a frame: whether the faders cover the screen, the cameras' step
     // (RenderSingleton::calc), then what of the effects, the scene and the layouts is not covered; +0x214's bits each
     // leave a part out. docs/render-task.md, "The calc".

@@ -178,22 +178,31 @@ struct CaptureNode : UiNode4B9A10 {
     explicit CaptureNode(uint32_t address3ds);
     void update() override {}       // 0x0026DE94
     void step() override;           // 0x0026E08C: the base's 0x0012C85C, then its capture's state
-    void startIn() override;        // 0x0026DF10, not ported
+    void startIn() override;        // 0x0026DF10
     bool inEnded() override;        // 0x0026DE98
-    void startOut() override;       // 0x0026DFF4, not ported, as are the next two
+    void startOut() override;       // 0x0026DFF4
     bool outEnded() override;       // 0x0026DF90
     void hide() override;           // 0x0026E108
 
     ScreenCapture* capture = nullptr;         // +0x74: null when there was no room
-    uint32_t m7C = 0, m80 = 0;                // +0x7C
-    float m84 = 1.0f, m88 = 1.0f;             // +0x84 (0x0026E1AC)
-    uint8_t m8E = 1;                          // +0x8E
+    uint32_t frame = 0, frames = 0;           // +0x7C: of going out
+    float perFrame = 1.0f;                    // +0x84: one over the frames (0x0026E1AC)
+    float left = 1.0f;                        // +0x88: how much of the picture is left, 1 down to 0
+    uint8_t m8C = 0;                          // +0x8C: not written by the constructor
+    uint8_t m8E = 1;                          // +0x8E: the capture's memory emptied when it comes in
+};
+
+// One of the capture's pictures (0xC bytes), two bytes a pixel; all 0 when there was no room for it.
+struct CaptureImage {
+    static constexpr uint32_t k3dsSize = 0xC;
+    uint32_t width = 0, height = 0;           // +0x00
+    void* data = nullptr;                     // +0x08
 };
 
 // The screen capture (0x84 bytes; 0x00231EE4, vtable 0x006D3B20): a command list over a 0x80-byte buffer and four
 // records, and a state machine of three states, Sleep (entered when made), Capture and Ready. Their handlers are the
 // table at 0x0069C488: Sleep's and Ready's are the class's virtual functions (slots +0x04 to +0x10), Capture's
-// per-frame one 0x002319D0; none has an exit handler.
+// per-frame one 0x002319D0; none has an exit handler. Its pictures are asked of the render task, which has a queue of three.
 class ScreenCapture {
 public:
     static constexpr uint32_t k3dsSize = 0x84;
@@ -201,18 +210,25 @@ public:
     ScreenCapture();   // 0x00231EE4
     ScreenCapture(const ScreenCapture&) = delete;
     ScreenCapture& operator=(const ScreenCapture&) = delete;
-    virtual ~ScreenCapture();   // 0x00231A04, not ported
-
+    // Slot +0x00 (0x00231A04): a heap of its own made in the render task's (+0x1C0), that one emptied first when +0x82 is
+    // set, and with `images` the pictures made in it: one a screen, or two when `mode` is not 0, of half the size when it is
+    // 2. Then both screens asked for. Answers the heap, null when there was no room.
+    virtual sead::Heap* make(uint8_t given, uint8_t mode_, bool images_);
     virtual void enterSleep();     // 0x00231BFC: nothing
     virtual void executeSleep();   // 0x002319CC: nothing
     virtual void enterReady();     // 0x00231BF8: nothing
     virtual void executeReady();   // 0x002319C8: nothing
-    void executeCapture();         // 0x002319D0, not ported
+    void executeCapture();         // 0x002319D0: Ready the frame after the pictures are taken
+    // 0x00231CE4: each screen's picture put in the render task's queue while there is room, and Capture entered.
+    void request(uint8_t given, uint8_t mode_);
 
-    uint32_t m04 = 0;                         // +0x04
+    sead::Heap* heap = nullptr;               // +0x04
     display::CommandList commands;            // +0x08
     StateMgr<ScreenCapture> state;            // +0x4C
-    uint8_t m82 = 1;                          // +0x82
+    CaptureImage* images[2][2] = {};          // +0x70: each screen's; not written by the constructor, as the next two
+    uint8_t mode = 0;                         // +0x80
+    uint8_t taken = 0;                        // +0x81: set by what takes the pictures
+    uint8_t m82 = 1;                          // +0x82: the render task's heap to be emptied by the next make
 };
 
 class Object70B800 {

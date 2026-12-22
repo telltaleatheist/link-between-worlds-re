@@ -126,10 +126,11 @@ struct TitleLogoNode : UiNode4B9A10 {
     using UiNode4B9A10::UiNode4B9A10;
     void startIn() override;   // 0x00489230
     void shown() override;     // 0x00489174
-    void hide() override;      // 0x00489248, not ported
+    void hide() override;      // 0x00489248
 
     LayoutPlay flash;                        // +0x74
     uint32_t stage = 0;                      // +0x80: 0 coming in, 1 to be held, 2 to flash, 3 flashed
+    uint8_t m84 = 0;                         // +0x84
 };
 
 // A fader's loading icon's node (0x8C bytes; 0x0043BDF4, vtable 0x006F162C, its disposer's 0x006F1680): Cm_LoadIconT,
@@ -137,8 +138,8 @@ struct TitleLogoNode : UiNode4B9A10 {
 struct FaderLoadIconNode : UiNode4B9A10 {
     static constexpr uint32_t k3dsSize = 0x8C;
     explicit FaderLoadIconNode(uint32_t address3ds);
-    void startIn() override;   // 0x0043BC1C, not ported
-    void hide() override;      // 0x0043BDAC, not ported
+    void startIn() override;   // 0x0043BC1C
+    void hide() override;      // 0x0043BDAC
 
     LayoutPlay turning;                      // +0x74: Loop
     nw::lyt::Pane* front = nullptr;          // +0x80: N_Omote_00

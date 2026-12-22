@@ -729,6 +729,12 @@ def stage_fissure_in(c):
             sm.run_case(c, '61, emitter %s %s, slit image %s' % (a, b, st),
                         frame('61', 'set Em.0 m110 f:%s\nset Em.0 m128 f:%s\nslitcall S change %s\n' % (a, b, st),
                               fissures(), frames='3'))
+    # the slit image's frames written in a log: in both its parts, in one, and in neither
+    for a, b in (('1', '1'), ('1', '0'), ('0', '1'), ('0', '0')):
+        sm.run_case(c, '61, the slit image logged %s %s' % (a, b), frame(
+            '61', 'block LL StateLogLine 4\nblock LA StateLogA\nblock LB StateLogB\nblock LG StateLog\n'
+            'set LA lines @LL\nset LB lines @LL.2\nset LG a @LA\nset LG b @LB\nset LG onA %s\nset LG onB %s\n'
+            'set S timeline @LG\n' % (a, b), fissures(), frames='3'))
     sm.run_case(c, '61, several frames', into('61', fissures()) + ''.join(
         'set M frames %X\nframe M 61 0\ndump\n' % f for f in (0x1E, 0x1F, 0x46, 0x4B, 0x58, 0x5B, 0x5F, 0x60, 0x7E)))
     sm.run_case(c, '61, frame 5F, the record remade', frame('61', 'ret remade 04030201\n', fissures() + 'set Player m5AC 7\n',

@@ -21,6 +21,7 @@
 #include "game/sead/task_scene.h"
 #include "game/engine/camera_math.h"
 #include "game/graphics/light_buffers.h"
+#include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
 #include "game/sead/safe_string.h"
 
@@ -115,13 +116,99 @@ ScreenCapture::ScreenCapture() {
     state.changeState(0);   // 0x0065EDC8
 }
 
-ScreenCapture::~ScreenCapture() { notPorted(0x00231A04); }
+namespace {
+
+sead::TaskRender& renderTask(uint32_t reader) {
+    if (!sead::TaskRender::sInstance)   // FIX (A)
+        originalFaults(reader, "a screen captured with no render task");
+    return *sead::TaskRender::sInstance;
+}
+
+// A picture from the current heap, its pixels at 0x80; null, or with no pixels, when there is no room. FIX (A): with room
+// for the pixels alone, the original writes the picture through null at `writer`.
+CaptureImage* makeImage(uint32_t width, uint32_t height, uint32_t writer) {
+    void* const block = sead::allocFromCurrentHeap(CaptureImage::k3dsSize, sizeof(CaptureImage));   // 0x0010BAB4
+    CaptureImage* const image = block ? new (block) CaptureImage() : nullptr;
+    const uint32_t bytes = width * height * 2;
+    if (void* const data = sead::allocFromHeap(bytes, nullptr, 0x80, bytes)) {   // 0x0010CEE0
+        if (!image)
+            originalFaults(writer, "a captured picture with no room for its size");
+        image->width = width;
+        image->height = height;
+        image->data = data;
+    }
+    return image;
+}
+
+}  // namespace
+
+// 0x00231A04. FIX (A): emptying the heap forgets the pictures that were in it; asked for no new ones, the original would
+// read them from the memory just given back (none of the callers found asks that).
+sead::Heap* ScreenCapture::make(uint8_t given, uint8_t mode_, bool images_) {
+    mode = mode_;
+    sead::TaskRender& task = renderTask(m82 ? 0x00231A30 : 0x00231A68);
+    if (m82) {
+        if (!task.captureFader)   // FIX (A)
+            originalFaults(0x00231A34, "no heap for screen captures");
+        task.captureFader->freeAll();   // slot +0x28
+        for (auto& screen : images)     // FIX (A)
+            screen[0] = screen[1] = nullptr;
+    }
+    m82 = 1;
+    heap = sead::ExpHeap::create(0, "CaptureReal", task.captureFader, 1, false);   // 0x0010B954
+    sead::ScopedCurrentHeapSetter current(heap);                                   // 0x0010983C, when there is one
+    const uint32_t width = mode_ == 2 ? 0x80 : 0x100, height = mode_ == 2 ? 0x100 : 0x200;
+    if (images_)
+        for (auto& screen : images) {
+            screen[0] = makeImage(width, height, 0x00231B20);
+            if (mode_)
+                screen[1] = makeImage(width, height, 0x00231B98);
+        }
+    request(given, mode_);
+    return heap;
+}
+
+// 0x00231CE4. With two pictures a screen (mode 1) the second is put first. FIX (A): in the other modes the original stores
+// what a register held as the queue's second picture; ours stores none.
+void ScreenCapture::request(uint8_t given, uint8_t mode_) {
+    mode = mode_;
+    taken = 0;
+    const auto of = [](const CaptureImage* image, uint32_t reader) -> const CaptureImage& {
+        if (!image)   // FIX (A)
+            originalFaults(reader, "a screen asked for with no picture to put it in");
+        return *image;
+    };
+    const CaptureImage& size = of(images[0][0], 0x00231D08);
+    for (uint32_t i = 0; i < 2; ++i) {
+        sead::TaskRender::CaptureRequest r;
+        if (mode_ == 1) {
+            r.images[0] = of(images[i][1], i ? 0x00231E40 : 0x00231E30).data;
+            r.images[1] = of(images[i][0], i ? 0x00231E44 : 0x00231E2C).data;
+        } else {
+            r.images[0] = of(images[i][0], 0x00231DC0).data;
+        }
+        r.width = uint16_t(size.width);
+        r.height = uint16_t(size.height);
+        r.given = given;
+        r.screen = uint8_t(i);
+        r.two = mode_ != 0;
+        r.taken = &taken;
+        renderTask(0x00231D5C).pushCapture(r);
+    }
+    state.changeState(1);   // 0x0065EDC8
+}
 
 void ScreenCapture::enterSleep() {}
 void ScreenCapture::executeSleep() {}
 void ScreenCapture::enterReady() {}
 void ScreenCapture::executeReady() {}
-void ScreenCapture::executeCapture() { notPorted(0x002319D0); }
+// 0x002319D0
+void ScreenCapture::executeCapture() {
+    if (!taken)
+        state.count = 0;
+    else if (int32_t(state.count) >= 1)
+        state.changeState(2);   // 0x0065EDC8
+}
 
 Object70B800* Object70B800::sInstance = nullptr;
 sead::SingletonDisposer<Object70B800>* Object70B800::sSingletonDisposer_ = nullptr;
@@ -245,11 +332,47 @@ void CaptureNode::step() {
         originalFaults(0x0026E0A0, "no screen capture to step");
     capture->state.executeState(0x0026E0D4);
 }
-void CaptureNode::startIn() { notPorted(0x0026DF10); }
+// 0x0026DF10. FIX (A): with no capture, or no room for its heap, the original goes through null.
+void CaptureNode::startIn() {
+    if (!capture)
+        originalFaults(m8E ? 0x0026DF38 : 0x0026DF30, "no screen capture to start");
+    if (!m8E)
+        capture->m82 = 0;
+    capture->make(0, 0, true);   // its slot +0x00
+    if (!capture->heap)
+        originalFaults(0x0026DF50, "a screen capture with no heap to shrink");
+    capture->heap->adjust();   // slot +0x14
+    frames = 1;
+    perFrame = 1.0f;
+    frame = 0;
+    left = 1.0f;
+    m8C = 0;
+    m18 |= 4;
+}
 bool CaptureNode::inEnded() { return !(m18 & 4); }   // 0x0026DE98
-void CaptureNode::startOut() { notPorted(0x0026DFF4); }
-bool CaptureNode::outEnded() { return notPorted(0x0026DF90), true; }
-void CaptureNode::hide() { notPorted(0x0026E108); }
+// 0x0026DFF4: gone in 15 frames, what is under it drawn again.
+void CaptureNode::startOut() {
+    frames = 15;
+    perFrame = bitsFloat(0x3D888889);   // 1/15
+    frame = 0;
+    renderTask(0x0014B1D8).leaveOut(false, true);
+}
+// 0x0026DF90
+bool CaptureNode::outEnded() {
+    if (frame >= frames)
+        return true;
+    ++frame;
+    left = 1.0f - (frames <= frame ? 1.0f : float(frame) * perFrame);
+    return false;
+}
+// 0x0026E108
+void CaptureNode::hide() {
+    m8E = 1;
+    UiNode1B6E04::hide();
+    if (!capture)   // FIX (A)
+        originalFaults(0x0065EDD4, "no screen capture to put to sleep");
+    capture->state.changeState(0);   // 0x0065EDC8
+}
 
 // 0x0012ED04. FIX (A): a node that was never made (null) is put in the list; the sort reads it through null.
 void Object70B800::addNode(UiNode* node) {

@@ -284,7 +284,7 @@ def play_cases():
          [play(0, 9, 1.0, 1.0), play(0, -1, 0.0, 1.0), ranim('stop', 0, -1), ranim('stop', 0, 9), ranim('stop', 0, 1),
           play(0, 1, 5.0, 1.0), ranim('stopall', 0)] + steps(0, 1), None),
         # a layout something else moves; one under another, waiting with it or not
-        (three + [ranim('hset', 0, 0x10, 1), play(0, 0, 0.0, 1.0)] + steps(0, 2) + [ranim('hset', 0, 0x10, 0), ranim('update', 0),
+        (three + hold(GAME, BTN, 'OnOff') + [ranim('hset', 2, 4, 4), ranim('hset', 0, 0x10, 1), play(0, 0, 0.0, 1.0)] + steps(0, 2) + [ranim('hset', 0, 0x10, 0), ranim('update', 0),
           ranim('hset', 0, 4, 2), ranim('hset', 1, 4, 3)] + steps(0, 1) + [ranim('hset', 0, 0x70, 0xFF), play(0, 0, 0.0, 1.0)] +
          steps(0, 2) + [ranim('hset', 1, 4, 0), ranim('hset', 1, 0x70, 0), ranim('hset', 0, 0x70, 0xA), ranim('update', 0),
                         ranim('hset', 0, 0x70, 2), ranim('update', 0), play(2, 0, 99.0, 2.0)] + steps(2, 2), None),
@@ -304,10 +304,10 @@ def layout_play(c):
     startup_run.run(c, 'startup_layout_play', [(NORMAL, o, s) for o, s in play_cases()], waive=[
         # what moves the layout, looked at again after its panes are set: none, as it was just before
         (0x001671E4, 'held')], functions=[
-        (0x001672F8, 164), (0x00168260, 72), (0x001683EC, 72), (0x001670E0, 356), (0x001682A8, 324)])
+        (0x001672F8, 164), (0x00168260, 72), (0x001683EC, 72), (0x001670E0, 356), (0x001681E4, 32), (0x001682A8, 324)])
 
 
-NODE, HELD, LOGO, PLAIN, IN_OUT, BASE_NODE = range(6)
+NODE, HELD, LOGO, PLAIN, IN_OUT, BASE_NODE, FADER_ICON = range(7)
 HIDDEN, IN, BACK, SHOWN, OUT = range(5)
 PLAY_IN, PLAY_OUT, PLAY_OTHER = 0x20, 0x2C, 0x74
 
@@ -346,7 +346,7 @@ def node_cases():
          [ranim('nset', 0, PLAY_IN + 8, 0)] + plays, None),
         # each class's own slots, called one after the other
         (btn + [op for k in range(6) for op in node(k, k, 1 if k != BASE_NODE else None, 0, 1, 0 if k in (HELD, LOGO) else None) +
-                [ranim('call', k, s) for s in slots if not (k == LOGO and s in (0x28, 0x34))]], None),
+                [ranim('call', k, s) for s in slots if not (k == LOGO and s == 0x28)]], None),
         # in, shown, out and hidden again; sent back while it comes in, and once it is in
         (btn + node(NODE, 0, 1) + turns(0, 1) + [go(0, IN)] + turns(0, 6) + [go(0, OUT)] + turns(0, 2) +
          [ranim('stop', 0, 0)] + turns(0, 2),
@@ -383,7 +383,12 @@ def node_cases():
          ranim('nset', 1, 0x68, 0x10), ranim('call', 1, 8), 'ranim full 1 1', ranim('step', 0), ranim('call', 1, 8)], None),
         # the title logo's stages before its flash
         (btn + node(LOGO, 0, 1, other=1) + [go(0, IN)] + turns(0, 6) + [ranim('nset', 0, 0x80, v) for v in (1,)] + turns(0, 1) +
-         [ranim('nset', 0, 0x80, 3)] + turns(0, 1), None),
+         [ranim('nset', 0, 0x80, 3)] + turns(0, 1) + [ranim('nset', 0, 0x84, 1), go(0, OUT)] + turns(0, 1) +
+         [ranim('stop', 0, 1)] + turns(0, 2), None),
+        # the faders' loading icon: its own slots, then in, shown, out and hidden, its pictures the other way round
+        (base(GAME) + hold(GAME, BTN, 'OnOff') + node(FADER_ICON, 0) + [ranim('call', 0, s) for s in slots] + [go(0, IN)] +
+         turns(0, 4) + [go(0, SHOWN)] + turns(0, 2) + [go(0, OUT)] + turns(0, 2) + [ranim('stop', 1, 2), 'ranim turn 1'] +
+         turns(0, 2), None),
     )]
 
 
@@ -397,7 +402,7 @@ def layout_nodes(c):
         (0x002317C0, 396), (0x00231524, 116), (0x00231448, 36), (0x00532BA0, 140), (0x00532C78, 72), (0x0051E300, 60),
         (0x0012C85C, 356), (0x00232384, 184), (0x00232478, 20), (0x0023251C, 36), (0x00232468, 16), (0x001B6C04, 32),
         (0x001B6AFC, 60), (0x00167244, 180), (0x001B6D50, 60), (0x001B6D40, 16), (0x001B6CE4, 60), (0x001B6DE0, 36),
-        (0x004B9288, 92), (0x004B99AC, 100), (0x00487030, 8), (0x00489230, 24), (0x0012C6A8, 8), (0x0012C6B8, 8),
+        (0x004B9288, 92), (0x004B99AC, 100), (0x00487030, 8), (0x00489230, 24), (0x00489248, 28), (0x0043BC1C, 28), (0x0043BDAC, 72), (0x0012C6A8, 8), (0x0012C6B8, 8),
         (0x0012C7E8, 8)])
 
 
@@ -435,19 +440,16 @@ def frame_cases():
          ranim('hset', 2, 4, 4), ranim('call', 3, 8), ranim('hset', 2, 0x10, 1), 'ranim frame',
           ranim('hset', 2, 0x10, 0)] + both +
          [ranim('hset', 3, 0x70, 2)] + both + [ranim('hset', 2, 4, 0), ranim('hset', 2, 0x70, 2)] + both, None),
-        # the capture unseen; its states, and what they are logged to
+        # the capture unseen; its states, and what they are logged to, with counts past what the log holds
         (ui + [ranim('nset', CAPTURE, 0x18, 0), 'ranim frame', ranim('nset', CAPTURE, 0x18, 3), ranim('capture', CAPTURE, 2),
-               'ranim frame'] + [op for l in ((0, 0, 1, 1), (1, 1, 0, 0)) for op in (ranim('capture', CAPTURE, 0, *l),
-                'ranim frame')], None),
-        (ui + [ranim('capture', CAPTURE, 0, 1, 1, 1, 0), 'ranim frame'], 'notported@4a1cc8'),
-        (ui + [ranim('capture', CAPTURE, 0, 1, 1, 0, 1), 'ranim frame'], 'notported@4a66fc'),
-        (ui + [ranim('capture', CAPTURE, 1), 'ranim frame'], 'notported@2319d0'),
-        # the capture's own slots, not ported
-        (ui + [go(CAPTURE, IN), 'ranim frame'], 'notported@26df10'),
+               'ranim frame', ranim('capture', CAPTURE, 1), 'ranim frame'] + [op for l in ((0, 0, 1, 1), (1, 1, 0, 0)) for op in (ranim('capture', CAPTURE, 0, *l),
+                'ranim frame')] +
+         [op for l in ((1, 1, 1, 0), (1, 1, 0, 1), (1, 1, 1, 1)) for op in [ranim('capture', CAPTURE, 0, *l)] +
+          ['ranim frame'] * 2 + [ranim('cset', CAPTURE, 0x4C, n) for n in (0x7FFFFF00, 0xFFFFFFFE)][-1:] + ['ranim frame']],
+         None),
         (ui + [ranim('nset', CAPTURE, 0xD, IN), ranim('nset', CAPTURE, 0xE, IN), ranim('nset', CAPTURE, 0x18, 7), 'ranim frame',
                ranim('nset', CAPTURE, 0x18, 3), 'ranim frame', 'ranim frame'], None),
-        (ui + [go(CAPTURE, OUT), 'ranim frame'], 'notported@26dff4'),
-        (ui + [ranim('nset', CAPTURE, 0xD, OUT), 'ranim frame'], 'notported@26df90'))]
+    )]
 
 
 @test('startup_layout_frame', sources=startup_run.SOURCES + ME)
@@ -457,7 +459,65 @@ def layout_frame(c):
         *[(a, w) for at in (0x0012E990, 0x0012EE4C) for a, w in ((at, 'failed'), (at + 4, 'held'), (at + 8, 'failed'))]],
         functions=[
         (0x0012E878, 448), (0x0012ED94, 340), (0x0026E08C, 124), (0x004388C4, 40), (0x00445754, 32), (0x00445774, 24),
-        (0x0012C7F8, 100), (0x0026DE98, 24), (0x00352210, 108)])
+        (0x0012C7F8, 100), (0x0026DE98, 24), (0x00352210, 108), (0x004A1CC8, 20), (0x004A66FC, 20)])
+
+
+ROOM = 0x140294   # the render task's heap for captures, as its prepare makes it (0x003239BC)
+TAKEN, EMPTIED = 0x81, 0x82
+
+
+def capture_cases():
+    ui = base(GAME) + ['ranim ui']
+    room = ui + [ranim('froom', ROOM)]
+    frame = ['ranim frame']
+    taken = [ranim('cset', CAPTURE, TAKEN, 1)]
+    make = lambda given, mode, images: ranim('make', CAPTURE, given, mode, images)
+    slot = lambda s: ranim('call', CAPTURE, s)
+    kept = [ranim('cset', CAPTURE, EMPTIED, 0)]
+    return [(o, s) for o, s in (
+        # in, its screens taken some frames later, shown, out in 15 frames and hidden; then in again over what it had, and
+        # with the queue full
+        (room + [go(CAPTURE, IN)] + frame * 3 + taken + frame * 3 + [go(CAPTURE, SHOWN)] + frame * 2 + [go(CAPTURE, OUT)] +
+         frame * 18 + [ranim('ring', 0, 1), go(CAPTURE, IN)] + frame + taken + frame * 2 + [ranim('ring', 0, 0), ranim('nset', CAPTURE, 0x8E, 0),
+          slot(0x14), slot(0x14), slot(0x34)], None),
+        # going out: its frames done, one left, none, and more than it has; what the render task leaves out, set and cleared
+        (room + [op for at, n in ((0, 0), (0, 1), (1, 2), (0xFFFFFFFE, 0xFFFFFFFF), (0xFFFFFFFF, 0), (3, 9), (15, 15), (16, 15))
+                 for op in (ranim('nset', CAPTURE, 0x7C, at), ranim('nset', CAPTURE, 0x80, n), ranim('nset', CAPTURE, 0x84, 0.25),
+                            slot(0x30))] +
+         [ranim('leave', a, b, v) for a in (0, 1) for b in (0, 1) for v in (0, 0xFFFFFFFF, 0x12345678)], None),
+        # every mode, with a place in the queue at its start, at its end and past it, and with room for one, or none
+        (room + [op for k, mode in enumerate((0, 1, 2, 3)) for op in (ranim('ring', k % 3, 0), make(0xA5 + k, mode, 1))] +
+         [op for at in range(3) for n in range(4) for op in (ranim('ring', at, n), make(at, n % 3, 1))], None),
+        # its pictures kept, the heap not emptied: no room for another, so the test's heap gives them
+        (room + [make(1, 1, 1)] + kept + [make(2, 0, 0)] + kept + [make(3, 1, 1), ranim('ring', 0, 0)] + kept + [make(4, 2, 0)], None),
+        # a heap with room for some of the pictures, and for none of their pixels
+        *[(ui + [ranim('froom', n)] + [op for m in (0, 1, 2) for op in (ranim('ring', 0, 0), make(1, m, 1))], None)
+          for n in (0x130000, 0x100000, 0x50000, 0x2000)],
+        # and for none of them, one, or three: each only its size
+        *[(ui + [ranim('froom', n), make(1, m, 1)], 'fault@' + at) for n, m, at in (
+            (0x154, 0, '231d08'), (0x158, 1, '231d08'), (0x160, 1, '231e30'), (0x160, 0, '231dc0'), (0x1A0, 1, '231e40'))],
+        # a heap emptied and no new pictures asked for: ours has none (FIX (A)), and the original the old ones
+        (room + [make(0, 0, 1), make(0, 0, 0)], 'ours@231d08'),
+        # the capture taken before and after its first frame
+        (room + [ranim('capture', CAPTURE, 1)] + [op for n in (0, 1, 2, 0x7FFFFFFF, 0x80000000) for t in (0, 1)
+                 for op in (ranim('capture', CAPTURE, 1), ranim('cset', CAPTURE, 0x4C, n), ranim('cset', CAPTURE, TAKEN, t),
+                            'ranim frame')], None),
+        # no heap to capture in, no room for one, and no picture to put a screen in
+        (ui + [slot(0x14)], 'fault@231a34'),
+        (room + [make(0, 0, 1)] + kept + [ranim('nset', CAPTURE, 0x8E, 0), slot(0x14)], 'fault@26df50'),
+        (room + [make(0, 0, 0)], 'fault@231d08'),
+        (room + [make(0, 0, 1)] + kept + [make(0, 1, 0)], 'fault@231e30'))]
+
+
+@test('startup_layout_capture', sources=startup_run.SOURCES + ME)
+def layout_capture(c):
+    startup_run.run(c, 'startup_layout_capture', [(NORMAL, o, s) for o, s in capture_cases()], functions=[
+        (0x00231A04, 484), (0x00231CE4, 360), (0x002319D0, 52), (0x0026DF10, 124), (0x0026DFF4, 40), (0x0026DF90, 92),
+        (0x0026E108, 44), (0x0014B1D4, 132)], dead=[
+        # a picture's width and height, each above 0 by the function itself
+        (0x00231AE8, 'failed'), (0x00231AF8, 'held'), (0x00231B68, 'failed'), (0x00231B70, 'held'),
+        # no frames, or the count past the last number: it was below the frames just before
+        (0x0026DFAC, 'failed'), (0x0026DFB4, 'held'), (0x0026DFBC, 'held')])
 
 
 FLASH = 'SE_S_TITLE_LOGO_FLASH'

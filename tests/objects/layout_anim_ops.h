@@ -17,7 +17,9 @@
 #include "game/common/object_0070b800.h"
 #include "game/layout/animation.h"
 #include "game/layout/material.h"
+#include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
+#include "game/sead/task_scene.h"
 #include "game/sound/sound_system.h"
 
 namespace objtest {
@@ -33,6 +35,7 @@ struct Node {
     uint32_t* stage;           // its +0x80
 };
 inline std::vector<Node> gNodes;
+inline albw::StateLogLine* gLines[2];   // the last log's two, four lines each
 
 inline std::vector<uint8_t> bytesOf(const std::string& h) {
     std::vector<uint8_t> b;
@@ -104,6 +107,35 @@ inline void playState(std::string& out, const albw::LayoutPlay& p) {
            hex(addr(p.layout));
 }
 
+inline void captureState(std::string& out, const albw::CaptureNode& n) {
+    const albw::ScreenCapture& c = *n.capture;
+    out += "/" + hex(c.state.count) + "," + hex(uint8_t(c.state.current));
+    if (c.state.timeline)
+        for (const albw::StateLogLine* l : {gLines[0], gLines[1]})
+            words(out, l, 12);
+    for (uint32_t v : {n.frame, n.frames, albw_f32_bits(n.perFrame), albw_f32_bits(n.left), uint32_t(n.m8C), uint32_t(n.m8E),
+                       c.heap ? c.heap->objectAddress3ds : 0, uint32_t(c.mode), uint32_t(c.taken), uint32_t(c.m82)})
+        out += "," + hex(v);
+    for (const auto& screen : c.images)
+        for (int k = 0; k < 2; ++k) {
+            const albw::CaptureImage* const i = k && !c.mode ? nullptr : screen[k];
+            out += ":" + hex(addr(i));
+            if (i)
+                out += "," + hex(i->width) + "," + hex(i->height) + "," + hex(addr(i->data));
+        }
+    const sead::TaskRender* const t = sead::TaskRender::sInstance;
+    if (!t)
+        return;
+    out += ":" + hex(uint32_t(t->m1CC)) + "," + hex(uint32_t(t->m1D0)) + "," + hex(t->m214);
+    words(out, t->m218, 3);
+    for (const auto& r : t->captures)
+        out += ":" + hex(addr(r.images[0])) + "," + hex(addr(r.images[1])) + "," + hex(r.width | uint32_t(r.height) << 16) + "," +
+               hex(r.given | uint32_t(r.screen) << 8 | uint32_t(r.two) << 16) + "," +
+               hex(r.taken == &c.taken ? addr(&c) + 0x81 : 0);
+    for (sead::Heap* h : {t->captureFader, c.heap})
+        out += ":" + (h ? hex(h->size) + "," + hex(h->getFreeSize()) : "0");
+}
+
 inline std::string state() {
     std::string out;
     for (const albw::LayoutHolder* h : gHolders) {
@@ -129,9 +161,9 @@ inline std::string state() {
         if (n.extra)
             playState(out, *n.extra);
         if (n.stage)
-            out += "/" + hex(*n.stage);
+            out += "/" + hex(*n.stage) + "," + hex(static_cast<const albw::TitleLogoNode*>(n.node)->m84);
         if (auto* const c = dynamic_cast<const albw::CaptureNode*>(n.node))
-            out += "/" + hex(c->capture->state.count) + "," + hex(uint8_t(c->capture->state.current));
+            captureState(out, *c);
     }
     if (const albw::Object70B800* const ui = albw::Object70B800::sInstance)
         for (const auto& list : ui->mF1C) {
@@ -239,9 +271,9 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
     } else if (verb == "lost") {
         const_cast<nw::lyt::TexInfo*>(gHolders.at(x(1))->anims[x(2)].anim->textures[x(3)])->physical = 0;
     } else if (verb == "node") {
-        static const uint32_t kSize[] = {0x74, 0x80, 0x84, 0x20, 0x38, 0x1C};
+        static const uint32_t kSize[] = {0x74, 0x80, 0x88, 0x20, 0x38, 0x1C, 0x8C};
         const uint32_t k = x(1);
-        void* const block = sead::allocFromCurrentHeap(kSize[k], sizeof(albw::TitleLogoNode));
+        void* const block = sead::allocFromCurrentHeap(kSize[k], sizeof(albw::WipeNode));
         switch (k) {
         case 0: gNodes.push_back({new (block) albw::UiNode4B9A10(0, addr(block)), nullptr, nullptr}); break;
         case 1: {
@@ -256,6 +288,12 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
         }
         case 3: gNodes.push_back({new (block) albw::UiNode232540(), nullptr, nullptr}); break;
         case 4: gNodes.push_back({new (block) albw::UiNode1B6E04(), nullptr, nullptr}); break;
+        case 6: {
+            auto* const n = new (block) albw::FaderLoadIconNode(addr(block));
+            gNodes.push_back({n, &n->turning, nullptr});
+            gHolders.push_back(n->m1C);
+            break;
+        }
         default: gNodes.push_back({new (block) albw::UiNode(), nullptr, nullptr}); break;
         }
         got = addr(block);
@@ -265,7 +303,16 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
         auto* const u = dynamic_cast<albw::UiNode232540*>(n.node);
         auto* const b = dynamic_cast<albw::UiNode1B6E04*>(n.node);
         auto* const c = dynamic_cast<albw::UiNode4B9A10*>(n.node);
-        if (at == 0xD)
+        if (auto* const s = dynamic_cast<albw::CaptureNode*>(n.node); s && at >= 0x7C) {
+            switch (at) {
+            case 0x7C: s->frame = v; break;
+            case 0x80: s->frames = v; break;
+            case 0x84: s->perFrame = f(3); break;
+            default: s->m8E = uint8_t(v); break;
+            }
+        } else if (auto* const l = dynamic_cast<albw::TitleLogoNode*>(n.node); l && at == 0x84)
+            l->m84 = uint8_t(v);
+        else if (at == 0xD)
             n.node->state = int8_t(v);
         else if (at == 0xE)
             n.node->next = int8_t(v);
@@ -359,14 +406,44 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
         albw::StateMgrBase& s = dynamic_cast<albw::CaptureNode&>(*gNodes.at(x(1)).node).capture->state;
         s.current = int8_t(x(2));
         if (w.size() > 3) {
-            void* const block = sead::allocFromCurrentHeap(0x40, sizeof(albw::StateTimeline));
-            auto* const log = new (block) albw::StateTimeline();
-            log->m20 = x(3) ? block : nullptr;
-            log->m24 = x(4) ? block : nullptr;
+            auto* const log = new (sead::allocFromCurrentHeap(0x40, sizeof(albw::StateTimeline))) albw::StateTimeline();
+            static albw::StateLogA a;
+            static albw::StateLogB b;
+            for (albw::StateLogLine*& l : gLines)
+                l = new (sead::allocFromCurrentHeap(0x30, 4 * sizeof(albw::StateLogLine))) albw::StateLogLine[4];
+            a.lines = gLines[0];
+            b.lines = gLines[1];
+            log->m20 = x(3) ? &a : nullptr;
+            log->m24 = x(4) ? &b : nullptr;
             log->m3B = uint8_t(x(5));
             log->m3C = uint8_t(x(6));
             s.timeline = log;
         }
+    } else if (verb == "turn") {
+        auto& n = dynamic_cast<albw::FaderLoadIconNode&>(*gNodes.at(gNodes.size() - x(1)).node);
+        for (nw::lyt::Pane* p : {n.front, n.back, n.frontBack})
+            p->flags ^= 1;
+    } else if (verb == "cset") {
+        albw::ScreenCapture& c = *dynamic_cast<albw::CaptureNode&>(*gNodes.at(x(1)).node).capture;
+        if (x(2) == 0x4C)
+            c.state.count = x(3);
+        else
+            (x(2) == 0x81 ? c.taken : c.m82) = uint8_t(x(3));
+    } else if (verb == "make") {
+        sead::Heap* const h =
+            dynamic_cast<albw::CaptureNode&>(*gNodes.at(x(1)).node).capture->make(uint8_t(x(2)), uint8_t(x(3)), x(4) != 0);
+        got = h ? h->objectAddress3ds : 0;
+    } else if (verb == "froom") {
+        sead::TaskRender::sInstance->captureFader = sead::ExpHeap::create(x(1), "CaptureFader", heap, 1, false);
+    } else if (verb == "ring") {
+        sead::TaskRender::sInstance->m1CC = int32_t(x(1));
+        sead::TaskRender::sInstance->m1D0 = int32_t(x(2));
+        for (auto& r : sead::TaskRender::sInstance->captures)
+            r = {};
+    } else if (verb == "leave") {
+        sead::TaskRender& t = *sead::TaskRender::sInstance;
+        t.m214 = t.m218[0] = t.m218[1] = t.m218[2] = x(3);
+        t.leaveOut(x(1) != 0, x(2) != 0);
     } else if (verb == "pause") {
         albw::EngineSingleton::sInstance->m22 = uint8_t(x(1));
     } else {

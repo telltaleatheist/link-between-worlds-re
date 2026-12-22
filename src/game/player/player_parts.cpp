@@ -192,7 +192,7 @@ void SlitImage::step(float speed) {
         (this->*state.execute[state.current])();
         ++state.count;
         if (state.timeline)
-            notPorted(0x00352210);   // the frame logged; nothing the port runs sets the logger
+            state.timeline->logFrame(1, float(state.count));
     }
     EmitterData* first = set->data->list;
     const float push = speed * 25.0f;
