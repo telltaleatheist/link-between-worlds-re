@@ -11,16 +11,15 @@ Every entry is a hash of:
 
 | key | what | evidence |
 |---|---|---|
-| `ID` | the kind of actor: a number (545 different ones in the dump), **not** an index into the actor registration table (`0x0019B51C` calls) nor into the order of `Archive/ActorProfile.szs`: both were tried and do not fit (see below) | data |
+| `ID` | the kind of actor: a number (545 different ones in the dump). It is not an index into the actor registration table (`0x0019B51C` calls) but a row of a table that gives one ("How an entry becomes an actor", below) | `0x003C79C0`, `0x003C5604` |
 | `TYP`, `UNQ`, `SER`, `CLP`, `NME` | a type number, a unique number, an optional serial, a clip value, an optional name (4,535 of the 16,618 entries have one; the rest do not) | data |
-| `SRT` | nine floats: scale, rotation, translation (scale first: the first three of a placed Maiamai are 1) | data; the order of the last six is the usual one, not read from the code |
+| `SRT` | nine floats: scale, rotation, translation (scale first: the first three of a placed Maiamai are 1) | `0x0027BA50`: scale, rotation in degrees, position |
 | `ARG` | 13 integers read by `0x0027ACA4` into a placement record (arg 0 to 3 as u16 at +0x28, +0x2A, +0x2C, +0x2E; arg 4 u8 +0x30; arg 5 u8 +0x31; arg 6 u16 +0x32; arg 7 u16 +0x34; arg 8 u8 +0x3C; arg 9 u8 +0x3D; arg 10 to 12 u16 at +0x3E, +0x40, +0x42), then the same list read again as 13 floats into +0x44 (the file's ARG has 14 entries; the 14th is not read by this routine) | `0x0027ACD8` to `0x0027AD88`, floats `0x0027AD04` to `0x0027AD10` |
-| `FLG` | four integers: u8 at +0x36, u8 at +0x37, **u16 at +0x38 (the one that holds a save flag id in the data)**, u16 at +0x3A | `0x0027ADDC` to `0x0027ADF8` |
-| `LNK`, `RIL` | links to other entries and to rails | not decoded |
+| `FLG` | four integers: u8 at +0x36, u8 at +0x37, **u16 at +0x38: a flag that must be set**, u16 at +0x3A: a flag that must not be; the two u8 say which set of flags each is in | `0x0027ADDC` to `0x0027ADF8`, `0x00547578` |
+| `LNK`, `RIL` | links to other entries (up to 0x60, three numbers each) and to rails (up to four pairs) | `0x0027B58C`, `0x0027B680` |
 
-**What the third FLG number means is not traced to the game's actor code.** In the data it is 0 for most entries and a save flag id (the ids the flag array uses, docs/saves.md) for
-others; the stored copy at +0x38 of the placement record was not followed to a call of the flag getter `0x00584B94`. The program keeps the number and calls it the
-"appear flag" (a name for where it sits, not a claim).
+**The third FLG number** is what the program calls the "appear flag": the entry is only made when that flag is set (`0x00547578`, read; "How an entry becomes an actor", below). It is 0, no flag, for
+most entries. Which set the flag is in is the first number's: 4 is the save's flag array (docs/saves.md).
 
 A course file (`FieldLight_course.byaml`, `FieldDark_course.byaml`, and the others) holds `FLR`, `ICN` (map icons), `CLP`, `SET` (the stages in the course with an origin each) and, in the
 eleven field kinds' courses (the two overworlds', and the caves', interiors', attractions' and enemy battles' of each world), **`KST`: 50 entries, each a Maiamai's number (1 to 50) and a region group (0 to 8 in Hyrule, 0 to 6 in Lorule)**. The game's reader of `KST` is `0x001BB788`
@@ -46,6 +45,286 @@ name (`MSG`) and its place in the list. The dungeons' `RETRY` is not read here. 
 `course_read` compares both sides byte for byte on the player's 26 courses and on made-up ones, every instruction and both ways of every condition covered but the waived ones (each
 with its proof in `tests/differential/test_course.py`).
 
+## The game's stage loader
+
+Written 2026-12-22, at af0da8f4 (ALBW-306). A survey, nothing ported: how the game reads a stage file and puts its actors, rooms and exits in place, cut into stories.
+**Ran** is what the original did in the harness; **read** is from its code only. No position, flag id or list from a file is written here.
+
+### How it was measured
+
+The original in the test harness, booted by itself with the stand-ins of docs/startup-world.md, "TaskRender's calc (ALBW-278)" (the vblank wait, the services, an empty save, no sound
+library). The static initializers run first; the same two (`0x005A39C8`, `0x005F30B8`) stop at the harness's instruction budget. At calc 183 the game loads a stage by itself, the
+one behind its title. For the others the next stage's three words were replaced as `0x004EECD4` read them (`0x004EED68`); everything after is the game's own code on the player's
+own files. The trace covers one thread from each function's entry to its return, through the first pass of the actors' queue that finds something in it.
+
+| run | kind, stage | `System` (rooms, entrances) | `Objs` | rails | dropped by the flags | kept | queued | at once | made | makers |
+|---|---|---|---|---|---|---|---|---|---|---|
+| the game's own, behind the title: an overworld room | 0, 17 | 90 (1, 17) | 164 | 13 | 48 | 113 | 3 | 0 | 123 | 32 |
+| an overworld room | 0, 0 | 52 (1, 8) | 57 | 3 | 4 | 47 | 6 | 0 | 56 | 25 |
+| an interior | 2, 11 | 16 (4, 12) | 100 | 28 | 31 | 66 | 3 | 0 | 42 | 16 |
+| a dungeon | 9, 0 | 60 (9, 28) | 129 | 16 | 1 | 115 | 13 | 0 | 42 | 20 |
+| another dungeon | 11, 0 | 96 (21, 24) | 313 | 39 | 0 | 306 | 7 | 0 | 52 | 18 |
+| a cave | 4, 24 | 16 (2, 7) | 67 | 23 | 1 | 64 | 2 | 0 | 16 | 10 |
+| an enemy battle | 24, 0 | 2 (1, 1) | 16 | 0 | 0 | 16 | 0 | 0 | 19 | 11 |
+| a battle arena | 7, 1 | 22 (1, 1) | 6 | 0 | 0 | 4 | 2 | 0 | 5 | 5 |
+
+"Kept" entries wait in the stage's own list until their room is entered; "queued" ones go straight to the actors' queue; "at once" ones are made inside the loader. "Made" is how many
+actors the create functions were called for up to the end of that first pass (the game's own, which come from no stage file, included), and "makers" how many different create functions that was. The loader itself
+returned in all eight. The pass over the queue did not in three: with no sound library an actor's first frame faults at `0x005697E8` (the second dungeon and the cave, their queue made by then), and in
+the arena an actor's constructor faults at `0x002BAC20` with two of its five still to come.
+
+**What the runs did not take**: an entry whose serial is already taken (the save is empty), walking from one stage into the next (`0x004EF7EC`), leaving a room (`0x0016E95C`), a demo running
+(the queue's slow way). 20 of the stories' 111 functions never ran; the last table says which.
+
+### Who calls it, and what must be there first
+
+1. The world's scene object (`0x00709DF8`) holds the next stage: a kind at +0x48, the stage's number in the kind at +0x4C, the entrance at +0x50 (-1 for none). The stage being loaded is the
+   same three at +0x18, +0x1C and +0x20.
+2. **A new kind of place** is prepared by `0x004EECD4` (from `0x0014B0D0`): it copies the next stage's words to the current ones, mounts the kind's archive (`0x001E06D0`, record 3), makes the actors'
+   heaps (`0x004C4708`), and calls `0x004AC000`, which makes one 0x38-byte state row for each stage of the kind (at +0x76A0 of the object at `0x0070C8E0`, how many at +0x769C), **reads the
+   course** (`0x001BAD4C`, above) and loads the kind's common model.
+3. **The stage** is prepared by `0x004EE8DC` (from `0x00518C54`): its heaps, its own archive (record 4), the light set-up (`0x0027170C`), then `0x004ABA98`. Walking into the next stage goes through
+   `0x004EF7EC` (read), which empties the old stage's heap and calls `0x004ABA98` too.
+4. `0x004ABA98` copies the stage's names from the kind's row to +0x5B54, notes it among the recently visited (`0x004AC884`), **looks the stage's origin up in the course's `SET` by its name**
+   (`0x0052A0A0`, to +0x5B44; 0, 0, 0 with none), makes the stage object (0x15B74 bytes, `0x00277240`; it goes to +0x38 and the old one to +0x3C) and calls the loader `0x002761A0` with it. This is
+   the loader's one caller (`0x004ABD30`). After it, the entrance's record is copied to +0x10.
+
+So before the loader there must be: the scene object, the object at `0x0070C8E0` with the kind's rows, course and state rows, the stage's archive mounted, the stage heap current, the actors'
+manager (`0x00706E20`) with its queue and heaps, the actors' profile table (`0x00727C28`, filled by static initializers), the light singletons (`0x0070BB18`, `0x0070BC60`) and, for a few actors only, Link's
+object (`0x007142C8`).
+
+### What the loader does, in order
+
+`0x002761A0`:
+
+1. Loads `World/Byaml/<stage>_stage.byaml` (`0x001E1EDC`, ported). Every key below is read with the game's BYAML iterator, ported too.
+2. `Rails` (`0x0027A604`), then `System` and `Objs` (`0x0027AE98`), each place moved by the stage's origin.
+3. `0x0027B7B4`: once per kind of place, an actor of its own that no file lists. `0x0027AE1C`: one more for the kinds 0x18 to 0x1A.
+4. A pool of 0x40 placement records for actors made later (0xB200 bytes, at +0x61C).
+5. Finds the entrance's room, or the first entrance that has one, and enters it (`0x002769DC`). With no room at all it makes the entries kept for no room (`0x0027A3A8` with -1).
+6. The scene's light environment (`0x0016B8DC`), the rooms put in order of height with a layer number each (+0x3FD), and a camera area for each room (`0x00394834`, `0x0016E9D4`).
+
+| what | made as | kept at (stage object) | read by |
+|---|---|---|---|
+| rails | 0x2C bytes each, placed by `UNQ` (a number no rail has gets an empty one): its place in the list, `RNG` (a closed ring), `ARG` (four ints, two floats), its points | list at +0x15B4C | `0x0027A604` |
+| a rail's points | 0xB4 bytes each: scale +0, rotation +0xC, position +0x18, the two curve handles `CTL` +0x24 and +0x30, `ARG` +0x44, links `LNK` +0x5C and back +0x78, neighbors, first and last | the rail's +0x20 | `0x0027A604`; joined by `0x0027B0F0` |
+| entrances (`System`, `ID` 7) | 0x28 bytes each, by number (`ARG`'s first); its room from `CLP`, a name from `NME` | +0xE3C, 0x40 of them | `0x0027BAFC`, `0x00276950` |
+| rooms (`System`, `ID` 0x1B) | 0x50C bytes each: the entry's record, a box from its position and scale, its rails, its neighbors | +0x183C, 0x40 of them, how many at +0x15B3C | `0x0027BAFC`, `0x002767E8`; neighbors joined by `0x002766D0` |
+| every other `System` entry: the scenery laid out in blocks (all 34 other `ID`s name an actor `Mass...`: grass, bushes, rocks, trees) | 0x38 bytes: numbers, place, scale and angles; who uses the list was not traced | list at +0x630 | `0x0027BAFC`, `0x00276EAC` |
+| `Objs` entries that belong to a room | the 0x2C4-byte placement record | list at +0x10, 0x180 at most | `0x00279C14` |
+| the room now, the room before | two shorts | +0x15B40, +0x15B42 | `0x002769DC` |
+| the greatest `SER` and `UNQ` | two ints | +0x15B44, +0x15B48 | `0x00279C14` |
+
+An `Objs` entry with no `ID` ends the list; one with a negative `ID`, or one the tables below do not know, is passed over.
+
+**The placement record** (0x2C4 bytes, cleared by `0x002DFF7C`): the actor's profile +0, position +4, scale +0x10, angles +0x1C, `ARG` +0x28 to +0x44, `FLG` +0x36 to +0x3A, `TYP` +0x48, room +0x50
+and +0x52, `UNQ` +0x54, `SER` +0x56, the count of links and up to 0x60 of them (three shorts each) +0x58 and +0x5A, the count of rails and up to four pairs +0x59 and +0x29C, `NME` +0x2BC.
+**`SRT`** (`0x0027BA50`) is three floats of scale, three of rotation in degrees (turned into the game's 32-bit angles) and three of position. **`LNK`** is read by `0x0027B58C`, **`RIL`** by `0x0027B680` (-1 ends it).
+
+### How an entry becomes an actor
+
+**The class.** The `ID` is looked up in the table of 16-bit numbers at `0x0069E248` (`0x003C79C0`, 570 entries, the last not an `ID`). Its place there, through the table at `0x0070C998` (`0x003C5604` fills it the first
+time, from constants), is the actor's number: the one its name, its models and its profile go by (docs/actors.md; `0x0019B04C`, ported). 567 rows have an actor, each a different one; the
+rows of the two `System` `ID`s have none. The tables were worked out from the code alone and are the same, number for number, as the ones the running original had. The 292 stage files of Mapdata.byaml's list use
+541 of the 567. **So the `ID` is a row of a table, and an entry's class and name are now known**: `ID` 308, the Maiamai, is the actor 127, `ObjKinSta`; the actor 173, `MojHeartPiece`, is
+`ID` 99.
+
+**The checks** (`0x00279C14`), in order; the first that fails drops the entry:
+
+1. `UNQ` and `SER` can be read.
+2. Its serial is not marked in the stage's state row (`0x00581AD8`) (by its use, what was taken or opened there and stays so).
+3. `SRT` can be read, and the profile's byte +0x20 is 1 (`0x00547B0C`).
+4. The flags (`0x00547578`). `TYP` 3 passes always. **The fourth `FLG` number (+0x3A) is a flag that must not be set, the third (+0x38) one that must be**, 0 being no flag; the second and the
+   first say which set each is in (`0x005822A0`, ported: 0 the stage's own bits, 1 to 3 three sets of the kind's, 4 the save's flag array, `0x00584B94`). `TYP` 7 with one of four actors passes without the third.
+
+Then `NME` is read for `TYP` 3, 5, 6, 7 and 0xA; for 7 it names the model to load (`World/MapActor/<name>.bch`). A few actors change something of Link's object here. Last come the links, the rails and the
+room: the one a link names, else `CLP`, else none.
+
+**When it is made:**
+
+| the entry | what happens | where |
+|---|---|---|
+| has a room, a serial, and a profile whose byte +0x21 is 1 or 2 (`0x005474F0`, `0x00547550`) | kept in the stage's list, its models loaded (`0x0019B064`, ported); made when Link enters the room or one beside it, the flags asked again | `0x0027A3A8`, from the room's states `0x0016E8F8` and `0x0016E930` |
+| one of seven actors (`0x00527AC0`) | made at once | `0x004C4AF4` |
+| any other | its record copied into the queue | `0x004C43E0` |
+
+**The queue** is a ring of placement records in the actors' manager (+0x28 its memory, +0x2C how many fit, +0x30 the first, +0x34 how many). The world's frame (`0x004EFB10`) calls `0x004C5100`, which empties it, or takes at most 8
+a frame (3 in one mode) while a demo runs. For each, `0x004C4884` picks a heap and **calls the function at +4 of the profile** (`0x004C4A70`): the maker, a few instructions that allocate the
+actor and call its constructor. `0x001E5884` gives the actor its number. Then the actor's own slots run: +0x14 and +8 (set-up), later +0x18 and +0x1C each frame.
+
+**How many makers.** The 8 runs called **77 different create functions**, 5,132 bytes together (40 to 228 each), for 82 kinds of actor. Every kind in the 292 files together would need 464 (31,904 bytes). The makers
+are small; the work is in the constructors and slots behind them, which this survey does not follow.
+
+### The calls through pointers
+
+In the loader's own functions, in all the traced stages: the loader, the spawner, `0x006890C8`, `0x00394834` and `0x0052A0A0` call only a text's slots (`0x006916EC`, `0x00691BD0`, ported). `0x002769DC` calls the
+room's state (`0x0016E8F8`; the table is at `0x0069DFFC`), `0x0016E9D4` the camera area's type check (`0x0055A10C`), `0x004C4884` the makers, and `0x004C4AF4` and `0x004C5100` the actors' set-up slots (87 different functions, the actors' own,
+not followed). The file's load goes through the type checks `0x00520B98` and `0x005709E8`, which the port does with dynamic_cast.
+
+### The stories proposed
+
+In porting order, 8 KB or less each, but for L3: one function of 9,148 bytes that only fills a table. L1 to L4 read the file; L5 to L8 make the actors, light, cameras and rooms, L8 being the loader itself; L9 and L10 are what comes before it. "Ran" is what the traces saw of it.
+
+| story | what it is | bytes | fns | ran | entries | for players | the test that reaches it | needs |
+|---|---|---|---|---|---|---|---|---|
+| L1 | A stage file's rails and an entry's numbers | 3,524 | 6 | 3,480 | `0x0027A604`, `0x0027B0F0`, `0x0027ACA4`, `0x0027BA50` | the paths that platforms, guards and cameras follow; where each thing stands, how big, turned which way | a new op beside `course_read`'s (tests/objects/course_read.py): each function called on every stage file of the player's copy and on made-up ones, the lists compared byte for byte |  |
+| L2 | Rooms, entrances and scenery blocks | 4,592 | 14 | 4,592 | `0x0016ECBC`, `0x0027BAFC`, `0x0016EA5C`, `0x0065888C` | the rooms of a stage, the doors Link comes in by, and the grass, bushes, rocks and trees laid out by the block | the same op over every `System` entry, the whole stage object (0x15B74 bytes) compared | L1 |
+| L3 | Which actor an entry is | 9,244 | 2 | 9,244 | `0x003C5604`, `0x003C79C0` | every enemy and object in a file gets its class and name; heart pieces and Maiamai can be told by name | every number of 16 bits through `0x003C79C0` and every row through `0x003C5604`. Rows generated from the player's code.bin, as the actors' names are |  |
+| L4 | Whether an entry is there now | 3,636 | 13 | 3,624 | `0x00279C14`, `0x0027AE98`, `0x004C43E0`, `0x00547578` | what is hidden, taken or not yet open stays away; the rest is lined up to be made | `0x0027AE98` on every stage with flags and state rows drawn, the kept list and the queue compared | L1, L2, L3 |
+| L5 | The queue that makes the actors | 4,084 | 8 | 3,804 | `0x004C5100`, `0x004C4884`, `0x001E5884`, `0x004C4AF4` | enemies, chests and people come into being, a few a frame during a scene | the queue filled by L4, with made-up profiles whose maker both sides answer; then with the first ported actor | L4 |
+| L6 | A room's own light | 6,712 | 18 | 6,712 | `0x00270E38`, `0x001B7070`, `0x001B7660`, `0x00272FA4` | light, fog and colors change with the room | an op on the light singleton after K4's set-up, over the player's environments | K4, K16 |
+| L7 | Each room's camera area | 5,316 | 13 | 3,692 | `0x003A1FB0`, `0x004AD1F4`, `0x00394834`, `0x0037E190` | the camera stops at a room's edges or follows its rail | the areas made for every room of every stage, compared; made-up rails for the two kinds | L2 |
+| L8 | The loader itself and entering a room | 4,908 | 22 | 4,388 | `0x002761A0`, `0x002769DC`, `0x0027B7B4`, `0x006890C8` | a stage comes up at the right door, and a room's things appear as Link walks in | `0x002761A0` whole on stages of each kind, every entrance, `0x004C4884` answered; then each room entered and left | L4 to L7, K16 |
+| L9 | A kind of place made ready | 4,052 | 8 | 3,772 | `0x004AC000`, `0x004C4D6C`, `0x0029BD88`, `0x004AD9E8` | one world, cave set or dungeon: what was opened or taken in each of its stages, and its common model | `0x004AC000` for every kind with a course, the rows and lists compared | the course reader (ported) |
+| L10 | A stage made ready | 2,716 | 7 | 2,552 | `0x004ABA98`, `0x004AC884`, `0x0052A0A0`, `0x004ACBA0` | the right stage, moved to its place in the world; the last visited ones remembered | `0x004ABA98` on stages of each kind after L9's, with and without an entrance; `startup_main_loop`'s door past calc 183 | L8, L9 |
+| **all** | | **48,784** | **111** | **45,860** | | | | |
+
+**Reading the file** is L1 to L4, 20,996 bytes, 9,148 of them the table's fill, which becomes rows. **Making what it names** is L5 to L8, 21,020 bytes, and then the actors themselves: every maker leads to a
+constructor, its class's slots and what those call. That is the enemies' and objects' own work, not counted here.
+
+**Left out, with their owners**: `0x0016B8DC`, `0x001DD0C0`, `0x00271AB8`, `0x00271D94`, `0x00272C20` and `0x0027355C` (K16) and `0x00273210` and `0x004ACC38` (K4) of docs/startup-world.md's cut; the
+logger `0x0010BEB4`; C++'s runtime. The world task's own functions around the loader (`0x004EECD4`, `0x004EE8DC`, `0x004EF7EC`, `0x004EFB10`: 2,788 bytes) also start the messages, the menus, the sounds and the
+lights; they need their own survey.
+
+### What the viewer needs to drop our own BYAML reader
+
+Two places use `src/platform/assets/byaml` for stages: the map page (`map_load.cpp`: the Maiamai) and the drawn room (`scene_load.cpp`: names and places). Between them they take `ID`, `NME`, `SRT`, the first two
+`ARG` numbers and the third `FLG` number.
+
+- **L1 is enough to drop it**: the game's iterator (ported) walks `Objs` and `System`, and L1's `0x0027BA50` and `0x0027ACA4` read an entry's numbers. The loop over the entries is then ours.
+- **L3 gives each entry its actor's name**, so the map can pick the Maiamai by the game's own table, and mark the heart pieces too.
+- **L4 (with L2 and L3) is the game's own loop**, but it is not a drop-in for the map: it drops what the save's flags say is not there yet. Every one of the 100 Maiamai needs a save flag, so with an empty
+  save the game places none of them. A viewer that uses it must answer the flags itself, give it a state row for the stage (L9 makes them), and let it load models (`0x0019B064`).
+
+Our reader's tests (`tests/assets/byaml_tests.cpp`, `test_byaml.py`, `test_stages.py`, parts of `viewer_tests.cpp`) go or move to the game's iterator with it.
+
+### Not checked
+
+- What writes the next stage's three words when Link takes an exit. The entrances are `System` entries; which actor asks for the next stage, and from which of its numbers, was not found.
+- What the numbers of a room's and a rail's `ARG` mean beyond the uses named above, and what the rooms' layer numbers are for.
+- Walking from one stage into the next, leaving a room, a demo's slow queue and a taken serial: read only.
+- What makes the actors' manager and its queue's memory, and what the constructors under the makers do.
+- The camera areas' own slots (`0x0037DC1C` 224, `0x0037DE88` 740, `0x003A11D0` 1,280, `0x003A16F0` 2,240 bytes, `0x0029FAA8` 12): the loader does not call them, who does was not traced, and they are in no story here.
+- Whether the state rows or the queue differ with a real save: every run had an empty one.
+
+### The functions
+
+"Ran" is in how many of the 8 runs. "From" is a function that calls it.
+
+| story | address | bytes | subsystem | ran | from |
+|---|---|---|---|---|---|
+| L1 | 00279BDC | 56 | unknown | 8 | `0x002761A0` |
+| L1 | 0027A604 | 1696 | unknown | 8 | `0x00279BDC` |
+| L1 | 0027B0F0 | 1180 | unknown | 6 | `0x0027A604` |
+| L1 | 0027BA50 | 172 | unknown | 8 | `0x0027A604` |
+| L1 | 0027ACA4 | 376 | unknown | 8 | `0x0027BAFC` |
+| L1 | 0048C22C | 44 | unknown | - | `0x0027A604` |
+| L2 | 00277240 | 284 | unknown | 8 | `0x004ABA98` |
+| L2 | 0016ECBC | 1152 | unknown | 8 | `0x00277240`, as the rooms' constructor |
+| L2 | 0065888C | 324 | unknown | 8 | `0x0016ECBC` |
+| L2 | 00234BEC | 68 | enemies | 8 | `0x00277240`, as the entrances' constructor |
+| L2 | 00689C64 | 20 | unknown | 8 | `0x0016ECBC`, as a constructor |
+| L2 | 00689C78 | 20 | unknown | 8 | `0x0016ECBC`, as a constructor |
+| L2 | 0027BAFC | 1052 | unknown | 8 | `0x0027AE98` |
+| L2 | 0027B58C | 244 | unknown | 8 | `0x0027BAFC` |
+| L2 | 0027B680 | 308 | unknown | 8 | `0x0027BAFC` |
+| L2 | 002767E8 | 168 | unknown | 8 | `0x0027BAFC` |
+| L2 | 0016EA5C | 492 | unknown | 8 | `0x002767E8` |
+| L2 | 00276950 | 140 | unknown | 8 | `0x0027BAFC` |
+| L2 | 00276EAC | 40 | unknown | 6 | `0x0027BAFC` |
+| L2 | 002766D0 | 280 | unknown | 8 | `0x0027AE98` |
+| L3 | 003C79C0 | 96 | sdk/system | 8 | `0x0027AE98` |
+| L3 | 003C5604 | 9148 | unknown | 8 | `0x0027AE98` |
+| L4 | 0027AE98 | 480 | unknown | 8 | `0x002761A0` |
+| L4 | 00279C14 | 1940 | unknown | 8 | `0x0027AE98` |
+| L4 | 00547578 | 200 | unknown | 8 | `0x00279C14` |
+| L4 | 00581AD8 | 76 | unknown | 8 | `0x00279C14` |
+| L4 | 005474CC | 36 | unknown | 8 | `0x0027A3A8` |
+| L4 | 00547B0C | 20 | unknown | 8 | `0x00279C14` |
+| L4 | 005474F0 | 36 | unknown | 8 | `0x00279C14` |
+| L4 | 00547550 | 40 | unknown | 8 | `0x00279C14` |
+| L4 | 00527AC0 | 156 | enemies | 8 | `0x00279C14` |
+| L4 | 00527B5C | 76 | enemies | 7 | `0x00279C14` |
+| L4 | 00504BC4 | 152 | unknown | 8 | `0x00279C14` |
+| L4 | 00361580 | 12 | unknown | - | `0x00279C14` |
+| L4 | 004C43E0 | 412 | unknown | 8 | `0x00279C14` |
+| L5 | 004C4884 | 624 | unknown | 8 | `0x004C4AF4` |
+| L5 | 004C4AF4 | 396 | unknown | 8 | `0x00279C14` |
+| L5 | 004C4C80 | 164 | unknown | - | `0x004C4AF4` |
+| L5 | 001E5884 | 460 | enemies | 8 | `0x004C4884` |
+| L5 | 001E5810 | 116 | enemies | - | `0x004C4674` |
+| L5 | 00547904 | 144 | unknown | 8 | `0x004C4884` |
+| L5 | 004C5100 | 2032 | unknown | 8 | `0x004EFB10` |
+| L5 | 004C4674 | 148 | unknown | 8 | `0x004C5100` |
+| L6 | 002724E0 | 144 | unknown | 8 | `0x002769DC` |
+| L6 | 00272E30 | 372 | unknown | 8 | `0x002724E0` |
+| L6 | 0016A91C | 264 | unknown | 8 | `0x00272E30` |
+| L6 | 00272FA4 | 620 | unknown | 8 | `0x002724E0` |
+| L6 | 0016B444 | 268 | unknown | 8 | `0x002724E0` |
+| L6 | 0026FB30 | 48 | unknown | 8 | `0x0016B444` |
+| L6 | 00270E38 | 1320 | unknown | 8 | `0x00272E30` |
+| L6 | 0016B110 | 168 | unknown | 8 | `0x00270E38` |
+| L6 | 0016C494 | 144 | unknown | 1 | `0x00270E38` |
+| L6 | 0016C588 | 380 | unknown | 8 | `0x0016B110` |
+| L6 | 001B7660 | 640 | unknown | 8 | `0x0016B110` |
+| L6 | 0016B2E4 | 340 | engine | 8 | `0x0016C494` |
+| L6 | 001B7070 | 784 | unknown | 1 | `0x0016C494` |
+| L6 | 0053AD64 | 24 | unknown | 8 | `0x0016C588` |
+| L6 | 001B78E0 | 160 | unknown | 8 | `0x001B7660` |
+| L6 | 001E0B94 | 164 | engine | 8 | `0x0016B2E4` |
+| L6 | 0039ABB8 | 568 | unknown | 1 | `0x001B7070` |
+| L6 | 0039AE10 | 304 | unknown | 1 | `0x001B7070` |
+| L7 | 00394834 | 860 | unknown | 8 | `0x002761A0` |
+| L7 | 00394BC4 | 356 | unknown | 1 | `0x00394834` |
+| L7 | 0016E9D4 | 136 | unknown | 8 | `0x002761A0` |
+| L7 | 0055A10C | 180 | unknown | 8 | `0x0016E9D4`, a slot |
+| L7 | 0055A1C0 | 180 | unknown | - | `0x0016E9D4`, a slot |
+| L7 | 0055D970 | 180 | unknown | 1 | `0x0016E9D4`, a slot |
+| L7 | 003A1FB0 | 1116 | unknown | 1 | `0x00394BC4` |
+| L7 | 0037E190 | 832 | unknown | - | `0x00394BC4` |
+| L7 | 0037DCFC | 396 | unknown | - | `0x0037E190` |
+| L7 | 0043781C | 84 | unknown | - | `0x0037E190` |
+| L7 | 0049FC64 | 68 | engine | - | `0x0037E190` |
+| L7 | 004AD1F4 | 864 | unknown | 1 | `0x002761A0` |
+| L7 | 002E0024 | 64 | unknown | - | `0x004AD1F4` |
+| L8 | 002761A0 | 1220 | unknown | 8 | `0x004ABA98` |
+| L8 | 0027B7B4 | 668 | unknown | 8 | `0x002761A0` |
+| L8 | 006890C8 | 376 | engine | 8 | `0x0027BAFC` |
+| L8 | 0014A998 | 28 | unknown | 8 | `0x0027B7B4` |
+| L8 | 0027AE1C | 124 | unknown | 8 | `0x002761A0` |
+| L8 | 002769DC | 932 | unknown | 8 | `0x002761A0` |
+| L8 | 0016E87C | 28 | unknown | 8 | `0x002769DC` |
+| L8 | 0016E8A8 | 80 | unknown | 8 | `0x002769DC` |
+| L8 | 0016E8F8 | 56 | unknown | 8 | the room's states |
+| L8 | 0016E930 | 44 | unknown | - | the room's states |
+| L8 | 0016E95C | 116 | unknown | - | the room's states |
+| L8 | 0016E834 | 72 | unknown | - | the room's states |
+| L8 | 0016E820 | 20 | unknown | - | the room's states |
+| L8 | 0016E7AC | 116 | unknown | - | the room's states |
+| L8 | 0027A3A8 | 308 | unknown | 8 | `0x002761A0` |
+| L8 | 00547AC4 | 36 | unknown | 8 | `0x00279C14` |
+| L8 | 005821B4 | 40 | unknown | 8 | `0x0027A3A8` |
+| L8 | 0052FBDC | 96 | unknown | 8 | `0x00279C14` |
+| L8 | 0027B0A8 | 72 | unknown | - | `0x0016E95C` |
+| L8 | 0052FD7C | 80 | unknown | - | `0x0027B0A8` |
+| L8 | 004A8610 | 284 | unknown | 8 | `0x002769DC` |
+| L8 | 004A872C | 112 | unknown | 8 | `0x002761A0` |
+| L9 | 004AC000 | 2028 | unknown | 8 | `0x004EECD4` |
+| L9 | 0027A4DC | 296 | unknown | 8 | `0x004AC000` |
+| L9 | 0029BD88 | 492 | unknown | 8 | `0x004AC000` |
+| L9 | 004ACDF4 | 44 | unknown | 8 | `0x0029BD88` |
+| L9 | 004F042C | 52 | world | 8 | `0x0029BD88` |
+| L9 | 004AD9E8 | 348 | unknown | 5 | `0x0029BD88` |
+| L9 | 004C4D6C | 512 | unknown | 2 | `0x004AD9E8` |
+| L9 | 001E5374 | 280 | enemies | - | `0x004C4D6C` |
+| L10 | 004ABA98 | 1384 | world | 8 | `0x004EE8DC`, `0x004EF7EC` |
+| L10 | 001BBF24 | 24 | unknown | 8 | `0x004ABA98` |
+| L10 | 004AC884 | 796 | unknown | 8 | `0x004ABA98` |
+| L10 | 004ACBA0 | 92 | unknown | - | `0x004AD1F4` |
+| L10 | 0052A0A0 | 276 | enemies | 8 | `0x004ABA98` |
+| L10 | 004D15E8 | 72 | enemies | 4 | `0x004ABA98` |
+| L10 | 005821DC | 72 | enemies | - | `0x004D15E8` |
+
 ## The Maiamai
 
 **They are the actor kind with `ID` 308.** Evidence (counts and checks only, from the local run over the whole dump, 2026-12-16):
@@ -54,7 +333,7 @@ with its proof in `tests/differential/test_course.py`).
 - The 50 in each world carry the numbers 1 to 50, **each once, with none missing and none repeated, and every KST number has its actor** (0 missing, 0 duplicates).
 - The stages that hold the actors of one region group are neighbours: every group's stages are the ones the group's region would be (nine groups over 6, 3, 7, 3, 7, 5, 2, 2 and 3 stages in Hyrule; seven over 7, 3, 3, 11, 9, 2 and 3 in Lorule).
 - Every one has the same third FLG number (100 of 100); `ARG[1]` takes 9 different values in Hyrule and 7 in Lorule (how it is hidden: not decoded).
-- Its actor name is **not** known: the registration table's entry for 308 is an unrelated name, so the stage `ID`s are not those numbers. That 308 is the Maiamai is by the counts above, not by a name.
+- The game's own table makes `ID` 308 the actor 127, `ObjKinSta` ("How an entry becomes an actor", below). That it is the Maiamai is by the counts above; the name alone does not say so.
 
 **Where the game remembers which are rescued:** each course keeps two small bitsets, filled by `0x001BBF3C` from the 0x40-byte entries at +0x18 of the save data at `0x00711DE8`
 (docs/startup-world.md, "The save data"), one per room kind: 0x20 bytes of the kind's own entry into the course at +0x11C, and 16 bytes from +0x20 of an entry into +0x15C (the Maiamai
@@ -63,15 +342,15 @@ takes its own. Nothing is copied when the current save slot's byte at +0x1600 is
 traced: that they are the 32 x 0x40 block at slot offset 0x560 (docs/saves.md) is **a reading, not checked**. So **Progress still has no Maiamai count**: the program can list the Maiamai
 but not say which are rescued without that link, and nothing was checked against a real save.
 
-## Heart pieces: not found
+## Heart pieces
 
-The actor profile named `MojHeartPiece` exists, and `GetItem.byaml` lists `HeartPiece`, but no kind of `ID` was tied to it: the registration ids do not match the stage ids, and no count
-(a heart piece has no table in the course files like `KST`) singles one out. Kinds with a plausible count were not guessed at. **Not done**: heart pieces in Progress.
+The actor `MojHeartPiece` is number 173, and the game's table gives it the `ID` 99 ("How an entry becomes an actor", below). The 292 stage files of Mapdata.byaml's list place 21 of them. The other heart
+pieces must come from somewhere else (`GetItem.byaml` lists `HeartPiece`): not traced. **Not done**: heart pieces in Progress.
 
 ## What the program reads
 
 The courses are read by the game's reader above: the map page asks for them through `game_course` (`src/apps/viewer/game_side.h`). The stages are not yet: the game's stage loader
-(`0x002761A0`, `0x0027AE98`, `0x00279C14` and what they call) is not ported, so for them `byaml_parse` (`byaml.h`) is the runtime reader, with the rules of `tools/byaml.py`: it refuses on any offset or size past the buffer, a container holding itself, nesting deeper than 64,
+(`0x002761A0`, `0x0027AE98`, `0x00279C14` and what they call) is not ported ("The game's stage loader", below), so for them `byaml_parse` (`byaml.h`) is the runtime reader, with the rules of `tools/byaml.py`: it refuses on any offset or size past the buffer, a container holding itself, nesting deeper than 64,
 more than 5,000,000 nodes, a wrong table type, an out-of-order table and an unterminated string; version 4 is refused as the tool does. One difference: text that is not UTF-8 is kept as
 bytes (the tool tries Shift-JIS first). `stage_from_byaml` (`stage.h`) turns the tree into actors; `maiamai_in_stage` lists a
 stage's Maiamai by kind 308 with number, hiding kind, position and the third FLG number.
