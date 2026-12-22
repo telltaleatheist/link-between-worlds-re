@@ -171,9 +171,9 @@ stage loader and are of little use before the actors.
 
 - **The actors and the world's own frame**: about 345 KB ran with no story. The actors of the rooms shown are the
   enemies', people's and objects' work (docs/stages.md, "The game's stage loader"). The world's own functions around the loader
-  (`0x004EFB10`, `0x004EEFA0` and what they call) need a survey of their own, as that document says.
-- **The scene's end** (the last table, "end"): what tears the place down, mostly small destructors. It belongs to the
-  world's survey. With no room behind there is nothing to tear down.
+  (`0x004EFB10`, `0x004EEFA0` and what they call) are in docs/world-frame.md.
+- **The scene's end** (the last table, "end"): what tears the place down, mostly small destructors. It is in
+  docs/world-frame.md. With no room behind there is nothing to tear down.
 - **Shared** (the last table, "shared"): small functions of the C++ runtime, containers and layout drawing that several stories
   meet first. Each goes with the story that needs it.
 - **What the main game does after it is asked for**: 145 KB ran only then. It is the next survey.

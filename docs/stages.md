@@ -134,8 +134,8 @@ the arena an actor's constructor faults at `0x002BAC20` with two of its five sti
    the loader's one caller (`0x004ABD30`). After it, the entrance's record is copied to +0x10.
 
 So before the loader there must be: the scene object, the object at `0x0070C8E0` with the kind's rows, course and state rows, the stage's archive mounted, the stage heap current, the actors'
-manager (`0x00706E20`) with its queue and heaps, the actors' profile table (`0x00727C28`, filled by static initializers), the light singletons (`0x0070BB18`, `0x0070BC60`) and, for a few actors only, Link's
-object (`0x007142C8`).
+manager (`0x00706E20`) with its queue and heaps, the actors' profile table (`0x00727C28`, filled by static initializers), the light singletons (`0x0070BB18`, `0x0070BC60`) and, for a few actors only, the
+HUD's and menus' holder (`0x007142C8`, docs/world-frame.md).
 
 ### What the loader does, in order
 
@@ -425,7 +425,7 @@ constructor, its class's slots and what those call. That is the enemies' and obj
 
 **Left out, with their owners**: `0x0016B8DC`, `0x001DD0C0`, `0x00271AB8`, `0x00271D94`, `0x00272C20` and `0x0027355C` (K16) and `0x00273210` and `0x004ACC38` (K4) of docs/startup-world.md's cut; the
 logger `0x0010BEB4`; C++'s runtime. The world task's own functions around the loader (`0x004EECD4`, `0x004EE8DC`, `0x004EF7EC`, `0x004EFB10`: 2,788 bytes) also start the messages, the menus, the sounds and the
-lights; they need their own survey.
+lights: docs/world-frame.md has them, with the world's step and what takes a stage down.
 
 ### What the viewer takes from it
 
@@ -438,9 +438,9 @@ stories can take it further:
 
 ### Not checked
 
-- The rest of what happens when Link takes an exit. The actor `AreaChangeScene` (359) reads its room from its entry with `0x0052138C` (ported: docs/map.md, "What lies in a cave or a house"), and on touch `0x005416A0` hands it to `0x004EF418`, which writes the next stage's three words. The fades and sounds on the way are not traced.
+- The rest of what happens when Link takes an exit. The actor `AreaChangeScene` (359) reads its room from its entry with `0x0052138C` (ported: docs/map.md, "What lies in a cave or a house"), and on touch `0x005416A0` hands it to `0x004EF418`, which writes the next stage's three words. What happens from there is in docs/world-frame.md; the fades and sounds on the way are not traced.
 - What the numbers of a room's and a rail's `ARG` mean beyond the uses named above, and what the rooms' layer numbers are for.
-- Walking from one stage into the next, leaving a room, a demo's slow queue and a taken serial: read only.
+- Leaving a room, a demo's slow queue and a taken serial: read only. (Stepping over into the next stage ran since: docs/world-frame.md.)
 - Which of the camera's callers a room with a box goes through in play: the camera that follows Link (`0x0034F96C`) does not run in the tests, as it reads the play mode's object, which nothing here makes yet. What sets the byte +0x7ABC of the object at `0x0070C8E0`, without which no camera is held, was not traced.
 - What a ring turned the other way (six of the Tower of Hera's) has on its stack when the camera moves along its first edge: `0x003A16F0` reads a place there that it did not write (docs/fixes.md). Ours reads 0.
 - What the constructors under the makers do. The actors' manager is made by `0x004C5B2C` (340 bytes, with `0x001E5A50`, 176, for its table; `0x004C4708` gives it the heap of the `TYP` 9 ones), read and not ported: what gives it its other heaps was not looked for.

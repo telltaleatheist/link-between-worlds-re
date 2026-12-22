@@ -1,0 +1,597 @@
+# The world's own frame: what runs once a place is loaded, and what takes it down
+
+Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so. docs/stages.md has how a
+stage's file becomes a place with things in it. This is what stands around that: the object that owns the place, its step, the
+camera, and what happens when Link leaves.
+
+"Ran" means seen in the original, in the test harness. "Read" means read in the code and never seen running. A calc is one step
+of the game, 1/60 s. A **kind** is a kind of place (Hyrule's field is 0, Lorule's 1, the dungeons 9 to 0x15) and a **stage** one
+numbered place of that kind. Sizes are bytes of the original's code.
+
+## In short
+
+- **One function is the world's frame: `0x004EFB10`**, 400 bytes. The scene calls it once a calc, and it calls nine things
+  in a fixed order: the events, the messages, a cutscene, the camera, the stage, everything alive, the menus, the race, and last
+  the step over into the next stage. The camera moves **before** Link and the enemies do.
+- **Apart from the actors it is small.** Its own part of a calc is about 4.6 KB with no story yet. The camera is the big part, up to 21 KB more.
+- **A place comes in three layers, one task inside the other**: the scene, the kind and the stage. Going to a stage of the same kind
+  replaces the innermost only. Going to another kind replaces two.
+- **The two fields don't load between screens.** The memory for a stage is cut in two halves there. The next stage is read into
+  one while you still walk in the other, then the world steps over in one calc and the old one is dropped later.
+- **The object at `0x00708998` is the play's camera.** `0x004ED408` makes it, called once, from `0x004EE6C8` in the scene's prepare. That is
+  before any kind or stage is chosen, so ALBW-330 needs no place to get it.
+- **Nineteen stories, 95,526 bytes.** The camera is 36,972 of them, in six stories, where ALBW-330 expected about 8.4 KB.
+
+## Where it stands in the frame
+
+The game's frame (`0x00322460`, ported) runs everything that computes, then everything that draws. The scene's calc
+(`0x0025D920`) calls its own slot +0x64: `0x001E30D0` in the plain scene, `0x0029B698` in the file select, and both call the
+world's step. The root task's step (`0x004EC9F8`) ran before it, and the picture's calc (`0x0014B610`) comes after it.
+
+The step does nothing at all while +0x60 is set (a place is being made or taken down) or +0x66 (`0x003AA330` sets it and
+`0x003AA2D4` clears it; whose they are is not checked). Otherwise, in this order:
+
+| # | what | function | bytes | when | seen |
+|---|---|---|---|---|---|
+| 1 | Four counters go up: +0x78, +0x7C, +0x80 and +0x84 | itself | | always | ran |
+| 2 | The byte +0x2C1B of the object at `0x0070B960` is cleared (`0x004EFB8C`). What it says is not checked | itself | | when the byte +0x10C of what the engine's +0x1128 points at isn't 0 | read |
+| 3 | The files of the stage that was left are let go | `0x001E0AF4` | 160 | once, when +0x67 is set | ran |
+| 4 | **The events.** The current one steps, or ends and the next is taken from two queues, the urgent one first. Then every listener steps. While an event runs, some groups of effects stand still | `0x004CDBEC` | 512 | always | ran |
+| 5 | The messages' own step | `0x002CB110` | 8 | always; what it calls needs a message open | ran, with none open |
+| 6 | The cutscene | `0x004B77C4` | 76 | when there is one | read |
+| 7 | **The camera** | `0x004ED740` | 296 | +0x65 set, and the engine's +0x28 too | ran |
+| 8 | **The stage**: each room's own step, the timers, and the music's (`0x00293F60`, 1,188) | `0x004AD81C` | 252 | the same | ran |
+| 9 | The camera's pitch as a number from 0 (40 degrees) to 1 (80) | `0x004CD45C` | 112 | the same | ran |
+| 10 | **Everything alive** (docs/stages.md) | `0x004C5100`, ported | 2,032 | the same | ran |
+| 11 | A list whose entries count down and drop out at 0 | `0x00260E30` | 372 | the same | ran, empty or not is not checked |
+| 12 | StreetPass's shadow Links | `0x004C6DD0` | 2,308 | only in the game itself | read |
+| 13 | The HUD and the menus | `0x0051C3C8` | 356 | returns at once but in the game itself | ran, returning |
+| 14 | The race and the minigames, a machine of nine states | `0x001725D0` | 272 | always | ran, with no race |
+| 15 | **The step over into the next stage** | `0x004EF7EC` | 656 | once, when +0x68 is set | ran |
+
+**The place stands still while the scene leaves.** Once the untouched title had asked for the game, the camera, the stage and everything alive ran no more. For the
+120 calcs the fader took to close, only the events, the messages, the menus and the race were still called. The engine's +0x28 or the world's +0x65 does that. Which of
+the two it was is not checked.
+
+"The game itself" is the engine's byte +0x25 at 0 (the engine is `0x00712468`). Behind the file select it is 3, and the world leaves out the HUD and StreetPass.
+
+**The camera's step** works out where Link is, moves the current view (`0x0012219C`), and hands it to the picture and to the sound's
+listener. The view itself comes from one of several kinds by its handle (`0x001E8C8C`). Two ran. The title's tour is a short one (`0x002E19EC`).
+The camera that follows Link is `0x0034F96C`, 7,560 bytes in one piece. It also ran on the title: for the first 661 calcs, before the
+tour begins, and for two after a change of room. With it the camera's step comes to about 21 KB, without it to about 4.4 KB.
+
+## Made and made ready
+
+All of this runs on the thread that prepares tasks, while the fader covers the picture.
+
+**The scene's prepare** (`0x001E316C`) reads the links from actions to effects and sounds, makes the world object (`0x004EEFA0`, 0x200
+bytes, at `0x00709DF8`) and calls `0x004EE6C8`. That makes the world's other objects, once for the whole scene, in this order:
+
+| what | global | maker |
+|---|---|---|
+| the lights and their files | | `0x00271494` |
+| StreetPass's shadow Links, only in the game itself | `0x00709F30` | `0x004C6668` |
+| an object of 0xBFA8 bytes, not looked into | `0x00709D28` | `0x004A90B8` |
+| the save's flags and the events' queues; the world listens to them | `0x0070B728` | `0x004CD6EC` |
+| the course and the stage | `0x0070C8E0` | `0x004AC7EC` |
+| the list that counts down | `0x00706CC8` | `0x00260D10` |
+| everything alive | `0x00706E20` | `0x004C4808` (ALBW-337) |
+| Link's models and motions | `0x00711010` | `0x005183CC` |
+| Link himself | | `0x005182D0` |
+| each stage's camera values | `0x00708A50` | `0x00328114` |
+| the rooms' camera areas | `0x00708974` | `0x003947D0`, ported |
+| **the camera** | `0x00708998` | `0x004ED408` |
+| the HUD's and menus' holder | `0x007142C8` | `0x0051AA64`, `0x005191F4` |
+| the camera's pitch | `0x0070ADB0` | `0x004CD000` |
+| the race | `0x0070D858` | `0x00171E8C` |
+
+**A kind made ready** (`0x0014B0D0`, `0x004EECD4`): the place asked for becomes the current one. Then come the kind's archive, its
+effects, its lights, its course (`0x004AC000`, ported), Link, the camera set back, the messages, the menus and the sound. Dungeons
+and some other kinds first get a block of 0x80200 bytes of their own.
+
+**A stage made ready** (`0x00518C54`, `0x004EE8DC`): the memory for the stage, then Link's models, the stage's archive, its light, the camera areas, the
+stage itself (`0x004ABA98`, L10), Link put at his door (`0x001DB8D8`), the camera put on him, a cutscene if one starts here, the menus and the sound.
+At the end +0x60 is cleared and +0x65 set, and the next calc runs the world.
+
+**Then the enters**: the scene's `0x001E3134`, the kind's `0x0014B0C0` and the stage's `0x00518C2C`. The last starts the room's music.
+
+**The camera's object** is 0x100 bytes. Its constructor `0x004ED898` makes the view and puts its handle at +0x18. The scene makes it once. Each kind
+(`0x004ED394`), each stage (`0x004ED2F4`) and each step over (`0x004ED4B0`) only sets it back or places it. Until it is made `0x00708998` holds 0. The
+pitch's step asks for that; the camera's own step does not.
+
+## Asking for another place
+
+`0x004EF418` takes the place wanted and a way to fade. 23 places in the code call it: doors and stairs (`0x005416A0`), warps, cutscenes, the
+file select. It says no when a place is already asked for (+0x48 is not -1) or Link can't leave right now. Else:
+
+- **the same kind, and both stages of the same sort of memory**: only the stage's task is replaced (`0x0014AFE8`, `0x00518B3C`);
+- **anything else**: the kind's task is replaced (`0x0014B00C`), and the stage's goes with it.
+
+It writes the place at +0x48, tells Link, and starts the music's fade. The fader closes, the old task leaves, the new one is made ready.
+
+## What takes a place down
+
+The task being replaced runs its exit, then its memory goes, and with it every object still in it. From the inside out:
+
+**The stage** (`0x00518BCC`, `0x004EFCE8`). Ran, when the room behind the file select changed:
+
+1. +0x60 is set, so the world's step stops.
+2. The shadows, then the running effect and sound links.
+3. The lights.
+4. The list that counts down is emptied.
+5. **Everything alive**, each with its own destructor (`0x004C5AF0`).
+6. The stage: its rooms and what they hold (`0x004AD918`); then StreetPass's Links.
+7. The events: the current one is ended and the queues emptied.
+8. The sound, the menus, and a cutscene if there is one.
+9. Something about the models' loading (`0x0026110C`), not read closely.
+10. The stage's memory is forgotten (+0x6C, +0x70), all effects stop, and three switches of the picture go back.
+
+**The kind** (`0x0014B08C`, `0x004EE5AC`), after its stage. Ran, on the way to a dungeon and at the title's end: the lights' second set, the list, Link's
+part, the actors that belong to the kind, the course, the messages, the events, the sound, the menus, the kind's memory, its effects. Last +0x61 is set.
+
+**The scene** (`0x0025D92C`, slot +0x68, `0x001E30E0`), last. Ran, when the untouched title starts the game: Link, the lights, the menus' and the race's leftovers
+(`0x004EFCA0`), the effects of the whole game (`0x002E4324`) and the links. The world object and the ones in the table above go with the scene's memory.
+
+## Stepping over without a load
+
+`0x004EE86C` says which stages can be walked between: those of kinds 0, 1 and 0x20, but for a few numbers. For these, `0x004EE8DC` splits the
+stage's memory into two halves (+0x6A says which is in use). For all others both pointers hold the one block.
+
+1. A door or an edge (`0x005416A0`) calls `0x004EF06C` with a neighbor. If it may be walked to and no step is waiting, the place becomes the current one,
+   its archive is read and opened, and +0x68 is set.
+2. At the end of the world's step `0x004EF7EC` waits for the picture's commands, swaps the halves and empties the one it takes. It drops the
+   lights, the list, the rooms and the menus' part, and makes the new ones in the same calc. **The old stage's actors live on.** +0x63 is set.
+3. An event takes Link and the camera across (`0x002FDBC4` and its class). At its end `0x004EF004` drops the old actors, empties their half and sets
+   +0x67, and the next calc lets the old files go.
+
+Ran with steps 1 and 3 called by hand, between two neighbors of Hyrule's field, both ways. The new stage stood one calc after it was asked for, as the harness answers a read at once.
+
+## The stories proposed
+
+In porting order. Where "ran" is less than "bytes", the rest is reached only by code that was read.
+
+| story | what it is | bytes | fns | ran | for players | the test that reaches it | needs |
+|---|---|---|---|---|---|---|---|
+| W1 | The world object, the scene that makes it, and the holders it makes | 5,500 | 34 | 5,416 | the place the rest of the game stands on | the scene's prepare with the other makers answered: every object made compared; its enter and exit | the start-up's stories |
+| W2 | What is read once: each stage's camera values, the effects' and sounds' links, the race object | 3,332 | 12 | 3,128 | cameras framed as each place wants; actions find their effects and sounds | the makers called on the player's files, the tables compared | W1, M1, M2 |
+| W3 | A kind of place made ready and dropped: its memory, messages, effects | 5,412 | 31 | 4,368 | a dungeon, a field or a house brings its own text and effects | `0x004EECD4` for every kind with a course, then `0x004EE5AC`; the objects compared after each | W1, W5, L9 |
+| W4 | A stage made ready and dropped | 3,044 | 19 | 3,044 | you arrive somewhere, and it is cleared away when you leave | `0x004EE8DC` on a stage of each kind, one block of memory and two, then `0x00518BCC`; the calls' order and the objects compared | W1, W5, W8, W14, W15, L8, L10 |
+| W5 | The place's light made ready and dropped | 7,058 | 21 | 7,050 | light, fog and color are right the moment you arrive | `0x0027170C` over the player's environments, after K4's set-up | K4, L6 |
+| W6 | The world's step, and the events' queue in it | 3,040 | 19 | 2,936 | everything in a place moves, in the original's order; scenes and doors wait their turn | the step with made-up events in both queues and the actors answered; the flags +0x60, +0x65 to +0x68 each way | W1 |
+| W7 | The event that brings Link into a place, or over into the next stage | 3,220 | 17 | 1,464 | the short walk in, and the glide when you cross an edge | the event run from its start to its end on a made-up path | W6, W9, P2 |
+| W8 | The camera made, and put where a stage wants it | 4,432 | 23 | 4,432 | the view is right on the first frame | the maker, then a stage of each camera kind with Link at a door | L7 (ported) |
+| W9 | The camera's step | 5,076 | 19 | 4,308 | the view moves and shakes, and the picture and the sound follow it | a camera moved by hand for some hundred frames, with and without a shake and a fade between two views | W8 |
+| W10 | The camera that follows Link, 1 of 4: the function itself | 8,108 | 9 | 7,968 | the camera follows Link | `0x0034F96C` with what it calls answered; then whole, in a room | W9, W11, W12, Link's state |
+| W11 | The camera that follows Link, 2 of 4: `0x0036FA58` and what it calls | 5,076 | 18 | 4,596 | the same | direct calls for made-up places and speeds of Link | W9 |
+| W12 | The camera that follows Link, 3 of 4: `0x0034CE10`, `0x002E15CC` and the smaller ones | 6,292 | 15 | 4,704 | the same | each called on made-up views, at the edges of a room and off them | W9 |
+| W13 | The camera that follows Link, 4 of 4: what never ran | 7,988 | 21 | 0 | the camera in the cases the runs did not meet | direct calls; first find which cases these are | W10 |
+| W14 | The world's part in the sound | 6,080 | 33 | 4,268 | a place's music starts, fades and changes with what happens | the calls the sound gets, in order, for each part of a visit | ALBW-324 |
+| W15 | Link's models and motions read | 5,696 | 12 | 5,696 | Link and what he holds can be drawn | the holder made, then a stage's files; the tables compared | M1, K6 |
+| W16 | The flat Link read | 4,204 | 13 | 3,764 | Link can become a painting | the same, for the flat Link's model and clips | W15, M2 |
+| W17 | Another place asked for | 2,756 | 20 | 976 | doors, stairs and warps lead somewhere | every answer of `0x004EF418`: refused, the same kind, another kind; both tasks' exits follow | W3, W4, W6, W14 |
+| W18 | The next stage read while you play | 4,260 | 12 | 3,460 | no wait at the edge of a field | `0x001E1A88` on two neighbors, the file's parts compared | none of these |
+| W19 | Walking over into the next stage | 4,952 | 20 | 4,204 | the fields are one piece of land | the walk both ways between two neighbors, then the old one dropped | W7, W17, W18, L10 |
+| **all** | | **95,526** | **368** | **75,782** | | | |
+
+**The order.** W1 to W4 bring a place up and take it down, with W5, W8, W14 and W15 before W4 calls them. W6 makes it move. **W8 depends on nothing in this
+list**, so the camera can start at once: W8 and W9 give a camera that stands and moves, W11, W12 and then W10 the one that follows Link. W17 opens the doors. W18 and W19 join the fields' screens.
+Until its actors are ported a place stands still and empty, so W1, W4, W6 and W9 are the four that show most.
+
+**ALBW-330** is W8 to W13. Its functions `0x0034F96C` and `0x00120FBC` are here and in P2 (docs/file-select.md). W10 is nearly one function and can't
+be cut smaller. W13 never ran.
+
+**Left out, with why:**
+
+- **Everything alive, Link included.** The actors' own code is by far the most: about 247 KB with no story ran over all the runs. Link made
+  (`0x005182D0`) adds about 19 KB and Link put at his door or taken out (`0x001DB8D8`, `0x005183A4`, `0x00518488`) another 19 KB. They need their own survey.
+- **The HUD and the menus.** The world only calls their holder (`0x00518D08`, `0x005191F4`, `0x00519594`, `0x0051A350`, `0x0051AA64`, `0x0051C3C8`, `0x0051C900`), but in the
+  game itself that makes every screen: 65 KB ran. What of it one screen keeps is a design question first (docs/hud.md, docs/menu.md).
+- **Cutscenes**: `0x004B1A6C`, `0x004B0A0C`, `0x004B77C4`, `0x00122DC0` and the script reader under them (`0x004B79BC`, 5,080). 9 KB ran before the run ended.
+- **The events that belong to one actor** (made by `0x00230DD0`, with the states Normal, CameraMove, Wait and Pop): with their actors.
+- **StreetPass's shadow Links**: `0x004C6668`, `0x004C6DD0`, `0x004C77C8`, `0x004C65B8`, `0x004C6838`.
+- **An open message's step** (`0x0030C78C` and what it calls, about 2.6 KB): it goes with the messages' window.
+- **The music machine** under W14 (`0x004EB9F4`, `0x0025AA50`, `0x002599A4` and nw::snd below them): docs/sound.md's.
+- **What has a story**: K, L, T, F, M and P in the three surveys' tables, and what ALBW-332, 333, 337 and 341 port.
+- **The harness's side**: the C++ runtime and the containers' destructors, which each story takes as it meets them.
+
+## How it was measured
+
+The original ran in the test harness from the start of the program, through the first scene and into the title. Every call was
+recorded with its caller, by thread and by part of the run. Six runs:
+
+- the title left alone until it starts the game by itself, 3,727 calcs;
+- the title up to calc 195, and the file select with a room change (1,500 calcs), both with every call of single frames in order;
+- the same room change with the place rewritten on its way into `0x004EF418`, to a dungeon;
+- two with the step over called by hand, `0x004EF06C` and later `0x004EF004`, at the end of the world's step.
+
+A function belongs to a story when it is not ported, has no story yet, and is called from the story's functions, in a run or by a direct
+call in the code. So the unseen half of a function that ran is counted, but a class reached only through a pointer that never ran is not.
+
+## Not checked
+
+- **The game itself.** All runs but the last calcs of the first had the engine's +0x25 at 3, the room behind the file select. When the untouched title starts the game, its
+  world was made with +0x25 at 0 as far as the cutscene's script, where the harness stopped at a bad read. No frame of the game itself ran.
+- So the HUD's, StreetPass's and the race's work in a frame, a cutscene, and an open message were read only.
+- A door used by Link: the asking came from the file select, the step over from the test. The delegate at `0x006947EC` (`0x004EF2E4`), which sends Link on after a step over and
+  starts a warp chosen on the map (+0x64), was read only.
+- What each function of the camera that follows Link works out: W10 to W13 are cut by who calls whom. Which cases W13's are for, too.
+- `0x004C40E8`, called for one stage of kind 8, was not looked into.
+- What fills the list at `0x00706CC8`.
+- The Culling thread (`0x0025ED4C`, `0x00232F40`), which runs beside the frame: whether it reads what the world's step writes at the same time.
+- Real saves (every slot was empty or just made), and a real console: the threads' order here is the harness's.
+
+## The functions
+
+"Ran" is where it was first seen: `title` before the room changed, `room` after a change within a kind, `dungeon` after a change of kind, `walk` in the step over, `end`
+when the title starts the game, `-` never. "From" is one function that calls it.
+
+| story | address | bytes | ran | from |
+|---|---|---|---|---|
+| W1 | 0014B148 | 64 | title | `0x006881E4` |
+| W1 | 001B9688 | 212 | title | `0x004ADB44` |
+| W1 | 001E30D0 | 16 | title | `0x0029B698` |
+| W1 | 001E3134 | 52 | title | `0x0029B930` |
+| W1 | 001E3168 | 4 | end | `0x004EE6C8` |
+| W1 | 001E316C | 124 | title | `0x0049E3C8` |
+| W1 | 00260D10 | 236 | title | `0x004EE6C8` |
+| W1 | 00260E30 | 372 | title | `0x004EFB10` |
+| W1 | 002738B0 | 16 | end | `0x004EFCA0` |
+| W1 | 002E4324 | 124 | end | `0x001E30E0` |
+| W1 | 00320D34 | 20 | end | `0x004EFCA0` |
+| W1 | 00320D48 | 8 | title | `0x00172828` |
+| W1 | 003F7C78 | 76 | end | `0x002E4324` |
+| W1 | 004A26A8 | 8 | end | `0x004C90A4` |
+| W1 | 004A26B0 | 84 | - | `0x004A26A8` |
+| W1 | 004A90B8 | 104 | title | `0x004EE6C8` |
+| W1 | 004A9948 | 100 | title | `0x003623F8` |
+| W1 | 004AC7EC | 104 | title | `0x004EE6C8` |
+| W1 | 004ACE20 | 980 | title | `0x004ADB44` |
+| W1 | 004ADB44 | 612 | title | `0x004AC7EC` |
+| W1 | 004C90A4 | 40 | end | `0x001E30E0` |
+| W1 | 004CD000 | 148 | title | `0x004EE6C8` |
+| W1 | 004CD45C | 112 | title | `0x004EFB10` |
+| W1 | 004CD6EC | 220 | title | `0x004EE6C8` |
+| W1 | 004EE484 | 188 | title | `0x00135C24` |
+| W1 | 004EE540 | 108 | title | `0x0049B044` |
+| W1 | 004EE6C8 | 420 | title | `0x001E316C` |
+| W1 | 004EE86C | 112 | title | `0x004EF418` |
+| W1 | 004EEFA0 | 100 | title | `0x001E316C` |
+| W1 | 004EF258 | 140 | end | `0x0049B044` |
+| W1 | 004EFCA0 | 72 | end | `0x001E30E0` |
+| W1 | 004EFE54 | 420 | title | `0x004EEFA0` |
+| W1 | 0051C60C | 48 | end | `0x004EFCA0` |
+| W1 | 006881E4 | 56 | title | `0x0057D87C` |
+| W2 | 00171E8C | 100 | title | `0x004EE6C8` |
+| W2 | 001725D0 | 272 | title | `0x004EFB10` |
+| W2 | 00172828 | 844 | title | `0x00171E8C` |
+| W2 | 002E1BC4 | 224 | title | `0x003281AC` |
+| W2 | 00328114 | 100 | title | `0x004EE6C8` |
+| W2 | 003281AC | 1144 | title | `0x00328114` |
+| W2 | 004A2650 | 8 | title | `0x004C8C3C` |
+| W2 | 004A2658 | 80 | - | `0x004A2650` |
+| W2 | 004A6CCC | 8 | title | `0x004C8C3C` |
+| W2 | 004A6CD4 | 80 | - | `0x004A6CCC` |
+| W2 | 004C8C3C | 428 | title | `0x001E316C` |
+| W2 | 0058DCB8 | 44 | - | `0x001725D0` |
+| W3 | 00115F34 | 752 | - | `0x0011624C` |
+| W3 | 0011624C | 80 | - | `0x001E256C` |
+| W3 | 00116534 | 4 | - | `0x00115F34` |
+| W3 | 0014B08C | 52 | dungeon | `0x0049DA04` |
+| W3 | 0014B0C0 | 16 | title | `0x0049F7D4` |
+| W3 | 0014B0D0 | 120 | title | `0x0049D4A8` |
+| W3 | 001BAAF4 | 412 | dungeon | `0x004AB5F8` |
+| W3 | 001BC07C | 320 | dungeon | `0x001BAAF4` |
+| W3 | 001DB518 | 8 | dungeon | `0x004EE5AC` |
+| W3 | 001DB520 | 36 | - | `0x001DB518` |
+| W3 | 001E0C38 | 36 | title | `0x0014B0D0` |
+| W3 | 001E256C | 172 | - | `0x003AE7C4` |
+| W3 | 00255070 | 176 | dungeon | `0x001DB518` |
+| W3 | 002CB0C0 | 80 | title | `0x004ADFE4` |
+| W3 | 002CB12C | 48 | title | `0x004ADFE4` |
+| W3 | 002E2F20 | 88 | dungeon | `0x004EE5AC` |
+| W3 | 002E3494 | 372 | title | `0x004EECD4` |
+| W3 | 003AE7C4 | 48 | dungeon | `0x004EE5AC` |
+| W3 | 0049D4A0 | 8 | title | `0x0014B0D0` |
+| W3 | 004AB5F8 | 176 | dungeon | `0x004EE5AC` |
+| W3 | 004ADDA8 | 308 | dungeon | `0x004EE5AC` |
+| W3 | 004ADFE4 | 252 | title | `0x004EECD4` |
+| W3 | 004AF000 | 376 | title | `0x004ADFE4` |
+| W3 | 004C4364 | 124 | dungeon | `0x004EE5AC` |
+| W3 | 004CD4D0 | 4 | dungeon | `0x004EE5AC` |
+| W3 | 004EE5AC | 284 | dungeon | `0x0014B08C` |
+| W3 | 004EECD4 | 716 | title | `0x0014B0D0` |
+| W3 | 0050D454 | 40 | title | `0x004ADFE4` |
+| W3 | 006880E4 | 124 | dungeon | `0x004ADDA8` |
+| W3 | 00688160 | 124 | dungeon | `0x001BAAF4` |
+| W3 | 00688770 | 56 | title | `0x0057D87C` |
+| W4 | 0014AC28 | 28 | room | `0x004EFCE8` |
+| W4 | 001B966C | 24 | room | `0x004EFCE8` |
+| W4 | 001E18A8 | 480 | title | `0x00518C54` |
+| W4 | 001E252C | 64 | room | `0x00518BCC` |
+| W4 | 0026110C | 76 | room | `0x004EFCE8` |
+| W4 | 003280C4 | 80 | title | `0x004EE8DC` |
+| W4 | 004AD918 | 208 | room | `0x004EFCE8` |
+| W4 | 004C457C | 72 | title | `0x004EE8DC` |
+| W4 | 004C45C4 | 176 | room | `0x004C5AF0` |
+| W4 | 004C5AF0 | 60 | room | `0x004EFCE8` |
+| W4 | 004C8DE8 | 40 | title | `0x004EE8DC` |
+| W4 | 004C90CC | 28 | room | `0x004EFCE8` |
+| W4 | 004EE8DC | 1016 | title | `0x00518C54` |
+| W4 | 004EFCE8 | 364 | room | `0x00518BCC` |
+| W4 | 00518BBC | 16 | title | `0x0068AE90` |
+| W4 | 00518BCC | 96 | room | `0x0049DA04` |
+| W4 | 00518C2C | 40 | title | `0x0049F7D4` |
+| W4 | 00518C54 | 120 | title | `0x0049D4A0` |
+| W4 | 00518CCC | 56 | title | `0x00688770` |
+| W5 | 0016AF1C | 456 | title | `0x00271494` |
+| W5 | 0016B1B8 | 300 | title | `0x0027170C` |
+| W5 | 0016C710 | 672 | room | `0x002738C0` |
+| W5 | 001B7980 | 104 | room | `0x0016C710` |
+| W5 | 002700A8 | 108 | dungeon | `0x00271360` |
+| W5 | 00270114 | 204 | title | `0x002722F8` |
+| W5 | 00271360 | 60 | dungeon | `0x004EE5AC` |
+| W5 | 00271494 | 16 | title | `0x004EE6C8` |
+| W5 | 002714A4 | 340 | title | `0x0027170C` |
+| W5 | 0027170C | 604 | title | `0x004EE8DC` |
+| W5 | 00272128 | 464 | title | `0x002725D8` |
+| W5 | 002722F8 | 488 | title | `0x004EECD4` |
+| W5 | 002725D8 | 1608 | title | `0x002714A4` |
+| W5 | 002738C0 | 52 | room | `0x004EFCE8` |
+| W5 | 0030059C | 388 | title | `0x00271968` |
+| W5 | 00300780 | 82 | title | `0x00271968` |
+| W5 | 0050419C | 796 | dungeon | `0x0027170C` |
+| W5 | 005044B8 | 84 | title | `0x002738C0` |
+| W5 | 00504AEC | 216 | dungeon | `0x0050419C` |
+| W5 | 0053F9B8 | 8 | title | `0x00293F60` |
+| W5 | 0053F9C0 | 8 | - | `0x0053F9B8` |
+| W6 | 0016EC48 | 116 | title | `0x002771F4` |
+| W6 | 001E0AF4 | 160 | walk | `0x004EFB10` |
+| W6 | 002771F4 | 76 | title | `0x004AD81C` |
+| W6 | 002CB110 | 8 | title | `0x004EFB10` |
+| W6 | 002CB118 | 20 | - | `0x002CB110` |
+| W6 | 003FD0C0 | 8 | walk | `0x0023387C` |
+| W6 | 004331CC | 40 | walk | `0x001E0AF4` |
+| W6 | 0049F634 | 84 | - | `0x004CD960` |
+| W6 | 004AD81C | 252 | title | `0x004EFB10` |
+| W6 | 004CD4D4 | 404 | room | `0x004CE004` |
+| W6 | 004CD668 | 60 | title | `0x005027C4` |
+| W6 | 004CD7C8 | 176 | title | `0x0030CE3C` |
+| W6 | 004CD960 | 176 | title | `0x004CDBEC` |
+| W6 | 004CDB2C | 192 | title | `0x004CD668` |
+| W6 | 004CDBEC | 512 | title | `0x004EFB10` |
+| W6 | 004CDDEC | 340 | title | `0x00292528` |
+| W6 | 004CE004 | 4 | room | `0x004EFCE8` |
+| W6 | 004EFB10 | 400 | title | `0x001E30D0` |
+| W6 | 005568E8 | 12 | title | `0x004CDBEC` |
+| W7 | 0012F62C | 304 | - | `0x002FDBC4` |
+| W7 | 0019AD50 | 152 | room | `0x002FDBC4` |
+| W7 | 001E8B20 | 8 | - | `0x002FDBC4` |
+| W7 | 001E8B28 | 180 | - | `0x001E8B20` |
+| W7 | 00276664 | 108 | - | `0x002FDE84` |
+| W7 | 002FD2CC | 720 | - | `0x002FDE84` |
+| W7 | 002FDBC4 | 296 | room | `0x004CDBEC` |
+| W7 | 002FDCEC | 312 | title | `0x004CD960` |
+| W7 | 002FDE24 | 96 | - | the class at `0x006DE7F0` |
+| W7 | 002FDE84 | 344 | title | `0x004CD960` |
+| W7 | 002FDFDC | 12 | - | the class at `0x006DE7F0` |
+| W7 | 002FE07C | 40 | end | `0x0049B044` |
+| W7 | 00361658 | 20 | room | `0x002FDBC4` |
+| W7 | 005027C4 | 56 | title | `0x0013636C` |
+| W7 | 0053B3E8 | 328 | - | `0x002FDBC4` |
+| W7 | 00549B1C | 180 | title | `0x004C5100` |
+| W7 | 00549BD0 | 64 | title | `0x00584B1C` |
+| W8 | 001214F4 | 168 | title | `0x00121DF8` |
+| W8 | 00121C24 | 428 | title | `0x001222A0` |
+| W8 | 00121DF8 | 124 | title | `0x004ED2F4` |
+| W8 | 001222A0 | 284 | title | `0x004ED898` |
+| W8 | 0012FD38 | 124 | title | `0x0012219C` |
+| W8 | 0013080C | 176 | title | `0x0012219C` |
+| W8 | 00152078 | 56 | title | `0x001212EC` |
+| W8 | 001E81A8 | 192 | title | `0x001214F4` |
+| W8 | 001E89AC | 196 | title | `0x001E81A8` |
+| W8 | 001E8DA8 | 160 | title | `0x00121C24` |
+| W8 | 00261574 | 64 | title | `0x002E1A5C` |
+| W8 | 002E1588 | 68 | title | `0x00351964` |
+| W8 | 0034CC9C | 372 | title | `0x00351964` |
+| W8 | 0034F5B8 | 424 | title | `0x001E81A8` |
+| W8 | 00351964 | 648 | title | `0x001E81A8` |
+| W8 | 00351BEC | 4 | room | `0x001E89AC` |
+| W8 | 00351CF8 | 68 | title | `0x00121C24` |
+| W8 | 003704C8 | 148 | title | `0x00351964` |
+| W8 | 004ED2F4 | 160 | title | `0x004EE8DC` |
+| W8 | 004ED394 | 116 | title | `0x004EECD4` |
+| W8 | 004ED408 | 100 | title | `0x004EE6C8` |
+| W8 | 004ED868 | 48 | title | `0x00351964` |
+| W8 | 004ED898 | 304 | title | `0x004ED408` |
+| W9 | 00115194 | 56 | title | `0x00149D90` |
+| W9 | 00121634 | 1520 | title | `0x0012219C` |
+| W9 | 0012219C | 260 | title | `0x004ED740` |
+| W9 | 0012F60C | 32 | title | `0x0012219C` |
+| W9 | 0012F75C | 32 | title | `0x0012219C` |
+| W9 | 0012FDD0 | 624 | title | `0x004ED740` |
+| W9 | 0013031C | 24 | title | `0x00121634` |
+| W9 | 00149D90 | 8 | title | `0x004ED740` |
+| W9 | 00149D98 | 768 | - | `0x00149D90` |
+| W9 | 001E8C8C | 284 | title | `0x00121634` |
+| W9 | 002E19EC | 112 | title | `0x001E8C8C` |
+| W9 | 004904CC | 276 | title | `0x00121634` |
+| W9 | 00498514 | 80 | title | `0x00121634` |
+| W9 | 004997A0 | 96 | title | `0x00149D90` |
+| W9 | 004D7FBC | 152 | title | `0x003517A4` |
+| W9 | 004D84E8 | 96 | title | `0x00121634` |
+| W9 | 004ED740 | 296 | title | `0x004EFB10` |
+| W9 | 00548610 | 180 | title | `0x001E8C8C` |
+| W9 | 00554DC0 | 180 | title | `0x001E8C8C` |
+| W10 | 0029F9D0 | 76 | title | `0x00351964` |
+| W10 | 0034F96C | 7560 | title | `0x001E8C8C` |
+| W10 | 00541190 | 104 | - | `0x0034F96C` |
+| W10 | 00542330 | 32 | title | `0x0034F96C` |
+| W10 | 00553E4C | 120 | title | `0x0034F96C` |
+| W10 | 005548EC | 144 | title | `0x0034F96C` |
+| W10 | 005569A4 | 24 | - | `0x0034F96C` |
+| W10 | 00556A90 | 12 | - | `0x0034F96C` |
+| W10 | 00588BF0 | 36 | title | `0x00135C24` |
+| W11 | 0029FA1C | 136 | title | `0x0034F96C` |
+| W11 | 0036F590 | 312 | title | `0x0036FA58` |
+| W11 | 0036FA58 | 2672 | title | `0x0034F96C` |
+| W11 | 004D80A4 | 72 | title | `0x0029E9F0` |
+| W11 | 004D8490 | 88 | - | `0x0036FA58` |
+| W11 | 0053B588 | 296 | dungeon | `0x00581D48` |
+| W11 | 0053F400 | 8 | - | `0x0036FA58` |
+| W11 | 0053F408 | 16 | - | `0x0053F400` |
+| W11 | 0054729C | 48 | dungeon | `0x0036FA58` |
+| W11 | 005472CC | 260 | dungeon | `0x0036FA58` |
+| W11 | 00547D48 | 188 | - | `0x00589050` |
+| W11 | 005581D4 | 276 | title | `0x0034F96C` |
+| W11 | 005582E8 | 136 | title | `0x0036FA58` |
+| W11 | 00581D48 | 24 | dungeon | `0x0054729C` |
+| W11 | 00581D60 | 76 | dungeon | `0x005582E8` |
+| W11 | 00588F20 | 8 | - | `0x0034F96C` |
+| W11 | 00588F28 | 172 | - | `0x00588F20` |
+| W11 | 00589050 | 288 | title | `0x0036FA58` |
+| W12 | 002E11AC | 244 | - | `0x002E1424` |
+| W12 | 002E12C0 | 356 | - | `0x0034F96C` |
+| W12 | 002E1424 | 356 | title | `0x0034F96C` |
+| W12 | 002E15CC | 824 | title | `0x0034F96C` |
+| W12 | 0034CE10 | 2312 | title | `0x0034F96C` |
+| W12 | 0034DF14 | 292 | title | `0x0034F96C` |
+| W12 | 003517A4 | 448 | title | `0x0034F96C` |
+| W12 | 0048C028 | 112 | - | `0x00588CFC` |
+| W12 | 004D838C | 260 | title | `0x0034F96C` |
+| W12 | 0051D0B0 | 132 | - | `0x0034CE10` |
+| W12 | 0051D2F4 | 136 | title | `0x004BE858` |
+| W12 | 005549BC | 112 | - | `0x0034CE10` |
+| W12 | 00558370 | 136 | - | `0x002E12C0` |
+| W12 | 00581DAC | 76 | title | `0x003517A4` |
+| W12 | 00588CFC | 496 | - | `0x002E12C0` |
+| W13 | 0012217C | 32 | - | `0x0034E344` |
+| W13 | 0029F948 | 136 | - | `0x0034D780` |
+| W13 | 0031E300 | 12 | - | `0x0034D780` |
+| W13 | 0034D780 | 1288 | - | `0x0034F96C` |
+| W13 | 0034DC88 | 576 | - | `0x0034D780` |
+| W13 | 0034E038 | 780 | - | `0x0034F96C` |
+| W13 | 0034E344 | 160 | - | `0x0034F96C` |
+| W13 | 0034EFB0 | 220 | - | `0x0034F96C` |
+| W13 | 0036F6C8 | 428 | - | `0x0034F96C` |
+| W13 | 0036F874 | 424 | - | `0x0034F96C` |
+| W13 | 0048B57C | 88 | - | `0x0034E038` |
+| W13 | 004A8030 | 724 | - | `0x0036F6C8` |
+| W13 | 004A97F8 | 336 | - | `0x004A8030` |
+| W13 | 0052E440 | 8 | - | `0x0034D780` |
+| W13 | 0052E448 | 12 | - | `0x0052E440` |
+| W13 | 00541C38 | 900 | - | `0x0034DC88` |
+| W13 | 0055497C | 64 | - | `0x0029F948` |
+| W13 | 00554D78 | 8 | - | `0x0034D780` |
+| W13 | 00554D80 | 64 | - | `0x0029F948` |
+| W13 | 00559C64 | 660 | - | `0x0034DC88` |
+| W13 | 00589170 | 1068 | - | `0x0034F96C` |
+| W14 | 00149D44 | 76 | title | `0x004E9584` |
+| W14 | 002570F0 | 56 | title | `0x00149D44` |
+| W14 | 002581CC | 56 | - | `0x00293F60` |
+| W14 | 00258CCC | 40 | - | `0x00293F60` |
+| W14 | 00258F24 | 56 | - | `0x002972C0` |
+| W14 | 00259118 | 68 | - | `0x0029536C` |
+| W14 | 002591B4 | 96 | title | `0x004E9584` |
+| W14 | 00259214 | 240 | dungeon | `0x004E977C` |
+| W14 | 00259304 | 76 | title | `0x004E985C` |
+| W14 | 0025954C | 4 | title | `0x004E9C00` |
+| W14 | 00259938 | 108 | title | `0x004E9584` |
+| W14 | 0025B57C | 152 | title | `0x0025954C` |
+| W14 | 00293F60 | 1188 | title | `0x004EA15C` |
+| W14 | 00294B24 | 312 | - | `0x004EC784` |
+| W14 | 0029536C | 304 | walk | `0x00296C48` |
+| W14 | 00296190 | 576 | - | `0x004EB254` |
+| W14 | 0029669C | 232 | - | `0x00293F60` |
+| W14 | 002972C0 | 88 | - | `0x00293F60` |
+| W14 | 0029753C | 56 | title | `0x004E9584` |
+| W14 | 00297780 | 72 | title | `0x004E985C` |
+| W14 | 00320EC4 | 92 | - | `0x004E9584` |
+| W14 | 004E9584 | 504 | title | `0x00518C2C` |
+| W14 | 004E977C | 64 | dungeon | `0x004EE5AC` |
+| W14 | 004E985C | 364 | title | `0x0014B0C0` |
+| W14 | 004E9C00 | 28 | title | `0x004EE8DC` |
+| W14 | 004EA08C | 84 | title | `0x004EECD4` |
+| W14 | 004EA15C | 24 | title | `0x004AD81C` |
+| W14 | 004EAD1C | 160 | title | `0x004EF418` |
+| W14 | 004EB254 | 252 | title | `0x004EF418` |
+| W14 | 004EC784 | 356 | room | `0x004EFCE8` |
+| W14 | 00537F50 | 4 | title | `0x004EAD1C` |
+| W14 | 00587BA8 | 56 | - | `0x0025B57C` |
+| W14 | 00588268 | 236 | - | `0x00293F60` |
+| W15 | 00133790 | 224 | title | `0x006901E4` |
+| W15 | 001E1E84 | 36 | title | `0x003459C8` |
+| W15 | 001E1EA8 | 36 | title | `0x00345F20` |
+| W15 | 0028E064 | 32 | title | `0x00346538` |
+| W15 | 003459C8 | 652 | title | `0x001DCD9C` |
+| W15 | 00345C54 | 716 | title | `0x00346538` |
+| W15 | 00345F20 | 1560 | title | `0x001DCD9C` |
+| W15 | 00346538 | 1512 | title | `0x005183CC` |
+| W15 | 003A56A8 | 744 | title | `0x00346538` |
+| W15 | 0048BB30 | 24 | title | `0x00346538` |
+| W15 | 005183CC | 136 | title | `0x004EE6C8` |
+| W15 | 0055696C | 24 | title | `0x00345F20` |
+| W16 | 001DCD9C | 8 | title | `0x004EE8DC` |
+| W16 | 001DCDA4 | 160 | - | `0x001DCD9C` |
+| W16 | 001E1ECC | 16 | title | `0x00341290` |
+| W16 | 0028D7DC | 68 | - | `0x001DCDA4` |
+| W16 | 002914B0 | 104 | title | `0x001DCD9C` |
+| W16 | 002C11E8 | 132 | title | `0x004C1194` |
+| W16 | 002D175C | 352 | title | `0x00341290` |
+| W16 | 002D1C78 | 2512 | title | `0x002D175C` |
+| W16 | 002D3040 | 208 | title | `0x00341290` |
+| W16 | 002FF74C | 132 | title | `0x002D175C` |
+| W16 | 002FF7D0 | 212 | - | `0x002D175C` |
+| W16 | 00341290 | 152 | title | `0x001DCD9C` |
+| W16 | 00584C14 | 148 | title | `0x0028C954` |
+| W17 | 0014AFE8 | 36 | title | `0x004EF418` |
+| W17 | 0014B00C | 128 | title | `0x004EF418` |
+| W17 | 001E8C44 | 8 | - | `0x002FD784` |
+| W17 | 001E8C4C | 16 | - | `0x001E8C44` |
+| W17 | 002923B0 | 8 | - | `0x004EF2E4` |
+| W17 | 002923B8 | 56 | - | `0x002923B0` |
+| W17 | 00292528 | 8 | title | `0x004EF418` |
+| W17 | 00292530 | 56 | - | `0x00292528` |
+| W17 | 002FD784 | 900 | - | `0x002923B8` |
+| W17 | 0049F7B8 | 28 | title | `0x00518B3C` |
+| W17 | 0049F8F0 | 48 | title | `0x00518B3C` |
+| W17 | 004AB708 | 232 | - | `0x004EFA7C` |
+| W17 | 004EF2E4 | 292 | - | the delegate at `0x006947EC` |
+| W17 | 004EF418 | 528 | title | `0x0029D164` |
+| W17 | 004EFA7C | 52 | - | `0x00364888` |
+| W17 | 004EFAB0 | 52 | - | `0x00502B40` |
+| W17 | 004EFAE4 | 16 | - | `0x0038C150` |
+| W17 | 00518B3C | 128 | title | `0x0014AFE8` |
+| W17 | 00584A38 | 72 | title | `0x0053FD24` |
+| W17 | 00588FD4 | 92 | - | `0x002FD784` |
+| W18 | 0016E354 | 268 | walk | `0x0023387C` |
+| W18 | 001E06AC | 36 | walk | `0x004EF06C` |
+| W18 | 001E14F8 | 600 | - | `0x001E1A88` |
+| W18 | 001E1A88 | 700 | walk | `0x004EF06C` |
+| W18 | 001E1D44 | 320 | walk | `0x004EF06C` |
+| W18 | 0023387C | 1744 | walk | `0x001E1D44` |
+| W18 | 0048FAF8 | 80 | - | `0x001E14F8` |
+| W18 | 00492D20 | 48 | - | `0x001E14F8` |
+| W18 | 00492D50 | 36 | - | `0x001E14F8` |
+| W18 | 00492D74 | 36 | - | `0x001E14F8` |
+| W18 | 004D0804 | 180 | walk | `0x0016E354` |
+| W18 | 00566C34 | 212 | walk | `0x0016E354` |
+| W19 | 0016B6F4 | 396 | walk | `0x004EF7EC` |
+| W19 | 001B7380 | 320 | walk | `0x0016B6F4` |
+| W19 | 001DD34C | 8 | walk | `0x004EF7EC` |
+| W19 | 001DD354 | 76 | - | `0x001DD34C` |
+| W19 | 00296C48 | 184 | walk | `0x004EA1E4` |
+| W19 | 00297534 | 8 | walk | `0x004EF004` |
+| W19 | 002976F8 | 44 | walk | `0x004EF7EC` |
+| W19 | 00297724 | 44 | - | `0x002976F8` |
+| W19 | 002DEFD8 | 216 | walk | `0x002976F8` |
+| W19 | 004C4FF8 | 56 | walk | `0x004EF004` |
+| W19 | 004C5070 | 16 | walk | `0x004EF06C` |
+| W19 | 004EA1E4 | 1668 | walk | `0x002976F8` |
+| W19 | 004ED4B0 | 36 | walk | `0x004EF7EC` |
+| W19 | 004EF004 | 104 | walk | `0x004EFB10` |
+| W19 | 004EF06C | 492 | walk | `0x004EFB10` |
+| W19 | 004EF7EC | 656 | walk | `0x004EFB10` |
+| W19 | 00537F54 | 396 | - | `0x00538FEC` |
+| W19 | 00538FEC | 20 | - | `0x004EA1E4` |
+| W19 | 00540784 | 196 | - | `0x004EA1E4` |
+| W19 | 00540AE8 | 16 | - | `0x004EA1E4` |
