@@ -103,8 +103,8 @@ inline void lockTaken(const BlockImage::Writer& rs) {
 }
 
 // 'mworld': the object the world object's +0x3DBDC names, and its 3DS address (startup_resload.py's MWORLD + 0x40)
-inline const albw::Object3DBDC*& worldObject() {
-    static const albw::Object3DBDC* p = nullptr;
+inline const albw::ActorProfile*& worldObject() {
+    static const albw::ActorProfile* p = nullptr;
     return p;
 }
 constexpr uint32_t kWorldObject3ds = 0x20186340;

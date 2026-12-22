@@ -9,9 +9,9 @@ Object00706E20* Object00706E20::sInstance = nullptr;
 
 // 0x00588BE4
 uint32_t Actor::kind() const {
-    if (!info)
+    if (!profile)
         originalFaults(0x00588BE8, "an actor with no +0x2D0");
-    return info->kind;
+    return profile->id;
 }
 
 // 0x0037C550

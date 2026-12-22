@@ -877,7 +877,7 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
     // `mworld k [b]` and `mmode m` (startup_resload.py): the object at 0x00706E20 and the instances' shadow mode.
     if (op == "mworld") {
         static albw::Object00706E20 world;
-        static albw::Object3DBDC object;
+        static albw::ActorProfile object;
         object.m23 = uint8_t(x(1));
         object.m2C = 0x3E800000;   // 0.25
         object.m30 = 0x3F400000;   // 0.75

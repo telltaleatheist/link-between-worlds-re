@@ -67,7 +67,9 @@
 #include "course_ops.h"
 #include "stage_ops.h"
 #include "kind_ops.h"
+#include "actor_ops.h"
 #include "camera_ops.h"
+#include "quiet_actor.h"
 #include "archive_ops.h"
 #include "soundprep_image.h"
 #include "tasks_image.h"
@@ -1527,6 +1529,8 @@ int main() {
             // a world, a set of caves or a dungeon made ready (tests/objects/kind_ready.py)
         } else if (objtest::cameraOp(text, answer, blocks, heaps)) {
             // the rooms' camera areas (tests/objects/camera_read.py)
+        } else if (objtest::actorOp(text, answer, blocks, heaps)) {
+            // the actors made and run (tests/objects/actor_make.py)
         } else if (objtest::archiveOp(text, root(), answer, heaps)) {
             // the boot records' archives (tests/objects/startup_archive.py)
         } else if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes
@@ -1966,15 +1970,19 @@ int main() {
             const albw::GameTables& t = albw::gameTables();
             kind = kindText == "ka" ? t.actorKind00693814 : kindText == "kb" ? t.actorKind00693810
                  : kindText == "kz" ? t.actorKind00693700 : std::strtoul(kindText.c_str(), nullptr, 16);
-            static albw::ActorInfo infos[8];
+            static albw::ActorProfile infos[8];
             if (y == 2) {
                 gActors.emplace_back();
                 gSlots.push_back(nullptr);
             } else {
-                std::unique_ptr<albw::Actor> a(y ? new albw::Actor006F64F4() : new albw::Actor());
-                albw::ActorInfo& info = infos[gActors.size()];
-                info.kind = uint32_t(kind);
-                a->info = &info;
+                std::unique_ptr<albw::Actor> a;
+                if (y)
+                    a = std::make_unique<objtest::QuietActor<albw::Actor006F64F4>>();
+                else
+                    a = std::make_unique<objtest::QuietActor<>>();
+                albw::ActorProfile& info = infos[gActors.size()];
+                info.id = uint32_t(kind);
+                a->profile = &info;
                 a->m2D7 = uint8_t(d7);
                 a->m2E0 = uint32_t(e0);
                 a->m2CC = uint32_t(cc);

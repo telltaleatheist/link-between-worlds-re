@@ -9,10 +9,14 @@
 
 namespace albw {
 class StageRails;
+struct Object00706E20;
 struct Object0070C8E0;
+struct Placement;
 }  // namespace albw
 
 namespace objtest {
+
+class BlockImage;
 
 // Runs `text` when it is one of stage_read.py's operations; false when it is not. The files are read with no call added
 // to `calls`.
@@ -22,6 +26,13 @@ bool stageOp(const std::string& text, std::vector<std::string>& calls, std::stri
 // 'trails''s list of rails, and the object 'tstage' gives a stage.
 albw::StageRails& stageRails();
 albw::Object0070C8E0& stageMap();
+
+// The object 'tactors' puts at 0x00706E20, its queue's records, one cleared as the original's are, and the queue as
+// stage_read.py's queue() gives it.
+albw::Object00706E20& stageActors();
+std::vector<albw::Placement>& stageQueue();
+albw::Placement clearedRecord();
+void queueImage(BlockImage& img);
 
 }  // namespace objtest
 

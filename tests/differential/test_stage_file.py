@@ -424,12 +424,10 @@ AN_ACTOR = ('0x003C5604 answers a number of its table, which its own code fills 
             'word 0 before it (0x0070C994): never below 0')
 NO_NUMBER = ('0x0052FBDC is asked for the number -351 (the word at 0x006935DC, negated at 0x0027A370), and answers none for any '
              'of 0 or below (0x0052FBE4)')
-MADE_NOW = '0x004C4AF4, called just before, is not ported and stops; what follows is a jump to the end'
 ENTRY_WAIVE = ([(a, 'run') for a in (0x00279F20, 0x00279F24, 0x00279F30, 0x00279F38, 0x00279F40, 0x00279F44, 0x00279F48,
                                      0x00279F4C, 0x00279F50, 0x00504C54, 0x00504C58)] +   # DATA
                [(0x0027B038, 'held')] +                 # AN_ACTOR
-               [(0x0027A384, 'held')] +                 # NO_NUMBER
-               _runs(0x0027A320, 0x0027A328))           # MADE_NOW
+               [(0x0027A384, 'held')])                  # NO_NUMBER
 RENDER = ['run', 'rtask 200000', 'rgx 1', 'rmk']   # a render manager and no archive: every model's load gives none
 ARCHIVES = ['run', 'rtask 200000', 'bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs', 'rgx 1', 'rmk', 'rdef',
             'brec 2 ActorCommon.szs']
@@ -596,8 +594,14 @@ def entry_cases():
     for a in (VR_SIMPLE, VR_HERA, VR_SKY):
         ops += ['tprof %x 1 0' % a] + load([thing(0, ID=id_of(a))])
     case(ops)
+    # made at once, by a stand-in's maker, and the entries after it read on; with no maker, a stop
+    now = lambda a: ['tprof %x 1 0' % a] + load([thing(0), thing(1, ID=id_of(a)), thing(2, CLP=-1)],
+                                               before=['qnew 8 0 1 0', 'qheap a 1000', 'qmaker %x' % a])
+    ops = []
     for a in AT_ONCE:
-        case(['tprof %x 1 0' % a] + load([thing(0), thing(1, ID=id_of(a))]), 'notported@4c4af4')
+        ops += now(a) + ['qstate', 'tagain']
+    case(ops)
+    case([op for op in now(FIELD) if not op.startswith('qmaker')], 'notported@4c4a70')
 
     # more kept than the stage has places for; a queue with room, filling, full, past its end, of none; its model files
     ops = ['tmodel all'] + load([thing(i % 448) for i in range(0x183)], heap=FULL_HEAP)

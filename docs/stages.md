@@ -287,7 +287,7 @@ and the links and rails of made-up entries are read into a record by themselves,
 
 `src/game/common/stage_entries.cpp` has L4's loop: `StageObject::readLists` (`0x0027AE98`, the whole file) and `StageObject::readObject` (`0x00279C14`, one entry), with what they ask of a record (`Placement::leftOut`, `taken`, `waitsAs`).
 `actor_queue.cpp` has the queue's one way in, `Object00706E20::queueRecord` (`0x004C43E0`). The rest are where what they ask about is: `actorMadeAtOnce` and `actorIsMapVR` in `entry_actor.cpp`, `Object0070C8E0::serialTaken` in `world_objects.cpp`,
-`RenderMgr::loadArg` in `render_mgr.cpp`. **Making an actor at once (`0x004C4AF4`) is L5's and stops by name.**
+`RenderMgr::loadArg` in `render_mgr.cpp`. Making an actor at once (`0x004C4AF4`) is L5's, below.
 
 The player's 295 files have 10,126 `Objs` entries, 408 at most in one. With a save in which nothing is set, 9,376 wait for a room, 140 are queued, 585 stay away for want of a flag and 25 have an `ID` below 0.
 837 of those there have a flag that takes them away again. (Counted from the files by the rules above; the original, run over all of them, kept 9,372 and queued 140: the next list says where the four went.) The serials go to 407, and a state row holds 448.
@@ -372,6 +372,36 @@ game remembers of that floor's places is cleared (`0x004ACBA0`, L10's). **That c
 `camera_hold` holds a camera in every room of the player's, at places drawn along its own walls, and in made-up boxes, rings and paths;
 `dungeon_floors` walks the floors' ring. Each compares every byte of the list, the areas and what they make. The world task's own call of `0x003947D0` is not ported, and nothing in our program asks for an area yet.
 
+### The actors made, ported
+
+`src/game/common/actor_queue.cpp` has L5: the actors' frame (`Object00706E20::frame`, `0x004C5100`), one actor made (`makeActor`, `0x004C4884`), one made and set up at once (`spawnActor`, `0x004C4AF4`), and what they keep: the lists (`0x004C4C80`,
+`0x004C4674`) and the table (`0x001E5884`, `0x001E5810`). The object at `0x00706E20` (`actors.h`) has them all.
+
+**One frame**, in order:
+
+1. The actors gone since the last one are deleted: out of the table, their destructor (+0x0C), then their heap with all that was in it.
+2. The queue's records become actors. All of them at once, those a maker adds meanwhile too; or a few a frame, when the engine singleton's +0x25 is 3 (3 a frame) or when the object at `0x0070B728` has a +0x44 of the type `0x006F650C` whose +0x7C is 2 or 3 (8 a
+   frame). With 3 there, the `TYP` 9 ones are all made first, wherever they stand in the queue, and no other in that frame if there was one.
+3. Each new one is set up (+0x14, then +8), once, and joins the living, which stand in the order of their kinds' numbers. **So an actor's place in the frame is its kind's number, not the order it was made in**; of one kind, the newest is last.
+4. Each living one is asked whether it moves (+0x18), does its frame if so (+0x1C), and is told how it went (+0x20: 0 it did not move, 1 it moved and is gone, 2 it moved). One gone is deleted at the start of the next frame.
+
+**A heap for each.** The actor 32 (`PlayerObject`), the `TYP` 9 ones, the small ones (`0x00547904`: `AreaGroundColor`, the three `NpcAttention`, and any other with a serial and a `TYP` of 5 or 6 but `AreaNoCalcWallNrm`) and all others each have their own parent heap. A `TYP` 9 one gets
+4 KB and 4 KB more for each link (the profile's +0x28; 4 in all 640), or a unit of the parent at +0x18 when it is there. With no room the actor is not made, and nothing says so.
+
+**A number for each**: its place in a table of 0x165 (the upper 10 bits) and a serial that goes up from 1 to 0x3FFFFF. After that they start again, and one still in use is passed over; but **when the passing over comes to 0x3FFFFF it goes on to 1 without looking** (`0x001E59C4`), so the next
+actor may share a serial. **With the table full, the next actor takes the first place from whoever has it** (`0x001E58A0`): that one lives on, but can't be found by its number. Both kept.
+
+**An actor made at once from inside another's maker** has the number of the one being made: the number is taken before the maker is called and the table moved on after it. The outer one then gets the next place with the first's number, and when it is gone the wrong place is emptied: the table keeps
+a deleted actor. The original reads on in the freed heap; ours would too, with other bytes. Whether any maker does it is not checked, and no guard was put in.
+
+**What stops.** No actor is ported: a profile's `make` is null for all 640, and `makeActor` stops at the call of the maker (`0x004C4A70`). An actor's own slots are pure virtual in `Actor`, so a kind's class must give each, or stop by its own function's address. In the player's 295
+stage files with an empty save only three kinds are queued, 140 records: `MapVRSimple` (351), `MapVRSky` (353) and `AreaChangeClip` (360). Their classes (vtables `0x006C8924`, `0x006EC148`, `0x006D6DA8`) have no +0x14 of their own (the base's does nothing) and share one +8,
+`0x0014E5FC`: that is the first set-up a room meets. The 529 kinds that wait for their room (L8) have 457 makers and 353 classes, with 32 functions of their own at +0x14 and 6 at +8 (read from the makers' and constructors' code, not run).
+
+**Test**: `stage_actors` (`tests/differential/test_stage_actors.py`, `tests/objects/actor_make.py`) runs the frame, the making at once and the maker on both sides with stand-in actors, whose maker and slots log each call with its order, the current heap and the number kept meanwhile, and do what a case asks: be gone, end another,
+queue or make more, empty the queue. After each it compares the log, the three lists from both ends, the table, every record of the queue and the heaps. The queues are those L4 makes of each of the player's 295 files, and made-up ones. `stage_entries` makes the seven actors at once. The world's frame (`0x004EFB10`) is
+not ported, so nothing in our program calls this yet.
+
 ### The stories proposed
 
 In porting order, 8 KB or less each, but for L3: one function of 9,148 bytes that only fills a table. L1 to L4 read the file; L5 to L8 make the actors, light, cameras and rooms, L8 being the loader itself; L9 and L10 are what comes before it. "Ran" is what the traces saw of it.
@@ -382,7 +412,7 @@ In porting order, 8 KB or less each, but for L3: one function of 9,148 bytes tha
 | L2 (ported, with `0x006890C8` of L8) | Rooms, entrances and scenery blocks | 4,592 | 14 | 4,592 | `0x0016ECBC`, `0x0027BAFC`, `0x0016EA5C`, `0x0065888C` | the rooms of a stage, the doors Link comes in by, and the grass, bushes, rocks and trees laid out by the block | the same op over every `System` entry, the whole stage object (0x15B74 bytes) compared | L1 |
 | L3 (ported, ALBW-310) | Which actor an entry is | 9,244 | 2 | 9,244 | `0x003C5604`, `0x003C79C0` | every enemy and object in a file gets its class and name; heart pieces and Maiamai can be told by name | every number of 16 bits through `0x003C79C0` and every row through `0x003C5604`. Rows generated from the player's code.bin, as the actors' names are |  |
 | L4 (ported) | Whether an entry is there now | 3,636 | 13 | 3,624 | `0x00279C14`, `0x0027AE98`, `0x004C43E0`, `0x00547578` | what is hidden, taken or not yet open stays away; the rest is lined up to be made | `0x0027AE98` on every stage with flags and state rows drawn, the kept list and the queue compared | L1, L2, L3 |
-| L5 | The queue that makes the actors | 4,084 | 8 | 3,804 | `0x004C5100`, `0x004C4884`, `0x001E5884`, `0x004C4AF4` | enemies, chests and people come into being, a few a frame during a scene | the queue filled by L4, with made-up profiles whose maker both sides answer; then with the first ported actor | L4 |
+| L5 (ported, ALBW-327, with `0x003AF224`) | The queue that makes the actors | 4,084 | 8 | 3,804 | `0x004C5100`, `0x004C4884`, `0x001E5884`, `0x004C4AF4` | enemies, chests and people come into being, a few a frame during a scene | the queue filled by L4, with made-up profiles whose maker both sides answer; then with the first ported actor | L4 |
 | L6 | A room's own light | 6,712 | 18 | 6,712 | `0x00270E38`, `0x001B7070`, `0x001B7660`, `0x00272FA4` | light, fog and colors change with the room | an op on the light singleton after K4's set-up, over the player's environments | K4, K16 |
 | L7 (ported, with the list's own `0x003947D0`, `0x00394B90`, `0x00394D28` and `0x00394794`; `0x004AD1F4` but for what follows its call of `0x004ACBA0`) | Each room's camera area | 5,316 | 13 | 3,692 | `0x003A1FB0`, `0x004AD1F4`, `0x00394834`, `0x0037E190` | the camera stops at a room's edges or follows its rail | the areas made for every room of every stage, compared; made-up rails for the two kinds | L2 |
 | L8 | The loader itself and entering a room | 4,908 | 22 | 4,388 | `0x002761A0`, `0x002769DC`, `0x0027B7B4`, `0x006890C8` | a stage comes up at the right door, and a room's things appear as Link walks in | `0x002761A0` whole on stages of each kind, every entrance, `0x004C4884` answered; then each room entered and left | L4 to L7, K16 |
@@ -411,9 +441,10 @@ stories can take it further:
 - The rest of what happens when Link takes an exit. The actor `AreaChangeScene` (359) reads its room from its entry with `0x0052138C` (ported: docs/map.md, "What lies in a cave or a house"), and on touch `0x005416A0` hands it to `0x004EF418`, which writes the next stage's three words. The fades and sounds on the way are not traced.
 - What the numbers of a room's and a rail's `ARG` mean beyond the uses named above, and what the rooms' layer numbers are for.
 - Walking from one stage into the next, leaving a room, a demo's slow queue and a taken serial: read only.
-- What makes the actors' manager and its queue's memory, and what the constructors under the makers do.
 - Which of the camera's callers a room with a box goes through in play: the camera that follows Link (`0x0034F96C`) does not run in the tests, as it reads the play mode's object, which nothing here makes yet. What sets the byte +0x7ABC of the object at `0x0070C8E0`, without which no camera is held, was not traced.
 - What a ring turned the other way (six of the Tower of Hera's) has on its stack when the camera moves along its first edge: `0x003A16F0` reads a place there that it did not write (docs/fixes.md). Ours reads 0.
+- What the constructors under the makers do. The actors' manager is made by `0x004C5B2C` (340 bytes, with `0x001E5A50`, 176, for its table; `0x004C4708` gives it the heap of the `TYP` 9 ones), read and not ported: what gives it its other heaps was not looked for.
+- Whether any maker makes another actor at once from inside itself (see "The actors made, ported").
 - Whether the state rows or the queue differ with a real save: every run had an empty one.
 
 ### The functions

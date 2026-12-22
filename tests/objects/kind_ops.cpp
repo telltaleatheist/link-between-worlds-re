@@ -17,6 +17,7 @@
 #include "game/common/world_objects.h"
 #include "game/graphics/render_mgr.h"
 #include "game/sead/heap.h"
+#include "quiet_actor.h"
 #include "render_ops.h"
 
 namespace objtest {
@@ -58,7 +59,7 @@ struct Told : albw::FlagListener {
     void secondCleared() override { log(name + ":3"); }
 };
 
-struct Listening : albw::Actor006F64F4 {
+struct Listening : QuietActor<albw::Actor006F64F4> {
     std::string name;
     void firstSet() override { log(name + ":0"); }
     void secondSet() override { log(name + ":1"); }
@@ -184,7 +185,7 @@ void world(const std::vector<std::string>& w) {
             l->name = "l" + hex(i);
             actor = std::move(l);
         } else if (p[0] == "g") {
-            auto g = std::make_unique<albw::Actor006F6314>();
+            auto g = std::make_unique<QuietActor<albw::Actor006F6314>>();
             std::vector<albw::FlagListener*> told;
             for (char c : p.at(3)) {
                 gTold.push_back(std::make_unique<Told>());
@@ -202,7 +203,7 @@ void world(const std::vector<std::string>& w) {
             fill(g->entries, entries);
             actor = std::move(g);
         } else {
-            actor = std::make_unique<albw::Actor>();
+            actor = std::make_unique<QuietActor<>>();
         }
         actor->m2D7 = uint8_t(std::stoul(p.at(1), nullptr, 16));
         actor->waits = waits(p.at(2));

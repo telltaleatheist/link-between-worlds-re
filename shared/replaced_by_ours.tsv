@@ -251,6 +251,7 @@ address	upstream_source	left_out	ours	story
 001E2664	src/work4/gpt/swap/func_001E2664.cpp	yes	src/game/app/game_threads.cpp	ALBW-137
 001E26CC	src/work8/lead/matched_1020/001E26CC_replace_prov1.cpp	yes	src/game/app/main_singletons.cpp	ALBW-161
 001E2720	src/work8/lead/matched_1020/001E2720_replace_prov1.cpp	yes	src/game/app/main_singletons.cpp	ALBW-137
+001E5810	src/work4/agent2/b5/func_001E5810.cpp	yes	src/game/common/actor_queue.cpp	ALBW-327
 001E6720	src/work4/agent5/b6/func_001E6720.cpp	yes	src/game/player/action_talk.cpp	ALBW-244
 00231448	src/work7/gpt16/func_00231448.cpp	yes	src/game/common/layout_holder.cpp	ALBW-302
 00231524	src/work8/lead/matched_1020/00231524.c	yes	src/game/common/layout_holder.cpp	ALBW-302
@@ -532,6 +533,7 @@ address	upstream_source	left_out	ours	story
 003AEAD8	src/work8/lead/matched_1020/003AEAD8_replace_prov1.cpp	yes	src/game/app/game_threads.h	ALBW-161
 003AEF6C	src/work5/templater/gen/func_003AEF6C.cpp	yes	src/game/common/fader_tasks.h	ALBW-277
 003AF0E0	src/work7/ds7/hid_empty.cpp	no	src/game/common/fader_tasks.h	ALBW-286
+003AF224	src/work8/opus_tiny/f3AF224.cpp	yes	src/game/common/actor_queue.cpp	ALBW-327
 003B5688	src/work7/ds4/f_3B5688.cpp	yes	src/game/player/effect_slots.cpp	ALBW-214
 003B56FC	src/work7/ds4/f_3B56FC.cpp	yes	src/game/player/effect_slots.cpp	ALBW-215
 003B5754	src/work7/gpt18/func_003B5754.cpp	yes	src/game/player/effect_slots.cpp	ALBW-215
@@ -1132,6 +1134,8 @@ address	upstream_source	left_out	ours	story
 005474F0	src/work7/gpt21/func_005474F0.cpp	yes	src/game/common/stage_entries.cpp	ALBW-317
 00547550	src/work7/gpt21/func_00547550.cpp	yes	src/game/common/stage_entries.cpp	ALBW-317
 00547578	src/work8/lead/matched_1020/00547578.cpp	yes	src/game/common/stage_entries.cpp	ALBW-317
+00547904	src/work8/lead/matched_1020/00547904_replace_pragma1126.c	yes	src/game/common/actor_queue.cpp	ALBW-327
+00547AE8	src/work7/gpt29/func_00547AE8.cpp	yes	src/game/common/actor_queue.cpp	ALBW-327
 00547B0C	src/work7/gpt21/func_00547B0C.cpp	yes	src/game/common/stage_entries.cpp	ALBW-317
 0054A588	src/work8/H9/func_0054A588.cpp	yes	src/game/player/action_wait.cpp	ALBW-229
 0054C970	src/work7/gpt21/func_0054C970.cpp	yes	src/game/player/player_buttons.cpp	ALBW-243

@@ -52,7 +52,7 @@ original leaves unset reads 0), a pointer by the block it names.
   'tloadarg name'         what 0x00504BC4 makes for a file of that name
   'tqueue i|none'         0x004C43E0 on the kept record i, or on a cleared one: as 'tobjs'
 
-A record's profile is compared as its actor's number and one. 0x004C4AF4 stops, as ours does.
+A record's profile is compared as its actor's number and one. An actor made at once has a maker of the test's (actor_make.py).
 
 0x0027BA50 keeps its nine numbers on the stack without clearing them, so what an entry leaves out would be what earlier
 calls left there: its frame is cleared as it starts, as ours starts from 0 (docs/fixes.md).
@@ -86,7 +86,6 @@ MODEL_COUNTS, ACTOR_COUNT = 0x00693CE0, 0x280
 MADE_AT_ONCE, IS_MAP_VR, MAKE_LOAD_ARG, QUEUE_RECORD = 0x00527AC0, 0x00527B5C, 0x00504BC4, 0x004C43E0
 ROOTS, MODEL_FALLBACK, BCH_RESOURCE = 0x0079E048, 0x0070BC24, 0x006D3BC8   # a .bch resource's vtable (0x00234768)
 RECORD_CHECKS = (0x005474CC, 0x00547578, 0x005474F0, 0x00547550)
-MAKE_NOW = 0x004C4AF4   # not ported
 OBJECT_PTR, NEW = 0x0070C8E0, 0x0010BAB4
 MAKE_STAGE, STAGE_SIZE = 0x00277240, 0x15B74
 LOAD, LOAD_END, MEET = 0x0027AE98, 0x0027AF50, 0x002766D0
@@ -105,8 +104,7 @@ class StageOps:
         self.orig = orig
         self.file = self.queued = 0
         orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._clear_frame, None, PLACE, PLACE))
-        for a in (LOG_STATE, MAKE_NOW):
-            orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, orig._not_ported, None, a, a))
+        orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, orig._not_ported, None, LOG_STATE, LOG_STATE))
 
     def _clear_frame(self, uc, pc, size, user):
         sp = uc.reg_read(self.orig.A.UC_ARM_REG_SP)
@@ -143,7 +141,7 @@ class StageOps:
         o = self.orig
         pieces += [(s, o.o.read(s, 0xC)), (o.u32(s + 4), o.o.read(o.u32(s + 4), o.u32(s + 8)))]
 
-    def _record(self, at, pieces):
+    def record(self, at, pieces):
         """The record at `at`, its profile as its actor's number and one, and its name."""
         o = self.orig
         profile, name = o.u32(at), o.u32(at + 0x2BC)
@@ -168,12 +166,16 @@ class StageOps:
                 self._text(name, pieces)
         pieces += [(b, read(b, BLOCK_SIZE)) for b in self._array(at + BLOCKS, pieces)]
         for k in self._array(at + KEPT, pieces):
-            self._record(k, pieces)
+            self.record(k, pieces)
         if actors:
-            pieces.append((ACTORS, read(ACTORS, 0x38)))
-            for i in range(self.queued):
-                self._record(QUEUE + RECORD_SIZE * i, pieces)
+            self.queue(pieces)
         return o.course._whole(pieces)
+
+    def queue(self, pieces):
+        """The four words of the object at 0x00706E20 that say what is queued, and each record of the ring."""
+        pieces.append((ACTORS + 0x28, self.orig.o.read(ACTORS + 0x28, 0x10)))
+        for i in range(self.queued):
+            self.record(QUEUE + RECORD_SIZE * i, pieces)
 
     def _told(self):
         o = self.orig

@@ -76,6 +76,7 @@ import startup_byaml  # noqa: E402
 import course_read  # noqa: E402
 import stage_read  # noqa: E402
 import kind_ready  # noqa: E402
+import actor_make  # noqa: E402
 import camera_read  # noqa: E402
 import gpumem_run  # noqa: E402
 import ctr_kernel  # noqa: E402
@@ -115,7 +116,7 @@ CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp',
                'tests/objects/render_ops.cpp', 'tests/objects/effect_ops.cpp',
                'tests/objects/resload_ops.cpp', 'tests/objects/archive_ops.cpp', 'tests/objects/prim_ops.cpp',
                'tests/objects/byaml_ops.cpp', 'tests/objects/course_ops.cpp', 'tests/objects/stage_ops.cpp',
-               'tests/objects/kind_ops.cpp', 'tests/objects/camera_ops.cpp'] + GAME
+               'tests/objects/kind_ops.cpp', 'tests/objects/camera_ops.cpp', 'tests/objects/actor_ops.cpp'] + GAME
 SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'tests/objects/asset_image.h', 'tests/objects/bch_image.h', 'tests/objects/instance_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/objects/build_cache.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
                          'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/game_threads.h', 'src/game/app/save_data.h', 'src/game/app/streetpass.h', 'src/game/common/crc_table.h', 'src/game/app/main_singletons.h',
@@ -150,7 +151,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/startup_prim.py', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
                          'src/game/graphics/primitive_renderer.h', 'src/game/sdk/gr_shader_full.h',
                          'src/game/sdk/gr_render_parts.h', 'src/game/sdk/gr_texture.h', 'src/game/sdk/h3d_model.h', 'src/game/sdk/h3d_animation.h', 'src/game/graphics/primitive_util.h',
-                         'tests/objects/startup_byaml.py', 'tests/objects/byaml_ops.h', 'tests/objects/course_read.py', 'tests/objects/course_ops.h', 'tests/objects/stage_read.py', 'tests/objects/stage_ops.h', 'tests/objects/kind_ready.py', 'tests/objects/kind_ops.h', 'tests/objects/camera_read.py', 'tests/objects/camera_ops.h', 'src/game/common/camera_area.h', 'src/game/common/stage_file.h', 'src/game/common/stage_object.h', 'src/game/common/entry_actor.h', 'src/game/common/actors.h', 'src/game/common/byaml_iter.h'] + ROM_SOURCES + ROM_HEADERS
+                         'tests/objects/startup_byaml.py', 'tests/objects/byaml_ops.h', 'tests/objects/course_read.py', 'tests/objects/course_ops.h', 'tests/objects/stage_read.py', 'tests/objects/stage_ops.h', 'tests/objects/kind_ready.py', 'tests/objects/kind_ops.h', 'tests/objects/camera_read.py', 'tests/objects/camera_ops.h', 'tests/objects/actor_make.py', 'tests/objects/actor_ops.h', 'tests/objects/quiet_actor.h', 'src/game/common/camera_area.h', 'src/game/common/stage_file.h', 'src/game/common/stage_object.h', 'src/game/common/entry_actor.h', 'src/game/common/actors.h', 'src/game/common/byaml_iter.h'] + ROM_SOURCES + ROM_HEADERS
 
 EXIT_NOT_PORTED, EXIT_ORIGINAL_FAULTS, EXIT_GAME_STOPPED, EXIT_ALL_THREADS_WAIT = 90, 91, 92, 94   # not_ported.h's
 MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not taken
@@ -378,6 +379,7 @@ class _Original:
         self.stage = stage_read.StageOps(self)
         self.kinds = kind_ready.KindOps(self, HEAP_MGR_PTR)
         self.cameras = camera_read.CameraOps(self)
+        self.actors = actor_make.ActorOps(self)
         self.gfx = startup_gfx.GfxStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE, lambda text: self.calls.append(text),
                                         startup_sound.heaps)
         self.gfx.screens = self.screens
@@ -1132,6 +1134,8 @@ class _Original:
             return self.kinds.op(kind, rest)
         if kind in camera_read.OPS:   # camera_read.py
             return self.cameras.op(kind, rest)
+        if kind in actor_make.OPS:   # actor_make.py
+            return self.actors.op(kind, rest)
         if kind in startup_archive.OPS:   # startup_archive.py
             return self.archive.op(kind, rest)
         if kind in startup_prim.OPS:   # startup_prim.py

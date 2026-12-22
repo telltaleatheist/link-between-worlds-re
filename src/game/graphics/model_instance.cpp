@@ -287,7 +287,7 @@ void ModelInstance::init(BchModel* m, BchStateSet* st, BchSkeleton* sk, const Mo
             originalFaults(0x004CE158, "no room for an instance's world pair: written at address 0");
         world->object = w->m3DBDC;
         world->m04 = w->m3DBE0;
-        if (const Object3DBDC* o = world->object) {
+        if (const ActorProfile* o = world->object) {
             m134 = o->m2C;
             m138 = o->m30;
             lit = o->m23 == 2;

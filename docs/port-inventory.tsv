@@ -5018,8 +5018,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E5578	340	honest	src/work8/lead/matched_1020/001E5578_replace_gnu_p5_rtti_rest.cpp	enemies	sandwich: 8 unlabelled between 001E548C and 001E5B2C				layout		
 001E56CC	284	unmatched		enemies	sandwich: 8 unlabelled between 001E548C and 001E5B2C						
 001E57E8	40	honest	src/work4/agent2/b5/func_001E57E8.cpp	enemies	sandwich: 8 unlabelled between 001E548C and 001E5B2C				layout		
-001E5810	116	honest	src/work4/agent2/b5/func_001E5810.cpp	enemies	sandwich: 8 unlabelled between 001E548C and 001E5B2C				layout		
-001E5884	460	unmatched		enemies	sandwich: 8 unlabelled between 001E548C and 001E5B2C						
+001E5810	116	honest	src/work4/agent2/b5/func_001E5810.cpp	enemies	sandwich: 8 unlabelled between 001E548C and 001E5B2C	src/game/common/actor_queue.cpp albw::Object00706E20::leaveSlot	stage_actors		layout		
+001E5884	460	unmatched		enemies	sandwich: 8 unlabelled between 001E548C and 001E5B2C	src/game/common/actor_queue.cpp albw::Object00706E20::takeSlot	stage_actors,stage_entries				
 001E5A50	176	unmatched		enemies	sandwich: 8 unlabelled between 001E548C and 001E5B2C						
 001E5B00	44	honest	src/work4/agent2/b5/func_001E5B00.cpp	enemies	sandwich: 8 unlabelled between 001E548C and 001E5B2C				layout		
 001E5B2C	12	honest	src/work4/agent2/b5/func_001E5B2C.cpp	enemies	vtable: 9 labelled in its table(s) agree				layout		
@@ -11922,7 +11922,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003AF0E0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/game/common/fader_tasks.h albw::MosaicFader::pauseCalc	startup_h_slots		free		
 003AF0E4	160	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp albw::MosaicFader::MosaicFader	startup_h_tasks				
 003AF184	160	honest	src/work8/lead/matched_1020/003AF184_replace_pragma1126.c	unknown	no evidence				casts		
-003AF224	32	honest	src/work8/opus_tiny/f3AF224.cpp	unknown	no evidence				layout		
+003AF224	32	honest	src/work8/opus_tiny/f3AF224.cpp	unknown	no evidence	src/game/common/actor_queue.cpp ActorSerialIs::test	stage_actors		layout		
 003AF244	4	honest	src/work7/ds7/hid/_bulk_00103c0c.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_00103c0c.cpp (upstream source, built natively)	upstream_unknown_10		free		
 003AF248	276	unmatched		unknown	no evidence						
 003AF35C	20	honest	src/work8/audit_reloc/fix/src/003AF35C.cpp	unknown	no evidence				free		
@@ -17180,13 +17180,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004C43E0	412	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::queueRecord	stage_entries				
 004C457C	72	honest	src/work8/lead/matched_1020/004C457C_replace_pragma1126.c	unknown	no evidence				layout		
 004C45C4	176	unmatched		unknown	no evidence						004C4674
-004C4674	148	unmatched		unknown	no evidence						
+004C4674	148	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::deleteGone	stage_actors				
 004C4708	256	unmatched		unknown	no evidence						
 004C4808	104	excluded_library		unknown	no evidence						
 004C4870	20	honest	src/work7/ds7/hid/vcall9.cpp	unknown	no evidence				layout		
-004C4884	624	unmatched		unknown	no evidence						
-004C4AF4	396	unmatched		unknown	no evidence						
-004C4C80	164	unmatched		unknown	no evidence						
+004C4884	624	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::makeActor	stage_actors,stage_entries				
+004C4AF4	396	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::spawnActor	stage_actors,stage_entries				
+004C4C80	164	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::insertLiving	stage_actors				
 004C4D24	72	honest	src/work8/nm3/f_004C4D24.cpp	unknown	no evidence				layout		
 004C4D6C	512	unmatched		unknown	no evidence	src/game/common/kind_ready.cpp albw::Object00706E20::flagChanged	kind_flags				
 004C4F6C	140	unmatched		unknown	no evidence						
@@ -17195,7 +17195,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004C505C	20	honest	src/work7/ds7/hid/vcall9b.cpp	unknown	no evidence				layout		
 004C5070	16	honest	src/work7/gpt20/func_004C5070.cpp	world	callers: all 2 callers are world				free		004C5080
 004C5080	128	unmatched		unknown	no evidence						
-004C5100	2032	unmatched		unknown	no evidence						
+004C5100	2032	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::frame	stage_actors				
 004C58F0	512	unmatched		unknown	no evidence						
 004C5AF0	60	honest	src/work7/ds6/func_004C5AF0.cpp	unknown	no evidence				free		
 004C5B2C	340	unmatched		unknown	no evidence						
@@ -19668,10 +19668,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00547730	340	unmatched		unknown	no evidence						
 00547884	44	honest	src/work7/gpt29/func_00547884.cpp	enemies	callers: all 2 callers are enemies				layout		
 005478B0	84	honest	src/work8/lead/matched_1020/005478B0_replace_pragma1126.c	unknown	no evidence				casts		
-00547904	144	honest	src/work8/lead/matched_1020/00547904_replace_pragma1126.c	unknown	no evidence				casts		
+00547904	144	honest	src/work8/lead/matched_1020/00547904_replace_pragma1126.c	unknown	no evidence	src/game/common/actor_queue.cpp albw::Placement::isSmall	stage_actors		casts		
 00547994	304	unmatched		unknown	no evidence						
 00547AC4	36	honest	src/work7/gpt21/func_00547AC4.cpp	unknown	no evidence				layout		
-00547AE8	36	honest	src/work7/gpt29/func_00547AE8.cpp	unknown	no evidence	src/work7/gpt29/func_00547AE8.cpp (upstream source, built natively)	upstream_unknown_16		free		
+00547AE8	36	honest	src/work7/gpt29/func_00547AE8.cpp	unknown	no evidence	src/game/common/actor_queue.cpp albw::Placement::isMass	stage_actors		free		
 00547B0C	20	honest	src/work7/gpt21/func_00547B0C.cpp	unknown	no evidence	src/game/common/stage_entries.cpp albw::StageObject::readObject (inlined)	stage_entries		layout		
 00547B20	40	honest	src/work7/gpt21/func_00547B20.cpp	unknown	no evidence				layout		
 00547B48	36	honest	src/work7/gpt21/func_00547B48.cpp	unknown	no evidence				layout		

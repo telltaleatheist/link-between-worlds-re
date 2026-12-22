@@ -231,8 +231,10 @@ void StageObject::readObject(Object0070C8E0& map, const ByamlIter& entry, int32_
         return;
     }
     record->room = -1;
-    if (actorMadeAtOnce(record->profile->id))
-        notPorted(0x004C4AF4);
+    if (actorMadeAtOnce(record->profile->id)) {
+        Object00706E20::spawnActor(Object00706E20::sInstance, *record, 0);
+        return;
+    }
     Object00706E20::queueRecord(Object00706E20::sInstance, *record);
     if (actorIsMapVR(record->profile->id))
         map.m7ABE = 1;

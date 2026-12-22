@@ -21,7 +21,7 @@ class Heap;
 
 namespace albw {
 
-struct Object3DBDC;
+struct ActorProfile;
 
 namespace display {
 
@@ -140,7 +140,7 @@ struct FloatBuffer {
 // What the instance keeps of the world object's +0x3DBDC and +0x3DBE0 (8 bytes).
 struct WorldPair {
     static constexpr uint32_t k3dsSize = 8;
-    const Object3DBDC* object = nullptr;   // +0x00
+    const ActorProfile* object = nullptr;   // +0x00
     uint32_t m04 = 0;                      // +0x04
 };
 

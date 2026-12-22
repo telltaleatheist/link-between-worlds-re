@@ -31,6 +31,13 @@ public:
     virtual bool checkActor(const Actor& actor);
 };
 
+// The +0x44 whose run-time type is the object at 0x006F650C (0x004C5100 asks for it; which class that is has not been
+// traced).
+class Object006F650C : public Object0070B728Part44 {
+public:
+    uint8_t m7C = 0;   // +0x7C: 2 or 3, the queue's actors are made a few a frame; 3, those of "TYP" 9 all at once first
+};
+
 // The object at 0x0070B728: the live copy of the save's flag array is its +0x48 (docs/saves.md).
 struct Object0070B728 {
     // 0x00584B1C: false with no +0x44, no actor or an actor passed over (+0x2D7); true when the actor's +0x2E0 has

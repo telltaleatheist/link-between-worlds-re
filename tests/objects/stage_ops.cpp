@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <new>
 #include <sstream>
 
 #include "block_image.h"
@@ -353,6 +354,23 @@ void room(BlockImage& img, const Writer& w, const Room& r) {
     w.u32(0x508, r.m508);
 }
 
+}  // namespace
+
+void queueImage(BlockImage& img) {
+    const Writer a = img.at(kActors + 0x28);
+    a.u32(0, gActors.queue ? kQueue : 0);
+    a.u32(4, uint32_t(gActors.queueRoom));
+    a.u32(8, uint32_t(gActors.queueFirst));
+    a.u32(0xC, uint32_t(gActors.queueCount));
+    for (size_t i = 0; i < gQueue.size(); ++i) {
+        placement(img.at(uint32_t(kQueue + 0x2C4 * i)), gQueue[i]);
+        if (gQueue[i].name)
+            heapText(img, *gQueue[i].name);
+    }
+}
+
+namespace {
+
 std::string stage(const albw::StageObject& s, bool withActors = false) {
     BlockImage img;
     const Writer w = img.block(&s);
@@ -368,19 +386,8 @@ std::string stage(const albw::StageObject& s, bool withActors = false) {
             if (p->name)
                 heapText(img, *p->name);
         }
-    if (withActors) {
-        const Writer a = img.at(kActors);
-        clear(a, 0x38);
-        a.u32(0x28, gActors.queue ? kQueue : 0);
-        a.u32(0x2C, uint32_t(gActors.queueRoom));
-        a.u32(0x30, uint32_t(gActors.queueFirst));
-        a.u32(0x34, uint32_t(gActors.queueCount));
-        for (size_t i = 0; i < gQueue.size(); ++i) {
-            placement(img.at(uint32_t(kQueue + 0x2C4 * i)), gQueue[i]);
-            if (gQueue[i].name)
-                heapText(img, *gQueue[i].name);
-        }
-    }
+    if (withActors)
+        queueImage(img);
     for (uint32_t i = 0; i < 5; ++i)
         w.u32(0x61C + 4 * i, s.m61C[i]);
     w.u32(0x630, uint32_t(s.blocks.ptrNum));
@@ -497,6 +504,15 @@ void changeState(Room& r, int8_t to, const std::string& leaving, const std::stri
 
 albw::StageRails& stageRails() { return gRails; }
 albw::Object0070C8E0& stageMap() { return gObject; }
+albw::Object00706E20& stageActors() { return gActors; }
+std::vector<albw::Placement>& stageQueue() { return gQueue; }
+
+albw::Placement clearedRecord() {
+    albw::Placement p;
+    std::memset(p.scale, 0, sizeof p.scale);
+    p.room = p.m52 = p.unique = p.serial = 0;
+    return p;
+}
 
 bool stageOp(const std::string& text, std::vector<std::string>& calls, std::string& answer, std::string& blocks,
              std::vector<const sead::Heap*>& heaps) {
@@ -615,7 +631,8 @@ bool stageOp(const std::string& text, std::vector<std::string>& calls, std::stri
         return true;
     }
     if (op == "tactors") {
-        gActors = albw::Object00706E20();
+        gActors.~Object00706E20();
+        new (&gActors) albw::Object00706E20();
         gQueue.clear();
         albw::Object00706E20::sInstance = w.at(0) == "none" ? nullptr : &gActors;
         if (w[0] == "none")
@@ -624,11 +641,7 @@ bool stageOp(const std::string& text, std::vector<std::string>& calls, std::stri
         gActors.queueFirst = int32_t(x(2));
         gActors.queueCount = int32_t(x(3));
         if (w[0] != "0") {
-            gQueue.resize(x(1));
-            for (albw::Placement& p : gQueue) {   // as the original's side: zeros
-                std::memset(p.scale, 0, sizeof p.scale);
-                p.room = p.m52 = p.unique = p.serial = 0;
-            }
+            gQueue.assign(x(1), clearedRecord());
             gActors.queue = gQueue.empty() ? nullptr : gQueue.data();
         }
         return true;

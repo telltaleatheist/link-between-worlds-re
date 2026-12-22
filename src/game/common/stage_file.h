@@ -56,6 +56,13 @@ struct Placement {
     // 0x005474F0 (`how` 1) and 0x00547550 (`how` 2): it has a serial, and its profile's +0x21 is `how`.
     bool waitsAs(uint8_t how) const;
 
+    // What the making of its actor asks (actor_queue.cpp).
+    // 0x00547AE8: it has a serial and its "TYP" is 9: scenery with a heap sized by its links.
+    bool isMass() const;
+    // 0x00547904: whether its actor's heap is one of the small ones: four actors' in any case; else one's with a serial and
+    // a "TYP" of 5 or 6, but for one actor.
+    bool isSmall() const;
+
     ActorProfile* profile = nullptr;   // +0x00: the actor's profile
     float position[3] = {};    // +0x04
     float scale[3] = {1.0f, 1.0f, 1.0f};   // +0x10
