@@ -12428,7 +12428,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003C7B94	24	honest	src/work7/gpt18/func_003C7B94.cpp	sdk/system	sdk: albw-native area 'fs'				layout		
 003C7BAC	124	unmatched		sdk/system	sdk: albw-native area 'fs'	src/game/sdk/save_fs.h albw::SaveFileSystem::mount; src/platform/fs/game_save_fs.cpp albw_fs::GameSaveFs::mount	startup_save_thread,gamefs_codes,gamefs_save,gamefs_failed_commit				
 003C7C28	92	unmatched		sdk/system	sdk: albw-native area 'fs'	src/game/sdk/save_fs.h albw::SaveFileSystem::commit; src/platform/fs/game_save_fs.cpp albw_fs::GameSaveFs::commit	startup_save_thread,gamefs_codes,gamefs_save,gamefs_failed_commit				
-003C7C84	120	unmatched		sdk/system	sdk: albw-native area 'fs'	src/game/sdk/save_fs.h albw::SaveFileSystem::format; src/platform/fs/game_save_fs.cpp albw_fs::GameSaveFs::format	startup_save_thread,gamefs_codes,gamefs_save,gamefs_failed_commit				
+003C7C84	120	unmatched		sdk/system	sdk: albw-native area 'fs'	src/game/sdk/save_fs.h albw::SaveFileSystem::format; src/platform/fs/game_save_fs.cpp albw_fs::GameSaveFs::format	startup_save_thread,gamefs_codes,gamefs_save,gamefs_failed_commit,gamefs_delete_all,gamefs_delete_crash,gamefs_no_format				
 003C7CFC	44	honest	src/work8/nm2/v_rc.cpp	sdk/system	sandwich: 1 unlabelled between 003C7C84 and 003C7D28				free		
 003C7D28	172	unmatched		sdk/system	sdk: albw-native area 'fs'	src/game/sdk/save_fs.h albw::SaveFileSystem::openStream; src/platform/fs/game_save_fs.cpp albw_fs::GameSaveFs::openStream	startup_save_thread,gamefs_codes,gamefs_save,gamefs_failed_commit				
 003C7DD4	24	honest	src/work7/gpt18/func_003C7DD4.cpp	sdk/system	sandwich: 1 unlabelled between 003C7D28 and 003C7DEC				layout		

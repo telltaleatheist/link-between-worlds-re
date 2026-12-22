@@ -1,6 +1,7 @@
 """The game's save archive on a PC (src/platform/fs/game_save_fs, tests/fs/game_save_fs_tests.cpp): the result codes
 the Save thread's states test, the store's commit behind the game's writes, a failed commit leaving the previous save
-whole, and the Save thread's own states (src/game/app/save_thread.cpp) making a new save over good files, each kept.
+whole, and the Save thread's own states (src/game/app/save_thread.cpp) making a new save over good files, or deleting all
+save data when the player asks, each old file kept; and that no failure of ours makes the game format.
 
 Not a differential test: nothing here runs the original (startup_save_thread compares the states themselves). The
 tests are built into one program with the module's sources and run in a scratch write folder (ALBW_WRITE_DIR, made
@@ -67,5 +68,5 @@ def _t(name):
 
 
 for _n in ['gamefs_codes', 'gamefs_save', 'gamefs_failed_commit', 'gamefs_wipe_damaged', 'gamefs_wipe_missing',
-           'gamefs_delete_all', 'gamefs_wipe_crash']:
+           'gamefs_delete_all', 'gamefs_delete_crash', 'gamefs_no_format', 'gamefs_wipe_crash']:
     _t(_n)

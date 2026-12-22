@@ -1,7 +1,8 @@
 // Tests of the game's save archive on a PC (src/platform/fs/game_save_fs): the result codes the Save thread's states
 // test, for every answer the platform gives; the store's commit behind the game's writes; a save that fails to commit
 // leaving the previous one whole; and the Save thread's own states (src/game/app/save_thread.cpp) making a new save over
-// good files, every one of which is kept. The scratch folder comes from ALBW_WRITE_DIR (the program refuses to run
+// good files, or deleting all save data when the player asks for it, every old file kept; and that no failure of ours
+// makes the game format. The scratch folder comes from ALBW_WRITE_DIR (the program refuses to run
 // without one); each test works in its own folder under it.
 #include <algorithm>
 #include <cstdio>
@@ -127,7 +128,7 @@ static void test_gamefs_codes() {
     CHECK(g.openFile(&f.handle, common.c_str(), 1) == kNotFound, "before the mount no path names a file");
     CHECK(g.mount("data:") == 0, "the mount opens the store's folder");
     CHECK(fs::is_directory(fs::u8path(dir)), "and makes it");
-    CHECK(g.format(4, 1, true) == 0 && fs::is_empty(fs::u8path(dir)), "the format succeeds and touches nothing");
+    CHECK(g.format(4, 1, true) == 0 && fs::is_empty(fs::u8path(dir)), "the format of an empty archive makes nothing");
 
     uint32_t r = g.openFile(&f.handle, common.c_str(), 1);
     CHECK(r == kNotFound && fsIn(r, 0x64, 0xB3), "a missing file read: not found (0x64 to 0xB3, so a new save)");
@@ -283,7 +284,7 @@ void albw::Singleton00712588::removeBusy(GameThread*) {}
 albw::Singleton007125B0* albw::Singleton007125B0::sInstance;
 void albw::Singleton007125B0::unpark(GameThread*) {}
 
-struct CommitFailed {};   // thrown where the game would stop for good (its fatal error ends the program)
+struct Fatal {};   // thrown where the game would stop for good (its fatal error ends the program)
 
 // The archive as the game sees it: every call passed on to GameSaveFs, its answer noted.
 class Seen final : public albw::SaveFileSystem {
@@ -297,12 +298,17 @@ public:
         calls.push_back(line);
         return r;
     }
-    uint32_t mount(const char* n) override { return say("mount", g.mount(n)); }
+    uint32_t mount(const char* n) override {
+        const uint32_t r = say("mount", g.mount(n));
+        if (failed(r) && !fsIn(r, 0x154, 0x18F))   // the game formats for those (0x0025C4BC)
+            throw Fatal();
+        return r;
+    }
     uint32_t format(uint32_t a, uint32_t b, bool c) override { return say("format", g.format(a, b, c)); }
     uint32_t commit(const char* n) override {
         const uint32_t r = say("commit", g.commit(n));
         if (failed(r) && !fsIn(r, 0x64, 0xB3))
-            throw CommitFailed();
+            throw Fatal();
         return r;
     }
     uint32_t openStream(albw::FsFile* f, const char* p, bool c) override { return say("stream", g.openStream(f, p, c)); }
@@ -342,7 +348,8 @@ static albw::SaveThread& threadOnce() {
 struct Run {
     Seen fs;
     albw::SaveThread& thread;
-    bool stopped = false;   // the game's fatal error at a commit
+    bool stopped = false;   // the game's fatal error at a mount or a commit
+    bool deleteAsked = false;
 
     explicit Run(const std::string& dir) : fs(dir), thread(threadOnce()) {
         thread.state = 0;
@@ -363,12 +370,24 @@ struct Run {
         try {
             for (int i = 0; i < 20 && !thread.waitAfterWork; ++i)
                 thread.work();
-        } catch (const CommitFailed&) {
+        } catch (const Fatal&) {
             stopped = true;
         }
+        CHECK(deleteAsked || !formatted(), "nothing formats unless the player asked");
+    }
+    bool formatted() const {
+        for (const std::string& c : fs.calls)
+            if (c.rfind("format", 0) == 0)
+                return true;
+        return false;
     }
     void start() {   // the first scene's request: mounted, then loaded, then a new save when the load fails
         thread.askMount();
+        work();
+    }
+    void deleteAll() {   // the player's "delete all save data": status 2 (0x004C4218), the thread's format request
+        deleteAsked = true;
+        thread.askFormat();
         work();
     }
     // The player saves in slot `i`: `mark` put in its player data, its parts sealed as the game does, all three written.
@@ -557,12 +576,22 @@ static void test_gamefs_wipe_missing() {
     }
 }
 
-// "Delete all save data" as the first scene asks for it (status 2: the thread's format request); then the new-save state
-// over files that are all good, again and again.
+// The four files are the game's own new ones, as it has them in memory.
+static void allBlank(const std::string& dir, const std::string& when) {
+    const albw::SaveData& d = Run::data();
+    CHECK(slurp(dir, kFiles[0]) == Bytes(d.files.common, d.files.common + 0x200), ("a new common file: " + when).c_str());
+    for (int i = 0; i < 3; ++i) {
+        const uint8_t* mine = Run::data().files.slots[i].bytes();
+        CHECK(mine[0x300] == 0 && slurp(dir, kFiles[i + 1]) == Bytes(mine, mine + 0x1604), ("a blank slot: " + when).c_str());
+    }
+}
+
+// "Delete all save data" as the first scene asks for it, over good files, played ones, damaged and missing ones; then the
+// new-save state over files that are all good, again and again.
 static void test_gamefs_delete_all() {
     const std::string dir = fresh("delete_all");
     goodSave(dir, 2);
-    const Files before = folder(dir);
+    put(dir, "notes.txt", {1, 2, 3});
     std::vector<Bytes> good;
     for (int i = 0; i < 4; ++i)
         for (int v = 1; v <= 2; ++v)
@@ -571,38 +600,268 @@ static void test_gamefs_delete_all() {
         Run r(dir);
         r.start();
         CHECK(!r.madeNew(), "a good save loads");
-        r.thread.askFormat();
-        r.work();
-        CHECK(!r.stopped && r.thread.state == 0, "the format request runs to its end");
-        CHECK(folder(dir) == before, "our format wipes nothing: every file is as it was");
+        r.fs.calls.clear();
+        r.deleteAll();
+        CHECK(!r.stopped && r.thread.state == 0 && r.madeNew(), "deleted: the load after it makes a new save");
+        // what the game saw: an archive with no files in it, as after the console's format
+        std::vector<std::string> want = {"format 0", "mount 0", "open c8804478"};
+        for (int i = 0; i < 4; ++i)
+            want.insert(want.end(), {"create 0", "stream 0", "write 0", "close 0"});
+        want.push_back("commit 0");
+        CHECK(r.fs.calls == want, "the game sees an empty archive");
+        allBlank(dir, "deleted");
+    }
+    for (int i = 0; i < 4; ++i)
+        for (int v = 1; v <= 2; ++v)
+            CHECK(slurp(dir, std::string(kFiles[i]) + ".old" + std::to_string(v)) == goodFile(i, v), "each old file kept, the older first");
+    CHECK(slurp(dir, "notes.txt") == Bytes({1, 2, 3}), "a file that is not the game's is left alone");
+    nothingStray(dir, "deleted");
+    playOn(dir, "deleted");
+    allKept(dir, good, "deleted, after more saves");
+    const Bytes played = slurp(dir, "Save_1.bin");
+    {
+        Run r(dir);   // before anything is mounted: the format opens the folder itself
+        r.deleteAll();
+        CHECK(!r.stopped && r.madeNew(), "deleted again, as the first thing of a run");
+        allBlank(dir, "deleted again");
+        allKept(dir, good, "deleted again");
+        allKept(dir, {played}, "deleted again, the progress between");
+        r.deleteAll();
+        const size_t settled = folder(dir).size();
+        for (int k = 0; k < 5; ++k)
+            r.deleteAll();
+        CHECK(!r.stopped && folder(dir).size() == settled, "deleting blank files does not pile them up");
+        allKept(dir, {played}, "deleted many times");
+    }
+    {   // one file damaged and one missing: the format keeps what is there, unjudged
+        const std::string odd = fresh("delete_odd");
+        goodSave(odd, 2);
+        const Bytes broken = damaged(goodFile(1, 2), 1);
+        put(odd, "Save_0.bin", broken);
+        fs::remove(fs::u8path(odd) / "Save_2.bin");
+        Run r(odd);
+        r.deleteAll();
+        CHECK(!r.stopped && r.madeNew(), "deleted with a file damaged and one missing");
+        allBlank(odd, "a file damaged, one missing");
+        allKept(odd, {goodFile(0, 1), goodFile(0, 2), goodFile(1, 1), broken, goodFile(2, 1), goodFile(2, 2), goodFile(3, 1)},
+                "a file damaged, one missing");
+    }
+    {   // what was written and not committed goes with the archive
+        const std::string half = fresh("delete_staged");
+        goodSave(half, 1);
+        GameSaveFs g(half);
+        g.mount("data:");
+        makeFile(g, "data:/Save_0.bin", slotFile(0x77));
+        makeFile(g, "data:/Save_9.bin", slotFile(0x78));
+        CHECK(g.format(4, 1, true) == 0 && g.commit("data:") == 0, "a format with writes not committed");
+        uint32_t got;
+        for (const char* p : {"data:/Save_0.bin", "data:/Save_9.bin"})
+            CHECK(readFile(g, p, &got).empty() && got == kNotFound, "they are not in the archive after it");
+        nothingStray(half, "a format with writes not committed");
+    }
+
+    // the new-save state over good files
+    const std::string over = fresh("new_over_good");
+    goodSave(over, 2);
+    {
+        Run r(over);
+        r.start();
         r.thread.state = 4;
         r.work();
         CHECK(!r.stopped && r.madeNew(), "a new save over good files");
     }
-    allKept(dir, good, "a new save over good files");
-    playOn(dir, "a new save over good files");
-    allKept(dir, good, "a new save over good files, after more saves");
+    allKept(over, good, "a new save over good files");
+    playOn(over, "a new save over good files");
+    allKept(over, good, "a new save over good files, after more saves");
     // played, then made new again: that progress is kept as well
-    const Bytes played = slurp(dir, "Save_1.bin");
-    Run r(dir);
+    const Bytes between = slurp(over, "Save_1.bin");
+    Run r(over);
     r.start();
     r.thread.state = 4;
     r.work();
-    allKept(dir, good, "made new twice");
-    allKept(dir, {played}, "made new twice, the progress between");
+    allKept(over, good, "made new twice");
+    allKept(over, {between}, "made new twice, the progress between");
     // over and over with nothing played: the blank files, alike but for the random id in each, do not pile up
     r.thread.state = 4;
     r.work();
-    const Files settled = folder(dir);
+    const Files settled = folder(over);
     for (int k = 0; k < 5; ++k) {
         r.thread.state = 4;
         r.work();
     }
-    const Files later = folder(dir);
+    const Files later = folder(over);
     CHECK(!r.stopped && later.size() == settled.size(), "blank files do not pile up");
-    allKept(dir, good, "made new many times");
-    allKept(dir, {played}, "made new many times, the progress between");
-    nothingStray(dir, "made new many times");
+    allKept(over, good, "made new many times");
+    allKept(over, {between}, "made new many times, the progress between");
+    nothingStray(over, "made new many times");
+}
+
+// "Delete all save data" stopped at each step, from the format to the new save's commit: no old file is lost, then or
+// later, and after a crash the four files are the old ones or the new, never some of each.
+static void test_gamefs_delete_crash() {
+    std::vector<Bytes> good;
+    for (int i = 0; i < 4; ++i)
+        for (int v = 1; v <= 2; ++v)
+            good.push_back(goodFile(i, v));
+    std::vector<std::string> steps;
+    size_t formatSteps = 0;
+    {
+        const std::string dir = fresh("delete_crash_steps");
+        goodSave(dir, 2);
+        Run r(dir);
+        r.start();
+        r.fs.g.store().set_hook([&](const char* s, int) {
+            steps.push_back(s);
+            formatSteps += !r.formatted();   // the format's own steps: its answer is not noted yet
+            return SaveStatus::Ok;
+        });
+        r.deleteAll();
+        CHECK(r.madeNew(), "the recorded run");
+    }
+    const std::set<std::string> kinds(steps.begin(), steps.begin() + long(formatSteps));
+    for (const char* k : {"commit.keep", "commit.keep_rename", "commit.journal_rename", "commit.remove", "commit.remove_journal"})
+        CHECK(kinds.count(k) == 1, k);
+    CHECK(formatSteps < steps.size(), "and the new save's steps follow");
+    for (SaveStatus how : {SaveStatus::Crashed, SaveStatus::NoSpace}) {
+        for (size_t at = 0; at < steps.size(); ++at) {
+            const std::string when = std::string(save_status_text(how)) + " at step " + std::to_string(at) + ", " + steps[at];
+            const std::string dir = fresh("delete_crash");
+            goodSave(dir, 2);
+            {
+                Run r(dir);
+                r.start();
+                size_t n = 0;
+                r.fs.g.store().set_hook([&](const char*, int) { return n++ == at ? how : SaveStatus::Ok; });
+                r.deleteAll();
+                if (how == SaveStatus::NoSpace && at < formatSteps) {   // the game asks again at once
+                    CHECK(!r.stopped && r.madeNew(), ("a format that fails once is asked again: " + when).c_str());
+                    allBlank(dir, when);
+                }
+            }
+            allKept(dir, good, when);
+            bool old = true;   // the game stopped before the format was made: the save loads, and is played on
+            {
+                Run r(dir);
+                r.start();
+                CHECK(!r.stopped && r.thread.state == 0, ("the next run starts: " + when).c_str());
+                for (int i = 0; i < 4; ++i)
+                    old = old && slurp(dir, kFiles[i]) == goodFile(i, 2);
+                // A new save whose write fails is committed all the same (the game looks at no write's result), so that file
+                // is damaged, and the next load has its backup: the deleted file.
+                const bool written = how == SaveStatus::Crashed || at < formatSteps;
+                if (!old && written)
+                    allBlank(dir, when);
+                for (int i = 0; !written && i < 4; ++i) {
+                    const Bytes b = slurp(dir, kFiles[i]);
+                    CHECK(b == goodFile(i, 2) || (game_save_file_ok(kFiles[i], b.data(), b.size()) && b[0x100] == 0),
+                          ("each file is a blank one or the old one, whole: " + when).c_str());
+                }
+                if (how == SaveStatus::Crashed)
+                    CHECK(!old || at < formatSteps, ("once formatted the old save is not loaded: " + when).c_str());
+            }
+            nothingStray(dir, when);
+            playOn(dir, when, 1);
+            if (!old)
+                allKept(dir, good, when + ", after more saves");
+            const Files now = folder(dir);
+            for (const char* f : kFiles)
+                CHECK(keptCount(now, f) <= 3, ("the copies are not made twice: " + when).c_str());
+        }
+    }
+    // a disk that stays full: the format never works, and every file stays under its own name
+    const std::string dir = fresh("delete_full");
+    goodSave(dir, 2);
+    const Files before = folder(dir);
+    Run r(dir);
+    r.start();
+    r.fs.g.store().set_hook([](const char* s, int) { return !strcmp(s, "commit.keep") ? SaveStatus::NoSpace : SaveStatus::Ok; });
+    r.deleteAll();
+    CHECK(!r.stopped && !r.madeNew() && r.thread.state == 1, "a disk that stays full: the thread still asks for the format");
+    CHECK(folder(dir) == before, "and every file is as it was");
+    r.fs.g.store().set_hook(nullptr);
+    r.work();
+    CHECK(r.madeNew() && r.thread.state == 0, "with room again it goes on");
+    allBlank(dir, "with room again");
+    allKept(dir, good, "with room again");
+}
+
+// The game formats, asking nobody, when the archive's description is not the one its format made (0x004C3750) and when a
+// mount (0x0025C4BC) or a create (0x0025CF08, 0x006522F4) fails with a description from 0x154 to 0x18F. No answer of ours is
+// one of those, whatever the store says.
+static void test_gamefs_no_format() {
+    const SaveStatus all[] = {SaveStatus::NotFound, SaveStatus::Exists, SaveStatus::BadName, SaveStatus::ReadOnly, SaveStatus::NoSpace,
+                              SaveStatus::IoError, SaveStatus::Corrupt, SaveStatus::Crashed, SaveStatus::NotOpen};
+    for (SaveStatus s : all) {
+        const uint32_t r = fs_result_of(s);
+        CHECK(failed(r) && module(r) == kModuleFs && !fsIn(r, 0x154, 0x18F), save_status_text(s));
+    }
+    auto described = [](const GameSaveFs& g) {
+        uint32_t files = 0, directories = 0;
+        bool duplicate = false;
+        return !failed(g.describe(&files, &directories, &duplicate)) && files == 4 && directories == 1 && duplicate;
+    };
+
+    // a folder that cannot be made
+    const std::string dir = fresh("no_format");
+    fs::create_directories(fs::u8path(dir));
+    put(dir, "plain", {1});
+    {
+        Run r((fs::u8path(dir) / "plain" / "data").u8string());
+        CHECK(described(r.fs.g), "a folder that can't be made: described as the game's own");
+        r.start();
+        CHECK(r.stopped && r.fs.calls == std::vector<std::string>({"mount c8a044f0"}), "and the mount is fatal: no format");
+    }
+
+    // a mount that has a decided commit to finish, and fails at each step of it, each way
+    auto cutShort = [](const std::string& d) {
+        goodSave(d, 2);
+        GameSaveFs g(d);
+        g.mount("data:");
+        g.store().set_hook([](const char* s, int) { return !strcmp(s, "commit.replace") ? SaveStatus::Crashed : SaveStatus::Ok; });
+        for (int i = 0; i < 4; ++i)
+            makeFile(g, (std::string("data:/") + kFiles[i]).c_str(), goodFile(i, 3));
+        CHECK(failed(g.commit("data:")), "a commit cut short");
+    };
+    std::vector<std::string> steps;
+    {
+        const std::string d = fresh("no_format_mount");
+        cutShort(d);
+        Run r(d);
+        r.fs.g.store().set_hook([&](const char* s, int) { steps.push_back(s); return SaveStatus::Ok; });
+        r.start();
+        CHECK(!r.stopped && !r.madeNew() && !steps.empty(), "a mount finishes it");
+        CHECK(slurp(d, "Save_2.bin") == goodFile(3, 3), "and the save loads");
+    }
+    for (SaveStatus how : all) {
+        for (size_t at = 0; at < steps.size(); ++at) {
+            const std::string when = std::string(save_status_text(how)) + " at step " + std::to_string(at) + ", " + steps[at];
+            const std::string d = fresh("no_format_mount");
+            cutShort(d);
+            Run r(d);
+            size_t n = 0;
+            r.fs.g.store().set_hook([&](const char*, int) { return n++ == at ? how : SaveStatus::Ok; });
+            CHECK(described(r.fs.g), "described as the game's own before the mount");
+            r.start();
+            CHECK(r.stopped && !r.formatted(), ("a mount that fails is fatal: " + when).c_str());
+            CHECK(described(r.fs.g), "and after it");
+            allKept(d, {goodFile(0, 2), goodFile(1, 2), goodFile(2, 2), goodFile(3, 2)}, when);
+        }
+    }
+
+    // a new save whose creates fail, each way, every time
+    for (SaveStatus how : all) {
+        for (const char* step : {"stage.create_temp", "stage.write"}) {
+            const std::string when = std::string(step) + " always: " + save_status_text(how);
+            const std::string d = fresh("no_format_create");
+            goodSave(d, 1);
+            put(d, "Save_1.bin", damaged(goodFile(2, 1), 1));
+            Run r(d);
+            r.fs.g.store().set_hook([&](const char* s, int) { return !strcmp(s, step) ? how : SaveStatus::Ok; });
+            r.start();
+            CHECK(!r.formatted() && r.thread.state != 1, ("a create that fails asks for no format: " + when).c_str());
+            allKept(d, {goodFile(0, 1), goodFile(1, 1), goodFile(3, 1)}, when);
+        }
+    }
 }
 
 // The new save stopped at each step, by a crash or by a failure of the system: no good file is lost, then or later.
@@ -697,6 +956,8 @@ int main(int argc, char** argv) {
         {"gamefs_wipe_damaged", test_gamefs_wipe_damaged},
         {"gamefs_wipe_missing", test_gamefs_wipe_missing},
         {"gamefs_delete_all", test_gamefs_delete_all},
+        {"gamefs_delete_crash", test_gamefs_delete_crash},
+        {"gamefs_no_format", test_gamefs_no_format},
         {"gamefs_wipe_crash", test_gamefs_wipe_crash},
     };
     for (const T& t : tests) {

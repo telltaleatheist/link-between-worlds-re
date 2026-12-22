@@ -3,7 +3,9 @@
 // (FIX (A), docs/fixes.md; docs/saves.md, "The game's file calls on a PC").
 //   * The archive is the store's folder; a path is "data:/<name>" and only the archive's root is used.
 //   * The mount opens the store; a folder that cannot be opened gives a media error, which the game treats as fatal.
-//   * The format does nothing and succeeds: a PC folder is never wiped. The mount never asks for one.
+//   * The format deletes the game's four files in a commit of its own, so the store keeps each one, and its backup, first
+//     (save_store.h). It is the player's "delete all save data": no answer of ours, the description's and the mount's
+//     included, is one the game formats for. A format that fails loses no file, and the game asks again.
 //   * Creates, writes and deletes are staged by the store and seen by readers after the commit; a commit that fails
 //     leaves every file as the last commit had it and gives a media error, which the game treats as fatal.
 //   * A file deleted and made again (the game's new save) is kept first, under a name the game never sees (save_store.h);
@@ -41,6 +43,9 @@ public:
     uint32_t flush(albw::FsFile* file) override;
     void close(uint32_t handle) override;
     void checkReady() override {}
+    // 0x003C7DEC: the archive as its format made it. The first scene (0x004C36DC) formats, asking nobody, on a failure or
+    // any other values, so this never fails, whatever the folder's state: the mount after it reports that.
+    uint32_t describe(uint32_t* files, uint32_t* directories, bool* duplicate) const;
 
     SaveStore& store() { return store_; }
     size_t openFiles() const { return open_.size(); }
@@ -55,6 +60,7 @@ private:
     // The file's name in the archive, or empty when the path is not "<mount>/<plain name>".
     std::string nameOf(const std::string& path) const;
     bool exists(const std::string& name) const;
+    bool openStore();
     Open* find(uint32_t handle);
     uint32_t openName(uint32_t* handle, const std::string& name, uint32_t mode);
 

@@ -73,8 +73,8 @@ the shared extra data (`003CDED0`, `003CE6EC`): **not checked**; the coin file i
   0xB3, and otherwise goes to the fatal-error function `0x0010AC24` (`0x0025C960` to `0x0025C990`).
 - **Opening and formatting (`0x0025C4BC`).** Opens the archive (`0x003C7BAC`); a failure with module 0x11 and description 0x154 to
   0x18F is taken as "not formatted": it formats (`0x003C7C84` with 4, 1, 1) and opens again. Other failures are fatal. This is
-  the call the platform notes meant by "retry after formatting" (docs/platform-replacements.md). **A PC folder is never
-  formatted by us over saves that exist** (decision in the playbook, section 2; the store only ever creates what is missing).
+  the call the platform notes meant by "retry after formatting" (docs/platform-replacements.md). **On a PC only the player's
+  own "delete all save data" formats** (docs/first-scene.md), and it keeps every old file ("The format", below).
 
 ### The Save thread's states, as ported (`src/game/app/save_thread.cpp`, ALBW-162)
 
@@ -254,14 +254,36 @@ nothing can write to a real folder by accident.
 ## The game's file calls on a PC (`src/platform/fs/game_save_fs`)
 
 The Save thread's thirteen file calls (`src/game/sdk/save_fs.h`) are answered over the store (FIX (A), docs/fixes.md, with
-every address): the archive is the store's folder and a path is `data:/<name>`; the mount opens the store; the format does
-nothing; creates, writes and deletes are staged and made by the store's commit; reads see the last commit through the
+every address): the archive is the store's folder and a path is `data:/<name>`; the mount opens the store; the format
+empties the archive, below; creates, writes and deletes are staged and made by the store's commit; reads see the last commit through the
 game's own checks (a bad file set aside, its backup read when it passes, else not found). A new save over good files (state
-4) keeps each of them first, as above; the game's calls and their answers are the same as without it. The format doing nothing
-also means that the game's hidden "delete all save data" (docs/first-scene.md) deletes nothing here: the load after it finds
-the files and loads them. A failed commit is a media error,
+4) keeps each of them first, as above; the game's calls and their answers are the same as without it. A failed commit is a media error,
 which the game treats as fatal, and the files stay as the last commit had them. The result codes are in `save_fs.h`
 (`fs_result`), each in the range the states test for that case.
+
+### The format
+
+The format is the player's hidden "delete all save data" (docs/first-scene.md). It deletes the game's four files in one
+commit of its own, so the store keeps each file and its backup as `<name>.old<N>` first, damaged ones too, and nothing else in
+the folder is touched. The load after it finds no file and makes a new save, as on the console. What was written and not
+committed goes too.
+
+- **A crash** before that commit's journal leaves the old save, which the next run loads; after it, the next run finishes the
+  deletion and makes the new save. Every old file is kept either way.
+- **A format that fails** (a full or read-only folder) gives a media error and loses nothing: every file stays under its own
+  name, or, past the journal, the next try finishes the deletion. The Save thread asks again at once, as on the console, for
+  as long as it fails: with room again it goes on.
+- **A deleted file is also its new file's backup** until the next save of it. So if the new save's own write fails, or a blank
+  file is damaged before then, the next load has the old file back for that one (the store's read, above).
+
+**Nothing else formats.** The game would, asking nobody, in three cases, and no answer of ours is one of them
+(`gamefs_no_format`):
+
+| what the game formats for | what ours answers |
+|---|---|
+| the archive's description (`0x003C7DEC`, asked by `0x004C36DC`) failing, or not 4 files, 1 directory and duplicate data | always those values, whatever the folder's state (`GameSaveFs::describe`; the caller is not ported) |
+| a mount failing with description 0x154 to 0x18F (`0x0025C4BC`) | a media error (240) for every failure, which is fatal |
+| a create failing with 0x186 to 0x18F (`0x0025CF08`, `0x006522F4`) | not found, already exists, not enough space or a media error: 120, 190, 205 or 240 |
 
 ## Tests
 
@@ -271,10 +293,13 @@ arguments, and every byte of the save data compared after each step. `tests/fs/g
 `tests/differential/test_game_save_fs.py`, tests the platform's answers: `gamefs_codes` (each answer and the range the states
 test for it), `gamefs_save` (a save made and read back as the states do it, a damaged slot set aside and its backup read),
 `gamefs_failed_commit` (a save failing at each step of its staging and commit, three ways: the previous save reads back
-whole). Four more run the Save thread's own states (`save_thread.cpp`) over it, with made-up saves, and look for every old
+whole). Six more run the Save thread's own states (`save_thread.cpp`) over it, with made-up saves, and look for every old
 file byte for byte after the new save and after two or more saves in every slot: `gamefs_wipe_damaged` (each file damaged with no good
 backup, after one save and after two; the calls the game made and their answers), `gamefs_wipe_missing` (each file missing),
-`gamefs_delete_all` (the format request; a new save over good files, again and again: blank files don't pile up),
+`gamefs_delete_all` (the format request over good, played, damaged and missing files, what the game sees of it, and again and
+again; a new save over good files: blank files don't pile up), `gamefs_delete_crash` (a crash and a full disk at each step from
+the format to the new save, and a disk that stays full), `gamefs_no_format` (every failure of the store at the mount and the
+creates, and the description: none makes the game format; the runs of the other tests check it too),
 `gamefs_wipe_crash` (a crash and a full disk at each step of the new save, and a real read-only folder on POSIX).
 
 `tests/fs/save_store_tests.cpp`, registered by `tests/differential/test_save_store.py` (the program takes its scratch folder from

@@ -45,19 +45,45 @@ GameSaveFs::Open* GameSaveFs::find(uint32_t handle) {
     return it == open_.end() ? nullptr : &it->second;
 }
 
+bool GameSaveFs::openStore() {
+    if (store_.is_open())
+        return true;
+    if (store_.open(dir_) != SaveStatus::Ok)
+        return false;
+    store_.set_validator(game_save_file_ok);
+    store_.set_same(game_save_files_same);
+    return true;
+}
+
 uint32_t GameSaveFs::mount(const char* name) {
-    if (!store_.is_open()) {
-        const SaveStatus st = store_.open(dir_);
-        if (st != SaveStatus::Ok)
-            return kMediaError;
-        store_.set_validator(game_save_file_ok);
-        store_.set_same(game_save_files_same);
-    }
+    if (!openStore())
+        return kMediaError;
     mounted_ = name;
     return 0;
 }
 
-uint32_t GameSaveFs::format(uint32_t, uint32_t, bool) { return 0; }
+uint32_t GameSaveFs::describe(uint32_t* files, uint32_t* directories, bool* duplicate) const {
+    *files = 4;
+    *directories = 1;
+    *duplicate = true;
+    return 0;
+}
+
+// The files a format leaves the archive without; the store's commit keeps each one, and its backup, first (keep_old).
+uint32_t GameSaveFs::format(uint32_t, uint32_t, bool) {
+    if (!openStore())
+        return kMediaError;
+    store_.rollback();
+    staged_.clear();
+    for (const char* name : {"SaveCommon.bin", "Save_0.bin", "Save_1.bin", "Save_2.bin"}) {
+        const SaveStatus st = store_.remove(name);
+        if (st != SaveStatus::Ok && st != SaveStatus::NotFound) {
+            store_.rollback();
+            return kMediaError;
+        }
+    }
+    return store_.commit() == SaveStatus::Ok ? 0 : kMediaError;
+}
 
 uint32_t GameSaveFs::commit(const char*) {
     const SaveStatus st = store_.commit();
