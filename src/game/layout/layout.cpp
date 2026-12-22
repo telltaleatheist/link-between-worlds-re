@@ -237,9 +237,8 @@ Pane* Layout::buildPaneObj(uint32_t k, ResPtr block, ResPtr override, const Buil
         return mem ? new (mem) Bounding(block, args) : nullptr;
     }
     if (k == kWnd1) {
-        if (!allocateFirst(0xD8, 4, 0xD8))
-            return nullptr;
-        albw::notPorted(0x00405138);   // the window
+        void* mem = allocateFirst(Window::k3dsSize, 4, sizeof(Window));
+        return mem ? new (mem) Window(block, override, args) : nullptr;
     }
     if (k == kTxt1) {
         if (!allocateFirst(0x104, 4, 0x104))

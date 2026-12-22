@@ -1874,8 +1874,8 @@ the game layout's overrides), `pane.cpp` (panes, pictures and their texture coor
   grp1 makes the group list and later ones at depth 1 make groups (grs1 and gre1 count the depth). A standalone usd1
   is skipped.
 - **Pane kinds.** The game layout (vtable 0x006EE450, slot +0x3C 0x005037FC) makes its own part (0xC4 bytes) and its own
-  text box (0x0012F4D4, not ported); everything else goes to the base (0x0040415C). The window (0x00405138) and the
-  base's text box (0x00405AE0) are not ported: they are G-a2 and G-a3. No base layout is ever made, so the base's text
+  text box (0x0012F4D4, not ported); everything else goes to the base (0x0040415C). The base's text box (0x00405AE0)
+  is not ported (G-a2); the window (0x00405138) is, in G-a3 (below). No base layout is ever made, so the base's text
   box and part paths and its part-layout build (0x00404360, ported, never called) are not reached.
 - **Parts.** A prt1 pane loads `<name>.bflyt` through the same accessor (0x00404500) and builds it with the part's
   properties (40 bytes each: a name, two usage bytes and three offsets into the prt1 block for an override pane, user
@@ -1893,8 +1893,31 @@ the game layout's overrides), `pane.cpp` (panes, pictures and their texture coor
 by name, with the op `rlay` (a game layout built from an archive slot's file, with or without a control creator), and
 compares every written byte of every block made (tests/objects/layout_build_image.h). The dump never reaches a usd1
 block before a text box or a window, and its two-map materials use stage modes 0, 1, 2 and 5 only, so the op `rpat`
-changes the loaded file in memory on both sides, the changes worked out from the dump at run time: txt1 and wnd1
-blocks made pan1 blocks, a material's map count, stage count and modes. Nothing derived from the dump is committed.
+changes the loaded file in memory on both sides, the changes worked out from the dump at run time: txt1 blocks (and,
+before G-a3, wnd1 blocks) made pan1 blocks, a material's map count, stage count and modes. Nothing derived from the dump is committed.
+
+## Start-up G-a3 (ALBW-285): the window pane
+
+The base's pane factory (0x0040415C) makes a wnd1 block a window: 0xD8 bytes from the font allocator, then 0x00405138
+(src/game/layout/pane.cpp, `Window`; docs/layout-raster.md, "Window constructor"). It builds the pane (0x00400254),
+sets its four content colors to white (the array constructor with 0x003E6760) and its texture coordinates empty
+(0x00407524), then reads from the part property's block when there is one, else its own: the kind and flags, the
+content's texture coordinates (room for up to three, 0x004074A4), the inflation and frame sizes, the content's colors
+and coordinates (0x004073FC), the content's material (0x004066B4, 0xA0 bytes), then room for the frames (8 bytes each)
+and each frame's texture flip and material. Every allocation is the font allocator's first (0x00404138); with no room
+for one the pointer is left null and the build goes on.
+
+Traced with REA on Cm_SelectFrame, the window needs only 0x00405138 and the runtime's array constructor; its static
+closure adds 0x00404138, ported before as `albw::font::allocateFirst`. The window's virtual
+slots differ from the pane's in its type information (0x0056921C), its material count and materials (0x0056920C,
+0x005691D4) and its material search (0x00405024, not ported: a stop); none of these is reached by a build. Drawing a
+window (the branch at 0x004008C8) is its own story.
+
+No window in the dump has a nonzero inflation, kind 3, or a frame count other than 1 and 4 (251 windows in 68 layouts),
+so startup_layout_build changes Cm_SelectFrame's window in memory for those ('wpat'), and builds five of the dump's
+layouts with other kinds, frame counts, texture coordinates and a part whose property overrides a window
+(Gm_MainSystemCollectB). The dump's layouts with windows before a text box now build them, where the test made them
+plain panes before.
 
 ## Start-up G-b (ALBW-283): the interface object's set-up and its first two layouts
 

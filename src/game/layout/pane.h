@@ -84,9 +84,10 @@ public:
 
     // Slot +0x2C (0x003FFEA8; no class overrides it): as slot +0x4C, the children searched only when `recursive`.
     Pane* findPaneByName(const char* name, const char* nameEnd, bool recursive);
-    // Slot +0x30 (0x003FFF48; no class overrides it): its material named `name` (up to 28 characters of the file's
-    // text), else with `recursive` the first found under its children (their slot +0x50, not ported); null when none.
-    Material* findMaterialByName(ResPtr name, bool recursive) const;
+    // Slot +0x30 (0x003FFF48; the window's is its own, 0x00405024): its material named `name` (up to 28 characters
+    // of the file's text), else with `recursive` the first found under its children (their slot +0x50, not ported);
+    // null when none.
+    virtual Material* findMaterialByName(ResPtr name, bool recursive) const;
     // 0x003FF898: `child` put last among the children, this its parent, its flag 0x10 set.
     void appendChild(Pane* child);
 
@@ -145,6 +146,41 @@ public:
     Material* material = nullptr;  // +0xA4: null when there was no room
     uint32_t vtxColors[4] = {};    // +0xA8: 0x003E6760 each, then the block's
     TexCoordAry texCoords;         // +0xB8
+};
+
+// One of a window's frames (8 bytes): how its texture is flipped, and its material.
+struct WindowFrame {
+    uint8_t textureFlip = 0;       // +0x00
+    Material* material = nullptr;  // +0x04: null when there was no room
+};
+
+// A window (0xD8 bytes; 0x00405138, vtable 0x006F0090): a content (its vertex colors, texture coordinates and
+// material) and up to 255 frames around it, each with its material (docs/layout-raster.md, "Window constructor").
+class Window : public Pane {
+public:
+    static constexpr uint32_t k3dsSize = 0xD8;
+    // 0x00405138: the pane, then from `override` when given (the part property's), else from `block`: the kind,
+    // flags, inflation and frame sizes, the content and the frames.
+    Window(ResPtr block, ResPtr override, const BuildArgSet& args);
+
+    uint32_t typeInfo3ds() const override { return 0x00714CA0; }   // 0x0056921C
+    uint32_t vtable3ds() const override { return 0x006F0090; }
+    // 0x0056920C: the content's material and one per frame.
+    uint8_t getMaterialNum() const override { return uint8_t(frameNum + 1); }
+    // 0x005691D4: 0 the content's material, i the frame i - 1's (as a byte), null past the frames.
+    Material* getMaterial(uint32_t i) const override;
+    // 0x00405024 (not ported).
+    Material* findMaterialByName(ResPtr name, bool recursive) const override;
+
+    uint16_t inflation[4] = {};    // +0xA4: left, right, top (unsigned) and bottom (signed), as the file's
+    uint16_t frameSize[4] = {};    // +0xAC
+    uint32_t contentColors[4] = {};    // +0xB4: 0x003E6760 each, then the content's
+    TexCoordAry texCoords;         // +0xC4
+    uint8_t kind = 0;              // +0xCC: the file's flags' bits 2 and 3
+    uint8_t frameNum = 0;          // +0xCD: 0 when there was no room for the frames
+    uint8_t windowFlags = 0;       // +0xCE
+    WindowFrame* frames = nullptr; // +0xD0
+    Material* contentMaterial = nullptr;   // +0xD4: null when there was no room
 };
 
 // A bounding box (0xA4 bytes; 0x00405F04, vtable 0x006F01C0): the pane alone.

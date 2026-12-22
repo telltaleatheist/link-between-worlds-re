@@ -4409,7 +4409,7 @@ address	status	ported_where	reaching_tests	story	note
 003FF1AC	full	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::attach	startup_layout_archive	ALBW-280	decompiled by hand; against the original in Unicorn after main and the run (startup_layout_archive)
 003FF260	full	src/game/layout/resource_accessor.h nw::lyt::ArcResourceAccessor::ArcResourceAccessor	startup_layout_archive	ALBW-280	decompiled by hand; against the original in Unicorn after main and the run (startup_layout_archive)
 003E6680	full	src/game/layout/resource_accessor.cpp nw::lyt::nextBlock	startup_layout_archive	ALBW-280	decompiled by hand; against the original in Unicorn after main and the run (startup_layout_archive)
-00404138	full	src/game/graphics/font_rect_drawer.cpp albw::font::allocateFirst	startup_layout_archive	ALBW-280	decompiled by hand; against the original in Unicorn after main and the run (startup_layout_archive)
+00404138	full	src/game/graphics/font_rect_drawer.cpp albw::font::allocateFirst	startup_layout_archive,startup_game_ui_setup,startup_layout_build	ALBW-280	decompiled by hand; against the original in Unicorn after main and the run (startup_layout_archive)
 00520B98	replacement	C++ dynamic_cast (src/game/sead/resource_mgr.h, the load's check of what the factory made)	startup_layout_archive	ALBW-280	sead's run-time type check of a named resource (its three type records behind static guards); dynamic_cast does its job
 0049B800	full	src/game/sead/task_scene.cpp sead::Task105C7C::attachCalc	startup_root_slots	ALBW-277	by hand from the disassembly
 0049B88C	full	src/game/sead/task_scene.cpp sead::Task105C7C::attachDraw	startup_root_slots	ALBW-277	by hand from the disassembly
@@ -4509,3 +4509,6 @@ address	status	ported_where	reaching_tests	story	note
 00561C34	full	src/game/graphics/state_commands.cpp display::stateBlockCommands	render_state_block_commands,startup_game_ui_setup	ALBW-283	
 00562060	full	src/game/graphics/state_commands.cpp display::depthMapCommands	render_state_block_commands,startup_game_ui_setup	ALBW-283	
 0049663C	replacement	src/game/graphics/gpu_memory.h gpu::MemoryHooks::allocate (a virtual call)	startup_game_ui_setup	ALBW-283	the GPU manager's allocate hook, which calls the graphics allocator's slot +0x08 (0x00714FC0's); ours calls the allocator through the interface
+00100118	replacement	src/crt/cxa.h albw_crt::vecCtor	startup_game_ui_setup,startup_layout_build	ALBW-285	C++'s array new (src/crt/cxa.h) replaces the runtime's array constructor
+00100174	replacement	src/crt/cxa.h albw_crt::guardAcquire	startup_game_ui,startup_game_ui_setup	ALBW-285	C++'s static guard (src/crt/cxa.h) replaces the runtime's guard acquire
+00405138	full	src/game/layout/pane.cpp nw::lyt::Window::Window	startup_layout_build	ALBW-285	

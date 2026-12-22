@@ -92,7 +92,7 @@ public:
     virtual bool buildImpl(ResPtr data, ResourceAccessor* accessor, ControlCreator* creator, const void* m14,
                            const PartBuildInfo* parts);
     // Slot +0x3C (0x0040415C): the pane block of `kind` made into its pane, null for another kind or no room. The
-    // text box (txt1, 0x00405AE0) and the window (wnd1, 0x00405138) are not ported.
+    // text box (txt1, 0x00405AE0) is not ported.
     virtual Pane* buildPaneObj(uint32_t kind, ResPtr block, ResPtr override, const BuildArgSet& args);
     // Slot +0x40 (0x00404360): the layout named `name` of `accessor` built as a part's. Never called: every layout
     // the game makes is a GameLayout. Preserved.

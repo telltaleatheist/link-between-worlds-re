@@ -7,13 +7,12 @@ run.
 The cases after the dump's own (those with 'rpat') are made-up inputs, not the game's data: no layout the game ships
 has them. They reach code no shipped layout does.
 
-What the dump's layouts never reach before a text box or a window (both not ported, so the build stops there on both
-sides) is reached by changing the loaded file in memory on both sides ('rpat'), the changes worked out here from the
-dump at run time: a txt1 or wnd1 block made a pan1 (its first 0x54 bytes are a pane's), so the usd1 blocks after them
-are reached, and a material's maps and stages changed, so every shader kind is. No usd1 block of the dump comes before
-a text box or a window (they follow 50 txt1 blocks and 20 prt1 blocks, each after one), and its two-map materials start
-with the stage modes 0, 1, 2 and 5 only.
-"""
+What the dump's layouts never reach before a text box (not ported, so the build stops there on both sides) is reached
+by changing the loaded file in memory on both sides ('rpat'), the changes worked out here from the dump at run time: a
+txt1 block made a pan1 (its first 0x54 bytes are a pane's), so the usd1 blocks after them are reached, and a
+material's maps and stages changed, so every shader kind is. No usd1 block of the dump comes before a text box or a
+window (they follow 50 txt1 blocks and 20 prt1 blocks, each after one), and its two-map materials start with the stage
+modes 0, 1, 2 and 5 only."""
 import os
 import struct
 import sys
@@ -35,7 +34,7 @@ BASE = ['run', 'rtask 200000', 'bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 Reg
         'rlyt 0']
 COMMON, DUNGEON, FIELD, GAME, MENU = 2, 5, 7, 8, 10   # archive slots (kLayoutArchives)
 ARCHIVES = {COMMON: 'Lyt_Common', DUNGEON: 'Lyt_Dungeon', FIELD: 'Lyt_Field', GAME: 'Lyt_Game', MENU: 'Lyt_Menu'}
-GAME_TEXT, WINDOW = 'notported@12f4d4', 'notported@405138'
+GAME_TEXT = 'notported@12f4d4'
 
 
 def u32(b, o):
@@ -80,7 +79,7 @@ def pat(slot, name, off, data):
 
 
 def panes_for_stops(slot, name, seen=None):
-    """Every txt1 and wnd1 block of `name` and the layouts of its parts made a pan1."""
+    """Every txt1 block of `name` and the layouts of its parts made a pan1."""
     seen = set() if seen is None else seen
     if name in seen:
         return []
@@ -90,7 +89,7 @@ def panes_for_stops(slot, name, seen=None):
         return ['missing ' + name]
     b, ops = _files[slot][name], []
     for k, at in blocks(b):
-        if k in ('txt1', 'wnd1'):
+        if k == 'txt1':
             ops.append(pat(slot, name, at, b'pan1'))
         elif k == 'prt1':
             part = b[at + 0x60 + 0x28 * u32(b, at + 0x54):].split(b'\0')[0].decode()
@@ -131,6 +130,15 @@ def shader(slot, name, maps, stage_bytes):
     for i, s in enumerate(stage_bytes):
         ops.append(pat(slot, name, st + 4 * i, bytes([s])))
     return ops
+
+
+def wpat(slot, name, off, data):
+    """A change to the first window of `name`: `data` (hex) at `off` into its block, or with 'c<off>' into its
+    content."""
+    at = block(slot, name, 'wnd1')
+    if isinstance(off, str):
+        off = u32(layout_file(slot, name), at + 0x68) + int(off[1:], 16)
+    return pat(slot, name, at + off, bytes.fromhex(data))
 
 
 def block(slot, name, kind_, n=0):
@@ -242,7 +250,8 @@ def key_texture_name(at, data):
 
 # 0x00404360 (the base layout's part build) is left out: no base layout is ever made (0x00404C78's two callers set the
 # game's vtable), so nothing reaches it; ported and never called.
-FUNCTIONS = [(0x00112354, 16), (0x0026EA80, 244), (0x003FF898, 56), (0x003FFEA8, 132), (0x00400074, 124),
+FUNCTIONS = [(0x00404138, 36), (0x00405138, 892),
+             (0x00112354, 16), (0x0026EA80, 244), (0x003FF898, 56), (0x003FFEA8, 132), (0x00400074, 124),
              (0x004001B4, 160), (0x00400254, 728), (0x00400540, 244), (0x0040415C, 432), (0x004045A8, 88),
              (0x00404664, 1556), (0x00404CC8, 40), (0x00404CF0, 564), (0x00404F24, 100), (0x00404F88, 52),
              (0x00404FBC, 80), (0x004054E4, 304), (0x004060E0, 1212), (0x00406674, 64), (0x004066B4, 3400),
@@ -273,6 +282,8 @@ BASE_ONLY = ("no base layout is made (0x00404C78's callers set the game's vtable
              "txt1 and prt1 itself and passes only pan1, pic1, bnd1 and wnd1 to the base's")
 NOT_ZERO = ('an address of a block of the archive or the heap plus an offset, tested against 0 by the compiler: never 0; '
             "or a constructor's own object, never null")
+FRAMES = ('the window\'s frame count is tested nonzero before its array is made, and tested again in the clearing '
+          'loop; each entry\'s address is tested against 0 (NOT_ZERO)')
 NESTED = ('no part property of the dump overrides a part inside a part (40 parts hold parts, none overridden), and the '
           "dump's nested parts name Cm_ItemIcon, which is Lyt_Common's: reached with the game's own accessor (ALBW-283)")
 TABLES = 'jump tables: words, not instructions'
@@ -290,7 +301,9 @@ UNROLLED = 'the projection maps are copied two at a time: a second round needs 4
 KINDS = ('the kinds after 12 and 13: three maps and an indexed stage always have a stage; maps of 2 bits past 0, 1 '
          'and 2 are 3')
 
-WAIVE = ([(0x0026EAA4, 'held')] + [(0x0026EAEC, 'failed'), (0x0026EAF0, 'failed'), (0x0026EAF4, 'held')] +   # TREE, SAME
+WAIVE = ([(0x00405374, 'held'), (0x00405380, 'failed'), (0x00405384, 'failed')] +                             # FRAMES
+         [(0x0026EAA4, 'held')] +                                                                          # TREE
+         [(0x0026EAEC, 'failed'), (0x0026EAF0, 'failed'), (0x0026EAF4, 'held')] +                         # SAME
          [(0x0026EB34, 'failed'), (0x0026EB3C, 'failed')] +                                               # LONG_TEXT
          [(0x003FFED0, 'held')] + [(0x004001E8, 'held')] + [(0x00400448, 'held')] +                       # RECURSIVE, GUARD, PARTS
          [(0x00404184, 'held'), (0x004041A4, 'held')] + _runs(0x004041AC, 0x004041C4) +                  # BASE_ONLY
@@ -324,7 +337,7 @@ CASES = [
     (GAME_BASE + [lay(GAME, 'Gm_RupeeT', 'c')], None),
     (GAME_BASE + [lay(GAME, 'Gm_Key')], None),
     (GAME_BASE + [lay(GAME, 'Gm_DoButton')], GAME_TEXT),
-    (BASE + [lay(COMMON, 'Cm_SelectFrame')], WINDOW),
+    (BASE + [lay(COMMON, 'Cm_SelectFrame')], None),
     (GAME_BASE + panes_for_stops(GAME, 'Gm_DoButton') + [lay(GAME, 'Gm_DoButton', 'c')], None),
     (BASE + panes_for_stops(COMMON, 'Cm_MessageWindowNomalT') + [lay(COMMON, 'Cm_MessageWindowNomalT', 'c')], None),
     (GAME_BASE + panes_for_stops(GAME, 'Gm_GameOverT') + [lay(GAME, 'Gm_GameOverT')], None),
@@ -437,6 +450,33 @@ CASES = [
     # a block given back: the allocator's free, not ported; before the layout singleton sets the allocators, none
     (BASE + ['rfree'], 'notported@503bdc'),
     (BASE[:5] + ['rfree'], 'fault@404128'),
+] + [
+    # Windows (0x00405138; docs/layout-raster.md "Window constructor"). Cm_SelectFrame's window (kind 0, one frame,
+    # flags 0x11, no texture coordinates) changed: each inflation alone, the last one negative; kinds 1, 2 and 3; flags
+    # 0, 2 and 3; no frames; one and four (three read) sets of texture coordinates
+    (BASE + [wpat(COMMON, 'Cm_SelectFrame', off, data), lay(COMMON, 'Cm_SelectFrame')], None)
+    for off, data in ((0x54, '0100'), (0x56, '0100'), (0x58, '0100'), (0x5A, 'ffff'), (0x65, '15'), (0x65, '19'),
+                      (0x65, '1d'), (0x65, '00'), (0x65, '02'), (0x65, '03'), (0x64, '00'), ('c12', '01'),
+                      ('c12', '04'))
+] + [
+    # kind 2 with the pane's width under the frame's, zero, negative, not a number and past 16 bits
+    (BASE + [wpat(COMMON, 'Cm_SelectFrame', 0x65, '19'), wpat(COMMON, 'Cm_SelectFrame', 0x4C, w),
+             lay(COMMON, 'Cm_SelectFrame')], None)
+    for w in ('00008040', '00000000', '0000a0c0', '0000c07f', '00a08c47')
+] + [
+    # the dump's other kinds of window: kind 1 with coordinates; kind 2 with one frame and with four; kind 0 with flags
+    # 1 and coordinates, four frames and flags 0x11, and a part whose property overrides a window; kind 0 with four
+    # frames, flags 2 and coordinates (their text boxes made plain panes)
+    (BASE + ['rarc %x 1' % FIELD, lay(FIELD, 'Gm_PinMenuWindow')], None),
+    (GAME_BASE + [lay(GAME, 'Gm_CategoryIconBtn')], None),
+    (GAME_BASE + [lay(GAME, 'Gm_HangonGaugeL')], None),
+    (GAME_BASE + panes_for_stops(GAME, 'Gm_MainSystemCollectB') + [lay(GAME, 'Gm_MainSystemCollectB')], None),
+    (BASE + ['rarc %x 1' % MENU] + panes_for_stops(MENU, 'Mn_FileSelectBtn') + [lay(MENU, 'Mn_FileSelectBtn')], None),
+] + [
+    # no room for Cm_SelectFrame's window, its content's material, its frames, its frame's material and that
+    # material's block; each 0x10 more
+    (BASE + [lay(COMMON, 'Cm_SelectFrame', 'f%x' % (room + more))], None)
+    for room in (0x168, 0x250, 0x300, 0x318, 0x3C8) for more in (0, 0x10)
 ]
 
 

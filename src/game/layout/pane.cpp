@@ -4,7 +4,9 @@
 #include <cstring>
 #include <new>
 
+#include "crt/arm_float.h"
 #include "crt/cxa.h"
+#include "game/common/not_ported.h"
 #include "game/graphics/font_rect_drawer.h"
 #include "game/graphics/light_buffers.h"
 #include "game/layout/material.h"
@@ -248,6 +250,95 @@ Picture::Picture(ResPtr block, ResPtr override, const BuildArgSet& args) : Pane(
     const ResPtr res = list + int32_t(list.u32(0xC + 4 * int64_t(src.u16(0x64, 0x004055CC)), 0x004055D4));
     void* mem = albw::font::allocateFirst(Material::k3dsSize, 4, sizeof(Material));   // 0x00404138
     material = mem ? new (mem) Material(res, *set) : nullptr;
+}
+
+// 0x00405138. The content's colors are read a byte at a time and put together, as one little-endian word.
+Window::Window(ResPtr block, ResPtr override, const BuildArgSet& args) : Pane(block, args) {
+    albw_crt::vecCtor<uint32_t>(contentColors, [](uint32_t* c) { *c = 0xFFFFFFFF; }, 4);   // 0x003E6760 each
+    ResPtr src = override;
+    const ResBlockSet* set;
+    if (override) {
+        set = args.overrideResBlockSet;
+    } else {
+        src = block;
+        set = args.resBlockSet;
+    }
+    const uint8_t bits = src.u8(0x65, 0x00405184);
+    kind = uint8_t(bits >> 2 & 3);
+    if (bits & 2)
+        windowFlags = 1;
+    if (bits & 1)
+        windowFlags |= 2;
+    if (bits & 0x10)
+        windowFlags |= 4;
+    const ResPtr content = src + int32_t(src.u32(0x68, 0x004051E0));
+    uint8_t n = content.u8(0x12, 0x004051E8);
+    if (n > 3)
+        n = 3;
+    if (n)
+        texCoords.reserve(n);
+    inflation[0] = src.u16(0x54, 0x00405200);
+    inflation[1] = src.u16(0x56, 0x00405208);
+    inflation[2] = src.u16(0x58, 0x00405210);
+    inflation[3] = uint16_t(src.u16(0x5A, 0x00405218));   // ldrsh: compared as signed, nonzero all the same
+    if (inflation[0] || inflation[1] || inflation[2] || inflation[3])
+        windowFlags |= 8;
+    if (kind == 1 || kind == 2) {
+        if (kind == 1)
+            frameSize[0] = src.u16(0x5C, 0x00405424);
+        else
+            frameSize[0] = uint16_t(albw_f32_to_u32(size[0]) - src.u16(0x5E, 0x00405464));   // vcvt.u32.f32
+        frameSize[1] = src.u16(0x5E, kind == 1 ? 0x0040542C : 0x00405478);
+        frameSize[2] = 0;
+        frameSize[3] = 0;
+        size[1] = float(src.u16(0x60, kind == 1 ? 0x0040543C : 0x00405488));
+        flags |= 0x10;
+    } else {
+        frameSize[0] = src.u16(0x5C, 0x00405264);
+        frameSize[1] = src.u16(0x5E, 0x0040526C);
+        frameSize[2] = src.u16(0x60, 0x00405274);
+        frameSize[3] = src.u16(0x62, 0x0040527C);
+    }
+    const ResPtr list = set->materialList;
+    for (uint32_t i = 0; i < 4; ++i)
+        contentColors[i] = content.u32(4 * i, 0x00405298);
+    if (n && texCoords.cap)
+        texCoords.copy(content + 0x14, n);
+    const auto material = [&](uint16_t index, uint32_t reader) -> Material* {
+        const ResPtr res = list + int32_t(list.u32(0xC + 4 * uint32_t(index), reader));
+        void* mem = albw::font::allocateFirst(Material::k3dsSize, 4, sizeof(Material));   // 0x00404138
+        return mem ? new (mem) Material(res, *set) : nullptr;
+    };
+    contentMaterial = material(content.u16(0x10, 0x00405308), 0x00405310);
+    frameNum = 0;
+    frames = nullptr;
+    const uint8_t count = src.u8(0x64, 0x00405348);
+    if (!count)
+        return;
+    void* mem = albw::font::allocateFirst(uint32_t(count) * 8, 4, sizeof(WindowFrame) * count);   // 0x00404138
+    frames = mem ? new (mem) WindowFrame[count] : nullptr;
+    if (frames)
+        frameNum = count;
+    const ResPtr table = src + int32_t(src.u32(0x6C, 0x0040539C));
+    for (uint32_t i = 0; int32_t(frameNum) > int32_t(i); ++i) {
+        const ResPtr frame = src + int32_t(table.u32(4 * i, 0x004053B8));
+        frames[i].textureFlip = frame.u8(2, 0x004053C4);
+        frames[i].material = material(frame.u16(0, 0x004053CC), 0x004053D4);
+    }
+}
+
+// 0x005691D4
+Material* Window::getMaterial(uint32_t i) const {
+    if (i == 0)
+        return contentMaterial;
+    const uint8_t f = uint8_t(i - 1);
+    return frameNum > f ? frames[f].material : nullptr;
+}
+
+// 0x00405024
+Material* Window::findMaterialByName(ResPtr, bool) const {
+    albw::notPorted(0x00405024);   // the window's material search: its content's and frames' materials, by name
+    return nullptr;
 }
 
 }  // namespace lyt

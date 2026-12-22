@@ -194,7 +194,7 @@ NOT_PORTED = [0x0049F6F4,
               0x004EC9F8,   # the root task's slot +0x58 (task_scene.cpp)
               0x0025D9A0,   # the first scene's prepare (scene_tasks.cpp)
               0x00322460,   # the game's frame, the framework's slot +0x64 (app_framework.cpp)
-              0x00405138, 0x0012F4D4,   # a layout's window and the game's text box (layout.cpp)
+              0x0012F4D4,   # the game's text box (layout.cpp)
               0x00503BDC]   # the layout singleton's allocator's free (object_0070b898.cpp)
 HOST_ENDIAN = 0x007166E0
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops

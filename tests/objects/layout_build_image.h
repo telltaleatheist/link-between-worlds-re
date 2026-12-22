@@ -56,6 +56,19 @@ inline void material(BlockImage& img, const Material& m) {
 
 inline void layout(BlockImage& img, const Layout& l, uint32_t accessor3ds);
 
+// A TexCoordAry at `w` (8 bytes) and its sets.
+inline void texCoords(BlockImage& img, W w, const TexCoordAry& t) {
+    w.u8(0, t.cap);
+    w.u8(1, t.num);
+    w.ptr(4, t.coords);
+    if (t.coords) {
+        W c = img.block(t.coords);
+        for (uint32_t i = 0; i < t.num; ++i)
+            for (uint32_t k = 0; k < 8; ++k)
+                c.u32(0x20 * i + 4 * k, t.coords[i][k]);
+    }
+}
+
 inline void pane(BlockImage& img, const Pane& p, uint32_t accessor3ds) {
     W w = img.block(&p);
     w.u32(0, p.vtable3ds());
@@ -85,17 +98,34 @@ inline void pane(BlockImage& img, const Pane& p, uint32_t accessor3ds) {
         w.ptr(0xA4, pic->material);
         for (uint32_t i = 0; i < 4; ++i)
             w.u32(0xA8 + 4 * i, pic->vtxColors[i]);
-        w.u8(0xB8, pic->texCoords.cap);
-        w.u8(0xB9, pic->texCoords.num);
-        w.ptr(0xBC, pic->texCoords.coords);
-        if (pic->texCoords.coords) {
-            W c = img.block(pic->texCoords.coords);
-            for (uint32_t i = 0; i < pic->texCoords.num; ++i)
-                for (uint32_t k = 0; k < 8; ++k)
-                    c.u32(0x20 * i + 4 * k, pic->texCoords.coords[i][k]);
-        }
+        texCoords(img, w.sub(0xB8), pic->texCoords);
         if (pic->material)
             material(img, *pic->material);
+    }
+    if (const auto* win = dynamic_cast<const Window*>(&p)) {
+        for (uint32_t i = 0; i < 4; ++i) {
+            w.u16(0xA4 + 2 * i, win->inflation[i]);
+            w.u16(0xAC + 2 * i, win->frameSize[i]);
+            w.u32(0xB4 + 4 * i, win->contentColors[i]);
+        }
+        texCoords(img, w.sub(0xC4), win->texCoords);
+        w.u8(0xCC, win->kind);
+        w.u8(0xCD, win->frameNum);
+        w.u8(0xCE, win->windowFlags);
+        w.ptr(0xD0, win->frames);
+        w.ptr(0xD4, win->contentMaterial);
+        if (win->contentMaterial)
+            material(img, *win->contentMaterial);
+        if (win->frames) {
+            // the whole array as made, each entry cleared then those under the count set
+            W f = img.block(win->frames);
+            for (uint32_t i = 0; i < win->frameNum; ++i) {
+                f.u8(8 * i, win->frames[i].textureFlip);
+                f.ptr(8 * i + 4, win->frames[i].material);
+                if (win->frames[i].material)
+                    material(img, *win->frames[i].material);
+            }
+        }
     }
     if (const auto* part = dynamic_cast<const Parts*>(&p)) {
         link(img, w.sub(0xA4), part->partsLink);
