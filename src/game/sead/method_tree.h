@@ -27,6 +27,8 @@ public:
     void detachSubTree();
     // 0x0049FBC4: `node` detached, then the last of this node's children.
     void pushBackChild(TreeNode* node);
+    // 0x0049FC24: `node` detached, then the first of this node's children.
+    void pushFrontChild(TreeNode* node);
     // 0x0049FCE8: detached, then every node below it has its links cleared (0x0049FCA8, recursively), and its own.
     void clearChildren();
 
@@ -70,6 +72,8 @@ public:
 
     // 0x00490A18: `node` leaves its tree and becomes this node's last child, with this node's lock over its subtree.
     void attachChild(MethodTreeNode* node);
+    // 0x00490AB8: the same, as this node's first child.
+    void attachChildFirst(MethodTreeNode* node);
     // Inlined in the managers' constructors: under the lock, the delegate told, then the flag set.
     void setPauseFlag(uint32_t flag);
     void lock();     // 0x0010961C: the shared lock, when there is one

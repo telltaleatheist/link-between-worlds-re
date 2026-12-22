@@ -600,6 +600,79 @@ After `0x0012D18C` the prepare (`0x0014C014` on) makes:
 
 The names of what follows are ours: the binary keeps the tasks' names as texts but no type names.
 
+### The root task's slots
+
+The task manager enters the root task (`0x0049F7D4`) once its prepare is done, through its base's slots
+(src/game/sead/task_scene.cpp, `Task105C7C`). It has two method tree nodes: its calc node (+0x6C) and its draw node
+(+0xBC).
+
+| Slot | Function | What |
+|---|---|---|
+| +0x3C | `0x0049B800` | the calc node put in the method tree as kind 0 when its +0x61 is 0; else last under the parent task's node for 1, or as kind 1 with no parent |
+| +0x40 | `0x0049B88C` | the draw node as kind 2; else first under the parent's node for 3, or as kind 3 |
+| +0x10, +0x14 | `0x0049B968`, `0x0049B9D0` | the calc or the draw node's pause flag, 1 when paused |
+| +0x44, +0x48 | `0x0049B918`, `0x0049B920` | the calc or the draw node out of its tree |
+| +0x50 | `0x0049B928` | the calc node for 0 and 1, the draw node for 2 to 4, else none |
+
+Kinds 2 to 4 go to the front of their parent's children (`0x00490AB8`), so the last one put in is called first; the
+other kinds go to the back (`0x00490A18`). `startup_root_slots` runs them.
+
+### A fader's calc
+
+A fader is a `sead::Task` (src/game/sead/task.cpp) that covers the screen, changes one scene task for another and
+uncovers it. It keeps the task it fades from (+0x70), the request it makes (+0x74), the task it fades to (+0xF4) and
+a slot (+0xF8) told of that task once it runs (`0x0048D934`). Its step (+0x1D4) is counted up elsewhere (its slot
++0x60, `0x0048DBB0`); its calc (`0x0048DD08`) acts when the step passes a limit:
+
+| +0x1E9 | Meaning | Past the limit |
+|---|---|---|
+| 0 | idle | |
+| 1 | fading out, to +0x1D8 | the change below is made and the wait starts |
+| 2 | covered, to +0x1DC | once +0x1E8 says the new task is there, the fade in starts |
+| 3 | fading in, to +0x1E0 | idle again, detached, and bit 0 of both tasks' +0x30 cleared |
+
+What the change is, by +0x6C: 1 kills the old task and asks for the new one; 2 pauses the old and lets the new run;
+3 pauses the old; 4 kills the old task and goes back to the one it was made under; 0 and 5 do nothing here.
+
+In way 4 with a task to go back to (+0xF4) further up than the old one's parent, the original kills that parent and
+then reads its parent from it. The kill has just cleared that link, so it goes on with null and crashes. Ours stops
+there with the original's fault.
+
+`0x0048D9D0` starts a fader from the middle: the screen covered at once, its task asked for, nothing faded from. The
+first scene is asked for this way (`0x0049DBDC`, when the request names a fader). `0x0014A354` picks a fader of the
+set for that: none while any of the 15 is busy, else the one asked for with its steps set (its slot +0x68). For the
+13th, FaderNone, it gives none, so its caller fades nothing.
+
+`0x0014A354` takes any place and reads past the set for one above 14; ours stops there (FIX (A)).
+
+`startup_fader_calc` and `startup_fader_set` run these with tasks made up of FaderNone. It also stands in for the
+three faders whose layouts are not ported.
+
+### The first scene
+
+The root task's enter asks for the game's first scene (`0x0014ADB4`, `EngineSingleton::startFirstScene`): the task
+"TaskFileFormatCheck" (factory `0x00688458`, constructor `0x0037B310`, 0xE4 bytes; src/game/common/scene_tasks.cpp), with
+the fader set's first fader when the set is free, and the engine's first listener (+0x10B0) told of it.
+
+Its base (`0x0025D9E8`) is a scene's task: the audio task's base with four slots of its own (+0x5C to +0x68) that its
+prepare, enter, method and exit call. The task keeps 6 and 0xFFFF at +0xBC and +0xBE and a state machine at +0xC0. Making
+it sets the engine's +0x25 to 1 and the +0x16 of the singleton at `0x00712588`.
+
+| State | Enter | Each frame |
+|---|---|---|
+| cState_Wait | `0x0037B080` | `0x0037B2B8` |
+| cState_Preparing | `0x0037B224` | `0x0037B124` |
+| cState_Prepared | `0x0037B1F4` | `0x0037B0AC` |
+| cState_Ask | `0x0037AFC4` | `0x0037B254` |
+| cState_Confirm | `0x0037B1C0` | `0x0037AF34` |
+| cState_DeleteStart | `0x0037B234` | `0x0037B174` |
+| cState_Deleting | `0x0037B1F0` | `0x0037B054` |
+| cState_Deleted | `0x0037B1E0` | `0x0037AF94` |
+| cState_DeleteEnd | `0x0037B214` | `0x0037B0E8` |
+
+None has an exit. Deleting's enter does nothing. The other handlers, the prepare (`0x0025D9A0`) and the other slots are not ported: each stops the program.
+`startup_first_scene` compares the task's blocks and the request, up to the stop at the prepare.
+
 ### The singleton at `0x0070A500` (0x29C bytes)
 
 src/game/common/object_0070a500. Its singleton disposer is at +0x00 (vtable `0x006F8070`). Its constructor, inlined in
@@ -665,8 +738,8 @@ method trees, +0x10 and +0x14 clear its pauses, and +0x30 is its enter.
 - **The method tree's attach** (`0x00499E80` into `0x00499EF4`): kinds 0 and 1 under SysCalc and AppCalc, 5 to 10 under
   the top and bottom screens' SysDraw, AppDraw and AppDrawFinal, 0xB to 0xD as 5 to 7, 0xE to 0x10 under the right eye's,
   any other kind nowhere. Kinds 2 to 4 go at the front of the screen's SysDraw, AppDraw or AppDrawFinal that +0x390
-  (2) or +0x391 (3, 4) names (0 the top, 1 the bottom); that push (`0x00490AB8`) is not ported, as no start-up task
-  asks for those kinds.
+  (2) or +0x391 (3, 4) names (0 the top, 1 the bottom); that push is
+  `0x00490AB8`, and the root task's draw node goes in this way.
 
 startup_h_slots compares them against the original: 'rent' enters each fader task as the manager does, 'rfs' and 'rts'
 call a fader's and the render task's slots one by one, 'rmtat' attaches a node as every kind. Each answer is every

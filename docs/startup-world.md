@@ -1366,7 +1366,7 @@ Two ways, which agree where both reach:
 **Not reached on this boot**, so not cut here: the root task's slot +0x58 (`0x004EC9F8`), its detach slots
 (`0x0049B918`, `0x0049B920`) and +0x50 (`0x0049B928`), TaskRender's +0x44 (`0x0048FDA4`) and its other slots
 (`0x0048FC48`, `0x0010EE50`, `0x0049FDD4`, `0x0014B788`, `0x0014C804`), the Task base's (`0x0048D960`, `0x0048D9C8`,
-`0x0048E0B0`, `0x0048DCD0`), `0x0049F6F4`, a request's waiting holders (`0x0049D304`) and the 'any' device's slots.
+`0x0048E0B0`, `0x0048DCD0`), `0x0049F6F4`, a request's listening slots (`0x0049D304`) and the 'any' device's slots.
 Whether the root's slot +0x58 runs later in the same frame is not checked: the measuring stops first.
 
 ### The static initializers each step reads

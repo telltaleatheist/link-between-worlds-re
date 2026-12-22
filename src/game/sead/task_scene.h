@@ -131,13 +131,15 @@ public:
 
     MethodTreeNode node0;   // +0x6C: its method (+0x98) is delegate0
     MethodTreeNode node1;   // +0xBC: its method (+0xE8) is delegate1
-    void pauseCalc(bool pause) override;   // 0x0049B968. Not ported: stops the program.
-    void pauseDraw(bool pause) override;   // 0x0049B9D0
-    void attachCalc() override;            // 0x0049B800
-    void attachDraw() override;            // 0x0049B88C
+    void pauseCalc(bool pause) override;   // 0x0049B968: the first node's pause flag, 1 when `pause`
+    void pauseDraw(bool pause) override;   // 0x0049B9D0: the second's
+    // 0x0049B800, 0x0049B88C: the first node as kind 0 and the second as kind 2, or (when +0x61 is set) under the
+    // parent task's nodes for 1 (last) and 3 (first), or as kinds 1 and 3 with no parent.
+    void attachCalc() override;
+    void attachDraw() override;
     void detachCalc() override;            // 0x0049B918
     void detachDraw() override;            // 0x0049B920
-    MethodTreeNode* getMethodTreeNode(int32_t which) override;   // +0x50: 0x0049B928. Not ported: stops the program.
+    MethodTreeNode* getMethodTreeNode(int32_t which) override;   // +0x50: 0x0049B928, the first for 0 and 1, the second for 2 to 4
     virtual void slot58() {}               // 0x0049B960: bx lr
     virtual void slot5C() {}               // 0x0049B964: bx lr
     Delegate<Task105C7C> delegate0{this, &Task105C7C::slot58};
@@ -161,8 +163,8 @@ public:
     // 0x004ECA20: the first scene asked for (0x0014ADB4, with the engine singleton), then the sound system's actors
     // set up (0x00296ACC).
     void enter() override;
-    // The enter's first call, 0x0014ADB4, which needs the faders TaskRender's prepare makes: not ported, it stops the
-    // program. The tests stand in for it to run the rest of the enter.
+    // The enter's first call, 0x0014ADB4 (EngineSingleton::startFirstScene), which needs the faders TaskRender's
+    // prepare makes. The tests stand in for it to run the rest of the enter without them.
     static void (*sStartFirstScene)(albw::EngineSingleton* engine);
     void slot58() override;    // 0x004EC9F8
     uint8_t m10C = 0;          // +0x10C

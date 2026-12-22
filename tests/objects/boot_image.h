@@ -39,8 +39,8 @@ inline void safeString32(W w, const sead::FixedSafeString<32>& s) {
 // One listener (0x3C bytes): a disposer, its node in the list at 0x0079DB94, the pointer to its delegate, the delegate
 // (the vtable, the object, the member function as the ARM ABI's pair of words) and the byte that says it is listed.
 template <class D>
-void listener(BlockImage& img, W w, const albw::EngineListener<D>& l, uint32_t vtable, uint32_t delegateVtable,
-              uint32_t member) {
+void listener(BlockImage& img, W w, const D& l, uint32_t vtable, uint32_t delegateVtable,
+              uint32_t member, bool listed) {
     sound_image::disposer(w, vtable, l);
     img.name(&l, w.address());
     sound_image::listNode(img, w, 0x10, l.node);
@@ -52,7 +52,7 @@ void listener(BlockImage& img, W w, const albw::EngineListener<D>& l, uint32_t v
     w.ptr(0x28, l.delegate.object);
     w.u32(0x2C, member);
     w.u32(0x30, 0);
-    w.u8(0x38, l.registered ? 1 : 0);
+    w.u8(0x38, listed ? 1 : 0);
 }
 
 // The list the listeners join, as a global, after a singleton's start: its head's end and count and the last node's
@@ -98,7 +98,7 @@ inline void engine(BlockImage& img, const albw::EngineSingleton& e) {
     w.u8(0x23, e.m23);
     w.u8(0x24, e.m24);
     w.u8(0x25, e.m25);
-    w.u32(0x28, e.m28);
+    w.u32(0x28, uint32_t(reinterpret_cast<uintptr_t>(e.m28)));   // only 'binv' sets it, to a number
     W l = w.sub(0x2C);   // the names (0x00297C44)
     l.u8(0, e.locale.m00);
     l.u8(1, e.locale.m01);
@@ -114,8 +114,8 @@ inline void engine(BlockImage& img, const albw::EngineSingleton& e) {
                               e.locale.m1080};
     for (uint32_t i = 0; i < 6; ++i)
         l.u32(0x106C + 4 * i, tail[i]);
-    listener(img, w.sub(0x10B0), e.listenerA, 0x006F54FC, 0x006F7AC4, 0x0014A9B4);
-    listener(img, w.sub(0x10EC), e.listenerB, 0x006F54DC, 0x006F7AB8, 0x0014A830);
+    listener(img, w.sub(0x10B0), e.listenerA, 0x006F54FC, 0x006F7AC4, 0x0014A9B4, e.listenerA.connected);
+    listener(img, w.sub(0x10EC), e.listenerB, 0x006F54DC, 0x006F7AB8, 0x0014A830, e.listenerB.registered);
     w.ptr(0x1128, e.backgroundLoad);
     w.ptr(0x112C, e.save);
     w.ptr(0x1130, e.gameCoin);

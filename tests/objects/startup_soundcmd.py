@@ -4,7 +4,7 @@ of startup_run.py, after main has made the sound system:
   'ssysn off'      the sound system's pointer at off (+0x24, +0x34, +0x38, +0x40 or +0x4C) set to null
   'saudion'        the audio manager's archive player (+0x1C) set to null
   'senter'         after the run and the root task's prepare: the root task's enter (0x004ECA20) called, its first
-                   call (0x0014ADB4, not ported) answered at once and logged as 'fs:<engine singleton>'; then the
+                   call (0x0014ADB4, which needs the fader set) answered at once and logged as 'fs:<engine singleton>'; then the
                    words as 'sactors' gives them
   'sactors'        the sound system's actors set up (0x00296ACC, which the root task's enter calls); then the words it
                    may change, whole (actors_after)
@@ -191,7 +191,7 @@ STATIC_INIT = 0x005E3428
 STATIC_INIT_ROOM = 0x005C1AE4   # the room music's table entries the file leaves null
 STOPS = []   # the commands' unported calls, stopped on the original's side as ours stop (none now)
 SET_UP_ACTORS = 0x00296ACC   # the sound system's actors set up (the root task's enter calls it)
-ROOT_ENTER, FIRST_SCENE = 0x004ECA20, 0x0014ADB4   # the root task's enter, and its first call (not ported)
+ROOT_ENTER, FIRST_SCENE = 0x004ECA20, 0x0014ADB4   # the root task's enter, and its first call
 FRAMEWORK_PTR = 0x00714FA8
 AUDIO_PTR = 0x007165A0   # the audio manager
 

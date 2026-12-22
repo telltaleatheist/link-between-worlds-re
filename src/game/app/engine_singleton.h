@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "game/sead/delegate.h"
+#include "game/sead/delegate_event.h"
 #include "game/sead/disposer.h"
 #include "game/sead/list.h"
 #include "game/sead/safe_string.h"
@@ -52,8 +53,8 @@ struct BootLocale {
     uint32_t m1080 = 0;                    // +0x1080
 };
 
-// A disposer with a node the engine puts in its list at 0x0079DB94, and a delegate (0x3C bytes; vtables 0x006F54FC and
-// 0x006F54DC for the two the singleton holds, destructors 0x00688A00 and 0x00688938). The delegate is made in the
+// A disposer with a node the engine puts in its list at 0x0079DB94, and a delegate (0x3C bytes; vtable 0x006F54DC, its
+// destructor 0x00688938): sead's slot (delegate_event.h) for an event with no argument. The delegate is made in the
 // listener, at +0x24; a listener not yet registered has its flag clear.
 template <class DelegateT>
 class EngineListener : public sead::IDisposer {
@@ -95,8 +96,9 @@ public:
 
     EngineSingleton(sead::Heap* disposerHeap, uint32_t address3ds);   // 0x0014AE80, after the disposer
 
-    // 0x0014A9B4: the word kept at +0x28, then the render task's detachCalc (slot +0x44, through 0x0049F76C).
-    void setM28(uint32_t value);
+    // 0x0014A9B4, the first listener's: the task kept at +0x28, then the render task's detachCalc (slot +0x44, through
+    // 0x0049F76C).
+    void setM28(sead::TaskBase* task);
     // 0x0014A830: nothing.
     void nothing();
 
@@ -104,6 +106,9 @@ public:
     // settings read, the game's input singleton made with its buffer (in the root task's second heap when there are
     // two root heaps), the three game threads made and started, then the save data made.
     void prepare(sead::TaskBase* rootTask, sead::TaskMgr* taskMgr, sead::Framework* framework);
+    // 0x0014ADB4, from the root task's enter: the first scene's task ("TaskFileFormatCheck") asked for, with the fader
+    // set's first fader when it is free, the first listener told of it.
+    void startFirstScene();
     // 0x0014A728: the three game threads made in the root task's first heap (current meanwhile, when it has one),
     // each started and then told to wait after its work.
     void makeThreads(sead::TaskBase* rootTask);
@@ -118,10 +123,10 @@ public:
     uint8_t m23 = 0;         // +0x23
     uint8_t m24 = 1;         // +0x24
     uint8_t m25 = 0xFE;      // +0x25
-    uint32_t m28 = 0;        // +0x28
+    sead::TaskBase* m28 = nullptr;   // +0x28: the first scene's task
     BootLocale locale;       // +0x2C
-    EngineListener<sead::Delegate1<EngineSingleton, uint32_t>> listenerA;   // +0x10B0
-    EngineListener<sead::Delegate<EngineSingleton>> listenerB;               // +0x10EC: registered at the end
+    sead::TaskSlot<EngineSingleton> listenerA;   // +0x10B0: told of the first scene's task
+    EngineListener<sead::Delegate<EngineSingleton>> listenerB;   // +0x10EC: registered at the end
     BackgroundLoadThread* backgroundLoad = nullptr;   // +0x1128
     SaveThread* save = nullptr;                       // +0x112C
     GameCoinThread* gameCoin = nullptr;               // +0x1130

@@ -6,6 +6,7 @@
 
 #include <cstdint>
 
+#include "game/sead/delegate_event.h"
 #include "game/sead/disposer.h"
 #include "game/sead/list.h"
 #include "game/sead/method_tree.h"
@@ -14,6 +15,7 @@
 namespace sead {
 
 class Heap;
+class Task;
 class TaskBase;
 class TaskMgr;
 
@@ -39,31 +41,18 @@ struct TaskCreateArg {
     int32_t heapIndex = 0;           // +0x58: the root heap whose heap the task runs in (0x0049CEC8, 0x0049F920)
     TaskBase* parent = nullptr;      // +0x5C: the task this one is made under, or none
     const void* parameter = nullptr; // +0x60: the word the factory is given: a number, or an object (0x00588054)
-    uint32_t m64 = 0;                // +0x64
+    Task* fader = nullptr;           // +0x64: the fader that makes the request itself (0x0049DBDC), or none
     uint32_t m68 = 0;                // +0x68
     TaskBase** result = nullptr;     // +0x6C: where the task made is stored, if anywhere
-    const void* linked = nullptr;    // +0x70: an object whose tasks the new one is told of; not ported (0x0049D5F8)
+    TaskEvent::Slot* linked = nullptr;   // +0x70: a slot told of the task once it runs, or none
     int32_t m74 = -1;                // +0x74
     uint8_t m78 = 1;                 // +0x78
     void (*callback)(TaskBase*) = nullptr;   // +0x7C: called with the task made, once it is ready to prepare
 };
 
-// A delegate holder in a task (+0xF8 of a Task, vtable 0x006F54FC, 0x3C bytes): an IDisposer, a list head, and a
-// delegate (vtable 0x006F7C08) for a member function of the task.
-class Task;
-
-class TaskDelegateHolder : public IDisposer {
-public:
-    // 0x0048E140, inlined: it joins the heap holding it.
-    TaskDelegateHolder(Task* task, uint32_t address3ds);
-
-    uint32_t m10 = 0;             // +0x10
-    uint32_t m14 = 0;             // +0x14
-    TaskDelegateHolder* self18;   // +0x18: itself
-    uint32_t m1C = 0;             // +0x1C
-    // +0x20 points at the delegate (+0x24..+0x33): the task's member function 0x0048D934.
-    Delegate<Task> delegate;
-    uint8_t m38 = 0;              // +0x38
+// What a fader tells the scene tasks it fades between (slot +0x38; vtable 0x006F7E00, the kind at +0x04).
+struct TaskFadeEvent {
+    uint8_t kind;   // 0: shown again; 1: hidden; 2: shown; 4: the fade from it is over
 };
 
 // sead::TaskBase (vtable 0x006F78DC while it is built): a node of the task tree and its name, made by 0x00109868.
@@ -95,12 +84,15 @@ public:
     virtual void enterCommon();           // +0x2C: 0x0049F7D4, when the task starts (state 4)
     virtual void enter();                 // +0x30: 0x0049FA6C
     virtual void exit();                  // +0x34: 0x0049FA68, when the task is destroyed (state 7)
+    virtual void onFade(const TaskFadeEvent&) {}   // +0x38: 0x0049FA70, nothing
     virtual void attachCalc();            // +0x3C
     virtual void attachDraw();            // +0x40
     virtual void detachCalc();            // +0x44: when the task dies (state 6)
     virtual void detachDraw();            // +0x48
     // +0x50: the task's method tree node for `which` (sead's getMethodTreeNode), pure in sead's TaskBase.
     virtual MethodTreeNode* getMethodTreeNode(int32_t which);
+    // 0x0049F8C4: its two attaches (slots +0x3C and +0x40).
+    void attach();
     // 0x0049F9C8: the task's heap in root heap `index` (the first when there are fewer root heaps), when it has one
     // and it is not adjusted yet: marked, given a block of `size` bytes first when `size` is not 0, adjusted, and the
     // block freed.
@@ -130,8 +122,8 @@ struct TaskFactoryArg {
     const void* parameter;           // +0x08
 };
 
-// sead::Task (vtable 0x006F554C while it is built): a task with its create argument, a delegate holder and two method
-// tree nodes, made by 0x0048E140.
+// sead::Task (vtable 0x006F554C while it is built): a task that fades from one scene task to the next, made by
+// 0x0048E140. Its calc steps the change (docs/render-task.md, "A fader's calc").
 class Task : public TaskBase {
 public:
     static constexpr uint32_t kMakeState = 5;
@@ -140,19 +132,19 @@ public:
     Task(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds, const void* parameter = nullptr);
 
     uint8_t state = kMakeState;   // +0x6C
-    uint32_t m70 = 0;             // +0x70
-    TaskCreateArg createArg;      // +0x74
-    uint32_t mF4 = 0;             // +0xF4
-    TaskDelegateHolder holder;    // +0xF8
+    TaskBase* m70 = nullptr;      // +0x70: the task faded from
+    TaskCreateArg createArg;      // +0x74: the request it makes
+    TaskBase* mF4 = nullptr;      // +0xF4: the task faded to, once it is made
+    TaskSlot<Task> holder;        // +0xF8: told of that task
     MethodTreeNode prepareNode;   // +0x134: its method is the task's virtual function at +0x60 (prepareDelegate)
     MethodTreeNode calcNode;      // +0x184: its method is the member function 0x0048DD08 (calcDelegate)
-    uint32_t m1D4 = 0;            // +0x1D4
-    uint32_t m1D8 = 0x1E;         // +0x1D8
-    uint32_t m1DC = 0x1F;         // +0x1DC
-    uint32_t m1E0 = 0x3D;         // +0x1E0
-    float m1E4 = 0.0f;            // +0x1E4
-    uint8_t m1E8 = 0;             // +0x1E8
-    uint8_t m1E9 = 0;             // +0x1E9
+    int32_t m1D4 = 0;             // +0x1D4: the step it is at
+    int32_t m1D8 = 0x1E;          // +0x1D8: the last step of the fade out
+    int32_t m1DC = 0x1F;          // +0x1DC: the last step of the wait after it
+    int32_t m1E0 = 0x3D;          // +0x1E0: the last step of the fade in
+    float m1E4 = 0.0f;            // +0x1E4: how much is covered, 1 all
+    uint8_t m1E8 = 0;             // +0x1E8: the task faded to is there
+    uint8_t m1E9 = 0;             // +0x1E9: 0 idle, 1 fading out, 2 waiting, 3 fading in
 
     // +0x10 (0x0048E0B0): the prepare node's pause flag, 1 when `pause`.
     void pauseCalc(bool pause) override;
@@ -166,11 +158,17 @@ public:
     // +0x50 (0x0048DB9C): the prepare node for 0 and 1, else none.
     MethodTreeNode* getMethodTreeNode(int32_t which) override;
 
-    // The nodes' delegates (the 3DS keeps each inside its node, +0x2C): the original's functions are not ported, so
-    // calling one stops the program.
-    virtual void prepareMethod();   // vtable slot +0x60: 0x0048DBB0
+    // +0x5C (0x0048D8C8: nothing): the fader itself told as it goes on: 3 the fade out is over, 0 the fade in starts,
+    // 1 it is over.
+    virtual void onStep(const int32_t&) {}
+    // 0x0048D9D0, under the manager's lock: when idle, `arg` kept and its task asked for, the screen covered at once
+    // (state 2) and this task attached; false when it is not idle or the manager's pool is full.
+    bool request(const TaskCreateArg& arg);
+
+    // The nodes' delegates (the 3DS keeps each inside its node, +0x2C).
+    virtual void prepareMethod();   // vtable slot +0x60: 0x0048DBB0. Not ported: stops the program.
     void calc();                    // 0x0048DD08
-    void holderFunction();          // 0x0048D934
+    void taskMade(TaskBase* task);  // 0x0048D934, the holder's: `task` is the one to fade to, its +0x30 bit 0 set
     Delegate<Task> prepareDelegate{this, &Task::prepareMethod};
     Delegate<Task> calcDelegate{this, &Task::calc};
 };

@@ -119,9 +119,13 @@ PmfWords pmfWords(void (sead::Task::*m)()) {
         return {0x60, 1};   // slot +0x60 of the task's vtable
     if (m == &sead::Task::calc)
         return {0x0048DD08, 0};
-    if (m == &sead::Task::holderFunction)
-        return {0x0048D934, 0};
     std::fprintf(stderr, "tasks_image: a member function of a task with no 3DS address given\n");
+    std::exit(2);
+}
+PmfWords pmfWords(void (sead::Task::*m)(sead::TaskBase*)) {
+    if (m == &sead::Task::taskMade)
+        return {0x0048D934, 0};
+    std::fprintf(stderr, "tasks_image: a task slot's member function with no address\n");
     std::exit(2);
 }
 PmfWords pmfWords(void (sead::TaskMgr::*m)(sead::Thread*, sead::MessageQueue::Element)) {
@@ -271,7 +275,7 @@ void setThreadLocal(uint32_t base, uint32_t step, uint32_t handleBase) {
 }
 
 // The words of a create argument from +0x58 to +0x70: its heap index, the parent task, the factory's word, two more,
-// where the task made is stored (`resultAddr`, the 3DS address of the word) and the linked object (never set here).
+// where the task made is stored (`resultAddr`, the 3DS address of the word) and the slot told of it.
 void writeArgEntry(const Writer& en, const sead::TaskCreateArgEntry& e) {
     en.u32(0, objectAddr(e.parentHeap));
     en.u32(4, e.size);
@@ -286,10 +290,10 @@ void writeArgWords(const Writer& a, const sead::TaskCreateArg& g, uint32_t resul
     a.u32(0x58, uint32_t(g.heapIndex));
     a.u32(0x5C, blockAddr(g.parent));
     a.u32(0x60, wordOf(g.parameter));
-    a.u32(0x64, g.m64);
+    a.u32(0x64, blockAddr(g.fader));
     a.u32(0x68, g.m68);
     a.u32(0x6C, resultAddr);
-    a.u32(0x70, g.linked ? 1 : 0);
+    a.u32(0x70, g.linked ? g.linked->objectAddress3ds : 0);
 }
 
 // A task's first 0x6C bytes (sead::TaskBase, 0x00109868): its name's text at `nameAddr`.
@@ -518,7 +522,7 @@ BlockImage::Writer writeSeadTask(BlockImage& img, const sead::Task& t, uint32_t 
     };
     writeTaskBase(img, w, t, vtable, nameAddr);
     w.u8(0x6C, t.state);
-    w.u32(0x70, t.m70);
+    w.u32(0x70, blockAddr(t.m70));
     // The create argument: 0x0049FA78 sets all but the bytes a word or an entry leaves over.
     const Writer a = w.sub(0x74);
     a.u8(0, t.createArg.m00);
@@ -531,17 +535,17 @@ BlockImage::Writer writeSeadTask(BlockImage& img, const sead::Task& t, uint32_t 
     a.u32(0x74, uint32_t(t.createArg.m74));
     a.u8(0x78, t.createArg.m78);
     a.u32(0x7C, t.createArg.callback ? 1 : 0);
-    w.u32(0xF4, t.mF4);
+    w.u32(0xF4, blockAddr(t.mF4));
     // The delegate holder (+0xF8) and its delegate (+0x11C).
     const Writer h = w.sub(0xF8);
     writeDisposer(h, t.holder, 0x006F54FC);
-    h.u32(0x10, t.holder.m10);
-    h.u32(0x14, t.holder.m14);
+    h.u32(0x10, 0);   // in no request's event
+    h.u32(0x14, 0);
     h.u32(0x18, me + 0xF8);
-    h.u32(0x1C, t.holder.m1C);
+    h.u32(0x1C, t.holder.node.list ? 1 : 0);
     h.u32(0x20, me + 0x11C);
     writeDelegate(h.sub(0x24), &t.holder.delegate, 0x006F7C08);
-    h.u8(0x38, t.holder.m38);
+    h.u8(0x38, t.holder.connected);
     writeNode(w.sub(0x134), t.prepareNode, nameOf(t.prepareNode.name), 0, &t.prepareDelegate);
     writeNode(w.sub(0x184), t.calcNode, nameOf(t.calcNode.name), 0, &t.calcDelegate);
     w.u32(0x1D4, t.m1D4);
@@ -752,11 +756,15 @@ void writeTask(BlockImage& img, const sead::AudioTask& t) {
     }
 }
 
-BlockImage::Writer writeTask(BlockImage& img, const sead::ControllerMgr& t) {
+BlockImage::Writer writeSceneTask(BlockImage& img, const sead::Task48D088& t, uint32_t vtable, uint32_t nameAddr) {
     const Writer w = img.block(&t);
-    const uint32_t me = w.address();
-    writeTaskBase(img, w, t, 0x006F5360, 0x0048D46C);
-    writeSceneNode(w.sub(0x6C), t.node, 0x0048D46C, 0x006F7800, me, 0x58);
+    writeTaskBase(img, w, t, vtable, nameAddr);
+    writeSceneNode(w.sub(0x6C), t.node, nameAddr, 0x006F7800, w.address(), 0x58);
+    return w;
+}
+
+BlockImage::Writer writeTask(BlockImage& img, const sead::ControllerMgr& t) {
+    const Writer w = writeSceneTask(img, t, 0x006F5360, 0x0048D46C);
     w.u8(0xBC, t.isInstance);
     return w;
 }

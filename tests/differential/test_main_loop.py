@@ -74,8 +74,8 @@ ROOT_HEAPS = 'there is always a root heap (the run has two)'
 EVERY_HEAP = ('the start-up\'s only request is main\'s, which asks for a heap in each root heap: no word of the made '
               'task\'s array is null below the root heaps\' count')
 ONE_REQUEST = 'main\'s request, the only one, always has its result word (the manager\'s +0x94)'
-HOLDERS = ('no holder ever waits on a request in the start-up (the requests\' linked objects stop at 0x0049DD80); '
-           'ours stops at 0x0049D304')
+HOLDERS = ('main\'s request, the only one here, has no slot listening (the first one to is the first scene\'s): '
+           'startup_fader_calc runs these')
 RECHECK = ('the flag tested again under the lock: only another thread could have cleared it since, and none touches '
            'a task\'s flags')
 CHILD_LOOP = ('a child that may die makes the loop ask the same child again, forever (the original reads no next '

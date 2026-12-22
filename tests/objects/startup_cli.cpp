@@ -2581,7 +2581,7 @@ int main() {
                 for (uint8_t c : {e.adjust, e.fromTop, e.none})
                     answer += "," + hex(c);
             }
-            for (uint32_t w : {uint32_t(a.heapIndex), uint32_t(a.parent ? 1 : 0), uint32_t(reinterpret_cast<uintptr_t>(a.parameter)), a.m64, uint32_t(a.m68),
+            for (uint32_t w : {uint32_t(a.heapIndex), uint32_t(a.parent ? 1 : 0), uint32_t(reinterpret_cast<uintptr_t>(a.parameter)), uint32_t(a.fader ? 1 : 0), uint32_t(a.m68),
                                uint32_t(a.result ? 1 : 0), uint32_t(a.linked ? 1 : 0)})
                 answer += "," + hex(w);
             answer += "," + hex(uint32_t(a.m74)) + "," + hex(a.m78) + "," + hex(a.callback ? 1 : 0) + "," + hex(made.runArg2.m00) +
@@ -2829,8 +2829,7 @@ int main() {
                 arg.m78 = uint8_t(getw("prio", 1));
                 arg.callback = getw("cb", 0) ? noteCallback : nullptr;
                 arg.result = getw("res", 0) ? &gResultTask : nullptr;
-                static const int kLinked = 0;
-                arg.linked = getw("lnk", 0) ? &kLinked : nullptr;
+                arg.linked = has("lnk") ? &static_cast<sead::Task*>(taskAt(getw("lnk", 0)))->holder : nullptr;   // task i's holder
                 for (int i = 0; i < 4; ++i)
                     madeArg.heaps[i] = heapOf(getw("h" + std::to_string(i), 0));
                 madeArg.heapIndex = int32_t(getw("ix", 0));

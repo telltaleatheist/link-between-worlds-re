@@ -11,12 +11,145 @@
 namespace sead {
 
 // 0x0048E140 inlines it: the IDisposer, the list head pointing at itself, the delegate.
-TaskDelegateHolder::TaskDelegateHolder(Task* task, uint32_t address3ds)
-    : IDisposer(address3ds), self18(this), delegate(task, &Task::holderFunction) {}
-
 void Task::prepareMethod() { albw::notPorted(0x0048DBB0); }
-void Task::calc() { albw::notPorted(0x0048DD08); }
-void Task::holderFunction() { albw::notPorted(0x0048D934); }
+
+namespace {
+
+TaskBase* parentOf(TaskBase* task) {
+    TreeNode* p = task->treeNode.parent;
+    return p ? static_cast<TTreeNode<TaskBase*>*>(p)->data : nullptr;
+}
+
+TaskBase* there(TaskBase* task, uint32_t at, const char* what) {
+    if (!task)
+        albw::originalFaults(at, what);
+    return task;
+}
+
+constexpr const char* kNoOld = "no task to fade from: it is read through null";
+constexpr const char* kNoNew = "no task to fade to: its vtable is read through null";
+
+}  // namespace
+
+// 0x0048DD08
+void Task::calc() {
+    switch (m1E9) {
+    case 3: {
+        if (m1D4 <= m1E0)
+            return;
+        onStep(1);
+        m1D4 = m1E0 + 1;
+        m1E9 = 0;
+        detachCalc();
+        detachDraw();
+        if (m70)
+            m70->m30 &= ~1u;
+        if (mF4)
+            mF4->m30 &= ~1u;
+        return;
+    }
+    case 2:
+        if (m1D4 <= m1DC)
+            return;
+        m1D4 = m1DC + 1;
+        if (!m1E8)
+            return;
+        if (state == 1)
+            there(mF4, 0x0048E06C, kNoNew)->onFade({4});
+        onStep(0);
+        m1E9 = 3;
+        return;
+    case 1:
+        break;
+    default:
+        return;
+    }
+    if (m1D4 <= m1D8)
+        return;
+    m1D4 = m1D8 + 1;
+    CriticalSection& lock = taskMgr->cs;
+    if (!lock.tryLock())   // 0x003CD8E0
+        return;
+    onStep(3);
+    m1E9 = 2;
+    switch (state) {
+    case 1:   // the old task killed before the new one is asked for
+        taskMgr->cs.lock();
+        taskMgr->killTask(there(m70, 0x0049D790, kNoOld));
+        m70 = nullptr;
+        taskMgr->addCreateRequest(createArg, &holder);
+        taskMgr->cs.unlock();
+        break;
+    case 2:   // both are there: the old one paused, the new one let run
+        there(m70, 0x0048DF60, kNoOld)->pauseCalc(true);
+        m70->pauseDraw(true);
+        there(mF4, 0x0048DF88, kNoNew)->pauseCalc(false);
+        mF4->pauseDraw(false);
+        m70->onFade({1});
+        mF4->onFade({2});
+        m1E8 = 1;
+        break;
+    case 3:
+        there(m70, 0x0048DFF8, kNoOld)->pauseCalc(true);
+        m70->pauseDraw(true);
+        break;
+    case 4: {   // back to the task the old one was made under
+        TaskBase* back = parentOf(there(m70, 0x0048DE50, kNoOld));
+        taskMgr->killTask(m70);
+        if (mF4) {
+            while (mF4 != back) {
+                there(back, 0x0049D790, "the task to go back to is not above the old one: null is killed");
+                // The original reads the parent of the task it has just killed, whose links the kill clears; a kill
+                // that does nothing (state 7 already) leaves them.
+                TaskBase* above = back->m60 == 7 ? parentOf(back) : nullptr;
+                taskMgr->killTask(back);
+                back = above;
+            }
+        }
+        there(back, 0x0048DEB4, "the old task has no parent: its vtable is read through null")->pauseCalc(false);
+        back->pauseDraw(false);
+        back->onFade({0});
+        m1E8 = 1;
+        break;
+    }
+    default:
+        break;
+    }
+    lock.unlock();
+}
+
+// 0x0048D934
+void Task::taskMade(TaskBase* task) {
+    mF4 = task;
+    task->m30 |= 1;
+    if (state == 0 || state == 1 || state == 3)
+        m1E8 = 1;
+}
+
+// 0x0048D9D0. The original looks at the state again to kill the old task, as the calc does; it has just set it to 0.
+bool Task::request(const TaskCreateArg& arg) {
+    CriticalSection& lock = taskMgr->cs;
+    lock.lock();
+    if (m1E9 != 0) {
+        lock.unlock();
+        return false;
+    }
+    state = 0;
+    createArg = arg;
+    lock.lock();
+    const bool asked = taskMgr->addCreateRequest(createArg, &holder);
+    lock.unlock();
+    if (asked) {
+        m70 = nullptr;
+        m1D4 = m1D8;
+        m1E9 = 2;
+        m1E8 = 0;
+        m1E4 = 1.0f;
+        attach();
+    }
+    lock.unlock();
+    return asked;
+}
 // 0x0048E0B0
 void Task::pauseCalc(bool pause) { prepareNode.setPauseFlag(pause ? 1 : 0); }
 
@@ -54,6 +187,12 @@ namespace {
 TaskBase::TaskBase(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds, const void* parameter)
     : IDisposer(address3ds), name(name_), m2C(parameter), made(arg), taskMgr(mgr) {
     treeNode.data = this;
+}
+
+// 0x0049F8C4
+void TaskBase::attach() {
+    attachCalc();
+    attachDraw();
 }
 
 void TaskBase::pauseCalc(bool) { pureVirtual("+0x10"); }
@@ -132,7 +271,7 @@ TaskBase::~TaskBase() {
 // makes them; each gets the task's lock-free state (no lock), then the methods and the pause flag below.
 Task::Task(const MakeArg& arg, TaskMgr* mgr, const char* name_, uint32_t address3ds, const void* parameter)
     : TaskBase(arg, mgr, name_, address3ds, parameter),
-      holder(this, address3ds + 0xF8),
+      holder(address3ds + 0xF8, this, &Task::taskMade),
       prepareNode(nullptr, address3ds + 0x134),
       calcNode(nullptr, address3ds + 0x184) {
     prepareNode.name = SafeString(name_);

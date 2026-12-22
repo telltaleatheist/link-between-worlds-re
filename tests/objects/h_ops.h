@@ -18,6 +18,9 @@
 #include "game/common/fader_set.h"
 #include "game/common/fader_tasks.h"
 #include "game/common/object_0070a500.h"
+#include "game/common/scene_tasks.h"
+#include "game/app/engine_singleton.h"
+#include "game/app/main_singletons.h"
 #include "game/graphics/model_instance.h"
 #include "game/graphics/render_cameras.h"
 #include "game/graphics/render_singleton.h"
@@ -225,7 +228,7 @@ inline void faderSet(BlockImage& img, const albw::FaderSet& s) {
 }
 
 // A handler of the loading fader's table (0x006A4AF4): none is virtual, so each is its address and 0.
-inline uint32_t loadingHandler(albw::StateMgr<albw::LoadingFader>::Func f) {
+inline uint32_t handlerAt(albw::StateMgr<albw::LoadingFader>::Func f) {
     using L = albw::LoadingFader;
     const struct {
         albw::StateMgr<L>::Func f;
@@ -243,7 +246,33 @@ inline uint32_t loadingHandler(albw::StateMgr<albw::LoadingFader>::Func f) {
     std::exit(2);
 }
 
-inline void loadingState(BlockImage& img, W w, const albw::StateMgr<albw::LoadingFader>& s) {
+// A handler of the first scene's table (0x006A48D0).
+inline uint32_t handlerAt(albw::StateMgr<albw::TaskFileFormatCheck>::Func f) {
+    using T = albw::TaskFileFormatCheck;
+    const struct {
+        albw::StateMgr<T>::Func f;
+        uint32_t at;
+    } k[] = {{&T::enterWait, 0x0037B080}, {&T::executeWait, 0x0037B2B8},
+             {&T::enterPreparing, 0x0037B224}, {&T::executePreparing, 0x0037B124},
+             {&T::enterPrepared, 0x0037B1F4}, {&T::executePrepared, 0x0037B0AC},
+             {&T::enterAsk, 0x0037AFC4}, {&T::executeAsk, 0x0037B254},
+             {&T::enterConfirm, 0x0037B1C0}, {&T::executeConfirm, 0x0037AF34},
+             {&T::enterDeleteStart, 0x0037B234}, {&T::executeDeleteStart, 0x0037B174},
+             {&T::enterDeleting, 0x0037B1F0}, {&T::executeDeleting, 0x0037B054},
+             {&T::enterDeleted, 0x0037B1E0}, {&T::executeDeleted, 0x0037AF94},
+             {&T::enterDeleteEnd, 0x0037B214}, {&T::executeDeleteEnd, 0x0037B0E8}};
+    if (!f)
+        return 0;
+    for (const auto& h : k)
+        if (h.f == f)
+            return h.at;
+    std::fprintf(stderr, "h_ops: a handler of the first scene with no address\n");
+    std::exit(2);
+}
+
+// A state machine with its names and tables, no exit handler in it.
+template <class T>
+void stateMachine(BlockImage& img, W w, const albw::StateMgr<T>& s) {
     w.u32(0, s.count);
     w.u8(4, uint8_t(s.current));
     w.u8(5, uint8_t(s.previous));
@@ -273,9 +302,9 @@ inline void loadingState(BlockImage& img, W w, const albw::StateMgr<albw::Loadin
     w.u32(0x18, t.address());
     w.u32(0x1C, t.address() + 8 * n);
     for (uint32_t i = 0; i < n; ++i) {
-        t.u32(8 * i, loadingHandler(s.enter[i]));
+        t.u32(8 * i, handlerAt(s.enter[i]));
         t.u32(8 * i + 4, 0);
-        t.u32(8 * (n + i), loadingHandler(s.execute[i]));
+        t.u32(8 * (n + i), handlerAt(s.execute[i]));
         t.u32(8 * (n + i) + 4, 0);
     }
     W x = img.at(a3(s.exit));
@@ -334,7 +363,7 @@ inline void faderTask(BlockImage& img, const sead::Task* task) {
     } else if (auto* t = dynamic_cast<const LoadingFader*>(task)) {
         W w = writeSeadTask(img, *t, 0x006E8994, 0x003AA90C);
         captureFader(img, w, *t);
-        loadingState(img, w.sub(0x210), t->state);
+        stateMachine(img, w.sub(0x210), t->state);
         gfx_image::renderStateAt(img, w.sub(0x234), t->renderState);
     } else if (auto* t = dynamic_cast<const LoadingFaderBattleOut*>(task)) {
         W w = writeSeadTask(img, *t, 0x006E9EC4, 0x003BC8D4);
@@ -371,7 +400,26 @@ inline std::string trees(sead::TaskMgr* tm) {
     return out;
 }
 
+// A fader with no method tree node of any kind, as a parent.
+class NodelessFader : public albw::FaderNone {
+public:
+    using FaderNone::FaderNone;
+    sead::MethodTreeNode* getMethodTreeNode(int32_t) override { return nullptr; }
+};
+// What a node's pause listener is told: the node and the flag.
+class PauseLog : public sead::PauseEventDelegate {
+public:
+    void invoke(sead::MethodTreeNode* n, uint32_t flag) override {
+        calls->push_back("P" + hx(n->objectAddress3ds) + ":" + hx(flag) + ":" + hx(n->pauseFlag));
+    }
+    std::vector<std::string>* calls = nullptr;
+};
+inline PauseLog gPauseLog;
+
+inline albw::TaskFileFormatCheck* gScene = nullptr;   // the task 'rscene' made last
 inline sead::Task* gFader = nullptr;   // the task 'rfmk' made last
+inline std::vector<sead::TaskRoot*> gRoots;   // the root tasks 'rroot' made, and the one worked on
+inline size_t gRootAt = 0;
 
 inline std::string floats(const float* f, int n) {
     std::string out;
@@ -482,6 +530,69 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, sead:
         blocks = print(image);
         return true;
     }
+    if (op == "rfexec") {   // the loading fader 'rfmk 4' made: its machine's per-frame handler of state i
+        auto* t = static_cast<albw::LoadingFader*>(gFader);
+        (t->*t->state.execute[x(0)])();
+        answer = hx(t->state.count) + "," + hx(uint8_t(t->state.current)) + "," + hx(uint8_t(t->state.previous)) + "," +
+                 hx(uint32_t(t->m1D8)) + "," + hx(t->m1E9);
+        return true;
+    }
+    if (op == "rsenter") {   // the last 'rscene' task's enter handler of state i
+        (gScene->*gScene->state.enter[x(0)])();
+        answer = hx(gScene->state.count) + "," + hx(uint8_t(gScene->state.current)) + "," + hx(gScene->mBC) + "," +
+                 hx(gScene->mBE);
+        return true;
+    }
+    if (op == "rscene") {   // the first scene's task by its factory, the task's heap in the make argument and current
+        sead::TaskBase::MakeArg make;
+        make.heaps[0] = heap;
+        sead::TaskFactoryArg arg{&make, tm, reinterpret_cast<const void*>(uintptr_t(0x1234))};
+        albw::TaskFileFormatCheck* made;
+        {
+            sead::ScopedCurrentHeapSetter current(heap);
+            made = static_cast<albw::TaskFileFormatCheck*>(albw::createTaskFileFormatCheck(&arg));
+        }
+        answer = hx(p3(made)) + "," + hx(albw::EngineSingleton::sInstance->m25) + "," +
+                 hx(albw::Singleton00712588::sInstance->m14[2]);
+        gScene = made;
+        BlockImage image;
+        if (made) {
+            W w = writeSceneTask(image, *made, 0x006E5B40, 0x0037B6B8);
+            w.u16(0xBC, made->mBC);
+            w.u16(0xBE, made->mBE);
+            stateMachine(image, w.sub(0xC0), made->state);
+        }
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rfirst") {   // 0x0014ADB4, the engine's task manager set first
+        albw::EngineSingleton* e = albw::EngineSingleton::sInstance;
+        e->m18 = tm;
+        e->startFirstScene();
+        const auto* f = static_cast<const sead::Task*>(albw::FaderSet::sInstance->tasks[0]);
+        const sead::TaskCreateRequestPool* p = tm->pool;
+        const sead::TaskCreateArg& a = f->createArg;
+        answer = hx(f->m1E9) + "," + hx(f->m1E8) + "," + hx(uint32_t(f->m1D4)) + "," + hx(f->state) + ";" + hx(a.m00) + "," +
+                 hx(a.factory == albw::createTaskFileFormatCheck) + "," + hx(a.fader == f) + "," +
+                 hx(a.linked == &e->listenerA) + ";" + hx(e->listenerA.connected) + "," + hx(uint32_t(p->requests.count));
+        for (const sead::ListNode* n = p->requests.front(); n != p->requests.end(); n = n->next) {
+            const auto* r = reinterpret_cast<const sead::TaskCreateRequest*>(reinterpret_cast<const char*>(n) -
+                                                                             offsetof(sead::TaskCreateRequest, node));
+            answer += "," + hx(uint32_t(r->event.slots.count)) + ":" + hx(uint32_t(r->arg.m00)) + ":" +
+                      hx(r->arg.factory == albw::createTaskFileFormatCheck);
+        }
+        return true;
+    }
+    if (op == "rbefore") {   // the manager's beforeCalc, and the task its first request has
+        tm->beforeCalc();
+        const auto* r = reinterpret_cast<const sead::TaskCreateRequest*>(
+            reinterpret_cast<const char*>(tm->pool->requests.front()) - offsetof(sead::TaskCreateRequest, node));
+        const auto* t = dynamic_cast<const albw::TaskFileFormatCheck*>(r->task);
+        answer = t ? hx(p3(t)) + "," + hx(t->m60) + "," + hx(t->m30) + "," + hx(uint8_t(t->state.current)) + "," +
+                         hx(albw::EngineSingleton::sInstance->m25)
+                   : "-";
+        return true;
+    }
     if (op == "rent") {   // the fader task 'rfmk' made entered as the task manager enters a task (0x0049F7D4)
         gFader->enterCommon();
         answer = hx(gFader->m1E9) + ";" + node(gFader->prepareNode) + ";" + node(gFader->calcNode) + ";" + trees(tm);
@@ -539,6 +650,77 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, sead:
     }
     if (op == "rt61") {   // the render task's +0x61
         task->m61 = uint8_t(x(0));
+        return true;
+    }
+    if (op == "rroot") {   // a root task made by the run's factory (0x00103C10) in the task's heap
+        sead::TaskBase::MakeArg make;
+        make.heaps[0] = heap;
+        sead::TaskFactoryArg arg{&make, tm, reinterpret_cast<const void*>(uintptr_t(0x1234))};
+        sead::ScopedCurrentHeapSetter current(heap);
+        auto* made = static_cast<sead::TaskRoot*>(albw::createTaskRoot(&arg));
+        answer = hx(p3(made));
+        gRoots.push_back(made);
+        gRootAt = gRoots.size() - 1;
+        BlockImage image;
+        if (made)
+            writeTask(image, *made);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rosel") {
+        gRootAt = x(0);
+        return true;
+    }
+    if (op == "ros") {   // the root task's slot at vtable offset s, with the argument a
+        const uint32_t slot = x(0), a = words.size() > 1 ? x(1) : 0;
+        sead::TaskRoot* const t = gRoots.at(gRootAt);
+        answer = "-";
+        switch (slot) {
+        case 0x10: t->pauseCalc(a != 0); break;
+        case 0x14: t->pauseDraw(a != 0); break;
+        case 0x3C: t->attachCalc(); break;
+        case 0x40: t->attachDraw(); break;
+        case 0x44: t->detachCalc(); break;
+        case 0x48: t->detachDraw(); break;
+        case 0x50: {
+            const sead::MethodTreeNode* n = t->getMethodTreeNode(int32_t(a));
+            answer = hx(n ? n->objectAddress3ds : 0);
+            break;
+        }
+        default: std::fprintf(stderr, "h_ops: no slot %x\n", slot); std::exit(2);
+        }
+        for (const sead::TaskRoot* r : gRoots)
+            answer += ";" + node(r->node0) + ";" + node(r->node1);
+        answer += ";" + trees(tm);
+        const auto* m = static_cast<const sead::MethodTreeMgr49546C*>(tm->framework->methodTreeMgr);
+        for (const sead::MethodTreeNode* n : {&m->topSysDraw, &m->topAppDraw, &m->topAppDrawFinal, &m->btmSysDraw,
+                                              &m->btmAppDraw, &m->btmAppDrawFinal})
+            answer += ";" + node(*n);
+        return true;
+    }
+    if (op == "ropar") {   // the root task under another, or under the render task ("r")
+        sead::TaskBase* above;
+        if (words.at(0) == "f") {
+            above = gFader;
+        } else if (words.at(0) == "n") {
+            sead::TaskBase::MakeArg make;
+            make.heaps[0] = heap;
+            const sead::TaskFactoryArg arg{&make, tm, nullptr};
+            void* block = sead::allocFromHeap(albw::FaderNone::k3dsSize, heap, 4, sizeof(NodelessFader));
+            above = new (block) NodelessFader(arg, sead::Heap::address3ds(block));
+        } else {
+            above = words.at(0) == "r" ? static_cast<sead::TaskBase*>(task) : gRoots.at(x(0));
+        }
+        above->treeNode.pushBackChild(&gRoots.at(gRootAt)->treeNode);
+        return true;
+    }
+    if (op == "ropd") {
+        for (sead::MethodTreeNode* n : {&gRoots.at(gRootAt)->node0, &gRoots.at(gRootAt)->node1})
+            n->pauseEventDelegate = &gPauseLog;
+        return true;
+    }
+    if (op == "ro61") {
+        gRoots.at(gRootAt)->m61 = uint8_t(x(0));
         return true;
     }
     if (op == "rbot") {   // the bottom screen's viewport (layer 9, in VRAM) made as the prepare makes it, at +0x1B4

@@ -491,7 +491,7 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             e->listenerB.~EngineListener();
             boot_image::listeners(image);
         } else {
-            e->listenerA.~EngineListener();
+            e->listenerA.~TaskSlot();
             image.at(boot_image::kListeners);   // never in the list: nothing written
         }
         image_used = true;
@@ -523,7 +523,7 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
         unsigned long v = 0;
         words >> std::hex >> v;
         if (albw::EngineSingleton* e = albw::EngineSingleton::sInstance)
-            e->listenerA.delegate.invoke(uint32_t(v));
+            e->listenerA.delegate.invoke(reinterpret_cast<sead::TaskBase*>(uintptr_t(v)));
     } else if (op == "brec") {   // the boot record i made (0x001E06D0) with the name that follows
         unsigned long i = 0;
         words >> std::hex >> i;

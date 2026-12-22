@@ -23,7 +23,7 @@ struct TaskCreateRequest {
     TaskCreateRequest* freeNext;   // +0x00: the next free one while it is in the pool
     TaskBase* task = nullptr;      // +0x00 as well, once the request's task is made (0x0049CEC8)
     TaskCreateArg arg;             // +0x04
-    ListImpl children;             // +0x88: requests that wait for this one
+    TaskEvent event;               // +0x84: its slots are told of the task once it runs
     ListNode node;                 // +0x94: its place in the pool's list of requests
 };
 
@@ -61,9 +61,11 @@ public:
     TaskMgr(const TaskMgr&) = delete;
     TaskMgr& operator=(const TaskMgr&) = delete;
 
-    // 0x0049DC40 as the constructor calls it (no parent request, no linked request): `arg` copied into a free request
-    // of the pool, which joins the list of requests. False when the pool is full.
-    bool addCreateRequest(const TaskCreateArg& arg);
+    // 0x0049DC40: `arg` copied into a free request of the pool, which joins the list of requests; `slot` and the
+    // argument's own slot (+0x70), when there are, connected to it. False when the pool is full.
+    bool addCreateRequest(const TaskCreateArg& arg, TaskEvent::Slot* slot = nullptr);
+    // 0x0049DBDC, under the lock: the request made by the argument's fader (0x0048D9D0) when it names one, else added.
+    bool requestTask(const TaskCreateArg& arg);
     // 0x0049E3C8, the Prepare Thread's delegate (each message): the first task of list 0 prepared in its own heap,
     // each of its root heaps its request asks for adjusted, the task moved to state 2; then the thread yields.
     void prepareThreadMain(Thread* thread, MessageQueue::Element message);

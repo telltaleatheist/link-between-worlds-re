@@ -51,6 +51,15 @@ void setUpNode(MethodTreeNode& node, IDelegate* method, const char* name) {
         node.name = SafeString(name);
 }
 
+// The node a task goes under, its parent's for `which`. The original gives a null one to 0x00490A18 or 0x00490AB8,
+// which read its lock at `at`.
+MethodTreeNode* nodeOf(TaskBase* parent, int32_t which, uint32_t at) {
+    MethodTreeNode* node = parent->getMethodTreeNode(which);
+    if (!node)
+        albw::originalFaults(at, "the parent task has no node of this kind: its lock is read through null");
+    return node;
+}
+
 }  // namespace
 
 // 0x0048D088
@@ -147,7 +156,7 @@ void Task4900D0::attachCalc() {
     if (m61 == 0)
         trees->attachMethod(0, &node0);   // 0x0049F9B0
     else if (parent)
-        parent->getMethodTreeNode(1)->attachChild(&node0);   // 0x00490A18
+        nodeOf(parent, 1, 0x00490A24)->attachChild(&node0);   // 0x00490A18
     else
         trees->attachMethod(1, &node0);
     lock.unlock();
@@ -192,14 +201,53 @@ Task105C7C::Task105C7C(const TaskFactoryArg& arg, const char* name_, uint32_t ad
     setUpNode(node1, &delegate1, name_);
 }
 
-void Task105C7C::pauseCalc(bool) { albw::notPorted(0x0049B968); }
-void Task105C7C::pauseDraw(bool) { albw::notPorted(0x0049B9D0); }
-void Task105C7C::attachCalc() { albw::notPorted(0x0049B800); }
-void Task105C7C::attachDraw() { albw::notPorted(0x0049B88C); }
-void Task105C7C::detachCalc() { albw::notPorted(0x0049B918); }
-void Task105C7C::detachDraw() { albw::notPorted(0x0049B920); }
+void Task105C7C::pauseCalc(bool pause) { node0.setPauseFlag(pause ? 1 : 0); }   // 0x0049B968
+void Task105C7C::pauseDraw(bool pause) { node1.setPauseFlag(pause ? 1 : 0); }   // 0x0049B9D0
 
-MethodTreeNode* Task105C7C::getMethodTreeNode(int32_t) { albw::notPorted(0x0049B928); }
+// 0x0049B800, under the method tree's lock.
+void Task105C7C::attachCalc() {
+    MethodTreeMgr* trees = taskMgr->framework->methodTreeMgr;   // 0x00580850
+    CriticalSection& lock = trees->cs;
+    lock.lock();
+    TaskBase* parent = treeNode.parent ? static_cast<TTreeNode<TaskBase*>*>(treeNode.parent)->data : nullptr;
+    if (m61 == 0)
+        trees->attachMethod(0, &node0);   // 0x0049F9B0
+    else if (parent)
+        nodeOf(parent, 1, 0x00490A24)->attachChild(&node0);   // 0x00490A18
+    else
+        trees->attachMethod(1, &node0);
+    lock.unlock();
+}
+
+// 0x0049B88C
+void Task105C7C::attachDraw() {
+    MethodTreeMgr* trees = taskMgr->framework->methodTreeMgr;
+    CriticalSection& lock = trees->cs;
+    lock.lock();
+    TaskBase* parent = treeNode.parent ? static_cast<TTreeNode<TaskBase*>*>(treeNode.parent)->data : nullptr;
+    if (m61 == 0)
+        trees->attachMethod(2, &node1);
+    else if (parent)
+        nodeOf(parent, 3, 0x00490AC4)->attachChildFirst(&node1);   // 0x00490AB8
+    else
+        trees->attachMethod(3, &node1);
+    lock.unlock();
+}
+
+void Task105C7C::detachCalc() { node0.detachAll(); }   // 0x0049B918
+void Task105C7C::detachDraw() { node1.detachAll(); }   // 0x0049B920
+
+// 0x0049B928
+MethodTreeNode* Task105C7C::getMethodTreeNode(int32_t which) {
+    switch (static_cast<uint32_t>(which)) {
+    case 0:
+    case 1: return &node0;
+    case 2:
+    case 3:
+    case 4: return &node1;
+    default: return nullptr;
+    }
+}
 
 TaskRoot::TaskRoot(const TaskFactoryArg& arg, uint32_t address3ds) : Task105C7C(arg, "TaskRoot", address3ds) {}
 
@@ -263,8 +311,8 @@ void TaskRoot::prepare() {
     adjustAllHeaps();
     m10C = 0;
 }
-void (*TaskRoot::sStartFirstScene)(albw::EngineSingleton*) = [](albw::EngineSingleton*) {
-    albw::notPorted(0x0014ADB4);
+void (*TaskRoot::sStartFirstScene)(albw::EngineSingleton*) = [](albw::EngineSingleton* engine) {
+    engine->startFirstScene();
 };
 
 // 0x004ECA20

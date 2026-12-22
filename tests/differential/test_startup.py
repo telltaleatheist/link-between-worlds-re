@@ -187,6 +187,7 @@ def make(c):
              (NORMAL, run + ['task 1', mk + ' par=1 prio=0', mk + ' par=1 prio=9']),
              (NORMAL, run + [T1]),
              (NORMAL, run + [T1 + ' cb=1 res=1 prio=3']),
+             (NORMAL, run + [T1 + ' lnk=0']), (NORMAL, run + [T1, T1 + ' lnk=1', T1 + ' lnk=1']),
              (NORMAL, run + [T1 + ' e0a=1 e0d=40']),
              (NORMAL, run + [T1 + ' e0a=1 e0d=1000000']),
              (NORMAL, run + [T2 + ' e1a=1 e1d=40']),
@@ -355,8 +356,7 @@ MAKE_NOCURRENT = ('a task made with no heap at its index is made in the current 
 MAKE_NULLTASK = 'a task that is not made stops at 0x0049D460 before these'
 MAKE_HANDLERS = 'the handler words at 0x00716650 and +4 are never set: kinds 1 and 3 make none'
 MAKE_DATA = 'literal words that end the function, not code'
-MAKE_LINKED = ('a task made with a linked object (+0x70) runs 0x0049D604 to 0x0049D744, not ported: ours stops there, and '
-               'nothing in the start-up makes one')
+MAKE_LINKED = ('the slot told of a task made at once: startup_fader_calc runs all of this part')
 MAKE_STREX = 'the exclusive store of a single game thread never fails: no retry'
 MAKE_WAIVE = (_w(MAKE_COUNT, (0x0049D500, 'held'), (0x0049D594, 'held'), (0x0049CF00, 'held'), (0x0049D7FC, 'failed'),
                  (0x0049D800, 'held'), (0x0049F860, 'failed'), (0x0049F864, 'held'), (0x0049F93C, 'failed'),
@@ -369,7 +369,10 @@ MAKE_WAIVE = (_w(MAKE_COUNT, (0x0049D500, 'held'), (0x0049D594, 'held'), (0x0049
               + _w(MAKE_NULLTASK, (0x0049D47C, 'failed'), (0x0049D480, 'held'))
               + _w(MAKE_HANDLERS, (0x0057D8B0, 'held'), (0x0057D8D0, 'failed'), (0x0057D8D4, 'run'), (0x0057D8D8, 'run'))
               + _w(MAKE_DATA, (0x0049D054, 'run'), (0x0049D058, 'run'), (0x0049D05C, 'run'))
-              + _w(MAKE_LINKED, (0x0049D600, 'failed'), *[(a, 'run') for a in range(0x0049D604, 0x0049D748, 4)])
+              + _w(MAKE_LINKED, (0x0049D630, 'failed'), (0x0049D640, 'held'), (0x0049D66C, 'held'), (0x0049D670, 'failed'),
+                   (0x0049D6C8, 'held'), (0x0049D710, 'held'), (0x0049D720, 'held'),
+                   *[(a, 'run') for start, end in ((0x0049D634, 0x0049D65C), (0x0049D674, 0x0049D688))
+                     for a in range(start, end, 4)])
               + _w(MAKE_STREX, (0x003CD77C, 'held')))
 
 
@@ -3385,7 +3388,6 @@ H_SLOT_WAIVE = (
        (0x0048FE7C, 'held'), (0x0048FE9C, 'held'), (0x0048FEB4, 'failed'), (0x0048FEB8, 'run'), (0x0048FEF8, 'held'),
        (0x0048FF18, 'held'), (0x0048FF30, 'failed'), (0x0048FF34, 'run')))
 H_SLOT_BASE = ['run', 'rtask 80000']
-H_SLOT_STOP = 'notported@490ab8'
 
 
 @test('startup_h_slots', sources=startup_run.SOURCES + ME)
@@ -3396,7 +3398,7 @@ def h_slots(c):
     the prepare node in the method tree's AppCalc and out again, the pauses, the node got for each kind); the render
     task's (the nodes' pauses, its calc node in the tree as kind 0, as 1, or under its parent's node, its draw nodes as
     7, 0x10 and 0xA, the node got for each kind, the screens of kinds 2 to 4 both ways); and the method tree's attach
-    for every kind, kinds 2 to 4 stopping at the push at the front (0x00490AB8, not ported) where a screen is named.
+    for every kind, kinds 2 to 4 for each screen (put at the front, 0x00490AB8).
     Each answer gives every node's links, lock and pause flag."""
     made = [1] + list(range(4, 15))   # factories 2 and 3 stop at their layouts (H2, G-b)
     cases = [(NORMAL, H_SLOT_BASE + ['rfmk %x' % i, 'rent']) for i in made]
@@ -3418,8 +3420,190 @@ def h_slots(c):
     cases.append((NORMAL, H_SLOT_BASE + attach + ['rmt 0 2', 'rmt 1 2', 'rmtat 2', 'rmtat 3', 'rmtat 4']))
     for kind in (2, 3, 4):
         for screen in (0, 1):
-            cases.append((NORMAL, H_SLOT_BASE + ['rmt %d %d' % (kind != 2, screen), 'rmtat %x' % kind], H_SLOT_STOP))
+            cases.append((NORMAL, H_SLOT_BASE + ['rmt %d %d' % (kind != 2, screen), 'rmtat %x' % kind]))
     startup_run.run(c, 'startup_h_slots', cases, waive=H_SLOT_WAIVE, functions=H_SLOT_FUNCTIONS)
+
+
+# The root task's base's slots (0x0049B800 to 0x0049BA34) and the method tree's push at the front they reach.
+ROOT_SLOT_FUNCTIONS = [(0x0049B800, 140), (0x0049B88C, 140), (0x0049B918, 8), (0x0049B920, 8), (0x0049B928, 56),
+                       (0x0049B968, 104), (0x0049B9D0, 104), (0x00490AB8, 160), (0x0049FC24, 64)]
+ROOT_SLOT_WAIVE = (
+    _w('the words of the jump table at 0x0049B92C: data, not code',
+       *[(pc, 'run') for pc in range(0x0049B938, 0x0049B948, 4)]) +
+    # Dead: the function itself rules them out.
+    _w('the node put in has been written through (0x00490ADC) before it is tested: never null',
+       (0x00490B34, 'failed'), (0x00490B38, 'held')))
+
+
+@test('startup_root_slots', sources=startup_run.SOURCES + ME)
+def root_slots(c):
+    """The root task's slots (docs/render-task.md, "The root task's slots") against the original after main, the run and
+    a task's heap (tests/objects/startup_render.py): its nodes in the method tree as kinds 0 and 2, as 1 and 3, or
+    under its parent's nodes (another root task's, the render task's) with the draw node first there, on either screen
+    and on none; nodes that carry a subtree of their own put in, so its lock is set over it; the pauses, the detaches
+    and the node got for each kind. Each answer gives every node's links, lock and pause flag."""
+    b = H_SLOT_BASE + ['rroot']
+    both = ['ros 3c', 'ros 40']
+    kinds = ['ros 50 %x' % k for k in list(range(8)) + [0xFFFFFFFF]]
+    cases = [(NORMAL, b + both + ['ros 10 1', 'ros 14 1', 'ros 10 0', 'ros 14 0'] + kinds + ['ros 44', 'ros 48', 'ros 44',
+                                  'ros 48'] + both),
+             (NORMAL, b + ['ro61 0'] + both)]
+    # Two and three on each screen: the last put in is the first child.
+    for screen in (0, 1, 2):
+        for flag in ('ro61 0', 'ro61 1'):
+            mt = ['rmt 0 %d' % screen, 'rmt 1 %d' % screen]
+            cases.append((NORMAL, b + mt + [flag] + both + ['rroot', flag] + both + ['rroot', flag] + both
+                          + ['rosel 1', 'ros 48', 'rosel 0'] + both))
+    # Under the render task (its nodes in the tree, and not), and under another root task.
+    cases.append((NORMAL, b + ['ropar r', 'rts 3c', 'rts 40'] + both))
+    cases.append((NORMAL, b + ['ropar r'] + both))
+    under = b + ['rroot', 'ropar 0'] + both
+    cases.append((NORMAL, under + ['rosel 0'] + both))   # the first one's node goes in with a child below it
+    cases.append((NORMAL, under + ['rroot', 'ropar 0'] + both + ['rroot', 'ropar 2'] + both + ['rosel 0'] + both
+                  + ['ros 44', 'ros 48']))   # with two children, the first of which has one of its own
+    cases.append((NORMAL, under + ['rroot', 'ropar 1'] + both + ['rosel 0'] + both + both))
+    # A parent with no node for the draw (a fader), and one with none at all.
+    cases.append((NORMAL, b + ['rfmk c', 'ropar f'] + both, 'fault@490ac4'))
+    cases.append((NORMAL, b + ['ropar n', 'ros 3c'], 'fault@490a24'))
+    # The nodes' pause listeners told, and told again of the flag they have.
+    cases.append((NORMAL, b + both + ['ropd'] + ['ros %s %d' % (s, v) for v in (1, 1, 0, 0) for s in ('10', '14')]))
+    startup_run.run(c, 'startup_root_slots', cases, waive=ROOT_SLOT_WAIVE, functions=ROOT_SLOT_FUNCTIONS)
+
+
+# A fader's calc and the task it asks for (sead's Task; src/game/sead/task.cpp, task_mgr.cpp).
+FADER_FUNCTIONS = [(0x0048DD08, 932), (0x0048D9D0, 224), (0x0048D934, 44), (0x0049DBDC, 100), (0x0049F8C4, 44),
+                   (0x0049DC40, 0x0049DE30 - 0x0049DC40),
+                   (0x0049D2FC, 0x0049D3B8 - 0x0049D2FC),   # the rest of 0x0049D1EC: startup_main_loop
+                   (0x0049D604, 0x0049D748 - 0x0049D604)]   # the rest of 0x0049D4A8: startup_make
+FADER_WAIVE = (   # dead: the function itself rules them out
+    _w('the state read again under the lock: the same 1 as just before', (0x0048DF1C, 'held')) +
+    _w('0x0048D9D0 has just set the state to 0, so its kill of the old task never runs',
+       (0x0048DA28, 'failed'), *[(pc, 'run') for pc in range(0x0048DA2C, 0x0048DA3C, 4)]) +
+    _w('with no free request the original has already faulted linking its node (0x0010F1E4)', (0x0049DCD8, 'held')))
+
+
+@test('startup_fader_calc', sources=startup_run.SOURCES + ME)
+def fader_calc(c):
+    """A fader's calc (0x0048DD08; docs/render-task.md, "A fader's calc") and what it asks for, against the original after
+    main, the run and a task's heap (tests/objects/startup_fade.py), on tasks of the game's plainest fader class: every
+    state it steps, one step before, at and after each limit, in each of the five ways it changes tasks, with and without
+    the tasks it changes between, those the original reads through null included; the request it makes (0x0048D9D0,
+    0x0049DBDC, 0x0049DC40) with room in the pool and none, with one slot, two and the same twice; and the manager's
+    beforeCalc telling a request's slots of its task (0x0049D1EC). Every call of the tasks' slots, in order, and every
+    word, node and request are compared."""
+    b = H_SLOT_BASE + ['fdrop']
+    far = 'ffffffff'
+    one, two, three = ['fk - -'], ['fk - -'] * 2, ['fk - -'] * 3
+    cases = []
+    # Idle, a state past the last, and each state around its limit (the steps are signed).
+    for state in ('0', '4', 'ff'):
+        cases.append((NORMAL, b + one + ['fs 0 0 40 1 2 3 1 ' + state, 'fc 0']))
+    for step in (0x1D, 0x1E, 0x1F, 0x80000000, 0xFFFFFFFF):
+        for how in (0, 5):
+            cases.append((NORMAL, b + one + ['fs 0 %x %x 1e 20 3e 0 1' % (how, step), 'fc 0']))
+        for there in (0, 1):
+            cases.append((NORMAL, b + two + ['fo 0 - 1', 'fs 0 0 %x 1c 1e 3e %x 2' % (step, there), 'fc 0']))
+        cases.append((NORMAL, b + one + ['fs 0 0 %x 2 4 1e 1 3' % step, 'fc 0']))
+    cases.append((NORMAL, b + one + ['fs 0 0 5 %s 3 4 0 1' % far, 'fc 0', 'fs 0 0 7fffffff 7ffffffe 3 4 0 1', 'fc 0']))
+    # The fade in over: the two tasks' flags, with each, both and none.
+    for old, new in (('-', '-'), ('1', '-'), ('-', '2'), ('1', '2')):
+        cases.append((NORMAL, b + three + ['ff 1 %s' % far, 'ff 2 7', 'fo 0 %s %s' % (old, new), 'fs 0 0 9 2 4 8 1 3', 'fc 0']))
+    # The fade in starting: the new task told in way 1 alone.
+    for how in range(6):
+        cases.append((NORMAL, b + two + ['fo 0 - 1', 'fs 0 %x 9 2 4 8 1 2' % how, 'fc 0']))
+    cases.append((NORMAL, b + one + ['fs 0 1 9 2 4 8 1 2', 'fc 0'], 'fault@48e06c'))
+    # The fade out over, in each way.
+    out = lambda how: 'fs 0 %x 9 2 4 8 0 1' % how
+    cases += [(NORMAL, b + three + ['fo 0 1 2', out(how), 'fc 0', 'fc 0']) for how in (0, 1, 2, 3, 5)]
+    cases.append((NORMAL, b + two + ['fk 1 -', 'fo 0 1 -', out(1), 'fc 0']))   # the old task with one below it
+    cases += [(NORMAL, b + one + [out(1), 'fc 0'], 'fault@49d790'), (NORMAL, b + one + [out(2), 'fc 0'], 'fault@48df60'),
+              (NORMAL, b + two + ['fo 0 1 -', out(2), 'fc 0'], 'fault@48df88'),
+              (NORMAL, b + one + [out(3), 'fc 0'], 'fault@48dff8'), (NORMAL, b + one + [out(4), 'fc 0'], 'fault@48de50')]
+    # Way 4, back to a task above the old one: with none named, the old one's parent, one named above that.
+    chain = b + ['fk - -', 'fk - -', 'fk 1 -', 'fk 2 -']
+    cases += [(NORMAL, chain + ['fo 0 3 -', out(4), 'fc 0']), (NORMAL, chain + ['fo 0 3 2', out(4), 'fc 0']),
+              (NORMAL, chain + ['f60 2 7', 'fo 0 3 1', out(4), 'fc 0']),
+              (NORMAL, chain + ['fo 0 3 1', out(4), 'fc 0'], 'fault@49d790'),
+              (NORMAL, chain + ['fo 0 1 3', out(4), 'fc 0'], 'fault@49d790'),
+              (NORMAL, chain + ['fo 0 1 -', out(4), 'fc 0'], 'fault@48deb4')]
+    # A task asked for by a fader, made, told and faded in to; then a second one the first is killed for.
+    ready = ['fb', 'fst 1 2', 'fb']
+    whole = b + one + ['fr 0 -'] + ready + ['fs 0 0 9 2 4 8 1 2', 'fc 0', 'fs 0 0 9 2 4 8 1 3', 'fc 0']
+    cases.append((NORMAL, whole))
+    cases.append((NORMAL, whole + ['fo 0 1 -', out(1), 'fc 0', 'fb', 'fst 2 2', 'fb', 'fc 0']))
+    cases.append((NORMAL, whole + ['fr 0 -']))
+    cases.append((NORMAL, b + one + ['fr 0 -', 'fr 0 -']))   # not idle
+    # The slots: none, another task's, the fader's own twice, one moved from a request to the next.
+    cases.append((NORMAL, b + two + ['fr - -', 'fb', 'fst 2 2', 'fb', 'fb']))
+    cases.append((NORMAL, b + two + ['fr - 1', 'fb', 'fst 2 2', 'fb']))
+    cases.append((NORMAL, b + two + ['fr 0 1', 'fb', 'fst 2 2', 'fb']))
+    cases.append((NORMAL, b + two + ['fr 0 0', 'fb', 'fst 2 2', 'fb']))
+    cases.append((NORMAL, b + two + ['fr - 1', 'fr - 1', 'fr 0 1', 'fr 1 -']))
+    # A task made at once with a slot: free, waiting on a request, and the fader's own.
+    cases.append((NORMAL, b + two + ['fk - 1', 'fr - 1', 'fk - 1', 'fb', 'fk 0 0']))
+    for how in (0, 1, 2, 3, 4):   # what the fader's own slot makes of the task told
+        cases.append((NORMAL, b + two + ['fs 0 %x 0 1 2 3 0 0' % how, 'fr - 0', 'fb', 'fst 2 2', 'fb']))
+    for n in (0x1F, 0x20, 0x21):
+        cases.append((NORMAL, b + one + ['fpool %x' % n, 'fr 0 -']))
+        cases.append((NORMAL, b + one + ['fpool %x' % n, 'fr - -']))
+    # Made up: the lock another thread's; a slot with no handler; a slot whose flag and list disagree, before it is put
+    # in and as it is told; a pool with no free request below its count.
+    cases.append((NORMAL, b + three + ['fo 0 1 2', out(2), 'fcl 0', 'fc 0']))
+    told = ['fb', 'fst 2 2', 'fb', 'fb']
+    cases += [(NORMAL, b + two + ['fhand 1 %d' % how, 'fr - 1'] + told) for how in (0, 1, 2)]
+    cases += [(NORMAL, b + two + ['fhand 1 %d' % how, 'fk - 1']) for how in (0, 1, 2)]
+    for again in ('fr - 1', 'fr 1 -', 'fk - 1'):
+        cases.append((NORMAL, b + two + ['fslot 1 1 0', again]))
+        cases.append((NORMAL, b + two + ['fr - 1', 'fslot 1 0 1', again]))
+    cases.append((NORMAL, b + two + ['fempty', 'fr - -'], 'fault@10f1e4'))
+    startup_run.run(c, 'startup_fader_calc', cases, waive=FADER_WAIVE, functions=FADER_FUNCTIONS)
+
+
+FADER_SET_FUNCTIONS = [(0x0014A354, 128), (0x0048E128, 24), (0x0048E118, 16), (0x0025D85C, 16), (0x0034B510, 16),
+                       (0x003AA148, 40), (0x003AEF6C, 16), (0x003BC09C, 16), (0x003BC604, 16), (0x003C2178, 12),
+                       (0x003AA100, 4)]
+FADER_SET_WAIVE = ()
+
+
+@test('startup_fader_set', sources=startup_run.SOURCES + ME)
+def fader_set(c):
+    """A fader of the set made ready (0x0014A354), against the original after main, the run and a task's heap
+    (tests/objects/startup_fade.py): each of the 15 (FaderNone standing in for the three whose layouts are not ported),
+    with its class's steps, twice; with each of them busy in turn; with the set's list empty, not empty and below 0; and
+    the framework's +0x168 with bits set and none; and the loading fader's handler for its last state (0x003AA100)."""
+    b = H_SLOT_BASE + ['bsing 20000 1', 'rm1c 1', 'fset']
+    cases = [(NORMAL, b + ['fsgo %x 0' % i, 'fsgo %x fffffff8' % i]) for i in range(15)]
+    cases.append((NORMAL, b + [o for i in range(15) for o in ('fsbusy %x %x' % (i, 1 + i % 3), 'fsgo 5 0', 'fsbusy %x 0' % i)]))
+    cases.append((NORMAL, b + [o for n in ('1', '2', '0', 'ffffffff') for o in ('fslist ' + n, 'fsgo 6 10')]))
+    cases.append((NORMAL, b + ['fsnone 3', 'fsgo 0 0'], 'fault@14a36c'))
+    cases.append((NORMAL, H_SLOT_BASE + ['fset', 'fsgo 0 0'], 'fault@14a3b0'))   # no engine singleton
+    cases.append((NORMAL, H_SLOT_BASE + ['rfmk 4', 'rfexec 5']))   # the loading fader's one handler that is ported
+    startup_run.run(c, 'startup_fader_set', cases, waive=FADER_SET_WAIVE, functions=FADER_SET_FUNCTIONS)
+
+
+FIRST_FUNCTIONS = [(0x0014ADB4, 96), (0x00688458, 56), (0x0025D9E8, 20), (0x0037B310, 0x0037B6B8 - 0x0037B310),
+                   (0x0037B760, 0x0037B7FC - 0x0037B760), (0x0037B1F0, 4)]
+FIRST_WAIVE = (   # dead: the constructor itself sets the number of states, 9
+    _w('the constructor has just set 9 states: more than none, an odd count, more than one',
+       (0x0037B3D8, 'held'), (0x0037B3E4, 'held'), (0x0037B3FC, 'held'), (0x0037B438, 'held')))
+
+
+@test('startup_first_scene', sources=startup_run.SOURCES + ME)
+def first_scene(c):
+    """The first scene (docs/render-task.md, "The first scene") against the original after main, the run and a task's
+    heap: its task by its factory (0x00688458, 0x0037B310), every block, state table and name, in heaps with less and
+    less room and with no engine; and the scene asked for (0x0014ADB4) with a fader, with the set busy and with no
+    place in the pool, then its task made by the manager, to the stop at its prepare (0x0025D9A0)."""
+    b = H_SLOT_BASE + ['bsing 20000 1', 'rm1c 1']
+    cases = [(NORMAL, b + ['rscene', 'rscene', 'rsenter 6']), (NORMAL, H_SLOT_BASE + ['rscene'], 'fault@37b36c'),
+             # no room for the task, the state tables, the exit table, the names
+             (NORMAL, b + ['rfill 0', 'rscene']), (NORMAL, b + ['rfill 100', 'rscene'], 'fault@37b3b4'),
+             (NORMAL, b + ['rfill 1b0', 'rscene'], 'fault@37b3f0'), (NORMAL, b + ['rfill 200', 'rscene'], 'fault@10bee4')]
+    ask = b + ['fset', 'fdrop']
+    cases += [(NORMAL, ask + ['rfirst', 'rfirst', 'rbefore', 'lsleep 1'], 'notported@25d9a0'),
+              (NORMAL, ask + ['fsbusy 4 1', 'rfirst', 'rbefore']), (NORMAL, ask + ['fpool 20', 'rfirst'])]
+    startup_run.run(c, 'startup_first_scene', cases, waive=FIRST_WAIVE, functions=FIRST_FUNCTIONS)
+
 
 # The render task's enter and the render singleton's start (docs/render-task.md, "The render singleton's start"), with
 # the model builders the start's instances reach that had no test listing them.
@@ -3970,9 +4154,9 @@ ROOT_PREPARE_CASES = [
     # prepare, at the game UI's set-up (0x0012D18C, not ported).
     (ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1'], 'notported@12d18c'),
     # A test-only cut: 'rpskip' skips the call that makes TaskRender (0x004ECCAC) on both sides, so the rest of the
-    # prepare runs (the primitive renderer, adjustAllHeaps and +0x10C); the next calc stops at the root task's attach
-    # (0x0049B800), not ported.
-    (ROOT_PREPARE_BASE + ['rpskip', 'bcalc', 'bcalc', 'acalc', 'lsleep 1', 'bcalc'], 'notported@49b800'),
+    # prepare runs (the primitive renderer, adjustAllHeaps and +0x10C); the next calc enters the root task (its slots)
+    # and faults asking for the first scene (0x0014ADB4): no render task, so no fader set.
+    (ROOT_PREPARE_BASE + ['rpskip', 'bcalc', 'bcalc', 'acalc', 'lsleep 1', 'bcalc'], 'fault@14a368'),
 ]
 ROOT_GUARD = ('the guarded static of a type\'s runtime check, set on its first use: each of these is the first and only '
               'use in a run, and the guard\'s acquire always succeeds with one thread at it')
@@ -4029,7 +4213,7 @@ ENTER_WAIVE = (_w(ENTER_POOL, (0x00297764, 'held')) +
 @test('startup_root_enter', sources=startup_run.SOURCES + ME)
 def root_enter(c):
     """The root task's enter (0x004ECA20) after the run and the prepare (cut at TaskRender as startup_root_prepare
-    cuts it), its first call (0x0014ADB4, not ported) answered on both sides; and the sound system's actors set up
+    cuts it), its first call (0x0014ADB4, which needs the fader set) answered on both sides; and the sound system's actors set up
     alone (0x00296ACC, 0x00296AF0) after the sound and audio prepares: each sound object's 3D actor (0x00297750,
     0x0019A6C8, 0x00588078, 0x0049105C, 0x004085E8), set up once, the ring's actor and sound (0x0025BC5C) and the
     second machine's actor, players (0x00409F64, 0x00588258, 0x00409F74) and sounds; with no audio manager, and with

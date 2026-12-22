@@ -6,11 +6,15 @@
 
 #include "game/app/game_input.h"
 #include "game/app/game_threads.h"
+#include "game/app/main_singletons.h"
 #include "game/app/save_data.h"
 #include "game/common/mem_copy.h"
+#include "game/common/fader_set.h"
 #include "game/common/not_ported.h"
+#include "game/common/scene_tasks.h"
 #include "game/sead/heap.h"
 #include "game/sead/task.h"
+#include "game/sead/task_mgr.h"
 #include "game/sead/task_scene.h"
 #include "game/sdk/system_settings.h"
 
@@ -34,6 +38,17 @@ EngineSingleton* EngineSingleton::createInstance(sead::Heap* heap) {
         sInstance = engine;
     }
     return sInstance;
+}
+
+// 0x0014ADB4
+void EngineSingleton::startFirstScene() {
+    if (!FaderSet::sInstance)
+        originalFaults(0x0014A368, "no fader set: its first task is read through null");
+    sead::Task* fader = FaderSet::sInstance->start(0);
+    RunArg arg(2, createTaskFileFormatCheck);   // 0x001031B4
+    arg.linked = &listenerA;
+    arg.fader = fader;
+    m18->requestTask(arg);   // 0x0049DBDC
 }
 
 // What 0x0014A898 does once it has the instance: the listeners (members) are destroyed, then the instance forgotten.
@@ -84,8 +99,7 @@ void BootLocale::readSystemSettings() {
 // second is registered at the end (0x00048BD40), after a block of 0x10000 bytes is taken from the current heap.
 EngineSingleton::EngineSingleton(sead::Heap* disposerHeap, uint32_t address3ds)
     : sead::SingletonDisposer<EngineSingleton>(disposerHeap, address3ds),
-      listenerA(address3ds + 0x10B0,
-                sead::Delegate1<EngineSingleton, uint32_t>(this, &EngineSingleton::setM28)),
+      listenerA(address3ds + 0x10B0, this, &EngineSingleton::setM28),
       listenerB(address3ds + 0x10EC, sead::Delegate<EngineSingleton>(this, &EngineSingleton::nothing)) {
     block = sead::allocFromCurrentHeap(0x10000, 0x10000);
     // 0x0048BD40
@@ -138,8 +152,8 @@ void EngineSingleton::makeThreads(sead::TaskBase* rootTask_) {
 }
 
 // 0x0014A9B4, with 0x0049F76C: the task is given back and nothing reads it.
-void EngineSingleton::setM28(uint32_t value) {
-    m28 = value;
+void EngineSingleton::setM28(sead::TaskBase* made) {
+    m28 = made;
     sead::TaskBase* task = sead::TaskRender::sInstance;
     if (!task)
         originalFaults(0x0049F774, "no render task: its vtable is read");

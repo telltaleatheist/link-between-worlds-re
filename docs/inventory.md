@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4206 functions, 501.12 KB of 5704 KB (8.79%); 152 functions, 19.18 KB replaced; 5184.0 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4236 functions, 506.84 KB of 5704 KB (8.89%); 152 functions, 19.18 KB replaced; 5178.3 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -195,6 +195,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-272 | 48 | 7.94 |
 | ALBW-273 | 28 | 5.27 |
 | ALBW-274 | 17 | 3.82 |
+| ALBW-277 | 34 | 5.77 |
 | ALBW-280 | 20 | 3.96 |
 | ALBW-281 | 12 | 2.55 |
 | ALBW-286 | 69 | 11.30 |
@@ -209,7 +210,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-78 | 2 | 0.49 |
 | ALBW-79 | 1 | 0.41 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2224 | 33.01 |
+| ALBW-88 | 2220 | 32.95 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
 | ALBW-93 | 7 | 0.51 |
 | ALBW-98 | 16 | 0.71 |
@@ -224,11 +225,9 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00560AB8` | src/platform/system/streetpass_box.cpp | ported with 0x00560A68 but not run against the original by itself: not checked |
 | `006920B0` | src/platform/audio/seq_math.cpp game_f2u64 | non-error values run against the original (leaf_ptr_f2u64_values); the error path (a call out of the runtime for a negative, too large or NaN value) is not run, FIX (A) returns 0 there |
 | `003FA8AC` | src/game/engine/texcoord_math.cpp texcoord_update, texcoord_matrix | the three texture matrices for mappings 0, 2 and above 5, the whole routine run in Unicorn byte for byte on 600 blocks; the camera-dependent mappings 1, 3, 4 and 5 are not ported (refused, not guessed) |
-| `003AA100` | src/game/common/fader_tasks.cpp albw::LoadingFader::executeWipeOpen | whole (the original's is bx lr), but no test runs ours: startup_h_tasks compares only which handler the state holds; upstream's matched copy (hid_empty.cpp) is run by upstream_player_3 |
 | `00100F68` | src/game/app/app_framework.cpp albw::runStartUp (main) | from its start to the framework's run (slot +0x10, called at 0x00101288, ALBW-116); the framework's slot +0x98 (0x00322CF4) skipped on both sides; the sound system's start (0x00103230) run on both, ALBW-125 (docs/native-objects.md, "The start-up") |
 | `00413F7C` | src/platform/audio/seq_math.cpp game_sound_voice (main send setter), game_main_send_value | the value only (game_main_send_value); the compare with the old value, the store at +0x44 and bit 3 of the halfword at +0x20 are in the test's lambda (tests/assets/leaf_cli.cpp), not in game code: they go with the sound porting; run by the original inside the 0x41A728 test, which reads back every store; the upstream as-is build excluded (hand_ported.tsv), ALBW-128 |
 | `004A12E0` | src/game/sead/framework.cpp sead::Framework105C64::run | the run up to its call of slot +0x2C (0x00496678), which is the next story's; the second argument set to several stack sizes and priorities |
-| `0049DC40` | src/game/sead/task_mgr.cpp sead::TaskMgr::addCreateRequest | only the path the constructor takes (no parent request, none linked from the argument); the other two are not ported and stop the program |
 | `00490A18` | src/game/sead/method_tree.cpp sead::MethodTreeNode::attachChild | only nodes with no children of their own are attached in the start-up, so the call of 0x0057EA74 (the lock set over a subtree) is ported (setCriticalSectionRecursively) but never run; every node attached has the manager's lock |
 | `0049FB60` | src/game/sead/method_tree.cpp sead::TreeNode::detachSubTree | only new nodes are detached in the start-up (no parent, no siblings), so the paths that unlink a node from a list are ported but not run |
 | `0049FBC4` | src/game/sead/method_tree.cpp sead::TreeNode::pushBackChild | no node gets a fourth child in the start-up: the walk to the last child goes round its loop at most once |
@@ -250,21 +249,18 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `004A0928` | src/game/sead/task_scene.cpp sead::AudioTask::~AudioTask | checked except with the name pointer null (a name that was not made), which no case reaches |
 | `0058FA5C` | src/game/sead/heap.cpp sead::freeBlock | checked with a block in a heap; null and a block no heap holds are not run |
 | `00493800` | src/game/sound/sound_effects.cpp albw::sound::makeEffect | kinds 0, 5, 6 and 7 or more (kind 0 goes where 7 and up go); kinds 1 to 4, the processor-side effects, stop as not ported: no call reaches them (its two calls, in 0x0025B1B4, ask for 5 and 6) |
-| `0049D4A8` | src/game/sead/task_mgr.cpp sead::TaskMgr::createTask | the linked group (0x0049D604 to 0x0049D744) stops: nothing in the start-up makes a linked task |
 | `0048D288` | src/game/sead/controller_mgr.cpp sead::ControllerMgr::prepare | the default path checked; the Parameter path (no caller gives one) is not run |
 | `0048BB48` | src/game/sead/resource_mgr.cpp sead::ResourceMgr::load | the branch with no buffer (its only caller 0x001E13F0 always gives one) is ported, not run |
 | `0068B45C` | src/game/sead/delegate.h sead::Delegate::invoke | delegates are native C++ (#865): invoke calls the member on the object, and does nothing without both; the null-object and null-method forms are not run, so the row is partial; which test reaches the other form: not checked (row added by the inventory audit, ALBW-158) |
 | `003AE744` | src/game/app/game_threads.cpp albw::BackgroundLoadThread::work | decompiled by hand from the machine code; against the original in Unicorn: the engine's prepare run on both sides after the input task, the root task and the singletons, every byte written compared, then the threads woken, resumed, told to quit and sent messages, compared again; a load request (0x003AE758 on) is not ported |
 | `0058FA08` | src/game/sead/heap.cpp sead::freeBlock | the twin of 0x0058FA5C (the same code); through the destructors, the stack and the queue buffer given back |
 | `0014BDE0` | src/game/sead/task_scene.cpp sead::TaskRender::prepare | up to the call after the camera-to-layout singletons: the render manager, the second singleton and its reset, the render singleton, the effect holder, its set-up and its start (JackAll.ptcl's set-up included), the asset singleton with the post-effect filter's set-up on the way, the light singleton with its two lights, then start-ups C to F (0x0050450C to 0x0012DF9C, ALBW-272's wiring), 0x0012D18C (a stop until G-b, ALBW-283), and start-up H1's tail (the singleton at 0x0070A500 and its set-up, the CaptureFader heap, the fader set and its tasks, whose first factory 0x006883B0 stops until H2, ALBW-286); only the stop is compared, in heaps with every amount of room |
-| `0049D1EC` | src/game/sead/task_mgr.cpp sead::TaskMgr::beforeCalc | missing: the holders waiting on a request (0x0049D304 to 0x0049D3A8), which nothing in the start-up adds; ours stops there. The frame's two words: FIX (A) |
 | `00490BD8` | src/game/sead/method_tree.cpp sead::MethodTreeNode::callRec | missing: never run in the test (nothing puts a child under the task manager's node; the trees' own nodes are called from the frame, not ported) |
 | `00114D80` | src/crt/arm_mathf.h albw_crt::mathf_detail::remainderBits | the C library's case table, for the remainder's word 0x3EFFFFED only (actions 5, 6 and 7); the paths for other words are not ported |
 | `005C1AE4` | src/game/common/game_tables.cpp fillRoomMusicNames | the music tables' null entries filled as it fills them; the four words from 0x00712230 are not (no ported code reads them) |
 | `004957A8` | src/game/sound/sound_parts.cpp Part10B64C::stop (inlined) | only its path for 0 (the value stored), the one 0x0048ED90 takes |
 | `0048CF74` | src/game/sead/task_scene.cpp sead::Task48D088::attachCalc | decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); only the path for +0x61 clear (sysCalc); a task asking for its own place stops at 0x0048CFA4 |
 | `0048D01C` | src/game/sead/task_scene.cpp sead::Task48D088::pauseCalc | decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); only unpausing; pausing stops at 0x0048D02C |
-| `00499EF4` | src/game/sead/method_tree.cpp sead::MethodTreeMgr49A188::attachMethod | decompiled by hand from the machine code; against the original in Unicorn after main, every kind; kinds 2 to 4 stop at the push at the front (0x00490AB8) when +0x390 or +0x391 names a screen |
 | `002C2D00` | src/game/graphics/model_instance.cpp albw::display::createModelInstance | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_model_instance: model files from the dump, some bytes changed for the edges); type 2 stops at its own code (0x002C1754) |
 | `00584CA8` | src/game/graphics/model_instance.cpp albw::display::ModelInstance::stateWord | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_model_instance: model files from the dump, some bytes changed for the edges); words 0 to 11 of a state (+0x24 to +0x50); past them stops |
 | `00660BA4` | src/game/common/state_mgr.h albw::StateMgr::changeState (the light's) | ported whole as the template; checked only from no state to state 0 with its enter handler: the exit call and the timeline (0x0010BEB4, not ported) are not reached |
@@ -272,6 +268,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0014A168` | src/game/common/fader_set.cpp albw::FaderSet::makeTasks | by hand from the disassembly, whole, but no test reaches it: the start-up stops before it, and the first task it makes (0x006883B0, H2) is a stop |
 | `003A0528` | src/game/common/fader_tasks.cpp albw::LoadingFaderLayout::LoadingFaderLayout | by hand from the disassembly; stops at the layout (0x0043BDF4, H2) or at 0x004B9958 (G-b) |
 | `003BCA74` | src/game/common/fader_tasks.cpp albw::TaskCircleWipeLayout::TaskCircleWipeLayout | by hand from the disassembly; stops at the layout (0x00462CB0, H2) or at 0x004B9958 (G-b) |
+| `00668E44` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only for LoadingFader into state 0, from no state and from 0 |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 152 functions (19.18 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

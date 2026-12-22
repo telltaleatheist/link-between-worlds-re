@@ -89,6 +89,17 @@ void TreeNode::pushBackChild(TreeNode* node) {
     node->parent = last->parent;
 }
 
+// 0x0049FC24
+void TreeNode::pushFrontChild(TreeNode* node) {
+    node->detachSubTree();
+    if (child) {
+        node->next = child;
+        child->prev = node;
+    }
+    child = node;
+    node->parent = this;
+}
+
 // 0x001096AC
 MethodTreeNode::MethodTreeNode(CriticalSection* cs_, uint32_t address3ds) : IDisposer(address3ds), cs(cs_) {
     treeNode.data = this;
@@ -124,21 +135,39 @@ void MethodTreeNode::unlock() {
         cs->unlock();
 }
 
+namespace {
+
+// What 0x00490A18 and 0x00490AB8 share: `node` out of its tree, with the lock `cs` over it and its subtree.
+void takeNode(MethodTreeNode* node, CriticalSection* cs) {
+    node->treeNode.detachSubTree();
+    node->cs = cs;
+    if (MethodTreeNode* first = dataOf(node->treeNode.child)) {
+        first->cs = cs;
+        if (MethodTreeNode* below = dataOf(first->treeNode.child))
+            setCriticalSectionRecursively(below, cs);
+        if (MethodTreeNode* beside = dataOf(first->treeNode.next))
+            setCriticalSectionRecursively(beside, cs);
+    }
+}
+
+}  // namespace
+
 // 0x00490A18. The lock is read again for the unlock: the one this node holds by then.
 void MethodTreeNode::attachChild(MethodTreeNode* node) {
     if (cs)
         cs->lock();
-    node->treeNode.detachSubTree();
-    node->cs = cs;
-    if (MethodTreeNode* first = dataOf(node->treeNode.child)) {
-        CriticalSection* shared = cs;
-        first->cs = shared;
-        if (MethodTreeNode* below = dataOf(first->treeNode.child))
-            setCriticalSectionRecursively(below, shared);
-        if (MethodTreeNode* beside = dataOf(first->treeNode.next))
-            setCriticalSectionRecursively(beside, shared);
-    }
-    treeNode.pushBackChild(node ? &node->treeNode : nullptr);
+    takeNode(node, cs);
+    treeNode.pushBackChild(&node->treeNode);
+    if (cs)
+        cs->unlock();
+}
+
+// 0x00490AB8
+void MethodTreeNode::attachChildFirst(MethodTreeNode* node) {
+    if (cs)
+        cs->lock();
+    takeNode(node, cs);
+    treeNode.pushFrontChild(&node->treeNode);
     if (cs)
         cs->unlock();
 }
@@ -149,13 +178,18 @@ void MethodTreeMgr49A188::attachMethod(int32_t kind, MethodTreeNode* node) {
     case 0: sysCalc.attachChild(node); return;   // 0x00499F2C
     case 1: appCalc.attachChild(node); return;   // 0x00499F38
     // 2 to 4 at the front of the screen's SysDraw, AppDraw or AppDrawFinal that +0x390 or +0x391 names, 0 the top and 1
-    // the bottom (0x00499F8C, 0x00499FB8, 0x00499FE4; the push at the front, 0x00490AB8, is not ported: no start-up
-    // task asks for these kinds)
+    // the bottom, any other none (0x00499F8C, 0x00499FB8, 0x00499FE4)
     case 2:
+        if (m390 <= 1)
+            (m390 == 0 ? topSysDraw : btmSysDraw).attachChildFirst(node);
+        return;
     case 3:
+        if (m391 <= 1)
+            (m391 == 0 ? topAppDraw : btmAppDraw).attachChildFirst(node);
+        return;
     case 4:
-        if ((kind == 2 ? m390 : m391) <= 1)
-            albw::notPorted(0x00490AB8);
+        if (m391 <= 1)
+            (m391 == 0 ? topAppDrawFinal : btmAppDrawFinal).attachChildFirst(node);
         return;
     case 5: topSysDraw.attachChild(node); return;        // 0x00499F44
     case 6: topAppDraw.attachChild(node); return;        // 0x00499F50

@@ -36,6 +36,8 @@ void setTestList(const sead::ListImpl* list, uint32_t address3ds);
 // The tasks the root task's factories make (src/game/sead/task_scene.h), and the words their destruction changes.
 void writeTask(BlockImage& image, const sead::AudioTask& task);
 void writeTask(BlockImage& image, const sead::TaskRender& task);
+// A scene task as far as its base's part (0xBC bytes); the writer, for the rest.
+BlockImage::Writer writeSceneTask(BlockImage& image, const sead::Task48D088& task, uint32_t vtable, uint32_t nameAddr);
 void writeTask(BlockImage& image, const sead::TaskRoot& task);
 // The input task's block as far as its calc task's part and instance byte (+0xBC); the writer, for the rest.
 BlockImage::Writer writeTask(BlockImage& image, const sead::ControllerMgr& task);

@@ -9,6 +9,7 @@
 
 namespace sead {
 class Heap;
+class Task;
 class TaskBase;
 class TaskMgr;
 }  // namespace sead
@@ -30,6 +31,10 @@ public:
     // `mgr`, each under `parent` and adjusted in every root heap. FIX (A): with no set the original stores the first
     // task through null.
     static void makeTasks(FaderSet* set, sead::TaskBase* parent, sead::TaskMgr* mgr);
+
+    // 0x0014A354: fader `i` ready for a fade (its slot +0x68), the framework's +0x168 with its three low bits set. Null
+    // when a fader of the set is not idle or the list has an entry; null for the 13th, FaderNone, too, once it is reset.
+    sead::Task* start(int32_t i);
 
     // Inlined in 0x0014A250, after the disposer.
     FaderSet(sead::Heap* disposerHeap, uint32_t address3ds);

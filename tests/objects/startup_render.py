@@ -162,6 +162,13 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
   'rfaders'          the fader set made with no heap (0x0014A250), the task's heap current: the blocks made, its words
   'rfmk i'           the fader set's factory i (the table at 0x00796774) given the task's heap: the task's address
                      and the blocks made
+  'rfexec i'         the loading fader 'rfmk 4' made: its machine's per-frame handler of state i, from its table
+  'rscene'           the first scene's task by its factory (0x00688458), as 'rfmk': its block, state tables and names,
+                     then the engine's +0x25 and the +0x16 of the singleton at 0x00712588
+  'rsenter i'        the last 'rscene' task's enter handler of state i, from its table
+  'rfirst'           the first scene asked for (0x0014ADB4), the engine's task manager set first: the first fader's state
+                     and its request, the engine's first listener and the pool's requests
+  'rbefore'          the manager's beforeCalc (0x0049D1E8): the first request's task, its states and the engine's +0x25
   'rent'             the task 'rfmk' made last entered as the task manager enters one (0x0049F7D4): its +0x1E9, its
                      two nodes, and the nodes it can join (the manager's +0x130, SysCalc, AppCalc and the three
                      AppDrawFinals), each node as its four links, its lock and its pause flag
@@ -173,6 +180,15 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
                      the nodes it can join, as 'rent'
   'rtpar'            the render task put last under the task 'rfmk' made last (0x0049FBC4)
   'rt61 v'           the render task's +0x61 set to v
+  'rroot'            a root task (the factory 0x00103C10) in the task's heap: its address and block; the one the next
+                     four work on
+  'rosel i'          root task i (in the order 'rroot' made them) the one worked on
+  'ros s a'          its slot at vtable offset s with the argument a (the node got for +0x50): every root task's two
+                     nodes, the nodes they can join as 'rent', and both screens' SysDraw, AppDraw and AppDrawFinal
+  'ropar i'          it put last under root task i, or under the render task when i is 'r' (0x0049FBC4), under the fader
+                     'rfmk' made last when 'f', or under a new fader that has no node of any kind when 'n'
+  'ropd'             both its nodes given a pause listener, whose calls are logged 'P<node>:<flag>:<the flag before>'
+  'ro61 v'           its +0x61 set to v
   'rbot'             the bottom screen's viewport made as the prepare makes it (0x0014BE68 to 0x0014BEA4) at the
                      render task's +0x1B4
   'rvpf w a b c d'   the render task's viewport w (0 the top's at +0x1B0, 1 the bottom's at +0x1B4) given the corners
@@ -195,15 +211,20 @@ import struct
 
 import arm_original
 import block_compare
+import startup_fade  # noqa: E402
 import startup_scene
 import startup_sound
 
-OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
+OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene', 'rsenter', 'rfexec', 'rfirst', 'rbefore', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rroot', 'rosel', 'ros', 'ropar', 'ropd', 'ro61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
        'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui',
-       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput')
+       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_fade.OPS
+# A test's own objects: a pause listener whose one slot is a function that only returns, and a vtable copied to change.
+PAUSE_LISTENER, OWN_VTABLE = arm_original.HEAP + 0x780, arm_original.HEAP + 0x800
+NOTHING, RETURN_NULL = 0x0025D910, 0x0010B3E4   # bx lr; mov r0, #0 then bx lr
+FIRST_SCENE, FIRST_FACTORY = 0x0014ADB4, 0x00688458
 SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
 TAIL, TAIL_END = 0x00133378, 0x001333EC
 CFG_INIT, CFG_READ, CFG_END = 0x0010140C, 0x00108630, 0x001024E0
@@ -332,14 +353,14 @@ STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0,
          0x0026F81C, 0x0026F550, 0x0026FCC0, 0x0026F67C, 0x0026F8A4, 0x0026F654,
          # start-up H1's calls into the layouts (H2, ALBW-276; G-b, ALBW-283): the layout task's factory, the circle
          # wipe's and the loading fader's layouts, and the layouts given to the singleton at 0x0070B800
-         0x006883B0, 0x00462CB0, 0x0043BDF4, 0x004B9958,
-         0x00490AB8]   # the method tree's push at the front, for kinds 2 to 4 (method_tree.cpp)
+         0x006883B0, 0x00462CB0, 0x0043BDF4, 0x004B9958]
 LIGHT_HANDLERS = [0x0026F4D8, 0x0026F788, 0x0026F8D0]   # 'rlstate': executeSleep, enterLoop, enterFadeOut
 # Start-up H1: the singleton at 0x0070A500 (its maker and set-up), the light names' guard, the fader set and its table
 OBJ70A, MAKE_70A, SET_UP_70A, LIGHT_NAMES_GUARD = 0x0070A500, 0x004C8E10, 0x004C870C, 0x00709E18
 FADERS, MAKE_FADERS, FADER_TABLE = 0x00712450, 0x0014A250, 0x00796774
 # 'rent', 'rts': a task entered as the task manager enters it, and a tree node put last under another
 ENTER_COMMON, PUSH_BACK_CHILD = 0x0049F7D4, 0x0049FBC4
+MAKE_ROOT = 0x00103C10
 OPTIONS_INIT, FADER_TABLE_INIT = 0x0059A5F8, 0x005A7CEC
 LIGHT, MAKE_LIGHT, LIGHT_LOOP, LIGHT_NEXT = 0x0070BB18, 0x0016B550, 0x0016CD58, 0x0016CE10
 ID_GUARD, IDENTITY = 0x007270F4, 0x007AF2A4
@@ -363,6 +384,7 @@ PARAM = 0x1234
 
 class RenderOps:
     def __init__(self, orig, name, heap_mgr_ptr, device, device_size, roots, fault):
+        self.root_tasks, self.root = [], 0
         self.orig, self.name, self.hm, self.roots, self.fault = orig, name, heap_mgr_ptr, roots, fault
         self.device = (device, device_size)
         self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (SCRATCH, SCRATCH_SIZE)] +
@@ -372,6 +394,7 @@ class RenderOps:
                                               (OBJ898, 8), (VIEW + 0x118, 4)])
         self.hooks = []
         self.made_archive = 0   # the resource the last 'rcre' made
+        self.fade = startup_fade.FadeOps(self)
         self.reset()
 
     def reset(self):
@@ -382,6 +405,7 @@ class RenderOps:
         self.direct = None   # the stop an op calls itself, not stopped at
 
     def close(self):
+        self.fade.close()
         for h in self.hooks:
             self.orig.uc.hook_del(h)
         for a, v in getattr(self, 'patched', {}).items():
@@ -1242,6 +1266,44 @@ class RenderOps:
             o.bl = block_compare.blocks_line(o.o, self.watch, made)
             self.fader = got
             return '%x' % got, [], False
+        if kind == 'rfexec':
+            t = self.fader
+            o.call(o.u32(o.u32(t + 0x210 + 0x1C) + 8 * int(words[0], 16)), [t])
+            b = lambda at: o.o.read(t + at, 1)[0]
+            return '%x,%x,%x,%x,%x' % (o.u32(t + 0x210), b(0x214), b(0x215), o.u32(t + 0x1D8), b(0x1E9)), [], False
+        if kind == 'rscene':
+            o.o.write(startup_scene.MAKE, struct.pack('<6I', self.heap, 0, 0, 0, 0, 0))
+            o.o.write(startup_scene.CTX, struct.pack('<3I', startup_scene.MAKE, self._tm(), PARAM))
+            got, made = self._in_heap(lambda: o.call(FIRST_FACTORY, [startup_scene.CTX], budget=PREPARE_BUDGET))
+            o.bl = block_compare.blocks_line(o.o, self.watch, made)
+            self.scene = got
+            return '%x,%x,%x' % (got, o.o.read(o.u32(ENGINE) + 0x25, 1)[0], o.o.read(o.u32(0x00712588) + 0x16, 1)[0]), [], False
+        if kind == 'rsenter':
+            t = self.scene
+            o.call(o.u32(o.u32(t + 0xC0 + 0x18) + 8 * int(words[0], 16)), [t])
+            return '%x,%x,%x,%x' % ((o.u32(t + 0xC0), o.o.read(t + 0xC4, 1)[0]) + struct.unpack('<2H', o.o.read(t + 0xBC, 4))), [], False
+        if kind == 'rfirst':
+            e, tm = o.u32(ENGINE), self._tm()
+            o.put(e + 0x18, tm)
+            o.call(FIRST_SCENE, [e], budget=PREPARE_BUDGET)
+            f, pool = o.u32(o.u32(startup_fade.FADERS) + 0x10), o.u32(tm + 0x8C)
+            b = lambda at: o.o.read(at, 1)[0]
+            out = '%x,%x,%x,%x;%x,%x,%x,%x;%x,%x' % (
+                b(f + 0x1E9), b(f + 0x1E8), o.u32(f + 0x1D4), b(f + 0x6C), b(f + 0x74), o.u32(f + 0x78) == FIRST_FACTORY,
+                o.u32(f + 0x74 + 0x64) == f, o.u32(f + 0x74 + 0x70) == e + 0x10B0, b(e + 0x10B0 + 0x38), o.u32(pool + 8))
+            n = o.u32(pool + 4)
+            while n != pool:
+                r = n - 0x94
+                out += ',%x:%x:%x' % (o.u32(r + 0x90), b(r + 4), o.u32(r + 8) == FIRST_FACTORY)
+                n = o.u32(n + 4)
+            return out, [], False
+        if kind == 'rbefore':
+            o.call(startup_fade.BEFORE, [self._tm()], budget=PREPARE_BUDGET)
+            t = o.u32(o.u32(o.u32(self._tm() + 0x8C) + 4) - 0x94)
+            if not t or o.u32(t) != 0x006E5B40:
+                return '-', [], False
+            b = lambda at: o.o.read(at, 1)[0]
+            return '%x,%x,%x,%x,%x' % (t, b(t + 0x60), o.u32(t + 0x30), b(t + 0xC4), b(o.u32(ENGINE) + 0x25)), [], False
         if kind == 'rent':
             o.call(ENTER_COMMON, [self.fader])
             t = self.fader
@@ -1268,6 +1330,55 @@ class RenderOps:
             return '-', [], False
         if kind == 'rt61':
             o.o.write(self.task + 0x61, bytes([int(words[0], 16) & 0xFF]))
+            return '-', [], False
+        if kind in startup_fade.OPS:
+            return self.fade.op(kind, words), [], False
+        if kind == 'rroot':
+            o.o.write(startup_scene.MAKE, struct.pack('<6I', self.heap, 0, 0, 0, 0, 0))
+            o.o.write(startup_scene.CTX, struct.pack('<3I', startup_scene.MAKE, self._tm(), PARAM))
+            got, made = self._in_heap(lambda: o.call(MAKE_ROOT, [startup_scene.CTX]))
+            o.bl = block_compare.blocks_line(o.o, self.watch, made)
+            self.root_tasks.append(got)
+            self.root = len(self.root_tasks) - 1
+            return '%x' % got, [], False
+        if kind == 'rosel':
+            self.root = int(words[0], 16)
+            return '-', [], False
+        if kind == 'ros':
+            slot, a = int(words[0], 16), int(words[1], 16) if len(words) > 1 else 0
+            t = self.root_tasks[self.root]
+            got = o.call(o.u32(o.u32(t) + slot), [t, a])
+            mt = o.u32(o.u32(FRAMEWORK) + 0x20)
+            return ';'.join(['%x' % got if slot == 0x50 else '-'] +
+                            [self._node(r + at) for r in self.root_tasks for at in (0x6C, 0xBC)] + [self._trees()] +
+                            [self._node(mt + at) for at in (0x160, 0x1B0, 0x200, 0x2A0, 0x2F0, 0x340)]), [], False
+        if kind == 'ropar':
+            if words[0] == 'n':
+                o.o.write(startup_scene.MAKE, struct.pack('<6I', self.heap, 0, 0, 0, 0, 0))
+                o.o.write(startup_scene.CTX, struct.pack('<3I', startup_scene.MAKE, self._tm(), 0))
+                above = o.call(startup_fade.FACTORY_NONE, [startup_scene.CTX], budget=PREPARE_BUDGET)
+                o.o.write(OWN_VTABLE, bytes(o.o.read(o.u32(above), 0x80)))
+                o.put(OWN_VTABLE + 0x50, RETURN_NULL)
+                o.put(above, OWN_VTABLE)
+            else:
+                above = (self.task if words[0] == 'r' else self.fader if words[0] == 'f' else
+                         self.root_tasks[int(words[0], 16)])
+            o.call(PUSH_BACK_CHILD, [above + 0x10, self.root_tasks[self.root] + 0x10])
+            return '-', [], False
+        if kind == 'ropd':
+            from unicorn import UC_HOOK_CODE
+
+            def paused(uc, pc, size, user):
+                if o.reg(0) == PAUSE_LISTENER:
+                    o.calls.append('P%x:%x:%x' % (o.reg(1), o.reg(2), o.u32(o.reg(1) + 0x44)))
+            self.fade.hooks.append(o.uc.hook_add(UC_HOOK_CODE, paused, None, NOTHING, NOTHING))
+            o.put(PAUSE_LISTENER, PAUSE_LISTENER + 4)
+            o.put(PAUSE_LISTENER + 4, NOTHING)
+            for at in (0x6C, 0xBC):
+                o.put(self.root_tasks[self.root] + at + 0x48, PAUSE_LISTENER)
+            return '-', [], False
+        if kind == 'ro61':
+            o.o.write(self.root_tasks[self.root] + 0x61, bytes([int(words[0], 16) & 0xFF]))
             return '-', [], False
         if kind == 'rbot':   # the bottom screen's viewport as the prepare makes it (0x0014BE68 to 0x0014BEA4)
             def make():

@@ -22,6 +22,11 @@ public:
     void pauseDraw(bool) override {}   // +0x14: 0x0025D858
     void attachDraw() override {}      // +0x40: 0x0025D84C
     void detachDraw() override {}      // +0x48: 0x0025D850
+    // +0x68, before a fade: how many steps its fade out, its wait and its fade in take (0x0048E118 here).
+    virtual void reset() { setSteps(0x28, 2, 0x1E); }
+
+protected:
+    void setSteps(int32_t out, int32_t wait, int32_t in);   // 0x0048E128
 };
 
 // "TaskCircleWipe" (0x1EC bytes, vtable 0x006E5AC4; 0x0037AD48).
@@ -36,6 +41,7 @@ class FaderNone : public FaderTaskBase {
 public:
     static constexpr uint32_t k3dsSize = 0x1EC;
     FaderNone(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+    void reset() override { setSteps(1, 1, 1); }   // 0x0025D85C
 };
 
 // "BootLoadFader" (0x2D4 bytes, vtable 0x006E3194; 0x0034B60C): a default render state.
@@ -43,6 +49,7 @@ class BootLoadFader : public FaderTaskBase {
 public:
     static constexpr uint32_t k3dsSize = 0x2D4;
     BootLoadFader(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+    void reset() override { setSteps(0x1E, 0x50, 0x1E); }   // 0x0034B510
     display::RenderStateObject renderState;   // +0x1EC
 };
 
@@ -51,6 +58,7 @@ class SimpleFader : public FaderTaskBase {
 public:
     static constexpr uint32_t k3dsSize = 0x208;
     SimpleFader(const sead::TaskFactoryArg& arg, const char* name_, uint32_t address3ds);
+    void reset() override { setSteps(m1FC, m200, m204); }   // 0x003C2178
     float color[4] = {0.0f, 0.0f, 0.0f, 1.0f};   // +0x1EC: the alpha is the word at 0x006A8B40 (1.0)
     int32_t m1FC = 0x1E;                         // +0x1FC
     int32_t m200 = 2;                            // +0x200
@@ -88,6 +96,7 @@ public:
     };
     MosaicFader(const sead::TaskFactoryArg& arg, Kind kind_, uint32_t address3ds);
     void pauseCalc(bool) override {}   // +0x10: 0x003AF0E0, nothing
+    void reset() override { setSteps(0x1E, 5, 0x1E); }   // 0x003AEF6C
     Kind kind;
     MosaicCapture* capture = nullptr;   // +0x1EC
 };
@@ -98,6 +107,7 @@ class CaptureFader : public FaderTaskBase {
 public:
     static constexpr uint32_t k3dsSize = 0x210;
     CaptureFader(const sead::TaskFactoryArg& arg, const sead::SafeString& name_, uint32_t address3ds);
+    void reset() override { setSteps(0x1E, 2, 0x1E); }   // 0x003BC09C
     ScreenCapture* capture = nullptr;     // +0x1EC
     uint8_t m1F0 = 1, m1F1 = 0, m1F2 = 1; // +0x1F0: 1, 1, 1, then 1, 0, 1
     uint32_t m1F4 = 0, m1F8 = 0, m1FC = 0;
@@ -115,6 +125,7 @@ class LoadingFaderBattleOut : public CaptureFader {
 public:
     static constexpr uint32_t k3dsSize = 0x2FC;
     LoadingFaderBattleOut(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+    void reset() override { setSteps(0x50, 5, 0x50); }   // 0x003BC604
     display::RenderStateObject renderState;   // +0x210
     uint32_t m2F8 = 0;                        // +0x2F8
 };
@@ -125,6 +136,11 @@ public:
     static constexpr uint32_t k3dsSize = 0x320;
     enum State : int8_t { MatAnim, Wait, TopIn, InfoIn, Out, WipeOpen };
     LoadingFader(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+    // 0x003AA148
+    void reset() override {
+        setSteps(0xA, 2, 0x1E);
+        state.changeState(MatAnim);   // 0x00668E44
+    }
 
     // The states' handlers (the table at 0x006A4AF4): executeWipeOpen does nothing; each other stops the program.
     void executeMatAnim();   // 0x003AA098
@@ -148,6 +164,7 @@ class TaskCircleWipeLayout : public FaderTaskBase {
 public:
     static constexpr uint32_t k3dsSize = 0x1F0;
     TaskCircleWipeLayout(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+    void reset() override { setSteps(0x55, 2, 0xF); }   // 0x003BC9A4
     void* layout = nullptr;   // +0x1EC
 };
 
@@ -157,6 +174,7 @@ class LoadingFaderLayout : public FaderTaskBase {
 public:
     static constexpr uint32_t k3dsSize = 0x2D8;
     LoadingFaderLayout(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+    void reset() override { setSteps(0x28, 2, 0x1E); }   // 0x003A0454
     void* layout = nullptr;                   // +0x1EC
     display::RenderStateObject renderState;   // +0x1F0
 };

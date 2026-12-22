@@ -9,6 +9,13 @@
 
 namespace albw {
 
+// 0x0048E128
+void FaderTaskBase::setSteps(int32_t out, int32_t wait, int32_t in) {
+    m1D8 = out;
+    m1DC = out + wait;
+    m1E0 = out + wait + in;
+}
+
 namespace {
 
 sead::Task::MakeArg const& makeOf(const sead::TaskFactoryArg& a) { return *a.make; }

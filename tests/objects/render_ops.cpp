@@ -35,6 +35,7 @@
 #include "game/sead/task_mgr.h"
 #include "game/sead/task_scene.h"
 #include "e_ops.h"
+#include "fade_ops.h"
 #include "h_ops.h"
 #include "render_image.h"
 #include "tasks_image.h"
@@ -206,19 +207,21 @@ void wireBlocks(std::string& answer, std::string& blocks) {
 bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<std::string>& calls, std::string& answer,
               std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     gCalls = &calls;
+    h_ops::gPauseLog.calls = &calls;
     std::stringstream in(text);
     std::string op;
     in >> op;
-    if (op.size() < 2 || op[0] != 'r')
+    if (op.size() < 2 || (op[0] != 'r' && op[0] != 'f'))
         return false;
-    static const char* const kOps[] = {"rtask", "rprep", "rpwire", "rinst", "r70a", "rfaders", "rfmk", "rent", "rfs", "rts", "rmtat", "rtpar", "rt61", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
+    static const char* const kOps[] = {"rtask", "rprep", "rpwire", "rinst", "r70a", "rfaders", "rfmk", "rscene", "rsenter", "rfexec", "rfirst", "rbefore", "rent", "rfs", "rts", "rmtat", "rtpar", "rt61", "rroot", "rosel", "ros", "ropar", "ropd", "ro61", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
                                        "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui",
-                                       "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput"};
+                                       "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput",
+                                       "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "fsbusy", "fsnone", "fslist", "fsgo"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -234,6 +237,13 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         return true;
     if (h_ops::op(op, words, x, gHeap, tm, gTask, answer, blocks))
         return true;
+    if (op[0] == 'f') {
+        answer.clear();
+        fade_ops::op(op, words, gHeap, tm, calls, answer);
+        if (answer.empty())
+            answer = "-";
+        return true;
+    }
 
     if (op == "rtask") {
         sead::Heap* heap = sead::ExpHeap::create(x(0), "TestHeap", tm->heaps[0], 1, false);

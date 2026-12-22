@@ -545,8 +545,8 @@ The run's last call, slot +0x2C (0x00496678), calls slot +0x58 and then slot +0x
 - **beforeCalc** takes the manager's lock only if it is free (0x003CD8E0). The first request in the pool's list: with no
   task yet, its heaps and task are made (0x0049CEC8, 0x0049D3D8), each of its heaps below the root heaps' count named
   after the task, and the task moved to state 1, which wakes the Prepare Thread. Once the Prepare Thread has put it in
-  state 2, the task goes to state 4, the request's result word (main's: the manager's +0x94) gets it, the holders
-  waiting on the request are told (0x0049D304; none in the start-up: ours stops there), the request leaves the list
+  state 2, the task goes to state 4, the request's result word (main's: the manager's +0x94) gets it, the slots
+  listening to the request are told (0x0049D304; main's request has none, the first scene's does), the request leaves the list
   (0x0010F1F8, the count by hand), gets the vtable 0x006F550C at +0x84 again and goes back on the free list;
 - **afterCalc** calls the manager's own method tree node (+0x130: 0x00490B60, with no lock and the empty delegate), then,
   with the lock free, walks list 2 (+0x44, the running tasks): a task asked to die (+0x30 bits 2 and 4) in state 4 whose
@@ -638,8 +638,9 @@ The fields hold native values (the parent is a `TaskBase*`, the callback a funct
   manager's: it gives the argument a 6 MB heap and the sound system's list object (Links109758) as its parameter, which
   the AudioTask's prepare takes (corrected in ALBW-145; docs/sound.md, "The audio manager").
 
-Not ported: the linked group (0x0049D604 to 0x0049D744), which nothing in the start-up uses, and the resource manager's
-list walk (0x0049F6F4 with 0x0048BAF4 and 0x0048B7E4). The scene tasks' own slots (pause, prepare, enter, attach, detach)
+The argument's slot (+0x70) is told of the task last (0x0049D604 to 0x0049D744), through an event on the stack.
+
+Not ported: the resource manager's list walk (0x0049F6F4 with 0x0048BAF4 and 0x0048B7E4). The scene tasks' own slots (pause, prepare, enter, attach, detach)
 stop with their addresses until a story ports them.
 
 Tested by `startup_make` (tests/objects/startup_make.py): each function on its own and through `createTask`, a task's

@@ -105,7 +105,7 @@ class Make:
         prm = c.get('prm', '0')
         struct.pack_into('<I', b, 0x60, tasks[0] if prm == 'nf' else int(prm, 16))
         struct.pack_into('<I', b, 0x6C, RESULT if c.get('res') == '1' else 0)
-        struct.pack_into('<I', b, 0x70, ARG if c.get('lnk') == '1' else 0)
+        struct.pack_into('<I', b, 0x70, tasks[self.word(c, 'lnk')] + 0xF8 if 'lnk' in c else 0)
         struct.pack_into('<I', b, 0x74, 0xFFFFFFFF)
         b[0x78] = self.word(c, 'prio', '1')
         struct.pack_into('<I', b, 0x7C, self.cb if c.get('cb') == '1' else 0)

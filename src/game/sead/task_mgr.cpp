@@ -42,15 +42,14 @@ TaskMgr::TaskMgr(const InitializeArg& arg, uint32_t address3ds)
     makePrepareThreadAndFirstTask();
     createArg.m78 = 1;
     createArg.result = &m94;
-    createArg.m64 = 0;
+    createArg.fader = nullptr;
     cs.lock();
     addCreateRequest(createArg);
     cs.unlock();
 }
 
-// 0x0049DC40, the path the constructor takes: no parent request (the third argument), none linked from the argument
-// (+0x70 is 0).
-bool TaskMgr::addCreateRequest(const TaskCreateArg& arg) {
+// 0x0049DC40
+bool TaskMgr::addCreateRequest(const TaskCreateArg& arg, TaskEvent::Slot* slot) {
     cs.lock();
     TaskCreateRequestPool* p = pool;
     if (p->requests.count >= p->capacity) {
@@ -59,19 +58,29 @@ bool TaskMgr::addCreateRequest(const TaskCreateArg& arg) {
     }
     TaskCreateRequest* entry = p->freeHead;
     if (!entry)
-        albw::originalFaults(0x0049DCBC, "the pool is short of a free request though its count says otherwise");
+        albw::originalFaults(0x0010F1E4, "no free request though the count says there is one: its node is linked at 0x94");
     p->freeHead = entry->freeNext;
     entry->freeNext = nullptr;
     entry->task = nullptr;
     new (&entry->arg) TaskCreateArg();   // 0x0049FA78
-    new (&entry->children) ListImpl();
+    new (&entry->event) TaskEvent();
     new (&entry->node) ListNode();
     p->requests.pushBack(&entry->node);
     entry->arg = arg;
-    if (arg.linked != nullptr)
-        albw::notPorted(0x0049DD80);   // a request linked from the argument: not reached in the start-up
+    if (slot)
+        entry->event.connect(slot);
+    if (arg.linked)
+        entry->event.connect(arg.linked);
     cs.unlock();
     return true;
+}
+
+// 0x0049DBDC
+bool TaskMgr::requestTask(const TaskCreateArg& arg) {
+    cs.lock();
+    const bool asked = arg.fader ? arg.fader->request(arg) : addCreateRequest(arg);
+    cs.unlock();
+    return asked;
 }
 
 namespace {
@@ -303,8 +312,12 @@ TaskBase* TaskMgr::createTask(const TaskCreateArg& arg) {
             task->adjustHeap(i, arg.entries[i].adjustSize);
     changeTaskState(task, 2);
     changeTaskState(task, 4);
-    if (arg.linked)
-        albw::notPorted(0x0049D604);   // the linked group's machinery: nothing in the start-up makes a linked task
+    if (arg.linked) {   // an event of its own on the stack, for the argument's slot alone
+        TaskEvent event;
+        event.connect(arg.linked);
+        event.fire(task);
+        event.disconnectAll();
+    }
     if (arg.result)
         *arg.result = task;
     cs.unlock();
@@ -371,11 +384,9 @@ void TaskMgr::beforeCalc() {
             changeTaskState(task, 4);
             if (request->arg.result)
                 *request->arg.result = task;
-            // The holders waiting for the task (+0x88): each told of it, then let go (0x0049D304, 0x0049D364). Nothing
-            // in the start-up adds one (the requests' linked objects stop at 0x0049DD80).
-            if (request->children.front() != request->children.end())
-                albw::notPorted(0x0049D304);
+            request->event.fire(task);
             p->requests.erase(&request->node);   // 0x0010F1F8, then the count
+            request->event.disconnectAll();
             request->task = nullptr;   // the word at +0x00 is the free list's link from here (see TaskCreateRequest)
             request->freeNext = p->freeHead;
             p->freeHead = request;
