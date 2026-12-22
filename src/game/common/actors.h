@@ -15,6 +15,10 @@ namespace albw {
 namespace sound {
 class Entry109994;
 }
+namespace display {
+class ModelInstance;
+struct WorldPair;
+}
 
 // The two flags something waits on: each one's bank (Object0070C8E0::flagOf's) and id.
 struct FlagWaits {
@@ -58,10 +62,16 @@ public:
 
     // 0x00588BE4: its kind (its profile's number).
     uint32_t kind() const;
+    // The virtual +0x2C (0x00588C58, in 678 of the actors' vtables): the number a model instance of its takes for its
+    // material states (0x004CE804), of the lights of the room it is in (+0x56, else +0x54), or of no room with no
+    // +0x2D0. `instance` is not read.
+    virtual uint32_t lightsNumber(display::ModelInstance* instance);
 
     // +0x04: the record it was made from is copied here whole (0x004ED048); this is its first word.
     ActorProfile* recordProfile = nullptr;
     FlagWaits waits;                // +0x34 (the banks), +0x36 (the ids)
+    int16_t m54 = 0;                // +0x54: its room's number
+    int16_t m56 = 0;                // +0x56: another, taken before it unless below 0
     sead::Heap* heap = nullptr;     // +0x2C8: its own, with all it makes; destroyed after it
     uint32_t m2CC = 0;              // +0x2CC: its number: its place in the table (the upper 10 bits) and a serial
     ActorProfile* profile = nullptr;   // +0x2D0
@@ -138,6 +148,10 @@ struct Object00706E20 {
     Actor** findIf(Actor** from, const ActorPredicate& pred);
     // 0x005841A8: the first slot whose actor is of the kind; the end when none is.
     Actor** findKind(uint32_t kind);
+    // 0x0052FBA0 on +0x3DBBC: the actor with the id `id`; null for the id 0, when it is gone or passed over (+0x2D7).
+    Actor* actorOf(uint32_t id) const;
+    // 0x00584150: whether an instance that keeps `pair` is drawn: with no actor to it, or its actor's +0x2D6.
+    bool showsModelOf(const display::WorldPair* pair) const;
     // 0x004C4D6C: every actor that waits on flag `id` of the set `bank` told of its new value: a group (Actor006F6314)
     // looks through its own, another by the first of its two flags that is this one.
     void flagChanged(uint32_t id, uint32_t bank, uint32_t value);

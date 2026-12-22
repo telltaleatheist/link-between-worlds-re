@@ -13,6 +13,7 @@
 
 #include "bch_image.h"
 #include "block_image.h"
+#include "cull_ops.h"
 #include "instance_image.h"
 #include "prim_image.h"
 #include "game/app/resource_root.h"
@@ -619,10 +620,17 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
                                        "mword",
                                        "mworld", "mmode", "mslot", "mclaim", "mfree", "mflags", "mattflag", "mlist", "mdel", "mtake", "mnomesh", "mcount", "mtwin", "mbb18",
                                        "mbox", "mcull", "mlayer", "mgive", "ctex", "atex"};
+    static const char* const kCullOps[] = {"vflip", "vmade", "vview", "vslot", "vslotn", "vi", "vb", "vme", "vbits", "vst", "vco",   // cull_ops.h
+                                           "venv", "vsteps", "vactors", "vactor", "vpair", "vlink", "vmap", "vstage", "vroom",
+                                           "vlights", "vlset", "vskel", "vskelf", "vnone", "vdrawn", "vback", "vcull", "vpast", "vpick",
+                                           "vdraw", "vfade", "vstep", "vseen", "vput", "vmesh", "vact", "vlit", "vroomn", "vroomc"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
-    if (!known)
+    bool cull = false;
+    for (const char* k : kCullOps)
+        cull = cull || op == k;
+    if (!known && !cull)
         return false;
     std::vector<std::string> words;
     for (std::string w; in >> w;)
@@ -631,6 +639,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
     auto word = [&](size_t i) { return i < words.size() ? words[i] : std::string(); };
     ResourceRoot* root = ResourceRoot::sInstance;
     answer = "-";
+    if (cull)
+        return cull_ops::op(op, words, x, gInstance, answer);
     static std::string texts[3];   // the path, the archive name and a looked-for name
     if (op == "rq") {
         for (size_t j = 1; j < words.size(); ++j)
@@ -890,8 +900,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
     if (op == "mbb18") {   // the object at 0x0070BB18 as startup_resload.py's 'mbb18' says
         static albw::Object70BB18 object;
         static albw::Object70BB18PartF74 part;
-        static albw::Object70BB18PartF74Part14 part14;
-        part14.m04 = uint16_t(x(1));
+        static albw::Object70BB18Number part14;
+        part14.m04 = 0xABCD0000 | x(1);
         part.m14 = x(0) >= 3 ? &part14 : nullptr;
         object.mF74 = x(0) >= 2 ? &part : nullptr;
         albw::Object70BB18::sInstance = x(0) ? &object : nullptr;

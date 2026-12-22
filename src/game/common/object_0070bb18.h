@@ -21,10 +21,19 @@ struct LightList;
 }  // namespace display
 
 
+// What +0xF74's +0x08 and +0x14 point to, and an entry's of the array at +0x90: +0x04, a color set's number (of the 51 at
+// +0x284), which is the material states' number too.
+struct Object70BB18Number {
+    uint32_t m04 = 0;   // +0x04
+};
+
 // One of the eight objects the array at +0x90 holds (0x38 bytes).
 struct Object70BB18Entry {
     static constexpr uint32_t k3dsSize = 0x38;
     Object70BB18Entry* m00 = nullptr;   // +0x00: the next free slot, while the slot is free
+    int16_t m06 = 0;       // +0x06: the rooms it is for, by their +0x3FC
+    const Object70BB18Number* m08 = nullptr;   // +0x08: the number of its second lights
+    const Object70BB18Number* m14 = nullptr;   // +0x14: and of its first
     void* m20 = nullptr;   // +0x20: Link's StageIn gives each of these and +0x24 Link's place (0x003879AC)
     void* m24 = nullptr;   // +0x24
 };
@@ -57,19 +66,9 @@ struct LightBlockPair {
     uint8_t m34 = 0, m35 = 0;                      // +0x34
 };
 
-// What +0xF74's +0x14 points to: +0x04, the number 0x00522DDC answers.
-struct Object70BB18PartF74Part14 {
-    uint16_t m04 = 0;   // +0x04
-};
-
-// What its +0x08 points to: +0x04, the number 0x00522E00 answers.
-struct Object70BB18PartF74Part08 {
-    uint32_t m04 = 0;   // +0x04
-};
-
 struct Object70BB18PartF74 {
-    Object70BB18PartF74Part08* m08 = nullptr;   // +0x08
-    Object70BB18PartF74Part14* m14 = nullptr;   // +0x14
+    Object70BB18Number* m08 = nullptr;   // +0x08
+    Object70BB18Number* m14 = nullptr;   // +0x14
 };
 
 // The singleton's members past its disposer (+0x00, LightSingleton's): the tests' stand-ins are made as these alone.
@@ -87,9 +86,14 @@ struct Object70BB18 {
     // 0x00522DDC: +0xF74's +0x14's +0x04, or 3 when either is null. Type 2's model instances give it to
     // 0x004CE804 as their material states' number.
     uint32_t stateNumber() const;
+    // 0x00522C70 and 0x00522D28: the number for the room `room`, of the first entry (+0x90) for that room's kind (its
+    // +0x3FC, -1 for no room): of its +0x14, 3 with none; of its +0x08, 0 with none. With no entry for it stateNumber's
+    // and colorSetNumber's. The second takes the room Link is in when there is no such room.
+    static uint32_t firstNumberOf(const Object70BB18* lights, int32_t room);
+    static uint32_t secondNumberOf(const Object70BB18* lights, int32_t room);
 
     // 0x00522E00: the color set in use (of the 51 at +0x284): +0xF74's +0x08's +0x04, or 0 when either is null.
-    uint32_t colorSetNumber() const;
+    static uint32_t colorSetNumber(const Object70BB18* lights);
 
     // 0x0016AAAC, from the render singleton's calc: with a scene running and the lights on (+0xF74 set, +0xFA7 and
     // +0xFA8 clear), the lights stepped, each color set's row of the GPU's lights filled from its lists, the table's

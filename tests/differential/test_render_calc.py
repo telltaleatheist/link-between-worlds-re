@@ -1,15 +1,17 @@
 """The render task's calc (docs/render-task.md, "The calc") against the original in Unicorn: the faders' check and the
-cameras' step, each camera set, both eyes' matrices and the two culling volumes compared bit for bit, up to the lights."""
+cameras' step, each camera set, both eyes' matrices and the two views compared bit for bit, up to the lights."""
 import random
 import struct
 
 import startup_run
 import test_layout_anim as anim
+import test_model_cull as cull
 
 from check import test
+from test_bch_file import full
 from test_startup import H_ENTER_BASE, NORMAL, _w
 
-ME = ['tests/differential/test_render_calc.py', 'tests/differential/test_startup.py'] + anim.ME
+ME = ['tests/differential/test_render_calc.py', 'tests/differential/test_startup.py'] + anim.ME + cull.ME
 # The singleton at 0x0070A500 reads the effect system: made first, as startup_h_tasks does.
 EFFECTS = ['run', 'eheap 200000', 'ehold', 'emake 1 1']
 BASE = EFFECTS + H_ENTER_BASE[1:] + ['rm1c 1', 'fset', 'rstart', 'r70a']
@@ -220,7 +222,7 @@ DRAW_DEAD = (
 
 
 def at(x, y, z):
-    """The first set's camera, unturned, so that the point 30 in front of it is (x, y, z)."""
+    """The first set's camera, unturned, so that the point 30 behind it is (x, y, z)."""
     v = [1, 0, 0, -x, 0, 1, 0, -y, 0, 0, 1, 30.0 - z]
     return ['rcw 0 194 ' + FS(*v), 'rcw 0 2c8 1']
 
@@ -257,29 +259,31 @@ def halves():
 
 
 def pools():
-    """The instances: shown and hidden, taken down, with a shadow slot or none, each kind of shadow, seen and not."""
+    """The instances (the singletons' own three, and one of a game's model with culling trees): shown and hidden, taken down, with a shadow slot or none, each kind of shadow, seen and not."""
     ready = ['rcp h8c 1 1', 'rcp h1618 1 1', 'rcp h5ca8 1 1', 'rcp h7234 1 1']
-    ops = at(1.0, 2.0, 3.0) + ['rcvis 0 0', 'rcall 0', 'rcshow 0 1', 'rcshow 1 1', 'rcshow 2 1', 'rcshow 3 1', 'rcall 0']
+    # only the model with trees can have a slot of the first kind
+    inst = lambda slot, flags, solid=(1, 1, 1, 1): ['rcinst %d %s %x %s' % (k, slot, flags if k == 4 else flags & ~cull.SLOT, F(float(s)))
+                                                   for k, s in zip((0, 1, 2, 4), solid)]
+    # everything near 0, 0, 0 is about 30 before the camera
+    ops = inst(0, 0x4080003F) + at(1.0, 2.0, 60.0) + ['rcall 0'] + ['rcshow %d 1' % k for k in range(5)] + ['rcall 0']
     for shadow in ('0', '7', 'ffffffff'):
-        for flags in ('4000003f', '4200003f', '4400003f', '4600003f', '4200103f', '4400103f'):
-            ops += ['rcinst %d %s %s' % (k, shadow, flags) for k in range(3)]
-            for vis in ('ffffffff', '0', '55555555'):
-                ops += ['rcvis %s 0' % vis] + ready + ['rcall 0', far(), 'rcall 0', 'rcp h8c 1 0', 'rcp h5ca8 1 0', 'rcall 0']
+        for flags in (0x4000003E, 0x4200003F, 0x4400003E, 0x4600003F, 0x4200103E, 0x4400103F):
+            for solid in ((1, 1, 1, 1), (0, 0, 0, 0), (1, 0, 1, 1)):
+                ops += inst(shadow, flags, solid) + ready + ['rcall 0', far(), 'rcall 0', 'rcp h8c 1 0', 'rcp h5ca8 1 0', 'rcall 0']
     ops += ['rclist 0 0', 'rcall 0', 'rclist 1 0', 'rclist 2 0', 'rcall 0', 'rcp s1874 4 2', 'rcall 0', far(), 'rcall 0', 'rcp s1874 4 0', 'rcall 0', 'rcp s1874 4 200'] + ready + ['rcall 0', 'rcp s1874 4 1'] + ready + ['rcall 0', 'rcp s1874 4 200']
-    # the game paused, which the last argument of 0x004D033C says, in each of the three loops; the volume handed over
+    # the game paused, which leaves the instances' poses as they are, in each of the three loops; the volume handed over
     # from either half, which the calc asks for only with the camera still
-    ops += ['rcinst %d 3 4600003f' % k for k in range(3)] + ['rcvis ffffffff 0']
-    for paused in (1, 0):
-        ops += ['rcf 0 %x' % paused] + \
+    for paused, flags in ((1, 0x4600003E), (0, 0x4600003E), (1, 0x4000003E), (0, 0x4000003E)):
+        ops += inst(0, flags) + ['rcf 0 %x' % paused] + \
             ready + ['rcall 0', 'rcall 0', far(), 'rcall 0', 'rcp h8c 1 0', 'rcp h5ca8 1 0', 'rcall 0'] + ready + ['rcall 0']
     for half in (0, 1):
         for still in (0, 1):
             ops += ['rcp hb848 1 %x' % half, 'rcp hb904 1 %x' % still, 'rchand']
     # hidden, and taken down with their slot marked or not, from each place in the list
-    hide = [['rcshow 0 0'], ['rcshow 2 0', 'rcshow 1 0'], ['rcslot 0 0'], ['rcslot 1 1', 'rcshow 2 0'], ['rcshow 0 0', 'rcshow 1 0', 'rcshow 2 0', 'rcshow 3 0']]
+    hide = [['rcshow 0 0'], ['rcshow 2 0', 'rcshow 1 0'], ['rcslot 0 0'], ['rcslot 1 1', 'rcshow 2 0'], ['rcshow 0 0', 'rcshow 1 0', 'rcshow 2 0', 'rcshow 3 0', 'rcshow 4 0'], ['rcslot 4 1', 'rcshow 1 0']]
     for before in ([], ready, [far()], ['rcp h8c 1 0', 'rcp h5ca8 1 0']):
         for h in hide:
-            ops += h + before + ['rcall 0'] + ['rcinst %d 3 4200003f' % k for k in range(3)] + ['rcshow %d 1' % k for k in range(4)]
+            ops += h + before + ['rcall 0'] + inst(0, 0x4200003E) + ['rcshow %d 1' % k for k in range(5)]
     return ops
 
 
@@ -292,7 +296,7 @@ def lights():
     ops = ['rcf74 0 0', 'rcnum', 'rcf74 1 0', 'rcnum', 'rcf74 2 7', 'rcnum', 'rcf74 0 0']
     ops += at(1.0, 2.0, 3.0) + ['rcall 0', 'rcscene 1', 'rcall 1', 'rcp lfa8 1 0', 'rcall 1', 'rcp lfa7 1 0', 'rcall 1', 'rcf74 1 0', 'rcscene 0', 'rcall 1']
     ops += on + [color(0, 1, 0), 'rcrow 0 0', 'rcrow 0 7', 'rcrow 5 3', 'rcrow 32 1', 'rcall 1', 'rcp lf78 4 9', 'rcall 0']
-    ops += ['rcvis 0 ffffffff', 'rcall 1', 'rcvis 0 55555555', 'rcall 1', 'rcvis 0 2', 'rcall 1']
+    ops += ['rclit ffffffff', 'rcall 1', 'rclit 55555555', 'rcall 1', 'rclit 2', 'rcall 1']
     # the game paused: the lights not stepped; each light's byte; the entries
     ops += ['rcf 0 1', 'rcall 1', 'rcf 0 0', 'rcp k0 1 0', 'rcall 1', 'rcp k1 1 0', 'rcall 1', 'rcp k0 1 80', 'rcall 1', 'rcents 1', 'rcall 1', 'rcents 8', 'rcall 1', 'rcf 0 1', 'rcall 1', 'rcf 0 0', 'rcents ffffffff', 'rcall 1', 'rcents 0']
     # the sets: with a color of their own, of every kind of number; one with no light given; which lists mark their row
@@ -379,14 +383,41 @@ def animated():
         ['rfset Demo/Demo7.bch 0'] + SHOWN + ['rcplay 23', 'rcall 0', 'rcplay 30', 'rcall 0']
 
 
+def seen(slot):
+    """The last instance made, its slot of the kind `slot`, as the game's own camera goes by: in view, across each side and
+    out of it, then turned about it; each step once with the camera moved, which culls it at once, and once with the camera
+    still, which only places it."""
+    ready = ['rcp h8c 1 1', 'rcp h1618 1 1', 'rcp h5ca8 1 1', 'rcp h7234 1 1']
+    ops = ['rcshow 4 1', 'rcinst 4 0 %x 3f800000' % (slot | 0x3E)]
+    eye = lambda x, y, z: at(x, y, z + 30.0)   # the camera there, looking the way z falls; the model's place is 0, 0, 0
+    places = [eye(0, 0, z) for z in (30, 12, 5, 2, 0.5, -3)] + [eye(side * x, 0, 30) for x in range(16, 38, 2) for side in (1, -1)]
+    places += [eye(0, side * y, 30) for y in range(2, 23) for side in (1, -1)]
+    for near in (3, 6):   # close by, where the edges cut through the model
+        places += [eye(near * k, 0, near) for k in (-1, -0.7, -0.4, 0.4, 0.7, 1)] + [eye(0, near * k, near) for k in (-0.6, -0.4, -0.2, 0.2, 0.4, 0.6)]
+    r = random.Random(0x333)
+    for _ in range(12):
+        places.append(['rcw 0 194 ' + FS(*[v / 8 if i % 4 == 3 else v for i, v in enumerate(view(r))]), 'rcw 0 2c8 1'])
+    for place in places:
+        ops += place + ready + [far(), 'rcall 0', 'rcall 0']
+    return ops
+
+
+WATER, SAND = (['brec 2 ' + archive] + full(model, dev='a2') for archive, model in (
+    ('DungeonWater2.szs', cull.WATER_FILE), ('DungeonSand1.szs', cull.SAND_FILE)))
+# WaterFlowB1Ea's meshes with their trees, drawn once and twice (type 0), and by the sphere round it; Quicksand's, by its bones
+SEEN = [WATER + [cull.T1, 'rcon'] + pools() + CALM + seen(cull.SLOT), WATER + [cull.T0, 'rcon'] + seen(cull.SLOT) + seen(cull.SHADOW),
+        SAND + [cull.T1, 'rcon'] + seen(cull.SLOT)]
+
+
 @test('startup_calc_draw', sources=startup_run.SOURCES + ME)
 def calc_draw(c):
     """All that is drawn (0x001312BC past 0x001315B8): the camera's movement, the culling singleton given the space, the
-    instances shown, the lights' first view and their step (0x0016AAAC), the environments (0x00503F50) and the post-effect
+    instances shown and what the game's own camera sees of them, the lights' first view and their step (0x0016AAAC), the environments (0x00503F50) and the post-effect
     filters (0x002709CC), with the calls that have no port answered on both sides and noted with their arguments."""
     on = ['rcp lfa7 1 0', 'rcp lfa8 1 0', 'rcscene 1', 'rcf74 2 0']
     cases = [(NORMAL, DRAW_BASE + ['rcon'] + [o for part in parts for o in part + CALM], None)
-             for parts in ((moves(), halves(), pools(), lights()), (environments(), filters(), animated()))]
+             for parts in ((moves(), halves(), lights()), (environments(), filters(), animated()))]
+    cases += [(NORMAL, DRAW_BASE + ops, None) for ops in SEEN]
     cases += [(NORMAL, DRAW_BASE + ['rcon'] + ops, stop) for ops, stop in (
         (['rcgone 0', 'rcall 0'], 'fault@13204c'), (['rcgone 1', 'rcall 0'], 'fault@503f68'), (['rcgone 5', 'rcall 0'], 'fault@503fd0'),
         (['rcgone 2', 'rcall 0'], 'fault@2709d4'), (on + ['rcgone 4', 'rcall 1'], 'fault@16aba0'),

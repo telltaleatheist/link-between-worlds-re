@@ -170,6 +170,64 @@ void Holder2330F8::setSlotOwner(int half, ModelInstance* instance, int32_t slot)
     e.matrixWritten = true;
 }
 
+// 0x003A4060. FIX (A): as setSlotOwner.
+void Holder2330F8::setShadowSlotOwner(int half, ModelInstance* instance, int32_t slot) {
+    Half2334E0& h = halves[half];
+    Entry3A40D0& e = h.array2[h.count2 > uint32_t(slot) ? uint32_t(slot) : 0];
+    e.owner = instance;
+    e.used = 1;
+    const float* from = instance->matrix104;
+    if (instance->skinned) {
+        if (!instance->skeleton)
+            originalFaults(0x003A4090, "a skinned instance with no skeleton: read through null");
+        if (!instance->skeleton->inverses)
+            originalFaults(0x003A4094, "a skinned instance's skeleton with no inverses: read through null");
+        from = instance->skeleton->inverses[0];
+    }
+    std::memcpy(e.matrix, from, sizeof e.matrix);
+    e.matrixWritten = true;
+}
+
+// 0x002330A4
+void Holder2330F8::placeSlot(ModelInstance* instance, int32_t slot) {
+    const int half = mB904 ? 1 - mB848 : mB848;
+    if (halves[half].m7C && halves[half].m1608)
+        setSlotOwner(half, instance, slot);
+}
+
+// 0x002333F4
+void Holder2330F8::placeShadowSlot(ModelInstance* instance, int32_t slot) {
+    const int half = mB904 ? 1 - mB848 : mB848;
+    if (halves[half].m7C && halves[half].m1608)
+        setShadowSlotOwner(half, instance, slot);
+}
+
+// 0x002331F0
+void Holder2330F8::cullPlacedSlot(ModelInstance* instance, int32_t slot) {
+    setSlotOwner(mB848, instance, slot);
+    cullOwner(mB848, slot);
+}
+
+// 0x00233450
+void Holder2330F8::cullPlacedShadowSlot(ModelInstance* instance, int32_t slot) {
+    setShadowSlotOwner(mB848, instance, slot);
+    Half2334E0& h = halves[mB848];
+    Entry3A40D0& e = h.array2[h.count2 > uint32_t(slot) ? uint32_t(slot) : 0];
+    if (e.used && e.owner && !e.m36)
+        e.m35 = uint8_t(e.owner->inView(e.matrix, h.view2) ^ 1);
+}
+
+void Holder2330F8::cullOwner(int half, int32_t slot) {
+    Entry1B80C0& e = firstArrayEntry(halves[half], slot);
+    if (!e.m6C || !e.owner || e.m6D)
+        return;
+    e.lock.lock();
+    e.owner->cull(e.culling, e.matrix, halves[half].view);
+    for (int32_t i = 0; i < int32_t(e.visibleCount); ++i)
+        e.visible[i] = e.culling.runs[i].used == 0;
+    e.lock.unlock();
+}
+
 // 0x001B7F54. The view is the function's stack: its box and planes are left as they were, and neither is used.
 void Holder2330F8::cullSlot(int half, int32_t slot) {
     Entry1B80C0& e = firstArrayEntry(halves[half], slot);
@@ -179,25 +237,19 @@ void Holder2330F8::cullSlot(int half, int32_t slot) {
 }
 
 // 0x00232D34
-bool Holder2330F8::begin(const CullingVolume& space, uint8_t m78, uint8_t m79, bool still) {
+bool Holder2330F8::begin(const H3dCullView& space, bool still) {
     ++mB8C8;
-    volume = space;
-    mB8C4 = m78;
-    mB8C5 = m79;
+    view = space;
     mB904 = still;
     const auto give = [&](Half2334E0& half, bool locked) {
-        half.volume = space;
-        half.m78 = m78;
-        half.m79 = m79;
+        half.view = space;
         if (locked)
             lockA.lock();
         for (uint32_t i = 0; int32_t(i) < int32_t(half.count); ++i)
             half.array[i].owner = nullptr;
         if (locked)
             lockA.unlock();
-        half.volume2 = space;
-        half.m1604 = m78;
-        half.m1605 = m79;
+        half.view2 = space;
     };
     if (still) {
         lockB.lock();

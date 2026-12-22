@@ -18,6 +18,7 @@
 #include "game/graphics/holder_50450c.h"
 #include "game/graphics/light_ctrl.h"
 #include "game/graphics/render_singleton.h"
+#include "cull_ops.h"
 #include "h_ops.h"
 #include "platform/ctr/le_bytes.h"
 #include "sound_image.h"
@@ -32,7 +33,7 @@ using h_ops::floats;
 using h_ops::hx;
 
 inline std::string gLog;
-inline uint32_t gVisible = 0, gAdds = 0;
+inline uint32_t gAdds = 0;
 
 inline uint32_t a3(const void* p) { return p ? sound_image::a3(p) : 0; }
 inline uint32_t at(const ModelInstance* m) { return m ? a3(dynamic_cast<const void*>(m)) : 0; }
@@ -45,6 +46,7 @@ inline ModelInstance* instanceNamed(uint32_t which) {
     case 0: return s.surface;
     case 1: return s.stencilSphere;
     case 2: return s.stencilPlane;
+    case 4: return gInstance;
     default: return PostEffectHolder::sInstance ? filter().instance : nullptr;
     }
 }
@@ -55,10 +57,6 @@ inline EnvironmentSource* sources() {
 }
 
 inline void log(const std::string& line) { gLog += ";" + line; }
-
-inline std::string shadowLine(const char* name, Holder2330F8* h, ModelInstance* m, int32_t slot) {
-    return name + hx(h == Holder2330F8::sInstance) + "," + hx(at(m)) + "," + hx(uint32_t(slot));
-}
 
 inline void standIn() {
     CalcParts& p = gCalcParts;
@@ -78,19 +76,6 @@ inline void standIn() {
             hx(&b == &lights().buffers) + "," + floats(center, 3) + "," + floats(left, 4) + "," + floats(right, 4) + "," +
             hx(uint32_t(own)));
     };
-    p.updateInstance = [](ModelInstance* m, uint32_t frame) {
-        log("V" + hx(at(m)) + "," + hx(frame));
-        const bool on = gVisible & 1;
-        gVisible = gVisible >> 1 | gVisible << 31;
-        return on;
-    };
-    p.instanceMatrices = [](ModelInstance* m, const float* view, const float* inverse, int32_t whole) {
-        log("M" + hx(at(m)) + "," + floats(view, 12) + "," + floats(inverse, 12) + "," + hx(uint32_t(whole)));
-    };
-    p.shadowStillA = [](Holder2330F8* h, ModelInstance* m, int32_t slot) { log(shadowLine("S", h, m, slot)); };
-    p.shadowMovedA = [](Holder2330F8* h, ModelInstance* m, int32_t slot) { log(shadowLine("T", h, m, slot)); };
-    p.shadowStillB = [](Holder2330F8* h, ModelInstance* m, int32_t slot) { log(shadowLine("U", h, m, slot)); };
-    p.shadowMovedB = [](Holder2330F8* h, ModelInstance* m, int32_t slot) { log(shadowLine("W", h, m, slot)); };
     p.placeInstance = [](ModelInstance* m) {
         log("P" + hx(at(m)) + "," + floats(m->scale, 3) + "," + floats(m->matrix80, 12) + "," + hx(m->flags));
     };
@@ -207,7 +192,7 @@ inline std::string line() {
     RenderSingleton& s = *RenderSingleton::sInstance;
     std::string out = gLog;
     gLog.clear();
-    out += "/" + bytes({s.m28CC, s.m29E5, s.m2C18[3], s.culling->m8C}) + "," + floats(s.m29E8, 3) + "," + floats(&s.m29F4, 1);
+    out += "/" + bytes({s.m28CC, s.views[1].planeCount, s.m2C18[3], s.culling->m8C}) + "," + floats(s.m29E8, 3) + "," + floats(&s.m29F4, 1);
     // the pools
     const auto slotIndex = [&](const PoolSlot* p) { return p ? uint32_t(p - s.poolA.slots) : 0xFFFFFFFFu; };
     out += "/" + hx(uint32_t(s.poolA.array.ptrNum));
@@ -218,7 +203,7 @@ inline std::string line() {
     const PoolSlot* free = s.poolA.freeHead;
     for (int i = 0; i < 5; ++i, free = free->next)
         out += "," + hx(slotIndex(free));
-    for (uint32_t k = 0; k < 4; ++k)
+    for (uint32_t k = 0; k < 5; ++k)
         if (const ModelInstance* m = instanceNamed(k))
             out += "," + hx(slotIndex(m->poolSlot));
     out += "," + hx(uint32_t(s.poolB.array.ptrNum));
@@ -226,16 +211,27 @@ inline std::string line() {
         out += "," + hx(a3(s.poolB.array.ptrs[i]));
     // the culling singleton
     if (const Holder2330F8* h = Holder2330F8::sInstance) {
-        out += "/" + bytes({h->mB848, h->mB8C4, h->mB8C5, h->mB8C8, h->mB904}) + "," + floats(h->volume.least, 30);
+        out += "/" + bytes({h->mB848, h->view.hasBox, h->view.planeCount, h->mB8C8, h->mB904}) + "," + floats(h->view.box, 6) + "," +
+               floats(h->view.planes[0], 24);
         for (int k = 0; k < 2; ++k) {
             const Half2334E0& half = h->halves[k];
-            out += "/" + bytes({half.m78, half.m79, half.m7C, half.m7D, half.m1604, half.m1605, half.m1608, half.m1609, half.m5C18});
+            out += "/" + bytes({half.view.hasBox, half.view.planeCount, half.m7C, half.m7D, half.view2.hasBox, half.view2.planeCount,
+                                half.m1608, half.m1609, half.m5C18});
             for (uint32_t i = 0; i < half.count; ++i)
                 out += "," + hx(at(half.array[i].owner));
-            if (half.m79 == 0 || half.m5C18)
-                out += "," + floats(half.volume.least, 30) + "," + floats(half.volume2.least, 30);
+            if (half.view.planeCount == 0 || half.m5C18)
+                for (const H3dCullView* v : {&half.view, &half.view2})
+                    out += "," + floats(v->box, 6) + "," + floats(v->planes[0], 24);
         }
+        for (uint32_t k = 0; k < 5; ++k)
+            if (const ModelInstance* m = instanceNamed(k))
+                if (m->shadowSlot >= 0)
+                    out += "/" + cull_ops::holder(*m, uint32_t(m->shadowSlot));
     }
+    // the instances themselves, with the slot each has
+    for (uint32_t k = 0; k < 5; ++k)
+        if (const ModelInstance* m = instanceNamed(k))
+            out += "/" + cull_ops::state(*m);
     // the lights
     if (albw::Object70BB18::sInstance) {
         const LightSingleton& l = lights();
@@ -298,7 +294,7 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         return true;
     }
     if (op == "rcnum") {
-        answer = hx(lights().colorSetNumber());
+        answer = hx(albw::Object70BB18::colorSetNumber(&lights()));
         return true;
     }
     if (op == "rchand") {
@@ -306,9 +302,8 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         answer = line();
         return true;
     }
-    if (op == "rcvis") {
-        gVisible = x(0);
-        gAdds = x(1);
+    if (op == "rclit") {
+        gAdds = x(0);
         return true;
     }
     if (op == "rcp") {
@@ -324,6 +319,9 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         ModelInstance* const m = instanceNamed(x(0));
         m->shadowSlot = int32_t(x(1));
         m->flags = x(2);
+        m->m154 = f(3);
+        if (m->shadowSlot >= 0)
+            cull_ops::unset(uint32_t(m->shadowSlot));
         return true;
     }
     if (op == "rcslot") {   // an instance taken down: its slot names none
@@ -350,7 +348,7 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
     }
     if (op == "rcf74") {
         static albw::Object70BB18PartF74 part;
-        static albw::Object70BB18PartF74Part08 part08;
+        static albw::Object70BB18Number part08;
         part08.m04 = x(1);
         part.m08 = x(0) >= 2 ? &part08 : nullptr;
         lights().mF74 = x(0) ? &part : nullptr;

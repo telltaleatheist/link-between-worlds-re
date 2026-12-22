@@ -145,7 +145,7 @@ public:
     // is covered, the environments (0x00503F50) and the post-effect filters (0x002709CC).
     static void calc(RenderSingleton* self, bool covered);
     // Its code up to the lights: the engine singleton's +0x22 kept at +0x2C1D; the six camera sets' calcs, the second
-    // of each three first given the first's cameras unless bit 0 of +0x2C1F is set; then the two volumes. When
+    // of each three first given the first's cameras unless bit 0 of +0x2C1F is set; then the two views. When
     // `covered` is false and bit 1 of +0x2C1F clear, all that is drawn too: how far the camera moved, the instances
     // shown, and the lights' first view. Whether it did.
     static bool updateCameras(RenderSingleton* self, bool covered);
@@ -158,6 +158,9 @@ public:
     // 0x001300D4: a slot of the first pool taken for `instance` and listed in the pool's array; null when the array
     // is full. With no free slot left, null is listed and answered.
     PoolSlot* takeSlot(ModelInstance* instance);
+
+    // 0x0012F880: a mesh put last in the array at +0x1870, nothing when it is full; under the lock at +0x2BAC with `lock`.
+    static void addToDraw(RenderSingleton* rs, MeshDraw* mesh, int32_t lock);
 
     // A mesh put in one of the lists at +0x288C, under the lock at +0x2BAC, when it is in no list (its slot's node
     // unlinked), leaving the list its slot names first; or taken out of the list its slot names when its node is
@@ -188,7 +191,7 @@ public:
     uint32_t m4C = 0;                                            // +0x4C
     sead::ListImpl list50;                                       // +0x50
     SlotPool poolA;                                              // +0x5C
-    PointerPool poolB;                                           // +0x1870
+    PointerPool poolB;                                           // +0x1870: the meshes to draw (addToDraw)
     PointerPool poolC;                                           // +0x207C
     uint32_t m2888 = 0;                                          // +0x2888
     sead::ListImpl lists[5];                                     // +0x288C, 0xC apart
@@ -201,9 +204,7 @@ public:
     CameraSet* cameraSets[3] = {};                               // +0x28DC
     uint32_t m28E8 = 0;                                          // +0x28E8
     CullingThread* culling = nullptr;                            // +0x28EC
-    CullingVolume volumes[2];                                    // +0x28F0, +0x296C: 0x78 bytes each, then a byte pair
-    uint8_t m2968 = 0, m2969 = 0;                                // +0x2968
-    uint8_t m29E4 = 0, m29E5 = 0;                                // +0x29E4
+    H3dCullView views[2];                                        // +0x28F0, +0x296C
     float m29E8[3] = {0.0f, 0.0f, 0.0f};                         // +0x29E8: sead's Vector3f::zero (0x007A9260)
     float m29F4 = 2.0f;                                          // +0x29F4
     uint32_t m29F8 = 0, m29FC = 0;                               // +0x29F8

@@ -100,9 +100,9 @@ inline std::string setLine(uint32_t k) {
 
 inline std::string camerasLine() {
     const RenderSingleton& s = *RenderSingleton::sInstance;
-    std::string out = hx(s.m2C18[5]) + "," + hx(s.m2969) + "," + hx(s.m29E5);
-    for (const auto& v : s.volumes)
-        out += ";" + h_ops::floats(v.least, 3) + "," + h_ops::floats(v.most, 3) + "|" + h_ops::floats(v.planes[0], 24);
+    std::string out = hx(s.m2C18[5]) + "," + hx(s.views[0].planeCount) + "," + hx(s.views[1].planeCount);
+    for (const auto& v : s.views)
+        out += ";" + h_ops::floats(v.box, 6) + "|" + h_ops::floats(v.planes[0], 24);
     for (uint32_t k = 0; k < 6; ++k)
         out += ";" + setLine(k);
     return out;

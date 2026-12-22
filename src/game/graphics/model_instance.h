@@ -22,11 +22,13 @@ class Heap;
 namespace albw {
 
 struct ActorProfile;
+struct Object0070C8E0;
 
 namespace display {
 
 class BchModel;
 class BchResource;
+struct BchCulling;
 class MeshDraw;
 class ModelInstance;
 union PoolSlot;
@@ -53,12 +55,12 @@ struct ModelInstanceArg {
 
 // 0x0026F0F0 (0x14 bytes).
 struct ColorSlot {
-    uint8_t m00 = 0;       // +0x00
-    uint8_t m01 = 0xFF;    // +0x01
-    uint8_t m02 = 1;       // +0x02
-    uint32_t m04 = 0;      // +0x04
-    uint32_t m08 = 0;      // +0x08
-    float m0C = 1.0f;      // +0x0C
+    uint8_t m00 = 0;       // +0x00: the color it has or goes to, its place in the list
+    uint8_t m01 = 0xFF;    // +0x01: the one asked for, below 0 (signed) for none
+    uint8_t m02 = 1;       // +0x02: 1 once it is at the list's first color
+    uint32_t m04 = 0;      // +0x04: the steps taken
+    uint32_t m08 = 0;      // +0x08: the steps it takes
+    float m0C = 1.0f;      // +0x0C: one over them
     uint8_t color[4];      // +0x10: -1 by 0x0026F0F0, then set by 0x0026F124
 };
 
@@ -66,6 +68,11 @@ struct ColorSlot {
 struct ColorPair {
     static constexpr uint32_t k3dsSize = 0x28;
     ColorPair();
+    // 0x0026EEE0: each slot asked for another color (+0x01, below 0 for none) given it, sSteps steps to go there; with
+    // `force` it goes there in one. Then a step of each slot not there yet toward its color, the asset singleton's first
+    // or second list's (EnvColors), its alpha left. Whether any took one.
+    int32_t step(int32_t force);
+    static uint32_t sSteps;   // 0x0070BA28: 20 frames
     ColorSlot slots[2];   // +0x00, +0x14
 };
 
@@ -89,6 +96,16 @@ public:
     static constexpr uint32_t k3dsSize = 0xB0;
     MeshDraw(ModelInstance* instance, const H3dResource& file, BchRef mesh);   // 0x001712B4
 
+    // Slot +0x10 (0x005234B8): whether it is drawn in the pass `pass`: its instance's +0x168 has the pass's bit and it is
+    // in view (+0x9C), or, in the pass 7, its instance's bits show it.
+    virtual bool drawnIn(int32_t pass) const;
+    // Slot +0x14 (0x0017089C, empty): what follows update.
+    virtual void updated() {}
+    // 0x001710CC, each frame its instance is drawn: +0x9C set to whether it is shown and in view (its byte in the render
+    // holder's slot of an instance with one), its material's state's number put in its key when that changed, and the
+    // state's frame (+0x1C) turned; bit 8 of the state's flags set with bit 0 when it comes into view or with `force`.
+    void update(int32_t force);
+
     BchWordFrom materialWordFrom;        // ours: where the word at +0x80 was read
     ModelInstance* instance = nullptr;   // +0x8C
     BchRef mesh;                         // +0x90: the mesh's record (0x38 bytes)
@@ -96,8 +113,8 @@ public:
     BchRef material;                     // +0x94: the material's entry (0x2C bytes) in the mesh's model
     const H3dResource* materialFile = nullptr;   // ours: the file it is in
     UniformRecord* uniformRecord = nullptr;   // +0x98
-    uint8_t m9C = 0;                     // +0x9C
-    uint8_t m9D = 0;                     // +0x9D
+    uint8_t m9C = 0;                     // +0x9C: shown and in view (update)
+    uint8_t m9D = 0;                     // +0x9D: drawn whatever the pass 0 says (0x004D033C)
     int32_t index = 0;                   // +0xA0: the mesh's place in its model's list
     uint16_t mA4 = 0;                    // +0xA4: the parameters' command list's word (4 * +0x07) + 0x10, low half
     uint16_t mA6 = 0;                    // +0xA6: and the word at + 0x18
@@ -121,6 +138,8 @@ protected:
 class MeshDraw0First : public MeshDraw0 {
 public:
     MeshDraw0First(ModelInstance* instance, const H3dResource& file, BchRef mesh);
+    bool drawnIn(int32_t pass) const override;   // 0x00550954: not with depth writes off, nor when the instance is faded out
+    void updated() override;                     // 0x00330D80: the second's +0x9C the same
 };
 
 // vtable 0x006E18A0. Its constructor, inlined in 0x002C3B70, names the first (+0xAC) and takes the model's own depth
@@ -128,6 +147,7 @@ public:
 class MeshDraw0Second : public MeshDraw0 {
 public:
     MeshDraw0Second(ModelInstance* instance, const H3dResource& file, BchRef mesh, MeshDraw0First* first);
+    bool drawnIn(int32_t pass) const override;   // 0x005507F0: with depth writes off or the instance partly faded
 };
 
 // 0x003FA4B8: a buffer of floats over `count` of them at `p`, each set to 0.0.
@@ -159,8 +179,30 @@ public:
     // Slot +0x14 (0x004CE738): a mesh object for the mesh record at `mesh` of `file`, from the current heap; null with
     // no room.
     virtual MeshDraw* makeMesh(const H3dResource& file, BchRef mesh);
+    // Slot +0x18 (0x004CF514): how solid it is (+0x154, 1.0 all of it), whatever `layerAdd`.
+    virtual void setFade(int32_t layerAdd, float f);
     // Slot +0x1C (0x004CE0BC): the instance set up over the model, its states and skeleton (docs/bch.md).
     virtual void init(BchModel* model, BchStateSet* states, BchSkeleton* skeleton, const ModelInstanceArg& arg);
+
+    // 0x004CEF4C, once a frame (`frame` its number) before anything is drawn: which passes draw it (+0x168), none when it
+    // is hidden, its actor is not there or it is faded out, or its shadow slot is out of the view. The passes of the frame
+    // before are kept at +0x169, 0 when it missed one. With bit 29 of +0x164 its actor's room fades it first (0x004ECF14).
+    // Whether it is shown at all.
+    int32_t choosePasses(uint32_t frame);
+    // 0x004D033C, for an instance some pass draws: its states' number asked for when it has none (bit 23), its meshes
+    // brought up to date (MeshDraw::update) and those the pass 0 draws put in the render singleton's list, and its colors
+    // moved a step and written in its states. `update` 0 leaves its pose as it is (0x004CEAF0, not ported). The camera's
+    // `view` and its `inverse` are for the parts that face the camera (0x003FA428, not ported).
+    void prepareDraw(const float view[12], const float inverse[12], int32_t update);
+    // 0x004CFA28: with a slot in the render holder, each of its meshes' node boxes made from the model's, moved by
+    // `matrix` (a skinned instance's by the tree's bone's), then each mesh culled through `view` (0x005688C0).
+    void cull(BchCulling& culling, const float matrix[12], const H3dCullView& view);
+    // 0x004CF600: 1 when the sphere round it (+0x140, moved by `matrix`, its radius by the largest scale) is not wholly
+    // outside one of `view`'s planes, else 0; its slot's number when that is below 0.
+    int32_t inView(const float matrix[12], const H3dCullView& view) const;
+    // 0x00582014: faded by the room `room` of the object at 0x0070C8E0's stage: +0x158 times the room's, with its layer
+    // when that is below 1.0.
+    void fadeByRoom(const Object0070C8E0& map, int32_t room);
 
     // 0x004CE68C: `a` attached to mesh `mesh` (its links' list), leaving any list it was in.
     void attach(uint32_t mesh, MeshAttachment* a);
@@ -199,6 +241,7 @@ public:
     PoolSlot* poolSlot = nullptr;        // +0x4C: its slot in the render singleton's pool
     BchModel* model = nullptr;           // +0x50
     WorldPair* world = nullptr;          // +0x54
+    uint32_t m58 = 0;                    // +0x58: the last frame it was asked about (choosePasses)
     sead::PtrArrayImpl meshes = {0, 0, nullptr};   // +0x5C
     sead::PtrArrayImpl meshes68 = {0, 0, nullptr};   // +0x68: a second list of the instance's meshes
     float scale[3];                      // +0x74: 0x007A9254, sead's Vector3f's ones
@@ -211,13 +254,13 @@ public:
     int32_t shadowSlot = -1;             // +0x13C: the shadow slot claimed, -1 for none
     float shadowCenter[4] = {};          // +0x140: zero (0x007A9260 and 0.0), then the model's center and radius
     ColorPair* colors = nullptr;         // +0x150
-    float m154 = 1.0f;                   // +0x154
-    float m158 = 1.0f;                   // +0x158
+    float m154 = 1.0f;                   // +0x154: how solid it is (setFade)
+    float m158 = 1.0f;                   // +0x158: its own part of that (fadeByRoom)
     int32_t m15C = -1;                   // +0x15C
     uint32_t argFlags = 0;               // +0x160: the argument's +0x18
     uint32_t flags = 0x4000003F;         // +0x164
-    uint8_t m168 = 0xFF;                 // +0x168
-    uint8_t m169 = 0xFF;                 // +0x169
+    uint8_t m168 = 0xFF;                 // +0x168: a bit for each pass that draws it (choosePasses)
+    uint8_t m169 = 0xFF;                 // +0x169: the frame before's
     uint8_t layer = 0xC4;                // +0x16A
     uint8_t skinned = 0;                 // +0x16B: bit 1 of the model's record's first byte
     uint32_t m16C = 0, m170 = 0, m174 = 0;   // +0x16C
@@ -237,6 +280,9 @@ public:
     // firsts at +0x178 and the seconds at +0x184; the instance's meshes (+0x5C) made the firsts and its second list
     // (+0x68) the seconds, and the flags' bit 29 set.
     void init(BchModel* model, BchStateSet* states, BchSkeleton* skeleton, const ModelInstanceArg& arg) override;
+    // Slot +0x18 (0x002C3EB4): +0x154 set to `f` held to 0.0 to 1.0. When that starts or ends a fade (below 1.0, its bits
+    // compared), each mesh's layer: the instance's `layerAdd` later while it lasts, the seconds' one more.
+    void setFade(int32_t layerAdd, float f) override;
 
     sead::PtrArrayImpl firsts = {0, 0, nullptr};    // +0x178
     sead::PtrArrayImpl seconds = {0, 0, nullptr};   // +0x184

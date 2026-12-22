@@ -4770,7 +4770,7 @@ address	status	ported_where	reaching_tests	story	note
 003E27CC	full	src/game/graphics/camera_calc.cpp albw::display::StereoParams::makeEyes	startup_render_calc	ALBW-301	by hand from the disassembly; FIX (A): the range check's panic (0x0010C1B8) as a named stop; the slider through nn::os::Get3DSlider
 003E2B04	full	src/game/graphics/camera_calc.cpp albw::display::StereoParams::makeEyesAtScreen	startup_render_calc	ALBW-301	by hand from the disassembly; FIX (A): the range check's panic (0x0010C1B8) as a named stop; the slider through nn::os::Get3DSlider
 003E2E88	full	src/game/graphics/camera_calc.cpp albw::display::StereoParams::setView	startup_render_calc	ALBW-301	by hand from the disassembly; FIX (A): zeros where the original reads its stack, for a view with no inverse
-003FB1D0	full	src/game/graphics/camera_calc.cpp albw::display::CullingVolume::make	startup_render_calc	ALBW-301	by hand from the disassembly
+003FB1D0	full	src/game/graphics/camera_calc.cpp albw::display::viewOfBothEyes	startup_render_calc	ALBW-301	by hand from the disassembly
 00421398	full	src/game/graphics/camera_calc.cpp planeThrough	startup_render_calc	ALBW-301	by hand from the disassembly
 0048A2C4	full	src/game/graphics/camera_calc.cpp albw::display::StereoParams::setFrustum	startup_render_calc	ALBW-301	by hand from the disassembly
 0048E924	full	src/game/graphics/camera_calc.cpp albw::display::StereoCameraSet::updateEyes	startup_render_calc	ALBW-301	by hand from the disassembly
@@ -5024,7 +5024,7 @@ address	status	ported_where	reaching_tests	story	note
 0051E940	full	src/game/graphics/filter_calc.cpp albw::display::markAnimated	startup_calc_draw	ALBW-332	by hand from the disassembly; against the original in Unicorn after main and the render task's prepare
 005569BC	full	src/game/common/world_objects.cpp albw::Object0070FB60::part14Is67	startup_calc_draw	ALBW-332	by hand from the disassembly; against the original in Unicorn after main and the render task's prepare
 00556A04	full	src/game/common/world_objects.cpp albw::Object0070FB60::part14Is68To6A	startup_calc_draw	ALBW-332	by hand from the disassembly; against the original in Unicorn after main and the render task's prepare
-00522E00	full	src/game/graphics/light_calc.cpp albw::Object70BB18::colorSetNumber	startup_calc_draw	ALBW-332	by hand from the disassembly; against the original in Unicorn after main and the render task's prepare
+00522E00	full	src/game/graphics/light_calc.cpp albw::Object70BB18::colorSetNumber	startup_calc_draw,startup_model_cull	ALBW-332	by hand from the disassembly; against the original in Unicorn after main and the render task's prepare
 0051E6AC	full	src/game/graphics/light_calc.cpp and camera_calc.cpp, folded into the callers (the first stereo set's camera in use)	startup_calc_draw	ALBW-332	by hand from the disassembly; against the original in Unicorn after main and the render task's prepare
 0051E918	full	src/game/graphics/holder_50450c.cpp albw::display::Holder50450C::calc, folded into the caller (the first stereo set's inverse projection)	startup_calc_draw	ALBW-332	by hand from the disassembly; against the original in Unicorn after main and the render task's prepare
 004EC9F8	full	src/game/sead/task_scene.cpp sead::TaskRoot::slot58	startup_root_step,startup_main_loop	ALBW-341	by hand from the disassembly; against the original in Unicorn after main: each frame after the whole start
@@ -5071,3 +5071,30 @@ address	status	ported_where	reaching_tests	story	note
 00601F38	full	src/game/graphics/gpu_memory.cpp appendFill	gpu_memory_pictures	ALBW-348	
 0049FDEC	full	src/game/sead/task_scene.h sead::Task49FE74::slot5C	startup_main_loop	ALBW-348	
 0068AFD0	replacement	src/game/sead/delegate.h sead::Delegate::invoke	startup_main_loop	ALBW-348	the call of a method tree node's delegate, a pointer to a member kept as two words; delegates are native C++ (#865)
+002330A4	full	src/game/graphics/holder_2330f8.cpp albw::Holder2330F8::placeSlot	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code
+002331F0	full	src/game/graphics/holder_2330f8.cpp albw::Holder2330F8::cullPlacedSlot	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code
+002333F4	full	src/game/graphics/holder_2330f8.cpp albw::Holder2330F8::placeShadowSlot	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code
+00233450	full	src/game/graphics/holder_2330f8.cpp albw::Holder2330F8::cullPlacedShadowSlot	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code
+003A4060	full	src/game/graphics/holder_2330f8.cpp albw::Holder2330F8::setShadowSlotOwner	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code
+001B7D64	full	src/game/graphics/holder_2330f8.cpp albw::Holder2330F8::cullOwner	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code
+004CFA28	full	src/game/graphics/model_cull.cpp albw::ModelInstance::cull	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code: stops past the boxes, the nodes and the skeleton (FIX (A), docs/fixes.md)
+004CF600	full	src/game/graphics/model_cull.cpp albw::ModelInstance::inView	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code
+004CEF4C	full	src/game/graphics/model_cull.cpp albw::ModelInstance::choosePasses	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code
+004D033C	full	src/game/graphics/model_cull.cpp albw::ModelInstance::prepareDraw	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code: stops at 0x004CEAF0 (the pose) and 0x003FA428 (the parts that face the camera), not ported
+001710CC	full	src/game/graphics/model_cull.cpp albw::MeshDraw::update	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code
+0026EEE0	full	src/game/graphics/model_cull.cpp albw::ColorPair::step	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code: 0x0070BA28 (20, the frames a change takes) is ColorPair::sSteps
+002C3EB4	full	src/game/graphics/model_cull.cpp albw::ModelInstance0::setFade	startup_model_cull	ALBW-333	decompiled by hand from the machine code
+00330D80	full	src/game/graphics/model_cull.cpp albw::MeshDraw0First::updated	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code
+004ECF14	full	src/game/graphics/model_cull.cpp albw::fadeByActor	startup_model_cull	ALBW-333	decompiled by hand from the machine code: in the file, no name outside
+00582014	full	src/game/graphics/model_cull.cpp albw::ModelInstance::fadeByRoom	startup_model_cull	ALBW-333	decompiled by hand from the machine code
+005234B8	full	src/game/graphics/model_cull.cpp albw::MeshDraw::drawnIn	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code
+00550954	full	src/game/graphics/model_cull.cpp albw::MeshDraw0First::drawnIn	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code
+005507F0	full	src/game/graphics/model_cull.cpp albw::MeshDraw0Second::drawnIn	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code
+0012F880	full	src/game/graphics/render_singleton.cpp albw::RenderSingleton::addToDraw	startup_model_cull,startup_calc_draw	ALBW-333	decompiled by hand from the machine code
+0052FBA0	full	src/game/common/actors.cpp albw::Object00706E20::actorOf	startup_model_cull	ALBW-333	decompiled by hand from the machine code: stops past the actors (FIX (A))
+00584150	full	src/game/common/actors.cpp albw::Object00706E20::showsModelOf	startup_model_cull	ALBW-333	decompiled by hand from the machine code
+00588C58	full	src/game/common/actors.cpp albw::Actor::lightsNumber	startup_model_cull	ALBW-333	decompiled by hand from the machine code: the vtable slot +0x2C, a virtual function in ours
+00522C70	full	src/game/common/object_0070bb18.cpp albw::Object70BB18::firstNumberOf	startup_model_cull	ALBW-333	decompiled by hand from the machine code
+00522D28	full	src/game/common/object_0070bb18.cpp albw::Object70BB18::secondNumberOf	startup_model_cull	ALBW-333	decompiled by hand from the machine code
+00581B24	full	src/game/common/world_objects.cpp albw::Object0070C8E0::roomOf	startup_model_cull	ALBW-333	decompiled by hand from the machine code: stops past the 64 rooms (FIX (A))
+00581C5C	full	src/game/common/world_objects.cpp albw::Object0070C8E0::currentRoom	startup_model_cull	ALBW-333	decompiled by hand from the machine code: stops past the 64 rooms (FIX (A))

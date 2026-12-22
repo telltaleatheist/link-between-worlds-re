@@ -376,6 +376,62 @@ Four changes give the same results on every input, so no test can see them, and 
   once there is room for the slot's bytes.
 - `0x001B7F54` culls a slot again through a view with nothing in it, which gives the same runs as the first time.
 
+## What the camera sees
+
+Every frame the render singleton's calc (`0x001312BC`) asks each instance in its list which passes draw it, places it in
+the render holder, and makes its meshes ready. This is the part before the list of what is drawn is sorted and sent:
+src/game/graphics/model_cull.cpp and holder_2330f8.cpp.
+
+**Which passes** (`0x004CEF4C`, +0x168, a bit for each of seven): none when the instance is hidden (+0x30), when it keeps
+an actor (+0x54) that is gone or not to be drawn (`0x00584150`: the actor's +0x2D6), or when it is faded out (+0x154 not
+above 0.0; a NaN too). Otherwise every pass whose bit is clear in +0x164, unless the instance has a shadow slot (+0x164
+bit 26) and the slot's byte says it is out of the view. The passes of the frame before go to +0x169, 0 when the
+instance missed that frame, so the frame it comes back is known. Bit 17 of +0x164 says it was out of the view.
+
+**The room's fade** (`0x004ECF14`, `0x00582014`), for an instance with bit 29: +0x154 becomes +0x158 times the +0x3F8 of
+the room its actor is in, through the instance's slot +0x18. The actor whose number is the one Link's object names is left
+alone. Types 1 and 2 only keep the number; type 0 (`0x002C3EB4`) holds it to 0.0 to 1.0 and, when a fade starts or ends,
+moves its meshes to the room's layer after its own (+0x3FD) and back. 1.0 is told from less by its bits as a signed
+number, so a NaN counts as solid or fading by its sign.
+
+**The halves.** The render holder has two halves and fills one while the other is in use: +0xB848 is the half being filled,
+and +0xB904 tells `0x002330A4` and `0x002333F4` to place the instance in the other. Those two only place it (its
+number and matrix); `0x002331F0` and `0x00233450` also work out what the half's view leaves out. Each half has a view for
+each kind of slot, at +0x00 and +0x158C: a box and up to six planes (`H3dCullView`).
+
+**A model with culling trees** (`0x001B7D64` over `0x004CFA28`): each tree's leaves are the model's own boxes (a center
+and half its size) moved by the instance's matrix, a skinned one's by its bone's; each other node is the box round its
+two children, taken from the last node to the first. Then every mesh is culled through the view (`0x005688C0`, above), and
+the slot's byte for a mesh is 1 when nothing of it is left.
+
+**A model without** (`0x004CF600`): one sphere, the model's center moved by the matrix with its radius times the largest
+of the instance's three scales. It is out of the view when it is wholly outside one plane; touching counts as in view,
+and so does a NaN.
+
+**Made ready** (`0x004D033C`), for an instance some pass draws:
+
+- The first time (bit 23), an instance with an actor and no number for its states yet (+0x15C below 0) asks for one: the
+  actor's slot +0x2C (`0x00588C58`), which gives a number of the lights of the actor's room, or the lights' own with no
+  actor. Then its pose is set (`0x004CEAF0`, not ported: ours stops there).
+- Each mesh is brought up to date (`0x001710CC`): +0x9C says whether its bit shows it and its slot's byte leaves it in; its
+  key takes the number of its material's state when that changed. Then each mesh the pass 0 draws, or that has +0x9D
+  set, goes in the render singleton's array at +0x1870 (`0x0012F880`, 0x200 at most; more are dropped).
+- Its two colors move a step (`0x0026EEE0`). A color asked for is reached in 20 frames (0x0070BA28), at once in the frame
+  the instance appears; the colors are the asset singleton's first two lists (a scene's "mat" and "shd"). They are written
+  in the states' +0x24 and +0x28 only when bit 14 asks for it, and bits 19 and 16 keep one or both of them out of it.
+- Its pose again, unless it was set just now (bit 27) or the caller says not to. Last, with bit 28 and its skeleton's bit
+  0, the parts that always face the camera (`0x003FA428`, not ported: ours stops there).
+
+**Type 0's pairs.** The first of a pair (`0x00550954`) is drawn when its material writes depth and the instance is not
+faded out; the second (`0x005507F0`) when it doesn't, or while the instance is partly faded. The second takes the first's
++0x9C (`0x00330D80`).
+
+`startup_model_cull` (tests/differential/test_model_cull.py) runs all of it on instances of the player's own
+WaterFlowB1Ea, Quicksand (skinned) and FrescoBase, with the views, actors, rooms, lights and colors made up. It
+compares everything these functions can write; on the original's side a write anywhere else fails the test
+(tests/objects/startup_cull.py). `startup_calc_draw` runs it inside the game's own calc (`0x001312BC`), where the view is the
+one the game's cameras make: the camera passes by an instance until it is out of view on each side, moved and still.
+
 ## Letting a file go (`0x003FD0C8`, `0x003FC784`)
 
 A .bch resource's delete (`0x002347C8`) calls `0x003FD0C8` on its prepared file when the last load's +0x37 was set

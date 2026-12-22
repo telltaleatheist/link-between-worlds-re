@@ -15,8 +15,12 @@ namespace albw {
 
 using albw_ctr::putLe32;
 
-// 0x00522E00
-uint32_t Object70BB18::colorSetNumber() const { return mF74 && mF74->m08 ? mF74->m08->m04 : 0; }
+// 0x00522E00. FIX (A): with no lights they are read through null (docs/fixes.md).
+uint32_t Object70BB18::colorSetNumber(const Object70BB18* lights) {
+    if (!lights)
+        originalFaults(0x00522E00, "no lights: their number read through null");
+    return lights->mF74 && lights->mF74->m08 ? lights->mF74->m08->m04 : 0;
+}
 
 namespace {
 
@@ -100,7 +104,7 @@ void Object70BB18::step(const float left[12], const float right[12]) {
     if (!link || link->part28Not1() || link->part14Is67() || link->part14Is68To6A())
         return;
     const float* const view = display::RenderSingleton::sInstance->stereoSets[0]->usedCamera().view;   // 0x0051E6AC
-    const uint32_t number = colorSetNumber();
+    const uint32_t number = colorSetNumber(this);
     const display::LightList* const list = colors284[number < uint32_t(kRows) ? number : 0].m00;
     if (!list)
         originalFaults(0x0016AEC8, "a color set with no lights: their count read through null");

@@ -13,7 +13,6 @@
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
 #include "game/graphics/asset_singleton.h"
-#include "game/graphics/calc_parts.h"
 #include "game/graphics/holder_50450c.h"
 #include "game/graphics/render_singleton.h"
 #include "game/sdk/os_slider.h"
@@ -383,7 +382,7 @@ void bounds(float least[3], float most[3], const float (*points)[3], int count) 
     }
 }
 
-// The point one unit from `from` towards `to`, as the volume's code does it inline.
+// The point one unit from `from` towards `to`, as the view's code does it inline.
 void unitTowards(float out[3], const float from[3], const float to[3]) {
     float d[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
     normalize(d);
@@ -394,8 +393,9 @@ void unitTowards(float out[3], const float from[3], const float to[3]) {
 }  // namespace
 
 // 0x003FB1D0
-void CullingVolume::make(const float left[16], const float right[16], const float leftInverse[12],
-                         const float rightInverse[12], float nearZ, float farZ) {
+void viewOfBothEyes(H3dCullView& out, const float left[16], const float right[16], const float leftInverse[12],
+                    const float rightInverse[12], float nearZ, float farZ) {
+    float(&planes)[6][4] = out.planes;
     const float x0 = (right[6] - 1.0f) * nearZ / right[4];
     const float x1 = (left[6] + 1.0f) * nearZ / left[4];
     const float x2 = (left[6] - 1.0f) * nearZ / left[4];
@@ -410,7 +410,7 @@ void CullingVolume::make(const float left[16], const float right[16], const floa
                                  leftInverse, rightInverse, rightInverse, leftInverse};
     for (int i = 0; i < 8; ++i)
         mtx34_transform_point(p[i], eye[i], p[i]);   // 0x00115074
-    bounds(least, most, p, 8);
+    bounds(out.box, out.box + 3, p, 8);
     float a[3], b[3];
     unitTowards(a, p[0], p[4]);
     unitTowards(b, p[2], p[6]);
@@ -437,7 +437,7 @@ namespace {
 constexpr uint32_t kLightFovy = 0x3F28E45B;
 constexpr float kLightScale[2] = {0.5f, 0.5f}, kLightOffset[2] = {0.5f, 0.5f};
 
-// How far from where it was 30 in front of the camera is, and the second volume's way back with it.
+// How far from where it was the point 30 behind the camera is, and the second view's way back with it.
 bool cameraStill(RenderSingleton& s) {
     float ahead[3];
     const float ez[3] = {0.0f, 0.0f, 1.0f};   // 0x007A9248
@@ -483,7 +483,6 @@ void RenderSingleton::stepInstances(bool ready, bool still) {
     const float* const view = stereoSets[0]->usedCamera().view;
     const float* const inverse = stereoSets[0]->inverseView;
     Holder2330F8* const holder = Holder2330F8::sInstance;
-    const CalcParts& parts = gCalcParts;
     sead::PtrArrayImpl& pool = poolA.array;
     poolB.array.ptrNum = 0;
     lockB->lock();
@@ -500,14 +499,15 @@ void RenderSingleton::stepInstances(bool ready, bool still) {
             pool.erase(i, 1);   // 0x0048C320
             continue;
         }
-        const bool visible = parts.updateInstance(instance, m28CC);   // 0x004CEF4C
+        const bool visible = instance->choosePasses(m28CC) != 0;
         if (ready && visible && instance->shadowSlot >= 0 && !(instance->flags & 0x1000)) {
+            const int32_t place = instance->shadowSlot;
             if (instance->flags & 0x2000000)
-                (still ? parts.shadowStillA : parts.shadowMovedA)(holder, instance, instance->shadowSlot);
+                still ? holder->placeSlot(instance, place) : holder->cullPlacedSlot(instance, place);
             else if (instance->flags & 0x4000000)
-                (still ? parts.shadowStillB : parts.shadowMovedB)(holder, instance, instance->shadowSlot);
+                still ? holder->placeShadowSlot(instance, place) : holder->cullPlacedShadowSlot(instance, place);
         }
-        parts.instanceMatrices(instance, view, inverse, m2C18[5] == 0);   // 0x004D033C
+        instance->prepareDraw(view, inverse, m2C18[5] == 0);
         ++i;
     }
     sead::PtrArrayImpl& items = poolB.array;
@@ -541,8 +541,8 @@ bool RenderSingleton::updateCameras(RenderSingleton* self, bool covered) {
     float leftInverse[12], rightInverse[12];
     mtx34_inverse(leftInverse, top.cameras[0].view);    // slot +0x18 with 1, 0x0011558C
     mtx34_inverse(rightInverse, top.cameras[1].view);   // with 0
-    self->m2969 = 4;
-    self->volumes[0].make(left, right, leftInverse, rightInverse, self->m2C10, self->m2C14);
+    self->views[0].planeCount = 4;
+    viewOfBothEyes(self->views[0], left, right, leftInverse, rightInverse, self->m2C10, self->m2C14);
     // The second from +0x29F4 further back along each camera's view.
     for (float* const m : {leftInverse, rightInverse}) {
         const float back[3] = {m[2], m[6], m[10]};
@@ -551,16 +551,16 @@ bool RenderSingleton::updateCameras(RenderSingleton* self, bool covered) {
         for (int i = 0; i < 3; ++i)
             m[4 * i + 3] = m[4 * i + 3] + moved[i];
     }
-    self->m29E5 = 4;
-    self->volumes[1].make(left, right, leftInverse, rightInverse, self->m2C10, self->m2C14);
+    self->views[1].planeCount = 4;
+    viewOfBothEyes(self->views[1], left, right, leftInverse, rightInverse, self->m2C10, self->m2C14);
     if (!drawn)
         return false;
     if (!self->m2C18[2])
-        self->m29E5 = 0;
+        self->views[1].planeCount = 0;
     Holder2330F8* const holder = Holder2330F8::sInstance;
     if (!holder)
         originalFaults(0x00232D48, "no culling singleton: its count read through null");
-    const bool ready = holder->begin(self->volumes[1], self->m29E4, self->m29E5, still);   // 0x00232D34
+    const bool ready = holder->begin(self->views[1], still);   // 0x00232D34
     self->culling->m8C = still;
     ++self->m28CC;
     self->stepInstances(ready, still);

@@ -4,16 +4,18 @@ answered on both sides; calc_draw_ops.h is our side. Every value is a hexadecima
   'rcon'             from now on those functions (calc_parts.h) are answered: each call is noted with its arguments, and
                      returns (the start of the calc's own statics, 0x005A5A6C, run first)
   'rcall c'          the calc, c its second argument (whether the screen is covered): the calls noted; the singleton's
-                     fields and both pools, the free slots' order; the culling singleton; the lights' singleton with its
+                     fields and both pools, the free slots' order; the culling singleton;
+                     each instance with its slot (cull_ops.h's lines); the lights' singleton with its
                      first view, rows and lights; the environments and the camera holder; the filter and its instance
   'rcnum'            the number of the color set in use (0x00522E00)
   'rchand'           the culling singleton's volume handed over (0x00233828), answered as 'rcall' is
-  'rcvis v a'        what the next calls of 0x004CEF4C (an instance visible) and 0x0026FB60 (a light given) answer, a bit each
+  'rclit v'          what the next calls of 0x0026FB60 (a light given) answer, a bit each
   'rcp name n v'     n bytes at a field: s the singleton, h the culling singleton, l the lights', f the filter, g its first
                      material's state, p its holder, e the engine singleton, k light 0 or 1's +0x71, n the camera holder, a the record of the filter's playing animation, x the scrolls' floats
                      (0x0070BBA0), then the offset
-  'rcshow w v'       0x004CF478 on instance w (0 the surface, 1 and 2 the stencils, 3 the filter's)
-  'rcinst w s f'     its shadow slot (+0x13C) and flags (+0x164)
+  'rcshow w v'       0x004CF478 on instance w (0 the surface, 1 and 2 the stencils, 3 the filter's, 4 the last 'minst' made)
+  'rcinst w s f d'   its slot in the culling singleton (+0x13C), flags (+0x164) and how solid it is (+0x154); that slot's
+                     matrices and boxes set to cull_ops.h's kUnset
   'rcslot w l'       its slot's instance taken away, and the slot's byte +4
   'rclist w m'       its mesh m put at the end of the singleton's first list (+0x288C)
   'rcrow i k'        entry k of row i of the lights' table marked in use
@@ -39,7 +41,7 @@ import struct
 
 import arm_original
 
-OPS = ('rcon', 'rcall', 'rcvis', 'rcp', 'rcshow', 'rcinst', 'rcslot', 'rclist', 'rcrow', 'rcscene', 'rcf74', 'rcsc', 'rclink',
+OPS = ('rcon', 'rcall', 'rclit', 'rcp', 'rcshow', 'rcinst', 'rcslot', 'rclist', 'rcrow', 'rcscene', 'rcf74', 'rcsc', 'rclink',
        'rcmode', 'rcfil', 'rcplay', 'rcentry', 'rcgone', 'rcwire', 'rcents', 'rcnull', 'rcnum', 'rchand')
 SINGLETON, ENGINE, LIGHT, CULLING, HOLDER, FILTERS, ASSETS = (0x0070B960, 0x00712468, 0x0070BB18, 0x0070B928, 0x0070B9E8,
                                                               0x0070BB80, 0x0070BC60)
@@ -48,8 +50,7 @@ CALC, SET_SHOWN, COLOR_NUMBER, HAND_OVER = 0x001312BC, 0x004CF478, 0x00522E00, 0
 AT = arm_original.HEAP + 0x1F8000
 SOURCES, PARTS, LISTS = AT, AT + 0x400, AT + 0xC00
 ANSWERS = (0x0010B3E4, 0x00109494)     # mov r0, #0 or #1, then bx lr
-STAND_INS = {0x00273210: 'A', 0x0026F910: 'L', 0x001B74C0: 'E', 0x0026FB60: 'l', 0x00270D04: 'i', 0x004CEF4C: 'V',
-             0x004D033C: 'M', 0x002330A4: 'S', 0x002331F0: 'T', 0x002333F4: 'U', 0x00233450: 'W', 0x004CEAF0: 'P',
+STAND_INS = {0x00273210: 'A', 0x0026F910: 'L', 0x001B74C0: 'E', 0x0026FB60: 'l', 0x00270D04: 'i', 0x004CEAF0: 'P',
              0x00504804: 'e', 0x00564B90: 'w', 0x00169A80: 'a', 0x00168E9C: 'b'}
 
 
@@ -57,7 +58,7 @@ class DrawOps:
     def __init__(self, render):
         self.render = render
         self.log = []
-        self.visible = self.adds = 0
+        self.adds = 0
 
     def _stand_in(self, uc, pc, size, user):
         from unicorn import arm_const as A
@@ -80,13 +81,6 @@ class DrawOps:
         elif k == 'i':
             line = h(o.u32(r[0]), o.u8(r[0] + 0x50), r[1], r[2], r[3] == light + 0x10) + ',' + ','.join(
                 (w(stack(0), 3), w(stack(1), 4), w(stack(2), 4), h(stack(3))))
-        elif k == 'V':
-            line = h(r[0], r[1])
-            answer, self.visible = self.visible & 1, self.visible >> 1 | (self.visible & 1) << 31
-        elif k == 'M':
-            line = h(r[0]) + ',' + w(r[1], 12) + ',' + w(r[2], 12) + ',' + h(r[3])
-        elif k in 'STUW':
-            line = h(r[0] == o.u32(CULLING), r[1], r[2])
         elif k == 'P':
             line = h(r[0]) + ',' + w(r[0] + 0x74, 3) + ',' + w(r[0] + 0x80, 12) + ',' + h(o.u32(r[0] + 0x164))
         elif k == 'e':
@@ -103,6 +97,8 @@ class DrawOps:
 
     def _instance(self, which):
         o = self.render.orig
+        if which == 4:
+            return o.resload.instance
         s, p = o.u32(SINGLETON), o.u32(FILTERS)
         return o.u32(s + (0x2BE4, 0x2C2C, 0x2C30)[which]) if which < 3 else o.u32(o.u32(p + 0x10)) if p else 0
 
@@ -140,10 +136,9 @@ class DrawOps:
         for _ in range(5):
             out += ',' + h(index(free))
             free = u(free)
-        for k in range(4):
-            m = self._instance(k)
-            if m:
-                out += ',' + h(index(u(m + 0x4C)))
+        instances = [m for m in map(self._instance, range(5)) if m]
+        for m in instances:
+            out += ',' + h(index(u(m + 0x4C)))
         out += ',' + h(u(s + 0x1870))
         for i in range(u(s + 0x1870)):
             out += ',' + h(u(u(s + 0x1878) + 4 * i))
@@ -157,6 +152,11 @@ class DrawOps:
                     out += ',' + h(u(u(a + 0x88) + 0x70 * i + 0x4C))
                 if b(a + 0x79) == 0 or u(a + 0x5C18):
                     out += ',' + w(a, 30) + ',' + w(a + 0x158C, 30)
+            for m in instances:
+                if u(m + 0x13C) < 0x80000000:
+                    out += '/' + o.resload.cull.holder(m, u(m + 0x13C))
+        for m in instances:
+            out += '/' + o.resload.cull.state(m)
         g = u(LIGHT)
         if g:
             out += '/' + h(*[b(g + i) for i in (0xFA6, 0xFA9, 0xFAA, 0xFAB)], u(g + 0xF78)) + ',' + w(g + 0xF88, 1)
@@ -205,8 +205,8 @@ class DrawOps:
         elif kind == 'rchand':
             o.call(HAND_OVER, [u(CULLING)])
             return self._line()
-        elif kind == 'rcvis':
-            self.visible, self.adds = x[0], x[1]
+        elif kind == 'rclit':
+            self.adds = x[0]
         elif kind == 'rcp':
             o.o.write(self._place(words[0]), int(words[2], 16).to_bytes(4, 'little')[:int(words[1], 16)])
         elif kind == 'rcshow':
@@ -215,6 +215,9 @@ class DrawOps:
             m = self._instance(x[0])
             put(m + 0x13C, x[1])
             put(m + 0x164, x[2])
+            put(m + 0x154, x[3])
+            if x[1] < 0x80000000:
+                o.resload.cull.unset(x[1])
         elif kind == 'rcslot':
             p = u(self._instance(x[0]) + 0x4C)
             put(p, 0)

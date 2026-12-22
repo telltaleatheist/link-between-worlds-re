@@ -405,6 +405,17 @@ void RenderSingleton::removeFromList3(RenderSingleton* rs, MeshDraw* m) { remove
 void RenderSingleton::addToList4(RenderSingleton* rs, MeshDraw* m) { addMesh(rs, m, 5, 4, 0x001306F0); }
 void RenderSingleton::removeFromList4(RenderSingleton* rs, MeshDraw* m) { removeMesh(rs, m, 5, 4, 0x001308C8); }
 
+// 0x0012F880. FIX (A): with no render singleton the array is read through null (docs/fixes.md).
+void RenderSingleton::addToDraw(RenderSingleton* rs, MeshDraw* mesh, int32_t lock) {
+    if (!rs)
+        originalFaults(lock ? 0x0010C0CC : 0x0012F8B0, "no render singleton to give a mesh to draw: read through null");
+    if (lock)
+        rs->lockA->lock();
+    rs->poolB.array.pushBack(static_cast<DrawItem*>(mesh));
+    if (lock)
+        rs->lockA->unlock();
+}
+
 PoolSlot* RenderSingleton::takeSlot(ModelInstance* instance) {
     SlotPool& p = poolA;
     if (p.array.ptrNum >= p.array.ptrNumMax)

@@ -161,8 +161,8 @@ inline void holder(BlockImage& img, const Holder2330F8& h, bool reset) {
     for (int i = 0; i < 2; ++i) {
         const Half2334E0& half = h.halves[i];
         W x = w.sub(0x10 + 0x5C1C * uint32_t(i));
-        x.u8(0x78, half.m78);
-        x.u8(0x79, half.m79);
+        x.u8(0x78, half.view.hasBox);
+        x.u8(0x79, half.view.planeCount);
         if (reset) {
             x.u8(0x7C, half.m7C);
             x.u8(0x7D, half.m7D);
@@ -183,8 +183,8 @@ inline void holder(BlockImage& img, const Holder2330F8& h, bool reset) {
             y.u8(0x6C, e.m6C);
             y.u8(0x6D, e.m6D);
         }
-        x.u8(0x1604, half.m1604);
-        x.u8(0x1605, half.m1605);
+        x.u8(0x1604, half.view2.hasBox);
+        x.u8(0x1605, half.view2.planeCount);
         x.u32(0x160C, half.count2);
         x.u32(0x1610, half.capacity2);
         x.u32(0x1614, x.address() + 0x1618);
@@ -200,8 +200,8 @@ inline void holder(BlockImage& img, const Holder2330F8& h, bool reset) {
         x.u32(0x5C18, half.m5C18);
     }
     w.u8(0xB848, h.mB848);
-    w.u8(0xB8C4, h.mB8C4);
-    w.u8(0xB8C5, h.mB8C5);
+    w.u8(0xB8C4, h.view.hasBox);
+    w.u8(0xB8C5, h.view.planeCount);
     w.u32(0xB8C8, h.mB8C8);
     sound_image::criticalSection(w.sub(0xB8CC), h.lockA);
     sound_image::criticalSection(w.sub(0xB8E8), h.lockB);
@@ -557,10 +557,10 @@ inline void renderSingleton(BlockImage& img, const RenderSingleton& s) {
     }
     w.u32(0x28E8, s.m28E8);
     w.u32(0x28EC, addrOf(s.culling));
-    w.u8(0x2968, s.m2968);
-    w.u8(0x2969, s.m2969);
-    w.u8(0x29E4, s.m29E4);
-    w.u8(0x29E5, s.m29E5);
+    w.u8(0x2968, s.views[0].hasBox);
+    w.u8(0x2969, s.views[0].planeCount);
+    w.u8(0x29E4, s.views[1].hasBox);
+    w.u8(0x29E5, s.views[1].planeCount);
     for (uint32_t i = 0; i < 3; ++i) {
         w.f32(0x29E8 + 4 * i, s.m29E8[i]);
         w.f32(0x2B68 + 4 * i, s.m2B68[i]);

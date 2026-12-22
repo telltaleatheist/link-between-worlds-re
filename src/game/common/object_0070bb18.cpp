@@ -5,6 +5,8 @@
 
 #include "game/app/resource_root.h"
 #include "game/common/not_ported.h"
+#include "game/common/stage_object.h"
+#include "game/common/world_objects.h"
 #include "game/graphics/light_ctrl.h"
 #include "game/graphics/render_mgr.h"
 #include "game/sead/exp_heap.h"
@@ -119,11 +121,52 @@ LightSingleton::LightSingleton(sead::Heap* heap, uint32_t address3ds_) : singlet
     items7C = new (slots + 32) Object70BB18Item*[32]();
 }
 
-// 0x00522DDC. The halfword at +0x04 is read as a word (ldr) by the original; its caller keeps the low half.
+// 0x00522DDC
 uint32_t Object70BB18::stateNumber() const {
     if (mF74 && mF74->m14)
         return mF74->m14->m04;
     return 3;
+}
+
+namespace {
+
+// The array at +0x90's first entry for the rooms of the kind `kind`, or null.
+const Object70BB18Entry* entryOf(const Object70BB18& lights, int32_t kind) {
+    for (int32_t i = 0; i < lights.m90; ++i)
+        if (lights.m98[i]->m06 == kind)
+            return lights.m98[i];
+    return nullptr;
+}
+
+}  // namespace
+
+// 0x00522C70. FIX (A): with no lights this and the one below read through null (docs/fixes.md).
+uint32_t Object70BB18::firstNumberOf(const Object70BB18* lights, int32_t room) {
+    const Object0070C8E0* const map = Object0070C8E0::sInstance;
+    const StageRoom* const r = map ? map->roomOf(room) : nullptr;
+    if (!lights)
+        originalFaults(0x00522C9C, "no lights: their number read through null");
+    if (const Object70BB18Entry* const e = entryOf(*lights, r ? r->m3FC : -1))
+        return e->m14 ? e->m14->m04 : 3;
+    return lights->stateNumber();   // the same, inline here
+}
+
+// 0x00522D28. FIX (A): with no such room and none Link is in, the room is read through null (docs/fixes.md).
+uint32_t Object70BB18::secondNumberOf(const Object70BB18* lights, int32_t room) {
+    int32_t kind = -1;
+    if (const Object0070C8E0* const map = Object0070C8E0::sInstance) {
+        const StageRoom* r = map->roomOf(room);
+        if (!r)
+            r = map->currentRoom();
+        if (!r)
+            originalFaults(0x00522D64, "a room's lights asked with no room: read through null");
+        kind = r->m3FC;
+    }
+    if (!lights)
+        originalFaults(0x00522D68, "no lights: their number read through null");
+    if (const Object70BB18Entry* const e = entryOf(*lights, kind))
+        return e->m08 ? e->m08->m04 : 0;
+    return colorSetNumber(lights);
 }
 
 }  // namespace albw

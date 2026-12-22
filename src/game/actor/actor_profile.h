@@ -28,6 +28,7 @@ struct ActorProfile {
     uint8_t m20 = 1;                                // +0x20 (0x003250B4): 1, an entry of a room file is made at all
     // +0x21 (0x003250B8): how an entry with a serial waits for its room: 1 or 2 in the stage's list, else it does not
     uint8_t m21 = 1;
+    uint8_t m22 = 0;             // +0x22: 1 for the lights' first number of its room, else their second (Actor::lightsNumber)
     uint8_t m23 = 0;             // +0x23: 2 sets bits 16 and 19 of its models' instances' flags (0x004CE0BC)
     uint32_t m28 = 4;            // +0x28: KB of heap for each link of a record of "TYP" 9
     uint32_t m2C = 0;            // +0x2C: a float's bits, 0.0; its models' instances copy it, and the next

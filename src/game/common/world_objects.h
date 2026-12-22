@@ -15,6 +15,7 @@ namespace albw {
 class Actor;
 class ByamlIter;
 class StageObject;
+struct StageRoom;
 struct HeapSafeString;
 namespace display {
 class BchResource;
@@ -256,6 +257,10 @@ struct Object0070C8E0 {
     // The camera held in the area of the room Link is in (StageRoom::holdCamera, holdCameraMove): false with none.
     bool holdCamera(float push[3], const float place[3], const float followed[3]);   // 0x00581DF8
     bool holdCameraMove(float push[3], const float to[3], const float followed[3], const float from[3]);   // 0x005820C8
+    // 0x00581B24: the stage's room `number`, null below 0 or with no stage; 0x00581C5C: the room Link is in (the stage's
+    // +0x15B40), null the same way.
+    const StageRoom* roomOf(int32_t number) const;
+    const StageRoom* currentRoom() const;
 
     StageObject* stage = nullptr;   // +0x38: the stage Link is in (stage_object.h)
     MapKind* m40 = nullptr;    // +0x40: the current kind, one of `kinds` (0x004AC03C)

@@ -41,16 +41,11 @@ private:
 
 class ModelInstance;
 
-// The space the two eyes see together (0x003FB1D0): the box round it and its six planes, each a unit normal and a
-// distance. The planes' constructor (0x00421450) is empty: they are left as the heap's memory was.
-struct CullingVolume {
-    // 0x003FB1D0: from the left and the right eye's finished projections and inverse views, and the distances the
-    // space starts and ends at.
-    void make(const float left[16], const float right[16], const float leftInverse[12], const float rightInverse[12],
-              float nearZ, float farZ);
-    float least[3] = {}, most[3] = {};   // +0x00
-    float planes[6][4] = {};             // +0x18
-};
+// 0x003FB1D0: `out`'s box and planes made the space the two eyes see together: the box round it and its six planes, each a
+// unit normal and a distance. From the left and the right eye's finished projections and inverse views, and the distances
+// the space starts and ends at.
+void viewOfBothEyes(H3dCullView& out, const float left[16], const float right[16], const float leftInverse[12],
+                    const float rightInverse[12], float nearZ, float farZ);
 
 // 0x001B80C0 (0x70 bytes): an instance's slot for its model's culling (the init's &4 branch, 0x002335E0): seven words,
 // the instance at +0x4C, a lock at +0x50 and two bytes; +0x1C to +0x4B are left as the heap's memory was until
@@ -60,7 +55,7 @@ struct Entry1B80C0 {
     BchCulling culling;                 // +0x00 to +0x0F (0x00522FA4)
     uint32_t visibleCount = 0;          // +0x10: a byte each, cleared
     uint32_t visibleRoom = 0;           // +0x14
-    uint8_t* visible = nullptr;         // +0x18
+    uint8_t* visible = nullptr;         // +0x18: 1 for a mesh with nothing left in the view (0x001B7D64)
     uint32_t visibleAt = 0;             // ours: its 3DS address
     float matrix[12];                   // +0x1C: the instance's (0x001B8048)
     bool matrixWritten = false;         // ours
@@ -73,31 +68,37 @@ struct Entry1B80C0 {
 // 0x003A40D0 (0x38 bytes): a word at +0x30 and two bytes; the rest is left as the heap's memory was. A shadow slot:
 // 0x0023328C claims it for an instance.
 struct Entry3A40D0 {
+    float matrix[12];                 // +0x00: the instance's (0x003A4060)
+    bool matrixWritten = false;       // ours
     ModelInstance* owner = nullptr;   // +0x30
     uint8_t used = 0;                 // +0x34
-    uint8_t m35 = 0;                  // +0x35: left as the heap's memory was until claimed
+    uint8_t m35 = 0;                  // +0x35: out of the view (0x00233450); left as the heap's memory was until claimed
     uint8_t m36 = 0;                  // +0x36
 };
 
-// 0x002334E0 (0x5C1C bytes, never called alone; preserved): six slots of 0x10 bytes at +0x18 that their constructor
-// (0x00421450, empty) leaves as the heap's memory was, then 48 entries of 0x70 (+0x8C, counted at +0x80 to +0x88); six
-// more slots at +0x15A4, then 320 entries of 0x38 (+0x1618, counted at +0x160C to +0x1614). The bytes at +0x7C, +0x7D,
+// A view as the constructors leave one: with its box and four planes, themselves left as the heap's memory was.
+inline H3dCullView boxAndFourPlanes() {
+    H3dCullView v;
+    v.hasBox = 1;
+    v.planeCount = 4;
+    return v;
+}
+
+// 0x002334E0 (0x5C1C bytes, never called alone; preserved): a view with a box and four planes, the box and planes left as
+// the heap's memory was, then 48 entries of 0x70 (+0x8C, counted at +0x80 to +0x88); a second view at +0x158C, then 320
+// entries of 0x38 (+0x1618, counted at +0x160C to +0x1614). The bytes at +0x7C, +0x7D,
 // +0x1608 and +0x1609 are written only by 0x00232CA8.
 class Half2334E0 {
 public:
     explicit Half2334E0(uint32_t address3ds) : entries(address3ds + 0x8C) { array = &entries[0]; }
-    CullingVolume volume;                               // +0x00: the space culled against
-    uint8_t m78 = 1;                                    // +0x78
-    uint8_t m79 = 4;                                    // +0x79
+    H3dCullView view = boxAndFourPlanes();              // +0x00: what the first array's instances are seen through
     uint8_t m7C = 0;                                    // +0x7C
     uint8_t m7D = 0;                                    // +0x7D
     uint32_t count = 0;                                 // +0x80
     uint32_t capacity = 0x30;                           // +0x84
     Entry1B80C0* array = nullptr;                       // +0x88
     AddressedArray<Entry1B80C0, 0x30, 0x70> entries;    // +0x8C
-    CullingVolume volume2;                              // +0x158C: and the shadows'
-    uint8_t m1604 = 1;                                  // +0x1604
-    uint8_t m1605 = 4;                                  // +0x1605
+    H3dCullView view2 = boxAndFourPlanes();             // +0x158C: what the second array's are
     uint8_t m1608 = 0;                                  // +0x1608
     uint8_t m1609 = 0;                                  // +0x1609
     uint32_t count2 = 0;                                // +0x160C
@@ -135,6 +136,24 @@ public:
     void setSlotOwner(int half, ModelInstance* instance, int32_t slot);
     // 0x001B7F54: when that entry is taken by an instance, its model's meshes culled again through a view of nothing.
     void cullSlot(int half, int32_t slot);
+    // What the render singleton's calc gives an instance it draws, by the kind of its slot (0x001312BC). The half its
+    // calc fills is +0xB848's; the first two of these take the other one when +0xB904 is set, and do nothing when that
+    // one is not made (+0x7C, +0x1608).
+    void placeSlot(ModelInstance* instance, int32_t slot);         // 0x002330A4: setSlotOwner
+    void placeShadowSlot(ModelInstance* instance, int32_t slot);   // 0x002333F4: setShadowSlotOwner
+    // 0x002331F0: the slot given to the instance (setSlotOwner), then what the view leaves out of its meshes
+    // (cullOwner).
+    void cullPlacedSlot(ModelInstance* instance, int32_t slot);
+    // 0x00233450: the shadow slot given to the instance (setShadowSlotOwner), then its +0x35 set to whether the view
+    // leaves it out (ModelInstance::inView), unless it was given back before (+0x36).
+    void cullPlacedShadowSlot(ModelInstance* instance, int32_t slot);
+    // 0x003A4060: half `half`'s entry `slot` of the second array (the first when past its count) used by `instance`, with
+    // its matrix as setSlotOwner's.
+    void setShadowSlotOwner(int half, ModelInstance* instance, int32_t slot);
+    // 0x001B7D64 past its setSlotOwner: when the slot is taken by an instance and was not given back before, under its
+    // lock, the instance's meshes culled through the half's view (ModelInstance::cull) and each one's byte set to
+    // whether nothing of it is left.
+    void cullOwner(int half, int32_t slot);
     // 0x00232C04: in each half, entry `slot` of the first array (the first entry when past its count) given up when
     // taken (+0x6C): under its lock, +0x6D set and +0x6C cleared.
     void releaseSlot(int32_t slot);
@@ -146,16 +165,14 @@ public:
     // entries lose their instances. `still`: the camera barely moves, so the Culling thread works on it and the half
     // it made last is drawn; false when that thread has not finished (nothing given). Otherwise the half drawn is
     // culled again in this frame.
-    bool begin(const CullingVolume& volume, uint8_t m78, uint8_t m79, bool still);
+    bool begin(const H3dCullView& space, bool still);
     // 0x00233828: that half handed over to be culled (+0x7D and +0x1609 set, +0x7C and +0x1608 cleared).
     void handOver();
 
     sead::SingletonDisposer<Holder2330F8> singletonDisposer;   // +0x00 (vtable 0x006EF67C)
     AddressedArray<Half2334E0, 2, 0x5C1C> halves;                // +0x10
     uint8_t mB848 = 1;                                         // +0xB848: the half drawn
-    CullingVolume volume;                                      // +0xB84C: the last space given
-    uint8_t mB8C4 = 1;                                         // +0xB8C4
-    uint8_t mB8C5 = 4;                                         // +0xB8C5
+    H3dCullView view = boxAndFourPlanes();                     // +0xB84C: the last space given
     uint32_t mB8C8 = 0;                                        // +0xB8C8
     sead::CriticalSection lockA;                               // +0xB8CC
     sead::CriticalSection lockB;                               // +0xB8E8

@@ -1,7 +1,7 @@
 // The functions the render task's calc calls that have no port (docs/render-task.md, "The calc"): the lights' and the
-// environments' own steps, an instance's visibility and matrices, its shadow's slot, the camera holder's entries and an
-// animator's step. Each is called through a pointer that stops the program at the function's address; the tests
-// put their own answers in their place, so that the code after each call runs.
+// environments' own steps, an instance's pose, the camera holder's entries and an animator's step. Each is called through a
+// pointer that stops the program at the function's address; the tests put their own answers in their place, so that the
+// code after each call runs.
 #ifndef ALBW_GAME_GRAPHICS_CALC_PARTS_H
 #define ALBW_GAME_GRAPHICS_CALC_PARTS_H
 
@@ -14,7 +14,6 @@ struct Object70BB18Entry;
 namespace display {
 
 class AssetSingleton;
-class Holder2330F8;
 class LightCtrl;
 class ModelAnimator;
 class ModelInstance;
@@ -33,12 +32,6 @@ struct CalcParts {
     // 0x00270D04: a list's lights given to row `row` from number `place` on.
     void (*addLights)(LightList* list, int32_t row, uint32_t place, LightBuffers& buffers, const float center[3],
                       const float left[12], const float right[12], int32_t ownColor);
-    bool (*updateInstance)(ModelInstance* instance, uint32_t frame);   // 0x004CEF4C
-    void (*instanceMatrices)(ModelInstance* instance, const float view[12], const float inverse[12], int32_t whole);   // 0x004D033C
-    void (*shadowStillA)(Holder2330F8* holder, ModelInstance* instance, int32_t slot);    // 0x002330A4
-    void (*shadowMovedA)(Holder2330F8* holder, ModelInstance* instance, int32_t slot);    // 0x002331F0
-    void (*shadowStillB)(Holder2330F8* holder, ModelInstance* instance, int32_t slot);    // 0x002333F4
-    void (*shadowMovedB)(Holder2330F8* holder, ModelInstance* instance, int32_t slot);    // 0x00233450
     void (*placeInstance)(ModelInstance* instance);                                       // 0x004CEAF0
     void (*stepEntry)(Entry50450C* entry);                                                // 0x00504804
     // 0x00564B90: environment `number` of the light buffers written from `source`.

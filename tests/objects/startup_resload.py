@@ -114,6 +114,7 @@ import struct
 
 import arm_original
 import block_compare
+import startup_cull
 import startup_sound
 
 OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lch', 'lrec', 'lzdev', 'lany', 'lload', 'lfind', 'ldev', 'lbuf',
@@ -122,7 +123,7 @@ OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lch', 'lrec', 'lzdev', '
        'bcreate', 'bsetup', 'bfull', 'bmodels', 'brel', 'cfull', 'bmgr', 'bfall', 'bmap', 'minst', 'mshow', 'mattach',
        'mword',
        'mworld', 'mmode', 'mslot', 'mclaim', 'mfree', 'mflags', 'mattflag', 'mlist', 'mdel', 'mtake', 'mnomesh', 'mcount', 'mtwin', 'mbb18',
-       'mbox', 'mcull', 'mlayer', 'mgive', 'ctex', 'atex')
+       'mbox', 'mcull', 'mlayer', 'mgive', 'ctex', 'atex') + startup_cull.OPS
 ROOT_PTR = 0x00712538
 LOAD, FIND, FIND_DEVICE = 0x001E1EDC, 0x001E1064, 0x001E2444
 THREAD_MGR = 0x00715430
@@ -181,6 +182,7 @@ class ResLoad:
         # the model instances' ops: the device memory and the test's attachments
         self.mwatch = block_compare.BlockWatch(orig.uc, [(device, device_size), (MATT, 0x80)])
         self.hooks = []
+        self.cull = startup_cull.CullOps(self)
         self.reset()
 
     def reset(self):
@@ -366,6 +368,8 @@ class ResLoad:
         if not self.hooks:
             self._install()
         words = rest.split()
+        if kind in startup_cull.OPS:
+            return self.cull.op(kind, words), [], False
         root = self._root()
         if kind == 'lres':
             i, k = int(words[0]), int(words[1])

@@ -2,6 +2,8 @@
 #include "game/common/actors.h"
 
 #include "game/common/not_ported.h"
+#include "game/common/object_0070bb18.h"
+#include "game/graphics/model_instance.h"
 
 namespace albw {
 
@@ -12,6 +14,15 @@ uint32_t Actor::kind() const {
     if (!profile)
         originalFaults(0x00588BE8, "an actor with no +0x2D0");
     return profile->id;
+}
+
+// 0x00588C58. The lights are read first, but only what reads them faults with none.
+uint32_t Actor::lightsNumber(display::ModelInstance*) {
+    const Object70BB18* const lights = Object70BB18::sInstance;
+    if (!profile)
+        return Object70BB18::colorSetNumber(lights);
+    const int32_t room = m56 < 0 ? m54 : m56;
+    return profile->m22 == 1 ? Object70BB18::firstNumberOf(lights, room) : Object70BB18::secondNumberOf(lights, room);
 }
 
 // 0x0037C550
@@ -31,5 +42,23 @@ Actor** Object00706E20::findIf(Actor** from, const ActorPredicate& pred) {
 
 // 0x005841A8
 Actor** Object00706E20::findKind(uint32_t kind) { return findIf(begin, ActorKindIs(kind)); }
+
+// 0x0052FBA0. FIX (A): an id whose place is past the actors is looked up past them by the original (docs/fixes.md).
+Actor* Object00706E20::actorOf(uint32_t id) const {
+    if (!id)
+        return nullptr;
+    if (id >> 22 >= uint32_t(end - begin))
+        originalFaults(0x0052FBB0, "an actor's id past the actors' places: read past them");
+    Actor* const actor = begin[id >> 22];
+    return actor && !actor->m2D7 && actor->m2CC == id ? actor : nullptr;
+}
+
+// 0x00584150
+bool Object00706E20::showsModelOf(const display::WorldPair* pair) const {
+    if (!pair || !pair->object)
+        return true;
+    const Actor* const actor = actorOf(pair->m04);
+    return actor && actor->m2D6;
+}
 
 }  // namespace albw

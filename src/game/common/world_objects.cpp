@@ -401,6 +401,24 @@ bool Object0070C8E0::flagOf(uint32_t id, uint32_t bank) const {
     return m40->flag(id);
 }
 
+// 0x00581B24. FIX (A): a number past the stage's rooms names what follows them in the original (docs/fixes.md).
+const StageRoom* Object0070C8E0::roomOf(int32_t number) const {
+    if (!stage || number < 0)
+        return nullptr;
+    if (number >= StageObject::kRooms)
+        originalFaults(0x00581B4C, "a room's number past the stage's rooms: read past them");
+    return &stage->rooms[number];
+}
+
+// 0x00581C5C. FIX (A): as roomOf.
+const StageRoom* Object0070C8E0::currentRoom() const {
+    if (!stage || stage->room < 0)
+        return nullptr;
+    if (stage->room >= StageObject::kRooms)
+        originalFaults(0x00581C90, "the room Link is in past the stage's rooms: read past them");
+    return &stage->rooms[stage->room];
+}
+
 // 0x00581AD8. The rows are one block, so a serial past a row's bits is in the next ones.
 bool Object0070C8E0::serialTaken(int32_t serial) const {
     const uint32_t row = stateCount > stageNumber ? stageNumber : 0;

@@ -903,27 +903,29 @@ camera or its look-at camera (bit 0 of +0x2C8), and its direct projection or its
   (`0x003E2810`, `0x003E2B4C`). The set's inverse projection is of the same frustum with
   the near and far distances at +0x804.
 
-Then two volumes, each a box and six planes (`0x003FB1D0`), round what the two eyes of the first stereo set see together
+Then two views, each a box and six planes (`H3dCullView`, `0x003FB1D0`), round what the two eyes of the first stereo set see together
 between the distances at +0x2C10 and +0x2C14: +0x28F0 as it is, and +0x296C with both cameras moved along their view's
-third axis by +0x29F4 (2.0). The planes' normals point as the original's do; which side counts as inside is not checked.
+third axis by +0x29F4 (2.0). The planes' normals point as the original's do; a point is outside when it lies above one
+(docs/bch.md, "What the camera sees").
 
 With the slider at 0, as ours has it, both eyes are in the same place, and the code above is otherwise the original's.
 The tests move the slider: startup_render_calc compares all of this with the original's bit for bit.
 
 ### What is drawn (`0x001315B8` to the end)
 
-After the same cameras and volumes, with nothing covering the screen:
+After the same cameras and views, with nothing covering the screen:
 
-1. **Did the camera move?** The point 30 in front of the first stereo set's camera is compared with the last calc's
-   (+0x29E8). At most 0.5 away, and with something drawn before (+0x2C1B), the camera is still. The second volume's way
+1. **Did the camera move?** The point 30 behind the first stereo set's camera is compared with the last calc's
+   (+0x29E8). At most 0.5 away, and with something drawn before (+0x2C1B), the camera is still. The second view's way
    back (+0x29F4) then goes from 2 (moved 0.12 or less) to 15 (moved 0.5), for the next calc.
-2. **The culling singleton is given the second volume** (`0x00232D34`). It has two halves, which its own thread and the
+2. **The culling singleton is given the second view** (`0x00232D34`). It has two halves, which its own thread and the
    calc take in turns. With the camera still, the half filled longer ago is taken when the thread is done with it (+0x7C
    and +0x1608), and the answer is no when it is not. With the camera moved, the half whose number is at +0xB848 is taken as it is,
    and the answer is always yes.
 3. **Each instance shown** (the singleton's pool A, +0x5C): one taken down leaves the list, its slot free again. For the
-   others, `0x004CEF4C` says whether it is seen; one seen that casts a shadow goes to one of four functions (flag
-   0x2000000 or 0x4000000, the camera still or moved); `0x004D033C` makes its matrices. The original has this loop four
+   others, `0x004CEF4C` chooses the passes that draw it; one shown with a slot in the culling singleton goes to one of four
+   functions (flag 0x2000000 or 0x4000000, the camera still or moved); `0x004D033C` makes it ready (docs/bch.md, "What the
+   camera sees"). The original has this loop four
    times over. The fourth, for a moved camera and the answer no, never runs.
 4. The items of the singleton's first list (+0x288C) are put in pool B (+0x1870), as many as it holds.
 5. With the camera still and the answer yes, the half is handed to the thread (`0x00233828`).
@@ -958,7 +960,7 @@ whose model has "$scroll" (+0x36) moves its two textures: each by its own drift,
 rates at `0x0070BBA0` (its static initializer is `0x005AB0E0`), kept from -5 to 5. A filter with an animation steps it
 (`0x00169A80`, `0x00168E9C`). The holder's fade (`0x00270954`) starts a filter's 30 frames to a clear color.
 
-Ours: camera_calc.cpp, light_calc.cpp, holder_50450c.cpp and filter_calc.cpp in `src/game/graphics/`. The 16 functions
+Ours: camera_calc.cpp, light_calc.cpp, holder_50450c.cpp and filter_calc.cpp in `src/game/graphics/`. The 10 functions
 called above with no port are in one table, `gCalcParts` (calc_parts.h), each of which stops with its address.
 startup_calc_draw answers them on both sides, notes their arguments, and compares what the calc leaves after each call.
 

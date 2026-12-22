@@ -99,7 +99,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
         'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sead/controller_wrapper.cpp', 'src/game/sdk/input_library.cpp', 'src/game/sdk/pad_reader.cpp', 'src/game/sdk/system_settings.cpp', 'src/game/sdk/game_coin_library.cpp', 'src/game/sdk/save_fs.cpp',
         'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp', 'src/game/graphics/viewport.cpp',
-        'src/game/graphics/bch_file.cpp', 'src/game/graphics/bch_model.cpp', 'src/game/graphics/model_instance.cpp', 'src/game/graphics/model_instance2.cpp', 'src/game/sdk/command_iterator.cpp', 'src/game/common/object_0070bb18.cpp', 'src/game/graphics/model_animator.cpp', 'src/game/graphics/bch_animation.cpp', 'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/holder_50450c.cpp', 'src/game/graphics/shader_holder.cpp', 'src/game/graphics/shadow_shapes.cpp', 'src/game/actor/actor_profile.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/scene_env.cpp', 'src/game/graphics/asset_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/camera_reset.cpp', 'src/game/graphics/camera_calc.cpp', 'src/game/graphics/calc_parts.cpp', 'src/game/graphics/light_calc.cpp', 'src/game/graphics/filter_calc.cpp', 'src/game/engine/projection_math.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/graphics/light_buffers.cpp', 'src/game/graphics/light_ctrl.cpp', 'src/game/graphics/font_rect_drawer.cpp', 'src/game/common/object_0070b898.cpp', 'src/game/common/object_0070b800.cpp', 'src/game/common/layout_holder.cpp', 'src/game/common/message_window.cpp', 'src/game/common/object_0070b850.cpp', 'src/game/common/object_0070a500.cpp', 'src/game/common/fader_set.cpp', 'src/game/common/fader_tasks.cpp', 'src/game/common/scene_tasks.cpp', 'src/game/common/numeric_leaves.cpp', 'src/game/graphics/res_font.cpp', 'src/game/graphics/font_holder.cpp', 'src/game/input/pause_menu.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp', 'src/game/graphics/holder_2c3034.cpp', 'src/game/message/lms.cpp', 'src/game/message/msg_mgr.cpp', 'src/game/sead/str_tree_map.cpp', 'src/game/layout/arc_extractor.cpp', 'src/game/layout/resource_accessor.cpp', 'src/game/layout/layout_resource.cpp', 'src/game/layout/pane.cpp', 'src/game/layout/material.cpp', 'src/game/layout/layout.cpp', 'src/game/layout/animation.cpp', 'src/game/layout/drawer.cpp', 'src/game/layout/drawer_picture.cpp', 'src/game/layout/drawer_text.cpp', 'src/game/layout/drawer_window.cpp', 'src/game/crt/c_string.cpp', 'src/game/layout/app_text_searcher.cpp', 'src/game/common/record_leaves.cpp', 'src/game/layout/text_box.cpp', 'src/game/graphics/text_writer.cpp', 'src/game/graphics/font_drawer.cpp', 'src/game/graphics/font_text_draw.cpp', 'src/game/graphics/color_pack.cpp', 'src/game/sdk/gx_command_call.cpp',
+        'src/game/graphics/bch_file.cpp', 'src/game/graphics/bch_model.cpp', 'src/game/graphics/model_instance.cpp', 'src/game/graphics/model_cull.cpp', 'src/game/graphics/model_instance2.cpp', 'src/game/sdk/command_iterator.cpp', 'src/game/common/object_0070bb18.cpp', 'src/game/graphics/model_animator.cpp', 'src/game/graphics/bch_animation.cpp', 'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/holder_50450c.cpp', 'src/game/graphics/shader_holder.cpp', 'src/game/graphics/shadow_shapes.cpp', 'src/game/actor/actor_profile.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/scene_env.cpp', 'src/game/graphics/asset_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/camera_reset.cpp', 'src/game/graphics/camera_calc.cpp', 'src/game/graphics/calc_parts.cpp', 'src/game/graphics/light_calc.cpp', 'src/game/graphics/filter_calc.cpp', 'src/game/engine/projection_math.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/graphics/light_buffers.cpp', 'src/game/graphics/light_ctrl.cpp', 'src/game/graphics/font_rect_drawer.cpp', 'src/game/common/object_0070b898.cpp', 'src/game/common/object_0070b800.cpp', 'src/game/common/layout_holder.cpp', 'src/game/common/message_window.cpp', 'src/game/common/object_0070b850.cpp', 'src/game/common/object_0070a500.cpp', 'src/game/common/fader_set.cpp', 'src/game/common/fader_tasks.cpp', 'src/game/common/scene_tasks.cpp', 'src/game/common/numeric_leaves.cpp', 'src/game/graphics/res_font.cpp', 'src/game/graphics/font_holder.cpp', 'src/game/input/pause_menu.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp', 'src/game/graphics/holder_2c3034.cpp', 'src/game/message/lms.cpp', 'src/game/message/msg_mgr.cpp', 'src/game/sead/str_tree_map.cpp', 'src/game/layout/arc_extractor.cpp', 'src/game/layout/resource_accessor.cpp', 'src/game/layout/layout_resource.cpp', 'src/game/layout/pane.cpp', 'src/game/layout/material.cpp', 'src/game/layout/layout.cpp', 'src/game/layout/animation.cpp', 'src/game/layout/drawer.cpp', 'src/game/layout/drawer_picture.cpp', 'src/game/layout/drawer_text.cpp', 'src/game/layout/drawer_window.cpp', 'src/game/crt/c_string.cpp', 'src/game/layout/app_text_searcher.cpp', 'src/game/common/record_leaves.cpp', 'src/game/layout/text_box.cpp', 'src/game/graphics/text_writer.cpp', 'src/game/graphics/font_drawer.cpp', 'src/game/graphics/font_text_draw.cpp', 'src/game/graphics/color_pack.cpp', 'src/game/sdk/gx_command_call.cpp',
         'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.cpp', 'src/game/crt/float_to_s64.cpp',
         'src/game/effect/effect_renderer.cpp', 'src/game/effect/effect_resource.cpp', 'src/game/sdk/gx_tiling.cpp', 'src/game/sdk/gr_vertex.cpp', 'src/game/sdk/gr_shader.cpp',
         'src/game/effect/effect_holder.cpp', 'src/game/sdk/rom_fs.cpp',
@@ -147,7 +147,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/effect/effect_heap.h', 'src/game/effect/effect_system.h', 'src/game/effect/effect_tables.h',
                          'src/game/crt/float_to_s64.h', 'src/crt/game_sine.h', 'tests/objects/startup_effect.py',
                          'tests/objects/effect_ops.h',
-                         'tests/objects/startup_resload.py', 'tests/objects/resload_ops.h',
+                         'tests/objects/startup_resload.py', 'tests/objects/startup_cull.py', 'tests/objects/cull_ops.h', 'tests/objects/resload_ops.h',
                          'tests/objects/startup_archive.py', 'tests/objects/archive_ops.h',
                          'tests/objects/startup_prim.py', 'tests/objects/startup_frame_draw.py', 'tests/objects/frame_draw_ops.h', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
                          'src/game/graphics/primitive_renderer.h', 'src/game/sdk/gr_shader_full.h',
@@ -206,8 +206,9 @@ NOT_PORTED = [0x0049F6F4,
               0x00171C1C, 0x001720D0, 0x00171F08, 0x001718C8, 0x001721F4, 0x00171D64,
               0x0014B788, 0x0014C108, 0x0014C804,   # the render task's slots +0x60, +0x64 and +0x68 (task_scene.cpp)
               # what its calc calls: the effects, the scene, 0x0070BD68's, and the parts of the cameras' (calc_parts.cpp)
-              0x004C8F04, 0x001B9410, 0x004AB57C, 0x00273210, 0x0026F910, 0x001B74C0, 0x0026FB60, 0x00270D04, 0x004CEF4C,
-              0x004D033C, 0x002330A4, 0x002331F0, 0x002333F4, 0x00233450, 0x004CEAF0, 0x00504804, 0x00564B90, 0x00169A80, 0x00168E9C,
+              0x004C8F04, 0x001B9410, 0x004AB57C, 0x00273210, 0x0026F910, 0x001B74C0, 0x0026FB60, 0x00270D04, 0x004CEAF0,
+              0x00504804, 0x00564B90, 0x00169A80, 0x00168E9C,
+              0x003FA428,   # a model instance's parts that face the camera (model_cull.cpp)
               0x0037B224, 0x0037AFC4,   # its states Preparing and Ask entered (scene_tasks.cpp)
               0x00297974, 0x00152CB4, 0x0029FB90,   # the StreetPass object's (streetpass.cpp)
               0x00109630,   # a scene asked for: a task's slot +0x18 (engine_singleton.cpp)
@@ -1965,7 +1966,7 @@ def run(c, name, cases, waive=(), functions=None, dead=(), start=()):
     originalFaults naming <hex> (a FIX (A) stop where the original reads on past our data). Ops after a fault are
     dropped. Coverage of FUNCTIONS is checked over all of them; `dead`: waived too, as what no input can make the original
     do, so a case that does one fails. `start`: ops most cases begin with: the state after them is kept too, and the
-    cases that begin with them go on from it."""
+    cases that begin with them go on from it; or a list of such lists, the cases of each one after another."""
     from unicorn import UC_HOOK_CODE
     from unicorn import arm_const as A
     # A Uc of its own, not the one the process shares: its first state is a brand-new boot's, with nothing run before.
@@ -2090,10 +2091,10 @@ def run(c, name, cases, waive=(), functions=None, dead=(), start=()):
     # run as a boot in a brand-new Uc, where the two must leave the same lines, stop, memory, registers and test-side
     # state. They are the cases with the fewest ops (a reference reruns the whole case), the later first: a restore
     # after more cases has more to undo. The snapshot is after main and `start` for a case that begins with `start`.
-    start = list(start)
+    starts = [list(start)] if start and isinstance(start[0], str) else [list(b) for b in start]
 
     def first_ops(case):
-        return start if start and list(case[1][:len(start)]) == start else []
+        return next((b for b in starts if b and list(case[1][:len(b)]) == b), [])
 
     seen_keys, from_snapshot = set(), []
     for i, case in enumerate(cases):
