@@ -125,6 +125,23 @@ of startup_run.py, after main has made the sound system:
   'sflagof i b'    0x005822A0 on the object with the flag i and the bank b: its answer
   'srec n'         the first machine's record (+0x78) given ring entry n as its +0x10 ('srec ffffffff': none)
   'sentv n v a b'  ring entry n's float +0x100 given the bits v, its bytes +0x108 a and +0x110 b
+The scene ops (SCENE_OPS) are the sound at a scene change and the buttons' sounds; each call gives the words, the calls,
+then what scene_after() adds:
+  'snext k n'      the scene's (made by 'sscene') next room: kind k (+0x48) and number n (+0x4C)
+  'slevels a b c d'  the sound heap's levels kept at the sound system's +0x10 to +0x1C
+  'sm1st n'        the first machine put in state n with no handler called
+  'schange'        a scene change (0x004EB6BC)
+  'slevel d'       the heap taken back to depth d (0x004EAC54); 'sstart': to the prepare's level (0x004EB9F4)
+  'spstop n'       the +0x3C pool's sounds stopped over n frames (0x002DEBA0)
+  'srstart n'      the ring's start of the sound n (0x0025BE98): its entry's slot
+  'slcount k n'    the count of the second machine's list k, or of the +0x3C pool's second list (k 5), set to n
+  'sobjs n'        the sound objects' count (+0x38's +0x00) set to n
+  'sering n p x'   entry n's node in the ring's list given a previous node (p 1) and a next one (x 1), itself, or none
+  'sinfo3 f'       the archive's 3D information for any sound: the flags f, or none (ffffffff, as at the start)
+  'sbutton name w x p r'
+                   a button's sound (0x00533078, which goes on to 0x00587BE0) with `name` (as 'sid'): no owner (w 0), one
+                   with no holder (1), a holder with no layout (2), a layout with no root pane (3), a root pane at x (4), or
+                   one under a parent at p (5), both the bits of floats; with the first machine's record (r 1) or none
 The entry ops (ENTRY_OPS) work on the sound system's pools by slot: entry n is the +0x3C pool's slot n, object n the
 +0x38 pool's, group n the +0x48 pool's; the record is the first machine's (+0x78). After each call they give the
 answer, then the entries and pools as entries_summary gives them ('P=' the +0x3C pool's entries in use, 'G=' the
@@ -203,7 +220,8 @@ OPS = ('saudion', 'ssysn', 'senter', 'sactors', 'scmd', 'smove', 'sm3', 'sm3h', 
        'sm2s', 'slinkd', 'sm2st', 'sworld', 'sactor', 'ssavev', 'slinkh', 'slinkc', 'scred', 'spos', 'sm1w', 'sp24',
        'ssysw', 'sm3x', 'sm3l', 'sm1x', 'slink14', 'smap1', 'smapb', 'sflagset', 'sflagof', 'srec', 'sentv', 'ssp30', 'sapos',
        'sobj', 'srecw', 'sebyte', 'sehold', 'sebegin', 'sring1', 'segive', 'setake', 'sostart', 'sostop', 'soget',
-       'soback', 'sasnd', 'srtake', 'srdrop', 'srcmd', 'sgmark')
+       'soback', 'sasnd', 'srtake', 'srdrop', 'srcmd', 'sgmark', 'snext', 'slevels', 'slevel', 'sstart', 'schange',
+       'sm1st', 'sinfo3', 'sbutton', 'spstop', 'sobjs', 'sering', 'slcount', 'srstart')
 INFO, USER_PARAM = 0x00569710, 0x00569884   # the archive's sound info and user parameter (startup_soundprep's ARCHIVE)
 USER_WORD = 0x005699DC                      # the archive's word for a sound (0x00588194 asks with 1)
 HOLD, SET_D8, SET_DC, TRACK2C, TRACK2D = 0x00409100, 0x0040D5EC, 0x0040E1B0, 0x0040EBA8, 0x0040EE34
@@ -215,7 +233,6 @@ ENTRY_SIZE, GROUP_SIZE, OBJECT_SIZE = 0x138, 0x30, 0x50   # the pools' slots: +0
 OUT = AT + 0x480                                          # 'sostart': the answer word
 VTABLE = AT + 0x4C0
 LABEL_TEXT = AT + 0x500
-SCENE = AT + 0x580
 SOUNDS, SOUND_SIZE, MAX_SOUNDS = AT + 0x600, 0xB0, 24
 SAVE, LINK, LINK_PART, DEMO = AT + 0x1680, AT + 0x1750, AT + 0x1780, AT + 0x1790
 NAME_TEXT, NAME2 = AT + 0x17A0, AT + 0x17F0   # 'sm2q': the name's text and a sead::SafeString over it
@@ -240,6 +257,12 @@ M1_FUNCTIONS = (0x00259D28, 0x0025A258, 0x00259E44, 0x0025A668, 0x0025A4B0, 0x00
                 0x00259850, 0x00259C6C, 0x0025A374, 0x0025A460, 0x0025A56C, 0x0025A878, 0x0025AC00, 0x0025AE8C,
                 0x0025AEE8)
 FLAG_OF = 0x005822A0
+SCENE = M1F + 0x8000                          # the object at 0x00709DF8 (0x64 bytes)
+BUTTON = M1F + 0x8080                         # 'sbutton': the owner, its holder, the layout, the pane, its parent
+SCENE_OPS = ('snext', 'slevels', 'slevel', 'sstart', 'schange', 'sm1st', 'sinfo3', 'sbutton', 'spstop', 'sobjs', 'sering', 'slcount',
+             'srstart')
+SCENE_ASKED, LOAD_LEVEL, LOAD_START, BUTTON_SOUND, INFO_3D = 0x004EB6BC, 0x004EAC54, 0x004EB9F4, 0x00533078, 0x005697E0
+STOP_FOR_SCENE, RING_START = 0x002DEBA0, 0x0025BE98
 # The third machine's handlers' objects, apart from startup_effect's area (HEAP + 0x70000)
 M3F = arm_original.HEAP + 0x78000
 WORLD = M3F - 0x3DBBC                         # the object at 0x00706E20: only +0x3DBBC to +0x3DBCB are written
@@ -277,6 +300,7 @@ class SoundCommands:
     def reset(self):
         self.close()
         self.info = (0xFFFFFFFF, 0, 0)
+        self.info3d = 0xFFFFFFFF
         self.label = None
         self.answers = (0, 0, 0)   # the start's result, the virtual +0x14's answer, streams
         self.stream = (0, 0, 0, 0, 0)
@@ -331,7 +355,7 @@ class SoundCommands:
                      (CMD0B, self.on_cmd0b), (SET_E4, self.on_e4), (PAUSE, self.on_pause),
                      (STREAM_INFO, self.on_stream_info), (POSITION, self.on_position), (VOLUME, self.on_volume),
                      (HOLD, self.on_hold), (SET_D8, self.on_d8), (SET_DC, self.on_dc), (AUTO_STOP, self.on_as), (SET_D0, self.on_d0), (TRACK2C, self.on_t2c),
-                     (TRACK2D, self.on_t2d)):
+                     (TRACK2D, self.on_t2d), (INFO_3D, self.on_info_3d)):
             self._patch(a, h)
         self._patch(LABEL, self.on_label, ret=False)   # left to run when there is no archive: it reads through null
         stub = o.o.stub([BX_LR], slot=SLOT_V14)
@@ -475,6 +499,82 @@ class SoundCommands:
         result = self.answers[0]
         o.put(handle, self.new_sound(ident) if result == 0 else 0)
         o.ret(result)
+
+    def on_info_3d(self, uc, pc, size, user):   # (archive, id, info): the info's first word, its flags
+        o = self.orig
+        o.calls.append('i3:%x,%x' % (o.reg(0), o.reg(1)))
+        if self.info3d == 0xFFFFFFFF:
+            return o.ret(0)
+        o.put(o.reg(2), self.info3d)
+        o.ret(1)
+
+    def scene_op(self, kind, args):
+        """The ops on the sound at a scene change and the buttons' sounds (startup_cli.cpp's sceneSoundOp)."""
+        o = self.orig
+        s = o.u32(SOUND_PTR)
+        w = ([int(a, 16) for a in (args[1:] if kind == 'sbutton' else args)] + [0] * 6)[:6]
+        if kind == 'snext':
+            o.o.write(SCENE + 0x48, bytes([w[0] & 0xFF]))
+            o.put(SCENE + 0x4C, w[1])
+            return '-', [], False
+        if kind == 'slevels':
+            for i in range(4):
+                o.put(s + 0x10 + 4 * i, w[i])
+            return '-', [], False
+        if kind == 'sm1st':
+            o.o.write(o.u32(s + 0x50) + 4, bytes([w[0] & 0xFF]))
+            return '-', [], False
+        if kind == 'sinfo3':
+            self.info3d = w[0]
+            return '-', [], False
+        if kind == 'sobjs':
+            o.put(o.u32(s + 0x38), w[0])
+            return '-', [], False
+        if kind == 'slcount':
+            o.put((self.machines()[1] + 0x14 + 0x10 * w[0] if w[0] < 5 else self.pool3c() + 0x24) + 8, w[1])
+            return '-', [], False
+        if kind == 'sering':
+            at = self.entry_at(w[0])
+            o.put(at, at if w[1] else 0)
+            o.put(at + 4, at if w[2] else 0)
+            return '-', [], False
+        self._library_all()
+        answer = '-'
+        if kind == 'srstart':
+            answer = self.slot_text(self.slots(self.pool3c()), o.call(RING_START, [o.u32(s + 0x40), w[0]]))
+        elif kind == 'spstop':
+            o.call(STOP_FOR_SCENE, [self.pool3c(), w[0]])
+        elif kind == 'slevel':
+            o.call(LOAD_LEVEL, [s, w[0]])
+        elif kind == 'sstart':
+            o.call(LOAD_START, [s])
+        elif kind == 'schange':
+            o.call(SCENE_ASKED, [s])
+        else:
+            o.o.write(NAME_TEXT, self.name(args[0]).encode() + b'\0')
+            o.o.write(NAME2, struct.pack('<II', SAFE_STRING_VTABLE, NAME_TEXT))
+            owner, holder, layout, pane, above = [BUTTON + 0x40 * i for i in range(5)]
+            o.o.write(BUTTON, bytes(0x140))
+            for i, (at, v) in enumerate(((owner + 0x1C, holder), (holder, layout), (layout + 0x10, pane),
+                                         (pane + 0xC, above))):
+                o.put(at, v if w[0] >= i + 2 else 0)
+            o.put(pane + 0x1C, w[1])
+            o.put(above + 0x1C, w[2])
+            rec = o.u32(s + 0x50) + 0x78
+            answer = '%x' % (o.call(BUTTON_SOUND, [owner if w[0] else 0, NAME2, rec if w[3] else 0]) & 0xFF)
+        self.after()
+        self.scene_after()
+        return answer, [], False
+
+    def scene_after(self):
+        """What a scene change writes that after() leaves out: the heap's levels, the system's and the first machine's
+        marks and state, the ring's +0x84 and +0x85 and each sound object's +0x4A."""
+        o = self.orig
+        s = o.u32(SOUND_PTR)
+        m1, ring, pool = o.u32(s + 0x50), o.u32(s + 0x40), o.u32(s + 0x38)
+        pieces = [(s + 0x10, 0x10), (s + 0x78, 7), (s + 0x81, 1), (m1, 6), (m1 + 0x44, 0x10), (m1 + 0xD8, 4), (ring + 0x84, 2)]
+        pieces += [(o.u32(o.u32(pool + 8) + 4 * i) + 0x4A, 1) for i in range(o.u32(pool))]
+        o.bl += ' ' + ' '.join('B%x:%s:%s' % (at, o.o.read(at, n).hex(), '1' * n) for at, n in sorted(pieces))
 
     def on_d8(self, uc, pc, size, user):   # (sound), the value in s0
         o = self.orig
@@ -826,6 +926,8 @@ class SoundCommands:
             return self.answer_machine(o.call(PLAY, [m2, NAME2, f, a, b])), [], False
         if kind == 'sasnd':
             return self.entry_op(kind, args, [])
+        if kind in SCENE_OPS:
+            return self.scene_op(kind, args)
         if kind == 'sactor':
             vals = [o.u32(ACTOR_KINDS[w]) if w in ACTOR_KINDS else int(w, 16) for w in args]
             y, kind_, d7, e0, cc = (vals + [0] * 5)[:5]
@@ -1092,7 +1194,7 @@ class SoundCommands:
             if words[0] == 0xFFFFFFFF:
                 o.put(SCENE_PTR, 0)
             else:
-                o.o.write(SCENE, bytes(0x24))
+                o.o.write(SCENE, bytes(0x64))
                 o.o.write(SCENE + 0x18, bytes([words[0] & 0xFF]))
                 if len(words) > 2:
                     o.put(SCENE + 0x1C, words[1])

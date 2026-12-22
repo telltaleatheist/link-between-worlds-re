@@ -265,8 +265,11 @@ void Ring106FC4::setUp() {
 // 0x0025BDA4
 Entry109A64* Ring106FC4::startByName(Ring106FC4* ring, const sead::SafeString& name) {
     const uint32_t id = SoundSystem::sInstance->itemId(name);
-    if (id == 0xFFFFFFFFu)
-        return nullptr;
+    return id == 0xFFFFFFFFu ? nullptr : start(ring, id);
+}
+
+// 0x0025BE98
+Entry109A64* Ring106FC4::start(Ring106FC4* ring, uint32_t id) {
     if (!ring)
         originalFaults(0x0025B97C, "no ring");
     if (!ring->mayStart(id))

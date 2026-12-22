@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4720 functions, 633.50 KB of 5704 KB (11.11%); 189 functions, 22.37 KB replaced; 5048.4 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4732 functions, 635.50 KB of 5704 KB (11.14%); 189 functions, 22.37 KB replaced; 5046.4 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -228,6 +228,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-319 | 29 | 3.23 |
 | ALBW-321 | 12 | 4.13 |
 | ALBW-323 | 16 | 4.82 |
+| ALBW-324 | 12 | 2.00 |
 | ALBW-325 | 3 | 0.54 |
 | ALBW-327 | 10 | 4.05 |
 | ALBW-328 | 14 | 5.11 |
@@ -301,7 +302,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `004371D8` | src/game/layout/drawer.cpp DrawVisitor::parts | stops at a part that draws itself (0x005036A0, not ported) |
 | `0026E1B0` | src/game/layout/drawer.cpp GameParts::calculateMtx | stops at a part that draws itself (0x0067F578, not ported); with only +0xC0 set, after the alpha: before that path's own copy of the matrix (0x0026E2B8 to 0x0026E620) and its children's alphas |
 | `001312BC` | src/game/graphics/camera_calc.cpp albw::display::RenderSingleton::calc | by hand from the disassembly: the cameras and the culling volumes (0x001312BC to 0x001315B8, 764 bytes); missing: all that is drawn when the screen is not covered (0x001315B8 to the end), a stop |
-| `0014AA1C` | src/game/app/engine_singleton.cpp albw::EngineSingleton::requestScene | by hand from the disassembly; stops where the music is told (0x004EB6BC, not ported), after the scene is asked for, and where the current scene is paused with +0x22 set (0x00109630, not ported) |
+| `0014AA1C` | src/game/app/engine_singleton.cpp albw::EngineSingleton::requestScene | by hand from the disassembly; stops where the current scene is paused with +0x22 set (0x00109630, not ported) |
 | `0037AFFC` | src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::prepareScene | by hand from the disassembly; stops at the first of its two sound calls (0x002DF790, not ported) |
 | `0066777C` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; the change logged by name (0x0010BEB4, not ported) runs only once a logger is set, and this machine's states have no exits |
 | `005CAAD4` | src/game/common/game_tables.cpp loadFileRooms | only the rooms of the 27 rows at 0x00712978 (0x005CAD58 to 0x005CAFFC); what else it writes is not ported |

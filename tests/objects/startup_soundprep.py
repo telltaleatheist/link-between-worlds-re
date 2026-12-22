@@ -33,7 +33,8 @@ and the effect functions the prepare reaches, called alone on the first music ma
 
 The library's calls are hooked (their code replaced by a return) and logged in the calls, with their arguments, in
 order: 'ar:<data manager>' (0x0057F260), 'id:<archive>,<name>' (0x0056D3E4), 'ld:<data manager>,<id>,<r2>,<r3>,<5th>'
-(0x00495BD0), 'hs:<sound heap>' (0x0041E1C4), 'fx5:<bus>,<effect>,<parameters>' and 'fx6:...' (nw::snd's
+(0x00495BD0), 'hs:<sound heap>' (0x0041E1C4), 'hl:<sound heap>,<level>'
+(0x0041E178), 'fx5:<bus>,<effect>,<parameters>' and 'fx6:...' (nw::snd's
 AppendEffect for a DSP reverb, 0x004082C8, and a DSP delay, 0x00408254, which the framework part's hand-off, 0x0048F0B0,
 calls). nw::snd's other AppendEffect overloads (0x004083B0, 0x00408368, 0x004083F8) stop as not ported, as ours do. 'pprep' prints the blocks the prepare made (bytes it wrote marked) and, whole, the words it may change in
 objects that were there before (PIECES); 'pvol' the players' volumes.
@@ -57,7 +58,7 @@ OWNER = AT + 0x22C0
 BX_LR = 0xE12FFF1E
 NODE_OFFSET = 0x10                 # the holder's node (+0x10), each bus list's offset
 STARTED = 0x00714CB5                # the byte 0x00408458 reads
-LIBRARY = [0x0057F260, 0x0056D3E4, 0x00495BD0, 0x0041E1C4, 0x004082C8, 0x00408254]
+LIBRARY = [0x0057F260, 0x0056D3E4, 0x00495BD0, 0x0041E1C4, 0x0041E178, 0x004082C8, 0x00408254]
 APPEND_OTHERS = [0x004083B0, 0x00408368, 0x004083F8]   # nw::snd's AppendEffect for the other kinds
 FACTORY, ATTACH, RELEASE, APPEND, HAND_OFF = 0x00493800, 0x0048C7F8, 0x0048C91C, 0x0048CD04, 0x0048F0B0
 
@@ -97,7 +98,7 @@ class SoundPrep:
     def _install(self):
         from unicorn import UC_HOOK_CODE
         o = self.orig
-        handlers = dict(zip(LIBRARY, (self.on_archive, self.on_item_id, self.on_load, self.on_save, self._fx('fx5'),
+        handlers = dict(zip(LIBRARY, (self.on_archive, self.on_item_id, self.on_load, self.on_save, self.on_heap_level, self._fx('fx5'),
                                       self._fx('fx6'))))
         handlers[0x0056D50C], handlers[0x0040BE08] = self.on_bus_free, self.on_update
         for a in handlers:
@@ -147,6 +148,10 @@ class SoundPrep:
         o = self.orig
         o.calls.append('hs:%x' % o.reg(0))
         o.ret(self.answers['level'])
+
+    def on_heap_level(self):
+        o = self.orig
+        o.calls.append('hl:%x,%x' % (o.reg(0), o.reg(1)))
 
     def _fx(self, tag):
         def handler():

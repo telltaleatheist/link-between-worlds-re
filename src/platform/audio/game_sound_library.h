@@ -65,6 +65,7 @@ public:
     const char* itemLabel(const albw::sound::Part10CAAC& data, uint32_t id) override;
     void loadData(albw::sound::Part10CAAC& data, uint32_t id) override;
     int32_t saveHeapState(albw::sound::Part10B64C& player) override;
+    void loadHeapState(albw::sound::Part10B64C& player, int32_t level) override;
     bool appendDspReverb(int32_t bus, albw::sound::DspReverb& effect,
                          const albw::sound::DspReverbParameter* param) override;
     bool appendDspDelay(int32_t bus, albw::sound::DspDelay& effect, const albw::sound::DspDelayParameter* param) override;
@@ -138,9 +139,6 @@ public:
     uint32_t sound3DWorkSize(albw::sound::Part10C51C& manager) override;
     bool startSound3D(albw::sound::Part10C51C& manager, void* work, uint32_t size) override;
     void finishSound3D(albw::sound::Part10C51C&) override {}
-
-    // 0x0041E178 on the sound heap: not yet called by the game's ported code (docs/sound.md, "The sound heap's level").
-    void loadHeapState(albw::sound::Part10B64C& player, int32_t level);
 
     // The sound tables the player needs for every sound (sound_player.h): from the player's own code.bin, or given (a test).
     // Until set, a start is refused.

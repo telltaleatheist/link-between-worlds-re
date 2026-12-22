@@ -34,6 +34,8 @@
 #include "game/sead/frame_heap.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/file_device.h"
+#include "game/common/layout_holder.h"
+#include "game/layout/layout.h"
 #include "game/common/game_tables.h"
 #include "platform/system/float_mode.h"
 #include "game/sdk/input_library.h"
@@ -314,8 +316,14 @@ struct TestLibrary final : albw::sound::SoundLibrary {
                        bool, const albw::sound::SoundStartInfo*) override {
         albw::notPorted(0x0040A7EC);
     }
-    bool sound3DInfo(albw::sound::Part10B64C&, uint32_t, albw::sound::Sound3DInfo*) override {
-        albw::notPorted(0x005697E0);
+    int32_t info3D = -1;   // 'sinfo3': the flags, or -1 for a sound with none
+    bool sound3DInfo(albw::sound::Part10B64C& player, uint32_t item, albw::sound::Sound3DInfo* out) override {
+        gCalls.push_back("ar:" + hex(addr(player.part140)));
+        gCalls.push_back("i3:" + hex(objtest::soundprep_image::kArchive) + "," + hex(item));
+        if (info3D == -1)
+            return false;
+        out->flags = uint32_t(info3D);
+        return true;
     }
     uint32_t soundUserParamOf(albw::sound::Part10B64C&, uint32_t) override { albw::notPorted(0x00569884); }
     void soundCommand0B(albw::sound::LibrarySound& sound, uint8_t value) override {
@@ -386,6 +394,10 @@ struct TestLibrary final : albw::sound::SoundLibrary {
     int32_t saveHeapState(albw::sound::Part10B64C& player) override {
         gCalls.push_back("hs:" + hex(player.soundHeap == &gSoundHeap ? objtest::soundprep_image::kSoundHeap : 0));
         return level;
+    }
+    void loadHeapState(albw::sound::Part10B64C& player, int32_t to) override {
+        gCalls.push_back("hl:" + hex(player.soundHeap == &gSoundHeap ? objtest::soundprep_image::kSoundHeap : 0) + "," +
+                         hex(uint32_t(to)));
     }
     bool appendDspReverb(int32_t bus, albw::sound::DspReverb& effect, const albw::sound::DspReverbParameter* p) override;
     bool appendDspDelay(int32_t bus, albw::sound::DspDelay& effect, const albw::sound::DspDelayParameter* p) override;
@@ -710,6 +722,116 @@ bool soundEntryOp(const std::string& op, const std::string& word, const std::str
     blocks = soundCmdAfter();
     return true;
 }
+// What a scene change writes that soundCmdAfter leaves out (startup_soundcmd.py's scene_after()).
+std::string sceneSoundAfter() {
+    namespace snd = albw::sound;
+    snd::SoundSystem* sys = snd::SoundSystem::sInstance;
+    objtest::BlockImage image;
+    const uint32_t sa = sead::Heap::address3ds(sys);
+    for (uint32_t i = 0; i < 4; ++i)
+        image.at(sa + 0x10).u32(4 * i, uint32_t(sys->m10[i]));
+    for (uint32_t i = 0; i < 7; ++i)
+        image.at(sa + 0x78).u8(i, sys->m78[i]);
+    image.at(sa + 0x81).u8(0, sys->m78[9]);
+    const snd::MusicMachine1* m1 = sys->machine1;
+    image.at(addr(m1)).u32(0, m1->state.count);
+    image.at(addr(m1)).u8(4, uint8_t(m1->state.current));
+    image.at(addr(m1)).u8(5, uint8_t(m1->state.previous));
+    for (uint32_t i = 0; i < 4; ++i)
+        image.at(addr(m1) + 0x44).u32(4 * i, uint32_t(m1->m44[i]));
+    image.at(addr(m1) + 0xD8).u8(0, m1->mD8);
+    image.at(addr(m1) + 0xD8).u8(1, m1->mD9);
+    image.at(addr(m1) + 0xD8).u8(2, m1->mDA);
+    image.at(addr(m1) + 0xD8).u8(3, m1->mDB);
+    image.at(addr(sys->ring40) + 0x84).u8(0, sys->ring40->m84);
+    image.at(addr(sys->ring40) + 0x84).u8(1, sys->ring40->m85);
+    const auto& objects = sys->pool38->entries;
+    for (int32_t i = 0; i < objects.size(); ++i)
+        image.at(slotAddr(objects, i) + 0x4A).u8(0, objects.at(i)->m4A);
+    std::ostringstream printed;
+    image.print(printed);
+    return printed.str();
+}
+
+// The ops on the sound at a scene change and the buttons' sounds (startup_soundcmd.py's SCENE_OPS).
+bool sceneSoundOp(const std::string& op, const std::string& text, std::string& answer, std::string& blocks) {
+    static const char* const kOps[] = {"snext", "slevels", "slevel", "sstart", "schange", "sm1st", "sinfo3", "sbutton",
+                                       "spstop", "sobjs", "sering", "slcount", "srstart"};
+    if (std::find(std::begin(kOps), std::end(kOps), op) == std::end(kOps))
+        return false;
+    namespace snd = albw::sound;
+    snd::SoundSystem* sys = snd::SoundSystem::sInstance;
+    std::stringstream in(text);
+    std::string skip, name;
+    in >> skip;
+    if (op == "sbutton")
+        in >> name;
+    std::vector<uint32_t> w;
+    for (unsigned long v = 0; in >> std::hex >> v;)
+        w.push_back(uint32_t(v));
+    w.resize(6, 0);
+    if (op == "snext") {   // the scene's next room: kind and number
+        albw::Object00709DF8::sInstance->next.kind = int8_t(uint8_t(w[0]));
+        albw::Object00709DF8::sInstance->next.number = int32_t(w[1]);
+        return true;
+    }
+    if (op == "slevels") {
+        for (uint32_t i = 0; i < 4; ++i)
+            sys->m10[i] = int32_t(w[i]);
+        return true;
+    }
+    if (op == "sm1st") {
+        sys->machine1->state.current = int8_t(uint8_t(w[0]));
+        return true;
+    }
+    if (op == "sinfo3") {
+        gLibrary.info3D = int32_t(w[0]);
+        return true;
+    }
+    if (op == "sobjs") {
+        sys->pool38->entries.ptrNum = int32_t(w[0]);
+        return true;
+    }
+    if (op == "slcount") {
+        (w[0] < 5 ? sys->machine2->lists[w[0]].count : sys->pool3C->list24.count) = int32_t(w[1]);
+        return true;
+    }
+    if (op == "sering") {
+        sead::ListNode& node = sys->pool3C->entries.at(int32_t(w[0]))->node00;
+        node.prev = w[1] ? &node : nullptr;
+        node.next = w[2] ? &node : nullptr;
+        return true;
+    }
+    if (op == "srstart")
+        answer = slotText(slotOf(sys->pool3C->entries, snd::Ring106FC4::start(sys->ring40, w[0])));
+    else if (op == "spstop")
+        sys->pool3C->stopForScene(int32_t(w[0]));
+    else if (op == "slevel")
+        sys->loadHeapLevel(int32_t(w[0]));
+    else if (op == "sstart")
+        sys->loadHeapStart();
+    else if (op == "schange")
+        snd::SoundSystem::sceneAsked(sys);
+    else {   // sbutton name what x parent record
+        alignas(nw::lyt::Pane) static unsigned char paneAt[2][sizeof(nw::lyt::Pane)];
+        std::memset(paneAt, 0, sizeof(paneAt));
+        nw::lyt::Pane* pane = reinterpret_cast<nw::lyt::Pane*>(paneAt[0]);
+        nw::lyt::Pane* above = reinterpret_cast<nw::lyt::Pane*>(paneAt[1]);
+        std::memcpy(&pane->translate[0], &w[1], 4);
+        std::memcpy(&above->translate[0], &w[2], 4);
+        nw::lyt::GameLayout layout;
+        albw::LayoutHolder holder;
+        pane->parent = w[0] >= 5 ? above : nullptr;
+        layout.rootPane = w[0] >= 4 ? pane : nullptr;
+        holder.layout = w[0] >= 3 ? &layout : nullptr;
+        const std::string full = musicName(name);
+        answer = hex(snd::SoundSystem::startOn(sys, sead::SafeString(full.c_str()), w[0] >= 2 ? &holder : nullptr,
+                                               w[3] ? &sys->machine1->part78 : nullptr) ? 1 : 0);
+    }
+    blocks = soundCmdAfter() + " " + sceneSoundAfter();
+    return true;
+}
+
 // The pool entries in use (the +0x3C pool's second list): their words as blocks (startup_soundcmd.py's
 // entries_after()), and the sound objects' parts' positions.
 void soundEntriesAfter(objtest::BlockImage& image) {
@@ -2123,6 +2245,8 @@ int main() {
             std::memcpy(&x->m100, &bits, 4);
             x->m108 = uint8_t(a);
             x->m110 = uint8_t(b);
+        } else if (sceneSoundOp(op, text, answer, blocks)) {
+            // the sound at a scene change (startup_soundcmd.py)
         } else if (soundEntryOp(op, word, text, answer, blocks)) {
             // the sound entries, groups and sound objects (startup_soundcmd.py)
         } else if (op == "sp24") {   // the archive player's byte +0x148

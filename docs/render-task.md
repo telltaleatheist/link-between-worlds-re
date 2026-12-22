@@ -685,7 +685,7 @@ What the task does, through its base:
 - **Exit** (`0x0025D92C`): the effects cleared, the resource root's scene slot closed.
 
 **Where it stops.** The whole start stops in the scene's prepare at its first sound call (`0x002DF790`). A scene past its
-prepare, which the tests set up, stops as the next scene is asked for, where the music is told (`0x004EB6BC`).
+prepare, which the tests set up, asks for the next scene and tells the sound system (docs/sound.md, "A scene change").
 
 The tests: `startup_first_scene` compares the task as it is made and the request; `startup_first_scene_slots` the prepare,
 the exit and what they and the request for the next scene call; `startup_first_scene_start` the whole start up to the

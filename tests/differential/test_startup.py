@@ -3702,14 +3702,14 @@ FIRST_SLOT_WAIVE = (
 def first_scene_slots(c):
     """What the first scene's slots call, against the original after main, the run and a task's heap
     (tests/objects/startup_first.py): the resource root's slots and the VRAM's opened and closed at every level; the
-    scene's prepare to its stop, and its exit; the next scene asked for each way 0x0014AA1C can answer, up to the music
-    call no one has ported; two task classes compared, and a running task found by its class; the fade from a task;
+    scene's prepare to its stop, and its exit; the next scene asked for each way 0x0014AA1C can answer, with the sound told; two task classes compared, and a running task found by its class; the
+    fade from a task;
     the StreetPass object in heaps with less and less room, its texts and the SDK's box."""
     b = H_SLOT_BASE + ['bsing 20000 1', 'rm1c 1']
-    s = b + ['rroot', 'rscene', 'rzput e14 1', 'rzput e18 1', 'rzput e28 1', 'rzput r10c 1', 'fset']
+    s = b + [POPEN % 5, 'rroot', 'rscene', 'rzput e14 1', 'rzput e18 1', 'rzput e28 1', 'rzput r10c 1', 'fset']
     e = H_ENTER_BASE + ['rm1c 1', 'rscene']
     x = ['run', 'eheap 200000', 'ehold', 'emake 1 1', 'rtask 80000', 'bsing 20000 1', 'rm1c 1', 'rscene', 'rinst']
-    MUSIC, C = 'notported@4eb6bc', [(NORMAL, b + ops) for ops in (
+    C = [(NORMAL, b + ops) for ops in (
         ['rzroot o 0', 'rzroot o 1', 'rzroot v 0 1234', 'rzroot v 1 880', 'rzroot o 3', 'rzroot o 2', 'rzroot a 2',
          'rzroot c 4', 'rzroot c 0', 'rzroot c 3', 'rzroot c 1', 'rzroot s 0', 'rzroot x 0'],
         ['rzroot o 7', 'rzroot c 7'], ['rzroot p 8', 'rzroot q 8', 'rzroot p 9', 'rzroot q 9', 'rzroot q 3'], ['rzroot o 6', 'rzroot v 1 11', 'rzroot v 0 7', 'rzroot c 2', 'rzroot p 1', 'rzroot p 5', 'rzroot q 6',
@@ -3737,9 +3737,10 @@ def first_scene_slots(c):
     C += [(NORMAL, s + ['fk - -', 'fk - -', 'rzkind %s 1' % k] + find + ['fst 1 4'] + find + ['f60 1 5'] + find)
           for k in ('2 3', '1 7', '3 one', '5 1')]
     # the next scene asked for
-    C += [(NORMAL, s + ['rzask 2 %x %x' % kf], MUSIC) for kf in ((0, 0), (1, 0), (2, 0), (3, 7), (4, 1))]
-    C += [(NORMAL, s + ['fk - -', 'rzkind 2 3 0', 'fst 0 4', 'rzask 2 0 2'], MUSIC), (NORMAL, s + ['rzask 1 5 3'], MUSIC),
-          (NORMAL, s + ['rznext'], MUSIC), (NORMAL, s + ['rzput o60 0', 'rznext'], MUSIC),
+    C += [(NORMAL, s + ['rzask 2 %x %x' % kf]) for kf in ((0, 0), (1, 0), (2, 0), (3, 7), (4, 1))]
+    C += [(NORMAL, s + ['fk - -', 'rzkind 2 3 0', 'fst 0 4', 'rzask 2 0 2']), (NORMAL, s + ['rzask 1 5 3']),
+          (NORMAL, s + ['rznext']), (NORMAL, s + ['rzput o60 0', 'smap 0 1 1 1 4', 'rznext']),
+          (NORMAL, s + ['rzput o60 0', 'rznext'], 'fault@582278'),
           (NORMAL, s + ['rzput e22 1', 'rznext'], 'notported@109630'),
           (NORMAL, s + ['rzput t30 1', 'rznext']), (NORMAL, s + ['fsbusy 4 1', 'rznext']),
           (NORMAL, s + ['rzput e28 0', 'rznext', 'rzput e28 1', 'rzput o60 1', 'rznext', 'rzput o61 1', 'rznext']),
@@ -3787,7 +3788,7 @@ def first_scene_start(c):
     GO = ['rzto 0', 'rzslot 30'] + ['rzslot 58', 'bsstep', 'bsleep 100000'] * 6 + ['rzslot 58']
     C = [(NORMAL, W + ['rzinit', 'rzframe', 'rzframe', 'rzq bsleep 1'], 'notported@2df790'),
          (NORMAL, N + ['rzrel 2 1', 'rzrel 2 5', 'rzput i670 1', 'rzrel 2 1', 'rzrel 0 2', 'rzrel 0 1'], None)]
-    C += [(NORMAL, N + q(o + GO), 'notported@4eb6bc') for o in (
+    C += [(NORMAL, N + q(o + GO), None) for o in (
         [MADE, R, R + ['bfs m c8a04554']] +
         [MADE + [d] for d in ('bfs i ' + _NF, 'bfinfo 3 1 1', 'bfpoke %s 10 ff' % _COMMON, 'bfpoke %s 100 ff' % _S0,
                               'bfpoke %s 100 ff' % _S1, 'bfpoke %s f00 ff' % _S2, 'bfs p ' + _NF, 'bftrunc %s 1000' % _S1)])]
@@ -3795,7 +3796,7 @@ def first_scene_start(c):
     C += [(NORMAL, N + ['rzput 9c0 %x' % n, 'rzto 0'], stop) for n, stop in ((0, None), (1, None), (2, 'notported@37b224'))]
     C += [(NORMAL, N + [o for h in ('1a', '19', '13', 'b', '1b') for o in ('rzput hold ' + h, 'rzexec 0')], 'notported@37afc4'),
           (NORMAL, N + ['rzput hold ffffffff', 'rzput tbc 1', 'rzexec 0'], 'notported@37afc4'),
-          (NORMAL, N + ['rzput hold ffffffff', 'rzput tbc 0', 'rzexec 0'], 'notported@4eb6bc'), (NORMAL, N + ['rzput tbc ffff', 'rzexec 0'], 'notported@4eb6bc')]
+          (NORMAL, N + ['rzput hold ffffffff', 'rzput tbc 0', 'rzexec 0'], None), (NORMAL, N + ['rzput tbc ffff', 'rzexec 0'], None)]
     C.append((NORMAL, N + ['rzput e22 1', 'rznext'], 'notported@109630'))
     C.append((NORMAL, N + ['rzput 9c0 0', 'rzto 0', 'rzput tbc 5', 'rzput td0 1', 'rzslot 58', 'rzslot 58'], None))
     C.append((NORMAL, N + q(MADE + ['rzto 0', 'rzslot 30', 'rzput s16 1', 'rzput e20 0', 'rzslot 30', 'rzslot 58', 'rzput hold 1b',

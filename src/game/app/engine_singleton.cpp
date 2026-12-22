@@ -18,6 +18,7 @@
 #include "game/sead/task.h"
 #include "game/sead/task_mgr.h"
 #include "game/sead/task_scene.h"
+#include "game/sound/sound_system.h"
 #include "game/sdk/system_settings.h"
 
 namespace albw {
@@ -236,7 +237,8 @@ bool EngineSingleton::requestScene(const sead::TaskClassId& id, int32_t fader) {
     if (!m18->requestTaskFrom(arg))
         return false;
     m28 = nullptr;
-    notPorted(0x004EB6BC);   // the sound system's music told of the change
+    sound::SoundSystem::sceneAsked(sound::SoundSystem::sInstance);
+    return true;
 }
 
 }  // namespace albw

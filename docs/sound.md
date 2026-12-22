@@ -605,9 +605,9 @@ sections less one after making a new one, or -1 when it has no room for the stat
 (`0x0041D87C`). The singleton's +0x10 to +0x1C are a stack of four such levels:
 
 - `0x004EADBC` (save at depth k below 4) keeps a new level at depth k unless one above 0 is there, and clears the deeper ones;
-- `0x004EAC54` (back to depth k) hands the level at k, or the nearest shallower one above 0, to the heap's load
+- `0x004EAC54` (back to depth k; `SoundSystem::loadHeapLevel`) hands the level at k, or the nearest shallower one above 0, to the heap's load
   (`0x0041E178`, which frees what was loaded after it), and clears the deeper ones;
-- `0x004EB9F4` hands back the level at +0x10 (the one the prepare kept) and clears the rest.
+- `0x004EB9F4` (`SoundSystem::loadHeapStart`) hands back the level at +0x10 (the one the prepare kept) and clears the rest.
 
 So later game logic reads the level twice: it compares it with 0 and hands it back to the heap. It never reads the heap's
 room: no size check on the sound heap was found in these three or in the prepare. What the group load does to the room on
@@ -1376,6 +1376,54 @@ the original's faulting instruction.
 - BardSong whole, and the dungeon handlers on to the ring's start.
 
 The pools' entries are compared by slot after each op.
+
+### A scene change, ported (ALBW-324)
+
+When a scene is asked for (`0x0014AA1C`), the sound system is told (`0x004EB6BC`, `SoundSystem::sceneAsked`, `src/game/sound/
+scene_sound.cpp`). In order:
+
+1. +0x79 is cleared, and the music stops over 60 frames (`0x00296BD0`), held music too. The one exception is the staff credits'
+   music (the name at `0x00711F6C`): while it plays and +0x81 is clear, it plays on.
+2. Every machine about to play is stopped at once and freed (`0x0029450C`).
+3. The sounds in play stop over 30 frames (`0x002DEBA0`), but for those of player 2.
+4. The first machine decides how much of the sound heap the next room still needs (`0x0025B398`, below), and goes back to
+   state 0.
+5. The ring's +0x84 and +0x85 and every sound object's +0x4A are cleared (`0x00297648`): from here a new sound is
+   refused, unless it is one of the players 2 and 3 through the ring, until they are set again. +0x81 is cleared.
+
+**How much of the heap is kept.** The levels are those of "The sound heap's level". With the engine's +0x25 at 2 or 3
+nothing is freed. Otherwise, by the room the game goes to (the object at `0x00709DF8`, +0x48 its kind and +0x4C its
+number) and the sound group of that room's row (`0x00582260`):
+
+| The next room | The heap goes back to |
+|---|---|
+| no such object, or this room or the next of kind 8 or 0x26 | the prepare's level (`0x004EB9F4`) |
+| its group is 0xB | depth 1 (`0x004EAC54`) |
+| the first machine's +0x3C is 0x1A | the prepare's level when +0x81 is set, else nothing is freed |
+| its group is not the first machine's +0x3C | depth 2 |
+| the same group, from the room 0x1E of kind 1 with +0x20 at 2 | depth 1 |
+| the same group, from anywhere else | nothing is freed |
+
+Before that, out of state 0, the first machine's +0x44 to +0x50 become -1, +0xD9 and +0xDA are cleared, and on the way to
+a room of kind 0x15 its music is asked for at once: the field table's name 19 with the save's flag 0x2D2, else 18.
+
+Asked for depth 0, `0x004EAC54` hands the level to the heap twice. Nothing found passes it 0: its direct calls pass 1 or 2.
+
+### The buttons' sounds, ported (ALBW-324)
+
+`0x00533078` starts a menu button's sound by its name: it hands the sound system to `0x00587BE0` (`SoundSystem::startOn`).
+The sound goes through the ring's check like any other (`0x0025BE98`, the part `0x0025BDA4` shares). Then, unless the archive's 3D
+information for the sound has bit 2 clear, it is heard left or right by where the button is (`0x00588004`): the root
+pane's x, plus its parent's x when it has one, times 0.0025, held to -0.6 to 0.6. So a button 240 units from the middle is as far
+to one side as any gets. A button with no layout to look at is heard in the middle.
+
+#### Tests
+
+`scene_sound_change` (tests/differential/test_scene_sound.py, the ops in tests/objects/startup_soundcmd.py's SCENE_OPS) runs both
+after main with music and sounds made up on both sides, and compares nw::snd's calls in order, the lists, and every word a call
+may change: every kind of room on each side of the change, the groups against +0x3C, the engine's +0x25 in each kind of
+state, each level kept or not; and a button's sound with each piece of its layout missing, at places on each side of
+the ends, with no number, and with the pool run out.
 
 ## The library on the PC (ALBW-146)
 

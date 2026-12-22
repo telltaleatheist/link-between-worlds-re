@@ -68,6 +68,8 @@ struct GameTables {
     char soundNames[71][64];
     SoundCommandRow soundRows[13];
     char soundName00711FB0[64];
+    // The staff credits' music (the word 0x00711F6C), which a scene change lets play on (0x004EB6BC).
+    char staffCreditName[64];
     // The music names the third music machine knows (docs/sound.md, "The music's kinds"): the 15 at 0x00711EB0.
     char musicNames[15][64];
     // The music name in 0x00257528's own code (its literal at 0x00257918).

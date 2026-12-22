@@ -16,6 +16,7 @@ constexpr uint32_t kFilterSizes = 0x00716150;
 constexpr uint32_t kSoundNames = 0x00711FC8;
 constexpr uint32_t kSoundRows = 0x007120E4;
 constexpr uint32_t kSoundRowNames = 0x00711F90;
+constexpr uint32_t kStaffCreditName = 0x00711F6C;
 constexpr uint32_t kMusicNames = 0x00711EB0;
 constexpr uint32_t kMusicName00257918 = 0x00257918;
 constexpr uint32_t kMachine2Names = 0x00711E68;
@@ -93,7 +94,8 @@ bool loadSoundNames(const uint8_t* code, std::size_t size) {
     gTables.actorKind00693350 = word(code, 0x00693350);
     for (uint32_t i = 0; i < 15; ++i)
         gTables.heightScales[i] = albw_f32_from_bits(word(code, kHeightScales + 4 * i));
-    return text(code, size, word(code, kSoundRowNames + 0x1C), gTables.soundName00711FB0);
+    return text(code, size, word(code, kStaffCreditName), gTables.staffCreditName) &&
+           text(code, size, word(code, kSoundRowNames + 0x1C), gTables.soundName00711FB0);
 }
 
 // A table of `count` name pointers at `address`; a null one is left empty and marked in `null`.

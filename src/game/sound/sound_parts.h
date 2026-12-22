@@ -342,6 +342,8 @@ public:
     Pool1078C0();
     // 0x00297750: each entry's part set up as a 3D actor (Entry109994::setUp3D), in order.
     void setUp3D();
+    // 0x00297648: each entry's +0x4A cleared: startSound refuses until it is set.
+    void refuseStarts();
 
     sead::ObjArray<Entry109994> entries;          // +0x00
     sead::OffsetList list14;                      // +0x14
@@ -510,6 +512,9 @@ public:
     // entry not in use given back, and one that is the sound `id` stopped over `frames` (Entry109A64::stop) and, with
     // `frames` 0, given back.
     void stopById(uint32_t id, int32_t frames);
+    // 0x002DEBA0: over the second list, each entry in use stopped over `frames` unless its sound's player is 2, and given
+    // back with `frames` 0; one not in use given back.
+    void stopForScene(int32_t frames);
 
     sead::ObjArray<Entry109A64> entries;   // +0x00
     sead::OffsetList list14;               // +0x14
@@ -1017,6 +1022,8 @@ public:
     // An entry taken that is still in a list of the ring's kind is given back and another taken.
     // `ring` is the singleton's +0x40, read only once the id is known.
     static Entry109A64* startByName(Ring106FC4* ring, const sead::SafeString& name);
+    // 0x0025BE98: the same with the id known.
+    static Entry109A64* start(Ring106FC4* ring, uint32_t id);
     // 0x0025B970: whether the sound `id` may start, by its player and its user parameter (the archive's answers; with
     // its bit 2, not while the sound system's pool has the sound; with bit 1, not while the ring has it). Before
     // saying yes, bit 3 stops the sound in the pool at once (0x002DF174), else bit 1 stops it in the ring (stopById).

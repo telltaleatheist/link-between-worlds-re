@@ -185,6 +185,10 @@ public:
     // has no bit 4, the machines of the second and third lists of the battle room's end (bit 8) are freed too
     // (freeKinds), +0x1A8 cleared and +0x128's bits 0x60. Returns whether one was stopped.
     bool stopMachines(uint32_t mask, int32_t which, int32_t frames, int32_t keepHeld);
+    // 0x00296BD0: every machine that plays stopped over `frames`, those held too (stopMachines).
+    void stopAll(int32_t frames);
+    // 0x0029450C: every machine of the second and third lists stopped at once, reset and freed.
+    void freeListed();
     // 0x00295E40: the machines of the second and third lists with a bit of `mask` in their kinds stopped at once,
     // reset and freed.
     void freeKinds(uint32_t mask);
@@ -286,6 +290,9 @@ public:
     static bool roomMusic(sead::BufferedSafeString& out, int32_t flag);
     // 0x00259384: does nothing (given the name of the music the second machine was told to play).
     void playByName(const sead::SafeString& name) { (void)name; }
+    // 0x0025B398: the game goes to another scene: unless the engine's +0x25 is 2 or 3, freeSceneSounds; then the state
+    // changed to 0.
+    void sceneAsked();
     // 0x00259CC4 (through 0x00259CBC on the sound system): bit `bit` of the words at +0x58 set; -1 sets all three
     // words to -1, and a bit of 0x40 or more (unsigned) does nothing. A bit from 0x20 to 0x3F sets bit `bit` - 0x20 of
     // +0x58 after copying +0x5C over it: +0x5C itself is never changed (docs/sound.md, "The music's states").
@@ -336,6 +343,11 @@ public:
     void execute00259460();
     void execute00259388();
     void execute0025A460();
+
+    // 0x0025B398's part from 0x0025B3BC to 0x0025B548: out of state 0, +0x44 to +0x50 set to -1, +0xD9 and +0xDA
+    // cleared and, on the way to a room of kind 0x15, its music asked for; then the sound heap taken back as far as the
+    // next room's sound group asks (docs/sound.md, "A scene change").
+    void freeSceneSounds();
 
     StateMgr<MusicMachine1> state;       // +0x00
     uint8_t m24 = 0;                     // +0x24

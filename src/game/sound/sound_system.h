@@ -16,6 +16,7 @@ struct TaskCreateArg;
 }
 
 namespace albw {
+class LayoutHolder;
 namespace sound {
 
 // 0x84 bytes (its disposer's vtable 0x006F80D8).
@@ -117,6 +118,21 @@ public:
     static void startRecordChecked(SoundSystem* system, const sead::SafeString& name, Part10A464* record);
     // 0x00587F74: the same without the first machine's byte: whether the sound started.
     static bool startChecked(SoundSystem* system, const sead::SafeString& name, Part10A464* record);
+    // 0x00587BE0: the ring's sound `name` started through its check (Ring106FC4::start) and given to `record` (one of its
+    // own, let go at the end, with none); then, unless the archive's 3D information for the sound has bit 2 clear, heard
+    // left or right by where the root pane of `holder`'s layout is (0x00588004; docs/sound.md, "The buttons' sounds").
+    // The original is given the owner of `holder` (its +0x1C), and does the same with no owner. Whether it started.
+    static bool startOn(SoundSystem* system, const sead::SafeString& name, const LayoutHolder* holder,
+                        Part10A464* record);
+    // 0x004EB6BC: the game goes to another scene (docs/sound.md, "A scene change"): the music and the sounds stopped,
+    // the sound heap taken back to the level the next room shares with this one, and no new sound started until the
+    // ring's +0x84 and the sound objects' +0x4A are set again.
+    static void sceneAsked(SoundSystem* system);
+    // 0x004EAC54: the sound heap taken back to the level kept at `depth` (0 to 3; anything else does nothing), or to the
+    // nearest one before it that is above 0, and the deeper levels forgotten. With 0 the heap is asked twice.
+    void loadHeapLevel(int32_t depth);
+    // 0x004EB9F4: the heap taken back to the level the prepare kept (+0x10), and the others forgotten.
+    void loadHeapStart();
     // 0x002DF0B0 (falling into 0x002DF0B8): the pool at +0x3C's stopByName.
     static void stopPoolNamed(SoundSystem* system, const sead::SafeString& name, int32_t frames);
     // 0x002DF174 (falling into 0x002DF17C): the pool at +0x3C's stopById.

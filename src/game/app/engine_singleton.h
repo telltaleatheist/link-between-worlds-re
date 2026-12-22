@@ -121,7 +121,7 @@ public:
     // 0x0014AA1C: the scene of class `id` asked for, the current one (+0x28) fading out by fader `fader` of the set. Some
     // scenes have a fader of their own: 5 for the classes 0x00688308 and 0x00688378; 14 for 0x00688340 while no task of
     // class 0x00688254 runs. True once asked: +0x28 is null until the new scene runs, and the sound system is told
-    // (0x004EB6BC, not ported). False, with nothing changed, while the object at 0x00709DF8 has +0x60 or +0x61 set, with
+    // (0x004EB6BC). False, with nothing changed, while the object at 0x00709DF8 has +0x60 or +0x61 set, with
     // no current scene, or with a fader of the set at work; false too when the fade cannot start.
     bool requestScene(const sead::TaskClassId& id, int32_t fader);
     // 0x0014A728: the three game threads made in the root task's first heap (current meanwhile, when it has one),

@@ -148,6 +148,8 @@ public:
     virtual void loadData(Part10CAAC& data, uint32_t id) = 0;
     // 0x0041E1C4 on the sound heap (the archive player's +0x144): its state saved, and the level it is at now.
     virtual int32_t saveHeapState(Part10B64C& player) = 0;
+    // 0x0041E178 on the same heap: back to the state saved at `level`, what was loaded after it freed.
+    virtual void loadHeapState(Part10B64C& player, int32_t level) = 0;
     // nw::snd's SoundSystem::AppendEffect for the DSP reverb (0x004082C8) and delay (0x00408254), on aux bus A (0) or
     // B (1). False when refused.
     virtual bool appendDspReverb(int32_t bus, DspReverb& effect, const DspReverbParameter* param) = 0;
@@ -317,6 +319,7 @@ public:
     uint32_t soundUserWord(const Part10CAAC&, uint32_t) override { noLibrary(0x005699DC, "sound library"); }
     void loadData(Part10CAAC&, uint32_t) override { noLibrary(0x00495BD0, "sound library"); }
     int32_t saveHeapState(Part10B64C&) override { noLibrary(0x0041E1C4, "sound library"); }
+    void loadHeapState(Part10B64C&, int32_t) override { noLibrary(0x0041E178, "sound library"); }
     bool appendDspReverb(int32_t, DspReverb&, const DspReverbParameter*) override {
         noLibrary(0x004082C8, "sound library");
     }

@@ -192,7 +192,7 @@ The runs reached these too. They are left out above, and the scene does not run 
 | the rest of how layouts step each frame | 25, 5,316 ran; 2, 140 read | ALBW-302 |
 | the rest of how text is drawn | 9, 3,252 ran; 3, 472 read | ALBW-297 |
 | layout functions no list names | 9, 1,300 ran; 3, 1,412 read | none yet: `0x002325F8`, `0x003FF904`, `0x00401160`, `0x00401E14`, `0x00402110`, `0x0040449C`, `0x00405024`, `0x004371D8`, `0x005036A0`, `0x0051E5AC`, `0x0053AB58`, `0x0056921C`. Built or drawn by this window's layout; ask the layout stories |
-| music for the next scene (`0x004EB6BC`) and the buttons' sounds (`0x00587BE0`) | read under the stand-ins: 36 functions, 5,348 bytes with both | none yet; the sound library's side |
+| music for the next scene (`0x004EB6BC`) and the buttons' sounds (`0x00587BE0`) | read under the stand-ins: 36 functions, 5,348 bytes with both | ported on ALBW-324 (docs/sound.md, "A scene change", "The buttons' sounds"): the game's own part is 12 functions, 2,044 bytes |
 | getting an applet ready (`0x00108CDC`) | read under the stand-in: 10, 1,196 | a platform call: ours leaves it out, a PC having no applets (docs/fixes.md) |
 | three partial rows of the task system (`0x00490A18`, `0x0049FB60`, `0x0049FBC4`) | 356 bytes | partial in docs/ported.tsv |
 
