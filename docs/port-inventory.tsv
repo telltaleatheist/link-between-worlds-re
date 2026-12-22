@@ -13155,11 +13155,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E2FBC	80	unmatched		unknown	no evidence						
 003E300C	208	unmatched		unknown	no evidence						
 003E30DC	264	honest	src/work8/lead/matched_1020/003E30DC.c	unknown	no evidence				free		
-003E31E4	4	honest	src/work8/lead/matched_1020/003E31E4.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free		
-003E31E8	260	unmatched		sdk/system	sandwich: 1 unlabelled between 003E31E4 and 003E32EC						
+003E31E4	4	honest	src/work8/lead/matched_1020/003E31E4.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/gpu_memory.h GpuDriver::startGsp	startup_gfx		free		
+003E31E8	260	unmatched		sdk/system	sandwich: 1 unlabelled between 003E31E4 and 003E32EC	src/game/graphics/gpu_memory.h GpuDriver::startGsp	startup_gfx				
 003E32EC	128	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup				
-003E336C	4	honest	src/work8/nm2/fwd/f_003E336C.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free		
-003E3370	16	honest	src/work8/nm2/func_003E3370.cpp	sdk/system	sandwich: 3 unlabelled between 003E336C and 003E34D8				free		
+003E336C	4	honest	src/work8/nm2/fwd/f_003E336C.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/gpu_memory.h GpuDriver::waitForGpu	startup_gfx		free		
+003E3370	16	honest	src/work8/nm2/func_003E3370.cpp	sdk/system	sandwich: 3 unlabelled between 003E336C and 003E34D8	src/game/graphics/gpu_memory.h GpuDriver::waitForGpu	startup_gfx		free		
 003E3380	96	unmatched		sdk/system	sandwich: 3 unlabelled between 003E336C and 003E34D8						
 003E33E0	248	unmatched		sdk/system	sandwich: 3 unlabelled between 003E336C and 003E34D8	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup				
 003E34D8	148	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'						
@@ -13174,15 +13174,15 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E395C	344	unmatched		sdk/system	sandwich: 4 unlabelled between 003E36E0 and 003E3AFC						
 003E3AB4	72	honest	src/work7/ds5/func_003E3AB4.cpp	sdk/system	sandwich: 4 unlabelled between 003E36E0 and 003E3AFC				free		
 003E3AFC	108	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup				
-003E3B68	4	honest	src/work8/lead/matched_1020/003E3B68.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free		
-003E3B6C	48	honest	src/work7/gpt27/func_003E3B6C.cpp	sdk/system	sandwich: 1 unlabelled between 003E3B68 and 003E3B9C				free		
-003E3B9C	4	honest	src/work8/nm2/fwd/f_003E3B9C.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free		
-003E3BA0	20	honest	src/work8/nm2/func_003E3BA0.cpp	sdk/system	sandwich: 2 unlabelled between 003E3B9C and 003E3C28				free		
+003E3B68	4	honest	src/work8/lead/matched_1020/003E3B68.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/gpu_memory.h GpuDriver::programDisplay	startup_gfx		free		
+003E3B6C	48	honest	src/work7/gpt27/func_003E3B6C.cpp	sdk/system	sandwich: 1 unlabelled between 003E3B68 and 003E3B9C	src/game/graphics/gpu_memory.h GpuDriver::programDisplay	startup_gfx		free		
+003E3B9C	4	honest	src/work8/nm2/fwd/f_003E3B9C.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/gpu_memory.h GpuDriver::startGsp	startup_gfx		free		
+003E3BA0	20	honest	src/work8/nm2/func_003E3BA0.cpp	sdk/system	sandwich: 2 unlabelled between 003E3B9C and 003E3C28	src/game/graphics/gpu_memory.h GpuDriver::startGsp	startup_gfx		free		
 003E3BB4	116	honest	src/work8/lead/matched_1020/003E3BB4_replace_arity2.cpp	sdk/system	sandwich: 2 unlabelled between 003E3B9C and 003E3C28				free		
-003E3C28	4	honest	src/work8/lead/matched_1020/003E3C28.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free		
-003E3C2C	72	unmatched		sdk/system	sandwich: 1 unlabelled between 003E3C28 and 003E3C74						
-003E3C74	4	honest	src/work8/nm1/fwd_3E3C74.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'				free		
-003E3C78	16	honest	src/work8/audit_reloc/fix/src/003E3C78.cpp	sdk/system	sandwich: 11 unlabelled between 003E3C74 and 003E3F00				free		
+003E3C28	4	honest	src/work8/lead/matched_1020/003E3C28.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/gpu_memory.h GpuDriver::registerInterrupt	startup_gfx		free		
+003E3C2C	72	unmatched		sdk/system	sandwich: 1 unlabelled between 003E3C28 and 003E3C74	src/game/graphics/gpu_memory.h GpuDriver::registerInterrupt	startup_gfx				
+003E3C74	4	honest	src/work8/nm1/fwd_3E3C74.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/gpu_memory.h GpuDriver::gspHandle	startup_gfx		free		
+003E3C78	16	honest	src/work8/audit_reloc/fix/src/003E3C78.cpp	sdk/system	sandwich: 11 unlabelled between 003E3C74 and 003E3F00	src/game/graphics/gpu_memory.h GpuDriver::gspHandle	startup_gfx		free		
 003E3C88	40	honest	src/work7/gpt19/func_003E3C88.cpp	sdk/system	sandwich: 11 unlabelled between 003E3C74 and 003E3F00				free		003E3CB0
 003E3CB0	84	unmatched		sdk/system	sandwich: 11 unlabelled between 003E3C74 and 003E3F00						
 003E3D04	40	honest	src/work7/gpt19/func_003E3D04.cpp	sdk/system	sandwich: 11 unlabelled between 003E3C74 and 003E3F00				free		003E3D2C

@@ -4688,3 +4688,15 @@ address	status	ported_where	reaching_tests	story	note
 00323BF0	full	src/game/common/fader_tasks.cpp albw::LoadingFaderSteps::reset	startup_layout_faders	ALBW-276	by hand from the disassembly; called through its vtable by 0x0014A354
 003BC9A4	full	src/game/common/fader_tasks.cpp albw::TaskCircleWipeLayout::reset	startup_layout_faders	ALBW-276	by hand from the disassembly; called through its vtable by 0x0014A354
 003A0454	full	src/game/common/fader_tasks.cpp albw::LoadingFaderLayout::reset	startup_layout_faders	ALBW-276	by hand from the disassembly; called through its vtable by 0x0014A354
+003E31E4	replacement	src/game/graphics/gpu_memory.h GpuDriver::startGsp	startup_gfx	ALBW-300	a nop that runs on into 0x003E31E8: the GPU service started, once
+003E31E8	replacement	src/game/graphics/gpu_memory.h GpuDriver::startGsp	startup_gfx	ALBW-300	the GPU service started, once
+003E336C	replacement	src/game/graphics/gpu_memory.h GpuDriver::waitForGpu	startup_gfx	ALBW-300	a nop that runs on into 0x003E3370: the wait for the GPU's next interrupt; the manager's start only, the frame's two waits are not ported
+003E3370	replacement	src/game/graphics/gpu_memory.h GpuDriver::waitForGpu	startup_gfx	ALBW-300	the wait for the GPU's next interrupt; the manager's start only, the frame's two waits are not ported
+003E3B68	replacement	src/game/graphics/gpu_memory.h GpuDriver::programDisplay	startup_gfx	ALBW-300	a nop that runs on into 0x003E3B6C: the display's registers written
+003E3B6C	replacement	src/game/graphics/gpu_memory.h GpuDriver::programDisplay	startup_gfx	ALBW-300	the display's registers written
+003E3B9C	replacement	src/game/graphics/gpu_memory.h GpuDriver::startGsp	startup_gfx	ALBW-300	a nop that runs on into 0x003E3BA0: whether the GPU service is up
+003E3BA0	replacement	src/game/graphics/gpu_memory.h GpuDriver::startGsp	startup_gfx	ALBW-300	whether the GPU service is up
+003E3C28	replacement	src/game/graphics/gpu_memory.h GpuDriver::registerInterrupt	startup_gfx	ALBW-300	a nop that runs on into 0x003E3C2C: the function of an interrupt set
+003E3C2C	replacement	src/game/graphics/gpu_memory.h GpuDriver::registerInterrupt	startup_gfx	ALBW-300	the function of an interrupt set
+003E3C74	replacement	src/game/graphics/gpu_memory.h GpuDriver::gspHandle	startup_gfx	ALBW-300	a nop that runs on into 0x003E3C78: the GPU service's handle
+003E3C78	replacement	src/game/graphics/gpu_memory.h GpuDriver::gspHandle	startup_gfx	ALBW-300	the GPU service's handle
