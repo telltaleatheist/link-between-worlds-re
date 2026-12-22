@@ -88,8 +88,8 @@ read again in the machine code. The fixes are in `shared/our_starts.txt`:
   BL target, a veneer's target, named by a word, or has its address taken pc-relative (`ldr rN, [pc, ...]; add rN, pc`,
   as vsnprintf at 0x00100150 does for its output callback 0x0010032E), except 0x00100448, a push right after a return.
   REA-19's trace of the start-up found the first three as `blx r1` and `blx r2` targets; the rest came from the same
-  rules run over every Thumb function. Five more places follow a Thumb return with code that nothing found names
-  (0x0010008A, 0x001000A4, 0x00100532, 0x0010056A, 0x0010073C): not starts until something reaches them.
+  rules run over every Thumb function. Three more places follow a Thumb return with code that nothing found names
+  (0x0010008A, 0x001000A4, 0x0010073C): not starts until something reaches them.
 
 The audit on the regenerated inventory gives 0 errors, and `tools/merge_check.py` now runs it on every commit (ALBW-288). Its notes stay: 16 starts reached only by a tail call, one entry
 sharing the next function's body (0x00691F28 into 0x00691F30), and the functions that run on into the next. It
@@ -98,4 +98,19 @@ the REA of 2026-12-22, a false short end at 0x00100974. Three more places are en
 outside their function, and are not starts: 0x00110494, memclear's fill with a value in r2 (0x00110490 sets r2 to 0
 first), which mem_clr (0x001164F4) branches to at 0x00116504 and 0x0011651C; 0x00110570, inside the signed divide
 0x001104E4, which the unsigned one (0x00110710) branches to at 0x00110730; and 0x0010E704, memcpy's tail, now inside
-memcpy. The count is 26,067; the total size is unchanged.
+memcpy. The count was then 26,067; the total size is unchanged.
+
+## Veneers inside Thumb code (ALBW-315)
+
+The C library's number printing picks its converter in ARM code (0x00100AD0 to 0x00100B70) with conditional branches, which
+cannot change to Thumb, so the linker put an 8-byte veneer in reach of each: 0x001003FC, 0x00100474, 0x00100514 and
+0x0010054C (`add ip, pc, #n; bx ip`). They sat unseen inside Thumb functions of the list. REA's reading of Thumb code
+(REA-16) found them and where they lead: 0x00100448, listed already, and 0x001004FA, 0x00100532 and 0x0010056A, now starts.
+0x00100584, with a push of its own and a Thumb BL from 0x00300874, was hidden inside 0x0010057A. Two more follow a veneer
+directly, 0x0010051C and 0x00100554: each has its own push and pop and is reached by a `b` from the two functions after it
+(0x00100532 and 0x00100542; 0x0010056A and 0x0010057A), so it belongs to neither, and without it the veneer's row would run on
+over Thumb code. Five rows shrink: 0x00100340, 0x00100460, 0x001004F0, 0x00100542 and 0x0010057A. None is ported.
+
+0x003007D2 and 0x0030096C stay two rows: the second calls the first and only shares its last instructions (0x00300860).
+
+The audit gives 0 errors and no gap, with 66 rows read as Thumb. The count is 26,077; the total size is unchanged.

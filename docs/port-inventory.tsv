@@ -23,15 +23,25 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001002FE	38	unmatched		unknown	no evidence	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout			thumb	
 00100324	10	unmatched		unknown	no evidence	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout			thumb	
 0010032E	18	unmatched		unknown	no evidence					thumb	
-00100340	196	unmatched		unknown	no evidence					thumb	
+00100340	188	unmatched		unknown	no evidence					thumb	
+001003FC	8	unmatched		unknown	no evidence					veneer	
 00100404	68	unmatched		unknown	no evidence					thumb	
 00100448	24	unmatched		unknown	no evidence					thumb	
-00100460	28	unmatched		unknown	no evidence					thumb	
+00100460	20	unmatched		unknown	no evidence					thumb	
+00100474	8	unmatched		unknown	no evidence					veneer	
 0010047C	88	unmatched		unknown	no evidence					thumb	
 001004D4	28	unmatched		unknown	no evidence					thumb	
-001004F0	82	unmatched		unknown	no evidence					thumb	
-00100542	56	unmatched		unknown	no evidence					thumb	
-0010057A	222	unmatched		unknown	no evidence					thumb	
+001004F0	10	unmatched		unknown	no evidence					thumb	
+001004FA	26	unmatched		unknown	no evidence					thumb	
+00100514	8	unmatched		unknown	no evidence					veneer	
+0010051C	22	unmatched		unknown	no evidence					thumb	
+00100532	16	unmatched		unknown	no evidence					thumb	
+00100542	10	unmatched		unknown	no evidence					thumb	
+0010054C	8	unmatched		unknown	no evidence					veneer	
+00100554	22	unmatched		unknown	no evidence					thumb	
+0010056A	16	unmatched		unknown	no evidence					thumb	
+0010057A	10	unmatched		unknown	no evidence					thumb	
+00100584	212	unmatched		unknown	no evidence					thumb	
 00100658	136	unmatched		unknown	no evidence					thumb	
 001006E0	28	unmatched		unknown	no evidence					thumb	
 001006FC	72	unmatched		unknown	no evidence	src/game/sead/file_device.cpp romPath (the wide path built unit by unit)	startup_file_devices,startup_resource_load,startup_render_setup			thumb	

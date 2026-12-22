@@ -102,3 +102,16 @@
 003004F4 thumb   Thumb BL from 0x00100362 and 0x001003BC
 003007D2 thumb   after ARM 0x00300780's pool; Thumb BL from 0x003009E6, 0x00300A08 and 0x00300A48
 00300E40 thumb   after ARM 0x00300E2C's pool; 0x00300E4A takes its address pc-relative (0x00300E58)
+
+# ALBW-315: REA's reading of Thumb code (REA-16), each checked in the machine code (docs/function-starts.md, "Veneers
+# inside Thumb code").
+001003FC veneer  add ip, pc, #0x45; bx ip: into the Thumb code at 0x00100448; the beq at 0x00100B1C reaches it
+00100474 veneer  add ip, pc, #0x7f; bx ip: into the Thumb code at 0x001004FA; the beq at 0x00100AD0 reaches it
+00100514 veneer  add ip, pc, #0x17; bx ip: into the Thumb code at 0x00100532; the beq at 0x00100B60 reaches it
+0010054C veneer  add ip, pc, #0x17; bx ip: into the Thumb code at 0x0010056A; the beq at 0x00100B70 reaches it
+001004FA thumb   push {r4, r5} after the branch at 0x001004F8; veneer 0x00100474
+00100532 thumb   after the return at 0x00100530; veneer 0x00100514
+0010056A thumb   after the return at 0x00100568; veneer 0x0010054C
+00100584 thumb   push after the branch at 0x00100580 and a filler halfword; Thumb BL from 0x00300874
+0010051C thumb   push {r4, lr} after veneer 0x00100514; the b at 0x00100540 and 0x00100548, from two functions, reach it
+00100554 thumb   push {r4, lr} after veneer 0x0010054C; the b at 0x00100578 and 0x00100580, from two functions, reach it
