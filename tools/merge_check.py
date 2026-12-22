@@ -33,7 +33,8 @@ code is 1 when any check fails, else 0; `look` alone does not fail. The checks, 
   pointers       uintptr_t, and reinterpret_cast to an integer or float pointer, in src: look
   functions      REA's audit-function-list on docs/port-inventory.tsv at the commit, against the player's code.bin: any
                  error (a hidden function, a false start, a short end, an overlap, a padding entry) fails, naming each
-                 with the audit's fix (ALBW-287 brought it to 0; ALBW-288). REA and code.bin are found as
+                 with the audit's fix (ALBW-287 brought it to 0; ALBW-288). The list REA gets has the kind column, so it
+                 reads the Thumb rows as Thumb (ALBW-303). REA and code.bin are found as
                  tools/rea_session.py finds them (ALBW_REA and ALBW_CODE_BIN, or tools/rea.local.toml); where either is
                  missing, as on a machine without REA, it is a look line saying so, not a pass
   programs       albw_startup, albw_viewer and albw_native configured and built from an export of the commit (the submodules'
@@ -436,12 +437,15 @@ def check_functions(git, rep, sha, game, environ=None):
         rep.add("functions", "look", "not checked: %s not found on this machine (set rea and code_bin in tools/rea.local.toml, "
                 "or ALBW_REA and ALBW_CODE_BIN)" % ("REA (%s)" % cmd[0] if not exe else "code.bin"))
         return
-    rows = port_progress.read_rows(r.stdout)[1]
+    header, rows = port_progress.read_rows(r.stdout)
+    # REA reads a row as Thumb only when the list says so; a list without the column is read as ARM throughout.
+    columns = [header.index(c) for c in ("address", "size", "kind") if c in header]
     tmp = tempfile.mkdtemp(prefix="merge-check-functions-")
     try:
         listed = os.path.join(tmp, "functions.tsv")
         with open(listed, "w") as f:
-            f.write("address\tsize\n" + "".join("%s\t%s\n" % (row[0], row[1]) for row in rows))
+            for row in [header] + rows:
+                f.write("\t".join(row[c] if c < len(row) else "" for c in columns) + "\n")
         args = [exe] + cmd[1:] + ["audit-function-list", code, "--instruction-set", "arm32", "--load-address",
                                   game["code_load"], "--code-end", game["code_end"], "--functions", listed,
                                   "--severity", "error", "--limit", "200", "--json"]
@@ -458,7 +462,8 @@ def check_functions(git, rep, sha, game, environ=None):
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if not summary.get("errors"):
-        rep.add("functions", "pass", "REA's audit: 0 errors over the %d rows of %s" % (len(rows), game["inventory_tsv"]))
+        rep.add("functions", "pass", "REA's audit: 0 errors over the %d rows of %s, %d read as Thumb"
+                % (len(rows), game["inventory_tsv"], summary.get("thumb_functions", 0)))
         return
     lines = []
     for x in findings:

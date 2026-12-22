@@ -92,8 +92,9 @@ read again in the machine code. The fixes are in `shared/our_starts.txt`:
   (0x0010008A, 0x001000A4, 0x00100532, 0x0010056A, 0x0010073C): not starts until something reaches them.
 
 The audit on the regenerated inventory gives 0 errors, and `tools/merge_check.py` now runs it on every commit (ALBW-288). Its notes stay: 16 starts reached only by a tail call, one entry
-sharing the next function's body (0x00691F28 into 0x00691F30), the functions that run on into the next, and 11 gaps,
-which are Thumb code read as ARM (the audit reads every row as ARM). Three more places are entered in the middle, from
+sharing the next function's body (0x00691F28 into 0x00691F30), and the functions that run on into the next. It
+reads the Thumb rows as Thumb, from the inventory's `kind` column (ALBW-303); read as ARM they gave 11 false gaps and, with
+the REA of 2026-12-22, a false short end at 0x00100974. Three more places are entered in the middle, from
 outside their function, and are not starts: 0x00110494, memclear's fill with a value in r2 (0x00110490 sets r2 to 0
 first), which mem_clr (0x001164F4) branches to at 0x00116504 and 0x0011651C; 0x00110570, inside the signed divide
 0x001104E4, which the unsigned one (0x00110710) branches to at 0x00110730; and 0x0010E704, memcpy's tail, now inside

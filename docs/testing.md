@@ -195,7 +195,8 @@ the game's; the game's next write marks it again. Heap state is compared by the 
   included: one commit on a fetched `origin/main`, the noreply author and no AI trailer, the privacy grep of the added
   lines, `docs/ported.tsv` without an address twice, no `notPorted()` in `src/` at an address it counts as fully
   ported (a full row means the game runs our port; ALBW-290), REA's `audit-function-list` on `docs/port-inventory.tsv` with no error (a
-  hidden function, false start or short end fails, naming the fix; on a machine without REA or code.bin it is a look line
+  hidden function, false start or short end fails, naming the fix; REA gets each row's kind, so it reads the Thumb ones as
+  Thumb; on a machine without REA or code.bin it is a look line
   saying so, and `--no-audit` skips it), 3DS addresses and integer pointer casts in `src/` to read, every ported `.cpp` in
   `CMakeLists.txt` and the programs built (below), and the
   ledger's status in a throwaway worktree (submodules taken from this checkout, removed afterwards). A dev runs it before

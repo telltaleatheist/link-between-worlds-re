@@ -205,8 +205,14 @@ def _each(c):
 # A made-up code image for REA's audit: 0x00100000 tests r0 and returns 0 or r0 + 1 by two paths, and 0x00100020 calls it.
 AUDIT_CODE = [0xE92D4010, 0xE1A04000, 0xE3540000, 0x0A000001, 0xE3A00000, 0xE8BD8010,   # push; mov r4, r0; cmp; beq +0x18; ...
               0xE2840001, 0xE8BD8010,                                                 # 0x00100018: add r0, r4, #1; pop
-              0xE92D4010, 0xEBFFFFF5, 0xE8BD8010, 0xE1A00000]                          # 0x00100020: push; bl 0x00100000; pop
+              0xE92D4010, 0xEBFFFFF5, 0xE8BD8010, 0xE1A00000,                          # 0x00100020: push; bl 0x00100000; pop
+              # 0x00100030, Thumb: push {r4, lr}; movs r4, r0; movs r1, r0; lsrs r0, r0, #8; pop {r4, pc}; nop. Read as ARM
+              # its second word is beq 0x00100040, past its end.
+              0x0004B510, 0x0A000001, 0x46C0BD10,
+              0xE12FFF1E, 0xE12FFF1E]                                                  # 0x0010003C: bx lr, twice
 GOOD_LIST = 'address\tsize\n00100000\t32\n00100020\t16\n'
+KINDS_LIST = ('address\tsize\tsubsystem\tkind\n00100000\t32\tx\t\n00100020\t16\tx\t\n00100030\t12\tx\tthumb\n'
+              '0010003C\t8\tx\t\n')
 PLANTED = 'address\tsize\n00100000\t24\n00100018\t8\n00100020\t16\n'   # 0x00100018: reached only by 0x00100000's beq
 
 
@@ -389,6 +395,12 @@ def _functions(c):
         broken = '%s -c "print(1)"' % sys.executable
         v, out = run(planted, dict(environ, ALBW_REA=broken))
         c.check(v == 'fail' and 'did not run' in out, 'an audit that answers no JSON fails: %s' % out)
+        # the kind column reaches REA (ALBW-303)
+        game['code_end'] = '0x100044'
+        v, out = run(commit(repo, {'docs/port-inventory.tsv': KINDS_LIST}, 'a list with a Thumb row'))
+        c.check(v == 'pass' and '0 errors over the 4 rows' in out and '1 read as Thumb' in out, 'a Thumb row is read as Thumb: %s' % out)
+        v, out = run(commit(repo, {'docs/port-inventory.tsv': KINDS_LIST.replace('thumb', '')}, 'the same row as ARM'))
+        c.check(v == 'fail' and 'short_end at 0x100030' in out, 'and the same row not marked is a false error: %s' % out)
         rows = git(repo, 'worktree', 'list').splitlines()
         c.check(len(rows) == 1, 'nothing left behind in the repository: %s' % rows)
 
