@@ -21,14 +21,14 @@ def tiny_products(o, lib):
     import struct
     st = o.stub([0xEE200A20, 0xEE100A10, 0xE12FFF1E], slot=20)    # vmul.f32 s0,s0,s1; vmov r0,s0; bx lr
     dt = o.stub([0xEE200B01, 0xEC510B10, 0xE12FFF1E], slot=21)    # vmul.f64 d0,d0,d1; vmov r0,r1,d0; bx lr
-    # FLT_MIN * (1 - 2^-24): exactly halfway between the largest denormal and FLT_MIN, so it rounds up to FLT_MIN
-    a, b = 0x00800000, 0x3F7FFFFF
+    # 1/60 and the one significand whose product with it falls short of FLT_MIN by 2^-151 or less, so it rounds up to it
+    a, b = 0x036FFFFF, 0x3C888889
     want = o.call(st, floats=[a, b])[0]
     got = lib.albw_t_fmul(a, b)
     print('single product just under the smallest normal (rounds to it): VFP %#010x, host %#010x%s' % (
         want, got, '' if want == got else '   <- differs'))
-    # DBL_MIN * (1 - 2^-53), the same for doubles
-    da, db = 0x0010000000000000, 0x3FEFFFFFFFFFFFFF
+    # the same for doubles: short of DBL_MIN by a 24th of 2^-1075
+    da, db = 0x00100002DFDC1C35, 0x3FEFFFFA4048CFFC
     r = o.call(dt, floats=[da & 0xFFFFFFFF, da >> 32, db & 0xFFFFFFFF, db >> 32])
     want = r[1] << 32 | r[0]
     got = lib.albw_t_dmul(da, db)

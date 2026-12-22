@@ -142,15 +142,14 @@ test_convert.py`; the instruction words are the game's, each found in `code.bin`
 The VFP and ARM64 decide that a result is too small (a denormal) before rounding, and flush it to zero. SSE's flush-to-zero
 decides after rounding to 24 bits, as if the exponent had no floor. So a result whose exact size falls short of the smallest
 normal number (`FLT_MIN`, 2^-126) by 2^-151 or less, half the last place there, gives 0 on the 3DS and `FLT_MIN` on x86-64.
-Any smaller result gives 0 on both. Doubles follow the same rule at `DBL_MIN` (not run).
+Any smaller result gives 0 on both. Doubles follow the same rule at `DBL_MIN`, with 2^-1075. `tests/differential/plain_casts.py` prints one product of each kind.
 
 Only a multiply, or a double cut to a single, can land in that gap: "Flush to zero after rounding" below has the proofs, the
 census of our code and what is done about it. `albw_f32_mul_fz` and `albw_f32_from_f64` decide as the VFP does.
 
-An earlier version of this page gave `FLT_MIN * (1 - 2^-24)` as an example, from `tests/differential/plain_casts.py`. It is not
-one: that product needs no rounding to 24 bits, so SSE flushes it too (`0x00000000`, on an Intel Core processor). The script
-prints `0x00800000` on x86-64 because in the test harness's `albw_t_fmul` the compiler puts the multiply after the instruction
-that restores the ordinary float mode (g++ 13.3 `-O2`: `ldmxcsr`, then `mulss`), so it measures a product with no flushing.
+`FLT_MIN * (1 - 2^-24)` is not in the gap: it needs no rounding to 24 bits, so SSE flushes it too. An earlier version of this page said
+otherwise, because the test harness measured it with no flushing: g++ had put the multiply after the instruction that restores the
+ordinary mode ("The float mode is set for good", below).
 
 ## NaN: where the game can see the difference
 
@@ -566,8 +565,10 @@ reasoning, not a measurement: the values the game's code really holds in play we
 product with 0, or divides by one, and can meet values that small uses the helper.
 
 **The float mode is set for good.** No game code switches it around a region: each thread enters it once, before it calls any of the game's code (`src/app/main.cpp`, `src/platform/ctr/ctr_host.cpp`,
-`src/apps/viewer/viewer_app.cpp`), so no operation of the game's can be moved out of it. A test that sets the mode around operations in the same function can lose them, as `albw_t_fmul` does:
-such a function calls the code under test, or sets the mode in a call of its own.
+`src/apps/viewer/viewer_app.cpp`), so no operation of the game's can be moved out of it.
+A test that sets the mode around operations in the same function can lose them: the compiler does not know what the mode changes. `tests/native/harness.cpp` did, for its two
+products on x86-64 (g++ 13.3 `-O2`: `ldmxcsr` twice, then `mulss`). Everything it works out in the 3DS's mode now goes through `in_arm_mode`, which calls a function the compiler can't
+see into between the two switches; `harness_products` checks it.
 
 ### The harness on Windows
 

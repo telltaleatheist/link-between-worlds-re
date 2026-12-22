@@ -14,11 +14,12 @@
  *    there (0xFFC00000), and a NaN input's payload is passed through; on the VFP the result is always 0x7FC00000.
  *    albw_f32_canon and albw_f64_canon give the VFP's pattern; use them where a float's bit pattern can be seen
  *    (a bit cast to an integer, a float written to a save or sent to a peer, a memcmp).
- * Integer to float casts give the VFP's result on both hosts once the mode is set, and so do + - * / sqrt except for one
+ * Integer to float casts, + - / and sqrt give the VFP's result on both hosts once the mode is set. So does * but for one
  * known x86-64 divergence: the VFP (and ARM64) decide a result is too small before rounding and flush it to zero; SSE
- * decides after rounding. An operation whose exact result is just under the smallest normal number (FLT_MIN, DBL_MIN)
- * and rounds up to it gives 0 on the 3DS and the smallest normal on x86-64 (plain_casts.py shows it). It is not fixed:
- * that would need a helper on every float operation, for an edge a game reaches once in billions of operations.
+ * decides after rounding. A product whose exact size is short of the smallest normal number (FLT_MIN) by 2^-151 or less is
+ * 0 on the 3DS and FLT_MIN on x86-64 (plain_casts.py shows it); so is a double cut to a single, which albw_f32_from_f64
+ * handles. A square, and a product with most constants, can't land there. albw_f32_mul_fz (arm_mul_fz.h) gives the VFP's
+ * product; the plain ones left in the game's code are accepted ("Flush to zero after rounding" in the doc).
  */
 #ifndef ALBW_CRT_ARM_FLOAT_H
 #define ALBW_CRT_ARM_FLOAT_H
