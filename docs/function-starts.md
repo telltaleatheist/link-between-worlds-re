@@ -91,7 +91,7 @@ read again in the machine code. The fixes are in `shared/our_starts.txt`:
   rules run over every Thumb function. Five more places follow a Thumb return with code that nothing found names
   (0x0010008A, 0x001000A4, 0x00100532, 0x0010056A, 0x0010073C): not starts until something reaches them.
 
-The audit on the regenerated inventory gives 0 errors. Its notes stay: 16 starts reached only by a tail call, one entry
+The audit on the regenerated inventory gives 0 errors, and `tools/merge_check.py` now runs it on every commit (ALBW-288). Its notes stay: 16 starts reached only by a tail call, one entry
 sharing the next function's body (0x00691F28 into 0x00691F30), the functions that run on into the next, and 11 gaps,
 which are Thumb code read as ARM (the audit reads every row as ARM). Three more places are entered in the middle, from
 outside their function, and are not starts: 0x00110494, memclear's fill with a value in r2 (0x00110490 sets r2 to 0

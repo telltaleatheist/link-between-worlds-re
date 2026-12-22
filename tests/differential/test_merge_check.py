@@ -18,7 +18,7 @@ ROOT = native.ROOT
 sys.path.insert(0, str(ROOT / 'tools'))
 import merge_check  # noqa: E402
 
-SRC = ['tests/differential/test_merge_check.py', 'tools/merge_check.py', 'tools/port_progress.py']
+SRC = ['tests/differential/test_merge_check.py', 'tools/merge_check.py', 'tools/port_progress.py', 'tools/rea_session.py']
 NOREPLY = merge_check.GAME['noreply']
 PASSED = [sys.executable, '-c', "print('  t1: passed on this code 2026 (fingerprint a)'); print('  t2: passed on this code 2026 (fingerprint b)')"]
 
@@ -39,10 +39,11 @@ def commit(repo, files, msg='a change', email=NOREPLY):
     return git(repo, 'rev-parse', 'HEAD')
 
 
-def check(repo, sha, base, status=PASSED, extra=()):
+def check(repo, sha, base, status=PASSED, extra=None):
+    """extra None: --no-audit (the functions check has its own test)."""
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
-        code = merge_check.run([sha, '--base', base, '--submodules', ''] + list(extra), repo=repo, status_cmd=status)
+        code = merge_check.run([sha, '--base', base, '--submodules', ''] + (['--no-audit'] if extra is None else list(extra)), repo=repo, status_cmd=status)
     verdicts = {}
     for line in out.getvalue().splitlines():
         f = line.split()
@@ -62,8 +63,8 @@ def _each(c):
             return commit(repo, files, msg, email)
 
         ok = fresh({'src/b.cpp': 'int b = 1;  // fine\n'})
-        code, v, out = check(repo, ok, base)
-        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 9, 'a clean commit passes every check: %s' % v)
+        code, v, out = check(repo, ok, base, extra=[])
+        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 10, 'a clean commit passes every check: %s' % v)
         c.check('all 2 tests passed' in out, 'the ledger line counts the passes')
 
         # fast-forward: two commits, and a commit not on the base
@@ -177,3 +178,66 @@ def _each(c):
         c.check(len(listed) == 1, 'every throwaway worktree is removed, after passes and fails: %s' % listed)
         code, v, _ = check(repo, ok, base, extra=['--no-ledger'])
         c.check(v['ledger'] == 'look' and code == 0, '--no-ledger says it did not check')
+        code, v, _ = check(repo, ok, base, extra=['--no-ledger', '--no-audit'])
+        c.check(v['functions'] == 'look' and code == 0, '--no-audit says it did not check')
+
+
+# A made-up code image for REA's audit: 0x00100000 tests r0 and returns 0 or r0 + 1 by two paths, and 0x00100020 calls it.
+AUDIT_CODE = [0xE92D4010, 0xE1A04000, 0xE3540000, 0x0A000001, 0xE3A00000, 0xE8BD8010,   # push; mov r4, r0; cmp; beq +0x18; ...
+              0xE2840001, 0xE8BD8010,                                                 # 0x00100018: add r0, r4, #1; pop
+              0xE92D4010, 0xEBFFFFF5, 0xE8BD8010, 0xE1A00000]                          # 0x00100020: push; bl 0x00100000; pop
+GOOD_LIST = 'address\tsize\n00100000\t32\n00100020\t16\n'
+PLANTED = 'address\tsize\n00100000\t24\n00100018\t8\n00100020\t16\n'   # 0x00100018: reached only by 0x00100000's beq
+
+
+@test('merge_check_functions', sources=SRC)
+def _functions(c):
+    """The functions check (ALBW-288) runs REA's real audit-function-list on the commit's inventory: this machine's REA,
+    found as tools/rea_session.py finds it, on a made-up code image."""
+    env, _ = rea_settings()
+    import shlex
+    import shutil
+    rea = shlex.split(env.get('ALBW_REA', 'rea'))[0]
+    c.check(bool(shutil.which(rea, path=env.get('PATH')) or os.path.isfile(rea)),
+            'REA is found on this machine (tools/rea.local.toml or ALBW_REA): this test runs the real audit')
+    with tempfile.TemporaryDirectory() as tmp:
+        image = os.path.join(tmp, 'code.bin')
+        open(image, 'wb').write(b''.join(w.to_bytes(4, 'little') for w in AUDIT_CODE))
+        repo = os.path.join(tmp, 'repo')
+        os.makedirs(repo)
+        git(repo, 'init', '-q', '-b', 'main')
+        base = commit(repo, {'src/a.cpp': 'int a;\n'}, 'base')
+        game = dict(merge_check.GAME, code_end='0x100030')
+        environ = dict(os.environ, ALBW_CODE_BIN=image)
+
+        def run(sha, environ=environ):
+            rep = merge_check.Report()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                merge_check.check_functions(merge_check.Git(repo), rep, sha, game, environ)
+            return rep.results[0][1], out.getvalue()
+
+        v, out = run(base)
+        c.check(v == 'pass' and 'no docs/port-inventory.tsv' in out, 'a commit with no inventory passes: %s' % out)
+        good = commit(repo, {'docs/port-inventory.tsv': GOOD_LIST}, 'the list')
+        v, out = run(good)
+        c.check(v == 'pass' and '0 errors over the 2 rows' in out, 'a right list passes: %s' % out)
+        planted = commit(repo, {'docs/port-inventory.tsv': PLANTED}, 'a false start')
+        v, out = run(planted)
+        c.check(v == 'fail' and 'false_start at 0x100018' in out and 'merge to 0x100000-0x100020' in out,
+                'a planted false start fails, naming it and the fix: %s' % out)
+        v, out = run(planted, dict(environ, ALBW_REA=os.path.join(tmp, 'no-rea')))
+        c.check(v == 'look' and 'not checked' in out and 'REA' in out, 'no REA is a look saying so, not a pass: %s' % out)
+        v, out = run(planted, dict(environ, ALBW_CODE_BIN=os.path.join(tmp, 'no-code.bin')))
+        c.check(v == 'look' and 'code.bin not found' in out, 'no code.bin is a look saying so: %s' % out)
+        broken = '%s -c "print(1)"' % sys.executable
+        v, out = run(planted, dict(environ, ALBW_REA=broken))
+        c.check(v == 'fail' and 'did not run' in out, 'an audit that answers no JSON fails: %s' % out)
+        rows = git(repo, 'worktree', 'list').splitlines()
+        c.check(len(rows) == 1, 'nothing left behind in the repository: %s' % rows)
+
+
+def rea_settings():
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import rea_session
+    return rea_session.settings(os.environ)

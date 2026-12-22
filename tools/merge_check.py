@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The lead's review checklist on one commit, in one command: run it before sending a story, and the lead runs it before merging.
 
-    python3 tools/merge_check.py <sha> [--base origin/main] [--no-ledger]
+    python3 tools/merge_check.py <sha> [--base origin/main] [--no-ledger] [--no-audit]
 
 Each check prints `pass`, `fail` or `look` (a person reads the lines it shows), with the lines that tripped it. The exit
 code is 1 when any check fails, else 0; `look` alone does not fail. The checks, against --base (fetch it first):
@@ -20,6 +20,11 @@ code is 1 when any check fails, else 0; `look` alone does not fail. The checks, 
                  constant, define or enumerator set to one is a look of its own kind (an enum of vtable addresses once
                  slipped past as a "named constant": ALBW-221), and so is a name like Vtable6E88C4 or Addr0040DB4C
   pointers       uintptr_t, and reinterpret_cast to an integer or float pointer, in src: look
+  functions      REA's audit-function-list on docs/port-inventory.tsv at the commit, against the player's code.bin: any
+                 error (a hidden function, a false start, a short end, an overlap, a padding entry) fails, naming each
+                 with the audit's fix (ALBW-287 brought it to 0; ALBW-288). REA and code.bin are found as
+                 tools/rea_session.py finds them (ALBW_REA and ALBW_CODE_BIN, or tools/rea.local.toml); where either is
+                 missing, as on a machine without REA, it is a look line saying so, not a pass
   ledger         tools/test_ledger.py status on this exact commit, in a throwaway worktree with the submodules initialized
                  from this checkout's (no network), under a memory cap: every test passed on it, or fail with those that
                  weren't. The worktree is removed whatever happens.
@@ -30,8 +35,10 @@ volume names), kept
 outside the repository, since the repository is public. The per-game parts are the GAME settings below, each a flag.
 """
 import argparse
+import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -40,6 +47,7 @@ import tempfile
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "tools"))
 import port_progress  # noqa: E402   the owner of the ported totals and of the headline's form
+import rea_session  # noqa: E402   where REA and code.bin are on this machine
 
 # What is ALBW's; another game gives its own with the flags of the same names.
 GAME = {
@@ -51,6 +59,8 @@ GAME = {
     "inventory_md": "docs/inventory.md",
     "inventory_tsv": "docs/port-inventory.tsv",
     "regenerate": "python3 tools/inventory.py --analysis <the Ghidra exports>",
+    "code_load": "0x100000",   # code.bin's first byte
+    "code_end": "0x69211C",    # the end of its code (the text segment's last function)
     "code_dirs": "src/",
     "submodules": "extern/albw-decomp-ai,extern/re-setup-kit",
     "mem_gb": "4",
@@ -222,6 +232,58 @@ def check_inventory(git, rep, sha, game):
              "regenerate: %s" % game["regenerate"]])
 
 
+def check_functions(git, rep, sha, game, environ=None):
+    """REA's audit of the function list at sha (ALBW-288). environ (for the tests) replaces os.environ."""
+    r = git("show", "%s:%s" % (sha, game["inventory_tsv"]), check=False)
+    if r.returncode:
+        rep.add("functions", "pass", "no %s in this commit" % game["inventory_tsv"])
+        return
+    try:
+        env, _ = rea_session.settings(os.environ if environ is None else environ)
+    except SystemExit as e:
+        rep.add("functions", "look", "not checked: REA's settings could not be read (%s)" % e)
+        return
+    cmd = shlex.split(env.get("ALBW_REA", "rea"))
+    code = env.get("ALBW_CODE_BIN", "")
+    exe = cmd[0] if os.path.isabs(cmd[0]) and os.path.isfile(cmd[0]) else shutil.which(cmd[0], path=env.get("PATH"))
+    if not exe or not code or not os.path.isfile(code):
+        rep.add("functions", "look", "not checked: %s not found on this machine (set rea and code_bin in tools/rea.local.toml, "
+                "or ALBW_REA and ALBW_CODE_BIN)" % ("REA (%s)" % cmd[0] if not exe else "code.bin"))
+        return
+    rows = port_progress.read_rows(r.stdout)[1]
+    tmp = tempfile.mkdtemp(prefix="merge-check-functions-")
+    try:
+        listed = os.path.join(tmp, "functions.tsv")
+        with open(listed, "w") as f:
+            f.write("address\tsize\n" + "".join("%s\t%s\n" % (row[0], row[1]) for row in rows))
+        args = [exe] + cmd[1:] + ["audit-function-list", code, "--instruction-set", "arm32", "--load-address",
+                                  game["code_load"], "--code-end", game["code_end"], "--functions", listed,
+                                  "--severity", "error", "--limit", "200", "--json"]
+        text = ""
+        try:
+            p = subprocess.run(args, capture_output=True, text=True, env=env, timeout=600)
+            text = p.stdout + p.stderr
+            result = json.loads(p.stdout)["normalized_result"]
+            summary, findings = result["summary"], result["findings"]
+        except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError) as e:
+            rep.add("functions", "fail", "REA's audit did not run (%s: %s)" % (type(e).__name__, e),
+                    [l for l in text.splitlines() if l.strip()][-10:])
+            return
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if not summary.get("errors"):
+        rep.add("functions", "pass", "REA's audit: 0 errors over the %d rows of %s" % (len(rows), game["inventory_tsv"]))
+        return
+    lines = []
+    for x in findings:
+        fix = x.get("fix") or {}
+        lines.append("%s at %s (listed %s): %s to %s-%s" % (x.get("kind"), x.get("address"), x.get("function"),
+                                                             fix.get("action"), fix.get("start"), fix.get("end")))
+    rep.add("functions", "fail", "REA's audit gives %d errors in %s: correct the start list (shared/our_starts.txt, "
+            "docs/function-starts.md) and regenerate" % (summary["errors"], game["inventory_tsv"]),
+            lines + ["regenerate: %s" % game["regenerate"]])
+
+
 def check_code(rep, rows, game):
     addr = re.compile(game["addr_pattern"])
     named = re.compile(game["addr_name_pattern"])
@@ -302,6 +364,7 @@ def run(argv=None, repo=None, status_cmd=None):
     ap.add_argument("sha")
     ap.add_argument("--base", default="origin/main", help="what the commit must fast-forward (default origin/main; fetch first)")
     ap.add_argument("--no-ledger", action="store_true", help="skip the ledger's status (it says so)")
+    ap.add_argument("--no-audit", action="store_true", help="skip REA's audit of the function list (it says so)")
     for k, v in GAME.items():
         ap.add_argument("--" + k.replace("_", "-"), default=v, dest=k, help="per game (default %s)" % v)
     a = ap.parse_args(argv)
@@ -325,6 +388,10 @@ def run(argv=None, repo=None, status_cmd=None):
     check_privacy(rep, rows, game, words)
     check_ported(git, rep, sha, game)
     check_inventory(git, rep, sha, game)
+    if a.no_audit:
+        rep.add("functions", "look", "not checked (--no-audit)")
+    else:
+        check_functions(git, rep, sha, game)
     check_code(rep, rows, game)
     if a.no_ledger:
         rep.add("ledger", "look", "not checked (--no-ledger)")
