@@ -193,7 +193,8 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-269 | 19 | 5.48 |
 | ALBW-270 | 9 | 3.43 |
 | ALBW-271 | 25 | 54.52 |
-| ALBW-272 | 48 | 7.94 |
+| ALBW-272 | 34 | 6.95 |
+| ALBW-272, ALBW-329 | 14 | 0.99 |
 | ALBW-273 | 28 | 5.27 |
 | ALBW-274 | 17 | 3.82 |
 | ALBW-275 | 34 | 10.68 |
@@ -206,7 +207,8 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-284 | 66 | 14.46 |
 | ALBW-285 | 1 | 0.87 |
 | ALBW-286 | 69 | 11.30 |
-| ALBW-289 | 12 | 1.95 |
+| ALBW-289 | 9 | 1.42 |
+| ALBW-289, ALBW-329 | 3 | 0.53 |
 | ALBW-290 | 3 | 0.03 |
 | ALBW-292 | 13 | 2.30 |
 | ALBW-292, ALBW-295 | 1 | 0.06 |

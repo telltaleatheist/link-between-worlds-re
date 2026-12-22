@@ -4587,6 +4587,9 @@ def messages(c):
     # a project's colors asked for alone, at each place, past the last and before the first
     made_up += ['rpset ' + PROJECTS[0], 'rproj 1'] + ['rcol ' + i for i in ('0', '1', '2', '3', '4', '7fffffff', 'ffffffff')]
     cases += [(NORMAL, made_up)]
+    # more colors, styles or attributes than the project has: the original reads on in the heap, ours stops (FIX (A))
+    cases += [(NORMAL, render + ['rpset ' + _msbn(PROJECT, [(kind, _counted(0x40, bytes(16)))]), 'rproj 1'], 'ours@' + at)
+              for kind, at in ((b'CLR1', '11e7fc'), (b'SYL3', '11e758'), (b'ATI2', '11e6dc'))]
     trees = render + ['rtree 0 0', 'rput a 1']   # no nodes: a full tree, the key not found in an empty one
     for kind, puts in ((0, TREE_PUTS), (1, TREE_PUTS[:8])):
         trees += ['rtree 6 %d' % kind] + ['rput %s %x' % p for p in puts]

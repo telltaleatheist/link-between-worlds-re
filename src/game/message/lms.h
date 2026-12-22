@@ -32,10 +32,11 @@ struct Section {
 // What the project's and the message's objects start with (0x0011F064 fills it).
 struct Binary {
     const uint8_t* data = nullptr;   // +0x00: the file
-    uint32_t fileSize = 0;           // +0x04: the header's +0x12
+    uint32_t fileSize = 0;           // +0x04: the header's +0x12 (no reader here uses it)
     uint8_t encoding = 0;            // +0x08: the header's +0x0C
     uint16_t sectionCount = 0;       // +0x0A: the header's +0x0E
     Section* sections = nullptr;     // +0x0C: sectionCount entries from the library's allocator, null for none
+    uint32_t size = 0;               // ours: the bytes the file really has, which every read of it stays inside
 };
 
 // A message project (0x40 bytes): each section's place in the table, -1 when the file has none.
@@ -64,14 +65,16 @@ struct Message : Binary {
     int32_t tsy1 = 0;   // +0x1C
 };
 
-// 0x0011F064: the header read into `b` (whose data is set) and its section table made: entries from the file's
+// 0x0011F064: the header read into `b` (whose data and size are set) and its section table made: entries from the file's
 // +0x20, each section's next at its end rounded up to 16 bytes.
 void readHeader(Binary& b);
 // 0x0011F2BC: the place of the first section of `type` (four letters), -1 for none.
 int32_t findSection(const Binary& b, const char* type);
 
-Project* initProject(const uint8_t* data);   // 0x0011EED0
-Message* initMessage(const uint8_t* data);   // 0x0011EE2C
+// A file of `size` bytes. FIX (A): a read that would leave the file, here or in the getters below, stops at the
+// original's instruction (docs/fixes.md).
+Project* initProject(const uint8_t* data, uint32_t size);   // 0x0011EED0
+Message* initMessage(const uint8_t* data, uint32_t size);   // 0x0011EE2C
 // 0x0011E674: the section table freed, then the object (a message's or a project's, the same code).
 void close(Binary* b);
 

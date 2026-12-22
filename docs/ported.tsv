@@ -4280,24 +4280,24 @@ address	status	ported_where	reaching_tests	story	note
 0011F054	full	src/game/message/lms.cpp lms::setAllocator	startup_messages	ALBW-272	
 0011F1D8	full	src/game/message/lms.cpp lms::alloc	startup_messages	ALBW-272	
 0011F188	full	src/game/message/lms.cpp lms::free	startup_messages	ALBW-272	
-0011F064	full	src/game/message/lms.cpp lms::readHeader	startup_messages	ALBW-272	no room for the section table stops (FIX (A))
+0011F064	full	src/game/message/lms.cpp lms::readHeader	startup_messages,damaged_messages_stops	ALBW-272, ALBW-329	no room for the section table stops (FIX (A))
 0011F2BC	full	src/game/message/lms.cpp lms::findSection	startup_messages	ALBW-272	
-0011F1E8	full	src/game/message/lms.cpp sameChars	startup_messages	ALBW-272	
+0011F1E8	full	src/game/message/lms.cpp sameChars	startup_messages,damaged_messages_stops	ALBW-272, ALBW-329	
 0011EED0	full	src/game/message/lms.cpp lms::initProject	startup_messages	ALBW-272	no room for the object stops (FIX (A))
 0011EE2C	full	src/game/message/lms.cpp lms::initMessage	startup_messages	ALBW-272	no room for the object stops (FIX (A))
 0011E674	full	src/game/message/lms.cpp lms::close	startup_messages	ALBW-272	
-0011EC80	full	src/game/message/lms.cpp lms::textCount	startup_messages	ALBW-272	
-0011E824	full	src/game/message/lms.cpp lms::colorCount	startup_messages	ALBW-272	
-0011E7CC	full	src/game/message/lms.cpp lms::color	startup_messages	ALBW-272	
-0011E694	full	src/game/message/lms.cpp lms::attributeCount	startup_messages	ALBW-272	
-0011E6EC	full	src/game/message/lms.cpp lms::attributeType	startup_messages	ALBW-272	
-0011E6B0	full	src/game/message/lms.cpp lms::attributeOffset	startup_messages	ALBW-272	
-0011EB24	full	src/game/message/lms.cpp lms::styleCount	startup_messages	ALBW-272	
-0011EAE8	full	src/game/message/lms.cpp lms::styleWord00	startup_messages	ALBW-272	
-0011EA68	full	src/game/message/lms.cpp lms::styleWord04	startup_messages	ALBW-272	
-0011E9A4	full	src/game/message/lms.cpp lms::styleWord08	startup_messages	ALBW-272	
-0011E728	full	src/game/message/lms.cpp lms::styleWord0C	startup_messages	ALBW-272	
-0011E87C	full	src/game/message/lms.cpp lms::sourceCount	startup_messages	ALBW-272	
+0011EC80	full	src/game/message/lms.cpp lms::textCount	startup_messages,damaged_messages_stops	ALBW-272, ALBW-329	
+0011E824	full	src/game/message/lms.cpp lms::colorCount	startup_messages,damaged_messages_stops	ALBW-272, ALBW-329	
+0011E7CC	full	src/game/message/lms.cpp lms::color	startup_messages,damaged_messages_stops	ALBW-272, ALBW-329	
+0011E694	full	src/game/message/lms.cpp lms::attributeCount	startup_messages,damaged_messages_stops	ALBW-272, ALBW-329	
+0011E6EC	full	src/game/message/lms.cpp lms::attributeType	startup_messages,damaged_messages_stops	ALBW-272, ALBW-329	
+0011E6B0	full	src/game/message/lms.cpp lms::attributeOffset	startup_messages,damaged_messages_stops	ALBW-272, ALBW-329	
+0011EB24	full	src/game/message/lms.cpp lms::styleCount	startup_messages,damaged_messages_stops	ALBW-272, ALBW-329	
+0011EAE8	full	src/game/message/lms.cpp lms::styleWord00	startup_messages,damaged_messages_stops	ALBW-272, ALBW-329	
+0011EA68	full	src/game/message/lms.cpp lms::styleWord04	startup_messages,damaged_messages_stops	ALBW-272, ALBW-329	
+0011E9A4	full	src/game/message/lms.cpp lms::styleWord08	startup_messages,damaged_messages_stops	ALBW-272, ALBW-329	
+0011E728	full	src/game/message/lms.cpp lms::styleWord0C	startup_messages,damaged_messages_stops	ALBW-272, ALBW-329	
+0011E87C	full	src/game/message/lms.cpp lms::sourceCount	startup_messages,damaged_messages_stops	ALBW-272, ALBW-329	
 00120024	full	src/game/common/object_0070a500.cpp albw::lightSettingName	startup_h_tasks	ALBW-286	by hand from the disassembly; the 64 SafeStrings at 0x00735044 as texts, the guard 0x00709E18 kept
 0014A168	full	src/game/common/fader_set.cpp albw::FaderSet::makeTasks	startup_render_setup	ALBW-276	by hand from the disassembly; its 15 tasks
 0014A250	full	src/game/common/fader_set.cpp albw::FaderSet::createInstance	startup_h_tasks	ALBW-286	by hand from the disassembly; its constructor inlined
@@ -4900,10 +4900,10 @@ address	status	ported_where	reaching_tests	story	note
 0049FC64	full	src/game/sead/method_tree.cpp sead::TreeNode::pushBackSibling	camera_rails	ALBW-323	decompiled by hand from the machine code; against the original in Unicorn after main: the paths' trees, and 16 nodes moved at random
 004AD1F4	partial	src/game/common/world_objects.cpp albw::Object0070C8E0::visitFloor	dungeon_floors	ALBW-323	decompiled by hand from the machine code; against the original in Unicorn after main: rings of 0 to 8 places from every start, and ones that hold more than they can; what follows the call of 0x004ACBA0 (0x004AD498 to 0x004AD4C4, the oldest floor taken out) is ported and not run: the call is not ported and stops by name
 002E0024	full	src/game/common/world_objects.cpp albw::MapKind::floorPlace	dungeon_floors	ALBW-323	decompiled by hand from the machine code; against the original in Unicorn after main: seven first and five second numbers of "FLR", four floors each
-0011EB40	full	src/game/message/lms.cpp lms::text	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn
+0011EB40	full	src/game/message/lms.cpp lms::text	startup_text_search,damaged_messages_stops	ALBW-289, ALBW-329	by hand from the disassembly; against the original in Unicorn
 0011EB7C	full	src/game/message/msg_mgr.cpp albw::MsgText::labelIndex	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn
-0011EBA8	full	src/game/message/lms.cpp lms::labelIndex	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn; reached from the end of 0x0011EB7C
-0011EC9C	full	src/game/message/lms.cpp lms::textLength	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn; FIX (A): a text with no 0 in its file
+0011EBA8	full	src/game/message/lms.cpp lms::labelIndex	startup_text_search,damaged_messages_stops	ALBW-289, ALBW-329	by hand from the disassembly; against the original in Unicorn; reached from the end of 0x0011EB7C
+0011EC9C	full	src/game/message/lms.cpp lms::textLength	startup_text_search,damaged_messages_stops	ALBW-289, ALBW-329	by hand from the disassembly; against the original in Unicorn; FIX (A): a text with no 0 in its file
 00167E48	full	src/game/layout/app_text_searcher.cpp albw::AppTextSearcher::searchText	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn; FIX (A): the empty text's bytes past its 0
 003FF924	full	src/game/layout/pane.cpp Pane::setUserInfo	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn
 0056F854	full	src/game/graphics/res_font.cpp nw::font::ResFontBase::getDefaultCharWidths	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn

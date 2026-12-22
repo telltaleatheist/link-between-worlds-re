@@ -1,6 +1,8 @@
 // The message manager (msg_mgr.h), decompiled by hand.
 #include "game/message/msg_mgr.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstring>
 #include <new>
 
@@ -67,22 +69,25 @@ int32_t textLength(const char* s) { return sead::SafeString(s).calcLength(); }
 }  // namespace
 
 // 0x00490724
-bool MsgProject::load(const uint8_t* data, sead::Heap* heap) {
+bool MsgProject::load(const uint8_t* data, uint32_t size, sead::Heap* heap) {
     sProjectHeap = heap;
     lms::setAllocator(projectAlloc, freeBlock);
-    project = lms::initProject(data);   // 0x0011EED0
+    project = lms::initProject(data, size);   // 0x0011EED0
     lms::setAllocator(nullptr, nullptr);
     sProjectHeap = nullptr;
+
+    // An array longer than its file can fill stops at the file's end (lms.cpp), so no more of it than that is made here.
+    const auto held = [size](int32_t n, uint32_t each) { return std::min(std::size_t(n), std::size_t(size / each + 1)); };
 
     const int32_t colors_ = int32_t(lms::colorCount(*project));   // 0x0011E824
     if (colors_ > 0) {
         // new[] with a cookie: (4, the count), then each color made 0x000000FF (0x0049EE00)
-        void* block = sead::allocFromHeap(8 + 4 * uint32_t(colors_), heap, 4, 8 + 4 * std::size_t(colors_));
+        void* block = sead::allocFromHeap(8 + 4 * uint32_t(colors_), heap, 4, 8 + 4 * held(colors_, 4));
         if (block) {
             uint32_t* words = static_cast<uint32_t*>(block);
             words[0] = 4;
             words[1] = uint32_t(colors_);
-            for (int32_t i = 0; i < colors_; ++i)
+            for (std::size_t i = 0; i < held(colors_, 4); ++i)
                 words[2 + i] = 0x000000FF;
             colors = words + 2;
             colorCount = colors_;
@@ -96,7 +101,7 @@ bool MsgProject::load(const uint8_t* data, sead::Heap* heap) {
 
     const int32_t styles_ = int32_t(lms::styleCount(*project));   // 0x0011EB24
     if (styles_ > 0) {
-        void* block = sead::allocFromHeap(16 * uint32_t(styles_), heap, 4, sizeof(MsgStyle) * std::size_t(styles_));
+        void* block = sead::allocFromHeap(16 * uint32_t(styles_), heap, 4, sizeof(MsgStyle) * held(styles_, 16));
         if (block) {
             styles = static_cast<MsgStyle*>(block);
             styleCount = styles_;
@@ -115,7 +120,7 @@ bool MsgProject::load(const uint8_t* data, sead::Heap* heap) {
     const int32_t attributes_ = int32_t(lms::attributeCount(*project));   // 0x0011E694
     if (attributes_ > 0) {
         void* block = sead::allocFromHeap(8 * uint32_t(attributes_), heap, 4,
-                                          sizeof(MsgAttribute) * std::size_t(attributes_));
+                                          sizeof(MsgAttribute) * held(attributes_, 8));
         if (block) {
             attributes = static_cast<MsgAttribute*>(block);
             attributeCount = attributes_;
@@ -142,15 +147,15 @@ bool MsgText::load(const sead::SafeString& path, uint8_t record, sead::Heap* hea
     if (!file)   // FIX (A): docs/fixes.md
         originalFaults(0x004AF358, "a start-up message file not found: its bytes are read through null");
     data = file->data;
-    read(data, heap);
+    read(data, file->dataSize, heap);
     return true;
 }
 
 // 0x00490988
-bool MsgText::read(const uint8_t* data_, sead::Heap* heap) {
+bool MsgText::read(const uint8_t* data_, uint32_t size, sead::Heap* heap) {
     sTextHeap = heap;
     lms::setAllocator(textAlloc, freeBlock);
-    message = lms::initMessage(data_);   // 0x0011EE2C
+    message = lms::initMessage(data_, size);   // 0x0011EE2C
     const int32_t n = lms::textCount(*message);   // 0x0011EC80
     if (n >= 0) {
         textCount = n;
@@ -235,10 +240,10 @@ void MsgMgr::readProject(sead::Heap* heap) {
     if (!project) {   // FIX (A): docs/fixes.md. The library reads the file first, then its answer is stored.
         sProjectHeap = heap;
         lms::setAllocator(projectAlloc, freeBlock);
-        lms::initProject(file->data);
+        lms::initProject(file->data, file->dataSize);
         originalFaults(0x00490754, "no room for the message project's object: written through null");
     }
-    project->load(file->data, heap);
+    project->load(file->data, file->dataSize, heap);
 }
 
 // 0x004AE144
@@ -331,7 +336,12 @@ bool MsgMgr::findMessage(FoundMessage* out, const sead::SafeString& file, const 
     out->file = texts_;
     out->index = i;
     const lms::Message& m = *texts_->message;
-    out->textEnd = out->text ? reinterpret_cast<const uint16_t*>(m.data + (m.fileSize & ~1u)) : nullptr;
+    if (out->text) {
+        const std::ptrdiff_t left = m.data + m.size - reinterpret_cast<const uint8_t*>(out->text);
+        out->textEnd = out->text + (left > 0 ? left / 2 : 0);
+    } else {
+        out->textEnd = nullptr;
+    }
     return true;
 }
 

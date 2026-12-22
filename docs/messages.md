@@ -186,6 +186,19 @@ Who asks: the layouts' text boxes (docs/text.md), the default Shadow Links' name
 other callers not ported. In a file whose texts were not kept (no TXT2) the label is read through null
 (`0x0011EBB4`), where ours stops.
 
+### A damaged file
+
+LibMessageStudio checks nothing in a file: a section count or size, a bucket count (0 is taken as it is: the label's whole
+hash is then its bucket), a label's place or length, a text's place or a color count that is wrong sends it reading on in the
+heap. Ours keeps every read inside the bytes the file was loaded with and stops at the original's instruction that would
+leave them (FIX (A), docs/fixes.md). The size a file's own header gives is not used, for it may be the damaged number.
+Places wrap at 32 bits as on the 3DS, so a wrong one that still leads into the file reads what the original reads.
+
+`damaged_messages_stops` changes or cuts made-up files so that each read in turn would leave them and checks where ours
+stops; `damaged_messages_sweep` cuts such files at every byte and sets every byte to six values. Both run under the
+address and undefined-behavior sanitizers, each file in a block of its own size. `startup_text_search` compares the
+wrong places that stay inside the file with the original.
+
 ## Sources
 
 - The game's own library, in code.bin (USA): reader `0x0011F064`, find by label `0x0011EBA8`, hash `0x0011F198`, text walk

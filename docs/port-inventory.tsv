@@ -1900,39 +1900,39 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0011E5E0	136	honest	src/work7/ds1/func_0011E5E0.cpp	engine	sdk: albw-native area 'framework'	src/work7/ds1/func_0011E5E0.cpp (upstream source, built natively)	upstream_engine_1,startup_ctpk		free		
 0011E668	12	honest	src/work7/gpt15/func_0011E668.cpp	engine	sdk: albw-native area 'framework'	src/work7/gpt15/func_0011E668.cpp (upstream source, built natively)	upstream_engine_1,startup_ctpk		free		
 0011E674	32	honest	src/work7/gpt15/variants/0011E674/v0.cpp	engine	sandwich: 5 unlabelled between 0011E668 and 0011E770	src/game/message/lms.cpp lms::close	startup_messages		layout		
-0011E694	28	honest	src/work7/gpt15/variants/0011E694/v1.cpp	engine	sandwich: 5 unlabelled between 0011E668 and 0011E770	src/game/message/lms.cpp lms::attributeCount	startup_messages		layout		
-0011E6B0	60	honest	src/work7/gpt23/func_0011E6B0.cpp	engine	sandwich: 5 unlabelled between 0011E668 and 0011E770	src/game/message/lms.cpp lms::attributeOffset	startup_messages		layout		
-0011E6EC	60	honest	src/work7/gpt15/variants/0011E6EC/v7.cpp	engine	sandwich: 5 unlabelled between 0011E668 and 0011E770	src/game/message/lms.cpp lms::attributeType	startup_messages		layout		
-0011E728	72	honest	src/work7/gpt15/variants/0011E728/v0.cpp	engine	sandwich: 5 unlabelled between 0011E668 and 0011E770	src/game/message/lms.cpp lms::styleWord0C	startup_messages		layout		
+0011E694	28	honest	src/work7/gpt15/variants/0011E694/v1.cpp	engine	sandwich: 5 unlabelled between 0011E668 and 0011E770	src/game/message/lms.cpp lms::attributeCount	startup_messages,damaged_messages_stops		layout		
+0011E6B0	60	honest	src/work7/gpt23/func_0011E6B0.cpp	engine	sandwich: 5 unlabelled between 0011E668 and 0011E770	src/game/message/lms.cpp lms::attributeOffset	startup_messages,damaged_messages_stops		layout		
+0011E6EC	60	honest	src/work7/gpt15/variants/0011E6EC/v7.cpp	engine	sandwich: 5 unlabelled between 0011E668 and 0011E770	src/game/message/lms.cpp lms::attributeType	startup_messages,damaged_messages_stops		layout		
+0011E728	72	honest	src/work7/gpt15/variants/0011E728/v0.cpp	engine	sandwich: 5 unlabelled between 0011E668 and 0011E770	src/game/message/lms.cpp lms::styleWord0C	startup_messages,damaged_messages_stops		layout		
 0011E770	92	unmatched		engine	sdk: albw-native area 'framework'						
-0011E7CC	88	unmatched		engine	sandwich: 2 unlabelled between 0011E770 and 0011E840	src/game/message/lms.cpp lms::color	startup_messages				
-0011E824	28	honest	src/work7/gpt15/variants/0011E824/v0.cpp	engine	sandwich: 2 unlabelled between 0011E770 and 0011E840	src/game/message/lms.cpp lms::colorCount	startup_messages		layout		
+0011E7CC	88	unmatched		engine	sandwich: 2 unlabelled between 0011E770 and 0011E840	src/game/message/lms.cpp lms::color	startup_messages,damaged_messages_stops				
+0011E824	28	honest	src/work7/gpt15/variants/0011E824/v0.cpp	engine	sandwich: 2 unlabelled between 0011E770 and 0011E840	src/game/message/lms.cpp lms::colorCount	startup_messages,damaged_messages_stops		layout		
 0011E840	60	honest	src/work7/gpt23/func_0011E840.cpp	engine	sdk: albw-native area 'framework'				layout		
-0011E87C	28	honest	src/work7/gpt15/variants/0011E87C/v0.cpp	engine	sandwich: 1 unlabelled between 0011E840 and 0011E898	src/game/message/lms.cpp lms::sourceCount	startup_messages		layout		
+0011E87C	28	honest	src/work7/gpt15/variants/0011E87C/v0.cpp	engine	sandwich: 1 unlabelled between 0011E840 and 0011E898	src/game/message/lms.cpp lms::sourceCount	startup_messages,damaged_messages_stops		layout		
 0011E898	220	honest	src/work8/lead/matched_1020/0011E898.c	engine	sdk: albw-native area 'framework'				layout		
 0011E974	48	honest	src/work7/gpt23/func_0011E974.cpp	engine	sdk: albw-native area 'framework'				layout		
-0011E9A4	72	honest	src/work7/gpt15/variants/0011E9A4/v0.cpp	engine	sandwich: 1 unlabelled between 0011E974 and 0011E9EC	src/game/message/lms.cpp lms::styleWord08	startup_messages		layout		
+0011E9A4	72	honest	src/work7/gpt15/variants/0011E9A4/v0.cpp	engine	sandwich: 1 unlabelled between 0011E974 and 0011E9EC	src/game/message/lms.cpp lms::styleWord08	startup_messages,damaged_messages_stops		layout		
 0011E9EC	124	unmatched		engine	sdk: albw-native area 'framework'						
-0011EA68	60	honest	src/work7/gpt15/variants/0011EA68/v3.cpp	engine	sandwich: 1 unlabelled between 0011E9EC and 0011EAA4	src/game/message/lms.cpp lms::styleWord04	startup_messages		layout		
+0011EA68	60	honest	src/work7/gpt15/variants/0011EA68/v3.cpp	engine	sandwich: 1 unlabelled between 0011E9EC and 0011EAA4	src/game/message/lms.cpp lms::styleWord04	startup_messages,damaged_messages_stops		layout		
 0011EAA4	40	honest	src/work8/lead/matched_1020/0011EAA4_replace_pragma1126.c	engine	sdk: albw-native area 'framework'				casts		
 0011EACC	28	honest	src/work7/gpt15/variants/0011EACC/v0.cpp	engine	sandwich: 4 unlabelled between 0011EAA4 and 0011EB7C				layout		
-0011EAE8	60	honest	src/work7/gpt15/variants/0011EAE8/v1.cpp	engine	sandwich: 4 unlabelled between 0011EAA4 and 0011EB7C	src/game/message/lms.cpp lms::styleWord00	startup_messages		layout		
-0011EB24	28	honest	src/work7/gpt15/variants/0011EB24/v0.cpp	engine	sandwich: 4 unlabelled between 0011EAA4 and 0011EB7C	src/game/message/lms.cpp lms::styleCount	startup_messages		layout		
-0011EB40	60	honest	src/work7/gpt23/func_0011EB40.cpp	engine	sandwich: 4 unlabelled between 0011EAA4 and 0011EB7C	src/game/message/lms.cpp lms::text	startup_text_search		layout		
+0011EAE8	60	honest	src/work7/gpt15/variants/0011EAE8/v1.cpp	engine	sandwich: 4 unlabelled between 0011EAA4 and 0011EB7C	src/game/message/lms.cpp lms::styleWord00	startup_messages,damaged_messages_stops		layout		
+0011EB24	28	honest	src/work7/gpt15/variants/0011EB24/v0.cpp	engine	sandwich: 4 unlabelled between 0011EAA4 and 0011EB7C	src/game/message/lms.cpp lms::styleCount	startup_messages,damaged_messages_stops		layout		
+0011EB40	60	honest	src/work7/gpt23/func_0011EB40.cpp	engine	sandwich: 4 unlabelled between 0011EAA4 and 0011EB7C	src/game/message/lms.cpp lms::text	startup_text_search,damaged_messages_stops		layout		
 0011EB7C	44	honest	src/work7/gpt23/func_0011EB7C.cpp	engine	sdk: albw-native area 'framework'	src/game/message/msg_mgr.cpp albw::MsgText::labelIndex	startup_text_search		layout		0011EBA8
-0011EBA8	216	honest	src/work8/lead/matched_1020/0011EBA8_replace_pragma1126.c	unknown	no evidence	src/game/message/lms.cpp lms::labelIndex	startup_text_search		layout		
-0011EC80	28	honest	src/work7/gpt15/variants/0011EC80/v0.cpp	unknown	no evidence	src/game/message/lms.cpp lms::textCount	startup_messages		layout		
-0011EC9C	264	unmatched		unknown	no evidence	src/game/message/lms.cpp lms::textLength	startup_text_search				
+0011EBA8	216	honest	src/work8/lead/matched_1020/0011EBA8_replace_pragma1126.c	unknown	no evidence	src/game/message/lms.cpp lms::labelIndex	startup_text_search,damaged_messages_stops		layout		
+0011EC80	28	honest	src/work7/gpt15/variants/0011EC80/v0.cpp	unknown	no evidence	src/game/message/lms.cpp lms::textCount	startup_messages,damaged_messages_stops		layout		
+0011EC9C	264	unmatched		unknown	no evidence	src/game/message/lms.cpp lms::textLength	startup_text_search,damaged_messages_stops				
 0011EDA4	136	honest	src/work7/ds1/func_0011EDA4.cpp	unknown	no evidence				casts		
 0011EE2C	164	honest	src/work7/ds1/func_0011EE2C.cpp	unknown	no evidence	src/game/message/lms.cpp lms::initMessage	startup_messages		casts		
 0011EED0	388	honest	src/work7/ds1/func_0011EED0.cpp	unknown	no evidence	src/game/message/lms.cpp lms::initProject	startup_messages		casts		
 0011F054	16	honest	src/work7/gpt15/func_0011F054.cpp	engine	callers: all 4 callers are engine	src/game/message/lms.cpp lms::setAllocator	startup_messages		free		
-0011F064	260	unmatched		unknown	no evidence	src/game/message/lms.cpp lms::readHeader	startup_messages				
+0011F064	260	unmatched		unknown	no evidence	src/game/message/lms.cpp lms::readHeader	startup_messages,damaged_messages_stops				
 0011F168	32	honest	src/work7/gpt15/variants/0011F168/v0.cpp	engine	callers: all 2 callers are engine				layout		0011F188
 0011F188	16	honest	src/work7/gpt15/func_0011F188.cpp	engine	callers: all 2 callers are engine	src/game/message/lms.cpp lms::free	startup_messages		free		
 0011F198	64	honest	src/work7/gpt15/variants/0011F198/v2.cpp	unknown	no evidence	src/game/common/record_leaves.cpp string_hash_mod	hand_string_hash_mod_11f198		free		
 0011F1D8	16	honest	src/work7/gpt15/func_0011F1D8.cpp	unknown	no evidence	src/game/message/lms.cpp lms::alloc	startup_messages		layout		
-0011F1E8	144	honest	src/work7/ds1/func_0011F1E8.cpp	unknown	no evidence	src/game/message/lms.cpp sameChars	startup_messages		free		
+0011F1E8	144	honest	src/work7/ds1/func_0011F1E8.cpp	unknown	no evidence	src/game/message/lms.cpp sameChars	startup_messages,damaged_messages_stops		free		
 0011F278	68	honest	src/work7/gpt15/variants/0011F278/v0.cpp	unknown	no evidence	src/work7/gpt15/variants/0011F278/v0.cpp (upstream source, built natively)	upstream_unknown_1		free		
 0011F2BC	104	honest	src/work7/ds1/func_0011F2BC.cpp	unknown	no evidence	src/game/message/lms.cpp lms::findSection	startup_messages		layout		
 0011F324	128	honest	src/work8/lead/matched_1020/0011F324_replace_audit_1210.cpp	unknown	no evidence				layout		

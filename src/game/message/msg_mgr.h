@@ -49,8 +49,8 @@ struct MsgAttribute {
 // The message project's object (0x24 bytes, vtable 0x006F5920).
 struct MsgProject {
     static constexpr uint32_t k3dsSize = 0x24;
-    // 0x00490724: the project read from `data`, its arrays from `heap` (the current heap when null).
-    bool load(const uint8_t* data, sead::Heap* heap);
+    // 0x00490724: the project read from `data` (`size` bytes: ours), its arrays from `heap` (the current heap when null).
+    bool load(const uint8_t* data, uint32_t size, sead::Heap* heap);
 
     lms::Project* project = nullptr;     // +0x04
     int32_t colorCount = 0;              // +0x08
@@ -69,9 +69,9 @@ struct MsgText {
     // 0x004AF2A0: <language folder>/<path> loaded from boot record `record` down, the file read in `heap`; always
     // answers true.
     bool load(const sead::SafeString& path, uint8_t record, sead::Heap* heap);
-    // 0x00490988: the message read from `data` with `heap` the library's (the current heap when null); false (the
+    // 0x00490988: the message read from `data` (`size` bytes: ours) with `heap` the library's (the current heap when null); false (the
     // message closed again) when it has no TXT2.
-    bool read(const uint8_t* data, sead::Heap* heap);
+    bool read(const uint8_t* data, uint32_t size, sead::Heap* heap);
     // 0x0011EB7C: the number of the text labelled `label`, below 0 for none (lms::labelIndex).
     int32_t labelIndex(const sead::SafeString& label) const;
     const uint8_t* text(int32_t i) const;    // 0x00582858: text `i`, null for a number outside the count or with no file
@@ -89,7 +89,7 @@ struct FoundMessage {
     const MsgText* file = nullptr;       // +0x04
     int32_t length = 0;                  // +0x08: the text's bytes before its 0
     int32_t index = -1;                  // +0x0C: its number in the file
-    const uint16_t* textEnd = nullptr;   // ours: the end of the memory the text is in
+    const uint16_t* textEnd = nullptr;   // ours: past the last whole character the text's memory has room for
 };
 
 // The manager's three sead FixedStrTreeMaps (str_tree_map.h), keys of at most 0x30 characters (nodes of 0x54 bytes):

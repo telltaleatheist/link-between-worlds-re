@@ -71,6 +71,7 @@ sead::Heap* gHeap = nullptr;                 // the heap 'rtask' made
 sead::TaskRender* gTask = nullptr;
 void* gMadeUp = nullptr;                     // the object 'rpset' or 'rtset' made
 uint8_t* gMadeUpData = nullptr;              // and its file
+uint32_t gMadeUpSize = 0;                    // its bytes
 albw::FlowEntries* gFlowTree = nullptr;      // the tree 'rtree' made (kind 0)
 albw::MessageTexts* gTextTree = nullptr;     // (kind 1)
 
@@ -683,6 +684,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             new (obj) albw::MsgText;
         gMadeUp = obj;
         gMadeUpData = at;
+        gMadeUpSize = n;
         answer = hex(obj ? sead::Heap::address3ds(obj) : 0) + "," + hex(at ? sead::Heap::address3ds(at) : 0);
         return true;
     }
@@ -693,12 +695,12 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             sead::ScopedCurrentHeapSetter current(gHeap);
             if (op == "rproj") {
                 auto* p = static_cast<albw::MsgProject*>(gMadeUp);
-                answer = hex(p->load(gMadeUpData, heap));
+                answer = hex(p->load(gMadeUpData, gMadeUpSize, heap));
                 render_image::msgProject(image, *p);
             } else {
                 auto* t = static_cast<albw::MsgText*>(gMadeUp);
                 t->data = gMadeUpData;   // as 0x004AF2A0 sets it
-                answer = hex(t->read(gMadeUpData, heap));
+                answer = hex(t->read(gMadeUpData, gMadeUpSize, heap));
                 render_image::msgText(image, *t);
             }
         }

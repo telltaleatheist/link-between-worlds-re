@@ -197,6 +197,30 @@ def cases():
             # after the texts' count and offset (8 bytes), up to the file's last unit: a section is padded to 16 bytes
             text = (b'A' + bytes(unit - 1)) * ((8 - unit) // unit) + tail + bytes(unit - 1)
             out.append((made_up({'end': labelled([(b'a', 0)], [text], encoding=e)}) + [ask('end', b'a')], 'ours@%x' % at))
+    # made up: numbers no good file has that still lead into the file, as the original reads them: no buckets (a label's
+    # hash is its bucket), a bucket's and a text's place before their section, a header that says the file is longer
+    odd = bytearray(labelled([(b'a', 1), (b'b', 0)], [u16s(A, 0), u16s(A, A, 0)], n=1))
+    no_buckets = message_file([[]] * 0x70, [u16s(0)])
+    at = 0x30   # LBL1's data; its label "" goes past the buckets, and buckets 0 and 0x61 ("a") lead to it
+    no_buckets = bytearray(no_buckets)
+    struct.pack_into('<I', no_buckets, at, 0)
+    for bucket, count, place in ((0, 1, 4 + 8 * 0x50), (0x61, 1, 4 + 8 * 0x52)):
+        struct.pack_into('<2I', no_buckets, at + 4 + 8 * bucket, count, place)
+    no_buckets[at + 4 + 8 * 0x50:at + 4 + 8 * 0x50 + 5] = b'\0' + struct.pack('<I', 7)
+    no_buckets[at + 4 + 8 * 0x52:at + 4 + 8 * 0x52 + 6] = b'\1a' + struct.pack('<I', 8)
+    struct.pack_into('<I', odd, 0x12, 0x7FFFFFFF)
+    texts_at = odd.index(b'TXT2') + 0x10
+    struct.pack_into('<I', odd, texts_at + 4, (0x32 - texts_at) & 0xFFFFFFFF)   # text 0: the 0 in the bucket count's high half
+    backed = bytearray(odd)
+    backed[0x16:0x1C] = b'\1a' + struct.pack('<I', 5)   # a label in the header
+    struct.pack_into('<2I', backed, at + 4, 1, (0x16 - at) & 0xFFFFFFFF)
+    out.append((made_up({'none': bytes(no_buckets), 'odd': bytes(odd), 'back': bytes(backed)}) +
+                ['rlabel %s %s' % (hexed('none'), w) for w in ('-', '61')] +
+                ['rlabel %s 61' % hexed(f) for f in ('odd', 'back')] +
+                ['rntext %s %x' % (hexed('odd'), i) for i in (0, 1)], None))
+    # made up, through the whole start: a bucket's place past the file, as the label is looked for
+    struct.pack_into('<2I', odd, at + 4, 1, 0x1000)
+    out.append((made_up({'odd': bytes(odd)}) + [ask('odd', b'a')], 'ours@11ec24'))
     # made up: the default Shadow Links' names (0x003C02E0): of the room's 10 characters, over it, empty, and not in the
     # file; their second text not in it, then in it; and with no message manager
     names = [u16s(*[A] * n, 0) for n in (10, 12, 0)]

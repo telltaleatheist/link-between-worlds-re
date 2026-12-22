@@ -120,26 +120,26 @@ address	upstream_source	left_out	ours	story
 001139FC	src/work7/gpt15/variants/001139FC/v0.cpp	yes	src/game/sdk/gx.cpp	ALBW-123
 00115224	src/work8/lead/matched_1020/00115224.c	yes	src/game/graphics/camera_reset.cpp	ALBW-286
 0011E674	src/work7/gpt15/variants/0011E674/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272
-0011E694	src/work7/gpt15/variants/0011E694/v1.cpp	yes	src/game/message/lms.cpp	ALBW-272
-0011E6B0	src/work7/gpt23/func_0011E6B0.cpp	yes	src/game/message/lms.cpp	ALBW-272
-0011E6EC	src/work7/gpt15/variants/0011E6EC/v7.cpp	yes	src/game/message/lms.cpp	ALBW-272
-0011E728	src/work7/gpt15/variants/0011E728/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272
-0011E824	src/work7/gpt15/variants/0011E824/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272
-0011E87C	src/work7/gpt15/variants/0011E87C/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272
-0011E9A4	src/work7/gpt15/variants/0011E9A4/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272
-0011EA68	src/work7/gpt15/variants/0011EA68/v3.cpp	yes	src/game/message/lms.cpp	ALBW-272
-0011EAE8	src/work7/gpt15/variants/0011EAE8/v1.cpp	yes	src/game/message/lms.cpp	ALBW-272
-0011EB24	src/work7/gpt15/variants/0011EB24/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272
-0011EB40	src/work7/gpt23/func_0011EB40.cpp	yes	src/game/message/lms.cpp	ALBW-289
+0011E694	src/work7/gpt15/variants/0011E694/v1.cpp	yes	src/game/message/lms.cpp	ALBW-272, ALBW-329
+0011E6B0	src/work7/gpt23/func_0011E6B0.cpp	yes	src/game/message/lms.cpp	ALBW-272, ALBW-329
+0011E6EC	src/work7/gpt15/variants/0011E6EC/v7.cpp	yes	src/game/message/lms.cpp	ALBW-272, ALBW-329
+0011E728	src/work7/gpt15/variants/0011E728/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272, ALBW-329
+0011E824	src/work7/gpt15/variants/0011E824/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272, ALBW-329
+0011E87C	src/work7/gpt15/variants/0011E87C/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272, ALBW-329
+0011E9A4	src/work7/gpt15/variants/0011E9A4/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272, ALBW-329
+0011EA68	src/work7/gpt15/variants/0011EA68/v3.cpp	yes	src/game/message/lms.cpp	ALBW-272, ALBW-329
+0011EAE8	src/work7/gpt15/variants/0011EAE8/v1.cpp	yes	src/game/message/lms.cpp	ALBW-272, ALBW-329
+0011EB24	src/work7/gpt15/variants/0011EB24/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272, ALBW-329
+0011EB40	src/work7/gpt23/func_0011EB40.cpp	yes	src/game/message/lms.cpp	ALBW-289, ALBW-329
 0011EB7C	src/work7/gpt23/func_0011EB7C.cpp	yes	src/game/message/msg_mgr.cpp	ALBW-289
-0011EBA8	src/work8/lead/matched_1020/0011EBA8_replace_pragma1126.c	yes	src/game/message/lms.cpp	ALBW-289
-0011EC80	src/work7/gpt15/variants/0011EC80/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272
+0011EBA8	src/work8/lead/matched_1020/0011EBA8_replace_pragma1126.c	yes	src/game/message/lms.cpp	ALBW-289, ALBW-329
+0011EC80	src/work7/gpt15/variants/0011EC80/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272, ALBW-329
 0011EE2C	src/work7/ds1/func_0011EE2C.cpp	yes	src/game/message/lms.cpp	ALBW-272
 0011EED0	src/work7/ds1/func_0011EED0.cpp	yes	src/game/message/lms.cpp	ALBW-272
 0011F054	src/work7/gpt15/func_0011F054.cpp	yes	src/game/message/lms.cpp	ALBW-272
 0011F188	src/work7/gpt15/func_0011F188.cpp	yes	src/game/message/lms.cpp	ALBW-272
 0011F1D8	src/work7/gpt15/func_0011F1D8.cpp	yes	src/game/message/lms.cpp	ALBW-272
-0011F1E8	src/work7/ds1/func_0011F1E8.cpp	yes	src/game/message/lms.cpp	ALBW-272
+0011F1E8	src/work7/ds1/func_0011F1E8.cpp	yes	src/game/message/lms.cpp	ALBW-272, ALBW-329
 0011F2BC	src/work7/ds1/func_0011F2BC.cpp	yes	src/game/message/lms.cpp	ALBW-272
 00120024	src/work8/lead/matched_1020/00120024.cpp	yes	src/game/common/object_0070a500.cpp	ALBW-286
 00120B44	src/work7/gpt15/func_00120B44.cpp	yes	src/game/common/world_objects.cpp	ALBW-177
