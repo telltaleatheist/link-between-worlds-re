@@ -42,6 +42,8 @@ struct FollowingView {
         float high[2];   // +0x0C
     };
     sead::TListNode<FollowingView> node{this};   // +0x10
+    uint32_t picture = 0;                    // +0x3C: where its picture is, a 3DS address
+    uint32_t pictureBytes = 0;               // +0x84
     const Rectangle* rectangle = nullptr;    // +0x98: an object with one at +0x04
     float inverse[12] = {};                  // +0x9C: the camera's view inverted
     LookAtCamera camera;                     // +0xCC
@@ -51,6 +53,17 @@ struct FollowingView {
     float offset[3] = {};                    // +0x16C: from the instance, in its own axes
     const ModelInstance* instance = nullptr; // +0x184
     uint32_t flags = 0;                      // +0x188
+};
+
+// The whole top screen for one eye (0x190 bytes, vtable 0x006EAA48), drawn beforehand and laid under the world. 0x0012F914, not
+// ported, makes two of 240 by 400 for the render singleton (+0x2C20), and 0x0012F62C lets them go.
+struct EyeView : FollowingView {
+    // 0x003C1C74: unless its picture is not to be laid under (+0x18D), the top screen's depth and stencil cleared and the picture
+    // copied over its color.
+    void layUnder() const;
+    uint8_t leftEye = 1;    // +0x18C
+    uint8_t under = 0;      // +0x18D
+    uint8_t shown = 0;      // +0x18E: its own draw (0x003C1D1C) does nothing without it
 };
 
 class Holder2C3034 {

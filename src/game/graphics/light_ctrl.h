@@ -63,6 +63,8 @@ struct LightInstance {
     // 0x00567AFC: where it is (or which way it shines, kind 9), and which way a spot light looks (kind 0xB), for each eye
     // into the table's row, the left one's into the lighting state too.
     void writePlace(LightBuffers& to, uint16_t row, uint32_t number, const float left[12], const float right[12]) const;
+    // 0x00567734: the same for one view, into the lighting state alone; nothing for a light that is off.
+    void writePlaceFor(LightBuffers& to, uint16_t row, uint32_t number, const float view[12]) const;
 
     uint8_t bytes[0x6C] = {};
     BchWordFrom from[kWords];   // a word still the file's, where it was read
@@ -86,6 +88,8 @@ struct LightList {
     // itself, the list is filled (flag bit 0) and `ownColor` is set.
     void give(LightBuffers& to, int32_t row, uint32_t number, const float center[3], const float left[12],
               const float right[12], bool ownColor);
+    // 0x00270A78: the same for one view.
+    void giveFor(LightBuffers& to, int32_t row, uint32_t number, const float center[3], const float view[12], bool ownColor);
     // The copy at `i`, or null past the count (the original's unsigned compare).
     LightInstance* at(int32_t i) const {
         return uint32_t(items.ptrNum) > uint32_t(i) ? static_cast<LightInstance*>(items.ptrs[i]) : nullptr;

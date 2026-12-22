@@ -339,10 +339,11 @@ def other_draws(c):
         cases.append((NORMAL, begin + out[s] + [draw, 'rcov 0 %x 1' % bits(0.25)] +
                       [x for flags in (3, 1, 2) for x in ('rcent 0 1 %x 0' % flags, draw)] +
                       sign(1, 0)[:2] + [draw, 'fdtask %s 27' % word[s], draw, 'fdtask 218 6', 'fdtask 211 1'] + [draw] * (s == 2)))
-    cases += [(NORMAL, top + ['fdtask 218 %x' % a, 'fdtask 21c %x' % b, 'fdslot 1'], 'notported@' + at) for a, b, at in (
-        (7, 6, '1321b8'), (7, 3, '2e39e8'), (6, 7, '1326d8'), (7, 5, '12ec04'), (5, 7, '132784'), (3, 7, '2e39e8'))]
-    cases += [(NORMAL, low + ['fdtask 218 %x' % a, 'fdtask 211 %x' % m, 'fdtask 220 %x' % b, 'fdslot 2'], 'notported@' + at) for a, m, b, at in (
-        (7, 0, 2, '1321b8'), (7, 0, 1, '12ea48'), (7, 1, 1, '132784'), (3, 0, 3, '2e39e8'))]
+    cases += [(NORMAL, top + ['fdtask 218 %x' % a, 'fdtask 21c %x' % b, 'fdslot 1'], at) for a, b, at in (
+        (7, 6, 'fault@13225c'), (7, 3, 'notported@2e39e8'), (6, 7, 'fault@1326e8'), (7, 5, 'notported@12ec04'), (5, 7, 'fault@1327b0'),
+        (3, 7, 'notported@2e39e8'))]   # the world's own: with no render singleton (startup_world_drawn has one)
+    cases += [(NORMAL, low + ['fdtask 218 %x' % a, 'fdtask 211 %x' % m, 'fdtask 220 %x' % b, 'fdslot 2'], at) for a, m, b, at in (
+        (7, 0, 2, 'fault@132278'), (7, 0, 1, 'notported@12ea48'), (7, 1, 1, 'fault@132850'), (3, 0, 3, 'notported@2e39e8'))]
     # the pictures waiting for the screen, and for another: one alone from each place of the ring, then three, all the
     # screen's or all but one
     # (few draws a case, so that their commands stay in the block)

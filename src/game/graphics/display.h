@@ -123,6 +123,8 @@ struct LastScreen {
     int32_t m40 = 0, m44 = 0;
 };
 const LastScreen& lastScreen();
+// 0x00323158: that screen's buffers filled (clearScreen). The original is given the framework's own setup and leaves it unread.
+void clearLastScreen(uint32_t flags, bool split);
 
 // 0x00561B30: the words setting a screen's buffers, written at `out`; the end comes back. `flags` 1 writes the colour
 // buffer, 2 and 4 the depth buffer; `first` the four words before.

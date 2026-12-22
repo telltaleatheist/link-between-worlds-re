@@ -158,6 +158,12 @@ struct Object70BB18 {
     static void giveLastRows(Object70BB18* self, const float left[12], const float right[12]);
     // Inline in both: row `row`'s lights given their places.
     void giveRow(int32_t row, const float left[12], const float right[12]);
+    // 0x0016C058, before the bottom screen's last layer is drawn: those rows filled for one view, with their lists' lights alone.
+    static void giveLastRowsFor(Object70BB18* self, const float view[12]);
+    // Inline in 0x00132784: the current block's next record is the one the table's lists in use wait for, and is marked.
+    static void waitForTable(Object70BB18* self);
+    // 0x0016AA24, after it: every row's light and every list marked as not changed (docs/render-task.md).
+    static void endLayers(Object70BB18* self);
     // 0x0016B6A4, at a frame's end: the table's other pair of lists used next, nothing written in it yet.
     void turnTable();
 

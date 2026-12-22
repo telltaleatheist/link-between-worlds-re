@@ -549,7 +549,22 @@ inline void renderSingleton(BlockImage& img, const RenderSingleton& s) {
         w.u32(0x28D0 + 4 * i, addrOf(s.stereoSets[i]));
         w.u32(0x28DC + 4 * i, addrOf(s.cameraSets[i]));
     }
-    w.u32(0x28E8, s.m28E8);
+    const auto inSet = [&](const void* part) {   // a part of a set drawn with, by where the 3DS has it
+        for (const StereoCameraSet* const c : s.stereoSets)
+            for (uint32_t e = 0; c && e < 2; ++e)
+                if (part == &c->cameras[e])
+                    return addrOf(c) + 0x6D0 + 0x64 * e;
+        for (const CameraSet* const c : s.cameraSets) {
+            const void* const parts[4] = {c ? &c->lookAt : nullptr, c ? &c->perspective : nullptr, c ? &c->direct : nullptr,
+                                          c ? &c->directProjection : nullptr};
+            const uint32_t at[4] = {0x10, 0x68, 0x190, 0x1F4};
+            for (uint32_t i = 0; c && i < 4; ++i)
+                if (part == parts[i])
+                    return addrOf(c) + at[i];
+        }
+        return part == &s.frustum ? a3(&s) + 0x2A00 : 0u;
+    };
+    w.u32(0x28E8, addrOf(s.drawnSet));
     w.u32(0x28EC, addrOf(s.culling));
     w.u8(0x2968, s.views[0].hasBox);
     w.u8(0x2969, s.views[0].planeCount);
@@ -561,8 +576,8 @@ inline void renderSingleton(BlockImage& img, const RenderSingleton& s) {
         w.f32(0x2B74 + 4 * i, s.m2B74[i]);
     }
     w.f32(0x29F4, s.m29F4);
-    w.u32(0x29F8, s.m29F8);
-    w.u32(0x29FC, s.m29FC);
+    w.u32(0x29F8, inSet(s.drawnCamera));
+    w.u32(0x29FC, inSet(s.drawnProjection));
     const FrustumProjection& f = s.frustum;
     sixSides(w.sub(0x2A00), 0x006F69D8, f, {f.nearZ, f.farZ, f.top, f.bottom, f.left, f.right});
     const OrthoProjection& o = s.ortho;
@@ -591,7 +606,7 @@ inline void renderSingleton(BlockImage& img, const RenderSingleton& s) {
     w.f32(0x2C14, s.m2C14);
     for (uint32_t i = 0; i < 8; ++i)
         w.u8(0x2C18 + i, s.m2C18[i]);
-    const uint32_t tailWords[3] = {s.m2C20, s.m2C24, s.m2C28};
+    const uint32_t tailWords[3] = {addrOf(s.eyeViews[0]), addrOf(s.eyeViews[1]), s.m2C28};
     for (uint32_t i = 0; i < 3; ++i)
         w.u32(0x2C20 + 4 * i, tailWords[i]);
     for (uint32_t i = 0; i < 2; ++i) {

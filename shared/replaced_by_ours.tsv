@@ -589,6 +589,7 @@ address	upstream_source	left_out	ours	story
 00322274	src/work8/lead/matched_1020/00322274_replace_arity2.c	yes	src/game/sound/sound_entries.cpp	ALBW-182
 003222C4	src/work8/lead/matched_1020/003222C4_replace_prov1.cpp	yes	src/game/sound/sound_frame.cpp	ALBW-363
 003223B8	src/work8/lead/matched_1020/003223B8_replace_tools4m_1127.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
+00323158	src/work8/audit_reloc/fix/src/00323158.cpp	yes	src/game/graphics/display.cpp	ALBW-366
 00323164	src/work7/gpt17/func_00323164.cpp	yes	src/game/app/app_framework.cpp	ALBW-277
 00323180	src/work8/lead/matched_1020/00323180_replace_audit_1210.cpp	yes	src/game/app/app_framework.cpp	ALBW-348
 00323BF0	src/work7/gpt17/func_00323BF0.cpp	yes	src/game/common/fader_tasks.cpp	ALBW-276
@@ -709,6 +710,7 @@ address	upstream_source	left_out	ours	story
 003C0128	src/work7/ds4/f_3C0128.cpp	yes	src/game/player/effect_slots.cpp	ALBW-215
 003C0180	src/work7/gpt18/func_003C0180.cpp	yes	src/game/player/effect_slots.cpp	ALBW-215
 003C01BC	src/work8/lead/matched_1020/003C01BC_replace_pragma1126.c	yes	src/game/player/effect_slots.cpp	ALBW-215
+003C1C74	src/work8/lead/matched_1020/003C1C74_replace_pragma1126.c	yes	src/game/graphics/holder_2c3034.cpp	ALBW-366
 003C1EEC	src/work7/ds4/f_3C1EEC.cpp	yes	src/game/player/effect_slots.cpp	ALBW-215
 003C1F50	src/work7/gpt18/func_003C1F50.cpp	yes	src/game/player/effect_slots.cpp	ALBW-215
 003C2178	src/work7/gpt18/func_003C2178.cpp	yes	src/game/common/fader_tasks.h	ALBW-277
@@ -1120,6 +1122,7 @@ address	upstream_source	left_out	ours	story
 004945FC	src/work8/lead/matched_1020/004945FC.cpp	yes	src/game/sead/controller_wrapper.cpp	ALBW-273
 0049481C	src/work7/gpt20/func_0049481C.cpp	yes	src/game/sead/controller_wrapper.cpp	ALBW-137
 00494CF8	src/work8/lead/matched_1020/00494CF8.cpp	yes	src/game/input/pause_menu.cpp	ALBW-273
+00494EAC	src/work7/gpt20/v494EAC_5.cpp	yes	src/game/graphics/camera_calc.cpp	ALBW-366
 00494F50	src/work5/templater/gen/func_00494F50.cpp	yes	src/game/graphics/primitive_renderer.cpp	ALBW-349
 00494F60	src/work8/lead/matched_1020/00494F60.cpp	yes	src/game/graphics/primitive_renderer.cpp	ALBW-141
 00495028	src/work5/templater/gen/func_00495028.cpp	yes	src/game/graphics/primitive_renderer.cpp	ALBW-349

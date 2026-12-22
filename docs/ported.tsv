@@ -5388,7 +5388,7 @@ address	status	ported_where	reaching_tests	story	note
 00199F84	full	src/game/sound/sound_frame_end.cpp albw::sound::Entry109994::sendAll128	startup_sound_end	ALBW-364	by hand from the disassembly
 0019A248	full	src/game/sound/sound_frame_end.cpp albw::sound::Entry109994::sendAll130	startup_sound_end	ALBW-364	by hand from the disassembly
 0056A10C	replacement	src/game/sound/sound_library.h SoundLibrary::pauseFramesLeft; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::pauseFramesLeft; src/platform/audio/sound_player.cpp albw_audio::SoundPlayer::pause_frames_left	startup_sound_end,gamesound_handle	ALBW-364	FIX (A): the frames left of a sound's fade to its pause or back
-0014C108	full	src/game/sead/task_scene.cpp TaskRender::slot64	startup_top_draw	ALBW-350	stops by address at the scene's part: 0x001321B8, 0x002E39E8, 0x0012E048, 0x0012EC04
+0014C108	full	src/game/sead/task_scene.cpp TaskRender::slot64	startup_top_draw	ALBW-350	stops by address at the scene's part: 0x002E39E8, 0x0012E048, 0x0012EC04
 0014B258	full	src/game/sead/task_scene.cpp TaskRender::drawDemoCover	startup_top_draw	ALBW-350	
 0012E6EC	full	src/game/common/object_0070b800.cpp Object70B800::drawLoadIcon	startup_top_draw	ALBW-350	
 0012DCF4	full	src/game/common/object_0070b800.cpp Object70B800::drawTop	startup_top_draw	ALBW-350	
@@ -5400,8 +5400,8 @@ address	status	ported_where	reaching_tests	story	note
 00462B00	full	src/game/common/layout_holder.cpp WipeNode::draw	startup_top_draw	ALBW-350	
 001150B0	full	src/game/common/object_0070b800.cpp Object70B800::drawTop, drawNode	startup_top_draw	ALBW-350	a copy, inlined; runs on into 0x001150B8, the copy itself
 0041F7DC	full	src/game/common/object_0070b800.cpp Object70B800::drawNodes	startup_top_draw	ALBW-350	inlined
-0014C804	full	src/game/sead/task_scene.cpp TaskRender::slot68	startup_other_draws	ALBW-351	stops by address at the scene's part: 0x001321B8, 0x002E39E8, 0x001326D8, 0x0012EC04, 0x00132784
-0014B788	full	src/game/sead/task_scene.cpp TaskRender::slot60	startup_other_draws	ALBW-351	stops by address at the scene's part: 0x001321B8, 0x0012EA48, 0x00132784, 0x002E39E8
+0014C804	full	src/game/sead/task_scene.cpp TaskRender::slot68	startup_other_draws	ALBW-351	stops by address at the scene's part: 0x002E39E8, 0x0012EC04
+0014B788	full	src/game/sead/task_scene.cpp TaskRender::slot60	startup_other_draws	ALBW-351	stops by address at the scene's part: 0x0012EA48, 0x002E39E8
 0012D9A8	full	src/game/common/object_0070b800.cpp Object70B800::drawBottom	startup_other_draws	ALBW-351	
 0012E00C	full	src/game/common/object_0070b800.cpp Object70B800::drawHomeSign	startup_other_draws	ALBW-351	
 0012E484	full	src/game/common/object_0070b800.cpp Object70B800::drawBottomNode	startup_other_draws	ALBW-351	
@@ -5512,3 +5512,16 @@ address	status	ported_where	reaching_tests	story	note
 0012ED38	full	src/game/common/object_0070b800.cpp albw::Object70B800::removeNode	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn
 0058E960	full	src/game/layout/text_box.h GameTagProcessor (its disposer's own destructor)	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn
 0037B814	full	src/game/common/scene_tasks.h albw::TaskFileFormatCheck (its default destructor)	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn; a branch into 0x0048D1B0
+001321B8	full	src/game/graphics/render_singleton.cpp RenderSingleton::drawLayer0	startup_world_drawn	ALBW-366	the bottom screen's stops by address at the meshes: 0x001304F0
+0012FC20	full	src/game/graphics/render_singleton.cpp RenderSingleton::chooseEye	startup_world_drawn	ALBW-366	
+0055A478	full	src/game/graphics/camera_calc.cpp StereoCameraSet::eyeFrustum	startup_world_drawn	ALBW-366	
+00494EAC	full	src/game/graphics/camera_calc.cpp StereoCameraSet::eyeFrustum	startup_world_drawn	ALBW-366	inline there
+00130C1C	full	src/game/graphics/render_singleton.cpp RenderSingleton::drawView	startup_world_drawn	ALBW-366	
+001326D8	full	src/game/graphics/render_singleton.cpp RenderSingleton::drawLayer1	startup_world_drawn	ALBW-366	
+00132784	full	src/game/graphics/render_singleton.cpp RenderSingleton::drawLayer2	startup_world_drawn	ALBW-366	the bottom screen's stops by address at the meshes: 0x001304F0
+00323158	full	src/game/graphics/display.cpp clearLastScreen	startup_world_drawn	ALBW-366	a branch to 0x003CB5F0
+003C1C74	full	src/game/graphics/holder_2c3034.cpp EyeView::layUnder	startup_world_drawn	ALBW-366	
+0016C058	full	src/game/graphics/light_calc.cpp albw::Object70BB18::giveLastRowsFor	startup_world_lights,startup_world_drawn	ALBW-366	
+0016AA24	full	src/game/graphics/light_calc.cpp albw::Object70BB18::endLayers	startup_world_lights,startup_world_drawn	ALBW-366	
+00270A78	full	src/game/graphics/light_give.cpp albw::display::LightList::giveFor	startup_world_lights	ALBW-366	
+00567734	full	src/game/graphics/light_give.cpp albw::display::LightInstance::writePlaceFor	startup_world_lights	ALBW-366	

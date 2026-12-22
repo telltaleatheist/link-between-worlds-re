@@ -35,6 +35,9 @@ the singleton, its lights, their copies, the color sets, the entries made, the a
   'rqmix t a.. b..'    0x0049C154
   'rqarea n'           0x00273210 with n
   'rqrows'             0x0016B990: the last three rows given their lights
+  'rqone'              0x0016C058: the same rows given their lists' lights for the left view alone
+  'rqends'             0x0016AA24: every light marked as not changed
+  'rqlo j r p o x y z'  own list j given to a row for the left view alone (0x00270A78)
   'rqseen'             nothing done: what other ops changed
 """
 import struct
@@ -42,7 +45,7 @@ import struct
 import arm_original
 
 OPS = ('rqfill', 'rqp', 'rqview', 'rqinst', 'rqrow', 'rqlog', 'rqlut', 'rqlist', 'rqset', 'rqent', 'rqef', 'rqpts', 'rqmap', 'rqenv', 'rqgone', 'rqc', 'rqstep',
-       'rqgive', 'rqhold', 'rqh', 'rqent1', 'rqlg', 'rqig', 'rqmove', 'rqmix', 'rqarea', 'rqrows', 'rqseen')
+       'rqgive', 'rqhold', 'rqh', 'rqent1', 'rqlg', 'rqig', 'rqmove', 'rqmix', 'rqarea', 'rqrows', 'rqone', 'rqends', 'rqlo', 'rqseen')
 LIGHT, ASSETS, MAP, LIVE, EFFECTS = 0x0070BB18, 0x0070BC60, 0x0070C8E0, 0x0070B728, 0x0070BA40
 AT = arm_original.HEAP + 0x1F9000
 INST, LISTS, POINTS, VIEWS, OUT, OBJECTS = AT, AT + 0x1000, AT + 0x1200, AT + 0x1300, AT + 0x1380, AT + 0x2000
@@ -100,7 +103,7 @@ class LightOps:
         for j in range(OWN):
             out.append(('o%x' % j, w(INST + 0x70 * j, 28)))
         for j in range(OWN_LISTS):
-            out.append(('k%x' % j, h(o.u8(LISTS + 0x60 * j + 0x50))))
+            out.append(('k%x' % j, h(*o.o.read(LISTS + 0x60 * j + 0x50, 2))))
         for i in range(51):
             s = g + 0x284 + 0x38 * i
             out.append(('s%x' % i, h(*o.o.read(s + 0x14, 4)) + ',' + w(s + 8, 3) + ',' + w(s + 0x18, 8)))
@@ -235,6 +238,16 @@ class LightOps:
             return self._changed()
         elif kind == 'rqrows':
             o.call(0x0016B990, [g] + views, budget=BUDGET)
+            return self._changed()
+        elif kind == 'rqone':
+            o.call(0x0016C058, [g, VIEWS], budget=BUDGET)
+            return self._changed()
+        elif kind == 'rqends':
+            o.call(0x0016AA24, [g])
+            return self._changed()
+        elif kind == 'rqlo':
+            write(OUT, struct.pack('<3I', *x[4:7]))
+            o.call(0x00270A78, [LISTS + 0x60 * x[0], x[1], x[2], g + 0x10, OUT, VIEWS, x[3]])
             return self._changed()
         elif kind == 'rqstep':
             o.call(0x0026F910, [light(x[0])])

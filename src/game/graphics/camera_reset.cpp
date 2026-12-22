@@ -124,29 +124,37 @@ OrthoProjection::OrthoProjection(const Viewport* viewport, float nearZ_, float f
     posture = viewport->posture;
 }
 
-// 0x0057D5C4
-const float* OrthoProjection::finishedMatrix() {
+namespace {
+
+// 0x0057D5C4 for the two kinds with a near and a far distance and four sides.
+template <class Sides>
+const float* finishSides(Sides& p, void (*make)(const uint8_t*, float*)) {
     uint8_t o[0xAC] = {};
     auto put = [&](uint32_t off, float v) { std::memcpy(o + off, &v, 4); };
-    put(0x8C, zScale);
-    put(0x90, zOffset);
-    put(0x94, nearZ);
-    put(0x98, farZ);
-    put(0x9C, top);
-    put(0xA0, bottom);
-    put(0xA4, left);
-    put(0xA8, right);
-    if (dirty) {
-        projection_ortho_matrix(o, base);   // 0x0057EAFC
-        dirty = 0;
-        m05 = 1;
+    put(0x8C, p.zScale);
+    put(0x90, p.zOffset);
+    put(0x94, p.nearZ);
+    put(0x98, p.farZ);
+    put(0x9C, p.top);
+    put(0xA0, p.bottom);
+    put(0xA4, p.left);
+    put(0xA8, p.right);
+    if (p.dirty) {
+        make(o, p.base);
+        p.dirty = 0;
+        p.m05 = 1;
     }
-    if (m05) {
-        projection_finish_matrix(o, finished, base, posture);   // 0x0057D3E0
-        m05 = 0;
+    if (p.m05) {
+        projection_finish_matrix(o, p.finished, p.base, p.posture);   // 0x0057D3E0
+        p.m05 = 0;
     }
-    return finished;
+    return p.finished;
 }
+
+}  // namespace
+
+const float* OrthoProjection::finishedMatrix() { return finishSides(*this, projection_ortho_matrix); }       // 0x0057EAFC
+const float* FrustumProjection::finishedMatrix() { return finishSides(*this, projection_frustum_matrix); }   // 0x0057EFC0
 
 // 0x0048B130
 LookAtCamera::LookAtCamera(const OrthoProjection& ortho) {

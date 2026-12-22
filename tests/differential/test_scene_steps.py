@@ -40,7 +40,7 @@ def views_drawn(c):
         for extra in ([], ['lyput commands 0']):
             cases.append((NORMAL, START + both + ['lyviews ' + views, fog(1, 1, 1, 2, 3, 1)] + extra + ['lydraw 0', 'lydraw 2', 'fdends 1', 'lydraw 1'], None))
     cases += [(NORMAL, START + list(x), at) for at, x in (
-        ('fault@2c30f4', ['lyput holder 0', 'lydraw 0']), ('notported@2ff4c0', ['feview', 'lydraw 0']))]
+        ('fault@2c30f4', ['lyput holder 0', 'lydraw 0']), ('fault@1329bc', ['lyviews 0 0', 'lyput rs 0', 'lydraw 0']), ('notported@2ff4c0', ['feview', 'lydraw 0']))]
     startup_run.run(c, 'startup_views_drawn', cases, functions=VIEW_FUNCTIONS, dead=VIEW_DEAD, start=START)
 
 
@@ -72,7 +72,7 @@ def layers_recorded(c):
     cases += [(NORMAL, START + full + ['lylayer %x' % k], 'notported@' + at) for k, at in ((0, '130160'), (1, '1304f0'), (2, '1304f0'))]
     cases += [(NORMAL, START + ['lyput flag 1 %x' % f, 'lymeshes %x' % k], 'notported@' + at) for f in (0, 1) for k, at in (
         (0, '130160'), (1, '1304f0'), (2, '130160'), (3, '1304f0'), (4, '1304f0'))]
-    cases += [(NORMAL, START + ['fdtask 210 0', 'fdtask 214 %x' % a, 'fdtask 218 6', 'fdslot'], 'notported@1321b8') for a in (0, 3)]
+    cases += [(NORMAL, START + ['fdtask 210 0', 'fdtask 214 %x' % a, 'fdtask 218 4', 'fdslot'], 'notported@' + at) for a, at in ((0, '12e048'), (3, '12ec04'))]
     cases += [(NORMAL, START + ['lyput rs 0', 'lylayer %x' % k], 'fault@130344') for k in (0, 1, 2)]
     startup_run.run(c, 'startup_layers_recorded', cases, functions=LAYER_FUNCTIONS, waive=LAYER_WAIVE, start=START)
 

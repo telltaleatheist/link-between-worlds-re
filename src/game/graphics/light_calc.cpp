@@ -7,6 +7,8 @@
 #include "game/common/world_objects.h"
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/calc_parts.h"
+#include "game/graphics/gpu_memory.h"
+#include "game/graphics/light_block.h"
 #include "game/graphics/light_ctrl.h"
 #include "game/graphics/render_singleton.h"
 #include "platform/ctr/le_bytes.h"
@@ -104,6 +106,51 @@ void Object70BB18::giveLastRows(Object70BB18* self, const float left[12], const 
     }
     display::writeLightTableCommands(self->buffers);   // 0x003FA6B0
     self->mFAB = 1;
+}
+
+// 0x0016C058. FIX (A): as step's.
+void Object70BB18::giveLastRowsFor(Object70BB18* self, const float view[12]) {
+    if (!self)
+        originalFaults(0x0016C068, "no light singleton: its +0xFA7 read through null");
+    if (self->mFA7)
+        return;
+    for (int32_t i = 0x30; i < kRows; ++i) {
+        LightColorSet& c = self->colors284[i];
+        if (c.m00) {
+            uint8_t* const light = self->buffers.lights + kLightBytes * uint32_t(i);
+            putLe32(light + 0x168, 0);
+            putLe32(light + 0x16C, 0);
+            const float center[3] = {c.m08, c.m0C, c.m10};
+            c.m00->giveFor(self->buffers, i, 0, center, view, c.m14 != 0);   // 0x00270A78
+        }
+        c.m15 = 0;
+        c.m16 = 0;
+    }
+}
+
+// 0x0016AA24. FIX (A): as step's.
+void Object70BB18::endLayers(Object70BB18* self) {
+    if (!self)
+        originalFaults(0x0016AA30, "no light singleton: its lights read through null");
+    for (int32_t i = 0; i < kRows; ++i) {
+        self->buffers.lights[kLightBytes * uint32_t(i)] &= 0xFE;
+        if (display::LightList* const list = self->colors284[i].m00) {
+            list->flags &= 0xFD;
+            list->m51 = 0;
+        }
+    }
+    self->mFA4 = 0;
+}
+
+void Object70BB18::waitForTable(Object70BB18* self) {
+    uint32_t record = 0;
+    gpu::query(0x203, &record);
+    if (!self || !self->buffers.table)   // FIX (A)
+        originalFaults(self ? 0x00132830 : 0x00132828, "no light table: its list in use read through null");
+    const display::LightBlock b = display::LightBlock::of(self->buffers);
+    const uint32_t lists = b.base3ds + uint32_t(self->buffers.table - self->buffers.block) + 8;
+    b.put32(lists + 0x20 * albw_ctr::le32(self->buffers.table + 0x48) + 0x18, record, 0x00132838);
+    gpu::setRecordFlag(int32_t(record));   // 0x005FFBDC
 }
 
 // 0x0016B6A4

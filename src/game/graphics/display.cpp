@@ -232,6 +232,28 @@ void clearTarget() { gCurrentTarget = nullptr; }
 
 const LastScreen& lastScreen() { return gLastScreen; }
 
+// 0x00323158
+void clearLastScreen(uint32_t flags, bool split) {
+    LastScreen& l = gLastScreen;
+    sead::ScreenSetup s;
+    s.m00 = l.m00;
+    s.m04 = l.m04;
+    s.m08 = l.m08;
+    s.m0C = l.m0C;
+    s.m10 = l.m10;
+    s.m14 = l.m14;
+    s.m18 = l.m18;
+    s.m1C = l.m1C;
+    s.m24 = l.m24;
+    s.m28 = l.m28;
+    s.m2C = l.m2C;
+    s.m30 = l.m30;
+    s.m34 = l.m34;
+    s.m38 = l.m38;
+    clearScreen(s, flags, split);
+    l.m34 = s.m34;
+}
+
 // 0x00561B30
 uint32_t* writeScreenCommands(const sead::ScreenSetup& s, uint32_t* out, uint32_t flags, bool first) {
     if (!out)

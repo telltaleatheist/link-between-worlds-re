@@ -145,6 +145,22 @@ void StereoParams::setFrustum(const float m[16]) {
     bottom = top - n * 2.0f / m[5];
 }
 
+// 0x0055A478
+void StereoCameraSet::eyeFrustum(FrustumProjection& out, float nearZ, float farZ, int eye) {
+    const float* const m = projections[eye].baseMatrix();   // 0x0057D258
+    const float n = m[11] / m[10], width = n * 2.0f;
+    const float right = n * (m[2] + 1.0f) / m[0], top = n * (m[6] + 1.0f) / m[5];
+    const float left = right - width / m[0], bottom = top - width / m[5];
+    const float scale = nearZ / n;
+    out.top = scale * top;   // 0x00494EAC
+    out.bottom = scale * bottom;
+    out.left = scale * left;
+    out.right = scale * right;
+    out.nearZ = nearZ;
+    out.farZ = farZ;
+    out.dirty = 1;
+}
+
 // 0x003E23A4 and 0x003E2E88. FIX (A): with a view whose inverse does not exist the original reads the inverse from what
 // the stack held; ours reads zeros (docs/fixes.md).
 void StereoParams::setView(const float view[12]) {

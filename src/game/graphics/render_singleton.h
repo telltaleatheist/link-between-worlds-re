@@ -100,6 +100,7 @@ private:
 };
 
 class DrawItem;
+struct EyeView;
 struct LightBuffers;
 class MeshDraw;
 class ModelInstance;
@@ -213,22 +214,34 @@ public:
     static void removeFromList4(RenderSingleton* rs, MeshDraw* mesh);   // 0x001308BC
 
     // The scene of a frame, drawn in three layers. The top screen's draw records each in the list of its number at +0x40, then plays
-    // it back; the right eye's plays it again, and the bottom screen's draws its own. The three draws are not ported: each stops.
+    // it back; the right eye's plays it again, and the bottom screen's draws its own.
     static void recordLayer0(RenderSingleton* rs);            // 0x0013066C
     static void recordLayer1(RenderSingleton* rs);            // 0x00130AA0
     static void recordLayer2(RenderSingleton* rs);            // 0x0013117C
     // 0x00130334: the layer's camera, meshes and recorded list made the ones worked on.
     void chooseLayer(uint32_t layer);
     // 0x001309A4: the layer's meshes written at `cursor`, under the lock at +0x2BAC; nothing while bit 0 of sNoMeshes is set.
-    // `kind`: 0 the first layer's, 2 the array at +0x207C, 1, 3 and 4 the list chosen, in which 1 with +0x2C19 clear leaves out
+    // `kind`: 0 the first layer's, 2 the array at +0x207C, 1, 3, 4 and 5 the list chosen, in which 1 with +0x2C19 clear leaves out
     // some. The original is given the first camera set too, which it does not read.
     void drawMeshes(gpu::CommandCursor& cursor, int kind);
     void drawArray(gpu::CommandCursor& cursor, int kind);              // 0x00130160. Not ported, stops.
     void drawList(gpu::CommandCursor& cursor, int kind, bool all);     // 0x001304F0. Not ported, stops.
     static uint32_t sNoMeshes;   // 0x0070B968: only drawMeshes names its address
-    static void drawLayer0(RenderSingleton* rs, int screen);   // 0x001321B8: 0 the top screen, 1 its right eye, 2 the bottom
-    static void drawLayer1(RenderSingleton* rs, int screen);   // 0x001326D8: 0 or 1
-    static void drawLayer2(RenderSingleton* rs, int screen);   // 0x00132784
+    // Each draws its layer over the screen's picture (0 the top screen, 1 its right eye, 2 the bottom): the eye's camera and
+    // projection given to the shaders (drawView), then the layer's recorded list played back, nothing with nothing recorded. The
+    // bottom screen's (never the second's) are written there and then, from the lists at +0x2898 and +0x28BC.
+    static void drawLayer0(RenderSingleton* rs, int screen);   // 0x001321B8
+    static void drawLayer1(RenderSingleton* rs, int screen);   // 0x001326D8: with +0x2C1C, over depth and stencil cleared first
+    // 0x00132784. The top screen's marks the record the light table's copy waits for; the bottom's gives the last lights' rows
+    // their places first, and marks every light as not changed after.
+    static void drawLayer2(RenderSingleton* rs, int screen);
+    // 0x0012FC20: the camera set of layer `layer` (the first's for another number), and the camera and projection of the
+    // screen's eye, made the ones drawn with. A top eye's projection takes its near and far distances from +0x2C10. Any other
+    // screen leaves them.
+    void chooseEye(int screen, uint32_t layer);
+    // 0x00130C1C: the fixed commands, the state commands and the viewport's called, then that camera and projection given to the
+    // shaders: at `cursor`, or with none in a list of its own. The original is given the two, which are these.
+    void drawView(gpu::CommandCursor* cursor);
 
     // The constructor's last part (0x00133378 on): the delegate given to the object the engine singleton keeps at
     // +0x1C, once its type is checked. The tests stand in for it.
@@ -262,12 +275,13 @@ public:
     static CameraSet& topCameras();
     StereoCameraSet* stereoSets[3] = {};                         // +0x28D0
     CameraSet* cameraSets[3] = {};                               // +0x28DC
-    uint32_t m28E8 = 0;                                          // +0x28E8
+    CameraSet* drawnSet = nullptr;                               // +0x28E8: chooseEye's three
     CullingThread* culling = nullptr;                            // +0x28EC
     H3dCullView views[2];                                        // +0x28F0, +0x296C
     float m29E8[3] = {0.0f, 0.0f, 0.0f};                         // +0x29E8: sead's Vector3f::zero (0x007A9260)
     float m29F4 = 2.0f;                                          // +0x29F4
-    uint32_t m29F8 = 0, m29FC = 0;                               // +0x29F8
+    const Camera* drawnCamera = nullptr;                         // +0x29F8
+    const Projection* drawnProjection = nullptr;                 // +0x29FC: `frustum`, or the one the set at +0x28E8 uses
     FrustumProjection frustum;                                   // +0x2A00
     OrthoProjection ortho;                                       // +0x2AAC
     uint8_t m2B58[4] = {0, 2, 0x5A, 0x5C};                       // +0x2B58
@@ -289,7 +303,8 @@ public:
     uint32_t stateListVram = 0, stateListWords = 0;              // +0x2C04
     float m2C10 = 0.1f, m2C14 = 1000.0f;                         // +0x2C10
     uint8_t m2C18[8] = {0, 0, 1, 1, 0, 0, 0, 0};                 // +0x2C18: +0x2C1E cleared by the start
-    uint32_t m2C20 = 0, m2C24 = 0, m2C28 = 0;                    // +0x2C20
+    EyeView* eyeViews[2] = {};                                   // +0x2C20: laid under the first layer for each eye, or none
+    uint32_t m2C28 = 0;                                          // +0x2C28
     ModelInstance* stencilSphere = nullptr;                      // +0x2C2C: "StencilSphere"
     ModelInstance* stencilPlane = nullptr;                       // +0x2C30: "StencilPlane"
 };

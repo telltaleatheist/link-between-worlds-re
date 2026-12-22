@@ -2727,7 +2727,7 @@ command and what the renderer and the display state keep.
 and only the last four steps below run.
 
 1. The scene behind: the views that follow a model, then the scene's layers recorded and drawn ("The scene's layers" below), with the
-   effects between them. The drawing itself is not ported and stops by address (`0x001321B8`, `0x002E39E8`). Bit 0
+   effects between them. The effects are not ported and stop by address (`0x002E39E8`). Bit 0
    of +0x214 and bits 0 and 2 of +0x218 leave them out.
 2. **The pictures waiting** (ALBW-302's captures) that were asked for before the interface is drawn, of this screen. Each is copied from the
    screen's target: scaled by the GPU's own transfer when the target is wide enough, else line by line (`0x005FF064`) and then once more
@@ -2750,7 +2750,7 @@ screen. The interface uses the first.
 `startup_top_draw` runs the whole draw and each part of it, and compares every command and record, the eyes, the drawer and the ring.
 
 **The right eye's draw** (ALBW-351): `0x0014C804`, `TaskRender::slot68`, has the top screen's steps in the same order with a word of its
-own, +0x21C. Three parts still go by the top's +0x218: `0x001326D8`, `0x00132784` and the third `0x002E39E8`. It takes the pictures
+own, +0x21C. Three parts still go by the top's +0x218: the second and third layers (`0x001326D8`, `0x00132784`) and the third `0x002E39E8`. It takes the pictures
 asked for with screen 1. The interface's nodes are drawn with the left eye's matrix here too, so what is drawn over the scene is at the
 same place for both eyes.
 
@@ -2803,6 +2803,26 @@ when it is first drawn, in frame 137.
   0 of +0x2C1F.
 - **The meshes** (`0x001309A4`) are written under the singleton's lock, with everything it keeps about the last mesh begun again. The
   two walks through them, `0x00130160` and `0x001304F0`, are not ported and stop by address.
+
+**The layers drawn** (ALBW-366). Each is drawn over the top screen, over its right eye and over the bottom: `0x001321B8`, `0x001326D8` and
+`0x00132784`, given 0, 1 or 2.
+
+- **The eye** (`0x0012FC20`): the layer's camera set gives the eye's own camera and projection. The projection is rebuilt with other near
+  and far distances (`0x0055A478`, +0x2C10), its sides kept, so the picture is the same and only the depth is shared out anew.
+- **What the shaders get** (`0x00130C1C`): the singleton's fixed commands, its state commands and the viewport's are called, then the
+  projection and the view are written as uniforms. This goes in a list of its own, closed at once.
+- **Then the layer's recording is played back**, the same one for both eyes. That works because a recording holds no camera: only what was just
+  written differs. With +0x2C1C the second layer has the depth and stencil cleared before it.
+- **The bottom screen** has no recording. Its first and third layers are written there and then, from lists 1 and 4 (+0x2898, +0x28BC) and
+  plain camera sets with one eye; the second has none. Before the third, the last three rows of lights are filled for that camera
+  (`0x0016C058`), and after it every light is marked as not changed (`0x0016AA24`).
+- **The light table** goes to the GPU with the top screen: after its third layer, the next record is noted in the table and marked.
+- **A picture under the world** (`0x003C1C74`). The singleton may have a whole-screen picture for each eye (+0x2C20). The screen's depth is then
+  cleared and the picture copied over it before the first layer. `0x002FD5E4` has them made (`0x0012F914`), and the event that takes
+  Link into another area (docs/world-frame.md, `0x002FDBC4`) lets them go (`0x0012F62C`); none of these is ported yet.
+
+`startup_world_drawn` and `startup_world_lights` run them, with recordings and views of the test's own. The meshes stop by address in
+the bottom screen's too.
 
 **The views that follow a model** (`0x002C30E8`) come before the layers: small pictures of their own, kept by the holder at `0x0070BBD8`.
 Each is cleared, and its commands are the scene's fog (`0x0026EB74`), the holder's fixed list called, the view's own and the framework's

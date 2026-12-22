@@ -14,6 +14,7 @@
 #include "game/graphics/gpu_frame.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/gx_allocator.h"
+#include "game/graphics/holder_2c3034.h"
 #include "game/graphics/model_instance.h"
 #include "game/graphics/render_cameras.h"
 #include "game/graphics/render_mgr.h"
@@ -21,6 +22,7 @@
 #include "game/graphics/viewport.h"
 #include "game/sdk/ctr_host.h"
 #include "game/sead/heap.h"
+#include "game/sead/task_scene.h"
 
 namespace albw {
 namespace display {
@@ -283,9 +285,156 @@ void RenderSingleton::recordLayer2(RenderSingleton* self) {
     rs.list4C->end();
 }
 
-void RenderSingleton::drawLayer0(RenderSingleton*, int) { notPorted(0x001321B8); }
-void RenderSingleton::drawLayer1(RenderSingleton*, int) { notPorted(0x001326D8); }
-void RenderSingleton::drawLayer2(RenderSingleton*, int) { notPorted(0x00132784); }
+// 0x0012FC20
+void RenderSingleton::chooseEye(int screen, uint32_t layer) {
+    const uint32_t i = layer < 3 ? layer : 0;
+    if (screen == 0 || screen == 1) {
+        StereoCameraSet& set = *stereoSets[i];
+        drawnSet = &set;
+        drawnCamera = &set.cameras[screen];                    // slot +0x18 (0x0055A3C8), 1 for the left eye
+        set.eyeFrustum(frustum, m2C10, m2C14, screen);         // 0x0055A478
+        drawnProjection = &frustum;
+    } else if (screen == 2) {
+        CameraSet& set = *cameraSets[i];
+        drawnSet = &set;
+        drawnCamera = &set.usedCamera();                       // slot +0x18 (0x0053AB78)
+        drawnProjection = &set.usedProjectionObject();   // slot +0x20 (0x0053AB64)
+    }
+}
+
+// 0x00130C1C
+void RenderSingleton::drawView(gpu::CommandCursor* cursor) {
+    if (!drawnProjection)   // FIX (A): a screen that chooses no eye, before any was chosen
+        originalFaults(0x0057D5CC, "no projection to draw with: whether it is to be made read through null");
+    const float* const projection =   // 0x0057D5C4, the callers'
+        drawnProjection == &frustum ? frustum.finishedMatrix() : drawnSet->usedFinishedProjection();
+    gpu::CommandCursor own;
+    const bool alone = !cursor;
+    if (alone) {
+        gpu::endList();   // 0x005FFDC0
+        uint32_t at = 0;
+        gpu::query(0x208, &at);
+        own = gpu::CommandCursor(at);
+        cursor = &own;
+    }
+    if (fixedListVram)
+        cursor->call(fixedListVram, 4 * fixedListWords);
+    if (stateListVram)
+        cursor->call(stateListVram, 4 * stateListWords);
+    const sead::TaskRender* const task = sead::TaskRender::sInstance;
+    if (!task)   // FIX (A)
+        originalFaults(alone ? 0x00130FAC : 0x00130D78, "no render task: the viewport it draws over read through null");
+    if (!task->m1B8)   // FIX (A)
+        originalFaults(alone ? 0x00130FB0 : 0x00130D7C, "no viewport being drawn over: its commands read through null");
+    const RenderViewport& viewport = *task->m1B8;
+    if (viewport.commandsVram || viewport.commands)
+        cursor->call(viewport.commands ? sead::Heap::address3dsOf(viewport.commands) : viewport.commandsVram, 4 * viewport.words);
+    // Two matrices for the shaders, each with the uniform's number before it and a word after it that is left as it was.
+    uint32_t* const out = gpu::commandSpace(cursor->at, 0x90 / 4, alone ? 0x00131058 : 0x00130E18);
+    out[0] = m2B60[2] | 0x80000000;
+    out[1] = 0x000F02C0;
+    mtx44_to_shader_constants(out + 2, projection, 0x00FF02C1);          // 0x00115108
+    out[20] = m2B58[2] | 0x80000000;
+    out[21] = 0x000F02C0;
+    mtx34_to_shader_constants(out + 22, drawnCamera->view, 0x00BF02C1);   // 0x001150CC
+    cursor->at += 0x90;
+    if (alone)
+        cursor->finish();
+}
+
+namespace {
+
+// A cursor where the current block is written next, for a layer drawn there and then.
+gpu::CommandCursor beginList() {
+    gpu::endList();   // 0x005FFDC0
+    uint32_t at = 0;
+    gpu::query(0x208, &at);
+    return gpu::CommandCursor(at);
+}
+
+}  // namespace
+
+// 0x001321B8
+void RenderSingleton::drawLayer0(RenderSingleton* self, int screen) {
+    if (!self)   // FIX (A)
+        originalFaults(screen == 2 ? 0x00132278 : screen == 0 || screen == 1 ? 0x0013225C : 0x0013220C,
+                       "no render singleton: what it draws with read through null");
+    RenderSingleton& rs = *self;
+    if (screen == 2) {
+        rs.list4C = nullptr;
+        rs.layerView = rs.cameraSets[0]->usedCamera().view;
+        rs.layerList = &rs.lists[1];
+        if (!rs.layerList->count || rs.m2C18[6] & 2)
+            return;
+        gpu::CommandCursor cursor = beginList();
+        rs.chooseEye(screen, 0);
+        rs.drawView(&cursor);
+        rs.drawMeshes(cursor, 1);
+        cursor.finish();
+        return;
+    }
+    const EyeView* under = nullptr;
+    if (screen == 0 || screen == 1) {
+        under = rs.eyeViews[screen];
+        rs.list4C = rs.gpuMemory[0];
+    }
+    rs.chooseEye(screen, 0);
+    rs.drawView(nullptr);
+    if (!rs.list4C)   // FIX (A): a screen that chooses no list, after the bottom screen's
+        originalFaults(0x00132234, "no recorded list: whether it holds anything read through null");
+    if (!rs.list4C->recorded)
+        return;
+    if (under)
+        under->layUnder();   // 0x003C1C74
+    rs.list4C->play();
+}
+
+// 0x001326D8
+void RenderSingleton::drawLayer1(RenderSingleton* self, int screen) {
+    if (!self)   // FIX (A)
+        originalFaults(0x001326E8, "no render singleton: whether it clears read through null");
+    RenderSingleton& rs = *self;
+    const uint8_t clears = rs.m2C18[4];
+    rs.list4C = rs.gpuMemory[1];
+    if (!rs.list4C->recorded)
+        return;
+    rs.chooseEye(screen, 1);
+    rs.drawView(nullptr);
+    if (clears)
+        clearLastScreen(2, false);   // 0x00323158
+    rs.list4C->play();
+}
+
+// 0x00132784
+void RenderSingleton::drawLayer2(RenderSingleton* self, int screen) {
+    if (!self)   // FIX (A)
+        originalFaults(screen == 2 ? 0x00132850 : 0x001327B0, "no render singleton: what it draws with read through null");
+    RenderSingleton& rs = *self;
+    Object70BB18* const lights = Object70BB18::sInstance;
+    if (screen == 2) {
+        rs.list4C = nullptr;
+        rs.layerView = rs.cameraSets[2]->usedCamera().view;
+        rs.layerList = &rs.lists[4];
+        if (rs.layerList->count && !(rs.m2C18[6] & 0x20)) {
+            Object70BB18::giveLastRowsFor(lights, rs.cameraSets[2]->usedCamera().view);   // 0x0016C058
+            gpu::CommandCursor cursor = beginList();
+            rs.chooseEye(screen, 2);
+            rs.drawView(&cursor);
+            rs.drawMeshes(cursor, 5);
+            cursor.finish();
+        }
+        Object70BB18::endLayers(lights);   // 0x0016AA24
+        return;
+    }
+    rs.list4C = rs.gpuMemory[2];
+    if (rs.list4C->recorded) {
+        rs.chooseEye(screen, 2);
+        rs.drawView(nullptr);
+        rs.list4C->play();
+    }
+    if (screen == 0)
+        Object70BB18::waitForTable(lights);
+}
 
 // 0x0012F77C
 RenderSingleton* RenderSingleton::createInstance(sead::Heap* heap) {
@@ -407,8 +556,8 @@ RenderSingleton::RenderSingleton(sead::Heap* disposerHeap, uint32_t address3ds)
     mask.m50 = 0;
     end = depthCommands(mask, lists, true);
     maskList = copyToHeap(lists, finishHeapList(lists, end));
-    m2C20 = 0;
-    m2C24 = 0;
+    eyeViews[0] = nullptr;
+    eyeViews[1] = nullptr;
 
     if (!culling)
         originalFaults(0x00133364, "no Culling thread: its vtable is read through null");

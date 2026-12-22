@@ -626,8 +626,8 @@ system's actors set up"), whose first call, the first scene (0x0014ADB4), stops 
 is ported (docs/startup-world.md, "The root task's step"); +0x50 (0x0049B928) and the base's pause, attach and detach slots stop it too.
 
 **Where the program stops.** `albw_native`, with the player's dump and every service set, runs main's start-up, the
-tasks' prepare and the first 136 frames whole. In the 137th the first scene is on the screen, and the program stops at the first
-layer of its picture (0x001321B8, called by the top screen's draw 0x0014C108), which is not ported (exit 90). Checked with an empty saves folder; `startup_main_loop` stops both sides at the same place.
+tasks' prepare and the first 136 frames whole. In the 137th the first scene is on the screen, and the program stops at the
+effects over the first layer of its picture (0x002E39E8, called by the top screen's draw 0x0014C108), which are not ported (exit 90). Checked with an empty saves folder; `startup_main_loop` stops both sides at the same place.
 
 **The test** (`startup_main_loop`, `tests/differential/test_main_loop.py`) runs the operations of
 `tests/objects/startup_run.py` after the run on both sides: the lock taken and let go (with its count), the vblank

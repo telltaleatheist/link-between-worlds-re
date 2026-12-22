@@ -174,7 +174,7 @@ inline std::string changed() {
     for (uint32_t j = 0; j < 20; ++j)
         item("o" + hx(j), instance(gOwn[j]));
     for (uint32_t j = 0; j < 4; ++j)
-        item("k" + hx(j), hx(gLists[j].flags));
+        item("k" + hx(j), hx(gLists[j].flags) + "," + hx(gLists[j].m51));
     for (uint32_t i = 0; i < 51; ++i) {
         const LightColorSet& s = g.colors284[i];
         item("s" + hx(i), list({s.m14, s.m15, s.m16, s.m17}) + "," + floats(&s.m08, 1) + "," + floats(&s.m0C, 1) + "," +
@@ -219,7 +219,7 @@ inline void poke(const std::string& name, uint32_t off, uint32_t n, uint32_t v) 
     case 'c': return light(*lights().lights[i]->lists[1]->at(0));
     case 'f': return light(fileLight(i));
     case 'o': return light(gOwn[i]);
-    case 'k': return put(gLists[i].flags, v);
+    case 'k': return put(off == 0x51 ? gLists[i].m51 : gLists[i].flags, v);
     case 'w': return put(gLightEffectWords[off / 4], v);
     case 'l': {
         LightCtrl& l = *lights().lights[i];
@@ -329,7 +329,7 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
             l.source = LightInstance::Source{};
         }
         for (LightList& l : gLists)
-            l.flags = 0;
+            l.flags = l.m51 = 0;
         changed();
     } else if (op == "rqp") {
         poke(words[0], x(1), x(2), x(3));
@@ -425,6 +425,17 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         answer = changed();
     } else if (op == "rqrows") {
         albw::Object70BB18::giveLastRows(&g, left, right);
+        answer = changed();
+    } else if (op == "rqone") {
+        albw::Object70BB18::giveLastRowsFor(&g, left);
+        answer = changed();
+    } else if (op == "rqends") {
+        albw::Object70BB18::endLayers(&g);
+        answer = changed();
+    } else if (op == "rqlo") {
+        float center[3];
+        three(4, center);
+        gLists[x(0)].giveFor(b, int32_t(x(1)), x(2), center, left, x(3) != 0);
         answer = changed();
     } else if (op == "rqstep") {
         g.lights[x(0)]->step();

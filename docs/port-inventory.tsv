@@ -2217,7 +2217,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012F8E8	44	honest	src/work7/gpt23/func_0012F8E8.cpp	unknown	no evidence				layout		
 0012F914	664	unmatched		unknown	no evidence						
 0012FBAC	116	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::removeFromList1	startup_instance_down,startup_post_filter				
-0012FC20	280	unmatched		unknown	no evidence						
+0012FC20	280	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::chooseEye	startup_world_drawn				
 0012FD38	124	honest	src/work8/lead/matched_1020/0012FD38_replace_pragma1126.c	unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::RenderSingleton::useLookAt	play_camera		casts		
 0012FDB4	28	honest	src/work7/gpt15/variants/0012FDB4/v0.cpp	unknown	no evidence				layout		
 0012FDD0	624	unmatched		unknown	no evidence						
@@ -2240,15 +2240,15 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001309A4	252	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::drawMeshes	startup_layers_recorded				
 00130AA0	212	honest	src/work8/lead/matched_1020/00130AA0_replace_pragma1126.c	unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::recordLayer1	startup_layers_recorded		casts		
 00130B74	168	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::listDraw	startup_calc_input				
-00130C1C	1240	unmatched		unknown	no evidence						
+00130C1C	1240	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::drawView	startup_world_drawn				
 001310F4	136	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::unlistDraw	startup_calc_input				
 0013117C	200	honest	src/work8/lead/matched_1020/0013117C_replace_pragma1126.c	unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::recordLayer2	startup_layers_recorded		casts		
 00131244	120	honest	src/work8/lead/matched_1020/00131244_replace_pragma1126.c	unknown	no evidence				casts		
 001312BC	3836	unmatched		unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::RenderSingleton::calc	startup_render_calc,startup_calc_draw				
-001321B8	460	unmatched		unknown	no evidence						
+001321B8	460	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::drawLayer0	startup_world_drawn				
 00132384	852	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::start	startup_h_enter				
-001326D8	172	unmatched		unknown	no evidence						
-00132784	560	unmatched		unknown	no evidence						
+001326D8	172	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::drawLayer1	startup_world_drawn				
+00132784	560	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::drawLayer2	startup_world_drawn				
 001329B4	16	honest	src/work5/templater/gen/func_001329B4.cpp	unknown	no evidence	src/work5/templater/gen/func_001329B4.cpp (upstream source, built natively)	upstream_unknown_1		free		
 001329C4	92	honest	src/work8/lead/matched_1020/001329C4_replace_arity2.cpp	unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::addInstance	startup_model_instance		layout		
 00132A20	2544	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::RenderSingleton, RenderSingleton::tail	startup_render_singleton				
@@ -3123,7 +3123,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016A878	152	unmatched		unknown	no evidence	src/game/graphics/scene_env.cpp albw::display::EnvColors::EnvColors	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 0016A910	12	honest	src/work5/templater/gen/func_0016A910.cpp	unknown	no evidence	src/work5/templater/gen/func_0016A910.cpp (upstream source, built natively)	upstream_unknown_2		free		
 0016A91C	264	unmatched		unknown	no evidence						
-0016AA24	136	unmatched		unknown	no evidence						
+0016AA24	136	unmatched		unknown	no evidence	src/game/graphics/light_calc.cpp albw::Object70BB18::endLayers	startup_world_lights,startup_world_drawn				
 0016AAAC	1136	unmatched		unknown	no evidence	src/game/graphics/light_calc.cpp albw::Object70BB18::calc	startup_calc_draw				
 0016AF1C	456	unmatched		unknown	no evidence						
 0016B0E4	44	honest	src/work7/gpt16/func_0016B0E4.cpp	unknown	no evidence	src/work7/gpt16/func_0016B0E4.cpp (upstream source, built natively)	upstream_unknown_2		free		
@@ -3144,7 +3144,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016BC34	136	unmatched		unknown	no evidence						
 0016BCBC	840	unmatched		unknown	no evidence						
 0016C004	84	honest	src/work8/lead/matched_1020/0016C004.c	unknown	no evidence				free		
-0016C058	164	unmatched		unknown	no evidence						
+0016C058	164	unmatched		unknown	no evidence	src/game/graphics/light_calc.cpp albw::Object70BB18::giveLastRowsFor	startup_world_lights,startup_world_drawn				
 0016C0FC	716	unmatched		unknown	no evidence						
 0016C3C8	100	honest	src/work8/lead/matched_1020/0016C3C8_replace_pragma1126.c	unknown	no evidence				casts		
 0016C42C	104	honest	src/work8/lead/matched_1020/0016C42C.cpp	unknown	no evidence				layout		
@@ -7066,7 +7066,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00270954	120	unmatched		unknown	no evidence	src/game/graphics/filter_calc.cpp albw::display::PostEffectHolder::fadeOut	startup_calc_draw				
 002709CC	96	honest	src/work8/lead/matched_1020/002709CC_replace_pragma1126.c	unknown	no evidence	src/game/graphics/filter_calc.cpp albw::display::PostEffectHolder::calc	startup_calc_draw		casts		
 00270A2C	76	honest	src/work8/lead/matched_1020/00270A2C_replace_tools3b_1127.cpp	unknown	no evidence	src/game/graphics/model_animator.h albw::display::AnimatorPlay::AnimatorPlay	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop		layout		
-00270A78	244	unmatched		unknown	no evidence						
+00270A78	244	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightList::giveFor	startup_world_lights				
 00270B6C	140	honest	src/work8/lead/matched_1020/00270B6C.cpp	unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightList::addCopy	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop		layout		
 00270BF8	28	honest	src/work7/gpt17/func_00270BF8.cpp	unknown	no evidence	src/work7/gpt17/func_00270BF8.cpp (upstream source, built natively)	upstream_unknown_6		free		
 00270C14	240	unmatched		unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightList::fill	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop				
@@ -9832,7 +9832,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00322BBC	52	honest	src/work7/gpt17/func_00322BBC.cpp	sdk/system	vtable: 3 labelled in its table(s) agree				layout		
 00322BF0	260	honest	src/work8/lead/matched_1020/00322BF0_replace_drafter_1211.cpp	sdk/system	sandwich: 1 unlabelled between 00322BBC and 00322CF4				layout		
 00322CF4	1124	unmatched		sdk/system	vtable: 2 labelled in its table(s) agree	src/game/app/app_framework.cpp AppFramework::initGraphics	startup_gfx,startup_chain				
-00323158	12	honest	src/work8/audit_reloc/fix/src/00323158.cpp	unknown	no evidence				free		
+00323158	12	honest	src/work8/audit_reloc/fix/src/00323158.cpp	unknown	no evidence	src/game/graphics/display.cpp clearLastScreen	startup_world_drawn		free		
 00323164	28	honest	src/work7/gpt17/func_00323164.cpp	engine	vtable: 3 labelled in its table(s) agree	src/game/app/app_framework.cpp albw::AppFramework::calc	startup_main_loop		layout		
 00323180	296	honest	src/work8/lead/matched_1020/00323180_replace_audit_1210.cpp	engine	vtable: 2 labelled in its table(s) agree	src/game/app/app_framework.cpp AppFramework::drawScreens	startup_frame_draw		layout		
 003232A8	32	honest	src/work7/gpt25/best/func_003232A8.cpp	unknown	no evidence				layout		
@@ -12340,7 +12340,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003C16D0	8	honest	src/work5/templater/gen/func_003C16D0.cpp	player	vtable: 7 labelled in its table(s) agree				free		
 003C16D8	1328	unmatched		enemies	string: EnemyShadowLinkStateSandRod (1)						
 003C1C08	108	honest	src/work8/sol1/003C1C08.cpp	enemies	sandwich-wide: 34 unlabelled between 003C16D8 and 003C30DC				layout		
-003C1C74	168	honest	src/work8/lead/matched_1020/003C1C74_replace_pragma1126.c	enemies	sandwich-wide: 34 unlabelled between 003C16D8 and 003C30DC				layout		
+003C1C74	168	honest	src/work8/lead/matched_1020/003C1C74_replace_pragma1126.c	enemies	sandwich-wide: 34 unlabelled between 003C16D8 and 003C30DC	src/game/graphics/holder_2c3034.cpp EyeView::layUnder	startup_world_drawn		layout		
 003C1D1C	388	unmatched		enemies	sandwich-wide: 34 unlabelled between 003C16D8 and 003C30DC						
 003C1EA0	76	honest	src/work8/lead/matched_1020/003C1EA0.c	enemies	sandwich-wide: 34 unlabelled between 003C16D8 and 003C30DC				layout		
 003C1EEC	100	honest	src/work7/ds4/f_3C1EEC.cpp	enemies	sandwich-wide: 34 unlabelled between 003C16D8 and 003C30DC	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::create	link_slots_joint2		layout		
@@ -16336,7 +16336,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00494850	1192	unmatched		engine	sandwich: 2 unlabelled between 0049481C and 00494CF8						
 00494CF8	260	honest	src/work8/lead/matched_1020/00494CF8.cpp	engine	sdk: albw-native area 'framework'	src/game/input/pause_menu.cpp MenuPage::MenuPage	startup_e_singletons		layout		
 00494DFC	176	excluded_library		unknown	no evidence						
-00494EAC	20	honest	src/work7/gpt20/v494EAC_5.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
+00494EAC	20	honest	src/work7/gpt20/v494EAC_5.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/camera_calc.cpp StereoCameraSet::eyeFrustum	startup_world_drawn		layout		
 00494EC0	144	no_source		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/render_cameras.cpp FrustumProjection::FrustumProjection	startup_render_singleton				
 00494F50	16	honest	src/work5/templater/gen/func_00494F50.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::setProjection	startup_frame_opening		layout		
 00494F60	156	honest	src/work8/lead/matched_1020/00494F60.cpp	engine	sdk: albw-native area 'framework'	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRenderer::createInstance	startup_primitive_renderer		layout		
@@ -20171,7 +20171,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0055A3B0	24	honest	src/work7/gpt21/func_0055A3B0.cpp	unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::RenderSingleton::updateCameras	startup_render_calc		free		
 0055A3C8	20	honest	src/work7/gpt21/func_0055A3C8.cpp	unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::RenderSingleton::updateCameras	startup_render_calc		free		
 0055A3DC	156	honest	src/work8/lead/matched_1020/0055A3DC_replace_audit_1210.cpp	unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::CameraSet::copyTo	startup_render_calc		layout		
-0055A478	180	unmatched		unknown	no evidence						
+0055A478	180	unmatched		unknown	no evidence	src/game/graphics/camera_calc.cpp StereoCameraSet::eyeFrustum	startup_world_drawn				
 0055A52C	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::CameraSet::copyTo	startup_render_calc		layout		
 0055A5E0	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 0055A734	264	honest	src/work8/lead/matched_1020/0055A734_replace_gnu_p2_00628810.cpp	unknown	no evidence				layout		
@@ -20471,7 +20471,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00567198	1008	unmatched		unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::h3dCullNext	startup_model_instance				
 00567588	52	honest	src/work7/gpt21/func_00567588.cpp	unknown	no evidence				free		
 005675BC	376	honest	src/work8/opus5/005675BC.cpp	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dMarkStates	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
-00567734	464	unmatched		unknown	no evidence						
+00567734	464	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightInstance::writePlaceFor	startup_world_lights				
 00567904	504	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightInstance::writeState	startup_light_calc,startup_calc_draw				
 00567AFC	1076	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightInstance::writePlace	startup_light_calc,startup_calc_draw				
 00567F30	312	unmatched		unknown	no evidence						

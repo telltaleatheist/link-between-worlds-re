@@ -64,6 +64,8 @@ struct PerspectiveProjection : Projection {
 // 0x00494EC0 (vtable 0x006F69D8, 0xAC bytes): near 1, far 10000, top 0.5, bottom -0.5, left -2/3, right 2/3.
 struct FrustumProjection : Projection {
     FrustumProjection();
+    // 0x0057D5C4 with the kind's slots (0x0057EFC0, 0x0057D3E0), as the orthographic one's.
+    const float* finishedMatrix();
     float nearZ, farZ, top, bottom, left, right;   // +0x94
 };
 
@@ -142,6 +144,9 @@ struct CameraSet {
     const Camera& usedCamera() const { return m2C8 & 1 ? static_cast<const Camera&>(direct) : lookAt; }
     // The base matrix of the projection they name (bit 1), made when it is to be: 0x0057D258's part of 0x0057D2C4.
     const float* usedProjection() { return m2C8 & 2 ? directProjection.baseMatrix() : perspective.matrix(); }
+    // The finished one of the same: slot +0x20 (0x0053AB64), then 0x0057D5C4.
+    const float* usedFinishedProjection() { return m2C8 & 2 ? directProjection.finishedMatrix() : perspective.finishedMatrix(); }
+    const Projection& usedProjectionObject() const { return m2C8 & 2 ? static_cast<const Projection&>(directProjection) : perspective; }
     // 0x0026EB74: the set's fog written at the 3DS address `at` of the current block: whether there is any, its color and, with
     // some, its table (+0x2D4). +0x524 is cleared. The end.
     uint32_t putFog(uint32_t at);
@@ -213,6 +218,8 @@ struct StereoCameraSet : CameraSet {
     // 0x00495670 and 0x004956A8, by 0x0048E924: the eyes' projections and cameras from a projection's base matrix and a
     // view. Answers 0x00564688's, which no caller reads.
     float updateEyes(const float base[16], const float view[12], bool atScreen, float depth, float strength);
+    // 0x0055A478: the frustum of an eye's projection (0 the left one's) with other near and far distances.
+    void eyeFrustum(FrustumProjection& out, float nearZ, float farZ, int eye);
     DirectProjection projections[2];   // +0x528, +0x5FC
     DirectCamera cameras[2];           // +0x6D0, +0x734
     StereoParams stereo;               // +0x798

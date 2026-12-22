@@ -8,6 +8,8 @@
 #include <vector>
 
 #include "frame_draw_ops.h"
+#include "game/graphics/display.h"
+#include "game/sead/task_scene.h"
 #include "platform/ctr/le_bytes.h"
 #include "game/common/object_0070bb18.h"
 #include "game/graphics/holder_2c3034.h"
@@ -47,6 +49,22 @@ inline void put(const std::string& what, const std::vector<uint32_t>& v) {
     if (what == "flag") rs->m2C18[v.at(0)] = uint8_t(v.at(1));
     else if (what == "list") rs->lists[v.at(0)].count = int32_t(v.at(1));
     else if (what == "direct") rs->stereoSets[v.at(0)]->m2C8 = v.at(1);
+    else if (what == "viewport") {
+        sead::TaskRender& task = *sead::TaskRender::sInstance;
+        task.m1B8 = v.at(0) == 1 ? task.m1B0 : v[0] == 2 ? task.m1B4 : nullptr;
+    }
+    else if (what == "nolist") (v.at(0) ? rs->stateListVram : rs->fixedListVram) = 0;
+    else if (what == "bare") {
+        auto& viewport = const_cast<albw::display::RenderViewport&>(*sead::TaskRender::sInstance->m1B8);
+        viewport.commandsVram = 0;
+        viewport.commands = nullptr;
+    }
+    else if (what == "used") rs->cameraSets[v.at(0)]->m2C8 = v.at(1);
+    else if (what == "near") rs->m2C10 = albw_f32_from_bits(v.at(0));
+    else if (what == "far") rs->m2C14 = albw_f32_from_bits(v.at(0));
+    else if (what == "depth") const_cast<albw::display::LastScreen&>(albw::display::lastScreen()).m34 = albw_f32_from_bits(v.at(0));
+    else if (what == "light") albw::Object70BB18::sInstance = nullptr;
+    else if (what == "task") sead::TaskRender::sInstance = nullptr;
     else if (what == "commands") Holder2C3034::sInstance->commands = nullptr;
     else if (what == "pool") rs->poolC.array.ptrNum = int32_t(v.at(0));
     else if (what == "pool1") rs->poolB.array.ptrNum = int32_t(v.at(0));
@@ -84,6 +102,44 @@ inline std::string chosen() {
         if (rs.gpuMemory[i] == rs.list4C)
             out += hx(i);
     return out + "]," + hx(lights ? lights->mFAB : 0);
+}
+
+// What the last draw drew with: its camera set, the camera and projection in it, and the frustum.
+inline std::string drawn() {
+    using namespace albw::display;
+    const RenderSingleton& rs = *RenderSingleton::sInstance;
+    std::string set = "-", camera = "-", projection = "-", view = "-";
+    for (uint32_t i = 0; i < 3; ++i) {
+        const StereoCameraSet& s = *rs.stereoSets[i];
+        const CameraSet& p = *rs.cameraSets[i];
+        if (rs.drawnSet == &s) {
+            set = hx(i);
+            for (uint32_t e = 0; e < 2; ++e)
+                if (rs.drawnCamera == &s.cameras[e])
+                    camera = hx(0x6D0 + 0x64 * e);
+        } else if (rs.drawnSet == &p) {
+            set = hx(3 + i);
+            camera = rs.drawnCamera == &p.lookAt ? "10" : rs.drawnCamera == &p.direct ? "190" : "?";
+            projection = rs.drawnProjection == &p.perspective ? "68" : rs.drawnProjection == &p.directProjection ? "1f4" : "?";
+        }
+        if (rs.layerView == p.lookAt.view || rs.layerView == p.direct.view)
+            view = hx(3 + i) + (rs.layerView == p.lookAt.view ? ":14" : ":194");
+    }
+    const FrustumProjection& f = rs.frustum;
+    if (rs.drawnProjection == &f)
+        projection = "f";
+    const uint8_t made[2] = {f.dirty, f.m05};
+    std::string out = set + "," + camera + "," + projection + "," + bytes(made, 2) + "," + view + "," + hx(albw_f32_bits(lastScreen().m34)) + ";";
+    const float sides[6] = {f.nearZ, f.farZ, f.top, f.bottom, f.left, f.right};
+    std::string words;
+    const auto add = [&](const float* v, int n) {
+        for (int i = 0; i < n; ++i)
+            words += (words.empty() ? "" : ",") + hx(albw_f32_bits(v[i]));
+    };
+    add(f.base, 16);
+    add(f.finished, 16);
+    add(sides, 6);
+    return out + words;
 }
 
 template <class Screens>
@@ -128,6 +184,36 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
     } else if (kind == "lyeye") {
         for (size_t i = 0; i < 12; ++i)
             rs->stereoSets[v.at(0)]->cameras[v.at(1)].view[i] = albw_f32_from_bits(v.at(2 + i));
+    } else if (kind == "lycam") {
+        albw::display::CameraSet& s = *rs->cameraSets[v.at(0)];
+        for (size_t i = 0; i < 12; ++i) {
+            s.lookAt.view[i] = albw_f32_from_bits(v.at(1 + i));
+            s.direct.view[i] = albw_f32_from_bits(v.at(1 + i) ^ 0x80000000);
+        }
+    } else if (kind == "lyproj") {
+        albw::display::DirectProjection& p = v.at(0) < 3 ? rs->stereoSets[v[0]]->projections[v.at(1)] : rs->cameraSets[v[0] - 3]->directProjection;
+        for (size_t i = 0; i < 16; ++i)
+            p.matrix[i] = albw_f32_from_bits(v.at(2 + i));
+        p.dirty = 1;
+    } else if (kind == "lyplay") {
+        (v.at(0) == 0 ? RenderSingleton::drawLayer0 : v[0] == 1 ? RenderSingleton::drawLayer1 : RenderSingleton::drawLayer2)(rs, int(v.at(1)));
+        out = chosen() + ";" + drawn() + ";" + frame_draw_ops::answer(fw, screens);
+    } else if (kind == "lyunder") {
+        static albw::display::EyeView made[2];
+        albw::display::EyeView& e = made[v.at(0)];
+        e.under = uint8_t(v.at(1));
+        e.flags = v.at(2);
+        e.picture = v.at(3);
+        e.pictureBytes = v.at(4);
+        rs->eyeViews[v[0]] = v[1] != 2 ? &e : nullptr;
+    } else if (kind == "lypick") {
+        rs->chooseEye(int(v.at(0)), v.at(1));
+        out = drawn();
+    } else if (kind == "lyview") {
+        albw::gpu::CommandCursor& c = rs->gpuMemory[v.at(0)]->cursor;
+        rs->drawView(&c);
+        const uint32_t words[5] = {c.at, c.start, c.piece, c.lengthSlot, c.firstBytes};
+        out = bytes(reinterpret_cast<const uint8_t*>(words), sizeof words);
     } else if (kind == "lydraw") {
         Holder2C3034::drawViews(Holder2C3034::sInstance, int(v.at(0)));
         out = frame_draw_ops::answer(fw, screens) + ";" + hx(uint32_t(rs->poolC.array.ptrNum)) + "," + hx(first->m524);

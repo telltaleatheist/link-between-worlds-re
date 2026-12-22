@@ -12,6 +12,7 @@
 #include "game/engine/vec_leaves.h"
 #include "game/engine/vec_math.h"
 #include "game/effect/effect_tables.h"
+#include "game/graphics/display.h"
 #include "game/graphics/gx_allocator.h"
 #include "game/graphics/model_instance.h"
 #include "game/graphics/render_singleton.h"
@@ -123,6 +124,8 @@ void Holder2C3034::drawViews(Holder2C3034* self, int screen) {
         FollowingView& view = *static_cast<sead::TListNode<FollowingView>*>(n)->data;
         gpu::CommandCursor cursor(gpu::State::instance().cursor);
         view.clear(false);   // slot +0x10
+        if (!rs)
+            originalFaults(0x001329BC, "no render singleton: its first camera set read through null");
         cursor.at = rs->stereoSets[0]->putFog(cursor.at);   // 0x0026EB74
         if (self->commands)
             cursor.call(sead::Heap::address3dsOf(self->commands), 4 * self->commandWords);
@@ -136,6 +139,21 @@ void Holder2C3034::drawViews(Holder2C3034* self, int screen) {
 
 void FollowingView::clear(bool) { notPorted(0x002FF4C0); }
 void FollowingView::draw(gpu::CommandCursor&) { notPorted(0x002FF5D0); }
+
+// 0x003C1C74
+void EyeView::layUnder() const {
+    if (!under)
+        return;
+    static const float kBlack[4] = {0.0f, 0.0f, 0.0f, 1.0f};   // sead's Color4f::cBlack (0x0079DFAC)
+    ScreenTarget& target = *static_cast<sead::GameFrameworkCtr*>(EngineSingleton::sInstance->m1C)->m11C;
+    target.clear(2, kBlack, 1.0f, 0);   // slot +0x14
+    if (flags & 0x10000000) {
+        gpu::appendLineCopy({picture, int32_t(pictureBytes), 0, target.setup.m00, int32_t(pictureBytes), 0, pictureBytes});   // 0x005FF064
+    } else {
+        gpu::driver().flushDataCache(nullptr, picture, pictureBytes);   // 0x003E35DC
+        gpu::appendCopy(picture, target.setup.m00, pictureBytes);   // 0x005FF314
+    }
+}
 
 // 0x002FFDE8
 void FollowingView::step() {

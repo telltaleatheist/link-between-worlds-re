@@ -19,15 +19,17 @@ struct RowPlace {
     uint32_t light;   // the row's 0x278 bytes
     uint32_t state;   // its lighting state (+0x04), whose flags for each light start at +0x164
     uint32_t part;    // the light's 0x2C bytes of that state
-    uint32_t entry;   // the light's 0x20 bytes of the table's row
 };
 RowPlace placeOf(LightBuffers& to, uint16_t row, uint32_t number) {
     const LightBlock b = LightBlock::of(to);
     const uint32_t light = b.base3ds + uint32_t(to.lights - to.block) + 0x278 * uint32_t(row);
+    return {b, light, light + 4, light + 8 + 0x2C * number};
+}
+// The light's 0x20 bytes of the table's row.
+uint32_t entryOf(const LightBuffers& to, uint16_t row, uint32_t number) {
     if (!to.table)   // FIX (A): the original reads through null
         originalFaults(0x00567B30, "lights with no table: its rows read through null");
-    const uint32_t rows = albw_ctr::le32(to.table);
-    return {b, light, light + 4, light + 8 + 0x2C * number, rows + (uint32_t(row) << 8) + (number << 5)};
+    return albw_ctr::le32(to.table) + (uint32_t(row) << 8) + (number << 5);
 }
 
 // A float as the GPU's 20-bit one (inline at 0x005679A0 and 0x005679E0): a sign, 7 bits of exponent less 64 and 12 of
@@ -133,36 +135,57 @@ void LightInstance::writePlace(LightBuffers& to, uint16_t row, uint32_t number, 
                                const float right[12]) const {
     const RowPlace p = placeOf(to, row, number);
     const LightBlock& b = p.block;
+    const uint32_t entry = entryOf(to, row, number);
     if (!bytes[0x29]) {
-        b.put8(p.entry + 0x1C, 0, 0x00567B48);
+        b.put8(entry + 0x1C, 0, 0x00567B48);
         return;
     }
-    b.put8(p.entry + 0x1C, 1, 0x00567B54);
+    b.put8(entry + 0x1C, 1, 0x00567B54);
     const uint8_t kind = bytes[0x28];
     if (kind == 0xB) {   // a spot light: the way it looks too
-        b.put8(p.entry + 0x1D, 1, 0x00567C84);
+        b.put8(entry + 0x1D, 1, 0x00567C84);
         const Seen l = wayBackSeen(*this, left), r = wayBackSeen(*this, right);
-        b.put32(p.entry + 0x0C, l.fixed(0) | l.fixed(1) << 16, 0x00567D50);
-        b.put32(p.entry + 0x10, r.fixed(0) | r.fixed(1) << 16, 0x00567D6C);
-        b.put32(p.entry + 0x14, l.fixed(2), 0x00567D78);
-        b.put32(p.entry + 0x18, r.fixed(2), 0x00567D80);
+        b.put32(entry + 0x0C, l.fixed(0) | l.fixed(1) << 16, 0x00567D50);
+        b.put32(entry + 0x10, r.fixed(0) | r.fixed(1) << 16, 0x00567D6C);
+        b.put32(entry + 0x14, l.fixed(2), 0x00567D78);
+        b.put32(entry + 0x18, r.fixed(2), 0x00567D80);
         b.put32(p.part + 0x24, l.fixed(0) | l.fixed(1) << 16, 0x00567DAC);
         b.put32(p.part + 0x28, l.fixed(2), 0x00567DB4);
     } else {
-        b.put8(p.entry + 0x1D, 0, 0x00567B90);
+        b.put8(entry + 0x1D, 0, 0x00567B90);
     }
     // The first number: the instruction for a place, the second for a light that only has a direction.
     const bool direction = kind == 9;
     const auto pc = [&](uint32_t ofPlace, uint32_t ofDirection) { return direction ? ofDirection : ofPlace; };
     const Seen l = direction ? wayBackSeen(*this, left) : placeSeen(*this, left);
     const Seen r = direction ? wayBackSeen(*this, right) : placeSeen(*this, right);
-    b.put32(p.entry + 0, l.half(0) | l.half(1) << 16, pc(0x00567BF4, 0x00567E9C));
-    b.put32(p.entry + 4, r.half(0) | r.half(1) << 16, pc(0x00567C10, 0x00567EB8));
-    b.put16(p.entry + 8, uint16_t(l.half(2)), pc(0x00567C1C, 0x00567EC4));
-    b.put16(p.entry + 0xA, uint16_t(r.half(2)), pc(0x00567C24, 0x00567ED4));
+    b.put32(entry + 0, l.half(0) | l.half(1) << 16, pc(0x00567BF4, 0x00567E9C));
+    b.put32(entry + 4, r.half(0) | r.half(1) << 16, pc(0x00567C10, 0x00567EB8));
+    b.put16(entry + 8, uint16_t(l.half(2)), pc(0x00567C1C, 0x00567EC4));
+    b.put16(entry + 0xA, uint16_t(r.half(2)), pc(0x00567C24, 0x00567ED4));
     b.put32(p.part + 0x10, l.half(0) | l.half(1) << 16, pc(0x00567C50, 0x00567F10));
     b.put32(p.part + 0x14, l.half(2), pc(0x00567C5C, 0x00567F1C));
     b.put8(p.part + 0x18, direction, pc(0x00567C60, 0x00567F20));
+}
+
+// 0x00567734
+void LightInstance::writePlaceFor(LightBuffers& to, uint16_t row, uint32_t number, const float view[12]) const {
+    if (!bytes[0x29])
+        return;
+    const RowPlace p = placeOf(to, row, number);
+    const LightBlock& b = p.block;
+    const uint8_t kind = bytes[0x28];
+    if (kind == 0xB) {   // a spot light: the way it looks too
+        const Seen s = wayBackSeen(*this, view);
+        b.put32(p.part + 0x24, s.fixed(0) | s.fixed(1) << 16, 0x005677F4);
+        b.put32(p.part + 0x28, s.fixed(2), 0x005677FC);
+    }
+    const bool direction = kind == 9;
+    Seen s = direction ? wayBackSeen(*this, view) : placeSeen(*this, view);
+    s.canon();   // a direction's three are negated as they are summed (vnmla), so a NaN keeps its own sign
+    b.put32(p.part + 0x10, s.half(0) | s.half(1) << 16, direction ? 0x005678E4 : 0x00567840);
+    b.put32(p.part + 0x14, s.half(2), direction ? 0x005678F0 : 0x0056784C);
+    b.put8(p.part + 0x18, direction, direction ? 0x005678F4 : 0x00567850);
 }
 
 // 0x002FEB78
@@ -185,6 +208,24 @@ void LightList::give(LightBuffers& to, int32_t row, uint32_t number, const float
         if (!l)   // FIX (A): the original reads through null
             originalFaults(0x00270D78, "a color set's light that is null: whether it is on read through null");
         l->give(to, uint16_t(row), uint16_t(number + uint32_t(i)), center, left, right, ownColor && (flags & 1));
+    }
+}
+
+// 0x00270A78
+void LightList::giveFor(LightBuffers& to, int32_t row, uint32_t number, const float center[3], const float view[12],
+                        bool ownColor) {
+    for (int32_t i = 0; i < items.ptrNum; ++i) {
+        LightInstance* const l = at(i);
+        if (!l)   // FIX (A): the original reads through null
+            originalFaults(0x00270AE8, "a color set's light that is null: whether it is on read through null");
+        const uint32_t n = uint16_t(number + uint32_t(i));
+        const bool was = l->bytes[0x29] != 0;
+        l->setByte(0x29, ownColor && (flags & 1) && was);
+        for (uint32_t k = 0; k < 3; ++k)
+            l->setWord(0x1C + 4 * k, albw_f32_bits(center[k]));
+        l->writeState(to, uint16_t(row), n);
+        l->writePlaceFor(to, uint16_t(row), n, view);
+        l->setByte(0x29, was);
     }
 }
 
