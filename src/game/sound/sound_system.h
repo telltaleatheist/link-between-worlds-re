@@ -38,8 +38,14 @@ public:
     // cleared; then the second music machine's volume, the first's room sound, the sounds waiting to start, the groups
     // and the 3D engine's ramp (docs/sound.md, "The start of the sound's frame").
     void startFrame();
-    // 0x0025BF64, at its end: not ported, so sCalcPart stops the program at the address. The tests answer it.
-    static void (*sCalcPart)(SoundSystem* system, uint32_t address);
+    // 0x0025BF64 (running on into 0x0025BF90), at its end, after the library's update: the music, the sound entries, the
+    // actors' sound objects and the ring stepped (docs/sound.md, "The end of the sound's frame").
+    void endFrame();
+    // 0x00540504 (running on into 0x0054050C): the second machine's anyHeld.
+    bool musicHeld();
+    // 0x004EC178: whether +0x7D, the mark that the dark field's music waits, still holds: cleared once the room is no
+    // longer one of darkFieldRoom's.
+    bool darkFieldWaits();
     // 0x004E9A68, from the root task's step each frame: the sounds paused and let go as +0x79 (every sound player's) and
     // +0x7A (the tracked sounds') ask, then the 3D sounds' settings by Link's +0x28 (docs/sound.md, "The pause").
     void step();

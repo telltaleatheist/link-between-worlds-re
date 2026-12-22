@@ -4657,7 +4657,7 @@ address	status	ported_where	reaching_tests	story	note
 0057F15C	replacement	src/game/sead/framework.cpp sead::Framework105C64::calc (the check dropped)	startup_main_loop	ALBW-277	sead's type check: the framework makes the manager itself, always of the class asked for (#865)
 004A07E0	full	src/game/sound/audio_mgr.cpp albw::sound::AudioMgr::calcTask, src/game/sead/task_scene.cpp sead::AudioTask::slot58	startup_audio_calc	ALBW-277	by hand from the disassembly
 0049E89C	full	src/game/sound/audio_mgr.cpp albw::sound::AudioMgr::calc	startup_audio_calc	ALBW-277	by hand from the disassembly
-00320F20	full	src/game/sound/sound_parts.cpp albw::sound::Part107C90::calc	startup_audio_calc	ALBW-277	by hand from the disassembly; the sound system's work at its end (0x0025BF64) is a stop, answered on both sides
+00320F20	full	src/game/sound/sound_parts.cpp albw::sound::Part107C90::calc	startup_audio_calc	ALBW-277	by hand from the disassembly
 00489AD8	full	src/game/sound/sound_parts.cpp albw::sound::Ramp::step1	startup_audio_calc	ALBW-277	by hand from the disassembly
 0048ECF4	full	src/game/sound/sound_parts.cpp albw::sound::Part10B64C::calc	startup_audio_calc	ALBW-277	by hand from the disassembly; nw::snd's update on SoundLibrary
 0048CBFC	full	src/game/sound/sound_parts.cpp albw::sound::Part1095EC::calc	startup_audio_calc	ALBW-277	by hand from the disassembly
@@ -5370,3 +5370,21 @@ address	status	ported_where	reaching_tests	story	note
 001DFEB4	full	src/game/sound/sound_parts.cpp albw::sound::Entry109A64::handle001DFEB4	startup_sound_frame	ALBW-363	by hand from the disassembly
 0056A138	replacement	src/game/sound/sound_library.h SoundLibrary::soundVolume; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::soundVolume; src/platform/audio/sound_player.cpp albw_audio::SoundPlayer::volume	startup_sound_frame,gamesound_frame	ALBW-363	FIX (A): where a sound's volume ramp is now
 00410260	replacement	src/game/sound/sound_library.h SoundLibrary::setSequenceTempo; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::setSequenceTempo; src/platform/audio/sound_player.cpp albw_audio::SoundPlayer::set_tempo_ratio	startup_sound_frame,gamesound_frame	ALBW-363	FIX (A): a sequence's tempo ratio (command 0x11); nothing for a sound that is no sequence
+0025BF64	full	src/game/sound/sound_frame_end.cpp albw::sound::SoundSystem::endFrame	startup_sound_end,startup_audio_calc	ALBW-364	by hand from the disassembly; runs on into 0x0025BF90, written as a call
+0025BF90	full	src/game/sound/sound_frame_end.cpp albw::sound::Ring106FC4::calc	startup_sound_end	ALBW-364	by hand from the disassembly
+00294644	full	src/game/sound/sound_frame_end.cpp albw::sound::MusicMachine2::step	startup_sound_end	ALBW-364	by hand from the disassembly; a list's head reached as a machine stops the program (docs/fixes.md)
+00257EA0	full	src/game/sound/sound_frame_end.cpp albw::sound::MusicMachine3::calc	startup_sound_end	ALBW-364	by hand from the disassembly
+0025828C	full	src/game/sound/sound_frame_end.cpp albw::sound::MusicMachine3::stepWait	startup_sound_end	ALBW-364	by hand from the disassembly; five branch directions its own code rules out are waived in the test
+00258244	full	src/game/sound/sound_frame_end.cpp albw::sound::MusicMachine3::startNext	startup_sound_end	ALBW-364	by hand from the disassembly
+004EC178	full	src/game/sound/sound_frame_end.cpp albw::sound::SoundSystem::darkFieldWaits	startup_sound_end	ALBW-364	by hand from the disassembly
+00540504	full	src/game/sound/sound_frame_end.cpp albw::sound::SoundSystem::musicHeld	startup_sound_end	ALBW-364	by hand from the disassembly; runs on into 0x0054050C, written as a call
+0054050C	full	src/game/sound/sound_frame_end.cpp albw::sound::MusicMachine2::anyHeld	startup_sound_end	ALBW-364	by hand from the disassembly
+002DF220	full	src/game/sound/sound_frame_end.cpp albw::sound::Pool107AF8::calc	startup_sound_end	ALBW-364	by hand from the disassembly
+001DFA10	full	src/game/sound/sound_frame_end.cpp albw::sound::Entry109A64::step	startup_sound_end	ALBW-364	by hand from the disassembly; runs on into 0x001DFB30, written as a call
+002977C8	full	src/game/sound/sound_frame_end.cpp albw::sound::Pool1078C0::calc	startup_sound_end	ALBW-364	by hand from the disassembly
+0019A2EC	full	src/game/sound/sound_frame_end.cpp albw::sound::Entry109994::calc	startup_sound_end	ALBW-364	by hand from the disassembly
+002974F0	full	src/game/sound/sound_frame_end.cpp albw::sound::Pool1078C0Hook::call002974F0	startup_sound_end	ALBW-364	by hand from the disassembly; a delegate's, called alone: no ramp the port makes has it
+002975CC	full	src/game/sound/sound_frame_end.cpp albw::sound::Pool1078C0Hook::call002975CC	startup_sound_end	ALBW-364	by hand from the disassembly; reached by the ramp at +0x74 through its delegate
+00199F84	full	src/game/sound/sound_frame_end.cpp albw::sound::Entry109994::sendAll128	startup_sound_end	ALBW-364	by hand from the disassembly
+0019A248	full	src/game/sound/sound_frame_end.cpp albw::sound::Entry109994::sendAll130	startup_sound_end	ALBW-364	by hand from the disassembly
+0056A10C	replacement	src/game/sound/sound_library.h SoundLibrary::pauseFramesLeft; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::pauseFramesLeft; src/platform/audio/sound_player.cpp albw_audio::SoundPlayer::pause_frames_left	startup_sound_end,gamesound_handle	ALBW-364	FIX (A): the frames left of a sound's fade to its pause or back

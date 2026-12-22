@@ -149,8 +149,6 @@ void SoundSystem::presetTaskArg(sead::TaskCreateArg& arg) const {
     arg.parameter = links;
 }
 
-void (*SoundSystem::sCalcPart)(SoundSystem*, uint32_t) = [](SoundSystem*, uint32_t address) { notPorted(address); };
-
 // 0x0048CD04
 bool SoundSystem::appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* heap) {
     if (!part30)

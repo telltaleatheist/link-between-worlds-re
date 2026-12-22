@@ -99,14 +99,6 @@ Entry109994::~Entry109994() {
     notPorted(0x00109A5C);   // its destructor, by its vtable's slot 0 (0x006CE070): not read
 }
 
-void Pool1078C0Hook::call002974F0(float) {
-    notPorted(0x002974F0);
-}
-
-void Pool1078C0Hook::call002975CC(float) {
-    notPorted(0x002975CC);
-}
-
 // 0x001078C0
 Pool1078C0::Pool1078C0()
     : hook34(this),
@@ -386,7 +378,7 @@ void Part107C90::calc() {
         originalFaults(0x004E9A10, "no sound system");
     SoundSystem::sInstance->startFrame();   // 0x004E9A08
     Part10B64C::calc();   // 0x0048ECF4
-    SoundSystem::sCalcPart(SoundSystem::sInstance, 0x0025BF64);
+    SoundSystem::sInstance->endFrame();   // 0x0025BF64
 }
 
 // 0x004957DC. +0x220, +0x224 and +0x22C are set only by nw::snd's archive opens (0x004959A8, 0x00495834, 0x00495B14),

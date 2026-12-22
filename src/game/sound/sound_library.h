@@ -281,6 +281,8 @@ public:
     virtual void pauseSound(LibrarySound& sound, bool pause, int32_t frames) = 0;
     // 0x0056A120: whether the sound is paused, or fading to its pause (its +0x9D is 1 or 2).
     virtual bool soundPaused(const LibrarySound& sound) = 0;
+    // 0x0056A10C: the frames left of the sound's fade to its pause, or back from it (0 once done, and with none).
+    virtual int32_t pauseFramesLeft(const LibrarySound& sound) = 0;
     // 0x0056A1A4 (nw::snd's StreamSoundHandle::ReadStreamSoundDataInfo by its shape: not checked): what the stream
     // says about itself, once it has read it (its +0x98); false when it has not.
     virtual bool readStreamInfo(const StreamSoundHandle& handle, StreamInfo& info) = 0;
@@ -397,6 +399,7 @@ public:
     float soundPart30(const LibrarySound&, uint32_t) override { noLibrary(0x001E007C, "sound library"); }
     void pauseSound(LibrarySound&, bool, int32_t) override { noLibrary(0x0040DA3C, "sound library"); }
     bool soundPaused(const LibrarySound&) override { noLibrary(0x0056A120, "sound library"); }
+    int32_t pauseFramesLeft(const LibrarySound&) override { noLibrary(0x0056A10C, "sound library"); }
     bool readStreamInfo(const StreamSoundHandle&, StreamInfo&) override { noLibrary(0x0056A1A4, "sound library"); }
     void stopSound(LibrarySound&, int32_t) override { noLibrary(0x001110BC, "sound library"); }
     void attachStream(StreamSoundHandle&, const SoundHandle&) override { noLibrary(0x00409BC8, "sound library"); }

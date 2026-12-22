@@ -811,24 +811,29 @@ static void test_gamesound_handle() {
     CHECK(o.lib.startSound(actor, h, stream, nullptr) == 0 && h.attached(), "the stream starts");
     CHECK(peakOver(o.lib, 10) > 64, "and is heard");
     const SoundRef ref = o.lib.playerSound(*h.sound);
+    CHECK(o.lib.pauseFramesLeft(*h.sound) == 0, "no fade to a pause: no frames of one left");
     o.lib.pauseSound(*h.sound, true, 10);
     CHECK(p->pause_state(ref) == 1 && o.lib.soundPaused(*h.sound), "a pause: fading to it (state 1)");
+    CHECK(o.lib.pauseFramesLeft(*h.sound) == 10, "with ten frames of the fade left");
     for (int i = 0; i < 5; ++i)
         stepPeak(o.lib);
     CHECK(p->loudness(ref) == (0.0f - 1.0f) * 5.0f / 10.0f + 1.0f && p->pause_state(ref) == 1,
           "five frames into the ten: the loudness halfway down");
+    CHECK(o.lib.pauseFramesLeft(*h.sound) == 5, "and five left");
     o.lib.setVolume(*h.sound, 0.5f, 4);   // set while pausing: its ramp waits
     for (int i = 0; i < 4; ++i)
         stepPeak(o.lib);
     CHECK(p->pause_state(ref) == 1, "nine frames in: still fading");
     stepPeak(o.lib);
     CHECK(p->pause_state(ref) == 2 && p->loudness(ref) == 0.0f, "the tenth: paused (state 2), at 0");
+    CHECK(o.lib.pauseFramesLeft(*h.sound) == 0, "none left");
     const int32_t at = o.lib.streamPosition(*h.sound);
     CHECK(peakOver(o.lib, 5) == 0 && o.lib.streamPosition(*h.sound) == at, "paused: silent, and the stream holds its place");
     o.lib.pauseSound(*h.sound, true, 10);
     CHECK(p->pause_state(ref) == 2 && o.lib.soundPaused(*h.sound), "a pause while paused does nothing");
     o.lib.pauseSound(*h.sound, false, 8);
     CHECK(p->pause_state(ref) == 3 && !o.lib.soundPaused(*h.sound), "the resume: fading back (state 3)");
+    CHECK(o.lib.pauseFramesLeft(*h.sound) == 8, "its own eight left");
     for (int i = 0; i < 4; ++i)
         stepPeak(o.lib);
     // over 8 frames from 0; the volume's own ramp steps again beside it: 4 of its 4 frames

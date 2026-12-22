@@ -26,8 +26,7 @@ and the effect functions the prepare reaches, called alone on the first music ma
   'pnod k'                 the k'th volume ramp with no delegate
   'pput h b l'             holder h, taken from the running list the prepare put it in, put at the end of bus b's list l (0 waiting, 1 running, 2 being taken off)
   'pset k v n'             the k'th volume ramp set to the float with bits v over n frames (0x0010C7F8)
-  'pcalc w'                a frame: the bus part's calc (w 0, 0x0048CBFC) or the archive player's (1, 0x00320F20), the
-                           sound system's part with no port (0x0025BF64) answered
+  'pcalc w'                a frame: the bus part's calc (w 0, 0x0048CBFC) or the archive player's (1, 0x00320F20)
   'pappend h b n'          the effect handed to aux bus b (0x0048CD04)
   'phand h b'              the framework part's hand-off to bus b (0x0048F0B0) alone; h 2 for no holder
 
@@ -258,11 +257,7 @@ class SoundPrep:
             return '-', [], False
         if kind == 'pcalc':
             s = o.u32(SOUND_PTR)
-            o.sound_parts = True
-            try:
-                o.call(0x00320F20 if words[0] else 0x0048CBFC, [o.u32(s + (0x24 if words[0] else 0x30))])
-            finally:
-                o.sound_parts = False
+            o.call(0x00320F20 if words[0] else 0x0048CBFC, [o.u32(s + (0x24 if words[0] else 0x30))])
             volumes = o.u32(s + 0x24) + 0x16C
             o.bl = self.whole(self.objects(o.u32(s + 0x50)) +
                               [(o.u32(o.u32(volumes + 8) + 4 * i) + 4, 0x10) for i in range(o.u32(volumes))] +

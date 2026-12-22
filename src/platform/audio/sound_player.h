@@ -106,6 +106,8 @@ public:
     void pause(SoundRef ref, bool on, int32_t frames);
     // The pause state (+0x9D): 0 playing, 1 fading to the pause, 2 paused, 3 fading back in; 0 for an unknown sound.
     uint8_t pause_state(SoundRef ref) const;
+    // The frames left of the pause's ramp (its +0x7C less its +0x80), 0 once there or for an unknown sound.
+    int32_t pause_frames_left(SoundRef ref) const;
     // The commands 0x2C and 0x2D (0x0041A294, 0x0041AA08): the stream's tracks in `mask` (as far as it has tracks) given
     // a pan or a surround pan, added to the track's own at the next update. Nothing for a sound that is not a stream.
     void set_track_pan(SoundRef ref, uint32_t mask, float pan);

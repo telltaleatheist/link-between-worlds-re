@@ -76,6 +76,16 @@ public:
     // started (+0x64), and has frames to wait (+0x44 above 0).
     bool waiting() const;
 
+    // 0x00257EA0, each frame while it plays: its state's handler, then the frame counted (+0x4C), but for one whose sound
+    // has been paused by +0x65 and has no frames of the pause's fade left, or that has no sound.
+    void calc();
+    // 0x0025828C, each frame while it waits: its frames to wait (+0x44) one down, but while a held machine plays (with
+    // +0x68) or the save's +0x44 or the dark field's music is there (with +0x69); at 0 the sound it has set up started and
+    // its state chosen. True then; false with nothing to wait for or already going.
+    bool stepWait();
+    // 0x00258244: the sound asked for next (+0x40) started on `actor` over +0x48's frames; nothing when there is none.
+    void startNext(Part10C428& actor);
+
     void enter00258998();
     void enter00258830();
     void enter00257E5C();
@@ -149,6 +159,10 @@ public:
     // 0x00407F04 (falling into 0x00407F88): the volume tree stepped, then sound player 0 given the least of the tree's
     // values (Node10B7D8::combined with 2) times the four ramps, each stepped first.
     void calc();
+    // 0x00294644, each frame: the five lists of third machines (docs/sound.md, "The end of the sound's frame").
+    void step();
+    // 0x0054050C: whether a machine of the first list is held (+0x6A).
+    bool anyHeld();
     // 0x00293F30 (Normal): nothing.
     void execute00293F30();
     // 0x00295ABC (PlayerDown): once +0x1A5 is set and the sound named by the text in its code (read from the player's

@@ -703,8 +703,8 @@ and the sound archive's open (ALBW-144)". Ported in src/game/sound/audio_mgr.h a
   (`0x0049E89C`), once started, in this order:
   - **the archive player's** (the game's `0x00320F20`), only with nw::snd's sound system running (`0x00408458`): a step of
     each sound player's volume ramp (`0x00489AD8`), the sound system's `0x004E9A08`, the library player's update
-    (`0x0048ECF4`, under the player's lock when its +0x168 is set), the sound system's `0x0025BF64`. The first is ported
-    ("The start of the sound's frame", below); the last is not, and the program stops there;
+    (`0x0048ECF4`, under the player's lock when its +0x168 is set), the sound system's `0x0025BF64`. For the two of
+    the sound system's own see "The start of the sound's frame" and "The end of the sound's frame", below;
   - **the third part's update** (`0x00493D8C`: once the fade at `0x007A3AAC` reaches 0 with its state 1 and +0x08 at 1,
     every sound player's sounds are stopped, `0x0048ED44`). The fade is part of an object of nw::snd's (`0x007A3AA8`),
     whose static initializer (`0x005F00A8` into `0x004188A4`) starts its four words at 0, as ours does;
@@ -1498,6 +1498,48 @@ the sounds' own, weighed by their volumes. For a sound that hasn't started, thes
 both sides, runs the frame many times and each function by itself, and compares the whole entries, groups, ramps and
 machines and nw::snd's calls in order. `startup_audio_calc` runs it inside the audio's frame.
 
+### The end of the sound's frame (ALBW-364)
+
+After the library's update the sound system does the rest of its work (`0x0025BF64`, `SoundSystem::endFrame`,
+`src/game/sound/sound_frame_end.cpp`), in this order:
+
+1. **The music** (`0x00294644` on the second machine): below.
+2. **The sound entries** (`0x002DF220`, +0x3C's second list). One no longer in use is given back; the others step
+   (`0x001DFA10`), unless every sound is paused (+0x79). A step does nothing while the entry's sound is paused. Before the
+   sound plays it counts down the waits (+0xF0, then +0xE8) and starts the entry at their end. Once it plays it counts down
+   to the stop it was given (+0xF4 frames, then a stop over +0xF8), steps the five ramps and counts the frame (+0xFC).
+3. **The actors' sound objects** (`0x002977C8`, +0x38). The ramp at +0x74 steps, and tells each sound its value
+   (`0x002975CC`: +0x130, but for a sound whose user parameter has 0x40000000). Then each object in use drops the sounds that
+   ended, and one with none left, no actor's word (+0x38) and no +0x4D goes back to the free ones. `0x002974F0` does the
+   same as `0x002975CC` for +0x128; its delegate (+0x38) is made and given to no ramp by what is ported.
+4. **The ring** (`0x0025BF90`, +0x40), which `0x0025BF64` runs on into. The sounds that ended leave its list, the two counts
+   at +0x68 and +0x6C go down and clear +0x70 and +0x74 at 0, and the sound asked for at +0x78 starts.
+
+**The music's five lists.** Each of the eight third machines is one piece of music, and always in one of the second
+machine's lists: playing (+0x14), waiting (+0x24), ready (+0x34), fading out (+0x44) or free (+0x54). Each frame:
+
+- **Fading out:** one whose sound has ended is set back and freed.
+- **Waiting:** the first in the line goes to the playing ones once its frames to wait are over (`0x0025828C`). If it has a
+  piece asked for next (+0x40), that is prepared (`0x00258244`), as long as nothing plays or nothing fades out. If its sound
+  answers its virtual +0x14, it goes to the ready ones; with no sound it is freed. When it leaves in either of the last two
+  ways, the one behind it is prepared in the same frame. The others only count down.
+- **Ready:** to the playing ones once the wait is over; freed when its sound has ended.
+- **Playing:** its state's handler runs (`0x00257EA0`), and its frames are counted (+0x4C), but not while the pause it was
+  given at its start (+0x65) has finished fading; freed when its sound has ended.
+
+Nothing counts down with the second machine's +0x1A4 clear or every sound paused. A wait stands still with +0x68 set while a
+held machine plays (`0x00540504`), and with +0x69 set while the object at `0x0070B728` has its +0x44 or the dark field's
+music is due (`0x004EC178`: +0x7D, cleared once the room is no longer one of the dark field's).
+
+The walk over the playing ones reads the next machine before the handler runs. A handler that stops that next machine moves
+it to the fading list; the walk goes on there and takes the list's own head for a machine, and the original faults at
+`0x0010CFA0`. DungionCastle's handler (`0x002585A0`) can do it when the fourth music name plays in the machine after its own.
+Whether the game ever has the two in that order is not checked.
+
+**Tests.** `startup_sound_end` (tests/differential/test_sound_end.py) makes up machines in every list, entries, objects and
+the ring on both sides, runs the frame many times and each function by itself, and compares the whole objects and nw::snd's
+calls in order. `startup_audio_calc` runs it inside the audio's frame.
+
 ## The library on the PC (ALBW-146)
 
 `src/platform/audio/game_sound_library.h`, `albw_audio::GameSoundLibrary`, answers every `SoundLibrary` call. The program
@@ -1511,6 +1553,7 @@ sound start-up is ALBW-117's.
 | the open (`0x004959A8` kind 1, `0x00495834` kind 3, by the holder's path) | the dump's file at the path after `rom:`, read with our reader; a path not in the dump, or bytes that are not an archive, leave none open | gamesound_open |
 | the open from memory (`0x00495B14`, kind 2) | stops as not ported (the game opens by path) | gamesound_kind2 |
 | a sound prepared or started on an actor (`0x004090E0`, `0x004090A0`), held (`0x00409100`), a prepared sound's start (`0x0040D80C`), its auto-stop count (`0x0040D9C8`), its id, its virtual +0x14, its stop (`0x001110BC`), its volume (`0x0040E1BC`), a stream handle made from it and let go (`0x00409BC8`, `0x00409B8C`), its tracks' volume (`0x0040ECC8`) | played through our sound player: "The sounds played (ALBW-178)", below | gamesound_play |
+| the frames left of a sound's fade to a pause or back (`0x0056A10C`) | the pause ramp's frames less those done; 0 for a sound only prepared, which has no pause | gamesound_handle |
 | where a sound's volume is (`0x0056A138`), its own pan and pitch (`0x0040DB44`, `0x0040E1A8`), a sequence's tempo ratio (`0x00410260`) | the volume's ramp (kept for a sound only prepared, whose steps begin with it); the pan is added and the pitch multiplied in command 8; the ratio goes to the sequence's clock (command 0x11), and to nothing before the start or for another kind of sound | gamesound_frame, sound_ambient |
 | an item's label (`0x0056CAD4`), command 0x0B (`0x0040D864`), the sound's +0xD0, +0xD8, +0xDC and +0xE4 (`0x0040D5E4`, `0x0040D5EC`, `0x0040E1B0`, `0x0040D8C0`), its pause (`0x0040DA3C`), a stream's info and position (`0x0056A1A4`, `0x0056A1C0`), a start offset of a kind other than samples | stop as not ported: what each sets in nw::snd is not read yet | not run (a stop) |
 | whether there is an archive (`0x0057F260`), whether it is available (`0x00569658`) | whether one is open | gamesound_open |

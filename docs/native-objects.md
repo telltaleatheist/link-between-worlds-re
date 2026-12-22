@@ -626,9 +626,9 @@ system's actors set up"), whose first call, the first scene (0x0014ADB4), stops 
 is ported (docs/startup-world.md, "The root task's step"); +0x50 (0x0049B928) and the base's pause, attach and detach slots stop it too.
 
 **Where the program stops.** `albw_native`, with the player's dump and every service set, runs main's start-up and the
-tasks' prepare and goes into the first frame. It stops in that frame's calc, before the first step of the clock: the
-archive player's calc (0x00320F20) calls the sound system's 0x0025BF64, which is not ported (exit 90). The game has not
-asked for its save data by then, so the stop is the same whatever the saves folder holds.
+tasks' prepare and goes into the first frame. That frame's calc runs to its end, the sound's included, and its drawing begins; it stops there,
+before the first step of the clock: the render task's slot +0x64 (0x0014C108), which draws the top screen, is not ported
+(exit 90). Checked with an empty saves folder; whether the game has asked for its save data by then is not.
 
 **The test** (`startup_main_loop`, `tests/differential/test_main_loop.py`) runs the operations of
 `tests/objects/startup_run.py` after the run on both sides: the lock taken and let go (with its count), the vblank

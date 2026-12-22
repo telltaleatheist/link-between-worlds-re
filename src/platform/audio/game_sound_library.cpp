@@ -800,6 +800,12 @@ bool GameSoundLibrary::soundPaused(const albw::sound::LibrarySound& sound) {
     return state == 1 || state == 2;
 }
 
+// 0x0056A10C
+int32_t GameSoundLibrary::pauseFramesLeft(const albw::sound::LibrarySound& sound) {
+    const albw::sound::LibrarySound* s = find(sound);
+    return s && s->ref && player_ ? player_->pause_frames_left(s->ref) : 0;
+}
+
 // 0x0056A1A4: false with no stream held, and until the sound has been through kStreamHeaderUpdates updates. FIX (A):
 // the wait is counted in updates, as the emulator measured it, where nw::snd's comes from its sound and loading threads
 // (docs/fixes.md).

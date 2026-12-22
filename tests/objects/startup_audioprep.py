@@ -231,11 +231,7 @@ class AudioPrep:
         if kind == 'atick':
             o.o.write(startup_soundprep.STARTED, bytes([nums[0]]))
             self.free = nums[1:]
-            o.sound_parts = True
-            try:
-                o.call(0x004A07E0, [TASK])
-            finally:
-                o.sound_parts = False
+            o.call(0x004A07E0, [TASK])
             return '-', [], False
         if kind == 'aslot':
             o.o.write(third + 8, bytes([nums[0]]))

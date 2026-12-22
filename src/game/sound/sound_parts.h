@@ -303,6 +303,12 @@ public:
     // clear, each entry whose sound's user parameter has 0x08000000, or that is in use with +0x10A set, stopped at
     // once; either way taken off its list when stopped at once. Then +0x38, +0x3C, +0x4C and +0x4D set back.
     void stopSounds();
+    // 0x0019A2EC, each frame: its entries no longer in use taken off its list.
+    void calc();
+    // 0x00199F84 and 0x0019A248: `value` given to each of its entries by set128 (by set130 with no frames), but for those
+    // whose sound's user parameter has 0x40000000, and kept at +0x40 (+0x44).
+    void sendAll128(float value);
+    void sendAll130(float value);
     // 0x0019A38C: with +0x48 set, each of its entries paused over one frame, but those whose sound's user parameter has
     // 0x04000000.
     void pauseSounds();
@@ -334,8 +340,8 @@ class Pool1078C0;
 // What Pool1078C0's two delegates call through (4 bytes: the pool).
 struct Pool1078C0Hook {
     explicit Pool1078C0Hook(Pool1078C0* pool_) : pool(pool_) {}
-    void call002974F0(float value);   // not ported
-    void call002975CC(float value);   // not ported
+    void call002974F0(float value);   // each object's sendAll128
+    void call002975CC(float value);   // each object's sendAll130
     Pool1078C0* pool;      // +0x00
 };
 
@@ -349,6 +355,9 @@ public:
     void setUp3D();
     // 0x00297648: each entry's +0x4A cleared: startSound refuses until it is set.
     void refuseStarts();
+    // 0x002977C8, each frame: the ramp +0x74 stepped, its value kept at +0x90; then each object of the second list
+    // stepped, and one with no sound left, no +0x38 and no +0x4D moved to the end of the first.
+    void calc();
     // 0x002974A0: pauseSounds on each object of the second list.
     void pauseSounds();
 
@@ -436,6 +445,11 @@ public:
     // with +0x34 as its start info; then all that was set on the entry before given to the sound. False when it was not
     // begun, has no actor or was refused.
     bool start();
+    // 0x001DFA10 (running on into 0x001DFB30), each frame: nothing while its sound is paused (+0x10C, or the library's).
+    // Once it plays (+0x108): the stop it was given (+0xF4 frames from now, over +0xF8) counted down, the five ramps
+    // stepped and the frame counted (+0xFC). Before: its waits counted down, +0xF0 first, then +0xE8, and started at the
+    // end of them, unless held back (+0x10A).
+    void step();
     // 0x001DFE4C: start, unless it waits (+0xF0, +0xE8) or is held back (+0x10A).
     bool startIfReady();
     // 0x001E0040: not yet started, to wait `delay` frames (+0xF0; 0 for 0x1000000 or more), or started now with none,
@@ -544,6 +558,9 @@ public:
     // 0x002DEBA0: over the second list, each entry in use stopped over `frames` unless its sound's player is 2, and given
     // back with `frames` 0; one not in use given back.
     void stopForScene(int32_t frames);
+    // 0x002DF220, each frame: over the second list, each entry in use stepped, but with the sounds paused (the sound
+    // system's +0x79), and one not in use given back.
+    void calc();
     // 0x002DEA2C: each entry of the second list in use whose sound is not on the sound player 2 or 3 paused over
     // `frames`; +0x34 set.
     void pauseAll(int32_t frames);
@@ -1107,6 +1124,9 @@ public:
     // singleton's +0x3C (those still in a list of this kind given back first), which joins the list once held. Null
     // when no entry is free or the hold failed.
     Entry109A64* startById(uint32_t id);
+    // 0x0025BF90, each frame: the entries no longer in use taken off the list, the counts +0x68 and +0x6C one down, +0x70
+    // and +0x74 cleared when theirs gets to 0, and the sound at +0x78 started.
+    void calc();
     // 0x0025BCAC: the sounds of the list that are the archive's item `name` stopped (stopById); nothing when the
     // archive has no such item. `ring` is the singleton's +0x40, read only once the id is known.
     static void stopByName(Ring106FC4* ring, const sead::SafeString& name, int32_t frames);

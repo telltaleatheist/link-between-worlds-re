@@ -372,6 +372,12 @@ struct TestLibrary final : albw::sound::SoundLibrary {
     bool soundPaused(const albw::sound::LibrarySound& sound) override {
         return pauseStates[&sound] == 1 || pauseStates[&sound] == 2;
     }
+    struct PauseFade { int32_t frames = 0, done = 0; };
+    std::map<const albw::sound::LibrarySound*, PauseFade> pauseFades;   // 'szput fade'
+    int32_t pauseFramesLeft(const albw::sound::LibrarySound& sound) override {
+        const PauseFade f = pauseFades[&sound];
+        return f.done >= f.frames ? 0 : f.frames - f.done;
+    }
     void pauseSound(albw::sound::LibrarySound& sound, bool pause, int32_t frames) override {
         gCalls.push_back("pz:" + soundText(&sound) + "," + hex(pause ? 1 : 0) + "," + hex(uint32_t(frames)));
     }
@@ -815,6 +821,7 @@ std::string sceneSoundAfter() {
 }
 
 #include "sound_frame_ops.h"
+#include "sound_end_ops.h"
 
 // The ops on the sound at a scene change and the buttons' sounds (startup_soundcmd.py's SCENE_OPS).
 bool sceneSoundOp(const std::string& op, const std::string& text, std::string& answer, std::string& blocks) {
@@ -2336,6 +2343,8 @@ int main() {
             x->m110 = uint8_t(b);
         } else if (sound_frame_ops::op(op, text, answer, blocks)) {
             // the sound system's work at the start of its frame (startup_sound_frame.py)
+        } else if (sound_end_ops::op(op, text, answer, blocks)) {
+            // and at its end (startup_sound_end.py)
         } else if (sceneSoundOp(op, text, answer, blocks)) {
             // the sound at a scene change (startup_soundcmd.py)
         } else if (soundEntryOp(op, word, text, answer, blocks)) {
@@ -2769,10 +2778,6 @@ int main() {
         } else if (op == "pcalc" || op == "atick") {   // a frame of the aux buses (n 0), the archive player (n 1), or
             // the audio manager through its task
             albw::sound::SoundSystem* sys = albw::sound::SoundSystem::sInstance;
-            auto kept = albw::sound::SoundSystem::sCalcPart;
-            albw::sound::SoundSystem::sCalcPart = [](albw::sound::SoundSystem* s, uint32_t at) {
-                gCalls.push_back("M" + hex(at) + "," + hex(addr(s)));
-            };
             if (op == "atick") {
                 gLibrary.started = n != 0;
                 gLibrary.busFree[0] = m != 0;
@@ -2783,7 +2788,6 @@ int main() {
             } else {
                 sys->part30->calc();
             }
-            albw::sound::SoundSystem::sCalcPart = kept;
             if (op == "pcalc") {
                 objtest::BlockImage image;
                 objtest::soundprep_image::objects(image, gBuses);

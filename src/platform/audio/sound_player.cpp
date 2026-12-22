@@ -584,6 +584,11 @@ uint8_t SoundPlayer::pause_state(SoundRef ref) const {
     return s ? s->pause_state : 0;
 }
 
+int32_t SoundPlayer::pause_frames_left(SoundRef ref) const {
+    const Sound* s = find_sound(ref);
+    return s && s->pause.count < s->pause.frames ? s->pause.frames - s->pause.count : 0;
+}
+
 // 0x0041A294 and 0x0041AA08: track i of the mask's bits, while i is below the stream's track count.
 void SoundPlayer::set_track_pan(SoundRef ref, uint32_t mask, float pan) {
     Sound* s = find_sound(ref);
