@@ -207,8 +207,12 @@ class Boot:
             return
         self.fs_hooked = True
         o = self.orig
-        o.rom.active = False   # the same SDK addresses: the save data's, not the RomFS's, for this case
-        hook = self.fs.hooks(o, self.watch.written)
+        o.rom.active = False   # the same SDK addresses: the save data's, not the RomFS's, but where an operation sets it
+        answer = self.fs.hooks(o, self.watch.written)
+
+        def hook(*given):
+            if not o.rom.active:
+                answer(*given)
 
         def fatal(uc, pc, size, user):
             raise self.fault('fatal %x' % o.reg(0))

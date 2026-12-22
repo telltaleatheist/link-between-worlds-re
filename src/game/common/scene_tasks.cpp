@@ -169,7 +169,6 @@ void* createTaskFileFormatCheck(void* arg) {
 
 void* createTask00688254(void*) { notPorted(0x00688254); }
 void* createTask00688308(void*) { notPorted(0x00688308); }
-void* createTask00688340(void*) { notPorted(0x00688340); }
 void* createTask00688378(void*) { notPorted(0x00688378); }
 
 }  // namespace albw

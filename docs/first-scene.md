@@ -129,7 +129,7 @@ second question two presses of B did nothing.
 damaged and the four buttons held, all four files had been replaced in calc 2, while the first question was not yet on
 the screen (it appears in calc 137). Answering "no" then saved nothing.
 
-**The next scene** is asked for through `0x0014ABEC` and `0x0014AA1C` (factory `0x00688340`, file select). In the good
+**The next scene** is asked for through `0x0014ABEC` and `0x0014AA1C` (factory `0x00688340`, the title and file select: docs/title-scene.md). In the good
 run it was asked from calc 7 on and refused 144 times, for want of a free fader (`0x0014A354` answers none until calc
 151; the opening fade is still running). So the wait before the title is the fade, not the save.
 

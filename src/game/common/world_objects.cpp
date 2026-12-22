@@ -1,14 +1,17 @@
-// The objects at the pointers 0x0070B728, 0x0070C8E0, 0x0070D858 and 0x0070FB60 (world_objects.h).
+// The objects at the pointers 0x0070B728, 0x0070C8E0, 0x0070D858, 0x0070FB60, 0x00711010 and 0x007142C8 (world_objects.h).
 #include "game/common/world_objects.h"
 
 #include <new>
 
 #include "crt/arm_float.h"
+#include "game/app/engine_singleton.h"
 #include "game/app/resource_root.h"
 #include "game/common/byaml_iter.h"
 #include "game/common/actors.h"
 #include "game/common/game_tables.h"
+#include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_00709df8.h"
 #include "game/common/stage_object.h"
 #include "game/player/player_states.h"
 #include "game/crt/runtime_leaves.h"
@@ -24,6 +27,58 @@ const uint32_t Object0070D858::kEnds[9] = {0x00171C1C, 0x001720D0, 0x001720D0, 0
                                            0x001721F4, 0x00171D64, 0x00171D64, 0x00171D64};
 Object007142C8* Object007142C8::sInstance = nullptr;
 Object0070FB60* Object0070FB60::sInstance = nullptr;
+Object00711010* Object00711010::sInstance = nullptr;
+
+namespace {
+// Whether the scene is the main game's (the engine's +0x25 is 0), as two of the objects ask at `at` before they take a save.
+bool inMainGame(uint32_t at) {
+    if (!EngineSingleton::sInstance)
+        originalFaults(at, "no engine singleton: its +0x25 is read through null");
+    return EngineSingleton::sInstance->m25 == 0;
+}
+}  // namespace
+
+// 0x001DBC94
+void Object00711010::load(const Object00711010* object, const uint8_t*) {
+    if (!object)
+        originalFaults(0x001DBC94, "no object at 0x00711010: its +0x14 is read through null");
+    if (inMainGame(0x001DBCB0))
+        notPorted(0x001DBCBC);
+}
+
+// 0x0051C84C
+void Object007142C8::load(const uint8_t* saved) {
+    if (!inMainGame(0x0051C85C))
+        return;
+    mem_cpy(m136, saved, sizeof m136);
+    uint8_t* const order = m136 + 0xF0;
+    for (uint32_t n = 0; n < kOrder; ++n) {
+        uint32_t at = 0;
+        while (at < kOrder && order[at] != n)
+            ++at;
+        if (at < kOrder)
+            continue;
+        for (uint32_t i = 0; i < kOrder; ++i)   // 0x00320CF8
+            order[i] = uint8_t(i);
+        break;
+    }
+    if (m136[0x104] >= 5)
+        m136[0x104] = 4;
+}
+
+// 0x001726E0
+void Object0070D858::load(const uint8_t* saved) {
+    mem_cpy(m10, saved, sizeof m10);
+    m2B4 |= 1;
+}
+
+// 0x004AD758
+void Object0070C8E0::loadKindFlags() {
+    if (!Object00709DF8::sInstance)
+        originalFaults(0x004AD768, "no object at 0x00709DF8: its room's kind is read through null");
+    const int32_t kind = Object00709DF8::sInstance->room.kind;
+    kinds[uint32_t(kind) < 0x40 ? kind : 0].loadFlags(kind);   // it uses no kind outside the list
+}
 
 // 0x00120B44. FIX (A): an id past the table stops (the original reads the halfword that lies there).
 uint32_t flagBit(uint32_t id) {

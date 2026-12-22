@@ -1,0 +1,213 @@
+// The scene after the first: the title screen and the file select in one (docs/title-scene.md). The names of the task and
+// its states are the constructor's texts; the binary has no other names, and those here are ours.
+#ifndef ALBW_GAME_COMMON_FILE_SELECT_H
+#define ALBW_GAME_COMMON_FILE_SELECT_H
+
+#include <cstdint>
+
+#include "game/common/object_00709df8.h"
+#include "game/common/scene_tasks.h"
+#include "game/common/state_mgr.h"
+#include "game/sead/delegate_event.h"
+#include "game/sead/singleton.h"
+
+namespace sead {
+class LoadedResource;
+}
+
+namespace albw {
+
+class Object0070B728Part44;
+class Object70A500;
+class TaskFileSelect;
+struct TitleLogoNode;
+struct UiNode4B9A10;
+struct UiNode6F4070;
+struct UiNode6F400C;
+namespace effect {
+class EffectHolder;
+}
+
+// A scene with the game's world in it (vtable 0x006D1DB4, 0xBC bytes; its other constructor, 0x001E31E8, is the main
+// game's and is not ported).
+class SceneTask1E3228 : public SceneTask25D9E8 {
+public:
+    SceneTask1E3228(const sead::TaskFactoryArg& arg, const char* name_, uint32_t address3ds);   // 0x001E3228
+    // 0x001E316C: what the base's prepare does, but for the scene's own part, which the world's making calls (makeScene).
+    void prepare() override;
+    void enterScene() override;   // 0x001E3134: the engine's +0x20, the framework's +0x18B and the second display mode set
+    void calcScene() override;    // 0x001E30D0: the world's frame
+    void exitScene() override;    // 0x001E30E0: the world left, the render singleton's second pool and the effects let go
+    virtual void makeScene() {}   // +0x6C (0x001E3168): the scene's own prepare
+};
+
+// The 3D logo (0x198 bytes, made by 0x0025FCB4): a model with three states of its own. Its code is not ported.
+struct TitleLogo {
+    static constexpr uint32_t k3dsSize = 0x198;
+    enum State : int8_t { Sleep, Playing, Wait };
+
+    virtual ~TitleLogo() = default;
+    virtual void setUp(sead::LoadedResource* model) = 0;   // slot +0x5C
+    virtual void step() = 0;                               // slot +0x60
+
+    int8_t state = Sleep;   // +0x4C: its machine's
+    uint8_t m194 = 0;       // +0x194: set, the camera and the render singleton's +0x2C1B are held at 0
+    uint8_t m195 = 0;       // +0x195: set, the logo's flat part comes in
+};
+
+// The camera that shows the logo and then tours the room behind (0x98 bytes, made in the scene's constructor). What its
+// parts are for is in its own code (0x00122C78), which is not ported.
+struct FileSelectCamera {
+    static constexpr uint32_t k3dsSize = 0x98;
+    uint32_t m00 = 0;
+    uint32_t m04 = 0;          // +0x04: a handle's value (0x002E1BB4), and at +0x0A its halfword; +0x08 is left as it was
+    uint16_t m0A = 0;
+    uint32_t m0C[4] = {};
+    float m1C = 4.0f, m20 = 0.5f;
+    uint32_t m24[9] = {};
+    float m48[12] = {};
+    uint32_t m78[4] = {};
+    float m88 = 1.0f;
+    float m8C = 0.0f;          // +0x8C: how far it is
+    float m90 = 1.0f;          // +0x90: and how much further each step takes it: 1, or 15 to go by
+    uint8_t m94 = 1;           // +0x94: 1 and it stays where it is
+    uint8_t m95 = 0;
+};
+
+// The room behind (0xFC bytes, made by 0x0029C760): which place it is and when it changes. Only what the scene itself
+// reads is here; its code is not ported.
+struct FileSelectRoom : Object00709DF8Part138 {
+    static constexpr uint32_t k3dsSize = 0xFC;
+    StateMgr<FileSelectRoom> state;   // +0x04: seven states
+    uint8_t mE8 = 0;                  // +0xE8: set, the camera goes fifteen times as fast
+};
+
+// The seven screens (0x30 bytes, vtable 0x006DD908), a singleton at 0x007142B0. The screens' layouts are named in
+// docs/title-scene.md; each is made and put in the interface's list of nodes.
+class FileSelectScreens {
+public:
+    static constexpr uint32_t k3dsSize = 0x30;
+    static FileSelectScreens* sInstance;                                     // 0x007142B0
+    static sead::SingletonDisposer<FileSelectScreens>* sSingletonDisposer_;   // 0x007142B4
+    static FileSelectScreens* createInstance(sead::Heap* heap);              // 0x002DFB9C
+    static void deleteSingleton_();   // 0x002DFC88, not ported
+
+    FileSelectScreens(sead::Heap* heap, uint32_t address3ds) : singletonDisposer(heap, address3ds + 4) {}
+
+    // 0x002DFDA8: the archive Lyt_Menu loaded, the seven made, the title's two told to come in.
+    void makeScreens();
+    void showLogo();        // 0x002DFB68: the logo's flat part told to come in
+    bool logoShown() const; // 0x0054743C: it is in place and about to flash
+    // 0x002DFEC0: the title in place, however far it was: its lines started, the logo's flat part shown at once.
+    void showTitle();
+    void leaveTitle();      // 0x002DFC2C: the title told to go
+    void dropFileSelect();  // 0x002DFD00: the file select's four gone at once
+
+    sead::SingletonDisposer<FileSelectScreens> singletonDisposer;   // +0x04 (vtable 0x006EF770)
+    UiNode6F4070* title = nullptr;      // +0x14: Mn_TitleT
+    TitleLogoNode* logo = nullptr;      // +0x18: Mn_TitleLogoT (left as the heap had it)
+    UiNode4B9A10* file = nullptr;       // +0x1C: Mn_FileSelectT
+    UiNode4B9A10* guide = nullptr;      // +0x20: Mn_KeyBoardGuideT
+    UiNode4B9A10* files = nullptr;      // +0x24: Mn_FileSelectB
+    UiNode4B9A10* frame = nullptr;      // +0x28: Cm_SelectFrame
+    UiNode6F400C* backdrop = nullptr;   // +0x2C: Mn_TitleB
+};
+
+// "TaskFileSelect" (vtable 0x006DAA14, 0x158 bytes). Its +0xE0, +0x138 and +0x13C are the base Object00709DF8Part14's,
+// as the world reads them through its current scene; the base's own +0xF4 is another scene's and stays null here.
+class TaskFileSelect : public SceneTask1E3228, public Object00709DF8Part14 {
+public:
+    static constexpr uint32_t k3dsSize = 0x158;
+    enum State : int8_t { Standby, TriForce, Wait, LogoFadeOut, FileSelect, kStates };
+    // What goes on from the title: A, B, X, Y and Start, or a touch.
+    static constexpr uint32_t kButtons = 0x81B;
+
+    TaskFileSelect(const sead::TaskFactoryArg& arg, uint32_t address3ds);   // 0x0029D43C
+    ~TaskFileSelect() override = default;   // 0x0029D990: the listener let go of, then the task
+
+    // 0x0029D1F4: the StreetPass object and the screens made, the save's last used file made the current one, the room
+    // behind told its place (a file never played shows Link's house), the 3D logo and its camera's animation loaded.
+    void makeScene() override;
+    void enterScene() override;   // 0x0029B930, not ported
+    // 0x0029B698: a button or a touch taken when no fade is on, the logo's step, the state's, the camera's and the room's
+    // (from TriForce on), then the world's frame.
+    void calcScene() override;
+    void exitScene() override;    // 0x0029B8D0
+
+    // The states' handlers (the table at 0x006A4978; none has an exit). Standby is entered and Wait runs with nothing to
+    // do (0x0029D0DC, 0x0029D438).
+    void enterStandby() {}
+    void executeStandby();       // 0x0029B99C: on once the screen is not covered
+    void enterTriForce();        // 0x0029D104: the logo's opening and the title's music
+    // 0x0029CC38: the logo's flat part told to come in when the logo says so; on when it is in place.
+    void executeTriForce();
+    void enterWait();            // 0x0029CBF8: the title in place
+    void executeWait() {}
+    void enterLogoFadeOut();     // 0x0029D1C0: the logo and the title told to go
+    void executeLogoFadeOut();   // 0x0029D0E0: on once the logo sleeps
+    void enterFileSelect();      // 0x0029D1B4
+    void executeFileSelect();    // 0x0029CC88, not ported
+
+    // 0x0029D164, told as an event starts or ends: +0x144 cleared once the room's place is reached or the file is chosen.
+    void eventChanged(Object0070B728Part44* event);
+
+    FileSelectRoom* room() const { return static_cast<FileSelectRoom*>(m138); }
+
+    // Its place in the object at 0x0070B728's list, with its delegate inside (vtables 0x006F54BC and 0x006F7B0C).
+    struct Listener : sead::DelegateEvent<Object0070B728Part44*>::Slot {
+        Listener(uint32_t address3ds, TaskFileSelect* task)
+            : Slot(address3ds, &delegate), delegate(task, &TaskFileSelect::eventChanged) {}
+        sead::Delegate1<TaskFileSelect, Object0070B728Part44*> delegate;   // +0x24
+    };
+
+    StateMgr<TaskFileSelect> state;                 // +0xBC
+    TitleLogo* logo = nullptr;                      // +0xEC
+    uint8_t step = 0;                               // +0xF0: the state FileSelect's
+    FileSelectCamera* camera = nullptr;             // +0xF4
+    sead::LoadedResource* cameraFile = nullptr;     // +0xF8: "Environment/TitleCamera.bch"
+    Listener listener;                              // +0xFC
+    uint8_t m140 = 1, m141 = 0;                     // +0x140
+    uint16_t m142 = 0;                              // +0x142
+    uint8_t m144 = 0, m145 = 0;                     // +0x144
+    uint8_t m150 = 5;                               // +0x150
+};
+
+// The functions this scene calls that have no port. Each is called through a pointer that stops the program at the
+// function's address; the tests put their own answers in their place, so that the code after each call runs.
+struct FileSelectParts {
+    // The world's, for any scene with it in: the counters' object cleared, the world's object made (its instance is
+    // 0x00709DF8), the world made (which keeps the scene at +0x14 and calls its makeScene), its frame, and it left.
+    void (*clearObject70A500)(Object70A500* object);                                              // 0x004C8C3C
+    void (*makeWorldObject)(sead::Heap* heap);                                                    // 0x004EEFA0
+    void (*makeWorld)(Object00709DF8* world, sead::TaskMgr* mgr, SceneTask1E3228* scene);         // 0x004EE6C8
+    void (*stepWorld)(Object00709DF8* world);                                                     // 0x004EFB10
+    void (*leaveWorld)(Object00709DF8* world);                                                    // 0x004EFCA0
+    void (*leaveEffects)(effect::EffectHolder* effects);                                          // 0x002E4324
+    void (*leaveObject70A500)(Object70A500* object);                                              // 0x004C90A4
+    bool (*roomReached)(Object00709DF8* world, const Room& room, int32_t twelve, int32_t zero);   // 0x004EF418
+    // The 3D logo's: made in its block, sent on (`now`: straight to its last picture), its machine's change of state.
+    TitleLogo* (*makeLogo)(void* block);                           // 0x0025FCB4
+    void (*finishLogo)(TitleLogo* logo, bool now);                 // 0x0025F9FC
+    void (*changeLogo)(TitleLogo* logo, int8_t next);              // 0x006600C4
+    // The room behind's and its camera's.
+    FileSelectRoom* (*makeRoom)(void* block, TaskFileSelect* task);   // 0x0029C760
+    void (*setRoom)(FileSelectRoom* room, const Room& place);         // 0x0029C430
+    void (*enterScene)(TaskFileSelect* task);                         // 0x0029B930
+    void (*stepCamera)(FileSelectCamera* camera);                     // 0x00122C78
+    void (*leaveCamera)(FileSelectCamera* camera);                    // 0x00122E08
+    // The file select itself, and the way on to the main game.
+    void (*fileSelect)(TaskFileSelect* task);                         // 0x0029CC88
+    // The seven screens' constructors, in the order they are made.
+    UiNode4B9A10* (*makeFiles)(void* block);        // 0x0045BB5C
+    UiNode4B9A10* (*makeFrame)(void* block);        // 0x0045020C
+    UiNode6F400C* (*makeBackdrop)(void* block);     // 0x00486EE8
+    UiNode4B9A10* (*makeFile)(void* block);         // 0x0045E644
+    UiNode6F4070* (*makeTitle)(void* block);        // 0x00487038
+    TitleLogoNode* (*makeLogoNode)(void* block);    // 0x00489264
+    UiNode4B9A10* (*makeGuide)(void* block);        // 0x00475CC4
+};
+extern FileSelectParts gFileSelectParts;
+
+}  // namespace albw
+
+#endif

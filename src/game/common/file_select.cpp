@@ -1,0 +1,393 @@
+// The title screen and the file select's own scene (file_select.h), decompiled by hand.
+#include "game/common/file_select.h"
+
+#include <new>
+
+#include "game/app/engine_singleton.h"
+#include "game/app/game_input.h"
+#include "game/app/main_singletons.h"
+#include "game/app/resource_root.h"
+#include "game/app/save_data.h"
+#include "game/app/streetpass.h"
+#include "game/common/fader_set.h"
+#include "game/common/layout_holder.h"
+#include "game/common/not_ported.h"
+#include "game/common/object_0070a500.h"
+#include "game/common/object_0070b800.h"
+#include "game/common/object_0070b898.h"
+#include "game/effect/effect_holder.h"
+#include "game/graphics/render_mgr.h"
+#include "game/graphics/render_singleton.h"
+#include "game/sead/heap.h"
+#include "game/sead/safe_string.h"
+#include "game/sound/sound_system.h"
+#include "platform/ctr/le_bytes.h"
+
+namespace albw {
+
+using display::RenderMgr;
+using display::RenderSingleton;
+using sound::SoundSystem;
+
+FileSelectParts gFileSelectParts = {
+    [](Object70A500*) { notPorted(0x004C8C3C); },
+    [](sead::Heap*) { notPorted(0x004EEFA0); },
+    [](Object00709DF8*, sead::TaskMgr*, SceneTask1E3228*) { notPorted(0x004EE6C8); },
+    [](Object00709DF8*) { notPorted(0x004EFB10); },
+    [](Object00709DF8*) { notPorted(0x004EFCA0); },
+    [](effect::EffectHolder*) { notPorted(0x002E4324); },
+    [](Object70A500*) { notPorted(0x004C90A4); },
+    [](Object00709DF8*, const Room&, int32_t, int32_t) -> bool { notPorted(0x004EF418); },
+    [](void*) -> TitleLogo* { notPorted(0x0025FCB4); },
+    [](TitleLogo*, bool) { notPorted(0x0025F9FC); },
+    [](TitleLogo*, int8_t) { notPorted(0x006600C4); },
+    [](void*, TaskFileSelect*) -> FileSelectRoom* { notPorted(0x0029C760); },
+    [](FileSelectRoom*, const Room&) { notPorted(0x0029C430); },
+    [](TaskFileSelect*) { notPorted(0x0029B930); },
+    [](FileSelectCamera*) { notPorted(0x00122C78); },
+    [](FileSelectCamera*) { notPorted(0x00122E08); },
+    [](TaskFileSelect*) { notPorted(0x0029CC88); },
+    [](void*) -> UiNode4B9A10* { notPorted(0x0045BB5C); },
+    [](void*) -> UiNode4B9A10* { notPorted(0x0045020C); },
+    [](void*) -> UiNode6F400C* { notPorted(0x00486EE8); },
+    [](void*) -> UiNode4B9A10* { notPorted(0x0045E644); },
+    [](void*) -> UiNode6F4070* { notPorted(0x00487038); },
+    [](void*) -> TitleLogoNode* { notPorted(0x00489264); },
+    [](void*) -> UiNode4B9A10* { notPorted(0x00475CC4); },
+};
+
+namespace {
+
+// What a function reads or writes through a pointer, which the start or the scene's prepare has set by then. FIX (A): null
+// where the original goes through null, `at`.
+template <class T>
+T& there(T* p, uint32_t at) {
+    if (!p)
+        originalFaults(at, "something the scene needs is not made: it is reached through null");
+    return *p;
+}
+
+FileSelectScreens& screens(uint32_t at) { return there(FileSelectScreens::sInstance, at); }
+
+// The render singleton's +0x2C18 to +0x2C1F.
+uint8_t& renderByte(uint32_t i, uint32_t at) { return there(RenderSingleton::sInstance, at).m2C18[i]; }
+
+}  // namespace
+
+// 0x001E3228
+SceneTask1E3228::SceneTask1E3228(const sead::TaskFactoryArg& arg, const char* name_, uint32_t address3ds)
+    : SceneTask25D9E8(arg, name_, address3ds) {
+    there(EngineSingleton::sInstance, 0x001E3248).m25 = 0;
+    there(Singleton00712588::sInstance, 0x002DF3E8).setM16();
+}
+
+// 0x001E316C
+void SceneTask1E3228::prepare() {
+    there(Singleton00712588::sInstance, 0x002DF3E8).setM16();
+    there(ResourceRoot::sInstance, 0x001E0F10).openScene();
+    sead::TaskRender::startScene();                         // 0x0014B188 reads nothing of the task it is given
+    effect::EffectHolder::start(effect::EffectHolder::sInstance);   // 0x002E32DC
+    gFileSelectParts.clearObject70A500(Object70A500::sInstance);
+    gFileSelectParts.makeWorldObject(nullptr);
+    gFileSelectParts.makeWorld(Object00709DF8::sInstance, taskMgr, this);
+}
+
+// 0x001E3134
+void SceneTask1E3228::enterScene() {
+    EngineSingleton& engine = there(EngineSingleton::sInstance, 0x0014A70C);
+    engine.setM20(1);
+    engine.setM18B(1);
+    engine.setSecondDisplayMode(1);
+}
+
+// 0x001E30D0
+void SceneTask1E3228::calcScene() { gFileSelectParts.stepWorld(Object00709DF8::sInstance); }
+
+// 0x001E30E0
+void SceneTask1E3228::exitScene() {
+    gFileSelectParts.leaveWorld(Object00709DF8::sInstance);
+    there(RenderSingleton::sInstance, 0x001E3104).poolB.array.ptrNum = 0;
+    gFileSelectParts.leaveEffects(effect::EffectHolder::sInstance);
+    gFileSelectParts.leaveObject70A500(Object70A500::sInstance);
+}
+
+FileSelectScreens* FileSelectScreens::sInstance = nullptr;
+sead::SingletonDisposer<FileSelectScreens>* FileSelectScreens::sSingletonDisposer_ = nullptr;
+
+// 0x002DFB9C
+FileSelectScreens* FileSelectScreens::createInstance(sead::Heap* heap) {
+    if (sInstance)
+        return sInstance;
+    void* const block = sead::allocFromHeap(k3dsSize, heap, 4, sizeof(FileSelectScreens));   // 0x0010CEE0
+    if (!block)   // FIX (A)
+        originalFaults(0x0010DA88, "no room for the holder of the seven screens: its disposer made through null");
+    auto* const made = new (block) FileSelectScreens(heap, sead::Heap::address3ds(block));
+    sSingletonDisposer_ = &made->singletonDisposer;
+    sInstance = made;
+    return made;
+}
+
+void FileSelectScreens::deleteSingleton_() { notPorted(0x002DFC88); }
+
+namespace {
+// A screen made in its block of the current heap (none when there is no room), kept, and put in the interface's list.
+template <class Node>
+void makeScreen(Node*& screen, uint32_t size, Node* (*make)(void* block), uint32_t order) {
+    void* const block = sead::allocFromCurrentHeap(size, sizeof(Node));   // 0x0010BAB4
+    screen = block ? make(block) : nullptr;
+    registerNode(screen, order);   // 0x004B9958
+}
+}  // namespace
+
+// 0x002DFDA8
+void FileSelectScreens::makeScreens() {
+    constexpr int32_t kMenuArchive = 0xA;   // Lyt_Menu
+    there(Object70B898::sInstance, 0x00503CC4).loadArchive(kMenuArchive, nullptr);
+    const FileSelectParts& p = gFileSelectParts;
+    makeScreen(files, 0x238, p.makeFiles, 4);
+    makeScreen(frame, 0x80, p.makeFrame, 4);
+    makeScreen(backdrop, 0x8C, p.makeBackdrop, 4);
+    makeScreen(file, 0x16C, p.makeFile, 2);
+    makeScreen(title, 0x8C, p.makeTitle, 2);
+    makeScreen(logo, 0x88, p.makeLogoNode, 2);
+    makeScreen(guide, 0x7C, p.makeGuide, 2);
+    backdrop->next = UiNode::kIn;
+    title->next = UiNode::kIn;
+}
+
+// 0x002DFB68
+void FileSelectScreens::showLogo() { logo->next = UiNode::kIn; }
+
+// 0x0054743C
+bool FileSelectScreens::logoShown() const { return logo->stage == 2; }
+
+// 0x002DFEC0
+void FileSelectScreens::showTitle() {
+    title->m80.play(1.0f);
+    backdrop->m74.play(1.0f);
+    backdrop->m80.play(1.0f);
+    logo->next = UiNode::kShown;
+    if (logo->stage == 0) {
+        logo->stage = 1;
+        logo->shown();   // slot +0x28
+    }
+}
+
+// 0x002DFC2C
+void FileSelectScreens::leaveTitle() {
+    if (title->state == UiNode::kIn || (title->state == UiNode::kShown && title->next == UiNode::kShown))
+        title->leave();   // 0x0012C718
+    backdrop->m74.mode = LayoutPlay::Backward;
+    backdrop->m74.play(1.0f);
+    backdrop->m80.stop();
+}
+
+// 0x002DFD00
+void FileSelectScreens::dropFileSelect() {
+    for (UiNode4B9A10* const n : {file, files, frame, guide})
+        if (n->state != UiNode::kHidden || n->next != UiNode::kHidden) {
+            n->dismiss();   // 0x0012C790
+            n->finish();    // 0x001B6B38
+        }
+}
+
+namespace {
+
+struct Row {
+    const char* name;
+    StateMgr<TaskFileSelect>::Func enter, execute;
+};
+// The texts at 0x0029D820 to 0x0029D978, as they are spelled there, and the table at 0x006A4978.
+const Row kRows[TaskFileSelect::kStates] = {
+    {"cState_Stanby", &TaskFileSelect::enterStandby, &TaskFileSelect::executeStandby},
+    {"cState_TriForce", &TaskFileSelect::enterTriForce, &TaskFileSelect::executeTriForce},
+    {"cState_Wait", &TaskFileSelect::enterWait, &TaskFileSelect::executeWait},
+    {"cState_LogoFadeOut", &TaskFileSelect::enterLogoFadeOut, &TaskFileSelect::executeLogoFadeOut},
+    {"cState_FileSelect", &TaskFileSelect::enterFileSelect, &TaskFileSelect::executeFileSelect},
+};
+
+// The place shown behind the title for a file never played, and until the saves are read.
+Room newFileRoom() {
+    Room r;
+    r.kind = 0;
+    r.number = 0x11;
+    r.m08 = 0;
+    r.m0A = 1;
+    return r;
+}
+
+// "Environment/<name>.bch" from the "World" archive, from whichever boot record has it.
+sead::LoadedResource* loadModel(const char* path) {
+    RenderMgr::LoadArg arg = RenderMgr::loadArg(sead::SafeString(path));   // inlined
+    arg.arg.b35 = 0xFF;
+    arg.arg.b37 = 1;
+    arg.arg.b38 = 1;
+    arg.m4C = 0;
+    return RenderMgr::load(RenderMgr::sInstance, arg);   // 0x00504D48
+}
+
+}  // namespace
+
+// 0x0029D43C; the name's text is at 0x0029D7E4.
+TaskFileSelect::TaskFileSelect(const sead::TaskFactoryArg& arg, uint32_t address3ds)
+    : SceneTask1E3228(arg, "TaskFileSelect", address3ds), listener(address3ds + 0xFC, this) {
+    roomE0 = newFileRoom();
+    void* const cameraBlock = sead::allocFromCurrentHeap(FileSelectCamera::k3dsSize, sizeof(FileSelectCamera));
+    camera = cameraBlock ? new (cameraBlock) FileSelectCamera() : nullptr;
+    void* const roomBlock = sead::allocFromCurrentHeap(FileSelectRoom::k3dsSize, sizeof(FileSelectRoom));
+    m138 = roomBlock ? gFileSelectParts.makeRoom(roomBlock, this) : nullptr;
+    EngineSingleton& engine = *EngineSingleton::sInstance;
+    engine.m25 = 2;
+    Singleton00712588::sInstance->setM16();
+    state.owner = this;
+    state.allocTables(kStates, nullptr, nullptr, 0x0029D660, 0x0029D69C);   // 0x0010BA78
+    state.allocNames(kStates);   // 0x0010CEE0 with the array's cookie, 0x0010BDF0 for each
+    for (int32_t i = 0; i < kStates; ++i) {
+        state.setStateName(i, sead::SafeString(kRows[i].name), 0x0010BEE4);   // 0x0010BEC4
+        state.enter[i] = kRows[i].enter;
+        state.execute[i] = kRows[i].execute;
+        state.exit[i] = nullptr;
+    }
+    state.changeState(Standby);   // 0x00661C18
+    there(SaveData::sInstance, 0x004C36E0).open(engine.save);
+}
+
+// 0x0029D1F4
+void TaskFileSelect::makeScene() {
+    if (!StreetPass::sInstance)
+        StreetPass::createInstance(nullptr);
+    FileSelectScreens::createInstance(nullptr);
+    FileSelectScreens::sInstance->makeScreens();
+
+    SaveData& save = there(SaveData::sInstance, 0x0029D234);
+    const uint32_t lastFile = albw_ctr::le32(save.files.common + 4);
+    save.setCurrent(lastFile);
+    save.giveCurrent();
+    slot13C = lastFile;
+    const SaveSlot& file = *save.current;
+    if (file.isNew()) {
+        roomE0 = newFileRoom();
+    } else {
+        roomE0.kind = int8_t(file.head[0]);
+        roomE0.number = int32_t(albw_ctr::le32(file.head + 4));
+        roomE0.m08 = int16_t(albw_ctr::le16(file.head + 8));
+        roomE0.m0A = int32_t(albw_ctr::le32(file.head + 8)) < 0 ? 0 : 1;
+    }
+    gFileSelectParts.setRoom(room(), roomE0);
+
+    sead::LoadedResource* const model = loadModel("Environment/TitleLogo.bch");
+    void* const block = sead::allocFromCurrentHeap(TitleLogo::k3dsSize, sizeof(TitleLogo));   // 0x0010BAB4
+    logo = block ? gFileSelectParts.makeLogo(block) : nullptr;
+    there(logo, 0x0029D350).setUp(model);
+    cameraFile = loadModel("Environment/TitleCamera.bch");
+}
+
+void TaskFileSelect::enterScene() { gFileSelectParts.enterScene(this); }
+
+// 0x0029B698
+void TaskFileSelect::calcScene() {
+    if (!FaderSet::busy(FaderSet::sInstance)) {
+        const sead::ControllerBase& pad = there(GameInput::sInstance, 0x0029B6C8).wrapper(3)->base;
+        constexpr uint32_t kTouched = 2;
+        if ((pad.padTrig & kButtons) != 0 || (pad.pointerFlag & kTouched) != 0) {
+            if (state.current < Wait) {
+                gFileSelectParts.finishLogo(logo, true);
+                state.changeState(Wait);
+            } else if (state.current == Wait) {
+                SoundSystem::startChecked(SoundSystem::sInstance, sead::SafeString("SE_S_START_FILE_SELECT"), nullptr);
+                state.changeState(LogoFadeOut);
+            }
+        }
+    }
+    there(logo, 0x0029B74C).step();
+    state.executeState(0x0029B790);
+    if (state.current >= TriForce) {
+        FileSelectRoom& behind = there(room(), 0x0029B7D4);
+        there(camera, 0x0029B7E4).m90 = behind.mE8 != 0 ? 15.0f : 1.0f;
+        gFileSelectParts.stepCamera(camera);
+        behind.state.executeState(0x0029B82C);
+    }
+    if (logo->m194 != 0) {
+        there(camera, 0x0029B870).m94 = 0;
+        renderByte(3, 0x0029B884) = 0;
+    }
+    SceneTask1E3228::calcScene();
+}
+
+// 0x0029B8D0
+void TaskFileSelect::exitScene() {
+    gFileSelectParts.leaveCamera(camera);
+    renderByte(7, 0x0029B8F0) &= uint8_t(~1u);
+    there(Object70B800::sInstance, 0x0012E61C).dropCapture(true);
+    screens(0x002DFD08).dropFileSelect();
+    SceneTask1E3228::exitScene();
+}
+
+// 0x0029B99C
+void TaskFileSelect::executeStandby() {
+    if (!FaderSet::covered(FaderSet::sInstance))
+        state.changeState(TriForce);
+}
+
+// 0x0029D104. FIX (A): with no sound system the original plays the music on null.
+void TaskFileSelect::enterTriForce() {
+    if (logo->state == TitleLogo::Sleep)
+        gFileSelectParts.changeLogo(logo, TitleLogo::Playing);
+    constexpr int32_t kFrames = 60;
+    there(SoundSystem::sInstance, 0x00259364).playMusicFor(sead::SafeString("BGM_TITLE"), kFrames);   // the name at 0x00712944
+}
+
+// 0x0029CC38
+void TaskFileSelect::executeTriForce() {
+    if (logo->m195 != 0)
+        screens(0x002DFB68).showLogo();
+    if (!screens(0x0054743C).logoShown())
+        return;
+    gFileSelectParts.finishLogo(logo, false);
+    state.changeState(Wait);
+}
+
+// 0x0029CBF8
+void TaskFileSelect::enterWait() {
+    screens(0x002DFED0).showTitle();
+    there(camera, 0x0029CC14).m94 = 0;
+    renderByte(3, 0x0029CC28) = 0;
+}
+
+// 0x0029D1C0
+void TaskFileSelect::enterLogoFadeOut() {
+    constexpr int8_t kLeaving = 3;
+    if (logo->state == TitleLogo::Wait)
+        gFileSelectParts.changeLogo(logo, kLeaving);
+    screens(0x002DFC34).leaveTitle();
+}
+
+// 0x0029D0E0
+void TaskFileSelect::executeLogoFadeOut() {
+    if (logo->state == TitleLogo::Sleep)
+        state.changeState(FileSelect);
+}
+
+void TaskFileSelect::enterFileSelect() { step = 0; }   // 0x0029D1B4
+void TaskFileSelect::executeFileSelect() { gFileSelectParts.fileSelect(this); }
+
+// 0x0029D164
+void TaskFileSelect::eventChanged(Object0070B728Part44*) {
+    if (step < 4) {
+        if (m144 == 0)
+            return;
+        if (!gFileSelectParts.roomReached(Object00709DF8::sInstance, roomE0, 0xC, 0))
+            return;
+    }
+    m144 = 0;
+}
+
+// 0x00688340
+void* createTask00688340(void* arg) {
+    const auto* a = static_cast<const sead::TaskFactoryArg*>(arg);
+    void* block = sead::allocFromHeap(TaskFileSelect::k3dsSize, a->make->heapForIndex(), 4,
+                                      sizeof(TaskFileSelect));   // 0x0010CF28
+    return block ? new (block) TaskFileSelect(*a, sead::Heap::address3ds(block)) : nullptr;
+}
+
+}  // namespace albw

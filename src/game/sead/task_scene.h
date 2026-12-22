@@ -37,7 +37,8 @@ public:
 
     // The slots the task manager calls, shared by the tasks made on this base (the vtables of ControllerMgr,
     // 0x006F5360, and AudioTask, 0x006F7A30, hold the same functions at +0x10 to +0x18, +0x3C to +0x50).
-    void pauseCalc(bool pause) override;   // +0x10: 0x0048D01C, the node's pause flag cleared; pausing not ported
+    void pauseCalc(bool pause) override;   // +0x10: 0x0048D01C, the node's pause flag: 1 when `pause`
+    void pauseTree(bool pause) override;   // +0x18: 0x00109630, 3 when `pause`: the nodes under it too
     void pauseDraw(bool) override {}       // +0x14: 0x0048D084, bx lr
     // +0x3C: 0x0048CF74, under the method tree manager's lock: the node under the parent task's node 1 (its slot
     // +0x50) when +0x61 is set and there is a parent; else in the manager's tree 1 (+0x61 set) or 0 (its slot +0x10).
@@ -45,7 +46,7 @@ public:
     void attachDraw() override {}          // +0x40: 0x0048D000, bx lr
     void detachCalc() override;            // +0x44: 0x00490C30. Not ported: stops the program.
     void detachDraw() override {}          // +0x48: 0x0048D004, bx lr
-    MethodTreeNode* getMethodTreeNode(int32_t which) override;   // +0x50: 0x0048D008. Not ported: stops the program.
+    MethodTreeNode* getMethodTreeNode(int32_t which) override;   // +0x50: 0x0048D008, its node for 0 and 1, else none
 };
 
 // The audio part of the game's start (vtable 0x006F7A30, 0xC4 bytes, "AudioTask"). Its instance is kept at 0x00714E58.

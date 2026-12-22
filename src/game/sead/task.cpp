@@ -208,7 +208,6 @@ bool TaskClassId::isEqual(const TaskClassId& other) const {
 }
 
 void Task::pauseTree(bool) { albw::notPorted(0x0048D8CC); }
-void TaskBase::pauseTree(bool) { albw::notPorted(0x00109630); }
 
 // 0x0048E0B0
 void Task::pauseCalc(bool pause) { prepareNode.setPauseFlag(pause ? 1 : 0); }
@@ -257,6 +256,7 @@ void TaskBase::attach() {
 
 void TaskBase::pauseCalc(bool) { pureVirtual("+0x10"); }
 void TaskBase::pauseDraw(bool) { pureVirtual("+0x14"); }
+void TaskBase::pauseTree(bool) { pureVirtual("+0x18"); }
 void TaskBase::prepare() {}   // 0x0049FA74
 void TaskBase::enter() {}     // 0x0049FA6C
 void TaskBase::exit() {}      // 0x0049FA68

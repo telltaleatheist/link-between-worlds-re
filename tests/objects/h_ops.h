@@ -15,6 +15,7 @@
 #include "block_image.h"
 #include "e_image.h"
 #include "e_ops.h"
+#include "game/common/file_select.h"
 #include "game/common/fader_set.h"
 #include "game/common/fader_tasks.h"
 #include "game/common/object_0070a500.h"
@@ -270,6 +271,8 @@ inline uint32_t handlerAt(albw::StateMgr<albw::TaskFileFormatCheck>::Func f) {
     std::fprintf(stderr, "h_ops: a handler of the first scene with no address\n");
     std::exit(2);
 }
+
+uint32_t handlerAt(albw::StateMgr<albw::TaskFileSelect>::Func f);   // title_ops.h
 
 // A state machine with its names and tables, no exit handler in it.
 template <class T>

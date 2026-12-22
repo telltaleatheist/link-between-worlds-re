@@ -78,10 +78,11 @@ public:
 // 0x00688458, its factory.
 void* createTaskFileFormatCheck(void* arg);
 
-// The factories the engine tells scenes apart by (0x0014AA1C). None is ported: each stops the program.
+// The factories the engine tells scenes apart by (0x0014AA1C). The first, the main game's, and the last two are not
+// ported: each stops the program.
 void* createTask00688254(void* arg);
+void* createTask00688340(void* arg);   // the scene after the first, "TaskFileSelect" (file_select.h)
 void* createTask00688308(void* arg);
-void* createTask00688340(void* arg);   // the scene after the first
 void* createTask00688378(void* arg);
 
 }  // namespace albw

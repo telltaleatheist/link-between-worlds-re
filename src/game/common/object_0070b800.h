@@ -205,6 +205,7 @@ struct LayoutPlay {
     void holdAtStart();       // 0x002313DC
     void holdAtEnd();         // 0x00231524
     void stop();              // 0x00231448
+    void finish();            // 0x00231340: at its last frame at once (at its first, when it is played backward)
     bool ended() const;       // 0x00532BA0: not looping and at its last frame (its first, played backward); true with none
     bool playing() const;     // 0x00532C78
 
@@ -224,6 +225,9 @@ struct UiNode1B6E04 : UiNode232540 {
     void startOut() override;     // 0x001B6D40
     bool outEnded() override;     // 0x001B6CE4
     void hide() override;         // 0x001B6DE0
+    // 0x001B6B38: gone at once, for a node told to leave: its way out or back begun if it is not on it, that animation at
+    // its end, hidden. False, and nothing done, for one that was not told to.
+    bool finish();
 
     LayoutPlay in;                            // +0x20
     LayoutPlay out;                           // +0x2C
@@ -359,6 +363,9 @@ public:
     // 0x0012ED04: `node` put last in the list at +0xE10 when there is room, then the list sorted by each node's +0x0F,
     // highest first (0x0048C258 with 0x0060B5C4).
     void addNode(UiNode* node);
+    // 0x0012E60C: the capture gone at once when it is shown and to stay so (UiNode1B6E04::finish); with `step`, what is
+    // still to be seen of it stepped four times.
+    void dropCapture(bool step);
 
     // 0x0012DCF4, the interface's part of a drawing of the top screen: the nodes shown there (bit 3 of +0x68) in the list's
     // order. The right eye's picture gets the same, by the left eye's matrix.

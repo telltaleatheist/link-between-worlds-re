@@ -344,6 +344,17 @@ void LayoutPlay::holdAtEnd() {
     transformOf(a, 0x0023158C).frame = a.frames;
 }
 
+// 0x00231340
+void LayoutPlay::finish() {
+    if (!layout || index < 0)
+        return;
+    const bool back = mode == Backward;
+    LayoutAnim& a = layout->at(index, back ? 0x002313B0 : 0x00231388);
+    const float frame = back ? 0.0f : a.frames;
+    a.frame = frame;
+    transformOf(a, back ? 0x002313B8 : 0x00231394).frame = frame;
+}
+
 // 0x00231448
 void LayoutPlay::stop() {
     if (layout && index >= 0)
@@ -491,6 +502,25 @@ void UiNode1B6E04::startBack() {
 
 // 0x001B6D40
 void UiNode1B6E04::startOut() { out.play(1.0f); }
+
+// 0x001B6B38
+bool UiNode1B6E04::finish() {
+    if (next == kOut) {
+        if (state != kOut)
+            startOut();   // slot +0x2C
+        out.finish();
+    } else if (next == kBack) {
+        if (state != kBack)
+            startBack();   // slot +0x1C
+        in.finish();
+    } else {
+        return false;
+    }
+    hide();   // slot +0x34
+    next = kHidden;
+    state = kHidden;
+    return true;
+}
 
 // 0x001B6DE0: the animations stopped twice.
 void UiNode1B6E04::hide() {

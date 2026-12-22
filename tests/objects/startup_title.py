@@ -1,0 +1,484 @@
+"""The title and file select's own scene (docs/title-scene.md, "The scene itself"), with the functions it calls that have no port
+answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; numbers are hex.
+
+  clear              the save data's 32 entries cleared
+  on                 from now on those functions (file_select.h's FileSelectParts) are answered: each call is noted with its
+                     arguments. The seven screens they make are nodes of the interface's with nothing of their own, whose
+                     animations are, in the order they are made, those of the first holder 'ranim hold' made, and whose
+                     holder is the second; the 3D logo's two slots, and the room's one state, are noted too
+  pass v             a StreetPass manager that notes what it is given (1), or none (0)
+  make               the task by its factory (0x00688340) in the task's heap: its block, tables, names and camera
+  slot s [v]         its slot at vtable offset s, with the argument v; after 10 and 18 its node's pause flag; 28 and 6c: the
+                     holder of the screens too
+  middle             the enter and the empty +0x6C of the class it is made from (0x001E3134, 0x001E3168)
+  to i / exec i      its machine to state i (0x00661C18); its state i's frame handler
+  change a b how     the same from state a to b on a machine made up: with an n, b has no enter handler; with an x, a has an
+                     exit handler, noted with its argument; with an l, a logger is set
+  event              its listener put in an event that is then told, and taken out
+  gone v             the task destroyed (0x0029D990), its listener in an event (1), only said to be in one (2) or not: the event's count before and after
+  give / set i       the save data's 0x004C3DF4; 0x004C38B0 with i
+  hand               0x004C3A70 alone
+  screens            the seven screens made again in the holder (0x002DFDA8)
+  drop v             0x0012E60C with v
+  finish n s x       0x001B6B38 on screen n, its state s and next x
+  end m i h          0x00231340 on a play of mode m and index i in holder h - 1 (0: none)
+  order              0x0051C84C with the current slot's +0x360
+  frames n           the interface's nodes stepped n times (0x0012E878)
+  attach             nodes of the method tree put under others (0x00490A18; ATTACHED), the last a tree of them under one
+                     with another lock: each one's links, lock and flag
+  put what v...      a word of the game's or of a stand-in: see _put
+
+Each answers with the calls noted, then the state of the engine, the task, its camera, logo and room, the render singleton's
+bytes, the save data and what a save is handed out to, the screens and their holders' animations; at a stop, the same.
+"""
+import struct
+import zlib
+
+import arm_original
+import block_compare
+import startup_scene
+
+OPS = ('rtitle',)
+AT = arm_original.HEAP + 0x1E8000   # clear of the other modules' areas
+SIZE = 0x3000
+WORLD, CODE, LOGO_VT, ROOM_TABLE, CLASS, PASS, PASS_VT, EVENT, PLAY = (
+    AT, AT + 0x100, AT + 0x200, AT + 0x280, AT + 0x2C0, AT + 0x300, AT + 0x320, AT + 0x340, AT + 0x380)
+LIVE, PART, ORDER, OTHER, PLAYING = AT + 0x400, AT + 0x500, AT + 0x600, AT + 0xA00, AT + 0xE00
+KINDS, KIND = arm_original.HEAP + 0x1D8000, 0x16C   # the object at 0x0070C8E0: 0x40 kinds from +0x44
+LOGO_SETUP, LOGO_STEP, ROOM_STEP, MADE_NODE, EXITED = (CODE + 0x10 * i for i in range(5))
+LOGGER = AT + 0x3C0   # 0x40 bytes: a logger with nothing to tell
+FACTORY, CHANGE, GONE, GIVE, SET, HAND, DROP = (0x00688340, 0x00661C18, 0x0029D990, 0x004C3DF4, 0x004C38B0, 0x004C3A70,
+                                                0x0012E60C)
+FINISH, END, REQUEST, MAKE_NODE, MIDDLE_ENTER, MIDDLE_SCENE = (0x001B6B38, 0x00231340, 0x0014AA1C, 0x004B9A10, 0x001E3134,
+                                                               0x001E3168)
+MAKE_SCREENS = 0x002DFDA8
+TAKE_ORDER, FRAME, NEW, MAKE_LOCK, MAKE_TREE_NODE, ATTACH_CHILD = (0x0051C84C, 0x0012E878, 0x0010BAB4, 0x0010B830, 0x001096AC,
+                                                                  0x00490A18)
+# 'attach': each node's lock (0, 1, or 2 none) and the node it is put under, in order: a tree of six put under another
+# lock's node; then two with no lock.
+ATTACHED = ((0, None), (0, 0), (0, 0), (0, 0), (0, 1), (0, 1), (0, 2), (1, None), (1, 7), (2, None), (2, 9))
+PLAY_FACTORY = 0x00688254
+ENGINE, SMALL, RENDER, SAVE, INPUT, UI, FADERS, HOLDER = (0x00712468, 0x00712588, 0x0070B960, 0x00711DE8, 0x007124F0,
+                                                          0x0070B800, 0x00712450, 0x007142B0)
+WORLD_PTR, EFFECTS, A500, STREET = 0x00709DF8, 0x0070A518, 0x0070A500, 0x00709EC0
+LIVE_PTR, PART_PTR, ORDER_PTR, OTHER_PTR, PLAYING_PTR, KINDS_PTR = (0x0070B728, 0x00711010, 0x007142C8, 0x0070D858,
+                                                                    0x00709F30, 0x0070C8E0)
+BUDGET = 400_000_000
+# The seven screens' constructors: each one's vtable, and what it has past the node's 0x74 bytes: animations, then words.
+PLAIN = 0x006EB32C
+SCREENS = {0x0045BB5C: (PLAIN, 0, 0), 0x0045020C: (PLAIN, 0, 0), 0x00486EE8: (0x006F400C, 2, 0), 0x0045E644: (PLAIN, 0, 0),
+           0x00487038: (0x006F4070, 2, 0), 0x00489264: (0x006F4328, 1, 2), 0x00475CC4: (PLAIN, 0, 0)}
+CALLS = (0x004C8C3C, 0x004EEFA0, 0x004EE6C8, 0x004EFB10, 0x004EFCA0, 0x002E4324, 0x004C90A4, 0x004EF418, 0x0025FCB4, 0x0025F9FC,
+         0x006600C4, 0x0029C760, 0x0029C430, 0x0029B930, 0x00122C78, 0x00122E08, 0x0029CC88, 0x00320DB0)
+# What ours stops at when nothing answers (notPorted): the original is stopped there too (startup_run.NOT_PORTED).
+NOT_PORTED = list(CALLS) + list(SCREENS) + [0x002DFC88, 0x001DBCBC, 0x004C6A78]
+SHADOWS = 0x0019CDBC
+
+
+class TitleOps:
+    def __init__(self, render):
+        self.r, self.o = render, render.orig
+        self.title, self.log, self.plays, self.nodes = 0, '', 0, []
+        self.reached, self.ask, self.has_world, self.stops = False, False, True, False
+
+    def b(self, a):
+        return self.o.o.read(a, 1)[0]
+
+    def h(self, a):
+        return struct.unpack('<H', self.o.o.read(a, 2))[0]
+
+    def byte(self, a, v):
+        self.o.o.write(a, bytes([v & 0xFF]))
+
+    def note(self, at, *args):
+        self.log += ';%x' % at + ''.join(',%x' % (int(a) & 0xFFFFFFFF) for a in args)
+
+    def crc(self, a, n):
+        return zlib.crc32(self.o.o.read(a, n))
+
+    # --- the functions with no port ---
+    def _answer(self, uc, pc, size, user):
+        from unicorn import arm_const as A
+        o, u, t = self.o, self.o.u32, self.title or self.making
+        r = [uc.reg_read(getattr(A, 'UC_ARM_REG_R%d' % i)) for i in range(4)]
+        to, answer = uc.reg_read(A.UC_ARM_REG_LR), 0
+        world = u(WORLD_PTR)
+        if pc == 0x004C8C3C:
+            self.note(pc, r[0] == u(A500))
+        elif pc == 0x004EEFA0:
+            self.note(pc, r[0] != 0)
+            o.put(WORLD_PTR, WORLD if self.has_world else 0)
+        elif pc == 0x004EE6C8:
+            self.note(pc, r[0] == world, r[1] == u(r[2] + 0x5C), r[2] == t)
+            if r[0]:
+                o.put(r[0] + 0x14, t)
+            to, answer = u(u(r[2]) + 0x6C), r[2]
+        elif pc in (0x004EFB10, 0x004EFCA0):
+            self.note(pc, r[0] == world)
+        elif pc == 0x002E4324:
+            self.note(pc, r[0] == u(EFFECTS))
+        elif pc == 0x004C90A4:
+            self.note(pc, r[0] == u(A500))
+        elif pc == 0x004EF418:
+            self.note(pc, r[0] == world, r[1] == t + 0xE0, r[2], r[3])
+            answer = self.reached
+        elif pc == 0x0025FCB4:
+            self.note(pc, r[0])
+            o.o.write(r[0], bytes(0x198))
+            o.put(r[0], LOGO_VT)
+            answer = r[0]
+        elif pc == 0x0025F9FC:
+            self.note(pc, r[0] == u(t + 0xEC), r[1])
+        elif pc == 0x006600C4:
+            self.note(pc, r[0] == u(t + 0xEC) + 0x48, r[1] & 0xFF)
+            self.byte(r[0] + 4, r[1])
+        elif pc == 0x0029C760:
+            self.note(pc, r[0], r[1])
+            self.making = r[1]
+            o.o.write(r[0], bytes(0xFC))
+            o.put(r[0], r[1])
+            o.put(r[0] + 0x18, r[0])
+            o.put(r[0] + 0x20, ROOM_TABLE)
+            answer = r[0]
+        elif pc == 0x0029C430:
+            self.note(pc, r[0] == u(t + 0x138), r[1] == t + 0xE0, self.b(r[1]), u(r[1] + 4), self.h(r[1] + 8), self.b(r[1] + 0xA))
+        elif pc == 0x0029B930:
+            self.note(pc, r[0] == t)
+            to, answer = MIDDLE_ENTER, r[0]
+        elif pc == 0x00122C78:
+            self.note(pc, r[0] == u(t + 0xF4), u(r[0] + 0x90))
+        elif pc == 0x00122E08:
+            self.note(pc, r[0] == u(t + 0xF4))
+        elif pc == 0x0029CC88:
+            self.note(pc, r[0] == t)
+        elif pc == 0x00320DB0:
+            self.note(pc, r[0] - u(u(SAVE) + 0x14))
+        elif pc == SHADOWS:
+            if r[0] != PASS:   # another manager's: ours stops there
+                return
+            self.note(pc, r[1] - u(u(SAVE) + 0x14))
+        elif pc == LOGO_SETUP:
+            self.note(1, r[1] != 0)
+        elif pc == LOGO_STEP:
+            self.note(2, self.b(r[0] + 0x4C))
+        elif pc == ROOM_STEP:
+            self.note(3, u(r[0] + 4))
+            if self.ask:
+                o.o.write(CLASS, struct.pack('<2I', 2, PLAY_FACTORY))
+                to = REQUEST
+                for i, v in enumerate((u(ENGINE), CLASS, 5)):
+                    uc.reg_write(getattr(A, 'UC_ARM_REG_R%d' % i), v)
+                answer = u(ENGINE)
+        elif pc == EXITED:
+            self.note(4, r[0] == t, r[1] & 0xFF)
+        elif pc in SCREENS:   # the node's own constructor, then what makes it the screen's (MADE_NODE)
+            self.note(pc, r[0])
+            self.back = to, pc
+            uc.reg_write(A.UC_ARM_REG_R1, 0)
+            uc.reg_write(A.UC_ARM_REG_LR, MADE_NODE)
+            uc.reg_write(A.UC_ARM_REG_PC, MAKE_NODE)
+            return
+        elif pc == MADE_NODE:
+            to, screen = self.back
+            vtable, plays, words = SCREENS[screen]
+            holders = self.r.anim.holders
+            n = answer = r[0]
+            o.put(n, vtable)
+            if len(holders) > 1:
+                o.put(n + 0x1C, holders[1])
+            for at in [0x20, 0x2C] + [0x74 + 12 * i for i in range(plays)]:
+                o.o.write(n + at, struct.pack('<HHfI', 0, self.plays, 0.0, holders[0] if holders else 0))
+                self.plays += 1
+            o.o.write(n + 0x74 + 12 * plays, bytes(4 * words))
+        uc.reg_write(A.UC_ARM_REG_R0, int(answer) & 0xFFFFFFFF)
+        uc.reg_write(A.UC_ARM_REG_PC, to)
+
+    def _on(self):
+        from unicorn import UC_HOOK_CODE
+        o = self.o
+        o.o.write(AT, bytes(SIZE))
+        for a in (LOGO_SETUP, LOGO_STEP, ROOM_STEP, MADE_NODE, EXITED):
+            o.put(a, 0xE12FFF1E)
+        o.put(LOGO_VT + 0x5C, LOGO_SETUP)
+        o.put(LOGO_VT + 0x60, LOGO_STEP)
+        o.o.write(ROOM_TABLE, struct.pack('<2I', ROOM_STEP, 0))
+        o.put(OTHER + 0x2B4, 4)   # as ours is made
+        for a in CALLS + tuple(SCREENS) + (LOGO_SETUP, LOGO_STEP, ROOM_STEP, MADE_NODE, EXITED, SHADOWS):
+            if a != SHADOWS:
+                o.until.add(a)   # answered below, not a stop
+            o.uc.hook_add(UC_HOOK_CODE, self._answer, None, a, a)
+
+    # --- the state ---
+    def _play(self, at):
+        o = self.o
+        return '/%x,%x,%x,%x' % (self.h(at), self.h(at + 2), o.u32(at + 4), o.u32(at + 8))
+
+    def _node(self, n):
+        u = self.o.u32
+        if not n:
+            return '-'
+        out = '%x,%x,%x,%x,%x' % (n, self.b(n + 0xC), self.b(n + 0xD), self.b(n + 0xE), u(n + 0x68))
+        out += self._play(n + 0x20) + self._play(n + 0x2C)
+        kind = u(n)
+        if kind in (0x006F400C, 0x006F4070):
+            out += self._play(n + 0x74) + self._play(n + 0x80)
+        if kind == 0x006F4328:
+            out += self._play(n + 0x74) + '/%x,%x' % (u(n + 0x80), self.b(n + 0x84))
+        return out
+
+    def _screens(self):
+        f = self.o.u32(HOLDER)
+        return [self.o.u32(f + a) for a in (0x14, 0x18, 0x1C, 0x20, 0x24, 0x28, 0x2C)] if f else []
+
+    def line(self):
+        u, b, h = self.o.u32, self.b, self.h
+        out, self.log = self.log, ''
+        add = lambda *v: ''.join(',%x' % w for w in v)
+        e, t = u(ENGINE), self.title
+        out += '|e' + add(b(e + 0x20), b(e + 0x25), b(u(SMALL) + 0x16))
+        if t:
+            out += '|t' + add(u(t + 0xBC), b(t + 0xC0), b(t + 0xC1), b(t + 0xE0), u(t + 0xE4), h(t + 0xE8), b(t + 0xEA), u(t + 0x13C),
+                              b(t + 0xF0), b(t + 0x140), b(t + 0x141), h(t + 0x142), b(t + 0x144), b(t + 0x145), b(t + 0x150),
+                              u(t + 0xF8) != 0)
+            c, l, r = u(t + 0xF4), u(t + 0xEC), u(t + 0x138)
+            if c:
+                out += add(u(c + 0x90), b(c + 0x94), b(c + 0x95))
+            if l:
+                out += add(b(l + 0x4C), b(l + 0x194), b(l + 0x195))
+            if r:
+                out += add(u(r + 4), b(r + 0xE8))
+        r = u(RENDER)
+        if r:
+            out += '|r' + add(b(r + 0x2C1B), b(r + 0x2C1F), u(r + 0x1870))
+        s = u(SAVE)
+        if s:
+            out += '|s' + add(u(s + 0x9BC), *(b(s + 0x9B8 + i) for i in range(4)), u(s + 0x9C8), self.crc(s + 0x18, 0x800))
+            if u(s + 0x14):
+                out += add(self.crc(u(s + 0x14), 0x40))
+        o = u(LIVE_PTR)
+        if o:
+            out += '|f' + add(self.crc(o + 0x48, 0x80))
+        o = u(ORDER_PTR)
+        if o:
+            out += '|o' + add(self.crc(o + 0x136, 0x200))
+        o = u(OTHER_PTR)
+        if o:
+            out += '|d' + add(self.crc(o + 0x10, 0x60), u(o + 0x2B4))
+        o = u(KINDS_PTR)
+        if o:
+            out += '|k'
+            kind = b(WORLD + 0x18)
+            if kind < 0x40:
+                k = o + 0x44 + KIND * kind
+                out += add(u(k), self.crc(k + 0x11C, 0x50))
+        out += ''.join('|n' + self._node(n) for n in self._screens())
+        ui = u(UI)
+        if ui and u(ui + 0x1434):
+            c = u(ui + 0x1434)
+            out += '|c%x,%x' % (b(c + 0xD), b(c + 0xE))
+        return out + self.r.anim._state()[0]
+
+    def _put(self, w):
+        o, u, t = self.o, self.o.u32, self.title
+        x = lambda i: int(w[i], 16) if i < len(w) else 0
+        what, v = w[0], x(1)
+        if what in ('trig', 'touch'):   # the fourth wrapper's buttons just pressed; its touch flags
+            o.put(u(INPUT) + (0x4D0 if what == 'trig' else 0x4DC), v)
+        elif what == 'm25':
+            self.byte(u(ENGINE) + 0x25, v)
+        elif what == 'm22':   # the next scene asked for pauses the current one
+            self.byte(u(ENGINE) + 0x22, v)
+        elif what == 'cur':   # the engine's current scene: this one, or none
+            o.put(u(ENGINE) + 0x28, t if v else 0)
+        elif what == 'logo':   # its state, +0x194 and +0x195
+            l = u(t + 0xEC)
+            for a, i in ((0x4C, 1), (0x194, 2), (0x195, 3)):
+                self.byte(l + a, x(i))
+        elif what == 'quiet':   # a logger with nothing to tell (0x00352210 returns at once): the scene's (1), the room's (2)
+            o.put(t + 0xCC, LOGGER if v & 1 else 0)
+            o.put(u(t + 0x138) + 0x14, LOGGER if v & 2 else 0)
+        elif what == 'fast':   # the room's +0xE8
+            self.byte(u(t + 0x138) + 0xE8, v)
+        elif what == 'ask':   # the room's step asks for the main game, as its own does at the tour's end
+            self.ask = bool(v)
+        elif what == 'reach':
+            self.reached = bool(v)
+        elif what == 'world':   # what 0x004EEFA0 makes: an object or none, its room's kind
+            self.has_world = bool(v)
+            self.byte(WORLD + 0x18, x(2))
+        elif what == 'here':    # the same at once
+            self.byte(WORLD + 0x18, x(2))
+            o.put(WORLD_PTR, WORLD if v else 0)
+        elif what == 'm144':
+            self.byte(t + 0x144, v)
+        elif what == 'step':
+            self.byte(t + 0xF0, v)
+        elif what == 'stage':
+            o.put(self._screens()[1] + 0x80, v)
+        elif what == 'state':
+            n = self._screens()[v]
+            self.byte(n + 0xD, x(2))
+            self.byte(n + 0xE, x(3))
+        elif what == 'capture':
+            c = u(u(UI) + 0x1434)
+            self.byte(c + 0xD, v)
+            self.byte(c + 0xE, x(2))
+            o.put(c + 0x18, u(c + 0x18) & ~1 | (not x(3)))
+        elif what == 'flags':
+            r = u(RENDER)
+            self.byte(r + 0x2C1B, v)
+            self.byte(r + 0x2C1F, x(2))
+            o.put(r + 0x1870, x(3))
+        elif what == 'objects':
+            for i, (p, at) in enumerate(((LIVE_PTR, LIVE), (PART_PTR, PART), (ORDER_PTR, ORDER), (OTHER_PTR, OTHER),
+                                         (PLAYING_PTR, PLAYING))):
+                o.put(p, at if v >> i & 1 else 0)
+        elif what == 'maps':
+            if v != 0xFFFFFFFF:
+                o.o.write(KINDS, bytes(0x44 + 0x40 * KIND))
+                for i in range(0x40):
+                    o.put(KINDS + 0x44 + KIND * i, v)
+            o.put(KINDS_PTR, 0 if v == 0xFFFFFFFF else KINDS)
+        elif what == 'lose':
+            o.put((FADERS, INPUT, RENDER, HOLDER, t + 0xF4, t + 0x138, u(UI) + 0x1434, UI, t + 0xEC, SAVE, u(FADERS) + 0x18)[v], 0)
+        else:
+            raise ValueError(what)
+
+    def op(self, words):
+        o, u, t = self.o, self.o.u32, self.title
+        verb, w = words[0], words[1:]
+        x = lambda i: int(w[i], 16) if i < len(w) else 0
+        none = ([], False)
+        if verb == 'on':
+            self._on()
+            return (self.line(),) + none
+        if verb == 'clear':
+            o.o.write(u(SAVE) + 0x18, bytes(0x800))   # left as the heap had them until a save is handed out
+            return (self.line(),) + none
+        if verb == 'pass':
+            o.put(PASS, PASS_VT)
+            o.put(PASS_VT, SHADOWS)
+            o.put(STREET, PASS if x(0) else 0)
+            (o.until.add if x(0) else o.until.discard)(SHADOWS)   # answered, or the stop it is
+            return (self.line(),) + none
+        if verb == 'put':
+            self._put(w)
+            return ('-',) + none
+        if verb == 'make':
+            def call():
+                self.making = 0
+                o.o.write(startup_scene.MAKE, struct.pack('<6I', self.r.heap, 0, 0, 0, 0, 0))
+                o.o.write(startup_scene.CTX, struct.pack('<3I', startup_scene.MAKE, self.r._tm(), 0x1234))
+                return o.call(FACTORY, [startup_scene.CTX], budget=BUDGET)
+            got, made = self._run(call)
+            self.title = got
+            if got:
+                made = [p for p in made if p[0] != u(got + 0x138)]
+            o.bl = block_compare.blocks_line(o.o, self.r.watch, made)
+            return ('%x' % got + self.line(),) + none
+        if verb == 'slot':
+            at = x(0)
+            had = u(HOLDER)
+            run = self._reading if at in (0x28, 0x6C) else self._run
+            got, made = run(lambda: o.call(u(u(t) + at), [t, x(1)], budget=BUDGET))
+            if at in (0x10, 0x18):
+                self.log += ';%x' % u(t + 0x6C + 0x44)
+            if at == 0x50:
+                self.log += ';%x' % (got == t + 0x6C)
+            if at in (0x28, 0x6C) and not had:
+                o.bl = self.r._line([p for p in made if p[0] == u(HOLDER)], [(HOLDER, 8)])
+        elif verb == 'middle':
+            self._run(lambda: (o.call(MIDDLE_ENTER, [t]), o.call(MIDDLE_SCENE, [t])))
+        elif verb == 'to':
+            self._run(lambda: o.call(CHANGE, [t + 0xBC, x(0)], budget=BUDGET))
+        elif verb == 'change':
+            how = w[2] if len(w) > 2 else ''
+            enter, leave = u(t + 0xD4) + 8 * x(1), u(t + 0xDC) + 8 * x(0)
+            was = o.o.read(enter, 8)
+            self.byte(t + 0xC0, x(0))
+            o.put(t + 0xCC, LOGGER if 'l' in how else 0)
+            if 'n' in how:
+                o.o.write(enter, bytes(8))
+            if 'x' in how:
+                o.o.write(leave, struct.pack('<2I', EXITED, 0))
+            self._run(lambda: o.call(CHANGE, [t + 0xBC, x(1)], budget=BUDGET))
+            o.o.write(enter, was)
+            if 'x' in how:
+                o.o.write(leave, bytes(8))
+        elif verb == 'exec':
+            self._run(lambda: o.call(u(u(t + 0xD8) + 8 * x(0)), [t], budget=BUDGET))
+        elif verb == 'event':
+            d = t + 0xFC + 0x24
+            self._run(lambda: o.call(u(u(d)), [d, 0], budget=BUDGET))
+        elif verb == 'gone':
+            l = t + 0xFC
+            o.o.write(EVENT, struct.pack('<3I', EVENT, EVENT, 0))
+            if x(0):
+                o.o.write(EVENT, struct.pack('<3I', l + 0x10, l + 0x10, 1))
+                o.o.write(l + 0x10, struct.pack('<4I', EVENT, EVENT, l, EVENT))
+                self.byte(l + 0x38, 1)
+            if x(0) == 2:   # said to be in one, with none
+                o.o.write(EVENT, struct.pack('<3I', EVENT, EVENT, 0))
+                o.put(l + 0x1C, 0)
+            self.log += ';%x' % u(EVENT + 8)
+            self._run(lambda: o.call(GONE, [t], budget=BUDGET))
+            self.log += ';%x' % u(EVENT + 8)
+            self.title = 0
+        elif verb in ('give', 'hand'):
+            got, _ = self._run(lambda: o.call(GIVE if verb == 'give' else HAND, [u(SAVE)], budget=BUDGET))
+            self.log += ';%x' % (got & 0xFF)
+        elif verb == 'set':
+            self._run(lambda: o.call(SET, [u(SAVE), x(0)], budget=BUDGET))
+        elif verb == 'screens':
+            self._reading(lambda: o.call(MAKE_SCREENS, [u(HOLDER)], budget=BUDGET))
+        elif verb == 'order':
+            self._run(lambda: o.call(TAKE_ORDER, [u(ORDER_PTR), u(u(SAVE) + 0x14) + 0x360], budget=BUDGET))
+        elif verb == 'frames':
+            self._run(lambda: [o.call(FRAME, [u(UI)], budget=BUDGET) for _ in range(x(0))])
+        elif verb == 'attach':
+            def attach():
+                locks = [o.call(NEW, [0x40]) for _ in range(2)] + [0]
+                for l in locks[:2]:
+                    o.call(MAKE_LOCK, [l])
+                n = [o.call(NEW, [0x50]) for _ in ATTACHED]
+                for a, (lock, _) in zip(n, ATTACHED):
+                    o.call(MAKE_TREE_NODE, [a, locks[lock]])
+                for a, (_, above) in zip(n, ATTACHED):
+                    if above is not None:
+                        o.call(ATTACH_CHILD, [n[above], a])
+                o.call(ATTACH_CHILD, [n[7], n[0]])
+                return n
+            n, _ = self._run(attach)
+            self.log += ''.join(';' + self.r._node(a) for a in n)
+        elif verb == 'drop':
+            self._run(lambda: o.call(DROP, [u(UI), x(0)], budget=BUDGET))
+        elif verb == 'finish':
+            n = self._screens()[x(0)]
+            self.byte(n + 0xD, x(1))
+            self.byte(n + 0xE, x(2))
+            got, _ = self._run(lambda: o.call(FINISH, [n], budget=BUDGET))
+            self.log += ';%x' % (got & 0xFF)
+        elif verb == 'end':
+            o.o.write(PLAY, struct.pack('<HHfI', x(0), x(1) & 0xFFFF, 0.0, self.r.anim.holders[x(2) - 1] if x(2) else 0))
+            self._run(lambda: o.call(END, [PLAY], budget=BUDGET))
+        else:
+            raise ValueError(verb)
+        return (self.line(),) + none
+
+    def _reading(self, call):
+        """_run, with the game's files read where the save data's calls are answered: the layouts, the logo, the camera"""
+        rom = self.o.rom
+        was, rom.active = rom.active, True
+        try:
+            return self._run(call)
+        finally:
+            rom.active = was
+
+    def _run(self, call):
+        """`call` in the task's heap; at a stop, the line ours prints from its hook."""
+        try:
+            return self.r._in_heap(call)
+        except Exception as e:
+            if type(e).__name__ == 'Fault':
+                self.o.stop_line = (str(e) + self.line(), '')
+            raise

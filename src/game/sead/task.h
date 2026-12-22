@@ -84,7 +84,7 @@ public:
     // the manager's list it is on.
     ~TaskBase() override;
 
-    // The task manager's calls into the task, by vtable slot. sead::TaskBase leaves +0x10, +0x14 and +0x3C to +0x48
+    // The task manager's calls into the task, by vtable slot. sead::TaskBase leaves +0x10 to +0x18 and +0x3C to +0x48
     // pure (0x00100ABB, the pure-virtual stop); the rest do nothing unless named.
     virtual void pauseCalc(bool pause);   // +0x10
     virtual void pauseDraw(bool pause);   // +0x14
@@ -97,7 +97,7 @@ public:
     virtual void attachDraw();            // +0x40
     virtual void detachCalc();            // +0x44: when the task dies (state 6)
     virtual void detachDraw();            // +0x48
-    virtual void pauseTree(bool pause);   // +0x18: 0x00109630. Not ported: stops the program.
+    virtual void pauseTree(bool pause);   // +0x18: its nodes and those under them paused, or let run
     // +0x50: the task's method tree node for `which` (sead's getMethodTreeNode), pure in sead's TaskBase.
     virtual MethodTreeNode* getMethodTreeNode(int32_t which);
     // 0x0049F8C4: its two attaches (slots +0x3C and +0x40).

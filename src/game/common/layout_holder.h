@@ -113,13 +113,23 @@ struct LoadIconNode : UiNode4B9A10 {
     LayoutPlay turning;                      // +0x74: Loop
 };
 
-// A node with a second animation it holds at its end when it comes in (vtable 0x006F4070; its constructor, about
-// 0x00487250, is not ported).
+// The title's black and its copyright line, Mn_TitleT (vtable 0x006F4070; its constructor, 0x00487038, is not ported): a
+// second animation it holds at its end when it comes in, and a third the scene starts.
 struct UiNode6F4070 : UiNode4B9A10 {
     using UiNode4B9A10::UiNode4B9A10;
     void startIn() override;   // 0x00487030
 
     LayoutPlay held;                         // +0x74
+    LayoutPlay m80;                          // +0x80: started as the title waits
+};
+
+// The title's backdrop and its "press a button" line, Mn_TitleB (vtable 0x006F400C; its constructor, 0x00486EE8, is not
+// ported): two animations more, which the scene starts.
+struct UiNode6F400C : UiNode4B9A10 {
+    using UiNode4B9A10::UiNode4B9A10;
+
+    LayoutPlay m74;                          // +0x74
+    LayoutPlay m80;                          // +0x80
 };
 
 // The title logo's node (vtable 0x006F4328; its constructor, about 0x004893AC, is not ported): in, then held at the end

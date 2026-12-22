@@ -41,6 +41,7 @@
 #include "game/sead/task_mgr.h"
 #include "game/sead/task_scene.h"
 #include "e_ops.h"
+#include "title_ops.h"
 #include "calc_draw_ops.h"
 #include "calc_input_ops.h"
 #include "root_step_ops.h"
@@ -449,7 +450,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rcol", "rflow", "rtxt", "rtree", "rput", "ranim",
                                        "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo", "fg", "fsslot", "ficon", "fscap", "fnull", "frun", "fcall", "ftrees",
                                        "rzinit", "rzframe", "rzput", "rzslot", "rzexec", "rzto", "rzstate", "rznext", "rzask", "rzfrom", "rzsame", "rzone", "rzkind", "rzself", "rzeff", "rzfind", "rzown", "rzroot", "rzstreet", "rztext", "rzbox", "rzrel", "rzwin", "rzplace", "rzwex", "rzwto",
-                                       "rzwslot", "rzwhold", "rzwchild", "rzwtext", "rzwdraw", "rzwbase", "rzwinput", "rzwpart", "rzattach"};
+                                       "rzwslot", "rzwhold", "rzwchild", "rzwtext", "rzwdraw", "rzwbase", "rzwinput", "rzwpart", "rzattach", "rtitle"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -474,6 +475,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     if (h_ops::op(op, words, x, gHeap, tm, gTask, answer, blocks))
         return true;
     if (anim_ops::op(op, words, gHeap, answer))
+        return true;
+    if (title_ops::op(op, words, x, gHeap, tm, answer, blocks))
         return true;
     if (op[1] == 'z' && op != "rzwdraw") {
         first_ops::gStopState = tm;
@@ -2657,6 +2660,12 @@ bool wireStopLine(uint32_t address, bool faults, std::string& answer, std::strin
         answer = (faults ? "fault@" : "notported@") + hex(address) + ";" + first_ops::state(tm);
         if (first_ops::gStopText)
             answer += std::string(";") + first_ops::gStopText;
+        return true;
+    }
+    if (title_ops::gStopping) {
+        title_ops::gStopping = false;
+        sead::HeapMgr::setCurrentHeap_(title_ops::gBefore);
+        answer = (faults ? "fault@" : "notported@") + hex(address) + title_ops::line();
         return true;
     }
     if (!gWiring)

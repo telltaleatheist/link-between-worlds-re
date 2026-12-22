@@ -264,6 +264,8 @@ bool EngineSingleton::requestScene(const sead::TaskClassId& id, int32_t fader) {
     static_cast<sead::TaskRoot*>(rootTask)->m10C = 0;
     if (m22 != 0) {
         m28->pauseTree(false);   // slot +0x18
+        if (!GameInput::sInstance)   // FIX (A)
+            originalFaults(0x0019AAAC, "no game input: its counts are read through null");
         GameInput::sInstance->release(2, 1);
         m23 = 1;
         m22 = 0;

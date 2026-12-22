@@ -33,9 +33,15 @@ struct SaveSlot {
     // 0x00256810: the second part (+0xE00, 0x600 bytes) cleared, 0xFF at +0x34 of each of its 20 entries of 0x38
     // bytes, and its CRC at +0x13FC.
     void clearSecondPart();
+    // 0x0054D224: the file was never played: its place is a new game's, kind 8 number 0.
+    bool isNew() const;
+    // 0x00320B74: a place that is not in the game's list of maps (or of the kind 6) made Link's house, with its name.
+    void checkPlace();
     uint8_t* bytes() { return reinterpret_cast<uint8_t*>(this); }
 
-    uint8_t head[0x40];      // +0x00: left as the heap had them
+    // +0x00: left as the heap had them. The place it was saved in: its kind, +0x04 its number, +0x08, and +0x0C the
+    // label of its name
+    uint8_t head[0x40];
     uint8_t m40[0x80];       // +0x40: cleared (0x00110490)
     uint8_t mC0[0x1AC];      // +0xC0: left
     uint32_t m26C[6];        // +0x26C: 0
@@ -88,12 +94,24 @@ public:
     // 0x004C4110, each frame of the start's scenes: what the status asks for asked of the Save thread, or its answer taken
     // (docs/saves.md, "The status").
     void step();
+    // 0x004C38B0: slot `index` made the current one; once the saves are read, and with a StreetPass manager there, its
+    // second part given to the manager and the rest of it handed out.
+    void setCurrent(uint32_t index);
+    // 0x004C3DF4: the same with the slot that is current; whether it was handed out.
+    bool giveCurrent();
+    // 0x004C3A70: the current slot copied to where the game keeps what is being played (docs/title-scene.md, "A file handed
+    // out"); false, and nothing done, with no object at 0x00709DF8.
+    bool handOut();
+    // 0x00320DB0, not ported: a played file with no name given the console's user's; `name` is the slot's +0xD60. It
+    // stops the program; the tests answer it.
+    static void (*sNameFile)(uint8_t* name);
 
     SaveThread* thread;        // +0x10: null until the first open
     SaveSlot* current;         // +0x14: &files.slots[currentIndex]
     SaveEntry40 entries[32];   // +0x18
     uint8_t m818[0x1A0];       // +0x818: left as the heap had them
-    uint8_t m9B8[4];           // +0x9B8: 0; +0x9B9 set once the saves are read, which clears +0x9BA
+    // +0x9B8: 0; +0x9B9 set once the saves are read, which clears +0x9BA; +0x9BB the slot handed out's +0xC1
+    uint8_t m9B8[4];
     uint32_t currentIndex;     // +0x9BC: 0
     uint32_t m9C0;             // +0x9C0: 0; the status
     uint8_t m9C4;              // +0x9C4: 0

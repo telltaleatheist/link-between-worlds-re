@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **5132 functions, 723.18 KB of 5704 KB (12.68%); 209 functions, 24.12 KB replaced; 4957.0 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **5175 functions, 730.24 KB of 5704 KB (12.80%); 210 functions, 24.53 KB replaced; 4949.5 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -215,7 +215,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-295 | 23 | 6.88 |
 | ALBW-296 | 15 | 5.03 |
 | ALBW-297 | 15 | 3.77 |
-| ALBW-299 | 46 | 6.75 |
+| ALBW-299 | 47 | 7.20 |
 | ALBW-299, ALBW-289 | 1 | 0.29 |
 | ALBW-301 | 28 | 6.68 |
 | ALBW-302 | 50 | 7.46 |
@@ -241,6 +241,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-342 | 1 | 0.28 |
 | ALBW-343 | 19 | 6.34 |
 | ALBW-344 | 25 | 7.27 |
+| ALBW-345 | 47 | 6.71 |
 | ALBW-348 | 22 | 3.73 |
 | ALBW-349 | 33 | 4.82 |
 | ALBW-350 | 12 | 4.98 |
@@ -259,7 +260,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-78 | 2 | 0.49 |
 | ALBW-79 | 1 | 0.41 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2189 | 31.70 |
+| ALBW-88 | 2184 | 31.59 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
 | ALBW-93 | 6 | 0.45 |
 | ALBW-98 | 16 | 0.71 |
@@ -277,7 +278,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00100F68` | src/game/app/app_framework.cpp albw::runStartUp (main) | from its start to the framework's run (slot +0x10, called at 0x00101288, ALBW-116); the framework's slot +0x98 (0x00322CF4) skipped on both sides; the sound system's start (0x00103230) run on both, ALBW-125 (docs/native-objects.md, "The start-up") |
 | `00413F7C` | src/platform/audio/seq_math.cpp game_sound_voice (main send setter), game_main_send_value | the value only (game_main_send_value); the compare with the old value, the store at +0x44 and bit 3 of the halfword at +0x20 are in the test's lambda (tests/assets/leaf_cli.cpp), not in game code: they go with the sound porting; run by the original inside the 0x41A728 test, which reads back every store; the upstream as-is build excluded (hand_ported.tsv), ALBW-128 |
 | `004A12E0` | src/game/sead/framework.cpp sead::Framework105C64::run | the run up to its call of slot +0x2C (0x00496678), which is the next story's; the second argument set to several stack sizes and priorities |
-| `00490A18` | src/game/sead/method_tree.cpp sead::MethodTreeNode::attachChild | only nodes with no children of their own are attached in the start-up, so the call of 0x0057EA74 (the lock set over a subtree) is ported (setCriticalSectionRecursively) but never run; every node attached has the manager's lock |
 | `0010BB50` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only from no state to state 0 without handlers: the exit and enter calls and the timeline (0x0010BEB4, not ported) run once the handlers are ported |
 | `0010BC94` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only from no state to state 0 without handlers: the exit and enter calls and the timeline (0x0010BEB4, not ported) run once the handlers are ported |
 | `0010CF7C` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked from no state or state 0 to state 0 without handlers, and between the third machine's states with their start handlers (startup_sound_commands); the timeline (0x0010BEB4, not ported) runs only once one is set, which nothing ported sets |
@@ -303,7 +303,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00114D80` | src/crt/arm_mathf.h albw_crt::mathf_detail::remainderBits | the C library's case table, for the remainder's word 0x3EFFFFED only (actions 5, 6 and 7); the paths for other words are not ported |
 | `005C1AE4` | src/game/common/game_tables.cpp fillRoomMusicNames | the music tables' null entries filled as it fills them; the four words from 0x00712230 are not (no ported code reads them) |
 | `004957A8` | src/game/sound/sound_parts.cpp Part10B64C::stop (inlined) | only its path for 0 (the value stored), the one 0x0048ED90 takes |
-| `0048D01C` | src/game/sead/task_scene.cpp sead::Task48D088::pauseCalc | decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); only unpausing; pausing stops at 0x0048D02C |
 | `002C2D00` | src/game/graphics/model_instance.cpp albw::display::createModelInstance | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_model_instance: model files from the dump, some bytes changed for the edges); type 2 stops at its own code (0x002C1754) |
 | `00584CA8` | src/game/graphics/model_instance.cpp albw::display::ModelInstance::stateWord | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_model_instance: model files from the dump, some bytes changed for the edges); words 0 to 11 of a state (+0x24 to +0x50); past them stops |
 | `00660BA4` | src/game/common/state_mgr.h albw::StateMgr::changeState (the light's) | ported whole as the template: each form of enter and exit handler, from no state too; partial for the change logged by name (0x0010BEB4, not ported: a stop), which only a logger reaches and nothing sets one |
@@ -316,7 +315,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00403534` | src/game/layout/drawer_window.cpp FontDrawer::framedContent | stops at two or four frames (0x00403848, not ported) |
 | `004371D8` | src/game/layout/drawer.cpp DrawVisitor::parts | stops at a part that draws itself (0x005036A0, not ported) |
 | `0026E1B0` | src/game/layout/drawer.cpp GameParts::calculateMtx | stops at a part that draws itself (0x0067F578, not ported); with only +0xC0 set, after the alpha: before that path's own copy of the matrix (0x0026E2B8 to 0x0026E620) and its children's alphas |
-| `0014AA1C` | src/game/app/engine_singleton.cpp albw::EngineSingleton::requestScene | by hand from the disassembly; stops where the current scene is paused with +0x22 set (0x00109630, not ported) |
 | `0066777C` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; the change logged by name (0x0010BEB4, not ported) runs only once a logger is set, and this machine's states have no exits |
 | `005CAAD4` | src/game/common/game_tables.cpp loadFileRooms | only the rooms of the 27 rows at 0x00712978 (0x005CAD58 to 0x005CAFFC); what else it writes is not ported |
 | `004AD1F4` | src/game/common/world_objects.cpp albw::Object0070C8E0::visitFloor | decompiled by hand from the machine code; against the original in Unicorn after main: rings of 0 to 8 places from every start, and ones that hold more than they can; what follows the call of 0x004ACBA0 (0x004AD498 to 0x004AD4C4, the oldest floor taken out) is ported and not run: the call is not ported and stops by name |
@@ -334,5 +332,5 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0032274C` | src/game/app/app_framework.cpp AppFramework::answerKeyboard | whether the keyboard is asked for; the keyboard (from 0x00322780) stops at its first call, 0x0010173C |
 | `004E9A08` | src/game/sound/sound_frame.cpp albw::sound::SoundSystem::startFrame | by hand from the disassembly; stops at 0x004EA1E4, with +0x83 set |
 
-**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 209 functions (24.12 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
+**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 210 functions (24.53 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

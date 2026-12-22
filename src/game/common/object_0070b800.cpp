@@ -407,6 +407,19 @@ void CaptureNode::hide() {
     capture->state.changeState(0);   // 0x0065EDC8
 }
 
+// 0x0012E60C. FIX (A): with no node for the capture the original reads its state through null.
+void Object70B800::dropCapture(bool step) {
+    if (!capture)
+        originalFaults(0x0012E620, "no node for the screen capture: its state is read through null");
+    if (capture->state != UiNode::kShown || capture->next != UiNode::kShown)
+        return;
+    capture->dismiss();   // 0x0012C790
+    capture->finish();
+    for (int i = 0; step && i < 4; ++i)
+        if (capture->visible())
+            capture->step();   // slot +0x0C
+}
+
 // 0x0012ED04. FIX (A): a node that was never made (null) is put in the list; the sort reads it through null.
 void Object70B800::addNode(UiNode* node) {
     sead::PtrArrayImpl& a = mE10.array;

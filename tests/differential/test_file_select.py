@@ -1,0 +1,210 @@
+"""The title and file select's own scene (src/game/common/file_select.cpp; docs/title-scene.md), against the original in Unicorn
+('rtitle', tests/objects/startup_title.py)."""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'objects'))   # the helpers' folder
+
+import startup_run  # noqa: E402
+from check import test  # noqa: E402
+from test_game_ui_setup import NORMAL  # noqa: E402
+from test_layout_build import by_start  # noqa: E402
+from test_startup import WHOLE_START, _ran, _w  # noqa: E402
+
+ME = ['tests/differential/' + f for f in ('test_file_select.py', 'test_startup.py', 'test_game_ui_setup.py', 'test_layout_build.py')]
+
+
+def text(s):
+    return s.encode().hex()
+
+
+HOLD = 'ranim hold %s ' % text('Cm_SelectFrame') + ' '.join([text('Wait')] * 24)
+SLOT, COMMON = [0x9CC + 0x1604 * i for i in range(3)], 0x4BD8
+
+
+def put(at, *v):
+    return 'rzq bsput %x ' % at + ' '.join('%x' % b for b in v)
+
+
+def word(v):
+    return (v & 0xFFFFFFFF).to_bytes(4, 'little')
+
+
+def saved(last, kind, number, m08=0):
+    """The saves read, `last` the file used last, and its place."""
+    return [put(0x9B8, 0, 1, 0, 0), put(COMMON + 4, *word(last)),
+            put(SLOT[last], *word(kind), *word(number), *word(m08))]
+
+
+T = lambda *ops: ['rtitle ' + o for o in ops]
+START = WHOLE_START + ['popen 5 1 5 0 0 0 0 0', 'pprep 100000', 'ssnd 0 0 1', 'rzq bsfill', 'rtask 100000', 'sm2s !', 'rroot', 'rzput e14 1', 'rzput e18 1', HOLD, HOLD]
+BASE = START + ['rzq bsopen 1', 'sid SE_S_START_FILE_SELECT 5', 'sid BGM_TITLE 6', 'slab BGM_TITLE'] + T(
+    'clear', 'on', 'pass 1', 'put objects f', 'put maps 40', 'put world 1 1')
+MADE = BASE + saved(1, 3, 5, -4) + T('make', 'slot 28', 'slot 60', 'put cur 1')
+STARTS = [MADE, BASE, START]
+
+
+def run(c, name, cases, **more):
+    """The cases, those with a start in common one after another."""
+    startup_run.run(c, name, [(NORMAL, ops, stop) for ops, stop in by_start([case[1:] for case in cases], STARTS)], start=STARTS, **more)
+
+
+# What goes on: A, B, X, Y and Start, together, with others held, or a touch; and what does not.
+GOES = ['trig %x' % b for b in (1, 2, 8, 0x10, 0x800, 0x81B, 0xFFFFFFFF)] + ['touch 2', 'touch ffffffff']
+STAYS = ['trig %x' % b for b in (4, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0xFFFFF7E4)] + ['touch 1', 'touch 4', 'touch fffffffd']
+
+
+def pressed(what, state):
+    return T('to %x' % state, 'put logo 2 0 0', 'put ' + what, 'slot 64', 'put %s 0' % what.split()[0], 'slot 64')
+
+
+ALONE = T('slot 64', 'slot 64', 'put logo 1 1 0', 'slot 64', 'put logo 1 1 1', 'slot 64', 'put logo 1 1 0', 'frames 1', 'frames 40',
+          'slot 64', 'frames 100', 'slot 64', 'frames 100', 'slot 64', 'put fast 1', 'slot 64', 'put fast 0', 'slot 64')
+ROOM = ((0, None), (0x170, 'fault@29d660'), (0x1C0, 'fault@29d660'), (0x280, 'fault@29d69c'), (0x2D0, 'fault@10bee4'), (0x320, 'fault@29d660'))
+HANDLERS = 'every handler is a plain function: the table at 0x006A4978 the constructor 0x0029D43C copies has no virtual one'
+SCENE_WAIVE = (
+    _w(HANDLERS, (0x0029B77C, 'failed'), *_ran(0x0029B780, 0x0029B78C), (0x00661C54, 'failed'), *_ran(0x00661C58, 0x00661C60),
+       (0x00661C74, 'failed'), *_ran(0x00661C78, 0x00661C80), (0x00661D18, 'failed'), *_ran(0x00661D1C, 0x00661D24),
+       (0x00661D38, 'failed'), *_ran(0x00661D3C, 0x00661D44)) +
+    _w('the place behind\'s seven frame handlers are plain functions too: its constructor 0x0029C760 copies them from 0x006A49D0',
+       (0x0029B814, 'failed'), *_ran(0x0029B818, 0x0029B824)))
+MADE_WAIVE = (
+    _w('the constructor\'s own number of states, 5', (0x0029D684, 'held'), (0x0029D690, 'held'), (0x0029D6A8, 'held'),
+       (0x0029D6E0, 'held')) +
+    _w('a member\'s address, never null', (0x0029D5A4, 'held'), (0x002DFBCC, 'held')) +
+    _w('with no block the disposer\'s write has faulted by then', (0x002DFBEC, 'held')))
+SCENE_FUNCTIONS = [
+    (0x00661C18, 324), (0x0029B698, 0x200), (0x0029B99C, 48), (0x0029CBF8, 0x38), (0x0029CC38, 0x4C), (0x0029D0DC, 4),
+    (0x0029D0E0, 36), (0x0029D104, 0x54), (0x0029D1B4, 12), (0x0029D1C0, 0x30), (0x0029D438, 4), (0x001E30D0, 0xC),
+    (0x002DFB68, 16), (0x0054743C, 24), (0x00520B48, 60)]
+MADE_FUNCTIONS = [
+    (0x00688340, 56), (0x001E3228, 0x38), (0x0029D43C, 0x29D7E4 - 0x29D43C), (0x0029D854, 0x29D964 - 0x29D854),
+    (0x001E316C, 0x64), (0x0029D1F4, 0x1EC), (0x002DFB9C, 144), (0x002DFDA8, 0x114), (0x001E3134, 0x30),
+    (0x001E3168, 4), (0x001E30E0, 0x44), (0x0029B8D0, 0x54), (0x0029D164, 0x4C), (0x0029D990, 108), (0x002DFC2C, 0x58),
+    (0x002DFD00, 168), (0x002DFEC0, 0x78), (0x0012E60C, 224), (0x001B6B38, 172), (0x00231340, 132)]
+
+
+@test('title_scene', sources=startup_run.SOURCES + ME)
+def title_scene(c):
+    """The scene made, prepared and entered with a save's file, then its frames: left alone from Standby through the logo's
+    opening to the wait, until it asks for the main game (0x0014AA1C), as the room behind it does at the tour's end; each
+    button and a touch in each state, and those that do nothing; while a fade is on; and its state machine on states made up."""
+    cases = [(NORMAL, MADE + ALONE + T('put ask 1', 'slot 64') + ['rzstate'] + T('put trig 1', 'slot 64'), None),
+             # the same with the current scene paused as the next one is asked for
+             (NORMAL, MADE + T('to 2', 'put m22 1', 'put ask 1', 'slot 64', 'slot 10 0', 'slot 18 0', 'slot 10 1', 'slot 18 1',
+                               'slot 50 0', 'slot 50 1', 'slot 50 2', 'slot 50 ffffffff'), None),
+             (NORMAL, MADE + [o for w in GOES for s in (0, 1) for o in pressed(w, s)], None),
+             (NORMAL, MADE + [o for w in GOES for s in (2, 3, 4) for o in pressed(w, s)], None),
+             (NORMAL, MADE + [o for w in STAYS for s in range(5) for o in pressed(w, s)], None),
+             # from the title to the file select, the logo gone in between
+             (NORMAL, MADE + T('slot 64', 'put trig 8', 'slot 64', 'put trig 0', 'slot 64', 'put logo 2 1 1', 'put touch 2', 'slot 64',
+                               'slot 64', 'put logo 0 0 0', 'slot 64', 'slot 64', 'frames 1', 'slot 68', 'gone 1'), None),
+             # a fade on: each fader's in turn, and the set's list; the screen covered
+             (NORMAL, MADE + [o for i in (0, 7, 14) for o in ['fsbusy %x 1' % i] + T('put trig 1', 'slot 64', 'to 2', 'slot 64', 'to 0') +
+                              ['fsbusy %x 0' % i]] + ['fslist 1'] + T('slot 64', 'to 2', 'slot 64') + ['fslist ffffffff'] + T('slot 64') +
+              [o for i in range(15) for o in ['fsbusy %x 2' % i] + T('to 0', 'slot 64') + ['fsbusy %x 0' % i] + T('slot 64')], None)]
+    # a machine made up: a state with an exit handler, one with no enter handler, both; with a logger set, to a state with a
+    # name and to two past the names; and a logger with nothing to tell, the scene's and the room's
+    cases.append((NORMAL, MADE + T(*['change %x %x %s' % (a, b, how) for a in range(5) for b in range(5) for how in ('x', 'n', 'xn')],
+                                   'change ff 1 n'), None))
+    cases += [(NORMAL, MADE + T('change ' + w), 'notported@10beb4') for w in ('0 1 l', '2 4 xl', '0 5 l', '1 7 l')]
+    cases.append((NORMAL, MADE + T('to 0', 'put quiet 1', 'slot 64'), 'notported@10beb4'))   # the frame's own change
+    cases.append((NORMAL, MADE + T(*[o for s in range(1, 5) for q in (1, 2, 3) for o in (
+        'to %x' % s, 'put logo 1 0 0', 'put quiet %x' % q, 'slot 64', 'slot 64', 'put quiet 0')]), None))
+    run(c, 'title_scene', cases, functions=SCENE_FUNCTIONS, waive=SCENE_WAIVE)
+
+
+@test('title_made', sources=startup_run.SOURCES + ME)
+def title_made(c):
+    """The scene made, prepared, left and destroyed, with too little room for each thing it makes; and its seven screens: put in
+    place, sent away, gone at once."""
+    good = ['bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0', 'bsleep 100000', 'bsv 2', 'bsleep 100000', 'bsput 4dd8' + ' 0' * 12,
+            'bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0']
+    # the save read by Save, a new file's, then the scene
+    cases = [(NORMAL, BASE + ['rzq ' + o for o in good] + T('make') + ['rzq bsstep', 'rzq bsleep 100000'] * 6 +
+              T('slot 28', 'slot 60', 'slot 64'), None)]
+    # the exit: the render singleton's words, the capture dropped or not, each of the file select's four away or not
+    away = [(n, s, x) for n in range(2, 6) for s, x in ((3, 4), (4, 4), (1, 1), (2, 2), (0, 1), (3, 3), (0, 0))]
+    cases.append((NORMAL, MADE + T('put flags 1 ff 9', *['put state %x %x %x' % a for a in away[2::7]], 'put capture 3 3', 'slot 68',
+                                   'put flags 0 0 0', 'put capture 0 0', 'slot 68', 'gone 0'), None))
+    cases.append((NORMAL, MADE + T(*[o for a in away for o in ('put state %x %x %x' % a, 'slot 68')]), None))
+    cases.append((NORMAL, MADE + T(*[o for s in range(5) for x in range(5) for o in ('put capture %x %x 1' % (s, x), 'drop 1',
+                                                                                  'put capture %x %x' % (s, x), 'drop 0',
+                                                                                  'put capture %x %x' % (s, x), 'drop 1')]), None))
+    # a screen gone at once, from each state, told each thing; a play moved to its end
+    cases.append((NORMAL, MADE + T(*['finish %x %x %x' % (n, s, x) for n in (0, 1, 2) for s in range(5) for x in range(5)]), None))
+    cases.append((NORMAL, MADE + T(*['end %x %x %x' % (m, i, h) for m in range(5) for i, h in ((0, 1), (3, 1), (0x40, 1), (0xFFFF, 1), (2, 0))]),
+                  None))
+    # the title in place and leaving, from each state of its own
+    cases.append((NORMAL, MADE + T('put logo 0 0 0', *[o for s in range(5) for x in range(5) for g in (0, 1) for o in (
+        'put state 0 %x %x' % (s, x), 'put stage %x' % (g * s), 'to 2', 'to 3')]), None))
+    # the listener told as an event starts or ends
+    cases.append((NORMAL, MADE + T(*[o for m in (0, 1) for r in (0, 1) for s in (0, 3, 4, 0xFF) for o in (
+        'put m144 %x' % m, 'put reach %x' % r, 'put step %x' % s, 'event')]) + T('middle', 'exec 0', 'exec 2'), None))
+    cases.append((NORMAL, BASE + T('attach'), None))
+    cases += [(NORMAL, MADE + T('gone %x' % v), None) for v in (1, 2)]
+    # prepared a second time; with no StreetPass of its own yet: made, and then a file handed out to it
+    cases.append((NORMAL, MADE + T('slot 6c', 'slot 64'), None))
+    cases.append((NORMAL, BASE + ['rzinit'] + saved(1, 3, 5) + T('make', 'pass 0', 'slot 28'), 'notported@19cdbc'))
+    # too little room: for the task, for its camera, the place behind, its tables and names; for the holder of the
+    # screens; for each screen in turn; for the logo
+    cases += [(NORMAL, BASE + saved(1, 3, 5) + ['rfill %x' % n] + T('make'), stop) for n, stop in ROOM]
+    cases.append((NORMAL, BASE + saved(1, 3, 5) + T('make') + ['rfill 0'] + T('slot 28'), 'fault@10da88'))
+    sizes = [0x238, 0x80, 0x8C, 0x16C, 0x8C, 0x88, 0x7C]
+    cases += [(NORMAL, MADE + ['rfill %x' % (sum(sizes[:n]) + 0x10 * n + 0x20)] + T('screens'), 'fault@60b5c4') for n in range(7)]
+    cases.append((NORMAL, MADE + ['rfill %x' % (sum(sizes) + 0x70 + 0x40)] + T('slot 6c'), 'fault@29d350'))
+    run(c, 'title_made', cases, functions=MADE_FUNCTIONS, waive=MADE_WAIVE)
+
+
+PLACE_FUNCTIONS = [(0x004C38B0, 0x58), (0x004C3DF4, 80), (0x004C3A70, 0x128), (0x00320B74, 0x18), (0x00320BF8, 0xD8), (0x0054D224, 28),
+                   (0x004AD758, 0x20), (0x0051C84C, 0x80), (0x00320CF8, 60), (0x001726E0, 36), (0x001DBC94, 8)]
+
+
+@test('title_places', sources=startup_run.SOURCES + ME)
+def title_places(c):
+    """A save handed out to the game (0x004C3A70): files in every kind of place, new and played, before and after the saves are
+    read, with each of the objects it goes to there or not; the room the title shows for each; and Shad's 20 numbers in and
+    out of order."""
+    go = lambda s: BASE + s + T('make', 'slot 28')
+    cases = [(NORMAL, go(saved(0, 8, 0)), None), (NORMAL, go(saved(2, 0, 0x3F, 0x12348000)), None)]
+    kinds = [(k, n) for k in (0, 5, 6, 7, 8, 0x1A, 0x1B, -1) for n in (0, 1, 0x3F, 0x40, 0x41, -1, -0x80000000)]
+    cases.append((NORMAL, MADE + [o for k, n in kinds for o in saved(1, k, n)[2:] + T('set 1', 'give')], None))
+    cases.append((NORMAL, MADE + [o for w, k in ((1, 0), (1, 5), (1, 0x1F), (1, 0x20), (1, 0x7F), (1, -1), (0, 0)) for o in
+                                  T('put here %x %x' % (w, k & 0xFF), 'give', 'set 0', 'set 2')], None))
+    cases.append((NORMAL, MADE + [put(0x9B8, 0, 0, 0, 0)] + T('give', 'set 2', 'hand') + [put(0x9B8, 0, 1, 0, 0)] + T('pass 0', 'give', 'set 0'),
+                  None))
+    cases.append((NORMAL, MADE + T('put objects 3', 'hand', 'put objects 7', 'hand', 'put objects b', 'hand', 'put m25 3', 'hand'), None))
+    rows = [list(range(20)), list(range(19, -1, -1)), [0] * 20, list(range(1, 21)), list(range(19)) + [0], [1] + list(range(1, 20))]
+    cases.append((NORMAL, MADE + T('put m25 0') + [o for i, r in enumerate(rows) for o in
+                                                   [put(SLOT[1] + 0x360 + 0xF0, *r, (4, 5, 0xFF, 0, 6, 1)[i])] + T('order')] +
+                  T('put m25 2', 'order'), None))
+    cases += [(NORMAL, MADE + T('set 3'), 'ours@4c38cc')]
+    cases += [(NORMAL, MADE + T(*ops), stop) for ops, stop in (
+        (['put m25 0', 'hand'], 'notported@1dbcbc'), (['put objects 1f', 'hand'], 'notported@4c6a78'))]
+    run(c, 'title_places', cases, functions=PLACE_FUNCTIONS, waive=_w(
+        'the text in the function\'s own code is 31 characters long, under the 0x33 it has room for', (0x00320C78, 'failed'),
+        *_ran(0x00320C7C, 0x00320C80), (0x00320C84, 'held'), (0x00320C90, 'held'), *_ran(0x00320CC4, 0x00320CD0)))
+
+
+@test('title_stops', sources=startup_run.SOURCES + ME)
+def title_stops(c):
+    """What the scene stops at: each thing it reads through null when it is not there; and, with nothing answered, the first
+    function that has no port."""
+    cases = []
+    cases.append((NORMAL, BASE + T('put lose 9', 'make'), 'fault@4c36e0'))
+    COVER = ['fsbusy %x 2' % i for i in range(15)]   # a fader over the screen keeps the scene in state 0
+    cases += [(NORMAL, [p for o in MADE + T(*ops) for p in (COVER if o == 'rtitle cover' else [o])], stop) for ops, stop in (
+        (['put lose 0', 'slot 64'], 'fault@520b50'), (['put lose a', 'slot 64'], 'fault@520b54'), (['put lose 1', 'slot 64'], 'fault@29b6c8'),
+        (['put lose 8', 'slot 64'], 'fault@29b74c'), (['put lose 5', 'to 1', 'slot 64'], 'fault@29b7d4'),
+        (['put lose 4', 'to 1', 'slot 64'], 'fault@29b7e4'), (['put lose 4', 'to 2'], 'fault@29cc14'),
+        (['put lose 4', 'put logo 0 1 0', 'cover', 'slot 64'], 'fault@29b870'), (['put lose 2', 'put logo 0 1 0', 'slot 64'], 'fault@29b884'),
+        (['put lose 2', 'to 2'], 'fault@29cc28'), (['put lose 3', 'to 2'], 'fault@2dfed0'), (['put lose 3', 'to 3'], 'fault@2dfc34'),
+        (['put lose 3', 'exec 1'], 'fault@54743c'), (['put lose 3', 'put logo 0 0 1', 'exec 1'], 'fault@2dfb68'),
+        (['put lose 3', 'slot 68'], 'fault@2dfd08'), (['put lose 2', 'slot 68'], 'fault@29b8f0'), (['put lose 6', 'drop 1'], 'fault@12e620'),
+        (['put lose 7', 'slot 68'], 'fault@12e61c'), (['put maps ffffffff', 'hand'], 'fault@320c10'), (['put objects e', 'hand'], 'fault@10e4d8'),
+        (['put objects d', 'hand'], 'fault@1dbc94'))]
+    # a place that is none: only the kind's flags need the object at 0x0070C8E0
+    cases += [(NORMAL, MADE + saved(1, 0x1B, 0)[2:] + [put(SLOT[1] + 0x1600, v)] + T('put maps ffffffff', 'hand'), stop)
+              for v, stop in ((1, None), (0, 'fault@10e4d8'))]
+    cases += [(NORMAL, START + ['rzq bsopen 1'] + saved(1, 3, 5) + T('clear', 'make'), 'notported@29c760')]
+    run(c, 'title_stops', cases, functions=[(0x0029B99C, 4)])

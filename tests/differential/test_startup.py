@@ -3751,7 +3751,7 @@ def first_scene_slots(c):
     C += [(NORMAL, s + ['fk - -', 'rzkind 2 3 0', 'fst 0 4', 'rzask 2 0 2']), (NORMAL, s + ['rzask 1 5 3']),
           (NORMAL, s + ['rznext']), (NORMAL, s + ['rzput o60 0', 'smap 0 1 1 1 4', 'rznext']),
           (NORMAL, s + ['rzput o60 0', 'rznext'], 'fault@582278'),
-          (NORMAL, s + ['rzput e22 1', 'rznext'], 'notported@109630'),
+          (NORMAL, s + ['rzput e22 1', 'rznext'], 'fault@19aaac'),
           (NORMAL, s + ['rzput t30 1', 'rznext']), (NORMAL, s + ['fsbusy 4 1', 'rznext']),
           (NORMAL, s + ['rzput e28 0', 'rznext', 'rzput e28 1', 'rzput o60 1', 'rznext', 'rzput o61 1', 'rznext']),
           (NORMAL, [o for o in s if o != 'fset'] + ['rznext'], 'fault@14a368')]
@@ -3844,7 +3844,7 @@ def first_scene_start(c):
     C += [(NORMAL, N + [o for h in ('1a', '19', '13', 'b', '1b') for o in ('rzput hold ' + h, 'rzexec 0')], 'notported@37afc4'),
           (NORMAL, N + ['rzput hold ffffffff', 'rzput tbc 1', 'rzexec 0'], 'notported@37afc4'),
           (NORMAL, N + ['rzput hold ffffffff', 'rzput tbc 0', 'rzexec 0'], None), (NORMAL, N + ['rzput tbc ffff', 'rzexec 0'], None)]
-    C.append((NORMAL, N + ['rzput e22 1', 'rznext'], 'notported@109630'))
+    C.append((NORMAL, N + ['rzput e22 1', 'rznext'], None))
     C.append((NORMAL, N + ['rzput 9c0 0', 'rzto 0', 'rzput tbc 5', 'rzput td0 1', 'rzslot 58', 'rzslot 58'], None))
     C.append((NORMAL, N + q(MADE + ['rzto 0', 'rzslot 30', 'rzput s16 1', 'rzput e20 0', 'rzslot 30', 'rzslot 58', 'rzput hold 1b',
                                     'rzslot 58']), 'notported@37afc4'))
@@ -4445,8 +4445,8 @@ ROOT_HEAPS = ('with no root heap at all the prepare never gets here: its first r
               'heap 0x0049CEC8 never set, whatever the stack held')
 ROOT_NONE = ('the input task\'s request always makes its task (the heap has room), and Singleton00716638 is made once, in a '
              'heap with room')
-ROOT_ATTACH = ('a task asking for its own place (+0x61) or with no parent, and pausing (0x0048D02C), are not ported: every '
-               'start-up task has the root as its parent and +0x61 clear, and none is paused')
+ROOT_ATTACH = ('every start-up task has the root as its parent and +0x61 clear, and none is paused: pausing one '
+               '(0x0048D02C) is title_scene\'s')
 ROOT_KINDS = ('the root task\'s prepare asks the managers\' attach only for kind 0 (sysCalc): the other kinds are '
               'startup_h_tasks\'s')
 ROOT_PREPARE_WAIVE = (_w(ROOT_GUARD, (0x004ECA68, 'held'), (0x004ECA78, 'held'), (0x004ECB5C, 'held'), (0x004ECB70, 'held'),

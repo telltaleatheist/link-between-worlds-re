@@ -75,12 +75,11 @@ Task48D088::Task48D088(const TaskFactoryArg& arg, const char* name_, uint32_t ad
 
 void Task48D088::slot58() {}   // 0x0048D018
 
-// 0x0048D01C. Pausing (0x0048D02C on) is not ported: nothing pauses a task yet.
-void Task48D088::pauseCalc(bool pause) {
-    if (pause)
-        albw::notPorted(0x0048D02C);
-    node.setPauseFlag(0);
-}
+// 0x0048D01C
+void Task48D088::pauseCalc(bool pause) { node.setPauseFlag(pause ? 1 : 0); }
+
+// 0x00109630, which runs on into the node's unlock (0x00109698).
+void Task48D088::pauseTree(bool pause) { node.setPauseFlag(pause ? 3 : 0); }
 
 // 0x0048CF74
 void Task48D088::attachCalc() {
@@ -99,7 +98,8 @@ void Task48D088::attachCalc() {
 
 void Task48D088::detachCalc() { albw::notPorted(0x00490C30); }
 
-MethodTreeNode* Task48D088::getMethodTreeNode(int32_t) { albw::notPorted(0x0048D008); }
+// 0x0048D008
+MethodTreeNode* Task48D088::getMethodTreeNode(int32_t which) { return uint32_t(which) <= 1 ? &node : nullptr; }
 
 AudioTask* AudioTask::sInstance = nullptr;
 

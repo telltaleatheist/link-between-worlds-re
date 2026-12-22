@@ -224,6 +224,8 @@ struct Object0070C8E0 {
     // 0x0027A4DC: the kind's extra model file loaded: vr_Omote for Hyrule (0), vr_Ura for Lorule (1), the audience for the
     // battles (0x18 to 0x1A), none for another.
     static void loadKindModel(int32_t kind);
+    // 0x004AD758: the flags of the kind of the room at 0x00709DF8's +0x18 from the save (MapKind::loadFlags).
+    void loadKindFlags();
     // 0x004ACDF4: the current kind's flags at +0x11C cleared.
     void clearFlags11C();
     // 0x004AD9E8: flag `id` of the set `bank` (flagOf's) set or cleared; when that changes it, the actors that wait on it
@@ -291,6 +293,10 @@ struct Object0070C8E0 {
 
 // The object at 0x0070D858 (the race's, by docs/sound.md's reading of the room music: not checked).
 struct Object0070D858 {
+    // 0x001726E0: what the save keeps of it (0x60 bytes) copied to +0x10, and bit 0 of +0x2B4 set.
+    void load(const uint8_t* saved);
+
+    uint8_t m10[0x60] = {};   // +0x10
     uint8_t m70 = 0;      // +0x70: the race on, 0 to 8; 9 none
     // +0x224: what each race runs as it ends, given how (the constructor 0x00172828, not ported, gives every one). A
     // null one stops by its function's address (kEnds).
@@ -319,15 +325,36 @@ struct Object0070D858 {
     static Object0070D858* sInstance;   // 0x0070D858
 };
 
-// The object at 0x007142C8, as far as the stage loader tells it which of nine actors a stage's file has (0x00279FF8 to
-// 0x0027A178). What it is has not been traced.
+// The object at 0x00711010, as far as a save is handed out to it. What it is has not been traced.
+struct Object00711010 {
+    struct Part14;
+    Part14* m14 = nullptr;   // +0x14
+
+    // 0x001DBC94, which runs on into 0x001DBC9C: +0x14's own from the save's part `saved` in the main game; nothing in a
+    // scene of another kind. The main game's part is not ported.
+    static void load(const Object00711010* object, const uint8_t* saved);
+
+    static Object00711010* sInstance;   // 0x00711010
+};
+
+// The object at 0x007142C8, as far as a save is handed out to it and the stage loader tells it which of nine actors a
+// stage's file has (0x00279FF8 to 0x0027A178). What it is has not been traced.
 struct Object007142C8 {
     struct Part12C {
         uint8_t m10 = 0;   // +0x10
         uint8_t m11 = 0;   // +0x11
         uint8_t m12 = 0;   // +0x12
     };
+    static constexpr uint32_t kOrder = 20;
     Part12C* m12C = nullptr;   // +0x12C
+    // +0x136: what the save keeps of it. +0xF0 of it are 20 numbers, each of 0 to 19 once (0x00320CF8 puts them in order),
+    // and +0x104 after them a number below 5.
+    uint8_t m136[0x200] = {};
+
+    // 0x0051C84C, in the main game only: the save's 0x200 bytes taken, the 20 numbers put in order when one of 0 to 19 is
+    // not there, and the number after them held to 4.
+    void load(const uint8_t* saved);
+
     uint8_t m340 = 0;          // +0x340
 
     static Object007142C8* sInstance;   // 0x007142C8
