@@ -94,7 +94,7 @@ the loudest sample. The script is one press a line, `<frame> <button>`, the butt
 
 ## Tests
 
-`tests/viewer/viewer_tests.cpp`, through the ledger as `viewer_pages`, `_focus`, `_refusals`, `_music`, `_headless`, `_args`, `_text` and `_room_music` (the room's music over the player's own dump: ALBW_DUMP and ALBW_CODE_BIN) (labels, parts, markers and the language fallback, on a made-up message file and map) (and `datapath_finder`, `datapath_binary_clean` for the data-file lookup). Every dump is made up
+`tests/viewer/viewer_tests.cpp`, through the ledger as `viewer_pages`, `_focus`, `_refusals`, `_music`, `_headless`, `_args`, `_text`, `_map_marks` (how many Maiamai and heart pieces the map marks, over the player's own dump) and `_room_music` (the room's music over the player's own dump: ALBW_DUMP and ALBW_CODE_BIN) (labels, parts, markers and the language fallback, on a made-up message file and map) (and `datapath_finder`, `datapath_binary_clean` for the data-file lookup). Every dump is made up
 in the test but the room music's (`tests/viewer/maker.h`: a made-up RomFS with one page archive of one layout, and a sound archive with one stream, one wave and one
 sequence, built by the sound tests' own builders), so no game byte is in the repo. They check the page order and wrapping, the highlight and the
 d-pad, the name overlay, the refusals (missing, damaged and wrong dumps, a damaged layout skipped), the music (refused without sound tables, a

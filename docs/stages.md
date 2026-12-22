@@ -125,9 +125,28 @@ and +0x52, `UNQ` +0x54, `SER` +0x56, the count of links and up to 0x60 of them (
 
 **The class.** The `ID` is looked up in the table of 16-bit numbers at `0x0069E248` (`0x003C79C0`, 570 entries, the last not an `ID`). Its place there, through the table at `0x0070C998` (`0x003C5604` fills it the first
 time, from constants), is the actor's number: the one its name, its models and its profile go by (docs/actors.md; `0x0019B04C`, ported). 567 rows have an actor, each a different one; the
-rows of the two `System` `ID`s have none. The tables were worked out from the code alone and are the same, number for number, as the ones the running original had. The 292 stage files of Mapdata.byaml's list use
+rows of the two `System` `ID`s and the last have none (their words stay 0). The tables were worked out from the code alone and are the same, number for number, as the ones the running original had. The 292 stage files of Mapdata.byaml's list use
 541 of the 567. **So the `ID` is a row of a table, and an entry's class and name are now known**: `ID` 308, the Maiamai, is the actor 127, `ObjKinSta`; the actor 173, `MojHeartPiece`, is
 `ID` 99.
+
+**Both are ported** (ALBW-310: `src/game/common/entry_actor.cpp`, `entryPlace` and `entryActor`; tests `entry_place`, `entry_actor`, `entry_actor_refused`). The numbers are never in the repository:
+`albw::loadGameTables` reads them from the player's code.bin when the program starts, as it does the actors' names (docs/actors.md), into `GameTables::entryIds` and `entryActors`:
+
+- **The `ID`s** are data in code.bin, 570 halfwords at `0x0069E248`.
+- **The actors' numbers** are read out of `0x003C5604`'s literal pools. For each place, in order, the function loads a literal, loads the word it points at (the actors' numbers are constants in the read-only
+  data) and stores it. The literals stand in the same order as the places, in two pools with three places left out, so four runs give them all: places 0 to 329 from `0x003C65B0`, 330 to 336 from
+  `0x003C760C`, 338 to 420 from `0x003C7628`, 422 to 568 from `0x003C7774`. Only these four runs are in our source. A row for each place, as the actors' names have, would give the list away: the
+  word a literal points at lies at `0x00693060` plus four times the number it holds.
+- **A wrong reading is caught twice.** The load fails on a literal outside code.bin, a number that is no actor's (0x280 or more) or an actor with two places; and `entry_actor` compares the whole table with the one
+  the original fills when it runs. A dump of another release is refused before that, by its SHA-1 (`load_code_bin`).
+
+**At the ends.** The lookup looks at the first entry, then at two a step, places 1 to 568, so the table's last (0xFFFF) is never looked at. **An `ID` the table lacks gives place -1, and the original then reads the
+word before the table** (`0x0070C994`), which the static initializer `0x005A14A0` sets to 0 (a search of the code for a store to it by its address, or by an offset from one near it, found no other): the entry becomes the actor
+0, `MapFloatRoom`. No `Objs` entry of the player's files does this: the only `ID`s the table lacks are negative (25 entries, -1 and -2), and the loader passes over those first (`0x0027B014`). At any other place outside
+the table the original reads what lies beside it, and ours stops (FIX (A), docs/fixes.md).
+
+**Who asks.** `0x003C79C0` has one caller, the loader (`0x0027B020`); `0x003C5604` has six: the loader with that answer (`0x0027B02C`), and five with a place written in the code (`0x00371EC0`, `0x00372014`, `0x0059C6B0`,
+`0x005B6378`, `0x005DEC8C`), for which the place is a name for the actor.
 
 **The checks** (`0x00279C14`), in order; the first that fails drops the entry:
 
@@ -189,7 +208,7 @@ In porting order, 8 KB or less each, but for L3: one function of 9,148 bytes tha
 |---|---|---|---|---|---|---|---|---|
 | L1 (ported) | A stage file's rails and an entry's numbers | 3,524 | 6 | 3,480 | `0x0027A604`, `0x0027B0F0`, `0x0027ACA4`, `0x0027BA50` | the paths that platforms, guards and cameras follow; where each thing stands, how big, turned which way | a new op beside `course_read`'s (tests/objects/course_read.py): each function called on every stage file of the player's copy and on made-up ones, the lists compared byte for byte |  |
 | L2 | Rooms, entrances and scenery blocks | 4,592 | 14 | 4,592 | `0x0016ECBC`, `0x0027BAFC`, `0x0016EA5C`, `0x0065888C` | the rooms of a stage, the doors Link comes in by, and the grass, bushes, rocks and trees laid out by the block | the same op over every `System` entry, the whole stage object (0x15B74 bytes) compared | L1 |
-| L3 | Which actor an entry is | 9,244 | 2 | 9,244 | `0x003C5604`, `0x003C79C0` | every enemy and object in a file gets its class and name; heart pieces and Maiamai can be told by name | every number of 16 bits through `0x003C79C0` and every row through `0x003C5604`. Rows generated from the player's code.bin, as the actors' names are |  |
+| L3 (ported, ALBW-310) | Which actor an entry is | 9,244 | 2 | 9,244 | `0x003C5604`, `0x003C79C0` | every enemy and object in a file gets its class and name; heart pieces and Maiamai can be told by name | every number of 16 bits through `0x003C79C0` and every row through `0x003C5604`. Rows generated from the player's code.bin, as the actors' names are |  |
 | L4 | Whether an entry is there now | 3,636 | 13 | 3,624 | `0x00279C14`, `0x0027AE98`, `0x004C43E0`, `0x00547578` | what is hidden, taken or not yet open stays away; the rest is lined up to be made | `0x0027AE98` on every stage with flags and state rows drawn, the kept list and the queue compared | L1, L2, L3 |
 | L5 | The queue that makes the actors | 4,084 | 8 | 3,804 | `0x004C5100`, `0x004C4884`, `0x001E5884`, `0x004C4AF4` | enemies, chests and people come into being, a few a frame during a scene | the queue filled by L4, with made-up profiles whose maker both sides answer; then with the first ported actor | L4 |
 | L6 | A room's own light | 6,712 | 18 | 6,712 | `0x00270E38`, `0x001B7070`, `0x001B7660`, `0x00272FA4` | light, fog and colors change with the room | an op on the light singleton after K4's set-up, over the player's environments | K4, K16 |
@@ -208,10 +227,10 @@ lights; they need their own survey.
 
 ### What the viewer takes from it
 
-The map page (`map_load.cpp`: the Maiamai) and the drawn room (`scene_load.cpp`: names and places) read a stage with the game's iterator and L1's functions ("What the program reads", below); the loop over the entries is ours. Two
+The map page (`map_load.cpp`: the Maiamai and heart pieces) and the drawn room (`scene_load.cpp`: names and places) read a stage with the game's iterator and L1's functions ("What the program reads", below); the loop over the entries is ours. Two
 stories can take it further:
 
-- **L3 gives each entry its actor's name**, so the map can pick the Maiamai by the game's own table, and mark the heart pieces too.
+- **L3 gives each entry its actor** (ported): the map picks the Maiamai by the game's own table, and marks the heart pieces too.
 - **L4 (with L2 and L3) is the game's own loop**, but it is not a drop-in for the map: it drops what the save's flags say is not there yet. Every one of the 100 Maiamai needs a save flag, so with an empty
   save the game places none of them. A viewer that uses it must answer the flags itself, give it a state row for the stage (L9 makes them), and let it load models (`0x0019B064`).
 
@@ -361,12 +380,13 @@ but not say which are rescued without that link, and nothing was checked against
 
 ## Heart pieces
 
-The actor `MojHeartPiece` is number 173, and the game's table gives it the `ID` 99 ("How an entry becomes an actor", below). The 292 stage files of Mapdata.byaml's list place 21 of them. The other heart
+The actor `MojHeartPiece` is number 173, and the game's table gives it the `ID` 99 ("How an entry becomes an actor", below). The 292 stage files of Mapdata.byaml's list place 21 of them:
+7 in the Hyrule field's stages and 6 in the Lorule field's, which the map page marks (docs/map.md), and 8 in caves. The other heart
 pieces must come from somewhere else (`GetItem.byaml` lists `HeartPiece`): not traced. **Not done**: heart pieces in Progress.
 
 ## What the program reads
 
 The courses are read by the game's reader above: the map page asks for them through `game_course` (`src/apps/viewer/game_side.h`). The stages
 are read by `read_stage` (`src/apps/viewer/stage_places.cpp`): the game's BYAML iterator walks `Objs` and `System`, and the game's `0x0027BA50` and `0x0027ACA4` read each entry's place and numbers. It lists every entry's name and place,
-and the Maiamai (kind 308) with their number. It refuses a file with no such list, or an entry with no kind, place or numbers. The game's reader checks a file's header and string tables only, so a file damaged past
+and apart the `Objs` entries with their `ID`, first number and place, from which the map page picks the Maiamai and heart pieces by actor (`actorOfEntryId`, `src/game/common/entry_actor.h`). It refuses a file with no such list, or an entry with no kind, place or numbers. The game's reader checks a file's header and string tables only, so a file damaged past
 those is read as it stands, as on the console, and opening the dump does not check every file's hash. The rest of the stage loader (`0x002761A0`) is not ported.

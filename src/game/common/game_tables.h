@@ -45,6 +45,9 @@ constexpr uint32_t kActorModelNames =
 #undef ACTOR_NAME
 #undef ACTOR_MODEL_NAME
 
+// How many places the stage files' IDs have (the tables at 0x0069E248 and 0x0070C998).
+constexpr int32_t kEntryPlaces = 570;
+
 struct GameTables {
     AtanRow atan[129];        // 0x006C53D8: atan(i / 128) for i from 0 to 128 (the last row's base is 0x20000000, 45 degrees)
     uint32_t filterSizes[3];  // 0x00716150: nn::snd's reverb's default comb and all-pass lengths, in samples
@@ -116,6 +119,10 @@ struct GameTables {
     uint8_t actorModelCounts[0x280];
     uint16_t actorModelFirst[0x280];
     char actorModelNames[kActorModelNames][64];
+    // Which actor a stage file's entry is (docs/stages.md, "How an entry becomes an actor"): the IDs at 0x0069E248, and at
+    // the same places the actors' numbers, as 0x003C5604 fills the table at 0x0070C998. The places it gives no actor are 0.
+    uint16_t entryIds[kEntryPlaces];
+    int32_t entryActors[kEntryPlaces];
 };
 
 // Fills the tables from the player's code.bin (the code segment mapped at 0x00100000); false if it is too short.

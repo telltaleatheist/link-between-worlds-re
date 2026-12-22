@@ -34,7 +34,7 @@ label = "menu.page.gear"
 zoom_percent = ["200", "400"]
 # While zoomed in, the right stick moves the view: map texture pixels per step at full push (1 to 64).
 pan_speed = 6
-maiamai_button = "y"       # show or hide the Maiamai markers
+maiamai_button = "y"       # show or hide the Maiamai's and heart pieces' marks
 world_button = "x"         # switch between Hyrule and Lorule
 zoom_in_button = "zr"
 zoom_out_button = "zl"

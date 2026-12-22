@@ -471,6 +471,7 @@ address	upstream_source	left_out	ours	story
 003C1EEC	src/work7/ds4/f_3C1EEC.cpp	yes	src/game/player/effect_slots.cpp	ALBW-215
 003C1F50	src/work7/gpt18/func_003C1F50.cpp	yes	src/game/player/effect_slots.cpp	ALBW-215
 003C2178	src/work7/gpt18/func_003C2178.cpp	yes	src/game/common/fader_tasks.h	ALBW-277
+003C79C0	src/work7/ds4/f_3C79C0.cpp	yes	src/game/common/entry_actor.cpp	ALBW-310
 003C7A20	src/work7/ds4/f_3C7A20.cpp	yes	src/game/common/byaml_iter.cpp	ALBW-184
 003C7AB0	src/work7/ds4/f_3C7AB0.cpp	yes	src/game/sdk/rom_fs.cpp	ALBW-172
 003C8AB4	src/work7/gpt18/func_003C8AB4.cpp	yes	src/game/sdk/rom_fs.h	ALBW-172

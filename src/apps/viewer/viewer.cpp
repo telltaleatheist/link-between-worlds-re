@@ -802,8 +802,23 @@ static bool sample_map(const albw_ui::RasterImage& art, float u, float v, uint8_
     return true;
 }
 
-// The map page's own drawing over the layout (docs/map.md): the map texture in the area map's box at the zoom and pan, the Maiamai markers placed by
-// the game's transform, the buttons' words and the world's name.
+// The map's marks, each told by its shape alone: a small diamond for a Maiamai, a larger heart for a heart piece. '#' is the edge, 'o' the inside.
+constexpr int kMarkSize = 9;
+static const char* const kMaiamaiMark[kMarkSize] = {"         ", "   ###   ", "  ##o##  ", " ##ooo## ", " #ooooo# ", " ##ooo## ", "  ##o##  ", "   ###   ", "         "};
+static const char* const kHeartMark[kMarkSize] = {" ##   ## ", "#oo# #oo#", "#ooo#ooo#", "#ooooooo#", "#ooooooo#", " #ooooo# ", "  #ooo#  ", "   #o#   ", "    #    "};
+
+static void draw_mark(albw_ui::RasterImage* img, const char* const (&mark)[kMarkSize], int x, int y, uint8_t r, uint8_t g, uint8_t b) {
+    for (int dy = 0; dy < kMarkSize; dy++)
+        for (int dx = 0; dx < kMarkSize; dx++) {
+            const char c = mark[dy][dx];
+            const int px = x + dx - kMarkSize / 2, py = y + dy - kMarkSize / 2;
+            if (c == '#') put_px(img, px, py, 0, 0, 0, 255);
+            else if (c == 'o') put_px(img, px, py, r, g, b, 255);
+        }
+}
+
+// The map page's own drawing over the layout (docs/map.md): the map texture in the area map's box at the zoom and pan, the Maiamai's and the heart
+// pieces' marks placed by the game's transform, the buttons' words and the world's name.
 void Viewer::draw_map(albw_ui::RasterImage* img) {
     const albw_viewer::MapWorldData& d = map_data();
     const float scale = map_->scale();
@@ -818,30 +833,44 @@ void Viewer::draw_map(albw_ui::RasterImage* img) {
             }
             put_px(img, kMapCenterX + x, kMapCenterY + y, rgb[0], rgb[1], rgb[2], 255);
         }
-    int drawn = 0;
+    // A mark's place on the screen; false when the mark, `r` pixels to each side of it, wouldn't be whole inside the box.
+    auto place = [&](const albw_ui::MapMarker& m, int r, int* px, int* py) {
+        float sx = 0, sy = 0;
+        map_->to_screen(m.x, m.z, (float)kMapCenterX, (float)kMapCenterY, &sx, &sy);
+        *px = (int)std::lround(sx);
+        *py = (int)std::lround(sy);
+        return *px >= kMapCenterX - half + r && *px < kMapCenterX + half - r && *py >= kMapCenterY - half + r && *py < kMapCenterY + half - r;
+    };
+    map_markers_drawn_ = map_hearts_drawn_ = 0;
     if (map_->maiamai_on()) {
+        int px = 0, py = 0;
         for (const albw_ui::MapMarker& m : d.markers) {
-            float sx = 0, sy = 0;
-            map_->to_screen(m.x, m.z, (float)kMapCenterX, (float)kMapCenterY, &sx, &sy);
-            const int px = (int)std::lround(sx), py = (int)std::lround(sy);
-            if (px < kMapCenterX - half + 3 || px >= kMapCenterX + half - 3 || py < kMapCenterY - half + 3 || py >= kMapCenterY + half - 3) continue;
-            drawn++;
-            const uint8_t fr = m.rescued ? 255 : 255, fg = m.rescued ? 200 : 255, fb = m.rescued ? 40 : 255;   // gold once rescued, white while not
-            for (int dy = -3; dy <= 3; dy++)
-                for (int dx = -3; dx <= 3; dx++) {
-                    const int r = std::abs(dx) + std::abs(dy);
-                    if (r == 3 || r == 4) put_px(img, px + dx, py + dy, 0, 0, 0, 255);
-                    else if (r < 3) put_px(img, px + dx, py + dy, fr, fg, fb, 255);
-                }
+            if (!place(m, 3, &px, &py)) continue;
+            map_markers_drawn_++;
+            draw_mark(img, kMaiamaiMark, px, py, 255, m.rescued ? 200 : 255, m.rescued ? 40 : 255);   // gold once rescued, white while not
             if (map_->zoom_level() > 0) draw_text(img, std::to_string(m.number), px + 5, py - 8);
         }
+        for (const albw_ui::MapMarker& m : d.hearts) {
+            if (!place(m, 4, &px, &py)) continue;
+            map_hearts_drawn_++;
+            draw_mark(img, kHeartMark, px, py, 235, 60, 80);
+        }
     }
-    map_markers_drawn_ = drawn;
     const std::string world = tr(map_->world() == albw_ui::MapWorld::Hyrule ? "map.world.hyrule" : "map.world.lorule");
     std::string head = world;
     if (map_->zoom_level() > 0) head += "  " + tr("map.zoom", {{"percent", std::to_string(map_->config().zoom_percent[(size_t)map_->zoom_level()])}});
     draw_text(img, head, kMapCenterX - half + 4, kMapCenterY - half + 3);
-    if (map_->maiamai_on()) draw_text(img, tr(d.total > (int)d.markers.size() ? "map.count_some" : "map.count", {{"count", std::to_string(d.markers.size())}, {"total", std::to_string(d.total)}}), kMapCenterX - half + 4, kMapCenterY + half - 20);
+    if (map_->maiamai_on()) {
+        draw_text(img, tr(d.total > (int)d.markers.size() ? "map.count_some" : "map.count", {{"count", std::to_string(d.markers.size())}, {"total", std::to_string(d.total)}}), kMapCenterX - half + 4, kMapCenterY + half - 20);
+        if (!d.hearts.empty() && have_font_) {   // the heart pieces' own count in the bottom right corner: their mark and the number
+            const std::string n = std::to_string(d.hearts.size());
+            const int x = kMapCenterX + half - 4 - albw_assets::layout_utf8(font_.font, n.c_str(), n.size(), 512).width, y = kMapCenterY + half - 20;
+            for (int dy = -2; dy < 18; dy++)
+                for (int dx = -14; dx < -3; dx++) put_px(img, x + dx, y + dy, 0, 0, 0, 200);   // the number's dark box, carried on under the mark
+            draw_text(img, n, x, y);
+            draw_mark(img, kHeartMark, x - 8, y + 8, 235, 60, 80);
+        }
+    }
     static const char* const keys[kMapButtons] = {"map.btn.maiamai", "map.btn.world", "map.btn.zoom", "map.btn.bell"};
     for (int i = 0; i < kMapButtons; i++) {
         const int x0 = map_button_x(i), bw = kMapButtonW[i];

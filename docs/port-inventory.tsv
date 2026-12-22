@@ -12417,8 +12417,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003C506C	92	unmatched		player	vtable: 7 labelled in its table(s) agree						
 003C50C8	8	honest	src/work5/templater/gen/func_003C50C8.cpp	player	vtable: 6 labelled in its table(s) agree				free		
 003C50D0	1332	unmatched		enemies	string: EnemyShadowLinkStateBoomerang (1)						
-003C5604	9148	unmatched		unknown	no evidence			2276			
-003C79C0	96	honest	src/work7/ds4/f_3C79C0.cpp	sdk/system	sdk: albw-native area 'fs'				layout		
+003C5604	9148	unmatched		unknown	no evidence	src/game/common/entry_actor.cpp albw::entryActor and src/game/common/game_tables.cpp loadEntryActors	entry_actor,entry_actor_refused,viewer_map_loader,viewer_map_marks	2276			
+003C79C0	96	honest	src/work7/ds4/f_3C79C0.cpp	sdk/system	sdk: albw-native area 'fs'	src/game/common/entry_actor.cpp albw::entryPlace	entry_place,entry_actor,viewer_map_loader,viewer_map_marks		layout		
 003C7A20	80	honest	src/work7/ds4/f_3C7A20.cpp	engine	sdk: albw-native area 'framework'	src/game/common/byaml_iter.cpp albw::ByamlIter::ByamlIter(file)	startup_byaml		layout		
 003C7A70	16	honest	src/work7/ds7/hid_st00.cpp	engine	sdk: albw-native area 'framework'	src/work7/ds7/hid_st00.cpp (upstream source, built natively)	upstream_engine_1		free		
 003C7A80	24	honest	src/work7/gpt18/func_003C7A80_nw.cpp	unknown	no evidence				free		

@@ -34,6 +34,7 @@ constexpr uint32_t kStageOutRows = 0x006A3630;
 constexpr uint32_t kHeightScales = 0x006A36AC;
 constexpr uint32_t kActorGroups = 0x00693A60;
 constexpr uint32_t kActorModelCounts = 0x00693CE0;
+constexpr uint32_t kEntryIds = 0x0069E248;
 constexpr uint32_t kEnd = kEffectPointLists + sizeof(GameTables::effectPointLists) / 2 * 4;
 
 GameTables gTables;
@@ -222,6 +223,34 @@ bool loadActorNames(const uint8_t* code, std::size_t size) {
     return counted == kActorModelNames;
 }
 
+// 0x003C5604's fill, read out of its literal pools: it takes each place's word through a literal that points at it, the
+// places in order and the literals in the same order, so a run of places is a run of literals.
+bool loadEntryActors(const uint8_t* code, std::size_t size) {
+    for (uint32_t i = 0; i < kEntryPlaces; ++i) {
+        const uint8_t* p = code + (kEntryIds - kCodeBase + 2 * i);
+        gTables.entryIds[i] = static_cast<uint16_t>(p[0] | p[1] << 8);
+        gTables.entryActors[i] = 0;
+    }
+    static const struct {
+        uint32_t place;
+        uint32_t count;
+        uint32_t literals;
+    } kRuns[] = {{0, 330, 0x003C65B0}, {330, 7, 0x003C760C}, {338, 83, 0x003C7628}, {422, 147, 0x003C7774}};
+    bool given[0x280] = {};
+    for (const auto& run : kRuns)
+        for (uint32_t i = 0; i < run.count; ++i) {
+            const uint32_t at = word(code, run.literals + 4 * i);
+            if (at - kCodeBase > size - 4)   // before the code or past its end
+                return false;
+            const uint32_t actor = word(code, at);
+            if (actor >= 0x280 || given[actor])   // each actor has one place at most
+                return false;
+            given[actor] = true;
+            gTables.entryActors[run.place + i] = static_cast<int32_t>(actor);
+        }
+    return true;
+}
+
 }  // namespace
 
 bool loadGameTables(const uint8_t* code, std::size_t size) {
@@ -241,7 +270,7 @@ bool loadGameTables(const uint8_t* code, std::size_t size) {
     loadStageRows(code, kStageInRows, gTables.stageInRows, 13);
     loadStageRows(code, kStageOutRows, gTables.stageOutRows, 3);
     if (!loadSoundNames(code, size) || !loadRoomMusicNames(code, size) || !loadEffectPoints(code) ||
-        !loadActorNames(code, size))
+        !loadActorNames(code, size) || !loadEntryActors(code, size))
         return false;
     gLoaded = true;
     return true;

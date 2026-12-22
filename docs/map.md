@@ -1,6 +1,6 @@
 # The map page
 
-What the menu's map page shows besides the game's own layout (`Gm_FieldMap`, docs/touch-screen.md): the world map, the Maiamai markers, zoom, the
+What the menu's map page shows besides the game's own layout (`Gm_FieldMap`, docs/touch-screen.md): the world map, the Maiamai's and heart pieces' marks, zoom, the
 Hyrule and Lorule switch and Irene's bell. The model is `src/platform/ui/map_view.{h,cpp}` (no file read there), the reading is
 `src/apps/viewer/map_load.{h,cpp}`, the drawing is `Viewer::draw_map`, and the settings are the `[map]` table of `shared/menu.toml`. Every position and
 picture is read from the player's copy when the page is first shown; nothing from the game is in the repo or in this file, which has counts only.
@@ -50,8 +50,9 @@ loader"). The data agrees: the origins are multiples of 16 units and cover the s
 
 ## The markers
 
-A Maiamai is the actor kind 308 (docs/stages.md), numbered 1 to 50 by its first argument. For each stage of the world's course, the loader reads the stage,
-takes its Maiamai, and puts each at origin + position (x and z). The markers are numbered as the data numbers them. Counts, from the player's copy
+A Maiamai is the actor 127, `ObjKinSta`, numbered 1 to 50 by its first argument, and a heart piece lying in a room is the actor 173, `MojHeartPiece`; which actor an
+entry is comes from the game's own table (`src/game/common/entry_actor.h`; docs/stages.md, "How an entry becomes an actor"). For each stage of the world's course, the loader reads the stage,
+takes its Maiamai and heart pieces, and puts each at origin + position (x and z). The markers are numbered as the data numbers them. Counts, from the player's copy
 (2026-12-16):
 
 | World | In the course's table (KST) | Placed on the map | Not placed |
@@ -72,6 +73,11 @@ The three Hyrule ones are **left out, not traced** (ALBW-105). What was searched
 An origin for an interior stage would be a choice of ours (for example the icon of the building above it), which is fitting by eye, so nothing is placed.
 The page says "47 of 50 Maiamai" for Hyrule.
 
+**Heart pieces.** The stage files place 21. The map marks **7 in Hyrule and 6 in Lorule**; the other 8 lie in cave stages, which neither field's course lists, so like the three Maiamai they
+have no place on it. Where the game's other heart pieces come from is not traced (docs/stages.md), so they are not marked. Nothing says which ones are already taken. A heart piece's
+mark is a heart, a Maiamai's a small diamond: the shapes tell them apart, not the colors. How many heart pieces are marked stands in the map's bottom right corner, beside a heart. At the whole-world
+view the map's words cover the marks under them (in each world, one heart piece under the world's name); zooming in moves those marks clear.
+
 **Every marker shows as not rescued** (white). The save link, which flag or bit holds a rescued Maiamai, is not found yet (docs/stages.md); the marker's
 `rescued` field is there for when the collection code is ported, and shows gold. The positions are read at run time and not kept anywhere.
 
@@ -83,7 +89,7 @@ The page says "47 of 50 Maiamai" for Hyrule.
 - **Pan:** while zoomed in, the right stick moves the view (`pan_speed` map texture pixels a step at full push, a dead zone of a quarter of travel); the
   view never leaves the texture (`MapView::pan_limit`). Zoomed out, the right stick turns the menu's pages as on every page. The view does not follow the
   focus.
-- **Maiamai:** Y (`maiamai_button`) or the **Maiamai** button shows or hides the markers; their numbers appear once zoomed in.
+- **Marks:** Y (`maiamai_button`) or the **Marks** button shows or hides the Maiamai's and heart pieces' marks; the Maiamai's numbers appear once zoomed in.
 - **World:** X (`world_button`) or the **World** button switches Hyrule and Lorule.
 - **Irene's bell:** the **Irene's bell** button shows its name and does nothing else; the warp code does not exist yet (`bell_button` is empty).
 - The four buttons are navigation targets of the page, reached with the d-pad like the layout's own, and A presses the one with the highlight.

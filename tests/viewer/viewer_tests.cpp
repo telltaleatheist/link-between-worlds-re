@@ -1,6 +1,7 @@
 // Tests of the viewer (src/apps/viewer): every dump here is made up (maker.h), written to a scratch folder, and the program runs headless: no
 // window, no sound device (SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy). Each test is run by name: viewer_tests <name>.
 #include <SDL3/SDL.h>
+#include <algorithm>
 
 #include <cstdio>
 #include <cstdlib>
@@ -24,6 +25,7 @@
 #include "../../src/platform/input/toml_lite.h"
 #include "../../src/platform/settings/settings.h"
 #include "../../src/game/common/byaml_iter.h"
+#include "../../src/game/common/entry_actor.h"
 #include "../../src/game/common/object_0070a500.h"
 #include "../native/quiet_faults.h"
 
@@ -643,10 +645,28 @@ static void test_scene_viewer() {
 
 // ---- the map page (docs/map.md) ----
 
+// The ID the game's table (code.bin's) gives the actor, or 0 when there is none.
+static int entry_id_of(int32_t actor) {
+    if (!albw::gameTablesLoaded()) return 0;
+    const albw::GameTables& t = albw::gameTables();
+    for (int32_t i = 0; i < albw::kEntryPlaces; i++)
+        if (t.entryActors[i] == actor) return t.entryIds[i];
+    return 0;
+}
+
+// The stage's entries that are the actor, by the game's table.
+static std::vector<StageObject> of_actor(const StagePlaces& st, int32_t actor) {
+    std::vector<StageObject> out;
+    for (const StageObject& o : st.objects)
+        if (albw::actorOfEntryId(o.id) == actor) out.push_back(o);
+    return out;
+}
+
 static std::function<bool(const std::string&, std::vector<uint8_t>*)> made_up_map_files() {
+    const int maiamai = entry_id_of(albw::kActorObjKinSta), heart = entry_id_of(albw::kActorMojHeartPiece);
     std::map<std::string, Blob> f;
-    f["World/Byaml/StageA_stage.byaml"] = make_map_stage_a();
-    f["World/Byaml/StageB_stage.byaml"] = make_map_stage_b();
+    f["World/Byaml/StageA_stage.byaml"] = make_map_stage_a(maiamai, heart);
+    f["World/Byaml/StageB_stage.byaml"] = make_map_stage_b(maiamai, heart);
     return [f](const std::string& path, std::vector<uint8_t>* out) {
         auto it = f.find(path);
         if (it == f.end()) return false;
@@ -728,12 +748,16 @@ static bool made_up_course(albw_ui::MapWorld world, albw_viewer::MapCourse* out,
 }
 
 static void test_map_loader() {
+    CHECK(albw::gameTablesLoaded(), "ALBW_CODE_BIN names the player's code.bin: the marks go by the game's own table");
+    if (!albw::gameTablesLoaded()) return;
     MapWorldData d;
     load_map_world(made_up_map_files(), made_up_course, albw_ui::MapWorld::Hyrule, &d);
     CHECK(d.stages_listed == 3 && d.stages_read == 2 && d.total == 3 && d.markers.size() == 3, "two stages read of three listed; three Maiamai placed of the three the course has");
     CHECK(d.markers.size() == 3 && d.markers[0].number == 1 && d.markers[1].number == 2 && d.markers[2].number == 3, "they come in number order, as the data numbers them");
     CHECK(d.markers.size() == 3 && d.markers[0].x == -26 && d.markers[0].z == 11 && d.markers[1].x == 11 && d.markers[1].z == 22 && d.markers[2].x == 13 && d.markers[2].z == 16,
           "each is its stage's origin plus its place in the stage");
+    CHECK(d.hearts.size() == 2 && d.hearts[0].x == -10 && d.hearts[0].z == -10 && d.hearts[1].x == -22 && d.hearts[1].z == 45,
+          "and so are the two heart pieces, apart from them; the one in the System list and the entry with the ID -1 are not marked");
     CHECK(!d.markers[0].rescued && !d.markers[1].rescued && !d.markers[2].rescued, "none shows as rescued: the save link does not exist yet");
     bool missing = false, no_art = false;
     for (const std::string& n : d.notes) {
@@ -743,13 +767,29 @@ static void test_map_loader() {
     CHECK(missing && no_art && d.art.rgba.empty(), "the unreadable stage and the missing picture are said in notes, and the picture is left empty");
     MapWorldData dark;
     load_map_world(made_up_map_files(), made_up_course, albw_ui::MapWorld::Lorule, &dark);
-    CHECK(dark.markers.empty() && dark.total == 0 && !dark.notes.empty(), "a world whose course file is missing has no markers and says so");
+    CHECK(dark.markers.empty() && dark.hearts.empty() && dark.total == 0 && !dark.notes.empty(), "a world whose course file is missing has no markers and says so");
     MapWorldData none;
     load_map_world([](const std::string&, std::vector<uint8_t>*) { return false; }, [](albw_ui::MapWorld, albw_viewer::MapCourse*, std::string*) { return false; }, albw_ui::MapWorld::Hyrule, &none);
     CHECK(none.markers.empty() && none.notes.size() == 2, "a copy with no map files gives two notes and nothing else");
 }
 
+// The black pixels of the 9 x 9 around a place of the map's box, as text.
+static std::string edge_shape(Viewer& v, const albw_ui::MapMarker& m) {
+    float x = 0, y = 0;
+    v.map_view()->to_screen(m.x, m.z, 145, 104, &x, &y);   // the box's center on the page (docs/map.md)
+    const albw_ui::RasterImage& p = v.page_image();
+    std::string s;
+    for (int dy = -4; dy <= 4; dy++)
+        for (int dx = -4; dx <= 4; dx++) {
+            const uint8_t* c = p.at((uint32_t)(std::lround(x) + dx), (uint32_t)(std::lround(y) + dy));
+            s += c[0] + c[1] + c[2] == 0 ? '#' : ' ';
+        }
+    return s;
+}
+
 static void test_map_viewer() {
+    CHECK(albw::gameTablesLoaded(), "ALBW_CODE_BIN names the player's code.bin: the marks go by the game's own table");
+    if (!albw::gameTablesLoaded()) return;
     const std::string path = make_world("map.3ds", {"Gm_FieldMap"}, false);
     Viewer v;
     std::string why;
@@ -759,10 +799,13 @@ static void test_map_viewer() {
     CHECK(v.map_view() && !v.map_view()->maiamai_on(), "the map has its view, markers off");
     v.step(press(albw_input::kSelect));
     v.image();
-    CHECK(v.map_markers_drawn() == 0, "no marker is drawn while they are off");
+    CHECK(v.map_markers_drawn() == 0 && v.map_hearts_drawn() == 0, "no marker is drawn while they are off");
     v.step(press(albw_input::kY));
     v.image();
-    CHECK(v.map_view()->maiamai_on() && v.map_markers_drawn() == 3, "Y turns the markers on: three are drawn");
+    CHECK(v.map_view()->maiamai_on() && v.map_markers_drawn() == 3 && v.map_hearts_drawn() == 2, "Y turns the markers on: three Maiamai and two heart pieces are drawn");
+    const std::string heart = edge_shape(v, v.map_data().hearts[0]), maiamai = edge_shape(v, v.map_data().markers[0]);
+    CHECK(heart == edge_shape(v, v.map_data().hearts[1]) && std::count(heart.begin(), heart.end(), '#') > 10 && std::count(maiamai.begin(), maiamai.end(), '#') > 10 && heart != maiamai,
+          "a heart piece's mark has a shape of its own, whatever the colors");
     // the buttons under the map are targets the d-pad reaches
     bool reached[4] = {false, false, false, false};
     for (int i = 0; i < 40; i++) {
@@ -790,7 +833,7 @@ static void test_map_viewer() {
     v.step(press(albw_input::kA));
     CHECK(v.map_view()->world() == albw_ui::MapWorld::Lorule, "A on it switches to Lorule");
     v.image();
-    CHECK(v.map_markers_drawn() == 0, "Lorule has no markers in the made-up files");
+    CHECK(v.map_markers_drawn() == 0 && v.map_hearts_drawn() == 0, "Lorule has no markers in the made-up files");
     v.step(press(albw_input::kX));
     CHECK(v.map_view()->world() == albw_ui::MapWorld::Hyrule, "the X binding switches back");
     CHECK(focus_on("Our_Zoom"), "the zoom button can be focused");
@@ -974,12 +1017,16 @@ static void test_game_files() {
 static void test_stage_files() {
     StagePlaces st;
     std::string why;
-    CHECK(read_stage(make_map_stage_a(), &st, &why) && st.placed.size() == 3 && st.maiamai.size() == 2 && st.maiamai[1].number == 3 && st.maiamai[1].position[2] == -4 &&
-              st.placed[1].name == "somewhere" && st.placed[0].name.empty(),
-          "a made-up stage's entries, its Maiamai among them");
+    CHECK(albw::gameTablesLoaded(), "ALBW_CODE_BIN names the player's code.bin: the Maiamai go by the game's own table");
+    if (!albw::gameTablesLoaded()) return;
+    CHECK(read_stage(make_map_stage_a(entry_id_of(albw::kActorObjKinSta), entry_id_of(albw::kActorMojHeartPiece)), &st, &why) && st.placed.size() == 6 && st.objects.size() == 5 &&
+              st.objects[4].id == -1 && st.placed[1].name == "somewhere" && st.placed[0].name.empty(),
+          "a made-up stage's entries, and apart the five of its Objs list");
+    const std::vector<StageObject> two = of_actor(st, albw::kActorObjKinSta);
+    CHECK(two.size() == 2 && two[1].number == 3 && two[1].position[2] == -4 && of_actor(st, albw::kActorMojHeartPiece).size() == 1, "its two Maiamai and its heart piece are among them");
     for (const Blob& b : make_bad_stages()) {
         why.clear();
-        CHECK(!read_stage(b, &st, &why) && !why.empty() && st.placed.empty() && st.maiamai.empty(), "what is no stage file is refused, says why and leaves nothing");
+        CHECK(!read_stage(b, &st, &why) && !why.empty() && st.placed.empty() && st.objects.empty(), "what is no stage file is refused, says why and leaves nothing");
     }
     const char* dump = std::getenv("ALBW_DUMP");
     albw_fs::RomFs fs;
@@ -996,12 +1043,52 @@ static void test_stage_files() {
         CHECK(f->read_at(0, bytes.data(), bytes.size()) == bytes.size() && read_stage(bytes, &st, &why), "a stage file of the player's copy reads");
         files++;
         placed += st.placed.size();
-        for (const MaiamaiPlace& m : st.maiamai) numbers[m.number]++;
+        for (const StageObject& m : of_actor(st, albw::kActorObjKinSta)) numbers[m.number]++;
     });
     bool twice = numbers.size() == 50;
     for (const auto& n : numbers) twice = twice && n.first >= 1 && n.first <= 50 && n.second == 2;
     CHECK(files == 295 && placed == 16618, "295 stage files, 16,618 entries");
     CHECK(twice, "the Maiamai are numbered 1 to 50, one of each for each world");
+}
+
+// The map's marks over the player's files, by the game's own table: counts only (docs/map.md, "The markers").
+static void test_map_marks() {
+    const char* dump = std::getenv("ALBW_DUMP");
+    CHECK(dump && *dump && albw::gameTablesLoaded(), "ALBW_DUMP and ALBW_CODE_BIN name the player's dump and code.bin");
+    if (!dump || !*dump || !albw::gameTablesLoaded()) return;
+    CHECK(std::string(albw::gameTables().actorNames[albw::kActorObjKinSta]) == "ObjKinSta" && std::string(albw::gameTables().actorNames[albw::kActorMojHeartPiece]) == "MojHeartPiece",
+          "the two actors marked are the ones named so");
+    albw_fs::RomFs fs;
+    std::string why;
+    CHECK(start_game_side(dump, &why) && fs.open(dump), "the game's side starts over the dump");
+    auto read = [&](const std::string& path, std::vector<uint8_t>* out) {
+        auto f = fs.open_file(path);
+        if (!f) return false;
+        out->resize((size_t)f->size());
+        return f->read_at(0, out->data(), out->size()) == out->size();
+    };
+    auto course = [](albw_ui::MapWorld world, MapCourse* out, std::string* w) { return game_course(world == albw_ui::MapWorld::Lorule ? 1 : 0, out, w); };
+    MapWorldData hyrule, lorule;
+    load_map_world(read, course, albw_ui::MapWorld::Hyrule, &hyrule);
+    load_map_world(read, course, albw_ui::MapWorld::Lorule, &lorule);
+    CHECK(hyrule.notes.empty() && lorule.notes.empty(), "every stage of both courses is read");
+    CHECK(hyrule.markers.size() == 47 && hyrule.total == 50 && lorule.markers.size() == 50 && lorule.total == 50, "47 and 50 of the Maiamai are marked, as before the table");
+    CHECK(hyrule.hearts.size() == 7 && lorule.hearts.size() == 6, "7 heart pieces in Hyrule and 6 in Lorule are marked");
+    // every stage of the game's list: the heart pieces the map has no place for lie in stages neither course lists
+    int stages = 0, maiamai = 0, hearts = 0;
+    for (int32_t kind = 0; kind < 0x40; kind++) {
+        const albw::MapKind& k = albw::Object0070C8E0::sInstance->kinds[kind];
+        for (uint32_t i = 0; k.rows && i < k.count; i++) {
+            std::vector<uint8_t> bytes;
+            StagePlaces st;
+            if (!read(std::string("World/Byaml/") + k.rows[i].name.cstr() + "_stage.byaml", &bytes)) continue;
+            CHECK(read_stage(bytes, &st, &why), "the stage file is read");
+            stages++;
+            maiamai += (int)of_actor(st, albw::kActorObjKinSta).size();
+            hearts += (int)of_actor(st, albw::kActorMojHeartPiece).size();
+        }
+    }
+    CHECK(stages == 292 && maiamai == 100 && hearts == 21, "the 292 stage files of the game's list place 100 Maiamai and 21 heart pieces");
 }
 
 // ---- room music (docs/viewer.md, "The room's music") ----
@@ -1071,7 +1158,7 @@ int main(int argc, char** argv) {
     albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     albw_test::loadGameTablesFromEnv();   // the game's tables the sound's effects read
     struct T { const char* name; void (*fn)(); };
-    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}, {"vw_map_model", test_map_model}, {"vw_map_loader", test_map_loader}, {"vw_map_viewer", test_map_viewer}, {"vw_dump_only", test_dump_only}, {"vw_room_music", test_room_music}, {"vw_game_files", test_game_files}, {"vw_stage_files", test_stage_files}};
+    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}, {"vw_map_model", test_map_model}, {"vw_map_loader", test_map_loader}, {"vw_map_viewer", test_map_viewer}, {"vw_dump_only", test_dump_only}, {"vw_room_music", test_room_music}, {"vw_game_files", test_game_files}, {"vw_stage_files", test_stage_files}, {"vw_map_marks", test_map_marks}};
     if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO)) { printf("SDL_Init failed\n"); return 1; }
     int ran = 0;
     for (const T& t : tests)

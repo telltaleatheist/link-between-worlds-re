@@ -890,7 +890,8 @@ source only when our code computes it (a ported static initializer or a formula)
 original bit for bit. It holds sead's atan table (0x006C53D8, ALBW-150) and nn::snd's reverb's default filter sizes
 (0x00716150, three words), which the game's DSP reverb and the platform's mixer both read (ALBW-151), and the effect
 library's 71 lists of unit points (the table at 0x00716338 into the block at 0x006B4D88), which particle shapes 5 and 6
-read (docs/effects.md, "The shapes"). It lives in its
+read (docs/effects.md, "The shapes"), and the two tables that turn a stage file's entry into an actor (0x0069E248 and
+what 0x003C5604 fills, read from its literal pools: docs/stages.md, "How an entry becomes an actor"). It lives in its
 own small library, `albw_tables`, with the program's stops (not_ported.cpp), so the game and the platform layer share
 it. The viewer fills it when it reads the dump's code.bin, before it builds its sound player; test programs fill it
 through tests/objects/game_tables_env.h.

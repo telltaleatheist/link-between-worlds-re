@@ -99,9 +99,10 @@ public:
         map_read_ = std::move(fn);
         map_course_ = std::move(course);
     }
-    // The Maiamai the map has for the shown world (loaded when first asked for), and what could not be read.
+    // The Maiamai and heart pieces the map has for the shown world (loaded when first asked for), and what could not be read.
     const albw_viewer::MapWorldData& map_data();
-    int map_markers_drawn() const { return map_markers_drawn_; }   // markers the last map picture showed
+    int map_markers_drawn() const { return map_markers_drawn_; }   // the Maiamai the last map picture showed
+    int map_hearts_drawn() const { return map_hearts_drawn_; }     // and its heart pieces
     bool hud_mode() const { return hud_ != nullptr; }
     albw_ui::HudState& hud_state() { return hud_state_; }
     // Draws a real room behind the HUD and the menu (docs/scene.md): `stage` is a stage name ("DungeonCastle1"), `room` which of its placed models the camera
@@ -136,6 +137,8 @@ public:
 
     // The picture for this step: the page, the highlight, the overlay text. 320 x 240, RGBA.
     const albw_ui::RasterImage& image();
+    // The page alone, as the touch screen shows it, with the highlight and the corner text.
+    const albw_ui::RasterImage& page_image();
 
     // Focus.
     int focus() const { return focus_; }
@@ -179,7 +182,6 @@ private:
     void load_page();
     void refresh_targets();
     void render_base();
-    const albw_ui::RasterImage& page_image();                 // the page as the touch screen shows it, with the highlight and the corner text
     bool show_layout(const std::string& layout);
     void menu_keys(const albw_input::PadState& pad);
     bool on_map_page() const;
@@ -224,7 +226,7 @@ private:
     std::unique_ptr<albw_ui::MapView> map_;
     albw_viewer::MapWorldData map_data_[2];
     bool map_loaded_[2] = {false, false};
-    int map_markers_drawn_ = 0;
+    int map_markers_drawn_ = 0, map_hearts_drawn_ = 0;
     std::function<bool(const std::string&, std::vector<uint8_t>*)> map_read_;
     albw_viewer::CourseReader map_course_;
     std::unique_ptr<albw_ui::HudConfig> hud_;

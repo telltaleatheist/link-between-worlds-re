@@ -148,7 +148,7 @@ target_link_libraries(layout_raster_tests PRIVATE albw_ui)
 
 # The game's tables read from the player's code.bin (src/game/common/game_tables.h), shared by the game and the platform
 # layer, with the program's deliberate stops (not_ported.h).
-add_library(albw_tables STATIC src/game/common/game_tables.cpp src/game/common/not_ported.cpp)
+add_library(albw_tables STATIC src/game/common/game_tables.cpp src/game/common/entry_actor.cpp src/game/common/not_ported.cpp)
 target_include_directories(albw_tables PUBLIC src)
 
 # Sound out of the speakers (src/platform/audio): the DSP's mixed frames through an SDL3 stream, the cadence in game time,

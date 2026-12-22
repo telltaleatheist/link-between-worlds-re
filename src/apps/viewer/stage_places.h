@@ -10,17 +10,16 @@
 
 namespace albw_viewer {
 
-// The actor kind ("ID") the stage files place Maiamai as (docs/stages.md, "The Maiamai").
-constexpr int32_t kMaiamaiActorId = 308;
-
-struct MaiamaiPlace {
-    int32_t number = 0;            // 1 to 50 within a world
+// An entry of "Objs". Which actor it is comes from its ID by the game's own table (albw::actorOfEntryId, src/game/common/entry_actor.h).
+struct StageObject {
+    int32_t id = 0;
+    int32_t number = 0;              // its first "ARG" number: a Maiamai's, 1 to 50 within a world
     float position[3] = {0, 0, 0};   // in the stage
 };
 
 struct StagePlaces {
     std::vector<albw_gfx::cpu::ScenePlacement> placed;   // every entry: "Objs", then "System", in file order; no name when it has none
-    std::vector<MaiamaiPlace> maiamai;                   // those of them that are Maiamai
+    std::vector<StageObject> objects;                    // the "Objs" entries, in file order: the game reads "System" apart (0x0027BAFC)
 };
 
 // Reads a stage file. False with *why, and nothing in *out, when it is not one the game's reader takes, lacks a list, or an entry lacks its

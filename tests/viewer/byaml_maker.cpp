@@ -112,7 +112,8 @@ Node entry(int id, int arg0, const char* name, float scale, float turn, float x,
 }
 
 Node placed(const char* name, float scale, float turn, float x, float z) { return entry(7, 0, name, scale, turn, x, z); }
-Node maiamai_at(int number, float x, float z) { return entry(308, number, nullptr, 1, 0, x, z); }
+Node maiamai_at(int id, int number, float x, float z) { return entry(id, number, nullptr, 1, 0, x, z); }
+Node numbered_at(int id, float x, float z) { return entry(id, 0, "heart", 1, 0, x, z); }
 
 Node without(Node n, const char* key) {
     n.fields.erase(std::remove_if(n.fields.begin(), n.fields.end(), [&](const Field& f) { return f.key == key; }), n.fields.end());
@@ -131,11 +132,15 @@ Blob make_scene_stage() {
                        {placed("room_floor", 1, 0, 5, 0)}));
 }
 
-Blob make_map_stage_a() { return build(stage({maiamai_at(2, 1, 2), placed("somewhere", 1, 0, 50, 50), maiamai_at(3, 3, -4)})); }
-Blob make_map_stage_b() { return build(stage({maiamai_at(1, 4, 6)})); }
+Blob make_map_stage_a(int maiamai_id, int heart_id) {
+    return build(stage({maiamai_at(maiamai_id, 2, 1, 2), placed("somewhere", 1, 0, 50, 50), numbered_at(heart_id, -20, -30), maiamai_at(maiamai_id, 3, 3, -4),
+                        numbered_at(-1, 0, 0)},
+                       {numbered_at(heart_id, 7, 7)}));
+}
+Blob make_map_stage_b(int maiamai_id, int heart_id) { return build(stage({numbered_at(heart_id, 8, 40), maiamai_at(maiamai_id, 1, 4, 6)})); }
 
 std::vector<Blob> make_bad_stages() {
-    const Node good = maiamai_at(1, 4, 6);
+    const Node good = placed(nullptr, 1, 0, 4, 6);
     std::vector<Blob> out = {Blob(), Blob(15, 0), Blob(64, 0), build(A({})), build(without(stage({good}), "Objs")), build(without(stage({good}), "System")),
                              build(H({{"Objs", I(1)}, {"System", A({})}})), build(stage({good, I(3)}))};
     for (const char* key : {"ID", "SRT", "ARG", "FLG"}) out.push_back(build(stage({good}, {without(good, key)})));

@@ -17,7 +17,8 @@ bool read_stage(const std::vector<uint8_t>& file, StagePlaces* out, std::string*
     if (file.size() < 16) return fail("shorter than a BYAML header");
     const albw::ByamlIter root(file.data());
     if (!root.root) return fail("not a BYAML file the game reads");
-    for (const char* name : {"Objs", "System"}) {
+    for (const bool objects : {true, false}) {
+        const char* const name = objects ? "Objs" : "System";
         albw::ByamlIter list;
         if (!root.tryGetIterByKey(&list, name) || !list.root) return fail(std::string("no ") + name + " list");
         const int32_t n = list.getSize();
@@ -32,11 +33,12 @@ bool read_stage(const std::vector<uint8_t>& file, StagePlaces* out, std::string*
             if (!numbers.readNumbers(entry)) return fail("an entry's ARG or FLG is not what the game reads");
             const char* text = nullptr;
             if (entry.tryGetStringByKey(&text, "NME")) p.name = text;
-            if (id == kMaiamaiActorId) {
-                MaiamaiPlace m;
-                m.number = numbers.arg0;
-                for (int k = 0; k < 3; k++) m.position[k] = p.position[k];
-                out->maiamai.push_back(m);
+            if (objects) {
+                StageObject o;
+                o.id = id;
+                o.number = numbers.arg0;
+                for (int k = 0; k < 3; k++) o.position[k] = p.position[k];
+                out->objects.push_back(o);
             }
             out->placed.push_back(std::move(p));
         }

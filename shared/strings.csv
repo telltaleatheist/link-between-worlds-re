@@ -111,7 +111,7 @@ menu.hint,"Shown in the corner of the game view while the one-screen menu is clo
 menu.skip,"The corner prompt on the cutscene skip page. {button} is the 3DS button that skips (X, Start, ...); keep the brackets or use your language's own, and put {button} wherever it reads best.",[{button}] Skip
 map.world.hyrule,"The map page: the name of the light world, shown top left of the map. Keep it short.",Hyrule
 map.world.lorule,"The map page: the name of the dark world, shown top left of the map. Keep it short.",Lorule
-map.btn.maiamai,"The map page: the button that shows or hides the Maiamai markers. Keep it short (about 10 letters).",Maiamai
+map.btn.maiamai,"The map page: the button that shows or hides the marks for the Maiamai and the heart pieces. Keep it short (about 10 letters).",Marks
 map.btn.world,"The map page: the button that switches between the light and the dark world. Keep it short (about 10 letters).",World
 map.btn.zoom,"The map page: the button that zooms the map in, a step at a time, then back out. Keep it short (about 10 letters).",Zoom
 map.btn.bell,"The map page: the button for the bell that takes Link to places he has been. It does nothing yet; keep the name short (about 12 letters).",Irene's bell

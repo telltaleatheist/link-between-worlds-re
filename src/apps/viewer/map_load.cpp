@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "bch.h"
+#include "game/common/entry_actor.h"
 #include "stage_places.h"
 #include "texture.h"
 
@@ -52,16 +53,19 @@ void load_map_world(const std::function<bool(const std::string&, std::vector<uin
         StagePlaces st;
         why = "is not in the player's copy";
         if (!rd("World/Byaml/" + cs.name + "_stage.byaml", &file) || !read_stage(file, &st, &why)) {
-            note(out, "the stage " + cs.name + " could not be read (" + why + "); its Maiamai are not marked");
+            note(out, "the stage " + cs.name + " could not be read (" + why + "); nothing in it is marked");
             continue;
         }
         out->stages_read++;
-        for (const MaiamaiPlace& m : st.maiamai) {
+        for (const StageObject& o : st.objects) {
+            const int32_t actor = albw::actorOfEntryId(o.id);
+            const bool heart = actor == albw::kActorMojHeartPiece;
+            if (!heart && actor != albw::kActorObjKinSta) continue;
             albw_ui::MapMarker k;
-            k.number = m.number;
-            k.x = cs.origin[0] + m.position[0];      // the spawner adds the stage's origin to an actor's position (0x00279D34)
-            k.z = cs.origin[2] + m.position[2];
-            out->markers.push_back(k);
+            if (!heart) k.number = o.number;
+            k.x = cs.origin[0] + o.position[0];      // the spawner adds the stage's origin to an actor's position (0x00279D34)
+            k.z = cs.origin[2] + o.position[2];
+            (heart ? out->hearts : out->markers).push_back(k);
         }
     }
     std::sort(out->markers.begin(), out->markers.end(), [](const albw_ui::MapMarker& a, const albw_ui::MapMarker& b) { return a.number < b.number; });

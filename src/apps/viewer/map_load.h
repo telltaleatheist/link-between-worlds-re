@@ -1,5 +1,5 @@
-// Reads one world's map from the player's own files for the map page (docs/map.md): the stage list of the course, each stage's Maiamai placed in
-// the world, and the map texture. Everything is read at run time; nothing here holds game data.
+// Reads one world's map from the player's own files for the map page (docs/map.md): the stage list of the course, each stage's Maiamai and heart
+// pieces placed in the world, and the map texture. Everything is read at run time; nothing here holds game data.
 #pragma once
 #include <functional>
 #include <string>
@@ -23,7 +23,8 @@ struct MapCourse {
 using CourseReader = std::function<bool(albw_ui::MapWorld world, MapCourse* out, std::string* why)>;
 
 struct MapWorldData {
-    std::vector<albw_ui::MapMarker> markers;
+    std::vector<albw_ui::MapMarker> markers;   // the Maiamai, by number
+    std::vector<albw_ui::MapMarker> hearts;    // the heart pieces lying in the stages (they have no numbers)
     albw_ui::RasterImage art;              // the 512 x 512 map texture; empty when it could not be read
     int stages_listed = 0, stages_read = 0;
     int total = 0;                         // how many Maiamai the course says the world has (its KST table); some live in stages the map cannot place
