@@ -30,6 +30,7 @@
 #include "game/sdk/gx.h"
 #include "game/sdk/kernel.h"
 #include "game/sdk/os_memory.h"
+#include "game/sdk/os_slider.h"
 #include "game/sead/frame_heap.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/file_device.h"
@@ -2696,7 +2697,7 @@ int main() {
                    op == "tbyte" || op == "treq" || op == "tentry" || op == "task" || op == "ins" || op == "lock" || op == "unlock" ||
                    op == "tryjam" || op == "trydq" || op == "tpool" || op == "sleep" || op == "lsleep" || op == "bcalc" || op == "acalc" ||
                    op == "cand" || op == "wait1" || op == "door" || op == "dcb" || op == "mpause" || op == "tns" ||
-                   op == "nsleep" || op == "vset" || op == "vbl" || op == "vq" || op == "rfac" ||
+                   op == "nsleep" || op == "vset" || op == "sl3d" || op == "vbl" || op == "vq" || op == "rfac" ||
                    op == "fbyte" || op == "nflag" || op == "gframe" || op == "cflag" || op == "cnest" || op == "glist") {
             // After the run: the Prepare Thread and the first task driven (startup_run.py's thread_op)
             sead::TaskMgr* tm = fw->taskMgr;
@@ -2839,6 +2840,14 @@ int main() {
             else if (op == "vset") {
                 albw::gpu::State::instance().vblanks[0] = int32_t(n);
                 albw::gpu::State::instance().vblanks[1] = int32_t(m);
+            } else if (op == "sl3d") {   // the 3D slider's page set, then the slider the cameras use
+                const uint32_t bits = uint32_t(n);
+                std::memcpy(&nn::os::sliderPage().slider, &bits, 4);
+                nn::os::sliderPage().off = uint8_t(m);
+                const float slider = nn::os::Get3DSlider();
+                uint32_t out;
+                std::memcpy(&out, &slider, 4);
+                answer = hex(out);
             } else if (op == "vbl") {
                 albw::gpu::countVBlank(n ? 1 : 0);
                 answer = hex(uint32_t(albw::gpu::State::instance().vblanks[0])) + "," +

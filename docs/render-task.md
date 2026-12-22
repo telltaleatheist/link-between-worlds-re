@@ -798,7 +798,36 @@ as after every operation. It runs twice, with each instance word cleared between
 infinite and -0; with each missing piece; and 'rdpj' runs `0x00493EE0` for every pivot on a matrix holding a -0, a NaN
 and an infinity.
 
+## The 3D slider
+
+The cameras of the game's frame read the 3DS's 3D slider from the kernel's second shared page: the byte at `0x1FF81084`
+and, when it is 0, the float at `0x1FF81080` (0 all the way down, 1 all the way up). Any other byte makes the slider 0.
+Three functions of the first frame read it so: `0x003E27CC` (at `0x003E2884`) and `0x00564688` (at `0x005646A0`) in the
+render task's calc, and `0x003E23F4` (at `0x003E2590`) in its draw. The slider scales how far apart the two eyes' cameras
+are. `0x003E2B04`, the cameras' other projection, holds the page's address too; the first frames do not run it.
+
+Ours has one screen and no 3D, so `nn::os::Get3DSlider` (src/game/sdk/os_slider.h) answers 0, the slider all the way
+down: the original's own code then puts both eyes in the same place. The byte's rule is in that function, and only the
+tests change the page. FIX (A), docs/fixes.md.
+
 ## The tests
+
+startup_first_frames (tests/differential/test_first_frames.py, tests/objects/startup_frames.py) runs the original alone
+past the port's stops, through seven frames of the game, with another slider and byte in each. Every read of the page by
+the three functions must give the slider the rule above gives, both screens' refreshes must go up by one a frame, the
+frames must be at least a refresh apart, and another thread must have run in a wait. What the harness answers there:
+
+- **The wait for the refresh.** `0x003E336C` waits for the GPU's next interrupt. In `0x0060188C`'s loop both screens'
+  counts go up by one and the wait takes 16.715 ms; in `0x006017F0`'s (the command lists) the manager's busy byte is
+  cleared and it takes 1 ms. The threads that are ready run meanwhile. With no wait the original loops for good at
+  `0x0060188C`. These two hold in every start-up test.
+- **The services**, in this test only: every service or kernel call the harness does not model succeeds with zeros,
+  `0x00108CDC`, `0x00152220` and the buffer swap `0x003E34D8` give 0, and `0x003C7DEC` gives 0xC8A04554, no save yet.
+  These are stand-ins, not what a 3DS would answer.
+- **The static initializers**: all but `0x005A39C8` and `0x005F30B8`, which use up the harness's instruction budget.
+
+Op `sl3d` of startup_main_loop sets the page on both sides and compares the slider `0x00564688` works with to ours.
+
 
 startup_render_setup (tests/differential/test_startup.py, tests/objects/startup_render.py) runs both sides after main
 and the framework's run, in a heap of its own under the task manager's: the prepare in heaps with every amount of room

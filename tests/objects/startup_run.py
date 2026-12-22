@@ -81,7 +81,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/common/mem_copy.cpp', 'src/game/common/not_ported.cpp', 'src/game/graphics/display.cpp', 'src/game/graphics/gpu_memory.cpp',
         'src/game/graphics/gpu_start.cpp', 'src/game/graphics/gx_allocator.cpp', 'src/game/sdk/ctr_host.cpp', 'src/game/sdk/kernel.cpp',
         'src/game/sdk/os_sync.cpp',
-        'src/game/sdk/gx.cpp', 'src/game/sdk/os_memory.cpp', 'src/game/sead/disposer.cpp', 'src/game/sead/exp_heap.cpp',
+        'src/game/sdk/gx.cpp', 'src/game/sdk/os_memory.cpp', 'src/game/sdk/os_slider.cpp', 'src/game/sead/disposer.cpp', 'src/game/sead/exp_heap.cpp',
         'src/game/sead/file_device.cpp', 'src/game/sead/frame_heap.cpp', 'src/game/sead/framework.cpp', 'src/game/sead/heap.cpp',
         'src/game/sead/list.cpp', 'src/game/sead/method_tree.cpp', 'src/game/sead/ptr_array.cpp',
         'src/game/sead/random.cpp', 'src/game/sead/resource_mgr.cpp', 'src/game/sead/archive_res.cpp', 'src/game/sead/szs_decompressor.cpp', 'src/game/common/lz_leaves.cpp', 'src/game/sead/safe_string.cpp',
@@ -119,7 +119,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/common/bit_flags.h', 'src/game/globals/globals.h',
                          'src/game/graphics/display.h', 'src/game/graphics/gpu_memory.h', 'src/game/graphics/gpu_start.h',
                          'src/game/graphics/gx_allocator.h', 'src/game/sdk/ctr_host.h', 'src/game/sdk/gx.h', 'src/game/sdk/gr_vertex.h', 'src/game/sdk/gr_shader.h',
-                         'src/game/sdk/os_memory.h', 'src/game/sdk/kernel.h', 'src/game/sdk/os_sync.h', 'tests/objects/ctr_kernel.py', 'src/game/sead/critical_section.h', 'src/game/sead/disposer.h',
+                         'src/game/sdk/os_memory.h', 'src/game/sdk/os_slider.h', 'src/game/sdk/kernel.h', 'src/game/sdk/os_sync.h', 'tests/objects/ctr_kernel.py', 'src/game/sead/critical_section.h', 'src/game/sead/disposer.h',
                          'src/game/sead/exp_heap.h', 'src/game/sead/file_device.h', 'src/game/sead/frame_heap.h', 'src/game/sead/framework.h',
                          'src/game/sead/heap.h', 'src/game/sead/list.h', 'src/game/sead/ptr_array.h',
                          'src/game/sead/random.h', 'src/game/sead/resource_mgr.h', 'src/game/sead/safe_string.h',
@@ -152,6 +152,10 @@ MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not ta
 DEVICE, DEVICE_SIZE = 0x14000000, 0x3850000     # the device memory main sizes (os_memory.cpp's figures)
 ROOT_MEMORY, ROOT_MEMORY_SIZE = 0x08040000, 0x20000
 SHARED_PAGE = 0x1FF80000                         # the kernel's shared page: +0x40, APPMEMALLOC
+SLIDER_PAGE = 0x1FF81000                         # the second one: +0x80 the 3D slider, +0x84 a byte that turns it off
+EYES, EYES_WIDTH = 0x00564688, 0x0079D144        # half of (r0's +0x48 over this width), times the slider
+VBLANK_WAIT, LISTS_WAIT = 0x00601900, 0x00601878   # where the GPU service's wait returns in its two loops
+VBLANK_NS, LISTS_NS = 16_715_000, 1_000_000      # what each waits here: a refresh of the 3DS's screens, and 1 ms
 TLS = arm_original.HEAP + 0x100                  # the main thread's thread-local block; thread n's is 0x40 * n on
 TLS_STEP, MAX_THREADS = 0x40, 7
 THREAD_EXIT = arm_original.RETURN + 0x100         # where a started thread's function returns to: the thread ends
@@ -183,7 +187,7 @@ TASK_ROOT = 0x00103C10
 # The operations after the run that drive the Prepare Thread and the first task (thread_op).
 THREAD_OPS = ('send', 'quit', 'wait', 'qw', 'qw20', 'state', 'tbyte', 'treq', 'tentry', 'task', 'ins', 'lock', 'unlock',
               'tryjam', 'trydq', 'tpool', 'sleep', 'lsleep', 'bcalc', 'acalc', 'cand', 'wait1', 'door', 'dcb', 'mpause', 'tns',
-              'nsleep', 'vset', 'vbl', 'vq', 'rfac', 'fbyte', 'nflag', 'gframe', 'cflag', 'cnest', 'glist')
+              'nsleep', 'vset', 'vbl', 'vq', 'rfac', 'fbyte', 'nflag', 'gframe', 'cflag', 'cnest', 'glist', 'sl3d')
 LONG_RUN = 2_000_000_000
 TASK_ARG = arm_original.HEAP + 0x500   # 'task': the heaps {heap, 0, 0, 0, 0, 0} and the argument {heaps, manager, 0}
 # Functions ours stops at as not ported (notPorted), which an operation can reach: the original stops there too.
@@ -333,11 +337,13 @@ class _Original:
         self.kernel = ctr_kernel.Kernel(self.uc, TLS)
         self.run_watch, self.run_pieces, self.extra_tasks, self.make = None, [], [], None
         self.nostop = False
+        self.past_stops = False   # startup_frames.py: the original runs on past NOT_PORTED, its services answered
         self.frame158, self.sound_parts = None, False
         self.until = set()
         self.fw3ds, self.bl, self.created = 0, '', 0
         self.mapped = []
-        for at, size in ((DEVICE, DEVICE_SIZE), (ROOT_MEMORY, ROOT_MEMORY_SIZE), (SHARED_PAGE, 0x1000)):
+        for at, size in ((DEVICE, DEVICE_SIZE), (ROOT_MEMORY, ROOT_MEMORY_SIZE), (SHARED_PAGE, 0x1000),
+                         (SLIDER_PAGE, 0x1000)):
             self.map(at, size)
         self.saved = o.data_as_loaded   # as loaded, never what another test in this process left in the shared emulator
         self.zeros = bytes(DEVICE_SIZE)
@@ -471,6 +477,8 @@ class _Original:
             return
         if self.nostop and pc in startup_make.TASK_SLOTS:   # patched to return at once (make_op)
             return
+        if self.past_stops:
+            return
         raise Fault('notported@%x' % pc)
 
     def on_task_first(self):   # the frame below the stack pointer is what the first task copies three words of
@@ -531,8 +539,20 @@ class _Original:
     def on_gsp_nop(self):
         pass
 
-    def on_gsp_wait(self):   # until the lists are processed: the busy byte cleared
-        self.o.write(MGR + 0x11, b'\0')
+    def on_gsp_wait(self):
+        """0x003E336C, the wait for the GPU's next interrupt, by the loop it is called from: both screens' refresh counted
+        after VBLANK_NS (0x0060188C), or the lists processed, the busy byte cleared, after LISTS_NS (0x006017F0). The
+        other threads run meanwhile. The manager's start (0x0060132C) runs before any other thread: no time passes."""
+        back = self.uc.reg_read(self.A.UC_ARM_REG_LR)
+        if back == VBLANK_WAIT:
+            for at in (GPU_STATE + 0x154, GPU_STATE + 0x158):
+                self.put(at, (self.u32(at) + 1) % 0x7FFFFFFF)   # as 0x006020AC and 0x006020F0 count
+        else:
+            self.o.write(MGR + 0x11, b'\0')
+            if back != LISTS_WAIT:
+                return
+        self.uc.reg_write(self.A.UC_ARM_REG_PC, back)
+        self.kernel.wait(VBLANK_NS if back == VBLANK_WAIT else LISTS_NS)
 
     def on_gsp_lock(self):
         self.calls.append('K')
@@ -573,6 +593,10 @@ class _Original:
                 return
         except ctr_kernel.Stuck as e:
             raise Fault('stuck: %s' % e) from e
+        if self.past_stops:   # a service or kernel call the tests do not model: done, with zeros
+            self.ret(0)
+            uc.reg_write(self.A.UC_ARM_REG_R1, 0)
+            return
         self.calls.append('svc@%x' % pc)
         uc.emu_stop()
 
@@ -606,6 +630,7 @@ class _Original:
         o.write(ROOT_MEMORY, bytes(ROOT_MEMORY_SIZE))
         o.write(SHARED_PAGE, bytes(0x1000))
         self.put(SHARED_PAGE + 0x40, 0x04000000)
+        o.write(SLIDER_PAGE, bytes(0x1000))
         o.write(TLS, bytes(TLS_STEP * (MAX_THREADS + 1)))
         o.write(NAME, struct.pack('<II', 0x006F5988, NAME_CHARS))
         o.write(NAME_CHARS, b'TestHeap\0')
@@ -787,6 +812,20 @@ class _Original:
         self.run_watch, self.run_pieces = watch, pieces
         self.bl = self.run_line()
         return '-', self.roots(), True
+
+    def slider(self, bits, off):
+        self.put(SLIDER_PAGE + 0x80, bits)
+        self.o.write(SLIDER_PAGE + 0x84, bytes([off]))
+
+    def eyes(self):
+        """The slider as 0x00564688 reads it, its bits: given +0x48 of 2 over a width of 1, it returns the slider itself."""
+        at, width = arm_original.STACK_TOP - 0x600, self.o.read(EYES_WIDTH, 4)
+        self.o.write(at + 0x48, struct.pack('<f', 2))
+        self.o.write(EYES_WIDTH, struct.pack('<f', 1))
+        self.call(EYES, [at])
+        self.o.write(EYES_WIDTH, width)
+        self.o.write(at + 0x48, bytes(4))
+        return self.uc.reg_read(self.A.UC_ARM_REG_S0)
 
     def root(self):
         return self.u32(self.u32(ROOTS + 8)) if self.u32(ROOTS) else 0
@@ -980,6 +1019,9 @@ class _Original:
         elif kind == 'vset':     # the GPU state's two vblank counts (+0x154, +0x158)
             self.put(GPU_STATE + 0x154, args[0])
             self.put(GPU_STATE + 0x158, args[1])
+        elif kind == 'sl3d':     # the 3D slider's page set (the float's bits, the byte), then the slider the cameras use
+            self.slider(*args[:2])
+            answer = '%x' % self.eyes()
         elif kind == 'vbl':      # a screen's vblank counted (0x006020AC, 0x006020F0)
             self.call(0x006020F0 if args[0] else 0x006020AC, [])
             answer = '%x,%x' % (self.u32(GPU_STATE + 0x154), self.u32(GPU_STATE + 0x158))

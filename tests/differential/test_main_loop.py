@@ -18,7 +18,7 @@ FUNCTIONS = [(0x00496678, 44), (0x0048E7E4, 200), (0x0049AD58, 56), (0x0049D1E8,
              (0x0010E0E0, 124), (0x0010E15C, 108), (0x0010D3D0, 32), (0x004953F8, 116), (0x0049A02C, 348),
              (0x005FF6E4, 124), (0x006020AC, 68), (0x006020F0, 72), (0x0049BCF4, 76), (0x00104338, 40),
              (0x00322460, 0x134), (0x00323164, 0x18), (0x00496734, 0x84), (0x0049A010, 8), (0x00601390, 0x5C),
-             (0x00106348, 16), (0x00103C10, 88), (0x00105C7C, 320), (0x0010961C, 20), (0x00109698, 20)]
+             (0x00564688, 0x34), (0x00106348, 16), (0x00103C10, 88), (0x00105C7C, 320), (0x0010961C, 20), (0x00109698, 20)]
 
 # The first task made by the test's maker, prepared and started (state 4, in the manager's list 2, the one afterCalc reads
 # for tasks asked to die): the pool's request taken, then given back.
@@ -38,6 +38,9 @@ OPS = [
      'tns 0 80000000', 'tns 12345678 9abcdef0', 'tns ffffffff 7fffffff', 'tns 80000000 0', 'tns 3a1c 0'],
     # nn::os's sleep: just under the spin's limit, at it, a long one, one below 0
     ['run', 'nsleep 3476', 'nsleep 0', 'nsleep ffffffff ffffffff', 'nsleep 3477', 'nsleep 0 1', 'sleep 1'],
+    # the 3D slider down, partway, up, below 0 and not a number, with the byte that turns it off at 0, 1 and 0xFF
+    ['run', 'sl3d 0 0', 'sl3d 3f333333 0', 'sl3d 3f800000 0', 'sl3d 3f333333 1', 'sl3d 3f333333 ff', 'sl3d 3f800000 80',
+     'sl3d 0 1', 'sl3d 3f800000 0', 'sl3d bf000000 0', 'sl3d 7fc00000 0', 'sl3d 7fc00000 1'],
     # the method trees' roots paused and not
     ['run', 'mpause 1', 'mpause 0', 'mpause 1', 'mpause 1'],
     # beforeCalc: the root task made by the run's own factory (0x00103C10, 0x00105C7C) and left for the Prepare Thread

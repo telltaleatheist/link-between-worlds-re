@@ -144,7 +144,7 @@ class Kernel:
             if ns == 0:
                 me.order = self._next()
             else:
-                me.state, me.timed, me.wake_at = 'waiting', True, self.now + ns
+                self._sleep(ns)
         elif number == ARBITRATE:
             address, kind = reg(A.UC_ARM_REG_R1), reg(A.UC_ARM_REG_R2)
             value = reg(A.UC_ARM_REG_R3)
@@ -186,6 +186,16 @@ class Kernel:
             return False
         self.reschedule()
         return True
+
+    def _sleep(self, ns):
+        me = self.current
+        me.state, me.timed, me.wake_at = 'waiting', True, self.now + ns
+
+    def wait(self, ns):
+        """The running thread waits `ns` nanoseconds in a call the tests answer (its pc already past it): the others run
+        meanwhile, as in the 3DS's own wait for an interrupt."""
+        self._sleep(ns)
+        self.reschedule()
 
     def _of_handle(self, handle):
         return next((t for t in self.threads if t.handle == handle and t is not self.main and not t.closed), None)

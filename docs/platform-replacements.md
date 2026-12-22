@@ -144,9 +144,9 @@ wrappers; the only game or engine code that makes a kernel call itself is the 13
 
 Twelve functions read the kernel's shared configuration pages at fixed addresses (`0x1FF80000`, `0x1FF81000`) through
 literals, not through a call: 00102290, 001023F8, 00102470, 0010A98C, 003DB398, 003DBB7C, 003DE12C, 003DFCC8, 003E23F4,
-003E27CC (the stereo camera's 3D slider, per `system.c`), 003E2B04, 00564688. 121 functions read the thread-ID register
-(the pointer to thread-local storage), which includes every message stub (they write the command to that area). A
-literal-pool scan can miss addresses built by `mov` and `orr`, so these counts are lower bounds.
+003E27CC, 003E2B04, 00564688 (the last four for the 3D slider: docs/render-task.md, "The 3D slider"). 121 functions read
+the thread-ID register (the pointer to thread-local storage), which includes every message stub (they write the command
+to that area). A literal-pool scan can miss addresses built by `mov` and `orr`, so these counts are lower bounds.
 
 ## 4. The areas: what each does, what replaces it, and the timing the game relies on
 

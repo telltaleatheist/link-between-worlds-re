@@ -66,8 +66,11 @@ interface that returns a handle and a size, never a 3DS pointer.
   (the 3DS VRAM window). Three senders use system call 0x32 (a synchronous IPC request), with command headers 0x00080082,
   0x00010082 and 0x00040080, and 0x00190000 (0x003E3DB0), and one with 0x000C0000. I read the headers and the argument
   patterns (address, buffer, size); I did **not** match them against a service command list, so the labels in the table
-  ("register write", "register read", "cache flush") are inferred. Twelve of the entries are 4-byte no-ops. On a PC there
-  is no GSP: nothing needs to be sent anywhere.
+  ("register write", "register read", "cache flush") are inferred. Twelve of the entries are one instruction long. Three
+  are branches (0x00601914 to 0x003E35E0, 0x0060191C to 0x003E3C88, 0x006019B4 to 0x003E3D04). The other nine are a
+  `mov r0, r0` in front of the code that does the work, and run on into it; every call goes to the nop. So none of them
+  does nothing: 0x003E336C, for one, waits for the GPU's next interrupt (0x003E3AB4). On a PC there is no GSP: nothing
+  needs to be sent anywhere.
 - **The start (0x006006B0, 3,236 bytes).** It checks it has not run, sets the screen sizes (400 by 240 and 320 by 240, at
   0x006006EC to 0x00600730), takes two callbacks, makes the 0x10000 block and the 16 records, carves a 0x30FC block into
   five sub-objects, then writes about 80 words to the 0x00400000-range hardware registers through 0x006019B4 (addresses
@@ -258,19 +261,19 @@ in). No function is left in (c).
 | Address | Size | What it does | Group |
 |---|---:|---|---|
 | 0x00106108 | 232 | frees a driver object through the free hook with the 0x10000/0x20000 flags; callers are the graphics teardown 0x001036F4 and the manager failure path only | not clear yet |
-| 0x003E31E4 | 4 | no-op | GSP request queue and system-call wrappers |
+| 0x003E31E4 | 4 | a nop that runs on into 0x003E31E8: starts the GPU service once, under its lock; the answer is not read (0x006008EC) | GSP request queue and system-call wrappers |
 | 0x003E32EC | 128 | builds a 0x24-byte request (type 0) and queues it | GSP request queue and system-call wrappers |
-| 0x003E336C | 4 | no-op | GSP request queue and system-call wrappers |
+| 0x003E336C | 4 | a nop that runs on into 0x003E3370: waits for the GPU's next interrupt (0x003E3AB4 on the object at 0x00715918 +0x1C) | GSP request queue and system-call wrappers |
 | 0x003E33E0 | 248 | pushes a request on the 15-slot queue and wakes the sender when it was empty | GSP request queue and system-call wrappers |
 | 0x003E356C | 112 | builds a request (type 2) and queues it | GSP request queue and system-call wrappers |
 | 0x003E35E0 | 48 | fetches the GSP handle and sends the cache-flush message | GSP request queue and system-call wrappers |
-| 0x003E3610 | 4 | no-op | GSP request queue and system-call wrappers |
+| 0x003E3610 | 4 | a nop that runs on into 0x003E3614: queues a type 1 record's request | GSP request queue and system-call wrappers |
 | 0x003E36E0 | 100 | builds a request (type 4) and queues it | GSP request queue and system-call wrappers |
 | 0x003E3AFC | 108 | builds a request (type 3) and queues it | GSP request queue and system-call wrappers |
-| 0x003E3B68 | 4 | no-op | GSP request queue and system-call wrappers |
-| 0x003E3B9C | 4 | no-op | GSP request queue and system-call wrappers |
-| 0x003E3C28 | 4 | no-op | GSP request queue and system-call wrappers |
-| 0x003E3C74 | 4 | no-op | GSP request queue and system-call wrappers |
+| 0x003E3B68 | 4 | a nop that runs on into 0x003E3B6C: writes registers through 0x003E3E00 | GSP request queue and system-call wrappers |
+| 0x003E3B9C | 4 | a nop that runs on into 0x003E3BA0: whether the service is up: the byte at +0x75 of the object at 0x00715918 +0x1C | GSP request queue and system-call wrappers |
+| 0x003E3C28 | 4 | a nop that runs on into 0x003E3C2C: sets the function of interrupt r1 (0 to 6), under the object's lock | GSP request queue and system-call wrappers |
+| 0x003E3C74 | 4 | a nop that runs on into 0x003E3C78: the word at 0x00715918 +0xC, kept as the service's handle (0x00600908) | GSP request queue and system-call wrappers |
 | 0x003E3C88 | 40 | first half of the register-read call (loads the GSP handle); the rest is the unlabelled 0x003E3CB0 | GSP request queue and system-call wrappers |
 | 0x003E3CB0 | 84 | body of the register-read call: builds the IPC buffer (header 0x00040080) and sends it with system call 0x32; 0x003E3C88 falls into it | GSP request queue and system-call wrappers |
 | 0x003E3D04 | 40 | first half of the register-write call (loads the GSP handle); the rest is the unlabelled 0x003E3D2C | GSP request queue and system-call wrappers |
@@ -278,8 +281,8 @@ in). No function is left in (c).
 | 0x003E3D74 | 60 | sends the cache-flush message (system call 0x32) | GSP request queue and system-call wrappers |
 | 0x003E3DB0 | 40 | sends a one-word message (header 0x00190000) with system call 0x32 | GSP request queue and system-call wrappers |
 | 0x003E3DD8 | 40 | sends the queue-trigger message (system call 0x32) | GSP request queue and system-call wrappers |
-| 0x003E3F00 | 4 | no-op | GSP request queue and system-call wrappers |
-| 0x003E3F10 | 4 | no-op | GSP request queue and system-call wrappers |
+| 0x003E3F00 | 4 | a nop that runs on into 0x003E3F04: takes the request queue's lock (0x007A042C, through 0x0010C0C0) | GSP request queue and system-call wrappers |
+| 0x003E3F10 | 4 | a nop that runs on into 0x003E3F14: lets the request queue's lock go (through 0x0010C160) | GSP request queue and system-call wrappers |
 | 0x00561B30 | 260 | emits the framebuffer address, format and size words | register-packet emitters and shadow state |
 | 0x00561C34 | 500 | emits the render-target block (mode, depth and color setup) | register-packet emitters and shadow state |
 | 0x00561EB4 | 192 | emits a short state block | register-packet emitters and shadow state |

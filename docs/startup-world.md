@@ -1047,9 +1047,9 @@ The order is the prepare's order, because each singleton's start reads what the 
 | 003E32EC | 128 | b | - | 16E5A0 | Builds a type-0 packet from global 0x00722A38's block and r0 to r3, calls 0x10AF08, then queues it via 0x3E33E0 at r0+0x58; the packet's use is not identified. |
 | 003E33E0 | 248 | b | - | 16E5A0 | Lock-free queue push: null queue gives 0xD8A02BF8, byte +1 must be below 0xF (else 0xD8A02A02); copies the packet into slot (header bytes 0 and 2, mod 15) via ldrex/strex and DSB. |
 | 003E356C | 112 | b | - | 16E5A0 | Builds a type-2 packet from global 0x00722A38's block and arguments, calls 0x10AF08, queues it via 0x3E33E0 at r0+0x58; the packet's use is not identified. |
-| 003E35DC | 4 | b | - | 16E5A0 | Single no-op instruction (mov r0,r0); an empty stub, callers not checked. |
+| 003E35DC | 4 | b | - | 16E5A0 | A nop (mov r0,r0) that runs on into 0x3E35E0. |
 | 003E35E0 | 48 | b | - | 16E5A0 | Calls 0x10AF18, then tail-calls 0x3E3D74 with r1 set from the word at global 0x006B47A4; purpose not identified. |
-| 003E3610 | 4 | b | - | 16E5A0 | Single no-op instruction (mov r0,r0); an empty stub, callers not checked. |
+| 003E3610 | 4 | b | - | 16E5A0 | A nop (mov r0,r0) that runs on into 0x3E3614. |
 | 003E3614 | 204 | b | - | 16E5A0 | Builds up to two packets from global 0x00722A38's block (type 5 when r2 is non-zero, then type 1 unless bit 31 of r0 is set), queues each via 0x3E33E0; purpose not identified. |
 | 003E36E0 | 100 | b | - | 16E5A0 | Builds a type-4 packet from global 0x00722A38's block and arguments, calls 0x10AF08, queues it via 0x3E33E0 at r0+0x58; the packet's use is not identified. |
 | 003E3AFC | 108 | b | - | 16E5A0 | Builds a type-3 packet from global 0x00722A38's block and arguments, calls 0x10AF08, queues it via 0x3E33E0 at r0+0x58; the packet's use is not identified. |
@@ -1057,9 +1057,9 @@ The order is the prepare's order, because each singleton's start reads what the 
 | 003E3CB0 | 84 | b | - | 16E5A0 | IPC wrapper: header 0x00040080 at TLS+0x80 (mrc p15 c13), arguments, then svc 0x32 (SendSyncRequest); returns TLS+4 when the result's top bit is clear, else the result. |
 | 003E3D74 | 60 | b | - | 16E5A0 | IPC wrapper: header 0x00080082 at TLS+0x80 with a parameter at +0x10, then svc 0x32; returns TLS+4 when the result's top bit is clear, else the result. |
 | 003E3DD8 | 40 | b | - | 16E5A0 | IPC wrapper: header 0x000C0000 at TLS+0x80, then svc 0x32; returns TLS+4 when the result's top bit is clear, else the result. |
-| 003E3F00 | 4 | b | - | 16E5A0 | Single no-op instruction (mov r0,r0); an empty stub, callers not checked. |
+| 003E3F00 | 4 | b | - | 16E5A0 | A nop (mov r0,r0) that runs on into 0x3E3F04. |
 | 003E3F04 | 12 | b | - | 16E5A0 | Loads the word at global 0x007A042C into r0 and tail-calls 0x10C0C0 (sdk, ported); the callee's effect is not identified here. |
-| 003E3F10 | 4 | b | - | 16E5A0 | Single no-op instruction (mov r0,r0); an empty stub, callers not checked. |
+| 003E3F10 | 4 | b | - | 16E5A0 | A nop (mov r0,r0) that runs on into 0x3E3F14. |
 | 003E3F14 | 12 | b | - | 16E5A0 | Loads the word at global 0x007A042C into r0 and tail-calls 0x10C160 (sdk, ported); the callee's effect is not identified here. |
 | 003E3F20 | 16 | a | - | 16E5A0 | Loads the pointer at global 0x00715918 and returns its byte at +2, sign-extended. |
 | 003E6600 | 128 | a | - | 13B020 | Checks table entry r0 for key r1: word at +0 equals r1, halfword 0xFEFF at +4, bytes of the word at +8 bounded by r2, index r3 bounded by the sizes at +0xC and +0x10; returns 1 or 0. |
@@ -1078,7 +1078,7 @@ The order is the prepare's order, because each singleton's start reads what the 
 | 003F44EC | 404 | a | - | 2E2F78 | If flag 0x10 is set at r2+8, moves the object at r2 along a segment in steps (points at +0x30, +0x40, +0x50, +0x94), calling 0x007162E8[+0x250] per step; else tail-calls that handler. |
 | 003F4750 | 760 | a | - | 2E2F78 | For each of the count entries at +0x100 calls 0x3F42A4 and stores the result at +0x168; with flag 4 in +8 it builds vector sets (0x114608, table 0x006BE07C) at +0x1CC and +0x1FC. |
 | 003F6EC0 | 192 | c | - | 2E2F78 | Allocates 0x20000 bytes via 0x600660 (unknown), fills slots at r5+0x24 and +0x28 (+0x180 if set) from global 0x00716270, sets +4, +8, +0xC; the block's purpose is not identified. |
-| 003F6F80 | 4 | c | - | 2E2F78 | Single no-op instruction (mov r0,r0); an empty stub, callers not checked. |
+| 003F6F80 | 4 | c | - | 2E2F78 | A nop (mov r0,r0) that runs on into 0x3F6F84. |
 | 003F6F84 | 56 | a | - | 2E2F78 | If the words at r0+4 and r0+8 are non-zero and the byte at +0xC is zero, tail-calls vtable slot +0xC of the object passed in r1, with that object as argument; otherwise returns. |
 | 003F6FF4 | 1984 | a | - | 2E2F78 | Large constructor for r0: sets counts, zeroes four 0x100-byte blocks (0x110490), calls 0x3E70C8 and 0x3ECB98, allocates tables via vtable +8, builds objects with vtables 0x006EFDAC and 0x006EFDD4. |
 | 003F77B4 | 856 | a | - | 2E2F78 | Per-frame update of the object at r1: timer and position floats at +0x90 and +0x13C; calls 0x3F7B0C, 0x3F4750 and 0x114E74 by flags; advances an LCG seed at +0x88 (0x41C64E6D, +0x3039). |
@@ -1183,7 +1183,7 @@ The order is the prepare's order, because each singleton's start reads what the 
 | 00498624 | 220 | a | - | 12F77C | Constructor (graphics-code), like 498564 with other literals: vtables 0x006F4F20 then 0x006F6FFC, globals copied into +0x88, +0x8c and +0x90, 8 bytes from 0x0072599C to +0xb0, floats +0xa0, +0xa4 and +0xa8 from 59163C, 5909A0 and 591804 (ported). |
 | 004994B0 | 76 | b | - | 13B020 | Variadic formatting wrapper: calls the unnamed formatter at 10013C with the buffer at [r0+4], size [r0+8], the format and the va-list at sp+0x18; when the result is negative or not less than the size it writes 0 at the last byte. |
 | 0049D060 | 120 | a | - | 14A168 | Recursive walk of child entries (list at [r4+0x14], links at +0x10) for objects in state 4 with flag bits 2 or 4 in [r4+0x30]; brackets the walk with 10C0B8 and 10EEE0 (sdk, ported); returns 1 when the child list runs out, else 0. |
-| 0049D1E8 | 4 | a | - | 14A168 | A four-byte no-op (mov r0, r0). |
+| 0049D1E8 | 4 | a | - | 14A168 | A nop (mov r0, r0) that runs on into 0x49D1EC. |
 | 0049D1EC | 492 | c | - | 14A168 | Walks the list at [r0+0x8c] (count [r0+8]); for entries in state 2 (byte +0x60) builds data via 49CEC8 (408 B) and 49D3D8 (200 B), updates the table at 0x0079E048 and steps the state through 49DA04; locks with 3CD8E0 and 10EEE0; purpose not identified. |
 | 0049D4A8 | 716 | c | - | 14A168 | Locks with 10C0B8, builds data via 49CEC8 and 49D3D8, sets state 1 at [r5+0x60], calls 10983C (44 B), virtual slot +0x28 of r5, 49F9C8 (160 B) per entry and 49DA04; purpose not identified. |
 | 0049DA04 | 472 | c | - | 14A168 | State-machine step: locks with 10C0B8, dispatches on the requested state r2 (jump table for states 0 to 7, others go to the exit) and sets [r4+0x60]; uses 49D0D8 (272 B), 48B7E4 and virtual slots +0xc, +0x2c, +0x44, +0x48. |
