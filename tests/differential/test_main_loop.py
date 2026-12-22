@@ -4,7 +4,9 @@ for the first task (slot +0x58, 0x0048E7E4) with the task manager's two calls ea
 0x0049D060), the method tree's call (0x00490B60, 0x00490BD8) and the managers' pause (0x004953F8, 0x0049A02C), the
 display state's lock (0x0010E0E0, 0x0010E15C, through the framework's callback 0x0010D3D0), the sleep (0x0049BCF4,
 0x00104338), the vblank counts and their query (0x006020AC, 0x006020F0, 0x005FF6E4), and the loop's door (0x0049AD58)
-up to the game's frame (0x00322460, not ported: both stop there). The run's blocks are compared after every
+and the game's frame (0x00322460) with its calc (0x00323164, 0x00496734), the calc tree called (0x0049A010) and the
+list handed to the GPU (0x00601390); from the loop's door both stop at the frame's slot +0x68 (0x00323180, not ported),
+and whole frames run with the three slots that have no port answered. The run's blocks are compared after every
 operation."""
 import startup_run
 from check import test
@@ -15,6 +17,7 @@ FUNCTIONS = [(0x00496678, 44), (0x0048E7E4, 200), (0x0049AD58, 56), (0x0049D1E8,
              (0x0049D8E0, 4), (0x0049D8E4, 288), (0x0049D060, 120), (0x00490B60, 120), (0x00490BD8, 88),
              (0x0010E0E0, 124), (0x0010E15C, 108), (0x0010D3D0, 32), (0x004953F8, 116), (0x0049A02C, 348),
              (0x005FF6E4, 124), (0x006020AC, 68), (0x006020F0, 72), (0x0049BCF4, 76), (0x00104338, 40),
+             (0x00322460, 0x134), (0x00323164, 0x18), (0x00496734, 0x84), (0x0049A010, 8), (0x00601390, 0x5C),
              (0x00106348, 16), (0x00103C10, 88), (0x00105C7C, 320), (0x0010961C, 20), (0x00109698, 20)]
 
 # The first task made by the test's maker, prepared and started (state 4, in the manager's list 2, the one afterCalc reads
@@ -62,6 +65,17 @@ OPS = [
     # both stop inside TaskRender's prepare, at the fader set's first task (0x006883B0, not ported)
     ['run', 'ihook', 'rcfg 0', 'bcfgset 1 1 31 1 0 0', 'bcoinset 0 5 0 4', 'popen 3 1 6000001 7 1 1 0 0',
      'aopen 1 1 1 100 80 200 300 40 180 1', 'door'],
+    # whole frames, their three slots with no port answered ('gframe', startup_run.py): each count and flag's edges, and
+    # the frame's block with nothing to send, a record to send, another mode, an index below 0, the manager busy
+    ['run', 'rfac', 'wait1', 'gframe 1 0 0 0 f', 'gframe 1 1 1 1 f', 'gframe 1 2 7 2 f 0 0 0 1', 'gframe 2 3 0 0 f',
+     'gframe 1 2 0 fffffffe f 0 0 0 1'],
+    ['run', 'rfac', 'wait1', 'gframe 0 2 0 7ffffffe 0 0 300', 'gframe 2 2 0 7fffffff 0 1 300', 'gframe 1 3 0 80000000 1 1 300',
+     'gframe 3 ffffffff 0 2 2 1 300', 'gframe 1 80000000 0 0 0 1 301', 'gframe 0 0 0 0 ffffffff 0 300',
+     'gframe 0 0 0 0 0 1 300 1', 'gframe 0 0 0 0 0 ffffffff 300', 'glist'],
+    # the calc tree with its nodes paused each way (bit 0 the node's method, bit 1 its children)
+    ['run', 'rfac', 'wait1', 'cnest', 'gframe 0 0 0 0 f', 'cflag 1 2', 'gframe 0 0 0 0 f'],
+    ['run', 'rfac', 'wait1', 'cflag 1 1', 'gframe 0 0 0 0 f', 'cflag 1 2', 'cflag 2 3', 'gframe 0 0 0 0 f', 'cflag 0 1',
+     'gframe 0 0 0 0 f', 'cflag 0 2', 'gframe 0 0 0 0 f'],
     # the wait with +0x28 already set: one pass, the task made and not yet prepared
     ['run', 'fbyte 28 1', 'rfac', 'wait1'],
 ]
@@ -80,15 +94,15 @@ RECHECK = ('the flag tested again under the lock: only another thread could have
            'a task\'s flags')
 CHILD_LOOP = ('a child that may die makes the loop ask the same child again, forever (the original reads no next '
               'child): no case can run it and return')
-NO_LOCK = 'the manager\'s method tree node (+0x130) is made with no lock (0x0049E510)'
-NO_CHILDREN = 'nothing puts a child under the manager\'s method tree node, so 0x00490BD8 is never called from it'
 NO_HOOK = 'no method tree node has a pause hook (+0x48): nothing in the code sets one (method_tree.h)'
 OVERRIDE = 'nothing sets the display state\'s function at +0x34 (0x0049F3DC leaves it null)'
 NOT_ZERO = ('the lock\'s owner is this thread only while its count is above 0: the leave that takes the count to 0 '
             'clears the owner')
 CALLBACKS = ('nothing sets the GPU state\'s vblank callbacks (+0x15C, +0x160): the 4 KB before each of the 45 '
              'literals of the state\'s address (0x0079CAB8) hold no store to either')
-FRAME = 'the loop\'s first call of the game\'s frame (0x00322460, not ported) stops both sides'
+FRAME = 'the frame stops both sides at its first slot with no port (0x00323180), so the loop\'s jump back never runs'
+ONE_CLASS = ('dead: the framework\'s own slot +0x30 made the manager, always of the class asked for, and the check\'s '
+             'static guard is taken by the one thread that runs it')
 ROOM = ('the root task\'s heap is made by 0x0049CEC8 just before, from main\'s argument, with all of the manager\'s '
         'heap left: there is always room for its 0x110 bytes')
 ROOT_TEXT = 'the words at 0x00103C58 are the factory\'s text "TaskRoot", not code'
@@ -104,8 +118,7 @@ def _waive():
         w.extend((pc, 'run') for pc in range(a, b, 4))
     run(0x0049D304, 0x0049D328)   # HOLDERS
     run(0x0049D364, 0x0049D3A0)   # HOLDERS
-    run(0x00490B9C, 0x00490BC0)   # NO_CHILDREN
-    run(0x00490BD8, 0x00490C30)   # NO_CHILDREN
+    run(0x004967A0, 0x004967A4)   # ONE_CLASS
     for at in (0x00495428, 0x0049A054, 0x0049A090, 0x0049A0CC, 0x0049A0FC, 0x0049A138):   # NO_HOOK
         w.append((at, 'failed'))
         run(at + 4, at + 0x18)
@@ -128,8 +141,7 @@ WAIVE = _waive() + [
     (0x0049D334, 'held'), (0x0049D3A8, 'held'),   # HOLDERS
     (0x0049D934, 'failed'),   # RECHECK
     (0x0049D968, 'held'), (0x0049D0B4, 'held'),   # CHILD_LOOP
-    (0x00490B70, 'held'), (0x00490BC8, 'failed'), (0x00490BCC, 'run'), (0x00490BD0, 'run'),   # NO_LOCK
-    (0x00490B98, 'failed'),   # NO_CHILDREN
+    (0x00496764, 'held'), (0x00496784, 'held'), (0x0049679C, 'failed'),   # ONE_CLASS
     (0x00495458, 'held'), (0x0049A174, 'held'),   # NO_HOOK
     (0x0010E0F0, 'failed'), (0x0010E0F4, 'run'), (0x0010E0F8, 'run'), (0x0010E0FC, 'run'),   # OVERRIDE
     (0x0010E16C, 'failed'), (0x0010E170, 'run'), (0x0010E174, 'run'), (0x0010E178, 'run'),   # OVERRIDE

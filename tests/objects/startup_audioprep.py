@@ -11,10 +11,13 @@ original's side of startup_run.py, after main has made the sound system:
                            whose words are cleared to 0 so the manager makes its own parts) or p (the archive player,
                            +0x24: 'aset p 1c n' gives it n sound players at PLAYERS); bytes for f +0x5C and h +0x04;
                            'aset h 8 1' gives the holder the first root heap, 'aset l 1c 0' empties the list's count
+  'aset m 38 v'            the audio manager's started byte
   'aprep n p'              a heap of n bytes in the first root heap, current meanwhile, and the prepare run in it for a
                            task whose word (+0x2C) is the list object (p 1) or null (0)
   'afade f t n i b s'      the fade at 0x007A3AAC set (from and to by their bits, frames, frame), the third part's +0x08
                            and +0x09 set to b and s, and its update (0x00493D8C) run
+  'atick s f0 f1'          a frame of the AudioTask (0x004A07E0): nw::snd's sound system running (s 1) or not, aux buses 0
+                           and 1 free or not; the sound system's two parts with no port answered
   'aslot b'                the third part's +0x08 set to b and its slot +0x14 (0x0057EE84) asked
   'abus b n'               the bus part's (+0x30) bus b given n effects running (its running list's count, +0x24),
                            as the bus part's stop reads it
@@ -56,6 +59,7 @@ class AudioPrep:
         self.hooks, self.patched = [], {}
         self.answers = None
         self.heap = 0
+        self.free = [0, 0]
 
     def reset(self):
         self.close()
@@ -114,6 +118,8 @@ class AudioPrep:
             0x0040855C: logged('sf', None, lambda: ''),
             0x003D2F98: logged('nf', None, lambda: ''),
             0x00412E98: logged('ce', None, lambda: '%x,%x' % (r(0), r(1))),
+            0x0056D50C: self.on_bus_free,
+            0x0040BE08: logged('up', None, lambda: '%x' % r(0)),
             0x00409008: logged('3f', None, lambda: '%x' % r(0)),
         }
         for a in list(o.prep.patched):   # one hook a call: the sound prepare's (popen), when it is in, answers it
@@ -134,6 +140,11 @@ class AudioPrep:
         def hook(uc, pc, size, user):
             handler()
         return hook
+
+    def on_bus_free(self):
+        o = self.orig
+        o.calls.append('bf:%x' % o.reg(1))
+        o.ret(self.free[o.reg(1)])
 
     def on_sound_heap(self):
         o = self.orig
@@ -171,12 +182,15 @@ class AudioPrep:
         if kind == 'aset':
             which = rest.split()[0]
             off, v = nums
+            if which == 'm':   # the audio manager's started byte (+0x38)
+                o.o.write(o.u32(PAIR) + off, bytes([v]))
+                return '-', [], False
             obj = o.u32(s + {'f': 0x20, 'h': 0x2C, 'b': 0x30, 'l': 0x28, 'p': 0x24}[which])
             if which == 'p':
                 o.put(obj + 0x20, PLAYERS)
             if (which, off) == ('h', 8):   # the holder's heap: the first root heap (v 1) or none
                 v = o.root() if v else 0
-            if (which, off) in (('f', 0x5C), ('h', 4)):
+            if (which, off) in (('f', 0x5C), ('h', 4), ('p', 0x168)):
                 o.o.write(obj + off, bytes([v & 0xFF]))
             else:
                 o.put(obj + off, v)
@@ -213,6 +227,15 @@ class AudioPrep:
             o.o.write(third + 8, bytes([b, st]))
             o.call(UPDATE, [third])
             o.bl = self.whole([(third + 8, 2)])
+            return '-', [], False
+        if kind == 'atick':
+            o.o.write(startup_soundprep.STARTED, bytes([nums[0]]))
+            self.free = nums[1:]
+            o.sound_parts = True
+            try:
+                o.call(0x004A07E0, [TASK])
+            finally:
+                o.sound_parts = False
             return '-', [], False
         if kind == 'aslot':
             o.o.write(third + 8, bytes([nums[0]]))

@@ -2054,7 +2054,7 @@ address	status	ported_where	reaching_tests	story	note
 0048FF78	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0048FF7C	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0048FF80	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-00491168	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+00491168	full	src/game/sound/sound_parts.h albw::sound::Part1064F8::calc	startup_audio_calc	ALBW-277	by hand from the disassembly (bx lr)
 00494100	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00499408	full	src/game/sound/sound_parts.h albw::sound::Archive1097A4::stop	startup_audio_prepare	ALBW-88	built natively since ALBW-145; never reached (the manager's stop stops at the player's first)
 0049BAA4	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -2888,7 +2888,7 @@ address	status	ported_where	reaching_tests	story	note
 0048EF78	full	src/game/sound/sound_parts.cpp albw::sound::Part10B6E0::start	startup_audio_prepare	ALBW-145	
 0048F0B0	full	src/game/sound/sound_parts.cpp albw::sound::Part10B6E0::appendEffect	startup_sound_prepare	ALBW-145	nw::snd's AppendEffect behind SoundLibrary; the overloads for kinds other than 5 and 6 stop
 0048F260	full	src/game/sound/sound_parts.cpp albw::sound::Part10B6E0::destroy	startup_audio_prepare	ALBW-145	
-00493D8C	full	src/game/sound/sound_parts.cpp albw::sound::Part493EAC::update	startup_audio_prepare	ALBW-145	never called; preserved
+00493D8C	full	src/game/sound/sound_parts.cpp albw::sound::Part493EAC::update	startup_audio_prepare,startup_audio_calc	ALBW-145	called once a frame by the audio manager's calc
 00493EAC	full	src/game/sound/sound_parts.h albw::sound::Part493EAC (its constructor)	startup_audio_prepare	ALBW-145	
 00493EDC	full	src/game/sound/audio_mgr.cpp albw::sound::AudioMgr::~AudioMgr (the third part freed)	startup_audio_prepare	ALBW-145	
 004991E4	full	src/game/sound/sound_parts.cpp albw::sound::Archive1097A4::open	startup_audio_prepare	ALBW-145	
@@ -3117,8 +3117,8 @@ address	status	ported_where	reaching_tests	story	note
 0049D8E0	full	src/game/sead/task_mgr.cpp sead::TaskMgr::afterCalc	startup_main_loop	ALBW-117	the jump into 0x0049D8E4
 0049D8E4	full	src/game/sead/task_mgr.cpp sead::TaskMgr::afterCalc	startup_main_loop	ALBW-117	list 2 (+0x44) for tasks asked to die, then list 5 killed
 0049D060	full	src/game/sead/task_mgr.cpp sead::TaskMgr::canDestroy	startup_main_loop	ALBW-117	a first child that may die is asked about again for ever (docs/discoveries.md)
-00490B60	full	src/game/sead/method_tree.cpp sead::MethodTreeNode::call	startup_main_loop	ALBW-117	reached only for the task manager's node: no lock, no children
-00490BD8	partial	src/game/sead/method_tree.cpp sead::MethodTreeNode::callRec	startup_main_loop	ALBW-117	missing: never run in the test (nothing puts a child under the task manager's node; the trees' own nodes are called from the frame, not ported)
+00490B60	full	src/game/sead/method_tree.cpp sead::MethodTreeNode::call	startup_main_loop	ALBW-117	run for the task manager's node (no lock) and for the calc tree (a lock, its nodes nested)
+00490BD8	full	src/game/sead/method_tree.cpp sead::MethodTreeNode::callRec	startup_main_loop	ALBW-277	by hand from the disassembly; run on the calc tree, its nodes nested and paused each way
 0010D3D0	full	src/game/sead/framework.cpp sead::GameFramework::callback10D3D0	startup_main_loop	ALBW-117	the display state's lock taken or let go
 004953F8	full	src/game/sead/method_tree.cpp sead::MethodTreeMgr49546C::pauseAll	startup_main_loop	ALBW-117	slot +0x18; the pause hooks at +0x48 are never set
 0049A02C	full	src/game/sead/method_tree.cpp sead::MethodTreeMgr49A188::pauseAll	startup_main_loop	ALBW-117	the pause hooks at +0x48 are never set
@@ -4648,3 +4648,35 @@ address	status	ported_where	reaching_tests	story	note
 00569264	full	src/game/layout/drawer_text.cpp nw::lyt::TextBox::placeInBox	startup_layout_text_draw	ALBW-297	
 00569300	full	src/game/layout/text_box.h nw::lyt::TextBox::getMaterialNum	startup_layout_text_draw	ALBW-297	
 005694A0	full	src/game/layout/drawer_text.cpp nw::lyt::TextBox::textMatrix	startup_layout_text_draw	ALBW-297	
+00322460	full	src/game/app/app_framework.cpp albw::AppFramework::frame	startup_main_loop	ALBW-277	by hand from the disassembly
+00323164	full	src/game/app/app_framework.cpp albw::AppFramework::calc	startup_main_loop	ALBW-277	by hand from the disassembly
+00496734	full	src/game/sead/framework.cpp sead::Framework105C64::calc	startup_main_loop	ALBW-277	by hand from the disassembly; the tree manager's type check (0x0057F15C) dropped
+0049A010	full	src/game/sead/framework.cpp sead::Framework105C64::calc (rootCalc.call())	startup_main_loop	ALBW-277	by hand from the disassembly
+00601390	full	src/game/graphics/gpu_memory.cpp albw::gpu::startList	startup_main_loop	ALBW-277	by hand from the disassembly
+00104914	replacement	src/game/graphics/gpu_memory.h GpuDriver::showLcds	startup_main_loop	ALBW-277	runs on into 0x00104918
+00104918	replacement	src/game/graphics/gpu_memory.h GpuDriver::showLcds	startup_main_loop	ALBW-277	the GSP's SetLcdForceBlack with 0, once its library runs
+00108AA4	replacement	src/game/graphics/gpu_memory.h GpuDriver::showLcds	startup_main_loop	ALBW-277	the GSP request itself (command 0x000B0040)
+0057F15C	replacement	src/game/sead/framework.cpp sead::Framework105C64::calc (the check dropped)	startup_main_loop	ALBW-277	sead's type check: the framework makes the manager itself, always of the class asked for (#865)
+004A07E0	full	src/game/sound/audio_mgr.cpp albw::sound::AudioMgr::calcTask, src/game/sead/task_scene.cpp sead::AudioTask::slot58	startup_audio_calc	ALBW-277	by hand from the disassembly
+0049E89C	full	src/game/sound/audio_mgr.cpp albw::sound::AudioMgr::calc	startup_audio_calc	ALBW-277	by hand from the disassembly
+00320F20	full	src/game/sound/sound_parts.cpp albw::sound::Part107C90::calc	startup_audio_calc	ALBW-277	by hand from the disassembly; the two sound system functions it calls (0x004E9A08, 0x0025BF64) are stops, answered on both sides
+00489AD8	full	src/game/sound/sound_parts.cpp albw::sound::Ramp::step1	startup_audio_calc	ALBW-277	by hand from the disassembly
+0048ECF4	full	src/game/sound/sound_parts.cpp albw::sound::Part10B64C::calc	startup_audio_calc	ALBW-277	by hand from the disassembly; nw::snd's update on SoundLibrary
+0048CBFC	full	src/game/sound/sound_parts.cpp albw::sound::Part1095EC::calc	startup_audio_calc	ALBW-277	by hand from the disassembly
+0048CA2C	full	src/game/sound/sound_parts.cpp albw::sound::EffectBus::startWaiting	startup_audio_calc	ALBW-277	by hand from the disassembly
+0048F1EC	full	src/game/sound/sound_parts.cpp albw::sound::Part10B6E0::busFree	startup_audio_calc	ALBW-277	by hand from the disassembly
+0056D50C	replacement	src/game/sound/sound_library.h SoundLibrary::effectBusFree	startup_audio_calc	ALBW-277	nw::snd's: whether an aux bus has no effect and none fading out
+0056D3E4	replacement	src/platform/audio/game_sound_library.cpp GameSoundLibrary::itemId (SoundLibrary::itemId)	sound_archive_ids,gamesound_open	ALBW-277	nw::snd's item id by name
+0056D3EC	replacement	src/platform/audio/game_sound_library.cpp GameSoundLibrary::itemId (SoundLibrary::itemId)	sound_archive_ids,gamesound_open	ALBW-277	0x0056D3E4 runs on into it
+0056B544	replacement	src/platform/audio/game_sound_library.cpp GameSoundLibrary::itemId (SoundLibrary::itemId)	sound_archive_ids,gamesound_open	ALBW-277	the archive's string tree search
+003E5F2C	replacement	src/game/sdk/input_library.h InputLibrary::readPadEntries	startup_pad_read,startup_input_frame	ALBW-277	nn::hid's newest pad entries; docs/input.md
+003D48F4	replacement	src/game/sdk/input_library.h InputLibrary::readTouchPanel	startup_pad_read,startup_input_frame	ALBW-277	nn::hid's newest touch panel status
+003D4D38	replacement	src/game/sdk/input_library.h InputLibrary::readAccelerometer	startup_pad_read,startup_input_frame	ALBW-277	nn::hid's newest accelerometer status
+0068AE90	replacement	src/game/sead/delegate.h sead::Delegate::invoke	startup_main_loop	ALBW-277	the call of a method tree node's delegate, a pointer to a member kept as two words; delegates are native C++ (#865)
+0068AEE0	replacement	src/game/sead/delegate.h sead::Delegate::invoke	startup_main_loop	ALBW-277	the call of a method tree node's delegate, a pointer to a member kept as two words; delegates are native C++ (#865)
+0068AF30	replacement	src/game/sead/delegate.h sead::Delegate::invoke	startup_main_loop	ALBW-277	the call of a method tree node's delegate, a pointer to a member kept as two words; delegates are native C++ (#865)
+0068AF80	replacement	src/game/sead/delegate.h sead::Delegate::invoke	startup_main_loop	ALBW-277	the call of a method tree node's delegate, a pointer to a member kept as two words; delegates are native C++ (#865)
+0057E4A4	replacement	src/game/sound/audio_mgr.h AudioMgr::player's type	startup_audio_prepare	ALBW-277	sead's type check of an archive player; every one the manager holds passes (#865); called through its vtable by 0x0049105C
+0057DEF0	replacement	src/game/sound/sound_entries.cpp albw::sound::Part109994::setUp3D (the check dropped)	startup_root_enter	ALBW-277	sead's type check of the 3D part, the only kind it is given (#865); called through its vtable by 0x0049105C
+0057D948	replacement	src/game/sead/controller_mgr.cpp sead::CtrController::calcImpl (the check dropped)	startup_input_frame	ALBW-277	sead's type check of the CTR device, the one the controller asks for (#865); called through its vtable by 0x0048D4B4
+0057D214	full	src/game/sead/controller_mgr.h sead::Controller::isConnected	startup_game_input	ALBW-277	by hand from the disassembly (always 1); called through its vtable by 0x004946A4

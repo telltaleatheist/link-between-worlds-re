@@ -153,6 +153,27 @@ void AudioMgr::stop() {
     started = 0;
 }
 
+// 0x004A07E0
+void AudioMgr::calcTask() {
+    if (sInstance)
+        sInstance->calc();
+}
+
+// 0x0049E89C
+void AudioMgr::calc() {
+    if (!started)
+        return;
+    if (player)
+        player->calc();    // slot +0x18
+    if (third)
+        third->update();   // slot +0x0C
+    for (sead::ListNode* n = members.front(); n != members.end();) {
+        AudioMember* m = memberOf(n);
+        m->calc();   // slot +0x1C
+        n = m->node.next;
+    }
+}
+
 // 0x0057E050
 bool AudioMgr::anyMemberSlot2C() const {
     for (const sead::ListNode* n = members.front(); n != members.end();) {

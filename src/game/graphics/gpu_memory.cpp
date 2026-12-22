@@ -665,6 +665,23 @@ void query(uint32_t code, uint32_t* out) {
     }
 }
 
+void startList() {
+    State& s = st();
+    BlockNode* const blk = s.current;
+    if (!blk || s.m11 != 0)
+        return;
+    s.listBlock = blk;
+    s.m12 = 1;
+    if (int32_t(blk->recordIndex) >= int32_t(blk->recordCount))
+        return;
+    s.m11 = 1;
+    if (blk->mode != 0x300 || !s.driver)
+        return;
+    s.driver->lockQueue();     // 0x003E3F00
+    s.driver->sendRecords();   // 0x0060226C
+    s.driver->unlockQueue();   // 0x003E3F10
+}
+
 void GpuDriver::State_clearBusy() { State::instance().m11 = 0; }
 
 bool startDisplayRecord(uint32_t* bufferAddress) {

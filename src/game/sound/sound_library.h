@@ -206,6 +206,13 @@ public:
     // 0x00412E98: the effects on aux bus `bus` (0 is A, 1 is B) cleared over `frames`.
     virtual void clearEffect(int32_t bus, int32_t frames) = 0;
 
+    // 0x00408458 (nw::snd's SoundSystem::IsInitialized by its shape: not checked): whether the sound system runs.
+    virtual bool systemStarted() = 0;
+    // 0x0056D50C on nw::snd's sound thread: whether aux bus `bus` (0 is A, 1 is B) has no effect and none fading out.
+    virtual bool effectBusFree(int32_t bus) = 0;
+    // 0x0040BE08 on the archive player (its +0x04), nw::snd's SoundArchivePlayer::Update: once a frame.
+    virtual void updatePlayer(Part10B64C& player) = 0;
+
     // 0x00412868: the actor player's limit (its +0x0C) set to `limit`; while it holds more sounds than that, the one of
     // lowest priority (the first of them) shuts down.
     virtual void setActorPlayerLimit(Part10D3B0& player, int32_t limit) = 0;
@@ -300,6 +307,9 @@ public:
 class NotPortedLibrary : public SoundLibrary {
 public:
     bool hasArchive(const Part10CAAC&) override { noLibrary(0x0057F260, "sound library"); }
+    bool systemStarted() override { noLibrary(0x00408458, "sound library"); }
+    bool effectBusFree(int32_t) override { noLibrary(0x0056D50C, "sound library"); }
+    void updatePlayer(Part10B64C&) override { noLibrary(0x0040BE08, "sound library"); }
     uint32_t itemId(const Part10CAAC&, const char*) override { noLibrary(0x0056D3E4, "sound library"); }
     uint32_t soundPlayerId(const Part10CAAC&, uint32_t) override { noLibrary(0x00569710, "sound library"); }
     const char* itemLabel(const Part10CAAC&, uint32_t) override { noLibrary(0x0056CAD4, "sound library"); }

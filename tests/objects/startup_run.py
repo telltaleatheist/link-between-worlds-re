@@ -183,7 +183,7 @@ TASK_ROOT = 0x00103C10
 # The operations after the run that drive the Prepare Thread and the first task (thread_op).
 THREAD_OPS = ('send', 'quit', 'wait', 'qw', 'qw20', 'state', 'tbyte', 'treq', 'tentry', 'task', 'ins', 'lock', 'unlock',
               'tryjam', 'trydq', 'tpool', 'sleep', 'lsleep', 'bcalc', 'acalc', 'cand', 'wait1', 'door', 'dcb', 'mpause', 'tns',
-              'nsleep', 'vset', 'vbl', 'vq', 'rfac', 'fbyte', 'nflag')
+              'nsleep', 'vset', 'vbl', 'vq', 'rfac', 'fbyte', 'nflag', 'gframe', 'cflag', 'cnest', 'glist')
 LONG_RUN = 2_000_000_000
 TASK_ARG = arm_original.HEAP + 0x500   # 'task': the heaps {heap, 0, 0, 0, 0, 0} and the argument {heaps, manager, 0}
 # Functions ours stops at as not ported (notPorted), which an operation can reach: the original stops there too.
@@ -193,10 +193,11 @@ NOT_PORTED = [0x0049F6F4,
               0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
               0x004EC9F8,   # the root task's slot +0x58 (task_scene.cpp)
               0x0025D9A0,   # the first scene's prepare (scene_tasks.cpp)
-              0x00322460,   # the game's frame, the framework's slot +0x64 (app_framework.cpp)
               0x00167E48, 0x00167588,   # a text box's words from the message files, and its message set (layout_holder.cpp)
               0x00166CF4, 0x001678B8,   # an animation's shares bound, a "Localize" picture's texture (layout_holder.cpp)
-              0x00402110, 0x00402B98, 0x00403848, 0x005036A0, 0x0067F578]   # drawing no layout asks for (drawer*.cpp)
+              0x00402110, 0x00402B98, 0x00403848, 0x005036A0, 0x0067F578,   # drawing no layout asks for (drawer*.cpp)
+              0x004E9A08, 0x0025BF64,   # the sound system's parts of the frame (sound_system.cpp)
+              0x00323180, 0x0032259C, 0x00322880]   # the frame's slots +0x68, +0x78 and +0x7C (app_framework.cpp)
 HOST_ENDIAN = 0x007166E0
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
 THREAD_CREATE, TASK_FIRST = 0x00104248, 0x0049E064   # nn::os's thread start; the part that makes the first task
@@ -314,7 +315,7 @@ class _Original:
                     0x003E31E4: self.on_gsp_zero, 0x003E3B9C: self.on_gsp_one, 0x003E3C74: self.on_gsp_zero,
                     0x003E3C28: self.on_gsp_nop, 0x003E3B68: self.on_gsp_nop, 0x006019B4: self.on_gsp_nop,
                     0x003E336C: self.on_gsp_wait, 0x003E3F00: self.on_gsp_lock, 0x003E3F10: self.on_gsp_unlock,
-                    0x0060226C: self.on_gsp_send, 0x003E35DC: self.on_gsp_flush_cache, 0x004995A4: self.on_unported, 0x00499590: self.on_unported}
+                    0x0060226C: self.on_gsp_send, 0x003E35DC: self.on_gsp_flush_cache, 0x00108AA4: self.on_gsp_black, 0x004995A4: self.on_unported, 0x00499590: self.on_unported}
         self.patched = {a: o.read(a, 4) for a in handlers}
         for a in handlers:
             o.write(a, struct.pack('<I', BX_LR))
@@ -331,6 +332,7 @@ class _Original:
         self.kernel = ctr_kernel.Kernel(self.uc, TLS)
         self.run_watch, self.run_pieces, self.extra_tasks, self.make = None, [], [], None
         self.nostop = False
+        self.frame158, self.sound_parts = None, False
         self.until = set()
         self.fw3ds, self.bl, self.created = 0, '', 0
         self.mapped = []
@@ -454,6 +456,18 @@ class _Original:
     def _not_ported(self, uc, pc, size, user):
         if pc in self.until:   # the test's call ends here (call_until())
             return
+        if self.frame158 is not None and pc in NOT_PORTED[-3:]:   # 'gframe': the frame's slots answered
+            fw = self.u32(FRAMEWORK)
+            self.calls.append('F%x,%x,%x,%x' % (pc, self.o.read(fw + 0x158, 1)[0], self.u32(self.u32(MGR + 0x9C)),
+                                                self.u32(self.u32(0x00715160) + 0x14)))
+            if pc == 0x00322880:
+                self.o.write(fw + 0x158, bytes([self.frame158]))
+            uc.reg_write(self.A.UC_ARM_REG_PC, uc.reg_read(self.A.UC_ARM_REG_LR))
+            return
+        if self.sound_parts and pc in (0x004E9A08, 0x0025BF64):   # 'pcalc' and 'atick' answer them
+            self.calls.append('M%x,%x' % (pc, self.reg(0)))
+            uc.reg_write(self.A.UC_ARM_REG_PC, uc.reg_read(self.A.UC_ARM_REG_LR))
+            return
         if self.nostop and pc in startup_make.TASK_SLOTS:   # patched to return at once (make_op)
             return
         raise Fault('notported@%x' % pc)
@@ -527,6 +541,9 @@ class _Original:
 
     def on_gsp_send(self):
         self.calls.append('S')
+
+    def on_gsp_black(self):   # 0x00108AA4 (the GSP's SetLcdForceBlack), given 0: the LCDs shown
+        self.calls.append('L' if self.reg(1) == 0 else 'L%x' % self.reg(1))
 
     def on_gsp_flush_cache(self):   # 0x003E35DC (the GSP's FlushDataCache): the address and size
         self.calls.append('Q%x,%x' % (self.reg(0), self.reg(1)))
@@ -894,6 +911,46 @@ class _Original:
             if first and first not in self.extra_tasks:
                 self.extra_tasks.append(first)
                 self.run_pieces.append((first, 0x1EC))
+        elif kind == 'cflag':    # the pause flag (+0x44) of the calc tree's node n (RootCalc, SysCalc, AppCalc)
+            self.put(self.u32(self.u32(FRAMEWORK) + 0x20) + 0x20 + 0x50 * args[0] + 0x44, args[1])
+        elif kind == 'cnest':    # AppCalc, then TopSysDraw, moved under SysCalc (0x00490A18)
+            trees = self.u32(self.u32(FRAMEWORK) + 0x20)
+            self.call(0x00490A18, [trees + 0x70, trees + 0xC0])
+            self.call(0x00490A18, [trees + 0x70, trees + 0x160])
+        elif kind == 'glist':    # the GPU manager's list started (0x00601390) with no current block
+            kept = self.u32(MGR + 0x9C)
+            self.put(MGR + 0x9C, 0)
+            self.put(MGR + 0xA0, 0)
+            self.o.write(MGR + 0x12, b'\0')
+            self.call(0x00601390, [])
+            self.put(MGR + 0x9C, kept)
+            answer = '%d,%x,%x' % (self.u32(MGR + 0xA0) != 0, self.o.read(MGR + 0x11, 1)[0], self.o.read(MGR + 0x12, 1)[0])
+        elif kind == 'gframe':   # one whole frame (0x00322460), its three slots with no port answered: the framework's
+            # +0x28, +0x14C, what slot +0x7C leaves at +0x158, +0x124; the frame's block's next record to send, records
+            # and mode (the first F: left as they are); the GPU manager busy; the graphics library running
+            fw, v = self.u32(FRAMEWORK), args + [0] * (9 - len(args))
+            self.o.write(fw + 0x28, bytes([v[0]]))
+            self.put(fw + 0x14C, v[1])
+            self.put(fw + 0x124, v[3])
+            if v[4] != 0xF:
+                self.call(0x005FF418, [self.u32(fw + 0x128 + 4 * self.u32(fw + 0x148))])
+                block = self.u32(MGR + 0x9C)
+                for at, w in ((0x28, v[4]), (0x20, v[5]), (0x2C, v[6])):
+                    self.put(block + at, w)
+            self.o.write(MGR + 0x11, bytes([v[7], 0]))
+            self.put(MGR + 0xA0, 0)
+            self.o.write(GX_STATE, bytes([v[8]]))
+            self.o.write(arm_original.STACK_TOP - 0x600, bytes(0x500))   # see FRAME below
+            self.frame158 = v[2]
+            try:
+                self.call(0x00322460, [fw])
+            finally:
+                self.frame158 = None
+            of = lambda at: self.u32(self.u32(at)) if self.u32(at) else 0
+            b = lambda at: self.o.read(at, 1)[0]
+            answer = '%x,%x,%x,%x,%x,%x,%x,%x,%x' % (b(fw + 0x28), self.u32(fw + 0x124), self.u32(fw + 0x148),
+                                                     self.u32(fw + 0x14C), b(fw + 0x158), of(MGR + 0x9C), of(MGR + 0xA0),
+                                                     b(MGR + 0x11), b(MGR + 0x12))
         elif kind == 'door':     # its slot +0x2C (0x00496678): the wait, then the loop, to the game's frame
             # FRAME: a task beforeCalc makes copies words 2 and 3 of its heaps from 0x0049D1EC's frame, never written
             # there (docs/fixes.md, 0x0049D4A8): the stack is zeroed first, as ours are zero.
@@ -989,7 +1046,7 @@ class _Original:
         if kind[0] == 'k' and kind != 'kind':   # the tasks the root task's factories make (startup_scene.py)
             return self.scene.op(kind, rest)
         if kind in ('popen', 'pprep', 'pvol', 'pbusy', 'pparam', 'pfx', 'pattach', 'prelease', 'pappend',
-                    'phand'):   # startup_soundprep.py
+                    'phand', 'pfree', 'pput', 'pset', 'pnod', 'pcalc'):   # startup_soundprep.py
             return self.prep.op(kind, rest)
         if kind in startup_render.OPS:   # startup_render.py
             return self.render.op(kind, rest)
@@ -1005,7 +1062,7 @@ class _Original:
             return self.prim.op(kind, rest)
         if kind in startup_soundcmd.OPS:   # startup_soundcmd.py
             return self.scmd.op(kind, rest)
-        if kind in ('aopen', 'aset', 'aprep', 'afade', 'aslot', 'adel', 'aheap', 'abus'):   # startup_audioprep.py
+        if kind in ('aopen', 'aset', 'aprep', 'afade', 'aslot', 'adel', 'aheap', 'abus', 'atick'):   # startup_audioprep.py
             return self.aprep.op(kind, rest)
         if kind in ('ihook', 'iprep', 'idel', 'icalc', 'istick', 'ibound', 'irep', 'iclamp', 'iatan', 'ymake', 'ybuf', 'yen', 'yreg',
                     'ydel', 'ysize'):   # startup_inputprep.py

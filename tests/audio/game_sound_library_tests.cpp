@@ -243,7 +243,12 @@ static void test_gamesound_effects() {
     snd::DspReverb reverb;
     snd::DspDelay delay;
     CHECK(!o.mix.aux_active(0) && !o.mix.aux_active(1), "no effect on either bus before");
+    CHECK(o.lib.effectBusFree(0) && o.lib.effectBusFree(1), "both aux buses free before any effect");
     CHECK(o.lib.appendDspReverb(0, reverb, &r), "the reverb taken on bus A");
+    CHECK(!o.lib.effectBusFree(0) && o.lib.effectBusFree(1), "bus A no longer free, bus B still");
+    o.lib.clearEffect(0, 0);
+    CHECK(o.lib.effectBusFree(0), "bus A free once its effect is cleared");
+    CHECK(o.lib.appendDspReverb(0, reverb, &r), "and taken again");
     CHECK(o.lib.appendDspDelay(1, delay, &d), "the delay taken on bus B");
     CHECK(o.mix.aux_active(0) && o.mix.aux_active(1), "both buses then run an effect");
     CHECK(!o.lib.appendDspReverb(2, reverb, &r) && !o.lib.appendDspDelay(-1, delay, &d), "no bus but A and B");

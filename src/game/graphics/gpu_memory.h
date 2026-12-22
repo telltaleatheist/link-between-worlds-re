@@ -76,6 +76,9 @@ public:
         (void)address;
         (void)size;
     }
+    // The LCDs shown again after the start-up's black (0x00104918, through 0x00108AA4: the GSP's SetLcdForceBlack with
+    // 0, once its library runs): the game's frame asks once, on its third (FIX (A), docs/fixes.md).
+    virtual void showLcds() {}
     // `size` bytes for VRAM at the 3DS address `dst`: what 0x00504ED0 has the GPU copy there (FIX (A), docs/fixes.md).
     virtual void uploadToVram(const void* src, uint32_t dst, uint32_t size) { (void)src; (void)dst; (void)size; }
 
@@ -207,6 +210,10 @@ void appendCopyTo(BlockNode* block, uint32_t src, uint32_t dst, uint32_t size);
 bool started();                                             // 0x00600614: the manager's +0x10
 void closeRecord(BlockNode* block, uint32_t record);        // 0x00602214
 void query(uint32_t code, uint32_t* out);                   // 0x006003D8
+// 0x00601390: the current block becomes the list block, marked (+0x12) for its records to be sent as they come, unless
+// there is none or records are being sent (+0x11); with a record not yet sent it is busy, and in mode 0x300 the records
+// are sent now, under the queue's lock.
+void startList();
 // 0x006020AC (screen 0, the top) and 0x006020F0 (1): a screen's vblank counted, its callback told first.
 void countVBlank(int screen);
 // 0x005FF6E4: 0x400 and 0x401 the top's and the bottom's count, 0x402 the smaller (0x7FFFFFFE against 0, the count

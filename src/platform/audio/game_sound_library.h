@@ -92,6 +92,10 @@ public:
     void finishSystem() override {}
     void finishSnd() override {}
     void clearEffect(int32_t bus, int32_t frames) override;
+    bool systemStarted() override { return systemStarted_; }
+    // An effect cleared here is gone at once, so only one still set keeps a bus.
+    bool effectBusFree(int32_t bus) override;
+    void updatePlayer(albw::sound::Part10B64C&) override { update(); }
     uint8_t prepareSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
                          const albw::sound::SoundStartInfo* info) override;
     uint8_t startSound(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
@@ -143,8 +147,8 @@ public:
     bool setSequenceTablesFromCode(const uint8_t* code, size_t size);
     void setSequenceTables(const SeqTables& tables);
     // nw::snd's SoundArchivePlayer::Update (0x0040BE08), once per game frame: each held sound's auto-stop count (0x0040DBD8),
-    // then the player's update, and the handles of the sounds that ended let go. The game's own call (0x0048ECF4) is not
-    // ported: the program makes it once per logic step (src/app/main.cpp).
+    // then the player's update, and the handles of the sounds that ended let go. The start-up stops before the game's
+    // own call (0x0048ECF4, updatePlayer): the program makes it once per logic step (src/app/main.cpp).
     void update();
     // One DSP frame (160 stereo samples, left and right) mixed into `lr`: the sequences advance a frame, then the mixer runs.
     // Silence when there is no mixer.

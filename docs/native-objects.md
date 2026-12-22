@@ -555,13 +555,28 @@ The run's last call, slot +0x2C (0x00496678), calls slot +0x58 and then slot +0x
   0x0049D060, which never moves past a first child that may die;
 - **slot +0x60** (0x0049AD58): +0xA0 is the vblank count 0x005FF6E4 gives for 0x402 (the smaller of the two screens'
   counts, with the wrap from 0x7FFFFFFE to 0 handled), +0xB0 and +0xB8 the system tick read twice, then slot +0x64 for
-  ever. The game's framework (AppFramework, vtable 0x006E0850) has its own slot +0x64, 0x00322460, not sead's 0x0049A944:
-  the port stops there.
+  ever. The game's framework (AppFramework, vtable 0x006E0850) has its own slot +0x64, 0x00322460, not sead's 0x0049A944
+  ("The game's frame", below).
 
 **Timing.** The tick the loop reads is the game clock's (`src/platform/clock`, decision #812, installed by
 `albw_ctr::installHost`), and each clock step counts both screens' vblanks (0x006020AC, 0x006020F0, as the GPU's
-interrupts do; `src/app/main.cpp` sets the hook). Nothing drives the clock's steps yet: the frame's wait for the refresh,
-inside 0x00322460, will.
+interrupts do; `src/app/main.cpp` sets the hook). Nothing drives the clock's steps: the frame's wait for the refresh, slot
++0x7C (0x00322880), is not ported.
+
+**The game's frame (ALBW-277).** `AppFramework::frame` (0x00322460), once a frame, for ever:
+
+| Step | What |
+|---|---|
+| under the display state's lock | this frame's command block made current (+0x128, picked by +0x148), then slots +0x6C, +0x68 and +0x78 |
+| without it | +0x158 cleared, slot +0x7C |
+| under it again | +0x158 set to 1 if still 0; the block made current; all of the device memory flushed from the CPU's cache (0x003E35DC); the block's records given to the GPU (0x00601390, `gpu::startList`); the other block picked and made current; +0x124 counted 0, 1, 2, 0 |
+| after | on the third frame, once the wait has set +0x28 to 1, the LCDs shown (0x00104914: the GSP's SetLcdForceBlack with 0) and +0x28 set to 2; +0x14C counted up to 3 |
+
+Slot +0x6C (0x00323164, over 0x00496734) is the calc: the task manager's beforeCalc, the calc tree (RootCalc, with every
+task's calc under it), its afterCalc, then the threads waiting on the singleton at 0x007125B0 woken. Slots +0x68
+(0x00323180), +0x78 (0x0032259C) and +0x7C (0x00322880) are not ported: the program stops at the first. The third counts
+the vblanks (0x402) passed since +0xA0, so the frame's wait for the refresh is there. `startup_main_loop` runs whole
+frames on both sides with the three answered.
 
 **The root task (ALBW-168).** The first request's factory, 0x00103C10, makes "TaskRoot" (`sead::TaskRoot`, vtable
 0x006ED7DC, 0x110 bytes aligned to 4) in the task's heap of the argument's index: the two-node task of 0x00105C7C

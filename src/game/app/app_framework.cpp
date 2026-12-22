@@ -3,6 +3,7 @@
 
 #include "game/app/resource_root.h"
 #include "game/graphics/display.h"
+#include "game/graphics/gpu_memory.h"
 #include "game/graphics/gpu_start.h"
 #include "game/common/not_ported.h"
 #include "game/graphics/gx_allocator.h"
@@ -183,7 +184,45 @@ void startFramework(StartUp& made) {
 }
 
 // 0x00322460
-void AppFramework::frame() { notPorted(0x00322460); }
+void AppFramework::frame() {
+    display::DisplayState* const display = display::DisplayState::sInstance;
+    if (!display)
+        originalFaults(0x0010E0E8, "no display state: its lock is read through null");
+    display->acquire();
+    gpu::selectBlock(blocks128[m148]);
+    calc();     // slot +0x6C
+    slot68();
+    slot78();
+    display->release();
+    m158 = 0;
+    slot7C();
+    display->acquire();
+    if (!m158)
+        m158 = 1;
+    gpu::selectBlock(blocks128[m148]);
+    if (gpu::GpuDriver* driver = gpu::State::instance().driver)   // all of the device memory: no one block of ours
+        driver->flushDataCache(nullptr, nn::os::GetDeviceMemoryAddress(), nn::os::GetDeviceMemorySize());
+    gpu::startList();
+    m148 = 1 - m148;
+    gpu::selectBlock(blocks128[m148]);
+    m124 = uint32_t(int32_t(m124 + 1) % 3);
+    display->release();
+    if (m28 == 1 && m14C == 2) {
+        if (gpu::GpuDriver* driver = gpu::State::instance().driver)
+            driver->showLcds();   // 0x00104914
+        m28 = 2;
+    }
+    if (int32_t(m14C) <= 2)
+        ++m14C;
+}
+
+// 0x00323164
+void AppFramework::calc() {
+    Framework105C64::calc();
+    Singleton007125B0::sInstance->wakeAll();   // main has made it
+}
+
+void (*AppFramework::sFrameSlot)(AppFramework*, uint32_t) = [](AppFramework*, uint32_t address) { notPorted(address); };
 
 // 0x00103198
 void AppFramework::selectDisplayMode(bool second) {

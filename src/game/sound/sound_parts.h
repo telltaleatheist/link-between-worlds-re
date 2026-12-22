@@ -54,6 +54,8 @@ public:
     virtual void start(AudioMgr* mgr, sead::Heap* heap) = 0;
     // Slot +0x18: stopped by the manager's stop.
     virtual void stop() = 0;
+    // Slot +0x1C: once a frame, from the manager's calc.
+    virtual void calc() = 0;
     // Slot +0x2C: 0x0057EAB8 in both members: false. 0x0057E050 asks it of each member.
     virtual bool slot2C() const { return false; }
 
@@ -71,6 +73,8 @@ public:
     explicit Ramp(float v) : value(v), target(v) {}   // 0x0010C864
     // 0x0010C7F8: nothing to do when it is there already; with no frames it gets there at once.
     void set(float to, uint32_t frameCount);
+    // Slot +0x08: 0x00489AD8, one frame of the move: at the last the value is the target. The delegate gets each value.
+    void step1();
 
     float value;                           // +0x04
     float target;                          // +0x08
@@ -586,6 +590,8 @@ public:
     // Slot +0x14: 0x0048F20C, nw::snd's sound system and nn::snd finished (slot +0x40, 0x003D2F98 in both vtables), the
     // work memories given back, and the parameters and the start marked undone.
     void stop();
+    // Slot +0x2C: 0x0048F1EC, whether aux bus `busId` (1 is bus B; anything else bus A) can take an effect.
+    bool busFree(int8_t busId) const;
     // Slot +0x28: 0x0048F094, the effects on aux bus `busId` (1 is bus B; anything else bus A) cleared over `frames`.
     void clearEffect(int8_t busId, int32_t frames);
     // Slot +0x24: 0x0048F0B0, the holder's effect handed to nw::snd's aux bus `busId` (1 is bus B; anything else bus
@@ -672,6 +678,9 @@ public:
     // sound heap given back, nw::snd's archive player finished (twice), the buffers given back and the data manager's
     // archive let go.
     void stop();
+    // Slot +0x18: 0x0048ECF4. With nw::snd's sound system running, its archive player's update, under the lock when
+    // +0x168 is set.
+    virtual void calc();
     // 0x0048EB14: the player's memory the library asks for, scaled by `scale`, then allocate. `userArg` is the user
     // area asked for (the holder's +0x18), `streamArg` what the stream buffer is sized from (its +0x1C).
     void setUp(float scale, uint32_t userArg, uint32_t streamArg, sead::Heap* heap);
@@ -741,6 +750,9 @@ public:
     static constexpr uint32_t k3dsSize = 0x1A8;
     explicit Part107C90(uint32_t address3ds) : Part10B64C(address3ds) {}
 
+    // Slot +0x18: 0x00320F20, the game's. With nw::snd's sound system running: a step of each volume ramp, the sound
+    // system's 0x004E9A08, the base's calc, the sound system's 0x0025BF64.
+    void calc() override;
     // 0x00320F90: a volume ramp for each sound player, each calling the player's volume through a delegate.
     void buildPlayerVolumes();
     // 0x00320E80: the volume ramp of the sound player `id` (0x04000000 and up, below +0x1C's count of them) set to
@@ -761,7 +773,7 @@ public:
     // Slot +0x08: 0x0048CF50 into 0x0048CF54, the manager kept.
     void attach(AudioMgr* mgr_) { mgr = mgr_; }
     // Slot +0x0C: 0x00493D8C. Once the fade at 0x007A3AAC reaches 0 with the state at 1 and +0x08 at 1, every sound
-    // player's sounds are stopped at once and +0x08 becomes 2. Never called; preserved.
+    // player's sounds are stopped at once and +0x08 becomes 2. Called once a frame by the manager's calc (0x0049E89C).
     void update();
     // Slot +0x14: 0x0057EE84, true when +0x08 is set, else 0x0057E050's answer. Never called; preserved.
     bool slot14() const;
@@ -841,6 +853,10 @@ public:
     // Slot +0x18: 0x0048CEC0, once started: each bus's effects cleared when one is running and its three lists
     // emptied.
     void stop() override;
+    // Slot +0x1C: 0x0048CBFC. On each bus nw::snd says is free (slot +0x2C of the framework part): the effects being
+    // taken off give their buffers back; then, on each free bus with none being taken off and taking effects, those
+    // waiting start.
+    void calc() override;
 
     AudioMgr* mgr = nullptr;       // +0x0C
     int32_t busCount = 2;          // +0x10
@@ -935,6 +951,7 @@ public:
     void start(AudioMgr* mgr, sead::Heap* heap) override;
     // Slot +0x18: 0x0048C7A0, the 3D manager finished and its work memory given back.
     void stop() override;
+    void calc() override {}   // slot +0x1C: 0x00491168, bx lr
 
     Part10C51C* part0C = nullptr;      // +0x0C
     Params10C5EC* params = nullptr;    // +0x10

@@ -173,6 +173,17 @@ void Framework105C64::mainLoop() {
 // 0x0049A944
 void Framework105C64::frame() { albw::notPorted(0x0049A944); }
 
+// 0x00496734
+void Framework105C64::calc() {
+    if (!taskMgr)
+        albw::originalFaults(0x003CD8F4, "no task manager: its lock is read through null");
+    if (!methodTreeMgr)
+        albw::originalFaults(0x00490B68, "no method tree manager: the calc tree's lock is read near null");
+    taskMgr->beforeCalc();                                               // 0x0049D1E8
+    static_cast<MethodTreeMgr49A188*>(methodTreeMgr)->rootCalc.call();   // 0x0049A010
+    taskMgr->afterCalc();                                                // 0x0049D8E0
+}
+
 // 0x0048E670
 void Framework105C64::makeSystemTasks(TaskBase* root, const SystemTaskArg& arg) {
     makeInputTask(root);                   // slot +0x38

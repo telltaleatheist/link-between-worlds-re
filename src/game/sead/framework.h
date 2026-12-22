@@ -188,6 +188,9 @@ public:
     [[noreturn]] virtual void mainLoop();
     // Slot +0x64 (0x0049A944): the frame.
     virtual void frame();
+    // Slot +0x6C (0x00496734): the task manager's beforeCalc, the calc tree (RootCalc) called, the manager's afterCalc.
+    // The original first checks the tree manager's type (its slot 0): it is always the class with the trees.
+    virtual void calc();
 
     // What the root task's prepare gives slot +0x14 (0x10 bytes on its stack, all but +0x04 zero).
     struct SystemTaskArg {

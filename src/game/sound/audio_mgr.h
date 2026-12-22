@@ -46,6 +46,10 @@ public:
     void start(Links109758* links, sead::Heap* heap);
     // 0x0049E92C: once started, the archive player, the holder, each member and the framework part stopped.
     void stop();
+    // 0x004A07E0, the AudioTask's calc: the instance's calc, when there is one.
+    static void calcTask();
+    // 0x0049E89C: once started, the archive player's calc, the third part's update and each member's calc, once a frame.
+    void calc();
     // 0x0057E050: true at the first member whose slot +0x2C answers true.
     bool anyMemberSlot2C() const;
 

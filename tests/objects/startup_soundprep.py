@@ -21,6 +21,13 @@ and the effect functions the prepare reaches, called alone on the first music ma
                            parameters (6) or none (0)
   'pattach h'              the work buffer taken (0x0048C7F8)
   'prelease h'             and given back (0x0048C91C)
+  'pfree f0 f1 s'          the library's answers from here: aux bus 0 and 1 free (0x0056D50C) and nw::snd's sound system
+                           running (the byte 0x00408458 reads)
+  'pnod k'                 the k'th volume ramp with no delegate
+  'pput h b l'             holder h, taken from the running list the prepare put it in, put at the end of bus b's list l (0 waiting, 1 running, 2 being taken off)
+  'pset k v n'             the k'th volume ramp set to the float with bits v over n frames (0x0010C7F8)
+  'pcalc w'                a frame: the bus part's calc (w 0, 0x0048CBFC) or the archive player's (1, 0x00320F20), the
+                           sound system's two parts with no port (0x004E9A08, 0x0025BF64) answered
   'pappend h b n'          the effect handed to aux bus b (0x0048CD04)
   'phand h b'              the framework part's hand-off to bus b (0x0048F0B0) alone; h 2 for no holder
 
@@ -49,6 +56,7 @@ BUS0, BUS1 = AT + 0x2240, AT + 0x2280
 OWNER = AT + 0x22C0
 BX_LR = 0xE12FFF1E
 NODE_OFFSET = 0x10                 # the holder's node (+0x10), each bus list's offset
+STARTED = 0x00714CB5                # the byte 0x00408458 reads
 LIBRARY = [0x0057F260, 0x0056D3E4, 0x00495BD0, 0x0041E1C4, 0x004082C8, 0x00408254]
 APPEND_OTHERS = [0x004083B0, 0x00408368, 0x004083F8]   # nw::snd's AppendEffect for the other kinds
 FACTORY, ATTACH, RELEASE, APPEND, HAND_OFF = 0x00493800, 0x0048C7F8, 0x0048C91C, 0x0048CD04, 0x0048F0B0
@@ -65,11 +73,12 @@ class SoundPrep:
         self.hooks, self.patched = [], {}
         self.answers = None
         self.players = 0
+        self.free = [0, 0]
         self.ids = {}   # names given their own id (startup_soundcmd.py's 'sid')
 
     def reset(self):
         self.close()
-        self.answers, self.players, self.ids = None, 0, {}
+        self.answers, self.players, self.ids, self.free = None, 0, {}, [0, 0]
 
     def close(self):
         for h in self.hooks:
@@ -90,6 +99,7 @@ class SoundPrep:
         o = self.orig
         handlers = dict(zip(LIBRARY, (self.on_archive, self.on_item_id, self.on_load, self.on_save, self._fx('fx5'),
                                       self._fx('fx6'))))
+        handlers[0x0056D50C], handlers[0x0040BE08] = self.on_bus_free, self.on_update
         for a in handlers:
             if a == 0x0056D3E4:   # left to run when there is no archive: it reads through null, as on the 3DS
                 continue
@@ -119,6 +129,14 @@ class SoundPrep:
         o.calls.append('id:%x,%s' % (o.reg(0), name))
         o.ret(self.ids.get(name, self.answers['id']))
         o.uc.reg_write(o.A.UC_ARM_REG_PC, o.uc.reg_read(o.A.UC_ARM_REG_LR))
+
+    def on_bus_free(self):   # 0x0056D50C(the sound thread, bus)
+        o = self.orig
+        o.calls.append('bf:%x' % o.reg(1))
+        o.ret(self.free[o.reg(1)])
+
+    def on_update(self):
+        self.orig.calls.append('up:%x' % self.orig.reg(0))
 
     def on_load(self):
         o = self.orig
@@ -209,6 +227,41 @@ class SoundPrep:
             bus = (BUS0, BUS1)[b]
             o.put(bus + 0x34, 1 if v == 1 else 0)
             o.o.write(bus + 0x3C, bytes([1 if v == 2 else 0]))
+            return '-', [], False
+        if kind == 'pfree':
+            self.free = words[:2]
+            o.o.write(STARTED, bytes([words[2]]))
+            return '-', [], False
+        if kind == 'pput':
+            h, b, l = words
+            head = (BUS0, BUS1)[b] + 0xC + 0x10 * l
+            node = o.u32(o.u32(o.u32(SOUND_PTR) + 0x50) + (0x68, 0x70)[h]) + NODE_OFFSET
+            if o.u32(node + 4):   # running since the prepare, on the bus of its own number
+                o.call(0x0010F1F8, [node])
+                was = (BUS0, BUS1)[h] + 0x1C
+                o.put(was + 8, o.u32(was + 8) - 1)
+            o.call(0x0010F1DC, [head, node])
+            o.put(head + 8, o.u32(head + 8) + 1)
+            return '-', [], False
+        if kind == 'pnod':
+            volumes = o.u32(o.u32(SOUND_PTR) + 0x24) + 0x16C
+            o.put(o.u32(o.u32(volumes + 8) + 4 * words[0]) + 0x14, 0)
+            return '-', [], False
+        if kind == 'pset':
+            volumes = o.u32(o.u32(SOUND_PTR) + 0x24) + 0x16C
+            o.o.call(RAMP_SET, [o.u32(o.u32(volumes + 8) + 4 * words[0]), words[2]], [words[1]])
+            return '-', [], False
+        if kind == 'pcalc':
+            s = o.u32(SOUND_PTR)
+            o.sound_parts = True
+            try:
+                o.call(0x00320F20 if words[0] else 0x0048CBFC, [o.u32(s + (0x24 if words[0] else 0x30))])
+            finally:
+                o.sound_parts = False
+            volumes = o.u32(s + 0x24) + 0x16C
+            o.bl = self.whole(self.objects(o.u32(s + 0x50)) +
+                              [(o.u32(o.u32(volumes + 8) + 4 * i) + 4, 0x10) for i in range(o.u32(volumes))] +
+                              [(PLAYERS + 0x5C * i + 0x3C, 4) for i in range(self.players)])
             return '-', [], False
         if kind == 'pparam':
             h, off, v = words

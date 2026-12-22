@@ -25,8 +25,18 @@ public:
     // The vtable's destructor slots (+0x08, +0x0C) are zero: the binary has no destructor. Ours stops the program,
     // named by the vtable's slot 0 (0x0054D2A8, sead's type check, which answers true for 0x00726A44 and its bases).
     ~AppFramework() override;
-    // Slot +0x64, the game's frame (0x00322460; the base's 0x0049A944 is not in this vtable): not ported.
+    // Slot +0x64, the game's frame (0x00322460; docs/native-objects.md, "The game's frame"): under the display state's
+    // lock, the calc and the two slots that draw into this frame's block (+0x128 by +0x148); without it, slot +0x7C;
+    // under it again, the block's records sent to the GPU and the other block made current. +0x124 counts 0 to 2, and
+    // +0x14C the first three frames, after which the LCDs are shown.
     void frame() override;
+    // Slot +0x6C (0x00323164): the base's calc, then the threads waiting on the singleton at 0x007125B0 woken.
+    void calc() override;
+    void slot68() { sFrameSlot(this, 0x00323180); }   // slot +0x68, of the frame: not ported
+    void slot78() { sFrameSlot(this, 0x0032259C); }   // slot +0x78, of the frame: not ported
+    void slot7C() { sFrameSlot(this, 0x00322880); }   // slot +0x7C, of the frame: not ported
+    // What the three slots with no port do: stop the program at the slot's address. The tests answer them.
+    static void (*sFrameSlot)(AppFramework* framework, uint32_t address);
     // 0x00103198: the top screen's display mode, 0x702 when asked with true, else 0x700 (it reads nothing of the
     // framework it is given).
     static void selectDisplayMode(bool second);

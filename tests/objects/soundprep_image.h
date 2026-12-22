@@ -161,6 +161,19 @@ inline void write(BlockImage& img, const std::vector<SoundPlayer>& players, Effe
     busPieces(img, *buses[1], kBus1);
 }
 
+// 'pcalc': each volume ramp's numbers.
+inline void ramps(BlockImage& img, const Part107C90& p) {
+    for (int32_t i = 0; i < p.volumes.size(); ++i) {
+        const Ramp* r = p.volumes.at(i);
+        W w = img.at(a3(p.volumes.work) + uint32_t(r - static_cast<const Ramp*>(static_cast<const void*>(p.volumes.work))) *
+                                              Ramp::k3dsSize + 4);
+        w.f32(0, r->value);
+        w.f32(4, r->target);
+        w.f32(8, r->step);
+        w.u32(0xC, r->frames);
+    }
+}
+
 // 'pvol': the players' volumes.
 inline void volumes(BlockImage& img, const std::vector<SoundPlayer>& players) {
     for (size_t i = 0; i < players.size(); ++i)

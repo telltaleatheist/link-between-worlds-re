@@ -456,6 +456,13 @@ struct TestLibrary final : albw::sound::SoundLibrary {
     void clearEffect(int32_t bus, int32_t frames) override {
         gCalls.push_back("ce:" + hex(uint32_t(bus)) + "," + hex(uint32_t(frames)));
     }
+    bool started = false, busFree[2] = {false, false};   // 'pfree' and 'atick'
+    bool systemStarted() override { return started; }
+    bool effectBusFree(int32_t bus) override {
+        gCalls.push_back("bf:" + hex(uint32_t(bus)));
+        return busFree[bus & 1];
+    }
+    void updatePlayer(albw::sound::Part10B64C& p) override { gCalls.push_back("up:" + hex(addr(&p) + 4)); }
     void finishSound3D(albw::sound::Part10C51C& m) override { gCalls.push_back("3f:" + hex(addr(&m))); }
     uint32_t sound3DWorkSize(albw::sound::Part10C51C& m) override {
         gCalls.push_back("3w:" + hex(addr(&m)) + "," + arch(archive));
@@ -1192,6 +1199,7 @@ public:
         return 0;
     }
     void flush(uint32_t address, uint32_t size) override { gCalls.push_back("G" + hex(address) + "," + hex(size)); }
+    void showLcds() override { gCalls.push_back("L"); }
     void lockQueue() override { gCalls.push_back("K"); }
     void unlockQueue() override { gCalls.push_back("U"); }
     void flushDataCache(const void*, uint32_t address, uint32_t size) override {
@@ -2184,6 +2192,8 @@ int main() {
             std::memcpy(&f, &w, 4);
             if (which == "f" && off == 0x5C) {
                 sys->part20->userWorkOnly = uint8_t(w);
+            } else if (which == "p" && off == 0x168) {
+                sys->part24->m168 = uint8_t(w);
             } else if (which == "f" && off == 0x8) {
                 sys->part20->m08 = w;
             } else if (which == "h") {
@@ -2199,7 +2209,12 @@ int main() {
                 default: h->memory = w; break;
                 }
             } else if (which == "b") {
-                sys->part30->busCount = int32_t(w);
+                if (off == 0x18)
+                    sys->part30->buses = nullptr;
+                else
+                    sys->part30->busCount = int32_t(w);
+            } else if (which == "m") {   // the audio manager's started byte
+                albw::sound::AudioMgr::sInstance->started = uint8_t(w);
             } else if (which == "l") {
                 albw::sound::Links109758* l = sys->links;
                 if (off == 0x1C)
@@ -2480,6 +2495,51 @@ int main() {
             albw::sound::EffectBus* bus = gBuses[n & 1];
             bus->leaving.count = m == 1 ? 1 : 0;
             bus->m3C = m == 2 ? 1 : 0;
+        } else if (op == "pfree") {   // the library's answers: each aux bus free, the sound system running
+            gLibrary.busFree[0] = n != 0;
+            gLibrary.busFree[1] = m != 0;
+            gLibrary.started = k != 0;
+        } else if (op == "pput") {   // holder n, out of the list the prepare put it in, put at the end of bus m's list k (0 waiting, 1 running, 2 being taken off)
+            albw::sound::MusicMachine1* m1 = albw::sound::SoundSystem::sInstance->machine1;
+            albw::sound::EffectBus* bus = gBuses[m & 1];
+            sead::ListNode* node = &(n ? m1->delay : m1->reverb)->node;
+            if (node->next)   // running since the prepare, on the bus of its own number
+                gBuses[n & 1]->running.erase(node);
+            (k == 0 ? bus->waiting : k == 1 ? bus->running : bus->leaving).pushBack(node);
+        } else if (op == "pnod") {   // the n'th volume ramp with no delegate
+            albw::sound::SoundSystem::sInstance->part24->volumes.at(int32_t(n))->onDone = nullptr;
+        } else if (op == "pset") {   // the n'th volume ramp set to the float with bits m over k frames
+            float v;
+            const uint32_t bits = uint32_t(m);
+            std::memcpy(&v, &bits, 4);
+            albw::sound::SoundSystem::sInstance->part24->volumes.at(int32_t(n))->set(v, uint32_t(k));
+        } else if (op == "pcalc" || op == "atick") {   // a frame of the aux buses (n 0), the archive player (n 1), or
+            // the audio manager through its task
+            albw::sound::SoundSystem* sys = albw::sound::SoundSystem::sInstance;
+            auto kept = albw::sound::SoundSystem::sCalcPart;
+            albw::sound::SoundSystem::sCalcPart = [](albw::sound::SoundSystem* s, uint32_t at) {
+                gCalls.push_back("M" + hex(at) + "," + hex(addr(s)));
+            };
+            if (op == "atick") {
+                gLibrary.started = n != 0;
+                gLibrary.busFree[0] = m != 0;
+                gLibrary.busFree[1] = k != 0;
+                albw::sound::AudioMgr::calcTask();
+            } else if (n) {
+                sys->part24->calc();
+            } else {
+                sys->part30->calc();
+            }
+            albw::sound::SoundSystem::sCalcPart = kept;
+            if (op == "pcalc") {
+                objtest::BlockImage image;
+                objtest::soundprep_image::objects(image, gBuses);
+                objtest::soundprep_image::ramps(image, *sys->part24);
+                objtest::soundprep_image::volumes(image, gPlayers);
+                std::ostringstream printed;
+                image.print(printed);
+                blocks = printed.str();
+            }
         } else if (op == "pparam") {   // a member of the first music machine's reverb (n 0) or delay (1) parameters,
             // by its 3DS offset m, set to k
             albw::sound::MusicMachine1* m1 = albw::sound::SoundSystem::sInstance->machine1;
@@ -2631,7 +2691,7 @@ int main() {
                    op == "tryjam" || op == "trydq" || op == "tpool" || op == "sleep" || op == "lsleep" || op == "bcalc" || op == "acalc" ||
                    op == "cand" || op == "wait1" || op == "door" || op == "dcb" || op == "mpause" || op == "tns" ||
                    op == "nsleep" || op == "vset" || op == "vbl" || op == "vq" || op == "rfac" ||
-                   op == "fbyte" || op == "nflag") {
+                   op == "fbyte" || op == "nflag" || op == "gframe" || op == "cflag" || op == "cnest" || op == "glist") {
             // After the run: the Prepare Thread and the first task driven (startup_run.py's thread_op)
             sead::TaskMgr* tm = fw->taskMgr;
             sead::DelegateThread* t = tm->prepareThread;
@@ -2704,6 +2764,57 @@ int main() {
                 auto* first = static_cast<sead::NullFaderTask*>(tm->m94 ? tm->m94 : pending ? request->task : nullptr);
                 if (first && std::find(gExtra.begin(), gExtra.end(), first) == gExtra.end())
                     gExtra.push_back(first);
+            }
+            else if (op == "cflag") {
+                auto* trees = static_cast<sead::MethodTreeMgr49546C*>(fw->methodTreeMgr);
+                (n == 0 ? trees->rootCalc : n == 1 ? trees->sysCalc : trees->appCalc).pauseFlag = uint32_t(m);
+            } else if (op == "cnest") {
+                auto* trees = static_cast<sead::MethodTreeMgr49546C*>(fw->methodTreeMgr);
+                trees->sysCalc.attachChild(&trees->appCalc);
+                trees->sysCalc.attachChild(&trees->topSysDraw);
+            } else if (op == "glist") {
+                albw::gpu::State& g = albw::gpu::State::instance();
+                albw::gpu::BlockNode* const kept = g.current;
+                g.current = nullptr;
+                g.listBlock = nullptr;
+                g.m12 = 0;
+                albw::gpu::startList();
+                g.current = kept;
+                answer = std::string(g.listBlock ? "1" : "0") + "," + hex(g.m11) + "," + hex(g.m12);
+            }
+            else if (op == "gframe") {   // startup_run.py's thread_op says what the words are
+                albw::gpu::State& g = albw::gpu::State::instance();
+                static uint8_t left158;
+                std::istringstream more(text.substr(6));
+                long long v[9] = {};
+                more >> std::hex;
+                for (long long& w : v)
+                    more >> w;
+                fw->m28 = uint8_t(v[0]);
+                fw->m14C = uint32_t(v[1]);
+                left158 = uint8_t(v[2]);
+                fw->m124 = uint32_t(v[3]);
+                if (v[4] != 0xF) {
+                    albw::gpu::selectBlock(fw->blocks128[fw->m148]);
+                    g.current->recordIndex = uint32_t(v[4]);
+                    g.current->recordCount = uint32_t(v[5]);
+                    g.current->mode = uint32_t(v[6]);
+                }
+                g.m11 = uint8_t(v[7]);
+                g.m12 = 0;
+                g.listBlock = nullptr;
+                auto kept = albw::AppFramework::sFrameSlot;
+                albw::AppFramework::sFrameSlot = [](albw::AppFramework* f, uint32_t at) {
+                    gCalls.push_back("F" + hex(at) + "," + hex(f->m158) + "," + hex(albw::gpu::State::instance().current->id) +
+                                     "," + hex(uint32_t(albw::display::DisplayState::sInstance->count)));
+                    if (at == 0x00322880)
+                        f->m158 = left158;
+                };
+                fw->frame();
+                albw::AppFramework::sFrameSlot = kept;
+                answer = hex(fw->m28) + "," + hex(fw->m124) + "," + hex(fw->m148) + "," + hex(fw->m14C) + "," + hex(fw->m158) +
+                         "," + hex(g.current->id) + "," + hex(g.listBlock ? g.listBlock->id : 0) + "," + hex(g.m11) + "," +
+                         hex(g.m12);
             }
             else if (op == "door")
                 fw->runLoop();

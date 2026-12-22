@@ -31,6 +31,20 @@ void Ramp::set(float to, uint32_t frameCount) {
         onDone->invoke(to);
 }
 
+// 0x00489AD8
+void Ramp::step1() {
+    if (frames == 0)
+        return;
+    if (--frames != 0) {
+        value = value - step;
+    } else {
+        value = target;
+        step = 0.0f;
+    }
+    if (onDone)
+        onDone->invoke(value);
+}
+
 // 0x0010C4E4
 Angles10C4E4::Angles10C4E4() : a04(0.785398185f), a08(0.523598790f), a0C(2.09439516f), a10(0.0f) {}
 
@@ -228,6 +242,9 @@ void Part10B6E0::stop() {
     started = 0;
 }
 
+// 0x0048F1EC
+bool Part10B6E0::busFree(int8_t busId) const { return soundLibrary().effectBusFree(busId == 1 ? 1 : 0); }
+
 // 0x0048F094
 void Part10B6E0::clearEffect(int8_t busId, int32_t frames) { soundLibrary().clearEffect(busId == 1 ? 1 : 0, frames); }
 
@@ -322,6 +339,31 @@ void Part10B64C::stop() {
     sead::freeBlock(streamBuffer);
     streamBuffer = nullptr;
     part140->finish();
+}
+
+// 0x0048ECF4
+void Part10B64C::calc() {
+    SoundLibrary& library = soundLibrary();
+    if (!library.systemStarted())
+        return;
+    if (m168) {
+        cs.lock();
+        library.updatePlayer(*this);
+        cs.unlock();
+    } else {
+        library.updatePlayer(*this);
+    }
+}
+
+// 0x00320F20
+void Part107C90::calc() {
+    if (!soundLibrary().systemStarted())
+        return;
+    for (int32_t i = 0; i < volumes.size(); ++i)
+        volumes.at(i)->step1();
+    SoundSystem::sCalcPart(SoundSystem::sInstance, 0x004E9A08);
+    Part10B64C::calc();   // 0x0048ECF4
+    SoundSystem::sCalcPart(SoundSystem::sInstance, 0x0025BF64);
 }
 
 // 0x004957DC. +0x220, +0x224 and +0x22C are set only by nw::snd's archive opens (0x004959A8, 0x00495834, 0x00495B14),
@@ -521,6 +563,64 @@ void Part107C90::setPlayerVolume(uint32_t id, uint32_t frames, float value) {
     if (!ramp)
         originalFaults(0x0010C7F8, "a sound player with no volume ramp");
     ramp->set(value, frames);
+}
+
+namespace {
+
+EffectHolder* holderOf(sead::ListNode* node) {
+    return reinterpret_cast<EffectHolder*>(reinterpret_cast<char*>(node) - offsetof(EffectHolder, node));
+}
+
+}  // namespace
+
+// 0x0048CBFC
+void Part1095EC::calc() {
+    if (!buses)
+        return;
+    for (int32_t i = 0; i < busCount; ++i) {
+        EffectBus* bus = buses[i];
+        if (!bus)
+            originalFaults(0x0048CC28, "an aux bus there was no room for");
+        if (bus->leaving.count == 0)
+            continue;
+        if (!bus->owner->framework)
+            originalFaults(0x0048CC40, "an audio manager with no framework part");
+        if (!bus->owner->framework->busFree(bus->busId))
+            continue;
+        for (sead::ListNode* n = bus->leaving.front(); n != bus->leaving.end(); n = n->next)
+            holderOf(n)->releaseBuffer();
+        bus->leaving.clear();
+    }
+    for (int32_t i = 0; i < busCount; ++i) {
+        EffectBus* bus = buses[i];
+        if (bus->leaving.count != 0)
+            continue;
+        if (!bus->owner->framework)
+            originalFaults(0x0048CCD0, "an audio manager with no framework part");
+        if (bus->owner->framework->busFree(bus->busId) && !bus->m3C)
+            bus->startWaiting();
+    }
+}
+
+// 0x0048CA2C
+void EffectBus::startWaiting() {
+    if (waiting.count == 0)
+        return;
+    for (sead::ListNode* n = waiting.front(); n != waiting.end();) {
+        sead::ListNode* const next = n->next;
+        EffectHolder* holder = holderOf(n);
+        n->erase_();
+        waiting.count -= 1;
+        holder->releaseBuffer();
+        if (holder->attachBuffer()) {
+            if (owner->framework->appendEffect(busId, holder))
+                running.pushBack(n);
+            else
+                holder->releaseBuffer();
+        }
+        n = next;
+    }
+    waiting.clear();
 }
 
 // 0x0048CD0C

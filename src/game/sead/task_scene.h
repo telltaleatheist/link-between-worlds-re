@@ -63,7 +63,7 @@ public:
 
     uint8_t isInstance = 0;       // +0xBC
     SafeString* name2 = nullptr;  // +0xC0: an empty string made in the current heap (its text is at 0x004A0924)
-    void slot58() override;       // 0x004A07E0. Not ported: stops the program.
+    void slot58() override;       // 0x004A07E0: the audio manager's calc (sound::AudioMgr::calcTask)
     // Its own slots (task.h); the rest are its base's.
     void prepare() override;               // 0x004A081C: the audio manager made and started (AudioMgr::prepareTask)
     void enter() override {}               // 0x004A0818: bx lr

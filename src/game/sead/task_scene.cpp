@@ -102,7 +102,8 @@ AudioTask::AudioTask(const TaskFactoryArg& arg, uint32_t address3ds) : Task48D08
     name2 = albw::game_new<SafeString>("");
 }
 
-void AudioTask::slot58() { albw::notPorted(0x004A07E0); }
+// 0x004A07E0
+void AudioTask::slot58() { albw::sound::AudioMgr::calcTask(); }
 
 // 0x004A07BC
 void AudioTask::makeInstance() {

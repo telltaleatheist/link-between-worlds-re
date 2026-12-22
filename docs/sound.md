@@ -699,9 +699,19 @@ and the sound archive's open (ALBW-144)". Ported in src/game/sound/audio_mgr.h a
 - **The members**: the bus part (`0x0048CB18`) makes its aux buses once, each owned by the manager; the 3D part
   (`0x0048C6A0`) takes its work memory and starts nw::snd's 3D manager when the archive is available, and joins the
   listener to it (`0x00112364`).
-- **Never called; preserved**: the third part's update (`0x00493D8C`: once the fade at `0x007A3AAC` reaches 0 with its
-  state 1 and +0x08 at 1, every sound player's sounds are stopped, `0x0048ED44`) and its slot +0x14 (`0x0057EE84`, with
-  the members' slot +0x2C, `0x0057E050`).
+- **Once a frame (ALBW-277)**, from the calc tree: the AudioTask's calc (`0x004A07E0`) runs the manager's
+  (`0x0049E89C`), once started, in this order:
+  - **the archive player's** (the game's `0x00320F20`), only with nw::snd's sound system running (`0x00408458`): a step of
+    each sound player's volume ramp (`0x00489AD8`), the sound system's `0x004E9A08`, the library player's update
+    (`0x0048ECF4`, under the player's lock when its +0x168 is set), the sound system's `0x0025BF64`. The two sound system
+    functions are not ported: the program stops there;
+  - **the third part's update** (`0x00493D8C`: once the fade at `0x007A3AAC` reaches 0 with its state 1 and +0x08 at 1,
+    every sound player's sounds are stopped, `0x0048ED44`). The fade is part of an object of nw::snd's (`0x007A3AA8`),
+    whose static initializer (`0x005F00A8` into `0x004188A4`) starts its four words at 0, as ours does;
+  - **each member's**: the aux buses' (`0x0048CBFC`) and the 3D part's, which does nothing (`0x00491168`). On each bus
+    nw::snd says is free (no effect on it and none fading out, `0x0056D50C` through `0x0048F1EC`), the effects being taken
+    off give their work buffers back; then those waiting start (`0x0048CA2C`), each with a new buffer.
+- **Never called; preserved**: the third part's slot +0x14 (`0x0057EE84`, with the members' slot +0x2C, `0x0057E050`).
 - **The manager's stop and destructor** (`0x0049E92C`, `0x0049EC8C`, `0x0049EBF8`) and its delete (`0x0049E800`, and
   through its heap `0x0049E84C`) are ported, and so are the parts' own stops and the default player's destructor
   (ALBW-149). Nothing in the start-up stops or deletes the manager. In the stop's order:
@@ -1417,8 +1427,8 @@ count. What nw::snd does was read from the binary where named; the rest is marke
   (origin, target, frames, count): `0x00111EA8` reads it as the target once the count reaches the frames, else
   origin + (target - origin) * count / frames in that order; `0x0040E1BC` and `0x0040ECC8` set one from where it is now,
   below 0 taken as 0 (a NaN kept). `Ramp` in `sound_player.h` is that.
-- **The update** (`0x0040BE08`, SoundArchivePlayer::Update, which the game calls once a frame from `0x0048ECF4`, not
-  ported): per sound (`0x0040DB4C`), a held sound's auto-stop count runs down, and at 0 the sound shuts down at once
+- **The update** (`0x0040BE08`, SoundArchivePlayer::Update, which the game calls once a frame from `0x0048ECF4`,
+  a call the start-up does not reach): per sound (`0x0040DB4C`), a held sound's auto-stop count runs down, and at 0 the sound shuts down at once
   (`0x0040DBD8`, `0x0040DC2C`); then the fade, the volume and (for a stream, `0x0040ED7C`) the tracks it has each step
   (`0x0040D8C8`); then the loudness goes to the voices; then a stopping sound whose fade count has reached its frames
   shuts down (`0x0040DE90`). The program (`src/app/main.cpp`) makes the update once per logic step from the clock's

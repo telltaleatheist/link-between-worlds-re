@@ -411,6 +411,8 @@ void GameSoundLibrary::clearEffect(int32_t bus, int32_t) {
         mixer_->clear_aux_effect(bus);
 }
 
+bool GameSoundLibrary::effectBusFree(int32_t bus) { return !mixer_ || !mixer_->aux_active(bus); }
+
 // 0x00407AB8: each sound on that player stopped (0x001110BC) with `frames` of fade. A sound's player is the one its entry in
 // the archive names.
 void GameSoundLibrary::stopAllSounds(albw::sound::SoundPlayer& player, int32_t frames) {
