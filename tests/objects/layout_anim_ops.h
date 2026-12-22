@@ -65,7 +65,11 @@ inline void materialState(std::string& out, const nw::lyt::Material& m) {
     const nw::lyt::MaterialCounts& c = m.cap;
     for (uint32_t i = 0; i < c.texMap(); ++i) {
         const uint8_t* const map = m.mem + 0x20 * i;
-        words(out, map, 7);
+        words(out, map, 2);
+        uint32_t settings;   // no one writes its bits above 17: they are what the heap had there
+        std::memcpy(&settings, map + 8, 4);
+        out += "," + hex(settings & 0x3FFFF);
+        words(out, map + 0xC, 4);
         if (map[9] < 12 || map[9] == 18 || map[9] == 19)   // the format's word is written for these only
             words(out, map + 0x1C, 1);
     }

@@ -90,7 +90,8 @@ class AnimOps:
         covered += [(m + 0x6C, m + 0x74), (m + 0x9E, m + 0x9F)]
         for i in range(cap & 3):
             at = mem + 0x20 * i
-            out += words(at, 7)
+            # its word at +8: no one writes the bits above 17, so they are what the heap had there
+            out += words(at, 2) + ',%x' % (o.u32(at + 8) & 0x3FFFF) + words(at + 0xC, 4)
             if o.u8(at + 9) < 12 or o.u8(at + 9) in (18, 19):
                 out += words(at + 0x1C, 1)
             covered.append((at, at + 0x20))
