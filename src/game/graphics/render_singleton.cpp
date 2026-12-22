@@ -10,6 +10,7 @@
 #include "game/common/not_ported.h"
 #include "game/engine/mtx_math.h"
 #include "game/graphics/display.h"
+#include "game/graphics/gpu_frame.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/gx_allocator.h"
 #include "game/graphics/model_instance.h"
@@ -102,11 +103,20 @@ void CullingThread::calc(sead::MessageQueue::Element) {
 GpuMemoryObject::GpuMemoryObject(uint32_t address3ds)
     : disposer(nullptr, sead::IDisposer::HeapNullOption::CurrentHeap, address3ds) {}
 
+namespace {
+
+DisplayState* displayState(bool enter = true) {   // 0x00715160
+    DisplayState* const state = DisplayState::sInstance;
+    if (!state)   // FIX (A)
+        originalFaults(enter ? 0x0010E0E8 : 0x0010E160, "no display state: its lock is read through null");
+    return state;
+}
+
+}  // namespace
+
 // 0x002FE7B4
 void GpuMemoryObject::build(GpuMemoryObject* self, uint32_t size, uint32_t records) {
-    DisplayState* state = DisplayState::sInstance;   // 0x00715160
-    if (!state)
-        originalFaults(0x0010C0CC, "no display state: its lock is taken through null");
+    DisplayState* const state = displayState();
     state->acquire();   // 0x0010E0E0
     uint32_t saved = 0;
     gpu::query(0x207, &saved);
@@ -119,15 +129,94 @@ void GpuMemoryObject::build(GpuMemoryObject* self, uint32_t size, uint32_t recor
         gpu::query(0x206, &answer);
         if (!self)
             originalFaults(0x0060052C, "no room for a GPU memory object: the block's query is answered through null");
-        self->queried[i] = answer;
+        self->starts[i] = answer;
     }
     gpu::selectBlock(saved);
     state->release();   // 0x0010E15C
     self->blocks[0] = ids[0];
     self->blocks[1] = ids[1];
-    self->m45 = 1;
-    self->m44 = 0;
+    self->built = 1;
+    self->next = 0;
 }
+
+// 0x002FE9A8
+void GpuMemoryObject::forget() {
+    cursor.moveTo(0);
+    firstBytes = 0;
+    recorded = 0;
+}
+
+// 0x002FE9CC
+gpu::CommandCursor& GpuMemoryObject::record() {
+    displayState()->acquire();   // 0x0010E0E0
+    recording = 1;
+    gpu::query(0x207, &previous);
+    gpu::selectBlock(blocks[next]);
+    gpu::resetBlock();   // 0x005FF760
+    uint32_t at = 0;
+    gpu::query(0x208, &at);
+    cursor.moveTo(at);
+    firstBytes = 0;
+    recorded = 0;
+    return cursor;
+}
+
+void GpuMemoryObject::finish() {
+    if (!firstBytes)
+        gpu::endList();   // 0x005FFDC0
+    gpu::query(0x208, &ends[next]);
+    gpu::selectBlock(previous);
+    displayState(false)->release();   // 0x0010E15C
+    recording = 0;
+    recorded = 1;
+    next = uint8_t(1 - next);
+}
+
+// 0x002FE86C
+void GpuMemoryObject::end() {
+    firstBytes = 0;
+    if (const uint32_t written = (cursor.at - cursor.start) & ~3u) {
+        gpu::advanceCursor(written);
+        if (cursor.firstBytes) {
+            gpu::endCallingList(cursor.firstBytes);
+            firstBytes = cursor.firstBytes;
+        }
+        uint32_t at = 0;
+        gpu::query(0x208, &at);
+        cursor.moveTo(at);
+    }
+    finish();
+}
+
+// 0x002FEA3C
+void GpuMemoryObject::end(uint32_t bytes) {
+    firstBytes = bytes;
+    finish();
+}
+
+// 0x002FE918
+void GpuMemoryObject::play() {
+    if (!recorded)
+        return;
+    const int last = 1 - next;
+    if (firstBytes) {
+        uint32_t current = 0, address = 0;
+        gpu::query(0x207, &current);
+        gpu::selectBlock(blocks[last]);
+        gpu::query(0x206, &address);
+        gpu::selectBlock(current);
+        gpu::appendList(address, firstBytes);
+    } else if (ends[last] - starts[last] > 0x10) {
+        gpu::appendJump(starts[last], ends[last] - starts[last]);
+    }
+}
+
+void RenderSingleton::recordLayer0(RenderSingleton*) { notPorted(0x0013066C); }
+void RenderSingleton::recordLayer1(RenderSingleton*) { notPorted(0x00130AA0); }
+void RenderSingleton::recordLayer2(RenderSingleton*) { notPorted(0x0013117C); }
+void RenderSingleton::drawLayer0(RenderSingleton*, int) { notPorted(0x001321B8); }
+void RenderSingleton::drawLayer1(RenderSingleton*, int) { notPorted(0x001326D8); }
+void RenderSingleton::drawLayer2(RenderSingleton*, int) { notPorted(0x00132784); }
 
 // 0x0012F77C
 RenderSingleton* RenderSingleton::createInstance(sead::Heap* heap) {

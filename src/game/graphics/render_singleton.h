@@ -9,6 +9,7 @@
 #include <new>
 #include <utility>
 
+#include "game/graphics/gpu_memory.h"
 #include "game/graphics/holder_2330f8.h"
 #include "game/graphics/render_cameras.h"
 #include "game/sead/critical_section.h"
@@ -60,22 +61,42 @@ public:
 extern uint32_t gCullingWaitGuard;   // 0x0070B934
 extern int64_t gCullingWait;         // 0x0070B938
 
-// 0x002FEA9C (vtable 0x006DE848, 0x48 bytes, a disposer at +0 in the current heap): two GPU memory blocks.
+// 0x002FEA9C (vtable 0x006DE848, 0x48 bytes, a disposer at +0 in the current heap): a command list recorded once and played
+// back as often as it is wanted (docs/startup-world.md, "The lists recorded once"). It has two blocks: one is recorded while
+// the GPU may still be reading the other.
 struct GpuMemoryObject {
     static constexpr uint32_t k3dsSize = 0x48;
     explicit GpuMemoryObject(uint32_t address3ds);
-    // 0x002FE7B4: under the display state's lock, two blocks made and built with `size` and `records`, their answers
-    // to the query 0x206 kept in `self` (which may be null: the constructor's caller builds what it was given), and the
+    // 0x002FE7B4: under the display state's lock, two blocks made and built with `size` and `records`, their memory's
+    // addresses kept in `self` (which may be null: the constructor's caller builds what it was given), and the
     // block that was current made current again.
     static void build(GpuMemoryObject* self, uint32_t size, uint32_t records);
-    sead::IDisposer disposer;   // +0x00
-    uint32_t m10[5] = {};       // +0x10 (0x003CC124 with 0)
-    uint32_t m24 = 0;           // +0x24
-    uint32_t blocks[2] = {};    // +0x28
-    uint32_t m30[2] = {};       // +0x30
-    uint32_t queried[2] = {};   // +0x38
-    uint32_t m40 = 0;           // +0x40
-    uint8_t m44 = 0, m45 = 0, m46 = 0, m47 = 0;   // +0x44
+    // 0x002FE9A8: nothing recorded: playing it back draws nothing.
+    void forget();
+    // 0x002FE9CC: under the display state's lock, held until the recording ends, its next block emptied and made current; the
+    // answer is where to write.
+    gpu::CommandCursor& record();
+    // 0x002FE86C: what the cursor was moved over closed into a record, the block that was current made current again, the
+    // lock given back, and the next recording turned to the other block.
+    void end();
+    // 0x002FEA3C: the same with the commands already closed; `bytes` as endCallingList takes it, or 0.
+    void end(uint32_t bytes);
+    // 0x002FE918: the last recording drawn: by a record of its own when it is in pieces, else by a jump to it (none at 16
+    // bytes or fewer).
+    void play();
+
+    sead::IDisposer disposer;    // +0x00
+    gpu::CommandCursor cursor;   // +0x10
+    uint32_t previous = 0;       // +0x24: the block that was current
+    uint32_t blocks[2] = {};     // +0x28
+    uint32_t ends[2] = {};       // +0x30: where each block's recording ended
+    uint32_t starts[2] = {};     // +0x38: each block's memory
+    uint32_t firstBytes = 0;     // +0x40: the last recording's first piece, 0 when it is in one
+    // +0x44: the block recorded next; built; being recorded; something recorded.
+    uint8_t next = 0, built = 0, recording = 0, recorded = 0;
+
+private:
+    void finish();   // the end the two share
 };
 
 class DrawItem;
@@ -187,6 +208,15 @@ public:
     static void addToList4(RenderSingleton* rs, MeshDraw* mesh);        // 0x001306E4: slot 5, list 4 (+0x28BC)
     static void removeFromList4(RenderSingleton* rs, MeshDraw* mesh);   // 0x001308BC
 
+    // The scene of a frame, drawn in three layers. The top screen's draw records each in the list of its number at +0x40, then plays
+    // it back; the right eye's plays it again, and the bottom screen's draws its own. Not ported: each stops the program.
+    static void recordLayer0(RenderSingleton* rs);            // 0x0013066C
+    static void recordLayer1(RenderSingleton* rs);            // 0x00130AA0
+    static void recordLayer2(RenderSingleton* rs);            // 0x0013117C
+    static void drawLayer0(RenderSingleton* rs, int screen);   // 0x001321B8: 0 the top screen, 1 its right eye, 2 the bottom
+    static void drawLayer1(RenderSingleton* rs, int screen);   // 0x001326D8: 0 or 1
+    static void drawLayer2(RenderSingleton* rs, int screen);   // 0x00132784
+
     // The constructor's last part (0x00133378 on): the delegate given to the object the engine singleton keeps at
     // +0x1C, once its type is checked. The tests stand in for it.
     static void (*sTail)(RenderSingleton* self);
@@ -199,7 +229,7 @@ public:
     uint16_t m1A = 0xFFFF;                                       // +0x1A
     sead::Delegate<RenderSingleton> delegate;                    // +0x30 (vtable 0x006F7AAC)
     GpuMemoryObject* gpuMemory[3] = {};                          // +0x40
-    uint32_t m4C = 0;                                            // +0x4C
+    GpuMemoryObject* list4C = nullptr;                           // +0x4C: the one of the three a step works on
     sead::ListImpl list50;                                       // +0x50
     SlotPool poolA;                                              // +0x5C
     PointerPool poolB;                                           // +0x1870: the meshes to draw (addToDraw)

@@ -2748,7 +2748,7 @@ screen. The interface uses the first.
 `startup_top_draw` runs the whole draw and each part of it, and compares every command and record, the eyes, the drawer and the ring.
 
 **The right eye's draw** (ALBW-351): `0x0014C804`, `TaskRender::slot68`, has the top screen's steps in the same order with a word of its
-own, +0x21C. Three parts still go by the top's +0x218: `0x001326D8`, `0x00132784` and the second `0x002E39E8`. It takes the pictures
+own, +0x21C. Three parts still go by the top's +0x218: `0x001326D8`, `0x00132784` and the third `0x002E39E8`. It takes the pictures
 asked for with screen 1. The interface's nodes are drawn with the left eye's matrix here too, so what is drawn over the scene is at the
 same place for both eyes.
 
@@ -2771,6 +2771,24 @@ draw in the test's cases; the scene's parts, not ported, are not in it.
 | the render task's +0x1B8, the viewport being drawn | nobody: null again at the end |
 
 `startup_other_draws` runs both draws and the bottom's parts, and compares the same things as `startup_top_draw`.
+
+**The lists recorded once** (ALBW-354). The world and the interface are drawn for each eye, but their commands are made once: the top
+screen's draw records them, and each eye's draw plays them back. An object of 0x48 bytes does it (`0x002FEA9C`, `GpuMemoryObject`). The
+render singleton has three, one for each layer of the scene (+0x40), and the interface two (+0x1824).
+
+- **Recording** (`0x002FE9CC`): under the display state's lock, held until the recording ends, the object's own block is emptied and made
+  the current one, so everything written goes there and not into the frame's. The answer is a cursor (+0x10) to write at.
+- **Ending** (`0x002FE86C`, or `0x002FEA3C` when the commands have been closed already): the frame's block is current again and the lock is
+  given back. The object has two blocks and turns to the other each time, because the GPU may still be reading the last one.
+- **Playing back** (`0x002FE918`): the frame's list is closed into a record that ends in a jump to the recording (`0x005FF104`),
+  where the GPU ends it. The frame goes on in its next record. An empty recording (16 bytes or fewer) is left out.
+- **Pieces.** A recording may itself call commands made at load time. Each call ends a piece, and the GPU has to be told how long the
+  piece after it is, so that word is filled in once the piece is written (`0x003CC054`). A recording in
+  pieces gets a record of its own in the frame's list (`0x005FEF5C`), not a jump. That record gives the first piece's length only
+  (`0x005FFF7C`); the rest are reached through the calls.
+- **Forgetting** (`0x002FE9A8`): with nothing to draw there is no recording, and playing it back does nothing.
+
+`startup_recorded_lists` runs them on the render singleton's three, and `gpu_memory_calls` the records on their own.
 
 **The rest, cut into stories.** Measured by running the original alone through its first 138 frames and noting which draw each function
 ran under (functions with no port, bytes; those that run straight on from the one before are counted). "First frames" is what

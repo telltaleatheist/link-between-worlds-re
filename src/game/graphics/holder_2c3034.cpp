@@ -94,6 +94,8 @@ Holder2C3034::Holder2C3034(sead::Heap* disposerHeap, uint32_t address3ds) : sing
     std::memcpy(commands, start, bytes);   // 0x0010E3C4
 }
 
+void Holder2C3034::drawViews(Holder2C3034*, int) { notPorted(0x002C30E8); }
+
 void FollowingView::clear(bool) { notPorted(0x002FF4C0); }
 
 // 0x002FFDE8

@@ -46,6 +46,10 @@ and the display state's.
                          pictures waiting too
   'fdends a'             0x005FFDC0, or with a 1 0x00601468; 'fdopen34 n b': a packet left open before them, b the block's +0x3D
   'fdlines w*7'          0x005FF064
+  'fdkeep i k n'         the render singleton's i'th recorded list: k 0 forgotten, 1 recorded, 2 n pairs of words written, 3 a call,
+                         after which a new piece begins, 4 ended, 5 ended with n (the commands closed before), 6 played back,
+                         7 the cursor moved by n bytes, 8 the commands written closed; the answer is the object and its two blocks,
+                         then the current block
   'fdsrt w*9'            0x00491D78 alone for a scale, a turn and a place; the answer is the matrix
 """
 import struct
@@ -56,8 +60,8 @@ import startup_render
 OPS = ('fdblock', 'fdset', 'fdput', 'fddraw', 'fdlayer', 'fdclear', 'fdfill', 'fdout', 'fdcopy',
        'fdui', 'fdnone', 'fdview', 'fdtint', 'fdopen', 'fdcovers', 'fdbegin', 'fdend', 'fdquad', 'fdkind', 'fdmesh',
        'fdfresh', 'fdconst', 'fdsrt', 'fdclean', 'fdnohome', 'fdcam', 'fdlist', 'fdtask', 'fdask', 'fddemo', 'fdeyes', 'fdtop', 'fdone',
-       'fdicon', 'fdslot', 'fdends', 'fdopen34', 'fdlines')
-TASK_RENDER, DEMO = 0x00712F70, 0x0070A210
+       'fdicon', 'fdslot', 'fdends', 'fdopen34', 'fdlines', 'fdkeep')
+TASK_RENDER, DEMO, RENDER = 0x00712F70, 0x0070A210, 0x0070B960
 PRIM, DISPLAY, TARGET, UI, FADERS = 0x00715190, 0x00715160, 0x00715148, 0x0070B800, 0x00712450
 VECTORS = 0x005A8AD0   # the static initializer of sead's colors and four-float vectors
 MESHES = [0x32C + 0x7AC * i for i in range(7)] + [0x3920, 0x40CC]
@@ -108,6 +112,38 @@ class FrameDrawOps:
             out += ',' + o.o.read(p + 0x154, 0xD).hex() + o.o.read(p + 0x164, 0xA).hex()
         return out + ';' + '%x,%x,%x,' % (o.u8(d + 0x54), o.u8(d + 0xA8), o.u8(d + 0xA9)) + o.o.read(d + 0xD4, 0x10).hex() + \
             o.o.read(d + 0xE8, 0x18).hex()
+
+    def keep(self, i, k, n=0):
+        """One step of a list recorded once; its object and blocks after it."""
+        o, u = self.o, self.o.u32
+        g = u(u(RENDER) + 0x40 + 4 * i)
+        at = u(g + 0x10)
+        if k in (0, 1, 4, 6):
+            o.call({0: 0x002FE9A8, 1: 0x002FE9CC, 4: 0x002FE86C, 6: 0x002FE918}[k], [g])
+        elif k == 5:
+            o.call(0x002FEA3C, [g, n])
+        elif k == 2:
+            o.o.write(at, b''.join(struct.pack('<2I', 0x100 * n + j, 0x000F0000 | j) for j in range(n)))
+            o.put(g + 0x10, at + 8 * n)
+        elif k == 3:   # as what draws in pieces does
+            o.o.write(at, struct.pack('<6I', n, 0x804F0238, 0, 0, 0, 1))
+            if u(g + 0x1C):
+                o.put(u(g + 0x1C), (at + 0x18 - u(g + 0x18)) >> 3)
+            o.put(g + 0x1C, at + 8), o.put(g + 0x10, at + 0x18), o.put(g + 0x18, at + 0x18)
+            if not u(g + 0x20):
+                o.put(g + 0x20, at + 0x18 - u(g + 0x14))
+        elif k == 7:
+            o.put(g + 0x10, at + n)
+        else:
+            o.call(0x00601378, [at - u(g + 0x14)])
+            o.call(0x005FFF7C if n else 0x005FFDC0, [n])
+        out = o.o.read(g + 0x10, 0x38).hex()
+        for j in range(2):
+            b = u(MGR + 0x1C + 4 * (u(g + 0x28 + 4 * j) & 31))
+            while b and u(b) != u(g + 0x28 + 4 * j):
+                b = u(b + 0x40)
+            out += ';%x,%x,%x,%s' % (u(b + 0x20), u(b + 0xC), u(b + 0x14), o.o.read(u(b + 4), 0x400).hex() + o.o.read(u(b + 0x18), 28 * 3).hex())
+        return out + ';' + self.answer()
 
     def ui_drawn(self):
         o, ui = self.o, self.o.u32(UI)
@@ -184,6 +220,8 @@ class FrameDrawOps:
             o.o.write(block + 0x3D, bytes([v[1]]))
             o.o.write(at, bytes(16))
             o.put(CURSOR, at + 16)
+        elif kind == 'fdkeep':
+            return self.keep(*v)
         elif kind == 'fdlines':
             o.call(0x005FF064, v)
             return self.answer()

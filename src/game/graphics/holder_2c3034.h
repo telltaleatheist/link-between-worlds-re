@@ -67,6 +67,9 @@ public:
     // 0x002C30B4, the disposer's destructor past its check: the instance let go.
     static void deleteSingleton_();
 
+    // 0x002C30E8, first in the top screen's draw: each view's own picture drawn. Not ported, stops.
+    static void drawViews(Holder2C3034* self, int screen);
+
     // 0x002C2FFC: each view of the list cleared (FollowingView::clear, with true).
     void endFrame();
 

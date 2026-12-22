@@ -225,6 +225,46 @@ def records(c):
                     data=((0x006003F4, 0x00600430), (0x006004F4, 0x00600508)))   # the jump tables of 0x006003D8 and its 0x20C case
 
 
+@test('gpu_memory_calls', sources=gpumem_run.SOURCES + ME)
+def calls(c):
+    """The records of commands that are elsewhere: 0x005FFF7C closing a list whose pieces call each other, 0x005FF104 jumping
+    to one and 0x005FEF5C giving one a record of its own; with commands before them or none, an odd and an even number of
+    pairs, the end of the commands reached at each of the packets, a packet left open, and the list being sent or not."""
+    rng = random.Random(354)
+    places = [0x18000000, 0x1F000008, 0x14001230, 0x08000100, 0x1FF80010, 0x20010000, 0]
+    sizes = [0, 0x10, 0x18, 0x1230, 0x7FFFFFF8, 0x80000000, 0xFFFFFFF7]
+    one = lambda: rng.choice(['ec %x' % rng.choice(sizes), 'li ' + hx(rng.choice(places), rng.choice(sizes)),
+                              'ca ' + hx(rng.choice(places), rng.choice(sizes)), 'ca ' + hx(rng.choice(places), rng.choice(sizes))])
+    filled = lambda size, records: ['set cmd %x %x' % (at, rng.randrange(0, 1 << 32)) for at in range(size, size + 28 * records, 4)]
+    seqs = []
+    for k in range(60):
+        base = Alloc()
+        base.take(0x44)
+        at = base.take(0x400 + 28 * 24)
+        ops = [reset(rng, True), 'mkb 400 18'] + filled(0x400, 0x18)
+        for _ in range(12):
+            r = rng.random()
+            if r < 0.6:
+                ops.append('ac %x' % rng.choice([8, 0x10, 0x18, 0x20]))
+            elif r < 0.75:
+                ops += ['set m34 %x' % (at + 8 * rng.randrange(0, 0x7E)), 'set m30 %x' % rng.randrange(0, 0x100)]
+            elif r < 0.85:
+                ops.append('set m3d %x' % rng.randrange(0, 2))
+            ops.append(one())
+        seqs.append({'ops': ops, 'what': 'calls %d' % k})
+    for left in range(0, 0x38, 8):   # the packets that still fit
+        for how in ('ec 40', 'ca 18000000 20', 'li 18000000 20'):
+            seqs.append({'ops': [reset(rng, True), 'mkb 80 4', 'ac %x' % (0x80 - left), how, how], 'what': '%x bytes left' % left})
+    ops = ['reset 1 1 1 1', 'mkb 400 30']
+    for lb in ('ffffffff', '0'):
+        for m12, m11 in ((0, 0), (1, 0), (1, 1), (0, 1)):
+            for how in ('ec 20', 'ca 18000000 20', 'li 18000000 20'):
+                for before in (['ac 8'], []):
+                    ops += ['set lb ' + lb, 'set m12 %d' % m12, 'set m11 %d' % m11] + before + [how, 'q 201']
+    seqs.append({'ops': ops, 'what': 'while the list is sent'})
+    gpumem_run.run(c, 'gpu_memory_calls', seqs, FUNCTIONS_CALLS, waive=WAIVE_CALLS)
+
+
 @test('gpu_memory_list', sources=gpumem_run.SOURCES + ME)
 def list_(c):
     """0x005FEEAC making a list node, 0x00590520 starting the list, 0x00106030 clearing the entries that carry a key (and
@@ -336,4 +376,6 @@ WAIVE_BLOCKS = ((0x00600174, 'held'), (0x00600178, 'held'), (0x005FF470, 'held')
 WAIVE_BUFFERS = ((0x006002A4, 'held'), (0x005FF62C, 'held'), (0x005FF630, 'held'), (0x005FFBA0, 'held'),
                  (0x005FFBA4, 'held'), (0x005FF6B0, 'failed'), (0x005FF6B4, 'run'))
 WAIVE_RECORDS = ()
+FUNCTIONS_CALLS = [(0x005FFF7C, 460), (0x005FF104, 420), (0x005FEF5C, 188), (0x00601918, 4)]
+WAIVE_CALLS = ((0x005FEF9C, 'held'), (0x005FF00C, 'run'))   # the record before it has just made the two the same
 WAIVE_LIST = ()

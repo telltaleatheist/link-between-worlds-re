@@ -783,4 +783,8 @@ void Object70B800::drawHomeSign(Object70B800* ui) {
         ui->drawBottomNode(ui->m1844);
 }
 
+void Object70B800::recordScene(Object70B800*) { notPorted(0x0012E048); }
+void Object70B800::playScene(Object70B800*, int) { notPorted(0x0012EC04); }
+void Object70B800::drawSceneBottom(Object70B800*) { notPorted(0x0012EA48); }
+
 }  // namespace albw

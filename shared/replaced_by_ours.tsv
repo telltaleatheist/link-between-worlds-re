@@ -543,6 +543,10 @@ address	upstream_source	left_out	ours	story
 002E1588	src/work8/lead/matched_1020/002E1588_replace_diag_1128.c	yes	src/game/common/follow_view.h	ALBW-356
 002E38E0	src/work8/lead/matched_1020/002E38E0.cpp	yes	src/game/effect/effect_holder.cpp	ALBW-155
 002E3990	src/work7/ds7/hid/f3cmp_b.cpp	yes	src/game/effect/effect_holder.cpp	ALBW-344
+002FE86C	src/work8/sol1/002FE86C.c	yes	src/game/graphics/render_singleton.cpp	ALBW-354
+002FE9A8	src/work7/gpt25/best/func_002FE9A8.cpp	yes	src/game/graphics/render_singleton.cpp	ALBW-354
+002FE9CC	src/work7/ds3/func_002FE9CC.cpp	yes	src/game/graphics/render_singleton.cpp	ALBW-354
+002FEA3C	src/work8/lead/matched_1020/002FEA3C_replace_pragma1126.c	yes	src/game/graphics/render_singleton.cpp	ALBW-354
 002FEA9C	src/work8/lead/matched_1020/002FEA9C_replace_pragma1126.c	yes	src/game/graphics/render_singleton.cpp	ALBW-155
 003057B4	src/work7/gpt25/best/func_003057B4.cpp	yes	src/game/player/action_stage.cpp	ALBW-252
 0031D8C4	src/work5/templater/gen/func_0031D8C4.cpp	yes	src/game/common/object_00709df8.cpp	ALBW-180
@@ -708,6 +712,7 @@ address	upstream_source	left_out	ours	story
 003CBC74	src/work7/ds7/hid/auto_003cbc74_0.cpp	yes	src/game/graphics/light_buffers.cpp	ALBW-269
 003CBDDC	src/work7/ds4/f_3CBDDC.cpp	yes	src/game/graphics/light_give.cpp	ALBW-343
 003CC030	src/work7/gpt18/func_003CC030.cpp	yes	src/game/graphics/viewport.cpp	ALBW-154
+003CC054	src/work8/lead/matched_1020/003CC054_replace_pragma1126.c	yes	src/game/graphics/gpu_memory.cpp	ALBW-354
 003CC1E4	src/work8/lead/matched_1020/003CC1E4.c	yes	src/game/sdk/gx_command_call.cpp	ALBW-297
 003CC230	src/work8/lead/matched_1020/003CC230.cpp	yes	src/game/sdk/gx_command_call.cpp	ALBW-297
 003CCFF4	src/work5/templater/gen/func_003CCFF4.cpp	yes	src/game/graphics/state_commands.cpp	ALBW-155
@@ -1665,6 +1670,7 @@ address	upstream_source	left_out	ours	story
 00601390	src/work8/H5/tmp/r2.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-277
 00601450	src/work7/gpt21/func_00601450.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-122
 00601600	src/work8/lead/matched_1020/00601600_replace_pragma1126.c	yes	src/game/graphics/gpu_frame.cpp	ALBW-352
+00601918	src/work8/audit_reloc/fix/src/00601918.cpp	yes	src/game/sdk/gx.cpp	ALBW-354
 00601920	src/work8/audit_reloc/fix/src/00601920.cpp	yes	src/game/graphics/gpu_memory.h	ALBW-165
 00601934	src/work7/gpt29/func_00601934_nw.cpp	yes	src/game/graphics/gpu_memory.h	ALBW-352
 00601954	src/work8/game_re2/families/src/rm/00601954_from_00601934.cpp	yes	src/game/graphics/gpu_memory.h	ALBW-165

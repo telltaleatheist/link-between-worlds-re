@@ -367,6 +367,12 @@ public:
     // still to be seen of it stepped four times.
     void dropCapture(bool step);
 
+    // The interface under the scene's own parts: the top screen's recorded in the lists at +0x1824 (0x0012E048), played back for
+    // each eye (0x0012EC04: 0 the left, 1 the right), and the bottom screen's (0x0012EA48). Not ported: each stops the program.
+    static void recordScene(Object70B800* ui);
+    static void playScene(Object70B800* ui, int eye);
+    static void drawSceneBottom(Object70B800* ui);
+
     // 0x0012DCF4, the interface's part of a drawing of the top screen: the nodes shown there (bit 3 of +0x68) in the list's
     // order. The right eye's picture gets the same, by the left eye's matrix.
     void drawTop();

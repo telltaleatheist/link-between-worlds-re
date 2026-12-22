@@ -5449,3 +5449,13 @@ address	status	ported_where	reaching_tests	story	note
 004258DC	full	src/game/common/message_window.cpp albw::MessageButton::shown	startup_message_window,startup_calc_input	ALBW-361	by hand from the disassembly; against the original in Unicorn, each state's handler and a logger
 00232F40	full	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::cullHandedOver	startup_culling_thread,startup_calc_draw,startup_calc_input	ALBW-361	by hand from the disassembly; against the original in Unicorn, by direct calls and by the Culling thread under the kernel both sides share
 001B7E40	full	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::cullSlots	startup_culling_thread,startup_calc_draw,startup_calc_input	ALBW-361	by hand from the disassembly; against the original in Unicorn, by direct calls and by the Culling thread under the kernel both sides share
+002FE9A8	full	src/game/graphics/render_singleton.cpp GpuMemoryObject::forget	startup_recorded_lists	ALBW-354	
+002FE9CC	full	src/game/graphics/render_singleton.cpp GpuMemoryObject::record	startup_recorded_lists	ALBW-354	
+002FEA3C	full	src/game/graphics/render_singleton.cpp GpuMemoryObject::end	startup_recorded_lists	ALBW-354	with the commands closed before
+002FE86C	full	src/game/graphics/render_singleton.cpp GpuMemoryObject::end	startup_recorded_lists	ALBW-354	
+002FE918	full	src/game/graphics/render_singleton.cpp GpuMemoryObject::play	startup_recorded_lists	ALBW-354	
+003CC054	full	src/game/graphics/gpu_memory.cpp CommandCursor::moveTo	startup_recorded_lists	ALBW-354	
+005FEF5C	full	src/game/graphics/gpu_memory.cpp appendList	gpu_memory_calls	ALBW-354	sending the records, and the queue lock, go through the GpuDriver stand-in (FIX (A))
+005FF104	full	src/game/graphics/gpu_memory.cpp appendJump	gpu_memory_calls	ALBW-354	sending the records, and the queue lock, go through the GpuDriver stand-in (FIX (A))
+005FFF7C	full	src/game/graphics/gpu_memory.cpp endCallingList	gpu_memory_calls	ALBW-354	sending the records, and the queue lock, go through the GpuDriver stand-in (FIX (A))
+00601918	full	src/game/sdk/gx.cpp nn::gx::virtualToPhysical	gpu_memory_calls	ALBW-354	a branch to 0x001139FC

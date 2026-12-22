@@ -260,6 +260,33 @@ def top_draw(c):
     startup_run.run(c, 'startup_top_draw', cases, functions=TOP_FUNCTIONS, waive=TOP_WAIVE, dead=TOP_DEAD, start=RENDER_TASK)
 
 
+LIST_FUNCTIONS = [(0x002FE9A8, 36), (0x002FE9CC, 112), (0x002FEA3C, 96), (0x002FE86C, 172), (0x002FE918, 144), (0x003CC054, 60)]
+
+
+@test('startup_recorded_lists', sources=startup_run.SOURCES + ME + ['tests/differential/test_layout_anim.py'])
+def recorded_lists(c):
+    """The lists recorded once and played back, on the render singleton's three: empty, short, at 16 bytes and past it, in one
+    piece and in several; recorded again and again, so that each block is written while the other is played; forgotten, also
+    while a piece's length is still waited for; ended with the commands closed before; and played with nothing recorded."""
+    start = RENDER_TASK + ['rgx 1', 'rcfg 40', 'rsing 0'] + DRAW
+    keep = lambda i, *steps: ['fdkeep %x %s' % (i, x) for x in steps]
+    ops = []
+    for i in (0, 1, 2):
+        ops += keep(i, '6', '0', '6', '1', '4', '6', '1', '2 1', '4', '6', '1', '2 2', '4', '6', '6', '1', '2 3', '4', '6', '6')
+        ops += keep(i, '1', '2 2', '3 8', '2 5', '4', '6', '6', '1', '3 8', '3 9', '2 1', '3 a', '4', '6', '0', '6')
+    cases = [(NORMAL, start + ops)]
+    for i, closed in ((0, 0), (1, 0x18), (2, 0x28)):
+        cases.append((NORMAL, start + keep(i, '1', '2 5', '8 %x' % closed, '5 %x' % closed, '6', '1', '5 0', '6', '1', '2 4', '8 0', '5 0', '6', '6')))
+        # moved by less than a word, which counts as nothing written; a length still waited for when it is forgotten or begun again
+        cases.append((NORMAL, start + keep(i, '1', '7 3', '4', '6', '1', '7 b', '4', '6', '1', '2 1', '3 8', '2 2', '5 0', '0', '6',
+                                           '1', '3 8', '2 1', '8 18', '5 18', '1', '2 1', '4', '6')))
+    cases += [(NORMAL, start + x, 'fault@' + at) for x, at in (
+        (['fdnone 2', 'fdkeep 0 1'], '10e0e8'), (['fdkeep 0 1', 'fdnone 2', 'fdkeep 0 4'], '10e160'),
+        (keep(0, '1', '2 4', '4') + ['fdblock 2', 'fdkeep 0 6'], '5ff124'), (keep(0, '1', '3 8', '2 1', '4') + ['fdblock 2', 'fdkeep 0 6'], '5fef78'),
+        (['fdblock 2', 'fdkeep 0 8 40'], '5fff90'))]
+    startup_run.run(c, 'startup_recorded_lists', cases, functions=LIST_FUNCTIONS, start=start)
+
+
 OTHER_FUNCTIONS = [(0x0014C804, 1672), (0x0014B788, 1600), (0x0012D9A8, 448), (0x0012E00C, 56), (0x0012E484, 388)]
 OTHER_WAIVE = [   # after a stop on the same bit, as in TOP_WAIVE
     (0x0014C890, 'failed'), (0x0014C894, 'run'), (0x0014C898, 'run'), (0x0014C89C, 'run'), (0x0014C8A0, 'run'),   # bit 2 of +0x21C: 0x002E39E8

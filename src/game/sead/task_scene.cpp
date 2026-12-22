@@ -554,7 +554,7 @@ void TaskRender::drawDemoCover() {
     albw::FaderSet::drawOver(m1B8);
     PrimitiveRenderer* const r = PrimitiveRenderer::sInstance;
     if (!albw::display::DisplayState::sInstance)   // FIX (A)
-        albw::originalFaults(0x0010E0E0, "no display state: its lock read through null");
+        albw::originalFaults(0x0010E0E8, "no display state: its lock read through null");
     albw::display::DisplayState::sInstance->acquire();   // 0x0010E0E0
     albw::display::Viewport::apply(m1B8);
     PrimitiveRenderer::begin(r);
@@ -565,19 +565,38 @@ void TaskRender::drawDemoCover() {
 
 // 0x0014C108. While the faders cover the screen only they are drawn. Each word at +0x214 and +0x218 leaves parts out.
 void TaskRender::slot64() {
+    using albw::display::RenderSingleton;
+    using albw::effect::EffectHolder;
     m1B8 = m1B0;
     if (!m210) {
         if (!(m218[0] & 1))
-            albw::notPorted(0x002C30E8);
+            albw::display::Holder2C3034::drawViews(albw::display::Holder2C3034::sInstance, 0);
+        RenderSingleton* const scene = RenderSingleton::sInstance;
         if (!(m214 & 1))
-            albw::notPorted(0x0013066C);   // 0x001321B8, with bit 0 of +0x218, comes after it
+            RenderSingleton::recordLayer0(scene);
+        if (!(m218[0] & 1))
+            RenderSingleton::drawLayer0(scene, 0);
         if (!(m218[0] & 4))
-            albw::notPorted(0x002E39E8);   // the effects'; 0x00130AA0 and 0x001326D8 after them
+            EffectHolder::draw(EffectHolder::sInstance, 0, true);
+        if (!(m214 & 1))
+            RenderSingleton::recordLayer1(scene);
+        if (!(m218[0] & 1))
+            RenderSingleton::drawLayer1(scene, 0);
+        if (!(m218[0] & 4))
+            EffectHolder::draw(EffectHolder::sInstance, 1, true);
         takeCaptures(0, 0);
         if (!(m214 & 2))
-            albw::notPorted(0x0012E048);
+            albw::Object70B800::recordScene(albw::Object70B800::sInstance);
+        if (!(m218[0] & 2)) {
+            albw::Object70B800::playScene(albw::Object70B800::sInstance, 0);
+            albw::PauseMenuHolder::drawLeft(albw::PauseMenuHolder::sInstance);
+        }
+        if (!(m214 & 2))
+            RenderSingleton::recordLayer2(scene);
         if (!(m218[0] & 2))
-            albw::notPorted(0x0012EC04);   // then 0x00330388, 0x0013117C and 0x00132784
+            RenderSingleton::drawLayer2(scene, 0);
+        if (!(m218[0] & 4))
+            EffectHolder::draw(EffectHolder::sInstance, 2, true);
         takeCaptures(1, 0);
     }
     if (!(m218[0] & 0x20))
@@ -590,21 +609,28 @@ void TaskRender::slot64() {
 
 // 0x0014C804: the top screen again for the right eye, with its own word at +0x21C; some parts go by +0x218's.
 void TaskRender::slot68() {
+    using albw::display::RenderSingleton;
+    using albw::effect::EffectHolder;
     m1B8 = m1B0;
     if (!m210) {
+        RenderSingleton* const scene = RenderSingleton::sInstance;
         if (!(m218[1] & 1))
-            albw::notPorted(0x001321B8);
+            RenderSingleton::drawLayer0(scene, 1);
         if (!(m218[1] & 4))
-            albw::notPorted(0x002E39E8);   // with 0, then again with 1 (0x0014C8A0)
+            EffectHolder::draw(EffectHolder::sInstance, 0, false);
         if (!(m218[0] & 1))
-            albw::notPorted(0x001326D8);
+            RenderSingleton::drawLayer1(scene, 1);
+        if (!(m218[1] & 4))
+            EffectHolder::draw(EffectHolder::sInstance, 1, false);
         takeCaptures(0, 1);
-        if (!(m218[1] & 2))
-            albw::notPorted(0x0012EC04);   // then 0x004AB5F0
+        if (!(m218[1] & 2)) {
+            albw::Object70B800::playScene(albw::Object70B800::sInstance, 1);
+            albw::PauseMenuHolder::drawRight(albw::PauseMenuHolder::sInstance);
+        }
         if (!(m218[0] & 2))
-            albw::notPorted(0x00132784);
+            RenderSingleton::drawLayer2(scene, 1);
         if (!(m218[0] & 4))
-            albw::notPorted(0x002E39E8);
+            EffectHolder::draw(EffectHolder::sInstance, 2, false);
         takeCaptures(1, 1);
     }
     if (!(m218[1] & 0x20))
@@ -617,17 +643,20 @@ void TaskRender::slot68() {
 
 // 0x0014B788: the bottom screen. What still waits to be captured after it is dropped.
 void TaskRender::slot60() {
+    using albw::display::RenderSingleton;
+    using albw::effect::EffectHolder;
     m1B8 = m1B4;
     if (!m210) {
+        RenderSingleton* const scene = RenderSingleton::sInstance;
         if (!(m218[2] & 1))
-            albw::notPorted(0x001321B8);
+            RenderSingleton::drawLayer0(scene, 2);
         takeCaptures(0, 2);
         if (!m211 && !(m218[2] & 2))
-            albw::notPorted(0x0012EA48);
+            albw::Object70B800::drawSceneBottom(albw::Object70B800::sInstance);
         if (!(m218[2] & 2))
-            albw::notPorted(0x00132784);
+            RenderSingleton::drawLayer2(scene, 2);
         if (!(m218[0] & 4))
-            albw::notPorted(0x002E39E8);
+            EffectHolder::draw(EffectHolder::sInstance, 3, true);
         takeCaptures(1, 2);
         m1D0 = 0;
         m1CC = 0;

@@ -274,5 +274,7 @@ void EffectHolder::step(EffectHolder* self) {
     ++self->m18;
 }
 
+void EffectHolder::draw(EffectHolder*, int, bool) { notPorted(0x002E39E8); }
+
 }  // namespace effect
 }  // namespace albw

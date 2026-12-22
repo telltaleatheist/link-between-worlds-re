@@ -471,20 +471,14 @@ inline void stereoCameraSet(BlockImage& img, const StereoCameraSet& s) {
 inline void gpuMemoryObject(BlockImage& img, const GpuMemoryObject& g) {
     W w = img.block(&g);
     sound_image::disposer(w, 0x006DE848, g.disposer);
-    for (uint32_t i = 0; i < 5; ++i)
-        w.u32(0x10 + 4 * i, g.m10[i]);
-    w.u32(0x24, g.m24);
-    w.u32(0x28, g.blocks[0]);
-    w.u32(0x2C, g.blocks[1]);
-    w.u32(0x30, g.m30[0]);
-    w.u32(0x34, g.m30[1]);
-    w.u32(0x38, g.queried[0]);
-    w.u32(0x3C, g.queried[1]);
-    w.u32(0x40, g.m40);
-    w.u8(0x44, g.m44);
-    w.u8(0x45, g.m45);
-    w.u8(0x46, g.m46);
-    w.u8(0x47, g.m47);
+    const uint32_t words[] = {g.cursor.at, g.cursor.start, g.cursor.piece, g.cursor.lengthSlot, g.cursor.firstBytes, g.previous,
+                              g.blocks[0], g.blocks[1], g.ends[0], g.ends[1], g.starts[0], g.starts[1], g.firstBytes};
+    for (uint32_t i = 0; i < 13; ++i)
+        w.u32(0x10 + 4 * i, words[i]);
+    w.u8(0x44, g.next);
+    w.u8(0x45, g.built);
+    w.u8(0x46, g.recording);
+    w.u8(0x47, g.recorded);
 }
 
 inline void heapCommands(BlockImage& img, W w, const HeapCommands& c) {
@@ -512,7 +506,7 @@ inline void renderSingleton(BlockImage& img, const RenderSingleton& s) {
     sound_image::delegate(img, w.sub(0x30), 0x006F7AAC, s.delegate, kRenderSingletonMethods);
     for (uint32_t i = 0; i < 3; ++i)
         w.u32(0x40 + 4 * i, addrOf(s.gpuMemory[i]));
-    w.u32(0x4C, s.m4C);
+    w.ptr(0x4C, s.list4C);
     sound_image::listImpl(img, w, 0x50, s.list50);
     // the first pool: its array over its pointers, its free list through its slots
     const SlotPool& a = s.poolA;

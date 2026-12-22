@@ -17,6 +17,7 @@
 #include "game/graphics/display.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/primitive_renderer.h"
+#include "game/graphics/render_singleton.h"
 #include "game/graphics/viewport.h"
 #include "game/sead/heap.h"
 #include "game/sead/method_tree.h"
@@ -108,6 +109,55 @@ std::string drawn(const albw::AppFramework& fw, const Screens& screens, const Pi
            bytes(reinterpret_cast<const uint8_t*>(kept), sizeof kept);
 }
 
+// One step of a list recorded once (startup_frame_draw.py's keep), then its object and blocks.
+template <class Screens>
+std::string keep(const std::vector<uint32_t>& v, const albw::AppFramework& fw, const Screens& screens) {
+    using namespace albw;
+    display::GpuMemoryObject& g = *display::RenderSingleton::sInstance->gpuMemory[v.at(0)];
+    gpu::CommandCursor& c = g.cursor;
+    const uint32_t n = v.size() > 2 ? v[2] : 0;
+    switch (v.at(1)) {
+    case 0: g.forget(); break;
+    case 1: g.record(); break;
+    case 2:
+        for (uint32_t j = 0; j < n; ++j, c.at += 8) {
+            uint32_t* const out = gpu::commandSpace(c.at, 2, 0);
+            out[0] = 0x100 * n + j;
+            out[1] = 0x000F0000 | j;
+        }
+        break;
+    case 3: {
+        const uint32_t words[6] = {n, 0x804F0238, 0, 0, 0, 1}, at = c.at;
+        std::memcpy(gpu::commandSpace(at, 6, 0), words, sizeof words);
+        const uint32_t first = c.firstBytes ? c.firstBytes : at + 0x18 - c.start, start = c.start;
+        c.moveTo(at + 0x18);
+        c.start = start;
+        c.firstBytes = first;
+        c.lengthSlot = at + 8;
+        break;
+    }
+    case 4: g.end(); break;
+    case 5: g.end(n); break;
+    case 6: g.play(); break;
+    case 7: c.at += n; break;
+    default:
+        gpu::advanceCursor(c.at - c.start);
+        n ? gpu::endCallingList(n) : gpu::endList();
+    }
+    const uint32_t words[13] = {c.at, c.start, c.piece, c.lengthSlot, c.firstBytes, g.previous, g.blocks[0], g.blocks[1],
+                                g.ends[0], g.ends[1], g.starts[0], g.starts[1], g.firstBytes};
+    const uint8_t flags[4] = {g.next, g.built, g.recording, g.recorded};
+    std::string out = bytes(reinterpret_cast<const uint8_t*>(words), sizeof words) + bytes(flags, 4);
+    for (const uint32_t id : g.blocks) {
+        const gpu::BlockNode* b = gpu::State::instance().blocks[id & 31];
+        while (b->id != id)
+            b = b->next;
+        out += ";" + hx(b->recordCount) + "," + hx(b->used) + "," + hx(b->m14) + "," + bytes(b->memory.data(), 0x400) +
+               bytes(b->memory.data() + b->size, 28 * 3);
+    }
+    return out + ";" + answer(fw, screens);
+}
+
 // A drawing of the interface's: the block, the renderer's and display state's, the eyes made for it and what its drawer
 // is left with.
 template <class Screens>
@@ -197,6 +247,8 @@ bool top(const std::string& kind, const std::vector<uint32_t>& v, albw::AppFrame
         g.current->m3D = uint8_t(v.at(1));
         std::memset(g.current->memory.data() + (g.cursor - g.current->base), 0, 16);
         albw::gpu::advanceCursor(16);
+    } else if (kind == "fdkeep") {
+        out = keep(v, fw, screens);
     } else if (kind == "fdlines") {
         albw::gpu::appendLineCopy({v.at(0), int32_t(v.at(1)), int32_t(v.at(2)), v.at(3), int32_t(v.at(4)), int32_t(v.at(5)), v.at(6)});
         out = answer(fw, screens);

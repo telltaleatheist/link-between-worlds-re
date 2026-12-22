@@ -169,4 +169,7 @@ PauseMenuHolder* PauseMenuHolder::createInstance(sead::Heap* heap) {
 // 0x004AB548
 void PauseMenuHolder::deleteSingleton_() { sInstance = nullptr; }
 
+void PauseMenuHolder::drawLeft(PauseMenuHolder*) { notPorted(0x00330388); }
+void PauseMenuHolder::drawRight(PauseMenuHolder*) { notPorted(0x004AB5F0); }
+
 }  // namespace albw

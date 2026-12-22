@@ -511,8 +511,9 @@ uint32_t makeBlock(uint32_t commandBytes, uint32_t records) {
 
 namespace {
 
-// 0x00601468, and the same inlined in 0x005FFDC0 with `last`: the commands since the last record closed into one.
-void closeCommands(BlockNode* blk, bool last) {
+// 0x00601468, and the same inlined in 0x005FFDC0 with `last`: the commands since the last record closed into one. 0x005FFF7C's,
+// with `first`, says the record is that many bytes long: the first piece of a list whose pieces call each other.
+void closeCommands(BlockNode* blk, bool last, const uint32_t* first = nullptr) {
     State& s = st();
     uint32_t cursor = s.cursor;
     uint32_t used = cursor - blk->base;
@@ -552,6 +553,8 @@ void closeCommands(BlockNode* blk, bool last) {
     } else if (blk->m34 != 0) {
         closeRecord(blk, blk->recordCount);
     }
+    if (first)
+        putWord(blk->memory, rec + 8, *first);
     uint32_t flags = (getWord(blk->memory, rec + 0xC) & ~2u) | (last ? 4 : 0);
     if (blk->m3D != 0)
         flags |= 1;
@@ -605,6 +608,78 @@ void endList() {
     blk->used = st().cursor - blk->base;
     if (blk->m14 != blk->used)
         closeCommands(blk, true);
+}
+
+// 0x005FFF7C
+void endCallingList(uint32_t firstBytes) {
+    BlockNode* const blk = mustHaveBlock(0x005FFF90);
+    blk->used = st().cursor - blk->base;
+    if (blk->m14 != blk->used)
+        closeCommands(blk, true, &firstBytes);
+}
+
+// 0x005FF104. The commands since the last record are in this one, before its jump.
+void appendJump(uint32_t address, uint32_t bytes) {
+    State& s = st();
+    BlockNode* const blk = mustHaveBlock(0x005FF124);
+    const uint32_t used = s.cursor - blk->base;
+    blk->used = used + (used & 8 ? 0x18 : 0x20);
+    const auto packet = [&](uint32_t value, uint32_t header, uint32_t pc) {
+        if (s.cursor >= s.end)
+            return;
+        const uint32_t off = blockOffset(*blk, s.cursor, 8, pc);
+        putWord(blk->memory, off, value);
+        putWord(blk->memory, off + 4, header);
+        s.cursor += 8;
+    };
+    if (!(used & 8))
+        packet(0, 0x0008025E, 0x005FF170);
+    packet(uint32_t(int32_t(bytes) >> 3), 0x000F0238, 0x005FF194);
+    packet(nn::gx::virtualToPhysical(address) >> 3, 0x000F023A, 0x005FF1C8);   // 0x00601918
+    packet(1, 0x000F023C, 0x005FF1F0);
+    const uint32_t rec = recordOffset(*blk, blk->recordCount, 0x005FF1FC);
+    blk->memory[rec] = 1;
+    putWord(blk->memory, rec + 4, blk->base + blk->m14);
+    putWord(blk->memory, rec + 8, blk->used - blk->m14);
+    putWord(blk->memory, rec + 0xC, getWord(blk->memory, rec + 0xC) & ~2u);
+    if (blk->m34 != 0)
+        closeRecord(blk, blk->recordCount);
+    blk->m14 = blk->used;
+    countRecord(blk);
+}
+
+// 0x005FEF5C
+void appendList(uint32_t address, uint32_t bytes) {
+    BlockNode* const blk = mustHaveBlock(0x005FEF78);
+    blk->used = st().cursor - blk->base;
+    if (blk->m14 != blk->used)
+        appendRecord();
+    const uint32_t rec = recordOffset(*blk, blk->recordCount, 0x005FEFB8);
+    blk->memory[rec] = 1;
+    putWord(blk->memory, rec + 4, address);
+    putWord(blk->memory, rec + 8, bytes);
+    putWord(blk->memory, rec + 0xC, getWord(blk->memory, rec + 0xC) | 6);
+    countRecord(blk);
+}
+
+// 0x003CC124
+CommandCursor::CommandCursor(uint32_t address) : at(address), start(address), piece(address) {}
+
+// 0x003CC054
+void CommandCursor::moveTo(uint32_t address) {
+    if (lengthSlot) {
+        BlockNode* holder = nullptr;   // not always the current block
+        for (BlockNode* n : st().blocks)
+            for (; n && !holder; n = n->next)
+                if (lengthSlot - n->base < n->memory.size())
+                    holder = n;
+        if (!holder)
+            originalFaults(0x003CC070, "a piece's length written outside every block's memory");
+        putWord(holder->memory, blockOffset(*holder, lengthSlot, 4, 0x003CC070), (address - piece) >> 3);
+    }
+    at = start = piece = address;
+    lengthSlot = 0;
+    firstBytes = 0;
 }
 
 // 0x005FF064

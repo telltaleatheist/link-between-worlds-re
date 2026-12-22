@@ -163,6 +163,11 @@ int main() {
             appendRecord();
         } else if (op == "el") {
             endList();
+        } else if (op == "ec") {
+            endCallingList(num());
+        } else if (op == "ca" || op == "li") {
+            const uint32_t at = num(), size = num();
+            op == "ca" ? appendJump(at, size) : appendList(at, size);
         } else if (op == "lc") {
             uint32_t v[7];
             for (uint32_t& w : v)

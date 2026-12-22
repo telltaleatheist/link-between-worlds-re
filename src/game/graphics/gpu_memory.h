@@ -224,6 +224,28 @@ uint32_t makeBlock(uint32_t commandBytes, uint32_t records);   // 0x00496204: th
 void appendRecord();                                        // 0x00601468
 void splitList();   // 0x005FFC18: appendRecord, when commands have been written since the last record
 void endList();     // 0x005FFDC0: the same, the record marked as the last of a run (its flag 4)
+// 0x005FFF7C: endList for commands in pieces that call each other: the record is `firstBytes` long, the first piece alone.
+void endCallingList(uint32_t firstBytes);
+// 0x005FF104: a record that ends in a jump to the `bytes` of commands at `address`: the GPU ends the record there.
+void appendJump(uint32_t address, uint32_t bytes);
+// 0x005FEF5C: a record of its own for the `bytes` of commands at `address`, after one for what was written before it.
+void appendList(uint32_t address, uint32_t bytes);
+
+// 0x14 bytes: where a list's commands are being written, all 3DS addresses in a block's memory. A list may be in pieces: each
+// ends in a call of commands elsewhere (nn::gx::callList), which also says how long the piece after the call is. That
+// length is known only once the piece is written, so its place is kept until then.
+struct CommandCursor {
+    CommandCursor() = default;
+    explicit CommandCursor(uint32_t address);   // 0x003CC124
+    // 0x003CC054: the piece's length written where it was waited for, and the cursor begun again at `address`.
+    void moveTo(uint32_t address);
+
+    uint32_t at = 0;           // +0x00
+    uint32_t start = 0;        // +0x04
+    uint32_t piece = 0;        // +0x08: where the piece being written began
+    uint32_t lengthSlot = 0;   // +0x0C: where its length goes, 0 for the first piece
+    uint32_t firstBytes = 0;   // +0x10: the first piece's bytes, once it has ended
+};
 // 0x005FF064, a copy within the GPU's memory of pieces with gaps between them (a type-4 record): `size` bytes from `src` to
 // `dst`, read `srcLine` at a time with `srcGap` left out after each, and written the same way. Every length is kept in
 // units of 16 bytes, as the low 16 bits.

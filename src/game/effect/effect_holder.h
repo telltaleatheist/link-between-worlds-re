@@ -79,6 +79,9 @@ public:
     // holder's step"); the frame counted either way. Nothing while bit 0 of 0x0070A524 is set. FIX (A): with no holder the
     // original reads through null.
     static void step(EffectHolder* self);
+    // 0x002E39E8, from the render task's draws: pool `pool`'s effects drawn, for the left eye (or the bottom screen) or not.
+    // Not ported, stops the program.
+    static void draw(EffectHolder* self, int pool, bool left);
     // 0x003F8250: `set`'s commands written at `commands`, their end returned. Not ported, stops the program; the tests put their
     // own answer in its place.
     static uint32_t* (*sDraw)(EffectSystem* system, uint32_t* commands, Slot288* set, bool hidden);

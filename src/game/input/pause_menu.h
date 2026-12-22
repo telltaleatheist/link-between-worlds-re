@@ -129,6 +129,11 @@ public:
     // 0x004AB548, the disposer's destructor (vtable 0x006F8000) past its check: the instance let go.
     static void deleteSingleton_();
 
+    // The menu's part of the top screen's draw (0x00330388) and of the right eye's (0x004AB5F0), which go on into the same
+    // code, 0x00330390. Not ported: each stops the program.
+    static void drawLeft(PauseMenuHolder* self);
+    static void drawRight(PauseMenuHolder* self);
+
     PauseMenuHolder(sead::Heap* disposerHeap, uint32_t address3ds) : singletonDisposer(disposerHeap, address3ds) {}
 
     sead::SingletonDisposer<PauseMenuHolder> singletonDisposer;   // +0x00

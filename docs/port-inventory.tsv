@@ -9306,11 +9306,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002FE724	8	honest	src/work5/templater/gen/func_002FE724.cpp	unknown	no evidence				layout		002FE72C
 002FE72C	136	honest	src/work8/perm_server/002FE72C_match.cpp	unknown	no evidence				layout		
 002FE7B4	184	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp GpuMemoryObject::build	startup_render_singleton				
-002FE86C	172	hack	src/work8/sol1/002FE86C.c	unknown	no evidence				casts		
-002FE918	144	no_source		unknown	no evidence						
-002FE9A8	36	honest	src/work7/gpt25/best/func_002FE9A8.cpp	unknown	no evidence				free		
-002FE9CC	112	honest	src/work7/ds3/func_002FE9CC.cpp	unknown	no evidence				layout		
-002FEA3C	96	honest	src/work8/lead/matched_1020/002FEA3C_replace_pragma1126.c	unknown	no evidence				casts		
+002FE86C	172	hack	src/work8/sol1/002FE86C.c	unknown	no evidence	src/game/graphics/render_singleton.cpp GpuMemoryObject::end	startup_recorded_lists		casts		
+002FE918	144	no_source		unknown	no evidence	src/game/graphics/render_singleton.cpp GpuMemoryObject::play	startup_recorded_lists				
+002FE9A8	36	honest	src/work7/gpt25/best/func_002FE9A8.cpp	unknown	no evidence	src/game/graphics/render_singleton.cpp GpuMemoryObject::forget	startup_recorded_lists		free		
+002FE9CC	112	honest	src/work7/ds3/func_002FE9CC.cpp	unknown	no evidence	src/game/graphics/render_singleton.cpp GpuMemoryObject::record	startup_recorded_lists		layout		
+002FEA3C	96	honest	src/work8/lead/matched_1020/002FEA3C_replace_pragma1126.c	unknown	no evidence	src/game/graphics/render_singleton.cpp GpuMemoryObject::end	startup_recorded_lists		casts		
 002FEA9C	96	honest	src/work8/lead/matched_1020/002FEA9C_replace_pragma1126.c	unknown	no evidence	src/game/graphics/render_singleton.cpp GpuMemoryObject::GpuMemoryObject	startup_render_singleton		casts		
 002FEAFC	124	honest	src/work8/lead/matched_1020/002FEAFC.cpp	unknown	no evidence				layout		
 002FEB78	144	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightInstance::give	startup_light_calc,startup_calc_draw				
@@ -12552,7 +12552,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CBE84	192	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'						
 003CBF44	236	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/state_commands.cpp shaderStateCommands	startup_world_singletons				
 003CC030	36	honest	src/work7/gpt18/func_003CC030.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/viewport.cpp albw::display::endCommands	startup_render_setup,startup_bch_file		free		
-003CC054	60	honest	src/work8/lead/matched_1020/003CC054_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'				layout		
+003CC054	60	honest	src/work8/lead/matched_1020/003CC054_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/gpu_memory.cpp CommandCursor::moveTo	startup_recorded_lists		layout		
 003CC090	148	honest	src/work8/lead/matched_1020/003CC090_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'				casts		
 003CC124	28	honest	src/work7/gpt18/func_003CC124.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work7/gpt18/func_003CC124.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 003CC140	164	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/common/numeric_leaves.cpp float_to_fixed12	leaf_float_to_fixed12				
@@ -22957,10 +22957,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005FEEAC	104	honest	src/work8/sol1/005FEEAC.cpp	unknown	no evidence	src/game/graphics/gpu_memory.cpp makeListNode	gpu_memory_list		layout		
 005FEF14	24	honest	src/work7/gpt21/func_005FEF14.cpp	unknown	no evidence	src/game/graphics/gpu_memory.cpp takeOneShot	gpu_memory_blocks		layout		
 005FEF2C	48	honest	src/work7/gpt21/func_005FEF2C.cpp	unknown	no evidence	src/game/graphics/gpu_memory.cpp selectActive	gpu_memory_buffers		free		
-005FEF5C	188	unmatched		unknown	no evidence						
+005FEF5C	188	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp appendList	gpu_memory_calls				
 005FF018	76	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp appendPictureCopy	gpu_memory_pictures				
 005FF064	160	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp appendLineCopy	gpu_memory_records				
-005FF104	420	unmatched		unknown	no evidence						
+005FF104	420	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp appendJump	gpu_memory_calls				
 005FF2A8	32	honest	src/work8/game_re2/families/src/rm/005FF2A8_from_00601934.cpp	unknown	no evidence				free		
 005FF2C8	76	honest	src/work8/lead/matched_1020/005FF2C8_replace_pragma1126.c	unknown	no evidence	src/game/graphics/gpu_memory.cpp appendFill	gpu_memory_pictures		layout		
 005FF314	132	honest	src/work8/lead/matched_1020/005FF314_replace_arity2.c	unknown	no evidence	src/game/graphics/gpu_memory.cpp appendCopy	startup_effect_setup		layout		
@@ -22978,7 +22978,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005FFBDC	60	honest	src/work7/ds7/probe_batch15.cpp	unknown	no evidence	src/game/graphics/gpu_memory.cpp setRecordFlag	gpu_memory_blocks		layout		
 005FFC18	424	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp splitList	gpu_memory_pictures				
 005FFDC0	444	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp endList	gpu_memory_records				
-005FFF7C	460	unmatched		unknown	no evidence						
+005FFF7C	460	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp endCallingList	gpu_memory_calls				
 00600148	308	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp albw::gpu::makeBlocks	gpu_memory_blocks				
 0060027C	312	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp makeBuffers	gpu_memory_buffers				
 006003B4	36	honest	src/work7/gpt29/func_006003B4.cpp	unknown	no evidence	src/work7/gpt29/func_006003B4.cpp (upstream source, built natively)	upstream_unknown_18		free		
@@ -23001,7 +23001,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 006017F0	156	unmatched		unknown	no evidence	src/game/graphics/gpu_frame.cpp gpu::waitForList	startup_frame_show				
 0060188C	136	unmatched		unknown	no evidence	src/game/graphics/gpu_frame.cpp gpu::waitForVBlank	startup_frame_wait				
 00601914	4	honest	src/work8/audit_reloc/fix/src/00601914.cpp	unknown	no evidence				free		
-00601918	4	honest	src/work8/audit_reloc/fix/src/00601918.cpp	unknown	no evidence				free		
+00601918	4	honest	src/work8/audit_reloc/fix/src/00601918.cpp	unknown	no evidence	src/game/sdk/gx.cpp nn::gx::virtualToPhysical	gpu_memory_calls		free		
 0060191C	4	honest	src/work8/audit_reloc/fix/src/0060191C.cpp	unknown	no evidence				free		
 00601920	20	honest	src/work8/audit_reloc/fix/src/00601920.cpp	unknown	no evidence	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup		free		
 00601934	32	honest	src/work7/gpt29/func_00601934_nw.cpp	unknown	no evidence	src/game/graphics/gpu_memory.h gpu::GpuDriver::showPicture	startup_frame_show		free		
