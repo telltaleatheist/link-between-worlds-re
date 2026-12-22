@@ -40,10 +40,11 @@ answered on both sides; calc_draw_ops.h is our side. Every value is a hexadecima
 import struct
 
 import arm_original
+import startup_area
 import startup_light_calc
 
 OPS = ('rcon', 'rcall', 'rcp', 'rcshow', 'rcinst', 'rcslot', 'rclist', 'rcrow', 'rcscene', 'rcf74', 'rcsc', 'rclink',
-       'rcmode', 'rcfil', 'rcplay', 'rcentry', 'rcgone', 'rcwire', 'rcents', 'rcnull', 'rcnum', 'rchand') + startup_light_calc.OPS
+       'rcmode', 'rcfil', 'rcplay', 'rcentry', 'rcgone', 'rcwire', 'rcents', 'rcnull', 'rcnum', 'rchand') + startup_light_calc.OPS + startup_area.OPS
 SINGLETON, ENGINE, LIGHT, CULLING, HOLDER, FILTERS, ASSETS = (0x0070B960, 0x00712468, 0x0070BB18, 0x0070B928, 0x0070B9E8,
                                                               0x0070BB80, 0x0070BC60)
 LINK, PLAY, GAME, SCROLLS, STATICS = 0x0070FB60, 0x00708998, 0x0070B728, 0x0070BBA0, 0x005A5A6C
@@ -51,8 +52,7 @@ CALC, SET_SHOWN, COLOR_NUMBER, HAND_OVER = 0x001312BC, 0x004CF478, 0x00522E00, 0
 AT = arm_original.HEAP + 0x1F8000
 SOURCES, PARTS, LISTS = AT, AT + 0x400, AT + 0xC00
 ANSWERS = (0x0010B3E4, 0x00109494)     # mov r0, #0 or #1, then bx lr
-STAND_INS = {0x0016B5B8: 'A', 0x0027355C: 'B', 0x00271AB8: 'C', 0x00271D94: 'D', 0x00272C20: 'F', 0x003879FC: 'E', 0x004CEAF0: 'P',
-             0x00504804: 'e', 0x00564B90: 'w', 0x00169A80: 'a', 0x00168E9C: 'b'}
+STAND_INS = {0x003879FC: 'E', 0x004CEAF0: 'P', 0x00504804: 'e', 0x00564B90: 'w', 0x00169A80: 'a', 0x00168E9C: 'b'}
 
 
 class DrawOps:
@@ -60,6 +60,7 @@ class DrawOps:
         self.render = render
         self.log = []
         self.lights = startup_light_calc.LightOps(self)
+        self.areas = startup_area.AreaOps(self)
 
     def _stand_in(self, uc, pc, size, user):
         from unicorn import arm_const as A
@@ -69,11 +70,7 @@ class DrawOps:
         stack = lambda i: o.u32(sp + 4 * i)
         k, light = STAND_INS[pc], o.u32(LIGHT)
         h = lambda *v: ','.join('%x' % x for x in v)
-        if k == 'A':
-            line = h(r[0] == light, r[1], uc.reg_read(A.UC_ARM_REG_S0))
-        elif k in 'BCDF':
-            line = h(r[0] == o.u32(ASSETS))
-        elif k == 'E':
+        if k == 'E':
             line = h((r[0] - startup_light_calc.OBJECTS) // 0x200)
         elif k == 'P':
             line = h(r[0]) + ',' + w(r[0] + 0x74, 3) + ',' + w(r[0] + 0x80, 12) + ',' + h(o.u32(r[0] + 0x164))
@@ -187,6 +184,8 @@ class DrawOps:
         put, u = o.put, o.u32
         if kind in startup_light_calc.OPS:
             return self.lights.op(kind, words)
+        if kind in startup_area.OPS:
+            return self.areas.op(kind, words)
         x = [int(v, 16) for v in words] if kind != 'rcp' else []
         s, g, n = u(SINGLETON), u(LIGHT), u(HOLDER)
         if kind == 'rcon':

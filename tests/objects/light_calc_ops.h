@@ -366,6 +366,8 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         Object70BB18Entry& e = g.slotsA4[i];
         for (size_t k = 0; k < 6; ++k)
             e.sets[k] = x(1 + k) == 0xFF ? nullptr : &g.colors284[x(1 + k)];
+        gFirst[i] = {};
+        gSecond[i] = {};
         gFirst[i].number = 2 * i;
         gSecond[i].number = 2 * i + 1;
         gSecond[i].m154 = x(9);

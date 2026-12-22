@@ -58,6 +58,16 @@ void h3dInitFrames(H3dFrames& f, H3dFrame* data, uint32_t count) {
     }
 }
 
+// 0x003FAEF8
+void h3dClearFrames(const H3dFrames& f) {
+    for (uint32_t i = 0; i < f.size; ++i) {
+        f.data[i].m08 = 0.0f;
+        f.data[i].m0C = 0.0f;
+        f.data[i].m00 = 0;
+        f.data[i].m04 = 0;
+    }
+}
+
 void h3dInitTextures(H3dTextures& t, BchWordFrom* data, uint32_t count) {
     t.data = data;
     t.size = count;

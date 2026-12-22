@@ -525,7 +525,7 @@ In porting order, 8 KB or less each, but for L3: one function of 9,148 bytes tha
 **Reading the file** is L1 to L4, 20,996 bytes, 9,148 of them the table's fill, which becomes rows. **Making what it names** is L5 to L8, 21,020 bytes, and then the actors themselves: every maker leads to a
 constructor, its class's slots and what those call. That is the enemies' and objects' own work, not counted here.
 
-**Left out, with their owners**: `0x0016B8DC`, `0x001DD0C0`, `0x00271AB8`, `0x00271D94`, `0x00272C20` and `0x0027355C` (K16) and `0x00273210` and `0x004ACC38` (K4) of docs/startup-world.md's cut; the
+**Left out, with their owners**: `0x0016B8DC`, `0x001DD0C0`, `0x00271AB8`, `0x00271D94`, `0x00272C20` and `0x0027355C` (K16, ported since) and `0x00273210` and `0x004ACC38` (K4) of docs/startup-world.md's cut; the
 logger `0x0010BEB4`; C++'s runtime. The world task's own functions around the loader (`0x004EECD4`, `0x004EE8DC`, `0x004EF7EC`, `0x004EFB10`: 2,788 bytes) also start the messages, the menus, the sounds and the
 lights: docs/world-frame.md has them, with the world's step and what takes a stage down.
 

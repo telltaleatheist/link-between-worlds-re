@@ -187,6 +187,8 @@ inline void animator(BlockImage& img, const ModelAnimator& a) {
             y.f32(0x14, e.m14);
             y.u32(0x18, e.m18);
             y.u8(0x1C, e.m1C);
+            if (e.m20Set)
+                y.f32(0x20, e.m20);
             y.u8(0x24, e.m24);
             y.u8(0x25, e.m25);
             y.u8(0x26, e.m26);
@@ -231,6 +233,8 @@ inline void animator(BlockImage& img, const ModelAnimator& a) {
             y.u32(0xC, s.frames.size);
             if (s.m10Set)
                 y.u8(0x10, s.m10);
+            if (s.m11Set)
+                y.u8(0x11, s.m11);
             if (s.targets.data) {
                 W t = img.at(block).sub(in(s.targets.data) - block);
                 for (uint32_t k = 0; k < s.targets.size; ++k)
@@ -310,7 +314,7 @@ inline void holder(BlockImage& img, const PostEffectHolder& h) {
     w.u32(0x14, h.m14 ? sound_image::a3(h.m14) : 0);
     w.u32(0x18, h.m18 ? sound_image::a3(h.m18) : 0);
     w.u32(0x1C, h.m1C ? sound_image::a3(h.m1C) : 0);
-    w.u32(0x20, h.m20);
+    w.u32(0x20, h.m20 ? sound_image::a3(h.m20) : 0);
     w.u32(0x58, h.heap ? sound_image::a3(h.heap) : 0);
     w.u8(0x5C, h.m5C);
     w.u8(0x5D, h.m5D);
@@ -339,7 +343,7 @@ inline void assetSingleton(BlockImage& img, const AssetSingleton& s) {
     for (uint32_t i = 0; i < 10; ++i)
         switchEnv(w.sub(0x28 + 0x620 * i), s.pool[i]);
     for (uint32_t i = 0; i < 3; ++i)
-        w.u32(0x3D68 + 4 * i, s.m3D68[i]);
+        w.u32(0x3D68 + 4 * i, s.inUse[i] ? s.inUse[i]->address3ds : 0);
     w.u32(0x3D74, uint32_t(s.switchCount));
     w.u32(0x3D78, uint32_t(s.switchCapacity));
     w.u32(0x3D7C, at + 0x3D80);

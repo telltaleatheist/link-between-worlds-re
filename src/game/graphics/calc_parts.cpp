@@ -10,11 +10,6 @@ namespace albw {
 namespace display {
 
 CalcParts gCalcParts = {
-    [](Object70BB18*, int32_t, float) { notPorted(0x0016B5B8); },
-    [](AssetSingleton*) { notPorted(0x0027355C); },
-    [](AssetSingleton*) { notPorted(0x00271AB8); },
-    [](AssetSingleton*) { notPorted(0x00271D94); },
-    [](AssetSingleton*) { notPorted(0x00272C20); },
     [](ModelInstance*) { notPorted(0x004CEAF0); },
     [](Entry50450C*) { notPorted(0x00504804); },
     [](EnvironmentSource*, LightBuffers*, uint32_t, const float*) { notPorted(0x00564B90); },

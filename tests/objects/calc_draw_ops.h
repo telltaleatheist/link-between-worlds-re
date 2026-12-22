@@ -19,6 +19,7 @@
 #include "game/graphics/holder_50450c.h"
 #include "game/graphics/light_ctrl.h"
 #include "game/graphics/render_singleton.h"
+#include "area_ops.h"
 #include "cull_ops.h"
 #include "h_ops.h"
 #include "light_calc_ops.h"
@@ -62,13 +63,6 @@ inline void log(const std::string& line) { gLog += ";" + line; }
 inline void standIn() {
     CalcParts& p = gCalcParts;
     light_ops::gStandIn = true;
-    p.areaLights = [](albw::Object70BB18* l, int32_t area, float number) {
-        log("A" + hx(l == albw::Object70BB18::sInstance) + "," + hx(uint32_t(area)) + "," + floats(&number, 1));
-    };
-    p.areaAssets27355C = [](AssetSingleton* a) { log("B" + hx(a == AssetSingleton::sInstance)); };
-    p.areaAssets271AB8 = [](AssetSingleton* a) { log("C" + hx(a == AssetSingleton::sInstance)); };
-    p.areaAssets271D94 = [](AssetSingleton* a) { log("D" + hx(a == AssetSingleton::sInstance)); };
-    p.areaAssets272C20 = [](AssetSingleton* a) { log("F" + hx(a == AssetSingleton::sInstance)); };
     p.placeInstance = [](ModelInstance* m) {
         log("P" + hx(at(m)) + "," + floats(m->scale, 3) + "," + floats(m->matrix80, 12) + "," + hx(m->flags));
     };
@@ -453,7 +447,7 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         Holder50450C::sInstance->m10 = &lights().buffers;
         return true;
     }
-    return light_ops::op(op, words, x, answer);
+    return area_ops::op(op, words, x, answer) || light_ops::op(op, words, x, answer);
 }
 
 }  // namespace draw_ops

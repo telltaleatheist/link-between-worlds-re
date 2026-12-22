@@ -78,6 +78,10 @@ struct PostEffectFilter {
     uint8_t morningFog = 0;                     // +0x37: the path is "Environment/PEMorningFog.bch"
 };
 
+// sead's string compare as it is inlined (0x0016CF38, 0x0027033C): equal when the same text, else character by character up
+// to 0x40001 of them.
+bool sameText(const char* a, const char* b);
+
 // 0x0016D37C: an instance put before the first stereo set's camera, as far off as the eyes' pictures meet times `scale`
 // (just past the near distance when that is further), turned with it and sized to fill the view there.
 void placeBeforeCamera(ModelInstance& instance, float scale);
@@ -107,6 +111,16 @@ public:
     PostEffectHolder(sead::Heap* heap, uint32_t address3ds);
     // 0x002709CC, from the render singleton's calc: the fade below while +0x5C is set, then each filter's calc.
     static void calc(PostEffectHolder* self);
+    // 0x0027033C: the filter of the model file `path` (in World) made the one shown, `color` its color when one is given:
+    // one of the two at +0x14 when it is that file's already, else a new one in the "PEFilter" heap, once both places are
+    // taken in the first of them that is not shown. With the holder's own filter covering the screen (0x0027033C's test
+    // of it) or +0x20 set it only waits its turn; else the others fade out and it fades in over `frames` frames (30, or 1
+    // when no other was there, for `frames` below 1), its first animation started.
+    void show(const sead::SafeString& path, const uint8_t color[4], int32_t frames);
+    // 0x00270784: the filters shown fade out over `frames` frames (30 for a number below 0), and none is to come in.
+    void hide(int32_t frames);
+    // 0x002707A4: each of the two that is shown, its color reached or not clear, fades to clear over `frames` frames.
+    void fadeOthers(uint32_t frames);
     // 0x00270954: with the filter shown and its color reached, it fades out over 30 frames, and the one at +0x1C in.
     void fadeOut();
     sead::SingletonDisposer<PostEffectHolder> singletonDisposer;   // +0x00
@@ -114,7 +128,7 @@ public:
     PostEffectFilter* m14 = nullptr;      // +0x14: up to two filters more
     PostEffectFilter* m18 = nullptr;      // +0x18
     PostEffectFilter* m1C = nullptr;      // +0x1C: the one to fade in as the first fades out
-    uint32_t m20 = 0;                     // +0x20
+    PostEffectFilter* m20 = nullptr;      // +0x20: set, and a new filter takes its place here too (what sets it is not traced)
     sead::Heap* heap = nullptr;           // +0x58: "PEFilter"
     uint8_t m5C = 0;                      // +0x5C
     uint8_t m5D = 0;                      // +0x5D
@@ -149,6 +163,17 @@ public:
     // and `apply` is set the lights and the environment are told (docs/render-task.md, "The area's environment").
     void changeArea(int32_t apply);
 
+    // What an area's environment changes, in this order after the lights (area_change.cpp; docs/render-task.md, "The area's
+    // environment"). Each takes the environments in use as they are with the area's own: `Using`.
+    // 0x0027355C: how the area's lights follow what they follow, and the places the environments fix for them.
+    void changeLightPlaces();
+    // 0x00271AB8: the material colors: the plain ones, then each environment's that names a color set.
+    void changeColors();
+    // 0x00271D94: the post effect: none, or one with its color, faded in over the area's frames.
+    void changePostEffect();
+    // 0x00272C20: the lights' +0xF7C ("eft").
+    void changeEffect();
+
     // The first pool's environment `i`, or its first past the count (the original's unsigned compare).
     SwitchSceneEnv& environmentAt(int32_t i) { return pool[uint32_t(poolCount) > uint32_t(i) ? i : 0]; }
 
@@ -161,7 +186,7 @@ public:
     int32_t poolCount = 0;                                       // +0x001C (+0x24 points at +0x28)
     int32_t poolCapacity = 10;                                   // +0x0020
     AddressedArray<SwitchSceneEnv, 10, 0x620> pool;              // +0x0028
-    uint32_t m3D68[3] = {};                                      // +0x3D68
+    SceneEnv* inUse[3] = {};                                     // +0x3D68: the environments in use, one of each kind
     int32_t switchCount = 0;                                     // +0x3D74 (+0x3D7C points at +0x3D80)
     int32_t switchCapacity = 10;                                 // +0x3D78
     AddressedArray<SwitchSceneEnv, 10, 0x620> switches;          // +0x3D80
@@ -169,7 +194,7 @@ public:
     sead::NamedResource* sceneEnv = nullptr;                     // +0x7CA8: SceneEnv.byaml
     int32_t m7CAC = -1;                                          // +0x7CAC: the environment in use, by its place in the pool
     int16_t m7CB0 = 0;                                           // +0x7CB0: looked for in kind 3's numbers (not set by the maker)
-    int32_t m7CB4 = 1;                                           // +0x7CB4
+    int32_t m7CB4 = 1;                                           // +0x7CB4: the frames an area's change takes
     int32_t m7CB8 = 0;                                           // +0x7CB8: the environments on (+0x7CC0 points at +0x7CC4)
     int32_t m7CBC = 10;                                          // +0x7CBC
     int16_t m7CC4[10] = {};                                      // +0x7CC4: in the order they came on

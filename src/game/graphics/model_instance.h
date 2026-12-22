@@ -225,6 +225,9 @@ public:
     // parameters' +0x54 (0 with `zero`), and made the model's current set and the instance's states. Otherwise the
     // instance's states are given the same +0x20 and bit 8 of their flags.
     void setStateNumber(uint32_t number, int32_t zero, int32_t force);
+    // 0x004CF51C, when the area's lights change: its states given the number its actor has of the lights, or the one of the
+    // entry shown when no actor is known by its world pair's number. Nothing with no pair or no actors.
+    void takeLights();
     // 0x004D0134: each of its meshes' (+0x5C) +0x89 set to `v`, and bits 28 and 29 of their keys to its two low bits.
     void setMeshes07(uint8_t v);
     // 0x00584CA8: the place of word `word` past +0x24 of material `material`'s state.

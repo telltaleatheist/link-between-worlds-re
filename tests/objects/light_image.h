@@ -290,7 +290,7 @@ inline void singleton(BlockImage& img, const albw::LightSingleton& s) {
         w.u32(0xF8C + 4 * i, s.heaps[i] ? s.heaps[i]->objectAddress3ds : 0);
     w.u8(0xF94, s.mF94);
     w.u8(0xF95, s.mF95);
-    w.u32(0xF98, s.mF98);
+    w.u32(0xF98, a3(s.mF98));
     w.u8(0xFA4, s.mFA4);
     w.u8(0xFA5, s.mFA5);
     w.u8(0xFA6, s.mFA6);

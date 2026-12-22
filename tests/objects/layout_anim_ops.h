@@ -17,6 +17,7 @@
 #include "game/common/layout_holder.h"
 #include "game/common/object_0070b800.h"
 #include "game/common/world_objects.h"
+#include "game/graphics/model_instance.h"
 #include "game/layout/animation.h"
 #include "game/layout/material.h"
 #include "game/sead/exp_heap.h"
@@ -467,8 +468,9 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
         static Link link;
         static Link::Part10 body;
         static Link::Part10::Model model;
-        static Link::Part10::Model::Instance instance;
-        static Link::Part10::Model::Instance::Skeleton skeleton;
+        alignas(albw::display::ModelInstance) static uint8_t zeros[sizeof(albw::display::ModelInstance)];   // only its skeleton is read
+        auto& instance = *reinterpret_cast<albw::display::ModelInstance*>(zeros);
+        static albw::display::BchSkeleton skeleton;
         static Link::Part1C place;
         static float matrices[3][12];
         const uint32_t has = x(1);
@@ -477,7 +479,7 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
         place = {f(3), f(4), f(5)};
         for (int i = 0; i < 3; ++i)
             matrices[x(2)][4 * i + 3] = f(3 + size_t(i));
-        skeleton.matrices = has & 0x40 ? matrices : nullptr;
+        skeleton.inverses = has & 0x40 ? matrices : nullptr;
         instance.skeleton = has & 0x20 ? &skeleton : nullptr;
         model.instance = has & 0x10 ? &instance : nullptr;
         model.joint = int32_t(x(2));

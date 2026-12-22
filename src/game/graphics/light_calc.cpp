@@ -37,8 +37,6 @@ uint32_t packed(const float c[4]) {
 
 }  // namespace
 
-void Object006E62DC::step() { notPorted(0x003879FC); }
-
 // 0x001B74C0
 void Object70BB18Entry::step() {
     if (fading && frames <= count) {

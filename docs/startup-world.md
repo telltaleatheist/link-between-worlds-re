@@ -2308,10 +2308,11 @@ are tested by direct calls on state made for them, as effect_frame_update is.
 With K1, K2 and the root task's step ported ("The root task's step") the first frame's calc runs to its end. The frame then
 goes on to its slot +0x68 (`0x00323180`), which draws ("The frame's drawing"). K4 is ported too, with four handlers of the
 lights' states the survey's table lacks (`0x0026F81C`, `0x0026F550`, `0x0026FCC0`, `0x0026F67C`); its calls to K16's five
-and to `0x003879FC` (an area entry's two objects, slot +8 of `0x006E62DC` and `0x006E757C`) are stops. K7, K8
+are ported with K16, and so is `0x003879FC` (slot +8 of an area entry's two objects, `0x006E62DC` and `0x006E757C`), which the survey
+missed; the second class's own part (`0x0039ADF0`, `0x0039A96C`) is a stop. K16 also needed K18's `0x00169344` and `0x003FAEF8`. K7, K8
 and K10 to K14 are the same system as docs/effects.md, whose emitter update and particle start are ported. K16 to K19
-never ran: everything about them is read, not seen. K16's needs an area list from a stage's files, and no such stage was
-loaded here.
+never ran in the survey: everything about them was read, not seen. K16's test makes the area's lights itself, and reads the environments from
+World/Byaml/SceneEnv.byaml.
 
 ### Not checked
 

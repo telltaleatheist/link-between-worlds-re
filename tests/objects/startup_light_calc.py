@@ -43,12 +43,12 @@ OPS = ('rqfill', 'rqp', 'rqview', 'rqinst', 'rqrow', 'rqlog', 'rqlut', 'rqlist',
        'rqgive', 'rqhold', 'rqh', 'rqent1', 'rqlg', 'rqig', 'rqmove', 'rqmix', 'rqarea')
 LIGHT, ASSETS, MAP, LIVE, EFFECTS = 0x0070BB18, 0x0070BC60, 0x0070C8E0, 0x0070B728, 0x0070BA40
 AT = arm_original.HEAP + 0x1F9000
-INST, LISTS, POINTS, VIEWS, OUT, VTABLE, OBJECTS = AT, AT + 0x1000, AT + 0x1200, AT + 0x1300, AT + 0x1380, AT + 0x1400, AT + 0x2000
+INST, LISTS, POINTS, VIEWS, OUT, OBJECTS = AT, AT + 0x1000, AT + 0x1200, AT + 0x1300, AT + 0x1380, AT + 0x2000
 MAP_AT, LIVE_AT, STAGE_AT = arm_original.HEAP + 0x230000, arm_original.HEAP + 0x23E000, arm_original.HEAP + 0x240000
 OWN, OWN_LISTS = 20, 4
 ROWS, LOG = 0x0069C664, AT + 0x1C00                 # the states' handlers; a logger, its two logs and their lines
 LOG_LINES = LOG + 0x100
-SET_UP, STEP_ENTRY = 0x003F9B70, 0x003879FC
+SET_UP = 0x003F9B70
 BLOCK_SIZE = 0x16248                              # 0x003FA02C of the singleton's parameters
 PARAMS = struct.pack('<4H4B', 2, 0x33, 4, 0, 0, 0, 1, 0)
 HANDLERS = (0x0026F78C, 0x0026F4D8, 0x0026F81C, 0x0026F550, 0x0026F788, 0x0026FCC0, 0x0026F8D0, 0x0026F67C, 0x0026F8A4, 0x0026F654)
@@ -184,11 +184,10 @@ class LightOps:
             put(g + 0x284 + 0x38 * x[0], 0 if x[1] == 0 else LISTS + 0x60 * (x[1] - 0x10) if x[1] >= 0x10 else self._list(0, x[1] - 1))
         elif kind == 'rqent':
             i, e = x[0], g + 0xA4 + 0x38 * x[0]
-            write(VTABLE, struct.pack('<4I', 0, 0, STEP_ENTRY, 0))
             objects = [OBJECTS + 0x400 * i, OBJECTS + 0x400 * i + 0x200]
-            for at in objects:
+            for at, vtable in zip(objects, (0x006E62DC, 0x006E757C)):
                 write(at, bytes(0x200))
-                put(at, VTABLE)
+                write(at, struct.pack('<4I', vtable, 0, 18, at + 0x10))
             put(objects[1] + 0x154, x[9])
             write(e + 8, struct.pack('<6I', *[0 if s == 0xFF else g + 0x284 + 0x38 * s for s in x[1:7]]))
             write(e + 0x20, struct.pack('<2I', objects[1] if x[8] else 0, objects[0] if x[7] else 0))

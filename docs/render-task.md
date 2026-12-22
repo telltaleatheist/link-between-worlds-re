@@ -985,7 +985,7 @@ sets (+0x08), and a fade (+0x34 on, +0x28 frames done of
 +0x2C, +0x30 a frame's share). While it fades, every light of its sets moves toward the light it is a copy of, and each
 set's color toward its second one (`0x0049C154`), by the share the frame has reached; the set's lights are marked changed.
 A set with no list or no color of its own (+0x14) is passed over. Then the entry's two objects step (+0x24, +0x20;
-`0x003879FC`, not ported: ours stops there), and with +0x35 set, whether +0x20's +0x154 is 0 says whether the fourth set
+below, "Where an area's lights shine from"), and with +0x35 set, whether +0x20's +0x154 is 0 says whether the fourth set
 has a color.
 
 ### The area's environment (`0x00273210`)
@@ -998,8 +998,43 @@ read around the list; ours stops there (FIX (A)). All that waits on the map's fl
 
 The last on the list is the environment in use (+0x7CAC). When it changes, its number (or, with none, the old one's)
 goes to +0x7CB4, its place in the pool to the room Link is in (`0x004ACC38`, the room's +0x3FC), and the lights and the
-asset singleton's four parts are told: `0x0016B5B8`, `0x0027355C`, `0x00271AB8`, `0x00271D94` and `0x00272C20`, not ported,
-each a stop.
+asset singleton's four parts are told, in this order (`src/game/graphics/area_change.cpp`; startup_area compares them):
+
+1. **The lights** (`0x0016B5B8`): the entry whose +0x06 is the area becomes the one shown, and fades from the old one over
+   the number's frames (`0x001B6F24`): each of its sets takes the old set's lights and color and moves from there. A number
+   below 1 is one frame. The model instances with an owner take the number their actor asks for (`0x00130134`,
+   `0x004CF51C`), and Link's own models and whatever he holds take the new entry's first and fourth sets' (`0x0016B8DC`,
+   `0x001DD0C0`). An area with no entry of its own is written through null (`0x001B6F40`): ours stops there (FIX (A)).
+2. **Where they shine from** (`0x0027355C`): below.
+3. **The colors** (`0x00271AB8`): the asset singleton's own block (+0x7AC0) is filled anew, then the color sets are laid over
+   it. A color whose top byte is 0xFF is one its set does not have.
+4. **The picture's filter** (`0x00271D94`): "pe" names a file of `Environment/`, "peclr" its color, "no_pe" none. Nothing of it
+   happens while the engine singleton's +0x25 is set.
+5. **What effects are drawn with** (`0x00272C20`): "eft", three numbers at +0xF7C of the lights; 2, 0.9 and 1 where none is
+   given.
+
+**Which environment counts.** The area's own takes the place of the one of its kind (+0x3D68: common, course, stage) for as long
+as the function runs. One of kind 3 stands before all three. Then the stage's is asked, the course's and the common one's, and
+the first that says something wins; only the colors go the other way round, the later over the earlier. "no_pe" in one of the
+three only counts when nothing before it named a filter, but it doesn't stop a filter named after it from being found.
+
+**A filter comes in** (`0x0027033C`). The filters' holder has room for two (+0x14, +0x18), made in its own heap. The one asked for
+is looked for by its file's name; when both places are taken by others, the second is given up if it is not shown, and then
+the first always, and the new one takes the free place. The others fade to clear while it fades to its color, over the area's
+frames, or 30 when none are given and another filter was there, or 1. Its model's first animation starts. A filter given up has its
+heap destroyed and its own block freed.
+
+### Where an area's lights shine from (`0x003879FC`)
+
+An entry has two objects (+0x20, +0x24) that give its color sets their places (+0x08 to +0x10 of a set). An object has three places
+(+0x58) and a list of sets, each with the number of the place it takes. The first place follows Link: on the line from him to the
+camera, a distance off (+0x7C: 4.8, or 0 when the environment's "follow" is 1). It moves there by a part of the way each frame
+(+0x80, 0.08). After Link has landed (+0xFAA of the lights, docs/link.md) it takes 20 frames, each a larger part of the way,
+and is then there; while he comes off stairs (+0xFA9) it stays where it is. The other two places are the environment's "isfixed_ch" and "isfixed", or the first place where
+it has none.
+
+The object at +0x20 (class `0x006E757C`) moves its places itself first (`0x0039A96C`, set up by `0x0039ADF0`), not ported: ours stops
+there.
 
 ### How a light gets its place in the picture
 
@@ -1072,9 +1107,8 @@ rates at `0x0070BBA0` (its static initializer is `0x005AB0E0`), kept from -5 to 
 Ours: `Object70A500::stepLinks`, `EffectHolder::step`, `ShadowShapes::step`, `Holder2C3034::step`, `GameInput::step`.
 startup_calc_input compares them.
 
-Ours: camera_calc.cpp, light_calc.cpp, holder_50450c.cpp and filter_calc.cpp in `src/game/graphics/`. The 10 functions
-called above with no port are in one table, `gCalcParts` (calc_parts.h), each of which stops with its address, and so does
-the step of an area entry's two objects (`Object006E62DC::step`, `0x003879FC`).
+Ours: camera_calc.cpp, light_calc.cpp, holder_50450c.cpp and filter_calc.cpp in `src/game/graphics/`. The functions
+called above with no port are in one table, `gCalcParts` (calc_parts.h), each of which stops with its address.
 startup_calc_draw answers them on both sides, notes their arguments, and compares what the calc leaves after each call.
 
 ## The 3D slider

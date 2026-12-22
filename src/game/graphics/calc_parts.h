@@ -1,5 +1,5 @@
-// The functions the render task's calc calls that have no port (docs/render-task.md, "The calc"): what an area's lights
-// and environment are set to, an instance's pose, the camera holder's entries and an animator's step. Each is called
+// The functions the render task's calc calls that have no port (docs/render-task.md, "The calc"): an instance's pose, the
+// camera holder's entries and an animator's step. Each is called
 // through a pointer that stops the program at the function's address; the tests put their own answers in their place, so
 // that the code after each call runs.
 #ifndef ALBW_GAME_GRAPHICS_CALC_PARTS_H
@@ -9,11 +9,8 @@
 
 namespace albw {
 
-struct Object70BB18;
-
 namespace display {
 
-class AssetSingleton;
 class ModelAnimator;
 class ModelInstance;
 struct Entry50450C;
@@ -21,13 +18,6 @@ struct EnvironmentSource;
 struct LightBuffers;
 
 struct CalcParts {
-    // What a new area is told to (AssetSingleton::changeArea, in this order): the lights take the area's entry, then the
-    // asset singleton's four parts.
-    void (*areaLights)(Object70BB18* lights, int32_t area, float number);   // 0x0016B5B8
-    void (*areaAssets27355C)(AssetSingleton* assets);                       // 0x0027355C
-    void (*areaAssets271AB8)(AssetSingleton* assets);                       // 0x00271AB8
-    void (*areaAssets271D94)(AssetSingleton* assets);                       // 0x00271D94
-    void (*areaAssets272C20)(AssetSingleton* assets);                       // 0x00272C20
     void (*placeInstance)(ModelInstance* instance);                                       // 0x004CEAF0
     void (*stepEntry)(Entry50450C* entry);                                                // 0x00504804
     // 0x00564B90: environment `number` of the light buffers written from `source`.

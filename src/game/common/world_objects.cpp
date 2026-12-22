@@ -13,6 +13,7 @@
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/stage_object.h"
+#include "game/graphics/model_instance.h"
 #include "game/player/player_states.h"
 #include "game/crt/runtime_leaves.h"
 #include "game/sead/heap.h"
@@ -115,9 +116,9 @@ void Object0070FB60::jointPosition(float out[3]) const {
         originalFaults(0x0053ED00, "Link's place asked of a model with no instance");
     if (!model->instance->skeleton)
         originalFaults(0x0053ED08, "Link's place asked of a model with no skeleton");
-    if (!model->instance->skeleton->matrices)
+    if (!model->instance->skeleton->inverses)
         originalFaults(0x00556950, "Link's place asked of a skeleton with no matrices");
-    const float* const m = model->instance->skeleton->matrices[model->joint];
+    const float* const m = model->instance->skeleton->inverses[model->joint];
     out[0] = m[3];
     out[1] = m[7];
     out[2] = m[11];

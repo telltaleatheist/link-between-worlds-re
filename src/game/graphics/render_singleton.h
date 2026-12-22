@@ -175,6 +175,9 @@ public:
     // list's items gathered in the second pool. `ready`: 0x00232D34's answer; `still`: the camera barely moves.
     void stepInstances(bool ready, bool still);
 
+    // 0x00130134: each instance of the list at +0x50 given the number of its lights (ModelInstance::takeLights).
+    void tellLights();
+
     // 0x001329C4: `instance` put at the end of the list at +0x50 (its node at +0x10), leaving any list it was in.
     void addInstance(ModelInstance* instance);
     // 0x001300D4: a slot of the first pool taken for `instance` and listed in the pool's array; null when the array

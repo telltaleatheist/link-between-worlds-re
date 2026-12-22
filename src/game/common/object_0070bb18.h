@@ -22,14 +22,49 @@ struct LightList;
 
 struct LightColorSet;
 
-// What an entry's +0x24 is (0xA4 bytes, vtable 0x006E62DC, made in 0x001B7660), and its +0x20's base: Link's StageIn
-// gives each its place (0x003879AC).
+// What an entry's +0x24 is (0xA4 bytes, vtable 0x006E62DC, made in 0x001B7660), and its +0x20's base: the places some of
+// the area's color sets have their light at, one that follows Link and two an environment may fix. Link's StageIn gives each
+// its place (0x003879AC).
 struct Object006E62DC {
     virtual ~Object006E62DC() = default;
-    virtual void step();   // slot +0x08: 0x003879FC, not ported
+    // Slot +0x08, 0x003879FC, once a frame: the first place moved toward one on the way from Link to the camera (or the
+    // camera's own, flag 8), the other two taken along unless they are fixed, and each item's color set put at its own.
+    virtual void step();
+    virtual void readFollow();    // slot +0x14, 0x00387CE4: how far from Link, and how fast, by +0xA2
+    virtual void beforeStep() {}   // slot +0x18, 0x003879A8
+
+    // A color set to put at one of the places (4 bytes on the 3DS).
+    struct Item {
+        uint16_t set = 0;     // +0x00: of the 51
+        uint8_t m02 = 0;      // +0x02: handed on with it (0x0016B0E4 does not read it)
+        int8_t place = 0;     // +0x03
+    };
+    enum Flag : uint16_t {
+        kPlaced = 1,        // it has been stepped once
+        kOn = 2,
+        kMoved = 4,         // Link was on the Out stairs at the last step
+        kAtCamera = 8,
+        kFixed1 = 0x10,     // the second place is fixed
+        kFixed2 = 0x20,     // the third
+    };
+    int32_t count = 0;        // +0x04 (+0x08 is their room, 18, and +0x0C points to them)
+    Item items[18];           // +0x10
+    float places[3][3] = {};  // +0x58
+    float distance = 0.0f;    // +0x7C: from Link's place toward the camera
+    float rate = 0.0f;        // +0x80: the part of the way left it goes each frame
+    float wantedRate = 0.0f;  // +0x84
+    uint32_t moveCount = 0;   // +0x88: after a landing: the frames done
+    uint32_t moveFrames = 0;  // +0x8C: of these
+    float moveStep = 0.0f;    // +0x90: how much the rate grows each of them
+    float way[3] = {};        // +0x94: from Link toward the camera
+    uint16_t flags = 0;       // +0xA0
+    int8_t follow = 0;        // +0xA2: the environment's "follow"
 };
 // What its +0x20 is (vtable 0x006E757C).
 struct Object006E757C : Object006E62DC {
+    void readFollow() override;    // 0x0039ADF0, not ported
+    void beforeStep() override;    // 0x0039A96C, not ported
+
     uint32_t m154 = 0;   // +0x154: not 0, and the entry's fourth color set has a color of its own
 };
 
@@ -39,6 +74,9 @@ struct Object70BB18Entry {
     // 0x001B74C0, once a frame: while its fade runs, each of its sets' lights moved toward the lights they are of and
     // the set's color toward its second one; then its two objects' steps.
     void step();
+    // 0x001B6F24: a fade of `frames_` frames (at least one) from `old`'s look begun: each of its sets that has a color of its
+    // own, as `old`'s in the same place has, takes `old`'s lights and color.
+    void fadeFrom(const Object70BB18Entry* old, int32_t frames_);
 
     Object70BB18Entry* m00 = nullptr;   // +0x00: the next free slot, while the slot is free
     int16_t m06 = 0;                    // +0x06: the rooms it is for, by their +0x3FC
@@ -116,6 +154,12 @@ struct Object70BB18 {
     static void calc(Object70BB18* self, const float left[12], const float right[12]);
     void step(const float left[12], const float right[12]);
 
+    // 0x0016B5B8, from the change of area: the entry of the area `area` (by its +0x06) made the one shown, faded in from the
+    // one before over `frames` frames, the model instances and Link told. Nothing when none is shown yet.
+    static void useArea(Object70BB18* self, int32_t area, float frames);
+    // 0x0016B8DC: Link's models given the shown entry's numbers for their material states (0x001DD0C0).
+    void tellLink();
+
     uint32_t address3ds = 0;
     display::LightBuffers buffers;                             // +0x10
     // +0x7C: an ObjArray of 32 items over a block of 0xB00 bytes from the current heap, made after the lights
@@ -139,7 +183,7 @@ struct Object70BB18 {
     float mF7C = 1.0f, mF80 = 0.5f, mF84 = 1.0f, mF88 = 0.85f;   // +0xF7C
     sead::Heap* heaps[2] = {};             // +0xF8C: the two "LightHeap"s
     uint8_t mF94 = 0, mF95 = 0xFF;         // +0xF94
-    uint32_t mF98 = 0;                     // +0xF98
+    Object70BB18Entry* mF98 = nullptr;     // +0xF98: the entry Link was last told of
     display::LightCtrl* lights[2] = {};    // +0xF9C: the two 0x74-byte lights (0x0026FCE8)
     uint8_t mFA4 = 1, mFA5 = 0xFF, mFA6 = 0, mFA7 = 1, mFA8 = 1;   // +0xFA4
     uint8_t mFA9 = 0;   // +0xFA9: Link's Out stairs set it each frame

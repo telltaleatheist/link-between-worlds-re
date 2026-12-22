@@ -10,7 +10,6 @@
 #include "game/common/world_objects.h"
 #include "game/graphics/bch_animation.h"
 #include "game/graphics/bch_model.h"
-#include "game/graphics/calc_parts.h"
 #include "game/graphics/render_mgr.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
@@ -64,7 +63,8 @@ const char kWorld[] = "World";                                     // 0x0016D338
 const char kFilterHeap[] = "Filter";                               // 0x0016D328
 const char kScroll[] = "$scroll";                                  // 0x0016D368
 
-// The set-up's inlined string compare: equal when the same text, else character by character up to 0x40001 of them.
+}  // namespace
+
 bool sameText(const char* a, const char* b) {
     if (a == b)
         return true;
@@ -76,8 +76,6 @@ bool sameText(const char* a, const char* b) {
     }
     return false;
 }
-
-}  // namespace
 
 // 0x0016CF38
 void PostEffectFilter::setUp(const sead::SafeString& path, sead::Heap* parent) {
@@ -384,12 +382,11 @@ void AssetSingleton::changeArea(int32_t apply) {
         originalFaults(0x004ACC38, "an area changed with no map: its stage read through null");
     if (StageRoom* const room = map->stageRoom())
         room->m3FC = int8_t(area);
-    const CalcParts& parts = gCalcParts;
-    parts.areaLights(Object70BB18::sInstance, area, float(number));   // 0x0016B5B8
-    parts.areaAssets27355C(this);
-    parts.areaAssets271AB8(this);
-    parts.areaAssets271D94(this);
-    parts.areaAssets272C20(this);
+    Object70BB18::useArea(Object70BB18::sInstance, area, float(number));   // 0x0016B5B8
+    changeLightPlaces();
+    changeColors();
+    changePostEffect();
+    changeEffect();
 }
 
 }  // namespace display

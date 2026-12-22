@@ -173,6 +173,15 @@ def entries():
     return ops
 
 
+def shown():
+    """What the parts of a new area read (startup_area tests them): an entry of the lights with no color set for each area, the
+    environments in use, Link with one model."""
+    ops = ['rynew', 'rymake 0 Environment/GlassFilter.bch', 'ryhis 0 0 0', 'rylink 0 0 0 0', 'ryroom 1 2']
+    for i, area in enumerate((0xFFFF, 0, 1, 2, 3, 7, 0xA, 0xB)):
+        ops += ['rqent %x ff ff ff ff ff ff 0 0 0' % i, 'ryp e%x 6 2 %x' % (i, area)]
+    return ops + ['rcents 8', 'ryf74 0']
+
+
 def areas():
     """The area's environments on and off by their flags: none, one, several; the last to come on wins, and goes off when its
     flag changes back; kind 3's numbers; a full list; an area with and without a flag; the room told its number."""
@@ -180,9 +189,9 @@ def areas():
         ''.join(' %x' % n for n in numbers)
     maps = lambda a=0, m=1, live=0xFFFFFFFF, stage=1, room=3, count=5, b=0: 'rqmap %x %x %x %x %x %x %x' % (m, live, a, b, stage, room & 0xFFFF, count)
     count = lambda n: poke('a', 0x1C, 4, n)
-    ops = ON + ['rqarea 1', maps(), 'rqarea 1', count(3), env(0, 0, 5, 1, 0, 1), env(1, 1, -7, 2, 0, 1), env(2, 2, 9, 3, 0, 0), 'rqarea 1', 'rqarea 1']
+    ops = ON + shown() + ['rqarea 1', maps(), 'rqarea 1', count(3), env(0, 0, 5, 1, 0, 1), env(1, 1, -7, 2, 0, 1), env(2, 2, 9, 3, 0, 0), 'rqarea 1', 'rqarea 1']
     for a in (2, 6, 0xE, 0xC, 4, 0, 8, 2, 0):   # flags 1, 2 and 3 on and off
-        ops += [maps(a), 'rqarea 1', 'rqarea 1', 'rqc 1']
+        ops += [maps(a), 'rqarea 1', 'rqarea 1', 'rylink 1 0 0 0', 'rqc 1', 'rylink 0 0 0 0']
     # not followed (the flag 1 of set 4 clear, or no object to ask): what is on stays
     ops += [maps(2), 'rqarea 1', maps(0, 1, 0), 'rqarea 1', maps(0xFFFF, 1, 0), 'rqarea 0', maps(0), 'rqarea 1']
     # nothing told with the argument 0
@@ -275,8 +284,8 @@ STOPS = [
     ([poke('l0', 0x10, 1, 4), 'rqgone 4', 'rqhold 0 0 0 0'], None),
     (FADE + ['rqpts 0 2 ' + FS(1, 2, 3, 4, 5, 6), 'rqgone 6', 'rqstep 0'], 'fault@115c58'),
     # a count of environments on that is below 0 or past ten: the original reads the words around their list
-    (AREA + [poke('a', 0x7CB8, 4, 0xFFFFFFFD), 'rqmap 1 ffffffff 0 0 0 0 0', 'rqarea 1'], 'ours@27326c'),
-    (AREA + [poke('a', 0x7CB8, 4, 0xB), 'rqmap 1 ffffffff 0 0 0 0 0', 'rqarea 1'], 'ours@27326c'),
+    (shown() + AREA + [poke('a', 0x7CB8, 4, 0xFFFFFFFD), 'rqmap 1 ffffffff 0 0 0 0 0', 'rqarea 1'], 'ours@27326c'),
+    (shown() + AREA + [poke('a', 0x7CB8, 4, 0xB), 'rqmap 1 ffffffff 0 0 0 0 0', 'rqarea 1'], 'ours@27326c'),
     # no effect: the original reads the words before its table; ours stops
     ([poke('l0', 8, 1, 0xFF), 'rqh 0 3'], 'ours@26f570'), ([poke('l0', 8, 1, 0xFF), 'rqh 0 7'], 'ours@26f6a4'),
     (['rqlist 0 1 ff', 'rqlg 0 0 0 1 0 0 0'], 'fault@270d78'),
@@ -287,11 +296,9 @@ STOPS = [
     # a row past the block: the original writes there; ours stops
     (['rqinst 0 0 0', poke('o0', ON_BYTE, 1, 1), 'rqig 0 80 0 1 0 0 0'], 'ours@567940'),
     (['rqgone 3', 'rqc 1'], 'fault@27324c'), (AREA + ['rqarea 1'], 'fault@4acc38'),
-    (AREA + ['rqmap 1 ffffffff 2 0 1 40 41', 'rqarea 1'], 'ours@2734f8')]
+    (shown() + AREA + ['rqmap 1 ffffffff 2 0 1 40 41', 'rqarea 1'], 'ours@2734f8')]
 # With no answers given: where each part with no port stops.
-UNPORTED = [(AREA + ['rqmap 1 ffffffff 2 0 0 0 0', 'rqarea 1'], 'notported@16b5b8'),
-            (['rqent 0 ff ff ff ff ff ff 0 1 0', 'rqent1 0'], 'notported@3879fc')]
-UNPORTED += [(['rqlog 0 %x 0 0 0 0' % names, poke('l0', 0x10, 1, 2), poke('l0', 0x72, 1, 0), change], 'notported@10beb4')
+UNPORTED = [(['rqlog 0 %x 0 0 0 0' % names, poke('l0', 0x10, 1, 2), poke('l0', 0x72, 1, 0), change], 'notported@10beb4')
              for names in (3, 5) for change in ('rqh 0 5', 'rqhold 0 0 0 0')]
 DEAD = _w('an index the loop has just found below the count, and not below 0 (0x002733FC, 0x00273380, 0x0026FA0C, 0x001B7574, '
           'the six sets at 0x001B7540, 0x00270D58)',

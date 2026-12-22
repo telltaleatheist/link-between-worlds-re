@@ -19,6 +19,7 @@ struct StageRoom;
 struct HeapSafeString;
 namespace display {
 class BchResource;
+class ModelInstance;
 }
 
 // 0x00120B44: the bit an event flag's id has in the flag array, through the game's table at 0x0069BC52 (read from the
@@ -381,6 +382,10 @@ struct Object0070FB60 {
             uint32_t m2C = 0;     // +0x2C: an angle
         };
         struct Part604 {
+            struct Part28 {
+                display::ModelInstance* m08 = nullptr;   // +0x08
+            };
+            Part28* m28 = nullptr;   // +0x28
             uint32_t m5C = 0;     // +0x5C
             uint8_t m324 = 0;     // +0x324
             uint16_t m328 = 0;    // +0x328
@@ -402,18 +407,16 @@ struct Object0070FB60 {
         Part604* m604 = nullptr;   // +0x604
         Part14* m614 = nullptr;    // +0x614
         Part618* m618 = nullptr;   // +0x618
-        // Link's model, as far as the circle wipe reads it: one joint's matrix (3x4) of its skeleton's.
         struct Model {
-            struct Instance {
-                struct Skeleton {
-                    const float (*matrices)[12] = nullptr;   // +0x14
-                };
-                Skeleton* skeleton = nullptr;   // +0x24
-            };
-            Instance* instance = nullptr;   // +0x10
-            int32_t joint = 0;              // +0x80
+            display::ModelInstance* instance = nullptr;   // +0x10
+            int32_t joint = 0;    // +0x80: the joint of its skeleton whose place is Link's (jointPosition)
         };
         Model* model = nullptr;   // +0x600
+        uint32_t m620 = 0;        // +0x620: the number of an actor (what it is in play is not traced)
+        struct Part630 {
+            display::ModelInstance* m04 = nullptr;   // +0x04
+        };
+        Part630* m630[25] = {};   // +0x630
     };
     struct Part18 {
         float m4E4[3] = {};   // +0x4E4
@@ -432,6 +435,11 @@ struct Object0070FB60 {
     Part1C* m1C = nullptr;   // +0x1C
     Part28* m28 = nullptr;   // +0x28
     Part2C* m2C = nullptr;   // +0x2C
+
+    // 0x001DD0C0 (falling into 0x001DD0C8), when the area's lights change: the numbers his models take for their material
+    // states, `set0` for his own and those he holds at +0x630, `set3` for +0x604's, whose meshes' +0x89 is told `own`;
+    // then slot +0x68 of the actor +0x620 names, when it is of the class 0x006F6314.
+    static void setLights(const Object0070FB60* link, uint32_t set0, uint32_t set3, uint8_t own);
 
     // 0x00537B38 (falling into 0x00537B48): +0x10's +0x40C's +0x28 as a kind: 2 to 5 give 0 to 3, any other 4.
     int32_t part10Kind() const;

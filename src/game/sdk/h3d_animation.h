@@ -47,6 +47,9 @@ struct H3dFrames {
 // count, the original writes through null.
 void h3dInitFrames(H3dFrames& f, H3dFrame* data, uint32_t count);
 
+// 0x003FAEF8: each of the array's frames 0, 0, 0.0, 0.0 again.
+void h3dClearFrames(const H3dFrames& f);
+
 // 0x003FA3F4: the targets' array over `data` (`count` halfwords), each 0xFFFF. FIX (A): with no array and a count,
 // the original writes through null.
 void h3dInitTargets(H3dTargets& t, uint16_t* data, uint32_t count);
