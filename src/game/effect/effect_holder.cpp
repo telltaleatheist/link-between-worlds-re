@@ -1,5 +1,6 @@
 #include "game/effect/effect_holder.h"
 
+#include <cstring>
 #include <new>
 
 #include "crt/arm_arith.h"
@@ -7,8 +8,11 @@
 #include "game/app/main_singletons.h"
 #include "game/app/resource_root.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_0070b800.h"
+#include "game/common/object_0070bb18.h"
 #include "game/effect/effect_resource.h"
 #include "game/effect/effect_system.h"
+#include "game/graphics/gpu_memory.h"
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/viewport.h"
 #include "game/sead/exp_heap.h"
@@ -162,9 +166,8 @@ void EffectHolder::setUp(sead::Heap* parent) {
 }
 
 uint32_t EffectHolder::sHold = 0;
-uint32_t* (*EffectHolder::sDraw)(EffectSystem*, uint32_t*, Slot288*, bool) = [](EffectSystem*, uint32_t*, Slot288*, bool) -> uint32_t* {
-    notPorted(0x003F8250);
-};
+uint32_t* (*EffectHolder::sDraw)(EffectSystem*, uint32_t*, Slot288*, int32_t) =
+    [](EffectSystem* system, uint32_t* commands, Slot288* set, int32_t hidden) { return system->drawSet(commands, set, hidden); };
 
 namespace {
 
@@ -174,7 +177,7 @@ constexpr int64_t kBlockWords = 0x20000;
 // Whether `a` goes after `b`, before it or neither (0x002E3990).
 int compareDepth(const EffectEntry& a, const EffectEntry& b) { return a.depth > b.depth ? 1 : a.depth < b.depth ? -1 : 0; }
 
-// The heap sort inlined at 0x002E4014: sets as far as each other end up in the order it leaves them in.
+// The heap sort 0x00689C8C, inlined at 0x002E4014: sets as far as each other end up in the order it leaves them in.
 void siftDown(EffectEntry* e, int32_t at, int32_t count) {
     const EffectEntry moved = e[at - 1];
     for (int32_t child = at * 2; child <= count; child *= 2) {
@@ -201,7 +204,89 @@ void sortByDepth(EffectEntry* e, int32_t count) {
     }
 }
 
+// What the effects' shaders draw with, as three float constants written at the 3DS address `at` (0x003EF0F8): where the camera
+// is (0x55), then the projection and the view, a row each. The end.
+uint32_t putView(uint32_t at, const float projection[16], const float view[12], const float place[3]) {
+    uint32_t* const out = gpu::commandSpace(at, 0x90 / 4, 0x003EF120);
+    float values[32] = {0.0f, place[2], place[1], place[0]};
+    for (int row = 0; row < 7; ++row)
+        for (int k = 0; k < 4; ++k)
+            values[4 + 4 * row + k] = row < 4 ? projection[4 * row + 3 - k] : view[4 * (row - 4) + 3 - k];
+    out[0] = 0x80000055;
+    out[1] = 0x000F02C0;
+    std::memcpy(out + 2, values, 4);
+    out[3] = 0x01FF02C1;
+    std::memcpy(out + 4, values + 1, 0x7C);
+    out[35] = 0;
+    return at + 0x90;
+}
+
+// 0x0012E7EC: the same for the interface's effects: the top screen's by one of the eyes, the bottom's by the camera used.
+// FIX (A): the original has two cameras and reads what follows them for a number past 1.
+uint32_t putUiView(uint32_t at, const Object70B800* ui, bool top, bool left) {
+    static const float kOrigin[3] = {0.0f, 0.0f, 0.0f};   // sead's Vector3f::zero (0x007A9260)
+    if (!ui)
+        originalFaults(top ? 0x003EF14C : 0x0012E82C, "no game UI: its cameras are read through null");
+    if (top)
+        return putView(at, ui->eyes.projection[left ? 0 : 1], ui->eyes.view[left ? 0 : 1], kOrigin);
+    if (ui->m1438 > 1)
+        originalFaults(0x003EF1CC, "the game UI's camera is neither of its two");
+    return putView(at, ui->proj151C, ui->m1438 ? ui->view146C : ui->view143C, kOrigin);
+}
+
+// The world's: by the camera and the projection its layers were just drawn with, from the first camera set's place.
+uint32_t putWorldView(uint32_t at) {
+    display::RenderSingleton* const render = display::RenderSingleton::sInstance;
+    if (!render)
+        originalFaults(0x0051E934, "no render singleton: its first camera set read through null");
+    if (!render->stereoSets[0])
+        originalFaults(0x002E3A7C, "no first camera set: its inverse view read through null");
+    const float* const inverse = render->stereoSets[0]->inverseView;   // 0x0051E92C
+    const float place[3] = {inverse[3], inverse[7], inverse[11]};
+    if (!render->drawnProjection)
+        originalFaults(0x0057D5CC, "no projection to draw with: whether it is to be made read through null");
+    const float* const projection = render->drawnProjection == &render->frustum ? render->frustum.finishedMatrix()   // 0x0057D5C4
+                                                                                : render->drawnSet->usedFinishedProjection();
+    if (!render->drawnCamera)
+        originalFaults(0x003EF1CC, "no camera to draw with: its view read through null");
+    return putView(at, projection, render->drawnCamera->view, place);
+}
+
+// Environment 0's fog, laid out as a camera set's is (CameraSet::putFog, 0x0026EB74): whether there is any, its color and, with
+// some, its table.
+uint32_t putFog(uint32_t at, const uint8_t* env) {
+    if (!env)
+        originalFaults(0x002E3AF0, "the lights have no environment: its fog read through null");
+    const uint32_t bytes = env[0] ? 0x220 : 0x10;
+    uint32_t* const out = gpu::commandSpace(at, bytes / 4, 0x002E3B10);
+    out[0] = (env[0] ? 5 : 0) | (env[1] ? 1 : 0) << 16;
+    out[1] = 0x000500E0;
+    out[2] = env[2] | uint32_t(env[3]) << 8 | uint32_t(env[4]) << 16;
+    out[3] = 0x000F00E1;
+    if (env[0])
+        std::memcpy(out + 4, env + 8, 0x210);   // 0x00110D44
+    return at + bytes;
+}
+
 }  // namespace
+
+uint32_t putStencilOff(uint32_t at, bool flush) {
+    static constexpr uint32_t kWords[6] = {0, 0x00010105, 1, 0x000F0111, 1, 0x000F0110};
+    const uint32_t words = flush ? 6 : 2;
+    std::memcpy(gpu::commandSpace(at, words, 0x003CBA14), kWords, 4 * words);
+    return at + 4 * words;
+}
+
+int32_t EffectHolder::hiddenFlag(const Slot288& set) const {
+    const uint32_t group = set.group & 0xFF;
+    int32_t shown = int8_t(uses[group < 12 ? group : 0].flag);
+    if (bA1) {
+        const EffectResource* const file = set.system->resources[size_t(set.resource)];
+        if (!(file->sets[set.record].m0C >> 16 & 4))
+            shown = 1;
+    }
+    return shown ^ 1;
+}
 
 // 0x002E3DF4
 void EffectHolder::step(EffectHolder* self) {
@@ -254,14 +339,7 @@ void EffectHolder::step(EffectHolder* self) {
                 sortByDepth(p.entries, used);
                 for (int32_t k = 0; k < used; ++k) {
                     Slot288* const s = p.entries[k].set;
-                    const uint32_t group = s->group & 0xFF;
-                    bool shown = self->uses[group < 12 ? group : 0].flag != 0;
-                    if (self->bA1) {
-                        const EffectResource* const file = system->resources[size_t(s->resource)];
-                        if (!(file->sets[s->record].m0C >> 16 & 4))
-                            shown = true;
-                    }
-                    at = sDraw(system, at, s, !shown);   // 0x003F8250
+                    at = sDraw(system, at, s, self->hiddenFlag(*s));   // 0x003F8250
                 }
                 at = display::endCommands(display::padCommands(at, start), true);   // 0x003CC030
                 p.commands = start;
@@ -274,7 +352,53 @@ void EffectHolder::step(EffectHolder* self) {
     ++self->m18;
 }
 
-void EffectHolder::draw(EffectHolder*, int, bool) { notPorted(0x002E39E8); }
+// 0x002E39E8
+void EffectHolder::draw(EffectHolder* self, int pool, bool left) {
+    if (sHold & 2)
+        return;
+    if (!self)
+        originalFaults(0x002E3A1C, "no effect holder: its pools read through null");
+    const EffectPool& p = self->pools[pool >= 0 && pool < 4 ? pool : 0];
+    if (p.used == 0)
+        return;
+    const bool world = pool == 0 || pool == 1, ui = pool == 2 || pool == 3;
+    if (ui)
+        gpu::endList();   // 0x005FFDC0
+    uint32_t start = 0;
+    gpu::query(0x208, &start);
+    gpu::CommandCursor c(start);
+    if (world) {
+        c.at = putWorldView(c.at);
+        if (const Object70BB18* const lights = pool == 0 ? Object70BB18::sInstance : nullptr)
+            c.at = putFog(c.at, lights->buffers.envs);
+    } else if (ui) {
+        gpu::endList();
+        c.at = putUiView(c.at, Object70B800::sInstance, pool == 2, left);
+    }
+    c.at = putStencilOff(c.at, true);
+    if (pool != 3) {
+        if (p.commands)
+            c.call(sead::Heap::address3dsOf(p.commands), uint32_t(p.words) << 2);
+    } else {
+        // Group 7's flag, the bottom screen's own, for this drawing alone: whether the effects are to go on.
+        EffectPoolUse& use = self->uses[7];
+        const uint8_t before = use.flag;
+        if (!EngineSingleton::sInstance)
+            originalFaults(0x002E3C40, "no engine singleton: its +0x22 read through null");
+        use.flag = EngineSingleton::sInstance->m22 == 0 && self->bA0 == 0;
+        uint32_t* const from = gpu::commandSpace(c.at, 0, 0x002E3D34);
+        uint32_t* at = from;
+        const int32_t used = p.used > 0 && p.entries ? p.used : 0;
+        sortByDepth(p.entries, used);   // 0x00689C8C
+        for (int32_t i = 0; i < used; ++i) {
+            Slot288* const s = p.entries[i].set;
+            at = sDraw(self->system, at, s, self->hiddenFlag(*s));   // 0x003F8250
+        }
+        c.at += 4 * uint32_t(at - from);
+        use.flag = before;
+    }
+    c.finish();
+}
 
 }  // namespace effect
 }  // namespace albw

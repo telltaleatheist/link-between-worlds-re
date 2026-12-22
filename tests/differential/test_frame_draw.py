@@ -151,8 +151,7 @@ TOP_WAIVE = [   # after a stop: the same bit of +0x214 or +0x218 has sent the dr
     (0x0014C170, 'failed'), (0x0014C174, 'run'), (0x0014C178, 'run'), (0x0014C17C, 'run'),   # bit 0 of +0x218: 0x002C30E8
     (0x0014C1B8, 'failed'), (0x0014C1BC, 'run'), (0x0014C1C0, 'run'), (0x0014C1C4, 'run'),
     (0x0014C1A8, 'held'), (0x0014C1AC, 'held'),   # bit 0 of +0x214: 0x0013066C; its way on is startup_layers_recorded's
-    (0x0014C1D0, 'failed'), (0x0014C1D4, 'run'), (0x0014C1D8, 'run'), (0x0014C1DC, 'run'), (0x0014C1E0, 'run'),   # bit 2 of +0x218:
-    (0x0014C4E8, 'failed'), (0x0014C4EC, 'run'), (0x0014C4F0, 'run'), (0x0014C4F4, 'run'), (0x0014C4F8, 'run')]   # 0x002E39E8
+    (0x0014C1D0, 'failed'), (0x0014C1D4, 'run'), (0x0014C1D8, 'run'), (0x0014C1DC, 'run'), (0x0014C1E0, 'run')]   # bit 2 of +0x218
 TOP_DEAD = [
     # the loop's own test keeps the place below the count, so nothing is read past it, and there is one to take away
     (0x0014C208, 'held'), (0x0014C20C, 'held'), (0x0014C524, 'held'), (0x0014C528, 'held'),
@@ -233,9 +232,9 @@ def top_draw(c):
     cases.append((NORMAL, start + wipe + late + out + ['fdslot', 'rcov 0 %x 1' % bits(0.25), 'rcent 0 1 3 0', 'fdslot', 'rcent 0 1 1 0', 'fdslot',
                                                        'rcent 0 1 2 0', 'fdslot', 'fdtask 218 27', 'fdslot']))
     cases += [(NORMAL, start + ['fdtask 214 %x' % a, 'fdtask 218 %x' % b, 'fdslot'], at) for a, b, at in (   # with no screen buffer holder and no render singleton
-        (0, 0, 'fault@2c30f4'), (2, 7, 'fault@130344'), (3, 3, 'notported@2e39e8'))]
-    cases += [(NORMAL, start + wipe + late + ['rpause', 'fdtask 214 %x' % a, 'fdtask 218 %x' % b, 'fdslot'], at) for a, b, at in (
-        (1, 7, 'fault@130344'), (3, 5, 'fault@1327b0'))]
+        (0, 0, 'fault@2c30f4'), (2, 7, 'fault@130344'), (3, 3, 'fault@2e3a1c'))]   # and no effects' holder
+    cases += [(NORMAL, start + wipe + late + ['rpause', 'fdtask 214 %x' % a, 'fdtask 218 %x' % b] + x + ['fdslot'], at) for a, b, x, at in (
+        (1, 7, [], 'fault@130344'), (3, 5, [], 'fault@1327b0'), (3, 3, ['fxhold 2'], None))]   # the last: the effects held
     # the pictures waiting: one or two of each, whole or half the size, from every place of the ring
     shots = [ranim('ui'), ranim('froom', 0x140294)]
     for mode, given, first in ((0, 0, 0), (0, 1, 2), (1, 0, 1), (1, 1, 2), (2, 0, 0), (2, 1, 1)):
@@ -359,8 +358,6 @@ def recorded_lists(c):
 
 
 OTHER_FUNCTIONS = [(0x0014C804, 1672), (0x0014B788, 1600), (0x0012D9A8, 448), (0x0012E00C, 56), (0x0012E484, 388)]
-OTHER_WAIVE = [   # after a stop on the same bit, as in TOP_WAIVE
-    (0x0014C890, 'failed'), (0x0014C894, 'run'), (0x0014C898, 'run'), (0x0014C89C, 'run'), (0x0014C8A0, 'run')]   # bit 2 of +0x21C: 0x002E39E8
 OTHER_DEAD = [
     # as in TOP_DEAD: the place is below the count, and there is one to take away
     *[(a, 'held') for a in (0x0014C8C8, 0x0014C8CC, 0x0014CBC8, 0x0014CBCC, 0x0014B7FC, 0x0014B800, 0x0014BB08, 0x0014BB0C,
@@ -408,11 +405,12 @@ def other_draws(c):
                       [x for flags in (3, 1, 2) for x in ('rcent 0 1 %x 0' % flags, draw)] +
                       sign(1, 0)[:2] + [draw, 'fdtask %s 27' % word[s], draw, 'fdtask 218 6', 'fdtask 211 1'] + [draw] * (s == 2)))
     cases += [(NORMAL, top + ['fdtask 218 %x' % a, 'fdtask 21c %x' % b, 'fdslot 1'], at) for a, b, at in (
-        (7, 6, 'fault@13225c'), (7, 3, 'notported@2e39e8'), (6, 7, 'fault@1326e8'), (5, 7, 'fault@1327b0'),
-        (3, 7, 'notported@2e39e8'))]   # the world's own: with no render singleton (startup_world_drawn has one)
+        (7, 6, 'fault@13225c'), (6, 7, 'fault@1326e8'), (5, 7, 'fault@1327b0'))]   # with no render singleton (startup_world_drawn has one)
     cases += [(NORMAL, low + ['fdtask 218 %x' % a, 'fdtask 211 %x' % m, 'fdtask 220 %x' % b, 'fdslot 2'], at) for a, m, b, at in (
-        (7, 0, 2, 'fault@132278'), (7, 0, 1, 'fault@132850'), (7, 1, 1, 'fault@132850'), (3, 0, 3, 'notported@2e39e8'))]
-    cases.append((NORMAL, top + mine + shown(6, 0x18) + late + ['rpause', 'fdtask 218 7', 'fdtask 21c 5', 'fdslot 1']))
+        (7, 0, 2, 'fault@132278'), (7, 0, 1, 'fault@132850'), (7, 1, 1, 'fault@132850'))]
+    played = top + mine + shown(6, 0x18) + late + ['rpause']
+    cases += [(NORMAL, played + ['fxhold 2', 'fdtask 218 %x' % a, 'fdtask 21c %x' % b, 'fdslot 1']) for a, b in ((7, 5), (7, 3), (3, 7))]   # the effects held
+    cases.append((NORMAL, low + ['fxhold 2', 'fdtask 218 3', 'fdtask 220 3', 'fdslot 2']))
     # the pictures waiting for the screen, and for another: one alone from each place of the ring, then three, all the
     # screen's or all but one
     # (few draws a case, so that their commands stay in the block)

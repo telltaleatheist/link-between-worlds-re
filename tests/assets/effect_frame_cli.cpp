@@ -60,7 +60,10 @@ struct LoggingHeap : EffectHeap {
 
 struct TestHandler : EmitterHandler {
     int32_t kind = 0;   // +4
+    void step(EmitterSlot*) override {}
     int32_t particleKind() override { return kind; }
+    uint32_t* draw(uint32_t* commands, EmitterSlot*, bool) override { return commands; }
+    uint32_t* drawChildren(uint32_t* commands, EmitterSlot*, bool) override { return commands; }
 };
 
 struct Object {

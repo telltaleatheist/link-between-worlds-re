@@ -112,10 +112,10 @@ inline void standIn() {
     gCalcParts.placeInstance = [](ModelInstance* m) {
         gLog += ";P" + hx(m != &plane(0)) + "," + hx(m->flags) + "," + floats(m->matrix80, 12);
     };
-    EffectHolder::sDraw = [](EffectSystem* system, uint32_t* at, Slot288* set, bool hidden) {
+    EffectHolder::sDraw = [](EffectSystem* system, uint32_t* at, Slot288* set, int32_t hidden) {
         const EffectHolder& h = *EffectHolder::sInstance;
         const uint32_t number = uint32_t(set - system->slots288);
-        gLog += ";D" + hx(uint32_t(at - static_cast<uint32_t*>(h.blocks[h.m9C]))) + "," + hx(number) + "," + hx(hidden);
+        gLog += ";D" + hx(uint32_t(at - static_cast<uint32_t*>(h.blocks[h.m9C]))) + "," + hx(number) + "," + hx(uint32_t(hidden));
         if (gEach < 0x100)
             for (uint32_t i = 0; i < gEach; ++i)
                 at[i] = number + 1;

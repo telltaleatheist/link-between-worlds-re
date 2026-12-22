@@ -6,6 +6,7 @@
 
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
+#include "game/effect/effect_frame.h"
 #include "game/effect/effect_heap.h"
 #include "game/effect/effect_tables.h"
 
@@ -85,7 +86,8 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
         head = nullptr;
     for (Slot288*& head : drawn)
         head = nullptr;
-    mem_clear(block220, sizeof block220);
+    for (Slot288*& tail : drawnLast)
+        tail = nullptr;
     for (auto& head : setLists)
         head = nullptr;
 
@@ -140,7 +142,7 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
     }
 
     // Each in its block of 0x24 bytes; the system kept as the last made for each one made.
-    auto make = [&](auto kind) -> Callback24* {
+    auto make = [&](auto kind) -> EmitterHandler* {
         using T = decltype(kind);
         void* const p = heap->alloc(0x24, 0x80, sizeof(T));
         if (!p)
@@ -194,7 +196,8 @@ void EffectSystem::clear() {
         head = nullptr;
     for (Slot288*& head : drawn)
         head = nullptr;
-    mem_clear(block220, sizeof block220);
+    for (Slot288*& tail : drawnLast)
+        tail = nullptr;
     for (SetSlot*& head : setLists)
         head = nullptr;
     for (int32_t i = 0; i < emitterMax; ++i)
@@ -204,10 +207,93 @@ void EffectSystem::clear() {
     for (int32_t i = 0; i < setMax; ++i)
         sets[i].data = nullptr;
     for (int32_t i = 0; i < slotsC; ++i)
-        slots288[i].m04 = 0;
+        slots288[i].liveEmitters = 0;
     m474 = 0;
     emitterCount = emitterMax;
     m330 = 0;
+}
+
+void Callback24A::step(EmitterSlot* emitter) { updateEmitter(gLastSystem, emitter); }
+void Callback24B::step(EmitterSlot* emitter) { updateEmitter(gLastSystem, emitter); }
+void Callback24C::step(EmitterSlot*) { notPorted(0x003F4A48); }
+uint32_t* Callback24A::draw(uint32_t*, EmitterSlot*, bool) { notPorted(0x003F43DC); }
+uint32_t* Callback24B::draw(uint32_t*, EmitterSlot*, bool) { notPorted(0x003F5498); }
+uint32_t* Callback24C::draw(uint32_t*, EmitterSlot*, bool) { notPorted(0x003F4D34); }
+uint32_t* Callback24B::drawChildren(uint32_t*, EmitterSlot*, bool) { notPorted(0x003F5734); }
+
+// 0x003F8250
+uint32_t* EffectSystem::drawSet(uint32_t* commands, Slot288* set, int32_t hidden) {
+    if (set->liveEmitters <= 0 && !set->prev && !set->next)
+        return commands;
+    if (set->b283 && set->held)
+        return commands;
+    const bool held = (set->held | hidden) != 0;
+    if (set->liveEmitters > 0) {
+        if (set->emitterCount > Slot288::kEmitters)
+            originalFaults(0x003F82F0, "a set of more than 16 emitters: what follows them read as one");
+        if (set->emitterCount <= 0)
+            return commands;
+        for (int32_t i = set->emitterCount - 1; i >= 0; --i) {
+            EmitterSlot* const e = set->emitters[i];
+            if (!e)
+                originalFaults(0x003F82F0, "no emitter in the set's place for one: read through null");
+            if (e->m20 != set->generation || !e->handler)
+                continue;
+            if (!held) {
+                e->handler->step(e);
+                ++m460;
+                if (!e->handler)   // it ended
+                    continue;
+            }
+            commands = e->handler->draw(commands, e, held);
+            if (!e->rate)
+                originalFaults(0x003F8358, "an emitter with no rate: read through null");
+            const bool counted = e->rate->m0C != 0 && set->b283 == 0;
+            if (counted) {
+                ++m464;
+                m4E0 += e->handler->m08;
+                m46C += e->handler->m10;
+                m480 += e->handler->m14;
+            }
+            if (!e->data)
+                originalFaults(0x003F837C, "an emitter with no data: read through null");
+            if (e->data->kind == 1 && (e->data->childFlags & 1)) {
+                commands = e->handler->drawChildren(commands, e, held);
+                if (counted)
+                    m4E0 += e->handler->m08;
+            }
+        }
+        if (set->liveEmitters > 0)
+            return commands;
+    }
+    unlinkDrawn(set);
+    return commands;
+}
+
+// 0x003F8470
+Slot288* EffectSystem::unlinkDrawn(Slot288* set) {
+    if (set->group >= 64)
+        originalFaults(0x003F8488, "a drawn set's group past the system's 64 lists");
+    Slot288*& head = drawn[set->group];
+    Slot288*& last = drawnLast[set->group];
+    Slot288* const next = set->next;
+    if (head == set) {
+        head = next;
+        if (next)
+            next->prev = nullptr;
+        if (last == set)
+            last = nullptr;
+    } else {
+        if (last == set)
+            last = set->prev;
+        if (next)
+            next->prev = set->prev;
+        if (set->prev)
+            set->prev->next = next;
+    }
+    set->next = nullptr;
+    set->prev = nullptr;
+    return next;
 }
 
 }  // namespace effect

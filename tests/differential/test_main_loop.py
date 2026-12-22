@@ -5,8 +5,8 @@ for the first task (slot +0x58, 0x0048E7E4) with the task manager's two calls ea
 display state's lock (0x0010E0E0, 0x0010E15C, through the framework's callback 0x0010D3D0), the sleep (0x0049BCF4,
 0x00104338), the vblank counts and their query (0x006020AC, 0x006020F0, 0x005FF6E4), and the loop's door (0x0049AD58)
 and the game's frame (0x00322460) with its calc (0x00323164, 0x00496734), the calc tree called (0x0049A010) and the
-list handed to the GPU (0x00601390); from the loop's door both run the game's first 136 frames whole and stop in the next at the
-effects over the first layer of the first scene's picture (0x002E39E8, not ported), and whole frames run with the frame's three slots answered. The run's blocks are compared after every
+list handed to the GPU (0x00601390); from the loop's door both run the game's first 151 frames whole and stop in the next at the
+cover of the fader that ends the first scene (0x0034B520, not ported), and whole frames run with the frame's three slots answered. The run's blocks are compared after every
 operation."""
 import startup_run
 from check import test
@@ -82,8 +82,8 @@ OPS = [
      'gframe 0 0 0 0 f', 'cflag 0 2', 'gframe 0 0 0 0 f'],
     # the wait with +0x28 already set: one pass, the task made and not yet prepared
     ['run', 'fbyte 28 1', 'rfac', 'wait1'],
-    # the game's own first 136 frames, whole, after the whole start and with no save: the first scene is made, asks for the save
-    # and shows itself, and both stop in the 137th at the effects over the first layer of its picture (0x002E39E8, not ported).
+    # the game's own first 151 frames, whole, after the whole start and with no save: the first scene is made, asks for the save
+    # and shows itself, and both stop in the 152nd at the cover of the fader that ends it (0x0034B520, not ported).
     WHOLE,
 ]
 
@@ -159,5 +159,5 @@ WAIVE = _waive() + [
 
 @test('startup_main_loop', sources=startup_run.SOURCES + ME)
 def main_loop(c):
-    cases = [(NORMAL, o, 'notported@2e39e8') if o is WHOLE else (NORMAL, o) for o in OPS]
+    cases = [(NORMAL, o, 'notported@34b520') if o is WHOLE else (NORMAL, o) for o in OPS]
     startup_run.run(c, 'startup_main_loop', cases, waive=WAIVE, functions=FUNCTIONS)

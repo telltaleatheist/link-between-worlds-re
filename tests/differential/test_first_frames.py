@@ -1,7 +1,7 @@
 """The original's own first frames in Unicorn, past the port's stops (tests/objects/startup_frames.py). It shows what the
 harness gives the game's frame: the 3D slider's page (0x1FF81000), read by the three camera functions 0x003E27CC,
 0x003E23F4 and 0x00564688, and the wait for the screens' refresh (0x0060188C), in which the other threads run. Ours is
-not run here: startup_main_loop runs both through the first 136 frames."""
+not run here: startup_main_loop runs both through the first 151 frames."""
 import struct
 
 import startup_frames

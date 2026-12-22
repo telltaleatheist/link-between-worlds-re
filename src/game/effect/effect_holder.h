@@ -79,13 +79,14 @@ public:
     // holder's step"); the frame counted either way. Nothing while bit 0 of 0x0070A524 is set. FIX (A): with no holder the
     // original reads through null.
     static void step(EffectHolder* self);
-    // 0x002E39E8, from the render task's draws: pool `pool`'s effects drawn, for the left eye (or the bottom screen) or not.
-    // Not ported, stops the program.
+    // 0x002E39E8, from the render task's draws: pool `pool`'s effects drawn over the screen's picture, for the left eye (or the
+    // bottom screen) or not: the camera's constants, then what the step wrote for the pool played back. The bottom screen's,
+    // pool 3, are stepped and written there and then. Nothing with an empty pool, or while bit 1 of 0x0070A524 is set
+    // (docs/effects.md, "The drawing").
     static void draw(EffectHolder* self, int pool, bool left);
-    // 0x003F8250: `set`'s commands written at `commands`, their end returned. Not ported, stops the program; the tests put their
-    // own answer in its place.
-    static uint32_t* (*sDraw)(EffectSystem* system, uint32_t* commands, Slot288* set, bool hidden);
-    static uint32_t sHold;   // 0x0070A524: cleared by the static initializer 0x005DE8E0
+    // EffectSystem::drawSet (0x003F8250). The tests put their own answer in its place.
+    static uint32_t* (*sDraw)(EffectSystem* system, uint32_t* commands, Slot288* set, int32_t hidden);
+    static uint32_t sHold;   // 0x0070A524: bit 0 no step, bit 1 no drawing; cleared by the static initializer 0x005DE8E0
 
     EffectHolder(sead::Heap* disposerHeap, uint32_t address3ds);
 
@@ -103,7 +104,14 @@ public:
     uint8_t bA0 = 0;                  // +0xA0
     uint8_t bA1 = 0;                  // +0xA1
     EffectPool pools[4];              // +0xA4 (0x002E3DD8 each, through the C library's array constructor)
+
+private:
+    int32_t hiddenFlag(const Slot288& set) const;   // what 0x003F8250 is given for a set, inline in both callers
 };
+
+// 0x003CBA0C: the stencil test turned off at the 3DS address `at` and, with `flush`, what was drawn so far written out of the
+// GPU's caches. The end.
+uint32_t putStencilOff(uint32_t at, bool flush);
 
 // 0x002E361C, the function setUp gives the system's slot 0 (0x003F8500): not ported, stops the program.
 void holderSlotHandler();

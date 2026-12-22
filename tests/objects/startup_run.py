@@ -109,6 +109,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.cpp', 'src/game/crt/float_to_s64.cpp',
         'src/game/effect/effect_renderer.cpp', 'src/game/effect/effect_resource.cpp', 'src/game/sdk/gx_tiling.cpp', 'src/game/sdk/gr_vertex.cpp', 'src/game/sdk/gr_shader.cpp',
         'src/game/effect/effect_holder.cpp', 'src/game/sdk/rom_fs.cpp',
+        'src/game/effect/effect_frame.cpp', 'src/game/effect/effect_shapes.cpp', 'src/game/effect/effect_emit.cpp',
         'src/game/sdk/gr_shader_full.cpp', 'src/game/sdk/gr_render_parts.cpp', 'src/game/sdk/gr_texture.cpp', 'src/game/sdk/h3d_model.cpp', 'src/game/sdk/h3d_animation.cpp',
         'src/game/graphics/primitive_renderer.cpp', 'src/game/graphics/gpu_frame.cpp',
         'src/game/graphics/primitive_util.cpp']
@@ -151,6 +152,8 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/graphics/viewport.h', 'src/game/graphics/bch_file.h', 'src/game/graphics/bch_model.h', 'src/game/graphics/model_instance.h', 'src/game/graphics/draw_item.h', 'src/game/graphics/bch_animation.h', 'src/game/graphics/render_mgr.h', 'src/game/graphics/holder_2330f8.h', 'src/game/graphics/holder_50450c.h', 'src/game/common/object_0070b850.h', 'src/game/common/object_0070b898.h', 'src/game/graphics/res_font.h', 'src/game/graphics/font_holder.h', 'src/game/input/pause_menu.h', 'src/game/graphics/shader_holder.h', 'src/game/graphics/shadow_shapes.h', 'src/game/actor/actor_profile.h', 'src/game/graphics/scene_env.h', 'src/game/graphics/asset_singleton.h',
                          'src/game/engine/viewport_math.h', 'tests/objects/startup_calc.py', 'tests/objects/calc_ops.h', 'tests/objects/startup_calc_input.py', 'tests/objects/calc_input_ops.h', 'tests/objects/startup_calc_draw.py', 'tests/objects/calc_draw_ops.h', 'tests/objects/startup_light_calc.py', 'tests/objects/light_calc_ops.h', 'src/game/graphics/light_block.h', 'tests/objects/startup_fade.py', 'tests/objects/fade_ops.h', 'tests/objects/startup_layout_anim.py', 'tests/objects/layout_anim_ops.h', 'tests/objects/startup_first.py', 'tests/objects/first_ops.h', 'tests/objects/startup_title.py', 'tests/objects/title_ops.h', 'src/game/common/file_select.h', 'tests/objects/startup_root_step.py', 'tests/objects/root_step_ops.h', 'tests/objects/startup_render.py', 'tests/objects/render_image.h', 'tests/objects/render_ops.h', 'tests/objects/e_ops.h', 'tests/objects/e_image.h', 'src/game/graphics/holder_2c3034.h', 'src/game/message/lms.h', 'src/game/message/msg_mgr.h', 'src/game/sead/str_tree_map.h', 'tests/objects/str_tree_image.h', 'src/game/graphics/text_writer.h', 'src/game/graphics/font_drawer.h', 'src/game/graphics/font_text_draw.h', 'src/game/graphics/color_pack.h', 'src/game/sdk/gx_command_call.h', 'src/game/layout/text_box.h', 'tests/objects/startup_area.py', 'tests/objects/area_ops.h',
                          'src/game/effect/effect_heap.h', 'src/game/effect/effect_system.h', 'src/game/effect/effect_tables.h',
+                         'src/game/effect/effect_frame.h', 'src/game/effect/effect_shapes.h', 'src/game/effect/effect_emit.h',
+                         'tests/objects/startup_effect_draw.py', 'tests/objects/effect_draw_ops.h',
                          'src/game/crt/float_to_s64.h', 'src/crt/game_sine.h', 'tests/objects/startup_effect.py',
                          'tests/objects/effect_ops.h',
                          'tests/objects/startup_resload.py', 'tests/objects/startup_cull.py', 'tests/objects/cull_ops.h', 'tests/objects/resload_ops.h',
@@ -213,11 +216,12 @@ NOT_PORTED = [0x0049F6F4,
               0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
               # what each race runs as it ends (world_objects.cpp)
               0x00171C1C, 0x001720D0, 0x00171F08, 0x001718C8, 0x001721F4, 0x00171D64,
-              0x00130160, 0x001304F0, 0x002FF5D0, 0x002E39E8,   # the scene's part of the render task's three draws (task_scene.cpp)
+              0x00130160, 0x001304F0, 0x002FF5D0,   # the scene's part of the render task's three draws (task_scene.cpp)
               0x0014A5D4, 0x00494850,   # a captured picture laid over the scene (object_0070b800.cpp); a menu's page (pause_menu.cpp)
               # what its calc calls: the effects' links and drawing, a menu's own input, and the parts of the cameras' (calc_parts.cpp)
-              0x003524B0, 0x00352034, 0x003F8250, 0x004B9704, 0x004CEAF0, 0x00504804, 0x00564B90, 0x00169A80, 0x00168E9C,
+              0x003524B0, 0x00352034, 0x004B9704, 0x004CEAF0, 0x00504804, 0x00564B90, 0x00169A80, 0x00168E9C,
               0x0039ADF0, 0x0039A96C, 0x001DD1C0, 0x0010DBB4,   # an area's own light, an actor told of it, an animator's (area_change.cpp)
+              0x003F43DC, 0x003F5498, 0x003F5734, 0x003F4A48, 0x003F4D34,   # an effect's particles drawn (effect_system.cpp)
               0x003FA428,   # a model instance's parts that face the camera (model_cull.cpp)
               0x002FF4C0,   # a view that follows a model cleared at the frame's end (holder_2c3034.cpp)
               0x0037B224, 0x0037AFC4,   # its states Preparing and Ask entered (scene_tasks.cpp)

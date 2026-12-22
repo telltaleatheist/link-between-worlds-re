@@ -199,7 +199,8 @@ void writeSystem(BlockImage& image, const EffectSystem& s) {
     }
     for (uint32_t i = 0; i < 64; ++i)
         w.ptr(0x120 + 4 * i, s.drawn[i]);
-    w.bytes(0x220, s.block220, 0x100);
+    for (uint32_t i = 0; i < 64; ++i)
+        w.ptr(0x220 + 4 * i, s.drawnLast[i]);
     w.u32(0x320, addr(s.emitters));
     w.u32(0x324, s.m324);
     w.u32(0x328, uint32_t(s.emitterCount));
@@ -246,11 +247,11 @@ void writeSystem(BlockImage& image, const EffectSystem& s) {
             const Slot288& e = s.slots288[i];
             const BlockImage::Writer x = t.sub(0x288 * uint32_t(i));
             x.u32(0, e.system == &s ? addr(&s) : 0);
-            x.u32(4, e.m04);
-            x.u32(8, e.m08);
-            x.u32(0xC, e.m0C);
+            x.u32(4, uint32_t(e.liveEmitters));
+            x.u32(8, uint32_t(e.emitterCount));
+            x.u32(0xC, uint32_t(e.generation));
             for (uint32_t k = 0; k < 16; ++k)
-                x.u32(0x10 + 4 * k, e.words[k]);
+                x.ptr(0x10 + 4 * k, e.emitters[k]);
             x.f32(0x22C, e.m22C);
             x.f32(0x230, e.m230);
             x.f32(0x234, e.m234);
@@ -288,7 +289,7 @@ void writeSystem(BlockImage& image, const EffectSystem& s) {
     if (s.particleTable18)
         image.block(s.particleTable18);
     static const uint32_t kSecond = 0x006EFDD4;
-    for (const Callback24* c : s.callbacks) {
+    for (const EmitterHandler* c : s.callbacks) {
         if (!c)
             continue;
         const BlockImage::Writer x = image.block(c);

@@ -75,7 +75,7 @@ any object with them would do. In the game it sits at +0x1C of the object 0x002E
    are 0, and the test clears the original's stack before the call so the two compare.
 6. The particle slots (0x158 bytes, +0x32C) and two tables of 0x10 and 0x18 bytes per particle (+0x334, +0x338); each
    slot points at its piece of each (+0x60, +0x6C) and its +0x138 is cleared.
-7. Three 0x24-byte objects (+0x494 and +0x4A8, three each), with vtables 0x006EFDE4, 0x006EFE34 and 0x006EFE0C over
+7. The three handlers that step and draw emitters ("The drawing" below), 0x24 bytes each (+0x494 and +0x4A8, three each), with vtables 0x006EFDE4, 0x006EFE34 and 0x006EFE0C over
    the base 0x006EFDAC, and 0x006EFDD4 at +4; 0x00716288 is set to the system each time one is made.
 8. The weights (0x003ECB98, below).
 9. The emitter set slots (0x5880 bytes each, +0x33C): four words of each cleared.
@@ -215,10 +215,77 @@ Once a frame, from the render task's calc, while the screen isn't covered. Nothi
 3. Otherwise the other of the two command blocks is taken (0x80000 bytes each, used in turn). Each of the first twelve groups' effect sets
    goes in the group's pool with its distance along the first camera's view; one more than the pool holds is left out. The pool is put in
    order, the lowest number first (a heap sort, so sets as far as each other end up in an order of the sort's own; ours is the same sort, step for step).
-   Each set then writes its commands (`0x003F8250`, not ported: it stops the program). A group not in use is told so, unless +0xA1 is set and the effect's
-   file says otherwise.
-4. Only the first three pools get commands. The fourth is filled and not made ready to draw; no other use of it was found. When a block is full, the pools left keep the commands of an older frame.
+   Each set then steps its emitters and writes its commands (`0x003F8250`, "The drawing" below). A group not in use is told so, unless +0xA1 is
+   set and the effect's file says otherwise.
+4. Only the first three pools get commands. The fourth is filled and put in order, stepped and written when the bottom screen is drawn. When a block is full, the pools left keep the commands of an older frame.
 5. The holder's frame count goes up, held or not.
+
+### The drawing
+
+`0x002E39E8` (`EffectHolder::draw`) puts one pool's effects over the picture being drawn. Seven places in the render task's three draws call it:
+
+| Called at | In | Pool | Left | What it goes over |
+|---|---|---|---|---|
+| `0x0014C19C` | the top screen, `0x0014C108` | 0 | 1 | the scene's first layer, with the fog |
+| `0x0014C1E0` | the same | 1 | 1 | its second layer |
+| `0x0014C4F8` | the same | 2 | 1 | the interface |
+| `0x0014C86C` | the right eye's picture, `0x0014C804` | 0 | 0 | as above |
+| `0x0014C8A0` | the same | 1 | 0 | |
+| `0x0014CB9C` | the same | 2 | 0 | |
+| `0x0014BADC` | the bottom screen, `0x0014B788` | 3 | 1 | the bottom screen's interface |
+
+An empty pool draws nothing, and nothing is drawn while bit 1 of the word at `0x0070A524` is set. Otherwise, in the frame's command block:
+
+1. Three constants for the effects' shaders (`0x003EF0F8`): where the camera is, the projection and the view. Pools 0 and 1 take the camera and the
+   projection the scene's layers were just drawn with (+0x29F8 and +0x29FC of the render singleton), and the first camera set's place. Pools 2
+   and 3 take the interface's (`0x0012E7EC`), with the origin as the place: pool 2 the eye's own, pool 3 the bottom screen's.
+2. For pool 0, the fog of the lights' environment 0, laid out as a camera set's is.
+3. The stencil test turned off, and what was drawn so far written out of the GPU's caches (`0x003CBA0C`).
+4. Pools 0 to 2: a call of the commands the holder's step wrote. **Both eyes play the same commands**, so an effect is stepped once a frame.
+   Pool 3: its sets are put in order (`0x00689C8C`, the sort the step has inline), stepped and written there and then. For this, group 7's
+   flag is on unless the engine singleton's +0x22 or the holder's +0xA0 holds the effects; what it was before is put back.
+
+**A set** (`0x003F8250`, `EffectSystem::drawSet`): its emitters, the last one first, those of its own generation (+0x0C against the emitter's
++0x20) that have a handler (+0xD4). Each is stepped by its handler (slot +0x08), and is not drawn when that ended it. Then the handler writes it
+(+0x10), and its child particles (+0x14) when the data's kind is 1 and bit 0 of its +0x548 is set. The frame's counters go up, unless the set's
++0x283 or the rate's +0x0C keeps the emitter out. A held set (its group not in use, or its own +0x282) is written without a step. A set with no
+emitter alive is taken off its group's list (`0x003F8470`); one with +0x282 and +0x283 both set is left alone.
+
+**The draw moves the particles.** The step of an emitter (`0x003F77B4`) makes new particles, but doesn't move those there are. What draws them does:
+`0x003F43DC`, `0x003F4D34`, `0x003F5498` and `0x003F5734` make each particle older, move it and let it go at the end of its life as they write it,
+unless their fourth argument (the set is held) says not to. So:
+
+- An effect that is not drawn does not move, and the drawing can't be left out or done twice without changing what is drawn next.
+- Most of it runs in the render task's calc, not in its draws: the holder's step calls `0x003F8250` for pools 0 to 2, and `0x002E39E8` plays the
+  result back. `0x002E39E8` calls it itself for pool 3 alone.
+- In-between pictures for a faster screen need the positions kept apart from the step.
+
+**The three handlers.** The system makes one of each (+0x494); an emitter points at the one that draws it:
+
+| Vtable | Step, +0x08 | Kind, +0x0C | Draw, +0x10 | Children, +0x14 |
+|---|---|---|---|---|
+| `0x006EFDE4` | `0x003F77B4` | 0 | `0x003F43DC` | `0x003EB73C` (none) |
+| `0x006EFE34` | `0x003F5494` (jumps to `0x003F77B4`) | 1 | `0x003F5498` | `0x003F5734` |
+| `0x006EFE0C` | `0x003F4A48` | 3 | `0x003F4D34` | `0x003EB73C` (none) |
+
+What is left to port stops by its address at `0x003F43DC`, `0x003F5498`, `0x003F5734`, `0x003F4A48` and `0x003F4D34`. The whole of what `0x002E39E8`
+reaches, measured with its virtual calls and tables of functions, in the parts it is ported in:
+
+| Part | What | Functions | Bytes |
+|---|---|---|---|
+| 1, ported | the draw, a set, the lists | `0x002E39E8`, `0x003F8250`, `0x003F8470`, `0x00689C8C`, `0x003EF0F8`, `0x003CBA0C`, `0x0012E7EC`, `0x0051E92C` | 2,580 |
+| 2 | what the others share: the state and textures, the vertex writers, the motion, the curves | `0x003F0080`, `0x003EF244`, `0x005647D4`, `0x003F6E84`, `0x003F8518`, `0x002E361C`; the 16 writers at `0x007161F4` (`0x003EF2FC`, `0x003F11B8`, `0x003F1638`, `0x003F1A80`, `0x003F165C`, `0x003F21C4`, `0x003F3158`, `0x003F34C8`, `0x003F6A10`, `0x003F1204`, `0x003F1A5C`, `0x003F218C`, `0x003F6E04`, `0x003F21F8`, `0x003F317C`, `0x003F3500`) with `0x003F6A20`, `0x003F6A8C`, `0x003F6E1C`; the motion tables at `0x00725730` (`0x003EE4AC`, `0x003EF028`, `0x003EE644`, `0x003EE678`, `0x003EE6B0`, `0x003EE6E4`, `0x003EE728`, `0x003EE790`), `0x00725750` (`0x003EE348`, `0x003EE36C`, `0x003EE34C`, `0x003EE35C`, `0x003EE5C4`, `0x003EE604`, `0x003EE5A4`) and `0x0072576C` (`0x003EE450`, `0x003EE3A0`, `0x003EE454`, `0x003EE4B0`) with `0x003EF02C`, `0x003F6740`; the curves `0x003EBD0C`, `0x003ECC68`, `0x003EC100`, `0x003EB564`, `0x003EBB60`, `0x003EBDB4` | 8,068 |
+| 3 | the first and third handlers | `0x003F43DC` (`0x003ED794`, `0x003EF924`, `0x003F13CC`), `0x003F4A48` and `0x003F4D34` (`0x003EDB8C`, `0x003F06D8`, `0x003F167C`), `0x003F41F8`, `0x003F6B40` | 7,620 |
+| 4 | child particles | `0x003F5734` (`0x003ED284`, `0x003EF31C`, `0x003F1234`), `0x003F4E98`, `0x003F58E8` | 7,764 |
+| 5 | the second handler | `0x003F5498` (`0x003EDE3C`, `0x003F0A54`, `0x003F17EC`, `0x003EAA08`, `0x003F5494`) | 4,608 |
+| 6 | trails | `0x003F1AB8` (`0x003F2234`, `0x003F2E98`), `0x003F23C4` (`0x003F31AC`) | 6,420 |
+
+Not counted: `0x003F4680`, `0x003F4E30`, `0x003F62DC` and `0x003F6638` (1,436 bytes), the handlers' slots +0x18 and +0x1C, whose callers were not looked for.
+`0x003F5494` is ported with part 1.
+
+**The test.** `startup_effect_draw` runs the drawing after the whole start on made-up sets, emitters and pools. Since what draws the particles is
+not ported, each handler is answered on both sides. What each was called with is compared in the order of the calls: the slot, whose handler, the
+emitter, whether held, and where its commands go; then every command, record, counter, list end and link, the pools' order and the flags.
 
 ## A particle's start
 
@@ -465,6 +532,8 @@ All are FIX (A) in `docs/fixes.md`:
   word the set-up did not tile there, an emitter that is not in its list, or no room for one of the set-up's objects
   or tables: the original frees an address the heap never gave or writes through null; ours stops. A file with no
   sets leaves the resource's +0x18 as the heap's memory was, which its release would free; ours has null there.
+- In the drawing, a group past the 64 lists, more than 16 emitters in a set, or an interface camera that is neither of its two: the original
+  reads what follows. An emitter, rate, data, camera, projection or singleton that isn't there: it faults. Ours stops at all of them.
 - Shapes 5 and 6 reading past the last list's block or the random vectors, a list past the two vector pointers, or
   the vectors before they are made: the original reads what follows (or faults through null); ours stops.
 
@@ -472,4 +541,4 @@ All are FIX (A) in `docs/fixes.md`:
 
 - What sends a GPU block's records (0x0060226C and the GSP request queue under it) and the cache flush: there is no
   GSP on a PC, and the renderer is handed the bytes and the records instead (docs/fixes.md).
-- What calls the emitter update each frame.
+- What draws the particles ("The drawing", parts 2 to 6).

@@ -131,7 +131,7 @@ address	status	ported_where	reaching_tests	story	note
 0049AFD0	full	src/game/engine/projection_math.cpp mtx44_swap_first_rows	projection_math	ALBW-77	bit for bit against the original in Unicorn
 0057D3E0	full	src/game/engine/projection_math.cpp projection_finish_matrix	projection_math	ALBW-77	bit for bit against the original in Unicorn
 0057EAFC	full	src/game/engine/projection_math.cpp projection_ortho_matrix	projection_math	ALBW-77	bit for bit against the original in Unicorn
-0057EFC0	full	src/game/engine/projection_math.cpp projection_frustum_matrix	projection_math	ALBW-77	bit for bit against the original in Unicorn
+0057EFC0	full	src/game/engine/projection_math.cpp projection_frustum_matrix	projection_math,startup_effect_draw	ALBW-77	bit for bit against the original in Unicorn
 0057F6C0	full	src/game/engine/projection_math.cpp projection_perspective_matrix	projection_math	ALBW-77	bit for bit against the original in Unicorn
 005583F8	full	src/game/streetpass/bounty_rule.cpp shadow_bounty	shadow_bounty_vs_original	ALBW-78	the Shadow Link bounty rule, exact against the original in Unicorn
 004F04C4	full	src/game/streetpass/bounty_rule.cpp shadow_item_value	shadow_item_value_vs_original	ALBW-78	the item value, exact against the original in Unicorn
@@ -3153,7 +3153,7 @@ address	status	ported_where	reaching_tests	story	note
 003F4750	full	src/game/effect/effect_frame.cpp albw::effect::animateEmitter	effect_frame_matrices,effect_frame_update	ALBW-167	decompiled by hand from the machine code; against the original on a made-up scene (effect_frame_matrices)
 0011410C	full	src/game/effect/effect_frame.cpp albw::effect::jitterEmitter	effect_frame_matrices,effect_frame_update	ALBW-167	decompiled by hand from the machine code; against the original on a made-up scene (effect_frame_matrices)
 003F44EC	full	src/game/effect/effect_frame.cpp albw::effect::emitOverDistance	effect_frame_update,effect_update_shapes	ALBW-167	decompiled by hand from the machine code; against the original on a made-up scene, the shapes stood in for on both sides (effect_frame_update)
-003F77B4	full	src/game/effect/effect_frame.cpp albw::effect::updateEmitter	effect_frame_update,effect_update_shapes	ALBW-167	decompiled by hand from the machine code; against the original on a made-up scene, up to six frames, the shapes stood in for on both sides (effect_frame_update); the 15 shapes it calls are not ported; runs on into 0x003F7B0C, written as a call
+003F77B4	full	src/game/effect/effect_frame.cpp albw::effect::updateEmitter	effect_frame_update,effect_update_shapes,startup_effect_draw	ALBW-167	decompiled by hand from the machine code; against the original on a made-up scene, up to six frames, the shapes stood in for on both sides (effect_frame_update); the 15 shapes it calls are not ported; runs on into 0x003F7B0C, written as a call
 003F7B0C	full	src/game/effect/effect_frame.cpp albw::effect::killEmitter	effect_frame_lists,effect_frame_update	ALBW-167	decompiled by hand from the machine code; against the original on made-up lists (effect_frame_lists)
 003F7BE8	full	src/game/effect/effect_frame.cpp albw::effect::unlinkSet	effect_frame_lists	ALBW-167	decompiled by hand from the machine code; against the original on made-up lists (effect_frame_lists)
 003EA524	full	src/game/effect/effect_frame.cpp albw::effect::releaseParticle	effect_frame_lists	ALBW-167	an empty instruction that falls into 0x003EA528; called through it in effect_frame_lists
@@ -4786,7 +4786,7 @@ address	status	ported_where	reaching_tests	story	note
 0055A3DC	full	src/game/graphics/camera_calc.cpp albw::display::CameraSet::copyTo	startup_render_calc	ALBW-301	by hand from the disassembly
 0055A52C	full	src/game/graphics/camera_calc.cpp albw::display::CameraSet::copyTo	startup_render_calc	ALBW-301	by hand from the disassembly; sead's type check as CameraSet::isStereo
 00564688	full	src/game/graphics/camera_calc.cpp albw::display::StereoParams::sliderDistance	startup_render_calc	ALBW-301	by hand from the disassembly; the slider through nn::os::Get3DSlider
-0057D5C4	full	src/game/graphics/camera_reset.cpp albw::display::PerspectiveProjection::finishedMatrix	startup_render_calc	ALBW-301	by hand from the disassembly; and DirectProjection::finishedMatrix
+0057D5C4	full	src/game/graphics/camera_reset.cpp albw::display::PerspectiveProjection::finishedMatrix	startup_render_calc,startup_effect_draw	ALBW-301	by hand from the disassembly; and DirectProjection::finishedMatrix
 0057EEA8	full	src/game/graphics/camera_reset.cpp albw::display::DirectProjection::baseMatrix	startup_render_calc	ALBW-301	by hand from the disassembly
 0058FBCC	full	src/game/graphics/camera_calc.cpp albw::display::CameraSet::copyTo	startup_render_calc	ALBW-301	by hand from the disassembly
 00102A2C	replacement	src/game/app/main_singletons.h Singleton00712588::allowApplets (no applet call)	startup_first_scene_start	ALBW-299	the console told whether the program can be suspended; a PC has no applets, so nothing (FIX (A)). The original's side answers it at once in the test
@@ -5333,7 +5333,7 @@ address	status	ported_where	reaching_tests	story	note
 005438EC	full	src/game/common/ui_input.cpp albw::UiInput::selectable	startup_calc_input	ALBW-344	by hand from the disassembly; against the original in Unicorn after the whole start, on made-up menus, views, effects and links
 00568AA4	full	src/game/layout/drawer.cpp nw::lyt::Pane::cornerFromOrigin, and src/game/common/ui_input.cpp albw::onPane	startup_calc_input	ALBW-344	by hand from the disassembly; against the original in Unicorn after the whole start, on made-up menus, views, effects and links
 003F6FBC	full	src/game/effect/effect_system.cpp albw::effect::EffectSystem::startFrame	startup_calc_input	ALBW-344	by hand from the disassembly; against the original in Unicorn after the whole start, on made-up menus, views, effects and links
-002E3990	full	src/game/effect/effect_holder.cpp albw::effect::compareDepth (inlined)	startup_calc_input	ALBW-344	by hand from the disassembly; against the original in Unicorn after the whole start, on made-up menus, views, effects and links
+002E3990	full	src/game/effect/effect_holder.cpp albw::effect::compareDepth (inlined)	startup_calc_input,startup_effect_draw	ALBW-344	by hand from the disassembly; against the original in Unicorn after the whole start, on made-up menus, views, effects and links
 004E9A08	partial	src/game/sound/sound_frame.cpp albw::sound::SoundSystem::startFrame	startup_sound_frame,startup_audio_calc	ALBW-363	by hand from the disassembly; stops at 0x004EA1E4, with +0x83 set
 00407F04	full	src/game/sound/sound_frame.cpp albw::sound::MusicMachine2::calc	startup_sound_frame	ALBW-363	by hand from the disassembly; runs on into 0x00407F88, written as a call
 0057E558	full	src/game/sound/sound_frame.cpp albw::sound::Node10B7D8::combined	startup_sound_frame	ALBW-363	by hand from the disassembly
@@ -5388,7 +5388,7 @@ address	status	ported_where	reaching_tests	story	note
 00199F84	full	src/game/sound/sound_frame_end.cpp albw::sound::Entry109994::sendAll128	startup_sound_end	ALBW-364	by hand from the disassembly
 0019A248	full	src/game/sound/sound_frame_end.cpp albw::sound::Entry109994::sendAll130	startup_sound_end	ALBW-364	by hand from the disassembly
 0056A10C	replacement	src/game/sound/sound_library.h SoundLibrary::pauseFramesLeft; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::pauseFramesLeft; src/platform/audio/sound_player.cpp albw_audio::SoundPlayer::pause_frames_left	startup_sound_end,gamesound_handle	ALBW-364	FIX (A): the frames left of a sound's fade to its pause or back
-0014C108	full	src/game/sead/task_scene.cpp TaskRender::slot64	startup_top_draw	ALBW-350	stops by address at the scene's part: 0x002E39E8
+0014C108	full	src/game/sead/task_scene.cpp TaskRender::slot64	startup_top_draw,startup_effect_draw	ALBW-350	
 0014B258	full	src/game/sead/task_scene.cpp TaskRender::drawDemoCover	startup_top_draw	ALBW-350	
 0012E6EC	full	src/game/common/object_0070b800.cpp Object70B800::drawLoadIcon	startup_top_draw	ALBW-350	
 0012DCF4	full	src/game/common/object_0070b800.cpp Object70B800::drawTop	startup_top_draw	ALBW-350	
@@ -5400,8 +5400,8 @@ address	status	ported_where	reaching_tests	story	note
 00462B00	full	src/game/common/layout_holder.cpp WipeNode::draw	startup_top_draw	ALBW-350	
 001150B0	full	src/game/common/object_0070b800.cpp Object70B800::drawTop, drawNode	startup_top_draw	ALBW-350	a copy, inlined; runs on into 0x001150B8, the copy itself
 0041F7DC	full	src/game/common/object_0070b800.cpp Object70B800::drawNodes	startup_top_draw	ALBW-350	inlined
-0014C804	full	src/game/sead/task_scene.cpp TaskRender::slot68	startup_other_draws	ALBW-351	stops by address at the scene's part: 0x002E39E8
-0014B788	full	src/game/sead/task_scene.cpp TaskRender::slot60	startup_other_draws	ALBW-351	stops by address at the scene's part: 0x002E39E8
+0014C804	full	src/game/sead/task_scene.cpp TaskRender::slot68	startup_other_draws,startup_effect_draw	ALBW-351	
+0014B788	full	src/game/sead/task_scene.cpp TaskRender::slot60	startup_other_draws,startup_effect_draw	ALBW-351	
 0012D9A8	full	src/game/common/object_0070b800.cpp Object70B800::drawBottom	startup_other_draws	ALBW-351	
 0012E00C	full	src/game/common/object_0070b800.cpp Object70B800::drawHomeSign	startup_other_draws	ALBW-351	
 0012E484	full	src/game/common/object_0070b800.cpp Object70B800::drawBottomNode	startup_other_draws	ALBW-351	
@@ -5533,3 +5533,13 @@ address	status	ported_where	reaching_tests	story	note
 004AB5F0	full	src/game/input/pause_menu.cpp PauseMenuHolder::drawRight	startup_scene_ui	ALBW-367	goes on into 0x00330390 by a branch
 00330390	full	src/game/input/pause_menu.cpp PauseMenu::draw	startup_scene_ui	ALBW-367	
 004A0AA8	full	src/game/input/pause_menu.cpp MenuInput::draw	startup_scene_ui	ALBW-367	stops by address at the page's slot +0x14, 0x00494850
+002E39E8	full	src/game/effect/effect_holder.cpp albw::effect::EffectHolder::draw	startup_effect_draw	ALBW-368	by hand from the disassembly; against the original in Unicorn after the whole start, on made-up sets, emitters and pools
+003F8250	full	src/game/effect/effect_system.cpp albw::effect::EffectSystem::drawSet	startup_effect_draw	ALBW-368	by hand from the disassembly; against the original in Unicorn after the whole start, on made-up sets, emitters and pools; what draws the particles stops by address: 0x003F43DC, 0x003F5498, 0x003F5734, 0x003F4A48, 0x003F4D34
+003F8470	full	src/game/effect/effect_system.cpp albw::effect::EffectSystem::unlinkDrawn	startup_effect_draw	ALBW-368	by hand from the disassembly; against the original in Unicorn after the whole start, on made-up sets, emitters and pools
+00689C8C	full	src/game/effect/effect_holder.cpp albw::effect::sortByDepth (as 0x002E3DF4 has it inline)	startup_effect_draw	ALBW-368	by hand from the disassembly; against the original in Unicorn after the whole start, on made-up sets, emitters and pools; its range is always a whole pool
+003EF0F8	full	src/game/effect/effect_holder.cpp albw::effect::putView	startup_effect_draw	ALBW-368	by hand from the disassembly; against the original in Unicorn after the whole start, on made-up sets, emitters and pools
+003CBA0C	full	src/game/effect/effect_holder.cpp albw::effect::putStencilOff	startup_effect_draw	ALBW-368	by hand from the disassembly; against the original in Unicorn after the whole start, on made-up sets, emitters and pools
+0012E7EC	full	src/game/effect/effect_holder.cpp albw::effect::putUiView	startup_effect_draw	ALBW-368	by hand from the disassembly; against the original in Unicorn after the whole start, on made-up sets, emitters and pools
+0051E92C	full	src/game/effect/effect_holder.cpp albw::effect::putWorldView, folded in	startup_effect_draw	ALBW-368	by hand from the disassembly; against the original in Unicorn after the whole start, on made-up sets, emitters and pools
+003F5494	full	src/game/effect/effect_system.cpp albw::effect::Callback24B::step	startup_effect_draw	ALBW-368	by hand from the disassembly: a jump to 0x003F77B4; an emitter ended by it
+005648DC	full	src/game/effect/effect_system.h albw::effect::Callback24B::particleKind	startup_effect_draw	ALBW-368	by hand from the disassembly

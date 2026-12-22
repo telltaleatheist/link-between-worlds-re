@@ -553,8 +553,8 @@ calls from `0x0014BF28` to `0x0014C008` take no heap but the fonts'. The next, `
 (docs/startup-world.md); start-up H's part runs from there to the prepare's end (below). With the prepare whole, the
 start-up goes on into the game's frame, through the render task's first calc ("The calc" below) and the root task's
 (docs/startup-world.md, "The root task's step"), draws the top screen, the right eye's picture and the bottom
-screen, and goes on. With no save it runs 136 whole frames, and stops in the next at the effects
-over the first layer of the first scene's picture (`0x002E39E8`, not ported; startup_main_loop).
+screen, and goes on. With no save it runs 151 whole frames, and stops in the next at the cover of
+the fader that ends the first scene (`0x0034B520`, not ported; startup_main_loop).
 
 With no room for the camera holder, the original stores the light singleton's buffers through null (`0x0014BF4C`); with
 no light singleton it stores 0x10 there, null's +0x10, where ours stores null. With no layout singleton, its set-up

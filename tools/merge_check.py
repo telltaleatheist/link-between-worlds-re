@@ -107,12 +107,8 @@ GAME = {
 # Ported files CMakeLists.txt leaves out, each with the reason. A new ported file goes into CMakeLists.txt; it comes here only
 # when no program calls it.
 _LEAF = "a leaf no program calls: its differential test builds it"
-_PARTICLES = "the particles' frame, which no program calls: the effect tests build it"
 OUTSIDE_PROGRAMS = {
     "src/game/common/bit_count.cpp": _LEAF,
-    "src/game/effect/effect_emit.cpp": _PARTICLES,
-    "src/game/effect/effect_frame.cpp": _PARTICLES,
-    "src/game/effect/effect_shapes.cpp": _PARTICLES,
     "src/game/enemies/point_slots.cpp": _LEAF,
     "src/game/engine/fading_wave.cpp": _LEAF,
     "src/game/engine/geometry_leaves.cpp": _LEAF,

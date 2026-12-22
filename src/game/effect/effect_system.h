@@ -34,12 +34,17 @@ struct EffectConfig {
     gpu::BlockNode* m20 = nullptr;   // +0x20: the GPU block the renderer's tables are copied in, or the current one
 };
 
-// A set of what is drawn together (0x288 bytes; 0x003E7050): the system at +0, words and floats; the rest is left as the
-// heap's memory was.
+struct EmitterSlot;
+
+// A set of what is drawn together (0x288 bytes; 0x003E7050): one effect's emitters and where it is; what has no value here is
+// left as the heap's memory was.
 struct Slot288 {
+    static constexpr int kEmitters = 16;
     class EffectSystem* system = nullptr;   // +0x000, written by the set-up's loop
-    uint32_t m04 = 0, m08 = 0, m0C = 0;     // +0x004
-    uint32_t words[16] = {};                // +0x010
+    int32_t liveEmitters = 0;               // +0x004
+    int32_t emitterCount = 0;               // +0x008: of the array below
+    int32_t generation = 0;                 // +0x00C: an emitter with another number at +0x20 is no longer this set's
+    EmitterSlot* emitters[kEmitters] = {};  // +0x010
     int32_t resource;                       // +0x190: its effect file's number in the system's table
     int32_t record;                         // +0x194: its record in that file (EffectSetRecord)
     uint32_t group;                         // +0x198: its list among the system's twelve drawn, in the low byte
@@ -48,6 +53,9 @@ struct Slot288 {
     float m264 = 0.0f, m268 = 0.0f, m26C = 0.0f;               // +0x264
     uint32_t m274 = 0;                                         // +0x274
     Slot288* next;                                             // +0x278: in its group's list
+    Slot288* prev;                                             // +0x27C
+    int8_t held;                                               // +0x282: drawn as it is, its emitters not stepped
+    uint8_t b283;                                              // +0x283: left out of the frame's counts; with `held`, not drawn
 };
 
 // The 0x60 bytes at +0x23C of each emitter slot: a copy of a stack object 0x003F35A8 builds. The bytes it does not set
@@ -67,7 +75,6 @@ struct Record60 {
 };
 
 struct EffectCurve;
-struct EmitterSlot;
 struct SetSlot;
 
 // Two numbers drawn around a base: base + range * (1 - 2u) for a draw u in [0, 1], as 0x003E728C computes it
@@ -86,6 +93,7 @@ struct ColorRow {
 // What an emitter's resource gives it (E+0xD8): only the members the per-frame work and the particles' start read. It
 // lives in the effect resource's memory.
 struct EmitterData {
+    int32_t kind;                // +0x000: 1 may have child particles
     uint32_t flags;              // +0x004: 0x400 puts new particles at the end of the first list, not its head
     uint8_t keepsEmitting;       // +0x17D: 0 lets a fading emitter (set byte +0x280) go on emitting
     uint8_t pointList;           // +0x17E: shapes 5 and 6's list of points (the table at 0x00716338, from 0 and 10)
@@ -158,16 +166,49 @@ struct EmitterData {
     float angularVelocity[3];    // +0x520
     float angularRandom[3];      // +0x52C
     float fadeStep;              // +0x53C
+    uint32_t childFlags;         // +0x548: bit 0, the child particles are drawn
 };
 
-// The object at an emitter's +0xD4 (what it is: not checked). The shapes ask its virtual function at +0xC (with only the
-// object) for the kind each new particle is given (0x003F856C's second argument).
-class EmitterHandler {
-public:
-    virtual int32_t particleKind() = 0;   // the virtual at +0xC
+// How an emitter's particles are stepped and drawn (its +0xD4): one of the effect system's three 0x24-byte objects. The base
+// has the vtable 0x006EFDAC, with a second one, 0x006EFDD4, at +4 that all three keep. Each is made in its own block by the
+// system's set-up, which inlines the constructors (0x003F7374 to 0x003F7434). +0x0C and +0x1C are left as the heap's memory was.
+struct EmitterHandler {
+    virtual ~EmitterHandler() = default;
+    // Slot +0x08: the emitter's frame, before it is drawn.
+    virtual void step(EmitterSlot* emitter) = 0;
+    // Slot +0x0C: the kind each new particle is given (0x003F856C's second argument).
+    virtual int32_t particleKind() = 0;
+    // Slot +0x10: the emitter's particles written at `commands`, their end returned. Unless `held`, writing them also moves
+    // them (docs/effects.md, "The draw moves the particles").
+    virtual uint32_t* draw(uint32_t* commands, EmitterSlot* emitter, bool held) = 0;
+    // Slot +0x14: the same for the particles they started.
+    virtual uint32_t* drawChildren(uint32_t* commands, EmitterSlot* emitter, bool held) = 0;
 
-protected:
-    ~EmitterHandler() = default;
+    uint32_t m08 = 0, m10 = 0, m14 = 0;   // +0x08, +0x10, +0x14: what a draw adds to the system's +0x4E0, +0x46C and +0x480
+    uint8_t b18 = 0, b19 = 0;             // +0x18
+    float m20 = 0.0f;                     // +0x20
+};
+
+// vtable 0x006EFDE4 (the system's +0x494)
+struct Callback24A : EmitterHandler {
+    void step(EmitterSlot* emitter) override;                                              // 0x003F77B4
+    int32_t particleKind() override { return 0; }                                          // 0x005648CC
+    uint32_t* draw(uint32_t* commands, EmitterSlot* emitter, bool held) override;          // 0x003F43DC, not ported
+    uint32_t* drawChildren(uint32_t* commands, EmitterSlot*, bool) override { return commands; }   // 0x003EB73C
+};
+// vtable 0x006EFE34 (+0x498)
+struct Callback24B : EmitterHandler {
+    void step(EmitterSlot* emitter) override;                                              // 0x003F5494, a jump to 0x003F77B4
+    int32_t particleKind() override { return 1; }                                          // 0x005648DC
+    uint32_t* draw(uint32_t* commands, EmitterSlot* emitter, bool held) override;          // 0x003F5498, not ported
+    uint32_t* drawChildren(uint32_t* commands, EmitterSlot* emitter, bool held) override;  // 0x003F5734, not ported
+};
+// vtable 0x006EFE0C (+0x49C)
+struct Callback24C : EmitterHandler {
+    void step(EmitterSlot* emitter) override;                                              // 0x003F4A48, not ported
+    int32_t particleKind() override { return 3; }                                          // 0x005648D4
+    uint32_t* draw(uint32_t* commands, EmitterSlot* emitter, bool held) override;          // 0x003F4D34, not ported
+    uint32_t* drawChildren(uint32_t* commands, EmitterSlot*, bool) override { return commands; }   // 0x003EB73C
 };
 
 // The object at an emitter's +0x1C: its +4 is the emission rate.
@@ -175,6 +216,7 @@ struct EmitterRate {
     float m00;    // +0x00: times the emitter's animated +0x168, the emissions a frame for the shapes
     float rate;   // +0x04
     float life;   // +0x08: the particles' life is scaled by it
+    uint32_t m0C; // +0x0C: 0 leaves the emitter out of the frame's counts
 };
 
 // The animation block at an emitter's +0xFC: its curves one after another, each `m10` bytes from the next.
@@ -249,7 +291,7 @@ struct EmitterSlot {
     int32_t group;                 // +0x014: its list among the system's 64 at +0x20
     SetSlot* set;                  // +0x018
     const EmitterRate* rate;       // +0x01C
-    int32_t m20;                   // +0x020: -1 once stopped
+    int32_t m20;                   // +0x020: its drawn set's generation, -1 once stopped
     float world[12];               // +0x024: the set's +0x1CC times the emitter's +0x1CC
     float worldScaled[12];         // +0x054: the set's +0x19C times the emitter's +0x1FC
     uint16_t vectorIndex;          // +0x084: the next of the random vectors (0x00716454), modulo 0x200
@@ -313,23 +355,6 @@ struct SetSlot {
     uint32_t m587C = 0;            // +0x587C
 };
 
-// The base of the effect system's three 0x24-byte objects (vtable 0x006EFDAC, with a second vtable 0x006EFDD4 at +4 that
-// all three keep). Each is made in its own block by the system's set-up, which inlines the constructors (0x003F7374 to
-// 0x003F7434). +0x0C and +0x1C are left as the heap's memory was.
-struct Callback24 {
-    virtual ~Callback24() = default;
-    uint32_t m08 = 0, m10 = 0, m14 = 0;
-    uint8_t b18 = 0, b19 = 0;
-    float m20 = 0.0f;
-};
-
-// vtable 0x006EFDE4 (the system's +0x494)
-struct Callback24A : Callback24 {};
-// vtable 0x006EFE34 (+0x498)
-struct Callback24B : Callback24 {};
-// vtable 0x006EFE0C (+0x49C)
-struct Callback24C : Callback24 {};
-
 class EffectSystem {
 public:
     static constexpr uint32_t k3dsSize = 0x4F8;
@@ -348,6 +373,11 @@ public:
     void startFrame();
     // 0x003F7D78 (0x003F7D70 from the holder): every emitter, particle and set made free and every list emptied, at once.
     void clear();
+    // 0x003F8250: `set`'s emitters stepped and written at `commands`, the last one first, their end returned. `hidden`, or the
+    // set's own +0x282, has them written without stepping. A set with none alive is taken off its list instead.
+    uint32_t* drawSet(uint32_t* commands, Slot288* set, int32_t hidden);
+    // 0x003F8470: `set` taken off its group's list. Answers the one after it.
+    Slot288* unlinkDrawn(Slot288* set);
 
     uint8_t ready = 0;                   // +0x004
     EffectHeap* heap = nullptr;          // +0x008
@@ -360,7 +390,7 @@ public:
     uint32_t slotsCLast = 0;             // +0x01C
     EmitterSlot* emitterLists[64] = {};  // +0x020: the heads of the emitters' lists, by group
     Slot288* drawn[64] = {};             // +0x120: the heads of the lists of what is drawn, by group
-    uint8_t block220[0x100] = {};        // +0x220
+    Slot288* drawnLast[64] = {};         // +0x220: their tails
     EmitterSlot* emitters = nullptr;     // +0x320
     uint32_t m324 = 0;                   // +0x324
     int32_t emitterCount = 0;            // +0x328: emitter slots free
@@ -380,7 +410,7 @@ public:
     int32_t particlesTaken = 0;          // +0x478: particles taken (0x003F856C); the set-up leaves it as the heap was
     uint32_t m47C = 0, m480 = 0, m490 = 0;
     uint32_t m488, m48C, m4E0;           // +0x488, +0x48C, +0x4E0: the set-up leaves them as the heap was
-    Callback24* callbacks[3] = {};       // +0x494 and +0x4A8
+    EmitterHandler* callbacks[3] = {};       // +0x494 and +0x4A8
     int32_t m4B8 = -1, m4BC = -1;        // +0x4B8
     SlotHandler slotWords[8] = {};       // +0x4C0
     uint32_t m4E4 = 0, m4E8 = 0, m4EC = 0;   // +0x4E4

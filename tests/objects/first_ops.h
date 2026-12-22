@@ -241,14 +241,15 @@ inline std::string effects(const std::vector<std::string>* counts) {
         }
         for (auto*& head : s.drawn)
             junk(head);
-        std::memset(s.block220, 0x5A, sizeof s.block220);
+        for (auto*& tail : s.drawnLast)
+            junk(tail);
         for (int i = 0; i < 4; ++i) {
             junk(s.emitters[i].handler);
             junk(s.particles[i].data);
             junk(s.sets[i].data);
         }
         for (int i = 0; i < 2; ++i)
-            s.slots288[i].m04 = 8;
+            s.slots288[i].liveEmitters = 8;
         s.m474 = s.emitterCount = 0x77;
         s.m330 = 0x77;
         if (r)
@@ -261,14 +262,14 @@ inline std::string effects(const std::vector<std::string>* counts) {
     }
     for (size_t i = 0; i < 0x100; ++i) {
         left[2] += s.drawn[i / 4] != nullptr;
-        left[3] += reinterpret_cast<const uint8_t*>(s.block220)[i] != 0;
+        left[3] += s.drawnLast[i / 4] != nullptr;
     }
     std::string out;
     for (uint32_t v : left)
         out += hx(v) + ",";
     for (int i = 0; i < 4; ++i)
         out += hx(s.emitters[i].handler != nullptr) + hx(s.particles[i].data != nullptr) + hx(s.sets[i].data != nullptr);
-    out += "," + hx(s.slots288[0].m04) + "," + hx(s.slots288[1].m04) + "," + hx(uint32_t(s.m474)) + "," +
+    out += "," + hx(uint32_t(s.slots288[0].liveEmitters)) + "," + hx(uint32_t(s.slots288[1].liveEmitters)) + "," + hx(uint32_t(s.m474)) + "," +
            hx(uint32_t(s.emitterCount)) + "," + hx(s.m330);
     if (r)
         out += "," + hx(r->m214) + "," + hx(r->m218[0]) + "," + hx(r->m218[1]) + "," + hx(r->m218[2]);
